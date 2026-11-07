@@ -1379,15 +1379,6 @@ impl Engine {
             let q = [self.st.q[0][i], self.st.q[1][i], self.st.q[2][i], self.st.q[3][i]];
             let c0 = self.st.c[0][i];
             let c1 = self.st.c[1][i];
-            // A charge or flux that moved by less than chgtol over the whole history window is below the absolute
-            // charge tolerance: what it does is round-off, and its second difference is a jump at the start, not
-            // curvature. The motional capacitor of a buzzer (29.5 uF across 4e-11 V of leakage at the DC point, 0 after
-            // the first step) was read as q'' = 147 C/s^2, shrank the step to 1 ps in two rejections and ended in
-            // E_SINGULAR at the pivot of the motional branch (C/h = 6e7 S against 1e-9 S between its nodes): any max
-            // step of 2e-7 s or less. ngspice's own tolerance floor (chgtol) is that same absolute charge.
-            if (q[0] - q[1]).abs().max((q[1] - q[2]).abs()).max((q[2] - q[3]).abs()) < o.chgtol {
-                continue;
-            }
             // cktterr.c: volttol = abstol + reltol max(|ccap0|, |ccap1|) for charges and fluxes alike
             let tol = self.solve_noise * (o.abstol + o.reltol * c0.abs().max(c1.abs())).max(o.reltol * q[0].abs().max(q[1].abs()).max(o.chgtol) / h);
             // divided differences
