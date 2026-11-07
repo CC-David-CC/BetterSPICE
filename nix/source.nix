@@ -17,6 +17,8 @@ let
     ../parts # parts/templates (bs-parts build.rs), parts/library (resource)
     ../verification/status.json # include_str! in bs-cli
     ../ui/public/catalog/pinouts.json # include_str! in bs-models
+    ../ui/src/panels/library/placement.json # include_str! in bs-models
+    ../docs/SYMBOLS.md # include_str! in bs-cli
   ];
 in
 {

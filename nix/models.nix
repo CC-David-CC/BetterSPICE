@@ -19,14 +19,14 @@ stdenvNoCC.mkDerivation {
 
   src = requireFile {
     name = "BetterSPICE-0.2.0-beta-Model-Library.zip";
-    sha256 = "111a726918110ebdf9e2ac532823686035e73e6931f6a7ff4947b5fecc95f6ba";
+    sha256 = "389b27e5a7b93d82f76a1f8985fc4e426977987c45c8b557ba5fa2af0f2ec014";
     message = ''
       The BetterSPICE Model library zip is not in the Nix store. It is in the installer folder
-      (Model-Library/BetterSPICE-0.2.0-beta-Model-Library.zip, 867 MB). Add it once with
+      (Model-Library/BetterSPICE-0.2.0-beta-Model-Library.zip, 897 MB). Add it once with
 
         nix-store --add-fixed sha256 /path/to/BetterSPICE-0.2.0-beta-Model-Library.zip
 
-      and build again. (sha256 111a726918110ebdf9e2ac532823686035e73e6931f6a7ff4947b5fecc95f6ba)
+      and build again. (sha256 389b27e5a7b93d82f76a1f8985fc4e426977987c45c8b557ba5fa2af0f2ec014)
     '';
     # requireFile marks its file unfree, which would make every build need allowUnfree. The zip holds the vendors'
     # published model files under their own terms (models/README.txt); marked free here only so it builds as is.
