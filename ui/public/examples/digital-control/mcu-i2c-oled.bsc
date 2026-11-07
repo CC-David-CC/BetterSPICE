@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "MCU writes text to an I2C OLED",
   "category": "Digital control",
-  "description": "U1 initialises an SSD1306 at address 0x3C and writes HELLO in a 5×7 font (send OLED 0x3C 0x40 font \"HELLO\"). SDA and SCL are open-drain: R1 and R2 pull them up. Delete a pull-up and the transfer fails with a diagnostic that says so.",
+  "description": "U1 initialises an SSD1306 at address 0x3C and writes HELLO in a 5×7 font (send OLED 0x3C 0x40 font \"HELLO\"). SDA and SCL are open-drain: R1 and R2 pull them up (the display model is the bare panel: its r_pull is switched off, because a real OLED module carries its own 4.7 kΩ pull-ups, which would make R1 and R2 redundant). Delete a pull-up and the transfer fails with a diagnostic that says so (W_MCU_BUS: SDA sits at 1.1 V when released).",
   "sim": {"dt":2e-7,"speed":0.001,"vRange":3.3,"simulate":{"stop":0.004,"maxStep":5e-7}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":3.3}},
@@ -11,7 +11,7 @@
     {"id":"GND2","type":"gnd","pins":[[14,17]]},
     {"id":"R1","type":"res","pins":[[30,4],[30,8]],"p":{"r":4700}},
     {"id":"R2","type":"res","pins":[[34,4],[34,8]],"p":{"r":4700}},
-    {"id":"U2","type":"display","variant":"oled_i2c","pins":[[46,17],[46,7],[43,11],[43,13]]},
+    {"id":"U2","type":"display","variant":"oled_i2c","pins":[[46,17],[46,7],[43,11],[43,13]],"p":{"r_pull":1000000000000}},
     {"id":"GND3","type":"gnd","pins":[[48,17]]}
   ],
   "wires": [
