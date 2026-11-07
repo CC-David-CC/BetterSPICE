@@ -38,7 +38,9 @@
     {"label":"U","kind":"v","at":[25,18]}
   ],
   "graphics": [
-    {"kind":"text","at":[11,26.25],"text":"VS steps the position setpoint from 1 V to 3\nV. U1 is a proportional controller; its output\nU drives the motor.","explain":true},
-    {"kind":"text","at":[24.25,23],"text":"RS and CS (1 kΩ, 5 µF) are the motor's speed\nlag (SPD). G1 and CP integrate speed into\nposition POS, so there is no steady-state\nerror.","explain":true}
+    {"kind":"text","at":[12,-1.5],"text":"WHAT IT DOES: moves a motor shaft to a commanded position and holds it there. VS is the\ntarget position and steps from 1 V to 3 V at 50 ms. POS is the position the shaft actually\nreaches.\n\nHOW IT WORKS: motor speed SPD follows the drive voltage U with a lag (RS and CS, 5 ms),\nbecause a motor cannot reach speed instantly. Position is the running total of speed: G1\nfeeds SPD as current into CP, so POS keeps changing while SPD is not zero, like an\nodometer. The plant itself is an integrator. POS can only stop moving when SPD is zero, so\na proportional controller (U = 1.5 x error) already reaches the target exactly: no\nintegral term is needed. At the step the error is 2 V, so U jumps to 3 V, SPD builds up\nand POS climbs. The shaft is moving fast when it reaches the target, so it carries on past\nit, the error reverses and U goes slightly negative to brake it.\n\nWATCH: POS rises, first crosses 3 V at 65 ms, overshoots to 3.23 V and settles on 3.00 V\nby about 120 ms. U jumps to 3.0 V at the step and dips to -0.35 V during the braking.\n\nTRY: lower U1's kp to 0.5. The overshoot disappears but POS is slower: it reaches 2.9 V at\n97 ms instead of 64 ms. With kp = 4 it overshoots by 0.58 V and U hits its 5 V limit.","explain":true},
+    {"kind":"text","at":[4.8,14.4],"text":"VS is the target position.\nU1 compares it with the\nreal position POS and sets\nthe motor drive U.","explain":true},
+    {"kind":"text","at":[26,21.2],"text":"The motor: RS and CS make the speed\nlag the drive voltage by 5 ms.","explain":true},
+    {"kind":"text","at":[34,31.6],"text":"G1 turns speed into current, and\nCP adds it up. The voltage on CP\nis the position.","explain":true}
   ]
 }

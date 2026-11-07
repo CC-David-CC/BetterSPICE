@@ -26,7 +26,9 @@
     {"label":"OUT","kind":"v","at":[22,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[6.75,19.25],"text":"R1 (1 kΩ) in parallel with C1 (159 nF), then\nR2 (111 Ω) to ground: a zero at 1 kHz and a\npole at 10 kHz.","explain":true},
-    {"kind":"text","at":[12.25,7.5],"text":"The gain climbs 20 dB between them and the\nphase leads by up to 55 degrees near 3 kHz.\nRun the AC sweep.","explain":true}
+    {"kind":"text","at":[9,-5],"text":"WHAT IT DOES: makes the output lead the input in phase over a band of frequencies, at the\ncost of losing signal at low frequencies. Control loops use a phase lead like this to stay\nstable. Run the AC sweep: the gain climbs from -20 dB to 0 dB between 1 kHz and 10 kHz,\nand the phase peaks at +55 degrees near 3.2 kHz.\n\nHOW IT WORKS: at low frequencies C1 passes almost nothing, so IN reaches OUT only through\nR1 and R2 as a divider: R2/(R1+R2) = 111/1111 = 0.1, which is -20 dB. As the frequency\nrises C1 passes more and more current around R1, so more signal reaches R2 and the gain\nclimbs. The current through a capacitor leads its voltage, and that is where the output's\nphase lead comes from while the gain is climbing. The climb starts at 1 kHz (where C1's\nresistance equals R1) and levels off near 10 kHz, where C1 behaves like a short and OUT\nequals IN.\n\nWATCH: in the AC plot the gain is -20 dB at 100 Hz, -17 dB at 1 kHz, -10 dB at 3.2 kHz, -3\ndB at 10 kHz and 0 dB at 100 kHz. The phase is 5 degrees at 100 Hz, 39 at 1 kHz, 55 at 3.2\nkHz and 39 at 10 kHz. In the 3 kHz transient OUT peaks at 0.30 V for a 1 V input and\ncrosses zero 0.05 ms ahead of IN.\n\nTRY: change R2 to 1k. The gain climb shrinks to 6 dB (-6 dB to 0 dB) and the peak phase\nlead falls from 55 degrees to 19.5 degrees, at 1.4 kHz.","explain":true},
+    {"kind":"text","at":[4.5,20.6],"text":"V1 is the signal. In the AC\nsweep its frequency is\nstepped from 10 Hz to 1 MHz.","explain":true},
+    {"kind":"text","at":[13.5,21.8],"text":"C1 is a bypass around R1. At low\nfrequencies it passes nothing, so the\nsignal has to go through R1 and is cut\ndown. At high frequencies it carries the\nsignal around R1.","explain":true},
+    {"kind":"text","at":[27.5,13],"text":"R2 sets how much of the\nsignal gets through: the\nlower it is, the bigger the\ngain change.","explain":true}
   ]
 }

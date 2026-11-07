@@ -35,7 +35,10 @@
     {"label":"U","kind":"v","at":[25,18]}
   ],
   "graphics": [
-    {"kind":"text","at":[11,9.25],"text":"VS steps the setpoint from 1 V to 2 V. U1 is\nthe PID block; its output U drives the heater.","explain":true},
-    {"kind":"text","at":[24.75,21],"text":"RUP (1 kΩ), CP (10 µF) and RLP (1 kΩ): heater\ninto a heat capacity that leaks to ambient,\ntime constant 5 ms. The integral term removes\nthe error the proportional part leaves.","explain":true}
+    {"kind":"text","at":[12,-3.5],"text":"WHAT IT DOES: holds a heated body at the setpoint SP. The setpoint steps from 1 V to 2 V\nat 40 ms, so the controller has to heat the body up quickly and then hold it there.\n\nHOW IT WORKS: T is the voltage on CP, the heat stored in the body. The heater drive U\npushes heat in through RUP and RLP leaks it away (5 ms time constant), so half of U is\nlost: holding T at 2 V needs U = 4 V. PID block U1 works out U 2000 times a second from\nthe error, setpoint minus T. The proportional part gives 4 times the error, an immediate\npush in proportion to how far off T is. The integral part adds up the error over time (400\nper second), removing the small error the proportional part leaves behind. The derivative\npart (kd = 0) is switched off. When the setpoint steps, the error jumps to 1 V, so U\nsaturates at its 5 V limit and T climbs fast. As T nears 2 V the error shrinks and the\nintegral, which kept building, settles U at the 4 V that holds T there.\n\nWATCH: before the step T is about 1 V with U at 2 V. At 40 ms U jumps to its 5 V limit, T\ncrosses 1.9 V at 59 ms and reaches 1.995 V by 100 ms while U settles to 4.0 V.\n\nTRY: set ki to 0. T settles at only 0.67 V for the 1 V setpoint and 1.33 V for the 2 V\none. The integral term is what closes the last gap.","explain":true},
+    {"kind":"text","at":[4.8,13.2],"text":"VS is the setpoint,\nstepping from 1 V to 2 V\nat 40 ms.","explain":true},
+    {"kind":"text","at":[14,24.3],"text":"U1 is the PID controller. Its\noutput U is the heater drive,\nlimited to 0 to 5 V.","explain":true},
+    {"kind":"text","at":[26,22.1],"text":"The body: RUP feeds heat in, CP stores it\nand RLP lets it leak out to the\nsurroundings. T is the voltage on CP.","explain":true},
+    {"kind":"text","at":[52.5,8.3],"text":"D1 lights with the\nheater drive.","explain":true}
   ]
 }

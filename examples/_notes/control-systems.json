@@ -2,200 +2,425 @@
  "bang-bang-thermostat-hysteresis": [
   {
    "at": [
-    12.5,
-    11.5
+    10,
+    -7.5
    ],
-   "text": "VSP (1.5 V) is the setpoint. U1 has 0.2 V of\nhysteresis: it switches the heater fully on\nbelow 1.4 V and fully off above 1.6 V. D1\nshows the heater state."
+   "wrap": 90,
+   "text": "WHAT IT DOES: keeps a room near 1.5 V (the temperature, as a voltage) by switching a heater fully on or fully off, with nothing in between.\n\nHOW IT WORKS: comparator U1 compares the temperature T with the setpoint SP and drives HEAT to 5 V (heater on) or 0 V (off). While the heater is on, current flows through RUP into capacitor CP (the heat stored in the room), so T rises. RLP is heat leaking outside, so T falls whenever the heater is off. Hysteresis is a gap built into the comparator: it switches the heater on below 1.4 V but waits until T reaches 1.6 V before switching it off. Without that gap the heater would flip on and off thousands of times a second right at 1.5 V (with a gap of just 1 mV it flips about 80000 times a second). With it, T saws up and down inside the band, called a limit cycle, and the heater's share of on-time (its duty) sorts itself out to replace the heat that leaked away.\n\nWATCH: T zig-zags between 1.40 V and 1.60 V around 1.5 V, one cycle every 1.7 ms. The heater is on for 1.0 ms of each cycle, about 61 %, and D1 is lit while it is.\n\nTRY: halve RLP to 500 ohm so the room leaks heat twice as fast. T still stays between 1.4 V and 1.6 V, but the cycle stretches to 6.1 ms with the heater on for 5.7 ms of it (93 %)."
   },
   {
    "at": [
-    25.75,
-    21.25
+    12.5,
+    10.2
    ],
-   "text": "RUP (1 kΩ), CP (10 µF) and RLP (1 kΩ) are the\nplant: T warms while HEAT is on and cools\nthrough RLP. T cycles inside the band, and the\nduty adjusts to the heat loss."
+   "wrap": 30,
+   "text": "VSP is the temperature you want: 1.5 V. U1 compares it with T."
+  },
+  {
+   "at": [
+    13.5,
+    23.8
+   ],
+   "wrap": 36,
+   "text": "U1 only changes its mind at the edges of the band: the heater turns on when T falls below 1.4 V and off when T rises above 1.6 V. Between those it keeps its last decision."
+  },
+  {
+   "at": [
+    26,
+    22.4
+   ],
+   "wrap": 40,
+   "text": "The room: RUP carries heat in from the heater, CP stores it, RLP lets it leak out. T is the voltage across CP. The time constant is 5 ms."
+  },
+  {
+   "at": [
+    38.5,
+    5.2
+   ],
+   "wrap": 26,
+   "text": "D1 lights while the heater is on."
   }
  ],
  "biquad-notch-50hz": [
   {
    "at": [
-    8.5,
-    18
+    7,
+    -1.5
    ],
-   "text": "V1 is the 10 Hz signal and V2 the 50 Hz hum,\nsame size, added into IN."
+   "wrap": 90,
+   "text": "WHAT IT DOES: removes 50 Hz mains hum from a signal and leaves the wanted 10 Hz signal almost untouched. IN is a 10 Hz sine with a 50 Hz sine of the same size added on top. OUT is the 10 Hz sine alone.\n\nHOW IT WORKS: U1 is a digital filter. 1000 times a second it takes a sample of IN and works out a new output from that sample, the two samples before it and its own last two outputs, using five fixed numbers (coefficients). The three that multiply the input samples are chosen so that a 50 Hz sine adds up to exactly zero: this is a notch, a narrow dip in the frequency response where a signal is blocked. The two that feed the output back make the notch narrow, so frequencies away from 50 Hz, like 10 Hz, pass almost unchanged. No capacitors or inductors are involved: to move the notch you change the numbers.\n\nWATCH: IN swings from 0.5 V to 4.5 V, the two sines adding to 2 V peak around 2.5 V. OUT starts out lumpy, and the hum has faded to under 1 % by about 60 ms. After that OUT swings 1.51 V to 3.49 V, which is the 10 Hz signal at 99 % of its size.\n\nTRY: change V2 to 60 Hz. The notch is fixed at 50 Hz, so the hum is no longer blocked and OUT swings 0.88 V to 4.0 V instead of staying a clean 10 Hz sine."
+  },
+  {
+   "at": [
+    9.5,
+    17.2
+   ],
+   "wrap": 34,
+   "text": "V1 is the signal: 10 Hz, 1 V peak, on a 2.5 V offset so it stays positive. V2 is the hum: 50 Hz, 1 V peak. They are in series, so IN is their sum."
   },
   {
    "at": [
     18.5,
-    23
+    23.2
    ],
-   "text": "U1 is a biquad IIR filter sampled at 1 kHz:\nzeros on the unit circle at 50 Hz, poles just\ninside. OUT is IN without the hum; the 10 Hz\npasses almost untouched."
+   "wrap": 40,
+   "text": "U1 samples IN at 1 kHz. The notch sits at 50 Hz because of the numbers it multiplies by, which is why the hum disappears but the 10 Hz stays."
   }
  ],
  "cruise-control-pid-disturbance": [
   {
    "at": [
-    10.75,
-    11.25
+    12,
+    -3.0
    ],
-   "text": "VS (1.2 V) is the speed setpoint. U1 is a PI\ncontroller; its output U is the throttle."
+   "wrap": 90,
+   "text": "WHAT IT DOES: holds a car at a set speed. VS is the speed you asked for (1.2 V) and U is the throttle. A hill starts at 100 ms and tries to slow the car; the controller opens the throttle until the speed is back on target.\n\nHOW IT WORKS: the car is a capacitor: throttle U pushes current through RUP into CP (the car's momentum) and drag leaks it away through RLP, so V rises while the throttle is above the drag. U1 is a PI controller (proportional plus integral). 1000 times a second it measures the error, setpoint minus V, and sets the throttle to 3 times the error plus a running total of all past errors (the integral). The first part reacts at once. The second keeps growing while any error is left, so U can only stop changing when V is exactly on target. At 100 ms VH drops to -1 V and pulls current out of the speed node through RH, like extra drag. V dips, the integral builds, and U climbs from 3.0 V to 4.0 V to cancel the hill.\n\nWATCH: V climbs from standstill, overshoots to 1.58 V, and is back on 1.2 V by 100 ms. The hill then pulls it down to 1.04 V. It is back within 2 % of 1.2 V by 137 ms and U is up at 4.0 V.\n\nTRY: set U1's ki to 0 so only the proportional part is left. V now sits at 0.65 V before the hill and 0.47 V after it, and nothing brings it back to 1.2 V."
+  },
+  {
+   "at": [
+    3.5,
+    14.3
+   ],
+   "wrap": 24,
+   "text": "VS is the speed you want. U1 compares it with the actual speed V and decides the throttle U."
   },
   {
    "at": [
     26,
-    21.5
+    21.8
    ],
-   "text": "Vehicle: RUP (1 kΩ) drives the speed node V\nthrough CP (10 µF); RLP (2 kΩ) is drag. VH\npushes the hill force through RH (1 kΩ) at 100\nms: V dips, then the integrator raises U until\nV is back at 1.2 V."
+   "wrap": 40,
+   "text": "The car: RUP feeds throttle current in, CP is its momentum, RLP is drag. The speed is the voltage on CP."
+  },
+  {
+   "at": [
+    17.5,
+    29.4
+   ],
+   "wrap": 34,
+   "text": "The hill: when VH steps to -1 V, RH pulls extra current out of the speed node, so the car slows."
   }
  ],
  "fan-speed-temperature-control": [
   {
    "at": [
+    11,
+    -3.0
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: speeds up a 12 V fan as it gets hotter: 20 % drive up to 30 degrees, rising to full speed at 50 degrees.\n\nHOW IT WORKS: sensor VT gives 10 mV per degree (0.30 V is 30 degrees). U1 reads TEMP 2000 times a second and sets the duty of a 25 kHz PWM signal, a square wave whose high time per period is varied: 20 % at 30 degrees, a straight line up to 100 % at 50. PWM switches MOSFET Q1, which connects the fan to ground and so puts the full 12 V across it for that share of each period. 25 kHz is too fast for the fan to follow, so it feels the average, 12 V times the duty. When Q1 turns off, the fan winding keeps pushing current, and D1 gives it a path back to 12 V instead of letting the drain voltage spike.\n\nWATCH: the duty is 20 % at the start, 55 % at 40 ms (39 degrees), 83 % at 60 ms and 100 % from 71 ms (50 degrees). Q1's drain never exceeds 12.8 V because of D1.\n\nTRY: end the VT ramp at 0.40 V (40 degrees). The duty climbs only to about 57 % and the fan never reaches full speed."
+  },
+  {
+   "at": [
     13.5,
-    11.5
+    10.8
    ],
-   "text": "VT is the LM35 sensor (10 mV per degree), a\nramp from 25 to 60 degrees."
+   "wrap": 28,
+   "text": "VT stands in for the temperature sensor: a ramp from 25 to 60 degrees at 10 mV per degree."
   },
   {
    "at": [
-    13.75,
-    26.25
+    13.5,
+    25.3
    ],
-   "text": "U1 reads TEMP and sets the 25 kHz PWM duty: 20\n% at 30 degrees, rising to 100 % at 50\ndegrees."
+   "wrap": 32,
+   "text": "U1 turns temperature into a PWM duty."
   },
   {
    "at": [
-    24.75,
-    15.75
+    36.5,
+    26.4
    ],
-   "text": "Q1 switches the 12 V fan M1 on the low side;\nD1 clamps the turn-off spike. The fan speeds\nup as the temperature climbs."
+   "wrap": 34,
+   "text": "Q1 is the switch: while PWM is high the fan gets the full 12 V."
+  },
+  {
+   "at": [
+    45.5,
+    13.2
+   ],
+   "wrap": 24,
+   "text": "D1 catches the fan's current when Q1 turns off."
   }
  ],
  "fir-moving-average-filter": [
   {
    "at": [
-    8.5,
-    18
+    7,
+    -0.8
    ],
-   "text": "V1 is a 20 Hz square wave and V2 300 Hz\ninterference, added into IN."
+   "wrap": 90,
+   "text": "WHAT IT DOES: smooths a signal by averaging. Here it strips 300 Hz interference off a 20 Hz square wave.\n\nHOW IT WORKS: U1 takes a sample of IN every millisecond and remembers the last five. Its output is their average, each one multiplied by 0.2 and added up. A slow signal hardly changes in 5 ms, so its average is nearly the signal itself. The 300 Hz interference swings up and down faster than that, so within the five samples its highs and lows cancel and only about a quarter of its size is left. The price is that a sudden edge cannot jump through the average. It ramps over five samples, 5 ms.\n\nWATCH: IN is a square wave between 1 V and 3 V with 1 V peak to peak of 300 Hz ripple on both levels. On OUT that ripple is only 0.24 V peak to peak (2.88 V to 3.12 V on the high level) and each edge slopes over 5 ms.\n\nTRY: change V2 to 200 Hz. The ripple vanishes completely and OUT sits at a flat 3.000 V: at 200 Hz exactly one full cycle fits in the five samples being averaged, and a full cycle averages to zero."
+  },
+  {
+   "at": [
+    9.5,
+    17.6
+   ],
+   "wrap": 32,
+   "text": "V1 is the 20 Hz square wave you want. V2 is 300 Hz interference. They are in series, so IN is both added together."
   },
   {
    "at": [
     18.5,
-    23
+    23.2
    ],
-   "text": "U1 is a 5-tap moving average (0.2 each, 1\nkHz): it cuts the 300 Hz to about a quarter\nand only slows the square edges by five\nsamples."
+   "wrap": 42,
+   "text": "U1 averages the last five samples. All five weights are 0.2, so it is a plain moving average."
   }
  ],
  "iir-low-pass-filter-block": [
   {
    "at": [
-    8.5,
-    18
+    7,
+    -2.3
    ],
-   "text": "V1 is a 10 Hz square wave and V2 a 200 Hz\ninterferer, added into IN."
+   "wrap": 90,
+   "text": "WHAT IT DOES: smooths a signal the way an RC low-pass filter does, but with a calculation: it turns a 10 Hz square wave with 200 Hz interference into a clean wave with exponential edges.\n\nHOW IT WORKS: every millisecond U1 computes new output = 0.1 x new sample + 0.9 x previous output. The output therefore moves only a tenth of the way toward the input at each step, like a capacitor charging through a resistor. Because it feeds its own last output back in, this is an IIR (infinite impulse response) filter, and it gets this smoothness from one multiplication per step. After n steps the output has covered 1-0.9^n of a jump: 63 % after about 10 steps, which is a time constant of 10 ms. The 200 Hz interference reverses direction every 2.5 steps, far too quick for the output to follow, so only about 9 % of it gets through.\n\nWATCH: after each edge OUT is 63 % of the way to the new level 10 ms later and has settled in about 50 ms. The interference is 1 V peak to peak on IN and about 0.09 V on OUT.\n\nTRY: change the filter's coefficients to b=0.02 and a=[1,-0.98] (a fifth of the input weight and a longer memory). The time constant becomes 50 ms: after an edge OUT is only 63 % of the way there at 50 ms."
+  },
+  {
+   "at": [
+    9.5,
+    17.6
+   ],
+   "wrap": 32,
+   "text": "V1 is a 10 Hz square wave, V2 is 200 Hz interference. IN is their sum."
   },
   {
    "at": [
     18.5,
-    23.25
+    23.2
    ],
-   "text": "U1 is y[n] = 0.1 x[n] + 0.9 y[n-1] at 1 kHz:\nthe digital version of an RC, time constant\nabout 10 ms. OUT is the smoothed wave."
+   "wrap": 40,
+   "text": "U1 is the filter. The 0.9 in its formula is its memory: the closer to 1, the slower and smoother the output."
   }
  ],
  "lead-compensator-network": [
   {
    "at": [
-    6.75,
-    19.25
+    9,
+    -5.0
    ],
-   "text": "R1 (1 kΩ) in parallel with C1 (159 nF), then\nR2 (111 Ω) to ground: a zero at 1 kHz and a\npole at 10 kHz."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes the output lead the input in phase over a band of frequencies, at the cost of losing signal at low frequencies. Control loops use a phase lead like this to stay stable. Run the AC sweep: the gain climbs from -20 dB to 0 dB between 1 kHz and 10 kHz, and the phase peaks at +55 degrees near 3.2 kHz.\n\nHOW IT WORKS: at low frequencies C1 passes almost nothing, so IN reaches OUT only through R1 and R2 as a divider: R2/(R1+R2) = 111/1111 = 0.1, which is -20 dB. As the frequency rises C1 passes more and more current around R1, so more signal reaches R2 and the gain climbs. The current through a capacitor leads its voltage, and that is where the output's phase lead comes from while the gain is climbing. The climb starts at 1 kHz (where C1's resistance equals R1) and levels off near 10 kHz, where C1 behaves like a short and OUT equals IN.\n\nWATCH: in the AC plot the gain is -20 dB at 100 Hz, -17 dB at 1 kHz, -10 dB at 3.2 kHz, -3 dB at 10 kHz and 0 dB at 100 kHz. The phase is 5 degrees at 100 Hz, 39 at 1 kHz, 55 at 3.2 kHz and 39 at 10 kHz. In the 3 kHz transient OUT peaks at 0.30 V for a 1 V input and crosses zero 0.05 ms ahead of IN.\n\nTRY: change R2 to 1k. The gain climb shrinks to 6 dB (-6 dB to 0 dB) and the peak phase lead falls from 55 degrees to 19.5 degrees, at 1.4 kHz."
   },
   {
    "at": [
-    12.25,
-    7.5
+    4.5,
+    20.6
    ],
-   "text": "The gain climbs 20 dB between them and the\nphase leads by up to 55 degrees near 3 kHz.\nRun the AC sweep."
+   "wrap": 28,
+   "text": "V1 is the signal. In the AC sweep its frequency is stepped from 10 Hz to 1 MHz."
+  },
+  {
+   "at": [
+    13.5,
+    21.8
+   ],
+   "wrap": 40,
+   "text": "C1 is a bypass around R1. At low frequencies it passes nothing, so the signal has to go through R1 and is cut down. At high frequencies it carries the signal around R1."
+  },
+  {
+   "at": [
+    27.5,
+    13
+   ],
+   "wrap": 28,
+   "text": "R2 sets how much of the signal gets through: the lower it is, the bigger the gain change."
   }
  ],
  "p-vs-pi-control-steady-state-error": [
   {
    "at": [
-    6.25,
-    19.25
+    -13,
+    10
    ],
-   "text": "VS (1.5 V) is the setpoint for both loops.\nTop: U1 is proportional only (kp = 4); the\nplant RUA, CA, RLA is a heated body."
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows why a proportional controller alone can never quite reach its setpoint, and how adding an integral term fixes that. Both loops try to bring an identical heated body to 1.5 V. The top one (TP) has a P-only controller, the bottom one (TI) has PI.\n\nHOW IT WORKS: in each loop the controller output drives a heater through RU into the body CA, which leaks heat away through RL, so T is always half the drive voltage U. To hold 1.5 V, U must be 3.0 V. A P-only controller makes U = 4 x error, and it can only produce an output while there is an error. The loop settles where the two meet: U = 2T and U = 4(1.5-T), so T = 1.0 V and the 0.5 V of error is permanent. The PI controller adds the integral: a running total of the error that keeps growing while any error is left. U keeps rising until the error is exactly zero, which is when T = 1.5 V and U = 3.0 V.\n\nWATCH: ignore the first 5 ms, where both lines start at 2.5 V left over from the start-up state. TP then sits flat at 1.00 V, 0.5 V short of SP. TI climbs: 1.15 V at 5 ms, 1.46 V at 40 ms and 1.50 V at 100 ms, and its heater drive ends at 3.0 V against 2.0 V for the P-only loop.\n\nTRY: raise U1's kp from 4 to 20. TP now settles at 1.36 V: more gain shrinks the error to 0.14 V but cannot remove it."
   },
   {
    "at": [
-    8.5,
-    34.25
+    10.5,
+    8.6
    ],
-   "text": "Bottom: U2 adds integral action on an\nidentical plant. TP settles short at 1.0 V, a\none-third error; TPI creeps up to 1.5 V."
+   "wrap": 34,
+   "text": "VS is the 1.5 V target for both loops."
+  },
+  {
+   "at": [
+    24.5,
+    21.6
+   ],
+   "wrap": 34,
+   "text": "U1 is a P-only controller: its output is just 4 times the error."
+  },
+  {
+   "at": [
+    28,
+    18.5
+   ],
+   "wrap": 34,
+   "text": "The heated body: RUA feeds heat in, CA stores it, RLA lets it leak."
+  },
+  {
+   "at": [
+    24.5,
+    36.3
+   ],
+   "wrap": 40,
+   "text": "U2 adds the integral term (ki = 400), on an identical body. This is the only difference."
   }
  ],
  "pid-temperature-controller": [
   {
    "at": [
-    11,
-    9.25
+    12,
+    -3.5
    ],
-   "text": "VS steps the setpoint from 1 V to 2 V. U1 is\nthe PID block; its output U drives the heater."
+   "wrap": 90,
+   "text": "WHAT IT DOES: holds a heated body at the setpoint SP. The setpoint steps from 1 V to 2 V at 40 ms, so the controller has to heat the body up quickly and then hold it there.\n\nHOW IT WORKS: T is the voltage on CP, the heat stored in the body. The heater drive U pushes heat in through RUP and RLP leaks it away (5 ms time constant), so half of U is lost: holding T at 2 V needs U = 4 V. PID block U1 works out U 2000 times a second from the error, setpoint minus T. The proportional part gives 4 times the error, an immediate push in proportion to how far off T is. The integral part adds up the error over time (400 per second), removing the small error the proportional part leaves behind. The derivative part (kd = 0) is switched off. When the setpoint steps, the error jumps to 1 V, so U saturates at its 5 V limit and T climbs fast. As T nears 2 V the error shrinks and the integral, which kept building, settles U at the 4 V that holds T there.\n\nWATCH: before the step T is about 1 V with U at 2 V. At 40 ms U jumps to its 5 V limit, T crosses 1.9 V at 59 ms and reaches 1.995 V by 100 ms while U settles to 4.0 V.\n\nTRY: set ki to 0. T settles at only 0.67 V for the 1 V setpoint and 1.33 V for the 2 V one. The integral term is what closes the last gap."
   },
   {
    "at": [
-    24.75,
-    21
+    4.8,
+    13.2
    ],
-   "text": "RUP (1 kΩ), CP (10 µF) and RLP (1 kΩ): heater\ninto a heat capacity that leaks to ambient,\ntime constant 5 ms. The integral term removes\nthe error the proportional part leaves."
+   "wrap": 24,
+   "text": "VS is the setpoint, stepping from 1 V to 2 V at 40 ms."
+  },
+  {
+   "at": [
+    14,
+    24.3
+   ],
+   "wrap": 32,
+   "text": "U1 is the PID controller. Its output U is the heater drive, limited to 0 to 5 V."
+  },
+  {
+   "at": [
+    26,
+    22.1
+   ],
+   "wrap": 42,
+   "text": "The body: RUP feeds heat in, CP stores it and RLP lets it leak out to the surroundings. T is the voltage on CP."
+  },
+  {
+   "at": [
+    52.5,
+    8.3
+   ],
+   "wrap": 24,
+   "text": "D1 lights with the heater drive."
   }
  ],
  "servo-position-loop": [
   {
    "at": [
-    11,
-    26.25
+    12,
+    -1.5
    ],
-   "text": "VS steps the position setpoint from 1 V to 3\nV. U1 is a proportional controller; its output\nU drives the motor."
+   "wrap": 90,
+   "text": "WHAT IT DOES: moves a motor shaft to a commanded position and holds it there. VS is the target position and steps from 1 V to 3 V at 50 ms. POS is the position the shaft actually reaches.\n\nHOW IT WORKS: motor speed SPD follows the drive voltage U with a lag (RS and CS, 5 ms), because a motor cannot reach speed instantly. Position is the running total of speed: G1 feeds SPD as current into CP, so POS keeps changing while SPD is not zero, like an odometer. The plant itself is an integrator. POS can only stop moving when SPD is zero, so a proportional controller (U = 1.5 x error) already reaches the target exactly: no integral term is needed. At the step the error is 2 V, so U jumps to 3 V, SPD builds up and POS climbs. The shaft is moving fast when it reaches the target, so it carries on past it, the error reverses and U goes slightly negative to brake it.\n\nWATCH: POS rises, first crosses 3 V at 65 ms, overshoots to 3.23 V and settles on 3.00 V by about 120 ms. U jumps to 3.0 V at the step and dips to -0.35 V during the braking.\n\nTRY: lower U1's kp to 0.5. The overshoot disappears but POS is slower: it reaches 2.9 V at 97 ms instead of 64 ms. With kp = 4 it overshoots by 0.58 V and U hits its 5 V limit."
   },
   {
    "at": [
-    24.25,
-    23
+    4.8,
+    14.4
    ],
-   "text": "RS and CS (1 kΩ, 5 µF) are the motor's speed\nlag (SPD). G1 and CP integrate speed into\nposition POS, so there is no steady-state\nerror."
+   "wrap": 26,
+   "text": "VS is the target position. U1 compares it with the real position POS and sets the motor drive U."
+  },
+  {
+   "at": [
+    26,
+    21.2
+   ],
+   "wrap": 36,
+   "text": "The motor: RS and CS make the speed lag the drive voltage by 5 ms."
+  },
+  {
+   "at": [
+    34,
+    31.6
+   ],
+   "wrap": 34,
+   "text": "G1 turns speed into current, and CP adds it up. The voltage on CP is the position."
   }
  ],
  "step-response-ziegler-nichols": [
   {
    "at": [
-    11.25,
-    18
+    9,
+    -2.3
    ],
-   "text": "VS steps 2 V into three RC lags (5 kΩ, 1 µF =\n5 ms each) in series, separated by unity\nbuffers EA and EB."
+   "wrap": 90,
+   "text": "WHAT IT DOES: measures a plant (the thing a controller will have to control) so you can pick PID gains from the measurement instead of guessing. It is the Ziegler-Nichols reaction curve method. There is no controller: the step goes straight into the plant.\n\nHOW IT WORKS: VS jumps from 0 V to 2 V at 5 ms. It passes through three RC lags (5 kohm and 1 uF, 5 ms each). One lag alone starts moving at once, along a plain exponential. Buffers EA and EB stop each lag loading the one before, so the lags compound: stage 2 only starts to move as stage 1 rises, and stage 3 after that. S3 therefore starts slowly, speeds up, then slows again: an S-shaped curve, like a heater with a delay in its sensor. Draw a tangent at the steepest point of S3. It leaves the starting level after a delay L and takes a further time T to reach the final value. K is the final value divided by the step size. The PID rule is Kp = 1.2 T / (K L), integral time 2 L, derivative time 0.5 L.\n\nWATCH: S1 is a plain RC curve, 63 % done 5 ms after the step. S3's steepest point is 10 ms after the step at 0.65 V, climbing 0.108 V per ms. The tangent gives L = 4.0 ms and T = 18.5 ms, and K = 1, so Kp = 1.2 x 18.5 / (1 x 4.0) = 5.5.\n\nTRY: change RC to 10k, so the last stage is slower. L = 5.0 ms and T = 24.6 ms, so Kp becomes 5.9."
   },
   {
    "at": [
-    16.75,
-    26
+    11.2,
+    19.0
    ],
-   "text": "S1, S2, S3 show the S-shaped curve. Its\ntangent at the inflection gives the delay L\nand time T for the Ziegler-Nichols rules."
+   "wrap": 22,
+   "text": "VS is the step: 0 V to 2 V at 5 ms."
+  },
+  {
+   "at": [
+    13,
+    26.2
+   ],
+   "wrap": 36,
+   "text": "S1, S2 and S3 are the outputs of the three lags. The delay and rise time of S3 are what you measure."
+  },
+  {
+   "at": [
+    35.5,
+    28.2
+   ],
+   "wrap": 34,
+   "text": "EA and EB are unity-gain buffers. They stop each lag from loading the one before."
   }
  ],
  "tank-level-on-off-control": [
   {
    "at": [
-    13.75,
-    11
+    10,
+    -7.5
    ],
-   "text": "VSP (2 V) is the level setpoint. U1 has 0.5 V\nof hysteresis: the pump (D1) starts below 1.75\nV and stops above 2.25 V, so it does not\nchatter."
+   "wrap": 90,
+   "text": "WHAT IT DOES: keeps a tank's level between two limits by switching a pump fully on or fully off. The level is the voltage on capacitor C1 (a capacitor holds charge as a tank holds water).\n\nHOW IT WORKS: while PUMP is high, current flows through RP into C1 and the level rises. RD drains C1 all the time, so the level falls whenever the pump is off. Comparator U1 starts the pump when LEVEL falls below 1.75 V and stops it only when LEVEL passes 2.25 V. That 0.5 V gap around the 2 V setpoint is the hysteresis. Without it the pump would switch on and off thousands of times a second right at 2 V, which would wear it out. With it, each pump run is long and the level just saws up and down in the band.\n\nWATCH: LEVEL starts high at 3.3 V, so the pump stays off while the tank drains to 1.75 V at 43 ms. From then on it saws between 1.75 V and 2.25 V once every 42 ms, with the pump on for 26 ms of each cycle (60 %). D1 lights while the pump runs.\n\nTRY: change RD to 5k, a leak too big for the pump. With the pump on, the level can only reach 1.66 V (5 V x 5k/(10k+5k)), so it never gets to 2.25 V and the pump runs forever with the level stuck at 1.66 V. With RD at 10k the pump is on for 82 % of the time."
+  },
+  {
+   "at": [
+    12.5,
+    10.2
+   ],
+   "wrap": 30,
+   "text": "VSP is the level you want: 2 V. U1 compares it with LEVEL."
+  },
+  {
+   "at": [
+    13.5,
+    23.8
+   ],
+   "wrap": 36,
+   "text": "U1 starts the pump below 1.75 V and stops it above 2.25 V. Between those limits it keeps its last decision."
   },
   {
    "at": [
     26.5,
-    21.25
+    22.4
    ],
-   "text": "RP (10 kΩ) charges C1 (the tank level) when\nthe pump is on; RD (20 kΩ) drains it. LEVEL\nsaws up and down inside the band."
+   "wrap": 40,
+   "text": "The tank: RP lets the pump fill C1, RD drains it. The voltage on C1 is the level."
+  },
+  {
+   "at": [
+    38.5,
+    5.2
+   ],
+   "wrap": 26,
+   "text": "D1 lights while the pump is on."
   }
  ]
 }

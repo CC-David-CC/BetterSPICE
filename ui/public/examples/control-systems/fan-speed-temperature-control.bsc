@@ -35,8 +35,10 @@
     {"label":"PWM","kind":"v","at":[26,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[13.5,11.5],"text":"VT is the LM35 sensor (10 mV per degree), a\nramp from 25 to 60 degrees.","explain":true},
-    {"kind":"text","at":[13.75,26.25],"text":"U1 reads TEMP and sets the 25 kHz PWM duty: 20\n% at 30 degrees, rising to 100 % at 50\ndegrees.","explain":true},
-    {"kind":"text","at":[24.75,15.75],"text":"Q1 switches the 12 V fan M1 on the low side;\nD1 clamps the turn-off spike. The fan speeds\nup as the temperature climbs.","explain":true}
+    {"kind":"text","at":[11,-3],"text":"WHAT IT DOES: speeds up a 12 V fan as it gets hotter: 20 % drive up to 30 degrees, rising\nto full speed at 50 degrees.\n\nHOW IT WORKS: sensor VT gives 10 mV per degree (0.30 V is 30 degrees). U1 reads TEMP 2000\ntimes a second and sets the duty of a 25 kHz PWM signal, a square wave whose high time per\nperiod is varied: 20 % at 30 degrees, a straight line up to 100 % at 50. PWM switches\nMOSFET Q1, which connects the fan to ground and so puts the full 12 V across it for that\nshare of each period. 25 kHz is too fast for the fan to follow, so it feels the average,\n12 V times the duty. When Q1 turns off, the fan winding keeps pushing current, and D1\ngives it a path back to 12 V instead of letting the drain voltage spike.\n\nWATCH: the duty is 20 % at the start, 55 % at 40 ms (39 degrees), 83 % at 60 ms and 100 %\nfrom 71 ms (50 degrees). Q1's drain never exceeds 12.8 V because of D1.\n\nTRY: end the VT ramp at 0.40 V (40 degrees). The duty climbs only to about 57 % and the\nfan never reaches full speed.","explain":true},
+    {"kind":"text","at":[13.5,10.8],"text":"VT stands in for the\ntemperature sensor: a ramp\nfrom 25 to 60 degrees at 10\nmV per degree.","explain":true},
+    {"kind":"text","at":[13.5,25.3],"text":"U1 turns temperature into a PWM\nduty.","explain":true},
+    {"kind":"text","at":[36.5,26.4],"text":"Q1 is the switch: while PWM is\nhigh the fan gets the full 12 V.","explain":true},
+    {"kind":"text","at":[45.5,13.2],"text":"D1 catches the fan's\ncurrent when Q1 turns\noff.","explain":true}
   ]
 }

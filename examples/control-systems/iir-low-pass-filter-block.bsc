@@ -25,7 +25,8 @@
     {"label":"OUT","kind":"v","at":[36,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[8.5,18],"text":"V1 is a 10 Hz square wave and V2 a 200 Hz\ninterferer, added into IN.","explain":true},
-    {"kind":"text","at":[18.5,23.25],"text":"U1 is y[n] = 0.1 x[n] + 0.9 y[n-1] at 1 kHz:\nthe digital version of an RC, time constant\nabout 10 ms. OUT is the smoothed wave.","explain":true}
+    {"kind":"text","at":[7,-2.3],"text":"WHAT IT DOES: smooths a signal the way an RC low-pass filter does, but with a calculation:\nit turns a 10 Hz square wave with 200 Hz interference into a clean wave with exponential\nedges.\n\nHOW IT WORKS: every millisecond U1 computes new output = 0.1 x new sample + 0.9 x previous\noutput. The output therefore moves only a tenth of the way toward the input at each step,\nlike a capacitor charging through a resistor. Because it feeds its own last output back\nin, this is an IIR (infinite impulse response) filter, and it gets this smoothness from\none multiplication per step. After n steps the output has covered 1-0.9^n of a jump: 63 %\nafter about 10 steps, which is a time constant of 10 ms. The 200 Hz interference reverses\ndirection every 2.5 steps, far too quick for the output to follow, so only about 9 % of it\ngets through.\n\nWATCH: after each edge OUT is 63 % of the way to the new level 10 ms later and has settled\nin about 50 ms. The interference is 1 V peak to peak on IN and about 0.09 V on OUT.\n\nTRY: change the filter's coefficients to b=0.02 and a=[1,-0.98] (a fifth of the input\nweight and a longer memory). The time constant becomes 50 ms: after an edge OUT is only 63\n% of the way there at 50 ms.","explain":true},
+    {"kind":"text","at":[9.5,17.6],"text":"V1 is a 10 Hz square wave, V2 is\n200 Hz interference. IN is their\nsum.","explain":true},
+    {"kind":"text","at":[18.5,23.2],"text":"U1 is the filter. The 0.9 in its formula\nis its memory: the closer to 1, the\nslower and smoother the output.","explain":true}
   ]
 }

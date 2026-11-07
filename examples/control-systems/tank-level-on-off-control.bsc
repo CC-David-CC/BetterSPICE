@@ -40,7 +40,10 @@
     {"label":"PUMP","kind":"v","at":[23,18]}
   ],
   "graphics": [
-    {"kind":"text","at":[13.75,11],"text":"VSP (2 V) is the level setpoint. U1 has 0.5 V\nof hysteresis: the pump (D1) starts below 1.75\nV and stops above 2.25 V, so it does not\nchatter.","explain":true},
-    {"kind":"text","at":[26.5,21.25],"text":"RP (10 kΩ) charges C1 (the tank level) when\nthe pump is on; RD (20 kΩ) drains it. LEVEL\nsaws up and down inside the band.","explain":true}
+    {"kind":"text","at":[10,-7.5],"text":"WHAT IT DOES: keeps a tank's level between two limits by switching a pump fully on or\nfully off. The level is the voltage on capacitor C1 (a capacitor holds charge as a tank\nholds water).\n\nHOW IT WORKS: while PUMP is high, current flows through RP into C1 and the level rises. RD\ndrains C1 all the time, so the level falls whenever the pump is off. Comparator U1 starts\nthe pump when LEVEL falls below 1.75 V and stops it only when LEVEL passes 2.25 V. That\n0.5 V gap around the 2 V setpoint is the hysteresis. Without it the pump would switch on\nand off thousands of times a second right at 2 V, which would wear it out. With it, each\npump run is long and the level just saws up and down in the band.\n\nWATCH: LEVEL starts high at 3.3 V, so the pump stays off while the tank drains to 1.75 V\nat 43 ms. From then on it saws between 1.75 V and 2.25 V once every 42 ms, with the pump\non for 26 ms of each cycle (60 %). D1 lights while the pump runs.\n\nTRY: change RD to 5k, a leak too big for the pump. With the pump on, the level can only\nreach 1.66 V (5 V x 5k/(10k+5k)), so it never gets to 2.25 V and the pump runs forever\nwith the level stuck at 1.66 V. With RD at 10k the pump is on for 82 % of the time.","explain":true},
+    {"kind":"text","at":[12.5,10.2],"text":"VSP is the level you want: 2\nV. U1 compares it with LEVEL.","explain":true},
+    {"kind":"text","at":[13.5,23.8],"text":"U1 starts the pump below 1.75 V and\nstops it above 2.25 V. Between those\nlimits it keeps its last decision.","explain":true},
+    {"kind":"text","at":[26.5,22.4],"text":"The tank: RP lets the pump fill C1, RD\ndrains it. The voltage on C1 is the\nlevel.","explain":true},
+    {"kind":"text","at":[38.5,5.2],"text":"D1 lights while the pump\nis on.","explain":true}
   ]
 }

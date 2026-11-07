@@ -25,7 +25,8 @@
     {"label":"OUT","kind":"v","at":[36,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[8.5,18],"text":"V1 is the 10 Hz signal and V2 the 50 Hz hum,\nsame size, added into IN.","explain":true},
-    {"kind":"text","at":[18.5,23],"text":"U1 is a biquad IIR filter sampled at 1 kHz:\nzeros on the unit circle at 50 Hz, poles just\ninside. OUT is IN without the hum; the 10 Hz\npasses almost untouched.","explain":true}
+    {"kind":"text","at":[7,-1.5],"text":"WHAT IT DOES: removes 50 Hz mains hum from a signal and leaves the wanted 10 Hz signal\nalmost untouched. IN is a 10 Hz sine with a 50 Hz sine of the same size added on top. OUT\nis the 10 Hz sine alone.\n\nHOW IT WORKS: U1 is a digital filter. 1000 times a second it takes a sample of IN and\nworks out a new output from that sample, the two samples before it and its own last two\noutputs, using five fixed numbers (coefficients). The three that multiply the input\nsamples are chosen so that a 50 Hz sine adds up to exactly zero: this is a notch, a narrow\ndip in the frequency response where a signal is blocked. The two that feed the output back\nmake the notch narrow, so frequencies away from 50 Hz, like 10 Hz, pass almost unchanged.\nNo capacitors or inductors are involved: to move the notch you change the numbers.\n\nWATCH: IN swings from 0.5 V to 4.5 V, the two sines adding to 2 V peak around 2.5 V. OUT\nstarts out lumpy, and the hum has faded to under 1 % by about 60 ms. After that OUT swings\n1.51 V to 3.49 V, which is the 10 Hz signal at 99 % of its size.\n\nTRY: change V2 to 60 Hz. The notch is fixed at 50 Hz, so the hum is no longer blocked and\nOUT swings 0.88 V to 4.0 V instead of staying a clean 10 Hz sine.","explain":true},
+    {"kind":"text","at":[9.5,17.2],"text":"V1 is the signal: 10 Hz, 1 V peak,\non a 2.5 V offset so it stays\npositive. V2 is the hum: 50 Hz, 1\nV peak. They are in series, so IN\nis their sum.","explain":true},
+    {"kind":"text","at":[18.5,23.2],"text":"U1 samples IN at 1 kHz. The notch sits\nat 50 Hz because of the numbers it\nmultiplies by, which is why the hum\ndisappears but the 10 Hz stays.","explain":true}
   ]
 }
