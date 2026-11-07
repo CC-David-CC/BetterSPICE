@@ -19,7 +19,7 @@ import {
   buildBspart, runChecks, fileName, isFilled, toJson, fieldNumbers, fieldIssues, resolve, defaultPins, autoAssign, symbolSync, syncSymbol,
   liveDefs, stepErrors, isGeneric, condUnit, normPin, dispUnit, type Resolved,
 } from './build';
-import { PACKAGES, findPackage, type PkgPreset } from './packages';
+import { PACKAGES, findPackage, packagesFor, type PkgPreset } from './packages';
 import { verifyPart, type VerifyResult } from './verify';
 import { importBspartText } from './open';
 import { TYPE_SYM } from '@/panels/inspector/params';
@@ -462,7 +462,10 @@ function StepPins({ t, r }: { t: Template; r: Resolved }) {
   const funcs = [...dev, 'nc', 'other'];
   const nums = pk.pins.map(p => p.number.trim());
   const pre = findPackage(pk.name);
-  const groups = [...new Set(PACKAGES.map(p => p.group))];
+  const offered = packagesFor(t.kind, r.type ?? wiz.value.device, templates.value);
+  const groups = [...new Set(offered.map(p => p.group))];
+  // a package saved earlier stays visible even when this kind of part doesn't offer it; the Check step warns about it
+  const offList = !!pre && !offered.some(p => p.name === pre.name);
   const applyPreset = (p: PkgPreset) => {
     const cur = wiz.value.pkg.pins;
     patch({ pkg: { ...wiz.value.pkg, name: p.name, mounting: p.mounting, pins: cur.length < p.pins ? resizePins(cur, p.pins) : cur } });
@@ -471,10 +474,11 @@ function StepPins({ t, r }: { t: Template; r: Resolved }) {
     <div class="fgrp"><h4>Package</h4>
       <label class="idrow"><span class="nm">Common package</span>
         <select class="input" value={pre?.name ?? ''} aria-label="Common package" onChange={e => { const p = PACKAGES.find(x => x.name === (e.currentTarget as HTMLSelectElement).value); if (p) applyPreset(p); }}>
-          <option value="">Pick one to fill name, mounting and pin count…</option>
-          {groups.map(g => <optgroup key={g} label={g}>{PACKAGES.filter(p => p.group === g).map(p => <option key={p.name} value={p.name}>{p.name} · {p.pins} pins</option>)}</optgroup>)}
+          <option value="">{offered.length ? 'Pick one to fill name, mounting and pin count…' : 'No common packages for this part: type the name below'}</option>
+          {groups.map(g => <optgroup key={g} label={g}>{offered.filter(p => p.group === g).map(p => <option key={p.name} value={p.name}>{p.name} · {p.pins} pins</option>)}</optgroup>)}
+          {offList && pre && <option value={pre.name}>{pre.name} · not usual for this part</option>}
         </select>
-        <span class="hint"><span>{pre ? `${pre.name}: ${pre.pins} pins, ${pre.mounting === 'smd' ? 'surface mount' : 'through hole'}${pre.note ? `, ${pre.note}` : ''}.` : 'Or type any package name below.'}</span></span></label>
+        <span class="hint"><span>{offList && pre ? `${pre.name} is not a usual package for this kind of part. Pick another, or keep it if the datasheet really says so.` : pre ? `${pre.name}: ${pre.pins} pins, ${pre.mounting === 'smd' ? 'surface mount' : 'through hole'}${pre.note ? `, ${pre.note}` : ''}.` : 'Or type any package name below.'}</span></span></label>
       <label class="idrow"><span class="nm">Package name</span><input class="input" value={pk.name} placeholder="SOT-23-5" aria-label="Package name" onInput={e => patch({ pkg: { ...pk, name: (e.currentTarget as HTMLInputElement).value } })} /><span class="hint"><span>Package outline name from the ordering information or the mechanical drawing.</span></span></label>
       <label class="idrow"><span class="nm">Mounting</span>
         <select class="input" value={pk.mounting} aria-label="Mounting" onChange={e => patch({ pkg: { ...pk, mounting: (e.currentTarget as HTMLSelectElement).value as Mounting } })}><option value="smd">Surface mount</option><option value="tht">Through hole</option><option value="chassis">Chassis (screw, panel)</option><option value="module">Module / board</option></select>

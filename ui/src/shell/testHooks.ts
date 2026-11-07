@@ -146,12 +146,13 @@ export function installTestHooks() {
     /** the Analysis view's state and the shell adapters (tools/qa/analysis.mjs) */
     A: AnalysisState, adapters: Adapters, wasm: loadWasmModule, scopeOpts: ScopeOpts, scopes: Scopes,
     agent: (method: string, params: Record<string, unknown> = {}) => import('@/agent/bridge').then(b => b.callAsAgent(method, params as any, 'qa')),
-    wizard: (step: number) => {
+    wizard: (step: number, template = 'regulator.ldo', pkgName?: string) => {
       // a fresh draft (an earlier edit's part, variant or symbol must not leak into the sample)
       wiz.value = emptyWiz();
-      patch({ template: 'regulator.ldo', step, identity: { ...wiz.value.identity, mpn: 'AP2112K-3.3TRG1', manufacturer: 'Diodes Incorporated', datasheetFile: 'AP2112.pdf' },
+      patch({ template, step, identity: { ...wiz.value.identity, mpn: 'AP2112K-3.3TRG1', manufacturer: 'Diodes Incorporated', datasheetFile: 'AP2112.pdf' },
         values: { vout: { min: '3.25', typ: '3.3', max: '3.35', page: '4' }, vdo: { typ: '250m', max: '400m', page: '4' }, iout_max: { max: '600m' }, iq: { typ: '55u', max: '80u' }, vin: { min: '3.7', max: '6' }, cout_min: { min: '1u' } },
         pkg: { name: 'SOT-23-5', mounting: 'smd', pins: [{ number: '1', name: 'VIN', function: 'in' }, { number: '2', name: 'GND', function: 'gnd' }, { number: '3', name: 'EN', function: 'en' }, { number: '4', name: 'NC', function: 'nc' }, { number: '5', name: 'VOUT', function: 'out' }] } });
+      if (pkgName !== undefined) patch({ pkg: { ...wiz.value.pkg, name: pkgName } });
       dialog.value = 'wizard';
     },
   };

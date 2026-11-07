@@ -7,9 +7,9 @@ import { bspartToDraft, liveMapping, type PartDraft } from '@/editor/bspart';
 import { auditSymbol, type SymbolDoc } from '@/editor/symbols/usersym';
 import { paramDefs, type ParamDef } from '@/panels/inspector/params';
 import { icBox, fitBody, guessPin } from '@/symbol-editor/model';
-import { sectionOf, type Template, type TField, type Col } from './templates';
+import { sectionOf, templates, type Template, type TField, type Col } from './templates';
 import { normalize, type WizState, type PinRow, type FieldVal } from './state';
-import { findPackage } from './packages';
+import { findPackage, packagesFor } from './packages';
 
 /** The "Any device" template's kind (parts/templates/generic.json). */
 export const GENERIC = 'generic.device';
@@ -422,6 +422,7 @@ export function runChecks(st: WizState, t: Template | undefined): Check[] {
     if (extra.length) out.push({ level: 'warn', text: `${extra.join(', ')} ${extra.length > 1 ? 'are not pins' : 'is not a pin'} of the ${r.type ?? 'device'} model: kept in the file, left open in the simulation.`, step: 3 });
     const pre = findPackage(st.pkg.name);
     if (pre && pre.pins !== pins.length) out.push({ level: 'warn', text: `${pre.name} has ${pre.pins} pins${pre.note ? ` (${pre.note})` : ''}; the pin table lists ${pins.length}.`, step: 3 });
+    if (pre && !packagesFor(t.kind, r.type ?? st.device, templates.value).some(p => p.name === pre.name)) out.push({ level: 'warn', text: `${pre.name} is not a usual package for ${/^[aeiou]/i.test(t.label) ? 'an' : 'a'} ${t.label.split('·').pop()!.trim()}: check the datasheet.`, step: 3 });
   } else out.push({ level: 'warn', text: 'No package pins yet: add them on step 4 (or pick a package).', step: 3 });
   // symbol
   if (st.symbol) {
