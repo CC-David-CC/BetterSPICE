@@ -35,6 +35,11 @@
     {"label":"LSB (Q0)","kind":"v","at":[15,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,21.8],"text":"U1 counts at 1 kHz; Q3..Q0 drive the R-2R ladder,\neach bit half the weight of the one above. U2\nbuffers it: VDAC rises in 16 steps of 5/16 V, then wraps.","explain":true}
+    {"kind":"text","at":[4,22],"text":"WHAT IT DOES: turns a 4-bit binary number into a voltage. A counter supplies the\nnumber, and the voltage VDAC climbs in 16 equal steps of 0.3125 V from 0 to 4.69 V,\nthen falls back to 0 and starts again: a staircase. (A digital-to-analog converter,\nor DAC, does this job.)\n\nHOW IT WORKS: U1 counts a 1 kHz clock, and each of its outputs Q0 to Q3 is either 0 V\nor 5 V. They feed a ladder of 20 kohm and 10 kohm resistors with the property that,\nseen from each rung looking toward the end, the resistance is always 20 kohm. Every\ntime the signal passes a rung the ladder splits it in half, so Q3 reaches the output\nwith weight 1/2, Q2 with 1/4, Q1 with 1/8, Q0 with 1/16. The output voltage is\ntherefore 5 V x count/16. Buffer U2 is wired as a follower (its output goes back to\nits - input), so it copies the ladder voltage without drawing current from the\nladder, which would change the weights.\nExample: at count 5 (0101) Q2 and Q0 are high: 5 V x (1/4 + 1/16) = 1.5625 V.\n\nWATCH: VDAC is 0.313 V after the first clock edge at 0 s and rises by 0.3125 V each\nmillisecond: 0.625 V at 1.3 ms, 2.498 V at 7.3 ms when only MSB (Q3) is high (count\n8), 3.123 V at 9.3 ms. After count 15 (4.69 V) it drops to 0 at 15.3 ms and the\nstaircase repeats.","explain":true},
+    {"kind":"text","at":[4,36.58],"text":"TRY: change RT from 20 kohm to 10 kohm. The ladder is no longer closed by the right\nresistance, so the weights are wrong and the steps become uneven: count 1 gives 0.234\nV instead of 0.3125 V, count 7 gives 2.047 V and count 8 gives 2.483 V, so the step\nfrom 7 to 8 is 0.44 V, much bigger than the 0.3 V average.","explain":true},
+    {"kind":"text","at":[5,17.2],"text":"V1: 1 kHz clock\nfor the counter.","explain":true},
+    {"kind":"text","at":[2,5],"text":"U1 counts; Q3\n(MSB) to Q0\n(LSB) are the\nnumber.","explain":true},
+    {"kind":"text","at":[25.8,11.5],"text":"Ladder: each 2R (20 k)\nresistor takes one bit, and\n10 k resistors join the\nnodes. RT (20 k) closes the\nend. Bits lower down are\nhalved at every rung.","explain":true},
+    {"kind":"text","at":[33,10],"text":"U2 is a voltage\nfollower: it\nbuffers the ladder\noutput.","explain":true}
   ]
 }

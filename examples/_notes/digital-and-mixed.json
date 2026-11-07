@@ -2,73 +2,297 @@
  "binary-counter-leds": [
   {
    "at": [
-    3,
-    23
+    4.0,
+    22
    ],
-   "text": "A 4 Hz clock (V1) steps the counter U1; Q0..Q3 drive D0..D3\nthrough 330 ohm. The LEDs count 0 to 15 in binary every 4 s,\nQ0 toggling on each clock."
+   "wrap": 85,
+   "text": "WHAT IT DOES: counts clock pulses in binary and shows the count on four LEDs, so you read the number from which LEDs are lit. D0 (red) is worth 1, D1 (yellow) 2, D2 (green) 4 and D3 (blue) 8.\n\nHOW IT WORKS: V1 makes a 4 Hz clock. Each time it rises, the counter U1 adds one to its count and shows it on Q0 to Q3 as four outputs that are either 0 V or about 5 V. A high output pushes current through its 330 ohm resistor and its LED to ground, so the LED lights; a low output leaves it dark. Each bit flips half as often as the one below it: Q0 on every clock edge, Q1 on every second, Q2 every fourth, Q3 every eighth.\nExample: the first edge, at 0 s, makes the count 1, so only Q0 is high. At 0.25 s the count becomes 2: Q0 falls and Q1 rises, so the red LED goes dark and the yellow one lights. At 0.5 s the count is 3 and both are lit. The ninth edge, at 2.0 s, gives 9 (1001): Q3 and Q0 are high.\n\nWATCH: one pass of 16 counts takes 4 s, and the count wraps from 15 back to 0 at 3.75 s. A high Q0 reads 4.58 V and D0 carries 8 mA (the LED keeps about 1.9 V of it, 330 ohm takes the rest).\n\nTRY: set V1's period to 0.5 s and its width to 0.25 s. The count now advances half as fast: at 2.05 s it is 5 (Q2 and Q0 high), not 9."
+  },
+  {
+   "at": [
+    -3.0,
+    13
+   ],
+   "wrap": 16,
+   "text": "V1 is the 4 Hz clock: 5 V for 0.125 s, 0 V for 0.125 s."
+  },
+  {
+   "at": [
+    -1.5,
+    2
+   ],
+   "wrap": 17,
+   "text": "U1 holds the count. Each rising edge of CLK adds one to it, and Q0 (lowest bit) to Q3 (highest) show it."
+  },
+  {
+   "at": [
+    32.0,
+    10
+   ],
+   "wrap": 28,
+   "text": "Each LED has its own 330 ohm resistor, which limits the current to about 8 mA."
   }
  ],
  "cd4017-led-chaser": [
   {
    "at": [
-    34,
-    14
+    37.0,
+    3
    ],
-   "text": "CD4017 on 9 V: each rising edge of CLK (100 Hz)\nmoves the single high output to the next of Q0..Q9,\nso the ten LEDs light one after another. R1 (680 ohm)\nis shared because only one LED is on. CO is high for\nthe first five counts."
+   "wrap": 70,
+   "text": "WHAT IT DOES: makes a single lit LED hop along a row of ten, one step for every clock pulse, and start again after the tenth: a chaser, or running light.\n\nHOW IT WORKS: the CD4017 has ten outputs, Q0 to Q9, and exactly one of them is high at any time. A rising edge on its CLK pin moves the high to the next output. VCLK is a 100 Hz clock whose first rising edge is at 5 ms, so Q0 is high until then, Q1 from 5 ms, Q2 from 15 ms, and so on. An output that is high pushes current through its LED and the shared resistor R1 to ground, and that LED lights. All the other outputs are low, so their LEDs are dark. Because only one LED is ever on, one 680 ohm resistor serves all ten: the current through R1 is 6 mA whichever LED is lit. Q9 is high from 85 ms, and the next edge, at 95 ms, wraps the high back to Q0. CLK_INH (clock inhibit) and RST (reset) are tied to ground, so the counter is never blocked and never reset. VCLK is the clock source and VCC the 9 V supply for the chip and the LEDs."
+  },
+  {
+   "at": [
+    37.0,
+    16.14
+   ],
+   "wrap": 70,
+   "text": "WATCH: Q1 is 5.95 V from 5 to 15 ms; at 17 ms the high has moved on to Q2, at 27 ms to Q3. Q9 is high from 85 to 95 ms and Q0 again at 97 ms. The LED current, I LED Q0, is 6 mA only while Q0 is high. CO (carry out) stays at 9 V for counts 0 to 4 and falls to 0 V at 45 ms when Q5 goes high; it rises again when the count wraps.\n\nTRY: set VCLK's period to 20 ms (width 10 ms). The chase runs at half speed: Q1 stays high from 5 to 25 ms, and at 27 ms it is already off."
+  },
+  {
+   "at": [
+    20.5,
+    0.5
+   ],
+   "wrap": 34,
+   "text": "U1 is the CD4017 decade counter. The ten LEDs are placed in the order of its pins, not the counting order, so on the sheet the lit LED jumps around; D0 to D9 follow the count."
+  },
+  {
+   "at": [
+    28.0,
+    26
+   ],
+   "wrap": 36,
+   "text": "R1 is shared. Only one LED is lit, so only 6 mA ever flows: about 4.1 V across 680 ohm."
+  },
+  {
+   "at": [
+    28.0,
+    16.5
+   ],
+   "wrap": 24,
+   "text": "VCLK: 100 Hz clock, 5 ms high and 5 ms low. Its first rising edge is at 5 ms, so Q0 is the lit output until then."
   }
  ],
  "comparator-pwm": [
   {
    "at": [
-    1,
-    21
+    4.0,
+    20.5
    ],
-   "text": "U1 compares the 50 Hz control sine (0.7 to 4.3 V) with the 5\nkHz triangle (0.3 to 4.7 V): PWM is high while the control is\nabove the triangle. R1 (33 kohm) + C1 (47 nF) average it back\ninto AVG, a copy of the sine: the idea of a class-D amplifier."
+   "wrap": 85,
+   "text": "WHAT IT DOES: turns a slowly changing voltage into a stream of pulses whose width follows it, and then recovers the slow voltage again by averaging the pulses. This is pulse-width modulation (PWM), the idea behind every class-D audio amplifier.\n\nHOW IT WORKS: VT is a 5 kHz triangle wave that rises and falls between 0.3 V and 4.7 V. The comparator U1 compares the 50 Hz control sine with it. Whenever the control is above the triangle, PWM is high (5 V); whenever it is below, PWM is low. When the control is high, it stays above the triangle for most of each 0.2 ms cycle, so the pulses are wide. When the control is low the pulses are narrow. The fraction of the time PWM is high is (control-0.3)/4.4. R1 and C1 form a low-pass filter (time constant 1.55 ms): the 5 kHz pulses are smoothed to their average, which is the slow sine again.\nExample: at 5 ms the control is at its peak, 4.3 V, and PWM is high 87% of each cycle; at 10 ms it is 2.5 V and PWM is high 50%; at 15 ms it is at its trough, 0.7 V, and PWM is high 13%.\n\nWATCH: AVG is a sine of 0.63 V to 4.38 V, like Control (0.7 to 4.3 V) but arriving about 1.5 ms later, because the filter needs time to charge and discharge. It carries a small 5 kHz ripple."
+  },
+  {
+   "at": [
+    4.0,
+    35.08
+   ],
+   "wrap": 85,
+   "text": "TRY: raise VC's amp from 1.8 V to 2.5 V so the control reaches 0 V and 5 V, beyond the triangle's 0.3 to 4.7 V. Near each peak the control stays above the triangle all the time, so PWM stops switching (no edges around 5 ms) and the copy is clipped there."
+  },
+  {
+   "at": [
+    -10.0,
+    12
+   ],
+   "wrap": 22,
+   "text": "Control: 50 Hz sine, 0.7 to 4.3 V. Triangle: 5 kHz."
+  },
+  {
+   "at": [
+    -2.0,
+    1
+   ],
+   "wrap": 28,
+   "text": "U1 compares the two. + input is the control, - input is the triangle, so PWM is high while control > triangle."
+  },
+  {
+   "at": [
+    22.0,
+    3.2
+   ],
+   "wrap": 26,
+   "text": "R1 and C1 average the pulses back into the slow sine."
   }
  ],
  "dff-frequency-divider": [
   {
    "at": [
-    2,
+    4.0,
     19
    ],
-   "text": "U1 and U2 each toggle on every rising clock edge (NQ fed back\nto D), so each divides by 2: the 10 kHz clock gives DIV2 = 5\nkHz and DIV4 = 2.5 kHz."
+   "wrap": 85,
+   "text": "WHAT IT DOES: halves the frequency of a clock, twice: a 10 kHz clock in gives 5 kHz at DIV2 and 2.5 kHz at DIV4.\n\nHOW IT WORKS: a D flip-flop copies its D input to its output Q at each rising clock edge, and holds it until the next. Here each flip-flop's inverted output NQ is wired back to its own D input. So at every rising edge D holds the opposite of what Q is now, and Q flips: high, low, high, low, one flip per clock edge. One full cycle of Q takes two clock edges, so Q runs at half the clock frequency. U2 does the same on DIV2 instead of CLK, so DIV4 runs at half of DIV2.\nExample: the clock edge at 0.1 ms finds U1 with Q high and NQ low, so D is low and Q falls: DIV2 is 0 V at 0.12 ms. The edge at 0.2 ms finds D high, so DIV2 rises again. U2 sees only these DIV2 rising edges (at 0 and 0.2 ms), so DIV4 falls at 0.2 ms and rises at 0.4 ms.\n\nWATCH: DIV2 is high from 0 to 0.1 ms, low 0.1 to 0.2 ms: a 0.2 ms period. DIV4 is high from 0 to 0.2 ms and low from 0.2 to 0.4 ms: a 0.4 ms period. Each output changes just after its clock edge, not before.\n\nTRY: set V1's period to 50 us (width 25 us), a 20 kHz clock. DIV2 becomes 10 kHz (0 V at 75 us, 5 V at 125 us) and DIV4 5 kHz (5 V at 75 us, 0 V at 125 us)."
+  },
+  {
+   "at": [
+    3.0,
+    4
+   ],
+   "wrap": 24,
+   "text": "U1: NQ goes back to D, so Q flips at every rising CLK edge."
+  },
+  {
+   "at": [
+    20.0,
+    4
+   ],
+   "wrap": 28,
+   "text": "U2: the same, clocked by DIV2, so it flips at every rising edge of DIV2."
   }
  ],
  "nand-sr-latch": [
   {
    "at": [
-    22,
-    5
+    23.0,
+    3
    ],
-   "text": "U1, U2: cross-coupled NAND gates (the Q and QN\nlabels close the loop). A low pulse on SN (at 10 ms)\nsets Q high, a low pulse on RN (at 35 ms) resets it;\nboth inputs high holds the state."
+   "wrap": 70,
+   "text": "WHAT IT DOES: remembers one bit. A short low pulse on SN (set bar, from the pulse source VS) makes Q high, a short low pulse on RN (reset bar, from VR) makes Q low, and while both inputs are high the latch simply keeps whatever it last had. QN is always the opposite of Q.\n\nHOW IT WORKS: a NAND gate outputs 0 only when both its inputs are 1; any 0 on an input forces the output to 1. The two gates feed each other: Q = NAND(SN, QN) and QN = NAND(RN, Q). With SN and RN both high each gate acts as an inverter of the other one, so the pair can rest in two states, Q=1 with QN=0 or Q=0 with QN=1, and it stays in whichever it is in.\nExample: at 10 ms SN falls to 0. U1 now has a 0 input, so its output Q must be 1. U2 then sees RN=1 and Q=1, so QN falls to 0. When SN returns to 1 at 12 ms, U1 sees SN=1 and QN=0, so Q stays at 1: the latch has remembered the set. At 35 ms RN falls: U2 outputs 1, so QN rises to 5 V, and U1 sees SN=1 and QN=1 and drops Q to 0.\n\nWATCH: Q is 5 V and QN 0 V from 10 ms to 35 ms, then they swap until the next set pulse at 60 ms. At the start both inputs are high from the first instant, which says nothing about the state, so Q and QN both sit at 2.5 V until the first pulse decides it."
+  },
+  {
+   "at": [
+    23.0,
+    19.02
+   ],
+   "wrap": 70,
+   "text": "TRY: set VR's delay to 10 ms so both inputs go low together. While they are low Q and QN are both 5 V, which is not a valid state. When both rise at 12 ms the gates cannot choose, and in this simulation they settle to 2.5 V each: an undefined result, which is why both-low is never used."
+  },
+  {
+   "at": [
+    14.5,
+    8.5
+   ],
+   "wrap": 20,
+   "text": "U1 makes Q. A low SN forces Q high."
+  },
+  {
+   "at": [
+    14.5,
+    19.5
+   ],
+   "wrap": 20,
+   "text": "U2 makes QN. A low RN forces QN high."
   }
  ],
  "r2r-dac-staircase": [
   {
    "at": [
-    3,
-    21.8
+    4.0,
+    22
    ],
-   "text": "U1 counts at 1 kHz; Q3..Q0 drive the R-2R ladder,\neach bit half the weight of the one above. U2\nbuffers it: VDAC rises in 16 steps of 5/16 V, then wraps."
+   "wrap": 85,
+   "text": "WHAT IT DOES: turns a 4-bit binary number into a voltage. A counter supplies the number, and the voltage VDAC climbs in 16 equal steps of 0.3125 V from 0 to 4.69 V, then falls back to 0 and starts again: a staircase. (A digital-to-analog converter, or DAC, does this job.)\n\nHOW IT WORKS: U1 counts a 1 kHz clock, and each of its outputs Q0 to Q3 is either 0 V or 5 V. They feed a ladder of 20 kohm and 10 kohm resistors with the property that, seen from each rung looking toward the end, the resistance is always 20 kohm. Every time the signal passes a rung the ladder splits it in half, so Q3 reaches the output with weight 1/2, Q2 with 1/4, Q1 with 1/8, Q0 with 1/16. The output voltage is therefore 5 V x count/16. Buffer U2 is wired as a follower (its output goes back to its - input), so it copies the ladder voltage without drawing current from the ladder, which would change the weights.\nExample: at count 5 (0101) Q2 and Q0 are high: 5 V x (1/4 + 1/16) = 1.5625 V.\n\nWATCH: VDAC is 0.313 V after the first clock edge at 0 s and rises by 0.3125 V each millisecond: 0.625 V at 1.3 ms, 2.498 V at 7.3 ms when only MSB (Q3) is high (count 8), 3.123 V at 9.3 ms. After count 15 (4.69 V) it drops to 0 at 15.3 ms and the staircase repeats."
+  },
+  {
+   "at": [
+    4.0,
+    36.58
+   ],
+   "wrap": 85,
+   "text": "TRY: change RT from 20 kohm to 10 kohm. The ladder is no longer closed by the right resistance, so the weights are wrong and the steps become uneven: count 1 gives 0.234 V instead of 0.3125 V, count 7 gives 2.047 V and count 8 gives 2.483 V, so the step from 7 to 8 is 0.44 V, much bigger than the 0.3 V average."
+  },
+  {
+   "at": [
+    5.0,
+    17.2
+   ],
+   "wrap": 18,
+   "text": "V1: 1 kHz clock for the counter."
+  },
+  {
+   "at": [
+    2.0,
+    5
+   ],
+   "wrap": 16,
+   "text": "U1 counts; Q3 (MSB) to Q0 (LSB) are the number."
+  },
+  {
+   "at": [
+    25.8,
+    11.5
+   ],
+   "wrap": 28,
+   "text": "Ladder: each 2R (20 k) resistor takes one bit, and 10 k resistors join the nodes. RT (20 k) closes the end. Bits lower down are halved at every rung."
+  },
+  {
+   "at": [
+    33.0,
+    10
+   ],
+   "wrap": 18,
+   "text": "U2 is a voltage follower: it buffers the ladder output."
   }
  ],
  "switch-debounce": [
   {
    "at": [
-    2,
+    4.0,
     19
    ],
-   "text": "V1 imitates a bouncing contact: it chatters between 0 and 5 V\nat 2 to 4 ms (closing) and 12 to 13.5 ms (opening). R1 (10\nkohm) + C1 (100 nF) smooth it; comparator U1 with hysteresis\n(about 1.7 V and 3.3 V around VTH = 2.5 V) makes one clean\nedge on CLEAN."
+   "wrap": 85,
+   "text": "WHAT IT DOES: cleans up a mechanical switch. When contacts close or open they bounce, making and breaking many times in a few milliseconds, and a logic input would count each bounce as a press. This circuit turns that burst into one clean edge.\n\nHOW IT WORKS: V1 imitates the contact, chattering between 0 V and 5 V. R1 and C1 form a low-pass filter (time constant 1 ms), so C1 charges and discharges slowly and the voltage at RC cannot follow the fast chatter: it only rises when the contact is mostly high for a while. The comparator U1 then decides. Its threshold is VTH (2.5 V), but it has hysteresis, which means it uses two thresholds: RC must climb above about 3.3 V to make CLEAN go high, and must fall below about 1.7 V to make it go low. A bounce that drags RC back a little cannot cross both, so it cannot make CLEAN flicker.\nExample: the contact closes at 2.0 ms and chatters until 3.9 ms. At 3.3 ms RC is only 1.93 V, below 3.3 V, so CLEAN is still 0 V. After the last bounce RC keeps charging and crosses 3.3 V at 4.4 ms: CLEAN rises once. Opening starts at 12 ms, and RC falls below 1.7 V at 14.0 ms: CLEAN falls once.\n\nWATCH: Contact crosses 2.5 V 16 times, but CLEAN has just two edges, up at 4.4 ms and down at 14.0 ms. CLEAN trails the last bounce by about 0.5 ms each time: that delay is the price of the filtering."
+  },
+  {
+   "at": [
+    4.0,
+    34.3
+   ],
+   "wrap": 85,
+   "text": "TRY: change C1 from 100 nF to 10 nF. The filter is now ten times faster (time constant 0.1 ms) and RC follows the chatter, so CLEAN chatters too: it makes 8 edges instead of 2, the first at 2.5 ms. With 200 nF there are still 2 edges, at 5.3 ms and 15.0 ms, just later."
+  },
+  {
+   "at": [
+    1.0,
+    0.5
+   ],
+   "wrap": 22,
+   "text": "V1 imitates a bouncing switch: it chatters from 2.0 to 3.9 ms (closing) and from 12.0 to 13.5 ms (opening)."
+  },
+  {
+   "at": [
+    5.3,
+    11
+   ],
+   "wrap": 17,
+   "text": "R1 and C1 smooth the chatter: RC rises and falls slowly."
+  },
+  {
+   "at": [
+    30.5,
+    10
+   ],
+   "wrap": 34,
+   "text": "U1 switches CLEAN high only above 3.3 V and low only below 1.7 V (hysteresis around VTH, 2.5 V), so one more bounce cannot flip it back."
   }
  ],
  "xor-edge-detector": [
   {
    "at": [
-    2,
+    4.0,
     19
    ],
-   "text": "R1 (10 kohm) + C1 (1 nF) delay a copy of the 1 kHz square wave\nby about 0.7 R C = 7 us. U1 (XOR) is high only while the two\ndiffer: a short pulse after every rising and falling edge, so\nEDGES runs at 2 kHz."
+   "wrap": 85,
+   "text": "WHAT IT DOES: makes a short pulse at every edge, rising and falling, of a square wave. Since there are two edges per cycle, EDGES pulses at twice the input frequency (2 kHz for a 1 kHz input): a frequency doubler. V1 supplies the 1 kHz square wave.\n\nHOW IT WORKS: an XOR (exclusive-OR) gate outputs high only when its two inputs are different. Its inputs are IN and DELAYED, which is IN after passing through R1 and C1. C1 must charge through R1 (10 kohm, 1 nF, time constant 10 us), so DELAYED follows IN with a lag: it needs about 0.69 x 10 us = 7 us to cross the gate's 2.5 V threshold. For almost the whole cycle IN and DELAYED agree and EDGES is low. Just after IN changes, IN has already switched but DELAYED has not, so for those 7 us they differ and EDGES is high.\nExample: at t=0 IN rises to 5 V while DELAYED is still near 0 V, so EDGES goes to 5 V (at 3 us DELAYED is 1.3 V, still low). At 7 us DELAYED crosses 2.5 V, the inputs now agree and EDGES falls. At 0.5 ms IN falls, DELAYED is still at 4.9 V, so EDGES goes high again until DELAYED has fallen to 2.5 V, at 0.507 ms.\n\nWATCH: EDGES is a 7 us pulse at 0, 0.5, 1.0, 1.5 ms and so on: two per 1 ms input cycle, 2 kHz. DELAYED is a rounded copy of IN.\n\nTRY: change C1 from 1 nF to 4.7 nF. The delay becomes 0.69 x 47 us = 33 us, and the pulses widen to 33 us: they start at 0 and 0.5 ms and end at 0.033 and 0.533 ms."
+  },
+  {
+   "at": [
+    4.9,
+    12.5
+   ],
+   "wrap": 19,
+   "text": "R1 and C1 delay a copy of IN by about 7 us."
+  },
+  {
+   "at": [
+    17.0,
+    3
+   ],
+   "wrap": 26,
+   "text": "U1 (XOR) is high only while IN and DELAYED differ, which is just after an edge."
   }
  ]
 }

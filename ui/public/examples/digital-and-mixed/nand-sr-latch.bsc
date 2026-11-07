@@ -31,6 +31,9 @@
     {"label":"QN","kind":"v","at":[19,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[22,5],"text":"U1, U2: cross-coupled NAND gates (the Q and QN\nlabels close the loop). A low pulse on SN (at 10 ms)\nsets Q high, a low pulse on RN (at 35 ms) resets it;\nboth inputs high holds the state.","explain":true}
+    {"kind":"text","at":[23,3],"text":"WHAT IT DOES: remembers one bit. A short low pulse on SN (set bar,\nfrom the pulse source VS) makes Q high, a short low pulse on RN (reset\nbar, from VR) makes Q low, and while both inputs are high the latch\nsimply keeps whatever it last had. QN is always the opposite of Q.\n\nHOW IT WORKS: a NAND gate outputs 0 only when both its inputs are 1;\nany 0 on an input forces the output to 1. The two gates feed each\nother: Q = NAND(SN, QN) and QN = NAND(RN, Q). With SN and RN both high\neach gate acts as an inverter of the other one, so the pair can rest\nin two states, Q=1 with QN=0 or Q=0 with QN=1, and it stays in\nwhichever it is in.\nExample: at 10 ms SN falls to 0. U1 now has a 0 input, so its output Q\nmust be 1. U2 then sees RN=1 and Q=1, so QN falls to 0. When SN\nreturns to 1 at 12 ms, U1 sees SN=1 and QN=0, so Q stays at 1: the\nlatch has remembered the set. At 35 ms RN falls: U2 outputs 1, so QN\nrises to 5 V, and U1 sees SN=1 and QN=1 and drops Q to 0.\n\nWATCH: Q is 5 V and QN 0 V from 10 ms to 35 ms, then they swap until\nthe next set pulse at 60 ms. At the start both inputs are high from\nthe first instant, which says nothing about the state, so Q and QN\nboth sit at 2.5 V until the first pulse decides it.","explain":true},
+    {"kind":"text","at":[23,19.02],"text":"TRY: set VR's delay to 10 ms so both inputs go low together. While\nthey are low Q and QN are both 5 V, which is not a valid state. When\nboth rise at 12 ms the gates cannot choose, and in this simulation\nthey settle to 2.5 V each: an undefined result, which is why both-low\nis never used.","explain":true},
+    {"kind":"text","at":[14.5,8.5],"text":"U1 makes Q. A low SN\nforces Q high.","explain":true},
+    {"kind":"text","at":[14.5,19.5],"text":"U2 makes QN. A low\nRN forces QN high.","explain":true}
   ]
 }
