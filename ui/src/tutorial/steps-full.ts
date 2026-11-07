@@ -325,7 +325,7 @@ const ch8: Step[] = [
   { id: 'u-monitor', title: 'Monitor the inputs and outputs',
     body: 'The <b>Monitor</b> tab inside the Modules window lists every module on the sheet with its input and output voltages, live, and the gain from a chosen input to a chosen output in V/V and dB.',
     targets: [{ sel: 'section.scope [role="tab"]', text: 'Monitor', pad: 4 }, { sel: 'section.scope', pad: 0 }], anchor: { sel: 'section.scope [role="tab"]', text: 'Monitor' }, side: 't',
-    enter: async () => { ensureModule(); openPane('dock'); dockExtra.value = 'modules'; await new Promise(r => setTimeout(r, 350)); [...document.querySelectorAll<HTMLElement>('section.scope [role="tab"]')].find(b => b.textContent === 'Monitor')?.click(); },
+    enter: async () => { ensureModule(); if (C.sheetPath.peek().length) C.closeSheet(); /* the Monitor lists the modules of the sheet you are on: step out of the open one */ openPane('dock'); dockExtra.value = 'modules'; await new Promise(r => setTimeout(r, 350)); [...document.querySelectorAll<HTMLElement>('section.scope [role="tab"]')].find(b => b.textContent === 'Monitor')?.click(); },
     leave: () => { [...document.querySelectorAll<HTMLElement>('section.scope [role="tab"]')].find(b => b.textContent === 'Pins')?.click(); } },
   { id: 'u-up', title: 'Go back up',
     body: 'The module is part of the circuit, so editing inside it edits the circuit. When you are done, go back to the top level.',

@@ -62,7 +62,7 @@ export default function (def) {
   });
 
   def({ slug: 'bandgap-reference-brokaw', category: cat, name: 'Bandgap voltage reference (Brokaw cell)',
-    description: 'Two diode-connected transistors with an 8:1 emitter-area ratio carry equal currents, forced by the op-amp. Their V_BE difference (ΔV_BE = V_T·ln 8 ≈ 54 mV) across R3 sets the current; V_ref = V_BE1 + (R1/R3)·ΔV_BE ≈ 0.65 + 0.54 = 1.19 V. The loop also has a dead state with no current at all (V ref about 0.1 V), so the 10 MΩ start-up resistor RSU pushes a few microamps into Q1 until the loop takes over. The supply ramps from 4 to 14 V and the output (1.179 to 1.184 V) moves by 5 mV, 0.4 %.',
+    description: 'Two diode-connected transistors with an 8:1 emitter-area ratio carry equal currents, forced by the op-amp. Their V_BE difference (ΔV_BE = V_T·ln 8 ≈ 54 mV) across R3 sets the current; V_ref = V_BE1 + (RA/R3)·ΔV_BE ≈ 0.65 + 0.54 = 1.19 V. The loop also has a dead state with no current at all (V ref about 0.1 V), so the 10 MΩ start-up resistor RSU pushes a few microamps into Q1 until the loop takes over. The supply ramps from 4 to 14 V and the output (1.179 to 1.184 V) moves by 5 mV, 0.4 %.',
     sim: SIM(1e-4, 0.04, 14, 4e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VCC', 0, { wave: 'triangle', freq: 50, vpp: 10, levels: 'custom', offset: 9 }, 0, 0.5);

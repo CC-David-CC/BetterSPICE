@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Sallen-Key Bessel low-pass, 1 kHz",
   "category": "Filters",
-  "description": "A 2nd-order unity-gain Sallen-Key tuned for Bessel response (Q = 0.577, −3 dB at 1 kHz): R = 10 kΩ, C1 = 14.4 nF, C2 = 10.8 nF. It trades roll-off steepness for the flattest group delay: a square wave passes with almost no overshoot.",
+  "description": "A 2nd-order unity-gain Sallen-Key tuned for Bessel response (Q = 0.577, −3 dB at 1 kHz): R = 10 kΩ, Kc1 = 14.4 nF, Kc2 = 10.8 nF. It trades roll-off steepness for the flattest group delay: a square wave passes with almost no overshoot.",
   "sim": {"dt":0.000005,"speed":0.0008333333333333334,"vRange":1,"simulate":{"stop":0.01,"maxStep":0.00001},"ac":{"source":"V1","fStart":10,"fStop":100000,"ppd":20}},
   "parts": [
     {"id":"V1","type":"vsquare","pins":[[8,13],[8,17]],"p":{"vlo":-0.5,"vhi":0.5,"freq":200}},

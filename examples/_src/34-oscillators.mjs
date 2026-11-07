@@ -153,7 +153,7 @@ export default function (def) {
   });
 
   def({ slug: '555-sawtooth-oscillator', category: cat, name: '555 sawtooth generator (constant-current charge)',
-    description: 'A PNP current source (about 1 mA) charges C1 linearly instead of through a resistor; the 555 discharges it at 2/3 VCC and releases at 1/3 VCC, so the capacitor voltage is a nearly straight ramp from 3.8 V to 8 V rather than an exponential. The base divider puts the emitter at 9.1 V: a PNP source whose emitter sits below the top of the ramp would saturate and stop charging. Frequency: C·ΔV / I = 100 nF × 4 V / 1 mA gives 2.5 kHz; the simulation shows 2.3 kHz (the ramp is 4.2 V and the current falls to 0.95 mA as the collector rises).',
+    description: 'A PNP current source (about 1 mA) charges CC linearly instead of through a resistor; the 555 discharges it at 2/3 VCC and releases at 1/3 VCC, so the capacitor voltage is a nearly straight ramp from 3.8 V to 8 V rather than an exponential. The base divider puts the emitter at 9.1 V: a PNP source whose emitter sits below the top of the ramp would saturate and stop charging. Frequency: C·ΔV / I = 100 nF × 4 V / 1 mA gives 2.5 kHz; the simulation shows 2.3 kHz (the ramp is 4.2 V and the current falls to 0.95 mA as the collector rises).',
     sim: SIM(5e-7, 2e-3, 13, 2e-4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 12, 0, 0.5);

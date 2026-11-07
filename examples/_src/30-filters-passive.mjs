@@ -121,7 +121,7 @@ export default function (def) {
   };
 
   def({ slug: 'sallen-key-bessel-low-pass', category: cat, name: 'Sallen-Key Bessel low-pass, 1 kHz',
-    description: 'A 2nd-order unity-gain Sallen-Key tuned for Bessel response (Q = 0.577, −3 dB at 1 kHz): R = 10 kΩ, C1 = 14.4 nF, C2 = 10.8 nF. It trades roll-off steepness for the flattest group delay: a square wave passes with almost no overshoot.',
+    description: 'A 2nd-order unity-gain Sallen-Key tuned for Bessel response (Q = 0.577, −3 dB at 1 kHz): R = 10 kΩ, Kc1 = 14.4 nF, Kc2 = 10.8 nF. It trades roll-off steepness for the flattest group delay: a square wave passes with almost no overshoot.',
     ac: ['V1', 10, 1e5], sim: SIM(5e-6, 0.01, 1) }, c => {
     const S = sch(c, { W: 12 });
     S.V('V1', 'vsquare', 'IN', 0, { vlo: -0.5, vhi: 0.5, freq: 200 }, 0, 0);

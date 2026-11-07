@@ -140,7 +140,7 @@ export default function (def) {
   });
 
   def({ slug: 'wheatstone-bridge-null-detector', category: cat, name: 'Wheatstone bridge: balanced and unbalanced',
-    description: 'Two bridges on the same 5 V supply, each two dividers whose midpoints feed a detector. Left: all four resistors are 1 kΩ, so the detector reads zero. Right: R4 is 1.2 kΩ, which unbalances the bridge and puts D at 2.73 V against C at 2.5 V: the C-D probe reads -0.23 V (the output grows almost linearly for small changes, which is why strain gauges and RTDs use a bridge).',
+    description: 'Two bridges on the same 5 V supply, each two dividers whose midpoints feed a detector. Left: all four resistors are 1 kΩ, so the detector reads zero. Right: R8 is 1.2 kΩ, which unbalances the bridge and puts D at 2.73 V against C at 2.5 V: the C-D probe reads -0.23 V (the output grows almost linearly for small changes, which is why strain gauges and RTDs use a bridge).',
     sim: SIM(1e-4, 0.01, 6, 1e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VS', 5, 0, 1.0);
