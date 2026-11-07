@@ -39,8 +39,9 @@
     {"label":"V load","kind":"v","at":[17,19]}
   ],
   "graphics": [
-    {"kind":"text","at":[-1,25],"text":"V1 sweeps the\nbattery between 6 V\nand 12 V at 10 Hz.\nR1 and R2 (10k each)\nhalve it into SENSE.","explain":true},
-    {"kind":"text","at":[12,34],"text":"U1 compares SENSE with\nVR = 4.5 V. RH (220k)\nfeeds its output back to\nSENSE: hysteresis.","explain":true},
-    {"kind":"text","at":[21,25],"text":"S1 connects RL (47\nohm) when U1 is\nhigh: on at 9.2 V\nrising, off at 8.8 V\nfalling.","explain":true}
+    {"kind":"text","at":[23,10],"text":"WHAT IT DOES: disconnects a load when the battery voltage is too low, and reconnects it\nonly after the battery has recovered a little, so it does not switch on and off at the\nthreshold.\n\nHOW IT WORKS: R1 and R2 halve the input voltage: SENSE is IN/2. A comparator compares\nSENSE with a 4.5 V reference (VR) and drives the switch S1: S1 closes when SENSE is\nabove 4.5 V, which is when IN is above 9 V. Here is the hysteresis: the output of the\ncomparator is also connected through RH (220 kohm) back to SENSE. When the output goes\nhigh, it pushes SENSE up a little (by 0.27 V), so IN has to fall further before the\ncomparator changes its mind. The load turns on at IN = 9.2 V going up (at 27 ms) and off\nat IN = 8.8 V going down (at 77 ms). Without RH, noise near 9 V would make the load\nchatter on and off.\n\nWATCH: V in is a triangle from 6 V to 12 V every 100 ms. V sense is half of it with a\n0.27 V jump when the comparator flips. V load is 0 until 27 ms (9.2 V in), follows V in\nuntil 77 ms (8.8 V in), then is 0 again.\n\nTRY: set RH to 100 kohm. The gap widens: the load turns on at 9.45 V and off at 8.6 V.\nWith 1 Mohm the gap is only 0.08 V (9.04 V and 8.96 V).","explain":true},
+    {"kind":"text","at":[16.5,12],"text":"R1 and R2 (10 kohm\neach) halve IN into\nSENSE. RH (220 kohm)\nfeeds the comparator\noutput back: this is\nthe hysteresis.","explain":true},
+    {"kind":"text","at":[21,24.5],"text":"S1 is the load switch:\nclosed when the comparator\noutput is high. RL (47\nohm) is the load.","explain":true},
+    {"kind":"text","at":[20.5,35],"text":"VR (4.5 V) is the\nreference. U1 compares\nSENSE with it.","explain":true}
   ]
 }

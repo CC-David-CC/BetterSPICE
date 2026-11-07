@@ -31,8 +31,9 @@
     {"label":"I SCR","kind":"i","part":"SCR1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[3,4],"text":"The supply ramps from 5\nV to 8 V between 5 and\n40 ms. F1 (2 A fast\nfuse) is blown by the\nshort.","explain":true},
-    {"kind":"text","at":[6,11],"text":"At 5.6 V + 0.7 V = 6.3 V, DZ\nconducts and RG2 (100 ohm)\ngives SCR1 its gate voltage.\nSCR1 fires and stays on,\nshorting the rail.","explain":true},
-    {"kind":"text","at":[13,6],"text":"RL (10 ohm) never sees\nmore than about 6.3 V.","explain":true}
+    {"kind":"text","at":[28,1],"text":"WHAT IT DOES: protects a 5 V load from an overvoltage by deliberately short-circuiting\nthe supply, which blows the fuse, after the voltage has risen too far.\n\nHOW IT WORKS: A thyristor (SCR) is a switch that, once its gate is triggered, stays on\nuntil the current stops. The supply rises slowly from 5 V to 8 V between 5 and 40 ms, as\na failed regulator might. The load RL (10 ohm) sees 4.88 V. Zener DZ blocks until the\nrail is above 5.6 V, then it conducts a small current, and RG2 turns that into the gate\nvoltage of SCR1. At 22.6 ms the rail is 6.34 V and the gate has reached the 0.7 V that\nSCR1 needs: it turns on and connects the rail to ground. The rail collapses to 2.3 V, so\nthe load sees only 6.35 V at most and then less. The supply now pushes 16 A through RS\nand F1, and F1 melts at 34.1 ms: the supply is now disconnected for good.\n\nWATCH: V rail rises from 4.9 V to 6.35 V, falls to 2.3 V at 22.6 ms and to 0 V at 34 ms.\nI SCR jumps to 16 A when it fires; I fuse follows it and falls to 0 at 34.1 ms.\n\nTRY: set DZ bv to 6.8 V. The SCR fires later, at 36.9 ms, with the rail at 7.55 V, and\nthe fuse opens at 45.5 ms: the Zener value decides how much overvoltage the load must\ntake.","explain":true},
+    {"kind":"text","at":[4,4],"text":"RS (0.2 ohm) is the\nsupply resistance\nand F1 (2 A fast\nfuse) the safety: it\nblows when the SCR\nshorts the rail.","explain":true},
+    {"kind":"text","at":[9,13],"text":"DZ (5.6 V) and RG2\n(100 ohm) detect the\novervoltage and make\nthe gate voltage.","explain":true},
+    {"kind":"text","at":[24.5,15],"text":"SCR1 is the crowbar.\nOnce on it stays on; RL\n(10 ohm) is the 5 V\nload.","explain":true}
   ]
 }

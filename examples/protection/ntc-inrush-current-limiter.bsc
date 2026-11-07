@@ -35,8 +35,10 @@
     {"label":"I wire","kind":"i","part":"RW"}
   ],
   "graphics": [
-    {"kind":"text","at":[2,18],"text":"V1 steps the bus to\n170 V at 1 ms. Both\nbranches charge 470\nuF into 100 ohm.","explain":true},
-    {"kind":"text","at":[15,11],"text":"Top: RT (10 ohm NTC)\nlimits the peak to 170 V\n/ 10 ohm = 17 A. In use\nit heats up and drops to\na fraction of an ohm.","explain":true},
-    {"kind":"text","at":[13,28],"text":"Bottom: only RW (0.1\nohm) of wiring: the\npeak is up to 170 V\n/ 0.1 ohm = 1.7 kA.","explain":true}
+    {"kind":"text","at":[21,7.5],"text":"WHAT IT DOES: shows how a thermistor in series limits the current surge when a 170 V\nsupply is connected to a big capacitor, compared with a plain wire.\n\nHOW IT WORKS: An empty capacitor looks like a short circuit when voltage is applied, so\nthe only things that limit the current are the resistances in the path. The top branch\nhas RT, a 10 ohm NTC (negative temperature coefficient) thermistor: when the 170 V bus\nswitches on at 1 ms, the first current is 170 V/10 ohm = 17 A and C1 charges slowly,\nover several milliseconds. The bottom branch has only 0.1 ohm of wire, so C2 takes 1531\nA for a few microseconds and charges in 0.3 ms. The NTC is a resistor whose value falls\nas it heats up: with 1.6 A through it, it warms, and its resistance falls from 10 ohm to\n7.3 ohm after 30 ms and 4.3 ohm after 1 s, which means it wastes less power once the\ncapacitor is charged and the surge is over.\n\nWATCH: I wire peaks at 1531 A and is over in 0.3 ms; I ntc peaks at 17 A and decays over\nabout 10 ms. V with NTC settles at 158 V (the NTC drops 11.7 V at 30 ms), V without at\n170 V.\n\nTRY: set RT r25 to 5 ohm. The peak current doubles to 34 A.","explain":true},
+    {"kind":"text","at":[13.5,4],"text":"RT (10 ohm NTC) limits the\nfirst current to 17 A and\ncools off the surge. It\nwarms with use and its\nresistance falls.","explain":true},
+    {"kind":"text","at":[21,21.5],"text":"C1 (470 uF) and RL1\n(100 ohm): the load\nbehind the NTC.","explain":true},
+    {"kind":"text","at":[6,28],"text":"RW (0.1 ohm) is only\nwire: no limit at\nall.","explain":true},
+    {"kind":"text","at":[21,32],"text":"C2 (470 uF) and RL2:\nthe same load on the\nbare branch.","explain":true}
   ]
 }

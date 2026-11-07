@@ -32,9 +32,9 @@
     {"label":"V source","kind":"v","at":[10,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,19],"text":"V0 is the 24 V line.\nVS adds a 4 kV surge\nthrough RS (20 ohm).","explain":true},
-    {"kind":"text","at":[11,21],"text":"Stage 1: the gas tube G1 shunts most\nof the energy (up to 166 A). The line\npeaks at about 420 V first.","explain":true},
-    {"kind":"text","at":[16,11],"text":"Stage 2: L1 (10 uH)\nseparates the slow\nGDT from the fast\nclamp.","explain":true},
-    {"kind":"text","at":[23,11],"text":"Stage 3: the 33 V\nTVS D1 clamps what\nis left: PROTECTED\nstays under 48 V. RL\nis 100 ohm.","explain":true}
+    {"kind":"text","at":[27,7],"text":"WHAT IT DOES: protects a 24 V line from a 4 kV, 1.2/50 us surge in three stages, so that\nwhat reaches the protected node stays below 48 V.\n\nHOW IT WORKS: Before the surge the supply gives 24 V and the 100 ohm load draws 0.2 A,\nso the line sits at 20 V (RS, 20 ohm, drops 4 V). At 10 us the surge starts to rise. The\ngas discharge tube (GDT) G1 is the first stage: it is an open circuit until the voltage\nacross it is high enough to ionise the gas in it. It doesn't conduct until the line has\nrisen to 419 V (10.8 us); then it becomes a short circuit and takes up to 166 A, and the\nline falls to about 50 to 100 V. The inductor L1 (10 uH) is the second stage: it resists\na fast change of current, so the part of the spike that G1 lets through is delayed and\nweakened before it reaches the third stage. The TVS D1 is the third stage: it clamps the\nprotected node at about 40 to 48 V while it takes up to 50 A. After the surge the GDT\nstops conducting.\n\nWATCH: V line peaks at 419 V and then drops to under 100 V; V protected goes up to 48.3\nV; V source reaches 4 kV. I G1 peaks at 166 A and I D1 at 50 A.\n\nTRY: set L1 to 0.1 uH. Without enough inductance the TVS takes 195 A and the protected\nnode reaches 92 V. With 10 uH, 50 A and 48 V.","explain":true},
+    {"kind":"text","at":[12,3.5],"text":"RS (20 ohm) is the\nsource resistance of the\nline. VS is the surge on\ntop of the 24 V of V0.","explain":true},
+    {"kind":"text","at":[16.5,20],"text":"G1 (gas tube) is the\ncoarse stage: it shorts\nthe line when the\nvoltage reaches about\n420 V.","explain":true},
+    {"kind":"text","at":[23,21.5],"text":"D1 (33 V TVS) is the\nfine clamp. RL (100\nohm) is the load.","explain":true}
   ]
 }

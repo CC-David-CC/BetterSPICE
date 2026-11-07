@@ -49,9 +49,10 @@
     {"label":"V gate","kind":"v","at":[8,39]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,21],"text":"Left: bare coil LA (10 mH,\n20 ohm, 0.6 A). With nothing\nto take the current, the\ndrain spikes far off the\nscale.","explain":true},
-    {"kind":"text","at":[17,16],"text":"Middle: DB clamps the\ndrain at 12.7 V, but the\ncurrent decays slowly\n(tau = L / R = 0.5 ms).","explain":true},
-    {"kind":"text","at":[24,24],"text":"Right: DC in series with\nthe 24 V zener ZC. The\ndrain goes up to about\n39 V and the current\ndies much faster.","explain":true},
-    {"kind":"text","at":[4,35],"text":"VG switches all\nthree together: on\nfrom 0.5 ms for 1.5\nms.","explain":true}
+    {"kind":"text","at":[36,8],"text":"WHAT IT DOES: compares three ways of switching off a coil: no clamp, a diode, and a\ndiode with a Zener. They show the trade between how high the voltage spike goes and how\nfast the current dies.\n\nHOW IT WORKS: Each coil is 10 mH with 20 ohm of wire, driven from 12 V by a MOSFET\nswitch: on from 0.5 ms to 2 ms, giving 0.57 A. A coil resists any change of current, so\nwhen the MOSFET turns off at 2 ms the current has to go somewhere, and the coil raises\nthe voltage at the drain until it finds a path. On the left (no clamp) the only path is\nthe small capacitance of the circuit: the drain shoots to 8000 V, which the real MOSFET\nwould not survive, and the energy is gone in 1.3 microseconds. In the middle a diode\ncarries the current back to the supply: the drain stays 0.95 V above 12 V (12.9 V), but\nonly the coil's own resistance uses the energy up, so the current takes 0.94 ms to fall\nto 0.05 A. On the right the diode has a 24 V Zener in series, which only conducts above\n24 V: the drain goes to 38.7 V and the coil, with a larger voltage across it, empties in\n0.16 ms.\n\nWATCH: V drain bare: 8005 V spike. V drain diode: 12.9 V. V drain zener: 38.9 V. The\nthree coil currents start at 0.57 A and fall below 0.05 A after 1.3 microseconds, 0.94\nms and 0.16 ms.\n\nTRY: set the Zener ZC bv to 12 V. The spike falls to 26.9 V, but the current now takes\n0.27 ms to die; at 40 V the spike is 54.9 V.","explain":true},
+    {"kind":"text","at":[8.5,16],"text":"A: no clamp. The\ndrain spikes to 8\nkV and dumps the\nenergy in 1.3 us.","explain":true},
+    {"kind":"text","at":[17,15.5],"text":"B: diode DB. Holds\nthe drain 0.95 V\nabove 12 V, slow\ndecay.","explain":true},
+    {"kind":"text","at":[27.5,14],"text":"C: DC and 24 V\nZener ZC. Spike of\n38.7 V, fast\ndecay.","explain":true},
+    {"kind":"text","at":[7,23.5],"text":"VG turns the MOSFETs on at\n0.5 ms and off at 2 ms.\nAll three coils are\nswitched by the same\npulse.","explain":true}
   ]
 }

@@ -38,8 +38,9 @@
     {"label":"I fault","kind":"i","part":"RF"}
   ],
   "graphics": [
-    {"kind":"text","at":[4,16],"text":"U1 is an eFuse. RIL (50k) sets\nthe current limit: 100000 / 50k\n= 2 A. Normal load: RL (10 ohm)\ndraws 1.2 A.","explain":true},
-    {"kind":"text","at":[16,28],"text":"At 6 ms VF closes SW and puts a 1 ohm fault RF on OUT. The\ncurrent is clamped at 2 A and OUT collapses.","explain":true},
-    {"kind":"text","at":[6,22],"text":"After the 1 ms fault\ntimer U1 latches\noff. C1 (22 uF) is\nthe output\ncapacitor.","explain":true}
+    {"kind":"text","at":[30.5,9.5],"text":"WHAT IT DOES: powers a 10 ohm load from 12 V through an electronic fuse that limits the\ncurrent to 2 A, then switches itself off if a short lasts too long.\n\nHOW IT WORKS: U1 is a switch (30 mohm) that passes the supply to OUT and measures the\ncurrent through it. RIL sets the limit: 100000/50 kohm = 2 A. Normally the load takes\n1.2 A and OUT is 11.96 V. At 6 ms VF closes SW and puts RF (1 ohm) across the output, a\nshort that would pull 13 A. U1 cannot allow that, so it stops OUT from supplying more\nthan 2 A: it lets the output voltage collapse to 1.84 V, where the load takes 0.18 A and\nthe short 1.82 A. The 10 V the switch now holds across itself at 2 A is 20 W, which\nwould heat it quickly, so a timer starts: after 1 ms (at 7.17 ms) U1 turns off\ncompletely and OUT falls to 0. It stays off even when the short is removed at 14 ms,\nuntil the enable is cycled; unlike a fuse nothing needs replacing.\n\nWATCH: V out is 11.96 V, falls to 1.84 V at 6 ms, then to 0 V at 7.17 ms. I fault rises\nfrom 0 to 1.82 A and I load drops from 1.2 A to 0.18 A, and then both are 0.\n\nTRY: set RIL to 25 kohm. The limit doubles to 4 A: the fault takes 3.63 A and the load\n0.37 A while the fault lasts.","explain":true},
+    {"kind":"text","at":[2,17],"text":"V1 is the 12 V supply.\nThe eFuse sits between\nV1 and the load and\npasses everything up\nto its limit.","explain":true},
+    {"kind":"text","at":[22,32],"text":"RIL (50 kohm) sets the\ncurrent limit: 2 A.\nSmaller means a higher\nlimit.","explain":true},
+    {"kind":"text","at":[22,7],"text":"RL (10 ohm) is the load,\n1.2 A. VF closes SW at 6\nms to add RF (1 ohm), the\nfault.","explain":true}
   ]
 }

@@ -29,8 +29,9 @@
     {"label":"I load","kind":"i","part":"RL"}
   ],
   "graphics": [
-    {"kind":"text","at":[3,12],"text":"VBAT is +12 V, then -12 V from\n10 ms to 20 ms. RG (10k) feeds\nthe gate from it.","explain":true},
-    {"kind":"text","at":[-1,-1],"text":"M1 sits in the ground return. Right way round it is fully on;\nreversed, the gate goes negative, M1 is off and its body diode\nblocks. DZ (15 V) protects the gate.","explain":true},
-    {"kind":"text","at":[15,12],"text":"RL (24 ohm) sees\nnothing while the\nbattery is reversed.","explain":true}
+    {"kind":"text","at":[20,1],"text":"WHAT IT DOES: protects a circuit from a battery connected the wrong way round, with\nalmost no voltage lost when it is connected the right way.\n\nHOW IT WORKS: M1 is an N-MOSFET in the ground return of the load RL. When the battery is\ncorrect, RG gives the gate the battery voltage while the source is at 0 V: V_GS is 12 V,\nso M1 is fully on and its on resistance is under 10 mohm: the load current 0.5 A drops\nonly 4.2 mV, where a series diode would drop 0.6 V. When the battery is reversed (10 to\n20 ms) VBAT goes to -12 V: the load, which has to return to 0 V through M1, finds the\ngate and the source at the same voltage (V_GS = 0), so M1 is off, and the body diode in\nM1 (the diode built into every MOSFET) points the other way and blocks too: no current\nflows (0.3 nA) and the load node LOADN sits at -12 V. DZ limits the gate voltage so that\na spike cannot break the oxide of the gate.\n\nWATCH: Battery and V load are the same rail: +12 V, then -12 V from 10 to 20 ms. V gate\nfollows it. I load is 0.5 A, then about 0 while the battery is reversed. LOADN, the\nload's low end, is 4.2 mV above ground when on and at -12 V when reversed.\n\nTRY: set M1 kp to 0.114, a transistor 100 times weaker. The drop across it rises from 4\nmV to 0.41 V at 0.48 A: the lower the transistor's resistance, the smaller the loss.","explain":true},
+    {"kind":"text","at":[18,-2.5],"text":"RL (24 ohm) is the load.\nIts low end, LOADN,\nreturns to ground\nthrough M1.","explain":true},
+    {"kind":"text","at":[4,12.5],"text":"RG (10 kohm) gives the\ngate the battery voltage.\nDZ keeps a spike from\nhurting the gate.","explain":true},
+    {"kind":"text","at":[17,15.5],"text":"M1 is the protection: it\nis on if the battery is\nright and off if the\nbattery is reversed.","explain":true}
   ]
 }
