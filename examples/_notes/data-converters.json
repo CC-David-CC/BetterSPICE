@@ -2,7 +2,7 @@
  "adc-oversampling-moving-average": [
   {
    "at": [
-    21,
+    21.5,
     5.6
    ],
    "wrap": 90,
@@ -120,7 +120,7 @@
  "dual-slope-adc": [
   {
    "at": [
-    66,
+    66.5,
     8.3
    ],
    "wrap": 90,
@@ -170,7 +170,7 @@
  "flash-adc-3bit": [
   {
    "at": [
-    38,
+    38.5,
     30.4
    ],
    "wrap": 90,
@@ -258,7 +258,7 @@
   {
    "at": [
     46,
-    37.6
+    38.1
    ],
    "wrap": 90,
    "text": "WHAT IT DOES: measures VIN by counting up until a staircase reaches it, a counter (ramp) ADC. The final count is the answer, in steps of 5/16 V: VIN = 3.1 V ends at count 10 (1010), the first step above it (3.125 V).\n\nHOW IT WORKS: the 4-bit counter U1 adds 1 for every clock pulse, and the DAC U2 turns the count into a voltage VDAC, a staircase rising 0.3125 V per count. Comparator U3 compares VDAC with VIN and keeps CMP high while the staircase is below it. The AND gate G1 lets clock pulses through to U1 only while CMP is high, so counting stops exactly when VDAC passes VIN and the count freezes. VR clears the counter every 5 ms to start the next conversion.\n\nWATCH: VDAC climbs and CMP falls at 0.88 ms, when the count reaches 1010; the LEDs D0 to D3 show it. The count then holds until the clear at 5.1 ms.\n\nTRY: set VI to 1.0 V. The staircase stops at count 4 (0100, 1.25 V) instead. VIN must stay below 4.69 V, the top of the staircase, or the count never stops."
@@ -299,7 +299,7 @@
   },
   {
    "at": [
-    31,
+    31.5,
     14.2
    ],
    "wrap": 30,
@@ -412,7 +412,7 @@
   {
    "at": [
     7,
-    -3.5
+    -4.5
    ],
    "wrap": 90,
    "text": "WHAT IT DOES: turns the 4-bit number from the counter into a voltage, by letting each bit push a current into one resistor with a value chosen for that bit. The output is negative, 0 to -9.3 V, and 0.62 V lower for each count.\n\nHOW IT WORKS: each bit is 5 V (1) or 0 V (0). R0 to R3 are 10k, 20k, 40k and 80k, each doubling, so the bit B3 (8s) pushes 5 V/10k = 500 uA, B2 half of that, B1 a quarter and B0 an eighth: each bit adds half the current of the bit above, like its binary weight. All four currents flow into the summing node of the inverting amplifier U1, the - input that U1 holds at 0 V (a virtual ground). U1 then pulls the sum through RF (10k), so VOUT = -RF x total current = -5 V x (b3 + b2/2 + b1/4 + b0/8).\n\nWATCH: VOUT steps down 0.62 V every ms from 0 V at code 0 to -9.34 V at code 15, then returns to 0.\n\nTRY: set RF to 20k. The gain doubles: code 8 (1000) now gives -9.95 V instead of -4.98 V."
