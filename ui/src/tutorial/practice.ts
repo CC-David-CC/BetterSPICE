@@ -39,7 +39,7 @@ export const partOf = (type: string) => doc().parts.find(p => p.type === type);
 const quiet = { history: false as const };
 
 /** A clean practice circuit with the loop closed (a chapter that needs to start from nothing). */
-export function freshLoop() { resetPractice(baseDoc()); ensureLoop(); scopeTab.value = 'scope'; dockExtra.value = 'none'; }
+export function freshLoop() { resetPractice(baseDoc()); ensureLoop(); scopeTab.value = 'scope'; dockExtra.value = 'none'; setSearchText(''); }
 
 /** Idempotent set-ups: each makes sure the practice circuit has what a step needs, without an undo step. */
 export function ensureResistor() {

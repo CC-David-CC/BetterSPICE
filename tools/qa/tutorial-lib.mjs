@@ -20,7 +20,7 @@ export function makeSuite({ ok, shots }) {
     waitStep: async (id, ms = 8000) => { const t0 = Date.now(); for (;;) { const s = await h.st(); if (s.step === id) return s; if (Date.now() - t0 > ms) throw new Error(`waiting for step ${id}, at ${s.step}`); await sleep(100); } },
     waitDone: async (ms = 8000) => { const t0 = Date.now(); for (;;) { const s = await h.st(); if (s.tryState === 'done') return true; if (Date.now() - t0 > ms) return false; await sleep(100); } },
     next: async () => { await h.clickEl('.tut-card [data-next]'); await sleep(450); },
-    shot: async name => { await sleep(250); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); },
+    shot: async name => { await sleep(250); await page.screenshot({ path: path.join(SHOTS, (h.prefix || '') + name + '.png') }); },
     });
     return h;
   };

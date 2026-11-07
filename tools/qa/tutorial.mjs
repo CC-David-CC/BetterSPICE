@@ -363,6 +363,7 @@ async function scClose() {
 async function scSmallLight(name, size, light) {
   info(`== ${name}: Quick intro and every chapter`);
   const h = await open('', size);
+  h.prefix = light ? 'light-' : 'small-';
   await sleep(1200);
   if (light) await h.ev(() => window.__bs.run('view.theme'));
   await sleep(300);
