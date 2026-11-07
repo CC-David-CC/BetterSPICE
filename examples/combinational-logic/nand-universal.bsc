@@ -50,9 +50,10 @@
     {"label":"OR","kind":"v","at":[31,32]}
   ],
   "graphics": [
-    {"kind":"text","at":[14,17],"text":"Only NAND gates. A (1 kHz) and B (500 Hz) step\nthrough all four input pairs; each LED shows\none function rebuilt from NAND.","explain":true},
-    {"kind":"text","at":[32,12],"text":"U1: NAND with both inputs\ntied to A is NOT A (D1 red).","explain":true},
-    {"kind":"text","at":[14,25],"text":"U2 + U3: NAND then NOT = AND (D2 green).","explain":true},
-    {"kind":"text","at":[18,35.2],"text":"U4, U5 invert A and B, U6 NANDs them = A OR B (D3 yellow).","explain":true}
+    {"kind":"text","at":[7,-4],"text":"WHAT IT DOES: shows that the NAND gate alone is enough to\nbuild any logic function. From NAND gates only, this circuit\nmakes a NOT, an AND and an OR of A and B, and lights an LED\nfor each.\n\nHOW IT WORKS: a NAND gate gives 0 only when both its inputs\nare 1. Tie its two inputs together and both inputs are\nalways the same, so the gate outputs 1 when the input is 0\nand 0 when it is 1: a NOT (U1). A NAND gives the opposite of\nAND, so following U2 with a second NAND wired as a NOT (U3)\nturns it back into an AND. For OR, invert both inputs first\n(U4 and U5), then NAND them (U6): the output is 0 only when\nboth inverted inputs are 1, that is, only when A and B are\nboth 0, which is OR.\nTake A=1, B=0 (at 1.25 ms). U1 sees 1 and 1, so it outputs\n0: NOT A is low and the red LED is dark. U2 sees 1 and 0, so\nit outputs 1; U3 sees 1 and 1 and outputs 0: AND is low. U4\ninverts A to 0, U5 inverts B to 1, and U6 sees 0 and 1, so\nit outputs 1: OR is high and the yellow LED lights.","explain":true},
+    {"kind":"text","at":[28.4,-4],"text":"WATCH: A (1 kHz) and B (500 Hz) step through the four pairs,\n0.5 ms each. NOT A is 4.6 V at 0.75 ms and 1.75 ms (A low).\nAND is 4.6 V only at 0.25 ms (A=B=1). OR is 4.6 V at 0.25,\n0.75 and 1.25 ms and 0 V only at 1.75 ms (A=B=0).\n\nTRY: set VB's vhi to 0 V so B is always 0. AND is stuck at 0\nV, whatever A does, and OR now simply copies A (4.6 V at\n0.25 ms, 0 V at 0.75 ms).","explain":true},
+    {"kind":"text","at":[28,9],"text":"U1 is a NAND with both\ninputs tied to A, which\nmakes it a NOT. D1 (red)\nshows NOT A.","explain":true},
+    {"kind":"text","at":[41,20],"text":"U2 is the NAND, U3 inverts it:\ntogether an AND. D2 (green)\nshows AND.","explain":true},
+    {"kind":"text","at":[43,29],"text":"U4 and U5 invert A and B, U6\nNANDs the two inverted bits:\ntogether an OR. D3 (yellow)\nshows OR.","explain":true}
   ]
 }

@@ -73,8 +73,10 @@
     {"label":"R3","kind":"v","at":[37,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[1,5],"text":"Counter UC feeds a binary-to-Gray stage, then a Gray-to-binary\nstage that undoes it: the R LEDs follow the B bits of the\ncounter.","explain":true},
-    {"kind":"text","at":[10,32],"text":"Gray stage: G3 = B3 (buffer GB),\nG2, G1, G0 = XOR of neighbouring B bits.","explain":true},
-    {"kind":"text","at":[31,32],"text":"Converter: R3 = G3 (RB); RX2, RX1, RX0\nXOR the bit above with G: R2 = R3 xor G2, ...","explain":true}
+    {"kind":"text","at":[1,-4.5],"text":"WHAT IT DOES: turns Gray code back into ordinary binary.\nGray code is a way of counting where only one bit changes\nbetween neighbouring numbers, which makes it safe for\nposition sensors. The circuit builds the Gray code itself\nfrom a counter (the left half) and then decodes it (the\nright half), so you can see the output R equal the original\ncount B.\n\nHOW IT WORKS: the counter UC gives binary B3..B0 and the XOR\ngates GX2, GX1, GX0 produce Gray bits G3=B3, G2=B3 xor B2,\nG1=B2 xor B1 and G0=B1 xor B0. To undo that, start at the\ntop: R3=G3, then each lower bit is the XOR of the bit just\nabove it in R and the Gray bit at its own level: R2=R3 xor\nG2, R1=R2 xor G1, R0=R1 xor G0. Each XOR cancels the extra\nbit that the encoder mixed in.\nTake count 6 (0110, at 5.3 ms): the Gray code is 0101.\nR3=G3=0. RX2 sees R3=0 and G2=1, so R2=1. RX1 sees R2=1 and\nG1=0, so R1=1. RX0 sees R1=1 and G0=1, which are equal, so\nR0=0. R reads 0110 again.","explain":true},
+    {"kind":"text","at":[22.4,-4.5],"text":"WATCH: the clock runs at 1 kHz, so the count changes every 1\nms. B and R show the same word at every step: 0001, 0010,\n0011, ... while G goes 0001, 0011, 0010, 0110, 0111, 0101,\n0100, 1100: only one Gray bit changes per step. Going from 7\nto 8 (at 7.3 ms) all four B bits change, but only G3 does.\nThe four green LEDs show R through 330 ohm resistors.\n\nTRY: set VCLK's freq to 500 Hz. The same sequence plays at\nhalf speed, and R still equals B at every step.","explain":true},
+    {"kind":"text","at":[1,30],"text":"UC is a 4-bit binary\ncounter. Each rising clock\nedge adds 1 to B3..B0.","explain":true},
+    {"kind":"text","at":[13,30],"text":"GB and GX2..GX0 turn B into Gray\ncode: each Gray bit is the XOR\nof two neighbouring binary bits,\nand the top bit is passed\nthrough unchanged.","explain":true},
+    {"kind":"text","at":[31,31],"text":"RB and RX2..RX0 turn Gray back\ninto binary, from the top down:\neach result bit is the one above\nit XORed with the Gray bit at\nits own level.","explain":true}
   ]
 }

@@ -57,7 +57,9 @@
     {"label":"W","kind":"v","at":[33,31]}
   ],
   "graphics": [
-    {"kind":"text","at":[36,13.5],"text":"74HC151 8-to-1 multiplexer: A, B, C (1 kHz, 500 Hz, 250 Hz)\ncount the select code 0 to 7, 0.5 ms per code.","explain":true},
-    {"kind":"text","at":[36,17],"text":"Data inputs are tied to VCC or ground: D7..D0 = 1011 0010.\nY follows the selected bit: 0, 1, 0, 0, 1, 1, 0, 1 over 4 ms.\nD1 green shows Y, D2 red shows W = not Y.","explain":true}
+    {"kind":"text","at":[48,9],"text":"WHAT IT DOES: an 8-to-1 multiplexer is a data selector. The\nthree select lines A, B and C form a 3-bit number from 0 to 7\nthat picks one of the eight data inputs D0 to D7. The chip\npasses that input to the output Y, and also gives its opposite\non W.\n\nHOW IT WORKS: inside the 74HC151, a decoder turns the select\nnumber into one 'open' signal out of eight, and each data\ninput is gated with its own signal; the open one passes\nthrough and the other seven are blocked. Here the data inputs\nare wired to fixed levels: D7, D5, D4 and D1 to 5 V (a 1), D6,\nD3, D2 and D0 to ground (a 0), so D7..D0 = 1011 0010. The\nenable pin is tied low, so the chip is always on.\nWith A=1, B=1, C=1 (select 7, at 0.25 ms) the chip passes D7,\nwhich is 1, so Y is 4.6 V and W is 0 V. One step later (A=0,\nB=1, C=1, select 6) it passes D6, which is 0, so Y falls to 0\nV and W rises to 4.6 V.","explain":true},
+    {"kind":"text","at":[48,22.14],"text":"WATCH: the three squarewaves A (1 kHz), B (500 Hz) and C (250\nHz) all start high, so the select number counts down 7, 6, 5,\n... 0, 0.5 ms per step. Y therefore reads D7 to D0 in turn: 1,\n0, 1, 1, 0, 0, 1, 0, which is 4.6 V, 0, 4.6, 4.6, 0, 0, 4.6, 0\nV at 0.25, 0.75, 1.25 ... 3.75 ms. W is always the opposite.\nThe green LED D1 lights while Y is high and the red LED D2\nwhile W is high, each with about 8 mA.\n\nTRY: set VC's vhi to 0 V so C is always 0. Only D3 to D0 can\nbe selected, so Y shows 0, 0, 1, 0 for each count of 3, 2, 1,\n0 and the pattern repeats every 2 ms: Y is high at 1.25 ms,\n3.25 ms and so on.","explain":true},
+    {"kind":"text","at":[34,20],"text":"U1 is the multiplexer.\nA, B, C choose the\ninput; its data pins\nare wired to 5 V or\nground.","explain":true},
+    {"kind":"text","at":[34,36],"text":"D1 (green) shows Y and\nD2 (red) shows W, each\nthrough 330 ohm.","explain":true}
   ]
 }

@@ -39,7 +39,9 @@
     {"label":"Y","kind":"v","at":[35,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[26,11.5],"text":"Majority voter: Y = AB + BC + AC (A 1 kHz, B 500 Hz, C 250 Hz).\nY is high whenever at least two of the three inputs are high.","explain":true},
-    {"kind":"text","at":[24,30],"text":"G1, G2, G3 (AND) test the pairs AB, BC and AC.\nO (3-input OR) is high if any pair is high, so one wrong\ninput can never change Y: triple modular redundancy.","explain":true}
+    {"kind":"text","at":[11,-1],"text":"WHAT IT DOES: Y goes high when at least two of the three\ninputs A, B and C are high. One wrong input out of three is\noutvoted by the other two, which is how triple-redundant\nsystems (three copies of a sensor or computer, one vote)\nhide a single failure.\n\nHOW IT WORKS: at least two inputs are high exactly when some\npair of inputs is high, and there are three pairs: A and B,\nB and C, A and C. Each AND gate watches one pair and goes\nhigh only if both of its inputs are high. The three-input OR\ngate O goes high if any AND gate did.\nWith A=1, B=0, C=1 (at 1.25 ms): G1 sees a 1 and a 0 and\nstays low, G2 sees a 0 and a 1 and stays low, but G3 sees A\nand C both high and goes high, so O goes high, Y is 4.6 V\nand green D1 lights. With A=0, B=0, C=1 (at 1.75 ms) every\npair has a 0 in it, all three AND gates stay low, and Y is 0\nV.","explain":true},
+    {"kind":"text","at":[32.4,-1],"text":"WATCH: A, B and C change at 1 kHz, 500 Hz and 250 Hz, so\neach of the eight combinations lasts 0.5 ms. Y is 4.6 V at\n0.25, 0.75, 1.25 and 2.25 ms (three or two inputs high) and\n0 V at 1.75, 2.75, 3.25 and 3.75 ms (one or none high). The\noutput reads 4.6 V rather than 5 V because it is driving the\nLED current.\n\nTRY: set VC's vlo to 5 V, so C is always 1. One high input\nis already there, so any second high input wins: Y becomes A\nOR B (0 V at 1.75 ms with A=B=0, 4.6 V at 2.75 ms with B=1).","explain":true},
+    {"kind":"text","at":[17,29],"text":"G1, G2 and G3 are the pair detectors: G1 for\nA and B, G2 for B and C, G3 for A and C.\nEach output is high only when both of its\ninputs are.","explain":true},
+    {"kind":"text","at":[30,26],"text":"O collects the votes: it is\nhigh if any pair agreed. D1\nshows Y through RD1.","explain":true}
   ]
 }

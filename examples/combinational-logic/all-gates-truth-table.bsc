@@ -67,8 +67,9 @@
     {"label":"B","kind":"v","at":[9,19]}
   ],
   "graphics": [
-    {"kind":"text","at":[9,5],"text":"Two square waves, A (1 kHz) and B (500 Hz), feed six gates.\nEach LED is lit for the input pairs where its gate output is\nhigh.","explain":true},
-    {"kind":"text","at":[14,31],"text":"U1 AND: lit only for A = B = 1 (D1 red).\nU2 OR: dark only for A = B = 0 (D2 green).\nU3 NAND: dark only for A = B = 1 (D3 yellow).","explain":true},
-    {"kind":"text","at":[37,31],"text":"U4 NOR: lit only for A = B = 0 (D4 blue).\nU5 XOR: lit when A and B differ (D5 orange).\nU6 XNOR: lit when A = B (D6 white).","explain":true}
+    {"kind":"text","at":[9,0],"text":"WHAT IT DOES: feeds the same two inputs, A and B, to six\ndifferent gates at once so you can compare their rules. Each\ngate drives an LED, so the LED lights for the input pairs where\nthat gate's output is high.\n\nHOW IT WORKS: A (1 kHz) and B (500 Hz) step through all four\ninput pairs, 0.5 ms each. With A=1 and B=1: AND goes high (both\ninputs high), OR goes high (at least one high), XNOR goes high\n(inputs equal), and NAND, NOR and XOR go low. NAND, NOR and\nXNOR are just AND, OR and XOR with the output flipped. With A=0\nand B=1 the inputs differ: OR, NAND and XOR are high, AND, NOR\nand XNOR low.","explain":true},
+    {"kind":"text","at":[29.18,0],"text":"WATCH: at 0.25 ms (A=1, B=1) Y1 AND is 4.6 V and Y3 NAND is 0\nV. At 0.75 ms (0,1) Y2 OR, Y3 NAND and Y5 XOR are high. At 1.75\nms (0,0) only Y4 NOR and Y6 XNOR are high, at 4.7 V. Open the\nlogic analyzer to see all six rows against A and B.\n\nTRY: set VB's vlo to 5 V so B is always 1. AND and XNOR now\njust copy A, OR is stuck high, NAND and XOR invert A, and NOR\nis stuck low.","explain":true},
+    {"kind":"text","at":[9,31],"text":"U1 AND: high only when A=1 and B=1 (D1 red).\nU2 OR: low only when both are 0 (D2 green).\nU3 NAND: low only when both are 1 (D3\nyellow).","explain":true},
+    {"kind":"text","at":[34,31],"text":"U4 NOR: high only when both are 0 (D4 blue).\nU5 XOR: high when A and B differ (D5 orange).\nU6 XNOR: high when they match (D6 white).","explain":true}
   ]
 }

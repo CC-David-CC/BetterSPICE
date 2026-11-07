@@ -69,8 +69,9 @@
     {"label":"P3","kind":"v","at":[47,35]}
   ],
   "graphics": [
-    {"kind":"text","at":[25,11.3],"text":"2x2 multiplier: P3..P0 = A1A0 x B1B0 (A0 1 kHz, B1 125 Hz).\nAll 16 operand pairs run, 0.5 ms each; the largest is 3 x 3 =\n1001.","explain":true},
-    {"kind":"text","at":[17,38],"text":"M00, M10, M01, M11 (AND): partial products A0B0, A1B0, A0B1,\nA1B1. H1X + H1A: half adder on the two middle products, giving\nP1 and a carry. H2X + H2A: half adder on that carry and A1B1,\ngiving P2 and P3.","explain":true},
-    {"kind":"text","at":[53,33],"text":"D0 red .. D3 blue show P0..P3.","explain":true}
+    {"kind":"text","at":[11,-1.5],"text":"WHAT IT DOES: multiplies two 2-bit numbers, A (A1A0) and B\n(B1B0), and gives the 4-bit product P3P2P1P0. 3 times 3 is\n9, which is 1001.\n\nHOW IT WORKS: it copies long multiplication on paper.\nMultiplying a bit by a bit is just an AND, so four AND gates\ngive the four partial products: M00=A0.B0, M10=A1.B0,\nM01=A0.B1 and M11=A1.B1. The bits of the same weight are\nthen added. P0 is M00 alone. M10 and M01 have the same\nweight, so half adder H1 (an XOR for the sum, an AND for the\ncarry) adds them to give P1 and a carry. M11 and that carry\ngo into a second half adder H2, giving P2 and P3.\nTake A=3 (11) and B=2 (10) at 2.25 ms: M00=1.0=0, M10=1.0=0,\nM01=1.1=1, M11=1.1=1. P0=0. H1 adds 0 and 1: P1=1, carry 0.\nH2 adds M11=1 and that carry 0: P2=1, P3=0. The product is\n0110, which is 6.","explain":true},
+    {"kind":"text","at":[32.4,-1.5],"text":"WATCH: A0, A1, B0 and B1 run at 1 kHz, 500 Hz, 250 Hz and\n125 Hz, so each of the 16 pairs lasts 0.5 ms. At 0.25 ms\n(A=3, B=3) P is 1001: P0 and P3 are high, which is 9. At\n2.25 ms (A=3, B=2) P is 0110, which is 6. A pair with a zero\noperand (B=0 from 6 ms on) gives 0000.\n\nTRY: set VB1's vhi to 0 V so B1 is always 0 and B can only\nbe 0 or 1. The product is then just A: at 0.25 ms (A=3, B=1)\nP is 0011 and at 0.75 ms (A=2, B=1) it is 0010.","explain":true},
+    {"kind":"text","at":[22,41.5],"text":"M00, M10, M01 and M11 are the four\npartial products: one AND gate per\npair of bits, one from A and one from\nB.","explain":true},
+    {"kind":"text","at":[44,38.5],"text":"H1 (H1X, H1A) adds M10 and M01\ninto P1 and a carry. H2 adds M11\nand that carry into P2 and P3. The\nLEDs show P0 to P3.","explain":true}
   ]
 }
