@@ -28,8 +28,10 @@
     {"label":"I charge","kind":"i","part":"R1"}
   ],
   "graphics": [
-    {"kind":"text","at":[7,11],"text":"U1 holds 1.25 V across R1\n(12.5 ohm): 1.25 / 12.5 =\n100 mA into the pack,\nwhatever its voltage.","explain":true},
-    {"kind":"text","at":[20,13],"text":"D1 stops the pack\ndischarging into U1\nif V1 goes away.","explain":true},
-    {"kind":"text","at":[18,23],"text":"B1 is a 2-cell NiMH pack\n(2.4 V nominal), starting at\n30 %. It is a tiny model, so\nit charges in about a\nsecond.","explain":true}
+    {"kind":"text","at":[26.5,2.5],"text":"WHAT IT DOES: charges a 2-cell NiMH pack at a steady 100 mA, whatever the pack voltage\nis, with just a regulator, a resistor and a diode.\n\nHOW IT WORKS: The LM317 always keeps 1.25 V between its OUT and ADJ pins. R1 (12.5 ohm)\nis connected from OUT to ADJ, so the voltage across R1 is 1.25 V and the current through\nit is 1.25 V/12.5 ohm = 100 mA, set by the regulator and not by what is connected after\nit. That current continues from the ADJ node through D1 into the pack. If the pack\nvoltage rises, U1 raises its output by the same amount to keep the current at 100 mA,\nuntil it runs out of input voltage. D1 stops the pack from discharging into U1 if the\nsupply is switched off. The pack is a small model (0.05 mAh) so that it charges in about\na second.\n\nWATCH: I charge is 99.8 mA the whole run, while V pack climbs from 2.46 V to 2.82 V in\n1.4 s. V in stays at 9 V.\n\nTRY: set R1 to 6.25 ohm. The current doubles to 199 mA: I = 1.25 V/R1. At V1 = 5 V the\ncharger runs out of headroom near the end and the current drops (to 96 mA at 1.3 s).","explain":true},
+    {"kind":"text","at":[8.5,10.5],"text":"V1 is the 9 V supply.\nU1 needs a few volts\nabove the pack voltage\nplus 1.25 V.","explain":true},
+    {"kind":"text","at":[14,4.5],"text":"R1 (12.5 ohm) sets the\ncurrent: the LM317 holds 1.25\nV across it, so 100 mA.","explain":true},
+    {"kind":"text","at":[19,12.5],"text":"D1 blocks reverse\ncurrent when the supply\nis off.","explain":true},
+    {"kind":"text","at":[31,20],"text":"B1 is a 2-cell NiMH\npack. Its voltage\nrises as it charges;\nthe current does not\nchange.","explain":true}
   ]
 }

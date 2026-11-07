@@ -32,8 +32,9 @@
     {"label":"I cell2","kind":"i","part":"B2"}
   ],
   "graphics": [
-    {"kind":"text","at":[5,7],"text":"V1 (8.6 V) and R1 (20 ohm) charge the two cells in series. At\nthe end the current is about (8.6 V - 8.2 V) / 20 ohm = 20 mA.","explain":true},
-    {"kind":"text","at":[9,14],"text":"B1 starts at 95 %.\nWhen it reaches 4.1\nV, Z1 diverts the\ncurrent around it.","explain":true},
-    {"kind":"text","at":[21,17],"text":"B2 starts at 50 %\nand keeps charging\nthrough B1's zener\nuntil Z2 clamps it\nat 4.1 V as well.","explain":true}
+    {"kind":"text","at":[23.5,2],"text":"WHAT IT DOES: charges two Li-ion cells in series, one nearly full and one half full, so\nthat both end at the same voltage: when a cell is full, a Zener takes the charge current\naround it.\n\nHOW IT WORKS: V1 (8.6 V behind R1, 20 ohm) pushes current through both cells in series,\nso the same current goes through each. Cell 1 is 95 % full and cell 2 is 50 % full. Each\ncell has a Zener in parallel (Z1, Z2, 4.1 V). A Zener does nothing below its voltage and\nconducts above it. Cell 1 starts at 4.14 V, above 4.1 V, so Z1 conducts at once and\ntakes 9.5 mA of the 33 mA, then 22 mA at 0.5 s: cell 1 receives almost nothing. Cell 2\nis at 3.8 V, so Z2 is off and the whole current charges it: 33 mA falling to 25 mA at\n0.5 s. As cell 2 rises it nears the Zener voltage and Z2 starts to conduct too, from\nabout 1 s. After 3 s both cells are at 4.165 V, both Zeners carry 13.5 mA and the cells\nare balanced. The price is that the Zeners keep burning 13.5 mA, 56 mW each, once the\ncells are full: there is no switch-off.\n\nWATCH: V mid (cell 2) rises from 3.80 V to 4.165 V while V top rises from 7.94 V to 8.33\nV. I cell1 falls from 23 mA to 0. I cell2 starts at 33 mA and falls to 0 at 3 s. I\ncharge falls from 33 mA to 13.5 mA.\n\nTRY: set both Zener bv to 3.9 V. The cells stop at 4.02 V each and the supply current\nrises to 28 mA, all in the Zeners: the Zener value is the full-charge voltage.","explain":true},
+    {"kind":"text","at":[1.5,12],"text":"V1 and R1 (20 ohm) are\nthe charger: 8.6 V\nbehind 20 ohm, so a\nlimited current.","explain":true},
+    {"kind":"text","at":[23.5,18],"text":"B1 (cell 1, 95 %) and Z1\n(4.1 V Zener): Z1 diverts\nthe charge as soon as cell\n1 reaches 4.1 V.","explain":true},
+    {"kind":"text","at":[23.5,21.5],"text":"B2 (cell 2, 50 %) and Z2:\ncell 2 takes the whole\ncurrent until it also\nreaches 4.1 V.","explain":true}
   ]
 }

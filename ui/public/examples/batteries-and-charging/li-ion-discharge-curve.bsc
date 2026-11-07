@@ -21,7 +21,8 @@
     {"label":"I load","kind":"i","part":"RL"}
   ],
   "graphics": [
-    {"kind":"text","at":[5,15],"text":"B1 is a 1 mAh Li-ion model\nstarting full (4.2 V). The\nterminal voltage follows the\ncell's open-circuit curve,\nminus I x 0.2 ohm.","explain":true},
-    {"kind":"text","at":[7,5],"text":"RL (100 ohm) draws about 37 mA:\n1 mAh lasts about 100 s of model\ntime. Watch the 3.7 V plateau\nand the knee below 3.4 V.","explain":true}
+    {"kind":"text","at":[15,4],"text":"WHAT IT DOES: shows how the voltage of a Li-ion cell falls as it gives up its charge: a\nlong gentle slope, then a steep drop at the end.\n\nHOW IT WORKS: B1 is a Li-ion cell model with 1 mAh of capacity (tiny, so that it empties\nin under two minutes of simulated time). It keeps count of the charge it has supplied.\nIts open-circuit voltage is a curve that depends on the remaining charge: 4.2 V full, a\nlong plateau around 3.7 V, then a knee where it falls quickly below 3.4 V as the cell\nempties. RL (100 ohm) takes the current, 42 mA at the start, and the 0.2 ohm inside the\ncell takes a small part of the voltage: at the start the terminal reads 4.19 V, not 4.2\nV. As charge leaves, the cell's own voltage moves down along the curve, and the load\ncurrent (which is just V/100 ohm) falls with it. The curve is the cell's chemistry; the\nI x R step is the cell's resistance.\n\nWATCH: V cell goes from 4.19 V to 4.05 V at 10 s, 3.87 V at 30 s, 3.76 V at 50 s and\n3.52 V at 80 s, where the run ends: the knee comes after that. Extending the run to 100\ns shows 3.32 V at 88 s and 2.99 V at 100 s. I load falls from 42 mA to 35 mA.\n\nTRY: set RL to 200 ohm so that the current halves. The cell lasts twice as long: V cell\nis still 3.82 V at 80 s.","explain":true},
+    {"kind":"text","at":[14,18.5],"text":"B1 is the cell: the model\nfollows the open-circuit\ncurve of a Li-ion cell and\nsubtracts the drop across\nits 0.2 ohm.","explain":true},
+    {"kind":"text","at":[7,15.5],"text":"RL (100 ohm) is a\nconstant resistive load,\n42 mA when the cell is\nfull.","explain":true}
   ]
 }

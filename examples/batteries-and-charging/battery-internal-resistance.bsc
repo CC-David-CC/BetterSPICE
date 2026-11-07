@@ -28,8 +28,9 @@
     {"label":"I battery","kind":"i","part":"B1"}
   ],
   "graphics": [
-    {"kind":"text","at":[9,-1],"text":"B1 is a 3.7 V Li-ion cell\nwith 50 mohm of internal\nresistance: it drives R1 (10\nohm) all the time.","explain":true},
-    {"kind":"text","at":[16,4],"text":"Every 50 ms VP\ncloses S1 for 20 ms\nand adds R2 (1 ohm):\nabout 3.8 A instead\nof 0.37 A.","explain":true},
-    {"kind":"text","at":[6,15],"text":"The 50 mohm drops 3.84 A x 0.05 ohm =\n0.19 V: the terminal goes from 3.68 V\nto 3.51 V during each pulse.","explain":true}
+    {"kind":"text","at":[16.5,-5],"text":"WHAT IT DOES: shows why a battery's voltage sags when a heavy load switches on: the cell\nhas a small resistance inside, and the load current flows through it.\n\nHOW IT WORKS: B1 is a 3.7 V cell with 50 mohm in series inside the case. R1 (10 ohm) is\nthe standing load: 0.37 A flows, 0.37 A x 0.05 ohm = 18 mV is lost inside the cell, and\nthe terminal reads 3.682 V. Every 50 ms VP closes S1 for 20 ms, which adds R2 (1 ohm) in\nparallel with R1. The total load falls to 0.91 ohm and the cell must supply 3.84 A. The\nsame 50 mohm now drops 0.19 V inside the cell, so the terminal falls to 3.508 V. The\ncell's real voltage has not changed: you cannot reach it from outside, only through its\nown resistance. The drop is I x R, so it is proportional to the load current. It is why\na phone cuts out when its radio transmits while the battery is old or cold.\n\nWATCH: V terminal is 3.682 V, drops to 3.508 V (0.174 V lower) for 20 ms every 50 ms,\nstarting at 10 ms. I battery goes from 0.37 A to 3.84 A during each pulse.\n\nTRY: set B1 r to 0.2 ohm, like an old cell. The terminal reads 3.627 V at rest and sags\nto 3.035 V in the pulses, a 0.59 V drop.","explain":true},
+    {"kind":"text","at":[6.5,15],"text":"B1 is the cell: an ideal\n3.7 V source with 50\nmohm in series, both\ninside the one part.","explain":true},
+    {"kind":"text","at":[13,15],"text":"R1 (10 ohm) is the load\nthat is always on: 0.37 A.","explain":true},
+    {"kind":"text","at":[19.5,11.5],"text":"VP closes S1 for 20 ms\nin every 50 ms, adding\nR2 (1 ohm) in parallel\nwith R1.","explain":true}
   ]
 }

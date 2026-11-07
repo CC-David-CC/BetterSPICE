@@ -27,8 +27,9 @@
     {"label":"I load","kind":"i","part":"RL"}
   ],
   "graphics": [
-    {"kind":"text","at":[3,5],"text":"B1 is a 3.7 V Li-ion\ncell (5 Ah, 50 mohm).","explain":true},
-    {"kind":"text","at":[3,8],"text":"U1 is a behavioural\nboost block: 5 V\nout, 92 % efficient,\n1 MHz ripple, 2.5 A\nlimit.","explain":true},
-    {"kind":"text","at":[7,13],"text":"RL (5 ohm) takes 1 A, 5 W. The cell gives 5\nW / (0.92 x 3.7 V) = 1.47 A, so the cell\ncurrent is about 1.5 times the load.","explain":true}
+    {"kind":"text","at":[24,1],"text":"WHAT IT DOES: turns the 3.7 V of a Li-ion cell into 5 V for a USB load, and shows what\nthat costs: the cell has to supply more current than the load takes.\n\nHOW IT WORKS: U1 is a boost converter, shown as a behavioural block: a circuit that\nstores energy in an inductor and releases it at a higher voltage, which would need an\ninductor, a switch and a diode (see the boost examples). Power is conserved, not\ncurrent. The load RL (5 ohm) takes 4.95 V x 0.99 A = 4.9 W. The converter is 92 %\nefficient, so it takes 4.9 W/0.92 = 5.3 W from the cell, and at 3.63 V that is 1.47 A:\nmore than the 0.99 A the load takes, because the voltage is lower (and a little of the\npower is lost). The cell's 50 mohm drops 3.7 V to 3.63 V under load. C1 (22 uF, with 10\nmohm of series resistance) smooths the output.\n\nWATCH: V cell is 3.63 V, V USB 4.95 V. I load is 0.99 A and I cell 1.47 A, about 1.5\ntimes as much.\n\nTRY: set U1 eff to 0.8. The cell now has to supply 1.70 A for the same 0.99 A out: a\npoor converter costs battery life.","explain":true},
+    {"kind":"text","at":[3,9.5],"text":"B1 is the Li-ion cell:\n3.7 V with 50 mohm\ninside.","explain":true},
+    {"kind":"text","at":[7.5,13],"text":"U1 is the boost block: 3.7\nV in, 5 V out, 92 %\nefficient.","explain":true},
+    {"kind":"text","at":[15,13],"text":"C1 smooths the output.\nRL (5 ohm) is the USB\nload, 1 A.","explain":true}
   ]
 }
