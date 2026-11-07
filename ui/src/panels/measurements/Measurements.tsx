@@ -107,7 +107,7 @@ export function Measurements() {
             {RATES.map(r => <option key={r} value={r}>{r === READOUT_EVERY_FRAME ? 'Max' : `${r}/s`}</option>)}
           </select></label></span></h2>
       {d.parts.length > 12 && <input class="op-filter meas-filter" type="search" placeholder={`Filter ${d.parts.length.toLocaleString('en-US')} parts (id, type, value)`} aria-label="Filter the measurements" value={q} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} />}
-      {parts.length === 0 ? <div class="empty">{q.trim() ? `Nothing matches "${q.trim()}".` : 'No parts yet.'}</div> : <>
+      {parts.length === 0 ? <div class="empty">{q.trim() ? `Nothing matches "${q.trim()}".` : d.sheets?.length ? 'No parts on this sheet: its circuit is inside the modules. Double-click a module to open it.' : 'No parts yet.'}</div> : <>
         <div class="mrow2 mhd">{head('id', 'Part')}<span>Value</span>{head('v', 'V')}{head('i', 'I')}{head('p', 'P')}</div>
         <VirtualList items={parts} rowHeight={31} label="Measurements" class="meas-v" render={p => <MeasRow part={p} sel={sel.has(p.id)} prefix={sheetPrefix.value} />} />
       </>}
