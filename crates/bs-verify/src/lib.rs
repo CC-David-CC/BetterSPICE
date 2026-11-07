@@ -637,8 +637,8 @@ pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
         }
         if ar.error.is_none() && ar.signals.iter().any(|s| !s.pass) {
             match a {
-                AnalysisSpec::Tran { stop, max_step, .. } => refine_tran(&c, *stop, *max_step, reltol, &mut ar),
-                AnalysisSpec::Op { .. } | AnalysisSpec::Dc { .. } => refine_static(&c, a, reltol, &spec.signals, &mut ar),
+                AnalysisSpec::Tran { stop, max_step, .. } => with_refine_limit(&mut ar, |ar| refine_tran(&c, *stop, *max_step, reltol, ar)),
+                AnalysisSpec::Op { .. } | AnalysisSpec::Dc { .. } => with_refine_limit(&mut ar, |ar| refine_static(&c, a, reltol, &spec.signals, ar)),
                 AnalysisSpec::Ac { .. } => {}
             }
         }
@@ -1289,6 +1289,50 @@ pub fn edge_check(c: &Circuit, stop: f64, xo: &[f64], yo: &[f64], xr: &[f64], yr
     })
 }
 
+/// Seconds the diagnostic re-runs of a failing analysis (reltol 1e-10 reference, finer-step reference) may take
+/// before they are stopped; `BSPICE_VERIFY_REFINE_TIMEOUT` (seconds) overrides it. ngspice at reltol 1e-10 does not
+/// finish on some behavioural decks (CH: `opa1` dc), and a diagnosis is not worth a hung run.
+pub const REFINE_LIMIT_S: f64 = 60.0;
+
+/// Run a diagnostic re-run with a wall-clock limit. The ngspice runs inside are a cancellable job; when the limit
+/// passes they are cancelled, the re-run ends with whatever it had, and the failing signals say why they have no
+/// diagnosis. The failure itself (the comparison at the suite tolerance) is unchanged.
+fn with_refine_limit(ar: &mut AnalysisResult, f: impl FnOnce(&mut AnalysisResult)) {
+    let limit = std::env::var("BSPICE_VERIFY_REFINE_TIMEOUT").ok().and_then(|v| v.trim().parse::<f64>().ok()).filter(|v| *v > 0.0).unwrap_or(REFINE_LIMIT_S);
+    with_limit(ar, limit, f);
+}
+
+fn with_limit(ar: &mut AnalysisResult, limit: f64, f: impl FnOnce(&mut AnalysisResult)) {
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::Arc;
+    static GROUP: AtomicU64 = AtomicU64::new(0x7265_6669_0000);
+    let group = GROUP.fetch_add(1, Ordering::SeqCst);
+    let done = Arc::new(AtomicBool::new(false));
+    let fired = Arc::new(AtomicBool::new(false));
+    let dog = {
+        let (done, fired) = (done.clone(), fired.clone());
+        std::thread::spawn(move || {
+            let t0 = Instant::now();
+            while !done.load(Ordering::SeqCst) {
+                if t0.elapsed().as_secs_f64() >= limit {
+                    fired.store(true, Ordering::SeqCst);
+                    bs_ngspice::cancel_group(group);
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+        })
+    };
+    bs_ngspice::scoped(Some(group), || f(ar));
+    done.store(true, Ordering::SeqCst);
+    let _ = dog.join();
+    if fired.load(Ordering::SeqCst) {
+        for sg in ar.signals.iter_mut().filter(|s| !s.pass) {
+            sg.diagnosis = format!("no diagnosis: the reference re-run (reltol 1e-10 or finer step) was stopped after {limit:.0} s; the failure above is as measured at the suite tolerance");
+        }
+    }
+}
+
 /// ngspice reltol of the "converged" reference used when an op / dc signal fails.
 pub const CONVERGED_RELTOL: f64 = 1e-10;
 
@@ -1798,5 +1842,31 @@ mod known_difference_tests {
         let s: Spec = serde_json::from_str(r#"{"analyses":[{"type":"op"}],"method":"gear","knownDifferences":[{"analysis":"op","signal":"V(OUT)","bound":0.04,"why":"x"}]}"#).unwrap();
         assert_eq!(s.method.as_deref(), Some("gear"));
         assert_eq!(s.known_differences.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod refine_limit_tests {
+    use super::*;
+
+    /// A diagnostic re-run that never finishes is cancelled at the limit: the job it runs as sees the cancel, the failing
+    /// signal gets the reason, and a passing one is left alone. A re-run that finishes in time is not touched.
+    #[test]
+    fn a_refine_rerun_that_hangs_is_cancelled_at_the_limit() {
+        let sig = |n: &str, pass: bool| SignalResult { name: n.into(), unit: "V".into(), pass, diagnosis: "kept".into(), ..Default::default() };
+        let mut ar = AnalysisResult { signals: vec![sig("V(A)", false), sig("V(B)", true)], ..Default::default() };
+        let t0 = Instant::now();
+        with_limit(&mut ar, 0.2, |_| {
+            // stands for the ngspice run: it only ends when its job is cancelled
+            while !bs_ngspice::job_cancelled() && t0.elapsed().as_secs_f64() < 20.0 {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        });
+        assert!(t0.elapsed().as_secs_f64() < 5.0, "the hung re-run was not stopped: {:?}", t0.elapsed());
+        assert!(ar.signals[0].diagnosis.contains("was stopped after"), "{}", ar.signals[0].diagnosis);
+        assert_eq!(ar.signals[1].diagnosis, "kept");
+        let mut ar2 = AnalysisResult { signals: vec![sig("V(A)", false)], ..Default::default() };
+        with_limit(&mut ar2, 30.0, |a| a.signals[0].diagnosis = "refined".into());
+        assert_eq!(ar2.signals[0].diagnosis, "refined");
     }
 }
