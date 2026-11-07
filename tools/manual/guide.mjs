@@ -3,7 +3,7 @@
 //   img/**/*.webp   every picture the text uses, resampled for the screen
 // One source: tools/manual/content/*.mjs. build.mjs calls emitGuide() after every manual build, and
 // `BS_GUIDE_ONLY=1 node tools/manual/build.mjs` writes only the guide (no PDF, no Chrome).
-import { writeFileSync, mkdirSync, existsSync, statSync, readdirSync, rmSync } from 'node:fs';
+import { writeFileSync, readFileSync, mkdirSync, existsSync, statSync, readdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { root, imgDir } from './lib.mjs';
@@ -11,8 +11,8 @@ import { root, imgDir } from './lib.mjs';
 export const guideDir = path.join(root, 'ui', 'public', 'guide');
 const MAXW = 1400;
 
-export function emitGuide(a, { PARTS, VERSION, DATE }) {
-  mkdirSync(path.join(guideDir, 'img'), { recursive: true });
+export function emitGuide(a, { PARTS, VERSION, DATE }, { check = false } = {}) {
+  if (!check) mkdirSync(path.join(guideDir, 'img'), { recursive: true });
   const used = new Set();
   const units = a.units.filter(u => u.key !== 'toc').map(u => {
     let html = u.html
@@ -25,8 +25,20 @@ export function emitGuide(a, { PARTS, VERSION, DATE }) {
     const { subs: _s, html: _h, ...rest } = u;
     return { ...rest, subs, html };
   });
+  // stable names for the sections ("menus#help"): the manual's chapter numbers move whenever a chapter is added, so the app's
+  // F1 map (ui/src/guide/helpMap.ts) names a section by chapter key and title, and the guide resolves it to the current id
+  const strip = t => String(t).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const anchors = {};
+  for (const u of units) for (const s of u.subs) {
+    const k = `${u.key}#${strip(s.title)}`;
+    if (anchors[k]) throw new Error(`two sections of "${u.key}" are called "${strip(s.title)}": the F1 map names a section by its chapter and title, so give one of them another title`);
+    anchors[k] = s.id;
+  }
   const parts = PARTS.map(p => ({ id: p.id, roman: p.roman, title: p.title, blurb: p.blurb, reference: !!p.reference, chapters: p.chapters.map(c => c.key) }));
-  writeFileSync(path.join(guideDir, 'guide.json'), JSON.stringify({ version: VERSION, date: DATE, parts, units }));
+  const json = JSON.stringify({ version: VERSION, date: DATE, parts, units, anchors });
+  // check: say whether public/guide/guide.json is what the manual sources write now (ui/tests/guide-fresh.test.mjs)
+  if (check) { const cur = existsSync(path.join(guideDir, 'guide.json')) ? readFileSync(path.join(guideDir, 'guide.json'), 'utf8') : ''; return { fresh: cur === json, units: units.length }; }
+  writeFileSync(path.join(guideDir, 'guide.json'), json);
   // pictures: only those the text uses, to webp at no more than MAXW pixels wide
   const todo = [...used].filter(f => {
     const src = path.join(imgDir, f + '.jpg'), out = path.join(guideDir, 'img', f + '.webp');

@@ -19,6 +19,8 @@ const { CATALOG } = await vite.ssrLoadModule('/src/editor/symbols/catalog.ts');
 const guide = JSON.parse(readFileSync(new URL('../public/guide/guide.json', import.meta.url), 'utf8'));
 const ids = new Set();
 for (const u of guide.units) { ids.add(u.key); for (const m of u.html.matchAll(/\sid="([^"]+)"/g)) ids.add(m[1]); }
+// the map names a section as "chapter-key#title" (the chapter numbers move): resolve like the guide does
+const resolve = id => (id.includes('#') ? guide.anchors[id.toLowerCase()] : id);
 
 const targets = () => {
   const out = [];
@@ -36,7 +38,7 @@ const targets = () => {
 };
 
 test('every section the map points at exists in the guide', () => {
-  const bad = targets().filter(([, id]) => !ids.has(id));
+  const bad = targets().filter(([, id]) => !ids.has(resolve(id)));
   assert.deepEqual(bad, [], 'missing: ' + bad.map(b => `${b[0]} -> ${b[1]}`).join('; '));
 });
 
@@ -53,7 +55,7 @@ test('every part type of the catalogue has its device entry or a family entry', 
 test('part types point at the section named for them, not just anywhere', () => {
   // the headline devices: the section title names the part
   const want = { res: /Resistor/, cap: /Capacitor/, ind: /Inductor/, nmos: /MOSFET/, pmos: /MOSFET/, npn: /Bipolar/, diode: /Diode/, opamp: /Op-amp/, xfmr: /Transformer/, relay: /Relay/, mcu: /MCU/, vdc: /DC voltage/, led: /LED/, timer555: /555/ };
-  const title = id => { const u = guide.units.find(u => u.key === id); if (u) return u.title; for (const x of guide.units) { const s = x.subs.find(s => s.id === id); if (s) return s.title.replace(/<[^>]+>/g, ''); } return ''; };
+  const title = id0 => { const id = resolve(id0); const u = guide.units.find(u => u.key === id); if (u) return u.title; for (const x of guide.units) { const s = x.subs.find(s => s.id === id); if (s) return s.title.replace(/<[^>]+>/g, ''); } return ''; };
   for (const [t, re] of Object.entries(want)) assert.match(title(M.TYPE_HELP[t]), re, `${t} -> ${M.TYPE_HELP[t]} (${title(M.TYPE_HELP[t])})`);
 });
 

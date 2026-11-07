@@ -1,9 +1,10 @@
 // The user guide view: the manual's text in a panel (contents, search, links, back / forward, find, pictures). One
 // component for the three places it can be shown (floating panel, dock tab, pop-out window): see guide/state.ts.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import './guide.css';
 import { Icon } from '@/shell/icons';
 import { getCommand, runCommand } from '@/shell/commands';
-import { loadGuide, guideBase, plain, search, type GuideLib, type GuideUnit, type Hit } from './data';
+import { loadGuide, guideBase, plain, search, resolveId, type GuideLib, type GuideUnit, type Hit } from './data';
 import { guideNav, guideGo, guideBack, guideForward, canBack, canForward, guideQuery, guidePlace, closeGuide, setGuidePlace, type GuidePlace } from './state';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -49,27 +50,36 @@ export function GuideView({ place, onClose }: { place: GuidePlace; onClose?: () 
 
   useEffect(() => { loadGuide().then(setLib, e => setErr(String(e?.message ?? e))); }, []);
   const hits = useMemo<Hit[]>(() => (lib && q.trim() ? search(lib, q.trim()) : []), [lib, q]);
-  const unit: GuideUnit | null = lib && nav.id !== 'toc' ? lib.unitOfId.get(nav.id) ?? null : null;
+  const rid = lib ? resolveId(lib, nav.id) : nav.id;
+  const unit: GuideUnit | null = lib && nav.id !== 'toc' ? lib.unitOfId.get(rid) ?? null : null;
   const contents = nav.id === 'toc';
   const showHits = q.trim().length > 0;
   const base = useMemo(() => guideBase() + 'img/', []);
   const html = useMemo(() => (unit ? unit.html.replace(/src="img\//g, `src="${base}`) : ''), [unit, base]);
 
-  // scroll to the section (or the top of the chapter), and mark the row or heading that was asked for
+  // scroll to the section (or the top of the chapter), and mark the row or heading that was asked for. Pictures above
+  // it load late (they are lazy) and push it down: until the reader scrolls, the section is put back in place as they land.
+  const align = useRef<(() => void) | null>(null);
+  const settling = useRef(false);
   useLayoutEffect(() => {
     const m = main.current;
+    align.current = null; settling.current = false;
     if (!m || showHits) return;
-    const el = unit && nav.id !== unit.key ? m.querySelector<HTMLElement>(`[id="${CSS.escape(nav.id)}"]`) : null;
+    const el = unit && rid !== unit.key ? m.querySelector<HTMLElement>(`[id="${CSS.escape(rid)}"]`) : null;
     if (!el) { m.scrollTop = 0; return; }
     const isRow = !!el.closest('td');
     const tgt = isRow ? el.closest<HTMLElement>('tr') ?? el : el;
-    m.scrollTop = Math.max(0, tgt.getBoundingClientRect().top - m.getBoundingClientRect().top + m.scrollTop - (isRow ? m.clientHeight / 3 : 10));
+    const put = () => { m.scrollTop = Math.max(0, tgt.getBoundingClientRect().top - m.getBoundingClientRect().top + m.scrollTop - (isRow ? m.clientHeight / 3 : 10)); };
+    put();
+    align.current = put; settling.current = true;
     m.querySelectorAll('.gd-flash').forEach(x => x.classList.remove('gd-flash'));
     void tgt.offsetWidth;
     tgt.classList.add('gd-flash');
     const t = setTimeout(() => tgt.classList.remove('gd-flash'), 2600);
-    return () => clearTimeout(t);
-  }, [unit, nav.n, nav.id, showHits, lib]);
+    const t2 = setTimeout(() => { settling.current = false; }, 4000);
+    return () => { clearTimeout(t); clearTimeout(t2); };
+  }, [unit, nav.n, rid, showHits, lib]);
+  const reader = () => { settling.current = false; };
 
   // find in the section on screen
   const win = () => root.current?.ownerDocument.defaultView as (Window & typeof globalThis) | null;
@@ -162,7 +172,7 @@ export function GuideView({ place, onClose }: { place: GuidePlace; onClose?: () 
       )}
       <div class="gd-body">
         <nav class="gd-toc" aria-label="Guide contents">{lib && <Toc lib={lib} unit={unit} go={go} />}</nav>
-        <div class="gd-main" ref={main} tabIndex={0}>
+        <div class="gd-main" ref={main} tabIndex={0} onWheel={reader} onPointerDown={reader} onKeyDown={reader}>
           {err && <div class="gd-msg">The guide could not be loaded: {err}</div>}
           {!lib && !err && <div class="gd-msg">Loading the guide…</div>}
           {lib && showHits && (
@@ -179,7 +189,7 @@ export function GuideView({ place, onClose }: { place: GuidePlace; onClose?: () 
           )}
           {lib && !showHits && contents && <Contents lib={lib} go={go} />}
           {lib && !showHits && !contents && !unit && <div class="gd-msg">There is no section called “{nav.id}” in the guide. <button class="linkbtn" onClick={() => go('toc')}>Open the contents</button>.</div>}
-          {lib && !showHits && unit && <article class={'gd-article' + (unit.partPage ? ' gd-part' : '')} ref={art} data-unit={unit.key} onClick={onArt as any} dangerouslySetInnerHTML={{ __html: html }} />}
+          {lib && !showHits && unit && <article class={'gd-article' + (unit.partPage ? ' gd-part' : '')} ref={art} data-unit={unit.key} data-target={rid} onClick={onArt as any} onLoadCapture={() => { if (settling.current) align.current?.(); }} dangerouslySetInnerHTML={{ __html: html }} />}
         </div>
       </div>
     </section>

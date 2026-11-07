@@ -5,7 +5,7 @@ import { lazyComponent } from '@/shell/lazy';
 import { Resizer } from '@/shell/Resizer';
 import { popouts } from '@/panels/scope/popout';
 import { guideFloat, guideHost, guideOut, closeGuide, type GuidePlace } from './state';
-import './guide.css';
+import './host.css';
 
 export const GuideLazy = lazyComponent<{ place: GuidePlace; onClose?: () => void }>(() => import('./Guide').then(m => m.GuideView));
 

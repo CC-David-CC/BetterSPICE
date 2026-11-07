@@ -4,7 +4,7 @@
 import { signal, computed } from '@preact/signals';
 import { rememberPref, showToast, showPane } from '@/state/ui';
 import { dockExtra } from '@/panels/dock-state';
-import { popOut, popouts, dockBack } from '@/panels/scope/popout';
+import { popOut, popouts, dockBack, dockOut } from '@/panels/scope/popout';
 import { setPaneSize } from '@/shell/Resizer';
 
 export type GuidePlace = 'float' | 'dock' | 'popout';
@@ -46,7 +46,8 @@ export function openGuide(id?: string, fromPopout = 0) {
   if (id) guideGo(id);
   const out = guideOut.peek();
   if (out) { try { out.win.focus(); } catch { /* closed */ } return; }
-  if (guideMode.peek() === 'dock' && !fromPopout) {
+  // (a dock that is itself in a pop-out window has no room in the main window: the panel is used then)
+  if (guideMode.peek() === 'dock' && !fromPopout && !dockOut.peek()) {
     showPane('dock');
     dockExtra.value = 'guide';
     // the dock is short by default; the guide reads better taller

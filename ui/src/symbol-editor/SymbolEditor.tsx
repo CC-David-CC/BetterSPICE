@@ -341,6 +341,8 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   /* ---------------------------------------------------------- keys */
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      // the user guide panel (F1) reads its own keys: Delete and the tool letters there are not for the drawing
+      if ((e.target as Element | null)?.closest?.('.guide-root')) return;
       // Tab stays inside the editor (it walked on into the toolbar and library behind the backdrop)
       if (e.key === 'Tab' && dlgRef.current) {
         const list = [...dlgRef.current.querySelectorAll<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')].filter(el => el.getClientRects().length > 0);

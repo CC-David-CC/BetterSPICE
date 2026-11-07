@@ -6,13 +6,15 @@ export interface GuideUnit {
   num?: string; short?: string; part?: string; kind?: string; front?: boolean; partPage?: boolean; roman?: string;
 }
 export interface GuidePart { id: string; roman: string; title: string; blurb: string; reference: boolean; chapters: string[] }
-interface Raw { version: string; date: string; parts: GuidePart[]; units: GuideUnit[] }
+interface Raw { version: string; date: string; parts: GuidePart[]; units: GuideUnit[]; anchors: Record<string, string> }
 
 export interface GuideLib {
   version: string; date: string;
   parts: GuidePart[];
   units: GuideUnit[];
   byKey: Map<string, GuideUnit>;
+  /** "chapter-key#section title" (lower case) -> the section's id: what the F1 map names (the manual's numbers move) */
+  anchors: Record<string, string>;
   /** every id in the text (sections, codes, terms) -> the unit that holds it */
   unitOfId: Map<string, GuideUnit>;
 }
@@ -30,8 +32,15 @@ export function loadGuide(): Promise<GuideLib> {
       unitOfId.set(u.key, u);
       for (const m of u.html.matchAll(/\sid="([^"]+)"/g)) if (!unitOfId.has(m[1])) unitOfId.set(m[1], u);
     }
-    return { version: raw.version, date: raw.date, parts: raw.parts, units: raw.units, byKey, unitOfId };
+    return { version: raw.version, date: raw.date, parts: raw.parts, units: raw.units, byKey, unitOfId, anchors: raw.anchors };
   }).catch(e => { lib = null; throw e; });
+}
+
+/** A section id from what the F1 map or a link names: "menus#Help" (chapter key and title), an id, or a code row. */
+export function resolveId(l: GuideLib, id: string): string {
+  if (id.includes('#')) return l.anchors[id.toLowerCase()] ?? id.split('#')[0];
+  if (id.startsWith('code-') && !l.unitOfId.has(id)) return l.anchors['diagnostics#every code, a to z'] ?? 'diagnostics';
+  return id;
 }
 
 // ---- search

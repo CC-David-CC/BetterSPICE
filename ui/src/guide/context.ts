@@ -1,12 +1,13 @@
 // F1: work out what the pointer (or the keyboard focus) is on, and open the guide at the section that explains it.
 // The data is guide/helpMap.ts; this file turns an element, or a point on the schematic, into a section id.
 import * as C from '@/state/circuit';
+import * as S from '@/state/sim';
 import { allCommands, register, getCommand } from '@/shell/commands';
-import { typeInfo } from '@/editor/symbols/catalog';
+import { typeInfo, CATALOG } from '@/editor/symbols/catalog';
 import { mountedEditor } from '@/editor/export';
 import { popouts, popoutHooks } from '@/panels/scope/popout';
 import { RULES, CMD_EXACT, CMD_PREFIX, TYPE_HELP, FAMILY_HELP, CANVAS_HELP, DOCKTAB, SETUPTAB, WIZSTEP, MODELTAB, codeId } from './helpMap';
-import { openGuide, guideHost } from './state';
+import { openGuide, guideHost, guideNav, closeGuide } from './state';
 
 export interface Help { id: string; what: string }
 
@@ -14,11 +15,15 @@ export interface Help { id: string; what: string }
 interface Ptr { doc: Document; x: number; y: number; t: number }
 let ptr: Ptr | null = null;
 let focused: { el: Element; t: number } | null = null;
+/** what the reader last did: moved the pointer, or pressed a key (F1 follows the keyboard focus after a key) */
+let lastInput: 'mouse' | 'key' = 'mouse';
 const tracked = new WeakSet<Document>();
 export function trackDoc(doc: Document) {
   if (tracked.has(doc)) return;
   tracked.add(doc);
-  doc.addEventListener('mousemove', e => { ptr = { doc, x: e.clientX, y: e.clientY, t: performance.now() }; }, { capture: true, passive: true });
+  doc.addEventListener('mousemove', e => { ptr = { doc, x: e.clientX, y: e.clientY, t: performance.now() }; lastInput = 'mouse'; }, { capture: true, passive: true });
+  doc.addEventListener('mousedown', () => { lastInput = 'mouse'; }, true);
+  doc.addEventListener('keydown', e => { if (e.key !== 'F1') lastInput = 'key'; }, true);
   doc.addEventListener('focusin', e => { if (e.target instanceof Element) focused = { el: e.target, t: performance.now() }; }, true);
   doc.documentElement.addEventListener('mouseleave', () => { if (ptr?.doc === doc) ptr = null; });
 }
@@ -56,9 +61,9 @@ function dynamic(token: string, n: Element): string | null {
     case '@libpart': { const t = libraryType(n); return t ? typeHelp(t) : null; }
     case '@param': case '@selected': { const t = selectedType(); return t ? typeHelp(t) : null; }
     case '@docktab': return byPrefix(text(n), DOCKTAB);
-    case '@docktabplot': { const t = activeText(n.closest('.scope'), '.stabs button.on'); return byPrefix(t, DOCKTAB) ?? 's25-3'; }
-    case '@diagrow': { const c = n.querySelector('.dcode')?.textContent?.trim(); return c ? codeId(c) : 's14-1'; }
-    case '@modtab': return text(n).startsWith('Monitor') ? 's21-6' : 's21-5';
+    case '@docktabplot': { const t = activeText(n.closest('.scope'), '.stabs button.on'); return byPrefix(t, DOCKTAB) ?? 'scope#The scope'; }
+    case '@diagrow': { const c = n.querySelector('.dcode')?.textContent?.trim(); return c ? codeId(c) : 'diagnostics#Where diagnostics appear'; }
+    case '@modtab': return text(n).startsWith('Monitor') ? 'sheets#Watching inputs against outputs' : 'sheets#The module pin window';
     case '@setuptab': return byPrefix(text(n), SETUPTAB);
     case '@wizstep': {
       const items = [...(n.closest('.steps')?.children ?? [])];
@@ -70,9 +75,12 @@ function dynamic(token: string, n: Element): string | null {
       const i = items.findIndex(c => c.classList.contains('on'));
       return WIZSTEP[Math.max(0, Math.min(i, WIZSTEP.length - 1))];
     }
-    case '@anbtn': { const t = text(n); return t.startsWith('Setup') ? 's27-1' : t.startsWith('Run') ? 's26-1' : t.startsWith('Cancel') ? 's26-4' : null; }
+    case '@inspbtn': { const t = text(n); return t.startsWith('Assign model') ? 'models#Library tab' : t.startsWith('Add to scope') ? 'scope#Adding probes' : t.startsWith('Delete') ? 'drawing#Editing' : null; }
+    case '@codetab': return selectedType() === 'mcu' ? 'mcu#What the MCU part is' : 'ctrl#The Code tab';
+    case '@codequick': return selectedType() === 'mcu' ? 'mcu#Parameters' : 'ctrl#Pins and parameters';
+    case '@anbtn': { const t = text(n); return t.startsWith('Setup') ? 'analyses#The setup dialog' : t.startsWith('Run') ? 'accurate#Running Simulate' : t.startsWith('Cancel') ? 'accurate#Progress, cancel and errors' : null; }
     case '@modeltab': return byPrefix(text(n), MODELTAB);
-    case '@modelcurrent': return byPrefix(activeText(n.closest('.dlg'), '.tabs button.on'), MODELTAB) ?? 's43-1';
+    case '@modelcurrent': return byPrefix(activeText(n.closest('.dlg'), '.tabs button.on'), MODELTAB) ?? 'models#Library tab';
   }
   return null;
 }
@@ -127,15 +135,19 @@ const isCanvas = (el: Element) => (el.tagName === 'CANVAS' && !!el.closest('.bs-
 
 /** What F1 means right now, or null for nothing in particular. `self` = the pointer is on the guide itself. */
 export function currentHelp(): { help: Help | null; self: boolean; popout: number } {
-  const now = performance.now();
   let el: Element | null = null, x = 0, y = 0, doc: Document = document;
-  const fresh = ptr && (!focused || ptr.t >= focused.t);
-  if (ptr && fresh) { doc = ptr.doc; x = ptr.x; y = ptr.y; el = doc.elementFromPoint(x, y); }
-  if (!el && focused && focused.el.isConnected && focused.el.tagName !== 'BODY' && (!ptr || focused.t > ptr.t)) {
-    el = focused.el; doc = el.ownerDocument;
-    const b = el.getBoundingClientRect(); x = b.left + b.width / 2; y = b.top + b.height / 2;
+  const ad = (ptr?.doc ?? document).activeElement;
+  const active = ad && ad.tagName !== 'BODY' ? ad : document.activeElement;
+  // the keyboard focus counts when the reader last used the keyboard (or moved the focus after the pointer) and the
+  // focus is on a control; the canvas and the page itself keep the pointer's answer
+  const control = !!active && active.tagName !== 'BODY' && !(active.tagName === 'CANVAS');
+  let viaFocus = control && (lastInput === 'key' || (!!focused && !!ptr && focused.t > ptr.t));
+  if (!viaFocus && ptr) { doc = ptr.doc; x = ptr.x; y = ptr.y; el = doc.elementFromPoint(x, y); }
+  if (!el && control) { el = active; viaFocus = true; }
+  if (el && viaFocus) {
+    doc = el.ownerDocument;
+    const r = el.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height / 2;
   }
-  void now;
   const popout = popouts.peek().find(p => p.win.document === doc)?.id ?? 0;
   if (!el) return { help: null, self: false, popout };
   if (el.closest('.guide-root')) return { help: null, self: true, popout };
@@ -165,6 +177,39 @@ export function installGuideKeys() {
       if (!ed) return null;
       const r = ed.canvas.getBoundingClientRect();
       return [r.left + ed.ox + gx * 20 * ed.scale, r.top + ed.oy + gy * 20 * ed.scale];
+    },
+    nav: () => guideNav.peek().id,
+    state: () => ({ time: S.time.peek(), running: S.running.peek(), tool: C.tool.peek().kind }),
+    param: (id: string, key: string) => C.doc.peek().parts.find(p => p.id === id)?.p?.[key] ?? null,
+    close: closeGuide,
+    /** every hit-testable thing of the open sheet, as a point on screen (the QA run hovers each) */
+    points() {
+      const ed = mountedEditor(), d = C.doc.peek();
+      if (!ed) return null;
+      const r = ed.canvas.getBoundingClientRect();
+      const px = (gx: number, gy: number): [number, number] => [r.left + ed.ox + gx * 20 * ed.scale, r.top + ed.oy + gy * 20 * ed.scale];
+      const mean = (ps: number[][]): [number, number] => px(ps.reduce((a, q) => a + q[0], 0) / ps.length, ps.reduce((a, q) => a + q[1], 0) / ps.length);
+      return {
+        parts: d.parts.map(p => { const c = mean(p.pins), n = p.pins.map(q => px(q[0], q[1])).sort((a, b) => Math.hypot(a[0] - c[0], a[1] - c[1]) - Math.hypot(b[0] - c[0], b[1] - c[1]))[0]; return { id: p.id, type: p.type, at: c, pin: n }; }),
+        wires: d.wires.map(w => ({ at: px((w[0] + w[2]) / 2, (w[1] + w[3]) / 2) })),
+        labels: d.labels.map(l => ({ name: l.name, at: px(l.at[0], l.at[1]) })),
+        power: (d.power ?? []).map(q => ({ net: q.net, at: px(q.at[0], q.at[1]) })),
+        globals: (d.globals ?? []).map(q => ({ name: q.name, at: px(q.at[0], q.at[1]) })),
+        ports: (d.ports ?? []).map(q => ({ name: q.name, at: px(q.at[0], q.at[1]) })),
+        sheets: (d.sheets ?? []).map(q => ({ id: q.id, at: px(q.at[0] + q.size[0] / 2, q.at[1] + q.size[1] / 2) })),
+        diags: ed.diagHits.map(h => ({ code: h.d.code, at: [r.left + ed.ox + ((h.r[0] + h.r[2]) / 2) * ed.scale, r.top + ed.oy + ((h.r[1] + h.r[3]) / 2) * ed.scale] as [number, number] })),
+      };
+    },
+    /** a document with one part of each type, laid out on a grid (the QA run places every type on a real sheet) */
+    types: () => Object.values(CATALOG).map(t => ({ type: t.type, name: t.name, family: t.family })),
+    sheetOf(types: string[], cols = 3, name = 'F1 help: part types') {
+      const parts = types.map((type, i) => {
+        const info = CATALOG[type], offs = info.pins(undefined, info.params);
+        const x0 = (i % cols) * 44 + 6, y0 = Math.floor(i / cols) * 36 + 6;
+        const my = Math.max(...offs.map(o => o[1]), 0) / 2;
+        return { id: `${info.prefix}${i + 1}`, type, at: [x0, y0], pins: offs.map(o => [x0 + o[0], y0 + o[1] - Math.round(my)]), p: { ...info.params } };
+      });
+      return { bsc: 1, name, sim: {}, parts, wires: [], labels: [], probes: [] };
     },
   };
   popoutHooks.push(w => trackDoc(w.document));

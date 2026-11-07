@@ -19,7 +19,7 @@ something is known to be broken, the guide says so.
 **Ctrl+K** opens the command palette (every command, searchable). **?** lists all shortcuts. **F10** opens the menu
 bar from the keyboard, and **Ctrl+F6** / **Ctrl+Shift+F6** move the keyboard between the library, canvas, inspector
 and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the inspector and the dock. Light theme:
-**Ctrl+Shift+L**. **F1** (Help → User manual) opens the PDF manual in the desktop app.
+**Ctrl+Shift+L**. **F1** opens the user guide (the manual, inside the app) at the section about whatever the pointer is over; Help → User manual (PDF) opens the PDF.
 
 ## 2. Drawing
 

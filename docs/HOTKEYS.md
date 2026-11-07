@@ -6,7 +6,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 
 **Analysis keys** (Shift+F5 transient, F7 AC sweep, F8 DC sweep, Shift+F7 parameter step, Shift+F8 FFT) run that analysis with the setup saved in the circuit. When the circuit has no setup for it yet, the key opens the setup instead; Run there saves it, so the key runs it from then on. F6 opens the setup of the current analysis at any time, and the toolbar's .ac / .step buttons open theirs. F9 runs the operating point at once. Results show the same way for every run: the Schematic view splits, Split and Analysis stay as they are.
 
-**F1** opens the user manual (the PDF) in the desktop app, and in a browser whose server has the manual; where there is no manual the key does nothing and the table below may not list it.
+**F1** opens the user guide (the manual inside the app) at the section about whatever the pointer is over; with the pointer over nothing it opens the guide where it was left. It works in text fields (the field keeps its text) and while a dialog or menu is open. Help > User manual (PDF) opens the PDF where one is installed, and has no key.
 
 | Key | Action | Scope | Menu |
 |---|---|---|---|
@@ -139,6 +139,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+Tab` | Next tab | shell | View |
 | `Ctrl+W` | Close tab | shell | File |
 | `E` | Browse examples… | shell | Examples |
+| `F1` | User guide | shell | Help |
 | `F10` | Open the menu bar | shell | View |
 | `F5` | Simulate (transient, accurate) | shell | Simulate |
 | `F6` | Simulation setup… | shell | Simulate |

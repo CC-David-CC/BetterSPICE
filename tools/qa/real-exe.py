@@ -26,10 +26,12 @@ def main():
     ap.add_argument('--timeout', type=int, default=300)
     ap.add_argument('--env', action='append', default=[])
     ap.add_argument('--args', default='')
+    ap.add_argument('--identifier', default=None, help='the private Tauri identifier the exe was built with (default: the CG harness one)')
     ap.add_argument('--port', type=int, help='the debug port compiled into the exe (the window config additionalBrowserArgs wins over the environment variable)')
     a = ap.parse_args(argv)
     env = dict(kv.split('=', 1) for kv in a.env)
-    app = RealExe(a.exe, a.scratch, port=a.port, examples=a.examples, seed=a.seed, env=env, args=a.args)
+    kw = {'identifier': a.identifier} if a.identifier else {}
+    app = RealExe(a.exe, a.scratch, port=a.port, examples=a.examples, seed=a.seed, env=env, args=a.args, **kw)
     rc = 1
     try:
         app.start()
@@ -40,6 +42,7 @@ def main():
             e['BS_CDP'] = app.cdp
             e['BS_SCRATCH'] = os.path.abspath(a.scratch)
             e['BS_PID'] = str(app.pid)
+            e['BS_DESKTOP'] = app.desk_name
             try:
                 rc = subprocess.run(cmd, env=e, timeout=a.timeout, shell=(os.name == 'nt' and cmd[0] in ('node', 'npm', 'npx'))).returncode
             except subprocess.TimeoutExpired:

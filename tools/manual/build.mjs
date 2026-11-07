@@ -347,6 +347,7 @@ async function render(browser, html, file) {
 // the in-app guide (ui/public/guide) comes from the same sources; BS_GUIDE_ONLY=1 writes only that (no Chrome, no PDF)
 function writeGuide() { const g = assemble(null, true); makeCrops(); return emitGuide(g, { PARTS, VERSION, DATE }); }
 if (process.env.BS_GUIDE_ONLY) { writeGuide(); process.exit(0); }
+if (process.env.BS_GUIDE_CHECK) { const r = emitGuide(assemble(null, true), { PARTS, VERSION, DATE }, { check: true }); console.log(r.fresh ? `guide: up to date (${r.units} units)` : 'guide: ui/public/guide/guide.json is OUT OF DATE: run BS_GUIDE_ONLY=1 node tools/manual/build.mjs'); process.exit(r.fresh ? 0 : 1); }
 
 const pass1 = path.join(tmp, 'bs_manual1.pdf'), pass2 = path.join(tmp, 'bs_manual2.pdf');
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 900000 });
