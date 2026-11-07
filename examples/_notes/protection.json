@@ -282,16 +282,16 @@
  "overvoltage-disconnect-pmos": [
   {
    "at": [
-    27,
+    29,
     9.5
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: connects a load to its input as long as the input is below about 16 V, and disconnects it when the input goes higher, so a 5 V to 25 V sweep never reaches the load above the limit.\n\nHOW IT WORKS: M1 is a P-MOSFET switch between IN and OUT. It conducts when its gate is lower than its source (IN) by 2 V or more. R1 pulls the gate to ground, so normally V_SG equals IN and M1 is fully on: OUT follows IN, 5.015 V at 5.05 V. The Zener Z1 sets the base of Q2 at 15 V through R2. Q2 is a PNP whose emitter is at IN, so it stays off until IN is more than 0.7 V above its base, that is above about 15.7 V. Then Q2 conducts and connects the gate to IN: V_SG falls to 0 and M1 turns off. The load is cut off at an input of about 15.8 V going up, and reconnected at about 15.6 V going down; between those points OUT is 0 V.\n\nWATCH: V in is a triangle from 5 V to 25 V every 100 ms. V out follows it to about 15.8 V at 27 ms, drops to 0 V while V gate follows V in, and returns at 74 ms.\n\nTRY: set Z1 bv to 10 V. The cut-off moves down to 10.8 V in, with reconnection at 10.6 V."
+   "wrap": 66,
+   "text": "WHAT IT DOES: connects a load to its input as long as the input is below about 16 V, and disconnects it when the input goes higher, so a 5 V to 25 V sweep never reaches the load above the limit.\n\nHOW IT WORKS: M1 is a P-MOSFET switch between IN and OUT. It conducts when its gate is lower than its source (IN) by 2 V or more. R1 pulls the gate to ground, so normally V_SG equals IN and M1 is fully on: OUT follows IN, 5.015 V at 5.05 V. The Zener Z1 sets the base of Q2 at 15 V through R2, and R3 (1 kohm) limits Q2's base current to 9 mA at 25 V. Q2 is a PNP whose emitter is at IN, so it stays off until IN is more than 0.7 V above its base, that is above about 15.7 V. Then Q2 conducts and connects the gate to IN: V_SG falls to 0 and M1 turns off. The load is cut off at an input of about 15.9 V going up, and reconnected at about 15.5 V going down; between those points OUT is 0 V.\n\nWATCH: V in is a triangle from 5 V to 25 V every 100 ms. V out follows it to about 15.9 V at 27 ms, drops to 0 V while V gate follows V in, and returns at 74 ms.\n\nTRY: set Z1 bv to 10 V. The cut-off moves down to 10.8 V in, with reconnection at 10.5 V."
   },
   {
    "at": [
     17,
-    12
+    13.5
    ],
    "wrap": 24,
    "text": "Z1 (15 V) and R2 (1 kohm) set the trip point. Q2 starts to conduct when IN is 0.7 V above Z1's 15 V."
