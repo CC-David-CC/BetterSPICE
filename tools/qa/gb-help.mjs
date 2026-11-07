@@ -40,6 +40,8 @@ if (REAL) {
 }
 await page.waitForFunction(() => !!window.__bs && !!window.__bsHelp, { timeout: 90000 });
 await sleep(2500);
+// the map is a chunk of its own (the first F1 loads it); the checks that ask for a section without pressing F1 need it now
+await page.evaluate(() => window.__bsHelp.load());
 
 // ---------------------------------------------------------------- checks
 const results = [];
@@ -402,7 +404,7 @@ await run('behaviour', async () => {
     const s = await probe();
     check('clicking a link goes to its section', s.nav === id && s.unit === unitOf.get(R(id))?.key && s.vis, JSON.stringify(s) + ' want ' + id);
     await click('.guide-root button[aria-label="Back"]'); await sleep(300);
-    check('Back returns', (await probe()).nav === 'window#The toolbar in detail', JSON.stringify(await ev(() => ({ nav: window.__bsHelp.nav(), back: document.querySelector('.guide-root button[aria-label="Back"]')?.disabled }))));
+    check('Back returns', (await probe()).nav === 'window#The toolbar in detail', JSON.stringify(await ev(() => ({ nav: window.__bsHelp.nav(), back: document.querySelector('.guide-root button[aria-label="Back"]')?.disabled, hist: window.__bsHelp.history() }))));
     await click('.guide-root button[aria-label="Forward"]'); await sleep(300);
     check('Forward goes on', (await probe()).nav === id);
     await page.keyboard.down('Alt'); await press('ArrowLeft'); await page.keyboard.up('Alt'); await sleep(300);

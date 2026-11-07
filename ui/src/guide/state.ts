@@ -24,6 +24,8 @@ export interface GuideNav { id: string; n: number }
 /** current place in the guide: a section id ('toc' = the contents); n changes on every jump so a repeat jump scrolls again */
 export const guideNav = signal<GuideNav>({ id: 'toc', n: 0 });
 const hist = signal<{ ids: string[]; pos: number }>({ ids: ['toc'], pos: 0 });
+/** the places visited, for the QA run */
+export const guideHistory = () => hist.peek();
 export const canBack = computed(() => hist.value.pos > 0);
 export const canForward = computed(() => hist.value.pos < hist.value.ids.length - 1);
 /** the search box text and the find bar, shared by every place the guide is shown */
