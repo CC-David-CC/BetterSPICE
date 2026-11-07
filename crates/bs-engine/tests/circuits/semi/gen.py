@@ -5,10 +5,18 @@ plus a `.verify.json` sidecar with the analyses `bspice verify` runs against
 ngspice. Model parameters are copied from vendor `.model` cards
 (KiCad-Spice-Library / LTspice libraries; numbers only).
 
-    python crates/bs-engine/tests/circuits/semi/gen.py
+    python crates/bs-engine/tests/circuits/semi/gen.py [--force]
+
+A sidecar that was edited by hand after generation carries `knownDifferences` (a signal on which ngspice is known to be
+wrong, DF-02, with the split sweeps that go with it) or `"handEdited": true`. Re-running this script would turn it back
+into a plain comparison that fails, so such a sidecar is left as it is (the .bsc is still written) and the script says
+so. `--force` overwrites them anyway.
 """
 import json
 import os
+import sys
+
+FORCE = "--force" in sys.argv
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -41,7 +49,14 @@ def write(fname, name, desc, parts, analyses, note=None, extra=None):
     side = {"note": note or desc, "analyses": analyses}
     if extra:
         side.update(extra)
-    with open(os.path.join(HERE, fname + ".verify.json"), "w", newline="\n") as f:
+    path = os.path.join(HERE, fname + ".verify.json")
+    if not FORCE and os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            old = json.load(f)
+        if old.get("knownDifferences") or old.get("handEdited"):
+            print("kept hand-edited sidecar (use --force to overwrite): " + fname + ".verify.json")
+            return
+    with open(path, "w", newline="\n") as f:
         json.dump(side, f, indent=1)
         f.write("\n")
 
