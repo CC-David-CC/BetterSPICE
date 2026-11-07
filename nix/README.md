@@ -17,8 +17,8 @@ All of them: the desktop entry with the BetterSPICE icon, the file types `.bsc` 
 
 | File | Use |
 |---|---|
-| `betterspice-flake-0.2.0.tar.gz` (41 MB) | the flake: BetterSPICE's source with `flake.nix`, `flake.lock`, `default.nix` and `nix/` |
-| `betterspice-full-closure-x86_64-linux.nar.zst` (868 MB; 192 store paths, 4.2 GB unpacked) | the built `betterspice-full` and everything it needs (glibc, WebKitGTK, ngspice, the model library), made with `nix-store --export` and compressed with zstd: import it and nothing is built |
+| `betterspice-flake-0.2.0.tar.gz` (39 MB) | the flake: BetterSPICE's source with `flake.nix`, `flake.lock`, `default.nix` and `nix/` |
+| `betterspice-full-closure-x86_64-linux.nar.zst` (828 MB; 192 store paths, 3.9 GB unpacked) | the built `betterspice-full` and everything it needs (glibc, WebKitGTK, ngspice, the model library), made with `nix-store --export` and compressed with zstd: import it and nothing is built |
 | `STORE-PATHS.txt` | the three package paths in that closure (full, app, models) |
 | `run-betterspice-nixos.sh` | fallback: runs the Full AppImage through `appimage-run` |
 | `README.md` | this file |
