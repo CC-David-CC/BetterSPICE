@@ -388,6 +388,30 @@ await run('coverage', async () => {
   for (const g of broad.slice(0, 60)) console.log('   BROAD ' + g);
 });
 
+await run('symbol editor', async () => {
+  // the symbol editor owns the keyboard (every other key is off while it is open): F1 still opens the guide there, and
+  // Esc / Delete in the guide must not reach the drawing
+  await resetUi();
+  await ev(() => window.__bs.run('tools.symbolEditor')); await sleep(1200);
+  if (!check('symbol editor opened', await ev(() => !!document.querySelector('.dlg.symed')))) return;
+  await f1On('.dlg.symed .se-tools', 'symbols#Tools', 'symbol editor: tools');
+  await f1On('.dlg.symed .se-props', 'symbols#Properties', 'symbol editor: properties');
+  await f1On('.dlg.symed .se-audit', 'symbols#Audit', 'symbol editor: audit');
+  await f1On('.dlg.symed .se-start', 'symbols#Start from an existing symbol', 'symbol editor: start from');
+  await f1On('.dlg.symed .se-canvas, .dlg.symed .se-sym', 'symbols#The layout', 'symbol editor: canvas');
+  const still = await ev(() => !!document.querySelector('.dlg.symed'));
+  check('the symbol editor is still open after F1', still);
+  // keys typed in the guide do not reach the editor behind it: Esc closes the guide only
+  await ev(() => document.querySelector('.guide-root .gd-main')?.focus());
+  await press('Escape'); await sleep(250);
+  const after = await ev(() => ({ guide: !!document.querySelector('.guide-root'), ed: !!document.querySelector('.dlg.symed') }));
+  check('Esc in the guide closes the guide, not the symbol editor', !after.guide && after.ed, JSON.stringify(after));
+  await press('Escape'); await sleep(300);
+  await ev(() => { document.querySelectorAll('.dlg.symed button').forEach(b => { if (/discard|close/i.test(b.textContent)) b.click(); }); });
+  await sleep(300);
+  await resetUi();
+});
+
 await run('behaviour', async () => {
   await openDoc(guideDocSimple());
   await ev(() => window.__bsHelp.close());

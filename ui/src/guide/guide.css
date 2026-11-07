@@ -164,5 +164,5 @@
 .gd-article .m-plist a:hover { color: var(--accent-hi); }
 .gd-article .m-plist .m-tn { color: var(--accent-text); min-width: 26px; font-weight: 700; }
 .gd-article .m-svg, .gd-article svg { max-width: 100%; height: auto; }
-/* a panel narrower than the widest table: the cells break inside words and codes instead of scrolling sideways */
-@container guide (max-width: 700px) { .gd-article td, .gd-article th, .gd-article td code, .gd-article td .m-dcode { overflow-wrap: anywhere; } .gd-article td:first-child { padding-right: 8px; } }
+/* a panel narrower than the widest table: the codes in it break inside the word instead of the table scrolling sideways */
+@container guide (max-width: 700px) { .gd-article td code, .gd-article td .m-dcode { overflow-wrap: anywhere; } .gd-article td:first-child { padding-right: 8px; } }
