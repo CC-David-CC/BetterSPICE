@@ -2,7 +2,7 @@
  "half-adder": [
   {
    "at": [
-    9.0,
+    9,
     -2
    ],
    "wrap": 84,
@@ -10,7 +10,7 @@
   },
   {
    "at": [
-    33.0,
+    33,
     -2
    ],
    "wrap": 52,
@@ -18,7 +18,7 @@
   },
   {
    "at": [
-    34.0,
+    34,
     10
    ],
    "wrap": 30,
@@ -26,7 +26,7 @@
   },
   {
    "at": [
-    34.0,
+    34,
     15.5
    ],
    "wrap": 30,
@@ -36,23 +36,31 @@
  "full-adder": [
   {
    "at": [
-    9.0,
-    -2
+    16.5,
+    30.4
    ],
-   "wrap": 60,
-   "text": "WHAT IT DOES: adds three one-bit numbers: A, B and CIN, the carry coming in from the column to the right. SUM is the bit for this column and COUT is the carry to the next column. 1+1+1 is 11 in binary, so SUM=1 and COUT=1.\n\nHOW IT WORKS: it is two half adders and an OR gate. The first half adder (FX1 XOR, FA1 AND) adds A and B. The second (FX2, FA2) adds CIN to the partial sum FX1 gave. The carry out happens if either half adder carried; both can never carry at once, so FO1 only has to OR them.\nWith A=1, B=1, CIN=1: FX1 sees two equal inputs and goes low, while FA1 goes high (A and B both 1). FX2 now sees 0 from FX1 and 1 from CIN, so it goes high: SUM=1. FA2 sees 0 and 1 and stays low. FO1 sees FA1 high, so COUT=1. That is 11. With A=1, B=0, CIN=1: FX1 goes high and FA1 low; FX2 sees two highs and goes low (SUM=0); FA2 sees two highs and goes high, so FO1 gives COUT=1. That is 10."
+   "wrap": 36,
+   "text": "WHAT IT DOES: adds three one-bit numbers: A, B and CIN, the carry coming in from the column to the right. SUM is the bit for this column and COUT is the carry to the next column. 1+1+1 is 11 in binary, so SUM=1 and COUT=1."
   },
   {
    "at": [
-    28.3,
-    -2
+    26.5,
+    29.4
    ],
-   "wrap": 60,
+   "wrap": 72,
+   "text": "HOW IT WORKS: it is two half adders and an OR gate. The first half adder (FX1 XOR, FA1 AND) adds A and B. The second (FX2, FA2) adds CIN to the partial sum FX1 gave. The carry out happens if either half adder carried; both can never carry at once, so FO1 only has to OR them.\nWith A=1, B=1, CIN=1: FX1 sees two equal inputs and goes low, while FA1 goes high (A and B both 1). FX2 now sees 0 from FX1 and 1 from CIN, so it goes high: SUM=1. FA2 sees 0 and 1 and stays low. FO1 sees FA1 high, so COUT=1. That is 11. With A=1, B=0, CIN=1: FX1 goes high and FA1 low; FX2 sees two highs and goes low (SUM=0); FA2 sees two highs and goes high, so FO1 gives COUT=1. That is 10."
+  },
+  {
+   "at": [
+    46,
+    27.4
+   ],
+   "wrap": 36,
    "text": "WATCH: A flips every 0.5 ms, B every 1 ms and CIN every 2 ms, so the eight combinations take 4 ms. At 0.25 ms (1,1,1) SUM is 4.6 V and COUT 4.6 V. At 1.25 ms (1,0,1) SUM is 0 V and COUT 4.6 V. At 3.75 ms (0,0,0) both are 0 V.\n\nTRY: set VCIN's vlo to 5 V so CIN is always 1. The circuit now adds 1 to A+B: at 1.75 ms, with A=0 and B=0, SUM is 4.6 V and COUT 0 V (0+0+1=01)."
   },
   {
    "at": [
-    26.0,
+    26,
     25
    ],
    "wrap": 34,
@@ -60,7 +68,7 @@
   },
   {
    "at": [
-    44.0,
+    44,
     22
    ],
    "wrap": 34,
@@ -70,23 +78,31 @@
  "majority-voter": [
   {
    "at": [
-    11.0,
-    -1
+    4.4,
+    5.7
    ],
-   "wrap": 60,
-   "text": "WHAT IT DOES: Y goes high when at least two of the three inputs A, B and C are high. One wrong input out of three is outvoted by the other two, which is how triple-redundant systems (three copies of a sensor or computer, one vote) hide a single failure.\n\nHOW IT WORKS: at least two inputs are high exactly when some pair of inputs is high, and there are three pairs: A and B, B and C, A and C. Each AND gate watches one pair and goes high only if both of its inputs are high. The three-input OR gate O goes high if any AND gate did.\nWith A=1, B=0, C=1 (at 1.25 ms): G1 sees a 1 and a 0 and stays low, G2 sees a 0 and a 1 and stays low, but G3 sees A and C both high and goes high, so O goes high, Y is 4.6 V and green D1 lights. With A=0, B=0, C=1 (at 1.75 ms) every pair has a 0 in it, all three AND gates stay low, and Y is 0 V."
+   "wrap": 48,
+   "text": "WHAT IT DOES: Y goes high when at least two of the three inputs A, B and C are high. One wrong input out of three is outvoted by the other two, which is how triple-redundant systems (three copies of a sensor or computer, one vote) hide a single failure."
   },
   {
    "at": [
-    32.4,
-    -1
+    48.1,
+    11.4
    ],
-   "wrap": 60,
+   "wrap": 36,
+   "text": "HOW IT WORKS: at least two inputs are high exactly when some pair of inputs is high, and there are three pairs: A and B, B and C, A and C. Each AND gate watches one pair and goes high only if both of its inputs are high. The three-input OR gate O goes high if any AND gate did.\nWith A=1, B=0, C=1 (at 1.25 ms): G1 sees a 1 and a 0 and stays low, G2 sees a 0 and a 1 and stays low, but G3 sees A and C both high and goes high, so O goes high, Y is 4.6 V and green D1 lights. With A=0, B=0, C=1 (at 1.75 ms) every pair has a 0 in it, all three AND gates stay low, and Y is 0 V."
+  },
+  {
+   "at": [
+    48.1,
+    24.6
+   ],
+   "wrap": 36,
    "text": "WATCH: A, B and C change at 1 kHz, 500 Hz and 250 Hz, so each of the eight combinations lasts 0.5 ms. Y is 4.6 V at 0.25, 0.75, 1.25 and 2.25 ms (three or two inputs high) and 0 V at 1.75, 2.75, 3.25 and 3.75 ms (one or none high). The output reads 4.6 V rather than 5 V because it is driving the LED current.\n\nTRY: set VC's vlo to 5 V, so C is always 1. One high input is already there, so any second high input wins: Y becomes A OR B (0 V at 1.75 ms with A=B=0, 4.6 V at 2.75 ms with B=1)."
   },
   {
    "at": [
-    17.0,
+    17,
     29
    ],
    "wrap": 44,
@@ -94,7 +110,7 @@
   },
   {
    "at": [
-    30.0,
+    30,
     26
    ],
    "wrap": 30,
@@ -104,23 +120,31 @@
  "mux-2to1-gates": [
   {
    "at": [
-    11.0,
-    -6.5
+    4.4,
+    1.1
    ],
-   "wrap": 60,
-   "text": "WHAT IT DOES: a multiplexer (mux) is a data selector. The select input S picks which of two data inputs, D0 or D1, appears at the output Y: D1 while S is high, D0 while S is low.\n\nHOW IT WORKS: each data input goes through its own AND gate, and the AND gate is opened or closed by S. D1's gate MA1 sees S directly, so it passes D1 only while S is high. D0's gate MA0 sees S through the inverter MN, so it passes D0 only while S is low. The closed gate always outputs 0, so the OR gate MO simply copies whichever gate is open.\nWith S=1 and D0=1, D1=0 (at 1.1 ms): MN outputs 0, so MA0 is held low even though D0 is high. MA1 sees D1=0, so it is low as well, and MO outputs 0: Y follows D1, not D0. Once S falls at 4 ms, MN outputs 1, MA0 opens and MA1 closes, and Y follows D0 instead."
+   "wrap": 36,
+   "text": "WHAT IT DOES: a multiplexer (mux) is a data selector. The select input S picks which of two data inputs, D0 or D1, appears at the output Y: D1 while S is high, D0 while S is low."
   },
   {
    "at": [
-    32.4,
-    -6.5
+    15.1,
+    1.1
    ],
-   "wrap": 60,
+   "wrap": 90,
+   "text": "HOW IT WORKS: each data input goes through its own AND gate, and the AND gate is opened or closed by S. D1's gate MA1 sees S directly, so it passes D1 only while S is high. D0's gate MA0 sees S through the inverter MN, so it passes D0 only while S is low. The closed gate always outputs 0, so the OR gate MO simply copies whichever gate is open.\nWith S=1 and D0=1, D1=0 (at 1.1 ms): MN outputs 0, so MA0 is held low even though D0 is high. MA1 sees D1=0, so it is low as well, and MO outputs 0: Y follows D1, not D0. Once S falls at 4 ms, MN outputs 1, MA0 opens and MA1 closes, and Y follows D0 instead."
+  },
+  {
+   "at": [
+    40.6,
+    1.1
+   ],
+   "wrap": 72,
    "text": "WATCH: D0 is 2 kHz, D1 is 700 Hz and S flips every 4 ms (it starts high). For the first 4 ms Y is a copy of D1: 4.6 V at 0.1 ms and 0.4 ms, 0 V at 1.1 ms, where D1 is low but D0 is high. From 4 ms Y is a copy of D0: 4.6 V at 4.1 ms (D0 high, D1 low), 0 V at 4.4 ms (D0 low, D1 high).\n\nTRY: set VS's vhi to 0 V so S stays low. Y then follows D0 for the whole run: 4.6 V at 0.1 ms and 0 V at 0.4 ms, where D0 is 5 V and 0 V."
   },
   {
    "at": [
-    17.0,
+    17,
     7.5
    ],
    "wrap": 32,
@@ -128,7 +152,7 @@
   },
   {
    "at": [
-    17.0,
+    17,
     31
    ],
    "wrap": 40,
@@ -136,7 +160,7 @@
   },
   {
    "at": [
-    33.0,
+    33,
     24
    ],
    "wrap": 32,
@@ -146,7 +170,7 @@
  "all-gates-truth-table": [
   {
    "at": [
-    9.0,
+    9,
     0
    ],
    "wrap": 63,
@@ -162,7 +186,7 @@
   },
   {
    "at": [
-    9.0,
+    9,
     31
    ],
    "wrap": 45,
@@ -170,7 +194,7 @@
   },
   {
    "at": [
-    34.0,
+    34,
     31
    ],
    "wrap": 45,
@@ -180,23 +204,31 @@
  "demux-1to4-gates": [
   {
    "at": [
-    9.0,
-    -5.5
+    2.4,
+    3.7
    ],
-   "wrap": 60,
-   "text": "WHAT IT DOES: a demultiplexer (demux) does the opposite of a data selector: it sends one input, DIN, to one of four outputs, Y0 to Y3. The two select inputs S1 and S0 are a 2-bit address that says which output gets it. The other three stay low.\n\nHOW IT WORKS: each output has an AND gate with three inputs: DIN and two select lines. Each AND gate gets the select lines in the form that is all 1s only for its own address, using the inverters N0 and N1 where it needs a NOT. A3 sees S1 and S0 directly, so it is open only at S1S0=11. A0 sees both inverted, so it is open only at 00. A1 (S0 and NOT S1) is open at 01 and A2 (S1 and NOT S0) at 10. An open gate copies DIN; a closed gate outputs 0.\nWith S1=1, S0=1 and DIN=1 (at 0.1 ms): A3 has all three inputs high, so Y3 goes to 4.7 V and D3 lights. A0, A1 and A2 each have at least one input low, so Y0, Y1 and Y2 stay at 0 V."
+   "wrap": 36,
+   "text": "WHAT IT DOES: a demultiplexer (demux) sends one input, DIN, to one of four outputs, Y0 to Y3. The select inputs S1 and S0 are a 2-bit address that says which one; the other three stay low."
   },
   {
    "at": [
-    30.4,
-    -5.5
+    12.9,
+    3.7
    ],
-   "wrap": 60,
-   "text": "WATCH: DIN is a 2 kHz square wave. S0 flips every 2 ms and S1 every 4 ms, so the address runs 11, 10, 01, 00 in 2 ms steps and the 2 kHz bursts move from Y3 (0 to 2 ms) to Y2 (2 to 4 ms), Y1 (4 to 6 ms) and Y0 (6 to 8 ms). At 2.1 ms Y2 is 4.6 V and the other three outputs are 0 V. Between DIN pulses (at 0.3 ms) all four are low.\n\nTRY: set VS0's vlo to 5 V so S0 stays 1. The address is then only 11 (for the first 4 ms) or 01 (for the last 4 ms), so the bursts appear at Y3 and then at Y1, and Y2 and Y0 never move."
+   "wrap": 90,
+   "text": "HOW IT WORKS: each output has a three-input AND gate: DIN plus the two select lines, in the form that is all 1s only for its own address (the inverters N0 and N1 supply the NOTs). A3 sees S1 and S0 directly, so it is open only at S1S0=11; A0 sees both inverted, so only at 00; A1 (S0 and NOT S1) opens at 01 and A2 (S1 and NOT S0) at 10. An open gate copies DIN; a closed gate outputs 0. At S1S0=11 with DIN=1 (0.1 ms) only A3 has all three inputs high, so Y3 goes to 4.7 V and D3 lights, while Y0, Y1 and Y2 stay at 0 V."
   },
   {
    "at": [
-    9.0,
+    36.9,
+    3.7
+   ],
+   "wrap": 90,
+   "text": "WATCH: DIN is a 2 kHz square wave. The address runs 11, 10, 01, 00 in 2 ms steps, so the bursts move from Y3 (0 to 2 ms) to Y2, Y1 and Y0 (6 to 8 ms). At 2.1 ms Y2 is 4.6 V and the other three outputs are 0 V; between DIN pulses (0.3 ms) all four are low.\n\nTRY: set VS0's vlo to 5 V so S0 stays 1. The address is then only 11 or 01, so the bursts appear at Y3 and then at Y1; Y2 and Y0 never move."
+  },
+  {
+   "at": [
+    9,
     38
    ],
    "wrap": 56,
@@ -204,7 +236,7 @@
   },
   {
    "at": [
-    47.0,
+    47,
     10
    ],
    "wrap": 32,
@@ -214,23 +246,31 @@
  "gray-to-binary": [
   {
    "at": [
-    1.0,
-    -4.5
+    -1.1,
+    1.5
    ],
-   "wrap": 60,
-   "text": "WHAT IT DOES: turns Gray code back into ordinary binary. Gray code is a way of counting where only one bit changes between neighbouring numbers, which makes it safe for position sensors. The circuit builds the Gray code itself from a counter (the left half) and then decodes it (the right half), so you can see the output R equal the original count B.\n\nHOW IT WORKS: the counter UC gives binary B3..B0 and the XOR gates GX2, GX1, GX0 produce Gray bits G3=B3, G2=B3 xor B2, G1=B2 xor B1 and G0=B1 xor B0. To undo that, start at the top: R3=G3, then each lower bit is the XOR of the bit just above it in R and the Gray bit at its own level: R2=R3 xor G2, R1=R2 xor G1, R0=R1 xor G0. Each XOR cancels the extra bit that the encoder mixed in.\nTake count 6 (0110, at 5.3 ms): the Gray code is 0101. R3=G3=0. RX2 sees R3=0 and G2=1, so R2=1. RX1 sees R2=1 and G1=0, so R1=1. RX0 sees R1=1 and G0=1, which are equal, so R0=0. R reads 0110 again."
+   "wrap": 48,
+   "text": "WHAT IT DOES: turns Gray code back into ordinary binary. Gray code is a way of counting where only one bit changes between neighbouring numbers, which makes it safe for position sensors. The circuit builds the Gray code itself from a counter (the left half) and then decodes it (the right half), so you can see the output R equal the original count B."
   },
   {
    "at": [
-    22.4,
-    -4.5
+    13,
+    1.5
+   ],
+   "wrap": 72,
+   "text": "HOW IT WORKS: the counter UC gives binary B3..B0 and the XOR gates GX2, GX1, GX0 produce Gray bits G3=B3, G2=B3 xor B2, G1=B2 xor B1 and G0=B1 xor B0. To undo that, start at the top: R3=G3, then each lower bit is the XOR of the bit just above it in R and the Gray bit at its own level: R2=R3 xor G2, R1=R2 xor G1, R0=R1 xor G0. Each XOR cancels the extra bit that the encoder mixed in.\nTake count 6 (0110, at 5.3 ms): the Gray code is 0101. R3=G3=0. RX2 sees R3=0 and G2=1, so R2=1. RX1 sees R2=1 and G1=0, so R1=1. RX0 sees R1=1 and G0=1, which are equal, so R0=0. R reads 0110 again."
+  },
+  {
+   "at": [
+    33.5,
+    1.5
    ],
    "wrap": 60,
    "text": "WATCH: the clock runs at 1 kHz, so the count changes every 1 ms. B and R show the same word at every step: 0001, 0010, 0011, ... while G goes 0001, 0011, 0010, 0110, 0111, 0101, 0100, 1100: only one Gray bit changes per step. Going from 7 to 8 (at 7.3 ms) all four B bits change, but only G3 does. The four green LEDs show R through 330 ohm resistors.\n\nTRY: set VCLK's freq to 500 Hz. The same sequence plays at half speed, and R still equals B at every step."
   },
   {
    "at": [
-    1.0,
+    1,
     30
    ],
    "wrap": 26,
@@ -238,7 +278,7 @@
   },
   {
    "at": [
-    13.0,
+    13,
     30
    ],
    "wrap": 32,
@@ -246,7 +286,7 @@
   },
   {
    "at": [
-    31.0,
+    31,
     31
    ],
    "wrap": 32,
@@ -256,23 +296,31 @@
  "binary-to-gray": [
   {
    "at": [
-    1.0,
-    -7
+    -1.1,
+    34.3
    ],
-   "wrap": 60,
-   "text": "WHAT IT DOES: converts a binary count into Gray code. In Gray code only one bit changes between neighbouring numbers, unlike binary where 7 to 8 flips all four bits. That matters for position encoders: reading a disk while it moves can never be off by a whole bit pattern.\n\nHOW IT WORKS: Gray bit G3 is just B3. Every lower Gray bit is the XOR of its own binary bit and the one above: G2=B3 xor B2, G1=B2 xor B1, G0=B1 xor B0. An XOR gate is high when its two inputs differ, so a Gray bit marks where neighbouring binary bits differ. When a count goes up by one, a run of bits at the bottom flips (0110 to 0111 flips one, 0111 to 1000 flips four). If both inputs of an XOR flip, its output stays the same, so only the Gray bit at the top end of the run, where one input flips and its neighbour does not, changes.\nTake count 7 (0111): B3=0 and B2=1 give G2=1, B2=1 and B1=1 give G1=0, B1=1 and B0=1 give G0=0, and G3=B3=0. G is 0100. At count 8 (1000): B3=1 gives G3=1, G2=1 xor 0=1, G1=0, G0=0, so G is 1100. Only G3 changed."
+   "wrap": 36,
+   "text": "WHAT IT DOES: converts a binary count into Gray code. In Gray code only one bit changes between neighbouring numbers, unlike binary where 7 to 8 flips all four bits. That matters for position encoders: reading a disk while it moves can never be off by a whole bit pattern."
   },
   {
    "at": [
-    22.4,
-    -7
+    40.1,
+    9.4
    ],
-   "wrap": 60,
+   "wrap": 42,
+   "text": "HOW IT WORKS: Gray bit G3 is just B3. Every lower Gray bit is the XOR of its own binary bit and the one above: G2=B3 xor B2, G1=B2 xor B1, G0=B1 xor B0. An XOR gate is high when its two inputs differ, so a Gray bit marks where neighbouring binary bits differ. When a count goes up by one, a run of bits at the bottom flips (0110 to 0111 flips one, 0111 to 1000 flips four). If both inputs of an XOR flip, its output stays the same, so only the Gray bit at the top end of the run, where one input flips and its neighbour does not, changes.\nTake count 7 (0111): B3=0 and B2=1 give G2=1, B2=1 and B1=1 give G1=0, B1=1 and B0=1 give G0=0, and G3=B3=0. G is 0100. At count 8 (1000): B3=1 gives G3=1, G2=1 xor 0=1, G1=0, G0=0, so G is 1100. Only G3 changed."
+  },
+  {
+   "at": [
+    40.1,
+    24.8
+   ],
+   "wrap": 36,
    "text": "WATCH: the 1 kHz clock steps the counter every 1 ms. At 6.3 ms B=0111 and G=0100; at 7.3 ms B=1000 and G=1100. Count the LEDs that change at each step: always exactly one in G.\n\nTRY: set VCLK's freq to 2000 Hz. The same sequence plays twice as fast, so the 16 ms run goes round the count twice (at 1.3 ms the count is already 3: B=0011, G=0010)."
   },
   {
    "at": [
-    1.0,
+    1,
     30
    ],
    "wrap": 26,
@@ -280,7 +328,7 @@
   },
   {
    "at": [
-    13.0,
+    13,
     30
    ],
    "wrap": 36,
@@ -290,23 +338,23 @@
  "multiplier-2x2": [
   {
    "at": [
-    11.0,
-    -1.5
+    63.1,
+    11.4
    ],
-   "wrap": 60,
-   "text": "WHAT IT DOES: multiplies two 2-bit numbers, A (A1A0) and B (B1B0), and gives the 4-bit product P3P2P1P0. 3 times 3 is 9, which is 1001.\n\nHOW IT WORKS: it copies long multiplication on paper. Multiplying a bit by a bit is just an AND, so four AND gates give the four partial products: M00=A0.B0, M10=A1.B0, M01=A0.B1 and M11=A1.B1. The bits of the same weight are then added. P0 is M00 alone. M10 and M01 have the same weight, so half adder H1 (an XOR for the sum, an AND for the carry) adds them to give P1 and a carry. M11 and that carry go into a second half adder H2, giving P2 and P3.\nTake A=3 (11) and B=2 (10) at 2.25 ms: M00=1.0=0, M10=1.0=0, M01=1.1=1, M11=1.1=1. P0=0. H1 adds 0 and 1: P1=1, carry 0. H2 adds M11=1 and that carry 0: P2=1, P3=0. The product is 0110, which is 6."
+   "wrap": 42,
+   "text": "WHAT IT DOES: multiplies two 2-bit numbers, A (A1A0) and B (B1B0), and gives the 4-bit product P3P2P1P0. 3 times 3 is 9, which is 1001.\n\nHOW IT WORKS: it copies long multiplication on paper. Multiplying a bit by a bit is an AND, so four AND gates give the partial products M00=A0.B0, M10=A1.B0, M01=A0.B1 and M11=A1.B1. Bits of the same weight are then added. P0 is M00 alone. M10 and M01 have the same weight, so half adder H1 (an XOR for the sum, an AND for the carry) adds them to give P1 and a carry. M11 and that carry go into half adder H2, giving P2 and P3. With A=3 (11) and B=2 (10) at 2.25 ms, M01 and M11 are 1 and M00 and M10 are 0: P0=0, H1 gives P1=1 with no carry, H2 gives P2=1 and P3=0, so P is 0110, which is 6."
   },
   {
    "at": [
-    32.4,
-    -1.5
+    63.1,
+    26.8
    ],
-   "wrap": 60,
-   "text": "WATCH: A0, A1, B0 and B1 run at 1 kHz, 500 Hz, 250 Hz and 125 Hz, so each of the 16 pairs lasts 0.5 ms. At 0.25 ms (A=3, B=3) P is 1001: P0 and P3 are high, which is 9. At 2.25 ms (A=3, B=2) P is 0110, which is 6. A pair with a zero operand (B=0 from 6 ms on) gives 0000.\n\nTRY: set VB1's vhi to 0 V so B1 is always 0 and B can only be 0 or 1. The product is then just A: at 0.25 ms (A=3, B=1) P is 0011 and at 0.75 ms (A=2, B=1) it is 0010."
+   "wrap": 36,
+   "text": "WATCH: A0, A1, B0 and B1 run at 1 kHz, 500 Hz, 250 Hz and 125 Hz, so each of the 16 pairs lasts 0.5 ms. At 0.25 ms (A=3, B=3) P is 1001, which is 9; at 2.25 ms (A=3, B=2) it is 0110, which is 6. A pair with a zero operand (B=0 from 6 ms on) gives 0000.\n\nTRY: set VB1's vhi to 0 V so B1 is always 0 and B can only be 0 or 1. The product is then just A: at 0.25 ms (A=3, B=1) P is 0011 and at 0.75 ms (A=2, B=1) it is 0010."
   },
   {
    "at": [
-    22.0,
+    22,
     41.5
    ],
    "wrap": 38,
@@ -314,7 +362,7 @@
   },
   {
    "at": [
-    44.0,
+    44,
     38.5
    ],
    "wrap": 34,
@@ -324,23 +372,31 @@
  "mux-4to1": [
   {
    "at": [
-    9.0,
-    -7.5
+    2.4,
+    2.2
    ],
-   "wrap": 60,
-   "text": "WHAT IT DOES: a 4-to-1 multiplexer (mux) is a data selector: the two select lines S1 and S0 are a 2-bit address that picks one of four data inputs and sends it to the output Y. Here the four data inputs are fixed: D0=1, D1=0, D2=1, D3=1, so Y reads out that pattern one bit after another.\n\nHOW IT WORKS: each data bit has its own three-input AND gate (A0 to A3). The gate also sees the two select lines, wired so all its select inputs are high only at its own address: A0 sees both inverted, so it is open at S1S0=00; A1 at 01; A2 at 10; A3 sees both directly, so it is open at 11. The data input of each gate is tied to 5 V (VCC) for a 1 and to ground for a 0. N0 and N1 make the inverted selects. The four-input OR gate O combines the gate outputs; at any moment only one gate can be high, so Y equals the selected data bit.\nAt S1S0=11 (at 0.25 ms), A3 sees S1=1, S0=1 and its data input tied to 5 V, so T3 goes high and Y is 4.6 V. The other three gates each have a select input low and stay low. At 01 (1.25 ms) A1 is open, but its data input is tied to ground, so T1 stays low and Y is 0 V."
+   "wrap": 36,
+   "text": "WHAT IT DOES: a 4-to-1 multiplexer (mux) is a data selector: the select lines S1 and S0 form a 2-bit address that picks one of four data inputs and sends it to Y. Here the data inputs are fixed at D0=1, D1=0, D2=1, D3=1, so Y reads out that pattern one bit after another."
   },
   {
    "at": [
-    30.4,
-    -7.5
+    12.6,
+    2.2
    ],
-   "wrap": 60,
-   "text": "WATCH: S0 (1 kHz) and S1 (500 Hz) go through all four codes in 2 ms, 0.5 ms each. The circuit starts with both high, so the code runs downwards 11, 10, 01, 00 and Y reads D3, D2, D1, D0 = 1, 1, 0, 1: 4.6 V, 4.6 V, 0 V, 4.6 V at 0.25, 0.75, 1.25 and 1.75 ms.\n\nTRY: set VS1's vhi to 0 V so S1 stays low. Only A0 and A1 can open, so Y alternates between D1=0 and D0=1 with S0: 0 V at 0.25 ms and 4.6 V at 0.75 ms."
+   "wrap": 90,
+   "text": "HOW IT WORKS: each data bit has its own three-input AND gate (A0 to A3) that also sees the select lines, wired so all its select inputs are high only at its own address: A0 sees both inverted (open at S1S0=00), A1 opens at 01, A2 at 10, and A3 sees both directly (open at 11). A gate's data input is tied to 5 V (VCC) for a 1 and to ground for a 0, and N0 and N1 make the inverted selects. The four-input OR gate O combines the outputs; only one gate can be high at a time, so Y is the selected data bit. At 11 (0.25 ms) A3 is open with its data at 5 V, so Y is 4.6 V; at 01 (1.25 ms) A1 is open but its data is ground, so Y is 0 V."
   },
   {
    "at": [
-    9.0,
+    37.4,
+    2.2
+   ],
+   "wrap": 60,
+   "text": "WATCH: S0 (1 kHz) and S1 (500 Hz) go through all four codes in 2 ms. Both start high, so the code runs 11, 10, 01, 00 and Y reads D3, D2, D1, D0 = 1, 1, 0, 1: 4.6 V, 4.6 V, 0 V, 4.6 V at 0.25, 0.75, 1.25 and 1.75 ms.\n\nTRY: set VS1's vhi to 0 V so S1 stays low. Only A0 and A1 can open, so Y alternates between D1=0 and D0=1 with S0: 0 V at 0.25 ms and 4.6 V at 0.75 ms."
+  },
+  {
+   "at": [
+    9,
     36
    ],
    "wrap": 50,
@@ -348,7 +404,7 @@
   },
   {
    "at": [
-    37.0,
+    37,
     29
    ],
    "wrap": 46,
@@ -356,7 +412,7 @@
   },
   {
    "at": [
-    41.0,
+    41,
     10.5
    ],
    "wrap": 32,
@@ -366,23 +422,15 @@
  "mux-8to1-74hc151": [
   {
    "at": [
-    48.0,
-    9
+    48.1,
+    13
    ],
-   "wrap": 62,
-   "text": "WHAT IT DOES: an 8-to-1 multiplexer is a data selector. The three select lines A, B and C form a 3-bit number from 0 to 7 that picks one of the eight data inputs D0 to D7. The chip passes that input to the output Y, and also gives its opposite on W.\n\nHOW IT WORKS: inside the 74HC151, a decoder turns the select number into one 'open' signal out of eight, and each data input is gated with its own signal; the open one passes through and the other seven are blocked. Here the data inputs are wired to fixed levels: D7, D5, D4 and D1 to 5 V (a 1), D6, D3, D2 and D0 to ground (a 0), so D7..D0 = 1011 0010. The enable pin is tied low, so the chip is always on.\nWith A=1, B=1, C=1 (select 7, at 0.25 ms) the chip passes D7, which is 1, so Y is 4.6 V and W is 0 V. One step later (A=0, B=1, C=1, select 6) it passes D6, which is 0, so Y falls to 0 V and W rises to 4.6 V."
+   "wrap": 90,
+   "text": "WHAT IT DOES: an 8-to-1 multiplexer is a data selector. The three select lines A, B and C form a 3-bit number from 0 to 7 that picks one of the eight data inputs D0 to D7. The chip passes that input to the output Y, and also gives its opposite on W.\n\nHOW IT WORKS: inside the 74HC151, a decoder turns the select number into one 'open' signal out of eight, and each data input is gated with its own signal; the open one passes through and the other seven are blocked. Here the data inputs are wired to fixed levels: D7, D5, D4 and D1 to 5 V (a 1), D6, D3, D2 and D0 to ground (a 0), so D7..D0 = 1011 0010. The enable pin is tied low, so the chip is always on.\nWith A=1, B=1, C=1 (select 7, at 0.25 ms) the chip passes D7, which is 1, so Y is 4.6 V and W is 0 V. One step later (A=0, B=1, C=1, select 6) it passes D6, which is 0, so Y falls to 0 V and W rises to 4.6 V.\n\nWATCH: the three squarewaves A (1 kHz), B (500 Hz) and C (250 Hz) all start high, so the select number counts down 7, 6, 5, ... 0, 0.5 ms per step. Y therefore reads D7 to D0 in turn: 1, 0, 1, 1, 0, 0, 1, 0, which is 4.6 V, 0, 4.6, 4.6, 0, 0, 4.6, 0 V at 0.25, 0.75, 1.25 ... 3.75 ms. W is always the opposite. The green LED D1 lights while Y is high and the red LED D2 while W is high, each with about 8 mA.\n\nTRY: set VC's vhi to 0 V so C is always 0. Only D3 to D0 can be selected, so Y shows 0, 0, 1, 0 for each count of 3, 2, 1, 0 and the pattern repeats every 2 ms: Y is high at 1.25 ms, 3.25 ms and so on."
   },
   {
    "at": [
-    48.0,
-    22.14
-   ],
-   "wrap": 62,
-   "text": "WATCH: the three squarewaves A (1 kHz), B (500 Hz) and C (250 Hz) all start high, so the select number counts down 7, 6, 5, ... 0, 0.5 ms per step. Y therefore reads D7 to D0 in turn: 1, 0, 1, 1, 0, 0, 1, 0, which is 4.6 V, 0, 4.6, 4.6, 0, 0, 4.6, 0 V at 0.25, 0.75, 1.25 ... 3.75 ms. W is always the opposite. The green LED D1 lights while Y is high and the red LED D2 while W is high, each with about 8 mA.\n\nTRY: set VC's vhi to 0 V so C is always 0. Only D3 to D0 can be selected, so Y shows 0, 0, 1, 0 for each count of 3, 2, 1, 0 and the pattern repeats every 2 ms: Y is high at 1.25 ms, 3.25 ms and so on."
-  },
-  {
-   "at": [
-    34.0,
+    34,
     20
    ],
    "wrap": 22,
@@ -390,7 +438,7 @@
   },
   {
    "at": [
-    34.0,
+    34,
     36
    ],
    "wrap": 22,
@@ -400,23 +448,31 @@
  "nand-universal": [
   {
    "at": [
-    7.0,
-    -4
+    0.4,
+    2.6
    ],
-   "wrap": 60,
-   "text": "WHAT IT DOES: shows that the NAND gate alone is enough to build any logic function. From NAND gates only, this circuit makes a NOT, an AND and an OR of A and B, and lights an LED for each.\n\nHOW IT WORKS: a NAND gate gives 0 only when both its inputs are 1. Tie its two inputs together and both inputs are always the same, so the gate outputs 1 when the input is 0 and 0 when it is 1: a NOT (U1). A NAND gives the opposite of AND, so following U2 with a second NAND wired as a NOT (U3) turns it back into an AND. For OR, invert both inputs first (U4 and U5), then NAND them (U6): the output is 0 only when both inverted inputs are 1, that is, only when A and B are both 0, which is OR.\nTake A=1, B=0 (at 1.25 ms). U1 sees 1 and 1, so it outputs 0: NOT A is low and the red LED is dark. U2 sees 1 and 0, so it outputs 1; U3 sees 1 and 1 and outputs 0: AND is low. U4 inverts A to 0, U5 inverts B to 1, and U6 sees 0 and 1, so it outputs 1: OR is high and the yellow LED lights."
+   "wrap": 36,
+   "text": "WHAT IT DOES: shows that the NAND gate alone can build any logic function: from NAND gates only, this circuit makes a NOT, an AND and an OR of A and B, and lights an LED for each."
   },
   {
    "at": [
-    28.4,
-    -4
+    11,
+    2.6
    ],
-   "wrap": 60,
-   "text": "WATCH: A (1 kHz) and B (500 Hz) step through the four pairs, 0.5 ms each. NOT A is 4.6 V at 0.75 ms and 1.75 ms (A low). AND is 4.6 V only at 0.25 ms (A=B=1). OR is 4.6 V at 0.25, 0.75 and 1.25 ms and 0 V only at 1.75 ms (A=B=0).\n\nTRY: set VB's vhi to 0 V so B is always 0. AND is stuck at 0 V, whatever A does, and OR now simply copies A (4.6 V at 0.25 ms, 0 V at 0.75 ms)."
+   "wrap": 90,
+   "text": "HOW IT WORKS: a NAND gives 0 only when both its inputs are 1. Tie its two inputs together and it outputs 1 for input 0 and 0 for input 1: a NOT (U1). A NAND is the opposite of AND, so following U2 with a second NAND wired as a NOT (U3) turns it back into an AND. For OR, invert both inputs first (U4 and U5), then NAND them (U6): the output is 0 only when both inverted inputs are 1, that is, when A and B are both 0. With A=1, B=0 (1.25 ms): U1 outputs 0, so NOT A is low; U3 outputs 0, so AND is low; U4 gives 0 and U5 gives 1, so U6 outputs 1 and the yellow OR LED lights."
   },
   {
    "at": [
-    28.0,
+    35.3,
+    2.6
+   ],
+   "wrap": 60,
+   "text": "WATCH: A (1 kHz) and B (500 Hz) step through the four pairs, 0.5 ms each. NOT A is 4.6 V at 0.75 ms and 1.75 ms (A low). AND is 4.6 V only at 0.25 ms (A=B=1). OR is 4.6 V at 0.25, 0.75 and 1.25 ms and 0 V only at 1.75 ms (A=B=0).\n\nTRY: set VB's vhi to 0 V so B is always 0. AND is stuck at 0 V and OR just copies A (4.6 V at 0.25 ms, 0 V at 0.75 ms)."
+  },
+  {
+   "at": [
+    28,
     9
    ],
    "wrap": 26,
@@ -424,7 +480,7 @@
   },
   {
    "at": [
-    41.0,
+    41,
     20
    ],
    "wrap": 30,
@@ -432,7 +488,7 @@
   },
   {
    "at": [
-    43.0,
+    43,
     29
    ],
    "wrap": 30,
@@ -442,23 +498,23 @@
  "parity-generator-checker": [
   {
    "at": [
-    11.0,
-    -7
+    42.5,
+    26.9
    ],
    "wrap": 60,
    "text": "WHAT IT DOES: protects data bits against a single flipped bit. The generator side adds a parity bit P to the three data bits D0, D1 and D2 so that the four together always hold an even number of 1s. The checker side re-computes the count on what arrives. If one bit got flipped in transit the count is odd, and FLAG goes high.\n\nHOW IT WORKS: an XOR gate outputs 1 when its inputs differ, so XORing bits together gives 1 when they hold an odd number of 1s. X1 and X2 XOR D0, D1 and D2: that is 1 exactly when the data holds an odd number of 1s, and sending that as P tops it up to even. At the checker, C1, C2 and C3 XOR together D0, the received D1, D2 and P. For clean data the four bits hold an even number of 1s, so the result, FLAG, is 0.\nThe gate XE stands for the noisy link: it flips D1 whenever ERR is high. Take D=111 (at 0.25 ms). X1 gets 1 and 1, so it is 0; X2 gets 0 and 1, so P=1. The sender's four bits 1111 hold four 1s. On the way D1 is flipped to 0. C1 gets D0=1 and 0, so it is 1; C2 gets 1 and D2=1, so it is 0; C3 gets 0 and P=1, so FLAG=1. The checker saw 1,0,1 and P=1: three 1s, odd, an error."
   },
   {
    "at": [
-    32.4,
-    -7
+    59.5,
+    27.4
    ],
-   "wrap": 60,
+   "wrap": 36,
    "text": "WATCH: D0, D1 and D2 count through all eight words in 4 ms, 0.5 ms each. ERR (125 Hz) starts high, so the first 4 ms carry the error: FLAG is 5 V for every one of the eight words. From 4 ms on ERR is low, the data arrives intact and FLAG stays at 0 V. P is high for D=111, 100, 010 and 001 (an odd number of 1s) and low for the other four.\n\nTRY: set VERR's vhi to 0 V so no error ever occurs. FLAG then stays 0 V for the whole run, even in the first 4 ms."
   },
   {
    "at": [
-    30.0,
+    30,
     8.5
    ],
    "wrap": 36,
@@ -466,7 +522,7 @@
   },
   {
    "at": [
-    30.0,
+    30,
     29
    ],
    "wrap": 46,
@@ -474,7 +530,7 @@
   },
   {
    "at": [
-    17.0,
+    17,
     26.5
    ],
    "wrap": 24,
@@ -484,23 +540,31 @@
  "priority-encoder-4to2": [
   {
    "at": [
-    11.0,
-    -5
+    18,
+    36.4
    ],
-   "wrap": 60,
-   "text": "WHAT IT DOES: four request lines I0 to I3 can be active at once, and the circuit reports the number of the highest one as a 2-bit code A1A0. I3 beats I2, which beats I1, which beats I0. The valid output V says that any request is active at all, because code 00 alone cannot tell I0 from no request.\n\nHOW IT WORKS: the codes are I3=11, I2=10, I1=01, I0=00. A1 must be 1 for codes 11 and 10, so A1 is just I3 or I2 (gate O1). A0 must be 1 for code 11 and for code 01. Code 01 means I1 is active and no higher one is, but only I2 needs to be ruled out: if I3 were active, A0 would already be 1 from the I3 term. So N2 inverts I2, T ANDs that with I1, and O0 ORs the result with I3. V is the OR of all four inputs (OV).\nTake I3=0, I2=1, I1=1, I0=0 (at 4.75 ms). O1 sees I2=1, so A1=1. N2 turns I2 into 0, so T=I1 and 0 = 0, and O0 sees 0 and 0: A0=0. The code is 10, so I2 wins over I1."
+   "wrap": 36,
+   "text": "WHAT IT DOES: four request lines I0 to I3 can be active at once, and the circuit reports the number of the highest one as a 2-bit code A1A0. I3 beats I2, which beats I1, which beats I0. The valid output V says that any request is active at all, because code 00 alone cannot tell I0 from no request."
   },
   {
    "at": [
-    32.4,
-    -5
+    28.5,
+    39.4
    ],
-   "wrap": 60,
+   "wrap": 72,
+   "text": "HOW IT WORKS: the codes are I3=11, I2=10, I1=01, I0=00. A1 must be 1 for codes 11 and 10, so A1 is just I3 or I2 (gate O1). A0 must be 1 for code 11 and for code 01. Code 01 means I1 is active and no higher one is, but only I2 needs to be ruled out: if I3 were active, A0 would already be 1 from the I3 term. So N2 inverts I2, T ANDs that with I1, and O0 ORs the result with I3. V is the OR of all four inputs (OV).\nTake I3=0, I2=1, I1=1, I0=0 (at 4.75 ms). O1 sees I2=1, so A1=1. N2 turns I2 into 0, so T=I1 and 0 = 0, and O0 sees 0 and 0: A0=0. The code is 10, so I2 wins over I1."
+  },
+  {
+   "at": [
+    47.5,
+    36.4
+   ],
+   "wrap": 48,
    "text": "WATCH: I0 to I3 run at 1 kHz, 500 Hz, 250 Hz and 125 Hz, so the 16 patterns take 0.5 ms each. While I3 is high (the first 4 ms) the code is always 11. At 4.75 ms (I2 and I1 high) it is 10. At 6.25 ms (I1 and I0 high) it is 01. At 7.25 ms (only I0) it is 00 but V is still high; only at 7.75 ms, when nothing is requested, does V fall to 0 V.\n\nTRY: set VI3's vhi to 0 V so request I3 never comes. The first 2 ms are then ruled by I2 (code 10, at 0.25 ms) and then by I1 (code 01, at 2.25 ms)."
   },
   {
    "at": [
-    27.0,
+    27,
     9
    ],
    "wrap": 34,
@@ -508,7 +572,7 @@
   },
   {
    "at": [
-    17.0,
+    17,
     24
    ],
    "wrap": 26,
@@ -516,7 +580,7 @@
   },
   {
    "at": [
-    41.0,
+    41,
     26
    ],
    "wrap": 26,
@@ -524,7 +588,7 @@
   },
   {
    "at": [
-    32.0,
+    32,
     36.5
    ],
    "wrap": 30,
@@ -534,23 +598,23 @@
  "ripple-carry-adder-4bit": [
   {
    "at": [
-    8.0,
-    31
+    1.5,
+    28.4
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: adds a fixed number A=0110 (6) to a number B that counts from 1 up to 15 and then wraps to 0, and shows the 4-bit sum S3S2S1S0 and the carry out C4 on LEDs. S=6+B, so the sums run 0111 (7), 1000 (8), ... 1111 (15), then 0000 with C4 high for 16, up to 0101 with C4 high for 21.\n\nHOW IT WORKS: it adds the way you add on paper, one column at a time, starting at the right. Each Bit box is a full adder: it adds one bit of A, one bit of B and the carry from the column to its right, and gives the sum bit for its column and a carry for the column to its left. The carry out of Bit 0 (C1) goes into Bit 1, C2 into Bit 2 and C3 into Bit 3, and Bit 3's carry out is C4. Bit 0 has no carry in. Inside the boxes A is wired to 5 V for a 1 and to ground for a 0.\nTake B=1010 (10, at 9.3 ms): 0110+1010=10000. Bit 0 adds 0+0: S0=0, no carry. Bit 1 adds 1+1+0: S1=0, carry C2=1. Bit 2 adds A2=1, B2=0 and the carry 1: S2=0, carry C3=1. Bit 3 adds A3=0, B3=1 and the carry 1: S3=0, C4=1. The carry had to pass through Bit 1, Bit 2 and Bit 3 one after another, which is why this is called a ripple-carry adder, and why a long one is slow.\n\nWATCH: UC counts at 1 kHz, 1 ms per count, and its first edge is at 0 ms, so B=1 at 0.3 ms and S=0111. At 8.3 ms B=1001 and S=1111. At 9.3 ms the sum overflows: S=0000 and the white LED (C4) lights, and C4 stays high until 14.3 ms (B=1111, S=0101). At 15.3 ms B wraps to 0 and S=0110."
+   "wrap": 60,
+   "text": "WHAT IT DOES: adds a fixed number A=0110 (6) to a number B that counts from 1 up to 15 and then wraps to 0, and shows the 4-bit sum S3S2S1S0 and the carry out C4 on LEDs. S=6+B, so the sums run 0111 (7), 1000 (8), ... 1111 (15), then 0000 with C4 high for 16, up to 0101 with C4 high for 21.\n\nHOW IT WORKS: it adds the way you add on paper, one column at a time, starting at the right. Each Bit box is a full adder: it adds one bit of A, one bit of B and the carry from the column to its right, and gives the sum bit for its column and a carry for the column to its left. The carry out of Bit 0 (C1) goes into Bit 1, C2 into Bit 2 and C3 into Bit 3, and Bit 3's carry out is C4. Bit 0 has no carry in. Inside the boxes A is wired to 5 V for a 1 and to ground for a 0.\nTake B=1010 (10, at 9.3 ms): 0110+1010=10000. Bit 0 adds 0+0: S0=0, no carry. Bit 1 adds 1+1+0: S1=0, carry C2=1. Bit 2 adds A2=1, B2=0 and the carry 1: S2=0, carry C3=1. Bit 3 adds A3=0, B3=1 and the carry 1: S3=0, C4=1. The carry had to pass through Bit 1, Bit 2 and Bit 3 one after another, which is why this is called a ripple-carry adder, and why a long one is slow."
   },
   {
    "at": [
-    8.0,
-    47.02
+    18.5,
+    28.4
    ],
-   "wrap": 88,
-   "text": "TRY: set VCLK's freq to 500 Hz. Each count lasts 2 ms, so the sums come at half the speed (S=0111 at 0.3 ms, 1000 at 2.3 ms, 1001 at 4.3 ms) and the 16 ms run stops at 1110, before the overflow."
+   "wrap": 36,
+   "text": "WATCH: UC counts at 1 kHz, 1 ms per count, and its first edge is at 0 ms, so B=1 at 0.3 ms and S=0111. At 8.3 ms B=1001 and S=1111. At 9.3 ms the sum overflows: S=0000 and the white LED (C4) lights, and C4 stays high until 14.3 ms (B=1111, S=0101). At 15.3 ms B wraps to 0 and S=0110.\n\nTRY: set VCLK's freq to 500 Hz. Each count lasts 2 ms, so the sums come at half the speed (S=0111 at 0.3 ms, 1000 at 2.3 ms, 1001 at 4.3 ms) and the 16 ms run stops at 1110, before the overflow."
   },
   {
    "at": [
-    8.0,
+    8,
     5
    ],
    "wrap": 34,
@@ -558,7 +622,7 @@
   },
   {
    "at": [
-    29.0,
+    29,
     22
    ],
    "wrap": 26,
@@ -566,7 +630,7 @@
   },
   {
    "at": [
-    62.0,
+    62,
     11
    ],
    "wrap": 34,
@@ -574,7 +638,7 @@
   },
   {
    "at": [
-    62.0,
+    62,
     22
    ],
    "wrap": 34,
@@ -582,7 +646,7 @@
   },
   {
    "at": [
-    62.0,
+    62,
     34
    ],
    "wrap": 34,
@@ -590,7 +654,7 @@
   },
   {
    "at": [
-    62.0,
+    62,
     46
    ],
    "wrap": 34,
@@ -598,7 +662,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     33
    ],
    "sheet": "Bit 0",
@@ -616,7 +680,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     24
    ],
    "sheet": "Bit 0",
@@ -625,7 +689,7 @@
   },
   {
    "at": [
-    4.0,
+    4,
     33
    ],
    "sheet": "Bit 1",
@@ -643,7 +707,7 @@
   },
   {
    "at": [
-    4.0,
+    4,
     15
    ],
    "sheet": "Bit 1",
@@ -652,7 +716,7 @@
   },
   {
    "at": [
-    4.0,
+    4,
     33
    ],
    "sheet": "Bit 2",
@@ -670,7 +734,7 @@
   },
   {
    "at": [
-    4.0,
+    4,
     15
    ],
    "sheet": "Bit 2",
@@ -679,7 +743,7 @@
   },
   {
    "at": [
-    4.0,
+    4,
     33
    ],
    "sheet": "Bit 3",
@@ -697,7 +761,7 @@
   },
   {
    "at": [
-    4.0,
+    4,
     15
    ],
    "sheet": "Bit 3",
@@ -708,23 +772,31 @@
  "tri-state-bus": [
   {
    "at": [
-    11.0,
-    -8
+    4.7,
+    1.9
    ],
-   "wrap": 60,
-   "text": "WHAT IT DOES: lets two sources, D1 and D2, share one wire, BUS, without fighting. SEL decides which source gets to drive the wire; the other one lets go of it completely. This is how many chips share a data bus in a computer.\n\nHOW IT WORKS: a normal gate output is always either high or low, so two of them tied together would fight when they disagree. A tri-state buffer has a third state: when it is not enabled, its output is high impedance (it is effectively disconnected). B1 and B2 are tri-state buffers. B1 is enabled while SEL is low, and the inverter N flips SEL so that B2 is enabled while SEL is high. Exactly one buffer is on at any moment, so exactly one source drives BUS. RP, a 100 kohm pull-down, would hold the wire at 0 V only if neither buffer were on.\nTake SEL=1 at 0.2 ms, with D1=0 and D2=5 V. N outputs 0 and the enabled buffer is B2, so BUS follows D2 and sits at 4.6 V (the LED current of 8 mA pulls it a little below 5 V). B1 is off, so D1 being low does not matter. At 4.2 ms, SEL has fallen to 0, B1 takes over, and with D1=0 BUS is 0 V even though D2 is still 5 V."
+   "wrap": 36,
+   "text": "WHAT IT DOES: lets two sources, D1 and D2, share one wire, BUS, without fighting: SEL picks which source drives the wire and the other lets go of it completely. This is how many chips share a data bus."
   },
   {
    "at": [
-    32.4,
-    -8
+    15.2,
+    1.9
    ],
-   "wrap": 60,
-   "text": "WATCH: SEL (125 Hz) starts high, so for the first 4 ms BUS is a copy of D2 (1 kHz) and for the next 4 ms it is a copy of D1 (4 kHz). The green LED flickers at the bus rate. At 0.7 ms D2 is low, so BUS is 0 V; at 5.3 ms D1 is high, so BUS is 4.6 V.\n\nTRY: set VS's vhi to 0 V so SEL is always low. B1 stays enabled, and BUS follows D1 for the whole run: 0 V at 0.2 ms, where D1 is low (D2 is 5 V), and 4.6 V at 5.3 ms, where D1 is high."
+   "wrap": 90,
+   "text": "HOW IT WORKS: a normal gate output is always high or low, so two tied together would fight when they disagree. A tri-state buffer has a third state: when it is not enabled its output is high impedance, effectively disconnected. B1 is enabled while SEL is low; the inverter N flips SEL so B2 is enabled while SEL is high. Exactly one buffer is on at any moment, so exactly one source drives BUS (RP, a 100 kohm pull-down, would hold it at 0 V only if neither were). With SEL=1, D1=0 and D2=5 V, B2 is on and BUS follows D2 at 4.6 V (the LED's 8 mA pulls it a little below 5 V). When SEL falls at 4.2 ms, B1 takes over and BUS is 0 V even though D2 is still 5 V."
   },
   {
    "at": [
-    17.0,
+    39.9,
+    1.9
+   ],
+   "wrap": 72,
+   "text": "WATCH: SEL (125 Hz) starts high, so for the first 4 ms BUS copies D2 (1 kHz) and for the next 4 ms it copies D1 (4 kHz); the green LED flickers at the bus rate. At 0.7 ms D2 is low, so BUS is 0 V; at 5.3 ms D1 is high, so BUS is 4.6 V.\n\nTRY: set VS's vhi to 0 V so SEL is always low. B1 stays enabled and BUS follows D1 throughout: 0 V at 0.2 ms (D1 low, D2 5 V) and 4.6 V at 5.3 ms (D1 high)."
+  },
+  {
+   "at": [
+    17,
     9
    ],
    "wrap": 36,
@@ -732,7 +804,7 @@
   },
   {
    "at": [
-    24.0,
+    24,
     35.5
    ],
    "wrap": 56,
@@ -740,7 +812,7 @@
   },
   {
    "at": [
-    44.0,
+    44,
     31
    ],
    "wrap": 30,
@@ -750,23 +822,23 @@
  "comparator-2bit": [
   {
    "at": [
-    11.0,
-    -5
+    26,
+    11.9
    ],
-   "wrap": 60,
+   "wrap": 90,
    "text": "WHAT IT DOES: compares two 2-bit numbers, A (A1A0) and B (B1B0), and lights exactly one LED: green for A greater than B, yellow for A equal to B, red for A less than B.\n\nHOW IT WORKS: it compares the top bits first, because they matter most. The numbers are equal only if both bit pairs match: X1 and X0 are XNOR gates, which output 1 when their inputs are the same, and EQ ANDs them. A is greater if its top bit wins (G1: A1=1 and B1=0, using the inverted B1 from N1) or if the top bits are equal and the low bit wins (G2: X1 high, A0=1 and B0=0, using N0). OG ORs the two. A is less than B when it is neither greater nor equal, so LT is a NOR of GT and EQ.\nTake A=10 (2) and B=11 (3) at 0.75 ms. G1 needs A1=1 and B1=0, but B1=1, so G1=0. X1 sees 1 and 1, so the top bits are equal. G2 needs A0=1, but A0=0, so G2=0 and GT=0. X0 sees 0 and 1, so it is 0 and EQ=0. LT sees two lows and goes high: A<B. Now A=11 and B=10 (at 2.25 ms): G1 is still 0, X1=1, and G2 sees X1=1, A0=1 and not B0=1, so G2=1 and GT=1."
   },
   {
    "at": [
-    32.4,
-    -5
+    50.5,
+    11.9
    ],
-   "wrap": 60,
+   "wrap": 36,
    "text": "WATCH: A1, A0, B1 and B0 run at 500 Hz, 1 kHz, 125 Hz and 250 Hz, so the 16 pairs last 0.5 ms each. At 0.25 ms (A=3, B=3) only EQ is high. At 0.75 ms (A=2, B=3) only LT. At 2.25 ms (A=3, B=2) only GT. At every moment exactly one of the three is high.\n\nTRY: set VB1's vhi and VB0's vhi to 0 V so B is always 0. GT is then high for every A but 0, and EQ is high only when A=00 (at 1.75 ms)."
   },
   {
    "at": [
-    12.0,
+    12,
     44
    ],
    "wrap": 32,
@@ -774,7 +846,7 @@
   },
   {
    "at": [
-    41.0,
+    41,
     41
    ],
    "wrap": 40,
@@ -782,7 +854,7 @@
   },
   {
    "at": [
-    53.0,
+    53,
     35.5
    ],
    "wrap": 20,
@@ -792,23 +864,31 @@
  "bcd-to-7segment-4511": [
   {
    "at": [
-    5.0,
-    -8
+    2.9,
+    -2.6
    ],
-   "wrap": 60,
-   "text": "WHAT IT DOES: shows a counting digit on a 7-segment display. A counter makes a 4-bit binary number, and the CD4511 chip turns that number into the pattern of segments that draws the digit. Counts 10 to 15 have no digit, so the display is blanked.\n\nHOW IT WORKS: a 7-segment display is seven separate LEDs, a to g, arranged in an 8 shape; the digit is made by lighting the right ones. UC counts up at 1 kHz and its outputs Q3 Q2 Q1 Q0 are the BCD (binary-coded decimal) input of the 4511. Inside the 4511 a lookup of logic gates drives the seven outputs a to g high for the segments of that digit. Each output goes through a 330 ohm resistor to its segment, and the display's common cathode is grounded, so a high output lights its segment.\nTake count 5 (Q3Q2Q1Q0=0101, at 4.3 ms). The 4511 makes a, f, g, c and d high and b and e stay low, which draws a 5, and each lit segment passes about 4 mA. At count 8 (1000, at 7.3 ms) all seven segments are high. At count 10 (1010, at 9.3 ms) the code is not a decimal digit, so every output stays low."
+   "wrap": 36,
+   "text": "WHAT IT DOES: shows a counting digit on a 7-segment display. A counter makes a 4-bit binary number, and the CD4511 chip turns that number into the pattern of segments that draws the digit. Counts 10 to 15 have no digit, so the display is blanked."
   },
   {
    "at": [
-    26.4,
-    -8
+    13.9,
+    -2.6
+   ],
+   "wrap": 90,
+   "text": "HOW IT WORKS: a 7-segment display is seven separate LEDs, a to g, arranged in an 8 shape; the digit is made by lighting the right ones. UC counts up at 1 kHz and its outputs Q3 Q2 Q1 Q0 are the BCD (binary-coded decimal) input of the 4511. Inside the 4511 a lookup of logic gates drives the seven outputs a to g high for the segments of that digit. Each output goes through a 330 ohm resistor to its segment, and the display's common cathode is grounded, so a high output lights its segment.\nTake count 5 (Q3Q2Q1Q0=0101, at 4.3 ms). The 4511 makes a, f, g, c and d high and b and e stay low, which draws a 5, and each lit segment passes about 4 mA. At count 8 (1000, at 7.3 ms) all seven segments are high. At count 10 (1010, at 9.3 ms) the code is not a decimal digit, so every output stays low."
+  },
+  {
+   "at": [
+    38.8,
+    -2.6
    ],
    "wrap": 60,
    "text": "WATCH: the counter's first clock edge is at 0, so the display starts at 1 (0.3 ms: b and c lit), then 2, 3, ... 8 at 7.3 ms and 9 at 8.3 ms. From 9.3 ms to 14.3 ms (counts 10 to 15) all segment currents are zero and the display is dark. At 15.3 ms the count wraps to 0 and the display shows 0 (all but g).\n\nTRY: change Ra to 1000 ohm. Segment a gets only 2 mA instead of 4 mA, so it is dimmer than the others (digit 8 at 7.3 ms)."
   },
   {
    "at": [
-    5.0,
+    5,
     28
    ],
    "wrap": 40,
@@ -816,7 +896,7 @@
   },
   {
    "at": [
-    29.0,
+    29,
     29
    ],
    "wrap": 34,
@@ -826,23 +906,23 @@
  "adder-subtractor-4bit": [
   {
    "at": [
-    8.0,
-    37
+    1.5,
+    36.4
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: one adder that can also subtract. A is fixed at 0101 (5) and B counts up. While the control input M is low the output S is A+B, and while M is high it is A-B. C4 is the carry out. Subtraction results come out as a negative number in two's complement, the usual way of writing negatives in binary.\n\nHOW IT WORKS: subtracting B is the same as adding the opposite of B, and the opposite of B in two's complement is every bit of B flipped, plus 1. So the circuit is a plain 4-bit adder with two additions. In front of each B input, an XOR gate flips the bit when M is high (XOR with 1 inverts, XOR with 0 passes it unchanged). And M also goes into the carry input of Bit 0, which supplies the +1. In each Bit box one XOR flips B, and a full adder adds the result to A and the carry from the lower bit.\nTake M=1 and B=1001 (9) at 8.3 ms. The XORs flip B to 0110 and the carry in is 1, so the adder computes 0101+0110+1=1100, which is -4 in two's complement: S=1100. The carry out C4 is 0, which here means the result is negative. At 28.3 ms M is 0 and B=1101 (13): B passes unchanged, the carry in is 0, and 0101+1101=10010, so S=0010 and C4=1.\n\nWATCH: M (31.25 Hz) starts high, so the first 16 ms subtract: at 0.3 ms (B=1) S=0100 (5-1=4); at 4.3 ms (B=5) S=0000; at 8.3 ms (B=9) S=1100 with C4 off. From 16 ms M is low and S=5+B: 0110 at 16.3 ms (B=1), 1010 at 20.3 ms (B=5), 1110 at 24.3 ms (B=9). UC counts B at 1 kHz."
+   "wrap": 66,
+   "text": "WHAT IT DOES: one adder that can also subtract. A is fixed at 0101 (5) and B counts up. While the control input M is low the output S is A+B, and while M is high it is A-B. C4 is the carry out. Subtraction results come out as a negative number in two's complement, the usual way of writing negatives in binary.\n\nHOW IT WORKS: subtracting B is the same as adding the opposite of B, and the opposite of B in two's complement is every bit of B flipped, plus 1. So the circuit is a plain 4-bit adder with two additions. In front of each B input, an XOR gate flips the bit when M is high (XOR with 1 inverts, XOR with 0 passes it unchanged). And M also goes into the carry input of Bit 0, which supplies the +1. In each Bit box one XOR flips B, and a full adder adds the result to A and the carry from the lower bit.\nTake M=1 and B=1001 (9) at 8.3 ms. The XORs flip B to 0110 and the carry in is 1, so the adder computes 0101+0110+1=1100, which is -4 in two's complement: S=1100. The carry out C4 is 0, which here means the result is negative. At 28.3 ms M is 0 and B=1101 (13): B passes unchanged, the carry in is 0, and 0101+1101=10010, so S=0010 and C4=1."
   },
   {
    "at": [
-    8.0,
-    52.3
+    20,
+    36.4
    ],
-   "wrap": 88,
-   "text": "TRY: set VM's vhi to 0 V so M is always low. The circuit only adds: at 4.3 ms (B=5) S=1010, where before it was 0000."
+   "wrap": 36,
+   "text": "WATCH: M (31.25 Hz) starts high, so the first 16 ms subtract: at 0.3 ms (B=1) S=0100 (5-1=4); at 4.3 ms (B=5) S=0000; at 8.3 ms (B=9) S=1100 with C4 off. From 16 ms M is low and S=5+B: 0110 at 16.3 ms (B=1), 1010 at 20.3 ms (B=5), 1110 at 24.3 ms (B=9). UC counts B at 1 kHz.\n\nTRY: set VM's vhi to 0 V so M is always low. The circuit only adds: at 4.3 ms (B=5) S=1010, where before it was 0000."
   },
   {
    "at": [
-    8.0,
+    8,
     5
    ],
    "wrap": 36,
@@ -850,15 +930,15 @@
   },
   {
    "at": [
-    29.0,
+    29,
     29.5
    ],
    "wrap": 20,
-   "text": "DC (white) shows C4."
+   "text": "DC (white) lights when C4, the carry out of the top bit, is high."
   },
   {
    "at": [
-    60.0,
+    60,
     11
    ],
    "wrap": 34,
@@ -866,7 +946,7 @@
   },
   {
    "at": [
-    60.0,
+    60,
     23
    ],
    "wrap": 34,
@@ -874,7 +954,7 @@
   },
   {
    "at": [
-    60.0,
+    60,
     35
    ],
    "wrap": 34,
@@ -882,7 +962,7 @@
   },
   {
    "at": [
-    60.0,
+    60,
     47
    ],
    "wrap": 34,
@@ -890,7 +970,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     24
    ],
    "sheet": "Bit 0",
@@ -899,7 +979,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     33.5
    ],
    "sheet": "Bit 0",
@@ -917,7 +997,7 @@
   },
   {
    "at": [
-    10.0,
+    10,
     24
    ],
    "sheet": "Bit 1",
@@ -926,7 +1006,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     33.5
    ],
    "sheet": "Bit 1",
@@ -944,7 +1024,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     24
    ],
    "sheet": "Bit 2",
@@ -953,7 +1033,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     33.5
    ],
    "sheet": "Bit 2",
@@ -971,7 +1051,7 @@
   },
   {
    "at": [
-    10.0,
+    10,
     24
    ],
    "sheet": "Bit 3",
@@ -980,7 +1060,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     33.5
    ],
    "sheet": "Bit 3",
@@ -1000,7 +1080,7 @@
  "alu-slice-1bit": [
   {
    "at": [
-    14.0,
+    14,
     33
    ],
    "wrap": 72,
@@ -1008,7 +1088,7 @@
   },
   {
    "at": [
-    38.0,
+    38,
     33
    ],
    "wrap": 60,
@@ -1016,7 +1096,7 @@
   },
   {
    "at": [
-    40.0,
+    40,
     8
    ],
    "wrap": 46,
@@ -1024,7 +1104,7 @@
   },
   {
    "at": [
-    40.0,
+    40,
     22
    ],
    "wrap": 46,
@@ -1032,7 +1112,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     14
    ],
    "sheet": "Logic and adder",
@@ -1041,7 +1121,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     23.5
    ],
    "sheet": "Logic and adder",
@@ -1050,16 +1130,16 @@
   },
   {
    "at": [
-    30.0,
-    25.5
+    30,
+    25
    ],
    "sheet": "Logic and adder",
    "wrap": 24,
-   "text": "RDC and DC (red) show COUT."
+   "text": "RDC limits the current through the red LED DC, which lights when COUT, the carry out of the adder, is high."
   },
   {
    "at": [
-    3.0,
+    3,
     33
    ],
    "sheet": "Logic and adder",
@@ -1077,7 +1157,7 @@
   },
   {
    "at": [
-    8.0,
+    8,
     35
    ],
    "sheet": "Selector",
@@ -1095,7 +1175,7 @@
   },
   {
    "at": [
-    56.0,
+    56,
     18
    ],
    "sheet": "Selector",
@@ -1104,16 +1184,16 @@
   },
   {
    "at": [
-    51.0,
+    51,
     30.5
    ],
    "sheet": "Selector",
    "wrap": 30,
-   "text": "RDF and DF (green) show F."
+   "text": "RDF limits the current through the green LED DF, which lights when the selected result F is high."
   },
   {
    "at": [
-    8.0,
+    8,
     21
    ],
    "sheet": "Selector",
@@ -1124,7 +1204,7 @@
  "comparator-4bit": [
   {
    "at": [
-    8.0,
+    8,
     27.5
    ],
    "wrap": 70,
@@ -1132,7 +1212,7 @@
   },
   {
    "at": [
-    54.0,
+    54,
     27.5
    ],
    "wrap": 58,
@@ -1140,7 +1220,7 @@
   },
   {
    "at": [
-    47.0,
+    47,
     23
    ],
    "wrap": 30,
@@ -1148,7 +1228,7 @@
   },
   {
    "at": [
-    33.0,
+    33,
     6
    ],
    "wrap": 54,
@@ -1156,7 +1236,7 @@
   },
   {
    "at": [
-    56.0,
+    56,
     6
    ],
    "wrap": 54,
@@ -1164,7 +1244,7 @@
   },
   {
    "at": [
-    8.0,
+    8,
     6
    ],
    "wrap": 36,
@@ -1172,7 +1252,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     13.5
    ],
    "sheet": "Bits 0 and 1",
@@ -1181,7 +1261,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     25.5
    ],
    "sheet": "Bits 0 and 1",
@@ -1190,7 +1270,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     30.5
    ],
    "sheet": "Bits 0 and 1",
@@ -1208,7 +1288,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     13.5
    ],
    "sheet": "Bits 2 and 3",
@@ -1217,7 +1297,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     25.5
    ],
    "sheet": "Bits 2 and 3",
@@ -1226,7 +1306,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     30.5
    ],
    "sheet": "Bits 2 and 3",
@@ -1243,26 +1323,17 @@
    "text": "HOW IT WORKS: the same XNOR and AND-with-inverted-B pairs as in the other box, with B2 tied to ground and B3 tied to VCC.\nAt 11.3 ms A=1100. For bit 3, A3=1 and B3=1 are equal, so E3=1, and W3=0 because B3 is not 0. For bit 2, A2=1 and B2=0 differ, so E2=0 and GG2 sees A2=1 and NB2=1: W2=1. E3=1 and W2=1 together are what makes A greater than B in the Decision box."
   },
   {
-   "at": [
-    26.0,
-    6.5
-   ],
    "sheet": "Decision",
+   "at": [
+    40.5,
+    8.4
+   ],
    "wrap": 60,
-   "text": "WHAT IT DOES: turns the eight E and W signals into three answers: GT (A is greater than B), EQ (equal) and LT (less), and lights the matching LED through a 330 ohm resistor."
+   "text": "WHAT IT DOES: turns the eight E and W signals into three answers: GT (A is greater than B), EQ (equal) and LT (less), and lights the matching LED through a 330 ohm resistor.\n\nHOW IT WORKS: the comparison is decided at the highest bit pair that differs. T2, T1 and T0 are the cases where A wins at bit 2, bit 1 or bit 0 while every bit above is equal: T2=E3 and W2, T1=E3 and E2 and W1, T0=E3 and E2 and E1 and W0. W3 alone is the case where A wins at the top bit. OG ORs these four into GT. EQ is an AND of all four E signals. LT is a NOR, high only when neither GT nor EQ is.\nAt 11.3 ms (A=1100, B=1001): E3=1 and W2=1, so T2 goes high, OG goes high and GT=1: D1 (green) lights. EQ sees E2=0 and stays low, LT sees GT high and stays low. At 8.3 ms (A=B=1001) all four E are high, so EQ=1 and D2 (yellow) lights.\n\nWATCH: GT is 4.6 V from 9.3 ms to 14.3 ms, EQ 4.6 V only at 8.3 ms, LT 4.6 V from 0.3 ms to 7.3 ms and again at 15.3 ms."
   },
   {
    "at": [
-    47.4,
-    6.5
-   ],
-   "sheet": "Decision",
-   "wrap": 60,
-   "text": "HOW IT WORKS: the comparison is decided at the highest bit pair that differs. T2, T1 and T0 are the cases where A wins at bit 2, bit 1 or bit 0 while every bit above is equal: T2=E3 and W2, T1=E3 and E2 and W1, T0=E3 and E2 and E1 and W0. W3 alone is the case where A wins at the top bit. OG ORs these four into GT. EQ is an AND of all four E signals. LT is a NOR, high only when neither GT nor EQ is.\nAt 11.3 ms (A=1100, B=1001): E3=1 and W2=1, so T2 goes high, OG goes high and GT=1: D1 (green) lights. EQ sees E2=0 and stays low, LT sees GT high and stays low. At 8.3 ms (A=B=1001) all four E are high, so EQ=1 and D2 (yellow) lights.\n\nWATCH: GT is 4.6 V from 9.3 ms to 14.3 ms, EQ 4.6 V only at 8.3 ms, LT 4.6 V from 0.3 ms to 7.3 ms and again at 15.3 ms."
-  },
-  {
-   "at": [
-    26.0,
+    26,
     16
    ],
    "sheet": "Decision",
@@ -1271,7 +1342,7 @@
   },
   {
    "at": [
-    13.0,
+    13,
     46.5
    ],
    "sheet": "Decision",
@@ -1280,7 +1351,7 @@
   },
   {
    "at": [
-    34.0,
+    34,
     37
    ],
    "sheet": "Decision",
@@ -1289,7 +1360,7 @@
   },
   {
    "at": [
-    46.0,
+    46,
     27.5
    ],
    "sheet": "Decision",
@@ -1300,23 +1371,15 @@
  "decoder-3to8-74hc138": [
   {
    "at": [
-    56.0,
-    9
+    55.4,
+    11
    ],
-   "wrap": 62,
-   "text": "WHAT IT DOES: a 3-to-8 decoder takes a 3-bit number on A, B and C (0 to 7) and activates exactly one of its eight outputs Y0 to Y7, the one with that number. It is used to pick one chip out of eight from an address.\n\nHOW IT WORKS: the 74HC138's outputs are active low: the selected output goes to 0 V and the other seven stay at 5 V. Inside, each output is a NAND of the three inputs (some inverted) and the enable inputs, so it goes low for exactly one input combination. G1 is tied high and nG2A, nG2B are tied low, so the chip is always enabled. Each LED sits between 5 V and an output through a 330 ohm resistor, so it lights when its output pulls down, and stays dark when the output is high, because then there is no voltage across it.\nWith A=1, B=1, C=1 (code 7 at 0.25 ms), Y7 goes low (0.3 V, sinking about 8 mA from D7) and Y0 to Y6 stay at 5 V. One step later (A=0, B=1, C=1, code 6) Y6 is the low one and D6 lights instead."
+   "wrap": 80,
+   "text": "WHAT IT DOES: a 3-to-8 decoder takes a 3-bit number on A, B and C (0 to 7) and activates exactly one of its eight outputs Y0 to Y7, the one with that number. It is used to pick one chip out of eight from an address.\n\nHOW IT WORKS: the 74HC138's outputs are active low: the selected output goes to 0 V and the other seven stay at 5 V. Inside, each output is a NAND of the three inputs (some inverted) and the enable inputs, so it goes low for exactly one input combination. G1 is tied high and nG2A, nG2B are tied low, so the chip is always enabled. Each LED sits between 5 V and an output through a 330 ohm resistor, so it lights when its output pulls down, and stays dark when the output is high, because then there is no voltage across it.\nWith A=1, B=1, C=1 (code 7 at 0.25 ms), Y7 goes low (0.3 V, sinking about 8 mA from D7) and Y0 to Y6 stay at 5 V. One step later (A=0, B=1, C=1, code 6) Y6 is the low one and D6 lights instead.\n\nWATCH: A (1 kHz), B (500 Hz) and C (250 Hz) all start high, so the code counts down 7, 6, ... 0, one step each 0.5 ms, and the lit LED walks from D7 down to D0 in 4 ms. At 0.25 ms Y7 is 0.3 V and the rest are 5 V; at 0.75 ms Y6 is 0.3 V and the rest 5 V.\n\nTRY: set VC's vhi to 0 V so C is always 0. Only codes 3 to 0 occur, so only Y3 to Y0 ever go low, and D7 to D4 never light."
   },
   {
    "at": [
-    56.0,
-    22.86
-   ],
-   "wrap": 62,
-   "text": "WATCH: A (1 kHz), B (500 Hz) and C (250 Hz) all start high, so the code counts down 7, 6, ... 0, one step each 0.5 ms, and the lit LED walks from D7 down to D0 in 4 ms. At 0.25 ms Y7 is 0.3 V and the rest are 5 V; at 0.75 ms Y6 is 0.3 V and the rest 5 V.\n\nTRY: set VC's vhi to 0 V so C is always 0. Only codes 3 to 0 occur, so only Y3 to Y0 ever go low, and D7 to D4 never light."
-  },
-  {
-   "at": [
-    28.0,
+    28,
     45
    ],
    "wrap": 44,
