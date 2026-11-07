@@ -73,13 +73,14 @@ export default function (def0) {
   });
 
   def({ slug: 'water-level-alarm-darlington', category: cat, name: 'Water level alarm with a Darlington transistor',
-    description: 'Two exposed contacts in a tank are bridged by the water, which conducts a little current (here a 20 kΩ path) into the base of a Darlington pair; the pair switches the buzzer on. The Darlington’s very high gain lets even water with a high resistance sound the alarm. The water rises at 5 ms and drops again at 20 ms.',
+    description: 'Two exposed contacts in a tank are bridged by the water, which conducts a little current (here a 20 kΩ path) into the base of a Darlington pair (Q1A drives the base of Q1B, two real transistors: the npn "darlington" variant is only a symbol); the pair switches the buzzer on. The combined gain (β1 × β2) lets even water with a high resistance sound the alarm. The water rises at 5 ms and drops again at 20 ms.',
     sim: sim(30e-3, 3e-3, 1e-5, 5) }, L => {
     L.vdc('V5', 3, 4, 5, 'V5');
     L.vpl('VW', 9, 4, 'WET', [[0, 0], [5e-3, 0], [5.001e-3, 5], [20e-3, 5], [20.001e-3, 0], [30e-3, 0]]);
     L.sym('S1', 'vswitch', [24, 14], 'r', { von: 2.5, voff: 2.5, ron: 20000, roff: 1e10 }, undefined, ['V5', 'BASEIN', 'WET', 'GND']);
     L.two('RB', 'res', [34, 14], 'r', 6, { r: 1000 }, undefined, ['BASEIN', 'B']);
-    L.sym('Q1', 'npn', [48, 20], 'r', {}, 'darlington', ['BZN', 'B', 'GND']);
+    L.sym('Q1A', 'npn', [46, 18], 'r', {}, undefined, ['BZN', 'B', 'M']);
+    L.sym('Q1B', 'npn', [54, 24], 'r', {}, undefined, ['BZN', 'M', 'GND']); // the Darlington pair: Q1A drives Q1B, bases in cascade
     L.two('BZ1', 'buzzer', [52, 8], 'd', 6, {}, undefined, ['V5', 'BZN']);
     L.two('D1', 'diode', [58, 8], 'd', 6, {}, 'rectifier', ['BZN', 'V5']);
     probes(L, 'WET', 'BZN');
