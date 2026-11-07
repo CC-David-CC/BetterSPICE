@@ -70,7 +70,7 @@
   {
    "at": [
     19.5,
-    19.4
+    19.9
    ],
    "wrap": 24,
    "text": "T1: 20 turns primary (35 uH), 10 turns secondary. A flyback transformer is really a coupled inductor: it stores energy while M1 is on and gives it up when M1 is off."
@@ -78,7 +78,7 @@
   {
    "at": [
     35,
-    11.6
+    11.1
    ],
    "wrap": 38,
    "text": "When M1 opens, the leakage (the field that misses the secondary) has no path. D2, R2 (2.2k) and C2 (10 nF) send it to the input rail and clip the spike."
@@ -113,7 +113,7 @@
   {
    "at": [
     6,
-    30.2
+    31.7
    ],
    "wrap": 58,
    "text": "WHAT IT DOES: one flyback transformer makes three separate supplies at once, +12.2 V, -12.3 V and +4.8 V, from a single 24 V input, with one switch and one core.\n\nHOW IT WORKS: M1 is on for 4 us of every 10 us, so the 24-turn primary builds up current (to 3.4 A) and stores energy in the core as magnetic field; all the secondary diodes are blocked. When M1 opens, the field collapses and induces the same voltage on every turn of every winding, about 1 V per turn (24 V / 24 turns). Each secondary delivers in proportion to its turns: 12 turns give 12 V, 5 turns give 5 V. Where the dot is (the end of a winding that goes up and down with the primary's dot) decides the polarity: the +12 V and +5 V windings have their diodes on the end that goes positive; the -12 V winding is connected the other way round, with its diode on the dot and the other end on ground, so its output node goes below ground. The energy of one cycle is shared out between the three outputs according to their loads."
@@ -168,8 +168,8 @@
   },
   {
    "at": [
-    37,
-    33
+    30.5,
+    37.5
    ],
    "wrap": 34,
    "text": "+5 V: 5 turns, D3, C3 (100 uF) and R3 (5 ohm): 0.95 A. With no feedback, uneven loads move the three rails against each other.",
@@ -230,24 +230,32 @@
  "forward-tapped-secondary-output-select": [
   {
    "at": [
-    8,
-    40.5
+    54.8,
+    7
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: a forward converter whose output voltage is picked with a jumper: 12.0 V, 9.2 V or 5.4 V from the same 48 V supply and the same 40 % duty, depending on which tap of the secondary winding reaches the rectifier.\n\nHOW IT WORKS: while M1 is on (4 us of every 10 us), the primary has 20 turns across 48 V, so every turn of the core carries 48 V / 20 = 2.4 V. The secondary is one winding of 3 + 4 + 6 turns with its ground end at the bottom; the jumper that is closed (J12, J9 or J5) joins the tap 13, 10 or 6 turns above ground to D1, so D1 passes a pulse of 31 V, 24 V or 14 V to L1. L1 and C1 average the pulses over the 40 % duty: 0.4 x 2.4 V = 0.96 V per turn, so 13 turns give 12.5 V, 10 turns 9.6 V and 6 turns 5.8 V, less about 0.5 V of diode and winding drops. When M1 opens, D3 and the reset winding return the transformer's magnetising current to the supply, and D2 keeps L1's current flowing."
+   "wrap": 36,
+   "text": "WHAT IT DOES: a forward converter whose output voltage is picked with a jumper: 12.0 V, 9.2 V or 5.4 V from the same 48 V supply and the same 40 % duty, depending on which tap of the secondary winding reaches the rectifier."
   },
   {
    "at": [
-    42,
-    16.6
+    54.8,
+    13
    ],
-   "wrap": 24,
+   "wrap": 36,
+   "text": "HOW IT WORKS: while M1 is on (4 us of every 10 us), the primary has 20 turns across 48 V, so every turn of the core carries 48 V / 20 = 2.4 V. The secondary is one winding of 3 + 4 + 6 turns with its ground end at the bottom; the jumper that is closed (J12, J9 or J5) joins the tap 13, 10 or 6 turns above ground to D1, so D1 passes a pulse of 31 V, 24 V or 14 V to L1. L1 and C1 average the pulses over the 40 % duty: 0.4 x 2.4 V = 0.96 V per turn, so 13 turns give 12.5 V, 10 turns 9.6 V and 6 turns 5.8 V, less about 0.5 V of diode and winding drops. When M1 opens, D3 and the reset winding return the transformer's magnetising current to the supply, and D2 keeps L1's current flowing."
+  },
+  {
+   "at": [
+    54.8,
+    28.4
+   ],
+   "wrap": 36,
    "text": "WATCH: with J12 closed V x is a pulse train up to 31 V (with spikes) and V out settles at 12.0 V after about 1 ms; I L1 runs 1.4 A to 3.0 A. V drain is 0 V on, 96 V off.\n\nTRY: open J12 (set it to 1e9) and close J9 (set it to 1e-3). V out settles at 9.2 V. With J5 instead, 5.4 V."
   },
   {
    "at": [
     16.6,
-    29.4
+    35.9
    ],
    "wrap": 24,
    "text": "Primary and reset winding: 20 turns each. M1 is on 40 % of the time."
@@ -281,18 +289,18 @@
  "full-bridge-center-tapped-secondary": [
   {
    "at": [
-    6,
-    44.2
+    59.4,
+    6.4
    ],
-   "wrap": 88,
+   "wrap": 36,
    "text": "WHAT IT DOES: a full-bridge converter: 48 V in, 15.6 V out, through a transformer driven in both directions by four switches.\n\nHOW IT WORKS: M1 and M4 are on for 4 us: bridge A is at 48 V, bridge B at 0 V, so +48 V is across the 24-turn primary (C2 blocks DC). Each secondary half has 10 turns, so it shows 20 V and D1 puts 20 V on L1. After a 1 us pause, M2 and M3 are on for 4 us: the primary sees -48 V, the other half is positive, D2 conducts and L1 gets another 20 V pulse. L1 sees 20 V for 8 us of every 10: Vout = 20 V x 0.8 = 16 V ideal, 15.6 V measured."
   },
   {
    "at": [
-    10.5,
-    24.3
+    59.4,
+    20.4
    ],
-   "wrap": 52,
+   "wrap": 36,
    "text": "WATCH: V bridge A and V bridge B are square waves in opposite phase with a 1 us gap. I primary swings -1.4 A to +1.4 A and I L1 runs 1.8 A to 2.1 A. V out overshoots to 17.9 V at 0.5 ms, then settles at 15.6 V.\n\nTRY: set the width of VG1 to VG4 to 4.4 us: V out rises to 17.3 V (ideal 17.6 V)."
   },
   {
@@ -391,18 +399,18 @@
  "push-pull-center-tapped-transformer": [
   {
    "at": [
-    8,
-    40.4
+    59.7,
+    6.5
    ],
-   "wrap": 90,
-   "text": "WHAT IT DOES: a push-pull converter, 24 V to 38.6 V: two switches take turns pulling the ends of a centre-tapped primary to ground, so the transformer core is driven in both directions from a single supply.\n\nHOW IT WORKS: the primary centre is tied to 24 V (10 + 10 turns). While M1 is on, drain A is at 0 V and 24 V is across its half; the other half is on the same core, so drain B is pushed up to 48 V (2 x 24 V), which is why each drain must stand twice the supply. The secondary is 20 + 20 turns with its centre on ground, so each half shows 48 V: D1 conducts and puts 48 V on L1. After a 1 us gap, M2 does the same with the other half, and D2 gives L1 another pulse. L1 sees 48 V for 8 us of every 10: Vout = 48 V x 0.8 = 38.4 V ideal, 38.6 V measured."
+   "wrap": 42,
+   "text": "WHAT IT DOES: a push-pull converter, 24 V to 38.6 V: two switches take turns pulling the ends of a centre-tapped primary to ground, so a single supply drives the core in both directions.\n\nHOW IT WORKS: the primary centre is tied to 24 V (10 + 10 turns). While M1 is on, drain A is at 0 V and 24 V is across its half; the other half shares the core, so drain B is pushed up to 48 V (2 x 24 V), which is why each drain must stand twice the supply. The secondary is 20 + 20 turns with its centre on ground, so each half shows 48 V: D1 conducts and puts 48 V on L1. After a 1 us gap, M2 does the same with the other half and D2 gives L1 another pulse. L1 sees 48 V for 8 us of every 10: Vout = 48 V x 0.8 = 38.4 V ideal, 38.6 V measured."
   },
   {
    "at": [
-    43,
-    40.4
+    59.7,
+    21.9
    ],
-   "wrap": 56,
+   "wrap": 36,
    "text": "WATCH: V drain A and V drain B alternate between 0 V and 48 V, with spikes to 58 V from leakage, and both sit at 24 V in the 1 us gaps. V out is 38.6 V (42 V at 0.5 ms, then it comes down) and I L1 runs from 0.81 A to 1.19 A.\n\nTRY: set VGA and VGB width to 2.5 us (25 %). V out falls to 24.7 V (ideal 48 V x 0.5 = 24 V)."
   },
   {
@@ -450,18 +458,26 @@
  "push-pull-tapped-secondary-two-outputs": [
   {
    "at": [
-    6,
-    36.5
+    57.6,
+    3.1
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: a push-pull converter with one secondary winding that gives two outputs at once, 18.8 V and 9.2 V, from the same 24 V supply: the ends of the winding make the high output, the taps in the middle make the low one.\n\nHOW IT WORKS: M1 and M2 take turns pulling the ends of the 10 + 10 turn primary to ground, 4 us each, so the core is driven both ways. The secondary is four 5-turn sections with the centre on ground. While a switch conducts, every turn carries 24 V / 10 = 2.4 V, so the winding ends, 10 turns from the centre, show 24 V, and the taps, 5 turns from the centre, show 12 V. D1 and D2 pass the ends to L1, C1 and the 15 ohm load, and D3 and D4 pass the taps to L2, C4 and the 9 ohm load. Each output averages its pulses over 0.8 of the time: 24 V x 0.8 = 19.2 V and 12 V x 0.8 = 9.6 V ideal, 18.8 V and 9.2 V measured."
+   "wrap": 36,
+   "text": "WHAT IT DOES: a push-pull converter with one secondary winding that gives two outputs at once, 18.8 V and 9.2 V, from the same 24 V supply: the ends of the winding make the high output, the taps in the middle make the low one."
   },
   {
    "at": [
-    39,
-    36.5
+    57.6,
+    9.1
    ],
-   "wrap": 56,
+   "wrap": 36,
+   "text": "HOW IT WORKS: M1 and M2 take turns pulling the ends of the 10 + 10 turn primary to ground, 4 us each, so the core is driven both ways. The secondary is four 5-turn sections with the centre on ground. While a switch conducts, every turn carries 24 V / 10 = 2.4 V, so the winding ends, 10 turns from the centre, show 24 V, and the taps, 5 turns from the centre, show 12 V. D1 and D2 pass the ends to L1, C1 and the 15 ohm load, and D3 and D4 pass the taps to L2, C4 and the 9 ohm load. Each output averages its pulses over 0.8 of the time: 24 V x 0.8 = 19.2 V and 12 V x 0.8 = 9.6 V ideal, 18.8 V and 9.2 V measured."
+  },
+  {
+   "at": [
+    57.6,
+    23.1
+   ],
+   "wrap": 36,
    "text": "WATCH: V drain A swings 0 V to 48 V (spikes to 53 V). The two rectified nodes are pulse trains: 35 V and 24 V high. V out 18 V is 18.8 V and V out 9 V is 9.2 V after about 1 ms, with I L1 at 1.26 A and I L2 at 1.03 A.\n\nTRY: set RL2 to 4.5 ohm (twice the load on the 9 V output). V out 9 V drops only to 9.1 V and V out 18 V to 18.8 V: both outputs follow the same volts per turn."
   },
   {
