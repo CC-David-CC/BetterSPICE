@@ -28,7 +28,7 @@ export default function (def) {
   const cat = 'Digital control';
 
   def({ slug: 'digital-pi-buck', category: cat, name: 'Digital PI voltage loop for a buck converter',
-    description: 'U1 samples VOUT through the 30 k / 10 k divider at 20 kHz, runs a PI controller in code and sets the duty of a 100 kHz PWM. E1 is an isolated gate driver (×3). Watch VOUT settle at 5 V; change RL and see the integrator retune the duty.',
+    description: 'U1 samples VOUT through the 30 k / 10.1 k divider (the 10.1 k in parallel with the 1 MΩ ADC input is exactly 10 k) at 20 kHz, runs a PI controller in code and sets the duty of a 100 kHz PWM. E1 is an isolated gate driver (×3). Watch VOUT settle: the 20 kHz samples fall in the valley of its 64 mV ripple, so the valley is held at 5.00 V and the mean is 5.03 V (5.07 V with a plain 10 k divider leg, which the ADC input loads); change RL and see the integrator retune the duty.',
     sim: { dt: 5e-8, speed: 2e-4, vRange: 12, simulate: { stop: 0.02, maxStep: 5e-8 } } }, c => {
     vert(c, 'V1', 'vdc', 2, 4, 16, { v: 12 });
     c.wire([2, 4], [12, 4]);
@@ -39,14 +39,14 @@ export default function (def) {
     c.wire([28, 4], [36, 4]);
     vert(c, 'C1', 'cap', 28, 4, 16, { c: 100e-6, esr: 0.1 });
     c.add('RA', 'res', [[32, 4], [32, 10]], { r: 30000 });
-    c.add('RB', 'res', [[32, 10], [32, 16]], { r: 10000 });
+    c.add('RB', 'res', [[32, 10], [32, 16]], { r: 10100 });
     c.label('FB', [32, 10]);
     vert(c, 'RL', 'res', 36, 4, 16, { r: 5 });
     c.wire([2, 16], [36, 16]);
     c.gnd([8, 16]);
     controller(c, 'U1', [14, 20], ['FB'], ['PWM'], { fs: 20000, bits: 12, vref: 3.3, vhi: 3.3, code: [
       '// Digital PI voltage loop: 12 V -> 5 V buck.',
-      '// ain[0] = VOUT / 4 (divider RA 30 k, RB 10 k). out0 = PWM to the isolated gate driver E1.',
+      '// ain[0] = VOUT / 4 (divider RA 30 k, RB 10.1 k: in parallel with the 1 M ADC input it is 10 k). out0 = PWM to the isolated gate driver E1.',
       'fn init(s) {',
       '    s.target = 5.0;           // output set point, volts',
       '    s.kp = 0.005;             // proportional gain, duty per volt of error',
@@ -108,7 +108,7 @@ export default function (def) {
   });
 
   def({ slug: 'mppt-boost', category: cat, name: 'Perturb-and-observe MPPT boost into a 24 V battery',
-    description: 'The "solar panel" is 20 V behind 10 Ω, so it delivers most power (10 W) at 10 V. U1 measures panel voltage and current, nudges the boost duty every millisecond and reverses when the power drops. Watch V panel walk from 17 V down to about 10 V and the power settle near 10 W.',
+    description: 'The "solar panel" is 20 V behind 10 Ω, so it delivers most power (10 W) at 10 V. U1 measures panel voltage and current, nudges the boost duty every millisecond (the 10.1 k divider leg is 10 k with the 1 MΩ ADC input) and reverses when the power drops. Watch V panel walk from 15 V down to about 10 V and the power settle near 10 W.',
     sim: { dt: 5e-8, speed: 2e-3, vRange: 26, simulate: { stop: 0.1, maxStep: 1e-7 } } }, c => {
     vert(c, 'VPV', 'vdc', 2, 2, 10, { v: 20 });
     horz(c, 'RPV', 'res', 2, 2, 8, { r: 10 });
@@ -132,7 +132,7 @@ export default function (def) {
     c.gnd([20, 14]);
     // sense: divider for voltage, vcvs as a current-sense amplifier: 20 × (0 − V(PVN)) = 20 × I·RS
     c.add('RA', 'res', [[36, 2], [36, 6]], { r: 90000 });
-    c.add('RB', 'res', [[36, 6], [36, 10]], { r: 10000 });
+    c.add('RB', 'res', [[36, 6], [36, 10]], { r: 10100 });
     c.wire([36, 2], [34, 2]); c.label('PV', [34, 2]);
     c.wire([36, 10], [36, 12]); c.gnd([36, 12]);
     c.wire([36, 6], [38, 6]); c.label('VSENSE', [38, 6]);
@@ -144,7 +144,7 @@ export default function (def) {
     c.label('PV', [10, 2]);
     controller(c, 'U1', [47, 3], ['VSENSE', 'ISENSE'], ['PWM'], { fs: 10000, bits: 12, vref: 3.3, vhi: 5, code: [
       '// Perturb-and-observe maximum power point tracking.',
-      '// ain[0] = V_PV / 10 (RA 90 k, RB 10 k); ain[1] = 20 * I_PV * 0.05 ohm (E1 sense amplifier).',
+      '// ain[0] = V_PV / 10 (RA 90 k, RB 10.1 k: in parallel with the 1 M ADC input it is 10 k); ain[1] = 20 * I_PV * 0.05 ohm (E1 sense amplifier).',
       '// out0 = PWM to the boost switch M1. Boost: V_PV = V_BAT * (1 - duty), so more duty = lower panel voltage.',
       'fn init(s) {',
       '    s.duty = 0.30;            // start with the panel near open circuit',
@@ -173,7 +173,7 @@ export default function (def) {
   });
 
   def({ slug: 'pwm-motor-speed-loop', category: cat, name: 'PWM motor speed loop (PI)',
-    description: 'The DC motor is RA + LA + back-EMF E1. Its mechanics are an RC: E2 turns the current (via RS) into torque/B, RM-CM give the inertia time constant J/B = 0.1 s, and the SPEED node reads ω/100. U1 runs a PI loop that steps the speed target between 400 and 800 rad/s every second.',
+    description: 'The DC motor is RA + LA + back-EMF E1. Its mechanics are an RC: E2 turns the current (via RS) into torque/B, RM-CM give the inertia time constant J/B = 0.1 s, and the SPEED node reads ω/100 (the 111.1 k divider leg is 100 k with the 1 MΩ ADC input, so TACH = SPEED / 4). U1 runs a PI loop that steps the speed target between 400 and 800 rad/s every second.',
     sim: { dt: 1e-5, speed: 0.2, vRange: 12, simulate: { stop: 3, maxStep: 1e-5 } } }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 22, { v: 12 });
     c.wire([2, 2], [16, 2]);
@@ -209,11 +209,11 @@ export default function (def) {
     c.gnd([38, 10]);
     c.label('SPEED', [42, 4]);
     c.add('RT', 'res', [[42, 4], [42, 8]], { r: 300000 });
-    c.add('RB', 'res', [[42, 8], [42, 12]], { r: 100000 });
+    c.add('RB', 'res', [[42, 8], [42, 12]], { r: 111100 });
     c.gnd([42, 12]);
     c.wire([42, 8], [44, 8]); c.label('TACH', [44, 8]);
     controller(c, 'U1', [34, 16], ['TACH'], ['PWM'], { fs: 1000, bits: 12, vref: 3.3, vhi: 5, code: [
-      '// PI speed loop. ain[0] = SPEED / 4 (RT 300 k, RB 100 k); SPEED volts = rad/s / 100.',
+      '// PI speed loop. ain[0] = SPEED / 4 (RT 300 k, RB 111.1 k: in parallel with the 1 M ADC input it is 100 k); SPEED volts = rad/s / 100.',
       '// out0 = 5 kHz PWM to the low-side switch M1.',
       'fn init(s) {',
       '    s.kp = 0.05;              // duty per (rad/s / 100) of error',

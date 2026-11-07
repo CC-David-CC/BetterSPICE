@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Perturb-and-observe MPPT boost into a 24 V battery",
   "category": "Digital control",
-  "description": "The \"solar panel\" is 20 V behind 10 Ω, so it delivers most power (10 W) at 10 V. U1 measures panel voltage and current, nudges the boost duty every millisecond and reverses when the power drops. Watch V panel walk from 17 V down to about 10 V and the power settle near 10 W.",
+  "description": "The \"solar panel\" is 20 V behind 10 Ω, so it delivers most power (10 W) at 10 V. U1 measures panel voltage and current, nudges the boost duty every millisecond (the 10.1 k divider leg is 10 k with the 1 MΩ ADC input) and reverses when the power drops. Watch V panel walk from 15 V down to about 10 V and the power settle near 10 W.",
   "sim": {"dt":5e-8,"speed":0.002,"vRange":26,"simulate":{"stop":0.1,"maxStep":1e-7}},
   "parts": [
     {"id":"VPV","type":"vdc","pins":[[2,4],[2,8]],"p":{"v":20}},
@@ -17,12 +17,12 @@
     {"id":"RS","type":"res","pins":[[2,10],[2,14]],"p":{"r":0.05}},
     {"id":"GND1","type":"gnd","pins":[[20,14]]},
     {"id":"RA","type":"res","pins":[[36,2],[36,6]],"p":{"r":90000}},
-    {"id":"RB","type":"res","pins":[[36,6],[36,10]],"p":{"r":10000}},
+    {"id":"RB","type":"res","pins":[[36,6],[36,10]],"p":{"r":10100}},
     {"id":"GND2","type":"gnd","pins":[[36,12]]},
     {"id":"E1","type":"vcvs","pins":[[46,14],[46,18],[44,15],[44,17]],"p":{"gain":20}},
     {"id":"GND3","type":"gnd","pins":[[42,15]]},
     {"id":"GND4","type":"gnd","pins":[[46,20]]},
-    {"id":"U1","type":"ctrl","pins":[[44,2],[44,4],[50,3],[47,8]],"p":{"inputs":2,"outputs":1,"fs":10000,"bits":12,"vref":3.3,"vhi":5,"code":"// Perturb-and-observe maximum power point tracking.\n// ain[0] = V_PV / 10 (RA 90 k, RB 10 k); ain[1] = 20 * I_PV * 0.05 ohm (E1 sense amplifier).\n// out0 = PWM to the boost switch M1. Boost: V_PV = V_BAT * (1 - duty), so more duty = lower panel voltage.\nfn init(s) {\n    s.duty = 0.30;            // start with the panel near open circuit\n    s.p_last = 0.0;\n    s.dir = 1.0;              // +1 = increase duty\n    s.n = 0;\n    s.m = 0;\n}\nfn step(s, t, ain) {\n    let v = ain[0] * 10.0;\n    let i = ain[1] / (20.0 * 0.05);\n    let p = v * i;\n    s.n += 1;\n    if s.n >= 10 {                              // perturb every 1 ms so the converter settles first\n        s.n = 0;\n        if p < s.p_last { s.dir = -s.dir; }     // power fell: go the other way\n        s.p_last = p;\n        s.duty = clamp(s.duty + 0.01 * s.dir, 0.05, 0.90);\n        s.m += 1;\n        if s.m >= 10 { s.m = 0; log(\"P_PV \" + p + \" W  V_PV \" + v + \" V  duty \" + s.duty); }   // every 10 ms\n    }\n    pwm(0, 100000.0, s.duty);\n}"}},
+    {"id":"U1","type":"ctrl","pins":[[44,2],[44,4],[50,3],[47,8]],"p":{"inputs":2,"outputs":1,"fs":10000,"bits":12,"vref":3.3,"vhi":5,"code":"// Perturb-and-observe maximum power point tracking.\n// ain[0] = V_PV / 10 (RA 90 k, RB 10.1 k: in parallel with the 1 M ADC input it is 10 k); ain[1] = 20 * I_PV * 0.05 ohm (E1 sense amplifier).\n// out0 = PWM to the boost switch M1. Boost: V_PV = V_BAT * (1 - duty), so more duty = lower panel voltage.\nfn init(s) {\n    s.duty = 0.30;            // start with the panel near open circuit\n    s.p_last = 0.0;\n    s.dir = 1.0;              // +1 = increase duty\n    s.n = 0;\n    s.m = 0;\n}\nfn step(s, t, ain) {\n    let v = ain[0] * 10.0;\n    let i = ain[1] / (20.0 * 0.05);\n    let p = v * i;\n    s.n += 1;\n    if s.n >= 10 {                              // perturb every 1 ms so the converter settles first\n        s.n = 0;\n        if p < s.p_last { s.dir = -s.dir; }     // power fell: go the other way\n        s.p_last = p;\n        s.duty = clamp(s.duty + 0.01 * s.dir, 0.05, 0.90);\n        s.m += 1;\n        if s.m >= 10 { s.m = 0; log(\"P_PV \" + p + \" W  V_PV \" + v + \" V  duty \" + s.duty); }   // every 10 ms\n    }\n    pwm(0, 100000.0, s.duty);\n}"}},
     {"id":"GND5","type":"gnd","pins":[[47,8]]}
   ],
   "wires": [

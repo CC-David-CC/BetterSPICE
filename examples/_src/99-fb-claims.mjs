@@ -13,6 +13,12 @@ const is = (R, net, t0, t1, key, want, tol, what = `${net} ${key}`) => {
 const val = (R, g, want, tol, what) => { R.logs.push(`${what} = ${g.toPrecision(4)} (want ${want} +- ${tol})`); return Math.abs(g - want) <= tol ? [] : [`${what}: ${g.toPrecision(4)}, expected ${want} +- ${tol}`]; };
 
 export const checks = {
+  // the divider leg with the 1 M ADC input in parallel is exactly 10 k: the controller's x4 undoes the divider, so VOUT = 5.00 V (the valley was 5.04 V and the mean 5.07 V with a plain 10 k)
+  'digital-pi-buck': R => [...is(R, 'VOUT', 0.012, 0.02, 'min', 5.0, 0.01, 'ripple valley (the sampled value)'), ...is(R, 'VOUT', 0.012, 0.02, 'mean', 5.034, 0.02, 'mean')],
+  // 90 k / (10.1 k || 1 M) divides by exactly 10: VSENSE = V panel / 10 (it read 1.000 V at 10.09 V before)
+  'mppt-boost': R => { const v = R.win('PV', 0.09, 0.1), s = R.win('VSENSE', 0.09, 0.1); R.logs.push(`PV ${v.mean.toFixed(3)} V, VSENSE ${s.mean.toFixed(4)} V`); return [...(Math.abs(s.mean * 10 / v.mean - 1) < 0.003 ? [] : [`divider ratio ${s.mean * 10 / v.mean}`]), ...(Math.abs(v.mean - 10) < 0.7 ? [] : [`panel ${v.mean} V, expected the 10 V power maximum`])]; },
+  // TACH = SPEED / 4 exactly, so SPEED settles on the target: 4.00 V (400 rad/s) in the first second, 8.00 V (800 rad/s) in the second (it was 7.5 % high)
+  'pwm-motor-speed-loop': R => [...is(R, 'SPEED', 0.9, 1.0, 'mean', 4.0, 0.05, 'speed at the 400 rad/s target'), ...is(R, 'SPEED', 1.9, 2.0, 'mean', 8.0, 0.08, 'speed at the 800 rad/s target')],
   // no shoot-through: the supply carries the load (9.5 V peak across 16 ohm = 2.8 W, 0.23 A from 12 V) and nothing like the 42 A peaks of the overlapping version
   'spwm-full-bridge-inverter': R => { const i = R.win('I(V1)', 2e-3, 4e-3); R.logs.push(`supply current peak ${i.min.toFixed(3)} A, mean ${i.mean.toFixed(3)} A`); return [...(i.min > -1.6 ? [] : [`supply peak ${i.min} A (shoot-through)`]), ...(Math.abs(i.mean) < 0.35 && Math.abs(i.mean) > 0.2 ? [] : [`supply mean ${i.mean} A, expected 0.27`])]; },
   // SEPIC, continuous conduction: Vout = Vin D / (1 - D) = 9 x 0.58 / 0.42 = 12.4 V ideal; 12.2 V with the diode, DCR and switch drops
