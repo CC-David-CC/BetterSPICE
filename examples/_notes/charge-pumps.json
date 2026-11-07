@@ -62,10 +62,10 @@
  "diode-doubler-pump": [
   {
    "at": [
-    -15.49,
-    -0.52
+    1,
+    -12.54
    ],
-   "wrap": 60,
+   "wrap": 90,
    "text": "WHAT IT DOES: makes about 9.5 V from a 5 V rail and a 5 V logic clock, a higher voltage than either source has.\n\nHOW IT WORKS: C1 is a flying capacitor, one whose end is moved around. While the clock is low, D1 charges C1 from the 5 V rail to about 4.7 V (5 V minus the diode drop). When the clock rises by 5 V, C1's clock end goes up 5 V and a capacitor keeps its voltage, so the other end, the FLYING node, jumps to about 9.8 V, above the supply. D1 is now blocked, because its cathode is higher than its anode, and D2 conducts and delivers charge into CO. When the clock falls, D2 blocks, so CO keeps feeding the load while D1 tops C1 up again.\n\nWATCH: V flying switches between 4.7 V and 9.8 V once per clock period. V out stays at 9.54 V with only a few millivolts of ripple. I D2 flows in short pulses of up to 170 mA just after each clock rise, and is nearly zero the rest of the time.\n\nTRY: change RL to 100 ohm, ten times the load. V out falls to 8.74 V and V flying no longer comes down as far (about 4.0 V), because C1 cannot recharge fully."
   },
   {
@@ -78,24 +78,24 @@
   },
   {
    "at": [
-    1.7,
-    -2.55
+    -2.19,
+    -0.23
    ],
-   "wrap": 28,
+   "wrap": 14,
    "text": "D1 charges C1 from 5 V while the clock is low, and blocks when the clock is high."
   },
   {
    "at": [
-    10.94,
-    -2.55
+    11.52,
+    5.51
    ],
-   "wrap": 22,
+   "wrap": 14,
    "text": "D2 lets the lifted charge into CO and stops it flowing back."
   },
   {
    "at": [
-    10.91,
-    5.58
+    24.8,
+    7.08
    ],
    "wrap": 18,
    "text": "CO holds the output between pulses. RL (1 k) is the load."
