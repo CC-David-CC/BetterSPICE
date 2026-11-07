@@ -173,7 +173,7 @@ export default function (def) {
   });
 
   def({ slug: 'led-driver-buck-constant-current', category: cat, name: 'Buck constant-current LED driver',
-    description: 'A hysteretic LED-driver controller limits the voltage across the 0.4 Ω sense resistor to a 0.2 V peak (0.5 A) and lets it fall to about 0.1 V (0.25 A) before switching on again, so the string of three LEDs carries an average current of about 400 mA although the 24 V input varies between 20 and 28 V. The inductor current is a triangle between 0.25 and 0.5 A.',
+    description: 'A fixed-frequency (300 kHz) peak-current LED-driver controller turns S1 on at every clock edge and off when the voltage across the 0.4 Ω sense resistor reaches 0.2 V (0.5 A peak), so the string of three LEDs carries an average current of about 0.40 A at 24 V in (0.38 A at 20 V, 0.39 A at 28 V as simulated). The inductor current is a triangle from the peak down to a valley of 0.28 to 0.33 A, which depends on the input voltage; the controller is not hysteretic.',
     sim: { dt: 1e-7, speed: 1e-4, vRange: 30, simulate: { stop: 1.5e-3, maxStep: 1e-7 } } }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VIN', 0, { wave: 'triangle', freq: 1000, vpp: 8, levels: 'custom', offset: 24 }, 0, 0.5);
