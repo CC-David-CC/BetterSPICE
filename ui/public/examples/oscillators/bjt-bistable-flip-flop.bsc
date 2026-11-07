@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Transistor bistable (Eccles-Jordan flip-flop)",
   "category": "Oscillators",
-  "description": "Two cross-coupled inverters with resistive feedback: one transistor is on, the other off, and the state is held. A short pulse on the SET input turns Q1 on (Q2 off) at 20 ms, and a pulse on RESET at 60 ms flips it back.",
+  "description": "Two cross-coupled inverters with resistive feedback: one transistor is on, the other off, and the state is held. A short pulse on the SET input turns Q1 on (Q2 off) at 20 ms, and a pulse on RESET at 60 ms flips it back. Until the SET pulse both collectors sit at the unstable symmetric point (1.34 V), so the SET at 20 ms is the first real event.",
   "sim": {"dt":0.00005,"speed":0.01,"vRange":6,"simulate":{"stop":0.1,"maxStep":0.0001}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[8,17],[8,21]],"p":{"v":5}},

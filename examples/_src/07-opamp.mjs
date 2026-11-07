@@ -210,7 +210,7 @@ export default function (def) {
   });
 
   def({ slug: 'opamp-with-real-supplies', category: cat, name: 'Non-inverting amp with ±12 V supplies and clipping',
-    description: 'The same gain-of-11 amplifier on a TL072 with real ±12 V supplies (1.5 V headroom). Raise V1 above about 0.9 V peak and the output clips near ±10 V; the supply current is drawn from VP and VN.',
+    description: 'The same gain-of-11 amplifier on a TL072 with real ±12 V supplies (1.5 V headroom). Raise V1 above about 0.9 V peak and the output clips at about ±9.8 V (9.79 V simulated); the supply current is drawn from VP and VN.',
     sim: S(2e-3, 13, 5e-3) }, c => {
     vert(c, 'V1', 'vsin', 2, 6, 16, { amp: 1.2, freq: 1000 });
     c.sym('U1', 'opamp', [17, 7], 'mx', TL072, '5pin');

@@ -52,7 +52,7 @@ export default function (def0) {
   });
 
   def({ slug: 'load-cell-instrumentation-amplifier', category: cat, name: 'Load cell with an instrumentation amplifier',
-    description: 'A load cell is a bridge of strain gauges producing only 2 mV per volt of excitation at full scale. At half load and 5 V excitation that is 5 mV riding on 2.5 V of common-mode voltage, which an instrumentation amplifier with Rg = 100 Ω (gain 1 + 2·24.7 k / Rg = 495) lifts to about 2.5 V while rejecting the common mode.',
+    description: 'A load cell is a bridge of strain gauges producing only 2 mV per volt of excitation at full scale. At half load and 5 V excitation that is 5 mV riding on 2.5 V of common-mode voltage, which an instrumentation amplifier with Rg = 100 Ω (gain 1 + 2·24.7 k / Rg = 495) lifts to about 2.5 V while rejecting the common mode. At full load (10 mV) 495 × 10 mV would be 4.95 V, but the output stops at 3.8 V (the 5 V supply minus 1.2 V of headroom).',
     sim: sim(2e-3, 2e-4) }, L => {
     L.supply(3, 4);
     L.sym('B1', 'bridge_sensor', [24, 20], 'r', { r_bridge: 350, sens: 2, x: 0.5 }, 'loadcell', ['VCC', 'GND', 'SP', 'SN']);

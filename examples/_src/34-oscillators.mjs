@@ -84,7 +84,7 @@ export default function (def) {
   });
 
   def({ slug: 'bjt-bistable-flip-flop', category: cat, name: 'Transistor bistable (Eccles-Jordan flip-flop)',
-    description: 'Two cross-coupled inverters with resistive feedback: one transistor is on, the other off, and the state is held. A short pulse on the SET input turns Q1 on (Q2 off) at 20 ms, and a pulse on RESET at 60 ms flips it back.',
+    description: 'Two cross-coupled inverters with resistive feedback: one transistor is on, the other off, and the state is held. A short pulse on the SET input turns Q1 on (Q2 off) at 20 ms, and a pulse on RESET at 60 ms flips it back. Until the SET pulse both collectors sit at the unstable symmetric point (1.34 V), so the SET at 20 ms is the first real event.',
     sim: SIM(5e-5, 0.1, 6, 0.01) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 5, 0, 0.7);

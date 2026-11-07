@@ -78,7 +78,7 @@ export default function (def) {
   });
 
   def({ slug: 'peak-detector-with-hold-and-reset', category: cat, name: 'Precision peak detector with hold and reset',
-    description: 'The diode inside the loop of A1 charges the 100 nF capacitor to the exact input peak (1 V). At 5 ms the input is attenuated to 0.5 V but the held value stays at 1 V: that is the hold. A reset pulse at 8 ms (which also grounds the input) dumps the capacitor, and the detector then locks onto the new peak of 0.5 V.',
+    description: 'The diode inside the loop of A1 charges the 100 nF capacitor to the input peak (1.021 V for a 1.000 V peak: the loop overshoots by about 2 %). At 5 ms the input is attenuated to 0.5 V but the held value stays at 1 V: that is the hold. A reset pulse at 8 ms (which also grounds the input) dumps the capacitor, and the detector then locks onto the new peak of 0.5 V.',
     sim: SIM(2e-6, 0.011, 1.5, 0.001) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['RST', 'IN'] });
     S.V('V1', 'vsin', 'SRC', 0, { amp: 1, freq: 1000 }, 0, 0);

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "4-20 mA receiver: 0-5 V output and broken-loop alarm",
   "category": "Op-amp circuits",
-  "description": "The loop current flows through a 250 Ω resistor (1 V to 5 V for 4 to 20 mA). A difference amplifier subtracts the 1 V live-zero and applies a gain of 1.25, so 0-5 V corresponds to 4-20 mA; a comparator raises FAULT when the loop falls below 3.6 mA (0.9 V), which only a broken wire or dead transmitter can do. The current sweeps 0 to 22 mA.",
+  "description": "The loop current flows through a 250 Ω resistor (1 V to 5 V for 4 to 20 mA). A difference amplifier subtracts the 1 V live-zero and applies a gain of 1.25, so 0-5 V corresponds to 4-20 mA; a comparator raises FAULT when the loop falls below 3.6 mA (0.9 V), which only a broken wire or dead transmitter can do. The current sweeps 0 to 22 mA. The ideal op-amp has no rail clamp, so below 4 mA the output goes negative (−1.25 V at 0 mA).",
   "sim": {"dt":0.00001,"speed":0.002,"vRange":6,"simulate":{"stop":0.02,"maxStep":0.00002}},
   "parts": [
     {"id":"IL","type":"ifunc","pins":[[8,16],[8,20]],"p":{"wave":"triangle","freq":100,"ipp":0.022,"levels":"from0"}},

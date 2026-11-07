@@ -257,7 +257,7 @@ export default function (def) {
   });
 
   def({ slug: 'voltage-to-frequency-integrator', category: cat, name: 'Voltage-to-frequency converter (integrate and reset)',
-    description: 'An integrator fed from a 2 V reference ramps down at −Vin/(RC) = −2000 V/s; when it reaches about −3 V a comparator (with hysteresis) closes a reset switch that discharges C1, producing a sawtooth between roughly −4 V and −2 V whose frequency is proportional to the input voltage.',
+    description: 'An integrator fed from a 2 V reference ramps down at −Vin/(RC) = −2000 V/s; when it reaches about −4 V a comparator (with hysteresis) closes a reset switch that discharges C1, producing a sawtooth between roughly −4 V and −2 V whose frequency is proportional to the input voltage.',
     sim: SIM(2e-6, 0.01, 5) }, c => {
     const S = sch(c, { W: 13, H: 13 });
     S.DC('VIN', 'IN', 2, 0, 0);

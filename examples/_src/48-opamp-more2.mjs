@@ -43,7 +43,7 @@ export default function (def) {
   });
 
   def({ slug: '4-20ma-receiver-with-fault-detect', category: cat, name: '4-20 mA receiver: 0-5 V output and broken-loop alarm',
-    description: 'The loop current flows through a 250 Ω resistor (1 V to 5 V for 4 to 20 mA). A difference amplifier subtracts the 1 V live-zero and applies a gain of 1.25, so 0-5 V corresponds to 4-20 mA; a comparator raises FAULT when the loop falls below 3.6 mA (0.9 V), which only a broken wire or dead transmitter can do. The current sweeps 0 to 22 mA.',
+    description: 'The loop current flows through a 250 Ω resistor (1 V to 5 V for 4 to 20 mA). A difference amplifier subtracts the 1 V live-zero and applies a gain of 1.25, so 0-5 V corresponds to 4-20 mA; a comparator raises FAULT when the loop falls below 3.6 mA (0.9 V), which only a broken wire or dead transmitter can do. The current sweeps 0 to 22 mA. The ideal op-amp has no rail clamp, so below 4 mA the output goes negative (−1.25 V at 0 mA).',
     sim: SIM(1e-5, 0.02, 6, 0.002) }, c => {
     const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['VCC'] });
     S.V('IL', 'ifunc', 'SENSE', 0, { wave: 'triangle', freq: 100, ipp: 22e-3, levels: 'from0' }, 8, 18);

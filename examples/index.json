@@ -1020,7 +1020,7 @@
     "family": "analog",
     "slug": "opamp-with-real-supplies",
     "name": "Non-inverting amp with ±12 V supplies and clipping",
-    "description": "The same gain-of-11 amplifier on a TL072 with real ±12 V supplies (1.5 V headroom). Raise V1 above about 0.9 V peak and the output clips near ±10 V; the supply current is drawn from VP and VN.",
+    "description": "The same gain-of-11 amplifier on a TL072 with real ±12 V supplies (1.5 V headroom). Raise V1 above about 0.9 V peak and the output clips at about ±9.8 V (9.79 V simulated); the supply current is drawn from VP and VN.",
     "file": "op-amp-circuits/opamp-with-real-supplies.bsc"
   },
   {
@@ -1188,7 +1188,7 @@
     "family": "analog",
     "slug": "voltage-to-frequency-integrator",
     "name": "Voltage-to-frequency converter (integrate and reset)",
-    "description": "An integrator fed from a 2 V reference ramps down at −Vin/(RC) = −2000 V/s; when it reaches about −3 V a comparator (with hysteresis) closes a reset switch that discharges C1, producing a sawtooth between roughly −4 V and −2 V whose frequency is proportional to the input voltage.",
+    "description": "An integrator fed from a 2 V reference ramps down at −Vin/(RC) = −2000 V/s; when it reaches about −4 V a comparator (with hysteresis) closes a reset switch that discharges C1, producing a sawtooth between roughly −4 V and −2 V whose frequency is proportional to the input voltage.",
     "file": "op-amp-circuits/voltage-to-frequency-integrator.bsc"
   },
   {
@@ -1228,7 +1228,7 @@
     "family": "analog",
     "slug": "peak-detector-with-hold-and-reset",
     "name": "Precision peak detector with hold and reset",
-    "description": "The diode inside the loop of A1 charges the 100 nF capacitor to the exact input peak (1 V). At 5 ms the input is attenuated to 0.5 V but the held value stays at 1 V: that is the hold. A reset pulse at 8 ms (which also grounds the input) dumps the capacitor, and the detector then locks onto the new peak of 0.5 V.",
+    "description": "The diode inside the loop of A1 charges the 100 nF capacitor to the input peak (1.021 V for a 1.000 V peak: the loop overshoots by about 2 %). At 5 ms the input is attenuated to 0.5 V but the held value stays at 1 V: that is the hold. A reset pulse at 8 ms (which also grounds the input) dumps the capacitor, and the detector then locks onto the new peak of 0.5 V.",
     "file": "op-amp-circuits/peak-detector-with-hold-and-reset.bsc"
   },
   {
@@ -1268,7 +1268,7 @@
     "family": "analog",
     "slug": "4-20ma-receiver-with-fault-detect",
     "name": "4-20 mA receiver: 0-5 V output and broken-loop alarm",
-    "description": "The loop current flows through a 250 Ω resistor (1 V to 5 V for 4 to 20 mA). A difference amplifier subtracts the 1 V live-zero and applies a gain of 1.25, so 0-5 V corresponds to 4-20 mA; a comparator raises FAULT when the loop falls below 3.6 mA (0.9 V), which only a broken wire or dead transmitter can do. The current sweeps 0 to 22 mA.",
+    "description": "The loop current flows through a 250 Ω resistor (1 V to 5 V for 4 to 20 mA). A difference amplifier subtracts the 1 V live-zero and applies a gain of 1.25, so 0-5 V corresponds to 4-20 mA; a comparator raises FAULT when the loop falls below 3.6 mA (0.9 V), which only a broken wire or dead transmitter can do. The current sweeps 0 to 22 mA. The ideal op-amp has no rail clamp, so below 4 mA the output goes negative (−1.25 V at 0 mA).",
     "file": "op-amp-circuits/4-20ma-receiver-with-fault-detect.bsc"
   },
   {
@@ -1564,7 +1564,7 @@
     "family": "timing",
     "slug": "bjt-bistable-flip-flop",
     "name": "Transistor bistable (Eccles-Jordan flip-flop)",
-    "description": "Two cross-coupled inverters with resistive feedback: one transistor is on, the other off, and the state is held. A short pulse on the SET input turns Q1 on (Q2 off) at 20 ms, and a pulse on RESET at 60 ms flips it back.",
+    "description": "Two cross-coupled inverters with resistive feedback: one transistor is on, the other off, and the state is held. A short pulse on the SET input turns Q1 on (Q2 off) at 20 ms, and a pulse on RESET at 60 ms flips it back. Until the SET pulse both collectors sit at the unstable symmetric point (1.34 V), so the SET at 20 ms is the first real event.",
     "file": "oscillators/bjt-bistable-flip-flop.bsc"
   },
   {
@@ -2324,7 +2324,7 @@
     "family": "sensors",
     "slug": "load-cell-instrumentation-amplifier",
     "name": "Load cell with an instrumentation amplifier",
-    "description": "A load cell is a bridge of strain gauges producing only 2 mV per volt of excitation at full scale. At half load and 5 V excitation that is 5 mV riding on 2.5 V of common-mode voltage, which an instrumentation amplifier with Rg = 100 Ω (gain 1 + 2·24.7 k / Rg = 495) lifts to about 2.5 V while rejecting the common mode.",
+    "description": "A load cell is a bridge of strain gauges producing only 2 mV per volt of excitation at full scale. At half load and 5 V excitation that is 5 mV riding on 2.5 V of common-mode voltage, which an instrumentation amplifier with Rg = 100 Ω (gain 1 + 2·24.7 k / Rg = 495) lifts to about 2.5 V while rejecting the common mode. At full load (10 mV) 495 × 10 mV would be 4.95 V, but the output stops at 3.8 V (the 5 V supply minus 1.2 V of headroom).",
     "file": "sensors/load-cell-instrumentation-amplifier.bsc"
   },
   {

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Voltage-to-frequency converter (integrate and reset)",
   "category": "Op-amp circuits",
-  "description": "An integrator fed from a 2 V reference ramps down at −Vin/(RC) = −2000 V/s; when it reaches about −3 V a comparator (with hysteresis) closes a reset switch that discharges C1, producing a sawtooth between roughly −4 V and −2 V whose frequency is proportional to the input voltage.",
+  "description": "An integrator fed from a 2 V reference ramps down at −Vin/(RC) = −2000 V/s; when it reaches about −4 V a comparator (with hysteresis) closes a reset switch that discharges C1, producing a sawtooth between roughly −4 V and −2 V whose frequency is proportional to the input voltage.",
   "sim": {"dt":0.000002,"speed":0.0008333333333333334,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.000004}},
   "parts": [
     {"id":"VIN","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":2}},
