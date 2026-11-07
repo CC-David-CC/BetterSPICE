@@ -443,7 +443,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
             ? <button class="tb wide-tb" title="Put the dock back in the main window and close this window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>
             : <button class="tb" title="Pop the whole dock (scopes, Bode, FFT, logic, console...) out into its own window" aria-label="Pop out the dock" onClick={() => popOut('dock')}><Icon name="popout" /></button>}
         </div>
-        {extra === 'activity' && <span class="r dock-meta">{activity.value.length} entries</span>}
+        {extra === 'activity' && <span class="r dock-meta">{activity.value.length} {activity.value.length === 1 ? 'entry' : 'entries'}</span>}
       </div>
       <div class="dock-body">
         {extra === 'logic' ? <div class="logic-host"><LogicAnalyzer /></div> : extra === 'diagnostics' ? <Diagnostics /> : extra === 'activity' ? <Activity /> : extra === 'modules' ? <ModulePins /> : extra === 'guide' ? <GuideLazy place="dock" onClose={() => { dockExtra.value = 'none'; }} /> : extra === 'console' ? <Console /> :

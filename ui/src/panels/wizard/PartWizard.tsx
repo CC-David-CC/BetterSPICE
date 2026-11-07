@@ -320,7 +320,7 @@ function StepType() {
               <button key={t.kind} class={'tpl' + (isChosen(t, st.template) ? ' on' : '')} aria-pressed={isChosen(t, st.template)} onClick={() => chooseTemplate(t)}>
                 <PartSym type={t.device || 'subckt'} fallback={TYPE_SYM[t.device] ?? 'ic'} />
                 <b>{t.label.split(' · ').pop()}</b>
-                <span>{isGeneric(t) ? `${t.devices?.length ?? 0} device types, their own parameters` : `${t.fields.length} settings, ${t.fields.filter(f => f.required).length} needed${t.variants?.length ? `, ${t.variants.length} variants` : ''}`}</span>
+                <span>{isGeneric(t) ? `${t.devices?.length ?? 0} device types, their own parameters` : `${t.fields.length} setting${t.fields.length === 1 ? '' : 's'}, ${t.fields.filter(f => f.required).length} needed${t.variants?.length ? `, ${t.variants.length} variant${t.variants.length === 1 ? '' : 's'}` : ''}`}</span>
               </button>
             ))}
           </div>

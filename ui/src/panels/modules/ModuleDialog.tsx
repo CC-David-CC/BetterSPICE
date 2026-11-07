@@ -55,7 +55,7 @@ export function ModuleDialog() {
     if (id) {
       const sh = C.doc.peek().sheets?.find(s => s.id === id);
       closeDialog();
-      showToast(`Created module ${id} (${name.trim()}) with ${sh?.pins.length ?? 0} pins. Right-click it for Module pins, or double-click a pin.`, 5000);
+      showToast(`Created module ${id} (${name.trim()}) with ${sh?.pins.length ?? 0} pin${sh?.pins.length === 1 ? '' : 's'}. Right-click it for Module pins, or double-click a pin.`, 5000);
     } else {
       const l = C.docDiags.peek().filter(d => d.code === 'E_OP');
       setErr(l.length ? l[l.length - 1].message.replace(/^Edit rejected \(\w+\): /, '') : 'The module could not be made.');
