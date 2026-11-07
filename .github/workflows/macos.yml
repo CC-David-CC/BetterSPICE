@@ -103,8 +103,11 @@ jobs:
           LIB="$ROOT/Library/Application Support/BetterSPICE"
           mkdir -p "$ROOT/Applications" "$LIB" "$RUNNER_TEMP/m"
           cp -R target/release/bundle/macos/BetterSPICE.app "$ROOT/Applications/"
-          # unzip, not ditto: ditto takes the 54 __MACOSX/._* files in some vendor archives for resource forks and drops them
-          unzip -q "$RUNNER_TEMP/BetterSPICE-Model-Library.zip" -d "$RUNNER_TEMP/m"
+          # Python, not ditto or unzip: ditto takes the 54 __MACOSX/._* files in some vendor archives for resource forks and
+          # drops them, and Apple's unzip cannot make the 3000 UTF-8 names
+          python3 -c "
+          import zipfile, sys
+          zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$RUNNER_TEMP/BetterSPICE-Model-Library.zip" "$RUNNER_TEMP/m"
           mv "$RUNNER_TEMP/m/models" "$LIB/models"
           chmod -R a+rX "$LIB"
           echo "model library: $(find "$LIB/models" -type f | wc -l | tr -d ' ') files, $(du -sh "$LIB/models" | cut -f1)"
