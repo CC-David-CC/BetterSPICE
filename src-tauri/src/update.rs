@@ -31,6 +31,7 @@ pub struct UpdateState {
     found: Mutex<Option<Update>>,
     cancel: AtomicBool,
     recovered: Mutex<Option<patch::Recovered>>,
+    recovery_done: AtomicBool,
     pub restart: AtomicBool,
 }
 
@@ -180,16 +181,24 @@ pub fn recover_at_start<R: Runtime>(app: &tauri::AppHandle<R>) {
         log!("BetterSPICE: a patch to {v} was cut off; it was put back");
     }
     let _ = std::fs::remove_dir_all(downloads());
-    autotest(app, &rec);
     if let Some(st) = app.try_state::<UpdateState>() {
-        *st.recovered.lock().unwrap_or_else(|e| e.into_inner()) = Some(rec);
+        *st.recovered.lock().unwrap_or_else(|e| e.into_inner()) = Some(rec.clone());
+        st.recovery_done.store(true, Ordering::SeqCst);
     }
+    autotest(app, &rec);
 }
 
 #[tauri::command]
 pub async fn update_status<R: Runtime>(app: tauri::AppHandle<R>) -> Value {
     let plat = platform();
     let st = app.state::<UpdateState>();
+    // the page can ask before the start's clean-up has finished, and what it found is said only once
+    for _ in 0..50 {
+        if st.recovery_done.load(Ordering::SeqCst) {
+            break;
+        }
+        tauri::async_runtime::spawn_blocking(|| std::thread::sleep(std::time::Duration::from_millis(100))).await.ok();
+    }
     let rec = st.recovered.lock().unwrap_or_else(|e| e.into_inner()).take();
     json!({
         "version": app.package_info().version.to_string(),

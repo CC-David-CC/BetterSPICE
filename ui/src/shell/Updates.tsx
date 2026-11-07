@@ -78,7 +78,7 @@ export async function startUpdates() {
     const st = await invoke<Status>('update_status');
     status.value = st;
     const r = st.recovered;
-    if (r?.finished) showToast(`Updated to ${r.finished.version} (from ${r.finished.from})`);
+    if (r?.finished) showToast(`Updated to ${r.finished.version} (from ${r.finished.from})`, 8000);
     if (r?.rolled_back) showToast(`An update to ${r.rolled_back} was cut off: the earlier version was put back`);
     if (autoCheck.peek()) setTimeout(() => { void check(true); }, 2000);
   } catch (e) { console.warn('update status', e); }
