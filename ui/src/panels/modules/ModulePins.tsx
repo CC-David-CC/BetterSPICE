@@ -14,7 +14,7 @@ import { pkey, sheetPinAt, type BscSheet, type PinDir, type Pt } from '@/engine/
 import { pinRows, groupRows, innerNets, DIR_NOTE, type PinRow } from '@/editor/modules';
 import { MAX_PIN_NAME, pinNameProblem, type PinSide } from '@/editor/docops';
 import { popOut, dockBack, modulesOut } from '@/panels/scope/popout';
-import { moduleTarget, modulesHere, modulePin, showModulePins, addPin, removePin, renamePin, setPinDir, setPinSide, movePin, tiePin, pickInside, watchModule, unwatchModule, watchedPins, type ModuleTarget } from './state';
+import { moduleTarget, modulesHere, modulePin, showModulePins, addPin, removePin, renamePin, setPinDir, setPinSide, movePin, tiePin, pickInside, watchModule, unwatchModule, watchedPins, probeOfPin, type ModuleTarget } from './state';
 
 const tab = signal<'pins' | 'monitor'>('pins');
 const note = signal<{ text: string; bad: boolean } | null>(null);
@@ -224,10 +224,11 @@ function Monitor() {
         const vi = val(pick.i), vo = val(pick.o), gain = Math.abs(vi) > 1e-12 ? vo / vi : NaN;
         const set = (patch: Partial<{ i: string; o: string }>) => { gainPick.value = { ...gainPick.value, [sh.id]: { ...pick, ...patch } }; };
         const on = watchedPins(view, sh.id).length;
+        const missing = pins.filter(p => (p.dir === 'in' || p.dir === 'out') && !probeOfPin(view, sh.id, p.name)).length;
         return (
           <section class="mp-card" key={sh.id} aria-label={`Monitor ${sh.id}`}>
             <h3><button class="linkbtn" title="Show this module's pins" onClick={() => showModulePins(sh.id)}>{sh.id} · {sh.name}</button>
-              <button class="btn2 sm" onClick={() => say('', watchModule(t))}>{on ? 'Add missing pins to the scope' : 'Put on a scope'}</button></h3>
+              <button class="btn2 sm" onClick={() => say('', watchModule(t))}>{!on ? 'Put on a scope' : missing ? 'Add missing pins to the scope' : 'All pins on the scope'}</button></h3>
             {!ins.length && !outs.length ? <p class="mp-none">No pin is marked input or output. Mark them in the Pins tab; direction is only a label.</p> : (
               <div class="mp-cols">
                 <div><h4>Inputs</h4>{ins.length ? ins.map(p => <div class="mp-v" key={p.name}><span>{p.name}</span><b>{show(val(p.name), 'V')}</b></div>) : <p class="mp-none">none</p>}</div>
