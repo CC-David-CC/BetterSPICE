@@ -121,6 +121,14 @@
 !macro NSIS_HOOK_POSTUNINSTALL
   ; Tauri's unassociate restores the previous default, which leaves an empty .bsc / .bspart / .bssym key behind, or
   ; one naming our own (now deleted) class after a reinstall: either way the key is ours to remove
+  ; what patches added or left since the setup ran: the setup's list doesn't know these files (crates/bs-update)
+  ${If} $UpdateMode <> 1
+    nsExec::Exec 'cmd.exe /c rd /s /q "\\?\$INSTDIR\.bs-update"'
+    nsExec::Exec 'cmd.exe /c rd /s /q "\\?\$INSTDIR\examples"'
+    nsExec::Exec 'cmd.exe /c rd /s /q "\\?\$INSTDIR\parts"'
+    Delete "$INSTDIR\update.json"
+    RMDir "$INSTDIR"
+  ${EndIf}
   ${If} $UpdateMode <> 1
     ReadRegStr $0 SHCTX "Software\Classes\.bsc" ""
     ${If} $0 == ""

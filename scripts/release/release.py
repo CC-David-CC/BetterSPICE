@@ -2,7 +2,7 @@
 """Release side of the app's updates (crates/bs-update), from the build PC only, like the other apps' publish.
 
   stage [--out DIR]       update.json with the read-only token, for the builds to carry beside the app. The token comes from
-                          ~/.betterspice/update_token.txt (read-only, the releases repo only). No token: the file says so
+                          ~/.betterspice/update_token.txt (read-only, this repo only; none needed once the repo is public). No token: the file says so
                           and the app can't check by itself (a patch file still installs).
   publish --version V --commit C --dir DIR [--notes-file F] [--prerelease] [--dry-run]
                           one release, tag betterspice-v<V>: every package found in DIR, app.json and its signature, checked by
@@ -15,7 +15,13 @@ The signing key is ~/.betterspice/release_signing.key: keep a copy; a new key me
 """
 import argparse, datetime, hashlib, json, os, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
 
-REPO = 'arwidcool/BetterSPICE-Releases'
+try:  # Windows' own certificate store: Python's fails on this PC with "unable to get issuer certificate" (other, 31 Oct)
+    import truststore
+    truststore.inject_into_ssl()
+except ImportError:
+    pass
+
+REPO = 'arwidcool/BetterSPICE'
 API = 'https://api.github.com'
 UPLOADS = 'https://uploads.github.com'
 HOME = os.path.join(os.path.expanduser('~'), '.betterspice')

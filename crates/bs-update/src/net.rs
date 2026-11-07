@@ -1,12 +1,13 @@
-//! The update check, the way the other apps do it (Flash Tool `core/appupdate.py`): GitHub Releases of a private repo with
-//! no source in it. One release per version, tag `betterspice-v<version>`, carrying the packages, `app.json` and its signature:
+//! The update check, the way the other apps do it (Flash Tool `core/appupdate.py`): GitHub Releases of the BetterSPICE repo
+//! itself (owner 2026-11-07: source and releases in one repo, private until it leaves beta, public after). One release per version, tag `betterspice-v<version>`, carrying the packages, `app.json` and its signature:
 //!
 //!   {"format": 1, "app": "betterspice", "version": "0.2.1", "commit": "abc1234", "date": "2026-11-07", "notes": "...",
 //!    "packages": [{"asset": "BetterSPICE-0.2.1-Windows-Patch.exe", "platform": "windows-x64", "kind": "patch",
 //!                  "min_from": "0.2.0", "size": n, "sha256": "64 hex"}, ...]}
 //!
-//! Read access: one fine-grained token, Contents read-only on that repo, in `update.json` ({"repo", "token"}) beside the app or
-//! in the settings folder. BS_UPDATE_TOKEN overrides it (tests). The token is never logged or shown. Pre-releases are offered
+//! Read access while the repo is private: one fine-grained token, Contents read-only on it, in `update.json` ({"repo", "token"})
+//! beside the app or in the settings folder. With no token the app asks anonymously, which is all it needs once the repo is
+//! public. BS_UPDATE_TOKEN overrides it (tests). The token is never logged or shown. Pre-releases are offered
 //! only with BS_UPDATE_PRERELEASE=1 (the update tests' builds).
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
@@ -15,7 +16,7 @@ use std::time::Duration;
 
 use crate::{patch, sign, version, APP};
 
-pub const REPO: &str = "arwidcool/BetterSPICE-Releases";
+pub const REPO: &str = "arwidcool/BetterSPICE";
 const API: &str = "https://api.github.com";
 const MANIFEST: &str = "app.json";
 const SIGNATURE: &str = "app.json.sig";
@@ -137,7 +138,10 @@ type Resp = ureq::http::Response<ureq::Body>;
 /// A GET with the token; a redirect is followed once without it (GitHub's signed storage link).
 fn open(url: &str, token: &str, accept: &str, start: u64, body_timeout_s: u64) -> Result<Resp, String> {
     let a = agent(body_timeout_s);
-    let mut q = a.get(url).header("User-Agent", UA).header("Accept", accept).header("X-GitHub-Api-Version", "2022-11-28").header("Authorization", &format!("Bearer {token}"));
+    let mut q = a.get(url).header("User-Agent", UA).header("Accept", accept).header("X-GitHub-Api-Version", "2022-11-28");
+    if !token.is_empty() {
+        q = q.header("Authorization", &format!("Bearer {token}"));
+    }
     if start > 0 {
         q = q.header("Range", &format!("bytes={start}-"));
     }
@@ -230,10 +234,6 @@ pub fn choose<'a>(packages: &'a [ManifestPackage], platform: &str, current: &str
 /// Is there a newer version than `current` for this platform?
 pub fn check(acc: &Access, current: &str, platform: &str, public_key: &str) -> CheckResult {
     let mut out = CheckResult::default();
-    if acc.token.is_empty() {
-        out.error = format!("no update access set up on this PC ({CONFIG_NAME} beside the app)");
-        return out;
-    }
     let prerelease = std::env::var("BS_UPDATE_PRERELEASE").as_deref() == Ok("1");
     let mut rels: Vec<Release> = vec![];
     for page in 1..=5 {
@@ -245,7 +245,7 @@ pub fn check(acc: &Access, current: &str, platform: &str, public_key: &str) -> C
             }
         };
         if st != 200 {
-            out.error = why(st, &body);
+            out.error = if st == 404 && acc.token.is_empty() { format!("this copy has no access to the private releases ({CONFIG_NAME} beside the app). A patch file installs without it") } else { why(st, &body) };
             return out;
         }
         if page == 1 {

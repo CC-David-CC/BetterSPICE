@@ -52,8 +52,8 @@ fn installed_version(root: &Path) -> Option<String> {
     }
     let out = c.output().ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
-    let v = text.split_whitespace().last()?.to_string();
-    v.chars().next()?.is_ascii_digit().then_some(v)
+    // "bspice 0.2.1 (engine: linked)"
+    text.split_whitespace().find(|w| w.starts_with(|c: char| c.is_ascii_digit())).map(String::from)
 }
 
 /// Every installed copy this PC can name: beside the patch, running now, registered with Windows, the default places.

@@ -18,12 +18,21 @@ ${steps([
 <p>On NixOS, use the Nix package rather than the AppImage. It builds BetterSPICE from source on the system's own WebKitGTK, Mesa and graphics drivers, with ngspice from nixpkgs and the <code>bspice</code> command line. The installer's <code>Linux/NixOS</code> folder has the flake (the source), a prebuilt copy you can import without building, and a README with the NixOS and home-manager lines.</p>
 ${steps([
   'Copy the flake folder to the NixOS computer and add the model library zip to the Nix store once:' + code(`
-nix-store --add-fixed sha256 BetterSPICE-0.2.0-beta-Model-Library.zip`),
+nix-store --add-fixed sha256 BetterSPICE-0.2.1-Model-Library.zip`),
   'Run it, or install it into your profile:' + code(`
 nix run .#betterspice-full
 nix profile install .#betterspice-full`) + see('The BetterSPICE window. The status bar says that ngspice (nixpkgs\' <code>libngspice</code>) is ready. <code>betterspice</code> without <code>-full</code> leaves out the model library (about 3 GB).'),
 ])}
 <p>The AppImage also runs on NixOS through <code>run-betterspice-nixos.sh</code> in the same folder (it uses <code>appimage-run</code>). If the window stays blank or the start stops with an <b>EGL_NOT_INITIALIZED</b> error, check that <code>hardware.graphics.enable = true</code> is set, then try <code>WEBKIT_DISABLE_DMABUF_RENDERER=1</code> (BetterSPICE's default on Linux) or <code>=0</code> in front of the command.</p>
+<h3>Updates and patches</h3>
+<p>BetterSPICE keeps itself up to date from its private releases server. About two seconds after it starts it asks quietly whether there is a newer version, and an <b>Update</b> pill with the version number appears in the menu bar when there is. ${m('Help', 'Check for updates')} asks at once. To turn the check at the start off, clear <b>Check at every start</b> in that dialog.</p>
+${steps([
+  'Click the pill.' + see('What changed, and how much there is to download. For a small change that is a patch: only the files that changed.'),
+  'Click <b>Update</b>.' + see('The download and its check. You can keep working: the open app does not change until it starts again.'),
+  'Click <b>Restart now</b>.' + see('BetterSPICE closes, asking first about unsaved work, and starts again as the new version.'),
+])}
+<p>You can also install a patch by hand, with no server and no internet. A patch is one file, <code>BetterSPICE-&lt;version&gt;-Windows-Patch.exe</code>. Double-click it: it finds the installed copy, says what will change and asks. ${m('Help', 'Install patch file')} takes the same file from inside the app. On Linux it is <code>sudo ./BetterSPICE-&lt;version&gt;-Linux-deb-Patch</code>, or <code>-Arch-Patch</code> on Arch.</p>
+<p>A patch changes the app's own files only: your circuits, settings and parts, and the model library, stay as they are. Every file is checked against the release's signature before anything changes, and if a file can't be replaced, or the PC stops half way, every file is put back. An AppImage is replaced as a whole. A Nix install can't be changed from inside the app: update it from the new flake (see the NixOS README).</p>
 <h3>The browser version</h3>
 <p>The same app runs in a current Chrome or Edge, without ngspice and PSpice. ${ref('install-details#Desktop or browser')} lists every difference.</p>
 ${tip('Next.', `Run the ${ref('quick', 'Quick start')}, or build your first circuit in ${ref('t1')}.`)}

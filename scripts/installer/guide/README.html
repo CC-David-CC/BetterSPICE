@@ -86,13 +86,13 @@ footer { border-top: 1px solid var(--rule); margin-top: 40px; padding: 22px 0 40
     <img src="assets/logo.svg" alt="BetterSPICE logo">
     <div>
       <div class="word">BETTER<b>SPICE</b></div>
-      <p>Installers for BetterSPICE <span data-v>0.2.0</span>, the live circuit simulator. Everything needed to set it up on a fresh computer is in this folder, offline.</p>
+      <p>Installers for BetterSPICE <span data-v>0.2.1</span>, the live circuit simulator. Everything needed to set it up on a fresh computer is in this folder, offline.</p>
       <div class="chips"><span class="chip on">Windows 10 / 11 x64</span><span class="chip on">Linux x86-64 (.deb, AppImage, Arch, NixOS)</span><span class="chip">macOS: build on a Mac</span></div>
     </div>
   </div>
 </header>
 <nav class="toc"><div class="wrap">
-  <a href="#start">Start here</a><a href="#new">What's new</a><a href="#folder">This folder</a><a href="#windows">Windows</a><a href="#linux">Linux</a><a href="#nixos">NixOS</a><a href="#arch">Arch Linux</a><a href="#macos">macOS</a><a href="#optional">Optional parts</a><a href="#check">Check it works</a><a href="#uninstall">Uninstall</a><a href="#trouble">Troubleshooting</a><a href="#tests">How it was tested</a>
+  <a href="#start">Start here</a><a href="#new">What's new</a><a href="#updates">Updates</a><a href="#folder">This folder</a><a href="#windows">Windows</a><a href="#linux">Linux</a><a href="#nixos">NixOS</a><a href="#arch">Arch Linux</a><a href="#macos">macOS</a><a href="#optional">Optional parts</a><a href="#check">Check it works</a><a href="#uninstall">Uninstall</a><a href="#trouble">Troubleshooting</a><a href="#tests">How it was tested</a>
 </div></nav>
 
 <main class="wrap">
@@ -101,21 +101,28 @@ footer { border-top: 1px solid var(--rule); margin-top: 40px; padding: 22px 0 40
   <div class="note warn"><b>Beta build for internal testing: includes TI's installer.</b> For the public release, switch to the download-page route (or obtain TI's permission).</div>
   <p class="lead">Most people: take the <b>Full</b> installer for your system. It holds everything: the app, ngspice, the bspice CLI, examples, parts library, user manual and the vendor model library. The App-only installers are smaller; add the Model library package to them later if you need vendor models.</p>
   <div class="grid3">
-    <div class="card"><span class="tag">Windows 10 / 11</span><h3>Full setup (recommended)</h3><p><code>Windows\BetterSPICE-0.2.0-beta-Windows-Full-Setup.exe</code>. One file, works offline, no administrator rights. <a href="#windows">Steps</a></p></div>
-    <div class="card"><span class="tag">Linux</span><h3>Full .deb or AppImage</h3><p><code>sudo apt install ./BetterSPICE-0.2.0-beta-Linux-Full-amd64.deb</code>, or run the Full AppImage. Native app and ngspice. <a href="#linux">Steps</a>. NixOS: the Nix package in <code>Linux\NixOS</code> (<a href="#nixos">steps</a>). Arch: the pacman packages in <code>Linux\Arch</code> (<a href="#arch">steps</a>).</p></div>
+    <div class="card"><span class="tag">Windows 10 / 11</span><h3>Full setup (recommended)</h3><p><code>Windows\BetterSPICE-0.2.1-Windows-Full-Setup.exe</code>. One file, works offline, no administrator rights. <a href="#windows">Steps</a></p></div>
+    <div class="card"><span class="tag">Linux</span><h3>Full .deb or AppImage</h3><p><code>sudo apt install ./BetterSPICE-0.2.1-Linux-Full-amd64.deb</code>, or run the Full AppImage. Native app and ngspice. <a href="#linux">Steps</a>. NixOS: the Nix package in <code>Linux\NixOS</code> (<a href="#nixos">steps</a>). Arch: the pacman packages in <code>Linux\Arch</code> (<a href="#arch">steps</a>).</p></div>
     <div class="card"><span class="tag">macOS</span><h3>Not built here</h3><p>A macOS build needs a Mac. The build command is in <code>macOS\README.txt</code>. <a href="#macos">Details</a></p></div>
   </div>
   <h3>Which file?</h3>
   <table>
     <tr><th>You want</th><th>Windows</th><th>Linux</th></tr>
-    <tr><td><b>Everything, one step</b> (most people)</td><td><code>BetterSPICE-0.2.0-beta-Windows-Full-Setup.exe</code></td><td><code>BetterSPICE-0.2.0-beta-Linux-Full-amd64.deb</code> or <code>...-Linux-Full-x86_64.AppImage</code></td></tr>
-    <tr><td>A small download, models later</td><td><code>BetterSPICE-0.2.0-beta-Windows-Setup.exe</code>, later <code>BetterSPICE-0.2.0-beta-Model-Library-Setup.exe</code></td><td><code>BetterSPICE-0.2.0-beta-Linux-amd64.deb</code> + <code>BetterSPICE-0.2.0-beta-Model-Library-all.deb</code>, or the App-only AppImage + <code>install-model-library.sh</code></td></tr>
-    <tr><td>Arch Linux (and Manjaro, EndeavourOS, CachyOS)</td><td>-</td><td><code>Linux\Arch\betterspice-full-0.2.0-1-x86_64.pkg.tar.zst</code> + the two it needs, with <code>pacman -U</code>. AppImage as a fallback. <a href="#arch">Steps</a></td></tr>
+    <tr><td><b>Everything, one step</b> (most people)</td><td><code>BetterSPICE-0.2.1-Windows-Full-Setup.exe</code></td><td><code>BetterSPICE-0.2.1-Linux-Full-amd64.deb</code> or <code>...-Linux-Full-x86_64.AppImage</code></td></tr>
+    <tr><td>A small download, models later</td><td><code>BetterSPICE-0.2.1-Windows-Setup.exe</code>, later <code>BetterSPICE-0.2.1-Model-Library-Setup.exe</code></td><td><code>BetterSPICE-0.2.1-Linux-amd64.deb</code> + <code>BetterSPICE-0.2.1-Model-Library-all.deb</code>, or the App-only AppImage + <code>install-model-library.sh</code></td></tr>
+    <tr><td>Arch Linux (and Manjaro, EndeavourOS, CachyOS)</td><td>-</td><td><code>Linux\Arch\betterspice-full-0.2.1-1-x86_64.pkg.tar.zst</code> + the two it needs, with <code>pacman -U</code>. AppImage as a fallback. <a href="#arch">Steps</a></td></tr>
   </table>
 </section>
 
 <section id="new">
-  <h2>What's new in 0.2 (beta)</h2>
+  <h2>What's new in 0.2.1 (beta)</h2>
+  <ul>
+    <li><b>Updates from inside the app</b>: BetterSPICE asks the private releases server for a newer version about two seconds after it starts and on Help &gt; Check for updates. An <b>Update</b> pill appears when there is one; it downloads, checks and installs, and Restart brings up the new version. The way the other apps do it.</li>
+    <li><b>Patches</b>: a small change comes as one small signed file with only the changed files. Double-click it, or Help &gt; Install patch file. It checks every file before it changes anything and puts everything back if a step fails. See <a href="#updates">Updates and patches</a>.</li>
+    <li><b>The scope no longer shimmers</b> from side to side, and a fast signal in a large window draws about ten times faster.</li>
+    <li><b>Windows setups unpack the model library with their own unpacker</b>: <code>tar.exe</code> skipped files whose names don't fit the PC's language, and paths over 260 characters.</li>
+  </ul>
+  <h3>New in 0.2</h3>
   <ul>
     <li><b>Guided tours</b> that walk through the editor, simulation, modules and the model library on a real circuit, with the controls highlighted and a "do it for me" option.</li>
     <li><b>F1 opens an in-app guide</b> for the part of the program you are in (the user manual PDF stays under Help &gt; User manual).</li>
@@ -140,6 +147,21 @@ footer { border-top: 1px solid var(--rule); margin-top: 40px; padding: 22px 0 40
   </ul>
 </section>
 
+<section id="updates">
+  <h2>Updates and patches</h2>
+  <p>A copy of 0.2.1 or newer finds new versions by itself. An older copy, or a PC with no internet, takes a patch file.</p>
+  <table>
+    <tr><th>System</th><th>Patch file</th><th>Run it</th></tr>
+    <tr><td>Windows</td><td><code>Windows\BetterSPICE-0.2.1-Windows-Patch.exe</code></td><td>Double-click. It finds the installed copy (the one that is open, or the registered one), says what changes and asks. Add <code>--dir &lt;folder&gt; --yes</code> to run it without questions.</td></tr>
+    <tr><td>Linux .deb</td><td><code>Linux/BetterSPICE-0.2.1-Linux-deb-Patch</code></td><td><code>sudo ./BetterSPICE-0.2.1-Linux-deb-Patch</code></td></tr>
+    <tr><td>Arch Linux</td><td><code>Linux/Arch/BetterSPICE-0.2.1-Arch-Patch</code></td><td><code>sudo ./BetterSPICE-0.2.1-Arch-Patch</code></td></tr>
+    <tr><td>AppImage</td><td>the new AppImage</td><td>Replace the file; from 0.2.1 the app does this itself.</td></tr>
+    <tr><td>NixOS</td><td>the new flake or closure</td><td>Nix's files can't be changed in place: see the NixOS section.</td></tr>
+  </table>
+  <p>These patches apply to 0.2.0 and newer. A patch changes the app's own files only: circuits, settings, parts and the model library stay. The app can stay open while it runs; it keeps its old code until it starts again. Running a patch twice changes nothing.</p>
+  <p>While the BetterSPICE repository is private, the app needs read access to check by itself: <code>update.json</code> beside the app. A patch file needs no server.</p>
+</section>
+
 <section id="folder">
   <h2>This folder</h2>
   <p class="lead">Only installers, the optional Model library packages, prerequisites and the manuals. Everything the app uses (examples, parts, symbols, icons, the manual, ngspice, bspice) is inside every installer. <code>CHECKSUMS.txt</code> has the SHA-256 of every file; <code>VERSION.txt</code> the version, build date and source commit.</p>
@@ -151,7 +173,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 40px; padding: 22px 0 40
   <p class="lead">Per-user install into <code>%LOCALAPPDATA%\BetterSPICE</code>. No administrator rights, no reboot.</p>
   <ol class="steps">
     <li><b>Run the Full setup</b>
-      Double-click <code>Windows\BetterSPICE-0.2.0-beta-Windows-Full-Setup.exe</code>. If SmartScreen says "Windows protected your PC" (the setup isn't code-signed), click <b>More info</b>, then <b>Run anyway</b>. Click <b>Next</b>, keep the folder, click <b>Next</b>. Unpacking the model library takes a few minutes.
+      Double-click <code>Windows\BetterSPICE-0.2.1-Windows-Full-Setup.exe</code>. If SmartScreen says "Windows protected your PC" (the setup isn't code-signed), click <b>More info</b>, then <b>Run anyway</b>. Click <b>Next</b>, keep the folder, click <b>Next</b>. Unpacking the model library takes a few minutes.
       <div class="shots"><!--SHOTS:app--></div>
       <p>Installed: BetterSPICE, ngspice 47, the <code>bspice</code> command-line tool and AI control server, the examples, parts library and user manual (Help &gt; User manual, <kbd>F1</kbd>), the vendor model library (2.8 GB in <code>&lt;install&gt;\models</code>), a Start menu shortcut and the <code>.bsc</code> / <code>.bspart</code> / <code>.bssym</code> file types with their own icons. It also installs the WebView2 runtime (carried offline) and the Visual C++ runtime when they're missing.</p>
     </li>
@@ -162,7 +184,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 40px; padding: 22px 0 40
     <li><b>Finish</b> Tick <b>Create desktop shortcut</b> if you want one, then <b>Finish</b>. See <a href="#check">Check it works</a>.</li>
   </ol>
   <h3>App-only setup + Model library</h3>
-  <p><code>BetterSPICE-0.2.0-beta-Windows-Setup.exe</code> installs the same app without the model library (about 60 MB). It downloads WebView2 if it's missing (needs internet). Add the models any time with <code>BetterSPICE-0.2.0-beta-Model-Library-Setup.exe</code>: it finds the BetterSPICE folder by itself and unpacks into its <code>models</code> folder. Restart BetterSPICE afterwards.</p>
+  <p><code>BetterSPICE-0.2.1-Windows-Setup.exe</code> installs the same app without the model library (about 60 MB). It downloads WebView2 if it's missing (needs internet). Add the models any time with <code>BetterSPICE-0.2.1-Model-Library-Setup.exe</code>: it finds the BetterSPICE folder by itself and unpacks into its <code>models</code> folder. Restart BetterSPICE afterwards.</p>
   <div class="shots"><!--SHOTS:models--></div>
   <h3>Prerequisites (normally nothing to do)</h3>
   <table>
@@ -173,9 +195,9 @@ footer { border-top: 1px solid var(--rule); margin-top: 40px; padding: 22px 0 40
     <tr><td>PSpice for TI</td><td>Only for Cadence-encrypted TI models.</td><td>Offered at the end of the setup (TI's installer, interactive).</td></tr>
   </table>
   <h3>Silent install (IT / scripts)</h3>
-<pre><code>BetterSPICE-0.2.0-beta-Windows-Full-Setup.exe /S                        :: default folder, no PSpice offer
-BetterSPICE-0.2.0-beta-Windows-Full-Setup.exe /S /D=D:\Apps\BetterSPICE :: chosen folder (/D last, no quotes)
-BetterSPICE-0.2.0-beta-Model-Library-Setup.exe /S                       :: models for an App-only install</code></pre>
+<pre><code>BetterSPICE-0.2.1-Windows-Full-Setup.exe /S                        :: default folder, no PSpice offer
+BetterSPICE-0.2.1-Windows-Full-Setup.exe /S /D=D:\Apps\BetterSPICE :: chosen folder (/D last, no quotes)
+BetterSPICE-0.2.1-Model-Library-Setup.exe /S                       :: models for an App-only install</code></pre>
 </section>
 
 <section id="linux">
@@ -185,20 +207,20 @@ BetterSPICE-0.2.0-beta-Model-Library-Setup.exe /S                       :: model
   <ol class="steps">
     <li><b>Full .deb (Ubuntu, Debian, Mint): everything in one package</b>
 <pre><code>cd "BetterSpice Installer/Linux"
-sudo apt install ./BetterSPICE-0.2.0-beta-Linux-Full-amd64.deb</code></pre>
+sudo apt install ./BetterSPICE-0.2.1-Linux-Full-amd64.deb</code></pre>
       apt pulls in WebKitGTK and the libraries it needs. You get BetterSPICE in the applications menu, the <code>betterspice</code> and <code>bspice</code> commands, the <code>.bsc</code> / <code>.bspart</code> / <code>.bssym</code> file types with icons, ngspice (<code>/usr/lib/BetterSPICE/vendor/ngspice/bin</code>), examples, parts, the manual and the model library (<code>/usr/lib/BetterSPICE/models</code>).
     </li>
     <li><b>Or the Full AppImage (any distribution, nothing to install)</b>
-<pre><code>chmod +x BetterSPICE-0.2.0-beta-Linux-Full-x86_64.AppImage
-./BetterSPICE-0.2.0-beta-Linux-Full-x86_64.AppImage</code></pre>
+<pre><code>chmod +x BetterSPICE-0.2.1-Linux-Full-x86_64.AppImage
+./BetterSPICE-0.2.1-Linux-Full-x86_64.AppImage</code></pre>
       Needs FUSE 2 (<code>sudo apt install libfuse2t64</code> on Ubuntu 24.04), or run it with <code>--appimage-extract-and-run</code>. The model library is inside the AppImage. AppImages register no file types.
     </li>
     <li><b>App-only packages + Model library</b>
-<pre><code>sudo apt install ./BetterSPICE-0.2.0-beta-Linux-amd64.deb ./BetterSPICE-0.2.0-beta-Model-Library-all.deb
+<pre><code>sudo apt install ./BetterSPICE-0.2.1-Linux-amd64.deb ./BetterSPICE-0.2.1-Model-Library-all.deb
 # App-only AppImage, or no root: unpack the library for your account
 ./install-model-library.sh            # ~/.local/share/BetterSPICE/models
 sudo ./install-model-library.sh --system   # /usr/share/betterspice/models</code></pre>
-      <code>install-model-library.sh</code> unpacks <code>Model-Library/BetterSPICE-0.2.0-beta-Model-Library.zip</code> (needs <code>unzip</code>). BetterSPICE finds the library the next time it starts.
+      <code>install-model-library.sh</code> unpacks <code>Model-Library/BetterSPICE-0.2.1-Model-Library.zip</code> (needs <code>unzip</code>). BetterSPICE finds the library the next time it starts.
     </li>
     <li><b>Optional: PSpice for TI under Wine</b> (Cadence-encrypted models only; manual step)
 <pre><code>sudo apt install wine winetricks
@@ -216,8 +238,8 @@ export BSPICE_WINE=/usr/bin/wine BSPICE_PSPICE="$HOME/.wine/drive_c/Cadence/PSpi
   <p class="lead">On NixOS, use the <b>Nix package</b> in <code>Linux\NixOS</code>. It builds BetterSPICE from source with nixpkgs, so the app runs on the system's own WebKitGTK, Mesa and GPU drivers (native hardware rendering), with ngspice from nixpkgs and the <code>bspice</code> CLI. The folder also has a prebuilt copy (a Nix closure) that imports without building, and a fallback script for the AppImage. <code>Linux\NixOS\README.md</code> has every step, the NixOS and home-manager configuration and the troubleshooting table.</p>
   <ol class="steps">
     <li><b>Flake (builds on the machine, about 15 to 30 minutes)</b>
-<pre><code>tar -xzf betterspice-flake-0.2.0.tar.gz &amp;&amp; cd betterspice-flake-0.2.0
-nix-store --add-fixed sha256 /path/to/Model-Library/BetterSPICE-0.2.0-beta-Model-Library.zip   # once, for -full
+<pre><code>tar -xzf betterspice-flake-0.2.1.tar.gz &amp;&amp; cd betterspice-flake-0.2.1
+nix-store --add-fixed sha256 /path/to/Model-Library/BetterSPICE-0.2.1-Model-Library.zip   # once, for -full
 nix run .#betterspice-full                 # try it
 nix profile install .#betterspice-full     # install for your user</code></pre>
       <code>betterspice-full</code> = app + <code>bspice</code> + model library; <code>betterspice</code> = without the model library; <code>betterspice-models</code> = the library alone. Without flakes: <code>nix-build -A betterspice-full</code>.
@@ -248,13 +270,13 @@ hardware.graphics.enable = true;</code></pre>
   <ol class="steps">
     <li><b>Install (everything)</b>
 <pre><code>cd "BetterSpice Installer/Linux/Arch"
-sudo pacman -U ./betterspice-full-0.2.0-1-x86_64.pkg.tar.zst ./betterspice-0.2.0-1-x86_64.pkg.tar.zst ./betterspice-models-0.2.0-1-x86_64.pkg.tar.zst</code></pre>
-      <code>betterspice-full</code> only depends on the other two; pacman fetches <code>webkit2gtk-4.1</code>, <code>gtk3</code>, <code>libsoup3</code>, <code>ngspice</code> and the rest from the official repositories. App only (no vendor models): install just <code>betterspice-0.2.0-1-x86_64.pkg.tar.zst</code>.
+sudo pacman -U ./betterspice-full-0.2.1-1-x86_64.pkg.tar.zst ./betterspice-0.2.1-1-x86_64.pkg.tar.zst ./betterspice-models-0.2.1-1-x86_64.pkg.tar.zst</code></pre>
+      <code>betterspice-full</code> only depends on the other two; pacman fetches <code>webkit2gtk-4.1</code>, <code>gtk3</code>, <code>libsoup3</code>, <code>ngspice</code> and the rest from the official repositories. App only (no vendor models): install just <code>betterspice-0.2.1-1-x86_64.pkg.tar.zst</code>.
     </li>
     <li><b>Or build the packages yourself</b>
 <pre><code>cd Arch
-cp ../../Model-Library/BetterSPICE-0.2.0-beta-Model-Library.zip .
-makepkg -s                 # PKGBUILD + BetterSPICE-0.2.0-src.tar.gz; about 25 minutes, needs internet</code></pre>
+cp ../../Model-Library/BetterSPICE-0.2.1-Model-Library.zip .
+makepkg -s                 # PKGBUILD + BetterSPICE-0.2.1-src.tar.gz; about 25 minutes, needs internet</code></pre>
     </li>
     <li><b>AppImage as a fallback</b>: the Full AppImage runs on Arch too (<code>sudo pacman -S fuse2</code>, or <code>--appimage-extract-and-run</code>). It carries Ubuntu's WebKitGTK; the native package is better for GPU drivers.</li>
     <li><b>PSpice for TI</b> (Cadence-encrypted models only): <code>sudo pacman -S wine</code>, then as in the Linux section.</li>
@@ -324,7 +346,7 @@ npx --prefix ../ui tauri build --bundles app,dmg</code></pre>
   <!--TESTS-->
 </section>
 </main>
-<footer><div class="wrap">BetterSPICE <span data-v>0.2.0</span> · <!--BUILD--> · Vendor model files belong to their makers and are unchanged. PSpice and PSpice for TI are products of Cadence Design Systems and Texas Instruments, installed by their own installer.</div></footer>
+<footer><div class="wrap">BetterSPICE <span data-v>0.2.1</span> · <!--BUILD--> · Vendor model files belong to their makers and are unchanged. PSpice and PSpice for TI are products of Cadence Design Systems and Texas Instruments, installed by their own installer.</div></footer>
 <div class="lightbox" id="lb"><img alt=""></div>
 <script>
 document.querySelectorAll('figure img').forEach(i => i.addEventListener('click', () => { const lb = document.getElementById('lb'); lb.querySelector('img').src = i.src; lb.classList.add('on'); }));

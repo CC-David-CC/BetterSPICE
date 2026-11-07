@@ -1,4 +1,4 @@
-//! The app's own updates (crates/bs-update): ask the private releases repo for a newer version, download and check it,
+//! The app's own updates (crates/bs-update): ask the BetterSPICE repo's releases for a newer version, download and check it,
 //! install it; or install a patch file by hand. The UI side is ui/src/shell/Updates.tsx.
 //!
 //! - `update_status() -> {version, platform, root, access, how, recovered}`; `how` says what this kind of install can do

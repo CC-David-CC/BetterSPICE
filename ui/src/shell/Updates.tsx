@@ -80,7 +80,7 @@ export async function startUpdates() {
     const r = st.recovered;
     if (r?.finished) showToast(`Updated to ${r.finished.version} (from ${r.finished.from})`);
     if (r?.rolled_back) showToast(`An update to ${r.rolled_back} was cut off: the earlier version was put back`);
-    if (autoCheck.peek() && st.access) setTimeout(() => { void check(true); }, 2000);
+    if (autoCheck.peek()) setTimeout(() => { void check(true); }, 2000);
   } catch (e) { console.warn('update status', e); }
 }
 
@@ -151,7 +151,6 @@ export function UpdateDialog() {
         <div class="about-b">
           {body}
           {warning.value && <p class="muted">{warning.value}</p>}
-          {cur && !cur.access && st.s !== 'patch' && st.s !== 'restart' && st.s !== 'work' && <p class="muted">This copy has no access to the releases server, so it can't check by itself. A patch file installs without it.</p>}
         </div>
         <div class="dlg-f">
           <label class="update-auto"><input type="checkbox" checked={autoCheck.value} onChange={e => setAuto((e.currentTarget as HTMLInputElement).checked)} /> Check at every start</label>
