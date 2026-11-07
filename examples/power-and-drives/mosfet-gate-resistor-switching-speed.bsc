@@ -41,8 +41,8 @@
     {"label":"V drain Rg=220","kind":"v","at":[17,43]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,23],"text":"Top: RGA = 10 ohm. With Cgs 1.5 nF the\ngate time constant is 15 ns: a fast\nedge, with the highest dV/dt.","explain":true},
-    {"kind":"text","at":[1,33],"text":"Bottom: RGB = 220 ohm, 330 ns. The drain edge is\nslower: less EMI, more switching loss.","explain":true},
-    {"kind":"text","at":[1,27],"text":"Both load resistors are\n12 ohm from 12 V: 1 A.\nThe gate sits on the\nMiller plateau while the\ndrain falls.","explain":true}
+    {"kind":"text","at":[21,14],"text":"WHAT IT DOES: shows how the gate resistor sets how fast a MOSFET switches.\nThe two halves are identical except for that resistor: 10 ohm (top) and\n220 ohm (bottom).\n\nHOW IT WORKS: a gate pulse has to charge the gate before the MOSFET\nconducts, and the gate resistor limits how fast. When the gate passes the\n3 V threshold the MOSFET starts to conduct and its drain falls from 12 V.\nThe falling drain pushes current through the small capacitor between drain\nand gate (CGD, 0.3 nF) back into the gate, and the gate resistor has to\nsupply it: the gate voltage stalls at about 3.4 V while the drain falls.\nThis stall is called the Miller plateau, after the effect of that\ncapacitor. Only when the drain has finished falling does the gate go on to\n10 V. A big resistor supplies little current, so the stall is long and the\ndrain edge slow.\n\nWATCH: Rg 10 ohm: the gate crosses 3 V at 108 ns and the drain is down by\n115 ns. Rg 220 ohm: the gate needs 270 ns to reach 3 V, then the drain\ntakes about 110 ns to fall. At turn-off the 10 ohm drain rises in about 20\nns, the 220 ohm one in about 0.2 us.\n\nTRY: set RGB to 47 ohm: the drain falls in about 25 ns instead of 110 ns.","explain":true},
+    {"kind":"text","at":[19,9],"text":"Top: RGA = 10 ohm. With Cgs 1.5 nF\nthe gate time constant is 15 ns: a\nfast edge, with the highest dV/dt\n(and EMI). Both loads are 12 ohm\nfrom 12 V: 1 A when on.","explain":true},
+    {"kind":"text","at":[19,35],"text":"Bottom: RGB = 220 ohm, 330 ns time\nconstant. The drain edge is slower:\nless EMI, more switching loss.","explain":true}
   ]
 }

@@ -31,8 +31,9 @@
     {"label":"I coil","kind":"i","part":"LS"}
   ],
   "graphics": [
-    {"kind":"text","at":[3,7],"text":"U1 ORs VPULL (30 ms from 5 ms) with VPWM (20\nkHz, 30 %). The gate has full drive during\npull-in, then only the PWM.","explain":true},
-    {"kind":"text","at":[6,3],"text":"LS (50 mH, tau = 2 ms) and RSOL (24 ohm) are the\ncoil. Full current 12 V / 24 ohm = 0.5 A, held at\n0.145 A. D1 carries it between pulses.","explain":true},
-    {"kind":"text","at":[15,16],"text":"Hold power is (0.145\n/ 0.5)^2 = 8 % of\nthe pull-in power:\nalmost 90 % less.","explain":true}
+    {"kind":"text","at":[26,2],"text":"WHAT IT DOES: pulls a solenoid in with full current, then holds it\nwith a fraction of the power.\n\nHOW IT WORKS: a solenoid needs a strong pull to move but much less to\nhold. M1 switches the coil (LS 50 mH in series with RSOL 24 ohm) on\nfrom 12 V. U1 is an OR gate: M1 is on if either input is high. VPULL\nstays high for 30 ms (from 5 ms), so M1 stays on and the coil current\nbuilds, with a 2 ms time constant, to 0.5 A (12 V / 24 ohm). After\nthat only VPWM is left: a 20 kHz signal that is high for 30 % of each\nperiod, so M1 is on 15 us and off 35 us. The coil's inductance means\nits current cannot follow such short pulses: it settles to the\naverage, 0.145 A. When M1 opens, D1 gives the coil current a path, so\nthere is no voltage spike.\n\nWATCH: I coil is 0.50 A at 30 ms and 0.145 A afterwards (ripple 3 mA\npeak to peak). Coil power drops from 6 W to 0.5 W, a cut of 92 %.\n\nTRY: set VPWM's width to 25 us (50 % duty): the hold current rises to\n0.25 A. Set it to 5 us (10 %): 45 mA.","explain":true},
+    {"kind":"text","at":[3,6.8],"text":"U1 ORs VPULL (30 ms from 5 ms) with VPWM\n(20 kHz, 30 %): full drive during\npull-in, then only the PWM.","explain":true},
+    {"kind":"text","at":[6,3],"text":"LS (50 mH) and RSOL (24 ohm) are\nthe coil. 12 V / 24 ohm = 0.5 A at\nfull drive.","explain":true},
+    {"kind":"text","at":[15,16.2],"text":"M1 switches the coil. D1\ncarries the coil current\nbetween PWM pulses.","explain":true}
   ]
 }
