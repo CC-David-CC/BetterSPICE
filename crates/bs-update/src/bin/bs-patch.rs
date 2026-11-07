@@ -64,8 +64,11 @@ fn candidates(own: &Path) -> Vec<PathBuf> {
             out.push(p);
         }
     };
+    // a patch put inside an install means that install
     if let Some(d) = own.parent() {
-        add(d.to_path_buf());
+        if looks_installed(d) {
+            return vec![d.to_path_buf()];
+        }
     }
     #[cfg(windows)]
     {
