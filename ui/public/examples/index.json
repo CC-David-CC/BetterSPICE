@@ -1468,7 +1468,7 @@
     "family": "analog",
     "slug": "led-current-sink-opamp-npn",
     "name": "LED driver: op-amp and NPN current sink set by a control voltage",
-    "description": "The op-amp drives an NPN transistor until the voltage across the 100 Ω emitter resistor equals the control voltage, so the LED current is Vctl / 100 Ω whatever the LED's forward voltage or the supply: 5, 10 and 20 mA for 0.5, 1 and 2 V. The collector current differs from the emitter current only by the base current (under 1 %).",
+    "description": "The op-amp drives an NPN transistor until the voltage across the 100 Ω emitter resistor equals the control voltage, so the LED current is Vctl / 100 Ω whatever the LED's forward voltage or the supply: 5, 10 and 20 mA for 0.5, 1 and 2 V. At 20 mA it needs 2 V (RE) + about 1.9 V (LED) + 3 V (150 ohm) + 0.2 V (transistor) = 7.1 V, so the supply is 9 V; from 5 V the current would stop near 7.7 mA. The collector current differs from the emitter current only by the base current (under 1 %).",
     "file": "op-amp-circuits/led-current-sink-opamp-npn.bsc"
   },
   {

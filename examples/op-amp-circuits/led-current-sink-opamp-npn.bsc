@@ -2,11 +2,11 @@
   "bsc": 1,
   "name": "LED driver: op-amp and NPN current sink set by a control voltage",
   "category": "Op-amp circuits",
-  "description": "The op-amp drives an NPN transistor until the voltage across the 100 Ω emitter resistor equals the control voltage, so the LED current is Vctl / 100 Ω whatever the LED's forward voltage or the supply: 5, 10 and 20 mA for 0.5, 1 and 2 V. The collector current differs from the emitter current only by the base current (under 1 %).",
+  "description": "The op-amp drives an NPN transistor until the voltage across the 100 Ω emitter resistor equals the control voltage, so the LED current is Vctl / 100 Ω whatever the LED's forward voltage or the supply: 5, 10 and 20 mA for 0.5, 1 and 2 V. At 20 mA it needs 2 V (RE) + about 1.9 V (LED) + 3 V (150 ohm) + 0.2 V (transistor) = 7.1 V, so the supply is 9 V; from 5 V the current would stop near 7.7 mA. The collector current differs from the emitter current only by the base current (under 1 %).",
   "sim": {"dt":0.00001,"speed":0.0009,"vRange":6,"simulate":{"stop":0.009,"maxStep":0.00002}},
   "parts": [
     {"id":"V1","type":"vpwl","pins":[[8,18],[8,22]],"p":{"points":[[0,0.5],[0.003,0.5],[0.0030001,1],[0.006,1],[0.0060001,2],[1,2]]}},
-    {"id":"VS","type":"vdc","pins":[[8,28],[8,32]],"p":{"v":5}},
+    {"id":"VS","type":"vdc","pins":[[8,28],[8,32]],"p":{"v":9}},
     {"id":"RLED","type":"res","pins":[[15,9],[15,13]],"p":{"r":150}},
     {"id":"LD","type":"led","pins":[[15,18],[15,22]],"p":{"color":"red"}},
     {"id":"U1","type":"opamp","variant":"3pin","pins":[[12,31],[12,29],[18,30]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},

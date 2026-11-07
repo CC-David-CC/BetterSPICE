@@ -29,14 +29,14 @@ export default function (def) {
   });
 
   def({ slug: 'led-current-sink-opamp-npn', category: cat, name: 'LED driver: op-amp and NPN current sink set by a control voltage',
-    description: 'The op-amp drives an NPN transistor until the voltage across the 100 Ω emitter resistor equals the control voltage, so the LED current is Vctl / 100 Ω whatever the LED\'s forward voltage or the supply: 5, 10 and 20 mA for 0.5, 1 and 2 V. The collector current differs from the emitter current only by the base current (under 1 %).',
+    description: 'The op-amp drives an NPN transistor until the voltage across the 100 Ω emitter resistor equals the control voltage, so the LED current is Vctl / 100 Ω whatever the LED\'s forward voltage or the supply: 5, 10 and 20 mA for 0.5, 1 and 2 V. At 20 mA it needs 2 V (RE) + about 1.9 V (LED) + 3 V (150 ohm) + 0.2 V (transistor) = 7.1 V, so the supply is 9 V; from 5 V the current would stop near 7.7 mA. The collector current differs from the emitter current only by the base current (under 1 %).',
     sim: SIM(1e-5, 0.009, 6, 0.0009) }, c => {
     const S = sch(c, { W: 13, H: 12 });
-    S.V('V1', 'vpwl', 'CTL', 0, { points: [[0, 0.5], [3e-3, 0.5], [3.0001e-3, 1], [6e-3, 1], [6.0001e-3, 2], [1, 2]] }, 0, 0); S.DC('VS', 'VS', 5, 0, 1.6);
+    S.V('V1', 'vpwl', 'CTL', 0, { points: [[0, 0.5], [3e-3, 0.5], [3.0001e-3, 1], [6e-3, 1], [6.0001e-3, 2], [1, 2]] }, 0, 0); S.DC('VS', 'VS', 9, 0, 1.6);
     S.R('RLED', 'VS', 'A', 150, 2.6, -2.0, 'v'); S.p('LD', 'led', 2.6, -0.2, 'v', ['A', 'C'], { color: 'red' });
     A(S, 'U1', 2.0, 1.6, ['CTL', 'E', 'B']); S.p('Q1', 'npn', 3.8, 1.2, 'r', ['C', 'B', 'E'], Q3904); S.R('RE', 'E', 0, 100, 4.6, 2.8, 'v');
     S.v('V ctl', 'CTL').v('V sense', 'E').v('V led', 'C');
-    S.note('LED current = V(sense) / 100 ohm: 5 mA, 10 mA, 20 mA. The 150 ohm resistor from the 5 V supply only limits the transistor\'s dissipation.');
+    S.note('LED current = V(sense) / 100 ohm: 5 mA, 10 mA, 20 mA. The 150 ohm resistor from the 9 V supply only limits the transistor\'s dissipation.');
   });
 }
 
