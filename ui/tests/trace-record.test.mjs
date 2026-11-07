@@ -15,6 +15,18 @@ const all = (a = -Infinity, b = Infinity, budget = 4096) => [{ a, b, budget }];
 const increasing = x => { for (let i = 1; i < x.length; i++) if (!(x[i] > x[i - 1])) return false; return true; };
 function extent(v) { let lo = Infinity, hi = -Infinity; for (const y of v) { if (y < lo) lo = y; if (y > hi) hi = y; } return [lo, hi]; }
 
+test('a newer read leaves the read a plot is about to draw intact (the trace jumped left and right)', () => {
+  const rec = run(new TraceRecord(2), 3000);
+  const first = rec.view(all(), rec.newest);
+  const x = Array.from(first.x), v = Array.from(first.v[0]);
+  // the app reads again before the plot has drawn the first read
+  run(rec, 500, sine, 3000);
+  rec.view(all(), rec.newest);
+  rec.view(all(), rec.newest);
+  assert.deepEqual(Array.from(first.x), x);
+  assert.deepEqual(Array.from(first.v[0]), v);
+});
+
 test('fewer rows than the budget come back exactly as recorded', () => {
   const rec = run(new TraceRecord(2), 3000);
   const w = rec.view(all(), rec.newest);

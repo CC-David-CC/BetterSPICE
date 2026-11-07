@@ -15,7 +15,7 @@ function digitsFor(lo: number, hi: number, step: number): number {
 const tickDigits = (t: number[]) => (t.length > 1 ? digitsFor(t[0], t[t.length - 1], Math.abs(t[1] - t[0])) : 3);
 import { theme, voltageColours } from '@/state/ui';
 import { effect } from '@preact/signals';
-import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks, columnRange } from './decimate';
+import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks, columnRange, timeColumns } from './decimate';
 import type { Series } from './types';
 import { ScrubTrack } from './ScrubTrack';
 
@@ -30,6 +30,14 @@ export interface WaveViewProps {
   cursors?: boolean;
   onCursorsChange?: (on: boolean) => void;
   readout?: boolean;
+  /** the x range when nothing is zoomed, instead of the first to the last point. The live scope's first point sits on the
+   *  recording's bin grid, so taking the axis from it stretched and snapped back the trace as the run went on. */
+  fullRange?: [number, number];
+  /** the trace moves under the axis (the live scope, unless a trigger holds it still): zoomed-out columns follow the
+   *  signal's time (timeColumns), not the screen */
+  scrolling?: boolean;
+  /** the run is still shorter than the window: the axis stretches every frame */
+  filling?: boolean;
   /** bump to reset zoom */
   resetKey?: number;
   zoomCmd?: { n: number; dir: 1 | -1 };
@@ -106,10 +114,11 @@ export function WaveView(props: WaveViewProps) {
   const setPh = (t: number | null) => (props.onPlayhead ? props.onPlayhead(t) : setPhOwn(t));
   const [phText, setPhText] = useState<string | null>(null);
   const drag = useRef<{ kind: 'box' | 'pan' | 'cur' | 'ph'; which?: 0 | 1; sx: number; sy: number; xr: Range; pane: number } | null>(null);
+  const barsOn = useRef(false);
 
   const n = x.length;
   // (a sweep of one point gets an axis around that point: start = stop, or a step larger than the range)
-  const fullX: Range = n > 1 ? [Number(x[0]), Number(x[n - 1])] : n === 1 ? (xLog ? [Number(x[0]) / 2, Number(x[0]) * 2] : [Number(x[0]) - (Math.abs(Number(x[0])) * 0.1 || 1), Number(x[0]) + (Math.abs(Number(x[0])) * 0.1 || 1)]) : [0, 1];
+  const fullX: Range = props.fullRange ?? (n > 1 ? [Number(x[0]), Number(x[n - 1])] : n === 1 ? (xLog ? [Number(x[0]) / 2, Number(x[0]) * 2] : [Number(x[0]) - (Math.abs(Number(x[0])) * 0.1 || 1), Number(x[0]) + (Math.abs(Number(x[0])) * 0.1 || 1)]) : [0, 1]);
   const vx: Range = props.xRange ?? xr ?? fullX;
   // readout digits: resolve a thousandth of the visible span (65.50123 ms when zoomed in, not 65.5 ms)
   const rd = xLog ? 4 : Math.max(4, digitsFor(vx[0] + off, vx[1] + off, (vx[1] - vx[0]) / 1000));
@@ -247,7 +256,10 @@ export function WaveView(props: WaveViewProps) {
         const k0 = props.xLog ? Math.max(i0, lowerBound(x, Number.MIN_VALUE)) : i0;
         const xFloor = props.xLog && k0 < n ? Number(x[k0]) : -Infinity;
         const count = i1 - k0;
-        if (count <= plotW * 2) {
+        // (a margin both ways: a read's size changes by a few points per frame, and a trace near the limit swapped between
+        // line and bars all the time)
+        barsOn.current = count > plotW * (barsOn.current ? 1.8 : 2.2);
+        if (!barsOn.current) {
           for (let k = k0; k < i1; k++) { const px = toPx(Number(x[k])), py = toPy(s.values[k]); k === k0 ? g.moveTo(px, py) : g.lineTo(px, py); }
           g.stroke();
           // a single point has no line to draw
@@ -258,7 +270,16 @@ export function WaveView(props: WaveViewProps) {
           // shows a value the line never reaches. A single stroke zig-zagging over thousands of columns (a fast signal
           // zoomed out) took the GPU tens of ms per frame; bars cost about as much as a plain line.
           g.fillStyle = g.strokeStyle;
-          for (let col = 0; col < plotW; col++) {
+          if (props.scrolling && !xLog && vx[1] > vx[0]) {
+            const { first, step, count, origin, width } = timeColumns(vx[0], vx[1], off, plotW, !!props.filling && !props.xRange && !xr);
+            for (let c = 0; c < count; c++) {
+              const xa = (first + c) * step - off;
+              const [lo, hi] = columnRange(x, s.values, xa, xa + step);
+              if (!(lo <= hi)) continue;
+              const y0 = toPy(hi), y1 = toPy(lo), h = Math.max(1.5, y1 - y0);
+              g.fillRect(PAD_L + origin + c * width, (y0 + y1) / 2 - h / 2, width, h);
+            }
+          } else for (let col = 0; col < plotW; col++) {
             const xb = toX(PAD_L + col + 1);
             if (xb <= xFloor) continue;
             const [lo, hi] = columnRange(x, s.values, Math.max(xFloor, toX(PAD_L + col)), xb);

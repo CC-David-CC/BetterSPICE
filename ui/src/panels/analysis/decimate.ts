@@ -95,6 +95,22 @@ export function columnRange(x: Arr, v: Arr, xa: number, xb: number): [number, nu
   return lo <= hi ? [lo, hi] : [NaN, NaN];
 }
 
+/** Pixel columns tied to the signal's own time, for a plot that scrolls. Columns tied to the screen each cover another
+ *  slice of a fast signal after every scroll, so a dense band's fine detail changes all over the plot from frame to frame
+ *  and seems to slide left and right. Here a moment always falls in the same column and the picture moves as one piece.
+ *  x + off is the absolute time; column c covers [(first + c) * step - off, + step) and is drawn at `origin + c * width`
+ *  pixels from the plot's left edge. Exact: one pixel per column, moved by whole pixels. `ladder`, for a span that changes
+ *  every frame (a scope still filling its window): the step is the next power of two, so the columns keep their contents
+ *  while the plot stretches, and are up to 2 px wide. */
+export function timeColumns(lo: number, hi: number, off: number, plotW: number, ladder = false): { first: number; step: number; count: number; origin: number; width: number } {
+  const perPx = (hi - lo) / plotW;
+  const step = ladder ? Math.pow(2, Math.ceil(Math.log2(perPx))) : perPx;
+  const first = Math.floor((lo + off) / step);
+  const at = (first * step - off - lo) / perPx;
+  const width = step / perPx;
+  return { first, step, count: Math.ceil(plotW / width) + 2, origin: ladder ? at : Math.round(at), width };
+}
+
 export function niceTicks(lo: number, hi: number, maxTicks: number): number[] {
   if (!(hi > lo)) return [lo];
   const span = hi - lo, raw = span / Math.max(1, maxTicks);

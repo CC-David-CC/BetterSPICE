@@ -15,6 +15,8 @@ const MIN_CAP = 1 << 16;
 const CAP_DIV = 3;
 const MAX_LEVELS = 14;
 export const RECORD_BYTES = 192 * 1024 * 1024;
+/** Reads that stay intact at once: the one being drawn, the one rendered and the newest. */
+const VIEW_BUFFERS = 4;
 
 export interface ViewPiece { a: number; b: number; budget: number }
 export interface View { x: Float64Array; v: Float64Array[]; n: number }
@@ -71,8 +73,8 @@ export class TraceRecord {
   private levels: Level[] = [];
   private traces: number;
   private caps: number[];
-  private xBuf = new Float64Array(0);
-  private vBufs: Float64Array[] = [];
+  private bufs: { x: Float64Array; v: Float64Array[] }[] = Array.from({ length: VIEW_BUFFERS }, () => ({ x: new Float64Array(0), v: [] }));
+  private nextBuf = 0;
   /** rows ever pushed */
   rows = 0;
   private bytes: number;
@@ -156,10 +158,15 @@ export class TraceRecord {
   /** Copy of the record over the pieces (oldest first, not overlapping), with x relative to tEnd. Each piece takes the
    *  finest level with at most `budget` entries in it; what that level no longer holds comes from a coarser one. */
   view(pieces: ViewPiece[], tEnd: number, fresh = false): View {
-    const out = { n: 0, last: -Infinity, x: fresh ? new Float64Array(0) : this.xBuf, v: fresh ? [] as Float64Array[] : this.vBufs };
+    // The buffers take turns: a plot draws after it rendered, and by then a newer read may have been made. In one shared
+    // buffer that read overwrote the older one, so the plot drew the newer rows on the older time axis and the next frame
+    // put them back: the trace jumped left and right. (`fresh`: a copy the caller keeps.)
+    const buf = this.bufs[this.nextBuf];
+    if (!fresh) this.nextBuf = (this.nextBuf + 1) % this.bufs.length;
+    const out = { n: 0, last: -Infinity, x: fresh ? new Float64Array(0) : buf.x, v: fresh ? [] as Float64Array[] : buf.v };
     if (out.v.length !== this.traces) out.v = Array.from({ length: this.traces }, () => new Float64Array(out.x.length));
     for (const p of pieces) this.emit(p.a, p.b, p.budget, tEnd, out, 0);
-    if (!fresh) { this.xBuf = out.x; this.vBufs = out.v; }
+    if (!fresh) { buf.x = out.x; buf.v = out.v; }
     return { x: out.x.subarray(0, out.n), v: out.v.map(a => a.subarray(0, out.n)), n: out.n };
   }
 

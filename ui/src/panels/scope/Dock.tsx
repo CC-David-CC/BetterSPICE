@@ -220,6 +220,8 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
   if (!xRange) { const own = scopePaneRange.value[i]; xRange = linked ? scopeLinkedRange.value : own !== undefined ? own : scopePauseRange.value; }
   // no data yet: the axis shows the first screen, 0 .. window (never negative times)
   if (data.x.length < 2) xRange = [0, data.window];
+  // running: exactly the window (or all there is while the run is shorter), not from whichever point the read starts at
+  const fullRange: [number, number] | undefined = running.value && !o.hold && data.x.length > 1 ? [Math.max(Number(data.x[0]), -data.window), 0] : undefined;
   // stats and CSV export cover what the plot shows
   const vis = xRange ?? seen;
   const onRange = (r: [number, number] | null) => {
@@ -271,7 +273,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
       </div>
       <div class="sp-plot scope-live">
         {/* no probes: say how to add one, with no axes of a plot that has nothing to show */}
-        {data.series.length ? <WaveView x={data.x} xOffset={data.tEnd} xUnit="s" live playhead={running.value ? null : scopePlayhead.value} onPlayhead={t => { scopePlayhead.value = t; }} panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} />
+        {data.series.length ? <WaveView x={data.x} xOffset={data.tEnd} xUnit="s" live playhead={running.value ? null : scopePlayhead.value} onPlayhead={t => { scopePlayhead.value = t; }} panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} fullRange={fullRange} scrolling={!o.trigger.on} filling={!!fullRange && fullRange[0] > -data.window} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} />
           : <div class="sp-empty" role="status"><span>{i === 0 && n === 1 ? 'No probes yet.' : 'Empty scope.'} Select a part and press Add to scope in the Inspector, drag a trace name here, or</span>
             <button class="btn2 sm" onClick={() => { activeScope.value = i; C.setTool('probe'); }}><Icon name="probe" size={14} />Probe tool (P)</button></div>}
         {(o.hold || o.trigger.on || o.scale !== 'auto') && (
