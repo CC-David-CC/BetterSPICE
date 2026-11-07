@@ -63,6 +63,6 @@
     {"kind":"text","at":[32.91,26.23],"text":"WATCH: SER is a 1 ms pulse every 8 ms and Clock ticks at 1 kHz. QA is high from\n1.5 ms to 2.5 ms, QD from 4.5 ms to 5.5 ms and QH from 8.5 ms to 9.5 ms, so the\nhigh level steps down one output per millisecond. I LED 1 is a 5.8 mA pulse\nwhile its LED is lit.\n\nTRY: set VSER's width to 2 ms. Two ones are shifted in, so two neighbouring LEDs\nare lit at a time and the pair walks down the bar.","explain":true},
     {"kind":"text","at":[16.3,23.4],"text":"U1 turns the serial data and\nclock into eight parallel\noutputs, one per LED.","explain":true},
     {"kind":"text","at":[51.55,5.42],"text":"VSER gives one\npulse, long\nenough to be\ncaught by a\nsingle clock\nedge. VCLK is\nthe clock.","explain":true},
-    {"kind":"text","at":[15.76,1.4],"text":"One 470 ohm resistor\nper LED sets its\ncurrent to about 6 mA.","explain":true}
+    {"kind":"text","at":[15.3,1.4],"text":"One 470 ohm resistor\nper LED sets its\ncurrent to about 6 mA.","explain":true}
   ]
 }

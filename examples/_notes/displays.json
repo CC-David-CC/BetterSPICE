@@ -34,7 +34,7 @@
   },
   {
    "at": [
-    15.76,
+    15.3,
     1.4
    ],
    "wrap": 22,
@@ -56,7 +56,7 @@
     35.68
    ],
    "wrap": 80,
-   "text": "WATCH: in the first step L0 is high (4.6 V), L1 is low (0.33 V) and L2 floats near 2.6 V, and I LED 01 is 7.4 mA. The next steps light 10, 02, 20, 12 and 21 in turn. The floating line is not perfectly dead: the two LEDs in series through it (D02 and D21 in this step) pass a faint ghost current of about 0.8 mA, because 4.3 V is enough to push a little current through two LEDs.\n\nTRY: set R0 to 1k. D01 falls from 7.4 mA to 2.9 mA while the other five LEDs are unchanged."
+   "text": "WATCH: in the first step L0 is high (3.1 V), L1 is low (0.15 V) and L2 floats near 1.8 V, and I LED 01 is 3.6 mA. The next steps light 10, 02, 20, 12 and 21 in turn, 2.9 to 3.6 mA each. The lines swing only 3.3 V, so the two LEDs in series through the floating line (about 3.8 V needed) do not conduct: every other LED carries only microamps. From 5 V there was a ghost current of 0.5 to 0.9 mA.\n\nTRY: set R0 to 1k. D01 falls from 3.6 mA to 1.5 mA while the other five LEDs are unchanged."
   },
   {
    "at": [
@@ -179,7 +179,7 @@
   {
    "at": [
     26.4,
-    45.98
+    46.5
    ],
    "wrap": 28,
    "text": "U1 steps through the rows and sets the column levels. The picture is stored in its program."
@@ -198,7 +198,7 @@
     27.72
    ],
    "wrap": 19,
-   "text": "The 8 x 8 LED matrix."
+   "text": "The 64 LEDs sit at the crossings of 8 row lines and 8 column lines. A row is switched on while the columns that should light in it are driven."
   }
  ],
  "rgb-led-pwm-mixing": [
@@ -220,8 +220,8 @@
   },
   {
    "at": [
-    12.11,
-    3.96
+    12.1,
+    3.5
    ],
    "wrap": 22,
    "text": "Each resistor sets the pulse current of its LED, and RR is bigger because red drops less voltage."
