@@ -15,7 +15,7 @@ cd "$WORK"
 rm -rf ngspice-$VER && tar -xzf ngspice-$VER.tar.gz
 cd ngspice-$VER
 mkdir -p release && cd release
-../configure --prefix="$WORK/prefix" --with-ngshared --enable-xspice --enable-cider \
+../configure --prefix="$WORK/prefix" --with-ngshared --enable-xspice --enable-cider --disable-openmp \
   --disable-debug --without-x --with-readline=no --with-fftw3=no CFLAGS="-O2 -fno-math-errno" > configure.log 2>&1 || { tail -30 configure.log; exit 1; }
 make -j"$JOBS" > make.log 2>&1 || { tail -30 make.log; exit 1; }
 make install > /dev/null
