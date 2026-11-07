@@ -45,8 +45,9 @@
     {"label":"PHI1","kind":"v","at":[8,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,10.5],"text":"Diode chain D1..D5: each Schottky passes charge up to the\nnext node, and C1..C4 lift the nodes alternately with the\nPHI1 / PHI2 clocks.","explain":true},
-    {"kind":"text","at":[18,13.5],"text":"5 V in, about 24.4 V out\nonce settled (5 + 4 x\nabout 4.85 V). CO (1 uF)\nand RL (100 k) load D5.","explain":true},
-    {"kind":"text","at":[9.5,14],"text":"V2 = PHI1, V3 = PHI2:\n0 to 5 V, 100 kHz,\nopposite phase.","explain":true}
+    {"kind":"text","at":[1,-12.4],"text":"WHAT IT DOES: turns 5 V into about 24 V using only diodes, capacitors and two clock\nsignals. There is no inductor or transformer.\n\nHOW IT WORKS: PHI1 and PHI2 are square waves from 0 to 5 V at 100 kHz, one high while the\nother is low. Each of the four nodes in the diode chain is connected to one of them\nthrough a capacitor, and a capacitor passes a step on to the node it feeds. When a node's\nclock rises, the node jumps up 5 V. Its diode to the next node now conducts forward,\nbecause the next node is on the opposite clock and has just dropped, and charge flows on\nup the chain. Half a cycle later the roles swap. The diodes only let charge move toward\nthe output, so the average voltage climbs by about 5 V minus a diode drop (0.3 V for these\nSchottky diodes) at every stage. Four stages add about 4 x 4.7 V to the 5 V input.\n\nWATCH: the nodes step up from left to right, each swinging 5 V: 4.7 to 9.9 V, V stage 2\nfrom 9.4 to 14.7 V, then 14.2 to 19.5 V and 18.9 to 24.3 V. V out sits near 24.0 V with a\nfew tenths of a volt of ripple.\n\nTRY: set RL to 10k, a load ten times heavier. V out sags from 24.0 V to 23.2 V, because\neach stage must now carry more charge per cycle.","explain":true},
+    {"kind":"text","at":[-2.87,1.99],"text":"V1 feeds the\nfirst diode, so\nthe chain starts\nat 5 V and each\nstage adds a step\non top.","explain":true},
+    {"kind":"text","at":[22.92,7.58],"text":"CO smooths the\n24 V output. RL\n(100 k) is the\nload.","explain":true},
+    {"kind":"text","at":[16.45,17.46],"text":"V2 and V3 make the two\nopposite clocks. PHI1 drives\nC1 and C3 and PHI2 drives C2\nand C4; each pump capacitor\ncouples its clock step into\nits node.","explain":true}
   ]
 }

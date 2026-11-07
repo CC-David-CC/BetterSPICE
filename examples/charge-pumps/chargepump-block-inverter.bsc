@@ -25,6 +25,8 @@
     {"label":"V out","kind":"v","at":[20,2]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,11.5],"text":"U1: behavioural charge-pump inverter (ICL7660 style, 50 R out).\nVNEG = -IN - I x 50 R. RL (1 k) draws 4.8 mA, so VNEG = -4.76 V.\nChange RL to see the output sag with load.","explain":true}
+    {"kind":"text","at":[0.39,-13.26],"text":"WHAT IT DOES: turns the +5 V supply into a -5 V supply, so a circuit that needs a negative\nrail can run from one positive source and no inductor.\n\nHOW IT WORKS: U1 stands for a charge-pump inverter chip (ICL7660 style). Inside such a\nchip, switches connect a small capacitor across the 5 V input until it holds 5 V, then\nflip it over so its positive end touches ground and its negative end becomes the output,\nwhich is now 5 V below ground. Repeating this at 10 kHz tops up CO again and again. The\nchip is not a perfect source: it behaves as an ideal -5 V supply with a 50 ohm resistor in\nseries, because the capacitor can only deliver charge in small packets. So V out = -5 V\nminus the load current times 50 ohm.\n\nWATCH: V in stays at 5 V. V out sits at -4.76 V: RL draws 4.76 mA, and 4.76 mA across 50\nohm costs 0.24 V.\n\nTRY: change RL to 100 ohm. The load now forms a divider with the 50 ohm and V out falls to\n-3.33 V.","explain":true},
+    {"kind":"text","at":[5.13,4.26],"text":"U1 is the pump.\nIt is modelled\nas a block that\ngives -Vin\nthrough 50 ohm,\nso it sags as\nthe load takes\nmore current.","explain":true},
+    {"kind":"text","at":[22.8,3.92],"text":"CO holds the output\nsteady between the\ncharge packets. RL is\nthe load: the more\ncurrent it draws, the\nbigger the drop across\nthe 50 ohm inside U1.","explain":true}
   ]
 }

@@ -2,102 +2,179 @@
  "chargepump-block-inverter": [
   {
    "at": [
-    3,
-    11.5
+    0.39,
+    -13.26
    ],
-   "text": "U1: behavioural charge-pump inverter (ICL7660 style, 50 R out).\nVNEG = -IN - I x 50 R. RL (1 k) draws 4.8 mA, so VNEG = -4.76 V.\nChange RL to see the output sag with load."
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns the +5 V supply into a -5 V supply, so a circuit that needs a negative rail can run from one positive source and no inductor.\n\nHOW IT WORKS: U1 stands for a charge-pump inverter chip (ICL7660 style). Inside such a chip, switches connect a small capacitor across the 5 V input until it holds 5 V, then flip it over so its positive end touches ground and its negative end becomes the output, which is now 5 V below ground. Repeating this at 10 kHz tops up CO again and again. The chip is not a perfect source: it behaves as an ideal -5 V supply with a 50 ohm resistor in series, because the capacitor can only deliver charge in small packets. So V out = -5 V minus the load current times 50 ohm.\n\nWATCH: V in stays at 5 V. V out sits at -4.76 V: RL draws 4.76 mA, and 4.76 mA across 50 ohm costs 0.24 V.\n\nTRY: change RL to 100 ohm. The load now forms a divider with the 50 ohm and V out falls to -3.33 V."
+  },
+  {
+   "at": [
+    5.13,
+    4.26
+   ],
+   "wrap": 15,
+   "text": "U1 is the pump. It is modelled as a block that gives -Vin through 50 ohm, so it sags as the load takes more current."
+  },
+  {
+   "at": [
+    22.8,
+    3.92
+   ],
+   "wrap": 22,
+   "text": "CO holds the output steady between the charge packets. RL is the load: the more current it draws, the bigger the drop across the 50 ohm inside U1."
   }
  ],
  "dickson-4-stage": [
   {
    "at": [
-    4,
-    10.5
+    1,
+    -12.4
    ],
-   "text": "Diode chain D1..D5: each Schottky passes charge up to the\nnext node, and C1..C4 lift the nodes alternately with the\nPHI1 / PHI2 clocks."
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns 5 V into about 24 V using only diodes, capacitors and two clock signals. There is no inductor or transformer.\n\nHOW IT WORKS: PHI1 and PHI2 are square waves from 0 to 5 V at 100 kHz, one high while the other is low. Each of the four nodes in the diode chain is connected to one of them through a capacitor, and a capacitor passes a step on to the node it feeds. When a node's clock rises, the node jumps up 5 V. Its diode to the next node now conducts forward, because the next node is on the opposite clock and has just dropped, and charge flows on up the chain. Half a cycle later the roles swap. The diodes only let charge move toward the output, so the average voltage climbs by about 5 V minus a diode drop (0.3 V for these Schottky diodes) at every stage. Four stages add about 4 x 4.7 V to the 5 V input.\n\nWATCH: the nodes step up from left to right, each swinging 5 V: 4.7 to 9.9 V, V stage 2 from 9.4 to 14.7 V, then 14.2 to 19.5 V and 18.9 to 24.3 V. V out sits near 24.0 V with a few tenths of a volt of ripple.\n\nTRY: set RL to 10k, a load ten times heavier. V out sags from 24.0 V to 23.2 V, because each stage must now carry more charge per cycle."
   },
   {
    "at": [
-    18,
-    13.5
+    -2.87,
+    1.99
    ],
-   "text": "5 V in, about 24.4 V out\nonce settled (5 + 4 x\nabout 4.85 V). CO (1 uF)\nand RL (100 k) load D5."
+   "wrap": 17,
+   "text": "V1 feeds the first diode, so the chain starts at 5 V and each stage adds a step on top."
   },
   {
    "at": [
-    9.5,
-    14
+    22.92,
+    7.58
    ],
-   "text": "V2 = PHI1, V3 = PHI2:\n0 to 5 V, 100 kHz,\nopposite phase."
+   "wrap": 15,
+   "text": "CO smooths the 24 V output. RL (100 k) is the load."
+  },
+  {
+   "at": [
+    16.45,
+    17.46
+   ],
+   "wrap": 30,
+   "text": "V2 and V3 make the two opposite clocks. PHI1 drives C1 and C3 and PHI2 drives C2 and C4; each pump capacitor couples its clock step into its node."
   }
  ],
  "diode-doubler-pump": [
   {
    "at": [
-    3,
-    5
+    -15.49,
+    -0.52
    ],
-   "text": "D1 charges C1 to\nabout 5 V while the\nclock V2 is low."
+   "wrap": 60,
+   "text": "WHAT IT DOES: makes about 9.5 V from a 5 V rail and a 5 V logic clock, a higher voltage than either source has.\n\nHOW IT WORKS: C1 is a flying capacitor, one whose end is moved around. While the clock is low, D1 charges C1 from the 5 V rail to about 4.7 V (5 V minus the diode drop). When the clock rises by 5 V, C1's clock end goes up 5 V and a capacitor keeps its voltage, so the other end, the FLYING node, jumps to about 9.8 V, above the supply. D1 is now blocked, because its cathode is higher than its anode, and D2 conducts and delivers charge into CO. When the clock falls, D2 blocks, so CO keeps feeding the load while D1 tops C1 up again.\n\nWATCH: V flying switches between 4.7 V and 9.8 V once per clock period. V out stays at 9.54 V with only a few millivolts of ripple. I D2 flows in short pulses of up to 170 mA just after each clock rise, and is nearly zero the rest of the time.\n\nTRY: change RL to 100 ohm, ten times the load. V out falls to 8.74 V and V flying no longer comes down as far (about 4.0 V), because C1 cannot recharge fully."
   },
   {
    "at": [
-    11,
-    6.5
+    2.47,
+    7.46
    ],
-   "text": "Clock high:\nC1 stacks on\n5 V, D2 fills\nCO."
+   "wrap": 24,
+   "text": "C1 is the flying capacitor. The clock moves its lower end, and the other end follows by the same 5 V."
   },
   {
    "at": [
-    17,
-    4
+    1.7,
+    -2.55
    ],
-   "text": "VOUT about 9.5 V,\nripple a few mV\nwith RL = 1 k."
+   "wrap": 28,
+   "text": "D1 charges C1 from 5 V while the clock is low, and blocks when the clock is high."
+  },
+  {
+   "at": [
+    10.94,
+    -2.55
+   ],
+   "wrap": 22,
+   "text": "D2 lets the lifted charge into CO and stops it flowing back."
+  },
+  {
+   "at": [
+    10.91,
+    5.58
+   ],
+   "wrap": 18,
+   "text": "CO holds the output between pulses. RL (1 k) is the load."
   }
  ],
  "diode-inverter-pump": [
   {
    "at": [
-    5.5,
-    4.5
+    -15.4,
+    -0.29
    ],
-   "text": "V1: 0 to 10 V\nsquare wave,\n10 kHz, drives C1."
+   "wrap": 60,
+   "text": "WHAT IT DOES: makes about -9.7 V from a 10 V square wave that never goes below 0 V: a negative voltage from a positive-only drive.\n\nHOW IT WORKS: C1 passes the square wave to node X. While V drive is high, D1 conducts and holds X at about +0.2 V, so C1 charges to about 9.8 V with its drive side positive. When V drive drops 10 V, C1 keeps its charge, so X drops with it to about -9.8 V, below ground. Now D2 conducts, because X is below VNEG, and carries that negative charge into CO, so VNEG goes to X plus one diode drop. When V drive rises again, X climbs, D2 blocks, and CO keeps the negative output while the load uses it. Each cycle moves a little more charge onto CO until the load takes as much as arrives.\n\nWATCH: V drive switches 0 to 10 V. V X swings between +0.2 V and -9.8 V, clamped at the top by D1. V out sits near -9.65 V with about 10 mV ripple.\n\nTRY: set RL to 470 ohm, ten times the load. V out falls only a little, to about -9.4 V, but the ripple grows to about 0.12 V."
   },
   {
    "at": [
-    13,
-    3.5
+    6.74,
+    -4.19
    ],
-   "text": "D1 holds X's\ntop at about\n0 V; X swings\n-9.8 to +0.2 V."
+   "wrap": 30,
+   "text": "C1 carries the swing across. D1 pins its right end at about 0 V on the high half, so the low half pushes that end 10 V below ground."
   },
   {
    "at": [
-    19.4,
-    4.5
+    14.89,
+    -2.55
    ],
-   "text": "D2 moves it\ninto CO: VNEG\n= -9.65 V\n(RL 4.7 k)."
+   "wrap": 26,
+   "text": "D2 lets charge go only toward VNEG, so CO keeps the negative voltage."
+  },
+  {
+   "at": [
+    27.2,
+    5.08
+   ],
+   "wrap": 14,
+   "text": "CO stores the output. RL (4.7 k) is the load."
   }
  ],
  "regulated-pump-zener": [
   {
    "at": [
-    3,
-    5
+    1,
+    -13.6
    ],
-   "text": "D1 charges C1\nwhile V2 is low."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a steady 6.25 V rail from a 5 V supply, by doubling it with a charge pump to about 9.5 V and then trimming that with a zener diode.\n\nHOW IT WORKS: the pump is a doubler. While the clock is low, D1 charges the flying capacitor C1 from 5 V. When the clock rises, C1 lifts its other end 5 V higher and D2 pushes charge into C2, giving a PUMP rail near 9.5 V with a little clock-rate ripple. R1 and the zener D3 then act as a shunt regulator. A zener conducts backward once it reaches its breakdown voltage and then holds its voltage nearly fixed whatever the current. R1 passes about 14.7 mA from PUMP. The load takes about 6.3 mA, and the zener soaks up the other 8.4 mA, so the voltage at VREG is pinned at the zener's value. Ripple on PUMP only changes how much current the zener passes, not the voltage across it.\n\nWATCH: V pump is about 9.48 V with roughly 10 mV of ripple. V reg is flat at 6.25 V. I zener is about 8.4 mA.\n\nTRY: set RL to 200 ohm. The load now wants 31 mA, more than R1 can pass above the zener's current, so the zener stops conducting and V reg falls to 4.5 V, a plain divider of R1 and RL."
   },
   {
    "at": [
-    11,
-    6
+    3.14,
+    7.68
    ],
-   "text": "C1 stacks on\n5 V; D2 fills\nC2 (PUMP,\n9.5 V)."
+   "wrap": 22,
+   "text": "C1 and the clock form the doubler: the clock end lifts C1's other end 5 V."
   },
   {
    "at": [
-    17.5,
-    4
+    4.53,
+    3.11
    ],
-   "text": "R1 (220 R) and D3\n(6.2 V zener) clamp\nPUMP to VREG = 6.25 V;\nC3 smooths it."
+   "wrap": 22,
+   "text": "D1 charges C1, D2 passes the lifted charge to C2."
+  },
+  {
+   "at": [
+    17.34,
+    9.46
+   ],
+   "wrap": 24,
+   "text": "R1 and D3 are the regulator: R1 drops the extra 3 V, and D3 holds the voltage at 6.25 V by taking whatever current the load does not."
+  },
+  {
+   "at": [
+    32.8,
+    7.08
+   ],
+   "wrap": 14,
+   "text": "C3 filters the regulated rail. RL (1 k) is the load."
   }
  ]
 }
