@@ -19,6 +19,8 @@ fn setup() {
         std::fs::create_dir_all(&cfg).unwrap();
         // every test sets the same value before any config path is read, so the race between tests is harmless
         std::env::set_var("APPDATA", &cfg);
+        // the agent token lives under the user profile on Windows: never the real one in a test
+        std::env::set_var("USERPROFILE", &cfg);
         std::env::set_var("XDG_CONFIG_HOME", &cfg);
     });
 }
@@ -483,6 +485,35 @@ fn close_asks_only_with_unsaved_work() {
     desktop::set_dirty(st.clone(), true, None);
     desktop::close_now(h.clone(), st.clone());
     assert_eq!(desktop::close_prompt(&st), None);
+}
+
+/// 2026-11-08: the token now lives outside AppData (a packaged app such as Claude sees a private copy of AppData). The
+/// app takes the token an older version left in the settings folder, writes it to the shared place and keeps the old
+/// file equal, and a client reads the same token from either.
+#[test]
+fn the_agent_token_is_shared_outside_appdata_and_kept_in_the_old_place() {
+    setup();
+    let new = bs_cli::hub::token_path();
+    let old = bs_cli::hub::config_dir().join("agent-token");
+    assert!(new.to_string_lossy().contains("bs-tauri-cfg-"), "tests must not touch the real token: {}", new.display());
+    if cfg!(windows) {
+        assert!(new.ends_with(".bspice/agent-token") || new.ends_with(".bspice\\agent-token"), "{}", new.display());
+    }
+    let _ = std::fs::remove_file(&new);
+    std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+    std::fs::write(&old, "0123456789abcdef0123456789abcdef").unwrap();
+    let (t, p) = bs_cli::hub::load_or_create_token().unwrap();
+    assert_eq!(t, "0123456789abcdef0123456789abcdef", "the older version's token is kept");
+    assert_eq!(p, new);
+    assert_eq!(std::fs::read_to_string(&new).unwrap().trim(), t);
+    assert_eq!(bs_cli::hub::read_token().as_deref(), Some(t.as_str()));
+    if new != old {
+        // the shared file wins over a different old one, which is brought in line for older clients
+        std::fs::write(&old, "ffffffffffffffffffffffffffffffff").unwrap();
+        let (t2, _) = bs_cli::hub::load_or_create_token().unwrap();
+        assert_eq!(t2, t);
+        assert_eq!(std::fs::read_to_string(&old).unwrap().trim(), t);
+    }
 }
 
 /// What the window waits for at startup on the Rust side, timed: the app's setup work (token, control API listen,

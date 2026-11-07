@@ -120,6 +120,8 @@ class RealExe:
         e['TMPDIR'] = home['TEMP']
         # USERPROFILE is NOT redirected: with it moved, WebView2 / Chrome never open their remote debugging port (bisected, CG)
         e['BSPICE_PORT'] = '1'
+        # the agent token lives under the user profile, which is not redirected here: a scratch file instead
+        e['BSPICE_AGENT_TOKEN'] = os.path.join(s, 'agent-token')
         e['BSPICE_PSPICE'] = 'off'
         e['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = f'--remote-debugging-port={self.port}'
         if self.examples:

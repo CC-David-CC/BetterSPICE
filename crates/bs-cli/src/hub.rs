@@ -134,32 +134,67 @@ fn random_token() -> String {
     s
 }
 
-/// `%APPDATA%/BetterSPICE/agent-token` (Windows), `$XDG_CONFIG_HOME|~/.config/BetterSPICE/agent-token` elsewhere.
-pub fn token_path() -> PathBuf {
+/// The app's settings folder: `%APPDATA%/BetterSPICE` (Windows), `$XDG_CONFIG_HOME|~/.config/BetterSPICE` elsewhere
+/// (recent files, window state, log, user parts, update.json).
+pub fn config_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from))
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
         .unwrap_or_else(std::env::temp_dir);
-    base.join("BetterSPICE").join("agent-token")
+    base.join("BetterSPICE")
 }
 
-/// Read the token, creating it on first run.
+/// The agent token. Windows: `%USERPROFILE%/.bspice/agent-token`, outside AppData on purpose. A packaged app (the Claude
+/// desktop app is one) has its writes to AppData redirected into a private copy, so an agent running under it read
+/// another `agent-token` than the window the user started from Explorer, and every connection was refused (found
+/// 2026-11-08). The user profile outside AppData is not redirected. Elsewhere: in [`config_dir`].
+pub fn token_path() -> PathBuf {
+    // tests and scripts point it at a scratch file: they must never write the user's token
+    if let Some(p) = std::env::var_os("BSPICE_AGENT_TOKEN").filter(|p| !p.is_empty()) {
+        return PathBuf::from(p);
+    }
+    #[cfg(windows)]
+    if let Some(home) = std::env::var_os("USERPROFILE").filter(|h| !h.is_empty()) {
+        return PathBuf::from(home).join(".bspice").join("agent-token");
+    }
+    config_dir().join("agent-token")
+}
+
+/// Where the token was before 0.2.3 (Windows: `%APPDATA%/BetterSPICE/agent-token`), kept up to date for older `bspice`.
+fn old_token_path() -> PathBuf {
+    config_dir().join("agent-token")
+}
+
+fn token_in(p: &std::path::Path) -> Option<String> {
+    std::fs::read_to_string(p).ok().map(|s| s.trim().to_string()).filter(|t| t.len() >= 16)
+}
+
+/// The app's token: the shared file, else the one an older version left in the settings folder, else a new one. Written
+/// to the shared place (and the old one, for older clients) on every start, so the token every client reads is the one
+/// of the window that is running.
 pub fn load_or_create_token() -> Result<(String, PathBuf), String> {
     let p = token_path();
-    if let Ok(t) = std::fs::read_to_string(&p) {
-        let t = t.trim().to_string();
-        if t.len() >= 16 {
-            private_to_user(&p);
-            return Ok((t, p));
+    let old = old_token_path();
+    let t = token_in(&p).or_else(|| token_in(&old)).unwrap_or_else(random_token);
+    for f in [&p, &old] {
+        if token_in(f).as_deref() == Some(t.as_str()) {
+            private_to_user(f);
+            continue;
         }
+        let write = || -> Result<(), String> {
+            if let Some(d) = f.parent() {
+                std::fs::create_dir_all(d).map_err(|e| format!("Cannot create {}: {e}.", d.display()))?;
+            }
+            std::fs::write(f, &t).map_err(|e| format!("Cannot write the agent token file {}: {e}.", f.display()))
+        };
+        if f == &p {
+            write()?;
+        } else if let Err(e) = write() {
+            eprintln!("BetterSPICE: {e} (only older bspice versions read it)");
+        }
+        private_to_user(f);
     }
-    let t = random_token();
-    if let Some(d) = p.parent() {
-        std::fs::create_dir_all(d).map_err(|e| format!("Cannot create {}: {e}. Check that %APPDATA% is writable.", d.display()))?;
-    }
-    std::fs::write(&p, &t).map_err(|e| format!("Cannot write the agent token file {}: {e}.", p.display()))?;
-    private_to_user(&p);
     Ok((t, p))
 }
 
@@ -177,9 +212,9 @@ fn private_to_user(p: &std::path::Path) {
     let _ = p;
 }
 
-/// Token for clients (MCP server): the file if present.
+/// Token for clients (MCP server): the shared file, else the one older app versions write.
 pub fn read_token() -> Option<String> {
-    std::fs::read_to_string(token_path()).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    token_in(&token_path()).or_else(|| token_in(&old_token_path()))
 }
 
 /// Percent-encode everything but RFC 3986 unreserved characters (UTF-8 bytes), for a URL query value.

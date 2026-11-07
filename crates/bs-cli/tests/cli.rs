@@ -561,6 +561,7 @@ fn mcp_says_why_it_works_headless_when_the_app_is_unreachable() {
         Command::new(bin())
             .args(["serve", "--port", port])
             .env("APPDATA", &a)
+            .env("USERPROFILE", &a)
             .env("XDG_CONFIG_HOME", &a)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -570,7 +571,7 @@ fn mcp_says_why_it_works_headless_when_the_app_is_unreachable() {
     std::thread::sleep(Duration::from_millis(800));
 
     // same token, relay without a browser tab
-    let mut m = Mcp::start(&[("BSPICE_PORT", port), ("APPDATA", &a), ("XDG_CONFIG_HOME", &a)]);
+    let mut m = Mcp::start(&[("BSPICE_PORT", port), ("APPDATA", &a), ("USERPROFILE", &a), ("XDG_CONFIG_HOME", &a)]);
     m.call("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}}));
     let t = m.tool_text("list_examples", json!({"limit": 1}));
     assert!(t.contains("NOT in the BetterSPICE window") && t.contains("no window is connected"), "{t}");
@@ -578,17 +579,20 @@ fn mcp_says_why_it_works_headless_when_the_app_is_unreachable() {
     assert!(t.contains("no window is connected"), "{t}");
     drop(m);
 
-    // another token file (a second config folder): the relay rejects it, and the agent is told
-    std::fs::create_dir_all(cfg_b.join("BetterSPICE")).unwrap();
-    std::fs::write(cfg_b.join("BetterSPICE").join("agent-token"), "0123456789abcdef0123456789abcdef").unwrap();
-    let mut m = Mcp::start(&[("BSPICE_PORT", port), ("APPDATA", &b), ("XDG_CONFIG_HOME", &b)]);
+    // another token file (a second profile): the relay rejects it, and the agent is told. The token lives under the
+    // user profile on Windows (hub::token_path), in the config folder elsewhere: both get the other token
+    for d in [cfg_b.join("BetterSPICE"), cfg_b.join(".bspice")] {
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("agent-token"), "0123456789abcdef0123456789abcdef").unwrap();
+    }
+    let mut m = Mcp::start(&[("BSPICE_PORT", port), ("APPDATA", &b), ("USERPROFILE", &b), ("XDG_CONFIG_HOME", &b)]);
     let t = m.tool_text("list_examples", json!({"limit": 1}));
     assert!(t.contains("NOT in the BetterSPICE window") && t.contains("refused"), "{t}");
     drop(m);
     drop(serve);
 
     // nothing listening: plain headless, no note
-    let mut m = Mcp::start(&[("BSPICE_PORT", "47994"), ("APPDATA", &a), ("XDG_CONFIG_HOME", &a)]);
+    let mut m = Mcp::start(&[("BSPICE_PORT", "47994"), ("APPDATA", &a), ("USERPROFILE", &a), ("XDG_CONFIG_HOME", &a)]);
     let t = m.tool_text("list_examples", json!({"limit": 1}));
     assert!(!t.contains("NOT in the BetterSPICE window"), "{t}");
     let t = m.tool_text("select", json!({"ids": ["R1"]}));

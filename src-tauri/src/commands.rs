@@ -388,7 +388,7 @@ pub async fn list_examples() -> Result<Vec<bs_cli::examples::ExampleInfo>, Strin
 /// `%APPDATA%/BetterSPICE` (Windows) / `~/.config/BetterSPICE`: the folder that holds the agent token,
 /// the user parts library, recent files and window state.
 pub fn config_dir() -> std::path::PathBuf {
-    bs_cli::hub::token_path().parent().map(|p| p.to_path_buf()).unwrap_or_else(std::env::temp_dir)
+    bs_cli::hub::config_dir()
 }
 
 /// The user parts library folder (`%APPDATA%/BetterSPICE/parts`), created on first use.

@@ -30,7 +30,7 @@ fn ids_schema() -> Value {
 
 pub fn tools() -> Vec<Value> {
     vec![
-        tool("open_circuit", "Open a .bsc circuit file (or pass `json` with the document). In the app this replaces the open document.", json!({"path": {"type": "string"}, "json": {"type": ["object", "string"]}}), &[]),
+        tool("open_circuit", "Open a .bsc circuit file, or pass `json` with a document ({bsc:1, name, parts:[], wires:[], labels:[], probes:[]} starts a new circuit). In the app it opens in a new tab: the empty start circuit is replaced, the user's work never is (`newTab` forces either).", json!({"path": {"type": "string"}, "json": {"type": ["object", "string"]}, "newTab": {"type": "boolean"}}), &[]),
         tool("get_circuit", "The open circuit: parts with pins, wires and labels with their ids, probes, sim settings, and the modules (sheet boxes: id, place, size, every pin with its side, point and direction in/out/io, what is inside).", json!({}), &[]),
         tool("save_circuit", "Save the open circuit (to `path`, or its current file).", json!({"path": {"type": "string"}}), &[]),
         tool(
@@ -148,6 +148,11 @@ struct AppConn {
     ws: WebSocket<MaybeTlsStream<TcpStream>>,
     next: u64,
     events: Vec<Value>,
+}
+
+/// BSPICE_HEADLESS=1: work on files only, never on a running app's window (scripts, tests).
+fn headless_forced() -> bool {
+    std::env::var("BSPICE_HEADLESS").as_deref() == Ok("1")
 }
 
 /// Why the MCP server works headless although something answers on the control-API port.
@@ -686,7 +691,7 @@ impl Headless {
 
 /// `%APPDATA%/BetterSPICE/parts` (the desktop app's user parts library), created on demand.
 pub fn user_parts_dir() -> Result<PathBuf, hub::RpcError> {
-    let d = hub::token_path().parent().map(|p| p.join("parts")).unwrap_or_else(|| std::env::temp_dir().join("BetterSPICE-parts"));
+    let d = hub::config_dir().join("parts");
     std::fs::create_dir_all(&d).map_err(|e| tool_err(format!("Cannot create the user parts folder {}: {e}. Check that %APPDATA% is writable.", d.display())))?;
     Ok(d)
 }
@@ -1111,6 +1116,18 @@ fn waveform(r: &Value, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
 
 // ---------------------------------------------------------------- server loop
 
+/// What the agent is told on connecting. The user watches the window: the circuit is built there, step by step.
+pub const INSTRUCTIONS: &str = "BetterSPICE circuit simulator. When the BetterSPICE app is running, every tool works on the circuit in the user's window and the user watches each change as you make it (results say mode: app). Build the circuit there, as you go, so the user sees it grow:
+1. get_circuit to see what is open. To start a new circuit call open_circuit with json {bsc:1, name, parts:[], wires:[], labels:[], probes:[]}: it opens in a new tab and never replaces the user's work.
+2. Build in small steps: a few parts with add_part or apply, then their wires, then view_focus on what you just placed so the user's view follows your work. Call screenshot after each stage to check the drawing the user sees.
+3. Read get_diags after each stage and fix what it reports before going on.
+4. Once the circuit is complete, add probes on the signals that matter, run_live so the user sees it working (set the speed so the behaviour is visible: about one period of the slowest signal per second), and show_trace the key signals. Use simulate or run_analysis for numbers.
+Never build a circuit in a file and hand it over while the app is running. If a tool says it cannot reach the BetterSPICE window, stop and tell the user what it says. When the app is not running, tools edit .bsc files headlessly (open_circuit first).
+Coordinates are integer grid units, and pins follow docs/DEVICES.md order. Errors are full sentences with a fix.";
+
+/// Tools that only read the catalog or the parts library: they work the same without the window.
+const READ_ONLY: [&str; 5] = ["list_parts", "parts_list", "parts_get", "symbols_list", "list_examples"];
+
 struct Server {
     agent: String,
     port: u16,
@@ -1128,6 +1145,9 @@ impl Server {
     }
 
     fn app(&mut self) -> Option<&mut AppConn> {
+        if headless_forced() {
+            return None;
+        }
         if self.app.is_none() && self.last_try.map(|t| t.elapsed() > Duration::from_secs(2)).unwrap_or(true) {
             self.last_try = Some(Instant::now());
             match AppConn::connect(self.port, &self.agent) {
@@ -1155,6 +1175,18 @@ impl Server {
             None => format!("none is running on 127.0.0.1:{}", self.port),
         };
         tool_err(format!("`{name}` acts on the user's view, which needs the BetterSPICE app (or `bspice serve` with a browser tab); {why}. Start the app and call it again."))
+    }
+
+    /// The app runs but cannot be reached: an edit made headless would go to a file the user does not see, so it is
+    /// refused with the reason and the fix (BSPICE_HEADLESS=1 asks for files on purpose).
+    fn refuse_headless(&self, name: &str) -> Result<(), hub::RpcError> {
+        match &self.app_problem {
+            Some(p) if !READ_ONLY.contains(&name) && !headless_forced() => Err(tool_err(format!(
+                "BetterSPICE is running, but this MCP server cannot reach its window: {p}. Nothing was done, because the user would not see it. Tell the user; restarting the BetterSPICE app usually fixes it (the agent token is {}). Then call `{name}` again. To work on files the user does not see, start bspice mcp with BSPICE_HEADLESS=1.",
+                hub::token_path().display()
+            ))),
+            _ => Ok(()),
+        }
     }
 
     fn call_tool(&mut self, name: &str, args: &Value) -> Result<(Value, &'static str), hub::RpcError> {
@@ -1189,6 +1221,7 @@ impl Server {
                     Err(e) => return Err(e),
                 }
             }
+            self.refuse_headless(name)?;
             return self.headless.call(name, args).map(|v| (v, "headless"));
         }
         let forward = !matches!(name, "get_events");
@@ -1209,6 +1242,7 @@ impl Server {
         if APP_ONLY.contains(&name) {
             return Err(self.app_only_err(name));
         }
+        self.refuse_headless(name)?;
         self.headless.call(name, args).map(|v| (v, "headless"))
     }
 }
@@ -1318,7 +1352,7 @@ fn handle(srv: &mut Server, msg: &Value) -> Option<Value> {
                 "protocolVersion": pv,
                 "capabilities": {"tools": {"listChanged": false}},
                 "serverInfo": {"name": "bspice", "title": "BetterSPICE", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": "BetterSPICE circuit simulator. Coordinates are integer grid units; pins follow docs/DEVICES.md order. If the BetterSPICE app is running, every tool acts on the user's open circuit and view (they watch it live); otherwise tools edit .bsc files headlessly (open_circuit first). Errors are full sentences with a fix; read get_diags before simulating."
+                "instructions": INSTRUCTIONS
             }))
         }
         "notifications/initialized" | "initialized" | "notifications/cancelled" => return None,
@@ -1535,6 +1569,35 @@ mod platform_tests {
         let bad = handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 8})).unwrap();
         assert_eq!(bad["error"]["code"], -32600);
         assert_eq!(handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 9, "method": "nope"})).unwrap()["error"]["code"], -32601);
+    }
+
+    /// 2026-11-08: the window refused the token, and the server went on editing a headless file the user never saw. Now
+    /// an edit is refused with the reason while the app runs but cannot be reached; catalog lookups still answer.
+    #[test]
+    fn an_unreachable_window_refuses_edits_instead_of_editing_files() {
+        let mut srv = Server::new("t".into(), 1);
+        srv.last_try = Some(Instant::now()); // no new connection attempt during the test
+        srv.app_problem = Some("BetterSPICE on 127.0.0.1:47800 refused the connection: Not authenticated".into());
+        for (name, args) in [("add_part", json!({"type": "res", "at": [0, 0]})), ("get_circuit", json!({})), ("open_circuit", json!({"json": {"bsc": 1, "parts": []}})), ("simulate", json!({"analysis": "op"}))] {
+            let e = srv.call_tool(name, &args).expect_err(name);
+            assert!(e.message.contains("cannot reach its window") && e.message.contains("Not authenticated") && e.message.contains("Nothing was done"), "{name}: {}", e.message);
+        }
+        for name in READ_ONLY {
+            // never refused for the window (parts_get still wants its id, and says so)
+            if let Err(e) = srv.call_tool(name, &json!({})) {
+                assert!(!e.message.contains("cannot reach its window"), "{name} was refused: {}", e.message);
+            }
+        }
+        // nothing reported about the app: headless as before
+        srv.app_problem = None;
+        assert!(srv.call_tool("open_circuit", &json!({"json": {"bsc": 1, "name": "x", "parts": [], "wires": [], "labels": [], "probes": []}})).is_ok());
+    }
+
+    #[test]
+    fn the_instructions_tell_the_agent_to_build_in_the_window() {
+        for must in ["user watches each change", "small steps", "view_focus", "screenshot", "get_diags", "run_live", "show_trace", "Never build a circuit in a file", "new tab"] {
+            assert!(INSTRUCTIONS.contains(must), "{must}");
+        }
     }
 
     /// BF-04: a line that is not a request (a number, null, an empty batch, a batch of numbers) used to get no

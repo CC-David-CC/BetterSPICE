@@ -5,7 +5,7 @@
 //! - agent request -> Tauri event `agent://request` `{ rid, method, params, author }` to the window;
 //! - the in-webview bridge (ui/src/agent/bridge.ts) answers with the `agent_reply` command;
 //! - the bridge pushes editor events with `agent_emit(event, data)`; the hub fans them out to agents.
-//! The token lives in `%APPDATA%/BetterSPICE/agent-token` (created on first run).
+//! The token lives in `%USERPROFILE%/.bspice/agent-token` on Windows (bs_cli::hub::token_path says why), created on first run.
 use bs_cli::hub::{Hub, UiLink, UiRequest};
 use serde_json::{json, Value};
 use std::sync::{Arc, OnceLock};
