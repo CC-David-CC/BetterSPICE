@@ -159,7 +159,7 @@ const DESC = {
   'edit.undo': 'Reverses the last edit. 300 steps per tab.', 'edit.redo': 'Repeats an undone edit.', 'edit.cut': 'Copies the selection and deletes it.',
   'edit.copy': 'Copies the selection, also to the system clipboard as text.', 'edit.paste': 'Pastes at the pointer with new designators.', 'edit.delete': 'Deletes the selection.',
   'edit.duplicate': 'Copies and pastes the selection two grid steps away.', 'edit.selectAll': 'Selects everything on the sheet.', 'edit.rotate': 'Rotates the selection 90° clockwise. With Shift, counter-clockwise. Also rotates the part being placed.',
-  'edit.mirror': 'Mirrors the selection left to right. Also mirrors the part being placed.', 'edit.subcircuit': 'Turns the selection into a hierarchical sheet (' + ref('sheets') + ').',
+  'edit.mirror': 'Mirrors the selection left to right. Also mirrors the part being placed.', 'edit.subcircuit': 'Turns the selection into a module, a hierarchical sheet in a box (' + ref('sheets') + ').',
   'part.assignModel': 'Opens the model dialog for the selected part.', 'part.quickModel': 'Fits a model to datasheet numbers.',
   'tab.next': 'The next tab.', 'tab.prev': 'The previous tab.', 'view.schematic': 'The canvas and the dock.', 'view.analysis': 'Only the Analysis view.', 'view.split': 'The schematic on top, the Analysis view below.',
   'view.zoomIn': 'Zooms at the centre.', 'view.zoomOut': 'Zooms at the centre.', 'view.fit': 'Fits the whole circuit in the window, at most 1.3× so a small circuit isn\'t blown up.',

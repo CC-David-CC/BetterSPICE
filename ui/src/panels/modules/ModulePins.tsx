@@ -86,7 +86,7 @@ function Empty() {
   return (
     <div class="mp-empty">
       <b>Select a module on the sheet to see its pins here.</b>
-      <span>A module is a box made with Ctrl+G (Create subcircuit from selection). Click its frame, or open it with a double-click and this window follows.</span>
+      <span>A module is a box made with Ctrl+G (Create module from selection). Click its frame, or open it with a double-click and this window follows.</span>
       {mods.length > 0 && <div class="mp-list">{mods.map(m => <button key={m.id} class="btn2 sm" onClick={() => showModulePins(m.id)}>{m.id} · {m.name} · {m.pins} pin{m.pins === 1 ? '' : 's'}</button>)}</div>}
     </div>
   );

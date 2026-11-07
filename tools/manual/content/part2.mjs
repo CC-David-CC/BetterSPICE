@@ -76,7 +76,7 @@ ${tbl(['Action', 'How'], [
 ${fig('context-menu', 'Right-click a part.')}
 <div class="g2">${fig('context-net', 'Right-click a wire: the net menu.', 'half', { crop: false })}${fig('context-canvas', 'Right-click empty canvas.', 'half', { crop: false })}</div>
 ${tbl(['On', 'Entries'], [
-  ['A part', '<b>Edit value…</b> (the inline editor), <b>Toggle</b> (switches), <b>Assign model…</b> and <b>Quick model…</b> (only for types that take one: resistors and capacitors have no Quick model), <b>Rotate</b>, <b>Mirror</b>, <b>Copy</b>, <b>Duplicate</b>, <b>Delete</b>, <b>Add probe</b> (the current through a two-pin part, otherwise the voltage at pin 1) or <b>Remove probe <i>label</i></b> when it\'s probed, <b>Create subcircuit from selection</b>, <b>Properties</b> (jumps to the inspector). On a Subcircuit / IC with no vendor model also <b>Edit subcircuit</b>.'],
+  ['A part', '<b>Edit value…</b> (the inline editor), <b>Toggle</b> (switches), <b>Assign model…</b> and <b>Quick model…</b> (only for types that take one: resistors and capacitors have no Quick model), <b>Rotate</b>, <b>Mirror</b>, <b>Copy</b>, <b>Duplicate</b>, <b>Delete</b>, <b>Add probe</b> (the current through a two-pin part, otherwise the voltage at pin 1) or <b>Remove probe <i>label</i></b> when it\'s probed, <b>Create module from selection</b>, <b>Properties</b> (jumps to the inspector). On a Subcircuit / IC with no vendor model also <b>Edit subcircuit</b>.'],
   ['A sheet', '<b>Edit subcircuit</b> (opens the inside in its own tab), <b>Copy</b>, <b>Duplicate</b>, <b>Rotate</b>, <b>Delete</b>.'],
   ['A wire, label or flag', '<b>Rename net…</b> (renames every label of the net on this sheet) or <b>Add net label…</b>, <b>Highlight net</b> (for 3 s), <b>Select connected</b>, <b>Add probe (scope)</b> for the net voltage, and <b>Add to logic analyzer…</b>, which asks for the logic threshold in volts (default 1.65, with the hint "5 V CMOS 2.5 · 3.3 V CMOS 1.65 · TTL 1.4").'],
   ['A ground', 'On any ground: <b>Start a new ground domain (ISO3)</b>, which makes that ground the first symbol of the next free domain. On an isolated ground also <b>Rename domain ISO1…</b> (renames every ground symbol, power flag, global and net label of that name on the sheet, in one undo step) and <b>Make it the main ground</b>.'],
@@ -111,7 +111,7 @@ const sheets = () => `
 <h3>Making a sheet from a selection</h3>
 ${steps([
   'Select the parts, wires and labels that belong together. Drag a box around them.',
-  'Press ' + k('Ctrl+G') + ', or right-click a part and choose <b>Create subcircuit from selection…</b> (Edit menu too).' + see('The <b>Create module</b> dialog opens: the module\u2019s name, and one row for every net that crosses the selection.'),
+  'Press ' + k('Ctrl+G') + ', or right-click a part and choose <b>Create module from selection…</b> (Edit menu too).' + see('The <b>Create module</b> dialog opens: the module\u2019s name, and one row for every net that crosses the selection.'),
   'Check the rows. Each pin has a name (the net\u2019s label when it has one, else the part and pin it touches), a direction and a side. Press Enter, or <b>Create module</b>. Esc cancels and changes nothing.',
 ])}
 <p>The selection becomes one sheet symbol, named S1, S2 and so on, with a pin for every net that crossed the edge of the selection. The whole change is one undo step and the new symbol is selected. A selection of modules becomes a module of modules.</p>

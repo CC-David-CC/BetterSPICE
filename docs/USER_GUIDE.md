@@ -72,7 +72,7 @@ and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the insp
   +12 V) and tick **Log** for equal steps per decade (both ends on the same side of zero). The range is saved with
   the circuit; one drag is one undo step.
 - **Right-click a part**: Edit value…, Assign model…, Quick model… (not for resistors and capacitors), Copy, Duplicate,
-  Rotate, Mirror, Delete, Add probe (or Remove probe), Create subcircuit from selection, Properties. Right-click a wire
+  Rotate, Mirror, Delete, Add probe (or Remove probe), Create module from selection, Properties. Right-click a wire
   for Add probe, Add to logic analyzer…, Rename net… / Add net label…, Highlight net and Select connected.
 - **View**: wheel zooms at the cursor. Middle or right drag pans, and so does a two-finger scroll. **F** fits.
   The **Overview** button opens a minimap.

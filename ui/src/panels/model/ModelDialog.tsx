@@ -336,7 +336,7 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
       </div>
       <div class="md-prev">
         <h3>Fitted parameters</h3>
-        {!fit?.error && <p class="muted">{fit?.source === 'wasm' ? 'Fitted by bs-parts quick_model (same as the CLI and the AI tools).' : part.type === 'relay' ? 'Fitted with the bs-parts rules for a relay\'s coil and contacts.' : 'Local fit with the bs-parts rules (the engine package is not loaded).'}</p>}
+        {!fit?.error && <p class="muted">{fit?.source === 'wasm' ? 'Fitted by the same routine the command line and the AI tools use.' : part.type === 'relay' ? 'Fitted with the same rules as the command line, for a relay\'s coil and contacts.' : 'Approximate fit made in this window (the engine package is not loaded).'}</p>}
         {fit?.error && <p class="badtxt">{fit.error}</p>}
         {fit?.notes?.map((n, i) => <p key={i} class="muted">{n}</p>)}
         <table class="meas spec"><tbody>{fit && !fit.error && Object.entries(fit.params).map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{typeof v !== 'number' ? String(v) : Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(3) : eng(v, '', 4)}</td></tr>)}</tbody></table>

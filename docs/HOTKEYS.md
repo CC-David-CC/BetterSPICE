@@ -118,7 +118,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+B` | Hide library | shell | View |
 | `Ctrl+F5` | Run last analysis again | shell | Analysis |
 | `Ctrl+F6` | Next pane (library, canvas, inspector, dock) | shell | View |
-| `Ctrl+G` | Create subcircuit from selection… | shell | Edit |
+| `Ctrl+G` | Create module from selection… | shell | Edit |
 | `Ctrl+I` | Import KiCad / EasyEDA Pro… | shell | File |
 | `Ctrl+J` | Hide dock (scope and panels) | shell | View |
 | `Ctrl+K` | Command palette | shell | View |
