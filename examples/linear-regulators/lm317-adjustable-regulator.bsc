@@ -36,6 +36,6 @@
     {"kind":"text","at":[3,21],"text":"V1 sweeps IN between 8 V\nand 18 V, 50 times a\nsecond.","explain":true},
     {"kind":"text","at":[8.5,9.5],"text":"R1 (240 ohm) has\nthe 1.25 V that\nU1 holds across\nit: 5.2 mA.","explain":true},
     {"kind":"text","at":[9,24],"text":"R2 (720 ohm) carries\nthat 5.2 mA plus 50 uA\nfrom ADJ, which sets\nOUT 3.78 V above ADJ.","explain":true},
-    {"kind":"text","at":[14.5,31.5],"text":"C1 (10 uF) steadies OUT. RL (100 ohm) is\nthe load: 5 V / 100 ohm = 50 mA.","explain":true}
+    {"kind":"text","at":[14.5,32],"text":"C1 (10 uF) steadies OUT. RL (100 ohm) is\nthe load: 5 V / 100 ohm = 50 mA.","explain":true}
   ]
 }

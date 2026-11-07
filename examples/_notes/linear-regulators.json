@@ -11,7 +11,7 @@
   {
    "at": [
     7,
-    18
+    17.5
    ],
    "wrap": 28,
    "text": "V1 sweeps the supply from 4 V to 14 V and back, 50 times a second, to show that REF does not follow it."
@@ -95,7 +95,7 @@
   {
    "at": [
     7,
-    31.5
+    32
    ],
    "wrap": 44,
    "text": "V1 sweeps IN from 3 V to 5.5 V and back, 25 times a second. U1 is powered from IN too."
@@ -255,7 +255,7 @@
   {
    "at": [
     14.5,
-    31.5
+    32
    ],
    "wrap": 40,
    "text": "C1 (10 uF) steadies OUT. RL (100 ohm) is the load: 5 V / 100 ohm = 50 mA."
@@ -298,7 +298,7 @@
   },
   {
    "at": [
-    12.5,
+    13,
     9.6
    ],
    "wrap": 20,
@@ -333,7 +333,7 @@
   {
    "at": [
     4,
-    15.5
+    16
    ],
    "wrap": 18,
    "text": "V1 swings the input -15 V to -9 V. C1 (10 uF) steadies it."
@@ -442,7 +442,7 @@
   },
   {
    "at": [
-    9,
+    8,
     7
    ],
    "wrap": 24,
@@ -468,7 +468,7 @@
   },
   {
    "at": [
-    9,
+    9.5,
     9
    ],
    "wrap": 22,
@@ -484,8 +484,8 @@
   },
   {
    "at": [
-    24,
-    9
+    24.5,
+    9.5
    ],
    "wrap": 26,
    "text": "C1 smooths OUT. RL (50 ohm) is the load."

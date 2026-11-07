@@ -32,7 +32,7 @@
   "graphics": [
     {"kind":"text","at":[2,-11.8],"text":"WHAT IT DOES: makes a steady 5 V from a 12 V input with 1 V of 100 Hz ripple, with\nonly one active part, a shunt regulator, and a resistor.\n\nHOW IT WORKS: R1 (330 ohm) connects IN to OUT, so it supplies the load and the\nregulator together. U1 (TL431) is a shunt: it sinks current from OUT to ground,\nexactly as much as it takes to keep its REF pin at 2.495 V. R2 and R3 (10k each) halve\nOUT for REF, so OUT must be 2 x 2.495 = 5 V. If OUT rises, REF rises, U1 sinks more,\nmore current crosses R1, R1 drops more and OUT falls back. If OUT falls, U1 sinks less\nand OUT rises. When IN ripples, the current in R1 changes by up to 6 mA but all of the\nchange goes into U1: the load keeps its 5 mA.\n\nWATCH: V out stays at 4.991 V. I R1 swings 18 mA to 24 mA with IN, I shunt swings 13\nmA to 19 mA, and the load takes 5 mA throughout.\n\nTRY: set RL to 220 ohm: the load wants 23 mA but R1 only supplies 18 mA at the bottom\nof the ripple, U1 runs dry and OUT sags to 4.37 V.","explain":true},
     {"kind":"text","at":[3,4],"text":"R1 (330 ohm) drops\nthe difference\nbetween IN and OUT.","explain":true},
-    {"kind":"text","at":[9,7],"text":"U1 sinks the current\nthat keeps REF at 2.495\nV. R2 = R3 (10k) make\nREF half of OUT.","explain":true},
+    {"kind":"text","at":[8,7],"text":"U1 sinks the current\nthat keeps REF at 2.495\nV. R2 = R3 (10k) make\nREF half of OUT.","explain":true},
     {"kind":"text","at":[7,11],"text":"About 21 mA flows in R1: 5 mA to\nRL (1k), 0.25 mA to R2 and R3 and\nthe other 16 mA is shunted by U1.","explain":true}
   ]
 }
