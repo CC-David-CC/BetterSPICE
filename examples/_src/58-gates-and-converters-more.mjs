@@ -66,7 +66,7 @@ export default function (def) {
 
   def({ slug: 'hamming-7-4-error-correcting-code-gates', category: 'Gate-level logic', name: 'Hamming (7,4) code: encoder, error injector and single-error corrector from XOR gates',
     description: 'Three parity bits protect four data bits so that any single flipped bit among the seven can be found and repaired: the syndrome (three XORs of the received bits) is the binary position of the error. A counter supplies the data (0 to 15), a second counter chooses which of the seven transmitted bits is flipped (or none); the decoded data equals the original in all 128 combinations and the error flag is high exactly when a bit was flipped.',
-    sim: ms(128) }, c => {
+    sim: ms(256) }, c => {
     const S = hsch(c, { ...OPT, labels: ['VCC', 'D1', 'D2', 'D3', 'D4', 'E0', 'E1', 'E2'], grid: { 'Error decoder': 3, 'Error flip': 4, 'Corrector': 3 }, topGrid: 3 }, { 'Parity encoder': [/^XP\d/], 'Error decoder': [/^NE\d/, /^EH\d/], 'Error flip': [/^XR\d/], 'Syndrome': [/^XS\d/, /^NS\d/], 'Corrector': [/^DS\d/, 'FL', /^XC\d/] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SQ(S, 'VCK2', 'CK2', F / 16, 0, 0.9); SUP(S, 0, 1.8);
     S.p('C1', 'counter4', 1.6, -0.2, 'r', ['CLK', 'D1', 'D2', 'D3', 'D4']); S.p('C2', 'counter4', 1.6, 1.8, 'r', ['CK2', 'E0', 'E1', 'E2', 'NC4']);

@@ -251,7 +251,7 @@ export default function (def) {
 
   def({ slug: 'equality-comparator-4bit-xnor', category: cat, name: '4-bit equality comparator: four XNOR gates and an AND',
     description: 'Each XNOR gate says whether one pair of bits matches; the AND of the four results is 1 only when the two words are identical. The word A is fixed at 1010 (10) and B counts from 0 to 15: EQ pulses high for exactly one count, when B = 10.',
-    sim: ms(16) }, c => {
+    sim: ms(32) }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC'] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SUP(S, 0, 1.4);
     S.p('CNT', 'counter4', 1.6, 0.4, 'r', ['CLK', 'B0', 'B1', 'B2', 'B3']);
