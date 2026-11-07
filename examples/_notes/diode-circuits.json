@@ -18,8 +18,8 @@
   },
   {
    "at": [
-    21.68,
-    9.96
+    21.2,
+    10.0
    ],
    "wrap": 24,
    "text": "L1 resists changes of current. It lets the average of the humps through and keeps the diode current smooth."
@@ -52,19 +52,19 @@
   },
   {
    "at": [
-    24.95,
-    15.46
+    24.9,
+    14.5
    ],
    "wrap": 14,
    "text": "C1 is the reservoir. It carries the load between the peaks."
   },
   {
    "at": [
-    20.24,
-    18.46
+    20.2,
+    21.0
    ],
    "wrap": 22,
-   "text": "RL is the load."
+   "text": "RL is the load. It draws current from the capacitor between the diodes' charging pulses, which is what makes the output sag into ripple."
   }
  ],
  "bridge-rectifier-transformer": [
@@ -170,11 +170,11 @@
   },
   {
    "at": [
-    17,
-    14.02
+    15.5,
+    14.0
    ],
    "wrap": 22,
-   "text": "RL (1 meg) is the load."
+   "text": "RL (1 meg) is the load. It takes very little current, so the output stays close to four times the peak; a heavier load would pull it down."
   }
  ],
  "cockcroft-walton-x6": [
@@ -378,7 +378,7 @@
     5.52
    ],
    "wrap": 14,
-   "text": "RL is the load."
+   "text": "RL is the load the clipper protects: it sees the limited 0.65 V peak instead of the full 5 V swing."
   }
  ],
  "diode-iv-curve": [
@@ -392,11 +392,11 @@
   },
   {
    "at": [
-    7.89,
-    18.42
+    7.4,
+    18.4
    ],
    "wrap": 24,
-   "text": "D1 is the diode under test."
+   "text": "D1 is the diode being measured. The source sweeps the voltage across it, and the current through it traces out its curve."
   },
   {
    "at": [
@@ -520,8 +520,8 @@
   },
   {
    "at": [
-    5.59,
-    11.11
+    5.6,
+    11.6
    ],
    "wrap": 26,
    "text": "D1 and D2 take turns: each conducts on the half-cycle when its end is positive."
@@ -566,7 +566,7 @@
     18.52
    ],
    "wrap": 14,
-   "text": "RL (220 ohm) is the load."
+   "text": "RL (220 ohm) is the load. It drains the capacitor between peaks, so a smaller RL means more ripple."
   }
  ],
  "half-wave-rectifier": [
@@ -580,8 +580,8 @@
   },
   {
    "at": [
-    6.07,
-    3.11
+    6.1,
+    3.6
    ],
    "wrap": 24,
    "text": "D1 lets current through only on positive peaks."
@@ -600,7 +600,7 @@
     5.52
    ],
    "wrap": 14,
-   "text": "RL (1 kohm) is the load."
+   "text": "RL (1 kohm) is the load. It draws current through the diode and, between peaks, from the capacitor, so its size decides how far the output sags."
   }
  ],
  "led-colors-forward-voltage": [
@@ -716,27 +716,27 @@
   },
   {
    "at": [
-    15.62,
-    12.46
+    7.6,
+    15.0
    ],
    "wrap": 14,
-   "text": "100 uF: small capacitor, large ripple."
+   "text": "100 uF stores the least charge, so the load drains it furthest between peaks: the largest ripple."
   },
   {
    "at": [
-    19.68,
-    22.46
+    19.7,
+    25.0
    ],
    "wrap": 26,
-   "text": "470 uF: medium."
+   "text": "470 uF stores more charge, so the ripple is smaller than with 100 uF and larger than with 2200 uF."
   },
   {
    "at": [
-    15.25,
-    32.46
+    11.3,
+    28.5
    ],
    "wrap": 14,
-   "text": "2200 uF: large capacitor, small ripple."
+   "text": "2200 uF stores the most charge, so the load barely drains it between peaks: the smallest ripple."
   }
  ],
  "schottky-vs-silicon-drop": [
@@ -754,7 +754,7 @@
     14.82
    ],
    "wrap": 22,
-   "text": "A rectifier diode: 0.72 V."
+   "text": "A rectifier diode (silicon, built to carry current) drops 0.72 V at this current."
   },
   {
    "at": [
@@ -762,7 +762,7 @@
     14.82
    ],
    "wrap": 22,
-   "text": "A small-signal silicon diode: 0.69 V."
+   "text": "A small-signal silicon diode drops 0.69 V at the same current."
   },
   {
    "at": [
@@ -770,7 +770,7 @@
     14.82
    ],
    "wrap": 14,
-   "text": "A Schottky diode: 0.29 V."
+   "text": "A Schottky diode (a metal-to-semiconductor junction) drops only 0.29 V, so it wastes far less power."
   }
  ],
  "voltage-doubler": [
@@ -800,11 +800,11 @@
   },
   {
    "at": [
-    22.94,
-    5.52
+    26.9,
+    5.5
    ],
    "wrap": 14,
-   "text": "RL is the load."
+   "text": "RL is the load. It takes current from the doubled output between the charging peaks, so the capacitors must keep supplying it."
   }
  ],
  "zener-double-clipper": [
@@ -838,7 +838,7 @@
     10.52
    ],
    "wrap": 14,
-   "text": "RL is the load."
+   "text": "RL is the load: the Zeners keep the signal across it inside about +/-6.2 V."
   }
  ],
  "zener-iv-curve": [
@@ -852,8 +852,8 @@
   },
   {
    "at": [
-    6.49,
-    17.98
+    6.0,
+    18.0
    ],
    "wrap": 24,
    "text": "The Zener diode: forward knee at 0.7 V, reverse breakdown at about 5.1 V."
@@ -928,8 +928,8 @@
   },
   {
    "at": [
-    8.97,
-    3.62
+    8.5,
+    3.6
    ],
    "wrap": 16,
    "text": "D1 is in breakdown, holding VOUT steady and taking the current that the load does not."
@@ -940,7 +940,7 @@
     5.52
    ],
    "wrap": 14,
-   "text": "RL is the load."
+   "text": "RL is the load. The Zener takes whatever current RL does not, so the output stays at 5.25 V as the load changes."
   }
  ]
 }

@@ -30,6 +30,6 @@
     {"kind":"text","at":[2.39,-11.96],"text":"WHAT IT DOES: limits a 5 V peak sine to about 0.65 V peak, whatever the input does, which\nprotects whatever comes after it.\n\nHOW IT WORKS: D1 and D2 are two diodes in parallel, pointing in opposite directions, from\nOUT to ground. A silicon diode conducts only once the voltage across it reaches about 0.65\nV, and above that it takes whatever current it takes to hold that voltage: its voltage\nbarely rises. So OUT cannot go beyond +0.65 V (D1 conducts) or below -0.65 V (D2\nconducts). R1 sits between the input and OUT and takes up the difference: at the 5 V peak\nit has 4.35 V across it, so 4.3 mA flows. Between the limits, neither diode conducts and\nOUT follows the input.\n\nWATCH: V in is a 5 V peak, 1 kHz sine. V out is the same wave, flattened at +0.65 V and\n-0.65 V. I D1 flows in pulses of 4.3 mA only near the positive peaks.\n\nTRY: change R1 to 100. The diodes now carry ten times the current, so the limits rise a\nlittle: V out reaches +/-0.78 V.","explain":true},
     {"kind":"text","at":[8.13,3.16],"text":"R1 absorbs the\ndifference\nbetween the\ninput and the\nclipped output.","explain":true},
     {"kind":"text","at":[12.64,10.71],"text":"D1 clips the positive\npeaks and D2 the negative\nones, at about 0.65 V.","explain":true},
-    {"kind":"text","at":[25.2,5.52],"text":"RL is the\nload.","explain":true}
+    {"kind":"text","at":[25.2,5.52],"text":"RL is the load\nthe clipper\nprotects: it\nsees the\nlimited 0.65 V\npeak instead\nof the full 5\nV swing.","explain":true}
   ]
 }
