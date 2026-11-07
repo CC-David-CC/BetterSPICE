@@ -84,6 +84,6 @@
     {"kind":"text","at":[-20.7,8],"text":"VCLK is the 10 kHz clock for every flip-flop, so each trial takes 100 us. VST makes a\nSTART pulse every 0.8 ms to begin a conversion, and VIN holds a different voltage in\neach 0.8 ms window: 3.1, 0.7, 4.8, 2.3, 3.9 and 1.6 V.","explain":true},
     {"kind":"text","at":[38.3,8.7],"text":"Sequencer: tells the others which bit is under test, by a single 1\nshifting down S3, S2, S1, S0.","explain":true},
     {"kind":"text","at":[38.3,27.6],"text":"Trial bits: four flip-flops hold the guess B3..B0. After each\ncomparison they keep or clear the bit just tried and set the next one.","explain":true},
-    {"kind":"text","at":[38.3,47.8],"text":"DAC and comparator: the ladder turns the guess into VDAC, and U1 says\nwhether VIN is above it (CMP).","explain":true}
+    {"kind":"text","at":[38.8,47.8],"text":"DAC and comparator: the ladder turns the guess into VDAC, and U1 says\nwhether VIN is above it (CMP).","explain":true}
   ]
 }
