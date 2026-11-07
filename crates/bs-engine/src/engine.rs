@@ -214,12 +214,16 @@ impl Default for Opts {
             trtol: 7.0,
             gmin: 1e-12,
             itl_dc: 100,
-            itl_tran: 20,
+            itl_tran: DEFAULT_ITL_TRAN,
             hmin: 1e-15,
         }
     }
 }
 
+
+/// ngspice's ITL4 as this engine defaults it. Only this default is lifted while an update keeps walking one way (see
+/// `newton`): a limit the user or a test asked for is kept as it is.
+const DEFAULT_ITL_TRAN: u32 = 20;
 
 /// Unknown count below which a failed DC solve is retried with the dense LU.
 const SPARSE_DC_FALLBACK: usize = 40;
@@ -469,10 +473,10 @@ impl Engine {
         };
         let nu = self.unk.len();
         crate::num::set_conv_tol(self.opts.reltol, self.opts.abstol);
-        // A transient solve is allowed more than `maxit` iterations while it is still walking one way (see `rev` below),
-        // up to 5 times as many
+        // A transient solve at the default limit is allowed more iterations while it is still walking one way (see `rev`
+        // below), up to 5 times as many. A limit that was set (Setup, ITL4, a test that forces a failure) is kept.
         let mut limit = maxit;
-        let hard = if mode == Mode::Tran { maxit.saturating_mul(5) } else { maxit };
+        let hard = if mode == Mode::Tran && maxit == DEFAULT_ITL_TRAN { maxit.saturating_mul(5) } else { maxit };
         for it in 0..hard {
             if it >= limit {
                 break;
