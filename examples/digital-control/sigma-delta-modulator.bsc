@@ -32,6 +32,10 @@
     {"label":"V out (filtered)","kind":"v","at":[36,4]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,15],"text":"U1 samples the 200 Hz input at 200 kHz, integrates input minus\nits own 1-bit output and outputs 1 while the sum is positive:\nthe density of ones in BITS follows the sine. Two RC stages\naverage the bit stream back into the analog copy AOUT.","explain":true}
+    {"kind":"text","at":[3,14.5],"text":"WHAT IT DOES: turns an analog voltage into a stream of 1-bit\npulses whose density of ones follows the voltage. Filtering the\nstream gives the voltage back.\n\nHOW IT WORKS: U1 runs 200,000 times a second. Each time it takes\nthe difference between the input and what it last sent (3.3 V for\na 1, 0 V for a 0) and adds it to a running total, called the\nintegrator. If the total is above zero it sends a 1, otherwise a\n0. A 1 pulls the total down by 3.3 V each time, so the stream has\nto hold the average of what it sends equal to the input. With the\ninput at 1.65 V, mid-range, the ones and zeros alternate: 50 %\nones. With the input at 2.85 V, the peak, about 86 % of the\npulses are ones, and at the 0.45 V trough about 14 %. R1, C1, R2\nand C2 are two RC filters in a row (each 1 kohm and 470 nF) that\naverage the pulses back into AOUT.","explain":true},
+    {"kind":"text","at":[26.05,14.5],"text":"WATCH: V in is a 200 Hz sine from 0.45 V to 2.85 V. The bit\nstream is nearly all high at the peaks, nearly all low at the\ntroughs and half and half at 1.65 V. Its measured density is 84 %\nat the 11.25 ms peak and 13 % at the 13.75 ms trough. V out\n(filtered) is a smaller copy of the sine, from 1.03 V to 2.27 V,\nand it lags behind the input.\n\nTRY: make C1 and C2 47 nF. The filters now pass 200 Hz almost\nunchanged and V out swings 0.45 V to 2.85 V, matching V in.","explain":true},
+    {"kind":"text","at":[8,10.5],"text":"V1 is the input: a 200\nHz sine on 1.65 V.","explain":true},
+    {"kind":"text","at":[17,10],"text":"U1 integrates input minus\nits own last bit and outputs\n1 while the total is\npositive.","explain":true},
+    {"kind":"text","at":[29,11.8],"text":"R1, C1, R2 and C2 average\nthe bit stream back into\nan analog voltage.","explain":true}
   ]
 }

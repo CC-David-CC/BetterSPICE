@@ -41,7 +41,10 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[18,-3.2],"text":"Power stage: E1 (isolated driver, x3) switches M1 at 100 kHz,\nD1 freewheels, L1 (47 uH) + C1 (100 uF) filter, RL (5 ohm)\nload. RA, RB (30 k / 10 k) divide VOUT by 4 into FB.","explain":true},
-    {"kind":"text","at":[24,19],"text":"U1 samples FB at 20 kHz and runs a PI loop\nin code (kp 0.005, ki 150): it sets the duty\nof the 100 kHz PWM so VOUT settles at 5 V.\nChange RL to watch it retune.","explain":true}
+    {"kind":"text","at":[2,-14],"text":"WHAT IT DOES: turns 12 V into about 5 V for a 5 ohm load and\nholds it there when the load changes. The controller is a small\nprogram, not analog parts.\n\nHOW IT WORKS: M1 switches the 12 V on and off 100,000 times a\nsecond, D1 carries L1's current while M1 is off, and L1 with C1\naverage the pulses to 12 V times the duty (the fraction of time\nM1 is on). RA and RB divide VOUT by 4 into FB. U1 reads FB 20,000\ntimes a second, multiplies by 4 to get VOUT and subtracts it from\nthe 5 V target to get the error. Its PI controller sets the duty\nfrom two terms: a proportional term of 0.005 per volt of error,\nwhich reacts at once, and an integral term that adds 150 x error\n/ 20,000 to a running total each sample, which only stops growing\nwhen the error is zero. E1 boosts the 3.3 V pulse by 3 so it can\ndrive M1.","explain":true},
+    {"kind":"text","at":[25.05,-14],"text":"Example: at 0.5 ms VOUT is 4.64 V, so the error is 0.36 V. Each\nsample the total grows by 150 x 0.36 / 20,000 = 0.0027 (a quarter\nof a point of duty) and the proportional term adds 0.0018. The\nduty keeps rising until VOUT reaches the target.\n\nWATCH: V out rises from 4.64 V at 0.5 ms to 5.04 V by 4 ms and\nstays there, about 40 mV above 5.00 V, because U1's input draws a\nlittle current from the divider and the program reads slightly\nlow. The PWM duty settles at 42.7 %.\n\nTRY: halve RL to 2.5 ohm, doubling the load current from 1 A to 2\nA. V out stays at 5.04 V while the integrator moves the duty from\n42.7 % to 43.0 %.","explain":true},
+    {"kind":"text","at":[4,6.5],"text":"Power stage: M1 chops\nthe 12 V, D1 and L1\nkeep the current\nflowing when M1 is\noff, C1 smooths it. RL\nis the load.","explain":true},
+    {"kind":"text","at":[38,5],"text":"RA and RB divide VOUT\nby 4: U1 sees 1.25 V\nat 5 V.","explain":true},
+    {"kind":"text","at":[24,19],"text":"U1 samples FB at 20 kHz and runs the\nPI loop (kp 0.005, ki 150). Its output\nis the 100 kHz PWM.","explain":true}
   ]
 }

@@ -46,6 +46,12 @@
     {"label":"I fan","kind":"i","part":"M2"}
   ],
   "graphics": [
-    {"kind":"text","at":[3,28],"text":"RV1 sets the ADC input (0 to 3.3 V); U1 turns it into the duty\nof a 25 kHz PWM (FAN = POT / 3.3 V), which drives M1 through\nRG (100 ohm). M1 switches the 12 V fan M2; D1 (Schottky)\ncatches the motor current when M1 turns off.","explain":true}
+    {"kind":"text","at":[3,29],"text":"WHAT IT DOES: sets the speed of a 12 V fan from a potentiometer\nby switching the fan on and off 25,000 times a second and\nchanging how long it is on each time.\n\nHOW IT WORKS: RV1 is a 10 kohm pot between 3.3 V and ground, so\nits wiper POT is anywhere from 0 to 3.3 V. Every 5 ms U1 reads\nPOT and sets FAN = POT / 3.3 V, a number from 0 to 1. The FAN pin\nmakes a 25 kHz square wave whose on-time, the duty, is that\nnumber. RG (100 ohm) takes it to the gate of M1, a MOSFET in\nseries with the fan: when the gate is high M1 conducts and the\nfan gets 12 V, when low it is off. The fan runs on the average,\nso a larger duty makes it faster. The fan winding is an inductor\nand keeps its current flowing when M1 turns off. D1 gives that\ncurrent a path back to the 12 V rail, so the drain is not driven\nhigh.","explain":true},
+    {"kind":"text","at":[26.05,29],"text":"Example: wiper in the middle, POT = 1.65 V, duty 50 %: PWM is\nhigh for 20 us of each 40 us.\n\nWATCH: V POT is flat at 1.65 V. V PWM is a square wave with a 40\nus period and 50 % duty. I fan is pulses of up to about 90 mA,\naveraging 30 mA.\n\nTRY: set RV1's position to 0.9. POT becomes 2.96 V, the duty 90 %\nand the average fan current rises from 30 mA to 80 mA. At full\ntravel it is 93 mA.","explain":true},
+    {"kind":"text","at":[5,16.5],"text":"RV1 sets POT from 0 to\n3.3 V.","explain":true},
+    {"kind":"text","at":[18,17.5],"text":"U1 reads POT with its ADC\nand makes the 25 kHz PWM\non FAN.","explain":true},
+    {"kind":"text","at":[27,26],"text":"RG and M1: M1 switches the\nfan current on and off.","explain":true},
+    {"kind":"text","at":[47,5],"text":"M2 is the fan motor on\nthe 12 V rail.","explain":true},
+    {"kind":"text","at":[53,10],"text":"D1 catches the motor\ncurrent when M1 turns\noff.","explain":true}
   ]
 }

@@ -30,6 +30,9 @@
     {"label":"I LED","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[3,10],"text":"U1 toggles pin LED every 500 ms\n(see its Code tab). The pin drives\nR1 (330 ohm) and D1: about 4 mA\nat 3.3 V.","explain":true}
+    {"kind":"text","at":[2,21],"text":"WHAT IT DOES: blinks an LED once a second, on for half\na second and off for half a second, from a three-line\nprogram.\n\nHOW IT WORKS: U1 is a microcontroller and its program\nis in its Code tab. \"pin LED out\" turns the LED pin\ninto an output, so the chip can drive it high (3.3 V)\nor low (0 V). Then the loop repeats for ever: \"LED\ntoggle\" flips the pin to the opposite level, and \"wait\n500ms\" does nothing for half a second. While the pin is\nhigh, current flows out of it through R1 and D1 to\nground and the LED lights. While the pin is low there\nis no voltage across the LED and it is dark. The pin\nsags to 3.19 V when it drives the LED, D1 drops about\n1.8 V, and the remaining 1.4 V across R1 (330 ohm) sets\nthe current at about 4 mA.","explain":true},
+    {"kind":"text","at":[21.75,21],"text":"WATCH: V LED pin is 3.19 V from 0 to 0.5 s (the first\ntoggle happens at once, at t=0), 0 V from 0.5 to 1.0 s,\nhigh again from 1.0 to 1.5 s, and so on. I LED is about\n4 mA while the pin is high and 0 while it is low.\n\nTRY: in the Code tab change \"wait 500ms\" to \"wait\n100ms\". The pin now toggles every 100 ms, so the LED\nblinks five times a second.","explain":true},
+    {"kind":"text","at":[4,9.5],"text":"U1 runs the program. V1 gives\nit 3.3 V; its LED pin is the\noutput that goes to R1 and D1.","explain":true},
+    {"kind":"text","at":[31,9],"text":"R1 limits the current so\nthe LED is not damaged. D1\nlights only while the pin\nis high.","explain":true}
   ]
 }

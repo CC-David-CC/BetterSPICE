@@ -38,6 +38,10 @@
     {"label":"V SCL","kind":"v","at":[34,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,23],"text":"U1 starts the DS1307-style RTC U2 at 12:30:00 (writing the\nseconds register clears its halt bit), then reads the BCD\nseconds, minutes and hours once a second and prints the time\nin the Console. R1, R2 (4.7 kohm) pull up SDA and SCL.","explain":true}
+    {"kind":"text","at":[3,25],"text":"WHAT IT DOES: sets a real-time-clock chip to 12:30:00, then reads\nthe time back once a second and prints it to the Console.\n\nHOW IT WORKS: U1 and the clock chip U2 share an I2C bus, two\nwires SDA (data) and SCL (clock). Chips can only pull them low,\nso R1 and R2 pull them up to 3.3 V when nobody does. At t=0 U1\nsends the address 0x68, the register number 0, then three bytes\nfor registers 0, 1 and 2: 0x00 seconds, 0x30 minutes and 0x12\nhours. The chip keeps time in BCD (binary-coded decimal), one\n4-bit digit for each decimal digit, so 0x30 means 30 and 0x12\nmeans 12. Writing the seconds starts the clock. After 500 ms (so\nreads fall between ticks) the loop begins: send the register\nnumber 0, then read 3 bytes. The program turns each byte into a\nnumber with (byte >> 4) x 10 + (byte & 15): 0x30 gives 3 x 10 + 0\n= 30.","explain":true},
+    {"kind":"text","at":[26.05,25],"text":"WATCH: SDA and SCL are busy at t=0 and then briefly at 0.5, 1.5\nand 2.5 s, high in between. The bytes read are seconds 0x00, then\n0x01, then 0x02, minutes 0x30 and hours 0x12 every time, so the\nConsole prints 12 h 30 min 0 s, then 1 s, then 2 s.\n\nTRY: change the first send to \"send RTC 0x68 0 0x58 0x30 0x12\".\nThe reads return seconds 0x58, 0x59, then 0x00 with minutes 0x31:\nthe clock rolled over to 12:31:00.","explain":true},
+    {"kind":"text","at":[4,9],"text":"U1 is the controller: it\nwrites the start time,\nthen reads the time once a\nsecond.","explain":true},
+    {"kind":"text","at":[37,5],"text":"R1 and R2 pull SDA and SCL\nup to 3.3 V.","explain":true},
+    {"kind":"text","at":[36,16],"text":"U2 is the clock chip. It\ncounts seconds by itself\nonce started.","explain":true}
   ]
 }
