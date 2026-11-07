@@ -53,18 +53,18 @@
   {
    "at": [
     35,
-    8
+    7.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: removes 60 Hz mains hum (V2, 0.5 V) from a 1 kHz signal (V1, 0.5 V) that it is mixed with, so only the signal is left: the hum drops to 0.09 mV (75 dB down) while the signal comes through at 0.496 V. V1 and V2 are in series, so IN carries both.\n\nHOW IT WORKS: the signal takes two routes to the + input of U1 and they cancel each other at one frequency. The route through RA and RB, with CA to ground, is a low-pass: a capacitor's resistance to AC (1/(2*pi*f*C)) falls as the frequency rises, so fast signals are drained away and only slow ones arrive. The route through CC and CD, with RC to ground, is a high-pass: the capacitors sit in the signal path, so slow signals are blocked and only fast ones arrive. At very low and very high frequencies one route delivers everything and the signal passes through, which is why the notch is in the middle. At 60 Hz both routes deliver the same amount but exactly opposite in sign, so they add up to nothing; that needs CA=2C, RC with its return resistance equal to R/2 and f=1/(2*pi*R*C)=60 Hz. U1 is a follower (its output goes to its - input) so OUT copies the notch without a load disturbing it. RF1 and RF2 give back 0.9 of OUT to the bottom of RC, instead of ground. Off the notch that lifts the end of RC along with OUT, so RC takes less signal from the high-pass route and less is lost around the notch, which makes it narrower: 50 Hz is down 15.7 dB instead of 20.8 dB."
+   "text": "WHAT IT DOES: removes 60 Hz mains hum (V2, 0.5 V) from a 1 kHz signal (V1, 0.5 V) that it is mixed with, so only the signal is left: the hum drops to 0.5 mV (60 dB down) while the signal comes through at 0.497 V. V1 and V2 are in series, so IN carries both.\n\nHOW IT WORKS: the signal takes two routes to the + input of U1 and they cancel each other at one frequency. The route through RA and RB, with CA to ground, is a low-pass: a capacitor's resistance to AC (1/(2*pi*f*C)) falls as the frequency rises, so fast signals are drained away and only slow ones arrive. The route through CC and CD, with RC to ground, is a high-pass: the capacitors sit in the signal path, so slow signals are blocked and only fast ones arrive. At very low and very high frequencies one route delivers everything and the signal passes through, which is why the notch is in the middle. At 60 Hz both routes deliver the same amount but exactly opposite in sign, so they add up to nothing; that needs CA=2C, RC with its return resistance equal to R/2 and f=1/(2*pi*R*C)=60 Hz. U1 is a follower (its output goes to its - input) so OUT copies the notch without a load disturbing it. RF1 and RF2 (10 ohm and 90 ohm) give back 0.9 of OUT to the bottom of both shunt legs, CA and RC, instead of ground. Off the notch that lifts the ends of the legs along with OUT, so the legs take less signal and less is lost around the notch, which makes it narrow: Q = 1/(4 x (1 - 0.9)) = 2.5, with -3 dB points at 49 Hz and 73 Hz."
   },
   {
    "at": [
     35,
-    21.5
+    22
    ],
    "wrap": 90,
-   "text": "WATCH: V out is the 1 kHz signal at 0.496 V with only 0.09 mV of the 60 Hz hum (the notch is down 79 dB at its centre). It is still wide: in the AC sweep 40 Hz is -9 dB and 80 Hz -12 dB, and the -3 dB points are at 23 Hz and 156 Hz.\n\nTRY: remove the feedback: set RF1 to 1 Gohm and RF2 to 1 ohm so the bottom of RC is at ground, and set RC to 1325.5 ohm to keep the leg at R/2. The notch widens: 50 Hz is down 20.8 dB instead of 15.7 dB and 120 Hz down 9 dB instead of 5 dB, and the 1 kHz signal falls to 0.486 V."
+   "text": "WATCH: V out is the 1 kHz signal at 0.497 V with only 0.5 mV of the 60 Hz hum. In the AC sweep the notch is 57 dB deep at 60 Hz, and it is narrow: 50 Hz is down only 3.4 dB, 40 Hz 0.9 dB and 80 Hz 1.7 dB.\n\nTRY: remove the feedback: set RF1 to 1 Gohm and RF2 to 1 ohm so the bottoms of CA and RC are at ground, and set RC to 1325.5 ohm to keep that leg at R/2. The notch widens a lot: 50 Hz is down 20.8 dB instead of 3.4 dB, 120 Hz is down 9.1 dB instead of 0.3 dB, and the -3 dB points move out to 14 Hz and 254 Hz."
   },
   {
    "at": [
@@ -88,11 +88,11 @@
     47
    ],
    "wrap": 26,
-   "text": "RF1 and RF2 take 0.9 of OUT and give it to RC, instead of ground. It narrows the notch a little."
+   "text": "RF1 and RF2 take 0.9 of OUT and give it to CA and RC, instead of ground. That narrows the notch to Q = 2.5."
   },
   {
    "at": [
-    12,
+    1.5,
     23
    ],
    "wrap": 24,
@@ -211,7 +211,7 @@
   {
    "at": [
     23.5,
-    27
+    26.5
    ],
    "wrap": 34,
    "text": "CA and RA are the load in the choke branch. CA drains fast noise that gets past L1; RA is the measuring network."
@@ -435,7 +435,7 @@
     8
    ],
    "wrap": 64,
-   "text": "WHAT IT DOES: cleans a 12 V supply rail that has 20 kHz switching ripple on it, so the load RL (24 ohm, drawing 0.5 A) gets a steady voltage. V1 is the 12 V rail and V2 is the ripple (1 V peak to peak), added in series: that is RAW.\n\nHOW IT WORKS: it is a capacitor, a coil and a capacitor (a pi filter). A coil resists changes in current, so its resistance to AC rises with frequency (2*pi*f*L), and a capacitor's falls (1/(2*pi*f*C)). L1 is in series with the load and C2 sits across it, so L1 and C2 form a voltage divider that is very uneven for fast ripple and not at all for steady voltage. At 20 kHz L1 is 12.6 ohm and C2 only 0.08 ohm (plus its 0.1 ohm internal resistance), so C2 takes about 1/100 of the ripple. At 0 Hz (the 12 V itself) L1 is just 0.05 ohm of wire and C2 is open, so the 12 V goes straight through, minus a drop of 0.02 V. C1 on the input side would take the sharp current pulses of a real supply; here V1 and V2 are ideal sources, so removing C1 changes nothing."
+   "text": "WHAT IT DOES: cleans a 12 V supply rail that has 20 kHz switching ripple on it, so the load RL (24 ohm, drawing 0.5 A) gets a steady voltage. V1 is the 12 V rail and V2 is the ripple (1 V peak to peak), added in series: that is RAW.\n\nHOW IT WORKS: it is a capacitor, a coil and a capacitor (a pi filter). A coil resists changes in current, so its resistance to AC rises with frequency (2*pi*f*L), and a capacitor's falls (1/(2*pi*f*C)). L1 is in series with the load and C2 sits across it, so L1 and C2 form a voltage divider that is very uneven for fast ripple and not at all for steady voltage. At 20 kHz L1 is 12.6 ohm and C2 only 0.08 ohm (plus its 0.1 ohm internal resistance), so C2 takes about 1/100 of the ripple. At 0 Hz (the 12 V itself) L1 is just 0.05 ohm of wire and C2 is open, so the 12 V goes straight through, minus a drop of 0.02 V. C1 on the input side takes the sharp current pulses of a real supply; RS (0.3 ohm) stands for that supply's own resistance, so C1 has something to work against."
   },
   {
    "at": [
@@ -443,15 +443,15 @@
     21.5
    ],
    "wrap": 64,
-   "text": "WATCH: V raw swings 11.5 V to 12.5 V; V filtered sits at 11.98 V with only 10 mV peak to peak (-40 dB at 20 kHz). The sweep also shows a bump of +14 dB, 5 times, at 1.6 kHz: that is where L1 and the capacitors resonate, and ripple at that frequency would be made worse, not better.\n\nTRY: change V2's frequency to 1585 Hz. The ripple now sits on the resonance, and V filtered swings from 9.5 V to 14.5 V: five times the ripple that went in."
+   "text": "WATCH: V raw swings between 11.7 V and 12.0 V; V filtered sits at 11.83 V with only 10 mV peak to peak (-40 dB at 20 kHz). The sweep also shows a bump of +3 dB at 1.4 kHz: that is where L1 and the capacitors resonate, and ripple at that frequency would be made a little worse, not better.\n\nTRY: change V2's frequency to 1365 Hz. The ripple now sits on the resonance, and V filtered swings from 11.1 V to 12.5 V: 1.4 times the 1 V peak to peak that went in."
   },
   {
    "at": [
-    18,
+    18.5,
     12.5
    ],
    "wrap": 28,
-   "text": "RD is in parallel with L1, a second path around the coil. At 100 ohm it changes the resonance peak by only 0.4 dB."
+   "text": "RD (4 ohm) is in parallel with L1, a second path around the coil. It damps the resonance: the peak is 3.1 dB with it and 6.1 dB without it."
   },
   {
    "at": [
@@ -728,7 +728,7 @@
   {
    "at": [
     22,
-    3
+    3.5
    ],
    "wrap": 26,
    "text": "C1 does the filtering: its resistance to AC falls as the frequency rises, so fast signals leak away through it. R1 gives C1 something to pull against; without R1, C1 would just short the source."
@@ -815,7 +815,7 @@
   },
   {
    "at": [
-    10,
+    10.5,
     9.5
    ],
    "wrap": 34,
@@ -899,7 +899,7 @@
   },
   {
    "at": [
-    10,
+    10.5,
     9.5
    ],
    "wrap": 34,
@@ -1101,16 +1101,24 @@
  "state-variable-filter": [
   {
    "at": [
-    8,
-    -3
+    6.4,
+    0
    ],
-   "wrap": 90,
-   "text": "WHAT IT DOES: one input (V1, 0.1 V at 1 kHz) feeds three filters at once: HP passes frequencies above 1 kHz, LP those below it, and BP only a narrow band about 100 Hz wide around 1 kHz. At 1 kHz all three outputs are 1.0 V, ten times the input.\n\nHOW IT WORKS: the three stages form a ring. U1 makes HP, U2 integrates it into BP (a quarter-cycle turn), U3 integrates that into LP (another quarter turn), and LP returns to U1, which flips it (a half turn). The turns add up to one full turn at exactly 1 kHz, so a signal arrives back in step with itself and builds up, like a swing pushed in time; at other frequencies it arrives out of step. RA and RB return 1/30 of BP to U1, which takes energy out of the ring and sets Q=1/(3*RB/(RA+RB))=10."
+   "wrap": 48,
+   "text": "WHAT IT DOES: one input (V1, 0.1 V at 1 kHz) feeds three filters at once: HP passes frequencies above 1 kHz, LP those below it, and BP only a narrow band about 100 Hz wide around 1 kHz. At 1 kHz all three outputs are 1.0 V, ten times the input."
   },
   {
    "at": [
-    33.620000000000005,
-    -1
+    20.2,
+    0
+   ],
+   "wrap": 72,
+   "text": "HOW IT WORKS: the three stages form a ring. U1 makes HP, U2 integrates it into BP (a quarter-cycle turn), U3 integrates that into LP (another quarter turn), and LP returns to U1, which flips it (a half turn). The turns add up to one full turn at exactly 1 kHz, so a signal arrives back in step with itself and builds up, like a swing pushed in time; at other frequencies it arrives out of step. RA and RB return 1/30 of BP to U1, which takes energy out of the ring and sets Q=1/(3*RB/(RA+RB))=10."
+  },
+  {
+   "at": [
+    40.1,
+    0
    ],
    "wrap": 90,
    "text": "WATCH: at 1 kHz HP, BP and LP each show a 1.0 V sine, built up over several cycles. In the AC sweep BP peaks at +20 dB with -3 dB points at 952 Hz and 1051 Hz; LP falls 40 dB per tenfold above the peak; HP is the reverse. The phases against V in are the quarter turns: HP -90, BP 0, LP +90 degrees.\n\nTRY: change RA to 9 kohm. Q falls to 3.3, the outputs at 1 kHz fall to 0.33 V, and BP widens to 862 Hz to 1161 Hz."
@@ -1193,16 +1201,24 @@
  "tow-thomas-biquad": [
   {
    "at": [
-    8,
-    -2
+    6.4,
+    1
    ],
-   "wrap": 90,
-   "text": "WHAT IT DOES: a band-pass filter that picks out a narrow band about 100 Hz wide around 1 kHz and amplifies it: V1 (0.2 V at 1 kHz) comes out at BP as 2.0 V, ten times larger and upside down, and again at LP, 90 degrees behind V1.\n\nHOW IT WORKS: three op-amps in a ring. U1 and U2 are integrators and U3 an inverter. Round the ring, U2 turns BP into LP (a quarter-cycle turn), U3 flips LP upside down (a half turn) and U1 turns it another quarter turn into BP. That is one full turn at 1 kHz, so a signal arrives back in step with itself and builds up, like a swing pushed in time; at other frequencies it arrives out of step. RQ across C1 is a leak that lets some energy out on every turn and limits the build-up: Q=RQ/R=10, which is also the gain at 1 kHz."
+   "wrap": 36,
+   "text": "WHAT IT DOES: a band-pass filter that picks out a narrow band about 100 Hz wide around 1 kHz and amplifies it: V1 (0.2 V at 1 kHz) comes out at BP as 2.0 V, ten times larger and upside down, and again at LP, 90 degrees behind V1."
   },
   {
    "at": [
-    33.620000000000005,
-    0
+    16.8,
+    1
+   ],
+   "wrap": 90,
+   "text": "HOW IT WORKS: three op-amps in a ring. U1 and U2 are integrators and U3 an inverter. Round the ring, U2 turns BP into LP (a quarter-cycle turn), U3 flips LP upside down (a half turn) and U1 turns it another quarter turn into BP. That is one full turn at 1 kHz, so a signal arrives back in step with itself and builds up, like a swing pushed in time; at other frequencies it arrives out of step. RQ across C1 is a leak that lets some energy out on every turn and limits the build-up: Q=RQ/R=10, which is also the gain at 1 kHz."
+  },
+  {
+   "at": [
+    41.8,
+    1
    ],
    "wrap": 90,
    "text": "WATCH: at 1 kHz BP and LP show sines of 2.0 V peak, built up over about ten cycles; BP is upside down against V in and LP lags it by 90 degrees. In the AC sweep BP peaks at +20 dB with -3 dB points at 952 Hz and 1051 Hz and falls 20 dB per tenfold either side; LP falls 40 dB per tenfold above the peak.\n\nTRY: change RQ to 79.5 kohm. The leak doubles, Q falls to 5, BP and LP at 1 kHz fall to 1.0 V and the band widens to 906 Hz to 1105 Hz."
@@ -1268,7 +1284,7 @@
   {
    "at": [
     3,
-    17.5
+    18
    ],
    "wrap": 28,
    "text": "V1 is the 50 Hz hum and V2 the 1 kHz tone to keep."

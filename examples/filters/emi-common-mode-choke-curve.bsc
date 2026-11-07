@@ -39,7 +39,7 @@
     {"kind":"text","at":[35,21.5],"text":"WATCH: with V1 at 5 MHz V out (no choke) is a 127 mV sine and V out (choke) only 2.6 mV,\n34 dB lower. In the AC sweep the filtering (choke over no choke) is -1.5 dB at 100 kHz,\n-11 dB at 1 MHz, -34 dB at 5 MHz, -45 dB at 10 MHz and about -71 dB from 56 MHz up.\n\nTRY: change V1's frequency to 1 MHz. The choke is only 148 ohm there, so V out (choke) is\n82 mV against 284 mV without a choke, just 11 dB less. A choke does most of its work at\nthe higher frequencies.","explain":true},
     {"kind":"text","at":[-2,16],"text":"RN is the 50 ohm resistance of\nthe noise source V1. The noise\nis the same on both windings\nof L1, so they add and L1 acts\nas a large coil.","explain":true},
     {"kind":"text","at":[23.5,11.5],"text":"L1 holds back fast noise. The\nbranch below has L1 replaced by\nRW, a plain wire, for comparison.","explain":true},
-    {"kind":"text","at":[23.5,27],"text":"CA and RA are the load in the\nchoke branch. CA drains fast noise\nthat gets past L1; RA is the\nmeasuring network.","explain":true},
+    {"kind":"text","at":[23.5,26.5],"text":"CA and RA are the load in the\nchoke branch. CA drains fast noise\nthat gets past L1; RA is the\nmeasuring network.","explain":true},
     {"kind":"text","at":[23.5,33],"text":"Reference branch: RW, a plain\nwire, in place of L1, with the\nsame CB and RB. Compare the two\noutputs.","explain":true},
     {"kind":"text","at":[-2,27],"text":"The choke's curves were read from the Bourns datasheet\ngraph, so they are approximate (a few percent in frequency,\n5 to 10 % in impedance). The AC sweep compares V out (choke)\nwith V out (no choke); the live run uses a 5 MHz sine.","explain":true}
   ]
