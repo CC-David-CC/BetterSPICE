@@ -200,7 +200,8 @@ for (const e of list) {
   const warns = diags.filter(d => d.severity === 'warning');
   const sim = doc.sim?.simulate || {};
   // a long transient as JSON can pass V8's string limit (flyback-bias-winding-controller-supply: 615 MB), which reads as "tran failed"
-  const useCsv = process.env.BEHAVE_CSV === '1' || doc.category === 'Discrete switching regulators' || doc.category === 'Discrete data converters' || doc.category === 'Transformers';
+  // (also any run of more than 200 000 steps: mppt-boost and pwm-motor-speed-loop, hundreds of MB of JSON each, failed as "tran failed:" with no text)
+  const useCsv = process.env.BEHAVE_CSV === '1' || doc.category === 'Discrete switching regulators' || doc.category === 'Discrete data converters' || doc.category === 'Transformers' || (sim.stop ?? 1e-3) / (sim.maxStep ?? 1e-6) > 2e5;
   const csvPath = join(process.env.TMP || '.', 'behave-run.csv');
   const t = run(['tran', file, '--stop', String(sim.stop ?? 1e-3), '--max-step', String(sim.maxStep ?? 1e-6), '--out', useCsv ? csvPath : 'json']);
   let r = null;
@@ -211,7 +212,7 @@ for (const e of list) {
   console.log(`${bad ? 'FAIL' : 'ok  '} ${e.slug}${warns.length ? `  (${warns.length} warn)` : ''}`);
   for (const d of errs) console.log('   validate:', d.code || '', d.message || d.raw);
   if (!quiet) for (const d of warns.slice(0, 4)) console.log('   warn:', d.code || '', (d.message || '').slice(0, 160));
-  if (!r) { console.log('   tran failed:', t.out.slice(0, 300)); continue; }
+  if (!r) { console.log('   tran failed:', t.out.slice(0, 300) || '(no output: a result too large for one JSON string? run with BEHAVE_CSV=1)'); continue; }
   for (const d of (r.diags || []).filter(d => d.severity === 'error')) console.log('   tran:', d.code, d.message);
   if (checks[e.slug]) {
     let bad2 = [];
