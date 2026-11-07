@@ -71,10 +71,11 @@ fn candidates(own: &Path) -> Vec<PathBuf> {
     {
         use std::os::windows::process::CommandExt;
         const NO_WINDOW: u32 = 0x0800_0000;
-        // the copy that is open right now is the one meant
-        if let Ok(o) = Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", "Get-Process betterspice -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }"]).creation_flags(NO_WINDOW).stdin(Stdio::null()).stderr(Stdio::null()).output() {
+        // the copy that is open right now is the one meant, then the one the shortcuts start (an install need not be registered)
+        const FIND: &str = r#"[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process betterspice -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }; $w = New-Object -ComObject WScript.Shell; foreach ($p in @("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\BetterSPICE.lnk", "$env:USERPROFILE\Desktop\BetterSPICE.lnk")) { if (Test-Path $p) { $w.CreateShortcut($p).TargetPath } }"#;
+        if let Ok(o) = Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", FIND]).creation_flags(NO_WINDOW).stdin(Stdio::null()).stderr(Stdio::null()).output() {
             for l in String::from_utf8_lossy(&o.stdout).lines() {
-                if let Some(d) = Path::new(l.trim()).parent() {
+                if let Some(d) = Path::new(l.trim().trim_start_matches('\u{feff}')).parent() {
                     add(d.to_path_buf());
                 }
             }
