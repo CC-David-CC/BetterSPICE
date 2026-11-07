@@ -14,6 +14,8 @@ const is = (R, net, t0, t1, key, want, tol, what = `${net} ${key}`) => {
 const val = (R, g, want, tol, what) => { R.logs.push(`${what} = ${g.toPrecision(4)} (want ${want} +- ${tol})`); return Math.abs(g - want) <= tol ? [] : [`${what}: ${g.toPrecision(4)}, expected ${want} +- ${tol}`]; };
 
 export const checks = {
+  // after the rail is lost only the load (4.78 V / 100 ohm = 48 mA) drains the 1 F cap: 48 mA / 1 F = 48 mV/s, so 5.2 mV between 41 ms and 149 ms (0.55 mA/10 ohm path blocked by D3)
+  'supercap-backup-ride-through': R => { const a = R.v('LOAD', 0.041), b = R.v('LOAD', 0.149); R.logs.push(`load sag ${((a - b) * 1e3).toFixed(2)} mV over 108 ms`); return Math.abs((a - b) - 0.0052) < 0.0015 ? [] : [`sag ${(a - b) * 1e3} mV, expected 5.2 mV (I / C)`]; },
   // PNP base current at 25 V in: (25 - 0.7 - 15) V / 1 k = 9.3 mA (measured 9.0 mA), not the 1.8 A of the junction across the zener; cut-off 15.9 V rising
   'overvoltage-disconnect-pmos': R => { const i = R.win('I(Q2.b)', 0.049, 0.051); R.logs.push(`base current at 25 V: ${(i.min * 1e3).toFixed(2)} mA`); return [...(Math.abs(i.min) > 7e-3 && Math.abs(i.min) < 11e-3 ? [] : [`Q2 base current ${i.min} A at the 25 V peak, expected about 9 mA`]), ...is(R, 'OUT', 0.049, 0.051, 'max', 0, 0.01, 'load cut off at the peak')]; },
   // a totem pole cannot go below 0 V (the pull-down transistor clamps it): no undershoot, which the trapezoidal rule rang to -1.5 V

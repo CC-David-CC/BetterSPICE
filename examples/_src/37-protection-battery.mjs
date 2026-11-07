@@ -173,12 +173,13 @@ export default function (def) {
   });
 
   def({ slug: 'supercap-backup-ride-through', category: cat, name: 'Supercapacitor backup (ride-through) with diode OR',
-    description: 'A 10 F-class supercapacitor (scaled to 1 F here) charges through a 10 Ω resistor from the 5 V rail and powers the load through a second diode when the rail disappears at 40 ms: the load voltage sags only by the discharge slope I/C and the diode drop instead of dropping out.',
+    description: 'A 10 F-class supercapacitor (scaled to 1 F here) charges through a 10 Ω resistor and a diode D3 from the 5 V rail (D3 stops the resistor from draining it into the dead rail) and powers the load through a second diode when the rail disappears at 40 ms: the load voltage sags only by the discharge slope I/C and the diode drop instead of dropping out.',
     sim: SIM(1e-4, 0.15, 6, 1.5e-2) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vpwl', 'VIN', 0, { points: [[0, 5], [0.04, 5], [0.0401, 0], [1, 0]] }, 0, 0.5);
     S.D('D1', 'VIN', 'LD', SK, 1.5, -0.8, 'h');
-    S.R('RC', 'VIN', 'CP', 10, 1.4, 1.8);
+    S.R('RC', 'VIN', 'CQ', 10, 1.0, 1.8);
+    S.D('D3', 'CQ', 'CP', SK, 1.6, 2.6, 'h'); // charging diode: without it RC discharged the supercap into the dead rail (0.5 A)
     S.C('CS', 'CP', 0, 1, 2.4, 2.4, 'v', { ic: 5 });
     S.D('D2', 'CP', 'LD', SK, 3.0, 0.6, 'h');
     S.R('RL', 'LD', 0, 100, 4.3, 1.3, 'v');

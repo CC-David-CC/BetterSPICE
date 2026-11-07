@@ -2,31 +2,33 @@
   "bsc": 1,
   "name": "Supercapacitor backup (ride-through) with diode OR",
   "category": "Batteries and charging",
-  "description": "A 10 F-class supercapacitor (scaled to 1 F here) charges through a 10 Ω resistor from the 5 V rail and powers the load through a second diode when the rail disappears at 40 ms: the load voltage sags only by the discharge slope I/C and the diode drop instead of dropping out.",
+  "description": "A 10 F-class supercapacitor (scaled to 1 F here) charges through a 10 Ω resistor and a diode D3 from the 5 V rail (D3 stops the resistor from draining it into the dead rail) and powers the load through a second diode when the rail disappears at 40 ms: the load voltage sags only by the discharge slope I/C and the diode drop instead of dropping out.",
   "sim": {"dt":0.0001,"speed":0.015,"vRange":6,"simulate":{"stop":0.15,"maxStep":0.0002}},
   "parts": [
     {"id":"V1","type":"vpwl","pins":[[10,15],[10,19]],"p":{"points":[[0,5],[0.04,5],[0.0401,0],[1,0]]}},
     {"id":"D1","type":"diode","pins":[[8,9],[12,9]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1e-10}},
     {"id":"RC","type":"res","pins":[[8,25],[12,25]],"p":{"r":10}},
-    {"id":"CS","type":"cap","pins":[[10,31],[10,35]],"p":{"c":1,"ic":5}},
+    {"id":"D3","type":"diode","pins":[[8,35],[12,35]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1e-10}},
+    {"id":"CS","type":"cap","pins":[[16,33],[16,37]],"p":{"c":1,"ic":5}},
     {"id":"D2","type":"diode","pins":[[14,17],[18,17]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1e-10}},
     {"id":"RL","type":"res","pins":[[16,23],[16,27]],"p":{"r":100}},
     {"id":"GND1","type":"gnd","pins":[[10,19]]},
-    {"id":"GND2","type":"gnd","pins":[[10,35]]},
+    {"id":"GND2","type":"gnd","pins":[[16,37]]},
     {"id":"GND3","type":"gnd","pins":[[16,27]]}
   ],
   "wires": [
-    [8,15,10,15], [8,9,8,15], [8,15,8,25], [12,25,12,31], [10,31,12,31], [12,25,14,25],
-    [14,17,14,25], [12,9,18,9], [18,9,18,17], [18,17,18,23], [16,23,18,23]
+    [12,25,12,27], [8,27,12,27], [8,27,8,35], [8,15,10,15], [8,9,8,15], [8,15,8,25],
+    [12,9,18,9], [18,9,18,17], [18,17,18,23], [16,23,18,23], [12,33,12,35], [12,33,14,33],
+    [14,33,16,33], [14,17,14,33]
   ],
   "labels": [
     {"name":"RAIL","at":[10,15]},
-    {"name":"SUPERCAP","at":[12,25]},
+    {"name":"SUPERCAP","at":[12,35]},
     {"name":"LOAD","at":[12,9]}
   ],
   "probes": [
     {"label":"V rail","kind":"v","at":[10,15]},
-    {"label":"V supercap","kind":"v","at":[12,25]},
+    {"label":"V supercap","kind":"v","at":[12,35]},
     {"label":"V load","kind":"v","at":[12,9]}
   ],
   "graphics": [

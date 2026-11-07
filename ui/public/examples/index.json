@@ -2620,7 +2620,7 @@
     "family": "power",
     "slug": "supercap-backup-ride-through",
     "name": "Supercapacitor backup (ride-through) with diode OR",
-    "description": "A 10 F-class supercapacitor (scaled to 1 F here) charges through a 10 Ω resistor from the 5 V rail and powers the load through a second diode when the rail disappears at 40 ms: the load voltage sags only by the discharge slope I/C and the diode drop instead of dropping out.",
+    "description": "A 10 F-class supercapacitor (scaled to 1 F here) charges through a 10 Ω resistor and a diode D3 from the 5 V rail (D3 stops the resistor from draining it into the dead rail) and powers the load through a second diode when the rail disappears at 40 ms: the load voltage sags only by the discharge slope I/C and the diode drop instead of dropping out.",
     "file": "batteries-and-charging/supercap-backup-ride-through.bsc"
   },
   {
