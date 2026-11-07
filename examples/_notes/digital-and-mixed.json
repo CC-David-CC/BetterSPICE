@@ -2,7 +2,7 @@
  "binary-counter-leds": [
   {
    "at": [
-    4.0,
+    4,
     22
    ],
    "wrap": 85,
@@ -10,7 +10,7 @@
   },
   {
    "at": [
-    -3.0,
+    -3,
     13
    ],
    "wrap": 16,
@@ -26,7 +26,7 @@
   },
   {
    "at": [
-    32.0,
+    32,
     10
    ],
    "wrap": 28,
@@ -36,7 +36,7 @@
  "cd4017-led-chaser": [
   {
    "at": [
-    37.0,
+    37,
     3
    ],
    "wrap": 70,
@@ -44,7 +44,7 @@
   },
   {
    "at": [
-    37.0,
+    37,
     16.14
    ],
    "wrap": 70,
@@ -60,7 +60,7 @@
   },
   {
    "at": [
-    28.0,
+    28,
     26
    ],
    "wrap": 36,
@@ -68,7 +68,7 @@
   },
   {
    "at": [
-    28.0,
+    28,
     16.5
    ],
    "wrap": 24,
@@ -78,23 +78,31 @@
  "comparator-pwm": [
   {
    "at": [
-    4.0,
-    20.5
+    -10,
+    -8.3
    ],
-   "wrap": 85,
-   "text": "WHAT IT DOES: turns a slowly changing voltage into a stream of pulses whose width follows it, and then recovers the slow voltage again by averaging the pulses. This is pulse-width modulation (PWM), the idea behind every class-D audio amplifier.\n\nHOW IT WORKS: VT is a 5 kHz triangle wave that rises and falls between 0.3 V and 4.7 V. The comparator U1 compares the 50 Hz control sine with it. Whenever the control is above the triangle, PWM is high (5 V); whenever it is below, PWM is low. When the control is high, it stays above the triangle for most of each 0.2 ms cycle, so the pulses are wide. When the control is low the pulses are narrow. The fraction of the time PWM is high is (control-0.3)/4.4. R1 and C1 form a low-pass filter (time constant 1.55 ms): the 5 kHz pulses are smoothed to their average, which is the slow sine again.\nExample: at 5 ms the control is at its peak, 4.3 V, and PWM is high 87% of each cycle; at 10 ms it is 2.5 V and PWM is high 50%; at 15 ms it is at its trough, 0.7 V, and PWM is high 13%.\n\nWATCH: AVG is a sine of 0.63 V to 4.38 V, like Control (0.7 to 4.3 V) but arriving about 1.5 ms later, because the filter needs time to charge and discharge. It carries a small 5 kHz ripple."
+   "wrap": 36,
+   "text": "WHAT IT DOES: turns a slowly changing voltage into a stream of pulses whose width follows it, and then recovers the slow voltage again by averaging the pulses. This is pulse-width modulation (PWM), the idea behind every class-D audio amplifier."
   },
   {
    "at": [
-    4.0,
-    35.08
+    0.5,
+    -8.3
    ],
-   "wrap": 85,
-   "text": "TRY: raise VC's amp from 1.8 V to 2.5 V so the control reaches 0 V and 5 V, beyond the triangle's 0.3 to 4.7 V. Near each peak the control stays above the triangle all the time, so PWM stops switching (no edges around 5 ms) and the copy is clipped there."
+   "wrap": 80,
+   "text": "HOW IT WORKS: VT is a 5 kHz triangle wave that rises and falls between 0.3 V and 4.7 V. The comparator U1 compares the 50 Hz control sine with it. Whenever the control is above the triangle, PWM is high (5 V); whenever it is below, PWM is low. When the control is high, it stays above the triangle for most of each 0.2 ms cycle, so the pulses are wide. When the control is low the pulses are narrow. The fraction of the time PWM is high is (control-0.3)/4.4. R1 and C1 form a low-pass filter (time constant 1.55 ms): the 5 kHz pulses are smoothed to their average, which is the slow sine again.\nExample: at 5 ms the control is at its peak, 4.3 V, and PWM is high 87% of each cycle; at 10 ms it is 2.5 V and PWM is high 50%; at 15 ms it is at its trough, 0.7 V, and PWM is high 13%."
   },
   {
    "at": [
-    -10.0,
+    22.4,
+    -8.3
+   ],
+   "wrap": 48,
+   "text": "WATCH: AVG is a sine of 0.63 V to 4.38 V, like Control (0.7 to 4.3 V) but arriving about 1.5 ms later, because the filter needs time to charge and discharge. It carries a small 5 kHz ripple.\n\nTRY: raise VC's amp from 1.8 V to 2.5 V so the control reaches 0 V and 5 V, beyond the triangle's 0.3 to 4.7 V. Near each peak the control stays above the triangle all the time, so PWM stops switching (no edges around 5 ms) and the copy is clipped there."
+  },
+  {
+   "at": [
+    -10,
     12
    ],
    "wrap": 22,
@@ -102,7 +110,7 @@
   },
   {
    "at": [
-    -2.0,
+    -2,
     1
    ],
    "wrap": 28,
@@ -110,7 +118,7 @@
   },
   {
    "at": [
-    22.0,
+    22,
     3.2
    ],
    "wrap": 26,
@@ -120,7 +128,7 @@
  "dff-frequency-divider": [
   {
    "at": [
-    4.0,
+    4,
     19
    ],
    "wrap": 85,
@@ -128,7 +136,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     4
    ],
    "wrap": 24,
@@ -136,7 +144,7 @@
   },
   {
    "at": [
-    20.0,
+    20,
     4
    ],
    "wrap": 28,
@@ -146,15 +154,15 @@
  "nand-sr-latch": [
   {
    "at": [
-    23.0,
+    23,
     3
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: remembers one bit. A short low pulse on SN (set bar, from the pulse source VS) makes Q high, a short low pulse on RN (reset bar, from VR) makes Q low, and while both inputs are high the latch simply keeps whatever it last had. QN is always the opposite of Q.\n\nHOW IT WORKS: a NAND gate outputs 0 only when both its inputs are 1; any 0 on an input forces the output to 1. The two gates feed each other: Q = NAND(SN, QN) and QN = NAND(RN, Q). With SN and RN both high each gate acts as an inverter of the other one, so the pair can rest in two states, Q=1 with QN=0 or Q=0 with QN=1, and it stays in whichever it is in.\nExample: at 10 ms SN falls to 0. U1 now has a 0 input, so its output Q must be 1. U2 then sees RN=1 and Q=1, so QN falls to 0. When SN returns to 1 at 12 ms, U1 sees SN=1 and QN=0, so Q stays at 1: the latch has remembered the set. At 35 ms RN falls: U2 outputs 1, so QN rises to 5 V, and U1 sees SN=1 and QN=1 and drops Q to 0.\n\nWATCH: Q is 5 V and QN 0 V from 10 ms to 35 ms, then they swap until the next set pulse at 60 ms. At the start both inputs are high from the first instant, which says nothing about the state, so Q and QN both sit at 2.5 V until the first pulse decides it."
+   "text": "WHAT IT DOES: remembers one bit. A short low pulse on SN (set bar, from the pulse source VS) makes Q high, a short low pulse on RN (reset bar, from VR) makes Q low, and while both inputs are high the latch simply keeps whatever it last had. QN is always the opposite of Q.\n\nHOW IT WORKS: a NAND gate outputs 0 only when both its inputs are 1; any 0 on an input forces the output to 1. The two gates feed each other: Q = NAND(SN, QN) and QN = NAND(RN, Q). With SN and RN both high each gate acts as an inverter of the other one, so the pair can rest in two states, Q=1 with QN=0 or Q=0 with QN=1, and it stays in whichever it is in.\nExample: at 10 ms SN falls to 0. U1 now has a 0 input, so its output Q must be 1. U2 then sees RN=1 and Q=1, so QN falls to 0. When SN returns to 1 at 12 ms, U1 sees SN=1 and QN=0, so Q stays at 1: the latch has remembered the set. At 35 ms RN falls: U2 outputs 1, so QN rises to 5 V, and U1 sees SN=1 and QN=1 and drops Q to 0.\n\nWATCH: Q is 5 V and QN 0 V from 10 ms to 35 ms, then they swap until the next set pulse at 60 ms. RN starts low, so the latch begins reset (Q = 0, QN = 5 V) and the first pulse is the set at 10 ms. The set pulses come at 10 and 60 ms, the reset pulses at 48 and 98 ms."
   },
   {
    "at": [
-    23.0,
+    23,
     19.02
    ],
    "wrap": 70,
@@ -180,23 +188,31 @@
  "r2r-dac-staircase": [
   {
    "at": [
-    4.0,
-    22
+    40.8,
+    2.6
    ],
-   "wrap": 85,
-   "text": "WHAT IT DOES: turns a 4-bit binary number into a voltage. A counter supplies the number, and the voltage VDAC climbs in 16 equal steps of 0.3125 V from 0 to 4.69 V, then falls back to 0 and starts again: a staircase. (A digital-to-analog converter, or DAC, does this job.)\n\nHOW IT WORKS: U1 counts a 1 kHz clock, and each of its outputs Q0 to Q3 is either 0 V or 5 V. They feed a ladder of 20 kohm and 10 kohm resistors with the property that, seen from each rung looking toward the end, the resistance is always 20 kohm. Every time the signal passes a rung the ladder splits it in half, so Q3 reaches the output with weight 1/2, Q2 with 1/4, Q1 with 1/8, Q0 with 1/16. The output voltage is therefore 5 V x count/16. Buffer U2 is wired as a follower (its output goes back to its - input), so it copies the ladder voltage without drawing current from the ladder, which would change the weights.\nExample: at count 5 (0101) Q2 and Q0 are high: 5 V x (1/4 + 1/16) = 1.5625 V.\n\nWATCH: VDAC is 0.313 V after the first clock edge at 0 s and rises by 0.3125 V each millisecond: 0.625 V at 1.3 ms, 2.498 V at 7.3 ms when only MSB (Q3) is high (count 8), 3.123 V at 9.3 ms. After count 15 (4.69 V) it drops to 0 at 15.3 ms and the staircase repeats."
+   "wrap": 36,
+   "text": "WHAT IT DOES: turns a 4-bit binary number into a voltage. A counter supplies the number, and the voltage VDAC climbs in 16 equal steps of 0.3125 V from 0 to 4.69 V, then falls back to 0 and starts again: a staircase. (A digital-to-analog converter, or DAC, does this job.)"
   },
   {
    "at": [
-    4.0,
-    36.58
+    2,
+    -6.7
    ],
-   "wrap": 85,
-   "text": "TRY: change RT from 20 kohm to 10 kohm. The ladder is no longer closed by the right resistance, so the weights are wrong and the steps become uneven: count 1 gives 0.234 V instead of 0.3125 V, count 7 gives 2.047 V and count 8 gives 2.483 V, so the step from 7 to 8 is 0.44 V, much bigger than the 0.3 V average."
+   "wrap": 72,
+   "text": "HOW IT WORKS: U1 counts a 1 kHz clock, and each of its outputs Q0 to Q3 is either 0 V or 5 V. They feed a ladder of 20 kohm and 10 kohm resistors with the property that, seen from each rung looking toward the end, the resistance is always 20 kohm. Every time the signal passes a rung the ladder splits it in half, so Q3 reaches the output with weight 1/2, Q2 with 1/4, Q1 with 1/8, Q0 with 1/16. The output voltage is therefore 5 V x count/16. Buffer U2 is wired as a follower (its output goes back to its - input), so it copies the ladder voltage without drawing current from the ladder, which would change the weights.\nExample: at count 5 (0101) Q2 and Q0 are high: 5 V x (1/4 + 1/16) = 1.5625 V."
   },
   {
    "at": [
-    5.0,
+    21.8,
+    -6.7
+   ],
+   "wrap": 72,
+   "text": "WATCH: VDAC is 0.313 V after the first clock edge at 0 s and rises by 0.3125 V each millisecond: 0.625 V at 1.3 ms, 2.498 V at 7.3 ms when only MSB (Q3) is high (count 8), 3.123 V at 9.3 ms. After count 15 (4.69 V) it drops to 0 at 15.3 ms and the staircase repeats.\n\nTRY: change RT from 20 kohm to 10 kohm. The ladder is no longer closed by the right resistance, so the weights are wrong and the steps become uneven: count 1 gives 0.234 V instead of 0.3125 V, count 7 gives 2.047 V and count 8 gives 2.483 V, so the step from 7 to 8 is 0.44 V, much bigger than the 0.3 V average."
+  },
+  {
+   "at": [
+    5,
     17.2
    ],
    "wrap": 18,
@@ -204,7 +220,7 @@
   },
   {
    "at": [
-    2.0,
+    2,
     5
    ],
    "wrap": 16,
@@ -220,7 +236,7 @@
   },
   {
    "at": [
-    33.0,
+    33,
     10
    ],
    "wrap": 18,
@@ -230,24 +246,32 @@
  "switch-debounce": [
   {
    "at": [
-    4.0,
-    19
+    0.6,
+    -10.9
    ],
-   "wrap": 85,
-   "text": "WHAT IT DOES: cleans up a mechanical switch. When contacts close or open they bounce, making and breaking many times in a few milliseconds, and a logic input would count each bounce as a press. This circuit turns that burst into one clean edge.\n\nHOW IT WORKS: V1 imitates the contact, chattering between 0 V and 5 V. R1 and C1 form a low-pass filter (time constant 1 ms), so C1 charges and discharges slowly and the voltage at RC cannot follow the fast chatter: it only rises when the contact is mostly high for a while. The comparator U1 then decides. Its threshold is VTH (2.5 V), but it has hysteresis, which means it uses two thresholds: RC must climb above about 3.3 V to make CLEAN go high, and must fall below about 1.7 V to make it go low. A bounce that drags RC back a little cannot cross both, so it cannot make CLEAN flicker.\nExample: the contact closes at 2.0 ms and chatters until 3.9 ms. At 3.3 ms RC is only 1.93 V, below 3.3 V, so CLEAN is still 0 V. After the last bounce RC keeps charging and crosses 3.3 V at 4.4 ms: CLEAN rises once. Opening starts at 12 ms, and RC falls below 1.7 V at 14.0 ms: CLEAN falls once.\n\nWATCH: Contact crosses 2.5 V 16 times, but CLEAN has just two edges, up at 4.4 ms and down at 14.0 ms. CLEAN trails the last bounce by about 0.5 ms each time: that delay is the price of the filtering."
+   "wrap": 36,
+   "text": "WHAT IT DOES: cleans up a mechanical switch. When contacts close or open they bounce, making and breaking many times in a few milliseconds, and a logic input would count each bounce as a press. This circuit turns that burst into one clean edge."
   },
   {
    "at": [
-    4.0,
-    34.3
+    11.7,
+    -10.9
    ],
-   "wrap": 85,
-   "text": "TRY: change C1 from 100 nF to 10 nF. The filter is now ten times faster (time constant 0.1 ms) and RC follows the chatter, so CLEAN chatters too: it makes 8 edges instead of 2, the first at 2.5 ms. With 200 nF there are still 2 edges, at 5.3 ms and 15.0 ms, just later."
+   "wrap": 72,
+   "text": "HOW IT WORKS: V1 imitates the contact, chattering between 0 V and 5 V. R1 and C1 form a low-pass filter (time constant 1 ms), so C1 charges and discharges slowly and the voltage at RC cannot follow the fast chatter: it only rises when the contact is mostly high for a while. The comparator U1 then decides. Its threshold is VTH (2.5 V), but it has hysteresis, which means it uses two thresholds: RC must climb above about 3.3 V to make CLEAN go high, and must fall below about 1.7 V to make it go low. A bounce that drags RC back a little cannot cross both, so it cannot make CLEAN flicker.\nExample: the contact closes at 2.0 ms and chatters until 3.9 ms. At 3.3 ms RC is only 1.93 V, below 3.3 V, so CLEAN is still 0 V. After the last bounce RC keeps charging and crosses 3.3 V at 4.4 ms: CLEAN rises once. Opening starts at 12 ms, and RC falls below 1.7 V at 14.0 ms: CLEAN falls once."
   },
   {
    "at": [
-    1.0,
-    0.5
+    31.9,
+    -10.9
+   ],
+   "wrap": 48,
+   "text": "WATCH: Contact crosses 2.5 V 16 times, but CLEAN has just two edges, up at 4.4 ms and down at 14.0 ms. CLEAN trails the last bounce by about 0.5 ms each time: that delay is the price of the filtering.\n\nTRY: change C1 from 100 nF to 10 nF. The filter is now ten times faster (time constant 0.1 ms) and RC follows the chatter, so CLEAN chatters too: it makes 8 edges instead of 2, the first at 2.5 ms. With 200 nF there are still 2 edges, at 5.3 ms and 15.0 ms, just later."
+  },
+  {
+   "at": [
+    1,
+    0
    ],
    "wrap": 22,
    "text": "V1 imitates a bouncing switch: it chatters from 2.0 to 3.9 ms (closing) and from 12.0 to 13.5 ms (opening)."
@@ -272,7 +296,7 @@
  "xor-edge-detector": [
   {
    "at": [
-    4.0,
+    4,
     19
    ],
    "wrap": 85,
@@ -288,7 +312,7 @@
   },
   {
    "at": [
-    17.0,
+    17,
     3
    ],
    "wrap": 26,
