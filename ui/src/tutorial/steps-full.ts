@@ -13,7 +13,8 @@ import type { Chapter, Cue, Step } from './types';
 import { ensureLoop, ensureLabels, ensureProbes, openPane, partOf, freshLoop, clearSearch } from './practice';
 
 const canvas = { sel: 'main.canvas', pad: 0, live: true } as const;
-const menuStep = (menu: string, pre?: () => void) => ({ allow: { menu }, enter: () => { pre?.(); openMenu.value = menu; }, leave: () => { if (openMenu.peek() === menu) openMenu.value = null; }, targets: [{ sel: `.drop[aria-label="${menu}"]`, pad: 4 }, { sel: `.mbtn[data-menu="${menu}"]`, pad: 2 }], anchor: { sel: `.mbtn[data-menu="${menu}"]` }, side: 'b' as const });
+/** a menu opened for reading; `items` names the entries the step is about (the rest of a big menu stays dimmed, so the card can sit over it) */
+const menuStep = (menu: string, pre?: () => void, items?: string[]) => ({ allow: { menu }, enter: () => { pre?.(); openMenu.value = menu; }, leave: () => { if (openMenu.peek() === menu) openMenu.value = null; }, targets: [...(items ? [{ sel: `.mbtn[data-menu="${menu}"]`, pad: 2 }, ...items.map(t => ({ sel: `.drop[aria-label="${menu}"] button`, text: t, pad: 2 }))] : [{ sel: `.drop[aria-label="${menu}"]`, pad: 4 }, { sel: `.mbtn[data-menu="${menu}"]`, pad: 2 }])], anchor: { sel: `.mbtn[data-menu="${menu}"]` }, side: 'b' as const });
 const closeDialog = (id: string) => () => { if (dialog.peek() === id) dialog.value = null; };
 const hasPart = (type: string) => C.doc.value.parts.some(p => p.type === type);
 const spot = (grid: [number, number, number, number], label: string): Cue => ({ type: 'spot', grid, label });
@@ -21,11 +22,13 @@ const dialogOf = (aria: string) => ({ sel: `.dlg[aria-label="${aria}"], [role="d
 
 /** the selected part of a type (the tour selects it so the inspector shows it) */
 const select = (id: string) => { C.selection.value = [id]; };
+/** the dock on its Scope tab (a step about the scope must not meet the user's Console or Logic tab) */
+const scopeView = () => { openPane('dock'); scopeTab.value = 'scope'; dockExtra.value = 'none'; };
 
 /* ================================================================== 1 The window */
-let z0 = 1;
+let z0 = 1, zT = 0;
 const ch1: Step[] = [
-  { id: 'w-menu', title: 'Menus and the view switch',
+  { id: 'w-menu', title: 'Menus and the view switch', enter: () => { freshLoop(); },
     body: 'Everything the app can do is in a menu, with its key beside it. At the right: the circuit\'s name with <b>saved</b>, <b>edited</b> or <b>not saved</b>, and the switch between <b>Schematic</b>, <b>Analysis</b> and <b>Split</b>.',
     targets: [{ sel: 'nav.menu', pad: 0 }], anchor: { sel: '.viewsw' }, side: 'b' },
   { id: 'w-tool', title: 'The toolbar',
@@ -34,13 +37,14 @@ const ch1: Step[] = [
   { id: 'w-lib', title: 'The library', enter: () => openPane('lib'),
     body: 'Parts and models live here. Click a tile to pick that part up, then click the sheet to place it. The key beside a category heading (<kbd>R</kbd> for resistors) picks up its main part. The chips filter by vendor or model format, and <b>My parts</b> holds your own.',
     targets: [{ sel: 'aside.lib', pad: 0 }], anchor: { sel: '#lib-search' }, side: 'r' },
-  { id: 'w-canvas', title: 'Zoom the sheet', enter: () => { ensureLoop(); z0 = C.view.peek().zoom; },
+  { id: 'w-canvas', title: 'Zoom the sheet', enter: () => { ensureLoop(); C.fitRequest.value++; z0 = 0; zT = performance.now(); }, leave: () => { C.fitRequest.value++; },
     body: 'The sheet is the schematic. While it runs, wire colour is voltage and moving dots are current. Hold the pointer over anything for its readings.',
     targets: [canvas], anchor: { sel: 'main.canvas' }, side: 'r',
     tryIt: {
       wait: 'Turn the mouse wheel over the sheet to zoom at the pointer. Pan with the middle or right button; <kbd>F</kbd> fits everything.',
       done: 'The sheet zooms where the pointer is. <kbd>F</kbd> fits the whole circuit in the window again.',
-      check: () => Math.abs(C.view.value.zoom - z0) > 0.01,
+      // the view settles after the fit (about half a second); the zoom the user starts from is the one after it
+      check: () => { const z = C.view.value.zoom; if (performance.now() - zT < 700) { z0 = z; return false; } return Math.abs(z - z0) > 0.01; },
       doIt: () => { const v = C.view.peek(); C.view.value = { ...v, zoom: v.zoom * 1.25, animate: true }; },
     } },
   { id: 'w-side', title: 'Inspector and Measurements', enter: () => { openPane('side'); },
@@ -71,7 +75,7 @@ const L_BOX: [number, number, number, number] = [24, 14, 5, 4];
 const ch2: Step[] = [
   { id: 'd-keys', title: 'Every part has a key',
     body: 'Press a letter to pick a part up: <kbd>R</kbd> resistor, <kbd>C</kbd> capacitor, <kbd>L</kbd> inductor, <kbd>D</kbd> diode, <kbd>V</kbd> voltage source, <kbd>G</kbd> ground. The <b>Place</b> menu lists every part with its key. <kbd>Esc</kbd> puts the part down.',
-    ...menuStep('Place', freshLoop) },
+    ...menuStep('Place', freshLoop, ['Resistor', 'Capacitor', 'Inductor', 'Diode', 'DC voltage source', 'Ground']) },
   { id: 'd-place', title: 'Place an inductor',
     body: 'Parts snap to the grid. Pick one up with its key, then click.',
     targets: [canvas], anchor: { sel: 'main.canvas' }, side: 'r',
@@ -135,7 +139,7 @@ const ch2: Step[] = [
 /* ================================================================== 3 Parts and the library */
 const libText = () => document.querySelector<HTMLInputElement>('#lib-search')?.value ?? '';
 const ch3: Step[] = [
-  { id: 'p-search', title: 'Search the library', enter: () => { ensureLoop(); openPane('lib'); clearSearch(); },
+  { id: 'p-search', title: 'Search the library', enter: () => { freshLoop(); openPane('lib'); clearSearch(); },
     body: 'One search box covers {models} models, parts and the examples.',
     targets: [{ sel: 'aside.lib', pad: 0, live: true }], anchor: { sel: '#lib-search' }, side: 'r', allow: { keys: true },
     tryIt: {
@@ -152,7 +156,7 @@ const ch3: Step[] = [
     targets: [{ sel: 'aside.lib', pad: 0 }], anchor: { sel: '.lib-h' }, side: 'r' },
   { id: 'p-families', title: 'Keys that open a family',
     body: 'Some keys pick up the usual part of a whole family: <kbd>Alt</kbd> <kbd>G</kbd> a logic gate, <kbd>H</kbd> a header, <kbd>Y</kbd> a crystal, <kbd>Shift</kbd> <kbd>O</kbd> an optocoupler. The <b>Place</b> menu lists every family with its key; the library has the other variants.',
-    ...menuStep('Place') },
+    ...menuStep('Place', undefined, ['Gates and inverters', 'Crystals', 'Headers, terminals', 'Optocouplers']) },
 ];
 
 /* ================================================================== 4 Models */
@@ -171,7 +175,7 @@ async function placeBat(undoable: boolean) {
 }
 const ensureBat = async () => { ensureLoop(); await placeBat(false); const b = bat(); if (b) select(b.id); };
 const ch4: Step[] = [
-  { id: 'm-search', title: 'Find a part with a vendor model', enter: () => { ensureLoop(); openPane('lib'); clearSearch(); },
+  { id: 'm-search', title: 'Find a part with a vendor model', enter: () => { freshLoop(); openPane('lib'); clearSearch(); },
     body: 'Most library entries are real parts from their makers, each with the maker\'s own SPICE model. Search for one by its number.',
     targets: [{ sel: 'aside.lib', pad: 0, live: true }], anchor: { sel: '#lib-search' }, side: 'r', allow: { keys: true },
     tryIt: {
@@ -223,7 +227,7 @@ const ch4: Step[] = [
 const speedNear = (v: number) => Math.abs(Math.log(S.speed.value / v)) < 0.05;
 let step0 = 0;
 const ch5: Step[] = [
-  { id: 'l-pause', title: 'Pause and run', enter: () => { ensureProbes(); openPane('dock'); S.play(); },
+  { id: 'l-pause', title: 'Pause and run', enter: () => { freshLoop(); ensureProbes(); openPane('dock'); S.play(); },
     body: 'The circuit runs the moment it is complete and stays live while you edit it.',
     targets: [{ sel: 'button.run', up: 1, pad: 3, live: true }, { sel: 'main.canvas', pad: 0 }], anchor: { sel: 'button.run' }, side: 'b', allow: { keys: true },
     tryIt: { wait: 'Press <kbd>Space</kbd> to pause.', done: 'Paused: time stands still and the scope keeps what it drew. <kbd>Space</kbd> runs it again.', check: () => !S.running.value, doIt: () => S.pause() } },
@@ -231,7 +235,7 @@ const ch5: Step[] = [
     body: 'While it is paused you can move one time step at a time, and go back to zero.',
     targets: [{ sel: 'button.run', up: 1, pad: 3, live: true }], anchor: { sel: 'button.run' }, side: 'b', allow: { keys: true },
     tryIt: { wait: 'Press <kbd>.</kbd> a few times. <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Backspace</kbd> goes back to t = 0.', done: 'Each press moved the circuit on by one step.', check: () => S.time.value > step0, doIt: () => { void S.step(50); } } },
-  { id: 'l-timebase', title: 'Choose the timebase', enter: () => { ensureProbes(); S.play(); },
+  { id: 'l-timebase', title: 'Choose the timebase', enter: () => { ensureProbes(); scopeView(); S.play(); },
     body: 'The timebase is how much circuit time passes per real second. The scope always shows the last six real seconds, so a slower timebase shows a shorter stretch of circuit time.',
     targets: [{ sel: '.speedgrp[aria-label="Simulation speed"]', pad: 3, live: true }, { sel: 'section.scope', pad: 0 }], anchor: { sel: '.speedgrp[aria-label="Simulation speed"]' }, side: 'b', allow: { keys: true },
     tryIt: { wait: 'Press <kbd>2</kbd> for 10 ms per second, then <kbd>3</kbd> for 100 ms per second.', done: 'The scope now spans a different stretch of circuit time. <kbd>1</kbd> is 1 ms per second, <kbd>4</kbd> is real time.', check: () => speedNear(0.01) || speedNear(0.1), doIt: () => S.setSpeed(0.01) } },
@@ -257,14 +261,14 @@ const ch6: Step[] = [
       doIt: () => { const r = partOf('res'); if (r) C.applyOps({ op: 'probe', probe: { label: 'V OUT', kind: 'v', at: [(r.pins[1][0] + 34) >> 1, 8] } }, 'user', { summary: 'Added a probe (tour)' }); },
       cues: () => { const r = partOf('res'); return r ? [{ type: 'pin', at: [(r.pins[1][0] + 34) >> 1, 8], label: 'Click this wire' }] : []; },
     } },
-  { id: 's-scope', title: 'Read the scope', enter: () => { ensureProbes(); openPane('dock'); S.play(); },
+  { id: 's-scope', title: 'Read the scope', enter: () => { ensureProbes(); scopeView(); S.play(); },
     body: 'Each trace has a chip above the plot with its live value: click it to hide or show the trace, right-click it for more. The right-click menu on the plot sets the scale, the trigger, cursors and statistics.',
     targets: [{ sel: 'section.scope', pad: 0 }], anchor: { sel: '.sp-legend' }, side: 't' },
-  { id: 's-add', title: 'Add a second scope', enter: () => { ensureProbes(); openPane('dock'); },
+  { id: 's-add', title: 'Add a second scope', enter: () => { ensureProbes(); scopeView(); },
     body: 'Signals of very different size need their own plot. A second scope sits below the first, and traces can be dragged between the scopes.',
     targets: [{ sel: 'section.scope', pad: 0, live: true }], anchor: { sel: 'button[aria-label="Add scope"]' }, side: 't',
     tryIt: { wait: 'Click <b>+ Scope</b>.', done: 'A second plot appeared below the first.', check: () => scopesShown.value >= 2, doIt: () => { addScope(); } } },
-  { id: 's-bode', title: 'Other views of the same signals', enter: () => { ensureProbes(); openPane('dock'); scopeTab.value = 'scope'; },
+  { id: 's-bode', title: 'Other views of the same signals', enter: () => { ensureProbes(); scopeView(); },
     body: 'The <b>Bode</b> tab shows the last AC sweep (gain and phase against frequency). The <b>FFT</b> tab shows the spectrum of one trace as it runs.',
     targets: [{ sel: 'section.scope', pad: 0, live: true }], anchor: { sel: '.stabs' }, side: 't', allow: { keys: true },
     tryIt: { wait: 'Press <kbd>Alt</kbd> <kbd>3</kbd> for the FFT, and <kbd>Alt</kbd> <kbd>1</kbd> to come back to the scope.', done: 'That is the spectrum of the first trace.', check: () => scopeTab.value === 'fft', doIt: () => { scopeTab.value = 'fft'; } } },
@@ -272,7 +276,7 @@ const ch6: Step[] = [
 
 /* ================================================================== 7 Simulate and analysis */
 const ch7: Step[] = [
-  { id: 'a-sim', title: 'Run an accurate transient', enter: () => { ensureProbes(); viewMode.value = 'schematic'; },
+  { id: 'a-sim', title: 'Run an accurate transient', enter: () => { freshLoop(); ensureProbes(); viewMode.value = 'schematic'; },
     body: '<b>Simulate</b> runs the circuit from zero for the time in <b>Simulate for</b>, with the step you set, and shows the result in the Analysis view. Use it when you want measured numbers, not just a live look.',
     targets: [{ sel: '.simgrp', pad: 3, live: true }], anchor: { sel: '.simbtn' }, side: 'b', allow: { keys: true },
     tryIt: { wait: 'Press <kbd>F5</kbd>.', done: 'The window split: the schematic on top and the Analysis view below, with the traces of your probes from 0 to the stop time.', check: () => analysisResult.value?.kind === 'tran', doIt: () => { analysisKind.value = 'tran'; void runCurrentAnalysis().then(() => { viewMode.value = 'split'; }); } } },
@@ -281,7 +285,7 @@ const ch7: Step[] = [
     targets: [{ sel: '.split-an, .center-an', pad: 0 }, { sel: '.viewsw', pad: 2 }], primary: 0, anchor: { sel: '.split-an, .center-an' }, side: 't' },
   { id: 'a-ac', title: 'Sweep the frequency', enter: () => { ensureProbes(); },
     body: '<kbd>F7</kbd> sweeps the circuit across frequency and draws a Bode plot: gain on top, phase below. The first time, the setup window opens and its <b>Run</b> button saves the setup, so from then on <kbd>F7</kbd> runs at once.',
-    targets: [{ sel: '.tool', pad: 0, live: true }, dialogOf('Simulation setup')], anchor: { sel: '.simbtn' }, side: 'b', allow: { keys: true, dialog: 'simsetup' },
+    targets: [{ sel: '.tool', pad: 0, live: true }, { sel: '.setup .btn2.pri', pad: 6, live: true }], anchor: { sel: '.simbtn' }, side: 'b', allow: { keys: true, dialog: 'simsetup' },
     leave: closeDialog('simsetup'),
     tryIt: { wait: 'Press <kbd>F7</kbd>. If the setup window opens, press its <b>Run</b> button.', done: 'That is the frequency response: flat, then falling as the capacitor takes over. <kbd>F6</kbd> reopens the setup.', check: () => analysisResult.value?.kind === 'ac', doIt: () => { analysisKind.value = 'ac'; void runCurrentAnalysis().then(() => { viewMode.value = 'split'; }); } } },
   { id: 'a-keys', title: 'The other analyses',
@@ -305,7 +309,7 @@ const ch8: Step[] = [
     tryIt: { wait: 'Drag a box around <b>R1</b> and <b>C1</b> on an empty part of the sheet.', done: 'Both are selected.', check: () => { const s = C.selection.value; const r = partOf('res'); return !!r && s.includes(r.id) && s.includes('C1'); }, doIt: () => { const r = partOf('res'); if (r) C.selection.value = [r.id, 'C1']; } } },
   { id: 'u-create', title: 'Make a module',
     body: 'The window lists a pin for every net that crosses the edge of your selection, with a name, a direction and a side. Check them, name the module and press Create.',
-    allow: { dialog: 'module', keys: true }, targets: [dialogOf('Create module')], anchor: { sel: '.moddlg' }, side: 'l',
+    allow: { dialog: 'module', keys: true }, targets: [{ sel: '.moddlg input[aria-label="Module name"]', pad: 6, live: true }, { sel: '.moddlg .btn2.pri', pad: 6, live: true }], anchor: { sel: '.moddlg .btn2.pri' }, side: 'l',
     enter: () => { const r = partOf('res'); if (r && !C.selection.peek().includes(r.id)) C.selection.value = [r.id, 'C1']; }, leave: closeDialog('module'),
     tryIt: { wait: 'Press <kbd>Ctrl</kbd> <kbd>G</kbd>, then <b>Create module</b>.', done: 'R1 and C1 are now one box. The change is one undo step.', check: () => sheets() > 0, doIt: () => { makeModule(); } } },
   { id: 'u-open', title: 'Open the box',
@@ -320,7 +324,9 @@ const ch8: Step[] = [
     tryIt: { wait: 'Press <kbd>Alt</kbd> <kbd>8</kbd>.', done: 'The pins of the module. Double-clicking a pin on the box opens the same window.', check: () => dockExtra.value === 'modules', doIt: () => { dockExtra.value = 'modules'; } } },
   { id: 'u-monitor', title: 'Monitor the inputs and outputs',
     body: 'The <b>Monitor</b> tab inside the Modules window lists every module on the sheet with its input and output voltages, live, and the gain from a chosen input to a chosen output in V/V and dB.',
-    targets: [{ sel: 'section.scope', pad: 0 }], anchor: { sel: '.stabs' }, side: 't', enter: () => { ensureModule(); openPane('dock'); dockExtra.value = 'modules'; } },
+    targets: [{ sel: 'section.scope [role="tab"]', text: 'Monitor', pad: 4 }, { sel: 'section.scope', pad: 0 }], anchor: { sel: 'section.scope [role="tab"]', text: 'Monitor' }, side: 't',
+    enter: async () => { ensureModule(); openPane('dock'); dockExtra.value = 'modules'; await new Promise(r => setTimeout(r, 350)); [...document.querySelectorAll<HTMLElement>('section.scope [role="tab"]')].find(b => b.textContent === 'Monitor')?.click(); },
+    leave: () => { [...document.querySelectorAll<HTMLElement>('section.scope [role="tab"]')].find(b => b.textContent === 'Pins')?.click(); } },
   { id: 'u-up', title: 'Go back up',
     body: 'The module is part of the circuit, so editing inside it edits the circuit. When you are done, go back to the top level.',
     targets: [canvas], anchor: { sel: 'main.canvas' }, side: 'r', allow: { keys: true },
@@ -330,11 +336,11 @@ const ch8: Step[] = [
 
 /* ================================================================== 9 Digital, control and MCU */
 const ch9: Step[] = [
-  { id: 'g-gates', title: 'Logic gates', enter: () => { ensureLoop(); C.tool.value = { kind: 'select' }; },
+  { id: 'g-gates', title: 'Logic gates', enter: () => { freshLoop(); C.tool.value = { kind: 'select' }; },
     body: 'Gates, flip-flops, counters and whole 74xx and 4000 packages are parts like any other: pick one up, place it and wire it. <kbd>Alt</kbd> <kbd>L</kbd> picks up a classic package.',
     targets: [canvas], anchor: { sel: 'main.canvas' }, side: 'r',
     tryIt: { wait: 'Press <kbd>Alt</kbd> <kbd>G</kbd> to pick up a gate, then click an empty place.', done: 'A gate is on the sheet. <kbd>Esc</kbd> puts the tool away.', check: () => { const ok = hasPart('gate'); if (ok && C.tool.peek().kind === 'place') C.tool.value = { kind: 'select' }; return ok; }, doIt: () => { C.applyOps({ op: 'add', part: { type: 'gate', variant: 'nand2', at: [26, 17] } }, 'user', { summary: 'Placed a gate (tour)' }); }, cues: () => [spot([24, 15, 5, 4], 'Click here')] } },
-  { id: 'g-logic', title: 'The logic analyzer', enter: () => { ensureLoop(); openPane('dock'); },
+  { id: 'g-logic', title: 'The logic analyzer', enter: () => { ensureLoop(); scopeView(); },
     body: 'The <b>Logic</b> tab is a digital waveform viewer. It shares its time axis with the first scope and has a trigger and edge measurements.',
     targets: [{ sel: 'section.scope', pad: 0, live: true }], anchor: { sel: '.stabs' }, side: 't', allow: { keys: true },
     tryIt: { wait: 'Press <kbd>Alt</kbd> <kbd>4</kbd>.', done: 'The Logic tab. <kbd>Alt</kbd> <kbd>1</kbd> returns to the scope.', check: () => dockExtra.value === 'logic', doIt: () => { dockExtra.value = 'logic'; } } },
@@ -352,10 +358,10 @@ const ch9: Step[] = [
 const ch10: Step[] = [
   { id: 'e-file', title: 'Save, report and export',
     body: 'The <b>File</b> menu saves the circuit, writes a one-file HTML <b>report</b> (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>G</kbd>), exports the schematic as an image (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd>) and the circuit as a SPICE netlist (<kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>N</kbd>).',
-    ...menuStep('File') },
+    ...menuStep('File', freshLoop) },
   { id: 'e-image', title: 'Export an image', enter: () => { ensureLoop(); },
     body: 'The schematic goes out as SVG for documents or PNG for slides, in dark or light print colours.',
-    allow: { dialog: 'export', keys: true }, targets: [dialogOf('Export image')], anchor: { sel: '.expimg' }, side: 'l', leave: closeDialog('export'),
+    allow: { dialog: 'export', keys: true }, targets: [{ sel: '.expimg .dlg-h', pad: 2 }], anchor: { sel: '.expimg .dlg-h' }, side: 'b', leave: closeDialog('export'),
     tryIt: { wait: 'Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd>.', done: 'The export window. Nothing is written until you press its button; the tour closes it when you go on.', check: () => dialog.value === 'export', doIt: () => { dialog.value = 'export'; } } },
   { id: 'e-import', title: 'Bring in a design',
     body: '<kbd>Ctrl</kbd> <kbd>I</kbd> imports a KiCad schematic or project, or an EasyEDA Pro file; dropping the file on the window does the same. It opens in a new tab with an <b>Import report</b> that says what was matched to a model and what was not.',
@@ -364,7 +370,7 @@ const ch10: Step[] = [
 
 /* ================================================================== 11 Examples, AI agents and help */
 const ch11: Step[] = [
-  { id: 'x-examples', title: 'Examples', enter: () => { ensureLoop(); },
+  { id: 'x-examples', title: 'Examples', enter: () => { freshLoop(); },
     body: '{examples} ready-made circuits, from an RC filter to power supplies, amplifiers and controllers. Each opens in its own tab, marked <b>example</b>, ready to run and change; <b>Save as</b> keeps a copy.',
     allow: { dialog: 'examples', keys: true }, targets: [{ sel: '.ex input[aria-label="Search examples"]', pad: 6 }], anchor: { sel: '.ex input[aria-label="Search examples"]' }, side: 'b', leave: closeDialog('examples'),
     tryIt: { wait: 'Press <kbd>E</kbd>.', done: 'Pick a category, search, and open one. The tour closes this window when you go on.', check: () => dialog.value === 'examples', doIt: () => { dialog.value = 'examples'; } } },

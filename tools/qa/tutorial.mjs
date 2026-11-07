@@ -16,6 +16,7 @@ const DIST = process.env.QA_DIST ?? 'D:/BetterSPICE-temp/agents/GA/dist';
 const url0 = opt('--url', `http://localhost:${PORT}/`);
 process.argv.push('--url', url0);
 const lib = await import('./lib.mjs');
+const { makeSuite } = await import('./tutorial-lib.mjs');
 const { launch, sleep, root } = lib;
 const SHOTS = opt('--shots', path.join(root, 'review', '2026-11-07', 'GA-shots'));
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -48,125 +49,13 @@ async function open(query = '', size = { width: 1600, height: 1000 }) {
   const L = await launch(size);
   const { page, ev } = L;
   await L.boot(query);
-  const h = {
-    L, page, ev, query,
-    st: () => ev(() => window.__bsTour.state()),
-    /** window pixels of a grid point */
-    grid: (gx, gy) => ev((gx, gy) => { const e = window.__bsEditor, r = e.canvas.getBoundingClientRect(); return [r.left + e.ox + gx * 20 * e.scale, r.top + e.oy + gy * 20 * e.scale]; }, gx, gy),
-    doc: () => ev(() => { const d = window.__bsState.C.doc.peek(); return { parts: d.parts.map(p => ({ id: p.id, type: p.type, pins: p.pins, p: p.p })), wires: d.wires, labels: d.labels, probes: d.probes, sheets: (window.__bsState.C.root.peek().sheets ?? []).length }; }),
-    click: async (gx, gy, o = {}) => { const [x, y] = await h.grid(gx, gy); await page.mouse.move(x - 30, y - 20); await page.mouse.move(x, y, { steps: 5 }); await sleep(150); await page.mouse.click(x, y, o); },
-    drag: async (a, b) => { const [x1, y1] = await h.grid(...a), [x2, y2] = await h.grid(...b); await page.mouse.move(x1, y1, { steps: 3 }); await page.mouse.down(); await page.mouse.move((x1 + x2) / 2, (y1 + y2) / 2 - 3, { steps: 6 }); await page.mouse.move(x2, y2, { steps: 8 }); await sleep(60); await page.mouse.up(); },
-    key: async k => { const parts = k.split('+'); for (const p of parts.slice(0, -1)) await page.keyboard.down(p); await page.keyboard.press(parts.at(-1)); for (const p of parts.slice(0, -1).reverse()) await page.keyboard.up(p); },
-    clickEl: async sel => { const c = await ev(sel => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, sel); if (!c) throw new Error('no element ' + sel); await page.mouse.move(c[0] - 12, c[1] - 6); await page.mouse.move(c[0], c[1], { steps: 4 }); await page.mouse.click(c[0], c[1]); },
-    clickText: async (scope, text) => { const c = await ev((scope, text) => { const e = [...document.querySelectorAll(scope)].find(e => (e.textContent || '').includes(text)); if (!e) return null; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, scope, text); if (!c) throw new Error(`no ${scope} with ${text}`); await page.mouse.move(c[0], c[1], { steps: 4 }); await page.mouse.click(c[0], c[1]); },
-    waitStep: async (id, ms = 8000) => { const t0 = Date.now(); for (;;) { const s = await h.st(); if (s.step === id) return s; if (Date.now() - t0 > ms) throw new Error(`waiting for step ${id}, at ${s.step}`); await sleep(100); } },
-    waitDone: async (ms = 8000) => { const t0 = Date.now(); for (;;) { const s = await h.st(); if (s.tryState === 'done') return true; if (Date.now() - t0 > ms) return false; await sleep(100); } },
-    next: async () => { await h.clickEl('.tut-card [data-next]'); await sleep(450); },
-    shot: async name => { await sleep(250); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); },
-    close: async () => { errorsAll.push(...L.takeErrors().map(e => `${query}: ${e}`)); await L.browser.close().catch(() => {}); },
-  };
+  const h = suite.makeH(page, ev, { L, query });
+  h.close = async () => { errorsAll.push(...L.takeErrors().map(e => `${query}: ${e}`)); await L.browser.close().catch(() => {}); };
   return h;
 }
 
-/** what the card says and where it is, and where the targets are (for the layout proofs) */
-const cardInfo = h => h.ev(() => {
-  const c = document.querySelector('.tut-card'); if (!c) return null;
-  const r = c.getBoundingClientRect();
-  const rings = [...document.querySelectorAll('.tut-ring')].map(e => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; });
-  return { x: r.x, y: r.y, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight, rings, title: c.querySelector('.tut-t')?.textContent, count: c.querySelector('.tut-count')?.textContent, back: !!([...c.querySelectorAll('button')].find(b => b.textContent === 'Back')), next: c.querySelector('[data-next]')?.textContent ?? null, pill: c.querySelector('.tut-pill')?.textContent ?? null, body: c.querySelector('.tut-b')?.textContent ?? '', visible: getComputedStyle(c).visibility === 'visible' };
-});
-const overlaps = (c, pad = 2) => c.rings.filter(r => !(c.x + c.w <= r.x - pad || c.x >= r.x + r.w + pad || c.y + c.h <= r.y - pad || c.y >= r.y + r.h + pad));
-
-/* ------------------------------------------------------------------ the drivers: the real mouse and keyboard for every Try-it */
-const sheetCenter = h => h.ev(() => { const s = window.__bsState.C.root.peek().sheets?.[0]; return s ? s : null; });
-/** step id -> { do(h): performs it with real input, verify(h): the real state it must have produced } */
-const DRIVE = {
-  // ---- Quick intro
-  'q-place': { do: async h => { await h.key('r'); await h.click(26, 8); }, verify: async h => (await h.doc()).parts.some(p => p.type === 'res') },
-  'q-wire-in': { do: async h => { const r = (await h.doc()).parts.find(p => p.type === 'res'); await h.drag([12, 8], r.pins[0]); }, verify: async h => { const d = await h.doc(); return d.wires.some(w => w[0] === 12 && w[1] === 8) || d.wires.length > 2; } },
-  'q-wire-out': { do: async h => { const r = (await h.doc()).parts.find(p => p.type === 'res'); await h.drag(r.pins[1], [34, 8]); }, verify: async h => (await h.doc()).wires.length >= 4 },
-  'q-probe': { do: async h => { await h.key('p'); await h.click(18, 8); }, verify: async h => (await h.doc()).probes.length > 0 },
-  'q-run': { do: async h => { await h.clickEl('button.run'); }, verify: async h => h.ev(() => window.__bsState.S.running.peek()) },
-  'q-change': { do: async h => { await h.click(34, 10); await sleep(300); await h.page.click('.insp-panel input[aria-label="Capacitance"]', { clickCount: 3 }); await h.page.keyboard.type('47n'); await h.page.keyboard.press('Enter'); }, verify: async h => { const c = (await h.doc()).parts.find(p => p.id === 'C1'); return Math.abs(c.p.c - 4.7e-8) < 1e-10; } },
-  // ---- Full tour
-  'w-canvas': { do: async h => { const [x, y] = await h.grid(26, 8); await h.page.mouse.move(x, y, { steps: 3 }); await h.page.mouse.wheel({ deltaY: -500 }); await sleep(300); }, verify: async h => h.ev(() => window.__bsState.C.view.peek().zoom > 0) },
-  'w-palette': { do: async h => { await h.key('Control+k'); }, verify: async h => h.ev(() => !!document.querySelector('.pal')) },
-  'd-place': { do: async h => { await h.key('l'); await h.click(26, 16); }, verify: async h => (await h.doc()).parts.some(p => p.type === 'ind') },
-  'd-move': { do: async h => { const l = (await h.doc()).parts.find(p => p.type === 'ind'); const cx = (l.pins[0][0] + l.pins[1][0]) / 2, cy = (l.pins[0][1] + l.pins[1][1]) / 2; await h.drag([cx, cy], [cx + 6, cy]); }, verify: async h => { const l = (await h.doc()).parts.find(p => p.type === 'ind'); return l.pins[0][0] !== 24; } },
-  'd-rotate': { do: async h => { const l = (await h.doc()).parts.find(p => p.type === 'ind'); await h.click((l.pins[0][0] + l.pins[1][0]) / 2, (l.pins[0][1] + l.pins[1][1]) / 2); await sleep(200); await h.key('Control+r'); }, verify: async h => { const l = (await h.doc()).parts.find(p => p.type === 'ind'); return l.pins[0][0] === l.pins[1][0]; } },
-  'd-label': { do: async h => { await h.key('n'); await h.click(31, 8); await sleep(400); await h.page.keyboard.type('OUT'); await h.page.keyboard.press('Enter'); await sleep(200); }, verify: async h => (await h.doc()).labels.length > 0 },
-  'd-undo': { do: async h => { await h.key('Control+z'); }, verify: async h => h.ev(() => window.__bsState.C.canRedo.peek()) },
-  'p-search': { do: async h => { await h.key('/'); await sleep(150); await h.page.keyboard.type('op amp', { delay: 25 }); await sleep(300); }, verify: async h => h.ev(() => document.querySelector('#lib-search').value === 'op amp') },
-  'm-search': { do: async h => { await h.key('/'); await sleep(150); await h.page.keyboard.type('bat54', { delay: 25 }); await sleep(900); }, verify: async h => h.ev(() => /bat54/i.test(document.querySelector('#lib-search').value)) },
-  'm-place': { do: async h => { await h.clickText('.results .mrow', 'BAT54'); await sleep(300); await h.click(27, 16); }, verify: async h => (await h.doc()).parts.some(p => /bat54/i.test(String(p.p?.model ?? p.p?.modelId ?? ''))) },
-  'm-assign': { do: async h => { await h.key('Control+m'); await sleep(600); }, verify: async h => h.ev(() => !!document.querySelector('.mdl')) },
-  'l-pause': { do: async h => { await h.key(' '); }, verify: async h => h.ev(() => !window.__bsState.S.running.peek()) },
-  'l-step': { do: async h => { for (let i = 0; i < 3; i++) { await h.key('.'); await sleep(150); } }, verify: async h => h.ev(() => window.__bsState.S.time.peek() > 0) },
-  'l-timebase': { do: async h => { await h.key('2'); await sleep(300); await h.key('3'); await sleep(300); }, verify: async h => h.ev(() => Math.abs(window.__bsState.S.speed.peek() - 0.1) < 0.01) },
-  'l-edit': { do: async h => { await h.click(26, 8); await sleep(300); await h.page.click('.insp-panel input[aria-label="Resistance"]', { clickCount: 3 }); await h.page.keyboard.type('2.2k'); await h.page.keyboard.press('Enter'); }, verify: async h => { const r = (await h.doc()).parts.find(p => p.type === 'res'); return Math.abs(r.p.r - 2200) < 1; } },
-  's-probe': { do: async h => { await h.key('p'); await h.click(31, 8); }, verify: async h => (await h.doc()).probes.length > 0 },
-  's-add': { do: async h => { await h.clickEl('button[aria-label="Add scope"]'); }, verify: async h => h.ev(() => document.querySelectorAll('.sp').length >= 2) },
-  's-bode': { do: async h => { await h.key('Alt+3'); }, verify: async h => h.ev(() => document.querySelector('.stabs button.on')?.textContent === 'FFT') },
-  'a-sim': { do: async h => { await h.key('F5'); }, verify: async h => h.ev(() => window.__bs.analysis().kind === 'tran'), wait: 20000 },
-  'a-ac': { do: async h => { await h.key('F7'); await sleep(700); if (await h.ev(() => !!document.querySelector('.setup'))) await h.clickEl('.setup .btn2.pri'); }, verify: async h => h.ev(() => window.__bs.analysis().kind === 'ac'), wait: 25000 },
-  'a-back': { do: async h => { await h.key('Control+1'); }, verify: async h => h.ev(() => document.querySelector('.viewsw [aria-selected="true"]')?.textContent === 'Schematic') },
-  'u-select': { do: async h => { await h.drag([22, 4], [38, 13]); }, verify: async h => h.ev(() => window.__bsState.C.selection.peek().length >= 2) },
-  'u-create': { do: async h => { await h.key('Control+g'); await sleep(700); await h.clickEl('.moddlg .btn2.pri'); await sleep(500); }, verify: async h => (await h.doc()).sheets === 1 },
-  'u-open': { do: async h => { const sh = await sheetCenter(h); const [x, y] = await h.grid(sh.at[0] + sh.size[0] / 2, sh.at[1] + sh.size[1] / 2); await h.page.mouse.move(x - 20, y - 10); await h.page.mouse.move(x, y, { steps: 4 }); await sleep(150); await h.page.mouse.click(x, y, { count: 2 }); await sleep(500); }, verify: async h => h.ev(() => window.__bsState.C.sheetPath.peek().length > 0) },
-  'u-pins': { do: async h => { await h.key('Alt+8'); }, verify: async h => h.ev(() => document.querySelector('.stabs button.on')?.textContent === 'Modules') },
-  'u-up': { do: async h => { await h.page.keyboard.press('Backspace'); await sleep(400); }, verify: async h => h.ev(() => window.__bsState.C.sheetPath.peek().length === 0) },
-  'g-gates': { do: async h => { await h.key('Alt+g'); await h.click(26, 17); }, verify: async h => (await h.doc()).parts.some(p => p.type === 'gate') },
-  'g-logic': { do: async h => { await h.key('Alt+4'); }, verify: async h => h.ev(() => document.querySelector('.stabs button.on')?.textContent === 'Logic') },
-  'g-console': { do: async h => { await h.key('Alt+5'); }, verify: async h => h.ev(() => document.querySelector('.stabs button.on')?.textContent === 'Console') },
-  'e-image': { do: async h => { await h.key('Control+Shift+P'); }, verify: async h => h.ev(() => !!document.querySelector('.expimg')) },
-  'x-examples': { do: async h => { await h.key('e'); }, verify: async h => h.ev(() => !!document.querySelector('.ex')) },
-  'x-keys': { do: async h => { await h.page.keyboard.press('?'); }, verify: async h => h.ev(() => !!document.querySelector('.keys')) },
-};
-
-/** walk one tour with real input; check each step; screenshots for the review */
-async function walk(h, kind, chapters) {
-  const tag = kind === 'quick' ? 'q' : 'c';
-  for (const ch of chapters) {
-    const startAt = kind === 'quick' ? 0 : ch;
-    await h.ev((k, c) => window.__bsTour.at(k, c, 0), kind, startAt);
-    await sleep(700);
-    for (let i = 0; i < 40; i++) {
-      const s = await h.st();
-      if (!s.pos || s.pos.kind !== kind || (kind === 'full' && s.pos.ch !== ch)) break;
-      const id = s.step;
-      await sleep(350);
-      const ci = await cardInfo(h);
-      ok(!!ci && ci.visible, `${id}: the card is on screen`);
-      if (ci) {
-        ok(ci.x >= 0 && ci.y >= 0 && ci.x + ci.w <= ci.vw && ci.y + ci.h <= ci.vh, `${id}: the card is inside the window`);
-        ok(overlaps(ci).length === 0, `${id}: the card covers no target`);
-        ok(i > 0 || !ci.back, `${id}: no Back on the first step`);
-        ok(i === 0 || ci.back, `${id}: Back is there after the first step`);
-        ok(/Step \d+ of \d+/.test(ci.count ?? ''), `${id}: says Step N of M (${ci.count})`);
-      }
-      const d = DRIVE[id];
-      await h.shot(`${tag}${kind === 'quick' ? '' : ch + 1}-${String(i + 1).padStart(2, '0')}-${id}`);
-      if (d) {
-        ok(ci?.pill === 'Try it', `${id}: marked Try it`);
-        ok(ci?.next === null, `${id}: no Next while waiting`);
-        await d.do(h);
-        const done = await h.waitDone(d.wait ?? 8000);
-        ok(done, `${id}: completes from real state`);
-        const v = await d.verify(h);
-        ok(v, `${id}: the real change is there`);
-        if (!v) console.log('  state:', JSON.stringify(await h.doc()), await h.ev(() => document.querySelector('#lib-search')?.value));
-        await h.shot(`${tag}${kind === 'quick' ? '' : ch + 1}-${String(i + 1).padStart(2, '0')}-${id}-done`);
-        const c2 = await cardInfo(h);
-        ok(c2?.pill === 'Done' && !!c2.next, `${id}: shows Done and Next`);
-      } else {
-        const t = await ev0(h);
-        ok(!t, `${id}: a read-only step`);
-      }
-      await h.next();
-    }
-  }
-}
-const ev0 = h => h.ev(() => !!document.querySelector('.tut-st .acts'));
+const suite = makeSuite({ ok, shots: SHOTS });
+const { cardInfo, overlaps, DRIVE, walk } = suite;
 
 /* ------------------------------------------------------------------ scenarios */
 async function scFirst() {
@@ -499,8 +388,124 @@ async function scHidden() {
   await h.close();
 }
 
+/** every key the tour text names, against the running app (docs/HOTKEYS.md is the registry: the same names) */
+async function scKeys() {
+  info('== the keys the steps name do what the steps say');
+  const h = await open('');
+  await sleep(1500);
+  // 1. the registry: label -> key as the steps print it
+  const reg = await h.ev(() => ({ cmds: window.__bs.commands(), ekeys: window.__bs.editorKeys() }));
+  const has = (rx, key) => reg.cmds.some(c => rx.test(c.label) && c.hotkey.split(' / ').includes(key)) || reg.ekeys.some(e => rx.test(e.action) && e.keys.split(' / ').includes(key));
+  const table = [
+    [/^Resistor$/, 'R'], [/^Capacitor$/, 'C'], [/^Inductor$/, 'L'], [/^Diode$/, 'D'], [/^DC voltage source/, 'V'], [/^Ground$/, 'G'], [/^Probe$/, 'P'], [/^Net label$/, 'N'], [/^Wire$/, 'W'],
+    [/Run \/ pause live/, 'Space'], [/Step one timestep/, '.'], [/Timebase 10 ms/, '2'], [/Timebase 100 ms/, '3'], [/Timebase 1 ms/, '1'], [/real time/, '4'],
+    [/Current dots slower/, '['], [/Current dots faster/, ']'], [/Orange and blue/, 'Ctrl+Shift+K'], [/Reset to t = 0/, 'Ctrl+Shift+Backspace'],
+    [/^Rotate$/, 'Ctrl+R'], [/^Mirror$/, 'Ctrl+E'], [/^Undo$/, 'Ctrl+Z'], [/^Redo$/, 'Ctrl+Y'], [/^Delete$/, 'Del'], [/^Duplicate$/, 'Ctrl+D'], [/^Copy$/, 'Ctrl+C'], [/^Paste$/, 'Ctrl+V'], [/Zoom to fit/, 'F'],
+    [/Command palette/, 'Ctrl+K'], [/Search models and parts/, '/'], [/Assign model/, 'Ctrl+M'], [/Quick model from datasheet/, 'Ctrl+Shift+M'], [/Part Wizard/, 'Ctrl+Shift+N'], [/Symbol editor/, 'Ctrl+Alt+B'],
+    [/^Scope$/, 'Alt+1'], [/^Bode plot$/, 'Alt+2'], [/^FFT$/, 'Alt+3'], [/Logic analyzer/, 'Alt+4'], [/^Console$/, 'Alt+5'], [/^Diagnostics$/, 'Alt+6'], [/^Activity$/, 'Alt+7'], [/Module pins/, 'Alt+8'],
+    [/Schematic view/, 'Ctrl+1'], [/Analysis view/, 'Ctrl+2'], [/Split view/, 'Ctrl+3'],
+    [/Simulate \(transient, accurate\)/, 'F5'], [/Simulation setup/, 'F6'], [/AC sweep/, 'F7'], [/DC sweep/, 'F8'], [/Operating point/, 'F9'], [/Parameter step/, 'Shift+F7'], [/^FFT$/, 'Shift+F8'], [/Run last analysis again/, 'Ctrl+F5'],
+    [/Create subcircuit from selection/, 'Ctrl+G'], [/Generate report/, 'Ctrl+Shift+G'], [/Export image/, 'Ctrl+Shift+P'], [/Export SPICE netlist/, 'Ctrl+Alt+N'], [/Import KiCad/, 'Ctrl+I'], [/Browse examples/, 'E'], [/Keyboard shortcuts/, '?'], [/Follow AI/, 'Ctrl+Shift+F'],
+    [/Gates and inverters/, 'Alt+G'], [/Classic 74xx/, 'Alt+L'], [/Crystals/, 'Y'], [/Headers, terminals/, 'H'], [/Optocouplers/, 'Shift+O'], [/Sheet port/, 'Alt+P'],
+  ];
+  for (const [rx, key] of table) ok(has(rx, key), `the registry has ${rx} on ${key}`);
+  // 2. press them
+  const st = () => h.ev(() => { const C = window.__bsState.C; return { tool: C.tool.peek(), dock: document.querySelector('.stabs button.on')?.textContent, view: document.querySelector('.viewsw [aria-selected=true]')?.textContent, dlg: [...document.querySelectorAll('[role=dialog]')].map(d => d.getAttribute('aria-label')), speed: window.__bsState.S.speed.peek(), an: window.__bs.analysis().kind, vc: document.documentElement.dataset.vcolor, zoom: C.view.peek().zoom }; });
+  await h.ev(() => window.__bs.openDocJson({ bsc: 1, name: 'k', sim: { dt: 1e-6, speed: 1e-3, vRange: 2, start: 'rest' }, parts: [{ id: 'V1', type: 'vsin', pins: [[12, 8], [12, 12]], p: { amp: 1, freq: 1000 } }, { id: 'R1', type: 'res', pins: [[24, 8], [28, 8]], p: { r: 1000 } }, { id: 'C1', type: 'cap', pins: [[34, 8], [34, 12]], p: { c: 1e-7 } }, { id: 'GND1', type: 'gnd', pins: [[12, 14]] }, { id: 'GND2', type: 'gnd', pins: [[34, 14]] }], wires: [[12, 12, 12, 14], [34, 12, 34, 14], [12, 8, 24, 8], [28, 8, 34, 8]], labels: [], probes: [{ label: 'V OUT', kind: 'v', at: [31, 8] }] }, 'k'));
+  await sleep(900);
+  await h.ev(() => document.querySelector('.bs-editor canvas').focus());
+  const press = async k => { await h.key(k); await sleep(350); return st(); };
+  for (const [k, t] of [['c', 'cap'], ['d', 'diode'], ['v', 'vdc'], ['g', 'gnd'], ['l', 'ind'], ['r', 'res'], ['h', 'conn'], ['y', 'xtal'], ['Shift+O', 'opto'], ['Alt+g', 'gate']]) { const r = await press(k); ok(r.tool.kind === 'place' && r.tool.type === t, `${k} picks up a part (${r.tool.type})`); await h.page.keyboard.press('Escape'); await sleep(150); }
+  { const r = await press('Alt+l'); ok(r.tool.kind === 'place', `Alt+L picks up a classic package (${r.tool.type})`); await h.page.keyboard.press('Escape'); await sleep(150); }
+  for (const [k, kind] of [['p', 'probe'], ['n', 'label'], ['w', 'wire']]) { const r = await press(k); ok(r.tool.kind === kind, `${k} picks the ${kind} tool (${r.tool.kind})`); await h.page.keyboard.press('Escape'); await sleep(150); }
+  const dock = ['Scope', 'Bode', 'FFT', 'Logic', 'Console', 'Diagnostics', 'Activity', 'Modules'];
+  for (let i = 0; i < 8; i++) { const r = await press('Alt+' + (i + 1)); ok(r.dock === dock[i], `Alt+${i + 1} opens ${dock[i]} (${r.dock})`); }
+  await press('Alt+1');
+  for (const [k, v] of [['Control+1', 'Schematic'], ['Control+2', 'Analysis'], ['Control+3', 'Split'], ['Control+1', 'Schematic']]) { const r = await press(k); ok(r.view === v, `${k} shows ${v} (${r.view})`); }
+  for (const [k, sp] of [['1', 0.001], ['2', 0.01], ['3', 0.1], ['4', 1]]) { const r = await press(k); ok(Math.abs(r.speed - sp) / sp < 0.05, `${k} sets the timebase to ${sp} s per s (${r.speed})`); }
+  await press('1');
+  let r = await press('F9'); await sleep(1500); r = await st(); ok(r.an === 'op', `F9 runs the operating point (${r.an})`);
+  r = await press('Control+1');
+  for (const k of ['F6', 'F8', 'Shift+F7', 'Shift+F8']) { r = await press(k); ok(r.dlg.includes('Simulation setup'), `${k} opens the setup (${r.dlg})`); await h.page.keyboard.press('Escape'); await sleep(300); }
+  r = await press('Control+Shift+K'); const vc1 = r.vc; r = await press('Control+Shift+K'); ok(vc1 !== r.vc, `Ctrl+Shift+K swaps the voltage colours (${vc1} / ${r.vc})`);
+  const dots = () => h.ev(() => document.querySelector('.speedgrp[aria-label="Current dot speed"] input[type=range]')?.value);
+  const d0 = await dots(); await press(']'); const d1 = await dots(); await press('['); await press('['); const d2 = await dots(); ok(Number(d1) > Number(d0) && Number(d2) < Number(d1), `] speeds the dots up and [ slows them (${d0} ${d1} ${d2})`); await press(']');
+  await h.click(26, 8); await sleep(200);
+  const n = async () => (await h.doc()).parts.length;
+  const n0 = await n();
+  await h.key('Control+d'); await sleep(300); ok((await n()) === n0 + 1, 'Ctrl+D duplicates the selection');
+  await h.key('Control+z'); await sleep(300); ok((await n()) === n0, 'Ctrl+Z undoes it');
+  await h.key('Control+y'); await sleep(300); ok((await n()) === n0 + 1, 'Ctrl+Y puts it back');
+  await h.click(26, 8); await sleep(200);
+  await h.page.keyboard.press('Delete'); await sleep(300); ok((await n()) === n0, 'Del deletes the selection');
+  await h.key('Control+z'); await sleep(300);
+  await h.click(26, 8); await sleep(200);
+  const x0 = (await h.doc()).parts.find(p => p.id === 'R1').pins[0][0];
+  await h.page.keyboard.press('ArrowRight'); await sleep(250);
+  ok((await h.doc()).parts.find(p => p.id === 'R1').pins[0][0] === x0 + 1, 'an arrow key nudges the selection one grid square');
+  await h.key('Control+z'); await sleep(250);
+  await h.key('Control+r'); await sleep(250);
+  const rp = (await h.doc()).parts.find(p => p.id === 'R1').pins; ok(rp[0][0] === rp[1][0], 'Ctrl+R rotates the selection');
+  await h.key('Control+z'); await sleep(250);
+  r = await press('Control+Shift+N'); ok(r.dlg.some(x => /Part wizard/i.test(x)), `Ctrl+Shift+N opens the Part Wizard (${r.dlg})`); await h.page.keyboard.press('Escape'); await sleep(300);
+  await h.click(26, 8); await sleep(200);
+  r = await press('Control+m'); ok(r.dlg.includes('Assign model'), `Ctrl+M opens Assign model (${r.dlg})`); await h.page.keyboard.press('Escape'); await sleep(300);
+  r = await press('Control+Shift+M'); ok(r.dlg.includes('Assign model'), `Ctrl+Shift+M opens the model window (${r.dlg})`); await h.page.keyboard.press('Escape'); await sleep(300);
+  r = await press('Control+k'); ok(r.dlg.includes('Command palette'), 'Ctrl+K opens the palette'); await h.page.keyboard.type('tour', { delay: 30 }); await sleep(400);
+  const pal = await h.ev(() => document.querySelector('.pal')?.innerText ?? ''); ok(/Quick intro/.test(pal) && /Full tour/.test(pal), 'typing "tour" in the palette finds both tours (' + pal.replace(/\s+/g, ' ').slice(0, 120) + ')');
+  await h.page.keyboard.press('Escape'); await sleep(300);
+  r = await press('e'); ok(r.dlg.includes('Examples'), 'E opens the examples'); await h.page.keyboard.press('Escape'); await sleep(300);
+  await h.page.keyboard.press('?'); await sleep(400); r = await st(); ok(r.dlg.includes('Keyboard shortcuts'), '? opens the shortcut list'); await h.page.keyboard.press('Escape'); await sleep(300);
+  r = await press('Control+Shift+P'); ok(r.dlg.includes('Export image'), 'Ctrl+Shift+P opens Export image'); await h.page.keyboard.press('Escape'); await sleep(300);
+  await h.key('/'); await sleep(200); ok(await h.ev(() => document.activeElement.id === 'lib-search'), '/ jumps to the library search');
+  await h.close();
+}
+
+/** the user does something else during a Try-it: gently steered back, never stuck */
+async function scWrong() {
+  info('== wrong actions during a Try-it');
+  const h = await open('');
+  await sleep(1200);
+  await h.ev(() => window.__bsTour.at('quick', 0, 1)); await sleep(800);
+  const hint = () => h.ev(() => document.querySelector('.tut-st.hint .s')?.textContent ?? '');
+  // a capacitor instead of the resistor
+  await h.key('c'); await h.click(26, 8); await sleep(500);
+  let t = await hint();
+  ok(/capacitor|cap/i.test(t) && !(await h.st()).tryState.includes('done'), 'a capacitor in the resistor step: "Not quite" says what was placed (' + t.slice(0, 90) + ')');
+  await h.page.keyboard.press('Escape'); await sleep(200);
+  await h.key('Control+z'); await sleep(500);
+  ok((await hint()) === '', 'after Ctrl+Z the correction goes away');
+  // closing the practice tab, a new tab, switching tab: the tour brings the user back
+  const active = () => h.ev(() => ({ a: window.__bsState.C.activeDoc.peek(), p: window.__bsTour.state().practice, n: window.__bsState.C.docs.peek().length }));
+  await h.key('Control+w'); await sleep(900);
+  let a = await active();
+  ok(a.a === a.p && a.p !== null, 'Ctrl+W on the practice tab: the tour opens it again (' + JSON.stringify(a) + ')');
+  ok(/practice circuit was closed/i.test(await hint()), 'and says so (' + (await hint()).slice(0, 80) + ')');
+  await h.key('Control+n'); await sleep(900);
+  a = await active();
+  ok(a.a === a.p, 'Ctrl+N (a new circuit): the tour returns to the practice tab (' + JSON.stringify(a) + ')');
+  await h.key('Control+Tab'); await sleep(900);
+  a = await active();
+  ok(a.a === a.p, 'Ctrl+Tab to another tab: the tour returns to the practice tab (' + JSON.stringify(a) + ')');
+  // an unrelated dialog and an open menu are closed
+  await h.page.keyboard.press('?'); await sleep(900);
+  ok(await h.ev(() => !document.querySelector('.keys')), 'the shortcut window opened during a step is closed again');
+  await h.clickEl('.mbtn'); await sleep(200);
+  // blocked by the dimmed window: the click above hit the dim, so no menu
+  ok(await h.ev(() => !document.querySelector('.drop')), 'a click on the menu bar during a step opens no menu');
+  // and the step still works
+  await DRIVE['q-place'].do(h);
+  ok(await h.waitDone(), 'the step still completes after all of that');
+  await h.next();
+  // leaving puts the user back; the extra tab made by Ctrl+N is theirs and stays
+  await h.ev(() => window.__bsTour.exit()); await sleep(600);
+  a = await active();
+  ok(a.p === null && !(await h.ev(() => window.__bsState.C.docs.peek().some(t => /practice/i.test(t.title)))), 'leaving: no practice tab (' + JSON.stringify(a) + ')');
+  await h.close();
+}
+
 const cases = {
-  first: scFirst, quick: scQuick, full: scFull, steps: scSteps, user: scUser, resume: scResume, close: scClose, hidden: scHidden,
+  first: scFirst, keys: scKeys, wrong: scWrong, quick: scQuick, full: scFull, steps: scSteps, user: scUser, resume: scResume, close: scClose, hidden: scHidden,
   small: () => scSmallLight('small window 1000x640', { width: 1000, height: 640 }, false),
   light: () => scSmallLight('light theme', { width: 1600, height: 1000 }, true),
 };

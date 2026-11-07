@@ -20,7 +20,7 @@ export const PRACTICE_NAME = 'Practice circuit';
 /** The base circuit: a 1 V, 1 kHz sine source and a 100 nF capacitor, each with its ground. The resistor goes between. */
 export function baseDoc(): BscDoc {
   return {
-    bsc: 1, name: PRACTICE_NAME, sim: { dt: 1e-6, speed: 1e-3, vRange: 2, start: 'rest' },
+    bsc: 1, name: PRACTICE_NAME, sim: { dt: 1e-6, speed: 1e-3, vRange: 2, start: 'rest', simulate: { stop: 0.005, maxStep: 1e-6 } },
     parts: [
       { id: 'V1', type: 'vsin', pins: [[12, 8], [12, 12]], p: { amp: 1, freq: 1000 } },
       { id: 'C1', type: 'cap', pins: [[34, 8], [34, 12]], p: { c: 1e-7 } },
@@ -39,7 +39,7 @@ export const partOf = (type: string) => doc().parts.find(p => p.type === type);
 const quiet = { history: false as const };
 
 /** A clean practice circuit with the loop closed (a chapter that needs to start from nothing). */
-export function freshLoop() { resetPractice(baseDoc()); ensureLoop(); }
+export function freshLoop() { resetPractice(baseDoc()); ensureLoop(); scopeTab.value = 'scope'; dockExtra.value = 'none'; }
 
 /** Idempotent set-ups: each makes sure the practice circuit has what a step needs, without an undo step. */
 export function ensureResistor() {

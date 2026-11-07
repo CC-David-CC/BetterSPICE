@@ -33,12 +33,24 @@ function resolve(t: Sel, forceLive = false): TRect | null {
   if (t.text) els = els.filter(e => (e.textContent || '').includes(t.text!));
   if (t.first) els = els.slice(0, 1);
   if (t.up) els = els.map(e => { let x: HTMLElement = e; for (let i = 0; i < t.up!; i++) x = x.parentElement ?? x; return x; });
-  const rs = els.map(e => e.getBoundingClientRect()).filter(visible);
-  if (!rs.length) return null;
+  // an element scrolled out of the window (a library category below the fold) is not a target until it is scrolled back
+  const rs = els.map(e => e.getBoundingClientRect()).filter(r => visible(r) && r.bottom > 2 && r.top < innerHeight - 2 && r.right > 2 && r.left < innerWidth - 2);
+  if (!rs.length) { revealOffscreen(els); return null; }
   const x0 = Math.min(...rs.map(r => r.left)), y0 = Math.min(...rs.map(r => r.top)), x1 = Math.max(...rs.map(r => r.right)), y1 = Math.max(...rs.map(r => r.bottom));
   const p = t.pad ?? 4, VW = innerWidth, VH = innerHeight;
   const x = Math.max(0, x0 - p), y = Math.max(0, y0 - p);
   return { x, y, w: Math.min(x1 + p, VW) - x, h: Math.min(y1 + p, VH) - y, live: forceLive || !!t.live };
+}
+
+let lastReveal = 0;
+/** Something the step points at exists but is scrolled out of sight: bring it back (at most twice a second). */
+function revealOffscreen(els: HTMLElement[]) {
+  const now = performance.now();
+  if (now - lastReveal < 500) return;
+  const e = els.find(x => visible(x.getBoundingClientRect()));
+  if (!e) return;
+  lastReveal = now;
+  e.scrollIntoView({ block: 'center', inline: 'nearest' });
 }
 
 /** grid point -> window pixels, from the canvas element and the shared view (follows pan, zoom and resize) */
@@ -137,7 +149,7 @@ function Tour() {
   // Try it: completion from the real app state, a gentle hint when something else was done, and the guard rails
   useEffect(() => {
     let lastHint: string | null = null;
-    const say = (t: string) => { hintText.value = t; lastHint = t; setTimeout(() => { if (hintText.peek() === t) hintText.value = null; }, 7000); };
+    const say = (t: string) => { hintText.value = t; setTimeout(() => { if (hintText.peek() === t) hintText.value = null; }, 7000); };
     const id = setInterval(() => {
       if (pos.peek() !== p && (pos.peek()?.i !== p.i || pos.peek()?.ch !== p.ch || pos.peek()?.kind !== p.kind)) return;
       // the tour lives on the practice tab: come back to it if the user left (Ctrl+Tab, Ctrl+W, a new circuit)
@@ -212,7 +224,7 @@ function Tour() {
   return (
     <div class="tut-root">
       {/* dimmed and grayed window; the targets are cut out of it, so a live target is the only part the pointer reaches */}
-      <div class="tut-dim" style={fr ? { clipPath: `path(evenodd,"${D}")` } : undefined}
+      <div class="tut-dim" aria-hidden="true" style={fr ? { clipPath: `path(evenodd,"${D}")` } : undefined}
         onPointerDown={block} onMouseDown={block} onClick={block} onContextMenu={block} onWheel={block as never} onDblClick={block} />
       {fr?.targets.map((r, i) => <div key={'s' + i} class={'tut-shield'} hidden={r.live} style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
         onPointerDown={block} onMouseDown={block} onClick={block} onContextMenu={block} onWheel={block as never} />)}
@@ -241,7 +253,7 @@ function Tour() {
                   <div class="acts">{s.tryIt.doIt && <button class="btn2 sm" onClick={() => { try { s.tryIt!.doIt!(ctx); } catch (e) { console.error('tutorial: do it failed', e); } }}>Do it for me</button>}<button class="tut-quiet" onClick={() => void next()}>Skip step</button></div></div></div>)}
             </div>
             <div class="tut-f">
-              <div class="tut-prog"><i style={{ width: pct + '%' }} /></div>
+              <div class="tut-prog" role="progressbar" aria-label="Tour progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: pct + '%' }} /></div>
               <div class="tut-row"><span class="tut-count">{count}</span></div>
               <div class="tut-row">
                 <button class="tut-quiet" onClick={() => { askLeave.value = true; }}>Skip tutorial</button><span class="grow" />
@@ -349,7 +361,7 @@ function Welcome() {
 function Chapters() {
   const ref = useCard(() => exit());
   const sv = saved.value, done = new Set(sv.full?.done ?? []);
-  const cur = sv.full?.ch ?? 0, list = chaptersOf();
+  const list = chaptersOf(), cur = Math.max(0, Math.min(list.length - 1, sv.full?.ch ?? 0));
   const all = totalSteps();
   const doneSteps = list.reduce((a, c, i) => a + (done.has(i) ? c.steps.length : 0), 0);
   const left = list.filter((_, i) => !done.has(i)).length;
@@ -386,7 +398,7 @@ function Chapters() {
             <ul>{['Short chapters; pick any one from the list', 'Hands-on: most steps ask you to do the thing', 'Runs on a practice circuit; your circuits are never touched', 'Leave at any step and come back to the same place'].map(b => <li key={b}><span style={{ color: 'var(--accent)' }}>{IC.checkSm}</span><span>{b}</span></li>)}</ul></div>
           <div class="blk"><h4 class="eyebrow" style={{ margin: 0 }}>Your progress</h4>
             <div class="tut-stat"><div><b>{done.size} / {list.length}</b>chapters</div><div><b>{doneSteps} / {all}</b>steps</div><div><b>{left}</b>left</div></div></div>
-          <div class="tut-f"><div class="tut-prog"><i style={{ width: Math.round(100 * doneSteps / all) + '%' }} /></div>
+          <div class="tut-f"><div class="tut-prog" role="progressbar" aria-label="Full tour progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100 * doneSteps / all)}><i style={{ width: Math.round(100 * doneSteps / all) + '%' }} /></div>
             <div class="tut-row"><span class="tut-count">{doneSteps} of {all} steps done</span></div>
             <div class="tut-row"><button class="tut-quiet" onClick={() => exit()}>Close</button><span class="grow" />
               <button class="btn2 pri sm" onClick={() => go(left === 0 ? 0 : target)}>{bigLabel}</button></div></div>
