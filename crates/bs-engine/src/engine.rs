@@ -469,7 +469,14 @@ impl Engine {
         };
         let nu = self.unk.len();
         crate::num::set_conv_tol(self.opts.reltol, self.opts.abstol);
-        for it in 0..maxit {
+        // A transient solve is allowed more than `maxit` iterations while it is still walking one way (see `rev` below),
+        // up to 5 times as many
+        let mut limit = maxit;
+        let hard = if mode == Mode::Tran { maxit.saturating_mul(5) } else { maxit };
+        for it in 0..hard {
+            if it >= limit {
+                break;
+            }
             self.vals.iter_mut().for_each(|v| *v = 0.0);
             self.rhs.iter_mut().for_each(|v| *v = 0.0);
             let mut cx = LoadCtx {
@@ -600,10 +607,20 @@ impl Engine {
             // LED from 0 V to its 1.9 V knee after a logic output steps to 5 V) moves one way every
             // iteration, and halving its updates left it short of tolerance at iteration 20 at any h
             let reversing = || (1..nu).map(|k| (self.rhs[k] - self.xg[k]) * (self.xg[k] - self.xold[k])).sum::<f64>() < 0.0;
-            if mode == Mode::Tran && it >= 8 && !conv && finite && reversing() {
+            let rev = mode == Mode::Tran && !conv && finite && (it >= 8 || it + 1 >= limit) && reversing();
+            if mode == Mode::Tran && it >= 8 && !conv && finite && rev {
                 for k in 1..nu {
                     self.rhs[k] = 0.5 * (self.rhs[k] + self.xg[k]);
                 }
+            }
+            // The limit that would end the solve is lifted one iteration at a time while the update still goes the same
+            // way as the last one. Two saturated transistors cut off at once (water-level-alarm-darlington: the base
+            // current of 1.8 mA goes to nothing) come down their junctions' exponential about one thermal voltage per
+            // iteration and are 25 to 40 iterations from the answer; with the 20 allowed the step was divided by 8 until
+            // 2.5e-16 s, where C/h of the buzzer's motional capacitor (2e11 S) leaves the matrix at round-off
+            // (E_SINGULAR, E_TIMESTEP), a failure ngspice does not have. A solve that reverses is stopped as before.
+            if mode == Mode::Tran && !conv && finite && it + 1 >= limit && limit < hard && !rev {
+                limit += 1;
             }
             std::mem::swap(&mut self.xold, &mut self.xg);
             self.xg.copy_from_slice(&self.rhs);
@@ -1362,6 +1379,15 @@ impl Engine {
             let q = [self.st.q[0][i], self.st.q[1][i], self.st.q[2][i], self.st.q[3][i]];
             let c0 = self.st.c[0][i];
             let c1 = self.st.c[1][i];
+            // A charge or flux that moved by less than chgtol over the whole history window is below the absolute
+            // charge tolerance: what it does is round-off, and its second difference is a jump at the start, not
+            // curvature. The motional capacitor of a buzzer (29.5 uF across 4e-11 V of leakage at the DC point, 0 after
+            // the first step) was read as q'' = 147 C/s^2, shrank the step to 1 ps in two rejections and ended in
+            // E_SINGULAR at the pivot of the motional branch (C/h = 6e7 S against 1e-9 S between its nodes): any max
+            // step of 2e-7 s or less. ngspice's own tolerance floor (chgtol) is that same absolute charge.
+            if (q[0] - q[1]).abs().max((q[1] - q[2]).abs()).max((q[2] - q[3]).abs()) < o.chgtol {
+                continue;
+            }
             // cktterr.c: volttol = abstol + reltol max(|ccap0|, |ccap1|) for charges and fluxes alike
             let tol = self.solve_noise * (o.abstol + o.reltol * c0.abs().max(c1.abs())).max(o.reltol * q[0].abs().max(q[1].abs()).max(o.chgtol) / h);
             // divided differences
