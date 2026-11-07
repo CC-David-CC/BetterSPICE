@@ -403,7 +403,7 @@ async function scKeys() {
     [/Current dots slower/, '['], [/Current dots faster/, ']'], [/Orange and blue/, 'Ctrl+Shift+K'], [/Reset to t = 0/, 'Ctrl+Shift+Backspace'],
     [/^Rotate$/, 'Ctrl+R'], [/^Mirror$/, 'Ctrl+E'], [/^Undo$/, 'Ctrl+Z'], [/^Redo$/, 'Ctrl+Y'], [/^Delete$/, 'Del'], [/^Duplicate$/, 'Ctrl+D'], [/^Copy$/, 'Ctrl+C'], [/^Paste$/, 'Ctrl+V'], [/Zoom to fit/, 'F'],
     [/Command palette/, 'Ctrl+K'], [/Search models and parts/, '/'], [/Assign model/, 'Ctrl+M'], [/Quick model from datasheet/, 'Ctrl+Shift+M'], [/Part Wizard/, 'Ctrl+Shift+N'], [/Symbol editor/, 'Ctrl+Alt+B'],
-    [/^Scope$/, 'Alt+1'], [/^Bode plot$/, 'Alt+2'], [/^FFT$/, 'Alt+3'], [/Logic analyzer/, 'Alt+4'], [/^Console$/, 'Alt+5'], [/^Diagnostics$/, 'Alt+6'], [/^Activity$/, 'Alt+7'], [/Module pins/, 'Alt+8'],
+    [/^Scope$/, 'Alt+1'], [/^Bode plot$/, 'Alt+2'], [/^FFT$/, 'Alt+3'], [/Logic analyzer/, 'Alt+4'], [/^Console$/, 'Alt+5'], [/^Diagnostics$/, 'Alt+6'], [/^Activity$/, 'Alt+7'], [/^Modules$/, 'Alt+8'],
     [/Schematic view/, 'Ctrl+1'], [/Analysis view/, 'Ctrl+2'], [/Split view/, 'Ctrl+3'],
     [/Simulate \(transient, accurate\)/, 'F5'], [/Simulation setup/, 'F6'], [/AC sweep/, 'F7'], [/DC sweep/, 'F8'], [/Operating point/, 'F9'], [/Parameter step/, 'Shift+F7'], [/^FFT$/, 'Shift+F8'], [/Run last analysis again/, 'Ctrl+F5'],
     [/Create module from selection/, 'Ctrl+G'], [/Generate report/, 'Ctrl+Shift+G'], [/Export image/, 'Ctrl+Shift+P'], [/Export SPICE netlist/, 'Ctrl+Alt+N'], [/Import KiCad/, 'Ctrl+I'], [/Browse examples/, 'E'], [/Keyboard shortcuts/, '?'], [/Follow AI/, 'Ctrl+Shift+F'],

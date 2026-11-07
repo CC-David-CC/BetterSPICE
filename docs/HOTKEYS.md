@@ -96,7 +96,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Alt+5` | Console | shell | View |
 | `Alt+6` | Diagnostics | shell | View |
 | `Alt+7` | Activity | shell | View |
-| `Alt+8` | Module pins | shell | View |
+| `Alt+8` | Modules | shell | View |
 | `Alt+A` | Pulse source | shell | Place |
 | `Alt+C` | Circle | shell | Place |
 | `Alt+G` | Gates and inverters | shell | Place |

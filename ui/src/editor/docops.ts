@@ -1916,6 +1916,16 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
   if (doc.buses) parent.buses = doc.buses.filter(w => !sel.has(busId(w)));
   if (doc.busEntries) parent.busEntries = doc.busEntries.filter(e => !sel.has(busEntryId(e)));
   parent.wires = normalizeWires(parent);
+  // A net label that sat on the pin of a part that moved into the module (or on its wiring) is left over once it touches
+  // nothing: the name already rides on the module's pin, so the old flag would hang in the empty place the part was.
+  {
+    const keepNames = new Set((keep || []).map(n => n.trim()));
+    const holds = (q: Pt) => parent.parts.some(p => p.pins.some(pp => eqPt(pp, q)))
+      || parent.wires.some(w => onSegInside(q, w) || eqPt([w[0], w[1]], q) || eqPt([w[2], w[3]], q))
+      || (parent.sheets || []).some(sh => (sh.pins || []).some(sp => eqPt(sheetPinAt(sh, sp), q)))
+      || [...(parent.ports || []), ...(parent.power || []), ...(parent.globals || [])].some(o => eqPt(o.at, q));
+    parent.labels = parent.labels.filter(l => !own.has(pkey(l.at[0], l.at[1])) || keepNames.has(l.name.trim()) || holds(l.at));
+  }
   // (the parts of a module that moved in are named under it in the flat circuit: "S1/R2" becomes "S3/S1/R2")
   return { doc: parent, sheetId: sid, inside: new Set([...inPartIds, ...inSheets.map(s => s.id + '/')]), statics };
 }

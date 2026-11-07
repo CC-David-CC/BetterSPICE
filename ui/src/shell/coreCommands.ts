@@ -31,6 +31,7 @@ import { addScope } from '@/panels/scope/scopes';
 import { placeOrTurn } from '@/panels/library/place';
 import { revealResults } from './reveal';
 import { threadSetting, threadChoices, cores, autoThreads } from '@/state/threads';
+import { parkedOn } from './parked';
 
 /** File → Export SPICE netlist: the WASM engine's exportSpice on the flattened circuit; saves <name>.cir. */
 async function exportNetlist() {
@@ -88,7 +89,6 @@ const tool = (t: string) => () => { activeTool.value = t; editor.setTool(t); };
 const toDock = () => { showPane('dock'); if (viewMode.value === 'analysis') viewMode.value = 'schematic'; };
 const setDock = (t: typeof scopeTab.value) => () => { toDock(); scopeTab.value = t; dockExtra.value = 'none'; };
 const hasSel = () => selection.value.length > 0;
-const debugFlag = () => { try { return localStorage.getItem('bspice.debug') === '1'; } catch { return false; } };
 const timebase = (v: number, text: string) => () => { sim.setSpeed(v); showToast(`Timebase ${text}`, 1500); };
 /** set the current-dot speed and say it: paused, the dots do not move, so the change was invisible */
 const dotSpeed = (v: number) => { setCurrentSpeed(v); showToast(`Current dots ${+currentSpeed.peek().toPrecision(2)}×`, 1500); };
@@ -150,7 +150,7 @@ export function registerCoreCommands() {
     { id: 'edit.delete', label: 'Delete', hotkey: 'Del / Backspace', scope: 'editor', menuPath: 'Edit/Delete', group: 1, enabled: hasSel, run: () => editor.deleteSelection() },
     { id: 'edit.duplicate', label: 'Duplicate', hotkey: 'Ctrl+D', scope: 'editor', menuPath: 'Edit/Duplicate', group: 1, enabled: hasSel, run: () => { C.duplicateSelection(); } },
     { id: 'edit.subcircuit', label: 'Create module from selection…', hotkey: 'Ctrl+G', menuPath: 'Edit/Subcircuit', group: 4, enabled: hasSel, disabledHint: 'Select the parts for the module first (drag a box around them).', run: () => { openModuleDialog(); } },
-    { id: 'view.modules', label: 'Module pins', hotkey: 'Alt+8', menuPath: 'View/Module pins', group: 2, run: () => { toDock(); dockExtra.value = 'modules'; } },
+    { id: 'view.modules', label: 'Modules', hotkey: 'Alt+8', menuPath: 'View/Modules', group: 2, run: () => { toDock(); dockExtra.value = 'modules'; } },
     { id: 'edit.selectAll', label: 'Select all', hotkey: 'Ctrl+A', scope: 'editor', menuPath: 'Edit/Select all', group: 2, run: () => { selection.value = elementIds(doc.value, false); } },
     { id: 'part.assignModel', label: 'Assign model…', hotkey: 'Ctrl+M', menuPath: 'Edit/Assign model', group: 4, disabledHint: 'Select a part first, then assign its model (or double-click the part).', enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'library'); } },
     { id: 'part.quickModel', label: 'Quick model from datasheet…', hotkey: 'Ctrl+Shift+M', menuPath: 'Edit/Quick model', group: 4, disabledHint: 'Select a part first, then fit a quick model from its datasheet.', enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'quick'); } },
@@ -278,8 +278,8 @@ export function registerCoreCommands() {
     { id: 'tools.symbolEditor', label: 'Symbol editor…', hotkey: 'Ctrl+Alt+B', menuPath: 'Tools/Symbol editor', group: 0, run: () => { openSymbolEditorFor(); } },
     { id: 'tools.myParts', label: 'My parts (library)', hotkey: 'Ctrl+Alt+M', menuPath: 'Tools/My parts', group: 0, run: showMyParts },
     { id: 'tools.search', label: 'Search models and parts', hotkey: '/', menuPath: 'Tools/Search', group: 0, run: () => { showPane('lib'); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('#lib-search')?.focus()); } },
-    // the demo edits the open circuit (RL, C1): development builds or localStorage bspice.debug = 1 only
-    ...(import.meta.env.DEV || debugFlag() ? [{ id: 'tools.aiDemo', label: 'Simulate an AI agent session (demo)', hotkey: 'Ctrl+Alt+I', menuPath: 'Tools/AI demo', group: 1, run: aiDemo }] : []),
+    // PARKED: the demo edits the open circuit (RL, C1) and was never confirmed for the release. Off unless switched on (shell/parked.ts).
+    ...(parkedOn('aiDemo') ? [{ id: 'tools.aiDemo', label: 'Simulate an AI agent session (demo)', hotkey: 'Ctrl+Alt+I', menuPath: 'Tools/AI demo', group: 1, run: aiDemo }] : []),
     { id: 'tools.clearActivity', label: 'Clear activity log', hotkey: 'Ctrl+Alt+L', menuPath: 'Tools/Clear activity', group: 1, run: () => {
       // no confirmation: the toast offers Undo instead
       const before = activity.value;

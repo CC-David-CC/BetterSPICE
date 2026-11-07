@@ -330,3 +330,23 @@ test('a label dropped on a part body goes in with the part; asking for what a pi
   assert.equal(applyOp(m, { op: 'rotate', ids: ['sh:' + sh.id] }).doc, m);
   assert.equal(applyOp(m, { op: 'mirror', ids: ['sh:' + sh.id] }).doc, m);
 });
+
+test('net labels that sat on the pins of the parts moved into a module do not stay behind on empty points', () => {
+  const lab = (name, at) => ({ name, at });
+  const d = normalizeDoc({
+    bsc: 1, name: 'labels', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, probes: [],
+    parts: [{ id: 'V1', type: 'vdc', pins: [[0, 0], [0, 6]], p: { v: 10 } }, { id: 'G1', type: 'gnd', pins: [[0, 6]] },
+      res('R1', [4, 0], [8, 0]), res('R2', [12, 0], [16, 0]), { id: 'RL', type: 'res', pins: [[28, 0], [28, 6]], p: { r: 2000 } }, { id: 'G2', type: 'gnd', pins: [[28, 6]] }],
+    wires: [],
+    labels: [lab('A', [0, 0]), lab('A', [4, 0]), lab('B', [8, 0]), lab('B', [12, 0]), lab('OUT', [16, 0]), lab('OUT', [28, 0])],
+  });
+  for (const ids of [['R1'], ['R1', 'R2']]) {
+    const r = subcircuitFromSelection(d, ids, 'M');
+    const sh = r.doc.sheets[0];
+    const at = new Set(r.doc.parts.flatMap(p => p.pins.map(q => q.join(','))));
+    for (const sp of sh.pins) { const [x, y] = sh.at, [w, h] = sh.size; at.add((sp.side === 'l' ? [x, y + sp.offset] : sp.side === 'r' ? [x + w, y + sp.offset] : sp.side === 't' ? [x + sp.offset, y] : [x + sp.offset, y + h]).join(',')); }
+    const stray = r.doc.labels.filter(l => !at.has(l.at.join(',')));
+    assert.deepEqual(stray, [], `${ids.join('+')}: labels left on points that hold nothing`);
+    assert.equal(classes(r.doc), classes(d), `${ids.join('+')}: the circuit is the same`);
+  }
+});

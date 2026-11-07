@@ -1,6 +1,9 @@
 // Shared pieces of the tour proofs (tools/qa/tutorial.mjs in the browser, tools/qa/tutorial-real.mjs in the real exe):
 // the helpers that drive the app with the real mouse and keyboard, the driver of every Try-it and the walk through a tour.
+import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export function makeSuite({ ok, shots }) {
@@ -53,7 +56,7 @@ const DRIVE = {
   'd-undo': { do: async h => { await h.key('Control+z'); }, verify: async h => h.ev(() => window.__bsState.C.canRedo.peek()) },
   'p-search': { do: async h => { await h.key('/'); await sleep(150); await h.page.keyboard.type('op amp', { delay: 25 }); await sleep(300); }, verify: async h => h.ev(() => document.querySelector('#lib-search').value === 'op amp') },
   'm-search': { do: async h => { await h.key('/'); await sleep(150); await h.page.keyboard.type('bat54', { delay: 25 }); await sleep(900); }, verify: async h => h.ev(() => /bat54/i.test(document.querySelector('#lib-search').value)) },
-  'm-place': { do: async h => { await h.clickText('.results .mrow', 'BAT54'); await sleep(300); await h.click(27, 16); }, verify: async h => (await h.doc()).parts.some(p => /bat54/i.test(String(p.p?.model ?? p.p?.modelId ?? ''))) },
+  'm-place': { do: async h => { await h.clickText('.results .mrow:has([data-ds-mark])', 'BAT54'); await sleep(300); await h.click(27, 16); }, verify: async h => (await h.doc()).parts.some(p => /bat54/i.test(String(p.p?.model ?? p.p?.modelId ?? ''))) },
   'm-assign': { do: async h => { await h.key('Control+m'); await sleep(600); }, verify: async h => h.ev(() => !!document.querySelector('.mdl')) },
   'l-pause': { do: async h => { await h.key(' '); }, verify: async h => h.ev(() => !window.__bsState.S.running.peek()) },
   'l-step': { do: async h => { for (let i = 0; i < 3; i++) { await h.key('.'); await sleep(150); } }, verify: async h => h.ev(() => window.__bsState.S.time.peek() > 0) },
@@ -66,7 +69,15 @@ const DRIVE = {
   'a-ac': { do: async h => { await h.key('F7'); await sleep(700); if (await h.ev(() => !!document.querySelector('.setup'))) await h.clickEl('.setup .btn2.pri'); }, verify: async h => h.ev(() => window.__bs.analysis().kind === 'ac'), wait: 25000 },
   'a-back': { do: async h => { await h.key('Control+1'); }, verify: async h => h.ev(() => document.querySelector('.viewsw [aria-selected="true"]')?.textContent === 'Schematic') },
   'u-select': { do: async h => { await h.drag([22, 4], [38, 13]); }, verify: async h => h.ev(() => window.__bsState.C.selection.peek().length >= 2) },
-  'u-create': { do: async h => { await h.key('Control+g'); await sleep(700); await h.clickEl('.moddlg .btn2.pri'); await sleep(500); }, verify: async h => (await h.doc()).sheets === 1 },
+  'u-create': { do: async h => {
+    await h.key('Control+g'); await sleep(700);
+    // the node between R1 and C1 is inside the box: add it as a pin and make it an output (the Monitor step needs one)
+    await h.ev(() => { const s = document.querySelector('select[aria-label="Add a pin for a net inside the selection"]'); const o = s && [...s.options].find(o => o.value); if (s && o) { s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); } });
+    await sleep(300);
+    await h.ev(() => { const rows = [...document.querySelectorAll('.mod-row')]; const last = rows[rows.length - 1]; const d = last?.querySelectorAll('select')[0]; if (d) { d.value = 'out'; d.dispatchEvent(new Event('change', { bubbles: true })); } });
+    await sleep(300);
+    await h.clickEl('.moddlg .btn2.pri'); await sleep(500);
+  }, verify: async h => { const sh = await sheetCenter(h); return !!sh && sh.pins.some(p => p.dir === 'out') && sh.pins.some(p => p.dir === 'in'); } },
   'u-open': { do: async h => { const sh = await sheetCenter(h); const [x, y] = await h.grid(sh.at[0] + sh.size[0] / 2, sh.at[1] + sh.size[1] / 2); await h.page.mouse.move(x - 20, y - 10); await h.page.mouse.move(x, y, { steps: 4 }); await sleep(150); await h.page.mouse.click(x, y, { count: 2 }); await sleep(500); }, verify: async h => h.ev(() => window.__bsState.C.sheetPath.peek().length > 0) },
   'u-pins': { do: async h => { await h.key('Alt+8'); }, verify: async h => h.ev(() => document.querySelector('.stabs button.on')?.textContent === 'Modules') },
   'u-up': { do: async h => { await h.page.keyboard.press('Backspace'); await sleep(400); }, verify: async h => h.ev(() => window.__bsState.C.sheetPath.peek().length === 0) },
@@ -76,6 +87,24 @@ const DRIVE = {
   'e-image': { do: async h => { await h.key('Control+Shift+P'); }, verify: async h => h.ev(() => !!document.querySelector('.expimg')) },
   'x-examples': { do: async h => { await h.key('e'); }, verify: async h => h.ev(() => !!document.querySelector('.ex')) },
   'x-keys': { do: async h => { await h.page.keyboard.press('?'); }, verify: async h => h.ev(() => !!document.querySelector('.keys')) },
+};
+
+
+/** Steps whose target must really be on screen (a card that points at nothing floats in a corner and the other checks still pass).
+ *  The ≠ datasheet step reads its mark from the data (tools/model-index/datasheet-mismatch.json), not from a fixed row: the part the
+ *  tour searches for must have a record, the row carrying the mark must be on screen with that part number, and the card's ring must sit on it. */
+const MISMATCH = JSON.parse(fs.readFileSync(path.join(root, 'tools', 'model-index', 'datasheet-mismatch.json'), 'utf8')).records;
+const REQUIRE = {
+  'm-mark': async (h, ci) => {
+    const rec = MISMATCH.find(r => /^bat54$/i.test(r.mpn));
+    if (!rec) return [false, 'datasheet-mismatch.json has no record for the part the tour searches for (bat54)'];
+    const row = await h.ev(() => { const r = document.querySelector('.results .mrow:has([data-ds-mark])'); if (!r) return null; const b = r.getBoundingClientRect(); return { text: r.querySelector('b')?.textContent ?? '', x: b.x, y: b.y, w: b.width, h: b.height, vis: b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < innerHeight }; });
+    if (!row) return [false, 'no library row carries the mark on screen'];
+    if (!row.vis) return [false, 'the marked row is not visible'];
+    if (!row.text.toLowerCase().includes(rec.mpn.toLowerCase())) return [false, `the marked row is ${row.text}, the record is ${rec.mpn}`];
+    const hit = ci.rings.some(g => g.x < row.x + row.w && g.x + g.w > row.x && g.y < row.y + row.h && g.y + g.h > row.y);
+    return [hit, hit ? `the ring sits on the marked ${rec.mpn} row (${rec.modelVendor})` : 'the card has no ring on the marked row'];
+  },
 };
 
 /** walk one tour with real input; check each step; screenshots for the review */
@@ -99,6 +128,7 @@ async function walk(h, kind, chapters) {
         ok(i === 0 || ci.back, `${id}: Back is there after the first step`);
         ok(/Step \d+ of \d+/.test(ci.count ?? ''), `${id}: says Step N of M (${ci.count})`);
       }
+      if (REQUIRE[id] && ci) { const [good, why] = await REQUIRE[id](h, ci); ok(good, `${id}: required target is on screen: ${why}`); }
       const d = DRIVE[id];
       await h.shot(`${tag}${kind === 'quick' ? '' : ch + 1}-${String(i + 1).padStart(2, '0')}-${id}`);
       if (d) {

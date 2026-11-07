@@ -9,6 +9,9 @@ import { analysisKind, analysisResult, runCurrentAnalysis } from '@/panels/analy
 import { scopesShown, addScope } from '@/panels/scope/scopes';
 import { openModelDialog, placementOf } from '@/panels/model/ModelDialog';
 import { models, ensureAll } from '@/panels/library/catalog';
+import { proposeModule } from '@/editor/modules';
+import { mismatchOfModel } from '@/panels/library/datasheetMismatch';
+import { planSpec } from '@/panels/modules/state';
 import type { Chapter, Cue, Step } from './types';
 import { ensureLoop, ensureLabels, ensureProbes, openPane, partOf, freshLoop, clearSearch } from './practice';
 
@@ -167,11 +170,27 @@ async function placeBat(undoable: boolean) {
   if (bat()) return;
   try {
     await ensureAll();
-    const m = models.peek().find(x => /^bat54$/i.test(x.mpn));
+    const all = models.peek().filter(x => /^bat54$/i.test(x.mpn)), m = all.find(x => mismatchOfModel(x)) ?? all[0];
     if (!m) return;
     const pl = await placementOf(m);
     C.applyOps({ op: 'add', part: { type: pl.type, variant: pl.variant, at: [26, 16], p: pl.params } }, 'user', undoable ? { summary: 'Placed a BAT54 (tour)' } : { history: false });
   } catch (e) { console.error('tutorial: BAT54 could not be placed', e); }
+}
+const markedRow = () => document.querySelector<HTMLElement>('.results .mrow:has([data-ds-mark])');
+/** puts the search text in the library box, as the user typed it */
+async function searchBat() {
+  openPane('lib');
+  const i = document.querySelector<HTMLInputElement>('#lib-search');
+  if (i && !/bat54/i.test(i.value)) { i.value = 'bat54'; i.dispatchEvent(new Event('input', { bubbles: true })); }
+}
+/** The row carrying the mark is not always the first of its part number (the best-ranked source is, the others sit behind
+ *  "+N other models"): open that list when the mark is not on screen yet, so the step always points at a marked model. */
+async function showMarkedRow() {
+  for (let k = 0; k < 60 && !markedRow(); k++) {
+    await new Promise(r => setTimeout(r, 100));
+    const more = [...document.querySelectorAll<HTMLElement>('.results .mrow-more')].find(b => b.textContent?.startsWith('+') && /bat54/i.test(b.closest('.mrow')?.textContent ?? ''));
+    if (more && !/loading catalog/.test(document.querySelector('.results')?.textContent ?? '')) { more.click(); await new Promise(r => setTimeout(r, 150)); }
+  }
 }
 const ensureBat = async () => { ensureLoop(); await placeBat(false); const b = bat(); if (b) select(b.id); };
 const ch4: Step[] = [
@@ -186,14 +205,14 @@ const ch4: Step[] = [
     } },
   { id: 'm-mark', title: 'The ≠ datasheet note',
     body: 'A few vendor models carry <b>≠ datasheet</b>: the model is the maker\'s own, and it differs from the same maker\'s datasheet. Point at the mark to see which figure. It is a note, not a fault: the model still runs.',
-    targets: [{ sel: '.results .mrow:has([data-ds-mark])', first: true, pad: 4 }], anchor: { sel: '[data-ds-mark]', first: true }, side: 'r',
-    enter: () => { openPane('lib'); const i = document.querySelector<HTMLInputElement>('#lib-search'); if (i && !/bat54/i.test(i.value)) { i.value = 'bat54'; i.dispatchEvent(new Event('input', { bubbles: true })); } } },
+    targets: [{ sel: '.results .mrow:has([data-ds-mark])', first: true, pad: 4, live: true }], anchor: { sel: '[data-ds-mark]', first: true }, side: 'r',
+    enter: async () => { await searchBat(); await showMarkedRow(); } },
   { id: 'm-place', title: 'Place it',
-    body: 'Click the BAT54 row to pick the part up with its model, then click the sheet.',
+    body: 'Click the BAT54 row with the <b>≠ datasheet</b> mark to pick the part up with its model, then click the sheet.',
     targets: [{ sel: 'aside.lib', pad: 0, live: true }, canvas], primary: 1, anchor: { sel: 'main.canvas' }, side: 'r', allow: { keys: true },
-    enter: () => { ensureLoop(); openPane('lib'); },
+    enter: async () => { ensureLoop(); await searchBat(); await showMarkedRow(); },
     tryIt: {
-      wait: 'Click the <b>BAT54</b> row in the library, then click the dashed spot.',
+      wait: 'Click the <b>BAT54</b> row with the mark in the library, then click the dashed spot.',
       done: 'The BAT54 is on the sheet as <b>X1</b>, with its maker\'s model.',
       check: () => { const ok = !!bat(); if (ok && C.tool.peek().kind === 'place') C.tool.value = { kind: 'select' }; return ok; },
       doIt: () => { void placeBat(true); },
@@ -300,7 +319,17 @@ const ch7: Step[] = [
 
 /* ================================================================== 8 Sheets, subcircuits and modules */
 const sheets = () => C.root.value.sheets?.length ?? 0;
-const makeModule = () => { const r = partOf('res'); if (r) { C.selection.value = [r.id, 'C1']; C.createSubcircuitFromSelection('RC'); } };
+/** the module the tour makes for the user who skips the dialog: the pins the dialog proposes, plus the node between R1 and C1 as an output */
+const makeModule = () => {
+  const r = partOf('res'); if (!r) return;
+  const ids = [r.id, 'C1'];
+  C.selection.value = ids;
+  const prop = proposeModule(C.doc.peek(), ids, C.enclosingPins());
+  const out = prop.candidates.find(c => c.where.includes(`${r.id} pin 2`));
+  C.createSubcircuitFromSelection('RC', 'user', planSpec([...prop.rows, ...(out ? [{ ...out, name: 'OUT', dir: 'out' as const, side: 'r' as const }] : [])]));
+};
+/** the module has an output pin (the Monitor reads the gain from an input to an output) */
+const hasOutPin = () => (C.root.value.sheets ?? []).some(s => (s.pins ?? []).some(p => p.dir === 'out'));
 const ensureModule = () => { if (!sheets()) { freshLoop(); makeModule(); } };
 const ch8: Step[] = [
   { id: 'u-select', title: 'Select what belongs together', enter: () => { freshLoop(); viewMode.value = 'schematic'; C.selection.value = []; },
@@ -308,10 +337,10 @@ const ch8: Step[] = [
     targets: [canvas], anchor: { sel: 'main.canvas' }, side: 'r',
     tryIt: { wait: 'Drag a box around <b>R1</b> and <b>C1</b> on an empty part of the sheet.', done: 'Both are selected.', check: () => { const s = C.selection.value; const r = partOf('res'); return !!r && s.includes(r.id) && s.includes('C1'); }, doIt: () => { const r = partOf('res'); if (r) C.selection.value = [r.id, 'C1']; } } },
   { id: 'u-create', title: 'Make a module',
-    body: 'The window lists a pin for every net that crosses the edge of your selection, with a name, a direction and a side. Check them, name the module and press Create.',
+    body: 'The window lists a pin for every net that crosses the edge of your selection, with a name, a direction and a side. The node between R1 and C1 is inside the box, so it is not listed: add it with <b>Add a pin for a net inside</b> and set its direction to <b>Output</b>, so the Monitor can read it later. Then name the module and press Create.',
     allow: { dialog: 'module', keys: true }, targets: [{ sel: '.moddlg input[aria-label="Module name"]', pad: 6, live: true }, { sel: '.moddlg .btn2.pri', pad: 6, live: true }], anchor: { sel: '.moddlg .btn2.pri' }, side: 'l',
     enter: () => { const r = partOf('res'); if (r && !C.selection.peek().includes(r.id)) C.selection.value = [r.id, 'C1']; }, leave: closeDialog('module'),
-    tryIt: { wait: 'Press <kbd>Ctrl</kbd> <kbd>G</kbd>, then <b>Create module</b>.', done: 'R1 and C1 are now one box. The change is one undo step.', check: () => sheets() > 0, doIt: () => { makeModule(); } } },
+    tryIt: { wait: 'Press <kbd>Ctrl</kbd> <kbd>G</kbd>, add the pin for the node between R1 and C1 and set it to <b>Output</b>, then press <b>Create module</b>.', done: 'R1 and C1 are now one box with an input and an output. The change is one undo step.', check: () => sheets() > 0 && hasOutPin(), doIt: () => { makeModule(); } } },
   { id: 'u-open', title: 'Open the box',
     body: 'Double-click a module to see inside it: the same circuit, with a port for every pin of the box. The tab strip gets a tab for it.',
     targets: [canvas], anchor: { sel: 'main.canvas' }, side: 'r',

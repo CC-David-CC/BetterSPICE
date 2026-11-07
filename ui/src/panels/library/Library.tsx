@@ -87,7 +87,7 @@ function VariantGrid({ sub }: { sub: Subcategory }) {
         const so = info.known && symbolOnly(p);
         return (
           <button key={p.type + (p.variant ?? '') + i} class={'var' + (tileKey(p) === placing ? ' on' : '') + (info.known || TOOL_ITEMS[p.type] ? '' : ' planned') + (so ? ' symonly' : '')}
-            title={so ? `${info.label}: symbol only. The engine has no simulation model for ${p.type}${p.variant ? ' ' + p.variant : ''} yet; it is drawn and exported but left out of the live simulation.` : TOOL_ITEMS[p.type] ? (p.type === 'probe' ? `${info.label}: starts the probe tool (P). Click a net for its voltage or a two-pin part for its current.` : 'Starts the net label tool (N)') : info.known ? `Place ${info.label} (${p.type}${p.variant ? ', ' + p.variant : ''})` : `${info.label}: planned, not in the editor yet`}
+            title={so ? `${info.label}: symbol only. The engine has no simulation model for it yet; it is drawn and exported but left out of the live simulation.` : TOOL_ITEMS[p.type] ? (p.type === 'probe' ? `${info.label}: starts the probe tool (P). Click a net for its voltage or a two-pin part for its current.` : 'Starts the net label tool (N)') : info.known ? `Place ${info.label}` : `${info.label}: planned, not in the editor yet`}
             onClick={() => placePart(p)} {...(TOOL_ITEMS[p.type] ? {} : dragFrom(partItem(p)))}>
             <PartSym type={p.type} variant={p.variant} fallback={info.sym} /><span>{info.label}</span>{so && <em class="so">symbol only</em>}
           </button>

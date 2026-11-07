@@ -41,6 +41,19 @@ import { PREVIEW_TYPES } from '@/engine/sourcewave';
 import { paramRefusal } from '@/engine/wasm';
 
 /** Fields for types without a hand-written definition: numeric defaults from the editor catalog. */
+/** Display names for the stored values of the inspector's drop-downs (the stored value stays the same). */
+const OPTION_NAMES: Record<string, string> = {
+  ldo: 'LDO (linear)', buck: 'Buck (step-down)', boost: 'Boost (step-up)', buckboost: 'Buck-boost', chargepump: 'Charge pump', iso: 'Isolated DC/DC', ref: 'Voltage reference',
+  red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', blue: 'Blue', white: 'White', uv: 'Ultraviolet', ir: 'Infrared', amber: 'Amber',
+  sar: 'SAR', sigma_delta: 'Sigma-delta', fir: 'FIR filter', iir: 'IIR filter', biquad: 'Biquad',
+  linear: 'Linear', cubic: 'Cubic', step: 'Step', trap: 'Trapezoidal', sine: 'Sine', gear: 'Gear', be: 'Backward Euler',
+  unipolar: 'Unipolar', bipolar: 'Bipolar', signal: 'Signal', schottky: 'Schottky',
+  lf: 'LF', cr: 'CR', crlf: 'CR + LF', none: 'None', auto: 'Auto', off: 'Off', no: 'No', yes: 'Yes',
+  hann: 'Hann', blackman: 'Blackman', rect: 'Rectangular', tran: 'Transient', ac: 'AC', dc: 'DC',
+  hc: 'HC', hct: 'HCT', ahc: 'AHC', lvc: 'LVC', cd4000: 'CD4000', ls: 'LS',
+};
+const optionName = (o: string) => OPTION_NAMES[o] ?? o;
+
 function catalogDefs(type: string): ParamDef[] {
   const p = CATALOG[type]?.params ?? {};
   return Object.entries(p).filter(([, v]) => typeof v === 'number' || typeof v === 'string' && v.length < 40)
@@ -92,8 +105,8 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
         <select id={`f-${d.key}`} class="input" value={mixed ? '' : String(raw)} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value; if (v !== '') set(isFinite(Number(v)) ? Number(v) : v); }}>
           {mixed && <option value="">mixed</option>}
           {/* a value the list does not name (an LED's amber, a doubler) is shown as it is: the select fell back to the first entry */}
-          {!mixed && !d.options.includes(String(raw)) && <option value={String(raw)}>{String(raw)}</option>}
-          {d.options.map(o => <option key={o} value={o}>{yesNo(d.options!) ? (o === '0' ? 'No' : 'Yes') : o}</option>)}
+          {!mixed && !d.options.includes(String(raw)) && <option value={String(raw)}>{optionName(String(raw))}</option>}
+          {d.options.map(o => <option key={o} value={o}>{yesNo(d.options!) ? (o === '0' ? 'No' : 'Yes') : optionName(o)}</option>)}
         </select>
         {d.note && <span class="insp-note">{d.note}</span>}
       </div>

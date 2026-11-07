@@ -59,7 +59,7 @@ export function popOut(kind: 'dock' | 'scopes' | 'analysis' | 'modules' | 'guide
   }
   const d = win.document;
   d.open(); d.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>'); d.close();
-  d.title = title ?? (kind === 'guide' ? 'BetterSPICE · User guide' : kind === 'modules' ? 'BetterSPICE · Module pins' : kind === 'analysis' ? 'BetterSPICE · Analysis (Simulate results)' : kind === 'dock' ? 'BetterSPICE · Scopes and analysis' : `BetterSPICE · ${scopes.length > 1 ? 'Scopes ' + scopes.map(s => s + 1).join(', ') : 'Scope ' + (scopes[0] + 1)}`);
+  d.title = title ?? (kind === 'guide' ? 'BetterSPICE · User guide' : kind === 'modules' ? 'BetterSPICE · Modules' : kind === 'analysis' ? 'BetterSPICE · Analysis (Simulate results)' : kind === 'dock' ? 'BetterSPICE · Scopes and analysis' : `BetterSPICE · ${scopes.length > 1 ? 'Scopes ' + scopes.map(s => s + 1).join(', ') : 'Scope ' + (scopes[0] + 1)}`);
   copyHead(document, d);
   copyRootAttrs(document.documentElement, d.documentElement);
   d.body.className = 'popout-body';
