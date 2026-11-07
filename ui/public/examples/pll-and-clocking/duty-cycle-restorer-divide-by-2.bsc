@@ -27,7 +27,7 @@
   ],
   "graphics": [
     {"kind":"text","at":[12,-0.6],"text":"WHAT IT DOES: turns a lopsided clock (20 kHz, high for only 20 % of each cycle) into a\nclean 10 kHz clock that is high exactly half of the time. Wherever a circuit needs a true\n50 % clock, a divide-by-two can supply it.\n\nHOW IT WORKS: F0 is a D flip-flop whose inverted output is wired back to its D input, so\non each rising edge of CLK it flips to the opposite state. It is a toggle flip-flop. It\nonly looks at rising edges, and CLK has exactly one per period however long it stays high.\nSo Q changes state once per CLK period: it stays high for one whole CLK period (50 us),\nthen low for the next. That is half the frequency, and exactly 50 % duty, whatever the\nduty of CLK was.\n\nWATCH: CLK is high for 10 us out of every 50 us. Q is high for 50 us and low for 50 us (10\nkHz).\n\nTRY: change VC's duty to 0.8, so CLK is high 80 % of the time. Q is still 10 kHz and still\n50 %.","explain":true},
-    {"kind":"text","at":[6.8,19.6],"text":"VC is the lopsided clock: 20\nkHz, high for 20 % of each\ncycle.","explain":true},
+    {"kind":"text","at":[6.8,20.1],"text":"VC is the lopsided clock: 20\nkHz, high for 20 % of each\ncycle.","explain":true},
     {"kind":"text","at":[18,19.9],"text":"F0 flips on every rising edge of CLK\nand ignores the falling edges, so\nthe length of CLK's high time does\nnot matter.","explain":true}
   ]
 }
