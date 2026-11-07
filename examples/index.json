@@ -2780,7 +2780,7 @@
     "family": "mixed",
     "slug": "pll-lock",
     "name": "PLL locking a VCO to 10× the reference",
-    "description": "The phase-frequency detector compares the 10 kHz reference with the VCO divided by 10 and pulses UP or DN; the op-amp PI loop filter integrates UP − DN into V ctrl. V ctrl overshoots, then settles at 1 V with the VCO at exactly 100 kHz (20 kHz/V from f0 = 80 kHz) within about 2 ms. Once locked, UP and DN shrink to tiny correction pulses.",
+    "description": "The phase-frequency detector compares the 10 kHz reference with the VCO divided by 10 and pulses UP or DN; the op-amp PI loop filter integrates UP − DN into V ctrl. V ctrl overshoots (3.6 V), rings, and settles at 1 V (within 20 mV after about 14 ms) with the VCO at exactly 100 kHz (20 kHz/V from f0 = 80 kHz); FOUT is within 1 % of 100 kHz after about 1 ms. Once locked, UP and DN shrink to tiny correction pulses.",
     "file": "mixed-signal/pll-lock.bsc"
   },
   {

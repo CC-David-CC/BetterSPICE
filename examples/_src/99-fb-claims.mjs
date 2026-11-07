@@ -13,6 +13,8 @@ const is = (R, net, t0, t1, key, want, tol, what = `${net} ${key}`) => {
 const val = (R, g, want, tol, what) => { R.logs.push(`${what} = ${g.toPrecision(4)} (want ${want} +- ${tol})`); return Math.abs(g - want) <= tol ? [] : [`${what}: ${g.toPrecision(4)}, expected ${want} +- ${tol}`]; };
 
 export const checks = {
+  // locked: V ctrl = (100 kHz - 80 kHz) / (20 kHz/V) = 1.000 V; FOUT = 10 x the 10 kHz reference (this check also needs the run to be long enough, 14 ms to 20 mV)
+  'pll-lock': R => [...is(R, 'VCTRL', 0.018, 0.02, 'mean', 1.0, 0.02, 'settled V ctrl'), ...val(R, R.freq('FOUT', 0.018, 0.02), 1e5, 1e3, 'locked FOUT')],
   // wet (7 to 18 ms): 20 kohm + 1 kohm from 5 V gives (5 - 1.4) / 21 k = 0.17 mA into two cascaded junctions (base at about 1.4 V), times beta1 x beta2 = fully on, the buzzer takes its full 0.26 A; dry: leakage only
   'water-level-alarm-darlington': R => [...is(R, 'I(BZ1)', 8e-3, 18e-3, 'min', 0.26, 0.04, 'buzzer current, wet'), ...is(R, 'I(BZ1)', 22e-3, 29e-3, 'max', 0, 1e-4, 'buzzer current, dry again'), ...is(R, 'I(BZ1)', 0, 4e-3, 'max', 0, 1e-4, 'buzzer current, dry at the start')],
   // HELLO = 7 bytes of command + 5 x 5 font bytes + addresses: more than 100 SCL clocks, and with R1 and R2 the lines rise to 3.3 V (with the pull-ups removed SDA stays at 1.1 V and the transfer fails)

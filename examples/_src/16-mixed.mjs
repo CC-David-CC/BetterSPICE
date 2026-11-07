@@ -11,8 +11,8 @@ export default function (def) {
   const cat = 'Mixed-signal';
 
   def({ slug: 'pll-lock', category: cat, name: 'PLL locking a VCO to 10× the reference',
-    description: 'The phase-frequency detector compares the 10 kHz reference with the VCO divided by 10 and pulses UP or DN; the op-amp PI loop filter integrates UP − DN into V ctrl. V ctrl overshoots, then settles at 1 V with the VCO at exactly 100 kHz (20 kHz/V from f0 = 80 kHz) within about 2 ms. Once locked, UP and DN shrink to tiny correction pulses.',
-    sim: { dt: 1e-7, speed: 2e-4, vRange: 5, simulate: { stop: 0.006, maxStep: 2e-7 } } }, c => {
+    description: 'The phase-frequency detector compares the 10 kHz reference with the VCO divided by 10 and pulses UP or DN; the op-amp PI loop filter integrates UP − DN into V ctrl. V ctrl overshoots (3.6 V), rings, and settles at 1 V (within 20 mV after about 14 ms) with the VCO at exactly 100 kHz (20 kHz/V from f0 = 80 kHz); FOUT is within 1 % of 100 kHz after about 1 ms. Once locked, UP and DN shrink to tiny correction pulses.',
+    sim: { dt: 1e-7, speed: 6.7e-4, vRange: 5, simulate: { stop: 0.02, maxStep: 2e-7 } } }, c => {
     c.add('VREF', 'vpulse', [[2, 11], [2, 15]], { v1: 0, v2: 5, rise: 1e-8, fall: 1e-8, width: 5e-5, period: 1e-4 });
     c.wire([2, 15], [2, 24]);
     c.wire([2, 11], [5, 11]);
