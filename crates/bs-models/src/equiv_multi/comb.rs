@@ -90,7 +90,7 @@ fn find_outputs(rig: &mut PinRig, names: &[String], vdd: f64) -> Result<Vec<usiz
     let t = 50e-9;
     let steps = 240u32;
     let mut src = vec![format!("VS vs 0 DC {vdd}")];
-    for (j, &k) in drv.iter().enumerate() {
+    for (j, _) in drv.iter().enumerate() {
         src.push(format!("VD{j} d{j} 0 {}", pulse(vdd, HALF[j], t, false)));
         src.push(format!("RD{j} d{j} n{j} 50"));
     }

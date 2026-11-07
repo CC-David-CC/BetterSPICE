@@ -1747,10 +1747,6 @@ impl Engine {
         (g, c)
     }
 
-    fn load_at(&mut self, mode: Mode, h: f64) {
-        self.load_at_only(mode, h, None)
-    }
-
     /// `load_at` of every device, or of device `only` alone (then without the gmin shunts).
     fn load_at_only(&mut self, mode: Mode, h: f64, only: Option<usize>) {
         self.vals.iter_mut().for_each(|v| *v = 0.0);

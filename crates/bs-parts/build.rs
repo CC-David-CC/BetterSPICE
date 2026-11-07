@@ -27,7 +27,7 @@ fn main() {
     assert!(!top.is_empty(), "parts/templates must exist");
     let mut kinds = Vec::new();
     let mut src = String::from("&[\n");
-    let mut push = |p: &Path, src: &mut String| {
+    let push = |p: &Path, src: &mut String| {
         let p = p.canonicalize().unwrap();
         println!("cargo:rerun-if-changed={}", p.display());
         let name = p.file_stem().unwrap().to_string_lossy().into_owned();

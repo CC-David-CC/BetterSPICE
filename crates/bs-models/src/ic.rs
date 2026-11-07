@@ -1339,8 +1339,8 @@ pub fn opamp_benches(roles: &[&str], vs: f64, t_step: f64) -> Vec<Bench> {
     opamp_benches_at(roles, vs, -vs, t_step)
 }
 
-/// Op-amp bench set between the rails `vp` / `vn` (single supply: `vn` = 0), the input centred at
-/// mid-supply.
+// Op-amp bench set between the rails `vp` / `vn` (single supply: `vn` = 0), the input centred at
+// mid-supply.
 thread_local! {
     /// The load of the op-amp benches (Ω). 10 kΩ, unless nothing followed on it: a micropower CMOS part (NJU7007, Iq about 15 µA; data sheet from memory)
     /// cannot drive 10 kΩ at all, and its data sheet states the output on 1 MΩ.
@@ -1756,6 +1756,7 @@ pub fn comparator_measures_for(plots: &[Plot], roles: &[&str]) -> BTreeMap<Strin
 
 /// Switches cleanly: output swing of at least 60 % of the positive supply, high output within
 /// 20 % of `vp`, threshold within 100 mV of the reference.
+#[cfg(test)]
 fn comparator_ok_at(m: &BTreeMap<String, f64>, vp: f64, vref: f64) -> bool {
     match (m.get("vol"), m.get("voh"), m.get("vth")) {
         (Some(l), Some(h), Some(t)) => comparator_swings(*l, *h, vp) && (*t - vref).abs() < 0.1,

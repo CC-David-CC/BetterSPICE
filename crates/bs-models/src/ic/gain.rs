@@ -173,7 +173,7 @@ pub(super) fn gain_reading_tran(p: &Plot, vp: f64, vn: f64, vd: f64) -> Option<(
 pub(super) fn gain_check(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, roles: &[&'static str], vp: f64, vn: f64, cm: f64, deadline: Instant) -> Result<GainHit, bool> {
     let tran = w.tran_only;
     // one sweep (DC) or one pair of input levels (transient): the reading and the supply current at the bias
-    let mut measure = |w: &mut Worker, vd: f64, drive_inn: bool| -> Result<(Option<Reading>, Option<f64>), bool> {
+    let measure = |w: &mut Worker, vd: f64, drive_inn: bool| -> Result<(Option<Reading>, Option<f64>), bool> {
         if tran {
             let b = gain_bench_tran(roles, vp, vn, cm, vd, drive_inn);
             let p = w.run_bench_named(deck, &b, 'X', name, mode).map_err(|(f, _)| {
