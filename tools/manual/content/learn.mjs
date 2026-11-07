@@ -18,7 +18,7 @@ ${steps([
 <p>On NixOS, use the Nix package rather than the AppImage. It builds BetterSPICE from source on the system's own WebKitGTK, Mesa and graphics drivers, with ngspice from nixpkgs and the <code>bspice</code> command line. The installer's <code>Linux/NixOS</code> folder has the flake (the source), a prebuilt copy you can import without building, and a README with the NixOS and home-manager lines.</p>
 ${steps([
   'Copy the flake folder to the NixOS computer and add the model library zip to the Nix store once:' + code(`
-nix-store --add-fixed sha256 BetterSPICE-0.1.0-beta-Model-Library.zip`),
+nix-store --add-fixed sha256 BetterSPICE-0.2.0-beta-Model-Library.zip`),
   'Run it, or install it into your profile:' + code(`
 nix run .#betterspice-full
 nix profile install .#betterspice-full`) + see('The BetterSPICE window. The status bar says that ngspice (nixpkgs\' <code>libngspice</code>) is ready. <code>betterspice</code> without <code>-full</code> leaves out the model library (about 3 GB).'),

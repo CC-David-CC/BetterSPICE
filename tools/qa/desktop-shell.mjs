@@ -26,7 +26,7 @@ await page.evaluateOnNewDocument(rc => {
       switch (cmd) {
         case 'plugin:event|listen': { const l = listeners.get(args.event) || []; l.push(args.handler); listeners.set(args.event, l); return args.handler; }
         case 'plugin:event|unlisten': return null;
-        case 'app_info': return { app: 'BetterSPICE', version: '0.1.0', engine: 'bs-engine', ngspice: 'ngspice not found (run scripts/fetch-ngspice.ps1)', ngspiceFound: false, configDir: 'C:/mock', logFile: 'C:/mock/betterspice.log', controlApi: { listening: false, error: 'Cannot listen on 127.0.0.1:47800: address in use' } };
+        case 'app_info': return { app: 'BetterSPICE', version: '0.2.0', engine: 'bs-engine', ngspice: 'ngspice not found (run scripts/fetch-ngspice.ps1)', ngspiceFound: false, configDir: 'C:/mock', logFile: 'C:/mock/betterspice.log', controlApi: { listening: false, error: 'Cannot listen on 127.0.0.1:47800: address in use' } };
         case 'recent_files': return [];
         case 'take_autosave_discarded': return localStorage.getItem('mock.discarded') === '1';
         case 'take_open_requests': return ['C:/mock/explorer.bsc'];

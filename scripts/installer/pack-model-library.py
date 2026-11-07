@@ -13,7 +13,7 @@ The app finds it in <app folder>/models (Windows setup), %APPDATA%/BetterSPICE/m
 Every file a catalog entry names is kept whatever its extension. library/broken is not packed.
 --append-encrypted adds library/encrypted to an existing zip packed before it was included.
 
-Usage: python scripts/installer/pack-model-library.py <out.zip> [--version 0.1.0]"""
+Usage: python scripts/installer/pack-model-library.py <out.zip> [--version 0.2.0]"""
 import json
 import os
 import sys
@@ -22,7 +22,7 @@ import zipfile
 
 root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 out = sys.argv[1]
-version = sys.argv[sys.argv.index('--version') + 1] if '--version' in sys.argv else '0.1.0'
+version = sys.argv[sys.argv.index('--version') + 1] if '--version' in sys.argv else '0.2.0'
 
 SKIP_DIRS = {'.git', '.github', '.svn', '__pycache__', 'node_modules', '.vscode', '.idea'}
 SKIP_EXT = set('''.pack .idx .pdf .zip .xz .gz .7z .rar .tar .tgz .bz2 .raw .asy .asc .qsch .olb .png .jpg .jpeg .gif .bmp

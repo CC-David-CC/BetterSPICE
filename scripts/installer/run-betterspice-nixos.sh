@@ -26,7 +26,7 @@ if [ -z "$img" ]; then
 fi
 if [ -z "$img" ] || [ ! -f "$img" ]; then
   echo "BetterSPICE AppImage not found next to $0 or one folder up." >&2
-  echo "Put BetterSPICE-0.1.0-beta-Linux-Full-x86_64.AppImage there, or set BETTERSPICE_APPIMAGE=/path/to/it." >&2
+  echo "Put BetterSPICE-0.2.0-beta-Linux-Full-x86_64.AppImage there, or set BETTERSPICE_APPIMAGE=/path/to/it." >&2
   exit 1
 fi
 

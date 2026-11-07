@@ -258,7 +258,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "betterspice"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bs-cli",
  "bs-engine",
@@ -358,7 +358,7 @@ dependencies = [
 
 [[package]]
 name = "bs-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "bs-engine",
@@ -377,7 +377,7 @@ dependencies = [
 
 [[package]]
 name = "bs-engine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rhai",
  "serde",
@@ -386,7 +386,7 @@ dependencies = [
 
 [[package]]
 name = "bs-import"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bs-engine",
  "miniz_oxide 0.8.9",
@@ -397,7 +397,7 @@ dependencies = [
 
 [[package]]
 name = "bs-models"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bs-engine",
  "bs-ngspice",
@@ -409,7 +409,7 @@ dependencies = [
 
 [[package]]
 name = "bs-ngspice"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libloading 0.8.9",
  "serde",
@@ -418,7 +418,7 @@ dependencies = [
 
 [[package]]
 name = "bs-parts"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -426,7 +426,7 @@ dependencies = [
 
 [[package]]
 name = "bs-verify"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bs-engine",
  "bs-ngspice",
@@ -436,7 +436,7 @@ dependencies = [
 
 [[package]]
 name = "bs-wasm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bs-engine",
  "bs-import",
