@@ -194,7 +194,6 @@ export default function (def) {
     const S = sch(c, { W: 14, H: 14, gap: 6 }); // room for the COMP / SS net labels between V1 and U1
     S.DC('V1', 'VCC', 12, 0, 0.5);
     S.p('U1', 'pwmctl', 2.0, 0.5, 'r', ['VCC', 0, 'FB', 'COMP', 'CSN', 'GATE', 'SS', 'VCC', 'RT'], ctl, variant);
-    S.C('CSS', 'SS', 0, 1e-7, 0.8, 2.6, 'v'); S.R('RRT', 'RT', 0, 10000, 1.6, 2.6, 'v');
     if (comp) S.C('CC', 'COMP', 0, comp, 0.2, 2.6, 'v');
     S.p('S1', 'vswitch', 3.5, -0.7, 'r', ['VCC', 'SW', 'GATE', 0], { ron: 0.05, roff: 1e7, von: 6, voff: 5 });
     S.D('D1', 0, 'SW', SK, 4.3, 0.9, 'v');
@@ -204,9 +203,9 @@ export default function (def) {
     S.v('V out', 'OUT').v('V sw', 'SW').v('V gate', 'GATE').i('I L1', 'L1');
   });
   ctlBuck('buck-hysteretic-control', 'Hysteretic (bang-bang) buck converter, 12 V to 5 V',
-    'The controller has no oscillator: it turns the switch on when FB falls below its reference by half the hysteresis band and off when it rises above. The switching frequency is therefore set by L, C, ESR and the band (about 26 kHz here), and the response to a load step is immediate.',
+    'The controller has no oscillator: it turns the switch on when FB falls below its reference by half the hysteresis band and off when it rises above. The switching frequency is therefore set by L, C, ESR and the band (about 26 kHz here), and the response to a load step is immediate. The controller soft-starts itself (ss_time, 1 ms); its SS and RT pins are not used.',
     'hyst', { vref: 0.8, fsw: 1e5 }, null);
   ctlBuck('buck-constant-on-time', 'Constant on-time (COT) buck converter, 12 V to 5 V',
-    'Every time FB drops below the 0.8 V reference the controller fires one on-pulse of fixed length (3.5 µs ≈ Vout/Vin/fsw); the off time stretches or shrinks with the load, so the frequency falls at light load. A COT loop needs no compensation and responds within one cycle.',
+    'Every time FB drops below the 0.8 V reference the controller fires one on-pulse of fixed length (3.5 µs ≈ Vout/Vin/fsw); the off time stretches or shrinks with the load, so the frequency falls at light load. A COT loop needs no compensation and responds within one cycle. The controller soft-starts itself (ss_time, 1 ms); its SS and RT pins are not used.',
     'cot', { vref: 0.8, ton: 3.5e-6, fsw: 1e5 }, null);
 }

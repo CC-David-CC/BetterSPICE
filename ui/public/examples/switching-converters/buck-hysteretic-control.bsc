@@ -2,15 +2,13 @@
   "bsc": 1,
   "name": "Hysteretic (bang-bang) buck converter, 12 V to 5 V",
   "category": "Switching converters",
-  "description": "The controller has no oscillator: it turns the switch on when FB falls below its reference by half the hysteresis band and off when it rises above. The switching frequency is therefore set by L, C, ESR and the band (about 26 kHz here), and the response to a load step is immediate.",
+  "description": "The controller has no oscillator: it turns the switch on when FB falls below its reference by half the hysteresis band and off when it rises above. The switching frequency is therefore set by L, C, ESR and the band (about 26 kHz here), and the response to a load step is immediate. The controller soft-starts itself (ss_time, 1 ms); its SS and RT pins are not used.",
   "sim": {"dt":1e-7,"speed":0.001,"vRange":14,"simulate":{"stop":0.006,"maxStep":2e-7}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,26],[8,30]],"p":{"v":12}},
     {"id":"U1","type":"pwmctl","variant":"hyst","pins":[[14,23],[17,36],[14,25],[14,27],[20,27],[20,29],[14,29],[14,31],[14,33]],"p":{"vref":0.8,"fsw":100000}},
-    {"id":"CSS","type":"cap","pins":[[8,44],[8,48]],"p":{"c":1e-7}},
-    {"id":"RRT","type":"res","pins":[[14,44],[14,48]],"p":{"r":10000}},
     {"id":"S1","type":"vswitch","pins":[[15,11],[19,11],[16,13],[18,13]],"p":{"ron":0.05,"roff":10000000,"von":6,"voff":5}},
-    {"id":"D1","type":"diode","pins":[[27,26],[27,30]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"D1","type":"diode","pins":[[27,30],[27,26]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
     {"id":"L1","type":"ind","pins":[[25,11],[29,11]],"p":{"l":0.000047,"dcr":0.02}},
     {"id":"C1","type":"cap","pins":[[33,26],[33,30]],"p":{"c":0.0001,"esr":0.02}},
     {"id":"RL","type":"res","pins":[[39,26],[39,30]],"p":{"r":5}},
@@ -18,21 +16,18 @@
     {"id":"R2","type":"res","pins":[[45,26],[45,30]],"p":{"r":10000}},
     {"id":"GND1","type":"gnd","pins":[[8,30]]},
     {"id":"GND2","type":"gnd","pins":[[17,36]]},
-    {"id":"GND3","type":"gnd","pins":[[8,48]]},
-    {"id":"GND4","type":"gnd","pins":[[14,48]]},
-    {"id":"GND5","type":"gnd","pins":[[18,13]]},
-    {"id":"GND6","type":"gnd","pins":[[27,26]]},
-    {"id":"GND7","type":"gnd","pins":[[33,30]]},
-    {"id":"GND8","type":"gnd","pins":[[39,30]]},
-    {"id":"GND9","type":"gnd","pins":[[45,30]]}
+    {"id":"GND3","type":"gnd","pins":[[18,13]]},
+    {"id":"GND4","type":"gnd","pins":[[27,30]]},
+    {"id":"GND5","type":"gnd","pins":[[33,30]]},
+    {"id":"GND6","type":"gnd","pins":[[39,30]]},
+    {"id":"GND7","type":"gnd","pins":[[45,30]]}
   ],
   "wires": [
     [8,25,8,26], [13,23,14,23], [13,31,14,31], [14,11,15,11], [13,27,14,27], [20,27,21,27],
-    [13,33,14,33], [13,33,13,44], [13,44,14,44], [20,29,21,29], [21,29,21,32], [21,32,29,32],
-    [29,21,29,32], [16,21,29,21], [16,13,16,21], [19,11,25,11], [25,11,25,13], [25,13,30,13],
-    [30,13,30,30], [27,30,30,30], [29,9,29,11], [29,9,33,9], [33,9,45,9], [33,9,33,26],
-    [33,26,39,26], [13,25,14,25], [13,24,13,25], [8,24,13,24], [8,7,8,24], [8,7,47,7],
-    [47,7,47,13], [47,13,47,26], [45,26,47,26], [45,13,47,13], [13,29,14,29], [8,43,8,44]
+    [13,29,14,29], [13,33,14,33], [20,29,21,29], [21,29,21,33], [21,33,29,33], [29,21,29,33],
+    [16,21,29,21], [16,13,16,21], [19,11,25,11], [25,11,25,26], [25,26,27,26], [29,9,29,11],
+    [29,9,33,9], [33,9,45,9], [33,9,33,26], [33,26,39,26], [13,25,14,25], [13,24,13,25],
+    [6,24,13,24], [6,24,6,39], [6,39,41,39], [41,26,41,39], [41,26,45,26], [45,13,45,26]
   ],
   "labels": [
     {"name":"VCC","at":[8,25]},
@@ -42,7 +37,7 @@
     {"name":"COMP","at":[13,27]},
     {"name":"CSN","at":[21,27]},
     {"name":"SS","at":[13,29]},
-    {"name":"SS","at":[8,43]},
+    {"name":"RT","at":[13,33]},
     {"name":"OUT","at":[29,11]},
     {"name":"SW","at":[19,11]},
     {"name":"GATE","at":[20,29]}

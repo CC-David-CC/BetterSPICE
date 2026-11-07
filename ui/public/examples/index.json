@@ -812,7 +812,7 @@
     "family": "power",
     "slug": "buck-hysteretic-control",
     "name": "Hysteretic (bang-bang) buck converter, 12 V to 5 V",
-    "description": "The controller has no oscillator: it turns the switch on when FB falls below its reference by half the hysteresis band and off when it rises above. The switching frequency is therefore set by L, C, ESR and the band (about 26 kHz here), and the response to a load step is immediate.",
+    "description": "The controller has no oscillator: it turns the switch on when FB falls below its reference by half the hysteresis band and off when it rises above. The switching frequency is therefore set by L, C, ESR and the band (about 26 kHz here), and the response to a load step is immediate. The controller soft-starts itself (ss_time, 1 ms); its SS and RT pins are not used.",
     "file": "switching-converters/buck-hysteretic-control.bsc"
   },
   {
@@ -820,7 +820,7 @@
     "family": "power",
     "slug": "buck-constant-on-time",
     "name": "Constant on-time (COT) buck converter, 12 V to 5 V",
-    "description": "Every time FB drops below the 0.8 V reference the controller fires one on-pulse of fixed length (3.5 µs ≈ Vout/Vin/fsw); the off time stretches or shrinks with the load, so the frequency falls at light load. A COT loop needs no compensation and responds within one cycle.",
+    "description": "Every time FB drops below the 0.8 V reference the controller fires one on-pulse of fixed length (3.5 µs ≈ Vout/Vin/fsw); the off time stretches or shrinks with the load, so the frequency falls at light load. A COT loop needs no compensation and responds within one cycle. The controller soft-starts itself (ss_time, 1 ms); its SS and RT pins are not used.",
     "file": "switching-converters/buck-constant-on-time.bsc"
   },
   {
