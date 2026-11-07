@@ -26,6 +26,7 @@ import { Palette } from './Palette';
 import { CanvasSlot } from './CanvasSlot';
 import { DocTabs } from './DocTabs';
 import { HelpDialogs } from './HelpDialogs';
+import { UpdateDialog } from './Updates';
 import { Modal } from './Modal';
 import { acceptsFiles, openDroppedFiles } from './dropFiles';
 import { Library } from '@/panels/library/Library';
@@ -141,6 +142,7 @@ export function App() {
       {dialog.value === 'import' && <Modal><ImportReport /></Modal>}
       {dialog.value === 'export' && <Modal><ExportImage /></Modal>}
       {(dialog.value === 'about' || dialog.value === 'shortcuts') && <Modal key={dialog.value}><HelpDialogs /></Modal>}
+      {dialog.value === 'update' && <Modal key="update"><UpdateDialog /></Modal>}
       {toasts.value.length > 0 && (
         <div class="toasts" role="status" aria-live="polite">
           {toasts.value.map((t, i, a) => (

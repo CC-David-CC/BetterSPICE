@@ -33,6 +33,7 @@ mod import; // AG8: import_file
 mod models;
 mod packed;
 mod report;
+mod update;
 mod watcher;
 #[cfg(test)]
 mod tests;
@@ -95,6 +96,12 @@ pub fn run() {
     if std::env::args().nth(1).as_deref() == Some("--ngspice-worker") {
         std::process::exit(bs_ngspice::worker_main());
     }
+    // the patch step under pkexec: no window, no Tauri (update.rs)
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("--apply-patch") {
+        std::process::exit(update::apply_patch_cli(&args));
+    }
+    update::at_start();
     #[cfg(target_os = "linux")]
     linux_webkit_env();
     desktop::log_panics();
@@ -104,6 +111,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(watcher::WatchState::default())
         .manage(desktop::DesktopState::default())
+        .manage(update::UpdateState::default())
         .setup(|app| {
             // Everything here runs on the main thread before the event loop starts, i.e. before the window can paint.
             // Timed into betterspice.log so a slow start can be told apart from a slow page.
@@ -129,6 +137,8 @@ pub fn run() {
             if let Err(e) = std::thread::Builder::new().name("bs-control-api".into()).spawn(move || agent_api::start(h)) {
                 log!("BetterSPICE control API disabled: cannot start its thread: {e}");
             }
+            let h = app.handle().clone();
+            let _ = std::thread::Builder::new().name("bs-update-recover".into()).spawn(move || update::recover_at_start(&h));
             log!("BetterSPICE startup: window built {t_window:?}, shown {t_shown:?}, setup done {:?} (main thread)", t0.elapsed());
             Ok(())
         })
@@ -166,6 +176,14 @@ pub fn run() {
             desktop::set_dirty,
             desktop::close_now,
             desktop::app_info,
+            update::update_status,
+            update::update_check,
+            update::update_install,
+            update::update_cancel,
+            update::update_restart,
+            update::patch_pick,
+            update::patch_info,
+            update::patch_apply,
             watcher::watch_file,
             watcher::unwatch_file,
             agent_api::agent_reply,

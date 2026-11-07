@@ -23,7 +23,7 @@ export function pspiceSteps(): string {
 /** Most recently opened / saved circuits (desktop), newest first. */
 export const recentFiles = signal<RecentFile[]>([]);
 /** Versions for the About dialog. */
-export const appInfo = signal<AppInfo>({ app: 'BetterSPICE', version: '0.2.0', engine: 'bs-engine (WebAssembly)', ngspice: 'not available in the browser (desktop app only)', mode: 'browser' });
+export const appInfo = signal<AppInfo>({ app: 'BetterSPICE', version: '0.2.1', engine: 'bs-engine (WebAssembly)', ngspice: 'not available in the browser (desktop app only)', mode: 'browser' });
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import('@tauri-apps/api/core');
@@ -135,6 +135,7 @@ export async function startDesktopShell() {
     });
   });
   await listen('app://save-and-close', () => { saveAllAndClose().catch(e => toast(`Saving before close failed: ${e}`)); });
+  (await import('../shell/Updates')).startUpdates().catch(e => console.warn('updates', e));
 }
 
 startDesktopShell().catch(e => console.error('desktop shell glue failed to start', e));

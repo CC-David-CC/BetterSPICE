@@ -258,7 +258,10 @@ export function WaveView(props: WaveViewProps) {
         const count = i1 - k0;
         // (a margin both ways: a read's size changes by a few points per frame, and a trace near the limit swapped between
         // line and bars all the time)
-        barsOn.current = count > plotW * (barsOn.current ? 1.8 : 2.2);
+        // A scrolling scope goes to bars as soon as there is about a point per pixel: a line zig-zagging through thousands of
+        // points looks the same and rasterises many times slower (a buck's traces on a 2560 px window: 12 frames a second).
+        const limit = props.scrolling && !xLog ? 1.2 : 2.2;
+        barsOn.current = count > plotW * (barsOn.current ? limit - 0.4 : limit);
         if (!barsOn.current) {
           for (let k = k0; k < i1; k++) { const px = toPx(Number(x[k])), py = toPy(s.values[k]); k === k0 ? g.moveTo(px, py) : g.lineTo(px, py); }
           g.stroke();

@@ -1,0 +1,25 @@
+[package]
+name = "bs-update"
+version.workspace = true
+edition.workspace = true
+description = "Patches and update checks: one signed file of the changed files, applied with rollback; the releases on the private Git server"
+
+[features]
+# the update check and download (the app); bs-patch itself never goes online
+net = ["dep:ureq"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+zip = { version = "2", default-features = false, features = ["deflate"] }
+sha2 = "0.10"
+ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast"] }
+getrandom = "0.2"
+ureq = { version = "3", optional = true, default-features = false, features = ["rustls", "platform-verifier", "gzip"] }
+
+[build-dependencies]
+static_vcruntime = "3.0"
+
+[[bin]]
+name = "bs-patch"
+path = "src/bin/bs-patch.rs"

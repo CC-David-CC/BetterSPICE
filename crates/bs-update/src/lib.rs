@@ -1,0 +1,13 @@
+//! Patches and update checks for BetterSPICE (owner 2026-11-07: "the way we did it" with the other apps, plus a plain patch).
+//!
+//! A patch is a zip of only the files that changed, with a signed `patch.json`. `bs-patch` is the same zip appended to a
+//! small program: run it and it finds the installed copy and patches it; the app opens the same file without running it.
+//! `patch` applies one with rollback; `net` (feature) asks the private releases repo for a newer version.
+pub mod patch;
+pub mod sign;
+pub mod version;
+#[cfg(feature = "net")]
+pub mod net;
+
+/// `app` in a patch and in a release's app.json, and the tag prefix `betterspice-v`.
+pub const APP: &str = "betterspice";

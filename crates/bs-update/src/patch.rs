@@ -1,0 +1,803 @@
+//! A patch: the files that changed between two installs, a signed list of them, and a safe way to put them in place.
+//!
+//! The file is a zip (possibly appended to the bs-patch program, a zip reader doesn't mind):
+//!   patch.json   Manifest: version, platform, the lowest version it applies to, every file with size and SHA-256
+//!   patch.sig    Ed25519 signature of patch.json's exact bytes
+//!   files/...    the new files
+//!
+//! Patches are cumulative: they carry every file that differs from `min_from`, and files that already match are left
+//! alone, so a newer patch also works on any version in between, and running one twice changes nothing.
+//!
+//! apply: check the signature and the version; unpack and check every file beside the install (nothing has changed so far,
+//! a bad file stops here); note what is about to happen in a journal; move each old file aside and the new one in (Windows
+//! lets a running exe be renamed); check the result. Any failure puts everything back. If the PC dies half way, the next
+//! `recover` (every start of the app, and every run of bs-patch) sees the unfinished journal and puts everything back.
+//! Never touched: the model library, the installers' own files.
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::{self, Read, Seek, Write};
+use std::path::{Path, PathBuf};
+
+use crate::{sign, version, APP};
+
+pub const FORMAT: u32 = 1;
+const MANIFEST: &str = "patch.json";
+const SIGNATURE: &str = "patch.sig";
+const FILES: &str = "files/";
+/// The patch's working folder, inside the install so that a rename never crosses a disk.
+pub const WORK_DIR: &str = ".bs-update";
+const JOURNAL: &str = "journal.json";
+const LAST: &str = "last.json";
+/// Never in a patch and never changed by one: the model library comes and goes on its own (3 GB), `uninstall.exe` is
+/// written by the setup itself, `prereq` holds other people's installers.
+const LEFT_ALONE: &[&str] = &["models", "prereq", "uninstall.exe", WORK_DIR];
+/// A file another program has open for a moment (an antivirus scan) gets this many tries, 300 ms apart.
+const RENAME_TRIES: u32 = 8;
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct FileEntry {
+    pub path: String,
+    pub size: u64,
+    pub sha256: String,
+    /// Unix permissions of a file that is new; a file that exists keeps its own
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<u32>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Manifest {
+    pub format: u32,
+    pub app: String,
+    pub version: String,
+    pub commit: String,
+    pub date: String,
+    pub notes: String,
+    /// windows-x64, linux-deb-x86_64, linux-arch-x86_64
+    pub platform: String,
+    /// the lowest installed version this patch applies to
+    pub min_from: String,
+    pub files: Vec<FileEntry>,
+    pub remove: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Meta {
+    pub version: String,
+    pub commit: String,
+    pub date: String,
+    pub notes: String,
+    pub platform: String,
+    pub min_from: String,
+}
+
+/// This PC's platform, as patches and packages name it. `pacman` / `dpkg` own the exe on Linux.
+pub fn platform_of(exe: &Path) -> String {
+    if cfg!(windows) {
+        return "windows-x64".into();
+    }
+    let owned_by = |tool: &str, arg: &str| {
+        std::process::Command::new(tool).arg(arg).arg(exe).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
+    };
+    let s = exe.to_string_lossy();
+    if s.starts_with("/nix/store/") {
+        "linux-nix-x86_64".into()
+    } else if owned_by("pacman", "-Qo") {
+        "linux-arch-x86_64".into()
+    } else if owned_by("dpkg", "-S") {
+        "linux-deb-x86_64".into()
+    } else {
+        "linux-x86_64".into()
+    }
+}
+
+/// A path Windows accepts at any length (examples can be deeper than 260 characters). Elsewhere, the absolute path.
+fn long_path(p: &Path) -> io::Result<PathBuf> {
+    let abs = std::path::absolute(p)?;
+    if !cfg!(windows) {
+        return Ok(abs);
+    }
+    let s = abs.to_string_lossy();
+    Ok(PathBuf::from(if s.starts_with(r"\\?\") {
+        s.into_owned()
+    } else if let Some(unc) = s.strip_prefix(r"\\") {
+        format!(r"\\?\UNC\{unc}")
+    } else {
+        format!(r"\\?\{s}")
+    }))
+}
+
+/// `rel` under `root`, or an error for anything that could climb out of it. Forward slashes in the patch.
+fn under(root: &Path, rel: &str) -> Result<PathBuf, String> {
+    let mut p = root.to_path_buf();
+    if rel.is_empty() {
+        return Err("an empty file name in the patch".into());
+    }
+    for part in rel.split('/') {
+        if part.is_empty() || part == "." || part == ".." || part.contains(['\\', ':', '\0']) {
+            return Err(format!("the patch names a file outside the install: {rel}"));
+        }
+        p.push(part);
+    }
+    let first = rel.split('/').next().unwrap_or("");
+    if LEFT_ALONE.iter().any(|x| x.eq_ignore_ascii_case(first)) {
+        return Err(format!("the patch names a file it may not change: {rel}"));
+    }
+    Ok(p)
+}
+
+fn sha256_reader(r: &mut impl Read) -> io::Result<String> {
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = r.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(sign::hex(&h.finalize()))
+}
+
+pub fn sha256_file(p: &Path) -> io::Result<String> {
+    sha256_reader(&mut fs::File::open(p)?)
+}
+
+fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, PathBuf>) -> io::Result<()> {
+    for e in fs::read_dir(dir)? {
+        let e = e?;
+        let p = e.path();
+        let rel = p.strip_prefix(root).unwrap_or(&p).components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
+        if dir == root && LEFT_ALONE.iter().any(|x| x.eq_ignore_ascii_case(&rel)) {
+            continue;
+        }
+        if e.file_type()?.is_dir() {
+            walk(root, &p, out)?;
+        } else {
+            out.insert(rel, p);
+        }
+    }
+    Ok(())
+}
+
+fn tree(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
+    let r = long_path(root).map_err(|e| format!("{}: {e}", root.display()))?;
+    let mut out = BTreeMap::new();
+    walk(&r, &r, &mut out).map_err(|e| format!("{}: {e}", root.display()))?;
+    Ok(out)
+}
+
+#[cfg(unix)]
+fn mode_of(p: &Path) -> Option<u32> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::metadata(p).ok().map(|m| m.permissions().mode() & 0o777)
+}
+#[cfg(not(unix))]
+fn mode_of(_p: &Path) -> Option<u32> {
+    None
+}
+
+/// Build the patch from two unpacked installs. `runner`: the bs-patch program, put in front of the zip to make a file
+/// that patches when it is run. Returns what went in.
+pub fn make(base: &Path, new: &Path, meta: &Meta, private_key: &str, runner: Option<&Path>, out: &Path) -> Result<Manifest, String> {
+    let (old, cur) = (tree(base)?, tree(new)?);
+    let mut files = vec![];
+    for (rel, p) in &cur {
+        let hash = sha256_file(p).map_err(|e| format!("{rel}: {e}"))?;
+        let same = match old.get(rel) {
+            Some(q) => sha256_file(q).map_err(|e| format!("{rel}: {e}"))? == hash,
+            None => false,
+        };
+        if !same {
+            let size = fs::metadata(p).map_err(|e| format!("{rel}: {e}"))?.len();
+            files.push(FileEntry { path: rel.clone(), size, sha256: hash, mode: mode_of(p) });
+        }
+    }
+    let remove: Vec<String> = old.keys().filter(|k| !cur.contains_key(*k)).cloned().collect();
+    let manifest = Manifest { format: FORMAT, app: APP.into(), version: meta.version.clone(), commit: meta.commit.clone(), date: meta.date.clone(), notes: meta.notes.clone(), platform: meta.platform.clone(), min_from: meta.min_from.clone(), files, remove };
+    let text = serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?;
+    let signature = sign::sign(&text, private_key)?;
+
+    let tmp = out.with_extension("zip.part");
+    {
+        let mut z = zip::ZipWriter::new(fs::File::create(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?);
+        let deflate = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).compression_level(Some(9)).large_file(true);
+        let err = |e: zip::result::ZipError| e.to_string();
+        z.start_file(MANIFEST, deflate).map_err(err)?;
+        z.write_all(&text).map_err(|e| e.to_string())?;
+        z.start_file(SIGNATURE, deflate).map_err(err)?;
+        z.write_all(signature.as_bytes()).map_err(|e| e.to_string())?;
+        for f in &manifest.files {
+            z.start_file(format!("{FILES}{}", f.path), deflate).map_err(err)?;
+            io::copy(&mut fs::File::open(&cur[&f.path]).map_err(|e| format!("{}: {e}", f.path))?, &mut z).map_err(|e| format!("{}: {e}", f.path))?;
+        }
+        z.finish().map_err(err)?;
+    }
+    let result = (|| -> io::Result<()> {
+        let mut o = fs::File::create(out)?;
+        if let Some(r) = runner {
+            io::copy(&mut fs::File::open(r)?, &mut o)?;
+        }
+        io::copy(&mut fs::File::open(&tmp)?, &mut o)?;
+        o.sync_all()
+    })();
+    let _ = fs::remove_file(&tmp);
+    result.map_err(|e| format!("{}: {e}", out.display()))?;
+    #[cfg(unix)]
+    if runner.is_some() {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(out, fs::Permissions::from_mode(0o755));
+    }
+    Ok(manifest)
+}
+
+fn open_zip(path: &Path) -> Result<zip::ZipArchive<fs::File>, String> {
+    let f = fs::File::open(long_path(path).unwrap_or_else(|_| path.to_path_buf())).map_err(|e| format!("{}: {e}", path.display()))?;
+    zip::ZipArchive::new(f).map_err(|_| format!("{} is not a BetterSPICE patch", path.display()))
+}
+
+fn read_member<R: Read + Seek>(z: &mut zip::ZipArchive<R>, name: &str) -> Result<Vec<u8>, String> {
+    let mut e = z.by_name(name).map_err(|_| format!("this is not a BetterSPICE patch (no {name})"))?;
+    let mut v = vec![];
+    e.read_to_end(&mut v).map_err(|e| format!("the patch can't be read: {e}"))?;
+    Ok(v)
+}
+
+/// The patch's list, its signature checked. Nothing else in the file is trusted until it matches this list.
+pub fn read(path: &Path, public_key: &str) -> Result<Manifest, String> {
+    let mut z = open_zip(path)?;
+    let text = read_member(&mut z, MANIFEST)?;
+    let signature = read_member(&mut z, SIGNATURE)?;
+    if !sign::verify(&text, &String::from_utf8_lossy(&signature), public_key) {
+        return Err("the patch's signature does not match: it was not made by the BetterSPICE release build, or it was changed. Nothing was installed".into());
+    }
+    let m: Manifest = serde_json::from_slice(&text).map_err(|e| format!("the patch's list can't be read: {e}"))?;
+    if m.format != FORMAT {
+        return Err(format!("this patch is in a newer format ({}): install it with a setup instead", m.format));
+    }
+    if m.app != APP {
+        return Err(format!("this patch is for another program ({})", m.app));
+    }
+    Ok(m)
+}
+
+/// The folder an install keeps its working files in: on Linux the install is `/usr`, and the app's own folder is the
+/// `lib/BetterSPICE` in it (its disk is what matters, and `/usr` itself should stay clean).
+pub fn work_dir(root: &Path) -> PathBuf {
+    for sub in ["lib/BetterSPICE", "lib/betterspice", "lib/better-spice"] {
+        let d = root.join(sub);
+        if d.is_dir() {
+            return d.join(WORK_DIR);
+        }
+    }
+    root.join(WORK_DIR)
+}
+
+/// The install's root for this exe: `<root>/betterspice.exe`, or `<root>/bin/betterspice` on Linux.
+pub fn root_of(exe: &Path) -> PathBuf {
+    let dir = exe.parent().unwrap_or(Path::new(".")).to_path_buf();
+    if cfg!(unix) && dir.file_name().is_some_and(|n| n == "bin") {
+        if let Some(up) = dir.parent() {
+            return up.to_path_buf();
+        }
+    }
+    dir
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+struct Op {
+    path: String,
+    /// where the old file goes, under old/
+    old: String,
+    had_old: bool,
+    /// true: the patch puts a new file here; false: the patch removes it
+    replace: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+struct Journal {
+    state: String,
+    version: String,
+    from: String,
+    ops: Vec<Op>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+pub struct Applied {
+    pub version: String,
+    pub from: String,
+    /// files replaced or added
+    pub changed: usize,
+    pub removed: usize,
+    /// already as the patch has them
+    pub unchanged: usize,
+}
+
+/// What the last patch left to say, once (the app tells the user after the restart).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+pub struct Recovered {
+    /// a patch was cut off half way and everything was put back
+    pub rolled_back: Option<String>,
+    /// a patch finished since the last start
+    pub finished: Option<Applied>,
+}
+
+fn write_journal(work: &Path, j: &Journal) -> Result<(), String> {
+    let tmp = work.join("journal.tmp");
+    let write = || -> io::Result<()> {
+        let mut f = fs::File::create(&tmp)?;
+        f.write_all(&serde_json::to_vec_pretty(j).map_err(io::Error::other)?)?;
+        f.sync_all()?;
+        fs::rename(&tmp, work.join(JOURNAL))
+    };
+    write().map_err(|e| format!("the patch's journal can't be written in {}: {e}", work.display()))
+}
+
+fn rename_retry(a: &Path, b: &Path) -> io::Result<()> {
+    let mut tries = 0;
+    loop {
+        match fs::rename(a, b) {
+            Ok(()) => return Ok(()),
+            Err(e) if tries + 1 >= RENAME_TRIES || e.kind() == io::ErrorKind::NotFound => return Err(e),
+            Err(_) => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(300));
+            }
+        }
+    }
+}
+
+/// Undo a journal's steps, newest first. Safe at any point: a step that never ran finds its old file still in place.
+fn roll_back(root: &Path, work: &Path, ops: &[Op]) -> Vec<String> {
+    let mut problems = vec![];
+    for op in ops.iter().rev() {
+        let Ok(p) = under(root, &op.path) else { continue };
+        let old = work.join("old").join(&op.old);
+        if op.had_old {
+            if old.exists() {
+                if p.exists() {
+                    if let Err(e) = fs::remove_file(&p) {
+                        problems.push(format!("{}: {e}", op.path));
+                        continue;
+                    }
+                }
+                if let Err(e) = rename_retry(&old, &p) {
+                    problems.push(format!("{}: {e}", op.path));
+                }
+            }
+        } else if op.replace && p.exists() {
+            if let Err(e) = fs::remove_file(&p) {
+                problems.push(format!("{}: {e}", op.path));
+            }
+        }
+    }
+    problems
+}
+
+/// Run at every start of the app and of bs-patch: finish off what the last patch left. An unfinished journal is rolled
+/// back; a finished one has its old files deleted (the running exe's could not be, until now).
+pub fn recover(root: &Path) -> Recovered {
+    let Ok(root) = long_path(root) else { return Recovered::default() };
+    let work = work_dir(&root);
+    let mut out = Recovered::default();
+    if !work.is_dir() {
+        return out;
+    }
+    if let Some(j) = fs::read(work.join(JOURNAL)).ok().and_then(|b| serde_json::from_slice::<Journal>(&b).ok()) {
+        if j.state != "done" {
+            let problems = roll_back(&root, &work, &j.ops);
+            if problems.is_empty() {
+                out.rolled_back = Some(j.version);
+            } else {
+                out.rolled_back = Some(format!("{} (some files could not be put back: {})", j.version, problems.join("; ")));
+            }
+        }
+    }
+    if let Some(a) = fs::read(work.join(LAST)).ok().and_then(|b| serde_json::from_slice::<Applied>(&b).ok()) {
+        out.finished = Some(a);
+        let _ = fs::remove_file(work.join(LAST));
+    }
+    clean_work(&work);
+    out
+}
+
+/// Delete the working folder, or as much of it as Windows lets go of (a running exe's old file stays until the next start).
+fn clean_work(work: &Path) {
+    let _ = fs::remove_dir_all(work.join("stage"));
+    let _ = fs::remove_file(work.join(JOURNAL));
+    let _ = fs::remove_dir_all(work.join("old"));
+    let _ = fs::remove_dir(work);
+}
+
+fn free_bytes(dir: &Path) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetDiskFreeSpaceExW(dir: *const u16, free: *mut u64, total: *mut u64, total_free: *mut u64) -> i32;
+        }
+        let wide: Vec<u16> = dir.as_os_str().encode_wide().chain(Some(0)).collect();
+        let mut free = 0u64;
+        // SAFETY: a zero-terminated path and an out value that lives through the call; the other outs may be null
+        let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) };
+        (ok != 0).then_some(free)
+    }
+    #[cfg(not(windows))]
+    {
+        let out = std::process::Command::new("df").args(["-Pk"]).arg(dir).output().ok()?;
+        let line = String::from_utf8_lossy(&out.stdout).lines().nth(1)?.to_string();
+        line.split_whitespace().nth(3)?.parse::<u64>().ok().map(|k| k * 1024)
+    }
+}
+
+/// Apply `path` to the install at `root`, which is at version `installed`. `progress(done, total)` counts bytes unpacked.
+pub fn apply(path: &Path, root: &Path, installed: &str, public_key: &str, mut progress: impl FnMut(u64, u64)) -> Result<Applied, String> {
+    let m = read(path, public_key)?;
+    apply_checked(path, &m, root, installed, &mut progress)
+}
+
+/// Why this patch can't go on this install, in words; None when it can.
+pub fn refusal(m: &Manifest, platform: &str, installed: &str) -> Option<String> {
+    if m.platform != platform {
+        return Some(format!("this patch is for {}, and this copy is {platform}", m.platform));
+    }
+    if version::newer(installed, &m.version) {
+        return Some(format!("this copy is version {installed}, newer than the patch ({})", m.version));
+    }
+    if version::newer(&m.min_from, installed) {
+        return Some(format!("this patch needs version {} or newer, and this copy is {installed}: use the full setup", m.min_from));
+    }
+    None
+}
+
+fn apply_checked(path: &Path, m: &Manifest, root: &Path, installed: &str, progress: &mut impl FnMut(u64, u64)) -> Result<Applied, String> {
+    let root = long_path(root).map_err(|e| format!("{}: {e}", root.display()))?;
+    if !root.is_dir() {
+        return Err(format!("{} is not a folder", root.display()));
+    }
+    recover(&root);
+    let work = work_dir(&root);
+    let stage = work.join("stage");
+    let denied = |e: &io::Error, what: &Path| {
+        if e.kind() == io::ErrorKind::PermissionDenied {
+            format!("no permission to change {}: run this as administrator (Linux: with sudo)", what.display())
+        } else {
+            format!("{}: {e}", what.display())
+        }
+    };
+    fs::create_dir_all(&stage).map_err(|e| denied(&e, &work))?;
+    fs::create_dir_all(work.join("old")).map_err(|e| denied(&e, &work))?;
+    let fail_clean = |msg: String| {
+        clean_work(&work);
+        msg
+    };
+
+    // what really has to change; a file already as the patch has it stays put
+    let mut todo = vec![];
+    let mut unchanged = 0;
+    for f in &m.files {
+        let p = under(&root, &f.path).map_err(&fail_clean)?;
+        if p.is_file() && sha256_file(&p).map(|h| h == f.sha256).unwrap_or(false) {
+            unchanged += 1;
+        } else {
+            todo.push(f);
+        }
+    }
+    let total: u64 = todo.iter().map(|f| f.size).sum();
+    if let Some(free) = free_bytes(&root) {
+        // room for the new files beside the old ones
+        if free < total + 16 * 1024 * 1024 {
+            return Err(fail_clean(format!("not enough free disk space: {} MB needed in {}, {} MB free. Nothing was changed", total / 1_000_000 + 16, root.display(), free / 1_000_000)));
+        }
+    }
+
+    // unpack and check first: until every file has checked, the install is untouched
+    let mut z = open_zip(path).map_err(&fail_clean)?;
+    let mut done = 0u64;
+    progress(0, total);
+    for (i, f) in todo.iter().enumerate() {
+        let target = stage.join(i.to_string());
+        let result = (|| -> Result<(), String> {
+            let mut e = z.by_name(&format!("{FILES}{}", f.path)).map_err(|_| format!("the patch has no file {}", f.path))?;
+            let mut o = fs::File::create(&target).map_err(|e| denied(&e, &target))?;
+            let mut h = Sha256::new();
+            let mut buf = vec![0u8; 1 << 20];
+            loop {
+                let n = e.read(&mut buf).map_err(|e| format!("{}: the patch is damaged ({e})", f.path))?;
+                if n == 0 {
+                    break;
+                }
+                h.update(&buf[..n]);
+                o.write_all(&buf[..n]).map_err(|e| format!("{}: {e}", f.path))?;
+                done += n as u64;
+                progress(done, total);
+            }
+            o.sync_all().map_err(|e| format!("{}: {e}", f.path))?;
+            if sign::hex(&h.finalize()) != f.sha256 {
+                return Err(format!("{}: the patch is damaged (its contents don't match the signed list)", f.path));
+            }
+            Ok(())
+        })();
+        result.map_err(|e| fail_clean(format!("{e}. Nothing was changed")))?;
+    }
+
+    // the change itself, from here on undoable
+    let mut ops: Vec<Op> = vec![];
+    for (i, f) in todo.iter().enumerate() {
+        let p = under(&root, &f.path).map_err(&fail_clean)?;
+        ops.push(Op { path: f.path.clone(), old: i.to_string(), had_old: p.exists(), replace: true });
+    }
+    let mut removed = 0;
+    for (i, rel) in m.remove.iter().enumerate() {
+        let p = under(&root, rel).map_err(&fail_clean)?;
+        if p.exists() {
+            ops.push(Op { path: rel.clone(), old: format!("r{i}"), had_old: true, replace: false });
+            removed += 1;
+        }
+    }
+    let mut journal = Journal { state: "applying".into(), version: m.version.clone(), from: installed.into(), ops: ops.clone() };
+    write_journal(&work, &journal).map_err(&fail_clean)?;
+
+    let fail_at: Option<usize> = std::env::var("BS_PATCH_TEST_FAIL_AT").ok().and_then(|s| s.parse().ok());
+    let cut_at: Option<usize> = std::env::var("BS_PATCH_TEST_EXIT_AT").ok().and_then(|s| s.parse().ok());
+    let step = |n: usize, op: &Op| -> io::Result<()> {
+        if fail_at == Some(n) {
+            return Err(io::Error::other("test failure"));
+        }
+        if cut_at == Some(n) {
+            std::process::exit(99);
+        }
+        let p = under(&root, &op.path).map_err(io::Error::other)?;
+        if op.had_old {
+            rename_retry(&p, &work.join("old").join(&op.old))?;
+        }
+        if op.replace {
+            if let Some(dir) = p.parent() {
+                fs::create_dir_all(dir)?;
+            }
+            let f = &todo[op.old.parse::<usize>().map_err(io::Error::other)?];
+            let staged = stage.join(&op.old);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mode = if op.had_old { mode_of(&work.join("old").join(&op.old)) } else { f.mode };
+                if let Some(mode) = mode {
+                    fs::set_permissions(&staged, fs::Permissions::from_mode(mode))?;
+                }
+            }
+            let _ = f;
+            rename_retry(&staged, &p)?;
+        }
+        Ok(())
+    };
+    for (n, op) in ops.iter().enumerate() {
+        if let Err(e) = step(n, op) {
+            let problems = roll_back(&root, &work, &ops);
+            let tail = if problems.is_empty() { "Everything was put back".to_string() } else { format!("Some files could not be put back: {}", problems.join("; ")) };
+            if problems.is_empty() {
+                clean_work(&work);
+            }
+            let why = if e.kind() == io::ErrorKind::PermissionDenied { format!("{e}: is that file open in another program?") } else { e.to_string() };
+            return Err(format!("{} could not be replaced ({why}). {tail}", op.path));
+        }
+    }
+
+    // the result, read back from where it now is
+    for f in &todo {
+        let p = under(&root, &f.path).map_err(&fail_clean)?;
+        if sha256_file(&p).ok().as_deref() != Some(&f.sha256) {
+            let problems = roll_back(&root, &work, &ops);
+            let tail = if problems.is_empty() { "Everything was put back".to_string() } else { format!("Some files could not be put back: {}", problems.join("; ")) };
+            return Err(format!("{} did not read back as it was written. {tail}", f.path));
+        }
+    }
+    journal.state = "done".into();
+    write_journal(&work, &journal)?;
+    let applied = Applied { version: m.version.clone(), from: installed.into(), changed: todo.len(), removed, unchanged };
+    let _ = fs::write(work.join(LAST), serde_json::to_vec_pretty(&applied).unwrap_or_default());
+    let _ = fs::remove_dir_all(&stage);
+    let _ = fs::remove_file(work.join(JOURNAL));
+    let _ = fs::remove_dir_all(work.join("old")); // (a running exe's old file stays until the next start's recover)
+    Ok(applied)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Tmp(PathBuf);
+    impl Tmp {
+        fn new(tag: &str) -> Tmp {
+            let mut seed = [0u8; 8];
+            getrandom::getrandom(&mut seed).unwrap();
+            let d = std::env::temp_dir().join(format!("bs-update-{tag}-{}", sign::hex(&seed)));
+            fs::create_dir_all(&d).unwrap();
+            Tmp(d)
+        }
+    }
+    impl Drop for Tmp {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+    fn put(root: &Path, rel: &str, text: &str) {
+        let p = root.join(rel);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, text).unwrap();
+    }
+    fn get(root: &Path, rel: &str) -> String {
+        fs::read_to_string(root.join(rel)).unwrap()
+    }
+    fn meta() -> Meta {
+        Meta { version: "0.2.1".into(), commit: "abc".into(), date: "2026-11-07".into(), notes: "n".into(), platform: "windows-x64".into(), min_from: "0.2.0".into() }
+    }
+
+    struct Fixture {
+        _t: Tmp,
+        install: PathBuf,
+        patch: PathBuf,
+        public: String,
+    }
+    /// old install, a patch made from it to the new one, and a copy of the old install to patch
+    fn fixture(runner: Option<&[u8]>) -> Fixture {
+        let t = Tmp::new("fix");
+        let (base, new, install) = (t.0.join("base"), t.0.join("new"), t.0.join("install"));
+        for (root, app, gone, extra) in [(&base, "old exe", true, false), (&new, "new exe", false, true)] {
+            put(root, "betterspice.exe", app);
+            put(root, "examples/same.bsc", "same");
+            put(root, "examples/Схема/имя с пробелом.bsc", if extra { "new unicode" } else { "old unicode" });
+            if gone {
+                put(root, "examples/gone.bsc", "bye");
+            }
+            if extra {
+                put(root, "examples/deep/added.bsc", "added");
+            }
+        }
+        for (rel, text) in [("betterspice.exe", "old exe"), ("examples/same.bsc", "same"), ("examples/Схема/имя с пробелом.bsc", "old unicode"), ("examples/gone.bsc", "bye"), ("models/keep.lib", "library"), ("uninstall.exe", "un"), ("my-notes.txt", "mine")] {
+            put(&install, rel, text);
+        }
+        let (private, public) = sign::generate().unwrap();
+        let patch = t.0.join("p.bspatch");
+        let runner_file = runner.map(|r| {
+            let f = t.0.join("runner.bin");
+            fs::write(&f, r).unwrap();
+            f
+        });
+        let m = make(&base, &new, &meta(), &private, runner_file.as_deref(), &patch).unwrap();
+        assert_eq!(m.files.len(), 3, "only what changed: {:?}", m.files);
+        assert_eq!(m.remove, vec!["examples/gone.bsc".to_string()]);
+        Fixture { _t: t, install, patch, public }
+    }
+    fn assert_patched(d: &Path) {
+        assert_eq!(get(d, "betterspice.exe"), "new exe");
+        assert_eq!(get(d, "examples/Схема/имя с пробелом.bsc"), "new unicode");
+        assert_eq!(get(d, "examples/deep/added.bsc"), "added");
+        assert_eq!(get(d, "examples/same.bsc"), "same");
+        assert!(!d.join("examples/gone.bsc").exists());
+        assert_eq!(get(d, "models/keep.lib"), "library");
+        assert_eq!(get(d, "uninstall.exe"), "un");
+        assert_eq!(get(d, "my-notes.txt"), "mine", "a file the patch doesn't know stays");
+    }
+    fn assert_original(d: &Path) {
+        assert_eq!(get(d, "betterspice.exe"), "old exe");
+        assert_eq!(get(d, "examples/Схема/имя с пробелом.bsc"), "old unicode");
+        assert_eq!(get(d, "examples/gone.bsc"), "bye");
+        assert!(!d.join("examples/deep/added.bsc").exists());
+        assert!(!d.join(WORK_DIR).exists(), "no working folder left");
+    }
+
+    #[test]
+    fn patches_and_a_second_run_changes_nothing() {
+        let f = fixture(None);
+        let a = apply(&f.patch, &f.install, "0.2.0", &f.public, |_, _| {}).unwrap();
+        assert_eq!((a.changed, a.removed, a.unchanged), (3, 1, 0));
+        assert_patched(&f.install);
+        assert_eq!(recover(&f.install).finished.unwrap().version, "0.2.1");
+        assert!(!f.install.join(WORK_DIR).exists());
+        let b = apply(&f.patch, &f.install, "0.2.1", &f.public, |_, _| {}).unwrap();
+        assert_eq!((b.changed, b.removed, b.unchanged), (0, 0, 3));
+        assert_patched(&f.install);
+    }
+
+    #[test]
+    fn works_with_the_program_in_front() {
+        let f = fixture(Some(&vec![0x4d; 300_000]));
+        apply(&f.patch, &f.install, "0.2.0", &f.public, |_, _| {}).unwrap();
+        assert_patched(&f.install);
+    }
+
+    #[test]
+    fn a_foreign_signature_is_refused() {
+        let f = fixture(None);
+        let (_, other) = sign::generate().unwrap();
+        let e = apply(&f.patch, &f.install, "0.2.0", &other, |_, _| {}).unwrap_err();
+        assert!(e.contains("signature"), "{e}");
+        assert_original(&f.install);
+    }
+
+    #[test]
+    fn a_damaged_file_stops_before_anything_changes() {
+        let f = fixture(None);
+        // one byte flipped in the middle of the compressed files: either the zip's checksum or ours must catch it
+        let mut b = fs::read(&f.patch).unwrap();
+        let name = format!("{FILES}betterspice.exe");
+        let at = zip::ZipArchive::new(fs::File::open(&f.patch).unwrap()).unwrap().by_name(&name).unwrap().data_start() as usize;
+        b[at] ^= 0xff;
+        fs::write(&f.patch, &b).unwrap();
+        assert!(apply(&f.patch, &f.install, "0.2.0", &f.public, |_, _| {}).is_err());
+        assert_original(&f.install);
+    }
+
+    #[test]
+    fn a_climbing_name_is_refused() {
+        let root = Path::new("root");
+        for bad in ["../x", "a/../../x", "/etc/x", "a//b", r"a\b", "c:/x", "models/x.lib", "uninstall.exe", ".bs-update/x", "MODELS/x"] {
+            assert!(under(root, bad).is_err(), "{bad}");
+        }
+        assert!(under(root, "examples/a b/c.bsc").is_ok());
+    }
+
+    #[test]
+    fn refusals_say_why() {
+        let f = fixture(None);
+        let m = read(&f.patch, &f.public).unwrap();
+        assert!(refusal(&m, "windows-x64", "0.2.0").is_none());
+        assert!(refusal(&m, "windows-x64", "0.2.1").is_none());
+        assert!(refusal(&m, "windows-x64", "0.2.2").unwrap().contains("newer"));
+        assert!(refusal(&m, "windows-x64", "0.1.0").unwrap().contains("full setup"));
+        assert!(refusal(&m, "linux-deb-x86_64", "0.2.0").unwrap().contains("for windows"));
+    }
+
+    #[test]
+    fn a_cut_off_patch_is_rolled_back_at_the_next_start() {
+        // the journal as it stands half way through: first file moved and replaced, the removal not reached
+        let f = fixture(None);
+        let root = long_path(&f.install).unwrap();
+        let work = root.join(WORK_DIR);
+        fs::create_dir_all(work.join("old")).unwrap();
+        fs::rename(root.join("betterspice.exe"), work.join("old/0")).unwrap();
+        fs::write(root.join("betterspice.exe"), "new exe").unwrap();
+        let ops = vec![
+            Op { path: "betterspice.exe".into(), old: "0".into(), had_old: true, replace: true },
+            Op { path: "examples/deep/added.bsc".into(), old: "1".into(), had_old: false, replace: true },
+            Op { path: "examples/gone.bsc".into(), old: "r0".into(), had_old: true, replace: false },
+        ];
+        write_journal(&work, &Journal { state: "applying".into(), version: "0.2.1".into(), from: "0.2.0".into(), ops }).unwrap();
+        let r = recover(&f.install);
+        assert_eq!(r.rolled_back.as_deref(), Some("0.2.1"));
+        assert_original(&f.install);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_locked_file_puts_everything_back() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let f = fixture(None);
+        // no sharing at all, the way a viewer can hold a file: it can't be renamed
+        let lock = fs::OpenOptions::new().read(true).share_mode(0).open(f.install.join("examples/gone.bsc")).unwrap();
+        let e = apply(&f.patch, &f.install, "0.2.0", &f.public, |_, _| {}).unwrap_err();
+        drop(lock);
+        assert!(e.contains("put back"), "{e}");
+        assert_original(&f.install);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn deeper_than_260_characters() {
+        let t = Tmp::new("deep");
+        let (base, new, install) = (t.0.join("b"), t.0.join("n"), t.0.join("i"));
+        fs::create_dir_all(&base).unwrap();
+        fs::create_dir_all(&install).unwrap();
+        let rel = format!("examples/{}/x.bsc", std::iter::repeat("d".repeat(60)).take(6).collect::<Vec<_>>().join("/"));
+        let long = long_path(&new).unwrap().join(rel.replace('/', "\\"));
+        fs::create_dir_all(long.parent().unwrap()).unwrap();
+        fs::write(&long, "deep").unwrap();
+        let (private, public) = sign::generate().unwrap();
+        let patch = t.0.join("p.bspatch");
+        make(&base, &new, &meta(), &private, None, &patch).unwrap();
+        apply(&patch, &install, "0.2.0", &public, |_, _| {}).unwrap();
+        assert_eq!(fs::read_to_string(long_path(&install).unwrap().join(rel.replace('/', "\\"))).unwrap(), "deep");
+    }
+}

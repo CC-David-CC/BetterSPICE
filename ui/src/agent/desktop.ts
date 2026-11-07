@@ -17,6 +17,9 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   return invoke<T>(cmd, args);
 }
 
+/** A desktop command by name, for code that has its own types (the updates dialog). */
+export const tauriInvoke = call;
+
 /** Folder the native file dialogs start in: the open file's, else the last one a dialog returned (remembered). */
 const LAST_DIR = 'bs.lastDir';
 const folderOf = (p: string) => p.replace(/[\\/][^\\/]*$/, '');

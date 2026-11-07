@@ -1,7 +1,8 @@
 // Shared harness for the QA scripts in tools/qa: launches headless Chrome (puppeteer-core) against a running UI.
 // Start the UI first: `cd ui && npx vite build && npx vite preview --port 4390` (or pass --url).
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, statSync, createReadStream } from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,8 +28,8 @@ export async function launch({ width = 1600, height = 1000 } = {}) {
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/favicon|WebSocket|ERR_CONNECTION_REFUSED|47800/.test(m.text())) errors.push('console: ' + m.text()); });
   page.on('dialog', d => { errors.push('native dialog: ' + d.message()); d.dismiss().catch(() => {}); });
-  const boot = async (q = '') => {
-    await page.goto(URL0 + '?e2e=1' + q, { waitUntil: 'load', timeout: 60000 });
+  const boot = async (q = '', url = URL0) => {
+    await page.goto(url + '?e2e=1' + q, { waitUntil: 'load', timeout: 60000 });
     await page.waitForFunction(() => !!window.__bs && !!window.__bsState && !!window.__bsEditor, { timeout: 30000 });
     await sleep(600);
   };
@@ -36,6 +37,20 @@ export async function launch({ width = 1600, height = 1000 } = {}) {
   const shot = async name => { const p = path.join(OUT, name + '.png'); await page.screenshot({ path: p }); return p; };
   const takeErrors = () => errors.splice(0, errors.length);
   return { browser, page, boot, ev, shot, errors, takeErrors };
+}
+
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.png': 'image/png' };
+/** A built UI folder served from this script: { url, close }. */
+export function serveDir(dir) {
+  return new Promise(done => {
+    const s = http.createServer((q, r) => {
+      const f = path.join(dir, decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/, 'index.html'));
+      if (!path.resolve(f).startsWith(path.resolve(dir)) || !existsSync(f) || statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
+      r.writeHead(200, { 'Content-Type': MIME[path.extname(f)] ?? 'application/octet-stream' });
+      createReadStream(f).pipe(r);
+    });
+    s.listen(0, '127.0.0.1', () => done({ url: `http://127.0.0.1:${s.address().port}/`, close: () => s.close() }));
+  });
 }
 
 export function writeJson(name, data) {

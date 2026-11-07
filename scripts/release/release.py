@@ -1,0 +1,193 @@
+#!/usr/bin/env python
+"""Release side of the app's updates (crates/bs-update), from the build PC only, like the other apps' publish.
+
+  stage [--out DIR]       update.json with the read-only token, for the builds to carry beside the app. The token comes from
+                          ~/.betterspice/update_token.txt (read-only, the releases repo only). No token: the file says so
+                          and the app can't check by itself (a patch file still installs).
+  publish --version V --commit C --dir DIR [--notes-file F] [--prerelease] [--dry-run]
+                          one release, tag betterspice-v<V>: every package found in DIR, app.json and its signature, checked by
+                          name against the rules below. A draft until everything has arrived.
+  delete --tag T          a release and its tag (update test builds)
+  list                    the releases on the server
+
+Writing uses the login Git Credential Manager keeps for github.com (the same as git push), or GITHUB_TOKEN; never printed.
+The signing key is ~/.betterspice/release_signing.key: keep a copy; a new key means older copies refuse new patches.
+"""
+import argparse, datetime, hashlib, json, os, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
+
+REPO = 'arwidcool/BetterSPICE-Releases'
+API = 'https://api.github.com'
+UPLOADS = 'https://uploads.github.com'
+HOME = os.path.join(os.path.expanduser('~'), '.betterspice')
+KEY = os.path.join(HOME, 'release_signing.key')
+TOKEN = os.path.join(HOME, 'update_token.txt')
+TAG = 'betterspice-v'
+
+# name -> (platform, kind). Anything else in the folder is not published.
+RULES = [
+    (r'-Windows-Patch\.exe$', 'windows-x64', 'patch'),
+    (r'-Windows-Setup\.exe$', 'windows-x64', 'setup'),
+    (r'-Linux-deb-Patch$', 'linux-deb-x86_64', 'patch'),
+    (r'-Arch-Patch$', 'linux-arch-x86_64', 'patch'),
+    (r'-Linux-Full-x86_64\.AppImage$', 'linux-appimage-full-x86_64', 'appimage'),
+    (r'-Linux-x86_64\.AppImage$', 'linux-appimage-x86_64', 'appimage'),
+]
+
+
+def write_token():
+    if os.environ.get('GITHUB_TOKEN'):
+        return os.environ['GITHUB_TOKEN']
+    r = subprocess.run(['git', 'credential', 'fill'], input='protocol=https\nhost=github.com\n\n', capture_output=True, text=True, timeout=30, env={**os.environ, 'GIT_TERMINAL_PROMPT': '0'})
+    for ln in r.stdout.splitlines():
+        if ln.startswith('password='):
+            return ln[9:]
+    sys.exit('no GitHub login with write access on this PC (set GITHUB_TOKEN or sign in once with git)')
+
+
+def call(method, url, tok, data=None, ctype='application/json', timeout=120, size=None):
+    h = {'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'BetterSPICE-release', 'Authorization': f'Bearer {tok}', 'Content-Type': ctype}
+    if size is not None:
+        h['Content-Length'] = str(size)
+    req = urllib.request.Request(url, data=data, method=method, headers=h)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            body = r.read()
+            return json.loads(body) if body else {}
+    except urllib.error.HTTPError as e:
+        sys.exit(f'{method} {url.split("?")[0]}: HTTP {e.code} {e.read()[:300]!r}')
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for c in iter(lambda: f.read(1 << 20), b''):
+            h.update(c)
+    return h.hexdigest()
+
+
+def classify(name):
+    for pat, plat, kind in RULES:
+        if re.search(pat, name):
+            return plat, kind
+    return None
+
+
+def manifest(version, commit, folder, notes, min_from, date=''):
+    pk = []
+    for f in sorted(os.listdir(folder)):
+        p = os.path.join(folder, f)
+        c = classify(f) if os.path.isfile(p) else None
+        if c is None:
+            continue
+        if version not in f:
+            sys.exit(f'{f}: the name does not carry the version {version}')
+        e = {'asset': f, 'platform': c[0], 'kind': c[1], 'size': os.path.getsize(p), 'sha256': sha256(p)}
+        if c[1] == 'patch':
+            e['min_from'] = min_from
+        pk.append(e)
+    if not pk:
+        sys.exit(f'no packages in {folder}')
+    return {'format': 1, 'app': 'betterspice', 'name': 'BetterSPICE', 'version': version, 'commit': commit, 'date': date or datetime.date.today().isoformat(), 'notes': notes, 'packages': pk}
+
+
+def sign(bs_patch, path):
+    r = subprocess.run([bs_patch, 'sign', '--key', KEY, path], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        sys.exit(f'signing failed: {r.stderr.strip()}')
+    return r.stdout.strip()
+
+
+def cmd_stage(a):
+    tok = ''
+    if os.path.exists(TOKEN):
+        tok = open(TOKEN, encoding='utf-8').read().strip()
+    os.makedirs(a.out, exist_ok=True)
+    p = os.path.join(a.out, 'update.json')
+    with open(p, 'w', encoding='utf-8') as f:
+        json.dump({'repo': REPO, 'token': tok}, f, indent=2)
+    print(f'{p}: ' + (f'read-only token, {len(tok)} characters' if tok else 'NO TOKEN: this build can not check for updates by itself'))
+
+
+def cmd_publish(a):
+    notes = open(a.notes_file, encoding='utf-8').read().strip() if a.notes_file else a.notes
+    m = manifest(a.version, a.commit[:8], a.dir, notes, a.min_from)
+    for p in m['packages']:
+        print(f"  {p['asset']:52s} {p['size'] / 1e6:7.1f} MB  {p['platform']:28s} {p['kind']:9s} {p['sha256'][:16]}")
+    if a.dry_run:
+        print(json.dumps(m, indent=2))
+        return 0
+    tok = write_token()
+    tag = TAG + a.version
+    work = os.path.join(a.dir, '.publish')
+    os.makedirs(work, exist_ok=True)
+    mpath = os.path.join(work, 'app.json')
+    with open(mpath, 'wb') as f:
+        f.write(json.dumps(m, indent=2).encode())
+    sig = sign(a.bs_patch, mpath)
+    body = f"BetterSPICE {a.version}, built from {a.commit[:8]}.\n\n{notes}\n\nInstalled copies find this release through the app's update check."
+    rel = call('POST', f'{API}/repos/{REPO}/releases', tok, json.dumps({'tag_name': tag, 'name': f'BetterSPICE {a.version}', 'body': body, 'draft': True, 'prerelease': a.prerelease}).encode())
+    up = f"{UPLOADS}/repos/{REPO}/releases/{rel['id']}/assets?name="
+    sums = []
+    for p in m['packages']:
+        path = os.path.join(a.dir, p['asset'])
+        print(f"uploading {p['asset']} ...", flush=True)
+        with open(path, 'rb') as fh:
+            call('POST', up + urllib.parse.quote(p['asset']), tok, fh, 'application/octet-stream', timeout=7200, size=os.path.getsize(path))
+        sums.append(f"{p['sha256']}  {p['asset']}")
+    call('POST', up + 'SHA256SUMS.txt', tok, ('\n'.join(sums) + '\n').encode(), 'text/plain')
+    call('POST', up + 'app.json', tok, open(mpath, 'rb').read())
+    call('POST', up + 'app.json.sig', tok, sig.encode(), 'text/plain')
+    call('PATCH', f"{API}/repos/{REPO}/releases/{rel['id']}", tok, json.dumps({'draft': False}).encode())
+    os.remove(mpath)
+    os.rmdir(work)
+    print(f"published {tag}{' (pre-release)' if a.prerelease else ''}: {len(m['packages'])} packages + app.json + signature")
+    return 0
+
+
+def releases(tok):
+    return call('GET', f'{API}/repos/{REPO}/releases?per_page=100', tok)
+
+
+def cmd_delete(a):
+    tok = write_token()
+    for r in releases(tok):
+        if r['tag_name'] == a.tag:
+            call('DELETE', f"{API}/repos/{REPO}/releases/{r['id']}", tok)
+            call('DELETE', f"{API}/repos/{REPO}/git/refs/tags/{urllib.parse.quote(a.tag)}", tok)
+            print(f'deleted {a.tag}')
+            return 0
+    print(f'no release {a.tag}')
+    return 1
+
+
+def cmd_list(a):
+    for r in releases(write_token()):
+        size = sum(x['size'] for x in r['assets']) / 1e6
+        print(f"{r['tag_name']:32s} {'pre-release' if r['prerelease'] else 'draft' if r['draft'] else 'release':12s} {len(r['assets'])} files, {size:.0f} MB")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    s = sub.add_parser('stage')
+    s.add_argument('--out', default='target/update-stage')
+    p = sub.add_parser('publish')
+    p.add_argument('--version', required=True)
+    p.add_argument('--commit', required=True)
+    p.add_argument('--dir', required=True)
+    p.add_argument('--min-from', default='0.2.0', help='the lowest version the patches apply to')
+    p.add_argument('--notes', default='')
+    p.add_argument('--notes-file', default='')
+    p.add_argument('--bs-patch', default='bs-patch')
+    p.add_argument('--prerelease', action='store_true')
+    p.add_argument('--dry-run', action='store_true')
+    d = sub.add_parser('delete')
+    d.add_argument('--tag', required=True)
+    sub.add_parser('list')
+    a = ap.parse_args()
+    return {'stage': cmd_stage, 'publish': cmd_publish, 'delete': cmd_delete, 'list': cmd_list}[a.cmd](a) or 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

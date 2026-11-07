@@ -3,8 +3,8 @@
 # (scripts/installer/pack-model-library.py). The vendor files are not in the repository and have no download URL, so
 # the zip is added to the Nix store once by hand:
 #
-#   nix-store --add-fixed sha256 BetterSPICE-0.2.0-beta-Model-Library.zip
-#   (or: nix store add --mode flat BetterSPICE-0.2.0-beta-Model-Library.zip)
+#   nix-store --add-fixed sha256 BetterSPICE-0.2.1-Model-Library.zip
+#   (or: nix store add --mode flat BetterSPICE-0.2.1-Model-Library.zip)
 #
 # Installs to $out/share/betterspice/models; betterspice-full points BSPICE_MODELS there.
 {
@@ -15,16 +15,16 @@
 
 stdenvNoCC.mkDerivation {
   pname = "betterspice-models";
-  version = "0.2.0";
+  version = "0.2.1";
 
   src = requireFile {
-    name = "BetterSPICE-0.2.0-beta-Model-Library.zip";
+    name = "BetterSPICE-0.2.1-Model-Library.zip";
     sha256 = "389b27e5a7b93d82f76a1f8985fc4e426977987c45c8b557ba5fa2af0f2ec014";
     message = ''
       The BetterSPICE Model library zip is not in the Nix store. It is in the installer folder
-      (Model-Library/BetterSPICE-0.2.0-beta-Model-Library.zip, 897 MB). Add it once with
+      (Model-Library/BetterSPICE-0.2.1-Model-Library.zip, 897 MB). Add it once with
 
-        nix-store --add-fixed sha256 /path/to/BetterSPICE-0.2.0-beta-Model-Library.zip
+        nix-store --add-fixed sha256 /path/to/BetterSPICE-0.2.1-Model-Library.zip
 
       and build again. (sha256 389b27e5a7b93d82f76a1f8985fc4e426977987c45c8b557ba5fa2af0f2ec014)
     '';

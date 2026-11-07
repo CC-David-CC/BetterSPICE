@@ -60,11 +60,11 @@ NOTES = {
     'BetterSPICE-User-Manual.pdf': 'user manual, reading copy (also inside the app: F1)', 'BetterSPICE-Install-Guide.html': 'this guide',
     'MicrosoftEdgeWebView2RuntimeInstallerX64.exe': 'WebView2 offline installer (only if missing)', 'vc_redist.x64.exe': 'VC++ runtime (not required)',
     'PSpice-For-TI_setup.exe': "TI's installer (Cadence-encrypted models only)",
-    'betterspice-flake-0.2.0.tar.gz': 'NixOS: the flake (source + nix/), build with nix', 'closure-x86_64-linux.nar.zst': 'NixOS: prebuilt betterspice-full (nix-store --import)',
+    'betterspice-flake-0.2.1.tar.gz': 'NixOS: the flake (source + nix/), build with nix', 'closure-x86_64-linux.nar.zst': 'NixOS: prebuilt betterspice-full (nix-store --import)',
     'STORE-PATHS.txt': 'NixOS: the store paths in the closure', 'run-betterspice-nixos.sh': 'NixOS: run the Full AppImage with appimage-run',
-    'betterspice-0.2.0-1-x86_64.pkg.tar.zst': 'Arch: the app (pacman -U)', 'betterspice-models-0.2.0-1-x86_64.pkg.tar.zst': 'Arch: the vendor model library',
-    'betterspice-full-0.2.0-1-x86_64.pkg.tar.zst': 'Arch: meta package, installs the other two', 'PKGBUILD': 'Arch: rebuild the three packages (makepkg -s)',
-    'BetterSPICE-0.2.0-src.tar.gz': 'Arch: the source the PKGBUILD builds', 'README.md': 'steps for this system',
+    'betterspice-0.2.1-1-x86_64.pkg.tar.zst': 'Arch: the app (pacman -U)', 'betterspice-models-0.2.1-1-x86_64.pkg.tar.zst': 'Arch: the vendor model library',
+    'betterspice-full-0.2.1-1-x86_64.pkg.tar.zst': 'Arch: meta package, installs the other two', 'PKGBUILD': 'Arch: rebuild the three packages (makepkg -s)',
+    'BetterSPICE-0.2.1-src.tar.gz': 'Arch: the source the PKGBUILD builds', 'README.md': 'steps for this system',
 }
 
 
@@ -100,7 +100,7 @@ for target in (os.path.join(dest, 'README.html'), os.path.join(dest, 'Manual', '
     open(target, 'w', encoding='utf8').write('')
 t = '\n'.join(['<b>BetterSpice Installer/</b>'] + tree(dest))
 page = tpl.replace('<!--TREE-->', t).replace('<!--TESTS-->', tests).replace('<!--BUILD-->', html.escape(build)).replace('<!--WINE-->', wine)
-page = page.replace('<span data-v>0.2.0</span>', '<span data-v>0.2.0 beta</span>')
+page = page.replace('<span data-v>0.2.1</span>', '<span data-v>0.2.1 beta</span>')
 for target in (os.path.join(dest, 'README.html'), os.path.join(dest, 'Manual', 'BetterSPICE-Install-Guide.html')):
     open(target, 'w', encoding='utf8', newline='\n').write(page)
 print('guide written', len(page) // 1024, 'KB')

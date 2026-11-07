@@ -1,6 +1,6 @@
 # Maintainer: BetterSPICE
 #
-# BetterSPICE 0.2.0 (beta) for Arch Linux and derivatives (Manjaro, EndeavourOS, CachyOS, ...).
+# BetterSPICE 0.2.1 (beta) for Arch Linux and derivatives (Manjaro, EndeavourOS, CachyOS, ...).
 #
 # Builds from source against Arch's own WebKitGTK 4.1, GTK 3 and ngspice (libngspice.so), and makes three packages:
 #
@@ -9,17 +9,17 @@
 #   betterspice-full     nothing but dependencies on the two above: `pacman -U betterspice-full` pulls in everything
 #
 # Files next to this PKGBUILD:
-#   BetterSPICE-0.2.0-src.tar.gz                  the source (in the Arch folder of the installer)
-#   BetterSPICE-0.2.0-beta-Model-Library.zip      the model library (the installer's Model-Library folder; copy or link it here)
+#   BetterSPICE-0.2.1-src.tar.gz                  the source (in the Arch folder of the installer)
+#   BetterSPICE-0.2.1-Model-Library.zip      the model library (the installer's Model-Library folder; copy or link it here)
 #
 #   makepkg -s                       builds all three (about 25 minutes; needs internet for the Rust crates and npm packages)
-#   sudo pacman -U betterspice-0.2.0-1-x86_64.pkg.tar.zst betterspice-models-0.2.0-1-x86_64.pkg.tar.zst
+#   sudo pacman -U betterspice-0.2.1-1-x86_64.pkg.tar.zst betterspice-models-0.2.1-1-x86_64.pkg.tar.zst
 #
 # WEBKIT_DISABLE_DMABUF_RENDERER: the app sets it to 1 itself on Linux unless it is already set (src-tauri/src/lib.rs),
 # like every other Linux package of BetterSPICE; `WEBKIT_DISABLE_DMABUF_RENDERER=0 betterspice` tries the DMA-BUF renderer.
 pkgbase=betterspice
 pkgname=(betterspice betterspice-models betterspice-full)
-pkgver=0.2.0
+pkgver=0.2.1
 pkgrel=1
 pkgdesc='Live circuit simulator: native MNA engine, ngspice accurate runs, datasheet parts, AI control API (beta)'
 arch=(x86_64)

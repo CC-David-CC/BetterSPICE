@@ -1,0 +1,493 @@
+//! The update check, the way the other apps do it (Flash Tool `core/appupdate.py`): GitHub Releases of a private repo with
+//! no source in it. One release per version, tag `betterspice-v<version>`, carrying the packages, `app.json` and its signature:
+//!
+//!   {"format": 1, "app": "betterspice", "version": "0.2.1", "commit": "abc1234", "date": "2026-11-07", "notes": "...",
+//!    "packages": [{"asset": "BetterSPICE-0.2.1-Windows-Patch.exe", "platform": "windows-x64", "kind": "patch",
+//!                  "min_from": "0.2.0", "size": n, "sha256": "64 hex"}, ...]}
+//!
+//! Read access: one fine-grained token, Contents read-only on that repo, in `update.json` ({"repo", "token"}) beside the app or
+//! in the settings folder. BS_UPDATE_TOKEN overrides it (tests). The token is never logged or shown. Pre-releases are offered
+//! only with BS_UPDATE_PRERELEASE=1 (the update tests' builds).
+use serde::{Deserialize, Serialize};
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use crate::{patch, sign, version, APP};
+
+pub const REPO: &str = "arwidcool/BetterSPICE-Releases";
+const API: &str = "https://api.github.com";
+const MANIFEST: &str = "app.json";
+const SIGNATURE: &str = "app.json.sig";
+const CONFIG_NAME: &str = "update.json";
+const UA: &str = "BetterSPICE-Update";
+const TAG_PREFIX: &str = "betterspice-v";
+/// A dropped connection is resumed; this many tries in a row without a new byte end the download.
+const DOWNLOAD_TRIES: u32 = 6;
+const EXPIRY_WARN_DAYS: i64 = 30;
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Access {
+    pub repo: String,
+    #[serde(skip)]
+    pub token: String,
+    /// where the token came from; "" when this PC has none
+    pub source: String,
+}
+
+/// BS_UPDATE_TOKEN, else update.json in the first of `dirs` that has one.
+pub fn access(dirs: &[PathBuf]) -> Access {
+    if let Ok(t) = std::env::var("BS_UPDATE_TOKEN") {
+        if !t.trim().is_empty() {
+            return Access { repo: std::env::var("BS_UPDATE_REPO").unwrap_or_else(|_| REPO.into()), token: t.trim().into(), source: "environment".into() };
+        }
+    }
+    for d in dirs {
+        let p = d.join(CONFIG_NAME);
+        let Some(v) = std::fs::read(&p).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()) else { continue };
+        if let Some(t) = v.get("token").and_then(|t| t.as_str()).filter(|t| !t.trim().is_empty()) {
+            let repo = v.get("repo").and_then(|r| r.as_str()).unwrap_or(REPO).to_string();
+            return Access { repo, token: t.trim().into(), source: p.display().to_string() };
+        }
+    }
+    Access { repo: REPO.into(), token: String::new(), source: String::new() }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ManifestPackage {
+    pub asset: String,
+    pub platform: String,
+    /// patch, setup, deb, arch, appimage
+    pub kind: String,
+    #[serde(default)]
+    pub min_from: String,
+    pub size: u64,
+    pub sha256: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Manifest {
+    pub format: u32,
+    pub app: String,
+    pub version: String,
+    #[serde(default)]
+    pub commit: String,
+    #[serde(default)]
+    pub date: String,
+    #[serde(default)]
+    pub notes: String,
+    pub packages: Vec<ManifestPackage>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Package {
+    pub asset: String,
+    pub platform: String,
+    pub kind: String,
+    pub size: u64,
+    pub sha256: String,
+    #[serde(skip)]
+    pub url: String,
+    /// GitHub's own "sha256:..." when it gives one
+    #[serde(skip)]
+    pub digest: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Update {
+    pub version: String,
+    pub tag: String,
+    pub date: String,
+    pub commit: String,
+    pub notes: String,
+    /// None: this version exists, but not as something this copy can install (the note in the app says what to do)
+    pub package: Option<Package>,
+    pub prerelease: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct CheckResult {
+    /// false only when the server could not be asked
+    pub ok: bool,
+    pub update: Option<Update>,
+    /// the newest version on the server
+    pub latest: String,
+    pub error: String,
+    /// a word for the user about the token running out
+    pub warning: String,
+}
+
+fn agent(body_timeout_s: u64) -> ureq::Agent {
+    // the system's certificate store, not a list of our own: on the bench PC only Windows could complete the chain (other, 31 Oct)
+    let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
+    ureq::Agent::config_builder()
+        .tls_config(tls)
+        .http_status_as_error(false)
+        // by hand: the asset's storage host must not get the token
+        .max_redirects(0)
+        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_recv_response(Some(Duration::from_secs(30)))
+        .timeout_recv_body(Some(Duration::from_secs(body_timeout_s)))
+        .build()
+        .new_agent()
+}
+
+type Resp = ureq::http::Response<ureq::Body>;
+
+/// A GET with the token; a redirect is followed once without it (GitHub's signed storage link).
+fn open(url: &str, token: &str, accept: &str, start: u64, body_timeout_s: u64) -> Result<Resp, String> {
+    let a = agent(body_timeout_s);
+    let mut q = a.get(url).header("User-Agent", UA).header("Accept", accept).header("X-GitHub-Api-Version", "2022-11-28").header("Authorization", &format!("Bearer {token}"));
+    if start > 0 {
+        q = q.header("Range", &format!("bytes={start}-"));
+    }
+    let r = q.call().map_err(|e| e.to_string())?;
+    if r.status().is_redirection() {
+        let to = r.headers().get("location").and_then(|v| v.to_str().ok()).ok_or("a redirect with no address")?.to_string();
+        let mut q = a.get(&to).header("User-Agent", UA);
+        if start > 0 {
+            q = q.header("Range", &format!("bytes={start}-"));
+        }
+        return q.call().map_err(|e| e.to_string());
+    }
+    Ok(r)
+}
+
+fn get_bytes(url: &str, token: &str, accept: &str) -> Result<(u16, Vec<u8>, String), String> {
+    let mut last = String::new();
+    for attempt in 0..3 {
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_secs(1 + 2 * (attempt - 1)));
+        }
+        match open(url, token, accept, 0, 60) {
+            Ok(mut r) => {
+                let st = r.status().as_u16();
+                let exp = r.headers().get("github-authentication-token-expiration").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+                match r.body_mut().with_config().limit(64 * 1024 * 1024).read_to_vec() {
+                    Ok(b) if st < 500 => return Ok((st, b, exp)),
+                    Ok(_) => last = format!("the server answered HTTP {st}"),
+                    Err(e) => last = e.to_string(),
+                }
+            }
+            Err(e) => last = e,
+        }
+    }
+    Err(format!("server not reachable ({last})"))
+}
+
+fn why(status: u16, body: &[u8]) -> String {
+    let msg = serde_json::from_slice::<serde_json::Value>(body).ok().and_then(|v| v.get("message").and_then(|m| m.as_str()).map(String::from)).unwrap_or_default();
+    let base = match status {
+        401 => "the server refused the app's update access (the token expired or was deleted)".to_string(),
+        403 => "the server refused: rate limit or no access".to_string(),
+        404 => "the update repository was not found (or the token can't see it)".to_string(),
+        s => format!("HTTP {s}"),
+    };
+    if msg.is_empty() { base } else { format!("{base} ({msg})") }
+}
+
+#[derive(Deserialize, Clone, Debug)]
+struct RelAsset {
+    name: String,
+    url: String,
+    #[serde(default)]
+    digest: Option<String>,
+}
+#[derive(Deserialize, Clone, Debug)]
+struct Release {
+    tag_name: String,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
+    assets: Vec<RelAsset>,
+}
+
+/// The days until `2026-12-31 23:59:59 UTC`, from the date alone.
+fn days_until(exp: &str) -> Option<i64> {
+    let (y, rest) = exp.split_once('-')?;
+    let (m, rest) = rest.split_once('-')?;
+    let (y, m, d): (i64, i64, i64) = (y.parse().ok()?, m.parse().ok()?, rest.get(..2)?.parse().ok()?);
+    // days from civil
+    let yy = if m <= 2 { y - 1 } else { y };
+    let era = yy.div_euclid(400);
+    let yoe = yy - era * 400;
+    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let target = era * 146097 + doe - 719468;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64 / 86400;
+    Some(target - now)
+}
+
+/// Pick what this copy installs from a release: its platform's patch when the patch reaches this version, else the
+/// platform's whole package.
+pub fn choose<'a>(packages: &'a [ManifestPackage], platform: &str, current: &str) -> Option<&'a ManifestPackage> {
+    let mine: Vec<_> = packages.iter().filter(|p| p.platform == platform).collect();
+    mine.iter().find(|p| p.kind == "patch" && !version::newer(&p.min_from, current)).or_else(|| mine.iter().find(|p| p.kind != "patch")).copied()
+}
+
+/// Is there a newer version than `current` for this platform?
+pub fn check(acc: &Access, current: &str, platform: &str, public_key: &str) -> CheckResult {
+    let mut out = CheckResult::default();
+    if acc.token.is_empty() {
+        out.error = format!("no update access set up on this PC ({CONFIG_NAME} beside the app)");
+        return out;
+    }
+    let prerelease = std::env::var("BS_UPDATE_PRERELEASE").as_deref() == Ok("1");
+    let mut rels: Vec<Release> = vec![];
+    for page in 1..=5 {
+        let (st, body, exp) = match get_bytes(&format!("{API}/repos/{}/releases?per_page=100&page={page}", acc.repo), &acc.token, "application/vnd.github+json") {
+            Ok(x) => x,
+            Err(e) => {
+                out.error = e;
+                return out;
+            }
+        };
+        if st != 200 {
+            out.error = why(st, &body);
+            return out;
+        }
+        if page == 1 {
+            if let Some(d) = days_until(&exp).filter(|d| *d < EXPIRY_WARN_DAYS) {
+                out.warning = format!("The update access runs out in {d} days ({}): a new token is needed before then", exp.get(..10).unwrap_or(&exp));
+            }
+        }
+        let list: Vec<Release> = match serde_json::from_slice(&body) {
+            Ok(l) => l,
+            Err(e) => {
+                out.error = format!("the server's answer can't be read ({e})");
+                return out;
+            }
+        };
+        let n = list.len();
+        rels.extend(list.into_iter().filter(|r| !r.draft));
+        if n < 100 {
+            break;
+        }
+    }
+    let mut mine: Vec<(String, Release)> = rels.into_iter().filter(|r| prerelease || !r.prerelease).filter_map(|r| r.tag_name.strip_prefix(TAG_PREFIX).map(String::from).map(|v| (v, r))).collect();
+    mine.sort_by(|a, b| version::compare(&b.0, &a.0));
+    out.ok = true;
+    out.latest = mine.first().map(|x| x.0.clone()).unwrap_or_default();
+    for (ver, rel) in &mine {
+        if !version::newer(ver, current) {
+            break;
+        }
+        let fetch = |name: &str| -> Result<Vec<u8>, String> {
+            let a = rel.assets.iter().find(|a| a.name == name).ok_or(format!("{}: no {name}", rel.tag_name))?;
+            let (st, b, _) = get_bytes(&a.url, &acc.token, "application/octet-stream")?;
+            if st == 200 { Ok(b) } else { Err(format!("{}: {name} not read ({})", rel.tag_name, why(st, &b))) }
+        };
+        let (text, sig) = match (fetch(MANIFEST), fetch(SIGNATURE)) {
+            (Ok(t), Ok(s)) => (t, s),
+            (Err(e), _) | (_, Err(e)) => {
+                out.warning = e;
+                continue;
+            }
+        };
+        if !sign::verify(&text, &String::from_utf8_lossy(&sig), public_key) {
+            out.warning = format!("{}: its signature does not match, so it is not offered", rel.tag_name);
+            continue;
+        }
+        let Ok(m) = serde_json::from_slice::<Manifest>(&text) else { continue };
+        if m.app != APP || m.version != *ver {
+            continue;
+        }
+        let package = choose(&m.packages, platform, current).and_then(|p| {
+            let a = rel.assets.iter().find(|a| a.name == p.asset)?;
+            Some(Package { asset: p.asset.clone(), platform: p.platform.clone(), kind: p.kind.clone(), size: p.size, sha256: p.sha256.to_lowercase(), url: a.url.clone(), digest: a.digest.clone().unwrap_or_default() })
+        });
+        out.update = Some(Update { version: ver.clone(), tag: rel.tag_name.clone(), date: m.date, commit: m.commit, notes: m.notes, package, prerelease: rel.prerelease });
+        break;
+    }
+    out
+}
+
+pub struct Cancelled;
+
+/// What does not match (empty: the file is the package).
+pub fn verified(path: &Path, p: &Package) -> Vec<&'static str> {
+    if !path.is_file() {
+        return vec!["file"];
+    }
+    let mut bad = vec![];
+    if std::fs::metadata(path).map(|m| m.len()).unwrap_or(0) != p.size {
+        bad.push("size");
+    }
+    let sha = patch::sha256_file(path).unwrap_or_default();
+    if sha != p.sha256 {
+        bad.push("SHA-256");
+    }
+    if let Some(d) = p.digest.strip_prefix("sha256:") {
+        if d.to_lowercase() != sha {
+            bad.push("server digest");
+        }
+    }
+    bad
+}
+
+enum Fetch {
+    Done,
+    Retry(String),
+    Hard(String),
+    Cancelled,
+}
+
+fn fetch_into(part: &Path, p: &Package, token: &str, progress: &mut impl FnMut(u64, u64), cancel: &impl Fn() -> bool) -> Fetch {
+    let mut have = std::fs::metadata(part).map(|m| m.len()).unwrap_or(0);
+    if have > p.size {
+        let _ = std::fs::remove_file(part);
+        have = 0;
+    }
+    if have == p.size {
+        return Fetch::Done;
+    }
+    let mut r = match open(&p.url, token, "application/octet-stream", have, 600) {
+        Ok(r) => r,
+        Err(e) => return Fetch::Retry(e),
+    };
+    let st = r.status().as_u16();
+    let append = match st {
+        206 if have > 0 => true,
+        200 => {
+            have = 0;
+            false
+        }
+        416 if have > 0 => {
+            let _ = std::fs::remove_file(part);
+            return Fetch::Retry("the server could not resume the download".into());
+        }
+        s if s >= 500 || s == 429 => return Fetch::Retry(format!("the server answered HTTP {s}")),
+        s => return Fetch::Hard(why(s, &[])),
+    };
+    let f = if append { std::fs::OpenOptions::new().append(true).open(part) } else { std::fs::File::create(part) };
+    let mut f = match f {
+        Ok(f) => f,
+        Err(e) => return Fetch::Hard(format!("{}: {e}", part.display())),
+    };
+    let mut rd = r.body_mut().with_config().limit(u64::MAX).reader();
+    let mut buf = vec![0u8; 256 * 1024];
+    let mut done = have;
+    loop {
+        if cancel() {
+            return Fetch::Cancelled;
+        }
+        let n = match rd.read(&mut buf) {
+            Ok(n) => n,
+            Err(e) => return Fetch::Retry(e.to_string()),
+        };
+        if n == 0 {
+            break;
+        }
+        if let Err(e) = f.write_all(&buf[..n]) {
+            return Fetch::Hard(format!("{}: {e}", part.display()));
+        }
+        done += n as u64;
+        progress(done.min(p.size), p.size);
+    }
+    let _ = f.sync_all();
+    if done < p.size {
+        return Fetch::Retry(format!("the connection ended at {done} of {} bytes", p.size));
+    }
+    Fetch::Done
+}
+
+/// The package in `folder`, checked. A copy already there that checks is used again; a dropped connection is resumed
+/// (6 tries in a row with no progress); a file that doesn't check is fetched once more from the start, then refused.
+pub fn download(acc: &Access, p: &Package, folder: &Path, mut progress: impl FnMut(u64, u64), cancel: impl Fn() -> bool) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    let final_path = folder.join(&p.asset);
+    if final_path.exists() {
+        if verified(&final_path, p).is_empty() {
+            progress(p.size, p.size);
+            return Ok(final_path);
+        }
+        let _ = std::fs::remove_file(&final_path);
+    }
+    let part = folder.join(format!("{}.part", p.asset));
+    let mut tries = 0;
+    let mut fresh_start = false;
+    loop {
+        let before = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+        match fetch_into(&part, p, &acc.token, &mut progress, &cancel) {
+            Fetch::Done => {}
+            Fetch::Cancelled => {
+                let _ = std::fs::remove_file(&part);
+                return Err("cancelled".into());
+            }
+            Fetch::Hard(e) => {
+                let _ = std::fs::remove_file(&part);
+                return Err(format!("download failed ({e})"));
+            }
+            Fetch::Retry(e) => {
+                let after = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+                tries = if after > before { 1 } else { tries + 1 };
+                if tries >= DOWNLOAD_TRIES {
+                    return Err(format!("download failed after {tries} tries ({e}). What arrived is kept, the next try goes on from there"));
+                }
+                let wait = (1u64 << tries).min(15);
+                for _ in 0..wait * 10 {
+                    if cancel() {
+                        let _ = std::fs::remove_file(&part);
+                        return Err("cancelled".into());
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+                continue;
+            }
+        }
+        let bad = verified(&part, p);
+        if bad.is_empty() {
+            break;
+        }
+        let _ = std::fs::remove_file(&part);
+        if fresh_start {
+            return Err(format!("the downloaded file is not the release: {} does not match. It was deleted and nothing was installed", bad.join(", ")));
+        }
+        fresh_start = true;
+    }
+    std::fs::rename(&part, &final_path).map_err(|e| format!("{}: {e}", final_path.display()))?;
+    // earlier downloads: only the new one is kept
+    if let Ok(rd) = std::fs::read_dir(folder) {
+        for e in rd.flatten() {
+            if e.path() != final_path {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
+    Ok(final_path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn pk(asset: &str, platform: &str, kind: &str, min_from: &str) -> ManifestPackage {
+        ManifestPackage { asset: asset.into(), platform: platform.into(), kind: kind.into(), min_from: min_from.into(), size: 1, sha256: "0".into() }
+    }
+    #[test]
+    fn a_patch_when_it_reaches_this_version_else_the_setup() {
+        let list = [pk("setup.exe", "windows-x64", "setup", ""), pk("patch.exe", "windows-x64", "patch", "0.2.0"), pk("x.deb", "linux-deb-x86_64", "deb", "")];
+        assert_eq!(choose(&list, "windows-x64", "0.2.0").unwrap().asset, "patch.exe");
+        assert_eq!(choose(&list, "windows-x64", "0.1.0").unwrap().asset, "setup.exe");
+        assert_eq!(choose(&list, "linux-deb-x86_64", "0.2.0").unwrap().asset, "x.deb");
+        assert!(choose(&list, "linux-nix-x86_64", "0.2.0").is_none());
+    }
+    #[test]
+    fn token_order() {
+        let d = std::env::temp_dir().join(format!("bs-update-access-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join(CONFIG_NAME), r#"{"repo":"a/b","token":" t1 "}"#).unwrap();
+        let a = access(&[PathBuf::from("/none"), d.clone()]);
+        assert_eq!((a.repo.as_str(), a.token.as_str()), ("a/b", "t1"));
+        assert!(access(&[PathBuf::from("/none")]).token.is_empty());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+    #[test]
+    fn expiry_days() {
+        let in_future = days_until("2999-01-01 00:00:00 UTC").unwrap();
+        assert!(in_future > 300_000);
+        assert!(days_until("2000-01-01 00:00:00 UTC").unwrap() < 0);
+        assert!(days_until("").is_none());
+    }
+}

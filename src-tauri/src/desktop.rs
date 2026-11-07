@@ -386,6 +386,7 @@ pub fn on_window_event<R: Runtime>(w: &tauri::Window<R>, ev: &tauri::WindowEvent
                 let _ = pw.destroy();
             }
         }
+        crate::update::on_main_destroyed(&w.app_handle().clone());
         return;
     }
     let tauri::WindowEvent::CloseRequested { api, .. } = ev else { return };
@@ -416,7 +417,8 @@ pub fn on_window_event<R: Runtime>(w: &tauri::Window<R>, ev: &tauri::WindowEvent
             MessageDialogResult::Custom(ref s) if s == "Save" => save_and_close(&app),
             MessageDialogResult::No => { mark_autosave_discarded(&config_dir()); close_now(app.clone(), st) }
             MessageDialogResult::Custom(ref s) if s == "Don't save" => { mark_autosave_discarded(&config_dir()); close_now(app.clone(), st) }
-            _ => {}
+            // Cancel: also a restart for an update stays off, until it is asked for again
+            _ => { app.state::<crate::update::UpdateState>().restart.store(false, std::sync::atomic::Ordering::SeqCst); }
         }
     });
 }

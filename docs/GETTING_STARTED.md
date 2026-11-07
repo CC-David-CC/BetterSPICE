@@ -27,7 +27,7 @@ Open `BetterSPICE.code-workspace` (File → Open Workspace from File…). It has
 |---|---|
 | **UI: dev server (browser)** | `npm run dev` in `ui/` → http://localhost:5173 |
 | **App: run desktop (tauri dev)** | the desktop app with hot reload |
-| App: build desktop installer (tauri build) | release installer (`target/release/bundle/nsis/BetterSPICE_0.2.0_x64-setup.exe`) |
+| App: build desktop installer (tauri build) | release installer (`target/release/bundle/nsis/BetterSPICE_0.2.1_x64-setup.exe`) |
 | App: build desktop debug exe | debug exe without an installer |
 | Rust: build bspice CLI / (debug) | `cargo build -p bs-cli [--release]` |
 | Engine: build WASM | `scripts/build-wasm.ps1` |
@@ -86,7 +86,7 @@ found automatically from the repo, or set `BSPICE_NGSPICE` to the DLL or its fol
 ### Installer
 
 `node ui/node_modules/@tauri-apps/cli/tauri.js build --config src-tauri/tauri.bundle.json` (from the repository
-root) builds `target/release/bundle/nsis/BetterSPICE_0.2.0_x64-setup.exe` with ngspice (`vendor/ngspice/bin`, run
+root) builds `target/release/bundle/nsis/BetterSPICE_0.2.1_x64-setup.exe` with ngspice (`vendor/ngspice/bin`, run
 `scripts/fetch-ngspice.ps1` first) and `bspice.exe` next to `betterspice.exe`; `scripts/prepare-bundle.mjs` builds
 bspice and stops when ngspice is missing. Vendor model files (`library/raw`) are not bundled: catalog models whose
 file is not installed say so when simulated.
