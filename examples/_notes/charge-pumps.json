@@ -162,8 +162,8 @@
   },
   {
    "at": [
-    17.34,
-    9.46
+    16.3,
+    9.5
    ],
    "wrap": 24,
    "text": "R1 and D3 are the regulator: R1 drops the extra 3 V, and D3 holds the voltage at 6.25 V by taking whatever current the load does not."
