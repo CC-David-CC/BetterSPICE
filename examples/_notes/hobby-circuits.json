@@ -124,7 +124,7 @@
     6.2
    ],
    "wrap": 24,
-   "text": "DL lights when OUT is low."
+   "text": "DL sits between the supply and OUT, so it lights only while OUT is low. RL limits its current."
   },
   {
    "at": [
@@ -132,14 +132,14 @@
     14.4
    ],
    "wrap": 24,
-   "text": "DH lights when OUT is high."
+   "text": "DH sits between OUT and ground, so it lights only while OUT is high. RH limits its current."
   }
  ],
  "metronome-555-speaker": [
   {
    "at": [
     37,
-    22
+    23
    ],
    "wrap": 90,
    "text": "WHAT IT DOES: ticks about 1.9 times a second (114 beats per minute). Each pulse from the oscillator makes a click in the speaker.\n\nHOW IT WORKS: the 555 (R1A 10k, R2A 33k, CA 10 uF) makes OUT a square wave at 1.90 Hz, high for 0.30 s and low for 0.23 s. A speaker makes sound from a changing current, and a steady 9 V would only waste power in it, so OUT reaches the speaker through coupling capacitor CO and RS (47 ohm). A capacitor passes changes and blocks steady voltage. Each time OUT steps up or down, a pulse of current of up to 0.11 A flows through the speaker and dies away in about 2 ms while CO charges. A pulse that short is heard as a click. Both edges click, in opposite directions, so each cycle gives a tick and a tock.\n\nWATCH: OUT toggles at 1.9 Hz. At each edge the speaker current jumps to 0.11 A and is nearly zero again after about 3 ms.\n\nTRY: change R2A to 15k. The beat doubles to 3.6 Hz (216 beats per minute). Replace R2A with a potentiometer to set the tempo by hand."
@@ -165,7 +165,7 @@
   {
    "at": [
     41.5,
-    22.5
+    23
    ],
    "wrap": 90,
    "text": "WHAT IT DOES: sounds a 625 Hz tone only while the key is pressed. Here the key line replays S O: three dots, then three dashes.\n\nHOW IT WORKS: UA is a 555 oscillator (R1A 4.7k, R2A 22k, CA 47 nF) that makes a 625 Hz square wave. Its RESET pin is wired to the key. While RESET is low the 555 is held off and OUT stays at 0 V, so the speaker is silent. When the key pulls RESET to 9 V the oscillator starts within a microsecond and runs for as long as the key is down. CO couples OUT to the speaker through RS, so each edge of OUT is a pulse of current.\n\nWATCH: KEY gives dots of 30 ms and dashes of 90 ms, with 30 ms between them and 60 ms between letters. OUT shows 19 cycles in each dot, 57 in each dash, and sits at 0.1 V in the gaps.\n\nTRY: change R2A to 10k. The pitch doubles to 1236 Hz. Change CA to 100n instead and it falls to 292 Hz."
@@ -215,7 +215,7 @@
   {
    "at": [
     55.5,
-    17.6
+    17.1
    ],
    "wrap": 30,
    "text": "CO couples AUD to the speaker through RS."
@@ -225,7 +225,7 @@
   {
    "at": [
     37,
-    22
+    23
    ],
    "wrap": 90,
    "text": "WHAT IT DOES: makes a square wave at 18.7 kHz, above what most adults can hear, and drives a speaker with it. Pest repellers use a tone like this.\n\nHOW IT WORKS: a 555 oscillator with very small timing parts, so that it runs fast. CA (10 nF) charges through R1A and R2A (4.3k in all) up to two thirds of the supply and discharges through R2A (3.3k) down to one third. Each cycle takes only 53 us. CO (100 nF) passes the edges of OUT as pulses of current into the speaker through RS (47 ohm), so the pulses come 18700 times a second.\n\nWATCH: OUT runs at 18.7 kHz: a period of 53 us, high for 30 us and low for 23 us (56 %). The speaker current peaks at about 0.08 A each way.\n\nTRY: change CA to 100n. The frequency falls to 1.88 kHz, which you can hear. Run the simulation for 5 ms to see several cycles."
@@ -254,7 +254,7 @@
     -8.5
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: sounds a buzzer when water rises to touch two contacts in a tank, even though water conducts only weakly.\n\nHOW IT WORKS: with the contacts dry there is no path to the base of Q1, so no current flows and the buzzer is silent. When water bridges the contacts (here VW closes S1, a 20k path), a small current flows from 5 V through the water and RB into the base of Q1. Q1 multiplies that current: a base current of 0.2 mA lets about 20 mA flow through the buzzer BZ1, enough to sound it. Q1 is drawn as a Darlington (two transistors in one, which would multiply the gain far more), but in this simulation it behaves like a single transistor with a gain of about 100. D1 gives the buzzer's coil current a path when Q1 switches off, so it does not spike.\n\nWATCH: at 5 ms the water arrives. The base current becomes 0.2 mA, the buzzer current 20 mA, and BZN falls from 5 V to 4.3 V. At 20 ms the water leaves and the current falls back to 0.\n\nTRY: change S1's ron to 1k, as if the contacts were closer together or the water saltier. The buzzer current rises to 0.21 A. With 200k it falls to 2 mA."
+   "text": "WHAT IT DOES: sounds a buzzer when water rises to touch two contacts in a tank, even though water conducts only weakly.\n\nHOW IT WORKS: with the contacts dry there is no path to the base of Q1, so no current flows and the buzzer is silent. When water bridges the contacts (here VW closes S1, a 20k path), a small current flows from 5 V through the water and RB into the base of Q1. Q1 is a Darlington pair: Q1A's emitter feeds Q1B's base, so the two gains multiply. The 0.17 mA base current becomes 2.5 mA in Q1B's base and 0.26 A through the buzzer BZ1, enough to sound it. The base sits at about 1.6 V, the two base-emitter drops added together. D1 gives the buzzer's coil current a path when Q1 switches off, so it does not spike.\n\nWATCH: at 5 ms the water arrives. The base current becomes 0.17 mA, the buzzer current 0.26 A, and BZN falls from 5 V to 0.87 V. At 20 ms the water leaves and the current falls back to 0.\n\nTRY: change S1's ron to 5k, as if the contacts were closer together or the water saltier. The buzzer current hardly changes, 0.26 A, because the coil limits it. With 2M it falls to 19 mA and with 10M to 4 mA."
   },
   {
    "at": [
@@ -270,11 +270,11 @@
     19.4
    ],
    "wrap": 30,
-   "text": "RB limits the base current."
+   "text": "RB limits the base current to a safe value, in series with the water's own resistance."
   },
   {
    "at": [
-    47.5,
+    49.5,
     20.4
    ],
    "wrap": 34,
@@ -282,8 +282,8 @@
   },
   {
    "at": [
-    53.5,
-    9.4
+    50,
+    4.9
    ],
    "wrap": 24,
    "text": "D1 catches the buzzer's current when Q1 turns off."

@@ -47,7 +47,7 @@
     {"kind":"text","at":[37,18.5],"text":"WHAT IT DOES: flashes two LEDs, one green and one red, in turn about one and a half times\na second. The first test of the 555 chip.\n\nHOW IT WORKS: the 555 keeps capacitor CA swinging between one third (3 V) and two thirds\n(6 V) of the 9 V supply. While OUT is high, CA charges through R1A and R2A, so ATH rises.\nAt 6 V the 555 flips OUT low and connects DIS to ground, so CA discharges through R2A. At\n3 V it flips OUT high again. R2A is 47 times bigger than R1A, so charging and discharging\ntake almost the same time (0.333 s each) and OUT is high half the time. DH sits between\nOUT and ground, so it lights when OUT is high. DL sits between the supply and OUT, so\ncurrent flows through it only when OUT is low. RH and RL limit the LED currents.\n\nWATCH: ATH ramps between 3.0 V and 6.0 V. OUT is high for 0.333 s and low for 0.333 s\n(1.50 Hz) and swings from 0.2 V to 7.2 V: it cannot reach 9 V while it feeds an LED. A lit\nLED carries 11 to 15 mA.\n\nTRY: change CA to 4.7u. The flash rate doubles to 3.2 Hz.","explain":true},
     {"kind":"text","at":[6.5,22.4],"text":"R1A, R2A and CA set the flash\nrate: CA charges through both\nresistors and discharges through\nR2A.","explain":true},
     {"kind":"text","at":[37,32.8],"text":"UA flips OUT each time CA\nreaches 3 V or 6 V.","explain":true},
-    {"kind":"text","at":[50.5,6.2],"text":"DL lights when OUT is\nlow.","explain":true},
-    {"kind":"text","at":[50.5,14.4],"text":"DH lights when OUT is\nhigh.","explain":true}
+    {"kind":"text","at":[50.5,6.2],"text":"DL sits between the\nsupply and OUT, so it\nlights only while OUT is\nlow. RL limits its\ncurrent.","explain":true},
+    {"kind":"text","at":[50.5,14.4],"text":"DH sits between OUT and\nground, so it lights\nonly while OUT is high.\nRH limits its current.","explain":true}
   ]
 }
