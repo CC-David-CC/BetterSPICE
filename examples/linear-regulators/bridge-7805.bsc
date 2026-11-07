@@ -33,8 +33,10 @@
     {"label":"I C1","kind":"i","part":"C1"}
   ],
   "graphics": [
-    {"kind":"text","at":[5,0],"text":"V1 is 12 V rms (17 V peak, 50 Hz). D1 to D4\nrectify both half cycles, giving 100 Hz\npulses on VRAW.","explain":true},
-    {"kind":"text","at":[3,3],"text":"C1 (1000 uF) holds VRAW at 14.3 to\n15.2 V: 0.9 V of ripple at 0.1 A.","explain":true},
-    {"kind":"text","at":[27,12],"text":"U1 is a 5 V regulator that needs 2 V\nheadroom (VRAW over 7 V). The 5 V output\nstays flat. RL (50 ohm) draws 0.1 A.","explain":true}
+    {"kind":"text","at":[2,-11.8],"text":"WHAT IT DOES: turns 12 V AC from a transformer into a steady 5 V DC supply for a 50 ohm\nload (0.1 A).\n\nHOW IT WORKS: the four diodes D1 to D4 send both halves of the AC the same way round:\nwhichever input is positive pushes current into VRAW through one diode and returns\nthrough the diode on the other side. VRAW is therefore a train of 100 Hz bumps up to\n15.2 V. Between bumps C1 (1000 uF) feeds the load alone, so VRAW only sags to 14.3 V. C1\nis topped up in short bursts, so the diodes carry current peaks of 1.2 A for a 0.1 A\nload. U1 then holds OUT at 5 V as long as VRAW stays a little above it: the extra\nvoltage and the ripple end up as a drop across U1, not at OUT.\n\nWATCH: V raw runs between 14.3 V and 15.2 V (0.9 V of ripple) and V out stays at 4.997\nV. I C1 jumps to +1.1 A while charging and sits at -0.1 A, the load current, in between.\n\nTRY: set C1 to 47 uF: VRAW now dips to 4.7 V between bumps, below what U1 needs, and OUT\nsags to 2.7 V.","explain":true},
+    {"kind":"text","at":[2,17.5],"text":"D1 to D4 form a bridge: each half\ncycle goes through two diodes, so\nthe output always has the same\npolarity.","explain":true},
+    {"kind":"text","at":[15,17.5],"text":"C1 (1000 uF) stores charge at each\npeak and gives it to the load\nbetween peaks.","explain":true},
+    {"kind":"text","at":[27,12],"text":"U1 is a 5 V regulator. It absorbs the\ndifference between VRAW and 5 V, ripple\nincluded.","explain":true},
+    {"kind":"text","at":[27,15.5],"text":"C2 (10 uF) steadies OUT. RL (50 ohm) is\nthe load: 5 V / 50 ohm = 0.1 A.","explain":true}
   ]
 }

@@ -34,9 +34,10 @@
     {"label":"V FB","kind":"v","at":[24,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,1],"text":"V1 is 12 V with 1 V of 100 Hz ripple.","explain":true},
-    {"kind":"text","at":[12,10],"text":"VR (1.25 V) is the\nreference. U1 drives Q1\nuntil FB equals it.","explain":true},
-    {"kind":"text","at":[20,5],"text":"Q1 is an emitter follower.\nR1 (3k) and R2 (1k) divide\nOUT by 4: OUT = 1.25 V x (1\n+ 3k / 1k) = 5 V.","explain":true},
-    {"kind":"text","at":[22,3],"text":"The loop gain fights the ripple.\nRL (50 ohm) draws 0.1 A.","explain":true}
+    {"kind":"text","at":[2,-11.1],"text":"WHAT IT DOES: makes a steady 5 V from a 12 V input with 1 V of 100 Hz ripple, building\nthe LM317 idea from an op-amp and a transistor.\n\nHOW IT WORKS: Q1 is an emitter follower: OUT sits one Vbe (0.78 V) below Q1's base,\nwhich U1 controls. R1 (3k) and R2 (1k) feed a quarter of OUT back to U1 as FB. U1\ncompares FB with VR (1.25 V) and drives Q1's base to make them equal. If OUT is too\nhigh, FB is above 1.25 V, U1's output falls, Q1's base and emitter fall and OUT comes\ndown. If OUT is too low, U1 raises the base and OUT rises. FB equals 1.25 V only when\nOUT is 5 V. U1's huge gain keeps FB within a fraction of a millivolt whatever the input\ndoes, so the ripple is cancelled instead of passed on.\n\nWATCH: V in ripples 11 V to 13 V but V out stays at 5.000 V (changes below 0.5 mV). V FB\nsits at 1.250 V. Q1 carries 0.1 A for the load.\n\nTRY: set R1 to 7k: OUT = 1.25 x (1+7k/1k) = 10 V (measured 9.999 V).","explain":true},
+    {"kind":"text","at":[3,17.5],"text":"V1 is 12 V with 1 V of 100 Hz\nripple.","explain":true},
+    {"kind":"text","at":[12,10],"text":"VR (1.25 V) is the\ntarget. U1 drives Q1\nuntil FB matches it.","explain":true},
+    {"kind":"text","at":[20,5],"text":"Q1 passes the load current\nfrom IN to OUT. R1 (3k)\nand R2 (1k) divide OUT by\n4.","explain":true},
+    {"kind":"text","at":[22,3],"text":"C1 smooths OUT. RL (50 ohm) draws\n0.1 A.","explain":true}
   ]
 }

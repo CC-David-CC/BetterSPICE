@@ -43,8 +43,8 @@
     {"label":"I rs","kind":"i","part":"RS"}
   ],
   "graphics": [
-    {"kind":"text","at":[11,14],"text":"Z1 (6.8 V) sets Q1's\nbase; R1 (1k) biases\nit. OUT is about 5.8\nV: Z1 less one V be\nand the drop in RS.","explain":true},
-    {"kind":"text","at":[14,26],"text":"Q2 senses the voltage across RS (4.7 ohm). At 0.7 V,\ni.e. 0.7 / 4.7 = 150 mA, Q2 steals Q1's base drive.","explain":true},
-    {"kind":"text","at":[31,25],"text":"RL1 (100 ohm) is the normal\nload. At 10 ms VP closes SW\nfor 5 ms and adds RL2 (4\nohm): the output collapses\nbut I RS stays near 150 mA.","explain":true}
+    {"kind":"text","at":[14,26.5],"text":"WHAT IT DOES: an emitter-follower supply from 12 V to about 5.8 V that\nprotects itself: whatever the load does, the current is held to about 150\nmA.\n\nHOW IT WORKS: R1 feeds Z1 (6.8 V zener), which fixes Q1's base at about 6.8\nV. Q1 is an emitter follower: its emitter sits a Vbe (0.77 V) lower, and the\noutput a further 0.27 V lower because the load current crosses RS (4.7 ohm).\nQ2's base-emitter junction is wired across RS. When the load current\nproduces about 0.7 V across RS, Q2 conducts and pulls Q1's base down, which\nstops Q1 supplying more: more current gives more drop across RS, so Q2 pulls\nharder, so Q1 conducts less.\n\nWATCH: before 10 ms OUT is 5.78 V and I RS 58 mA. At 10 ms SW adds RL2 (4\nohm): OUT collapses to 0.64 V but I RS stays at 153 mA. Q1's base falls from\n6.8 V to 2.1 V and Q2 takes 8 mA of R1's current.\n\nTRY: set RS to 2.2 ohm: the limit doubles to 0.32 A.","explain":true},
+    {"kind":"text","at":[11,14],"text":"Z1 (6.8 V zener) fixes\nQ1's base. R1 (1k)\nbiases it from 12 V.","explain":true},
+    {"kind":"text","at":[14,5.5],"text":"RS (4.7 ohm) turns the load current into a\nvoltage. Q2 watches it: at about 0.7 V (150 mA) Q2\nstarts to conduct and steals Q1's base current.","explain":true}
   ]
 }

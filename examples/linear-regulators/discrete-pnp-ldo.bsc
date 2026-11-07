@@ -40,9 +40,10 @@
     {"label":"V drive","kind":"v","at":[18,18]}
   ],
   "graphics": [
-    {"kind":"text","at":[12,23],"text":"V1 sweeps IN from 3 V to\n5.5 V at 25 Hz. U1 is\npowered from IN.","explain":true},
-    {"kind":"text","at":[20,21],"text":"RF1 and RF2 (10k\neach) halve OUT. U1\ncompares it with VR\n= 1.65 V, so OUT =\n3.3 V.","explain":true},
-    {"kind":"text","at":[13,27],"text":"U1 drives the PNP Q1 through RD\n(470 ohm). Q1 collector goes to\nOUT: it can saturate, so dropout\nis tens of mV, not a V be.","explain":true},
-    {"kind":"text","at":[28,22],"text":"C1 (10 uF, 1 ohm ESR)\nstabilises the loop. RL\n(33 ohm) draws 100 mA.\nBelow about 3.35 V in,\nOUT follows IN.","explain":true}
+    {"kind":"text","at":[29,7],"text":"WHAT IT DOES: turns a supply that wanders between 3 V and 5.5 V\ninto a steady 3.3 V at 100 mA, and keeps regulating until IN is\nonly about 50 mV above OUT.\n\nHOW IT WORKS: RF1 and RF2 (10k each) feed half of OUT back to\nU1, which compares it with VR (1.65 V) and drives the base of\nthe PNP transistor Q1 through RD. If OUT is too high, the half\nis above 1.65 V, U1's output rises, Q1's base current falls, Q1\ncarries less and OUT drops. If OUT is too low, U1's output\nfalls, Q1 gets more base current and OUT rises. OUT settles\nwhere half of it equals 1.65 V: 3.3 V. Q1's collector is the\noutput (not its emitter), so it can saturate and the dropout is\ntens of millivolts instead of a Vbe.\n\nWATCH: once IN is above 3.4 V, V out stays at 3.30 V while V\ndrive climbs from 0.27 V (Q1 hard on) to 4.2 V at IN = 5.5 V as\nQ1 needs less base current. Below that OUT follows IN, 52 mV\nlower.\n\nTRY: set RF1 to 5k: the half becomes two thirds of OUT, so OUT =\n1.65 x 15k/10k = 2.475 V.","explain":true},
+    {"kind":"text","at":[7,31.5],"text":"V1 sweeps IN from 3 V to 5.5 V and back, 25\ntimes a second. U1 is powered from IN too.","explain":true},
+    {"kind":"text","at":[14,22],"text":"RF1 and RF2 (10k each) give\nU1 half of OUT to compare\nwith VR.","explain":true},
+    {"kind":"text","at":[13,27],"text":"U1 drives Q1's base through RD\n(470 ohm). Q1's collector goes to\nOUT.","explain":true},
+    {"kind":"text","at":[34,26],"text":"C1 (10 uF, 1 ohm ESR) steadies\nthe loop. RL (33 ohm) draws\n100 mA.","explain":true}
   ]
 }

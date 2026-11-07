@@ -29,8 +29,9 @@
     {"label":"V out","kind":"v","at":[22,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[11,16],"text":"V1 moves IN between\n-15 V and -9 V at 50\nHz. C1 (10 uF) is\nthe input capacitor.","explain":true},
-    {"kind":"text","at":[9,7],"text":"U1 is a 5 V negative regulator (7905 style, 2 V\ndropout): its output stays at -5 V, with IN at least\n2 V more negative.","explain":true},
-    {"kind":"text","at":[4,16],"text":"C2 (10 uF)\nstabilises it. RL\n(100 ohm) draws 50\nmA out of the -5 V\nrail.","explain":true}
+    {"kind":"text","at":[8,-3.2],"text":"WHAT IT DOES: turns a negative supply that wanders between -15 V and\n-9 V into a steady -5 V, the mirror image of a 7805.\n\nHOW IT WORKS: everything is mirrored below ground. U1 conducts between\nIN (more negative) and OUT (less negative) and adjusts how hard, so\nthat OUT stays 5 V below ground. If OUT drifts to -5.2 V (too\nnegative), U1 conducts less and OUT moves back toward -5 V. If it\ndrifts to -4.8 V, U1 conducts more. IN only supplies the energy, so\nits 6 V swing never reaches OUT. C1 and C2 (10 uF) keep the regulator\nstable.\n\nWATCH: V in swings -15 V to -9 V while V out stays at -4.999 V, with\nRL (100 ohm) drawing 50 mA out of it.\n\nTRY: set U1's vset to -9 and V1's offset to -14: OUT sits at -8.998 V.","explain":true},
+    {"kind":"text","at":[4,15.5],"text":"V1 swings the\ninput -15 V to -9\nV. C1 (10 uF)\nsteadies it.","explain":true},
+    {"kind":"text","at":[11,16],"text":"U1 holds OUT at -5 V. IN\nhas to stay more\nnegative than OUT for it\nto regulate.","explain":true},
+    {"kind":"text","at":[24,17],"text":"C2 (10 uF) steadies OUT.\nRL (100 ohm) draws 50 mA.","explain":true}
   ]
 }

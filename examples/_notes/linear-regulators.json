@@ -2,246 +2,374 @@
  "bandgap-reference-brokaw": [
   {
    "at": [
+    6,
+    -4.8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a steady 1.18 V reference that barely moves while the supply sweeps from 4 V to 14 V.\n\nHOW IT WORKS: a transistor's base-emitter voltage (Vbe, about 0.64 V here) rises by a fixed 18 mV each time its current doubles, so Q2, with 8 times the emitter area of Q1, needs 54 mV less than Q1 at the same current. U1 moves REF until its inputs A and B are equal. Because RA and RB are equal, equal voltages mean equal current in both branches, and Q2's lower Vbe is left across R3 (1k): 54 mV / 1k = 54 uA in each branch. REF is Vbe1 plus that 54 uA through RA: 0.64 + 0.54 = 1.18 V. If REF rises, both currents rise, B (Vbe2 + R3) climbs faster than A and U1's output swings down, pulling REF back. If REF falls, the reverse.\n\nWATCH: V ref moves only from 1.179 V to 1.184 V (5 mV) while V supply sweeps 4 V to 14 V. V a and V b stay equal at 0.64 V.\n\nTRY: set RSU to 1e13 (open): nothing starts and REF stays at 0.11 V. Set R3 to 2k: the current halves to 27 uA and REF drops to 0.89 V."
+  },
+  {
+   "at": [
     7,
     18
    ],
-   "text": "V1 sweeps the supply from 4\nV to 14 V at 50 Hz. REF\nshould hardly move."
+   "wrap": 28,
+   "text": "V1 sweeps the supply from 4 V to 14 V and back, 50 times a second, to show that REF does not follow it."
   },
   {
    "at": [
-    16,
+    31.5,
+    14.6
+   ],
+   "wrap": 24,
+   "text": "Q1 and Q2 are transistors wired as diodes. Q2 has 8 times the emitter area, so at the same current it needs 54 mV less. R3 turns that into the current: 54 uA."
+  },
+  {
+   "at": [
+    20.8,
     12
    ],
-   "text": "Q2 has 8 times the emitter area of Q1 (IS 8\nfA against 1 fA). At equal currents their V\nbe differ by 26 mV x ln 8 = 54 mV, and R3\n(1k) turns that into a 54 uA current."
-  },
-  {
-   "at": [
-    21,
-    17
-   ],
-   "text": "U1 forces nodes A and B\nequal through equal RA and\nRB (10k). REF = V be1 + 10k\nx 54 uA = 0.65 + 0.54: the\nrun gives 1.18 V."
+   "wrap": 27,
+   "text": "U1 moves REF until A and B are equal. With RA = RB (10k), that means equal currents."
   },
   {
    "at": [
     31,
     9
    ],
-   "text": "RSU (10 Mohm)\ninjects a trickle\ninto A so the loop\ncannot stay in its\nzero-current state."
+   "wrap": 22,
+   "text": "RSU (10 Mohm) feeds a trickle into A so the loop can start. Without it nothing conducts and REF stays at 0.11 V."
   }
  ],
  "bridge-7805": [
   {
    "at": [
-    5,
-    0
+    2,
+    -11.8
    ],
-   "text": "V1 is 12 V rms (17 V peak, 50 Hz). D1 to D4\nrectify both half cycles, giving 100 Hz\npulses on VRAW."
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns 12 V AC from a transformer into a steady 5 V DC supply for a 50 ohm load (0.1 A).\n\nHOW IT WORKS: the four diodes D1 to D4 send both halves of the AC the same way round: whichever input is positive pushes current into VRAW through one diode and returns through the diode on the other side. VRAW is therefore a train of 100 Hz bumps up to 15.2 V. Between bumps C1 (1000 uF) feeds the load alone, so VRAW only sags to 14.3 V. C1 is topped up in short bursts, so the diodes carry current peaks of 1.2 A for a 0.1 A load. U1 then holds OUT at 5 V as long as VRAW stays a little above it: the extra voltage and the ripple end up as a drop across U1, not at OUT.\n\nWATCH: V raw runs between 14.3 V and 15.2 V (0.9 V of ripple) and V out stays at 4.997 V. I C1 jumps to +1.1 A while charging and sits at -0.1 A, the load current, in between.\n\nTRY: set C1 to 47 uF: VRAW now dips to 4.7 V between bumps, below what U1 needs, and OUT sags to 2.7 V."
   },
   {
    "at": [
-    3,
-    3
+    2,
+    17.5
    ],
-   "text": "C1 (1000 uF) holds VRAW at 14.3 to\n15.2 V: 0.9 V of ripple at 0.1 A."
+   "wrap": 36,
+   "text": "D1 to D4 form a bridge: each half cycle goes through two diodes, so the output always has the same polarity."
+  },
+  {
+   "at": [
+    15,
+    17.5
+   ],
+   "wrap": 34,
+   "text": "C1 (1000 uF) stores charge at each peak and gives it to the load between peaks."
   },
   {
    "at": [
     27,
     12
    ],
-   "text": "U1 is a 5 V regulator that needs 2 V\nheadroom (VRAW over 7 V). The 5 V output\nstays flat. RL (50 ohm) draws 0.1 A."
+   "wrap": 40,
+   "text": "U1 is a 5 V regulator. It absorbs the difference between VRAW and 5 V, ripple included."
+  },
+  {
+   "at": [
+    27,
+    15.5
+   ],
+   "wrap": 40,
+   "text": "C2 (10 uF) steadies OUT. RL (50 ohm) is the load: 5 V / 50 ohm = 0.1 A."
   }
  ],
  "discrete-pnp-ldo": [
   {
    "at": [
-    12,
-    23
+    29,
+    7
    ],
-   "text": "V1 sweeps IN from 3 V to\n5.5 V at 25 Hz. U1 is\npowered from IN."
+   "wrap": 64,
+   "text": "WHAT IT DOES: turns a supply that wanders between 3 V and 5.5 V into a steady 3.3 V at 100 mA, and keeps regulating until IN is only about 50 mV above OUT.\n\nHOW IT WORKS: RF1 and RF2 (10k each) feed half of OUT back to U1, which compares it with VR (1.65 V) and drives the base of the PNP transistor Q1 through RD. If OUT is too high, the half is above 1.65 V, U1's output rises, Q1's base current falls, Q1 carries less and OUT drops. If OUT is too low, U1's output falls, Q1 gets more base current and OUT rises. OUT settles where half of it equals 1.65 V: 3.3 V. Q1's collector is the output (not its emitter), so it can saturate and the dropout is tens of millivolts instead of a Vbe.\n\nWATCH: once IN is above 3.4 V, V out stays at 3.30 V while V drive climbs from 0.27 V (Q1 hard on) to 4.2 V at IN = 5.5 V as Q1 needs less base current. Below that OUT follows IN, 52 mV lower.\n\nTRY: set RF1 to 5k: the half becomes two thirds of OUT, so OUT = 1.65 x 15k/10k = 2.475 V."
   },
   {
    "at": [
-    20,
-    21
+    7,
+    31.5
    ],
-   "text": "RF1 and RF2 (10k\neach) halve OUT. U1\ncompares it with VR\n= 1.65 V, so OUT =\n3.3 V."
+   "wrap": 44,
+   "text": "V1 sweeps IN from 3 V to 5.5 V and back, 25 times a second. U1 is powered from IN too."
+  },
+  {
+   "at": [
+    14,
+    22
+   ],
+   "wrap": 28,
+   "text": "RF1 and RF2 (10k each) give U1 half of OUT to compare with VR."
   },
   {
    "at": [
     13,
     27
    ],
-   "text": "U1 drives the PNP Q1 through RD\n(470 ohm). Q1 collector goes to\nOUT: it can saturate, so dropout\nis tens of mV, not a V be."
+   "wrap": 34,
+   "text": "U1 drives Q1's base through RD (470 ohm). Q1's collector goes to OUT."
   },
   {
    "at": [
-    28,
-    22
+    34,
+    26
    ],
-   "text": "C1 (10 uF, 1 ohm ESR)\nstabilises the loop. RL\n(33 ohm) draws 100 mA.\nBelow about 3.35 V in,\nOUT follows IN."
+   "wrap": 30,
+   "text": "C1 (10 uF, 1 ohm ESR) steadies the loop. RL (33 ohm) draws 100 mA."
   }
  ],
  "discrete-two-transistor-regulator": [
   {
    "at": [
-    7,
-    16
+    32,
+    8
    ],
-   "text": "Q1 is the pass\ntransistor; R1 (2.2k)\nfeeds its base from IN."
+   "wrap": 66,
+   "text": "WHAT IT DOES: turns a 15 to 20 V supply into a steady 11.7 V for a 220 ohm load (53 mA), with two transistors, a zener diode and a few resistors.\n\nHOW IT WORKS: Q1 is the pass transistor, between IN and OUT. R1 (2.2k) feeds its base from IN, so left alone Q1 would turn fully on and OUT would rise toward IN. Q2 is the brake. R3 and R4 (1k each) give Q2's base half of OUT (SAMPLE), and Z1, fed from OUT through R2, holds Q2's emitter near 5.2 V. Q2 starts conducting when SAMPLE is one Vbe above that, 5.85 V, which means OUT = 11.7 V. If OUT is too high, SAMPLE is above 5.85 V, Q2 conducts harder and takes away current that R1 was sending to Q1's base, so Q1 turns down and OUT falls. If OUT is too low, Q2 turns off, all of R1's current goes into Q1's base and OUT rises.\n\nWATCH: V out moves only from 11.63 V to 11.78 V while V in sweeps 15 V to 20 V, and V sample stays at 5.81 to 5.89 V. Q2's current rises from 0.5 mA to 2.6 mA as IN rises: it takes the surplus that Q1 does not need.\n\nTRY: set R4 to 2k: SAMPLE is now two thirds of OUT, so Q2 reacts at a lower OUT and OUT falls to 8.8 V."
   },
   {
    "at": [
-    19,
-    25
+    8,
+    5.2
    ],
-   "text": "Q2 compares SAMPLE with\nZ1 (5.1 V zener) plus\none V be, and steals\nbase current from Q1. R2\n(1k) biases Z1 from OUT."
+   "wrap": 60,
+   "text": "Q1 is the pass transistor: it carries the whole load current. R1 feeds its base from IN."
+  },
+  {
+   "at": [
+    11.6,
+    25.5
+   ],
+   "wrap": 18,
+   "text": "Q2 compares SAMPLE with Z1 (5.1 V zener) plus one Vbe, and steals base current from Q1. R2 (1k) keeps Z1 biased."
   },
   {
    "at": [
     21,
     15
    ],
-   "text": "R3 and R4 (1k each) halve\nOUT: OUT = 2 x (5.1 + 0.7) =\n11.6 V, 11.7 V in the run.\nIN sweeps 15 to 20 V; RL\n(220 ohm)."
+   "wrap": 27,
+   "text": "R3 and R4 (1k each) halve OUT to make SAMPLE. C1 (10 uF) smooths OUT."
   }
  ],
  "ldo-load-transient": [
   {
    "at": [
-    3,
-    15
+    8,
+    -5.3
    ],
-   "text": "U1 is a fixed 3.3 V\nLDO (dropout 0.3 V,\n1 A limit) from 5 V.\nC1 (4.7 uF) is its\ninput capacitor."
+   "wrap": 84,
+   "text": "WHAT IT DOES: shows how a 3.3 V regulator copes when its load suddenly jumps from 20 mA to 500 mA and back.\n\nHOW IT WORKS: U1 holds OUT at 3.3 V by adjusting how hard it conducts from the 5 V input. IL alternates between 500 mA and 20 mA every 100 us, switching in 0.2 us. At each upward step C2 (10 uF) delivers the first of the extra current, about 74 mA at the start and fading within 2 us, while U1 takes over. The regulator in this model has a small output resistance (about 20 mohm), so at 0.5 A OUT sits 10 mV lower than at 20 mA.\n\nWATCH: V out is 3.300 V at 20 mA and 3.290 V at 500 mA. The 10 mV step is complete within the 0.2 us edge and does not recover during the 100 us.\n\nTRY: set C2 to 10n: V out still drops to 3.290 V. In this model the dip comes from U1's own output resistance, so C2 changes only the first 0.1 us."
+  },
+  {
+   "at": [
+    12.5,
+    7.6
+   ],
+   "wrap": 56,
+   "text": "U1 is a 3.3 V LDO (0.3 V dropout, 1 A limit) fed from 5 V."
   },
   {
    "at": [
     22,
     18
    ],
-   "text": "IL is a load current\nsource: 20 mA to 500\nmA in 0.2 us edges,\nevery 100 us (5 kHz\nsquare wave)."
+   "wrap": 26,
+   "text": "IL is the load: a current source switching between 500 mA and 20 mA every 100 us."
   },
   {
    "at": [
-    9,
+    6,
     26
    ],
-   "text": "C2 (10 uF, 0.1 ohm ESR) supplies the edge: V\nout dips about 10 mV and recovers."
+   "wrap": 56,
+   "text": "C1 (4.7 uF) steadies U1's input. C2 (10 uF, 0.1 ohm ESR) supplies the first microseconds of each load step."
   }
  ],
  "ldo-ripple-and-dropout": [
   {
    "at": [
-    15,
-    8
+    2,
+    -11.1
    ],
-   "text": "V1 is 4.5 V with 1 V\namplitude at 100 Hz;\nCI (1 uF) decouples\nthe input."
+   "wrap": 84,
+   "text": "WHAT IT DOES: shows how a 3.3 V regulator hides ripple on its input, and what happens when the input sags too low.\n\nHOW IT WORKS: V1 makes 4.5 V with a 1 V swing (3.5 V to 5.5 V) at 100 Hz. U1 holds OUT at 3.3 V by acting as a variable resistance between IN and OUT. While IN is above about 3.55 V it has headroom, and its 65 dB ripple rejection turns the 2 V peak-to-peak swing into about 1 mV at OUT. When IN dips below 3.55 V, U1's pass element is already fully on and cannot give more: OUT can only follow IN down, 0.25 V below it, until IN rises again.\n\nWATCH: V in swings 3.5 V to 5.5 V. V out stays at 3.295 V except for short dips to 3.243 V at the bottom of each cycle.\n\nTRY: set V1's offset to 5: IN never goes below 4 V, the dips disappear and V out stays at 3.295 V."
   },
   {
    "at": [
-    3,
-    -1
+    8.3,
+    6.4
    ],
-   "text": "U1 is a 3.3 V LDO with\n250 mV dropout and 65 dB\nPSRR: it needs IN above\n3.55 V to regulate."
+   "wrap": 15,
+   "text": "V1 makes the swinging input. CI (1 uF) decouples it."
   },
   {
    "at": [
     15,
-    5
+    6.4
    ],
-   "text": "On the dips the\noutput follows V in\n- 0.25 V. RL (33\nohm) draws 0.1 A."
+   "wrap": 21,
+   "text": "U1: 3.3 V, 250 mV dropout, 65 dB ripple rejection. RL (33 ohm) draws 0.1 A."
   }
  ],
  "lm317-adjustable-regulator": [
   {
    "at": [
-    2,
+    29,
+    9
+   ],
+   "wrap": 54,
+   "text": "WHAT IT DOES: makes a steady 5 V from an input that swings between 8 V and 18 V.\n\nHOW IT WORKS: the LM317 (U1) works to hold exactly 1.25 V between its OUT and ADJ pins. R1 (240 ohm) sits across that gap, so it always carries 1.25 V / 240 = 5.2 mA. That same current, plus 50 uA from the ADJ pin, flows down through R2 (720 ohm) and drops 3.78 V. OUT is the sum: 1.25 + 3.78 = 5.03 V. If OUT rises, the voltage across R1 would go above 1.25 V, so U1 conducts less and OUT falls back. If OUT sags, U1 conducts more. Nothing in this depends on IN, so OUT does not follow it.\n\nWATCH: V adj sits at 3.78 V and V out at 5.03 V while V in sweeps 8 V to 18 V.\n\nTRY: set R2 to 1.2k: 5.2 mA x 1.2k = 6.3 V, so OUT = 1.25 + 6.3 = 7.55 V."
+  },
+  {
+   "at": [
+    3,
     21
    ],
-   "text": "V1 ramps IN between 8 V and 18 V at 50 Hz."
+   "wrap": 24,
+   "text": "V1 sweeps IN between 8 V and 18 V, 50 times a second."
   },
   {
    "at": [
-    8,
-    22
+    8.5,
+    9.5
    ],
-   "text": "U1 holds 1.25 V across R1\n(240 ohm). Its 50 uA ADJ\ncurrent adds 36 mV across R2\n(720 ohm): OUT = 1.25 x (1 +\n720 / 240) + 0.04 = 5.03 V."
+   "wrap": 17,
+   "text": "R1 (240 ohm) has the 1.25 V that U1 holds across it: 5.2 mA."
   },
   {
    "at": [
-    8,
-    26
+    9,
+    24
    ],
-   "text": "C1 (10 uF) steadies OUT.\nRL (100 ohm) takes 50\nmA. The output stays\nflat while IN is above\nabout 7 V."
+   "wrap": 22,
+   "text": "R2 (720 ohm) carries that 5.2 mA plus 50 uA from ADJ, which sets OUT 3.78 V above ADJ."
+  },
+  {
+   "at": [
+    14.5,
+    31.5
+   ],
+   "wrap": 40,
+   "text": "C1 (10 uF) steadies OUT. RL (100 ohm) is the load: 5 V / 100 ohm = 50 mA."
   }
  ],
  "lm317-constant-current-source": [
   {
    "at": [
-    7,
-    10
+    26,
+    9
    ],
-   "text": "U1 holds 1.25 V between\nOUT and ADJ, so R1 (125\nohm) carries 1.25 / 125\n= 10 mA, which flows on\nthrough the load."
+   "wrap": 60,
+   "text": "WHAT IT DOES: makes a constant 10 mA that flows through whatever load is connected, whatever voltage the load needs.\n\nHOW IT WORKS: the LM317 (U1) holds 1.25 V between OUT and ADJ. R1 (125 ohm) is wired between them, so R1 carries 1.25 V / 125 = 10 mA, always. That current leaves through ADJ and goes into the load (V2 here), so the load current equals R1's current plus a 50 uA ADJ-pin current. If the load voltage rises, U1 raises OUT by the same amount to keep 1.25 V across R1; if it falls, U1 lowers OUT. The current never changes, only the voltage does. It works as long as IN (12 V) stays above OUT, the load voltage plus 1.25 V.\n\nWATCH: V2 sweeps the load voltage 0 V to 8 V. V load follows, V out follows 1.25 V higher (up to 9.25 V), and I R1 stays at 10.0 mA.\n\nTRY: set V2's amplitude (vpp) to 12 V so the load voltage reaches IN: the current stays 10.0 mA until the load voltage reaches about 10.2 V (OUT 11.45 V, close to IN), then falls to zero at 12 V."
   },
   {
    "at": [
     8,
     23
    ],
-   "text": "V2 sweeps the load voltage\nfrom 0 V to 8 V. The current\nstays at 10.0 mA over the\nwhole sweep: IN (12 V) still\nhas 2 V of headroom."
+   "wrap": 30,
+   "text": "V2 stands in for the load: a voltage source swept from 0 V to 8 V."
+  },
+  {
+   "at": [
+    7,
+    10
+   ],
+   "wrap": 20,
+   "text": "R1 (125 ohm) carries the 1.25 V U1 holds: 10 mA."
   }
  ],
  "lm317-external-pass-transistor": [
   {
    "at": [
-    20,
+    40,
     9
    ],
-   "text": "RB (10 ohm) in series with the LM317 input.\nAt about 70 mA it drops 0.7 V, Q1 (PNP)\nturns on and carries the rest of the load."
+   "wrap": 70,
+   "text": "WHAT IT DOES: lets an LM317 deliver 5 V at up to about 1 A by sending most of the current through an outside PNP transistor.\n\nHOW IT WORKS: the LM317 (U1) still holds 1.25 V across R1 and sets OUT to 5 V with R1 and R2, but its input current has to pass through RB (10 ohm). While the load is small, U1 supplies all of it and RB drops less than 0.6 V. As the load grows, U1 passes more, RB drops more, and at about 0.65 V (65 mA) the base-emitter junction of Q1 turns on. Q1 is a second path from the 12 V supply to OUT and carries the rest. If OUT sags, U1 passes more, Q1 conducts harder and OUT recovers; if the load falls, the reverse.\n\nWATCH: at a 0.1 A load Q1 carries 42 mA and U1 64 mA. When SW closes (load 1.0 A), Q1 carries 0.91 A and U1 only 88 mA. OUT stays at 5.03 V.\n\nTRY: set RB to 1 ohm: Q1 needs 0.65 A through RB before it turns on, so at 1 A the LM317 carries 0.68 A and OUT sags to 4.98 V."
+  },
+  {
+   "at": [
+    12.5,
+    9.6
+   ],
+   "wrap": 20,
+   "text": "RB (10 ohm) in series with U1's input turns U1's current into a voltage for Q1's base."
   },
   {
    "at": [
     18,
     17
    ],
-   "text": "U1 with R1 (240 ohm) and\nR2 (720 ohm) sets 5 V."
+   "wrap": 28,
+   "text": "U1 with R1 (240 ohm) and R2 (720 ohm) sets 5 V."
   },
   {
    "at": [
-    20,
-    26
+    7,
+    38
    ],
-   "text": "RL1 (50 ohm) is always\non. Every 5 ms VP closes\nSW and adds RL2 (5.6\nohm): the load goes from\n0.1 A to about 1 A."
+   "wrap": 44,
+   "text": "RL1 (50 ohm) is always on. Every 10 ms VP closes SW for 5 ms and adds RL2 (5.6 ohm): the load goes from 0.1 A to about 1 A."
   }
  ],
  "negative-regulator-79xx": [
   {
    "at": [
-    11,
-    16
+    8,
+    -3.2
    ],
-   "text": "V1 moves IN between\n-15 V and -9 V at 50\nHz. C1 (10 uF) is\nthe input capacitor."
-  },
-  {
-   "at": [
-    9,
-    7
-   ],
-   "text": "U1 is a 5 V negative regulator (7905 style, 2 V\ndropout): its output stays at -5 V, with IN at least\n2 V more negative."
+   "wrap": 70,
+   "text": "WHAT IT DOES: turns a negative supply that wanders between -15 V and -9 V into a steady -5 V, the mirror image of a 7805.\n\nHOW IT WORKS: everything is mirrored below ground. U1 conducts between IN (more negative) and OUT (less negative) and adjusts how hard, so that OUT stays 5 V below ground. If OUT drifts to -5.2 V (too negative), U1 conducts less and OUT moves back toward -5 V. If it drifts to -4.8 V, U1 conducts more. IN only supplies the energy, so its 6 V swing never reaches OUT. C1 and C2 (10 uF) keep the regulator stable.\n\nWATCH: V in swings -15 V to -9 V while V out stays at -4.999 V, with RL (100 ohm) drawing 50 mA out of it.\n\nTRY: set U1's vset to -9 and V1's offset to -14: OUT sits at -8.998 V."
   },
   {
    "at": [
     4,
+    15.5
+   ],
+   "wrap": 18,
+   "text": "V1 swings the input -15 V to -9 V. C1 (10 uF) steadies it."
+  },
+  {
+   "at": [
+    11,
     16
    ],
-   "text": "C2 (10 uF)\nstabilises it. RL\n(100 ohm) draws 50\nmA out of the -5 V\nrail."
+   "wrap": 24,
+   "text": "U1 holds OUT at -5 V. IN has to stay more negative than OUT for it to regulate."
+  },
+  {
+   "at": [
+    24,
+    17
+   ],
+   "wrap": 26,
+   "text": "C2 (10 uF) steadies OUT. RL (100 ohm) draws 50 mA."
   }
  ],
  "opamp-series-regulator": [
   {
    "at": [
-    3,
-    1
+    2,
+    -11.1
    ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a steady 5 V from a 12 V input with 1 V of 100 Hz ripple, building the LM317 idea from an op-amp and a transistor.\n\nHOW IT WORKS: Q1 is an emitter follower: OUT sits one Vbe (0.78 V) below Q1's base, which U1 controls. R1 (3k) and R2 (1k) feed a quarter of OUT back to U1 as FB. U1 compares FB with VR (1.25 V) and drives Q1's base to make them equal. If OUT is too high, FB is above 1.25 V, U1's output falls, Q1's base and emitter fall and OUT comes down. If OUT is too low, U1 raises the base and OUT rises. FB equals 1.25 V only when OUT is 5 V. U1's huge gain keeps FB within a fraction of a millivolt whatever the input does, so the ripple is cancelled instead of passed on.\n\nWATCH: V in ripples 11 V to 13 V but V out stays at 5.000 V (changes below 0.5 mV). V FB sits at 1.250 V. Q1 carries 0.1 A for the load.\n\nTRY: set R1 to 7k: OUT = 1.25 x (1+7k/1k) = 10 V (measured 9.999 V)."
+  },
+  {
+   "at": [
+    3,
+    17.5
+   ],
+   "wrap": 30,
    "text": "V1 is 12 V with 1 V of 100 Hz ripple."
   },
   {
@@ -249,90 +377,118 @@
     12,
     10
    ],
-   "text": "VR (1.25 V) is the\nreference. U1 drives Q1\nuntil FB equals it."
+   "wrap": 22,
+   "text": "VR (1.25 V) is the target. U1 drives Q1 until FB matches it."
   },
   {
    "at": [
     20,
     5
    ],
-   "text": "Q1 is an emitter follower.\nR1 (3k) and R2 (1k) divide\nOUT by 4: OUT = 1.25 V x (1\n+ 3k / 1k) = 5 V."
+   "wrap": 26,
+   "text": "Q1 passes the load current from IN to OUT. R1 (3k) and R2 (1k) divide OUT by 4."
   },
   {
    "at": [
     22,
     3
    ],
-   "text": "The loop gain fights the ripple.\nRL (50 ohm) draws 0.1 A."
+   "wrap": 36,
+   "text": "C1 smooths OUT. RL (50 ohm) draws 0.1 A."
   }
  ],
  "series-regulator-current-limit": [
   {
    "at": [
+    14,
+    26.5
+   ],
+   "wrap": 76,
+   "text": "WHAT IT DOES: an emitter-follower supply from 12 V to about 5.8 V that protects itself: whatever the load does, the current is held to about 150 mA.\n\nHOW IT WORKS: R1 feeds Z1 (6.8 V zener), which fixes Q1's base at about 6.8 V. Q1 is an emitter follower: its emitter sits a Vbe (0.77 V) lower, and the output a further 0.27 V lower because the load current crosses RS (4.7 ohm). Q2's base-emitter junction is wired across RS. When the load current produces about 0.7 V across RS, Q2 conducts and pulls Q1's base down, which stops Q1 supplying more: more current gives more drop across RS, so Q2 pulls harder, so Q1 conducts less.\n\nWATCH: before 10 ms OUT is 5.78 V and I RS 58 mA. At 10 ms SW adds RL2 (4 ohm): OUT collapses to 0.64 V but I RS stays at 153 mA. Q1's base falls from 6.8 V to 2.1 V and Q2 takes 8 mA of R1's current.\n\nTRY: set RS to 2.2 ohm: the limit doubles to 0.32 A."
+  },
+  {
+   "at": [
     11,
     14
    ],
-   "text": "Z1 (6.8 V) sets Q1's\nbase; R1 (1k) biases\nit. OUT is about 5.8\nV: Z1 less one V be\nand the drop in RS."
+   "wrap": 23,
+   "text": "Z1 (6.8 V zener) fixes Q1's base. R1 (1k) biases it from 12 V."
   },
   {
    "at": [
     14,
-    26
+    5.5
    ],
-   "text": "Q2 senses the voltage across RS (4.7 ohm). At 0.7 V,\ni.e. 0.7 / 4.7 = 150 mA, Q2 steals Q1's base drive."
-  },
-  {
-   "at": [
-    31,
-    25
-   ],
-   "text": "RL1 (100 ohm) is the normal\nload. At 10 ms VP closes SW\nfor 5 ms and adds RL2 (4\nohm): the output collapses\nbut I RS stays near 150 mA."
+   "wrap": 50,
+   "text": "RS (4.7 ohm) turns the load current into a voltage. Q2 watches it: at about 0.7 V (150 mA) Q2 starts to conduct and steals Q1's base current."
   }
  ],
  "tl431-shunt": [
   {
    "at": [
+    2,
+    -11.8
+   ],
+   "wrap": 86,
+   "text": "WHAT IT DOES: makes a steady 5 V from a 12 V input with 1 V of 100 Hz ripple, with only one active part, a shunt regulator, and a resistor.\n\nHOW IT WORKS: R1 (330 ohm) connects IN to OUT, so it supplies the load and the regulator together. U1 (TL431) is a shunt: it sinks current from OUT to ground, exactly as much as it takes to keep its REF pin at 2.495 V. R2 and R3 (10k each) halve OUT for REF, so OUT must be 2 x 2.495 = 5 V. If OUT rises, REF rises, U1 sinks more, more current crosses R1, R1 drops more and OUT falls back. If OUT falls, U1 sinks less and OUT rises. When IN ripples, the current in R1 changes by up to 6 mA but all of the change goes into U1: the load keeps its 5 mA.\n\nWATCH: V out stays at 4.991 V. I R1 swings 18 mA to 24 mA with IN, I shunt swings 13 mA to 19 mA, and the load takes 5 mA throughout.\n\nTRY: set RL to 220 ohm: the load wants 23 mA but R1 only supplies 18 mA at the bottom of the ripple, U1 runs dry and OUT sags to 4.37 V."
+  },
+  {
+   "at": [
     3,
     4
    ],
-   "text": "R1 (330 ohm) drops the\ndifference between IN\n(12 V, 100 Hz ripple)\nand OUT."
+   "wrap": 20,
+   "text": "R1 (330 ohm) drops the difference between IN and OUT."
   },
   {
    "at": [
     9,
     7
    ],
-   "text": "U1 sinks the current\nthat keeps REF at\n2.495 V. R2 = R3\n(10k) put OUT at 2 x\n2.495 = 5.0 V."
+   "wrap": 24,
+   "text": "U1 sinks the current that keeps REF at 2.495 V. R2 = R3 (10k) make REF half of OUT."
   },
   {
    "at": [
     7,
     11
    ],
-   "text": "About 21 mA flows in R1, 5\nmA goes to RL (1k), 0.25 mA\nto R2 and R3 and the other\n16 mA is shunted by U1."
+   "wrap": 34,
+   "text": "About 21 mA flows in R1: 5 mA to RL (1k), 0.25 mA to R2 and R3 and the other 16 mA is shunted by U1."
   }
  ],
  "zener-bjt-pass": [
   {
    "at": [
+    2,
+    -14
+   ],
+   "wrap": 62,
+   "text": "WHAT IT DOES: makes about 4.9 V for a 100 mA load from a 12 V supply with 1 V of ripple, with a zener diode and one transistor.\n\nHOW IT WORKS: R1 pushes about 9 mA from IN into the zener DZ, which breaks down and holds BASE near 5.7 V. Q1 is an emitter follower: its emitter (OUT) stays one Vbe (0.78 V) below BASE. The zener could never supply 100 mA, and it does not have to: Q1's base takes only 0.6 mA (the load current divided by Q1's gain of about 150) and the rest of the 9 mA flows through DZ. There is no feedback: just a stiff reference and a transistor that multiplies the load current it can supply by 150.\n\nWATCH: V base stays at 5.67 to 5.71 V and V out at 4.89 to 4.93 V: 2 V of ripple on IN becomes 37 mV at OUT. I zener swings 7 to 10 mA.\n\nTRY: set RL to 10 ohm (0.48 A): Q1's base takes 2.9 mA, OUT falls by 70 mV to 4.84 V."
+  },
+  {
+   "at": [
     9,
     9
    ],
-   "text": "R1 (680 ohm) feeds\nthe zener DZ (5.6\nV), about 9 mA. DZ\nholds Q1's base at\n5.6 V."
+   "wrap": 22,
+   "text": "R1 (680 ohm) feeds the zener DZ (5.6 V), about 9 mA. DZ holds Q1's base."
   },
   {
    "at": [
     15,
     3
    ],
-   "text": "Q1 is an emitter\nfollower: OUT is one\nV be (0.65 V) below\nthe base, near 5 V."
+   "wrap": 26,
+   "text": "Q1 passes the load current. OUT is one Vbe below its base."
   },
   {
    "at": [
-    10,
-    0
+    24,
+    9
    ],
-   "text": "The load current (RL 50 ohm, 100 mA)\ncomes from Q1, not from the zener,\nwhich carries only the base current."
+   "wrap": 26,
+   "text": "C1 smooths OUT. RL (50 ohm) is the load."
   }
  ]
 }

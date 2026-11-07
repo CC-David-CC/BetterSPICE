@@ -32,8 +32,10 @@
     {"label":"V adj","kind":"v","at":[17,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[2,21],"text":"V1 ramps IN between 8 V and 18 V at 50 Hz.","explain":true},
-    {"kind":"text","at":[8,22],"text":"U1 holds 1.25 V across R1\n(240 ohm). Its 50 uA ADJ\ncurrent adds 36 mV across R2\n(720 ohm): OUT = 1.25 x (1 +\n720 / 240) + 0.04 = 5.03 V.","explain":true},
-    {"kind":"text","at":[8,26],"text":"C1 (10 uF) steadies OUT.\nRL (100 ohm) takes 50\nmA. The output stays\nflat while IN is above\nabout 7 V.","explain":true}
+    {"kind":"text","at":[29,9],"text":"WHAT IT DOES: makes a steady 5 V from an input that\nswings between 8 V and 18 V.\n\nHOW IT WORKS: the LM317 (U1) works to hold exactly\n1.25 V between its OUT and ADJ pins. R1 (240 ohm) sits\nacross that gap, so it always carries 1.25 V / 240 =\n5.2 mA. That same current, plus 50 uA from the ADJ\npin, flows down through R2 (720 ohm) and drops 3.78 V.\nOUT is the sum: 1.25 + 3.78 = 5.03 V. If OUT rises,\nthe voltage across R1 would go above 1.25 V, so U1\nconducts less and OUT falls back. If OUT sags, U1\nconducts more. Nothing in this depends on IN, so OUT\ndoes not follow it.\n\nWATCH: V adj sits at 3.78 V and V out at 5.03 V while\nV in sweeps 8 V to 18 V.\n\nTRY: set R2 to 1.2k: 5.2 mA x 1.2k = 6.3 V, so OUT =\n1.25 + 6.3 = 7.55 V.","explain":true},
+    {"kind":"text","at":[3,21],"text":"V1 sweeps IN between 8 V\nand 18 V, 50 times a\nsecond.","explain":true},
+    {"kind":"text","at":[8.5,9.5],"text":"R1 (240 ohm) has\nthe 1.25 V that\nU1 holds across\nit: 5.2 mA.","explain":true},
+    {"kind":"text","at":[9,24],"text":"R2 (720 ohm) carries\nthat 5.2 mA plus 50 uA\nfrom ADJ, which sets\nOUT 3.78 V above ADJ.","explain":true},
+    {"kind":"text","at":[14.5,31.5],"text":"C1 (10 uF) steadies OUT. RL (100 ohm) is\nthe load: 5 V / 100 ohm = 50 mA.","explain":true}
   ]
 }

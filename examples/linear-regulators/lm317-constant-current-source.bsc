@@ -28,7 +28,8 @@
     {"label":"I load","kind":"i","part":"R1"}
   ],
   "graphics": [
-    {"kind":"text","at":[7,10],"text":"U1 holds 1.25 V between\nOUT and ADJ, so R1 (125\nohm) carries 1.25 / 125\n= 10 mA, which flows on\nthrough the load.","explain":true},
-    {"kind":"text","at":[8,23],"text":"V2 sweeps the load voltage\nfrom 0 V to 8 V. The current\nstays at 10.0 mA over the\nwhole sweep: IN (12 V) still\nhas 2 V of headroom.","explain":true}
+    {"kind":"text","at":[26,9],"text":"WHAT IT DOES: makes a constant 10 mA that flows through\nwhatever load is connected, whatever voltage the load needs.\n\nHOW IT WORKS: the LM317 (U1) holds 1.25 V between OUT and\nADJ. R1 (125 ohm) is wired between them, so R1 carries 1.25\nV / 125 = 10 mA, always. That current leaves through ADJ and\ngoes into the load (V2 here), so the load current equals\nR1's current plus a 50 uA ADJ-pin current. If the load\nvoltage rises, U1 raises OUT by the same amount to keep 1.25\nV across R1; if it falls, U1 lowers OUT. The current never\nchanges, only the voltage does. It works as long as IN (12\nV) stays above OUT, the load voltage plus 1.25 V.\n\nWATCH: V2 sweeps the load voltage 0 V to 8 V. V load\nfollows, V out follows 1.25 V higher (up to 9.25 V), and I\nR1 stays at 10.0 mA.\n\nTRY: set V2's amplitude (vpp) to 12 V so the load voltage\nreaches IN: the current stays 10.0 mA until the load voltage\nreaches about 10.2 V (OUT 11.45 V, close to IN), then falls\nto zero at 12 V.","explain":true},
+    {"kind":"text","at":[8,23],"text":"V2 stands in for the load: a\nvoltage source swept from 0 V\nto 8 V.","explain":true},
+    {"kind":"text","at":[7,10],"text":"R1 (125 ohm) carries\nthe 1.25 V U1 holds:\n10 mA.","explain":true}
   ]
 }

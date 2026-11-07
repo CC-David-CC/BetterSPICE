@@ -27,8 +27,8 @@
     {"label":"I load","kind":"i","part":"RL"}
   ],
   "graphics": [
-    {"kind":"text","at":[15,8],"text":"V1 is 4.5 V with 1 V\namplitude at 100 Hz;\nCI (1 uF) decouples\nthe input.","explain":true},
-    {"kind":"text","at":[3,-1],"text":"U1 is a 3.3 V LDO with\n250 mV dropout and 65 dB\nPSRR: it needs IN above\n3.55 V to regulate.","explain":true},
-    {"kind":"text","at":[15,5],"text":"On the dips the\noutput follows V in\n- 0.25 V. RL (33\nohm) draws 0.1 A.","explain":true}
+    {"kind":"text","at":[2,-11.1],"text":"WHAT IT DOES: shows how a 3.3 V regulator hides ripple on its input, and what\nhappens when the input sags too low.\n\nHOW IT WORKS: V1 makes 4.5 V with a 1 V swing (3.5 V to 5.5 V) at 100 Hz. U1 holds\nOUT at 3.3 V by acting as a variable resistance between IN and OUT. While IN is\nabove about 3.55 V it has headroom, and its 65 dB ripple rejection turns the 2 V\npeak-to-peak swing into about 1 mV at OUT. When IN dips below 3.55 V, U1's pass\nelement is already fully on and cannot give more: OUT can only follow IN down, 0.25\nV below it, until IN rises again.\n\nWATCH: V in swings 3.5 V to 5.5 V. V out stays at 3.295 V except for short dips to\n3.243 V at the bottom of each cycle.\n\nTRY: set V1's offset to 5: IN never goes below 4 V, the dips disappear and V out\nstays at 3.295 V.","explain":true},
+    {"kind":"text","at":[8.3,6.4],"text":"V1 makes the\nswinging input.\nCI (1 uF)\ndecouples it.","explain":true},
+    {"kind":"text","at":[15,6.4],"text":"U1: 3.3 V, 250 mV\ndropout, 65 dB ripple\nrejection. RL (33\nohm) draws 0.1 A.","explain":true}
   ]
 }
