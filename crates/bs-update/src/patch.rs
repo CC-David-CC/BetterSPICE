@@ -201,7 +201,13 @@ pub fn make(base: &Path, new: &Path, meta: &Meta, private_key: &str, runner: Opt
 
     let tmp = out.with_extension("zip.part");
     {
-        let mut z = zip::ZipWriter::new(fs::File::create(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?);
+        // The program first, so that the zip's offsets count from the start of the file. Counted from the zip's own start,
+        // a zip smaller than the program sends the reader into the program, which holds the same signatures in its code.
+        let mut f = fs::File::create(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
+        if let Some(r) = runner {
+            io::copy(&mut fs::File::open(r).map_err(|e| format!("{}: {e}", r.display()))?, &mut f).map_err(|e| format!("{}: {e}", tmp.display()))?;
+        }
+        let mut z = zip::ZipWriter::new(f);
         let deflate = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).compression_level(Some(9)).large_file(true);
         let err = |e: zip::result::ZipError| e.to_string();
         z.start_file(MANIFEST, deflate).map_err(err)?;
@@ -212,17 +218,12 @@ pub fn make(base: &Path, new: &Path, meta: &Meta, private_key: &str, runner: Opt
             z.start_file(format!("{FILES}{}", f.path), deflate).map_err(err)?;
             io::copy(&mut fs::File::open(&cur[&f.path]).map_err(|e| format!("{}: {e}", f.path))?, &mut z).map_err(|e| format!("{}: {e}", f.path))?;
         }
-        z.finish().map_err(err)?;
+        z.finish().map_err(err)?.sync_all().map_err(|e| format!("{}: {e}", tmp.display()))?;
     }
-    let result = (|| -> io::Result<()> {
-        let mut o = fs::File::create(out)?;
-        if let Some(r) = runner {
-            io::copy(&mut fs::File::open(r)?, &mut o)?;
-        }
-        io::copy(&mut fs::File::open(&tmp)?, &mut o)?;
-        o.sync_all()
-    })();
-    let _ = fs::remove_file(&tmp);
+    let result = fs::rename(&tmp, out);
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
     result.map_err(|e| format!("{}: {e}", out.display()))?;
     #[cfg(unix)]
     if runner.is_some() {
@@ -706,6 +707,32 @@ mod tests {
         let f = fixture(Some(&vec![0x4d; 300_000]));
         apply(&f.patch, &f.install, "0.2.0", &f.public, |_, _| {}).unwrap();
         assert_patched(&f.install);
+    }
+
+    /// A real bs-patch has the zip format's own signatures in its code. A zip smaller than the program must still be found
+    /// behind it, by the reader as installed copies have it (update.json alone is about 1 KB; the program 1.1 MB).
+    #[test]
+    fn a_small_patch_behind_a_program_that_holds_zip_signatures() {
+        let t = Tmp::new("small");
+        let (base, new, install) = (t.0.join("b"), t.0.join("n"), t.0.join("i"));
+        fs::create_dir_all(&base).unwrap();
+        put(&new, "update.json", "with token");
+        put(&install, "update.json", "empty");
+        put(&install, "betterspice.exe", "exe");
+        let mut program = vec![0x4d_u8; 1_100_000];
+        for (at, sig) in [(182_908, b"PK\x05\x06"), (182_582, b"PK\x06\x06"), (284_965, b"PK\x01\x02"), (705_974, b"PK\x01\x02"), (821_048, b"PK\x01\x02"), (142_501, b"PK\x03\x04")] {
+            program[at..at + 4].copy_from_slice(sig);
+        }
+        let runner = t.0.join("runner.bin");
+        fs::write(&runner, &program).unwrap();
+        let (private, public) = sign::generate().unwrap();
+        let patch = t.0.join("p.exe");
+        make(&base, &new, &meta(), &private, Some(&runner), &patch).unwrap();
+        assert_eq!(fs::read(&patch).unwrap()[..program.len()], program[..], "the program still runs: it comes first, unchanged");
+        let a = apply(&patch, &install, "0.2.1", &public, |_, _| {}).unwrap();
+        assert_eq!((a.changed, a.removed, a.unchanged), (1, 0, 0));
+        assert_eq!(get(&install, "update.json"), "with token");
+        assert_eq!(get(&install, "betterspice.exe"), "exe");
     }
 
     #[test]

@@ -23,3 +23,7 @@ static_vcruntime = "3.0"
 [[bin]]
 name = "bs-patch"
 path = "src/bin/bs-patch.rs"
+
+[[example]]
+name = "access-check"
+required-features = ["net"]
