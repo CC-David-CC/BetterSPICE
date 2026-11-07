@@ -73,9 +73,10 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[4,10],"text":"V1 is 120 V rms, 50\nHz. B1 rectifies it;\nRF (1 Mohm) ties AC2\nto ground.","explain":true},
-    {"kind":"text","at":[9,21],"text":"RSH (0.1 ohm) turns the inductor current into a\nvoltage; E1 amplifies it by 10 for the ZCD pin: the\nnext cycle starts when it hits zero.","explain":true},
-    {"kind":"text","at":[33,20],"text":"COMP is held at 1.5 V by\nVC, so every on-time is\n5 us. The peak current\nis Vin x 5 us / 500 uH =\n1.7 A at the line peak.","explain":true},
-    {"kind":"text","at":[36,5],"text":"L1, M1, D1 form the boost stage into VO (400\nV, the bus capacitor). The average current\nfollows the line: power factor close to 1.","explain":true}
+    {"kind":"text","at":[2,26],"text":"WHAT IT DOES: lets a 120 V, 50 Hz line charge a 400 V bus while drawing a current shaped\nlike the line voltage, as a resistor would, instead of gulps at the peaks. About 80 W\ngoes through.\n\nHOW IT WORKS: B1 rectifies the line into humps of 0 to 170 V (RECT). L1, M1 and D1 are a\nboost stage. U1 turns M1 on for about 5 us (COMP, held at 1.5 V, sets that), so the\ncurrent in L1 climbs at RECT/L1 and reaches RECT x 5 us/500 uH: 1.85 A at the top of the\nline, much less near the zero crossings. M1 turns off and L1 pushes its current through\nD1 into the 400 V bus; the current falls. RSH turns it into a voltage, E1 amplifies it\nby 10 for U1's ZCD pin, and when it reaches zero U1 turns M1 on again: there is no\nclock. A triangle averages half its peak, so the average current per cycle is\nproportional to RECT: a sine, power factor near 1. The cycle is 8.7 us (115 kHz) at the\nline peak and 5.3 us (190 kHz) near the zero crossings.\n\nWATCH: I L1 is a train of triangles whose peaks trace the sine up to 1.85 A, averaging\n0.87 A at the top of the line. 80 W goes in and 80 W comes out. Smoothed over 50 us the\ncurrent has power factor 0.999 (0.88 unsmoothed).\n\nTRY: set VC to 2 V: the peak current rises to 2.69 A and the power from 80 W to 115 W.\nAt 1 V: 1.01 A and 45 W.","explain":true},
+    {"kind":"text","at":[5.5,12],"text":"V1 is the 120 V rms,\n50 Hz line. B1\nrectifies it; RF (1\nMohm) ties AC2 to\nground.","explain":true},
+    {"kind":"text","at":[13,21.5],"text":"RSH (0.1 ohm) turns the current of L1\ninto a voltage; E1 amplifies it by 10\nfor the ZCD pin. When the current is\nback to zero U1 starts the next cycle.","explain":true},
+    {"kind":"text","at":[33,18],"text":"VC holds COMP at 1.5\nV, which sets the\non-time at about 5 us.\nVCC1 supplies U1.","explain":true},
+    {"kind":"text","at":[36,5.5],"text":"L1, M1 and D1 store energy from the line\nand pass it to the 400 V bus (VO). M1 on\ncharges L1; M1 off sends it through D1.","explain":true}
   ]
 }

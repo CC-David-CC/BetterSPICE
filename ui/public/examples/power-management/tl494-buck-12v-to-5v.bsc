@@ -64,8 +64,9 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[13,18],"text":"U1 compares COMP with a 2 V\nsawtooth at 100 kHz: duty =\n(COMP - 0.5 V) / 2 V. CC\n(680 nF) sets a slow loop;\nCSS soft-starts.","explain":true},
-    {"kind":"text","at":[20,9],"text":"S1 chops 12 V, D1\nfreewheels L1 (47 uH). D\n= 5 / 12 = 42 %, so COMP\nsettles near 1.33 V.","explain":true},
-    {"kind":"text","at":[29,14],"text":"R1 / R2 set 0.8 V x (1 + 52.5k /\n10k) = 5.0 V into RL (5 ohm).","explain":true}
+    {"kind":"text","at":[16,16],"text":"WHAT IT DOES: steps 12 V down to a regulated 5 V for a 5 ohm load (1 A), with a PWM\ncontroller that watches the output and adjusts how long the switch stays on.\n\nHOW IT WORKS: U1 makes a 100 kHz ramp from 0.5 V to 2.5 V; S1 is on while the ramp is\nbelow COMP, so the on-time fraction is (COMP-0.5)/2: 43.5 % at COMP = 1.37 V. With S1\non, SW is at 12 V and the current in L1 climbs. With S1 off, L1 keeps its current\nflowing, pulls SW just below 0 V until D1 conducts, and the current falls. L1 and C1\naverage this: 43.5 % of 12 V is 5.2 V, less losses, 5.00 V. R1 and R2 give 0.8 V at FB\nwhen Vout = 5 V. The error amplifier compares FB with 0.8 V and charges or discharges\nCC, which moves COMP: Vout low, COMP rises and the pulses widen; Vout high, the\nopposite. COMP stops at the value that gives FB = 0.8 V. The reference ramps up over 1\nms (CSS) for a gentle start.\n\nWATCH: V SW is a 0 to 12 V square wave, high 43.5 % of each 10 us. I L1 is a triangle\nfrom 0.68 A to 1.32 A around 1 A. V out reaches 5.0 V at 5.5 ms with no overshoot and\nthen shows 14 mV of ripple. COMP settles at 1.371 V.\n\nTRY: set VIN to 9 V. The loop raises COMP to 1.65 V and the duty to 57.6 %, and V out\nstays at 5.00 V.","explain":true},
+    {"kind":"text","at":[16,30.5],"text":"U1 compares COMP with a 0.5 V\nto 2.5 V ramp at 100 kHz. CC\n(680 nF) makes the loop slow\nand stable; CSS sets the 1 ms\nsoft start; RRT sets the\nclock.","explain":true},
+    {"kind":"text","at":[14.5,-0.5],"text":"S1 chops 12 V; L1 (47 uH) and\nC1 (100 uF) average it. When\nS1 opens, D1 carries the L1\ncurrent. D = 5/12 = 42 %, plus\nlosses = 43.5 %.","explain":true},
+    {"kind":"text","at":[19,10],"text":"R1 and R2 give FB = 0.8 V when\nVout = 5 V. RL (5 ohm) draws 1 A.","explain":true}
   ]
 }

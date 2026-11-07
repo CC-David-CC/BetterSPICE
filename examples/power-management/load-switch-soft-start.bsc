@@ -27,7 +27,8 @@
     {"label":"I in","kind":"i","part":"U1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[8,2],"text":"VON raises ON at 2 ms. U1 ramps V out\nover its 1 ms rise time instead of\nconnecting 5 V at once.","explain":true},
-    {"kind":"text","at":[14,5],"text":"Inrush = C dV/dt = 100 uF x 5 V\n/ 1 ms = 0.5 A, on top of the\n0.5 A load (RL 10 ohm).","explain":true}
+    {"kind":"text","at":[12.5,-6],"text":"WHAT IT DOES: connects a 5 V supply to a load that has a large capacitor,\nwithout the huge surge of current that a plain switch would cause.\n\nHOW IT WORKS: An empty capacitor looks like a short circuit for an instant.\nCurrent into a capacitor is C x dV/dt, so if the output jumped 5 V in\nmicroseconds the capacitor would take amps. U1 is a load switch: when ON goes\nhigh at 2 ms it does not close at once, it ramps its output up over about 1 ms.\nThat limits dV/dt to about 5 V per millisecond, so the capacitor current is only\n100 uF x 5 V/ms = 0.5 A on average. When ON drops at 6 ms U1 opens and COUT\ndischarges through the 10 ohm load.\n\nWATCH: V out climbs from 0 V at 2 ms to 4.985 V at about 3 ms and I COUT peaks\nat 0.75 A; then the load takes a steady 0.5 A. After 6 ms V out decays through\nRL: 3.3 V at 6.5 ms, 0.37 V at 8.5 ms.\n\nTRY: set U1 t_rise to 50 us. The ramp is 20 times steeper and I COUT peaks at\n14.7 A instead of 0.75 A. With a 2 ms rise it peaks at 0.37 A.","explain":true},
+    {"kind":"text","at":[1.5,-1],"text":"VON raises ON at 2 ms; at 6 ms it drops\nagain. U1 ramps its output up over its 1\nms rise time instead of connecting 5 V\nat once.","explain":true},
+    {"kind":"text","at":[24,7],"text":"COUT (100 uF) is what causes\nthe surge: its current is C\nx dV/dt. RL (10 ohm) is the\nload, 0.5 A at 5 V, and it\nalso discharges COUT when U1\nopens.","explain":true}
   ]
 }

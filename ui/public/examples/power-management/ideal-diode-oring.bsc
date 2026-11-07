@@ -34,8 +34,9 @@
     {"label":"I battery","kind":"i","part":"U2","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[17,5],"text":"VAD is the 12 V adapter.\nIt unplugs at 10 ms and\nreturns at 20 ms. U1\npasses it to VOUT while\nit is the higher.","explain":true},
-    {"kind":"text","at":[17,12],"text":"B1 is an 11.1 V battery.\nU2 turns on when VADAPT\nfalls under it, and U1\nblocks so the battery\ncannot feed the adapter.","explain":true},
-    {"kind":"text","at":[17,9],"text":"COUT (47 uF) bridges the\nswap: VOUT dips to 11.0\nV. RL is 12 ohm.","explain":true}
+    {"kind":"text","at":[16.5,1.5],"text":"WHAT IT DOES: powers a 12 ohm load from whichever source is higher, a 12 V adapter or an\n11.1 V battery, swaps between them without losing the output, and never lets current\nflow back into either source.\n\nHOW IT WORKS: U1 and U2 are ideal diodes: a transistor switch that closes while its\ninput is higher than the output and opens otherwise. With the adapter in, U1 carries the\nwhole 1 A with only 30 mV across it (a Schottky diode would drop 400 mV and waste 0.4 W)\nand VOUT is 11.97 V. The battery is lower than VOUT, so U2 stays open. At 10 ms the\nadapter is unplugged: U1 opens, VOUT falls to the battery level and U2 closes, passing\n0.92 A. U1 blocks, so the battery cannot push current back into the dead adapter. At 20\nms the adapter returns, but U1 takes about 0.75 ms to close, and the battery carries the\nload until then.\n\nWATCH: V out is 11.97 V, steps to 11.02 V at 10 ms, never reaches zero, and returns to\n11.97 V at 20.8 ms. I adapter falls from 1.0 A to 0 as I battery rises from 0 to 0.92 A.\n\nTRY: set B1 to 12.5 V. The battery is now the higher source: V out becomes 12.42 V, the\nbattery carries all 1.03 A, and U1 blocks the adapter with no current in it.","explain":true},
+    {"kind":"text","at":[-9,6],"text":"VAD is the 12 V adapter.\nIt unplugs at 10 ms and\nreturns at 20 ms. U1\npasses it to VOUT only\nwhile it is the higher\nsource.","explain":true},
+    {"kind":"text","at":[-9,16],"text":"B1 is an 11.1 V battery\nwith 50 mohm inside. U2\ncloses when VADAPT falls\nunder it, and U1 opens\nso the battery cannot\nfeed the adapter.","explain":true},
+    {"kind":"text","at":[17,24],"text":"COUT (47 uF) and RL (12\nohm) are the load: 1 A\nat 12 V.","explain":true}
   ]
 }

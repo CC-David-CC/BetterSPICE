@@ -3,258 +3,380 @@
   {
    "at": [
     12,
-    15
+    15.5
    ],
-   "text": "RCC1 and RCC2 (5.1k on CC1 /\nCC2) tell the host this is a\nsink, so it puts 5 V on VBUS.\nVUSB stands for the host."
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns the 5 V from a USB-C port into a steady 3.3 V for a small circuit, and shows the rail barely moving when the load more than triples.\n\nHOW IT WORKS: U1 is a linear regulator: a transistor in series with the supply that U1 opens or closes until its output reads 3.3 V. When the load takes more current the output starts to sag, U1 opens the transistor further and the output holds. Everything above 3.3 V is dropped across that transistor and becomes heat: 1.7 V at 0.32 A is about 0.55 W, so only 66 % of the input power reaches the load. CIN and COUT steady the input and output. RCC1 and RCC2 (5.1 kohm on CC1 and CC2) are how a real USB-C host learns that a device wants power. At 5 ms S1 closes and RL2 joins RL1: the load goes from 100 mA to 320 mA.\n\nWATCH: VBUS stays at 5.000 V. The 3.3 V rail reads 3.298 V before the step and 3.294 V after it, only 4 mV lower. I out steps from 0.100 A to 0.319 A.\n\nTRY: set VUSB to 3.4 V, a weak cable. The rail falls to 3.07 V at 0.32 A, because U1 has run out of headroom."
   },
   {
    "at": [
-    20,
-    10
+    3,
+    23.5
    ],
-   "text": "U1 (AMS1117-3.3, 1.1 V dropout) makes\n3.3 V from VBUS: 3.296 V in the run.\nCIN 10 uF, COUT 22 uF."
+   "wrap": 30,
+   "text": "RCC1 and RCC2 are how a device asks a USB-C host for power: 5.1 kohm from each CC pin to ground. VUSB stands in for the host, here a plain 5 V source, so these resistors show what a real board needs but do not switch anything."
   },
   {
    "at": [
-    29,
-    15
+    20.5,
+    10.5
    ],
-   "text": "RL1 (33 ohm) draws 100 mA. At 5 ms VS1\ncloses S1 and RL2 (15 ohm) adds 220\nmA: 320 mA, and the rail dips briefly."
+   "wrap": 38,
+   "text": "U1 sets 3.3 V by throttling its pass transistor, and the 1.7 V it drops turns into heat. CIN (10 uF) and COUT (22 uF) keep the input and output steady while the load changes."
+  },
+  {
+   "at": [
+    35.5,
+    17.5
+   ],
+   "wrap": 36,
+   "text": "RL1 (33 ohm) is the standing load: 100 mA. At 5 ms VS1 closes S1 and RL2 (15 ohm) joins it: 320 mA in total."
   }
  ],
  "buck-ic-12v-to-3v3-load-step": [
   {
    "at": [
     2,
+    -12
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: steps 12 V down to 3.3 V and holds it when the load jumps from 0.5 A to 0.8 A. The switch and the control loop are inside the buck IC U1.\n\nHOW IT WORKS: U1 connects SW to 12 V for about 30 % of every 2 us (500 kHz) and for the rest lets it fall to just below ground. While SW is at 12 V there is 8.7 V across L1, so its current climbs and charges COUT. When the switch opens, L1 keeps its current flowing and pulls SW below ground until D1 conducts and carries that current to the output; the current in L1 falls. L1 and COUT smooth the pulses into 3.33 V. R1 and R2 feed Vout/4.16 back to FB and U1 compares it with 0.8 V: if Vout sags U1 keeps the switch on longer, if it rises, shorter. It settles where FB = 0.8 V: 0.8x(1+31.6k/10k) = 3.33 V.\n\nWATCH: V out is 3.33 V with 3.5 mV of ripple. I L1 is a triangle from 0.25 A to 0.76 A (0.5 A average). At 4 ms V out dips to about 3.06 V, the pulses widen, I L1 averages 0.8 A, and V out is back at 3.33 V within 0.5 ms.\n\nTRY: set U1 fsw to 250 kHz. Each cycle is twice as long, so the L1 ripple doubles to 1.03 A and the V out ripple grows from 3.5 mV to 12 mV."
+  },
+  {
+   "at": [
+    2,
     19
    ],
-   "text": "U1 is a buck IC with its own switch (500 kHz, 3 A limit). It\nsoft-starts in 1 ms and holds FB at 0.8 V."
+   "wrap": 56,
+   "text": "U1 is the buck IC: it turns its internal switch on and off, and adjusts the on-time until FB reads 0.8 V. Its current limit is set to 3 A, well above this circuit's 1.06 A peak."
   },
   {
    "at": [
     21,
-    4
+    2.5
    ],
-   "text": "CBST (100 nF) powers the high-\nside driver. D1 carries the L1\n(10 uH) current while the switch\nis off: ripple about 0.5 A."
+   "wrap": 30,
+   "text": "CBST (100 nF) is charged from the 12 V input while SW is low. It rides up with SW and gives the high-side switch the gate voltage above 12 V that it needs."
   },
   {
    "at": [
-    25,
-    7
+    25.5,
+    19
    ],
-   "text": "R1 / R2 set 0.8 V x\n(1 + 31.6k / 10k) =\n3.33 V."
+   "wrap": 22,
+   "text": "When the switch opens, L1 keeps pushing its current and drives SW below 0 V. D1 gives that current a path from ground."
+  },
+  {
+   "at": [
+    29.5,
+    4
+   ],
+   "wrap": 26,
+   "text": "R1 and R2 feed back 1/4.16 of Vout: FB = 0.8 V when Vout = 3.33 V."
   },
   {
    "at": [
     31,
-    3
+    0.5
    ],
-   "text": "RL1 (6.6 ohm) draws\n0.5 A. At 4 ms VS1\ncloses S1 and RL2\n(11 ohm) adds 0.3 A:\n0.8 A in total."
+   "wrap": 28,
+   "text": "RL1 (6.6 ohm) draws 0.5 A. At 4 ms VS1 closes S1 and RL2 (11 ohm) adds 0.3 A: 0.8 A in total."
   }
  ],
  "ideal-diode-oring": [
   {
    "at": [
-    17,
-    5
+    16.5,
+    1.5
    ],
-   "text": "VAD is the 12 V adapter.\nIt unplugs at 10 ms and\nreturns at 20 ms. U1\npasses it to VOUT while\nit is the higher."
+   "wrap": 88,
+   "text": "WHAT IT DOES: powers a 12 ohm load from whichever source is higher, a 12 V adapter or an 11.1 V battery, swaps between them without losing the output, and never lets current flow back into either source.\n\nHOW IT WORKS: U1 and U2 are ideal diodes: a transistor switch that closes while its input is higher than the output and opens otherwise. With the adapter in, U1 carries the whole 1 A with only 30 mV across it (a Schottky diode would drop 400 mV and waste 0.4 W) and VOUT is 11.97 V. The battery is lower than VOUT, so U2 stays open. At 10 ms the adapter is unplugged: U1 opens, VOUT falls to the battery level and U2 closes, passing 0.92 A. U1 blocks, so the battery cannot push current back into the dead adapter. At 20 ms the adapter returns, but U1 takes about 0.75 ms to close, and the battery carries the load until then.\n\nWATCH: V out is 11.97 V, steps to 11.02 V at 10 ms, never reaches zero, and returns to 11.97 V at 20.8 ms. I adapter falls from 1.0 A to 0 as I battery rises from 0 to 0.92 A.\n\nTRY: set B1 to 12.5 V. The battery is now the higher source: V out becomes 12.42 V, the battery carries all 1.03 A, and U1 blocks the adapter with no current in it."
+  },
+  {
+   "at": [
+    -9,
+    6
+   ],
+   "wrap": 24,
+   "text": "VAD is the 12 V adapter. It unplugs at 10 ms and returns at 20 ms. U1 passes it to VOUT only while it is the higher source."
+  },
+  {
+   "at": [
+    -9,
+    16
+   ],
+   "wrap": 24,
+   "text": "B1 is an 11.1 V battery with 50 mohm inside. U2 closes when VADAPT falls under it, and U1 opens so the battery cannot feed the adapter."
   },
   {
    "at": [
     17,
-    12
+    24
    ],
-   "text": "B1 is an 11.1 V battery.\nU2 turns on when VADAPT\nfalls under it, and U1\nblocks so the battery\ncannot feed the adapter."
-  },
-  {
-   "at": [
-    17,
-    9
-   ],
-   "text": "COUT (47 uF) bridges the\nswap: VOUT dips to 11.0\nV. RL is 12 ohm."
+   "wrap": 24,
+   "text": "COUT (47 uF) and RL (12 ohm) are the load: 1 A at 12 V."
   }
  ],
  "ldo-power-good-sequencing": [
   {
    "at": [
-    11,
-    10
+    2,
+    -8.5
    ],
-   "text": "VEN enables U1 at 1 ms;\nits 0.5 A limit charges\nC1 (470 uF) and RL1."
+   "wrap": 88,
+   "text": "WHAT IT DOES: brings up two rails in order: 3.3 V first, and 1.8 V only after the 3.3 V is ready, as a chip with separate I/O and core supplies needs.\n\nHOW IT WORKS: U1 and U2 are LDOs (low-dropout regulators) with an enable input and a power-good output. At 1 ms VEN enables U1. Its output rises slowly: U1 supplies only 0.5 A, and that must charge C1 (470 uF) as well as feed RL1. When V3V3 passes 92 % of 3.3 V (3.04 V, at 4.16 ms) U1 lets go of its open-drain power-good pin, which U1 can only pull down, so RPG1 pulls PG1 up. PG1 is also U2's enable, so U2 starts only now and charges C2 the same way until it passes 92 % of 1.8 V (1.66 V, at 5.93 ms) and PG2 goes high.\n\nWATCH: V3V3 ramps from 1 ms and settles at 3.298 V by 4.4 ms. PG1 stays near 0 V until V3V3 crosses 3.04 V, then jumps to 3.27 V. V1V8 then reaches 1.80 V by 6.1 ms.\n\nTRY: set C1 to 100 uF. V3V3 crosses 3.04 V at 1.67 ms instead of 4.16 ms, and PG2 rises at 3.46 ms instead of 5.99 ms."
   },
   {
    "at": [
-    13,
-    19
+    30,
+    12
    ],
-   "text": "PG1 is open drain:\nRPG1 (10k) pulls it\nup once V3V3 passes\n92 % (3.04 V). PG1\nis also U2's enable."
+   "wrap": 24,
+   "text": "VEN raises EN1 at 1 ms. U1 starts at once, but its 0.5 A limit has to charge C1 (470 uF) and feed RL1, so the rail takes about 3 ms."
   },
   {
    "at": [
-    3,
-    20
+    11.5,
+    19.5
    ],
-   "text": "U2 starts after PG1:\ncore after I/O. PG2\nsays both rails are\nup."
+   "wrap": 26,
+   "text": "PG1 is open drain: U1 can only pull it low. Once V3V3 passes 92 % (3.04 V), U1 lets go and RPG1 (10 kohm) pulls PG1 up. PG1 is also U2's enable."
+  },
+  {
+   "at": [
+    3.5,
+    22.5
+   ],
+   "wrap": 24,
+   "text": "U2 waits for PG1, so the 1.8 V core supply starts after the 3.3 V I/O supply. PG2 tells the rest of the board that both rails are up."
   }
  ],
  "llc-half-bridge-resonance": [
   {
    "at": [
-    6,
-    5
+    24,
+    22
    ],
-   "text": "U1 drives S1 and S2 at 50 % duty with\n100 ns dead time. fmin and fmax are\npinned at 100.7 kHz, the resonance."
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns a 100 V DC bus into a 100 kHz sine across a 100 ohm load, 58.6 V peak: two switches chop the bus and a series resonant tank picks out the sine. It is an LLC converter's front end without its transformer and rectifier.\n\nHOW IT WORKS: In one 10 us cycle, U1 turns S1 on for half a period: SW jumps to 100 V and pushes the tank (Lr and Cr in series, then RL in parallel with Lm). The current in Lr follows a sine: from -0.44 A (still flowing back toward the bus) through zero to +0.72 A. S1 opens, both switches stay off for the 100 ns dead time so the bus is never shorted, S2 closes, SW sits at 0 V and the current swings down to -0.72 A. Cr blocks DC (it holds about 50 V), so the load sees only the swing around it. Lr and Cr resonate at 100.7 kHz, where their opposition cancels, so the load gets nearly the whole sine part of the square wave: 63.7 V peak in theory, 58.6 V here after Lm and the dead time take their share. U1 is pinned at 100.69 kHz.\n\nWATCH: V SW is a 0 to 100 V square wave at 50 %; V load is a sine of +/-58.6 V; I Lr is a sine of +/-0.72 A.\n\nTRY: set U1 fmin and fmax to 80 kHz: V load peaks at 69.6 V. At 130 kHz it falls to 51.2 V. Below resonance the tank passes more and above it less: that is how an LLC converter regulates."
   },
   {
    "at": [
-    24,
-    20
+    7.5,
+    4
    ],
-   "text": "S1 (high) and S2 (low) with body diodes D1 and D2\nmake a square wave on SW from the 100 V bus. VBT\nfloats 12 V on SW for the high-side drive."
+   "wrap": 36,
+   "text": "U1 is the controller. It makes the gate signals for S1 and S2 at 50 % duty, with 100 ns of dead time, at 100.69 kHz."
+  },
+  {
+   "at": [
+    21,
+    14.5
+   ],
+   "wrap": 24,
+   "text": "S1 (high side) and S2 (low side) connect SW to the 100 V bus or to ground in turn. D1 and D2 are their body diodes. VBT keeps 12 V across the gate drive of S1 as SW moves."
   },
   {
    "at": [
     44,
-    10
+    12
    ],
-   "text": "LR (50 uH) and CR (50 nF)\nresonate at 1 / (2 pi sqrt(LR\nCR)) = 100.7 kHz. LM (250 uH)\nand RL (100 ohm) in parallel.\nLoad peak 58.5 V."
+   "wrap": 26,
+   "text": "Lr (50 uH) and Cr (50 nF) resonate at 100.7 kHz and pass the sine; Lm (250 uH) and RL (100 ohm) are the load side."
   },
   {
    "at": [
     2,
-    23
+    22.5
    ],
-   "text": "CC, RG, CSS and RRT sit on\nthe controller's COMP, GATE,\nSS and RT pins."
+   "wrap": 30,
+   "text": "CC, RG, CSS and RRT set the controller's COMP, GATE, SS and RT pins."
   }
  ],
  "load-switch-soft-start": [
   {
    "at": [
-    8,
-    2
+    12.5,
+    -6
    ],
-   "text": "VON raises ON at 2 ms. U1 ramps V out\nover its 1 ms rise time instead of\nconnecting 5 V at once."
+   "wrap": 80,
+   "text": "WHAT IT DOES: connects a 5 V supply to a load that has a large capacitor, without the huge surge of current that a plain switch would cause.\n\nHOW IT WORKS: An empty capacitor looks like a short circuit for an instant. Current into a capacitor is C x dV/dt, so if the output jumped 5 V in microseconds the capacitor would take amps. U1 is a load switch: when ON goes high at 2 ms it does not close at once, it ramps its output up over about 1 ms. That limits dV/dt to about 5 V per millisecond, so the capacitor current is only 100 uF x 5 V/ms = 0.5 A on average. When ON drops at 6 ms U1 opens and COUT discharges through the 10 ohm load.\n\nWATCH: V out climbs from 0 V at 2 ms to 4.985 V at about 3 ms and I COUT peaks at 0.75 A; then the load takes a steady 0.5 A. After 6 ms V out decays through RL: 3.3 V at 6.5 ms, 0.37 V at 8.5 ms.\n\nTRY: set U1 t_rise to 50 us. The ramp is 20 times steeper and I COUT peaks at 14.7 A instead of 0.75 A. With a 2 ms rise it peaks at 0.37 A."
   },
   {
    "at": [
-    14,
-    5
+    1.5,
+    -1
    ],
-   "text": "Inrush = C dV/dt = 100 uF x 5 V\n/ 1 ms = 0.5 A, on top of the\n0.5 A load (RL 10 ohm)."
+   "wrap": 40,
+   "text": "VON raises ON at 2 ms; at 6 ms it drops again. U1 ramps its output up over its 1 ms rise time instead of connecting 5 V at once."
+  },
+  {
+   "at": [
+    24,
+    7
+   ],
+   "wrap": 28,
+   "text": "COUT (100 uF) is what causes the surge: its current is C x dV/dt. RL (10 ohm) is the load, 0.5 A at 5 V, and it also discharges COUT when U1 opens."
   }
  ],
  "pfc-transition-mode-boost": [
   {
    "at": [
-    4,
-    10
+    2,
+    26
    ],
-   "text": "V1 is 120 V rms, 50\nHz. B1 rectifies it;\nRF (1 Mohm) ties AC2\nto ground."
+   "wrap": 88,
+   "text": "WHAT IT DOES: lets a 120 V, 50 Hz line charge a 400 V bus while drawing a current shaped like the line voltage, as a resistor would, instead of gulps at the peaks. About 80 W goes through.\n\nHOW IT WORKS: B1 rectifies the line into humps of 0 to 170 V (RECT). L1, M1 and D1 are a boost stage. U1 turns M1 on for about 5 us (COMP, held at 1.5 V, sets that), so the current in L1 climbs at RECT/L1 and reaches RECT x 5 us/500 uH: 1.85 A at the top of the line, much less near the zero crossings. M1 turns off and L1 pushes its current through D1 into the 400 V bus; the current falls. RSH turns it into a voltage, E1 amplifies it by 10 for U1's ZCD pin, and when it reaches zero U1 turns M1 on again: there is no clock. A triangle averages half its peak, so the average current per cycle is proportional to RECT: a sine, power factor near 1. The cycle is 8.7 us (115 kHz) at the line peak and 5.3 us (190 kHz) near the zero crossings.\n\nWATCH: I L1 is a train of triangles whose peaks trace the sine up to 1.85 A, averaging 0.87 A at the top of the line. 80 W goes in and 80 W comes out. Smoothed over 50 us the current has power factor 0.999 (0.88 unsmoothed).\n\nTRY: set VC to 2 V: the peak current rises to 2.69 A and the power from 80 W to 115 W. At 1 V: 1.01 A and 45 W."
   },
   {
    "at": [
-    9,
-    21
+    5.5,
+    12
    ],
-   "text": "RSH (0.1 ohm) turns the inductor current into a\nvoltage; E1 amplifies it by 10 for the ZCD pin: the\nnext cycle starts when it hits zero."
+   "wrap": 22,
+   "text": "V1 is the 120 V rms, 50 Hz line. B1 rectifies it; RF (1 Mohm) ties AC2 to ground."
+  },
+  {
+   "at": [
+    13,
+    21.5
+   ],
+   "wrap": 40,
+   "text": "RSH (0.1 ohm) turns the current of L1 into a voltage; E1 amplifies it by 10 for the ZCD pin. When the current is back to zero U1 starts the next cycle."
   },
   {
    "at": [
     33,
-    20
+    18
    ],
-   "text": "COMP is held at 1.5 V by\nVC, so every on-time is\n5 us. The peak current\nis Vin x 5 us / 500 uH =\n1.7 A at the line peak."
+   "wrap": 22,
+   "text": "VC holds COMP at 1.5 V, which sets the on-time at about 5 us. VCC1 supplies U1."
   },
   {
    "at": [
     36,
-    5
+    5.5
    ],
-   "text": "L1, M1, D1 form the boost stage into VO (400\nV, the bus capacitor). The average current\nfollows the line: power factor close to 1."
+   "wrap": 40,
+   "text": "L1, M1 and D1 store energy from the line and pass it to the 400 V bus (VO). M1 on charges L1; M1 off sends it through D1."
   }
  ],
  "tl494-buck-12v-to-5v": [
   {
    "at": [
-    13,
-    18
+    16,
+    16
    ],
-   "text": "U1 compares COMP with a 2 V\nsawtooth at 100 kHz: duty =\n(COMP - 0.5 V) / 2 V. CC\n(680 nF) sets a slow loop;\nCSS soft-starts."
+   "wrap": 88,
+   "text": "WHAT IT DOES: steps 12 V down to a regulated 5 V for a 5 ohm load (1 A), with a PWM controller that watches the output and adjusts how long the switch stays on.\n\nHOW IT WORKS: U1 makes a 100 kHz ramp from 0.5 V to 2.5 V; S1 is on while the ramp is below COMP, so the on-time fraction is (COMP-0.5)/2: 43.5 % at COMP = 1.37 V. With S1 on, SW is at 12 V and the current in L1 climbs. With S1 off, L1 keeps its current flowing, pulls SW just below 0 V until D1 conducts, and the current falls. L1 and C1 average this: 43.5 % of 12 V is 5.2 V, less losses, 5.00 V. R1 and R2 give 0.8 V at FB when Vout = 5 V. The error amplifier compares FB with 0.8 V and charges or discharges CC, which moves COMP: Vout low, COMP rises and the pulses widen; Vout high, the opposite. COMP stops at the value that gives FB = 0.8 V. The reference ramps up over 1 ms (CSS) for a gentle start.\n\nWATCH: V SW is a 0 to 12 V square wave, high 43.5 % of each 10 us. I L1 is a triangle from 0.68 A to 1.32 A around 1 A. V out reaches 5.0 V at 5.5 ms with no overshoot and then shows 14 mV of ripple. COMP settles at 1.371 V.\n\nTRY: set VIN to 9 V. The loop raises COMP to 1.65 V and the duty to 57.6 %, and V out stays at 5.00 V."
   },
   {
    "at": [
-    20,
-    9
+    16,
+    30.5
    ],
-   "text": "S1 chops 12 V, D1\nfreewheels L1 (47 uH). D\n= 5 / 12 = 42 %, so COMP\nsettles near 1.33 V."
+   "wrap": 30,
+   "text": "U1 compares COMP with a 0.5 V to 2.5 V ramp at 100 kHz. CC (680 nF) makes the loop slow and stable; CSS sets the 1 ms soft start; RRT sets the clock."
   },
   {
    "at": [
-    29,
-    14
+    14.5,
+    -0.5
    ],
-   "text": "R1 / R2 set 0.8 V x (1 + 52.5k /\n10k) = 5.0 V into RL (5 ohm)."
+   "wrap": 30,
+   "text": "S1 chops 12 V; L1 (47 uH) and C1 (100 uF) average it. When S1 opens, D1 carries the L1 current. D = 5/12 = 42 %, plus losses = 43.5 %."
+  },
+  {
+   "at": [
+    19,
+    10
+   ],
+   "wrap": 34,
+   "text": "R1 and R2 give FB = 0.8 V when Vout = 5 V. RL (5 ohm) draws 1 A."
   }
  ],
  "tps40200-buck-bootstrap-driver": [
   {
    "at": [
-    4,
-    16
+    24,
+    24.5
    ],
-   "text": "U1 is a 200 kHz\nvoltage-mode\ncontroller with a\n0.7 V reference."
+   "wrap": 88,
+   "text": "WHAT IT DOES: steps 12 V down to 3.3 V at 1 A, and shows how a high-side N-channel switch gets a gate voltage above the supply: the bootstrap.\n\nHOW IT WORKS: An N-channel MOSFET needs its gate about 10 V above its source to be on. With M1 on, its source (SW) is at 12 V, so the gate must reach 22 V or more: higher than any rail on the board. CB makes it. While M1 is off, L1 and D1 hold SW at about -0.3 V and U2's internal diode charges CB from VCC to about 11.9 V. When U1 asks for M1 on, U2 connects HO to VB, the top of CB. As SW rises, CB's lower plate rises with it, VB reaches 23.9 V, and HO keeps about 11.9 V across M1's gate for the whole on-time. When M1 turns off, L1 drags SW below ground, D1 conducts and CB recharges. The rest is an ordinary buck: M1 is on 30 % of each 5 us (200 kHz), adjusted by U1 until FB = 0.7 V: 0.7x(1+37.4k/10k) = 3.32 V.\n\nWATCH: V SW swings from -0.3 V to 12 V and V HO from -0.3 V to 23.9 V. V out is 3.32 V with 12 mV of ripple; I L1 runs 0.71 A to 1.30 A.\n\nTRY: set VIN to 18 V. The duty falls to 20 %, V out stays 3.32 V and HO reaches 35.9 V: the driver is powered from VIN, so the gate rides 18 V above SW."
   },
   {
    "at": [
-    29,
-    8
+    16,
+    21
    ],
-   "text": "U2 drives the high-side\nNMOS M1. CB (100 nF) is\nrecharged from VDD\nthrough U2's bootstrap\ndiode while SW is low."
+   "wrap": 24,
+   "text": "U1 is the controller: 200 kHz, with a 0.7 V reference. CC (1 uF) and CSS soften the loop and the start; RRT sets the clock."
+  },
+  {
+   "at": [
+    31,
+    5.5
+   ],
+   "wrap": 36,
+   "text": "U2 is the driver of the high-side switch M1. It charges CB (100 nF) from VCC when SW is low, then uses CB as a floating supply for the gate."
   },
   {
    "at": [
     47,
-    9
+    8.5
    ],
-   "text": "HO rides on SW: it swings from 0\nup to 23.9 V while SW reaches 12\nV, so M1 keeps about 12 V of\ngate drive. D1 freewheels L1."
+   "wrap": 36,
+   "text": "M1 is on while HO is about 11.9 V above SW. When M1 turns off, L1 pulls SW below ground and D1 carries the current."
   },
   {
    "at": [
-    51,
-    24
+    50,
+    24.5
    ],
-   "text": "R1 / R2 set 0.7 V x\n(1 + 37.4k / 10k) =\n3.32 V. RL (3.3 ohm)\ndraws 1 A."
+   "wrap": 26,
+   "text": "R1 and R2 divide Vout by 4.74 down to FB = 0.7 V. RL (3.3 ohm) draws 1 A."
   }
  ],
  "uc3843-boost-12v-to-24v": [
   {
    "at": [
     16,
+    20.5
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: boosts 12 V up to 24 V for a 48 ohm load (0.5 A, 12 W): an inductor stores energy from the input, then dumps it onto the output capacitor, and the controller watches the inductor current.\n\nHOW IT WORKS: In each 10 us cycle, at the clock tick U1 turns M1 on. 12 V sits across L1 (through RS to ground) and its current rises at 12 V/22 uH = 0.55 A/us, while C1 alone feeds the load. RS turns the current into a voltage (CS = I x 0.1 ohm); when CS reaches the limit COMP sets (0.24 V, 2.4 A, after 4.4 us) U1 turns M1 off. L1 keeps its current flowing, so its bottom end flies above 24 V, D1 conducts and the current goes into C1 and the load, falling at 0.57 A/us to zero after 4.2 us; the next tick comes 1.4 us later. U1 compares FB with 2.5 V: Vout low raises COMP, so the limit and each packet of energy grow; Vout high lowers it. It settles at FB = 2.5 V: 2.5x(1+86.4k/10k) = 24.1 V.\n\nWATCH: I L1 is a train of triangles from 0 to 2.39 A, M1 on 44 % of each cycle; V CS peaks at 0.24 V; V out is 24.1 V with 53 mV of ripple.\n\nTRY: set RL to 24 ohm (1 A out). COMP rises from 2.49 V to 2.87 V, the peak current to 3.46 A and the duty to 52 %; the current no longer falls to zero (minimum 0.7 A) and V out stays 24.1 V."
+  },
+  {
+   "at": [
+    23,
+    -1.5
+   ],
+   "wrap": 36,
+   "text": "L1 (22 uH), M1, D1 and C1 are the boost stage. M1 on charges L1 from 12 V; M1 off sends L1's current through D1 into C1."
+  },
+  {
+   "at": [
+    29.5,
+    14.5
+   ],
+   "wrap": 20,
+   "text": "RS (0.1 ohm) turns the M1 current into the voltage CS. U1 ends the cycle when CS reaches the limit COMP sets: 0.24 V is 2.4 A."
+  },
+  {
+   "at": [
+    41.5,
     5
    ],
-   "text": "A boost stage: M1 on charges L1\n(22 uH) from 12 V, D1 passes it\nto C1. D = 1 - 12 / 24 = 50 %."
+   "wrap": 22,
+   "text": "R1 and R2 divide Vout by 9.64 so that FB = 2.5 V when Vout = 24.1 V."
   },
   {
    "at": [
-    15,
-    12
+    6,
+    30.5
    ],
-   "text": "U1 turns M1 on each\nclock and off when CS\nacross RS (0.1 ohm)\nreaches its limit: the\npeak is 2.4 A, 0.24 V."
-  },
-  {
-   "at": [
-    13,
-    18
-   ],
-   "text": "R1 / R2 set 2.5 V x (1 + 86.4k /\n10k) = 24 V. RC, CC and CP\ncompensate the error amplifier."
-  },
-  {
-   "at": [
-    7,
-    30
-   ],
-   "text": "CSS gives the 2 ms soft start;\nRRT sets the timing."
+   "wrap": 36,
+   "text": "RC, CC and CP on COMP set how fast the loop reacts. CSS gives the 2 ms soft start, RRT sets the 100 kHz clock."
   }
  ]
 }
