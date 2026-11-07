@@ -10,6 +10,8 @@ const is = (R, net, t0, t1, key, want, tol, what = `${net} ${key}`) => {
 const val = (R, g, want, tol, what) => { R.logs.push(`${what} = ${g.toPrecision(4)} (want ${want} +- ${tol})`); return Math.abs(g - want) <= tol ? [] : [`${what}: ${g.toPrecision(4)}, expected ${want} +- ${tol}`]; };
 
 export const checks = {
+  // SEPIC, continuous conduction: Vout = Vin D / (1 - D) = 9 x 0.58 / 0.42 = 12.4 V ideal; 12.2 V with the diode, DCR and switch drops
+  'sepic': R => is(R, 'VOUT', 9e-3, 1e-2, 'mean', 12.2, 0.3, 'output at 58 % duty'),
   // bridge: A = 5 x 10 / 20 = 2.5 V, B = 5 x 5.3 / 15.3 = 1.732 V at 40 degrees; 3 x 0.768 = 2.30 V (2.34 V with the real NTC, 5.15 k)
   'ntc-bridge-amplifier': R => [...is(R, 'A', 0, 2e-3, 'mean', 2.5, 0.01), ...is(R, 'B', 0, 2e-3, 'mean', 1.72, 0.03), ...is(R, 'OUT', 1e-3, 2e-3, 'mean', 2.34, 0.08)],
   // 3.3 V lines: (3.3 - 1.9 - 0.2 buffer) / 330 = 3.6 mA in the lit LED; two LEDs in series (about 3.8 V) cannot conduct: every other LED below 20 uA

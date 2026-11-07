@@ -99,14 +99,14 @@ export default function (def) {
   });
 
   def({ slug: 'sepic', category: cat, name: 'SEPIC, 9 V to 12 V',
-    description: 'A SEPIC steps up or down without inverting: C1 couples the switch node to L2, and D1 feeds the output. At 58 % duty 9 V in gives about 12 V out. Lower the duty below 50 % to step down.',
+    description: 'A SEPIC steps up or down without inverting: C1 couples the switch node to L2, and D1 feeds the output. At 58 % duty 9 V in gives about 12 V out (12.2 V simulated; ideal Vin·D/(1 − D) = 12.4 V). Lower the duty below 50 % to step down: 45 % gives 7.1 V (ideal 7.4 V). The two inductors are 100 µH so their currents stay continuous at the 24 Ω load; with 47 µH they reached zero each cycle and 45 % still gave 9.1 V.',
     sim: SIM(20) }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 14, { v: 9 });
-    horz(c, 'L1', 'ind', 2, 2, 12, { l: 47e-6, dcr: 0.03 });
+    horz(c, 'L1', 'ind', 2, 2, 12, { l: 100e-6, dcr: 0.03 });
     c.wire([12, 2], [12, 4]);
     lowSide(c, 'M1', 'VG1', 12, 4, 6, 14, 0.58);
     horz(c, 'C1', 'cap', 2, 12, 18, { c: 10e-6 });
-    vert(c, 'L2', 'ind', 18, 2, 14, { l: 47e-6, dcr: 0.03 });
+    vert(c, 'L2', 'ind', 18, 2, 14, { l: 100e-6, dcr: 0.03 });
     horz(c, 'D1', 'diode', 2, 18, 24, SK, { variant: 'schottky' });
     vert(c, 'C2', 'cap', 24, 2, 14, { c: 100e-6, esr: 0.03 });
     c.wire([24, 2], [28, 2]);
