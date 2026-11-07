@@ -91,7 +91,7 @@ async function f1At(x, y, id, label, { keep = false, pg = page } = {}) {
   await pg.keyboard.press('F1');
   const s = await waitGuide(id);
   const ok = s && s.open && s.nav === id && s.unit === unitOf.get(R(id))?.key && s.vis;
-  check(`${label} -> ${id}`, ok, ok ? '' : JSON.stringify(s));
+  check(`${label} -> ${id}`, ok, ok ? '' : JSON.stringify(s) + ' | at the time: ' + JSON.stringify(await pg.evaluate(() => { try { const c = window.__bsHelp.current(); return { help: c.help, self: c.self }; } catch (e) { return String(e); } })));
   return s;
 }
 const centre = async sel => ev(sel => {
@@ -120,6 +120,21 @@ const closeExtra = async () => { for (const p of await browser.pages()) if (p !=
 const resetUi = async () => { await ev(() => window.__bsHelp.close()); for (let i = 0; i < 3; i++) await press('Escape'); await sleep(100); };
 
 // ---------------------------------------------------------------- sections
+await run('first start', async () => {
+  // a fresh profile shows the guided tours' welcome card over the dimmed window: F1 works there, the guide is in front
+  // of it, and the card is still there afterwards
+  await sleep(500);
+  if (!(await ev(() => !!document.querySelector('.tut-wel')))) { console.log('   (no welcome card in this profile)'); return; }
+  const c = await centre('.tut-wel h1');
+  await f1At(c[0], c[1], 'tours#Start a tour', 'welcome card');
+  const front = await ev(() => { const g = document.querySelector('.guide-root').getBoundingClientRect(); const e = document.elementFromPoint(g.left + g.width / 2, g.top + 140); return { guideOnTop: !!e?.closest('.guide-root'), card: !!document.querySelector('.tut-wel') }; });
+  check('the guide is in front of the welcome card, which stays', front.guideOnTop && front.card, JSON.stringify(front));
+  await f1At(40, 500, 'tours', 'the dimmed window behind the card');
+  await ev(() => window.__bsHelp.close());
+  await click('.tut-quiet');
+  check('Not now dismisses the welcome card', !(await ev(() => !!document.querySelector('.tut-wel'))));
+});
+
 await run('map', async () => {
   // every region of the window has a rule: hover it and see what F1 would open
   for (const r of M.REGIONS) {

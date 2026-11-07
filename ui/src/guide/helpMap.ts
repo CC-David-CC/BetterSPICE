@@ -169,6 +169,11 @@ export const RULES: Rule[] = [
   { sel: '.symed .dlg-f', to: 'symbols#What Save does', what: 'Save' },
   { sel: '.symed', to: 'symbols', what: 'Symbol editor' },
 
+  // ---------------------------------------------------------------- guided tours (the welcome card on a first start, and a tour's step cards)
+  { sel: '.tut-wel, .tut-wel *', to: 'tours#Start a tour', what: 'the tour offer' },
+  { sel: '.tut-card', to: 'tours#What a step looks like', what: 'a tour step' },
+  { sel: '.tut-root', to: 'tours', what: 'the guided tours' },
+
   // ---------------------------------------------------------------- toasts
   { sel: '.toasts .toast', to: 'window#Messages', what: 'a message' },
 ];

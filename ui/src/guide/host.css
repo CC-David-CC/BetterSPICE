@@ -3,8 +3,8 @@
 .f1-hint:hover { color: var(--text); }
 .f1-hint kbd { height: 16px; font-size: 9.5px; }
 
-.guide-float {
-  position: fixed; top: 84px; bottom: 26px; right: 0; z-index: 60; width: var(--guide-w, 520px); max-width: 94vw; min-width: 320px;
+.guide-float { /* above the dialogs' backdrop (40), the messages (90) and the guided tours' dimming (500) */
+  position: fixed; top: 84px; bottom: 26px; right: 0; z-index: 520; width: var(--guide-w, 520px); max-width: 94vw; min-width: 320px;
   display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--rule); border-top: 2px solid var(--accent);
 }
 .popout-root > .guide-float { top: 0; bottom: 0; }
