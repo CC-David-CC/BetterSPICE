@@ -112,7 +112,7 @@
   },
   {
    "at": [
-    13.5,
+    15,
     10.8
    ],
    "wrap": 28,
@@ -121,7 +121,7 @@
   {
    "at": [
     13.5,
-    25.3
+    25.8
    ],
    "wrap": 32,
    "text": "U1 turns temperature into a PWM duty."
@@ -307,10 +307,10 @@
   {
    "at": [
     52.5,
-    8.3
+    7.3
    ],
    "wrap": 24,
-   "text": "D1 lights with the heater drive."
+   "text": "D1 lights brighter as the heater drive U rises, so you can see how hard the controller is heating."
   }
  ],
  "servo-position-loop": [

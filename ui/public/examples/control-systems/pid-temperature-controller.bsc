@@ -39,6 +39,6 @@
     {"kind":"text","at":[4.8,13.2],"text":"VS is the setpoint,\nstepping from 1 V to 2 V\nat 40 ms.","explain":true},
     {"kind":"text","at":[14,24.3],"text":"U1 is the PID controller. Its\noutput U is the heater drive,\nlimited to 0 to 5 V.","explain":true},
     {"kind":"text","at":[26,22.1],"text":"The body: RUP feeds heat in, CP stores it\nand RLP lets it leak out to the\nsurroundings. T is the voltage on CP.","explain":true},
-    {"kind":"text","at":[52.5,8.3],"text":"D1 lights with the\nheater drive.","explain":true}
+    {"kind":"text","at":[52.5,7.3],"text":"D1 lights brighter as\nthe heater drive U\nrises, so you can see\nhow hard the controller\nis heating.","explain":true}
   ]
 }
