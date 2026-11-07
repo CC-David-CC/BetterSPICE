@@ -62,7 +62,9 @@
     {"label":"Sg","kind":"v","at":[26,25]}
   ],
   "graphics": [
-    {"kind":"text","at":[27,37.5],"text":"U1 puts the segment pattern of one digit on a-g (and the dot\nSP), pulls that digit's common (D1..D4) low for 250 us, then\nmoves on. All four digits are refreshed 1000 times a second,\nso 12 pins show 1234 instead of 32.","explain":true},
-    {"kind":"text","at":[38.5,13.5],"text":"R0..R7 (330 R) limit the segment\ncurrent to about 8.8 mA.","explain":true}
+    {"kind":"text","at":[-2.71,10.86],"text":"WHAT IT DOES: shows the number 1234 on a four-digit seven-segment\ndisplay with twelve pins instead of thirty-two.\n\nHOW IT WORKS: every digit is made of seven segments, a to g, and the\nfour digits share the same seven segment lines Sa to Sg. Each digit\nhas its own select line D1 to D4 connected to its common cathode. A\nsegment lights only when its line is high and its digit's select line\nis low. U1 steps through the digits: it puts the segments for the\ndigit 1 on the shared lines, pulls D1 low and waits 250 us, then puts\nthe pattern for 2 on the same lines and pulls D2 low, and so on. After\nD4 it starts again, so the whole display refreshes 1000 times a\nsecond. Each digit is lit a quarter of the time, but the eye cannot\nfollow so fast and sees all four digits lit. The resistors R0 to R7\nlimit each segment line's current.\n\nWATCH: D1 to D4 each go low for 250 us in turn, a staircase, and are\nhigh otherwise. Sb is high in every step, because b is part of 1, 2, 3\nand 4. Sa is high only in steps 2 and 3 (the digits 2 and 3 use it). A\nlit segment carries 8.8 mA.\n\nTRY: change R0 to 1k. Segment a falls from 8.8 mA to 3.0 mA in digits\n2 and 3 at once, because the four digits share R0.","explain":true},
+    {"kind":"text","at":[26.4,36.98],"text":"U1 puts the pattern of one\ndigit on the segment lines\nand selects that digit, in\nturn.","explain":true},
+    {"kind":"text","at":[33.68,36.76],"text":"One resistor per\nsegment line, shared\nby all four digits.","explain":true},
+    {"kind":"text","at":[46.3,16.84],"text":"The four-digit\ndisplay:\nsegments in\ncommon, one\nselect line\nper digit.","explain":true}
   ]
 }

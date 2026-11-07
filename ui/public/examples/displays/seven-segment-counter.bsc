@@ -85,6 +85,10 @@
     {"label":"Clock","kind":"v","at":[54,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[18,28],"text":"VCLK (100 Hz) clocks counter U1 (74HC161). U2, a NAND of QA\nand QD, pulls NLOAD low at count 9, so the next clock loads\n0: it counts 0 to 9. U3 (CD4511) decodes QD..QA into\nsegments a to g; RA..RG (330 R) limit the current into the\ndisplay U4, which changes digit every 10 ms.","explain":true}
+    {"kind":"text","at":[35.01,27.91],"text":"WHAT IT DOES: counts from 0 to 9 on a seven-segment display, one step every 10 ms, and\nstarts again at 0.\n\nHOW IT WORKS: U1 is a 74HC161, a 4-bit counter. On each rising edge of the 100 Hz clock\nits count goes up by one, and its outputs QA to QD show the count in binary. It would\ncount on up to 15, so U2, a NAND gate (output low only when both inputs are high), watches\nQA and QD. They are both high only at 9 (binary 1001), and U2 then pulls NLOAD low. At the\nnext clock edge the counter loads its data inputs, which are all 0, instead of counting,\nso after 9 it returns to 0. U3, a CD4511, decodes the binary count into the seven segment\nlines, high for the segments that make that digit. A 330 ohm resistor on each line limits\nthe current, and U4 is a common-cathode display, so a segment lights when its line is\nhigh.","explain":true},
+    {"kind":"text","at":[18.19,27.91],"text":"WATCH: QA toggles every 10 ms (50 Hz), QB every 20 ms, QC\nevery 40 ms and QD every 80 ms. Segment a is high for every\ndigit except 1, 4 and 6 (the 4511 draws a 6 without its top\nbar). Each lit segment carries about 3.7 mA.\n\nTRY: change the clock VCLK to a 5 ms period (width 2.5 ms,\ndelay 2.5 ms). The counting runs twice as fast: QA toggles\nat 100 Hz and the digit changes every 5 ms.","explain":true},
+    {"kind":"text","at":[6.3,35.36],"text":"U1 counts. U2 notices 9 and\nloads 0 on the next clock,\nso the count wraps.","explain":true},
+    {"kind":"text","at":[20.54,24.86],"text":"U3 decodes the binary\ncount into the segments\nof a digit.","explain":true},
+    {"kind":"text","at":[48.3,11.58],"text":"The display. RA to\nRG, 330 ohm, limit\nthe segment\ncurrents.","explain":true}
   ]
 }

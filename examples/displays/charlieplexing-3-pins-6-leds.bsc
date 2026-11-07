@@ -56,7 +56,10 @@
     {"label":"L2","kind":"v","at":[35,38]}
   ],
   "graphics": [
-    {"kind":"text","at":[38,29],"text":"T0..T2 are tri-state buffers: for each step U1 sets one line\nhigh, one low and switches the third to Hi-Z. Each pair of\nlines carries two LEDs in opposite directions, so only one\nof the six LEDs conducts per step. U1 steps through all six\nat 6 kHz, so each LED is lit one step in six.","explain":true},
-    {"kind":"text","at":[54,16],"text":"R0..R5 (330 R) limit the lit LED to about 7 mA.","explain":true}
+    {"kind":"text","at":[37.3,26.96],"text":"WHAT IT DOES: lights six LEDs, one at a time, with only three controller lines. Direct\nwiring would take six.\n\nHOW IT WORKS: each pair of lines, L0-L1, L0-L2 and L1-L2, has two LEDs between them,\npointing in opposite directions (D01 and D10, and so on). An LED lights only when the line\nat its anode is high and the line at its cathode is low. At each step, U1 makes one line\nhigh and one line low, and tells the tri-state gate T of the third line to let go of it\n(high impedance), so that line floats and neither pulls current in nor out. Only the one\nLED that points from the high line to the low line then conducts. Each LED has its own 330\nohm resistor. U1 goes through all six LEDs at 6 kHz, 167 us each, so each is on one sixth\nof the time and the eye sees them all lit.","explain":true},
+    {"kind":"text","at":[37.3,35.68],"text":"WATCH: in the first step L0 is high (4.6 V), L1 is low (0.33 V) and L2 floats\nnear 2.6 V, and I LED 01 is 7.4 mA. The next steps light 10, 02, 20, 12 and 21\nin turn. The floating line is not perfectly dead: the two LEDs in series through\nit (D02 and D21 in this step) pass a faint ghost current of about 0.8 mA,\nbecause 4.3 V is enough to push a little current through two LEDs.\n\nTRY: set R0 to 1k. D01 falls from 7.4 mA to 2.9 mA while the other five LEDs are\nunchanged.","explain":true},
+    {"kind":"text","at":[20.7,32.06],"text":"U1 decides, for each\nstep, which line is\nhigh, which is low\nand which is\nreleased.","explain":true},
+    {"kind":"text","at":[34.05,18.84],"text":"Each tri-state gate\neither passes its drive\nlevel on to its line or\ndisconnects it, so the\ncontroller can release a\nline.","explain":true},
+    {"kind":"text","at":[38.52,5.76],"text":"One resistor and LED for\neach direction between a\npair of lines. R0 and D01\nlight when L0 is high and\nL1 low.","explain":true}
   ]
 }

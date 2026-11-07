@@ -85,7 +85,9 @@
     {"label":"CX8","kind":"v","at":[26,45]}
   ],
   "graphics": [
-    {"kind":"text","at":[38,44],"text":"U1 raises one row line R1..R8 at a time and pulls low the column\nlines CX1..CX8 of the pixels that should light in that row\n(RC1..RC8, 330 R, about 8.7 mA). All 8 rows repeat at 1 kHz\n(125 us each), so the eye sees a steady heart.","explain":true},
-    {"kind":"text","at":[39,15],"text":"M1: a pixel lights when its row is high\nand its column is low.","explain":true}
+    {"kind":"text","at":[-7.85,11.06],"text":"WHAT IT DOES: draws a heart on an 8 x 8 grid of 64 LEDs using sixteen wires instead of 64.\n\nHOW IT WORKS: the LEDs sit at the crossings of eight row lines and eight column lines. An\nLED lights when its row is high and its column is low. U1 raises one row at a time, 125 us\neach, from R1 to R8. While a row is high, it pulls low the columns CX1 to CX8 of the\npixels in that row which should be lit. The heart is stored as eight numbers in U1's\nprogram, one per row. A 330 ohm resistor on each column, RC1 to RC8, sets the pixel\ncurrent. The whole picture is redrawn every millisecond, 1000 times a second. Each pixel\nis lit only an eighth of the time, but persistence of vision, the eye's habit of holding\nan image for a moment, blends the eight rows into one steady picture.\n\nWATCH: R1 to R8 are a one-hot scan: only one is high at any time, each for 125 us. A\ncolumn is low only while one of its lit pixels is being drawn. The top row has the two\nbumps of the heart and the bottom row is blank. A lit pixel carries 8.6 mA for its 125 us.\n\nTRY: change RC1 to 1k. The pixels in column 1 fall from 8.6 mA to 2.9 mA, so the left edge\nof the picture looks dim and the rest is unchanged.","explain":true},
+    {"kind":"text","at":[26.4,45.98],"text":"U1 steps through the rows\nand sets the column levels.\nThe picture is stored in its\nprogram.","explain":true},
+    {"kind":"text","at":[37.4,16.38],"text":"One resistor per column\nsets the pixel current.\nIt is shared by every\npixel in that column.","explain":true},
+    {"kind":"text","at":[58.3,27.72],"text":"The 8 x 8 LED\nmatrix.","explain":true}
   ]
 }

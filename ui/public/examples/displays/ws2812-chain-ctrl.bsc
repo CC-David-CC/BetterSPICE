@@ -38,8 +38,8 @@
     {"label":"DIN3","kind":"v","at":[52,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[8,30],"text":"U1 sends one data line: 3 x 24 bits (green, red, blue per LED),\nthen a low gap of 75 us that latches the frame. A 0 bit is a\n0.375 us high pulse in a 1.25 us slot, a 1 bit is 0.875 us high.","explain":true},
-    {"kind":"text","at":[37,18.5],"text":"W1 keeps the\nfirst 24 bits\n(red) and passes\n48 pulses on.","explain":true},
-    {"kind":"text","at":[53,18.5],"text":"W2 keeps the\nnext 24 (green)\nand passes\n24 on to W3\n(blue).","explain":true}
+    {"kind":"text","at":[5.05,3.17],"text":"WHAT IT DOES: sets the colour of three addressable LEDs, red, green and blue, through one\ndata wire from the controller.\n\nHOW IT WORKS: each WS2812 is an LED with a small chip. The data has no separate clock.\nEvery bit is a pulse in a fixed 1.25 us slot, and its length is the value: 0.375 us high\nis a 0 and 0.875 us high is a 1. A chip takes the first 24 bits it sees (8 each for green,\nred and blue, in that order) as its own colour. It then re-creates every bit that follows,\nwith fresh timing, on its DOUT pin, which feeds the next LED, so the signal does not\ndegrade down a long chain. U1 sends 72 bits: the first 24 are for LED 1 (red), the next 24\nfor LED 2 (green) and the last 24 for LED 3 (blue). Afterwards the line stays low for 75\nus. Anything over 50 us low is the reset signal, which makes the three LEDs show their\ncolours.\n\nWATCH: DIN1 carries all 72 pulses, with short ones for 0 bits and long ones for 1 bits.\nDIN2 carries 48, because W1 used the first 24 and passed on the rest, and DIN3 carries 24.\nAfter the last pulse each line stays low for the reset gap, and the sheet shows the first\n60 us of it.","explain":true},
+    {"kind":"text","at":[16.99,22.26],"text":"U1 plays out\nthe 72 bits at\n8 MHz: seven\nticks high for\na 1 bit, three\nfor a 0 bit,\nin 10 ticks.","explain":true},
+    {"kind":"text","at":[47.77,24.86],"text":"Each WS2812 keeps the\nfirst 24 bits and passes\nthe rest on to the next\nLED with new timing.","explain":true}
   ]
 }
