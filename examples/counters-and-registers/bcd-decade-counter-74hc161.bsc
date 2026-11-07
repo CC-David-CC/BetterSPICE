@@ -63,7 +63,10 @@
     {"label":"RCO","kind":"v","at":[33,28]}
   ],
   "graphics": [
-    {"kind":"text","at":[5,23.5],"text":"74HC161 as a decade counter: it counts 0 to 9\non each 1 kHz clock, then loads 0000 (A..D grounded)\ninstead of rolling on to 10.","explain":true},
-    {"kind":"text","at":[28,37],"text":"N1 = NAND(Q3, Q0) goes low at count 9 and pulls nLOAD low,\nso the next clock loads 0000. LEDs D0..D3 show the count\nthrough 330 ohm resistors.","explain":true}
+    {"kind":"text","at":[3,-3],"text":"WHAT IT DOES: counts clock pulses in decimal. The four LEDs show the count 0, 1, 2 ... 9\nin binary (D0 is the 1s bit, D3 the 8s bit), then it starts again at 0. One full cycle\ntakes 10 ms at a 1 kHz clock.\n\nHOW IT WORKS: the 74HC161 is a 4-bit binary counter, so left alone it would go on to 10,\n11 ... 15. Its nLOAD pin changes what the next clock edge does: when nLOAD is low, the\ncounter copies inputs A to D into its outputs instead of adding one. A to D are grounded,\nso it loads 0000. N1 = NAND(Q3,Q0) is low only when Q3 and Q0 are both 1, and the first\ncount where that is true is 9 (1001). So at count 8 (1000) Q0 is 0, N1 is high, and the\nnext edge adds one to give 9. At count 9, N1's output drops to 0 V and pulls nLOAD low, so\nthe next rising edge loads 0000 instead of making 1010. Q3 and Q0 fall, N1 goes high\nagain, and counting resumes. nCLR, ENP and ENT are tied to 5 V so the counter is always\nenabled.","explain":true},
+    {"kind":"text","at":[31.15,-3],"text":"WATCH: at 0.3 ms the count is 1 (Q0 high), at 7.3 ms it is 8 (only Q3 high), at 8.3 ms it\nis 9 (Q3 and Q0 high, and N1's output is 0 V), at 9.3 ms it is 0 again. Q3 is high for 2\nms of every 10 ms and counts 10 to 15 never appear.\n\nTRY: set VC's freq to 2000. The sequence is the same but now repeats every 5 ms: Q3 rises\n200 times a second instead of 100.","explain":true},
+    {"kind":"text","at":[9,21],"text":"A to D are grounded: this\nis the value loaded when\nnLOAD is low, 0000.","explain":true},
+    {"kind":"text","at":[19,40],"text":"N1 spots count 9 (Q3 and Q0 both 1)\nand pulls nLOAD low, so the next clock\nedge loads 0 instead of adding one.","explain":true},
+    {"kind":"text","at":[31,37],"text":"Each LED shows one bit of the count\nthrough a 330 ohm resistor, which limits\nits current.","explain":true}
   ]
 }

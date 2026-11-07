@@ -79,6 +79,8 @@
     {"label":"Q7","kind":"v","at":[33,31]}
   ],
   "graphics": [
-    {"kind":"text","at":[49,12],"text":"74HC164: A (SER) shifts one place right per clock into QA..QH;\nD0..D7 show them. A is a 3 ms pulse every 12 ms (3 clocks wide),\nso a bar of three lit LEDs marches along. B is tied high.","explain":true}
+    {"kind":"text","at":[48,12.5],"text":"WHAT IT DOES: turns a stream of bits arriving on one wire (SER) into eight\nparallel outputs Q0 to Q7. Here a bar of three lit LEDs marches along the\nrow of eight.\n\nHOW IT WORKS: at every rising edge of CLK (1 kHz) every stage of the 74HC164\ncopies the one before it: Q0 takes the level on the input, Q1 takes what Q0\nhad, Q2 takes what Q1 had, and so on, so the bits move one place down the\nrow each millisecond. The input is A AND B; B is tied to 5 V, so A (SER)\nalone decides what goes in, and nCLR is tied high so nothing is cleared. SER\nis high for 3 ms out of every 12 ms, from 1.2 ms to 4.2 ms, so the clock\nedges at 2, 3 and 4 ms each find it high and push in three 1s in a row.\nFollow it: at 2.5 ms only Q0 is high; at 3.5 ms Q0 and Q1; at 4.5 ms Q0, Q1\nand Q2, and SER has already gone low, so zeros follow the three 1s in. From\nthen on the bar of three just moves: 5.5 ms Q1 to Q3, 6.5 ms Q2 to Q4, and\nso on until 11.5 ms, when only Q7 is high. At 12.5 ms every output is low,\nand the next pulse enters at 14 ms.\n\nWATCH: the lit bar is three LEDs wide and steps one LED to the right every\nms. Q levels are about 4.6 V when high because each output drives an LED\nthrough 330 ohm.","explain":true},
+    {"kind":"text","at":[48,27.8],"text":"TRY: set VA's width to 0.001. SER is high for 1 ms, only one clock edge sees\nit, and a single LED marches along instead of a bar.","explain":true},
+    {"kind":"text","at":[9,37],"text":"VC is the 1 kHz clock. VA\nmakes the serial input SER:\nhigh for 3 ms in every 12 ms.","explain":true}
   ]
 }

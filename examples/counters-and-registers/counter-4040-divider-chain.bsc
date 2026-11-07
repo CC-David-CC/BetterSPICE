@@ -67,7 +67,8 @@
     {"label":"Q6","kind":"v","at":[33,19]}
   ],
   "graphics": [
-    {"kind":"text","at":[51,12],"text":"CD4040: 12-stage ripple divider. The 4 kHz clock gives\nQ1 2 kHz, Q2 1 kHz, Q3 500 Hz, ... Q8 15.6 Hz.\nRST is held low so it counts freely.","explain":true},
-    {"kind":"text","at":[51,24],"text":"LEDs D3..D8 sit on Q3..Q8, so they blink at 500, 250,\n125, 62.5, 31.25 and 15.6 Hz. The rest of the outputs\n(Q9..Q12) are unused.","explain":true}
+    {"kind":"text","at":[51,8],"text":"WHAT IT DOES: divides a 4 kHz clock by 2, 4, 8 and so on up to 4096,\none output per division. Q1 runs at 2 kHz, Q2 at 1 kHz, Q3 at 500 Hz,\ndown to Q8 at 15.6 Hz. LEDs D3 to D8 sit on Q3 to Q8 so the slower\nones are slow enough to follow by eye.\n\nHOW IT WORKS: inside the CD4040 are 12 flip-flops in a chain, each one\nflipping its output whenever its input falls from high to low. The\nfirst is driven by CLK. Each later one is driven by the output of the\none before. A flip-flop that flips on every falling edge falls once\nfor every two falls at its input, so every stage runs at half the\nspeed of the stage before: 4 kHz, 2 kHz, 1 kHz, 500 Hz. Eight clock\npulses make Q3 go through one cycle. Taken together Q12 to Q1 spell a\nbinary number that goes up by one for every clock pulse. RST (reset)\nis tied low, so nothing ever clears the count.\n\nWATCH: in the 64 ms run Q1 rises 128 times, Q2 64, Q3 32, Q4 16, Q5 8\nand Q6 4, each half the one before. Q1 and Q2 swing the full 0 to 5 V.\nThe outputs that drive an LED only reach 3.1 to 3.8 V, because a\nCD4000-series output is weak and the LED with its 330 ohm resistor\nloads it down. Q9 to Q12 are not connected and move too slowly to\nchange in this run.","explain":true},
+    {"kind":"text","at":[51,24.02],"text":"TRY: set VC's freq to 2000. Every output halves: Q3 drops to 250 Hz\nand Q4 to 125 Hz.","explain":true},
+    {"kind":"text","at":[34,41.5],"text":"Each LED has a 330 ohm resistor to limit its current. D3\non Q3 flickers at 500 Hz, too fast to see; D7 and D8 at\n31 and 16 Hz are the slowest.","explain":true}
   ]
 }

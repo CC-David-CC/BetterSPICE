@@ -65,7 +65,10 @@
     {"label":"RCO","kind":"v","at":[31,28]}
   ],
   "graphics": [
-    {"kind":"text","at":[5,23.5],"text":"Divide by N: RCO of the 74HC161 reloads\nthe preset 0110 (6) on the next clock, so\nit counts 6 to 15: ten states.","explain":true},
-    {"kind":"text","at":[34,39],"text":"N1 inverts RCO into nLOAD. RCO pulses once every ten\nclocks: 1 kHz in, 100 Hz out. N = 16 - preset.\nDR (white) shows the RCO pulse.","explain":true}
+    {"kind":"text","at":[50,8],"text":"WHAT IT DOES: divides the 1 kHz clock by 10, giving one RCO\npulse per ten clocks (100 Hz). The LEDs show the count, which\nruns 6, 7 ... 15 and then jumps back to 6, so it has ten\nstates instead of sixteen.\n\nHOW IT WORKS: the 74HC161 counts up in binary and raises RCO\n(ripple carry out) when it reaches 15 (1111). N1 inverts RCO\nand feeds nLOAD. A low on nLOAD makes the next clock edge copy\ninputs A to D into the counter instead of adding one. A to D\nare tied to 0110 (6). So when the count is 15, RCO goes high,\nN1's output goes low, and the next clock edge loads 6 rather\nthan rolling over to 0. The counter then climbs 6, 7 ... 15\nagain: 10 states. Change the tie-offs and the ratio becomes 16\nminus the preset.\n\nWATCH: at 7.3 ms the count is 8 (only Q3 high) and at 11.3 ms\nit is 12. At 14.3 ms it is 15: all four Q outputs are high,\nRCO is 4.7 V and N1's output is 0 V. At 15.3 ms the count is\n0110 (6) and RCO is back to 0 V. Only the first pass starts at\n0 after power-up, so the first RCO is at 14.3 ms; after that\nit comes every 10 ms (24.3 ms).","explain":true},
+    {"kind":"text","at":[50,24.02],"text":"TRY: set VC's freq to 2000. The ratio is still 10, so RCO now\npulses every 5 ms: 200 Hz.","explain":true},
+    {"kind":"text","at":[9,21],"text":"A and D are grounded and\nB and C are tied to 5 V,\nso the preset is D C B A\n= 0110 = 6.","explain":true},
+    {"kind":"text","at":[3,34],"text":"N1 inverts RCO so that\nthe high pulse at count\n15 becomes a low on\nnLOAD, which makes the\nnext clock load the\npreset.","explain":true},
+    {"kind":"text","at":[34,42],"text":"D0 to D3 show the count; the white LED DR shows\nthe RCO pulse, once per ten clocks.","explain":true}
   ]
 }

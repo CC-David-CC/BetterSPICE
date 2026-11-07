@@ -50,6 +50,9 @@
     {"label":"Q3","kind":"v","at":[57,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[10,34],"text":"Four toggling flip-flops, each clocked by the true output Q\nof the one before. The count goes down 15 to 0 and wraps.\nQ0 toggles each clock, Q1 every second clock, and so on; the\nbits change one after the other (ripple). D0..D3 show Q0..Q3.","explain":true}
+    {"kind":"text","at":[10,34],"text":"WHAT IT DOES: counts clock pulses downward in binary, 1111, 1110 ... 0001, 0000, and then\nwraps back to 1111. The four LEDs show the count: Q0 is the 1s bit and Q3 the 8s bit.\n\nHOW IT WORKS: it is the up counter with one change. Each flip-flop still has its inverted\noutput (QN) wired back to its own D, so it flips at every rising edge of its clock. F0\nflips at each clock pulse. But F1 is clocked by F0's true output Q0, not QN0, so F1 flips\nwhen Q0 rises from 0 to 1, which is when the count has to borrow from the next bit. F2 and\nF3 are clocked the same way. Take 1000 minus one. The clock makes Q0 rise from 0 to 1,\nthat rising edge flips Q1 from 0 to 1, which flips Q2 from 0 to 1, which flips Q3 from 1\nto 0: the result is 0111. The borrow ripples along the stages one flip-flop delay at a\ntime. At power-up the count is 0000, so the very first edge borrows all the way and gives\n1111.","explain":true},
+    {"kind":"text","at":[41.3,34],"text":"WATCH: the count at 0.3, 1.3, 2.3 ... ms is 1111, 1110, 1101, 1100, 1011 ... (Q3 Q2 Q1\nQ0), 1000 at 7.3 ms, 0111 at 8.3 ms, and 0000 at 15.3 ms. After that it wraps back to\n1111.\n\nTRY: set VC's freq to 2000. It counts down twice as fast: 0000 after 7.8 ms.","explain":true},
+    {"kind":"text","at":[15,9.5],"text":"Each flip-flop's D is joined to its own QN, so it toggles at every rising edge\nof its clock. F1 is clocked by F0's Q, F2 by F1's Q, F3 by F2's Q.","explain":true},
+    {"kind":"text","at":[22,24],"text":"LEDs show Q0 (1s) to Q3\n(8s).","explain":true}
   ]
 }

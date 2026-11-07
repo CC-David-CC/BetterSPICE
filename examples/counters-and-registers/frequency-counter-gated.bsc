@@ -96,7 +96,10 @@
     {"label":"R4","kind":"v","at":[47,35]}
   ],
   "graphics": [
-    {"kind":"text","at":[36,16],"text":"Frequency counter: GA lets SIG (7.4 kHz) into U1 only while\nG is high (1 ms every 4 ms). VK clears U1 just before each\nwindow; when G falls, U2 (74HC574) captures the count.","explain":true},
-    {"kind":"text","at":[21,45],"text":"U1 (74HC161) counts the pulses that pass GA: C3..C0.\nGN inverts G to clock U2.","explain":true}
+    {"kind":"text","at":[45,6.5],"text":"WHAT IT DOES: measures a frequency by counting: it counts\nthe pulses of the unknown signal SIG that arrive in\nexactly 1 ms and shows the number on four LEDs. SIG is 7.4\nkHz, which is 7.4 pulses per ms, so the display reads 7 or\n8.\n\nHOW IT WORKS: G is the gate, high for 1 ms of every 4 ms.\nAND gate GA lets SIG reach the counter U1 only while G is\nhigh, so U1 counts just the pulses inside the window. VK\npulls U1's clear input low for 0.2 ms before each window,\nso U1 starts at 0000. When G falls, inverter GN gives\nregister U2 a rising clock edge. U2 copies the count C3 to\nC0 onto R4 to R1 and holds it, so the LEDs keep showing\nthe last result while U1 is cleared and counts again.\n\nExample: in the first window the count is 1 at 0.6 ms, 4\nat 0.99 ms and 8 (C3 high) at 1.49 ms. At 1.5 ms G falls\nand R4 goes to 4.7 V. It stays high even after U1 is\ncleared at 4.2 ms.","explain":true},
+    {"kind":"text","at":[10,48.5],"text":"WATCH: R4 is high from 1.5 ms on and every later window gives the same result, 8. A\nsignal edge that arrives just as G rises or falls can add or drop one count, which is\nwhy every counter of this kind is uncertain by one count.\n\nTRY: set VSIG's freq to 5000. Exactly 5 pulses fit in the window, and after the first\nwindow R3 and R1 go high (0101).","explain":true},
+    {"kind":"text","at":[9,38.5],"text":"VG makes the 1 ms gate G\nand VK the short clear\npulse before each gate.","explain":true},
+    {"kind":"text","at":[9,30],"text":"U1 (74HC161) counts the\npulses that pass GA, as C3\nto C0. GN inverts G so that\nU2 captures the count the\nmoment the window closes.","explain":true},
+    {"kind":"text","at":[47,43.5],"text":"R1 to R4 drive the LEDs through 330\nohm resistors: the binary count of\nthe last window.","explain":true}
   ]
 }

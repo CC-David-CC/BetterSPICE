@@ -46,6 +46,8 @@
     {"label":"OUT","kind":"v","at":[33,31]}
   ],
   "graphics": [
-    {"kind":"text","at":[48,12],"text":"74HC164 as a delay line: IN shifts\ndown the 8 stages, so OUT (QH) repeats\nIN 8 clocks (8 ms at 1 kHz) later.\nD1 shows OUT.","explain":true}
+    {"kind":"text","at":[43,6],"text":"WHAT IT DOES: delays a digital signal by exactly 8 clock periods. A\npulse that enters at IN comes out unchanged at OUT 8 ms later (the\nclock is 1 kHz). Digital delay like this is used to line up signals in\ntime or to make echoes.\n\nHOW IT WORKS: the 74HC164 is a chain of eight flip-flops, and each\nrising clock edge moves every bit one place along the chain. A bit\nthat enters the first stage at one edge is in the second stage after\nthe next edge, and so on; it reaches the last stage, QH, seven edges\nafter it entered, and is visible at OUT from then until the next edge.\nIN is only looked at at the clock edges, so what is delayed is its\nvalue at each edge, and the delay is set by the clock, not by any\ncomponent. Follow the first pulse: IN is high from 2.41 ms to 3.4 ms,\nso the edge at 3.0 ms captures a 1. The edges at 4, 5 ... 10 ms move\nit along, and from 10.0 ms to 11.0 ms OUT is high.\n\nWATCH: IN is high at 2.5 ms and 5.5 ms; OUT is high at 10.5 ms and\n13.5 ms: the same two pulses, 8 ms later and with the same 3 ms gap.\nThe LED D1 follows OUT.","explain":true},
+    {"kind":"text","at":[43,20.58],"text":"TRY: set VC's freq to 2000. Each clock period halves, so the delay is\nnow 4 ms: OUT goes high at 6.25 ms for the first pulse instead of 10.5\nms.","explain":true},
+    {"kind":"text","at":[9,38],"text":"VI makes the test pulses IN.\nQ0 to Q6 are not used: only\nthe last output QH is the\ndelayed signal.","explain":true}
   ]
 }
