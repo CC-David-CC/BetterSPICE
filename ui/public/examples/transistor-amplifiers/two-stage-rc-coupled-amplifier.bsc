@@ -65,7 +65,7 @@
     {"kind":"text","at":[7.24,15.52],"text":"C1 couples the input. RA\nand RB bias stage 1.","explain":true},
     {"kind":"text","at":[24.24,32.46],"text":"Stage 1: RE1 stays in the AC\npath and sets the gain. RF1\nis bypassed by CE1.","explain":true},
     {"kind":"text","at":[38.41,22.46],"text":"C2 couples stage 1\nto stage 2. RC and\nRD bias stage 2.","explain":true},
-    {"kind":"text","at":[52.11,32.46],"text":"Stage 2 repeats stage 1.","explain":true},
-    {"kind":"text","at":[55.49,15.67],"text":"C3 couples the output\nto RL.","explain":true}
+    {"kind":"text","at":[52.1,35],"text":"Stage 2 repeats stage 1: a\nsecond common-emitter stage\nmultiplies the first stage's\noutput again, which is how\nthe gain reaches about 550.","explain":true},
+    {"kind":"text","at":[55.5,14.2],"text":"C3 couples the output\nto RL: it passes the\nsignal but blocks the\nDC level of the\ncollector, so RL sees\nonly the amplified\nwave.","explain":true}
   ]
 }

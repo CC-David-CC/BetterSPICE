@@ -57,6 +57,6 @@
     {"kind":"text","at":[24.8,20.08],"text":"Q3, R3 and R4 make the 1.3\nV bias between the bases.\nIt follows the\ntemperature.","explain":true},
     {"kind":"text","at":[40.3,12.08],"text":"Q1 pushes\ncurrent into the\nload. RE1 evens\nout the sharing.","explain":true},
     {"kind":"text","at":[39.1,29.6],"text":"Q2 pulls\ncurrent out of\nthe load.","explain":true},
-    {"kind":"text","at":[40.4,20.52],"text":"The 100 ohm\nload.","explain":true}
+    {"kind":"text","at":[40.4,20.52],"text":"The 100 ohm\nload. The\noutput pair\ntakes turns\npushing\ncurrent into\nit and pulling\ncurrent out.","explain":true}
   ]
 }

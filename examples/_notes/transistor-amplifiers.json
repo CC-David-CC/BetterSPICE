@@ -262,7 +262,7 @@
   },
   {
    "at": [
-    18.4,
+    18.9,
     5.3
    ],
    "wrap": 26,
@@ -332,7 +332,7 @@
     20.52
    ],
    "wrap": 14,
-   "text": "The 100 ohm load."
+   "text": "The 100 ohm load. The output pair takes turns pushing current into it and pulling current out."
   }
  ],
  "class-b-push-pull-crossover": [
@@ -358,7 +358,7 @@
     20.52
    ],
    "wrap": 14,
-   "text": "RL is the 100 ohm load."
+   "text": "RL is the 100 ohm load. The two transistors take turns driving it, and neither conducts while the input is too small to turn either on, which makes the flat gap."
   }
  ],
  "class-c-tuned-amplifier": [
@@ -602,8 +602,8 @@
   },
   {
    "at": [
-    2.69,
-    3.64
+    2.2,
+    3.6
    ],
    "wrap": 16,
    "text": "R1 sets the reference current through the diode-connected Q1."
@@ -934,8 +934,8 @@
   },
   {
    "at": [
-    8.89,
-    13.96
+    8.9,
+    14.5
    ],
    "wrap": 16,
    "text": "RREF sets the reference current through the diode-connected M1."
@@ -1056,7 +1056,7 @@
     30.52
    ],
    "wrap": 14,
-   "text": "RL is the load."
+   "text": "RL is the load. The pair supplies its current from the supply rail, so the signal source feeds almost nothing."
   }
  ],
  "transistor-switch-led": [
@@ -1086,8 +1086,8 @@
   },
   {
    "at": [
-    10.41,
-    4.52
+    9.9,
+    4.5
    ],
    "wrap": 24,
    "text": "RC limits the LED current to about 20 mA."
@@ -1136,19 +1136,19 @@
   },
   {
    "at": [
-    52.11,
-    32.46
+    52.1,
+    35.0
    ],
    "wrap": 28,
-   "text": "Stage 2 repeats stage 1."
+   "text": "Stage 2 repeats stage 1: a second common-emitter stage multiplies the first stage's output again, which is how the gain reaches about 550."
   },
   {
    "at": [
-    55.49,
-    15.67
+    55.5,
+    14.2
    ],
    "wrap": 22,
-   "text": "C3 couples the output to RL."
+   "text": "C3 couples the output to RL: it passes the signal but blocks the DC level of the collector, so RL sees only the amplified wave."
   }
  ],
  "widlar-current-source": [
@@ -1178,11 +1178,11 @@
   },
   {
    "at": [
-    15.54,
-    11.24
+    15,
+    13.7
    ],
    "wrap": 22,
-   "text": "RL is the load."
+   "text": "RL is the load. The same small current, about 55 uA, flows through it even when its voltage changes."
   }
  ],
  "wilson-current-mirror": [
@@ -1196,11 +1196,11 @@
   },
   {
    "at": [
-    7.62,
-    17.26
+    3.6,
+    23.8
    ],
    "wrap": 19,
-   "text": "RREF sets the reference current."
+   "text": "RREF sets the 1 mA reference current that the mirror copies to the output."
   },
   {
    "at": [

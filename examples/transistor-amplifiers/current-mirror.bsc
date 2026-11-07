@@ -28,7 +28,7 @@
   ],
   "graphics": [
     {"kind":"text","at":[1.05,-10.38],"text":"WHAT IT DOES: copies a current: the reference current of 1.13 mA is mirrored into the\nload, and the copy stays about the same however the output voltage changes.\n\nHOW IT WORKS: Q1 is connected as a diode: its collector and base are joined, so the\ncurrent R1 pushes into it, (12 V - 0.65 V) / 10 k = 1.13 mA, sets its base-emitter\nvoltage. Q2 has the same base-emitter voltage as Q1, because their bases and emitters are\njoined, and two matched transistors with the same V_BE pass the same collector current. So\nQ2 draws 1.13 mA from OUT, wherever OUT is connected. The load RL is fed from V2, which\nsweeps from 1 V to 11 V, but the current stays almost the same. It rises a little because\nof the Early effect, in which a higher collector voltage makes a transistor pass slightly\nmore current.\n\nWATCH: I ref is 1.133 mA. I out is 1.128 mA when V out is about 1 V, 1.202 mA at 5.9 V and\n1.275 mA at 10.7 V: a 13 % rise over a 10 V change of the output voltage.\n\nTRY: see the cascode, Wilson and Widlar examples to compare how well other mirrors hold\nthe current over the same voltage change.","explain":true},
-    {"kind":"text","at":[2.69,3.64],"text":"R1 sets the\nreference\ncurrent through\nthe\ndiode-connected\nQ1.","explain":true},
+    {"kind":"text","at":[2.2,3.6],"text":"R1 sets the\nreference\ncurrent through\nthe\ndiode-connected\nQ1.","explain":true},
     {"kind":"text","at":[16.4,11.14],"text":"Q2 copies the\ncurrent\nbecause it has\nthe same\nbase-emitter\nvoltage.","explain":true},
     {"kind":"text","at":[25.15,5.44],"text":"RL and V2 are\nthe load. V2\nsweeps the\noutput voltage\nfrom 1 V to 11\nV.","explain":true}
   ]
