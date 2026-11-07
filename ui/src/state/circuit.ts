@@ -3,8 +3,9 @@
 import { signal, computed, batch, effect } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
-import { applyOp, type PlanSpec, pinLabelDirs, cloneOps, freeOffset, sheetFromSubcktOps, syncSheetPins, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
+import { applyOp, type PlanSpec, pinLabelDirs, cloneOps, freeOffset, sheetFromSubcktOps, syncSheetPins, type DroppedPin, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
+import { showToast } from './ui';
 import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
 export type { SheetRef } from '../editor/flatten';
 import { defaultVariant } from '../editor/symbols/catalog';
@@ -187,7 +188,8 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   const now = Date.now();
   const prevRoot = root.peek();
   // inside a sheet, a new, renamed or deleted port also changes the pins of the sheet's box in its parent
-  const newRoot = onRoot ? d : up ? replaceAtPath(prevRoot, basePath, d) : syncSheetPins(replaceAtPath(prevRoot, path, d), path, prev, d);
+  const droppedPins: DroppedPin[] = [];
+  const newRoot = onRoot ? d : up ? replaceAtPath(prevRoot, basePath, d) : syncSheetPins(replaceAtPath(prevRoot, path, d), path, prev, d, droppedPins);
   // the view stays on the open sheet (unchanged by a document-level op)
   const shown = onRoot ? doc.peek() : up ? (resolvePath(newRoot, path) ?? doc.peek()) : d, shownPrev = onRoot || up ? doc.peek() : prev;
   const top = undoStack[undoStack.length - 1];
@@ -224,6 +226,11 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
     if (at) moveAiCursor(author.slice(3), at, summary.length > 60 ? summary.slice(0, 57) + '…' : summary);
   }
   emit({ ops: list, author, kind: kind || 'meta', doc: shown, prev: shownPrev, root: newRoot, path });
+  if (droppedPins.length && !opts.silent) {
+    // deleting a port inside a module takes its pin off the box: say what that disconnects (undo puts both back)
+    const one = droppedPins.map(x => `pin ${x.pin} left ${x.sheet}` + (x.joined ? `, disconnected from ${x.joined}` : '')).join('; ');
+    showToast(`${one.charAt(0).toUpperCase()}${one.slice(1)} (the port went; Undo restores it)`, 6000, { kind: 'info', action: { label: 'Undo', run: () => { undo(author); } } });
+  }
   return summary;
 }
 

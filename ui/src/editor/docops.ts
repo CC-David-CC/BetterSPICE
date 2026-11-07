@@ -829,9 +829,11 @@ function followPinProbes(d: BscDoc, sid: string, removed: string[], renames: Map
   }) };
 }
 
+/** A pin that went from a module's box because its port was deleted inside, and what it was joined to in the parent. */
+export interface DroppedPin { sheet: string; pin: string; /** "R1.2, C3.1" (parts on the net the pin touched), empty when it touched nothing */ joined: string }
 /** A port placed, renamed or deleted inside the sheet at `path` shows on the sheet's box in the parent: a port without a
  *  pin there joins nothing, and nothing said so. A renamed port's pin keeps its place (and the wires on it). */
-export function syncSheetPins(root: BscDoc, path: { id: string; name: string }[], before: BscDoc, after: BscDoc): BscDoc {
+export function syncSheetPins(root: BscDoc, path: { id: string; name: string }[], before: BscDoc, after: BscDoc, report?: DroppedPin[]): BscDoc {
   if (!path.length || before.ports === after.ports) return root;
   const names = (d: BscDoc) => new Set((d.ports || []).map(p => p.name));
   const was = names(before), now = names(after);
@@ -849,7 +851,17 @@ export function syncSheetPins(root: BscDoc, path: { id: string; name: string }[]
     const i = sh.pins.findIndex(p => p.name === g);
     if (i < 0) continue;
     const rn = left.findIndex(n => !sh.pins.some(p => p.name === n));
-    if (rn >= 0) { const to = left.splice(rn, 1)[0]; sh.pins[i] = { ...sh.pins[i], name: to }; renamed.set(g, to); } else { sh.pins.splice(i, 1); dropped.push(g); }
+    if (rn >= 0) { const to = left.splice(rn, 1)[0]; sh.pins[i] = { ...sh.pins[i], name: to }; renamed.set(g, to); }
+    else {
+      if (report) {
+        // what the pin tied to in the parent, read before it goes
+        const topo = topologyOf(parent), q = sheetPinAt(sh0, sh0.pins.find(p => p.name === g)!), net = topo.netOf.get(pkey(q[0], q[1]));
+        const on: string[] = [];
+        if (net !== undefined) parent.parts.forEach((p, pi) => p.pins.forEach((_, j) => { if (topo.pinNets[pi][j] === net) on.push(`${p.id}.${j + 1}`); }));
+        report.push({ sheet: sh0.name || sid, pin: g, joined: on.slice(0, 4).join(', ') + (on.length > 4 ? ` and ${on.length - 4} more` : '') });
+      }
+      sh.pins.splice(i, 1); dropped.push(g);
+    }
   }
   const xs = (after.ports || []).map(p => p.at[0]), mid = (Math.min(...xs) + Math.max(...xs)) / 2;
   for (const name of left) {

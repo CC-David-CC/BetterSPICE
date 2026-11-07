@@ -110,6 +110,22 @@ test('deleting or renaming a port inside a module takes the monitor probe of tha
   assert.equal(ren.probes.length, names.length);
 });
 
+test('deleting a port inside a module reports the pin it takes off the box and what it was joined to in the parent', () => {
+  const m = subcircuitFromSelection(chain(), ['R1', 'R2'], 'Two').doc;
+  const sh = m.sheets[0], child = sh.doc, path = [{ id: 'S1', name: sh.name }];
+  const victim = sh.pins[0].name;
+  const rep = [];
+  const out = D.syncSheetPins(m, path, child, { ...child, ports: child.ports.filter(q => q.name !== victim), labels: child.labels.filter(l => l.name !== victim) }, rep);
+  assert.equal(out.sheets[0].pins.length, sh.pins.length - 1);
+  assert.equal(rep.length, 1);
+  assert.equal(rep[0].pin, victim);
+  assert.ok(rep[0].joined.length > 0, 'names what the pin was joined to: ' + JSON.stringify(rep[0]));
+  // a rename is not a removal
+  const rep2 = [];
+  D.syncSheetPins(m, path, child, { ...child, ports: child.ports.map(q => (q.name === victim ? { ...q, name: 'NEWNAME' } : q)), labels: child.labels.map(l => (l.name === victim ? { ...l, name: 'NEWNAME' } : l)) }, rep2);
+  assert.equal(rep2.length, 0);
+});
+
 test('a net wholly inside the selection can be a pin', () => {
   // R1 and R2 selected together: the net between them is inside
   const d = chain();
