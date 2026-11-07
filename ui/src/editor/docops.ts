@@ -1821,6 +1821,8 @@ export function pinTextWidth(left: string[], right: string[]): number {
   const w = (n(left) + n(right)) * 0.34 + (left.length || right.length ? 3.5 : 0);
   return Math.ceil(w / 2) * 2;
 }
+/** The names the engine reads as the main ground (hier.rs: the legacy labels `0` and `GND`, any case). */
+export const isGroundName = (raw: string): boolean => /^(gnd|0)$/i.test(String(raw ?? '').trim());
 /** Why a pin name cannot be used (null: fine). The engine joins nets by these names, so they must stay plain. */
 export function pinNameProblem(raw: string): string | null {
   const n = String(raw ?? '').trim();
@@ -1828,6 +1830,7 @@ export function pinNameProblem(raw: string): string | null {
   if (n.length > MAX_PIN_NAME) return `A pin name can be at most ${MAX_PIN_NAME} characters.`;
   if (/[\u0000-\u001f\u007f]/.test(n)) return 'A pin name cannot hold a line break, a tab or another control character.';
   if (isBusName(n)) return `"${n}" names a bus (a vector like D[0..7]), which never joins a net. Give each pin its own name (D0, D1, ...).`;
+  if (isGroundName(n)) return `"${n}" is a ground name: a pin called that ties its net to the main ground, so the circuit would change. Ground is not a pin; pick another name.`;
   return null;
 }
 
@@ -1926,7 +1929,8 @@ function modpinsOp(doc: BscDoc, op: { sheet: string; pins: ModPinSpec[] }): OpRe
   const specs = op.pins.map(s => ({ ...s, name: String(s.name ?? '').trim() }));
   const seen = new Set<string>(), from = new Set<string>();
   for (const s of specs) {
-    const bad = pinNameProblem(s.name);
+    let bad = pinNameProblem(s.name);
+    if (bad && isGroundName(s.name) && oldBy.has(s.name)) bad = null; // a pin that already has that name (KiCad import) stays editable
     if (bad) throw new Error(bad);
     if (seen.has(s.name)) throw new Error(`Two pins are called "${s.name}": two different nets would join through the name.`);
     seen.add(s.name);

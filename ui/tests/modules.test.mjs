@@ -70,6 +70,19 @@ test('two pins with one name, an empty name or a bus name are refused', () => {
   assert.equal(pinNameProblem('Ä/Ω-1'), null);
 });
 
+test('a pin cannot be called 0, GND or gnd: the engine reads that label as the main ground and the net would be shorted', () => {
+  for (const n of ['0', 'GND', 'gnd', ' Gnd ']) assert.match(pinNameProblem(n), /ground/, n);
+  assert.equal(pinNameProblem('GND2'), null);
+  assert.equal(pinNameProblem('AGND'), null);
+  const d0 = chain();
+  const m = subcircuitFromSelection(d0, ['R1', 'R2'], 'Two').doc;
+  const sh = m.sheets[0];
+  assert.throws(() => applyOp(m, { op: 'modpins', sheet: 'S1', pins: sh.pins.map((p, i) => ({ from: p.name, name: i ? 'GND' : p.name })) }), /ground/);
+  // a sheet that already has a pin of that name (a KiCad import) stays editable: only the name check is skipped for it
+  const old = JSON.parse(JSON.stringify(m)); old.sheets[0].pins[0].name = 'GND'; old.sheets[0].doc.ports = (old.sheets[0].doc.ports || []).map(q => (q.name === sh.pins[0].name ? { ...q, name: 'GND' } : q));
+  assert.doesNotThrow(() => applyOp(old, { op: 'modpins', sheet: 'S1', pins: old.sheets[0].pins.map(p => ({ from: p.name, name: p.name, side: 't' })) }));
+});
+
 test('a net wholly inside the selection can be a pin', () => {
   // R1 and R2 selected together: the net between them is inside
   const d = chain();
