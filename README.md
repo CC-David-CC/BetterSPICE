@@ -1,74 +1,182 @@
-# BetterSPICE
+<p align="center">
+  <img src="ui/public/favicon.svg" width="72" alt="BetterSPICE mark">
+</p>
 
-A circuit simulator that feels like Standard and computes like SPICE. You draw a schematic and it runs while you
-draw: wires take the colour of their voltage, current dots move, and probes go to a scope. When you need numbers
-you can trust, **Simulate** runs an accurate analysis, using our own engine plus ngspice for vendor models.
+<h1 align="center">BetterSPICE</h1>
 
-It opens KiCad and EasyEDA Pro schematics, and an AI agent (Claude Code through MCP) can edit and run the same
-circuit while you watch.
+<p align="center">
+  <b>A circuit simulator that runs while you draw, and answers to ngspice when you need the number.</b>
+</p>
 
-![Main window: live schematic, library, inspector, scope](the design mockup)
+<p align="center">
+  <a href="#live-from-the-first-wire">Live view</a> ·
+  <a href="#checked-against-ngspice-signal-by-signal">Accuracy</a> ·
+  <a href="#169551-vendor-models-ready-to-assign">Vendor models</a> ·
+  <a href="#microcontrollers-in-the-loop">Microcontrollers</a> ·
+  <a href="#an-ai-agent-on-the-same-schematic">AI agent</a> ·
+  <a href="#get-betterspice">Get it</a>
+</p>
 
-**Current version: 0.2.2 beta.** This repository is private during the beta and will go public afterwards.
+<p align="center">
+  <img src="docs/readme/live.gif" width="100%" alt="BetterSPICE running a rectifier and LDO: current dots move along the wires while the scope and the measurements update">
+</p>
 
-## Get it
+<p align="center"><sub>The real app, recorded at normal speed: a bridge rectifier and a 5 V LDO, simulated while it is on screen.</sub></p>
 
-| System | How | Updates |
+In BetterSPICE the circuit runs from the moment it has a source and a ground. Wires take the colour of their voltage, dots show the current, and the scope and every part's volts, amps and watts update as you edit. Press **F5** and the same schematic goes through a full transient, AC or DC analysis, with results checked against ngspice.
+
+| | | |
 |---|---|---|
-| Windows | Setup from the 0.2.1 release, then updates in the app | Patch, in the app or by file |
-| Ubuntu 24.04 (.deb) | Package from the installer folder | Patch, in the app or by file |
-| Arch Linux | Package from the installer folder | Patch, in the app or by file |
-| AppImage | App-only or Full | The whole file, in the app |
-| NixOS | Flake or prebuilt closure | A new flake (the current one is 0.2.1) |
-| macOS (Apple Silicon) | **Not available yet.** The build is in progress, and no Mac has run it | Planned: the whole app, in the app |
+| **1,850 of 1,850** signals within tolerance of ngspice | **169,551** vendor SPICE models from more than 70 manufacturers | **644** example circuits that open and run |
+| **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **4** systems today: Windows, Ubuntu, Arch and NixOS, with a Mac build under way |
 
-The **Full** packages include the vendor model library (about 3 GB, 207,849 files). The **App-only** ones are small
-and can add the library later. The setups are not code-signed yet, so Windows SmartScreen asks once.
+**Version 0.2.2 beta.** The accuracy figures are from `bspice verify`, run on 7 November 2026.
 
-Releases are on the [Releases page](https://github.com/arwidcool/BetterSPICE/releases). Full installers are kept off
-GitHub for now, in the owner's `BetterSpice Installer` folders.
+## Live, from the first wire
+
+<img src="docs/manual/img/live-run.jpg" width="100%" alt="An active high-pass filter running: wire colour shows voltage, dots show current, the scope shows input and output">
+
+An active high-pass filter, running. Select any part and change its value while the simulation runs, and the waveforms follow. Keys **1** to **4** change the speed and **Space** pauses, so a 50 Hz rectifier and a 1 MHz converter can both be watched at a pace you can follow.
+
+The live engine is written in Rust and compiled to WebAssembly. It solves the circuit with modified nodal analysis and Newton iteration, using ngspice's device equations, and needs no setup to start.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/manual/img/voltage-colours.jpg" alt="Orange and blue voltage colours on a schematic"><br><sub>The Design voltage colours: orange for positive, blue for negative. The default is green and red.</sub></td>
+<td width="50%"><img src="docs/manual/img/overview.jpg" alt="The overview minimap in the corner of the canvas"><br><sub>A minimap for large schematics, and a Measurements table you can filter by part.</sub></td>
+</tr>
+</table>
+
+## Press F5 for the measured answer
+
+<img src="docs/manual/img/analysis-tran.jpg" width="100%" alt="A transient analysis with several traces">
+
+**Simulate** runs the accurate analysis on the schematic in front of you: transient (**F5**), AC sweep (**F7**) and operating point (**F9**), with DC sweep, FFT and parameter step beside them. Results open with cursors for reading values off the plot.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/manual/img/analysis-ac.jpg" alt="AC sweep with gain and phase"><br><sub>AC sweep of the active high-pass filter: gain and phase.</sub></td>
+<td width="50%"><img src="docs/manual/img/analysis-fft.jpg" alt="FFT of a Wien-bridge oscillator"><br><sub>FFT of a Wien-bridge oscillator, with its harmonics in view.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/manual/img/analysis-step-ac.jpg" alt="An AC sweep stepped across several part values"><br><sub>Parameter step: one AC sweep for each value of a part.</sub></td>
+<td width="50%"><img src="docs/manual/img/split-crossprobe.jpg" alt="Split view with the schematic above and the analysis below"><br><sub>Split view: Alt+click a net on the schematic and its trace joins the plot.</sub></td>
+</tr>
+</table>
+
+## Checked against ngspice, signal by signal
+
+`bspice verify` runs the same circuits through the BetterSPICE engine and ngspice and compares them point by point.
+
+| Result on 7 November 2026 | |
+|---|---|
+| Circuits | **153 of 153** pass |
+| Analyses | **336 of 336** pass |
+| Signals | **1,850 of 1,850** pass |
+
+| Analysis | Tolerance |
+|---|---|
+| Transient | Within 0.1 % of the ngspice signal's range, at every point |
+| AC | Within 0.01 dB and 0.1 degrees |
+| DC sweep and operating point | Every point within the operating-point tolerance |
+
+The report does not hide the hard cases. A pass that needs more than the plain comparison is marked as such: ngspice run at a tighter tolerance because its own answer had not converged, error confined to fast edges, or a signal where ngspice is the one that is wrong, proved against an independent reference. The rules are in [docs/VERIFICATION.md](docs/VERIFICATION.md), and you can run the suite yourself:
+
+```
+bspice verify verification/circuits
+```
+
+Vendor models get the same treatment across systems. A TI TLV9062 follower, with 1 V in and a 5 V supply, reads 1.00011272134857 V on Windows, Ubuntu and Arch, and 1.00011272134821 V on NixOS with its older ngspice. That is a difference of about 0.36 picovolts.
+
+## 169,551 vendor models, ready to assign
+
+<img src="docs/manual/img/model-library.jpg" width="100%" alt="The Assign model dialog listing MOSFET models from the library">
+
+Search the whole catalog from the library panel, filter by source or by verified models, and assign a part's model with its parameters in view. The catalog covers Texas Instruments, Analog Devices, Infineon, Vishay, Murata, Würth Elektronik, Rohm, NXP and more than 60 others.
+
+The **Full** package carries the library itself: 207,849 files, about 3 GB. BetterSPICE runs those subcircuits in ngspice 47 and converts LTspice, PSpice and HSPICE dialects on the way in.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/manual/img/model-quick.jpg" alt="Quick model: datasheet numbers on the left, fitted parameters on the right"><br><sub>No model for your part? Type the datasheet numbers and get fitted parameters beside them.</sub></td>
+<td width="50%"><img src="docs/manual/img/wizard-3.jpg" alt="The Part Wizard's pins and package step"><br><sub>The Part Wizard turns a datasheet into a reusable part, with its pins, package and symbol.</sub></td>
+</tr>
+</table>
+
+The Part Wizard covers 132 part types. Each one offers only the packages it really comes in: an LDO gets TO-220, SOT-223, SOT-89 and DFN, and a resistor gets 0402 to 2512. It checks your values as you type, draws or imports a KiCad symbol, and saves a `.bspart` file you can share.
+
+Parts can also carry a package and a rating. A 1/4 W resistor running at 1.2 W says so on the canvas while the circuit runs.
+
+## Microcontrollers in the loop
+
+<img src="docs/manual/img/mcu-uart-run.jpg" width="100%" alt="Two microcontrollers over UART: a byte from one sets the LED brightness on the other">
+
+Two MCUs talking over UART: the byte from U1 shows in the Console and sets the LED brightness on U2. The `mcu` part runs a program in BetterSPICE's own small language against real pin voltages, with GPIO, edge interrupts, ADC, DAC, PWM, timers, UART, I2C and SPI masters and CAN. An ADC reads the actual voltage on its pin against the actual supply, so a sagging rail shows up in your readings.
+
+It does not run compiled firmware. [docs/MCU_PERIPHERALS.md](docs/MCU_PERIPHERALS.md) lists what is emulated and what is not.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/manual/img/console-code.jpg" alt="A digital PI buck converter with its code and console output"><br><sub>A digital PI loop closing a buck converter, written in the Code tab, with <code>log()</code> output in the Console.</sub></td>
+<td width="50%"><img src="docs/manual/img/logic.jpg" alt="A binary counter driving LEDs with the Logic tab open"><br><sub>A binary counter driving LEDs, read on the built-in logic analyser.</sub></td>
+</tr>
+</table>
+
+## Real schematics, real boards
+
+<table>
+<tr>
+<td width="50%"><img src="docs/manual/img/iso-grounds.jpg" alt="Two isolated grounds on one schematic"><br><sub>Isolated grounds: the probe names say which ground they measure against.</sub></td>
+<td width="50%"><img src="docs/manual/img/hierarchy.jpg" alt="Inside a hierarchical sheet"><br><sub>Hierarchical sheets, with a breadcrumb back to the parent.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/manual/img/import-report.jpg" alt="The import report after a KiCad import"><br><sub>Import KiCad 6 to 10 and EasyEDA Pro projects. A report lists what matched and what needs you.</sub></td>
+<td width="50%"><img src="docs/manual/img/window-light.jpg" alt="The app in its light theme"><br><sub>The light theme.</sub></td>
+</tr>
+</table>
+
+Most imported boards draw straight away. Fewer solve a DC operating point on the first try, and the Diagnostics tab names the part and the fix. **File > Generate report** writes one self-contained HTML page with the schematic, parts, operating point, waveforms and measurements.
+
+## An AI agent on the same schematic
+
+<img src="docs/manual/img/ai-presence.jpg" width="100%" alt="An agent at work: the top bar says what it is doing, its cursor marks the part, and Activity logs each edit">
+
+Connect Claude Code through `bspice mcp`, or any tool through the WebSocket control API. The agent edits the circuit you have open: the top bar says what it is doing, its cursor marks the part, and the Activity tab logs each edit. You can see every change as it happens.
+
+## 644 circuits to start from
+
+<img src="docs/manual/img/examples.jpg" width="100%" alt="The example browser">
+
+Press **E**. The examples run from a voltage divider to switching converters, PLLs, motor drives, transmission lines, data converters and gate-level logic, in 40 categories. Each one comes with a description of what it shows. **F1** opens the user manual, and the guided tours walk you through the app.
+
+## Get BetterSPICE
+
+BetterSPICE is in beta and this repository is private until the beta ends.
+
+| System | Install | How it updates |
+|---|---|---|
+| Windows | Setup from the [0.2.1 release](https://github.com/arwidcool/BetterSPICE/releases/tag/betterspice-v0.2.1), then update in the app | Patch |
+| Ubuntu 24.04 | `.deb` from the installer folder | Patch |
+| Arch Linux | `pacman` package from the installer folder | Patch |
+| AppImage | App-only or Full | Whole file |
+| NixOS | Flake or prebuilt closure, currently 0.2.1 | New flake |
+| macOS, Apple Silicon | Not available yet. The build is under way and no Mac has run it | Planned: whole app |
+
+The setups are not code-signed yet, so Windows SmartScreen asks once. **Full** packages include the model library, and **App-only** ones can add it later.
 
 ### Updates
 
-**Help > Check for updates** finds new versions on this repository's releases, and the app also checks about 2 seconds
-after it starts. A small update is a signed patch that replaces only the files that changed: anything that fails puts
-the old files back, and your circuits, settings and model library are not touched. A patch also runs by itself: double-click
-it (Windows), run it with `sudo` (Linux), or use **Help > Install patch file**. One patch works from any older version
-back to the one it names.
+**Help > Check for updates** looks for new versions on this repository's [releases](https://github.com/arwidcool/BetterSPICE/releases). A small update is a signed patch of only the files that changed, about 50 MB. If anything fails, the old files go back, and your circuits, settings and model library are not touched. One patch works from any older version it names, and it also runs by itself: double-click it on Windows, or run it with `sudo` on Linux.
 
-While the repository is private, a copy needs a read-only token in `update.json` to check. Without one it says so, and
-patch files still work. See the `Update Access` folder beside the installers.
+While the repository is private, a copy needs a read-only token in `update.json` to check. See the `Update Access` folder beside the installers.
 
 ## What's new
 
-**0.2.2**
-- Part Wizard: each of the 132 part types now offers only the packages it really comes in. An LDO gets TO-220, SOT-223,
-  SOT-89, SOT-23-5 and DFN, and no longer `0603` or diode cases. Any other name can still be typed, and an unusual package
-  saved earlier stays visible with a warning.
+**0.2.2.** The Part Wizard offers each of its 132 part types only the packages it really comes in. Any other name can still be typed, and an unusual package saved earlier stays visible with a warning.
 
-**0.2.1**
-- Updates from inside the app, and patch files for small changes.
-- The scope no longer shimmers, and draws a fast signal about ten times faster.
-- The Windows setups unpack the model library with their own unpacker.
+**0.2.1.** Updates from inside the app, and patch files. The scope no longer shimmers, and a fast switching signal draws about ten times faster: 12 to 120 frames a second on a synchronous buck at 2560 x 1400, measured in headless Chrome. The Windows setups unpack the model library with their own unpacker.
 
-**0.2.0 beta**
-- First beta packages for Windows, Ubuntu, Arch and NixOS, with the vendor model library.
-
-## What it does
-
-| Area | State |
-|---|---|
-| Live engine (Rust → WASM in the UI) | MNA + Newton with ngspice device equations: passives, sources, switches, diodes, BJT, MOSFET, JFET, op-amps, controlled sources, transformers, power blocks, 555, logic, relays, mixed-signal blocks and many extended part types |
-| Accuracy | `bspice verify` compares the engine with ngspice, signal by signal |
-| Analyses | Transient, AC (Bode with margins), DC sweep, operating point, FFT, parameter step |
-| Vendor models | 169,551 models in the catalog; assign one, fit a quick model from datasheet numbers, or edit every raw parameter |
-| Parts | Library tree by family, 33 real parts as `.bspart`, Part Wizard with 132 part types, symbol editor |
-| Part ratings | Package and rating on resistors, capacitors, inductors, pots, diodes and LEDs; a warning when a part runs over its rating |
-| Examples | 644 circuits |
-| Import | KiCad 6–10 and EasyEDA Pro, with symbol and pin matching. Most real boards import and draw; fewer solve a DC operating point |
-| AI collaboration | `bspice mcp` (MCP server) and a WebSocket control API; the agent edits the same document and you see it working |
-| Help | User manual (F1), guided tours |
-| Reports | File → Generate report: a self-contained HTML page |
+**0.2.0 beta.** First beta packages for Windows, Ubuntu, Arch and NixOS, with the vendor model library.
 
 ## Known limits
 
@@ -93,53 +201,32 @@ $env:TAURI_APP_PATH = "../src-tauri"
 npm run tauri dev
 ```
 
-Or open `BetterSPICE.code-workspace` in VS Code and run the task **App: run desktop (tauri dev)**.
+Full setup, including ngspice, the command line and MCP, is in [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). The [user manual](docs/manual/BetterSPICE-User-Manual.pdf) and [user guide](docs/USER_GUIDE.md) cover everything else.
 
-First steps in the app:
-
-1. Press **E** and open an example, or start from the circuit that loads on start (a rectifier + LDO).
-2. Press **Space** to run or pause the live simulation, and **1–4** to change the speed.
-3. Place parts with single keys (**R C L D Q M U V G …**), drag from a pin to draw a wire, double-click a part to
-   assign a model.
-4. Press **F5** to run an accurate transient, **F7** for an AC sweep, **F9** for the operating point.
-
-Full setup (ngspice, CLI, MCP, tests): [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
-How to use everything: [docs/USER_GUIDE.md](docs/USER_GUIDE.md) and the [user manual](docs/manual/BetterSPICE-User-Manual.pdf).
-
-## Screenshots
-
-These are from October, so the app looks a little different now.
-
-| | |
-|---|---|
-| ![Transient analysis](the design mockup) Transient analysis with cursors | ![Bode plot](the design mockup) AC sweep: Bode plot with −3 dB points |
-| ![Examples](the design mockup) Examples | ![Model dialog](the design mockup) Assign a vendor model |
-| ![Quick model](the design mockup) Quick model from datasheet numbers | ![Part Wizard](the design mockup) Part Wizard → `.bspart` |
-| ![Logic analyzer](the design mockup) Logic analyzer | ![Diagnostics](the design mockup) Diagnostics name the part and the fix |
-| ![AI presence](the design mockup) An AI agent at work, activity log | ![Hierarchical sheet](the design mockup) Hierarchical sheets |
-| ![Light theme](the design mockup) Light theme | ![Import report](the design mockup) KiCad / EasyEDA import report |
-
-## Repository map
+<details>
+<summary>Repository map</summary>
 
 | Path | What |
 |---|---|
-| `crates/bs-engine` | simulation engine (live transient, op, tran, ac, dc), all devices |
-| `crates/bs-wasm` | the engine compiled to WebAssembly for the UI |
+| `crates/bs-engine` | Simulation engine: live transient, op, tran, ac, dc, all devices |
+| `crates/bs-wasm` | The engine compiled to WebAssembly for the UI |
 | `crates/bs-cli` | `bspice` command line, MCP server, browser relay |
 | `crates/bs-ngspice` | ngspice shared library loader |
-| `crates/bs-verify` | engine vs ngspice comparison, reports |
+| `crates/bs-verify` | Engine against ngspice comparison and reports |
 | `crates/bs-import` | KiCad and EasyEDA Pro importers |
-| `crates/bs-models` | vendor SPICE model parser and converter |
-| `crates/bs-parts` | `.bspart` standard, quick-model fitting |
-| `crates/bs-update` | signed patches, the update check, `bs-patch` |
-| `crates/bs-unzip` | model library unpacker for the Windows setups |
-| `src-tauri` | desktop shell, control API on 127.0.0.1:47800 |
-| `ui` | TypeScript + Preact UI |
-| `examples` | example circuits (`.bsc`) |
+| `crates/bs-models` | Vendor SPICE model parser and converter |
+| `crates/bs-parts` | `.bspart` standard and quick-model fitting |
+| `crates/bs-update` | Signed patches, the update check, `bs-patch` |
+| `crates/bs-unzip` | Model library unpacker for the Windows setups |
+| `src-tauri` | Desktop shell, control API on 127.0.0.1:47800 |
+| `ui` | TypeScript and Preact UI |
+| `examples` | Example circuits (`.bsc`) |
 | `parts` | `.bspart` library and templates |
-| `verification` | the ngspice comparison suite |
-| `docs` | contracts and guides (start with this README, then `docs/USER_GUIDE.md`) |
-| `scripts` | installers, `scripts/release/release.py` for releases |
-| `nix`, `flake.nix` | the NixOS package |
-| `.github/workflows` | the Mac build, started by hand |
-| `tools` | e2e tests, UI audit, QA sweeps, example validation, model indexer |
+| `verification` | The ngspice comparison suite |
+| `docs` | Contracts and guides |
+| `scripts` | Installers, and `scripts/release/release.py` for releases |
+| `nix`, `flake.nix` | The NixOS package |
+| `.github/workflows` | The Mac build, started by hand |
+| `tools` | End-to-end tests, UI audit, QA sweeps, model indexer |
+
+</details>
