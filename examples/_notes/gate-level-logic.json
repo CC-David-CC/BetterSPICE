@@ -2,741 +2,1134 @@
  "alu-4bit-gates-and-multiplexers": [
   {
    "at": [
-    14,
-    38
+    14.0,
+    40
    ],
-   "text": "4-bit ALU: A is fixed at 1010, CNT steps B from 0 to 15 at 1\nkHz. OP1 OP0 (15.6 Hz, 31.3 Hz) pick AND, OR, XOR or ADD and\nchange every 16 ms, as long as B takes to count: the 64 ms run\nshows all 64 operation and B combinations."
+   "wrap": 64,
+   "text": "WHAT IT DOES: a 4-bit arithmetic-logic unit, the part of a processor that does arithmetic and logic on words. It combines the word A (fixed at 1010) with B (a counter stepping through the numbers) using the operation chosen by OP1 OP0: 00 AND, 01 OR, 10 XOR, 11 ADD. The result is Y3..Y0.\n\nHOW IT WORKS: the four Bit boxes are identical slices, one per bit. Inside each, gates work out all four possible answers for that bit at the same moment, and a multiplexer (a selector) lets only the one named by OP1 OP0 through to Y. Only ADD needs the neighbouring bit: each slice sends its carry up to the next (K1, K2, K3), so the sum builds from the right. Take B = 0110 (six) against A = 1010: AND gives 0010, OR gives 1110, XOR gives 1100, and ADD gives 10000, of which only the low four bits, 0000, are kept because the carry out of bit 3 has nowhere to go.",
+   "replace": "151 inputs: D0 = A and B"
   },
   {
    "at": [
-    33,
-    38
+    34.48,
+    40
    ],
-   "text": "Each Bit box is one slice: full-adder gates plus a 74HC151 that\npicks the AND, OR, XOR or sum result. K1..K3 carry from slice to\nslice; Y0..Y3 are the 4-bit result."
+   "wrap": 64,
+   "text": "WATCH: the counter makes B step every ms (B=0001 at 0.1 ms), while OP1 OP0 change every 16 ms, once per pass of B through 16 values: ADD from 0 to 16 ms, XOR from 16 to 32, OR from 32 to 48, AND from 48 to 64. When B is six (at 5.1, 21.1, 37.1 and 53.1 ms) Y3..Y0 reads 0000, 1100, 1110, 0010, as worked out above."
   },
   {
+   "at": [
+    33.0,
+    21
+   ],
+   "wrap": 50,
+   "text": "Bit 0: A0 is 0, and there is no carry coming in. Its carry out K1 is therefore always 0 here."
+  },
+  {
+   "at": [
+    56.0,
+    22.5
+   ],
+   "wrap": 50,
+   "text": "Bit 1: A1 is 1. It takes the carry K1 from bit 0 and passes K2 on."
+  },
+  {
+   "at": [
+    33.0,
+    36.5
+   ],
+   "wrap": 50,
+   "text": "Bit 2: A2 is 0. It takes K2 and passes K3 on."
+  },
+  {
+   "at": [
+    56.0,
+    34.5
+   ],
+   "wrap": 50,
+   "text": "Bit 3: A3 is 1. It takes K3. Its own carry out is not connected: it is dropped."
+  },
+  {
+   "at": [
+    8.0,
+    38
+   ],
    "sheet": "Bit 0",
-   "at": [
-    30,
-    30
-   ],
-   "text": "F0A1: A and B (D0). OR0: A or B (D1). F0X1: A xor B (D2).\nF0X2 adds no carry in (grounded): the sum (D3).\nF0A2 + F0O make the carry K1. A0 is tied grounded = 0.\nMX0 (74HC151) passes D0..D3 chosen by OP1 OP0; D4..D7 are\ngrounded."
+   "wrap": 50,
+   "text": "WHAT IT DOES: bit 0 of the ALU. A0 is wired to 0 and B0 comes from the counter. There is no carry in (the second XOR's carry input is grounded). It gives Y0, the result bit 0, and K1, the carry sent to bit 1."
   },
   {
+   "at": [
+    24.35,
+    38
+   ],
+   "sheet": "Bit 0",
+   "wrap": 50,
+   "text": "HOW IT WORKS: the gates make four answers for this bit side by side. F0A1 gives A and B, F0X1 gives A xor B, OR0 gives A or B, and F0X2 gives A xor B xor the carry in: the sum. MX0 is a 74HC151 multiplexer, an eight-way selector used here as four-way: its select inputs are OP1 and OP0, and it passes D0 (AND), D1 (OR), D2 (XOR) or D3 (sum) to Y0 for 00, 01, 10, 11. F0A2 and F0O build the carry K1. With A0 fixed at 0, the carry is always 0. Example: B0=1. AND is 0 and OR is 1, XOR is 1 and the sum is 1. With OP1 OP0 = 11 at 0.1 ms, Y0 is 1 (1010 + 0001 = 1011)."
+  },
+  {
+   "at": [
+    44.0,
+    38
+   ],
+   "sheet": "Bit 0",
+   "wrap": 40,
+   "text": "MX0 (right): picks the answer named by OP1 OP0. Its D4 to D7 inputs are grounded and unused."
+  },
+  {
+   "at": [
+    30.0,
+    30
+   ],
+   "sheet": "Bit 0",
+   "wrap": 40,
+   "text": "F0A1 / OR0 / F0X1 give D0 / D1 / D2. F0X2 gives the sum D3. F0A2 and F0O make the carry K1."
+  },
+  {
+   "at": [
+    8.0,
+    38
+   ],
    "sheet": "Bit 1",
-   "at": [
-    30,
-    30
-   ],
-   "text": "F1A1: A and B (D0). OR1: A or B (D1). F1X1: A xor B (D2).\nF1X2 adds the carry K1 from the slice below: the sum (D3).\nF1A2 + F1O make the carry K2. A1 is tied VCC = 1.\nMX1 (74HC151) passes D0..D3 chosen by OP1 OP0; D4..D7 are\ngrounded."
+   "wrap": 50,
+   "text": "WHAT IT DOES: bit 1 of the ALU. A1 is wired to 1, B1 comes from the counter, and K1 is the carry arriving from bit 0. It gives Y1 and the carry K2 for bit 2."
   },
   {
+   "at": [
+    24.35,
+    38
+   ],
+   "sheet": "Bit 1",
+   "wrap": 50,
+   "text": "HOW IT WORKS: the same slice as bit 0, with A tied to VCC. F1A1 makes A and B, OR1 makes A or B, F1X1 makes A xor B, and F1X2 adds the carry K1 to that to make the sum. The carry out K2 is 1 if A and B are both 1 (F1A1), or if K1 is 1 and A xor B is 1 (F1A2), combined by F1O. MX1 passes one of the four answers to Y1, selected by OP1 OP0. Example: B = 0010, so B1=1. K1 is 0 because A0=0. A xor B is 0 and the sum is 0, so with ADD Y1=0, and K2 = A and B = 1 is the carry to the next bit: 10 + 2 = 12 = 1100. Measured at 1.1 ms: K1 0 V, K2 5 V, Y1 0 V."
+  },
+  {
+   "at": [
+    44.0,
+    38
+   ],
+   "sheet": "Bit 1",
+   "wrap": 40,
+   "text": "MX1 (right): picks the answer named by OP1 OP0. Its D4 to D7 inputs are grounded and unused."
+  },
+  {
+   "at": [
+    30.0,
+    30
+   ],
+   "sheet": "Bit 1",
+   "wrap": 40,
+   "text": "F1A1 / OR1 / F1X1 give D0 / D1 / D2. F1X2 gives the sum D3. F1A2 and F1O make the carry K2."
+  },
+  {
+   "at": [
+    8.0,
+    38
+   ],
    "sheet": "Bit 2",
-   "at": [
-    30,
-    30
-   ],
-   "text": "F2A1: A and B (D0). OR2: A or B (D1). F2X1: A xor B (D2).\nF2X2 adds the carry K2 from the slice below: the sum (D3).\nF2A2 + F2O make the carry K3. A2 is tied grounded = 0.\nMX2 (74HC151) passes D0..D3 chosen by OP1 OP0; D4..D7 are\ngrounded."
+   "wrap": 50,
+   "text": "WHAT IT DOES: bit 2 of the ALU. A2 is wired to 0, B2 comes from the counter, and K2 is the carry arriving from bit 1. It gives Y2 and the carry K3 for bit 3."
   },
   {
-   "sheet": "Bit 3",
    "at": [
-    30,
+    24.35,
+    38
+   ],
+   "sheet": "Bit 2",
+   "wrap": 50,
+   "text": "HOW IT WORKS: the same slice again, with A tied to ground. F2A1 makes A and B, OR2 makes A or B, F2X1 makes A xor B, and F2X2 adds the carry K2 to that to make the sum. F2A2 and F2O build the carry K3 (A and B, or K2 and A xor B). MX2 passes one of the four to Y2, selected by OP1 OP0. Example: B = 0110, with ADD. B2=1 and A2=0, so A xor B = 1. K2 is 1 (bit 1 had 1 + 1), so the sum is 1 xor 1 = 0 and Y2=0, and the carry K3 = K2 and (A xor B) = 1 goes on to bit 3. Measured at 5.1 ms: K2 5 V, Y2 0 V, K3 5 V."
+  },
+  {
+   "at": [
+    44.0,
+    38
+   ],
+   "sheet": "Bit 2",
+   "wrap": 40,
+   "text": "MX2 (right): picks the answer named by OP1 OP0. Its D4 to D7 inputs are grounded and unused."
+  },
+  {
+   "at": [
+    30.0,
     30
    ],
-   "text": "F3A1: A and B (D0). OR3: A or B (D1). F3X1: A xor B (D2).\nF3X2 adds the carry K3 from the slice below: the sum (D3).\nF3A2 + F3O make the carry K4. A3 is tied VCC = 1.\nMX3 (74HC151) passes D0..D3 chosen by OP1 OP0; D4..D7 are\ngrounded."
+   "sheet": "Bit 2",
+   "wrap": 40,
+   "text": "F2A1 / OR2 / F2X1 give D0 / D1 / D2. F2X2 gives the sum D3. F2A2 and F2O make the carry K3."
+  },
+  {
+   "at": [
+    8.0,
+    38
+   ],
+   "sheet": "Bit 3",
+   "wrap": 50,
+   "text": "WHAT IT DOES: bit 3, the top bit of the ALU. A3 is wired to 1, B3 comes from the counter, and K3 is the carry arriving from bit 2. It gives Y3. The carry out of this bit, K4, has no destination."
+  },
+  {
+   "at": [
+    24.35,
+    38
+   ],
+   "sheet": "Bit 3",
+   "wrap": 50,
+   "text": "HOW IT WORKS: the same slice as the others, with A tied to VCC: F3A1 (A and B), OR3 (A or B), F3X1 (A xor B) and F3X2 (the sum, adding K3) feed MX3, which passes one to Y3 under OP1 OP0. F3A2 and F3O make K4. Example: B = 0110 with ADD. B3=0 and A3=1, so A xor B = 1. K3 is 1, so the sum is 1 xor 1 = 0 and Y3=0. The carry K4 is 1, but it is dropped: that is why 1010 + 0110 reads 0000 instead of 10000. Measured at 5.1 ms: Y3 0 V."
+  },
+  {
+   "at": [
+    44.0,
+    38
+   ],
+   "sheet": "Bit 3",
+   "wrap": 40,
+   "text": "MX3 (right): picks the answer named by OP1 OP0. Its D4 to D7 inputs are grounded and unused."
+  },
+  {
+   "at": [
+    30.0,
+    30
+   ],
+   "sheet": "Bit 3",
+   "wrap": 40,
+   "text": "F3A1 / OR3 / F3X1 give D0 / D1 / D2. F3X2 gives the sum D3. F3A2 and F3O make the carry K4, which is not used."
   }
  ],
  "barrel-shifter-4bit-multiplexers": [
   {
    "at": [
-    6,
-    28
-   ],
-   "text": "Barrel shifter: moves the word 1011 left by 0 to 3 places in one\nstep, with no clock. S0 (1 kHz) and S1 (500 Hz) count the shift\n0, 1, 2, 3, 0.5 ms each; zeros fill in from the right."
-  },
-  {
-   "at": [
-    29,
-    38
-   ],
-   "text": "U1 (74157, four 2-to-1 muxes): S0 high shifts by 1.\nU2: S1 high shifts by 2. Y3..Y0 show the shifted word."
-  },
-  {
-   "at": [
-    16.5,
+    6.0,
     26
    ],
-   "text": "Stage 1 shifts left by S0 (M = D << S0), stage 2 by 2 x S1: Y\n= (1011b << (S0 + 2 S1)) and 1111b, zeros in from the right.",
+   "wrap": 72,
+   "text": "WHAT IT DOES: shifts the 4-bit word 1011 left by 0, 1, 2 or 3 places in one step, with no clock, filling the gaps on the right with 0. The shift amount is S0 + 2 x S1, and two square waves provide S0 and S1.\n\nHOW IT WORKS: each 74157 is four 2-to-1 multiplexers that pass their A input when the select is low and their B input when it is high. In U1 the A inputs carry the word unchanged and the B inputs carry it moved up one place, with a 0 in the lowest place. S0=1 therefore shifts by 1. U2 does the same on U1's output M, but moves it up two places: its B inputs are 0, 0, M0 and M1. S1=1 therefore shifts by 2. Chained, they give any shift from 0 to 3 with 8 multiplexer cells. Take S0=1, S1=1. U1 passes its B inputs, so M3..M0 = 0110. U2 passes its B inputs, so Y3=M1=1, Y2=M0=0, Y1=0, Y0=0: Y = 1000.\n\nWATCH: S0 and S1 start high and count the shift down: 0 to 0.5 ms shift 3 (Y3..Y0 = 1000); 0.5 to 1 ms shift 2 (1100, measured Y3=5 V, Y2=5 V); 1 to 1.5 ms shift 1 (0110); 1.5 to 2 ms shift 0 (1011).\n\nTRY: set VS1's vhi to 0 V. Stage 2 never shifts, so Y = M and only S0 acts: 0110 for 0.5 ms, then 1011, repeating.",
    "replace": "Stage 1 shifts left by S0 (M ="
+  },
+  {
+   "at": [
+    30.0,
+    41
+   ],
+   "wrap": 30,
+   "text": "U1: shifts by 1 when S0 is high. It also produces M0..M3, the inputs of the next stage."
+  },
+  {
+   "at": [
+    46.0,
+    41
+   ],
+   "wrap": 30,
+   "text": "U2: shifts M by 2 when S1 is high. Y3..Y0 are the shifted word."
   }
  ],
  "bcd-adder-one-digit": [
   {
    "at": [
-    14,
-    21
+    14.0,
+    25
    ],
-   "text": "BCD adder: A = 7 is fixed, CNT steps B up at 1 kHz.\nThe 9 ms run covers B = 1 to 9, the decimal digits.\nS3..S0 is the decimal digit, CY the decimal carry."
+   "wrap": 62,
+   "text": "WHAT IT DOES: adds two decimal digits stored in BCD (each digit as its 4-bit binary value) and gives a decimal digit S3..S0 with a carry CY into the next decimal place. A is fixed at 7 and a counter steps B through 1 to 9.\n\nHOW IT WORKS: a plain binary adder goes wrong once the sum passes 9: 7+5 gives 1100, which is twelve, not the BCD digit 2 with a carry of 1. The Binary adder box first adds A and B into a 4-bit sum Z and a carry K. The Decimal correction box then asks whether Z is above 9: that is so if K is 1, or Z3 is 1 together with Z2 or Z1. If so it raises CY and adds 6 (0110), which jumps over the six unused codes 1010 to 1111 and leaves the right digit. Example, B=5: Z = 1100, Z3 and Z2 are both 1, so CY=1, and 1100 + 0110 = 10010, of which the low four bits 0010 are the digit: 2 with a carry of 1, which is 12.\n\nWATCH: B steps up every ms (B=1 at 0.1 ms). At 1.1 ms (B=2) Z = 1001, CY is 0 V and S = 1001: nine. At 4.1 ms (B=5) CY is 5 V and S = 0010. At 8.1 ms (B=9) the binary sum overflows (K=1, Z=0000), CY is 5 V and S = 0110: sixteen is digit 6 with a carry.",
+   "replace": "Z = A + B in binary; CY = K or"
   },
   {
    "at": [
-    14,
-    26.5
+    50.0,
+    12
    ],
-   "text": "Binary adder: Z = A + B in binary.\nDecimal correction: when Z > 9 (CY = 1) add 6."
+   "wrap": 30,
+   "text": "Binary adder: four full adders in a row add A=0111 and B into Z and K."
   },
   {
+   "at": [
+    50.0,
+    29
+   ],
+   "wrap": 30,
+   "text": "Decimal correction: spots Z above 9, raises CY, and adds 0110 when it does."
+  },
+  {
+   "at": [
+    8.0,
+    -1
+   ],
    "sheet": "Binary adder",
-   "at": [
-    4,
-    14.2
-   ],
-   "text": "Ripple chain of four full adders:\nZ = A + B, with A = 7 tied to VCC\nand ground. K is the carry out."
+   "wrap": 88,
+   "text": "WHAT IT DOES: adds the fixed number A = 7 (0111, wired to VCC and ground) to B in plain binary. Z3..Z0 is the 4-bit sum and K is the carry out of the top bit."
   },
   {
-   "sheet": "Decimal correction",
    "at": [
-    6,
-    33.5
+    35.56,
+    -1
    ],
-   "text": "D1, D2 and DC (OR3) with K raise CY when Z > 9 (K, Z3 Z2 or Z3\nZ1). H1X, F4X1, F4X2, H3X and their AND gates add 0110 when CY\n= 1: S0 = Z0 (buffer B0b), S1 = Z1 xor CY, S2 and S3 add the\ncarries."
+   "sheet": "Binary adder",
+   "wrap": 88,
+   "text": "HOW IT WORKS: it is four full adders in a ripple chain, one per bit, each made of five gates (the F0, F1, F2, F3 gates). The first XOR (F0X1) gives A xor B. The second XOR (F0X2) adds the carry from the bit below to that: this is the sum bit Z. The first AND (F0A1) is 1 if A and B are both 1, the second AND (F0A2) is 1 if the carry meets A xor B, and the OR (F0O) joins the two as the carry to the next bit. Bit 0 has no carry in, so its second XOR gets a ground. Example, B=5 (0101): bit 0: 1+1: the sum bit is 0 and the carry is 1. Bit 1: 1+0+carry 1: sum 0, carry 1. Bit 2: 1+1+carry 1: sum 1, carry 1. Bit 3: 0+0+carry 1: sum 1, carry 0. So Z = 1100 and K = 0, as measured at 4.1 ms."
+  },
+  {
+   "at": [
+    6.0,
+    40
+   ],
+   "sheet": "Decimal correction",
+   "wrap": 56,
+   "text": "WHAT IT DOES: takes the binary sum Z and carry K from the adder, and if the sum is above 9 raises CY and adds 6 to turn it into the right BCD digit S3..S0."
+  },
+  {
+   "at": [
+    24.12,
+    40
+   ],
+   "sheet": "Decimal correction",
+   "wrap": 56,
+   "text": "HOW IT WORKS: D1 (Z3 and Z2) catches sums 12 to 15, D2 (Z3 and Z1) catches 10 and 11 (and 14, 15), and K catches 16 and over; the OR gate DC joins them, so CY=1 exactly when the sum is above 9. Adding 6 (0110) then touches bits 1 to 3 only. Z0 goes straight through the buffer B0b to S0. S1 = Z1 xor CY (H1X), and the carry from that (H1A, Z1 and CY) goes to bit 2, where F4X1, F4X2, F4A1, F4A2 and F4O add Z2, CY and that carry. H3X puts the last carry into Z3. Example: Z=1100. D1 sees Z3 and Z2 both 1, so CY=1. S1 = 0 xor 1 = 1 with no carry. S2 = Z2 xor CY = 0, and Z2 and CY carry a 1 to bit 3, so S3 = 1 xor 1 = 0. S = 0010: the digit 2 (measured at 4.1 ms, S1 at 5 V)."
   }
  ],
  "bcd-to-7-segment-decoder-from-gates": [
   {
    "at": [
-    8,
-    37
-   ],
-   "text": "BCD to 7-segment from gates: CNT steps through all 16 codes at\n1 kHz. The Digit decoder makes one line per digit (M0..M9);\nthe other boxes OR those lines into the segments SEGa..SEGg.\nCodes 10-15 light nothing."
-  },
-  {
-   "at": [
-    12,
-    25
-   ],
-   "text": "Digit decoder: inverters NX0..NX3\nand ten AND4 gates, one per digit."
-  },
-  {
-   "at": [
-    48,
+    6.0,
     29
    ],
-   "text": "Segments a-d: each output is the OR of the\ndigit lines that light that segment."
+   "wrap": 74,
+   "text": "WHAT IT DOES: turns a 4-bit digit code X3..X0 into the seven on/off signals SEGa to SEGg that light the bars of a 7-segment display: a top, b upper right, c lower right, d bottom, e lower left, f upper left, g middle.\n\nHOW IT WORKS: two stages, built only from gates. The Digit decoder makes one line per digit, M0 to M9. M7, for instance, is an AND of X0, X1, X2 and NOT X3, so it is high only for the code 0111 and low for every other code. The two Segments boxes then OR together the digit lines of every digit that needs a given bar: bar b is lit for 0, 1, 2, 3, 4, 7, 8 and 9, so SEGb is the OR of those eight lines. Example, code 0111 (seven): only M7 is high. M7 feeds the ORs for a, b and c and none of the others, so the top and the two right bars light: a 7. Codes 10 to 15 match no AND gate, so nothing lights.\n\nWATCH: CNT counts 1, 2, 3 ... one step per ms. At 6.1 ms (X = 0111) SEGa, SEGb and SEGc are 5 V and SEGd to SEGg are 0 V. At 3.1 ms (X = 0100, four) SEGb, SEGc, SEGf and SEGg are 5 V. At 7.1 ms and after (X = 1000, eight) all seven are 5 V.",
+   "replace": "Segments (a top, b upper"
   },
   {
    "at": [
-    48,
+    33.0,
+    28
+   ],
+   "wrap": 44,
+   "text": "Digit decoder: turns the 4-bit code into one line per digit.",
+   "replace": "BCD to 7-segment from gates: CNT"
+  },
+  {
+   "at": [
+    56.0,
+    28
+   ],
+   "wrap": 44,
+   "text": "Segments a-d: ORs the digit lines that light bars a, b, c, d."
+  },
+  {
+   "at": [
+    50.0,
     36
    ],
-   "text": "Segments e-g: the same for the lower\nleft, upper left and middle bars."
+   "wrap": 40,
+   "text": "Segments e-g: the same for bars e, f, g."
   },
   {
+   "at": [
+    8.0,
+    -2
+   ],
    "sheet": "Digit decoder",
-   "at": [
-    17,
-    18.3
-   ],
-   "text": "NX0..NX3 invert the bits. M0..M9 (AND4): each ANDs the four\nbits (true or inverted) of one digit, so one line is high per\ncode."
+   "wrap": 75,
+   "text": "WHAT IT DOES: makes one output line per decimal digit: M0 is high only for the code X3..X0 = 0000, M1 only for 0001, and so on up to M9 for 1001. All ten are low for the codes 10 to 15."
   },
   {
+   "at": [
+    31.73,
+    -2
+   ],
+   "sheet": "Digit decoder",
+   "wrap": 75,
+   "text": "HOW IT WORKS: NX0 to NX3 invert the four bits, so each bit is available both as it is and inverted. Each M gate is a 4-input AND wired to take, for every bit, whichever form is 1 for its own digit: M5 (0101) takes X0, NX1, X2 and NX3, so it is high only if X0=1, X1=0, X2=1 and X3=0. Example, code 0111: only M7 (X0, X1, X2, NX3) sees four 1s. M6 sees NX0, which is 0, M3 sees NX2, which is 0, and so on, so every other line stays low."
+  },
+  {
+   "at": [
+    44.0,
+    10
+   ],
    "sheet": "Segments a-d",
-   "at": [
-    5,
-    26.5
-   ],
-   "text": "Sa, Sb, Tc, Sd: OR8 gates, each ORs the digit lines that light\nits segment. Vc (OR2) adds M9 to Tc via Uc to finish segment\nc."
+   "wrap": 58,
+   "text": "WHAT IT DOES: makes the bars a, b, c and d from the digit lines M0 to M9: each bar lights for exactly the digits that use it.\n\nHOW IT WORKS: each Sx gate is an OR, high if any digit line it takes is high. Sa (top) takes every digit but 1 and 4. Sb (upper right) takes every digit but 5 and 6. Sd (bottom) takes M0, M2, M3, M5, M6, M8 and M9; its last input is grounded. Segment c is used by nine digits, one more than an 8-input OR takes, so Tc ORs eight lines into Uc and Vc ORs Uc with M9. Example, digit 3: M3 is high, and M3 is an input of Sa, Sb, Tc and Sd, so SEGa, SEGb, SEGc and SEGd all go high (measured at 2.1 ms). Bar g, the middle, comes from the next box."
   },
   {
-   "sheet": "Segments e-g",
    "at": [
-    28,
-    12
+    26.0,
+    28
    ],
-   "text": "Se, Sf, Sg: OR of the digit lines that\nlight the lower left, upper left and\nmiddle segments."
+   "sheet": "Segments e-g",
+   "wrap": 58,
+   "text": "WHAT IT DOES: makes the bars e, f and g from the digit lines.\n\nHOW IT WORKS: three OR gates again. Se (lower left) takes M0, M2, M6 and M8, the only digits with that bar. Sf (upper left) takes M0, M4, M5, M6, M8 and M9. Sg (middle) takes M2, M3, M4, M5, M6, M8 and M9; its unused eighth input is grounded. Example, digit 4: only M4 is high. It feeds Sf and Sg, but not Se, so the upper left and middle bars light and the lower left stays dark (measured at 3.1 ms: SEGf and SEGg 5 V, SEGe 0 V)."
   }
  ],
  "carry-lookahead-adder-4bit": [
   {
    "at": [
-    8,
-    36
-   ],
-   "text": "4-bit carry-lookahead adder: A is fixed at 1011, CNT steps B\nfrom 0 to 15 at 1 kHz and CIN toggles every 16 ms (31.25 Hz).\nS and C4 equal A + B + CIN after about three gate delays."
-  },
-  {
-   "at": [
-    33,
-    28.2
-   ],
-   "text": "Propagate and generate: P = A xor B, G = A and B per bit."
-  },
-  {
-   "at": [
-    56,
-    28.2
-   ],
-   "text": "Carry logic: C1..C4 straight from P, G, CIN."
-  },
-  {
-   "at": [
-    48,
+    6.0,
     34
    ],
-   "text": "Sum: S = P xor the carry into that bit\n(S0 uses CIN, S1 uses C1, and so on)."
+   "wrap": 70,
+   "text": "WHAT IT DOES: adds two 4-bit numbers and a carry in, A + B + CIN, giving the sum S3..S0 and the carry out C4. A is fixed at 1011 (eleven), B is a counter stepping through 0 to 15, and CIN flips every 16 ms.\n\nHOW IT WORKS: a simple adder hands each carry on from one bit to the next, so the top bits must wait for the lower ones. This one works every carry out directly. First each bit makes P = A xor B (it will pass a carry on) and G = A and B (it makes a carry by itself). The Carry logic box then writes each carry as one AND-OR expression of the P, G and CIN. For example C2 = G1 + P1G0 + P1P0CIN: bit 1 makes a carry, or bit 1 passes on a carry made by bit 0, or bits 1 and 0 both pass on CIN. All four carries appear two gates after P and G. Finally each sum bit is S = P xor its carry in. Example, B = 0101 and CIN=1: P3..P0 = 1110 and G0=1, the other G are 0. C1 = G0 = 1, C2 = P1G0 = 1, C3 = P2P1G0 = 1, C4 = P3P2P1G0 = 1. S0 = P0 xor CIN = 1, S1 = 1 xor 1 = 0, S2 = 0, S3 = 0: S = 0001 and C4 = 1, which is 11+5+1 = 17.\n\nWATCH: at 4.1 ms (B=5, CIN=1) S0 and C4 are 5 V and S1, S2, S3 are 0 V. At 16.0 ms (B=0, CIN=1) S3 and S2 are 5 V and C4 is 0 V: 11+0+1 = 12 = 1100.",
+   "replace": "P = A xor B, G = A and B per bit; C1..C4"
   },
   {
-   "sheet": "Propagate and generate",
    "at": [
-    28,
+    33.0,
+    28.2
+   ],
+   "wrap": 44,
+   "text": "Propagate and generate: makes P and G for each bit from A (fixed) and B."
+  },
+  {
+   "at": [
+    56.0,
+    28.2
+   ],
+   "wrap": 44,
+   "text": "Carry logic: makes C1 to C4 from the P, G and CIN, all at once."
+  },
+  {
+   "at": [
+    47.0,
+    34
+   ],
+   "wrap": 44,
+   "text": "Sum: S = P xor the carry into that bit."
+  },
+  {
+   "at": [
+    30.0,
     10
    ],
-   "text": "A is tied to 1011 (VCC on bits 0, 1, 3).\nXP0..XP3 (XOR): P = A xor B per bit.\nAG0..AG3 (AND): G = A and B per bit."
+   "sheet": "Propagate and generate",
+   "wrap": 54,
+   "text": "WHAT IT DOES: for each bit, makes P = A xor B and G = A and B. A is wired in as the constant 1011: VCC on bits 0, 1 and 3, ground on bit 2.\n\nHOW IT WORKS: G is 1 when both bits are 1: this bit makes a carry whatever arrives. P is 1 when exactly one of the two is 1: this bit makes no carry itself but would pass one that arrives, since 1+0+1 = 10. Example at 4.1 ms, B = 0101: bit 0 has A0=1 and B0=1, so P0=0 and G0=1, a carry made here. Bit 1 has A1=1 and B1=0, so P1=1 and G1=0: it only passes on."
   },
   {
-   "sheet": "Carry logic",
    "at": [
-    4,
+    4.0,
     52
    ],
-   "text": "T terms (AND) and C1..C4 (OR): C1 = G0 + P0 CIN, C2 = G1 + P1\nG0 + P1 P0 CIN, and so on up to C4. Each carry is only two\ngate levels deep, so nothing ripples."
+   "sheet": "Carry logic",
+   "wrap": 48,
+   "text": "WHAT IT DOES: makes the four carries C1 to C4 from P, G and CIN without waiting for each other."
   },
   {
-   "sheet": "Sum",
    "at": [
-    19,
+    19.76,
+    52
+   ],
+   "sheet": "Carry logic",
+   "wrap": 48,
+   "text": "HOW IT WORKS: each AND gate (T1, T2A, T2B, ...) tests one way a carry can arise, and the OR gate after it (C1, C2, C3, C4A and C4B) joins them. C1 = G0 + P0CIN: bit 0 makes a carry, or passes CIN. C2 adds two more ways, G1 and P1G0, and so on up to C4, which has five. Every carry is two gate levels deep. Example: P3..P0 = 1110, G0 = 1, CIN = 1. T2A = P1G0 = 1, so C2 = 1. T3B = P2P1G0 = 1, so C3 = 1. T4C = P3P2P1G0 = 1, so C4A and C4B give C4 = 1."
+  },
+  {
+   "at": [
+    24.0,
     10
    ],
-   "text": "S0..S3 (XOR): S = P xor carry in.\nS0 uses CIN, S1 uses C1, S2 C2, S3 C3."
+   "sheet": "Sum",
+   "wrap": 50,
+   "text": "WHAT IT DOES: adds each bit's P to the carry coming into that bit, giving S3..S0.\n\nHOW IT WORKS: S = P xor carry in is 1 when exactly one of them is 1. S0 uses CIN, S1 uses C1, S2 uses C2 and S3 uses C3. Example, P3..P0 = 1110 and carries CIN, C1, C2, C3 all 1: S0 = 0 xor 1 = 1, S1 = 1 xor 1 = 0, S2 = 0, S3 = 0."
   }
  ],
  "cmos-aoi21-gate": [
   {
    "at": [
-    29,
-    8
+    28.0,
+    35
    ],
-   "text": "AOI21: Y = NOT(A.B + C). A, B, C (1 kHz, 500 Hz, 250 Hz)\nstep through all eight combinations, 0.5 ms each."
-  },
-  {
-   "at": [
-    29,
-    13
-   ],
-   "text": "Pull-up: PA and PB (A, B) in parallel, in series with\nPC (C). It conducts only when C = 0 and A or B is 0."
-  },
-  {
-   "at": [
-    29,
-    30
-   ],
-   "text": "Pull-down: NA and NB (A, B) in series, in parallel with\nNC (C). CL (10 pF) is the load on Y."
-  },
-  {
-   "at": [
-    15.5,
-    25.5
-   ],
-   "text": "Y = NOT(A AND B OR C): low whenever C = 1 or both A and B are\n1.",
+   "wrap": 50,
+   "text": "WHAT IT DOES: one gate computes Y = NOT(A AND B OR C). Y is low when C is 1, or when A and B are both 1, and high otherwise. Six transistors do the work of an AND gate, an OR gate and an inverter.\n\nHOW IT WORKS: Y is joined to the 5 V supply through PMOS transistors (on when their gate is 0) and to ground through NMOS transistors (on when their gate is 1). The two groups are built so that exactly one of them conducts. Take A=1, B=1, C=0: NA and NB are both on and carry Y to ground, while PA and PB are both off, so no current can come from the supply: Y=0. Now take A=0, B=0, C=0: NA, NB and NC are all off, so Y has no path to ground, while PA, PB and PC are all on and carry Y up to 5 V. Supply and ground are never joined, so a gate that has settled draws no current.",
    "replace": "Y = NOT(A AND B OR C): low whe"
+  },
+  {
+   "at": [
+    44.35,
+    35
+   ],
+   "wrap": 50,
+   "text": "WATCH: A flips every 0.5 ms, B every 1 ms, C every 2 ms. Y is 0 V in the first five steps (every step with C=1, then A=B=1 at 2.25 ms) and 5 V in the last three (2.75, 3.25 and 3.75 ms: C=0 and A or B is 0).\n\nTRY: set VC's vhi to 0 V, so C is always 0. Y is then 0 V only while A and B are both 1 and 5 V otherwise: the gate has become a NAND."
+  },
+  {
+   "at": [
+    28.0,
+    10
+   ],
+   "wrap": 62,
+   "text": "Pull-up: PA and PB share the supply side in parallel, and PC sits below them in series. A path from 5 V to Y exists only when C is 0 and at least one of A, B is 0."
+  },
+  {
+   "at": [
+    28.0,
+    26
+   ],
+   "wrap": 62,
+   "text": "Pull-down: NA and NB are in series, so a path to ground through them needs A=1 and B=1. NC is a second, separate path that needs only C=1. CL (10 pF) stands for whatever Y drives; the gate charges and discharges it."
   }
  ],
  "cmos-domino-and-gate": [
   {
    "at": [
-    34,
+    38.0,
     8
    ],
-   "text": "Domino AND: while CLK is low, MP precharges node X to 5 V.\nWhen CLK rises, foot MF lets MA and MB (A and B, in series)\npull X down, but only if both A and B are high."
-  },
-  {
-   "at": [
-    34,
-    24
-   ],
-   "text": "PO + NO: a static inverter turns X into Y = A AND B.\nCX (20 fF) and CY (50 fF) are the node capacitances."
-  },
-  {
-   "at": [
-    18.5,
-    24
-   ],
-   "text": "CLK low: precharge (X = 5 V). CLK high: evaluate - X falls\nonly when A and B are both high, so Y = A AND B. A and B\nchange in the middle of the precharge phase, never during\nevaluate.",
+   "wrap": 80,
+   "text": "WHAT IT DOES: makes Y = A AND B with a clock, using a stack of transistors on one side only instead of a full pull-up network. Y is only meaningful while the clock is high.\n\nHOW IT WORKS: there are two phases. While CLK is low (precharge), the PMOS MP is on and the foot MF is off, so MP charges node X to 5 V whatever A and B are, and the inverter PO/NO turns that into Y=0. When CLK goes high (evaluate), MP turns off and MF turns on, which joins the stack MA and MB to ground. If A and B are both 1, MA and MB conduct and X drains to 0 V, so Y rises to 5 V. If either is 0 the stack is broken, X has nowhere to go and the capacitor CX simply keeps the charge it already had, so Y stays 0. X can fall during evaluate but cannot rise again, so A and B must not change then: the inputs here change only while CLK is low.\n\nWATCH: CLK is high 100 to 150 us, 200 to 250 us, and so on. At 0.12 ms (CLK high, A=1, B=0) X stays at 4.996 V and Y is 0. At 0.32 ms (A=1, B=1) X is pulled down to 0 V and Y goes to 5 V. At 0.36 ms CLK is low again: X is back at 5 V and Y at 0.",
    "replace": "CLK low: precharge (X = 5 V). "
+  },
+  {
+   "at": [
+    29.0,
+    10
+   ],
+   "wrap": 26,
+   "text": "MP charges X to 5 V whenever CLK is low. It is the only pull-up, and it is off during evaluate."
+  },
+  {
+   "at": [
+    29.0,
+    34
+   ],
+   "wrap": 30,
+   "text": "MF, the foot, is on only while CLK is high, so the stack cannot fight MP. MA and MB in series give a path to ground only if A and B are both 1."
+  },
+  {
+   "at": [
+    29.0,
+    22
+   ],
+   "wrap": 26,
+   "text": "CX holds X's charge when the stack is open. PO + NO invert X into Y."
   }
  ],
  "cmos-mirror-full-adder-28-transistors": [
   {
    "at": [
-    40,
-    10
+    40.0,
+    8
    ],
-   "text": "Carry gate: 10 transistors, CN = NOT(AB + Cin(A+B))"
+   "wrap": 64,
+   "text": "WHAT IT DOES: a one-bit full adder in CMOS: it adds A, B and Cin and gives SUM and the carry COUT, using only 28 transistors.\n\nHOW IT WORKS: the Carry gate makes CN, the opposite of the carry. It is pulled low when at least two of A, B and Cin are high, and pulled high when at least two are low. The Sum gate makes SN, the opposite of the sum, and borrows CN to do it: the sum is 1 if all three inputs are 1, or if at least one is 1 and there is no carry (CN is 1). The Output inverters turn CN and SN back into COUT and SUM. It is called a mirror adder because each gate's pull-up transistors are laid out as the exact mirror of its pull-down ones. Take A=1, B=1, Cin=0. In the Carry gate the two NMOS for A and B, in series, both conduct and pull CN to 0, so COUT=1. In the Sum gate CN is 0, so the carry path is off and A, B, Cin are not all 1: nothing pulls SN down, while the PMOS fed by CN and the PMOS fed by Cin (0) are on and pull it up. SN=1, so SUM=0. 1+1+0 = 10.",
+   "replace": "Carry gate: 5 + 5 transis"
   },
   {
    "at": [
-    40,
-    22
+    40.0,
+    21.14
    ],
-   "text": "Sum gate: 14 transistors, SN = NOT(ABCin + CN(A+B+Cin))"
+   "wrap": 64,
+   "text": "WATCH: A flips every 0.5 ms, B every 1 ms, Cin every 2 ms. At 2.25 ms (the case above) CN is 0 V, SN is 5 V, COUT is 5 V and SUM is 0 V. At 0.25 ms (all three high) CN and SN are both 0 V, so COUT and SUM are 5 V: 1+1+1 = 11. At 3.75 ms (all low) CN and SN are 5 V, so COUT and SUM are 0 V."
   },
   {
    "at": [
-    40,
-    34
+    22.0,
+    17.5
    ],
-   "text": "Output inverters: 4 transistors restore COUT and SUM"
+   "wrap": 54,
+   "text": "Carry gate: 10 transistors make CN = NOT(AB+Cin(A+B)), the opposite of the carry."
   },
   {
+   "at": [
+    22.0,
+    29.5
+   ],
+   "wrap": 54,
+   "text": "Sum gate: 14 transistors make SN, the opposite of the sum, using CN from the box above."
+  },
+  {
+   "at": [
+    22.0,
+    41.5
+   ],
+   "wrap": 54,
+   "text": "Output inverters: 4 transistors turn CN and SN back into COUT and SUM."
+  },
+  {
+   "at": [
+    9.0,
+    27
+   ],
    "sheet": "Carry gate",
-   "at": [
-    12.5,
-    12.7
-   ],
-   "text": "CN = NOT(AB +\nCin(A+B))\nPC up, NC down"
+   "wrap": 60,
+   "text": "WHAT IT DOES: makes CN, the opposite of the carry out: CN falls to 0 V when at least two of A, B and Cin are high.\n\nHOW IT WORKS: the NMOS transistors (NC1 to NC5, the right half) pull CN down when a carry should happen. NC1 and NC2 are in series, so that path needs A and B both high. NC3 is in series with NC4 and NC5 in parallel, so that path needs Cin and either A or B. The PMOS transistors (PC1 to PC5, the left half) are the mirror: PC1 and PC2 in series conduct when A and B are both low, and PC5 in series with PC3 and PC4 in parallel conducts when Cin is low and A or B is low. Exactly one side conducts at any time. Example: A=1, B=0, Cin=1. A and B are not both high, but NC3 (Cin) and NC4 (A) are both on, so CN is pulled to 0 V (measured at 1.25 ms)."
   },
   {
+   "at": [
+    50.0,
+    9
+   ],
    "sheet": "Sum gate",
-   "at": [
-    42,
-    12
-   ],
-   "text": "SN = NOT(ABCin +\nCN(A+B+Cin))"
+   "wrap": 56,
+   "text": "WHAT IT DOES: makes SN, the opposite of the sum bit. It uses CN from the Carry gate rather than working the carry out again.\n\nHOW IT WORKS: the pull-down has two paths. NS1, NS2 and NS3 in series need A, B and Cin all high (sum = 1 because 1+1+1 = 11). NS4 (gated by CN) in series with NS5, NS6, NS7 in parallel needs CN high, meaning no carry, and at least one of A, B, Cin high (a lone 1 makes the sum 1). The PMOS PS1 to PS7 are the mirror image. Example: A=1, B=0, Cin=0. CN is 1 here (no carry), so NS4 is on, and NS5 (A) is on: SN is pulled to 0 V, and the output inverter gives SUM=1 (measured at 3.25 ms: SN 0 V)."
   },
   {
+   "at": [
+    26.0,
+    9
+   ],
    "sheet": "Output inverters",
-   "at": [
-    22,
-    10
-   ],
-   "text": "PI1 + NI1 invert CN into COUT.\nPI2 + NI2 invert SN into SUM."
-  },
-  {
-   "at": [
-    10,
-    17
-   ],
-   "text": "Carry gate: 5 + 5 transistors; sum gate: 7 + 7; two inverters:\n4. Total 28. SUM = A xor B xor Cin, COUT = majority(A, B,\nCin).",
-   "replace": "Carry gate: 5 + 5 transistors;"
+   "wrap": 60,
+   "text": "WHAT IT DOES: turns CN and SN, the inverted carry and sum, into the true COUT and SUM, and gives the outputs a stronger drive.\n\nHOW IT WORKS: each inverter is a PMOS and an NMOS with joined gates and drains: input low turns the PMOS on and the output goes to 5 V; input high turns the NMOS on and the output goes to 0 V. Example: when CN is 0 V (at 2.25 ms), PI1 is on and NI1 is off, so COUT is 5 V."
   }
  ],
  "cmos-mux-2to1-transmission-gates": [
   {
    "at": [
-    38,
+    38.0,
     8
    ],
-   "text": "2-to-1 mux: A (1 kHz), B (500 Hz), S (250 Hz), 0.5 ms per\ncombination."
-  },
-  {
-   "at": [
-    38,
-    14
-   ],
-   "text": "TN1 + TP1 and TN2 + TP2 are the two transmission gates;\nS = 0 passes A, S = 1 passes B. PI + NI invert S for the\ncomplementary gate drive. RL (100 kohm) loads Y."
-  },
-  {
-   "at": [
-    23.5,
-    26
-   ],
-   "text": "Y = A when S = 0 and B when S = 1. Each transmission gate\npasses both 0 V and 5 V without loss.",
+   "wrap": 78,
+   "text": "WHAT IT DOES: passes A to Y when S=0 and B to Y when S=1: a switch that picks one of two inputs, and passes a full 0 V or 5 V without losing any.\n\nHOW IT WORKS: a transmission gate is an NMOS and a PMOS in parallel, switched by opposite signals. The NMOS passes a 0 well and a 1 poorly, the PMOS the other way round, so together they pass either. TN1 and TP1 join A to Y, TN2 and TP2 join B to Y. PI and NI invert S to give S-bar. Take A=1, B=0, S=1: S-bar is 0, so TN1 (gate S-bar) and TP1 (gate S) are both off and A is cut off. TN2 (gate S) and TP2 (gate S-bar) are both on, so B's 0 V reaches Y: Y=0 even though A is high. With S=0 it is the other way round and A is passed.\n\nWATCH: at 1.25 ms (A=1, B=0, S=1) Y is 0 V, following B. At 2.75 ms (A=0, B=1, S=0) Y is 0 V, following A. At 0.25 ms (A=1, B=1, S=1) Y is 4.999 V: a 1 comes through without losing anything.\n\nTRY: set VS's vhi to 0 V, so S is always 0. Y now copies A: 4.999 V when A is high at 0.25 ms and 1.25 ms, and 0 V when it is low at 0.75 ms and 1.75 ms, whatever B does.",
    "replace": "Y = A when S = 0 and B when S "
+  },
+  {
+   "at": [
+    38.0,
+    25
+   ],
+   "wrap": 78,
+   "text": "TN1 + TP1 (top left, on the way from A to Y) are the transmission gate for A, on when S=0. TN2 + TP2 (right) are the gate for B, on when S=1. PI + NI (left) are an inverter that makes S-bar from S. RL (100 kohm) only gives Y a load."
   }
  ],
  "cmos-sr-latch-from-nor-transistors": [
   {
    "at": [
-    40,
+    40.0,
     8
    ],
-   "text": "Two cross-coupled NOR gates of four transistors each:\nP1A, P1B, N1A, N1B (output Q) and P2A, P2B, N2A, N2B\n(output QB). S and R are pulsed by piecewise sources."
+   "wrap": 80,
+   "text": "WHAT IT DOES: stores one bit. A pulse on S sets Q to 1, a pulse on R resets Q to 0, and while both are low the latch holds what it had. QB is always the opposite of Q.\n\nHOW IT WORKS: two NOR gates, Q = NOR(R,QB) and QB = NOR(S,Q), each feed the other's input, which makes a loop. A NOR gives 1 only if both inputs are 0. Suppose Q=1: that holds QB at 0 (a NOR with a 1 on an input gives 0), and QB=0 with R=0 lets the first gate give Q=1 again. The loop agrees with itself, so it stays that way after S or R go away. To set it, S rises at 0.5 ms: the second gate sees a 1 and pulls QB to 0, then the first gate sees R=0 and QB=0 and lifts Q to 5 V. S can then fall and Q stays. A pulse on R at 2.5 ms does the mirror image. Inside each gate two series PMOS pull the output up only when both inputs are 0, and two parallel NMOS pull it down if either input is 1.\n\nWATCH: before 0.5 ms nothing has set the latch, so Q and QB sit together at about 2.4 V. At 1.0 ms Q=5 V and QB=0 V; at 2.0 ms, with S low again, Q is still 5 V. R at 3.0 ms gives Q=0 V and QB=5 V, which holds at 3.8 ms. S again at 4.2 ms sets it, R at 4.8 ms resets it.",
+   "replace": "S pulses at 0.5 ms and 4.0 ms "
   },
   {
    "at": [
-    14.5,
-    35
+    40.0,
+    22
    ],
-   "text": "S pulses at 0.5 ms and 4.0 ms (set), R at 2.5 ms and 4.6 ms\n(reset). Q holds its value between pulses; QB is always the\nopposite.",
-   "replace": "S pulses at 0.5 ms and 4.0 ms "
+   "wrap": 36,
+   "text": "Left four transistors. Gate 1 gives Q = NOR(R,QB): P1A and P1B in series pull Q up when R and QB are both 0; N1A and N1B in parallel pull it down."
+  },
+  {
+   "at": [
+    40.0,
+    28
+   ],
+   "wrap": 36,
+   "text": "Right four transistors. Gate 2 gives QB = NOR(S,Q) in the same way. Its output feeds gate 1 and Q feeds it: this loop is the memory."
   }
  ],
  "decoder-2to4-nand-with-enable": [
   {
    "at": [
-    36,
+    36.0,
     9
    ],
-   "text": "A (1 kHz), B (500 Hz), EN (250 Hz) step through the eight\ncombinations, 0.5 ms each. Y0..Y3 are active low."
-  },
-  {
-   "at": [
-    36,
-    22
-   ],
-   "text": "NA, NB invert A and B. G0..G3 (NAND3) each take EN and\none decode of A B, so an output goes low only when EN = 1\nand the address matches."
-  },
-  {
-   "at": [
-    22.5,
-    40
-   ],
-   "text": "Exactly one output is low while EN = 1: Y0 for AB = 00, Y1 for\n01 (A = 1), Y2 for 10, Y3 for 11.",
+   "wrap": 80,
+   "text": "WHAT IT DOES: reads a 2-bit number on A and B and, when EN is 1, pulls exactly one of the four outputs low. A is the low bit: A=0 B=0 selects Y0, A=1 B=0 selects Y1, A=0 B=1 selects Y2 and A=1 B=1 selects Y3. With EN=0 all four outputs stay high. This is how chip-select signals are made.\n\nHOW IT WORKS: each output is a 3-input NAND, which goes low only when all three inputs are high. NA and NB make NOT A and NOT B. G0 sees EN, NOT A and NOT B, so only A=0, B=0 can satisfy it. G1 sees EN, A, NOT B. G2 sees EN, NOT A, B. G3 sees EN, A, B. Every gate also sees EN, so EN=0 forces all four outputs high. Take A=1, B=0, EN=1: NOT A is 0 and NOT B is 1. G0 sees 1, 0, 1 and stays high. G1 sees 1, 1, 1 and goes low. G2 sees 1, 0, 0 and G3 sees 1, 1, 0, so both stay high. Only Y1 is low.\n\nWATCH: at 0.25 ms (A=1, B=1) Y3 is low; at 0.75 ms (A=0, B=1) Y2; at 1.25 ms Y1; at 1.75 ms (A=0, B=0) Y0. From 2 ms EN is 0 and all four stay at 5 V.\n\nTRY: set VEN's vlo to 5 V so EN is always 1. The low output then walks through Y3, Y2, Y1, Y0 at 2.25, 2.75, 3.25 and 3.75 ms, and there is always one.",
    "replace": "Exactly one output is low whil"
+  },
+  {
+   "at": [
+    36.0,
+    36
+   ],
+   "wrap": 62,
+   "text": "NA and NB (left) invert A and B so each NAND can ask for a 0 as well as a 1. G0 to G3 (right) are the four NAND gates, one for each address; the output low is the one whose address matches."
   }
  ],
  "diode-logic-and-or-gates": [
   {
    "at": [
-    36,
+    40.0,
+    8
+   ],
+   "wrap": 76,
+   "text": "WHAT IT DOES: two logic gates made from nothing but diodes and resistors. AND is high only if both inputs are high; OR is high if either input is high.\n\nHOW IT WORKS: for AND, R1 pulls the output toward 5 V, and D1 and D2 each have their anode on the output and their cathode on an input. An input at 0 V lets its diode conduct and holds the output one diode drop above 0 V. Only when both inputs are at 5 V are both diodes off, and R1 lifts the output to 5 V. For OR the diodes face the other way: an input at 5 V pushes current through D3 or D4 into the output and raises it to one diode drop below 5 V, while R2 pulls it to 0 V when neither input is high. With A=1 and B=0, D2 conducts and holds AND at 0.58 V, and D3 conducts and lifts OR to 4.42 V.\n\nWATCH: the levels are not clean. AND is 0.58 V, not 0 V, when an input is low, and OR is 4.42 V, not 5 V, when one is high. Every diode gate costs a diode drop and has no gain, which is why a chain of them soon fails.\n\nTRY: set R1 and R2 to 470 ohm. More current flows through the diodes, so the drop grows: AND rises to 0.69 V and OR falls to 4.31 V (both measured at 0.75 ms, A=0, B=1).",
+   "replace": "AND: output high only if both "
+  },
+  {
+   "at": [
+    29.0,
     9
    ],
-   "text": "AND: R1 (4.7 kohm) pulls the output up;\nD1, D2 pull it down when A or B is low."
+   "wrap": 20,
+   "text": "AND gate: R1 pulls up, D1 and D2 pull the output down through whichever input is low."
   },
   {
    "at": [
-    36,
-    19
+    29.0,
+    22
    ],
-   "text": "OR: D3, D4 lift the output when A or B is high;\nR2 (4.7 kohm) pulls it down."
-  },
-  {
-   "at": [
-    20.5,
-    27.5
-   ],
-   "text": "AND: output high only if both diodes are off (both inputs\nhigh). OR: output high if either diode conducts. Look at the\nlevels: the AND output is low at about 0.6 V, the OR output\nhigh at about 4.3 V (one diode drop lost).",
-   "replace": "AND: output high only if both "
+   "wrap": 20,
+   "text": "OR gate: D3 and D4 lift the output from a high input. R2 pulls it back to 0 V."
   }
  ],
  "ecl-or-nor-gate-differential-pair": [
   {
    "at": [
-    36,
-    10
+    36.0,
+    32
    ],
-   "text": "Q1, Q2 take A and B, Q3 takes VREF = -1.3 V.\nThe tail current goes to whichever side is higher,\nso one collector gives NOR and the other OR.\nEmitter followers shift the outputs to ECL levels."
+   "wrap": 46,
+   "text": "WHAT IT DOES: one OR gate and one NOR gate on the same inputs, built in emitter-coupled logic, the fastest bipolar family. The transistors never saturate, so they switch quickly. Logic 1 is about -0.9 V and logic 0 about -1.75 V, with the threshold at -1.3 V.",
+   "replace": "Logic 1 is about -0.9 V, logic"
   },
   {
    "at": [
-    19.5,
-    34
+    36.0,
+    37.22
    ],
-   "text": "Logic 1 is about -0.9 V, logic 0 about -1.75 V (threshold -1.3\nV). OR and NOR are complementary outputs of one gate.",
-   "replace": "Logic 1 is about -0.9 V, logic"
+   "wrap": 46,
+   "text": "HOW IT WORKS: Q1, Q2 (inputs A and B) and Q3 (a fixed -1.3 V reference) share one emitter node and one tail resistor, RE, to the -5.2 V rail, so together they always carry about 4 to 4.6 mA. That current has to go through exactly one side, and the transistor with the highest base takes it. If A is high (-0.9 V, above the reference), Q1 takes the current and it drops about 1 V across RC1, so Q1's collector falls to -1.02 V; Q3 is off and its collector stays at 0 V. If A and B are both low (-1.75 V), Q3 takes the current instead: its collector falls to -1.01 V and the input side rises to 0 V. The emitter followers Q4 and Q5 copy each collector 0.7 V lower, so NOR is -1.73 V and OR is -0.73 V when A or B is high, and the other way round when both are low."
+  },
+  {
+   "at": [
+    51.17,
+    32
+   ],
+   "wrap": 46,
+   "text": "WATCH: OR is -0.73 V at 0.25, 0.75 and 1.25 ms (at least one input high) and -1.72 V at 1.75 ms (both low). NOR does the opposite: -1.73 V, then -0.73 V.\n\nTRY: change RE to 1558 ohm to halve the tail current. The low level only reaches -1.23 V instead of -1.73 V, above the -1.3 V threshold, so the low is no longer a clean logic 0."
+  },
+  {
+   "at": [
+    36.0,
+    9
+   ],
+   "wrap": 38,
+   "text": "Q1 and Q2 switch the tail current to RC1 when A or B is high. Q3 takes it to RC2 when both are low, because its base is held at the -1.3 V reference. RE sets the current."
+  },
+  {
+   "at": [
+    36.0,
+    19
+   ],
+   "wrap": 38,
+   "text": "Q4 and R4 (and Q5 and R5) are emitter followers: each copies a collector voltage 0.7 V lower, so the outputs sit at levels the next gate can take, and the collectors are not loaded."
   }
  ],
  "edge-triggered-d-flip-flop-six-nand": [
   {
    "at": [
-    33,
+    32.0,
     9
    ],
-   "text": "N1..N4: input stage, holds two internal nodes\naccording to D while CLK is low.\nN5, N6: cross-coupled output latch giving Q and QB."
+   "wrap": 82,
+   "text": "WHAT IT DOES: a flip-flop: at each rising edge of CLK it copies D to Q and keeps it until the next rising edge, ignoring D the rest of the time. QB is the opposite of Q.\n\nHOW IT WORKS: N5 and N6 are a pair of cross-coupled NANDs that store the bit (Q and QB). N1 to N4 decide, at the clock edge, which of them to change. While CLK is low, N2 and N3 are held high (a NAND with a 0 input gives 1), so the stored bit is left alone, and N4 and N1 just follow D: N4 outputs NOT D and N1 outputs D. When CLK rises with D=1, N2 sees two 1s and falls to 0, which makes N5 push Q to 1 and N6 pull QB to 0. N2 being low also blocks N3 and keeps N1 high, so D can now fall without any effect. With D=0, N3 is the one that falls, which forces QB to 1 and Q to 0, and its low output holds N4 high from then on, whatever D does.\n\nWATCH: D rises at 0.8 ms but Q stays 0 V until the clock edge at 2 ms; at 2.1 ms Q is 5 V and QB 0 V. D falls at 2.9 ms while CLK is high, and Q stays 5 V. A short pulse on D at 3.3 to 3.5 ms, with CLK low, changes nothing. The edge at 4 ms finds D=0, so Q is 0 V at 4.1 ms. D rises at 4.9 ms, yet Q is still 0 V at 5.5 ms and goes to 5 V at the 6 ms edge.",
+   "replace": "Rising edges at 0, 2, 4, 6 ms."
   },
   {
    "at": [
-    19.5,
-    32.5
+    32.0,
+    32
    ],
-   "text": "Rising edges at 0, 2, 4, 6 ms. D is 0, 1, 0, 1 at those edges,\nso Q goes 0, 1, 0, 1 and holds in between, even though D\nglitches high between the edges at 3.3 ms.",
-   "replace": "Rising edges at 0, 2, 4, 6 ms."
+   "wrap": 50,
+   "text": "N1 to N4 (left) are the input stage that looks at D when CLK rises. N5 and N6 (right) are the output latch that remembers the result."
   }
  ],
  "equality-comparator-4bit-xnor": [
   {
    "at": [
-    42,
-    12
+    41.0,
+    9
    ],
-   "text": "XN0..XN3 (XNOR): each is high when a counter\nbit matches the fixed bit of A (VCC or ground).\nAND (AND4): EQ is high only if all four match."
+   "wrap": 76,
+   "text": "WHAT IT DOES: compares a 4-bit number B with a fixed 4-bit number A = 1010 (ten) and raises EQ only when they are equal. B comes from a counter that goes up by one every millisecond.\n\nHOW IT WORKS: an XNOR gate outputs 1 when its two inputs are the same, so each of XN0 to XN3 says whether one bit of B matches the matching bit of A. A's bits are wired in as constants: ground for a 0 (XN0, XN2) and VCC for a 1 (XN1, XN3). AND4 is high only if all four answers are 1, so only a complete match raises EQ. Take B = 1010: B0 is 0 and matches the grounded input, B1 is 1 and matches VCC, B2 is 0 and B3 is 1 likewise, so all four XNORs go high and EQ goes high. Take B = 1001 (nine): B0 is 1 but XN0 compares it with 0, so XN0 goes low and EQ stays low whatever the other bits do.\n\nWATCH: the counter starts at 1 (its first edge is at 0 ms) and B reaches ten at 9.1 ms. The 8 ms run ends first, so EQ stays at 0 V throughout: B only gets to 8 (B3 high, the rest low) at 7.1 ms.\n\nTRY: extend the run to 12 ms (the stop-time box in the toolbar). EQ rises to 5 V at 9.1 ms, when B = 1010, and falls back to 0 V at 10.1 ms when B becomes 1011.",
+   "replace": "A = 1010 is wired to the XNOR "
   },
   {
    "at": [
-    16.5,
-    31.5
+    41.0,
+    31
    ],
-   "text": "A = 1010 is wired to the XNOR inputs (VCC / ground). EQ is\nhigh only in the 11th count (B = 10).",
-   "replace": "A = 1010 is wired to the XNOR "
+   "wrap": 50,
+   "text": "XN0 to XN3 (left column of gates) each check one bit of B against one bit of A. AND (right) combines the four answers: EQ means every bit matched."
   }
  ],
  "excess-3-code-converter-gates": [
   {
    "at": [
-    34,
-    13
+    38.0,
+    11
    ],
-   "text": "N0: Y0 = NOT x0.   XN: Y1 = x1 xnor x0.\nO1 + XO: Y2 = x2 xor (x1 + x0).\nA1 + O2: Y3 = x3 + x2 (x1 + x0)."
+   "wrap": 58,
+   "text": "WHAT IT DOES: turns a decimal digit X in ordinary 4-bit binary (BCD) into excess-3: the 4 bits Y3..Y0 are X + 3. A counter feeds it the digits 1 to 8.\n\nHOW IT WORKS: adding 0011 to X works bit by bit. Bit 0 always gets +1 so it always flips: Y0 = NOT X0 (N0). Bit 1 adds X1, 1 and the carry from bit 0, which is X0, so Y1 = X1 xnor X0 (XN). The carry into bit 2 is 1 if X1 or X0 is 1 (O1), so Y2 = X2 xor that carry (XO). The carry into bit 3 is X2 and the carry (A1), and Y3 = X3 or it (O2). Take X = 0101 (five). X0=1, so N0 gives Y0=0. X1=0 and X0=1 differ, so XN gives Y1=0. O1 sees a 1 and gives 1; XO sees X2=1 and 1, equal, so Y2=0. A1 sees 1 and 1 and gives 1, so O2 gives Y3=1. Y = 1000 = eight.\n\nWATCH: at 4.1 ms X = 0101 and Y = 1000. At 7.1 ms X = 1000 (eight) and Y = 1011 (eleven): Y3, Y1 and Y0 are 5 V and Y2 is 0 V.",
+   "replace": "Y = X + 3 for X = 0..9 (the co"
   },
   {
    "at": [
-    23.5,
-    16.5
+    8.0,
+    36
    ],
-   "text": "Y = X + 3 for X = 0..9 (the counter runs on to 15, where the\ncode is not defined).",
-   "replace": "Y = X + 3 for X = 0..9 (the co"
+   "wrap": 36,
+   "text": "N0 inverts X0. XN and O1 make bit 1 and the carry into bit 2. XO makes bit 2. A1 and O2 make bit 3: it is 1 when X3 is 1 or when the carry out of bit 2 is 1."
   }
  ],
  "full-adder-nine-nand-gates": [
   {
    "at": [
-    24,
-    41.5
+    8.0,
+    -1.5
    ],
-   "text": "A (1 kHz), B (500 Hz), Cin (250 Hz): eight combinations.\nSUM comes from N8, COUT from N9."
+   "wrap": 75,
+   "text": "WHAT IT DOES: adds three single bits: A, B and Cin (the carry coming in from the column to the right). It gives SUM, the bit that belongs in this column, and COUT, the carry passed to the next column. 1+1+1 is 11 in binary, so SUM=1 and COUT=1. Only nine 2-input NAND gates are used.\n\nHOW IT WORKS: a NAND gate's output is low only when both its inputs are high. N1 to N4 find X, which is 1 when exactly one of A and B is 1 (an exclusive-OR). N5 to N8 repeat the same four-gate pattern on X and Cin and give SUM. N9 makes the carry. Take A=1, B=1, Cin=0. Both inputs of N1 are high, so N1 goes low. N2 and N3 each see a 1 and a 0, so both go high. N4 sees two highs and goes low: X=0, right for 1 xor 1. X and Cin are both 0, so N5 goes high; N6 and N7 each see 0 and 1 and go high; N8 sees two highs and goes low: SUM=0. N9 sees N1 low, so it goes high: COUT=1. That is 1+1+0=10 in binary. In general N1 low means A and B are both 1, N5 low means X and Cin are both 1, and either one makes N9 high.",
+   "replace": "N1..N4 build A xor B; N5..N8 a"
   },
   {
    "at": [
-    31.5,
-    32
+    31.73,
+    -1.5
    ],
-   "text": "N1..N4 build A xor B; N5..N8 add Cin to it; N9 = NAND(W1, W5)\nis the carry: (A and B) or (Cin and (A xor B)).",
-   "replace": "N1..N4 build A xor B; N5..N8 a"
+   "wrap": 75,
+   "text": "WATCH: A flips every 0.5 ms, B every 1 ms, Cin every 2 ms, so all eight combinations pass in 4 ms. At 0.3 ms (all three 1) SUM and COUT are both 5 V. At 1.8 ms (A=0, B=0, Cin=1) SUM is 5 V and COUT is 0 V.\n\nTRY: set VCIN's vhi to 0 V so Cin is always 0. SUM then follows A xor B and COUT follows A and B: with A=B=1, SUM is 0 V and COUT 5 V. It has become a half adder."
   }
  ],
  "full-subtractor-gates": [
   {
    "at": [
-    43,
+    43.0,
     9
    ],
-   "text": "X1 + X2 (XOR): D = A xor B xor Bin."
-  },
-  {
-   "at": [
-    43,
-    20
-   ],
-   "text": "N1 + A1: NOT(A) and B, borrow when B is larger.\nN2 + A2: NOT(A xor B) and Bin, borrow passed on.\nO1 (OR) merges them into Bout."
-  },
-  {
-   "at": [
-    16,
-    31.5
-   ],
-   "text": "D = A xor B xor Bin; Bout = NOT(A)·B + NOT(A xor B)·Bin.\nCompare with the full adder: only NOT(A) differs.",
+   "wrap": 72,
+   "text": "WHAT IT DOES: subtracts one bit B and an incoming borrow Bin from one bit A. D is the difference bit that belongs in this column, and Bout is the borrow passed to the next column. 0-1 gives D=1 with a borrow of 1, as in 10-1=1.\n\nHOW IT WORKS: X1 and X2 are two XORs in a row, so D = A xor B xor Bin: it is 1 when an odd number of the three are 1. A borrow happens in two cases. First, A is 0 and B is 1: N1 turns A into NOT A and A1 checks that together with B. Second, A and B are equal, so X1's output is 0, and Bin is 1: N2 inverts X1's output and A2 checks it together with Bin. O1 ORs the two cases into Bout. Take A=0, B=1, Bin=1, which is 0-1-1 = -2 = binary 10. X1 gives 0 xor 1 = 1 and X2 gives 1 xor 1 = 0, so D=0. N1 gives 1, A1 sees 1 and B=1 and goes high, so O1 gives Bout=1.\n\nWATCH: at 0.75 ms (A=0, B=1, Bin=1) D is 0 V and Bout 5 V. At 0.25 ms (1-1-1 = -1) both are 5 V. At 1.25 ms (1-0-1 = 0) both are 0 V. At 1.75 ms (0-0-1 = -1) both are 5 V.\n\nTRY: set VBIN's vhi to 0 V so Bin is always 0. It becomes a half subtractor: D = A xor B, and Bout is 5 V only when A=0 and B=1 (0.75 and 2.75 ms).",
    "replace": "D = A xor B xor Bin; Bout = NO"
+  },
+  {
+   "at": [
+    34.0,
+    12
+   ],
+   "wrap": 24,
+   "text": "X1 + X2: D = A xor B xor Bin."
+  },
+  {
+   "at": [
+    34.0,
+    19
+   ],
+   "wrap": 24,
+   "text": "N1 + A1: borrow when A=0 and B=1."
+  },
+  {
+   "at": [
+    34.0,
+    35
+   ],
+   "wrap": 30,
+   "text": "N2 + A2: borrow passed on when A and B are equal and Bin=1. O1 merges the two borrows."
   }
  ],
  "hamming-7-4-error-correcting-code-gates": [
   {
    "at": [
-    6,
-    59
+    6.0,
+    62
    ],
-   "text": "Hamming (7,4): C1 counts the data D1..D4 (1 kHz);\nC2 chooses which of the seven bits is flipped, or none.\nParity encoder adds P1..P3, Error flip corrupts one bit,\nSyndrome finds it, Corrector repairs it: O1..O4 = D1..D4."
+   "wrap": 64,
+   "text": "WHAT IT DOES: shows the Hamming (7,4) code, which protects 4 data bits with 3 parity bits so that one flipped bit can be found and repaired. C1 supplies the data D1..D4, C2 chooses which of the seven transmitted bits is flipped on purpose, and the corrected data come out as O1..O4, equal to D1..D4 despite the flip. FLAG goes high when an error was seen.",
+   "replace": "Code word (positions 1..7)"
   },
   {
    "at": [
-    33,
+    26.48,
+    62
+   ],
+   "wrap": 64,
+   "text": "HOW IT WORKS: the Parity encoder adds P1, P2 and P3, each the XOR of a different group of data bits, making a 7-bit code word in the order P1 P2 D1 P3 D2 D3 D4. The Error decoder and Error flip then invert one of those bits, as noise on a link might, giving the received bits R1..R7. The Syndrome box repeats the three parity checks on what was received: S1 covers positions 1, 3, 5, 7, S2 covers 2, 3, 6, 7 and S3 covers 4, 5, 6, 7. With no error all three are 0. A flipped bit upsets exactly the checks that cover it, so S3 S2 S1 read as a binary number give its position. The Corrector decodes that number and, if it is the position of a data bit, flips that bit back. Example: D = 0110 gives P1=1, P2=1, P3=0 and the code word 1 1 0 0 1 1 0. With E=5, bit 5 (D2) flips from 1 to 0. Then S1=1, S2=0, S3=1: position 5. The corrector flips R5 back and O2 is 1 again."
+  },
+  {
+   "at": [
+    14.0,
+    41
+   ],
+   "wrap": 54,
+   "text": "WATCH: D steps every ms and E every 16 ms; D=0110 comes at 5.1, 21.1, 37.1 and 53.1 ms, with E=1, 2, 3 and 4. At 37.1 ms E=3, so bit 3 (D1) is flipped: R3 is 5 V, S3 S2 S1 = 011 and FLAG is 5 V, but O1 is 0 V, as D1 was. The 64 ms run reaches only E=1 to 4.\n\nTRY: set the stop time to 130 ms. At 69.3 ms (E=5) R5 is 0 V but O2 is 5 V, corrected. At 117.3 ms (E=0, nothing flipped) FLAG stays 0 V."
+  },
+  {
+   "at": [
+    33.0,
     24
    ],
-   "text": "Parity encoder: P1, P2, P3 each the XOR of three data bits."
+   "wrap": 40,
+   "text": "Parity encoder: makes P1, P2, P3 from the data bits."
   },
   {
    "at": [
-    56,
+    56.0,
     24
    ],
-   "text": "Error decoder: turns the 3-bit error counter\ninto one flip line H1..H7 (none for 0)."
+   "wrap": 40,
+   "text": "Error decoder: turns the error number E into one flip line H1..H7."
   },
   {
    "at": [
-    83,
+    83.0,
     37
    ],
-   "text": "Error flip: H1..H7 invert\nthe transmitted bits."
+   "wrap": 40,
+   "text": "Error flip: inverts the bit chosen by H1..H7."
   },
   {
    "at": [
-    37,
+    37.0,
     57.5
    ],
-   "text": "Syndrome: three XORs of received bits."
+   "wrap": 40,
+   "text": "Syndrome: re-checks the parity of the received bits."
   },
   {
    "at": [
-    78,
+    78.0,
     44
    ],
-   "text": "Corrector: decodes the syndrome\nand flips the wrong data bit."
+   "wrap": 40,
+   "text": "Corrector: decodes the syndrome and flips the wrong data bit back."
   },
   {
+   "at": [
+    32.0,
+    9
+   ],
    "sheet": "Parity encoder",
-   "at": [
-    32,
-    10
-   ],
-   "text": "Each parity bit is the XOR of three data bits (two XOR gates\neach): P1 = D1 D2 D4, P2 = D1 D3 D4, P3 = D2 D3 D4 (code\npositions 1, 2, 4)."
+   "wrap": 56,
+   "text": "WHAT IT DOES: makes the three parity bits from the data bits D1..D4.\n\nHOW IT WORKS: each parity bit is a three-way XOR: two XOR gates in a row, which give 1 when an odd number of the three inputs is 1. P1 = D1, D2, D4 (XP1, XP2), P2 = D1, D3, D4 (XP3, XP4), P3 = D2, D3, D4 (XP5, XP6). The groups are chosen so each data bit is covered by a different set of parity bits (D1 by P1 and P2, D2 by P1 and P3, D3 by P2 and P3, D4 by all three), so a damaged bit leaves a pattern that points to it. Example, D4 D3 D2 D1 = 0110: P1 = 0 xor 1 xor 0 = 1, P2 = 0 xor 1 xor 0 = 1, P3 = 1 xor 1 xor 0 = 0, as measured."
   },
   {
+   "at": [
+    8.0,
+    52
+   ],
    "sheet": "Error decoder",
-   "at": [
-    40,
-    16
-   ],
-   "text": "NE0..NE2 and EH1..EH7 (AND3) decode the 3-bit\nerror counter E2 E1 E0 into one flip line H1..H7\n(E = 0 flips nothing)."
+   "wrap": 60,
+   "text": "WHAT IT DOES: turns the 3-bit error number E2 E1 E0 into one active line out of H1..H7: Hk is high when E = k. With E=0 no line is high, so nothing is flipped."
   },
   {
+   "at": [
+    27.3,
+    52
+   ],
+   "sheet": "Error decoder",
+   "wrap": 60,
+   "text": "HOW IT WORKS: NE0 to NE2 invert the three bits, and each EH gate is a 3-input AND fed with the true or the inverted form of each bit that matches its number. EH3 takes E0, E1 and NE2, so it is high only for E=011. Example: at 37.1 ms E is 3 (E0 and E1 high), so only EH3 sees three 1s and H3 is 5 V while H1, H2, H4..H7 are 0 V."
+  },
+  {
+   "at": [
+    32.0,
+    9
+   ],
    "sheet": "Error flip",
-   "at": [
-    32,
-    10
-   ],
-   "text": "XR1..XR7 (XOR): each transmitted bit is XORed with its flip\nline, so bit k is inverted when Hk is high. R1..R7 are the\nreceived bits."
+   "wrap": 56,
+   "text": "WHAT IT DOES: corrupts the code word, as noise would: it inverts the one transmitted bit chosen by H1..H7.\n\nHOW IT WORKS: XR1 to XR7 are XOR gates, one per code bit. An XOR passes its first input unchanged when the second is 0 and inverts it when the second is 1. So Rk equals the code bit k except where Hk is high. The bits go in position order: P1, P2, D1, P3, D2, D3, D4. Example: at 37.1 ms H3 is high, so XR3 inverts D1: D1 is 0 V and R3 is 5 V. All the other R bits equal the bit that went in."
   },
   {
+   "at": [
+    6.0,
+    45
+   ],
    "sheet": "Syndrome",
-   "at": [
-    6,
-    15
-   ],
-   "text": "XS1..XS9 (XOR): S1 = R1 R3 R5 R7, S2 = R2 R3 R6 R7,\nS3 = R4 R5 R6 R7. NS0..NS2 invert the three syndrome bits."
+   "wrap": 75,
+   "text": "WHAT IT DOES: repeats the three parity checks on the received bits R1..R7. S3 S2 S1, read as a binary number, is the position of the flipped bit (0 if none)."
   },
   {
-   "sheet": "Corrector",
    "at": [
-    17,
-    32
+    29.73,
+    45
    ],
-   "text": "DS3, DS5, DS6, DS7 (AND3) decode syndrome 3, 5, 6, 7, the\npositions of D1..D4. XC1..XC4 (XOR) flip back the wrong\ndata bit to give O1..O4. FL (OR3) raises FLAG on any error."
+   "sheet": "Syndrome",
+   "wrap": 75,
+   "text": "HOW IT WORKS: S1 = R1, R3, R5, R7 (XS1 to XS3), S2 = R2, R3, R6, R7 (XS4 to XS6), S3 = R4, R5, R6, R7 (XS7 to XS9), each a chain of XORs, which is 1 when an odd number of its bits is 1. Each check covers the positions that have that bit set in their binary number, and an undamaged code word makes all three 0. A flipped bit turns on exactly the checks that cover it. Example: with D = 0110 and bit 3 flipped (37.1 ms), R1..R7 = 1 1 1 0 1 1 0. S1 = 1,1,1,0 gives 1; S2 = 1,1,1,0 gives 1; S3 = 0,1,1,0 gives 0. S3 S2 S1 = 011 = 3. NS0 to NS2 invert the three bits for the Corrector."
+  },
+  {
+   "at": [
+    8.0,
+    49
+   ],
+   "sheet": "Corrector",
+   "wrap": 65,
+   "text": "WHAT IT DOES: uses the syndrome to repair the data bits, giving O1..O4, and raises FLAG when any error was found."
+  },
+  {
+   "at": [
+    28.78,
+    49
+   ],
+   "sheet": "Corrector",
+   "wrap": 65,
+   "text": "HOW IT WORKS: the data bits sit at positions 3, 5, 6 and 7. DS3, DS5, DS6 and DS7 are AND gates that go high when the syndrome equals exactly that number. Each of XC1 to XC4 passes a received data bit through an XOR with its AND gate, so the bit is inverted back only if the syndrome points at it. FL (OR3) raises FLAG when the syndrome is anything but 000. Example: at 37.1 ms the syndrome is 011, so DS3 (S1, S2, NS3) is high and XC1 inverts R3 from 5 V to 0 V, so O1 = 0, the original D1. The other three bits pass through unchanged."
   }
  ],
  "multiplier-3x3-array-gates": [
   {
    "at": [
-    8,
-    44
+    6.0,
+    43
    ],
-   "text": "3 x 3 array multiplier: C1 counts A (1 kHz), C2 counts B (125\nHz), so every pair of 3-bit numbers runs and P5..P0 = A x B."
+   "wrap": 82,
+   "text": "WHAT IT DOES: multiplies two 3-bit numbers, A x B, and gives the 6-bit product P5..P0. C1 counts A up at 1 kHz and C2 counts B up eight times more slowly, so every pair of values comes round.\n\nHOW IT WORKS: it multiplies the way you do on paper, in binary. In the Partial products box, each bit of A times each bit of B is one AND gate, since 1x1 = 1 and anything x 0 = 0: PPij = Ai and Bj. PPij sits in column i+j (column 0 is the ones place). The Adder array adds each column and hands the carries to the next one on the left. Column 0 has one entry, so P0 = PP00. Column 1 has two, added by a half adder (an XOR for the sum, an AND for the carry). Columns 2 to 4 have up to three entries plus incoming carries, added by full adders and half adders, and the last carry is P5. Example, A = 101 (5), B = 011 (3). The ANDs give PP00, PP01, PP20 and PP21 = 1 and the other five 0. Column 0: P0 = 1. Column 1: 0 + 1, so P1 = 1, no carry. Column 2: 1 + 0 + 0, so P2 = 1. Column 3: 1 + 0, so P3 = 1. Columns 4 and 5 are empty. P = 001111 = 15.\n\nWATCH: at 20.1 ms (A=5, B=3) P0 to P3 are 5 V and P4, P5 are 0 V: 15. At 30.1 ms (A=7, B=4) P2, P3 and P4 are 5 V and the rest 0 V: 011100 = 28.",
+   "replace": "Column sums: P0 = a0b0;"
   },
   {
    "at": [
-    51,
+    51.0,
     13
    ],
-   "text": "Partial products: nine ANDs, PPij = Ai and Bj."
+   "wrap": 44,
+   "text": "Partial products: nine AND gates, one for every pair of an A bit with a B bit."
   },
   {
    "at": [
-    51,
+    51.0,
     35
    ],
-   "text": "Adder array: half and full adders add the\ncolumns of partial products into P0..P5."
+   "wrap": 44,
+   "text": "Adder array: adds up each column of partial products, passing carries along, to give P0..P5."
   },
   {
+   "at": [
+    6.0,
+    36
+   ],
    "sheet": "Partial products",
-   "at": [
-    7,
-    14.7
-   ],
-   "text": "PPij = Ai and Bj: nine AND\ngates, three per row."
+   "wrap": 80,
+   "text": "WHAT IT DOES: multiplies every bit of A by every bit of B, giving the nine partial products PPij = Ai and Bj.\n\nHOW IT WORKS: an AND gate is 1 only if both inputs are 1, which is exactly how two bits multiply. A row of three ANDs copies B if that A bit is 1, or gives 000 if it is 0, which is how a long multiplication writes its rows. Example, A = 101 and B = 011: A0=1, so its row copies B: PP00=1, PP01=1, PP02=0. A1=0, so PP10, PP11, PP12 are all 0. A2=1, so PP20=1, PP21=1, PP22=0."
   },
   {
-   "sheet": "Adder array",
    "at": [
-    6,
-    12.6
+    6.0,
+    -1
    ],
-   "text": "Half adders H1.., H2.., H3.. and full\nadders G2.., G3.., G4.. add each column\nof partial products into P0..P5."
+   "sheet": "Adder array",
+   "wrap": 85,
+   "text": "WHAT IT DOES: adds the nine partial products column by column into P0..P5. The top sheet explains the columns; here, H1.. H2.. H3.. are half adders (an XOR for the sum, an AND for the carry), and G2.. G3.. G4.. are full adders (two XORs, two ANDs and an OR: sum = x xor y xor carry in). BP0 just passes PP00 on as P0.\nExample, A = 111 and B = 100 (7 x 4, at 30.1 ms): only the B2 row, PP02, PP12 and PP22, is 1. Each of columns 2, 3 and 4 has a single 1 and no carry arrives, so P2, P3 and P4 are 1 and the rest 0: 011100 = 28."
   }
  ],
  "nmos-depletion-load-nand-nor-gates": [
   {
    "at": [
-    36,
-    10
+    34.0,
+    9
    ],
-   "text": "A (1 kHz), B (500 Hz) step through the four combinations.\nPull-down transistors (kp 0.2) are ten times stronger\nthan the depletion loads (kp 0.02, vto -2 V)."
+   "wrap": 80,
+   "text": "WHAT IT DOES: two logic gates in the style used before CMOS, with N-channel transistors only: a NAND (left) and a NOR (right) on the same inputs A and B.\n\nHOW IT WORKS: each gate has a load that pulls its output up and pull-down transistors that drag it down. The load, ML1 or ML2, is a depletion-mode transistor, one that conducts even with zero gate-to-source voltage; with its gate tied to its source it acts as a steady pull-up, much like a resistor. The pull-down transistors are ten times stronger, so whenever they conduct they win and the output falls close to 0 V. In the NAND, MA1 and MB1 are in series, so the output can only fall when A and B are both 1. In the NOR, MA2 and MB2 are in parallel, so one input at 1 is enough. With A=1 and B=1 both gates fall: NAND to 0.11 V, NOR to 0.03 V. With A=0 and B=1, MA1 is off and breaks the series path, so the load lifts NAND to 5 V, while MB2 is on and holds NOR low.\n\nWATCH: NAND is 0.11 V at 0.25 ms (A=B=1) and 5 V at 0.75, 1.25 and 1.75 ms. NOR is 5 V only at 1.75 ms (A=B=0) and 0.03 to 0.05 V in the other steps. The low is not exactly 0 V because the load keeps pushing current into a pull-down that is only partly on.\n\nTRY: set kp of MA1, MB1, MA2 and MB2 to 0.02, the same as the load. The pull-down no longer overpowers it: at 0.25 ms NAND only falls to 1.2 V and NOR to 0.27 V.",
+   "replace": "NAND: two pull-down transistor"
   },
   {
    "at": [
-    23.5,
-    15.5
+    34.0,
+    32
    ],
-   "text": "NAND: two pull-down transistors in series; NOR: in parallel.\nML1 / ML2 are depletion loads (gate tied to source).",
-   "replace": "NAND: two pull-down transistor"
+   "wrap": 40,
+   "text": "NAND gate: ML1 is the load, MA1 and MB1 in series are the pull-down."
+  },
+  {
+   "at": [
+    34.0,
+    36
+   ],
+   "wrap": 40,
+   "text": "NOR gate: ML2 is the load, MA2 and MB2 in parallel are the pull-down."
   }
  ],
  "parity-tree-8bit-xor": [
   {
    "at": [
-    43,
-    10
+    43.0,
+    9
    ],
-   "text": "C1 (10 kHz) and C2 (625 Hz) supply D0..D7: all 256 bytes.\nXA0..XA3 pair the bits, XB0 and XB1 pair those, and XC\ngives PAR: three gate levels."
+   "wrap": 72,
+   "text": "WHAT IT DOES: tells whether the 8-bit byte D7..D0 has an odd number of 1s. PAR is 1 for an odd count and 0 for an even count (this is the parity bit that error checking adds to a byte).\n\nHOW IT WORKS: an XOR gate gives 1 when exactly one of its two inputs is 1, which is the same as adding two bits and keeping only the low bit. XOR of a whole group of bits is therefore 1 when the group has an odd number of 1s, and XORs can be combined in any order. Here they form a tree: XA0 to XA3 each take two bits, XB0 and XB1 each take two of those results, and XC takes the last two, so a change at any input reaches PAR after three gates, where a chain of seven would take seven. Take D0=1, D3=1, D4=1 and the rest 0 (three ones). XA0 sees 1 and 0 and gives 1; XA1 sees 0 and 1 and gives 1; XA2 sees 1 and 0 and gives 1; XA3 sees 0 and 0 and gives 0. XB0 sees 1 and 1 and gives 0; XB1 sees 1 and 0 and gives 1. XC sees 0 and 1: PAR=1, odd, as it should be.\n\nWATCH: two counters (C1 at 10 kHz and C2 at 625 Hz, one sixteenth as fast) present D7..D0 as one 8-bit count, so every byte appears in turn, 0.1 ms each. At 0.65 ms D0, D1, D2 and D4 are 1 (four ones) and PAR is 0 V; at 0.85 ms D0, D3 and D4 are 1 (three ones) and PAR is 5 V. At 16.5 ms five bits are high and PAR is 5 V.",
+   "replace": "PAR = 1 for an odd number of o"
   },
   {
    "at": [
-    9.5,
-    25.5
+    43.0,
+    34
    ],
-   "text": "PAR = 1 for an odd number of ones in D0..D7. Tree depth 3\ninstead of 7 for a chain of XOR gates.",
-   "replace": "PAR = 1 for an odd number of o"
+   "wrap": 42,
+   "text": "C1 and C2 are the counters that make the test bytes. XA0 to XA3 pair up the bits, XB0 and XB1 pair the pairs, XC gives PAR."
   }
  ],
  "priority-encoder-8to3-gates": [
   {
    "at": [
-    8,
+    6.0,
     36
    ],
-   "text": "8-to-3 priority encoder: two counters (10 kHz, 625 Hz) drive\nI0..I7.\nInverters and Y2 find the top bit, Y1 logic and Y0 and valid\nthe lower bits; V flags any request."
+   "wrap": 72,
+   "text": "WHAT IT DOES: watches eight request lines I0..I7 and reports the number of the highest one that is set, as a 3-bit code Y2 Y1 Y0. V says whether any line is set. If I2 and I5 are both set the answer is 5: the higher line has priority. Two counters (10 kHz and 625 Hz) supply every combination of the eight lines.\n\nHOW IT WORKS: each output bit answers a yes/no question about the highest line. Y2 is 1 if it is 4 or more, so Y2 = I4 or I5 or I6 or I7. Y1 is 1 if it is 2, 3, 6 or 7: either I6 or I7 is set, or I2 or I3 is set while I4 and I5 are not. Y0 is 1 if it is odd: I7, or I5 with I6 off, or I3 with I4 and I6 off, or I1 with I2, I4 and I6 off. The inverters make the \"line is off\" copies that those AND terms need. Example: I0, I2 and I5 set (2.05 ms). I5 makes Y2=1. I2 is set, but I5 is set too and blocks it, so Y1=0. I5 is set with I6 off, so Y0=1. Y = 101 = 5, and I2 and I0 lose to I5.\n\nWATCH: at 0.05 ms only I0 and I4 are set and Y = 100 (only Y2 at 5 V). At 2.05 ms (I0, I2, I5) Y = 101. At 3.6 ms (I2, I4, I5) Y = 101 again, with Y1 held at 0 V by I4 and I5. V is 5 V in all three.",
+   "replace": "Y = index of the highest set input"
   },
   {
    "at": [
-    33,
+    33.0,
     26.5
    ],
-   "text": "Inverters and Y2: Y2 = I4 + I5 + I6 + I7."
+   "wrap": 40,
+   "text": "Inverters and Y2: Y2 = I4 or I5 or I6 or I7."
   },
   {
    "at": [
-    56,
+    56.0,
     23
    ],
-   "text": "Y1 logic: Y1 = I7 + I6 +\n(I2 + I3) not I4 not I5."
+   "wrap": 40,
+   "text": "Y1 logic: decides whether the highest line is 2, 3, 6 or 7."
   },
   {
    "at": [
-    48,
+    48.0,
     33
    ],
-   "text": "Y0 and valid: Y0 picks the odd\nrequests nothing above overrides."
+   "wrap": 40,
+   "text": "Y0 and valid: Y0 is 1 for an odd highest line; V is 1 if any line is set."
   },
   {
-   "sheet": "Inverters and Y2",
    "at": [
-    6,
+    6.0,
     30.3
    ],
-   "text": "Y2G (OR4) = I4 + I5 + I6 + I7. N4, N5, N6, N2, N3 invert I-lines\nfor the lower priority terms."
+   "sheet": "Inverters and Y2",
+   "wrap": 70,
+   "text": "WHAT IT DOES: makes Y2 and the inverted copies of five request lines that the other two boxes need.\n\nHOW IT WORKS: Y2G is an OR of I4 to I7: it is high if the highest request is 4 or more. An AND gate can only test for a 1, so N4, N5, N6, N2 and N3 invert I4, I5, I6, I2 and I3 to give a 1 when the line is off. Example at 2.05 ms (I5 set, I4, I6, I7 off): Y2G sees I5 and goes high. N5 is 0 and N4 and N6 are 1."
   },
   {
-   "sheet": "Y1 logic",
    "at": [
-    4,
+    4.0,
     26.5
    ],
-   "text": "O23 = I2 or I3; A1 = O23 and N4 and N5;\nY1G (OR3) = A1 + I6 + I7."
+   "sheet": "Y1 logic",
+   "wrap": 64,
+   "text": "WHAT IT DOES: makes Y1, which is 1 when the highest request is 2, 3, 6 or 7.\n\nHOW IT WORKS: O23 joins I2 and I3. A1 is high if either is set while N4 and N5 say that I4 and I5 are off, so a lower request counts only if no higher group wins. Y1G adds I6 and I7, which always give Y1=1. Example at 2.05 ms: I2 is set, but N5 is 0 because I5 is set, so A1 is low and Y1 stays 0 V."
   },
   {
-   "sheet": "Y0 and valid",
    "at": [
-    37,
+    37.0,
     12
    ],
-   "text": "A5 = I5 not I6; A3 = I3 not I4 not I6;\nA1b = I1 not I2 not I4 not I6.\nY0G (OR4) adds I7 to give Y0.\nVG (OR8) of I0..I7 gives V."
+   "sheet": "Y0 and valid",
+   "wrap": 50,
+   "text": "WHAT IT DOES: makes Y0, which is 1 when the highest request is odd, and V, which is 1 when any request is set.\n\nHOW IT WORKS: each AND gate finds one odd line that nothing higher overrides: A5 is I5 with I6 off, A3 is I3 with I4 and I6 off, A1b is I1 with I2, I4 and I6 off. Y0G is an OR of those and I7, which is always odd and always wins. VG is an OR of all eight lines. Example at 2.05 ms: I5 is set and I6 is off, so A5 is 1 and Y0 is 5 V. V is 5 V."
   }
  ],
  "pseudo-nmos-nor3-gate": [
   {
    "at": [
-    40,
+    35.0,
+    9
+   ],
+   "wrap": 80,
+   "text": "WHAT IT DOES: a 3-input NOR gate: the output is high only when A, B and C are all 0. It needs only four transistors, where a CMOS NOR3 needs six.\n\nHOW IT WORKS: MA, MB and MC are in parallel, so any one of them with its input at 1 pulls the output NOR3 down to ground. For the pull-up there is no switching network: MP has its gate tied to ground, so it is always on and acts like a resistor to 5 V. With all inputs 0 nothing pulls down and MP lifts the output to 5 V. With any input at 1, MP and that NMOS both conduct, and because the NMOS is made stronger (kp 0.04 against 0.006 for MP) it wins, but the output only falls to where the two currents balance, not to 0 V. The more inputs are high, the more parallel pull-downs there are, so the lower the output sits.\n\nWATCH: NOR3 is 5 V only at 3.75 ms, when A, B and C are all 0. With one input high it sits at 0.33 V (1.75 ms), with two high at 0.16 V (0.75 ms), with all three at 0.11 V (0.25 ms). Current flows from the supply through MP whenever the output is low, which CMOS does not do.\n\nTRY: set MP's kp to 0.024, four times stronger. The pull-up now fights harder and the low levels rise: 0.44 V with all three inputs high, 0.68 V with two, 1.48 V with one.",
+   "replace": "MP is always on (gate at ground)"
+  },
+  {
+   "at": [
+    24.0,
     10
    ],
-   "text": "A (1 kHz), B (500 Hz), C (250 Hz): eight combinations.\nMP is a weak always-on PMOS load; MA, MB, MC pull the\noutput low when any input is high."
+   "wrap": 26,
+   "text": "MP is the load: its gate is grounded, so it is always on and always pulls NOR3 toward 5 V."
+  },
+  {
+   "at": [
+    28.0,
+    27
+   ],
+   "wrap": 30,
+   "text": "MA, MB and MC are in parallel. Any one of them at 1 pulls NOR3 down."
   }
  ]
 }

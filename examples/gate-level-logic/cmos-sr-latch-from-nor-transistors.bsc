@@ -50,7 +50,8 @@
     {"label":"QB","kind":"v","at":[12,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[40,8],"text":"Two cross-coupled NOR gates of four transistors each:\nP1A, P1B, N1A, N1B (output Q) and P2A, P2B, N2A, N2B\n(output QB). S and R are pulsed by piecewise sources.","explain":true},
-    {"kind":"text","at":[14.5,35],"text":"S pulses at 0.5 ms and 4.0 ms (set), R at 2.5 ms and 4.6 ms\n(reset). Q holds its value between pulses; QB is always the\nopposite.","explain":true}
+    {"kind":"text","at":[40,8],"text":"WHAT IT DOES: stores one bit. A pulse on S sets Q to 1, a pulse on R resets Q to\n0, and while both are low the latch holds what it had. QB is always the opposite\nof Q.\n\nHOW IT WORKS: two NOR gates, Q = NOR(R,QB) and QB = NOR(S,Q), each feed the\nother's input, which makes a loop. A NOR gives 1 only if both inputs are 0.\nSuppose Q=1: that holds QB at 0 (a NOR with a 1 on an input gives 0), and QB=0\nwith R=0 lets the first gate give Q=1 again. The loop agrees with itself, so it\nstays that way after S or R go away. To set it, S rises at 0.5 ms: the second\ngate sees a 1 and pulls QB to 0, then the first gate sees R=0 and QB=0 and lifts\nQ to 5 V. S can then fall and Q stays. A pulse on R at 2.5 ms does the mirror\nimage. Inside each gate two series PMOS pull the output up only when both inputs\nare 0, and two parallel NMOS pull it down if either input is 1.\n\nWATCH: before 0.5 ms nothing has set the latch, so Q and QB sit together at\nabout 2.4 V. At 1.0 ms Q=5 V and QB=0 V; at 2.0 ms, with S low again, Q is still\n5 V. R at 3.0 ms gives Q=0 V and QB=5 V, which holds at 3.8 ms. S again at 4.2\nms sets it, R at 4.8 ms resets it.","explain":true},
+    {"kind":"text","at":[40,22],"text":"Left four transistors. Gate 1 gives\nQ = NOR(R,QB): P1A and P1B in series\npull Q up when R and QB are both 0;\nN1A and N1B in parallel pull it\ndown.","explain":true},
+    {"kind":"text","at":[40,28],"text":"Right four transistors. Gate 2 gives\nQB = NOR(S,Q) in the same way. Its\noutput feeds gate 1 and Q feeds it:\nthis loop is the memory.","explain":true}
   ]
 }

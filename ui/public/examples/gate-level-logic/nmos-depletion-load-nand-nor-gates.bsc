@@ -45,7 +45,8 @@
     {"label":"NOR","kind":"v","at":[20,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[36,10],"text":"A (1 kHz), B (500 Hz) step through the four combinations.\nPull-down transistors (kp 0.2) are ten times stronger\nthan the depletion loads (kp 0.02, vto -2 V).","explain":true},
-    {"kind":"text","at":[23.5,15.5],"text":"NAND: two pull-down transistors in series; NOR: in parallel.\nML1 / ML2 are depletion loads (gate tied to source).","explain":true}
+    {"kind":"text","at":[34,9],"text":"WHAT IT DOES: two logic gates in the style used before CMOS, with N-channel\ntransistors only: a NAND (left) and a NOR (right) on the same inputs A and B.\n\nHOW IT WORKS: each gate has a load that pulls its output up and pull-down\ntransistors that drag it down. The load, ML1 or ML2, is a depletion-mode\ntransistor, one that conducts even with zero gate-to-source voltage; with its\ngate tied to its source it acts as a steady pull-up, much like a resistor. The\npull-down transistors are ten times stronger, so whenever they conduct they win\nand the output falls close to 0 V. In the NAND, MA1 and MB1 are in series, so\nthe output can only fall when A and B are both 1. In the NOR, MA2 and MB2 are in\nparallel, so one input at 1 is enough. With A=1 and B=1 both gates fall: NAND to\n0.11 V, NOR to 0.03 V. With A=0 and B=1, MA1 is off and breaks the series path,\nso the load lifts NAND to 5 V, while MB2 is on and holds NOR low.\n\nWATCH: NAND is 0.11 V at 0.25 ms (A=B=1) and 5 V at 0.75, 1.25 and 1.75 ms. NOR\nis 5 V only at 1.75 ms (A=B=0) and 0.03 to 0.05 V in the other steps. The low is\nnot exactly 0 V because the load keeps pushing current into a pull-down that is\nonly partly on.\n\nTRY: set kp of MA1, MB1, MA2 and MB2 to 0.02, the same as the load. The\npull-down no longer overpowers it: at 0.25 ms NAND only falls to 1.2 V and NOR\nto 0.27 V.","explain":true},
+    {"kind":"text","at":[34,32],"text":"NAND gate: ML1 is the load, MA1 and MB1\nin series are the pull-down.","explain":true},
+    {"kind":"text","at":[34,36],"text":"NOR gate: ML2 is the load, MA2 and MB2\nin parallel are the pull-down.","explain":true}
   ]
 }

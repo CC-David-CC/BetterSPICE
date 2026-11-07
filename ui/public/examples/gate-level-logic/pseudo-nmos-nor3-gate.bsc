@@ -43,7 +43,8 @@
     {"label":"NOR3","kind":"v","at":[17,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"MP is always on (gate at ground) and is weak (kp 6 times smaller than each pull-down). The output is high only when A = B = C =\n0."},
-    {"kind":"text","at":[40,10],"text":"A (1 kHz), B (500 Hz), C (250 Hz): eight combinations.\nMP is a weak always-on PMOS load; MA, MB, MC pull the\noutput low when any input is high.","explain":true}
+    {"kind":"text","at":[35,9],"text":"WHAT IT DOES: a 3-input NOR gate: the output is high only when A, B and C are\nall 0. It needs only four transistors, where a CMOS NOR3 needs six.\n\nHOW IT WORKS: MA, MB and MC are in parallel, so any one of them with its input\nat 1 pulls the output NOR3 down to ground. For the pull-up there is no switching\nnetwork: MP has its gate tied to ground, so it is always on and acts like a\nresistor to 5 V. With all inputs 0 nothing pulls down and MP lifts the output to\n5 V. With any input at 1, MP and that NMOS both conduct, and because the NMOS is\nmade stronger (kp 0.04 against 0.006 for MP) it wins, but the output only falls\nto where the two currents balance, not to 0 V. The more inputs are high, the\nmore parallel pull-downs there are, so the lower the output sits.\n\nWATCH: NOR3 is 5 V only at 3.75 ms, when A, B and C are all 0. With one input\nhigh it sits at 0.33 V (1.75 ms), with two high at 0.16 V (0.75 ms), with all\nthree at 0.11 V (0.25 ms). Current flows from the supply through MP whenever the\noutput is low, which CMOS does not do.\n\nTRY: set MP's kp to 0.024, four times stronger. The pull-up now fights harder\nand the low levels rise: 0.44 V with all three inputs high, 0.68 V with two,\n1.48 V with one.","explain":true},
+    {"kind":"text","at":[24,10],"text":"MP is the load: its gate\nis grounded, so it is\nalways on and always pulls\nNOR3 toward 5 V.","explain":true},
+    {"kind":"text","at":[28,27],"text":"MA, MB and MC are in parallel.\nAny one of them at 1 pulls\nNOR3 down.","explain":true}
   ]
 }

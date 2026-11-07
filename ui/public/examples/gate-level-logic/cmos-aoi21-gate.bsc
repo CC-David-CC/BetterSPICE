@@ -49,9 +49,9 @@
     {"label":"Y","kind":"v","at":[15,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[29,8],"text":"AOI21: Y = NOT(A.B + C). A, B, C (1 kHz, 500 Hz, 250 Hz)\nstep through all eight combinations, 0.5 ms each.","explain":true},
-    {"kind":"text","at":[29,13],"text":"Pull-up: PA and PB (A, B) in parallel, in series with\nPC (C). It conducts only when C = 0 and A or B is 0.","explain":true},
-    {"kind":"text","at":[29,30],"text":"Pull-down: NA and NB (A, B) in series, in parallel with\nNC (C). CL (10 pF) is the load on Y.","explain":true},
-    {"kind":"text","at":[15.5,25.5],"text":"Y = NOT(A AND B OR C): low whenever C = 1 or both A and B are\n1.","explain":true}
+    {"kind":"text","at":[28,35],"text":"WHAT IT DOES: one gate computes Y = NOT(A AND B OR\nC). Y is low when C is 1, or when A and B are both\n1, and high otherwise. Six transistors do the work\nof an AND gate, an OR gate and an inverter.\n\nHOW IT WORKS: Y is joined to the 5 V supply\nthrough PMOS transistors (on when their gate is 0)\nand to ground through NMOS transistors (on when\ntheir gate is 1). The two groups are built so that\nexactly one of them conducts. Take A=1, B=1, C=0:\nNA and NB are both on and carry Y to ground, while\nPA and PB are both off, so no current can come\nfrom the supply: Y=0. Now take A=0, B=0, C=0: NA,\nNB and NC are all off, so Y has no path to ground,\nwhile PA, PB and PC are all on and carry Y up to 5\nV. Supply and ground are never joined, so a gate\nthat has settled draws no current.","explain":true},
+    {"kind":"text","at":[44.35,35],"text":"WATCH: A flips every 0.5 ms, B every 1 ms, C every\n2 ms. Y is 0 V in the first five steps (every step\nwith C=1, then A=B=1 at 2.25 ms) and 5 V in the\nlast three (2.75, 3.25 and 3.75 ms: C=0 and A or B\nis 0).\n\nTRY: set VC's vhi to 0 V, so C is always 0. Y is\nthen 0 V only while A and B are both 1 and 5 V\notherwise: the gate has become a NAND.","explain":true},
+    {"kind":"text","at":[28,10],"text":"Pull-up: PA and PB share the supply side in parallel, and PC\nsits below them in series. A path from 5 V to Y exists only\nwhen C is 0 and at least one of A, B is 0.","explain":true},
+    {"kind":"text","at":[28,26],"text":"Pull-down: NA and NB are in series, so a path to ground\nthrough them needs A=1 and B=1. NC is a second, separate path\nthat needs only C=1. CL (10 pF) stands for whatever Y drives;\nthe gate charges and discharges it.","explain":true}
   ]
 }

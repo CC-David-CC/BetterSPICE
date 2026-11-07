@@ -40,8 +40,8 @@
     {"label":"OR","kind":"v","at":[24,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[36,9],"text":"AND: R1 (4.7 kohm) pulls the output up;\nD1, D2 pull it down when A or B is low.","explain":true},
-    {"kind":"text","at":[36,19],"text":"OR: D3, D4 lift the output when A or B is high;\nR2 (4.7 kohm) pulls it down.","explain":true},
-    {"kind":"text","at":[20.5,27.5],"text":"AND: output high only if both diodes are off (both inputs\nhigh). OR: output high if either diode conducts. Look at the\nlevels: the AND output is low at about 0.6 V, the OR output\nhigh at about 4.3 V (one diode drop lost).","explain":true}
+    {"kind":"text","at":[40,8],"text":"WHAT IT DOES: two logic gates made from nothing but diodes and resistors.\nAND is high only if both inputs are high; OR is high if either input is\nhigh.\n\nHOW IT WORKS: for AND, R1 pulls the output toward 5 V, and D1 and D2 each\nhave their anode on the output and their cathode on an input. An input at 0\nV lets its diode conduct and holds the output one diode drop above 0 V. Only\nwhen both inputs are at 5 V are both diodes off, and R1 lifts the output to\n5 V. For OR the diodes face the other way: an input at 5 V pushes current\nthrough D3 or D4 into the output and raises it to one diode drop below 5 V,\nwhile R2 pulls it to 0 V when neither input is high. With A=1 and B=0, D2\nconducts and holds AND at 0.58 V, and D3 conducts and lifts OR to 4.42 V.\n\nWATCH: the levels are not clean. AND is 0.58 V, not 0 V, when an input is\nlow, and OR is 4.42 V, not 5 V, when one is high. Every diode gate costs a\ndiode drop and has no gain, which is why a chain of them soon fails.\n\nTRY: set R1 and R2 to 470 ohm. More current flows through the diodes, so the\ndrop grows: AND rises to 0.69 V and OR falls to 4.31 V (both measured at\n0.75 ms, A=0, B=1).","explain":true},
+    {"kind":"text","at":[29,9],"text":"AND gate: R1 pulls\nup, D1 and D2 pull\nthe output down\nthrough whichever\ninput is low.","explain":true},
+    {"kind":"text","at":[29,22],"text":"OR gate: D3 and D4\nlift the output from\na high input. R2\npulls it back to 0\nV.","explain":true}
   ]
 }

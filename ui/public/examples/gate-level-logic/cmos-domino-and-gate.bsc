@@ -53,8 +53,9 @@
     {"label":"Y","kind":"v","at":[22,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[34,8],"text":"Domino AND: while CLK is low, MP precharges node X to 5 V.\nWhen CLK rises, foot MF lets MA and MB (A and B, in series)\npull X down, but only if both A and B are high.","explain":true},
-    {"kind":"text","at":[34,24],"text":"PO + NO: a static inverter turns X into Y = A AND B.\nCX (20 fF) and CY (50 fF) are the node capacitances.","explain":true},
-    {"kind":"text","at":[18.5,24],"text":"CLK low: precharge (X = 5 V). CLK high: evaluate - X falls\nonly when A and B are both high, so Y = A AND B. A and B\nchange in the middle of the precharge phase, never during\nevaluate.","explain":true}
+    {"kind":"text","at":[38,8],"text":"WHAT IT DOES: makes Y = A AND B with a clock, using a stack of transistors on\none side only instead of a full pull-up network. Y is only meaningful while the\nclock is high.\n\nHOW IT WORKS: there are two phases. While CLK is low (precharge), the PMOS MP is\non and the foot MF is off, so MP charges node X to 5 V whatever A and B are, and\nthe inverter PO/NO turns that into Y=0. When CLK goes high (evaluate), MP turns\noff and MF turns on, which joins the stack MA and MB to ground. If A and B are\nboth 1, MA and MB conduct and X drains to 0 V, so Y rises to 5 V. If either is 0\nthe stack is broken, X has nowhere to go and the capacitor CX simply keeps the\ncharge it already had, so Y stays 0. X can fall during evaluate but cannot rise\nagain, so A and B must not change then: the inputs here change only while CLK is\nlow.\n\nWATCH: CLK is high 100 to 150 us, 200 to 250 us, and so on. At 0.12 ms (CLK\nhigh, A=1, B=0) X stays at 4.996 V and Y is 0. At 0.32 ms (A=1, B=1) X is pulled\ndown to 0 V and Y goes to 5 V. At 0.36 ms CLK is low again: X is back at 5 V and\nY at 0.","explain":true},
+    {"kind":"text","at":[29,10],"text":"MP charges X to 5 V\nwhenever CLK is low. It is\nthe only pull-up, and it\nis off during evaluate.","explain":true},
+    {"kind":"text","at":[29,34],"text":"MF, the foot, is on only while\nCLK is high, so the stack\ncannot fight MP. MA and MB in\nseries give a path to ground\nonly if A and B are both 1.","explain":true},
+    {"kind":"text","at":[29,22],"text":"CX holds X's charge when\nthe stack is open. PO + NO\ninvert X into Y.","explain":true}
   ]
 }
