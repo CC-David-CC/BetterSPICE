@@ -112,7 +112,8 @@ const press = k => page.keyboard.press(k);
 const click = async sel => { const c = await centre(sel); if (!c) return false; await page.mouse.click(c[0], c[1]); await sleep(150); return true; };
 const openDoc = async (doc, name = 'F1 help test') => { await ev((d, n) => window.__bs.openDocJson(d, n), doc, name); await sleep(500); await ev(() => window.__bs.run('view.fit')); await sleep(400); };
 /** the pop-out window's page: the window is written to after it opens, which can detach the first frame: ask again */
-const popRetry = async fn => { let err; for (let i = 0; i < 6; i++) { try { const pg = (await browser.pages()).find(p => p !== page); if (pg) return await fn(pg); } catch (e) { err = e; if (!/detached|closed|Target|context/i.test(e.message)) throw e; } await sleep(400); } throw err ?? new Error('no pop-out window'); };
+const findPop = async () => { for (const p of await browser.pages()) { if (p === page) continue; try { if (await p.evaluate(() => !!document.querySelector('.popout-root'))) return p; } catch (e) { if (process.env.GB_DEBUG) console.log('findPop', p.url(), e.message.slice(0, 100)); } } return null; };
+const popRetry = async fn => { let err; for (let i = 0; i < 6; i++) { try { const pg = await findPop(); if (pg) return await fn(pg); } catch (e) { err = e; if (!/detached|closed|Target|context/i.test(e.message)) throw e; } await sleep(400); } throw err ?? new Error('no pop-out window'); };
 const closeExtra = async () => { for (const p of await browser.pages()) if (p !== page) await p.close().catch(() => {}); };
 const resetUi = async () => { await ev(() => window.__bsHelp.close()); for (let i = 0; i < 3; i++) await press('Escape'); await sleep(100); };
 
@@ -195,8 +196,8 @@ await run('dock', async () => {
   const TABS = [['Scope', 'scope#The scope'], ['Bode', 'scope#Bode tab'], ['FFT', 'scope#FFT tab'], ['Logic', 'scope#Logic analyzer'], ['Console', 'scope#Console'], ['Diagnostics', 'diagnostics#Where diagnostics appear'], ['Activity', 'scope#Activity'], ['Modules', 'sheets#The module pin window']];
   for (const [t, id] of TABS) {
     await ev(t => [...document.querySelectorAll('.scope .stabs button')].find(b => b.textContent.trim().startsWith(t))?.click(), t); await sleep(400);
-    const idx = await ev(t => [...document.querySelectorAll('.scope .stabs button')].findIndex(b => b.textContent.trim().startsWith(t)), t);
-    await f1On(`.scope .stabs button:nth-of-type(${idx + 1})`, id, `dock tab ${t}`);
+    await ev(t => { document.querySelectorAll('[data-gbtab]').forEach(e => e.removeAttribute('data-gbtab')); [...document.querySelectorAll('.scope .stabs button')].find(b => b.textContent.trim().startsWith(t))?.setAttribute('data-gbtab', '1'); }, t);
+    await f1On('[data-gbtab]', id, `dock tab ${t}`);
     // the body of the tab explains the same thing
     const body = await centre('.scope .dock-body');
     if (body) await f1At(body[0], body[1], id === 'scope#The scope' ? 'scope#The scope' : id, `dock body (${t})`);
@@ -583,7 +584,7 @@ await run('places', async () => {
   const before = (await browser.pages()).length;
   await click('.guide-root button[aria-label="Pop out"]'); await sleep(1500);
   let pages = await browser.pages();
-  const pop = pages.find(p => p !== page);
+  const pop = await findPop();
   check('Pop out opens a second window', pages.length > before && !!pop, `${before} -> ${pages.length}`);
   if (pop) {
     await sleep(800);
@@ -592,7 +593,6 @@ await run('places', async () => {
     const ok = await popRetry(pg => pg.evaluate(() => ({ styled: getComputedStyle(document.querySelector('.guide-root')).display === 'flex', bg: getComputedStyle(document.body).backgroundColor, imgs: [...document.querySelectorAll('.gd-article img')].map(i => i.src.slice(0, 40)) })));
     check('the pop-out is styled like the app', ok.styled && ok.bg !== 'rgba(0, 0, 0, 0)', JSON.stringify(ok));
     // F1 in the main window with the guide popped out: brings it forward and navigates it
-    await ev(() => window.__bsHelp.close());
     const c = await centre('.menu .mbtn[data-menu="Analysis"]');
     await page.mouse.move(c[0], c[1]); await sleep(60); await page.keyboard.press('F1'); await sleep(800);
     check('F1 with the guide popped out navigates the pop-out window', (await popRetry(pg => probe(pg))).nav === 'menus#Analysis', JSON.stringify(await popRetry(pg => probe(pg))));
@@ -611,7 +611,7 @@ await run('pop-out window F1', async () => {
   const before = (await browser.pages()).length;
   await click('.scope .scope-h button[aria-label="Pop out the dock"]'); await sleep(1500);
   const pages = await browser.pages();
-  const pop = pages.find(p => p !== page);
+  const pop = await findPop();
   check('the dock pops out', !!pop && pages.length > before);
   if (pop) {
     const bode = await pop.evaluate(() => { const b = [...document.querySelectorAll('.scope .stabs button')].find(b => b.textContent.trim().startsWith('Bode')); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });

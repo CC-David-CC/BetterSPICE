@@ -7,7 +7,7 @@ import { typeInfo, CATALOG } from '@/editor/symbols/catalog';
 import { mountedEditor } from '@/editor/export';
 import { popouts, popoutHooks } from '@/panels/scope/popout';
 import { RULES, CMD_EXACT, CMD_PREFIX, TYPE_HELP, FAMILY_HELP, CANVAS_HELP, DOCKTAB, SETUPTAB, WIZSTEP, MODELTAB, codeId } from './helpMap';
-import { openGuide, guideHost, guideNav, closeGuide } from './state';
+import { openGuide, guideHost, guideNav, closeGuide, guideShown, guideBack, guideForward } from './state';
 
 export interface Help { id: string; what: string }
 
@@ -213,6 +213,14 @@ export function installGuideKeys() {
     },
   };
   popoutHooks.push(w => trackDoc(w.document));
+  // Alt+Left / Alt+Right walk the guide's history while it is on screen, wherever the focus is (a disabled Back or Forward
+  // button gives its focus up)
+  window.addEventListener('keydown', e => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    if (!guideShown.peek() || (e.target as Element | null)?.closest?.('input, textarea, select')) return;
+    e.preventDefault();
+    if (e.key === 'ArrowLeft') guideBack(); else guideForward();
+  }, true);
   // F1 is registered once, here: Help > User guide, the command palette and the key all run this
   register('help.guide', 'User guide', 'F1', helpKey, 'Help/User guide', { group: 0, priority: true, keepFocus: true });
   void getCommand;
