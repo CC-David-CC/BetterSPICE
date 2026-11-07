@@ -18,10 +18,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/readme/live.gif" width="100%" alt="BetterSPICE running a rectifier and LDO: current dots move along the wires while the scope and the measurements update">
+  <img src="docs/readme/digital-buck.gif" width="100%" alt="A buck converter regulated by a program: the controller's code is open in the inspector while the switch node, output and inductor current run on the scope">
 </p>
 
-<p align="center"><sub>The real app, recorded at normal speed: a bridge rectifier and a 5 V LDO, simulated while it is on screen.</sub></p>
+<p align="center"><sub>A buck converter with no analog control loop. U1 runs the program in the inspector: it samples the output 20,000 times a second, runs a PI loop and sets the 100 kHz PWM that holds 12 V down to 5.00 V. Recorded from the real app.</sub></p>
 
 In BetterSPICE the circuit runs from the moment it has a source and a ground. Wires take the colour of their voltage, dots show the current, and the scope and every part's volts, amps and watts update as you edit. Press **F5** and the same schematic goes through a full transient, AC or DC analysis, with results checked against ngspice.
 
@@ -106,6 +106,12 @@ The **Full** package carries the library itself: 207,849 files, about 3 GB. Bett
 The Part Wizard covers 132 part types. Each one offers only the packages it really comes in: an LDO gets TO-220, SOT-223, SOT-89 and DFN, and a resistor gets 0402 to 2512. It checks your values as you type, draws or imports a KiCad symbol, and saves a `.bspart` file you can share.
 
 Parts can also carry a package and a rating. A 1/4 W resistor running at 1.2 W says so on the canvas while the circuit runs.
+
+## One transformer, three outputs
+
+<img src="docs/readme/flyback.gif" width="100%" alt="A flyback converter with three secondaries running live: +12 V, -12 V and +5 V outputs on the scope">
+
+A flyback with one 24-turn primary and three secondaries of 12, 12 and 5 turns on one gapped core. From a single 24 V input and one switch it makes +12.2 V, −12.3 V and +4.7 V, and the scope shows the drain voltage and the primary current while it runs. Change one load and the other two rails move with it, because they share the same stored energy. Transformers take turns ratios, leakage and magnetising inductance, and multi-winding parts can have any number of taps.
 
 ## Microcontrollers in the loop
 
