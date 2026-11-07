@@ -111,7 +111,7 @@ Parts can also carry a package and a rating. A 1/4 W resistor running at 1.2 W s
 
 <img src="docs/readme/flyback.gif" width="100%" alt="A flyback converter with three secondaries running live: +12 V, -12 V and +5 V outputs on the scope">
 
-A flyback with one 24-turn primary and three secondaries of 12, 12 and 5 turns on one gapped core. From a single 24 V input and one switch it makes +12.2 V, −12.3 V and +4.7 V, and the scope shows the drain voltage and the primary current while it runs. Change one load and the other two rails move with it, because they share the same stored energy. Transformers take turns ratios, leakage and magnetising inductance, and multi-winding parts can have any number of taps.
+A flyback with one 24-turn primary and three secondaries of 12, 12 and 5 turns on one gapped core. From a single 24 V input and one switch it makes +12.2 V, −12.3 V and +4.7 V, and the scope shows the drain voltage and the primary current while it runs. Change one load and the other two rails move with it, because they share the same stored energy. Transformers take turns ratios, leakage and magnetising inductance, and windings can have taps, as in the tapped-secondary examples.
 
 ## Microcontrollers in the loop
 
