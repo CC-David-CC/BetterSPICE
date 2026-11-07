@@ -49,6 +49,10 @@
     {"label":"S3","kind":"v","at":[34,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[10,31],"text":"Three inverters (P1/N1, P2/N2, P3/N3) in a loop: an odd count\ncannot settle, so it oscillates. Each stage drives a 100 pF\nload (C1..C3) through weak transistors (kp 0.001): period\nabout 0.34 us (2.9 MHz). The capacitors start at 0, 5, 0 V to\nkick it off.","explain":true}
+    {"kind":"text","at":[10,-2],"text":"WHAT IT DOES: three inverters in a loop that oscillate by themselves, at\nabout 2.9 MHz, with no input. A ring oscillator is used to measure how fast\na chip's transistors are.\n\nHOW IT WORKS: each inverter gives the opposite of its input. With an odd\nnumber in a ring there is no steady state: if S1 were high, S2 would be\nlow, S3 high, and S1 would have to be low. So the change keeps travelling\nround the loop. Each inverter is slow because its small transistors (kp\n0.001) have to charge or discharge a 100 pF capacitor (C1, C2, C3) at their\noutput, and the next stage only reacts once that voltage has moved past\nabout 2.5 V. The period is six of those delays, since each node has to rise\nand fall once and there are three stages. C2 starts at 5 V and C1 and C3 at\n0 V, which is the nudge that gets it going.\nExample: S1 rises through 2.5 V at about 0.145 us. The next inverter sees a\nhigh input, so its NMOS conducts and S2 starts to fall from 4.9 V, reaching\n2.5 V at about 0.20 us, 0.055 us after S1. A moment later S3 begins to\nrise, and S1 falls again about 0.17 us after it rose.","explain":true},
+    {"kind":"text","at":[36.35,-2],"text":"WATCH: S1, S2 and S3 are the same wave, each one-sixth of a period (0.057\nus) behind the one before it. The period is 0.34 us (2.93 MHz) and the\nlevels reach 0.0 V to 4.9 V.\n\nTRY: set C1, C2 and C3 to 50 pF. Each stage switches twice as fast, so the\nfrequency doubles to 5.83 MHz.","explain":true},
+    {"kind":"text","at":[19,30],"text":"Stage 1: P1 and N1 invert\nS1 to S2. C1 is the load\nthey must charge.","explain":true},
+    {"kind":"text","at":[34,30],"text":"Stage 2: P2 and N2 invert\nS2 to S3.","explain":true},
+    {"kind":"text","at":[49,30],"text":"Stage 3: P3 and N3 invert\nS3 to S1, which closes the\nring.","explain":true}
   ]
 }

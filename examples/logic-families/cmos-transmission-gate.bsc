@@ -38,6 +38,10 @@
     {"label":"OUT","kind":"v","at":[30,18]}
   ],
   "graphics": [
-    {"kind":"text","at":[41,14],"text":"TN (NMOS) and TP (PMOS) in\nparallel pass the full 0 to 5 V\nswing of IN while EN is high.\nEN (200 Hz) gates it every 2.5 ms;\nGI inverts EN for TP.","explain":true}
+    {"kind":"text","at":[41,3],"text":"WHAT IT DOES: an analog switch. While EN is high it passes IN to\nOUT unchanged, over the whole 0 to 5 V range. While EN is low it\ndisconnects OUT, and RL pulls it to 0 V.\n\nHOW IT WORKS: an NMOS transistor alone passes a low voltage well\nbut a high one poorly: it stops conducting when its source rises\nto within 1 V of its gate, so with its gate at 5 V it can only\npass up to about 4 V. A PMOS is the opposite: it passes high\nvoltages but stops near 1 V. TN and TP are connected in parallel,\nTN with its gate on EN and TP with its gate on the opposite of EN\n(made by GI), so both are on together. Near 0 V TN does the work,\nnear 5 V TP does, and in the middle both help, so the switch\npasses everything.\nExample: EN is high from 0 to 2.5 ms. IN is a 1 kHz sine from 0.2\nV to 4.8 V, and OUT follows it: 4.799 V when IN is 4.800 V, 0.200\nV when IN is 0.200 V. At 2.5 ms EN falls, both transistors turn\noff, and OUT drops to 0 V through RL.\n\nWATCH: OUT sits on top of IN until 2.5 ms, then goes flat at 0 V\nuntil 5 ms. The 100 k load RL takes almost no current, so the drop\nacross the switch is only about 1 mV.","explain":true},
+    {"kind":"text","at":[41,19.02],"text":"TRY: set TP's kp to 1e-9 to take the PMOS away. With only the\nNMOS, OUT follows IN near the bottom (0.200 V) but tops out at\n3.94 V when IN is 4.8 V. With TN taken away instead, the top is\nfine (4.799 V) but 0.2 V in becomes 0.000 V out.","explain":true},
+    {"kind":"text","at":[14,26.5],"text":"GI makes the opposite of\nEN for TP.","explain":true},
+    {"kind":"text","at":[38.5,24],"text":"TN, the NMOS (top): passes low\nvoltages well.","explain":true},
+    {"kind":"text","at":[38.5,27],"text":"TP, the PMOS (below it):\npasses high voltages well.","explain":true}
   ]
 }

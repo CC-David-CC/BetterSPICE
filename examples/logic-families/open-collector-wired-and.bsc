@@ -47,7 +47,10 @@
     {"label":"BUS","kind":"v","at":[35,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[58,12],"text":"G1, G2: open-drain NAND gates sharing the wire BUS.\nThey can only pull it low; RP (1 kohm) pulls it up.\nBUS = G1 AND G2 (wired-AND).","explain":true},
-    {"kind":"text","at":[58,24],"text":"A, B, C, D (1 kHz down to 125 Hz) run through all\nsixteen combinations. The LED (D1 via 330 ohm)\nloads BUS: high reads about 2.8 V, low 0.1 V.","explain":true}
+    {"kind":"text","at":[58,8],"text":"WHAT IT DOES: lets two gates share one wire (BUS). Either gate can\npull the wire low, neither can pull it high, so BUS is high only\nwhen both gates let go. This wired-AND is how I2C buses and shared\ninterrupt lines work.\n\nHOW IT WORKS: G1 and G2 are open-drain NAND gates: their output is\na switch to ground that closes when the NAND result is low, and is\notherwise open, not connected to anything. RP (1 kohm) is the only\nthing that pulls BUS up to 5 V. When a gate's inputs are both\nhigh, its output switch closes and pulls BUS to about 0.1 V\nagainst RP. When neither gate is pulling, RP raises BUS. Two\npush-pull gates joined like this would fight each other with a\nshort circuit between them when one went high and the other low;\nopen-drain gates cannot, since they never drive high.\nExample: with A=1 and B=1, G1 pulls BUS low. With C=0 and D=1, G2\nis open, but that does not matter: the BUS stays low because G1 is\npulling. Only when G1 has A=1, B=0 and G2 has C=0, D=1 do both let\ngo, and BUS rises to 2.8 V.","explain":true},
+    {"kind":"text","at":[58,21.86],"text":"WATCH: at 0.25 ms (all four inputs 1) both gates pull and BUS is\n0.098 V. At 0.75 ms (A=0, C=D=1) only G2 pulls, 0.192 V. At 3.25\nms (A=1, B=0, C=0, D=1) neither pulls and BUS is 2.8 V, less than\n5 V because the LED and its 330 ohm resistor load it. BUS = (A\nNAND B) AND (C NAND D).\n\nTRY: set RP to 100 ohm. The pull-up is ten times stiffer, so a\nreleased BUS now reaches 4.3 V instead of 2.8 V, but the gates\nhave to fight it: with both pulling, 42 mA flows through RP and\nBUS is 0.83 V instead of 0.10 V, a worse low.","explain":true},
+    {"kind":"text","at":[30,29.5],"text":"G1 (above) and G2: open-drain\nNANDs. Each can only pull BUS\nlow.","explain":true},
+    {"kind":"text","at":[42,8],"text":"RP is the only\npull-up.","explain":true},
+    {"kind":"text","at":[47,24],"text":"The LED on BUS (D1 with RD1)\nshows the level: it loads a\nhigh BUS down to 2.8 V.","explain":true}
   ]
 }

@@ -42,6 +42,10 @@
     {"label":"Y","kind":"v","at":[29,24]}
   ],
   "graphics": [
-    {"kind":"text","at":[33,13],"text":"Y = NOT(A + B). PA, PB (PMOS, in\nseries) pull Y up only when both\ninputs are low; NA, NB (NMOS, in\nparallel) pull it down when either\ninput is high.","explain":true}
+    {"kind":"text","at":[46,9],"text":"WHAT IT DOES: a NOR gate built from four transistors, the dual\nof the NAND. Y is high only when A and B are both low.\n\nHOW IT WORKS: PA and PB (PMOS) are in series between VCC and Y.\nA PMOS conducts when its input is low, and a series path needs\nboth, so Y reaches 5 V only if A and B are both low. NA and NB\n(NMOS) are in parallel between Y and ground. An NMOS conducts\nwhen its input is high, so either input high joins Y to ground.\nExactly one network conducts for every input combination, so no\nsteady current flows.\nWith A=0 and B=0, PA and PB are both on and NA and NB both off,\nso Y goes to 5 V. With A=1 and B=0, NA is on and pulls Y to 0 V,\nand PA is off, which cuts the path from VCC. With A=0 and B=1,\nNB does the same. With A=1 and B=1, both NMOS are on.\n\nWATCH: A is high 0 to 0.5 ms and B 0 to 1.0 ms. At 0.25 ms\n(A=B=5 V) Y is 0 V; at 0.75 ms (A=0, B=1) 0 V; at 1.25 ms (A=1,\nB=0) 0 V; at 1.75 ms (A=B=0) 5 V. The supply current is zero in\nall four. The node between the two PMOS rises to 5 V when A=0\nand B=1, but falls to 1.0 V when A=1 and B=0: PB can only pass\ndown to its 1 V threshold above 0 V.","explain":true},
+    {"kind":"text","at":[46,25.02],"text":"TRY: set VA and VB vhi to 3 V. Y no longer reaches 0 V when it\nshould: it is 0.07 V, 0.22 V and 0.28 V in the first three\ncases, and the supply gives 5 to 10 mA, because the PMOS (VCC\nminus 3 V is 2 V, above their 1 V threshold) stay on while the\nNMOS are on.","explain":true},
+    {"kind":"text","at":[19,11],"text":"VA, VB: the\ninputs. VS: 5 V\nsupply.","explain":true},
+    {"kind":"text","at":[33,12.5],"text":"PA and PB in series: pull Y\nup only when both inputs are\nlow.","explain":true},
+    {"kind":"text","at":[22,38],"text":"NA and NB in parallel: pull Y down\nwhen either input is high.","explain":true}
   ]
 }

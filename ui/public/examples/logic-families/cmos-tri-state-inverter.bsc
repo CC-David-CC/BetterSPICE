@@ -44,6 +44,11 @@
     {"label":"OUT","kind":"v","at":[30,24]}
   ],
   "graphics": [
-    {"kind":"text","at":[46,12],"text":"EN high: P1, P2 (PMOS) and N2, N1\n(NMOS) in series form an inverter,\nOUT = NOT IN. EN low (GE inverts\nit): both stacks open, OUT floats.\nRU, RD (1 Mohm) hold it near 2.5 V.","explain":true}
+    {"kind":"text","at":[46,4],"text":"WHAT IT DOES: an inverter whose output can be switched off. With EN\nhigh, OUT is the opposite of IN. With EN low, OUT is connected to\nnothing (high impedance, or Hi-Z), so several outputs can share one\nwire and take turns driving it.\n\nHOW IT WORKS: P1 and P2 (PMOS) and N2 and N1 (NMOS) are stacked in\nseries between VCC and ground, with OUT in the middle. The inner two\ntransistors are the enable: P2's gate is the opposite of EN (made by\nGE) and N2's gate is EN, so both are on when EN is high and both are\noff when EN is low. The outer two, P1 and N1, take IN and do the\nnormal inverting job. With EN high and IN low, P1 is on, so OUT goes\nup to 5 V. With IN high, N1 is on, so OUT goes down to 0 V. With EN\nlow the top and bottom stacks are cut off from OUT. RU and RD (1\nMohm each) are only there so you can see it: they pull OUT to the\nmiddle, 2.5 V.\n\nWATCH: this run is 2 ms and EN (250 Hz) stays high the whole time,\nso you see only OUT = NOT IN: 0 V at 0.1 ms (IN = 5 V), 5 V at 0.3\nms (IN = 0). The Hi-Z state does not appear in this run.","explain":true},
+    {"kind":"text","at":[46,18.58],"text":"TRY: set VE freq to 500 so EN goes low at 1 ms. From 1 ms OUT sits\nat 2.5 V whatever IN does (2.5 V at 1.2 ms with IN = 5 V and at 1.3\nms with IN = 0).","explain":true},
+    {"kind":"text","at":[18.5,21.3],"text":"GE: opposite\nof EN.","explain":true},
+    {"kind":"text","at":[31,13.5],"text":"P1 takes IN; P2 is the\nPMOS enable.","explain":true},
+    {"kind":"text","at":[33,31.5],"text":"N2 is the NMOS enable; N1\ntakes IN.","explain":true},
+    {"kind":"text","at":[37,26.5],"text":"RU and RD show the\nfloating level.","explain":true}
   ]
 }

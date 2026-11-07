@@ -43,7 +43,10 @@
     {"label":"Y","kind":"v","at":[31,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[22,11],"text":"RTL NOR: RA, RB (450 ohm) feed\nthe bases of QA and QB; both\ncollectors share RC (640 ohm).\nA 1 kHz, B 500 Hz.","explain":true},
-    {"kind":"text","at":[25,31.6],"text":"Either input high saturates its transistor\nand pulls Y low (0.02 V): Y = NOT(A + B).\nWith both low Y is about 3.1 V (LED load).","explain":true}
+    {"kind":"text","at":[14,-5],"text":"WHAT IT DOES: a NOR gate made of two transistors and resistors, the\nearliest integrated logic style (resistor-transistor logic). Y is low\nif A or B (or both) is high, and high only when both are low.\n\nHOW IT WORKS: RA and RB (450 ohm) feed current into the bases of the\ntwo transistors QA and QB. A transistor conducts between collector and\nemitter when its base gets current. The two collectors are joined at\nY, and RC (640 ohm) pulls Y up toward 5 V. If A is high (5 V), RA\nfeeds about 9 mA into QA's base (the base sits at 0.74 V), QA turns\nfully on and pulls Y down to about 0.03 V. The same happens for B.\nOnly if both transistors are off does RC lift Y. So Y = NOT(A or B).\nExample: with A=1 and B=1 (0.25 ms) both transistors conduct, each\ncarrying about 4 mA, and Y is 0.023 V. With A=0 and B=1 only QB\nconducts, 8 mA through RC, and Y is 0.027 V. With A=0 and B=0 (1.75\nms) both are off and Y rises to 3.08 V: not 5 V, because the LED and\nits resistor draw 3 mA through RC.","explain":true},
+    {"kind":"text","at":[38.7,-5],"text":"WATCH: Y is 0.02 V for the first three combinations and 3.08 V for the\nlast. The supply gives 8 mA whenever Y is low and only 3 mA when it is\nhigh, which is the weakness of this family: it burns current while the\noutput is low.\n\nTRY: set VA's vhi to 0.8 V and watch the case A=1, B=0 (1.25 ms). Y is\nalready 0.11 V: the transistor turns on from about 0.7 V on its base.\nWith vhi = 0.6 V Y stays at 3.05 V.","explain":true},
+    {"kind":"text","at":[22,12.5],"text":"RA and RB give the\nbases their current.","explain":true},
+    {"kind":"text","at":[37.5,11.5],"text":"RC pulls Y up when\nboth transistors are\noff.","explain":true},
+    {"kind":"text","at":[33,26],"text":"QA and QB: either one\npulls Y low.","explain":true}
   ]
 }

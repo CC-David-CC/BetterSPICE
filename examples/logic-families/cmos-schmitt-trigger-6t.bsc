@@ -42,7 +42,9 @@
     {"label":"OUT","kind":"v","at":[27,24]}
   ],
   "graphics": [
-    {"kind":"text","at":[46,14],"text":"VI is a triangle, 0 to 5 V and back in 20 ms.\nOUT falls when IN rises past about 3.1 V and rises\nagain when IN falls below about 1.9 V: 1.3 V of hysteresis.","explain":true},
-    {"kind":"text","at":[46,26],"text":"M1..M4 are the normal inverter stack;\nM5 and M6 feed the output back to the\nmiddle node and shift the thresholds.","explain":true}
+    {"kind":"text","at":[46,4],"text":"WHAT IT DOES: an inverter that is hard to flip. OUT falls only when\nIN rises past about 3.1 V, and rises again only when IN falls below\nabout 1.9 V. That gap, the hysteresis, stops a slow or noisy input\nfrom making OUT chatter.\n\nHOW IT WORKS: M1 to M4 are an ordinary CMOS inverter, except that\neach side has two transistors in series, so there is a middle node\nbetween the two PMOS (the upper one) and another between the two\nNMOS (the lower one). M5 and M6 look at OUT and feed it back to\nthose nodes. While OUT is high, M5 is on and holds the lower middle\nnode up: it sits at 4.0 V while IN is low and follows 5 V minus IN\nas IN rises (3.0 V at IN = 2 V, 2.0 V at IN = 3 V). M3 has its\nsource on that node, so it needs IN above the node's voltage plus\nits 1 V threshold, and that only happens at IN = 3.1 V. Then OUT\nfalls, M5 turns off, M6 turns on and holds the upper middle node\ndown, and the reverse happens: it is 1.0 V at IN = 4 V and 2.0 V at\nIN = 3 V, so M2, whose source is on that node, does not conduct\nagain until IN falls to 1.9 V.\n\nWATCH: IN is a triangle, 0 to 5 V and back in 20 ms. OUT is 5 V\nuntil IN = 3.14 V (at 6.3 ms), then 0 V. On the way down OUT stays 0\nV until IN = 1.86 V (at 16.3 ms). The hysteresis is 1.28 V.","explain":true},
+    {"kind":"text","at":[46,20.74],"text":"TRY: set M5 and M6 kp to 0.005, a quarter of the strength. The\nfeedback is weaker, so the thresholds move together: OUT falls at\n2.69 V and rises at 2.31 V, a hysteresis of 0.38 V.","explain":true},
+    {"kind":"text","at":[14,32],"text":"M1 to M4: the normal\ninverter stack, each\nhalf with a middle\nnode.","explain":true},
+    {"kind":"text","at":[38,38.5],"text":"M5 and M6 feed OUT back to\nthe middle nodes and move\nthe switching point.","explain":true}
   ]
 }

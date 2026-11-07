@@ -50,8 +50,12 @@
     {"label":"Q","kind":"v","at":[55,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[16,38],"text":"CMOS D latch: D (1.7 kHz), EN (500 Hz, high 35 %).\nQ follows D while EN is high and freezes when EN\nfalls. D1 shows Q.","explain":true},
-    {"kind":"text","at":[46,30],"text":"T1N + T1P: transmission gate that lets D into\nthe loop while EN is high (GE inverts EN).","explain":true},
-    {"kind":"text","at":[46,38],"text":"I1, I2: two inverters hold the bit.\nT2N + T2P close the feedback loop\nwhen EN is low.","explain":true}
+    {"kind":"text","at":[68,9],"text":"WHAT IT DOES: remembers one bit, as the latches inside\nCMOS chips do. While EN is high, Q follows D. When EN\nfalls, Q freezes at the value D had at that moment and\nignores D after that.","explain":true},
+    {"kind":"text","at":[68,12.78],"text":"HOW IT WORKS: a transmission gate (T1N with T1P) is a\nswitch made of one NMOS and one PMOS in parallel; it\nconducts when its NMOS gate is high and its PMOS gate is\nlow. T1 connects D to the storage node while EN is high\n(GE makes the opposite of EN for the PMOS gates). I1 and\nI2 are two inverters in a row, so Q has the same value as\nthe storage node. T2 is the second switch, and it is\nclosed when EN is low. It connects Q back to the storage\nnode, so the two inverters hold each other's state: a loop\nof two inverters can rest in either of two states and\nstays there. So with EN high, T1 is closed and T2 is open:\nD drives the loop. When EN falls, T1 opens and T2 closes\nat the same moment: the loop is cut off from D and keeps\nthe value it had.\nExample: D rises at 0.588 ms while EN is still high. T1\npasses the 5 V into the storage node, I1 outputs 0 V and\nI2 outputs Q = 4.6 V (the LED and its 330 ohm resistor\nload the output a little). EN falls at 0.7 ms. T2 feeds Q\nback to the storage node, which now sits at 4.6 V, so Q\nstays high when D falls at 0.88 ms and again at 1.47 ms.","explain":true},
+    {"kind":"text","at":[68,28.08],"text":"WATCH: Q is high from 0.59 to 2.06 ms. D toggles at 0.88,\n1.18, 1.47 and 1.76 ms and Q ignores all of it. EN rises\nagain at 2.0 ms, so Q follows D from then, and D (high\nsince 1.76 ms) falls at 2.06 ms, so Q falls then.\n\nTRY: set VE duty to 0.9. EN is now high 90 % of the time\nand Q mostly copies D: its pulses are D's 294 us pulses.","explain":true},
+    {"kind":"text","at":[18,25],"text":"GE makes the\nopposite of EN for\nthe PMOS gates.","explain":true},
+    {"kind":"text","at":[19,15.5],"text":"T1N and T1P: the input\nswitch. Closed while\nEN is high.","explain":true},
+    {"kind":"text","at":[46,35],"text":"T2N and T2P: the feedback\nswitch. Closed while EN is\nlow, so Q holds the storage\nnode.","explain":true},
+    {"kind":"text","at":[37,14.5],"text":"I1 and I2 are two\ninverters in a row: Q\nequals the storage node.","explain":true}
   ]
 }

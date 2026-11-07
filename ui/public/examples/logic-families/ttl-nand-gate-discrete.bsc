@@ -56,6 +56,12 @@
     {"label":"Y","kind":"v","at":[51,26]}
   ],
   "graphics": [
-    {"kind":"text","at":[8,40],"text":"R1 (4 kohm) with DA, DB, DC: input AND. Q2 (R2 1.6 kohm, R3 1\nkohm) is the phase splitter that\ndrives the totem pole: Q3 + DO pull OUT up (R4 130 ohm), Q4\npulls it down. A = B = high:\nOUT is low (0.02 V); otherwise about 3.6 V with the LED load.","explain":true}
+    {"kind":"text","at":[8,-8],"text":"WHAT IT DOES: a NAND gate built the way a 7400 chip is, from\ndiscrete parts. OUT is low (0.02 V) only when A and B are both\nhigh, and about 3.6 V otherwise.","explain":true},
+    {"kind":"text","at":[31.71,-8],"text":"HOW IT WORKS: R1 (4 kohm), DA and DB form the input stage. If\neither input is low, its diode conducts and holds the node under R1\nat 0.66 V, a diode drop above the low input; DC then keeps that\nfrom reaching Q2's base. With both inputs high the diodes are off\nand R1's current goes through DC into Q2's base (1.4 V at the base,\n0.74 V at the collector). Q2 is the phase splitter: it gives the\ntwo output transistors opposite drives. Q3 with DO pulls OUT up and\nQ4 pulls it down; this pair is called a totem pole, because only\none of them works at a time. When Q2 conducts, its emitter current\nalso feeds Q4's base (R3 drains any excess), so Q4 turns on and\npulls OUT low, while Q2's collector, only 0.74 V, is too low to\nturn on Q3 and DO. When Q2 is off its collector rises to 5 V\nthrough R2, Q3 turns on and lifts OUT, and Q4 gets no current.\nExample: A=0 and B=1 at 0.75 ms: DA takes the current from R1, Q2's\nbase is at 0.39 V so it is off, Q2's collector is at 4.98 V, Q3's\nemitter is at 4.31 V and OUT is 3.64 V after DO's drop.","explain":true},
+    {"kind":"text","at":[55.42,-8],"text":"WATCH: OUT is 0.018 V at 0.25 ms (both inputs high) and 3.64 V at\n0.75, 1.25 and 1.75 ms. In the high state Q3's emitter is at 4.31 V\nand OUT is one diode drop (DO) lower, at 3.64 V, which is why OUT\nnever gets all the way to 5 V.\n\nTRY: set VB's vhi to 1.0 V, a weak high, with A high at 5 V (0.25\nms). OUT is 2.89 V, only half switched. At 1.3 V it is 0.13 V, a\nfull low: the gate treats about 1.2 V and above as high.","explain":true},
+    {"kind":"text","at":[19.5,30.2],"text":"DA and DB pull the node\ndown when an input is low.","explain":true},
+    {"kind":"text","at":[27,8.5],"text":"R1 feeds the input\nstage.","explain":true},
+    {"kind":"text","at":[43,26],"text":"Q2: the phase\nsplitter. R3 gives Q4\nits base current.","explain":true},
+    {"kind":"text","at":[53,26],"text":"Q3 with DO pulls OUT up;\nQ4 pulls it down.","explain":true}
   ]
 }

@@ -41,7 +41,10 @@
     {"label":"HV","kind":"v","at":[39,24]}
   ],
   "graphics": [
-    {"kind":"text","at":[16,18],"text":"VA swings 0 to 3.3 V through RD\n(100 ohm) onto the LV (3.3 V) side.\nR1 pulls LV up to 3.3 V, R2 pulls\nHV up to 5 V; RH (100 kohm) loads HV.","explain":true},
-    {"kind":"text","at":[34,16],"text":"Q1 (gate at 3.3 V): LV low turns\nit on and pulls HV low; LV high turns\nit off and R2 lifts HV (about 4.5 V\nwith RH, 0.1 V when low).","explain":true}
+    {"kind":"text","at":[14,-5],"text":"WHAT IT DOES: connects a 3.3 V logic signal to a 5 V one with a single\nsmall MOSFET and two pull-up resistors. In this run the 3.3 V side is\ndriven and the 5 V side follows, with the same shape but bigger.\n\nHOW IT WORKS: Q1's gate is tied to 3.3 V (V33). Its source is the 3.3\nV line LV and its drain is the 5 V line HV. R1 pulls LV up to 3.3 V\nand R2 pulls HV up to 5 V. When DRV is high, LV sits at 3.3 V, so Q1's\ngate and source are at the same voltage and it is off: R2 holds HV\nhigh. When DRV goes low it pulls LV down to about 0.08 V. The gate is\nnow 3.2 V above the source, well over the 1.3 V it needs, so Q1 turns\non and connects HV to LV, pulling HV down too. The same part works the\nother way round: if the 5 V side pulls HV low, Q1's body diode lets LV\nfollow, LV falls, and then the channel turns on and pulls LV the rest\nof the way.\nExample: at 0.75 ms DRV is 0 V, LV is 0.081 V and HV is 0.086 V. At\n0.25 ms DRV is 3.3 V, LV is 3.3 V and HV is 4.545 V.","explain":true},
+    {"kind":"text","at":[38.7,-5],"text":"WATCH: LV swings between 0.08 V and 3.3 V and HV between 0.09 V and\n4.55 V, in step. HV tops out below 5 V because RH (100 kohm) to ground\nmakes a divider with R2 (10 kohm): 5 V x 100/110.\n\nTRY: set VA vhi and V33 to 1.8 V, to shift from 1.8 V instead. HV\nstill swings between 0.09 V and 4.55 V. With R2 at 1 kohm HV reaches\n4.95 V high but the low is 0.53 V, because Q1's on-resistance now\nworks against a pull-up ten times stiffer.","explain":true},
+    {"kind":"text","at":[16,16],"text":"VA drives the 3.3 V side\nthrough RD (100 ohm). V33\nand V5 are the two\nsupplies.","explain":true},
+    {"kind":"text","at":[34,13],"text":"R1 pulls LV up to\n3.3 V.","explain":true},
+    {"kind":"text","at":[47,28],"text":"Q1: gate on 3.3 V. LV low\nturns it on, which pulls HV\nlow. R2 pulls HV up to 5 V.","explain":true}
   ]
 }
