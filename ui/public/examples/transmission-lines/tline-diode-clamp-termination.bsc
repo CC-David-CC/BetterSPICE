@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Schottky diode clamp termination",
   "category": "Transmission lines",
-  "description": "Instead of matching the line, two Schottky diodes at the receiver clamp the far end to the rails: the overshoot of an unterminated line is limited to one diode drop above 3.3 V (and below ground), the ringing dies in a couple of round trips, and no static current flows.",
+  "description": "Instead of matching the line, two Schottky diodes at the receiver clamp the far end to the rails: the overshoot of an unterminated line is limited to one diode drop above 3.3 V (and below ground), the ringing dies in a couple of round trips, and no static current flows once it has settled (the clamp passes about 40 mA at the first plateau and relaxes slowly: 3.40 V at 25 ns).",
   "sim": {"dt":2e-11,"speed":1.9999999999999997e-9,"vRange":5,"simulate":{"stop":6e-8,"maxStep":2e-11}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[10,29],[10,33]],"p":{"v":3.3}},

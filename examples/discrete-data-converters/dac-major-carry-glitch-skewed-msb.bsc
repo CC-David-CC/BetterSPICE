@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "DAC glitch at the major carry: a late MSB in a 4-bit R-2R DAC",
   "category": "Discrete data converters",
-  "description": "When the code goes from 7 (0111) to 8 (1000) all four bits must change at once. If the MSB arrives 3 µs late (here an RC and a Schmitt buffer in its path), the DAC briefly sees 0000 and the output spikes from 2.2 V to 0 V and back before reaching 2.5 V. Current-steering and segmented DACs, and a deglitching sample-and-hold, exist to remove this glitch.",
+  "description": "When the code goes from 7 (0111) to 8 (1000) all four bits must change at once. If the MSB arrives 4.1 µs late (here an RC and a Schmitt buffer in its path), the DAC briefly sees 0000 and the output spikes from 2.2 V to 0 V and back before reaching 2.5 V. Current-steering and segmented DACs, and a deglitching sample-and-hold, exist to remove this glitch.",
   "sim": {"dt":5e-7,"speed":0.0001,"vRange":5,"simulate":{"stop":0.0017,"maxStep":0.000001}},
   "parts": [
     {"id":"VCLK","type":"vsquare","pins":[[8,18],[8,22]],"p":{"vlo":0,"vhi":5,"freq":10000}},

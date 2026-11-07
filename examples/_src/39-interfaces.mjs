@@ -182,7 +182,7 @@ fn step(s, t, ain) {
   });
 
   def({ slug: 'manchester-encoder-xor', category: cat, name: 'Manchester encoder from a single XOR gate',
-    description: 'Manchester coding sends the data XOR the clock: every bit has a transition in its middle, so the receiver can recover the clock from the data stream itself. One XOR of the 10 kHz clock and the NRZ data does the encoding; a 0 gives a high-to-low and a 1 a low-to-high transition in mid-bit (or the opposite, depending on convention).',
+    description: 'Manchester coding sends the data XOR the clock: every bit has a transition in its middle, so the receiver can recover the clock from the data stream itself. One XOR of the 10 kHz clock and the NRZ data does the encoding; in this circuit a 0 gives a low-to-high and a 1 a high-to-low transition in mid-bit (the opposite of the other common convention).',
     sim: sim(1.2e-3, 1.2e-4, 5e-7) }, L => {
     L.vpu('VC', 3, 4, 'CLK', { v1: 0, v2: 5, delay: 0, width: 50e-6, period: 100e-6, rise: 1e-9, fall: 1e-9 });
     L.vpl('VD', 9, 4, 'DATA', bits('110100101101', 100e-6, 50e-6));

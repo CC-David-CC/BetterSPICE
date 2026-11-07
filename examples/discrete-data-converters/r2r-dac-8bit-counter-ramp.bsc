@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "8-bit R-2R ladder DAC driven by a counter, buffered output",
   "category": "Discrete data converters",
-  "description": "Sixteen resistors of only two values (100 k and 200 k) turn the eight outputs of a CD4040 counter into 256 equally spaced voltages: every ladder node sees 2R to the left and 2R to the right, so each bit contributes half the weight of the one above it. A follower buffers the high-impedance ladder. The counter runs at 100 kHz, so the output is a 256-step staircase of 5/256 = 19.5 mV steps.",
+  "description": "Sixteen resistors of only two values (100 k and 200 k) turn the eight outputs of a CD4040 counter into 256 equally spaced voltages: every ladder node sees 2R to the left and 2R to the right, so each bit contributes half the weight of the one above it. A follower buffers the high-impedance ladder. The counter runs at 100 kHz, so the output is a 256-step staircase of 5/256 = 19.5 mV steps (as simulated, the step from 127 to 128 is 15.5 mV).",
   "sim": {"dt":0.000001,"speed":0.00021333333333333336,"vRange":5,"simulate":{"stop":0.0026,"maxStep":0.000002}},
   "parts": [
     {"id":"VCLK","type":"vsquare","pins":[[8,12],[8,16]],"p":{"vlo":0,"vhi":5,"freq":100000}},

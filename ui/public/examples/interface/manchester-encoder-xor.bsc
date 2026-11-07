@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Manchester encoder from a single XOR gate",
   "category": "Interface",
-  "description": "Manchester coding sends the data XOR the clock: every bit has a transition in its middle, so the receiver can recover the clock from the data stream itself. One XOR of the 10 kHz clock and the NRZ data does the encoding; a 0 gives a high-to-low and a 1 a low-to-high transition in mid-bit (or the opposite, depending on convention).",
+  "description": "Manchester coding sends the data XOR the clock: every bit has a transition in its middle, so the receiver can recover the clock from the data stream itself. One XOR of the 10 kHz clock and the NRZ data does the encoding; in this circuit a 0 gives a low-to-high and a 1 a high-to-low transition in mid-bit (the opposite of the other common convention).",
   "sim": {"dt":5e-7,"speed":0.00012,"vRange":5,"simulate":{"stop":0.0012,"maxStep":0.0000012499999999999999}},
   "parts": [
     {"id":"VC","type":"vpulse","pins":[[13,14],[13,18]],"p":{"v1":0,"v2":5,"delay":0,"width":0.00005,"period":0.0001,"rise":1e-9,"fall":1e-9}},

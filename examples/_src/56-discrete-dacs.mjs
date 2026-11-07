@@ -38,7 +38,7 @@ const SIM8 = { dt: 1e-6, speed: 2.56e-3 / 12, vRange: 5, simulate: { stop: 2.6e-
 
 export default function (def) {
   def({ slug: 'r2r-dac-8bit-counter-ramp', category: cat, name: '8-bit R-2R ladder DAC driven by a counter, buffered output',
-    description: 'Sixteen resistors of only two values (100 k and 200 k) turn the eight outputs of a CD4040 counter into 256 equally spaced voltages: every ladder node sees 2R to the left and 2R to the right, so each bit contributes half the weight of the one above it. A follower buffers the high-impedance ladder. The counter runs at 100 kHz, so the output is a 256-step staircase of 5/256 = 19.5 mV steps.',
+    description: 'Sixteen resistors of only two values (100 k and 200 k) turn the eight outputs of a CD4040 counter into 256 equally spaced voltages: every ladder node sees 2R to the left and 2R to the right, so each bit contributes half the weight of the one above it. A follower buffers the high-impedance ladder. The counter runs at 100 kHz, so the output is a 256-step staircase of 5/256 = 19.5 mV steps (as simulated, the step from 127 to 128 is 15.5 mV).',
     sim: SIM8 }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC', 'CLK', 'B0', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7'] });
     SQ(S, 'VCLK', 'CLK', 1e5, 0, 0); SUP(S, 0, 1.4);
@@ -126,7 +126,7 @@ export default function (def) {
   });
 
   def({ slug: 'dac-major-carry-glitch-skewed-msb', category: cat, name: 'DAC glitch at the major carry: a late MSB in a 4-bit R-2R DAC',
-    description: 'When the code goes from 7 (0111) to 8 (1000) all four bits must change at once. If the MSB arrives 3 µs late (here an RC and a Schmitt buffer in its path), the DAC briefly sees 0000 and the output spikes from 2.2 V to 0 V and back before reaching 2.5 V. Current-steering and segmented DACs, and a deglitching sample-and-hold, exist to remove this glitch.',
+    description: 'When the code goes from 7 (0111) to 8 (1000) all four bits must change at once. If the MSB arrives 4.1 µs late (here an RC and a Schmitt buffer in its path), the DAC briefly sees 0000 and the output spikes from 2.2 V to 0 V and back before reaching 2.5 V. Current-steering and segmented DACs, and a deglitching sample-and-hold, exist to remove this glitch.',
     sim: { dt: 5e-7, speed: 1e-4, vRange: 5, simulate: { stop: 1.7e-3, maxStep: 1e-6 } } }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC', 'CLK', 'B0', 'B1', 'B2', 'B3'] });
     SQ(S, 'VCLK', 'CLK', 1e4, 0, 0); SUP(S, 0, 1.4);

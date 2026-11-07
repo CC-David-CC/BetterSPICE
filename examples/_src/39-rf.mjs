@@ -116,7 +116,7 @@ export default function (def) {
   });
 
   def({ slug: 'crystal-resonance-sweep', category: cat, name: 'Quartz crystal: series and parallel resonance',
-    description: 'A 10 MHz crystal (Butterworth-Van Dyke model: motional branch plus shunt capacitance) in series with 50 Ω and a 50 Ω load. The frequency response shows a very narrow pass at the series resonance and a notch just above it at the parallel resonance; the Q is tens of thousands.',
+    description: 'A 10 MHz crystal (Butterworth-Van Dyke model: motional branch plus shunt capacitance) in series with 50 Ω and a 50 Ω load. The frequency response shows a very narrow pass at the series resonance and a notch just above it at the parallel resonance; the Q is tens of thousands. The series resonance is at 9.9985 MHz and the notch at 10.010 MHz; the 20 µs transient barely rings (the crystal needs about 0.5 ms), so the AC sweep is the real content.',
     ac: ['V1', 9.95e6, 10.1e6], sim: SIM(1e-8, 2e-5, 1.2, 1e-6) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vsin', 'SRC', 0, { amp: 1, freq: 10e6 }, 0, 0.8);

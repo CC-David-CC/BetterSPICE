@@ -123,7 +123,7 @@ export default function (def) {
   });
 
   def({ slug: 'tline-diode-clamp-termination', category: cat, name: 'Schottky diode clamp termination',
-    description: 'Instead of matching the line, two Schottky diodes at the receiver clamp the far end to the rails: the overshoot of an unterminated line is limited to one diode drop above 3.3 V (and below ground), the ringing dies in a couple of round trips, and no static current flows.',
+    description: 'Instead of matching the line, two Schottky diodes at the receiver clamp the far end to the rails: the overshoot of an unterminated line is limited to one diode drop above 3.3 V (and below ground), the ringing dies in a couple of round trips, and no static current flows once it has settled (the clamp passes about 40 mA at the first plateau and relaxes slowly: 3.40 V at 25 ns).',
     sim: FAST(6e-8, 5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 3.3, 0, 2.2);

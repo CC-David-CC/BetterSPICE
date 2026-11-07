@@ -324,7 +324,7 @@ export default function (def) {
   cat = 'Electromechanical';
 
   def({ slug: 'ssr-zero-cross-lamp', category: cat, name: 'Zero-cross solid-state relay switching a mains lamp',
-    description: 'A 5 V logic signal drives the SSR’s input LED through R1 at 9 ms, near the peak of the 230 V mains, but the zero-cross SSR waits for the next zero crossing (10 ms) before its triac turns on, so the 60 W lamp starts without a current spike from the switch. The cold filament still draws an inrush of several times its running current for the first cycles. At 50 ms the input goes low and the triac turns off at the next current zero.',
+    description: 'A 5 V logic signal drives the SSR’s input LED through R1 at 9 ms, on the falling side of the 230 V half cycle (+100 V; the peak was at 5 ms), but the zero-cross SSR waits for the next zero crossing (10 ms) before its triac turns on, so the 60 W lamp starts without a current spike from the switch. The cold filament still draws an inrush of several times its running current for the first cycles. At 50 ms the input goes low and the triac turns off at the next current zero.',
     sim: { dt: 1e-5, speed: 0.05, vRange: 330, simulate: { stop: 0.08, maxStep: 2e-5 } } }, c => {
     c.add('VCTRL', 'vpulse', [[2, 7], [2, 11]], { v1: 0, v2: 5, delay: 9e-3, rise: 1e-6, fall: 1e-6, width: 0.041, period: 1 });
     horz(c, 'R1', 'res', 7, 2, 7, { r: 330 });

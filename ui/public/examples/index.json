@@ -2532,7 +2532,7 @@
     "family": "rf",
     "slug": "tline-diode-clamp-termination",
     "name": "Schottky diode clamp termination",
-    "description": "Instead of matching the line, two Schottky diodes at the receiver clamp the far end to the rails: the overshoot of an unterminated line is limited to one diode drop above 3.3 V (and below ground), the ringing dies in a couple of round trips, and no static current flows.",
+    "description": "Instead of matching the line, two Schottky diodes at the receiver clamp the far end to the rails: the overshoot of an unterminated line is limited to one diode drop above 3.3 V (and below ground), the ringing dies in a couple of round trips, and no static current flows once it has settled (the clamp passes about 40 mA at the first plateau and relaxes slowly: 3.40 V at 25 ns).",
     "file": "transmission-lines/tline-diode-clamp-termination.bsc"
   },
   {
@@ -2700,7 +2700,7 @@
     "family": "electromech",
     "slug": "ssr-zero-cross-lamp",
     "name": "Zero-cross solid-state relay switching a mains lamp",
-    "description": "A 5 V logic signal drives the SSR’s input LED through R1 at 9 ms, near the peak of the 230 V mains, but the zero-cross SSR waits for the next zero crossing (10 ms) before its triac turns on, so the 60 W lamp starts without a current spike from the switch. The cold filament still draws an inrush of several times its running current for the first cycles. At 50 ms the input goes low and the triac turns off at the next current zero.",
+    "description": "A 5 V logic signal drives the SSR’s input LED through R1 at 9 ms, on the falling side of the 230 V half cycle (+100 V; the peak was at 5 ms), but the zero-cross SSR waits for the next zero crossing (10 ms) before its triac turns on, so the 60 W lamp starts without a current spike from the switch. The cold filament still draws an inrush of several times its running current for the first cycles. At 50 ms the input goes low and the triac turns off at the next current zero.",
     "file": "electromechanical/ssr-zero-cross-lamp.bsc"
   },
   {
@@ -3124,7 +3124,7 @@
     "family": "interface",
     "slug": "manchester-encoder-xor",
     "name": "Manchester encoder from a single XOR gate",
-    "description": "Manchester coding sends the data XOR the clock: every bit has a transition in its middle, so the receiver can recover the clock from the data stream itself. One XOR of the 10 kHz clock and the NRZ data does the encoding; a 0 gives a high-to-low and a 1 a low-to-high transition in mid-bit (or the opposite, depending on convention).",
+    "description": "Manchester coding sends the data XOR the clock: every bit has a transition in its middle, so the receiver can recover the clock from the data stream itself. One XOR of the 10 kHz clock and the NRZ data does the encoding; in this circuit a 0 gives a low-to-high and a 1 a high-to-low transition in mid-bit (the opposite of the other common convention).",
     "file": "interface/manchester-encoder-xor.bsc"
   },
   {
@@ -3412,7 +3412,7 @@
     "family": "rf",
     "slug": "crystal-resonance-sweep",
     "name": "Quartz crystal: series and parallel resonance",
-    "description": "A 10 MHz crystal (Butterworth-Van Dyke model: motional branch plus shunt capacitance) in series with 50 Ω and a 50 Ω load. The frequency response shows a very narrow pass at the series resonance and a notch just above it at the parallel resonance; the Q is tens of thousands.",
+    "description": "A 10 MHz crystal (Butterworth-Van Dyke model: motional branch plus shunt capacitance) in series with 50 Ω and a 50 Ω load. The frequency response shows a very narrow pass at the series resonance and a notch just above it at the parallel resonance; the Q is tens of thousands. The series resonance is at 9.9985 MHz and the notch at 10.010 MHz; the 20 µs transient barely rings (the crystal needs about 0.5 ms), so the AC sweep is the real content.",
     "file": "rf/crystal-resonance-sweep.bsc"
   },
   {
@@ -4932,7 +4932,7 @@
     "family": "mixed",
     "slug": "r2r-dac-8bit-counter-ramp",
     "name": "8-bit R-2R ladder DAC driven by a counter, buffered output",
-    "description": "Sixteen resistors of only two values (100 k and 200 k) turn the eight outputs of a CD4040 counter into 256 equally spaced voltages: every ladder node sees 2R to the left and 2R to the right, so each bit contributes half the weight of the one above it. A follower buffers the high-impedance ladder. The counter runs at 100 kHz, so the output is a 256-step staircase of 5/256 = 19.5 mV steps.",
+    "description": "Sixteen resistors of only two values (100 k and 200 k) turn the eight outputs of a CD4040 counter into 256 equally spaced voltages: every ladder node sees 2R to the left and 2R to the right, so each bit contributes half the weight of the one above it. A follower buffers the high-impedance ladder. The counter runs at 100 kHz, so the output is a 256-step staircase of 5/256 = 19.5 mV steps (as simulated, the step from 127 to 128 is 15.5 mV).",
     "file": "discrete-data-converters/r2r-dac-8bit-counter-ramp.bsc"
   },
   {
@@ -4980,7 +4980,7 @@
     "family": "mixed",
     "slug": "dac-major-carry-glitch-skewed-msb",
     "name": "DAC glitch at the major carry: a late MSB in a 4-bit R-2R DAC",
-    "description": "When the code goes from 7 (0111) to 8 (1000) all four bits must change at once. If the MSB arrives 3 µs late (here an RC and a Schmitt buffer in its path), the DAC briefly sees 0000 and the output spikes from 2.2 V to 0 V and back before reaching 2.5 V. Current-steering and segmented DACs, and a deglitching sample-and-hold, exist to remove this glitch.",
+    "description": "When the code goes from 7 (0111) to 8 (1000) all four bits must change at once. If the MSB arrives 4.1 µs late (here an RC and a Schmitt buffer in its path), the DAC briefly sees 0000 and the output spikes from 2.2 V to 0 V and back before reaching 2.5 V. Current-steering and segmented DACs, and a deglitching sample-and-hold, exist to remove this glitch.",
     "file": "discrete-data-converters/dac-major-carry-glitch-skewed-msb.bsc"
   },
   {
