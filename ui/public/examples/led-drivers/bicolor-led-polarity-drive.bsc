@@ -33,8 +33,9 @@
     {"label":"P2","kind":"v","at":[19,26]}
   ],
   "graphics": [
-    {"kind":"text","at":[21,22.5],"text":"D1 (red) and D2 (green) are back to back, so the polarity\nacross the pair picks the colour. P1 and P2 are always\nopposite, and R1 (330 R) sets about 7 mA either way. VC runs\nat 200 Hz: slow it to see the flash.","explain":true},
-    {"kind":"text","at":[13.5,19],"text":"G1 buffers VC,\nG2 inverts it:\nP1 and P2 are\nalways opposite.","explain":true},
-    {"kind":"text","at":[8.3,19],"text":"VC: 0 to 5 V\nsquare wave,\n200 Hz.","explain":true}
+    {"kind":"text","at":[4.91,-4.2],"text":"WHAT IT DOES: lights one two-lead LED in either of two colours, red or green, using just\ntwo gate outputs and one resistor.\n\nHOW IT WORKS: the package holds a red and a green LED wired in opposite directions between\nthe same two pins. An LED conducts in one direction only, so which one lights depends on\nwhich pin is higher. G1 passes the clock CLK straight through and G2 inverts it, so P1 and\nP2 are always opposite. While CLK is high, P1 is high and P2 low: current runs from P1\nthrough R1 and the red LED D1 into P2, and the green LED, pointing the other way, is\nblocked. While CLK is low, P2 is high and P1 low: the current reverses and runs through\nthe green LED D2 and R1 into P1. R1 limits the current in both directions, so one resistor\nserves both colours.\n\nWATCH: I red and I green are pulses that take turns and never overlap: 7.6 mA for red and\n6.8 mA for green (the green LED drops more voltage, so it gets less current from the same\nR1). At 200 Hz the colours alternate too fast to see, so the eye blends them.\n\nTRY: change R1 to 680. The peaks fall to 4.2 mA (red) and 3.8 mA (green), because the same\ndrive voltage now sits across a bigger resistor.","explain":true},
+    {"kind":"text","at":[20.45,20.56],"text":"G1 repeats CLK and G2 inverts\nit, so whenever one output is\nhigh the other is low. That is\nwhat reverses the voltage\nacross the LED.","explain":true},
+    {"kind":"text","at":[24.87,15.16],"text":"R1 is in the path for both\ncolours and limits the\ncurrent to about 7 mA\neither way.","explain":true},
+    {"kind":"text","at":[37.18,9.28],"text":"D1 (red) and D2 (green)\npoint opposite ways, so\nonly the one that matches\nthe polarity conducts.","explain":true}
   ]
 }

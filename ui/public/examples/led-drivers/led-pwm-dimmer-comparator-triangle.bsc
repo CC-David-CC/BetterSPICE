@@ -45,9 +45,10 @@
     {"label":"DRAIN","kind":"v","at":[40,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[23,6],"text":"U1 compares the 1 kHz triangle VT (0 to 5 V) with the\ncontrol VC. PWM is high while the triangle is below CTRL, so\nthe duty follows CTRL: 0.5 V to 4.5 V is about 10 % to 90 %.","explain":true},
-    {"kind":"text","at":[33,15.5],"text":"PWM swings 0 to 5 V and\ndrives the gate of Q1.","explain":true},
-    {"kind":"text","at":[34,9],"text":"Q1 switches the white LED D1.\nRL (120 R) sets the peak:\n(12 V - 3.4 V) / 120 R = 72 mA.\nAverage = duty x 72 mA.","explain":true},
-    {"kind":"text","at":[22,25],"text":"VS (5 V) powers the comparator; V12 (12 V) powers the LED\nbranch. CTRL ramps from 0.5 V to 4.5 V over 20 ms.","explain":true}
+    {"kind":"text","at":[-7.3,3.91],"text":"WHAT IT DOES: sets an LED's brightness from a control voltage by\nswitching the LED fully on and off 1,000 times a second. The control\nvoltage decides how long it stays on in each cycle.\n\nHOW IT WORKS: comparator U1 compares CTRL, the slow control voltage\n(here a ramp from 0.5 V to 4.5 V), with TRI, a 1 kHz triangle wave\nthat rises from 0 V to 5 V and falls back. Whenever CTRL is above TRI,\nPWM goes high and Q1 turns on, connecting the LED and RL from 12 V to\nground. The triangle spends the fraction CTRL / 5 V of each cycle\nbelow CTRL, so the LED is on for exactly that fraction (the duty\ncycle). RL sets the current while it is on, about 72 mA. Because the\nLED is either off or at its full current, the average current and the\nbrightness follow the control voltage in a straight line, and the LED\ncolour does not shift the way it does when the current itself is\nturned down.\n\nWATCH: PWM is a 1 kHz pulse train that gets wider as CTRL rises. I LED\npulses are 72 mA tall. Over the first 3 ms their average is 11 mA\n(duty about 16 %), and in the last 2 ms it is 62 mA (duty 88 %).\n\nTRY: change RL to 240 ohm. The pulses are 36 mA tall and the average\nat the end falls to 31 mA, while the duty is the same.","explain":true},
+    {"kind":"text","at":[21.35,10.58],"text":"VT is the 1 kHz triangle and\nVC is the control: a ramp\nstanding in for a knob or a\nsensor reading.","explain":true},
+    {"kind":"text","at":[21.96,20.66],"text":"U1 turns the\ncomparison into the\nPWM signal: high while\nCTRL is above TRI.","explain":true},
+    {"kind":"text","at":[41.4,21.06],"text":"Q1 is the switch. It either\nconnects the LED path to\nground or doesn't, so the\nLED sees only full current\nor none.","explain":true},
+    {"kind":"text","at":[38.75,9.8],"text":"RL limits the on current to\nabout 72 mA. D1 is the LED\nbeing dimmed.","explain":true}
   ]
 }

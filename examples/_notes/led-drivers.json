@@ -2,125 +2,213 @@
  "bicolor-led-polarity-drive": [
   {
    "at": [
-    21,
-    22.5
+    4.91,
+    -4.2
    ],
-   "text": "D1 (red) and D2 (green) are back to back, so the polarity\nacross the pair picks the colour. P1 and P2 are always\nopposite, and R1 (330 R) sets about 7 mA either way. VC runs\nat 200 Hz: slow it to see the flash."
+   "wrap": 90,
+   "text": "WHAT IT DOES: lights one two-lead LED in either of two colours, red or green, using just two gate outputs and one resistor.\n\nHOW IT WORKS: the package holds a red and a green LED wired in opposite directions between the same two pins. An LED conducts in one direction only, so which one lights depends on which pin is higher. G1 passes the clock CLK straight through and G2 inverts it, so P1 and P2 are always opposite. While CLK is high, P1 is high and P2 low: current runs from P1 through R1 and the red LED D1 into P2, and the green LED, pointing the other way, is blocked. While CLK is low, P2 is high and P1 low: the current reverses and runs through the green LED D2 and R1 into P1. R1 limits the current in both directions, so one resistor serves both colours.\n\nWATCH: I red and I green are pulses that take turns and never overlap: 7.6 mA for red and 6.8 mA for green (the green LED drops more voltage, so it gets less current from the same R1). At 200 Hz the colours alternate too fast to see, so the eye blends them.\n\nTRY: change R1 to 680. The peaks fall to 4.2 mA (red) and 3.8 mA (green), because the same drive voltage now sits across a bigger resistor."
   },
   {
    "at": [
-    13.5,
-    19
+    20.45,
+    20.56
    ],
-   "text": "G1 buffers VC,\nG2 inverts it:\nP1 and P2 are\nalways opposite."
+   "wrap": 30,
+   "text": "G1 repeats CLK and G2 inverts it, so whenever one output is high the other is low. That is what reverses the voltage across the LED."
   },
   {
    "at": [
-    8.3,
-    19
+    24.87,
+    15.16
    ],
-   "text": "VC: 0 to 5 V\nsquare wave,\n200 Hz."
+   "wrap": 26,
+   "text": "R1 is in the path for both colours and limits the current to about 7 mA either way."
+  },
+  {
+   "at": [
+    37.18,
+    9.28
+   ],
+   "wrap": 26,
+   "text": "D1 (red) and D2 (green) point opposite ways, so only the one that matches the polarity conducts."
   }
  ],
  "constant-current-led-two-transistors": [
   {
    "at": [
-    15,
-    14.5
+    -15.12,
+    4.81
    ],
-   "text": "Q1 (pass) carries the LED current through\nRS (33 R). Q2 watches the voltage across RS:\nat about 0.67 V it takes base drive from Q1."
+   "wrap": 80,
+   "text": "WHAT IT DOES: keeps an LED at about 20 mA while the supply changes from 6 V to 15 V, so the brightness does not follow the supply.\n\nHOW IT WORKS: the LED current flows through Q1 and then RS to ground. RB feeds Q1's base from the supply, which turns Q1 on. As the current grows, so does the voltage across RS. Q2's base is wired to the top of RS and its collector to Q1's base, so when the RS voltage reaches about 0.65 V, the point where a silicon transistor starts to conduct, Q2 turns on and drains away the current RB was giving to Q1's base. That cuts Q1 back, so the current cannot rise any further. It settles where RS has 0.65 V across it, 0.65 V / 33 ohm = about 20 mA, whatever the supply is. The extra supply voltage ends up across Q1, not the LED.\n\nWATCH: VIN ramps from 6 V to 15 V over 10 ms while I LED stays between 19.5 and 20.5 mA. C1, Q1's collector, climbs from 4.1 V to 13.1 V: that is where the extra voltage goes.\n\nTRY: change RS to 15 ohm. The same 0.65 V now needs about twice the current: I LED becomes 44 mA."
   },
   {
    "at": [
-    22,
-    23.5
+    31.4,
+    12.42
    ],
-   "text": "I = Vbe(Q2) / RS\n= 0.67 V / 33 R = 20 mA.\nSupply 6 V to 15 V:\n19.5 to 20.4 mA."
+   "wrap": 15,
+   "text": "Q1 is the pass transistor in series with the LED. RB gives it base current so it starts on."
   },
   {
    "at": [
-    9,
-    24
+    23.73,
+    24.08
    ],
-   "text": "RB (4.7 k) gives Q1\nits base drive; Q2\npulls it away (2.2 mA)."
+   "wrap": 24,
+   "text": "RS turns the LED current into a voltage: the more current, the more voltage across it."
+  },
+  {
+   "at": [
+    12.27,
+    25.14
+   ],
+   "wrap": 26,
+   "text": "Q2 watches the voltage across RS. At about 0.65 V it turns on and steals Q1's base current, which holds the LED current where it is."
+  },
+  {
+   "at": [
+    23,
+    8.2
+   ],
+   "wrap": 24,
+   "text": "The LED. The current through it is whatever RS and Q2 allow."
   }
  ],
  "led-pwm-dimmer-comparator-triangle": [
   {
    "at": [
-    23,
-    6
+    -7.3,
+    3.91
    ],
-   "text": "U1 compares the 1 kHz triangle VT (0 to 5 V) with the\ncontrol VC. PWM is high while the triangle is below CTRL, so\nthe duty follows CTRL: 0.5 V to 4.5 V is about 10 % to 90 %."
+   "wrap": 70,
+   "text": "WHAT IT DOES: sets an LED's brightness from a control voltage by switching the LED fully on and off 1,000 times a second. The control voltage decides how long it stays on in each cycle.\n\nHOW IT WORKS: comparator U1 compares CTRL, the slow control voltage (here a ramp from 0.5 V to 4.5 V), with TRI, a 1 kHz triangle wave that rises from 0 V to 5 V and falls back. Whenever CTRL is above TRI, PWM goes high and Q1 turns on, connecting the LED and RL from 12 V to ground. The triangle spends the fraction CTRL / 5 V of each cycle below CTRL, so the LED is on for exactly that fraction (the duty cycle). RL sets the current while it is on, about 72 mA. Because the LED is either off or at its full current, the average current and the brightness follow the control voltage in a straight line, and the LED colour does not shift the way it does when the current itself is turned down.\n\nWATCH: PWM is a 1 kHz pulse train that gets wider as CTRL rises. I LED pulses are 72 mA tall. Over the first 3 ms their average is 11 mA (duty about 16 %), and in the last 2 ms it is 62 mA (duty 88 %).\n\nTRY: change RL to 240 ohm. The pulses are 36 mA tall and the average at the end falls to 31 mA, while the duty is the same."
   },
   {
    "at": [
-    33,
-    15.5
+    21.35,
+    10.58
    ],
-   "text": "PWM swings 0 to 5 V and\ndrives the gate of Q1."
+   "wrap": 28,
+   "text": "VT is the 1 kHz triangle and VC is the control: a ramp standing in for a knob or a sensor reading."
   },
   {
    "at": [
-    34,
-    9
+    21.96,
+    20.66
    ],
-   "text": "Q1 switches the white LED D1.\nRL (120 R) sets the peak:\n(12 V - 3.4 V) / 120 R = 72 mA.\nAverage = duty x 72 mA."
+   "wrap": 22,
+   "text": "U1 turns the comparison into the PWM signal: high while CTRL is above TRI."
   },
   {
    "at": [
-    22,
-    25
+    41.4,
+    21.06
    ],
-   "text": "VS (5 V) powers the comparator; V12 (12 V) powers the LED\nbranch. CTRL ramps from 0.5 V to 4.5 V over 20 ms."
+   "wrap": 28,
+   "text": "Q1 is the switch. It either connects the LED path to ground or doesn't, so the LED sees only full current or none."
+  },
+  {
+   "at": [
+    38.75,
+    9.8
+   ],
+   "wrap": 28,
+   "text": "RL limits the on current to about 72 mA. D1 is the LED being dimmed."
   }
  ],
  "led-strip-series-parallel-12v": [
   {
    "at": [
-    32,
-    6
+    -5.55,
+    3.91
    ],
-   "text": "12 V strip: three identical strings in parallel,\neach with its own 47 R resistor and three white LEDs."
+   "wrap": 60,
+   "text": "WHAT IT DOES: runs nine white LEDs from 12 V as three identical strings of three, each string carrying about 45 mA.\n\nHOW IT WORKS: a white LED needs about 3.3 V across it, and its current rises very fast if that voltage rises even a little. Three in series need 9.9 V, which leaves 2.1 V of the 12 V supply for a resistor. That resistor sets the current: 2.1 V / 47 ohm = about 45 mA. Each string has its own resistor. If strings shared one resistor, the string whose LEDs happen to drop slightly less voltage would take more of the current, heat up, and drop less still. With one resistor per string, each string settles at its own current regardless of what the others do.\n\nWATCH: I string 1, 2 and 3 are the same flat line at 45.4 mA, and the supply delivers 136 mA in all. Each LED drops 3.29 V and each resistor 2.13 V.\n\nTRY: change R1 to 100 ohm. String 2 falls to 23.9 mA and the other two stay at 45.4 mA, because the strings do not affect one another."
   },
   {
    "at": [
-    32,
-    10
+    19.78,
+    0.78
    ],
-   "text": "Each string: (12 V - 3 x 3.29 V) / 47 R = 45 mA.\nAll three draw 136 mA from V12."
+   "wrap": 34,
+   "text": "One 47 ohm resistor per string sets that string's current. They also take the voltage the LEDs do not use."
+  },
+  {
+   "at": [
+    11.54,
+    13.82
+   ],
+   "wrap": 20,
+   "text": "Each string is three LEDs in series, so the same current flows through all three and their voltages add up to about 9.9 V."
   }
  ],
  "lm317-constant-current-led-source": [
   {
    "at": [
-    26,
-    25
+    -14.33,
+    13.36
    ],
-   "text": "U1 holds 1.25 V between\nOUT and ADJ, so the LEDs\nget a fixed current,\nwhatever the LEDs or\nthe supply."
+   "wrap": 90,
+   "text": "WHAT IT DOES: drives three red LEDs at a steady 20 mA from a 9 V supply, whichever LEDs are used and whatever the supply is (above the minimum).\n\nHOW IT WORKS: U1 is an adjustable regulator whose one job is to keep its OUT pin exactly 1.25 V above its ADJ pin. RS is connected between those two pins, so it always has 1.25 V across it, and by Ohm's law the current through it is 1.25 V / 62 ohm = 20 mA. The ADJ pin takes almost no current (about 51 uA), so that 20 mA carries on from ADJ through the three LEDs to ground. In effect the regulator holds a voltage across RS, and RS turns that into a current. The LEDs get whatever voltage they need at that current, and the regulator itself absorbs the rest of the supply.\n\nWATCH: I LED is a flat 20.2 mA. OUT is 6.91 V and ADJ 5.66 V, exactly 1.25 V apart. The three LEDs drop 1.9 V each: 5.66 V, 3.77 V, 1.89 V, then ground.\n\nTRY: change RS to 31 ohm. The current doubles to 40 mA, the same 1.25 V across half the resistance. Changing the supply to 12 V leaves it at 20.2 mA."
   },
   {
    "at": [
-    12,
-    24
+    13,
+    16.56
    ],
-   "text": "RS (62 R) between OUT and ADJ:\nI = 1.25 V / 62 R = 20.2 mA\nflows on through the LEDs."
+   "wrap": 18,
+   "text": "U1 holds OUT at 1.25 V above ADJ. It does not care what voltage is on the LEDs."
   },
   {
    "at": [
-    12,
-    32
+    32.8,
+    16.92
    ],
-   "text": "Three red LEDs drop 1.9 V\neach (5.7 V in all):\n9 V - 5.7 V - 1.25 V leaves\n2.1 V across U1."
+   "wrap": 21,
+   "text": "RS is the current-setting resistor: 1.25 V across it gives 20 mA, and that same current goes on to the LEDs."
+  },
+  {
+   "at": [
+    23.4,
+    29.2
+   ],
+   "wrap": 26,
+   "text": "Three red LEDs in series. They take about 1.9 V each at 20 mA."
   }
  ],
  "rgb-led-colour-cycle-ctrl": [
   {
    "at": [
-    26,
-    22.5
+    17.3,
+    -1.32
    ],
-   "text": "U1 makes three 20 kHz PWM channels (PR, PG, PB) whose duty\nfollows sine waves 120 degrees apart, so the colour of D1\ngoes round once every 50 ms. R0..R2 (330 R) set the\ncurrents: peaks of 8 mA red, 5 mA green and blue."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes one LED glide through every colour: red, yellow, green, cyan, blue and magenta, once every 50 ms (a real fade would take seconds).\n\nHOW IT WORKS: an RGB LED holds a red, a green and a blue LED in one package, with their cathodes joined. The controller U1 runs a small program that gives each colour its own PWM channel: a 20 kHz square wave whose duty (the fraction of each cycle it is high) follows a sine wave between 0 and 1. The three sine waves are 120 degrees apart, so the channels take turns reaching full brightness. While a channel is high, current flows through its 330 ohm resistor and its LED; 20 kHz flashes are too fast to see, so the eye sees brightness in proportion to the duty. The colours mix in the eye, and since the three levels keep changing in step, the mix walks around the colour wheel.\n\nWATCH: PR, PG and PB are pulse trains whose pulses swell and shrink. At 12.5 ms red is on almost all the time while green and blue are on a quarter of the time. Blue peaks at 29 ms and green at 46 ms. The LED current peaks at 8 mA for red and 5.2 mA for green and blue, because the green and blue LEDs drop more voltage across the same 330 ohm.\n\nTRY: change R1 (green) to 1k. Its peak current falls from 5.2 mA to 1.9 mA, so yellow and cyan, which need green, look much redder and bluer."
+  },
+  {
+   "at": [
+    23.18,
+    23.06
+   ],
+   "wrap": 30,
+   "text": "U1 makes the three PWM channels PR, PG and PB. Each one's pulse width follows a sine wave, 120 degrees apart."
+  },
+  {
+   "at": [
+    38.3,
+    21.16
+   ],
+   "wrap": 30,
+   "text": "Each resistor sets the current of one colour. Red gets more current than green or blue for the same resistor because its LED drops less voltage."
+  },
+  {
+   "at": [
+    46.3,
+    12.74
+   ],
+   "wrap": 14,
+   "text": "The RGB LED. The three colours share one cathode, which goes to ground."
   }
  ]
 }
