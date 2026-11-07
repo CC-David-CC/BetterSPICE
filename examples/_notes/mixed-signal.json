@@ -2,146 +2,237 @@
  "deadtime-half-bridge": [
   {
    "at": [
-    -2,
-    13.25
+    -10.5,
+    2.0
    ],
-   "text": "VPWM (100 kHz) goes into the dead-time block\nU1, which splits it into complementary HIN and\nLIN with 200 ns gaps."
+   "wrap": 66,
+   "text": "WHAT IT DOES: steps 24 V down to about 11.5 V: two MOSFETs take turns pulling SW up to 24 V and down to 0 V, and L1 and C1 average SW. It also shows why the two switches need a short gap between them.\n\nHOW IT WORKS: U1 splits the 100 kHz PWM into HIN (high while PWM is high) and LIN (high while it is low), each waiting 200 ns after the other falls. E1 and E2 stand in for gate drivers (5 V logic up to 12 V of gate drive; E1 is measured from SW because M1's source moves with SW). HIN on: M1 connects SW to 24 V and current builds in L1. LIN on: M2 connects SW to ground and L1's current carries on through it. Both on together would short the 24 V supply to ground. In each 200 ns gap both are off, so L1's current flows up through M2's built-in body diode, which holds SW at -0.74 V.\n\nWATCH: SW is 24 V, then 0 V, with 200 ns dips to -0.74 V at the edges (zoom in). HIN is high 4.8 us of each 10 us, so VOUT averages 24 x 0.48 = 11.50 V. L1 carries 1.3 A to 2.6 A.\n\nTRY: set U1's td to 0. The gaps vanish and the supply current spikes to 131 A at each edge, against 3.7 A normally. Or set td to 1u: the gaps eat 10 % of each cycle and VOUT falls to 9.5 V."
   },
   {
    "at": [
-    -1.25,
-    16.75
+    9.6,
+    11.2
    ],
-   "text": "E1 (floating on SW) and E2 stand in for the\ngate drivers, with RG1 and RG2 (4.7 Ω)."
+   "wrap": 20,
+   "text": "E1 and E2 stand in for the gate drivers. They turn the 5 V logic into 12 V of gate drive. E1 floats on SW."
   },
   {
    "at": [
-    20.5,
-    3
+    13,
+    24.8
    ],
-   "text": "M1 and M2 are the half-bridge. In each gap\nboth are off and L1 current flows through M2's\nbody diode, so SW dips to about -0.8 V."
+   "wrap": 24,
+   "text": "U1 splits the PWM into HIN and LIN, with 200 ns between one falling and the other rising."
   },
   {
    "at": [
-    21.75,
-    6.75
+    21.8,
+    3.4
    ],
-   "text": "L1 (47 µH) and C1 (47 µF) filter SW into a\nsynchronous buck: 24 V in, about 11.5 V into\nRL (6 Ω)."
+   "wrap": 38,
+   "text": "M1 and M2 are the half-bridge: M1 pulls SW up to 24 V, M2 pulls it to ground."
+  },
+  {
+   "at": [
+    22.2,
+    6.6
+   ],
+   "wrap": 44,
+   "text": "L1 and C1 average SW into a steady 11.5 V for the 6 ohm load RL."
   }
  ],
  "digital-pid-motor-speed": [
   {
    "at": [
-    2.5,
-    4.5
+    1,
+    -12.1
    ],
-   "text": "V1 (12 V) feeds the motor model: RA, LA and\nthe back-EMF E1, switched by M1 with DF as\nfreewheel diode. RS senses the current; RSN\nand CSN snub the switch."
+   "wrap": 90,
+   "text": "WHAT IT DOES: holds a motor at a chosen speed by feedback. The PID block measures the speed (TACH) and adjusts the PWM duty until it matches SETPOINT, which steps from 400 to 800 rad/s at 0.5 s and back at 1 s.\n\nHOW IT WORKS: the motor is modelled with ordinary parts. M1 switches the winding (RA, LA) from 12 V under PWM control, E1 is its back-EMF (a voltage proportional to speed that opposes the supply), and E2, RM and CM turn motor current into speed with a 0.1 s inertia. SPEED is in volts (rad/s / 100) and RT and RB scale it to TACH. Every millisecond U1 computes error = SETPOINT - TACH and outputs kp x error + ki x (total of past errors), which sets the duty of U2: DUTY / 5 V is the share of time M1 is on. More duty gives more current, torque and speed.\n\nWATCH: SPEED climbs to 4.0 V (400 rad/s), 90 % there by 0.16 s. At 0.5 s DUTY jumps from 1.03 V to 2.04 V, eases to 1.87 V and settles near 2.06 V. TACH reaches 1.8 V by 0.59 s with no overshoot.\n\nTRY: set U1's ki to 0. TACH settles at 0.43 V instead of 1.0 V (170 rad/s, not 400). With ki = 60 it is faster (90 % in 48 ms) but overshoots 3 %."
   },
   {
    "at": [
-    20.5,
-    1.25
+    3.6,
+    3.4
    ],
-   "text": "E2, RM and CM (10 kΩ, 10 µF) give the 0.1 s\nmechanical time constant: SPEED volts = rad/s\n/ 100. RT and RB scale it to TACH."
+   "wrap": 40,
+   "text": "V1 feeds the motor: winding RA and LA, back-EMF E1, M1 as the switch, DF as freewheel diode and RS to sense current. RSN and CSN just calm the switching spikes."
   },
   {
    "at": [
-    22,
-    25.25
+    22.4,
+    1.8
    ],
-   "text": "U1 (PID, 1 kHz) compares TACH with SETPOINT\nand sets the PWM duty through U2. SETPOINT\nsteps 400 to 800 rad/s at 0.5 s and back at 1\ns."
+   "wrap": 60,
+   "text": "E2, RM and CM turn motor current into speed with the inertia of a real rotor (0.1 s). RT and RB scale SPEED down to TACH."
+  },
+  {
+   "at": [
+    30.4,
+    22.6
+   ],
+   "wrap": 26,
+   "text": "U1 is the PID: it compares TACH with SETPOINT every millisecond. U2 turns its output (0 to 5 V) into a PWM duty of 0 to 100 %."
   }
  ],
  "fsm-traffic-light": [
   {
    "at": [
-    3.25,
-    3
+    4,
+    -9.4
    ],
-   "text": "VBTN is the pedestrian button (in0). U1 is the\nstate machine: red 30 ms, then green, then\nyellow 10 ms."
+   "wrap": 90,
+   "text": "WHAT IT DOES: runs a traffic light: red for 30 ms, then green, then yellow for 10 ms, then red again. A pedestrian button can end the green early.\n\nHOW IT WORKS: U1 is a finite state machine: a block that is always in exactly one state (red, yellow or green) and moves to another when a rule becomes true. Each state switches on one output, and each output lights an LED through 330 ohm. The rules are: red goes to green after 30 ms. Green goes to yellow after 20 ms if the button input is high, or after 80 ms whatever the button does. Yellow goes to red after 10 ms. The 20 ms is a minimum green: the button is only looked at once the light has been green that long, and it has to be held down at that moment. Whichever of the two green rules comes true first ends the green.\n\nWATCH: red until 30 ms, then green. The button is pressed at 100 ms, so green ends at 100 ms, yellow lasts to 110 ms, red to 140 ms. The next green gets no press and runs its full 80 ms, to 220 ms, then yellow to 230 ms and red to 260 ms.\n\nTRY: hold the button from 40 ms to 65 ms (edit VBTN's points). Green ends at 50 ms, as soon as the 20 ms minimum is over. A short tap from 40 ms to 45 ms is missed: green runs on to 110 ms."
   },
   {
    "at": [
-    -4,
-    7
+    -1.3,
+    13.8
    ],
-   "text": "Green lasts 80 ms unless the button is pressed\nafter the 20 ms minimum. The press at 100 ms\ncuts that green short; the next one runs its\nfull 80 ms."
+   "wrap": 22,
+   "text": "VBTN is the pedestrian button: 5 V while pressed."
   },
   {
    "at": [
-    15.75,
-    6.25
+    9.0,
+    23.4
    ],
-   "text": "D1, D2, D3 show red, yellow and green through\n330 Ω."
+   "wrap": 40,
+   "text": "U1 holds the states and the rules for moving between them. You can edit them in the inspector."
+  },
+  {
+   "at": [
+    31.5,
+    12.0
+   ],
+   "wrap": 24,
+   "text": "D1 (red), D2 (yellow) and D3 (green) show the state."
   }
  ],
  "pll-lock": [
   {
    "at": [
-    -2,
-    6.75
+    1,
+    -9.2
    ],
-   "text": "VREF (10 kHz) and the VCO output divided by 10\n(FB) go into the phase-frequency detector U1,\nwhich pulses UP or DN."
+   "wrap": 90,
+   "text": "WHAT IT DOES: a PLL (phase-locked loop) that multiplies a 10 kHz reference by 10. FOUT is locked to REF at exactly 100 kHz, edge for edge.\n\nHOW IT WORKS: U3 is a VCO (voltage-controlled oscillator): 80 kHz plus 20 kHz per volt of VCTRL. U4 divides FOUT by 10 to give FB. U1, a phase-frequency detector, compares REF and FB: if FB's rising edge comes after REF's (the VCO is too slow) it raises UP from REF's edge until FB's, and if it comes before, it raises DN. The pulse width is the timing error. Op-amp U2 with its R and C parts is a loop filter that integrates UP minus DN, so VCTRL keeps rising while the VCO is slow and keeps falling while it is fast. It can only stop when the pulses cancel, which means FB sits exactly on REF. That needs a 100 kHz VCO, so VCTRL = (100-80)/20 = 1.0 V.\n\nWATCH: VCTRL starts at 0 V, shoots to 3.5 V and rings. FOUT is within 1 % of 100 kHz after about 1 ms, but VCTRL only settles at 1.00 V after about 14 ms. The run ends at 6 ms, so set the stop time to 20 ms to see it flat. UP pulses are 31 us wide at the start and about 0.2 us once locked.\n\nTRY: set U4's n to 12. After 18 ms FOUT is 120 kHz and VCTRL is 2.0 V."
   },
   {
    "at": [
-    7.75,
-    3.75
+    8.8,
+    15.8
    ],
-   "text": "U2 with R1A/R2A/CA and R1B/R2B/CB is a PI loop\nfilter: it integrates UP - DN into VCTRL."
+   "wrap": 32,
+   "text": "VREF is the 10 kHz reference. U1 compares its rising edges with FB."
   },
   {
    "at": [
-    26,
-    25
+    36,
+    25.5
    ],
-   "text": "U3 is the VCO: 80 kHz + 20 kHz per volt. VCTRL\nsettles at 1 V, so FOUT is exactly 100 kHz. U4\ndivides it by 10."
+   "wrap": 36,
+   "text": "U3 is the VCO. U4 divides its output by 10 and feeds that back as FB."
+  },
+  {
+   "at": [
+    27.2,
+    14.8
+   ],
+   "wrap": 26,
+   "text": "U2 and its resistors and capacitors integrate UP minus DN into VCTRL."
   }
  ],
  "sar-adc-dac-round-trip": [
   {
    "at": [
-    -1.25,
-    8.75
+    2,
+    -11.0
    ],
-   "text": "VIN (50 Hz sine) is sampled by U1 (8-bit SAR\nADC) on every rising edge of CLOCK (2 kHz).\nThe code goes out on D0..D7."
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns a 50 Hz sine into 8-bit numbers and back into a voltage, to show what an ADC (analog-to-digital converter) and a DAC (digital-to-analog converter) do to a signal.\n\nHOW IT WORKS: at each rising edge of the 2 kHz CLOCK, U1 measures VIN and puts an 8-bit code on D0 to D7 (0 to 255 for 0 to 5 V, 19.5 mV per step). A SAR (successive approximation) ADC finds it by binary search: is VIN above half scale? Keep or drop the top bit, then test each lower bit at half the step. U2 turns the code back into a voltage VDAC that holds until the next clock: a staircase of 40 steps per cycle. RF and CF (a 160 Hz low-pass) smooth it into VREC.\n\nWATCH: VIN swings 0.5 V to 4.5 V and D7 (the top bit) is high while VIN is above 2.5 V. VDAC stays within 0.31 V of VIN. VREC is a smooth sine about 1 ms late, 4.40 V at the peak (the filter takes a little off 50 Hz).\n\nTRY: set VCLK's period to 1m (width 0.5m). With half as many samples the steps double from 0.31 V to 0.63 V."
   },
   {
    "at": [
-    -0.5,
-    7
+    -6.2,
+    10.5
    ],
-   "text": "U2 (8-bit DAC) turns the code back into VDAC,\na 40-step staircase copy of VIN."
+   "wrap": 26,
+   "text": "VIN is the 50 Hz sine. VCLK sets when it is sampled."
   },
   {
    "at": [
-    26.75,
-    8
+    7.8,
+    22.9
    ],
-   "text": "RF and CF (10 kΩ, 100 nF, 160 Hz) smooth it\ninto VREC."
+   "wrap": 24,
+   "text": "U1 samples VIN at each clock edge."
+  },
+  {
+   "at": [
+    24.6,
+    22.6
+   ],
+   "wrap": 28,
+   "text": "U2 turns the number back into a voltage, VDAC."
+  },
+  {
+   "at": [
+    27.0,
+    13.4
+   ],
+   "wrap": 28,
+   "text": "RF and CF smooth the staircase into VREC."
   }
  ],
  "softstart-uvlo-sequencing": [
   {
    "at": [
-    2.5,
-    19.25
+    1,
+    -12.1
    ],
-   "text": "VIN ramps to 12 V in 10 ms and falls at 30 to\n40 ms. U1 (UVLO) enables soft-start U2 above 9\nV; U2 ramps the 5 V reference over 4 ms."
+   "wrap": 90,
+   "text": "WHAT IT DOES: powers two rails from a 12 V input safely: nothing starts until the input is high enough, the 5 V rail ramps up gently, and the 3.3 V rail starts only once the 5 V rail is up. Losing the input takes both rails down.\n\nHOW IT WORKS: a UVLO (under-voltage lockout) is a comparator with hysteresis on a supply: its output goes high above an upper threshold and low only below a lower one. U1 watches VIN (on at 9 V, off at 8 V) and raises EN1 only when the input is healthy. A soft-start block U2 then ramps its output to 5 V over 4 ms instead of jumping. U3 and Q1 copy that ramp to RAIL1 with current gain: the op-amp drives the base of Q1 until RAIL1 matches the ramp. U4 watches RAIL1 (on above 4.5 V, off below 4.0 V) and raises EN2, which starts U5's 3.3 V ramp, followed by U6 and Q2 into RAIL2.\n\nWATCH: VIN reaches 9 V at 7.5 ms and EN1 goes high. RAIL1 ramps up and passes 4.5 V at 10.7 ms. EN2 then goes high and RAIL2 reaches 3.3 V by about 13.5 ms. When VIN falls to 8.0 V at 33.3 ms, EN1 drops, RAIL1 collapses within 0.1 ms and EN2 and RAIL2 follow.\n\nTRY: set U2's tss to 8m. RAIL1 ramps twice as slowly, so EN2 comes at 13.9 ms instead of 10.7 ms and RAIL2 is up at 16.6 ms."
   },
   {
    "at": [
-    15.5,
-    19.5
+    6.0,
+    2.9
    ],
-   "text": "U3 and Q1 (follower) make RAIL1 from it,\nloaded by R1L (100 Ω)."
+   "wrap": 36,
+   "text": "U1 holds EN1 low until VIN is above 9 V, and drops it below 8 V."
   },
   {
    "at": [
-    0,
-    23
+    17.4,
+    2.9
    ],
-   "text": "U4 watches RAIL1 and releases soft-start U5\nabove 4.5 V, so the 3.3 V rail (U6, Q2, R2L)\nstarts after the 5 V rail and falls with it."
+   "wrap": 20,
+   "text": "U2 ramps its output to 5 V over 4 ms."
+  },
+  {
+   "at": [
+    39.8,
+    10.2
+   ],
+   "wrap": 24,
+   "text": "U3 and Q1 turn the ramp into RAIL1, which can supply real current to R1L."
+  },
+  {
+   "at": [
+    10.2,
+    17.6
+   ],
+   "wrap": 30,
+   "text": "U4 only enables the 3.3 V rail once RAIL1 is above 4.5 V."
+  },
+  {
+   "at": [
+    24.5,
+    19.0
+   ],
+   "wrap": 28,
+   "text": "U6 and Q2 make RAIL2 the same way, with a 3.3 V ramp from U5."
   }
  ]
 }

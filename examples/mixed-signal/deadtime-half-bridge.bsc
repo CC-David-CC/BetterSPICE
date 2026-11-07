@@ -45,9 +45,10 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[-2,13.25],"text":"VPWM (100 kHz) goes into the dead-time block\nU1, which splits it into complementary HIN and\nLIN with 200 ns gaps.","explain":true},
-    {"kind":"text","at":[-1.25,16.75],"text":"E1 (floating on SW) and E2 stand in for the\ngate drivers, with RG1 and RG2 (4.7 Ω).","explain":true},
-    {"kind":"text","at":[20.5,3],"text":"M1 and M2 are the half-bridge. In each gap\nboth are off and L1 current flows through M2's\nbody diode, so SW dips to about -0.8 V.","explain":true},
-    {"kind":"text","at":[21.75,6.75],"text":"L1 (47 µH) and C1 (47 µF) filter SW into a\nsynchronous buck: 24 V in, about 11.5 V into\nRL (6 Ω).","explain":true}
+    {"kind":"text","at":[-10.5,2],"text":"WHAT IT DOES: steps 24 V down to about 11.5 V: two MOSFETs take\nturns pulling SW up to 24 V and down to 0 V, and L1 and C1 average\nSW. It also shows why the two switches need a short gap between\nthem.\n\nHOW IT WORKS: U1 splits the 100 kHz PWM into HIN (high while PWM\nis high) and LIN (high while it is low), each waiting 200 ns after\nthe other falls. E1 and E2 stand in for gate drivers (5 V logic up\nto 12 V of gate drive; E1 is measured from SW because M1's source\nmoves with SW). HIN on: M1 connects SW to 24 V and current builds\nin L1. LIN on: M2 connects SW to ground and L1's current carries\non through it. Both on together would short the 24 V supply to\nground. In each 200 ns gap both are off, so L1's current flows up\nthrough M2's built-in body diode, which holds SW at -0.74 V.\n\nWATCH: SW is 24 V, then 0 V, with 200 ns dips to -0.74 V at the\nedges (zoom in). HIN is high 4.8 us of each 10 us, so VOUT\naverages 24 x 0.48 = 11.50 V. L1 carries 1.3 A to 2.6 A.\n\nTRY: set U1's td to 0. The gaps vanish and the supply current\nspikes to 131 A at each edge, against 3.7 A normally. Or set td to\n1u: the gaps eat 10 % of each cycle and VOUT falls to 9.5 V.","explain":true},
+    {"kind":"text","at":[9.6,11.2],"text":"E1 and E2 stand in\nfor the gate\ndrivers. They turn\nthe 5 V logic into\n12 V of gate drive.\nE1 floats on SW.","explain":true},
+    {"kind":"text","at":[13,24.8],"text":"U1 splits the PWM into\nHIN and LIN, with 200 ns\nbetween one falling and\nthe other rising.","explain":true},
+    {"kind":"text","at":[21.8,3.4],"text":"M1 and M2 are the half-bridge: M1\npulls SW up to 24 V, M2 pulls it to\nground.","explain":true},
+    {"kind":"text","at":[22.2,6.6],"text":"L1 and C1 average SW into a steady 11.5 V\nfor the 6 ohm load RL.","explain":true}
   ]
 }

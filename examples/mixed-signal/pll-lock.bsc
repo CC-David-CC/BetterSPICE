@@ -49,8 +49,9 @@
     {"label":"DN","kind":"v","at":[13,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[-2,6.75],"text":"VREF (10 kHz) and the VCO output divided by 10\n(FB) go into the phase-frequency detector U1,\nwhich pulses UP or DN.","explain":true},
-    {"kind":"text","at":[7.75,3.75],"text":"U2 with R1A/R2A/CA and R1B/R2B/CB is a PI loop\nfilter: it integrates UP - DN into VCTRL.","explain":true},
-    {"kind":"text","at":[26,25],"text":"U3 is the VCO: 80 kHz + 20 kHz per volt. VCTRL\nsettles at 1 V, so FOUT is exactly 100 kHz. U4\ndivides it by 10.","explain":true}
+    {"kind":"text","at":[1,-9.2],"text":"WHAT IT DOES: a PLL (phase-locked loop) that multiplies a 10 kHz reference by 10. FOUT is\nlocked to REF at exactly 100 kHz, edge for edge.\n\nHOW IT WORKS: U3 is a VCO (voltage-controlled oscillator): 80 kHz plus 20 kHz per volt of\nVCTRL. U4 divides FOUT by 10 to give FB. U1, a phase-frequency detector, compares REF and\nFB: if FB's rising edge comes after REF's (the VCO is too slow) it raises UP from REF's\nedge until FB's, and if it comes before, it raises DN. The pulse width is the timing\nerror. Op-amp U2 with its R and C parts is a loop filter that integrates UP minus DN, so\nVCTRL keeps rising while the VCO is slow and keeps falling while it is fast. It can only\nstop when the pulses cancel, which means FB sits exactly on REF. That needs a 100 kHz VCO,\nso VCTRL = (100-80)/20 = 1.0 V.\n\nWATCH: VCTRL starts at 0 V, shoots to 3.5 V and rings. FOUT is within 1 % of 100 kHz after\nabout 1 ms, but VCTRL only settles at 1.00 V after about 14 ms. The run ends at 6 ms, so\nset the stop time to 20 ms to see it flat. UP pulses are 31 us wide at the start and about\n0.2 us once locked.\n\nTRY: set U4's n to 12. After 18 ms FOUT is 120 kHz and VCTRL is 2.0 V.","explain":true},
+    {"kind":"text","at":[8.8,15.8],"text":"VREF is the 10 kHz reference. U1\ncompares its rising edges with\nFB.","explain":true},
+    {"kind":"text","at":[36,25.5],"text":"U3 is the VCO. U4 divides its output\nby 10 and feeds that back as FB.","explain":true},
+    {"kind":"text","at":[27.2,14.8],"text":"U2 and its resistors and\ncapacitors integrate UP\nminus DN into VCTRL.","explain":true}
   ]
 }

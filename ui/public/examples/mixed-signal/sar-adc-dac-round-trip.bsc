@@ -37,8 +37,10 @@
     {"label":"D0 (LSB)","kind":"v","at":[19,5]}
   ],
   "graphics": [
-    {"kind":"text","at":[-1.25,8.75],"text":"VIN (50 Hz sine) is sampled by U1 (8-bit SAR\nADC) on every rising edge of CLOCK (2 kHz).\nThe code goes out on D0..D7.","explain":true},
-    {"kind":"text","at":[-0.5,7],"text":"U2 (8-bit DAC) turns the code back into VDAC,\na 40-step staircase copy of VIN.","explain":true},
-    {"kind":"text","at":[26.75,8],"text":"RF and CF (10 kΩ, 100 nF, 160 Hz) smooth it\ninto VREC.","explain":true}
+    {"kind":"text","at":[2,-11],"text":"WHAT IT DOES: turns a 50 Hz sine into 8-bit numbers and back into a voltage, to show what\nan ADC (analog-to-digital converter) and a DAC (digital-to-analog converter) do to a\nsignal.\n\nHOW IT WORKS: at each rising edge of the 2 kHz CLOCK, U1 measures VIN and puts an 8-bit\ncode on D0 to D7 (0 to 255 for 0 to 5 V, 19.5 mV per step). A SAR (successive\napproximation) ADC finds it by binary search: is VIN above half scale? Keep or drop the\ntop bit, then test each lower bit at half the step. U2 turns the code back into a voltage\nVDAC that holds until the next clock: a staircase of 40 steps per cycle. RF and CF (a 160\nHz low-pass) smooth it into VREC.\n\nWATCH: VIN swings 0.5 V to 4.5 V and D7 (the top bit) is high while VIN is above 2.5 V.\nVDAC stays within 0.31 V of VIN. VREC is a smooth sine about 1 ms late, 4.40 V at the peak\n(the filter takes a little off 50 Hz).\n\nTRY: set VCLK's period to 1m (width 0.5m). With half as many samples the steps double from\n0.31 V to 0.63 V.","explain":true},
+    {"kind":"text","at":[-6.2,10.5],"text":"VIN is the 50 Hz sine.\nVCLK sets when it is\nsampled.","explain":true},
+    {"kind":"text","at":[7.8,22.9],"text":"U1 samples VIN at each\nclock edge.","explain":true},
+    {"kind":"text","at":[24.6,22.6],"text":"U2 turns the number back\ninto a voltage, VDAC.","explain":true},
+    {"kind":"text","at":[27,13.4],"text":"RF and CF smooth the\nstaircase into VREC.","explain":true}
   ]
 }

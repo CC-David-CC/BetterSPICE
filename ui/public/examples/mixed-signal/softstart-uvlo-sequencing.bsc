@@ -51,8 +51,11 @@
     {"label":"EN2","kind":"v","at":[13,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[2.5,19.25],"text":"VIN ramps to 12 V in 10 ms and falls at 30 to\n40 ms. U1 (UVLO) enables soft-start U2 above 9\nV; U2 ramps the 5 V reference over 4 ms.","explain":true},
-    {"kind":"text","at":[15.5,19.5],"text":"U3 and Q1 (follower) make RAIL1 from it,\nloaded by R1L (100 Ω).","explain":true},
-    {"kind":"text","at":[0,23],"text":"U4 watches RAIL1 and releases soft-start U5\nabove 4.5 V, so the 3.3 V rail (U6, Q2, R2L)\nstarts after the 5 V rail and falls with it.","explain":true}
+    {"kind":"text","at":[1,-12.1],"text":"WHAT IT DOES: powers two rails from a 12 V input safely: nothing starts until the input is\nhigh enough, the 5 V rail ramps up gently, and the 3.3 V rail starts only once the 5 V\nrail is up. Losing the input takes both rails down.\n\nHOW IT WORKS: a UVLO (under-voltage lockout) is a comparator with hysteresis on a supply:\nits output goes high above an upper threshold and low only below a lower one. U1 watches\nVIN (on at 9 V, off at 8 V) and raises EN1 only when the input is healthy. A soft-start\nblock U2 then ramps its output to 5 V over 4 ms instead of jumping. U3 and Q1 copy that\nramp to RAIL1 with current gain: the op-amp drives the base of Q1 until RAIL1 matches the\nramp. U4 watches RAIL1 (on above 4.5 V, off below 4.0 V) and raises EN2, which starts U5's\n3.3 V ramp, followed by U6 and Q2 into RAIL2.\n\nWATCH: VIN reaches 9 V at 7.5 ms and EN1 goes high. RAIL1 ramps up and passes 4.5 V at\n10.7 ms. EN2 then goes high and RAIL2 reaches 3.3 V by about 13.5 ms. When VIN falls to\n8.0 V at 33.3 ms, EN1 drops, RAIL1 collapses within 0.1 ms and EN2 and RAIL2 follow.\n\nTRY: set U2's tss to 8m. RAIL1 ramps twice as slowly, so EN2 comes at 13.9 ms instead of\n10.7 ms and RAIL2 is up at 16.6 ms.","explain":true},
+    {"kind":"text","at":[6,2.9],"text":"U1 holds EN1 low until VIN is above\n9 V, and drops it below 8 V.","explain":true},
+    {"kind":"text","at":[17.4,2.9],"text":"U2 ramps its output\nto 5 V over 4 ms.","explain":true},
+    {"kind":"text","at":[39.8,10.2],"text":"U3 and Q1 turn the ramp\ninto RAIL1, which can\nsupply real current to\nR1L.","explain":true},
+    {"kind":"text","at":[10.2,17.6],"text":"U4 only enables the 3.3 V rail\nonce RAIL1 is above 4.5 V.","explain":true},
+    {"kind":"text","at":[24.5,19],"text":"U6 and Q2 make RAIL2 the\nsame way, with a 3.3 V ramp\nfrom U5.","explain":true}
   ]
 }
