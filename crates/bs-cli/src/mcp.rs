@@ -1248,6 +1248,12 @@ impl Server {
 }
 
 fn content_for(name: &str, v: &Value, mode: &str) -> Value {
+    // every object result says where it ran: "app" (the user's window, they watch it) or "headless" (a file)
+    let mut tagged = v.clone();
+    if let Some(o) = tagged.as_object_mut() {
+        o.entry("mode").or_insert_with(|| json!(mode));
+    }
+    let v = &tagged;
     if name == "screenshot" {
         let b64 = v
             .get("png")
@@ -1591,6 +1597,14 @@ mod platform_tests {
         // nothing reported about the app: headless as before
         srv.app_problem = None;
         assert!(srv.call_tool("open_circuit", &json!({"json": {"bsc": 1, "name": "x", "parts": [], "wires": [], "labels": [], "probes": []}})).is_ok());
+    }
+
+    #[test]
+    fn every_result_says_whether_it_ran_in_the_window() {
+        let t = |v: Value, m: &str| content_for("get_circuit", &v, m)["content"][0]["text"].as_str().unwrap().to_string();
+        assert!(t(json!({"doc": {}}), "app").contains("\"mode\":\"app\""));
+        assert!(t(json!({"circuit": {}, "mode": "headless"}), "headless").contains("\"mode\":\"headless\""));
+        assert_eq!(t(json!([1, 2]), "app"), "[1,2]");
     }
 
     #[test]
