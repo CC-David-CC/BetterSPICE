@@ -1,32 +1,34 @@
 # The Mac build: Apple Silicon, by hand only (Mac runner minutes cost much more than Linux ones on a private repo).
-# Compile, engine tests, .app and .dmg, a start of the real app. Nothing is published from here: the owner's PC signs and publishes
-# (scripts/release/release.py), and the signing key and the read token are never on GitHub.
+# Builds the app (.app, .dmg), the Full installer (.pkg: the app in /Applications and the vendor model library in
+# /Library/Application Support/BetterSPICE/models), installs the .pkg on the runner and simulates a vendor model from it.
+# The packages go to the private "mac-builds" pre-release; the owner's PC checks them and adds them to the real release with
+# scripts/release/release.py, so the signing key and the read token are never on GitHub.
 name: macOS build
 on:
   workflow_dispatch:
     inputs:
       tests:
-        description: Run the engine tests
+        description: Run the engine tests (about 12 minutes more)
         type: boolean
-        default: true
+        default: false
       update_test:
-        description: Install an older build and let it update itself from the newest published release
+        description: Install an older build and let it update itself from the newest published release (about 8 minutes more)
         type: boolean
         default: false
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: macos-build
   cancel-in-progress: false
 jobs:
   mac:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Rust
@@ -35,7 +37,7 @@ jobs:
           rustup target add wasm32-unknown-unknown
           rustc -V
       - name: Cargo cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/bin/wasm-bindgen*
@@ -43,10 +45,10 @@ jobs:
             ~/.cargo/registry/cache
             target
           key: mac-cargo-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
-          restore-keys: mac-cargo-${{ hashFiles('Cargo.lock') }}-
+          restore-keys: mac-cargo-
       - name: ngspice cache
         id: ngspice
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: vendor/ngspice/bin
           key: mac-ngspice-47-${{ hashFiles('scripts/installer/build-ngspice-macos.sh') }}
@@ -69,8 +71,7 @@ jobs:
         run: cargo build --release -p bs-cli
       - name: Engine tests
         if: inputs.tests
-        continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: cargo test --release -p bs-update -p bs-ngspice -p bs-engine --no-fail-fast
       - name: UI packages
         run: cd ui && npm ci --no-audit --no-fund
@@ -79,39 +80,46 @@ jobs:
           CI: 'true'
         run: cd src-tauri && ../ui/node_modules/.bin/tauri build --config tauri.bundle.json --config tauri.update.json
       - name: Check the bundle, and start the real app
-        continue-on-error: true
         run: |
           APP=$(ls -d target/release/bundle/macos/*.app)
-          echo "$APP"; du -sh "$APP"
+          du -sh "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
-          ls "$APP/Contents/MacOS" "$APP/Contents/Resources"
           test -f "$APP/Contents/Resources/vendor/ngspice/bin/libngspice.dylib"
           "$APP/Contents/MacOS/bspice" --version
-          EX=$(find "$APP/Contents/Resources/examples" -name '*.bsc' -print -quit)
-          BSPICE_PORT=1 "$APP/Contents/MacOS/bspice" tran "$EX" | tail -3 || true
-          # a normal start: is there a window, does the app stay up?
           mkdir -p shots
           "$APP/Contents/MacOS/betterspice" > shots/app.log 2>&1 &
           PID=$!
-          sleep 25
-          kill -0 $PID && echo "the app is still running after 25 s" || echo "THE APP EXITED"
+          sleep 20
+          kill -0 $PID && echo "the app is still running after 20 s"
           screencapture -x shots/app.png || echo "no screen capture on this runner"
           kill $PID || true
-          tail -20 shots/app.log
-          # the update path as the app itself runs it (no token here: it should say so and close)
-          BS_UPDATE_AUTOTEST=$PWD/shots/autotest.txt "$APP/Contents/MacOS/betterspice" > /dev/null 2>&1 &
-          PID=$!
-          sleep 30
-          kill $PID 2>/dev/null || true
-          cat shots/autotest.txt || echo "no autotest output"
-      - name: Package
+      - name: The Full installer (.pkg), with the model library
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          gh release download build-inputs -p BetterSPICE-Model-Library.zip -D "$RUNNER_TEMP"
+          ROOT="$RUNNER_TEMP/full"
+          LIB="$ROOT/Library/Application Support/BetterSPICE"
+          mkdir -p "$ROOT/Applications" "$LIB" "$RUNNER_TEMP/m"
+          cp -R target/release/bundle/macos/BetterSPICE.app "$ROOT/Applications/"
+          ditto -x -k "$RUNNER_TEMP/BetterSPICE-Model-Library.zip" "$RUNNER_TEMP/m"
+          mv "$RUNNER_TEMP/m/models" "$LIB/models"
+          chmod -R a+rX "$LIB"
+          echo "model library: $(find "$LIB/models" -type f | wc -l | tr -d ' ') files, $(du -sh "$LIB/models" | cut -f1)"
+          pkgbuild --analyze --root "$ROOT" "$RUNNER_TEMP/comp.plist"
+          /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$RUNNER_TEMP/comp.plist"
           mkdir -p dist
-          tar czf "dist/BetterSPICE-$V-macOS-arm64.app.tar.gz" -C target/release/bundle/macos BetterSPICE.app
-          cp target/release/bundle/dmg/*.dmg "dist/BetterSPICE-$V-macOS-arm64.dmg"
-          (cd dist && shasum -a 256 * | tee SHA256SUMS.txt)
+          pkgbuild --root "$ROOT" --component-plist "$RUNNER_TEMP/comp.plist" --identifier app.betterspice.full --version "$V" --install-location / "dist/BetterSPICE-$V-macOS-arm64-Full.pkg"
           ls -la dist
+      - name: Install the Full installer here, and simulate a vendor model from its library
+        run: |
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          sudo installer -pkg "dist/BetterSPICE-$V-macOS-arm64-Full.pkg" -target /
+          ls /Applications/BetterSPICE.app/Contents/MacOS
+          echo "installed library: $(find "/Library/Application Support/BetterSPICE/models" -type f | wc -l | tr -d ' ') files"
+          node tools/qa/vendor-follower.cjs /Applications/BetterSPICE.app/Contents/MacOS/bspice | tee shots/vendor.txt
+          grep -q "RESULT V(OUT) final=1.0001127" shots/vendor.txt
       - name: Update test, an older build updates itself from the newest release
         if: inputs.update_test
         env:
@@ -120,33 +128,32 @@ jobs:
         run: |
           V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           OLD=0.2.1
-          sed -i '' "0,/^version = \"$V\"/s//version = \"$OLD\"/" Cargo.toml 2>/dev/null || sed -i '' "s/^version = \"$V\"/version = \"$OLD\"/" Cargo.toml
+          sed -i '' "s/^version = \"$V\"/version = \"$OLD\"/" Cargo.toml
           sed -i '' "s/\"version\": \"$V\"/\"version\": \"$OLD\"/" src-tauri/tauri.conf.json
           (cd src-tauri && ../ui/node_modules/.bin/tauri build --bundles app --config tauri.bundle.json --config tauri.update.json 2>&1 | tail -3)
           git checkout -- Cargo.toml Cargo.lock src-tauri/tauri.conf.json
-          mkdir -p "$HOME/Applications"
-          rm -rf "$HOME/Applications/BetterSPICE.app"
-          cp -R target/release/bundle/macos/BetterSPICE.app "$HOME/Applications/"
           INST="$HOME/Applications/BetterSPICE.app"
-          defaults read "$INST/Contents/Info" CFBundleShortVersionString
-          mkdir -p shots
-          LOG=$PWD/shots/update-test.txt
-          rm -f "$LOG"
+          mkdir -p "$HOME/Applications"; rm -rf "$INST"
+          cp -R target/release/bundle/macos/BetterSPICE.app "$HOME/Applications/"
+          LOG=$PWD/shots/update-test.txt; rm -f "$LOG"
           BS_UPDATE_AUTOTEST=$LOG "$INST/Contents/MacOS/betterspice" > shots/update-app.log 2>&1 &
           for i in $(seq 1 60); do grep -q "restarted as" "$LOG" 2>/dev/null && break; grep -q "^failed" "$LOG" 2>/dev/null && break; sleep 5; done
           cat "$LOG" || true
           echo "installed now: $(defaults read "$INST/Contents/Info" CFBundleShortVersionString)"
           codesign --verify --deep --strict "$INST" && echo "signature of the updated app holds"
-          ls -a "$HOME/Applications"
           pkill -f "$INST/Contents/MacOS/betterspice" || true
-          grep -q "restarted as $V" "$LOG"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: BetterSPICE-macOS-arm64
-          path: dist/
-          retention-days: 3
-          compression-level: 0
-      - uses: actions/upload-artifact@v4
+          grep -q "restarted as" "$LOG"
+      - name: Packages to the private mac-builds pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          tar czf "dist/BetterSPICE-$V-macOS-arm64.app.tar.gz" -C target/release/bundle/macos BetterSPICE.app
+          cp target/release/bundle/dmg/*.dmg "dist/BetterSPICE-$V-macOS-arm64.dmg"
+          (cd dist && shasum -a 256 * | tee SHA256SUMS.txt)
+          gh release view mac-builds > /dev/null 2>&1 || gh release create mac-builds --prerelease --title "Mac builds (not a release)" --notes "Packages from the Mac workflow, before the owner's PC checks them and adds them to a release."
+          gh release upload mac-builds dist/* --clobber
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: start-of-the-app

@@ -298,7 +298,8 @@ impl Catalog {
 /// library setup and the Full installer put it in the app's folder; Linux Full packages in `<exe>/../lib/BetterSPICE/models`),
 /// `%APPDATA%\BetterSPICE\models`, and on Linux
 /// `$XDG_DATA_HOME/BetterSPICE/models` (default `~/.local/share/BetterSPICE/models`), `/usr/share/betterspice/models`
-/// and `/opt/betterspice/models`.
+/// and `/opt/betterspice/models`, and on macOS `~/Library/Application Support/BetterSPICE/models` and
+/// `/Library/Application Support/BetterSPICE/models` (where the Full .pkg puts it).
 pub fn installed_model_dirs() -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = vec![];
     if let Some(m) = std::env::var_os("BSPICE_MODELS") {
@@ -323,6 +324,14 @@ pub fn installed_model_dirs() -> Vec<PathBuf> {
         }
         v.push(PathBuf::from("/usr/share/betterspice/models"));
         v.push(PathBuf::from("/opt/betterspice/models"));
+    }
+    // macOS: outside the signed app, so an update (the whole app) never carries or removes it
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(h) = std::env::var_os("HOME") {
+            v.push(PathBuf::from(h).join("Library/Application Support/BetterSPICE/models"));
+        }
+        v.push(PathBuf::from("/Library/Application Support/BetterSPICE/models"));
     }
     v
 }
