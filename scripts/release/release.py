@@ -131,7 +131,10 @@ def cmd_publish(a):
         f.write(json.dumps(m, indent=2).encode())
     sig = sign(a.bs_patch, mpath)
     body = f"BetterSPICE {a.version}, built from {a.commit[:8]}.\n\n{notes}\n\nInstalled copies find this release through the app's update check."
-    rel = call('POST', f'{API}/repos/{REPO}/releases', tok, json.dumps({'tag_name': tag, 'name': f'BetterSPICE {a.version}', 'body': body, 'draft': True, 'prerelease': a.prerelease}).encode())
+    # the tag goes on the commit the packages were built from, not on whatever main is now
+    r = subprocess.run(['git', 'rev-parse', '--verify', '--quiet', a.commit + '^{commit}'], capture_output=True, text=True)
+    full = r.stdout.strip() if r.returncode == 0 else ''
+    rel = call('POST', f'{API}/repos/{REPO}/releases', tok, json.dumps({'tag_name': tag, **({'target_commitish': full} if full else {}), 'name': f'BetterSPICE {a.version}', 'body': body, 'draft': True, 'prerelease': a.prerelease}).encode())
     up = f"{UPLOADS}/repos/{REPO}/releases/{rel['id']}/assets?name="
     sums = []
     for p in m['packages']:
