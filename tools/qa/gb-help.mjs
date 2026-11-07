@@ -289,7 +289,7 @@ await run('canvas', async () => {
   // diagnostic markers: an unconnected pin and a floating net
   const dpts = await ev(() => window.__bsHelp.points().diags);
   check('the circuit shows diagnostic markers', dpts.length >= 1, JSON.stringify(dpts));
-  for (const d of dpts) { const s = await f1At(d.at[0], d.at[1], `code-${d.code}`, `diagnostic marker ${d.code}`); check(`marker ${d.code}: the row is marked`, s && s.flash, ''); }
+  for (const d of dpts) { const s = await f1At(d.at[0], d.at[1], `code-${d.code}`, `diagnostic marker ${d.code}`); check(`marker ${d.code}: the row is marked`, s && s.flash, ''); const ov = await ev(() => { const m = document.querySelector('.gd-main'); return m.scrollWidth - m.clientWidth; }); check(`marker ${d.code}: the table fits the panel (no sideways scrolling)`, ov <= 1, ov); }
   await shot('gb-canvas-diag');
 });
 
