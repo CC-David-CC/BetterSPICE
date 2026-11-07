@@ -45,7 +45,7 @@ pub fn tools() -> Vec<Value> {
             json!({"type": {"type": "string"}, "id": {"type": "string"}, "at": pt_schema("grid point"), "rot": {"type": "integer"}, "mirror": {"type": "boolean"}, "variant": {"type": "string"}, "pins": {"type": "array", "items": pt_schema("pin")}, "p": {"type": "object", "description": "parameters in SI units"}}),
             &["type"],
         ),
-        tool("add_wire", "Add a wire from a to b (grid points); a non-straight wire gets one bend (via 'hv' or 'vh').", json!({"a": pt_schema("start"), "b": pt_schema("end"), "via": {"type": "string", "enum": ["hv", "vh"]}}), &["a", "b"]),
+        tool("add_wire", "Add a wire from a to b (grid points). In the app it joins only its two ends: a bent wire is routed around other nets' pins, never through them (`avoid: false` for the plain one-bend L, `via` 'hv' or 'vh').", json!({"a": pt_schema("start"), "b": pt_schema("end"), "via": {"type": "string", "enum": ["hv", "vh"]}, "avoid": {"type": "boolean"}}), &["a", "b"]),
         tool("set_param", "Set a part parameter (SI units), or `variant`, `id` (rename), `pins`.", json!({"id": {"type": "string"}, "key": {"type": "string"}, "value": {}}), &["id", "key", "value"]),
         tool("delete", "Delete elements by id.", json!({"ids": ids_schema()}), &["ids"]),
         tool("move", "Move elements by (dx, dy) grid units; attached wires follow.", json!({"ids": ids_schema(), "dx": {"type": "integer"}, "dy": {"type": "integer"}}), &["ids"]),

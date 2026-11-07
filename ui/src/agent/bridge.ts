@@ -84,7 +84,9 @@ function applyAs(ops: Json[], author: string) {
   // capped at 20 and drops an identical earlier message, so a repeated bad batch left the length unchanged and
   // was reported as "No change".
   const lastBefore = C.docDiags.peek().slice(-1)[0];
-  const clean = ops.map(o => withoutAuthor(o));
+  // An agent's wire joins its two ends and nothing else, as a drawn one does: the plain L could run through other pins
+  // and short them without a word (2026-11-08, a test RC filter's capacitor). `avoid: false` asks for the plain L.
+  const clean = ops.map(o => withoutAuthor(o)).map(o => (o && (o as any).op === 'wire' && (o as any).avoid === undefined ? { ...(o as any), avoid: true } : o));
   const summary = C.applyOps(clean as any, author);
   if (summary === null) {
     const d = C.docDiags.peek().slice(-1)[0];
@@ -341,7 +343,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     }
     return applyAs([{ op: 'add', part }], a);
   },
-  add_wire: (p, a) => applyAs([{ op: 'wire', a: needPt(p.a, 'a'), b: needPt(p.b, 'b'), via: p.via }], a),
+  add_wire: (p, a) => applyAs([{ op: 'wire', a: needPt(p.a, 'a'), b: needPt(p.b, 'b'), via: p.via, ...(p.avoid === false ? { avoid: false } : {}) }], a),
   set_param: (p, a) => applyAs([{ op: 'set', id: need(p.id, 'id'), key: need(p.key, 'key'), value: p.value }], a),
   delete: (p, a) => applyAs([{ op: 'del', ids: idList(p.ids) }], a),
   move: (p, a) => applyAs([{ op: 'move', ids: idList(p.ids), dx: p.dx || 0, dy: p.dy || 0 }], a),
