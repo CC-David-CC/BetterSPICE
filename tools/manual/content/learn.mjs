@@ -358,7 +358,6 @@ ${tbl(['Chapter', 'Covers'], [
   ['10 Reports, export and import', 'The report, image and netlist export, KiCad and EasyEDA Pro import.'],
   ['11 Examples, AI agents and help', 'The examples, working with an AI agent, the shortcut list, Help.'],
 ])}
-${tip('Where the steps live.', 'The tours are data in <code>ui/src/tutorial/steps-quick.ts</code> and <code>steps-full.ts</code>: a step names what it points at, what it waits for and what to say. <code>tools/qa/tutorial.mjs</code> does every step with the real mouse and keyboard.')}
 `;
 
 export const LEARN = { id: 'p1', roman: 'I', title: 'Learn', tab: 'Learn', blurb: 'Install, a guided first circuit in two parts, a vendor model, a part of your own, and how BetterSPICE thinks. Read it in order once.', chapters: [

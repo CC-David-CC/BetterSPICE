@@ -94,7 +94,10 @@ function gminStale(d: Diag): boolean {
 }
 const engineDiags = signal<Diag[]>([]);
 /** Every diagnostic: editor (file / op), engine load (pre-solve checks), runtime (E_NEWTON, ...). Exact engine messages. */
-export const diags = computed<Diag[]>(() => [...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value, ...modelDiags.value]);
+// W_DC_CYCLE ("no stable DC state, use a transient analysis") describes the starting point of the run. In the live view the run
+// IS a transient, so for every astable, relaxation oscillator or switcher the badge, the tag on the part and its fix were noise
+// (about one example in twenty opened with Diagnostics 1). It stays on a DC operating point or sweep, whose notes come with the result.
+export const diags = computed<Diag[]>(() => [...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value, ...modelDiags.value].filter(d => d.code !== 'W_DC_CYCLE'));
 
 /** Scope rows per real second, whatever the zoom or the window: what is recorded does not depend on what is shown
  *  (state/trace-record). The zoom only chooses how much of it is read back. */

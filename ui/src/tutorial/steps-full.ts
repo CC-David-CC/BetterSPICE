@@ -382,7 +382,7 @@ const ch11: Step[] = [
     allow: { dialog: 'shortcuts', keys: true }, targets: [{ sel: '.keys .dlg-h', pad: 2 }], anchor: { sel: '.keys .dlg-h' }, side: 'b', leave: closeDialog('shortcuts'),
     tryIt: { wait: 'Press <kbd>?</kbd>.', done: 'Type in its box to find a key. <kbd>Esc</kbd> closes it.', check: () => dialog.value === 'shortcuts', doIt: () => { dialog.value = 'shortcuts'; } } },
   { id: 'x-help', title: 'Help',
-    body: 'The <b>Help</b> menu starts the <b>Quick intro</b> and the <b>Full tour</b> again and opens the keyboard shortcuts, the guides and the manual, and About.',
+    body: 'The <b>Help</b> menu starts the <b>Quick intro</b> and the <b>Full tour</b> again and opens the keyboard shortcuts, the <b>User guide</b> and About. Hover over anything and press <kbd>F1</kbd>: the User guide opens at the section that explains it.',
     ...menuStep('Help'), next: 'Finish chapter' },
 ];
 
