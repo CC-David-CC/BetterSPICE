@@ -44,11 +44,19 @@
  "can-bus-link": [
   {
    "at": [
-    3,
-    -13.34
+    43.0,
+    1
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: sends bits between two nodes over a pair of wires, as a voltage difference between CANH and CANL instead of a level against ground, so noise that lands on both wires equally does nothing.\n\nHOW IT WORKS: TXD is the bit to send: high means idle (a recessive bit), low means a dominant bit. When TXD is high, both wires rest at the same 2.5 V, so their difference is 0 V. When TXD goes low, U1 pushes CANH up to 3.04 V and pulls CANL down to 1.96 V, a difference of 1.09 V. Each transceiver has a receiver that watches that difference and gives out a logic bit: RX2 is what U2 hears at the far end, and RX1 is what U1 hears on its own bus, which is how a CAN node checks that the bus carries what it sent, the basis of CAN's arbitration. The two 120 ohm resistors sit at the two ends of the cable and together look like 60 ohm to the drivers.\n\nWATCH: each low pulse on TXD (2 us long, every 5 us) pushes CANH to 3.04 V and CANL to 1.96 V, so CANH-CANL jumps from 0 V to 1.09 V. RX1 and RX2 repeat TXD exactly.\n\nTRY: set RT1 and RT2 to 1G (open). The difference rises to 2.0 V, because the drivers no longer feed the terminations. The model has no cable, so it does not show the reflections the terminations are there to stop."
+   "wrap": 46,
+   "text": "WHAT IT DOES: sends bits between two nodes over a pair of wires, as a voltage difference between CANH and CANL instead of a level against ground, so noise that lands on both wires equally does nothing.\n\nHOW IT WORKS: TXD is the bit to send: high means idle (a recessive bit), low means a dominant bit. When TXD is high, both wires rest at the same 2.5 V, so their difference is 0 V. When TXD goes low, U1 pushes CANH up to 3.04 V and pulls CANL down to 1.96 V, a difference of 1.09 V. Each transceiver has a receiver that watches that difference and gives out a logic bit: RX2 is what U2 hears at the far end, and RX1 is what U1 hears on its own bus, which is how a CAN node checks that the bus carries what it sent, the basis of CAN's arbitration. The two 120 ohm resistors sit at the two ends of the cable and together look like 60 ohm to the drivers."
+  },
+  {
+   "at": [
+    43.0,
+    17.3
+   ],
+   "wrap": 46,
+   "text": "WATCH: each low pulse on TXD (2 us long, every 5 us) pushes CANH to 3.04 V and CANL to 1.96 V, so CANH-CANL jumps from 0 V to 1.09 V. RX1 and RX2 repeat TXD exactly.\n\nTRY: set RT1 and RT2 to 1G (open). The difference rises to 2.0 V, because the drivers no longer feed the terminations. The model has no cable, so it does not show the reflections the terminations are there to stop."
   },
   {
    "at": [
@@ -138,11 +146,19 @@
  "i2c-level-shifter-txs0102": [
   {
    "at": [
-    -21.1,
-    1.36
+    41.0,
+    2
    ],
-   "wrap": 80,
-   "text": "WHAT IT DOES: lets a 3.3 V I2C master talk to a 5 V I2C device, in both directions on the same two wires.\n\nHOW IT WORKS: an I2C line is open drain: devices only pull it low and a pull-up resistor makes the high. A shifter for it therefore has to pass lows in both directions and make each side's high from its own supply. U1 does that. When M1 (the master pulling SDA low) or M2 (pulling SCL low) pulls the 3.3 V side low, U1 pulls the matching 5 V line low too. When M3, the 5 V device, pulls SDA low to acknowledge, U1 pulls the 3.3 V side low as well. When nobody pulls, a 10 kohm pull-up inside U1 on each side takes it to that side's own supply, 3.3 V on one and 5 V on the other. The direction never needs to be told.\n\nWATCH: SDA 3.3 V and SDA 5 V fall together at 2.0 us (M1) and rise together at about 17 us. At 25 us M3 pulls the 5 V side low, and the 3.3 V side follows within 10 ns. SCL does the same in short pulses. The low sides read 0 V, the high sides 3.3 V and 5 V.\n\nTRY: set U1's r_pu (the internal pull-up) to 100k. The 5 V side now takes 1.6 us to rise from 0.5 V to 4.5 V instead of 0.15 us."
+   "wrap": 44,
+   "text": "WHAT IT DOES: lets a 3.3 V I2C master talk to a 5 V I2C device, in both directions on the same two wires.\n\nHOW IT WORKS: an I2C line is open drain: devices only pull it low and a pull-up resistor makes the high. A shifter for it therefore has to pass lows in both directions and make each side's high from its own supply. U1 does that. When M1 (the master pulling SDA low) or M2 (pulling SCL low) pulls the 3.3 V side low, U1 pulls the matching 5 V line low too. When M3, the 5 V device, pulls SDA low to acknowledge, U1 pulls the 3.3 V side low as well. When nobody pulls, a 10 kohm pull-up inside U1 on each side takes it to that side's own supply, 3.3 V on one and 5 V on the other. The direction never needs to be told."
+  },
+  {
+   "at": [
+    41.0,
+    16.9
+   ],
+   "wrap": 44,
+   "text": "WATCH: SDA 3.3 V and SDA 5 V fall together at 2.0 us (M1) and rise together at about 17 us. At 25 us M3 pulls the 5 V side low, and the 3.3 V side follows within 10 ns. SCL does the same in short pulses. The low sides read 0 V, the high sides 3.3 V and 5 V.\n\nTRY: set U1's r_pu (the internal pull-up) to 100k. The 5 V side now takes 1.6 us to rise from 0.5 V to 4.5 V instead of 0.15 us."
   },
   {
    "at": [
@@ -172,11 +188,19 @@
  "i2c-master-write-byte": [
   {
    "at": [
-    53.4,
-    7.86
+    54.6,
+    7
    ],
-   "wrap": 80,
-   "text": "WHAT IT DOES: shows what an I2C write looks like on the wires: a START, an address byte, a data byte and a STOP, each byte followed by an acknowledge.\n\nHOW IT WORKS: U1 is a small program that stands in for a microcontroller: every 2.5 us it sets what SCL, SDA and the acknowledge window do. The open-drain drivers GC and GM can only pull a line low, and R1 and R2 pull it back up, so a 1 just means let go. START is SDA falling while SCL is high, at 10 us, the only time SDA may change with SCL high. After that every bit is put on SDA while SCL is low and read by the slave while SCL is high. The first byte, 0x90, is the 7 bit address 0x48 followed by a 0 bit that means write; the second is the data 0x5A. After eight bits the master lets go of SDA and the slave pulls it low during the ninth clock: acknowledge. STOP is SDA rising while SCL is high, at 207.5 us.\n\nWATCH: SCL runs at 100 kHz. SDA falls at 10 us while SCL is still high (START). ACKD is high from 100 to 110 us and from 190 to 200 us, and SDA is low in those windows even though the master has let go. SDA rises with SCL high at 207.5 us (STOP).\n\nTRY: in U1's code, change 0x5A to 0xFF. The second byte is now all ones, so SDA stays high from 110 us to 190 us, and the next low is the acknowledge at 190 us."
+   "wrap": 46,
+   "text": "WHAT IT DOES: shows what an I2C write looks like on the wires: a START, an address byte, a data byte and a STOP, each byte followed by an acknowledge.\n\nHOW IT WORKS: U1 is a small program that stands in for a microcontroller: every 2.5 us it sets what SCL, SDA and the acknowledge window do. The open-drain drivers GC and GM can only pull a line low, and R1 and R2 pull it back up, so a 1 just means let go. START is SDA falling while SCL is high, at 10 us, the only time SDA may change with SCL high. After that every bit is put on SDA while SCL is low and read by the slave while SCL is high. The first byte, 0x90, is the 7 bit address 0x48 followed by a 0 bit that means write; the second is the data 0x5A. After eight bits the master lets go of SDA and the slave pulls it low during the ninth clock: acknowledge. STOP is SDA rising while SCL is high, at 207.5 us."
+  },
+  {
+   "at": [
+    54.6,
+    23.3
+   ],
+   "wrap": 46,
+   "text": "WATCH: SCL runs at 100 kHz. SDA falls at 10 us while SCL is still high (START). ACKD is high from 100 to 110 us and from 190 to 200 us, and SDA is low in those windows even though the master has let go. SDA rises with SCL high at 207.5 us (STOP).\n\nTRY: in U1's code, change 0x5A to 0xFF. The second byte is now all ones, so SDA stays high from 110 us to 190 us, and the next low is the acknowledge at 190 us."
   },
   {
    "at": [
@@ -334,11 +358,19 @@
  "optocoupler-24v-plc-input": [
   {
    "at": [
-    3,
-    -10.04
+    49.3,
+    3
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: reads a 24 V industrial signal into 5 V logic with no electrical connection between the two circuits. LOGIC is an inverted copy of the input.\n\nHOW IT WORKS: wiring from the field, with 24 V levels, long cables and noise, should not be connected to a 5 V chip. R1 limits the current from the 24 V signal through the LED inside the optocoupler U1: (24-1.2)/4.7k = 4.9 mA. The light from the LED turns on the phototransistor on the logic side, which pulls LOGIC down to ground. When the signal is 0 V, there is no light, the transistor is off, and R2 (10 kohm) pulls LOGIC up to 5 V. So 24 V in gives a logic low and 0 V in gives a logic high. RB (1 Mohm) gives the field side a reference to ground, standing in for the barrier.\n\nWATCH: FIELD is a 24 V, 50 Hz square wave. While it is high, the LED carries 4.86 mA and LOGIC sits at 0.09 V. While it is low, LOGIC is 5 V. LOGIC falls within 0.1 us when FIELD rises and rises 5 us after FIELD falls.\n\nTRY: set R1 to 100k. The LED only gets 0.23 mA, and LOGIC only falls to 2.7 V instead of 0.09 V."
+   "wrap": 44,
+   "text": "WHAT IT DOES: reads a 24 V industrial signal into 5 V logic with no electrical connection between the two circuits. LOGIC is an inverted copy of the input.\n\nHOW IT WORKS: wiring from the field, with 24 V levels, long cables and noise, should not be connected to a 5 V chip. R1 limits the current from the 24 V signal through the LED inside the optocoupler U1: (24-1.2)/4.7k = 4.9 mA. The light from the LED turns on the phototransistor on the logic side, which pulls LOGIC down to ground. When the signal is 0 V, there is no light, the transistor is off, and R2 (10 kohm) pulls LOGIC up to 5 V. So 24 V in gives a logic low and 0 V in gives a logic high. RB (1 Mohm) gives the field side a reference to ground, standing in for the barrier."
+  },
+  {
+   "at": [
+    49.3,
+    17.9
+   ],
+   "wrap": 44,
+   "text": "WATCH: FIELD is a 24 V, 50 Hz square wave. While it is high, the LED carries 4.86 mA and LOGIC sits at 0.09 V. While it is low, LOGIC is 5 V. LOGIC falls within 0.1 us when FIELD rises and rises 5 us after FIELD falls.\n\nTRY: set R1 to 100k. The LED only gets 0.23 mA, and LOGIC only falls to 2.7 V instead of 0.09 V."
   },
   {
    "at": [
@@ -528,11 +560,19 @@
  "spi-master-mode0-byte": [
   {
    "at": [
-    48.5,
-    12.96
+    56.5,
+    12
    ],
-   "wrap": 80,
-   "text": "WHAT IT DOES: sends one byte, 0xA5, over SPI, a clocked link where the master sets each bit on MOSI and a clock pulse on SCK tells the slave to read it.\n\nHOW IT WORKS: in mode 0, SCK idles low and the data line changes only while SCK is low, so it is steady when the clock rises. CS goes low at 3 us to say the slave is selected. For each of the eight bits the controller U1 puts the next bit on MOSI, most significant first, and then raises SCK. U2, a 74HC164 shift register standing in for the slave, copies MOSI into its first output on each rising SCK edge and shifts earlier bits along by one. After eight clocks the first bit sent has travelled to the last output. CS rises again at 38 us. The 74HC164 has no select pin, so CS is only there to show the framing.\n\nWATCH: SCK pulses eight times from 6 us to 36 us. After the last one the outputs read Q7 to Q0 = 1 0 1 0 0 1 0 1, which is 0xA5: Q0 holds the last bit sent and Q7 the first.\n\nTRY: in U1's code, change 0xA5 to 0x3C. After eight clocks the outputs read Q7 to Q0 = 0 0 1 1 1 1 0 0."
+   "wrap": 44,
+   "text": "WHAT IT DOES: sends one byte, 0xA5, over SPI, a clocked link where the master sets each bit on MOSI and a clock pulse on SCK tells the slave to read it.\n\nHOW IT WORKS: in mode 0, SCK idles low and the data line changes only while SCK is low, so it is steady when the clock rises. CS goes low at 3 us to say the slave is selected. For each of the eight bits the controller U1 puts the next bit on MOSI, most significant first, and then raises SCK. U2, a 74HC164 shift register standing in for the slave, copies MOSI into its first output on each rising SCK edge and shifts earlier bits along by one. After eight clocks the first bit sent has travelled to the last output. CS rises again at 38 us. The 74HC164 has no select pin, so CS is only there to show the framing."
+  },
+  {
+   "at": [
+    56.5,
+    27.6
+   ],
+   "wrap": 44,
+   "text": "WATCH: SCK pulses eight times from 6 us to 36 us. After the last one the outputs read Q7 to Q0 = 1 0 1 0 0 1 0 1, which is 0xA5: Q0 holds the last bit sent and Q7 the first.\n\nTRY: in U1's code, change 0xA5 to 0x3C. After eight clocks the outputs read Q7 to Q0 = 0 0 1 1 1 1 0 0."
   },
   {
    "at": [

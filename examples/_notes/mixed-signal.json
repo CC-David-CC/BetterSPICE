@@ -44,11 +44,19 @@
  "digital-pid-motor-speed": [
   {
    "at": [
-    1,
-    -12.1
+    46.0,
+    1
    ],
-   "wrap": 90,
-   "text": "WHAT IT DOES: holds a motor at a chosen speed by feedback. The PID block measures the speed (TACH) and adjusts the PWM duty until it matches SETPOINT, which steps from 400 to 800 rad/s at 0.5 s and back at 1 s.\n\nHOW IT WORKS: the motor is modelled with ordinary parts. M1 switches the winding (RA, LA) from 12 V under PWM control, E1 is its back-EMF (a voltage proportional to speed that opposes the supply), and E2, RM and CM turn motor current into speed with a 0.1 s inertia. SPEED is in volts (rad/s / 100) and RT and RB scale it to TACH. Every millisecond U1 computes error = SETPOINT - TACH and outputs kp x error + ki x (total of past errors), which sets the duty of U2: DUTY / 5 V is the share of time M1 is on. More duty gives more current, torque and speed.\n\nWATCH: SPEED climbs to 4.0 V (400 rad/s), 90 % there by 0.16 s. At 0.5 s DUTY jumps from 1.03 V to 2.04 V, eases to 1.87 V and settles near 2.06 V. TACH reaches 1.8 V by 0.59 s with no overshoot.\n\nTRY: set U1's ki to 0. TACH settles at 0.43 V instead of 1.0 V (170 rad/s, not 400). With ki = 60 it is faster (90 % in 48 ms) but overshoots 3 %."
+   "wrap": 44,
+   "text": "WHAT IT DOES: holds a motor at a chosen speed by feedback. The PID block measures the speed (TACH) and adjusts the PWM duty until it matches SETPOINT, which steps from 400 to 800 rad/s at 0.5 s and back at 1 s.\n\nHOW IT WORKS: the motor is modelled with ordinary parts. M1 switches the winding (RA, LA) from 12 V under PWM control, E1 is its back-EMF (a voltage proportional to speed that opposes the supply), and E2, RM and CM turn motor current into speed with a 0.1 s inertia. SPEED is in volts (rad/s / 100) and RT and RB scale it to TACH. Every millisecond U1 computes error = SETPOINT - TACH and outputs kp x error + ki x (total of past errors), which sets the duty of U2: DUTY / 5 V is the share of time M1 is on. More duty gives more current, torque and speed."
+  },
+  {
+   "at": [
+    46.0,
+    16.6
+   ],
+   "wrap": 44,
+   "text": "WATCH: SPEED climbs to 4.0 V (400 rad/s), 90 % there by 0.16 s. At 0.5 s DUTY jumps from 1.03 V to 2.04 V, eases to 1.87 V and settles near 2.06 V. TACH reaches 1.8 V by 0.59 s with no overshoot.\n\nTRY: set U1's ki to 0. TACH settles at 0.43 V instead of 1.0 V (170 rad/s, not 400). With ki = 60 it is faster (90 % in 48 ms) but overshoots 3 %."
   },
   {
    "at": [
@@ -146,11 +154,19 @@
  "sar-adc-dac-round-trip": [
   {
    "at": [
-    2,
-    -11.0
+    35.0,
+    4
    ],
-   "wrap": 90,
-   "text": "WHAT IT DOES: turns a 50 Hz sine into 8-bit numbers and back into a voltage, to show what an ADC (analog-to-digital converter) and a DAC (digital-to-analog converter) do to a signal.\n\nHOW IT WORKS: at each rising edge of the 2 kHz CLOCK, U1 measures VIN and puts an 8-bit code on D0 to D7 (0 to 255 for 0 to 5 V, 19.5 mV per step). A SAR (successive approximation) ADC finds it by binary search: is VIN above half scale? Keep or drop the top bit, then test each lower bit at half the step. U2 turns the code back into a voltage VDAC that holds until the next clock: a staircase of 40 steps per cycle. RF and CF (a 160 Hz low-pass) smooth it into VREC.\n\nWATCH: VIN swings 0.5 V to 4.5 V and D7 (the top bit) is high while VIN is above 2.5 V. VDAC stays within 0.31 V of VIN. VREC is a smooth sine about 1 ms late, 4.40 V at the peak (the filter takes a little off 50 Hz).\n\nTRY: set VCLK's period to 1m (width 0.5m). With half as many samples the steps double from 0.31 V to 0.63 V."
+   "wrap": 44,
+   "text": "WHAT IT DOES: turns a 50 Hz sine into 8-bit numbers and back into a voltage, to show what an ADC (analog-to-digital converter) and a DAC (digital-to-analog converter) do to a signal.\n\nHOW IT WORKS: at each rising edge of the 2 kHz CLOCK, U1 measures VIN and puts an 8-bit code on D0 to D7 (0 to 255 for 0 to 5 V, 19.5 mV per step). A SAR (successive approximation) ADC finds it by binary search: is VIN above half scale? Keep or drop the top bit, then test each lower bit at half the step. U2 turns the code back into a voltage VDAC that holds until the next clock: a staircase of 40 steps per cycle. RF and CF (a 160 Hz low-pass) smooth it into VREC."
+  },
+  {
+   "at": [
+    35.0,
+    18.2
+   ],
+   "wrap": 44,
+   "text": "WATCH: VIN swings 0.5 V to 4.5 V and D7 (the top bit) is high while VIN is above 2.5 V. VDAC stays within 0.31 V of VIN. VREC is a smooth sine about 1 ms late, 4.40 V at the peak (the filter takes a little off 50 Hz).\n\nTRY: set VCLK's period to 1m (width 0.5m). With half as many samples the steps double from 0.31 V to 0.63 V."
   },
   {
    "at": [

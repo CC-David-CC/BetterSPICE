@@ -172,11 +172,19 @@
  "mux-scanner-4051": [
   {
    "at": [
-    0.3,
-    -13.34
+    57.0,
+    1
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: shows how a microcontroller can read eight sensors through one input pin. A counter steps an analog multiplexer through its eight positions, so the one output Z shows each tap in turn.\n\nHOW IT WORKS: nine 1 kohm resistors in series from 5 V to ground make a voltage divider with eight taps, at 4.44 V down to 0.56 V in steps of 0.56 V. They stand in for eight sensors. The 74HC161 counter counts the 1 kHz clock pulses, and its three low outputs S0, S1 and S2 are a binary number from 0 to 7. S0 to S2 are the address pins of the 4051, a multiplexer: it closes one of its eight internal switches, the one with that number, joining that tap to Z through about 100 ohm. Each clock pulse adds one to the count, so Z moves to the next tap. After 7 the counter wraps to 0 and the sweep repeats every 8 ms.\n\nWATCH: V Z is a staircase: 4.40 V, then 3.83, 3.27, 2.72, 2.17, 1.63, 1.09 and 0.55 V, one step per clock pulse, then back to 4.40 V. S0 toggles on every clock, S1 every second clock and S2 every fourth, counting in binary.\n\nTRY: set RZ to 1k. It loads the divider so heavily that Z only reaches 2.26 V at the top and 0.09 V at the bottom."
+   "wrap": 44,
+   "text": "WHAT IT DOES: shows how a microcontroller can read eight sensors through one input pin. A counter steps an analog multiplexer through its eight positions, so the one output Z shows each tap in turn.\n\nHOW IT WORKS: nine 1 kohm resistors in series from 5 V to ground make a voltage divider with eight taps, at 4.44 V down to 0.56 V in steps of 0.56 V. They stand in for eight sensors. The 74HC161 counter counts the 1 kHz clock pulses, and its three low outputs S0, S1 and S2 are a binary number from 0 to 7. S0 to S2 are the address pins of the 4051, a multiplexer: it closes one of its eight internal switches, the one with that number, joining that tap to Z through about 100 ohm. Each clock pulse adds one to the count, so Z moves to the next tap. After 7 the counter wraps to 0 and the sweep repeats every 8 ms."
+  },
+  {
+   "at": [
+    57.0,
+    17.3
+   ],
+   "wrap": 44,
+   "text": "WATCH: V Z is a staircase: 4.40 V, then 3.83, 3.27, 2.72, 2.17, 1.63, 1.09 and 0.55 V, one step per clock pulse, then back to 4.40 V. S0 toggles on every clock, S1 every second clock and S2 every fourth, counting in binary.\n\nTRY: set RZ to 1k. It loads the divider so heavily that Z only reaches 2.26 V at the top and 0.09 V at the bottom."
   },
   {
    "at": [
@@ -206,11 +214,19 @@
  "ntc-thermal-shutdown": [
   {
    "at": [
-    0.1,
-    -13.34
+    41.7,
+    1
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: cuts power to a heater when it gets too hot. An NTC thermistor (a resistor whose resistance falls as it warms) is the thermometer and a relay is the switch.\n\nHOW IT WORKS: RT1 and RB1 divide 12 V, and as RT1 warms its resistance drops, so more of the 12 V lands on RB1 and SENSE rises. R2 and R3 halve 12 V into a fixed reference, VREF, of 6 V. Comparator U1 compares the two: with SENSE below 6 V its output is high, and above 6 V it is low. High output pushes current through RB into Q1, which pulls the relay coil to ground, so K1 closes and the heater runs. When SENSE passes 6 V, the output falls, Q1 and the coil turn off, K1 opens and the heater is cut. U1's 0.2 V of hysteresis means SENSE has to fall a little below where it tripped before the relay comes back, so the relay does not chatter at the trip point.\n\nWATCH: with t_amb at 60 C, SENSE is 7.56 V, above VREF, so the comparator output is 0 V, and the coil and heater currents are zero. At 40 C, SENSE is 5.43 V, the output is 12 V, I coil is 30 mA and I heater is 0.5 A.\n\nTRY: drag RT1's t_amb. The relay opens above about 45 C and closes below it. RT1 warms itself a little with its own current, so it trips at a slightly lower ambient than the divider alone suggests."
+   "wrap": 44,
+   "text": "WHAT IT DOES: cuts power to a heater when it gets too hot. An NTC thermistor (a resistor whose resistance falls as it warms) is the thermometer and a relay is the switch.\n\nHOW IT WORKS: RT1 and RB1 divide 12 V, and as RT1 warms its resistance drops, so more of the 12 V lands on RB1 and SENSE rises. R2 and R3 halve 12 V into a fixed reference, VREF, of 6 V. Comparator U1 compares the two: with SENSE below 6 V its output is high, and above 6 V it is low. High output pushes current through RB into Q1, which pulls the relay coil to ground, so K1 closes and the heater runs. When SENSE passes 6 V, the output falls, Q1 and the coil turn off, K1 opens and the heater is cut. U1's 0.2 V of hysteresis means SENSE has to fall a little below where it tripped before the relay comes back, so the relay does not chatter at the trip point."
+  },
+  {
+   "at": [
+    41.7,
+    17.3
+   ],
+   "wrap": 44,
+   "text": "WATCH: with t_amb at 60 C, SENSE is 7.56 V, above VREF, so the comparator output is 0 V, and the coil and heater currents are zero. At 40 C, SENSE is 5.43 V, the output is 12 V, I coil is 30 mA and I heater is 0.5 A.\n\nTRY: drag RT1's t_amb. The relay opens above about 45 C and closes below it. RT1 warms itself a little with its own current, so it trips at a slightly lower ambient than the divider alone suggests."
   },
   {
    "at": [
@@ -410,11 +426,19 @@
  "relay-self-hold-start-stop": [
   {
    "at": [
-    7.3,
-    -6.24
+    50.0,
+    10
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: the classic start/stop circuit: a brief press of START turns a relay on, and it stays on by itself until STOP is pressed. Motor starters work this way.\n\nHOW IT WORKS: the START pulse passes through D1 to K1's coil, which pulls in about 3 ms later. K1's normally open contact is wired from STOPV, the supply that goes through the STOP button, to the top of the coil. So once it closes, the relay feeds its own coil, and START can be released. That is called self-holding. STOP is a normally closed button in series with that supply, so pressing it breaks the feed: in the simulation STOPV dips to 0 V at 40 ms, K1 drops out, and the contact opens. When STOP is released, the coil is still not fed, so the relay stays off until START is pressed again. D1 stops the holding supply from flowing back into the START source, and D2 is a loop for the coil's current when it is switched off. D3 lights while the coil is powered.\n\nWATCH: START pulses at 5 to 8 ms and 60 to 63 ms. COILP is 12 V from the first press and stays at 12 V after START ends, until STOPV dips at 40 to 44 ms. It then stays at 0 V after STOPV returns, until the second START at 60 ms.\n\nTRY: shorten the first START pulse so it ends at 7.5 ms instead of 8 ms (edit VSTART's points). It is gone before the contact has closed (3 ms of travel), so the first press does nothing."
+   "wrap": 50,
+   "text": "WHAT IT DOES: the classic start/stop circuit: a brief press of START turns a relay on, and it stays on by itself until STOP is pressed. Motor starters work this way.\n\nHOW IT WORKS: the START pulse passes through D1 to K1's coil, which pulls in about 3 ms later. K1's normally open contact is wired from STOPV, the supply that goes through the STOP button, to the top of the coil. So once it closes, the relay feeds its own coil, and START can be released. That is called self-holding. STOP is a normally closed button in series with that supply, so pressing it breaks the feed: in the simulation STOPV dips to 0 V at 40 ms, K1 drops out, and the contact opens. When STOP is released, the coil is still not fed, so the relay stays off until START is pressed again. D1 stops the holding supply from flowing back into the START source, and D2 is a loop for the coil's current when it is switched off. D3 lights while the coil is powered."
+  },
+  {
+   "at": [
+    50.0,
+    26.3
+   ],
+   "wrap": 50,
+   "text": "WATCH: START pulses at 5 to 8 ms and 60 to 63 ms. COILP is 12 V from the first press and stays at 12 V after START ends, until STOPV dips at 40 to 44 ms. It then stays at 0 V after STOPV returns, until the second START at 60 ms.\n\nTRY: shorten the first START pulse so it ends at 7.5 ms instead of 8 ms (edit VSTART's points). It is gone before the contact has closed (3 ms of travel), so the first press does nothing."
   },
   {
    "at": [
@@ -530,11 +554,19 @@
  "two-relay-interlock": [
   {
    "at": [
-    9.1,
-    -2.14
+    58.0,
+    16
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: stops forward and reverse contactors (relays that switch a motor) from ever being on together, which would short the supply through the motor's reversing contacts.\n\nHOW IT WORKS: K1 (forward) and K2 (reverse) each have a coil and an SPDT contact. Each coil is fed through the other relay's normally closed contact. FWD goes through K2's NC contact to K1's coil, and REV goes through K1's NC contact to K2's coil. If K1 is on, its NC contact is open, so REV cannot reach K2's coil, and pressing REV does nothing. If K2 is on, FWD cannot reach K1 in the same way. Whichever is pressed first wins. D1 and D2 give each coil a loop for turn-off.\n\nWATCH: FWD is high from 5 to 40 ms and REV from 20 to 70 ms. K1 turns on at 5 ms and stays on, so K2 stays off while REV overlaps (20 to 40 ms). When FWD ends and K1 drops out (about 42 ms), K2 takes over because REV is still held, until 70 ms. The green LED shows K1 on and the red shows K2 on.\n\nTRY: make REV press first: set REV to start at 5 ms and FWD at 20 ms. K2 now wins and FWD is ignored until REV is released."
+   "wrap": 44,
+   "text": "WHAT IT DOES: stops forward and reverse contactors (relays that switch a motor) from ever being on together, which would short the supply through the motor's reversing contacts.\n\nHOW IT WORKS: K1 (forward) and K2 (reverse) each have a coil and an SPDT contact. Each coil is fed through the other relay's normally closed contact. FWD goes through K2's NC contact to K1's coil, and REV goes through K1's NC contact to K2's coil. If K1 is on, its NC contact is open, so REV cannot reach K2's coil, and pressing REV does nothing. If K2 is on, FWD cannot reach K1 in the same way. Whichever is pressed first wins. D1 and D2 give each coil a loop for turn-off."
+  },
+  {
+   "at": [
+    58.0,
+    30.2
+   ],
+   "wrap": 44,
+   "text": "WATCH: FWD is high from 5 to 40 ms and REV from 20 to 70 ms. K1 turns on at 5 ms and stays on, so K2 stays off while REV overlaps (20 to 40 ms). When FWD ends and K1 drops out (about 42 ms), K2 takes over because REV is still held, until 70 ms. The green LED shows K1 on and the red shows K2 on.\n\nTRY: make REV press first: set REV to start at 5 ms and FWD at 20 ms. K2 now wins and FWD is ignored until REV is released."
   },
   {
    "at": [

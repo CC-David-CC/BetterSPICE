@@ -62,11 +62,19 @@
  "edge-detector-xor-delay": [
   {
    "at": [
-    6,
-    1.8
+    56.0,
+    12
    ],
-   "wrap": 90,
-   "text": "WHAT IT DOES: makes a short pulse each time a signal changes. RISE pulses on rising edges, FALL on falling edges and BOTH on every edge.\n\nHOW IT WORKS: B1 makes a copy of IN that is 1 us late, so for 1 us after any edge IN and the copy disagree. After a rising edge IN is high while the copy is still low: A1 (AND of IN and the inverted copy from N1) is high only then. After a falling edge IN is low while the copy is still high: A2 (AND of inverted IN from N2 and the copy) is high only then. XOR gate X1 is high whenever the two differ, which covers both kinds of edge. The pulse width is the delay.\n\nWATCH: IN is a 5 kHz square wave, high for 80 us of every 200 us. RISE pulses at 0 us and 200 us, FALL at 80 us and 280 us, and BOTH at all of them. Each pulse is 1 us wide.\n\nTRY: change B1's tpd to 5u. The pulses become 5 us wide."
+   "wrap": 44,
+   "text": "WHAT IT DOES: makes a short pulse each time a signal changes. RISE pulses on rising edges, FALL on falling edges and BOTH on every edge.\n\nHOW IT WORKS: B1 makes a copy of IN that is 1 us late, so for 1 us after any edge IN and the copy disagree. After a rising edge IN is high while the copy is still low: A1 (AND of IN and the inverted copy from N1) is high only then. After a falling edge IN is low while the copy is still high: A2 (AND of inverted IN from N2 and the copy) is high only then. XOR gate X1 is high whenever the two differ, which covers both kinds of edge. The pulse width is the delay."
+  },
+  {
+   "at": [
+    56.0,
+    24.7
+   ],
+   "wrap": 44,
+   "text": "WATCH: IN is a 5 kHz square wave, high for 80 us of every 200 us. RISE pulses at 0 us and 200 us, FALL at 80 us and 280 us, and BOTH at all of them. Each pulse is 1 us wide.\n\nTRY: change B1's tpd to 5u. The pulses become 5 us wide."
   },
   {
    "at": [
@@ -112,11 +120,19 @@
  "non-overlapping-two-phase-clock": [
   {
    "at": [
-    6,
-    -4.4
+    50.0,
+    8
    ],
-   "wrap": 90,
-   "text": "WHAT IT DOES: makes two clocks, PHI1 and PHI2, that are never high at the same time, with a short gap between them. Switched-capacitor and dynamic logic circuits need this, so that two switches never close together.\n\nHOW IT WORKS: N0 inverts the 20 kHz clock. A NOR gate is high only when both its inputs are low. G1 gets inverted CLK and PHI2 (delayed by B2), so PHI1 can be high only while CLK is high and PHI2 has been low for the delay. G2 gets CLK and PHI1 (delayed by B1), so PHI2 can be high only while CLK is low and PHI1 has been low for the delay. When CLK rises, G2 forces PHI2 low at once. G1 cannot raise PHI1 until B2 passes the news of PHI2 falling, 0.5 us later. When CLK falls it works the same the other way. Each phase waits for the other to be seen low before it rises, which leaves a dead time equal to the delay.\n\nWATCH: CLK rises at 0. PHI2 falls at 0.01 us and PHI1 rises at 0.52 us. CLK falls at 25 us. PHI1 falls at 25.02 us and PHI2 rises at 25.53 us. PHI1 and PHI2 are never high together.\n\nTRY: change both B1 and B2 to tpd = 1u. The gap between the phases doubles to 1.0 us."
+   "wrap": 46,
+   "text": "WHAT IT DOES: makes two clocks, PHI1 and PHI2, that are never high at the same time, with a short gap between them. Switched-capacitor and dynamic logic circuits need this, so that two switches never close together.\n\nHOW IT WORKS: N0 inverts the 20 kHz clock. A NOR gate is high only when both its inputs are low. G1 gets inverted CLK and PHI2 (delayed by B2), so PHI1 can be high only while CLK is high and PHI2 has been low for the delay. G2 gets CLK and PHI1 (delayed by B1), so PHI2 can be high only while CLK is low and PHI1 has been low for the delay. When CLK rises, G2 forces PHI2 low at once. G1 cannot raise PHI1 until B2 passes the news of PHI2 falling, 0.5 us later. When CLK falls it works the same the other way. Each phase waits for the other to be seen low before it rises, which leaves a dead time equal to the delay."
+  },
+  {
+   "at": [
+    50.0,
+    23.6
+   ],
+   "wrap": 46,
+   "text": "WATCH: CLK rises at 0. PHI2 falls at 0.01 us and PHI1 rises at 0.52 us. CLK falls at 25 us. PHI1 falls at 25.02 us and PHI2 rises at 25.53 us. PHI1 and PHI2 are never high together.\n\nTRY: change both B1 and B2 to tpd = 1u. The gap between the phases doubles to 1.0 us."
   },
   {
    "at": [
