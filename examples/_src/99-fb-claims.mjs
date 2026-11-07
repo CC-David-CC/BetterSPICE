@@ -13,6 +13,8 @@ const is = (R, net, t0, t1, key, want, tol, what = `${net} ${key}`) => {
 const val = (R, g, want, tol, what) => { R.logs.push(`${what} = ${g.toPrecision(4)} (want ${want} +- ${tol})`); return Math.abs(g - want) <= tol ? [] : [`${what}: ${g.toPrecision(4)}, expected ${want} +- ${tol}`]; };
 
 export const checks = {
+  // OUT is the inverted copy of IN: it falls 0.74 us after IN rises and rises 0.38 us after IN falls (LED filter 25 ns, tp 48 ns; measured, the real part is about 50 ns)
+  'optocoupler-6n137-high-speed': R => { const ir = R.edges('IN', 'rise', 2.5).filter(t => t > 20e-6), of = R.edges('OUT', 'fall', 2.5).filter(t => t > 20e-6), id = R.edges('IN', 'fall', 2.5).filter(t => t > 20e-6), or = R.edges('OUT', 'rise', 2.5).filter(t => t > 20e-6); return [...val(R, of[0] - ir[0], 0.74e-6, 0.06e-6, 'fall delay'), ...val(R, or.find(t => t > id[0]) - id[0], 0.38e-6, 0.06e-6, 'rise delay')]; },
   // locked: V ctrl = (100 kHz - 80 kHz) / (20 kHz/V) = 1.000 V; FOUT = 10 x the 10 kHz reference (this check also needs the run to be long enough, 14 ms to 20 mV)
   'pll-lock': R => [...is(R, 'VCTRL', 0.018, 0.02, 'mean', 1.0, 0.02, 'settled V ctrl'), ...val(R, R.freq('FOUT', 0.018, 0.02), 1e5, 1e3, 'locked FOUT')],
   // wet (7 to 18 ms): 20 kohm + 1 kohm from 5 V gives (5 - 1.4) / 21 k = 0.17 mA into two cascaded junctions (base at about 1.4 V), times beta1 x beta2 = fully on, the buzzer takes its full 0.26 A; dry: leakage only

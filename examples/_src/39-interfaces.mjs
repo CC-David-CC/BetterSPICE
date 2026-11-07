@@ -145,11 +145,11 @@ fn step(s, t, ain) {
   });
 
   def({ slug: 'optocoupler-6n137-high-speed', category: cat, name: 'High-speed logic optocoupler (6N137)',
-    description: 'The 6N137 is a logic-output optocoupler built for fast serial links: a 11 mA LED current from the 330 Ω resistor switches its open-collector output, which the 1 kΩ pull-up turns into a logic level. OUT is the inverted, isolated copy of the 200 kHz input, delayed by the optocoupler (about half a microsecond in this model).',
+    description: 'The 6N137 is a logic-output optocoupler built for fast serial links: a 11 mA LED current from the 330 Ω resistor switches its open-collector output, which the 1 kΩ pull-up turns into a logic level. OUT is the inverted, isolated copy of the 200 kHz input, delayed by the optocoupler: with the LED filter at 25 ns and a 48 ns propagation delay, OUT falls 0.74 µs after IN rises and rises 0.38 µs after it falls (the output stage of the model is slower than a real 6N137, whose datasheet gives about 50 ns; the default 4 µs LED filter, made for phototransistors, gave 1.4 µs).',
     sim: sim(60e-6, 6e-6, 2e-8) }, L => {
     L.supply(3, 4); L.vsq('VI', 9, 4, 'IN', 200000);
     L.two('R1', 'res', [18, 14], 'r', 6, { r: 330 }, undefined, ['IN', 'A']);
-    L.sym('U1', 'opto', [38, 18], 'r', {}, 'logic', ['A', 'GND', 'VCC', 'OUT', 'GND', 'VCC']);
+    L.sym('U1', 'opto', [38, 18], 'r', { tr: 2.5e-8, tp: 4.8e-8 }, 'logic', ['A', 'GND', 'VCC', 'OUT', 'GND', 'VCC']); // tr: the LED current filter at the 6N137's 25 ns, tp: its 48 ns propagation delay
     L.two('R2', 'res', [48, 8], 'd', 4, { r: 1000 }, undefined, ['VCC', 'OUT']);
     probes(L, 'IN', 'OUT');
   });
