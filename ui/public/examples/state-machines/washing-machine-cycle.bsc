@@ -44,6 +44,8 @@
     {"label":"DONE","kind":"v","at":[23,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[9,27.5],"text":"START (2 ms pulse): fill 4, wash 8, drain 4, spin 6, done 5 ms,\nthen idle.\nD1 VALVE (fill), D2 MOTOR (wash, spin), D3 PUMP (drain, spin),\nD4 DONE.","explain":true}
+    {"kind":"text","at":[8,27.5],"text":"WHAT IT DOES: runs the programme of a washing machine: fill with water, wash,\ndrain, spin, and then show that it is done. One press of START runs the whole\ncycle by itself. The times are in milliseconds here, but stand for minutes.\n\nHOW IT WORKS: U1 is a chain of states, and each one switches the parts needed at\nthat step. It sits in idle until START goes high. Then each step lasts a fixed\ntime and moves on to the next: fill 4 ms (VALVE on: water flows in), wash 8 ms\n(MOTOR on: the drum turns), drain 4 ms (PUMP on: water goes out), spin 6 ms\n(MOTOR and PUMP together: the drum spins while the pump keeps clearing water)\nand done 5 ms (DONE lamp), and then back to idle to wait for the next START.\nWalk-through: START at 2 ms moves the machine from idle to fill: VALVE rises and\nstays up to 6 ms. MOTOR is high from 6 to 14 ms, PUMP from 14 to 18 ms, MOTOR\nand PUMP together from 18 to 24 ms, DONE from 24 to 29 ms. At 29 ms every output\nis low again.\n\nTRY: change the wash delay to 4 ms and the drain delay to 2 ms. MOTOR now runs\nfrom 6 to 10 ms, PUMP from 10 to 12 ms, the spin from 12 to 18 ms, and DONE from\n18 to 23 ms.","explain":true},
+    {"kind":"text","at":[2,10],"text":"VS is the START button:\none pulse at 2 ms.","explain":true},
+    {"kind":"text","at":[40,12],"text":"D1 (blue) is the inlet valve,\nD2 (green) the drum motor, D3\n(yellow) the drain pump and D4\n(white) the DONE lamp.","explain":true}
   ]
 }

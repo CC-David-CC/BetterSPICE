@@ -49,6 +49,9 @@
     {"label":"R","kind":"v","at":[43,30]}
   ],
   "graphics": [
-    {"kind":"text","at":[8,34],"text":"UC counts 0 to 3. NG inverts Q1: green for states 0 and 1. AY =\nQ1 and not Q0 (NQ inverts Q0):\nyellow for state 2. AR = Q1 and Q0: red for state 3. A counter\nplus decoding gates, no FSM block.","explain":true}
+    {"kind":"text","at":[8,33],"text":"WHAT IT DOES: runs a three-lamp traffic light from a two-bit\ncounter and three gates. There is no state-machine block: the\ncounter remembers where in the cycle the light is, and the\ngates turn that number into lamps.\n\nHOW IT WORKS: UC counts the clock pulses and its outputs Q1\nand Q0 give the count 0, 1, 2, 3 and back to 0. Green is on\nwhen Q1 is 0, which is counts 0 and 1: NG simply inverts Q1.\nYellow is on when Q1 is 1 and Q0 is 0, which is count 2: NQ\ninverts Q0 and AY ANDs the result with Q1. Red is on when Q1\nand Q0 are both 1, which is count 3: AR ANDs them. Exactly one\nlamp is on at each count.\nTake count 2 (Q1=1, Q0=0). NG sees 1 and outputs 0, so green\nis off. NQ turns Q0=0 into 1, so AY sees 1 and 1 and goes\nhigh: yellow is on. AR sees 1 and 0, so red is off. On the\nnext clock Q0 rises: NQ now outputs 0 and yellow goes off,\nwhile AR sees 1 and 1 and red goes on.","explain":true},
+    {"kind":"text","at":[30.06,33],"text":"WATCH: the counter takes a clock edge at 0 ms, so it starts at\n1, not 0. At 0.3 ms the count is 1 and green is on, at 1.3 ms\nyellow (count 2), at 2.3 ms red (count 3), at 3.3 ms green\nagain (count 0). In steady state green lasts 2 ms, yellow 1 ms\nand red 1 ms of each 4 ms.\n\nTRY: set VC's freq to 500. Each count lasts 2 ms: green 4 ms,\nyellow 2 ms, red 2 ms, an 8 ms cycle.","explain":true},
+    {"kind":"text","at":[19.5,10],"text":"NG inverts Q1: green\nlights when Q1 is low.","explain":true},
+    {"kind":"text","at":[27,25],"text":"AY needs Q1 high and Q0 low,\nso it lights only at count 2.\nAR needs both high: count 3.","explain":true}
   ]
 }

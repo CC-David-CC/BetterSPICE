@@ -37,6 +37,10 @@
     {"label":"UNLOCKED","kind":"v","at":[25,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[21,23],"text":"FSM U1: locked <-> unlocked. COIN unlocks, PUSH locks;\nanything else changes nothing. LOCKED lights D1 (red),\nUNLOCKED lights D2 (green). Stimulus: PUSH at 3 ms, COIN 8,\nCOIN 14, PUSH 20, PUSH 26 ms.","explain":true}
+    {"kind":"text","at":[8,29],"text":"WHAT IT DOES: the control of a coin-operated turnstile. It\nstarts locked. A coin unlocks it and a push through it locks\nit again. Anything else does nothing: pushing a locked\nturnstile, or putting more coins into an unlocked one.\n\nHOW IT WORKS: PUSH has to do different things at different\ntimes (nothing when locked, lock when unlocked), so the\ncircuit has to remember which situation it is in. U1 does that\nwith two states: locked (LOCKED output high, red lamp) and\nunlocked (UNLOCKED output high, green lamp). Locked has one\nrule: COIN moves to unlocked. Unlocked has one rule: PUSH\nmoves to locked. An input with no rule in the current state\nchanges nothing.\nWalk-through: PUSH at 3 ms while locked: no rule, so LOCKED\nstays at 4.6 V. COIN at 8 ms: LOCKED falls to 0 V and UNLOCKED\nrises to 4.6 V. A second COIN at 14 ms changes nothing. PUSH\nat 20 ms: back to locked. PUSH at 26 ms: nothing.","explain":true},
+    {"kind":"text","at":[30.06,29],"text":"TRY: add a transition from unlocked to locked with an after of\n5 ms. If nobody pushes, the turnstile now locks itself 5 ms\nafter the coin: LOCKED is high again at 13.5 ms, the coin at\n14 ms unlocks it, and it relocks at about 19 ms.","explain":true},
+    {"kind":"text","at":[2,12],"text":"VC is the coin slot, VP the push\nsensor: one short 5 V pulse for\neach event.","explain":true},
+    {"kind":"text","at":[30,22.5],"text":"D1 (red) shows LOCKED, D2 (green)\nshows UNLOCKED.","explain":true},
+    {"kind":"text","at":[20,8.5],"text":"U1 is the state machine: in0 is COIN,\nin1 is PUSH; out0 is LOCKED, out1 is\nUNLOCKED.","explain":true}
   ]
 }

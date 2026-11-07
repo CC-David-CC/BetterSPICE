@@ -49,7 +49,9 @@
     {"label":"DONT","kind":"v","at":[23,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[38.5,8],"text":"Moore FSM: green until REQ\n(4 ms minimum), yellow 2 ms,\nred + WALK 5 ms, all-red\nclear 2 ms, then green again.","explain":true},
-    {"kind":"text","at":[38.5,13],"text":"D1..D3: car red,\nyellow, green. D4 blue =\nWALK, D5 orange = DONT.","explain":true}
+    {"kind":"text","at":[38.5,5],"text":"WHAT IT DOES: the lights at a pedestrian crossing. Cars have\ngreen until someone presses REQ. Then the cars get yellow,\nthen red while the pedestrian gets WALK, and then green again.\n\nHOW IT WORKS: U1 has four states and each one fixes all five\nlamps: green (cars green, pedestrians DONT WALK), yellow (cars\nyellow, DONT WALK), walk (cars red, WALK) and clear (cars red,\nDONT WALK again, so late walkers can finish crossing before\nthe cars start). Only the green state waits for an input: it\nleaves for yellow when REQ is high and it has lasted at least\n4 ms, so a stream of presses cannot keep the traffic stopped.\nThe other three leave on a timer: yellow 2 ms, walk 5 ms,\nclear 2 ms.\nWalk-through: the first press is at 5 ms, when green has\nlasted 5 ms, so the machine moves to yellow at once: D2 is lit\nfrom 5 to 7 ms. Then red and WALK (D1 and D4) from 7 to 12 ms,\nred and DONT WALK (D1 and D5) from 12 to 14 ms, and green (D3\nand D5) from 14 ms. The second press at 18 ms comes just as\ngreen has lasted its 4 ms, so it works at once too.","explain":true},
+    {"kind":"text","at":[38.5,19.58],"text":"TRY: make only one REQ pulse, at 2 ms. It comes before green\nhas lasted 4 ms, and U1 does not remember presses, so it is\nignored and the lamps stay green for the whole 30 ms.","explain":true},
+    {"kind":"text","at":[38.5,23],"text":"D1, D2 and D3 are the car lamps red, yellow\nand green. D4 (blue) is WALK and D5 (orange)\nis DONT WALK.","explain":true},
+    {"kind":"text","at":[1.5,11.5],"text":"VR is the REQ\nbutton.","explain":true}
   ]
 }

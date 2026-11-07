@@ -52,6 +52,7 @@
     {"label":"L5","kind":"v","at":[25,25]}
   ],
   "graphics": [
-    {"kind":"text","at":[41,12],"text":"FSM U1 has ten states, one step per 1 ms clock:\nLED 1 to 6 and back 5 to 2, so the cycle is 10 ms.\nOutputs L0..L5 drive the six LEDs D1..D6.","explain":true}
+    {"kind":"text","at":[41,10],"text":"WHAT IT DOES: lights one LED at a time and sweeps the light\nalong a row of six LEDs and back again, like the scanner on\nthe car in a 1980s TV series.\n\nHOW IT WORKS: U1 is a state machine with ten states, s0 to s9,\none per step of the sweep. Each state turns on exactly one\noutput: s0 lights L0, s1 L1 and so on up to s5, which lights\nL5. Then the light returns: s6 lights L4, s7 L3, s8 L2, s9 L1,\nand s9 goes back to s0. That is why there are ten states for\nsix LEDs: the two end LEDs appear once and the four middle\nones twice, so the light does not stop at the ends. U1's own 1\nkHz clock moves it on one state per tick, so every LED stays\nlit for 1 ms and a whole sweep takes 10 ms. The machine uses\nno input; its in0 pin is tied to ground.\n\nWATCH: L0 is high from 0 to 1 ms; at the 1 ms tick it falls\nand L1 rises. At 5.2 ms L5 is high; at 6.2 ms it is L4 on the\nway back; at 9.2 ms L1; at 10.2 ms L0 again.\n\nTRY: set U1's clk to 2000. Every step takes 0.5 ms, L5 is lit\nat 2.6 ms and L0 comes back at 5.1 ms: the sweep takes 5 ms.","explain":true},
+    {"kind":"text","at":[41,26.5],"text":"Each output drives its LED through\n330 ohm: L0 lights D1 at the top, L5\nlights D6 at the bottom.","explain":true}
   ]
 }

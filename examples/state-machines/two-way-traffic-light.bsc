@@ -52,6 +52,7 @@
     {"label":"EWG","kind":"v","at":[27,25]}
   ],
   "graphics": [
-    {"kind":"text","at":[43,10],"text":"FSM with six timed states: NS green 5 ms, NS yellow 1.5 ms,\nall red 1 ms, EW green 5 ms, EW yellow 1.5 ms, all red 1 ms:\na 15 ms cycle. D1..D3 are NS red, yellow, green; D4..D6 are\nEW red, yellow, green. The all-red gaps keep both from green.","explain":true}
+    {"kind":"text","at":[43,6],"text":"WHAT IT DOES: runs the signals at a crossing of two roads.\nNorth-south (NS) and east-west (EW) get green in turn, with a\npause when both are red.\n\nHOW IT WORKS: U1 goes round six states in a fixed loop and takes\nno input: each state simply ends when its time is up. NS green 5\nms, NS yellow 1.5 ms, all red 1 ms, EW green 5 ms, EW yellow 1.5\nms, all red 1 ms, and then NS green again. Every state sets all\nsix lamps: while NS has green, EW is red; while EW has green, NS\nis red. The all-red states let cars still in the junction clear\nbefore the other road is let in, and no state has both greens\non, so the two roads are never green together. A full cycle\ntakes 15 ms.\nWalk-through: at 2.5 ms NSG and EWR are high. At 5.5 ms NSY and\nEWR. At 7 ms both reds, NSR and EWR. At 10 ms NSR and EWG. At 13\nms NSR and EWY. At 14.5 ms both reds again, and from 15 ms NSG\nreturns.\n\nTRY: lengthen the nsg to nsy delay from 5 ms to 8 ms. NSG now\nstays high until 8 ms, NSY follows (8.5 ms), EWG starts at 11 ms\nand the cycle is 18 ms long.","explain":true},
+    {"kind":"text","at":[43,24],"text":"D1 to D3 are NS red, yellow and\ngreen. D4 to D6 are EW red, yellow\nand green.","explain":true}
   ]
 }

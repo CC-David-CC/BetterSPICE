@@ -2,107 +2,359 @@
  "combination-lock-fsm": [
   {
    "at": [
-    32,
+    -9.0,
+    11
+   ],
+   "wrap": 70,
+   "text": "WHAT IT DOES: a keypad lock with three keys. It opens only when the keys are pressed in the order K2, K1, K3, and any wrong key sends it back to the start. The yellow lamp (PROGRESS) says \"so far so good\"; the green lamp (UNLOCK) stands for the solenoid that frees the lock.\n\nHOW IT WORKS: U1 is a state machine: it remembers how far through the code you are by being in one of four states, start, s1, s2 and open. Each key press is an input, and only the right key moves it forward. In start only K2 counts: it moves to s1 and PROGRESS goes high. In s1 only K1 is right: it moves to s2, while K2 or K3 drops back to start. In s2 only K3 is right: it moves to open, while K1 or K2 drops back to start. In open, UNLOCK is high for 4 ms and the machine then returns to start by itself, so the lock re-arms. Each state must last 0.1 ms before it looks at the next key, so one short key pulse cannot be counted twice.\nWrong try: K2 at 3 ms moves start to s1 and PROGRESS rises to 4.6 V. K3 at 8 ms is not what s1 wants, so U1 falls back to start and PROGRESS falls to 0 V. UNLOCK never rises."
+  },
+  {
+   "at": [
+    -9.0,
+    24.86
+   ],
+   "wrap": 70,
+   "text": "WATCH: right try: K2 at 14 ms (PROGRESS high), K1 at 18 ms (still high, now in s2), K3 at 22 ms: UNLOCK rises to 4.6 V and PROGRESS falls, because the open state lights only UNLOCK. UNLOCK falls again at about 26 ms.\n\nTRY: in U1's transition table change the delay of the open to start transition from 4 ms to 8 ms. UNLOCK then stays high until about 30 ms."
+  },
+  {
+   "at": [
+    8.0,
+    36
+   ],
+   "wrap": 40,
+   "text": "V1, V2 and V3 are the three keys. Each press is a 5 V pulse of 0.05 ms: K2 at 3 and 14 ms, K3 at 8 and 22 ms, K1 at 18 ms."
+  },
+  {
+   "at": [
+    31.0,
     25
    ],
-   "text": "FSM U1: start -> s1 on K2, s1 -> s2 on K1, s2 -> open on K3.\nAny other key goes back to start. s1 and s2 light PROGRESS (D1);\nopen lights UNLOCK (D2) for 4 ms, then it re-arms.\nStimulus: K2, K3 (wrong) at 3 and 8 ms, then K2, K1, K3 at\n14, 18 and 22 ms (right code)."
+   "wrap": 40,
+   "text": "U1 is the state machine. Its inputs are the three keys; out0 is PROGRESS (high in s1 and s2) and out1 is UNLOCK (high in open)."
+  },
+  {
+   "at": [
+    37.0,
+    10.5
+   ],
+   "wrap": 32,
+   "text": "Each 330 ohm resistor limits the current of its lamp."
   }
  ],
  "elevator-door-controller": [
   {
    "at": [
-    21,
-    23
+    17.0,
+    27.5
    ],
-   "text": "FSM: closed -> opening on OPEN; opening 3 ms, open 4 ms,\nclosing 3 ms, then closed. SENSOR during closing sends it back\nto opening. MOTOR_OPEN drives D1 (green), MOTOR_CLOSE drives\nD2 (red)."
+   "wrap": 86,
+   "text": "WHAT IT DOES: controls the motor of a lift door. Pressing OPEN opens the door, it waits, and then closes by itself. If something breaks the light curtain (SENSOR) while the door is closing, the door turns round and opens again, so it cannot shut on a person.\n\nHOW IT WORKS: U1 has four states and each one decides which motor winding is driven: closed (both outputs low), opening (MOTOR_OPEN high), open (both low: the door just waits) and closing (MOTOR_CLOSE high). A state ends in one of two ways: an input, or a timer. Closed waits for OPEN. Opening ends after 3 ms, open after 4 ms and closing after 3 ms. The one special rule: while in closing, a high SENSOR sends the machine straight back to opening. SENSOR is not looked at in any other state.\nWalk-through: OPEN pulses at 2 ms, so the machine leaves closed for opening and MOTOR_OPEN rises to 4.6 V until 5 ms. Open lasts to 9 ms. Closing starts at 9 ms and MOTOR_CLOSE rises. At 11.5 ms SENSOR goes high: MOTOR_CLOSE falls and MOTOR_OPEN comes back at once, so the door reverses. It opens until 14.5 ms, waits to 18.5 ms, closes from 18.5 to 21.5 ms and is closed again.\n\nWATCH: the two motor outputs are never high together; between the two there is always a state (open or closed) with both low."
+  },
+  {
+   "at": [
+    17.0,
+    42.08
+   ],
+   "wrap": 86,
+   "text": "TRY: change the delay of the open to closing transition from 4 ms to 8 ms. Closing now starts at 13 ms, after the SENSOR pulse (11.5 to 12.5 ms) is over, so the pulse is ignored and MOTOR_CLOSE stays high from 13 to 16 ms."
+  },
+  {
+   "at": [
+    2.0,
+    12
+   ],
+   "wrap": 32,
+   "text": "VB is the OPEN button, one pulse at 2 ms. VS is the light curtain: it is broken from 11.5 to 12.5 ms."
+  },
+  {
+   "at": [
+    19.0,
+    22.5
+   ],
+   "wrap": 32,
+   "text": "U1: in0 is OPEN, in1 is SENSOR. Its four states and delays are in its transition table."
+  },
+  {
+   "at": [
+    28.0,
+    10.5
+   ],
+   "wrap": 34,
+   "text": "D1 (green) shows the open winding driven, D2 (red) the close winding."
   }
  ],
  "knight-rider-scanner": [
   {
    "at": [
-    41,
-    12
+    41.0,
+    10
    ],
-   "text": "FSM U1 has ten states, one step per 1 ms clock:\nLED 1 to 6 and back 5 to 2, so the cycle is 10 ms.\nOutputs L0..L5 drive the six LEDs D1..D6."
+   "wrap": 62,
+   "text": "WHAT IT DOES: lights one LED at a time and sweeps the light along a row of six LEDs and back again, like the scanner on the car in a 1980s TV series.\n\nHOW IT WORKS: U1 is a state machine with ten states, s0 to s9, one per step of the sweep. Each state turns on exactly one output: s0 lights L0, s1 L1 and so on up to s5, which lights L5. Then the light returns: s6 lights L4, s7 L3, s8 L2, s9 L1, and s9 goes back to s0. That is why there are ten states for six LEDs: the two end LEDs appear once and the four middle ones twice, so the light does not stop at the ends. U1's own 1 kHz clock moves it on one state per tick, so every LED stays lit for 1 ms and a whole sweep takes 10 ms. The machine uses no input; its in0 pin is tied to ground.\n\nWATCH: L0 is high from 0 to 1 ms; at the 1 ms tick it falls and L1 rises. At 5.2 ms L5 is high; at 6.2 ms it is L4 on the way back; at 9.2 ms L1; at 10.2 ms L0 again.\n\nTRY: set U1's clk to 2000. Every step takes 0.5 ms, L5 is lit at 2.6 ms and L0 comes back at 5.1 ms: the sweep takes 5 ms."
+  },
+  {
+   "at": [
+    41.0,
+    26.5
+   ],
+   "wrap": 36,
+   "text": "Each output drives its LED through 330 ohm: L0 lights D1 at the top, L5 lights D6 at the bottom."
   }
  ],
  "led-dice-fsm": [
   {
    "at": [
-    41,
+    41.0,
     10
    ],
-   "text": "While ROLL is held the FSM steps f1 to f6 every 0.2 ms (5 kHz),\ntoo fast to see; on release it stops on one face. The seven\noutputs (TL, TR, ML, C, MR, BL, BR) drive the LEDs in a die\npattern. ROLL is held 2 to 6.4 ms and 14 to 22.1 ms."
+   "wrap": 62,
+   "text": "WHAT IT DOES: an electronic die. While ROLL is held the display runs through the faces 1 to 6 far too fast to follow. When you let go it stops, showing whichever face it was on.\n\nHOW IT WORKS: U1 has six states, f1 to f6, one for each face, and each state switches on the LEDs of that face: TL, TR / ML, C, MR / BL, BR, laid out like the spots of a die. f1 lights only C. f2 lights TL and BR. f3 lights TL, C and BR. f4 lights the four corners. f5 lights the corners and C. f6 lights both side columns (TL, ML, BL, TR, MR, BR). The only rule is: while ROLL is high, move to the next face at every tick of U1's 5 kHz clock (every 0.2 ms), f6 going round to f1. While ROLL is low the machine stays where it is. The face you get depends on exactly when the button is released against the clock, and nobody can time that to 0.2 ms.\nIn the run, ROLL is high from 2 to 6.37 ms: that is about 22 ticks, so U1 goes round the six faces a few times and stops on f4 (TL, TR, BL and BR high, C low). The second roll, 14 to 22.1 ms, stops on f2 (TL and BR).\n\nTRY: end the first roll at 6.0 ms instead of 6.37 ms. U1 stops one face earlier, on f3: TL, C and BR high."
+  },
+  {
+   "at": [
+    2.0,
+    10
+   ],
+   "wrap": 28,
+   "text": "VR is the ROLL button: a 5 V pulse while the button is held."
+  },
+  {
+   "at": [
+    41.0,
+    27.5
+   ],
+   "wrap": 36,
+   "text": "Seven LEDs in the pattern of a die, each from one output through 330 ohm."
   }
  ],
  "pedestrian-crossing-controller": [
   {
    "at": [
     38.5,
-    8
+    5
    ],
-   "text": "Moore FSM: green until REQ\n(4 ms minimum), yellow 2 ms,\nred + WALK 5 ms, all-red\nclear 2 ms, then green again."
+   "wrap": 62,
+   "text": "WHAT IT DOES: the lights at a pedestrian crossing. Cars have green until someone presses REQ. Then the cars get yellow, then red while the pedestrian gets WALK, and then green again.\n\nHOW IT WORKS: U1 has four states and each one fixes all five lamps: green (cars green, pedestrians DONT WALK), yellow (cars yellow, DONT WALK), walk (cars red, WALK) and clear (cars red, DONT WALK again, so late walkers can finish crossing before the cars start). Only the green state waits for an input: it leaves for yellow when REQ is high and it has lasted at least 4 ms, so a stream of presses cannot keep the traffic stopped. The other three leave on a timer: yellow 2 ms, walk 5 ms, clear 2 ms.\nWalk-through: the first press is at 5 ms, when green has lasted 5 ms, so the machine moves to yellow at once: D2 is lit from 5 to 7 ms. Then red and WALK (D1 and D4) from 7 to 12 ms, red and DONT WALK (D1 and D5) from 12 to 14 ms, and green (D3 and D5) from 14 ms. The second press at 18 ms comes just as green has lasted its 4 ms, so it works at once too."
   },
   {
    "at": [
     38.5,
-    13
+    19.58
    ],
-   "text": "D1..D3: car red,\nyellow, green. D4 blue =\nWALK, D5 orange = DONT."
+   "wrap": 62,
+   "text": "TRY: make only one REQ pulse, at 2 ms. It comes before green has lasted 4 ms, and U1 does not remember presses, so it is ignored and the lamps stay green for the whole 30 ms."
+  },
+  {
+   "at": [
+    38.5,
+    23
+   ],
+   "wrap": 44,
+   "text": "D1, D2 and D3 are the car lamps red, yellow and green. D4 (blue) is WALK and D5 (orange) is DONT WALK."
+  },
+  {
+   "at": [
+    1.5,
+    11.5
+   ],
+   "wrap": 18,
+   "text": "VR is the REQ button."
   }
  ],
  "sequence-detector-1011": [
   {
    "at": [
-    8,
-    23
+    4.0,
+    22
    ],
-   "text": "FSM U1: five states remember how much of 1011 has been seen: A\n(nothing), B (1), C (10), D (101), E (1011, DET high).\nOverlaps work: from E a 1 goes to B and a 0 to C. DET goes\nhigh at 5, 8 and 14 ms, once for each 1011 in DATA."
+   "wrap": 48,
+   "text": "WHAT IT DOES: watches a stream of bits on DATA, one bit per millisecond, and lights the green LED (DET) for one clock period every time the last four bits it has seen are 1, 0, 1, 1. Overlapping matches count: in 1011011 the pattern appears twice, sharing a 1."
+  },
+  {
+   "at": [
+    21.44,
+    22
+   ],
+   "wrap": 48,
+   "text": "HOW IT WORKS: to find 1011 the machine must remember how much of it has matched so far, so U1 has five states: A (nothing yet), B (just saw 1), C (saw 10), D (saw 101) and E (saw 1011: DET is high). At each tick of its 1 kHz clock it reads DATA and moves. From A, a 1 goes to B and a 0 stays in A. From B, a 1 stays in B (the new 1 could be the start of a pattern) and a 0 goes to C. From C, a 1 goes to D and a 0 goes back to A. From D, a 1 completes the pattern and goes to E, while a 0 goes to C because 1010 ends in 10. From E, a 1 goes to B and a 0 goes to C: the final 1 of the pattern may be the first 1 of the next one.\nWalk-through: at the ticks from 2 ms DATA is 1, 0, 1, 1, 0, 1, 1. The ticks at 2, 3, 4 and 5 ms take the machine A to B, C, D, E, and DET rises at 5 ms. At 6 ms (a 0) E goes to C, at 7 ms (a 1) to D and at 8 ms (a 1) to E: a second DET, using the 1 from 5 ms again."
+  },
+  {
+   "at": [
+    21.44,
+    37.3
+   ],
+   "wrap": 48,
+   "text": "WATCH: DET is high from 5 to 6 ms, 8 to 9 ms and 14 to 15 ms, once for each 1011 in DATA.\n\nTRY: shorten the last DATA pulse so it is one bit long, ending before 14 ms. The stream then ends 1, 0, 1, 0 and there is no DET at 14 ms."
+  },
+  {
+   "at": [
+    4.0,
+    8
+   ],
+   "wrap": 32,
+   "text": "VD is the bit stream. A 5 V level is a 1 and 0 V is a 0; each bit lasts 1 ms."
+  },
+  {
+   "at": [
+    27.0,
+    19.5
+   ],
+   "wrap": 30,
+   "text": "DET drives the green LED D1 through 330 ohm."
   }
  ],
  "traffic-light-counter-gates": [
   {
    "at": [
-    8,
-    34
+    8.0,
+    33
    ],
-   "text": "UC counts 0 to 3. NG inverts Q1: green for states 0 and 1. AY =\nQ1 and not Q0 (NQ inverts Q0):\nyellow for state 2. AR = Q1 and Q0: red for state 3. A counter\nplus decoding gates, no FSM block."
+   "wrap": 62,
+   "text": "WHAT IT DOES: runs a three-lamp traffic light from a two-bit counter and three gates. There is no state-machine block: the counter remembers where in the cycle the light is, and the gates turn that number into lamps.\n\nHOW IT WORKS: UC counts the clock pulses and its outputs Q1 and Q0 give the count 0, 1, 2, 3 and back to 0. Green is on when Q1 is 0, which is counts 0 and 1: NG simply inverts Q1. Yellow is on when Q1 is 1 and Q0 is 0, which is count 2: NQ inverts Q0 and AY ANDs the result with Q1. Red is on when Q1 and Q0 are both 1, which is count 3: AR ANDs them. Exactly one lamp is on at each count.\nTake count 2 (Q1=1, Q0=0). NG sees 1 and outputs 0, so green is off. NQ turns Q0=0 into 1, so AY sees 1 and 1 and goes high: yellow is on. AR sees 1 and 0, so red is off. On the next clock Q0 rises: NQ now outputs 0 and yellow goes off, while AR sees 1 and 1 and red goes on."
+  },
+  {
+   "at": [
+    30.06,
+    33
+   ],
+   "wrap": 62,
+   "text": "WATCH: the counter takes a clock edge at 0 ms, so it starts at 1, not 0. At 0.3 ms the count is 1 and green is on, at 1.3 ms yellow (count 2), at 2.3 ms red (count 3), at 3.3 ms green again (count 0). In steady state green lasts 2 ms, yellow 1 ms and red 1 ms of each 4 ms.\n\nTRY: set VC's freq to 500. Each count lasts 2 ms: green 4 ms, yellow 2 ms, red 2 ms, an 8 ms cycle."
+  },
+  {
+   "at": [
+    19.5,
+    10
+   ],
+   "wrap": 26,
+   "text": "NG inverts Q1: green lights when Q1 is low."
+  },
+  {
+   "at": [
+    27.0,
+    25
+   ],
+   "wrap": 30,
+   "text": "AY needs Q1 high and Q0 low, so it lights only at count 2. AR needs both high: count 3."
   }
  ],
  "turnstile-controller": [
   {
    "at": [
-    21,
-    23
+    8.0,
+    29
    ],
-   "text": "FSM U1: locked <-> unlocked. COIN unlocks, PUSH locks;\nanything else changes nothing. LOCKED lights D1 (red),\nUNLOCKED lights D2 (green). Stimulus: PUSH at 3 ms, COIN 8,\nCOIN 14, PUSH 20, PUSH 26 ms."
+   "wrap": 62,
+   "text": "WHAT IT DOES: the control of a coin-operated turnstile. It starts locked. A coin unlocks it and a push through it locks it again. Anything else does nothing: pushing a locked turnstile, or putting more coins into an unlocked one.\n\nHOW IT WORKS: PUSH has to do different things at different times (nothing when locked, lock when unlocked), so the circuit has to remember which situation it is in. U1 does that with two states: locked (LOCKED output high, red lamp) and unlocked (UNLOCKED output high, green lamp). Locked has one rule: COIN moves to unlocked. Unlocked has one rule: PUSH moves to locked. An input with no rule in the current state changes nothing.\nWalk-through: PUSH at 3 ms while locked: no rule, so LOCKED stays at 4.6 V. COIN at 8 ms: LOCKED falls to 0 V and UNLOCKED rises to 4.6 V. A second COIN at 14 ms changes nothing. PUSH at 20 ms: back to locked. PUSH at 26 ms: nothing."
+  },
+  {
+   "at": [
+    30.06,
+    29
+   ],
+   "wrap": 62,
+   "text": "TRY: add a transition from unlocked to locked with an after of 5 ms. If nobody pushes, the turnstile now locks itself 5 ms after the coin: LOCKED is high again at 13.5 ms, the coin at 14 ms unlocks it, and it relocks at about 19 ms."
+  },
+  {
+   "at": [
+    2.0,
+    12
+   ],
+   "wrap": 32,
+   "text": "VC is the coin slot, VP the push sensor: one short 5 V pulse for each event."
+  },
+  {
+   "at": [
+    30.0,
+    22.5
+   ],
+   "wrap": 34,
+   "text": "D1 (red) shows LOCKED, D2 (green) shows UNLOCKED."
+  },
+  {
+   "at": [
+    20.0,
+    8.5
+   ],
+   "wrap": 40,
+   "text": "U1 is the state machine: in0 is COIN, in1 is PUSH; out0 is LOCKED, out1 is UNLOCKED."
   }
  ],
  "two-way-traffic-light": [
   {
    "at": [
-    43,
-    10
+    43.0,
+    6
    ],
-   "text": "FSM with six timed states: NS green 5 ms, NS yellow 1.5 ms,\nall red 1 ms, EW green 5 ms, EW yellow 1.5 ms, all red 1 ms:\na 15 ms cycle. D1..D3 are NS red, yellow, green; D4..D6 are\nEW red, yellow, green. The all-red gaps keep both from green."
+   "wrap": 64,
+   "text": "WHAT IT DOES: runs the signals at a crossing of two roads. North-south (NS) and east-west (EW) get green in turn, with a pause when both are red.\n\nHOW IT WORKS: U1 goes round six states in a fixed loop and takes no input: each state simply ends when its time is up. NS green 5 ms, NS yellow 1.5 ms, all red 1 ms, EW green 5 ms, EW yellow 1.5 ms, all red 1 ms, and then NS green again. Every state sets all six lamps: while NS has green, EW is red; while EW has green, NS is red. The all-red states let cars still in the junction clear before the other road is let in, and no state has both greens on, so the two roads are never green together. A full cycle takes 15 ms.\nWalk-through: at 2.5 ms NSG and EWR are high. At 5.5 ms NSY and EWR. At 7 ms both reds, NSR and EWR. At 10 ms NSR and EWG. At 13 ms NSR and EWY. At 14.5 ms both reds again, and from 15 ms NSG returns.\n\nTRY: lengthen the nsg to nsy delay from 5 ms to 8 ms. NSG now stays high until 8 ms, NSY follows (8.5 ms), EWG starts at 11 ms and the cycle is 18 ms long."
+  },
+  {
+   "at": [
+    43.0,
+    24
+   ],
+   "wrap": 36,
+   "text": "D1 to D3 are NS red, yellow and green. D4 to D6 are EW red, yellow and green."
   }
  ],
  "vending-machine-controller": [
   {
    "at": [
-    25,
-    23.5
+    4.0,
+    27.5
    ],
-   "text": "FSM: credit states s0, s5, s10. At 15 cents it dispenses (D1);\na dime on 10 cents also returns a nickel (CHANGE, D2).\nCREDIT (D3) is on while 5 or 10 cents are held. Nickels at 2,\n5, 8 ms; dimes at 12 and 16 ms; nickel at 22 ms."
+   "wrap": 62,
+   "text": "WHAT IT DOES: the control of a snack machine. A snack costs 15 cents. It takes nickels (5 cents) and dimes (10 cents), counts the money, dispenses at 15 cents, and gives a nickel back in change when a dime takes the total to 20.\n\nHOW IT WORKS: the credit so far is the state. s0 is 0 cents, s5 is 5 and s10 is 10. Each coin moves the machine up the ladder. A nickel takes s0 to s5, s5 to s10 and s10 to dis (15 cents). A dime takes s0 to s10, s5 to dis (5+10) and s10 to disc (10+10 = 20 cents). dis switches DISPENSE on; disc switches DISPENSE and CHANGE on. Both go back to s0 after 2 ms. CREDIT is on in s5 and s10 to show that money is waiting. Each state must last 0.1 ms before it accepts another coin, so a single coin pulse is never counted twice.\nWalk-through: a nickel at 2 ms gives s5 and CREDIT rises. A nickel at 5 ms gives s10. A nickel at 8 ms makes 15 cents: DISPENSE rises, CREDIT falls, and at 10 ms the machine is back to s0. A dime at 12 ms gives s10 (CREDIT). A dime at 16 ms makes 20: DISPENSE and CHANGE are both high from 16 to 18 ms. A nickel at 22 ms starts a new credit."
+  },
+  {
+   "at": [
+    26.06,
+    27.5
+   ],
+   "wrap": 62,
+   "text": "TRY: change both 2 ms delays (dis and disc back to s0) to 5 ms. The first DISPENSE now lasts from 8 to 13 ms, and the dime at 12 ms arrives while the machine is still dispensing: it is ignored, and CREDIT does not rise until the dime at 16 ms."
+  },
+  {
+   "at": [
+    2.0,
+    10
+   ],
+   "wrap": 28,
+   "text": "VN is the nickel slot (pulses at 2, 5, 8 and 22 ms), VD the dime slot (12 and 16 ms)."
+  },
+  {
+   "at": [
+    31.0,
+    24
+   ],
+   "wrap": 40,
+   "text": "D1 shows DISPENSE, D2 CHANGE and D3 CREDIT."
   }
  ],
  "washing-machine-cycle": [
   {
    "at": [
-    9,
+    8.0,
     27.5
    ],
-   "text": "START (2 ms pulse): fill 4, wash 8, drain 4, spin 6, done 5 ms,\nthen idle.\nD1 VALVE (fill), D2 MOTOR (wash, spin), D3 PUMP (drain, spin),\nD4 DONE."
+   "wrap": 80,
+   "text": "WHAT IT DOES: runs the programme of a washing machine: fill with water, wash, drain, spin, and then show that it is done. One press of START runs the whole cycle by itself. The times are in milliseconds here, but stand for minutes.\n\nHOW IT WORKS: U1 is a chain of states, and each one switches the parts needed at that step. It sits in idle until START goes high. Then each step lasts a fixed time and moves on to the next: fill 4 ms (VALVE on: water flows in), wash 8 ms (MOTOR on: the drum turns), drain 4 ms (PUMP on: water goes out), spin 6 ms (MOTOR and PUMP together: the drum spins while the pump keeps clearing water) and done 5 ms (DONE lamp), and then back to idle to wait for the next START.\nWalk-through: START at 2 ms moves the machine from idle to fill: VALVE rises and stays up to 6 ms. MOTOR is high from 6 to 14 ms, PUMP from 14 to 18 ms, MOTOR and PUMP together from 18 to 24 ms, DONE from 24 to 29 ms. At 29 ms every output is low again.\n\nTRY: change the wash delay to 4 ms and the drain delay to 2 ms. MOTOR now runs from 6 to 10 ms, PUMP from 10 to 12 ms, the spin from 12 to 18 ms, and DONE from 18 to 23 ms."
+  },
+  {
+   "at": [
+    2.0,
+    10
+   ],
+   "wrap": 26,
+   "text": "VS is the START button: one pulse at 2 ms."
+  },
+  {
+   "at": [
+    40.0,
+    12
+   ],
+   "wrap": 30,
+   "text": "D1 (blue) is the inlet valve, D2 (green) the drum motor, D3 (yellow) the drain pump and D4 (white) the DONE lamp."
   }
  ]
 }
