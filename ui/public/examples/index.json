@@ -332,7 +332,7 @@
     "family": "analog",
     "slug": "active-twin-t-notch-60hz",
     "name": "Active twin-T notch filter, 60 Hz, adjustable Q",
-    "description": "A twin-T network (R = 2.65 kΩ, C = 1 µF, with 2C and R/2 legs) notches 60 Hz; returning the R/2 leg to a fraction k = 0.9 of the buffered output instead of ground (RC = R/2 − 900 Ω, because the 1 kΩ / 9 kΩ divider adds its own 900 Ω to that leg) raises the Q from 0.25 to 1/(4(1 − k)) = 2.5, making the notch narrow. A 60 Hz hum on a 1 kHz signal is removed while the signal passes undistorted.",
+    "description": "A twin-T network (R = 2.65 kΩ, C = 1 µF, with 2C and R/2 legs) notches 60 Hz; returning both shunt legs (the 2C and the R/2 leg) to a fraction k = 0.9 of the buffered output instead of ground raises the Q from 0.25 to 1/(4(1 − k)) = 2.5 (2.5: -3 dB at 49 and 73 Hz), making the notch narrow. The 10 Ω / 90 Ω divider is kept low so it adds only 9 Ω to each leg; RC = 1291 Ω is R/2 trimmed for it. Returning only the R/2 leg, as an earlier version did, gives a Q of only 0.45. A 60 Hz hum on a 1 kHz signal is removed while the signal passes undistorted.",
     "file": "filters/active-twin-t-notch-60hz.bsc"
   },
   {

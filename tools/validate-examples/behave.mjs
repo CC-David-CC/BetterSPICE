@@ -222,7 +222,7 @@ for (const e of list) {
   }
   if (acChecks[e.slug]) {
     const a = doc.sim?.ac || {};
-    const ar = run(['ac', file, '--source', a.source, '--fstart', String(a.fStart), '--fstop', String(a.fStop), '--ppd', '40', '--out', 'json']);
+    const ar = run(['ac', file, '--source', a.source, '--fstart', String(a.fStart), '--fstop', String(a.fStop), '--ppd', String(Math.max(40, a.ppd || 0)), '--out', 'json']);
     let bad3 = [];
     const AR = new AcRun(JSON.parse(ar.out), netmap[e.slug] || {});
     try { bad3 = acChecks[e.slug](AR, doc) || []; } catch (err) { bad3 = ['ac check threw: ' + err.message + ' ' + ar.out.slice(0, 200)]; }
