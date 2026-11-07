@@ -2076,7 +2076,7 @@
     "family": "logic",
     "slug": "nand-sr-latch",
     "name": "SR latch from two NAND gates",
-    "description": "Two cross-coupled NAND gates remember one bit (the Q and QN labels close the loop). A short low pulse on S̄ sets Q high, a short low pulse on R̄ resets it; between the pulses the latch holds its state with both inputs high.",
+    "description": "Two cross-coupled NAND gates remember one bit (the Q and QN labels close the loop). A short low pulse on S̄ sets Q high, a short low pulse on R̄ resets it; between the pulses the latch holds its state with both inputs high. R̄ is low at t = 0 only (VR starts low and steps up after 1 µs), which resets the latch so that Q and QN start at 0 V and 5 V instead of both sitting at 2.5 V until the first pulse; then S̄ pulses at 10 and 60 ms and R̄ at 48 and 98 ms.",
     "file": "digital-and-mixed/nand-sr-latch.bsc"
   },
   {

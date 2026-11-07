@@ -89,7 +89,7 @@ export default function (def) {
   });
 
   def({ slug: 'nand-sr-latch', category: cat, name: 'SR latch from two NAND gates',
-    description: 'Two cross-coupled NAND gates remember one bit (the Q and QN labels close the loop). A short low pulse on S̄ sets Q high, a short low pulse on R̄ resets it; between the pulses the latch holds its state with both inputs high.',
+    description: 'Two cross-coupled NAND gates remember one bit (the Q and QN labels close the loop). A short low pulse on S̄ sets Q high, a short low pulse on R̄ resets it; between the pulses the latch holds its state with both inputs high. R̄ is low at t = 0 only (VR starts low and steps up after 1 µs), which resets the latch so that Q and QN start at 0 V and 5 V instead of both sitting at 2.5 V until the first pulse; then S̄ pulses at 10 and 60 ms and R̄ at 48 and 98 ms.',
     sim: { dt: 1e-6, speed: 2e-2, vRange: 5, simulate: { stop: 0.1, maxStep: 2e-6 } } }, c => {
     c.sym('U1', 'nand', [12, 6], 'r', { vdd: 5, tpd: 1e-6 });  // in1 (9,5) in2 (9,7) out (15,6)
     c.sym('U2', 'nand', [12, 14], 'mx', { vdd: 5, tpd: 1e-6 }); // in1 (9,15) in2 (9,13) out (15,14)
@@ -99,7 +99,7 @@ export default function (def) {
     c.wire([9, 13], [7, 13]); c.label('Q', [7, 13]);
     c.add('VS', 'vpulse', [[3, 5], [3, 9]], { v1: 5, v2: 0, delay: 0.01, width: 2e-3, period: 0.05, rise: 1e-6, fall: 1e-6 });
     c.wire([3, 5], [9, 5]);
-    c.add('VR', 'vpulse', [[3, 15], [3, 19]], { v1: 5, v2: 0, delay: 0.035, width: 2e-3, period: 0.05, rise: 1e-6, fall: 1e-6 });
+    c.add('VR', 'vpulse', [[3, 15], [3, 19]], { v1: 0, v2: 5, delay: 0, width: 0.048, period: 0.05, rise: 1e-6, fall: 1e-6 }); // low only at t = 0 (a reset that defines the start) and for 2 ms at 48, 98 ms
     c.wire([3, 15], [9, 15]);
     c.wire([3, 9], [3, 11], [5, 11]); c.gnd([5, 11]);
     c.wire([3, 19], [3, 21], [5, 21]); c.gnd([5, 21]);

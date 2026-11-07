@@ -13,6 +13,8 @@ const is = (R, net, t0, t1, key, want, tol, what = `${net} ${key}`) => {
 const val = (R, g, want, tol, what) => { R.logs.push(`${what} = ${g.toPrecision(4)} (want ${want} +- ${tol})`); return Math.abs(g - want) <= tol ? [] : [`${what}: ${g.toPrecision(4)}, expected ${want} +- ${tol}`]; };
 
 export const checks = {
+  // R is low at t = 0, so Q = 0 / QN = 1 from the start; S at 10 ms sets Q; R at 48 ms resets; S at 60 ms sets again
+  'nand-sr-latch': R => [[0.5e-3, 0], [5e-3, 0], [20e-3, 1], [45e-3, 1], [55e-3, 0], [70e-3, 1]].flatMap(([t, q]) => { const a = R.b('Q', t), b = R.b('QN', t); return a === q && b === 1 - q ? [] : [`t = ${t * 1e3} ms: Q ${a}, QN ${b}, expected Q ${q}`]; }),
   // the divider leg with the 1 M ADC input in parallel is exactly 10 k: the controller's x4 undoes the divider, so VOUT = 5.00 V (the valley was 5.04 V and the mean 5.07 V with a plain 10 k)
   'digital-pi-buck': R => [...is(R, 'VOUT', 0.012, 0.02, 'min', 5.0, 0.01, 'ripple valley (the sampled value)'), ...is(R, 'VOUT', 0.012, 0.02, 'mean', 5.034, 0.02, 'mean')],
   // 90 k / (10.1 k || 1 M) divides by exactly 10: VSENSE = V panel / 10 (it read 1.000 V at 10.09 V before)
