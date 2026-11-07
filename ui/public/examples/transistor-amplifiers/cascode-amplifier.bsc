@@ -40,7 +40,9 @@
     {"label":"V Q1 collector","kind":"v","at":[18,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[28,4],"text":"Q1 (common emitter) drives\nQ2 (common base, base held\nat about 6 V by RB1, RB2,\nCB). Q1's collector moves\nonly 0.04 V: no Miller effect.","explain":true},
-    {"kind":"text","at":[28,12],"text":"Gain about -9: 0.2 V p-p in\ngives 1.8 V p-p at VOUT.","explain":true}
+    {"kind":"text","at":[-21.1,2.36],"text":"WHAT IT DOES: amplifies a small signal about 9 times, with good performance at\nhigh frequencies, using two transistors stacked on top of each other.\n\nHOW IT WORKS: Q1 is a common-emitter amplifier: the input goes to its base and a\nchange in its collector current is the output. Q2 sits on top of Q1 as a\ncommon-base stage, with its base held at a fixed voltage (RB1 and RB2 divide the\nsupply, and CB makes it steady for AC). Q2's emitter, which is Q1's collector,\nstays at about 8 V, and moves hardly at all: Q2 passes all of Q1's collector\ncurrent to RC, and RC turns it into a big voltage swing at VOUT. Since Q1's\ncollector voltage barely moves, the capacitance between Q1's collector and base\nis not made to look bigger by the usual gain effect (the Miller effect, where a\ncapacitor across an amplifier looks as big as the gain times its value), so the\nstage still works well at frequencies where a single transistor would not. RE\nand RE2 degenerate the gain, and CE bypasses RE2.\n\nWATCH: V in is 0.1 V peak at 10 kHz. V out is 0.89 V peak (the gain is -8.9) and\ninverted. V Q1 collector only moves 35 mV peak to peak, a sixth of the input.\n\nTRY: change RC to 2.2k. The gain, which is set by RC over the emitter\nresistance, halves: V out is now 0.42 V peak.","explain":true},
+    {"kind":"text","at":[26.15,19.58],"text":"Q1 amplifies. RE\nsets the gain and\nRE2 with CE sets\nthe bias current.","explain":true},
+    {"kind":"text","at":[20,7.08],"text":"Q2 is the cascode\ntransistor. RB1, RB2 and\nCB hold its base at a\nfixed voltage.","explain":true},
+    {"kind":"text","at":[21.2,2.3],"text":"RC turns the collector\ncurrent into the\noutput voltage.","explain":true}
   ]
 }

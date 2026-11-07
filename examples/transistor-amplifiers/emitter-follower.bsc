@@ -32,6 +32,9 @@
     {"label":"V out","kind":"v","at":[26,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[18.5,3],"text":"Gain just under 1, but the\nsource only supplies base\ncurrent. IN +-2 V gives OUT\n+1.97 V / -1.59 V: the negative\npeaks flatten near cut-off.","explain":true}
+    {"kind":"text","at":[-20.32,2.36],"text":"WHAT IT DOES: copies a signal with a gain just below 1 but lets a weak source\ndrive a heavy load: it works as a buffer. The output is the input less one diode\ndrop.\n\nHOW IT WORKS: R1 and R2 bias Q1's base at half the supply. The emitter sits one\nV_BE (0.65 V) below the base, so the voltage across RE (2.2 k) is fixed and the\nDC current is about 2 mA. If the input moves up by a volt, the emitter has to\nfollow, or the transistor would pass more and more current until it does, so the\noutput moves with the input. The current for the load comes from the collector,\nand the base only has to supply 1/beta of it: the source sees a high resistance\nand the load sees a low one. COUT passes the signal to the 1 kohm load. The\ntransistor can only push current into the output, not pull it out, so it cannot\npull the output down faster than RE and the load allow.\n\nWATCH: V in is 2 V peak. V emitter swings from 3.5 V to 7.0 V around 5.1 V. V\nout is +1.97 V on the positive peaks but only -1.59 V on the negative peaks: the\nfollower cuts off there, when the current in the load takes all of RE's current\nand more.\n\nTRY: change RL to 100. The load now takes ten times as much current and V out\nonly swings from -0.25 V to +1.49 V: a low-resistance load cannot be driven by\nthis stage's small 2 mA.","explain":true},
+    {"kind":"text","at":[6.53,5.3],"text":"R1 and R2 bias the\nbase at half the\nsupply.","explain":true},
+    {"kind":"text","at":[14.55,18.86],"text":"Q1's emitter follows its\nbase. RE sets the DC\ncurrent.","explain":true},
+    {"kind":"text","at":[28.8,12.95],"text":"COUT passes\nthe signal to\nthe load.","explain":true}
   ]
 }

@@ -28,6 +28,8 @@
     {"label":"I load","kind":"i","part":"RL"}
   ],
   "graphics": [
-    {"kind":"text","at":[22,10],"text":"V1 sweeps 0 to 15 V. RS (220 R) in the\nsource lifts it to 0.59 V while the\ngate is at ground, so Vgs = -0.59 V\nand J1 limits the current to about\n2.7 mA, whatever the supply does.","explain":true}
+    {"kind":"text","at":[-18.33,7.36],"text":"WHAT IT DOES: delivers a nearly constant current of 2.6 mA to a load,\nwhatever the supply voltage does above about 4 V.\n\nHOW IT WORKS: this JFET has its gate connected to ground and its\nsource to ground through RS (220 ohm). A JFET passes its maximum\ncurrent when its gate-source voltage is 0 V, and less when the gate is\nnegative relative to the source. Current through RS lifts the source\nabove ground, which makes the gate negative relative to it. This is\nnegative feedback: the more current, the more negative the gate, and\nso the less current. The two settle where the current is about 2.7 mA.\nBeyond the pinch-off voltage, a JFET's current hardly depends on the\ndrain voltage: as long as V drain is above about 2 V, the supply can\nchange a lot and the current stays flat. The load RL sits above it, in\nseries.\n\nWATCH: V supply ramps from 0 V to 15 V and back. I load rises with it\nuntil about 4 V (0.94 mA at 1.4 V, 2.37 mA at 3.8 V), and then stays\nat 2.64 mA at 7.4 V and 2.66 mA at 15 V.\n\nTRY: change RS to 470. A larger RS makes the gate more negative at the\nsame current, so the current is lower: 1.8 mA at 7.4 V.","explain":true},
+    {"kind":"text","at":[19.4,13.84],"text":"J1 is the\nJFET, and RS\ngives negative\nfeedback that\nholds the\ncurrent.","explain":true},
+    {"kind":"text","at":[6.41,16.86],"text":"RL is the load. V1\nsweeps the supply from 0\nV to 15 V.","explain":true}
   ]
 }

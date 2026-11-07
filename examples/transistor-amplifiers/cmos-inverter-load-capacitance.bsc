@@ -31,6 +31,9 @@
     {"label":"I VDD","kind":"i","part":"VDD"}
   ],
   "graphics": [
-    {"kind":"text","at":[23,12],"text":"V1 (0-5 V, 100 kHz) drives MP and MN.\nThey charge and discharge CL (2 nF)\nthrough their on-resistance; the P-channel\nis weaker, so the rise is slower. The\nsupply current peaks at 1.1 A.","explain":true}
+    {"kind":"text","at":[-18.78,7.91],"text":"WHAT IT DOES: shows how fast a CMOS inverter can charge and discharge\na capacitor (here 2 nF), and the big pulses of supply current this\ntakes.\n\nHOW IT WORKS: an inverter is two MOSFETs, MP (P-channel) from OUT to\nthe supply and MN (N-channel) from OUT to ground, with their gates\njoined to IN. When IN is high, MN is on and MP is off, so OUT is\npulled to 0 V. When IN is low, MP is on and MN is off, so OUT is\npulled up to 5 V. CL is charged and discharged through the\non-resistance of whichever transistor is on, so each edge is an\nexponential set by that resistance and CL. The P-channel is the weaker\none here, so charging takes longer than discharging. In the instant of\nswitching both transistors are partly on, and the current that charges\nCL has to come from the supply.\n\nWATCH: V in is a 100 kHz square wave. V out is its inverse, with edges\nof 9 ns falling (90 % to 10 %) and 12.5 ns rising. I VDD has a pulse\nof -1.1 A (it is supplying current) as CL charges, and only small\ncurrent while it discharges.\n\nTRY: change CL to 4n. The edges are twice as slow: 17.8 ns falling and\n23.4 ns rising.","explain":true},
+    {"kind":"text","at":[15.4,10.5],"text":"MP charges CL\nup to 5 V when\nIN is low.","explain":true},
+    {"kind":"text","at":[10.25,22.76],"text":"MN discharges\nCL to 0 V when\nIN is high.","explain":true},
+    {"kind":"text","at":[21.95,20.4],"text":"CL is the\ncapacitive\nload: 2 nF.","explain":true}
   ]
 }

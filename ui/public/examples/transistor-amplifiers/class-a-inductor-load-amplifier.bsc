@@ -43,7 +43,10 @@
     {"label":"V out","kind":"v","at":[30,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[33,14],"text":"L1 (100 mH) carries the DC (about\n20 mA) and, as its current cannot\nchange instantly, lets the collector\nswing above the 12 V rail: 8.1 V to\n13.9 V for a 50 mV peak input.","explain":true},
-    {"kind":"text","at":[33,27],"text":"R1, R2 bias the base; RE and CE\nstabilise it. COUT passes the\nswing to RL (100 R).","explain":true}
+    {"kind":"text","at":[-15.59,7.91],"text":"WHAT IT DOES: amplifies a small signal into a large swing across a 100\nohm load, with a transistor that is always on (class A).\n\nHOW IT WORKS: Q1 is a common-emitter amplifier. R1 and R2 bias its\nbase so that it passes a steady 20 mA, and RE with its bypass\ncapacitor CE sets that current and does not reduce the AC gain.\nInstead of a resistor, the collector load is L1, a 100 mH coil, which\ncarries the 20 mA at DC with almost no voltage drop (only 2 ohm), so\nnearly all of the 12 V is available. The coil resists any change of\ncurrent. When the transistor pulls more current, the collector voltage\nfalls. When it pulls less, the coil keeps its current flowing and\npushes the collector up, even above the 12 V supply. The signal goes\nthrough COUT to the 100 ohm load, and as the coil's impedance at 1 kHz\nis large, nearly all the signal current goes to the load.\n\nWATCH: V in is only 50 mV peak. V collector swings from 8.1 V to 13.9\nV around 12 V. V out is the signal after COUT: -3.9 V to +1.9 V,\ncentred on -1 V. The collector current goes from 1.6 mA to 59 mA, and\nthe coil's current stays between 15.6 mA and 24.8 mA.\n\nTRY: change RL to 50. With half the load resistance, the output swing\nhalves too: V out runs from -1.96 V to 0.99 V.","explain":true},
+    {"kind":"text","at":[5.66,20.3],"text":"R1 and R2 bias the\nbase for about 20 mA\nof collector current.","explain":true},
+    {"kind":"text","at":[24.95,24.36],"text":"Q1 amplifies. RE\nsets the DC\ncurrent and CE\nkeeps the gain\nhigh at AC.","explain":true},
+    {"kind":"text","at":[15.89,8.82],"text":"L1 is the\nchoke: DC\npasses, AC\ndoes not, and\nthe collector\ncan go above\nthe supply.","explain":true},
+    {"kind":"text","at":[30.4,25.23],"text":"COUT blocks DC\nand passes the\nsignal to the\n100 ohm load.","explain":true}
   ]
 }

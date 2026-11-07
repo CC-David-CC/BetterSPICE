@@ -29,6 +29,8 @@
     {"label":"V out","kind":"v","at":[22,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[3.5,3.5],"text":"The JFET gate draws almost nothing, so V1 (1 V peak)\nbehind RSRC (1 M) is buffered without loss. RS (2.2 k)\nself-biases J1: OUT follows IN with gain 0.8 on a\nDC level of 1.38 V.","explain":true}
+    {"kind":"text","at":[-18.13,2.36],"text":"WHAT IT DOES: copies a signal from a very weak source, one with 1\nmegohm of output resistance, onto a 100 kohm load, almost without\nloss: a high-impedance buffer.\n\nHOW IT WORKS: a JFET's gate draws almost no current, so even a 1\nmegohm source resistor RSRC drops no voltage that matters, and the\ngate voltage equals the input voltage. The source is wired to ground\nthrough RS (2.2 k) and RL. The JFET conducts, and the current through\nRS lifts the source about 1.4 V above ground. The gate sits at 0 V on\naverage, so it is about 1.4 V below the source: the self-bias that\nkeeps the JFET in its working range. When the gate rises, the\ntransistor passes more current, which raises the voltage across RS, so\nthe source follows the gate. The gain is a little under 1, because\npart of the change in the gate voltage is needed to change the\ncurrent.\n\nWATCH: V in and V gate are the same 1 V peak sine, since the gate\ndraws nothing. V out is a 0.8 V peak sine on a 1.38 V DC level (0.59 V\nto 2.20 V): a gain of 0.8 and a shift of 1.4 V.\n\nTRY: change RSRC to 100M, a hundred times weaker source. V out is\nstill 0.59 V to 2.20 V: the output hardly notices.","explain":true},
+    {"kind":"text","at":[10.21,11.16],"text":"RSRC is the weak\nsource's 1 megohm\noutput resistance.","explain":true},
+    {"kind":"text","at":[22.8,7.06],"text":"J1's source\nfollows the gate.\nRS sets the DC\ncurrent and the\n1.4 V shift.","explain":true}
   ]
 }

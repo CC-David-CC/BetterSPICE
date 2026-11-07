@@ -41,6 +41,9 @@
     {"label":"V out","kind":"v","at":[32,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[33.5,12],"text":"RE (1 k) is not bypassed: local\nfeedback makes the gain about -3\n(RC||RL / (RE + r_e)): 0.5 V peak\nin gives 1.56 V peak out, with\nstable gain and high input resistance.","explain":true}
+    {"kind":"text","at":[-12.95,7.91],"text":"WHAT IT DOES: amplifies a signal about 3 times, with less distortion\nthan a plain common-emitter stage, by leaving the emitter resistor\nunbypassed.\n\nHOW IT WORKS: R1 and R2 bias the base at about 2.1 V, and Q1 draws\nabout 1.4 mA. The input is added to the base through CIN. The emitter\nfollows the base one V_BE lower, so when the input pushes the base up,\nthe emitter voltage rises with it, and the voltage across RE (1 k)\nrises by nearly the same amount. This sets the change in emitter\ncurrent, and the same current goes through RC (4.7 k): the voltage\ngain is approximately RC with RL / (RE + r_e), about -3. This is\nnegative feedback: the amplifier's gain is set by the resistor ratio,\nwhich is stable, instead of by the transistor's own gain, which varies\nwith temperature and from part to part and is non-linear. The cost is\na lower gain. COUT passes the signal to the load.\n\nWATCH: V in is 0.5 V peak. V collector swings from 4.0 V to 7.1 V. V\nout is 1.56 V peak, inverted: a gain of -3.1.\n\nTRY: change RE to 2.2k. Twice the emitter resistance gives about half\nthe gain: V out is 0.71 V peak, a gain of 1.4, and even less\ndistorted.","explain":true},
+    {"kind":"text","at":[8.23,23.02],"text":"R1 and R2 bias the\nbase at about 2.1 V.","explain":true},
+    {"kind":"text","at":[23.4,24.8],"text":"RE is not bypassed. It\ngives negative feedback\nthat sets the gain.","explain":true},
+    {"kind":"text","at":[30.8,16.3],"text":"RC is the collector\nload. COUT and RL\ntake the output.","explain":true}
   ]
 }

@@ -62,6 +62,10 @@
     {"label":"V divider β=300","kind":"v","at":[34,31]}
   ],
   "graphics": [
-    {"kind":"text","at":[8,22.2],"text":"Top: fixed bias (RB 470 k). Bottom: divider R1/R2 + RE (1\nk). Left beta 100, right beta 300. Fixed: collector 6.3 V,\nthen 0.18 V (saturated). Divider: 9.14 V, then 9.03 V: it\nmoves only 0.1 V.","explain":true}
+    {"kind":"text","at":[-14.93,7.91],"text":"WHAT IT DOES: compares two ways of setting a transistor's DC operating\npoint, and shows that fixed bias falls apart when the transistor's gain\nchanges while divider bias does not.\n\nHOW IT WORKS: each of the four circuits has a 12 V supply, a 2.2 k\ncollector resistor and an NPN transistor. In the top row, RB feeds a fixed\ncurrent into the base: (12 V - 0.65 V) / 470 k = 24 uA, and the collector\ncurrent is that times the transistor's gain beta: 2.4 mA for beta = 100.\nThe 2.2 k resistor drops about 5.5 V and the collector sits at about 6.3 V,\nnear the middle. But if beta is 300 the collector current would want to be\n3 times bigger, 7 mA, which needs 16 V across the resistor, so the\ntransistor saturates (it is fully on) and the collector sits at 0.18 V. In\nthe bottom row, R10 and R20 hold the base at a fixed 2.1 V and RE puts the\nemitter one V_BE lower, so the emitter current is set by RE: (2.1 V - 0.65\nV) / 1 k = 1.4 mA, almost whatever beta is. The collector then sits near\n9.1 V in both columns.","explain":true},
+    {"kind":"text","at":[-14.93,20.43],"text":"WATCH: V fixed beta=100 is 6.30 V and V fixed beta=300 is only 0.18 V, in\nsaturation. V divider beta=100 is 9.14 V and V divider beta=300 is 9.03 V:\nonly 0.1 V apart.\n\nTRY: set RE0 and RE1 to 10. Without a real emitter resistor, the divider no\nlonger controls the current: the bias current becomes huge, and both\ndivider collectors fall to 0.15 V, saturated.","explain":true},
+    {"kind":"text","at":[12.83,20.96],"text":"Fixed bias: RB0 sets a\nfixed base current, so the\ncollector current depends\ndirectly on the\ntransistor's gain.","explain":true},
+    {"kind":"text","at":[13.16,40.46],"text":"Divider bias: the divider\nholds the base steady and\nRE sets the emitter\ncurrent, which does not\ndepend on the gain.","explain":true},
+    {"kind":"text","at":[36.48,32.16],"text":"The right-hand\ncolumn uses\ntransistors with\nthree times the\ngain: beta = 300.","explain":true}
   ]
 }

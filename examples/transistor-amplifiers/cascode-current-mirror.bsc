@@ -36,6 +36,10 @@
     {"label":"I ref","kind":"i","part":"RREF"}
   ],
   "graphics": [
-    {"kind":"text","at":[8,25],"text":"RREF (13.6 k) sets the 1 mA reference. Q3 and Q4 are stacked\non the Q1/Q2 mirror and keep Q2's collector nearly constant,\nso the output ignores the Early effect: Iout = 0.986 mA\n(within 2 %: the base currents) and it moves only 0.14 %\nwhile OUT_NODE goes from 2 V to 14 V.","explain":true}
+    {"kind":"text","at":[7.05,-4.83],"text":"WHAT IT DOES: copies a reference current of 1 mA into the load with great accuracy: the\ncopy stays within 0.2 % even when the voltage at the output changes by 12 V.\n\nHOW IT WORKS: Q1 is a diode-connected transistor, and Q2 shares its base voltage, so the\ntwo carry the same collector current. Real transistors let the collector current rise a\nlittle as the collector voltage rises, the Early effect, and a simple mirror would then\nshow an output that drifts upward. To prevent that, Q3 and Q4 are stacked on top of Q1 and\nQ2. Q4 holds Q2's collector at almost the same voltage as Q1's collector, whatever the\nvoltage at the output node, so Q2 and Q1 always have identical conditions. The only\ndifference left is the small base currents. The load RL is driven from the supply V2,\nwhich ramps from 2 V to 14 V.\n\nWATCH: I ref is 1.005 mA. I out is 0.9855 mA when V out node is 2.2 V and 0.9868 mA when\nit is 13.8 V: a 0.13 % change over 11 V.\n\nTRY: change RREF to 6.8k. The reference current doubles to 2.005 mA and the output follows\nat 1.968 mA.","explain":true},
+    {"kind":"text","at":[9.74,13.66],"text":"RREF sets the\nreference\ncurrent: (15 V\n- 1.3 V) /\n13.6 k = 1 mA.","explain":true},
+    {"kind":"text","at":[20.03,22.96],"text":"The basic mirror: Q1 is\ndiode connected and Q2\ncopies its current.","explain":true},
+    {"kind":"text","at":[20.47,12.96],"text":"Q3 and Q4 are the\ncascode transistors.\nThey hold the voltage\nacross Q1 and Q2 steady.","explain":true},
+    {"kind":"text","at":[34.35,15.08],"text":"RL is the load. V2\nramps the voltage\nat the output node\nfrom 2 V to 14 V.","explain":true}
   ]
 }

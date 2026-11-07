@@ -52,7 +52,11 @@
     {"label":"V out","kind":"v","at":[40,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[26,14.3],"text":"Q3 with R3, R4 (1 k) is a Vbe multiplier:\nit holds about 1.3 V between the bases of\nQ1 and Q2, so both stay slightly on at the\nzero crossing: no crossover notch.","explain":true},
-    {"kind":"text","at":[26,21],"text":"RE1, RE2 (1 R) share the\ncurrent. A 3 V peak sine\ndrives RL (100 R): OUT\nis +-2.9 V.","explain":true}
+    {"kind":"text","at":[-7.8,7.91],"text":"WHAT IT DOES: amplifies the current of a 3 V peak\nsine to drive a 100 ohm load smoothly, with a pair\nof output transistors that always conduct a little\nso there is no notch at the zero crossing.\n\nHOW IT WORKS: Q1 (NPN) and Q2 (PNP) are emitter\nfollowers: Q1 pushes current into the load and Q2\npulls it out. To prevent a dead zone around zero,\ntheir bases must be kept about 1.3 V apart, just\nenough to turn both on. Q3 with R3 and R4 makes\nthat voltage, a V_BE multiplier. Q3 conducts only\nas much as needed to make the voltage between its\nbase and emitter 0.65 V; R3 and R4 are equal, so\nthe voltage across the whole chain is twice that:\n1.3 V. If the transistors warm up and need less,\nQ3 also warms up and the bias falls with them. The\nsignal enters through CIN at BIAS_TOP and moves\nboth bases together. RE1 and RE2 (1 ohm each) help\nthe two output transistors share the current.","explain":true},
+    {"kind":"text","at":[-7.8,22.59],"text":"WATCH: V in is 3 V peak. V bias top and V bias\nbottom move together with the signal and stay\nabout 1.4 V apart. V out is a clean 2.9 V peak\nsine.\n\nTRY: change R3 to 2.2k. The bias voltage rises to\n2.25 V and the quiescent current in the output\npair goes from 3.7 mA to 300 mA with no signal.\nThe bias chain must be set right.","explain":true},
+    {"kind":"text","at":[24.8,20.08],"text":"Q3, R3 and R4 make the 1.3\nV bias between the bases.\nIt follows the\ntemperature.","explain":true},
+    {"kind":"text","at":[40.3,12.08],"text":"Q1 pushes\ncurrent into the\nload. RE1 evens\nout the sharing.","explain":true},
+    {"kind":"text","at":[39.1,29.6],"text":"Q2 pulls\ncurrent out of\nthe load.","explain":true},
+    {"kind":"text","at":[40.4,20.52],"text":"The 100 ohm\nload.","explain":true}
   ]
 }

@@ -42,6 +42,9 @@
     {"label":"V out","kind":"v","at":[28,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[9,15],"text":"RG (1 M) holds the\ngate at 0 V. RS (1 k)\nlifts the source to\n1.09 V: self-bias. CS\n(100 uF) bypasses it.","explain":true}
+    {"kind":"text","at":[-15.1,7.91],"text":"WHAT IT DOES: amplifies a signal about 10 times while taking almost no current\nfrom the source: the input resistance is 1 megohm, set only by RG.\n\nHOW IT WORKS: a JFET (junction field-effect transistor) is controlled by the\nvoltage on its gate, and its gate draws practically no current. RG ties the gate\nto 0 V. The JFET conducts when its gate is at the same voltage as its source, so\ncurrent flows from drain to source, through RS, and the voltage across RS lifts\nthe source above ground to 1.09 V. The gate is at 0 V, so it is 1.09 V below the\nsource: this is a negative gate-source voltage, which is how the JFET is biased\n(self-bias). CS bypasses RS for AC, so it does not reduce the gain. A signal at\nthe gate changes the drain current, and RD turns it into a voltage: an increase\nat the gate gives more current and a lower drain voltage, so the output is\ninverted. COUT blocks the DC from the drain.\n\nWATCH: V in is 0.1 V peak. V source stays flat at 1.09 V. V drain swings from\n8.8 V to 10.9 V. V out is 1.07 V peak and inverted: a gain of about 10.7.\n\nTRY: set CS to 1p, so the bypass does nothing. Now RS reduces the gain: V out is\nonly 0.32 V peak, a gain of 3.2.","explain":true},
+    {"kind":"text","at":[8.95,22.73],"text":"RG sets the gate\nat 0 V and the\ninput resistance\nat 1 megohm.","explain":true},
+    {"kind":"text","at":[20.76,32.46],"text":"J1 is the JFET.\nRS lifts its\nsource above\nground so that\nthe gate is\nnegative relative\nto it. CS\nbypasses RS for\nAC.","explain":true},
+    {"kind":"text","at":[28.4,14.36],"text":"RD is the\ndrain load.\nCOUT and RL\ntake the\noutput.","explain":true}
   ]
 }

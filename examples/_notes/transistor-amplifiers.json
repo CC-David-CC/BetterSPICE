@@ -2,405 +2,1229 @@
  "bjt-bias-fixed-vs-divider": [
   {
    "at": [
-    8,
-    22.2
+    -14.93,
+    7.91
    ],
-   "text": "Top: fixed bias (RB 470 k). Bottom: divider R1/R2 + RE (1\nk). Left beta 100, right beta 300. Fixed: collector 6.3 V,\nthen 0.18 V (saturated). Divider: 9.14 V, then 9.03 V: it\nmoves only 0.1 V."
+   "wrap": 75,
+   "text": "WHAT IT DOES: compares two ways of setting a transistor's DC operating point, and shows that fixed bias falls apart when the transistor's gain changes while divider bias does not.\n\nHOW IT WORKS: each of the four circuits has a 12 V supply, a 2.2 k collector resistor and an NPN transistor. In the top row, RB feeds a fixed current into the base: (12 V - 0.65 V) / 470 k = 24 uA, and the collector current is that times the transistor's gain beta: 2.4 mA for beta = 100. The 2.2 k resistor drops about 5.5 V and the collector sits at about 6.3 V, near the middle. But if beta is 300 the collector current would want to be 3 times bigger, 7 mA, which needs 16 V across the resistor, so the transistor saturates (it is fully on) and the collector sits at 0.18 V. In the bottom row, R10 and R20 hold the base at a fixed 2.1 V and RE puts the emitter one V_BE lower, so the emitter current is set by RE: (2.1 V - 0.65 V) / 1 k = 1.4 mA, almost whatever beta is. The collector then sits near 9.1 V in both columns."
+  },
+  {
+   "at": [
+    -14.93,
+    20.43
+   ],
+   "wrap": 75,
+   "text": "WATCH: V fixed beta=100 is 6.30 V and V fixed beta=300 is only 0.18 V, in saturation. V divider beta=100 is 9.14 V and V divider beta=300 is 9.03 V: only 0.1 V apart.\n\nTRY: set RE0 and RE1 to 10. Without a real emitter resistor, the divider no longer controls the current: the bias current becomes huge, and both divider collectors fall to 0.15 V, saturated."
+  },
+  {
+   "at": [
+    12.83,
+    20.96
+   ],
+   "wrap": 26,
+   "text": "Fixed bias: RB0 sets a fixed base current, so the collector current depends directly on the transistor's gain."
+  },
+  {
+   "at": [
+    13.16,
+    40.46
+   ],
+   "wrap": 26,
+   "text": "Divider bias: the divider holds the base steady and RE sets the emitter current, which does not depend on the gain."
+  },
+  {
+   "at": [
+    36.48,
+    32.16
+   ],
+   "wrap": 19,
+   "text": "The right-hand column uses transistors with three times the gain: beta = 300."
   }
  ],
  "bjt-phase-splitter": [
   {
    "at": [
-    34,
-    12
+    -17.92,
+    7.91
    ],
-   "text": "Collector output (via C2):\ninverted, about 0.98 of\nthe input (RC = 1 k)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes two copies of one signal that are exact opposites of each other, one inverted and one not, each almost the same size as the input. These can drive the two halves of a push-pull stage.\n\nHOW IT WORKS: Q1 is biased by R1 and R2 so that its collector sits at about 9 V and its emitter at about 3 V. RC (1 k) is in the collector and RE (1 k) is in the emitter, so the same collector current flows through both. When the input rises, the transistor conducts more: the extra current raises the voltage across RC, so the collector voltage falls (inverted). The same extra current goes through RE, so the emitter voltage rises by the same amount (in phase with the input). RC and RE are equal, so the two changes are equal and opposite. C2 and C3 pass only the AC to the loads.\n\nWATCH: V in is a 2 V peak sine. V collector is 1.96 V peak, upside-down, and V emitter is 1.98 V peak, in phase: each has a gain of about 0.98.\n\nTRY: set RL1 to 1k. This loads the collector, so the collector output falls to 1.08 V peak (a gain of 0.54), while the emitter output is not affected: it is still 1.97 V peak."
   },
   {
    "at": [
-    34,
-    32
+    7.21,
+    12.58
    ],
-   "text": "Emitter output (via C3):\nin phase, about 0.98 of\nthe input (RE = 1 k)."
+   "wrap": 24,
+   "text": "R1 and R2 set the base voltage so that the transistor is biased in the middle of its range."
   },
   {
    "at": [
-    16.3,
-    25.5
+    23.4,
+    24.86
    ],
-   "text": "Same current in RC\nand RE (1 k each):\nthe outputs match."
+   "wrap": 26,
+   "text": "The collector (via RC) and the emitter (via RE) carry the same current but one is the inverse of the other."
+  },
+  {
+   "at": [
+    30.4,
+    14.51
+   ],
+   "wrap": 14,
+   "text": "C2 passes the inverted collector signal and blocks its DC."
+  },
+  {
+   "at": [
+    30.4,
+    33.51
+   ],
+   "wrap": 14,
+   "text": "C3 passes the in-phase emitter signal and blocks its DC."
   }
  ],
  "bjt-schmitt-trigger": [
   {
    "at": [
-    26,
-    14
+    -20.99,
+    7.91
    ],
-   "text": "IN is a 0-8 V triangle. When it rises\npast 5.4 V Q1 takes over from Q2 and OUT\nsnaps high; on the way down OUT snaps\nlow again at 3.6 V: 1.8 V of hysteresis."
+   "wrap": 80,
+   "text": "WHAT IT DOES: turns a slowly rising and falling voltage into a sharp on-off switch that flips at two different levels: up at 5.4 V and back down at 3.6 V. This gap is hysteresis, and it keeps a noisy input from making the output chatter.\n\nHOW IT WORKS: Q1 and Q2 share the emitter resistor RE, and only one of them can be conducting strongly at a time. At first the input is low, Q1 is off, and Q2 is on, held on by the divider RA and RB which gets its voltage from Q1's collector. As IN rises, Q1 starts to conduct and takes current from RE. The voltage at the shared emitter rises, which is enough to start turning Q2 off. Q2 passing less current makes OUT rise. Meanwhile Q1's collector falls, and that lowers Q2's base through RA/RB, which turns Q2 off even more: positive feedback, so the change is sudden instead of gradual. On the way down the same thing happens in reverse, but Q1 needs a lower input to let go, because Q2 was taking a share of RE's current.\n\nWATCH: V in is a triangle between 0 V and 8 V. V out snaps to 12 V when V in passes 5.4 V (at 0.67 ms), and back to 4.1 V when V in comes back down to 3.6 V (at 1.55 ms). V c1 mirrors it in the opposite direction.\n\nTRY: set RE to 1k. A bigger common emitter resistor raises the switching levels: V out now flips up at 6.8 V and down at 4.8 V."
   },
   {
    "at": [
-    26,
-    22
+    1.52,
+    15.08
    ],
-   "text": "Q1 and Q2 share RE (470 R). RA (2.2 k)\nand RB (4.7 k) feed Q1's collector\nback to Q2's base."
+   "wrap": 24,
+   "text": "Q1 is the input transistor. Its collector C1 feeds the divider that drives Q2."
+  },
+  {
+   "at": [
+    10.66,
+    34.86
+   ],
+   "wrap": 24,
+   "text": "RA and RB carry Q1's collector voltage to Q2's base. This is the feedback that makes the switching sharp."
+  },
+  {
+   "at": [
+    23.4,
+    13.86
+   ],
+   "wrap": 14,
+   "text": "Q2 is the output transistor. OUT is its collector."
+  },
+  {
+   "at": [
+    17.57,
+    29.36
+   ],
+   "wrap": 14,
+   "text": "RE is shared by both transistors, so only one of them can win."
   }
  ],
  "cascode-amplifier": [
   {
    "at": [
-    28,
-    4
+    -21.1,
+    2.36
    ],
-   "text": "Q1 (common emitter) drives\nQ2 (common base, base held\nat about 6 V by RB1, RB2,\nCB). Q1's collector moves\nonly 0.04 V: no Miller effect."
+   "wrap": 80,
+   "text": "WHAT IT DOES: amplifies a small signal about 9 times, with good performance at high frequencies, using two transistors stacked on top of each other.\n\nHOW IT WORKS: Q1 is a common-emitter amplifier: the input goes to its base and a change in its collector current is the output. Q2 sits on top of Q1 as a common-base stage, with its base held at a fixed voltage (RB1 and RB2 divide the supply, and CB makes it steady for AC). Q2's emitter, which is Q1's collector, stays at about 8 V, and moves hardly at all: Q2 passes all of Q1's collector current to RC, and RC turns it into a big voltage swing at VOUT. Since Q1's collector voltage barely moves, the capacitance between Q1's collector and base is not made to look bigger by the usual gain effect (the Miller effect, where a capacitor across an amplifier looks as big as the gain times its value), so the stage still works well at frequencies where a single transistor would not. RE and RE2 degenerate the gain, and CE bypasses RE2.\n\nWATCH: V in is 0.1 V peak at 10 kHz. V out is 0.89 V peak (the gain is -8.9) and inverted. V Q1 collector only moves 35 mV peak to peak, a sixth of the input.\n\nTRY: change RC to 2.2k. The gain, which is set by RC over the emitter resistance, halves: V out is now 0.42 V peak."
   },
   {
    "at": [
-    28,
-    12
+    26.15,
+    19.58
    ],
-   "text": "Gain about -9: 0.2 V p-p in\ngives 1.8 V p-p at VOUT."
+   "wrap": 17,
+   "text": "Q1 amplifies. RE sets the gain and RE2 with CE sets the bias current."
+  },
+  {
+   "at": [
+    20,
+    7.08
+   ],
+   "wrap": 24,
+   "text": "Q2 is the cascode transistor. RB1, RB2 and CB hold its base at a fixed voltage."
+  },
+  {
+   "at": [
+    21.2,
+    2.3
+   ],
+   "wrap": 22,
+   "text": "RC turns the collector current into the output voltage."
   }
  ],
  "cascode-current-mirror": [
   {
    "at": [
-    8,
-    25
+    7.05,
+    -4.83
    ],
-   "text": "RREF (13.6 k) sets the 1 mA reference. Q3 and Q4 are stacked\non the Q1/Q2 mirror and keep Q2's collector nearly constant,\nso the output ignores the Early effect: Iout = 0.986 mA\n(within 2 %: the base currents) and it moves only 0.14 %\nwhile OUT_NODE goes from 2 V to 14 V."
+   "wrap": 90,
+   "text": "WHAT IT DOES: copies a reference current of 1 mA into the load with great accuracy: the copy stays within 0.2 % even when the voltage at the output changes by 12 V.\n\nHOW IT WORKS: Q1 is a diode-connected transistor, and Q2 shares its base voltage, so the two carry the same collector current. Real transistors let the collector current rise a little as the collector voltage rises, the Early effect, and a simple mirror would then show an output that drifts upward. To prevent that, Q3 and Q4 are stacked on top of Q1 and Q2. Q4 holds Q2's collector at almost the same voltage as Q1's collector, whatever the voltage at the output node, so Q2 and Q1 always have identical conditions. The only difference left is the small base currents. The load RL is driven from the supply V2, which ramps from 2 V to 14 V.\n\nWATCH: I ref is 1.005 mA. I out is 0.9855 mA when V out node is 2.2 V and 0.9868 mA when it is 13.8 V: a 0.13 % change over 11 V.\n\nTRY: change RREF to 6.8k. The reference current doubles to 2.005 mA and the output follows at 1.968 mA."
+  },
+  {
+   "at": [
+    9.74,
+    13.66
+   ],
+   "wrap": 14,
+   "text": "RREF sets the reference current: (15 V - 1.3 V) / 13.6 k = 1 mA."
+  },
+  {
+   "at": [
+    20.03,
+    22.96
+   ],
+   "wrap": 24,
+   "text": "The basic mirror: Q1 is diode connected and Q2 copies its current."
+  },
+  {
+   "at": [
+    20.47,
+    12.96
+   ],
+   "wrap": 24,
+   "text": "Q3 and Q4 are the cascode transistors. They hold the voltage across Q1 and Q2 steady."
+  },
+  {
+   "at": [
+    34.35,
+    15.08
+   ],
+   "wrap": 19,
+   "text": "RL is the load. V2 ramps the voltage at the output node from 2 V to 14 V."
   }
  ],
  "class-a-inductor-load-amplifier": [
   {
    "at": [
-    33,
-    14
+    -15.59,
+    7.91
    ],
-   "text": "L1 (100 mH) carries the DC (about\n20 mA) and, as its current cannot\nchange instantly, lets the collector\nswing above the 12 V rail: 8.1 V to\n13.9 V for a 50 mV peak input."
+   "wrap": 70,
+   "text": "WHAT IT DOES: amplifies a small signal into a large swing across a 100 ohm load, with a transistor that is always on (class A).\n\nHOW IT WORKS: Q1 is a common-emitter amplifier. R1 and R2 bias its base so that it passes a steady 20 mA, and RE with its bypass capacitor CE sets that current and does not reduce the AC gain. Instead of a resistor, the collector load is L1, a 100 mH coil, which carries the 20 mA at DC with almost no voltage drop (only 2 ohm), so nearly all of the 12 V is available. The coil resists any change of current. When the transistor pulls more current, the collector voltage falls. When it pulls less, the coil keeps its current flowing and pushes the collector up, even above the 12 V supply. The signal goes through COUT to the 100 ohm load, and as the coil's impedance at 1 kHz is large, nearly all the signal current goes to the load.\n\nWATCH: V in is only 50 mV peak. V collector swings from 8.1 V to 13.9 V around 12 V. V out is the signal after COUT: -3.9 V to +1.9 V, centred on -1 V. The collector current goes from 1.6 mA to 59 mA, and the coil's current stays between 15.6 mA and 24.8 mA.\n\nTRY: change RL to 50. With half the load resistance, the output swing halves too: V out runs from -1.96 V to 0.99 V."
   },
   {
    "at": [
-    33,
-    27
+    5.66,
+    20.3
    ],
-   "text": "R1, R2 bias the base; RE and CE\nstabilise it. COUT passes the\nswing to RL (100 R)."
+   "wrap": 22,
+   "text": "R1 and R2 bias the base for about 20 mA of collector current."
+  },
+  {
+   "at": [
+    24.95,
+    24.36
+   ],
+   "wrap": 17,
+   "text": "Q1 amplifies. RE sets the DC current and CE keeps the gain high at AC."
+  },
+  {
+   "at": [
+    15.89,
+    8.82
+   ],
+   "wrap": 14,
+   "text": "L1 is the choke: DC passes, AC does not, and the collector can go above the supply."
+  },
+  {
+   "at": [
+    30.4,
+    25.23
+   ],
+   "wrap": 16,
+   "text": "COUT blocks DC and passes the signal to the 100 ohm load."
   }
  ],
  "class-ab-push-pull": [
   {
    "at": [
-    26,
-    4
+    -20.48,
+    2.36
    ],
-   "text": "D1, D2 hold the bases\nabout 1.2 V apart: Q1\nsources the positive half\ninto RL (8 R), Q2 sinks\nthe negative half."
+   "wrap": 80,
+   "text": "WHAT IT DOES: drives an 8 ohm load with a signal of up to 7 V peak, using two transistors that take turns, one for each half of the wave, and no dead spot at the crossover.\n\nHOW IT WORKS: Q1 (NPN) and Q2 (PNP) are emitter followers with their emitters joined at VOUT. Q1 can only push current into the load when its base is above VOUT, and Q2 can only pull current when its base is below. R1 and R2 feed a little current through the two diodes D1 and D2, which drop about 0.6 V each, so the two bases are held 1.2 V apart. That is just enough to turn both transistors very slightly on at rest, so when the signal crosses zero, one hands over smoothly to the other. Without that bias, nothing would conduct for the 0.6 V either side of zero. C1 couples the signal into the middle of the diode chain, so the signal moves both bases together. Each follower gives a current gain, and the output follows the input less about 0.7 V.\n\nWATCH: V in is 8 V peak. V out reaches about +7.0 V and -7.1 V, a smooth sine without notches at the zero crossings. I Q1 and I Q2 carry the positive and negative half-cycles, each up to 0.87 A.\n\nTRY: change RL to 4. A heavier load needs twice the current, and R1 and R2 can only give the bases a few mA, which is not enough to drive over 1 A into 4 ohm: V out only reaches +5.2 V and -5.4 V."
+  },
+  {
+   "at": [
+    4.76,
+    7.3
+   ],
+   "wrap": 26,
+   "text": "The diodes hold the two bases 1.2 V apart so both transistors are just on."
+  },
+  {
+   "at": [
+    18.4,
+    5.3
+   ],
+   "wrap": 26,
+   "text": "Q1 supplies current on the positive half-cycles and Q2 on the negative."
+  },
+  {
+   "at": [
+    20.01,
+    15.08
+   ],
+   "wrap": 14,
+   "text": "The 8 ohm load, shared by both transistors."
+  },
+  {
+   "at": [
+    2.83,
+    12.95
+   ],
+   "wrap": 19,
+   "text": "C1 couples the signal into both bases."
   }
  ],
  "class-ab-vbe-multiplier": [
   {
    "at": [
-    26,
-    14.3
+    -7.8,
+    7.91
    ],
-   "text": "Q3 with R3, R4 (1 k) is a Vbe multiplier:\nit holds about 1.3 V between the bases of\nQ1 and Q2, so both stay slightly on at the\nzero crossing: no crossover notch."
+   "wrap": 50,
+   "text": "WHAT IT DOES: amplifies the current of a 3 V peak sine to drive a 100 ohm load smoothly, with a pair of output transistors that always conduct a little so there is no notch at the zero crossing.\n\nHOW IT WORKS: Q1 (NPN) and Q2 (PNP) are emitter followers: Q1 pushes current into the load and Q2 pulls it out. To prevent a dead zone around zero, their bases must be kept about 1.3 V apart, just enough to turn both on. Q3 with R3 and R4 makes that voltage, a V_BE multiplier. Q3 conducts only as much as needed to make the voltage between its base and emitter 0.65 V; R3 and R4 are equal, so the voltage across the whole chain is twice that: 1.3 V. If the transistors warm up and need less, Q3 also warms up and the bias falls with them. The signal enters through CIN at BIAS_TOP and moves both bases together. RE1 and RE2 (1 ohm each) help the two output transistors share the current."
   },
   {
    "at": [
-    26,
-    21
+    -7.8,
+    22.59
    ],
-   "text": "RE1, RE2 (1 R) share the\ncurrent. A 3 V peak sine\ndrives RL (100 R): OUT\nis +-2.9 V."
+   "wrap": 50,
+   "text": "WATCH: V in is 3 V peak. V bias top and V bias bottom move together with the signal and stay about 1.4 V apart. V out is a clean 2.9 V peak sine.\n\nTRY: change R3 to 2.2k. The bias voltage rises to 2.25 V and the quiescent current in the output pair goes from 3.7 mA to 300 mA with no signal. The bias chain must be set right."
+  },
+  {
+   "at": [
+    24.8,
+    20.08
+   ],
+   "wrap": 26,
+   "text": "Q3, R3 and R4 make the 1.3 V bias between the bases. It follows the temperature."
+  },
+  {
+   "at": [
+    40.3,
+    12.08
+   ],
+   "wrap": 16,
+   "text": "Q1 pushes current into the load. RE1 evens out the sharing."
+  },
+  {
+   "at": [
+    39.1,
+    29.6
+   ],
+   "wrap": 14,
+   "text": "Q2 pulls current out of the load."
+  },
+  {
+   "at": [
+    40.4,
+    20.52
+   ],
+   "wrap": 14,
+   "text": "The 100 ohm load."
   }
  ],
  "class-b-push-pull-crossover": [
   {
    "at": [
-    23,
-    14
+    -16.97,
+    7.91
    ],
-   "text": "Q1 and Q2 are emitter followers with no\nbias: neither conducts while |IN| < 0.65 V,\nso OUT (+-2.2 V for a 3 V peak input)\nhas flat notches at each zero crossing."
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows why a push-pull output stage with no bias gives a distorted wave: a flat gap, called crossover distortion, each time the signal passes through zero.\n\nHOW IT WORKS: Q1 (NPN) and Q2 (PNP) are emitter followers with their bases joined to the input and their emitters to the output. Q1 can only conduct when the input is more than about 0.65 V above the output, and Q2 only when it is more than about 0.65 V below. When the input is between -0.65 V and +0.65 V, neither is on, and the load voltage stays at zero until the signal gets far enough away to turn one on. Then the output follows the input, less 0.65 V. The result is a dead zone, a flat notch, where the sine crosses zero. Class AB circuits avoid it by biasing the two transistors slightly on at rest.\n\nWATCH: V in is a 3 V peak sine. V out is a sine with the part between -0.65 V and +0.65 V missing: it is 0.00005 V when V in is 0.42 V, and it only reaches +/-2.25 V at the peaks, 0.75 V less than the input.\n\nTRY: set V1's amp to 1. The notch is now a large part of the wave: a 1 V peak input gives only about 0.3 V peak at the output. Compare class-ab-push-pull, which has no notch."
+  },
+  {
+   "at": [
+    16.2,
+    14.64
+   ],
+   "wrap": 21,
+   "text": "Q1 handles the positive half and Q2 the negative half. With no bias, each needs 0.65 V before it starts to conduct."
+  },
+  {
+   "at": [
+    20.4,
+    20.52
+   ],
+   "wrap": 14,
+   "text": "RL is the 100 ohm load."
   }
  ],
  "class-c-tuned-amplifier": [
   {
    "at": [
-    33,
-    12
+    -16.48,
+    7.91
    ],
-   "text": "Self-bias: the drive charges CIN, so BASE\nsits below 0 V (-5.6 V to 0.8 V) and Q1\nconducts only in short pulses (up to\n0.3 A) at the peaks."
+   "wrap": 80,
+   "text": "WHAT IT DOES: amplifies a 1 MHz signal efficiently: the transistor conducts for only a short part of each cycle, but the tuned circuit turns the pulses back into a full sine of nearly twice the supply voltage.\n\nHOW IT WORKS: CIN couples the 1 MHz drive to Q1's base. RB lets the base charge up negative: each positive peak pushes current into the base, and the capacitor takes a charge, so the base's DC level drifts down to about -2.3 V and the transistor is off for most of the cycle. It conducts only briefly at each drive peak, when the base rises above 0.65 V, passing a short pulse of up to 0.3 A. The collector load is a tank, L1 (10 uH) and C1 (2.53 nF), which resonates at 1 MHz. Like a swing being pushed once per swing, each current pulse tops up the tank, which keeps ringing between the pulses and restores a clean sine. As the tank swings above and below the supply, the collector swings far past 12 V. RP stands for the load and losses of the tank.\n\nWATCH: V drive is a 3 V peak sine. V base swings from -5.6 V to +0.8 V: mostly below the turn-on voltage. V collector rings from -1.2 V to 25.9 V, 13.5 V peak around the 12 V supply, at 1 MHz.\n\nTRY: change RP to 2k. A heavier load takes more energy from the tank each cycle, so the swing falls: V collector ranges from -0.2 V to 24.4 V."
   },
   {
    "at": [
-    33,
-    20
+    7.02,
+    24.95
    ],
-   "text": "The tank L1 (10 uH) and C1 (2.53 nF),\n1 MHz, rings between the pulses: COLLECTOR\nswings -1.2 V to 25.9 V, nearly 2 x VCC\np-p. RP (20 k) loads it."
+   "wrap": 24,
+   "text": "CIN couples the drive to the base. RB lets the base settle negative."
+  },
+  {
+   "at": [
+    17.32,
+    22.96
+   ],
+   "wrap": 22,
+   "text": "Q1 conducts only at the drive peaks."
+  },
+  {
+   "at": [
+    14.81,
+    9.98
+   ],
+   "wrap": 24,
+   "text": "The tank: L1 and C1 resonate at 1 MHz and keep ringing between the pulses. RP is the load."
   }
  ],
  "class-d-half-bridge-amplifier": [
   {
    "at": [
-    27,
-    10
+    -17.74,
+    8.91
    ],
-   "text": "U1 compares SINE (1 kHz, 6 V +-2 V)\nwith the 200 kHz triangle V2. PWM\ndrives MP and MN, a half-bridge from\n12 V: SWITCH is a 0/12 V square wave."
+   "wrap": 80,
+   "text": "WHAT IT DOES: amplifies a 1 kHz sine by switching two MOSFETs fully on and off 200,000 times a second and filtering the result: it wastes very little heat.\n\nHOW IT WORKS: comparator U1 compares the 1 kHz signal with V2, a 200 kHz triangle. Whenever the signal is above the triangle, the comparator output PWM is high; otherwise it is low. The width of the high pulses therefore follows the signal: wide when the signal is high, narrow when it is low (pulse width modulation). PWM drives MP (P-channel) and MN (N-channel), which form a half-bridge: only one of them is on at a time, so SWITCH is connected either to the 12 V supply or to ground, and it is a square wave with the same pulse widths. The coil L1 and the capacitor C1 form a low-pass filter that cuts off at about 16 kHz: it lets the 1 kHz average through and removes the 200 kHz switching. Since the transistors are either on or off, they hardly dissipate any power. CB removes the DC level so that RL (8 ohm) sees the signal only.\n\nWATCH: V pwm and V switch are 200 kHz pulses between 0 V and 12 V, with widths that change with V sine. V out, after the filter, is a 1 kHz sine from 1.9 V to 10.1 V around 6 V. V load, after CB, is -3.6 V to +4.8 V.\n\nTRY: set V1's amplitude to 1. The input halves, the pulse widths vary less, and the output across the load halves too: from 8.4 V peak to peak to 4.4 V."
   },
   {
    "at": [
-    27,
-    14.5
+    12.83,
+    30.26
    ],
-   "text": "L1 (100 uH) and C1 (1 uF) filter it\n(cut-off about 16 kHz): OUT = 6 V +-4 V\nat 1 kHz. CB (100 uF) blocks the 6 V:\nLOAD gets +-4 V into RL (8 R)."
+   "wrap": 26,
+   "text": "U1 compares the 1 kHz signal V1 with the 200 kHz triangle V2 and makes the PWM signal."
+  },
+  {
+   "at": [
+    25.4,
+    11.78
+   ],
+   "wrap": 24,
+   "text": "The half-bridge: MP connects SWITCH to 12 V and MN connects it to ground."
+  },
+  {
+   "at": [
+    24.76,
+    31.86
+   ],
+   "wrap": 28,
+   "text": "L1 and C1 remove the switching. CB blocks DC. RL is the 8 ohm load."
   }
  ],
  "cmos-inverter-load-capacitance": [
   {
    "at": [
-    23,
-    12
+    -18.78,
+    7.91
    ],
-   "text": "V1 (0-5 V, 100 kHz) drives MP and MN.\nThey charge and discharge CL (2 nF)\nthrough their on-resistance; the P-channel\nis weaker, so the rise is slower. The\nsupply current peaks at 1.1 A."
+   "wrap": 70,
+   "text": "WHAT IT DOES: shows how fast a CMOS inverter can charge and discharge a capacitor (here 2 nF), and the big pulses of supply current this takes.\n\nHOW IT WORKS: an inverter is two MOSFETs, MP (P-channel) from OUT to the supply and MN (N-channel) from OUT to ground, with their gates joined to IN. When IN is high, MN is on and MP is off, so OUT is pulled to 0 V. When IN is low, MP is on and MN is off, so OUT is pulled up to 5 V. CL is charged and discharged through the on-resistance of whichever transistor is on, so each edge is an exponential set by that resistance and CL. The P-channel is the weaker one here, so charging takes longer than discharging. In the instant of switching both transistors are partly on, and the current that charges CL has to come from the supply.\n\nWATCH: V in is a 100 kHz square wave. V out is its inverse, with edges of 9 ns falling (90 % to 10 %) and 12.5 ns rising. I VDD has a pulse of -1.1 A (it is supplying current) as CL charges, and only small current while it discharges.\n\nTRY: change CL to 4n. The edges are twice as slow: 17.8 ns falling and 23.4 ns rising."
+  },
+  {
+   "at": [
+    15.4,
+    10.5
+   ],
+   "wrap": 14,
+   "text": "MP charges CL up to 5 V when IN is low."
+  },
+  {
+   "at": [
+    10.25,
+    22.76
+   ],
+   "wrap": 14,
+   "text": "MN discharges CL to 0 V when IN is high."
+  },
+  {
+   "at": [
+    21.95,
+    20.4
+   ],
+   "wrap": 14,
+   "text": "CL is the capacitive load: 2 nF."
   }
  ],
  "cmos-inverter-transfer-curve": [
   {
    "at": [
-    23,
-    12
+    -20.9,
+    7.91
    ],
-   "text": "V1: a slow 0-5 V triangle (200 Hz). OUT\nflips near VDD/2, where MP and MN both\nconduct: the supply current spikes to\n110 mA (shoot-through) and is about\nzero elsewhere."
+   "wrap": 80,
+   "text": "WHAT IT DOES: shows how a CMOS inverter flips from high to low as its input slowly rises, and that the supply only draws current at the moment of flipping.\n\nHOW IT WORKS: MP (P-channel) pulls the output up to the supply when the input is low, and MN (N-channel) pulls it down to ground when the input is high. V1 is a slow triangle from 0 V to 5 V and back. When IN is below about 1.3 V, MN is off and MP is on: OUT is at 5 V and no current flows from VDD to ground, since one of the transistors is always off. When IN is above about 3.5 V, MP is off and MN is on: OUT is 0 V and again there is no current. In between, both transistors conduct a little, and a current goes straight from the supply to ground through both. This is shoot-through current, and it peaks at the point where the output crosses the middle. The switching threshold is where the two transistors are equally strong. Here NMOS is slightly stronger, so the threshold is a little below half of the supply.\n\nWATCH: V in rises 0 V to 5 V in 2.5 ms. V out falls from 5 V to 0 V as V in passes 2.32 V. I VDD is zero outside the transition and peaks at 0.11 A in the middle.\n\nTRY: set MN's kp to 0.8, an N-channel four times stronger. The threshold falls to 1.97 V and the shoot-through peak rises to 0.19 A."
+  },
+  {
+   "at": [
+    15.4,
+    10.5
+   ],
+   "wrap": 18,
+   "text": "MP pulls OUT up when the input is low."
+  },
+  {
+   "at": [
+    15.4,
+    20.5
+   ],
+   "wrap": 14,
+   "text": "MN pulls OUT down when the input is high."
   }
  ],
  "common-base-amplifier": [
   {
    "at": [
-    9,
-    15
+    -15.49,
+    7.91
    ],
-   "text": "V1 (5 mV peak) enters\nthe emitter via CIN.\nRE (2.2 k) sets about\n1 mA; input resistance\nis low, about 1/gm."
+   "wrap": 80,
+   "text": "WHAT IT DOES: amplifies a small signal about 100 times without inverting it. It has a very low input resistance and works well at high frequencies.\n\nHOW IT WORKS: the signal goes into the emitter, through CIN. The base is held at a steady 2.76 V by R1 and R2, with C2 making it steady for AC, so the base is at AC ground. RE sets the DC current to 0.95 mA. When the input pushes the emitter up, the base-emitter voltage falls and the transistor passes less current; when it pulls the emitter down, it passes more. Since the collector current is almost the same as the emitter current, a small voltage change at the emitter makes a large change of collector current, and RC turns it into a large voltage change. A rising input gives a falling collector current, and so a rising collector voltage: the stage does not invert. The price is a low input resistance (about 27 ohm, 1 over the transconductance), so it needs a source that can supply current.\n\nWATCH: V in is 5 mV peak. V emitter moves a tiny amount, 9 mV peak to peak, around 2.09 V. V out is 0.49 V peak, in phase: a gain of about 98.\n\nTRY: change RC to 2.2k. The gain falls in proportion to the load resistance and V out is only 0.28 V peak."
   },
   {
    "at": [
-    26.3,
-    15
+    9.52,
+    20.3
    ],
-   "text": "R1, R2 bias the base;\nC2 grounds it for AC.\nOUT is about +-0.49 V:\ngain about 98."
+   "wrap": 24,
+   "text": "R1 and R2 hold the base at 2.76 V. C2 makes it steady at AC."
+  },
+  {
+   "at": [
+    9.2,
+    34.86
+   ],
+   "wrap": 24,
+   "text": "The signal enters at the emitter through CIN. RE sets the DC current."
+  },
+  {
+   "at": [
+    32.8,
+    14.86
+   ],
+   "wrap": 19,
+   "text": "RC turns the collector current into the output voltage. COUT passes it to RL."
   }
  ],
  "common-emitter-degenerated": [
   {
    "at": [
-    33.5,
-    12
+    -12.95,
+    7.91
    ],
-   "text": "RE (1 k) is not bypassed: local\nfeedback makes the gain about -3\n(RC||RL / (RE + r_e)): 0.5 V peak\nin gives 1.56 V peak out, with\nstable gain and high input resistance."
+   "wrap": 70,
+   "text": "WHAT IT DOES: amplifies a signal about 3 times, with less distortion than a plain common-emitter stage, by leaving the emitter resistor unbypassed.\n\nHOW IT WORKS: R1 and R2 bias the base at about 2.1 V, and Q1 draws about 1.4 mA. The input is added to the base through CIN. The emitter follows the base one V_BE lower, so when the input pushes the base up, the emitter voltage rises with it, and the voltage across RE (1 k) rises by nearly the same amount. This sets the change in emitter current, and the same current goes through RC (4.7 k): the voltage gain is approximately RC with RL / (RE + r_e), about -3. This is negative feedback: the amplifier's gain is set by the resistor ratio, which is stable, instead of by the transistor's own gain, which varies with temperature and from part to part and is non-linear. The cost is a lower gain. COUT passes the signal to the load.\n\nWATCH: V in is 0.5 V peak. V collector swings from 4.0 V to 7.1 V. V out is 1.56 V peak, inverted: a gain of -3.1.\n\nTRY: change RE to 2.2k. Twice the emitter resistance gives about half the gain: V out is 0.71 V peak, a gain of 1.4, and even less distorted."
+  },
+  {
+   "at": [
+    8.23,
+    23.02
+   ],
+   "wrap": 22,
+   "text": "R1 and R2 bias the base at about 2.1 V."
+  },
+  {
+   "at": [
+    23.4,
+    24.8
+   ],
+   "wrap": 26,
+   "text": "RE is not bypassed. It gives negative feedback that sets the gain."
+  },
+  {
+   "at": [
+    30.8,
+    16.3
+   ],
+   "wrap": 19,
+   "text": "RC is the collector load. COUT and RL take the output."
   }
  ],
  "common-emitter": [
   {
    "at": [
-    3,
-    3
+    -20.62,
+    2.36
    ],
-   "text": "R1/R2 bias the base at\n2.05 V; RE sets about\n1.4 mA. CE bypasses RE\nfor AC."
+   "wrap": 80,
+   "text": "WHAT IT DOES: amplifies a small signal about 150 times, and turns it upside down. This is the basic transistor voltage amplifier.\n\nHOW IT WORKS: R1 and R2 bias the base at about 2.05 V, and Q1's emitter sits one V_BE lower, at 1.4 V, so RE sets a collector current of about 1.4 mA. RC drops 6.5 V of that, leaving the collector at 5.5 V, in the middle of its range, so that it can swing up and down. The input is added to the base through CIN. A small increase in the base voltage makes a much bigger increase in the collector current: a change of 1 mV gives 1 mV / 19 ohm = 53 uA, where 19 ohm (26 mV / 1.4 mA) is the transistor's own emitter resistance r_e at this current. That current flows through RC and the load RL in parallel (3.2 k), so the gain is about -3.2 k / 19 ohm = -170 in theory, a bit less in practice, and the collector voltage falls when the base rises. CE bypasses RE at signal frequencies, so RE does not reduce the gain. COUT passes the output and blocks the DC.\n\nWATCH: V in is 10 mV peak. V collector swings from 3.8 V to 7.0 V around 5.5 V. V out is 1.6 V peak, inverted: the gain is about -158, and the swing is not quite symmetrical since the stage is slightly non-linear.\n\nTRY: set CE to 1p, to remove its effect. RE now reduces the gain, and V out is only 31 mV peak: the gain falls to about -3."
   },
   {
    "at": [
-    22.3,
-    3.2
+    5.81,
+    6.02
    ],
-   "text": "Gain about -150:\n10 mV peak in gives\nabout 1.6 V out."
+   "wrap": 22,
+   "text": "R1 and R2 bias the base at about 2.05 V."
+  },
+  {
+   "at": [
+    16.86,
+    18.56
+   ],
+   "wrap": 24,
+   "text": "RE sets the DC current. CE removes it from the AC path, so the gain stays high."
+  },
+  {
+   "at": [
+    26.8,
+    2.14
+   ],
+   "wrap": 14,
+   "text": "RC turns the current change into a voltage change. COUT and RL take the output."
   }
  ],
  "current-mirror": [
   {
    "at": [
-    18,
-    8.5
+    1.05,
+    -10.38
    ],
-   "text": "Q2 copies Q1:\nIref 1.13 mA,\nIout 1.2 to\n1.28 mA as V2\nsweeps 1 to 11 V."
+   "wrap": 90,
+   "text": "WHAT IT DOES: copies a current: the reference current of 1.13 mA is mirrored into the load, and the copy stays about the same however the output voltage changes.\n\nHOW IT WORKS: Q1 is connected as a diode: its collector and base are joined, so the current R1 pushes into it, (12 V - 0.65 V) / 10 k = 1.13 mA, sets its base-emitter voltage. Q2 has the same base-emitter voltage as Q1, because their bases and emitters are joined, and two matched transistors with the same V_BE pass the same collector current. So Q2 draws 1.13 mA from OUT, wherever OUT is connected. The load RL is fed from V2, which sweeps from 1 V to 11 V, but the current stays almost the same. It rises a little because of the Early effect, in which a higher collector voltage makes a transistor pass slightly more current.\n\nWATCH: I ref is 1.133 mA. I out is 1.128 mA when V out is about 1 V, 1.202 mA at 5.9 V and 1.275 mA at 10.7 V: a 13 % rise over a 10 V change of the output voltage.\n\nTRY: see the cascode, Wilson and Widlar examples to compare how well other mirrors hold the current over the same voltage change."
+  },
+  {
+   "at": [
+    2.69,
+    3.64
+   ],
+   "wrap": 16,
+   "text": "R1 sets the reference current through the diode-connected Q1."
+  },
+  {
+   "at": [
+    16.4,
+    11.14
+   ],
+   "wrap": 14,
+   "text": "Q2 copies the current because it has the same base-emitter voltage."
+  },
+  {
+   "at": [
+    25.15,
+    5.44
+   ],
+   "wrap": 16,
+   "text": "RL and V2 are the load. V2 sweeps the output voltage from 1 V to 11 V."
   }
  ],
  "darlington-emitter-follower": [
   {
    "at": [
-    9,
-    22.3
+    25.55,
+    6.91
    ],
-   "text": "Q1 drives Q2: beta about beta1 x beta2,\nVbe about 1.3 V (BASE 6.0 V, MID 5.4 V,\nEMITTER 4.7 V). RS (100 k) is the source."
+   "wrap": 90,
+   "text": "WHAT IT DOES: lets a weak signal source, with 100 kohm of output resistance, drive a 1 kohm load without losing most of the signal: it buffers it.\n\nHOW IT WORKS: an emitter follower copies its base voltage to the emitter, less one V_BE, with a gain just under 1, and it needs only a small base current to do so. Here two transistors are connected in cascade: Q1's emitter drives the base of Q2, so the current gain is multiplied: beta1 x beta2, tens of thousands. The base of Q1 only takes about 0.1 uA, when the load current at Q2's emitter is 2 to 7 mA. The price is two base-emitter drops (about 1.3 V). R1 and R2 (470 k each) bias the base at half the supply and, being so large, they and RS decide the input resistance, which is why the signal is only reduced to 0.68 of its size in the divider RS with the bias network. COUT blocks DC and passes the signal on to the 1 kohm load."
   },
   {
    "at": [
-    25.5,
-    22.3
+    7.05,
+    33.16
    ],
-   "text": "R1, R2 (470 k) bias the base and set the\ninput resistance. OUT follows the base:\n1.37 V peak out for 1.40 V peak (gain 0.97)."
+   "wrap": 80,
+   "text": "WATCH: V in comes from V1 (2 V peak) through RS (100 kohm). V base is a 1.4 V peak signal. V mid and V emitter follow one and two V_BE drops lower. V out is 1.37 V peak: it follows the base almost one for one. I Q1 base is about 0.1 uA.\n\nTRY: change RS to 10k. The source is 10 times stronger, so less is lost in the divider: V out is now 1.86 V peak."
+  },
+  {
+   "at": [
+    9.14,
+    20.42
+   ],
+   "wrap": 14,
+   "text": "RS is the weak source's resistance. R1 and R2 bias the base and set the input resistance."
+  },
+  {
+   "at": [
+    25.12,
+    20.14
+   ],
+   "wrap": 14,
+   "text": "Q1 drives Q2: two followers in cascade give a current gain of beta squared."
+  },
+  {
+   "at": [
+    30.92,
+    23.45
+   ],
+   "wrap": 24,
+   "text": "RE sets the DC current. COUT passes the output to the 1 kohm load."
   }
  ],
  "differential-pair": [
   {
    "at": [
-    8,
-    17.5
+    -19.7,
+    2.36
    ],
-   "text": "Q1, Q2 share the tail\ncurrent set by RT (11.3 k)\nfrom VEE: about 1 mA."
+   "wrap": 70,
+   "text": "WHAT IT DOES: amplifies the difference between two inputs. Here a 10 mV peak input at Q1 gives two outputs of 0.9 V peak, equal and opposite. This is the input stage of nearly every op-amp.\n\nHOW IT WORKS: Q1 and Q2 share one emitter node, the tail, fed by RT from the -12 V rail. RT sets the total current at about 1 mA (12 V - 0.65 V over 11.3 k) and the two transistors share it. When both bases are equal, each takes half. If the base of Q1 rises 10 mV above Q2's, Q1 takes a little more of the tail current and Q2 a little less, since the sum is fixed. The extra current in Q1 makes a bigger voltage drop in RC1 and lowers OUT1, and the reduced current in Q2 raises OUT2: two outputs that go in opposite directions. The tail voltage hardly moves, so the pair ignores what is common to both inputs.\n\nWATCH: V in is 10 mV peak at 1 kHz at Q1's base (Q2's base is at 0 V). OUT1 swings from 6.1 V to 7.9 V, and OUT2 mirrors it: each is 0.9 V peak, a gain of 90, in opposite directions. V tail only moves 10 mV.\n\nTRY: set RT to 22.6k, halving the tail current to 0.5 mA. The gain, which follows the tail current, halves: each output swings 0.47 V peak."
   },
   {
    "at": [
-    27,
-    4
+    5.21,
+    8.3
    ],
-   "text": "10 mV peak in steers the\ncurrent: each collector swings\n+-0.9 V around 7 V, in\nopposite directions."
+   "wrap": 24,
+   "text": "Q1's input is V1. RC1 turns its collector current into OUT1."
+  },
+  {
+   "at": [
+    22.7,
+    8.08
+   ],
+   "wrap": 19,
+   "text": "Q2's base is grounded. RC2 turns its collector current into OUT2."
+  },
+  {
+   "at": [
+    13.17,
+    22.86
+   ],
+   "wrap": 26,
+   "text": "RT sets the total tail current that the two transistors share."
   }
  ],
  "emitter-follower": [
   {
    "at": [
-    18.5,
-    3
+    -20.32,
+    2.36
    ],
-   "text": "Gain just under 1, but the\nsource only supplies base\ncurrent. IN +-2 V gives OUT\n+1.97 V / -1.59 V: the negative\npeaks flatten near cut-off."
+   "wrap": 80,
+   "text": "WHAT IT DOES: copies a signal with a gain just below 1 but lets a weak source drive a heavy load: it works as a buffer. The output is the input less one diode drop.\n\nHOW IT WORKS: R1 and R2 bias Q1's base at half the supply. The emitter sits one V_BE (0.65 V) below the base, so the voltage across RE (2.2 k) is fixed and the DC current is about 2 mA. If the input moves up by a volt, the emitter has to follow, or the transistor would pass more and more current until it does, so the output moves with the input. The current for the load comes from the collector, and the base only has to supply 1/beta of it: the source sees a high resistance and the load sees a low one. COUT passes the signal to the 1 kohm load. The transistor can only push current into the output, not pull it out, so it cannot pull the output down faster than RE and the load allow.\n\nWATCH: V in is 2 V peak. V emitter swings from 3.5 V to 7.0 V around 5.1 V. V out is +1.97 V on the positive peaks but only -1.59 V on the negative peaks: the follower cuts off there, when the current in the load takes all of RE's current and more.\n\nTRY: change RL to 100. The load now takes ten times as much current and V out only swings from -0.25 V to +1.49 V: a low-resistance load cannot be driven by this stage's small 2 mA."
+  },
+  {
+   "at": [
+    6.53,
+    5.3
+   ],
+   "wrap": 22,
+   "text": "R1 and R2 bias the base at half the supply."
+  },
+  {
+   "at": [
+    14.55,
+    18.86
+   ],
+   "wrap": 24,
+   "text": "Q1's emitter follows its base. RE sets the DC current."
+  },
+  {
+   "at": [
+    28.8,
+    12.95
+   ],
+   "wrap": 14,
+   "text": "COUT passes the signal to the load."
   }
  ],
  "jfet-common-source-amplifier": [
   {
    "at": [
-    9,
-    15
+    -15.1,
+    7.91
    ],
-   "text": "RG (1 M) holds the\ngate at 0 V. RS (1 k)\nlifts the source to\n1.09 V: self-bias. CS\n(100 uF) bypasses it."
+   "wrap": 80,
+   "text": "WHAT IT DOES: amplifies a signal about 10 times while taking almost no current from the source: the input resistance is 1 megohm, set only by RG.\n\nHOW IT WORKS: a JFET (junction field-effect transistor) is controlled by the voltage on its gate, and its gate draws practically no current. RG ties the gate to 0 V. The JFET conducts when its gate is at the same voltage as its source, so current flows from drain to source, through RS, and the voltage across RS lifts the source above ground to 1.09 V. The gate is at 0 V, so it is 1.09 V below the source: this is a negative gate-source voltage, which is how the JFET is biased (self-bias). CS bypasses RS for AC, so it does not reduce the gain. A signal at the gate changes the drain current, and RD turns it into a voltage: an increase at the gate gives more current and a lower drain voltage, so the output is inverted. COUT blocks the DC from the drain.\n\nWATCH: V in is 0.1 V peak. V source stays flat at 1.09 V. V drain swings from 8.8 V to 10.9 V. V out is 1.07 V peak and inverted: a gain of about 10.7.\n\nTRY: set CS to 1p, so the bypass does nothing. Now RS reduces the gain: V out is only 0.32 V peak, a gain of 3.2."
+  },
+  {
+   "at": [
+    8.95,
+    22.73
+   ],
+   "wrap": 16,
+   "text": "RG sets the gate at 0 V and the input resistance at 1 megohm."
+  },
+  {
+   "at": [
+    20.76,
+    32.46
+   ],
+   "wrap": 17,
+   "text": "J1 is the JFET. RS lifts its source above ground so that the gate is negative relative to it. CS bypasses RS for AC."
+  },
+  {
+   "at": [
+    28.4,
+    14.36
+   ],
+   "wrap": 14,
+   "text": "RD is the drain load. COUT and RL take the output."
   }
  ],
  "jfet-current-regulator": [
   {
    "at": [
-    22,
-    10
+    -18.33,
+    7.36
    ],
-   "text": "V1 sweeps 0 to 15 V. RS (220 R) in the\nsource lifts it to 0.59 V while the\ngate is at ground, so Vgs = -0.59 V\nand J1 limits the current to about\n2.7 mA, whatever the supply does."
+   "wrap": 70,
+   "text": "WHAT IT DOES: delivers a nearly constant current of 2.6 mA to a load, whatever the supply voltage does above about 4 V.\n\nHOW IT WORKS: this JFET has its gate connected to ground and its source to ground through RS (220 ohm). A JFET passes its maximum current when its gate-source voltage is 0 V, and less when the gate is negative relative to the source. Current through RS lifts the source above ground, which makes the gate negative relative to it. This is negative feedback: the more current, the more negative the gate, and so the less current. The two settle where the current is about 2.7 mA. Beyond the pinch-off voltage, a JFET's current hardly depends on the drain voltage: as long as V drain is above about 2 V, the supply can change a lot and the current stays flat. The load RL sits above it, in series.\n\nWATCH: V supply ramps from 0 V to 15 V and back. I load rises with it until about 4 V (0.94 mA at 1.4 V, 2.37 mA at 3.8 V), and then stays at 2.64 mA at 7.4 V and 2.66 mA at 15 V.\n\nTRY: change RS to 470. A larger RS makes the gate more negative at the same current, so the current is lower: 1.8 mA at 7.4 V."
+  },
+  {
+   "at": [
+    19.4,
+    13.84
+   ],
+   "wrap": 14,
+   "text": "J1 is the JFET, and RS gives negative feedback that holds the current."
+  },
+  {
+   "at": [
+    6.41,
+    16.86
+   ],
+   "wrap": 24,
+   "text": "RL is the load. V1 sweeps the supply from 0 V to 15 V."
   }
  ],
  "jfet-source-follower": [
   {
    "at": [
-    3.5,
-    3.5
+    -18.13,
+    2.36
    ],
-   "text": "The JFET gate draws almost nothing, so V1 (1 V peak)\nbehind RSRC (1 M) is buffered without loss. RS (2.2 k)\nself-biases J1: OUT follows IN with gain 0.8 on a\nDC level of 1.38 V."
+   "wrap": 70,
+   "text": "WHAT IT DOES: copies a signal from a very weak source, one with 1 megohm of output resistance, onto a 100 kohm load, almost without loss: a high-impedance buffer.\n\nHOW IT WORKS: a JFET's gate draws almost no current, so even a 1 megohm source resistor RSRC drops no voltage that matters, and the gate voltage equals the input voltage. The source is wired to ground through RS (2.2 k) and RL. The JFET conducts, and the current through RS lifts the source about 1.4 V above ground. The gate sits at 0 V on average, so it is about 1.4 V below the source: the self-bias that keeps the JFET in its working range. When the gate rises, the transistor passes more current, which raises the voltage across RS, so the source follows the gate. The gain is a little under 1, because part of the change in the gate voltage is needed to change the current.\n\nWATCH: V in and V gate are the same 1 V peak sine, since the gate draws nothing. V out is a 0.8 V peak sine on a 1.38 V DC level (0.59 V to 2.20 V): a gain of 0.8 and a shift of 1.4 V.\n\nTRY: change RSRC to 100M, a hundred times weaker source. V out is still 0.59 V to 2.20 V: the output hardly notices."
+  },
+  {
+   "at": [
+    10.21,
+    11.16
+   ],
+   "wrap": 19,
+   "text": "RSRC is the weak source's 1 megohm output resistance."
+  },
+  {
+   "at": [
+    22.8,
+    7.06
+   ],
+   "wrap": 17,
+   "text": "J1's source follows the gate. RS sets the DC current and the 1.4 V shift."
   }
  ],
  "led-referenced-current-source": [
   {
    "at": [
-    22,
-    14
+    -21.36,
+    7.91
    ],
-   "text": "The red LED holds the base at about 1.7 V; Vbe\ndrops 0.65 V, so RE (1 k) carries about 1.05 mA\nand the collector current follows: 1.01 to 1.09 mA\nwhile VCC sweeps from 5 V to 15 V."
+   "wrap": 80,
+   "text": "WHAT IT DOES: supplies a steady current of about 1 mA to a load, whatever the supply voltage does between 5 V and 15 V.\n\nHOW IT WORKS: R1 feeds current from the supply through the red LED D1 to ground. An LED holds a nearly constant voltage across itself, about 1.7 V, however much current flows, so the base of Q1 sits at 1.7 V regardless of the supply. Q1's emitter sits one V_BE (0.65 V) below the base, at 1.05 V, so the current through RE is 1.05 V / 1 k = 1.05 mA. Almost all of that current is the collector current, and it passes through the load RL, so the load gets about 1 mA. As long as the collector has some volts to spare, the transistor does not care how much voltage the load drops. The LED's voltage changes with temperature in the same way as the base-emitter drop, so the two cancel it.\n\nWATCH: V supply ramps from 5 V to 15 V and back. V base only moves from 1.68 V to 1.75 V. V collector moves from 2.8 V to 12.6 V, because the load's voltage changes with the supply. I load stays between 1.01 mA and 1.09 mA, a change of 7 % for a 3 to 1 change of the supply.\n\nTRY: change RE to 470. The same 1.05 V across half the resistance gives twice the current: I load is about 1.8 mA to 2.3 mA."
+  },
+  {
+   "at": [
+    4.53,
+    15.52
+   ],
+   "wrap": 24,
+   "text": "R1 and the LED hold the base at about 1.7 V."
+  },
+  {
+   "at": [
+    19.4,
+    24.14
+   ],
+   "wrap": 14,
+   "text": "Q1's emitter is one V_BE below the base, so RE carries a fixed current."
+  },
+  {
+   "at": [
+    21.2,
+    10.08
+   ],
+   "wrap": 14,
+   "text": "RL is the load. It gets the collector current."
   }
  ],
  "mosfet-common-gate-amplifier": [
   {
    "at": [
-    33.5,
-    14
+    -13.81,
+    7.91
    ],
-   "text": "Signal in at the source (RS 1 k),\nout at the drain (RD 3.3 k); CG\n(10 uF) grounds the gate. 50 mV\npeak in gives about 2.1 V peak\nout: not inverted, gain about 42."
+   "wrap": 70,
+   "text": "WHAT IT DOES: amplifies a signal about 40 times without inverting it, with a low input resistance and good high-frequency behaviour.\n\nHOW IT WORKS: this is the MOSFET version of the common-base amplifier. The gate is held at a fixed voltage by R1 and R2, and CG makes it steady for AC, so the gate is at AC ground. The signal is applied to the source, through CIN, and RS sets the DC current. When the input pushes the source up, the voltage between gate and source falls and the transistor conducts less, so less current flows through RD and the drain voltage rises; when the input pulls the source down, the opposite happens. So the drain follows the input: it is not inverted. The change in current is the transconductance g_m times the input, and RD and the load RL turn that into a voltage, so the gain is about g_m x (RD || RL). The input resistance, 1/g_m, is low.\n\nWATCH: V in is 50 mV peak. V source moves only 0.1 V, from 1.61 V to 1.71 V. V drain swings from 4.3 V to 8.5 V, and V out is 2.1 V peak: in phase with V in, a gain of about 42.\n\nTRY: change RD to 1.5k. A smaller load resistor gives less gain: V out is 1.1 V peak, a gain of 23."
+  },
+  {
+   "at": [
+    11.32,
+    13.8
+   ],
+   "wrap": 24,
+   "text": "R1, R2 and CG hold the gate at a fixed voltage, so it is at AC ground."
+  },
+  {
+   "at": [
+    23.4,
+    24.45
+   ],
+   "wrap": 26,
+   "text": "The signal enters the source through CIN. RS sets the DC current."
+  },
+  {
+   "at": [
+    29.8,
+    14.86
+   ],
+   "wrap": 14,
+   "text": "RD is the drain load. COUT and RL take the output."
   }
  ],
  "mosfet-common-source": [
   {
    "at": [
-    3.2,
-    3
+    -18.42,
+    2.36
    ],
-   "text": "RG1/RG2 (400 k / 100 k)\nbias the gate at 2.4 V,\njust above threshold."
+   "wrap": 70,
+   "text": "WHAT IT DOES: amplifies a 50 mV peak signal about 18 times and inverts it. The gate takes no DC current, so large bias resistors can be used.\n\nHOW IT WORKS: a MOSFET's gate is insulated from the channel, so it draws no current except to charge its small capacitance. RG1 and RG2 (400 k and 100 k) divide the supply to set the gate at 2.4 V, just above M1's 2 V threshold, so M1 conducts about 1 mA. RS (100 ohm) in the source gives a little negative feedback to stabilise the current. The signal is added to the gate through CIN. A small rise in the gate voltage increases the drain current, and RD (4.7 k) turns that into a drop of the drain voltage: the output is inverted. The change in drain current per volt on the gate is the transconductance g_m, and the gain is about -g_m x RD, reduced a little by RS.\n\nWATCH: V in is 50 mV peak at 1 kHz. V drain swings from 6.5 V to 8.3 V around 7.4 V: 0.9 V peak, inverted, a gain of about 18.\n\nTRY: change RD to 2.2k. The gain halves, and the drain sits higher since there is less voltage drop: V drain swings only 0.43 V peak, from 9.4 V to 10.2 V."
   },
   {
    "at": [
-    22.3,
-    2.5
+    3.35,
+    5.3
    ],
-   "text": "50 mV peak in\ngives 1.8 V p-p\nout, inverted:\ngain about 18."
+   "wrap": 19,
+   "text": "RG1 and RG2 set the gate at 2.4 V. CIN adds the signal."
+  },
+  {
+   "at": [
+    18.8,
+    11.5
+   ],
+   "wrap": 24,
+   "text": "M1 amplifies. RS is a small source resistor for stability."
+  },
+  {
+   "at": [
+    21.2,
+    4.3
+   ],
+   "wrap": 22,
+   "text": "RD turns the changing drain current into the output voltage."
   }
  ],
  "mosfet-current-mirror": [
   {
    "at": [
-    8,
-    25
+    7.05,
+    -4.83
    ],
-   "text": "M1 is diode-connected: RREF (13.3 k) sets Iref = 0.97 mA at\nGATE (2.14 V). M2 shares its Vgs and copies it: Iout = 0.96\nto 1.08 mA while OUT_NODE sweeps 2 V to 14 V; the slow rise\nis channel-length modulation."
+   "wrap": 90,
+   "text": "WHAT IT DOES: copies a reference current of about 1 mA, and delivers it to the load whatever the voltage at the output (2 V to 14 V).\n\nHOW IT WORKS: M1 has its gate joined to its drain, so the current from RREF, (15 V - 2.14 V) / 13.3 k = 0.97 mA, sets M1's gate-source voltage to 2.14 V. M2 has the same gate-source voltage, because their gates and sources are joined, so with equal transistors it passes the same current. M2 therefore draws about 0.97 mA from OUT NODE, wherever OUT NODE is connected. A MOSFET's gate draws no current, so the copy is more exact than with bipolar transistors, where the base currents take a little. The load RL is fed from V2, which ramps from 2 V to 14 V. The current rises slightly with the voltage, because of channel-length modulation, the MOSFET equivalent of the Early effect.\n\nWATCH: V gate is 2.14 V. I ref is 0.967 mA. I out is 0.968 mA when V out node is 2.2 V and 1.078 mA at 13.8 V: an increase of 11 % over a 12 V change.\n\nTRY: change RREF to 6.65k. The reference current doubles to 1.93 mA and I out follows at 2.14 mA at the highest voltage."
+  },
+  {
+   "at": [
+    8.89,
+    13.96
+   ],
+   "wrap": 16,
+   "text": "RREF sets the reference current through the diode-connected M1."
+  },
+  {
+   "at": [
+    32.4,
+    9.56
+   ],
+   "wrap": 16,
+   "text": "M2 copies the current, since it has the same gate-source voltage as M1."
+  },
+  {
+   "at": [
+    32.35,
+    15.3
+   ],
+   "wrap": 19,
+   "text": "RL and V2 are the load, swept from 2 V to 14 V."
   }
  ],
  "mosfet-source-follower": [
   {
    "at": [
-    10,
-    22.5
+    -13.27,
+    7.91
    ],
-   "text": "R1, R2 (1 M) bias the gate at 6 V; the source sits\n2.2 V lower. RS1 (100 k) is the source impedance:\nOUT follows with gain 0.96 (0.80 V peak out for\n0.83 V peak at the gate)."
+   "wrap": 70,
+   "text": "WHAT IT DOES: copies a signal from a source with 100 kohm of output resistance to a 4.7 kohm load, almost without loss: a buffer with a gain of about 0.97.\n\nHOW IT WORKS: a MOSFET's gate draws no current, so the 100 kohm source resistance RS1 drops no voltage on its way to the gate. R1 and R2 (1 Mohm each) bias the gate at 6 V, half of the supply. M1's source sits about 2.2 V below the gate, at 3.8 V, and RS (2.2 k) sets the current at about 1.7 mA. When the gate rises, the transistor passes more current through RS, and the source voltage rises with it until the gate-source voltage is back at what that current needs. So the source follows the gate. The gain is a little under 1, because a small change of gate-source voltage is needed to change the current. COUT passes the signal to RL and blocks the DC.\n\nWATCH: V in is 1 V peak, and about 0.83 V peak reaches V gate: R1 and R2 in parallel (500 k) and RS1 share the source. V source swings from 3.0 V to 4.6 V. V out is 0.80 V peak, almost as much as the gate.\n\nTRY: change RL to 470. A load ten times heavier makes the follower work harder: V out falls to 0.70 V peak, a gain of 0.84."
+  },
+  {
+   "at": [
+    9.19,
+    20.36
+   ],
+   "wrap": 14,
+   "text": "RS1 is the weak source resistance. R1 and R2 set the gate at 6 V."
+  },
+  {
+   "at": [
+    30.71,
+    30.46
+   ],
+   "wrap": 19,
+   "text": "M1's source follows its gate. RS sets the current."
+  },
+  {
+   "at": [
+    31.8,
+    23.45
+   ],
+   "wrap": 18,
+   "text": "COUT passes the signal to the load."
   }
  ],
  "mosfet-voltage-controlled-resistor": [
   {
    "at": [
-    25,
-    12
+    -13.41,
+    8.36
    ],
-   "text": "M1 is a voltage-controlled resistor: V2 (20 Hz, 3-8 V)\nmoves its Rds from about 500 R to 100 R, so R1 (1 k)\nand M1 divide V1 (0.1 V peak, 5 kHz): OUT falls\nfrom 33 mV to 8 mV peak."
+   "wrap": 70,
+   "text": "WHAT IT DOES: shows a MOSFET used as a resistor whose value is set by a voltage: here it attenuates a tone more or less as the gate voltage changes.\n\nHOW IT WORKS: when the drain-source voltage is small, a MOSFET that is turned on works as a resistor, and the resistance falls as the gate voltage rises: roughly 1 / (kp x (V_GS - V_t)). With the gate at 3 V it is about 490 ohm, and at 8 V about 83 ohm. R1 (1 k) and the MOSFET form a voltage divider for the 5 kHz tone at IN, so the output is the input times Rds / (1 k + Rds). V2 ramps the gate between 3 V and 8 V at 20 Hz, so the division changes and the tone gets louder or softer. The tone is kept small, 0.1 V peak, so the transistor stays in the range where it behaves as a resistor and does not distort the signal.\n\nWATCH: V in is a 0.1 V peak sine. V gate ramps between 3 V and 8 V. V out has the same frequency but its size changes: 33 mV peak when the gate is at 3 V, 12 mV at 5.5 V and only 7.6 mV at 8 V.\n\nTRY: set R1 to 2k. The fixed half of the divider is twice as big, so every level falls: the output is 19.5 mV peak with the gate at 3 V, instead of 32 mV, and 4 mV with the gate at 8 V."
+  },
+  {
+   "at": [
+    11.26,
+    6.72
+   ],
+   "wrap": 24,
+   "text": "R1 is the fixed half of the divider."
+  },
+  {
+   "at": [
+    23.4,
+    9.56
+   ],
+   "wrap": 14,
+   "text": "M1 is the resistor whose value follows the gate voltage."
+  },
+  {
+   "at": [
+    6.3,
+    18.52
+   ],
+   "wrap": 24,
+   "text": "V2 ramps the gate from 3 V to 8 V and back."
   }
  ],
  "sziklai-pair-follower": [
   {
    "at": [
-    23,
-    12
+    -19.97,
+    7.36
    ],
-   "text": "Q1 (NPN) drives Q2 (PNP) in a feedback\nloop: the pair acts like one NPN with beta\nabout beta1 x beta2 but only one Vbe. OUT\nfollows IN (3 V peak on 6 V) 0.6 V lower:\n2.4 V to 8.4 V into RL (1 k)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: copies a 3 V peak signal to a 1 kohm load with a gain of 1 and a shift of only 0.6 V, taking a negligible current from the source: a better buffer than a single transistor.\n\nHOW IT WORKS: Q1 (NPN) and Q2 (PNP) are connected in a loop. IN drives Q1's base and OUT is Q1's emitter and Q2's collector. When the input rises, Q1 conducts more, and its collector current flows out of the base of Q2, which turns Q2 on. Q2 pulls OUT up toward the supply. As OUT rises, Q1's base-emitter voltage falls and slows it down, until OUT has settled just one V_BE below IN. The pair behaves like one NPN transistor, with a current gain of about beta1 x beta2, but with a single base-emitter drop (0.6 V) between input and output instead of the 1.3 V of a Darlington pair. R1 gives Q1's collector a path to the supply and helps to turn Q2 off.\n\nWATCH: V in is 6 V DC with a 3 V peak sine. V out is the same sine, 0.6 V lower: 2.4 V to 8.4 V. Q1's base takes only 0.4 to 0.6 uA while the load takes 2.4 to 8.4 mA: V Q1 collector stays near 11.3 V.\n\nTRY: change RL to 100. The load takes ten times more current, up to 83 mA, and V out is almost the same: 2.38 V to 8.35 V."
+  },
+  {
+   "at": [
+    7.93,
+    24.8
+   ],
+   "wrap": 24,
+   "text": "Q1 is the NPN that senses the input. R1 feeds its collector."
+  },
+  {
+   "at": [
+    11.35,
+    12.96
+   ],
+   "wrap": 16,
+   "text": "Q2 is the PNP that supplies the load current. It is driven by Q1's collector."
+  },
+  {
+   "at": [
+    20.8,
+    30.52
+   ],
+   "wrap": 14,
+   "text": "RL is the load."
   }
  ],
  "transistor-switch-led": [
   {
    "at": [
-    3.5,
-    3
+    -15.2,
+    2.36
    ],
-   "text": "V1 (0/3.3 V) drives Q1\nthrough RB (5.6 k): IB is\n0.46 mA, so CE drops to\n0.11 V and D1 gets 20.6 mA\nfrom 12 V via RC (470 R)."
+   "wrap": 60,
+   "text": "WHAT IT DOES: lets a 3.3 V logic signal switch on a 20 mA LED that runs from 12 V: a transistor used as a switch.\n\nHOW IT WORKS: the logic signal is too weak and too low in voltage to drive the LED directly. Q1 acts as the switch between the LED and ground. The 3.3 V input drives current into Q1's base through RB (5.6 k): (3.3 V - 0.65 V) / 5.6 k = 0.46 mA. A transistor passes about beta times its base current, so Q1 could carry 90 mA or more, far more than the 20 mA that RC and the LED allow. Q1 is driven so hard that it goes into saturation: it cannot pass the current the base asks for, so the collector falls to only 0.11 V and nearly the whole 12 V is across the LED and its resistor. With the input low, there is no base current, Q1 is off and the LED is dark. The base itself never goes above one V_BE.\n\nWATCH: with V in at 3.3 V, V CE is 0.114 V, I LED is 20.6 mA and I base is 0.46 mA.\n\nTRY: change RB to 100k. The base current falls to 26 uA, not enough to saturate Q1: V CE rises to 7.2 V and the LED current falls to 5.6 mA, set by beta now."
+  },
+  {
+   "at": [
+    2.17,
+    11.6
+   ],
+   "wrap": 19,
+   "text": "RB limits the base current. V1 is the logic signal."
+  },
+  {
+   "at": [
+    13.73,
+    11.96
+   ],
+   "wrap": 14,
+   "text": "Q1 is the switch: saturated when on and off when not."
+  },
+  {
+   "at": [
+    10.41,
+    4.52
+   ],
+   "wrap": 24,
+   "text": "RC limits the LED current to about 20 mA."
   }
  ],
  "two-stage-rc-coupled-amplifier": [
   {
    "at": [
-    10,
-    25
+    6.39,
+    -0.51
    ],
-   "text": "Two common-emitter stages in cascade, coupled by C2. Each\nhas RE (100 R) unbypassed plus RF (910 R) bypassed by CE:\ngain about -22 per stage. 2 mV peak in gives 43 mV at\nSTAGE_1 and 1.1 V peak out (gain about 550)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: amplifies a 2 mV signal to about 1 V, a gain of around 550, with two common-emitter stages one after the other.\n\nHOW IT WORKS: each stage is a common-emitter amplifier. A divider (RA and RB, then RC and RD) sets the base voltage, and the emitter circuit has 100 ohm that is not bypassed (RE1, RE2) and 910 ohm that is, by CE1 and CE2. For AC, only the 100 ohm remains, which gives a gain per stage of about -RC / (100 ohm + r_e) = -23, instead of the much higher and less stable gain with no emitter resistance. Each stage inverts the signal, so after two stages it is back in phase. C2 couples stage 1 to stage 2: it passes the AC but blocks stage 1's collector DC voltage, so that each stage can be biased on its own. C1 and C3 do the same at the input and output. The gain of 23 x 23 is about 530."
   },
   {
    "at": [
-    38,
-    25
+    31.8,
+    -0.51
    ],
-   "text": "Stage 2 repeats stage 1 (bias RC, RD; load RC2 4.7 k).\nC3 couples it to RL (10 k)."
+   "wrap": 90,
+   "text": "WATCH: V in is 2 mV peak. V stage 1 is 43 mV peak (86 mV peak to peak, 6.8 V to 6.9 V), a gain of about 22. V out is 1.1 V peak, in phase with V in.\n\nTRY: set CE1 to 1p. Stage 1's emitter resistor is no longer bypassed, so its gain falls to about 3 and V out falls by a factor of 8 to 0.13 V peak."
+  },
+  {
+   "at": [
+    7.24,
+    15.52
+   ],
+   "wrap": 24,
+   "text": "C1 couples the input. RA and RB bias stage 1."
+  },
+  {
+   "at": [
+    24.24,
+    32.46
+   ],
+   "wrap": 28,
+   "text": "Stage 1: RE1 stays in the AC path and sets the gain. RF1 is bypassed by CE1."
+  },
+  {
+   "at": [
+    38.41,
+    22.46
+   ],
+   "wrap": 19,
+   "text": "C2 couples stage 1 to stage 2. RC and RD bias stage 2."
+  },
+  {
+   "at": [
+    52.11,
+    32.46
+   ],
+   "wrap": 28,
+   "text": "Stage 2 repeats stage 1."
+  },
+  {
+   "at": [
+    55.49,
+    15.67
+   ],
+   "wrap": 22,
+   "text": "C3 couples the output to RL."
   }
  ],
  "widlar-current-source": [
   {
    "at": [
-    24,
-    14
+    -21.2,
+    7.91
    ],
-   "text": "RE (1 k) in Q2's emitter lets a\nreference of about 1 mA make only\nabout 65 uA. VCC sweeps 5 V to 15 V:\nIref changes 3:1 (0.39 to 1.27 mA),\nIout only 52 to 76 uA."
+   "wrap": 80,
+   "text": "WHAT IT DOES: makes a very small, steady current (about 55 uA) from a much larger reference current (about 0.4 to 1.3 mA), without needing a huge resistor.\n\nHOW IT WORKS: Q1 is connected as a diode and Q2 has the same base voltage, as in an ordinary current mirror. But Q2 has a resistor RE (1 k) in its emitter. The current in RE makes a voltage, and this lowers the base-emitter voltage of Q2 compared with Q1's: V_BE of Q2 = V_BE of Q1 - I_out x RE. A transistor's current falls exponentially when its V_BE falls, and just 60 mV less makes the current ten times smaller. So with RE of 1 k, Q2 settles at a current of 52 uA for a 390 uA reference: the two values must agree on both the exponential law and Ohm's law. The output current then depends on the logarithm of the reference current, so it hardly changes when the supply changes.\n\nWATCH: V supply ramps from 5 V to 15 V. I ref changes by a factor of 3.2 (0.39 mA to 1.26 mA), but I load only changes by a factor of 1.45, from 52 uA to 76 uA.\n\nTRY: change RE to 2k. A bigger emitter resistor drops more, and the output current falls to 32 uA (at a 5 V supply), 0.6 times the 1 k value."
+  },
+  {
+   "at": [
+    4.77,
+    15.3
+   ],
+   "wrap": 24,
+   "text": "RREF sets the reference current through the diode-connected Q1."
+  },
+  {
+   "at": [
+    21.4,
+    24.36
+   ],
+   "wrap": 14,
+   "text": "RE lowers Q2's V_BE, so Q2's current is much smaller than Q1's."
+  },
+  {
+   "at": [
+    15.54,
+    11.24
+   ],
+   "wrap": 22,
+   "text": "RL is the load."
   }
  ],
  "wilson-current-mirror": [
   {
    "at": [
-    14.3,
-    14.5
+    -12.3,
+    7.91
    ],
-   "text": "Q3 is the diode, Q2\nmirrors it; Q1 sits in\nthe output with its base\non the reference node:\nIout = 0.997 mA."
+   "wrap": 70,
+   "text": "WHAT IT DOES: copies a reference current of 1 mA with an accuracy of 1 % or better, and the copy changes by only 0.2 % when the output voltage changes by 12 V.\n\nHOW IT WORKS: Q3 is connected as a diode and Q2 mirrors it, as in a simple mirror. In a Wilson mirror the output transistor Q1 has its base connected to Q2's collector. The three transistors are connected in a feedback loop. If the output current tries to rise, for instance because the output voltage went up, Q2's current rises with it, and Q2's collector voltage falls, which lowers Q1's base and so reduces the output current again. This negative feedback holds the output current constant, and makes the output resistance, how much the current changes with voltage, much higher than for a simple mirror. The feedback also makes the base currents cancel better, so the copy is closer to the reference than a simple mirror gives.\n\nWATCH: I ref is 1.005 mA. I out is 0.9963 mA with V out node at 2.2 V and 0.9979 mA at 13.8 V: 0.16 % rise over an 11.5 V change, against 10 % or more for a simple mirror.\n\nTRY: change RREF to 6.8k. The reference current doubles to 2.006 mA and the output follows at 1.990 mA: still within 1 %."
+  },
+  {
+   "at": [
+    7.62,
+    17.26
+   ],
+   "wrap": 19,
+   "text": "RREF sets the reference current."
+  },
+  {
+   "at": [
+    17.41,
+    24.96
+   ],
+   "wrap": 21,
+   "text": "Q3 is the diode and Q2 the mirror, as in a simple mirror."
+  },
+  {
+   "at": [
+    16.49,
+    12.96
+   ],
+   "wrap": 19,
+   "text": "Q1 is the output transistor. Its base is driven by Q2's collector, which gives the feedback."
+  },
+  {
+   "at": [
+    28.35,
+    15.3
+   ],
+   "wrap": 19,
+   "text": "RL and V2 are the load, swept from 2 V to 14 V."
   }
  ]
 }

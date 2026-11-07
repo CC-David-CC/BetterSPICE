@@ -36,7 +36,9 @@
     {"label":"V tail","kind":"v","at":[16,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[8,17.5],"text":"Q1, Q2 share the tail\ncurrent set by RT (11.3 k)\nfrom VEE: about 1 mA.","explain":true},
-    {"kind":"text","at":[27,4],"text":"10 mV peak in steers the\ncurrent: each collector swings\n+-0.9 V around 7 V, in\nopposite directions.","explain":true}
+    {"kind":"text","at":[-19.7,2.36],"text":"WHAT IT DOES: amplifies the difference between two inputs. Here a 10\nmV peak input at Q1 gives two outputs of 0.9 V peak, equal and\nopposite. This is the input stage of nearly every op-amp.\n\nHOW IT WORKS: Q1 and Q2 share one emitter node, the tail, fed by RT\nfrom the -12 V rail. RT sets the total current at about 1 mA (12 V -\n0.65 V over 11.3 k) and the two transistors share it. When both bases\nare equal, each takes half. If the base of Q1 rises 10 mV above Q2's,\nQ1 takes a little more of the tail current and Q2 a little less, since\nthe sum is fixed. The extra current in Q1 makes a bigger voltage drop\nin RC1 and lowers OUT1, and the reduced current in Q2 raises OUT2: two\noutputs that go in opposite directions. The tail voltage hardly moves,\nso the pair ignores what is common to both inputs.\n\nWATCH: V in is 10 mV peak at 1 kHz at Q1's base (Q2's base is at 0 V).\nOUT1 swings from 6.1 V to 7.9 V, and OUT2 mirrors it: each is 0.9 V\npeak, a gain of 90, in opposite directions. V tail only moves 10 mV.\n\nTRY: set RT to 22.6k, halving the tail current to 0.5 mA. The gain,\nwhich follows the tail current, halves: each output swings 0.47 V\npeak.","explain":true},
+    {"kind":"text","at":[5.21,8.3],"text":"Q1's input is V1. RC1\nturns its collector\ncurrent into OUT1.","explain":true},
+    {"kind":"text","at":[22.7,8.08],"text":"Q2's base is\ngrounded. RC2 turns\nits collector\ncurrent into OUT2.","explain":true},
+    {"kind":"text","at":[13.17,22.86],"text":"RT sets the total tail\ncurrent that the two\ntransistors share.","explain":true}
   ]
 }

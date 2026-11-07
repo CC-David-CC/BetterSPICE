@@ -44,8 +44,10 @@
     {"label":"V emitter","kind":"v","at":[30,31]}
   ],
   "graphics": [
-    {"kind":"text","at":[34,12],"text":"Collector output (via C2):\ninverted, about 0.98 of\nthe input (RC = 1 k).","explain":true},
-    {"kind":"text","at":[34,32],"text":"Emitter output (via C3):\nin phase, about 0.98 of\nthe input (RE = 1 k).","explain":true},
-    {"kind":"text","at":[16.3,25.5],"text":"Same current in RC\nand RE (1 k each):\nthe outputs match.","explain":true}
+    {"kind":"text","at":[-17.92,7.91],"text":"WHAT IT DOES: makes two copies of one signal that are exact opposites of each other, one\ninverted and one not, each almost the same size as the input. These can drive the two\nhalves of a push-pull stage.\n\nHOW IT WORKS: Q1 is biased by R1 and R2 so that its collector sits at about 9 V and its\nemitter at about 3 V. RC (1 k) is in the collector and RE (1 k) is in the emitter, so the\nsame collector current flows through both. When the input rises, the transistor conducts\nmore: the extra current raises the voltage across RC, so the collector voltage falls\n(inverted). The same extra current goes through RE, so the emitter voltage rises by the\nsame amount (in phase with the input). RC and RE are equal, so the two changes are equal\nand opposite. C2 and C3 pass only the AC to the loads.\n\nWATCH: V in is a 2 V peak sine. V collector is 1.96 V peak, upside-down, and V emitter is\n1.98 V peak, in phase: each has a gain of about 0.98.\n\nTRY: set RL1 to 1k. This loads the collector, so the collector output falls to 1.08 V peak\n(a gain of 0.54), while the emitter output is not affected: it is still 1.97 V peak.","explain":true},
+    {"kind":"text","at":[7.21,12.58],"text":"R1 and R2 set the base\nvoltage so that the\ntransistor is biased in\nthe middle of its range.","explain":true},
+    {"kind":"text","at":[23.4,24.86],"text":"The collector (via RC) and\nthe emitter (via RE) carry\nthe same current but one\nis the inverse of the\nother.","explain":true},
+    {"kind":"text","at":[30.4,14.51],"text":"C2 passes the\ninverted\ncollector\nsignal and\nblocks its DC.","explain":true},
+    {"kind":"text","at":[30.4,33.51],"text":"C3 passes the\nin-phase\nemitter signal\nand blocks its\nDC.","explain":true}
   ]
 }

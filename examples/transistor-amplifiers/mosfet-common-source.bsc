@@ -30,7 +30,9 @@
     {"label":"I drain","kind":"i","part":"RD"}
   ],
   "graphics": [
-    {"kind":"text","at":[3.2,3],"text":"RG1/RG2 (400 k / 100 k)\nbias the gate at 2.4 V,\njust above threshold.","explain":true},
-    {"kind":"text","at":[22.3,2.5],"text":"50 mV peak in\ngives 1.8 V p-p\nout, inverted:\ngain about 18.","explain":true}
+    {"kind":"text","at":[-18.42,2.36],"text":"WHAT IT DOES: amplifies a 50 mV peak signal about 18 times and inverts\nit. The gate takes no DC current, so large bias resistors can be used.\n\nHOW IT WORKS: a MOSFET's gate is insulated from the channel, so it\ndraws no current except to charge its small capacitance. RG1 and RG2\n(400 k and 100 k) divide the supply to set the gate at 2.4 V, just\nabove M1's 2 V threshold, so M1 conducts about 1 mA. RS (100 ohm) in\nthe source gives a little negative feedback to stabilise the current.\nThe signal is added to the gate through CIN. A small rise in the gate\nvoltage increases the drain current, and RD (4.7 k) turns that into a\ndrop of the drain voltage: the output is inverted. The change in drain\ncurrent per volt on the gate is the transconductance g_m, and the gain\nis about -g_m x RD, reduced a little by RS.\n\nWATCH: V in is 50 mV peak at 1 kHz. V drain swings from 6.5 V to 8.3 V\naround 7.4 V: 0.9 V peak, inverted, a gain of about 18.\n\nTRY: change RD to 2.2k. The gain halves, and the drain sits higher\nsince there is less voltage drop: V drain swings only 0.43 V peak,\nfrom 9.4 V to 10.2 V.","explain":true},
+    {"kind":"text","at":[3.35,5.3],"text":"RG1 and RG2 set the\ngate at 2.4 V. CIN\nadds the signal.","explain":true},
+    {"kind":"text","at":[18.8,11.5],"text":"M1 amplifies. RS is a\nsmall source resistor\nfor stability.","explain":true},
+    {"kind":"text","at":[21.2,4.3],"text":"RD turns the changing\ndrain current into the\noutput voltage.","explain":true}
   ]
 }

@@ -29,6 +29,8 @@
     {"label":"I VDD","kind":"i","part":"VDD"}
   ],
   "graphics": [
-    {"kind":"text","at":[23,12],"text":"V1: a slow 0-5 V triangle (200 Hz). OUT\nflips near VDD/2, where MP and MN both\nconduct: the supply current spikes to\n110 mA (shoot-through) and is about\nzero elsewhere.","explain":true}
+    {"kind":"text","at":[-20.9,7.91],"text":"WHAT IT DOES: shows how a CMOS inverter flips from high to low as its input\nslowly rises, and that the supply only draws current at the moment of flipping.\n\nHOW IT WORKS: MP (P-channel) pulls the output up to the supply when the input is\nlow, and MN (N-channel) pulls it down to ground when the input is high. V1 is a\nslow triangle from 0 V to 5 V and back. When IN is below about 1.3 V, MN is off\nand MP is on: OUT is at 5 V and no current flows from VDD to ground, since one\nof the transistors is always off. When IN is above about 3.5 V, MP is off and MN\nis on: OUT is 0 V and again there is no current. In between, both transistors\nconduct a little, and a current goes straight from the supply to ground through\nboth. This is shoot-through current, and it peaks at the point where the output\ncrosses the middle. The switching threshold is where the two transistors are\nequally strong. Here NMOS is slightly stronger, so the threshold is a little\nbelow half of the supply.\n\nWATCH: V in rises 0 V to 5 V in 2.5 ms. V out falls from 5 V to 0 V as V in\npasses 2.32 V. I VDD is zero outside the transition and peaks at 0.11 A in the\nmiddle.\n\nTRY: set MN's kp to 0.8, an N-channel four times stronger. The threshold falls\nto 1.97 V and the shoot-through peak rises to 0.19 A.","explain":true},
+    {"kind":"text","at":[15.4,10.5],"text":"MP pulls OUT up\nwhen the input is\nlow.","explain":true},
+    {"kind":"text","at":[15.4,20.5],"text":"MN pulls OUT\ndown when the\ninput is high.","explain":true}
   ]
 }

@@ -28,6 +28,9 @@
     {"label":"V gate","kind":"v","at":[20,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[25,12],"text":"M1 is a voltage-controlled resistor: V2 (20 Hz, 3-8 V)\nmoves its Rds from about 500 R to 100 R, so R1 (1 k)\nand M1 divide V1 (0.1 V peak, 5 kHz): OUT falls\nfrom 33 mV to 8 mV peak.","explain":true}
+    {"kind":"text","at":[-13.41,8.36],"text":"WHAT IT DOES: shows a MOSFET used as a resistor whose value is set by\na voltage: here it attenuates a tone more or less as the gate voltage\nchanges.\n\nHOW IT WORKS: when the drain-source voltage is small, a MOSFET that is\nturned on works as a resistor, and the resistance falls as the gate\nvoltage rises: roughly 1 / (kp x (V_GS - V_t)). With the gate at 3 V\nit is about 490 ohm, and at 8 V about 83 ohm. R1 (1 k) and the MOSFET\nform a voltage divider for the 5 kHz tone at IN, so the output is the\ninput times Rds / (1 k + Rds). V2 ramps the gate between 3 V and 8 V\nat 20 Hz, so the division changes and the tone gets louder or softer.\nThe tone is kept small, 0.1 V peak, so the transistor stays in the\nrange where it behaves as a resistor and does not distort the signal.\n\nWATCH: V in is a 0.1 V peak sine. V gate ramps between 3 V and 8 V. V\nout has the same frequency but its size changes: 33 mV peak when the\ngate is at 3 V, 12 mV at 5.5 V and only 7.6 mV at 8 V.\n\nTRY: set R1 to 2k. The fixed half of the divider is twice as big, so\nevery level falls: the output is 19.5 mV peak with the gate at 3 V,\ninstead of 32 mV, and 4 mV with the gate at 8 V.","explain":true},
+    {"kind":"text","at":[11.26,6.72],"text":"R1 is the fixed half of\nthe divider.","explain":true},
+    {"kind":"text","at":[23.4,9.56],"text":"M1 is the\nresistor whose\nvalue follows\nthe gate\nvoltage.","explain":true},
+    {"kind":"text","at":[6.3,18.52],"text":"V2 ramps the gate from 3\nV to 8 V and back.","explain":true}
   ]
 }

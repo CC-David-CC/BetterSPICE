@@ -41,7 +41,10 @@
     {"label":"V emitter","kind":"v","at":[15,23]}
   ],
   "graphics": [
-    {"kind":"text","at":[26,14],"text":"IN is a 0-8 V triangle. When it rises\npast 5.4 V Q1 takes over from Q2 and OUT\nsnaps high; on the way down OUT snaps\nlow again at 3.6 V: 1.8 V of hysteresis.","explain":true},
-    {"kind":"text","at":[26,22],"text":"Q1 and Q2 share RE (470 R). RA (2.2 k)\nand RB (4.7 k) feed Q1's collector\nback to Q2's base.","explain":true}
+    {"kind":"text","at":[-20.99,7.91],"text":"WHAT IT DOES: turns a slowly rising and falling voltage into a sharp on-off\nswitch that flips at two different levels: up at 5.4 V and back down at 3.6 V.\nThis gap is hysteresis, and it keeps a noisy input from making the output\nchatter.\n\nHOW IT WORKS: Q1 and Q2 share the emitter resistor RE, and only one of them can\nbe conducting strongly at a time. At first the input is low, Q1 is off, and Q2\nis on, held on by the divider RA and RB which gets its voltage from Q1's\ncollector. As IN rises, Q1 starts to conduct and takes current from RE. The\nvoltage at the shared emitter rises, which is enough to start turning Q2 off. Q2\npassing less current makes OUT rise. Meanwhile Q1's collector falls, and that\nlowers Q2's base through RA/RB, which turns Q2 off even more: positive feedback,\nso the change is sudden instead of gradual. On the way down the same thing\nhappens in reverse, but Q1 needs a lower input to let go, because Q2 was taking\na share of RE's current.\n\nWATCH: V in is a triangle between 0 V and 8 V. V out snaps to 12 V when V in\npasses 5.4 V (at 0.67 ms), and back to 4.1 V when V in comes back down to 3.6 V\n(at 1.55 ms). V c1 mirrors it in the opposite direction.\n\nTRY: set RE to 1k. A bigger common emitter resistor raises the switching levels:\nV out now flips up at 6.8 V and down at 4.8 V.","explain":true},
+    {"kind":"text","at":[1.52,15.08],"text":"Q1 is the input\ntransistor. Its\ncollector C1 feeds the\ndivider that drives Q2.","explain":true},
+    {"kind":"text","at":[10.66,34.86],"text":"RA and RB carry Q1's\ncollector voltage to\nQ2's base. This is the\nfeedback that makes the\nswitching sharp.","explain":true},
+    {"kind":"text","at":[23.4,13.86],"text":"Q2 is the\noutput\ntransistor.\nOUT is its\ncollector.","explain":true},
+    {"kind":"text","at":[17.57,29.36],"text":"RE is shared\nby both\ntransistors,\nso only one of\nthem can win.","explain":true}
   ]
 }

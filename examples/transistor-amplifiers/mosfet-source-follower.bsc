@@ -40,6 +40,9 @@
     {"label":"V out","kind":"v","at":[39,19]}
   ],
   "graphics": [
-    {"kind":"text","at":[10,22.5],"text":"R1, R2 (1 M) bias the gate at 6 V; the source sits\n2.2 V lower. RS1 (100 k) is the source impedance:\nOUT follows with gain 0.96 (0.80 V peak out for\n0.83 V peak at the gate).","explain":true}
+    {"kind":"text","at":[-13.27,7.91],"text":"WHAT IT DOES: copies a signal from a source with 100 kohm of output\nresistance to a 4.7 kohm load, almost without loss: a buffer with a\ngain of about 0.97.\n\nHOW IT WORKS: a MOSFET's gate draws no current, so the 100 kohm source\nresistance RS1 drops no voltage on its way to the gate. R1 and R2 (1\nMohm each) bias the gate at 6 V, half of the supply. M1's source sits\nabout 2.2 V below the gate, at 3.8 V, and RS (2.2 k) sets the current\nat about 1.7 mA. When the gate rises, the transistor passes more\ncurrent through RS, and the source voltage rises with it until the\ngate-source voltage is back at what that current needs. So the source\nfollows the gate. The gain is a little under 1, because a small change\nof gate-source voltage is needed to change the current. COUT passes\nthe signal to RL and blocks the DC.\n\nWATCH: V in is 1 V peak, and about 0.83 V peak reaches V gate: R1 and\nR2 in parallel (500 k) and RS1 share the source. V source swings from\n3.0 V to 4.6 V. V out is 0.80 V peak, almost as much as the gate.\n\nTRY: change RL to 470. A load ten times heavier makes the follower\nwork harder: V out falls to 0.70 V peak, a gain of 0.84.","explain":true},
+    {"kind":"text","at":[9.19,20.36],"text":"RS1 is the\nweak source\nresistance. R1\nand R2 set the\ngate at 6 V.","explain":true},
+    {"kind":"text","at":[30.71,30.46],"text":"M1's source follows\nits gate. RS sets\nthe current.","explain":true},
+    {"kind":"text","at":[31.8,23.45],"text":"COUT passes the\nsignal to the\nload.","explain":true}
   ]
 }

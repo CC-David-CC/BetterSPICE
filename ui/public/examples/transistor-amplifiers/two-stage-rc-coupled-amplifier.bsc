@@ -60,7 +60,12 @@
     {"label":"V out","kind":"v","at":[64,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[10,25],"text":"Two common-emitter stages in cascade, coupled by C2. Each\nhas RE (100 R) unbypassed plus RF (910 R) bypassed by CE:\ngain about -22 per stage. 2 mV peak in gives 43 mV at\nSTAGE_1 and 1.1 V peak out (gain about 550).","explain":true},
-    {"kind":"text","at":[38,25],"text":"Stage 2 repeats stage 1 (bias RC, RD; load RC2 4.7 k).\nC3 couples it to RL (10 k).","explain":true}
+    {"kind":"text","at":[6.39,-0.51],"text":"WHAT IT DOES: amplifies a 2 mV signal to about 1 V, a gain of around 550, with two\ncommon-emitter stages one after the other.\n\nHOW IT WORKS: each stage is a common-emitter amplifier. A divider (RA and RB, then RC and\nRD) sets the base voltage, and the emitter circuit has 100 ohm that is not bypassed (RE1,\nRE2) and 910 ohm that is, by CE1 and CE2. For AC, only the 100 ohm remains, which gives a\ngain per stage of about -RC / (100 ohm + r_e) = -23, instead of the much higher and less\nstable gain with no emitter resistance. Each stage inverts the signal, so after two stages\nit is back in phase. C2 couples stage 1 to stage 2: it passes the AC but blocks stage 1's\ncollector DC voltage, so that each stage can be biased on its own. C1 and C3 do the same\nat the input and output. The gain of 23 x 23 is about 530.","explain":true},
+    {"kind":"text","at":[31.8,-0.51],"text":"WATCH: V in is 2 mV peak. V stage 1 is 43 mV peak (86 mV peak to peak, 6.8 V to 6.9 V), a\ngain of about 22. V out is 1.1 V peak, in phase with V in.\n\nTRY: set CE1 to 1p. Stage 1's emitter resistor is no longer bypassed, so its gain falls to\nabout 3 and V out falls by a factor of 8 to 0.13 V peak.","explain":true},
+    {"kind":"text","at":[7.24,15.52],"text":"C1 couples the input. RA\nand RB bias stage 1.","explain":true},
+    {"kind":"text","at":[24.24,32.46],"text":"Stage 1: RE1 stays in the AC\npath and sets the gain. RF1\nis bypassed by CE1.","explain":true},
+    {"kind":"text","at":[38.41,22.46],"text":"C2 couples stage 1\nto stage 2. RC and\nRD bias stage 2.","explain":true},
+    {"kind":"text","at":[52.11,32.46],"text":"Stage 2 repeats stage 1.","explain":true},
+    {"kind":"text","at":[55.49,15.67],"text":"C3 couples the output\nto RL.","explain":true}
   ]
 }

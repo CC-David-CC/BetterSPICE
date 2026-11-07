@@ -28,6 +28,9 @@
     {"label":"I base","kind":"i","part":"RB"}
   ],
   "graphics": [
-    {"kind":"text","at":[3.5,3],"text":"V1 (0/3.3 V) drives Q1\nthrough RB (5.6 k): IB is\n0.46 mA, so CE drops to\n0.11 V and D1 gets 20.6 mA\nfrom 12 V via RC (470 R).","explain":true}
+    {"kind":"text","at":[-15.2,2.36],"text":"WHAT IT DOES: lets a 3.3 V logic signal switch on a 20 mA\nLED that runs from 12 V: a transistor used as a switch.\n\nHOW IT WORKS: the logic signal is too weak and too low in\nvoltage to drive the LED directly. Q1 acts as the switch\nbetween the LED and ground. The 3.3 V input drives current\ninto Q1's base through RB (5.6 k): (3.3 V - 0.65 V) / 5.6 k\n= 0.46 mA. A transistor passes about beta times its base\ncurrent, so Q1 could carry 90 mA or more, far more than the\n20 mA that RC and the LED allow. Q1 is driven so hard that\nit goes into saturation: it cannot pass the current the base\nasks for, so the collector falls to only 0.11 V and nearly\nthe whole 12 V is across the LED and its resistor. With the\ninput low, there is no base current, Q1 is off and the LED\nis dark. The base itself never goes above one V_BE.\n\nWATCH: with V in at 3.3 V, V CE is 0.114 V, I LED is 20.6 mA\nand I base is 0.46 mA.\n\nTRY: change RB to 100k. The base current falls to 26 uA, not\nenough to saturate Q1: V CE rises to 7.2 V and the LED\ncurrent falls to 5.6 mA, set by beta now.","explain":true},
+    {"kind":"text","at":[2.17,11.6],"text":"RB limits the base\ncurrent. V1 is the\nlogic signal.","explain":true},
+    {"kind":"text","at":[13.73,11.96],"text":"Q1 is the\nswitch:\nsaturated when\non and off\nwhen not.","explain":true},
+    {"kind":"text","at":[10.41,4.52],"text":"RC limits the LED\ncurrent to about 20 mA.","explain":true}
   ]
 }

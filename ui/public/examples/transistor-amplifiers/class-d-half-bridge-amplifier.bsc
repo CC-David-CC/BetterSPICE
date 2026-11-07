@@ -48,7 +48,9 @@
     {"label":"V load","kind":"v","at":[35,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[27,10],"text":"U1 compares SINE (1 kHz, 6 V +-2 V)\nwith the 200 kHz triangle V2. PWM\ndrives MP and MN, a half-bridge from\n12 V: SWITCH is a 0/12 V square wave.","explain":true},
-    {"kind":"text","at":[27,14.5],"text":"L1 (100 uH) and C1 (1 uF) filter it\n(cut-off about 16 kHz): OUT = 6 V +-4 V\nat 1 kHz. CB (100 uF) blocks the 6 V:\nLOAD gets +-4 V into RL (8 R).","explain":true}
+    {"kind":"text","at":[-17.74,8.91],"text":"WHAT IT DOES: amplifies a 1 kHz sine by switching two MOSFETs fully on and off\n200,000 times a second and filtering the result: it wastes very little heat.\n\nHOW IT WORKS: comparator U1 compares the 1 kHz signal with V2, a 200 kHz\ntriangle. Whenever the signal is above the triangle, the comparator output PWM\nis high; otherwise it is low. The width of the high pulses therefore follows the\nsignal: wide when the signal is high, narrow when it is low (pulse width\nmodulation). PWM drives MP (P-channel) and MN (N-channel), which form a\nhalf-bridge: only one of them is on at a time, so SWITCH is connected either to\nthe 12 V supply or to ground, and it is a square wave with the same pulse\nwidths. The coil L1 and the capacitor C1 form a low-pass filter that cuts off at\nabout 16 kHz: it lets the 1 kHz average through and removes the 200 kHz\nswitching. Since the transistors are either on or off, they hardly dissipate any\npower. CB removes the DC level so that RL (8 ohm) sees the signal only.\n\nWATCH: V pwm and V switch are 200 kHz pulses between 0 V and 12 V, with widths\nthat change with V sine. V out, after the filter, is a 1 kHz sine from 1.9 V to\n10.1 V around 6 V. V load, after CB, is -3.6 V to +4.8 V.\n\nTRY: set V1's amplitude to 1. The input halves, the pulse widths vary less, and\nthe output across the load halves too: from 8.4 V peak to peak to 4.4 V.","explain":true},
+    {"kind":"text","at":[12.83,30.26],"text":"U1 compares the 1 kHz\nsignal V1 with the 200 kHz\ntriangle V2 and makes the\nPWM signal.","explain":true},
+    {"kind":"text","at":[25.4,11.78],"text":"The half-bridge: MP\nconnects SWITCH to 12 V\nand MN connects it to\nground.","explain":true},
+    {"kind":"text","at":[24.76,31.86],"text":"L1 and C1 remove the\nswitching. CB blocks DC. RL\nis the 8 ohm load.","explain":true}
   ]
 }
