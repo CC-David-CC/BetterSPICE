@@ -1,10 +1,9 @@
 {
 "about":"catalog id -> working replacement (tools/model-index/replace.py; baked as replacedBy by bake.py)",
 "counts":{
-"broken":2699,
-"encrypted":701,
+"broken":2692,
+"encrypted":682,
 "replaced_broken":33,
-"replaced_encrypted":1,
 "external bench.json: id not in catalog":435,
 "external bench.json: used (names not comparable)":5,
 "external bench.json: original works now":4,
@@ -227,13 +226,6 @@
 "kind":"other",
 "origin":"KiCad library",
 "reason":"fails in ngspice; same part (MPX5100A/MC = MPX5100A), second source Motorola, runs after conversion"
-},
-"e5cfc3724d121288":{
-"id":"28403e82f9d576f7",
-"mpn":"UCC27518",
-"kind":"other",
-"origin":"ti-pspice",
-"reason":"encrypted; same part (UCC27518 = UCC27518_TRANS), Texas Instruments, runs after conversion"
 },
 "e7ce57b8500a0f6f":{
 "id":"10925698fcbfa255",
