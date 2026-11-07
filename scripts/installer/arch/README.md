@@ -11,6 +11,7 @@ server is installed next to the app.
 | `betterspice-0.2.1-1-x86_64.pkg.tar.zst` | the app: `betterspice`, `bspice`, 644 examples, parts, the user manual, desktop entry, `.bsc` / `.bspart` / `.bssym` file types and icons |
 | `betterspice-models-0.2.1-1-x86_64.pkg.tar.zst` | the vendor model library in `/usr/share/betterspice/models` (about 3.0 GB, 207,849 files) |
 | `PKGBUILD`, `BetterSPICE-0.2.1-src.tar.gz` | rebuild all three yourself (see below) |
+| `BetterSPICE-0.2.1-Arch-Patch` | a signed patch for an installed 0.2.0 (see Update below) |
 
 ## Install
 
@@ -52,6 +53,14 @@ chmod +x ../BetterSPICE-0.2.1-Linux-Full-x86_64.AppImage
 
 It carries its own ngspice 47 and libraries (built on Ubuntu 24.04, glibc 2.39), so it does not depend on the Arch
 packages, but its WebKitGTK is Ubuntu's; the native package is the better choice for GPU drivers.
+
+## Update an installed copy
+
+An installed 0.2.0 or newer takes `BetterSPICE-0.2.1-Arch-Patch` instead of the whole package: `sudo ./BetterSPICE-0.2.1-Arch-Patch`
+(`--yes` skips the question). It replaces only the app's own files (the model package is not touched), checks every file first and puts
+everything back if a step fails; running it twice changes nothing. The app also offers it itself (Help > Check for updates).
+pacman does not know the files a patch changed: if you later install a newer package over a patched copy and pacman stops with
+`/usr/lib/BetterSPICE/update.json exists in filesystem`, run it again with `--overwrite /usr/lib/BetterSPICE/update.json`.
 
 ## Notes
 
