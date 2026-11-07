@@ -321,3 +321,16 @@ fn slash_in_a_label_name_never_joins_a_path() {
     names.dedup();
     assert_eq!(names.len(), n);
 }
+
+/// A sheet id is a path element of every part, net and key inside it: one holding / : or a backslash is refused, not read.
+#[test]
+fn sheet_ids_with_path_characters_are_refused() {
+    for id in ["A/B", "A:B", r"A\\B"] {
+        let txt = format!(r#"{{"bsc":1,"sheets":[{{"id":"{id}","name":"m","at":[0,0],"size":[6,4],"pins":[],"doc":{{"bsc":1,"parts":[{{"id":"R1","type":"res","p":{{"r":1000}},"pins":[[0,0],[4,0]]}}]}}}}]}}"#);
+        let e = match load(&txt) {
+            Ok(c) => c.diags.iter().chain(c.load_diags.iter()).any(|d| d.code == bs_engine::codes::E_MODEL),
+            Err(d) => d.iter().any(|x| x.code == bs_engine::codes::E_MODEL),
+        };
+        assert!(e, "{id}");
+    }
+}

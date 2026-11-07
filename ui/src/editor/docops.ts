@@ -1857,7 +1857,8 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
   }
   const parentLabels = doc.labels.filter(l => !sel.has(labelId(l)));
   // a net that reached the outside only through a label name keeps doing so: the label goes on the sheet pin
-  for (const p of ports) if (p.net && parentLabels.some(l => l.name === p.net) && !/^(gnd|0)$/i.test(p.net)) parentLabels.push({ name: p.net, at: pinPos.get(p.name)! });
+  // (not a second one of the same name on a point that carries it already: two flags stacked on one pin)
+  for (const p of ports) if (p.net && parentLabels.some(l => l.name === p.net) && !/^(gnd|0)$/i.test(p.net) && !parentLabels.some(l => l.name === p.net && eqPt(l.at, pinPos.get(p.name)!))) parentLabels.push({ name: p.net, at: pinPos.get(p.name)! });
   if (link === 'labels') {
     const taken = new Set([...parentLabels.map(l => l.name), ...(doc.power || []).map(x => x.net), ...(doc.globals || []).map(x => x.name)]);
     for (const p of ports) {

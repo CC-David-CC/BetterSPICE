@@ -18,13 +18,16 @@ let bodyOf: ((p: BscPart) => Box | null) | null = null;
 const bodyCache = new WeakMap<BscPart, Box | null>();
 export function setBodyBox(fn: (p: BscPart) => Box | null) { bodyOf = fn; }
 
+/** The box a part is tested with (its drawn body, else the span of its pins): exported for the tests and the QA scripts. */
+export function bodyBoxOf(p: BscPart): Box | null { return partBox(p); }
+
 /** Body box of a part for overlap tests: the span of its pins, widened by one cell across a part whose pins lie in a line
  *  (a resistor's body is as wide as its symbol, not a line). */
 function partBox(p: BscPart): Box | null {
   const pins = p.pins;
   if (!pins.length) return null;
   let drawn = bodyCache.get(p);
-  if (drawn === undefined && bodyOf) { drawn = bodyOf(p); bodyCache.set(p, drawn); }
+  if (drawn === undefined && bodyOf) { drawn = bodyOf(p); if (drawn) bodyCache.set(p, drawn); }
   if (drawn) return drawn;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const q of pins) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
