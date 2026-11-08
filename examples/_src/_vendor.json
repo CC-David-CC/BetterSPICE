@@ -90,6 +90,18 @@
   ],
   "st": "w"
  },
+ "LM431": {
+  "lib": "ltspice-yahoo-group/messages/Files sorted by message number/msg_19821/Dan's schematic/LM431.lib",
+  "libSource": "raw",
+  "model": "LM431",
+  "modelId": "3ba2570dfda9dfdd",
+  "pins": [
+   "A",
+   "K",
+   "R"
+  ],
+  "st": "w"
+ },
  "LM5022_AVG": {
   "lib": "ti-pspice/SNVM337/LM5022_PSPICE_AVG/LM5022_AVG.lib",
   "libSource": "raw",
@@ -616,6 +628,90 @@
   ],
   "st": "w"
  },
+ "TL431A": {
+  "lib": "community-reg/lucasmoraeseng-CanisTech_LTSpice/bkp_Ltspice_org/lib/sub/regulators.lib",
+  "libSource": "raw",
+  "model": "TL431A",
+  "modelId": "60bc58e792d7eadf",
+  "pins": [
+   "A",
+   "K",
+   "R"
+  ],
+  "st": "w"
+ },
+ "TL431AH": {
+  "lib": "bordodynov/lib/lib/sym/ZZZ/REF/TL431A_models.lib",
+  "libSource": "raw",
+  "model": "TL431AH",
+  "modelId": "3655b580bba74e12",
+  "pins": [
+   "A",
+   "K",
+   "R"
+  ],
+  "st": "c"
+ },
+ "TL431AS": {
+  "lib": "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib",
+  "libSource": "kicad",
+  "model": "TL431AS",
+  "modelId": "0d563591854fc20d",
+  "pins": [
+   "K",
+   "A",
+   "R"
+  ],
+  "st": "c"
+ },
+ "TL431ED": {
+  "lib": "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib",
+  "libSource": "kicad",
+  "model": "TL431ED",
+  "modelId": "fce7a033546a5b2a",
+  "pins": [
+   "CATHODE",
+   "ANODE",
+   "REF"
+  ],
+  "st": "w"
+ },
+ "TL431_G": {
+  "lib": "microcap-12/On_Semi.lib",
+  "libSource": "raw",
+  "model": "TL431_G",
+  "modelId": "9a9ce4b5dceb4f20",
+  "pins": [
+   "k",
+   "a",
+   "ref"
+  ],
+  "st": "w"
+ },
+ "TL431_ON": {
+  "lib": "onsemi-reg/mc33163_model__onic.lib",
+  "libSource": "raw",
+  "model": "TL431_ON",
+  "modelId": "a0a8f8ef8e049922",
+  "pins": [
+   "7",
+   "6",
+   "11"
+  ],
+  "st": "w"
+ },
+ "TL431_TI": {
+  "lib": "microcap-12/ti.lib",
+  "libSource": "raw",
+  "model": "TL431_TI",
+  "modelId": "09c2b26428ad924c",
+  "pins": [
+   "1",
+   "2",
+   "3"
+  ],
+  "st": "w"
+ },
  "TL494": {
   "lib": "gh-FOSSEE-eSim/library/SubcircuitLibrary/TL494/TL494.sub",
   "libSource": "raw",
@@ -638,6 +734,18 @@
    "14",
    "15",
    "16"
+  ],
+  "st": "w"
+ },
+ "TLV431_TI": {
+  "lib": "uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib",
+  "libSource": "kicad",
+  "model": "TLV431_TI",
+  "modelId": "f542db57c6a8abcf",
+  "pins": [
+   "K",
+   "A",
+   "Fdbk"
   ],
   "st": "w"
  },

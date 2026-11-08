@@ -5166,8 +5166,8 @@
     "category": "Vendor-chip regulators",
     "family": "power",
     "slug": "sepic-uc3843-12v-slope-compensation",
-    "name": "SEPIC 9 to 16 V in, 12 V 1 A out, with slope compensation (UC3843)",
-    "description": "A SEPIC that works above and below its output: a UC3843 current-mode controller (vendor model) at about 107 kHz drives a low-side MOSFET, two 100 uH inductors and a 10 uF coupling capacitor carry the energy, and a Schottky diode feeds the output. RSL adds a ramp from the oscillator to the current-sense signal. Without it a SEPIC at 9 V in runs above 50 % duty and the current loop alternates between a long and a short pulse.",
+    "name": "SEPIC 11 to 16 V in, 12 V 1 A out, with slope compensation (UC3843)",
+    "description": "A SEPIC that works above and below its output: a UC3843 current-mode controller (vendor model) at about 107 kHz drives a low-side MOSFET, two 100 uH inductors and a 10 uF coupling capacitor carry the energy, and a Schottky diode feeds the output. RSL adds a ramp from the oscillator to the current-sense signal. Without it a SEPIC at 50 % duty and above lets the current loop alternate between a long and a short pulse.",
     "tags": [
       "vendor-models"
     ],
@@ -5194,5 +5194,16 @@
       "vendor-models"
     ],
     "file": "vendor-chip-regulators/boost-uc3843-12v-24v-current-limit.bsc"
+  },
+  {
+    "category": "Vendor-chip regulators",
+    "family": "power",
+    "slug": "boost-tps40210-rhp-zero-loop-measured",
+    "name": "Current-mode boost 5 V to 12 V 0.5 A with its loop measured and the right-half-plane zero (TPS40210)",
+    "description": "The TPS40210 averaged vendor model holds the current-mode PWM switch, the boost diode and the error amplifier. L1 and the output capacitor are discrete. A boost converter has a right-half-plane zero at (1 - D) squared times R / (2 pi L), 33 kHz at the 1 A of the load step and 66 kHz at 0.5 A, which adds gain and takes away phase, so the crossover must stay far below it. VINJ breaks the loop at the top of the divider so Simulate can sweep it: loop gain = minus V(OUT) / V(N). A load step shows the same loop in the time domain.",
+    "tags": [
+      "vendor-models"
+    ],
+    "file": "vendor-chip-regulators/boost-tps40210-rhp-zero-loop-measured.bsc"
   }
 ]

@@ -213,7 +213,7 @@ for (const e of list) {
   // (also any run of more than 200 000 steps: mppt-boost and pwm-motor-speed-loop, hundreds of MB of JSON each, failed as "tran failed:" with no text)
   const useCsv = process.env.BEHAVE_CSV === '1' || doc.category === 'Discrete switching regulators' || doc.category === 'Vendor-chip regulators' || doc.category === 'Discrete data converters' || doc.category === 'Transformers' || (sim.stop ?? 1e-3) / (sim.maxStep ?? 1e-6) > 2e5;
   const csvPath = join(process.env.TMP || '.', 'behave-run.csv');
-  const t = run(['tran', file, '--stop', String(sim.stop ?? 1e-3), '--max-step', String(sim.maxStep ?? 1e-6), '--out', useCsv ? csvPath : 'json']);
+  const t = run(['tran', file, '--stop', String(sim.stop ?? 1e-3), '--max-step', String(sim.maxStep ?? 1e-6), ...(process.env.BEHAVE_PROBES ? ['--probes', process.env.BEHAVE_PROBES] : []), '--out', useCsv ? csvPath : 'json']);
   let r = null;
   if (useCsv) { r = { diags: [], series: [] }; try { statSync(csvPath); } catch { r = null; t.out = t.out || 'no csv written'; } }
   else try { r = JSON.parse(t.out); } catch { /* */ }

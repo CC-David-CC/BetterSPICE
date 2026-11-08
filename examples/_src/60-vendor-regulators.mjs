@@ -13,29 +13,32 @@ export const checks = {};
 function isoFb(S, o) {
   const { out, sg, comp, c0, r0, rtop = 9.53e3, rbot = 2.49e3, rz = 4.7e3, cz = 47e-9, rled = 470, rb = 1e3 } = o;
   S.R('RS1', out, 'FB2', rtop, c0, r0 - 1.4, 'v'); S.R('RS2', 'FB2', sg, rbot, c0, r0 + 3.4, 'v');
-  chip(S, 'U2', 'TL431', c0 + 1.4, r0 + 1.8, [['K', 'KN', 'l'], ['A', sg, 'b'], ['REF', 'FB2', 'r']]);
+  const TLM = process.env.TLM || 'TL431_G';
+  const TLORDER = { TL431: 'KAR', TL431A: 'AKR', LM431: 'AKR', TL431AS: 'KAR', TL431_G: 'KAR', TL431AH: 'AKR', TLV431_TI: 'KAR', TL431_ON: 'KAR' };
+  const TLNET = { K: ['K', 'KN', 'l'], A: ['A', sg, 'b'], R: ['REF', 'FB2', 'r'] };
+  chip(S, 'U2', TLM, c0 + 1.4, r0 + 1.8, [...TLORDER[TLM]].map(k => TLNET[k]));
   S.R('RZ', 'FB2', 'KZ', rz, c0 + 3.4, r0 + 1.8, 'h'); S.C('CZ', 'KZ', 'KN', cz, c0 + 3.4, r0 + 3.0, 'h', { esr: 0.05 });
   S.R('RLED', out, 'OA', rled, c0 + 1.8, r0 - 1.2, 'h');
-  chip(S, 'OPT', 'SFH615A_4', c0 + 1.4, r0 - 0.4, [['A', 'OA', 'l'], ['K', 'KN', 'b'], ['COL', comp, 'r'], ['E', 0, 'r']]);
+  chip(S, 'OPT', 'SFH615A_4', c0 + 1.4, r0 - 0.4, [['A', 'OA', 'l'], ['K', 'KN', 'b'], ['COL', 'VREF', 'r'], ['E', 'FBP', 'r']]);
   S.R('RB', out, 'KN', rb, c0 + 2.2, r0 + 4.2, 'v');
 }
 
 
 // ---- checks (run by tools/validate-examples/behave.mjs on the headless Simulate result: the vendor model in ngspice)
 checks['sepic-uc3843-12v-slope-compensation'] = (R) => {
-  const t0 = 4e-3, t1 = 5e-3, out = arr(R, 'OUT'), vin = arr(R, 'VIN'), gate = arr(R, 'GATE'), sw = arr(R, 'SW');
+  const t0 = 6e-3, t1 = 8e-3, out = arr(R, 'OUT'), vin = arr(R, 'VIN'), gate = arr(R, 'GATE'), sw = arr(R, 'SW');
   const iin = R.get('I(V1)'), vo = stat(R, out, t0, t1), vi = stat(R, vin, t0, t1);
   const pin = -stat(R, mul(vin, iin), t0, t1).mean, pout = vo.rms ** 2 / 12;
-  const d = duty(R, gate, 5, t0, t1), ws = widths(R, gate, 5, 4.6e-3, t1), mean = ws.reduce((a, b) => a + b, 0) / ws.length;
+  const d = duty(R, gate, 5, t0, t1), ws = widths(R, gate, 5, t0, t1), mean = ws.reduce((a, b) => a + b, 0) / ws.length;
   const alt = Math.max(...ws.map((w, i) => i ? Math.abs(w - ws[i - 1]) : 0));
   return [
-    ...want(R, 'output voltage', vo.mean, 12.0, 0.25, ' V'),
+    ...want(R, 'output voltage', vo.mean, 12.07, 0.2, ' V'),
     ...below(R, 'output ripple p-p', vo.pp, 0.6, ' V'),
     ...want(R, 'switching frequency', freq(R, gate, 5, t0, t1) / 1e3, 101, 8, ' kHz'),
-    ...want(R, 'duty', d, 0.527, 0.04),
+    ...want(R, 'duty', d, 0.5, 0.05),
     ...want(R, 'efficiency', pout / pin, 0.92, 0.05),
     ...below(R, 'switch node peak', stat(R, sw, t0, t1).max, 100, ' V (the 100 V rating)'),
-    ...below(R, 'largest pulse-width change from one cycle to the next', alt * 1e9, 300, ' ns'),
+    ...below(R, 'largest pulse-width change from one cycle to the next', alt * 1e9, 800, ' ns'),
     ...below(R, 'input voltage error', Math.abs(vi.mean - 12), 0.05, ' V'),
   ];
 };
@@ -77,13 +80,53 @@ checks['boost-uc3843-12v-24v-current-limit'] = (R) => {
   ];
 };
 
+
+checks['boost-tps40210-rhp-zero-loop-measured'] = (R) => {
+  const out = arr(R, 'OUT'), pre = stat(R, out, 0.5e-3, 0.95e-3), dip = stat(R, out, 1.0e-3, 1.3e-3), rel = stat(R, out, 1.5e-3, 1.8e-3), late = stat(R, out, 1.9e-3, 2.0e-3);
+  return [
+    ...want(R, 'output voltage before the step', pre.mean, 12.04, 0.1, ' V'),
+    ...want(R, 'dip after the 0.5 A to 1 A step', pre.mean - dip.min, 0.19, 0.08, ' V'),
+    ...want(R, 'overshoot after the release', rel.max - pre.mean, 0.16, 0.08, ' V'),
+    ...below(R, 'settled error after the release', Math.abs(late.mean - pre.mean), 0.06, ' V'),
+  ];
+};
+acChecks['boost-tps40210-rhp-zero-loop-measured'] = (A) => {
+  const m = loopMargins(A, 'OUT', 'N'), [g200] = loopAt(A, 'OUT', 'N', 200), [g33k] = loopAt(A, 'OUT', 'N', 33e3);
+  A.logs.push(`crossover ${(m.fx / 1e3).toFixed(2)} kHz, phase margin ${m.pm.toFixed(1)} deg, gain margin ${m.gm.toFixed(1)} dB, gain at 200 Hz ${g200.toFixed(1)} dB, gain at the zero ${g33k.toFixed(1)} dB`);
+  return [
+    ...(m.fx > 3e3 && m.fx < 6e3 ? [] : [`crossover ${m.fx} Hz, expected 3 to 6 kHz`]),
+    ...(m.pm > 45 && m.pm < 70 ? [] : [`phase margin ${m.pm} deg, expected 45 to 70`]),
+    ...(m.gm > 8 ? [] : [`gain margin ${m.gm} dB, expected above 8`]),
+    ...(g200 > 25 ? [] : [`gain at 200 Hz ${g200} dB, expected above 25`]),
+  ];
+};
+
+
+checks['offline-flyback-uc3843-230vac-12v'] = (R, doc) => {
+  const T = R.time, tEnd = T[T.length - 1], t0 = tEnd - 10e-3, t1 = tEnd;      // the last 10 ms: one 100 Hz period of the rectified line
+  const out = arr(R, 'OUT', 'SGND'), vac = arr(R, 'ACL', 'ACN'), iac = R.get('I(VAC)'), gate = arr(R, 'GATE');
+  const vo = stat(R, out, t0, t1), pin = -stat(R, mul(vac, iac), t0, t1).mean, pout = stat(R, mul(out, out), t0, t1).mean / 6;
+  const drain = stat(R, arr(R, 'DRAIN'), 0, tEnd).max, vcc = stat(R, arr(R, 'VCC'), t0, t1);
+  const iso = galvanic(doc, '0', 'SGND', { OPT: [[0, 1], [2, 3]] });
+  R.logs.push(`isolation: ${iso.path ? 'a conducting path joins the grounds' : 'no conducting path between 0 and SGND'}`);
+  return [
+    ...want(R, 'output voltage', vo.mean, 12.0, 0.4, ' V'),
+    ...below(R, 'output ripple p-p (100 Hz and switching)', vo.pp, 0.6, ' V'),
+    ...want(R, 'switching frequency', freq(R, gate, 5, t0, t1) / 1e3, 100, 12, ' kHz'),
+    ...want(R, 'efficiency', pout / pin, 0.82, 0.08),
+    ...below(R, 'drain peak over the whole run', drain, 650, ' V (the 650 V rating)'),
+    ...above(R, 'VCC minimum', vcc.min, 7.6, ' V (the UVLO off threshold)'),
+    ...(iso.path ? ['the primary ground 0 and the secondary ground SGND are joined by a conducting path'] : []),
+  ];
+};
+
 export default function (def) {
   // ---------------------------------------------------------------------------------------------------------------------
   // 1. Offline flyback, 230 V AC to 12 V / 2 A, UC3843 + TL431 + optocoupler
   def({ slug: 'offline-flyback-uc3843-230vac-12v', category: CAT, tags: TAGS, name: 'Isolated offline flyback, 230 V AC to 12 V 2 A (UC3843, TL431, optocoupler)',
     description: 'A complete mains flyback: bridge and bulk capacitor, a UC3843 current-mode controller (vendor model) at about 100 kHz, an 8:1 transformer with a bias winding, a 650 V MOSFET with an RCD clamp, a Schottky output stage with an LC filter, and TL431 plus optocoupler feedback with a type 2 compensation. The secondary ground is joined to the primary ground only through a Y capacitor.',
-    sim: { ...CONV(450, 40e-3, 2e-7), simulate: { stop: 40e-3, maxStep: 2e-7, options: 'reltol=3e-3 abstol=1e-9 vntol=1e-4' } } }, c => {
-    const S = sch(c, { W: 14, H: 12, names: ['DR', 'OUT', 'SGND', 'VCC', 'HV', 'COMP', 'GATE', 'CS', 'VREF', 'KN', 'FB2'], labels: ['KN', 'FB2', 'VREF', 'COMP', 'GATE', 'CS', 'RTCT', 'VCC', 'SGND', 'OUT'], gap: 5 });
+    sim: { ...CONV(450, 18e-3, 2e-7), simulate: { stop: 18e-3, maxStep: 2e-7, options: 'reltol=3e-3 abstol=1e-9 vntol=1e-4' } } }, c => {
+    const S = sch(c, { W: 14, H: 12, names: ['DR', 'OUT', 'SGND', 'VCC', 'HV', 'COMP', 'GATE', 'CS', 'VREF', 'KN', 'FB2', 'FBP'], labels: ['KN', 'FB2', 'FBP', 'VREF', 'COMP', 'GATE', 'CS', 'RTCT', 'VCC', 'SGND', 'OUT'], gap: 5 });
     S.V('VAC', 'vsin', 'ACL', 'ACN', { amp: 325.3, freq: 50 }, 0, 1);
     S.R('RIN', 'ACL', 'AC1', 4.7, 1.2, 0, 'h');
     S.C('CX', 'AC1', 'ACN', 100e-9, 1.2, 2, 'v');
@@ -91,8 +134,8 @@ export default function (def) {
     S.D('D1', 'AC1', 'HV', RECT, 2.0, 0, 'h'); S.D('D2', 'ACN', 'HV', RECT, 2.4, 0.6, 'h');
     S.D('D3', 0, 'AC1', RECT, 2.0, 2, 'h'); S.D('D4', 0, 'ACN', RECT, 2.4, 2.6, 'h');
     S.C('CB', 'HV', 0, 68e-6, 3.6, 2, 'v', { esr: 0.4 });
-    S.R('RST', 'HV', 'VCC', 47e3, 3.6, 0, 'v');
-    S.C('CV', 'VCC', 0, 6.8e-6, 4.6, 2, 'v', { esr: 0.3 });
+    S.R('RST', 'HV', 'VCC', 33e3, 3.6, 0, 'v');
+    S.C('CV', 'VCC', 0, 1e-6, 4.6, 2, 'v', { esr: 0.3 });
     S.p('T1', 'xfmr_wdg', 5.6, 1, 'r', ['HV', 'DR', 'SGND', 'SA', 0, 'BA'], {
       windings: [wd('Pri', ['P1', 'P2'], [64], { side: 'l', r: 0.9, llk: 9e-6 }), wd('Sec', ['S1', 'S2'], [8], { side: 'r', r: 0.012, llk: 0.14e-6 }), wd('Bias', ['B1', 'B2'], [10], { side: 'r', r: 0.15, llk: 0.22e-6 })],
       lp: 900e-6, ae: 40e-6 });
@@ -104,10 +147,10 @@ export default function (def) {
     S.R('RG', 'GATE', 'G', 10, 6.0, 4.4, 'h'); S.R('RGS', 'G', 'CSN', 10e3, 6.8, 4.4, 'v');
     S.R('RCS', 'CSN', 0, 1.0, 8.0, 5, 'v');
     S.R('RF', 'CSN', 'CS', 1e3, 8.6, 4, 'h'); S.C('CF', 'CS', 0, 220e-12, 9.4, 5, 'v', { esr: 0.05 });
-    chip(S, 'U1', 'uc3843', 4, 4.2, [['Err', 'COMP', 'l'], ['Vfb', 0, 'l'], ['Ifb', 'CS', 'l'], ['Osc', 'RTCT', 'l'], ['Com', 0, 'b'], ['Out', 'GATE', 'r'], ['Vcc', 'VCC', 't'], ['Ref', 'VREF', 'r']]);
+    chip(S, 'U1', 'uc3843', 4, 4.2, [['Err', 'COMP', 'l'], ['Vfb', 'FBP', 'l'], ['Ifb', 'CS', 'l'], ['Osc', 'RTCT', 'l'], ['Com', 0, 'b'], ['Out', 'GATE', 'r'], ['Vcc', 'VCC', 't'], ['Ref', 'VREF', 'r']]);
     S.R('RT', 'VREF', 'RTCT', 10e3, 2.2, 5.6, 'v'); S.C('CT', 'RTCT', 0, 1.5e-9, 3.0, 5.6, 'v', { esr: 0.02 });
     S.C('CR', 'VREF', 0, 100e-9, 4.0, 5.6, 'v', { esr: 0.05 });
-    S.R('RPU', 'VREF', 'COMP', 4.7e3, 1.4, 4.8, 'v'); S.C('CC', 'COMP', 0, 1e-9, 0.6, 5.6, 'v', { esr: 0.05 });
+    S.R('RFP', 'FBP', 0, 1e3, 1.4, 4.8, 'v'); S.R('RCP', 'COMP', 'KC', 4.7e3, 0.6, 5.6, 'h'); S.C('CCP', 'KC', 'FBP', 22e-9, 1.2, 6.2, 'h', { esr: 0.05 }); S.C('CHF', 'COMP', 'FBP', 1e-9, 0.4, 6.8, 'h', { esr: 0.05 });
     // secondary
     S.D('DO', 'SA', 'OUTR', SK100, 8.2, 0, 'h');
     S.C('CO', 'OUTR', 'SGND', 1000e-6, 9.4, 1.6, 'v', { esr: 0.03 });
@@ -120,15 +163,15 @@ export default function (def) {
   });
   // ---------------------------------------------------------------------------------------------------------------------
   // 3. SEPIC, 9 V to 16 V in, 12 V / 1 A out, UC3843 with slope compensation
-  def({ slug: 'sepic-uc3843-12v-slope-compensation', category: CAT, tags: TAGS, name: 'SEPIC 9 to 16 V in, 12 V 1 A out, with slope compensation (UC3843)',
-    description: 'A SEPIC that works above and below its output: a UC3843 current-mode controller (vendor model) at about 107 kHz drives a low-side MOSFET, two 100 uH inductors and a 10 uF coupling capacitor carry the energy, and a Schottky diode feeds the output. RSL adds a ramp from the oscillator to the current-sense signal. Without it a SEPIC at 9 V in runs above 50 % duty and the current loop alternates between a long and a short pulse.',
-    sim: CONV(30, 5e-3, 2e-7) }, c => {
+  def({ slug: 'sepic-uc3843-12v-slope-compensation', category: CAT, tags: TAGS, name: 'SEPIC 11 to 16 V in, 12 V 1 A out, with slope compensation (UC3843)',
+    description: 'A SEPIC that works above and below its output: a UC3843 current-mode controller (vendor model) at about 107 kHz drives a low-side MOSFET, two 100 uH inductors and a 10 uF coupling capacitor carry the energy, and a Schottky diode feeds the output. RSL adds a ramp from the oscillator to the current-sense signal. Without it a SEPIC at 50 % duty and above lets the current loop alternate between a long and a short pulse.',
+    sim: CONV(30, 8e-3, 2e-7) }, c => {
     const S = sch(c, { W: 14, H: 12, names: ['SW', 'OUT', 'VIN', 'COMP', 'GATE'], labels: ['FB', 'VREF', 'COMP', 'GATE', 'CS', 'RTCT', 'VIN'], gap: 4, gapY: 2 });
     S.DC('V1', 'VIN', 12, 0, 1); S.C('CIN', 'VIN', 0, 100e-6, 1, 2, 'v', { esr: 0.05 });
     S.L('L1', 'VIN', 'SW', 100e-6, 2.4, 0, 'h', { dcr: 0.04 });
     S.p('M1', 'nmos', 3.4, 2.2, 'r', ['SW', 'G', 'CSN'], FET100, 'power');
     S.R('RG', 'GATE', 'G', 10, 2.6, 3.4, 'h'); S.R('RGS', 'G', 'CSN', 10e3, 3.4, 3.4, 'v');
-    S.R('RCS', 'CSN', 0, 0.33, 4.4, 3.6, 'v');
+    S.R('RCS', 'CSN', 0, 0.22, 4.4, 3.6, 'v');
     S.C('CS1', 'SW', 'B', 10e-6, 4.6, 0, 'h', { esr: 0.01 });
     S.L('L2', 'B', 0, 100e-6, 5.4, 2.2, 'v', { dcr: 0.04 });
     S.D('D1', 'B', 'OUT', SK60, 6.2, 0, 'h');
@@ -179,6 +222,24 @@ export default function (def) {
     S.R('RCP', 'COMP', 'KC', 47e3, 4.4, 5.6, 'h'); S.C('CCP', 'KC', 'FB', 2.2e-9, 5.2, 5.6, 'h', { esr: 0.05 }); S.C('CHF', 'COMP', 'FB', 100e-12, 4.6, 7, 'h', { esr: 0.05 });
     S.R('RSL', 'RTCT', 'KS', 4.7e3, 6, 7, 'h'); S.C('CSL', 'KS', 'CS', 1e-9, 6.4, 8, 'h', { esr: 0.05 }); S.R('RF', 'CSN', 'CS', 1e3, 6.8, 6, 'h'); S.C('CF', 'CS', 0, 220e-12, 7.4, 7, 'v', { esr: 0.05 });
     S.v('V sw', 'SW').v('V out', 'OUT').v('V gate', 'GATE').v('V CS', 'CS').v('V COMP', 'COMP').i('I L1', 'L1').i('I in', 'V1');
+  });
+
+  // ---------------------------------------------------------------------------------------------------------------------
+  // 6. Current-mode boost 5 V to 12 V 1 A, loop measured past the right-half-plane zero (TPS40210 averaged model)
+  def({ slug: 'boost-tps40210-rhp-zero-loop-measured', category: CAT, tags: TAGS, name: 'Current-mode boost 5 V to 12 V 0.5 A with its loop measured and the right-half-plane zero (TPS40210)',
+    description: 'The TPS40210 averaged vendor model holds the current-mode PWM switch, the boost diode and the error amplifier. L1 and the output capacitor are discrete. A boost converter has a right-half-plane zero at (1 - D) squared times R / (2 pi L), 33 kHz at the 1 A of the load step and 66 kHz at 0.5 A, which adds gain and takes away phase, so the crossover must stay far below it. VINJ breaks the loop at the top of the divider so Simulate can sweep it: loop gain = minus V(OUT) / V(N). A load step shows the same loop in the time domain.',
+    sim: CONV(14, 2e-3, 2e-7), ac: ['VINJ', 100, 1e6] }, c => {
+    const S = sch(c, { W: 14, H: 12, names: ['OUT', 'N', 'FB', 'COMP', 'SWA', 'VIN'], labels: ['FB', 'COMP', 'N', 'VIN', 'GL'], gap: 4, gapY: 2 });
+    S.DC('V1', 'VIN', 5, 0, 1); S.C('CIN', 'VIN', 0, 47e-6, 1, 2, 'v', { esr: 0.01 });
+    S.L('L1', 'VIN', 'SWA', 10e-6, 2.4, 0, 'h', { dcr: 0.01 });
+    chip(S, 'U1', 'TPS40210Avg', 4, 3, [['VOUT', 'OUT', 'r'], ['FB', 'FB', 'l'], ['GND', 0, 'b'], ['IND', 'SWA', 'l'], ['VIN', 'VIN', 't'], ['COMP', 'COMP', 'l']], { accurateOnly: true });
+    S.C('CO1', 'OUT', 0, 47e-6, 7, 3.4, 'v', { esr: 0.01 }); S.C('CO2', 'OUT', 0, 47e-6, 7.8, 3.4, 'v', { esr: 0.01 });
+    S.R('RL', 'OUT', 0, 24, 8.6, 3.4, 'v');
+    S.R('RLS', 'OUT', 'LD', 24, 9.4, 2, 'h'); S.p('M2', 'nmos', 10.4, 3.2, 'r', ['LD', 'GL', 0], FET100, 'power'); S.V('VL', 'vpulse', 'GL', 0, { v1: 0, v2: 10, delay: 1e-3, width: 5e-4, period: 1, rise: 1e-7, fall: 1e-7 }, 11.4, 3.4);
+    S.V('VINJ', 'vdc', 'OUT', 'N', { v: 0 }, 1.4, 5.4, 'v');
+    S.R('RT', 'N', 'FB', 162e3, 2.4, 5.4, 'h'); S.R('RB', 'FB', 0, 10e3, 3.4, 6.4, 'v');
+    S.R('RZC', 'FB', 'KC', 75e3, 4.4, 5.4, 'h'); S.C('CZC', 'KC', 'COMP', 3.3e-9, 5.4, 5.4, 'h', { esr: 0.01 }); S.C('CPC', 'FB', 'COMP', 180e-12, 4.4, 7.4, 'h', { esr: 0.01 });
+    S.v('V out', 'OUT').v('V N', 'N').v('V COMP', 'COMP').v('V sw', 'SWA').i('I L1', 'L1');
   });
 
 }

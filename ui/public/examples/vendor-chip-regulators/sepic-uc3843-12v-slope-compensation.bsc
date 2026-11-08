@@ -1,9 +1,9 @@
 {
   "bsc": 1,
-  "name": "SEPIC 9 to 16 V in, 12 V 1 A out, with slope compensation (UC3843)",
+  "name": "SEPIC 11 to 16 V in, 12 V 1 A out, with slope compensation (UC3843)",
   "category": "Vendor-chip regulators",
-  "description": "A SEPIC that works above and below its output: a UC3843 current-mode controller (vendor model) at about 107 kHz drives a low-side MOSFET, two 100 uH inductors and a 10 uF coupling capacitor carry the energy, and a Schottky diode feeds the output. RSL adds a ramp from the oscillator to the current-sense signal. Without it a SEPIC at 9 V in runs above 50 % duty and the current loop alternates between a long and a short pulse.",
-  "sim": {"dt":5e-8,"speed":0.00025,"vRange":30,"simulate":{"stop":0.005,"maxStep":2e-7}},
+  "description": "A SEPIC that works above and below its output: a UC3843 current-mode controller (vendor model) at about 107 kHz drives a low-side MOSFET, two 100 uH inductors and a 10 uF coupling capacitor carry the energy, and a Schottky diode feeds the output. RSL adds a ramp from the oscillator to the current-sense signal. Without it a SEPIC at 50 % duty and above lets the current loop alternate between a long and a short pulse.",
+  "sim": {"dt":5e-8,"speed":0.0004,"vRange":30,"simulate":{"stop":0.008,"maxStep":2e-7}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,15],[8,19]],"p":{"v":12}},
     {"id":"CIN","type":"cap","pins":[[8,23],[8,27]],"p":{"c":0.0001,"esr":0.05}},
@@ -11,7 +11,7 @@
     {"id":"M1","type":"nmos","variant":"power","pins":[[19,23],[16,25],[19,27]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
     {"id":"RG","type":"res","pins":[[10,33],[14,33]],"p":{"r":10}},
     {"id":"RGS","type":"res","pins":[[18,31],[18,35]],"p":{"r":10000}},
-    {"id":"RCS","type":"res","pins":[[25,31],[25,35]],"p":{"r":0.33}},
+    {"id":"RCS","type":"res","pins":[[25,31],[25,35]],"p":{"r":0.22}},
     {"id":"CS1","type":"cap","pins":[[23,11],[27,11]],"p":{"c":0.00001,"esr":0.01}},
     {"id":"L2","type":"ind","pins":[[33,23],[33,27]],"p":{"l":0.0001,"dcr":0.04}},
     {"id":"D1","type":"diode","pins":[[31,11],[35,11]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":2e-10}},
@@ -97,9 +97,9 @@
     {"label":"I in","kind":"i","part":"V1"}
   ],
   "graphics": [
-    {"kind":"text","at":[55,9],"text":"WHAT IT DOES: Turns any input from 9 V to 16 V into a steady 12 V\nat up to 1 A. The input can be above or below the output, which a\nbuck or a boost cannot do alone. The controller is the real UC3843\nmodel from the model library.\n\nHOW IT WORKS: M1 turns on at every tick of the clock. L1 and L2\nboth charge from the input while CS1 holds about 12 V. The UC3843\nturns M1 off when the voltage across RCS reaches the limit that\nCOMP sets. Then both inductor currents flow through D1 into the\noutput. The error amplifier compares FB with 2.5 V and R1 and R2\nset 2.5 V x (1 + 38.3k / 10k) = 12.1 V. RSL and CSL carry a copy\nof the oscillator ramp to the current-sense input. This slope\ncompensation keeps the current loop stable above 50 % duty.","explain":true},
-    {"kind":"text","at":[55,19.1],"text":"DESIGN at 12 V in and 1 A out. D = Vout / (Vin + Vout) = 0.5.\nInput current = Iout x D / (1 - D) = 1 A. Each 100 uH inductor\ngives 12 V x 0.5 / (100 uH x 107 kHz) = 0.56 A of ripple. Peak\nswitch current = Iin + Iout + half the summed ripple = 2.6 A, so\nRCS = 0.33 ohm trips at 3 A (the 1 V limit). CS1 carries 12 V DC\nand about 1 A of ripple current.","explain":true},
-    {"kind":"text","at":[55,24.8],"text":"WATCH: At 12 V in and 1 A out the output is 12.03 V with 0.34 V\npeak to peak of ripple. The clock runs at 101.7 kHz and M1 is on\n52.6 % of each cycle. V sw peaks at 25.4 V, which is Vin + Vout\nplus ringing, well under the 100 V rating. The efficiency is 91 %.\nCOMP settles near 3.8 V.","explain":true},
-    {"kind":"text","at":[55,29.9],"text":"TRY: set V1 to 9 V and RSL to 1e9 ohm, which removes the slope\ncompensation. The duty must now be 0.58, above 50 %, and the\ncurrent loop is unstable. The pulse width jumps by up to 7.5 us\nfrom one cycle to the next (subharmonic oscillation), the output\nsags to 10.85 V and the efficiency falls to 82 %. Put RSL back to\n4.7k at 9 V in and the output returns to 12 V.","explain":true}
+    {"kind":"text","at":[55,9],"text":"WHAT IT DOES: Turns any input from 11 V to 16 V into a steady 12 V\nat up to 1 A. The input can be above or below the output, which a\nbuck or a boost cannot do alone. The controller is the real UC3843\nmodel from the model library.\n\nHOW IT WORKS: M1 turns on at every tick of the clock. L1 and L2\nboth charge from the input while CS1 holds about 12 V. The UC3843\nturns M1 off when the voltage across RCS reaches the limit that\nCOMP sets. Then both inductor currents flow through D1 into the\noutput. The error amplifier compares FB with 2.5 V and R1 and R2\nset 2.5 V x (1 + 38.3k / 10k) = 12.1 V. RSL and CSL carry a copy\nof the oscillator ramp to the current-sense input. This slope\ncompensation is what keeps the current loop stable at 50 % duty\nand above.","explain":true},
+    {"kind":"text","at":[55,19.7],"text":"DESIGN at 12 V in and 1 A out. D = Vout / (Vin + Vout) = 0.5.\nInput current = Iout x D / (1 - D) = 1 A. Each 100 uH inductor\ngives 12 V x 0.5 / (100 uH x 107 kHz) = 0.56 A of ripple. Peak\nswitch current = Iin + Iout + half the summed ripple = 2.6 A, so\nRCS = 0.22 ohm gives 0.57 V at the peak and leaves room for the\nramp below the 1 V limit. With 0.33 ohm the chip reached its limit\nat 9 V in and the output stayed at 11.1 V. CS1 carries 12 V DC and\nabout 1 A of ripple current.","explain":true},
+    {"kind":"text","at":[55,26.6],"text":"WATCH: At 12 V in and 1 A out the output is 12.06 V with 0.14 V\npeak to peak of ripple. The clock runs at 102.1 kHz and M1 is on\n52.1 % of each cycle. V sw peaks at 25.3 V, which is Vin + Vout\nplus ringing, well under the 100 V rating. The efficiency is 90 %.\nThe on-time of neighbouring cycles differs by at most 0.37 us. At\n11 V in the difference is 0.41 us and the output is still 12.07 V.","explain":true},
+    {"kind":"text","at":[55,32.4],"text":"TRY: set RSL to 1e9 ohm, which removes the slope compensation. At\n12 V in the duty is 0.5 and the current loop becomes unstable: the\npulse width alternates and neighbouring cycles differ by up to 7.8\nus (subharmonic oscillation) although the average output is still\n12.06 V. The ramp has a limit. At 10 V in the duty is above 0.55\nand even with RSL = 4.7k the widths still differ by 5.7 us, so the\ndesign stops at 11 V.","explain":true}
   ]
 }
