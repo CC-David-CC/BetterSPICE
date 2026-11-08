@@ -444,6 +444,14 @@ Press **E** (or use the Examples menu) to browse 150 circuits in 23 categories: 
 switching converters, regulators, oscillators, digital, digital control, sensors, batteries, transmission lines
 and more. Each opens running, with probes on the signals worth watching.
 
+The category **Vendor-chip regulators** holds complete regulators built around a real vendor controller model from the
+model library (UC3843, TPS40195, TPS40210, TL431 and others), with the power stage drawn as discrete parts. They carry the tag
+*needs the model library*: the live view leaves a chip without a behavioural equivalent open and says it is accurate-only,
+and **Simulate** runs the vendor model in ngspice (a few minutes for a switching converter, seconds for an averaged
+model). Without the Model library package Simulate stops with a message that names the file and says how to install the
+library. Each sheet ends with notes (what it does, how it works, the design numbers, what to watch and a TRY item that
+shows the classic mistake). From the command line `bspice tran` and `bspice ac` run such a circuit the same way.
+
 ## 10. Logic analyzer and digital control
 
 **Alt+4** opens the Logic tab: digital channels and buses with their states. Right-click a net → **Add to logic

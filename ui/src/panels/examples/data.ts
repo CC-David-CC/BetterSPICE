@@ -7,7 +7,7 @@ import { markExample } from '@/state/circuit';
 import { showToast, closeDialog, docSaved } from '@/state/ui';
 import * as D from '@/agent/desktop';
 
-export interface ExampleEntry { path: string; name: string; category: string; description: string; thumb?: string }
+export interface ExampleEntry { path: string; name: string; category: string; description: string; thumb?: string; tags?: string[] }
 
 const indexFiles = import.meta.glob('../../../../examples/index.json', { import: 'default' });
 const bscFiles = import.meta.glob('../../../../examples/**/*.bsc', { query: '?raw', import: 'default' });
@@ -18,7 +18,7 @@ function norm(r: Record<string, unknown>): ExampleEntry {
   const s = (v: unknown) => (typeof v === 'string' ? v : '');
   let path = s(r.path ?? r.file);
   if (path && !path.startsWith('examples/')) path = 'examples/' + path;
-  return { path, name: s(r.name ?? r.title) || path, category: s(r.category) || 'Other', description: s(r.description ?? r.summary), thumb: s(r.thumb) || undefined };
+  return { path, name: s(r.name ?? r.title) || path, category: s(r.category) || 'Other', description: s(r.description ?? r.summary), thumb: s(r.thumb) || undefined, tags: Array.isArray(r.tags) ? r.tags.filter((t): t is string => typeof t === 'string') : undefined };
 }
 
 export const examples = signal<ExampleEntry[]>((sample.examples as Record<string, unknown>[]).map(norm));

@@ -375,6 +375,7 @@ table.meas.op tr.op-row.on td { color: var(--accent-text); }
 .ex-cats { border-right: 1px solid var(--rule); padding: 6px 0; overflow: auto; }
 .ex-cats button { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 7px 14px; border: 0; background: none; color: var(--muted); font-weight: 500; text-align: left; }
 .ex-cats button:hover { color: var(--text); }
+.ex-tag { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--rule); border-radius: 8px; font: 11px/16px var(--ui, inherit); font-style: normal; font-weight: normal; color: var(--text-dim, #8b949e); white-space: nowrap; }
 .ex-cats em { font-style: normal; font-variant-numeric: tabular-nums; font-size: 11px; }
 .ex-cats button.on { color: var(--text); background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
 .ex-list { padding: 6px 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; overflow: auto; }

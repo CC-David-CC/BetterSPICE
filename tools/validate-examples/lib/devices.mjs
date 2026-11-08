@@ -19,7 +19,7 @@ export const DEVICES = {
   pot: { pins: ['a', 'b', 'wiper'], p: { r: [N, 10000], pos: [N, 0.5] } },
   xfmr: { pins: ['p1', 'p2', 's1', 's2'], p: { lp: [N, 1e-3], ratio: [N, 1], k: [N, 0.999] } },
   // windings and taps make the pins (ui/src/editor/xfmr.ts, docs/TRANSFORMER.md)
-  xfmr_wdg: { pins: null, p: { windings: [A, null], core: [S, null], lp: [N, null], k: [N, null], al: [N, null], ae: [N, null], le: [N, null], mur: [N, null], lg: [N, null], fringe: [N, null], sat: [N, null], bsat: [N, null], lsat: [N, null], knee: [N, null], rc: [N, null], pv: [N, null], pv_f: [N, null], pv_b: [N, null], temp: [N, null], calc_mode: [S, null], calc_v: [N, null], calc_f: [N, null], calc_d: [N, null], calc_i: [N, null] } },
+  xfmr_wdg: { pins: null, ext: true, variants: [], anyVariant: true, p: { windings: [A, null], core: [S, null], lp: [N, null], k: [N, null], al: [N, null], ae: [N, null], le: [N, null], mur: [N, null], lg: [N, null], fringe: [N, null], sat: [N, null], bsat: [N, null], lsat: [N, null], knee: [N, null], rc: [N, null], pv: [N, null], pv_f: [N, null], pv_b: [N, null], temp: [N, null], calc_mode: [S, null], calc_v: [N, null], calc_f: [N, null], calc_d: [N, null], calc_i: [N, null] } },
   switch: { pins: ['a', 'b'], two: true, p: { closed: [B, 1], ron: [N, 0.01], roff: [N, 1e9] } },
   vswitch: { pins: ['a', 'b', 'c+', 'c-'], p: { von: [N, 1], voff: [N, 0], ron: [N, 0.01], roff: [N, 1e9] } },
   fuse: { pins: ['a', 'b'], two: true, p: { r: [N, 0.01], itrip: [N, 1] } },
@@ -168,6 +168,12 @@ function extParams() {
     DEVICES[type] = { pins: null, two: d.kind === 'two', ext: true, variants: [...variants], p, anyVariant: d.kind === 'ic' && !variants.size };
   }
 }
+
+// Vendor subcircuit parts (DEVICES.md `subckt` row): the model, its library file and pin map.
+if (DEVICES.subckt) for (const k of ['title', 'model', 'lib', 'libSource', 'modelId', 'pinout']) DEVICES.subckt.p[k] ??= [S, null];
+if (DEVICES.subckt) DEVICES.subckt.p.pinmap ??= [A, null];
+// xfmr_multi winding resistances and the bias-winding ratio (crates/bs-engine/src/devices/ext/analog.rs knows them)
+if (DEVICES.xfmr_multi) for (const k of ['ratio_aux', 'rp', 'rs', 'n']) DEVICES.xfmr_multi.p[k] ??= [N, null];
 
 // Mixed-signal building blocks (DEVICES.md "Mixed-signal building blocks"): parameter names read by the engine
 // (crates/bs-engine/src/devices/blocks.rs, msig.rs, fsm.rs); coeffs / table / states / transitions take JSON values.

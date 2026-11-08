@@ -30,7 +30,7 @@ let index = JSON.parse(readFileSync(idxPath, 'utf8'));
 // category order / family ids as in build-examples.mjs (that file runs a full build on import, so it cannot be imported)
 const CATEGORY_ORDER = [...new Set(index.map(e => e.category))];
 const FAMILY = Object.fromEntries(index.map(e => [e.category, e.family]));
-for (const [c, f] of [['Discrete switching regulators', 'power'], ['Gate-level logic', 'logic'], ['Discrete data converters', 'mixed']]) if (!CATEGORY_ORDER.includes(c)) { CATEGORY_ORDER.push(c); FAMILY[c] = f; }
+for (const [c, f] of [['Vendor-chip regulators', 'power'], ['Discrete switching regulators', 'power'], ['Gate-level logic', 'logic'], ['Discrete data converters', 'mixed']]) if (!CATEGORY_ORDER.includes(c)) { CATEGORY_ORDER.push(c); FAMILY[c] = f; }
 const netPath = join(root, 'target/netmap.json');
 let nm = {}; try { nm = JSON.parse(readFileSync(netPath, 'utf8')); } catch { /* none */ }
 for (const c of all) {
@@ -66,7 +66,7 @@ for (const c of all) {
     for (let k = 0; ; k++) { try { writeFileSync(join(base, file), dumpBsc(doc)); break; } catch (e) { if (k >= 20) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } } // a dev server may hold the file for a moment
   }
   index = index.filter(e => e.slug !== m.slug);
-  index.push({ category: m.category, family: FAMILY[m.category], slug: m.slug, name: m.name, description: m.description, file });
+  index.push({ category: m.category, family: FAMILY[m.category], slug: m.slug, name: m.name, description: m.description, ...(m.tags ? { tags: m.tags } : {}), file });
   if (c.netPins) nm[m.slug] = c.netPins;
 }
 index = index.map((e, i) => [e, i]).sort((a, b) => CATEGORY_ORDER.indexOf(a[0].category) - CATEGORY_ORDER.indexOf(b[0].category) || a[1] - b[1]).map(x => x[0]);

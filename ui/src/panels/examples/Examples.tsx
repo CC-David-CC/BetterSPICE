@@ -22,7 +22,7 @@ export function Examples() {
   const list = useMemo<ExampleEntry[]>(() => {
     // every word has to be in the name, description or category, in any order ("regulator buck", "op amp filter" found nothing
     // as one phrase while a dozen examples had all the words)
-    if (q) { const words = q.split(/\s+/); return examples.value.filter(e => { const t = `${e.name} ${e.description} ${e.category}`.toLowerCase(); return words.every(w => t.includes(w)); }); }
+    if (q) { const words = q.split(/\s+/); return examples.value.filter(e => { const t = `${e.name} ${e.description} ${e.category} ${(e.tags ?? []).join(' ')}`.toLowerCase(); return words.every(w => t.includes(w)); }); }
     return examples.value.filter(e => e.category === cat);
   }, [q, cat, examples.value]);
   useEffect(() => { setSel(0); }, [q, cat]);
@@ -66,7 +66,7 @@ export function Examples() {
           {list.map((e, i) => (
             <button key={e.path} role="option" aria-selected={i === sel} class={'ex-item' + (i === sel ? ' on' : '')}
               onMouseMove={() => setSel(i)} onClick={ev => openExample(e, ev.shiftKey)} title={e.description}>
-              <Thumb e={e} /><b>{e.name}</b><span>{firstSentence(e.description)}</span>
+              <Thumb e={e} /><b>{e.name}{e.tags?.includes('vendor-models') && <i class="ex-tag" title="Simulate runs the vendor chip model from the BetterSPICE Model library. Without that library Simulate says so and the live view leaves the chip's pins open.">needs the model library</i>}</b><span>{firstSentence(e.description)}</span>
             </button>
           ))}
           {list.length === 0 && <div class="ex-none">No example matches “{exQuery.value}”.</div>}

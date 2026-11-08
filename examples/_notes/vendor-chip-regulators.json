@@ -1,0 +1,172 @@
+{
+ "sepic-uc3843-12v-slope-compensation": [
+  {
+   "at": [
+    55,
+    9
+   ],
+   "wrap": 66,
+   "text": "WHAT IT DOES: Turns any input from 11 V to 16 V into a steady 12 V at up to 1 A. The input can be above or below the output, which a buck or a boost cannot do alone. The controller is the real UC3843 model from the model library.\n\nHOW IT WORKS: M1 turns on at every tick of the clock. L1 and L2 both charge from the input while CS1 holds about 12 V. The UC3843 turns M1 off when the voltage across RCS reaches the limit that COMP sets. Then both inductor currents flow through D1 into the output. The error amplifier compares FB with 2.5 V and R1 and R2 set 2.5 V x (1 + 38.3k / 10k) = 12.1 V. RSL and CSL carry a copy of the oscillator ramp to the current-sense input. This slope compensation is what keeps the current loop stable at 50 % duty and above."
+  },
+  {
+   "at": [
+    55,
+    19.7
+   ],
+   "wrap": 66,
+   "text": "DESIGN at 12 V in and 1 A out. D = Vout / (Vin + Vout) = 0.5. Input current = Iout x D / (1 - D) = 1 A. Each 100 uH inductor gives 12 V x 0.5 / (100 uH x 107 kHz) = 0.56 A of ripple. Peak switch current = Iin + Iout + half the summed ripple = 2.6 A, so RCS = 0.22 ohm gives 0.57 V at the peak and leaves room for the ramp below the 1 V limit. With 0.33 ohm the chip reached its limit at 9 V in and the output stayed at 11.1 V. CS1 carries 12 V DC and about 1 A of ripple current."
+  },
+  {
+   "at": [
+    55,
+    26.6
+   ],
+   "wrap": 66,
+   "text": "WATCH: At 12 V in and 1 A out the output is 12.06 V with 0.14 V peak to peak of ripple. The clock runs at 102.1 kHz and M1 is on 52.1 % of each cycle. V sw peaks at 25.3 V, which is Vin + Vout plus ringing, well under the 100 V rating. The efficiency is 90 %. The on-time of neighbouring cycles differs by at most 0.37 us. At 11 V in the difference is 0.41 us and the output is still 12.07 V."
+  },
+  {
+   "at": [
+    55,
+    32.4
+   ],
+   "wrap": 66,
+   "text": "TRY: set RSL to 1e9 ohm, which removes the slope compensation. At 12 V in the duty is 0.5 and the current loop becomes unstable: the pulse width alternates and neighbouring cycles differ by up to 7.8 us (subharmonic oscillation) although the average output is still 12.06 V. The ramp has a limit. At 10 V in the duty is above 0.55 and even with RSL = 4.7k the widths still differ by 5.7 us, so the design stops at 11 V."
+  }
+ ],
+ "buck-tps40195-type3-loop-measured": [
+  {
+   "at": [
+    69,
+    8
+   ],
+   "wrap": 66,
+   "text": "WHAT IT DOES: Steps 12 V down to 3.3 V at up to 5 A with a voltage-mode loop, and lets Simulate measure the loop. The modulator and error amplifier are the TPS40195 averaged model from the model library. An averaged model makes an AC sweep possible, which a switching simulation cannot give.\n\nHOW IT WORKS: The TPS40195 compares FB with its 0.59 V reference and sets the duty from COMP. In the averaged model its VOUT pin carries the duty times the input, so L1 and the output capacitors form the real LC filter. RT and RB set 0.59 V x (1 + 10k / 2.18k) = 3.3 V. The type III network has zeros at 4.2 kHz (RZ2 and CZ1) and 5.8 kHz (RZ3 and CZ3) that cancel the 11 kHz LC resonance, and poles near 450 kHz and 510 kHz. VINJ is a 0 V source that breaks the loop at the top of the divider, so the loop gain is minus V(OUT) over V(N)."
+  },
+  {
+   "at": [
+    69,
+    19.3
+   ],
+   "wrap": 66,
+   "text": "DESIGN. L1 2.2 uH and two 47 uF ceramics give an LC resonance of 11.1 kHz and a modulator gain of Vin / 1 V = 21.6 dB. The target crossover is about 45 kHz, above the resonance and below the two poles. The component values come from the plant measured by an AC sweep, divided by the compensator that was in the circuit, and a search for 60 degrees of phase margin."
+  },
+  {
+   "at": [
+    69,
+    25
+   ],
+   "wrap": 66,
+   "text": "WATCH: The AC sweep gives a crossover at 46.4 kHz with 57.0 degrees of phase margin and 12.7 dB of gain margin. The gain at 200 Hz is 32.6 dB. In the time domain the 2.5 A to 5 A load step at 1.5 ms dips the output by 79 mV and it is back within 3 mV before 2.9 ms. The release at 2.5 ms overshoots by 81 mV."
+  },
+  {
+   "at": [
+    69,
+    30.1
+   ],
+   "wrap": 66,
+   "text": "TRY: delete RZ3 and CZ3, which turns the network into type II. The phase margin falls to minus 11 degrees at 19.5 kHz and after the load step the output oscillates at 15 kHz with a swing of 28 V peak to peak. Or set CZ1 to 1 nF, which moves the first zero up: the phase margin falls to 0.5 degrees and the output rings by 98 mV peak to peak after the step."
+  }
+ ],
+ "boost-uc3843-12v-24v-current-limit": [
+  {
+   "at": [
+    51,
+    9
+   ],
+   "wrap": 66,
+   "text": "WHAT IT DOES: Steps 12 V up to 24 V for a 24 ohm load (1 A, 24 W). A boost converter stores energy in an inductor and then dumps it on the output, so the output is always above the input. The controller is the real UC3843 model from the model library.\n\nHOW IT WORKS: At each clock tick the UC3843 turns M1 on and L1 charges from the 12 V supply. The chip turns M1 off when the voltage across RCS reaches the limit that COMP sets. Then L1 keeps its current flowing through D1 into the output capacitor. The error amplifier compares FB with 2.5 V and R1 and R2 set 2.5 V x (1 + 86.6k / 10k) = 24.15 V. The chip clamps the sense voltage at 1 V, so RCS = 0.33 ohm gives a 3 A limit on every pulse. RSL and CSL add the slope compensation that a 50 % duty needs."
+  },
+  {
+   "at": [
+    51,
+    19.1
+   ],
+   "wrap": 66,
+   "text": "DESIGN at 12 V in and 24 V out. D = 1 - Vin / Vout = 0.5. At 1 A out and 90 % efficiency the input current is 24 V x 1 A / (12 V x 0.9) = 2.2 A. L1 = 100 uH gives 12 V x 0.5 / (100 uH x 107 kHz) = 0.56 A of ripple, so the peak is 2.2 + 0.28 = 2.5 A and the 3 A limit leaves 20 % of room. D1 is a Schottky rated 60 V for the 24 V output."
+  },
+  {
+   "at": [
+    51,
+    24.8
+   ],
+   "wrap": 66,
+   "text": "WATCH: With the 24 ohm load the output is 24.12 V with 0.16 V peak to peak of ripple. The clock runs at 101.3 kHz and M1 is on 52.9 % of each cycle. V sw peaks at 24.6 V and the peak of I L1 is 2.49 A. The efficiency is 93 %. COMP settles near 3.65 V."
+  },
+  {
+   "at": [
+    51,
+    29.3
+   ],
+   "wrap": 66,
+   "text": "TRY: set RL to 12 ohm, which asks for 2 A out (48 W). That needs 4.4 A from the input, above the 3 A limit. The chip limits every pulse: the peak of I L1 stays at 3.23 A, the duty falls to 44 % and the output falls to 19.98 V, which is 33 W into 12 ohm."
+  }
+ ],
+ "boost-tps40210-rhp-zero-loop-measured": [
+  {
+   "at": [
+    61,
+    8
+   ],
+   "wrap": 66,
+   "text": "WHAT IT DOES: Boosts 5 V to 12 V for a 24 ohm load (0.5 A, 6 W) and lets Simulate measure the loop. The current-mode PWM switch, the boost diode and the error amplifier are the TPS40210 averaged model from the model library. Only L1 and the output capacitors are separate parts.\n\nHOW IT WORKS: The model compares FB with 0.7 V and sets the peak inductor current from COMP, so the inductor acts like a current source and the output stage has one dominant pole. RT and RB set 0.7 V x (1 + 162k / 10k) = 12.0 V. A boost converter has a right-half-plane zero: more duty first lowers the current delivered to the output for a moment, so the zero adds gain and takes away phase. It sits at (1 - D)^2 x R / (2 pi L) = 33 kHz at 12 ohm (the 1 A of the load step) and 66 kHz at 24 ohm. VINJ is a 0 V source that breaks the loop at the top of the divider, so the loop gain is minus V(OUT) over V(N)."
+  },
+  {
+   "at": [
+    61,
+    19.9
+   ],
+   "wrap": 66,
+   "text": "DESIGN. L1 = 10 uH is the value the model assumes. D = 1 - 5 / 12 = 0.58. At 0.5 A out the input current is 12 V x 0.5 A / (5 V x 0.93) = 1.3 A. The target crossover is about a seventh of the lower zero frequency. The values of RZC, CZC and CPC come from the plant measured by an AC sweep, divided by the compensator that was in the circuit, and a search for 60 degrees of phase margin."
+  },
+  {
+   "at": [
+    61,
+    25.6
+   ],
+   "wrap": 66,
+   "text": "WATCH: The AC sweep gives a crossover at 4.50 kHz with 54.4 degrees of phase margin and 16.4 dB of gain margin. The gain at 200 Hz is 34.2 dB and the gain at 33 kHz is minus 27.0 dB. In the time domain the 0.5 A to 1 A load step at 1 ms dips the output by 0.18 V and the release at 1.5 ms overshoots by 0.16 V. The output is back within 26 mV by 2 ms."
+  },
+  {
+   "at": [
+    61,
+    31.4
+   ],
+   "wrap": 66,
+   "text": "TRY: set RZC to 300k, which raises the gain of the compensator. The crossover moves to 7.1 kHz and the phase margin falls to 8.7 degrees: after the step the output keeps ringing, 0.21 V peak to peak between 1.6 ms and 2 ms. At 750k the phase margin is minus 4 degrees and Simulate stops with a convergence error because the loop oscillates."
+  }
+ ],
+ "offline-flyback-uc3843-230vac-12v": [
+  {
+   "at": [
+    114,
+    9
+   ],
+   "wrap": 66,
+   "text": "WHAT IT DOES: Turns 230 V AC into an isolated 12 V at up to 2 A (24 W). Primary and secondary share no conducting path: only the transformer, the optocoupler and the 2.2 nF Y capacitor CY join the two sides, and the example check reads the netlist to prove it. The controller is the real UC3843 model. The reference U2 (TL431) and the optocoupler OPT (SFH615A-4) are real vendor models too.\n\nHOW IT WORKS: D1 to D4 rectify the line into the 68 uF bulk capacitor CB. RST charges CV for the first start. The UC3843 turns M1 on at every tick of its clock and off when the voltage across RCS reaches the level that COMP sets. During the on-time T1 stores energy. When M1 turns off the energy goes through DO to the output. The leakage inductance has nowhere to go, so DCL, CCL and RCL (the RCD clamp) catch it and hold the drain about 150 V above the supply. The 10-turn bias winding takes over the supply of the chip through DB. RS1 and RS2 divide the output to 2.49 V at the REF pin of U2. When the output is above 12 V, U2 sinks more current through the LED of OPT and RLED. The phototransistor then lifts the FBP pin from VREF through RFP, and the error amplifier of the UC3843 with RCP and CCP (a type 2 network) shortens the pulses. RZ and CZ give the TL431 a zero."
+  },
+  {
+   "at": [
+    114,
+    24.6
+   ],
+   "wrap": 66,
+   "text": "DESIGN at 230 V AC, 24 W, 107 kHz. The bulk is about 320 V at the peak. The turns ratio is 64 : 8 = 8, so the reflected voltage is 8 x (12 V + 0.5 V) = 100 V and the duty is 100 / (100 + 314) = 0.24 (0.22 measured). Lp = 900 uH puts the converter at the edge of continuous conduction at 250 V and 24 W, with a peak of 0.8 A. RCS = 1 ohm limits the peak to 1 A. The leakage energy is 0.5 x 9 uH x (0.8 A)^2 x 107 kHz = 0.3 W. The clamp holds 150 V, so it takes 0.3 W x 150 / 50 = 0.9 W and RCL = 150^2 / 0.9 W = 27 kohm. The drain peak is 320 V + 150 V = 470 V for a 650 V MOSFET. The 10-turn bias winding gives (12 V + 0.5 V) x 10 / 8 = 15.6 V plus the leakage spike."
+  },
+  {
+   "at": [
+    114,
+    33.5
+   ],
+   "wrap": 66,
+   "text": "WATCH: In the last 10 ms (one 100 Hz period) the output is 12.05 V with 40 mV peak to peak of ripple. The clock runs at 107.3 kHz and M1 is on 22 % of each cycle. The drain peaks at 500 V, and at 554 V during the start, under the 650 V rating. VCC sits at 20.5 V. The input takes 34.5 W for 24.2 W out, an efficiency of 70 %. RST alone burns 2.6 W, which is the main loss: a real supply uses 220 k or an active start-up. The line current is a pulse of 1.26 A at its peak and 0.32 A rms, so the power factor is 0.47. This is what a missing PFC stage looks like."
+  },
+  {
+   "at": [
+    114,
+    41
+   ],
+   "wrap": 66,
+   "text": "TRY: delete DCL, which removes the RCD clamp. The output does not change, it stays 12.05 V. The leakage inductance now rings with the drain capacitance: the drain peak rises to 813 V in the last 10 ms and to 971 V at the start, far above the 650 V rating, and the bias winding lifts VCC to 32.7 V."
+  }
+ ]
+}

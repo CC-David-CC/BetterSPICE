@@ -5550,5 +5550,60 @@
     "name": "Half-bridge converter with a centre-tapped secondary (48 V to 9.6 V)",
     "description": "Two 100 µF capacitors split the 48 V input; M1 and M2 take turns (4 µs each in 10 µs) connecting the 24-turn primary, through a 1 µF blocking capacitor, to the top or bottom rail, so the primary sees ±24 V. The 12 + 12 turn centre-tapped secondary gives ±12 V per half, rectified by D1 / D2 into the 47 µH / 100 µF filter: 12 × 0.8 = 9.6 V before the drops, 2 A into 4.7 Ω. The core swings ±0.08 T.",
     "file": "transformers/half-bridge-center-tapped-transformer.bsc"
+  },
+  {
+    "category": "Vendor-chip regulators",
+    "family": "power",
+    "slug": "offline-flyback-uc3843-230vac-12v",
+    "name": "Isolated offline flyback, 230 V AC to 12 V 2 A (UC3843, TL431, optocoupler)",
+    "description": "A complete mains flyback: bridge and bulk capacitor, a UC3843 current-mode controller (vendor model) at about 100 kHz, an 8:1 transformer with a bias winding, a 650 V MOSFET with an RCD clamp, a Schottky output stage with an LC filter, and TL431 plus optocoupler feedback with a type 2 compensation. The secondary ground is joined to the primary ground only through a Y capacitor.",
+    "tags": [
+      "vendor-models"
+    ],
+    "file": "vendor-chip-regulators/offline-flyback-uc3843-230vac-12v.bsc"
+  },
+  {
+    "category": "Vendor-chip regulators",
+    "family": "power",
+    "slug": "sepic-uc3843-12v-slope-compensation",
+    "name": "SEPIC 11 to 16 V in, 12 V 1 A out, with slope compensation (UC3843)",
+    "description": "A SEPIC that works above and below its output: a UC3843 current-mode controller (vendor model) at about 107 kHz drives a low-side MOSFET, two 100 uH inductors and a 10 uF coupling capacitor carry the energy, and a Schottky diode feeds the output. RSL adds a ramp from the oscillator to the current-sense signal. Without it a SEPIC at 50 % duty and above lets the current loop alternate between a long and a short pulse.",
+    "tags": [
+      "vendor-models"
+    ],
+    "file": "vendor-chip-regulators/sepic-uc3843-12v-slope-compensation.bsc"
+  },
+  {
+    "category": "Vendor-chip regulators",
+    "family": "power",
+    "slug": "buck-tps40195-type3-loop-measured",
+    "name": "Voltage-mode buck 12 V to 3.3 V 5 A with a type III compensator and its measured loop (TPS40195)",
+    "description": "The TPS40195 averaged vendor model supplies the modulator and error amplifier of a voltage-mode synchronous buck, so Simulate can sweep the loop with an AC analysis. L1 and the two output capacitors are discrete, the type III network (R2 C1 C2, R3 C3) puts two zeros at the LC resonance and two poles near 300 kHz. VINJ breaks the loop at the top of the feedback divider: the loop gain is minus V(OUT) over V(N). A load step shows the same loop in the time domain.",
+    "tags": [
+      "vendor-models"
+    ],
+    "file": "vendor-chip-regulators/buck-tps40195-type3-loop-measured.bsc"
+  },
+  {
+    "category": "Vendor-chip regulators",
+    "family": "power",
+    "slug": "boost-uc3843-12v-24v-current-limit",
+    "name": "Boost converter 12 V to 24 V 1 A with slope compensation and current limit (UC3843)",
+    "description": "A classic peak-current-mode boost: a UC3843 (vendor model) drives a low-side MOSFET at about 100 kHz, L1 stores the energy and D1 delivers it to the output. The sense resistor RCS sets a 3 A pulse-by-pulse limit through the chip 1 V threshold and RSL with CSL add slope compensation, because a boost from 12 V to 24 V runs at 50 % duty. A heavier load shows the current limit working: the output falls instead of the switch burning.",
+    "tags": [
+      "vendor-models"
+    ],
+    "file": "vendor-chip-regulators/boost-uc3843-12v-24v-current-limit.bsc"
+  },
+  {
+    "category": "Vendor-chip regulators",
+    "family": "power",
+    "slug": "boost-tps40210-rhp-zero-loop-measured",
+    "name": "Current-mode boost 5 V to 12 V 0.5 A with its loop measured and the right-half-plane zero (TPS40210)",
+    "description": "The TPS40210 averaged vendor model holds the current-mode PWM switch, the boost diode and the error amplifier. L1 and the output capacitor are discrete. A boost converter has a right-half-plane zero at (1 - D) squared times R / (2 pi L), 33 kHz at the 1 A of the load step and 66 kHz at 0.5 A, which adds gain and takes away phase, so the crossover must stay far below it. VINJ breaks the loop at the top of the divider so Simulate can sweep it: loop gain = minus V(OUT) / V(N). A load step shows the same loop in the time domain.",
+    "tags": [
+      "vendor-models"
+    ],
+    "file": "vendor-chip-regulators/boost-tps40210-rhp-zero-loop-measured.bsc"
   }
 ]

@@ -2,7 +2,7 @@
 // Runs `bspice validate` and a short `bspice tran` (the file's sim.simulate stop / maxStep) on examples and prints a
 // one-line summary per probe: min / max / final value and the number of mid-level crossings (edges).
 // Usage: node tools/validate-examples/behave.mjs <slug|category/slug>... | --cat "Combinational logic" | --all | --checked (every example that has a behaviour check) | --from list.txt
-import { readFileSync, openSync, readSync, closeSync, statSync, unlinkSync } from 'node:fs';
+import { writeFileSync, readFileSync, openSync, readSync, closeSync, statSync, unlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -192,8 +192,18 @@ const run = (cmd) => {
 const eng = (v) => { const a = Math.abs(v); return a === 0 ? '0' : a >= 1e3 || a < 1e-2 ? v.toExponential(2) : v.toFixed(3); };
 let fails = 0;
 for (const e of list) {
-  const file = join(root, 'examples', e.file);
+  let file = join(root, 'examples', e.file);
   const doc = JSON.parse(readFileSync(file, 'utf8'));
+  // BEHAVE_PATCH='[{"id":"R1","set":{"r":1e9}},{"remove":"C3"}]': run a changed copy (the TRY items of the notes), the checks print their numbers
+  if (process.env.BEHAVE_PATCH) {
+    for (const q of JSON.parse(process.env.BEHAVE_PATCH)) {
+      if (q.remove) { doc.parts = doc.parts.filter(p => p.id !== q.remove); continue; }
+      const p = doc.parts.find(p => p.id === q.id); if (!p) throw new Error('BEHAVE_PATCH: no part ' + q.id);
+      Object.assign(p.p ||= {}, q.set);
+      if (q.sim) Object.assign(doc.sim.simulate, q.sim);
+    }
+    file = join(process.env.TMP || '.', 'behave-patched.bsc'); writeFileSync(file, JSON.stringify(doc));
+  }
   const v = run(['validate', file]);
   const diags = v.out.split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return { raw: l }; } });
   const errs = diags.filter(d => d.severity === 'error' || d.raw);
@@ -201,9 +211,9 @@ for (const e of list) {
   const sim = doc.sim?.simulate || {};
   // a long transient as JSON can pass V8's string limit (flyback-bias-winding-controller-supply: 615 MB), which reads as "tran failed"
   // (also any run of more than 200 000 steps: mppt-boost and pwm-motor-speed-loop, hundreds of MB of JSON each, failed as "tran failed:" with no text)
-  const useCsv = process.env.BEHAVE_CSV === '1' || doc.category === 'Discrete switching regulators' || doc.category === 'Discrete data converters' || doc.category === 'Transformers' || (sim.stop ?? 1e-3) / (sim.maxStep ?? 1e-6) > 2e5;
+  const useCsv = process.env.BEHAVE_CSV === '1' || doc.category === 'Discrete switching regulators' || doc.category === 'Vendor-chip regulators' || doc.category === 'Discrete data converters' || doc.category === 'Transformers' || (sim.stop ?? 1e-3) / (sim.maxStep ?? 1e-6) > 2e5;
   const csvPath = join(process.env.TMP || '.', 'behave-run.csv');
-  const t = run(['tran', file, '--stop', String(sim.stop ?? 1e-3), '--max-step', String(sim.maxStep ?? 1e-6), '--out', useCsv ? csvPath : 'json']);
+  const t = run(['tran', file, '--stop', String(sim.stop ?? 1e-3), '--max-step', String(sim.maxStep ?? 1e-6), ...(process.env.BEHAVE_PROBES ? ['--probes', process.env.BEHAVE_PROBES] : []), '--out', useCsv ? csvPath : 'json']);
   let r = null;
   if (useCsv) { r = { diags: [], series: [] }; try { statSync(csvPath); } catch { r = null; t.out = t.out || 'no csv written'; } }
   else try { r = JSON.parse(t.out); } catch { /* */ }
