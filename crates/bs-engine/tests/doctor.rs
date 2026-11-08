@@ -59,18 +59,20 @@ fn the_ladder_has_its_rungs_in_order() {
     let o = SimOptions::default();
     let r = doctor::rungs(&o, 1e-6, true);
     let w: Vec<&str> = r.iter().map(|x| x.words.as_str()).collect();
-    assert_eq!(w.len(), 7, "{w:?}");
+    assert_eq!(w.len(), 8, "{w:?}");
     assert!(w[0].contains("slower, finer DC solve") && r[0].opts.patient && r[0].opts.itl_dc >= 400 && r[0].apply.is_null());
     assert!(w[1].contains("gmin of 1 nS") && r[1].opts.gmin == 1e-9, "{}", w[1]);
     assert!(w[2].contains("100 nS") && r[2].opts.gmin == 1e-7, "{}", w[2]);
-    assert!(w[3].starts_with("Gear") && r[3].opts.method == Method::Euler && r[3].apply["method"] == "gear");
+    assert!(w[3].starts_with("Gear") && r[3].opts.method == Method::Gear && r[3].apply["method"] == "gear");
     assert!(w[4].contains("maximum step of 100 ns") && r[4].max_step == 1e-7 && r[4].apply["maxStep"] == 1e-7);
-    assert!(r[5].opts.method == Method::Euler && r[5].max_step == 1e-7);
-    assert!(r[6].opts.gmin == 1e-9 && r[6].opts.method == Method::Euler && r[6].max_step == 1e-7 && r[6].apply["gmin"] == 1e-9);
+    assert!(r[5].opts.method == Method::Gear && r[5].max_step == 1e-7);
+    assert!(r[6].opts.gmin == 1e-9 && r[6].opts.method == Method::Gear && r[6].max_step == 1e-7 && r[6].apply["gmin"] == 1e-9);
+    // the last resort is backward Euler, and its words say it also damps real ringing
+    assert!(w[7].starts_with("backward Euler") && w[7].contains("damps real ringing") && r[7].opts.method == Method::Euler && r[7].apply["method"] == "be");
     // an operating point has no step or integration method to change
     assert_eq!(doctor::rungs(&o, 0.0, false).len(), 3);
     // Gear is not offered when it is already set, and a gmin already above a rung is skipped
-    let g = SimOptions { method: Method::Euler, gmin: 1e-8, ..SimOptions::default() };
+    let g = SimOptions { method: Method::Gear, gmin: 1e-8, ..SimOptions::default() };
     let w: Vec<String> = doctor::rungs(&g, 1e-6, true).into_iter().map(|x| x.words).collect();
     assert!(!w.iter().any(|x| x.starts_with("Gear")) && !w.iter().any(|x| x.contains("1 nS")), "{w:?}");
 }

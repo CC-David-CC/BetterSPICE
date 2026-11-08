@@ -98,8 +98,8 @@ fn switch_node_ring_flagged_only_when_the_step_cannot_resolve_it() {
     assert!(d.message.contains("two time steps") && d.fix.contains("Gear or Backward Euler") && d.fix.contains("tenth of its period"), "{d:?}");
 }
 
-/// The advice in the message works: the example flagged by CE (joule-thief) is clean with Setup's Gear or Backward Euler (the
-/// built-in engine runs both as backward Euler), whether the method comes from the file's `sim.simulate.method` or from
+/// The advice in the message works: the example flagged by CE (joule-thief) is clean with Setup's Gear or Backward Euler (Gear is second-order
+/// Gear, the others backward Euler), whether the method comes from the file's `sim.simulate.method` or from
 /// the options.
 #[test]
 fn setup_method_reaches_the_engine_and_removes_the_alternation() {
@@ -112,7 +112,7 @@ fn setup_method_reaches_the_engine_and_removes_the_alternation() {
     for m in ["be", "gear", "euler"] {
         let mut c2 = c.clone();
         c2.file.sim.simulate.as_mut().unwrap().extra.insert("method".into(), m.into());
-        assert_eq!(SimOptions::for_circuit(&c2).method, Method::Euler, "{m}");
+        assert_eq!(SimOptions::for_circuit(&c2).method, if m == "gear" { Method::Gear } else { Method::Euler }, "{m}");
         let w = tran(&c2, stop, ms).unwrap();
         assert!(!flagged(&w), "{m}: {:?}", w.diags);
     }
