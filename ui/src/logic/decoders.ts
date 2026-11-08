@@ -63,9 +63,19 @@ export const BAUDS = [300, 600, 1200, 2400, 4800, 9600, 14400, 19200, 28800, 384
 
 /** The baud rate from the shortest interval between edges, snapped to a standard rate within 5 %. 0 when there are no edges. */
 export function estimateBaud(e: Edges): number {
-  let m = Infinity;
-  for (let i = 1; i < e.t.length; i++) { const d = Number(e.t[i]) - Number(e.t[i - 1]); if (d > 0 && d < m) m = d; }
-  if (!isFinite(m)) return 0;
+  const ds: number[] = [];
+  for (let i = 1; i < e.t.length; i++) { const d = Number(e.t[i]) - Number(e.t[i - 1]); if (d > 0) ds.push(d); }
+  if (!ds.length) return 0;
+  ds.sort((a, b) => a - b);
+  // A lone pulse far shorter than the rest is a start-up edge or a glitch (a micro-controller pin that settles in the
+  // first nanoseconds read as a 1.8 GHz line), not a bit: the shortest interval that at least two intervals share is the
+  // bit time. With no such interval (a few edges) the plain shortest one is used.
+  let m = ds[0];
+  for (let i = 0; i < ds.length; i++) {
+    let n = 0;
+    for (let j = i; j < ds.length && ds[j] <= ds[i] * 1.25; j++) n++;
+    if (n >= 2) { m = ds[i]; break; }
+  }
   const raw = 1 / m;
   const std = BAUDS.reduce((a, b) => (Math.abs(b - raw) < Math.abs(a - raw) ? b : a));
   return Math.abs(std - raw) / raw < 0.05 ? std : Math.round(raw);

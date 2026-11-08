@@ -336,7 +336,7 @@ export function WaveView(props: WaveViewProps) {
       const [m0, m1] = yRangeFor(0), top = paneTop(0);
       const accent = css(el, '--accent');
       g.font = '600 10px Barlow, sans-serif'; g.textBaseline = 'middle';
-      let row = 0;
+      const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
       for (const mk of props.marks) {
         if (!(mk.x >= vx[0] && mk.x <= vx[1]) || !isFinite(mk.y)) continue;
         const px = toPx(mk.x), py = Math.max(top + 14, Math.min(top + paneH - 4, top + paneH - ((mk.y - m0) / (m1 - m0)) * paneH));
@@ -344,12 +344,23 @@ export function WaveView(props: WaveViewProps) {
         g.fillStyle = harm ? cMuted : accent; g.strokeStyle = g.fillStyle;
         g.beginPath(); g.moveTo(px - 4, py - 9); g.lineTo(px + 4, py - 9); g.lineTo(px, py - 3); g.closePath(); g.fill();
         const w = g.measureText(mk.label).width;
-        // labels sit above their marker, staggered over three rows so neighbours do not overprint
-        const lx = Math.min(Math.max(px, PAD_L + w / 2 + 2), PAD_L + plotW - w / 2 - 2), ly = Math.max(top + 8, py - 16 - (harm ? 0 : (row++ % 3) * 12));
+        // labels sit above their marker, each on the first row up that no label placed before it covers
+        const lx = Math.min(Math.max(px, PAD_L + w / 2 + 2), PAD_L + plotW - w / 2 - 2);
+        const box0 = { x0: lx - w / 2 - 2, x1: lx + w / 2 + 2, y0: 0, y1: 0 };
+        let ly = Math.max(top + 8, py - 16);
+        for (let k = 0; k < 12; k++) {
+          const y = Math.max(top + 8, py - 16 - k * 12);
+          ly = y;
+          if (!placed.some(r => box0.x0 < r.x1 && box0.x1 > r.x0 && y - 6 < r.y1 && y + 6 > r.y0)) break;
+          if (y <= top + 8) break;
+        }
+        placed.push({ x0: box0.x0, x1: box0.x1, y0: ly - 6, y1: ly + 6 });
         g.fillStyle = cBg; g.globalAlpha = 0.75; g.fillRect(lx - w / 2 - 2, ly - 6, w + 4, 12); g.globalAlpha = 1;
         g.fillStyle = harm ? cMuted : cText; g.textAlign = 'center'; g.fillText(mk.label, lx, ly);
       }
       g.textAlign = 'left';
+      // (test hook: where the labels stand, tools/qa/hunt2-regressions.mjs)
+      g.canvas.dataset.marks = JSON.stringify(placed.map(r => [r.x0, r.y0, r.x1, r.y1]));
     }
     if (ph !== null && ph >= vx[0] && ph <= vx[1]) {
       const px = Math.round(toPx(ph)) + 0.5;

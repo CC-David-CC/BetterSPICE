@@ -330,7 +330,9 @@ export class WasmEngine implements LiveEngine {
   frame(): Frame { if (this.stale) { try { this.pull(); } catch { this.stale = false; } } return this._frame; }
 
   setParam(id: string, key: string, value: unknown): Diag | null {
-    if (!this.eng || !this.doc) return engDiag('The WASM engine is not loaded.');
+    // no engine because the circuit failed to load (a loop of voltage sources, no ground): the load already said why, and the
+    // next load takes the new value from the document. A "not loaded" row per edit used to pile up in Diagnostics.
+    if (!this.eng || !this.doc) return null;
     this.doc = { ...this.doc, parts: this.doc.parts.map(p => (p.id === id ? (key === 'variant' ? { ...p, variant: String(value) } : { ...p, p: { ...(p.p || {}), [key]: value } }) : p)) };
     let num: number | null = null;
     if (typeof value === 'number') num = value;

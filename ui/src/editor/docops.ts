@@ -1234,7 +1234,14 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const parts = doc.parts.filter(p => !sel.has(p.id));
       const wires = doc.wires.filter(w => !sel.has(wireId(w)));
       const labels = doc.labels.filter(l => !sel.has(labelId(l)));
-      const probes = doc.probes.filter(p => !sel.has(probeId(p)) && !(p.part && sel.has(p.part)));
+      let probes = doc.probes.filter(p => !sel.has(probeId(p)) && !(p.part && sel.has(p.part)));
+      // half of a Both probe is gone (its part was deleted): the other half is a plain probe now and takes the tag over
+      probes = probes.map(p => {
+        const gone = p.pair ? doc.probes.find(q => q !== p && q.pair === p.pair && !probes.includes(q)) : undefined;
+        if (!gone) return p;
+        const { pair: _pair, tagShow: _ts, noScope: _ns, ...rest } = p;
+        return { ...rest, ...(p.value === undefined && gone.value === true ? { value: true } : {}), ...(p.tag === undefined && gone.tag ? { tag: gone.tag } : {}) };
+      });
       const nd: BscDoc = { ...doc, parts, wires, labels, probes };
       let n = doc.parts.length - parts.length + doc.wires.length - wires.length + doc.labels.length - labels.length;
       if (doc.power) { nd.power = doc.power.filter(p => !sel.has(powerId(p))); n += doc.power.length - nd.power.length; }
