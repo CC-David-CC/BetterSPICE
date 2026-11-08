@@ -136,7 +136,7 @@ fn summary(cx: &Ctx) -> String {
             }
             None => verdict_tile("Tolerance yield", "na", "No limits to judge by", "The tolerance runs have no measurement with a min or max limit."),
         },
-        None => verdict_tile("Tolerance yield", "na", "Tolerance not run", ""),
+        None => verdict_tile("Tolerance yield", "na", "Tolerance not run", "Run a tolerance analysis, or ask for run what is missing, to get a yield."),
     });
     // 3. overstress
     let stress: Vec<&Diag> = all_diags(cx).into_iter().filter(|d| STRESS.contains(&d.code.as_str())).collect();
@@ -370,7 +370,7 @@ fn stats_row(label: &str, unit: &str, m: &crate::measure::Measurements) -> Strin
         esc(label),
         q(m.min, unit),
         q(m.max, unit),
-        q(m.mean, unit),
+        q(nz(m.mean, 1e-6 * m.max.abs().max(m.min.abs())), unit),
         q(m.rms, unit),
         q(m.pp, unit),
         opt(m.freq, "Hz"),
@@ -406,6 +406,7 @@ fn tran(cx: &Ctx) -> String {
         b.push_str("<p class=\"sub\">A transient reference was kept, but none of its signals match a probe in this circuit.</p>");
     }
     b.push_str(&plots);
+
     if !rows.is_empty() {
         b.push_str("<h3>Statistics per signal</h3><table class=\"tight\">");
         b.push_str(&th(&["Signal", ">Min", ">Max", ">Mean", ">RMS", ">Peak to peak", ">Frequency", ">Duty", ">Rise 10-90 %", ">Fall 90-10 %", ">Ripple"]));
@@ -439,8 +440,12 @@ fn ac(cx: &Ctx) -> String {
     let mut plots = String::new();
     let mut any_loop = false;
     let mut shown: Vec<(String, String, Margins)> = vec![];
+    let mut stimulus: Vec<String> = vec![];
     for (k, (label, sname)) in names.iter().enumerate() {
         let Some(s) = r.get(sname) else { continue };
+        let mut local = String::new();
+        // the stimulus itself reads 0 dB and 0 degrees at every frequency: a row in the table, no plot
+        let stim = s.mag_db.iter().all(|v| v.abs() < 1e-6) && s.phase_deg.iter().all(|v| v.abs() < 1e-6);
         let m = margins(&r.f, &s.mag_db, &s.phase_deg);
         let lp = loop_gain(cx, &m);
         any_loop |= lp;
@@ -471,7 +476,7 @@ fn ac(cx: &Ctx) -> String {
         traces.push(Trace { x: &r.f, y: &s.mag_db, color: col(k), dashed: false, width: 1.8, label: if refr.is_some() { label } else { "" } });
         let t_mag = format!("{label} gain");
         let t_ph = format!("{label} phase");
-        plots.push_str(&plot(chart(&traces, &Axes { log_x: true, x_unit: "Hz", y_unit: "dB", title: &t_mag, width: W, height: 250.0, marks: &marks, ..Axes::default() }), &refr.map(|r| format!("Dashed: the kept reference run, {}.", r.2)).unwrap_or_default()));
+        local.push_str(&plot(chart(&traces, &Axes { log_x: true, x_unit: "Hz", y_unit: "dB", title: &t_mag, width: W, height: 250.0, marks: &marks, ..Axes::default() }), &refr.map(|r| format!("Dashed: the kept reference run, {}.", r.2)).unwrap_or_default()));
         let mut pm: Vec<Mark> = vec![];
         if lp {
             if let (Some(f), Some(l)) = (m.f_gain_cross, x_l.as_deref()) {
@@ -482,12 +487,19 @@ fn ac(cx: &Ctx) -> String {
             }
             pm.push(Mark { vertical: false, value: -180.0, label: "-180\u{b0}", color: "var(--warn)" });
         }
-        plots.push_str(&plot(chart(&[Trace { x: &r.f, y: &m.phase_unwrapped, color: "var(--tr4)", dashed: false, width: 1.8, label: "" }], &Axes { log_x: true, x_unit: "Hz", y_unit: "\u{b0}", title: &t_ph, width: W, height: 200.0, marks: &pm, ..Axes::default() }), ""));
+        local.push_str(&plot(chart(&[Trace { x: &r.f, y: &m.phase_unwrapped, color: "var(--tr4)", dashed: false, width: 1.8, label: "" }], &Axes { log_x: true, x_unit: "Hz", y_unit: "\u{b0}", title: &t_ph, width: W, height: 200.0, marks: &pm, ..Axes::default() }), ""));
         rows.push_str(&(label.clone(), lp, m.dc_gain_db, m.peak_db, m.f_peak, m.f_low_3db, m.f_high_3db, m.f_gain_cross, m.phase_margin, m.f_phase_cross, m.gain_margin).into_row());
         shown.push((label.clone(), sname.clone(), m));
+        if stim {
+            stimulus.push(label.clone());
+        } else {
+            plots.push_str(&local);
+        }
     }
     b.push_str(&plots);
-    b.push_str("<h3>Gain and bandwidth</h3><table class=\"tight\">");
+    if !stimulus.is_empty() {
+        b.push_str(&format!("<p class=\"sub\">{} {} the AC stimulus itself (0 dB and 0 degrees at every frequency) and {} not plotted.</p>", esc(&stimulus.join(", ")), if stimulus.len() == 1 { "is" } else { "are" }, if stimulus.len() == 1 { "is" } else { "are" }));
+    }    b.push_str("<h3>Gain and bandwidth</h3><table class=\"tight\">");
     b.push_str(&th(&["Signal", ">Gain at start", ">Peak gain", ">-3 dB band", "Loop gain", ">0 dB crossing", ">Phase margin", ">-180\u{b0} crossing", ">Gain margin"]));
     b.push_str(&rows);
     b.push_str("</table>");
@@ -575,7 +587,7 @@ impl IntoRow for MarginRow {
 fn dc(cx: &Ctx) -> String {
     let mut b = msgs(cx, "dc");
     if let Some(op) = &cx.op {
-        b.push_str(&format!("<h3>Operating point</h3><p class=\"sub\">Found by {} in {} Newton iterations.</p>", esc(&op.method), op.iters));
+        b.push_str(&format!("<h3>Operating point</h3><p class=\"sub\">Solved with the {} method in {} Newton {}.</p>", esc(&op.method), op.iters, if op.iters == 1 { "iteration" } else { "iterations" }));
         b.push_str("<div class=\"twocol\"><table class=\"tight\">");
         b.push_str(&th(&["Net", ">Voltage"]));
         for n in 1..cx.c.nets.len() {
@@ -841,7 +853,7 @@ fn tol(cx: &Ctx) -> String {
     }
     // parts
     b.push_str("<h3>Toleranced parts</h3><table class=\"tight\">");
-    b.push_str(&th(&["Part", "Value", ">Nominal", ">Tolerance", "Distribution"]));
+    b.push_str(&th(&["Part", "Parameter", ">Nominal", ">Tolerance", "Distribution"]));
     for p in &rep.parts {
         let unit = match p.key.as_str() {
             "r" => "\u{3a9}",
