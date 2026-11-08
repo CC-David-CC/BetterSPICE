@@ -284,7 +284,7 @@ export function findPeaks(amp: ArrayLike<number>, df: number, enbw: number, lobe
   const n = amp.length;
   if (n < 8) return [];
   const all: number[] = [];
-  const step = Math.max(1, Math.floor(n / 4096));
+  const step = Math.max(1, Math.floor(n / 1024));
   for (let k = 1; k < n - 1; k += step) all.push(amp[k]);
   const floor = medianOf(all) * ratio;
   const cand: number[] = [];

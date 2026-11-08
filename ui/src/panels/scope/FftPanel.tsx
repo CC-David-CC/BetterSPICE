@@ -93,7 +93,7 @@ function Sel<T extends string | number>({ label, value, opts, on, title }: { lab
 export function FftPanel({ stable }: { stable: (key: string, now: [number, number] | null, instant?: boolean) => [number, number] | null }) {
   const sc = scope.value;
   const s = { ...DEFAULTS, ...fftSettings.value };
-  const st = useRef<{ key: string; out: Result | null; at: number; interval: number; avg: Averager; seen: number }>({ key: '', out: null, at: 0, interval: 100, avg: new Averager(), seen: 0 });
+  const st = useRef<{ key: string; out: Result | null; at: number; interval: number; avg: Averager; seen: number; figAt: number; figKey: string; view: { r: Result; sk: string; node: preact.JSX.Element } | null }>({ key: '', out: null, at: 0, interval: 100, avg: new Averager(), seen: 0, figAt: 0, figKey: '', view: null });
   const pick = fftTrace.value;
   const s0 = sc.series.find(t => t.name === pick) ?? sc.series[0];
   const n = sc.x.length;
@@ -122,10 +122,14 @@ export function FftPanel({ stable }: { stable: (key: string, now: [number, numbe
         const amp = m.avg.add(sp.amp, `${s0.name}|${s.window}|${sp.n}|${sp.dt.toPrecision(5)}`);
         const lv = displayLevels({ amp, df: sp.df }, s.unit, s.load, quantity);
         const info = windowInfo(s.window);
+        // peaks and distortion figures move slowly: found again every quarter second, at once when a setting changes
+        const figKey = `${cfg}|${s.peaks}|${s.readouts}|${sp.n}`;
+        const keep = m.out && m.figKey === figKey && now - m.figAt < 250;
+        if (!keep) { m.figKey = figKey; m.figAt = now; }
         m.out = {
           f: lv.f, y: lv.y, sp, amp, quantity, name: s0.name,
-          peaks: s.peaks ? findPeaks(amp, sp.df, sp.enbw, info.lobe, 5, 4, 1e-3) : [],
-          dist: s.readouts || s.harmonics ? distortion(amp, sp.df, sp.enbw, info.lobe) : null,
+          peaks: keep ? m.out!.peaks : s.peaks ? findPeaks(amp, sp.df, sp.enbw, info.lobe, 5, 4, 1e-3) : [],
+          dist: keep ? m.out!.dist : s.readouts || s.harmonics ? distortion(amp, sp.df, sp.enbw, info.lobe) : null,
           done: m.avg.done, cost: 0, span: sp.n * sp.dt,
         };
         m.out.cost = performance.now() - t0;
@@ -137,6 +141,10 @@ export function FftPanel({ stable }: { stable: (key: string, now: [number, numbe
   }
   const r = s0 && n >= 64 ? m.out : null;
   if (!r) return <div class="empty pad">No live traces yet. Add a probe to see its spectrum.</div>;
+  // the scope frame signal wakes this panel every frame, but the picture changes ten times a second: with the same
+  // spectrum and the same settings the same elements go back, and nothing below them is drawn again
+  const sk = `${JSON.stringify(s)}|${loadText}|${fz}|${scopeCursors.value}|${scopeZoom.value.n}|${scopeReset.value}`;
+  if (m.view && m.view.r === r && m.view.sk === sk) return m.view.node;
 
   // y scale: decibels over at most 120 dB below the top, linear from zero
   let hi = -Infinity, lo = Infinity;
@@ -176,7 +184,7 @@ export function FftPanel({ stable }: { stable: (key: string, now: [number, numbe
     else if (k === 'r') { eat(); restart.value++; }
     else if (k === ' ') { eat(); frozen.value = !frozen.value; }
   };
-  return (
+  const node = (
     <div class="fft-wrap" tabIndex={0} onKeyDown={onKey} aria-label="Spectrum">
       <div class="fft-bar" role="toolbar" aria-label="Spectrum settings">
         <Sel label="Window" value={s.window} opts={WINDOWS} on={v => set({ window: v })} title="Window function (W). Flat top reads a level most exactly, Blackman-Harris leaks least, Hann is a good start, rectangular suits a whole number of cycles." />
@@ -209,4 +217,6 @@ export function FftPanel({ stable }: { stable: (key: string, now: [number, numbe
       </div>
     </div>
   );
+  m.view = { r, sk, node };
+  return node;
 }

@@ -71,20 +71,22 @@ export function allTraces(): DigitalTrace[] {
 /* ------------------------------------------------------------ running the decoders */
 export interface Decoded { cfg: DecoderCfg; name: string; tracks: string[]; anns: Ann[]; problem?: string }
 export const decoded = signal<Decoded[]>([]);
-let cache: { sig: string; at: number } = { sig: '', at: 0 };
+let cache: { sig: string; at: number; cfgs: DecoderCfg[] | null } = { sig: '', at: 0, cfgs: null };
 
 /** Decode every decoder against the current recording. Cheap when there are none, and at most every 120 ms otherwise. */
 export function runDecoders(tEnd: number, force = false): Decoded[] {
   const cfgs = decoderCfgs.peek();
-  if (!cfgs.length) { if (decoded.peek().length) { decoded.value = []; cache = { sig: '', at: 0 }; } return decoded.peek(); }
+  if (!cfgs.length) { if (decoded.peek().length) { decoded.value = []; cache = { sig: '', at: 0, cfgs: null }; } return decoded.peek(); }
+  const now = performance.now();
+  // (the same settings and less than 120 ms since the last run: nothing to do, and no work per frame)
+  if (!force && cfgs === cache.cfgs && now - cache.at < 120 && decoded.peek().length === cfgs.length) return decoded.peek();
   const traces = allTraces();
   const get = (n: string) => traces.find(t => t.name === n);
   const used = new Set<string>();
   for (const c of cfgs) for (const n of Object.values(c.ch)) if (n) used.add(n);
   const sig = cfgs.map(c => JSON.stringify(c)).join('') + [...used].map(n => { const t = get(n); return t ? sigOf(t) : 'x'; }).join(';') + Math.floor(tEnd * 1e9);
-  const now = performance.now();
-  if (!force && (sig === cache.sig || now - cache.at < 120) && decoded.peek().length === cfgs.length) return decoded.peek();
-  cache = { sig, at: now };
+  if (!force && cfgs === cache.cfgs && sig === cache.sig && decoded.peek().length === cfgs.length) { cache.at = now; return decoded.peek(); }
+  cache = { sig, at: now, cfgs };
   const edge = (n: string): Edges | null => { const t = n ? get(n) : null; return t ? edgesOf(t) : null; };
   const out: Decoded[] = cfgs.map(c => {
     const label = (n: string) => n || '-';

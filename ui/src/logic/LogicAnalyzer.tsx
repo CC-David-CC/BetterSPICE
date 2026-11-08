@@ -2,7 +2,7 @@
 // segments (hex / dec / bin / ASCII), protocol decoders (UART, I2C, SPI) drawn over the waveforms and listed in a table,
 // channel names and colours, timing measurements, cursors, time axis shared with the scope window, edge / pattern trigger.
 // AG3 mounts it as the dock tab "Logic".
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { signal, effect } from '@preact/signals';
 import * as S from '../state/sim';
 import { activeDoc, onChange } from '../state/circuit';
@@ -548,8 +548,8 @@ function MeasurePanel({ traces }: { traces: DigitalTrace[] }) {
 /* ------------------------------------------------------------ decoded table */
 interface TableRow { a: Ann; text: string }
 function DecodedTable({ decs, fmt }: { decs: Decoded[]; fmt: LogicFmt }) {
-  const rows: TableRow[] = decs.flatMap(d => d.anns).sort((x, y) => x.t0 - y.t0 || x.t1 - y.t1).map(a => ({ a, text: annLabel(a, fmt, true) }));
-  const uartText = decs.filter(d => d.cfg.kind === 'uart').map(d => ({ name: d.name, s: d.anns.filter(a => a.kind === 'data' && a.value !== undefined).map(a => (a.value! >= 0x20 && a.value! < 0x7f ? String.fromCharCode(a.value!) : a.value === 10 ? '\n' : a.value === 13 ? '' : '·')).join('') })).filter(u => u.s);
+  const rows: TableRow[] = useMemo(() => decs.flatMap(d => d.anns).sort((x, y) => x.t0 - y.t0 || x.t1 - y.t1).map(a => ({ a, text: annLabel(a, fmt, true) })), [decs, fmt]);
+  const uartText = useMemo(() => decs.filter(d => d.cfg.kind === 'uart').map(d => ({ name: d.name, s: d.anns.filter(a => a.kind === 'data' && a.value !== undefined).map(a => (a.value! >= 0x20 && a.value! < 0x7f ? String.fromCharCode(a.value!) : a.value === 10 ? '\n' : a.value === 13 ? '' : '·')).join('') })).filter(u => u.s), [decs]);
   const copy = () => {
     const t = rows.map(r => [eng(r.a.t0, 's', 6), r.a.track, r.a.kind, r.text, r.a.err ?? ''].join('\t')).join('\n');
     navigator.clipboard?.writeText(t).then(() => showToast(`Copied ${rows.length} decoded row${rows.length === 1 ? '' : 's'}`), () => showToast('The clipboard is not available here', 4000));
