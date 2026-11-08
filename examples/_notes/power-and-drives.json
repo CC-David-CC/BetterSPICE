@@ -524,5 +524,65 @@
    "wrap": 22,
    "text": "RLAMP: 144 ohm, 100 W. Lower RV to brighten the lamp."
   }
+ ],
+ "low-side-mosfet-floating-gate-at-boot": [
+  {
+   "at": [
+    8,
+    45
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: switches a 24 ohm lamp from 12 V with a logic-level MOSFET, twice, to show what a microcontroller pin does while it boots.\n\nHOW IT WORKS: While it boots the pin is not driven. Only a weak 50 k pull-up to 3.3 V sits on the gate. The upper circuit has a 100 ohm gate resistor and a 10 k pull-down, which forms a divider with the pull-up. The lower circuit has the gate resistor only. The firmware enables the driver at 4 ms and turns both lamps on from 8 ms to 12 ms.\n\nWATCH: During boot the gate with the pull-down sits at 0.55 V and its lamp current is 25 pA. The gate without it sits at 3.3 V and the lamp takes 0.499 A. After 4 ms both gates are driven low. From 8 ms to 12 ms both lamps take 0.499 A.\n\nTRY: Make the pull-down larger and watch the boot-time gate voltage rise toward 3.3 V. The pull-down must be much smaller than the pull-up. Keep the gate resistor, it limits the current into the gate capacitance."
+  }
+ ],
+ "inductive-load-without-clamp-avalanche-energy": [
+  {
+   "at": [
+    30,
+    7
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns off a 24 V solenoid (0.2 H, 40 ohm) with a 60 V MOSFET, once with no clamp and once with a flyback diode.\n\nHOW IT WORKS: The coil current of about 0.58 A cannot stop at once. Without a clamp the drain rises until the transistor breaks down at its 60 V rating, modelled by the zener across it, and the transistor absorbs the energy. With the flyback diode the current circulates in the diode and the coil resistance.\n\nWATCH: The unclamped drain peaks at 60.5 V and the avalanche takes 40 mJ from the circuit, more than the 34 mJ stored in the coil because the supply keeps pushing while the current falls. The clamped drain peaks at 25.0 V.\n\nTRY: Raise the avalanche voltage to 100 V. The drain then peaks at that voltage and the current falls faster, and the transistor must withstand the higher voltage. Avalanche is a rating of last resort and should not be used as a clamp."
+  }
+ ],
+ "switch-node-ring-rc-snubber-sized-from-ring": [
+  {
+   "at": [
+    47,
+    6
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: damps the ringing of a switch node with an RC snubber whose values come from the ring itself.\n\nHOW IT WORKS: The 1 uH of wiring and the 200 pF of the node ring at 11.2 MHz. The characteristic impedance is sqrt(L / C) = 71 ohm. The snubber resistor should be about that value and the snubber capacitor three to five times the node capacitance. The four circuits are the bare node and snubbers of 5 ohm, 68 ohm and 1 k, all with 1 nF.\n\nWATCH: The bare node peaks at 23.9 V and still rings by 23 V peak to peak between 0.8 and 1.5 us. With 68 ohm the peak is 16.0 V and the ring is gone. With 5 ohm the peak is 22.0 V and the ring is 6.9 V. With 1 k the peak is 22.7 V and the ring is 4.7 V.\n\nTRY: Make the snubber capacitor 100 pF. It is too small to take the energy of the ring and the damping is poor. Make it 10 nF and the snubber dissipates more power on every edge."
+  }
+ ],
+ "bootstrap-capacitor-droop-on-long-on-time": [
+  {
+   "at": [
+    53,
+    10
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: drives a high-side N-MOSFET from a bootstrap capacitor, with two capacitor sizes, and holds the output on for 4 ms.\n\nHOW IT WORKS: While the low-side transistor pulls the node to ground, a Schottky diode charges the bootstrap capacitor from 12 V. During the on-time the capacitor supplies the gate and a 100 k resistor models 100 uA of driver leakage. Two 100 kHz cycles charge it, then the output stays on.\n\nWATCH: With 1 uF the gate-to-source voltage at 4.9 ms is 11.25 V and the load stays at 23.97 V. With 47 nF it has fallen to 3.57 V, the transistor is nearly in its threshold region and the load voltage has dropped to 17.0 V.\n\nTRY: Set the 47 nF capacitor to 220 nF. The droop shrinks in proportion. Real drivers also need a refresh cycle for 100 percent duty, which a charge pump provides."
+  }
+ ],
+ "half-bridge-dead-time-shoot-through": [
+  {
+   "at": [
+    8,
+    41
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: switches a 24 V bus into an inductive load with two half-bridges, one with no dead time and one with 200 ns.\n\nHOW IT WORKS: In the upper bridge the gate of one transistor falls at the instant the gate of the other rises. Each gate has 10 ohm in series with 1.5 nF, so for a few tens of nanoseconds both transistors are partly on and the bus is almost short-circuited. The lower bridge waits 200 ns, and the load current flows in the body diode of the other transistor meanwhile.\n\nWATCH: The bus current peaks at 88 A with no dead time and at 0.52 A with 200 ns. The mean bus current is 0.41 A against 0.094 A. With dead time the switch node dips to -0.71 V, the body diode drop.\n\nTRY: Set the dead time to 10 ns. The spike returns because the gate charge needs longer than that to leave. The dead time must exceed the turn-off delay of the transistor."
+  }
+ ],
+ "mosfet-gate-drive-ringing-gate-resistor": [
+  {
+   "at": [
+    47,
+    7
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: switches a 24 V, 1 A load with a MOSFET through 20 nH of gate loop inductance, with 0.5 ohm and 10 ohm in the gate.\n\nHOW IT WORKS: The loop inductance and the 1.5 nF of gate capacitance resonate at 29 MHz. The critical damping resistance is 2 sqrt(L / C) = 7.3 ohm. The driver steps from 0 to 12 V in 3 ns.\n\nWATCH: With 0.5 ohm the gate overshoots to 22.5 V and rings, above the 20 V rating. With 10 ohm it rises to 11.98 V without overshoot.\n\nTRY: Use 5 ohm and the gate overshoot is reduced but not removed. A larger gate resistor slows the edge and raises the switching loss."
+  }
  ]
 }

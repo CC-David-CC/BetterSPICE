@@ -378,5 +378,35 @@
    "wrap": 36,
    "text": "RC, CC and CP on COMP set how fast the loop reacts. The controller's own ss_time gives the 2 ms soft start and its fsw the 100 kHz clock (its SS and RT pins are not used)."
   }
+ ],
+ "decoupling-parallel-capacitors-anti-resonance": [
+  {
+   "at": [
+    39,
+    6
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: compares the impedance seen by an IC for three decoupling choices, with each capacitor having ESR and 1 nH of mounting inductance.\n\nHOW IT WORKS: The plot is the voltage at the node when a 1 ohm source drives it, so it follows the impedance for small values. The first circuit is 100 nF. The second adds 10 nF in parallel. The third is two 100 nF. Run the AC analysis from 100 kHz to 1 GHz.\n\nWATCH: At 37.6 MHz the single 100 nF gives -14.5 dB, the 100 nF and 10 nF pair gives -9.1 dB (worse) and two 100 nF give -20.4 dB. At 100 MHz the values are -5.8 dB, -11.9 dB and -10.7 dB.\n\nTRY: Change the ESR of the 10 nF capacitor to 0.5 ohm. The resonance damps and the peak falls. Mixing values only helps if the inductance of the layout is small enough."
+  }
+ ],
+ "power-or-ing-schottky-ideal-diode-direct-connection": [
+  {
+   "at": [
+    8,
+    48
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: feeds a 12 ohm load from a 12 V main and an 11.5 V backup in three ways and fails the main supply at 5 ms.\n\nHOW IT WORKS: Each supply has 0.1 ohm of source resistance. The first circuit joins the supplies directly. The second uses a Schottky diode in each. The third uses a P-MOSFET as an ideal diode in each, with a comparator that turns it on when its input is above the output.\n\nWATCH: With both supplies good the loads see 11.70 V, 11.58 V and 11.85 V. After the failure the directly connected load sees 5.73 V and the backup delivers 57.2 A. The Schottky load sees 11.09 V and the ideal diode load 11.36 V, with 0.946 A from the backup.\n\nTRY: Set the backup to 12.5 V and the backup carries the load while the main is good, in the ideal diode circuit as well."
+  }
+ ],
+ "ic-supply-bounce-trace-inductance-local-decoupling": [
+  {
+   "at": [
+    8,
+    32
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: draws 100 mA pulses with 2 ns edges from a 5 V supply through 10 nH of trace and looks at the voltage at the IC pin.\n\nHOW IT WORKS: The trace inductance times the current slope, 10 nH times 0.1 A in 2 ns, is 0.5 V per edge. The first circuit has no capacitor. The second has 100 nF (20 milliohm, 1 nH) at the pin. The third has it before 15 nH of extra trace to the pin.\n\nWATCH: The pin voltage moves by 1.10 V peak to peak without a capacitor, 0.20 V with the capacitor at the pin and 1.60 V with the capacitor 15 nH away.\n\nTRY: Move the capacitor even closer, with 0.5 nH, and the bounce falls further. Place decoupling capacitors at the pins they serve, with the shortest loop."
+  }
  ]
 }

@@ -634,5 +634,25 @@
    "wrap": 24,
    "text": "Q3 with DO pulls OUT up; Q4 pulls it down."
   }
+ ],
+ "cmos-input-left-floating-supply-current": [
+  {
+   "at": [
+    44,
+    6
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: measures the supply current of three CMOS inverters whose inputs are swept, held at mid-supply and tied low.\n\nHOW IT WORKS: Each inverter is a P-channel and an N-channel transistor of 2 mA per V squared and a threshold of 1 V. The first input ramps from 0 V to 5 V over 20 ms. The second is held at 2.5 V by two 1 M resistors, like a floating input that has drifted to the middle.\n\nWATCH: The ramped inverter draws a current peak of 2.36 mA when the input is at 2.50 V. The inverter with the input at mid-supply draws 2.36 mA continuously. The tied inverter draws 5 pA.\n\nTRY: Replace the 1 M resistors by 100 k and nothing changes for the current. Tie every unused input to a rail, and give a slow input a Schmitt trigger."
+  }
+ ],
+ "slow-edge-with-noise-plain-gate-versus-schmitt": [
+  {
+   "at": [
+    36,
+    9
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: feeds a 4 ms ramp with 0.3 V of 100 kHz noise to a plain gate and to an input with hysteresis.\n\nHOW IT WORKS: The gate switches at 2.5 V. The comparator also uses 2.5 V as its centre but has 0.8 V of hysteresis, so it needs the input to move 0.4 V past the threshold before it changes back.\n\nWATCH: The plain gate produces 95 output edges. The comparator produces 1.\n\nTRY: Reduce the hysteresis to 0.2 V and the Schmitt input starts to chatter when the noise exceeds 0.1 V. Choose the hysteresis larger than the peak noise."
+  }
  ]
 }

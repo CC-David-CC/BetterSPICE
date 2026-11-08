@@ -490,5 +490,35 @@
    "wrap": 26,
    "text": "C1 smooths OUT. RL (50 ohm) is the load."
   }
+ ],
+ "ldo-output-capacitor-esr-stability": [
+  {
+   "at": [
+    6,
+    47
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: builds a low-dropout regulator from an error amplifier and a P-MOSFET and changes the ESR of the output capacitor.\n\nHOW IT WORKS: The error amplifier has 1 MHz gain-bandwidth and 100 ohm output resistance. The pass transistor is a P-MOSFET with 1 nF on its gate. With a 1 uF output capacitor the output pole is at a few kHz, so the loop needs the zero of the capacitor ESR. The load steps from 33 ohm to 9 ohm at 100 us.\n\nWATCH: With 5 milliohm ESR the output swings between 2.15 V and 4.67 V after the step and keeps ringing. With 1 ohm ESR it stays at 3.300 V.\n\nTRY: Try 0.1 ohm to find the lowest ESR that is still stable. Datasheets of LDO regulators give a minimum and a maximum ESR for this reason."
+  }
+ ],
+ "linear-regulator-heat-dropper-resistor-sizing": [
+  {
+   "at": [
+    63,
+    8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shares the heat of a 5 V linear regulator on 12 V with a series dropper resistor and shows what a resistor that is too large does.\n\nHOW IT WORKS: The load is 0.3 A (16.7 ohm) and steps up to 0.45 A at 20 ms. The first circuit has no resistor. The others have 10 ohm and 22 ohm. The regulator is a low-dropout type with 0.3 V of dropout.\n\nWATCH: Without a resistor the regulator dissipates 2.1 W at 0.3 A. With 10 ohm it dissipates 1.2 W and the regulator input is 9.0 V, falling to 7.5 V at 0.45 A with the output still 4.98 V. With 22 ohm the input is 5.4 V at 0.3 A and 4.2 V at 0.45 A, and the output has collapsed to 3.92 V.\n\nTRY: Try 15 ohm. Size the resistor for the highest load current and the lowest input voltage, not for the typical case."
+  }
+ ],
+ "zener-shunt-regulator-worst-case-sizing": [
+  {
+   "at": [
+    45,
+    6
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: regulates a 10 to 16 V supply to 5.1 V with a zener and two series resistors, for a load that is 20 mA and then none.\n\nHOW IT WORKS: The supply is 10 V for 40 ms, goes to 16 V by 50 ms and stays there. The load is on until 60 ms and then off. The 270 ohm resistor is chosen for a 12 V supply. The 180 ohm resistor is chosen for 10 V and 20 mA plus the zener knee current.\n\nWATCH: At 10 V with the load on, the output is 4.856 V with 270 ohm (out of regulation) and 5.133 V with 180 ohm. At 16 V with no load the zener takes 39.6 mA with 270 ohm and 59.0 mA with 180 ohm. With 180 ohm the zener dissipates 0.317 W.\n\nTRY: Make the resistor 120 ohm. The output holds better at the low line but the zener power at 16 V approaches 0.5 W, the limit of a small part."
+  }
  ]
 }

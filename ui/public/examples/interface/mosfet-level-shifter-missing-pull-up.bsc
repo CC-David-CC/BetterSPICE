@@ -1,0 +1,71 @@
+{
+  "bsc": 1,
+  "name": "BSS138 level shifter: a missing pull-up on the 3.3 V side leaves the high level at 2 V",
+  "category": "Interface",
+  "description": "The single-MOSFET bidirectional shifter between 3.3 V and 5 V needs a pull-up on each side. With both in place the idle level is 3.3 V and 5 V, and either side can pull the line low through the transistor or its body diode. With the 3.3 V side pull-up left out, the high level on that side is only what the channel passes before the gate-source voltage reaches the threshold: about 2 V, below the input-high level of a 3.3 V device. The 5 V side then sends a high that the 3.3 V side does not see. Each side is then pulled low in turn to show both directions.",
+  "sim": {"dt":1e-7,"speed":0.00002,"vRange":6,"simulate":{"stop":0.00024,"maxStep":2e-7}},
+  "parts": [
+    {"id":"V33","type":"vdc","pins":[[8,36],[8,40]],"p":{"v":3.3}},
+    {"id":"V5","type":"vdc","pins":[[12,36],[12,40]],"p":{"v":5}},
+    {"id":"VH","type":"vpulse","pins":[[16,36],[16,40]],"p":{"v1":0,"v2":1,"delay":0.00004,"rise":1e-8,"fall":1e-8,"width":0.00004,"period":0.00024}},
+    {"id":"VL","type":"vpulse","pins":[[20,36],[20,40]],"p":{"v1":0,"v2":1,"delay":0.00014,"rise":1e-8,"fall":1e-8,"width":0.00004,"period":0.00024}},
+    {"id":"RL1","type":"res","pins":[[16,9],[16,13]],"p":{"r":10000}},
+    {"id":"M1","type":"nmos","pins":[[21,18],[18,20],[21,22]],"p":{"vto":1.3,"kp":0.2,"lambda":0.02,"cgs":2.1e-11,"cgd":6e-12,"bodyDiode":1}},
+    {"id":"RH1","type":"res","pins":[[20,9],[20,13]],"p":{"r":10000}},
+    {"id":"SH1","type":"vswitch","pins":[[25,20],[29,20],[26,22],[28,22]],"p":{"von":0.5,"voff":0.2,"ron":50,"roff":1000000000}},
+    {"id":"RHS1","type":"res","pins":[[33,18],[33,22]],"p":{"r":1}},
+    {"id":"SK1","type":"vswitch","pins":[[10,29],[14,29],[11,31],[13,31]],"p":{"von":0.5,"voff":0.2,"ron":50,"roff":1000000000}},
+    {"id":"RLS1","type":"res","pins":[[20,27],[20,31]],"p":{"r":1}},
+    {"id":"M2","type":"nmos","pins":[[40,18],[37,20],[40,22]],"p":{"vto":1.3,"kp":0.2,"lambda":0.02,"cgs":2.1e-11,"cgd":6e-12,"bodyDiode":1}},
+    {"id":"RH2","type":"res","pins":[[39,9],[39,13]],"p":{"r":10000}},
+    {"id":"SH2","type":"vswitch","pins":[[44,20],[48,20],[45,22],[47,22]],"p":{"von":0.5,"voff":0.2,"ron":50,"roff":1000000000}},
+    {"id":"RHS2","type":"res","pins":[[52,18],[52,22]],"p":{"r":1}},
+    {"id":"SK2","type":"vswitch","pins":[[31,29],[35,29],[32,31],[34,31]],"p":{"von":0.5,"voff":0.2,"ron":50,"roff":1000000000}},
+    {"id":"RLS2","type":"res","pins":[[39,27],[39,31]],"p":{"r":1}},
+    {"id":"GND1","type":"gnd","pins":[[8,40]]},
+    {"id":"GND2","type":"gnd","pins":[[12,40]]},
+    {"id":"GND3","type":"gnd","pins":[[16,40]]},
+    {"id":"GND4","type":"gnd","pins":[[20,40]]},
+    {"id":"GND5","type":"gnd","pins":[[28,22]]},
+    {"id":"GND6","type":"gnd","pins":[[33,22]]},
+    {"id":"GND7","type":"gnd","pins":[[13,31]]},
+    {"id":"GND8","type":"gnd","pins":[[20,31]]},
+    {"id":"GND9","type":"gnd","pins":[[47,22]]},
+    {"id":"GND10","type":"gnd","pins":[[52,22]]},
+    {"id":"GND11","type":"gnd","pins":[[34,31]]},
+    {"id":"GND12","type":"gnd","pins":[[39,31]]}
+  ],
+  "wires": [
+    [8,35,8,36], [16,8,16,9], [17,20,18,20], [36,20,37,20], [12,35,12,36], [20,8,20,9],
+    [39,8,39,9], [29,20,30,20], [30,18,30,20], [30,18,33,18], [48,20,49,20], [49,18,49,20],
+    [49,18,52,18], [35,29,36,29], [36,27,36,29], [36,27,39,27], [14,29,15,29], [15,27,15,29],
+    [15,27,20,27], [21,13,21,18], [20,13,21,13], [21,18,22,18], [22,18,22,20], [22,20,25,20],
+    [40,13,40,18], [39,13,40,13], [40,18,41,18], [41,18,41,20], [41,20,44,20], [40,22,40,25],
+    [30,25,40,25], [30,25,30,29], [30,29,31,29], [20,34,20,36], [11,34,20,34], [11,31,11,34],
+    [20,34,32,34], [32,31,32,34], [12,13,16,13], [12,13,12,23], [12,23,21,23], [21,22,21,23],
+    [9,23,12,23], [9,23,9,29], [9,29,10,29], [16,36,18,36], [18,36,18,43], [18,43,26,43],
+    [26,22,26,35], [26,35,26,43], [26,35,45,35], [45,22,45,35]
+  ],
+  "labels": [
+    {"name":"V33","at":[8,35]},
+    {"name":"V33","at":[16,8]},
+    {"name":"V33","at":[17,20]},
+    {"name":"V33","at":[36,20]},
+    {"name":"V5","at":[12,35]},
+    {"name":"V5","at":[20,8]},
+    {"name":"V5","at":[39,8]},
+    {"name":"LOW_SIDE_OK","at":[16,13]},
+    {"name":"HIGH_SIDE_OK","at":[21,18]},
+    {"name":"LOW_SIDE_NO_PULLUP","at":[40,22]},
+    {"name":"HIGH_SIDE_2","at":[40,18]}
+  ],
+  "probes": [
+    {"label":"V low side ok","kind":"v","at":[16,13]},
+    {"label":"V high side ok","kind":"v","at":[21,18]},
+    {"label":"V low side no pullup","kind":"v","at":[40,22]},
+    {"label":"V high side 2","kind":"v","at":[40,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[59,7],"text":"WHAT IT DOES: translates between a 3.3 V side and a 5 V side with one BSS138-type\nMOSFET, once with both pull-ups and once with the 3.3 V pull-up missing.\n\nHOW IT WORKS: The gate is at 3.3 V. The 5 V side is pulled up by 10 k, and so is the 3.3\nV side in the first circuit. A low on either side pulls the other low. The 5 V side is\npulled low from 40 us to 80 us and the 3.3 V side from 140 us to 180 us.\n\nWATCH: With both pull-ups the idle levels are 3.300 V and 5.000 V. With the 3.3 V\npull-up missing the high level on that side is only 2.00 V, and 2.155 V after the first\nlow pulse. Both circuits pull the other side to 0.043 V or less when one side is low.\n\nTRY: Add the missing 10 k pull-up and the level returns to 3.3 V. The levels shown at\nthe input of a 3.3 V part must be above its input-high threshold.","explain":true}
+  ]
+}

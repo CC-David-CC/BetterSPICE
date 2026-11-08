@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "USB VBUS hot plug: cable inductance rings a ceramic capacitor to almost twice the supply",
+  "category": "Protection",
+  "description": "Plugging a powered USB cable into a board is a step from 5 V through the cable inductance (1.5 uH, 50 milliohm) into the input capacitor. With 22 uF of ceramic the LC rings at about 27 kHz and the board sees 8.5 V, above the absolute maximum of most 5 V parts. A TVS diode clamps the peak at 7.9 V and has to take 4 A to do it. Adding a 100 uF electrolytic with 0.5 ohm of ESR in parallel damps the ring to a 6.3 V peak with no part that can fail.",
+  "sim": {"dt":2e-7,"speed":0.00004,"vRange":12,"simulate":{"stop":0.0004,"maxStep":4e-7}},
+  "parts": [
+    {"id":"VU","type":"vpulse","pins":[[10,23],[10,27]],"p":{"v1":0,"v2":5,"delay":0.00002,"rise":5e-7,"fall":5e-7,"width":1,"period":2}},
+    {"id":"LC1","type":"ind","pins":[[8,9],[12,9]],"p":{"l":0.0000015,"dcr":0.05}},
+    {"id":"CC1","type":"cap","pins":[[10,14],[10,18]],"p":{"c":0.000022,"esr":0.005}},
+    {"id":"RLD1","type":"res","pins":[[14,14],[14,18]],"p":{"r":50}},
+    {"id":"LC2","type":"ind","pins":[[16,9],[20,9]],"p":{"l":0.0000015,"dcr":0.05}},
+    {"id":"CC2","type":"cap","pins":[[18,14],[18,18]],"p":{"c":0.000022,"esr":0.005}},
+    {"id":"RLD2","type":"res","pins":[[22,14],[22,18]],"p":{"r":50}},
+    {"id":"DT2","type":"diode","pins":[[26,18],[26,14]],"p":{"is":1e-14,"n":1.5,"rs":0.3,"bv":6.4,"ibv":0.005}},
+    {"id":"LC3","type":"ind","pins":[[24,9],[28,9]],"p":{"l":0.0000015,"dcr":0.05}},
+    {"id":"CC3","type":"cap","pins":[[30,14],[30,18]],"p":{"c":0.000022,"esr":0.005}},
+    {"id":"RLD3","type":"res","pins":[[34,14],[34,18]],"p":{"r":50}},
+    {"id":"CE3","type":"cap","pins":[[38,14],[38,18]],"p":{"c":0.0001,"esr":0.5}},
+    {"id":"GND1","type":"gnd","pins":[[10,27]]},
+    {"id":"GND2","type":"gnd","pins":[[10,18]]},
+    {"id":"GND3","type":"gnd","pins":[[14,18]]},
+    {"id":"GND4","type":"gnd","pins":[[18,18]]},
+    {"id":"GND5","type":"gnd","pins":[[22,18]]},
+    {"id":"GND6","type":"gnd","pins":[[26,18]]},
+    {"id":"GND7","type":"gnd","pins":[[30,18]]},
+    {"id":"GND8","type":"gnd","pins":[[34,18]]},
+    {"id":"GND9","type":"gnd","pins":[[38,18]]}
+  ],
+  "wires": [
+    [12,9,12,14], [10,14,12,14], [12,14,14,14], [20,9,20,14], [18,14,20,14], [20,14,22,14],
+    [22,14,26,14], [28,9,28,14], [28,14,30,14], [30,14,34,14], [34,14,38,14], [8,23,10,23],
+    [8,9,8,23], [8,7,8,9], [8,7,16,7], [16,7,16,9], [16,7,24,7], [24,7,24,9]
+  ],
+  "labels": [
+    {"name":"CABLE","at":[10,23]},
+    {"name":"CERAMIC","at":[12,9]},
+    {"name":"WITH_TVS","at":[20,9]},
+    {"name":"DAMPED","at":[28,9]}
+  ],
+  "probes": [
+    {"label":"V cable","kind":"v","at":[10,23]},
+    {"label":"V ceramic","kind":"v","at":[12,9]},
+    {"label":"V with tvs","kind":"v","at":[20,9]},
+    {"label":"V damped","kind":"v","at":[28,9]},
+    {"label":"I tvs","kind":"i","part":"DT2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,32],"text":"WHAT IT DOES: plugs a powered cable into three input circuits and measures the voltage\nthe board sees.\n\nHOW IT WORKS: A 5 V step arrives through 1.5 uH and 50 milliohm of cable into a 22 uF\nceramic capacitor. The loop is lightly damped and rings at about 27 kHz. The second\ncircuit adds a 6.4 V TVS, the third a 100 uF electrolytic with 0.5 ohm ESR in parallel.\n\nWATCH: The ceramic alone peaks at 8.55 V. With the TVS the peak is 7.88 V and the TVS\ntakes 4.06 A. With the damping capacitor the peak is 6.25 V.\n\nTRY: Increase the cable resistance and the ring damps itself. Reduce the ceramic to 4.7\nuF and the ring frequency rises and the energy falls. Always damp the LC rather than\nonly clamping it.","explain":true}
+  ]
+}

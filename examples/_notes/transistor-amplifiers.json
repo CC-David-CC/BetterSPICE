@@ -1137,7 +1137,7 @@
   {
    "at": [
     52.1,
-    35.0
+    35
    ],
    "wrap": 28,
    "text": "Stage 2 repeats stage 1: a second common-emitter stage multiplies the first stage's output again, which is how the gain reaches about 550."
@@ -1225,6 +1225,16 @@
    ],
    "wrap": 19,
    "text": "RL and V2 are the load, swept from 2 V to 14 V."
+  }
+ ],
+ "bjt-switch-base-resistor-forced-beta-saturation": [
+  {
+   "at": [
+    8,
+    30
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: switches a 100 ohm load on 12 V from a 3.3 V logic signal with four transistor and base resistor combinations.\n\nHOW IT WORKS: The transistors have a current gain of 200 (typical) or 60 (low end). The base resistor is 4.7 k, chosen from the datasheet gain, or 220 ohm, which forces a gain of about 10. The load turns on at 2 ms.\n\nWATCH: With 4.7 k the collector is at 1.24 V for gain 200 and at 8.42 V for gain 60, where the load takes only 36 mA. With 220 ohm both are at 0.07 V and 0.08 V and the gain-60 transistor carries 119 mA.\n\nTRY: Raise the gain to 400 in the 4.7 k circuit and the collector voltage falls. Design for the lowest gain and the highest load current."
   }
  ]
 }

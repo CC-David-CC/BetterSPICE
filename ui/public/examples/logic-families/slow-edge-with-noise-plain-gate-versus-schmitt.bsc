@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Slow edge with noise: a plain gate chatters, a Schmitt input switches once",
+  "category": "Logic families",
+  "description": "A sensor signal rises over 4 ms and carries 0.3 V of 100 kHz noise. A plain gate switches at one threshold, 2.5 V, so every noise peak crossing it in the slow region produces an output edge: 95 edges for one real transition, enough to clock a counter many times. An input with 0.8 V of hysteresis, here a comparator with the threshold at the same 2.5 V, switches once.",
+  "sim": {"dt":5e-7,"speed":0.0006,"vRange":6,"simulate":{"stop":0.006,"maxStep":0.000001}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[8,27],[8,31]],"p":{"v":5}},
+    {"id":"VT","type":"vdc","pins":[[12,27],[12,31]],"p":{"v":2.5}},
+    {"id":"VR","type":"vpwl","pins":[[16,27],[16,31]],"p":{"points":[[0,0],[0.001,0],[0.005,5],[1,5]]}},
+    {"id":"VN","type":"vsin","pins":[[20,27],[20,31]],"p":{"amp":0.3,"freq":100000}},
+    {"id":"G1","type":"not","pins":[[17,10],[23,10]],"p":{"vdd":5,"tpd":1e-8}},
+    {"id":"U2","type":"comparator","pins":[[17,20],[17,18],[23,19],[20,17],[20,21]],"p":{"hyst":0.8,"tpd":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,31]]},
+    {"id":"GND2","type":"gnd","pins":[[12,31]]},
+    {"id":"GND3","type":"gnd","pins":[[16,31]]},
+    {"id":"GND4","type":"gnd","pins":[[20,21]]}
+  ],
+  "wires": [
+    [8,26,8,27], [20,16,20,17], [23,10,24,10], [23,19,24,19], [16,27,18,27], [18,27,18,31],
+    [18,31,20,31], [12,18,12,27], [12,18,17,18], [20,25,20,27], [16,25,20,25], [16,20,16,25],
+    [16,20,17,20], [20,25,29,25], [29,15,29,25], [17,15,29,15], [17,10,17,15]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,26]},
+    {"name":"VCC","at":[20,16]},
+    {"name":"OUT1","at":[24,10]},
+    {"name":"OUT2","at":[24,19]},
+    {"name":"SIGNAL","at":[20,27]}
+  ],
+  "probes": [
+    {"label":"V signal","kind":"v","at":[20,27]},
+    {"label":"V plain gate","kind":"v","at":[23,10]},
+    {"label":"V schmitt","kind":"v","at":[23,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[36,9],"text":"WHAT IT DOES: feeds a 4 ms ramp with 0.3 V of 100 kHz noise to a plain gate and to an\ninput with hysteresis.\n\nHOW IT WORKS: The gate switches at 2.5 V. The comparator also uses 2.5 V as its centre\nbut has 0.8 V of hysteresis, so it needs the input to move 0.4 V past the threshold\nbefore it changes back.\n\nWATCH: The plain gate produces 95 output edges. The comparator produces 1.\n\nTRY: Reduce the hysteresis to 0.2 V and the Schmitt input starts to chatter when the\nnoise exceeds 0.1 V. Choose the hysteresis larger than the peak noise.","explain":true}
+  ]
+}

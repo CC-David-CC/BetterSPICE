@@ -1,0 +1,53 @@
+{
+  "bsc": 1,
+  "name": "Op-amp input protection: clamp diodes need a series resistor to survive 24 V",
+  "category": "Op-amp circuits",
+  "description": "A 5 V op-amp follower has clamp diodes from its input to the rails, which is what the internal ESD structures and most external protection do. A 24 V fault on the input is clamped to one diode drop above the rail by both circuits, but only the one with a 1 k series resistor survives it: the clamp diode carries 19 mA. Without the resistor the same clamp takes the full current allowed by the source resistance, more than 1.8 A. The resistor costs nothing in a voltage follower with a high-impedance input.",
+  "sim": {"dt":0.00001,"speed":0.004,"vRange":26,"simulate":{"stop":0.04,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[10,29],[10,33]],"p":{"v":5}},
+    {"id":"V1","type":"vpwl","pins":[[10,38],[10,42]],"p":{"points":[[0,2.5],[0.01,2.5],[0.0101,24],[0.03,24],[0.0301,2.5],[1,2.5]]}},
+    {"id":"RS1","type":"res","pins":[[8,18],[12,18]],"p":{"r":10}},
+    {"id":"DU1","type":"diode","pins":[[14,9],[14,13]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1.1e-10}},
+    {"id":"DL1","type":"diode","pins":[[14,33],[14,29]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1.1e-10}},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[16,22],[16,20],[22,21],[19,19],[19,23]],"p":{"gain":100000,"gbw":1000000,"slew":10000000,"rail":0,"rout":50}},
+    {"id":"RS2","type":"res","pins":[[26,18],[30,18]],"p":{"r":1000}},
+    {"id":"DU2","type":"diode","pins":[[28,9],[28,13]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1.1e-10}},
+    {"id":"DL2","type":"diode","pins":[[28,33],[28,29]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1.1e-10}},
+    {"id":"U2","type":"opamp","variant":"5pin","pins":[[34,22],[34,20],[40,21],[37,19],[37,23]],"p":{"gain":100000,"gbw":1000000,"slew":10000000,"rail":0,"rout":50}},
+    {"id":"GND1","type":"gnd","pins":[[10,33]]},
+    {"id":"GND2","type":"gnd","pins":[[10,42]]},
+    {"id":"GND3","type":"gnd","pins":[[14,33]]},
+    {"id":"GND4","type":"gnd","pins":[[19,23]]},
+    {"id":"GND5","type":"gnd","pins":[[28,33]]},
+    {"id":"GND6","type":"gnd","pins":[[37,23]]}
+  ],
+  "wires": [
+    [10,28,10,29], [14,13,14,14], [19,18,19,19], [28,13,28,14], [37,18,37,19], [15,20,16,20],
+    [15,17,15,20], [15,17,24,17], [24,17,24,21], [22,21,24,21], [33,20,34,20], [33,17,33,20],
+    [33,17,42,17], [42,17,42,21], [40,21,42,21], [12,18,12,22], [12,22,14,22], [14,22,16,22],
+    [14,22,14,29], [12,9,12,18], [12,9,14,9], [30,18,30,22], [30,22,34,22], [28,22,30,22],
+    [28,22,28,29], [30,16,30,18], [26,16,30,16], [26,9,26,16], [26,9,28,9], [8,38,10,38],
+    [8,18,8,38], [10,38,26,38], [26,18,26,38]
+  ],
+  "labels": [
+    {"name":"VCC","at":[10,28]},
+    {"name":"VCC","at":[14,14]},
+    {"name":"VCC","at":[19,18]},
+    {"name":"VCC","at":[28,14]},
+    {"name":"VCC","at":[37,18]},
+    {"name":"INPUT_10R","at":[12,18]},
+    {"name":"INPUT_1K","at":[30,18]},
+    {"name":"SOURCE","at":[10,38]}
+  ],
+  "probes": [
+    {"label":"V input 10r","kind":"v","at":[12,18]},
+    {"label":"V input 1k","kind":"v","at":[30,18]},
+    {"label":"I clamp 10r","kind":"i","part":"DU1"},
+    {"label":"I clamp 1k","kind":"i","part":"DU2"},
+    {"label":"V source","kind":"v","at":[10,38]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[49,8],"text":"WHAT IT DOES: applies a 24 V fault from 10 ms to 30 ms to the input of a 5 V op-amp\nfollower with clamp diodes, with 10 ohm and 1 k in series.\n\nHOW IT WORKS: The source normally gives 2.5 V. The Schottky diodes to the 5 V supply and\nto ground are the clamps. The source is ideal, so the series resistor sets the current\nin the diode.\n\nWATCH: The input is held at 5.37 V with 10 ohm and 5.18 V with 1 k. The diode current is\n1.863 A with 10 ohm and 18.8 mA with 1 k.\n\nTRY: Use a 100 k source resistance and the clamp current falls further. Check the\nsupply, because the clamp current flows into it and can raise it.","explain":true}
+  ]
+}

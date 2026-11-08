@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "Current transformer: the burden resistor makes the signal, an open secondary makes a dangerous voltage",
+  "category": "Sensors",
+  "description": "A 1:100 current transformer reads a 10 A peak, 50 Hz line current. The secondary is a current source: with a 10 ohm burden resistor it delivers 0.1 A and a 1 V peak signal. The same transformer with its secondary left open has no place for the current to go. The magnetising inductance takes it and the secondary voltage rises to 313 V peak. A CT secondary must always be loaded or shorted, and a burden with a clamp across it is the safe design.",
+  "sim": {"dt":0.00005,"speed":0.006,"vRange":500,"simulate":{"stop":0.06,"maxStep":0.0001}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[10,14],[10,18]],"p":{"amp":34,"freq":50}},
+    {"id":"RLINE","type":"res","pins":[[8,9],[12,9]],"p":{"r":3.4}},
+    {"id":"T1","type":"xfmr","pins":[[8,23],[8,27],[12,23],[12,27]],"p":{"lp":0.001,"ratio":100,"k":0.9999}},
+    {"id":"T2","type":"xfmr","pins":[[8,41],[8,45],[12,41],[12,45]],"p":{"lp":0.001,"ratio":100,"k":0.9999}},
+    {"id":"RB","type":"res","pins":[[10,32],[10,36]],"p":{"r":10}},
+    {"id":"ROP","type":"res","pins":[[10,50],[10,54]],"p":{"r":10000000}},
+    {"id":"GND1","type":"gnd","pins":[[10,18]]},
+    {"id":"GND2","type":"gnd","pins":[[12,27]]},
+    {"id":"GND3","type":"gnd","pins":[[8,45]]},
+    {"id":"GND4","type":"gnd","pins":[[12,45]]},
+    {"id":"GND5","type":"gnd","pins":[[10,36]]},
+    {"id":"GND6","type":"gnd","pins":[[10,54]]}
+  ],
+  "wires": [
+    [8,14,10,14], [8,9,8,14], [12,23,13,23], [13,23,13,32], [10,32,13,32], [12,41,13,41],
+    [13,41,13,50], [10,50,13,50], [8,27,8,41], [12,9,12,21], [8,21,12,21], [8,21,8,23],
+    [12,22,12,23], [12,40,12,41]
+  ],
+  "labels": [
+    {"name":"CT1","at":[12,22]},
+    {"name":"CT2","at":[12,40]}
+  ],
+  "probes": [
+    {"label":"I burden","kind":"i","part":"RB"},
+    {"label":"V open","kind":"v","at":[12,41]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[23,8],"text":"WHAT IT DOES: reads a 10 A peak, 50 Hz current through two 1:100 current transformers in\nthe same loop, one loaded and one open.\n\nHOW IT WORKS: The loop is 34 V peak through 3.4 ohm. Each transformer has 1 mH on the\nprimary and 100 turns on the secondary. The first secondary has a 10 ohm burden. The\nsecond is open apart from a 10 M resistor.\n\nWATCH: The line current is 9.95 A peak. The burden voltage is 0.995 V peak at 50 Hz. The\nopen secondary reaches 312.7 V peak.\n\nTRY: Put a 30 V zener pair across the open secondary and the voltage is clamped. A CT\nmust never be left open while the primary carries current.","explain":true}
+  ]
+}

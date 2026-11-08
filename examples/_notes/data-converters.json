@@ -433,5 +433,35 @@
    "wrap": 40,
    "text": "R0 to R3 are 10, 20, 40 and 80 kohm, so with 5 V on each the currents are 500, 250, 125 and 62.5 uA: each bit counts half as much as the one above. U1 and RF (10k) turn the sum of the currents into voltage."
   }
+ ],
+ "adc-driver-rc-filter-charge-kickback": [
+  {
+   "at": [
+    6,
+    47
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows what a SAR converter input does to its driver and why the driver is followed by a small resistor and a capacitor.\n\nHOW IT WORKS: Each acquisition starts with the 20 pF sampling capacitor discharged and the 100 ohm switch closes for 300 ns. The first driver feeds the switch directly. The second has 33 ohm and 1 nF, so the capacitor supplies the charge. The third has 3.3 k and 1 nF, a time constant of 3.3 us.\n\nWATCH: The unfiltered driver output dips to 1.685 V and the sample ends at 2.5027 V. With 33 ohm and 1 nF the dip is only to 2.453 V and the sample ends at 2.5017 V. With 3.3 k the sample is 2.4536 V, 46 mV low, because the capacitor has not recovered.\n\nTRY: Lengthen the acquisition window and watch the sample of the 3.3 k filter move toward 2.5 V. Lower the filter capacitor to 100 pF and the dip of the driver output grows. The resistor and capacitor must fit the acquisition time."
+  }
+ ],
+ "adc-reference-decoupling-pulsed-load": [
+  {
+   "at": [
+    9,
+    27
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: loads a 2.5 V reference with the 2 mA pulses a SAR converter draws from its reference pin.\n\nHOW IT WORKS: The pulses are 200 ns wide at 200 kHz. The reference has 2 ohm of output resistance. The first circuit has nothing at the pin. The second has 100 nF with 50 milliohm ESR, the third 10 uF with 0.3 ohm of ESR.\n\nWATCH: The bare reference moves by 4.00 mV peak to peak. With 100 nF it moves by 2.53 mV. With 10 uF it moves by 0.60 mV.\n\nTRY: Set the ESR of the 10 uF capacitor to 2 ohm and the ripple grows again, because the ESR now acts as the source resistance of the pulse."
+  }
+ ],
+ "anti-alias-filter-before-sampling-aliasing": [
+  {
+   "at": [
+    49,
+    8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: samples a 9.5 kHz interferer at 10 kHz with and without an anti-alias filter in front of the sample and hold.\n\nHOW IT WORKS: Sampling folds 9.5 kHz down to 500 Hz. The upper path is the unfiltered signal. The lower path has two RC sections of 10 k and 10 nF and a buffer, so the sampling switch does not load them.\n\nWATCH: Without the filter the held signal contains 0.994 V at 500 Hz. With the filter the alias is 0.025 V, 32 dB lower. The filter output itself carries 0.0254 V at 9.5 kHz.\n\nTRY: Add a third RC section and the alias drops further. Make the sample rate 20 kHz and the interferer no longer aliases into the band you care about."
+  }
  ]
 }

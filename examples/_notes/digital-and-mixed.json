@@ -318,5 +318,35 @@
    "wrap": 26,
    "text": "U1 (XOR) is high only while IN and DELAYED differ, which is just after an edge."
   }
+ ],
+ "switch-debounce-rc-with-and-without-schmitt": [
+  {
+   "at": [
+    39,
+    7
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: cleans up a push button whose contacts bounce for 3 ms.\n\nHOW IT WORKS: A 10 k pull-up and the button make the raw line. The button closes at 10.0 ms and bounces at 10.4, 10.9, 11.2, 12.1, 12.4 and 13.0 ms. A 10 k and 82 nF filter has a time constant of 0.82 ms. One path goes to a plain gate, the other to an input with 1 V of hysteresis.\n\nWATCH: The raw line shows 7 edges. The filtered line into a plain gate shows 5 edges, because the slow voltage crosses the threshold several times. The Schmitt input shows 1 edge, at 13.40 ms.\n\nTRY: Use 220 nF in the filter and the plain gate also gives one edge, but the delay is longer. The Schmitt input lets the RC be as small as the bounce requires."
+  }
+ ],
+ "open-drain-shared-reset-versus-push-pull-contention": [
+  {
+   "at": [
+    52,
+    8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: combines three supervisors on one reset line, once with open-drain outputs and once with push-pull outputs.\n\nHOW IT WORKS: The rails come up at 1, 4 and 7 ms, 2 ms each. A supervisor pulls the line low until its rail is above 2.0 V. The open-drain outputs share a 10 k pull-up to 3.3 V. The push-pull outputs drive the line both ways, so the good ones fight the bad ones.\n\nWATCH: The open-drain line stays at 0.001 to 0.003 V until the last rail is good and is at 3.3 V by 8.5 ms. The push-pull line is at 1.10 V with one rail good and 2.20 V with two good, neither a valid low nor a valid high, and is at 3.3 V by 8.5 ms.\n\nTRY: Add a fourth supervisor to the open-drain line and nothing else changes. With push-pull outputs the level would change again."
+  }
+ ],
+ "comparator-open-drain-output-needs-a-pull-up": [
+  {
+   "at": [
+    39,
+    7
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows an open-drain comparator with and without a pull-up resistor, with a 500 Hz sine at its input.\n\nHOW IT WORKS: An open-drain output can pull down and has no way to pull up. The input swings 0.5 V to 2.5 V around a threshold of 1.5 V. The first output has 10 k to 3.3 V and 100 pF. The second has the capacitor only.\n\nWATCH: With the pull-up the output swings between 0.003 V and 3.300 V. Without it the output stays at 0.000 V and never goes high.\n\nTRY: Make the pull-up 100 k and the rising edge slows by ten times. Choose the pull-up for the speed and the current sink you need."
+  }
  ]
 }

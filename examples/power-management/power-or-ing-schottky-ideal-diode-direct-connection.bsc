@@ -1,0 +1,68 @@
+{
+  "bsc": 1,
+  "name": "Two supplies into one load: direct connection, Schottky OR and an ideal diode when one supply dies",
+  "category": "Power management",
+  "description": "A 12 V supply and an 11.5 V backup, each with 0.1 ohm of source resistance, feed a 12 ohm load. At 5 ms the main supply fails to 0 V. Connected directly, the backup drives 57 A into the failed supply and the load sees 5.7 V. Behind Schottky diodes the load stays powered at 11.1 V but pays a diode drop all the time (11.58 V with both supplies good). An ideal diode, a P-MOSFET switched by a comparator, gives 11.85 V with both good, 11.36 V after the failure, and blocks the reverse current.",
+  "sim": {"dt":0.00001,"speed":0.001,"vRange":14,"simulate":{"stop":0.01,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[10,16],[10,20]],"p":{"points":[[0,0],[0.001,12],[0.005,12],[0.00501,0],[1,0]]}},
+    {"id":"V2","type":"vdc","pins":[[10,30],[10,34]],"p":{"v":11.5}},
+    {"id":"RA","type":"res","pins":[[8,11],[12,11]],"p":{"r":0.1}},
+    {"id":"RB","type":"res","pins":[[8,25],[12,25]],"p":{"r":0.1}},
+    {"id":"RLD1","type":"res","pins":[[18,16],[18,20]],"p":{"r":12}},
+    {"id":"J1","type":"res","pins":[[16,11],[20,11]],"p":{"r":0.001}},
+    {"id":"J2","type":"res","pins":[[16,28],[20,28]],"p":{"r":0.001}},
+    {"id":"RC1","type":"res","pins":[[24,11],[28,11]],"p":{"r":0.1}},
+    {"id":"RC2","type":"res","pins":[[24,32],[28,32]],"p":{"r":0.1}},
+    {"id":"DA","type":"diode","pins":[[32,11],[36,11]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1.1e-10}},
+    {"id":"DB","type":"diode","pins":[[32,28],[36,28]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":60,"cj0":1.1e-10}},
+    {"id":"RLD2","type":"res","pins":[[34,16],[34,20]],"p":{"r":12}},
+    {"id":"RE1","type":"res","pins":[[40,11],[44,11]],"p":{"r":0.1}},
+    {"id":"RE2","type":"res","pins":[[40,32],[44,32]],"p":{"r":0.1}},
+    {"id":"MA","type":"pmos","variant":"power","pins":[[51,9],[48,11],[51,13]],"p":{"vto":-2,"kp":2,"lambda":0.01,"bodyDiode":1,"cgs":1e-9,"cgd":1e-10}},
+    {"id":"UA","type":"comparator","pins":[[57,19],[57,17],[63,18],[60,16],[60,20]],"p":{"hyst":0.02,"tpd":0.000001}},
+    {"id":"MB","type":"pmos","variant":"power","pins":[[51,30],[48,32],[51,34]],"p":{"vto":-2,"kp":2,"lambda":0.01,"bodyDiode":1,"cgs":1e-9,"cgd":1e-10}},
+    {"id":"UB","type":"comparator","pins":[[57,39],[57,37],[63,38],[60,36],[60,40]],"p":{"hyst":0.02,"tpd":0.000001}},
+    {"id":"RLD3","type":"res","pins":[[60,26],[60,30]],"p":{"r":12}},
+    {"id":"GND1","type":"gnd","pins":[[10,20]]},
+    {"id":"GND2","type":"gnd","pins":[[10,34]]},
+    {"id":"GND3","type":"gnd","pins":[[18,20]]},
+    {"id":"GND4","type":"gnd","pins":[[34,20]]},
+    {"id":"GND5","type":"gnd","pins":[[60,20]]},
+    {"id":"GND6","type":"gnd","pins":[[60,40]]},
+    {"id":"GND7","type":"gnd","pins":[[60,30]]}
+  ],
+  "wires": [
+    [51,13,51,14], [56,19,57,19], [60,15,60,16], [51,34,51,35], [56,39,57,39], [60,35,60,36],
+    [60,25,60,26], [12,11,16,11], [28,11,32,11], [12,25,16,25], [16,25,16,28], [28,32,32,32],
+    [32,28,32,32], [18,16,20,16], [20,11,20,16], [20,16,20,28], [36,11,36,16], [34,16,36,16],
+    [36,16,36,28], [44,29,44,32], [44,29,51,29], [51,29,51,30], [51,29,56,29], [56,29,56,37],
+    [56,37,57,37], [44,8,44,11], [44,8,51,8], [51,8,51,9], [51,8,56,8], [56,8,56,17],
+    [56,17,57,17], [47,32,48,32], [47,32,47,43], [47,43,64,43], [64,38,64,43], [63,38,64,38],
+    [47,11,48,11], [47,11,47,23], [47,23,64,23], [64,18,64,23], [63,18,64,18], [8,16,10,16],
+    [8,11,8,16], [8,9,8,11], [8,9,24,9], [24,9,24,11], [24,9,40,9], [40,9,40,11],
+    [8,30,10,30], [8,25,8,30], [10,30,24,30], [24,30,24,32], [24,32,24,34], [24,34,40,34],
+    [40,32,40,34], [18,15,18,16], [36,11,37,11]
+  ],
+  "labels": [
+    {"name":"O3","at":[51,14]},
+    {"name":"O3","at":[56,19]},
+    {"name":"O3","at":[60,15]},
+    {"name":"O3","at":[51,35]},
+    {"name":"O3","at":[56,39]},
+    {"name":"O3","at":[60,35]},
+    {"name":"O3","at":[60,25]},
+    {"name":"O1","at":[18,15]},
+    {"name":"O2","at":[37,11]}
+  ],
+  "probes": [
+    {"label":"V direct","kind":"v","at":[18,16]},
+    {"label":"V schottky","kind":"v","at":[36,11]},
+    {"label":"V ideal diode","kind":"v","at":[51,13]},
+    {"label":"I backup direct","kind":"i","part":"RB"},
+    {"label":"I backup ideal","kind":"i","part":"RE2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,48],"text":"WHAT IT DOES: feeds a 12 ohm load from a 12 V main and an 11.5 V backup in three ways\nand fails the main supply at 5 ms.\n\nHOW IT WORKS: Each supply has 0.1 ohm of source resistance. The first circuit joins the\nsupplies directly. The second uses a Schottky diode in each. The third uses a P-MOSFET\nas an ideal diode in each, with a comparator that turns it on when its input is above\nthe output.\n\nWATCH: With both supplies good the loads see 11.70 V, 11.58 V and 11.85 V. After the\nfailure the directly connected load sees 5.73 V and the backup delivers 57.2 A. The\nSchottky load sees 11.09 V and the ideal diode load 11.36 V, with 0.946 A from the\nbackup.\n\nTRY: Set the backup to 12.5 V and the backup carries the load while the main is good, in\nthe ideal diode circuit as well.","explain":true}
+  ]
+}

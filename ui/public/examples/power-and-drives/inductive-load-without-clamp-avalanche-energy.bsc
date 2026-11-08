@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "Solenoid switched with and without a clamp: the unclamped MOSFET avalanches",
+  "category": "Power and drives",
+  "description": "A 24 V solenoid (0.2 H, 40 ohm) is switched off by a 60 V rated MOSFET. Without a clamp the inductor current has nowhere to go, so the drain flies up until the transistor avalanches at its rated 60 V and the transistor itself absorbs the stored energy, half L times I squared. A flyback diode takes the current instead, the drain stays at 24.7 V and the energy goes into the coil resistance. The avalanche energy is integrated from the run.",
+  "sim": {"dt":0.000002,"speed":0.003,"vRange":70,"simulate":{"stop":0.03,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V24","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":24}},
+    {"id":"VG","type":"vpulse","pins":[[8,36],[8,40]],"p":{"v1":0,"v2":5,"delay":0.002,"rise":1e-7,"fall":1e-7,"width":0.018,"period":1}},
+    {"id":"L1","type":"ind","pins":[[12,9],[12,13]],"p":{"l":0.2,"dcr":40}},
+    {"id":"M1","type":"nmos","pins":[[13,27],[10,29],[13,31]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"DAV1","type":"diode","pins":[[12,40],[12,36]],"p":{"is":1e-14,"n":1.5,"rs":0.3,"bv":60,"ibv":0.005}},
+    {"id":"L2","type":"ind","pins":[[19,9],[19,13]],"p":{"l":0.2,"dcr":40}},
+    {"id":"M2","type":"nmos","pins":[[20,27],[17,29],[20,31]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"DAV2","type":"diode","pins":[[19,40],[19,36]],"p":{"is":1e-14,"n":1.5,"rs":0.3,"bv":60,"ibv":0.005}},
+    {"id":"DF2","type":"diode","pins":[[12,18],[12,22]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,40]]},
+    {"id":"GND3","type":"gnd","pins":[[13,31]]},
+    {"id":"GND4","type":"gnd","pins":[[12,40]]},
+    {"id":"GND5","type":"gnd","pins":[[20,31]]},
+    {"id":"GND6","type":"gnd","pins":[[19,40]]}
+  ],
+  "wires": [
+    [8,8,8,9], [12,8,12,9], [19,8,19,9], [12,22,12,23], [8,29,8,34], [8,34,8,36],
+    [8,29,10,29], [8,34,14,34], [14,29,14,34], [14,29,17,29], [10,13,12,13], [10,13,10,24],
+    [10,24,13,24], [13,24,13,25], [13,25,13,27], [13,25,21,25], [21,25,21,34], [18,34,21,34],
+    [18,34,18,36], [12,36,18,36], [19,13,19,18], [12,18,19,18], [19,18,20,18], [20,18,20,24],
+    [20,24,20,27], [20,24,22,24], [22,24,22,36], [19,36,22,36]
+  ],
+  "labels": [
+    {"name":"V24","at":[8,8]},
+    {"name":"V24","at":[12,8]},
+    {"name":"V24","at":[19,8]},
+    {"name":"V24","at":[12,23]},
+    {"name":"GATE","at":[8,36]},
+    {"name":"DRAIN1","at":[12,13]},
+    {"name":"DRAIN2","at":[19,13]}
+  ],
+  "probes": [
+    {"label":"V gate","kind":"v","at":[8,36]},
+    {"label":"V drain1","kind":"v","at":[12,13]},
+    {"label":"V drain2","kind":"v","at":[19,13]},
+    {"label":"I avalanche","kind":"i","part":"DAV1"},
+    {"label":"I coil1","kind":"i","part":"L1"},
+    {"label":"I coil2","kind":"i","part":"L2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[30,7],"text":"WHAT IT DOES: turns off a 24 V solenoid (0.2 H, 40 ohm) with a 60 V MOSFET, once with no\nclamp and once with a flyback diode.\n\nHOW IT WORKS: The coil current of about 0.58 A cannot stop at once. Without a clamp the\ndrain rises until the transistor breaks down at its 60 V rating, modelled by the zener\nacross it, and the transistor absorbs the energy. With the flyback diode the current\ncirculates in the diode and the coil resistance.\n\nWATCH: The unclamped drain peaks at 60.5 V and the avalanche takes 40 mJ from the\ncircuit, more than the 34 mJ stored in the coil because the supply keeps pushing while\nthe current falls. The clamped drain peaks at 25.0 V.\n\nTRY: Raise the avalanche voltage to 100 V. The drain then peaks at that voltage and the\ncurrent falls faster, and the transistor must withstand the higher voltage. Avalanche is\na rating of last resort and should not be used as a clamp.","explain":true}
+  ]
+}

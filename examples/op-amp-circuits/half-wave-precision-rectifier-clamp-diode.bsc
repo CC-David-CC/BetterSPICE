@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "Precision half-wave rectifier: the clamp diode keeps the op-amp out of saturation",
+  "category": "Op-amp circuits",
+  "description": "An inverting half-wave rectifier works with one diode in the feedback path, but on the half-cycle it blocks the op-amp output runs into the negative rail and has to slew back (1 V per microsecond here) before the next half-cycle can start. The second diode from the inverting input to the output clamps the output at one diode drop below zero, so the loop stays closed. At 20 kHz and 1 V peak the clamped version has an average output of 0.314 V (ideal 0.318 V) and the one without the diode only 0.097 V.",
+  "sim": {"dt":1e-7,"speed":0.00004,"vRange":1.4,"simulate":{"stop":0.0004,"maxStep":2e-7}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[11,30],[11,34]],"p":{"amp":1,"freq":20000}},
+    {"id":"R1","type":"res","pins":[[9,14],[13,14]],"p":{"r":10000}},
+    {"id":"RF1","type":"res","pins":[[18,9],[22,9]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[8,23],[8,21],[14,22]],"p":{"gain":100000,"gbw":1000000,"slew":1000000,"rail":0,"rout":50}},
+    {"id":"D2","type":"diode","pins":[[18,22],[22,22]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D1","type":"diode","pins":[[9,9],[13,9]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"RL1","type":"res","pins":[[20,27],[20,31]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[9,39],[13,39]],"p":{"r":10000}},
+    {"id":"RF2","type":"res","pins":[[18,36],[22,36]],"p":{"r":10000}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[8,48],[8,46],[14,47]],"p":{"gain":100000,"gbw":1000000,"slew":1000000,"rail":0,"rout":50}},
+    {"id":"D4","type":"diode","pins":[[18,47],[22,47]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"RL2","type":"res","pins":[[20,52],[20,56]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[11,34]]},
+    {"id":"GND2","type":"gnd","pins":[[8,23]]},
+    {"id":"GND3","type":"gnd","pins":[[20,31]]},
+    {"id":"GND4","type":"gnd","pins":[[8,48]]},
+    {"id":"GND5","type":"gnd","pins":[[20,56]]}
+  ],
+  "wires": [
+    [14,22,15,22], [18,22,18,24], [13,9,14,9], [14,47,15,47], [18,47,18,49], [22,36,22,47],
+    [22,47,23,47], [23,47,23,52], [20,52,23,52], [22,9,22,22], [22,22,23,22], [23,22,23,27],
+    [20,27,23,27], [13,36,13,37], [13,37,13,39], [13,36,18,36], [7,37,13,37], [7,37,7,46],
+    [7,46,8,46], [13,12,13,14], [9,12,13,12], [9,9,9,12], [13,12,18,12], [18,9,18,12],
+    [7,12,9,12], [7,12,7,21], [7,21,8,21], [9,30,11,30], [9,30,9,39], [6,30,9,30],
+    [6,14,6,30], [6,14,9,14]
+  ],
+  "labels": [
+    {"name":"A1","at":[15,22]},
+    {"name":"A1","at":[18,24]},
+    {"name":"A1","at":[14,9]},
+    {"name":"A2","at":[15,47]},
+    {"name":"A2","at":[18,49]},
+    {"name":"IN","at":[11,30]},
+    {"name":"CLAMPED","at":[22,9]},
+    {"name":"NO_CLAMP","at":[22,36]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[11,30]},
+    {"label":"V clamped","kind":"v","at":[22,9]},
+    {"label":"V no clamp","kind":"v","at":[22,36]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[33,8],"text":"WHAT IT DOES: rectifies a 20 kHz, 1 V sine without the diode drop, with and without the\nclamp diode that keeps the op-amp out of saturation.\n\nHOW IT WORKS: Both circuits are inverting, so the output is the positive half of the\nnegated input. The op-amp slews at 1 V per microsecond. On the blocked half-cycle the\noutput of the upper circuit sits one diode drop below zero. The lower circuit has no\nclamp diode, so its output goes to the negative rail.\n\nWATCH: The output of the clamped circuit averages 0.314 V against 0.318 V for an ideal\nrectifier. The one without the clamp averages 0.097 V. The amplifier output reaches\n15.00 V negative without the clamp and only 0.48 V with it.\n\nTRY: Raise the frequency in steps and compare the two outputs. Replace the op-amp by a\nfaster one and the unclamped circuit recovers sooner.","explain":true}
+  ]
+}

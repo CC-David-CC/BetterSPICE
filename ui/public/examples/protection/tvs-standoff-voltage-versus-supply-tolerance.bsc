@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "TVS standoff voltage: a 12 V part on a 14.4 V rail conducts all the time",
+  "category": "Protection",
+  "description": "A vehicle rail is 14.4 V when the alternator charges, and a 40 V surge arrives at 20 ms. A TVS with 12 V standoff has its breakdown near 13.3 V, so at 14.4 V it already conducts about an ampere through the 0.5 ohm source resistance: it heats and drags the rail down. A TVS with 16 V standoff leaves the rail alone and clamps the surge a little higher. The standoff voltage must be above the highest normal voltage including tolerance.",
+  "sim": {"dt":0.00001,"speed":0.006,"vRange":45,"simulate":{"stop":0.06,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[10,23],[10,27]],"p":{"points":[[0,0],[0.002,14.4],[0.02,14.4],[0.02001,40],[0.03,40],[0.03001,14.4],[1,14.4]]}},
+    {"id":"RS1","type":"res","pins":[[8,9],[12,9]],"p":{"r":0.5}},
+    {"id":"DT1","type":"diode","pins":[[10,18],[10,14]],"p":{"is":1e-14,"n":1.5,"rs":0.3,"bv":13.3,"ibv":0.005}},
+    {"id":"RM1","type":"res","pins":[[14,14],[14,18]],"p":{"r":100}},
+    {"id":"RS2","type":"res","pins":[[16,9],[20,9]],"p":{"r":0.5}},
+    {"id":"DT2","type":"diode","pins":[[18,18],[18,14]],"p":{"is":1e-14,"n":1.5,"rs":0.3,"bv":17.8,"ibv":0.005}},
+    {"id":"RM2","type":"res","pins":[[22,14],[22,18]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[10,27]]},
+    {"id":"GND2","type":"gnd","pins":[[10,18]]},
+    {"id":"GND3","type":"gnd","pins":[[14,18]]},
+    {"id":"GND4","type":"gnd","pins":[[18,18]]},
+    {"id":"GND5","type":"gnd","pins":[[22,18]]}
+  ],
+  "wires": [
+    [12,9,12,14], [10,14,12,14], [12,14,14,14], [20,9,20,14], [18,14,20,14], [20,14,22,14],
+    [8,23,10,23], [8,9,8,23], [8,7,8,9], [8,7,16,7], [16,7,16,9]
+  ],
+  "labels": [
+    {"name":"SOURCE","at":[10,23]},
+    {"name":"RAIL_12V_TVS","at":[12,9]},
+    {"name":"RAIL_16V_TVS","at":[20,9]}
+  ],
+  "probes": [
+    {"label":"V source","kind":"v","at":[10,23]},
+    {"label":"V rail 12v tvs","kind":"v","at":[12,9]},
+    {"label":"V rail 16v tvs","kind":"v","at":[20,9]},
+    {"label":"I tvs12","kind":"i","part":"DT1"},
+    {"label":"I tvs16","kind":"i","part":"DT2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[31,6],"text":"WHAT IT DOES: puts two TVS diodes on a vehicle rail that is 14.4 V while charging, with\na 40 V surge from 20 ms to 30 ms.\n\nHOW IT WORKS: The first TVS has a 12 V standoff and breaks down at 13.3 V. The second\nhas a 16 V standoff and breaks down at 17.8 V. The rail has 0.5 ohm of source\nresistance.\n\nWATCH: At 14.4 V the first TVS takes 1.03 A and pulls the rail down to 13.82 V. The\nsecond takes nothing and the rail is 14.33 V. In the surge the rails are clamped at 23.5\nV and 26.3 V, and the TVS currents are 32.8 A and 27.2 A.\n\nTRY: Change the source resistance to 0.1 ohm. The 12 V part then takes several amperes\nat 14.4 V. Check the standoff against the highest voltage in normal operation.","explain":true}
+  ]
+}

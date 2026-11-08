@@ -422,5 +422,15 @@
    "wrap": 26,
    "text": "B2 (cell 2, 50 %) and Z2: cell 2 takes the whole current until it also reaches 4.1 V."
   }
+ ],
+ "liion-undervoltage-cutoff-versus-unprotected": [
+  {
+   "at": [
+    6,
+    31
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: discharges two small Li-ion cells into a 10 ohm load, one of them with a low-voltage cut-off.\n\nHOW IT WORKS: Each cell starts at 30 percent charge. A comparator watches the cell of the protected circuit against 3.2 V with 100 mV of hysteresis and opens a switch. The cell voltage recovers when the load goes, and the hysteresis keeps the switch open.\n\nWATCH: Both cells are at 3.60 V at 1 s. The protected cell is cut off at 5.39 s and rests at 3.18 V. The unprotected cell goes on to 2.96 V at the end of its curve and stays there.\n\nTRY: Remove the hysteresis and the switch chatters as the voltage recovers. Real protectors also include an over-current and an over-charge function."
+  }
  ]
 }

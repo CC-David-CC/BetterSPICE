@@ -482,5 +482,45 @@
    "wrap": 22,
    "text": "VR (4.5 V) is the reference. U1 compares SENSE with it."
   }
+ ],
+ "reverse-polarity-pmos-orientation-and-diode-loss": [
+  {
+   "at": [
+    39,
+    7
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: protects a 12 V, 3 A load against a battery connected the wrong way, with a Schottky diode and with a P-MOSFET fitted correctly and backwards.\n\nHOW IT WORKS: The battery is connected correctly until 20 ms and reversed after that. The diode blocks but always drops its forward voltage. The P-MOSFET has the gate at ground. Its drain is on the battery and its source on the load, so with a correct battery it is on and with a reversed one it is off. The third circuit has the transistor turned round.\n\nWATCH: In the forward direction the diode drops 0.414 V, which is 1.2 W at 2.96 A. Both P-MOSFETs drop 0.149 V. After reversal the load of the diode and of the correct P-MOSFET stays at 0 V. The backwards transistor puts -11.26 V and -2.81 A through its body diode into the load.\n\nTRY: Change the diode to a silicon rectifier and the drop and the loss rise. Lower the P-MOSFET on-resistance and the loss falls in proportion. A real gate needs a zener clamp if the battery can exceed the gate rating."
+  }
+ ],
+ "usb-vbus-hot-plug-overshoot-ceramic-damping": [
+  {
+   "at": [
+    8,
+    32
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: plugs a powered cable into three input circuits and measures the voltage the board sees.\n\nHOW IT WORKS: A 5 V step arrives through 1.5 uH and 50 milliohm of cable into a 22 uF ceramic capacitor. The loop is lightly damped and rings at about 27 kHz. The second circuit adds a 6.4 V TVS, the third a 100 uF electrolytic with 0.5 ohm ESR in parallel.\n\nWATCH: The ceramic alone peaks at 8.55 V. With the TVS the peak is 7.88 V and the TVS takes 4.06 A. With the damping capacitor the peak is 6.25 V.\n\nTRY: Increase the cable resistance and the ring damps itself. Reduce the ceramic to 4.7 uF and the ring frequency rises and the energy falls. Always damp the LC rather than only clamping it."
+  }
+ ],
+ "tvs-standoff-voltage-versus-supply-tolerance": [
+  {
+   "at": [
+    31,
+    6
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: puts two TVS diodes on a vehicle rail that is 14.4 V while charging, with a 40 V surge from 20 ms to 30 ms.\n\nHOW IT WORKS: The first TVS has a 12 V standoff and breaks down at 13.3 V. The second has a 16 V standoff and breaks down at 17.8 V. The rail has 0.5 ohm of source resistance.\n\nWATCH: At 14.4 V the first TVS takes 1.03 A and pulls the rail down to 13.82 V. The second takes nothing and the rail is 14.33 V. In the surge the rails are clamped at 23.5 V and 26.3 V, and the TVS currents are 32.8 A and 27.2 A.\n\nTRY: Change the source resistance to 0.1 ohm. The 12 V part then takes several amperes at 14.4 V. Check the standoff against the highest voltage in normal operation."
+  }
+ ],
+ "hot-swap-current-limit-sense-resistor-transistor": [
+  {
+   "at": [
+    40,
+    7
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: connects a 470 uF, 24 ohm load to a 12 V rail through an N-MOSFET with soft start and a current limit, and shorts the load at 150 ms.\n\nHOW IT WORKS: A gate resistor and a 2.2 uF capacitor ramp the gate of the MOSFET. The transistor takes its gate drive from a separate 20 V supply. A 0.1 ohm sense resistor in the source feeds an NPN. When the drop reaches its base-emitter voltage the NPN pulls the gate down.\n\nWATCH: The start-up current peaks at 0.587 A and the load runs at 0.498 A with 11.94 V on it. The 0.1 ohm short pulls the output to 0.67 V and the rail current is held at 6.73 A.\n\nTRY: Make the sense resistor 0.2 ohm and the limit halves. Remember that the transistor carries 12 V at this current, 80 W, so it can only do it for a short time."
+  }
  ]
 }

@@ -145,7 +145,7 @@
   {
    "at": [
     21.3,
-    12.0
+    12
    ],
    "wrap": 24,
    "text": "The LED lights when U1 pulls OUT low. RL limits its current."
@@ -569,7 +569,7 @@
   {
    "at": [
     14.9,
-    16.0
+    16
    ],
    "wrap": 14,
    "text": "SC is the cell: a current source set by the light, with a diode across it."
@@ -759,6 +759,86 @@
    ],
    "wrap": 28,
    "text": "The difference amplifier multiplies the difference BB minus BA by about 95."
+  }
+ ],
+ "photodiode-tia-feedback-capacitor-peaking": [
+  {
+   "at": [
+    61,
+    8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns a photodiode current step into a voltage with three values of feedback capacitor.\n\nHOW IT WORKS: The photodiode has 100 pF and the op-amp 1 MHz gain-bandwidth. The feedback resistor and the input capacitance put a zero in the noise gain that the feedback capacitor must cancel. About sqrt(Cin / (2 pi Rf GBW)) = 12.6 pF is a good start. The current step is 10 uA.\n\nWATCH: With no capacitor the output overshoots to 1.82 V for a final value of 1.0 V and the 10 to 90 percent rise is 1.35 us. With 12 pF it overshoots to 1.156 V and rises in 2.21 us. With 100 pF there is no overshoot and the rise is 21.6 us.\n\nTRY: Try 33 pF to find a value between 12 pF and 100 pF. More capacitance buys stability and costs bandwidth, and the result must match the signal you need to measure."
+  }
+ ],
+ "difference-amplifier-current-sense-resistor-matching": [
+  {
+   "at": [
+    53,
+    6
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: reads the current in a 0.1 ohm shunt in a 24 V bus with three difference amplifiers of gain 10, with perfectly matched, 1 percent and 0.1 percent resistors.\n\nHOW IT WORKS: The bus is 12 V for 20 ms and 24 V after that, and the 23.9 ohm load is connected at 70 ms. Any change of the bus voltage is common mode and should not reach the output. A resistor mismatch converts it to a signal. The amplifiers run from 30 V.\n\nWATCH: With no load the matched amplifier reads 0.0005 V. The 1 percent one reads 0.108 V at 12 V and 0.216 V at 24 V, as if the load took 0.11 A and 0.22 A. The 0.1 percent one reads 0.011 V and 0.022 V. With the 1 A load the outputs are 0.9995 V, 1.216 V and 1.021 V.\n\nTRY: Make the shunt 1 ohm and the same error shrinks to a tenth of the signal. Or choose an integrated current-sense amplifier with trimmed resistors and a common-mode range that includes the bus voltage."
+  }
+ ],
+ "instrumentation-amplifier-rfi-filter-capacitor-matching": [
+  {
+   "at": [
+    6,
+    44
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: filters the inputs of an instrumentation amplifier against 1 MHz interference that appears as common mode, with a 10 mV, 1 kHz signal on top.\n\nHOW IT WORKS: Each input has 1 k and 1 nF to ground. The second input capacitor is 5 percent larger in two of the circuits. The third circuit adds 10 nF between the inputs. The amplifier is an ideal gain-10 block, so only the filter matters.\n\nWATCH: With matched capacitors the 1 MHz output is 0.0000000002 V. With the 5 percent mismatch it is 0.0734 V, as large as the 0.100 V signal. With 10 nF between the inputs it falls to 0.0036 V and the 1 kHz signal drops only from 0.1000 V to 0.0991 V.\n\nTRY: Use 1 percent capacitors in place of 5 percent and the conversion shrinks in proportion. Raise the differential capacitor and the signal bandwidth falls, so choose it from the bandwidth you need."
+  }
+ ],
+ "quarter-bridge-nonlinearity-half-bridge": [
+  {
+   "at": [
+    30,
+    6
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: reads a 10 percent resistance change from a 350 ohm bridge with 5 V excitation, as a quarter bridge and as a half bridge.\n\nHOW IT WORKS: The quarter bridge has one active arm at 385 ohm. The half bridge has two arms, 315 ohm and 385 ohm. An ideal amplifier of gain 10 follows each. The bridge equations are V x / (4 + 2 x) for the quarter bridge and V x / 2 for the half bridge.\n\nWATCH: The quarter bridge gives 1.190 V where the small-signal formula V x / 4 times the gain gives 1.250 V, an error of 4.76 percent. The half bridge gives 2.500 V, exactly twice the sensitivity of the small-signal quarter bridge and with no error.\n\nTRY: Make the change 1 percent. The quarter bridge error falls to about half a percent. A half or full bridge also cancels the effect of temperature."
+  }
+ ],
+ "thermistor-divider-linearising-parallel-resistor": [
+  {
+   "at": [
+    39,
+    7
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: converts the resistance of a 10 k NTC (B = 3950) to a voltage at 0, 25 and 50 degrees with a plain divider and with a linearised one.\n\nHOW IT WORKS: The plain divider has 10 k in series. The linearised circuit has 33.2 k in parallel with the NTC and 9.76 k in series. The parallel resistor flattens the steep end of the curve. The values were found by searching for the best straight line over this range.\n\nWATCH: The plain divider gives 2.540 V, 1.645 V and 0.869 V. Its mid-point is 3.57 percent of the span below the straight line. The linearised one gives 2.082 V, 1.451 V and 0.820 V and the mid-point is within 0.006 percent of the line.\n\nTRY: Change the range to 0 to 100 degrees by setting the third thermistor to 100 degrees. The straight line no longer fits the mid-point, so the values have to be found again."
+  }
+ ],
+ "ratiometric-pot-reading-supply-sag": [
+  {
+   "at": [
+    31,
+    7
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: reads a 10 k potentiometer at mid-position from a supply that sags from 5.0 V to 4.0 V between 5 ms and 15 ms.\n\nHOW IT WORKS: The wiper voltage is the supply times the position. An ADC with a fixed 3.3 V reference reads wiper over 3.3 V. An ADC that uses the supply as its reference reads wiper over supply. The codes are calculated from the traces for 8 bits.\n\nWATCH: At 3 ms the wiper is 2.500 V and the fixed-reference code is 194. At 19 ms the wiper is 2.000 V and the code is 155, though the knob has not moved. The ratiometric code is 128.0 at both times.\n\nTRY: Move the wiper to 25 percent and read both codes again. Use a ratiometric reading for any sensor that is excited by the same supply as the converter reference."
+  }
+ ],
+ "ground-loop-single-ended-versus-differential-measurement": [
+  {
+   "at": [
+    34,
+    7
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: reads a 1.000 V sensor signal across a cable whose ground carries other current, once against the converter ground and once with a difference amplifier.\n\nHOW IT WORKS: The sensor ground sits 0.3 V plus 0.3 V amplitude of 50 Hz above the converter ground. The single-ended reading is the signal wire against the converter ground. The difference amplifier uses four 10 k resistors and reads the signal wire against the sensor ground wire.\n\nWATCH: The single-ended reading moves between 1.000 V and 1.600 V, with a 50 Hz component of 0.300 V. The differential output is 1.000 V and its 50 Hz component is 0.0000024 V.\n\nTRY: Mismatch one resistor of the difference amplifier by 1 percent and some of the hum returns. A real design also needs an input range that covers the ground offset."
+  }
+ ],
+ "current-transformer-burden-resistor-open-secondary": [
+  {
+   "at": [
+    23,
+    8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: reads a 10 A peak, 50 Hz current through two 1:100 current transformers in the same loop, one loaded and one open.\n\nHOW IT WORKS: The loop is 34 V peak through 3.4 ohm. Each transformer has 1 mH on the primary and 100 turns on the secondary. The first secondary has a 10 ohm burden. The second is open apart from a 10 M resistor.\n\nWATCH: The line current is 9.95 A peak. The burden voltage is 0.995 V peak at 50 Hz. The open secondary reaches 312.7 V peak.\n\nTRY: Put a 30 V zener pair across the open secondary and the voltage is clamped. A CT must never be left open while the primary carries current."
   }
  ]
 }

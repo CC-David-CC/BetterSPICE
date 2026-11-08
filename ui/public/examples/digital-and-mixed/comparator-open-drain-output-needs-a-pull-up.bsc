@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "Open-drain comparator output: without a pull-up it never goes high",
+  "category": "Digital and mixed",
+  "description": "An open-drain comparator output can only pull down. When the input is above the threshold it releases the line, and the voltage is then decided entirely by whatever is connected. With a 10 k pull-up to 3.3 V the output swings between 0 V and 3.3 V. With the pull-up forgotten the line is left floating, the load capacitance holds it where it was and it follows nothing: the simulation shows a line that went low once and stayed there. The output current and the speed of the rising edge are set by the pull-up too.",
+  "sim": {"dt":0.000001,"speed":0.0004,"vRange":4,"simulate":{"stop":0.004,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V33","type":"vdc","pins":[[11,29],[11,33]],"p":{"v":3.3}},
+    {"id":"VT","type":"vdc","pins":[[11,38],[11,42]],"p":{"v":1.5}},
+    {"id":"V1","type":"vsin","pins":[[11,47],[11,51]],"p":{"amp":1,"freq":500,"offset":1.5}},
+    {"id":"U1","type":"comparator","pins":[[8,22],[8,20],[14,21],[11,19],[11,23]],"p":{"tpd":0.000001,"opendrain":1}},
+    {"id":"RP1","type":"res","pins":[[11,9],[11,13]],"p":{"r":10000}},
+    {"id":"CL1","type":"cap","pins":[[18,19],[18,23]],"p":{"c":1e-10}},
+    {"id":"U2","type":"comparator","pins":[[22,22],[22,20],[28,21],[25,19],[25,23]],"p":{"tpd":0.000001,"opendrain":1}},
+    {"id":"CL2","type":"cap","pins":[[32,19],[32,23]],"p":{"c":1e-10}},
+    {"id":"GND1","type":"gnd","pins":[[11,33]]},
+    {"id":"GND2","type":"gnd","pins":[[11,42]]},
+    {"id":"GND3","type":"gnd","pins":[[11,51]]},
+    {"id":"GND4","type":"gnd","pins":[[11,23]]},
+    {"id":"GND5","type":"gnd","pins":[[18,23]]},
+    {"id":"GND6","type":"gnd","pins":[[25,23]]},
+    {"id":"GND7","type":"gnd","pins":[[32,23]]}
+  ],
+  "wires": [
+    [11,28,11,29], [11,18,11,19], [11,8,11,9], [25,18,25,19], [28,21,29,21], [29,19,29,21],
+    [29,19,32,19], [14,21,15,21], [15,19,15,21], [15,19,16,19], [16,19,18,19], [16,13,16,19],
+    [11,13,16,13], [6,38,11,38], [6,20,6,26], [6,26,6,38], [6,20,8,20], [6,26,20,26],
+    [20,20,20,26], [20,20,22,20], [5,47,11,47], [5,22,5,47], [5,22,8,22], [11,47,21,47],
+    [21,22,21,47], [21,22,22,22]
+  ],
+  "labels": [
+    {"name":"VCC","at":[11,28]},
+    {"name":"VCC","at":[11,18]},
+    {"name":"VCC","at":[11,8]},
+    {"name":"VCC","at":[25,18]},
+    {"name":"WITH_PULL_UP","at":[14,21]},
+    {"name":"NO_PULL_UP","at":[28,21]},
+    {"name":"INPUT","at":[11,47]}
+  ],
+  "probes": [
+    {"label":"V with pull-up","kind":"v","at":[14,21]},
+    {"label":"V no pull-up","kind":"v","at":[28,21]},
+    {"label":"V input","kind":"v","at":[11,47]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[39,7],"text":"WHAT IT DOES: shows an open-drain comparator with and without a pull-up resistor, with a\n500 Hz sine at its input.\n\nHOW IT WORKS: An open-drain output can pull down and has no way to pull up. The input\nswings 0.5 V to 2.5 V around a threshold of 1.5 V. The first output has 10 k to 3.3 V\nand 100 pF. The second has the capacitor only.\n\nWATCH: With the pull-up the output swings between 0.003 V and 3.300 V. Without it the\noutput stays at 0.000 V and never goes high.\n\nTRY: Make the pull-up 100 k and the rising edge slows by ten times. Choose the pull-up\nfor the speed and the current sink you need.","explain":true}
+  ]
+}

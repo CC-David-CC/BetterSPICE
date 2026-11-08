@@ -1,0 +1,59 @@
+{
+  "bsc": 1,
+  "name": "I2C pull-up resistors: rise time against bus capacitance and the low level",
+  "category": "Interface",
+  "description": "The same 200 pF bus with three pull-up values on 3.3 V and an open-drain driver of 30 ohm on-resistance. The rise time from 30 to 70 percent is 0.85 R C. A 1 k pull-up gives 170 ns, fast enough for 400 kHz fast mode (300 ns), but the driver must sink 3.3 mA and the low level rises. 4.7 k gives about 800 ns, good for 100 kHz standard mode (1000 ns) and too slow for fast mode. 33 k saves current and gives 5.6 us that no I2C mode accepts. The window between a maximum and a minimum value is narrow.",
+  "sim": {"dt":5e-9,"speed":0.000003,"vRange":4,"simulate":{"stop":0.00003,"maxStep":1e-8}},
+  "parts": [
+    {"id":"V33","type":"vdc","pins":[[8,27],[8,31]],"p":{"v":3.3}},
+    {"id":"VP","type":"vpulse","pins":[[8,36],[8,40]],"p":{"v1":0,"v2":1,"delay":0.000003,"rise":1e-8,"fall":1e-8,"width":0.000012,"period":0.00003}},
+    {"id":"RP1","type":"res","pins":[[8,9],[8,13]],"p":{"r":1000}},
+    {"id":"CB1","type":"cap","pins":[[8,18],[8,22]],"p":{"c":2e-10}},
+    {"id":"SD1","type":"vswitch","pins":[[12,20],[16,20],[13,22],[15,22]],"p":{"von":0.5,"voff":0.2,"ron":0.01,"roff":1000000000}},
+    {"id":"RD1","type":"res","pins":[[20,18],[20,22]],"p":{"r":30}},
+    {"id":"RP2","type":"res","pins":[[20,9],[20,13]],"p":{"r":4700}},
+    {"id":"CB2","type":"cap","pins":[[24,18],[24,22]],"p":{"c":2e-10}},
+    {"id":"SD2","type":"vswitch","pins":[[28,20],[32,20],[29,22],[31,22]],"p":{"von":0.5,"voff":0.2,"ron":0.01,"roff":1000000000}},
+    {"id":"RD2","type":"res","pins":[[36,18],[36,22]],"p":{"r":30}},
+    {"id":"RP3","type":"res","pins":[[36,9],[36,13]],"p":{"r":33000}},
+    {"id":"CB3","type":"cap","pins":[[40,18],[40,22]],"p":{"c":2e-10}},
+    {"id":"SD3","type":"vswitch","pins":[[44,20],[48,20],[45,22],[47,22]],"p":{"von":0.5,"voff":0.2,"ron":0.01,"roff":1000000000}},
+    {"id":"RD3","type":"res","pins":[[52,18],[52,22]],"p":{"r":30}},
+    {"id":"GND1","type":"gnd","pins":[[8,31]]},
+    {"id":"GND2","type":"gnd","pins":[[8,40]]},
+    {"id":"GND3","type":"gnd","pins":[[8,22]]},
+    {"id":"GND4","type":"gnd","pins":[[15,22]]},
+    {"id":"GND5","type":"gnd","pins":[[20,22]]},
+    {"id":"GND6","type":"gnd","pins":[[24,22]]},
+    {"id":"GND7","type":"gnd","pins":[[31,22]]},
+    {"id":"GND8","type":"gnd","pins":[[36,22]]},
+    {"id":"GND9","type":"gnd","pins":[[40,22]]},
+    {"id":"GND10","type":"gnd","pins":[[47,22]]},
+    {"id":"GND11","type":"gnd","pins":[[52,22]]}
+  ],
+  "wires": [
+    [8,26,8,27], [8,8,8,9], [20,8,20,9], [36,8,36,9], [16,20,17,20], [17,18,17,20],
+    [17,18,20,18], [32,20,33,20], [33,18,33,20], [33,18,36,18], [48,20,49,20], [49,18,49,20],
+    [49,18,52,18], [8,13,8,18], [8,18,10,18], [10,18,10,20], [10,20,12,20], [20,13,24,13],
+    [24,13,24,18], [24,18,26,18], [26,18,26,20], [26,20,28,20], [36,13,40,13], [40,13,40,18],
+    [40,18,42,18], [42,18,42,20], [42,20,44,20], [8,36,13,36], [13,22,13,25], [13,25,13,36],
+    [13,25,29,25], [29,22,29,25], [29,25,45,25], [45,22,45,25]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,26]},
+    {"name":"VCC","at":[8,8]},
+    {"name":"VCC","at":[20,8]},
+    {"name":"VCC","at":[36,8]},
+    {"name":"BUS_1K","at":[8,13]},
+    {"name":"BUS_4K7","at":[20,13]},
+    {"name":"BUS_33K","at":[36,13]}
+  ],
+  "probes": [
+    {"label":"V bus 1k","kind":"v","at":[8,13]},
+    {"label":"V bus 4k7","kind":"v","at":[20,13]},
+    {"label":"V bus 33k","kind":"v","at":[36,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[59,7],"text":"WHAT IT DOES: drives the same 200 pF I2C line through 1 k, 4.7 k and 33 k pull-ups to\n3.3 V, with a driver of 30 ohm.\n\nHOW IT WORKS: The rise time from 30 percent to 70 percent is 0.85 R C. The standard mode\nlimit is 1000 ns and the fast mode limit is 300 ns. The pull-up must also be large\nenough for the driver to hold the low level and for the 3 mA sink current limit.\n\nWATCH: The rise times are 169 ns, 796 ns and 5592 ns. The low levels are 96 mV, 21 mV\nand 3 mV. The 1 k value meets fast mode, the 4.7 k value meets standard mode and 33 k\nmeets neither.\n\nTRY: Reduce the bus capacitance to 100 pF and each rise time halves. Add a third device\nand the capacitance rises, so the largest allowed pull-up falls.","explain":true}
+  ]
+}

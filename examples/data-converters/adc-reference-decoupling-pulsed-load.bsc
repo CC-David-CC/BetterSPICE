@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "ADC reference pin: the conversion pulses need a local capacitor",
+  "category": "Data converters",
+  "description": "A SAR converter draws 2 mA from its reference pin in 200 ns bursts at 200 kHz. A cheap 2.5 V reference with 2 ohm output resistance droops by 4 mV on every burst, several least significant bits of a 12 bit converter. A 100 nF capacitor takes the charge locally and cuts the ripple to 2.5 mV. 10 uF with 0.3 ohm of ESR gives 0.6 mV. The reference and its capacitor should sit next to the pin on the same ground return.",
+  "sim": {"dt":5e-9,"speed":0.000004,"vRange":3,"simulate":{"stop":0.00004,"maxStep":1e-8}},
+  "parts": [
+    {"id":"U1","type":"vref","pins":[[9,9],[9,13]],"p":{"v":2.5,"rout":2}},
+    {"id":"I1","type":"ifunc","pins":[[14,13],[14,9]],"p":{"wave":"square","freq":200000,"ipp":0.002,"levels":"from0","duty":0.04,"delay":0.000001}},
+    {"id":"U2","type":"vref","pins":[[19,9],[19,13]],"p":{"v":2.5,"rout":2}},
+    {"id":"C2","type":"cap","pins":[[19,18],[19,22]],"p":{"c":1e-7,"esr":0.05}},
+    {"id":"I2","type":"ifunc","pins":[[24,13],[24,9]],"p":{"wave":"square","freq":200000,"ipp":0.002,"levels":"from0","duty":0.04,"delay":0.000001}},
+    {"id":"U3","type":"vref","pins":[[29,9],[29,13]],"p":{"v":2.5,"rout":2}},
+    {"id":"C3","type":"cap","pins":[[29,18],[29,22]],"p":{"c":0.00001,"esr":0.3}},
+    {"id":"I3","type":"ifunc","pins":[[34,13],[34,9]],"p":{"wave":"square","freq":200000,"ipp":0.002,"levels":"from0","duty":0.04,"delay":0.000001}},
+    {"id":"GND1","type":"gnd","pins":[[9,13]]},
+    {"id":"GND2","type":"gnd","pins":[[14,13]]},
+    {"id":"GND3","type":"gnd","pins":[[19,13]]},
+    {"id":"GND4","type":"gnd","pins":[[19,22]]},
+    {"id":"GND5","type":"gnd","pins":[[24,13]]},
+    {"id":"GND6","type":"gnd","pins":[[29,13]]},
+    {"id":"GND7","type":"gnd","pins":[[29,22]]},
+    {"id":"GND8","type":"gnd","pins":[[34,13]]}
+  ],
+  "wires": [
+    [9,8,9,9], [9,8,14,8], [14,8,14,9], [19,8,19,9], [19,8,21,8], [21,8,24,8],
+    [24,8,24,9], [21,8,21,18], [19,18,21,18], [29,8,29,9], [29,8,31,8], [31,8,34,8],
+    [34,8,34,9], [31,8,31,18], [29,18,31,18]
+  ],
+  "labels": [
+    {"name":"BARE","at":[9,9]},
+    {"name":"CAP_100N","at":[19,9]},
+    {"name":"CAP_10U","at":[29,9]}
+  ],
+  "probes": [
+    {"label":"V bare","kind":"v","at":[9,9]},
+    {"label":"V cap 100n","kind":"v","at":[19,9]},
+    {"label":"V cap 10u","kind":"v","at":[29,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,27],"text":"WHAT IT DOES: loads a 2.5 V reference with the 2 mA pulses a SAR converter draws from\nits reference pin.\n\nHOW IT WORKS: The pulses are 200 ns wide at 200 kHz. The reference has 2 ohm of output\nresistance. The first circuit has nothing at the pin. The second has 100 nF with 50\nmilliohm ESR, the third 10 uF with 0.3 ohm of ESR.\n\nWATCH: The bare reference moves by 4.00 mV peak to peak. With 100 nF it moves by 2.53\nmV. With 10 uF it moves by 0.60 mV.\n\nTRY: Set the ESR of the 10 uF capacitor to 2 ohm and the ripple grows again, because the\nESR now acts as the source resistance of the pulse.","explain":true}
+  ]
+}

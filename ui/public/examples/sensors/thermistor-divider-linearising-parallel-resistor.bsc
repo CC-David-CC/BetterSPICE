@@ -1,0 +1,68 @@
+{
+  "bsc": 1,
+  "name": "NTC thermistor divider: a parallel resistor straightens the response",
+  "category": "Sensors",
+  "description": "A 10 k NTC (B = 3950) in a divider with 10 k from 3.3 V gives an S-shaped voltage against temperature. Putting 33.2 k in parallel with the NTC and lowering the series resistor to 9.76 k makes the response close to a straight line over 0 to 50 degrees. Each circuit is evaluated at 0, 25 and 50 degrees by three copies of the thermistor with different ambient temperatures. The deviation of the mid-point from the straight line between the end points is 3.6 percent of the span for the plain divider and 0.006 percent for the linearised one.",
+  "sim": {"dt":0.001,"speed":0.01,"vRange":4,"simulate":{"stop":0.01,"maxStep":0.002}},
+  "parts": [
+    {"id":"V33","type":"vdc","pins":[[8,18],[8,22]],"p":{"v":3.3}},
+    {"id":"RP0","type":"res","pins":[[8,9],[8,13]],"p":{"r":10000}},
+    {"id":"NP0","type":"ntc","pins":[[8,27],[8,31]],"p":{"r25":10000,"beta":3950,"t_amb":0}},
+    {"id":"RS0","type":"res","pins":[[20,9],[20,13]],"p":{"r":9760}},
+    {"id":"NL0","type":"ntc","pins":[[20,27],[20,31]],"p":{"r25":10000,"beta":3950,"t_amb":0}},
+    {"id":"RQ0","type":"res","pins":[[20,36],[20,40]],"p":{"r":33200}},
+    {"id":"RP1","type":"res","pins":[[12,9],[12,13]],"p":{"r":10000}},
+    {"id":"NP1","type":"ntc","pins":[[12,27],[12,31]],"p":{"r25":10000,"beta":3950,"t_amb":25}},
+    {"id":"RS1","type":"res","pins":[[24,9],[24,13]],"p":{"r":9760}},
+    {"id":"NL1","type":"ntc","pins":[[24,27],[24,31]],"p":{"r25":10000,"beta":3950,"t_amb":25}},
+    {"id":"RQ1","type":"res","pins":[[24,36],[24,40]],"p":{"r":33200}},
+    {"id":"RP2","type":"res","pins":[[16,9],[16,13]],"p":{"r":10000}},
+    {"id":"NP2","type":"ntc","pins":[[16,27],[16,31]],"p":{"r25":10000,"beta":3950,"t_amb":50}},
+    {"id":"RS2","type":"res","pins":[[28,9],[28,13]],"p":{"r":9760}},
+    {"id":"NL2","type":"ntc","pins":[[28,27],[28,31]],"p":{"r25":10000,"beta":3950,"t_amb":50}},
+    {"id":"RQ2","type":"res","pins":[[28,36],[28,40]],"p":{"r":33200}},
+    {"id":"GND1","type":"gnd","pins":[[8,22]]},
+    {"id":"GND2","type":"gnd","pins":[[8,31]]},
+    {"id":"GND3","type":"gnd","pins":[[20,31]]},
+    {"id":"GND4","type":"gnd","pins":[[20,40]]},
+    {"id":"GND5","type":"gnd","pins":[[12,31]]},
+    {"id":"GND6","type":"gnd","pins":[[24,31]]},
+    {"id":"GND7","type":"gnd","pins":[[24,40]]},
+    {"id":"GND8","type":"gnd","pins":[[16,31]]},
+    {"id":"GND9","type":"gnd","pins":[[28,31]]},
+    {"id":"GND10","type":"gnd","pins":[[28,40]]}
+  ],
+  "wires": [
+    [8,17,8,18], [8,8,8,9], [20,8,20,9], [12,8,12,9], [24,8,24,9], [16,8,16,9],
+    [28,8,28,9], [6,13,8,13], [6,13,6,27], [6,27,8,27], [12,13,13,13], [13,13,13,27],
+    [12,27,13,27], [16,13,16,27], [20,13,20,27], [20,27,22,27], [22,27,22,36], [20,36,22,36],
+    [24,13,24,27], [24,27,26,27], [26,27,26,36], [24,36,26,36], [28,13,28,27], [28,27,30,27],
+    [30,27,30,36], [28,36,30,36]
+  ],
+  "labels": [
+    {"name":"V33","at":[8,17]},
+    {"name":"V33","at":[8,8]},
+    {"name":"V33","at":[20,8]},
+    {"name":"V33","at":[12,8]},
+    {"name":"V33","at":[24,8]},
+    {"name":"V33","at":[16,8]},
+    {"name":"V33","at":[28,8]},
+    {"name":"PLAIN_0C","at":[8,13]},
+    {"name":"PLAIN_25C","at":[12,13]},
+    {"name":"PLAIN_50C","at":[16,13]},
+    {"name":"LINEAR_0C","at":[20,13]},
+    {"name":"LINEAR_25C","at":[24,13]},
+    {"name":"LINEAR_50C","at":[28,13]}
+  ],
+  "probes": [
+    {"label":"V plain 0c","kind":"v","at":[8,13]},
+    {"label":"V plain 25c","kind":"v","at":[12,13]},
+    {"label":"V plain 50c","kind":"v","at":[16,13]},
+    {"label":"V linear 0c","kind":"v","at":[20,13]},
+    {"label":"V linear 25c","kind":"v","at":[24,13]},
+    {"label":"V linear 50c","kind":"v","at":[28,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[39,7],"text":"WHAT IT DOES: converts the resistance of a 10 k NTC (B = 3950) to a voltage at 0, 25 and\n50 degrees with a plain divider and with a linearised one.\n\nHOW IT WORKS: The plain divider has 10 k in series. The linearised circuit has 33.2 k in\nparallel with the NTC and 9.76 k in series. The parallel resistor flattens the steep end\nof the curve. The values were found by searching for the best straight line over this\nrange.\n\nWATCH: The plain divider gives 2.540 V, 1.645 V and 0.869 V. Its mid-point is 3.57\npercent of the span below the straight line. The linearised one gives 2.082 V, 1.451 V\nand 0.820 V and the mid-point is within 0.006 percent of the line.\n\nTRY: Change the range to 0 to 100 degrees by setting the third thermistor to 100\ndegrees. The straight line no longer fits the mid-point, so the values have to be found\nagain.","explain":true}
+  ]
+}

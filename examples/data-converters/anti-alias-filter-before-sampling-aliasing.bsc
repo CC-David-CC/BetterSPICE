@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "Anti-alias filter: a 9.5 kHz interferer sampled at 10 kHz lands on 500 Hz",
+  "category": "Data converters",
+  "description": "Interference at 9.5 kHz is sampled by a 10 kHz sample and hold. Sampling folds it down to 500 Hz, in the middle of the wanted band, where nothing can remove it afterwards. Without a filter the held signal carries the full 1 V at 500 Hz. Two RC sections with a 1.6 kHz corner, with a buffer so that the sampling switch does not load them, bring the alias down by more than 30 dB and still pass 500 Hz almost unchanged.",
+  "sim": {"dt":0.000002,"speed":0.002,"vRange":1.5,"simulate":{"stop":0.02,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[10,18],[10,22]],"p":{"amp":1,"freq":9500}},
+    {"id":"VS","type":"vpulse","pins":[[10,27],[10,31]],"p":{"v1":0,"v2":5,"delay":0.00001,"rise":1e-7,"fall":1e-7,"width":0.000005,"period":0.0001}},
+    {"id":"S1","type":"vswitch","pins":[[8,11],[12,11],[9,13],[11,13]],"p":{"von":2.5,"voff":1.5,"ron":100,"roff":1000000000000}},
+    {"id":"CH1","type":"cap","pins":[[18,9],[18,13]],"p":{"c":1e-9}},
+    {"id":"RA","type":"res","pins":[[8,36],[12,36]],"p":{"r":10000}},
+    {"id":"CA","type":"cap","pins":[[10,43],[10,47]],"p":{"c":1e-8}},
+    {"id":"RB","type":"res","pins":[[16,36],[20,36]],"p":{"r":10000}},
+    {"id":"CB","type":"cap","pins":[[18,43],[18,47]],"p":{"c":1e-8}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[24,37],[24,35],[30,36]],"p":{"gain":100000,"gbw":1000000,"slew":10000000,"rail":0,"rout":50}},
+    {"id":"S2","type":"vswitch","pins":[[34,36],[38,36],[35,38],[37,38]],"p":{"von":2.5,"voff":1.5,"ron":100,"roff":1000000000000}},
+    {"id":"CH2","type":"cap","pins":[[36,43],[36,47]],"p":{"c":1e-9}},
+    {"id":"GND1","type":"gnd","pins":[[10,22]]},
+    {"id":"GND2","type":"gnd","pins":[[10,31]]},
+    {"id":"GND3","type":"gnd","pins":[[11,13]]},
+    {"id":"GND4","type":"gnd","pins":[[18,13]]},
+    {"id":"GND5","type":"gnd","pins":[[10,47]]},
+    {"id":"GND6","type":"gnd","pins":[[18,47]]},
+    {"id":"GND7","type":"gnd","pins":[[37,38]]},
+    {"id":"GND8","type":"gnd","pins":[[36,47]]}
+  ],
+  "wires": [
+    [12,11,13,11], [13,9,13,11], [13,9,18,9], [38,36,39,36], [39,36,39,43], [36,43,39,43],
+    [23,35,24,35], [23,33,23,35], [23,33,31,33], [31,33,31,36], [30,36,31,36], [31,36,34,36],
+    [12,36,16,36], [12,36,12,43], [10,43,12,43], [20,36,20,37], [20,37,24,37], [20,37,20,43],
+    [18,43,20,43], [7,18,8,18], [8,18,10,18], [7,11,7,18], [7,11,8,11], [8,18,8,36],
+    [10,27,12,27], [12,16,12,27], [9,16,12,16], [9,13,9,16], [12,27,22,27], [22,27,22,39],
+    [22,39,35,39], [35,38,35,39]
+  ],
+  "labels": [
+    {"name":"HELD_NO_FILTER","at":[12,11]},
+    {"name":"HELD_FILTERED","at":[38,36]},
+    {"name":"FILTER_OUT","at":[24,35]}
+  ],
+  "probes": [
+    {"label":"V held no filter","kind":"v","at":[12,11]},
+    {"label":"V held filtered","kind":"v","at":[38,36]},
+    {"label":"V filter out","kind":"v","at":[24,35]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[49,8],"text":"WHAT IT DOES: samples a 9.5 kHz interferer at 10 kHz with and without an anti-alias\nfilter in front of the sample and hold.\n\nHOW IT WORKS: Sampling folds 9.5 kHz down to 500 Hz. The upper path is the unfiltered\nsignal. The lower path has two RC sections of 10 k and 10 nF and a buffer, so the\nsampling switch does not load them.\n\nWATCH: Without the filter the held signal contains 0.994 V at 500 Hz. With the filter\nthe alias is 0.025 V, 32 dB lower. The filter output itself carries 0.0254 V at 9.5 kHz.\n\nTRY: Add a third RC section and the alias drops further. Make the sample rate 20 kHz and\nthe interferer no longer aliases into the band you care about.","explain":true}
+  ]
+}

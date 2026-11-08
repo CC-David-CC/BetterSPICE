@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "Potentiometer position: a ratiometric reading ignores the supply, a fixed reference does not",
+  "category": "Sensors",
+  "description": "A potentiometer at mid-position is supplied from a battery rail that sags from 5.0 V to 4.0 V as the battery runs down. The wiper voltage follows the supply. An ADC with a fixed 3.3 V reference reports the wiper voltage divided by 3.3 V, so the position reading drifts from 194 to 155 of 256 counts while the knob has not moved. An ADC that uses the same supply as its reference reports the ratio of wiper to supply, 128 of 256 counts, however the supply moves. The codes are computed from the traces.",
+  "sim": {"dt":0.0001,"speed":0.002,"vRange":6,"simulate":{"stop":0.02,"maxStep":0.0002}},
+  "parts": [
+    {"id":"VB","type":"vpwl","pins":[[8,9],[8,13]],"p":{"points":[[0,5],[0.005,5],[0.015,4],[1,4]]}},
+    {"id":"VR","type":"vdc","pins":[[8,18],[8,22]],"p":{"v":3.3}},
+    {"id":"P1","type":"pot","pins":[[12,11],[16,11],[14,9]],"p":{"r":10000,"pos":0.5}},
+    {"id":"RADC","type":"res","pins":[[20,11],[24,11]],"p":{"r":100}},
+    {"id":"CADC","type":"cap","pins":[[22,16],[22,20]],"p":{"c":1e-8}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,22]]},
+    {"id":"GND3","type":"gnd","pins":[[16,11]]},
+    {"id":"GND4","type":"gnd","pins":[[22,20]]}
+  ],
+  "wires": [
+    [8,8,8,9], [11,11,12,11], [8,17,8,18], [14,8,14,9], [19,11,20,11], [24,11,24,16],
+    [22,16,24,16]
+  ],
+  "labels": [
+    {"name":"VS","at":[8,8]},
+    {"name":"VS","at":[11,11]},
+    {"name":"REF","at":[8,17]},
+    {"name":"POT","at":[14,8]},
+    {"name":"POT","at":[19,11]}
+  ],
+  "probes": [
+    {"label":"V wiper","kind":"v","at":[14,9]},
+    {"label":"V supply","kind":"v","at":[8,9]},
+    {"label":"V fixed reference","kind":"v","at":[8,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[31,7],"text":"WHAT IT DOES: reads a 10 k potentiometer at mid-position from a supply that sags from\n5.0 V to 4.0 V between 5 ms and 15 ms.\n\nHOW IT WORKS: The wiper voltage is the supply times the position. An ADC with a fixed\n3.3 V reference reads wiper over 3.3 V. An ADC that uses the supply as its reference\nreads wiper over supply. The codes are calculated from the traces for 8 bits.\n\nWATCH: At 3 ms the wiper is 2.500 V and the fixed-reference code is 194. At 19 ms the\nwiper is 2.000 V and the code is 155, though the knob has not moved. The ratiometric\ncode is 128.0 at both times.\n\nTRY: Move the wiper to 25 percent and read both codes again. Use a ratiometric reading\nfor any sensor that is excited by the same supply as the converter reference.","explain":true}
+  ]
+}

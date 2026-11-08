@@ -19,7 +19,7 @@
   {
    "at": [
     21.2,
-    10.0
+    10
    ],
    "wrap": 24,
    "text": "L1 resists changes of current. It lets the average of the humps through and keeps the diode current smooth."
@@ -61,7 +61,7 @@
   {
    "at": [
     20.2,
-    21.0
+    21
    ],
    "wrap": 22,
    "text": "RL is the load. It draws current from the capacitor between the diodes' charging pulses, which is what makes the output sag into ripple."
@@ -171,7 +171,7 @@
   {
    "at": [
     15.5,
-    14.0
+    14
    ],
    "wrap": 22,
    "text": "RL (1 meg) is the load. It takes very little current, so the output stays close to four times the peak; a heavier load would pull it down."
@@ -717,7 +717,7 @@
   {
    "at": [
     7.6,
-    15.0
+    15
    ],
    "wrap": 14,
    "text": "100 uF stores the least charge, so the load drains it furthest between peaks: the largest ripple."
@@ -725,7 +725,7 @@
   {
    "at": [
     19.7,
-    25.0
+    25
    ],
    "wrap": 26,
    "text": "470 uF stores more charge, so the ripple is smaller than with 100 uF and larger than with 2200 uF."
@@ -852,8 +852,8 @@
   },
   {
    "at": [
-    6.0,
-    18.0
+    6,
+    18
    ],
    "wrap": 24,
    "text": "The Zener diode: forward knee at 0.7 V, reverse breakdown at about 5.1 V."
@@ -941,6 +941,16 @@
    ],
    "wrap": 14,
    "text": "RL is the load. The Zener takes whatever current RL does not, so the output stays at 5.25 V as the load changes."
+  }
+ ],
+ "bulk-capacitor-ripple-current-esr-heating": [
+  {
+   "at": [
+    47,
+    6
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: rectifies 18 V peak, 50 Hz into a 2200 uF capacitor and a 15 ohm load with two different capacitor ESR values.\n\nHOW IT WORKS: The capacitor charges in short pulses at the voltage peaks and supplies the load in between. The RMS current is much larger than the average. The power in the ESR is the RMS current squared times the ESR, and it is the heat the datasheet ripple rating limits.\n\nWATCH: The RMS capacitor current is 1.96 A with 0.3 ohm of ESR and 2.28 A with 0.03 ohm, for a mean output of about 0.87 A. The ESR dissipates 1.15 W and 0.16 W.\n\nTRY: Reduce the capacitor to 470 uF and the pulses get narrower and the RMS current higher. A capacitor must be chosen for ripple current, not only for capacitance."
   }
  ]
 }
