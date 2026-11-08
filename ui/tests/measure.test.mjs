@@ -118,6 +118,35 @@ test('phase margin and gain margin of a loop', () => {
   near(val({ name: 'pm', kind: 'phase_margin', signal: 'V(T)' }, three), val({ name: 'pm', kind: 'phase_margin', signal: 'V(T)' }, inv), 1e-6);
 });
 
+test('phase margin of a loop with an integrator (the phase starts at -90, not at an inverting 180)', () => {
+  const [fc, p2] = [1e3, 2e4];
+  const f = Array.from({ length: 1201 }, (_, k) => Math.pow(10, k / 200));
+  const g = x => (fc / x) / Math.sqrt(1 + (x / p2) ** 2);
+  const deg = Math.PI / 180;
+  const loop = { kind: 'ac', f, series: [{ name: 'V(T)', magDb: f.map(x => 20 * Math.log10(g(x))), phaseDeg: f.map(x => -90 - Math.atan(x / p2) / deg) }] };
+  let lo = 1e2, hi = 1e6;
+  for (let i = 0; i < 200; i++) { const mid = Math.sqrt(lo * hi); if (g(mid) > 1) lo = mid; else hi = mid; }
+  near(val({ name: 'pm', kind: 'phase_margin', signal: 'V(T)' }, loop), 90 - Math.atan(lo / p2) / deg, 0.3);
+  // the same loop measured inverted: the phase starts at +90 (minus a little) and the margin is the same
+  const inv = { kind: 'ac', f, series: [{ name: 'V(T)', magDb: loop.series[0].magDb, phaseDeg: loop.series[0].phaseDeg.map(p => { const q = p + 180; return q > 180 ? q - 360 : q; }) }] };
+  near(val({ name: 'pm', kind: 'phase_margin', signal: 'V(T)' }, inv), 90 - Math.atan(lo / p2) / deg, 0.3);
+});
+
+test('a value at a position the result does not cover is not measured (the ends are not held)', () => {
+  const a = acPole(1000, 0); // 1 Hz to 1 MHz
+  for (const kind of ['gain', 'phase']) {
+    for (const at of [1e7, 0.1]) {
+      const r = evalMeasure({ name: 'x', kind, signal: 'V(OUT)', at }, a);
+      assert.equal(r.value, null, `${kind} at ${at}`); assert.match(r.note, /outside/);
+    }
+    assert.notEqual(evalMeasure({ name: 'x', kind, signal: 'V(OUT)', at: 1e6 }, a).value, null);
+  }
+  const d = rcStep(1e-3), end = d.x[d.x.length - 1];
+  assert.equal(evalMeasure({ name: 'x', kind: 'at', signal: 'V(OUT)', at: end * 2 }, d).value, null);
+  assert.equal(evalMeasure({ name: 'x', kind: 'at', signal: 'V(OUT)', at: -1 }, d).value, null);
+  assert.notEqual(evalMeasure({ name: 'x', kind: 'at', signal: 'V(OUT)', at: end }, d).value, null);
+});
+
 test('unwrapPhase removes jumps', () => {
   assert.deepEqual(unwrapPhase([-170, -179, 179, 170, 160]), [-170, -179, -181, -190, -200]);
 });

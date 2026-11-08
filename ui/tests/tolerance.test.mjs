@@ -133,3 +133,11 @@ test('keep as reference: traces of the same kind come back resampled, dashed, na
   const rb = R.refBode(R.referenceOf(ac, 'AC'), ac);
   assert.equal(rb[0].name, 'ref · V out'); assert.equal(rb[0].ref, true);
 });
+
+test('keep as reference: runs of equal length that start and end together but step differently are resampled', () => {
+  // the reference is y = x on the grid 0 1 3 4, the new run steps at 0 2 3 4: the reference must read 0 2 3 4 there
+  const ref = R.referenceOf({ kind: 'tran', elapsedMs: 1, waves: { t: [0, 1, 3, 4], series: [{ name: 'V out', unit: 'V', values: [0, 1, 3, 4] }] } }, 'T');
+  const run = { kind: 'tran', elapsedMs: 1, waves: { t: [0, 2, 3, 4], series: [{ name: 'V out', unit: 'V', values: [0, 0, 0, 0] }] } };
+  assert.deepEqual(Array.from(R.refTraces(ref, run)[0].values), [0, 2, 3, 4]);
+});
+

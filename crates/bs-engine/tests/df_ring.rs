@@ -96,6 +96,8 @@ fn switch_node_ring_flagged_only_when_the_step_cannot_resolve_it() {
     let coarse = tran(&ckt, 20e-6, 1e-8).unwrap();
     let d = coarse.diags.iter().find(|d| d.code == "W_TRAP_RINGING").unwrap_or_else(|| panic!("an unresolved ring is expected to alternate: {:?}", coarse.diags));
     assert!(d.message.contains("two time steps") && d.fix.contains("Gear or Backward Euler") && d.fix.contains("tenth of its period"), "{d:?}");
+    // Gear is second-order Gear now, not backward Euler
+    assert!(!d.fix.contains("both as backward Euler"), "{d:?}");
 }
 
 /// The advice in the message works: the example flagged by CE (joule-thief) is clean with Setup's Gear or Backward Euler (Gear is second-order

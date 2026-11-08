@@ -23,8 +23,16 @@ export function referenceOf(r: AnalysisResult | null, label: string): Reference 
   return null;
 }
 
+/** The same x grid, sample for sample (two runs of equal length that start and end together can still step differently). */
+const sameGrid = (x: ArrayLike<number>, to: ArrayLike<number>): boolean => {
+  if (x === to) return true;
+  if (x.length !== to.length) return false;
+  for (let i = 0; i < x.length; i++) if (x[i] !== to[i]) return false;
+  return true;
+};
+
 const onGrid = (x: ArrayLike<number>, v: ArrayLike<number>, to: ArrayLike<number>): Float64Array | number[] => {
-  if (x === to || (x.length === to.length && x[0] === to[0] && x[x.length - 1] === to[to.length - 1])) return v as Float64Array;
+  if (sameGrid(x, to)) return v as Float64Array;
   return Float64Array.from(resampleF32(x, v, to));
 };
 

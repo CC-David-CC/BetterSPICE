@@ -337,7 +337,7 @@ mod imp {
                 let mut o = sim_options(&c, params)?;
                 if let Some(m) = text(params, &["method"]) {
                     o.method = e::analysis::Method::from_setup(m).ok_or_else(|| {
-                        vec![DiagJson::error("E_PARAM", format!("The integration method `{m}` is not one of trap, gear, be."), "Use method trap, gear or be (the built-in engine runs gear as backward Euler).")]
+                        vec![DiagJson::error("E_PARAM", format!("The integration method `{m}` is not one of trap, gear, be."), "Use method trap, gear (second-order Gear) or be (backward Euler).")]
                     })?;
                 }
                 let r = e::analysis::tran_with(&c, stop, max_step, &o).map_err(conv)?;
@@ -458,6 +458,7 @@ mod tests {
         let e = super::simulate(RC, "tran", &json!({"stop": "1m", "maxStep": "10u", "method": "rk4"})).expect_err("unknown method");
         assert_eq!(e[0].code, "E_PARAM");
         assert!(e[0].message.contains("rk4"), "{:?}", e[0]);
+        assert!(!e[0].fix.contains("as backward Euler"), "gear is second-order Gear now: {:?}", e[0]);
     }
 
     /// `reltol` reaches the engine in every analysis (tools/robustness runs the suite at 1e-6), and a value outside (0, 1) is refused.
