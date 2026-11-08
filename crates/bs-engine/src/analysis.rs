@@ -171,7 +171,7 @@ impl SimOptions {
         o
     }
 
-    fn apply(&self, e: &mut Engine) {
+    pub(crate) fn apply(&self, e: &mut Engine) {
         e.opts = Opts {
             reltol: self.reltol,
             vntol: self.vntol,

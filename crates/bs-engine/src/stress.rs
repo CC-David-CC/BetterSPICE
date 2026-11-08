@@ -14,9 +14,11 @@ use crate::diag::{codes, eng, Diag};
 use crate::types::{OpResult, Waves};
 use serde_json::Value;
 
-/// Forward current (A) through a diode or LED sitting straight across an ideal source that counts as the diode being
-/// destroyed or the source collapsing: far above anything a diode is rated for in steady state.
+/// Forward current (A) through a diode, and through an LED, sitting straight across an ideal source that counts as the part
+/// being destroyed or the source collapsing: far above anything such a part is rated for in steady state (a 5 V source
+/// across an LED reads 1.5 A here, across a diode millions of amperes).
 pub const ACROSS_SOURCE_A: f64 = 5.0;
+pub const ACROSS_SOURCE_LED_A: f64 = 1.0;
 
 /// Reverse voltage a polarised capacitor takes (V), as `rating.ts` REVERSE_MARGIN.
 const REVERSE_MARGIN: f64 = 0.5;
@@ -203,7 +205,7 @@ fn run(s: &Sampler) -> Vec<Diag> {
             out.push(d);
         }
         // a diode or LED straight across an ideal source
-        if across && p.nets.len() == 2 && pi_[1] > ACROSS_SOURCE_A {
+        if across && p.nets.len() == 2 && pi_[1] > if p.kind == "led" { ACROSS_SOURCE_LED_A } else { ACROSS_SOURCE_A } {
             let (a, b) = (p.nets[0], p.nets[1]);
             let src = c.parts.iter().find(|q| matches!(q.kind.as_str(), "vdc" | "battery") && q.nets.len() >= 2 && a != b && ((q.nets[0] == a && q.nets[1] == b) || (q.nets[0] == b && q.nets[1] == a)));
             if let Some(q) = src {

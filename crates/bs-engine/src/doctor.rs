@@ -7,7 +7,7 @@
 //! Rungs, in order (a rung does not carry over to the next one except where it says so):
 //! 1. a patient DC solve and more Newton iterations (gmin stepping, source stepping and pseudo-transient continuation
 //!    with finer increments: the operating-point solver always runs those three, this lets them run longer),
-//! 2. gmin 1e-9 S from every node to ground, then 1e-7 S,
+//! 2. gmin 1e-9 S, then 1e-7 S (the conductance that holds a net with no DC path to ground, and the floor of gmin stepping),
 //! 3. Gear (the engine's backward Euler: first order, strongly damped),
 //! 4. a maximum step ten times smaller,
 //! 5. Gear with the smaller step, then that with gmin 1e-9 S and the patient solve.
@@ -52,7 +52,7 @@ pub fn rungs(o: &SimOptions, ms: f64, tran: bool) -> Vec<Rung> {
     v.push(Rung { words: "a slower, finer DC solve and more Newton iterations".into(), opts: more(o), max_step: ms, apply: Value::Null });
     for g in [1e-9, 1e-7] {
         if o.gmin < g {
-            v.push(Rung { words: format!("a minimum conductance (gmin) of {} from every node to ground", eng(g, "S")), opts: with_gmin(&more(o), g), max_step: ms, apply: json!({ "gmin": g }) });
+            v.push(Rung { words: format!("a gmin of {} (the conductance that holds a net with no DC path to ground)", eng(g, "S")), opts: with_gmin(&more(o), g), max_step: ms, apply: json!({ "gmin": g }) });
         }
     }
     if tran {
@@ -69,11 +69,12 @@ pub fn rungs(o: &SimOptions, ms: f64, tran: bool) -> Vec<Rung> {
         if !euler_already {
             v.push(Rung { words: format!("Gear integration and a maximum step of {}", eng(small, "s")), opts: gear(more(o)), max_step: small, apply: json!({ "method": "gear", "maxStep": small }) });
         }
+        let g = o.gmin.max(1e-9);
         v.push(Rung {
-            words: format!("Gear integration, a maximum step of {} and gmin of {}", eng(small, "s"), eng(1e-9, "S")),
-            opts: gear(with_gmin(&more(o), 1e-9)),
+            words: format!("{}a maximum step of {} and gmin of {}", if euler_already { "" } else { "Gear integration, " }, eng(small, "s"), eng(g, "S")),
+            opts: gear(with_gmin(&more(o), g)),
             max_step: small,
-            apply: json!({ "method": "gear", "maxStep": small, "gmin": 1e-9_f64.max(o.gmin) }),
+            apply: if euler_already { json!({ "maxStep": small, "gmin": g }) } else { json!({ "method": "gear", "maxStep": small, "gmin": g }) },
         });
     }
     v
@@ -98,7 +99,12 @@ pub fn suspects(c: &Circuit) -> Vec<(String, String)> {
 }
 
 /// The note on a run the ladder rescued.
-pub fn success(c: &Circuit, first: &[Diag], r: &Rung, ms: f64) -> Diag {
+pub fn success(c: &Circuit, first: &[Diag], r: &Rung, _ms: f64) -> Diag {
+    note(c, first, &r.words, &r.apply)
+}
+
+/// The same note from the words and the setup change alone (the live view builds its own rungs).
+pub fn note(c: &Circuit, first: &[Diag], words: &str, apply: &Value) -> Diag {
     let f = first.iter().find(|d| d.is_error()).cloned().unwrap_or_else(|| first[0].clone());
     let why = f.message.trim_end_matches('.').to_string();
     let mut parts: Vec<String> = f.parts.clone();
@@ -110,21 +116,20 @@ pub fn success(c: &Circuit, first: &[Diag], r: &Rung, ms: f64) -> Diag {
         }
         format!(" Likely cause: {s}")
     });
-    let settings = match &r.apply {
+    let settings = match apply {
         Value::Null => "These settings are automatic and are not saved in the circuit.".to_string(),
-        _ => format!("To run this way from the start, press Fix convergence (it writes {} into the simulate setup).", describe_apply(&r.apply)),
+        _ => format!("To run this way from the start, press Fix convergence (it writes {} into the simulate setup).", describe_apply(apply)),
     };
-    let _ = ms;
     let mut d = Diag::warning(
         codes::W_CONVERGENCE_AIDS,
-        format!("The first run stopped ({why}). Simulate ran it again with {} and that converged. The result shown is from that second run.{}", r.words, cause.unwrap_or_default()),
+        format!("The first run stopped ({why}). Simulate ran it again with {words} and that converged. The result shown is from that second run.{}", cause.unwrap_or_default()),
         settings,
     )
     .with_parts(parts)
     .with_at(f.at.clone());
     d.time = f.time;
-    if !r.apply.is_null() {
-        d = d.with_apply(r.apply.clone());
+    if !apply.is_null() {
+        d = d.with_apply(apply.clone());
     }
     d
 }
