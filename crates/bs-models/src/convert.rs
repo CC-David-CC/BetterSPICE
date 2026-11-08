@@ -74,6 +74,8 @@ pub const NGSPICE_REQUIRED_RULES: &[&str] = &[
     // text stops ("Expression err: !v(fault,com)" on its `powerup=` parameter) and, as above, the failed run leaves the process unable to run
     // the converted text (the access violation seen when a UC3843 circuit was simulated).
     "LTspice OTA->B-source (approximate)",
+    // `G n+ n- ctrl+ ctrl- table={(x y, ...)}` (UC3525A): ngspice stops on "bad syntax" (the same unrecoverable failure)
+    "LTspice I tbl=(V,I)->B-source",
 ];
 
 /// A leakage source in parallel with a diode (Panjit zeners, TVS diodes and rectifiers: `d1 A K zener` and `g1 K A value = {...exp(vc3*v(K,A))...}`)
