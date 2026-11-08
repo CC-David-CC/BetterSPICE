@@ -1,0 +1,63 @@
+{
+  "bsc": 1,
+  "name": "Single-supply AC amplifier: an unfiltered bias divider passes supply ripple with the amplifier gain",
+  "category": "Op-amp circuits",
+  "description": "A gain-of-11 AC-coupled amplifier on a 9 V supply, fed from a 100 k source, is biased to half supply by a pair of 100 k resistors. The inverting input has a grounded capacitor, so for AC the gain from the bias point to the output is 11. When the divider drives the input directly, 100 mV of ripple at 1 kHz on the supply appears at the input at half size and leaves the amplifier amplified 11 times. The better circuit puts a 10 uF capacitor across the lower resistor and a 100 k resistor between the divider and the input, so the signal does not see the capacitor and the ripple is shunted before the input.",
+  "sim": {"dt":0.00001,"speed":0.01,"vRange":6,"simulate":{"stop":0.1,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VS","type":"vsin","pins":[[8,15],[8,19]],"p":{"amp":0.1,"freq":1000,"offset":0}},
+    {"id":"VD","type":"vdc","pins":[[8,25],[8,29]],"p":{"v":9}},
+    {"id":"VG","type":"vsin","pins":[[8,34],[8,38]],"p":{"amp":0.01,"freq":100}},
+    {"id":"RA1","type":"res","pins":[[12,15],[12,19]],"p":{"r":100000}},
+    {"id":"RB1","type":"res","pins":[[12,24],[12,28]],"p":{"r":100000}},
+    {"id":"RSG1","type":"res","pins":[[12,9],[16,9]],"p":{"r":100000}},
+    {"id":"CI1","type":"cap","pins":[[16,14],[20,14]],"p":{"c":0.000001}},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[24,18],[24,16],[30,17],[27,15],[27,19]],"p":{"gain":100000,"gbw":1000000,"slew":10000000,"rail":0,"rout":50}},
+    {"id":"RF1","type":"res","pins":[[25,9],[29,9]],"p":{"r":10000}},
+    {"id":"RG1","type":"res","pins":[[27,25],[27,29]],"p":{"r":1000}},
+    {"id":"CG1","type":"cap","pins":[[27,34],[27,38]],"p":{"c":0.0001}},
+    {"id":"RA2","type":"res","pins":[[12,41],[12,45]],"p":{"r":100000}},
+    {"id":"RB2","type":"res","pins":[[12,53],[12,57]],"p":{"r":100000}},
+    {"id":"CB2","type":"cap","pins":[[16,53],[16,57]],"p":{"c":0.00001}},
+    {"id":"RI2","type":"res","pins":[[16,48],[20,48]],"p":{"r":100000}},
+    {"id":"RSG2","type":"res","pins":[[12,36],[16,36]],"p":{"r":100000}},
+    {"id":"CI2","type":"cap","pins":[[16,43],[20,43]],"p":{"c":0.000001}},
+    {"id":"U2","type":"opamp","variant":"5pin","pins":[[24,52],[24,50],[30,51],[27,49],[27,53]],"p":{"gain":100000,"gbw":1000000,"slew":10000000,"rail":0,"rout":50}},
+    {"id":"RF2","type":"res","pins":[[25,43],[29,43]],"p":{"r":10000}},
+    {"id":"RG2","type":"res","pins":[[27,59],[27,63]],"p":{"r":1000}},
+    {"id":"CG2","type":"cap","pins":[[27,68],[27,72]],"p":{"c":0.0001}},
+    {"id":"GND1","type":"gnd","pins":[[8,29]]},
+    {"id":"GND2","type":"gnd","pins":[[8,38]]},
+    {"id":"GND3","type":"gnd","pins":[[12,28]]},
+    {"id":"GND4","type":"gnd","pins":[[27,19]]},
+    {"id":"GND5","type":"gnd","pins":[[27,38]]},
+    {"id":"GND6","type":"gnd","pins":[[12,57]]},
+    {"id":"GND7","type":"gnd","pins":[[16,57]]},
+    {"id":"GND8","type":"gnd","pins":[[27,53]]},
+    {"id":"GND9","type":"gnd","pins":[[27,72]]}
+  ],
+  "wires": [
+    [8,14,8,15], [12,14,12,15], [27,14,27,15], [12,40,12,41], [27,48,27,49], [16,9,16,14],
+    [27,29,27,34], [27,63,27,68], [8,19,8,25], [16,36,17,36], [17,36,17,41], [16,41,17,41],
+    [16,41,16,43], [30,17,32,17], [32,9,32,17], [29,9,32,9], [30,51,32,51], [32,43,32,51],
+    [29,43,32,43], [12,45,16,45], [16,45,16,48], [16,48,16,53], [12,53,16,53], [20,43,20,48],
+    [20,48,20,52], [20,52,24,52], [23,16,24,16], [23,9,23,16], [23,9,25,9], [22,16,23,16],
+    [22,16,22,25], [22,25,27,25], [23,50,24,50], [23,43,23,50], [23,43,25,43], [25,41,25,43],
+    [25,41,33,41], [33,41,33,59], [27,59,33,59], [12,19,12,24], [12,19,20,19], [20,14,20,18],
+    [20,18,20,19], [20,18,24,18], [8,34,12,34], [12,34,12,36], [6,34,8,34], [6,9,6,34],
+    [6,9,12,9]
+  ],
+  "labels": [
+    {"name":"VS1","at":[8,14]},
+    {"name":"VS1","at":[12,14]},
+    {"name":"VS1","at":[27,14]},
+    {"name":"VS1","at":[12,40]},
+    {"name":"VS1","at":[27,48]},
+    {"name":"OUT_UNFILTERED","at":[30,17]},
+    {"name":"OUT_FILTERED","at":[30,51]}
+  ],
+  "probes": [
+    {"label":"V out unfiltered","kind":"v","at":[30,17]},
+    {"label":"V out filtered","kind":"v","at":[30,51]}
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "bsc": 1,
+  "name": "Button debounce: an RC alone still glitches, RC plus Schmitt gives one clean edge",
+  "category": "Digital and mixed",
+  "description": "A push button pulls a line to ground through contacts that bounce for about 3 ms (seven edges). The raw line gives all of them. An RC filter with a 0.82 ms time constant smooths the bounces but its slowly moving voltage still crosses the threshold of a plain gate five times. With a Schmitt input after the same RC the output makes one clean transition, 3.4 ms after the first contact.",
+  "sim": {"dt":0.00001,"speed":0.003,"vRange":6,"simulate":{"stop":0.03,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[8,16],[8,20]],"p":{"v":5}},
+    {"id":"VT","type":"vdc","pins":[[8,31],[8,35]],"p":{"v":2.5}},
+    {"id":"VB","type":"vpwl","pins":[[8,41],[8,45]],"p":{"points":[[0,0],[0.01,0],[0.010001,1],[0.0104,1],[0.010401,0],[0.0109,0],[0.010901,1],[0.0112,1],[0.011201,0],[0.0121,0],[0.012101,1],[0.0124,1],[0.012401,0],[0.013,0],[0.013001,1],[1,1]]}},
+    {"id":"RU","type":"res","pins":[[14,9],[14,13]],"p":{"r":10000}},
+    {"id":"SB","type":"vswitch","pins":[[12,26],[16,26],[13,28],[15,28]],"p":{"von":0.5,"voff":0.2,"ron":10,"roff":1000000000}},
+    {"id":"G0","type":"not","pins":[[19,11],[25,11]],"p":{"vdd":5,"tpd":1e-8}},
+    {"id":"RF","type":"res","pins":[[20,26],[24,26]],"p":{"r":10000}},
+    {"id":"CF","type":"cap","pins":[[22,31],[22,35]],"p":{"c":8.2e-8}},
+    {"id":"G1","type":"not","pins":[[19,18],[25,18]],"p":{"vdd":5,"tpd":1e-8}},
+    {"id":"U2","type":"comparator","pins":[[19,44],[19,42],[25,43],[22,41],[22,45]],"p":{"hyst":1,"tpd":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,20]]},
+    {"id":"GND2","type":"gnd","pins":[[8,35]]},
+    {"id":"GND3","type":"gnd","pins":[[8,45]]},
+    {"id":"GND4","type":"gnd","pins":[[16,26]]},
+    {"id":"GND5","type":"gnd","pins":[[15,28]]},
+    {"id":"GND6","type":"gnd","pins":[[22,35]]},
+    {"id":"GND7","type":"gnd","pins":[[22,45]]}
+  ],
+  "wires": [
+    [8,15,8,16], [14,8,14,9], [22,40,22,41], [25,11,26,11], [25,18,26,18], [25,43,26,43],
+    [8,41,13,41], [13,28,13,41], [14,13,17,13], [17,13,19,13], [19,11,19,13], [17,13,17,24],
+    [17,24,17,26], [17,26,20,26], [11,24,17,24], [11,24,11,26], [11,26,12,26], [6,31,8,31],
+    [6,31,6,48], [6,48,10,48], [10,44,10,48], [10,44,19,44], [24,26,24,31], [22,31,24,31],
+    [24,24,24,26], [19,24,24,24], [19,18,19,24], [18,31,22,31], [18,31,18,42], [18,42,19,42]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,15]},
+    {"name":"VCC","at":[14,8]},
+    {"name":"VCC","at":[22,40]},
+    {"name":"OUT0","at":[26,11]},
+    {"name":"OUT1","at":[26,18]},
+    {"name":"OUT2","at":[26,43]},
+    {"name":"RAW","at":[14,13]},
+    {"name":"FILTERED","at":[24,26]}
+  ],
+  "probes": [
+    {"label":"V raw","kind":"v","at":[14,13]},
+    {"label":"V filtered","kind":"v","at":[24,26]},
+    {"label":"V raw inverted","kind":"v","at":[25,11]},
+    {"label":"V rc plain gate","kind":"v","at":[25,18]},
+    {"label":"V rc schmitt","kind":"v","at":[25,43]}
+  ]
+}

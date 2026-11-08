@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "555 astable: the textbook circuit cannot go below 50 percent duty, a diode across RB can",
+  "category": "Timing",
+  "description": "In the standard astable the capacitor charges through RA and RB and discharges through RB only, so the output is high for 0.693 (RA + RB) C and low for 0.693 RB C: the duty cycle is always above 50 percent. With RA = 2.2 k, RB = 10 k and 10 nF it is 51 percent in this model, not the 18 percent the numbers RA and RB suggest. A diode across RB makes the capacitor charge through RA alone: the high time is 0.693 RA C, the low time 0.693 RB C and the duty cycle drops to 22 percent.",
+  "sim": {"dt":1e-7,"speed":0.00015,"vRange":6,"simulate":{"stop":0.0015,"maxStep":2e-7}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[8,18],[8,22]],"p":{"v":5}},
+    {"id":"RA1","type":"res","pins":[[12,9],[12,13]],"p":{"r":2200}},
+    {"id":"RB1","type":"res","pins":[[12,18],[12,22]],"p":{"r":10000}},
+    {"id":"CT1","type":"cap","pins":[[12,31],[12,35]],"p":{"c":1e-8}},
+    {"id":"U1","type":"timer555","pins":[[23,26],[20,18],[28,20],[23,14],[25,26],[20,20],[20,22],[25,14]]},
+    {"id":"CC1","type":"cap","pins":[[24,31],[24,35]],"p":{"c":1e-8}},
+    {"id":"RA2","type":"res","pins":[[12,40],[12,44]],"p":{"r":2200}},
+    {"id":"RB2","type":"res","pins":[[12,49],[12,53]],"p":{"r":10000}},
+    {"id":"DS2","type":"diode","pins":[[16,49],[16,53]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"CT2","type":"cap","pins":[[12,62],[12,66]],"p":{"c":1e-8}},
+    {"id":"U2","type":"timer555","pins":[[23,57],[20,49],[28,51],[23,45],[25,57],[20,51],[20,53],[25,45]]},
+    {"id":"CC2","type":"cap","pins":[[24,62],[24,66]],"p":{"c":1e-8}},
+    {"id":"GND1","type":"gnd","pins":[[8,22]]},
+    {"id":"GND2","type":"gnd","pins":[[12,35]]},
+    {"id":"GND3","type":"gnd","pins":[[23,26]]},
+    {"id":"GND4","type":"gnd","pins":[[24,35]]},
+    {"id":"GND5","type":"gnd","pins":[[12,66]]},
+    {"id":"GND6","type":"gnd","pins":[[23,57]]},
+    {"id":"GND7","type":"gnd","pins":[[24,66]]}
+  ],
+  "wires": [
+    [8,17,8,18], [12,8,12,9], [23,13,23,14], [25,12,25,14], [12,39,12,40], [23,44,23,45],
+    [25,43,25,45], [28,20,29,20], [28,51,29,51], [25,26,25,31], [24,31,25,31], [25,57,25,62],
+    [24,62,25,62], [12,13,12,18], [12,18,14,18], [14,18,14,22], [14,22,20,22], [12,44,12,49],
+    [12,49,16,49], [16,49,18,49], [18,49,18,53], [18,53,20,53], [12,22,12,23], [12,23,12,31],
+    [12,23,15,23], [15,20,15,23], [15,20,19,20], [19,20,20,20], [19,18,19,20], [19,18,20,18],
+    [12,53,16,53], [10,53,12,53], [10,38,10,53], [10,38,19,38], [19,38,19,49], [19,49,19,51],
+    [19,51,20,51], [19,49,20,49], [12,53,12,62]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,17]},
+    {"name":"VCC","at":[12,8]},
+    {"name":"VCC","at":[23,13]},
+    {"name":"VCC","at":[25,12]},
+    {"name":"VCC","at":[12,39]},
+    {"name":"VCC","at":[23,44]},
+    {"name":"VCC","at":[25,43]},
+    {"name":"OUT1","at":[29,20]},
+    {"name":"OUT2","at":[29,51]}
+  ],
+  "probes": [
+    {"label":"V standard","kind":"v","at":[28,20]},
+    {"label":"V with diode","kind":"v","at":[28,51]}
+  ]
+}

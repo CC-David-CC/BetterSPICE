@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Decoupling placement: the same 100 nF capacitor works at the pin and fails at the end of a trace",
+  "category": "Power management",
+  "description": "A logic IC draws 100 mA current pulses with 2 ns edges from a supply that reaches it through 10 nH of trace. With nothing at the pin the supply at the IC bounces by 1.1 V peak to peak. With a 100 nF capacitor at the pin the capacitor supplies the pulse and the bounce is 0.2 V. With the same capacitor 15 nH of trace away from the pin, the pulse flows through that trace and the bounce is larger than with no capacitor at all, 1.6 V.",
+  "sim": {"dt":2e-10,"speed":1.2e-8,"vRange":6,"simulate":{"stop":1.2e-7,"maxStep":4e-10}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[10,14],[10,18]],"p":{"v":5}},
+    {"id":"LT1","type":"ind","pins":[[8,9],[12,9]],"p":{"l":1e-8}},
+    {"id":"LP1","type":"ind","pins":[[16,9],[20,9]],"p":{"l":1e-9}},
+    {"id":"I1","type":"ifunc","pins":[[18,18],[18,14]],"p":{"wave":"square","freq":50000000,"ipp":0.1,"levels":"from0","duty":0.3,"delay":2e-8,"rise":2e-9,"fall":2e-9}},
+    {"id":"LT2","type":"ind","pins":[[8,23],[12,23]],"p":{"l":1e-8}},
+    {"id":"LC2","type":"ind","pins":[[10,28],[10,32]],"p":{"l":1e-9}},
+    {"id":"CD2","type":"cap","pins":[[10,37],[10,41]],"p":{"c":1e-7,"esr":0.02}},
+    {"id":"LP2","type":"ind","pins":[[16,23],[20,23]],"p":{"l":1e-9}},
+    {"id":"I2","type":"ifunc","pins":[[18,32],[18,28]],"p":{"wave":"square","freq":50000000,"ipp":0.1,"levels":"from0","duty":0.3,"delay":2e-8,"rise":2e-9,"fall":2e-9}},
+    {"id":"LT3","type":"ind","pins":[[8,46],[12,46]],"p":{"l":1e-8}},
+    {"id":"LC3","type":"ind","pins":[[10,51],[10,55]],"p":{"l":1e-9}},
+    {"id":"CD3","type":"cap","pins":[[10,60],[10,64]],"p":{"c":1e-7,"esr":0.02}},
+    {"id":"LP3","type":"ind","pins":[[16,46],[20,46]],"p":{"l":1.5e-8}},
+    {"id":"I3","type":"ifunc","pins":[[18,55],[18,51]],"p":{"wave":"square","freq":50000000,"ipp":0.1,"levels":"from0","duty":0.3,"delay":2e-8,"rise":2e-9,"fall":2e-9}},
+    {"id":"GND1","type":"gnd","pins":[[10,18]]},
+    {"id":"GND2","type":"gnd","pins":[[18,18]]},
+    {"id":"GND3","type":"gnd","pins":[[10,41]]},
+    {"id":"GND4","type":"gnd","pins":[[18,32]]},
+    {"id":"GND5","type":"gnd","pins":[[10,64]]},
+    {"id":"GND6","type":"gnd","pins":[[18,55]]}
+  ],
+  "wires": [
+    [12,9,16,9], [10,32,10,37], [10,55,10,60], [20,9,20,14], [18,14,20,14], [20,23,20,28],
+    [18,28,20,28], [20,46,20,51], [18,51,20,51], [12,23,16,23], [12,23,12,28], [10,28,12,28],
+    [12,46,16,46], [12,46,12,51], [10,51,12,51], [8,14,10,14], [8,9,8,14], [8,14,8,23],
+    [8,23,8,46]
+  ],
+  "labels": [
+    {"name":"IC_NO_CAP","at":[20,9]},
+    {"name":"IC_CAP_AT_PIN","at":[20,23]},
+    {"name":"IC_CAP_FAR","at":[20,46]}
+  ],
+  "probes": [
+    {"label":"V ic no cap","kind":"v","at":[20,9]},
+    {"label":"V ic cap at pin","kind":"v","at":[20,23]},
+    {"label":"V ic cap far","kind":"v","at":[20,46]}
+  ]
+}

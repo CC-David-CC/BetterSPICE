@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Li-ion over-discharge: a cut-off switch stops at 3.0 V, the unprotected cell runs on",
+  "category": "Batteries and charging",
+  "description": "Two identical small Li-ion cells (starting at 30 percent charge) power the same 10 ohm load. One has a comparator that opens a switch when the cell falls to 3.2 V, with 100 mV of hysteresis so that the recovery of the cell voltage after the load goes does not switch it back on. The other has no protection and runs to the end of its discharge curve, 2.96 V. The protected cell stops at 3.18 V and keeps its remaining charge.",
+  "sim": {"dt":0.01,"speed":3,"vRange":4.5,"simulate":{"stop":30,"maxStep":0.02}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":5}},
+    {"id":"VT","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":3.2}},
+    {"id":"B1","type":"battery","variant":"liion","pins":[[12,9],[12,13]],"p":{"capacity_ah":0.002,"soc":0.3,"r":0.1}},
+    {"id":"RL1","type":"res","pins":[[19,9],[19,13]],"p":{"r":10}},
+    {"id":"B2","type":"battery","variant":"liion","pins":[[12,19],[12,23]],"p":{"capacity_ah":0.002,"soc":0.3,"r":0.1}},
+    {"id":"U2","type":"comparator","pins":[[16,22],[16,20],[22,21],[19,19],[19,23]],"p":{"hyst":0.1,"tpd":0.000001}},
+    {"id":"S2","type":"vswitch","pins":[[26,21],[30,21],[27,23],[29,23]],"p":{"von":2.5,"voff":1,"ron":0.05,"roff":1000000000}},
+    {"id":"RL2","type":"res","pins":[[34,19],[34,23]],"p":{"r":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,23]]},
+    {"id":"GND3","type":"gnd","pins":[[12,13]]},
+    {"id":"GND4","type":"gnd","pins":[[19,13]]},
+    {"id":"GND5","type":"gnd","pins":[[12,23]]},
+    {"id":"GND6","type":"gnd","pins":[[19,23]]},
+    {"id":"GND7","type":"gnd","pins":[[29,23]]},
+    {"id":"GND8","type":"gnd","pins":[[34,23]]}
+  ],
+  "wires": [
+    [8,8,8,9], [19,18,19,19], [30,21,31,21], [31,19,31,21], [31,19,34,19], [12,9,19,9],
+    [22,21,23,21], [23,21,23,24], [23,24,27,24], [27,23,27,24], [8,17,8,19], [8,17,14,17],
+    [14,17,14,20], [14,20,16,20], [10,19,12,19], [10,19,10,26], [10,26,14,26], [14,22,14,26],
+    [14,22,16,22], [6,26,10,26], [6,16,6,26], [6,16,24,16], [24,16,24,21], [24,21,26,21]
+  ],
+  "labels": [
+    {"name":"V5","at":[8,8]},
+    {"name":"V5","at":[19,18]},
+    {"name":"UNPROTECTED","at":[12,9]},
+    {"name":"PROTECTED","at":[12,19]},
+    {"name":"LOAD_PROTECTED","at":[30,21]}
+  ],
+  "probes": [
+    {"label":"V unprotected","kind":"v","at":[12,9]},
+    {"label":"V protected","kind":"v","at":[12,19]},
+    {"label":"V load protected","kind":"v","at":[30,21]},
+    {"label":"I unprotected","kind":"i","part":"RL1"},
+    {"label":"I protected","kind":"i","part":"RL2"}
+  ]
+}

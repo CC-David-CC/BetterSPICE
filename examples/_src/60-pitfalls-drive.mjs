@@ -4,7 +4,7 @@ import { sch, SIM, NML, NM, PM, D4148, D4007, D5819, zen } from './_an.mjs';
 // Every circuit shows the right way and, next to it, the usual mistake with its measured effect.
 export default function (def) {
   def({ slug: 'low-side-mosfet-floating-gate-at-boot', category: 'Power and drives', name: 'Low-side MOSFET switch: gate resistor and pull-down against a floating gate at boot',
-    description: 'A microcontroller pin is not a driver while it boots: it is high impedance or a weak 50 k pull-up. Two identical logic-level MOSFETs switch a 24 ohm lamp load from 12 V. The right one has a gate resistor and a 10 k pull-down, so the weak pull-up only reaches 0.55 V and the lamp stays off during boot. The wrong one has no pull-down, so the pull-up lifts its gate to 3.3 V and the lamp is on until the firmware takes over.',
+    description: 'A microcontroller pin is not a driver while it boots: it is high impedance or a weak 50 k pull-up. Two identical logic-level MOSFETs switch a 24 ohm lamp load from 12 V. The right one has a gate resistor and a 10 k pull-down, so the weak pull-up only reaches 0.55 V and the lamp stays off during boot. The wrong one has no pull-down, so the pull-up lifts its gate to 3.3 V and the lamp takes 0.5 A until the firmware takes over.',
     sim: SIM(2e-6, 0.016, 14, 0.0016) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VCC'] });
     S.DC('V12', 'V12', 12, 0, 0); S.DC('V33', 'VCC', 3.3, 0, 1.6);
@@ -53,7 +53,7 @@ export default function (def) {
   });
 
   def({ slug: 'switch-node-ring-rc-snubber-sized-from-ring', category: 'Power and drives', name: 'Switch node ringing: an RC snubber sized from the measured ring',
-    description: 'A 12 V step arrives through 1 uH of wiring into a node with 200 pF. The node rings at about 11 MHz and overshoots to nearly twice the supply. The ring gives the snubber: the characteristic impedance sqrt(L / C) is about 71 ohm and the snubber capacitor should be three to four times the node capacitance. The right snubber (68 ohm, 680 pF) damps it in one cycle. A snubber resistor that is far too small or too large leaves the ring almost alone.',
+    description: 'A 12 V step arrives through 1 uH of wiring into a node with 200 pF. The node rings at 11.2 MHz and overshoots to 23.9 V. The ring gives the snubber: the characteristic impedance sqrt(L / C) is 71 ohm and the snubber capacitor should be about five times the node capacitance. The right snubber (68 ohm, 1 nF) cuts the peak to 16 V and the ring is gone in 0.8 us. A snubber resistor that is far too small or too large leaves most of the ring.',
     sim: SIM(2e-9, 3e-6, 26, 3e-7) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vpulse', 'VS', 0, { v1: 0, v2: 12, delay: 2e-7, rise: 2e-9, fall: 2e-9, width: 1e-3, period: 2e-3 }, 0, 0);
@@ -104,33 +104,36 @@ export default function (def) {
   });
 }
 
+/** Failure text when got is not within want +- tol. Every measured number is logged for the report. */
+const near = (R, what, got, want, tol) => { R.logs.push(`${what} = ${got.toPrecision(4)} (want ${want} +- ${tol})`); return Math.abs(got - want) <= tol ? [] : [`${what}: ${got.toPrecision(4)}, expected ${want} +- ${tol}`]; };
+
 export const checks = {
-  'low-side-mosfet-floating-gate-at-boot': R => {
-    R.logs.push(`boot gates ${R.v('GATE_OK', 3e-3).toFixed(3)} ${R.v('GATE_FLOATING', 3e-3).toFixed(3)} I ${R.v('I(RL1)', 3e-3)} ${R.v('I(RL2)', 3e-3)}`);
-    R.logs.push(`run gates ${R.v('GATE_OK', 10e-3).toFixed(3)} ${R.v('GATE_FLOATING', 10e-3).toFixed(3)} I ${R.v('I(RL1)', 10e-3)} ${R.v('I(RL2)', 10e-3)}`);
-    R.logs.push(`late gates ${R.v('GATE_OK', 15e-3).toFixed(3)} ${R.v('GATE_FLOATING', 15e-3).toFixed(3)} I ${R.v('I(RL1)', 15e-3)} ${R.v('I(RL2)', 15e-3)} gpio ${R.v('PIN_OK', 3e-3)} ${R.v('PIN_FLOATING', 3e-3)}`);
-    return [];
-  },
+  'low-side-mosfet-floating-gate-at-boot': R => [
+    ...near(R, 'boot gate with pull-down', R.v('GATE_OK', 3e-3), 0.55, 0.05), ...near(R, 'boot gate floating', R.v('GATE_FLOATING', 3e-3), 3.3, 0.05),
+    ...near(R, 'boot lamp current ok', R.v('I(RL1)', 3e-3), 0, 1e-6), ...near(R, 'boot lamp current floating', R.v('I(RL2)', 3e-3), 0.499, 0.02),
+    ...near(R, 'run lamp current ok', R.v('I(RL1)', 10e-3), 0.499, 0.02), ...near(R, 'run lamp current floating', R.v('I(RL2)', 10e-3), 0.499, 0.02),
+    ...near(R, 'late gate ok', R.v('GATE_OK', 15e-3), 0, 0.05)],
   'relay-release-time-diode-versus-diode-zener': R => {
-    for (const k of [1, 2, 3]) R.logs.push(`relay ${k}: contact edges ms ${R.edges('CONTACT' + k, 'fall', 2.5).map(x => (x * 1e3).toFixed(2))} rise ${R.edges('CONTACT' + k, 'rise', 2.5).map(x => (x * 1e3).toFixed(2))} peak drain ${R.win('DRAIN' + k, 0.017, 0.018).max.toFixed(2)}`);
-    return [];
+    const tg = 17.0002e-3, rel = [1, 2, 3].map(k => R.edges('CONTACT' + k, 'fall', 2.5).find(t => t > tg) - tg);
+    return [...near(R, 'release time diode (ms)', rel[0] * 1e3, 3.57, 0.25), ...near(R, 'release time diode + 1k (ms)', rel[1] * 1e3, 1.18, 0.2), ...near(R, 'release time diode + zener (ms)', rel[2] * 1e3, 0.68, 0.15),
+      ...near(R, 'peak drain diode', R.win('DRAIN1', 0.017, 0.018).max, 12.8, 0.5), ...near(R, 'peak drain 1k', R.win('DRAIN2', 0.017, 0.018).max, 42.6, 1.5), ...near(R, 'peak drain zener', R.win('DRAIN3', 0.017, 0.018).max, 37, 1.5)];
   },
   'inductive-load-without-clamp-avalanche-energy': R => {
-    R.win('DRAIN1', 0.0195, 0.021); R.win('DRAIN2', 0.0195, 0.021); R.win('I(DAV1)', 0.0195, 0.03); R.win('I(L1)', 0.015, 0.0199);
-    const v = R.get('DRAIN1'), i = R.get('I(DAV1)'), T = R.time; let e = 0, tav = 0; for (let k = 1; k < T.length; k++) if (T[k] > 0.019) { const p = -v[k] * i[k]; if (p > 1) { e += p * (T[k] - T[k - 1]); tav += T[k] - T[k - 1]; } }
-    R.logs.push(`avalanche energy ${e} J over ${tav} s; half L I2 = ${0.5 * 0.2 * 0.58 ** 2}`);
-    return [];
+    const v = R.get('DRAIN1'), i = R.get('I(DAV1)'), T = R.time; let e = 0; for (let k = 1; k < T.length; k++) if (T[k] > 0.019) { const p = -v[k] * i[k]; if (p > 1) e += p * (T[k] - T[k - 1]); }
+    return [...near(R, 'unclamped drain peak', R.win('DRAIN1', 0.0195, 0.021).max, 60.5, 1.5), ...near(R, 'clamped drain peak', R.win('DRAIN2', 0.0195, 0.021).max, 25, 0.6),
+      ...near(R, 'coil current before turn-off', R.win('I(L1)', 0.015, 0.0199).max, 0.58, 0.03), ...near(R, 'avalanche energy (mJ)', e * 1e3, 40, 4)];
   },
   'switch-node-ring-rc-snubber-sized-from-ring': R => {
-    for (const n of ['BARE', 'R5', 'R68', 'R1K']) { R.win(n, 2e-7, 2e-6); R.logs.push(`${n} freq ${R.freq(n, 3e-7, 3e-6, 12)} v at 1.5us ${R.v(n, 1.5e-6)} settle`); const w = R.win(n, 8e-7, 1.5e-6); R.logs.push(`${n} ripple 0.8..1.5us ${w.max - w.min}`); }
-    return [];
+    const pk = n => R.win(n, 2e-7, 2e-6).max, rp = n => { const w = R.win(n, 8e-7, 1.5e-6); return w.max - w.min; };
+    return [...near(R, 'ring frequency (MHz)', R.freq('BARE', 3e-7, 3e-6, 12) / 1e6, 11.2, 0.4), ...near(R, 'bare peak', pk('BARE'), 23.9, 0.6), ...near(R, 'peak with 5 ohm', pk('R5'), 22, 0.6),
+      ...near(R, 'peak with 68 ohm', pk('R68'), 16, 0.5), ...near(R, 'peak with 1k', pk('R1K'), 22.7, 0.6), ...near(R, 'ring left with 68 ohm', rp('R68'), 0, 0.01),
+      ...near(R, 'ring left bare', rp('BARE'), 23.2, 1.5), ...near(R, 'ring left with 5 ohm', rp('R5'), 6.9, 0.8), ...near(R, 'ring left with 1k', rp('R1K'), 4.7, 0.6)];
   },
-  'bootstrap-capacitor-droop-on-long-on-time': R => {
-    for (const t of [1e-4, 1e-3, 3e-3, 4.9e-3]) R.logs.push(`t ${t}: gate1 ${R.v('GATE1', t).toFixed(2)} sw1 ${R.v('SW1', t).toFixed(2)} gate2 ${R.v('GATE2', t).toFixed(2)} sw2 ${R.v('SW2', t).toFixed(2)}`);
-    return [];
-  },
-  'half-bridge-dead-time-shoot-through': R => {
-    R.win('I(RB1)', 2e-6, 2.4e-5); R.win('I(RB2)', 2e-6, 2.4e-5); R.win('SW1', 2e-6, 2.4e-5); R.win('SW2', 2e-6, 2.4e-5);
-    return [];
-  },
+  'bootstrap-capacitor-droop-on-long-on-time': R => [
+    ...near(R, 'Vgs 1 uF at 4.9 ms', R.v('GATE1', 4.9e-3) - R.v('SW1', 4.9e-3), 11.25, 0.3), ...near(R, 'Vgs 47 nF at 4.9 ms', R.v('GATE2', 4.9e-3) - R.v('SW2', 4.9e-3), 3.57, 0.5),
+    ...near(R, 'load voltage 1 uF', R.v('SW1', 4.9e-3), 23.97, 0.1), ...near(R, 'load voltage 47 nF', R.v('SW2', 4.9e-3), 17.0, 0.8), ...near(R, 'Vgs 47 nF at 0.1 ms', R.v('GATE2', 1e-4) - R.v('SW2', 1e-4), 11.2, 0.5)],
+  'half-bridge-dead-time-shoot-through': R => [
+    ...near(R, 'bus current peak, no dead time', R.win('I(RB1)', 2e-6, 2.4e-5).max, 88, 8), ...near(R, 'bus current peak, 200 ns dead time', R.win('I(RB2)', 2e-6, 2.4e-5).max, 0.52, 0.1),
+    ...near(R, 'bus current mean, no dead time', R.win('I(RB1)', 2e-6, 2.4e-5).mean, 0.41, 0.06), ...near(R, 'bus current mean, dead time', R.win('I(RB2)', 2e-6, 2.4e-5).mean, 0.094, 0.02),
+    ...near(R, 'body diode dip', R.win('SW2', 2e-6, 2.4e-5).min, -0.71, 0.1), ...near(R, 'node low without dead time', R.win('SW1', 2e-6, 2.4e-5).min, 0, 0.1)],
 };

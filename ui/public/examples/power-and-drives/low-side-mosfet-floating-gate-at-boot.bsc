@@ -1,0 +1,61 @@
+{
+  "bsc": 1,
+  "name": "Low-side MOSFET switch: gate resistor and pull-down against a floating gate at boot",
+  "category": "Power and drives",
+  "description": "A microcontroller pin is not a driver while it boots: it is high impedance or a weak 50 k pull-up. Two identical logic-level MOSFETs switch a 24 ohm lamp load from 12 V. The right one has a gate resistor and a 10 k pull-down, so the weak pull-up only reaches 0.55 V and the lamp stays off during boot. The wrong one has no pull-down, so the pull-up lifts its gate to 3.3 V and the lamp takes 0.5 A until the firmware takes over.",
+  "sim": {"dt":0.000002,"speed":0.0016,"vRange":14,"simulate":{"stop":0.016,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
+    {"id":"V33","type":"vdc","pins":[[8,18],[8,22]],"p":{"v":3.3}},
+    {"id":"VD","type":"vpwl","pins":[[8,27],[8,31]],"p":{"points":[[0,0],[0.008,0],[0.0080001,3.3],[0.012,3.3],[0.0120001,0],[1,0]]}},
+    {"id":"VE","type":"vpwl","pins":[[8,36],[8,40]],"p":{"points":[[0,0],[0.004,0],[0.0040001,3.3],[1,3.3]]}},
+    {"id":"SW1","type":"vswitch","pins":[[12,29],[16,29],[13,31],[15,31]],"p":{"von":2,"voff":1,"ron":50,"roff":1000000000}},
+    {"id":"RUP1","type":"res","pins":[[22,18],[22,22]],"p":{"r":50000}},
+    {"id":"RS1","type":"res","pins":[[20,29],[24,29]],"p":{"r":1}},
+    {"id":"RG1","type":"res","pins":[[26,20],[30,20]],"p":{"r":100}},
+    {"id":"M1","type":"nmos","pins":[[37,18],[34,20],[37,22]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"RL1","type":"res","pins":[[36,9],[36,13]],"p":{"r":24}},
+    {"id":"SW2","type":"vswitch","pins":[[12,45],[16,45],[13,47],[15,47]],"p":{"von":2,"voff":1,"ron":50,"roff":1000000000}},
+    {"id":"RUP2","type":"res","pins":[[22,36],[22,40]],"p":{"r":50000}},
+    {"id":"RS2","type":"res","pins":[[20,45],[24,45]],"p":{"r":1}},
+    {"id":"RG2","type":"res","pins":[[26,38],[30,38]],"p":{"r":100}},
+    {"id":"M2","type":"nmos","pins":[[37,36],[34,38],[37,40]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"RL2","type":"res","pins":[[36,27],[36,31]],"p":{"r":24}},
+    {"id":"RP1","type":"res","pins":[[28,25],[28,29]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,22]]},
+    {"id":"GND3","type":"gnd","pins":[[8,31]]},
+    {"id":"GND4","type":"gnd","pins":[[8,40]]},
+    {"id":"GND5","type":"gnd","pins":[[15,31]]},
+    {"id":"GND6","type":"gnd","pins":[[37,22]]},
+    {"id":"GND7","type":"gnd","pins":[[15,47]]},
+    {"id":"GND8","type":"gnd","pins":[[37,40]]},
+    {"id":"GND9","type":"gnd","pins":[[28,29]]}
+  ],
+  "wires": [
+    [8,17,8,18], [22,17,22,18], [22,35,22,36], [16,29,20,29], [16,45,20,45], [30,38,34,38],
+    [37,13,37,18], [36,13,37,13], [37,31,37,36], [36,31,37,31], [30,20,34,20], [30,20,30,25],
+    [28,25,30,25], [22,40,24,40], [24,40,26,40], [26,38,26,40], [24,40,24,45], [22,22,24,22],
+    [24,22,26,22], [26,20,26,22], [24,22,24,29], [8,36,10,36], [10,36,13,36], [13,31,13,36],
+    [10,36,10,48], [10,48,13,48], [13,47,13,48], [8,27,10,27], [10,27,10,29], [10,29,11,29],
+    [11,29,12,29], [11,29,11,45], [11,45,12,45], [8,9,36,9], [36,9,38,9], [38,9,38,27],
+    [36,27,38,27]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,17]},
+    {"name":"VCC","at":[22,17]},
+    {"name":"VCC","at":[22,35]},
+    {"name":"PIN_OK","at":[22,22]},
+    {"name":"PIN_FLOATING","at":[22,40]},
+    {"name":"GATE_OK","at":[30,20]},
+    {"name":"GATE_FLOATING","at":[30,38]}
+  ],
+  "probes": [
+    {"label":"V pin ok","kind":"v","at":[22,22]},
+    {"label":"V pin floating","kind":"v","at":[22,40]},
+    {"label":"V gate ok","kind":"v","at":[30,20]},
+    {"label":"V gate floating","kind":"v","at":[30,38]},
+    {"label":"I lamp ok","kind":"i","part":"RL1"},
+    {"label":"I lamp floating","kind":"i","part":"RL2"}
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "bsc": 1,
+  "name": "Reverse-polarity protection: diode loss, P-MOSFET, and the P-MOSFET fitted backwards",
+  "category": "Protection",
+  "description": "A 12 V battery feeds a 4 ohm load (3 A) and is connected the wrong way round at 20 ms. A series Schottky diode blocks it but costs its forward drop times 3 A all the time. A P-MOSFET with its gate at ground and its drain on the battery blocks it with almost no loss: its body diode is reverse biased. The same P-MOSFET fitted the other way round (source on the battery) works in the forward direction but its body diode conducts the wrong way and puts the reverse battery across the load.",
+  "sim": {"dt":0.00005,"speed":0.004,"vRange":20,"simulate":{"stop":0.04,"maxStep":0.0001}},
+  "parts": [
+    {"id":"VB","type":"vpwl","pins":[[10,23],[10,27]],"p":{"points":[[0,0],[0.001,12],[0.02,12],[0.0201,-12],[1,-12]]}},
+    {"id":"D1","type":"diode","pins":[[8,9],[12,9]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":40,"cj0":1e-10}},
+    {"id":"RL1","type":"res","pins":[[10,14],[10,18]],"p":{"r":4}},
+    {"id":"M2","type":"pmos","variant":"power","pins":[[11,32],[8,34],[11,36]],"p":{"vto":-2,"kp":2,"lambda":0.01,"bodyDiode":1,"cgs":1e-9,"cgd":1e-10}},
+    {"id":"RL2","type":"res","pins":[[10,41],[10,45]],"p":{"r":4}},
+    {"id":"M3","type":"pmos","variant":"power","pins":[[11,50],[8,52],[11,54]],"p":{"vto":-2,"kp":2,"lambda":0.01,"bodyDiode":1,"cgs":1e-9,"cgd":1e-10}},
+    {"id":"RL3","type":"res","pins":[[10,59],[10,63]],"p":{"r":4}},
+    {"id":"GND1","type":"gnd","pins":[[10,27]]},
+    {"id":"GND2","type":"gnd","pins":[[10,18]]},
+    {"id":"GND3","type":"gnd","pins":[[8,34]]},
+    {"id":"GND4","type":"gnd","pins":[[10,45]]},
+    {"id":"GND5","type":"gnd","pins":[[8,52]]},
+    {"id":"GND6","type":"gnd","pins":[[10,63]]}
+  ],
+  "wires": [
+    [11,36,11,41], [10,41,11,41], [12,9,12,14], [10,14,12,14], [11,49,11,50], [11,49,13,49],
+    [13,49,13,59], [10,59,13,59], [10,23,12,23], [12,23,12,27], [11,27,12,27], [11,27,11,31],
+    [11,31,11,32], [8,23,10,23], [8,9,8,23], [7,31,11,31], [7,31,7,55], [7,55,11,55],
+    [11,54,11,55]
+  ],
+  "labels": [
+    {"name":"BAT","at":[10,23]},
+    {"name":"DIODE","at":[12,9]},
+    {"name":"PMOS","at":[11,36]},
+    {"name":"BACKWARDS","at":[11,50]}
+  ],
+  "probes": [
+    {"label":"V bat","kind":"v","at":[10,23]},
+    {"label":"V diode","kind":"v","at":[12,9]},
+    {"label":"V pmos","kind":"v","at":[11,36]},
+    {"label":"V backwards","kind":"v","at":[11,50]},
+    {"label":"I diode","kind":"i","part":"D1"},
+    {"label":"I pmos","kind":"i","part":"RL2"},
+    {"label":"I backwards","kind":"i","part":"RL3"}
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "Switch node ringing: an RC snubber sized from the measured ring",
+  "category": "Power and drives",
+  "description": "A 12 V step arrives through 1 uH of wiring into a node with 200 pF. The node rings at 11.2 MHz and overshoots to 23.9 V. The ring gives the snubber: the characteristic impedance sqrt(L / C) is 71 ohm and the snubber capacitor should be about five times the node capacitance. The right snubber (68 ohm, 1 nF) cuts the peak to 16 V and the ring is gone in 0.8 us. A snubber resistor that is far too small or too large leaves most of the ring.",
+  "sim": {"dt":2e-9,"speed":3e-7,"vRange":26,"simulate":{"stop":0.000003,"maxStep":4e-9}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[8,14],[8,18]],"p":{"v1":0,"v2":12,"delay":2e-7,"rise":2e-9,"fall":2e-9,"width":0.001,"period":0.002}},
+    {"id":"LP1","type":"ind","pins":[[10,9],[14,9]],"p":{"l":0.000001,"dcr":0.1}},
+    {"id":"CN1","type":"cap","pins":[[12,14],[12,18]],"p":{"c":2e-10}},
+    {"id":"LP2","type":"ind","pins":[[10,23],[14,23]],"p":{"l":0.000001,"dcr":0.1}},
+    {"id":"CN2","type":"cap","pins":[[12,33],[12,37]],"p":{"c":2e-10}},
+    {"id":"RS2","type":"res","pins":[[10,28],[14,28]],"p":{"r":5}},
+    {"id":"CS2","type":"cap","pins":[[16,33],[16,37]],"p":{"c":1e-9}},
+    {"id":"LP3","type":"ind","pins":[[10,42],[14,42]],"p":{"l":0.000001,"dcr":0.1}},
+    {"id":"CN3","type":"cap","pins":[[12,52],[12,56]],"p":{"c":2e-10}},
+    {"id":"RS3","type":"res","pins":[[10,47],[14,47]],"p":{"r":68}},
+    {"id":"CS3","type":"cap","pins":[[16,52],[16,56]],"p":{"c":1e-9}},
+    {"id":"LP4","type":"ind","pins":[[10,61],[14,61]],"p":{"l":0.000001,"dcr":0.1}},
+    {"id":"CN4","type":"cap","pins":[[12,71],[12,75]],"p":{"c":2e-10}},
+    {"id":"RS4","type":"res","pins":[[10,66],[14,66]],"p":{"r":1000}},
+    {"id":"CS4","type":"cap","pins":[[16,71],[16,75]],"p":{"c":1e-9}},
+    {"id":"GND1","type":"gnd","pins":[[8,18]]},
+    {"id":"GND2","type":"gnd","pins":[[12,18]]},
+    {"id":"GND3","type":"gnd","pins":[[12,37]]},
+    {"id":"GND4","type":"gnd","pins":[[16,37]]},
+    {"id":"GND5","type":"gnd","pins":[[12,56]]},
+    {"id":"GND6","type":"gnd","pins":[[16,56]]},
+    {"id":"GND7","type":"gnd","pins":[[12,75]]},
+    {"id":"GND8","type":"gnd","pins":[[16,75]]}
+  ],
+  "wires": [
+    [14,9,14,14], [12,14,14,14], [14,28,14,33], [14,33,16,33], [14,47,14,52], [14,52,16,52],
+    [14,66,14,71], [14,71,16,71], [14,23,14,25], [10,25,14,25], [10,25,10,28], [10,28,10,33],
+    [10,33,12,33], [14,42,14,44], [10,44,14,44], [10,44,10,47], [10,47,10,52], [10,52,12,52],
+    [14,61,14,63], [10,63,14,63], [10,63,10,66], [10,66,10,71], [10,71,12,71], [8,14,10,14],
+    [10,9,10,14], [10,14,10,23], [8,23,10,23], [8,23,8,42], [8,42,10,42], [8,42,8,61],
+    [8,61,10,61]
+  ],
+  "labels": [
+    {"name":"BARE","at":[14,9]},
+    {"name":"R5","at":[14,23]},
+    {"name":"R68","at":[14,42]},
+    {"name":"R1K","at":[14,61]}
+  ],
+  "probes": [
+    {"label":"V bare","kind":"v","at":[14,9]},
+    {"label":"V r5","kind":"v","at":[14,23]},
+    {"label":"V r68","kind":"v","at":[14,42]},
+    {"label":"V r1k","kind":"v","at":[14,61]}
+  ]
+}

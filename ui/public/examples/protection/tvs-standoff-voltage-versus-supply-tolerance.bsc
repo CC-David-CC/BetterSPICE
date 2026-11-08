@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "TVS standoff voltage: a 12 V part on a 14.4 V rail conducts all the time",
+  "category": "Protection",
+  "description": "A vehicle rail is 14.4 V when the alternator charges, and a 40 V surge arrives at 20 ms. A TVS with 12 V standoff has its breakdown near 13.3 V, so at 14.4 V it already conducts about an ampere through the 0.5 ohm source resistance: it heats and drags the rail down. A TVS with 16 V standoff leaves the rail alone and clamps the surge a little higher. The standoff voltage must be above the highest normal voltage including tolerance.",
+  "sim": {"dt":0.00001,"speed":0.006,"vRange":45,"simulate":{"stop":0.06,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[10,23],[10,27]],"p":{"points":[[0,0],[0.002,14.4],[0.02,14.4],[0.02001,40],[0.03,40],[0.03001,14.4],[1,14.4]]}},
+    {"id":"RS1","type":"res","pins":[[8,9],[12,9]],"p":{"r":0.5}},
+    {"id":"DT1","type":"diode","pins":[[10,18],[10,14]],"p":{"is":1e-14,"n":1.5,"rs":0.3,"bv":13.3,"ibv":0.005}},
+    {"id":"RM1","type":"res","pins":[[14,14],[14,18]],"p":{"r":100}},
+    {"id":"RS2","type":"res","pins":[[8,32],[12,32]],"p":{"r":0.5}},
+    {"id":"DT2","type":"diode","pins":[[10,41],[10,37]],"p":{"is":1e-14,"n":1.5,"rs":0.3,"bv":17.8,"ibv":0.005}},
+    {"id":"RM2","type":"res","pins":[[14,37],[14,41]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[10,27]]},
+    {"id":"GND2","type":"gnd","pins":[[10,18]]},
+    {"id":"GND3","type":"gnd","pins":[[14,18]]},
+    {"id":"GND4","type":"gnd","pins":[[10,41]]},
+    {"id":"GND5","type":"gnd","pins":[[14,41]]}
+  ],
+  "wires": [
+    [12,9,12,14], [10,14,12,14], [12,14,14,14], [12,32,12,37], [10,37,12,37], [12,37,14,37],
+    [8,23,10,23], [8,23,8,32], [8,9,8,23]
+  ],
+  "labels": [
+    {"name":"SOURCE","at":[10,23]},
+    {"name":"RAIL_12V_TVS","at":[12,9]},
+    {"name":"RAIL_16V_TVS","at":[12,32]}
+  ],
+  "probes": [
+    {"label":"V source","kind":"v","at":[10,23]},
+    {"label":"V rail 12v tvs","kind":"v","at":[12,9]},
+    {"label":"V rail 16v tvs","kind":"v","at":[12,32]},
+    {"label":"I tvs12","kind":"i","part":"DT1"},
+    {"label":"I tvs16","kind":"i","part":"DT2"}
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "bsc": 1,
+  "name": "Open-drain comparator output: without a pull-up it never goes high",
+  "category": "Digital and mixed",
+  "description": "An open-drain comparator output can only pull down. When the input is above the threshold it releases the line, and the voltage is then decided entirely by whatever is connected. With a 10 k pull-up to 3.3 V the output swings between 0 V and 3.3 V. With the pull-up forgotten the line is left floating, the load capacitance holds it where it was and it follows nothing: the simulation shows a line that went low once and stayed there. The output current and the speed of the rising edge are set by the pull-up too.",
+  "sim": {"dt":0.000001,"speed":0.0004,"vRange":4,"simulate":{"stop":0.004,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V33","type":"vdc","pins":[[11,29],[11,33]],"p":{"v":3.3}},
+    {"id":"VT","type":"vdc","pins":[[11,38],[11,42]],"p":{"v":1.5}},
+    {"id":"V1","type":"vsin","pins":[[11,47],[11,51]],"p":{"amp":1,"freq":500,"offset":1.5}},
+    {"id":"U1","type":"comparator","pins":[[8,22],[8,20],[14,21],[11,19],[11,23]],"p":{"tpd":0.000001,"opendrain":1}},
+    {"id":"RP1","type":"res","pins":[[11,9],[11,13]],"p":{"r":10000}},
+    {"id":"CL1","type":"cap","pins":[[18,19],[18,23]],"p":{"c":1e-10}},
+    {"id":"U2","type":"comparator","pins":[[8,60],[8,58],[14,59],[11,57],[11,61]],"p":{"tpd":0.000001,"opendrain":1}},
+    {"id":"CL2","type":"cap","pins":[[18,57],[18,61]],"p":{"c":1e-10}},
+    {"id":"GND1","type":"gnd","pins":[[11,33]]},
+    {"id":"GND2","type":"gnd","pins":[[11,42]]},
+    {"id":"GND3","type":"gnd","pins":[[11,51]]},
+    {"id":"GND4","type":"gnd","pins":[[11,23]]},
+    {"id":"GND5","type":"gnd","pins":[[18,23]]},
+    {"id":"GND6","type":"gnd","pins":[[11,61]]},
+    {"id":"GND7","type":"gnd","pins":[[18,61]]}
+  ],
+  "wires": [
+    [11,28,11,29], [11,18,11,19], [11,8,11,9], [11,56,11,57], [14,59,15,59], [15,57,15,59],
+    [15,57,18,57], [14,21,15,21], [15,19,15,21], [15,19,16,19], [16,19,18,19], [16,13,16,19],
+    [11,13,16,13], [6,38,7,38], [7,38,11,38], [6,20,6,38], [6,20,8,20], [7,38,7,58],
+    [7,58,8,58], [6,47,11,47], [6,47,6,60], [6,60,8,60], [11,47,13,47], [13,36,13,47],
+    [7,36,13,36], [7,22,7,36], [7,22,8,22]
+  ],
+  "labels": [
+    {"name":"VCC","at":[11,28]},
+    {"name":"VCC","at":[11,18]},
+    {"name":"VCC","at":[11,8]},
+    {"name":"VCC","at":[11,56]},
+    {"name":"WITH_PULL_UP","at":[14,21]},
+    {"name":"NO_PULL_UP","at":[14,59]},
+    {"name":"INPUT","at":[11,47]}
+  ],
+  "probes": [
+    {"label":"V with pull-up","kind":"v","at":[14,21]},
+    {"label":"V no pull-up","kind":"v","at":[14,59]},
+    {"label":"V input","kind":"v","at":[11,47]}
+  ]
+}

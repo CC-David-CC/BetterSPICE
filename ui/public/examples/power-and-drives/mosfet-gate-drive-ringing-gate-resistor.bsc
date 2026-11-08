@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "MOSFET gate drive: trace inductance and the gate capacitance ring unless there is a gate resistor",
+  "category": "Power and drives",
+  "description": "A gate driver switches a MOSFET (1.5 nF gate capacitance) through 20 nH of loop inductance. The inductance and the gate capacitance form a 29 MHz resonance with very little damping if the gate resistor is small: with 0.5 ohm the gate voltage overshoots the 12 V drive to 22.5 V, past the 20 V gate rating, and rings. A 10 ohm gate resistor is more than the critical damping of 2 sqrt(L / C) = 7 ohm and the gate rises cleanly to 12 V, at the cost of a slower switching edge.",
+  "sim": {"dt":2e-10,"speed":3e-8,"vRange":26,"simulate":{"stop":3e-7,"maxStep":4e-10}},
+  "parts": [
+    {"id":"V24","type":"vdc","pins":[[10,23],[10,27]],"p":{"v":24}},
+    {"id":"V1","type":"vpulse","pins":[[10,32],[10,36]],"p":{"v1":0,"v2":12,"delay":5e-8,"rise":3e-9,"fall":3e-9,"width":1e-7,"period":4e-7}},
+    {"id":"LG1","type":"ind","pins":[[8,18],[12,18]],"p":{"l":2e-8}},
+    {"id":"RG1","type":"res","pins":[[16,18],[20,18]],"p":{"r":0.5}},
+    {"id":"RLD1","type":"res","pins":[[18,9],[18,13]],"p":{"r":24}},
+    {"id":"M1","type":"nmos","pins":[[19,23],[16,25],[19,27]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"LG2","type":"ind","pins":[[8,41],[12,41]],"p":{"l":2e-8}},
+    {"id":"RG2","type":"res","pins":[[16,41],[20,41]],"p":{"r":10}},
+    {"id":"RLD2","type":"res","pins":[[18,32],[18,36]],"p":{"r":24}},
+    {"id":"M2","type":"nmos","pins":[[19,46],[16,48],[19,50]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"GND1","type":"gnd","pins":[[10,27]]},
+    {"id":"GND2","type":"gnd","pins":[[10,36]]},
+    {"id":"GND3","type":"gnd","pins":[[19,27]]},
+    {"id":"GND4","type":"gnd","pins":[[19,50]]}
+  ],
+  "wires": [
+    [10,22,10,23], [18,8,18,9], [18,31,18,32], [12,18,16,18], [12,41,16,41], [20,18,20,20],
+    [15,20,20,20], [15,20,15,25], [15,25,16,25], [18,13,22,13], [22,13,22,23], [19,23,22,23],
+    [20,41,20,43], [15,43,20,43], [15,43,15,48], [15,48,16,48], [18,36,22,36], [22,36,22,46],
+    [19,46,22,46], [8,32,10,32], [8,32,8,41], [8,18,8,32]
+  ],
+  "labels": [
+    {"name":"V24","at":[10,22]},
+    {"name":"V24","at":[18,8]},
+    {"name":"V24","at":[18,31]},
+    {"name":"GATE_0R5","at":[20,18]},
+    {"name":"GATE_10R","at":[20,41]},
+    {"name":"DRAIN_0R5","at":[18,13]},
+    {"name":"DRAIN_10R","at":[18,36]}
+  ],
+  "probes": [
+    {"label":"V gate 0r5","kind":"v","at":[20,18]},
+    {"label":"V gate 10r","kind":"v","at":[20,41]},
+    {"label":"V drain 0r5","kind":"v","at":[18,13]},
+    {"label":"V drain 10r","kind":"v","at":[18,36]}
+  ]
+}

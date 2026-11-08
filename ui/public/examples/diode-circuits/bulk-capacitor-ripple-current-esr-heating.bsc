@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "Bulk capacitor ripple current: the ESR turns it into heat",
+  "category": "Diode circuits",
+  "description": "A bridge rectifier charges a 2200 uF reservoir in short pulses that carry much more than the 1 A average load current. The RMS current through the capacitor is roughly twice the load current and flows through its ESR: 0.3 ohm of a general-purpose electrolytic dissipates several watts of heat in the can, 0.03 ohm of a low-ESR type about a tenth of that. The pulses are also what the ripple rating on the datasheet refers to.",
+  "sim": {"dt":0.00005,"speed":0.02,"vRange":25,"simulate":{"stop":0.2,"maxStep":0.0001}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[10,28],[10,32]],"p":{"amp":18,"freq":50}},
+    {"id":"RW","type":"res","pins":[[8,37],[12,37]],"p":{"r":0.001}},
+    {"id":"DA1","type":"diode","pins":[[8,9],[12,9]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"DB1","type":"diode","pins":[[8,23],[12,23]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"DC1","type":"diode","pins":[[16,9],[20,9]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"DD1","type":"diode","pins":[[16,23],[20,23]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"CB1","type":"cap","pins":[[18,14],[18,18]],"p":{"c":0.0022,"esr":0.3}},
+    {"id":"RL1","type":"res","pins":[[22,14],[22,18]],"p":{"r":15}},
+    {"id":"RG1","type":"res","pins":[[22,28],[22,32]],"p":{"r":0.001}},
+    {"id":"DA2","type":"diode","pins":[[8,42],[12,42]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"DB2","type":"diode","pins":[[8,56],[12,56]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"DC2","type":"diode","pins":[[16,42],[20,42]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"DD2","type":"diode","pins":[[16,56],[20,56]],"p":{"is":7e-9,"n":1.98,"rs":0.042,"bv":1000,"cj0":2.6e-11}},
+    {"id":"CB2","type":"cap","pins":[[18,47],[18,51]],"p":{"c":0.0022,"esr":0.03}},
+    {"id":"RL2","type":"res","pins":[[22,47],[22,51]],"p":{"r":15}},
+    {"id":"RG2","type":"res","pins":[[22,61],[22,65]],"p":{"r":0.001}},
+    {"id":"GND1","type":"gnd","pins":[[12,37]]},
+    {"id":"GND2","type":"gnd","pins":[[22,32]]},
+    {"id":"GND3","type":"gnd","pins":[[22,65]]}
+  ],
+  "wires": [
+    [12,9,12,14], [12,14,18,14], [18,14,22,14], [12,14,12,23], [12,42,12,47], [12,47,18,47],
+    [18,47,22,47], [12,47,12,56], [16,9,16,11], [16,11,24,11], [24,11,24,19], [18,19,22,19],
+    [22,19,24,19], [18,18,18,19], [22,18,22,19], [16,19,18,19], [16,19,16,23], [22,19,22,28],
+    [16,42,16,44], [16,44,24,44], [24,44,24,52], [18,52,22,52], [22,52,24,52], [18,51,18,52],
+    [22,51,22,52], [16,52,18,52], [16,52,16,56], [22,52,22,61], [6,28,10,28], [6,28,6,40],
+    [6,40,6,42], [6,42,8,42], [6,40,20,40], [20,40,20,42], [6,9,6,28], [6,9,8,9],
+    [8,7,8,9], [8,7,20,7], [20,7,20,9], [8,32,10,32], [8,32,8,37], [10,32,12,32],
+    [12,26,12,32], [8,26,12,26], [8,23,8,26], [12,26,20,26], [20,23,20,26], [5,37,8,37],
+    [5,37,5,56], [5,56,8,56], [8,56,8,58], [8,58,20,58], [20,56,20,58]
+  ],
+  "labels": [
+    {"name":"CAP1","at":[12,9]},
+    {"name":"CAP2","at":[12,42]}
+  ],
+  "probes": [
+    {"label":"V cap1","kind":"v","at":[12,9]},
+    {"label":"V cap2","kind":"v","at":[12,42]},
+    {"label":"I cap esr 0p3","kind":"i","part":"CB1"},
+    {"label":"I cap esr 0p03","kind":"i","part":"CB2"}
+  ]
+}

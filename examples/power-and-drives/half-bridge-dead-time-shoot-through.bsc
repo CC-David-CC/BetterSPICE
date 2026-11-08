@@ -1,0 +1,59 @@
+{
+  "bsc": 1,
+  "name": "Half-bridge dead time: shoot-through current with and without it",
+  "category": "Power and drives",
+  "description": "Two half-bridges switch a 24 V bus into an inductive load. The high and low gates change at the same instant in the first one, and for a few tens of nanoseconds both transistors conduct: the bus current spikes to many times the load current. The second bridge waits 200 ns between turning one off and the other on, during which the load current flows through the body diode of the other transistor (the node dips to -0.7 V). The bus current is read across a 50 milliohm resistor.",
+  "sim": {"dt":1e-9,"speed":0.000002,"vRange":30,"simulate":{"stop":0.000024,"maxStep":2e-9}},
+  "parts": [
+    {"id":"VB","type":"vdc","pins":[[8,14],[8,18]],"p":{"v":24}},
+    {"id":"RB1","type":"res","pins":[[10,9],[14,9]],"p":{"r":0.05}},
+    {"id":"RGH1","type":"res","pins":[[16,16],[20,16]],"p":{"r":10}},
+    {"id":"RGL1","type":"res","pins":[[16,30],[20,30]],"p":{"r":10}},
+    {"id":"MH1","type":"nmos","pins":[[27,14],[24,16],[27,18]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"ML1","type":"nmos","pins":[[27,28],[24,30],[27,32]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VH1","type":"vpulse","pins":[[12,14],[12,18]],"p":{"v1":0,"v2":12,"delay":0.000001,"rise":1e-8,"fall":1e-8,"width":0.000005,"period":0.00001}},
+    {"id":"VL1","type":"vpulse","pins":[[12,28],[12,32]],"p":{"v1":0,"v2":12,"delay":0.000006,"rise":1e-8,"fall":1e-8,"width":0.000005,"period":0.00001}},
+    {"id":"LLD1","type":"ind","pins":[[24,23],[28,23]],"p":{"l":0.0001,"dcr":0.5}},
+    {"id":"RLD1","type":"res","pins":[[32,23],[36,23]],"p":{"r":4}},
+    {"id":"VM1","type":"vdc","pins":[[40,21],[40,25]],"p":{"v":12}},
+    {"id":"RB2","type":"res","pins":[[10,37],[14,37]],"p":{"r":0.05}},
+    {"id":"RGH2","type":"res","pins":[[16,44],[20,44]],"p":{"r":10}},
+    {"id":"RGL2","type":"res","pins":[[16,53],[20,53]],"p":{"r":10}},
+    {"id":"MH2","type":"nmos","pins":[[27,37],[24,39],[27,41]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"ML2","type":"nmos","pins":[[27,51],[24,53],[27,55]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VH2","type":"vpulse","pins":[[12,42],[12,46]],"p":{"v1":0,"v2":12,"delay":0.000001,"rise":1e-8,"fall":1e-8,"width":0.000004800000000000001,"period":0.00001}},
+    {"id":"VL2","type":"vpulse","pins":[[12,51],[12,55]],"p":{"v1":0,"v2":12,"delay":0.000006,"rise":1e-8,"fall":1e-8,"width":0.000004800000000000001,"period":0.00001}},
+    {"id":"LLD2","type":"ind","pins":[[24,46],[28,46]],"p":{"l":0.0001,"dcr":0.5}},
+    {"id":"RLD2","type":"res","pins":[[32,46],[36,46]],"p":{"r":4}},
+    {"id":"VM2","type":"vdc","pins":[[40,44],[40,48]],"p":{"v":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,18]]},
+    {"id":"GND2","type":"gnd","pins":[[27,32]]},
+    {"id":"GND3","type":"gnd","pins":[[12,32]]},
+    {"id":"GND4","type":"gnd","pins":[[40,25]]},
+    {"id":"GND5","type":"gnd","pins":[[27,55]]},
+    {"id":"GND6","type":"gnd","pins":[[12,55]]},
+    {"id":"GND7","type":"gnd","pins":[[40,48]]}
+  ],
+  "wires": [
+    [8,13,8,14], [9,9,10,9], [9,37,10,37], [20,16,24,16], [20,30,24,30], [28,23,32,23],
+    [20,53,24,53], [28,46,32,46], [16,14,16,16], [12,14,16,14], [16,28,16,30], [12,28,16,28],
+    [36,21,36,23], [36,21,40,21], [16,42,16,44], [12,42,16,42], [16,51,16,53], [12,51,16,51],
+    [36,44,36,46], [36,44,40,44], [20,39,20,44], [20,39,24,39], [14,36,14,37], [14,36,27,36],
+    [27,36,27,37], [14,9,27,9], [27,9,27,14], [27,18,27,19], [24,19,27,19], [24,19,24,23],
+    [24,23,24,25], [24,25,27,25], [27,25,27,28], [12,19,24,19], [12,18,12,19], [27,41,27,42],
+    [24,42,27,42], [24,42,24,46], [24,46,24,48], [24,48,27,48], [27,48,27,51], [12,46,24,46]
+  ],
+  "labels": [
+    {"name":"VBUS","at":[8,13]},
+    {"name":"VBUS","at":[9,9]},
+    {"name":"VBUS","at":[9,37]},
+    {"name":"SW1","at":[27,18]},
+    {"name":"SW2","at":[27,41]}
+  ],
+  "probes": [
+    {"label":"V sw1","kind":"v","at":[27,18]},
+    {"label":"V sw2","kind":"v","at":[27,41]},
+    {"label":"I bus1","kind":"i","part":"RB1"},
+    {"label":"I bus2","kind":"i","part":"RB2"}
+  ]
+}

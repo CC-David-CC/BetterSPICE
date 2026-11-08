@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "ADC reference pin: the conversion pulses need a local capacitor",
+  "category": "Data converters",
+  "description": "A SAR converter draws 2 mA from its reference pin in 200 ns bursts at 200 kHz. A cheap 2.5 V reference with 2 ohm output resistance droops by 4 mV on every burst, several least significant bits of a 12 bit converter. A 100 nF capacitor takes the charge locally and cuts the ripple to 2.5 mV. 10 uF with 0.3 ohm of ESR gives 0.6 mV. The reference and its capacitor should sit next to the pin on the same ground return.",
+  "sim": {"dt":5e-9,"speed":0.000004,"vRange":3,"simulate":{"stop":0.00004,"maxStep":1e-8}},
+  "parts": [
+    {"id":"U1","type":"vref","pins":[[9,9],[9,13]],"p":{"v":2.5,"rout":2}},
+    {"id":"I1","type":"ifunc","pins":[[14,13],[14,9]],"p":{"wave":"square","freq":200000,"ipp":0.002,"levels":"from0","duty":0.04,"delay":0.000001}},
+    {"id":"U2","type":"vref","pins":[[9,18],[9,22]],"p":{"v":2.5,"rout":2}},
+    {"id":"C2","type":"cap","pins":[[9,27],[9,31]],"p":{"c":1e-7,"esr":0.05}},
+    {"id":"I2","type":"ifunc","pins":[[14,22],[14,18]],"p":{"wave":"square","freq":200000,"ipp":0.002,"levels":"from0","duty":0.04,"delay":0.000001}},
+    {"id":"U3","type":"vref","pins":[[9,36],[9,40]],"p":{"v":2.5,"rout":2}},
+    {"id":"C3","type":"cap","pins":[[9,45],[9,49]],"p":{"c":0.00001,"esr":0.3}},
+    {"id":"I3","type":"ifunc","pins":[[14,40],[14,36]],"p":{"wave":"square","freq":200000,"ipp":0.002,"levels":"from0","duty":0.04,"delay":0.000001}},
+    {"id":"GND1","type":"gnd","pins":[[9,13]]},
+    {"id":"GND2","type":"gnd","pins":[[14,13]]},
+    {"id":"GND3","type":"gnd","pins":[[9,22]]},
+    {"id":"GND4","type":"gnd","pins":[[9,31]]},
+    {"id":"GND5","type":"gnd","pins":[[14,22]]},
+    {"id":"GND6","type":"gnd","pins":[[9,40]]},
+    {"id":"GND7","type":"gnd","pins":[[9,49]]},
+    {"id":"GND8","type":"gnd","pins":[[14,40]]}
+  ],
+  "wires": [
+    [9,8,9,9], [9,8,14,8], [14,8,14,9], [9,17,9,18], [9,17,11,17], [11,17,14,17],
+    [14,17,14,18], [11,17,11,27], [9,27,11,27], [9,35,9,36], [9,35,11,35], [11,35,14,35],
+    [14,35,14,36], [11,35,11,45], [9,45,11,45]
+  ],
+  "labels": [
+    {"name":"BARE","at":[9,9]},
+    {"name":"CAP_100N","at":[9,18]},
+    {"name":"CAP_10U","at":[9,36]}
+  ],
+  "probes": [
+    {"label":"V bare","kind":"v","at":[9,9]},
+    {"label":"V cap 100n","kind":"v","at":[9,18]},
+    {"label":"V cap 10u","kind":"v","at":[9,36]}
+  ]
+}

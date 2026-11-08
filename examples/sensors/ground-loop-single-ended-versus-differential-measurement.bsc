@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "Ground loop: a single-ended read picks up the cable ground drop, a differential read does not",
+  "category": "Sensors",
+  "description": "A sensor 10 m from the converter outputs 1.000 V relative to its own ground. The cable shield and the safety earth carry other current, so the sensor ground sits 0.3 V plus 0.3 V of 50 Hz hum above the converter ground. Reading the signal against the converter ground adds all of it: the reading moves between 1.0 V and 1.6 V. A difference amplifier on the signal and sensor-ground wires subtracts it, and the output is 1.000 V with microvolts of hum.",
+  "sim": {"dt":0.0001,"speed":0.006,"vRange":2.5,"simulate":{"stop":0.06,"maxStep":0.0002}},
+  "parts": [
+    {"id":"VG","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.3,"freq":50,"offset":0.3}},
+    {"id":"VS","type":"vdc","pins":[[8,18],[8,22]],"p":{"v":1}},
+    {"id":"RS","type":"res","pins":[[12,11],[16,11]],"p":{"r":1}},
+    {"id":"R1","type":"res","pins":[[12,20],[16,20]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[12,34],[16,34]],"p":{"r":10000}},
+    {"id":"R4","type":"res","pins":[[14,25],[14,29]],"p":{"r":10000}},
+    {"id":"R3","type":"res","pins":[[12,39],[16,39]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,35],[20,33],[26,34]],"p":{"gain":100000,"gbw":1000000,"slew":10000000,"rail":0,"rout":50}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[14,29]]}
+  ],
+  "wires": [
+    [16,11,17,11], [8,18,12,18], [12,18,12,20], [12,11,12,18], [16,33,16,34], [16,33,20,33],
+    [16,34,16,36], [12,36,16,36], [12,36,12,39], [16,39,27,39], [27,34,27,39], [26,34,27,34],
+    [16,20,16,25], [14,25,16,25], [16,25,18,25], [18,25,18,35], [18,35,20,35], [6,9,8,9],
+    [6,9,6,22], [6,22,8,22], [8,22,12,22], [12,22,12,34], [8,17,8,18], [8,8,8,9],
+    [16,11,16,12], [16,39,16,40]
+  ],
+  "labels": [
+    {"name":"AIN","at":[17,11]},
+    {"name":"SIG","at":[8,17]},
+    {"name":"SG","at":[8,8]},
+    {"name":"AIN","at":[16,12]},
+    {"name":"O","at":[16,40]}
+  ],
+  "probes": [
+    {"label":"V single ended","kind":"v","at":[16,11]},
+    {"label":"V differential","kind":"v","at":[16,39]}
+  ]
+}

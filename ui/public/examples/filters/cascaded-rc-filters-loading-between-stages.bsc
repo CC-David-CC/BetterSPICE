@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Two RC stages in cascade: the second loads the first and the corner moves down",
+  "category": "Filters",
+  "description": "Two identical RC low-pass sections (1 k and 100 nF, each with a corner at 1.59 kHz) are connected directly, and again with an ideal buffer between them. The second section loads the first, so the direct cascade is not the product of two first-order responses: its 3 dB corner is at 594 Hz where the buffered cascade has it at 1022 Hz. At 1.59 kHz the direct cascade is 3.5 dB lower, and far above both corners the two agree within 0.5 dB.",
+  "sim": {"dt":0.00001,"speed":0.0004,"vRange":2,"simulate":{"stop":0.004,"maxStep":0.00002},"ac":{"source":"V1","fStart":10,"fStop":100000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[10,23],[10,27]],"p":{"amp":1,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[8,9],[12,9]],"p":{"r":1000}},
+    {"id":"C1","type":"cap","pins":[[10,14],[10,18]],"p":{"c":1e-7}},
+    {"id":"R2","type":"res","pins":[[16,9],[20,9]],"p":{"r":1000}},
+    {"id":"C2","type":"cap","pins":[[18,14],[18,18]],"p":{"c":1e-7}},
+    {"id":"R3","type":"res","pins":[[8,32],[12,32]],"p":{"r":1000}},
+    {"id":"C3","type":"cap","pins":[[10,37],[10,41]],"p":{"c":1e-7}},
+    {"id":"E1","type":"vcvs","pins":[[18,30],[18,34],[16,31],[16,33]],"p":{"gain":1}},
+    {"id":"R4","type":"res","pins":[[23,32],[27,32]],"p":{"r":1000}},
+    {"id":"C4","type":"cap","pins":[[25,37],[25,41]],"p":{"c":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[10,27]]},
+    {"id":"GND2","type":"gnd","pins":[[10,18]]},
+    {"id":"GND3","type":"gnd","pins":[[18,18]]},
+    {"id":"GND4","type":"gnd","pins":[[10,41]]},
+    {"id":"GND5","type":"gnd","pins":[[18,34]]},
+    {"id":"GND6","type":"gnd","pins":[[16,33]]},
+    {"id":"GND7","type":"gnd","pins":[[25,41]]}
+  ],
+  "wires": [
+    [20,9,20,14], [18,14,20,14], [18,30,23,30], [23,30,23,32], [27,32,27,37], [25,37,27,37],
+    [12,9,16,9], [12,9,12,14], [10,14,12,14], [12,31,12,32], [12,31,16,31], [12,32,12,37],
+    [10,37,12,37], [8,23,10,23], [8,23,8,32], [8,9,8,23], [20,9,21,9], [27,32,28,32]
+  ],
+  "labels": [
+    {"name":"DIRECT","at":[21,9]},
+    {"name":"BUFFERED","at":[28,32]}
+  ],
+  "probes": [
+    {"label":"V direct","kind":"v","at":[20,9]},
+    {"label":"V buffered","kind":"v","at":[27,32]}
+  ]
+}

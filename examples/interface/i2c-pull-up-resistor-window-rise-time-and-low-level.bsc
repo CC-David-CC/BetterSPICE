@@ -1,0 +1,56 @@
+{
+  "bsc": 1,
+  "name": "I2C pull-up resistors: rise time against bus capacitance and the low level",
+  "category": "Interface",
+  "description": "The same 200 pF bus with three pull-up values on 3.3 V and an open-drain driver of 30 ohm on-resistance. The rise time from 30 to 70 percent is 0.85 R C. A 1 k pull-up gives 170 ns, fast enough for 400 kHz fast mode (300 ns), but the driver must sink 3.3 mA and the low level rises. 4.7 k gives about 800 ns, good for 100 kHz standard mode (1000 ns) and too slow for fast mode. 33 k saves current and gives 5.6 us that no I2C mode accepts. The window between a maximum and a minimum value is narrow.",
+  "sim": {"dt":5e-9,"speed":0.000003,"vRange":4,"simulate":{"stop":0.00003,"maxStep":1e-8}},
+  "parts": [
+    {"id":"V33","type":"vdc","pins":[[8,18],[8,22]],"p":{"v":3.3}},
+    {"id":"VP","type":"vpulse","pins":[[8,27],[8,31]],"p":{"v1":0,"v2":1,"delay":0.000003,"rise":1e-8,"fall":1e-8,"width":0.000012,"period":0.00003}},
+    {"id":"RP1","type":"res","pins":[[12,9],[12,13]],"p":{"r":1000}},
+    {"id":"CB1","type":"cap","pins":[[12,18],[12,22]],"p":{"c":2e-10}},
+    {"id":"SD1","type":"vswitch","pins":[[16,20],[20,20],[17,22],[19,22]],"p":{"von":0.5,"voff":0.2,"ron":0.01,"roff":1000000000}},
+    {"id":"RD1","type":"res","pins":[[24,18],[24,22]],"p":{"r":30}},
+    {"id":"RP2","type":"res","pins":[[12,27],[12,31]],"p":{"r":4700}},
+    {"id":"CB2","type":"cap","pins":[[12,36],[12,40]],"p":{"c":2e-10}},
+    {"id":"SD2","type":"vswitch","pins":[[16,38],[20,38],[17,40],[19,40]],"p":{"von":0.5,"voff":0.2,"ron":0.01,"roff":1000000000}},
+    {"id":"RD2","type":"res","pins":[[24,36],[24,40]],"p":{"r":30}},
+    {"id":"RP3","type":"res","pins":[[12,45],[12,49]],"p":{"r":33000}},
+    {"id":"CB3","type":"cap","pins":[[12,54],[12,58]],"p":{"c":2e-10}},
+    {"id":"SD3","type":"vswitch","pins":[[16,56],[20,56],[17,58],[19,58]],"p":{"von":0.5,"voff":0.2,"ron":0.01,"roff":1000000000}},
+    {"id":"RD3","type":"res","pins":[[24,54],[24,58]],"p":{"r":30}},
+    {"id":"GND1","type":"gnd","pins":[[8,22]]},
+    {"id":"GND2","type":"gnd","pins":[[8,31]]},
+    {"id":"GND3","type":"gnd","pins":[[12,22]]},
+    {"id":"GND4","type":"gnd","pins":[[19,22]]},
+    {"id":"GND5","type":"gnd","pins":[[24,22]]},
+    {"id":"GND6","type":"gnd","pins":[[12,40]]},
+    {"id":"GND7","type":"gnd","pins":[[19,40]]},
+    {"id":"GND8","type":"gnd","pins":[[24,40]]},
+    {"id":"GND9","type":"gnd","pins":[[12,58]]},
+    {"id":"GND10","type":"gnd","pins":[[19,58]]},
+    {"id":"GND11","type":"gnd","pins":[[24,58]]}
+  ],
+  "wires": [
+    [8,17,8,18], [12,8,12,9], [12,26,12,27], [12,44,12,45], [20,20,21,20], [21,18,21,20],
+    [21,18,24,18], [20,38,21,38], [21,36,21,38], [21,36,24,36], [20,56,21,56], [21,54,21,56],
+    [21,54,24,54], [12,13,12,18], [12,18,14,18], [14,18,14,20], [14,20,16,20], [12,31,12,36],
+    [12,36,14,36], [14,36,14,38], [14,38,16,38], [12,49,12,54], [12,54,14,54], [14,54,14,56],
+    [14,56,16,56], [8,25,8,27], [8,25,10,25], [10,25,17,25], [17,22,17,25], [10,25,10,43],
+    [10,43,17,43], [17,40,17,43], [10,43,10,61], [10,61,17,61], [17,58,17,61]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,17]},
+    {"name":"VCC","at":[12,8]},
+    {"name":"VCC","at":[12,26]},
+    {"name":"VCC","at":[12,44]},
+    {"name":"BUS_1K","at":[12,13]},
+    {"name":"BUS_4K7","at":[12,31]},
+    {"name":"BUS_33K","at":[12,49]}
+  ],
+  "probes": [
+    {"label":"V bus 1k","kind":"v","at":[12,13]},
+    {"label":"V bus 4k7","kind":"v","at":[12,31]},
+    {"label":"V bus 33k","kind":"v","at":[12,49]}
+  ]
+}

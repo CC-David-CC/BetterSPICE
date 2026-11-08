@@ -1,0 +1,59 @@
+{
+  "bsc": 1,
+  "name": "CMOS input at mid-supply: both transistors conduct and the gate draws milliamps",
+  "category": "Logic families",
+  "description": "A CMOS inverter draws no current when its input is at either rail, because one transistor is off. An input left floating drifts to anywhere between the rails, and in the middle both transistors conduct. The first inverter is swept from 0 to 5 V and its supply current peaks at the switching threshold. The second has its input held at 2.5 V by two 1 M resistors, a floating input that has settled in the middle, and draws that peak current for as long as it stays. The third has its input tied low and draws nothing.",
+  "sim": {"dt":0.00001,"speed":0.002,"vRange":6,"simulate":{"stop":0.02,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V5","type":"vdc","pins":[[10,27],[10,31]],"p":{"v":5}},
+    {"id":"VR","type":"vpwl","pins":[[10,36],[10,40]],"p":{"points":[[0,0],[0.001,0],[0.019,5],[1,5]]}},
+    {"id":"RM1","type":"res","pins":[[8,47],[12,47]],"p":{"r":1000000}},
+    {"id":"RM2","type":"res","pins":[[8,63],[12,63]],"p":{"r":1000000}},
+    {"id":"MP1","type":"pmos","pins":[[17,9],[14,11],[17,13]],"p":{"vto":-1,"kp":0.002,"lambda":0.02}},
+    {"id":"MN1","type":"nmos","pins":[[17,27],[14,29],[17,31]],"p":{"vto":1,"kp":0.002,"lambda":0.02}},
+    {"id":"CO1","type":"cap","pins":[[16,18],[16,22]],"p":{"c":1e-11}},
+    {"id":"MP2","type":"pmos","pins":[[17,36],[14,38],[17,40]],"p":{"vto":-1,"kp":0.002,"lambda":0.02}},
+    {"id":"MN2","type":"nmos","pins":[[17,54],[14,56],[17,58]],"p":{"vto":1,"kp":0.002,"lambda":0.02}},
+    {"id":"CO2","type":"cap","pins":[[16,45],[16,49]],"p":{"c":1e-11}},
+    {"id":"MP3","type":"pmos","pins":[[17,68],[14,70],[17,72]],"p":{"vto":-1,"kp":0.002,"lambda":0.02}},
+    {"id":"MN3","type":"nmos","pins":[[17,86],[14,88],[17,90]],"p":{"vto":1,"kp":0.002,"lambda":0.02}},
+    {"id":"CO3","type":"cap","pins":[[16,77],[16,81]],"p":{"c":1e-11}},
+    {"id":"GND1","type":"gnd","pins":[[10,31]]},
+    {"id":"GND2","type":"gnd","pins":[[10,40]]},
+    {"id":"GND3","type":"gnd","pins":[[12,63]]},
+    {"id":"GND4","type":"gnd","pins":[[17,31]]},
+    {"id":"GND5","type":"gnd","pins":[[16,22]]},
+    {"id":"GND6","type":"gnd","pins":[[17,58]]},
+    {"id":"GND7","type":"gnd","pins":[[16,49]]},
+    {"id":"GND8","type":"gnd","pins":[[14,70]]},
+    {"id":"GND9","type":"gnd","pins":[[14,88]]},
+    {"id":"GND10","type":"gnd","pins":[[17,90]]},
+    {"id":"GND11","type":"gnd","pins":[[16,81]]}
+  ],
+  "wires": [
+    [10,26,10,27], [7,47,8,47], [17,13,17,14], [17,40,17,41], [17,72,17,73], [17,9,22,9],
+    [22,9,22,18], [16,18,18,18], [18,18,22,18], [18,18,18,27], [17,27,18,27], [17,36,22,36],
+    [22,36,22,45], [16,45,18,45], [18,45,22,45], [18,45,18,54], [17,54,18,54], [17,68,22,68],
+    [22,68,22,77], [16,77,18,77], [18,77,22,77], [18,77,18,86], [17,86,18,86], [10,36,12,36],
+    [12,29,12,36], [12,29,14,29], [8,36,10,36], [8,11,8,36], [8,11,14,11], [12,38,12,47],
+    [12,38,14,38], [12,47,12,56], [12,56,14,56], [8,56,12,56], [8,56,8,63]
+  ],
+  "labels": [
+    {"name":"VCC","at":[10,26]},
+    {"name":"VCC","at":[7,47]},
+    {"name":"VCC","at":[17,14]},
+    {"name":"VCC","at":[17,41]},
+    {"name":"VCC","at":[17,73]},
+    {"name":"RAMP","at":[10,36]},
+    {"name":"OUT_RAMPED","at":[17,9]},
+    {"name":"OUT_FLOATING","at":[17,36]}
+  ],
+  "probes": [
+    {"label":"V ramp","kind":"v","at":[10,36]},
+    {"label":"V out ramped","kind":"v","at":[17,9]},
+    {"label":"V out floating","kind":"v","at":[17,36]},
+    {"label":"I supply ramped","kind":"i","part":"MP1"},
+    {"label":"I supply floating","kind":"i","part":"MP2"},
+    {"label":"I supply tied","kind":"i","part":"MP3"}
+  ]
+}

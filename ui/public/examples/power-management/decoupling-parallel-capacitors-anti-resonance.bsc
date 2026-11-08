@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Decoupling capacitors in parallel: different values create an impedance peak",
+  "category": "Power management",
+  "description": "The impedance of a supply node seen by an IC, with each capacitor modelled with its ESR and 1 nH of mounting inductance, shown as the voltage divider with a 1 ohm source. A single 100 nF capacitor is inductive above its 16 MHz self-resonance. Adding 10 nF in parallel does not simply improve the high end: the inductive 100 nF and the capacitive 10 nF form a parallel resonance near 37 MHz where the impedance is 5 dB higher than with 100 nF alone. Two equal 100 nF capacitors lower the impedance everywhere.",
+  "sim": {"dt":1e-9,"speed":1e-7,"vRange":2,"simulate":{"stop":0.000001,"maxStep":2e-9},"ac":{"source":"V1","fStart":100000,"fStop":1000000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[10,28],[10,32]],"p":{"amp":1,"freq":1000000}},
+    {"id":"RSRC1","type":"res","pins":[[8,9],[12,9]],"p":{"r":1}},
+    {"id":"L10","type":"ind","pins":[[8,14],[12,14]],"p":{"l":1e-9}},
+    {"id":"C10","type":"cap","pins":[[10,19],[10,23]],"p":{"c":1e-7,"esr":0.02}},
+    {"id":"RSRC2","type":"res","pins":[[8,37],[12,37]],"p":{"r":1}},
+    {"id":"L20","type":"ind","pins":[[8,42],[12,42]],"p":{"l":1e-9}},
+    {"id":"C20","type":"cap","pins":[[10,47],[10,51]],"p":{"c":1e-7,"esr":0.02}},
+    {"id":"L21","type":"ind","pins":[[8,56],[12,56]],"p":{"l":1e-9}},
+    {"id":"C21","type":"cap","pins":[[10,61],[10,65]],"p":{"c":1e-8,"esr":0.05}},
+    {"id":"RSRC3","type":"res","pins":[[8,70],[12,70]],"p":{"r":1}},
+    {"id":"L30","type":"ind","pins":[[8,75],[12,75]],"p":{"l":1e-9}},
+    {"id":"C30","type":"cap","pins":[[10,80],[10,84]],"p":{"c":1e-7,"esr":0.02}},
+    {"id":"L31","type":"ind","pins":[[8,89],[12,89]],"p":{"l":1e-9}},
+    {"id":"C31","type":"cap","pins":[[10,94],[10,98]],"p":{"c":1e-7,"esr":0.02}},
+    {"id":"GND1","type":"gnd","pins":[[10,32]]},
+    {"id":"GND2","type":"gnd","pins":[[10,23]]},
+    {"id":"GND3","type":"gnd","pins":[[10,51]]},
+    {"id":"GND4","type":"gnd","pins":[[10,65]]},
+    {"id":"GND5","type":"gnd","pins":[[10,84]]},
+    {"id":"GND6","type":"gnd","pins":[[10,98]]}
+  ],
+  "wires": [
+    [12,14,12,19], [10,19,12,19], [12,42,12,47], [10,47,12,47], [12,56,12,61], [10,61,12,61],
+    [12,75,12,80], [10,80,12,80], [12,89,12,94], [10,94,12,94], [12,9,12,11], [8,11,12,11],
+    [8,11,8,14], [12,37,12,39], [8,39,12,39], [8,39,8,42], [8,42,8,56], [12,70,12,72],
+    [8,72,12,72], [8,72,8,75], [8,75,8,89], [8,28,10,28], [8,28,8,37], [6,28,8,28],
+    [6,9,6,28], [6,9,8,9], [6,37,8,37], [6,37,6,70], [6,70,8,70]
+  ],
+  "labels": [
+    {"name":"SINGLE","at":[12,9]},
+    {"name":"WITH_10N","at":[12,37]},
+    {"name":"TWO_100N","at":[12,70]}
+  ],
+  "probes": [
+    {"label":"V single","kind":"v","at":[12,9]},
+    {"label":"V with 10n","kind":"v","at":[12,37]},
+    {"label":"V two 100n","kind":"v","at":[12,70]}
+  ]
+}

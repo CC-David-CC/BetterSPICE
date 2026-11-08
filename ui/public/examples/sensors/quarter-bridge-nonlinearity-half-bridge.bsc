@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "Strain gauge bridge: a quarter bridge is nonlinear, a half bridge is not",
+  "category": "Sensors",
+  "description": "A 350 ohm bridge with 5 V excitation reads a 10 percent resistance change. With one active arm (quarter bridge) the output is V x / (4 + 2x), which is 4.8 percent less than the small-signal V x / 4 that the gain is usually calculated from. With two active arms of opposite sign (half bridge) the output is exactly V x / 2 and doubles the sensitivity. Both bridges drive an ideal differential amplifier of gain 10.",
+  "sim": {"dt":0.0001,"speed":0.0005,"vRange":3,"simulate":{"stop":0.005,"maxStep":0.0002}},
+  "parts": [
+    {"id":"VX","type":"vdc","pins":[[10,14],[10,18]],"p":{"v":5}},
+    {"id":"A1","type":"res","pins":[[8,9],[12,9]],"p":{"r":350}},
+    {"id":"A2","type":"res","pins":[[10,23],[10,27]],"p":{"r":350}},
+    {"id":"A3","type":"res","pins":[[16,9],[20,9]],"p":{"r":350}},
+    {"id":"A4","type":"res","pins":[[18,23],[18,27]],"p":{"r":385}},
+    {"id":"X1","type":"vcvs","pins":[[18,14],[18,18],[16,15],[16,17]],"p":{"gain":10}},
+    {"id":"B1","type":"res","pins":[[8,32],[12,32]],"p":{"r":350}},
+    {"id":"B2","type":"res","pins":[[10,46],[10,50]],"p":{"r":350}},
+    {"id":"B3","type":"res","pins":[[16,32],[20,32]],"p":{"r":315}},
+    {"id":"B4","type":"res","pins":[[18,46],[18,50]],"p":{"r":385}},
+    {"id":"X2","type":"vcvs","pins":[[18,37],[18,41],[16,38],[16,40]],"p":{"gain":10}},
+    {"id":"GND1","type":"gnd","pins":[[10,18]]},
+    {"id":"GND2","type":"gnd","pins":[[10,27]]},
+    {"id":"GND3","type":"gnd","pins":[[18,27]]},
+    {"id":"GND4","type":"gnd","pins":[[18,18]]},
+    {"id":"GND5","type":"gnd","pins":[[10,50]]},
+    {"id":"GND6","type":"gnd","pins":[[18,50]]},
+    {"id":"GND7","type":"gnd","pins":[[18,41]]}
+  ],
+  "wires": [
+    [10,13,10,14], [7,9,8,9], [15,9,16,9], [7,32,8,32], [15,32,16,32], [18,13,18,14],
+    [18,36,18,37], [20,9,20,11], [15,11,20,11], [15,11,15,15], [15,15,16,15], [14,15,15,15],
+    [14,15,14,23], [14,23,18,23], [20,32,20,34], [15,34,20,34], [15,34,15,38], [15,38,16,38],
+    [14,38,15,38], [14,38,14,46], [14,46,18,46], [12,7,12,9], [12,7,23,7], [23,7,23,21],
+    [15,21,23,21], [15,17,15,21], [15,17,16,17], [12,9,12,11], [8,11,12,11], [8,11,8,23],
+    [8,23,10,23], [12,32,12,40], [12,40,16,40], [10,40,12,40], [10,40,10,46]
+  ],
+  "labels": [
+    {"name":"VEX","at":[10,13]},
+    {"name":"VEX","at":[7,9]},
+    {"name":"VEX","at":[15,9]},
+    {"name":"VEX","at":[7,32]},
+    {"name":"VEX","at":[15,32]},
+    {"name":"O1","at":[18,13]},
+    {"name":"O2","at":[18,36]}
+  ],
+  "probes": [
+    {"label":"V quarter","kind":"v","at":[18,14]},
+    {"label":"V half","kind":"v","at":[18,37]}
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "Transistor switch: a base resistor sized for the typical gain leaves a low-gain part half on",
+  "category": "Transistor amplifiers",
+  "description": "A 2N3904-type NPN switches a 100 ohm load on 12 V (up to 120 mA) from a 3.3 V logic output. The base resistor can be chosen for the datasheet gain, 4.7 k for 0.5 mA, or for a forced gain of 10, 220 ohm for 12 mA. With a typical part (gain 200) both work, but a part at the low end of the gain spread (60) is starved by the first: it passes 36 mA, sits at 8.4 V and dissipates 0.3 W. With 220 ohm every part saturates at 0.08 V.",
+  "sim": {"dt":0.0001,"speed":0.001,"vRange":14,"simulate":{"stop":0.01,"maxStep":0.0002}},
+  "parts": [
+    {"id":"V12","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
+    {"id":"VG","type":"vpwl","pins":[[8,18],[8,22]],"p":{"points":[[0,0],[0.002,0],[0.002001,3.3],[1,3.3]]}},
+    {"id":"RL1","type":"res","pins":[[22,9],[22,13]],"p":{"r":100}},
+    {"id":"Q1","type":"npn","pins":[[23,18],[20,20],[23,22]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RB1","type":"res","pins":[[12,20],[16,20]],"p":{"r":4700}},
+    {"id":"RL2","type":"res","pins":[[38,9],[38,13]],"p":{"r":100}},
+    {"id":"Q2","type":"npn","pins":[[39,18],[36,20],[39,22]],"p":{"is":6.734e-15,"bf":60,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RB2","type":"res","pins":[[28,20],[32,20]],"p":{"r":4700}},
+    {"id":"RL3","type":"res","pins":[[54,9],[54,13]],"p":{"r":100}},
+    {"id":"Q3","type":"npn","pins":[[55,18],[52,20],[55,22]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RB3","type":"res","pins":[[44,20],[48,20]],"p":{"r":220}},
+    {"id":"RL4","type":"res","pins":[[70,9],[70,13]],"p":{"r":100}},
+    {"id":"Q4","type":"npn","pins":[[71,18],[68,20],[71,22]],"p":{"is":6.734e-15,"bf":60,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RB4","type":"res","pins":[[60,20],[64,20]],"p":{"r":220}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,22]]},
+    {"id":"GND3","type":"gnd","pins":[[23,22]]},
+    {"id":"GND4","type":"gnd","pins":[[39,22]]},
+    {"id":"GND5","type":"gnd","pins":[[55,22]]},
+    {"id":"GND6","type":"gnd","pins":[[71,22]]}
+  ],
+  "wires": [
+    [8,8,8,9], [22,8,22,9], [38,8,38,9], [54,8,54,9], [70,8,70,9], [16,20,20,20],
+    [32,20,36,20], [48,20,52,20], [64,20,68,20], [22,13,23,13], [23,13,23,18], [38,13,39,13],
+    [39,13,39,18], [54,13,55,13], [55,13,55,18], [70,13,71,13], [71,13,71,18], [8,18,12,18],
+    [12,18,12,20], [12,20,12,25], [12,25,28,25], [28,20,28,25], [28,25,44,25], [44,20,44,25],
+    [44,25,60,25], [60,20,60,25]
+  ],
+  "labels": [
+    {"name":"V12","at":[8,8]},
+    {"name":"V12","at":[22,8]},
+    {"name":"V12","at":[38,8]},
+    {"name":"V12","at":[54,8]},
+    {"name":"V12","at":[70,8]},
+    {"name":"C_GAIN_200_RB_4K7","at":[22,13]},
+    {"name":"C_GAIN_60_RB_4K7","at":[38,13]},
+    {"name":"C_GAIN_200_RB_220","at":[54,13]},
+    {"name":"C_GAIN_60_RB_220","at":[70,13]}
+  ],
+  "probes": [
+    {"label":"V c gain 200 rb 4k7","kind":"v","at":[22,13]},
+    {"label":"V c gain 60 rb 4k7","kind":"v","at":[38,13]},
+    {"label":"V c gain 200 rb 220","kind":"v","at":[54,13]},
+    {"label":"V c gain 60 rb 220","kind":"v","at":[70,13]},
+    {"label":"I load 4","kind":"i","part":"RL4"},
+    {"label":"I load 2","kind":"i","part":"RL2"}
+  ]
+}
