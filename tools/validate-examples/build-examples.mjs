@@ -42,8 +42,8 @@ CATEGORY_ORDER.push('Combinational logic', 'Latches and flip-flops', 'Counters a
 Object.assign(FAMILY, { 'Combinational logic': 'logic', 'Latches and flip-flops': 'logic', 'Counters and registers': 'logic',
   'State machines': 'logic', 'Logic families': 'logic', 'Data converters': 'mixed', 'PLL and clocking': 'mixed',
   'Control systems': 'mcu', 'Motors': 'motors', 'LED drivers': 'displays', 'Hobby circuits': 'timing' });
-CATEGORY_ORDER.push('Discrete switching regulators', 'Gate-level logic', 'Discrete data converters');
-Object.assign(FAMILY, { 'Discrete switching regulators': 'power', 'Gate-level logic': 'logic', 'Discrete data converters': 'mixed' });
+CATEGORY_ORDER.push('Discrete switching regulators', 'Gate-level logic', 'Discrete data converters', 'Vendor-chip regulators');
+Object.assign(FAMILY, { 'Discrete switching regulators': 'power', 'Gate-level logic': 'logic', 'Discrete data converters': 'mixed', 'Vendor-chip regulators': 'power' });
 const all = [];
 let genErrors = 0;
 const define = (meta, fn) => {

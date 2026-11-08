@@ -1,0 +1,847 @@
+{
+ "4N35": {
+  "lib": "uncategorized/Bordodynovs Electronics Lib/sub/OptoAcop.lib",
+  "libSource": "kicad",
+  "model": "4N35",
+  "modelId": "7e176bb63a97233a",
+  "pins": [
+   "A",
+   "K",
+   "E",
+   "C",
+   "B"
+  ],
+  "st": "c"
+ },
+ "CNY17-3": {
+  "lib": "audit/other/CNY17-3.lib",
+  "libSource": "rawfix",
+  "model": "CNY17-3",
+  "modelId": "f6751c4a6f5d27cc",
+  "pins": [
+   "A",
+   "K",
+   "C",
+   "B",
+   "E"
+  ],
+  "st": "w"
+ },
+ "FAN7621": {
+  "lib": "bordodynov/lib/lib/sym/ValVol/FAN7621.lib",
+  "libSource": "raw",
+  "model": "FAN7621",
+  "modelId": "5e26375a502f32ab",
+  "pins": [
+   "HVcc",
+   "CTR",
+   "HO",
+   "nc1",
+   "nc2",
+   "CON",
+   "nc3",
+   "RT",
+   "CS",
+   "SG",
+   "nc4",
+   "LVcc",
+   "nc5",
+   "LO",
+   "nc6",
+   "PG"
+  ],
+  "st": "c"
+ },
+ "LM5022_TRANS": {
+  "lib": "cat/ti/SNVMAF6/LM5022_PSPICE_TRANS/LM5022_TRANS.LIB",
+  "libSource": "rawfix",
+  "model": "LM5022_TRANS",
+  "modelId": "92b92beb080f9c0f",
+  "pins": [
+   "VIN",
+   "RT",
+   "UVLO",
+   "SS",
+   "COMP",
+   "FB",
+   "VCC",
+   "GND",
+   "CS",
+   "OUT"
+  ],
+  "st": "w"
+ },
+ "LM5025A_TRANS": {
+  "lib": "ti-pspice/SNVM477/LM5025A_PSPICE_TRANS/lm5025a_trans.lib",
+  "libSource": "raw",
+  "model": "LM5025A_TRANS",
+  "modelId": "5e64154a247404ba",
+  "pins": [
+   "VIN",
+   "RAMP",
+   "CS1",
+   "CS2",
+   "TIMESET",
+   "REF",
+   "VCC",
+   "OUTA",
+   "OUTB",
+   "SS",
+   "COMP",
+   "RT",
+   "SYNC",
+   "UVLO"
+  ],
+  "st": "c"
+ },
+ "LM5030": {
+  "lib": "bordodynov/lib/lib/sub/LM5030.sub",
+  "libSource": "raw",
+  "model": "LM5030",
+  "modelId": "14fca26ef73aa301",
+  "pins": [
+   "VIN",
+   "VFB",
+   "COMP",
+   "VCC",
+   "OUT1",
+   "OUT2",
+   "CS",
+   "RT",
+   "SS",
+   "GND"
+  ],
+  "st": "c"
+ },
+ "LM5035": {
+  "lib": "microcap-12/nation.lib",
+  "libSource": "raw",
+  "model": "LM5035",
+  "modelId": "3d01f958156484ce",
+  "pins": [
+   "RAMP",
+   "UVLO",
+   "OVP",
+   "COMP",
+   "RT",
+   "CS",
+   "SS",
+   "DLY",
+   "RES",
+   "HB",
+   "HS",
+   "HO",
+   "LO",
+   "VCC",
+   "SR2",
+   "SR1",
+   "REF",
+   "VIN"
+  ],
+  "st": "w"
+ },
+ "LM5116_TRANS": {
+  "lib": "ti-regulators/LM5116/SNVM052_LM5116_TRANS.LIB",
+  "libSource": "raw",
+  "model": "LM5116_TRANS",
+  "modelId": "03aca5bc5b1d6e22",
+  "pins": [
+   "VIN",
+   "UVLO",
+   "RT_SYNC",
+   "EN",
+   "RAMP",
+   "AGND",
+   "SS",
+   "FB",
+   "COMP",
+   "VOUT",
+   "DEMB",
+   "CS",
+   "CSG",
+   "PGND",
+   "LO",
+   "VCC",
+   "VCCX",
+   "HB",
+   "HO",
+   "SW",
+   "EP"
+  ],
+  "st": "w"
+ },
+ "LM5122_TRANS": {
+  "lib": "ti-regulators/LM5122/SNVM416_LM5122_TRANS.LIB",
+  "libSource": "raw",
+  "model": "LM5122_TRANS",
+  "modelId": "0a72c86a3188585e",
+  "pins": [
+   "SLOPE",
+   "RES",
+   "FB",
+   "HO",
+   "LO",
+   "SS",
+   "SW",
+   "PGND",
+   "MODE",
+   "AGND",
+   "BST",
+   "COMP",
+   "SYNC_OUT",
+   "SYNC_RT_IN",
+   "CSN",
+   "CSP",
+   "VCC",
+   "VIN",
+   "UVLO",
+   "OPT",
+   "EP"
+  ],
+  "st": "w"
+ },
+ "LM5145_TRANS": {
+  "lib": "uncategorized/Bordodynovs Electronics Lib/sub/LM5145.lib",
+  "libSource": "kicad",
+  "model": "LM5145_TRANS",
+  "modelId": "b21b4471640fa5ea",
+  "pins": [
+   "AGND",
+   "BST",
+   "COMP",
+   "EN_UVLO",
+   "EP",
+   "EP2",
+   "FB",
+   "HO",
+   "ILIM",
+   "LO",
+   "NC1",
+   "NC2",
+   "PGND",
+   "PGOOD",
+   "RT",
+   "SS_TRK",
+   "SW",
+   "SYNCIN",
+   "SYNCOUT",
+   "VCC",
+   "VIN"
+  ],
+  "st": "c"
+ },
+ "LM5175_TRANS": {
+  "lib": "ti-pspice/SNVM731/LM5175_PSPICE_TRANS/LM5175_TRANS.lib",
+  "libSource": "raw",
+  "model": "LM5175_TRANS",
+  "modelId": "2b6683b7391af4ee",
+  "pins": [
+   "EN_UVLO",
+   "VIN",
+   "VISNS",
+   "MODE",
+   "DITH",
+   "RT",
+   "SLOPE",
+   "SS",
+   "COMP",
+   "AGND",
+   "FB",
+   "VOSNS",
+   "ISNS_N",
+   "ISNS_P",
+   "CSG",
+   "CS",
+   "PGOOD",
+   "SW2",
+   "HDRV2",
+   "BOOT2",
+   "LDRV2",
+   "PGND",
+   "VCC",
+   "BIAS",
+   "LDRV1",
+   "BOOT1",
+   "HDRV1",
+   "SW1",
+   "PAD"
+  ],
+  "st": "c"
+ },
+ "LT3845A": {
+  "lib": "gh-GLuisF-LTspice/lib/sym/EXTRA/UC/UC384xA/LT3845A.lib",
+  "libSource": "raw",
+  "model": "LT3845A",
+  "modelId": "98638d0a58b2661d",
+  "pins": [
+   "Err",
+   "Vfb",
+   "Ifb",
+   "Osc",
+   "COM",
+   "Out",
+   "Vcc",
+   "Ref"
+  ],
+  "st": "c"
+ },
+ "MC33262": {
+  "lib": "uncategorized/Bordodynovs Electronics Lib/sub/mc33262.sub",
+  "libSource": "kicad",
+  "model": "MC33262",
+  "modelId": "5362bf5e00fe99a9",
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "0",
+   "7",
+   "8"
+  ],
+  "st": "w"
+ },
+ "MC34063A": {
+  "lib": "onsemi-reg/mc34063a_orcad_models__mc34063.lib",
+  "libSource": "raw",
+  "model": "MC34063A",
+  "modelId": "542e4c71dc1369b8",
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8"
+  ],
+  "st": "w"
+ },
+ "MOC8101": {
+  "lib": "microcap-12/On_Semi.lib",
+  "libSource": "raw",
+  "model": "MOC8101",
+  "modelId": "2d752dd45524bf89",
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "5"
+  ],
+  "st": "w"
+ },
+ "NCP1607": {
+  "lib": "microcap-12/On_Semi.lib",
+  "libSource": "raw",
+  "model": "NCP1607",
+  "modelId": "3051a89ce9eedc4a",
+  "pins": [
+   "FB",
+   "Control",
+   "Ct",
+   "CS",
+   "ZCD",
+   "GND",
+   "DRV",
+   "Vcc"
+  ],
+  "st": "w"
+ },
+ "NCP1653": {
+  "lib": "uncategorized/Bordodynovs Electronics Lib/sub/ncp1653.lib",
+  "libSource": "kicad",
+  "model": "NCP1653",
+  "modelId": "2359c279af3e9974",
+  "pins": [
+   "PIN1",
+   "VCONTROL",
+   "PIN3",
+   "CSIN",
+   "CSOUT",
+   "GND",
+   "DRV",
+   "VCC"
+  ],
+  "st": "c"
+ },
+ "PC817A": {
+  "lib": "ltspice-yahoo-group/lib/IECsymbols/LTspiceIV/X-opto-BJT-2-LTC.lib",
+  "libSource": "raw",
+  "model": "PC817A",
+  "modelId": "5e64afdeb11af8d7",
+  "pins": [
+   "A",
+   "K",
+   "C",
+   "E"
+  ],
+  "st": "c"
+ },
+ "PC817B": {
+  "lib": "ltspice-yahoo-group/lib/IECsymbols/LTspiceIV/X-opto-BJT-2-LTC.lib",
+  "libSource": "raw",
+  "model": "PC817B",
+  "modelId": "a3271092766c2153",
+  "pins": [
+   "A",
+   "K",
+   "C",
+   "E"
+  ],
+  "st": "c"
+ },
+ "SFH615AGR": {
+  "lib": "ltspice-yahoo-group/messages/NCP101x/NCP101X_ORCAD/application.lib",
+  "libSource": "raw",
+  "model": "SFH615AGR",
+  "modelId": "3625e31ac0174f7a",
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "5"
+  ],
+  "st": "w"
+ },
+ "SFH615A_4": {
+  "lib": "microcap-12/On_Semi.lib",
+  "libSource": "raw",
+  "model": "SFH615A_4",
+  "modelId": "1af55a7f1ba9dd2b",
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "5"
+  ],
+  "st": "w"
+ },
+ "SG3525": {
+  "lib": "gh-eduardobehr-ngspice-lib/pwm_generator/IC_3525.lib",
+  "libSource": "raw",
+  "model": "SG3525",
+  "modelId": "71dbd6d3156635fe",
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15",
+   "16"
+  ],
+  "st": "w"
+ },
+ "TL431": {
+  "lib": "ti-pspice/SLOM521/TL103WB.lib",
+  "libSource": "raw",
+  "model": "TL431",
+  "modelId": "ccdcbac71928d682",
+  "pins": [
+   "7",
+   "6",
+   "11"
+  ],
+  "st": "w"
+ },
+ "TL494": {
+  "lib": "gh-FOSSEE-eSim/library/SubcircuitLibrary/TL494/TL494.sub",
+  "libSource": "raw",
+  "model": "TL494",
+  "modelId": "729b5253ed81c670",
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15",
+   "16"
+  ],
+  "st": "w"
+ },
+ "UC1843": {
+  "lib": "gh-GLuisF-LTspice/lib/sym/EXTRA/UC/UC1843/UC1843_lt.lib",
+  "libSource": "raw",
+  "model": "UC1843",
+  "modelId": "b70f7b3b5f2c25dc",
+  "pins": [
+   "3",
+   "14",
+   "15",
+   "1",
+   "18",
+   "4",
+   "20",
+   "2"
+  ],
+  "st": "c"
+ },
+ "UC2854B": {
+  "lib": "bordodynov/lib/lib/sym/ValVol/ValVol.lib",
+  "libSource": "raw",
+  "model": "UC2854B",
+  "modelId": "13c84e75d6c7afd3",
+  "pins": [
+   "GRD",
+   "PKLIM",
+   "CAOUT",
+   "ISENSE",
+   "MULTOUT",
+   "IAC",
+   "VAOUT",
+   "VRMS",
+   "REF",
+   "ENA",
+   "VSENSE",
+   "RSET",
+   "SS",
+   "CT",
+   "VCC",
+   "GTDRV"
+  ],
+  "st": "c"
+ },
+ "UC3525A": {
+  "lib": "community-reg/lucasmoraeseng-CanisTech_LTSpice/VoltageRegulator/uc3525a.lib",
+  "libSource": "raw",
+  "model": "UC3525A",
+  "modelId": "a2b3ee32f958d2da",
+  "pins": [
+   "INV",
+   "NI",
+   "SYNC",
+   "OSC",
+   "CT",
+   "RT",
+   "DCH",
+   "SS",
+   "CMP",
+   "SHD",
+   "OUA",
+   "GND",
+   "VC",
+   "OUB",
+   "VIN",
+   "VRF"
+  ],
+  "st": "c"
+ },
+ "UC3842B": {
+  "lib": "bordodynov/lib/lib/sub/uc384x.lib",
+  "libSource": "raw",
+  "model": "UC3842B",
+  "modelId": "acfd121961a1da7b",
+  "pins": [
+   "3",
+   "14",
+   "15",
+   "1",
+   "18",
+   "4",
+   "20",
+   "2"
+  ],
+  "st": "w"
+ },
+ "UC3843B": {
+  "lib": "bordodynov/lib/lib/sub/uc384x.lib",
+  "libSource": "raw",
+  "model": "UC3843B",
+  "modelId": "5dd7c24b7de23483",
+  "pins": [
+   "3",
+   "14",
+   "15",
+   "1",
+   "18",
+   "4",
+   "20",
+   "2"
+  ],
+  "st": "w"
+ },
+ "UC3844B": {
+  "lib": "bordodynov/lib/lib/sub/uc384x.lib",
+  "libSource": "raw",
+  "model": "UC3844B",
+  "modelId": "d7e9a3fcd32d7ced",
+  "pins": [
+   "3",
+   "14",
+   "15",
+   "1",
+   "18",
+   "4",
+   "20",
+   "2"
+  ],
+  "st": "w"
+ },
+ "UC3845A1": {
+  "lib": "gh-GLuisF-LTspice/lib/sym/EXTRA/UC/UC384xA/OLD/UC3845A1.lib",
+  "libSource": "raw",
+  "model": "UC3845A1",
+  "modelId": "65cad1c634478198",
+  "pins": [
+   "Err",
+   "Vfb",
+   "Ifb",
+   "Osc",
+   "COM",
+   "Out",
+   "Vcc",
+   "Ref"
+  ],
+  "st": "c"
+ },
+ "UC3845B": {
+  "lib": "bordodynov/lib/lib/sub/uc384x.lib",
+  "libSource": "raw",
+  "model": "UC3845B",
+  "modelId": "2bda548ddb0522a6",
+  "pins": [
+   "3",
+   "14",
+   "15",
+   "1",
+   "18",
+   "4",
+   "20",
+   "2"
+  ],
+  "st": "c"
+ },
+ "UC3846": {
+  "lib": "bordodynov/lib/lib/sym/ValVol/UC3846.lib",
+  "libSource": "raw",
+  "model": "UC3846",
+  "modelId": "452c5e734f298880",
+  "pins": [
+   "Clad",
+   "Vref",
+   "CS-",
+   "CS+",
+   "NI",
+   "INV",
+   "Comp",
+   "Ct",
+   "Rt",
+   "Sync",
+   "Aout",
+   "GRD",
+   "Vc",
+   "Bout",
+   "Vin",
+   "Shdn"
+  ],
+  "st": "c"
+ },
+ "UC3875": {
+  "lib": "bordodynov/lib/lib/sym/ValVol/ValVol.lib",
+  "libSource": "raw",
+  "model": "UC3875",
+  "modelId": "749c977c606a092d",
+  "pins": [
+   "VREF",
+   "EAOUT",
+   "EA-",
+   "EA+",
+   "CS+",
+   "SOFTSTART",
+   "DELAYSET_CD",
+   "OUTD",
+   "OUTC",
+   "VC",
+   "VIN",
+   "PGND",
+   "OUTB",
+   "OUTA",
+   "DELAYSET_AB",
+   "FREQSET",
+   "CLOCKSYNC",
+   "SLOPE",
+   "RAMP",
+   "AGND"
+  ],
+  "st": "c"
+ },
+ "UCC25600": {
+  "lib": "bordodynov/lib/lib/sym/ValVol/UCC25600.lib",
+  "libSource": "raw",
+  "model": "UCC25600",
+  "modelId": "aae81c67ae66bce7",
+  "pins": [
+   "DT",
+   "RT",
+   "OC",
+   "SS",
+   "GD2",
+   "GRD",
+   "VCC",
+   "GD1"
+  ],
+  "st": "c"
+ },
+ "UCC28070": {
+  "lib": "bordodynov/lib/lib/sym/ValVol/ValVol.lib",
+  "libSource": "raw",
+  "model": "UCC28070",
+  "modelId": "84e3a10364220415",
+  "pins": [
+   "CDR",
+   "RDM",
+   "VAO",
+   "VSENSE",
+   "VINAC",
+   "IMO",
+   "RSYNTH",
+   "CSB",
+   "CSA",
+   "PKLMT",
+   "CAOB",
+   "CAOA",
+   "VREF",
+   "GDA",
+   "VCC",
+   "GND",
+   "GDB",
+   "SS",
+   "RT",
+   "DMAX"
+  ],
+  "st": "c"
+ },
+ "UCC28610": {
+  "lib": "bordodynov/lib/lib/sym/ValVol/ValVol.lib",
+  "libSource": "raw",
+  "model": "UCC28610",
+  "modelId": "ad86b6c5a47141ea",
+  "pins": [
+   "FB",
+   "ZCD",
+   "CL",
+   "MOT",
+   "VGG",
+   "DRV",
+   "GN",
+   "VDD"
+  ],
+  "st": "c"
+ },
+ "UCC28722": {
+  "lib": "ti-pspice/SLUM466/UCC28722_PSPICE_TRANS/UCC28722_TRANS.lib",
+  "libSource": "raw",
+  "model": "UCC28722",
+  "modelId": "a71008301dc9e63c",
+  "pins": [
+   "CBC",
+   "VDD",
+   "DRV",
+   "CS",
+   "GND",
+   "VS"
+  ],
+  "st": "c"
+ },
+ "UCC3802": {
+  "lib": "ti-pspice/SLUM514/UCCx802_UCCx813-2_PSPICE_TRANS_UNENCR_18FEB2016/uccx813-2.lib",
+  "libSource": "raw",
+  "model": "UCC3802",
+  "modelId": "c5f86161675be0e8",
+  "pins": [
+   "COMP",
+   "FB",
+   "CS",
+   "CT",
+   "GND",
+   "DRV",
+   "VCC",
+   "VREF"
+  ],
+  "st": "c"
+ },
+ "UCC3803": {
+  "lib": "uncategorized/Bordodynovs Electronics Lib/sub/UCC3803.sub",
+  "libSource": "kicad",
+  "model": "UCC3803",
+  "modelId": "2e4c7d7e3181fbfc",
+  "pins": [
+   "COMP",
+   "FB",
+   "CS",
+   "CT",
+   "GND",
+   "DRV",
+   "VCC",
+   "VREF"
+  ],
+  "st": "c"
+ },
+ "hv9921": {
+  "lib": "bordodynov/lib/lib/sub/hv9921_2_3.lib",
+  "libSource": "raw",
+  "model": "hv9921",
+  "modelId": "f7edb3cb6e648d03",
+  "pins": [
+   "Drain",
+   "GND_",
+   "VDD"
+  ],
+  "st": "c"
+ },
+ "uc3843": {
+  "lib": "bordodynov/lib/lib/sub/UC3843.sub",
+  "libSource": "raw",
+  "model": "uc3843",
+  "modelId": "bc1e037781d538d5",
+  "pins": [
+   "Err",
+   "Vfb",
+   "Ifb",
+   "Osc",
+   "Com",
+   "Out",
+   "Vcc",
+   "Ref"
+  ],
+  "st": "c"
+ },
+ "uc3845a": {
+  "lib": "uncategorized/Bordodynovs Electronics Lib/sub/uc3845a.sub",
+  "libSource": "kicad",
+  "model": "uc3845a",
+  "modelId": "ed8150cde8f817a5",
+  "pins": [
+   "Com",
+   "Err",
+   "Vfb",
+   "Ref",
+   "Osc",
+   "Ifb",
+   "Out",
+   "Vcc"
+  ],
+  "st": "c"
+ }
+}

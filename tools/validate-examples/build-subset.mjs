@@ -30,7 +30,7 @@ let index = JSON.parse(readFileSync(idxPath, 'utf8'));
 // category order / family ids as in build-examples.mjs (that file runs a full build on import, so it cannot be imported)
 const CATEGORY_ORDER = [...new Set(index.map(e => e.category))];
 const FAMILY = Object.fromEntries(index.map(e => [e.category, e.family]));
-for (const [c, f] of [['Discrete switching regulators', 'power'], ['Gate-level logic', 'logic'], ['Discrete data converters', 'mixed']]) if (!CATEGORY_ORDER.includes(c)) { CATEGORY_ORDER.push(c); FAMILY[c] = f; }
+for (const [c, f] of [['Vendor-chip regulators', 'power'], ['Discrete switching regulators', 'power'], ['Gate-level logic', 'logic'], ['Discrete data converters', 'mixed']]) if (!CATEGORY_ORDER.includes(c)) { CATEGORY_ORDER.push(c); FAMILY[c] = f; }
 const netPath = join(root, 'target/netmap.json');
 let nm = {}; try { nm = JSON.parse(readFileSync(netPath, 'utf8')); } catch { /* none */ }
 for (const c of all) {

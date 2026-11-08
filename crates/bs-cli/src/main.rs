@@ -382,7 +382,24 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
         Ok(t) => t,
         Err(c) => return c,
     };
-    let _ = &text;
+    // a circuit with vendor models runs the way the app's Simulate does: the vendor files in ngspice (accurate mode)
+    if bs_cli::mcp::accurate_needed(&text) {
+        let base = Path::new(file).parent().map(|p| p.to_path_buf()).filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+        return match bs_cli::mcp::accurate_simulate(&text, cmd, &sim_params(cmd, args), &base) {
+            Ok(v) => {
+                for d in v.get("diags").and_then(|d| d.as_array()).into_iter().flatten() {
+                    eprintln!("{d}");
+                }
+                write_result(&v, args.opt(&["out", "o"]), file)
+            }
+            Err(e) => {
+                for d in e.as_array().into_iter().flatten() {
+                    println!("{d}");
+                }
+                ExitCode::from(1)
+            }
+        };
+    }
     match bs_cli::sim::simulate_path(Path::new(file), cmd, &sim_params(cmd, args)) {
         Ok(v) => {
             for d in v.get("diags").and_then(|d| d.as_array()).into_iter().flatten() {

@@ -169,6 +169,10 @@ function extParams() {
   }
 }
 
+// Vendor subcircuit parts (DEVICES.md `subckt` row): the model, its library file and pin map.
+if (DEVICES.subckt) for (const k of ['title', 'model', 'lib', 'libSource', 'modelId', 'pinout']) DEVICES.subckt.p[k] ??= [S, null];
+if (DEVICES.subckt) DEVICES.subckt.p.pinmap ??= [A, null];
+
 // Mixed-signal building blocks (DEVICES.md "Mixed-signal building blocks"): parameter names read by the engine
 // (crates/bs-engine/src/devices/blocks.rs, msig.rs, fsm.rs); coeffs / table / states / transitions take JSON values.
 {
