@@ -52,7 +52,7 @@ export function CurvePlot({ pts, c, xs, ys, model, label }: { pts: [number, numb
   const line = (p: [number, number][]) => p.filter(q => isFinite(X(q[0])) && isFinite(Y(q[1]))).map((q, i) => `${i ? 'L' : 'M'}${X(q[0]).toFixed(1)} ${Y(q[1]).toFixed(1)}`).join(' ');
   return (
     <svg class="cv-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Preview of ${label}: ${pts.length} points, x ${xs === 'log' ? 'logarithmic' : 'linear'}, y ${ys === 'log' ? 'logarithmic' : 'linear'}`}>
-      {xt.filter(v => v >= ax.lo * 0.9999 && v <= ax.hi * 1.0001).map(v => <g key={'x' + v}><path d={`M${X(v)} ${PT} L${X(v)} ${H - PB}`} stroke="var(--rule)" fill="none" /><text x={X(v)} y={H - PB + 14} text-anchor="middle" class="ax">{eng(v, dispUnit(c.x_unit))}</text></g>)}
+      {xt.filter(v => v >= ax.lo * 0.9999 && v <= ax.hi * 1.0001).map(v => <g key={'x' + v}><path d={`M${X(v)} ${PT} L${X(v)} ${H - PB}`} stroke="var(--rule)" fill="none" /><text x={X(v)} y={H - PB + 14} text-anchor="middle" class="ax">{eng(v, dispUnit(c.x_unit, { x: c.x }))}</text></g>)}
       {yt.filter(v => v >= ay.lo * 0.9999 && v <= ay.hi * 1.0001).map(v => <g key={'y' + v}><path d={`M${PL} ${Y(v)} L${W - PR} ${Y(v)}`} stroke="var(--rule)" fill="none" /><text x={PL - 5} y={Y(v) + 3} text-anchor="end" class="ax">{eng(v, dispUnit(c.y_unit))}</text></g>)}
       <path d={`M${PL} ${PT} L${PL} ${H - PB} L${W - PR} ${H - PB}`} stroke="var(--muted)" fill="none" />
       {model && model.length > 1 && <path d={line(model)} fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 3" />}
@@ -211,7 +211,7 @@ function Digitizer({ c, tpl, onClose }: { c: TCurve; tpl: Template; onClose: () 
           const set = (i: 0 | 1, val: string) => { const n = [...v] as [string, string]; n[i] = val; upd(isx ? { xv: n } : { yv: n }); };
           return <div class="dig-cal">
             {[0, 1].map(i => <label key={i} class="cond"><span>Point {i + 1} {isx ? 'x' : 'y'}</span>
-              <input class={'fin sm' + (p[i] === undefined ? '' : '')} style="width:90px" value={v[i]} placeholder={dispUnit(unit) || 'value'} aria-label={`${isx ? 'x' : 'y'} axis point ${i + 1} value`} onInput={e => set(i as 0 | 1, (e.currentTarget as HTMLInputElement).value)} />
+              <input class={'fin sm' + (p[i] === undefined ? '' : '')} style="width:90px" value={v[i]} placeholder={dispUnit(unit, isx ? { x: c.x } : undefined) || 'value'} aria-label={`${isx ? 'x' : 'y'} axis point ${i + 1} value`} onInput={e => set(i as 0 | 1, (e.currentTarget as HTMLInputElement).value)} />
               <em>{p[i] === undefined ? 'click the image' : `at pixel ${Math.round(p[i]!)}`}</em></label>)}
             <label class="cond"><span>Scale</span>
               <select class="input sm" aria-label={`${isx ? 'x' : 'y'} axis scale of the image`} value={log ? 'log' : 'lin'} onChange={e => upd(isx ? { xlog: (e.currentTarget as HTMLSelectElement).value === 'log' } : { ylog: (e.currentTarget as HTMLSelectElement).value === 'log' })}>
@@ -241,7 +241,7 @@ function Digitizer({ c, tpl, onClose }: { c: TCurve; tpl: Template; onClose: () 
             </svg>
           </div>
         </div>
-        {values.length > 0 && <p class="wiz-p">Last point read: x {eng(values[values.length - 1][0], dispUnit(c.x_unit))}, y {eng(values[values.length - 1][1], dispUnit(c.y_unit))}</p>}
+        {values.length > 0 && <p class="wiz-p">Last point read: x {eng(values[values.length - 1][0], dispUnit(c.x_unit, { x: c.x }))}, y {eng(values[values.length - 1][1], dispUnit(c.y_unit))}</p>}
       </>}
     </div>
   );
@@ -264,7 +264,7 @@ function PasteBox({ c, onUse, onClose }: { c: TCurve; onUse: (t: ParsedTable, ap
         {t.columns > 2 && <span> The table has {t.columns} number columns. Use <select class="input sm" aria-label="x column" value={t.xCol} onChange={e => setCols({ ...cols, x: Number((e.currentTarget as HTMLSelectElement).value) })}>{Array.from({ length: Math.max(t.xCol, t.yCol, t.columns) + 1 }, (_, i) => <option key={i} value={i}>{t.header[i] || `column ${i + 1}`}</option>)}</select> as x and <select class="input sm" aria-label="y column" value={t.yCol} onChange={e => setCols({ ...cols, y: Number((e.currentTarget as HTMLSelectElement).value) })}>{Array.from({ length: Math.max(t.xCol, t.yCol, t.columns) + 1 }, (_, i) => <option key={i} value={i}>{t.header[i] || `column ${i + 1}`}</option>)}</select> as y.</span>}
         {t.notes.map((n, i) => <div key={i} class="fmsg">{n}</div>)}
         {t.skipped.length > 0 && <div class="muted">Left out {t.skipped.length} line{t.skipped.length > 1 ? 's' : ''}: {t.skipped.slice(0, 3).join(' / ')}{t.skipped.length > 3 ? ' …' : ''}</div>}
-        <div>{t.rows.slice(0, 4).map(r => `${eng(r[0], dispUnit(c.x_unit))}, ${eng(r[1], dispUnit(c.y_unit))}`).join('  ·  ')}{t.rows.length > 4 ? '  …' : ''}</div>
+        <div>{t.rows.slice(0, 4).map(r => `${eng(r[0], dispUnit(c.x_unit, { x: c.x }))}, ${eng(r[1], dispUnit(c.y_unit))}`).join('  ·  ')}{t.rows.length > 4 ? '  …' : ''}</div>
       </div>)}
       <div class="cv-btns">
         <button class="btn2 pri sm" disabled={!t || !!t.error || !t.rows.length} onClick={() => t && onUse(t, false)}>Replace the grid</button>
@@ -329,7 +329,7 @@ function Row({ i, row, issues, c, set, del }: { i: number; row: { x: string; y: 
     <div class="cv-row">
       <span class="muted">{i + 1}</span>
       <input class={'fin' + (bx ? ' bad' : '')} value={row.x} spellcheck={false} aria-label={`${c.label} row ${i + 1} ${c.x}`} aria-invalid={bx ? 'true' : undefined} placeholder="x" onInput={e => set('x', (e.currentTarget as HTMLInputElement).value)} />
-      <span class="unit">{dispUnit(c.x_unit) || '–'}</span>
+      <span class="unit">{dispUnit(c.x_unit, { x: c.x }) || '–'}</span>
       <input class={'fin' + (by ? ' bad' : '')} value={row.y} spellcheck={false} aria-label={`${c.label} row ${i + 1} y`} aria-invalid={by ? 'true' : undefined} placeholder="y" onInput={e => set('y', (e.currentTarget as HTMLInputElement).value)} />
       <span class="unit">{dispUnit(c.y_unit) || '–'}</span>
       <button class="btn2 sm" aria-label={`Remove row ${i + 1} of ${c.label}`} onClick={del}>×</button>
@@ -379,7 +379,7 @@ export function CurveEditor({ c, t, r }: { c: TCurve; t: Template; r: Resolved }
   const condKeys = Object.keys(doc.cond);
   return (
     <div class="fgrp cv" role="group" aria-label={c.label}>
-      <h4>{c.label} <span class="muted">x in {dispUnit(c.x_unit) || 'plain numbers'}, y in {dispUnit(c.y_unit) || 'plain numbers'} · {chk.points.length} point{chk.points.length === 1 ? '' : 's'}</span></h4>
+      <h4>{c.label} <span class="muted">x in {dispUnit(c.x_unit, { x: c.x }) || 'plain numbers'}, y in {dispUnit(c.y_unit) || 'plain numbers'} · {chk.points.length} point{chk.points.length === 1 ? '' : 's'}</span></h4>
       <p class="wiz-p">{c.datasheet_hint ?? `Read points from the "${c.label}" graph.`}</p>
       <div class="cv-tools">
         <label class="cond"><span>x axis</span><select class="input sm" value={xs} aria-label={`${c.label} x axis scale`} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value as Scale; set(d => ({ ...d, xScale: v === defX ? '' : v })); }}><option value="lin">Linear</option><option value="log">Logarithmic</option></select></label>

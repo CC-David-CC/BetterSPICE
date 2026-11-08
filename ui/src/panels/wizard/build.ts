@@ -50,7 +50,9 @@ export function readNum(raw: string | undefined, unit: string): { v?: number; er
 }
 
 /** A template unit as people write it (templates spell Ω "Ohm" and °C "C"). */
-export function dispUnit(u: string): string {
+export function dispUnit(u: string, ctx?: { key?: string; symbol?: string; x?: string }): string {
+  // the templates spell both degrees Celsius and coulombs "C": a charge field (Q_g, Q_rr) or a charge axis shows C
+  if (u === 'C' && ctx && (/^Q/.test(ctx.symbol ?? '') || /^q/.test(ctx.key ?? '') || ctx.x === 'q')) return 'C';
   return u === 'Ohm' ? 'Ω' : u === 'C' ? '°C' : u === 'C/W' ? '°C/W' : u;
 }
 
@@ -96,7 +98,7 @@ export function fieldIssues(f: TField, st: WizState): FieldIssue[] {
     const r = readNum(raw[c], f.unit);
     if (r.err) out.push({ col: c, level: 'error', text: `${c}: ${r.err}` });
     else if (r.v !== undefined && f.range && (r.v < f.range[0] || r.v > f.range[1]))
-      out.push({ col: c, level: 'error', text: `${c} ${eng(r.v, dispUnit(f.unit))} is outside ${eng(f.range[0], dispUnit(f.unit))} to ${eng(f.range[1], dispUnit(f.unit))} (the sanity range of the part standard; check the sign and the prefix)` });
+      out.push({ col: c, level: 'error', text: `${c} ${eng(r.v, dispUnit(f.unit, f))} is outside ${eng(f.range[0], dispUnit(f.unit, f))} to ${eng(f.range[1], dispUnit(f.unit, f))} (the sanity range of the part standard; check the sign and the prefix)` });
   }
   if ((n.min !== undefined && n.typ !== undefined && n.min > n.typ) || (n.typ !== undefined && n.max !== undefined && n.typ > n.max) || (n.min !== undefined && n.max !== undefined && n.min > n.max))
     out.push({ col: 'field', level: 'error', text: 'min, typ and max must be in increasing order (min ≤ typ ≤ max)' });
@@ -149,7 +151,7 @@ export function crossIssues(t: Template | undefined, st: WizState): CrossIssue[]
     const a = get(r.a, r.ca), b = get(r.b, r.cb);
     if (!a || !b || a.v === undefined || b.v === undefined || a.f.unit !== b.f.unit) continue;
     if (r.op === '<=' ? a.v <= b.v * (1 + 1e-9) : a.v < b.v) continue;
-    out.push({ keys: [r.a, r.b], level: r.level ?? 'warn', text: `${a.f.label} ${eng(a.v, dispUnit(a.f.unit))} is ${r.op === '<' ? 'not below' : 'above'} ${b.f.label} ${eng(b.v, dispUnit(b.f.unit))}: ${r.why}. Check the values and the columns.` });
+    out.push({ keys: [r.a, r.b], level: r.level ?? 'warn', text: `${a.f.label} ${eng(a.v, dispUnit(a.f.unit, a.f))} is ${r.op === '<' ? 'not below' : 'above'} ${b.f.label} ${eng(b.v, dispUnit(b.f.unit, b.f))}: ${r.why}. Check the values and the columns.` });
   }
   // a second forward-voltage point at a lower current must have the lower voltage
   const vf = fld('vf'), lo = fld('vf_low');

@@ -152,7 +152,7 @@ function FieldRow({ f, t }: { f: TField; t?: Template }) {
           <input key={c} class={'fin' + (bad(c) || (bad('field') && v[c]) ? ' bad' : '')} value={v[c] ?? ''} placeholder="–" aria-label={`${f.label} ${c}`} aria-invalid={bad(c) ? 'true' : undefined} spellcheck={false}
             onFocus={() => patch({ focus: f.key })} onInput={e => setValue(f.key, c, (e.currentTarget as HTMLInputElement).value)} />
         ) : <span key={c} class="fin na" aria-hidden="true">–</span>)}
-        <span class="unit">{dispUnit(f.unit) || '–'}</span>
+        <span class="unit">{dispUnit(f.unit, f) || '–'}</span>
         <span class="hint">
           <label class={'pgw' + (bad('page') ? ' bad' : '')} title="Datasheet page"><span>p.</span><input class="pg" value={v.page ?? ''} placeholder="?" aria-label={`${f.label} datasheet page`} onInput={e => setValue(f.key, 'page', (e.currentTarget as HTMLInputElement).value)} /></label>
           <span>{f.datasheet_hint ?? 'See the Electrical Characteristics table.'}</span>
@@ -165,7 +165,7 @@ function FieldRow({ f, t }: { f: TField; t?: Template }) {
               onFocus={() => patch({ focus: f.key })} onInput={e => setCond(f.key, c, (e.currentTarget as HTMLInputElement).value)} /><em>{dispUnit(condUnit(c))}</em></label>
           ))}</span> : null}
           {showReq.map((i, k) => <span key={k} class={i.level === 'error' ? 'fmsg err' : 'fmsg'} role={i.level === 'error' ? 'alert' : undefined}>{i.text}</span>)}
-          {kept.length ? <span class="muted" title="The file has this value and the wizard keeps it as it is.">Also in the file: {kept.map(c => `${c} ${eng(Number((v.extra as any)[c]), dispUnit(f.unit))}`).join(', ')}</span> : null}
+          {kept.length ? <span class="muted" title="The file has this value and the wizard keeps it as it is.">Also in the file: {kept.map(c => `${c} ${eng(Number((v.extra as any)[c]), dispUnit(f.unit, f))}`).join(', ')}</span> : null}
         </div>
       ) : null}
     </div>
