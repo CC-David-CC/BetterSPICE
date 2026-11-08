@@ -523,7 +523,7 @@ impl Headless {
             "tolerance" => {
                 let d = self.doc_mut()?.clone();
                 let accurate = accurate_needed(&d.to_string());
-                let mut r = crate::tol_cmd::tolerance(&d, self.path.as_deref(), a, accurate)?;
+                let r = crate::tol_cmd::tolerance(&d, self.path.as_deref(), a, accurate)?;
                 Ok(r)
             }
             "measure" => {

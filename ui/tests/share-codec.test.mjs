@@ -13,7 +13,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../e
 const files = fs.readdirSync(root, { recursive: true }).map(String).filter(f => f.endsWith('.bsc')).sort();
 const docs = files.map(f => [f, JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'))]);
 
-test('there are 644 examples', () => { assert.equal(files.length, 644); });
+// every example file is in examples/index.json and nothing else (the count grows as examples are added)
+const indexed = (j => (Array.isArray(j) ? j : j.examples) ?? [])(JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')));
+test('every example file is listed in the index', () => { assert.equal(files.length, indexed.length); assert.ok(files.length >= 644); });
 
 test('encode then decode is identical for every example (deflate)', async () => {
   const lens = [];
