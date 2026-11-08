@@ -293,11 +293,31 @@ mod imp {
         e::from_file(f).map_err(conv)
     }
 
+    /// The file's options, with `reltol` from the call when given (`--reltol 1e-6`, used by tools/robustness).
+    fn sim_options(c: &e::Circuit, params: &Value) -> Result<e::analysis::SimOptions, Vec<DiagJson>> {
+        let mut o = e::analysis::SimOptions::for_circuit(c);
+        if let Some(r) = num_strict(params, &["reltol"], "simulation")? {
+            if !(r > 0.0 && r < 1.0) {
+                return Err(vec![DiagJson::error("E_PARAM", format!("reltol {r} must be between 0 and 1."), "Use for example --reltol 1e-3.")]);
+            }
+            o.reltol = r;
+        }
+        if let Some(r) = text(params, &["rescue"]) {
+            o.rescue = match r.to_ascii_lowercase().as_str() {
+                "on" | "true" | "1" => true,
+                "off" | "false" | "0" => false,
+                _ => return Err(vec![DiagJson::error("E_PARAM", format!("rescue `{r}` is not on or off."), "Use --rescue off to switch the convergence doctor off.")]),
+            };
+        }
+        Ok(o)
+    }
+
     pub fn simulate_circuit(c: &e::Circuit, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
         let c = c.clone();
         match analysis.to_ascii_lowercase().as_str() {
             "op" | "dc_op" => {
-                let r = e::analysis::op(&c).map_err(conv)?;
+                let o = sim_options(&c, params)?;
+                let r = e::analysis::op_with(&c, &o).map_err(conv)?;
                 ser(&r, "op")
             }
             "tran" | "transient" => {
@@ -314,7 +334,7 @@ mod imp {
                     )]);
                 }
                 // the integration method of Setup (F6): `method` in the call, else the file's sim.simulate.method (trap | gear | be)
-                let mut o = e::analysis::SimOptions::for_circuit(&c);
+                let mut o = sim_options(&c, params)?;
                 if let Some(m) = text(params, &["method"]) {
                     o.method = e::analysis::Method::from_setup(m).ok_or_else(|| {
                         vec![DiagJson::error("E_PARAM", format!("The integration method `{m}` is not one of trap, gear, be."), "Use method trap, gear or be (the built-in engine runs gear as backward Euler).")]
@@ -348,7 +368,8 @@ mod imp {
                         "Use for example --fstart 1 --fstop 1meg.",
                     )]);
                 }
-                let r = e::analysis::ac(&c, &source, f_start, f_stop, ppd).map_err(conv)?;
+                let o = sim_options(&c, params)?;
+                let r = e::analysis::ac_with(&c, &source, f_start, f_stop, ppd, &o).map_err(conv)?;
                 ser(&r, "ac")
             }
             "dc" | "dc_sweep" | "dcsweep" => {
@@ -366,7 +387,8 @@ mod imp {
                         "Use a non-zero step with the same sign as stop - start.",
                     )]);
                 }
-                let r = e::analysis::dc_sweep(&c, &source, start, stop, step).map_err(conv)?;
+                let o = sim_options(&c, params)?;
+                let r = e::analysis::dc_sweep_with(&c, &source, start, stop, step, &o).map_err(conv)?;
                 ser(&r, "dc")
             }
             other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{other}`."), "Use one of: op, tran, ac, dc.")]),
@@ -436,6 +458,30 @@ mod tests {
         let e = super::simulate(RC, "tran", &json!({"stop": "1m", "maxStep": "10u", "method": "rk4"})).expect_err("unknown method");
         assert_eq!(e[0].code, "E_PARAM");
         assert!(e[0].message.contains("rk4"), "{:?}", e[0]);
+    }
+
+    /// `reltol` reaches the engine in every analysis (tools/robustness runs the suite at 1e-6), and a value outside (0, 1) is refused.
+    #[test]
+    fn reltol_is_taken_and_checked() {
+        use serde_json::json;
+        for (an, p) in [
+            ("op", json!({"reltol": "1e-6"})),
+            ("tran", json!({"stop": "1m", "maxStep": "10u", "reltol": "1e-6"})),
+            ("ac", json!({"source": "V1", "reltol": "1e-6"})),
+            ("dc", json!({"source": "V1", "start": "0", "stop": "1", "step": "0.5", "reltol": "1e-6"})),
+        ] {
+            super::simulate(RC, an, &p).unwrap_or_else(|d| panic!("{an}: {d:?}"));
+        }
+        // `rescue` switches the convergence doctor off (tools/robustness runs BetterSPICE both ways)
+        for r in ["off", "on"] {
+            super::simulate(RC, "op", &json!({ "rescue": r })).unwrap_or_else(|d| panic!("rescue {r}: {d:?}"));
+        }
+        let e = super::simulate(RC, "op", &json!({ "rescue": "maybe" })).expect_err("rescue maybe");
+        assert_eq!(e[0].code, "E_PARAM");
+        for bad in ["0", "1", "-1e-3", "inf", "x"] {
+            let e = super::simulate(RC, "op", &json!({ "reltol": bad })).expect_err(bad);
+            assert_eq!(e[0].code, "E_PARAM", "{bad}: {:?}", e[0]);
+        }
     }
 }
 

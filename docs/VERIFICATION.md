@@ -200,3 +200,7 @@ AC Bode with gain at f start, peak gain, -3 dB band and gain / phase margins, en
 versions, and the verification status of every device type used (from `verification/status.json`).
 Analysis settings come from `sim.simulate` / `sim.ac` in the file, else from the circuit's
 `.verify.json`.
+
+## Against other simulators
+
+`docs/ROBUSTNESS.md` runs the same decks through ngspice and LTspice as well and counts how many run to the end and how well they agree (tools/robustness).
