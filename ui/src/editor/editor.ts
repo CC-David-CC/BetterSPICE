@@ -311,6 +311,12 @@ export class Editor {
       this.fitted = true; viewKept = true; fitSeen = C.fitRequest.peek();
     }
     this.markDirty();
+    // Setting canvas.width above cleared the canvas, and a ResizeObserver runs after this frame's
+    // requestAnimationFrame draw and before the paint: without a draw here every frame of a window or pane resize
+    // painted an empty schematic. Draw now, once the frame loop runs (tools/qa/resize-blank.mjs).
+    if (this.raf && this.fitted) {
+      try { this.needDraw = false; this.draw(performance.now()); } catch (e) { this.needDraw = true; console.error(e); }
+    }
   }
   toWorld(sx: number, sy: number): [number, number] { return [(sx - this.ox) / this.scale, (sy - this.oy) / this.scale]; }
   snap(sx: number, sy: number): Pt { const [x, y] = this.toWorld(sx, sy); return [Math.round(x / G), Math.round(y / G)]; }
