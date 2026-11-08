@@ -12,7 +12,7 @@
 <p align="center">
   <img src="docs/readme/brand/badge-engine.svg" alt="engine: Rust and WebAssembly">
   <img src="docs/readme/brand/badge-systems.svg" alt="runs on Windows, macOS and Linux">
-  <img src="docs/readme/brand/badge-status.svg" alt="status: beta 0.3.0">
+  <img src="docs/readme/brand/badge-status.svg" alt="status: beta 0.3.2">
   <br>
   <img src="docs/readme/brand/badge-ngspice.svg" alt="1,850 of 1,850 signals within tolerance of ngspice">
   <img src="docs/readme/brand/badge-models.svg" alt="169,551 vendor models">
@@ -46,7 +46,7 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 | **1,850 of 1,850** signals within tolerance of ngspice | **169,551** vendor SPICE models from more than 70 manufacturers | **702** example circuits that open and run |
 | **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
-**Version 0.3.0 beta.** The accuracy figures are from `bspice verify`, run on 8 November 2026.
+**Version 0.3.2 beta**, for Windows, macOS, Ubuntu, Arch and any Linux as an AppImage. The accuracy figures are from `bspice verify`, run on 8 November 2026.
 
 ## Live, from the first wire
 
@@ -195,7 +195,14 @@ It does not run compiled firmware. [docs/MCU_PERIPHERALS.md](docs/MCU_PERIPHERAL
 </tr>
 </table>
 
-Most imported boards draw straight away. Fewer solve a DC operating point on the first try, and the Diagnostics tab names the part and the fix. **File > Generate report** writes one self-contained HTML page with the schematic, the parts against their ratings, every analysis you ran, the tolerance results, the spectrum and the diagnostics.
+Most imported boards draw straight away. Fewer solve a DC operating point on the first try, and the Diagnostics tab names the part and the fix. **File > Generate report** writes one self-contained HTML page with the schematic, the parts against their ratings, every analysis you ran, the tolerance results, the spectrum and the diagnostics. While it runs, a panel shows which step it is on, a bar, the time so far and **Cancel**, and when it is done it asks where to save the page.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/manual/img/report-dialog.jpg" alt="The Generate report dialog: ten sections with a tick each, which ones have a result, and Run what is missing"><br><sub>Pick the sections. The dialog says which analyses have a result and can run the missing ones first.</sub></td>
+<td width="50%"><img src="docs/manual/img/report-progress.jpg" alt="The report progress panel: step 3 of 4, the tolerance analysis at run 38 of 200, a bar and Cancel"><br><sub>The report being made: step 3 of 4, the tolerance analysis at run 38 of 200, with Cancel.</sub></td>
+</tr>
+</table>
 
 **File > Share link** puts the circuit into a web address. Whoever opens it sees the circuit running in a browser viewer with the scope, sliders and inspector, and nothing is uploaded. **Export interactive HTML** saves the viewer, the engine and the circuit in one file of about 3.7 MB that opens by double-click.
 
@@ -205,7 +212,7 @@ Most imported boards draw straight away. Fewer solve a DC operating point on the
 
 Connect Claude Code through `bspice mcp`, or any tool through the WebSocket control API. The agent edits the circuit you have open: the top bar says what it is doing, its cursor marks the part, and the Activity tab logs each edit. You can see every change as it happens.
 
-From 0.2.4 (Windows now, the other systems with their next build), scripts and agents without MCP use the same tools from the shell: `bspice app add-part res --at 10,0`, `bspice app simulate tran --stop 10m`, `bspice app screenshot -o shot.png`. Each command prints JSON, and `bspice app help` lists them all.
+From 0.2.4 on Windows and 0.3.2 on macOS and Linux, scripts and agents without MCP use the same tools from the shell: `bspice app add-part res --at 10,0`, `bspice app simulate tran --stop 10m`, `bspice app screenshot -o shot.png`. Each command prints JSON, and `bspice app help` lists them all.
 
 ## 702 circuits to start from
 
@@ -217,30 +224,44 @@ Press **E**. The examples run from a voltage divider to switching converters, PL
 
 BetterSPICE is in beta and this repository is private until the beta ends. Every file below is on the [releases page](https://github.com/arwidcool/BetterSPICE/releases), with a `SHA256SUMS.txt` beside it.
 
-**Full** includes the vendor model library. **App only** is the program alone, and the library can be added later.
+**Full** includes the vendor model library. **App only** is the program alone, and the library can be added later. The installers are still 0.2.1 and 0.2.2: install one, then **Help > Check for updates** brings it to 0.3.2 in one step.
 
 | System | Full | App only | Updates |
 |---|---|---|---|
-| **Windows** 10 and 11, x64 | [Full setup 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Windows-Full-Setup.exe), 1,037 MB | [Setup 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Windows-Setup.exe), 75 MB. Library later: [Model Library setup](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Model-Library-Setup.exe), 898 MB | In the app, to 0.2.4 |
-| **macOS** 11 or later, Apple Silicon | [Full installer 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-macOS-arm64-Full.pkg), 825 MB: the app in Applications and the library in one install | [.dmg 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-macOS-arm64.dmg), 55 MB | In the app, about 55 MB. The library stays |
-| **Ubuntu 24.04** and other Debian-based systems | [Full .deb 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Linux-Full-amd64.deb), 821 MB | [.deb 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Linux-amd64.deb), 60 MB. Library later: [library .deb](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Model-Library-all.deb), 507 MB | In the app, to 0.2.2 |
-| **Arch Linux** and derivatives | Three packages, installed together with `sudo pacman -U ./betterspice-*.pkg.tar.zst`: [betterspice-full](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-full-0.2.1-1-x86_64.pkg.tar.zst), [betterspice](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-0.2.1-1-x86_64.pkg.tar.zst) (53 MB), [betterspice-models](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-models-0.2.1-1-x86_64.pkg.tar.zst) (607 MB) | [betterspice](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-0.2.1-1-x86_64.pkg.tar.zst) alone, 53 MB. [Arch notes](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Arch-README.md) | In the app, to 0.2.2 |
-| **NixOS** and Nix | [Prebuilt closure](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-full-closure-x86_64-linux.nar.zst), 868 MB: import it and nothing is built ([store paths](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-NixOS-STORE-PATHS.txt)) | [Flake 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-flake-0.2.1.tar.gz), 41 MB, builds on your machine. The full build also needs the [library zip](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Model-Library.zip), 897 MB. [NixOS notes](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-NixOS-README.md) | A new flake |
-| **Any Linux**, x86-64 | [AppImage Full 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-Full-x86_64.AppImage), 449 MB | [AppImage 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-x86_64.AppImage), 136 MB. On NixOS: [run-betterspice-nixos.sh](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/run-betterspice-nixos.sh) | Replace the file |
+| **Windows** 10 and 11, x64 | [Full setup 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Windows-Full-Setup.exe), 1,037 MB | [Setup 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Windows-Setup.exe), 75 MB. Library later: [Model Library setup](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Model-Library-Setup.exe), 898 MB | In the app, to 0.3.2 |
+| **macOS** 11 or later, Apple Silicon | [Full installer 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-macOS-arm64-Full.pkg), 825 MB: the app in Applications and the library in one install | [.dmg 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-macOS-arm64.dmg), 55 MB | In the app, to 0.3.2: the whole app, 62 MB. The library stays |
+| **Ubuntu 24.04** and other Debian-based systems | [Full .deb 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Linux-Full-amd64.deb), 821 MB | [.deb 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Linux-amd64.deb), 60 MB. Library later: [library .deb](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Model-Library-all.deb), 507 MB | In the app, to 0.3.2 |
+| **Arch Linux** and derivatives | Three packages, installed together with `sudo pacman -U ./betterspice-*.pkg.tar.zst`: [betterspice-full](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-full-0.2.1-1-x86_64.pkg.tar.zst), [betterspice](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-0.2.1-1-x86_64.pkg.tar.zst) (53 MB), [betterspice-models](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-models-0.2.1-1-x86_64.pkg.tar.zst) (607 MB) | [betterspice](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-0.2.1-1-x86_64.pkg.tar.zst) alone, 53 MB. [Arch notes](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Arch-README.md) | In the app, to 0.3.2 |
+| **NixOS** and Nix | [Prebuilt closure](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-full-closure-x86_64-linux.nar.zst), 868 MB: import it and nothing is built ([store paths](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-NixOS-STORE-PATHS.txt)) | [Flake 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-flake-0.2.1.tar.gz), 41 MB, builds on your machine. The full build also needs the [library zip](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Model-Library.zip), 897 MB. [NixOS notes](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-NixOS-README.md) | A new flake. NixOS stays at 0.2.1 for now |
+| **Any Linux**, x86-64 | [AppImage Full 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-Full-x86_64.AppImage), 449 MB | [AppImage 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-x86_64.AppImage), 136 MB. On NixOS: [run-betterspice-nixos.sh](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/run-betterspice-nixos.sh) | The app offers the [0.3.2 AppImage](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.3.2/BetterSPICE-0.3.2-Linux-x86_64.AppImage), 143 MB. Or replace the file yourself |
 
-**Patches for a copy that is already installed**, the same files the app downloads itself: [Windows 0.3.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.3.0/BetterSPICE-0.3.0-Windows-Patch.exe) (61 MB), [Debian 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-deb-Patch) (58 MB) and [Arch 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Arch-Patch) (55 MB). Checksums of the installers are in [SHA256SUMS-installers.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/SHA256SUMS-installers.txt).
+**0.3.2 updates for a copy that is already installed**, the same files the app downloads itself. Each one brings any copy from 0.2.0 on straight to 0.3.2:
 
-**0.2.3, 0.2.4 and 0.3.0 are out for Windows only so far.** The changes in 0.2.3 and 0.2.4 are in how AI agents and scripts drive the window. 0.3.0 adds the features under What's new, so the 0.2.2 builds for macOS and Linux do not have them.
+| System | Update | Size |
+|---|---|---|
+| Windows | [BetterSPICE-0.3.2-Windows-Patch.exe](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.3.2/BetterSPICE-0.3.2-Windows-Patch.exe) | 61 MB |
+| macOS | [BetterSPICE-0.3.2-macOS-arm64.app.tar.gz](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.3.2/BetterSPICE-0.3.2-macOS-arm64.app.tar.gz), the whole app | 62 MB |
+| Ubuntu and Debian | [BetterSPICE-0.3.2-Linux-deb-Patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.3.2/BetterSPICE-0.3.2-Linux-deb-Patch) | 66 MB |
+| Arch | [BetterSPICE-0.3.2-Arch-Patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.3.2/BetterSPICE-0.3.2-Arch-Patch) | 62 MB |
+| AppImage | [BetterSPICE-0.3.2-Linux-x86_64.AppImage](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.3.2/BetterSPICE-0.3.2-Linux-x86_64.AppImage), the whole app | 143 MB |
+
+Checksums are in the [0.3.2 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.3.2/SHA256SUMS.txt), and those of the installers in [SHA256SUMS-installers.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/SHA256SUMS-installers.txt).
+
+**macOS and Linux catch up with 0.3.2.** 0.2.3 to 0.3.1 came out for Windows only. 0.3.2 brings all of it to macOS, Ubuntu, Arch and the AppImage at once.
 
 The setups are not code-signed yet, so Windows SmartScreen asks once, and on a Mac you allow the first start in System Settings > Privacy & Security > Open Anyway.
 
 ### Updates
 
-**Help > Check for updates** looks for new versions on this repository's [releases](https://github.com/arwidcool/BetterSPICE/releases). An update is a signed patch of only the files that changed, 50 to 60 MB. If anything fails, the old files go back, and your circuits, settings and model library are not touched. One patch works from any older version it names, and it also runs by itself: double-click it on Windows, or run it with `sudo` on Linux.
+**Help > Check for updates** looks for new versions on this repository's [releases](https://github.com/arwidcool/BetterSPICE/releases). On Windows, Debian and Arch an update is a signed patch of only the files that changed, about 60 MB. On a Mac it replaces the whole app, and an AppImage is replaced by the new file. If anything fails, the old files go back, and your circuits, settings and model library are not touched. One patch works from any older version it names, and it also runs by itself: double-click it on Windows, or run it with `sudo` on Linux.
 
 While the repository is private, a copy needs a read-only token in `update.json` to check. See the `Update Access` folder beside the installers.
 
 ## What's new
+
+**0.3.2** (Windows, macOS, Ubuntu, Arch and the AppImage). The first update since 0.2.2 for macOS and Linux, so they now have everything from 0.2.3 to 0.3.1 below. The user manual and the in-app guide show the report dialog and its progress panel, and every picture in the PDF manual is the current one.
+
+**0.3.1** (Windows). **Generate report** shows its progress: which step it is on, a bar, the time so far and **Cancel**, then asks where to save the report. Before, nothing showed while the report ran its analyses. **Keep trapezoidal** now closes the long-run notice, which came straight back before.
 
 **0.3.0** (Windows). Tolerance analysis, as Monte Carlo or worst case, with a histogram, the yield against limits and the parts that matter. Named measurements with limits and PASS or FAIL, and a kept run as a dashed reference. A probe measures voltage, current or both. The scope has FFT, Logic and Console tabs, and Fit Y on a paused, zoomed run. The energy view draws where the power goes and checks that it balances. When a run does not converge, the engine retries with other settings and names the one that worked. Gear-2 is now a real second order method. Parts warn when they run over a power, voltage or current rating, and a long Simulate shows its estimate first. The MCU language takes named pins, Arduino style code and board names, shows pin states while it runs and exports an Arduino sketch or an STM32 HAL file. The Part Wizard has a Curves step with pasted tables, a digitizer and model fits, and 1,310 fields. Vendor models show key figures. A circuit can be shared as a link for the browser viewer or as one interactive HTML file. The report covers every analysis in depth. Robustness against ngspice and LTspice is measured and published. 702 examples, including 8 regulators on vendor chips and 50 circuits that are usually built wrong. A new logo.
 
@@ -256,10 +277,10 @@ While the repository is private, a copy needs a read-only token in `update.json`
 
 ## Known limits
 
-- The Mac build is new. It is built, installed and tested on GitHub's Mac runners, where the Full installer puts all 207,849 library files in place and a TI vendor model simulates from them, but no one has used it on their own Mac yet. Its ngspice runs on one thread, and the TI follower reads 1.0001127213997085 V, 51 picovolts from the other systems.
+- The Mac build is new. It is built, installed and tested on GitHub's Mac runners, where the Full installer puts all 207,849 library files in place and a TI vendor model simulates from them, but no one has used it on their own Mac yet. The 0.3.2 build went through the same install and vendor-model run there, but the in-app update from 0.2.2 to 0.3.2 has not yet been tried on a Mac. Its ngspice runs on one thread, and the TI follower reads 1.0001127213997085 V, 51 picovolts from the other systems.
 
 - PSpice-encrypted TI models need PSpice for TI, on Windows or under Wine on Linux. Without it they use fitted models, and BetterSPICE says so.
-- Linux packages are built and tested on Ubuntu 24.04 and current Arch, on a virtual display. Other distributions, a real GPU and Wayland are not tested.
+- Linux packages are built and tested on Ubuntu 24.04 and current Arch, on a virtual display. The 0.3.2 Debian and Arch patches were applied there to the real 0.2.0 and 0.2.1 packages, and the patched app started and found the update. The AppImage update was built the same way but not run. Other distributions, a real GPU and Wayland are not tested.
 - After a patch on Arch, installing a newer package may need `--overwrite /usr/lib/BetterSPICE/update.json`.
 
 ## Build from source
