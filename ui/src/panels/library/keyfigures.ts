@@ -42,6 +42,7 @@ export interface KeyFigureSet {
 }
 
 interface Row {
+  digits?: number;
   id: string; label: string; unit: string; scale?: number; m?: string[]; abs?: boolean; p?: string; pcalc?: string; calc?: string; ds?: string;
   cond?: string; condBy?: Record<string, string>; onlyKinds?: string[]; dsLabel?: string;
 }
@@ -76,24 +77,24 @@ export function sheetOf(mpn: string): SheetEntry | undefined {
 
 // ---------- writing numbers ----------
 const unitText = (u: string) => u.replace(/Ohm/g, 'Ω');
-const plain = (x: number) => String(Number(x.toPrecision(3)));
+const plain = (x: number, digits = 3) => String(Number(x.toPrecision(digits)));
 const BARE = (u: string) => u === '' || u.startsWith('ppm');
 
 /** A value with its unit, three significant digits, SI prefix where the unit takes one. */
-export function fmtValue(v: number, unit: string, scale?: number): string {
+export function fmtValue(v: number, unit: string, scale?: number, digits = 3): string {
   if (!isFinite(v)) return '–';
   // a value far below what the unit can mean is the solver's rounding, not a figure: "-5.7 pV" of offset is 0 V
   if ((unit === 'V' && Math.abs(v) < 1e-9) || (unit === 'A' && Math.abs(v) < 1e-14)) return `0${TS}${unit}`;
-  if (scale !== undefined) return `${plain(v * scale)}${TS}${unitText(unit)}`;
-  if (BARE(unit)) return unit ? `${plain(v)}${TS}${unit}` : plain(v);
-  return eng(v, unitText(unit));
+  if (scale !== undefined) return `${plain(v * scale, digits)}${TS}${unitText(unit)}`;
+  if (BARE(unit)) return unit ? `${plain(v, digits)}${TS}${unit}` : plain(v, digits);
+  return eng(v, unitText(unit), digits);
 }
 
 function sheetValue(row: Row, e: SheetEntry): SheetValue | undefined {
   const f = row.ds ? e.fig[row.ds] : undefined;
   if (!f) return undefined;
   const parts: string[] = [];
-  const w = (x: number) => fmtValue(x, row.unit, row.scale);
+  const w = (x: number) => fmtValue(x, row.unit, row.scale, row.digits);
   if (f.min !== undefined && f.max !== undefined && f.typ === undefined) parts.push(`${w(f.min)} to ${w(f.max)}`);
   else {
     if (f.typ !== undefined) parts.push(`typ ${w(f.typ)}`);
@@ -169,12 +170,12 @@ export function buildFigures(input: FigureInput): KeyFigureSet | undefined {
     let have = false;
     if (row.calc) {
       const c = haveBench ? CALCS[row.calc]?.(m, input) : undefined;
-      if (c) { have = true; if (c.value !== undefined) { value = c.value; text = fmtValue(c.value, row.unit, row.scale); } else text = c.text ?? ''; cond = c.cond ?? cond; }
+      if (c) { have = true; if (c.value !== undefined) { value = c.value; text = fmtValue(c.value, row.unit, row.scale, row.digits); } else text = c.text ?? ''; cond = c.cond ?? cond; }
     } else if (row.m) {
       for (const k of row.m) {
         const v = num(m, k);
         if (v === undefined) continue;
-        value = row.abs ? Math.abs(v) : v; text = fmtValue(value, row.unit, row.scale); have = true;
+        value = row.abs ? Math.abs(v) : v; text = fmtValue(value, row.unit, row.scale, row.digits); have = true;
         if (row.condBy?.[k]) cond = row.condBy[k];
         break;
       }
@@ -183,7 +184,7 @@ export function buildFigures(input: FigureInput): KeyFigureSet | undefined {
       const v = input.params[row.p];
       if (typeof v === 'number' && isFinite(v) && !(row.p === 'cjo' && v === 0)) {
         value = row.pcalc === 'db' ? 20 * Math.log10(Math.max(v, 1e-30)) : v;
-        text = fmtValue(value, row.unit, row.scale); have = true;
+        text = fmtValue(value, row.unit, row.scale, row.digits); have = true;
         source = input.cls === 'exact' ? 'card' : 'fit'; cond = row.cond && source === 'fit' ? row.cond : undefined;
       }
     }

@@ -30,20 +30,20 @@ pub fn figure_kinds() -> Vec<String> {
 const PREFIX: [(f64, &str); 10] = [(1e12, "T"), (1e9, "G"), (1e6, "M"), (1e3, "k"), (1.0, ""), (1e-3, "m"), (1e-6, "\u{b5}"), (1e-9, "n"), (1e-12, "p"), (1e-15, "f")];
 const NO_PREFIX: [&str; 9] = ["dB", "dBV", "dBA", "dBm", "\u{b0}", "deg", "%", "\u{b0}C", "\u{b0}C/W"];
 
-/// JavaScript `Number.prototype.toPrecision(3)` for the ranges used here, with trailing zeros kept (the callers trim them).
-fn to_precision3(x: f64) -> String {
+/// JavaScript `Number.prototype.toPrecision(d)` for the ranges used here (a value that would print in exponent form is written
+/// without decimals, as the callers do), with trailing zeros kept (the callers trim them).
+fn to_precision(x: f64, d: usize) -> String {
     if x == 0.0 {
-        return "0.00".into();
+        return format!("{:.*}", d - 1, 0.0);
     }
-    let e = x.abs().log10().floor() as i32;
-    let r = format!("{:.2e}", x);
+    let r = format!("{:.*e}", d - 1, x);
     // rounding may have carried into the next decade (9.996 -> 1.00e1)
-    let e = r.split('e').nth(1).and_then(|s| s.parse::<i32>().ok()).unwrap_or(e);
-    if e >= 3 {
+    let e = r.split('e').nth(1).and_then(|s| s.parse::<i32>().ok()).unwrap_or(0);
+    if e >= d as i32 {
         return format!("{:.0}", x);
     }
-    let d = (2 - e).max(0) as usize;
-    format!("{:.*}", d, x)
+    let dec = (d as i32 - 1 - e).max(0) as usize;
+    format!("{:.*}", dec, x)
 }
 
 fn trim_zeros(s: &str) -> String {
@@ -55,8 +55,8 @@ fn trim_zeros(s: &str) -> String {
 }
 
 /// `String(Number(x.toPrecision(3)))`
-fn plain(x: f64) -> String {
-    let s = trim_zeros(&to_precision3(x));
+fn plain(x: f64, digits: usize) -> String {
+    let s = trim_zeros(&to_precision(x, digits));
     if s == "-0" {
         "0".into()
     } else {
@@ -65,7 +65,7 @@ fn plain(x: f64) -> String {
 }
 
 /// A value with its SI prefix and unit, three significant digits.
-pub fn eng(v: f64, unit: &str) -> String {
+pub fn eng(v: f64, unit: &str, digits: usize) -> String {
     if !v.is_finite() {
         return "\u{2013}".into();
     }
@@ -82,10 +82,10 @@ pub fn eng(v: f64, unit: &str) -> String {
     }
     for (m, p) in PREFIX {
         if a >= m * 0.9995 {
-            return format!("{} {p}{unit}", trim_zeros(&to_precision3(v / m)));
+            return format!("{} {p}{unit}", trim_zeros(&to_precision(v / m, digits)));
         }
     }
-    format!("{} f{unit}", to_precision3(v / 1e-15))
+    format!("{} f{unit}", to_precision(v / 1e-15, digits))
 }
 
 fn unit_text(u: &str) -> String {
@@ -93,7 +93,7 @@ fn unit_text(u: &str) -> String {
 }
 
 /// A value with its unit (`scale` applied first), as `fmtValue` in keyfigures.ts.
-pub fn fmt_value(v: f64, unit: &str, scale: Option<f64>) -> String {
+pub fn fmt_value(v: f64, unit: &str, scale: Option<f64>, digits: usize) -> String {
     if !v.is_finite() {
         return "\u{2013}".into();
     }
@@ -101,12 +101,12 @@ pub fn fmt_value(v: f64, unit: &str, scale: Option<f64>) -> String {
         return format!("0 {unit}");
     }
     if let Some(s) = scale {
-        return format!("{} {}", plain(v * s), unit_text(unit));
+        return format!("{} {}", plain(v * s, digits), unit_text(unit));
     }
     if unit.is_empty() || unit.starts_with("ppm") {
-        return if unit.is_empty() { plain(v) } else { format!("{} {unit}", plain(v)) };
+        return if unit.is_empty() { plain(v, digits) } else { format!("{} {unit}", plain(v, digits)) };
     }
-    eng(v, &unit_text(unit))
+    eng(v, &unit_text(unit), digits)
 }
 
 // ---------- datasheet ----------
@@ -135,7 +135,8 @@ fn sheet_value(row: &Value, e: &Value) -> Option<Value> {
     let f = e["fig"].get(ds)?.as_object()?;
     let unit = row["unit"].as_str().unwrap_or("");
     let scale = row["scale"].as_f64();
-    let w = |x: f64| fmt_value(x, unit, scale);
+    let digits = row["digits"].as_u64().unwrap_or(3) as usize;
+    let w = |x: f64| fmt_value(x, unit, scale, digits);
     let (typ, min, max) = (f.get("typ").and_then(|x| x.as_f64()), f.get("min").and_then(|x| x.as_f64()), f.get("max").and_then(|x| x.as_f64()));
     let mut parts: Vec<String> = vec![];
     if min.is_some() && max.is_some() && typ.is_none() {
@@ -186,9 +187,9 @@ fn calc(name: &str, m: &Map<String, Value>, adjustable: bool) -> Option<Calc> {
         "opamp_tested" => {
             let vs = num(m, "vs")?;
             // `input_bias` is the input level the follower was biased at when it does not work at mid-supply (not a current)
-            let base = if num(m, "single_supply").is_some_and(|x| x != 0.0) { format!("{} V single supply", plain(2.0 * vs)) } else { format!("\u{b1}{} V supply", plain(vs)) };
+            let base = if num(m, "single_supply").is_some_and(|x| x != 0.0) { format!("{} V single supply", plain(2.0 * vs, 3)) } else { format!("\u{b1}{} V supply", plain(vs, 3)) };
             t(match num(m, "input_bias") {
-                Some(cm) => format!("{base}, input held at {} V", plain(cm)),
+                Some(cm) => format!("{base}, input held at {} V", plain(cm, 3)),
                 None => base,
             })
         }
@@ -200,15 +201,15 @@ fn calc(name: &str, m: &Map<String, Value>, adjustable: bool) -> Option<Calc> {
         "cmp_tested" => {
             let vp = num(m, "vp").unwrap_or(5.0);
             t(match num(m, "vn") {
-                Some(n) => format!("{} V and {} V supply", plain(vp), plain(n)),
-                None => format!("{} V supply", plain(vp)),
+                Some(n) => format!("{} V and {} V supply", plain(vp, 3), plain(n, 3)),
+                None => format!("{} V supply", plain(vp, 3)),
             })
         }
         "reg_vdo" => {
             let d = num(m, "vdo")?;
             let cond = match num(m, "vout") {
                 // an adjustable part also feeds the bench divider (240 + 720 Ohm)
-                Some(vo) if vo > 0.0 => format!("at {} load, Vout drops 2 %", eng(vo / 500.0 + if adjustable { vo / 960.0 } else { 0.0 }, "A")),
+                Some(vo) if vo > 0.0 => format!("at {} load, Vout drops 2 %", eng(vo / 500.0 + if adjustable { vo / 960.0 } else { 0.0 }, "A", 3)),
                 _ => "Vout drops 2 %".into(),
             };
             Some(Calc { value: Some(d), text: None, cond: Some(cond) })
@@ -289,7 +290,7 @@ pub fn build(inp: &Input) -> Option<Value> {
                     match c.value {
                         Some(x) => {
                             value = Some(x);
-                            text = fmt_value(x, unit, scale);
+                            text = fmt_value(x, unit, scale, row["digits"].as_u64().unwrap_or(3) as usize);
                         }
                         None => text = c.text.unwrap_or_default(),
                     }
@@ -303,7 +304,7 @@ pub fn build(inp: &Input) -> Option<Value> {
                 if let Some(x) = num(m, key) {
                     let x = if row["abs"].as_bool() == Some(true) { x.abs() } else { x };
                     value = Some(x);
-                    text = fmt_value(x, unit, scale);
+                    text = fmt_value(x, unit, scale, row["digits"].as_u64().unwrap_or(3) as usize);
                     have = true;
                     if let Some(c) = row["condBy"].get(key).and_then(|c| c.as_str()) {
                         cond = Some(c.to_string());
@@ -318,7 +319,7 @@ pub fn build(inp: &Input) -> Option<Value> {
                     if !(pk == "cjo" && x == 0.0) {
                         let x = if row["pcalc"] == "db" { 20.0 * x.max(1e-30).log10() } else { x };
                         value = Some(x);
-                        text = fmt_value(x, unit, scale);
+                        text = fmt_value(x, unit, scale, row["digits"].as_u64().unwrap_or(3) as usize);
                         have = true;
                         source = if inp.cls == Some("exact") { "card" } else { "fit" };
                         cond = if source == "fit" { row["cond"].as_str().map(|s| s.to_string()) } else { None };
@@ -486,18 +487,20 @@ mod tests {
 
     #[test]
     fn numbers_are_written_like_the_ui() {
-        assert_eq!(eng(0.0369015, "\u{3a9}"), "36.9 m\u{3a9}");
-        assert_eq!(eng(810196.0, "Hz"), "810 kHz");
-        assert_eq!(eng(1.96e-9, "F"), "1.96 nF");
-        assert_eq!(eng(103.87, "dB"), "104 dB");
-        assert_eq!(eng(69.7323, "\u{b0}"), "69.7\u{b0}");
-        assert_eq!(eng(5.0, "V"), "5 V");
-        assert_eq!(eng(0.9996, "V"), "1 V");
-        assert_eq!(fmt_value(222550.0, "V/\u{b5}s", Some(1e-6)), "0.223 V/\u{b5}s");
-        assert_eq!(fmt_value(-5.65495e-12, "V", None), "0 V");
-        assert_eq!(fmt_value(25.0, "ppm/\u{b0}C", None), "25 ppm/\u{b0}C");
-        assert_eq!(fmt_value(130.2, "", None), "130");
-        assert_eq!(fmt_value(f64::NAN, "V", None), "\u{2013}");
+        assert_eq!(eng(0.0369015, "\u{3a9}", 3), "36.9 m\u{3a9}");
+        assert_eq!(eng(810196.0, "Hz", 3), "810 kHz");
+        assert_eq!(eng(1.96e-9, "F", 3), "1.96 nF");
+        assert_eq!(eng(103.87, "dB", 3), "104 dB");
+        assert_eq!(eng(69.7323, "\u{b0}", 3), "69.7\u{b0}");
+        assert_eq!(eng(5.0, "V", 3), "5 V");
+        assert_eq!(eng(2.49669, "V", 4), "2.497 V");
+        assert_eq!(eng(5.00414, "V", 4), "5.004 V");
+        assert_eq!(eng(0.9996, "V", 3), "1 V");
+        assert_eq!(fmt_value(222550.0, "V/\u{b5}s", Some(1e-6), 3), "0.223 V/\u{b5}s");
+        assert_eq!(fmt_value(-5.65495e-12, "V", None, 3), "0 V");
+        assert_eq!(fmt_value(25.0, "ppm/\u{b0}C", None, 3), "25 ppm/\u{b0}C");
+        assert_eq!(fmt_value(130.2, "", None, 3), "130");
+        assert_eq!(fmt_value(f64::NAN, "V", None, 3), "\u{2013}");
     }
 
     #[test]

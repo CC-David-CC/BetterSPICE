@@ -46,7 +46,7 @@
     "regulator": {
       "title": "Regulator",
       "rows": [
-        { "id": "vout", "label": "Output voltage", "unit": "V", "m": ["vout"], "ds": "vout", "cond": "500 Ohm load, input swept" },
+        { "id": "vout", "label": "Output voltage", "unit": "V", "digits": 4, "m": ["vout"], "ds": "vout", "cond": "500 Ohm load, input swept" },
         { "id": "vdo", "label": "Dropout voltage", "unit": "V", "calc": "reg_vdo", "ds": "vdo" },
         { "id": "iq", "label": "Quiescent current", "unit": "A", "m": ["iq"], "ds": "iq", "cond": "input 3 V above the output" },
         { "id": "line", "label": "Line regulation", "unit": "mV/V", "scale": 1000, "m": ["line_reg"], "cond": "top of the input sweep" },
@@ -60,7 +60,7 @@
     "reference": {
       "title": "Voltage reference",
       "rows": [
-        { "id": "vref", "label": "Reference voltage", "unit": "V", "m": ["vref"], "p": "v", "ds": "vref" },
+        { "id": "vref", "label": "Reference voltage", "unit": "V", "digits": 4, "m": ["vref"], "p": "v", "ds": "vref" },
         { "id": "rout", "label": "Dynamic resistance", "unit": "Ohm", "m": ["rout"], "p": "rout", "ds": "zka", "cond": "shunt reference, 10 V to 15 V supply" },
         { "id": "line", "label": "Line regulation", "unit": "mV/V", "scale": 1000, "m": ["line_reg"], "cond": "series reference, 10 V to 15 V input" },
         { "id": "vinmin", "label": "Input needed for regulation", "unit": "V", "m": ["vin_min"] },

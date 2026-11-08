@@ -25,7 +25,7 @@
   "Measured with ±5 V supply [bench]"
  ],
  "LM7805": [
-  "Output voltage 5 V [bench] (500 Ω load, input swept), datasheet typ 5 V · min 4.9 V · max 5.1 V",
+  "Output voltage 5.004 V [bench] (500 Ω load, input swept), datasheet typ 5 V · min 4.9 V · max 5.1 V",
   "Dropout voltage 1.35 V [bench] (at 10 mA load, Vout drops 2 %), datasheet 2 V",
   "Quiescent current 7.58 mA [bench] (input 3 V above the output), datasheet max 6 mA",
   "Line regulation 0.234 mV/V [bench] (top of the input sweep)",
@@ -46,7 +46,7 @@
   "Measured with ±5 V supply, input held at 2.25 V [bench]"
  ],
  "LM317 adjustable": [
-  "Output voltage with the bench divider 5.22 V [bench] (the divider sets about 5 V)",
+  "Output voltage with the bench divider 5.221 V [bench] (the divider sets about 5 V)",
   "Dropout voltage 1.49 V [bench] (at 15.9 mA load, Vout drops 2 %)",
   "Line regulation 0.91 mV/V [bench] (top of the input sweep)",
   "Load regulation (output resistance) 11.7 mΩ [bench] (0 to 100 mA)",
@@ -95,7 +95,7 @@
   "Measured with 5 V supply [bench]"
  ],
  "TL431": [
-  "Reference voltage 2.5 V [bench], datasheet typ 2.5 V · min 2.44 V · max 2.55 V",
+  "Reference voltage 2.497 V [bench], datasheet typ 2.495 V · min 2.44 V · max 2.55 V",
   "Dynamic resistance 317 mΩ [bench] (shunt reference, 10 V to 15 V supply), datasheet typ 200 mΩ · max 500 mΩ",
   "Minimum operating current typ 400 µA · max 1 mA [datasheet]"
  ],
