@@ -124,7 +124,7 @@ fn summary(cx: &Ctx) -> String {
     } else if limited == 0 {
         verdict_tile("Measurements", "na", &format!("{n} measurements, none with limits"), "Without a limit a measurement cannot fail.")
     } else {
-        verdict_tile("Measurements", "pass", &format!("All {n} measurements pass"), &format!("{limited} have limits."))
+        verdict_tile("Measurements", "pass", &format!("All {n} measurements pass"), &format!("{limited} {} limits.", if limited == 1 { "has" } else { "have" }))
     });
     // 2. tolerance
     v.push_str(&match &cx.tol {
