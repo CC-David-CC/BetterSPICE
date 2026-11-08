@@ -12,7 +12,7 @@ import { Dock } from '@/panels/scope/Dock';
 import { Resizer } from '@/shell/Resizer';
 import { Timebase } from '@/shell/Timebase';
 import { lazyComponent } from '@/shell/lazy';
-import { Icon } from '@/shell/icons';
+import { Icon, Wordmark } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { theme, voltageColours, toasts, dismissToast, holdToast, hiddenPanes, togglePane, docTitle } from '@/state/ui';
 import { viewFit, dirty } from '@/state/circuit';
@@ -33,7 +33,7 @@ function Bar() {
   return (
     <div class="tool vbar" role="toolbar" aria-label="Viewer">
       <div class="tool-row">
-        <div class="tg vmark"><b>BetterSPICE</b><span>Viewer</span></div>
+        <div class="tg vmark"><Wordmark height={18} /><span>Viewer</span></div>
         <div class="tg vname" title={ready ? doc.value.name : ''}><span>{ready ? doc.value.name : 'No circuit'}</span></div>
         {ready && <>
           <div class="tg wide">
