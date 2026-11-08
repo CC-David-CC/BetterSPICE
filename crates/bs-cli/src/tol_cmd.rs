@@ -148,7 +148,8 @@ pub fn tolerance(doc: &Value, path: Option<&Path>, a: &Value, accurate: bool) ->
         return Err(err(format!("`runs` must be between 1 and {}.", tolerance::MAX_RUNS)));
     }
     let seed = num(a, &["seed"])?.unwrap_or(1.0).max(0.0) as u64;
-    let metric = match a.get("metric").and_then(|v| v.as_str()) {
+    // an empty `metric` is "the default" (the window's setup tab stores it that way), not a measurement called ``
+    let metric = match a.get("metric").and_then(|v| v.as_str()).map(str::trim).filter(|m| !m.is_empty()) {
         Some(m) => defs.iter().position(|d| d.name.eq_ignore_ascii_case(m)).ok_or_else(|| err(format!("There is no measurement named `{m}` to order the corners by.")))?,
         None => 0,
     };
@@ -224,6 +225,18 @@ mod tests {
         assert_eq!(a, b, "the same seed gives the same answer");
         let c = h.call("tolerance", &json!({"analysis": "op", "runs": 200, "seed": 2, "measurements": vout()})).unwrap();
         assert_ne!(a, c);
+    }
+
+    #[test]
+    fn an_empty_metric_is_the_default_one() {
+        let mut h = open(divider());
+        let plain = h.call("tolerance", &json!({"analysis": "op", "mode": "worst", "measurements": vout()})).unwrap();
+        for m in ["", "  "] {
+            let r = h.call("tolerance", &json!({"analysis": "op", "mode": "worst", "metric": m, "measurements": vout()})).unwrap();
+            assert_eq!(r, plain, "metric {m:?}");
+        }
+        let e = h.call("tolerance", &json!({"analysis": "op", "mode": "worst", "metric": "nope", "measurements": vout()})).unwrap_err();
+        assert!(e.message.contains("no measurement named `nope`"), "{}", e.message);
     }
 
     #[test]
