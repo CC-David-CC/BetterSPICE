@@ -175,10 +175,13 @@ checks['dcm-boost-pfc-uc3843-230vac-400v'] = (R, doc) => {
   const src = doc.parts.find(p => p.id === 'VAC').p, vac = Float64Array.from(T, (t) => src.amp * Math.sin(2 * Math.PI * src.freq * t));
   const iin = Float64Array.from(R.get('I(VAC)'), (x) => -x);
   const m = pf(R, vac, iin, src.freq, t0, t1), vo = stat(R, arr(R, 'OUT'), t0, t1), pout = stat(R, mul(arr(R, 'OUT'), arr(R, 'OUT')), t0, t1).mean / 1500;
-  R.logs.push(`input power ${m.P.toFixed(1)} W, output power ${pout.toFixed(1)} W, line current ${m.Ir.toFixed(3)} A rms, fundamental ${m.i1.toFixed(3)} A rms, power factor ${m.pf.toFixed(3)}, THD ${(m.thd * 100).toFixed(1)} %`);
+  // power factor of the 50 Hz band alone (fundamental and harmonics 2 to 21): the rest of the line current is switching ripple that an EMI filter removes
+  const iLf = m.i1 * Math.sqrt(1 + m.thd ** 2), pfLf = m.P / (m.Vr * iLf);
+  R.logs.push(`input power ${m.P.toFixed(1)} W, output power ${pout.toFixed(1)} W, line current ${m.Ir.toFixed(3)} A rms, fundamental ${m.i1.toFixed(3)} A rms, power factor ${m.pf.toFixed(3)}, THD ${(m.thd * 100).toFixed(1)} %, 50 Hz band alone ${iLf.toFixed(3)} A rms and power factor ${pfLf.toFixed(3)}, switching ripple ${Math.sqrt(m.Ir ** 2 - iLf ** 2).toFixed(3)} A rms`);
   return [
     ...want(R, 'power factor', m.pf, 0.81, 0.05),
-    ...want(R, 'current THD', m.thd, 0.30, 0.08),
+    ...want(R, 'current THD of the 50 Hz band (harmonics 2 to 21)', m.thd, 0.30, 0.08),
+    ...want(R, 'power factor of the 50 Hz band', pfLf, 0.955, 0.03),
     ...want(R, 'input power', m.P, 124.5, 10, ' W'),
     ...want(R, 'output voltage', vo.mean, 424, 12, ' V'),
     ...want(R, 'efficiency', pout / m.P, 0.96, 0.05),
