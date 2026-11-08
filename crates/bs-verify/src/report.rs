@@ -3,14 +3,13 @@
 //! AC Bode with margins, FFT of a probe, diagnostics, versions and the verification status of each
 //! device class used. Self-contained HTML that prints cleanly to PDF.
 
-use bs_engine::analysis::{self, SimOptions};
+use bs_engine::analysis::SimOptions;
 use bs_engine::{Circuit, Waves};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::html::{esc, now_utc, page_head};
-use crate::measure::{fft, margins, measure};
-use crate::plot::{chart, si, Axes, Trace};
+use crate::html::{esc, now_utc};
+use crate::plot::si;
 use crate::{device_class, fmt};
 
 #[derive(Clone, Debug, Default)]
@@ -28,6 +27,94 @@ pub struct ReportOptions {
     pub ac: Option<AcSettings>,
     /// Verification status JSON (`verification/status.json`); found automatically when None.
     pub status_json: Option<String>,
+    /// Section ids to include (see [`SECTIONS`]); None: every section.
+    pub sections: Option<Vec<String>>,
+    /// Run the analyses that have no result yet. Without it, a section whose analysis was not run says so.
+    pub run_missing: bool,
+    /// The analyses the app has run for this circuit in the session (`tran`, `ac`, `dc`, `step`, `tol`, `fft`).
+    /// None (the command line and the agent tool): the analyses the circuit file has a setup for.
+    pub ran: Option<Vec<String>>,
+    /// The kept reference run, drawn dashed behind the matching plots.
+    pub reference: Option<RefRun>,
+    /// FFT window: hann, hamming, blackman, blackmanharris, flattop or rect. Default: the circuit's FFT setup, else Hann.
+    pub fft_window: Option<String>,
+    /// `dark`, `light` or `auto` (the viewer's own colour scheme, the default). Print is always on paper.
+    pub theme: Option<String>,
+}
+
+/// A kept reference run: x (time, swept value or frequency) and named series (volts or amperes, or gain in dB for AC).
+#[derive(Clone, Debug, Default)]
+pub struct RefRun {
+    /// `tran`, `dc` or `ac`.
+    pub kind: String,
+    pub label: String,
+    pub x: Vec<f64>,
+    pub series: Vec<(String, Vec<f64>)>,
+}
+
+/// Section ids, in page order, with their titles.
+pub const SECTIONS: &[(&str, &str)] = &[
+    ("summary", "Summary"),
+    ("parts", "Schematic and parts"),
+    ("tran", "Transient"),
+    ("ac", "AC"),
+    ("dc", "DC sweep and operating point"),
+    ("step", "Parameter step"),
+    ("tol", "Tolerance"),
+    ("spectrum", "Spectrum"),
+    ("diagnostics", "Diagnostics and run notes"),
+    ("appendix", "Appendix"),
+];
+
+impl ReportOptions {
+    pub fn wants(&self, id: &str) -> bool {
+        self.sections.as_ref().is_none_or(|s| s.iter().any(|x| x == id))
+    }
+
+    /// Options from a JSON object: `sections` (array or comma separated text), `runMissing`, `theme`, `fftProbe`,
+    /// `fftWindow`, `ran` (array) and `reference` ({kind, label, x, series: [{name, values}]}). Unknown section names are
+    /// refused with the list of valid ones.
+    pub fn from_json(v: &Value) -> Result<ReportOptions, String> {
+        let mut o = ReportOptions::default();
+        let text = |k: &str| v.get(k).and_then(|x| x.as_str()).map(str::trim).filter(|s| !s.is_empty()).map(String::from);
+        o.fft_probe = text("fftProbe");
+        o.fft_window = text("fftWindow");
+        o.run_missing = v.get("runMissing").and_then(|x| x.as_bool()).unwrap_or(false);
+        if let Some(t) = text("theme") {
+            let t = t.to_ascii_lowercase();
+            if !["dark", "light", "auto"].contains(&t.as_str()) {
+                return Err(format!("Unknown report theme `{t}`. Use dark, light or auto."));
+            }
+            o.theme = Some(t);
+        }
+        let list = |k: &str| -> Option<Vec<String>> {
+            match v.get(k)? {
+                Value::Array(a) => Some(a.iter().filter_map(|x| x.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()),
+                Value::String(s) => Some(s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()),
+                _ => None,
+            }
+        };
+        if let Some(sel) = list("sections") {
+            if !(sel.len() == 1 && sel[0] == "all") && !sel.is_empty() {
+                for id in &sel {
+                    if !SECTIONS.iter().any(|(k, _)| k == id) {
+                        return Err(format!("Unknown report section `{id}`. Sections: {}.", SECTIONS.iter().map(|(k, _)| *k).collect::<Vec<_>>().join(", ")));
+                    }
+                }
+                o.sections = Some(sel);
+            }
+        }
+        o.ran = list("ran");
+        if let Some(r) = v.get("reference").filter(|r| r.is_object()) {
+            let nums = |x: Option<&Value>| x.and_then(|a| a.as_array()).map(|a| a.iter().map(|n| n.as_f64().unwrap_or(f64::NAN)).collect::<Vec<f64>>()).unwrap_or_default();
+            let series: Vec<(String, Vec<f64>)> = r.get("series").and_then(|s| s.as_array()).map(|a| a.iter().filter_map(|s| Some((s.get("name")?.as_str()?.to_string(), nums(s.get("values"))))).collect()).unwrap_or_default();
+            let kind = r.get("kind").and_then(|k| k.as_str()).unwrap_or("tran").to_string();
+            if !series.is_empty() && ["tran", "dc", "ac"].contains(&kind.as_str()) {
+                o.reference = Some(RefRun { kind, label: r.get("label").and_then(|k| k.as_str()).unwrap_or("kept run").to_string(), x: nums(r.get("x")), series });
+            }
+        }
+        Ok(o)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -163,7 +250,7 @@ pub fn load_status(o: &ReportOptions) -> Vec<DeviceStatus> {
 
 /// Inline an SVG from the editor: only the `<svg>` element, no scripts, event handlers or external
 /// references (the report stays self-contained and inert). None when it is not an SVG.
-fn safe_svg(s: &str) -> Option<String> {
+pub fn safe_svg(s: &str) -> Option<String> {
     let start = s.find("<svg")?;
     let end = s.rfind("</svg>")? + 6;
     if end <= start {
@@ -198,7 +285,7 @@ fn safe_svg(s: &str) -> Option<String> {
     Some(out)
 }
 
-fn b64(data: &[u8]) -> String {
+pub fn b64(data: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut s = String::with_capacity(data.len() * 4 / 3 + 4);
     for c in data.chunks(3) {
@@ -212,12 +299,13 @@ fn b64(data: &[u8]) -> String {
 }
 
 /// A probe resolved to engine series names.
-struct Probe {
-    label: String,
-    unit: &'static str,
+#[derive(Clone, Debug)]
+pub struct Probe {
+    pub label: String,
+    pub unit: &'static str,
     /// tran series name(s): (plus, minus) for vd
-    plus: String,
-    minus: Option<String>,
+    pub plus: String,
+    pub minus: Option<String>,
 }
 
 fn net_series(c: &Circuit, at: Option<[i32; 2]>) -> Option<String> {
@@ -269,7 +357,7 @@ fn series_values(w: &Waves, name: &str) -> Option<Vec<f64>> {
     w.get(name).map(|s| s.values.clone())
 }
 
-fn probe_values(w: &Waves, p: &Probe) -> Option<Vec<f64>> {
+pub fn probe_values(w: &Waves, p: &Probe) -> Option<Vec<f64>> {
     let a = series_values(w, &p.plus)?;
     match &p.minus {
         Some(m) => {
@@ -280,11 +368,8 @@ fn probe_values(w: &Waves, p: &Probe) -> Option<Vec<f64>> {
     }
 }
 
-fn opt_t(v: Option<f64>, unit: &str) -> String {
-    v.map(|x| fmt(x, unit)).unwrap_or_else(|| "–".into())
-}
 
-fn param_text(v: &Value) -> String {
+pub fn param_text(v: &Value) -> String {
     match v {
         Value::Number(n) => n.as_f64().map(|x| si(x)).unwrap_or_else(|| n.to_string()),
         Value::String(s) => {
@@ -307,7 +392,7 @@ fn param_text(v: &Value) -> String {
     }
 }
 
-fn model_source(kind: &str, p: &serde_json::Map<String, Value>) -> String {
+pub fn model_source(kind: &str, p: &serde_json::Map<String, Value>) -> String {
     for k in ["lib", "file", "subckt", "model"] {
         if let Some(Value::String(s)) = p.get(k) {
             return format!("{k}: {s}{}", if device_class(kind) == "exact" && k == "model" { " (parameters as listed; built-in ngspice equations)" } else { "" });
@@ -320,318 +405,14 @@ fn model_source(kind: &str, p: &serde_json::Map<String, Value>) -> String {
     }
 }
 
-/// Build the report. `file` names the circuit in messages and the header.
-pub fn build(json: &str, file: &str, o: &ReportOptions) -> Result<String, String> {
-    let parsed = bs_engine::parse(json).map_err(|d| format!("{file} cannot be parsed: {}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join(" | ")))?;
-    build_circuit(parsed, file, o)
+/// The note under the part list about what the device classes mean.
+pub fn device_note() -> String {
+    "Exact-class parts use ngspice's own model equations and are compared with ngspice point by point. Approximate-class parts are built-in behavioural models. Vendor models are read from the library file named in the source column.".into()
 }
 
-/// Report of an already netlisted circuit (e.g. from `bs_engine::load_path`, child sheets resolved).
-pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String, String> {
-    let diags = bs_engine::validate(&c);
-    let has_err = diags.iter().any(|d| d.is_error());
-    let (ev, nv) = crate::versions();
-    let title = if c.file.name.is_empty() { file.to_string() } else { c.file.name.clone() };
-    let mut h = page_head(&format!("{title}: report"));
-    h.push_str("<main>");
-    h.push_str(&format!("<h1>{}</h1>", esc(&title)));
-    if !c.file.description.is_empty() {
-        h.push_str(&format!("<p>{}</p>", esc(&c.file.description)));
-    }
-    h.push_str(&format!(
-        "<div class=\"kv\"><div>file</div><div>{}</div><div>generated</div><div>{}</div><div>engine</div><div>{}</div><div>ngspice</div><div>{}</div><div>parts / nets</div><div>{} / {}</div></div>",
-        esc(file),
-        now_utc(),
-        esc(&ev),
-        esc(&nv),
-        c.parts.iter().filter(|p| p.kind != "gnd").count(),
-        c.nets.len()
-    ));
-
-    if let Some(svg) = o.schematic_svg.as_ref().and_then(|s| safe_svg(s)) {
-        h.push_str("<h2>Schematic</h2>");
-        h.push_str(&format!("<div class=\"schsvg\">{svg}</div>"));
-    } else if let Some(png) = &o.schematic_png {
-        h.push_str("<h2>Schematic</h2>");
-        h.push_str(&format!("<img class=\"sch\" alt=\"schematic of {}\" src=\"data:image/png;base64,{}\">", esc(&title), b64(png)));
-    }
-
-    // diagnostics
-    h.push_str("<h2>Diagnostics</h2>");
-    let mut run_diags: Vec<bs_engine::Diag> = diags.clone();
-    let (probes, probe_problems) = resolve_probes(&c);
-    // an fft probe that is not in the circuit used to fall back to the first probe without a word
-    if let Some(l) = &o.fft_probe {
-        if !probes.iter().any(|p| &p.label == l) {
-            let have: Vec<&str> = probes.iter().map(|p| p.label.as_str()).collect();
-            return Err(if have.is_empty() {
-                format!("The FFT probe `{l}` does not exist: the circuit has no probes. Add a probe or drop the FFT option.")
-            } else {
-                format!("The FFT probe `{l}` is not in the circuit; probes: {}.", have.join(", "))
-            });
-        }
-    }
-    if diags.is_empty() && probe_problems.is_empty() {
-        h.push_str("<p class=\"pass\">No problems found by the pre-solve checks.</p>");
-    }
-
-    // parts
-    let mut parts_html = String::from("<h2>Parts</h2><table><tr><th>id</th><th>type</th><th>class</th><th>parameters</th><th>model source</th></tr>");
-    for (pi, p) in c.parts.iter().enumerate() {
-        if p.kind == "gnd" {
-            continue;
-        }
-        let params: Vec<String> = p.p.iter().map(|(k, v)| format!("{k} = {}", param_text(v))).collect();
-        let _ = pi;
-        parts_html.push_str(&format!(
-            "<tr><td>{}</td><td>{}{}</td><td>{}</td><td>{}</td><td class=\"sub\">{}</td></tr>",
-            esc(&p.id),
-            esc(&p.kind),
-            p.variant.as_deref().map(|v| format!(" ({})", esc(v))).unwrap_or_default(),
-            device_class(&p.kind),
-            if params.is_empty() { "defaults (docs/DEVICES.md)".into() } else { esc(&params.join(", ")) },
-            esc(&model_source(&p.kind, &p.p))
-        ));
-    }
-    parts_html.push_str("</table>");
-
-    // settings from the verification sidecar (x.verify.json) when the circuit has none of its own
-    let side: Option<crate::Spec> = std::fs::read_to_string(crate::spec_path(std::path::Path::new(file))).ok().and_then(|t| serde_json::from_str(&t).ok());
-    let side_tran = side.as_ref().and_then(|s| {
-        s.analyses.iter().find_map(|a| match a {
-            crate::AnalysisSpec::Tran { stop, max_step, .. } => Some((*stop, *max_step)),
-            _ => None,
-        })
-    });
-    let side_ac = side.as_ref().and_then(|s| {
-        s.analyses.iter().find_map(|a| match a {
-            crate::AnalysisSpec::Ac { source, fstart, fstop, ppd, .. } => Some(AcSettings { source: source.clone(), fstart: *fstart, fstop: *fstop, ppd: *ppd }),
-            _ => None,
-        })
-    });
-    let mut body = String::new();
-    if !has_err {
-        let so = SimOptions::default();
-        // operating point
-        match analysis::op_with(&c, &so) {
-            Ok(op) => {
-                run_diags.extend(op.diags.iter().cloned());
-                body.push_str(&format!("<h2>Operating point</h2><div class=\"sub\">found by {} in {} Newton iterations</div>", esc(&op.method), op.iters));
-                body.push_str("<div class=\"plots\"><div><table><tr><th>net</th><th class=\"n\">voltage</th></tr>");
-                for n in 1..c.nets.len() {
-                    body.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td></tr>", esc(&c.nets[n].name), fmt(op.node_v[n], "V")));
-                }
-                body.push_str("</table></div><div><table><tr><th>part</th><th class=\"n\">current (pin 1, into part)</th><th class=\"n\">power (absorbed)</th></tr>");
-                for (i, p) in c.parts.iter().enumerate() {
-                    if p.kind == "gnd" {
-                        continue;
-                    }
-                    let i0 = op.pin_i.get(i).and_then(|v| v.first()).copied().unwrap_or(0.0);
-                    let pw = op.power.get(i).copied().unwrap_or(0.0);
-                    body.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>", esc(&p.id), fmt(i0, "A"), fmt(pw, "W")));
-                }
-                body.push_str("</table></div></div>");
-            }
-            Err(d) => {
-                run_diags.extend(d.iter().cloned());
-                body.push_str("<h2>Operating point</h2><p class=\"fail\">No operating point: see diagnostics.</p>");
-            }
-        }
-
-        // transient
-        let tran = o.tran.or_else(|| c.file.sim.simulate.as_ref().and_then(|s| s.stop.map(|st| (st, s.max_step.unwrap_or(st / 1000.0)))));
-        let tran = tran.or(side_tran);
-        let tran = tran.or(if probes.is_empty() { None } else { Some((1e-3, 1e-6)) });
-        if let Some((stop, ms)) = tran {
-            body.push_str(&format!("<h2>Transient</h2><div class=\"sub\">0 .. {}, max step {}</div>", fmt(stop, "s"), fmt(ms, "s")));
-            match analysis::tran_with(&c, stop, ms, &so) {
-                Ok(w) => {
-                    run_diags.extend(w.diags.iter().cloned());
-                    if probes.is_empty() {
-                        body.push_str("<p class=\"sub\">The circuit has no probes; add probes to get waveforms and measurements here.</p>");
-                    }
-                    body.push_str("<table><tr><th>probe</th><th class=\"n\">min</th><th class=\"n\">max</th><th class=\"n\">mean</th><th class=\"n\">RMS</th><th class=\"n\">p-p</th><th class=\"n\">frequency</th><th class=\"n\">duty</th><th class=\"n\">rise 10-90</th><th class=\"n\">fall 90-10</th><th class=\"n\">ripple</th></tr>");
-                    let mut plots = String::new();
-                    let colors = ["var(--tr1)", "var(--tr2)", "var(--tr3)", "var(--tr4)", "var(--tr5)", "var(--tr6)"];
-                    for (k, p) in probes.iter().enumerate() {
-                        let Some(y) = probe_values(&w, p) else {
-                            body.push_str(&format!("<tr><td>{}</td><td colspan=\"10\" class=\"fail\">no waveform ({} not in the results)</td></tr>", esc(&p.label), esc(&p.plus)));
-                            continue;
-                        };
-                        let m = measure(&w.t, &y);
-                        let u = p.unit;
-                        body.push_str(&format!(
-                            "<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
-                            esc(&p.label),
-                            fmt(m.min, u),
-                            fmt(m.max, u),
-                            fmt(m.mean, u),
-                            fmt(m.rms, u),
-                            fmt(m.pp, u),
-                            opt_t(m.freq, "Hz"),
-                            m.duty.map(|d| format!("{:.2} %", 100.0 * d)).unwrap_or_else(|| "–".into()),
-                            opt_t(m.rise, "s"),
-                            opt_t(m.fall, "s"),
-                            fmt(m.ripple, u)
-                        ));
-                        let (dx, dy) = crate::compare::decimate(&w.t, &[&y], 600);
-                        plots.push_str(&format!(
-                            "<div class=\"plot\">{}</div>",
-                            chart(
-                                &[Trace { x: &dx, y: &dy[0], color: colors[k % colors.len()], dashed: false, width: 1.8, label: &p.label }],
-                                &Axes { x_unit: "s", y_unit: u, title: &p.label, width: 1000.0, height: 240.0, ..Axes::default() }
-                            )
-                        ));
-                    }
-                    body.push_str("</table>");
-                    body.push_str("<div class=\"sub\">Frequency and duty from mid-level crossings over the last periods; ripple = p-p over the last period (or the last 10 % of the run when not periodic); rise / fall = last full 10-90 % edge of the whole swing.</div>");
-                    body.push_str(&format!("<div class=\"plots\">{plots}</div>"));
-                    // FFT
-                    let fp = o.fft_probe.as_ref().and_then(|l| probes.iter().find(|p| &p.label == l)).or_else(|| probes.first());
-                    if let Some(p) = fp {
-                        if let Some(y) = probe_values(&w, p) {
-                            // whole periods after start-up when the signal is periodic (rectangular window,
-                            // no leakage, exact harmonics); else the second half with a Hann window
-                            let m = measure(&w.t, &y);
-                            let (k0, k1, hann, what) = match m.freq {
-                                Some(fq) => {
-                                    let mid = 0.5 * (m.max + m.min);
-                                    let ups: Vec<f64> = (1..w.t.len()).filter(|&k| y[k - 1] < mid && y[k] >= mid).map(|k| w.t[k]).filter(|&t| t >= 0.2 * stop).collect();
-                                    if ups.len() >= 2 {
-                                        let (a, b) = (ups[0], ups[ups.len() - 1]);
-                                        let np = ((b - a) * fq).round();
-                                        (w.t.partition_point(|&t| t < a), w.t.partition_point(|&t| t <= b), false, format!("{np} whole periods from {} to {}, rectangular window", fmt(a, "s"), fmt(b, "s")))
-                                    } else {
-                                        let k0 = w.t.partition_point(|&t| t < 0.5 * stop);
-                                        (k0, w.t.len(), true, "second half of the run, Hann window".to_string())
-                                    }
-                                }
-                                None => (w.t.partition_point(|&t| t < 0.5 * stop), w.t.len(), true, "second half of the run, Hann window".to_string()),
-                            };
-                            let (f, a) = if hann { fft(&w.t[k0..k1], &y[k0..k1], 4096) } else { crate::measure::fft_rect(&w.t[k0..k1], &y[k0..k1], 4096) };
-                            let adb: Vec<f64> = a.iter().map(|v| 20.0 * v.max(1e-15).log10()).collect();
-                            let (fx, fy): (Vec<f64>, Vec<f64>) = f.iter().zip(adb.iter()).skip(1).map(|(a, b)| (*a, *b)).unzip();
-                            let peak = (1..a.len()).max_by(|&i, &j| a[i].partial_cmp(&a[j]).unwrap_or(std::cmp::Ordering::Equal));
-                            body.push_str(&format!("<h3>FFT of {}</h3>", esc(&p.label)));
-                            if let Some(k) = peak {
-                                // THD from harmonics 2..10 of the strongest bin
-                                let mut hs = 0.0;
-                                for hn in 2..=10 {
-                                    let idx = k * hn;
-                                    if idx + 1 < a.len() {
-                                        // rectangular window over whole periods: harmonics sit exactly on bins
-                                        let v = if hann { a[idx - 1].max(a[idx]).max(a[idx + 1]) } else { a[idx] };
-                                        hs += v * v;
-                                    }
-                                }
-                                body.push_str(&format!(
-                                    "<div class=\"sub\">{}, 4096 points · strongest component {} at {} · DC {} · THD (harmonics 2-10) {:.3} %</div>",
-                                    esc(&what),
-                                    fmt(a[k], p.unit),
-                                    fmt(f[k], "Hz"),
-                                    fmt(a[0] / 2.0, p.unit),
-                                    100.0 * hs.sqrt() / a[k].max(1e-300)
-                                ));
-                            }
-                            body.push_str(&format!(
-                                "<div class=\"plot\">{}</div>",
-                                chart(
-                                    &[Trace { x: &fx, y: &fy, color: "var(--tr1)", dashed: false, width: 1.4, label: "amplitude (dB re 1)" }],
-                                    &Axes { log_x: true, x_unit: "Hz", y_unit: "dB", title: &format!("spectrum of {}", p.label), width: 1000.0, height: 240.0, ..Axes::default() }
-                                )
-                            ));
-                        }
-                    }
-                }
-                Err(d) => {
-                    body.push_str(&format!("<p class=\"fail\">Transient failed: {}</p>", esc(&d.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join(" | "))));
-                    run_diags.extend(d);
-                }
-            }
-        }
-
-        // AC
-        let ac = o.ac.clone().or_else(|| c.file.sim.extra.get("ac").and_then(|v| serde_json::from_value::<AcSettings>(v.clone()).ok())).or(side_ac);
-        if let Some(a) = ac {
-            body.push_str(&format!("<h2>AC analysis</h2><div class=\"sub\">1 V AC on {}, {} .. {}, {} points/decade</div>", esc(&a.source), fmt(a.fstart, "Hz"), fmt(a.fstop, "Hz"), a.ppd));
-            match analysis::ac_with(&c, &a.source, a.fstart, a.fstop, a.ppd, &so) {
-                Ok(r) => {
-                    let vprobes: Vec<&Probe> = probes.iter().filter(|p| p.unit == "V" && p.minus.is_none() && p.plus != "0").collect();
-                    let names: Vec<(String, String)> = if vprobes.is_empty() {
-                        r.series.iter().take(3).map(|s| (s.name.clone(), s.name.clone())).collect()
-                    } else {
-                        vprobes.iter().map(|p| (p.label.clone(), p.plus.clone())).collect()
-                    };
-                    body.push_str("<table><tr><th>signal</th><th class=\"n\">gain at f start</th><th class=\"n\">peak gain</th><th class=\"n\">-3 dB band</th><th class=\"n\">0 dB crossing</th><th class=\"n\">phase margin</th><th class=\"n\">-180° crossing</th><th class=\"n\">gain margin</th></tr>");
-                    let mut plots = String::new();
-                    for (label, sname) in &names {
-                        let Some(s) = r.get(sname) else { continue };
-                        let m = margins(&r.f, &s.mag_db, &s.phase_deg);
-                        body.push_str(&format!(
-                            "<tr><td>{}</td><td class=\"n\">{:.2} dB</td><td class=\"n\">{:.2} dB at {}</td><td class=\"n\">{} .. {}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
-                            esc(label),
-                            m.dc_gain_db,
-                            m.peak_db,
-                            fmt(m.f_peak, "Hz"),
-                            opt_t(m.f_low_3db, "Hz"),
-                            opt_t(m.f_high_3db, "Hz"),
-                            opt_t(m.f_gain_cross, "Hz"),
-                            m.phase_margin.map(|v| format!("{v:.1}°")).unwrap_or_else(|| "–".into()),
-                            opt_t(m.f_phase_cross, "Hz"),
-                            m.gain_margin.map(|v| format!("{v:.1} dB")).unwrap_or_else(|| "–".into())
-                        ));
-                        plots.push_str(&format!(
-                            "<div class=\"plot\">{}{}</div>",
-                            chart(
-                                &[Trace { x: &r.f, y: &s.mag_db, color: "var(--tr1)", dashed: false, width: 1.8, label: label }],
-                                &Axes { log_x: true, x_unit: "Hz", y_unit: "dB", title: &format!("{label} magnitude"), width: 1000.0, height: 220.0, ..Axes::default() }
-                            ),
-                            chart(
-                                &[Trace { x: &r.f, y: &m.phase_unwrapped, color: "var(--tr4)", dashed: false, width: 1.8, label: label }],
-                                &Axes { log_x: true, x_unit: "Hz", y_unit: "°", title: &format!("{label} phase"), width: 1000.0, height: 180.0, ..Axes::default() }
-                            )
-                        ));
-                    }
-                    body.push_str("</table><div class=\"sub\">Margins treat V(signal) / V(source) as an open-loop gain: meaningful when the probe measures a loop gain (break the loop at the source).</div>");
-                    body.push_str(&format!("<div class=\"plots\">{plots}</div>"));
-                }
-                Err(d) => {
-                    body.push_str(&format!("<p class=\"fail\">AC failed: {}</p>", esc(&d.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join(" | "))));
-                    run_diags.extend(d);
-                }
-            }
-        }
-    } else {
-        body.push_str("<p class=\"fail\">The circuit has errors, so no simulation was run. Fix the diagnostics above.</p>");
-    }
-
-    // diagnostics table (pre-solve + run)
-    if !run_diags.is_empty() || !probe_problems.is_empty() {
-        h.push_str("<table><tr><th>severity</th><th>code</th><th>message</th><th>fix</th><th>parts</th></tr>");
-        let mut seen = std::collections::BTreeSet::new();
-        for d in &run_diags {
-            if !seen.insert((d.code.clone(), d.message.clone())) {
-                continue;
-            }
-            h.push_str(&format!(
-                "<tr><td class=\"{}\">{}</td><td>{}</td><td>{}</td><td class=\"sub\">{}</td><td>{}</td></tr>",
-                if d.is_error() { "fail" } else { "warn" },
-                if d.is_error() { "error" } else { "warning" },
-                esc(&d.code),
-                esc(&d.message),
-                esc(&d.fix),
-                esc(&d.parts.join(", "))
-            ));
-        }
-        for p in &probe_problems {
-            h.push_str(&format!("<tr><td class=\"warn\">warning</td><td>PROBE</td><td>{}</td><td class=\"sub\">Move the probe onto a wire or pin.</td><td></td></tr>", esc(p)));
-        }
-        h.push_str("</table>");
-    }
-    h.push_str(&parts_html);
-    h.push_str(&body);
-
-    // verification status of device classes used
+/// Verification status of the device classes used (a table with its heading).
+pub fn status_table(c: &Circuit, o: &ReportOptions) -> String {
+    let mut h = String::new();
     let status = load_status(o);
     // status key per part: "type:variant" (reg: "reg:<kind>") when the status has one, else the type
     let key = |p: &bs_engine::Part| -> String {
@@ -647,14 +428,14 @@ pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String
     let mut kinds: Vec<String> = c.parts.iter().filter(|p| p.kind != "gnd").map(key).collect();
     kinds.sort();
     kinds.dedup();
-    h.push_str("<h2>Verification status of the devices used</h2><table><tr><th>device</th><th>class</th><th>status against ngspice</th><th>worst error in the suite</th><th>suite run</th></tr>");
+    h.push_str("<h3>Verification status of the device models used</h3><table class=\"tight\"><thead><tr><th>Device</th><th>Class</th><th>Status against ngspice</th><th class=\"n\">Worst error in the suite</th><th>Suite run</th></tr></thead>");
     for k in &kinds {
         let st = status.iter().find(|s| &s.device == k);
         let (cls, txt, worst, date) = match st {
             Some(s) if s.class == "approximate" => (
                 s.class.clone(),
                 match s.approx_pct {
-                    Some(p) => format!("<span class=\"warn\">approximate ±{} %</span> <span class=\"sub\">{}</span>", crate::approx::pct(p), esc(&s.approx_note)),
+                    Some(p) => format!("<span class=\"warn\">approximate +/-{} %</span> <span class=\"sub\">{}</span>", crate::approx::pct(p), esc(&s.approx_note)),
                     None => format!("<span class=\"warn\">not measured</span> <span class=\"sub\">{}</span>", esc(&s.approx_note)),
                 },
                 s.worst.clone(),
@@ -663,9 +444,9 @@ pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String
             Some(s) => (
                 s.class.clone(),
                 if s.analyses_pass == s.analyses {
-                    format!("<span class=\"pass\">verified</span> ({} / {} analyses in {} circuits)", s.analyses_pass, s.analyses, s.circuits)
+                    format!("<span class=\"pass\">verified</span> ({} of {} analyses in {} circuits)", s.analyses_pass, s.analyses, s.circuits)
                 } else {
-                    format!("<span class=\"warn\">partly verified</span> ({} / {} analyses pass, see verification/FINDINGS.md)", s.analyses_pass, s.analyses)
+                    format!("<span class=\"warn\">partly verified</span> ({} of {} analyses pass)", s.analyses_pass, s.analyses)
                 },
                 s.worst.clone(),
                 s.date.clone(),
@@ -673,16 +454,78 @@ pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String
             None => (
                 device_class(k).to_string(),
                 if device_class(k) == "exact" { "<span class=\"warn\">not in the suite</span>".to_string() } else { "approximate class: not compared with ngspice point by point".to_string() },
-                "–".into(),
-                "–".into(),
+                "\u{2013}".into(),
+                "\u{2013}".into(),
             ),
         };
         h.push_str(&format!("<tr><td>{}</td><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"sub\">{}</td></tr>", esc(k), esc(&cls), txt, esc(&worst), esc(&date)));
     }
-    h.push_str("</table>");
-    h.push_str("<p class=\"sub\">Exact-class devices are compared with ngspice by <code>bspice verify verification/circuits</code> (tolerances in docs/VERIFICATION.md).</p>");
-    h.push_str("</main></body></html>\n");
-    Ok(h)
+    h.push_str("</table><p class=\"sub\">Exact-class devices are compared with ngspice by <code>bspice verify</code>. Tolerances are in docs/VERIFICATION.md.</p>");
+    h
+}
+
+/// Build the report. `file` names the circuit in messages and the header.
+pub fn build(json: &str, file: &str, o: &ReportOptions) -> Result<String, String> {
+    let parsed = bs_engine::parse(json).map_err(|d| format!("{file} cannot be parsed: {}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join(" | ")))?;
+    build_circuit(parsed, file, o)
+}
+
+/// Report of an already netlisted circuit (e.g. from `bs_engine::load_path`, child sheets resolved).
+pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String, String> {
+    use crate::report_run::{run_all, Ctx};
+    let diags = bs_engine::validate(&c);
+    let has_err = diags.iter().any(|d| d.is_error());
+    let title = if c.file.name.is_empty() { file.to_string() } else { c.file.name.clone() };
+    let (probes, probe_problems) = resolve_probes(&c);
+    // an fft probe that is not in the circuit used to fall back to the first probe without a word
+    if let Some(l) = &o.fft_probe {
+        if !probes.iter().any(|p| &p.label == l) {
+            let have: Vec<&str> = probes.iter().map(|p| p.label.as_str()).collect();
+            return Err(if have.is_empty() {
+                format!("The FFT probe `{l}` does not exist: the circuit has no probes. Add a probe or drop the FFT option.")
+            } else {
+                format!("The FFT probe `{l}` is not in the circuit; probes: {}.", have.join(", "))
+            });
+        }
+    }
+    let mut pre_diags = diags;
+    let defs = match c.file.extra.get("measurements") {
+        Some(v) => match serde_json::from_value::<Vec<bs_engine::measure::MeasureDef>>(v.clone()) {
+            Ok(d) => d,
+            Err(e) => {
+                pre_diags.push(bs_engine::Diag::warning("W_MEASURE", format!("The saved measurements cannot be read and are left out: {e}."), "Open the Measure panel and re-enter them."));
+                vec![]
+            }
+        },
+        None => vec![],
+    };
+    // settings from the verification sidecar (x.verify.json) when the circuit has none of its own
+    let side: Option<crate::Spec> = std::fs::read_to_string(crate::spec_path(std::path::Path::new(file))).ok().and_then(|t| serde_json::from_str(&t).ok());
+    let mut cx = Ctx {
+        so: SimOptions::for_circuit(&c),
+        c: &c,
+        o,
+        file: file.to_string(),
+        title,
+        probes,
+        probe_problems,
+        defs,
+        pre_diags,
+        run_diags: vec![],
+        has_err,
+        op: None,
+        tran: None,
+        ac: None,
+        dc: None,
+        step: None,
+        tol: None,
+        fft: None,
+        meas: vec![],
+        msgs: Default::default(),
+        side,
+    };
+    run_all(&mut cx);
+    Ok(crate::report_sec::render(&cx))
 }
 
 #[cfg(test)]

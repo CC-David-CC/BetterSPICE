@@ -13,7 +13,6 @@ import { applyOps, undo, redo, canUndo, canRedo, newDoc, openDoc, saveDocJson, s
 import { analysisKind, runCurrentAnalysis, hasSetup } from '@/panels/analysis/state';
 import * as FILE from '@/editor/file';
 import { runImport } from '@/panels/import/importer';
-import { generateReport } from '@/panels/report/report';
 import { openModelDialog } from '@/panels/model/ModelDialog';
 import { dockExtra } from '@/panels/dock-state';
 import { openModuleDialog } from '@/panels/modules/state';
@@ -139,7 +138,8 @@ export function registerCoreCommands() {
     { id: 'file.close', label: 'Close tab', hotkey: 'Ctrl+W', menuPath: 'File/Close tab', group: 1, run: () => closeActiveTab() },
     { id: 'tab.next', label: 'Next tab', hotkey: 'Ctrl+Tab', menuPath: 'View/Next tab', group: 4, run: () => cycleTab(1) },
     { id: 'tab.prev', label: 'Previous tab', hotkey: 'Ctrl+Shift+Tab', menuPath: 'View/Previous tab', group: 4, run: () => cycleTab(-1) },
-    { id: 'file.report', label: 'Generate report…', hotkey: 'Ctrl+Shift+G', menuPath: 'File/Report', group: 2, run: () => { generateReport(); } },
+    { id: 'file.report', label: 'Generate report…', hotkey: 'Ctrl+Shift+G', menuPath: 'File/Report', group: 2, run: () => { openDialog('report'); } },
+    { id: 'file.reportAll', label: 'Generate report with every section', group: 2, run: () => { void import('@/panels/report/report').then(m => m.generateReport()); } },
     { id: 'file.import', label: 'Import KiCad / EasyEDA Pro…', hotkey: 'Ctrl+I', menuPath: 'File/Import', group: 2, run: () => { runImport(); } },
     { id: 'file.exportNetlist', label: 'Export SPICE netlist…', hotkey: 'Ctrl+Alt+N', menuPath: 'File/Export', group: 2, run: () => { exportNetlist(); } },
     { id: 'file.share', label: 'Share link…', menuPath: 'File/Share link', group: 2, run: () => openDialog('share') },

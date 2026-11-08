@@ -24,7 +24,7 @@ pub const ACROSS_SOURCE_LED_A: f64 = 1.0;
 const REVERSE_MARGIN: f64 = 0.5;
 const EPS: f64 = 1e-9;
 
-fn rating(c: &Circuit, i: usize, key: &str) -> Option<f64> {
+pub fn rating(c: &Circuit, i: usize, key: &str) -> Option<f64> {
     let fp = c.file.parts.get(i).filter(|fp| fp.id == c.parts[i].id)?;
     // (never `p`: a level-2 MOSFET has a vmax of its own there, a Darlington array an imax)
     let v = fp.extra.get(key)?;
@@ -238,6 +238,61 @@ pub fn check_op(c: &Circuit, r: &OpResult) -> Vec<Diag> {
         cur: Box::new(|p, k, _| r.pin_i.get(p).and_then(|v| v.get(k)).copied().unwrap_or(f64::NAN)),
     };
     run(&s)
+}
+
+/// One rated quantity of a part at the operating point (for the report): the figure, the rating, both in `unit`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RatingLine {
+    pub part: String,
+    pub what: &'static str,
+    pub value: f64,
+    pub rating: f64,
+    pub unit: &'static str,
+}
+
+fn what_of(key: &str) -> &'static str {
+    match key {
+        "prated" => "power",
+        "pmax" => "power",
+        "vwork" => "working voltage",
+        "vmax" => "maximum voltage",
+        "vrmax" => "reverse voltage",
+        "iwork" => "rated current",
+        "ifmax" => "forward current",
+        "imax" => "maximum current",
+        _ => "rating",
+    }
+}
+
+/// Every rating a part has, with its figure at the operating point: the same figures and signs the warnings use, so a
+/// margin of zero or less here is exactly a warning there (power at the operating point is the steady value).
+pub fn rating_lines_op(c: &Circuit, r: &OpResult) -> Vec<RatingLine> {
+    let s = Sampler {
+        c,
+        n: 1,
+        t: vec![0.0],
+        volt: Box::new(|n, _| if n == 0 { 0.0 } else { r.node_v.get(n).copied().unwrap_or(f64::NAN) }),
+        cur: Box::new(|p, k, _| r.pin_i.get(p).and_then(|v| v.get(k)).copied().unwrap_or(f64::NAN)),
+    };
+    let mut out = vec![];
+    for (pi, p) in c.parts.iter().enumerate() {
+        for l in limits(&p.kind, p.variant.as_deref()) {
+            let Some(rt) = rating(c, pi, l.key) else { continue };
+            let Some((v, i, pw)) = figures(&s, pi, 0) else { continue };
+            let sign = |x: f64| match l.sense {
+                Sense::Abs => x.abs(),
+                Sense::Pos => x,
+                Sense::Neg => -x,
+            };
+            let (value, unit) = match l.fig {
+                0 => (sign(v), "V"),
+                1 => (sign(i), "A"),
+                _ => (pw.abs(), "W"),
+            };
+            out.push(RatingLine { part: p.id.clone(), what: what_of(l.key), value, rating: rt, unit });
+        }
+    }
+    out
 }
 
 /// Warnings for a recorded transient (series a keep mask left out make the part skipped).

@@ -216,7 +216,7 @@ await step('export', async () => {
   await sleep(1500);
   check('export', 'Export image dialog exports a file', downloads.length > 0, `buttons=[${btns.join('|')}] downloads=${downloads.join(',')}`);
   downloads = []; popups.length = 0;
-  await ev(() => window.__bs.run('file.report'));
+  await ev(() => window.__bs.run('file.reportAll'));
   await sleep(3000);
   const bodyTxt = await ev(() => document.body.innerText.slice(-300));
   await shot('feat-report');

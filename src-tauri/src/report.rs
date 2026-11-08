@@ -1,14 +1,19 @@
 //! `report` command: File -> Generate report. Builds the self-contained HTML report of a circuit
 //! (same as `bspice report`) on a worker thread and returns it; with `out` it also writes the file.
 
-/// `report({ json, path?, out?, fftProbe?, schematicSvg? }) -> html`. `schematicSvg`: the editor's
+/// `report({ json, path?, out?, fftProbe?, schematicSvg?, options? }) -> html`. `schematicSvg`: the editor's
 /// exportSvg output (light theme), embedded instead of the CLI render so the report matches the app. `path` is the circuit file (names it in the
 /// report and finds its `.verify.json` settings); `out` writes the HTML there as well.
 #[tauri::command]
-pub async fn report(json: String, path: Option<String>, out: Option<String>, fft_probe: Option<String>, schematic_svg: Option<String>) -> Result<String, String> {
+pub async fn report(json: String, path: Option<String>, out: Option<String>, fft_probe: Option<String>, schematic_svg: Option<String>, options: Option<serde_json::Value>) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let file = path.unwrap_or_else(|| "untitled.bsc".into());
-        let opts = bs_cli::report::ReportOptions { fft_probe, schematic_svg, ..Default::default() };
+        // `options`: {sections, runMissing, theme, ran, reference, fftProbe, fftWindow} from the File > Generate report dialog
+        let mut opts = bs_cli::report::ReportOptions::from_json(&options.unwrap_or(serde_json::json!({})))?;
+        if opts.fft_probe.is_none() {
+            opts.fft_probe = fft_probe;
+        }
+        opts.schematic_svg = schematic_svg;
         // a saved file resolves its child sheet files next to it
         let html = if std::path::Path::new(&file).is_file() {
             bs_cli::report::generate_path(&json, std::path::Path::new(&file), &opts)?

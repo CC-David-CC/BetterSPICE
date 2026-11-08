@@ -1,0 +1,1031 @@
+//! The sections of the circuit report, one function each. They read the finished analyses in `Ctx` and return HTML with
+//! inline vector SVG plots (no scripts, no images except the schematic picture).
+
+use std::collections::BTreeSet;
+
+use bs_engine::measure::{MeasureDef, MeasureResult};
+use bs_engine::tolerance::Mode;
+use bs_engine::{Circuit, Diag};
+
+use crate::html::esc;
+use crate::measure::{margins, Margins};
+use crate::plot::{bars, chart, histogram, Axes, Hist, Mark, Trace};
+use crate::report::{b64, device_note, model_source, param_text, safe_svg, Probe};
+use crate::report_html::*;
+use crate::report_run::*;
+
+const COLORS: [&str; 6] = ["var(--tr1)", "var(--tr2)", "var(--tr3)", "var(--tr4)", "var(--tr5)", "var(--tr6)"];
+const W: f64 = 820.0;
+
+fn col(i: usize) -> &'static str {
+    COLORS[i % COLORS.len()]
+}
+
+fn sec(id: &str, title: &str, body: &str) -> String {
+    format!("<section class=\"sec\" id=\"{id}\"><h2>{}</h2>{body}</section>\n", esc(title))
+}
+
+fn plot(svg: String, caption: &str) -> String {
+    format!("<div class=\"plot\">{svg}{}</div>", if caption.is_empty() { String::new() } else { format!("<div class=\"cap\">{}</div>", esc(caption)) })
+}
+
+fn legend(items: &[(&str, String, bool)]) -> String {
+    let mut s = String::from("<div class=\"lgd\">");
+    for (c, l, dashed) in items {
+        s.push_str(&format!("<span><i style=\"border-top:2px {} {c}\"></i>{}</span>", if *dashed { "dashed" } else { "solid" }, esc(l)));
+    }
+    s.push_str("</div>");
+    s
+}
+
+fn msgs(cx: &Ctx, id: &str) -> String {
+    cx.msgs.get(id).map(|v| v.iter().map(|m| if m.failed { failed(&m.what, &m.why) } else { not_run(&m.what, &m.why) }).collect::<String>()).unwrap_or_default()
+}
+
+fn all_diags<'b>(cx: &'b Ctx) -> Vec<&'b Diag> {
+    let mut seen = BTreeSet::new();
+    cx.pre_diags.iter().chain(cx.run_diags.iter()).filter(|d| seen.insert((d.code.clone(), d.message.clone()))).collect()
+}
+
+const STRESS: [&str; 4] = ["W_OVER_POWER", "W_OVER_VOLTAGE", "W_OVER_CURRENT", "W_DIODE_ACROSS_SOURCE"];
+
+// ------------------------------------------------------------------------------------------------ summary
+
+pub fn meas_table(rows: &[(&MeasureDef, Option<&MeasureResult>, &str)], with_source: bool) -> String {
+    if rows.is_empty() {
+        return String::new();
+    }
+    let mut t = String::from("<table>");
+    t.push_str(&th(&if with_source { vec!["Measurement", "Kind", ">Value", "Limits", "Read from", "Verdict"] } else { vec!["Measurement", "Kind", ">Value", "Limits", "Verdict"] }));
+    for (d, r, on) in rows {
+        let unit = r.map(|r| r.unit.as_str()).unwrap_or("");
+        let value = r.map(measure_value).unwrap_or_else(|| "\u{2013}".into());
+        let pass = r.map(|r| r.pass).unwrap_or_else(|| if d.min.is_some() || d.max.is_some() { Some(false) } else { None });
+        let note = r.and_then(|r| r.note.as_deref()).filter(|_| r.is_some_and(|r| r.value.is_none())).map(|n| format!("<div class=\"sub\">{}</div>", esc(n))).unwrap_or_default();
+        t.push_str(&format!(
+            "<tr><td>{}{note}</td><td>{}</td><td class=\"n\">{}</td><td>{}</td>{}<td>{}</td></tr>",
+            esc(&d.name),
+            esc(&d.kind),
+            value,
+            esc(&limits_text(d.min, d.max, unit)),
+            if with_source { format!("<td class=\"sub\">{}</td>", esc(on)) } else { String::new() },
+            if r.is_none() { "<span class=\"na\">not run</span>" } else { verdict_cell(pass) }
+        ));
+    }
+    t.push_str("</table>");
+    t
+}
+
+fn summary(cx: &Ctx) -> String {
+    let (ev, nv) = crate::versions();
+    let nv = if nv.starts_with("ngspice not found") { "not installed here, so no live comparison with ngspice".to_string() } else { nv };
+    let mut b = String::new();
+    b.push_str(&format!("<h1>{}</h1>", esc(&cx.title)));
+    if !cx.c.file.description.is_empty() {
+        b.push_str(&format!("<p>{}</p>", esc(&cx.c.file.description)));
+    }
+    let included: Vec<&str> = crate::report::SECTIONS.iter().filter(|(id, _)| cx.o.wants(id)).map(|(_, t)| *t).collect();
+    b.push_str(&format!(
+        "<div class=\"kv\"><div>circuit file</div><div>{}</div><div>generated</div><div>{}</div><div>BetterSPICE</div><div>{}</div><div>engine</div><div>built-in, integration {}</div><div>ngspice reference</div><div>{}</div><div>parts and nets</div><div>{} parts, {} nets</div><div>sections</div><div>{}</div></div>",
+        esc(&cx.file),
+        now_utc(),
+        esc(&ev),
+        cx.method_name(),
+        esc(&nv),
+        cx.c.parts.iter().filter(|p| p.kind != "gnd").count(),
+        cx.c.nets.len().saturating_sub(1),
+        esc(&included.join(", "))
+    ));
+    // verdicts
+    let mut v = String::new();
+    // 1. measurements
+    let n = cx.meas.len();
+    let done: Vec<&MeasRow> = cx.meas.iter().filter(|m| m.result.is_some()).collect();
+    let fails: Vec<&str> = done.iter().filter(|m| m.result.as_ref().is_some_and(|r| r.pass == Some(false))).map(|m| m.def.name.as_str()).collect();
+    let limited = done.iter().filter(|m| m.result.as_ref().is_some_and(|r| r.pass.is_some())).count();
+    v.push_str(&if n == 0 {
+        verdict_tile("Measurements", "na", "No named measurements", "Define some in the Measure panel to get limits and a verdict here.")
+    } else if !fails.is_empty() {
+        verdict_tile("Measurements", "fail", &format!("{} of {} measurements fail", fails.len(), n), &fails.join(", "))
+    } else if done.len() < n {
+        verdict_tile("Measurements", "warn", &format!("{} of {} measurements could be read", done.len(), n), "The others need an analysis that was not run.")
+    } else if limited == 0 {
+        verdict_tile("Measurements", "na", &format!("{n} measurements, none with limits"), "Without a limit a measurement cannot fail.")
+    } else {
+        verdict_tile("Measurements", "pass", &format!("All {n} measurements pass"), &format!("{limited} have limits."))
+    });
+    // 2. tolerance
+    v.push_str(&match &cx.tol {
+        Some(t) => match t.rep.yield_pct {
+            Some(y) => {
+                let runs = t.rep.runs.len();
+                let state = if y >= 100.0 { "pass" } else if y >= 95.0 { "warn" } else { "fail" };
+                verdict_tile("Tolerance yield", state, &format!("Yield {}", pct(y)), &format!("{} {} runs{}{}", runs, if t.rep.mode == Mode::Mc { "Monte Carlo" } else { "worst case" }, if t.rep.mode == Mode::Mc { format!(", seed {}", t.seed) } else { String::new() }, if t.rep.failed_runs > 0 { format!(", {} failed to run", t.rep.failed_runs) } else { String::new() }))
+            }
+            None => verdict_tile("Tolerance yield", "na", "No limits to judge by", "The tolerance runs have no measurement with a min or max limit."),
+        },
+        None => verdict_tile("Tolerance yield", "na", "Tolerance not run", ""),
+    });
+    // 3. overstress
+    let stress: Vec<&Diag> = all_diags(cx).into_iter().filter(|d| STRESS.contains(&d.code.as_str())).collect();
+    let rated = (0..cx.c.parts.len()).filter(|&i| ["prated", "vwork", "iwork", "ifmax", "vrmax", "vmax", "imax", "pmax"].iter().any(|k| bs_engine::stress::rating(cx.c, i, k).is_some())).count();
+    v.push_str(&if cx.op.is_none() && cx.tran.is_none() {
+        verdict_tile("Overstress", "na", "Not checked", "No operating point or transient was available.")
+    } else if stress.is_empty() {
+        verdict_tile("Overstress", "pass", "No overstress", &if rated == 0 { "No part has a rating set, so only a diode across a source can warn.".to_string() } else { format!("{rated} parts with ratings were checked.") })
+    } else {
+        let mut parts: Vec<String> = stress.iter().flat_map(|d| d.parts.iter().cloned()).collect();
+        parts.sort();
+        parts.dedup();
+        verdict_tile("Overstress", "fail", &format!("{} overstress {}", stress.len(), if stress.len() == 1 { "warning" } else { "warnings" }), &parts.join(", "))
+    });
+    // 4. convergence
+    let aids: Vec<&Diag> = all_diags(cx).into_iter().filter(|d| d.code == "W_CONVERGENCE_AIDS").collect();
+    v.push_str(&if aids.is_empty() {
+        verdict_tile("Convergence", "pass", "No convergence aids needed", "Every run converged with the settings as saved.")
+    } else {
+        verdict_tile("Convergence", "warn", &format!("Convergence aids were needed ({})", aids.len()), "See Diagnostics and run notes for what was changed.")
+    });
+    b.push_str(&format!("<h3>Verdicts</h3><div class=\"verdicts\">{v}</div>"));
+    // measurement table
+    b.push_str("<h3>Named measurements</h3>");
+    if cx.meas.is_empty() {
+        b.push_str("<p class=\"sub\">This circuit has no saved measurements.</p>");
+    } else {
+        let rows: Vec<(&MeasureDef, Option<&MeasureResult>, &str)> = cx.meas.iter().map(|m| (&m.def, m.result.as_ref(), m.on)).collect();
+        b.push_str(&meas_table(&rows, true));
+    }
+    // what ran
+    let mut ran = vec![];
+    if cx.op.is_some() {
+        ran.push("operating point".to_string());
+    }
+    if let Some(t) = &cx.tran {
+        ran.push(format!("transient to {}", q(t.stop, "s")));
+    }
+    if cx.ac.is_some() {
+        ran.push("AC sweep".into());
+    }
+    if cx.dc.is_some() {
+        ran.push("DC sweep".into());
+    }
+    if cx.step.is_some() {
+        ran.push("parameter step".into());
+    }
+    if cx.tol.is_some() {
+        ran.push("tolerance".into());
+    }
+    if cx.fft.is_some() {
+        ran.push("spectrum".into());
+    }
+    b.push_str(&format!("<p class=\"sub\">Analyses in this report: {}.</p>", if ran.is_empty() { "none".to_string() } else { esc(&ran.join(", ")) }));
+    format!("<section class=\"sec\" id=\"summary\">{b}</section>\n")
+}
+
+pub fn now_utc() -> String {
+    crate::html::now_utc()
+}
+
+// ------------------------------------------------------------------------------------------------ schematic and parts
+
+fn primary_value(kind: &str, p: &serde_json::Map<String, serde_json::Value>) -> String {
+    let (key, unit) = match kind {
+        "res" | "pot" => ("r", "\u{3a9}"),
+        "cap" => ("c", "F"),
+        "ind" => ("l", "H"),
+        "vdc" | "battery" => ("v", "V"),
+        "idc" => ("i", "A"),
+        _ => return "\u{2013}".into(),
+    };
+    p.get(key).and_then(|v| v.as_f64()).map(|x| q(x, unit)).unwrap_or_else(|| "\u{2013}".into())
+}
+
+fn rating_text(c: &Circuit, i: usize) -> String {
+    let mut v = vec![];
+    for (k, unit) in [("prated", "W"), ("pmax", "W"), ("vwork", "V"), ("vmax", "V"), ("vrmax", "V"), ("iwork", "A"), ("ifmax", "A"), ("imax", "A")] {
+        if let Some(r) = bs_engine::stress::rating(c, i, k) {
+            v.push(format!("{} {}", rating_word(k), q(r, unit)));
+        }
+    }
+    if v.is_empty() {
+        "\u{2013}".into()
+    } else {
+        v.join(", ")
+    }
+}
+
+fn rating_word(k: &str) -> &'static str {
+    match k {
+        "prated" | "pmax" => "power",
+        "vwork" => "working",
+        "vmax" => "max",
+        "vrmax" => "reverse",
+        "iwork" => "rated",
+        "ifmax" => "forward",
+        _ => "max",
+    }
+}
+
+fn parts(cx: &Ctx) -> String {
+    let o = cx.o;
+    let mut b = String::new();
+    if let Some(svg) = o.schematic_svg.as_ref().and_then(|s| safe_svg(s)) {
+        b.push_str(&format!("<h3>Schematic</h3><div class=\"schsvg\">{svg}</div>"));
+    } else if let Some(png) = &o.schematic_png {
+        b.push_str(&format!("<h3>Schematic</h3><img class=\"sch\" alt=\"schematic of {}\" src=\"data:image/png;base64,{}\">", esc(&cx.title), b64(png)));
+    }
+    let tols = bs_engine::tolerance::tol_parts(cx.c);
+    b.push_str("<h3>Part list</h3><table class=\"tight\">");
+    b.push_str(&th(&["Part", "Type", ">Value", "Tolerance", "Model", "Source of the model", "Ratings", "Other parameters"]));
+    for (i, p) in cx.c.parts.iter().enumerate() {
+        if p.kind == "gnd" {
+            continue;
+        }
+        let tol = match tols.iter().find(|t| t.id == p.id) {
+            Some(t) => format!("{}{}", pct(t.tol * 100.0), if t.explicit { "" } else { " (default)" }),
+            None => "\u{2013}".into(),
+        };
+        let vendor = ["lib", "file", "subckt"].iter().any(|k| matches!(p.p.get(*k), Some(serde_json::Value::String(s)) if !s.is_empty()));
+        let model = if vendor { "Vendor model" } else { "Generic" };
+        let other: Vec<String> = p.p.iter().filter(|(k, _)| !matches!(k.as_str(), "r" | "c" | "l" | "v" | "i" | "tol" | "tolDist" | "lib" | "file" | "subckt" | "code")).map(|(k, v)| format!("{k} = {}", param_text(v))).collect();
+        b.push_str(&format!(
+            "<tr><td>{}</td><td>{}{}</td><td class=\"n\">{}</td><td>{}</td><td>{}</td><td class=\"sub\">{}</td><td class=\"sub\">{}</td><td class=\"sub\">{}</td></tr>",
+            esc(&p.id),
+            esc(&p.kind),
+            p.variant.as_deref().map(|v| format!(" ({})", esc(v))).unwrap_or_default(),
+            primary_value(&p.kind, &p.p),
+            tol,
+            model,
+            esc(&model_source(&p.kind, &p.p)),
+            esc(&rating_text(cx.c, i)),
+            if other.is_empty() { "\u{2013}".into() } else { esc(&other.join(", ")) }
+        ));
+    }
+    b.push_str("</table>");
+    b.push_str(&format!("<p class=\"sub\">{}</p>", esc(&device_note())));
+    // operating point against ratings
+    b.push_str("<h3>Operating point against ratings</h3>");
+    match &cx.op {
+        Some(op) => {
+            let lines = bs_engine::stress::rating_lines_op(cx.c, op);
+            if lines.is_empty() {
+                b.push_str("<p class=\"sub\">No part has a rating set, so there is nothing to compare. Set a rating in the part's properties to get a margin here.</p>");
+            } else {
+                b.push_str("<table>");
+                b.push_str(&th(&["Part", "Quantity", ">At the operating point", ">Rating", ">Margin", "Verdict"]));
+                for l in &lines {
+                    let margin = (l.rating - l.value) / l.rating * 100.0;
+                    let (cls, word) = if margin < 0.0 { ("fail", "OVER") } else if margin < 20.0 { ("warn", "LOW MARGIN") } else { ("pass", "OK") };
+                    b.push_str(&format!(
+                        "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td><span class=\"{cls}\">{word}</span></td></tr>",
+                        esc(&l.part),
+                        l.what,
+                        q(l.value, l.unit),
+                        q(l.rating, l.unit),
+                        pct(margin)
+                    ));
+                }
+                b.push_str("</table><p class=\"sub\">Margin is the rating minus the operating-point value, as a percent of the rating. Peaks during a transient are judged by the overstress warnings under Diagnostics.</p>");
+            }
+            b.push_str("<h3>Operating point of each part</h3><table class=\"tight\">");
+            b.push_str(&th(&["Part", ">Voltage across", ">Current (into pin 1)", ">Power absorbed"]));
+            for (i, p) in cx.c.parts.iter().enumerate() {
+                if p.kind == "gnd" || p.nets.len() < 2 {
+                    continue;
+                }
+                let node = |n: usize| if n == 0 { 0.0 } else { op.node_v.get(n).copied().unwrap_or(f64::NAN) };
+                let v = node(p.nets[0]) - node(p.nets[p.nets.len() - 1]);
+                let i0 = op.pin_i.get(i).and_then(|v| v.first()).copied().unwrap_or(0.0);
+                let pw = op.power.get(i).copied().unwrap_or(0.0);
+                b.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>", esc(&p.id), q(v, "V"), q(i0, "A"), q(pw, "W")));
+            }
+            b.push_str("</table>");
+        }
+        None => b.push_str("<p class=\"sub\">No operating point is available. See the diagnostics.</p>"),
+    }
+    sec("parts", "Schematic and parts", &b)
+}
+
+// ------------------------------------------------------------------------------------------------ transient
+
+fn wave_plot(title: &str, x: &[f64], y: &[f64], unit: &str, x_unit: &str, color: &str, reference: Option<(&[f64], &[f64], &str)>) -> String {
+    let (dx, dy) = crate::compare::decimate(x, &[y], 700);
+    let mut traces = vec![];
+    let rd;
+    if let Some((rx, ry, _)) = reference {
+        rd = crate::compare::decimate(rx, &[ry], 700);
+        traces.push(Trace { x: &rd.0, y: &rd.1[0], color: "var(--muted)", dashed: true, width: 1.4, label: "reference" });
+    }
+    traces.push(Trace { x: &dx, y: &dy[0], color, dashed: false, width: 1.8, label: if reference.is_some() { title } else { "" } });
+    let svg = chart(&traces, &Axes { x_unit, y_unit: unit, title, width: W, height: 250.0, ..Axes::default() });
+    let cap = reference.map(|r| format!("Dashed: the kept reference run, {}.", r.2)).unwrap_or_default();
+    plot(svg, &cap)
+}
+
+fn reference_for<'a>(cx: &'a Ctx, kinds: &[&str], names: &[&str]) -> Option<(&'a [f64], &'a [f64], &'a str)> {
+    let r = cx.o.reference.as_ref().filter(|r| kinds.contains(&r.kind.as_str()))?;
+    r.series.iter().find(|(n, _)| names.iter().any(|x| x.eq_ignore_ascii_case(n))).map(|(_, v)| (r.x.as_slice(), v.as_slice(), r.label.as_str()))
+}
+
+fn stats_row(label: &str, unit: &str, m: &crate::measure::Measurements) -> String {
+    format!(
+        "<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
+        esc(label),
+        q(m.min, unit),
+        q(m.max, unit),
+        q(m.mean, unit),
+        q(m.rms, unit),
+        q(m.pp, unit),
+        opt(m.freq, "Hz"),
+        m.duty.map(|d| pct(100.0 * d)).unwrap_or_else(|| "\u{2013}".into()),
+        opt(m.rise, "s"),
+        opt(m.fall, "s"),
+        q(m.ripple, unit)
+    )
+}
+
+fn tran(cx: &Ctx) -> String {
+    let mut b = msgs(cx, "tran");
+    let Some(t) = &cx.tran else {
+        return sec("tran", "Transient", &b);
+    };
+    b.push_str(&format!("<p class=\"sub\">0 to {}, maximum step {}, integration {}. {} points kept.</p>", q(t.stop, "s"), q(t.max_step, "s"), cx.method_name(), t.w.t.len()));
+    if cx.probes.is_empty() {
+        b.push_str("<div class=\"note notrun\">The circuit has no probes. Place probes to get waveforms and statistics here.</div>");
+    }
+    let mut rows = String::new();
+    let mut plots = String::new();
+    for (k, p) in cx.probes.iter().enumerate() {
+        let Some(y) = crate::report::probe_values(&t.w, p) else {
+            rows.push_str(&format!("<tr><td>{}</td><td colspan=\"10\" class=\"fail\">no waveform ({} is not in the results)</td></tr>", esc(&p.label), esc(&p.plus)));
+            continue;
+        };
+        let m = crate::measure::measure(&t.w.t, &y);
+        rows.push_str(&stats_row(&p.label, p.unit, &m));
+        let refr = reference_for(cx, &["tran"], &[&p.label, &p.plus]);
+        plots.push_str(&wave_plot(&p.label, &t.w.t, &y, p.unit, "s", col(k), refr));
+    }
+    if cx.o.reference.as_ref().is_some_and(|r| r.kind == "tran") && !plots.contains("reference") {
+        b.push_str("<p class=\"sub\">A transient reference was kept, but none of its signals match a probe in this circuit.</p>");
+    }
+    b.push_str(&plots);
+    if !rows.is_empty() {
+        b.push_str("<h3>Statistics per signal</h3><table class=\"tight\">");
+        b.push_str(&th(&["Signal", ">Min", ">Max", ">Mean", ">RMS", ">Peak to peak", ">Frequency", ">Duty", ">Rise 10-90 %", ">Fall 90-10 %", ">Ripple"]));
+        b.push_str(&rows);
+        b.push_str("</table><p class=\"sub\">Mean and RMS are time weighted. Frequency and duty come from mid-level crossings over the last periods. Ripple is the peak to peak value over the last period, or the last 10 % of the run when the signal is not periodic. Rise and fall are the last full edge of the whole swing.</p>");
+    }
+    let mrows: Vec<(&MeasureDef, Option<&MeasureResult>, &str)> = cx.meas.iter().filter(|m| m.on == "transient").map(|m| (&m.def, m.result.as_ref(), m.on)).collect();
+    if !mrows.is_empty() {
+        b.push_str("<h3>Named measurements</h3>");
+        b.push_str(&meas_table(&mrows, false));
+    }
+    sec("tran", "Transient", &b)
+}
+
+// ------------------------------------------------------------------------------------------------ AC
+
+fn loop_gain(cx: &Ctx, m: &Margins) -> bool {
+    cx.defs.iter().any(|d| matches!(d.kind.as_str(), "phase_margin" | "gain_margin" | "ugf")) || cx.c.file.sim.ac.as_ref().and_then(|a| a.extra.get("loop")).and_then(|v| v.as_bool()).unwrap_or(false) || (m.dc_gain_db > 20.0 && m.f_gain_cross.is_some())
+}
+
+fn ac(cx: &Ctx) -> String {
+    let mut b = msgs(cx, "ac");
+    let Some(a) = &cx.ac else {
+        return sec("ac", "AC", &b);
+    };
+    let r = &a.r;
+    b.push_str(&format!("<p class=\"sub\">1 V small-signal stimulus on {}, {} to {}, {} points per decade.</p>", esc(&a.s.source), q(a.s.fstart, "Hz"), q(a.s.fstop, "Hz"), a.s.ppd));
+    let vprobes: Vec<&Probe> = cx.probes.iter().filter(|p| p.unit == "V" && p.minus.is_none() && p.plus != "0").collect();
+    let names: Vec<(String, String)> = if vprobes.is_empty() { r.series.iter().take(3).map(|s| (s.name.clone(), s.name.clone())).collect() } else { vprobes.iter().map(|p| (p.label.clone(), p.plus.clone())).collect() };
+    let mut rows = String::new();
+    let mut plots = String::new();
+    let mut any_loop = false;
+    let mut shown: Vec<(String, String, Margins)> = vec![];
+    for (k, (label, sname)) in names.iter().enumerate() {
+        let Some(s) = r.get(sname) else { continue };
+        let m = margins(&r.f, &s.mag_db, &s.phase_deg);
+        let lp = loop_gain(cx, &m);
+        any_loop |= lp;
+        let mut marks: Vec<Mark> = vec![];
+        let lo_l = m.f_low_3db.map(|f| format!("-3 dB at {}", q(f, "Hz")));
+        let hi_l = m.f_high_3db.map(|f| format!("-3 dB at {}", q(f, "Hz")));
+        let x_l = m.f_gain_cross.map(|f| format!("0 dB at {}", q(f, "Hz")));
+        let pc_l = m.f_phase_cross.map(|f| format!("-180\u{b0} at {}", q(f, "Hz")));
+        if let (Some(f), Some(l)) = (m.f_low_3db, lo_l.as_deref()) {
+            marks.push(Mark { vertical: true, value: f, label: l, color: "var(--warn)" });
+        }
+        if let (Some(f), Some(l)) = (m.f_high_3db, hi_l.as_deref()) {
+            marks.push(Mark { vertical: true, value: f, label: l, color: "var(--warn)" });
+        }
+        marks.push(Mark { vertical: false, value: m.peak_db - 3.0, label: "peak minus 3 dB", color: "var(--warn)" });
+        if lp {
+            if let (Some(f), Some(l)) = (m.f_gain_cross, x_l.as_deref()) {
+                marks.push(Mark { vertical: true, value: f, label: l, color: "var(--info)" });
+            }
+        }
+        let refr = reference_for(cx, &["ac"], &[label, sname]);
+        let mut traces = vec![];
+        let rd;
+        if let Some((rx, ry, _)) = refr {
+            rd = crate::compare::decimate(rx, &[ry], 700);
+            traces.push(Trace { x: &rd.0, y: &rd.1[0], color: "var(--muted)", dashed: true, width: 1.4, label: "reference" });
+        }
+        traces.push(Trace { x: &r.f, y: &s.mag_db, color: col(k), dashed: false, width: 1.8, label: if refr.is_some() { label } else { "" } });
+        let t_mag = format!("{label} gain");
+        let t_ph = format!("{label} phase");
+        plots.push_str(&plot(chart(&traces, &Axes { log_x: true, x_unit: "Hz", y_unit: "dB", title: &t_mag, width: W, height: 250.0, marks: &marks, ..Axes::default() }), &refr.map(|r| format!("Dashed: the kept reference run, {}.", r.2)).unwrap_or_default()));
+        let mut pm: Vec<Mark> = vec![];
+        if lp {
+            if let (Some(f), Some(l)) = (m.f_gain_cross, x_l.as_deref()) {
+                pm.push(Mark { vertical: true, value: f, label: l, color: "var(--info)" });
+            }
+            if let (Some(f), Some(l)) = (m.f_phase_cross, pc_l.as_deref()) {
+                pm.push(Mark { vertical: true, value: f, label: l, color: "var(--warn)" });
+            }
+            pm.push(Mark { vertical: false, value: -180.0, label: "-180\u{b0}", color: "var(--warn)" });
+        }
+        plots.push_str(&plot(chart(&[Trace { x: &r.f, y: &m.phase_unwrapped, color: "var(--tr4)", dashed: false, width: 1.8, label: "" }], &Axes { log_x: true, x_unit: "Hz", y_unit: "\u{b0}", title: &t_ph, width: W, height: 200.0, marks: &pm, ..Axes::default() }), ""));
+        rows.push_str(&(label.clone(), lp, m.dc_gain_db, m.peak_db, m.f_peak, m.f_low_3db, m.f_high_3db, m.f_gain_cross, m.phase_margin, m.f_phase_cross, m.gain_margin).into_row());
+        shown.push((label.clone(), sname.clone(), m));
+    }
+    b.push_str(&plots);
+    b.push_str("<h3>Gain and bandwidth</h3><table class=\"tight\">");
+    b.push_str(&th(&["Signal", ">Gain at start", ">Peak gain", ">-3 dB band", "Loop gain", ">0 dB crossing", ">Phase margin", ">-180\u{b0} crossing", ">Gain margin"]));
+    b.push_str(&rows);
+    b.push_str("</table>");
+    if any_loop {
+        b.push_str("<p class=\"sub\">Rows marked yes are read as a loop gain: the response has a high gain at the start and crosses 0 dB, or a margin measurement is defined, or the AC setup says loop. Phase margin is 180 degrees plus the phase at the 0 dB crossing. Gain margin is minus the gain where the phase crosses -180 degrees.</p>");
+    } else {
+        b.push_str("<p class=\"sub\">None of these responses is read as a loop gain, so no phase or gain margin is given. To get margins, break the loop at the AC source or define a phase margin measurement.</p>");
+    }
+    // gain at named frequencies: the saved AC measurements, then each decade
+    let mrows: Vec<(&MeasureDef, Option<&MeasureResult>, &str)> = cx.meas.iter().filter(|m| m.on == "AC").map(|m| (&m.def, m.result.as_ref(), m.on)).collect();
+    if !mrows.is_empty() {
+        b.push_str("<h3>Named measurements</h3>");
+        b.push_str(&meas_table(&mrows, false));
+    }
+    if !shown.is_empty() {
+        let mut fs = vec![];
+        let mut f = 10f64.powf(a.s.fstart.max(1e-12).log10().ceil());
+        while f <= a.s.fstop * 1.0000001 && fs.len() < 10 {
+            fs.push(f);
+            f *= 10.0;
+        }
+        for d in cx.defs.iter().filter(|d| (d.kind == "gain" || d.kind == "phase") && d.at.is_some()) {
+            if let Some(f) = d.at {
+                if !fs.iter().any(|x| (x / f - 1.0).abs() < 1e-9) && f >= a.s.fstart && f <= a.s.fstop {
+                    fs.push(f);
+                }
+            }
+        }
+        fs.sort_by(|x, y| x.partial_cmp(y).unwrap_or(std::cmp::Ordering::Equal));
+        let sh: Vec<&(String, String, Margins)> = shown.iter().take(3).collect();
+        b.push_str("<h3>Gain at chosen frequencies</h3><table class=\"tight\">");
+        let mut head = vec!["Frequency".to_string()];
+        for s in &sh {
+            head.push(format!(">{} gain", s.0));
+            head.push(format!(">{} phase", s.0));
+        }
+        b.push_str(&th(&head.iter().map(|s| s.as_str()).collect::<Vec<_>>()));
+        for f in fs {
+            b.push_str(&format!("<tr><td>{}</td>", q(f, "Hz")));
+            for s in &sh {
+                let ev = |kind: &str| {
+                    let d = MeasureDef { name: kind.into(), kind: kind.into(), signal: s.1.clone(), at: Some(f), ..Default::default() };
+                    bs_engine::measure::eval(&d, &bs_engine::measure::Data::Ac(&a.r)).value
+                };
+                b.push_str(&format!("<td class=\"n\">{}</td><td class=\"n\">{}</td>", ev("gain").map(|v| plain(v, "dB")).unwrap_or_else(|| "\u{2013}".into()), ev("phase").map(|v| plain(v, "deg")).unwrap_or_else(|| "\u{2013}".into())));
+            }
+            b.push_str("</tr>");
+        }
+        b.push_str("</table>");
+    }
+    sec("ac", "AC", &b)
+}
+
+trait IntoRow {
+    fn into_row(self) -> String;
+}
+type MarginRow = (String, bool, f64, f64, f64, Option<f64>, Option<f64>, Option<f64>, Option<f64>, Option<f64>, Option<f64>);
+impl IntoRow for MarginRow {
+    fn into_row(self) -> String {
+        let (label, lp, dc, peak, f_peak, lo, hi, cross, pm, pc, gm) = self;
+        let band = match (lo, hi) {
+            (Some(a), Some(b)) => format!("{} to {}", q(a, "Hz"), q(b, "Hz")),
+            (None, Some(b)) => format!("up to {}", q(b, "Hz")),
+            (Some(a), None) => format!("from {}", q(a, "Hz")),
+            _ => "\u{2013}".into(),
+        };
+        format!(
+            "<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{} at {}</td><td class=\"n\">{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
+            esc(&label),
+            plain(dc, "dB"),
+            plain(peak, "dB"),
+            q(f_peak, "Hz"),
+            band,
+            if lp { "yes" } else { "no" },
+            if lp { opt(cross, "Hz") } else { "\u{2013}".into() },
+            if lp { pm.map(|v| plain(v, "deg")).unwrap_or_else(|| "\u{2013}".into()) } else { "\u{2013}".into() },
+            if lp { opt(pc, "Hz") } else { "\u{2013}".into() },
+            if lp { gm.map(|v| plain(v, "dB")).unwrap_or_else(|| "\u{2013}".into()) } else { "\u{2013}".into() }
+        )
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ DC sweep and operating point
+
+fn dc(cx: &Ctx) -> String {
+    let mut b = msgs(cx, "dc");
+    if let Some(op) = &cx.op {
+        b.push_str(&format!("<h3>Operating point</h3><p class=\"sub\">Found by {} in {} Newton iterations.</p>", esc(&op.method), op.iters));
+        b.push_str("<div class=\"twocol\"><table class=\"tight\">");
+        b.push_str(&th(&["Net", ">Voltage"]));
+        for n in 1..cx.c.nets.len() {
+            b.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td></tr>", esc(&cx.c.nets[n].name), q(op.node_v.get(n).copied().unwrap_or(f64::NAN), "V")));
+        }
+        b.push_str("</table><table class=\"tight\">");
+        b.push_str(&th(&["Part", ">Current (into pin 1)", ">Power absorbed"]));
+        for (i, p) in cx.c.parts.iter().enumerate() {
+            if p.kind == "gnd" {
+                continue;
+            }
+            b.push_str(&format!(
+                "<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
+                esc(&p.id),
+                q(op.pin_i.get(i).and_then(|v| v.first()).copied().unwrap_or(0.0), "A"),
+                q(op.power.get(i).copied().unwrap_or(0.0), "W")
+            ));
+        }
+        b.push_str("</table></div>");
+    }
+    if let Some(d) = &cx.dc {
+        let unit = cx.c.parts.iter().find(|p| p.id == d.source).map(|p| if p.kind.starts_with('i') { "A" } else { "V" }).unwrap_or("V");
+        b.push_str(&format!("<h3>DC sweep</h3><p class=\"sub\">{} from {} to {} in steps of {}, {} points.</p>", esc(&d.source), q(d.start, unit), q(d.stop, unit), q(d.step, unit), d.w.t.len()));
+        let mut cols: Vec<(&Probe, Vec<f64>)> = vec![];
+        for (k, p) in cx.probes.iter().enumerate() {
+            if let Some(y) = crate::report::probe_values(&d.w, p) {
+                let refr = reference_for(cx, &["dc"], &[&p.label, &p.plus]);
+                b.push_str(&wave_plot(&p.label, &d.w.t, &y, p.unit, unit, col(k), refr));
+                cols.push((p, y));
+            }
+        }
+        if !cols.is_empty() {
+            b.push_str("<table class=\"tight\">");
+            let mut head = vec![d.source.clone()];
+            head.extend(cols.iter().map(|c| format!(">{}", c.0.label)));
+            b.push_str(&th(&head.iter().map(|s| s.as_str()).collect::<Vec<_>>()));
+            let n = d.w.t.len();
+            let rows = n.min(21);
+            for r in 0..rows {
+                let i = if rows > 1 { r * (n - 1) / (rows - 1) } else { 0 };
+                b.push_str(&format!("<tr><td>{}</td>", q(d.w.t[i], unit)));
+                for c in &cols {
+                    b.push_str(&format!("<td class=\"n\">{}</td>", q(c.1[i], c.0.unit)));
+                }
+                b.push_str("</tr>");
+            }
+            b.push_str("</table>");
+            if n > rows {
+                b.push_str(&format!("<p class=\"sub\">{rows} of the {n} points, evenly spread.</p>"));
+            }
+        } else {
+            b.push_str("<p class=\"sub\">The circuit has no probes. Place probes to get curves and a table here.</p>");
+        }
+        let mrows: Vec<(&MeasureDef, Option<&MeasureResult>, &str)> = cx.meas.iter().filter(|m| m.on == "DC sweep").map(|m| (&m.def, m.result.as_ref(), m.on)).collect();
+        if !mrows.is_empty() {
+            b.push_str("<h3>Named measurements</h3>");
+            b.push_str(&meas_table(&mrows, false));
+        }
+    }
+    sec("dc", "DC sweep and operating point", &b)
+}
+
+// ------------------------------------------------------------------------------------------------ parameter step
+
+fn step(cx: &Ctx) -> String {
+    let mut b = msgs(cx, "step");
+    let Some(s) = &cx.step else {
+        return sec("step", "Parameter step", &b);
+    };
+    let unit = match s.key.as_str() {
+        "r" => "\u{3a9}",
+        "c" => "F",
+        "l" => "H",
+        "v" => "V",
+        "i" => "A",
+        _ => "",
+    };
+    let base_word = match s.base.as_str() {
+        "ac" => "AC sweep",
+        "dc" => "DC sweep",
+        _ => "transient",
+    };
+    b.push_str(&format!("<p class=\"sub\">{}.{} stepped over {} values: {}. Each value repeats the {} with its own settings.</p>", esc(&s.part), esc(&s.key), s.runs.len(), esc(&s.runs.iter().map(|r| q(r.value, unit)).collect::<Vec<_>>().join(", ")), base_word));
+    // one overlay per signal
+    let mut labels: Vec<String> = vec![];
+    for r in &s.runs {
+        for c in &r.curves {
+            if !labels.contains(&c.label) {
+                labels.push(c.label.clone());
+            }
+        }
+    }
+    for l in &labels {
+        let curves: Vec<(usize, &Curve, f64)> = s.runs.iter().enumerate().filter_map(|(i, r)| r.curves.iter().find(|c| &c.label == l).map(|c| (i, c, r.value))).collect();
+        let names: Vec<String> = curves.iter().map(|(_, _, v)| format!("{} = {}", s.part, q(*v, unit))).collect();
+        let traces: Vec<Trace> = curves.iter().enumerate().map(|(k, (_, c, _))| Trace { x: &c.x, y: &c.y, color: col(k), dashed: k >= 6, width: 1.7, label: "" }).collect();
+        let yu = curves.first().map(|c| c.1.unit.clone()).unwrap_or_default();
+        b.push_str(&plot(chart(&traces, &Axes { log_x: s.x_log, x_unit: s.x_unit, y_unit: &yu, title: l, width: W, height: 250.0, ..Axes::default() }), ""));
+        b.push_str(&legend(&names.iter().enumerate().map(|(k, n)| (col(k), n.clone(), k >= 6)).collect::<Vec<_>>()));
+    }
+    if s.runs.iter().any(|r| r.error.is_some()) {
+        for r in s.runs.iter().filter(|r| r.error.is_some()) {
+            b.push_str(&failed(&format!("The run with {} = {}", s.part, q(r.value, unit)), r.error.as_deref().unwrap_or("")));
+        }
+    }
+    // per-step measurements
+    if !s.defs.is_empty() {
+        b.push_str("<h3>Measurements per step</h3>");
+        if s.auto_defs {
+            b.push_str("<p class=\"sub\">The circuit has no saved measurements for this analysis, so the final value of the first signals is shown.</p>");
+        }
+        b.push_str("<table class=\"tight\">");
+        let mut head = vec![format!("{}.{}", s.part, s.key)];
+        head.extend(s.defs.iter().map(|d| format!(">{}", d.name)));
+        b.push_str(&th(&head.iter().map(|s| s.as_str()).collect::<Vec<_>>()));
+        for r in &s.runs {
+            b.push_str(&format!("<tr><td>{}</td>", q(r.value, unit)));
+            for (i, _) in s.defs.iter().enumerate() {
+                match r.measures.get(i) {
+                    Some(m) => {
+                        let cls = match m.pass {
+                            Some(true) => " pass",
+                            Some(false) => " fail",
+                            None => "",
+                        };
+                        b.push_str(&format!("<td class=\"n{cls}\">{}</td>", measure_value(m)));
+                    }
+                    None => b.push_str("<td class=\"n\">\u{2013}</td>"),
+                }
+            }
+            b.push_str("</tr>");
+        }
+        b.push_str("</table>");
+    }
+    sec("step", "Parameter step", &b)
+}
+
+// ------------------------------------------------------------------------------------------------ tolerance
+
+fn tol(cx: &Ctx) -> String {
+    let mut b = msgs(cx, "tol");
+    let Some(t) = &cx.tol else {
+        return sec("tol", "Tolerance", &b);
+    };
+    let rep = &t.rep;
+    let base_word = match t.base.as_str() {
+        "ac" => "AC sweep",
+        "dc" => "DC sweep",
+        "op" => "operating point",
+        _ => "transient",
+    };
+    let method = if rep.mode == Mode::Mc { format!("Monte Carlo, {} runs, seed {}", rep.runs.len(), t.seed) } else { format!("Worst case, {} corners ({})", rep.runs.len(), if t.corners == Some("all") { "every corner" } else { "ordered by sensitivity" }) };
+    b.push_str(&format!("<p class=\"sub\">{} of the {}. Part values are drawn inside their tolerance ({} toleranced parts). The same seed gives the same runs in the app and in the command line.</p>", esc(&method), base_word, rep.parts.len()));
+    b.push_str("<div class=\"stats\">");
+    b.push_str(&stat_tile("Yield", &rep.yield_pct.map(pct).unwrap_or_else(|| "no limits".into())));
+    b.push_str(&stat_tile("Runs", &rep.runs.len().to_string()));
+    if rep.mode == Mode::Mc {
+        b.push_str(&stat_tile("Seed", &t.seed.to_string()));
+    }
+    b.push_str(&stat_tile("Failed runs", &rep.failed_runs.to_string()));
+    b.push_str(&stat_tile("Toleranced parts", &rep.parts.len().to_string()));
+    b.push_str("</div>");
+    if t.auto_defs {
+        b.push_str("<div class=\"note\">The circuit has no saved measurements for this analysis, so the runs are judged by the final value of the first signals. They have no limits, so there is no yield. Define measurements with limits to get one.</div>");
+    }
+    // the cloud
+    for (i, c) in t.clouds.iter().enumerate().take(3) {
+        let span = c.nominal.iter().cloned().filter(|v| v.is_finite()).fold((f64::INFINITY, f64::NEG_INFINITY), |a, v| (a.0.min(v), a.1.max(v)));
+        // a signal that does not move (the source itself) has no cloud worth drawing
+        if c.runs.is_empty() || !(span.1 - span.0 > 1e-6) {
+            continue;
+        }
+        let mut traces: Vec<Trace> = c.runs.iter().map(|r| Trace { x: &t.x, y: r, color: col(i), dashed: false, width: 1.0, label: "" }).collect();
+        let faint = traces.len();
+        traces.push(Trace { x: &t.x, y: &c.nominal, color: col(i), dashed: false, width: 2.2, label: "" });
+        b.push_str(&plot(chart(&traces, &Axes { log_x: t.x_log, x_unit: t.x_unit, y_unit: &c.unit, title: &format!("{}: {} runs and the nominal", c.name, faint), width: W, height: 260.0, faint, ..Axes::default() }), &format!("{} runs drawn thin, the nominal run thick.", faint)));
+    }
+    // histograms
+    let mut hist = String::new();
+    for (mi, s) in rep.stats.iter().enumerate().take(6) {
+        let vals: Vec<f64> = rep.runs.iter().filter_map(|r| r.measures.get(mi).and_then(|m| m.value)).filter(|v| v.is_finite()).collect();
+        if vals.is_empty() {
+            continue;
+        }
+        let bins = (2.0 * (vals.len() as f64).cbrt()).round().clamp(8.0, 40.0) as usize;
+        let (mut lo, mut hi) = (vals.iter().cloned().fold(f64::INFINITY, f64::min), vals.iter().cloned().fold(f64::NEG_INFINITY, f64::max));
+        if !(hi > lo) {
+            let pad = lo.abs() * 0.01;
+            let pad = if pad > 0.0 { pad } else { 1.0 };
+            lo -= pad;
+            hi += pad;
+        }
+        // limits that lie just outside the data stay on the picture
+        for l in [s.limit_min, s.limit_max].into_iter().flatten() {
+            if l < lo && lo - l < (hi - lo) * 0.5 {
+                lo = l - (hi - lo) * 0.02;
+            }
+            if l > hi && l - hi < (hi - lo) * 0.5 {
+                hi = l + (hi - lo) * 0.02;
+            }
+        }
+        let width = (hi - lo) / bins as f64;
+        let mut counts = vec![0usize; bins];
+        for v in &vals {
+            if *v >= lo && *v <= hi {
+                counts[(((v - lo) / width).floor() as usize).min(bins - 1)] += 1;
+            }
+        }
+        let title = format!("{} over {} runs", s.name, vals.len());
+        hist.push_str(&plot(histogram(&Hist { counts: &counts, lo, hi, unit: &s.unit, title: &title, limit_min: s.limit_min, limit_max: s.limit_max, nominal: s.nominal, width: 400.0, height: 230.0 }), ""));
+    }
+    if !hist.is_empty() {
+        b.push_str(&format!("<h3>Distribution</h3><div class=\"twocol\">{hist}</div>"));
+    }
+    // statistics
+    b.push_str("<h3>Statistics</h3><table class=\"tight\">");
+    b.push_str(&th(&["Measurement", ">Nominal", ">Mean", ">Sigma", ">Min", ">Max", "Limits", ">Yield"]));
+    for s in &rep.stats {
+        let u = s.unit.as_str();
+        b.push_str(&format!(
+            "<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td>{}</td><td class=\"n\">{}</td></tr>",
+            esc(&s.name),
+            s.nominal.map(|v| qm(v, u)).unwrap_or_else(|| "\u{2013}".into()),
+            qm(s.mean, u),
+            qm(s.sigma, u),
+            qm(s.min, u),
+            qm(s.max, u),
+            esc(&limits_text(s.limit_min, s.limit_max, u)),
+            s.yield_pct.map(pct).unwrap_or_else(|| "\u{2013}".into())
+        ));
+    }
+    b.push_str("</table>");
+    // sensitivity
+    for (mi, s) in rep.stats.iter().enumerate().take(3) {
+        let mut v: Vec<&bs_engine::tolerance::Sens> = rep.sens[mi].iter().collect();
+        v.sort_by(|a, b| b.share.partial_cmp(&a.share).unwrap_or(std::cmp::Ordering::Equal));
+        let items: Vec<(String, f64, String)> = v
+            .iter()
+            .take(8)
+            .map(|x| {
+                let detail = match (x.corr, x.effect) {
+                    (Some(c), _) => format!("{} %  r {}", sig4(x.share), sig4(c)),
+                    (_, Some(e)) => format!("{} %  {}", sig4(x.share), q(e, &s.unit)),
+                    _ => format!("{} %", sig4(x.share)),
+                };
+                (format!("{}.{}", x.id, x.key), x.share, detail)
+            })
+            .collect();
+        if items.iter().all(|i| i.1 == 0.0) {
+            continue;
+        }
+        let title = format!("Sensitivity of {}", s.name);
+        b.push_str(&plot(bars(&title, &items, W), if rep.mode == Mode::Mc { "Share of the spread: the squared correlation of each part value with the measurement, r is the correlation." } else { "Share of the spread: the effect of each part moving from its low to its high end." }));
+    }
+    // parts
+    b.push_str("<h3>Toleranced parts</h3><table class=\"tight\">");
+    b.push_str(&th(&["Part", "Value", ">Nominal", ">Tolerance", "Distribution"]));
+    for p in &rep.parts {
+        let unit = match p.key.as_str() {
+            "r" => "\u{3a9}",
+            "c" => "F",
+            "l" => "H",
+            "v" => "V",
+            _ => "A",
+        };
+        b.push_str(&format!(
+            "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}{}</td><td>{}</td></tr>",
+            esc(&p.id),
+            esc(&p.key),
+            q(p.nominal, unit),
+            pct(p.tol * 100.0),
+            if p.explicit { "" } else { " (default)" },
+            if p.dist == bs_engine::tolerance::Dist::Gauss { "Gaussian, tolerance is 3 sigma" } else { "uniform" }
+        ));
+    }
+    b.push_str("</table>");
+    sec("tol", "Tolerance", &b)
+}
+
+// ------------------------------------------------------------------------------------------------ spectrum
+
+fn level_db(rms: f64) -> f64 {
+    20.0 * rms.max(1e-15).log10()
+}
+
+fn spectrum(cx: &Ctx) -> String {
+    let mut b = msgs(cx, "spectrum");
+    let Some(f) = &cx.fft else {
+        return sec("spectrum", "Spectrum", &b);
+    };
+    let sp = &f.sp;
+    let (unit_db, unit_lin) = if f.unit == "A" { ("dBA", "A") } else { ("dBV", "V") };
+    b.push_str(&format!(
+        "<p class=\"sub\">{} from {} to {}. {} window, {} points, bin spacing {}, resolution bandwidth {}. Levels are RMS values, 0 {} is 1 {} RMS.</p>",
+        esc(&f.signal),
+        q(f.from, "s"),
+        q(f.to, "s"),
+        spectrum::window_label(f.window),
+        f.points,
+        q(sp.df, "Hz"),
+        q(sp.df * sp.enbw, "Hz"),
+        unit_db,
+        unit_lin
+    ));
+    // the plot: the largest level in each of ~700 log spaced buckets so no peak is lost
+    let half = sp.amp.len() - 1;
+    let (l0, l1) = (sp.df.log10(), (sp.df * (half - 1) as f64).log10());
+    let nb = 700usize;
+    let mut best: Vec<Option<(f64, f64)>> = vec![None; nb];
+    for k in 1..half {
+        let fq = k as f64 * sp.df;
+        let bi = (((fq.log10() - l0) / (l1 - l0).max(1e-9)) * (nb - 1) as f64).round() as usize;
+        let y = level_db(sp.amp[k] / std::f64::consts::SQRT_2);
+        if best[bi.min(nb - 1)].is_none_or(|b| y > b.1) {
+            best[bi.min(nb - 1)] = Some((fq, y));
+        }
+    }
+    let (xs, ys): (Vec<f64>, Vec<f64>) = best.into_iter().flatten().unzip();
+    let top = ys.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+    let mut marks_txt: Vec<String> = vec![];
+    if let Some(d) = &f.dist {
+        marks_txt.push(format!("fundamental {}", q(d.f0, "Hz")));
+    }
+    let marks: Vec<Mark> = match &f.dist {
+        Some(d) => vec![Mark { vertical: true, value: d.f0, label: &marks_txt[0], color: "var(--info)" }],
+        None => vec![],
+    };
+    let title = format!("Spectrum of {}", f.signal);
+    b.push_str(&plot(chart(&[Trace { x: &xs, y: &ys, color: "var(--tr1)", dashed: false, width: 1.3, label: "" }], &Axes { log_x: true, x_unit: "Hz", y_unit: unit_db, title: &title, width: W, height: 280.0, y_range: Some((top - 130.0, top + 8.0)), marks: &marks, ..Axes::default() }), "Each point is the largest level in its slice of the frequency axis, so narrow peaks stay visible."));
+    match &f.dist {
+        Some(d) => {
+            b.push_str("<div class=\"stats\">");
+            b.push_str(&stat_tile("Fundamental", &q(d.f0, "Hz")));
+            b.push_str(&stat_tile("Level", &format!("{} ({})", q(d.rms, &format!("{unit_lin} RMS")), plain(level_db(d.rms), unit_db))));
+            b.push_str(&stat_tile("THD", &format!("{} ({})", pct_fine(d.thd * 100.0), plain(20.0 * d.thd.max(1e-15).log10(), "dB"))));
+            b.push_str(&stat_tile("THD+N", &pct_fine(d.thdn * 100.0)));
+            b.push_str(&stat_tile("SNR", &plain(d.snr, "dB")));
+            b.push_str(&stat_tile("SINAD", &plain(d.sinad, "dB")));
+            b.push_str(&stat_tile("SFDR", &if d.sfdr.is_finite() { plain(d.sfdr, "dB") } else { "no spur".into() }));
+            b.push_str(&stat_tile("ENOB", &format!("{} bits", sig4(d.enob))));
+            b.push_str(&stat_tile("Noise floor", &q(d.noise_rms, &format!("{unit_lin} RMS"))));
+            b.push_str("</div>");
+            b.push_str("<h3>Harmonics</h3><table class=\"tight\">");
+            b.push_str(&th(&["Harmonic", ">Frequency", ">Level (RMS)", ">Level (dB)", ">Relative to the fundamental"]));
+            b.push_str(&format!("<tr><td>1 (fundamental)</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">0 dB</td></tr>", q(d.f0, "Hz"), q(d.rms, &format!("{unit_lin} RMS")), plain(level_db(d.rms), unit_db)));
+            for h in &d.harmonics {
+                b.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>", h.h, q(h.f, "Hz"), q(h.rms, &format!("{unit_lin} RMS")), plain(level_db(h.rms), unit_db), plain(20.0 * (h.rms / d.rms).max(1e-15).log10(), "dBc")));
+            }
+            if d.harmonics.is_empty() {
+                b.push_str("<tr><td colspan=\"5\" class=\"sub\">No harmonic stands clear of the noise.</td></tr>");
+            }
+            if let Some((fs, rs)) = d.spur {
+                b.push_str(&format!("<tr><td>Largest spur</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>", q(fs, "Hz"), q(rs, &format!("{unit_lin} RMS")), plain(level_db(rs), unit_db), plain(20.0 * (rs / d.rms).max(1e-15).log10(), "dBc")));
+            }
+            b.push_str("</table><p class=\"sub\">THD sums harmonics 2 to 9 that stand out of the noise. SNR and SINAD count all other power in the band as noise. SFDR is the fundamental over the largest other peak.</p>");
+        }
+        None => b.push_str("<div class=\"note notrun\">No tone stands clear of the noise floor, so there are no distortion figures. Use a longer capture or a signal with a clear tone.</div>"),
+    }
+    sec("spectrum", "Spectrum", &b)
+}
+
+// ------------------------------------------------------------------------------------------------ diagnostics
+
+fn diagnostics(cx: &Ctx) -> String {
+    let mut b = String::new();
+    let diags = all_diags(cx);
+    if diags.is_empty() && cx.probe_problems.is_empty() {
+        b.push_str("<p class=\"pass\">No problems found by the pre-solve checks or by the runs.</p>");
+    } else {
+        b.push_str("<table>");
+        b.push_str(&th(&["Severity", "Code", "Message", "Fix", "Parts"]));
+        for d in &diags {
+            b.push_str(&format!(
+                "<tr><td class=\"{}\">{}</td><td>{}</td><td>{}</td><td class=\"sub\">{}</td><td>{}</td></tr>",
+                if d.is_error() { "fail" } else { "warn" },
+                if d.is_error() { "error" } else { "warning" },
+                esc(&d.code),
+                esc(&d.message),
+                esc(&d.fix),
+                esc(&d.parts.join(", "))
+            ));
+        }
+        for p in &cx.probe_problems {
+            b.push_str(&format!("<tr><td class=\"warn\">warning</td><td>PROBE</td><td>{}</td><td class=\"sub\">Move the probe onto a wire or pin.</td><td></td></tr>", esc(p)));
+        }
+        b.push_str("</table>");
+    }
+    let aids: Vec<&&Diag> = diags.iter().filter(|d| d.code == "W_CONVERGENCE_AIDS").collect();
+    b.push_str("<h3>Convergence doctor</h3>");
+    if aids.is_empty() {
+        b.push_str("<p>No run needed a rescue. Every analysis converged with the settings below.</p>");
+    } else {
+        for d in aids {
+            b.push_str(&format!("<div class=\"note\">{}<div class=\"sub\">{}</div></div>", esc(&d.message), esc(&d.fix)));
+        }
+    }
+    // settings used, so the result can be reproduced
+    b.push_str("<h3>Settings used</h3><table class=\"tight\">");
+    b.push_str(&th(&["Setting", "Value"]));
+    let mut row = |k: &str, v: String| b.push_str(&format!("<tr><td>{}</td><td>{}</td></tr>", esc(k), esc(&v)));
+    row("Integration method", cx.method_name().to_string());
+    row("Relative tolerance (reltol)", sig4(cx.so.reltol));
+    row("Absolute current tolerance (abstol)", q(cx.so.abstol, "A"));
+    row("Absolute voltage tolerance (vntol)", q(cx.so.vntol, "V"));
+    row("Minimum conductance (gmin)", q(cx.so.gmin, "S"));
+    row("Newton iteration limits (DC, per step)", format!("{}, {}", cx.so.itl_dc, cx.so.itl_tran));
+    row("Smallest time step", q(cx.so.hmin, "s"));
+    row("Convergence doctor", if cx.so.rescue { "on, it retries a failed run with other settings" } else { "off" }.to_string());
+    if let Some(t) = &cx.tran {
+        row("Transient", format!("0 to {}, maximum step {}, {} points kept", q(t.stop, "s"), q(t.max_step, "s"), t.w.t.len()));
+    }
+    if let Some(a) = &cx.ac {
+        row("AC sweep", format!("source {}, {} to {}, {} points per decade", a.s.source, q(a.s.fstart, "Hz"), q(a.s.fstop, "Hz"), a.s.ppd));
+    }
+    if let Some(d) = &cx.dc {
+        row("DC sweep", format!("{} from {} to {} step {}", d.source, sig4(d.start), sig4(d.stop), sig4(d.step)));
+    }
+    if let Some(s) = &cx.step {
+        row("Parameter step", format!("{}.{} over {}, repeating the {}", s.part, s.key, s.runs.iter().map(|r| sig4(r.value)).collect::<Vec<_>>().join(", "), s.base));
+    }
+    if let Some(t) = &cx.tol {
+        row("Tolerance", format!("{} of the {}, {} runs, seed {}, up to {} runs at once", if t.rep.mode == Mode::Mc { "Monte Carlo" } else { "worst case" }, t.base, t.rep.runs.len(), t.seed, bs_engine::tolerance::MAX_JOBS));
+    }
+    if let Some(f) = &cx.fft {
+        row("Spectrum", format!("{}, {} window, {} points, data from {}", f.signal, spectrum::window_label(f.window), f.points, q(f.from, "s")));
+    }
+    b.push_str("</table>");
+    sec("diagnostics", "Diagnostics and run notes", &b)
+}
+
+use crate::spectrum;
+
+// ------------------------------------------------------------------------------------------------ appendix
+
+fn appendix(cx: &Ctx) -> String {
+    let mut b = String::new();
+    let net = bs_engine::export::to_spice(cx.c);
+    let lines = net.lines().count();
+    b.push_str(&format!("<h3>SPICE netlist</h3><p class=\"sub\">{lines} lines, as exported by File, Export SPICE.</p><pre class=\"net\">{}</pre>", esc(&net)));
+    b.push_str("<h3>Simulation settings in the circuit file</h3>");
+    let sim = serde_json::to_string_pretty(&cx.c.file.sim).unwrap_or_default();
+    b.push_str(&format!("<pre class=\"net\">{}</pre>", esc(&sim)));
+    if !cx.defs.is_empty() {
+        b.push_str(&format!("<h3>Measurement definitions</h3><pre class=\"net\">{}</pre>", esc(&serde_json::to_string_pretty(&cx.defs).unwrap_or_default())));
+    }
+    b.push_str(&crate::report::status_table(cx.c, cx.o));
+    sec("appendix", "Appendix", &b)
+}
+
+// ------------------------------------------------------------------------------------------------ the page
+
+pub fn render(cx: &Ctx) -> String {
+    let o = cx.o;
+    let mut h = head(&format!("{}: report", cx.title), o.theme.as_deref().unwrap_or("auto"));
+    h.push_str("<main>");
+    if o.wants("summary") {
+        h.push_str(&summary(cx));
+    } else {
+        h.push_str(&format!("<h1>{}</h1>", esc(&cx.title)));
+    }
+    if o.wants("parts") {
+        h.push_str(&parts(cx));
+    }
+    if o.wants("tran") {
+        h.push_str(&tran(cx));
+    }
+    if o.wants("ac") {
+        h.push_str(&ac(cx));
+    }
+    if o.wants("dc") {
+        h.push_str(&dc(cx));
+    }
+    if o.wants("step") {
+        h.push_str(&step(cx));
+    }
+    if o.wants("tol") {
+        h.push_str(&tol(cx));
+    }
+    if o.wants("spectrum") {
+        h.push_str(&spectrum(cx));
+    }
+    if o.wants("diagnostics") {
+        h.push_str(&diagnostics(cx));
+    }
+    if o.wants("appendix") {
+        h.push_str(&appendix(cx));
+    }
+    h.push_str("<footer class=\"end\">Generated by BetterSPICE. Print this page to PDF from the browser for a paper copy.</footer></main></body></html>\n");
+    h
+}
