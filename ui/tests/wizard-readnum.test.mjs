@@ -14,7 +14,7 @@ before(async () => {
   const { build } = await import('vite');
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-readnum-'));
   await build({
-    configFile: false, root: ui, logLevel: 'silent', publicDir: false,
+    configFile: false, root: ui, logLevel: 'silent', publicDir: false, cacheDir: path.join(out, '.vite'),
     resolve: { alias: { '@': path.join(ui, 'src') } },
     ssr: { noExternal: true },
     esbuild: { jsx: 'automatic', jsxImportSource: 'preact' },
