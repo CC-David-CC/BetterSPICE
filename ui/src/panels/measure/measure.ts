@@ -1,6 +1,7 @@
 // Named measurements with pass/fail limits: pure, so a plain node test can load it. A twin of crates/bs-engine/src/measure.rs
 // (the headless MCP tools and the tests there): both follow docs/USER_GUIDE.md "Measurements" and are tested on the same
 // synthetic waveforms, so a number means the same in the window and in the CLI.
+import { eng } from '../../shell/format';
 
 /** One measurement as saved in the circuit (`measurements` in the .bsc). */
 export interface MeasureDef {
@@ -161,6 +162,18 @@ function windowOf(x: ArrayLike<number>, y: ArrayLike<number>, from?: number, to?
   return [ox, oy];
 }
 
+/** Throws when `at` lies outside the data `x` (ascending): `interp` holds the ends, which is right for drawing but wrong for a
+ *  measurement (a gain "at 1 MHz" read from a sweep that stops at 10 kHz would be the gain at 10 kHz). */
+function within(x: ArrayLike<number>, at: number, what: string, unit: string): void {
+  const n = x.length;
+  if (!n) return;
+  const a = x[0], b = x[n - 1], eps = 1e-9 * Math.max(Math.abs(b - a), Math.abs(a), Math.abs(b));
+  if (at < a - eps || at > b + eps) {
+    const e = (v: number) => eng(v, unit).replace(/[⁠ ]+/g, ' ').trim();
+    throw new Fail(`The ${what} ${e(at)} is outside the result, which covers ${e(a)} to ${e(b)}.`);
+  }
+}
+
 /** Value at `at` by linear interpolation (the ends hold). */
 export function interp(x: ArrayLike<number>, y: ArrayLike<number>, at: number): number {
   const n = Math.min(x.length, y.length);
@@ -244,6 +257,7 @@ function timeValue(m: MeasureDef, t: ArrayLike<number>, sigs: Sig[]): number {
   if (!s) throw new Fail(noSignal(m.signal, sigs.map(x => x.name)));
   if (kind === 'at' || kind === 'value') {
     if (m.at === undefined) throw new Fail('Give the time.');
+    within(t, m.at, 'position', '');
     return interp(t, s.values, m.at);
   }
   const [x, y] = windowOf(t, s.values, m.from, m.to);
@@ -336,8 +350,8 @@ function acValue(m: MeasureDef, a: Extract<MData, { kind: 'ac' }>): number {
   const phase = unwrapPhase(s.phaseDeg);
   const mag = s.magDb;
   switch (m.kind) {
-    case 'gain': if (m.at === undefined) throw new Fail('Give the frequency.'); return atF(mag, m.at);
-    case 'phase': if (m.at === undefined) throw new Fail('Give the frequency.'); return atF(phase, m.at);
+    case 'gain': if (m.at === undefined) throw new Fail('Give the frequency.'); within(f, m.at, 'frequency', 'Hz'); return atF(mag, m.at);
+    case 'phase': if (m.at === undefined) throw new Fail('Give the frequency.'); within(f, m.at, 'frequency', 'Hz'); return atF(phase, m.at);
     case 'bw3db': {
       const c = cross(lf, mag, (m.level ?? mag[0]) - 3.0103, false, 1);
       if (!c) throw new Fail('The gain never falls 3 dB below its reference in the sweep.');

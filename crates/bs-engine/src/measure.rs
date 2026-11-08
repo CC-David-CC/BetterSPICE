@@ -244,6 +244,18 @@ pub fn interp(x: &[f64], y: &[f64], at: f64) -> Option<f64> {
     Some(if x1 > x0 { y[k - 1] + (y[k] - y[k - 1]) * (at - x0) / (x1 - x0) } else { y[k] })
 }
 
+/// `Err` when `at` lies outside the data `x` (ascending): `interp` holds the ends, which is right for drawing but wrong for a
+/// measurement (a gain "at 1 MHz" read from a sweep that stops at 10 kHz would be the gain at 10 kHz).
+fn within(x: &[f64], at: f64, what: &str, unit: &str) -> Result<(), String> {
+    let e = |v: f64| crate::diag::eng(v, unit).trim_end().to_string();
+    let (Some(&a), Some(&b)) = (x.first(), x.last()) else { return Ok(()) };
+    let eps = 1e-9 * (b - a).abs().max(a.abs()).max(b.abs());
+    if at < a - eps || at > b + eps {
+        return Err(format!("The {what} {} is outside the result, which covers {} to {}.", e(at), e(a), e(b)));
+    }
+    Ok(())
+}
+
 /// Time-weighted mean and rms (trapezoids): the engine's steps are uneven, a plain mean of the samples is wrong.
 fn mean_rms(x: &[f64], y: &[f64]) -> (f64, f64) {
     let n = y.len();
@@ -312,6 +324,7 @@ fn time_value(m: &MeasureDef, t: &[f64], sigs: &[Sig]) -> Result<f64, String> {
     let s = find(sigs, &m.signal).ok_or_else(|| no_signal(&m.signal, sigs))?;
     if kind == "at" || kind == "value" {
         let at = m.at.ok_or("Give the time.")?;
+        within(t, at, "position", "")?;
         return interp(t, &s.y, at).ok_or_else(|| "The result is empty.".into());
     }
     let (x, y) = window(t, &s.y, m.from, m.to);
@@ -463,8 +476,11 @@ fn ac_value(m: &MeasureDef, a: &AcResult) -> Result<f64, String> {
     let at_f = |ys: &[f64], hz: f64| interp(&lf, ys, hz.max(1e-30).log10());
     let phase = unwrap_phase(&s.phase_deg);
     match m.kind.as_str() {
-        "gain" => at_f(&s.mag_db, m.at.ok_or("Give the frequency.")?).ok_or_else(|| "Empty result.".into()),
-        "phase" => at_f(&phase, m.at.ok_or("Give the frequency.")?).ok_or_else(|| "Empty result.".into()),
+        "gain" | "phase" => {
+            let hz = m.at.ok_or("Give the frequency.")?;
+            within(f, hz, "frequency", "Hz")?;
+            at_f(if m.kind == "gain" { &s.mag_db } else { &phase }, hz).ok_or_else(|| "Empty result.".into())
+        }
         "bw3db" => {
             let r = m.level.unwrap_or(s.mag_db[0]);
             let c = cross_db(&lf, &s.mag_db, r - 3.0103, false).ok_or("The gain never falls 3 dB below its reference in the sweep.")?;
@@ -905,6 +921,32 @@ mod tests {
         let want = 180.0 - 90.0 - (lo / p2).atan().to_degrees();
         let pm = eval(&def("phase_margin", "V(T)"), &Data::Ac(&a)).value.unwrap();
         assert!((pm - want).abs() < 0.3, "{pm} vs {want}");
+    }
+
+    /// A value "at" a position the result does not cover is not measurable (the ends must not be held): the gain of the RC
+    /// filter at 1 MHz is -76 dB, not the -36 dB at the 10 kHz where the sweep stops.
+    #[test]
+    fn a_value_outside_the_result_is_not_measured() {
+        let a = ac_pole(1000.0, 0.0); // 1 Hz to 1 MHz
+        let mut m = def("gain", "V(OUT)");
+        m.at = Some(1e7);
+        let r = eval(&m, &Data::Ac(&a));
+        assert!(r.value.is_none() && r.note.as_deref().unwrap_or("").contains("outside"), "{r:?}");
+        m.at = Some(0.1);
+        assert!(eval(&m, &Data::Ac(&a)).value.is_none());
+        m.kind = "phase".into();
+        assert!(eval(&m, &Data::Ac(&a)).value.is_none());
+        m.at = Some(1e6); // the last point of the sweep is inside
+        assert!(eval(&m, &Data::Ac(&a)).value.is_some());
+        let w = rc_step(1e-3);
+        let end = *w.t.last().unwrap();
+        let mut at = def("at", "V(OUT)");
+        at.at = Some(end * 2.0);
+        assert!(eval(&at, &Data::Waves(&w)).value.is_none());
+        at.at = Some(end);
+        assert!(eval(&at, &Data::Waves(&w)).value.is_some());
+        at.at = Some(-1.0);
+        assert!(eval(&at, &Data::Waves(&w)).value.is_none());
     }
 
     #[test]

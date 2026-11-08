@@ -129,6 +129,21 @@ test('phase margin of a loop with an integrator (the phase starts at -90, not at
   near(val({ name: 'pm', kind: 'phase_margin', signal: 'V(T)' }, loop), 90 - Math.atan(lo / p2) / deg, 0.3);
 });
 
+test('a value at a position the result does not cover is not measured (the ends are not held)', () => {
+  const a = acPole(1000, 0); // 1 Hz to 1 MHz
+  for (const kind of ['gain', 'phase']) {
+    for (const at of [1e7, 0.1]) {
+      const r = evalMeasure({ name: 'x', kind, signal: 'V(OUT)', at }, a);
+      assert.equal(r.value, null, `${kind} at ${at}`); assert.match(r.note, /outside/);
+    }
+    assert.notEqual(evalMeasure({ name: 'x', kind, signal: 'V(OUT)', at: 1e6 }, a).value, null);
+  }
+  const d = rcStep(1e-3), end = d.x[d.x.length - 1];
+  assert.equal(evalMeasure({ name: 'x', kind: 'at', signal: 'V(OUT)', at: end * 2 }, d).value, null);
+  assert.equal(evalMeasure({ name: 'x', kind: 'at', signal: 'V(OUT)', at: -1 }, d).value, null);
+  assert.notEqual(evalMeasure({ name: 'x', kind: 'at', signal: 'V(OUT)', at: end }, d).value, null);
+});
+
 test('unwrapPhase removes jumps', () => {
   assert.deepEqual(unwrapPhase([-170, -179, 179, 170, 160]), [-170, -179, -181, -190, -200]);
 });
