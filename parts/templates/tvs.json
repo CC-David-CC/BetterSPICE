@@ -90,6 +90,39 @@
       "datasheet_hint": "Electrical Characteristics, row \"Capacitance\" at 0 V or V_RWM, 1 MHz (matters for data lines)."
     },
     {
+      "key": "it_test",
+      "label": "Breakdown test current",
+      "symbol": "I_T",
+      "unit": "A",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-06, 1],
+      "datasheet_hint": "Electrical Characteristics: the current V_BR is measured at (I_T), typically 1 or 10 mA."
+    },
+    {
+      "key": "tc_vbr",
+      "label": "Breakdown voltage temperature coefficient",
+      "symbol": "α_VBR",
+      "unit": "%/C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Electrical Characteristics, row \"Temperature Coefficient of V_BR\" (about 0.1 %/°C)."
+    },
+    {
+      "key": "t_clamp",
+      "label": "Response time",
+      "symbol": "t_resp",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-12, 0.001],
+      "datasheet_hint": "Features or Electrical Characteristics, row \"Response Time\" (a few ps to ns for the junction itself)."
+    },
+    {
       "key": "bidirectional",
       "label": "Bidirectional (1 = yes)",
       "symbol": "bi",
@@ -157,5 +190,33 @@
       "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
     }
   ],
-  "curves": []
+  "curves": [
+    {
+      "key": "vc_vs_ipp",
+      "label": "Clamping voltage vs peak pulse current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Clamping Voltage vs Peak Pulse Current\" (8/20 µs or 10/1000 µs, say which in the note)."
+    },
+    {
+      "key": "ppp_vs_tp",
+      "label": "Peak pulse power vs pulse width",
+      "x": "t",
+      "x_unit": "s",
+      "y_unit": "W",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Peak Pulse Power vs Pulse Width\"."
+    },
+    {
+      "key": "cj_vs_vr",
+      "label": "Capacitance vs reverse voltage",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "F",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Capacitance vs Reverse Voltage\"."
+    }
+  ]
 }

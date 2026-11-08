@@ -110,6 +110,61 @@
       "datasheet_hint": "Specifications, row \"Endurance\" or \"Load Life\": hours at the maximum category temperature."
     },
     {
+      "key": "tc_pct",
+      "label": "Capacitance change over temperature",
+      "symbol": "ΔC/C",
+      "unit": "%",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.001, 90],
+      "datasheet_hint": "Dielectric code: X7R is ±15 %, X5R ±15 %, C0G ±0.3 % (30 ppm/°C), Y5V +22/−82 %. Or the \"Capacitance vs Temperature\" graph."
+    },
+    {
+      "key": "srf",
+      "label": "Self-resonant frequency",
+      "symbol": "f_SRF",
+      "unit": "Hz",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1000.0, 100000000000.0],
+      "datasheet_hint": "Impedance vs frequency graph: the frequency of the lowest impedance, or the SRF row."
+    },
+    {
+      "key": "insulation_r",
+      "label": "Insulation resistance",
+      "symbol": "IR",
+      "unit": "Ohm",
+      "columns": ["min"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1000.0, 1e+16],
+      "datasheet_hint": "Electrical Specifications, row \"Insulation Resistance\" (or a time constant R·C in Ω·F)."
+    },
+    {
+      "key": "t_op",
+      "label": "Operating temperature range",
+      "symbol": "T_op",
+      "unit": "C",
+      "columns": ["min", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [-273, 400],
+      "datasheet_hint": "Features, row \"Operating Temperature Range\" (minimum and maximum)."
+    },
+    {
+      "key": "aging",
+      "label": "Aging rate",
+      "symbol": "aging",
+      "unit": "%",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 20],
+      "datasheet_hint": "Electrical Specifications, row \"Aging Rate\" (percent per decade-hour, class II ceramics)."
+    },
+    {
       "key": "pin_count",
       "label": "Pin count",
       "symbol": "N_pins",
@@ -121,5 +176,42 @@
       "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
     }
   ],
-  "curves": []
+  "curves": [
+    {
+      "key": "esr_vs_f",
+      "label": "ESR vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "Ohm",
+      "group": "Electrical",
+      "datasheet_hint": "ESR graph vs frequency (the dip is the resonance)."
+    },
+    {
+      "key": "z_vs_f",
+      "label": "Impedance vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "Ohm",
+      "group": "Electrical",
+      "datasheet_hint": "Impedance graph vs frequency. It shows ESR, ESL and the self-resonance together."
+    },
+    {
+      "key": "c_vs_vdc",
+      "label": "Capacitance change vs DC bias",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "%",
+      "group": "Electrical",
+      "datasheet_hint": "DC-bias graph: percent change of capacitance (negative numbers) at the DC voltage. Class II ceramics lose much of their value near the rated voltage."
+    },
+    {
+      "key": "c_vs_t",
+      "label": "Capacitance change vs temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "%",
+      "group": "Electrical",
+      "datasheet_hint": "Capacitance-vs-temperature graph, percent change from 25 °C."
+    }
+  ]
 }

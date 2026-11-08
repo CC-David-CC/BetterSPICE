@@ -146,6 +146,12 @@ export function installTestHooks() {
     /** the Analysis view's state and the shell adapters (tools/qa/analysis.mjs) */
     A: AnalysisState, adapters: Adapters, wasm: loadWasmModule, scopeOpts: ScopeOpts, scopes: Scopes,
     agent: (method: string, params: Record<string, unknown> = {}) => import('@/agent/bridge').then(b => b.callAsAgent(method, params as any, 'qa')),
+    /** Part Wizard QA: a fresh part of a kind with its default pins, the dialog open at a step; fill; read the state */
+    wizStart: async (kind: string, step = 1) => { const m = await import('@/panels/wizard/PartWizard'); const ok = await m.startTemplate(kind); if (ok) { patch({ step }); dialog.value = 'wizard'; } return ok; },
+    wizFill: async (opts: { skipCurves?: boolean } = {}) => { const m = await import('@/panels/wizard/PartWizard'); m.fillSample(opts); },
+    wizSet: (p: Record<string, unknown>) => patch(p as any),
+    wizChecks: async () => { const b = await import('@/panels/wizard/build'); const { templates } = await import('@/panels/wizard/templates'); const t = templates.value.find(x => x.kind === wiz.value.template); return b.runChecks(wiz.value, t); },
+    wizBuild: async () => { const b = await import('@/panels/wizard/build'); const { templates } = await import('@/panels/wizard/templates'); const t = templates.value.find(x => x.kind === wiz.value.template); return b.buildBspart(wiz.value, t); },
     wizard: (step: number, template = 'regulator.ldo', pkgName?: string) => {
       // a fresh draft (an earlier edit's part, variant or symbol must not leak into the sample)
       wiz.value = emptyWiz();

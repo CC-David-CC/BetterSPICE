@@ -104,6 +104,50 @@
       "tier": "A"
     },
     {
+      "key": "ppm_age",
+      "label": "Aging",
+      "symbol": "Δf/f",
+      "unit": "ppm",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 100],
+      "datasheet_hint": "Electrical Specifications, row \"Aging (first year)\"."
+    },
+    {
+      "key": "stab_t",
+      "label": "Frequency stability over temperature",
+      "symbol": "Δf/f",
+      "unit": "ppm",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000],
+      "datasheet_hint": "Electrical Specifications, row \"Frequency Stability over Temperature\"."
+    },
+    {
+      "key": "pull",
+      "label": "Pullability",
+      "symbol": "S",
+      "unit": "ppm/F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000000000000000.0],
+      "datasheet_hint": "Electrical Specifications, row \"Pullability\" (ppm per pF: 20 ppm/pF is 2e13 per F)."
+    },
+    {
+      "key": "t_op",
+      "label": "Operating temperature range",
+      "symbol": "T_op",
+      "unit": "C",
+      "columns": ["min", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [-273, 400],
+      "datasheet_hint": "Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
+    },
+    {
       "key": "pin_count",
       "label": "Pin count",
       "symbol": "N_pins",

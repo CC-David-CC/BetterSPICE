@@ -14,10 +14,13 @@ import { templates, loadTemplates, sectionOf, familyOf, type Template, type TFie
 import { families, loadTaxonomy } from '@/panels/library/taxonomy';
 import { PartSym } from '@/panels/library/symbols';
 import { Icon } from '@/shell/icons';
-import { wiz, patch, setValue, setCond, resetWizard, emptySpice, STEPS, type PinRow, type WizState, type Mounting } from './state';
+import { wiz, patch, setValue, setCond, resetWizard, emptySpice, empty as emptyState, STEPS, STEP, type PinRow, type WizState, type Mounting } from './state';
+import { emptyCurve } from './curves';
+import { CurveEditor } from './CurveEditor';
+import { history, undo, redo } from './history';
 import {
-  buildBspart, runChecks, fileName, isFilled, toJson, fieldNumbers, fieldIssues, resolve, defaultPins, autoAssign, symbolSync, syncSymbol,
-  liveDefs, stepErrors, isGeneric, condUnit, normPin, dispUnit, type Resolved,
+  buildBspart, runChecks, fileName, isFilled, toJson, fieldNumbers, fieldIssuesIn, resolve, defaultPins, autoAssign, symbolSync, syncSymbol,
+  liveDefs, stepErrors, isGeneric, condUnit, normPin, dispUnit, modelUse, THERMAL_USED, numText, crossIssues, type Resolved,
 } from './build';
 import { PACKAGES, findPackage, packagesFor, type PkgPreset } from './packages';
 import { verifyPart, type VerifyResult } from './verify';
@@ -132,41 +135,47 @@ function mapNodes(nodes: string[], pins: PinRow[]): string[] {
 }
 
 /* ------------------------------------------------------------ fields */
-function FieldRow({ f }: { f: TField }) {
+function FieldRow({ f, t }: { f: TField; t?: Template }) {
   const st = wiz.value;
   const v = st.values[f.key] ?? {};
   const active = st.focus === f.key;
-  const issues = fieldIssues(f, st);
+  const issues = fieldIssuesIn(f, st, t);
   const bad = (c: string) => issues.some(i => i.col === c && i.level === 'error');
+  // columns this part type does not show that the file has (kept as they are)
+  const kept = (['min', 'typ', 'max'] as const).filter(c => typeof (v.extra as any)?.[c] === 'number');
   const showReq = issues.filter(i => !(i.col === 'field' && i.text.startsWith('required')) || active || st.step > 2);
   return (
     <div class={'fwrap' + (issues.some(i => i.level === 'error') ? ' haserr' : '')}>
       <div class={'frow' + (active ? ' active' : '')}>
-        <span class="nm">{f.label}{f.required && <sup>*</sup>}<small>{f.symbol ?? f.key}</small></span>
+        <span class="nm">{f.label}{f.required && <sup>*</sup>}<small>{f.symbol ?? f.key}{docsOnly(f, t) ? <em class="docs" title="Stored in the part file and shown in its data. The simulation model does not read it."> · stored only</em> : null}</small></span>
         {(['min', 'typ', 'max'] as const).map(c => f.columns.includes(c) ? (
           <input key={c} class={'fin' + (bad(c) || (bad('field') && v[c]) ? ' bad' : '')} value={v[c] ?? ''} placeholder="–" aria-label={`${f.label} ${c}`} aria-invalid={bad(c) ? 'true' : undefined} spellcheck={false}
             onFocus={() => patch({ focus: f.key })} onInput={e => setValue(f.key, c, (e.currentTarget as HTMLInputElement).value)} />
         ) : <span key={c} class="fin na" aria-hidden="true">–</span>)}
-        <span class="unit">{dispUnit(f.unit) || '–'}</span>
+        <span class="unit">{dispUnit(f.unit, f) || '–'}</span>
         <span class="hint">
           <label class={'pgw' + (bad('page') ? ' bad' : '')} title="Datasheet page"><span>p.</span><input class="pg" value={v.page ?? ''} placeholder="?" aria-label={`${f.label} datasheet page`} onInput={e => setValue(f.key, 'page', (e.currentTarget as HTMLInputElement).value)} /></label>
           <span>{f.datasheet_hint ?? 'See the Electrical Characteristics table.'}</span>
         </span>
       </div>
-      {(f.conditions?.length || showReq.length > 0) ? (
+      {(f.conditions?.length || showReq.length > 0 || kept.length) ? (
         <div class="fsub">
           {f.conditions?.length ? <span class="conds">at {f.conditions.map(c => (
             <label key={c} class="cond"><span>{c}</span><input class={'fin sm' + (issues.some(i => i.col === 'cond' && i.text.includes(` ${c}:`)) ? ' bad' : '')} value={v.cond?.[c] ?? ''} placeholder={dispUnit(condUnit(c)) || '–'} aria-label={`${f.label} test condition ${c}`}
               onFocus={() => patch({ focus: f.key })} onInput={e => setCond(f.key, c, (e.currentTarget as HTMLInputElement).value)} /><em>{dispUnit(condUnit(c))}</em></label>
           ))}</span> : null}
           {showReq.map((i, k) => <span key={k} class={i.level === 'error' ? 'fmsg err' : 'fmsg'} role={i.level === 'error' ? 'alert' : undefined}>{i.text}</span>)}
+          {kept.length ? <span class="muted" title="The file has this value and the wizard keeps it as it is.">Also in the file: {kept.map(c => `${c} ${eng(Number((v.extra as any)[c]), dispUnit(f.unit, f))}`).join(', ')}</span> : null}
         </div>
       ) : null}
     </div>
   );
 }
 
-function FieldTable({ fields }: { fields: TField[] }) {
+/** A field the simulation model does not read (found by changing it on a sample part, build.ts modelUse). */
+const docsOnly = (f: TField, t?: Template) => { if (!t || THERMAL_USED.has(f.key)) return false; const u = modelUse(t); return !!u && !u.has(f.key); };
+
+function FieldTable({ fields, t }: { fields: TField[]; t?: Template }) {
   const groups = [...new Set(fields.map(f => f.group))];
   if (!fields.length) return <div class="empty">This part type has no fields on this step.</div>;
   return <>
@@ -174,7 +183,7 @@ function FieldTable({ fields }: { fields: TField[] }) {
       <div class="fgrp" key={g}>
         <h4>{g === 'Electrical' ? 'Electrical characteristics' : g}</h4>
         {gi === 0 && <div class="frow hd"><span>Parameter</span><span>Min</span><span>Typ</span><span>Max</span><span>Unit</span><span>Where to find it in the datasheet</span></div>}
-        {fields.filter(f => f.group === g).map(f => <FieldRow key={f.key} f={f} />)}
+        {fields.filter(f => f.group === g).map(f => <FieldRow key={f.key} f={f} t={t} />)}
       </div>
     ))}
   </>;
@@ -250,6 +259,45 @@ function chooseTemplate(t: Template, extra: Partial<WizState> = {}) {
   const variant = t.variants?.includes(st.identity.variant) ? st.identity.variant : '';
   const next: WizState = { ...st, ...extra, template: t.kind, identity: { ...st.identity, ...(extra.identity ?? {}), variant }, focus: null };
   wiz.value = withPins(st, next, t, tPrev);
+}
+
+/** QA and agents: start a fresh part of this kind as the Part type step does (default pin table, no values). */
+export async function startTemplate(kind: string): Promise<boolean> {
+  await loadTemplates();
+  const t = templates.value.find(x => x.kind === kind);
+  if (!t) return false;
+  wiz.value = { ...emptyState(), step: 1 };
+  chooseTemplate(t);
+  return true;
+}
+/** QA: fill every field and every curve of the part being made with values that pass the checks (a part number, a number
+ *  inside each field's range, five points per curve). `skipCurves`: leave the curves empty. */
+export function fillSample(opts: { skipCurves?: boolean } = {}) {
+  const st = wiz.value, t = useTemplate();
+  if (!t) return;
+  const values: WizState['values'] = {};
+  for (const f of t.fields) {
+    const [lo, hi] = f.range ?? [0, 1];
+    const mid = lo > 0 && hi / lo > 100 ? Math.sqrt(lo * hi) : (lo + hi) / 2 || hi / 2 || 1;
+    const v: Record<string, string> = {};
+    for (const c of f.columns) v[c] = numText(c === 'min' ? mid * 0.9 : c === 'max' ? mid * 1.1 : mid);
+    values[f.key] = { ...v, ...(f.conditions?.length ? { cond: Object.fromEntries(f.conditions.map(k => [k, numText(k === 'ta' || k === 'tj' ? 25 : k === 'f' ? 1000 : 0.01)])) } : {}) } as WizState['values'][string];
+  }
+  const curves: WizState['curves'] = {};
+  if (!opts.skipCurves) for (const c of t.curves ?? []) {
+    const log = c.x_unit === 'Hz', n = 6;
+    const rows = Array.from({ length: n }, (_, i) => ({ x: numText(log ? Math.pow(10, 2 + i) : 1 + i * 2), y: numText(c.y_unit === 'dB' ? 80 - 10 * i : c.y_unit === 'deg' ? 90 - 10 * i : 0.1 * (i + 1)) }));
+    curves[c.key] = { ...emptyCurve(), rows };
+  }
+  patch({ values, curves, identity: { ...st.identity, mpn: st.identity.mpn.trim() || 'WALK-' + t.name } });
+  // values made up from the ranges can break a rule between two fields: drop the second field of an error
+  for (let k = 0; k < 6; k++) {
+    const bad = crossIssues(t, wiz.value).filter(c => c.level === 'error');
+    if (!bad.length) break;
+    const v = { ...wiz.value.values };
+    for (const c of bad) { const k = t.fields.find(x => x.key === c.keys[0])?.required ? c.keys[1] : c.keys[0]; delete v[k]; }
+    patch({ values: v });
+  }
 }
 
 function StepType() {
@@ -521,7 +569,7 @@ function StepPins({ t, r }: { t: Template; r: Resolved }) {
       <p class="wiz-p">Several package pins may share a function (four source pins of an SO-8 MOSFET): they are tied together in the model. Power pins are pins like any other (v+, vcc, gnd). One part is one unit: for a dual op-amp or a quad gate, map one unit and mark the other unit's pins nc.</p>
     </div>
     <SymbolCard t={t} r={r} />
-    <FieldTable fields={t.fields.filter(f => sectionOf(f.group) === 'package')} />
+    <FieldTable t={t} fields={t.fields.filter(f => sectionOf(f.group) === 'package')} />
   </>;
 }
 
@@ -587,15 +635,16 @@ function StepModel({ t, r }: { t: Template; r: Resolved }) {
         {pinNums.length === 0 && <p class="fmsg err">Add package pins on step 4 to map the nodes.</p>}
       </>}
     </div>
-    {t.curves && t.curves.length > 0 && (
-      <div class="fgrp"><h4>Curves (optional)</h4>
-        {t.curves.map(c => (
-          <label class="idrow" key={c.key}><span class="nm">{c.label}<small>x in {c.x_unit}, y in {c.y_unit}</small></span>
-            <input class="input" value={wiz.value.curves[c.key] ?? ''} placeholder="100 68; 1k 65; 10k 52" aria-label={c.label} onInput={e => patch({ curves: { ...wiz.value.curves, [c.key]: (e.currentTarget as HTMLInputElement).value } })} />
-            <span class="hint"><span>{c.datasheet_hint ?? `Read points from the "${c.label}" graph. Pairs "x y" separated by semicolons.`}</span></span></label>
-        ))}
-      </div>
-    )}
+  </>;
+}
+
+/* ------------------------------------------------------------ step 6: datasheet curves */
+function StepCurves({ t, r }: { t: Template; r: Resolved }) {
+  const list = t.curves ?? [];
+  if (!list.length) return <div class="fgrp"><h4>Datasheet curves</h4><p class="wiz-p">This part type has no datasheet graphs to enter. Nothing is needed here: go on to the model.</p></div>;
+  return <>
+    <div class="pdf"><span>Each graph is a list of x and y points. Paste a table from the PDF, type the rows, or digitize a screenshot of the graph. Curves are optional and are saved with the part. Where the model has parameters for a curve, Fit to the model fills them.</span></div>
+    {list.map(c => <CurveEditor key={c.key} c={c} t={t} r={r} />)}
   </>;
 }
 
@@ -705,6 +754,20 @@ function JsonPreview({ json, name }: { json: string; name: string }) {
 /* ------------------------------------------------------------ dialog */
 export function PartWizard() {
   useEffect(() => { loadTemplates(); loadTaxonomy(); }, []);
+  // Ctrl+Z and Ctrl+Shift+Z / Ctrl+Y undo and redo the draft while no text box has the focus (a text box keeps its own undo)
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'z' && k !== 'y') return;
+      const tg = e.target as HTMLElement | null;
+      if (tg && (/^(TEXTAREA|SELECT)$/.test(tg.tagName) || (tg.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'file'].includes((tg as HTMLInputElement).type)) || tg.isContentEditable)) return;
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      if (k === 'y' || e.shiftKey) redo(); else undo();
+    };
+    document.addEventListener('keydown', h, true);
+    return () => document.removeEventListener('keydown', h, true);
+  }, []);
   const st = wiz.value;
   const t = useTemplate();
   const obj = useMemo(() => buildBspart(st, t), [st, t]);
@@ -731,6 +794,10 @@ export function PartWizard() {
           <h2>{st.editing ? `Edit part · ${st.editing.mpn}` : st.orig ? 'Edit part (copy)' : 'New part'}</h2>
           <span class="pill">Type <b>{t ? (isGeneric(t) && st.device ? `Any device · ${deviceLabel(st.device)}` : t.label) : 'not chosen'}</b></span>
           <span class="pill">Writes <b>{name}</b></span>
+          <span class="wiz-undo">
+            <button class="btn2 sm" disabled={!history.value.undo} title="Undo the last change (Ctrl+Z when no text box is focused)" onClick={() => undo()}>Undo</button>
+            <button class="btn2 sm" disabled={!history.value.redo} title="Redo (Ctrl+Shift+Z)" onClick={() => redo()}>Redo</button>
+          </span>
           <span class="x">Esc to close · progress is saved</span>
         </div>
         <div class="steps" role="tablist">
@@ -753,11 +820,12 @@ export function PartWizard() {
             {st.step === 1 && t && <StepIdentity t={t} />}
             {st.step === 2 && t && (isGeneric(t)
               ? <ParamTable r={r} fitted={fittedGeneric} title={`${deviceLabel(st.device)} parameters`} intro="An Any-device part keeps the device's own parameters (the inspector's fields). Type the values from the datasheet; empty fields keep the model default." />
-              : <FieldTable fields={elec} />)}
+              : <FieldTable t={t} fields={elec} />)}
             {st.step === 3 && t && <StepPins t={t} r={r} />}
-            {st.step === 4 && <FieldTable fields={therm} />}
-            {st.step === 5 && t && <StepModel t={t} r={r} />}
-            {st.step === 6 && <StepSave json={json} name={name} errors={errors} checks={checks} />}
+            {st.step === 4 && <FieldTable t={t} fields={therm} />}
+            {st.step === STEP.curves && t && <StepCurves t={t} r={r} />}
+            {st.step === STEP.model && t && <StepModel t={t} r={r} />}
+            {st.step === STEP.save && <StepSave json={json} name={name} errors={errors} checks={checks} />}
           </div>
           <div class="wiz-side">
             {t?.kind === 'regulator.ldo' && <DropoutPreview t={t} />}
@@ -776,8 +844,8 @@ export function PartWizard() {
               : <span>Fields marked <b class="req">*</b> are required for simulation. Everything else improves accuracy.</span>}
           <span class="grow" />
           <button class="btn2" disabled={st.step === 0} onClick={() => go(st.step - 1)}>Back</button>
-          {st.step >= 2 && st.step < 6 && <button class="btn2" onClick={() => go(st.step + 1)}>Skip optional</button>}
-          {st.step < 6 ? <button class="btn2 pri" disabled={!canNext} title={canNext ? undefined : 'Pick a part type first'} onClick={() => go(st.step + 1)}>Next: {STEPS[st.step + 1].toLowerCase()}</button>
+          {st.step >= 2 && st.step < STEP.save && <button class="btn2" onClick={() => go(st.step + 1)}>Skip optional</button>}
+          {st.step < STEP.save ? <button class="btn2 pri" disabled={!canNext} title={canNext ? undefined : 'Pick a part type first'} onClick={() => go(st.step + 1)}>Next: {STEPS[st.step + 1].toLowerCase()}</button>
             : <button class="btn2 pri" disabled={errors > 0} title={errors ? 'Fix the failing checks first' : undefined} onClick={async () => { const r = await saveToMyParts(json); if (r === 'confirm') showToast('My parts already has this part number: use Replace on the Save step'); }}>Save to My parts</button>}
         </div>
       </div>

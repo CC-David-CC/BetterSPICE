@@ -115,6 +115,23 @@
       "tier": "A"
     },
     {
+      "key": "t_op",
+      "label": "Operating temperature range",
+      "symbol": "T_op",
+      "unit": "C",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -273,
+        400
+      ],
+      "datasheet_hint": "Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
+    },
+    {
       "key": "pin_count",
       "label": "Pin count",
       "symbol": "N_pins",
@@ -132,5 +149,24 @@
       "tier": "A"
     }
   ],
-  "curves": []
+  "curves": [
+    {
+      "key": "zcm_vs_f",
+      "label": "Common-mode impedance vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "Ohm",
+      "group": "Electrical",
+      "datasheet_hint": "Common-mode impedance graph vs frequency."
+    },
+    {
+      "key": "zdm_vs_f",
+      "label": "Differential impedance vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "Ohm",
+      "group": "Electrical",
+      "datasheet_hint": "Differential-mode impedance graph vs frequency."
+    }
+  ]
 }

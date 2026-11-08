@@ -88,6 +88,40 @@
       "datasheet_hint": "Small-Signal Characteristics, row \"Reverse Transfer Capacitance\" (C_rss)."
     },
     {
+      "key": "rds_on",
+      "label": "Drain-source on-resistance",
+      "symbol": "r_ds(on)",
+      "unit": "Ohm",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.1, 1000000.0],
+      "conditions": ["vgs"],
+      "datasheet_hint": "Electrical Characteristics, row \"Static Drain-Source On-Resistance\" at V_GS = 0 (small-signal parts)."
+    },
+    {
+      "key": "cgs",
+      "label": "Gate-source capacitance",
+      "symbol": "C_gs",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-09],
+      "datasheet_hint": "Electrical Characteristics, row \"Gate-Source Capacitance\"."
+    },
+    {
+      "key": "cgd",
+      "label": "Gate-drain capacitance",
+      "symbol": "C_gd",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-09],
+      "datasheet_hint": "Electrical Characteristics, row \"Gate-Drain Capacitance\" (C_rss)."
+    },
+    {
       "key": "en",
       "label": "Input voltage noise density",
       "symbol": "e_n",
@@ -98,6 +132,18 @@
       "range": [0, 1e-05],
       "conditions": ["f"],
       "datasheet_hint": "Small-Signal Characteristics, row \"Equivalent Short-Circuit Input Noise Voltage\" (nV/√Hz) at 1 kHz."
+    },
+    {
+      "key": "nf",
+      "label": "Noise figure",
+      "symbol": "NF",
+      "unit": "dB",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [0, 40],
+      "conditions": ["f"],
+      "datasheet_hint": "Electrical Characteristics, row \"Noise Figure\" with R_G and f."
     },
     {
       "key": "theta_ja",
@@ -156,5 +202,24 @@
       "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
     }
   ],
-  "curves": []
+  "curves": [
+    {
+      "key": "id_vs_vgs",
+      "label": "Transfer characteristic",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Transfer Characteristics\" (I_D vs V_GS). It sets the model's pinch-off and beta."
+    },
+    {
+      "key": "id_vs_vds",
+      "label": "Output characteristic",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Output Characteristics\". One V_GS per curve, put it in the conditions."
+    }
+  ]
 }

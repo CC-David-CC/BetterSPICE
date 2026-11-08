@@ -118,6 +118,87 @@
       "datasheet_hint": "Electrical Characteristics, row \"Supply Current\" at full rate."
     },
     {
+      "key": "sinad",
+      "label": "Signal-to-noise-and-distortion",
+      "symbol": "SINAD",
+      "unit": "dB",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [10, 140],
+      "conditions": ["f"],
+      "datasheet_hint": "Dynamic Performance table, row \"SINAD\" at the stated input frequency."
+    },
+    {
+      "key": "sfdr",
+      "label": "Spurious-free dynamic range",
+      "symbol": "SFDR",
+      "unit": "dB",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [10, 160],
+      "conditions": ["f"],
+      "datasheet_hint": "Dynamic Performance table, row \"SFDR\"."
+    },
+    {
+      "key": "thd",
+      "label": "Total harmonic distortion",
+      "symbol": "THD",
+      "unit": "dB",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [-160, 0],
+      "conditions": ["f"],
+      "datasheet_hint": "Dynamic Performance table, row \"THD\" (negative dB)."
+    },
+    {
+      "key": "gain_err",
+      "label": "Gain error",
+      "symbol": "E_G",
+      "unit": "%",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 20],
+      "datasheet_hint": "DC Accuracy table, row \"Gain Error\"."
+    },
+    {
+      "key": "offset_err",
+      "label": "Offset error",
+      "symbol": "E_OS",
+      "unit": "V",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "DC Accuracy table, row \"Offset Error\"."
+    },
+    {
+      "key": "t_ap",
+      "label": "Aperture jitter",
+      "symbol": "t_j",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-15, 1e-09],
+      "datasheet_hint": "Dynamic Performance or Timing table, row \"Aperture Jitter\"."
+    },
+    {
+      "key": "p_diss",
+      "label": "Power consumption",
+      "symbol": "P",
+      "unit": "W",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-06, 10],
+      "conditions": ["f"],
+      "datasheet_hint": "Electrical Characteristics, row \"Power Dissipation\" at the stated rate."
+    },
+    {
       "key": "theta_ja",
       "label": "Thermal resistance, junction to ambient",
       "symbol": "θ_JA",

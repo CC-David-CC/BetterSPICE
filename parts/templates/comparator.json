@@ -108,6 +108,73 @@
       "datasheet_hint": "Electrical Characteristics, row \"Low-Level Output Voltage\" at the stated sink current."
     },
     {
+      "key": "ios",
+      "label": "Input offset current",
+      "symbol": "I_OS",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.001],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Offset Current\"."
+    },
+    {
+      "key": "vicm_headroom",
+      "label": "Common-mode range beyond the rail",
+      "symbol": "V_ICM",
+      "unit": "V",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [-5, 5],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Common-Mode Voltage Range\": how far past each supply the inputs may go (negative = inside the rail)."
+    },
+    {
+      "key": "ileak_oc",
+      "label": "Output leakage (open-drain high)",
+      "symbol": "I_OH",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.001],
+      "conditions": ["vs"],
+      "datasheet_hint": "Electrical Characteristics, row \"Output Leakage Current\" (open-drain or open-collector outputs)."
+    },
+    {
+      "key": "cmrr",
+      "label": "Common-mode rejection ratio",
+      "symbol": "CMRR",
+      "unit": "dB",
+      "columns": ["min", "typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 200],
+      "datasheet_hint": "Electrical Characteristics, row \"Common-Mode Rejection Ratio\"."
+    },
+    {
+      "key": "psrr",
+      "label": "Power-supply rejection ratio",
+      "symbol": "PSRR",
+      "unit": "dB",
+      "columns": ["min", "typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 200],
+      "datasheet_hint": "Electrical Characteristics, row \"Power-Supply Rejection Ratio\"."
+    },
+    {
+      "key": "t_start",
+      "label": "Power-on delay",
+      "symbol": "t_on",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-09, 1],
+      "datasheet_hint": "Electrical Characteristics, row \"Power-On Time\" or \"Turn-On Delay\"."
+    },
+    {
       "key": "theta_ja",
       "label": "Thermal resistance, junction to ambient",
       "symbol": "θ_JA",
@@ -164,5 +231,33 @@
       "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
     }
   ],
-  "curves": []
+  "curves": [
+    {
+      "key": "tpd_vs_overdrive",
+      "label": "Propagation delay vs input overdrive",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "s",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Propagation Delay vs Input Overdrive\" (one edge, say which in the note)."
+    },
+    {
+      "key": "vol_vs_isink",
+      "label": "Output low voltage vs sink current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Output Low Voltage vs Sink Current\"."
+    },
+    {
+      "key": "iq_vs_vs",
+      "label": "Supply current vs supply voltage",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Supply Current vs Supply Voltage\"."
+    }
+  ]
 }

@@ -360,3 +360,95 @@ fn percent_fields_become_fractions() {
     let b = to_bsc_part(&part).expect("maps");
     assert_eq!(b.p.get("ctr").and_then(|v| v.as_f64()), Some(2.0));
 }
+
+// ---- curves, bspart 1.1 (docs/BSPART.md section 8)
+
+const PSRR_V11: &str = r#""noise": { "psrr": 65 }, "curves": { "psrr": { "x": "f", "x_unit": "Hz", "y_unit": "dB", "points": [[100, 70], [1000, 65], [10000, 52]], "x_scale": "log", "digitized": true, "note": "Figure 8", "unverified": true, "source": { "page": 8 }, "later_key": 3 } }"#;
+
+#[test]
+fn curve_scales_digitized_and_note_load_and_survive_a_round_trip() {
+    let src = with(&with(LDO, r#""bspart": "1.0""#, r#""bspart": "1.1""#), r#""noise": { "psrr": 65 }"#, PSRR_V11);
+    assert!(errors(&src).is_empty(), "{:?}", errors(&src));
+    let part = load(&src).expect("loads");
+    let c = &part.curves["psrr"];
+    assert_eq!(c.x_scale.as_deref(), Some("log"));
+    assert!(c.digitized && c.unverified);
+    assert_eq!(c.note.as_deref(), Some("Figure 8"));
+    assert_eq!(c.extra.get("later_key").and_then(|v| v.as_i64()), Some(3));
+    let text = serde_json::to_string(&part).unwrap();
+    let again = load(&text).expect("reloads");
+    assert_eq!(again.curves["psrr"], *c);
+}
+
+#[test]
+fn an_old_curve_has_none_of_the_new_keys_and_serializes_without_them() {
+    let src = with(LDO, r#""noise": { "psrr": 65 }"#,
+        r#""noise": { "psrr": 65 }, "curves": { "psrr": { "x_unit": "Hz", "y_unit": "dB", "points": [[100, 70], [1000, 65]] } }"#);
+    let part = load(&src).expect("loads");
+    let c = &part.curves["psrr"];
+    assert!(c.x_scale.is_none() && c.y_scale.is_none() && !c.digitized && c.note.is_none() && c.extra.is_empty());
+    let text = serde_json::to_string(&part.curves["psrr"]).unwrap();
+    assert!(!text.contains("x_scale") && !text.contains("digitized") && !text.contains("note"), "{text}");
+}
+
+#[test]
+fn bad_scale_and_log_axis_with_zero_are_errors() {
+    let src = with(LDO, r#""noise": { "psrr": 65 }"#,
+        r#""noise": { "psrr": 65 }, "curves": { "psrr": { "x_unit": "Hz", "y_unit": "dB", "x_scale": "ln", "points": [[100, 70], [1000, 65]] } }"#);
+    assert_eq!(errors(&src), vec![r#"curves.psrr.x_scale: "ln" is not a scale. Use "lin" or "log""#]);
+    let src = with(LDO, r#""noise": { "psrr": 65 }"#,
+        r#""noise": { "psrr": 65 }, "curves": { "psrr": { "x_unit": "Hz", "y_unit": "dB", "x_scale": "log", "points": [[0, 70], [1000, 65]] } }"#);
+    assert_eq!(errors(&src), vec!["curves.psrr.points[0]: x 0 Hz is not above zero, and the x axis is logarithmic"]);
+}
+
+#[test]
+fn new_curve_keys_in_a_1_0_file_are_a_warning_not_an_error() {
+    let src = with(LDO, r#""noise": { "psrr": 65 }"#,
+        r#""noise": { "psrr": 65 }, "curves": { "psrr": { "x_unit": "Hz", "y_unit": "dB", "digitized": true, "points": [[100, 70], [1000, 65]] } }"#);
+    assert!(errors(&src).is_empty());
+    let issues = validate(&load(&src).unwrap());
+    assert!(issues.iter().any(|i| i.message.contains("new in bspart 1.1")), "{:?}", issues);
+}
+
+// ---- parts written by the Part Wizard (tools/qa/wizard-walk.mjs --dump <dir>, tools/qa/wizard-curves.mjs)
+
+/// Validates every `.bspart` in the folder named by BS_WALK_DIR (skipped when it is not set): the part each of the 132
+/// part types builds with every field and curve filled. A failure names the file and the exact message.
+#[test]
+fn every_part_the_wizard_builds_passes_the_reader() {
+    let Ok(dir) = std::env::var("BS_WALK_DIR") else { return };
+    let mut n = 0;
+    let mut bad: Vec<String> = Vec::new();
+    for e in fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()) {
+        if e.path().extension().map_or(true, |x| x != "bspart") { continue; }
+        let text = fs::read_to_string(e.path()).unwrap();
+        let name = e.file_name().to_string_lossy().into_owned();
+        n += 1;
+        match load(&text) {
+            Err(errs) => for i in errs { bad.push(format!("{name}: {}: {}", i.path, i.message)); },
+            Ok(part) => {
+                for i in validate(&part).into_iter().filter(|i| matches!(i.severity, Severity::Error)) { bad.push(format!("{name}: {}: {}", i.path, i.message)); }
+                // the model mapping may fail for kinds with no live device or missing required fields, but never panic
+                let _ = to_bsc_part(&part);
+            }
+        }
+    }
+    assert!(n > 0, "no .bspart files in {dir}");
+    assert!(bad.is_empty(), "{} of {n} parts failed:\n{}", bad.len(), bad.join("\n"));
+}
+
+#[test]
+fn a_part_written_by_the_wizard_with_curves_validates_and_maps() {
+    let text = include_str!("fixtures/wizard-nmos-curves.bspart");
+    let part = load(text).expect("loads");
+    assert_eq!(part.bspart, "1.1");
+    let errs: Vec<String> = validate(&part).into_iter().filter(|i| matches!(i.severity, Severity::Error)).map(|i| format!("{}: {}", i.path, i.message)).collect();
+    assert!(errs.is_empty(), "{errs:?}");
+    let c = &part.curves["coss_vs_vds"];
+    assert_eq!((c.x_scale.as_deref(), c.y_scale.as_deref(), c.digitized, c.unverified, c.points.len()), (Some("log"), Some("log"), true, true, 15));
+    assert_eq!(part.curves["rds_vs_tj"].points[2], [25.0, 0.022]);
+    let b = to_bsc_part(&part).expect("maps");
+    // the fitted junction in model.live.p overrides, the fields still give the threshold and kp
+    assert!(b.p.get("cbd").and_then(|v| v.as_f64()).unwrap() > 2e-9);
+    assert!((b.p.get("vto").and_then(|v| v.as_f64()).unwrap() - 3.0).abs() < 1e-9);
+}

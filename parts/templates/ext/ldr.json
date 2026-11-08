@@ -7,6 +7,7 @@
   "variants": [],
   "groups": [
     "Optical",
+    "Electrical",
     "Package"
   ],
   "pins": [
@@ -110,6 +111,23 @@
       "datasheet_hint": "Same column, decay value.",
       "param": "t_fall",
       "tier": "A"
+    },
+    {
+      "key": "t_op",
+      "label": "Operating temperature range",
+      "symbol": "T_op",
+      "unit": "C",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -273,
+        400
+      ],
+      "datasheet_hint": "Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
     },
     {
       "key": "pin_count",

@@ -3,6 +3,7 @@
 import { signal, effect } from '@preact/signals';
 import type { Col } from './templates';
 import type { SymbolDoc } from '@/editor/symbols/usersym';
+import { emptyCurve, readAxis, cellText, type CurveDoc, type CurveRow } from './curves';
 
 export interface FieldVal {
   min?: string; typ?: string; max?: string; page?: string;
@@ -37,7 +38,8 @@ export interface WizState {
     nodes: string[];
     /** every .subckt in the attached file: name and nodes */
     found: { name: string; nodes: string[] }[] };
-  curves: Record<string, string>; // "x y; x y" text per curve key
+  /** datasheet graphs by curve key: the grid rows as typed, the axis scales and the test conditions (docs/BSPART.md section 8) */
+  curves: Record<string, CurveDoc>;
   /** custom symbol (symbol editor, a library symbol or a KiCad import), written as the .bspart `symbol` section */
   symbol?: SymbolDoc | null;
   /** the part being edited: its My parts item (Save replaces it, a new part number renames it) */
@@ -47,7 +49,9 @@ export interface WizState {
   focus: string | null;
 }
 
-export const STEPS = ['Part type', 'Identity', 'Electrical', 'Pins and package', 'Thermal', 'Model and verify', 'Save'] as const;
+export const STEPS = ['Part type', 'Identity', 'Electrical', 'Pins and package', 'Thermal', 'Curves', 'Model and verify', 'Save'] as const;
+/** Step numbers the checks and the QA scripts point at. */
+export const STEP = { type: 0, identity: 1, electrical: 2, pins: 3, thermal: 4, curves: 5, model: 6, save: 7 } as const;
 
 const emptyIdentity = (): WizIdentity => ({ mpn: '', manufacturer: '', family: '', description: '', datasheetUrl: '', datasheetFile: '', variant: '', function: '', polarity: '', topology: '', color: '' });
 export const emptySpice = (): WizState['spice'] => ({ file: '', dialect: 'spice3', subckt: '', encrypted: false, pins: [], nodes: [], found: [] });
@@ -56,6 +60,24 @@ export const empty = (): WizState => ({
   values: {}, live: {}, pkg: { name: '', mounting: 'smd', pins: [] },
   spice: emptySpice(), curves: {}, symbol: null, editing: null, orig: null, focus: null,
 });
+
+/** A curve from a draft: the older drafts kept "x y; x y" text per curve, the current ones a CurveDoc. */
+export function normalizeCurve(v: any): CurveDoc {
+  const c = emptyCurve();
+  const str = (x: any) => (typeof x === 'string' ? x : x === undefined || x === null ? '' : String(x));
+  if (typeof v === 'string') {
+    c.rows = v.split(/[;\n]+/).map(s => s.trim()).filter(Boolean).map(p => p.split(/[\s,]+/)).filter(p => p.length >= 2).map(p => ({ x: p[0], y: p[1] }));
+    return c;
+  }
+  if (!v || typeof v !== 'object') return c;
+  if (Array.isArray(v.rows)) c.rows = v.rows.filter((r: any) => r && typeof r === 'object').map((r: any): CurveRow => ({ x: str(r.x), y: str(r.y) }));
+  c.xScale = v.xScale === 'lin' || v.xScale === 'log' ? v.xScale : '';
+  c.yScale = v.yScale === 'lin' || v.yScale === 'log' ? v.yScale : '';
+  c.page = str(v.page); c.unverified = !!v.unverified; c.digitized = !!v.digitized; c.note = str(v.note);
+  if (v.cond && typeof v.cond === 'object') c.cond = Object.fromEntries(Object.entries(v.cond).map(([k, x]) => [k, str(x)]));
+  if (v.extra && typeof v.extra === 'object') c.extra = v.extra;
+  return c;
+}
 
 const MOUNTINGS: Mounting[] = ['smd', 'tht', 'chassis', 'module'];
 /** A draft or an imported state with every section present and of the right shape (a missing or wrong field would crash a step). */
@@ -81,7 +103,7 @@ export function normalize(j: any): WizState {
     pkg: { name: str(pkg.name), mounting, pins },
     spice: { ...e.spice, file: str(sp.file), subckt: str(sp.subckt), encrypted: !!sp.encrypted, dialect: ['spice3', 'pspice', 'ltspice', 'hspice'].includes(sp.dialect) ? sp.dialect : 'spice3',
       pins: Array.isArray(sp.pins) ? sp.pins.map(str) : [], nodes: Array.isArray(sp.nodes) ? sp.nodes.map(str) : [], found: Array.isArray(sp.found) ? sp.found.filter((f: any) => f && typeof f.name === 'string' && Array.isArray(f.nodes)) : [] },
-    curves: Object.fromEntries(Object.entries(obj(j.curves)).map(([k, v]) => [k, str(v)])),
+    curves: Object.fromEntries(Object.entries(obj(j.curves)).map(([k, v]) => [k, normalizeCurve(v)])),
     symbol: j.symbol && typeof j.symbol === 'object' && Array.isArray(j.symbol.pins) ? j.symbol : null,
     editing: j.editing && typeof j.editing.id === 'string' ? { id: j.editing.id, file: str(j.editing.file), mpn: str(j.editing.mpn) } : null,
     orig: j.orig && typeof j.orig === 'object' ? j.orig : null,
@@ -109,4 +131,9 @@ export function setCond(key: string, c: string, v: string) {
   const cur = wiz.value.values[key] ?? {};
   wiz.value = { ...wiz.value, values: { ...wiz.value.values, [key]: { ...cur, cond: { ...(cur.cond ?? {}), [c]: v } } } };
 }
+export function setCurve(key: string, f: (c: CurveDoc) => CurveDoc) {
+  const cur = wiz.value.curves[key] ?? emptyCurve();
+  wiz.value = { ...wiz.value, curves: { ...wiz.value.curves, [key]: f(cur) } };
+}
 export function resetWizard() { wiz.value = empty(); }
+export { readAxis, cellText };

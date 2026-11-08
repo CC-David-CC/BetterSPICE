@@ -144,6 +144,94 @@
       "datasheet_hint": "Electrical Characteristics, row \"Short-Circuit Output Current\"."
     },
     {
+      "key": "vos_drift",
+      "label": "Offset voltage drift",
+      "symbol": "ΔV_OS/ΔT",
+      "unit": "V/C",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.001],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Offset Voltage Drift\" (µV/°C). Type 2u for 2 µV/°C."
+    },
+    {
+      "key": "rin_diff",
+      "label": "Differential input resistance",
+      "symbol": "R_IN(dm)",
+      "unit": "Ohm",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 1e+16],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Resistance, Differential\"."
+    },
+    {
+      "key": "rin_cm",
+      "label": "Common-mode input resistance",
+      "symbol": "R_IN(cm)",
+      "unit": "Ohm",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 1e+16],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Resistance, Common-Mode\"."
+    },
+    {
+      "key": "cin",
+      "label": "Input capacitance",
+      "symbol": "C_IN",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-14, 1e-09],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Capacitance\" (differential or common-mode, say which in the note)."
+    },
+    {
+      "key": "rr_in",
+      "label": "Rail-to-rail input (1 = yes)",
+      "symbol": "RRI",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Front page feature list: \"Rail-to-rail input\" gives 1, otherwise 0. Check the common-mode range row for the real limits."
+    },
+    {
+      "key": "rr_out",
+      "label": "Rail-to-rail output (1 = yes)",
+      "symbol": "RRO",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Front page feature list: \"Rail-to-rail output\" gives 1, otherwise 0. The swing row has the real headroom."
+    },
+    {
+      "key": "ts",
+      "label": "Settling time",
+      "symbol": "t_s",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-09, 1],
+      "datasheet_hint": "Electrical Characteristics, row \"Settling Time\" to 0.1 % or 0.01 % (say which in the note)."
+    },
+    {
+      "key": "t_startup",
+      "label": "Turn-on time",
+      "symbol": "t_on",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-09, 1],
+      "datasheet_hint": "Electrical Characteristics, row \"Turn-On Time\" or \"Start-Up Time\"."
+    },
+    {
       "key": "phase_margin",
       "label": "Phase margin",
       "symbol": "φ_m",
@@ -153,6 +241,17 @@
       "group": "Stability",
       "range": [0, 180],
       "datasheet_hint": "Row \"Phase Margin\" or the Open-Loop Gain and Phase graph at the unity-gain frequency."
+    },
+    {
+      "key": "cl_max",
+      "label": "Capacitive load for stability",
+      "symbol": "C_L(max)",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Stability",
+      "range": [1e-12, 0.001],
+      "datasheet_hint": "Typical Characteristics, \"Small-Signal Overshoot vs Capacitive Load\", or the applications note: the largest load with no oscillation."
     },
     {
       "key": "en",
@@ -199,6 +298,41 @@
       "group": "Noise and ripple",
       "range": [0, 200],
       "datasheet_hint": "Electrical Characteristics, row \"Supply-Voltage Rejection Ratio\" (k_SVR or PSRR, DC)."
+    },
+    {
+      "key": "en_pp",
+      "label": "Noise 0.1 to 10 Hz, peak to peak",
+      "symbol": "e_n(pp)",
+      "unit": "V",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [1e-09, 0.001],
+      "conditions": ["bw"],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Voltage Noise, 0.1 Hz to 10 Hz\" (µV p-p)."
+    },
+    {
+      "key": "fc_en",
+      "label": "1/f noise corner frequency",
+      "symbol": "f_c",
+      "unit": "Hz",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [0.001, 1000000.0],
+      "datasheet_hint": "Typical Characteristics, \"Input Voltage Noise Density vs Frequency\": the frequency where the density has fallen to 1.41 times its flat value."
+    },
+    {
+      "key": "thd_n",
+      "label": "Total harmonic distortion plus noise",
+      "symbol": "THD+N",
+      "unit": "%",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [1e-06, 100],
+      "conditions": ["f", "rl"],
+      "datasheet_hint": "Electrical Characteristics, row \"THD+N\" with f, gain and output level in the conditions."
     },
     {
       "key": "theta_ja",
@@ -293,6 +427,60 @@
       "y_unit": "V/rtHz",
       "group": "Noise and ripple",
       "datasheet_hint": "Graph \"Input Voltage Noise vs Frequency\"; read the 1/f region and the flat band."
+    },
+    {
+      "key": "phase_vs_f",
+      "label": "Open-loop phase vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "deg",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Open-Loop Gain and Phase vs Frequency\", the phase line."
+    },
+    {
+      "key": "zout_vs_f",
+      "label": "Output impedance vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "Ohm",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Closed-Loop Output Impedance vs Frequency\" at the stated gain."
+    },
+    {
+      "key": "swing_vs_iload",
+      "label": "Output swing from the rail vs load current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Output Voltage Swing vs Output Current\" (headroom from the rail)."
+    },
+    {
+      "key": "ib_vs_t",
+      "label": "Input bias current vs temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Input Bias Current vs Temperature\"."
+    },
+    {
+      "key": "vos_vs_t",
+      "label": "Offset voltage vs temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Input Offset Voltage vs Temperature\"."
+    },
+    {
+      "key": "iq_vs_vs",
+      "label": "Supply current vs supply voltage",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Quiescent Current vs Supply Voltage\"."
     }
   ]
 }

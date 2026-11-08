@@ -91,6 +91,52 @@
       "datasheet_hint": "Usually not listed: I_ZM = P_D / V_Z(max) from the Power Dissipation rating."
     },
     {
+      "key": "izt",
+      "label": "Test current",
+      "symbol": "I_ZT",
+      "unit": "A",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-06, 10],
+      "datasheet_hint": "Electrical Characteristics: the test current V_Z is quoted at (I_ZT). Put the same value in the V_Z condition."
+    },
+    {
+      "key": "izk",
+      "label": "Knee current",
+      "symbol": "I_ZK",
+      "unit": "A",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-06, 1],
+      "datasheet_hint": "Electrical Characteristics, row \"Knee Impedance\" (Z_ZK) names the knee current I_ZK."
+    },
+    {
+      "key": "izsm",
+      "label": "Non-repetitive surge current",
+      "symbol": "I_ZSM",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.001, 1000],
+      "conditions": ["t"],
+      "datasheet_hint": "Absolute Maximum Ratings or the surge table, row \"Non-Repetitive Peak Reverse Current\"."
+    },
+    {
+      "key": "cj",
+      "label": "Junction capacitance",
+      "symbol": "C_J",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-06],
+      "conditions": ["vr", "f"],
+      "datasheet_hint": "Electrical Characteristics, row \"Total Capacitance\" (C_T) at the stated V_R and 1 MHz."
+    },
+    {
       "key": "theta_ja",
       "label": "Thermal resistance, junction to ambient",
       "symbol": "θ_JA",
@@ -147,5 +193,42 @@
       "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
     }
   ],
-  "curves": []
+  "curves": [
+    {
+      "key": "iz_vs_vz",
+      "label": "Zener current vs voltage",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Zener Current vs Zener Voltage\" (the breakdown knee, current on the y axis). It sets the model's breakdown voltage and series resistance."
+    },
+    {
+      "key": "zz_vs_iz",
+      "label": "Dynamic impedance vs zener current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "Ohm",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Dynamic Impedance vs Zener Current\"."
+    },
+    {
+      "key": "vz_vs_tj",
+      "label": "Zener voltage vs junction temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Zener Voltage vs Temperature\" at the test current."
+    },
+    {
+      "key": "cj_vs_vr",
+      "label": "Capacitance vs reverse voltage",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "F",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Total Capacitance vs Reverse Voltage\"."
+    }
+  ]
 }

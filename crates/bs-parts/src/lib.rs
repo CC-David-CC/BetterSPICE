@@ -166,6 +166,20 @@ pub struct Curve {
     pub source: Option<Source>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unverified: bool,
+    /// bspart 1.1: axis scales, `"lin"` or `"log"`. Absent: log x for frequency curves, linear otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x_scale: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y_scale: Option<String>,
+    /// bspart 1.1: the points were read off an image of the graph (digitized), not typed from a table.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub digitized: bool,
+    /// bspart 1.1: free note (which figure or line of a family).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// Unknown keys of a later minor version, kept on save.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -454,6 +468,24 @@ pub fn validate(part: &Part) -> Vec<Issue> {
         }
         if c.points.is_empty() {
             out.push(Issue::err(format!("{}.points", path), "empty; a curve needs at least one [x, y] point"));
+        }
+        let scale_ok = |v: &Option<String>| v.as_deref().map_or(true, |s| s == "lin" || s == "log");
+        if !scale_ok(&c.x_scale) {
+            out.push(Issue::err(format!("{}.x_scale", path), format!("\"{}\" is not a scale. Use \"lin\" or \"log\"", c.x_scale.as_deref().unwrap_or(""))));
+        }
+        if !scale_ok(&c.y_scale) {
+            out.push(Issue::err(format!("{}.y_scale", path), format!("\"{}\" is not a scale. Use \"lin\" or \"log\"", c.y_scale.as_deref().unwrap_or(""))));
+        }
+        if part.bspart == "1.0" && (c.x_scale.is_some() || c.y_scale.is_some() || c.digitized || c.note.is_some()) {
+            out.push(Issue::warn(&path, "uses x_scale, y_scale, digitized or note, which are new in bspart 1.1, and the file says 1.0 (kept)".to_string()));
+        }
+        for (i, p) in c.points.iter().enumerate() {
+            if c.x_scale.as_deref() == Some("log") && p[0].is_finite() && p[0] <= 0.0 {
+                out.push(Issue::err(format!("{}.points[{}]", path, i), format!("x {} is not above zero, and the x axis is logarithmic", fmt_val(p[0], &c.x_unit))));
+            }
+            if c.y_scale.as_deref() == Some("log") && p[1].is_finite() && p[1] <= 0.0 {
+                out.push(Issue::err(format!("{}.points[{}]", path, i), format!("y {} is not above zero, and the y axis is logarithmic", fmt_val(p[1], &c.y_unit))));
+            }
         }
         for (i, w) in c.points.windows(2).enumerate() {
             if !(w[1][0] > w[0][0]) {

@@ -75,6 +75,84 @@
       "datasheet_hint": "Electrical Specifications table, column \"SRF\" (MHz); stay well below it."
     },
     {
+      "key": "isat_30",
+      "label": "Saturation current at 30 % drop",
+      "symbol": "I_sat(30)",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.001, 1000],
+      "datasheet_hint": "Electrical Specifications: the current where L has fallen by 30 % (I_sat). The 10 % and 20 % rows are the next fields."
+    },
+    {
+      "key": "isat_10",
+      "label": "Current at 10 % inductance drop",
+      "symbol": "I_sat(10)",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.001, 1000],
+      "datasheet_hint": "Electrical Specifications, row \"I_sat\" for a 10 % drop (some vendors call it I_DC1)."
+    },
+    {
+      "key": "delta_t",
+      "label": "Temperature rise at rated current",
+      "symbol": "ΔT",
+      "unit": "C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 100],
+      "datasheet_hint": "Electrical Specifications, the rise the rated I_rms causes (usually 40 °C)."
+    },
+    {
+      "key": "q",
+      "label": "Quality factor",
+      "symbol": "Q",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.1, 1000],
+      "conditions": ["f"],
+      "datasheet_hint": "Electrical Specifications, row \"Q\" at the stated frequency (RF parts)."
+    },
+    {
+      "key": "cp",
+      "label": "Parasitic winding capacitance",
+      "symbol": "C_p",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-14, 1e-08],
+      "datasheet_hint": "Often implied by the self-resonant frequency (C_p = 1 / ((2π·SRF)² · L)). A few pF to nF."
+    },
+    {
+      "key": "tcl",
+      "label": "Inductance temperature coefficient",
+      "symbol": "TCL",
+      "unit": "%/C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [-1, 1],
+      "datasheet_hint": "Electrical Specifications or the L vs temperature graph (%/°C)."
+    },
+    {
+      "key": "t_op",
+      "label": "Operating temperature range",
+      "symbol": "T_op",
+      "unit": "C",
+      "columns": ["min", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [-273, 400],
+      "datasheet_hint": "Features, row \"Operating Temperature Range\"."
+    },
+    {
       "key": "shielded",
       "label": "Shielded (1 = yes)",
       "symbol": "shield",
@@ -106,6 +184,51 @@
       "y_unit": "H",
       "group": "Electrical",
       "datasheet_hint": "Graph \"Inductance vs DC Current\" (or \"L vs I_DC\"); read 4 to 6 points up to the saturation knee."
+    },
+    {
+      "key": "l_vs_f",
+      "label": "Inductance vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "H",
+      "group": "Electrical",
+      "datasheet_hint": "Inductance-vs-frequency graph. It falls toward the self-resonance."
+    },
+    {
+      "key": "q_vs_f",
+      "label": "Quality factor vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "",
+      "group": "Electrical",
+      "datasheet_hint": "Q-vs-frequency graph (RF inductors)."
+    },
+    {
+      "key": "z_vs_f",
+      "label": "Impedance vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "Ohm",
+      "group": "Electrical",
+      "datasheet_hint": "Impedance-vs-frequency graph."
+    },
+    {
+      "key": "dcr_vs_t",
+      "label": "DC resistance vs temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "Ohm",
+      "group": "Electrical",
+      "datasheet_hint": "DCR-vs-temperature graph, or copper's +0.39 %/°C from the 20 °C value."
+    },
+    {
+      "key": "l_vs_t",
+      "label": "Inductance change vs temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "%",
+      "group": "Electrical",
+      "datasheet_hint": "Inductance-vs-temperature graph, percent change from 25 °C."
     }
   ]
 }

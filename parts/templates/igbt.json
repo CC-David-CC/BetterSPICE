@@ -50,7 +50,7 @@
       "required": true,
       "group": "Electrical",
       "range": [0.3, 20],
-      "conditions": ["ic", "vgs"],
+      "conditions": ["ic", "vgs", "tj"],
       "datasheet_hint": "Electrical Characteristics, row \"Collector-Emitter Saturation Voltage\" at the nominal I_C and V_GE = 15 V; put both in the conditions."
     },
     {
@@ -110,6 +110,193 @@
       "datasheet_hint": "Switching Characteristics, row \"Turn-Off Switching Loss\" (E_off)."
     },
     {
+      "key": "vge_max",
+      "label": "Maximum gate-emitter voltage",
+      "symbol": "V_GES",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 100],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Gate-Emitter Voltage\" (V_GES)."
+    },
+    {
+      "key": "ic_100c",
+      "label": "Continuous collector current at 100 °C",
+      "symbol": "I_C(100)",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.1, 5000],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Collector Current\" at T_C = 100 °C."
+    },
+    {
+      "key": "ic_pulse",
+      "label": "Pulsed collector current",
+      "symbol": "I_CM",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.1, 10000],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Pulsed Collector Current\" (I_CM)."
+    },
+    {
+      "key": "ices",
+      "label": "Collector cut-off current",
+      "symbol": "I_CES",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.1],
+      "conditions": ["vce", "tj"],
+      "datasheet_hint": "Electrical Characteristics, row \"Zero Gate Voltage Collector Current\" (I_CES)."
+    },
+    {
+      "key": "td_on",
+      "label": "Turn-on delay time",
+      "symbol": "t_d(on)",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-09, 0.001],
+      "conditions": ["vce", "ic"],
+      "datasheet_hint": "Switching Characteristics, row \"Turn-On Delay Time\". Test conditions in the footnote."
+    },
+    {
+      "key": "tr",
+      "label": "Rise time",
+      "symbol": "t_r",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-09, 0.001],
+      "conditions": ["vce", "ic"],
+      "datasheet_hint": "Switching Characteristics, row \"Rise Time\"."
+    },
+    {
+      "key": "td_off",
+      "label": "Turn-off delay time",
+      "symbol": "t_d(off)",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-09, 0.001],
+      "conditions": ["vce", "ic"],
+      "datasheet_hint": "Switching Characteristics, row \"Turn-Off Delay Time\"."
+    },
+    {
+      "key": "tf",
+      "label": "Fall time",
+      "symbol": "t_f",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-09, 0.001],
+      "conditions": ["vce", "ic"],
+      "datasheet_hint": "Switching Characteristics, row \"Fall Time\" (the current tail may follow, see the note)."
+    },
+    {
+      "key": "etot",
+      "label": "Total switching energy",
+      "symbol": "E_ts",
+      "unit": "J",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "conditions": ["vce", "ic", "tj"],
+      "datasheet_hint": "Switching Characteristics, row \"Total Switching Loss\" (E_ts = E_on + E_off)."
+    },
+    {
+      "key": "qge",
+      "label": "Gate-emitter charge",
+      "symbol": "Q_ge",
+      "unit": "C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-05],
+      "datasheet_hint": "Electrical Characteristics, row \"Gate-Emitter Charge\"."
+    },
+    {
+      "key": "qgc",
+      "label": "Gate-collector charge",
+      "symbol": "Q_gc",
+      "unit": "C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-05],
+      "datasheet_hint": "Electrical Characteristics, row \"Gate-Collector Charge\"."
+    },
+    {
+      "key": "coes",
+      "label": "Output capacitance",
+      "symbol": "C_oes",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-06],
+      "conditions": ["vce", "f"],
+      "datasheet_hint": "Electrical Characteristics, row \"Output Capacitance\" (C_oes) at V_CE = 25 V."
+    },
+    {
+      "key": "cres",
+      "label": "Reverse transfer capacitance",
+      "symbol": "C_res",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-06],
+      "conditions": ["vce", "f"],
+      "datasheet_hint": "Electrical Characteristics, row \"Reverse Transfer Capacitance\" (C_res)."
+    },
+    {
+      "key": "vf_diode",
+      "label": "Anti-parallel diode forward voltage",
+      "symbol": "V_F",
+      "unit": "V",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.3, 10],
+      "conditions": ["if", "tj"],
+      "datasheet_hint": "Diode Characteristics, row \"Diode Forward Voltage\". I_F in the conditions."
+    },
+    {
+      "key": "trr_diode",
+      "label": "Anti-parallel diode reverse recovery time",
+      "symbol": "t_rr",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-09, 0.001],
+      "conditions": ["if"],
+      "datasheet_hint": "Diode Characteristics, row \"Diode Reverse Recovery Time\"."
+    },
+    {
+      "key": "t_sc",
+      "label": "Short-circuit withstand time",
+      "symbol": "t_SC",
+      "unit": "s",
+      "columns": ["min"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-07, 0.001],
+      "conditions": ["vge", "vce"],
+      "datasheet_hint": "Absolute Maximum Ratings or Electrical Characteristics, row \"Short-Circuit Withstand Time\" at the stated V_GE and V_CC."
+    },
+    {
       "key": "theta_ja",
       "label": "Thermal resistance, junction to ambient",
       "symbol": "θ_JA",
@@ -166,5 +353,60 @@
       "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
     }
   ],
-  "curves": []
+  "curves": [
+    {
+      "key": "ic_vs_vce",
+      "label": "Output characteristic",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Output Characteristics\" (I_C vs V_CE). One V_GE per curve, put it in the conditions."
+    },
+    {
+      "key": "ic_vs_vge",
+      "label": "Transfer characteristic",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Transfer Characteristic\" (I_C vs V_GE). It sets the model's threshold and transconductance."
+    },
+    {
+      "key": "vce_sat_vs_ic",
+      "label": "Saturation voltage vs collector current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"V_CE(sat) vs Collector Current\" at the stated V_GE and T_J."
+    },
+    {
+      "key": "vce_sat_vs_tj",
+      "label": "Saturation voltage vs junction temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"V_CE(sat) vs Junction Temperature\"."
+    },
+    {
+      "key": "cies_vs_vce",
+      "label": "Input capacitance vs collector-emitter voltage",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "F",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Capacitance vs Collector-Emitter Voltage\", the C_ies line."
+    },
+    {
+      "key": "etot_vs_ic",
+      "label": "Switching energy vs collector current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "J",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Switching Energy vs Collector Current\"."
+    }
+  ]
 }

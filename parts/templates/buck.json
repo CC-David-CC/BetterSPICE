@@ -132,6 +132,106 @@
       "datasheet_hint": "Module: BOM or schematic; IC: Application Information \"Inductor Selection\" table."
     },
     {
+      "key": "vfb",
+      "label": "Feedback reference voltage",
+      "symbol": "V_FB",
+      "unit": "V",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.1, 5],
+      "datasheet_hint": "Electrical Characteristics, row \"Feedback Voltage\" or \"Reference Voltage\" (V_FB)."
+    },
+    {
+      "key": "dmax",
+      "label": "Maximum duty cycle",
+      "symbol": "D_max",
+      "unit": "",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.1, 1],
+      "datasheet_hint": "Electrical Characteristics, row \"Maximum Duty Cycle\"."
+    },
+    {
+      "key": "ton_min",
+      "label": "Minimum on-time",
+      "symbol": "t_on(min)",
+      "unit": "s",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-09, 1e-05],
+      "datasheet_hint": "Electrical Characteristics, row \"Minimum On-Time\"."
+    },
+    {
+      "key": "iq_shdn",
+      "label": "Shutdown current",
+      "symbol": "I_SD",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.01],
+      "datasheet_hint": "Electrical Characteristics, row \"Shutdown Current\" with EN low."
+    },
+    {
+      "key": "uvlo_on",
+      "label": "Input undervoltage lockout, rising",
+      "symbol": "V_UVLO",
+      "unit": "V",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.5, 60],
+      "datasheet_hint": "Electrical Characteristics, row \"UVLO Threshold, Rising\"."
+    },
+    {
+      "key": "uvlo_off",
+      "label": "Input undervoltage lockout, falling",
+      "symbol": "V_UVLO",
+      "unit": "V",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.5, 60],
+      "datasheet_hint": "Electrical Characteristics, row \"UVLO Threshold, Falling\"."
+    },
+    {
+      "key": "rdson_low",
+      "label": "Low-side switch on-resistance",
+      "symbol": "R_DS(on)",
+      "unit": "Ohm",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.0001, 10],
+      "conditions": ["tj"],
+      "datasheet_hint": "Electrical Characteristics, row \"Low-Side MOSFET On-Resistance\" (synchronous parts)."
+    },
+    {
+      "key": "line_reg",
+      "label": "Line regulation",
+      "symbol": "ΔV/ΔV_IN",
+      "unit": "%/V",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "datasheet_hint": "Electrical Characteristics, row \"Line Regulation\"."
+    },
+    {
+      "key": "load_reg",
+      "label": "Load regulation",
+      "symbol": "ΔV/ΔI",
+      "unit": "%",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "datasheet_hint": "Electrical Characteristics, row \"Load Regulation\"."
+    },
+    {
       "key": "theta_ja",
       "label": "Thermal resistance, junction to ambient",
       "symbol": "θ_JA",
@@ -177,6 +277,17 @@
       "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
     },
     {
+      "key": "tsd",
+      "label": "Thermal shutdown temperature",
+      "symbol": "T_SD",
+      "unit": "C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Thermal",
+      "range": [100, 200],
+      "datasheet_hint": "Electrical Characteristics, row \"Thermal Shutdown\"."
+    },
+    {
       "key": "pin_count",
       "label": "Pin count",
       "symbol": "N_pins",
@@ -197,6 +308,42 @@
       "y_unit": "",
       "group": "Electrical",
       "datasheet_hint": "Graph \"Efficiency vs Load Current\" at your V_IN; read 5 points from 1 % to 100 % load."
+    },
+    {
+      "key": "eff_vs_vin",
+      "label": "Efficiency vs input voltage",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Efficiency vs Input Voltage\" at the stated load (1 = 100 %)."
+    },
+    {
+      "key": "vout_vs_iout",
+      "label": "Output voltage vs load current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Load Regulation\" graph."
+    },
+    {
+      "key": "iq_vs_vin",
+      "label": "Quiescent current vs input voltage",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Quiescent Current vs Input Voltage\"."
+    },
+    {
+      "key": "fsw_vs_iout",
+      "label": "Switching frequency vs load current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "Hz",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Switching Frequency vs Load Current\" (pulse-skipping and PFM parts)."
     }
   ]
 }

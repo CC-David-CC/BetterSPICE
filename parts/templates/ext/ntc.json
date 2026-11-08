@@ -136,6 +136,103 @@
       "tier": "A"
     },
     {
+      "key": "tol_r25",
+      "label": "Resistance tolerance at 25 °C",
+      "symbol": "±tol",
+      "unit": "%",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        50
+      ],
+      "datasheet_hint": "Electrical Specifications, row \"R25 Tolerance\" (F = 1 %, J = 5 %)."
+    },
+    {
+      "key": "tol_beta",
+      "label": "B-value tolerance",
+      "symbol": "±tol_B",
+      "unit": "%",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        20
+      ],
+      "datasheet_hint": "Electrical Specifications, row \"B Constant Tolerance\"."
+    },
+    {
+      "key": "dissip",
+      "label": "Dissipation constant",
+      "symbol": "δ",
+      "unit": "W/C",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-05,
+        1
+      ],
+      "datasheet_hint": "Electrical Specifications, row \"Dissipation Constant\" (mW/°C in still air)."
+    },
+    {
+      "key": "tau_th",
+      "label": "Thermal time constant",
+      "symbol": "τ",
+      "unit": "s",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0.01,
+        1000
+      ],
+      "datasheet_hint": "Electrical Specifications, row \"Thermal Time Constant\"."
+    },
+    {
+      "key": "t_max_ntc",
+      "label": "Maximum operating temperature",
+      "symbol": "T_max",
+      "unit": "C",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        50,
+        400
+      ],
+      "datasheet_hint": "Electrical Specifications, row \"Operating Temperature Range\" (upper limit)."
+    },
+    {
+      "key": "t_op",
+      "label": "Operating temperature range",
+      "symbol": "T_op",
+      "unit": "C",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -273,
+        400
+      ],
+      "datasheet_hint": "Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
+    },
+    {
       "key": "pin_count",
       "label": "Pin count",
       "symbol": "N_pins",

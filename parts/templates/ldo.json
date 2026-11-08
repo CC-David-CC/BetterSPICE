@@ -29,7 +29,7 @@
       "required": true,
       "group": "Electrical",
       "range": [0, 10],
-      "conditions": ["iout"],
+      "conditions": ["iout", "tj"],
       "datasheet_hint": "Electrical Characteristics, row \"Dropout Voltage\" at I_OUT max; if only a curve exists read \"Dropout vs Load Current\" at your maximum load."
     },
     {
@@ -97,6 +97,109 @@
       "group": "Electrical",
       "range": [0, 20],
       "datasheet_hint": "Electrical Characteristics, row \"Load Regulation\", 1 mA to I_OUT max."
+    },
+    {
+      "key": "iq_off",
+      "label": "Shutdown current",
+      "symbol": "I_SD",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.01],
+      "conditions": ["vin", "ta"],
+      "datasheet_hint": "Electrical Characteristics, row \"Shutdown Current\" or \"Standby Current\" with EN low."
+    },
+    {
+      "key": "ign",
+      "label": "Ground current at full load",
+      "symbol": "I_GND",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "conditions": ["iout"],
+      "datasheet_hint": "Electrical Characteristics, row \"Ground Pin Current\" at the stated load."
+    },
+    {
+      "key": "vout_acc",
+      "label": "Output voltage accuracy",
+      "symbol": "ΔV_OUT",
+      "unit": "%",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.01, 20],
+      "conditions": ["ta"],
+      "datasheet_hint": "Electrical Characteristics, row \"Output Voltage Accuracy\" or \"Tolerance\" over line, load and temperature."
+    },
+    {
+      "key": "vout_tc",
+      "label": "Output voltage temperature coefficient",
+      "symbol": "TC",
+      "unit": "ppm/C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 5000],
+      "datasheet_hint": "Electrical Characteristics, row \"Output Voltage Temperature Coefficient\"."
+    },
+    {
+      "key": "isc",
+      "label": "Short-circuit current",
+      "symbol": "I_SC",
+      "unit": "A",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 100],
+      "datasheet_hint": "Electrical Characteristics, row \"Short-Circuit Current\" (foldback parts list a lower value than the limit)."
+    },
+    {
+      "key": "ven_h",
+      "label": "Enable threshold, high",
+      "symbol": "V_EN(H)",
+      "unit": "V",
+      "columns": ["min"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 20],
+      "datasheet_hint": "Electrical Characteristics, row \"EN Input High Voltage\"."
+    },
+    {
+      "key": "ven_l",
+      "label": "Enable threshold, low",
+      "symbol": "V_EN(L)",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 20],
+      "datasheet_hint": "Electrical Characteristics, row \"EN Input Low Voltage\"."
+    },
+    {
+      "key": "t_start",
+      "label": "Start-up time",
+      "symbol": "t_on",
+      "unit": "s",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-07, 10],
+      "conditions": ["cl"],
+      "datasheet_hint": "Electrical Characteristics, row \"Turn-On Time\" or \"Start-Up Time\" at the stated C_OUT."
+    },
+    {
+      "key": "uvlo",
+      "label": "Input undervoltage lockout",
+      "symbol": "V_UVLO",
+      "unit": "V",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.3, 30],
+      "datasheet_hint": "Electrical Characteristics, row \"UVLO Threshold\" (rising)."
     },
     {
       "key": "psrr",
@@ -201,6 +304,28 @@
       "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
     },
     {
+      "key": "tsd",
+      "label": "Thermal shutdown temperature",
+      "symbol": "T_SD",
+      "unit": "C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Thermal",
+      "range": [100, 200],
+      "datasheet_hint": "Electrical Characteristics, row \"Thermal Shutdown Temperature\"."
+    },
+    {
+      "key": "tsd_hys",
+      "label": "Thermal shutdown hysteresis",
+      "symbol": "ΔT_SD",
+      "unit": "C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Thermal",
+      "range": [1, 100],
+      "datasheet_hint": "Electrical Characteristics, row \"Thermal Shutdown Hysteresis\"."
+    },
+    {
       "key": "pin_count",
       "label": "Pin count",
       "symbol": "N_pins",
@@ -230,6 +355,60 @@
       "y_unit": "V",
       "group": "Electrical",
       "datasheet_hint": "Graph \"Dropout Voltage vs Output Current\" at 25 °C."
+    },
+    {
+      "key": "iq_vs_iout",
+      "label": "Ground current vs load current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Ground Current vs Output Current\"."
+    },
+    {
+      "key": "vout_vs_iout",
+      "label": "Output voltage vs load current (load regulation)",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Output Voltage vs Output Current\"."
+    },
+    {
+      "key": "vout_vs_tj",
+      "label": "Output voltage vs temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Output Voltage vs Temperature\"."
+    },
+    {
+      "key": "vdo_vs_tj",
+      "label": "Dropout voltage vs temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Dropout Voltage vs Temperature\" at the stated load."
+    },
+    {
+      "key": "noise_vs_f",
+      "label": "Output noise density vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "V/rtHz",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Output Spectral Noise Density vs Frequency\"."
+    },
+    {
+      "key": "zout_vs_f",
+      "label": "Output impedance vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "Ohm",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Output Impedance vs Frequency\"."
     }
   ]
 }
