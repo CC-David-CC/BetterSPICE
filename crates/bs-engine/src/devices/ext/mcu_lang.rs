@@ -784,6 +784,10 @@ impl Parser {
         if n == "VDD" || n == "GND" {
             return err(ln, col, format!("{n} is the supply pin; pick another name"));
         }
+        // the Arduino constants: a pin called HIGH would swallow the level in digitalWrite(P, HIGH)
+        if matches!(n, "HIGH" | "LOW" | "INPUT" | "OUTPUT" | "INPUT_PULLUP" | "INPUT_PULLDOWN" | "RISING" | "FALLING" | "CHANGE") {
+            return err(ln, col, format!("{n} is a constant of the Arduino-style language; pick another name"));
+        }
         if self.pin(n).is_some() || self.bus(n).is_some() {
             return err(ln, col, format!("{n} is declared twice; give every pin and bus its own name"));
         }

@@ -130,6 +130,12 @@ fn a_level_is_not_a_pin() {
     let (l, c, m) = err_of("pin O out\nloop {\n  digitalWrite(HIGH, O)\n}\n");
     assert_eq!((l, c), (3, 16), "{m}");
     assert!(m.contains("not a pin"), "{m}");
+    // and a pin cannot be called HIGH, LOW, RISING ...: the constant would read as the pin
+    for w in ["HIGH", "LOW", "INPUT", "RISING", "CHANGE"] {
+        let (l, c, m) = err_of(&format!("pin {w} out\nloop {{ delay(1) }}\n"));
+        assert_eq!((l, c), (1, 5), "{w}: {m}");
+        assert!(m.contains("constant"), "{m}");
+    }
 }
 
 #[test]
