@@ -59,14 +59,26 @@ export function unitFactor(text: string, base: string): number | undefined {
 export const dispU = (u: string) => (u === 'Ohm' ? 'Ω' : u === 'C' ? '°C' : u);
 
 const NUM_RE = /^[-+]?(?:\d+(?:[.,]\d+)*|[.,]\d+)(?:[eE][-+]?\d+)?/;
-const THOUSANDS = /^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/;
-/** A number as the datasheet prints it: "1.5", "1,5" (decimal comma), "1,000" (thousands), "4.7E-3", "−3", "1 000". */
+// a thousands group never starts with 0: "0,500" is 0.5, "1,500" is 1500 and "1.500,25" is 1500.25
+const THOUSANDS = /^[-+]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/;
+const EU_THOUSANDS = /^[-+]?[1-9]\d{0,2}(\.\d{3})+,\d+$/;
+/** A number as the datasheet prints it: "1.5", "1,5" (decimal comma), "1,000" (thousands), "1.234,5" (European), "4.7E-3", "−3", "1 000". */
 function plainNumber(tok: string, decimalComma?: boolean): number {
   let s = tok.replace(/−/g, '-').replace(/\s+/g, '');
-  if (THOUSANDS.test(s) && !decimalComma) s = s.replace(/,/g, '');
+  if (EU_THOUSANDS.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  else if (THOUSANDS.test(s) && !decimalComma) s = s.replace(/,/g, '');
   else if (s.includes(',') && !s.includes('.')) s = s.replace(',', '.');
-  else s = s.replace(/,/g, '');
+  else if (s.includes(',')) return NaN;
   return Number(s);
+}
+/** The text with its leading number in plain JavaScript form ("−3,3 V" -> "-3.3 V", "4,7k" -> "4.7k", "1.234,5" -> "1234.5"), for
+ *  code that reads a number with `parseEng`. Text without a comma or a Unicode minus is returned as typed. */
+export function plainLeadingNumber(raw: string): string {
+  const s = raw.replace(/−/g, '-').replace(/[   ]/g, ' ').trim();
+  const m = /^[-+]?\d[\d.,]*/.exec(s) ?? /^[-+]?,\d+/.exec(s);
+  if (!m || !m[0].includes(',')) return s;
+  const n = plainNumber(m[0]);
+  return isFinite(n) ? String(n) + s.slice(m[0].length) : s;
 }
 /** Reads one cell in the axis unit. "250m" -> 0.25 for V, "250 mV" -> 0.25, "1,5k" -> 1500, "10 mΩ" for an Ohm axis ->
  *  0.01. `headerFactor` is the factor of the column header unit and applies to bare numbers. */

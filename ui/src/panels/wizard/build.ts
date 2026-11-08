@@ -9,7 +9,7 @@ import { paramDefs, type ParamDef } from '@/panels/inspector/params';
 import { icBox, fitBody, guessPin } from '@/symbol-editor/model';
 import { sectionOf, templates, type Template, type TField, type Col } from './templates';
 import { normalize, STEP, type WizState, type PinRow, type FieldVal } from './state';
-import { checkCurve, cellText, pointsToRows, emptyCurve, unitFactor, type CurveDoc, type Scale } from './curves';
+import { plainLeadingNumber, checkCurve, cellText, pointsToRows, emptyCurve, unitFactor, type CurveDoc, type Scale } from './curves';
 import { findPackage, packagesFor } from './packages';
 
 /** The "Any device" template's kind (parts/templates/generic.json). */
@@ -25,14 +25,19 @@ const NUM = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)([mM][eE][gG]|[TGMkKmuU
 /** A typed value in the field's unit: "10m", "4.7 k", "13 V/µs" (per-µs scaled to V/s), "250 mV" in a V field.
  *  A unit that is not the field's ("5 mA" in a V field) is an error, not silently dropped. */
 export function readNum(raw: string | undefined, unit: string): { v?: number; err?: string } {
-  const s = (raw ?? '').trim();
-  if (!s) return {};
+  const s0 = (raw ?? '').trim();
+  if (!s0) return {};
+  // a Unicode minus (PDF text) and a decimal comma ("3,3 V", "4,7k") read as in the curve grid
+  const s = plainLeadingNumber(s0);
+  // the field's own unit, typed as the field shows it: "5 ppm" in a ppm field is 5, not 5 pico-pm
+  const own = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*(\S.*)$/.exec(s);
+  if (own && unit.trim().length > 1 && normUnit(own[2]) === normUnit(unit)) return { v: Number(own[1]) };
   let v = parseEng(s);
   const t = s.replace(/\s+/g, '');
   const m = NUM.exec(t);
   // "4k7" style codes and plain numbers parse without a unit part
   const rest = m && isFinite(v) && !/^[-+]?\d+[kKmMuUnNpPRr]\d+/.test(t) ? m[3] : '';
-  if (!isFinite(v)) return { err: `"${s}" is not a number (examples: 4.7k, 10m, 2.2u, 1e-3)` };
+  if (!isFinite(v)) return { err: `"${s0}" is not a number (examples: 4.7k, 10m, 2.2u, 1e-3)` };
   if (rest) {
     const want = normUnit(unit), got = normUnit(rest);
     if (got !== want) {
@@ -468,7 +473,7 @@ export function bspartToWiz(bs: any, templates: Template[], editing: WizState['e
     const q = bs.curves?.[c.key];
     if (!q || typeof q !== 'object' || !Array.isArray(q.points)) continue;
     const doc = emptyCurve();
-    doc.rows = pointsToRows(q.points.filter((p: any) => Array.isArray(p) && p.length >= 2 && isFinite(p[0]) && isFinite(p[1])).map((p: number[]) => [p[0], p[1]] as [number, number]));
+    doc.rows = pointsToRows(q.points.filter((p: any) => Array.isArray(p) && p.length >= 2 && isFinite(p[0]) && isFinite(p[1])).map((p: number[]) => [p[0], p[1]] as [number, number]), 12);
     if (q.x_scale === 'lin' || q.x_scale === 'log') doc.xScale = q.x_scale;
     if (q.y_scale === 'lin' || q.y_scale === 'log') doc.yScale = q.y_scale;
     doc.digitized = !!q.digitized; doc.unverified = !!q.unverified; doc.note = typeof q.note === 'string' ? q.note : '';
