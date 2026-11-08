@@ -1,5 +1,6 @@
 // Energy view panel: the loss ledger. Input, output, losses, stored change and what is left over, then the parts by power.
 // Shown on the canvas while the Energy view is on (View > Energy view). The numbers come from state/energy.ts.
+import { signal } from '@preact/signals';
 import { energyAverage, energyView, setEnergyAverage } from '@/editor/signals';
 import { ledger, loadOverride, toggleLoad } from '@/state/energy';
 import type { LedgerRow } from '@/editor/energy';
@@ -8,6 +9,8 @@ import { eng } from './format';
 
 const ROLE: Record<string, string> = { source: 'source', load: 'load', loss: 'heat', cap: 'capacitor', ind: 'inductor', magnetic: 'magnetic', module: 'module' };
 const SHOWN = 8;
+/** the panel folded to its header, so it does not cover the circuit */
+const folded = signal(false);
 
 function Row({ k, v, hint, cls }: { k: string; v: string; hint?: string; cls?: string }) {
   return <div class={'en-row ' + (cls ?? '')} title={hint}><span>{k}</span><b>{v}</b></div>;
@@ -42,9 +45,10 @@ export function EnergyLedger() {
           <button class={avg ? 'on' : ''} aria-pressed={avg} title="Short moving average (a quarter of a second): switching circuits read steadily" onClick={() => setEnergyAverage(true)}>Average</button>
           <button class={!avg ? 'on' : ''} aria-pressed={!avg} title="The values of each frame, ripple included" onClick={() => setEnergyAverage(false)}>Instant</button>
         </span>
+        <button class="en-x" aria-label={folded.value ? 'Show the ledger' : 'Fold the ledger'} aria-expanded={!folded.value} title={folded.value ? 'Show the ledger' : 'Fold the ledger to its header'} onClick={() => { folded.value = !folded.value; }}>{folded.value ? '+' : '−'}</button>
         <button class="en-x" aria-label="Turn the Energy view off" title="Turn the Energy view off (Alt+E)" onClick={() => { energyView.value = false; }}>×</button>
       </header>
-      {!L ? <div class="en-empty">Run the circuit to see where its power goes.</div> : <>
+      {folded.value ? null : !L ? <div class="en-empty">Run the circuit to see where its power goes.</div> : <>
         <div class="en-sum">
           <Row k="Input" v={eng(L.input, 'W')} hint="Net power the sources deliver" />
           <Row k="Output" v={L.load > 0 || L.rows.some(r => r.role === 'load') ? eng(L.load, 'W') : 'no load marked'} hint="Power taken by the loads (LEDs, motors, speakers, resistors named RL or marked Load)" />

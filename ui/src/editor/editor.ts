@@ -1188,6 +1188,12 @@ export class Editor {
     const detail = s >= 0.5;
     ctx.font = `600 10px ${T.font}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    // a text on the ground colour, so a note of the circuit behind it does not run through it
+    const badge = (txt: string, cx: number, y: number, col: string) => {
+      const w = ctx.measureText(txt).width + 6;
+      ctx.globalAlpha = 0.85; ctx.fillStyle = T.bg; ctx.fillRect(cx - w / 2, y - 1, w, 13);
+      ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.fillText(txt, cx, y);
+    };
     for (const g of partsInView(geo, [vx0, vy0, vx1, vy1])) {
       const k = g.idx, info = plan.info[k];
       if (!info || info.role === 'skip' || k >= P.length) continue;
@@ -1213,11 +1219,9 @@ export class Editor {
       }
       if (detail && big) {
         const txt = (p < 0 ? 'gives ' : 'takes ') + eng(Math.abs(p), 'W', 3) + (Number.isFinite(fill) ? ' · holds ' + eng(avg ? m.eA[k] : m.eI[k], 'J', 3) : '');
-        ctx.globalAlpha = 1; ctx.fillStyle = p < 0 ? T.accent : T.text;
-        ctx.fillText(txt, (x0 + x1) / 2, y1 + 7);
+        badge(txt, (x0 + x1) / 2, y1 + 7, p < 0 ? T.accent : T.text);
       } else if (detail && Number.isFinite(fill)) {
-        ctx.globalAlpha = 1; ctx.fillStyle = T.text;
-        ctx.fillText('holds ' + eng(avg ? m.eA[k] : m.eI[k], 'J', 3), (x0 + x1) / 2, y1 + 7);
+        badge('holds ' + eng(avg ? m.eA[k] : m.eI[k], 'J', 3), (x0 + x1) / 2, y1 + 7, T.text);
       }
     }
     ctx.restore();

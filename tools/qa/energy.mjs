@@ -55,6 +55,7 @@ const results = {};
 for (const [name, file] of EXAMPLES) {
   await open(file, dist.url);
   await sleep(2500); // warm up: the circuit settles
+  { const c0 = await page.$('.bs-editor'); if (c0) await c0.screenshot({ path: path.join(SHOTS, `${name}-off-canvas.png`) }); }
   await ev(() => { window.__bs.energy.view.value = true; });
   await sleep(1500);
   const r = await ev(async () => {
@@ -149,6 +150,17 @@ console.log('\nget_energy', JSON.stringify(tool).slice(0, 700));
 check(tool && tool.balanced === true && tool.parts.length === 5 && tool.partsTotal >= 5, 'get_energy returns a balanced ledger with the five biggest parts');
 check(await ev(() => window.__bs.energy.view.peek() === false && window.__bs.energy.meter.plan === null), 'get_energy leaves the meter off when the view is off');
 results.tool = tool;
+
+// the ledger folds to its header
+await ev(() => { window.__bs.energy.view.value = true; }); await sleep(1200);
+await page.click('.en-panel header .en-x');
+await sleep(300);
+const folded = await ev(() => ({ sum: !!document.querySelector('.en-sum'), head: !!document.querySelector('.en-panel header') }));
+const cvf = await page.$('.bs-editor');
+if (cvf) await cvf.screenshot({ path: path.join(SHOTS, 'folded-canvas.png') });
+check(!folded.sum && folded.head, 'the fold button leaves the header only');
+await page.click('.en-panel header .en-x');
+await ev(() => { window.__bs.energy.view.value = false; });
 
 const errs = takeErrors().filter(e => !/status of 404/.test(e));
 if (missing.size) console.log('\n404 on: ' + [...missing].slice(0, 8).join(', '));
