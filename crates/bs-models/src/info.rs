@@ -130,14 +130,18 @@ pub fn sheet_of(mpn: &str) -> Option<&'static Value> {
     None
 }
 
-fn sheet_value(row: &Value, e: &Value) -> Option<Value> {
+fn sheet_value(row: &Value, e: &Value, model_value: Option<f64>) -> Option<Value> {
     let ds = row["ds"].as_str()?;
     let f = e["fig"].get(ds)?.as_object()?;
     let unit = row["unit"].as_str().unwrap_or("");
     let scale = row["scale"].as_f64();
     let digits = row["digits"].as_u64().unwrap_or(3) as usize;
     let w = |x: f64| fmt_value(x, unit, scale, digits);
-    let (typ, min, max) = (f.get("typ").and_then(|x| x.as_f64()), f.get("min").and_then(|x| x.as_f64()), f.get("max").and_then(|x| x.as_f64()));
+    let (mut typ, mut min, mut max) = (f.get("typ").and_then(|x| x.as_f64()), f.get("min").and_then(|x| x.as_f64()), f.get("max").and_then(|x| x.as_f64()));
+    // a table of magnitudes beside a model number below zero (Vgs(off) of an N-channel JFET): the sheet's range gets the model's sign
+    if row["dsSign"] == "model" && model_value.is_some_and(|v| v < 0.0) {
+        (typ, min, max) = (typ.map(|x| -x), max.map(|x| -x), min.map(|x| -x));
+    }
     let mut parts: Vec<String> = vec![];
     if min.is_some() && max.is_some() && typ.is_none() {
         parts.push(format!("{} to {}", w(min.unwrap()), w(max.unwrap())));
@@ -327,7 +331,7 @@ pub fn build(inp: &Input) -> Option<Value> {
                 }
             }
         }
-        let sv = sheet.and_then(|e| sheet_value(row, e));
+        let sv = sheet.and_then(|e| sheet_value(row, e, if have { value } else { None }));
         let sword = row["ds"].as_str().and_then(|d| sheet.and_then(|e| e["text"].get(d)).and_then(|x| x.as_str()));
         if !have && sv.is_none() && sword.is_none() {
             continue;
@@ -501,6 +505,31 @@ mod tests {
         assert_eq!(fmt_value(25.0, "ppm/\u{b0}C", None, 3), "25 ppm/\u{b0}C");
         assert_eq!(fmt_value(130.2, "", None, 3), "130");
         assert_eq!(fmt_value(f64::NAN, "V", None, 3), "\u{2013}");
+    }
+
+    /// Extreme numbers come out as the UI reader writes them (the list is the one printed by `fmtValue` in ui/src/panels/library/keyfigures.ts).
+    #[test]
+    fn extreme_numbers_are_written_like_the_ui() {
+        let cases: [(f64, &str, &str); 14] = [
+            (0.0, "V", "0 V"),
+            (1e-12, "V", "0 V"),
+            (9.99e-10, "V", "0 V"),
+            (1e-9, "V", "1 nV"),
+            (999.96, "Hz", "1 kHz"),
+            (999999.5, "Hz", "1 MHz"),
+            (123456789012.0, "Hz", "123 GHz"),
+            (1e-20, "A", "0 A"),
+            (-3e-9, "A", "-3 nA"),
+            (5e-10, "s", "500 ps"),
+            (7.5e-13, "F", "750 fF"),
+            (0.001, "Ohm", "1 m\u{3a9}"),
+            (1e9, "Ohm", "1 G\u{3a9}"),
+            (f64::INFINITY, "V", "\u{2013}"),
+        ];
+        for (v, u, want) in cases {
+            let got = fmt_value(v, u, None, 3).replace('\u{2060}', "");
+            assert_eq!(got.replace(' ', " "), want, "{v} {u}");
+        }
     }
 
     #[test]

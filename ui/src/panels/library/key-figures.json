@@ -131,7 +131,7 @@
       "title": "JFET",
       "rows": [
         { "id": "idss", "label": "Drain current at Vgs = 0, Idss", "unit": "A", "m": ["idss"], "ds": "idss", "cond": "Vds = 10 V" },
-        { "id": "vgsoff", "label": "Gate-source cutoff Vgs(off)", "unit": "V", "m": ["vgs_off"], "ds": "vgsoff", "cond": "Id = 1 % of Idss" },
+        { "id": "vgsoff", "label": "Gate-source cutoff Vgs(off)", "unit": "V", "m": ["vgs_off"], "ds": "vgsoff", "dsSign": "model", "cond": "Id = 1 % of Idss" },
         { "id": "vto", "label": "Threshold Vto", "unit": "V", "p": "vto" },
         { "id": "cgs", "label": "Gate-source capacitance Cgs", "unit": "F", "p": "cgs" },
         { "id": "cgd", "label": "Gate-drain capacitance Cgd", "unit": "F", "p": "cgd" }

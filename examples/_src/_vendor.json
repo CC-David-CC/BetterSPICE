@@ -90,6 +90,26 @@
   ],
   "st": "w"
  },
+ "LM3478_AVG_SEPIC": {
+  "lib": "ti-regulators/LM3478/SNVMBL8_LM3478_AVG.LIB",
+  "libSource": "raw",
+  "model": "LM3478_AVG_SEPIC",
+  "modelId": "223693476a7d27a2",
+  "pins": [
+   "COMP",
+   "AGND",
+   "PGND",
+   "SW1",
+   "SW2",
+   "FB",
+   "VIN",
+   "VOUT",
+   "FA_SD",
+   "DR",
+   "ISEN"
+  ],
+  "st": "w"
+ },
  "LM431": {
   "lib": "ltspice-yahoo-group/messages/Files sorted by message number/msg_19821/Dan's schematic/LM431.lib",
   "libSource": "raw",
@@ -888,6 +908,20 @@
    "IND",
    "VIN",
    "COMP"
+  ],
+  "st": "w"
+ },
+ "TPS54160_AVG": {
+  "lib": "ti-regulators/TPS54160/SLVMD08_TPS54160_AVG.LIB",
+  "libSource": "raw",
+  "model": "TPS54160_AVG",
+  "modelId": "506a3a4aabe5e669",
+  "pins": [
+   "COMP",
+   "GND",
+   "PH",
+   "VIN",
+   "VSENSE"
   ],
   "st": "w"
  },

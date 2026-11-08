@@ -11,6 +11,7 @@
     {"name": "LM393", "kind": "comparator", "mpn": "LM393", "m": {"iq": 0.000628367, "tpd": 3.43173e-07, "voh": 5.0, "vol": 0.0501602, "vp": 5.0, "vth": 2.50096}},
     {"name": "TL431", "kind": "reference", "mpn": "TL431", "m": {"rout": 0.316558, "vref": 2.49669}},
     {"name": "2N3904 variant", "kind": "npn", "mpn": "2N3904_C", "m": {"hfe_1m": 130.2, "hfe_10m": 142.0, "vbe_1m": 0.66, "vaf_est": 74.0, "ic_ib100u_5v": 0.0136}},
+    {"name": "2N5457 JFET, the sheet keeps Vgs(off) as a magnitude", "kind": "jfet", "mpn": "2N5457", "m": {"idss": 0.00215955, "vgs_off": -1.23526}},
     {"name": "no bench result", "kind": "nmos", "mpn": "IRF540N"},
     {"name": "unknown kind", "kind": "other", "mpn": "X"}
   ]

@@ -31,8 +31,11 @@ pub const WORK_DIR: &str = ".bs-update";
 const JOURNAL: &str = "journal.json";
 const LAST: &str = "last.json";
 /// Never in a patch and never changed by one: the model library comes and goes on its own (3 GB), `uninstall.exe` is
-/// written by the setup itself, `prereq` holds other people's installers.
-const LEFT_ALONE: &[&str] = &["models", "prereq", "uninstall.exe", WORK_DIR];
+/// written by the setup itself, `prereq` holds other people's installers, `update.json` is this copy's own access token
+/// for the update check (a build tree that carries one made a patch that published the token, and a tree without one
+/// made a patch that deleted every copy's token).
+const LEFT_ALONE: &[&str] = &["models", "prereq", "uninstall.exe", UPDATE_CONFIG, WORK_DIR];
+const UPDATE_CONFIG: &str = "update.json";
 /// A file another program has open for a moment (an antivirus scan) gets this many tries, 300 ms apart.
 const RENAME_TRIES: u32 = 8;
 
@@ -760,14 +763,14 @@ mod tests {
     }
 
     /// A real bs-patch has the zip format's own signatures in its code. A zip smaller than the program must still be found
-    /// behind it, by the reader as installed copies have it (update.json alone is about 1 KB; the program 1.1 MB).
+    /// behind it, by the reader as installed copies have it (a small text file alone is about 1 KB; the program 1.1 MB).
     #[test]
     fn a_small_patch_behind_a_program_that_holds_zip_signatures() {
         let t = Tmp::new("small");
         let (base, new, install) = (t.0.join("b"), t.0.join("n"), t.0.join("i"));
         fs::create_dir_all(&base).unwrap();
-        put(&new, "update.json", "with token");
-        put(&install, "update.json", "empty");
+        put(&new, "notes.txt", "new notes");
+        put(&install, "notes.txt", "old notes");
         put(&install, "betterspice.exe", "exe");
         let mut program = vec![0x4d_u8; 1_100_000];
         for (at, sig) in [(182_908, b"PK\x05\x06"), (182_582, b"PK\x06\x06"), (284_965, b"PK\x01\x02"), (705_974, b"PK\x01\x02"), (821_048, b"PK\x01\x02"), (142_501, b"PK\x03\x04")] {
@@ -781,7 +784,7 @@ mod tests {
         assert_eq!(fs::read(&patch).unwrap()[..program.len()], program[..], "the program still runs: it comes first, unchanged");
         let a = apply(&patch, &install, "0.2.1", &public, |_, _| {}).unwrap();
         assert_eq!((a.changed, a.removed, a.unchanged), (1, 0, 0));
-        assert_eq!(get(&install, "update.json"), "with token");
+        assert_eq!(get(&install, "notes.txt"), "new notes");
         assert_eq!(get(&install, "betterspice.exe"), "exe");
     }
 
@@ -852,6 +855,36 @@ mod tests {
         fs::write(&f.patch, &b).unwrap();
         assert!(apply(&f.patch, &f.install, "0.2.0", &f.public, |_, _| {}).is_err());
         assert_original(&f.install);
+    }
+
+    /// The token for the update check lives in `update.json` beside the app. A build tree made from an installer holds one
+    /// (with the release token: the patch is a public download), and a tree without one is "the file was removed".
+    #[test]
+    fn a_patch_never_carries_or_removes_the_update_config() {
+        let t = Tmp::new("cfg");
+        let (base, with, without, install) = (t.0.join("base"), t.0.join("with"), t.0.join("without"), t.0.join("install"));
+        put(&base, "betterspice.exe", "old");
+        put(&base, "update.json", "{\"token\":\"OLD\"}");
+        put(&with, "betterspice.exe", "new");
+        put(&with, "update.json", "{\"token\":\"SECRET-RELEASE-TOKEN\"}");
+        put(&without, "betterspice.exe", "new");
+        put(&install, "betterspice.exe", "old");
+        let (private, public) = sign::generate().unwrap();
+        for (tag, new) in [("with", &with), ("without", &without)] {
+            let patch = t.0.join(format!("{tag}.bspatch"));
+            let m = make(&base, new, &meta(), &private, None, &patch).unwrap();
+            assert_eq!(m.files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), ["betterspice.exe"], "{tag}: only the program changed");
+            assert!(m.remove.is_empty(), "{tag}: nothing is removed: {:?}", m.remove);
+            assert!(!fs::read(&patch).unwrap().windows(20).any(|w| w == b"SECRET-RELEASE-TOKEN"), "{tag}: the token is in the patch file");
+            let copy = t.0.join(format!("copy-{tag}"));
+            fs::create_dir_all(&copy).unwrap();
+            put(&copy, "betterspice.exe", "old");
+            put(&copy, "update.json", "{\"token\":\"MINE\"}");
+            apply(&patch, &copy, "0.2.0", &public, |_, _| {}).unwrap();
+            assert_eq!(get(&copy, "betterspice.exe"), "new");
+            assert_eq!(get(&copy, "update.json"), "{\"token\":\"MINE\"}", "{tag}: the copy's own config is untouched");
+        }
+        assert!(under(&install, "update.json").is_err() && under(&install, "Update.JSON").is_err());
     }
 
     #[test]

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { closeDialog, showToast, logActivity } from '@/state/ui';
 import { makeShare, exportInteractiveHtml, TemplateMissing, LINK_MAX, LINK_SHORT, type ShareInfo } from '@/share/share';
 import { viewerBaseUrl, DEFAULT_VIEWER_URL } from '@/share/config';
+import { normalizeViewerUrl } from '@/share/codec';
 import { saveDocJson } from '@/shell/adapters';
 import { saveUserFile } from '@/shell/files';
 import './share.css';
@@ -43,7 +44,7 @@ export function ShareDialog() {
     return () => { live = false; };
   }, [base]);
   const setBaseUrl = (v: string) => {
-    const t = v.trim();
+    const t = normalizeViewerUrl(v);
     try { if (t && t !== DEFAULT_VIEWER_URL) localStorage.setItem('bs.viewerUrl', t); else localStorage.removeItem('bs.viewerUrl'); } catch { /* session only */ }
     setCopied(null);
     setBase(t || DEFAULT_VIEWER_URL);
@@ -81,7 +82,7 @@ export function ShareDialog() {
           {miss.length > 0 && <p class="share-note bad">{miss.length === 1 ? 'The sheet' : 'These sheets'} {miss.slice(0, 3).join(', ')} {miss.length === 1 ? 'is a file that was never opened' : 'are files that were never opened'}, so the link does not hold {miss.length === 1 ? 'it' : 'them'}. Open {miss.length === 1 ? 'it' : 'them'} first.</p>}
           <label for="share-base">Viewer address</label>
           <div class="share-row">
-            <input id="share-base" defaultValue={placeholder ? '' : base} placeholder="https://your-site.example/view" spellcheck={false} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') setBaseUrl((e.currentTarget as HTMLInputElement).value); }} onBlur={e => { const v = (e.currentTarget as HTMLInputElement).value; if (v.trim() !== base) setBaseUrl(v); }} />
+            <input id="share-base" defaultValue={placeholder ? '' : base} placeholder="https://your-site.example/view" spellcheck={false} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); setBaseUrl((e.currentTarget as HTMLInputElement).value); } }} onBlur={e => { const v = (e.currentTarget as HTMLInputElement).value; if (normalizeViewerUrl(v) !== (placeholder ? '' : base)) setBaseUrl(v); }} />
           </div>
           <p class="muted">{placeholder ? 'No viewer address is set yet. ' : ''}Where the viewer is hosted (the ui/dist-viewer folder on any static web host). The links made here start with this address.</p>
         </div>

@@ -57,7 +57,9 @@ interface Result {
 
 const fmtLevel = (v: number, unit: FftUnit, q: 'V' | 'A') => (isLinearUnit(unit) ? eng(v, unitLabel(unit, q)) : `${v.toFixed(Math.abs(v) >= 100 ? 0 : 1)} ${unitLabel(unit, q)}`);
 const pct = (r: number) => (r >= 0.1 ? (r * 100).toFixed(1) : r >= 0.001 ? (r * 100).toFixed(2) : (r * 100).toPrecision(2)) + ' %';
-const dbText = (r: number) => (r > 0 ? (20 * Math.log10(r)).toFixed(1) : '-inf') + ' dB';
+// a perfect sine has no harmonics and no noise: say so instead of printing -inf or Infinity
+const dbText = (r: number) => (r > 0 && Number.isFinite(r) ? `${(20 * Math.log10(r)).toFixed(1)} dB` : 'below -200 dB');
+const dbFig = (v: number) => (Number.isFinite(v) ? `${v.toFixed(1)} dB` : v > 0 ? 'above 200 dB' : '–');
 
 /** The strip of figures under the plot. */
 function Readouts({ d, r, s }: { d: Distortion | null; r: Result; s: FftSettings }) {
@@ -69,8 +71,8 @@ function Readouts({ d, r, s }: { d: Distortion | null; r: Result; s: FftSettings
       {cell('Fundamental', `${eng(d.f0, 'Hz', 4)}  ${lv(d.rms)}`, 'The strongest tone, found automatically, and its level')}
       {cell('THD', `${pct(d.thd)}  ${dbText(d.thd)}`, `Harmonics 2 to ${d.harmonics.length ? d.harmonics[d.harmonics.length - 1].h : 2} against the fundamental (${d.harmonics.length} found)`)}
       {cell('THD+N', `${pct(d.thdn)}  ${dbText(d.thdn)}`, 'Harmonics and noise against the fundamental')}
-      {cell('SNR', `${d.snr.toFixed(1)} dB`, 'Fundamental against the noise, harmonics left out')}
-      {cell('SINAD', `${d.sinad.toFixed(1)} dB`, 'Fundamental against harmonics and noise')}
+      {cell('SNR', dbFig(d.snr), 'Fundamental against the noise, harmonics left out')}
+      {cell('SINAD', dbFig(d.sinad), 'Fundamental against harmonics and noise')}
       {cell('SFDR', Number.isFinite(d.sfdr) ? `${d.sfdr.toFixed(1)} dB` : '–', d.spur ? `Largest spur at ${eng(d.spur.f, 'Hz', 4)}` : 'No spur found')}
       {cell('ENOB', `${d.enob.toFixed(1)} bits`, 'Effective number of bits from SINAD')}
     </>

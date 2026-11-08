@@ -2146,6 +2146,14 @@
   {
     "category": "Power and drives",
     "family": "motors",
+    "slug": "mosfet-gate-drive-ringing-gate-resistor",
+    "name": "MOSFET gate drive: trace inductance and the gate capacitance ring unless there is a gate resistor",
+    "description": "A gate driver switches a MOSFET (1.5 nF gate capacitance) through 20 nH of loop inductance. The inductance and the gate capacitance form a 29 MHz resonance with very little damping if the gate resistor is small: with 0.5 ohm the gate voltage overshoots the 12 V drive to 22.5 V, past the 20 V gate rating, and rings. A 10 ohm gate resistor is more than the critical damping of 2 sqrt(L / C) = 7 ohm and the gate rises cleanly to 12 V, at the cost of a slower switching edge.",
+    "file": "power-and-drives/mosfet-gate-drive-ringing-gate-resistor.bsc"
+  },
+  {
+    "category": "Power and drives",
+    "family": "motors",
     "slug": "low-side-mosfet-floating-gate-at-boot",
     "name": "Low-side MOSFET switch: gate resistor and pull-down against a floating gate at boot",
     "description": "A microcontroller pin is not a driver while it boots: it is high impedance or a weak 50 k pull-up. Two identical logic-level MOSFETs switch a 24 ohm lamp load from 12 V. The right one has a gate resistor and a 10 k pull-down, so the weak pull-up only reaches 0.55 V and the lamp stays off during boot. The wrong one has no pull-down, so the pull-up lifts its gate to 3.3 V and the lamp takes 0.5 A until the firmware takes over.",
@@ -2182,14 +2190,6 @@
     "name": "Half-bridge dead time: shoot-through current with and without it",
     "description": "Two half-bridges switch a 24 V bus into an inductive load. The high and low gates change at the same instant in the first one, and for a few tens of nanoseconds both transistors conduct: the bus current spikes to many times the load current. The second bridge waits 200 ns between turning one off and the other on, during which the load current flows through the body diode of the other transistor (the node dips to -0.7 V). The bus current is read across a 50 milliohm resistor.",
     "file": "power-and-drives/half-bridge-dead-time-shoot-through.bsc"
-  },
-  {
-    "category": "Power and drives",
-    "family": "motors",
-    "slug": "mosfet-gate-drive-ringing-gate-resistor",
-    "name": "MOSFET gate drive: trace inductance and the gate capacitance ring unless there is a gate resistor",
-    "description": "A gate driver switches a MOSFET (1.5 nF gate capacitance) through 20 nH of loop inductance. The inductance and the gate capacitance form a 29 MHz resonance with very little damping if the gate resistor is small: with 0.5 ohm the gate voltage overshoots the 12 V drive to 22.5 V, past the 20 V gate rating, and rings. A 10 ohm gate resistor is more than the critical damping of 2 sqrt(L / C) = 7 ohm and the gate rises cleanly to 12 V, at the cost of a slower switching edge.",
-    "file": "power-and-drives/mosfet-gate-drive-ringing-gate-resistor.bsc"
   },
   {
     "category": "Digital and mixed",
@@ -5605,5 +5605,38 @@
       "vendor-models"
     ],
     "file": "vendor-chip-regulators/boost-tps40210-rhp-zero-loop-measured.bsc"
+  },
+  {
+    "category": "Vendor-chip regulators",
+    "family": "power",
+    "slug": "hv-buck-tps54160-48v-5v-loop-measured",
+    "name": "High-voltage peak-current-mode buck 48 V to 5 V with its measured loop (TPS54160)",
+    "description": "The TPS54160 averaged vendor model (60 V, 1.5 A, 415 kHz) is a 48 V input buck regulator whose current-mode modulator and transconductance error amplifier are in the model. The model assumes L = 27 uH, so L1 has that value. A type II network on COMP (RC, CC, CP) sets the loop. VINJ breaks the loop at the top of the feedback divider so Simulate can sweep it: loop gain = minus V(OUT) / V(N). A load step shows the same loop in the time domain.",
+    "tags": [
+      "vendor-models"
+    ],
+    "file": "vendor-chip-regulators/hv-buck-tps54160-48v-5v-loop-measured.bsc"
+  },
+  {
+    "category": "Vendor-chip regulators",
+    "family": "power",
+    "slug": "sync-buck-lm5116-48v-5v-loop-measured",
+    "name": "Synchronous buck controller 48 V to 5 V 3 A with its measured loop (LM5116)",
+    "description": "The LM5116 averaged vendor model (an 80 V emulated peak-current-mode synchronous buck controller, the high-side and low-side switches are inside the average) provides the modulator and the voltage error amplifier. The model assumes L = 15 uH and 166 kHz, so L1 has that value. A type II network around the error amplifier (RZ, CZ, CP between COMP and FB) sets the loop. VINJ breaks the loop at the top of the feedback divider: loop gain = minus V(OUT) / V(N). A load step shows the same loop in the time domain.",
+    "tags": [
+      "vendor-models"
+    ],
+    "file": "vendor-chip-regulators/sync-buck-lm5116-48v-5v-loop-measured.bsc"
+  },
+  {
+    "category": "Vendor-chip regulators",
+    "family": "power",
+    "slug": "dcm-boost-pfc-uc3843-230vac-400v",
+    "name": "Fixed on-time boost PFC, 230 V AC to 420 V 120 W, UC3843 as a fixed on-time controller",
+    "description": "A single-switch boost PFC with the simplest control that gives a good power factor: the on-time is constant over the line cycle and the inductor runs in discontinuous conduction, so the input current follows the input voltage by itself. The UC3843 (vendor model) is used without current feedback: CS sees only a ramp from the oscillator, so COMP sets the on-time (voltage mode). The slow voltage loop (CCP, 4.7 uF) holds 400 V. The bulk capacitor starts charged (ic) so that a few line cycles are enough to measure the power factor and the harmonics.",
+    "tags": [
+      "vendor-models"
+    ],
+    "file": "vendor-chip-regulators/dcm-boost-pfc-uc3843-230vac-400v.bsc"
   }
 ]

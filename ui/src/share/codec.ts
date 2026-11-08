@@ -240,6 +240,16 @@ export function parseFragment(hash: string): Fragment {
   try { return { kind: 'u', url: decodeURIComponent(m[2]) }; } catch { return { kind: 'u', url: m[2] }; }
 }
 
+/** What a person typed as the viewer's address, made into a web address: "example.org/view" is not a link anywhere
+ *  (a chat app does not make it clickable and a page reads it as a folder), so it gets https://, or http:// for a
+ *  machine of the local network or this one. An address that already has a scheme is kept. */
+export function normalizeViewerUrl(text: string): string {
+  const t = text.trim();
+  if (!t || /^[a-z][a-z0-9+.-]*:\/\//i.test(t)) return t;
+  const local = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)(?=[:/?#]|$)/i.test(t);
+  return (local ? 'http://' : 'https://') + t.replace(/^\/+/, '');
+}
+
 /** `base` + `#c=` + payload. A fragment already on `base` is dropped. */
 export function linkFor(base: string, payload: string): string {
   return base.replace(/#.*$/, '') + '#c=' + payload;

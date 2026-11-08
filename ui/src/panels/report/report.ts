@@ -79,14 +79,17 @@ export async function generateReport(choice: ReportChoice = defaultChoice()) {
       return;
     }
   } catch (e) { showToast(`Report failed: ${(e as Error).message}`); return; }
+  // a plain browser writes the short report: the sections the dialog offered are the ones that are in it
+  const want = (id: string) => choice.sections.includes(id);
   showToast('Generating report: running operating point and transient…');
   const tran = analysisParams.peek().tran;
   let op: { name: string; value: number; unit: string }[] = [], wave: { t: ArrayLike<number>; series: Series[] } | null = null;
   const errors: string[] = [];
   // operating point and transient side by side (native: two engine threads; browser: the analysis worker pool)
-  const [ro, rt] = await Promise.allSettled([runAnalysis('op', {}, tran), runAnalysis('tran', tran, tran)]);
-  if (ro.status === 'fulfilled') { if (ro.value.kind === 'op') op = ro.value.op.rows; } else errors.push(`Operating point: ${(ro.reason as Error).message}`);
-  if (rt.status === 'fulfilled') { if (rt.value.kind === 'tran') wave = { t: rt.value.waves.t, series: rt.value.waves.series }; } else errors.push(`Transient: ${(rt.reason as Error).message}`);
+  const none = Promise.resolve(null);
+  const [ro, rt] = await Promise.allSettled([want('parts') ? runAnalysis('op', {}, tran) : none, want('tran') ? runAnalysis('tran', tran, tran) : none]);
+  if (ro.status === 'fulfilled') { if (ro.value && ro.value.kind === 'op') op = ro.value.op.rows; } else errors.push(`Operating point: ${(ro.reason as Error).message}`);
+  if (rt.status === 'fulfilled') { if (rt.value && rt.value.kind === 'tran') wave = { t: rt.value.waves.t, series: rt.value.waves.series }; } else errors.push(`Transient: ${(rt.reason as Error).message}`);
   const colours = ['#C9A400', '#15803D', '#BA4E00', '#1D4ED8', '#6D28D9', '#B91C1C'];
   const svg = schematicSvg();
   const partRows = engineDoc().parts.filter(p => p.type !== 'gnd').map(p => {
@@ -109,11 +112,11 @@ table.m td{font-size:12px;color:#555}table.m b{color:#111;font-variant-numeric:t
 <h1>${esc(d.name)}</h1><p class="muted">${esc(d.description ?? '')}</p>
 <p class="muted">File ${esc(docTitle.peek())} · generated ${new Date().toLocaleString('en-GB')} · live engine ${engineName.peek().toUpperCase()} · transient ${esc(eng(parseEng(tran.stop), 's'))}, max step ${esc(eng(parseEng(tran.maxStep), 's'))}</p>
 ${errors.map(e => `<p class="err">${esc(e)}</p>`).join('')}
-<h2>Schematic</h2>${svg ? `<div class="sch">${svg}</div>` : '<p class="muted">Open the top sheet in the schematic view to include the picture.</p>'}
+${want('parts') ? `<h2>Schematic</h2>${svg ? `<div class="sch">${svg}</div>` : '<p class="muted">Open the top sheet in the schematic view to include the picture.</p>'}
 <h2>Parts</h2><table><tr><th>Part</th><th>Type</th><th>Model and source</th><th>Parameters</th></tr>${partRows}</table>
-<h2>Operating point</h2><table>${op.map(r => `<tr><td>${esc(r.name)}</td><td><b>${esc(eng(r.value, r.unit, 4))}</b></td></tr>`).join('') || '<tr><td class="muted">Not available</td></tr>'}</table>
-<h2>Waveforms</h2>${waveHtml}
-<h2>Diagnostics</h2>${dg.length ? `<table>${dg.map(x => `<tr><td>${esc(x.code)}</td><td>${esc(x.message)}<br><span class="muted">Fix: ${esc(x.fix)}</span></td></tr>`).join('')}</table>` : '<p>None.</p>'}
+<h2>Operating point</h2><table>${op.map(r => `<tr><td>${esc(r.name)}</td><td><b>${esc(eng(r.value, r.unit, 4))}</b></td></tr>`).join('') || '<tr><td class="muted">Not available</td></tr>'}</table>` : ''}
+${want('tran') ? `<h2>Waveforms</h2>${waveHtml}` : ''}
+${want('diagnostics') ? `<h2>Diagnostics</h2>${dg.length ? `<table>${dg.map(x => `<tr><td>${esc(x.code)}</td><td>${esc(x.message)}<br><span class="muted">Fix: ${esc(x.fix)}</span></td></tr>`).join('')}</table>` : '<p>None.</p>'}` : ''}
 </body></html>`;
   try {
     if (D.isDesktop()) { const p = await D.saveFile(html, null, name, [{ name: 'HTML report', extensions: ['html'] }]); if (!p) return; }

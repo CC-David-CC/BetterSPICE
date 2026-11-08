@@ -101,3 +101,97 @@ test('garbage never throws', () => {
     for (const k of ['arduino', 'stm32']) assert.doesNotThrow(() => exportFirmware(c, k), c);
   }
 });
+
+// Hunt 3 (2026-11-08): what the exporter wrote could not be compiled
+const ISR = `pin B = PB0 in pullup
+pin O = PA5 out
+int n = 0
+float f = 1.5
+fn count() { n++; digitalWrite(O, n % 2) }
+setup { attachInterrupt(B, count, FALLING) }
+loop {
+  if (n > 3) { n = 0 } else { f = f * 2 }
+  if (digitalRead(B) == LOW) { toggle(O) }
+}
+`;
+
+test('attachInterrupt takes the interrupt of the pin and a function that returns nothing', () => {
+  const a = exportFirmware(ISR, 'arduino', {});
+  assert.ok(a.ok);
+  assert.match(a.text, /attachInterrupt\(digitalPinToInterrupt\(B\), count, FALLING\)/);
+  assert.doesNotMatch(a.text, /attachInterrupt\s*\(digitalRead/);
+  assert.match(a.text, /static void count\(void\) \{/);
+  const h = exportFirmware(ISR, 'stm32', {});
+  assert.ok(h.ok);
+  assert.doesNotMatch(h.text, /attachInterrupt/);
+  assert.match(h.text, /EXTI line of B/);
+});
+
+test('a block on one line ends its last statement with a semicolon', () => {
+  const a = exportFirmware(ISR, 'arduino', {});
+  assert.match(a.text, /if \(n > 3\) \{ n = 0; \} else \{ f = f \* 2; \}/);
+  assert.match(a.text, /\{ digitalWrite\(O, !digitalRead\(O\)\); \}/);
+});
+
+test('int variables stay integers and the STM32 file defines HIGH and LOW', () => {
+  const a = exportFirmware(ISR, 'arduino', {});
+  assert.match(a.text, /static int32_t n = 0;/);
+  assert.match(a.text, /static float f = 0;/);
+  const h = exportFirmware(`pin O = PA5 out
+loop { digitalWrite(O, HIGH); delay(5) }
+`, 'stm32', {});
+  assert.match(h.text, /#define HIGH 1/);
+  assert.match(h.text, /#define LOW 0/);
+});
+
+test('an every block first runs one period after the start, as in the simulation', () => {
+  const a = exportFirmware(`pin O = PA5 out
+every(2ms) { toggle(O) }
+loop { }
+`, 'arduino', {});
+  assert.match(a.text, /static uint32_t next0 = 2000;/);
+});
+
+test('two-word types (unsigned long) are declared once, and const int ledPin = 13 is the Arduino pin', () => {
+  const code = `const int ledPin = 13;
+int ledState = LOW;
+unsigned long previousMillis = 0;
+const long interval = 2;
+void setup() { pinMode(ledPin, OUTPUT); }
+void loop() {
+  unsigned long currentMillis = millis();
+  if (currentMillis - previousMillis >= interval) {
+    previousMillis = currentMillis;
+    digitalWrite(ledPin, ledState);
+  }
+}
+`;
+  const a = exportFirmware(code, 'arduino', {});
+  assert.ok(a.ok);
+  assert.match(a.text, /#define ledPin 13/);
+  assert.match(a.text, /static uint32_t previousMillis = 0;/);
+  assert.match(a.text, /static uint32_t currentMillis = 0;/);
+  assert.doesNotMatch(a.text, /static [a-z0-9_]+ long\b/);
+  assert.doesNotMatch(a.text, /^\s*(unsigned )?long [a-zA-Z]/m);
+});
+
+test('the STM32 file defines each pin name as the id that read_adc and set_pwm_duty take', () => {
+  const h = exportFirmware('pin VS = PA0 analog 12bit\npin GATE = PA8 pwm 100kHz\nevery(50us) { duty(GATE, volts(VS) / 3.3) }\n', 'stm32', {});
+  assert.ok(h.ok);
+  assert.match(h.text, /#define VS 0 /);
+  assert.match(h.text, /#define GATE 1 /);
+  assert.match(h.text, /set_pwm_duty\(GATE, /);
+});
+
+test('Serial.print leaves the line open, Serial.println ends it, Serial.flush writes nothing', () => {
+  const code = 'pin O = PA5 out\nloop {\n  Serial.print("T="); Serial.print(21.5); Serial.println(" C"); Serial.println(); Serial.flush()\n}\n';
+  const a = exportFirmware(code, 'arduino', {});
+  assert.ok(a.ok);
+  assert.doesNotMatch(a.text, /Serial\.print\("T="\); Serial\.println\(\)/);
+  assert.match(a.text, /Serial\.print\(" C"\); Serial\.println\(\);/);
+  assert.doesNotMatch(a.text, /flush/);
+  const h = exportFirmware(code, 'stm32', {});
+  assert.match(h.text, /printf\("%s"/);
+  assert.match(h.text, /printf\("%s\\n"/);
+  assert.match(h.text, /printf\("\\n"\);/);
+});

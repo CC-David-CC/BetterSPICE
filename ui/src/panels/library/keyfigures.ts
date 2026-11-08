@@ -45,6 +45,8 @@ interface Row {
   digits?: number;
   id: string; label: string; unit: string; scale?: number; m?: string[]; abs?: boolean; p?: string; pcalc?: string; calc?: string; ds?: string;
   cond?: string; condBy?: Record<string, string>; onlyKinds?: string[]; dsLabel?: string;
+  /** the datasheet table keeps this figure as a magnitude (Vgs(off) of a JFET): write it with the sign of the model's number */
+  dsSign?: 'model';
 }
 interface KindSpec { title?: string; rows?: Row[]; notMeasured?: string[]; same?: string; vbrLabel?: string }
 const kinds = (spec as { kinds: Record<string, KindSpec> }).kinds;
@@ -90,9 +92,14 @@ export function fmtValue(v: number, unit: string, scale?: number, digits = 3): s
   return eng(v, unitText(unit), digits);
 }
 
-function sheetValue(row: Row, e: SheetEntry): SheetValue | undefined {
-  const f = row.ds ? e.fig[row.ds] : undefined;
+function sheetValue(row: Row, e: SheetEntry, modelValue?: number | null): SheetValue | undefined {
+  let f = row.ds ? e.fig[row.ds] : undefined;
   if (!f) return undefined;
+  // a table of magnitudes beside a model number below zero (Vgs(off) of an N-channel JFET is -1.2 V, the sheet says 0.5 to 6 V): -6 to -0.5 V
+  if (row.dsSign === 'model' && modelValue !== undefined && modelValue !== null && modelValue < 0) {
+    const n = (x: number | undefined) => (x === undefined ? undefined : -x);
+    f = Object.fromEntries(Object.entries({ typ: n(f.typ), min: n(f.max), max: n(f.min) }).filter(([, x]) => x !== undefined)) as typeof f;
+  }
   const parts: string[] = [];
   const w = (x: number) => fmtValue(x, row.unit, row.scale, row.digits);
   if (f.min !== undefined && f.max !== undefined && f.typ === undefined) parts.push(`${w(f.min)} to ${w(f.max)}`);
@@ -188,7 +195,7 @@ export function buildFigures(input: FigureInput): KeyFigureSet | undefined {
         source = input.cls === 'exact' ? 'card' : 'fit'; cond = row.cond && source === 'fit' ? row.cond : undefined;
       }
     }
-    const sv = sheet ? sheetValue(row, sheet) : undefined;
+    const sv = sheet ? sheetValue(row, sheet, have ? value : null) : undefined;
     const sword = row.ds && sheet?.text?.[row.ds];
     if (!have && !sv && !sword) continue;
     if (!have) {

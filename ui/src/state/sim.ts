@@ -71,13 +71,20 @@ const runDiags = signal<Diag[]>([]);
  *  until the circuit was reloaded). The net's members are noted when the warning arrives. */
 const gminNet = new WeakMap<Diag, string>();
 function gminMembers(d: Diag): string | null {
-  const m = /\((\S+) pin ([^)]+)\)/.exec(d.message);
+  // the message names the members of the net in one bracket: "(UA2 pin in+, UB2 pin in+)"; the first one finds the net
+  const m = /\((\S+) pin ([^,)]+)/.exec(d.message);
   if (!m) return null;
   const part = engineDoc.parts.find(p => p.id === m[1]);
   if (!part) return null;
   const pin = /^\d+$/.test(m[2]) ? Number(m[2]) - 1 : devicePinNames(part).indexOf(m[2]);
   const t = buildTopology(engineDoc), net = t.pinNets[engineDoc.parts.indexOf(part)]?.[pin];
   return net === undefined || pin < 0 ? null : (t.netMembers[net] || []).join('|');
+}
+/** `fresh` after `kept`, without a diagnostic `kept` already says (the engine states the same warning again after an edit). */
+function addDiags(kept: Diag[], fresh: Diag[]): Diag[] {
+  const key = (d: Diag) => `${d.code}|${d.parts.join(',')}|${d.message}`;
+  const have = new Set(kept.map(key));
+  return [...kept, ...fresh.filter(d => !have.has(key(d)) && have.add(key(d)))];
 }
 function tagGmin(d: Diag): Diag {
   if (d.code === 'W_GMIN_SHUNT') { const k = gminMembers(d); if (k !== null) gminNet.set(d, k); }
@@ -577,7 +584,7 @@ function onCore(m: FromCore) {
         batch(() => {
           // nothing may stay about a part that is gone: the load-time list too (it was only replaced on a full load)
           const live = (x: Diag) => !gminStale(x) && !partsGone(x) && !namesGonePart(x);
-          runDiags.value = [...runDiags.peek().filter(x => x.severity === 'warning' && live(x)), ...m.stepDiags.map(tagGmin)];
+          runDiags.value = addDiags(runDiags.peek().filter(x => x.severity === 'warning' && live(x)), m.stepDiags.map(tagGmin));
           loadDiags.value = emptyDoc() ? [] : m.diags;
           engineDiags.value = emptyDoc() ? [] : engineDiags.peek().filter(live);
           scriptDiagsToConsole(m.diags);
@@ -822,7 +829,7 @@ function handleReport(nd: Diag[], halt?: boolean) {
     });
     return;
   }
-  if (nd.length) runDiags.value = [...runDiags.peek(), ...nd.map(tagGmin)].slice(-50);
+  if (nd.length) runDiags.value = addDiags(runDiags.peek(), nd.map(tagGmin)).slice(-50);
   if (halt && !halted.peek()) halted.value = true;
   if (halt) runnable = false;
 }

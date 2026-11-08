@@ -38,13 +38,13 @@ function fnDefs(b: string): string[] {
 }
 
 function hasMcuMarker(b: string): boolean {
-  if (['pinMode(', 'digitalWrite(', 'digitalRead(', 'analogRead(', 'attachInterrupt(', 'Serial.', 'millis(', 'delayMicroseconds(', 'analogWrite('].some(c => b.includes(c))) return true;
+  if (['pinMode(', 'digitalWrite(', 'digitalRead(', 'analogRead(', 'attachInterrupt(', 'Serial.', 'millis(', 'micros(', 'delayMicroseconds(', 'analogWrite(', 'analogReadResolution(', 'delay(', 'duty(', 'toggle(', 'volts('].some(c => b.includes(c))) return true;
   for (const line of b.split('\n')) {
     const t = line.trim();
     const w = t.split(/\s+/).filter(Boolean);
     if (w.length >= 3 && w[0] === 'pin' && IDENT.test(w[1]) && (w[2] === '=' || ['out', 'in', 'analog', 'dac', 'pwm', 'complement'].includes(w[2]))) return true;
     if (w.length >= 3 && w[0] === 'bus' && IDENT.test(w[1]) && ['uart', 'i2c', 'spi', 'can'].includes(w[2])) return true;
-    if (t === 'loop' || t === 'setup' || t.startsWith('setup {') || t.startsWith('setup(') || t.startsWith('void setup') || t.startsWith('void loop') || t.startsWith('every ') || t.startsWith('every(') || t.startsWith('when ') || (w.length >= 2 && w[0] === 'wait' && !t.includes('('))) return true;
+    if (t === 'loop' || t === 'setup' || t.startsWith('loop {') || t.startsWith('loop{') || t.startsWith('on(') || t.startsWith('on (') || t.startsWith('setup {') || t.startsWith('setup{') || t.startsWith('setup(') || t.startsWith('void setup') || t.startsWith('void loop') || t.startsWith('every ') || t.startsWith('every(') || t.startsWith('when ') || (w.length >= 2 && w[0] === 'wait' && !t.includes('('))) return true;
   }
   return false;
 }
@@ -84,12 +84,20 @@ export function lexMcu(code: string): Tk[] | null {
       if (code[i] !== '"') return null;
       i++;
       out.push({ k: 'str', s: code.slice(st, i), line, col });
+    } else if (c === "'" && ((code[i + 2] === "'" && code[i + 1] !== '\\' && code[i + 1] !== "'") || (code[i + 1] === '\\' && code[i + 3] === "'"))) {
+      // a C character constant: 'A' is 65
+      const esc = code[i + 1] === '\\';
+      const ch = esc ? ({ n: 10, r: 13, t: 9, '0': 0 } as Record<string, number>)[code[i + 2]] ?? code.charCodeAt(i + 2) : code.charCodeAt(i + 1);
+      out.push({ k: 'num', s: String(ch), line, col });
+      i += esc ? 4 : 3;
     } else if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(code[i + 1] || ''))) {
       const st = i;
       const hex = c === '0' && /[xXbB]/.test(code[i + 1] || '');
       while (i < n) {
         const d = code[i];
-        if (/[\p{L}\p{N}_.%µΩ]/u.test(d)) {
+        // `50%` is a percentage, `7%3` is 7 modulo 3
+        const pct = d === '%' && !/[\p{L}\p{N}_(.]/u.test(code[i + 1] || '');
+        if (/[\p{L}\p{N}_.µΩ]/u.test(d) || pct) {
           if (!hex && (d === 'e' || d === 'E') && /[-+]/.test(code[i + 1] || '') && /[0-9]/.test(code[i + 2] || '')) { i += 2; continue; }
           i++;
         } else break;
@@ -114,7 +122,8 @@ const isOp = (t: Tk | undefined, s: string) => !!t && t.k === 'op' && t.s === s;
 /** Does the program use the Arduino-flavoured surface (braces, `;`, `setup`, `digitalWrite(...)`, `fn`...)? */
 export function needsLowering(code: string): boolean {
   const toks = lexMcu(code);
-  if (!toks) return false;
+  // a program that does not lex but has braces is in the new style (the engine then reports the bad character where it is)
+  if (!toks) return /[{}]/.test(blank(code));
   const TYPES = ['let', 'const', 'fn', 'void', 'setup', 'int', 'float', 'double', 'long', 'bool', 'byte', 'var'];
   for (let k = 0; k < toks.length; k++) {
     const t = toks[k];

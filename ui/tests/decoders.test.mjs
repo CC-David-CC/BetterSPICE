@@ -246,3 +246,13 @@ test('channel guesses from names', () => {
   assert.deepEqual(D.guessChannels('spi', ['a', 'b']), { clk: 'a', mosi: 'b', miso: '', cs: '' });
   assert.deepEqual(D.guessChannels('uart', []), { line: '' });
 });
+
+test('auto baud ignores a start-up edge a few nanoseconds after t = 0 (the MCU TX line of the two-MCU example)', () => {
+  // idle high, a 5 ns low pulse at t = 0, then 0x7F at 9600 baud, twice, 21 ms apart (as the example sends it)
+  const T = 1 / 9600, s = [[0, 1], [1e-9, 0], [2e-9, 1]];
+  for (const t0 of [1e-3, 22e-3]) { s.push([t0, 0], [t0 + T, 1], [t0 + 8 * T, 0], [t0 + 9 * T, 1]); }
+  const e = edges(s, 1);
+  assert.equal(D.estimateBaud(e), 9600);
+  const a = D.decodeUart(e, D.UART_DEFAULT, 40e-3);
+  assert.deepEqual(a.filter(x => x.kind === 'data').map(x => x.value), [0x7f, 0x7f]);
+});

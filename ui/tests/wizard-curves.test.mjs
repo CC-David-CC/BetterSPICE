@@ -290,3 +290,31 @@ test('JFET transfer fit recovers pinch-off and beta (n and p channel)', () => {
   const p = C.runFit(C.fitterFor('transistor.jfet', 'id_vs_vgs'), [0, 0.4, 0.8, 1.2, 1.6, 2].map(v => [v, beta * (2.4 - v) ** 2]));
   near(p.params.vto, 2.4, 1e-6); near(p.params.beta, beta, 1e-6);
 });
+
+/* ------------------------------------------------ hunt 3 (2026-11-08): decimal commas */
+test('0,500 is a half and 1.234,5 is 1234.5; a leading zero is never a thousands group', () => {
+  near(C.readAxis('0,500', 'V').v, 0.5); near(C.readAxis('-0,250', 'V').v, -0.25); near(C.readAxis('1.234,5', 'V').v, 1234.5);
+  near(C.readAxis('1.500,25', 'V').v, 1500.25); near(C.readAxis('1,500', 'V').v, 1500); near(C.readAxis('12,345,678', 'V').v, 12345678);
+  // a dot and a comma that do not form a number are an error, not a guess
+  assert.match(C.readAxis('0.5,3', 'V').err, /not a number/);
+  const t = C.parseTable('Vgs (V)\tRds(on) (Ω)\n0,500\t0,045\n1,500\t0,030\n2,500\t0,020', 'V', 'Ohm');
+  assert.deepEqual(t.rows, [[0.5, 0.045], [1.5, 0.03], [2.5, 0.02]]);
+  assert.equal(t.decimalComma, true);
+});
+test('plainLeadingNumber rewrites the leading number only', () => {
+  assert.equal(C.plainLeadingNumber('−3,3 V'), '-3.3 V'); assert.equal(C.plainLeadingNumber('4,7k'), '4.7k');
+  assert.equal(C.plainLeadingNumber('10 mV'), '10 mV'); assert.equal(C.plainLeadingNumber('1,234'), '1234');
+  assert.equal(C.plainLeadingNumber('0,5 mA'), '0.5 mA'); assert.equal(C.plainLeadingNumber('abc,5'), 'abc,5');
+});
+
+test('a CSV with quotes reads like the plain one, a footnote mark or a "typ" after a number is ignored', () => {
+  const T = (t, x = 'V', y = 'Ohm') => C.parseTable(t, x, y);
+  assert.deepEqual(T('"1.5","2.5"\n"3.5","4.5"').rows, [[1.5, 2.5], [3.5, 4.5]]);
+  assert.deepEqual(T('"1,5";"2,5"\n"3,5";"4,5"').rows, [[1.5, 2.5], [3.5, 4.5]]);
+  assert.deepEqual(T('"Vgs (V)","Rds(on) (mΩ)"\n"2","100"\n"4","50"').rows, [[2, 0.1], [4, 0.05]]);
+  // a quote inside a cell, and an inch mark, do not turn a text into one cell
+  assert.equal(C.unquoteCsv('5" pitch\n1\t2'), '5" pitch\n1\t2');
+  assert.deepEqual(T('1.5*\t2.5\n3.5†\t4.5²').rows, [[1.5, 2.5], [3.5, 4.5]]);
+  assert.deepEqual(T('1\t2 typ\n3\t4 (max)').rows, [[1, 2], [3, 4]]);
+  near(C.readAxis('2.5 max.', 'V').v, 2.5); near(C.readAxis('0.5 mV (typ)', 'V').v, 5e-4);
+});
