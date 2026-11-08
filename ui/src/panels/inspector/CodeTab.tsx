@@ -369,7 +369,7 @@ export function CodeTab({ part }: { part: Part }) {
               else if (e.key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commit(); }
             }} />
           {comp && (
-            <ul class="code-comp" role="listbox" aria-label="Completions" style={{ left: Math.max(0, comp.x) + 'px', top: comp.y + 'px' }}>
+            <ul class="code-comp" role="listbox" aria-label="Completions" style={{ left: Math.max(0, Math.min(comp.x, (ta.current?.clientWidth ?? 300) - 236)) + 'px', top: comp.y + 'px' }}>
               {comp.items.map((it, k) => (
                 <li key={it.label} role="option" aria-selected={k === comp.sel} class={(k === comp.sel ? 'sel ' : '') + 'k-' + it.kind}
                   onMouseDown={e => { e.preventDefault(); accept(comp, k); }}>
@@ -378,7 +378,7 @@ export function CodeTab({ part }: { part: Part }) {
               ))}
             </ul>
           )}
-          {tip && hover && !comp && <div class="code-tip" role="tooltip" style={{ left: Math.min(hover.x + 12, 240) + 'px', top: hover.y + 16 + 'px' }}>{tip}</div>}
+          {tip && hover && !comp && <div class="code-tip" role="tooltip" style={{ left: Math.max(0, Math.min(hover.x + 12, (ta.current?.clientWidth ?? 300) - 236)) + 'px', top: hover.y + 16 + 'px' }}>{tip}</div>}
         </div>
       </div>
       <div class="code-status">

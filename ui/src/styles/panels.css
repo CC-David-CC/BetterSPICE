@@ -183,13 +183,13 @@
 /* code editor help: error underline, completions, hover, pin map */
 .code-hl .tk-ul { text-decoration: underline wavy var(--danger); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .code-meas { position: absolute; visibility: hidden; white-space: pre; pointer-events: none; left: 0; top: 0; }
-.code-comp { position: absolute; z-index: 5; margin: 0; padding: 2px; list-style: none; min-width: 220px; max-width: 420px; background: var(--panel, var(--ground)); border: 1px solid var(--rule); border-radius: var(--radius-surface); box-shadow: 0 4px 14px rgba(0,0,0,.35); font-size: 11px; }
+.code-comp { position: absolute; z-index: 5; margin: 0; padding: 2px; list-style: none; width: 224px; background: var(--panel, var(--ground)); border: 1px solid var(--rule); border-radius: var(--radius-surface); box-shadow: 0 4px 14px rgba(0,0,0,.35); font-size: 11px; }
 .code-comp li { display: flex; gap: 8px; align-items: baseline; padding: 2px 6px; cursor: pointer; white-space: nowrap; overflow: hidden; }
 .code-comp li b { font-weight: 600; color: var(--text); flex: none; }
 .code-comp li span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .code-comp li.sel { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 .code-comp li.k-pin b { color: var(--accent); }
-.code-tip { position: absolute; z-index: 6; max-width: 360px; padding: 4px 8px; background: var(--panel, var(--ground)); border: 1px solid var(--rule); border-radius: var(--radius-surface); box-shadow: 0 4px 14px rgba(0,0,0,.35); font: 11px/1.4 var(--font, inherit); color: var(--text); pointer-events: none; white-space: normal; }
+.code-tip { position: absolute; z-index: 6; width: 224px; padding: 4px 8px; background: var(--panel, var(--ground)); border: 1px solid var(--rule); border-radius: var(--radius-surface); box-shadow: 0 4px 14px rgba(0,0,0,.35); font: 11px/1.4 var(--font, inherit); color: var(--text); pointer-events: none; white-space: normal; }
 .code-status .code-err { all: unset; cursor: pointer; color: var(--danger); font-size: 11px; display: block; }
 .code-status .code-err:hover { text-decoration: underline; }
 .code-pins { font-size: 11px; color: var(--muted); } .code-pins summary { cursor: pointer; font-weight: 600; color: var(--text); }
