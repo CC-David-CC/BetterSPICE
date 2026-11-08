@@ -128,6 +128,7 @@ models. In the browser it runs the WASM engine.
 | Operating point | F9 | table of node voltages and currents |
 | Parameter step | Shift+F7 | repeats another analysis for a list of values of `part.key` (e.g. `R1.r` = `100, 220, 470, 1k`). **Type a part that exists**: the default `RL.r` fails on most circuits (QA B-01) |
 | FFT | Shift+F8 | spectrum of a probe |
+| Tolerance | Shift+F9 | Monte Carlo or worst case on the part tolerances, see [Tolerance analysis](#tolerance-analysis) |
 
 The analysis keys run the analysis with the setup saved in the circuit; the first time (no setup yet) they open the
 setup, and **Run** there saves it. Every run shows its results the same way: from the Schematic view the window
@@ -136,6 +137,89 @@ splits (the schematic is refitted when parts would be cut off); Split and Analys
 Analysis view: drag a box to zoom, use the wheel to zoom, Ctrl-drag to pan, and double-click to reset. The
 toolbar there toggles cursors and exports the data. In **Split** view (Ctrl+3), clicking a net or part on the
 schematic adds its trace. **Ctrl+F5** runs the last analysis again.
+
+### Tolerance analysis
+
+The Tolerance tab repeats a transient, AC sweep, DC sweep or operating point many times with the part values changed
+inside their tolerances. It answers how much the result moves and how many builds would still meet the spec.
+
+**Tolerance of a part.** Select a part and set **Tolerance** (percent) in the Inspector, and **Tolerance
+distribution** under All parameters. *Gauss* means the tolerance is the 3-sigma limit and a draw is cut at plus
+and minus 3 sigma. *Uniform* means every value inside the tolerance is equally likely. It is saved in the circuit as
+`p.tol` and `p.tolDist`. A resistor with no tolerance counts as 1 %, a capacitor 10 % and an inductor 20 % in this
+analysis. Sources and batteries are exact unless they get one, and a tolerance of 0 makes any part exact. Every
+other analysis keeps the exact value of every part, so an old circuit loads, runs and saves as before.
+
+**Setup (F6, Tolerance tab).**
+
+| Field | Meaning |
+|---|---|
+| Analysis to repeat | transient, AC sweep, DC sweep or operating point, with the settings of its own tab |
+| Method | *Monte Carlo* draws every part at random. *Worst case* sets every part to its low or high end |
+| Runs | Monte Carlo runs, 1 to 20000 (default 200) |
+| Seed | the same seed gives the same runs, here and in `bspice` (default 1) |
+| Order corners by | worst case with more than 8 toleranced parts orders its corners by this measurement |
+
+Worst case runs every corner (2 to the power of the number of parts) up to 8 parts. With more parts it first moves one
+part at a time, then sets the most sensitive part, the two most sensitive, and so on, all pushing the chosen measurement
+up and all pushing it down. That finds the extremes of a smooth response in 4 runs per part instead of 2 to the power
+of the number of parts. Never more than 6 runs go at the same time.
+
+The runs use the built-in engine, like a parameter step. A circuit with vendor models runs with their fitted models.
+
+**Result.** All runs are drawn over each other with the nominal run on top. Under it:
+
+- *Spread of* a measurement as a histogram marked with the nominal value and the mean, with its sigma, minimum and maximum beside it.
+- *Yield*: type the lowest and highest allowed value and the share of runs inside is shown at once. Limits saved in a
+  measurement start there. A run the engine could not solve counts as a failure.
+- *Which parts matter*: a bar per part with its share of the spread. For Monte Carlo it is the squared correlation of the part
+  value with the measurement. For worst case it is the change of the measurement when the part goes from low to high.
+- A table of every measurement with nominal, mean, sigma, minimum, maximum and yield, and **Export CSV** with one row
+  per run.
+
+Worst case runs corners, not a random sample, so its mean, sigma and yield describe the corners only. Read its
+minimum and maximum.
+
+What is judged is the circuit's **measurements** that fit the analysis. A circuit with none uses the final value of its
+first probes (the -3 dB frequency for an AC sweep). Signals are the circuit's probes.
+
+### Measurements
+
+Under the plot of a transient, DC sweep, AC sweep, operating point or parameter step, the **Measurements** panel
+lists named measurements with a value and, when limits are set, **PASS** or **FAIL**. **Add measurement** opens the
+editor. They are saved in the circuit (`measurements`), evaluated after every run, shown for every value of a parameter
+step, and judged in every run of a tolerance analysis. **Export CSV** saves the table.
+
+| Measurement | What it reads |
+|---|---|
+| Minimum, maximum, average, RMS, peak to peak, final value | the window From to To (the whole run when empty). Average and RMS are time-weighted |
+| Value at | one time (or swept value), interpolated |
+| Frequency, duty cycle | rising edges through the middle level, with 10 % hysteresis |
+| Rise time, fall time | between the lower and upper threshold (default 10 % and 90 % of the step) on the first edge |
+| Overshoot | percent past the final value after a step |
+| Settling time | from the window start until the output stays within a band (default 2 % of the step) of its final value |
+| Ripple | peak to peak after a start time: set From past the start-up |
+| Delay between signals | from the first signal crossing its middle level to the second one doing so |
+| Efficiency | average output power over average input power, in percent. Both are expressions of probe labels, for example `"Vout"*"Iout"` over `-"Vin"*"Iin"` |
+| Gain at, phase at | an AC result at one frequency |
+| -3 dB frequency, unity-gain frequency | an AC result |
+| Phase margin, gain margin | an AC result that is a loop gain. A loop whose low-frequency phase starts near 180 degrees is handled |
+
+Rise, fall, overshoot and settling take the first and last value of the window as the two levels when the window
+holds one clean step (they differ by at least half the swing). Otherwise rise and fall use the minimum and maximum, and
+overshoot and settling say the window holds no single step. Start the window before the edge and end it after the
+output has settled. A limit on a value that cannot be measured counts as a FAIL and the row says why.
+
+Total harmonic distortion is not a measurement here: it is in the FFT view.
+
+### Keep as reference
+
+**Keep as reference** (Analysis toolbar) keeps the transient, DC sweep or AC sweep on screen. Later runs of the same
+kind draw it dashed behind their own traces, and the hover readout shows the difference of each trace to it. **Clear
+reference** removes it. It is not saved with the circuit.
+
+Agents reach all of this with the `tolerance` and `measure` tools and the `named` result of `get_measurements`
+([AGENT_API.md](AGENT_API.md#tolerance-analysis)).
 
 ## 5. Models
 
@@ -207,7 +291,7 @@ edits the same document you see, with the same operations as your own clicks.
   its edits still appear.
 - **Activity** (Alt+7) logs every edit and run by `user` or `ai:<name>`. Click an entry to highlight what it
   touched. Parts last changed by an agent carry an **AI** badge in the inspector.
-- Agents can also run analyses, read measurements and waveforms, take screenshots, build reports, verify against
+- Agents can also run analyses, tolerance analyses and named measurements, read waveforms, take screenshots, build reports, verify against
   ngspice, create parts and symbols, open examples and import projects ([AGENT_API.md](AGENT_API.md)).
 
 ## 12. Files, export and reports
