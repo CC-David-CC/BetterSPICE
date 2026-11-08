@@ -42,18 +42,28 @@ export interface PartInfo {
   series: number;
   /** inductor parallel loss resistance, ohms (Infinity: none) */
   rp: number;
+  /** coupled inductors (the two-winding transformer): primary, secondary, mutual inductance */
+  mag?: { l1: number; l2: number; m: number };
+  /** the part's stored energy is known (capacitor, inductor, two-winding transformer) */
+  hasEnergy: boolean;
 }
 
 /** What a part is for the ledger. `over`: a Load toggle set this session. */
 export function classify(part: Pick<BscPart, 'id' | 'type' | 'p'> & { [k: string]: unknown }, over?: LoadOverride): PartInfo {
   const t = part.type, p = part.p as Record<string, unknown> | undefined;
-  const base: PartInfo = { role: 'loss', val: 0, series: 0, rp: Infinity };
+  const base: PartInfo = { role: 'loss', val: 0, series: 0, rp: Infinity, hasEnergy: false };
   if (t === 'gnd') return { ...base, role: 'skip' };
   if (SOURCES.has(t)) return { ...base, role: 'source' };
-  if (t === 'cap') return { ...base, role: 'cap', val: Math.max(0, num(p, 'c', 1e-6)), series: Math.max(0, num(p, 'esr', 0)) };
+  if (t === 'cap') return { ...base, role: 'cap', val: Math.max(0, num(p, 'c', 1e-6)), series: Math.max(0, num(p, 'esr', 0)), hasEnergy: true };
   if (t === 'ind') {
     const rp = num(p, 'rp', Infinity);
-    return { ...base, role: 'ind', val: Math.max(0, num(p, 'l', 1e-3)), series: Math.max(0, num(p, 'dcr', 0)), rp: rp > 0 ? rp : Infinity };
+    return { ...base, role: 'ind', val: Math.max(0, num(p, 'l', 1e-3)), series: Math.max(0, num(p, 'dcr', 0)), rp: rp > 0 ? rp : Infinity, hasEnergy: true };
+  }
+  if (t === 'xfmr') {
+    // the engine's coupled inductors: lp, ls = lp ratio^2, M = k sqrt(lp ls), no winding resistance
+    const l1 = Math.max(0, num(p, 'lp', 1e-3)), ratio = num(p, 'ratio', 1), k = Math.min(0.999999, Math.max(0, num(p, 'k', 0.999)));
+    const l2 = l1 * ratio * ratio;
+    return { ...base, role: 'magnetic', mag: { l1, l2, m: k * Math.sqrt(l1 * l2) }, hasEnergy: true };
   }
   if (MAGNETIC.has(t)) return { ...base, role: 'magnetic' };
   let isLoad = LOADS.has(t);
@@ -90,14 +100,14 @@ export function pinPower(v: ArrayLike<number>, i: ArrayLike<number>): number {
 }
 
 /** Split of the power a part absorbs: `loss` ends as heat, `stored` charges a field. Their sum is `p`. */
-export function splitPower(info: PartInfo, p: number, vPins: number, iPin: number): { loss: number; stored: number; energy: number } {
+export function splitPower(info: PartInfo, p: number, vPins: number, iPin: number, iSec = 0): { loss: number; stored: number; energy: number } {
   switch (info.role) {
     case 'cap': { const loss = iPin * iPin * info.series; return { loss, stored: p - loss, energy: capEnergy(info.val, vPins, iPin, info.series) }; }
     case 'ind': {
       const loss = iPin * iPin * info.series + (Number.isFinite(info.rp) ? (vPins * vPins) / info.rp : 0);
       return { loss, stored: p - loss, energy: indEnergy(info.val, iPin, vPins, info.rp) };
     }
-    case 'magnetic': return { loss: 0, stored: p, energy: NaN };
+    case 'magnetic': return { loss: 0, stored: p, energy: info.mag ? 0.5 * info.mag.l1 * iPin * iPin + 0.5 * info.mag.l2 * iSec * iSec + info.mag.m * iPin * iSec : NaN };
     case 'source': return { loss: 0, stored: 0, energy: NaN };
     default: return { loss: p, stored: 0, energy: NaN };
   }
@@ -125,7 +135,8 @@ export interface Ledger {
   efficiency: number | null;
   /** half the sum of |p| over all parts */
   gross: number;
-  /** independent check: the rate of change of 1/2 C V^2 and 1/2 L I^2 from successive frames, against the power into those parts */
+  /** independent check: the rate of change of the stored energy (1/2 C V^2, 1/2 L I^2, the transformer's) from successive frames,
+   *  against the power into those parts. `rel` is the difference as a fraction of the gross power: large when the frames are too far apart */
   check: { storedPower: number; dEdt: number; diff: number; rel: number } | null;
   /** energy held now by capacitors and inductors (J) */
   energy: number;
@@ -154,6 +165,7 @@ export function sumLedger(rows: LedgerRow[], t: number, mode: 'instant' | 'avera
     if (r.energy !== null && Number.isFinite(r.energy)) energy += r.energy;
   }
   gross /= 2;
+  if (check) check = { ...check, rel: gross > 0 ? Math.abs(check.diff) / gross : 0 };
   const residual = input - load - loss - stored;
   const residualRel = gross > 0 ? Math.abs(residual) / gross : 0;
   const sorted = rows.slice().sort((a, b) => Math.abs(b.p) - Math.abs(a.p));
@@ -225,7 +237,7 @@ const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((
 
 /** Time constant of the moving average (s of wall time; the dense path turns it into simulated time), of the peak the stored-energy
  *  fill is measured against, and of the reference powers the band widths and the heat are scaled to. */
-export const AVG_TAU = 0.5;
+export const AVG_TAU = 1;
 export const PEAK_TAU = 30;
 export const REF_TAU = 4;
 
@@ -246,23 +258,24 @@ export class EnergyMeter {
   /** simulated time of the last frame the parts took in */
   t = NaN;
   private wall = NaN;
-  // per part: instant (i) and averaged (a)
-  pI = new Float64Array(0); pA = new Float64Array(0);
-  lossI = new Float64Array(0); lossA = new Float64Array(0);
-  stI = new Float64Array(0); stA = new Float64Array(0);
-  eI = new Float64Array(0); eA = new Float64Array(0);
+  // per part: instant (i) and averaged (a). The average is two exponential stages in a row (the *1 arrays are the first):
+  // one stage leaves the last switching cycle's ripple in the figure (a few percent at a hundred cycles of window), two cut it to a hundredth
+  pI = new Float64Array(0); pA = new Float64Array(0); p1 = new Float64Array(0);
+  lossI = new Float64Array(0); lossA = new Float64Array(0); loss1 = new Float64Array(0);
+  stI = new Float64Array(0); stA = new Float64Array(0); st1 = new Float64Array(0);
+  eI = new Float64Array(0); eA = new Float64Array(0); e1 = new Float64Array(0);
   ePeak = new Float64Array(0);
   /** parts without pin currents in the frame */
   private unreadMask = new Uint8Array(0);
   // per wire
-  wI = new Float64Array(0); wA = new Float64Array(0);
+  wI = new Float64Array(0); wA = new Float64Array(0); w1 = new Float64Array(0);
   private wallW = NaN;
   // per module
-  mI = new Float64Array(0); mA = new Float64Array(0);
+  mI = new Float64Array(0); mA = new Float64Array(0); m1 = new Float64Array(0);
   /** reference powers for the band scale and the heat: sticky maxima of what is on screen */
   wireRef = 0; partRef = 0; lossRef = 0;
   // scalars for the energy check: power into capacitors + inductors (mid-point of two frames), and d/dt of their energy between the frames
-  private ciI = 0; ciA = 0; deI = 0; deA = 0;
+  private ciI = 0; ciA = 0; ci1 = 0; deI = 0; deA = 0; de1 = 0;
   private ciPrev = NaN;
   private ePrevTotal = NaN; private tPrev = NaN;
   private haveCheck = false;
@@ -270,7 +283,8 @@ export class EnergyMeter {
   reset() {
     this.frames = 0; this.t = NaN; this.wall = NaN; this.wallW = NaN; this.ePrevTotal = NaN; this.tPrev = NaN; this.ciPrev = NaN; this.haveCheck = false;
     this.wireRef = this.partRef = this.lossRef = 0;
-    for (const a of [this.pI, this.pA, this.lossI, this.lossA, this.stI, this.stA, this.eI, this.eA, this.ePeak, this.wI, this.wA, this.mI, this.mA]) a.fill(0);
+    for (const a of [this.pI, this.pA, this.p1, this.lossI, this.lossA, this.loss1, this.stI, this.stA, this.st1, this.eI, this.eA, this.e1, this.ePeak, this.wI, this.wA, this.w1, this.mI, this.mA, this.m1]) a.fill(0);
+    this.ciA = this.ci1 = this.deA = this.de1 = 0;
   }
 
   /** Make the arrays fit a new plan; keep the figures when the same parts are still there (a value edit), else start over. */
@@ -280,13 +294,13 @@ export class EnergyMeter {
     this.plan = plan;
     if (keep) return;
     const n = plan.ids.length, w = plan.doc.wires.length, m = plan.modules.length;
-    this.pI = new Float64Array(n); this.pA = new Float64Array(n);
-    this.lossI = new Float64Array(n); this.lossA = new Float64Array(n);
-    this.stI = new Float64Array(n); this.stA = new Float64Array(n);
-    this.eI = new Float64Array(n); this.eA = new Float64Array(n); this.ePeak = new Float64Array(n);
+    this.pI = new Float64Array(n); this.pA = new Float64Array(n); this.p1 = new Float64Array(n);
+    this.lossI = new Float64Array(n); this.lossA = new Float64Array(n); this.loss1 = new Float64Array(n);
+    this.stI = new Float64Array(n); this.stA = new Float64Array(n); this.st1 = new Float64Array(n);
+    this.eI = new Float64Array(n); this.eA = new Float64Array(n); this.e1 = new Float64Array(n); this.ePeak = new Float64Array(n);
     this.unreadMask = new Uint8Array(n);
-    this.wI = new Float64Array(w); this.wA = new Float64Array(w);
-    this.mI = new Float64Array(m); this.mA = new Float64Array(m);
+    this.wI = new Float64Array(w); this.wA = new Float64Array(w); this.w1 = new Float64Array(w);
+    this.mI = new Float64Array(m); this.mA = new Float64Array(m); this.m1 = new Float64Array(m);
     this.reset();
   }
 
@@ -302,19 +316,19 @@ export class EnergyMeter {
     const plan = this.prepare(doc, f.netOfPoint, over);
     const dtWall = Number.isFinite(this.wall) ? Math.max(0, (wallMs - this.wall) / 1000) : Infinity;
     let fresh = true;
-    if (partsToo) {
-      if (f.t < this.t) this.reset(); // the run restarted
+    // (a frame older than the last one the parts took in is the display frame behind the engine's stored ones: the wires only)
+    if (partsToo && !(f.t < this.t)) {
       const repeat = f.t === this.t && this.frames > 0;
       // a repeat of the same moment (paused, a value edit) refreshes the instant figures and takes them as the average
       const first = this.frames === 0 || repeat;
-      const alpha = first ? 1 : 1 - Math.exp(-dtWall / AVG_TAU);
+      const alpha = first ? 1 : 1 - Math.exp(-dtWall / (AVG_TAU / 2));
       const kPeak = first ? 0 : Math.exp(-Math.min(dtWall, 5) / PEAK_TAU), kRef = first ? 0 : Math.exp(-Math.min(dtWall, 5) / REF_TAU);
       this.parts(plan, f, alpha, kPeak, kRef, repeat ? NaN : f.t - this.t);
       this.wall = wallMs;
       fresh = !repeat;
     }
     const dw = Number.isFinite(this.wallW) ? Math.max(0, (wallMs - this.wallW) / 1000) : Infinity;
-    this.wires(plan, f, Number.isFinite(dw) ? 1 - Math.exp(-dw / AVG_TAU) : 1, Number.isFinite(dw) ? Math.exp(-Math.min(dw, 5) / REF_TAU) : 0);
+    this.wires(plan, f, Number.isFinite(dw) ? 1 - Math.exp(-dw / (AVG_TAU / 2)) : 1, Number.isFinite(dw) ? Math.exp(-Math.min(dw, 5) / REF_TAU) : 0);
     this.wallW = wallMs;
     return fresh;
   }
@@ -325,11 +339,11 @@ export class EnergyMeter {
     let n = 0;
     for (const f of frames) {
       const plan = this.prepare(doc, f.netOfPoint, over);
-      if (f.t < this.t) this.reset();
-      if (this.frames > 0 && f.t === this.t) continue;
+      // (a frame not after the last one is skipped: the display frame can have run ahead of the stored ones, and a restart is the driver's to see)
+      if (this.frames > 0 && f.t <= this.t) continue;
       const dt = this.frames === 0 ? Infinity : f.t - this.t;
       const k = (tau: number) => (Number.isFinite(dt) ? Math.exp(-dt / tau) : 0);
-      const alpha = this.frames === 0 || !(tauSim > 0) ? 1 : 1 - k(tauSim);
+      const alpha = this.frames === 0 || !(tauSim > 0) ? 1 : 1 - k(tauSim / 2);
       this.parts(plan, f, alpha, k(tauSim * (PEAK_TAU / AVG_TAU)), k(tauSim * (REF_TAU / AVG_TAU)), Number.isFinite(dt) ? dt : NaN);
       n++;
     }
@@ -356,9 +370,9 @@ export class EnergyMeter {
       let p = 0;
       for (let j = 0; j < pn.length; j++) { const a = pi[j]; if (Number.isFinite(a) && Number.isFinite(vb[j])) p += a * vb[j]; }
       const v = vb[0] - (pn.length > 1 ? vb[1] : 0), i0 = Number.isFinite(pi[0]) ? pi[0] : 0;
-      const s = splitPower(info, p, v, i0);
+      const s = splitPower(info, p, v, i0, pn.length > 2 && Number.isFinite(pi[2]) ? pi[2] : 0);
       this.setPart(k, p, s.loss, s.stored, s.energy, alpha, peakK, true);
-      if (info.role === 'cap' || info.role === 'ind') { ci += s.stored; eTotal += s.energy; }
+      if (info.hasEnergy) { ci += s.stored; eTotal += s.energy; }
       const a = Math.abs(this.pA[k]);
       if (a > pref) pref = a;
       const l = Math.abs(info.role === 'cap' || info.role === 'ind' ? this.lossA[k] : info.role === 'loss' ? this.pA[k] : 0);
@@ -371,7 +385,7 @@ export class EnergyMeter {
         const cur = f.pinCur?.get(pkey(mod.pts[j][0], mod.pts[j][1])), nn = mod.pinNet[j];
         if (cur !== undefined && Number.isFinite(cur) && nn >= 0 && nn < nv) p += cur * nodeV[nn];
       }
-      this.mI[m] = p; this.mA[m] += alpha * (p - this.mA[m]);
+      this.mI[m] = p; this.m1[m] += alpha * (p - this.m1[m]); this.mA[m] += alpha * (this.m1[m] - this.mA[m]);
     }
     // sticky references: a new maximum is taken at once, a lower one is approached slowly
     this.partRef = Math.max(pref, this.partRef * refK);
@@ -379,11 +393,11 @@ export class EnergyMeter {
     // energy check: the power into the capacitors and inductors (mid-point of this frame and the last) against the change of their energy
     const mid = Number.isFinite(this.ciPrev) && Number.isFinite(dt) ? 0.5 * (ci + this.ciPrev) : ci;
     this.ciPrev = ci;
-    this.ciI = mid; this.ciA += alpha * (mid - this.ciA);
+    this.ciI = mid; this.ci1 += alpha * (mid - this.ci1); this.ciA += alpha * (this.ci1 - this.ciA);
     if (Number.isFinite(dt) && dt > 0 && Number.isFinite(this.ePrevTotal)) {
       const de = (eTotal - this.ePrevTotal) / dt;
       this.deI = de;
-      this.deA = this.haveCheck ? this.deA + alpha * (de - this.deA) : de;
+      if (this.haveCheck) { this.de1 += alpha * (de - this.de1); this.deA += alpha * (this.de1 - this.deA); } else this.de1 = this.deA = de;
       this.haveCheck = true;
     }
     this.ePrevTotal = eTotal; this.tPrev = f.t;
@@ -399,7 +413,7 @@ export class EnergyMeter {
       for (let i = 0; i < nw; i++) {
         const nn = plan.wireA[i], c = wi[i];
         const w = nn >= 0 && nn < nv && Number.isFinite(c) ? f.nodeV[nn] * c : 0;
-        this.wI[i] = w; this.wA[i] += alpha * (w - this.wA[i]);
+        this.wI[i] = w; this.w1[i] += alpha * (w - this.w1[i]); this.wA[i] += alpha * (this.w1[i] - this.wA[i]);
         const a = Math.abs(this.wA[i]);
         if (a > wref) wref = a;
       }
@@ -408,19 +422,18 @@ export class EnergyMeter {
   }
 
   private setPart(k: number, p: number, loss: number, stored: number, energy: number, alpha: number, peakK: number, read: boolean) {
-    this.pI[k] = p; this.pA[k] += alpha * (p - this.pA[k]);
-    this.lossI[k] = loss; this.lossA[k] += alpha * (loss - this.lossA[k]);
-    this.stI[k] = stored; this.stA[k] += alpha * (stored - this.stA[k]);
+    this.pI[k] = p; this.p1[k] += alpha * (p - this.p1[k]); this.pA[k] += alpha * (this.p1[k] - this.pA[k]);
+    this.lossI[k] = loss; this.loss1[k] += alpha * (loss - this.loss1[k]); this.lossA[k] += alpha * (this.loss1[k] - this.lossA[k]);
+    this.stI[k] = stored; this.st1[k] += alpha * (stored - this.st1[k]); this.stA[k] += alpha * (this.st1[k] - this.stA[k]);
     if (Number.isFinite(energy)) {
-      this.eI[k] = energy; this.eA[k] += alpha * (energy - this.eA[k]);
+      this.eI[k] = energy; this.e1[k] += alpha * (energy - this.e1[k]); this.eA[k] += alpha * (this.e1[k] - this.eA[k]);
       this.ePeak[k] = Math.max(energy, this.ePeak[k] * peakK);
-    } else if (!read) { this.eI[k] = 0; this.eA[k] = 0; }
+    } else if (!read) { this.eI[k] = 0; this.e1[k] = 0; this.eA[k] = 0; }
   }
 
   /** Fill of a capacitor or inductor: its stored energy against its own peak of the last 30 s (0..1), NaN for other parts. */
   fill(k: number, average: boolean): number {
-    const r = this.plan?.info[k]?.role;
-    if (r !== 'cap' && r !== 'ind') return NaN;
+    if (!this.plan?.info[k]?.hasEnergy) return NaN;
     const pk = this.ePeak[k];
     if (!(pk > 0)) return 0;
     return Math.max(0, Math.min(1, (average ? this.eA[k] : this.eI[k]) / pk));
@@ -441,7 +454,7 @@ export class EnergyMeter {
       if (info.role === 'skip') continue;
       if (this.unreadMask[k]) { unread.push(plan.ids[k]); continue; }
       const part = plan.doc.parts[k];
-      rows.push({ id: plan.ids[k], type: part.type, role: info.role, p: P[k], loss: L[k], stored: S[k], energy: info.role === 'cap' || info.role === 'ind' ? E[k] : null });
+      rows.push({ id: plan.ids[k], type: part.type, role: info.role, p: P[k], loss: L[k], stored: S[k], energy: info.hasEnergy ? E[k] : null });
     }
     const MP = average ? this.mA : this.mI;
     plan.modules.forEach((m, i) => rows.push({ id: m.id, type: 'module', role: 'module', p: MP[i], loss: MP[i], stored: 0, energy: null }));

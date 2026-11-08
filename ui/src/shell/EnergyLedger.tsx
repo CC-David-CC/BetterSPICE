@@ -57,7 +57,7 @@ export function EnergyLedger() {
         </div>
         <div class={'en-state ' + (L.balanced ? 'ok' : 'bad')}>{L.balanced ? 'Balanced' : 'Does not balance'}</div>
         {L.check && <div class="en-check" title="The energy 1/2 C V² and 1/2 L I² differentiated over successive frames, against the power into those parts">
-          Check: stored energy changes at {eng(L.check.dEdt, 'W')}, the parts take {eng(L.check.storedPower, 'W')}{L.check.rel > 0.05 && Math.abs(L.check.diff) > 1e-3 * L.gross ? ' (sampling: ripple faster than the frames)' : ''}
+          Check: stored energy changes at {eng(L.check.dEdt, 'W')}, the parts take {eng(L.check.storedPower, 'W')}{L.check.rel > 0.03 ? ' (the frames are too far apart for this circuit: slow the timebase)' : ''}
         </div>}
         {L.unread.length > 0 && <div class="en-check bad">No pin currents for {L.unread.slice(0, 4).join(', ')}{L.unread.length > 4 ? ` and ${L.unread.length - 4} more` : ''}</div>}
         <div class="en-parts">

@@ -35,7 +35,6 @@ function publish() {
 
 /** run time of the newest stored frame the meter took in, and the wall time one last arrived */
 let denseT = -Infinity, denseAt = -Infinity, polling = false;
-const denseFresh = () => performance.now() - denseAt < 400;
 
 async function poll() {
   if (polling) return;
@@ -67,13 +66,17 @@ effect(() => {
     return;
   }
   const f = S.frame.value;
-  if (!f) return;
+  // no frame: the run restarted or the circuit is being rebuilt. Start the figures over (the stored frames run ahead of the
+  // display frame, so the time going back is not a sign of it)
+  if (!f) { untracked(() => { meter.reset(); denseT = -Infinity; denseAt = -Infinity; }); return; }
   untracked(() => {
     const d = C.doc.peek();
     if (f.pinI.length !== d.parts.length) return;
-    if (f.t < denseT) denseT = -Infinity; // the run restarted
-    meter.push(d, f, performance.now(), over, !denseFresh());
-    if (on && !denseFresh()) publish();
+    // while the circuit runs the parts come from the stored frames alone (mixing in the display frame, which runs ahead of them,
+    // would send the averages back and forth); paused, or when none arrive, the display frame gives the parts
+    const parts = !S.running.peek() || performance.now() - denseAt > 1500;
+    meter.push(d, f, performance.now(), over, parts);
+    if (on && parts) publish();
   });
 });
 effect(() => { energyAverage.value; if (energyView.peek()) untracked(() => { ledger.value = meter.ledger(energyAverage.peek()); }); });

@@ -206,11 +206,15 @@ test('meter: fill follows the energy against its own peak and decays', () => {
   near(fills[150], (2.5 / 5) ** 2 * 1, 0.02, '2.5 V of 5 V is a quarter of the energy');
 });
 
-test('meter: a restart (time goes back) and a different circuit start the figures over', () => {
+test('meter: a restart (reset) and a different circuit start the figures over', () => {
   const m = new E.EnergyMeter();
   let wall = 0;
   const doc = rcDoc();
   for (let k = 0; k < 20; k++, wall += 16) m.push(doc, rcFrame(k * 1e-5), wall);
+  const before = m.frames;
+  m.push(doc, rcFrame(1e-6), wall += 16); // older than the last: the wires only, the parts stay
+  assert.equal(m.frames, before);
+  m.reset(); // what the driver does when the frame goes away (a restart)
   m.push(doc, rcFrame(1e-6), wall += 16);
   assert.equal(m.frames, 1);
   const doc2 = { ...rcDoc(), parts: rcDoc().parts.slice(0, 3) }; // GND1 gone: another part list
@@ -286,8 +290,27 @@ test('meter: stored frames weighted by time give the true average of a square wa
   near(L.input, 0.4, 0.03);
   assert.ok(L.balanced && Math.abs(L.residual) < 1e-12);
   assert.equal(m.ledger(false).input, frames[2999].nodeV[1] * frames[2999].pinI[1][0], 'instant: the last frame');
-  // frames out of order or repeated are not taken twice; going back in time starts over
+  // frames out of order or repeated are not taken twice; a restart is the driver's to see (reset)
   assert.equal(m.pushDense(doc, [frames[2999]], 5 * T), 0);
+  assert.equal(m.pushDense(doc, [frames[5]], 5 * T), 0, 'an older frame is skipped (the display frame can run ahead of the stored ones)');
+  m.reset();
   assert.equal(m.pushDense(doc, [frames[5]], 5 * T), 1);
   assert.equal(m.frames, 1);
+});
+
+test('transformer: the energy of the coupled windings, 1/2 L1 i1^2 + 1/2 L2 i2^2 + M i1 i2', () => {
+  const x = E.classify({ id: 'T1', type: 'xfmr', p: { lp: 1e-3, ratio: 2, k: 0.5 }, pins: [] });
+  assert.equal(x.role, 'magnetic'); assert.ok(x.hasEnergy);
+  // l2 = 4 mH, M = 0.5 sqrt(1m * 4m) = 1 mH; i1 = 2 A, i2 = 1 A
+  near(E.splitPower(x, 3, 0, 2, 1).energy, 0.5e-3 * 4 + 0.5 * 4e-3 * 1 + 1e-3 * 2, 1e-12);
+  near(E.splitPower(x, 3, 0, 2, 1).stored, 3);
+  const other = E.classify({ id: 'T2', type: 'xfmr_wdg', p: {}, pins: [] });
+  assert.equal(other.role, 'magnetic'); assert.ok(!other.hasEnergy);
+  assert.ok(Number.isNaN(E.splitPower(other, 3, 0, 2, 1).energy), 'a winding set whose energy is not modelled has none');
+});
+
+test('ledger: the energy check is a fraction of the gross power', () => {
+  const rows = [row('V1', 'vdc', 'source', -10), row('R1', 'res', 'loss', 10)];
+  const L = E.sumLedger(rows, 0, 'instant', { storedPower: 0.002, dEdt: 0.001, diff: -0.001, rel: 1 });
+  near(L.check.rel, 0.001 / 10, 1e-12);
 });
