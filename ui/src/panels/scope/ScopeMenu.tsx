@@ -1,7 +1,7 @@
 // Right-click menu for one live scope pane (scope controls) plus scope management.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import { optsOf, setOpts, clearHeldRanges, fftTrace, activeScope, SWATCHES, type ScaleMode } from './scope-options';
+import { fitViewOn, setFitView, optsOf, setOpts, clearHeldRanges, fftTrace, activeScope, SWATCHES, type ScaleMode } from './scope-options';
 import { scopeCursors, scopeReset } from './scope-state';
 import { addScope, removeScope, moveTrace, scopesShown } from './scopes';
 import { popouts, popOut, sendScope, homeOf } from './popout';
@@ -151,6 +151,7 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
       </>)}
       {group('scale', 'Scale', () => <>
         <button onClick={act(() => setScale('auto'))}>{ck(o.scale === 'auto')}Auto fit<span /></button>
+        <button onClick={act(() => setFitView(!fitViewOn()))}>{ck(fitViewOn())}Fit Y to the zoomed view when paused<span /></button>
         <button onClick={act(() => setScale('max'))}>{ck(o.scale === 'max')}Max hold (grow only)<span /></button>
         <button onClick={act(() => setScale('fixed'))}>{ck(o.scale === 'fixed')}Fix current scale<span /></button>
         <button onClick={() => setScale('manual')}>{ck(o.scale === 'manual')}Manual min and max<span /></button>

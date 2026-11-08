@@ -104,6 +104,7 @@ stopped.
   a rising or falling edge, stacked traces, stats (max, min, average, RMS, peak-to-peak, frequency, duty),
   cursors, hold, and CSV export.
 - **Layout**: drag any pane edge to resize it (double-click an edge to reset); View → Reset pane sizes.
+- **Fit Y**: with the run paused and the time axis zoomed in, the vertical axis fits the voltages and currents in view, as the Analysis plot does. The **Fit Y** button in the dock header and *Scale → Fit Y to the zoomed view when paused* in the scope menu turn it off, which keeps the axis of the whole record. The choice is remembered. While running the scale works as before.
 - **FFT (Alt+3)**: the live spectrum of the trace chosen in the scope menu. The bar over the plot sets the
   window (Hann, Hamming, Blackman, Blackman-Harris, flat top, rectangular), the averaging (linear, exponential or max
   hold, with a count), the level unit (dBV, dBm into a load you type, V rms, V peak) and a log or linear frequency axis.

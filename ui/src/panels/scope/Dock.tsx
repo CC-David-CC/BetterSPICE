@@ -25,7 +25,8 @@ import { parseEng } from '@/engine/format';
 import { bodePanes, AnalysisView, prettyName } from '@/panels/analysis/AnalysisView';
 import { ScopeMenu, removeTrace } from './ScopeMenu';
 import { probeOnce, existingProbe } from '@/editor/menu';
-import { scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, windowIdx, findTrigger, fftTrace, activeScope } from './scope-options';
+import { fitRange } from '@/panels/analysis/fit';
+import { fitViewOn, setFitView, scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, windowIdx, findTrigger, fftTrace, activeScope } from './scope-options';
 import { clearTraces, running, traces, floored, traceSlice } from '@/state/sim';
 import { lowerBound } from '@/panels/analysis/decimate';
 import { limitedRange, needsAuto } from './scale-limits';
@@ -190,12 +191,25 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
   // currents over the voltages (right axis) when the scope is set so, else each unit in its own chart
   const overlay = !o.stacked && o.currents === 'overlay' && units.length === 2 && units.includes('V') && units.includes('A');
   const groups = o.stacked ? visible.map(t => [t]) : overlay ? [visible] : units.length > 1 ? units.map(u => visible.filter(t => t.unit === u)) : [visible];
+  // linked panes share one time window; the logic analyzer follows the first scope's (or the linked) window
+  const linked = scopeLink.value;
+  // unlinked panes keep their own window (paused: the screen they showed when paused, until zoomed)
+  if (!xRange) { const own = scopePaneRange.value[i]; xRange = linked ? scopeLinkedRange.value : own !== undefined ? own : scopePauseRange.value; }
+  // no data yet: the axis shows the first screen, 0 .. window (never negative times)
+  if (data.x.length < 2) xRange = [0, data.window];
+  // running: exactly the window (or all there is while the run is shorter), not from whichever point the read starts at
+  const fullRange: [number, number] | undefined = running.value && !o.hold && data.x.length > 1 ? [Math.max(Number(data.x[0]), -data.window), 0] : undefined;
+  // stats and CSV export cover what the plot shows
+  const vis = xRange ?? seen;
+  const fitView = fitViewOn() && !running.value && vis !== null && data.x.length > 1;
   const rangeFor = (key: string, g: typeof visible) => {
     let yRange: [number, number] | undefined;
     if (o.scale === 'manual') {
       const lim = o.limits[g[0]?.unit ?? ''];
       return limitedRange(needsAuto(lim) ? stableRange(key, rangeOf(g), !running.value) : null, lim);
     }
+    // paused with the time axis zoomed: the same fit the Analysis plot makes of what is in view (not the whole record)
+    if (fitView && o.scale === 'auto' && !o.hold) return g.length ? fitRange(g, data.x, vis) : undefined;
     if (o.scale === 'auto' && !o.hold) yRange = stableRange(key, rangeOf(g), !running.value) ?? undefined;
     if (o.scale !== 'auto') {
       const now = rangeOf(g), prev = heldRanges.get(key);
@@ -214,16 +228,6 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
     return { series: ser(g), yRange: rangeFor(key, g) };
   });
 
-  // linked panes share one time window; the logic analyzer follows the first scope's (or the linked) window
-  const linked = scopeLink.value;
-  // unlinked panes keep their own window (paused: the screen they showed when paused, until zoomed)
-  if (!xRange) { const own = scopePaneRange.value[i]; xRange = linked ? scopeLinkedRange.value : own !== undefined ? own : scopePauseRange.value; }
-  // no data yet: the axis shows the first screen, 0 .. window (never negative times)
-  if (data.x.length < 2) xRange = [0, data.window];
-  // running: exactly the window (or all there is while the run is shorter), not from whichever point the read starts at
-  const fullRange: [number, number] | undefined = running.value && !o.hold && data.x.length > 1 ? [Math.max(Number(data.x[0]), -data.window), 0] : undefined;
-  // stats and CSV export cover what the plot shows
-  const vis = xRange ?? seen;
   const onRange = (r: [number, number] | null) => {
     setSeen(r);
     if (scopeLink.peek()) scopeLinkedRange.value = r;
@@ -390,6 +394,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
             <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!hasData} onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: 1 }; }}><Icon name="zin" /></button>
             <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!hasData} onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
             <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} disabled={!hasData} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
+            {tab === 'scope' && <button class={'tb wide-tb' + (fitViewOn() ? ' on' : '')} title="Paused and zoomed in time: fit the vertical axis to the voltages and currents in view, as the Analysis plot does. Off keeps the axis of the whole record." aria-label="Fit Y to view" aria-pressed={fitViewOn()} onClick={() => setFitView(!fitViewOn())}>Fit Y</button>}
             <button class="tb" title="Fit" aria-label="Fit" disabled={!hasData} onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
           <button class={'tb' + (scopeLink.value ? ' on' : '')} title={scopeLink.value ? 'Time axes linked: zoom and pan move every scope together (click to zoom each on its own)' : 'Time axes separate (click to link: zoom and pan move every scope together)'} aria-label="Link scope time axes" aria-pressed={scopeLink.value} onClick={() => { scopeLink.value = !scopeLink.value; }}><Icon name="link" /></button>
             {tab === 'scope' && <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="erase" size={14} />Clear history</button>}

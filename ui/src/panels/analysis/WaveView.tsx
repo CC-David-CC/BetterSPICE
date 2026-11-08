@@ -15,6 +15,7 @@ function digitsFor(lo: number, hi: number, step: number): number {
 const tickDigits = (t: number[]) => (t.length > 1 ? digitsFor(t[0], t[t.length - 1], Math.abs(t[1] - t[0])) : 3);
 import { theme, voltageColours } from '@/state/ui';
 import { effect } from '@preact/signals';
+import { fitRange } from './fit';
 import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks, columnRange, timeColumns } from './decimate';
 import type { Series } from './types';
 import { ScrubTrack } from './ScrubTrack';
@@ -178,16 +179,7 @@ export function WaveView(props: WaveViewProps) {
     return autoRange(p.series);
   }
   function y2RangeFor(i: number): Range { if (yr2[i]) return yr2[i]!; const p = panes[i]; return p.y2Range ?? autoRange(p.series2 ?? []); }
-  function autoRange(list: Series[]): Range {
-    const [i0, i1] = visibleIdx();
-    let lo = Infinity, hi = -Infinity;
-    for (const s of list) { const [a, b] = rangeMinMax(s.values, i0, i1); if (a < lo) lo = a; if (b > hi) hi = b; }
-    if (!isFinite(lo)) return [-1, 1];
-    // a flat line: ±10 % of its value, or ±1 when it is zero or numerical noise (a phase of −3.5e-15° gave seven "0°" ticks)
-    if (hi - lo < 1e-12) { const m = Math.abs(hi) >= 1e-13 ? Math.abs(hi) * 0.1 : 1; return [lo - m, hi + m]; }
-    const pad = (hi - lo) * 0.08;
-    return [lo - pad, hi + pad];
-  }
+  function autoRange(list: Series[]): Range { return fitRange(list, x, vx); }
 
   // ---------- draw ----------
   useEffect(() => {
@@ -203,6 +195,8 @@ export function WaveView(props: WaveViewProps) {
     g.fillStyle = cBg; g.fillRect(0, 0, size.w, size.h);
     g.font = '500 10px Barlow, sans-serif'; g.textBaseline = 'middle';
     const [i0, i1] = visibleIdx();
+    // the axis ranges as drawn, for the headless checks
+    c.dataset.vx = `${vx[0]},${vx[1]}`; c.dataset.yr = panes.map((_, k) => yRangeFor(k).join(',')).join(';');
     // x ticks
     const xt = xLog ? logTicks(vx[0], vx[1]) : niceTicks(vx[0] + off, vx[1] + off, Math.max(2, Math.floor(plotW / 110))).map(t => t - off);
     panes.forEach((p, pi) => {
