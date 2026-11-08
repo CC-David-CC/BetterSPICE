@@ -24,6 +24,10 @@ fn pt_schema(desc: &str) -> Value {
     json!({ "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2, "description": desc })
 }
 
+fn measurements_schema() -> Value {
+    json!({"type": "array", "description": "Measurement definitions. Each: name, kind, signal (a series name such as V(OUT)), and per kind signal2, from, to, at, band, low, high, level, edge, min, max.", "items": {"type": "object", "properties": {"name": {"type": "string"}, "kind": {"type": "string"}, "signal": {"type": "string"}, "signal2": {"type": "string"}, "from": {"type": "number"}, "to": {"type": "number"}, "at": {"type": "number"}, "band": {"type": "number"}, "low": {"type": "number"}, "high": {"type": "number"}, "level": {"type": "number"}, "edge": {"type": "string"}, "min": {"type": "number"}, "max": {"type": "number"}}, "required": ["name", "kind"]}})
+}
+
 fn ids_schema() -> Value {
     json!({ "type": "array", "items": { "type": "string" }, "description": "Element ids: part ids (R1), wires w:x1,y1,x2,y2, labels l:name@x,y, probes p:label." })
 }
@@ -63,6 +67,18 @@ pub fn tools() -> Vec<Value> {
             "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}. Numbers may be SI strings ('10m'). Returns a summary; use get_waveform / get_measurements for data.",
             json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc"]}, "stop": {}, "maxStep": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}}),
             &["analysis"],
+        ),
+        tool(
+            "tolerance",
+            "Tolerance analysis of the open circuit: repeat an analysis with the part values varied inside their tolerances. mode mc (Monte Carlo, `runs` runs, reproducible `seed`) or worst (every part at its extremes: all corners up to 8 parts, else sensitivity-ordered corners). Parts: p.tol in percent and p.tolDist gauss (3-sigma, default) or uniform. Resistors default to 1 %, capacitors 10 %, inductors 20 %, other parts are exact unless they set tol. Returns per measurement the nominal value, mean, sigma, min, max, yield against its min/max limits, the overall yield and a sensitivity share per part. Measurements come from `measurements` or the circuit's saved ones.",
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc"], "description": "the analysis to repeat, default tran"}, "mode": {"type": "string", "enum": ["mc", "worst"]}, "runs": {"type": "integer", "description": "Monte Carlo runs, 1 to 20000, default 200"}, "seed": {"type": "integer", "description": "default 1"}, "measurements": measurements_schema(), "metric": {"type": "string", "description": "name of the measurement that orders the worst-case corners, default the first"}, "stop": {}, "maxStep": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}}),
+            &[],
+        ),
+        tool(
+            "measure",
+            "Evaluate named measurements with optional pass/fail limits on the last simulate result: rise, fall, overshoot, settling, ripple, delay, freq, duty, min, max, mean, rms, pp, final, at, efficiency, and for an AC result gain, phase, bw3db, ugf, phase_margin, gain_margin. Uses `measurements` or the ones saved in the circuit (`save: true` stores the given ones as the circuit's `measurements`). Returns results [{name, kind, value, unit, pass, min, max, note}] and allPass.",
+            json!({"measurements": measurements_schema(), "save": {"type": "boolean"}}),
+            &[],
         ),
         tool("get_measurements", "Min, max, mean, RMS, peak-peak and final value of each signal of the last run (or the live probes in the app).", json!({"names": {"type": "array", "items": {"type": "string"}}}), &[]),
         tool("get_waveform", "Samples of one signal of the last run, e.g. V(OUT) or I(R1), decimated to maxPoints.", json!({"name": {"type": "string"}, "maxPoints": {"type": "integer"}, "from": {"type": "number"}, "to": {"type": "number"}}), &["name"]),
@@ -492,12 +508,44 @@ impl Headless {
                 self.last = Some(r);
                 Ok(summary)
             }
+            "tolerance" => {
+                let d = self.doc_mut()?.clone();
+                let accurate = accurate_needed(&d.to_string());
+                let mut r = crate::tol_cmd::tolerance(&d, self.path.as_deref(), a, accurate)?;
+                Ok(r)
+            }
+            "measure" => {
+                let defs = crate::tol_cmd::defs_of(a, self.doc_mut()?)?;
+                if defs.is_empty() {
+                    return Err(tool_err("No measurements: pass `measurements` or save some first (save: true)."));
+                }
+                let last = self.last.as_ref().ok_or_else(|| tool_err("No simulation results yet: call simulate first."))?;
+                let mut out = crate::tol_cmd::evaluate(&defs, last)?;
+                if a.get("save").and_then(|v| v.as_bool()) == Some(true) {
+                    let list = serde_json::to_value(&defs).unwrap_or(json!([]));
+                    self.doc_mut()?["measurements"] = list;
+                    out["savedTo"] = json!(self.persist()?);
+                }
+                out["mode"] = json!("headless");
+                Ok(out)
+            }
             "get_measurements" => {
                 let last = self.last.as_ref().ok_or_else(|| tool_err("No simulation results yet: call simulate first."))?;
                 // same shape as the app (docs/AGENT_API.md): {live, last: {analysis, measurements}}; the flat
                 // `analysis` / `measurements` keys stay for callers written against the headless-only form
                 let m = measurements(last, a.get("names"));
                 let mut out = json!({"live": null, "last": {"analysis": m["analysis"], "measurements": m["measurements"]}, "analysis": m["analysis"], "measurements": m["measurements"]});
+                // the circuit's saved named measurements with PASS / FAIL
+                if let Some(doc) = self.doc.as_ref() {
+                    if let Ok(defs) = crate::tol_cmd::defs_of(&json!({}), doc) {
+                        if !defs.is_empty() {
+                            if let Ok(n) = crate::tol_cmd::evaluate(&defs, last) {
+                                out["named"] = n["results"].clone();
+                                out["allPass"] = n["allPass"].clone();
+                            }
+                        }
+                    }
+                }
                 if m.get("missing").is_some() {
                     out["missing"] = m["missing"].clone();
                     out["note"] = m["note"].clone();
@@ -1337,7 +1385,7 @@ impl Session {
         let forward = !matches!(name, "get_events");
         if forward {
             if let Some(app) = self.app() {
-                let timeout = if name == "simulate" { Duration::from_secs(600) } else { Duration::from_secs(60) };
+                let timeout = if matches!(name, "simulate" | "tolerance") { Duration::from_secs(600) } else { Duration::from_secs(60) };
                 match app.call(name, args.clone(), timeout) {
                     Ok(v) => return Ok((v, "app")),
                     Err(e) if e.code == hub::E_NO_UI => {

@@ -20,3 +20,4 @@ pub mod sim;
 pub mod symbols;
 pub mod textout;
 pub mod threads;
+pub mod tol_cmd;
