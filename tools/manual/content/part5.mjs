@@ -67,6 +67,7 @@ C1 C1 0 1e-6`)}
 <p>Every model parameter is written out, so ngspice's own defaults never change the result. Transmission lines export as T or LTRA elements. Behavioural parts (power blocks, controllers, most of the extended library) are written as comments, because ngspice has no equivalent.</p>
 <h3>Generate report</h3>
 <p>${m('File', 'Generate report…')} (${k('Ctrl+Shift+G')}) opens a short dialog. Tick the sections you want and press <b>Generate</b>. The file is one HTML page with the fonts inside it, so it opens the same offline. On screen it follows the app\'s theme. Printed to PDF it is always on white paper, with a page break before each section and no plot cut by a page edge. The plots are vector graphics, so they stay sharp at any zoom and in print.</p>
+${fig('report-dialog', 'The Generate report dialog: one tick box per section, which sections have a result, and Run what is missing.', '', { width: 105 })}
 <p>The report covers every analysis that has been run for the circuit in this session. Each one gets its own section.</p>
 ${tbl(['Section', 'What it holds'], [
   ['Summary', 'The circuit name, the date, the BetterSPICE version and the engine. A table of every named measurement with its value, its limits and PASS or FAIL. Four verdicts in plain words with their numbers: all measurements pass, the tolerance yield, no overstress, and no convergence aids needed.'],
@@ -81,6 +82,8 @@ ${tbl(['Section', 'What it holds'], [
   ['Appendix', 'The SPICE netlist, the simulation settings saved in the file, and the verification status of the device models used.'],
 ])}
 <p>In the app, a section is made from the analyses you have run in the session. A selected section with no result says so in a short note. Tick <b>Run what is missing</b> to run those analyses for the report, with the setup saved in the circuit or with defaults when it has none. The desktop asks where to save <code>name-report.html</code>, and the browser downloads it. The tolerance section needs parts with a tolerance. Measurements without limits cannot fail, so a circuit with none gets no yield. The overstress verdict can only warn about parts that have a rating.</p>
+<p>While the report is made, a panel at the bottom of the window shows the step it is on, the run within a tolerance or step analysis, a bar, the percentage and the time so far. Running the missing analyses can take a minute or more on a large circuit. <b>Cancel</b> stops the report after the current step or run, and nothing is saved. When the report is ready the panel reads <i>Report ready</i> while the Save dialog is open, and a message names the file once it is saved. A second Generate while one runs is refused with a message.</p>
+${fig('report-progress', 'The report being made: step 3 of 4, the tolerance analysis at run 38 of 200, and Cancel.', '', { width: 100 })}
 ${fig('report-summary', 'The top of a report: the verdicts and the named measurements with PASS or FAIL.', '', { crop: false, width: 150 })}
 ${fig('report-tol', 'The tolerance section of the same report: the cloud of runs, the histogram with its limits, the statistics and the sensitivity bars.', '', { crop: false, width: 150 })}
 ${code(`bspice report circuit.bsc --html out.html

@@ -361,7 +361,7 @@ const SCENES = [
   { name: 'insp-fsm', steps: [...ex('mixed-signal/fsm-traffic-light.bsc'), pause, select(['U1']), wait(1200), ev(() => { const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(500), ev((t, b) => { const e = [...document.querySelectorAll('.insp .insp-lab, .insp label, .insp .fg-sum')].find(x => x.textContent.trim().startsWith(t)); e?.scrollIntoView({ block: b }); }, 'States', 'start'), wait(500)], clip: clipSel('aside.side', 0, 522) },
   { name: 'insp-filter', steps: [...ex('control-systems/iir-low-pass-filter-block.bsc'), pause, select(['U1']), wait(1200), ev(() => { const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(500)], clip: clipSel('aside.side', 0, 640) },
   ...SEQS,
-  ...makeScenes({ ev, wait, sleep, ex, pause, run, key, dock, warm, analysis, clipSel, clipBox, HP, RC_DOC, select }),
+  ...makeScenes({ ev, wait, sleep, ex, pause, run, key, dock, warm, analysis, clipSel, clipBox, HP, RC_DOC, select, outDir }),
 ];
 const UART_CODE = 'bus U uart TX RX 115200\nwait 1ms\nsend U "hello from the MCU" 10\nwhen U gets\n  print "got" U.byte\nend\n';
 async function uartCircuit(code) {

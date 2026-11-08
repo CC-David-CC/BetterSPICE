@@ -8,7 +8,21 @@ import { execFile } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 export function makeScenes(h) {
-  const { ev, wait, sleep, ex, pause, run, key, dock, warm, analysis, clipSel, clipBox, HP, RC_DOC, select } = h;
+  const { ev, wait, sleep, ex, pause, run, key, dock, warm, analysis, clipSel, clipBox, HP, RC_DOC, select, outDir } = h;
+  const TMP = 'D:/BetterSPICE-temp/manual-tmp';
+  // The desktop app's report commands, stood in (as in tools/qa/report-progress.mjs): the dialog then offers all ten
+  // sections, and the builder sits in its tolerance step, run 38 of 200, for the progress picture. The report never finishes.
+  const desktopReport = ev(() => {
+    const st = { busy: false, stage: '', step: 0, steps: 0, runsDone: 0, runs: 0, fraction: 0, cancelling: false };
+    window.__TAURI_INTERNALS__ = {
+      transformCallback: () => 0,
+      invoke: (cmd) => {
+        if (cmd === 'report') { Object.assign(st, { busy: true, step: 3, steps: 4, stage: 'Tolerance analysis', runsDone: 37, runs: 200, fraction: (2 + 37 / 200) / 4 }); return new Promise(() => {}); }
+        if (cmd === 'report_progress') return Promise.resolve({ ...st });
+        return Promise.resolve(null);
+      },
+    };
+  });
   const clk = (sel, text) => ev((s, t) => { const el = [...document.querySelectorAll(s)].find(e => !t || e.textContent.trim().startsWith(t)); if (!el) throw new Error('no ' + s + ' ' + (t ?? '')); el.click(); }, sel, text);
   const setSel = (sel, v) => ev((s, val) => { const e = document.querySelector(s); e.value = val; e.dispatchEvent(new Event('change', { bubbles: true })); }, sel, v);
   const idle = async page => { for (let i = 0; i < 900; i++) { if (!(await page.evaluate(() => window.__bs.A?.analysisBusy.value))) return; await sleep(100); } };
@@ -116,26 +130,29 @@ export function makeScenes(h) {
       // the circuit with a measurement and a tolerance run is saved, then `bspice report` writes the page, which is photographed
       for (const st of [...acPlusMeas, ...tolRun(60)]) await st(page);
       const text = await page.evaluate(() => window.__bsState.C.serialize());
-      const dir = 'D:/BetterSPICE-temp/agents/docs030/tmp';
+      const dir = TMP;
       const bsc = path.join(dir, 'report', 'rc-low-pass.bsc'), out = path.join(dir, 'report', 'rc-low-pass.html');
       mkdirSync(path.dirname(bsc), { recursive: true }); writeFileSync(bsc, text);
-      const exe = process.env.BSPICE_EXE ?? 'D:/BetterSPICE-temp/agents/integ/target/debug/bspice.exe';
+      const exe = process.env.BSPICE_EXE ?? 'D:/BetterSPICE-temp/agents/P2/target-win/release/bspice.exe';
       const env = { ...process.env, BSPICE_PORT: '1', BSPICE_AGENT_TOKEN: path.join(dir, 'agent-token'), TMP: dir, TEMP: dir };
-      await new Promise((res, rej) => execFile(exe, ['report', bsc, '--html', out, '--sections', 'summary,parts,ac,tol', '--run-missing', '--theme', 'light'], { env, timeout: 240000 }, (e, so, se) => e ? rej(new Error(String(se || e).slice(0, 300))) : res()));
+      await new Promise((res, rej) => execFile(exe, ['report', path.basename(bsc), '--html', path.basename(out), '--sections', 'summary,parts,ac,tol', '--run-missing', '--theme', 'light'], { cwd: path.dirname(bsc), env, timeout: 240000 }, (e, so, se) => e ? rej(new Error(String(se || e).slice(0, 300))) : res()));
       const rp = await page.browser().newPage();
       await rp.setViewport({ width: 1100, height: 1000, deviceScaleFactor: 1.5 });
       await rp.goto(pathToFileURL(out).href, { waitUntil: 'load', timeout: 60000 });
       await rp.evaluate(() => document.fonts.ready);
       const ids = await rp.$$eval('section.sec', x => x.map(e => e.id));
       console.log('  report sections:', ids.join(' '));
-      for (const id of ids) {
+      for (const id of ids.filter(x => x === 'summary' || x === 'tol')) {
         const el = await rp.$('#' + id); if (!el) continue;
         const b = await el.boundingBox();
-        await rp.screenshot({ path: path.join('D:/BetterSPICE-temp/wt/docs030/docs/manual/img', 'report-' + id + '.jpg'), type: 'jpeg', quality: 88, clip: { x: b.x, y: b.y, width: b.width, height: Math.min(b.height, 1500) }, captureBeyondViewport: true });
+        await rp.screenshot({ path: path.join(outDir, 'report-' + id + '.jpg'), type: 'jpeg', quality: 88, clip: { x: b.x, y: b.y, width: b.width, height: Math.min(b.height, 1500) }, captureBeyondViewport: true });
         console.log('✓ report-' + id);
       }
       await rp.close();
     } },
+    { name: 'report-dialog', steps: [...acPlusMeas, desktopReport, run('file.report'), wait(800)], clip: clipSel('.dlg.report', 0) },
+    { name: 'report-progress', steps: [...acPlusMeas, desktopReport, run('file.report'), wait(800), clk('.dlg.report .dlg-f button', 'Generate'), wait(14000)],
+      clip: page => page.evaluate(() => { const r = document.querySelector('.rep-prog').getBoundingClientRect(); const x = Math.max(0, r.left - 20), y = Math.max(0, r.top - 20); return { x, y, width: Math.min(innerWidth - x, r.width + 40), height: Math.min(innerHeight - y, r.bottom - y + 6) }; }) },
     { name: 'mcu-code-run', steps: [...ex('digital-control/mcu-pot-pwm-fan.bsc'), warm(0.4), select(['U1']), wait(600), ev(() => { [...document.querySelectorAll('.insp-tabs button')].find(x => x.textContent === 'Code')?.click(); const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(1200),
       ev(() => { const c = document.querySelector('.code-tab'); c?.scrollIntoView({ block: 'start' }); }), wait(800)], clip: clipSel('aside.side', 0) },
     { name: 'long-run-notice', steps: [...ex(HP), pause, ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '20'); window.__bs.setAnalysisParam('tran', 'maxStep', '100n'); }), run('analysis.view'), wait(500), ev(() => { window.__bs.runAnalysis('tran'); }), wait(7000)], clip: area },

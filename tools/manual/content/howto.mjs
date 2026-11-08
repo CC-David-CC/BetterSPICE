@@ -542,7 +542,7 @@ T('howto-io', 'Write a report', ['report', 'documentation', 'HTML report', 'prin
   steps: [
     'Press ' + k('Ctrl+Shift+G') + '.' + see('A dialog with one tick box per section.'),
     'Tick the sections you want. Tick <b>Run what is missing</b> to run analyses you have not run yet.',
-    'Press <b>Generate</b>.' + see('Desktop: a Save dialog for <code>name-report.html</code>. Browser: the file downloads.'),
+    'Press <b>Generate</b>.' + see('A panel at the bottom shows the step, the runs and the time. Desktop: then a Save dialog for <code>name-report.html</code>. Browser: the file downloads.'),
     'Open the file in a browser and print it to PDF if you need one.',
   ],
   result: 'One HTML file with the fonts inside. The summary lists every named measurement with PASS or FAIL and four verdicts. Further sections hold the parts against their ratings, each analysis, the tolerance results, the spectrum, the diagnostics and the netlist.',

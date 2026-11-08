@@ -8,7 +8,7 @@
 // build checks every internal link and that the tag tree survived.
 //   node tools/manual/build.mjs
 import { createRequire } from 'node:module';
-import { writeFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { writeFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
@@ -292,7 +292,8 @@ function printImage(f, px) {
 function makePrintImages() {
   const dir = path.join(imgDir, 'print');
   mkdirSync(dir, { recursive: true });
-  const todo = [...PRINT.entries()].filter(([n]) => !existsSync(path.join(dir, n)));
+  // made again when the picture was retaken since (the name only carries the size)
+  const todo = [...PRINT.entries()].filter(([n, j]) => { const p = path.join(dir, n); return !existsSync(p) || statSync(j.src).mtimeMs > statSync(p).mtimeMs; });
   if (!todo.length) return;
   execFileSync('python', ['-c', `
 import json, sys

@@ -337,8 +337,8 @@
    "errors": []
   },
   "report-dialog": {
-   "w": 1600,
-   "h": 1000,
+   "w": 560,
+   "h": 606,
    "errors": []
   },
   "ai-presence": {
@@ -729,6 +729,11 @@
   "mcu-code-run": {
    "w": 320,
    "h": 890,
+   "errors": []
+  },
+  "report-progress": {
+   "w": 480,
+   "h": 140,
    "errors": []
   }
  },
