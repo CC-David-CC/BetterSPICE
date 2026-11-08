@@ -293,11 +293,24 @@ mod imp {
         e::from_file(f).map_err(conv)
     }
 
+    /// The file's options, with `reltol` from the call when given (`--reltol 1e-6`, used by tools/robustness).
+    fn sim_options(c: &e::Circuit, params: &Value) -> Result<e::analysis::SimOptions, Vec<DiagJson>> {
+        let mut o = e::analysis::SimOptions::for_circuit(c);
+        if let Some(r) = num_strict(params, &["reltol"], "simulation")? {
+            if !(r > 0.0 && r < 1.0) {
+                return Err(vec![DiagJson::error("E_PARAM", format!("reltol {r} must be between 0 and 1."), "Use for example --reltol 1e-3.")]);
+            }
+            o.reltol = r;
+        }
+        Ok(o)
+    }
+
     pub fn simulate_circuit(c: &e::Circuit, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
         let c = c.clone();
         match analysis.to_ascii_lowercase().as_str() {
             "op" | "dc_op" => {
-                let r = e::analysis::op(&c).map_err(conv)?;
+                let o = sim_options(&c, params)?;
+                let r = e::analysis::op_with(&c, &o).map_err(conv)?;
                 ser(&r, "op")
             }
             "tran" | "transient" => {
@@ -314,7 +327,7 @@ mod imp {
                     )]);
                 }
                 // the integration method of Setup (F6): `method` in the call, else the file's sim.simulate.method (trap | gear | be)
-                let mut o = e::analysis::SimOptions::for_circuit(&c);
+                let mut o = sim_options(&c, params)?;
                 if let Some(m) = text(params, &["method"]) {
                     o.method = e::analysis::Method::from_setup(m).ok_or_else(|| {
                         vec![DiagJson::error("E_PARAM", format!("The integration method `{m}` is not one of trap, gear, be."), "Use method trap, gear or be (the built-in engine runs gear as backward Euler).")]
@@ -348,7 +361,8 @@ mod imp {
                         "Use for example --fstart 1 --fstop 1meg.",
                     )]);
                 }
-                let r = e::analysis::ac(&c, &source, f_start, f_stop, ppd).map_err(conv)?;
+                let o = sim_options(&c, params)?;
+                let r = e::analysis::ac_with(&c, &source, f_start, f_stop, ppd, &o).map_err(conv)?;
                 ser(&r, "ac")
             }
             "dc" | "dc_sweep" | "dcsweep" => {
@@ -366,7 +380,8 @@ mod imp {
                         "Use a non-zero step with the same sign as stop - start.",
                     )]);
                 }
-                let r = e::analysis::dc_sweep(&c, &source, start, stop, step).map_err(conv)?;
+                let o = sim_options(&c, params)?;
+                let r = e::analysis::dc_sweep_with(&c, &source, start, stop, step, &o).map_err(conv)?;
                 ser(&r, "dc")
             }
             other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{other}`."), "Use one of: op, tran, ac, dc.")]),

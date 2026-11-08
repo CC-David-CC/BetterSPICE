@@ -7,6 +7,7 @@
 
 pub mod approx;
 pub mod compare;
+pub mod decks;
 pub mod html;
 pub mod measure;
 pub mod par;
