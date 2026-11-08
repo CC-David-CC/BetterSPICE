@@ -11,6 +11,8 @@ fs.mkdirSync(shots, { recursive: true });
 const N = opt('--n', '50');
 const srv = await serveDir(path.join(root, 'ui', 'dist'));
 const { browser, page, boot, takeErrors } = await launch({ width: 1600, height: 1000 });
+const missing = [];
+page.on('response', r => { if (r.status() === 404) missing.push(r.url()); });
 await boot('', srv.url);
 let failed = 0;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) failed++; };
@@ -29,7 +31,7 @@ const click = async (sel, text) => page.evaluate((s, t) => {
 }, sel, text);
 const setSelect = (sel, v) => page.evaluate((s, val) => { const e = document.querySelector(s); e.value = val; e.dispatchEvent(new Event('change', { bubbles: true })); }, sel, v);
 const idle = async () => { for (let i = 0; i < 600; i++) { if (!(await page.evaluate(() => window.__bs.A?.analysisBusy.value))) return true; await sleep(100); } return false; };
-const type = async (sel, text) => { await page.click(sel, { clickCount: 3 }); await page.keyboard.press('Backspace'); await page.type(sel, text); };
+const type = async (sel, text) => { await page.focus(sel); await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control'); await page.keyboard.press('Backspace'); await page.type(sel, text); };
 
 // 1. the Inspector shows the tolerance of a part: the circuit's own parts, nothing set, so the default applies
 await page.evaluate(() => window.__bs.select(['R1']));
@@ -112,7 +114,9 @@ console.log(wc.replace(/\s+/g, ' ').slice(0, 500));
 check(/Worst case/.test(wc) && /4 runs/.test(wc), 'worst case of the two-resistor-and-capacitor circuit runs the corners');
 await shot('5-worst-case');
 
-const errs = takeErrors();
+// (the manual PDF is not part of the built UI folder: the Help menu probes for it)
+const errs = takeErrors().filter(e => !/Failed to load resource.*404/.test(e));
+check(!missing.some(u => !/BetterSPICE-User-Manual\.pdf/.test(u)), `no missing files${missing.length ? ': ' + missing.join(' ') : ''}`);
 check(errs.length === 0, `no page errors${errs.length ? ': ' + errs.join(' | ') : ''}`);
 await browser.close();
 srv.close();

@@ -107,7 +107,11 @@ function Sens({ res, mi }: { res: TolResult; mi: number }) {
 export function TolView({ r }: { r: Extract<import('./types').AnalysisResult, { kind: 'tol' }> }) {
   const res = r.tol;
   const [mi, setMi] = useState(0);
-  const [ci, setCi] = useState(0);
+  // the signal the first measurement reads, else the last one (an output is listed after its input)
+  const [pickC, setCi] = useState<number | null>(null);
+  const first = (res.defs[0]?.signal ?? '').trim().toLowerCase();
+  const dflt = Math.max(0, res.curves.findIndex(c => c.name.toLowerCase() === first || `v(${first})` === c.name.toLowerCase()));
+  const ci = Math.min(pickC ?? (first && res.curves.some(c => c.name.toLowerCase() === first) ? dflt : res.curves.length - 1), res.curves.length - 1);
   const m = Math.min(mi, res.stats.length - 1);
   const s = res.stats[m];
   // limits typed here (after the run) start from the measurement's own
