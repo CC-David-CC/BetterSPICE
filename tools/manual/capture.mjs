@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { makeScenes } from './scenes030.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
@@ -197,7 +198,7 @@ const SEQS = [
     await page.keyboard.down('Control'); await page.keyboard.down('Shift'); await page.keyboard.press('N'); await page.keyboard.up('Shift'); await page.keyboard.up('Control'); await sleep(1200);
     await page.keyboard.type('ldo'); await sleep(900);
     await snap('t4-template', clipSel('.dlg', 0));
-    await ev(() => window.__bs.wizard(6))(page); await sleep(1200);
+    await ev(() => window.__bs.wizard(7))(page); await sleep(1200);
     await clickText('^Save to My parts$', 'button')(page); await sleep(400);
     await page.keyboard.press('Escape'); await sleep(500);
     await snap('t4-saved', page => page.evaluate(() => { const t = [...document.querySelectorAll('[class*=toast]')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0); if (!t.length) return null; const x = Math.min(...t.map(r => r.left)) - 300, y = Math.min(...t.map(r => r.top)) - 20; return { x, y, width: Math.max(...t.map(r => r.right)) - x + 20, height: Math.max(...t.map(r => r.bottom)) - y + 120 }; }));
@@ -288,7 +289,7 @@ const SCENES = [
   { name: 'model-advanced', steps: [...ex('switching-converters/sync-buck.bsc'), pause, ev(() => { const m = window.__bs.firstPartOfType(['nmos', 'pmos']); if (m) window.__bs.model(m, 'advanced'); }), wait(1500)] },
   { name: 'model-params-search', steps: [...ex('switching-converters/sync-buck.bsc'), pause, ev(() => { const m = window.__bs.firstPartOfType(['nmos', 'pmos']); if (m) window.__bs.model(m, 'advanced'); }), wait(1200),
     async page => { const inp = await page.$('.modal input'); if (inp) { await inp.click(); await page.keyboard.type('capac'); await sleep(900); } }] },
-  ...[0, 1, 2, 3, 4, 5, 6].map(s => ({ name: 'wizard-' + s, steps: [pause, ev(s => window.__bs.wizard(s), s), wait(1300)] })),
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map(s => ({ name: 'wizard-' + s, steps: [pause, ev(s => window.__bs.wizard(s), s), wait(1300)] })),
   { name: 'symbol-editor', steps: [pause, run('tools.symbolEditor'), wait(1500)] },
   { name: 'my-parts', steps: [pause, run('tools.myParts'), wait(1500)] },
   // ---- files, import, export, examples, AI
@@ -335,14 +336,14 @@ const SCENES = [
   { name: 'mcu-code-syntax', steps: [...ex('digital-control/mcu-blink.bsc'), pause, select(['U1']), wait(800), ev(() => { [...document.querySelectorAll('.insp-tabs button')].find(x => x.textContent === 'Code')?.click(); }), wait(600),
     ev(() => { const d = document.querySelector('details.code-ref'); d?.setAttribute('open', ''); d?.scrollIntoView({ block: 'end' }); }), wait(700)], clip: codeClip },
   { name: 'mcu-code-error', steps: [...ex('digital-control/mcu-blink.bsc'), pause, select(['U1']), wait(800), ev(() => { [...document.querySelectorAll('.insp-tabs button')].find(x => x.textContent === 'Code')?.click(); }), wait(600),
-    ev(() => window.__bsState.C.applyOps([{ op: 'set', id: 'U1', key: 'code', value: '# Blink\npin LED out\n\nloop\n  LED toggle\n  wait 500\nend\n' }], 'user', 'Edited U1 code')), wait(1200)], clip: codeClip },
+    ev(() => window.__bsState.C.applyOps([{ op: 'set', id: 'U1', key: 'code', value: '# Blink\npin LED out\n\nloop\n  LED toggle\n  wait 500\nend\n' }], 'user', { summary: 'Edited U1 code' })), wait(1200)], clip: codeClip },
   { name: 'mcu-symbol', steps: [...ex('digital-control/mcu-i2c-oled.bsc'), warm(0.01), pause, select(['U1']), wait(800)], clip: page => page.evaluate(() => { const e = window.__bsEditor, r = e.canvas.getBoundingClientRect(), p = window.__bsState.C.doc.peek().parts.find(x => x.id === 'U1'); const xs = p.pins.map(q => r.left + e.ox + q[0] * 20 * e.scale), ys = p.pins.map(q => r.top + e.oy + q[1] * 20 * e.scale); const x = Math.max(r.left, Math.min(...xs) - 120), y = Math.max(r.top, Math.min(...ys) - 90); return { x, y, width: Math.min(r.right, Math.max(...xs) + 260) - x, height: Math.min(r.bottom, Math.max(...ys) + 90) - y }; }) },
   { name: 'mcu-blink-run', steps: [...ex('digital-control/mcu-blink.bsc'), warm(0.2), wait(500)] },
   { name: 'mcu-uart-run', steps: [...ex('digital-control/mcu-uart-two-mcus.bsc'), warm(0.1), dock('console'), wait(1500)] },
   { name: 'mcu-warn-float', steps: [...ex('digital-control/mcu-button-led.bsc'),
-    ev(() => window.__bsState.C.applyOps([{ op: 'set', id: 'U1', key: 'code', value: '# Button to LED, no pull-up\npin BTN in\npin LED out\n\nloop\n  if BTN is low\n    LED on\n  else\n    LED off\n  end\n  wait 10ms\nend\n' }], 'user', 'Edited U1 code')), wait(500), warm(0.02), dock('diagnostics'), wait(1500)] },
+    ev(() => window.__bsState.C.applyOps([{ op: 'set', id: 'U1', key: 'code', value: '# Button to LED, no pull-up\npin BTN in\npin LED out\n\nloop\n  if BTN is low\n    LED on\n  else\n    LED off\n  end\n  wait 10ms\nend\n' }], 'user', { summary: 'Edited U1 code' })), wait(500), warm(0.02), dock('diagnostics'), wait(1500)] },
   { name: 'mcu-warn-i2c', steps: [...ex('digital-control/mcu-i2c-oled.bsc'),
-    ev(() => window.__bsState.C.applyOps([{ op: 'del', ids: ['R1', 'R2'] }], 'user', 'Removed the pull-ups')), wait(500), warm(0.02), dock('diagnostics'), wait(1500)] },
+    ev(() => window.__bsState.C.applyOps([{ op: 'del', ids: ['R1', 'R2'] }], 'user', { summary: 'Removed the pull-ups' })), wait(500), warm(0.02), dock('diagnostics'), wait(1500)] },
   { name: 'insp-presets', steps: [...ex(HP), warm(0.01), ev(() => { const r = window.__bs.firstPartOfType(['res']); window.__bs.select([r]); }), wait(1000), pause,
     async page => { await page.click('button.pi-pre'); await sleep(700); }] },
   { name: 'insp-battery', steps: [ev(d => window.__bs.openDocJson(d, 'battery.bsc'), one('battery', 'liion', { cells: 1 })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 760) },
@@ -360,6 +361,7 @@ const SCENES = [
   { name: 'insp-fsm', steps: [...ex('mixed-signal/fsm-traffic-light.bsc'), pause, select(['U1']), wait(1200), ev(() => { const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(500), ev((t, b) => { const e = [...document.querySelectorAll('.insp .insp-lab, .insp label, .insp .fg-sum')].find(x => x.textContent.trim().startsWith(t)); e?.scrollIntoView({ block: b }); }, 'States', 'start'), wait(500)], clip: clipSel('aside.side', 0, 522) },
   { name: 'insp-filter', steps: [...ex('control-systems/iir-low-pass-filter-block.bsc'), pause, select(['U1']), wait(1200), ev(() => { const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(500)], clip: clipSel('aside.side', 0, 640) },
   ...SEQS,
+  ...makeScenes({ ev, wait, sleep, ex, pause, run, key, dock, warm, analysis, clipSel, clipBox, HP, RC_DOC, select }),
 ];
 const UART_CODE = 'bus U uart TX RX 115200\nwait 1ms\nsend U "hello from the MCU" 10\nwhen U gets\n  print "got" U.byte\nend\n';
 async function uartCircuit(code) {

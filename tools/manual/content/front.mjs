@@ -20,7 +20,7 @@ const startHere = () => `
 <div class="howto-find">
   <div><span class="hf">Search</span>Press ${k('Ctrl+F')} in your PDF viewer. The ${ref('glossary', 'glossary')} and the ${ref('tasks', 'task index')} list the words other simulators use too.</div>
   <div><span class="hf">Read the signs</span>Labels on screen are in <b>bold</b>. Keys look like ${k('Ctrl+S')}. Menu paths look like ${m('File', 'Save as')}. What you type looks like <code>4k7</code>.</div>
-  <div><span class="hf">Ask the app</span>${k('?')} lists every shortcut. ${k('Ctrl+K')} finds any command or part. ${k('E')} opens 522 example circuits that run as they open.</div>
+  <div><span class="hf">Ask the app</span>${k('?')} lists every shortcut. ${k('Ctrl+K')} finds any command or part. ${k('E')} opens 702 example circuits that run as they open.</div>
 </div>
 `;
 

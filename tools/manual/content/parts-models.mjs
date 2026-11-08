@@ -31,6 +31,27 @@ ${tbl(['Live view line', 'Meaning'], [
 <p><b>Assign</b> is one undo step. It sets the model, changes the symbol variant if the model needs other pins, sets the live parameters and the pin map, and stores the file reference that Simulate loads. A message confirms it, with a warning when something needs attention:</p>
 ${bullets(['<i>"its N pins (…) do not match this op-amp: Simulate may wire it wrongly. Place it from the library to get its own pins."</i>', '<i>"encrypted: Simulate cannot run it"</i>, for models no engine can read.', 'For a model with a working stand-in, the stand-in is assigned and the message says so.'])}
 <p>When nothing fits, the list says <i>"No compatible model … Use the Quick model tab to build one from datasheet values."</i></p>
+<h3>Key figures of a vendor model</h3>
+<p>A part with a vendor model has a <b>Key figures</b> section in the inspector, under <b>Model</b>. The same list is in the model dialog, under the picked model\'s name, and on a card that opens when the pointer rests on a library row for about half a second. It shows the figures that matter for the kind of part, with units.</p>
+${fig('key-figures', 'The model dialog with the LM358 picked: its key figures, each with a mark that says where the number comes from.')}
+${tbl(['Part', 'Figures'], [
+  ['Op-amp', 'Gain-bandwidth, slew rate, open-loop gain, input offset, supply current, how far the output stays from each rail, rail-to-rail output (yes or no), phase margin, output impedance and the supply it was measured on.'],
+  ['Comparator', 'Propagation delay, input offset against the reference, output high and low, supply current.'],
+  ['Regulator, reference', 'Output voltage, dropout at the load it was measured with, quiescent current, line and load regulation. For a reference: voltage, dynamic resistance or line regulation, input needed.'],
+  ['MOSFET, BJT', 'MOSFET: gate threshold and R<sub>DS(on)</sub> at V<sub>GS</sub> = 10 V. BJT: h<sub>FE</sub> at 1 mA, 10 mA and 1 A, V<sub>BE</sub>, V<sub>CE(sat)</sub> and the Early voltage.'],
+  ['Diode, Zener, Schottky, LED, JFET', 'V<sub>F</sub> at 1 mA to 1 A, leakage, breakdown or Zener voltage, C<sub>j0</sub> and t<sub>t</sub> where the model card has them. JFET: I<sub>DSS</sub> and V<sub>GS(off)</sub>.'],
+  ['Timer, logic', 'Frequency, duty, delay and a truth-table check.'],
+])}
+<p>Each row has a mark that says where the number comes from.</p>
+${tbl(['Mark', 'Meaning'], [
+  ['bench', 'Measured on the vendor model by BetterSPICE\'s test circuits (<code>bspice models validate</code>) and stored with the catalog.'],
+  ['measured', 'The same bench, run now in the desktop app because the catalog had no stored result.'],
+  ['fit', 'From the fitted live-view model.'],
+  ['card', 'A parameter of the vendor model card, as written.'],
+  ['sheet', 'From the maker\'s datasheet.'],
+])}
+<p>Where the datasheet table has the same quantity, it is printed under the model\'s own number (<i>datasheet typ 2 mV, max 7 mV</i>), so you can see how far the model is from the sheet. The footer lists what the bench does not measure, such as noise, PSRR and hysteresis. Nothing is guessed to fill a gap. The desktop app measures a model on demand when the catalog has no result for it, in a separate process, so the window stays usable. The browser build shows what the catalog stores. An encrypted model shows the datasheet figures where the table has them and says that it is encrypted.</p>
+<p>Dropout, quiescent current and regulation are measured at the load and input stated in the row (10 mA at 5 V, input 3 V above the output), not at the datasheet\'s 1 A. An adjustable regulator is measured with a divider that sets about 5 V, so its quiescent current is left out. From a script: <code>bspice models info LM358 --lines</code>, or the <code>model_info</code> MCP tool.</p>
 <h3>A model that differs from its own datasheet</h3>
 <p>A few vendor models are marked <b>≠ datasheet</b>: in the library list and the search results, in the Library tab of this dialog, and in the inspector next to the model name. The mark is a note, not a fault: the model is the vendor's own file, and it differs from <i>the same vendor's</i> datasheet for that part (a Diotec model is only ever compared with Diotec's sheet; another maker's sheet for the same part number can say something else). Pointing at the mark, or opening the model in the dialog or the inspector's Model section, gives the sentence: which figure, the model's value at the sheet's own test condition, the sheet's limit or typical, and the sheet's name and revision.</p>
 <p>A figure is listed when the model is outside the sheet's minimum or maximum by more than 10 % of the limit, or, where the sheet gives only a typical value, when the model is at least twice or at most half of it. The note never changes a run, adds no diagnostic and stops nothing. A part without a record looks as before.</p>
@@ -86,17 +107,17 @@ ${tbl(['Model type', 'Live simulation', 'Simulate'], [
 
 // ------------------------------------------------------------------ the Part Wizard
 export const wizard = () => `
-<p>${m('Tools', 'Part Wizard…')} (${k('Ctrl+Shift+N')}), or <b>New part…</b> in My parts, turns a datasheet into a BetterSPICE part file (<code>.bspart</code>) in seven steps. Every value takes a minimum, typical and maximum, its test conditions and the datasheet page it came from. The file holds the part number, the values, the pins and package, an optional custom symbol, model parameters you tuned and an optional vendor SPICE model. ${ref('files#Part files (.bspart)')} describes the file.</p>
+<p>${m('Tools', 'Part Wizard…')} (${k('Ctrl+Shift+N')}), or <b>New part…</b> in My parts, turns a datasheet into a BetterSPICE part file (<code>.bspart</code>) in eight steps. Every value takes a minimum, typical and maximum, its test conditions and the datasheet page it came from. The file holds the part number, the values, the pins and package, an optional custom symbol, model parameters you tuned and an optional vendor SPICE model. ${ref('files#Part files (.bspart)')} describes the file.</p>
 <p>Progress is saved as you type. Close the wizard, go back and forth between steps or reload the app, and every field is still there. The right side always shows the file as it’s being written and a <b>Checks</b> card. Fields marked * are required for simulation. Everything else improves accuracy.</p>
 ${tbl(['Button', 'What it does'], [
   ['The step bar', 'Click any step once a part type is chosen. Finished steps show a tick; a step you left with a problem shows a red mark.'],
   ['Back / Next', 'Moves one step. Next waits for a part type (and, for Any device, the device type). Problems never block Next: the footer says how many are on this step, and nothing is lost.'],
-  ['Skip optional', 'On steps 3 to 6, jumps one step ahead.'],
+  ['Skip optional', 'On steps 3 to 7, jumps one step ahead.'],
   ['Save to My parts', 'On the last step. Waits until every check passes.'],
 ])}
 <h3>Step 1: Part type</h3>
 ${fig('wizard-0', 'Step 1, Part type.')}
-<p>Choose a part type. Search by name, kind or device, or browse the types grouped by library family. Each tile shows the symbol, the name, the number of fields, how many are required and how many variants the type has. Choosing one fills the pin table with the pins the simulation needs. There are ${TEMPLATES.length} part types. ${ref('templates')} lists every one with its fields.</p>
+<p>Choose a part type. Search by name, kind or device, or browse the types grouped by library family. Each tile shows the symbol, the name, the number of fields, how many are required and how many variants the type has. Choosing one fills the pin table with the pins the simulation needs. There are ${TEMPLATES.length} part types with 1,310 fields in all. ${ref('templates')} lists every one with its fields.</p>
 <p>You can also type a part number in the search box, for example <code>TL431</code>. When the library knows it, a line reads <i>TL431 is a Voltage reference in the library</i> with a <b>Start from it</b> button, which fills in the type, the part number, the maker and the description for you.</p>
 ${tbl(['Control', 'What it does'], [
   ['Open .bspart…', 'Opens a part file to edit it (or to start from it). A file that doesn’t read is refused with the reason and your draft stays. Saving puts the part in My parts.'],
@@ -157,17 +178,29 @@ ${tbl(['Button', 'What it does'], [
 <h3>Step 5: Thermal</h3>
 ${fig('wizard-4', 'Step 5, Thermal.')}
 <p>The type's thermal fields, such as θJA, θJC and the maximum junction temperature, in the same table layout as step 3.</p>
-<h3>Step 6: Model and verify</h3>
-${fig('wizard-5', 'Step 6, Model and verify.')}
+<h3>Step 6: Curves</h3>
+${fig('wizard-5', 'Step 6, Curves.')}
+<p>One editor for each graph the part type has: V<sub>F</sub> against I<sub>F</sub>, R<sub>DS(on)</sub> against gate voltage and against temperature, C<sub>iss</sub>, C<sub>oss</sub> and C<sub>rss</sub> against V<sub>DS</sub>, gate charge, open-loop gain and phase against frequency, dropout against load, PSRR, inductance against current and more. Curves are optional and are saved with the part. An editor has four ways in.</p>
+${tbl(['Way in', 'How'], [
+  ['Type rows', 'In the x and y grid. The unit of each axis is next to the cell. SI prefixes (<code>250m</code>, <code>4.7k</code>, <code>10u</code>) and units (<code>45 mΩ</code>, <code>10 kHz</code>) work. A unit that does not fit the axis is an error, not a silent change.'],
+  ['Paste a table', 'Copy two columns from the PDF, a web page or a spreadsheet and press ' + k('Ctrl+V') + ' on the grid, or press <b>Paste table from clipboard</b>. <b>Paste table…</b> shows how the text was read before you use it. Tabs, several spaces, semicolons and commas are understood, as are decimal commas, a header with units (<code>Vgs (V)  Rds(on) (mΩ)</code> converts mΩ to Ω), units inside the cells and a table turned on its side. With more than two number columns you choose which two to use. Lines it could not read are listed.'],
+  ['Digitize an image', 'Paste a screenshot of the datasheet graph (' + k('Win+Shift+S') + ', then ' + k('Ctrl+V') + '), drop an image file on the area, or open one. Click two known ticks on the x axis and type their values, then the same for y, saying whether each axis is linear or logarithmic. Click along the curve, or pick the curve\'s colour on the line and press <b>Trace the colour</b> to follow it. Remove strays with <b>Undo last</b>. <b>Use N points</b> fills the grid.'],
+  ['Edit the grid', 'Rows may be in any order. The file stores them sorted by x, and each x needs one y.'],
+])}
+${fig('wizard-curves-paste', 'A pasted R_DS(on) against temperature table: the header\'s mΩ were converted to Ω and the rows sit in the grid.', '', { crop: false, width: 160 })}
+${fig('wizard-curves-digitize', 'Digitizing an image of a capacitance graph. The graph here is drawn by the capture script to a known curve, so the result can be checked.', '', { crop: false, width: 160 })}
+<p>Digitized points are marked <i>read by eye</i> because a click is good to about a pixel. On a linear axis 400 pixels high that is 0.25 % of the span. On a logarithmic axis of three decades over 340 pixels it is about 2 % of the value. Each curve has a live plot with linear or logarithmic axes, the datasheet page, a note and the test conditions under the graph. <b>Undo</b> and <b>Redo</b> in the wizard header take back and redo a pasted table or a digitized curve.</p>
+<p><b>Fit to the model.</b> For the curves the model can use, <b>Fit to the model</b> fits the model\'s equation to your points, shows the fitted parameters, draws the fitted curve dashed over the points and gives the error. <b>Apply to the model</b> writes the parameters into the part\'s model parameters, which step 7 shows. The fits are diode, LED and Schottky V<sub>F</sub> against I<sub>F</sub>, BJT V<sub>BE</sub> against I<sub>C</sub>, MOSFET transfer curve and R<sub>DS(on)</sub> against V<sub>GS</sub>, MOSFET C<sub>oss</sub> against V<sub>DS</sub>, IGBT and JFET transfer curves, diode capacitance against reverse voltage, op-amp open-loop gain against frequency, LDO dropout against load and the Zener knee. A warning appears when the model is far from the points. The other curves are saved with the part and the live model does not read them yet, and the step says so.</p>
+<h3>Step 7: Model and verify</h3>
+${fig('wizard-6', 'Step 7, Model and verify.')}
 ${bullets([
   '<b>Live model</b>: names the device type and variant the part simulates as.',
   '<b>Model parameters</b>: the parameters of that device, the same as in the inspector. <b>Used now</b> is what the simulation uses, marked <i>from the datasheet fields</i> (fitted from your values: V<sub>F</sub> at I<sub>F</sub> gives the diode\'s saturation current, R<sub>DS(on)</sub> at V<sub>GS</sub> and V<sub>GS(th)</sub> the MOSFET\'s transconductance, h<sub>FE</sub> the transistor\'s gain) or <i>model default</i>. Type a value in <b>Your value</b> to override one, for example to match a curve; it’s saved in the file\'s <code>model.live.p</code>. <b>Show all N parameters</b> lists every one.',
   '<b>Verify</b>: <b>Run the test circuit</b> places the part, exactly as it will be placed from My parts, in a small test circuit for its type and compares the result with your values: forward current into a diode (V<sub>F</sub>, and V<sub>Z</sub> or V<sub>BR</sub> in reverse), h<sub>FE</sub> and V<sub>BE</sub> of a transistor, R<sub>DS(on)</sub> and the off state of a MOSFET, I<sub>DSS</sub> of a JFET, an op-amp follower, a comparator both ways, a loaded regulator, a reference. Other types are checked to load and solve with every pin tied to ground through 1 MΩ. A green line matches within the tolerance; an amber one tells you to check the field and its test condition.',
   '<b>Vendor SPICE model</b> (optional, used by Simulate): <b>Attach…</b> picks the model file and reads its <code>.SUBCKT</code> lines: the subcircuit (the one named like the part, else the first; a list when there are several) and its nodes. A table maps each node to a package pin, filled in by name, number or order. Also the dialect (spice3, pspice, ltspice, hspice) and whether it’s encrypted (detected from the file). The path is relative to the part file.',
-  '<b>Curves</b> (optional): points read from the datasheet graphs, written <code>x y; x y</code>, for example <code>100 68; 1k 65; 10k 52</code> for PSRR against frequency.',
 ])}
-<h3>Step 7: Save</h3>
-${fig('wizard-6', 'Step 7, Save.')}
+<h3>Step 8: Save</h3>
+${fig('wizard-7', 'Step 8, Save.')}
 ${tbl(['Button', 'What it does'], [
   ['Save to My parts', 'Stores the part in My parts: it’s in the library at once, the library search finds it, with its symbol. The message has <b>Place now</b>. When My parts already has another part with this number, a line asks <b>Replace</b> or <b>Cancel</b> first. Editing a saved part, the button reads <b>Save changes to My parts</b>; a new part number renames the part (the old file goes).'],
   ['Save file / Download', 'Desktop: a Save dialog. Browser: a download. With failing checks it reads <b>Download draft</b>.'],

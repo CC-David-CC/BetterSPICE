@@ -267,6 +267,38 @@ ${tbl(['Code and message', 'Cause', 'Fix'], [
   ['<code>W_MCU_BUS</code> <i>"nobody acknowledged the CAN frame"</i>', 'No other node, or a different bit rate.', 'Add a second node with <code>when CAN gets</code> and 120 Ω terminations.'],
   ['<code>E_SCRIPT</code> <i>U1 line 3 col 3: …</i>', 'A mistake in the program.', 'Fix the line the message names.'],
 ])}
+<h3>Arduino style, pin names and board names</h3>
+<p>The code can look like Arduino code. Braces, <code>setup</code> and <code>loop</code>, <code>pinMode</code>, <code>digitalWrite(PIN, HIGH)</code>, <code>digitalRead</code>, <code>analogRead</code>, <code>analogWrite</code>, <code>delay</code>, <code>millis</code>, <code>Serial.println</code>, <code>fn</code> with <code>return</code>, <code>every(50us) { }</code> and <code>on(BTN, FALLING, debounce: 20ms) { }</code> all work. The older line statements (<code>LED on</code>, <code>wait 10ms</code>, <code>loop</code> ... <code>end</code>) still work in the same program, and old programs run exactly as before. The Arduino style is translated onto the same runtime, so a program in either style gives the same waveforms, and an error still names the line and column you wrote.</p>
+${code(`pin BTN in pullup
+pin FAN pwm 25kHz
+let level = 0
+
+on(BTN, FALLING, debounce: 20ms) {
+  level = (level + 1) % 4
+  duty(FAN, level / 3)
+}`)}
+<p>A name becomes a pin of the chip as soon as the code uses it, and its role is taken from its use or from <code>pinMode</code>. Two uses that disagree are an error that names both lines. You can also name a chip pin yourself: <code>pin VOUT = PA0 analog 12bit</code> makes the chip pin PA0 the pin VOUT in the code. The symbol keeps the chip\'s pin name and draws your name in small type beside the lead. On the ATmega328P, ATtiny85 and STM32F103 variants the board names also work, such as <code>D13</code>, <code>A0</code> and <code>LED_BUILTIN</code>. A name that is not a pin of the chip is an error with a <i>Did you mean</i>. The <b>Language</b> box on the Code tab (Auto, MCU language, Rhai) fixes the language when Auto guesses wrong. The MCU language needs the WASM engine, which is the default.</p>
+<h3>Editor help</h3>
+${bullets([
+  '<b>Completion</b>: typing offers the pins of the part, the keywords and the Arduino names. It knows the context: <code>analogRead(</code> offers analog pins, <code>pinMode(P, </code> offers the modes, <code>on(P, </code> the edges. ' + k('Tab') + ' or ' + k('Enter') + ' takes one, ' + k('Esc') + ' closes the list and ' + k('Ctrl+Space') + ' opens it.',
+  '<b>Hover</b>: pointing at a pin name shows its value now, for example <code>VOUT (PA0): analog input, 12bit. 1.20 V, 1495 counts</code>. Pointing at a word of the language shows its form. Pointing at an error shows its sentence.',
+  '<b>Errors</b>: a wavy underline from the error column over the token, the plain sentence below it with a click to jump to the line, and <i>Did you mean</i> from a distance check over pins, variables, keywords and functions.',
+  '<b>Reference card</b>: below the editor, a three-column cheat sheet (Arduino, MicroPython, BetterSPICE). The line style is folded below it.',
+  ' ' + k('Enter') + ' keeps the indent and adds one after an opening brace.',
+])}
+<h3>Pin colours and the pin map</h3>
+<p>While the simulation runs, a dot where each lead meets the symbol shows what the pin is doing.</p>
+${tbl(['Colour', 'Meaning'], [
+  ['Red', 'High.'],
+  ['Blue', 'Low.'],
+  ['Grey', 'Floating.'],
+  ['Orange', 'PWM, with its duty in percent.'],
+  ['Green', 'Analog, with its volts.'],
+], 'fields')}
+${fig('mcu-live', 'A running MCU: the pin dots on the symbol and the Pin map under the code.', '', { crop: false, width: 160 })}
+<p>The <b>Pin map</b> under the editor lists each pin with its chip pin, its role and its value now. Its <b>Scope</b> button adds a probe on the pin and its <b>Logic</b> button adds a logic analyzer channel at half the supply. Clicking a pin name jumps to its line in the code.</p>
+<h3>Export to Arduino or STM32</h3>
+<p>The <b>Export</b> box in the Code tab saves a program in the Arduino style as an Arduino sketch (<code>.ino</code>) or an STM32 HAL file (<code>main_app.c</code>) with the same pin names. It is a starting point, not a finished firmware. Board pin numbers the chip does not give, the PWM frequency, the ADC and the timers are marked <code>TODO</code> where the chip needs a choice. A program in the line style is refused with a sentence that says so. The output has been read by eye and has not been compiled.</p>
 <h3>Templates and examples</h3>
 <p>The <b>Template…</b> list on the Code tab fills the code box with a ready program. Wire the pins as the first comment line says.</p>
 ${tbl(['Template', 'What it does'], [

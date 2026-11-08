@@ -66,17 +66,31 @@ R1 IN C1 1e3
 C1 C1 0 1e-6`)}
 <p>Every model parameter is written out, so ngspice's own defaults never change the result. Transmission lines export as T or LTRA elements. Behavioural parts (power blocks, controllers, most of the extended library) are written as comments, because ngspice has no equivalent.</p>
 <h3>Generate report</h3>
-<p>${m('File', 'Generate report…')} (${k('Ctrl+Shift+G')}) builds one self-contained HTML file. Open it in a browser and print it to PDF.</p>
-${tbl(['Section', 'Desktop', 'Browser'], [
-  ['Header: name, description, file, date, engine, transient settings', 'Yes', 'Yes'],
-  ['Schematic (light theme)', 'Yes', 'Yes'],
-  ['Parts with type, model and source, and parameters', 'Yes', 'Yes'],
-  ['Operating point table', 'Yes', 'Yes'],
-  ['A plot per probe with min, max, mean, RMS, peak to peak, ripple over the last 20 %, frequency and 10-90 % rise time', 'Yes', 'Yes'],
-  ['Analysis results, verification class of each device', 'Yes', 'No'],
-  ['Diagnostics with fixes', 'Yes', 'Yes'],
+<p>${m('File', 'Generate report…')} (${k('Ctrl+Shift+G')}) opens a short dialog. Tick the sections you want and press <b>Generate</b>. The file is one HTML page with the fonts inside it, so it opens the same offline. On screen it follows the app\'s theme. Printed to PDF it is always on white paper, with a page break before each section and no plot cut by a page edge. The plots are vector graphics, so they stay sharp at any zoom and in print.</p>
+<p>The report covers every analysis that has been run for the circuit in this session. Each one gets its own section.</p>
+${tbl(['Section', 'What it holds'], [
+  ['Summary', 'The circuit name, the date, the BetterSPICE version and the engine. A table of every named measurement with its value, its limits and PASS or FAIL. Four verdicts in plain words with their numbers: all measurements pass, the tolerance yield, no overstress, and no convergence aids needed.'],
+  ['Schematic and parts', 'The schematic picture. The part list with values, tolerances, the model (vendor or generic, with its source) and the ratings that are set. The operating point of each part against its ratings, with the margin in percent. A margin under 20 percent reads LOW MARGIN, below zero reads OVER.'],
+  ['Transient', 'One plot per probe, the statistics of each signal, the named measurements, and the kept reference run drawn dashed behind the plot of the same signal.'],
+  ['AC', 'The Bode plots with the -3 dB points marked. For a loop gain, the 0 dB crossing, the phase margin and the gain margin. Gain and phase at each decade and at the frequencies your measurements name.'],
+  ['DC sweep and operating point', 'The operating point tables, and the DC sweep as a plot and a table.'],
+  ['Parameter step', 'The curves of every step overlaid on one plot per signal, and the measurements of each step in a table.'],
+  ['Tolerance', 'The cloud of runs behind the nominal curve, a histogram of each measurement with its limits, the yield, the sensitivity bars, the statistics table, the toleranced parts, the seed and the number of runs. The same seed gives the same runs as in the app and in the command line.'],
+  ['Spectrum', 'The FFT of a probe with the window used, the harmonics table, and THD, THD+N, SNR, SINAD, SFDR and ENOB. The numbers come from the same code as the live FFT tab.'],
+  ['Diagnostics and run notes', 'Every warning and error with its fix, the notes of the convergence doctor, and the settings used (integration method, tolerances, step sizes, seed) so the result can be reproduced.'],
+  ['Appendix', 'The SPICE netlist, the simulation settings saved in the file, and the verification status of the device models used.'],
 ])}
-<p>The desktop asks where to save <code>name-report.html</code>. The browser runs an operating point and a transient with the present setup first, then downloads the file. Command line: <code>bspice report circuit.bsc --html out.html</code>.</p>
+<p>In the app, a section is made from the analyses you have run in the session. A selected section with no result says so in a short note. Tick <b>Run what is missing</b> to run those analyses for the report, with the setup saved in the circuit or with defaults when it has none. The desktop asks where to save <code>name-report.html</code>, and the browser downloads it. The tolerance section needs parts with a tolerance. Measurements without limits cannot fail, so a circuit with none gets no yield. The overstress verdict can only warn about parts that have a rating.</p>
+${fig('report-summary', 'The top of a report: the verdicts and the named measurements with PASS or FAIL.', '', { crop: false, width: 150 })}
+${fig('report-tol', 'The tolerance section of the same report: the cloud of runs, the histogram with its limits, the statistics and the sensitivity bars.', '', { crop: false, width: 150 })}
+${code(`bspice report circuit.bsc --html out.html
+bspice report circuit.bsc --sections summary,tol,spectrum --window blackmanharris --run-missing --theme light
+bspice app get-report --sections tol --sections spectrum --out out.html`)}
+<p>On the command line and in the agent tool there is no session, so the report includes the analyses the circuit file has a setup for and runs the others only with <code>--run-missing</code>. <code>--sections</code> takes any of <code>summary, parts, tran, ac, dc, step, tol, spectrum, diagnostics, appendix</code>. <code>--theme</code> is <code>auto</code>, <code>dark</code> or <code>light</code>. <code>--fft</code> names the probe for the spectrum and <code>--window</code> is <code>hann</code>, <code>hamming</code>, <code>blackman</code>, <code>blackmanharris</code>, <code>flattop</code> or <code>rect</code>.</p>
+<h3>Share link and interactive HTML</h3>
+<p>${m('File', 'Share link…')} puts the open circuit into a web address and copies it. The circuit travels inside the address, after the <code>#</code>, compressed. Nothing is uploaded and no server is involved. Whoever opens the link in a browser sees the circuit running in the ${ref('viewer')}. The dialog shows the link, its length and the viewer address it starts with. A link over 2000 characters is marked <i>long</i>, because some chat apps and forums cut those. A circuit that needs more than 60000 characters is <i>too big for a link</i>, and the dialog offers the two other ways. While the viewer address is the placeholder, the dialog makes no link and offers Export interactive HTML instead.</p>
+${fig('share-dialog', 'The Share link dialog: the link, its length and the viewer address.', '', {})}
+<p>${m('File', 'Export interactive HTML…')} saves one <code>.html</code> file with the viewer, the engine and the circuit inside. It is about 3.7 MB, opens by double-click from disk and needs no network, so it works as an email attachment or on a forum that allows file attachments.</p>
 <h3>Export data</h3>
 ${tbl(['From', 'How', 'File'], [
   ['A scope', 'Right-click, <b>Export CSV</b>', '<code>scopeN.csv</code>: time and one column per trace'],
@@ -168,6 +182,25 @@ ${CURATED.map(([group, list]) => `<h3>${group}</h3>${tbl(['Example', 'What it te
 };
 
 // ------------------------------------------------------------------ verification (the data behind the class labels)
+export const viewerCh = () => `
+<p class="lead">The viewer is a second build of the same interface for people who only need to look at a circuit and play with it. It runs in any current browser as plain static files and installs nothing.</p>
+<h3>What a viewer user can do</h3>
+${bullets([
+  'Open a share link (<code>…#c=&lt;circuit&gt;</code>), or an <code>.bsc</code> file with <b>Open file</b>, or drop a file on the page. A file on another site opens with <code>…#u=&lt;address of the .bsc file&gt;</code> when that site allows it (it must send <code>Access-Control-Allow-Origin</code>, or sit on the same host as the viewer).',
+  'See the schematic, the live scope (the Scope, FFT, Logic, Console, Diagnostics and Modules tabs), <b>Run / Pause</b>, step, restart, the <b>Timebase</b> and the inspector.',
+  'Change values with the inspector fields and their sliders, move parts and change the timebase. All of it stays in the window. <b>Revert edits</b> opens the circuit again as it arrived, and reloading the page does the same. Nothing is saved or sent anywhere.',
+  'Press ' + k('Space') + ' to run or pause.',
+])}
+<p>The viewer leaves out what needs the desktop app: the file system, the part library, the AI agent connection, updates, the accurate (ngspice) Simulate and the AC sweep.</p>
+<h3>Vendor models</h3>
+<p>The viewer does not carry the vendor model library. A part with a vendor model runs in the viewer only when its live-view equivalent is stored in the circuit. BetterSPICE adds it when it opens a circuit that uses the model, and it goes into the saved file and into share links. Other vendor parts run as generic devices or not at all, and the viewer says which parts at the top of the canvas. Share does the same check and warns the sender.</p>
+<h3>Where the viewer lives</h3>
+<p>Links start with the viewer address, which is one setting. The default is a placeholder until a host is chosen. To use another address, type it in the Share dialog (it is kept in the browser as <code>bs.viewerUrl</code>), or build the app with <code>VITE_VIEWER_URL=https://example.org/view</code>.</p>
+<p>To build it, run <code>npm run build:viewer</code> in <code>ui/</code>. That writes <code>ui/dist-viewer/</code>, which is the whole viewer: <code>index.html</code>, an <code>assets</code> folder and <code>viewer-single.html</code>, the template Export interactive HTML fills. It uses relative paths, so it works from any folder of any static host, such as GitHub Pages, Netlify, Cloudflare Pages, an S3 bucket or an ordinary web server. No server code runs. Serve <code>.wasm</code> files as <code>application/wasm</code>.</p>
+<h3>Privacy</h3>
+<p>The link holds the circuit after the <code>#</code>. Browsers do not send that part to the host. The viewer loads no outside fonts, scripts or analytics.</p>
+`;
+
 export const verify = () => `
 <p>BetterSPICE sorts its devices into two classes, exact and approximate, and says which class every part is in, in reports and in the library's level badges (a group shows a badge only when it's not exact). ${ref('concepts#Exact and approximate')} explains what the classes mean. This chapter is how they are checked.</p>
 <h3>The verification set</h3>
@@ -176,6 +209,15 @@ ${code('bspice verify verification/circuits --html verification/report.html')}
 <p>It runs every circuit in both engines, compares every signal and writes an HTML report with overlay plots: BetterSPICE solid, ngspice dashed. It exits with 1 if any circuit fails. <code>--failures</code> lists only failures, <code>--json</code> writes machine-readable results.</p>
 <h3>The model catalogue</h3>
 <p>Every model in the library was run before it was listed. ${ref('catalogue')} explains how: each model is placed in a test circuit for its kind, run in ngspice (or PSpice for encrypted models), and checked for sensible behaviour. Models that can't run in any engine aren't in the app.</p>
+<h3>Robustness against ngspice and LTspice</h3>
+<p><code>docs/ROBUSTNESS.md</code> counts how often each simulator reads a netlist and runs it to the end. The same 722 analyses, from 153 verification circuits and 160 example circuits, went through BetterSPICE, ngspice 47 and LTspice 26.1.1. BetterSPICE ran all 722 to the end with its convergence rescue switched off (<code>bspice --rescue off</code>), which is the same footing as the other two, and also with it on. ngspice stopped early in 5 and LTspice could not read 3, because they use ngspice-only parameters.</p>
+${tbl(['', 'BetterSPICE (rescue off)', 'BetterSPICE (default)', 'ngspice', 'LTspice'], [
+  ['Netlist read (722 analyses)', '722', '722', '722', '719'],
+  ['Ran to the end', '722', '722', '717', '719'],
+  ['Within the strict verify tolerances of ngspice', '638 of 717', '638 of 717', 'reference', '450 of 714'],
+  ['Median time per run', '0.04 s', '0.04 s', '0.05 s', '0.53 s'],
+])}
+<p>The agreement row uses a strict point-by-point rule, stricter than <code>bspice verify</code>, which passes 1850 of 1850 signals, so 638 of 717 is not a contradiction. LTspice differs more because its device models differ from ngspice\'s. Method, failure messages and limits are in the page.</p>
 <h3>The numbers</h3>
 ${tbl(['What', 'Number'], [
   ['Models in the library search', `<span class="n">${Number(N.catalog).toLocaleString('en-US').replace(/,/g, ' ')}</span>`],

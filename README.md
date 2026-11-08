@@ -80,6 +80,27 @@ The live engine is written in Rust and compiled to WebAssembly. It solves the ci
 </tr>
 </table>
 
+## Tolerance, measurements and probes
+
+<img src="docs/readme/tolerance.jpg" width="100%" alt="A tolerance analysis of an RC filter: 200 runs drawn over the nominal curve, a histogram of the minus 3 dB frequency, the yield and the parts that matter">
+
+**Tolerance analysis** (Shift+F9) repeats a transient, AC sweep, DC sweep or operating point with the part values drawn inside their tolerances. Above, 200 Monte Carlo runs of an RC low-pass: the cloud of curves behind the nominal one, the spread of the -3 dB frequency as a histogram, the share of builds inside the limits you type, and a bar for each part's share of the spread. Worst case sets every part to an end of its range instead. The same seed gives the same runs in the app and in `bspice`.
+
+Named measurements (rise time, overshoot, settling, ripple, -3 dB frequency, phase margin, efficiency and more) take limits and say PASS or FAIL after every run. **Keep as reference** draws an earlier run dashed behind the next one.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/readme/probe-vi.jpg" alt="One probe set to voltage and current: volts on the left axis, amps on the right"><br><sub>A probe can measure voltage, current or both. Both puts one trace of each on the scope, and the tag on the canvas reads <code>OUT 4.98 V 1.21 A</code>.</sub></td>
+<td width="50%"><img src="docs/readme/fft.jpg" alt="The FFT tab with peaks, harmonics and distortion readouts"><br><sub>The FFT tab on the scope: window, averaging and units, with peaks, harmonics, THD, SNR, SINAD, SFDR and ENOB of the strongest tone.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/readme/energy.jpg" alt="The energy view on a buck converter: bands of power on the wires and a loss ledger"><br><sub>The energy view (Alt+E): bands of power on the wires, parts that give and take power, and a ledger of input, output, losses and efficiency that must balance.</sub></td>
+<td width="50%"><img src="docs/readme/report.jpg" alt="The summary page of a generated report with measurements, limits and verdicts"><br><sub>The report covers every analysis you ran: measurements against limits, the tolerance yield, ratings and the convergence notes, in one HTML file.</sub></td>
+</tr>
+</table>
+
+When a run does not converge, the engine retries with other settings (a patient DC solve, a larger gmin, Gear-2, a smaller step) and a warning says which one worked. Parts that run over their power, voltage or current rating are marked while the circuit runs. A long Simulate shows its estimated time first and offers a faster setting.
+
 ## Checked against ngspice, signal by signal
 
 `bspice verify` runs the same circuits through the BetterSPICE engine and ngspice and compares them point by point.
@@ -104,6 +125,15 @@ bspice verify verification/circuits
 
 Vendor models get the same treatment across systems. A TI TLV9062 follower, with 1 V in and a 5 V supply, reads 1.00011272134857 V on Windows, Ubuntu and Arch, and 1.00011272134821 V on NixOS with its older ngspice. That is a difference of about 0.36 picovolts.
 
+**Checked against two other simulators.** The same netlists went through BetterSPICE, ngspice 47 and LTspice 26.1.1 (batch mode): 153 verification circuits and 160 example circuits, 722 analyses in all. BetterSPICE ran all 722 to the end with its convergence rescue switched off, the same footing as the other two, and also with it on (the rescue retries a run that failed to converge with other settings, such as a patient DC solve, a larger gmin or a smaller step, and it never fired in this test). ngspice stopped with "Timestep too small" or an early stop in 5, and LTspice could not read 3 because they use ngspice-only parameters. The agreement row uses a strict point-by-point rule that is stricter than `bspice verify`, which passes 1,850 of 1,850 signals, so 638 of 717 is not a contradiction. Within that strict rule BetterSPICE matches ngspice in 638 of 717 analyses and LTspice in 450 of 714 (ten times looser: 679 and 564), because LTspice's device models differ from ngspice's. Method, failure messages, versions and limits are in [docs/ROBUSTNESS.md](docs/ROBUSTNESS.md).
+
+| | BetterSPICE (rescue off, like ngspice and LTspice) | BetterSPICE (default, with rescue) | ngspice | LTspice |
+|---|---:|---:|---:|---:|
+| Netlist read (722 analyses) | 722 | 722 | 722 | 719 |
+| Ran to the end | 722 | 722 | 717 | 719 |
+| Within the strict verify tolerances of ngspice | 638 of 717 | 638 of 717 | reference | 450 of 714 |
+| Median time per run, process start to exit | 0.04 s | 0.04 s | 0.05 s | 0.53 s |
+
 ## 169,551 vendor models, ready to assign
 
 <img src="docs/manual/img/model-library.jpg" width="100%" alt="The Assign model dialog listing MOSFET models from the library">
@@ -119,7 +149,11 @@ The **Full** package carries the library itself: 207,849 files, about 3 GB. Bett
 </tr>
 </table>
 
-The Part Wizard covers 132 part types. Each one offers only the packages it really comes in: an LDO gets TO-220, SOT-223, SOT-89 and DFN, and a resistor gets 0402 to 2512. It checks your values as you type, draws or imports a KiCad symbol, and saves a `.bspart` file you can share.
+Vendor models show their key figures in the inspector and the model dialog (gain-bandwidth, slew rate, dropout, Rds(on) and so on), each marked as measured on the model, fitted, read from the model card or taken from the datasheet.
+
+The Part Wizard covers 132 part types with 1,310 fields. Each one offers only the packages it really comes in: an LDO gets TO-220, SOT-223, SOT-89 and DFN, and a resistor gets 0402 to 2512. It checks your values as you type, draws or imports a KiCad symbol, and saves a `.bspart` file you can share. Its **Curves** step takes a datasheet graph as typed rows, a pasted table, or a digitized image, and fits the model to the points where the model can use them.
+
+<img src="docs/readme/wizard-digitizer.jpg" width="100%" alt="The Part Wizard digitizing an image of a capacitance graph: two ticks per axis are calibrated and the curve is traced">
 
 Parts can also carry a package and a rating. A 1/4 W resistor running at 1.2 W says so on the canvas while the circuit runs.
 
@@ -134,6 +168,10 @@ A flyback with one 24-turn primary and three secondaries of 12, 12 and 5 turns o
 <img src="docs/manual/img/mcu-uart-run.jpg" width="100%" alt="Two microcontrollers over UART: a byte from one sets the LED brightness on the other">
 
 Two MCUs talking over UART: the byte from U1 shows in the Console and sets the LED brightness on U2. The `mcu` part runs a program in BetterSPICE's own small language against real pin voltages, with GPIO, edge interrupts, ADC, DAC, PWM, timers, UART, I2C and SPI masters and CAN. An ADC reads the actual voltage on its pin against the actual supply, so a sagging rail shows up in your readings.
+
+The code can be written in the style of Arduino code, with `pinMode`, `digitalWrite`, `analogRead`, `every` and `on(BTN, FALLING, debounce: 20ms)`, and pins can carry names of your own (`pin VOUT = PA0 analog 12bit`). The editor completes pin names and says what a pin reads now. While the circuit runs the pins on the symbol show their state: red high, blue low, grey floating, orange PWM, green analog. The Code tab exports an Arduino sketch or an STM32 HAL file as a starting point.
+
+<img src="docs/readme/mcu-pins.jpg" width="100%" alt="An MCU running: named pins on the symbol coloured by state, and its code with the pin map">
 
 It does not run compiled firmware. [docs/MCU_PERIPHERALS.md](docs/MCU_PERIPHERALS.md) lists what is emulated and what is not.
 
@@ -157,7 +195,9 @@ It does not run compiled firmware. [docs/MCU_PERIPHERALS.md](docs/MCU_PERIPHERAL
 </tr>
 </table>
 
-Most imported boards draw straight away. Fewer solve a DC operating point on the first try, and the Diagnostics tab names the part and the fix. **File > Generate report** writes one self-contained HTML page with the schematic, parts, operating point, waveforms and measurements.
+Most imported boards draw straight away. Fewer solve a DC operating point on the first try, and the Diagnostics tab names the part and the fix. **File > Generate report** writes one self-contained HTML page with the schematic, the parts against their ratings, every analysis you ran, the tolerance results, the spectrum and the diagnostics.
+
+**File > Share link** puts the circuit into a web address. Whoever opens it sees the circuit running in a browser viewer with the scope, sliders and inspector, and nothing is uploaded. **Export interactive HTML** saves the viewer, the engine and the circuit in one file of about 3.7 MB that opens by double-click.
 
 ## An AI agent on the same schematic
 
@@ -171,7 +211,7 @@ From 0.2.4 (Windows now, the other systems with their next build), scripts and a
 
 <img src="docs/manual/img/examples.jpg" width="100%" alt="The example browser">
 
-Press **E**. The examples run from a voltage divider to switching converters, PLLs, motor drives, transmission lines, data converters and gate-level logic, in 40 categories. Each one comes with a description of what it shows. **F1** opens the user manual, and the guided tours walk you through the app.
+Press **E**. The examples run from a voltage divider to switching converters, PLLs, motor drives, transmission lines, data converters and gate-level logic, in 40 categories. Among them are 8 regulators built on real vendor chips and 50 circuits that are usually built wrong, each with the right way and the common mistake side by side. Each one comes with a description of what it shows. **F1** opens the user manual, and the guided tours walk you through the app.
 
 ## Get BetterSPICE
 
@@ -190,7 +230,7 @@ BetterSPICE is in beta and this repository is private until the beta ends. Every
 
 **Patches for a copy that is already installed**, the same files the app downloads itself: [Windows 0.2.4](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.4/BetterSPICE-0.2.4-Windows-Patch.exe) (54 MB), [Debian 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-deb-Patch) (58 MB) and [Arch 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Arch-Patch) (55 MB). Checksums of the installers are in [SHA256SUMS-installers.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/SHA256SUMS-installers.txt).
 
-**0.2.3 and 0.2.4 are out for Windows only so far.** Their changes are in how AI agents and scripts drive the window, so the 0.2.2 builds for macOS and Linux have everything else.
+**0.2.3, 0.2.4 and 0.3.0 are out for Windows only so far.** The changes in 0.2.3 and 0.2.4 are in how AI agents and scripts drive the window. 0.3.0 adds the features under What's new, so the 0.2.2 builds for macOS and Linux do not have them.
 
 The setups are not code-signed yet, so Windows SmartScreen asks once, and on a Mac you allow the first start in System Settings > Privacy & Security > Open Anyway.
 
@@ -201,6 +241,8 @@ The setups are not code-signed yet, so Windows SmartScreen asks once, and on a M
 While the repository is private, a copy needs a read-only token in `update.json` to check. See the `Update Access` folder beside the installers.
 
 ## What's new
+
+**0.3.0** (Windows). Tolerance analysis, as Monte Carlo or worst case, with a histogram, the yield against limits and the parts that matter. Named measurements with limits and PASS or FAIL, and a kept run as a dashed reference. A probe measures voltage, current or both. The scope has FFT, Logic and Console tabs, and Fit Y on a paused, zoomed run. The energy view draws where the power goes and checks that it balances. When a run does not converge, the engine retries with other settings and names the one that worked. Gear-2 is now a real second order method. Parts warn when they run over a power, voltage or current rating, and a long Simulate shows its estimate first. The MCU language takes named pins, Arduino style code and board names, shows pin states while it runs and exports an Arduino sketch or an STM32 HAL file. The Part Wizard has a Curves step with pasted tables, a digitizer and model fits, and 1,310 fields. Vendor models show key figures. A circuit can be shared as a link for the browser viewer or as one interactive HTML file. The report covers every analysis in depth. Robustness against ngspice and LTspice is measured and published. 702 examples, including 8 regulators on vendor chips and 50 circuits that are usually built wrong. A new logo.
 
 **0.2.4** (Windows). `bspice app`: the BetterSPICE window driven from the command line, one command for each of the 37 agent tools, with JSON output, `--help` for every command, and `status`, `watch` and `batch`. An agent's event feed now notices when the window closes.
 
@@ -217,7 +259,6 @@ While the repository is private, a copy needs a read-only token in `update.json`
 - The Mac build is new. It is built, installed and tested on GitHub's Mac runners, where the Full installer puts all 207,849 library files in place and a TI vendor model simulates from them, but no one has used it on their own Mac yet. Its ngspice runs on one thread, and the TI follower reads 1.0001127213997085 V, 51 picovolts from the other systems.
 
 - PSpice-encrypted TI models need PSpice for TI, on Windows or under Wine on Linux. Without it they use fitted models, and BetterSPICE says so.
-- Buzzer circuits stop with `E_SINGULAR` at a maximum time step of 5e-7 s or smaller. Use 1e-6 or more.
 - Linux packages are built and tested on Ubuntu 24.04 and current Arch, on a virtual display. Other distributions, a real GPU and Wayland are not tested.
 - After a patch on Arch, installing a newer package may need `--overwrite /usr/lib/BetterSPICE/update.json`.
 

@@ -11,13 +11,13 @@ import { installDetails, windowCh, menus } from './part1.mjs';
 import { drawing, sheets, library, inspector } from './part2.mjs';
 import { live, scope, accurate, analyses, analysisView } from './part3.mjs';
 import { models, wizard, symbols, templates } from './parts-models.mjs';
-import { importCh, exportCh, examples, verify } from './part5.mjs';
+import { importCh, exportCh, examples, verify, viewerCh } from './part5.mjs';
 import { mcuCh } from './mcu.mjs';
 import * as D from './devices.mjs';
 import * as R from './reference.mjs';
 
-export const VERSION = '0.2.1 beta';
-export const DATE = '7 November 2026';
+export const VERSION = '0.3.0 beta';
+export const DATE = '8 November 2026';
 export const FRONT = FRONT_PAGES;
 
 const ref = (key, extra = {}) => ({ kind: 'reference', ...extra, key });
@@ -62,6 +62,7 @@ export const PARTS = [
     { ...ref('files'), title: 'Files and formats', body: R.files },
     { ...ref('import'), title: 'Importing KiCad and EasyEDA Pro', short: 'Import', body: importCh },
     { ...ref('export'), title: 'Export and reports', body: exportCh },
+    { ...ref('viewer'), title: 'The browser viewer', short: 'Browser viewer', body: viewerCh },
     { ...ref('agents'), title: 'Working with an AI agent', short: 'AI agents', body: R.agents },
     { ...ref('cli'), title: 'The command line (bspice)', short: 'Command line', body: R.cli, indexHeadings: 'sub' },
   ] },
