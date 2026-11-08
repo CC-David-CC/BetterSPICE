@@ -1,0 +1,262 @@
+//! Overstress warnings: a part that runs over a rating, and a diode straight across a voltage source. They are computed
+//! from a finished solution (an operating point, or a recorded transient), never during one, so no result changes.
+//!
+//! A rating is a note on the part (`prated`, `vwork`, `iwork`, `ifmax`, `vrmax`, `vmax`, `imax`, `pmax`, the same fields
+//! `ui/src/editor/rating.ts` writes). A part without a rating is never warned about, except for the one case that needs
+//! none: a diode or LED across an ideal source with a forward current no diode of any size carries.
+//!
+//! Power is compared as its average over a window of 1 % of the run (a spike shorter than that is heat the part's mass
+//! absorbs), voltage and current as their peaks.
+
+use crate::analysis::current_names;
+use crate::circuit::Circuit;
+use crate::diag::{codes, eng, Diag};
+use crate::types::{OpResult, Waves};
+use serde_json::Value;
+
+/// Forward current (A) through a diode or LED sitting straight across an ideal source that counts as the diode being
+/// destroyed or the source collapsing: far above anything a diode is rated for in steady state.
+pub const ACROSS_SOURCE_A: f64 = 5.0;
+
+/// Reverse voltage a polarised capacitor takes (V), as `rating.ts` REVERSE_MARGIN.
+const REVERSE_MARGIN: f64 = 0.5;
+const EPS: f64 = 1e-9;
+
+fn rating(c: &Circuit, i: usize, key: &str) -> Option<f64> {
+    let fp = c.file.parts.get(i).filter(|fp| fp.id == c.parts[i].id)?;
+    let v = fp.extra.get(key).or_else(|| fp.p.get(key))?;
+    let x = match v {
+        Value::Number(n) => n.as_f64()?,
+        Value::String(s) => crate::params::parse_value(s)?,
+        _ => return None,
+    };
+    (x.is_finite() && x > 0.0).then_some(x)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Sense {
+    Abs,
+    Pos,
+    Neg,
+}
+
+struct Limit {
+    key: &'static str,
+    /// 0 volts across the first and last pin, 1 current into the first pin, 2 power
+    fig: u8,
+    sense: Sense,
+}
+
+fn limits(kind: &str, variant: Option<&str>) -> Vec<Limit> {
+    let l = |key, fig, sense| Limit { key, fig, sense };
+    match kind {
+        "res" | "pot" => vec![l("prated", 2, Sense::Abs)],
+        "ind" => vec![l("iwork", 1, Sense::Abs)],
+        "diode" => match variant {
+            Some("zener") => vec![l("prated", 2, Sense::Abs), l("ifmax", 1, Sense::Pos)],
+            Some("tvs") | Some("varactor") => vec![],
+            _ => vec![l("ifmax", 1, Sense::Pos), l("vrmax", 0, Sense::Neg)],
+        },
+        "led" => vec![l("ifmax", 1, Sense::Pos)],
+        "cap" => vec![l("vwork", 0, Sense::Abs)],
+        "npn" | "pnp" | "nmos" | "pmos" | "njf" | "pjf" | "igbt" => vec![l("vmax", 0, Sense::Abs), l("imax", 1, Sense::Abs), l("pmax", 2, Sense::Abs)],
+        _ => vec![],
+    }
+}
+
+fn polarised(variant: Option<&str>) -> bool {
+    matches!(variant, Some("polarized") | Some("tantalum") | Some("polymer") | Some("supercap"))
+}
+
+struct Sampler<'a> {
+    c: &'a Circuit,
+    n: usize,
+    t: Vec<f64>,
+    volt: Box<dyn Fn(usize, usize) -> f64 + 'a>,
+    cur: Box<dyn Fn(usize, usize, usize) -> f64 + 'a>,
+}
+
+/// (V across first and last pin, I into the first pin, power taken in) of part `pi` at sample `j`.
+fn figures(s: &Sampler, pi: usize, j: usize) -> Option<(f64, f64, f64)> {
+    let p = &s.c.parts[pi];
+    let np = p.nets.len();
+    if np < 2 {
+        return None;
+    }
+    let v = (s.volt)(p.nets[0], j) - (s.volt)(p.nets[np - 1], j);
+    let i = (s.cur)(pi, 0, j);
+    let pw = if np == 2 { v * i } else { (0..np).map(|k| (s.cur)(pi, k, j) * (s.volt)(p.nets[k], j)).sum() };
+    (v.is_finite() && i.is_finite() && pw.is_finite()).then_some((v, i, pw))
+}
+
+fn run(s: &Sampler) -> Vec<Diag> {
+    let c = s.c;
+    let mut out: Vec<Diag> = Vec::new();
+    let span = if s.n > 1 { s.t[s.n - 1] - s.t[0] } else { 0.0 };
+    let win = span * 0.01;
+    for (pi, p) in c.parts.iter().enumerate() {
+        let lim = limits(&p.kind, p.variant.as_deref());
+        let across = matches!(p.kind.as_str(), "diode" | "led");
+        let rev_cap = p.kind == "cap" && polarised(p.variant.as_deref());
+        let have: Vec<(&Limit, f64)> = lim.iter().filter_map(|l| rating(c, pi, l.key).map(|r| (l, r))).collect();
+        if have.is_empty() && !across {
+            continue;
+        }
+        let mut fig: Vec<(f64, f64, f64)> = Vec::with_capacity(s.n);
+        for j in 0..s.n {
+            match figures(s, pi, j) {
+                Some(f) => fig.push(f),
+                None => break,
+            }
+        }
+        if fig.len() != s.n || s.n == 0 {
+            continue;
+        }
+        // peaks of V and I as [abs, positive, negative], and the time of each voltage peak
+        let (mut pv, mut pi_, mut tv) = ([0.0f64; 3], [0.0f64; 3], [None; 3]);
+        let mut cum = Vec::with_capacity(s.n);
+        let mut acc = 0.0;
+        for (j, &(v, i, pw)) in fig.iter().enumerate() {
+            if j > 0 {
+                acc += 0.5 * (fig[j - 1].2.abs() + pw.abs()) * (s.t[j] - s.t[j - 1]);
+            }
+            cum.push(acc);
+            for m in 0..3 {
+                let (av, ai) = ([v.abs(), v, -v][m], [i.abs(), i, -i][m]);
+                if av > pv[m] {
+                    pv[m] = av;
+                    tv[m] = Some(s.t[j]);
+                }
+                if ai > pi_[m] {
+                    pi_[m] = ai;
+                }
+            }
+        }
+        let mut pp = 0.0f64;
+        if span > 0.0 && win > 0.0 {
+            let mut j0 = 0;
+            for j in 0..s.n {
+                while s.t[j] - s.t[j0] > win {
+                    j0 += 1;
+                }
+                let dt = s.t[j] - s.t[j0];
+                if dt >= 0.5 * win {
+                    pp = pp.max((cum[j] - cum[j0]) / dt);
+                }
+            }
+        } else {
+            pp = fig.iter().fold(0.0f64, |m, f| m.max(f.2.abs()));
+        }
+        let pin_at: Vec<[i32; 2]> = p.pins.first().copied().into_iter().collect();
+        let mk = |code: &str, msg: String, fix: String| Diag::warning(code, msg, fix).with_parts([p.id.clone()]).with_at(pin_at.clone());
+        let mut done: Vec<&str> = vec![];
+        for (l, r) in &have {
+            let m = match l.sense {
+                Sense::Abs => 0,
+                Sense::Pos => 1,
+                Sense::Neg => 2,
+            };
+            let (val, code, what, fix) = match l.fig {
+                2 => (
+                    pp,
+                    codes::W_OVER_POWER,
+                    format!("{} dissipates {}, over its {} power rating", p.id, eng(pp, "W"), eng(*r, "W")),
+                    format!("Use a part rated for more than {} or lower the voltage or current of {}.", eng(pp, "W"), p.id),
+                ),
+                0 => (
+                    pv[m],
+                    codes::W_OVER_VOLTAGE,
+                    format!(
+                        "{} sees {}{}, over its {} {}",
+                        p.id,
+                        eng(pv[m], "V"),
+                        if l.sense == Sense::Neg { " in reverse" } else { "" },
+                        eng(*r, "V"),
+                        if l.key == "vrmax" { "reverse voltage rating" } else { "voltage rating" }
+                    ),
+                    format!("Use a part rated above {} or lower the voltage across {}.", eng(pv[m], "V"), p.id),
+                ),
+                _ => (
+                    pi_[m],
+                    codes::W_OVER_CURRENT,
+                    format!("{} carries {}, over its {} current rating", p.id, eng(pi_[m], "A"), eng(*r, "A")),
+                    format!("Use a part rated above {} or add a series resistance to limit the current of {}.", eng(pi_[m], "A"), p.id),
+                ),
+            };
+            if val > r * (1.0 + EPS) && !done.contains(&code) {
+                done.push(code);
+                let mut d = mk(code, format!("{what}."), fix);
+                if l.fig == 0 {
+                    d.time = tv[m];
+                }
+                out.push(d);
+            }
+        }
+        // a polarised capacitor that has a voltage rating, driven backwards
+        if rev_cap && rating(c, pi, "vwork").is_some() && pv[2] > REVERSE_MARGIN * (1.0 + EPS) && !done.contains(&codes::W_OVER_VOLTAGE) {
+            let mut d = mk(
+                codes::W_OVER_VOLTAGE,
+                format!("{} is reverse-biased by {}, over the {} a polarised part takes.", p.id, eng(pv[2], "V"), eng(REVERSE_MARGIN, "V")),
+                format!("Turn {} around or use a non-polarised capacitor.", p.id),
+            );
+            d.time = tv[2];
+            out.push(d);
+        }
+        // a diode or LED straight across an ideal source
+        if across && p.nets.len() == 2 && pi_[1] > ACROSS_SOURCE_A {
+            let (a, b) = (p.nets[0], p.nets[1]);
+            let src = c.parts.iter().find(|q| matches!(q.kind.as_str(), "vdc" | "battery") && q.nets.len() >= 2 && a != b && ((q.nets[0] == a && q.nets[1] == b) || (q.nets[0] == b && q.nets[1] == a)));
+            if let Some(q) = src {
+                out.push(
+                    mk(
+                        codes::W_DIODE_ACROSS_SOURCE,
+                        format!("{} sits straight across {}: nothing limits its forward current, which reaches {}.", p.id, q.id, eng(pi_[1], "A")),
+                        format!("Put a resistor in series with {}, or move it so it does not touch both pins of {}.", p.id, q.id),
+                    )
+                    .with_parts([q.id.clone()]),
+                );
+            }
+        }
+    }
+    out
+}
+
+/// Warnings for an operating point.
+pub fn check_op(c: &Circuit, r: &OpResult) -> Vec<Diag> {
+    let s = Sampler {
+        c,
+        n: 1,
+        t: vec![0.0],
+        volt: Box::new(|n, _| if n == 0 { 0.0 } else { r.node_v.get(n).copied().unwrap_or(f64::NAN) }),
+        cur: Box::new(|p, k, _| r.pin_i.get(p).and_then(|v| v.get(k)).copied().unwrap_or(f64::NAN)),
+    };
+    run(&s)
+}
+
+/// Warnings for a recorded transient (series a keep mask left out make the part skipped).
+pub fn check_waves(c: &Circuit, w: &Waves) -> Vec<Diag> {
+    let n = w.t.len();
+    if n == 0 {
+        return vec![];
+    }
+    let nn = c.nets.len();
+    let mut idx = std::collections::HashMap::new();
+    for (k, (pi, pin, _)) in current_names(c).iter().enumerate() {
+        idx.insert((*pi, *pin), nn - 1 + k);
+    }
+    let get = move |i: usize, j: usize| w.series.get(i).and_then(|s| s.values.get(j)).copied().unwrap_or(f64::NAN);
+    let s = Sampler {
+        c,
+        n,
+        t: w.t.clone(),
+        volt: Box::new(move |net, j| if net == 0 { 0.0 } else { get(net - 1, j) }),
+        cur: Box::new(move |p, k, j| {
+            // a two-pin part has one current series (into pin 0): the other pin takes the negative
+            if c.parts[p].pins.len() == 2 && k == 1 {
+                return idx.get(&(p, 0)).map(|&i| -get(i, j)).unwrap_or(f64::NAN);
+            }
+            idx.get(&(p, k)).map(|&i| get(i, j)).unwrap_or(f64::NAN)
+        }),
+    };
+    run(&s)
+}

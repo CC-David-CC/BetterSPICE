@@ -202,6 +202,9 @@ pub struct Opts {
     pub itl_dc: u32,
     pub itl_tran: u32,
     pub hmin: f64,
+    /// The convergence doctor's slower DC solve: smaller increments in gmin, source and pseudo-transient stepping and many
+    /// more of them. Off in every ordinary run, so those take the same steps as before.
+    pub patient: bool,
 }
 
 impl Default for Opts {
@@ -216,6 +219,7 @@ impl Default for Opts {
             itl_dc: 100,
             itl_tran: DEFAULT_ITL_TRAN,
             hmin: 1e-15,
+            patient: false,
         }
     }
 }
@@ -920,6 +924,7 @@ impl Engine {
         let warm = !cold;
         let g0 = self.opts.gmin;
         let itl = self.opts.itl_dc;
+        let patient = self.opts.patient;
         let mut method = "";
         // 1. plain Newton
         self.xg.copy_from_slice(&start);
@@ -940,7 +945,7 @@ impl Engine {
             let mut shunt = false;
             loop {
                 tries += 1;
-                if tries > 200 {
+                if tries > if patient { 2000 } else { 200 } {
                     ok = false;
                     break;
                 }
@@ -974,7 +979,7 @@ impl Engine {
                         self.xg.copy_from_slice(&good);
                         gmin *= factor;
                         factor = factor.sqrt();
-                        if factor < 1.0001 {
+                        if factor < if patient { 1.000001 } else { 1.0001 } {
                             ok = false;
                             break;
                         }
@@ -1005,7 +1010,7 @@ impl Engine {
                 let mut tries = 0;
                 loop {
                     tries += 1;
-                    if tries > 400 || df < 1e-5 {
+                    if tries > if patient { 4000 } else { 400 } || df < if patient { 1e-9 } else { 1e-5 } {
                         break;
                     }
                     let fn_ = (f + df).min(1.0);
@@ -1040,7 +1045,7 @@ impl Engine {
             let mut g: f64 = 1.0;
             let mut good = self.xg.clone();
             let mut first = true;
-            for _ in 0..600 {
+            for _ in 0..if patient { 6000 } else { 600 } {
                 self.ptran_ref = Some(good.clone());
                 match self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, g, itl, first) {
                     Ok(it) => {
@@ -1058,7 +1063,7 @@ impl Engine {
                     Err(NewtonFail::Singular(_)) | Err(NewtonFail::NoConv) => {
                         self.xg.copy_from_slice(&good);
                         g *= 4.0;
-                        if g > 1e3 {
+                        if g > if patient { 1e6 } else { 1e3 } {
                             break;
                         }
                     }
@@ -1450,7 +1455,19 @@ impl Engine {
             let trap = !self.order1 && !self.force_be;
             self.xg.copy_from_slice(&self.x);
             match self.newton(Mode::Tran, tn, h, trap, 1.0, 0.0, self.opts.itl_tran, false) {
-                Err(NewtonFail::Singular(s)) => return Err(self.singular_diag(s, Some(tn))),
+                Err(NewtonFail::Singular(s)) => {
+                    // A step the truncation check turned down but Newton had solved, cut again and again until the matrix
+                    // is singular at round-off (a buzzer's 29 uF motional capacitor next to its 0.1 mH inductor: C/h is
+                    // 1e8 S at 6e-13 s and the inductor's flux, read from a solve with a condition number of 1e11, is
+                    // noise): the step the check turned down is taken as it stands, like a Newton failure at that point.
+                    if let Some(hb) = lte_back.take() {
+                        h = hb;
+                        forced = true;
+                        hit_bp = false;
+                        continue;
+                    }
+                    return Err(self.singular_diag(s, Some(tn)));
+                }
                 Err(NewtonFail::NoConv) => {
                     if let Some(hb) = lte_back.filter(|&hb| h < LTE_NEWTON_GAP * hb) {
                         h = hb;

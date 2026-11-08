@@ -130,6 +130,10 @@ pub struct SimOptions {
     pub hmin: f64,
     /// Transient output: keep at most about this many points (0 = every accepted step).
     pub max_points: usize,
+    /// The convergence doctor may retry a run that failed to converge (default on). It only ever runs after a failure.
+    pub rescue: bool,
+    /// Slow, fine DC solve (see `Opts::patient`); set by the doctor.
+    pub patient: bool,
 }
 
 impl Default for SimOptions {
@@ -147,6 +151,8 @@ impl Default for SimOptions {
             method: Method::Trap,
             hmin: o.hmin,
             max_points: 0,
+            rescue: true,
+            patient: false,
         }
     }
 }
@@ -157,6 +163,10 @@ impl SimOptions {
         let mut o = SimOptions::default();
         if let Some(m) = c.file.sim.simulate.as_ref().and_then(|s| s.extra.get("method")).and_then(|v| v.as_str()).and_then(Method::from_setup) {
             o.method = m;
+        }
+        // `sim.simulate.gmin`: the minimum conductance from every node to ground (what "Fix convergence" may set)
+        if let Some(g) = c.file.sim.simulate.as_ref().and_then(|s| s.extra.get("gmin")).and_then(|v| v.as_f64()).filter(|g| g.is_finite() && *g > 0.0) {
+            o.gmin = g;
         }
         o
     }
@@ -172,6 +182,7 @@ impl SimOptions {
             itl_dc: self.itl_dc,
             itl_tran: self.itl_tran,
             hmin: self.hmin,
+            patient: self.patient,
         };
         e.force_be = self.method == Method::Euler;
     }
@@ -188,7 +199,7 @@ fn engine(c: &Circuit, o: &SimOptions) -> Result<Engine, Vec<Diag>> {
 }
 
 /// Current series names per part pin: "I(R1)" for two-pin parts (into pin 1), else "I(Q1.c)".
-fn current_names(c: &Circuit) -> Vec<(usize, usize, String)> {
+pub(crate) fn current_names(c: &Circuit) -> Vec<(usize, usize, String)> {
     let mut v = Vec::new();
     for (i, p) in c.parts.iter().enumerate() {
         if p.kind == "gnd" {
@@ -211,13 +222,37 @@ pub fn op(c: &Circuit) -> Result<OpResult, Vec<Diag>> {
 }
 
 pub fn op_with(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
+    let first = op_once(c, o);
+    let Err(errs) = first else { return first };
+    if !o.rescue || !crate::doctor::is_convergence_failure(&errs) {
+        return Err(errs);
+    }
+    let mut tried: Vec<String> = Vec::new();
+    for r in crate::doctor::rungs(o, 0.0, false) {
+        match op_once(c, &r.opts) {
+            Ok(mut res) => {
+                res.diags.insert(0, crate::doctor::success(c, &errs, &r, 0.0));
+                return Ok(res);
+            }
+            Err(e) if crate::doctor::is_convergence_failure(&e) => tried.push(r.words.to_string()),
+            Err(_) => break,
+        }
+    }
+    let mut out = errs;
+    if !tried.is_empty() {
+        out.push(crate::doctor::failure(c, &out, &tried));
+    }
+    Err(out)
+}
+
+fn op_once(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
     let mut e = engine(c, o)?;
     let method = e.op().map_err(|d| vec![d])?;
     let pin_i = e.pin_currents();
     if let Some(d) = e.nonfinite_diag(&pin_i) {
         return Err(vec![d]);
     }
-    Ok(OpResult {
+    let mut res = OpResult {
         node_v: e.node_v(),
         net_names: c.nets.iter().map(|n| n.name.clone()).collect(),
         part_ids: c.parts.iter().map(|p| p.id.clone()).collect(),
@@ -226,7 +261,10 @@ pub fn op_with(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
         iters: e.total_iters as u32,
         method: method.to_string(),
         diags: std::mem::take(&mut e.diags),
-    })
+    };
+    let st = crate::stress::check_op(c, &res);
+    res.diags.extend(st);
+    Ok(res)
 }
 
 /// True when a capacitor or inductor has `ic`: the transient then starts like
@@ -257,6 +295,36 @@ pub fn series_names(c: &Circuit) -> Vec<String> {
 /// `tran_with` recording only the series with `keep[k]` set (index as in `series_names`; the others stay empty): a
 /// long run of a big circuit then holds just the signals asked for (the WASM `tranPick`).
 pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option<&[bool]>) -> Result<Waves, Vec<Diag>> {
+    let first = tran_once(c, stop, max_step, o, keep);
+    // the convergence doctor runs only after a failure: a run that converges is never touched
+    let Err(errs) = first else { return first };
+    if !o.rescue || !crate::doctor::is_convergence_failure(&errs) {
+        return Err(errs);
+    }
+    let ms = if max_step > 0.0 { max_step } else { stop / 50.0 };
+    let mut tried: Vec<String> = Vec::new();
+    for r in crate::doctor::rungs(o, ms, true) {
+        if stop / r.max_step > 2e7 {
+            continue;
+        }
+        match tran_once(c, stop, r.max_step, &r.opts, keep) {
+            Ok(mut w) => {
+                w.diags.insert(0, crate::doctor::success(c, &errs, &r, ms));
+                return Ok(w);
+            }
+            Err(e) if crate::doctor::is_convergence_failure(&e) => tried.push(r.words.to_string()),
+            // another kind of failure (cancelled, a bad value) ends the ladder with the first error
+            Err(_) => break,
+        }
+    }
+    let mut out = errs;
+    if !tried.is_empty() {
+        out.push(crate::doctor::failure(c, &out, &tried));
+    }
+    Err(out)
+}
+
+fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option<&[bool]>) -> Result<Waves, Vec<Diag>> {
     let kept = |k: usize| keep.is_none_or(|m| m.get(k).copied().unwrap_or(false));
     if !stop.is_finite() || stop <= 0.0 {
         return Err(vec![Diag::error(codes::E_PARAM, format!("Transient stop time {stop} must be a finite number > 0."), "Set a positive, finite stop time.")]);
@@ -372,6 +440,8 @@ pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Op
         }
     }
     w.diags = std::mem::take(&mut e.diags);
+    let st = crate::stress::check_waves(c, &w);
+    w.diags.extend(st);
     // every accepted point was kept and the trapezoidal rule was in use: look for point-to-point ringing
     if o.max_points <= 1 && o.method == Method::Trap {
         if let Some(r) = trap_ringing_at(&w) {
