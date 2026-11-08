@@ -3,6 +3,7 @@
 import { signal } from '@preact/signals';
 import { decodeDoc, checkDoc, parseFragment, ShareError } from '@/share/codec';
 import { openDoc } from '@/shell/adapters';
+import { viewFit } from '@/state/circuit';
 import * as S from '@/state/sim';
 import type { BscDoc } from '@/engine/types';
 import { vendorParts } from '@/share/vendor';
@@ -30,6 +31,10 @@ function open(doc: unknown, via: 'embedded' | 'link' | 'url' | 'file', name?: st
   vendorNote.value = vendorParts(d);
   S.play();
   loaded.value = { state: 'ready', name: d.name || 'circuit', via };
+  // the ready layout brings in the scope pane and shrinks the canvas after openDoc has fitted the circuit to the
+  // larger one: fit again once that layout has settled, so the whole sheet shows on opening
+  requestAnimationFrame(() => requestAnimationFrame(() => viewFit()));
+  setTimeout(viewFit, 400);
 }
 
 const BLANK = { bsc: 1, name: '', sim: {}, parts: [], wires: [], labels: [], probes: [] };

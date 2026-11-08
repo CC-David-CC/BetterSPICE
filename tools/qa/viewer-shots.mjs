@@ -29,7 +29,7 @@ for (const [id, rel] of [A, B]) {
   await page.evaluate(d => window.__bsState.C.openDoc(d, 'x.bsc'), JSON.stringify(ex(rel)));
   await sleep(600);
   await page.click('[data-menu="File"]'); await shot(`app-file-menu-${id}`);
-  await page.click('[data-cmd="file.share"]'); await page.waitForSelector('#share-link'); await shot(`app-share-${id}`);
+  await page.click('[data-cmd="file.share"]'); await page.waitForSelector('#share-link, .share .share-note'); await sleep(300); await shot(`app-share-${id}`);
   await page.keyboard.press('Escape');
   const dl = path.join(out, 'dl-' + id); fs.mkdirSync(dl, { recursive: true });
   const cdp = await page.createCDPSession();

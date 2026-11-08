@@ -38,7 +38,7 @@ export function ShareDialog() {
       if (!live) return;
       setInfo(i); setErr('');
       // the first time: copy at once, as the command promises
-      if (first.current && i.size !== 'toobig') { first.current = false; copyText(i.link, field.current).then(ok => { if (live) setCopied(ok); }); }
+      if (first.current && i.size !== 'toobig' && base !== DEFAULT_VIEWER_URL) { first.current = false; copyText(i.link, field.current).then(ok => { if (live) setCopied(ok); }); }
     }).catch(e => { if (live) setErr((e as Error).message || String(e)); });
     return () => { live = false; };
   }, [base]);
@@ -62,7 +62,8 @@ export function ShareDialog() {
         <div class="share-b">
           <p>Anyone who opens the link sees this circuit running in their browser, with sliders. Nothing is uploaded: the circuit is inside the link.</p>
           {err && <p class="share-note bad">The link could not be made: {err}</p>}
-          {info && info.size !== 'toobig' && <>
+          {placeholder && <p class="share-note" role="status">The browser viewer is not hosted anywhere yet, so a link would have nowhere to open. Type the address where you host the viewer below, or send the circuit as <b>Interactive HTML</b>: one file that runs in any browser with nothing installed.</p>}
+          {info && info.size !== 'toobig' && !placeholder && <>
             <label for="share-link">Link</label>
             <div class="share-row">
               <input id="share-link" ref={field} readOnly value={info.link} onFocus={e => (e.currentTarget as HTMLInputElement).select()} />
@@ -80,13 +81,13 @@ export function ShareDialog() {
           {miss.length > 0 && <p class="share-note bad">{miss.length === 1 ? 'The sheet' : 'These sheets'} {miss.slice(0, 3).join(', ')} {miss.length === 1 ? 'is a file that was never opened' : 'are files that were never opened'}, so the link does not hold {miss.length === 1 ? 'it' : 'them'}. Open {miss.length === 1 ? 'it' : 'them'} first.</p>}
           <label for="share-base">Viewer address</label>
           <div class="share-row">
-            <input id="share-base" defaultValue={base} spellcheck={false} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') setBaseUrl((e.currentTarget as HTMLInputElement).value); }} onBlur={e => { const v = (e.currentTarget as HTMLInputElement).value; if (v.trim() !== base) setBaseUrl(v); }} />
+            <input id="share-base" defaultValue={placeholder ? '' : base} placeholder="https://your-site.example/view" spellcheck={false} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') setBaseUrl((e.currentTarget as HTMLInputElement).value); }} onBlur={e => { const v = (e.currentTarget as HTMLInputElement).value; if (v.trim() !== base) setBaseUrl(v); }} />
           </div>
-          <p class="muted">{placeholder ? 'This is a placeholder until the viewer has a home. ' : ''}Where the viewer is hosted (the ui/dist-viewer folder on any static web host). The links made here start with this address.</p>
+          <p class="muted">{placeholder ? 'No viewer address is set yet. ' : ''}Where the viewer is hosted (the ui/dist-viewer folder on any static web host). The links made here start with this address.</p>
         </div>
         <div class="dlg-f">
           <button class="btn2" onClick={saveBsc}>Save .bsc</button>
-          <button class="btn2" onClick={() => { closeDialog(); void exportHtmlWithToast(); }} title="One .html file with the viewer and the circuit inside">Export interactive HTML</button>
+          <button class={placeholder ? 'btn2 pri' : 'btn2'} onClick={() => { closeDialog(); void exportHtmlWithToast(); }} title="One .html file with the viewer and the circuit inside">Export interactive HTML</button>
           <span class="grow" /><button class="btn2" onClick={closeDialog}>Close</button>
         </div>
       </div>
