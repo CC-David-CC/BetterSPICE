@@ -90,7 +90,7 @@ export function PwlEditor({ part, compact = false }: { part: Part; compact?: boo
     return (
       <div class="insp-field wide-col pwl">
         <label class="insp-lab" for={`pwl-ta-${part.id}`}>Points as text: time value per line</label>
-        <textarea id={`pwl-ta-${part.id}`} class="input pwl-ta" rows={Math.min(14, Math.max(4, pts.length + 2))} spellcheck={false} value={text}
+        <textarea id={`pwl-ta-${part.id}`} class="input pwl-ta" rows={Math.min(30, Math.max(12, pts.length + 4))} spellcheck={false} value={text}
           onInput={e => setText((e.currentTarget as HTMLTextAreaElement).value)} onKeyDown={e => e.stopPropagation()} />
         <span class="insp-note">e.g. <code>0 0</code>, <code>1m 5</code>, <code>2m 5</code>, <code>3m 0</code>. Commas, tabs or spaces; a two-column paste from a spreadsheet works.</span>
         {bad && <span class="insp-note bad">{bad}</span>}

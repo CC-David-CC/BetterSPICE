@@ -654,6 +654,9 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .insp-field.wide { grid-template-columns: minmax(0, 1fr) minmax(150px, 1.3fr); }
 .insp-field.wide-col { grid-template-columns: minmax(0, 1fr); }
 .pwl-ta { width: 100%; resize: vertical; font: 500 12px 'JetBrains Mono', monospace; line-height: 1.5; padding: 6px 8px; }
+/* `.insp-field .input` pins inputs to 28 px; a text area in the Inspector takes its height from its rows instead */
+.insp-field textarea.input { height: auto; padding-top: 6px; padding-bottom: 6px; }
+.insp-field textarea.input.pwl-ta { min-height: 240px; max-height: 70vh; }
 
 /* waveform scrub bar: type a time or drag through the run; the playhead keeps a pinned readout */
 .wave-scrub { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 12px 6px 56px; font-size: 12px; color: var(--muted); }
