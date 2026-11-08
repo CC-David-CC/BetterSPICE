@@ -46,5 +46,8 @@
     {"label":"V raw inverted","kind":"v","at":[25,11]},
     {"label":"V rc plain gate","kind":"v","at":[25,18]},
     {"label":"V rc schmitt","kind":"v","at":[25,43]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[37,7],"text":"WHAT IT DOES: cleans up a push button whose contacts bounce for 3 ms.\n\nHOW IT WORKS: A 10 k pull-up and the button make the raw line. The button closes at 10.0\nms and bounces at 10.4, 10.9, 11.2, 12.1, 12.4 and 13.0 ms. A 10 k and 82 nF filter has\na time constant of 0.82 ms. One path goes to a plain gate, the other to an input with 1\nV of hysteresis.\n\nWATCH: The raw line shows 7 edges. The filtered line into a plain gate shows 5 edges,\nbecause the slow voltage crosses the threshold several times. The Schmitt input shows 1\nedge, at 13.40 ms.\n\nTRY: Use 220 nF in the filter and the plain gate also gives one edge, but the delay is\nlonger. The Schmitt input lets the RC be as small as the bounce requires.","explain":true}
   ]
 }

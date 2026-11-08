@@ -1,4 +1,4 @@
-import { sch, SIM, OP, D4148, zen } from './_an.mjs';
+import { sch, SIM, OP, D4148, zen } from './_ex.mjs';
 
 // Common circuits that are usually built wrong, part 2: analog (agent EX, 2026-11-08).
 const cat = 'Op-amp circuits';
@@ -13,7 +13,9 @@ export default function (def) {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vpulse', 'IN', 0, { v1: 0, v2: 1, delay: 5e-6, rise: 1e-8, fall: 1e-8, width: 1, period: 2 }, 0, 0);
     A3(S, 'U1', 2.2, -1.4, ['IN', 'OUT1', 'OUT1']); S.C('CL1', 'OUT1', 0, 10e-9, 4.4, -0.6, 'v');
+    S.off(9, -4);
     A3(S, 'U2', 2.2, 2.6, ['IN', 'OUT2', 'AMP2']); S.R('RISO2', 'AMP2', 'OUT2', 100, 3.8, 3.0); S.C('CL2', 'OUT2', 0, 10e-9, 5.0, 3.8, 'v');
+    S.off(18, -8);
     A3(S, 'U3', 2.2, 6.6, ['IN', 'FB3', 'AMP3']); S.R('RISO3', 'AMP3', 'OUT3', 100, 3.8, 7.0); S.C('CL3', 'OUT3', 0, 10e-9, 5.0, 7.8, 'v');
     S.R('RF3', 'OUT3', 'FB3', 1000, 4.0, 9.2); S.C('CF3', 'AMP3', 'FB3', 10e-9, 3.0, 5.2);
     S.v('V bare', 'OUT1').v('V riso only', 'OUT2').v('V dual feedback', 'OUT3').v('V in', 'IN');
@@ -27,6 +29,7 @@ export default function (def) {
     S.V('VA', 'vpulse', 'ACQ', 0, { v1: 0, v2: 5, delay: 2e-6, rise: 1e-9, fall: 1e-9, width: 3e-7, period: 5e-6 }, 0, 2.4);
     S.V('VR', 'vpulse', 'RST', 0, { v1: 5, v2: 0, delay: 2e-6, rise: 1e-9, fall: 1e-9, width: 3e-7, period: 5e-6 }, 0, 4.4);
     for (const [k, row, rf, cf] of [[1, -1.5, 0.01, 0], [2, 3, 33, 1e-9], [3, 7.5, 3300, 1e-9]]) {
+      S.off((k - 1) * 8, -row + -1.5);
       A3(S, 'U' + k, 1.8, row, ['IN', 'DRV' + k, 'DRV' + k], { gain: 1e5, gbw: 3e5, slew: 5e6, rail: 0, rout: 50 });
       S.R('RF' + k, 'DRV' + k, 'FB' + k, rf, 3.4, row - 0.5);
       if (cf) S.C('CF' + k, 'FB' + k, 0, cf, 4.4, row + 0.6, 'v');
@@ -57,6 +60,7 @@ export default function (def) {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vsin', 'IN', 0, { amp: 1, freq: 10000 }, 0, 0);
     for (const [k, row, gbw] of [[1, -1.6, 1e8], [2, 3.4, 5e5]]) {
+      S.off((k - 1) * 8, -row + -1.6);
       S.R('RA' + k, 'IN', 'X' + k, 1590, 1.6, row - 0.4); S.R('RB' + k, 'X' + k, 'P' + k, 1590, 3.0, row - 0.4);
       S.C('C1' + k, 'X' + k, 'O' + k, 1e-9, 3.0, row - 1.6, 'h'); S.C('C2' + k, 'P' + k, 0, 1e-9, 4.0, row + 0.6, 'v');
       A3(S, 'U' + k, 5.4, row, ['P' + k, 'M' + k, 'O' + k], { gain: 1e5, gbw, slew: 1e9, rail: 0, rout: 1 });
@@ -70,6 +74,7 @@ export default function (def) {
     sim: SIM(1e-8, 6e-5, 3, 6e-6) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     for (const [k, row, cf] of [[1, -2, 0], [2, 2.6, 12e-12], [3, 7.2, 100e-12]]) {
+      S.off((k - 1) * 8, -row + -2);
       S.p('I' + k, 'ifunc', 0, row, 'v', [0, 'N' + k], { wave: 'square', freq: 5000, ipp: 10e-6, levels: 'from0', duty: 0.5, delay: 5e-6 }, null);
       S.C('CD' + k, 'N' + k, 0, 100e-12, 1.4, row + 0.2, 'v');
       A3(S, 'U' + k, 4.2, row, [0, 'N' + k, 'O' + k]);

@@ -44,5 +44,8 @@
     {"label":"V no clamp","kind":"v","at":[22,36]},
     {"label":"V amp1","kind":"v","at":[14,22]},
     {"label":"V amp2","kind":"v","at":[14,47]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[33,6],"text":"WHAT IT DOES: rectifies a 20 kHz, 1 V sine without the diode drop, with and without the\nclamp diode that keeps the op-amp out of saturation.\n\nHOW IT WORKS: Both circuits are inverting, so the output is the positive half of the\nnegated input. The op-amp slews at 1 V per microsecond. On the blocked half-cycle the\noutput of the upper circuit sits one diode drop below zero. The lower circuit has no\nclamp diode, so its output goes to the negative rail.\n\nWATCH: The output of the clamped circuit averages 0.314 V against 0.318 V for an ideal\nrectifier. The one without the clamp averages 0.097 V. The amplifier output reaches\n15.00 V negative without the clamp and only 0.48 V with it.\n\nTRY: Raise the frequency in steps and compare the two outputs. Replace the op-amp by a\nfaster one and the unclamped circuit recovers sooner.","explain":true}
   ]
 }

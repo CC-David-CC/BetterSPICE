@@ -42,5 +42,8 @@
     {"label":"V held no filter","kind":"v","at":[12,11]},
     {"label":"V held filtered","kind":"v","at":[38,36]},
     {"label":"V filter out","kind":"v","at":[24,35]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[49,8],"text":"WHAT IT DOES: samples a 9.5 kHz interferer at 10 kHz with and without an anti-alias\nfilter in front of the sample and hold.\n\nHOW IT WORKS: Sampling folds 9.5 kHz down to 500 Hz. The upper path is the unfiltered\nsignal. The lower path has two RC sections of 10 k and 10 nF and a buffer, so the\nsampling switch does not load them.\n\nWATCH: Without the filter the held signal contains 0.994 V at 500 Hz. With the filter\nthe alias is 0.025 V, 32 dB lower. The filter output itself carries 0.0254 V at 9.5 kHz.\n\nTRY: Add a third RC section and the alias drops further. Make the sample rate 20 kHz and\nthe interferer no longer aliases into the band you care about.","explain":true}
   ]
 }

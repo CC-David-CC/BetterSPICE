@@ -35,5 +35,8 @@
   "probes": [
     {"label":"V direct","kind":"v","at":[20,9]},
     {"label":"V buffered","kind":"v","at":[27,32]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[39,8],"text":"WHAT IT DOES: compares two 1 k, 100 nF RC sections in cascade with and without a buffer\nbetween them. Run the AC analysis.\n\nHOW IT WORKS: A single section has its corner at 1.59 kHz. In the direct cascade the\nsecond section draws current from the first. The buffer removes the loading.\n\nWATCH: The direct cascade has its 3 dB corner at 594 Hz and the buffered one at 1022 Hz.\nAt 1.59 kHz they are -9.53 dB and -6.01 dB. At 10 kHz they are -32.64 dB and -32.14 dB.\n\nTRY: Make the second section 10 k and 10 nF and the loading falls, because its impedance\nis ten times higher. Scale each stage up in impedance by about ten for a cascade without\nbuffers.","explain":true}
   ]
 }

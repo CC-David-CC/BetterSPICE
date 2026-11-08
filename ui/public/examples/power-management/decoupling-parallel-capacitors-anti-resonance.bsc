@@ -9,38 +9,41 @@
     {"id":"RSRC1","type":"res","pins":[[8,9],[12,9]],"p":{"r":1}},
     {"id":"L10","type":"ind","pins":[[8,14],[12,14]],"p":{"l":1e-9}},
     {"id":"C10","type":"cap","pins":[[10,19],[10,23]],"p":{"c":1e-7,"esr":0.02}},
-    {"id":"RSRC2","type":"res","pins":[[8,37],[12,37]],"p":{"r":1}},
-    {"id":"L20","type":"ind","pins":[[8,42],[12,42]],"p":{"l":1e-9}},
-    {"id":"C20","type":"cap","pins":[[10,47],[10,51]],"p":{"c":1e-7,"esr":0.02}},
-    {"id":"L21","type":"ind","pins":[[8,56],[12,56]],"p":{"l":1e-9}},
-    {"id":"C21","type":"cap","pins":[[10,61],[10,65]],"p":{"c":1e-8,"esr":0.05}},
-    {"id":"RSRC3","type":"res","pins":[[8,70],[12,70]],"p":{"r":1}},
-    {"id":"L30","type":"ind","pins":[[8,75],[12,75]],"p":{"l":1e-9}},
-    {"id":"C30","type":"cap","pins":[[10,80],[10,84]],"p":{"c":1e-7,"esr":0.02}},
-    {"id":"L31","type":"ind","pins":[[8,89],[12,89]],"p":{"l":1e-9}},
-    {"id":"C31","type":"cap","pins":[[10,94],[10,98]],"p":{"c":1e-7,"esr":0.02}},
+    {"id":"RSRC2","type":"res","pins":[[16,9],[20,9]],"p":{"r":1}},
+    {"id":"L20","type":"ind","pins":[[16,14],[20,14]],"p":{"l":1e-9}},
+    {"id":"C20","type":"cap","pins":[[18,19],[18,23]],"p":{"c":1e-7,"esr":0.02}},
+    {"id":"L21","type":"ind","pins":[[16,30],[20,30]],"p":{"l":1e-9}},
+    {"id":"C21","type":"cap","pins":[[18,35],[18,39]],"p":{"c":1e-8,"esr":0.05}},
+    {"id":"RSRC3","type":"res","pins":[[24,9],[28,9]],"p":{"r":1}},
+    {"id":"L30","type":"ind","pins":[[24,14],[28,14]],"p":{"l":1e-9}},
+    {"id":"C30","type":"cap","pins":[[26,19],[26,23]],"p":{"c":1e-7,"esr":0.02}},
+    {"id":"L31","type":"ind","pins":[[24,30],[28,30]],"p":{"l":1e-9}},
+    {"id":"C31","type":"cap","pins":[[26,35],[26,39]],"p":{"c":1e-7,"esr":0.02}},
     {"id":"GND1","type":"gnd","pins":[[10,32]]},
     {"id":"GND2","type":"gnd","pins":[[10,23]]},
-    {"id":"GND3","type":"gnd","pins":[[10,51]]},
-    {"id":"GND4","type":"gnd","pins":[[10,65]]},
-    {"id":"GND5","type":"gnd","pins":[[10,84]]},
-    {"id":"GND6","type":"gnd","pins":[[10,98]]}
+    {"id":"GND3","type":"gnd","pins":[[18,23]]},
+    {"id":"GND4","type":"gnd","pins":[[18,39]]},
+    {"id":"GND5","type":"gnd","pins":[[26,23]]},
+    {"id":"GND6","type":"gnd","pins":[[26,39]]}
   ],
   "wires": [
-    [12,14,12,19], [10,19,12,19], [12,42,12,47], [10,47,12,47], [12,56,12,61], [10,61,12,61],
-    [12,75,12,80], [10,80,12,80], [12,89,12,94], [10,94,12,94], [12,9,12,11], [8,11,12,11],
-    [8,11,8,14], [12,37,12,39], [8,39,12,39], [8,39,8,42], [8,42,8,56], [12,70,12,72],
-    [8,72,12,72], [8,72,8,75], [8,75,8,89], [8,28,10,28], [8,28,8,37], [6,28,8,28],
-    [6,9,6,28], [6,9,8,9], [6,37,8,37], [6,37,6,70], [6,70,8,70]
+    [12,14,12,19], [10,19,12,19], [20,14,20,19], [18,19,20,19], [20,30,20,35], [18,35,20,35],
+    [28,14,28,19], [26,19,28,19], [28,30,28,35], [26,35,28,35], [12,9,12,11], [8,11,12,11],
+    [8,11,8,14], [20,9,20,11], [16,11,20,11], [16,11,16,14], [16,14,16,30], [28,9,28,11],
+    [24,11,28,11], [24,11,24,14], [24,14,24,30], [6,28,10,28], [6,9,6,28], [6,9,8,9],
+    [8,7,8,9], [8,7,16,7], [16,7,16,9], [16,7,24,7], [24,7,24,9]
   ],
   "labels": [
     {"name":"SINGLE","at":[12,9]},
-    {"name":"WITH_10N","at":[12,37]},
-    {"name":"TWO_100N","at":[12,70]}
+    {"name":"WITH_10N","at":[20,9]},
+    {"name":"TWO_100N","at":[28,9]}
   ],
   "probes": [
     {"label":"V single","kind":"v","at":[12,9]},
-    {"label":"V with 10n","kind":"v","at":[12,37]},
-    {"label":"V two 100n","kind":"v","at":[12,70]}
+    {"label":"V with 10n","kind":"v","at":[20,9]},
+    {"label":"V two 100n","kind":"v","at":[28,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[39,6],"text":"WHAT IT DOES: compares the impedance seen by an IC for three decoupling choices, with\neach capacitor having ESR and 1 nH of mounting inductance.\n\nHOW IT WORKS: The plot is the voltage at the node when a 1 ohm source drives it, so it\nfollows the impedance for small values. The first circuit is 100 nF. The second adds 10\nnF in parallel. The third is two 100 nF. Run the AC analysis from 100 kHz to 1 GHz.\n\nWATCH: At 37.6 MHz the single 100 nF gives -14.5 dB, the 100 nF and 10 nF pair gives\n-9.1 dB (worse) and two 100 nF give -20.4 dB. At 100 MHz the values are -5.8 dB, -11.9\ndB and -10.7 dB.\n\nTRY: Change the ESR of the 10 nF capacitor to 0.5 ohm. The resonance damps and the peak\nfalls. Mixing values only helps if the inductance of the layout is small enough.","explain":true}
   ]
 }

@@ -5,46 +5,49 @@
   "description": "A photodiode with 100 pF of junction capacitance feeds a transimpedance amplifier with a 100 k feedback resistor and a 1 MHz op-amp. With no feedback capacitor the input capacitance adds a zero to the noise gain and a current step overshoots by 82 percent. A 12 pF capacitor, about sqrt(Cin / (2 pi Rf GBW)), gives 16 percent overshoot and a 2.2 us rise. A 100 pF capacitor removes the overshoot and makes the rise ten times slower, 21.6 us.",
   "sim": {"dt":1e-8,"speed":0.000006,"vRange":3,"simulate":{"stop":0.00006,"maxStep":2e-8}},
   "parts": [
-    {"id":"I1","type":"ifunc","pins":[[8,19],[8,15]],"p":{"wave":"square","freq":5000,"ipp":0.00001,"levels":"from0","duty":0.5,"delay":0.000005}},
-    {"id":"CD1","type":"cap","pins":[[12,15],[12,19]],"p":{"c":1e-10}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[16,18],[16,16],[22,17]],"p":{"gain":100000,"gbw":1000000,"slew":10000000,"rail":0,"rout":50}},
-    {"id":"RF1","type":"res","pins":[[10,9],[14,9]],"p":{"r":100000}},
-    {"id":"I2","type":"ifunc","pins":[[8,40],[8,36]],"p":{"wave":"square","freq":5000,"ipp":0.00001,"levels":"from0","duty":0.5,"delay":0.000005}},
-    {"id":"CD2","type":"cap","pins":[[12,36],[12,40]],"p":{"c":1e-10}},
-    {"id":"U2","type":"opamp","variant":"3pin","pins":[[16,39],[16,37],[22,38]],"p":{"gain":100000,"gbw":1000000,"slew":10000000,"rail":0,"rout":50}},
-    {"id":"RF2","type":"res","pins":[[10,30],[14,30]],"p":{"r":100000}},
-    {"id":"CF2","type":"cap","pins":[[10,25],[14,25]],"p":{"c":1.2e-11}},
-    {"id":"I3","type":"ifunc","pins":[[8,61],[8,57]],"p":{"wave":"square","freq":5000,"ipp":0.00001,"levels":"from0","duty":0.5,"delay":0.000005}},
-    {"id":"CD3","type":"cap","pins":[[12,57],[12,61]],"p":{"c":1e-10}},
-    {"id":"U3","type":"opamp","variant":"3pin","pins":[[16,60],[16,58],[22,59]],"p":{"gain":100000,"gbw":1000000,"slew":10000000,"rail":0,"rout":50}},
-    {"id":"RF3","type":"res","pins":[[10,51],[14,51]],"p":{"r":100000}},
-    {"id":"CF3","type":"cap","pins":[[10,46],[14,46]],"p":{"c":1e-10}},
-    {"id":"GND1","type":"gnd","pins":[[8,19]]},
-    {"id":"GND2","type":"gnd","pins":[[12,19]]},
-    {"id":"GND3","type":"gnd","pins":[[16,18]]},
-    {"id":"GND4","type":"gnd","pins":[[8,40]]},
-    {"id":"GND5","type":"gnd","pins":[[12,40]]},
-    {"id":"GND6","type":"gnd","pins":[[16,39]]},
-    {"id":"GND7","type":"gnd","pins":[[8,61]]},
-    {"id":"GND8","type":"gnd","pins":[[12,61]]},
-    {"id":"GND9","type":"gnd","pins":[[16,60]]}
+    {"id":"I1","type":"ifunc","pins":[[8,24],[8,20]],"p":{"wave":"square","freq":5000,"ipp":0.00001,"levels":"from0","duty":0.5,"delay":0.000005}},
+    {"id":"CD1","type":"cap","pins":[[12,20],[12,24]],"p":{"c":1e-10}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[16,23],[16,21],[22,22]],"p":{"gain":100000,"gbw":1000000,"slew":10000000,"rail":0,"rout":50}},
+    {"id":"RF1","type":"res","pins":[[10,14],[14,14]],"p":{"r":100000}},
+    {"id":"I2","type":"ifunc","pins":[[8,33],[8,29]],"p":{"wave":"square","freq":5000,"ipp":0.00001,"levels":"from0","duty":0.5,"delay":0.000005}},
+    {"id":"CD2","type":"cap","pins":[[26,20],[26,24]],"p":{"c":1e-10}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[30,23],[30,21],[36,22]],"p":{"gain":100000,"gbw":1000000,"slew":10000000,"rail":0,"rout":50}},
+    {"id":"RF2","type":"res","pins":[[24,14],[28,14]],"p":{"r":100000}},
+    {"id":"CF2","type":"cap","pins":[[24,9],[28,9]],"p":{"c":1.2e-11}},
+    {"id":"I3","type":"ifunc","pins":[[8,42],[8,38]],"p":{"wave":"square","freq":5000,"ipp":0.00001,"levels":"from0","duty":0.5,"delay":0.000005}},
+    {"id":"CD3","type":"cap","pins":[[40,20],[40,24]],"p":{"c":1e-10}},
+    {"id":"U3","type":"opamp","variant":"3pin","pins":[[44,23],[44,21],[50,22]],"p":{"gain":100000,"gbw":1000000,"slew":10000000,"rail":0,"rout":50}},
+    {"id":"RF3","type":"res","pins":[[38,14],[42,14]],"p":{"r":100000}},
+    {"id":"CF3","type":"cap","pins":[[38,9],[42,9]],"p":{"c":1e-10}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"GND2","type":"gnd","pins":[[12,24]]},
+    {"id":"GND3","type":"gnd","pins":[[16,23]]},
+    {"id":"GND4","type":"gnd","pins":[[8,33]]},
+    {"id":"GND5","type":"gnd","pins":[[26,24]]},
+    {"id":"GND6","type":"gnd","pins":[[30,23]]},
+    {"id":"GND7","type":"gnd","pins":[[8,42]]},
+    {"id":"GND8","type":"gnd","pins":[[40,24]]},
+    {"id":"GND9","type":"gnd","pins":[[44,23]]}
   ],
   "wires": [
-    [8,15,10,15], [10,15,12,15], [12,15,14,15], [14,15,14,16], [14,16,16,16], [10,9,10,15],
-    [22,17,23,17], [23,9,23,17], [14,9,23,9], [8,36,10,36], [10,36,12,36], [12,36,14,36],
-    [14,36,14,37], [14,37,16,37], [10,30,10,36], [10,25,10,30], [8,57,10,57], [10,57,12,57],
-    [12,57,14,57], [14,57,14,58], [14,58,16,58], [10,51,10,57], [10,46,10,51], [22,38,23,38],
-    [23,30,23,38], [14,30,23,30], [14,25,14,30], [22,59,23,59], [23,51,23,59], [14,51,23,51],
-    [14,46,14,51]
+    [8,20,10,20], [10,20,12,20], [12,20,14,20], [14,20,14,21], [14,21,16,21], [10,14,10,20],
+    [22,22,23,22], [23,19,23,22], [14,19,23,19], [14,14,14,19], [36,22,37,22], [37,19,37,22],
+    [28,19,37,19], [28,14,28,19], [28,9,28,14], [50,22,51,22], [51,14,51,22], [42,14,51,14],
+    [42,9,42,14], [8,29,24,29], [24,20,24,29], [24,20,26,20], [26,20,28,20], [28,20,28,21],
+    [28,21,30,21], [24,14,24,20], [24,9,24,14], [8,38,38,38], [38,20,38,38], [38,20,40,20],
+    [40,20,42,20], [42,20,42,21], [42,21,44,21], [38,14,38,20], [38,9,38,14]
   ],
   "labels": [
-    {"name":"NO_CF","at":[22,17]},
-    {"name":"CF_12P","at":[22,38]},
-    {"name":"CF_100P","at":[22,59]}
+    {"name":"NO_CF","at":[22,22]},
+    {"name":"CF_12P","at":[36,22]},
+    {"name":"CF_100P","at":[50,22]}
   ],
   "probes": [
-    {"label":"V no cf","kind":"v","at":[22,17]},
-    {"label":"V cf 12p","kind":"v","at":[22,38]},
-    {"label":"V cf 100p","kind":"v","at":[22,59]}
+    {"label":"V no cf","kind":"v","at":[22,22]},
+    {"label":"V cf 12p","kind":"v","at":[36,22]},
+    {"label":"V cf 100p","kind":"v","at":[50,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[61,8],"text":"WHAT IT DOES: turns a photodiode current step into a voltage with three values of\nfeedback capacitor.\n\nHOW IT WORKS: The photodiode has 100 pF and the op-amp 1 MHz gain-bandwidth. The\nfeedback resistor and the input capacitance put a zero in the noise gain that the\nfeedback capacitor must cancel. About sqrt(Cin / (2 pi Rf GBW)) = 12.6 pF is a good\nstart. The current step is 10 uA.\n\nWATCH: With no capacitor the output overshoots to 1.82 V for a final value of 1.0 V and\nthe 10 to 90 percent rise is 1.35 us. With 12 pF it overshoots to 1.156 V and rises in\n2.21 us. With 100 pF there is no overshoot and the rise is 21.6 us.\n\nTRY: Try 33 pF to find a value between 12 pF and 100 pF. More capacitance buys stability\nand costs bandwidth, and the result must match the signal you need to measure.","explain":true}
   ]
 }

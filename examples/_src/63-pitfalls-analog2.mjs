@@ -1,4 +1,4 @@
-import { sch, SIM, D4148, zen } from './_an.mjs';
+import { sch, SIM, D4148, zen } from './_ex.mjs';
 
 // Common circuits that are usually built wrong, part 4: sensing and analog front ends (agent EX, 2026-11-08).
 const OPA = { gain: 1e5, gbw: 1e6, slew: 1e7, rail: 0, rout: 50 };
@@ -16,6 +16,7 @@ export default function (def) {
     S.p('SL', 'vswitch', 3.6, -1.6, 'r', ['LOAD', 'LOADS', 'ON', 0], { von: 0.5, voff: 0.2, ron: 0.01, roff: 1e9 }); S.R('RLD', 'LOADS', 0, 23.9, 4.6, -0.8, 'v');
     S.V('VO', 'vpwl', 'ON', 0, { points: [[0, 0], [70e-3, 0], [70.1e-3, 1], [1, 1]] }, 0, 3.6);
     for (const [k, row, r4] of [[1, 1.6, 1e6], [2, 6.4, 1.01e6], [3, 11.2, 1.001e6]]) {
+      S.off((k - 1) * 7, -row + 1.6);
       S.R('R1' + k, 'BUS', 'P' + k, 100000, 2.2, row - 0.8); S.R('R3' + k, 'LOAD', 'N' + k, 100000, 2.2, row + 0.8);
       A5(S, 'U' + k, 4.2, row, ['P' + k, 'N' + k, 'O' + k, 'V30', 0]);
       S.R('R2' + k, 'N' + k, 'O' + k, 1e6, 4.2, row - 2.0); S.R('R4' + k, 'P' + k, 0, r4, 3.0, row + 1.8, 'v');
@@ -30,6 +31,7 @@ export default function (def) {
     S.V('VCM', 'vsin', 'CM', 0, { amp: 1, freq: 1e6 }, 0, 0);
     S.V('VDF', 'vsin', 'INP', 'CM', { amp: 0.01, freq: 1000 }, 0, 2.2);
     for (const [k, row, cn, cd] of [[1, -1.6, 1e-9, 0], [2, 4.4, 1.05e-9, 0], [3, 10.4, 1.05e-9, 10e-9]]) {
+      S.off((k - 1) * 8, -row + -1.6);
       S.R('RP' + k, 'INP', 'P' + k, 1000, 2.2, row - 0.4); S.R('RN' + k, 'CM', 'N' + k, 1000, 2.2, row + 1.6);
       S.C('CP' + k, 'P' + k, 0, 1e-9, 3.6, row + 0.6, 'v'); S.C('CN' + k, 'N' + k, 0, cn, 4.6, row + 2.6, 'v');
       if (cd) S.C('CD' + k, 'P' + k, 'N' + k, cd, 5.6, row + 1.4, 'v');
@@ -68,6 +70,7 @@ export default function (def) {
     sim: SIM(5e-9, 4e-5, 3, 4e-6) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     for (const [k, row, cap, esr] of [[1, -1.6, 0, 0], [2, 2.8, 100e-9, 0.05], [3, 7.2, 10e-6, 0.3]]) {
+      S.off((k - 1) * 8, -row + -1.6);
       S.p('U' + k, 'vref', 1.6, row, 'r', ['R' + k, 0], { v: 2.5, rout: 2 });
       if (cap) S.C('C' + k, 'R' + k, 0, cap, 3.4, row + 0.8, 'v', { esr });
       S.p('I' + k, 'ifunc', 5.0, row + 0.4, 'v', [0, 'R' + k], { wave: 'square', freq: 2e5, ipp: 2e-3, levels: 'from0', duty: 0.04, delay: 1e-6 });
@@ -94,12 +97,14 @@ export default function (def) {
     const S = sch(c, { W: 13, H: 12, labels: ['V12'] });
     S.DC('V12', 'V12', 12, 0, 0);
     S.V('VL', 'vpulse', 'LOADON', 0, { v1: 0, v2: 1, delay: 2e-3, rise: 1e-6, fall: 1e-6, width: 1, period: 2 }, 0, 1.8);
-    S.R('RD1', 'V12', 'M1', 1000, 2.0, -2.4, 'v'); S.R('RD2', 'M1', 0, 1000, 2.0, -0.2, 'v');
+    const load = (k, nm, y) => { S.p('SL' + k, 'vswitch', 10.6, y, 'r', [nm, 'LS' + k, 'LOADON', 0], { von: 0.5, voff: 0.2, ron: 0.01, roff: 1e9 }); S.R('RS' + k, 'LS' + k, 0, 600, 12.0, y, 'v'); };
+    S.R('RD1', 'V12', 'M1', 1000, 2.0, -2.4, 'v'); S.R('RD2', 'M1', 0, 1000, 2.0, -0.2, 'v'); load(1, 'M1', -1.2);
+    S.off(9, -5.4);
     S.R('RB1', 'V12', 'B2', 10000, 3.6, 3.0, 'v'); S.R('RB2', 'B2', 0, 10000, 3.6, 5.2, 'v');
-    A5(S, 'U2', 5.2, 3.4, ['B2', 'M2', 'M2', 'V12', 0]); S.C('CM2', 'M2', 0, 10e-6, 7.4, 4.6, 'v');
+    A5(S, 'U2', 5.2, 3.4, ['B2', 'M2', 'M2', 'V12', 0]); S.C('CM2', 'M2', 0, 10e-6, 7.4, 4.6, 'v'); load(2, 'M2', 4.6);
+    S.off(18, -11.2);
     S.R('RB3', 'V12', 'B3', 10000, 3.6, 8.8, 'v'); S.R('RB4', 'B3', 0, 10000, 3.6, 11.0, 'v');
-    A5(S, 'U3', 5.2, 9.2, ['B3', 'M3I', 'M3I', 'V12', 0]);
-    for (const [k, nm, y] of [[1, 'M1', -1.2], [2, 'M2', 4.6], [3, 'M3I', 10.6]]) { S.p('SL' + k, 'vswitch', 10.6, y, 'r', [nm, 'LS' + k, 'LOADON', 0], { von: 0.5, voff: 0.2, ron: 0.01, roff: 1e9 }); S.R('RS' + k, 'LS' + k, 0, 600, 12.0, y, 'v'); }
+    A5(S, 'U3', 5.2, 9.2, ['B3', 'M3I', 'M3I', 'V12', 0]); load(3, 'M3I', 10.6);
     S.v('V divider', 'M1').v('V buffer 10u', 'M2').v('V buffer bare', 'M3I');
   });
 
@@ -110,6 +115,7 @@ export default function (def) {
     S.V('VS', 'vsin', 'VS1', 'VDC', { amp: 0.1, freq: 1000, offset: 0 }, 0, 0); S.DC('VD', 'VDC', 9, 0, 1.8);
     S.V('VG', 'vsin', 'SIG', 0, { amp: 0.01, freq: 100 }, 0, 3.6);
     for (const [k, row, cb] of [[1, -1.0, 0], [2, 6.4, 10e-6]]) {
+      S.off((k - 1) * 8, -row + -1.0);
       S.R('RA' + k, 'VS1', 'B' + k, 100000, 2.0, row - 0.8, 'v'); S.R('RB' + k, 'B' + k, 0, 100000, 2.0, row + 1.4, 'v');
       if (cb) S.C('CB' + k, 'B' + k, 0, cb, 3.2, row + 1.4, 'v');
       if (cb) S.R('RI' + k, 'B' + k, 'I' + k, 100000, 4.4, row + 0.2);

@@ -1355,5 +1355,25 @@
    "wrap": 26,
    "text": "V1, V2 and V3 in series are three test tones."
   }
+ ],
+ "sallen-key-low-pass-gbw-ruins-stopband": [
+  {
+   "at": [
+    8,
+    34
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: builds a 100 kHz, Q = 2 Sallen-Key low-pass twice from the same parts, with a 100 MHz and a 500 kHz op-amp.\n\nHOW IT WORKS: The filter relies on the amplifier gain being the same at the corner as at DC. The slow op-amp has a gain of only 5 at 100 kHz and loses it to the open-loop roll-off, which also adds phase lag. Run the AC analysis to see the two responses.\n\nWATCH: The fast amplifier gives 14.0 dB at 100 kHz, 32.0 dB down at 1 MHz and 70.9 dB down at 10 MHz. The slow one gives 4.0 dB at 100 kHz, 46.9 dB down at 1 MHz and only 64.0 dB down at 10 MHz.\n\nTRY: Raise the slow op-amp to 5 MHz and compare it with the fast curve. A rule of thumb is a gain-bandwidth 50 to 100 times the corner for a Q of 2."
+  }
+ ],
+ "cascaded-rc-filters-loading-between-stages": [
+  {
+   "at": [
+    39,
+    8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: compares two 1 k, 100 nF RC sections in cascade with and without a buffer between them. Run the AC analysis.\n\nHOW IT WORKS: A single section has its corner at 1.59 kHz. In the direct cascade the second section draws current from the first. The buffer removes the loading.\n\nWATCH: The direct cascade has its 3 dB corner at 594 Hz and the buffered one at 1022 Hz. At 1.59 kHz they are -9.53 dB and -6.01 dB. At 10 kHz they are -32.64 dB and -32.14 dB.\n\nTRY: Make the second section 10 k and 10 nF and the loading falls, because its impedance is ten times higher. Scale each stage up in impedance by about ten for a cascade without buffers."
+  }
  ]
 }

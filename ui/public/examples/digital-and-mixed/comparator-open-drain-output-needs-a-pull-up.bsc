@@ -11,35 +11,38 @@
     {"id":"U1","type":"comparator","pins":[[8,22],[8,20],[14,21],[11,19],[11,23]],"p":{"tpd":0.000001,"opendrain":1}},
     {"id":"RP1","type":"res","pins":[[11,9],[11,13]],"p":{"r":10000}},
     {"id":"CL1","type":"cap","pins":[[18,19],[18,23]],"p":{"c":1e-10}},
-    {"id":"U2","type":"comparator","pins":[[8,60],[8,58],[14,59],[11,57],[11,61]],"p":{"tpd":0.000001,"opendrain":1}},
-    {"id":"CL2","type":"cap","pins":[[18,57],[18,61]],"p":{"c":1e-10}},
+    {"id":"U2","type":"comparator","pins":[[22,22],[22,20],[28,21],[25,19],[25,23]],"p":{"tpd":0.000001,"opendrain":1}},
+    {"id":"CL2","type":"cap","pins":[[32,19],[32,23]],"p":{"c":1e-10}},
     {"id":"GND1","type":"gnd","pins":[[11,33]]},
     {"id":"GND2","type":"gnd","pins":[[11,42]]},
     {"id":"GND3","type":"gnd","pins":[[11,51]]},
     {"id":"GND4","type":"gnd","pins":[[11,23]]},
     {"id":"GND5","type":"gnd","pins":[[18,23]]},
-    {"id":"GND6","type":"gnd","pins":[[11,61]]},
-    {"id":"GND7","type":"gnd","pins":[[18,61]]}
+    {"id":"GND6","type":"gnd","pins":[[25,23]]},
+    {"id":"GND7","type":"gnd","pins":[[32,23]]}
   ],
   "wires": [
-    [11,28,11,29], [11,18,11,19], [11,8,11,9], [11,56,11,57], [14,59,15,59], [15,57,15,59],
-    [15,57,18,57], [14,21,15,21], [15,19,15,21], [15,19,16,19], [16,19,18,19], [16,13,16,19],
-    [11,13,16,13], [6,38,7,38], [7,38,11,38], [6,20,6,38], [6,20,8,20], [7,38,7,58],
-    [7,58,8,58], [6,47,11,47], [6,47,6,60], [6,60,8,60], [11,47,13,47], [13,36,13,47],
-    [7,36,13,36], [7,22,7,36], [7,22,8,22]
+    [11,28,11,29], [11,18,11,19], [11,8,11,9], [25,18,25,19], [28,21,29,21], [29,19,29,21],
+    [29,19,32,19], [14,21,15,21], [15,19,15,21], [15,19,16,19], [16,19,18,19], [16,13,16,19],
+    [11,13,16,13], [6,38,11,38], [6,20,6,26], [6,26,6,38], [6,20,8,20], [6,26,20,26],
+    [20,20,20,26], [20,20,22,20], [5,47,11,47], [5,22,5,47], [5,22,8,22], [11,47,21,47],
+    [21,22,21,47], [21,22,22,22]
   ],
   "labels": [
     {"name":"VCC","at":[11,28]},
     {"name":"VCC","at":[11,18]},
     {"name":"VCC","at":[11,8]},
-    {"name":"VCC","at":[11,56]},
+    {"name":"VCC","at":[25,18]},
     {"name":"WITH_PULL_UP","at":[14,21]},
-    {"name":"NO_PULL_UP","at":[14,59]},
+    {"name":"NO_PULL_UP","at":[28,21]},
     {"name":"INPUT","at":[11,47]}
   ],
   "probes": [
     {"label":"V with pull-up","kind":"v","at":[14,21]},
-    {"label":"V no pull-up","kind":"v","at":[14,59]},
+    {"label":"V no pull-up","kind":"v","at":[28,21]},
     {"label":"V input","kind":"v","at":[11,47]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[39,7],"text":"WHAT IT DOES: shows an open-drain comparator with and without a pull-up resistor, with a\n500 Hz sine at its input.\n\nHOW IT WORKS: An open-drain output can pull down and has no way to pull up. The input\nswings 0.5 V to 2.5 V around a threshold of 1.5 V. The first output has 10 k to 3.3 V\nand 100 pF. The second has the capacitor only.\n\nWATCH: With the pull-up the output swings between 0.003 V and 3.300 V. Without it the\noutput stays at 0.000 V and never goes high.\n\nTRY: Make the pull-up 100 k and the rising edge slows by ten times. Choose the pull-up\nfor the speed and the current sink you need.","explain":true}
   ]
 }

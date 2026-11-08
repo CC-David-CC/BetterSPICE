@@ -1,4 +1,4 @@
-import { sch, SIM, NML, NM, PM, D4148, D4007, D5819, zen } from './_an.mjs';
+import { sch, SIM, NML, NM, PM, D4148, D4007, D5819, zen } from './_ex.mjs';
 
 // Common circuits that are usually built wrong, part 1: gate drive and switching (agent EX, 2026-11-08).
 // Every circuit shows the right way and, next to it, the usual mistake with its measured effect.
@@ -11,6 +11,7 @@ export default function (def) {
     S.V('VD', 'vpwl', 'DRV', 0, { points: [[0, 0], [8e-3, 0], [8.0001e-3, 3.3], [12e-3, 3.3], [12.0001e-3, 0], [1, 0]] }, 0, 3.2);
     S.V('VE', 'vpwl', 'EN', 0, { points: [[0, 0], [4e-3, 0], [4.0001e-3, 3.3], [1, 3.3]] }, 0, 4.8);
     for (const [k, row] of [[1, 0], [2, 4]]) {
+      S.off((k - 1) * 8, -row + 0);
       S.p('SW' + k, 'vswitch', 1.6, row + 3.2, 'r', ['DRV', 'DO' + k, 'EN', 0], { von: 2, voff: 1, ron: 50, roff: 1e9 });
       S.R('RUP' + k, 'VCC', 'GPIO' + k, 50000, 2.4, row + 1.6, 'v');
       S.R('RS' + k, 'DO' + k, 'GPIO' + k, 1, 2.4, row + 3.2);
@@ -30,13 +31,14 @@ export default function (def) {
     S.V('VG', 'vpulse', 'GATE', 0, { v1: 0, v2: 5, delay: 5e-3, rise: 1e-7, fall: 1e-7, width: 12e-3, period: 1 }, 0, 3.6);
     const K = { vcoil: 12, rcoil: 400, lcoil: 0.5, t_op: 2e-3, t_rel: 0.5e-3, vpick: 9, vdrop: 1.2 };
     for (const [k, row] of [[1, 0], [2, 3.6], [3, 7.2]]) {
+      S.off((k - 1) * 8, -row + 0);
       S.p('K' + k, 'relay', 2.4, row, 'r', ['V12', 'D' + k, 'V5', 'C' + k], K, 'spst_no');
       S.R('RC' + k, 'C' + k, 0, 1000, 4.4, row + 0.6, 'v');
       S.p('M' + k, 'nmos', 2.4, row + 2.2, 'r', ['D' + k, 'GATE', 0], NML);
+      if (k === 1) S.D('DF1', 'D1', 'V12', D4007, 1.2, row + 1.6, 'v');
+      if (k === 2) { S.D('DF2', 'D2', 'X2', D4007, 1.2, row + 1.6, 'v'); S.R('RF2', 'X2', 'V12', 1000, 1.6, row + 2.0, 'v'); }
+      if (k === 3) { S.D('DF3', 'D3', 'X3', D4007, 1.2, row + 1.6, 'v'); S.D('ZF3', 'V12', 'X3', zen(24, 2), 1.6, row + 2.0, 'v'); }
     }
-    S.D('DF1', 'D1', 'V12', D4007, 1.2, 1.6, 'v');
-    S.D('DF2', 'D2', 'X2', D4007, 1.2, 5.2, 'v'); S.R('RF2', 'X2', 'V12', 1000, 1.6, 5.6, 'v');
-    S.D('DF3', 'D3', 'X3', D4007, 1.2, 8.8, 'v'); S.D('ZF3', 'V12', 'X3', zen(24, 2), 1.6, 9.2, 'v');
     S.v('V gate', 'GATE').v('V drain1', 'D1').v('V drain2', 'D2').v('V drain3', 'D3').v('V contact1', 'C1').v('V contact2', 'C2').v('V contact3', 'C3');
   });
 
@@ -47,6 +49,7 @@ export default function (def) {
     S.DC('V24', 'V24', 24, 0, 0);
     S.V('VG', 'vpulse', 'GATE', 0, { v1: 0, v2: 5, delay: 2e-3, rise: 1e-7, fall: 1e-7, width: 18e-3, period: 1 }, 0, 3.6);
     S.L('L1', 'V24', 'A1', 0.2, 2.4, 0, 'v', { dcr: 40 }); S.p('M1', 'nmos', 2.4, 2.4, 'r', ['A1', 'GATE', 0], NML); S.D('DAV1', 0, 'A1', zen(60, 0.3), 3.6, 3.6, 'v');
+    S.off(8, -5);
     S.L('L2', 'V24', 'A2', 0.2, 2.4, 5, 'v', { dcr: 40 }); S.p('M2', 'nmos', 2.4, 7.4, 'r', ['A2', 'GATE', 0], NML); S.D('DAV2', 0, 'A2', zen(60, 0.3), 3.6, 8.6, 'v');
     S.D('DF2', 'A2', 'V24', D4007, 1.2, 6.2, 'v');
     S.v('V gate', 'GATE').v('V drain1', 'A1').v('V drain2', 'A2').i('I avalanche', 'DAV1').i('I coil1', 'L1').i('I coil2', 'L2');
@@ -58,6 +61,7 @@ export default function (def) {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vpulse', 'VS', 0, { v1: 0, v2: 12, delay: 2e-7, rise: 2e-9, fall: 2e-9, width: 1e-3, period: 2e-3 }, 0, 0);
     for (const [k, row, rs, cs] of [[1, -2, null, null], [2, 1, 5, 1e-9], [3, 4, 68, 1e-9], [4, 7, 1000, 1e-9]]) {
+      S.off((k - 1) * 8, -row + -2);
       S.L('LP' + k, 'VS', 'N' + k, 1e-6, 2.4, row - 0.5, 'h', { dcr: 0.1 });
       S.C('CN' + k, 'N' + k, 0, 200e-12, 3.6, row + 0.6, 'v');
       if (rs) { S.R('RS' + k, 'N' + k, 'S' + k, rs, 4.6, row, 'h'); S.C('CS' + k, 'S' + k, 0, cs, 5.6, row + 0.6, 'v'); }
@@ -73,6 +77,7 @@ export default function (def) {
     S.V('VC', 'vpwl', 'CMD', 0, { points: [[0, 0], [1e-6, 0], [1.01e-6, 5], [6e-6, 5], [6.01e-6, 0], [1.1e-5, 0], [1.101e-5, 5], [1.6e-5, 5], [1.601e-5, 0], [2.1e-5, 0], [2.101e-5, 5], [1, 5]] }, 0, 3.6);
     S.V('VN', 'vpwl', 'CMDN', 0, { points: [[0, 5], [1e-6, 5], [1.01e-6, 0], [6e-6, 0], [6.01e-6, 5], [1.1e-5, 5], [1.101e-5, 0], [1.6e-5, 0], [1.601e-5, 5], [2.1e-5, 5], [2.101e-5, 0], [1, 0]] }, 0, 5.4);
     for (const [k, row, cb] of [[1, 0, 1e-6], [2, 6, 47e-9]]) {
+      S.off((k - 1) * 8, -row + 0);
       const n = (x) => x + k;
       S.D('DB' + k, 'V12', n('BS'), D5819, 2.0, row - 1.2, 'h');
       S.C('CB' + k, n('BS'), n('SW'), cb, 3.4, row - 0.4, 'v'); S.R('RLK' + k, n('BS'), n('SW'), 100000, 4.0, row - 0.4, 'v');
@@ -91,6 +96,7 @@ export default function (def) {
     const S = sch(c, { W: 13, H: 12, labels: ['VBUS'] });
     S.DC('VB', 'VBUS', 24, 0, 0);
     for (const [k, row, td] of [[1, 0, 0], [2, 6, 2e-7]]) {
+      S.off((k - 1) * 8, -row + 0);
       S.R('RB' + k, 'VBUS', 'B' + k, 0.05, 2.0, row - 0.8);
       S.R('RGH' + k, 'GH' + k, 'GHI' + k, 10, 2.6, row + 0.4);
       S.R('RGL' + k, 'GL' + k, 'GLI' + k, 10, 2.6, row + 3);

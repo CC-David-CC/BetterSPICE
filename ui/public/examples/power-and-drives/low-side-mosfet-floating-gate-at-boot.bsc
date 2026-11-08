@@ -15,47 +15,50 @@
     {"id":"RG1","type":"res","pins":[[26,20],[30,20]],"p":{"r":100}},
     {"id":"M1","type":"nmos","pins":[[37,18],[34,20],[37,22]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
     {"id":"RL1","type":"res","pins":[[36,9],[36,13]],"p":{"r":24}},
-    {"id":"SW2","type":"vswitch","pins":[[12,45],[16,45],[13,47],[15,47]],"p":{"von":2,"voff":1,"ron":50,"roff":1000000000}},
-    {"id":"RUP2","type":"res","pins":[[22,36],[22,40]],"p":{"r":50000}},
-    {"id":"RS2","type":"res","pins":[[20,45],[24,45]],"p":{"r":1}},
-    {"id":"RG2","type":"res","pins":[[26,38],[30,38]],"p":{"r":100}},
-    {"id":"M2","type":"nmos","pins":[[37,36],[34,38],[37,40]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
-    {"id":"RL2","type":"res","pins":[[36,27],[36,31]],"p":{"r":24}},
-    {"id":"RP1","type":"res","pins":[[28,25],[28,29]],"p":{"r":10000}},
+    {"id":"SW2","type":"vswitch","pins":[[34,29],[38,29],[35,31],[37,31]],"p":{"von":2,"voff":1,"ron":50,"roff":1000000000}},
+    {"id":"RUP2","type":"res","pins":[[44,18],[44,22]],"p":{"r":50000}},
+    {"id":"RS2","type":"res","pins":[[42,29],[46,29]],"p":{"r":1}},
+    {"id":"RG2","type":"res","pins":[[48,20],[52,20]],"p":{"r":100}},
+    {"id":"M2","type":"nmos","pins":[[59,18],[56,20],[59,22]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"RL2","type":"res","pins":[[58,9],[58,13]],"p":{"r":24}},
+    {"id":"RP1","type":"res","pins":[[50,9],[50,13]],"p":{"r":10000}},
     {"id":"GND1","type":"gnd","pins":[[8,13]]},
     {"id":"GND2","type":"gnd","pins":[[8,22]]},
     {"id":"GND3","type":"gnd","pins":[[8,31]]},
     {"id":"GND4","type":"gnd","pins":[[8,40]]},
     {"id":"GND5","type":"gnd","pins":[[15,31]]},
     {"id":"GND6","type":"gnd","pins":[[37,22]]},
-    {"id":"GND7","type":"gnd","pins":[[15,47]]},
-    {"id":"GND8","type":"gnd","pins":[[37,40]]},
-    {"id":"GND9","type":"gnd","pins":[[28,29]]}
+    {"id":"GND7","type":"gnd","pins":[[37,31]]},
+    {"id":"GND8","type":"gnd","pins":[[59,22]]},
+    {"id":"GND9","type":"gnd","pins":[[50,13]]}
   ],
   "wires": [
-    [8,17,8,18], [22,17,22,18], [22,35,22,36], [16,29,20,29], [16,45,20,45], [30,38,34,38],
-    [37,13,37,18], [36,13,37,13], [37,31,37,36], [36,31,37,31], [30,20,34,20], [30,20,30,25],
-    [28,25,30,25], [22,40,24,40], [24,40,26,40], [26,38,26,40], [24,40,24,45], [22,22,24,22],
-    [24,22,26,22], [26,20,26,22], [24,22,24,29], [8,36,10,36], [10,36,13,36], [13,31,13,36],
-    [10,36,10,48], [10,48,13,48], [13,47,13,48], [8,27,10,27], [10,27,10,29], [10,29,11,29],
-    [11,29,12,29], [11,29,11,45], [11,45,12,45], [8,9,36,9], [36,9,38,9], [38,9,38,27],
-    [36,27,38,27]
+    [8,17,8,18], [22,17,22,18], [44,17,44,18], [16,29,20,29], [38,29,42,29], [52,20,56,20],
+    [37,13,37,18], [36,13,37,13], [59,13,59,18], [58,13,59,13], [22,22,24,22], [24,22,26,22],
+    [26,20,26,22], [24,22,24,29], [44,22,46,22], [46,22,48,22], [48,20,48,22], [46,22,46,29],
+    [8,27,10,27], [10,27,10,29], [10,29,11,29], [11,29,12,29], [11,29,11,34], [11,34,26,34],
+    [26,29,26,34], [26,29,34,29], [30,20,33,20], [33,20,34,20], [33,7,33,20], [33,7,50,7],
+    [50,7,50,9], [8,36,13,36], [13,31,13,35], [13,35,13,36], [13,35,35,35], [35,31,35,35],
+    [8,9,32,9], [32,9,36,9], [32,6,32,9], [32,6,58,6], [58,6,58,9]
   ],
   "labels": [
     {"name":"VCC","at":[8,17]},
     {"name":"VCC","at":[22,17]},
-    {"name":"VCC","at":[22,35]},
+    {"name":"VCC","at":[44,17]},
     {"name":"PIN_OK","at":[22,22]},
-    {"name":"PIN_FLOATING","at":[22,40]},
+    {"name":"PIN_FLOATING","at":[44,22]},
     {"name":"GATE_OK","at":[30,20]},
-    {"name":"GATE_FLOATING","at":[30,38]}
+    {"name":"GATE_FLOATING","at":[52,20]}
   ],
   "probes": [
     {"label":"V pin ok","kind":"v","at":[22,22]},
-    {"label":"V pin floating","kind":"v","at":[22,40]},
+    {"label":"V pin floating","kind":"v","at":[44,22]},
     {"label":"V gate ok","kind":"v","at":[30,20]},
-    {"label":"V gate floating","kind":"v","at":[30,38]},
+    {"label":"V gate floating","kind":"v","at":[52,20]},
     {"label":"I lamp ok","kind":"i","part":"RL1"},
     {"label":"I lamp floating","kind":"i","part":"RL2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,45],"text":"WHAT IT DOES: switches a 24 ohm lamp from 12 V with a logic-level MOSFET, twice, to show\nwhat a microcontroller pin does while it boots.\n\nHOW IT WORKS: While it boots the pin is not driven. Only a weak 50 k pull-up to 3.3 V\nsits on the gate. The upper circuit has a 100 ohm gate resistor and a 10 k pull-down,\nwhich forms a divider with the pull-up. The lower circuit has the gate resistor only.\nThe firmware enables the driver at 4 ms and turns both lamps on from 8 ms to 12 ms.\n\nWATCH: During boot the gate with the pull-down sits at 0.55 V and its lamp current is 25\npA. The gate without it sits at 3.3 V and the lamp takes 0.499 A. After 4 ms both gates\nare driven low. From 8 ms to 12 ms both lamps take 0.499 A.\n\nTRY: Make the pull-down larger and watch the boot-time gate voltage rise toward 3.3 V.\nThe pull-down must be much smaller than the pull-up. Keep the gate resistor, it limits\nthe current into the gate capacitance.","explain":true}
   ]
 }

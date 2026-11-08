@@ -150,5 +150,25 @@
    "wrap": 36,
    "text": "Both flip-flops have D tied to their own nQ, so each one toggles on every rising edge of its clock. The second is clocked by Q1, not by X1, which is what makes the divide-by-4."
   }
+ ],
+ "crystal-load-capacitors-set-the-frequency": [
+  {
+   "at": [
+    41,
+    8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: runs three Pierce oscillators with the same 4 MHz crystal (16 pF load) and different load capacitors.\n\nHOW IT WORKS: The crystal sees C1 and C2 in series, plus about 3 pF of stray capacitance, so 27 pF gives 16 pF. The frequency is measured from the zero crossings of the collector in the last 60 us.\n\nWATCH: With 27 pF the frequency is 3 999 973 Hz, -6.7 ppm from the crystal. With 10 pF it is 4 000 295 Hz, +74 ppm. With 100 pF it is 3 999 438 Hz, -141 ppm.\n\nTRY: Compute C1 and C2 from the load capacitance in the datasheet, C = 2 (CL - Cstray). The crystal drive level and the gain of the amplifier must also be checked."
+  }
+ ],
+ "555-astable-duty-below-50-percent-steering-diode": [
+  {
+   "at": [
+    6,
+    40
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: builds two 555 astable oscillators, the standard one and one with a steering diode across the timing resistor.\n\nHOW IT WORKS: In the standard circuit RA, RB and 10 nF charge to two thirds of the supply and RB discharges to one third. The output is high while the capacitor charges through RA and RB, so the duty cycle is above 50 percent. A diode across RB lets the capacitor charge through RA alone.\n\nWATCH: The standard circuit has a duty cycle of 51.3 percent at 6.46 kHz, with RA = 2.2 k and RB = 10 k. The circuit with the diode has 22.4 percent at 11.05 kHz.\n\nTRY: Set RA to 10 k in the diode circuit and the duty cycle goes to about half. The diode drop makes the real duty cycle a little lower than the 0.693 R C estimate."
+  }
  ]
 }

@@ -61,5 +61,8 @@
     {"label":"V linear 0c","kind":"v","at":[20,13]},
     {"label":"V linear 25c","kind":"v","at":[24,13]},
     {"label":"V linear 50c","kind":"v","at":[28,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[39,7],"text":"WHAT IT DOES: converts the resistance of a 10 k NTC (B = 3950) to a voltage at 0, 25 and\n50 degrees with a plain divider and with a linearised one.\n\nHOW IT WORKS: The plain divider has 10 k in series. The linearised circuit has 33.2 k in\nparallel with the NTC and 9.76 k in series. The parallel resistor flattens the steep end\nof the curve. The values were found by searching for the best straight line over this\nrange.\n\nWATCH: The plain divider gives 2.540 V, 1.645 V and 0.869 V. Its mid-point is 3.57\npercent of the span below the straight line. The linearised one gives 2.082 V, 1.451 V\nand 0.820 V and the mid-point is within 0.006 percent of the line.\n\nTRY: Change the range to 0 to 100 degrees by setting the third thermistor to 100\ndegrees. The straight line no longer fits the mid-point, so the values have to be found\nagain.","explain":true}
   ]
 }

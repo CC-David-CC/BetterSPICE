@@ -1877,5 +1877,55 @@
    "wrap": 30,
    "text": "U1 compares V1 with ground and goes to the supply or to 0 V, depending on which is higher."
   }
+ ],
+ "opamp-capacitive-load-isolation-resistor": [
+  {
+   "at": [
+    6,
+    39
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: drives 10 nF of cable capacitance from a unity-gain follower in three ways and compares the response to a 1 V step.\n\nHOW IT WORKS: The amplifier (1 MHz gain-bandwidth, 50 ohm output resistance) and the load capacitor form a pole at 318 kHz inside the loop bandwidth. The first circuit has nothing else. The second adds 100 ohm in series but still takes feedback from the capacitor. The third also takes high-frequency feedback from the amplifier output through 10 nF and keeps 1 k from the load for DC.\n\nWATCH: The bare follower overshoots to 1.382 V. The isolation resistor alone is worse, 1.579 V. With dual feedback the peak is 1.064 V and the output settles to 1.000 V.\n\nTRY: Reduce the 10 nF feedback capacitor and the overshoot grows toward the isolation-only result. Increase the load capacitor and the isolation resistor must grow with it."
+  }
+ ],
+ "half-wave-precision-rectifier-clamp-diode": [
+  {
+   "at": [
+    33,
+    6
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: rectifies a 20 kHz, 1 V sine without the diode drop, with and without the clamp diode that keeps the op-amp out of saturation.\n\nHOW IT WORKS: Both circuits are inverting, so the output is the positive half of the negated input. The op-amp slews at 1 V per microsecond. On the blocked half-cycle the output of the upper circuit sits one diode drop below zero. The lower circuit has no clamp diode, so its output goes to the negative rail.\n\nWATCH: The output of the clamped circuit averages 0.314 V against 0.318 V for an ideal rectifier. The one without the clamp averages 0.097 V. The amplifier output reaches 15.00 V negative without the clamp and only 0.48 V with it.\n\nTRY: Raise the frequency in steps and compare the two outputs. Replace the op-amp by a faster one and the unclamped circuit recovers sooner."
+  }
+ ],
+ "split-supply-virtual-ground-divider-versus-buffer": [
+  {
+   "at": [
+    6,
+    47
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a 6 V mid-rail from a 12 V supply with a divider and with two op-amp followers, and loads it with 10 mA at 2 ms.\n\nHOW IT WORKS: The divider is two 1 k resistors, so its source resistance is 500 ohm. The followers each have their own 10 k divider. One has 10 uF on its output and one has nothing.\n\nWATCH: Before the load all three are at 6.000 V. With the load the divider sags to 3.273 V and both followers hold 6.00 V. At the instant of the load step the follower with 10 uF dips by 8.8 mV and the bare one by 230 mV.\n\nTRY: Put a larger capacitor on the output of the follower and compare the dip at the load step."
+  }
+ ],
+ "single-supply-bias-divider-needs-a-filter-capacitor": [
+  {
+   "at": [
+    53,
+    6
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: amplifies a 10 mV, 100 Hz signal from a 100 k source with gain 11 in a single-supply amplifier, with 100 mV of 1 kHz ripple on the 9 V supply.\n\nHOW IT WORKS: In the upper circuit the bias divider drives the input directly. In the lower circuit a 10 uF capacitor shunts the divider and 100 k from the divider feeds the input. The gain for the bias point is the same as for the signal because the feedback network is grounded through a capacitor.\n\nWATCH: The ripple at the output of the upper circuit is 0.367 V at 1 kHz, ten times the 0.037 V signal. In the lower circuit the ripple is 0.00008 V and the signal is 0.055 V.\n\nTRY: Make the 10 uF capacitor 100 nF and the ripple at 1 kHz returns, because the capacitor now filters only the highest frequencies. The bias decoupling must be large for the lowest ripple frequency."
+  }
+ ],
+ "op-amp-input-overvoltage-series-resistor-and-clamps": [
+  {
+   "at": [
+    49,
+    8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: applies a 24 V fault from 10 ms to 30 ms to the input of a 5 V op-amp follower with clamp diodes, with 10 ohm and 1 k in series.\n\nHOW IT WORKS: The source normally gives 2.5 V. The Schottky diodes to the 5 V supply and to ground are the clamps. The source is ideal, so the series resistor sets the current in the diode.\n\nWATCH: The input is held at 5.37 V with 10 ohm and 5.18 V with 1 k. The diode current is 1.863 A with 10 ohm and 18.8 mA with 1 k.\n\nTRY: Use a 100 k source resistance and the clamp current falls further. Check the supply, because the clamp current flows into it and can raise it."
+  }
  ]
 }

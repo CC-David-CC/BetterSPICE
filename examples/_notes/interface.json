@@ -632,5 +632,35 @@
    "wrap": 20,
    "text": "The LED is on the data line and blinks with the bits as they go out."
   }
+ ],
+ "i2c-pull-up-resistor-window-rise-time-and-low-level": [
+  {
+   "at": [
+    59,
+    7
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: drives the same 200 pF I2C line through 1 k, 4.7 k and 33 k pull-ups to 3.3 V, with a driver of 30 ohm.\n\nHOW IT WORKS: The rise time from 30 percent to 70 percent is 0.85 R C. The standard mode limit is 1000 ns and the fast mode limit is 300 ns. The pull-up must also be large enough for the driver to hold the low level and for the 3 mA sink current limit.\n\nWATCH: The rise times are 169 ns, 796 ns and 5592 ns. The low levels are 96 mV, 21 mV and 3 mV. The 1 k value meets fast mode, the 4.7 k value meets standard mode and 33 k meets neither.\n\nTRY: Reduce the bus capacitance to 100 pF and each rise time halves. Add a third device and the capacitance rises, so the largest allowed pull-up falls."
+  }
+ ],
+ "mosfet-level-shifter-missing-pull-up": [
+  {
+   "at": [
+    55,
+    7
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: translates between a 3.3 V side and a 5 V side with one BSS138-type MOSFET, once with both pull-ups and once with the 3.3 V pull-up missing.\n\nHOW IT WORKS: The gate is at 3.3 V. The 5 V side is pulled up by 10 k, and so is the 3.3 V side in the first circuit. A low on either side pulls the other low. The 5 V side is pulled low from 40 us to 80 us and the 3.3 V side from 140 us to 180 us.\n\nWATCH: With both pull-ups the idle levels are 3.300 V and 5.000 V. With the 3.3 V pull-up missing the high level on that side is only 2.00 V, and 2.155 V after the first low pulse. Both circuits pull the other side to 0.043 V or less when one side is low.\n\nTRY: Add the missing 10 k pull-up and the level returns to 3.3 V. The levels shown at the input of a 3.3 V part must be above its input-high threshold."
+  }
+ ],
+ "rs485-idle-bus-failsafe-bias-resistors": [
+  {
+   "at": [
+    62,
+    7
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: compares an idle RS-485 bus with and without failsafe bias resistors, followed by a data burst.\n\nHOW IT WORKS: The 120 ohm termination makes the differential voltage zero when all drivers are off. In the lower circuit 680 ohm from A to 5 V and from B to ground make a divider with the termination. The interference is 0.16 V at 200 kHz. The receiver has 50 mV of hysteresis. The burst is a 2 V pulse from 100 us to 200 us and the opposite from 200 us to 300 us.\n\nWATCH: During the first 100 us the unbiased bus is at zero average with a 0.161 V swing and the receiver gives 40 edges. The biased bus is at 0.365 V average (0.216 V to 0.514 V) and gives no edge. The biased receiver follows the burst with 2 edges.\n\nTRY: Remove one bias resistor and the idle voltage falls. Use bias values that keep the idle voltage above the receiver threshold with the noise at its worst."
+  }
  ]
 }

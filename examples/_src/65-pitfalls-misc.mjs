@@ -1,4 +1,4 @@
-import { sch, SIM, NM, NML, SKY, D4148, Q3904, zen } from './_an.mjs';
+import { sch, SIM, NM, NML, SKY, D4148, Q3904, zen } from './_ex.mjs';
 
 // Common circuits that are usually built wrong, part 6: sensing, power-path and parasitics (agent EX, 2026-11-08).
 const OPA = { gain: 1e5, gbw: 1e6, slew: 1e7, rail: 0, rout: 50 };
@@ -51,8 +51,10 @@ export default function (def) {
     S.R('RA', 'S1', 'A', 0.1, 2.2, -1.2); S.R('RB', 'S2', 'B', 0.1, 2.2, 0.8);
     S.R('RLD1', 'O1', 0, 12, 7.0, 0.0, 'v');
     S.p('J1', 'res', 4.4, -0.2, 'h', ['A', 'O1'], { r: 0.001 }); S.p('J2', 'res', 4.4, 1.2, 'h', ['B', 'O1'], { r: 0.001 });
+    S.off(10, -4.6);
     S.R('RC1', 'S1', 'AA', 0.1, 2.2, 4.4); S.R('RC2', 'S2', 'BB', 0.1, 2.2, 6.4);
     S.D('DA', 'AA', 'O2', SKY, 4.4, 4.2, 'h'); S.D('DB', 'BB', 'O2', SKY, 4.4, 6.0, 'h'); S.R('RLD2', 'O2', 0, 12, 7.0, 5.0, 'v');
+    S.off(20, -10);
     S.R('RE1', 'S1', 'AI', 0.1, 2.2, 9.6); S.R('RE2', 'S2', 'BI', 0.1, 2.2, 12.0);
     for (const [k, row, nets] of [['A', 9.6, ['AI', 'GA', 'O3']], ['B', 12.0, ['BI', 'GB', 'O3']]]) {
       S.p('M' + k, 'pmos', 5.2, row, 'r', nets, PMP, 'power');
@@ -69,6 +71,7 @@ export default function (def) {
     S.DC('V5', 'VCC', 5, 0, 0);
     S.V('V1', 'vpwl', 'SRC', 0, { points: [[0, 2.5], [10e-3, 2.5], [10.1e-3, 24], [30e-3, 24], [30.1e-3, 2.5], [1, 2.5]] }, 0, 1.8);
     for (const [k, row, rs] of [[1, -1.6, 10], [2, 4.4, 1000]]) {
+      S.off((k - 1) * 8, -row + -1.6);
       S.R('RS' + k, 'SRC', 'IN' + k, rs, 2.2, row - 0.4);
       S.D('DU' + k, 'IN' + k, 'VCC', SKY, 3.4, row - 1.6, 'v'); S.D('DL' + k, 0, 'IN' + k, SKY, 3.4, row + 1.4, 'v');
       A5(S, 'U' + k, 5.4, row, ['IN' + k, 'O' + k, 'O' + k, 'VCC', 0]);
@@ -97,6 +100,7 @@ export default function (def) {
     const S = sch(c, { W: 13, H: 12 });
     S.DC('V5', 'VS', 5, 0, 0);
     for (const [k, row, hasC, lp] of [[1, -1.6, false, 1e-9], [2, 3.0, true, 1e-9], [3, 7.6, true, 15e-9]]) {
+      S.off((k - 1) * 8, -row + -1.6);
       S.L('LT' + k, 'VS', 'P' + k, 10e-9, 2.0, row - 0.4, 'h');
       if (hasC) { S.L('LC' + k, 'P' + k, 'Q' + k, 1e-9, 3.8, row + 1.2, 'v'); S.C('CD' + k, 'Q' + k, 0, 100e-9, 3.8, row + 3.0, 'v', { esr: 0.02 }); }
       S.L('LP' + k, 'P' + k, 'IC' + k, lp, 5.6, row - 0.4, 'h');
@@ -137,6 +141,7 @@ export default function (def) {
     S.DC('V24', 'V24', 24, 0, 0);
     S.V('V1', 'vpulse', 'DRV', 0, { v1: 0, v2: 12, delay: 5e-8, rise: 3e-9, fall: 3e-9, width: 1e-7, period: 4e-7 }, 0, 1.8);
     for (const [k, row, rg] of [[1, -1.8, 0.5], [2, 3.8, 10]]) {
+      S.off((k - 1) * 8, -row + -1.8);
       S.L('LG' + k, 'DRV', 'X' + k, 20e-9, 2.2, row - 0.4, 'h'); S.R('RG' + k, 'X' + k, 'G' + k, rg, 3.8, row - 0.4);
       S.R('RLD' + k, 'V24', 'D' + k, 24, 5.6, row - 1.4, 'v');
       S.p('M' + k, 'nmos', 5.4, row + 0.6, 'r', ['D' + k, 'G' + k, 0], NM);
@@ -151,6 +156,7 @@ export default function (def) {
     S.DC('V33', 'VCC', 3.3, 0, 0); S.DC('VT', 'THR', 1.5, 0, 1.8);
     S.V('V1', 'vsin', 'IN', 0, { amp: 1, freq: 500, offset: 1.5 }, 0, 3.6);
     for (const [k, row, pu] of [[1, -1.6, true], [2, 4.4, false]]) {
+      S.off((k - 1) * 8, -row + -1.6);
       S.p('U' + k, 'comparator', 3.2, row + 0.8, 'r', ['IN', 'THR', 'O' + k, 'VCC', 0], { tpd: 1e-6, opendrain: 1 });
       if (pu) S.R('RP' + k, 'VCC', 'O' + k, 10000, 5.2, row - 0.8, 'v');
       S.C('CL' + k, 'O' + k, 0, 100e-12, 6.2, row + 1.0, 'v');

@@ -5,42 +5,45 @@
   "description": "A 100 kHz Sallen-Key low-pass with Q = 2, built twice from the same resistors and capacitors. With a 100 MHz gain-bandwidth op-amp the response follows the design: 14 dB at the corner and 32 dB down at 1 MHz. With a 500 kHz op-amp, five times the corner, the gain has fallen by 100 kHz: the peak is only 4 dB, the response is different from the design, and above a few MHz the stopband is 7 dB worse. Op-amp bandwidth should be 50 to 100 times the filter corner.",
   "sim": {"dt":1e-7,"speed":0.00001,"vRange":2,"simulate":{"stop":0.0001,"maxStep":2e-7},"ac":{"source":"V1","fStart":1000,"fStop":100000000,"ppd":20}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[10,26],[10,30]],"p":{"amp":1,"freq":10000}},
+    {"id":"V1","type":"vsin","pins":[[10,25],[10,29]],"p":{"amp":1,"freq":10000}},
     {"id":"RA1","type":"res","pins":[[8,14],[12,14]],"p":{"r":1590}},
     {"id":"RB1","type":"res","pins":[[16,14],[20,14]],"p":{"r":1590}},
     {"id":"C11","type":"cap","pins":[[16,9],[20,9]],"p":{"c":1e-9}},
     {"id":"C21","type":"cap","pins":[[18,19],[18,23]],"p":{"c":1e-9}},
     {"id":"U1","type":"opamp","variant":"3pin","pins":[[24,18],[24,16],[30,17]],"p":{"gain":100000,"gbw":100000000,"slew":1000000000,"rail":0,"rout":1}},
-    {"id":"RG1","type":"res","pins":[[27,26],[27,30]],"p":{"r":10000}},
+    {"id":"RG1","type":"res","pins":[[27,25],[27,29]],"p":{"r":10000}},
     {"id":"RH1","type":"res","pins":[[25,9],[29,9]],"p":{"r":15000}},
-    {"id":"RA2","type":"res","pins":[[8,35],[12,35]],"p":{"r":1590}},
-    {"id":"RB2","type":"res","pins":[[16,35],[20,35]],"p":{"r":1590}},
-    {"id":"C12","type":"cap","pins":[[16,28],[20,28]],"p":{"c":1e-9}},
-    {"id":"C22","type":"cap","pins":[[18,41],[18,45]],"p":{"c":1e-9}},
-    {"id":"U2","type":"opamp","variant":"3pin","pins":[[24,44],[24,42],[30,43]],"p":{"gain":100000,"gbw":500000,"slew":1000000000,"rail":0,"rout":1}},
-    {"id":"RG2","type":"res","pins":[[27,51],[27,55]],"p":{"r":10000}},
-    {"id":"RH2","type":"res","pins":[[25,35],[29,35]],"p":{"r":15000}},
-    {"id":"GND1","type":"gnd","pins":[[10,30]]},
+    {"id":"RA2","type":"res","pins":[[34,14],[38,14]],"p":{"r":1590}},
+    {"id":"RB2","type":"res","pins":[[42,14],[46,14]],"p":{"r":1590}},
+    {"id":"C12","type":"cap","pins":[[42,9],[46,9]],"p":{"c":1e-9}},
+    {"id":"C22","type":"cap","pins":[[44,19],[44,23]],"p":{"c":1e-9}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[50,18],[50,16],[56,17]],"p":{"gain":100000,"gbw":500000,"slew":1000000000,"rail":0,"rout":1}},
+    {"id":"RG2","type":"res","pins":[[53,25],[53,29]],"p":{"r":10000}},
+    {"id":"RH2","type":"res","pins":[[51,9],[55,9]],"p":{"r":15000}},
+    {"id":"GND1","type":"gnd","pins":[[10,29]]},
     {"id":"GND2","type":"gnd","pins":[[18,23]]},
-    {"id":"GND3","type":"gnd","pins":[[27,30]]},
-    {"id":"GND4","type":"gnd","pins":[[18,45]]},
-    {"id":"GND5","type":"gnd","pins":[[27,55]]}
+    {"id":"GND3","type":"gnd","pins":[[27,29]]},
+    {"id":"GND4","type":"gnd","pins":[[44,23]]},
+    {"id":"GND5","type":"gnd","pins":[[53,29]]}
   ],
   "wires": [
-    [12,14,16,14], [16,9,16,14], [20,14,20,18], [20,18,20,19], [18,19,20,19], [20,18,24,18],
-    [12,35,16,35], [16,28,16,35], [20,35,20,41], [18,41,20,41], [20,41,20,44], [20,44,24,44],
-    [20,9,25,9], [25,9,25,11], [25,11,31,11], [31,11,31,17], [30,17,31,17], [23,42,24,42],
-    [23,40,23,42], [23,40,29,40], [29,40,32,40], [32,40,32,51], [27,51,32,51], [29,35,29,40],
-    [23,16,24,16], [23,14,23,16], [23,14,29,14], [29,9,29,10], [29,10,29,14], [29,10,32,10],
-    [32,10,32,26], [27,26,32,26], [8,26,10,26], [8,26,8,35], [8,14,8,26], [20,28,25,28],
-    [25,28,25,33], [25,33,25,35], [25,33,31,33], [31,33,31,43], [30,43,31,43]
+    [12,14,16,14], [16,9,16,14], [38,14,42,14], [42,9,42,14], [20,14,20,18], [20,18,20,19],
+    [18,19,20,19], [20,18,24,18], [46,14,46,18], [46,18,46,19], [44,19,46,19], [46,18,50,18],
+    [20,9,25,9], [25,9,25,11], [25,11,31,11], [31,11,31,17], [30,17,31,17], [46,9,51,9],
+    [51,9,51,11], [51,11,57,11], [57,11,57,17], [56,17,57,17], [22,16,24,16], [22,16,22,25],
+    [22,25,27,25], [27,25,32,25], [32,9,32,25], [29,9,32,9], [48,16,50,16], [48,16,48,20],
+    [48,20,48,25], [48,25,53,25], [48,20,58,20], [58,9,58,20], [55,9,58,9], [8,25,10,25],
+    [8,14,8,25], [8,7,8,14], [8,7,34,7], [34,7,34,14]
   ],
   "labels": [
     {"name":"FAST","at":[20,9]},
-    {"name":"SLOW","at":[20,28]}
+    {"name":"SLOW","at":[46,9]}
   ],
   "probes": [
     {"label":"V fast","kind":"v","at":[20,9]},
-    {"label":"V slow","kind":"v","at":[20,28]}
+    {"label":"V slow","kind":"v","at":[46,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,34],"text":"WHAT IT DOES: builds a 100 kHz, Q = 2 Sallen-Key low-pass twice from the same parts,\nwith a 100 MHz and a 500 kHz op-amp.\n\nHOW IT WORKS: The filter relies on the amplifier gain being the same at the corner as at\nDC. The slow op-amp has a gain of only 5 at 100 kHz and loses it to the open-loop\nroll-off, which also adds phase lag. Run the AC analysis to see the two responses.\n\nWATCH: The fast amplifier gives 14.0 dB at 100 kHz, 32.0 dB down at 1 MHz and 70.9 dB\ndown at 10 MHz. The slow one gives 4.0 dB at 100 kHz, 46.9 dB down at 1 MHz and only\n64.0 dB down at 10 MHz.\n\nTRY: Raise the slow op-amp to 5 MHz and compare it with the fast curve. A rule of thumb\nis a gain-bandwidth 50 to 100 times the corner for a Q of 2.","explain":true}
   ]
 }

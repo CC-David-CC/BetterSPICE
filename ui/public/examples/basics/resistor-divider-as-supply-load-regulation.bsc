@@ -45,5 +45,8 @@
   "probes": [
     {"label":"V divider","kind":"v","at":[13,13]},
     {"label":"V buffered","kind":"v","at":[18,30]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[47,7],"text":"WHAT IT DOES: compares a resistor divider and a buffered divider as a 5 V supply for a 1\nk load that is switched on at 5 ms.\n\nHOW IT WORKS: The divider is 7 k and 5 k from 12 V, so its Thevenin voltage is 5 V and\nits source resistance is 2.92 k. The second divider has an op-amp follower that drives\nthe load.\n\nWATCH: Unloaded both are 5.000 V. With the load the plain divider falls to 1.277 V and\nthe buffered one holds 5.000 V.\n\nTRY: Reduce the divider resistors to a tenth and the divider holds better, at ten times\nthe current. A regulator or a buffer is the right way to supply current.","explain":true}
   ]
 }

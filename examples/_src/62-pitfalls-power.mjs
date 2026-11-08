@@ -1,4 +1,4 @@
-import { sch, SIM, NM, PM, SKY, D4148, D4007, Q3904, zen } from './_an.mjs';
+import { sch, SIM, NM, PM, SKY, D4148, D4007, Q3904, zen } from './_ex.mjs';
 
 // Common circuits that are usually built wrong, part 3: power path, protection and supply basics (agent EX, 2026-11-08).
 const PMP = { vto: -2, kp: 2, lambda: 0.01, bodyDiode: 1, cgs: 1e-9, cgd: 1e-10 };
@@ -11,7 +11,9 @@ export default function (def) {
     const S = sch(c, { W: 13, H: 12 });
     S.V('VB', 'vpwl', 'BAT', 0, { points: [[0, 0], [1e-3, 12], [20e-3, 12], [20.1e-3, -12], [1, -12]] }, 0, 0);
     S.D('D1', 'BAT', 'L1', SCH, 1.8, -2.4, 'h'); S.R('RL1', 'L1', 0, 4, 3.2, -1.4, 'v');
+    S.off(8, -4.2);
     S.p('M2', 'pmos', 2.2, 1.8, 'r', ['BAT', 0, 'L2'], PMP, 'power'); S.R('RL2', 'L2', 0, 4, 3.4, 2.6, 'v');
+    S.off(16, -8.8);
     S.p('M3', 'pmos', 2.2, 6.4, 'r', ['L3', 0, 'BAT'], PMP, 'power'); S.R('RL3', 'L3', 0, 4, 3.4, 7.2, 'v');
     S.v('V bat', 'BAT').v('V diode', 'L1').v('V pmos', 'L2').v('V backwards', 'L3').i('I diode', 'D1').i('I pmos', 'RL2').i('I backwards', 'RL3');
   });
@@ -22,11 +24,12 @@ export default function (def) {
     const S = sch(c, { W: 13, H: 12 });
     S.V('VU', 'vpulse', 'VCABLE', 0, { v1: 0, v2: 5, delay: 2e-5, rise: 5e-7, fall: 5e-7, width: 1, period: 2 }, 0, 0);
     for (const [k, row] of [[1, -2], [2, 2.4], [3, 6.8]]) {
+      S.off((k - 1) * 8, -row + -2);
       S.L('LC' + k, 'VCABLE', 'X' + k, 1.5e-6, 1.8, row - 0.4, 'h', { dcr: 0.05 });
       S.C('CC' + k, 'X' + k, 0, 22e-6, 3.0, row + 0.6, 'v', { esr: 0.005 }); S.R('RLD' + k, 'X' + k, 0, 50, 3.8, row + 0.6, 'v');
+      if (k === 2) S.D('DT2', 0, 'X2', zen(6.4, 0.3), 4.8, row + 1.0, 'v');
+      if (k === 3) S.C('CE3', 'X3', 0, 100e-6, 4.8, row + 0.6, 'v', { esr: 0.5 });
     }
-    S.D('DT2', 0, 'X2', zen(6.4, 0.3), 4.8, 3.4, 'v');
-    S.C('CE3', 'X3', 0, 100e-6, 4.8, 7.4, 'v', { esr: 0.5 });
     S.v('V cable', 'VCABLE').v('V ceramic', 'X1').v('V with tvs', 'X2').v('V damped', 'X3').i('I tvs', 'DT2');
   });
 
@@ -36,6 +39,7 @@ export default function (def) {
     const S = sch(c, { W: 13, H: 12 });
     S.V('VS', 'vpwl', 'SRC', 0, { points: [[0, 0], [2e-3, 14.4], [20e-3, 14.4], [20.01e-3, 40], [30e-3, 40], [30.01e-3, 14.4], [1, 14.4]] }, 0, 0);
     for (const [k, row, vz] of [[1, -2, 13.3], [2, 2.4, 17.8]]) {
+      S.off((k - 1) * 8, -row + -2);
       S.R('RS' + k, 'SRC', 'RAIL' + k, 0.5, 1.8, row - 0.4);
       S.D('DT' + k, 0, 'RAIL' + k, zen(vz, 0.3), 3.0, row + 0.8, 'v');
       S.R('RM' + k, 'RAIL' + k, 0, 100, 4.2, row + 0.8, 'v');
@@ -67,6 +71,7 @@ export default function (def) {
     S.DC('VI', 'VIN', 5, 0, 0); S.DC('VR', 'REF', 1.25, 0, 1.8);
     S.V('VL', 'vpulse', 'LDON', 0, { v1: 0, v2: 1, delay: 1e-4, rise: 1e-7, fall: 1e-7, width: 1, period: 2 }, 0, 3.6);
     for (const [k, row, esr] of [[1, -1, 0.005], [2, 5, 1]]) {
+      S.off((k - 1) * 8, -row + -1);
       S.p('U' + k, 'opamp', 2.0, row, 'r', ['FB' + k, 'REF', 'G' + k], { gain: 1e5, gbw: 1e6, slew: 1e7, rail: 0, rout: 100 }, '3pin');
       S.p('M' + k, 'pmos', 4.0, row, 'r', ['OUT' + k, 'G' + k, 'VIN'], PMP, 'power'); S.C('CG' + k, 'G' + k, 0, 1e-9, 3.2, row + 1.4, 'v');
       S.R('RA' + k, 'OUT' + k, 'FB' + k, 16400, 5.4, row - 0.4); S.R('RB' + k, 'FB' + k, 0, 10000, 6.0, row + 1.0, 'v');
@@ -84,6 +89,7 @@ export default function (def) {
     S.DC('V12', 'V12', 12, 0, 0);
     S.V('VL', 'vpulse', 'STEP', 0, { v1: 0, v2: 1, delay: 0.02, rise: 1e-6, fall: 1e-6, width: 1, period: 2 }, 0, 1.8);
     for (const [k, row, rd] of [[1, -2.6, 0.001], [2, 2.0, 10], [3, 6.6, 22]]) {
+      S.off((k - 1) * 8, -row + -2.6);
       S.R('RD' + k, 'V12', 'IN' + k, rd, 1.8, row - 0.4);
       S.p('U' + k, 'reg', 3.4, row + 0.2, 'r', ['IN' + k, 'OUT' + k, 0], { kind: 'ldo', vset: 5, vdo: 0.3, rout: 0.05, ilim: 1, iq: 1e-3 });
       S.R('RL' + k, 'OUT' + k, 0, 16.7, 5.2, row + 1.0, 'v');
@@ -99,6 +105,7 @@ export default function (def) {
     S.V('VS', 'vpwl', 'SRC', 0, { points: [[0, 10], [40e-3, 10], [50e-3, 16], [100e-3, 16], [1, 16]] }, 0, 0);
     S.V('VL', 'vpwl', 'LON', 0, { points: [[0, 1], [60e-3, 1], [60.001e-3, 0], [1, 0]] }, 0, 1.8);
     for (const [k, row, rs] of [[1, -2.4, 270], [2, 2.4, 180]]) {
+      S.off((k - 1) * 8, -row + -2.4);
       S.R('RS' + k, 'SRC', 'Z' + k, rs, 1.8, row - 0.4);
       S.D('DZ' + k, 0, 'Z' + k, zen(5.1, 3), 3.2, row + 0.8, 'v');
       S.p('SL' + k, 'vswitch', 4.4, row + 0.8, 'r', ['Z' + k, 'LS' + k, 'LON', 0], { von: 0.5, voff: 0.2, ron: 0.01, roff: 1e9 }); S.R('RLD' + k, 'LS' + k, 0, 255, 5.6, row + 0.8, 'v');
@@ -113,6 +120,7 @@ export default function (def) {
     S.V('V1', 'vsin', 'SRC', 0, { amp: 1, freq: 1e6 }, 0, 0);
     const branch = (id, nx, row, col, cv, esr, l) => { S.L('L' + id, nx, 'M' + id, l, col, row, 'h'); S.C('C' + id, 'M' + id, 0, cv, col + 1.6, row + 1, 'v', { esr }); };
     for (const [k, row, list] of [[1, -2.4, [[100e-9, 0.02]]], [2, 1.6, [[100e-9, 0.02], [10e-9, 0.05]]], [3, 7.6, [[100e-9, 0.02], [100e-9, 0.02]]]]) {
+      S.off((k - 1) * 8, -row + -2.4);
       S.R('RSRC' + k, 'SRC', 'X' + k, 1, 1.8, row - 0.4);
       list.forEach(([cv, esr], j) => branch(`${k}${j}`, 'X' + k, row + j * 3, 3.2, cv, esr, 1e-9));
     }
@@ -125,6 +133,7 @@ export default function (def) {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vsin', 'AC', 'ACN', { amp: 18, freq: 50 }, 0, 0); S.R('RW', 'ACN', 0, 0.001, 1.0, 1.6);
     for (const [k, row, esr] of [[1, -2.4, 0.3], [2, 3.8, 0.03]]) {
+      S.off((k - 1) * 8, -row + -2.4);
       S.D('DA' + k, 'AC', 'P' + k, D4007, 2.2, row - 1.0); S.D('DB' + k, 'ACN', 'P' + k, D4007, 2.2, row + 0.6);
       S.D('DC' + k, 'N' + k, 'AC', D4007, 3.4, row - 1.0); S.D('DD' + k, 'N' + k, 'ACN', D4007, 3.4, row + 0.6);
       S.C('CB' + k, 'P' + k, 'N' + k, 2200e-6, 4.8, row, 'v', { esr }); S.R('RL' + k, 'P' + k, 'N' + k, 15, 5.8, row, 'v');

@@ -9,44 +9,47 @@
     {"id":"RA1","type":"res","pins":[[12,9],[12,13]],"p":{"r":2200}},
     {"id":"RB1","type":"res","pins":[[12,18],[12,22]],"p":{"r":10000}},
     {"id":"CT1","type":"cap","pins":[[12,31],[12,35]],"p":{"c":1e-8}},
-    {"id":"U1","type":"timer555","pins":[[23,26],[20,18],[28,20],[23,14],[25,26],[20,20],[20,22],[25,14]]},
-    {"id":"CC1","type":"cap","pins":[[24,31],[24,35]],"p":{"c":1e-8}},
-    {"id":"RA2","type":"res","pins":[[12,40],[12,44]],"p":{"r":2200}},
-    {"id":"RB2","type":"res","pins":[[12,49],[12,53]],"p":{"r":10000}},
-    {"id":"DS2","type":"diode","pins":[[16,49],[16,53]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
-    {"id":"CT2","type":"cap","pins":[[12,62],[12,66]],"p":{"c":1e-8}},
-    {"id":"U2","type":"timer555","pins":[[23,57],[20,49],[28,51],[23,45],[25,57],[20,51],[20,53],[25,45]]},
-    {"id":"CC2","type":"cap","pins":[[24,62],[24,66]],"p":{"c":1e-8}},
+    {"id":"U1","type":"timer555","pins":[[19,26],[16,18],[24,20],[19,14],[21,26],[16,20],[16,22],[21,14]]},
+    {"id":"CC1","type":"cap","pins":[[20,31],[20,35]],"p":{"c":1e-8}},
+    {"id":"RA2","type":"res","pins":[[28,9],[28,13]],"p":{"r":2200}},
+    {"id":"RB2","type":"res","pins":[[28,18],[28,22]],"p":{"r":10000}},
+    {"id":"DS2","type":"diode","pins":[[32,18],[32,22]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"CT2","type":"cap","pins":[[28,31],[28,35]],"p":{"c":1e-8}},
+    {"id":"U2","type":"timer555","pins":[[39,26],[36,18],[44,20],[39,14],[41,26],[36,20],[36,22],[41,14]]},
+    {"id":"CC2","type":"cap","pins":[[40,31],[40,35]],"p":{"c":1e-8}},
     {"id":"GND1","type":"gnd","pins":[[8,22]]},
     {"id":"GND2","type":"gnd","pins":[[12,35]]},
-    {"id":"GND3","type":"gnd","pins":[[23,26]]},
-    {"id":"GND4","type":"gnd","pins":[[24,35]]},
-    {"id":"GND5","type":"gnd","pins":[[12,66]]},
-    {"id":"GND6","type":"gnd","pins":[[23,57]]},
-    {"id":"GND7","type":"gnd","pins":[[24,66]]}
+    {"id":"GND3","type":"gnd","pins":[[19,26]]},
+    {"id":"GND4","type":"gnd","pins":[[20,35]]},
+    {"id":"GND5","type":"gnd","pins":[[28,35]]},
+    {"id":"GND6","type":"gnd","pins":[[39,26]]},
+    {"id":"GND7","type":"gnd","pins":[[40,35]]}
   ],
   "wires": [
-    [8,17,8,18], [12,8,12,9], [23,13,23,14], [25,12,25,14], [12,39,12,40], [23,44,23,45],
-    [25,43,25,45], [28,20,29,20], [28,51,29,51], [25,26,25,31], [24,31,25,31], [25,57,25,62],
-    [24,62,25,62], [12,13,12,18], [12,18,14,18], [14,18,14,22], [14,22,20,22], [12,44,12,49],
-    [12,49,16,49], [16,49,18,49], [18,49,18,53], [18,53,20,53], [12,22,12,23], [12,23,12,31],
-    [12,23,15,23], [15,20,15,23], [15,20,19,20], [19,20,20,20], [19,18,19,20], [19,18,20,18],
-    [12,53,16,53], [10,53,12,53], [10,38,10,53], [10,38,19,38], [19,38,19,49], [19,49,19,51],
-    [19,51,20,51], [19,49,20,49], [12,53,12,62]
+    [8,17,8,18], [12,8,12,9], [19,13,19,14], [21,12,21,14], [28,8,28,9], [39,13,39,14],
+    [41,12,41,14], [24,20,25,20], [44,20,45,20], [21,26,21,31], [20,31,21,31], [41,26,41,31],
+    [40,31,41,31], [12,13,12,18], [12,18,14,18], [14,18,14,22], [14,22,16,22], [12,22,12,25],
+    [6,25,12,25], [6,7,6,25], [6,7,17,7], [17,7,17,9], [15,9,17,9], [15,9,15,18],
+    [15,18,15,20], [15,20,16,20], [15,18,16,18], [12,25,12,31], [28,13,28,18], [28,18,32,18],
+    [32,18,34,18], [34,18,34,22], [34,22,36,22], [28,22,30,22], [30,22,32,22], [30,16,30,22],
+    [30,16,35,16], [35,16,35,18], [35,18,35,20], [35,20,36,20], [35,18,36,18], [28,22,28,31]
   ],
   "labels": [
     {"name":"VCC","at":[8,17]},
     {"name":"VCC","at":[12,8]},
-    {"name":"VCC","at":[23,13]},
-    {"name":"VCC","at":[25,12]},
-    {"name":"VCC","at":[12,39]},
-    {"name":"VCC","at":[23,44]},
-    {"name":"VCC","at":[25,43]},
-    {"name":"OUT1","at":[29,20]},
-    {"name":"OUT2","at":[29,51]}
+    {"name":"VCC","at":[19,13]},
+    {"name":"VCC","at":[21,12]},
+    {"name":"VCC","at":[28,8]},
+    {"name":"VCC","at":[39,13]},
+    {"name":"VCC","at":[41,12]},
+    {"name":"OUT1","at":[25,20]},
+    {"name":"OUT2","at":[45,20]}
   ],
   "probes": [
-    {"label":"V standard","kind":"v","at":[28,20]},
-    {"label":"V with diode","kind":"v","at":[28,51]}
+    {"label":"V standard","kind":"v","at":[24,20]},
+    {"label":"V with diode","kind":"v","at":[44,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,40],"text":"WHAT IT DOES: builds two 555 astable oscillators, the standard one and one with a\nsteering diode across the timing resistor.\n\nHOW IT WORKS: In the standard circuit RA, RB and 10 nF charge to two thirds of the\nsupply and RB discharges to one third. The output is high while the capacitor charges\nthrough RA and RB, so the duty cycle is above 50 percent. A diode across RB lets the\ncapacitor charge through RA alone.\n\nWATCH: The standard circuit has a duty cycle of 51.3 percent at 6.46 kHz, with RA = 2.2\nk and RB = 10 k. The circuit with the diode has 22.4 percent at 11.05 kHz.\n\nTRY: Set RA to 10 k in the diode circuit and the duty cycle goes to about half. The\ndiode drop makes the real duty cycle a little lower than the 0.693 R C estimate.","explain":true}
   ]
 }

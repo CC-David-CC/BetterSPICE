@@ -44,5 +44,8 @@
   "probes": [
     {"label":"V quarter","kind":"v","at":[18,14]},
     {"label":"V half","kind":"v","at":[18,37]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[30,6],"text":"WHAT IT DOES: reads a 10 percent resistance change from a 350 ohm bridge with 5 V\nexcitation, as a quarter bridge and as a half bridge.\n\nHOW IT WORKS: The quarter bridge has one active arm at 385 ohm. The half bridge has two\narms, 315 ohm and 385 ohm. An ideal amplifier of gain 10 follows each. The bridge\nequations are V x / (4 + 2 x) for the quarter bridge and V x / 2 for the half bridge.\n\nWATCH: The quarter bridge gives 1.190 V where the small-signal formula V x / 4 times the\ngain gives 1.250 V, an error of 4.76 percent. The half bridge gives 2.500 V, exactly\ntwice the sensitivity of the small-signal quarter bridge and with no error.\n\nTRY: Make the change 1 percent. The quarter bridge error falls to about half a percent.\nA half or full bridge also cancels the effect of temperature.","explain":true}
   ]
 }

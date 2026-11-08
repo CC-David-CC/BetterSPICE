@@ -30,5 +30,8 @@
   "probes": [
     {"label":"V burden","kind":"v","at":[12,23]},
     {"label":"V open","kind":"v","at":[12,41]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[23,8],"text":"WHAT IT DOES: reads a 10 A peak, 50 Hz current through two 1:100 current transformers in\nthe same loop, one loaded and one open.\n\nHOW IT WORKS: The loop is 34 V peak through 3.4 ohm. Each transformer has 1 mH on the\nprimary and 100 turns on the secondary. The first secondary has a 10 ohm burden. The\nsecond is open apart from a 10 M resistor.\n\nWATCH: The line current is 9.95 A peak. The burden voltage is 0.995 V peak at 50 Hz. The\nopen secondary reaches 312.7 V peak.\n\nTRY: Put a 30 V zener pair across the open secondary and the voltage is clamped. A CT\nmust never be left open while the primary carries current.","explain":true}
   ]
 }

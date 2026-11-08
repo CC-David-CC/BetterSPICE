@@ -1,4 +1,4 @@
-import { sch, SIM, NS, NML, Q3904, D4148, zen } from './_an.mjs';
+import { sch, SIM, NS, NML, Q3904, D4148, zen } from './_ex.mjs';
 
 // Common circuits that are usually built wrong, part 5: digital and interface (agent EX, 2026-11-08).
 const CN = { vto: 1, kp: 2e-3, lambda: 0.02 };
@@ -13,6 +13,7 @@ export default function (def) {
     S.DC('V33', 'VCC', 3.3, 0, 0);
     S.V('VP', 'vpulse', 'DRV', 0, { v1: 0, v2: 1, delay: 3e-6, rise: 1e-8, fall: 1e-8, width: 1.2e-5, period: 3e-5 }, 0, 1.8);
     for (const [k, row, rp] of [[1, -2.4, 1000], [2, 2.0, 4700], [3, 6.4, 33000]]) {
+      S.off((k - 1) * 8, -row + -2.4);
       S.R('RP' + k, 'VCC', 'B' + k, rp, 2.0, row - 0.4, 'v'); S.C('CB' + k, 'B' + k, 0, 200e-12, 3.6, row + 0.8, 'v');
       S.p('SD' + k, 'vswitch', 4.8, row + 0.8, 'r', ['B' + k, 'D' + k, 'DRV', 0], { von: 0.5, voff: 0.2, ron: 0.01, roff: 1e9 }); S.R('RD' + k, 'D' + k, 0, 30, 6.0, row + 0.8, 'v');
     }
@@ -27,6 +28,7 @@ export default function (def) {
     S.V('VH', 'vpulse', 'HD', 0, { v1: 0, v2: 1, delay: 4e-5, rise: 1e-8, fall: 1e-8, width: 4e-5, period: 2.4e-4 }, 0, 3.6);
     S.V('VL', 'vpulse', 'LD', 0, { v1: 0, v2: 1, delay: 1.4e-4, rise: 1e-8, fall: 1e-8, width: 4e-5, period: 2.4e-4 }, 0, 5.4);
     for (const [k, row, lp] of [[1, -2, true], [2, 5, false]]) {
+      S.off((k - 1) * 8, -row + -2);
       if (lp) S.R('RL' + k, 'V33', 'L' + k, 10000, 2.0, row - 0.4, 'v');
       S.p('M' + k, 'nmos', 3.8, row + 0.6, 'r', ['H' + k, 'V33', 'L' + k], NSB);
       S.R('RH' + k, 'V5', 'H' + k, 10000, 5.6, row - 0.4, 'v');
@@ -44,6 +46,7 @@ export default function (def) {
     S.V('VR', 'vpwl', 'RAMP', 0, { points: [[0, 0], [1e-3, 0], [19e-3, 5], [1, 5]] }, 0, 1.8);
     S.R('RM1', 'VCC', 'MID', 1e6, 0, 3.6); S.R('RM2', 'MID', 0, 1e6, 0, 5.6);
     for (const [k, row, inn] of [[1, -2.4, 'RAMP'], [2, 2.4, 'MID'], [3, 7.2, 0]]) {
+      S.off((k - 1) * 8, -row + -2.4);
       S.p('MP' + k, 'pmos', 3.0, row, 'r', ['O' + k, inn, 'VCC'], CP); S.p('MN' + k, 'nmos', 3.0, row + 2.2, 'r', ['O' + k, inn, 0], CN);
       S.C('CO' + k, 'O' + k, 0, 10e-12, 5.0, row + 1.2, 'v');
     }
@@ -81,12 +84,13 @@ export default function (def) {
   def({ slug: 'rs485-idle-bus-failsafe-bias-resistors', category: 'Interface', name: 'RS-485 idle bus: without bias resistors the receiver output is undefined',
     description: 'When no driver is active the terminated differential pair sits at zero volts, and a receiver with 50 mV of hysteresis chatters on any noise: 40 edges in the first 100 us of idle here, enough to look like data. Bias resistors, 680 ohm to 5 V on A and to ground on B, with the 120 ohm termination, set the idle at 0.37 V differential on average and the receiver output stays high. A data burst at 0.1 ms is still received. The interference is 0.16 V differential at 200 kHz.',
     sim: SIM(1e-7, 8e-4, 6, 8e-5) }, c => {
-    const S = sch(c, { W: 13, H: 12, labels: ['VCC'], names: ['LA1', 'LB1', 'LA2', 'LB2'] });
+    const S = sch(c, { W: 13, H: 12, labels: ['VCC', 'LA1', 'LB1', 'LA2', 'LB2'] });
     S.DC('V5', 'VCC', 5, 0, 0);
     S.V('VTX', 'vpwl', 'TXA', 'TXB', { points: [[0, 0], [1e-4, 0], [1.001e-4, 2], [2e-4, 2], [2.001e-4, -2], [3e-4, -2], [3.001e-4, 0], [1, 0]] }, 0, 3.6);
     S.DC('VCM', 'TXB', 2.5, 0, 5.4);
     S.V('VE', 'vpwl', 'TXEN', 0, { points: [[0, 0], [1e-4, 0], [1.0001e-4, 1], [3e-4, 1], [3.0001e-4, 0], [1, 0]] }, 0, 7.2);
     for (const [k, row, bias] of [[1, -2.4, false], [2, 6.4, true]]) {
+      S.off((k - 1) * 8, -row + -2.4);
       S.p('SA' + k, 'vswitch', 2.2, row - 0.8, 'r', ['TXA', 'AA' + k, 'TXEN', 0], { von: 0.5, voff: 0.2, ron: 10, roff: 1e12 });
       S.R('RN' + k, 'NZ' + k, 'LA' + k, 1000, 3.6, row - 0.8); S.V('VN' + k, 'vsin', 'NZ' + k, 'LB' + k, { amp: 1.5, freq: 2e5 }, 1.4, row + 0.4);
       S.R('RT' + k, 'LA' + k, 'LB' + k, 120, 4.8, row + 0.4, 'v');
@@ -104,6 +108,7 @@ export default function (def) {
     const S = sch(c, { W: 13, H: 12, labels: ['VCC'] });
     S.DC('V5', 'VCC', 5, 0, 0);
     for (const [k, row, cv] of [[1, -2.4, 27e-12], [2, 2.8, 10e-12], [3, 8.0, 100e-12]]) {
+      S.off((k - 1) * 8, -row + -2.4);
       S.R('RC' + k, 'VCC', 'C' + k, 2200, 2.0, row - 0.4, 'v');
       S.p('Q' + k, 'npn', 4.0, row + 1.6, 'r', ['C' + k, 'B' + k, 0], Q3904);
       S.p('Y' + k, 'xtal', 3.4, row - 1.4, 'r', ['B' + k, 'C' + k], { freq: 4e6, cl: 16e-12, esr: 60, c0: 3e-12, cm: 7e-15, i0: 2e-3 }, '2pin');
@@ -120,6 +125,7 @@ export default function (def) {
     const S = sch(c, { W: 13, H: 12, labels: ['VCC'] });
     S.DC('V5', 'VCC', 5, 0, 0);
     for (const [k, row, diode] of [[1, -1.6, false], [2, 6.0, true]]) {
+      S.off((k - 1) * 8, -row + -1.6);
       S.R('RA' + k, 'VCC', 'D' + k, 2200, 2.0, row - 1.0, 'v');
       S.R('RB' + k, 'D' + k, 'T' + k, 10000, 2.0, row + 1.0, 'v');
       if (diode) S.D('DS' + k, 'D' + k, 'T' + k, D4148, 3.4, row + 1.0, 'v');
@@ -140,7 +146,7 @@ export default function (def) {
     S.R('RPU', 'VCC', 'RSTA', 10000, 5.6, -1.6, 'v');
     rails.forEach(([k], j) => {
       S.p('UA' + k, 'comparator', 3.6, -0.8 + j * 2.6, 'r', ['P' + k, 'REF', 'RSTA', 'VCC', 0], { tpd: 1e-6, opendrain: 1 });
-      S.p('UB' + k, 'comparator', 8.2, -0.8 + j * 2.6 + 9, 'r', ['P' + k, 'REF', 'RSTB', 'VCC', 0], { tpd: 1e-6, opendrain: 0 });
+      S.p('UB' + k, 'comparator', 8.2, -0.8 + j * 2.6, 'r', ['P' + k, 'REF', 'RSTB', 'VCC', 0], { tpd: 1e-6, opendrain: 0 });
     });
     S.v('V reset open drain', 'RSTA').v('V reset push pull', 'RSTB').v('V rail 1', 'P1').v('V rail 3', 'P3');
   });
