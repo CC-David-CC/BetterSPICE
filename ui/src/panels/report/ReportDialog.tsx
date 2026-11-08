@@ -28,7 +28,7 @@ export function ReportDialog() {
               <label key={s.id} class="report-sec" title={s.help}>
                 <input type="checkbox" checked={ch.sections.includes(s.id)} onChange={() => toggle(s.id)} />
                 <span class="nm">{s.label}</span>
-                {s.needs && <span class={`st ${miss.includes(s.id) ? 'no' : 'ok'}`}>{miss.includes(s.id) ? 'not run yet' : 'has a result'}</span>}
+                {s.needs && <span class={`rs-st ${miss.includes(s.id) ? 'no' : 'ok'}`}>{miss.includes(s.id) ? 'not run yet' : 'has a result'}</span>}
               </label>
             ))}
           </div>
