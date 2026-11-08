@@ -112,7 +112,7 @@ export function ViewerApp() {
       </aside>
       <Dock />
       <footer class="status">
-        <span>Engine <b>{running.value ? 'running' : 'paused'}</b></span>
+        {state === 'ready' && <span>Engine <b>{running.value ? 'running' : 'paused'}</b></span>}
         <span class="grow" />
         <span class="hint-keys">Space run / pause · drag to move, wheel to zoom · click a part for its values</span>
       </footer>

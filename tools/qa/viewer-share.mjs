@@ -56,6 +56,18 @@ try {
     await page.screenshot({ path: path.join(shots, `viewer-${id}.png`) });
   }
 
+  // the viewer from a sub-folder of a host (relative paths): .../dist-viewer/index.html next to other folders
+  {
+    const parent = await serveDir(path.dirname(dir));
+    const doc = JSON.parse(fs.readFileSync(path.join(root, 'examples', CASES[1][1]), 'utf8'));
+    await page.goto('about:blank');
+    await page.goto(parent.url + path.basename(dir) + '/index.html#c=' + await encodeDoc(doc), { waitUntil: 'load', timeout: 60000 });
+    const r = await runs(page, 'sub-folder');
+    check('the viewer runs from a sub-folder of a host', r.ok, r.detail);
+    check('no console errors from a sub-folder', takeErrors().length === 0);
+    parent.close();
+  }
+
   // bad links: a message, no crash
   const good = await encodeDoc(JSON.parse(fs.readFileSync(path.join(root, 'examples', CASES[0][1]), 'utf8')));
   for (const [id, hash, want] of [

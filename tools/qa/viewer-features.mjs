@@ -171,6 +171,17 @@ try {
     const s1 = await st();
     const note = await page.evaluate(() => document.querySelector('.vbanner')?.textContent?.slice(0, 120) ?? '(no banner)');
     check(`a real vendor-model circuit opens and runs: ${path.basename(rel)} (link ${payload.length + 3} chars)`, s1.state === 'ready' && s1.time > 0 && !s1.halted, JSON.stringify({ t: s1.time, halted: s1.halted, probes: s1.probes }) + ' ' + note);
+    // select a vendor part: the Inspector must open without trying the library
+    const vid = d.parts.find(p => p.p && typeof p.p.modelId === 'string')?.id;
+    if (vid) {
+      takeErrors();
+      await page.evaluate(i => { window.__bsState.C.selection.value = [i]; }, vid);
+      await page.waitForSelector('.insp-fields', { timeout: 10000 }).catch(() => {});
+      await sleep(600);
+      const e = takeErrors().filter(x => !/Failed to load resource/.test(x));
+      const hasAssign = await page.evaluate(() => !!document.querySelector('.insp-panel [data-sec="model"]') && getComputedStyle(document.querySelector('.insp-panel [data-sec="model"]')).display !== 'none');
+      check(`a vendor part opens in the Inspector without errors and without the model section: ${vid}`, e.length === 0 && !hasAssign, e.join(' | ').slice(0, 200));
+    }
     await page.screenshot({ path: path.join(shots, 'viewer-real-' + path.basename(rel, '.bsc') + '.png') });
   }
 
