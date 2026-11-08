@@ -2604,7 +2604,7 @@
     "family": "sensors",
     "slug": "ground-loop-single-ended-versus-differential-measurement",
     "name": "Ground loop: a single-ended read picks up the cable ground drop, a differential read does not",
-    "description": "A sensor 10 m from the converter outputs 1.000 V relative to its own ground. The cable shield and the safety earth carry other current, so the sensor ground sits 0.3 V plus 0.3 V of 50 Hz hum above the converter ground. Reading the signal against the converter ground adds all of it: the reading moves between 1.0 V and 1.6 V. A difference amplifier on the signal and sensor-ground wires subtracts it, and the output is 1.000 V with microvolts of hum.",
+    "description": "A sensor 10 m from the converter outputs 1.000 V relative to its own ground. The cable shield and the safety earth carry other current, so the sensor ground sits 0.3 V plus 0.3 V of 50 Hz hum above the converter ground. Reading the signal against the converter ground adds all of it: the reading moves between 1.0 V and 1.6 V. A difference amplifier on the signal and sensor-ground wires subtracts it, and the output is 1.000 V with less than a microvolt of hum.",
     "file": "sensors/ground-loop-single-ended-versus-differential-measurement.bsc"
   },
   {

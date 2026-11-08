@@ -3,7 +3,7 @@
   "name": "Relay coil clamp: a plain flyback diode releases late, a diode with a zener or a resistor releases fast",
   "category": "Electromechanical",
   "description": "Three identical 12 V relays are switched by the same MOSFET gate. A flyback diode across the coil is the textbook protection, but it keeps the coil current alive and holds the contact closed for milliseconds. A resistor in series with the diode or a zener in series with the diode lets the drain rise to 37 V (zener) or 43 V (resistor) and the current falls in a fraction of the time. The release time is measured from the gate edge to the contact opening.",
-  "sim": {"dt":0.000005,"speed":0.003,"vRange":40,"simulate":{"stop":0.03,"maxStep":0.00001}},
+  "sim": {"dt":0.000005,"speed":0.003,"vRange":40,"simulate":{"stop":0.03,"maxStep":0.00001,"method":"gear"}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[8,10],[8,14]],"p":{"v":12}},
     {"id":"V5","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":5}},
@@ -74,6 +74,6 @@
     {"label":"V contact3","kind":"v","at":[54,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"WHAT IT DOES: drops out three identical 12 V relays (400 ohm, 0.5 H) with different coil\nclamps and measures how long each contact takes to open.\n\nHOW IT WORKS: A MOSFET switches each coil. The flyback diode keeps the coil current\nflowing as it decays through the coil resistance, so the field and the contact hold on.\nA 1 k resistor in series with the diode, or a 24 V zener in series with it, lets the\ndrain voltage rise and the current fall faster. The release time is counted from the\ngate edge at 17.0 ms.\n\nWATCH: The contact opens after 3.57 ms with the plain diode, 1.18 ms with the 1 k\nresistor and 0.68 ms with the zener. The drain peaks at 12.8 V, 42.6 V and 37.0 V. All\nthree contacts close at 8.6 ms.\n\nTRY: Replace the zener by 47 V. The release gets faster again and the drain goes higher,\nso the transistor voltage rating limits the choice. The relay contacts and the load\ndecide how fast is needed.","explain":true}
+    {"kind":"text","at":[6,38],"text":"WHAT IT DOES: drops out three identical 12 V relays (400 ohm, 0.5 H) with different coil\nclamps and measures how long each contact takes to open.\n\nHOW IT WORKS: A MOSFET switches each coil. The flyback diode keeps the coil current\nflowing as it decays through the coil resistance, so the field and the contact hold on.\nA 1 k resistor in series with the diode, or a 24 V zener in series with it, lets the\ndrain voltage rise and the current fall faster. The release time is counted from the\ngate edge at 17.0 ms.\n\nWATCH: The contact opens after 3.58 ms with the plain diode, 1.19 ms with the 1 k\nresistor and 0.68 ms with the zener. The drain peaks at 12.8 V, 42.6 V and 36.9 V. All\nthree contacts close at 8.6 ms.\n\nTRY: Replace the zener by 47 V. The release gets faster again and the drain goes higher,\nso the transistor voltage rating limits the choice. The relay contacts and the load\ndecide how fast is needed.","explain":true}
   ]
 }

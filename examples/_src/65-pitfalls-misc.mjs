@@ -19,7 +19,7 @@ export default function (def) {
   });
 
   def({ slug: 'ground-loop-single-ended-versus-differential-measurement', category: 'Sensors', name: 'Ground loop: a single-ended read picks up the cable ground drop, a differential read does not',
-    description: 'A sensor 10 m from the converter outputs 1.000 V relative to its own ground. The cable shield and the safety earth carry other current, so the sensor ground sits 0.3 V plus 0.3 V of 50 Hz hum above the converter ground. Reading the signal against the converter ground adds all of it: the reading moves between 1.0 V and 1.6 V. A difference amplifier on the signal and sensor-ground wires subtracts it, and the output is 1.000 V with microvolts of hum.',
+    description: 'A sensor 10 m from the converter outputs 1.000 V relative to its own ground. The cable shield and the safety earth carry other current, so the sensor ground sits 0.3 V plus 0.3 V of 50 Hz hum above the converter ground. Reading the signal against the converter ground adds all of it: the reading moves between 1.0 V and 1.6 V. A difference amplifier on the signal and sensor-ground wires subtracts it, and the output is 1.000 V with less than a microvolt of hum.',
     sim: SIM(1e-4, 0.06, 2.5, 0.006) }, c => {
     const S = sch(c, { W: 13, H: 12, names: ['SIG', 'SG', 'AIN', 'O'] });
     S.V('VG', 'vsin', 'SG', 0, { amp: 0.3, freq: 50, offset: 0.3 }, 0, 0);
@@ -176,7 +176,7 @@ export const checks = {
   },
   'ground-loop-single-ended-versus-differential-measurement': R => {
     const a = R.win('AIN', 0.02, 0.06), o = R.win('O', 0.02, 0.06);
-    return [...near(R, 'single-ended minimum', a.min, 1.0, 0.01), ...near(R, 'single-ended maximum', a.max, 1.6, 0.01), ...near(R, 'single-ended 50 Hz error', R.amp('AIN', 50, 0.02, 0.06), 0.3, 0.01), ...near(R, 'differential mean', o.mean, 1.0, 0.001), ...near(R, 'differential spread', o.max - o.min, 0, 0.0005)];
+    return [...near(R, 'single-ended minimum', a.min, 1.0, 0.01), ...near(R, 'single-ended maximum', a.max, 1.6, 0.01), ...near(R, 'single-ended 50 Hz error', R.amp('AIN', 50, 0.02, 0.06), 0.3, 0.01), ...near(R, 'differential mean', o.mean, 1.0, 0.001), ...near(R, 'differential spread', o.max - o.min, 0, 0.000001)];
   },
   'current-transformer-burden-resistor-open-secondary': R => [
     ...near(R, 'line current peak', R.win('I(RLINE)', 0.03, 0.06).max, 9.95, 0.15), ...near(R, 'burden voltage amplitude', R.amp('CT1', 50, 0.04, 0.06), 0.995, 0.03), ...near(R, 'open secondary amplitude', R.amp('CT2', 50, 0.04, 0.06), 312.7, 8)],
