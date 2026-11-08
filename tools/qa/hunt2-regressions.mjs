@@ -110,6 +110,22 @@ check(marks.length >= 3, 'the UART spectrum carries peak labels: ' + marks.lengt
 check(over === 0, 'no two peak labels overlap, overlapping pairs: ' + over);
 await L.shot('hunt2-fft-labels');
 
+// ---------------------------------------------------------------- 5. UART decoder on Auto baud reads the MCU example's line
+// (an edge a few ns after t = 0 used to set the baud to 1.8 GHz: every frame read "0x00 framing")
+await page.evaluate(async f => { await window.__bs.openExamplePath(f); }, 'digital-control/mcu-uart-two-mcus.bsc');
+await sleep(800);
+const txAt = await page.evaluate(() => window.__bsState.C.doc.peek().labels.find(l => l.name === 'U1TX').at);
+await page.evaluate(() => { const S = window.__bsState.S; S.setSpeed(0.05); S.reset?.(); S.play?.(); });
+await page.evaluate(at => window.__bsState.S.addLogicProbe(at, 'UTX', 1.65), txAt);
+await sleep(5500);
+await page.evaluate(() => window.__bs.run('view.logic')); await sleep(800);
+await page.evaluate(() => [...document.querySelectorAll('.lg-bar .chip')].find(x => x.textContent.startsWith('Decoders')).click()); await sleep(300);
+await page.evaluate(() => [...document.querySelectorAll('.lg-panel button')].find(b => b.textContent === 'UART').click()); await sleep(1500);
+let anns = (await page.evaluate(() => window.__bs.logicDecoded())).flatMap(d => d.anns);
+const good = anns.filter(a => a.kind === 'data' && a.value === 0x7f), badA = anns.filter(a => a.kind === 'error');
+check(good.length >= 3 && badA.length === 0, `Auto baud decodes the byte 127 the example sends: ${good.length} frames read 0x7F, ${badA.length} errors`);
+await L.shot('hunt2-uart-auto');
+
 const errs = L.takeErrors().filter(e => !/404/.test(e));
 check(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
 await L.browser.close(); srv.close();
