@@ -163,7 +163,8 @@
 @container (max-width: 880px) {
   .scope-h { gap: 10px; padding: 0 10px; }
   .stabs { gap: 11px; }
-  .scope .scope-h .r .tb.wide-tb { font-size: 0; gap: 0; padding: 0 7px; }
+  .scope .scope-h .r .tb.wide-tb:not(.keep-label) { font-size: 0; gap: 0; padding: 0 7px; }
+  .scope .scope-h .r .tb.wide-tb.keep-label { padding: 0 6px; font-size: 11px; } /* a text-only button (Fit Y) keeps its word: it has no icon to fall back on */
 }
 @container (max-width: 760px) {
   .stabs { gap: 9px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; } /* still too narrow: the tabs scroll, the buttons stay */
