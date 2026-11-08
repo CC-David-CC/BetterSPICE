@@ -819,7 +819,9 @@ def build_schema():
         "points": {"type": "array", "minItems": 1,
                    "items": {"type": "array", "prefixItems": [num, num], "minItems": 2, "maxItems": 2}},
         "conditions": {"type": "object", "additionalProperties": {"type": "number"}},
-        "source": {"$ref": "#/$defs/source"}, "unverified": {"type": "boolean"}}}
+        "source": {"$ref": "#/$defs/source"}, "unverified": {"type": "boolean"},
+        "x_scale": {"enum": ["lin", "log"]}, "y_scale": {"enum": ["lin", "log"]},
+        "digitized": {"type": "boolean"}, "note": {"type": "string"}}}
     pin = {"type": "object", "required": ["number", "name"], "properties": {
         "number": {"type": "string", "minLength": 1}, "name": {"type": "string"}, "function": {"type": "string"}}}
     kinds = sorted(t["kind"] for t in TT)

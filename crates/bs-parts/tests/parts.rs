@@ -360,3 +360,52 @@ fn percent_fields_become_fractions() {
     let b = to_bsc_part(&part).expect("maps");
     assert_eq!(b.p.get("ctr").and_then(|v| v.as_f64()), Some(2.0));
 }
+
+// ---- curves, bspart 1.1 (docs/BSPART.md section 8)
+
+const PSRR_V11: &str = r#""noise": { "psrr": 65 }, "curves": { "psrr": { "x": "f", "x_unit": "Hz", "y_unit": "dB", "points": [[100, 70], [1000, 65], [10000, 52]], "x_scale": "log", "digitized": true, "note": "Figure 8", "unverified": true, "source": { "page": 8 }, "later_key": 3 } }"#;
+
+#[test]
+fn curve_scales_digitized_and_note_load_and_survive_a_round_trip() {
+    let src = with(&with(LDO, r#""bspart": "1.0""#, r#""bspart": "1.1""#), r#""noise": { "psrr": 65 }"#, PSRR_V11);
+    assert!(errors(&src).is_empty(), "{:?}", errors(&src));
+    let part = load(&src).expect("loads");
+    let c = &part.curves["psrr"];
+    assert_eq!(c.x_scale.as_deref(), Some("log"));
+    assert!(c.digitized && c.unverified);
+    assert_eq!(c.note.as_deref(), Some("Figure 8"));
+    assert_eq!(c.extra.get("later_key").and_then(|v| v.as_i64()), Some(3));
+    let text = serde_json::to_string(&part).unwrap();
+    let again = load(&text).expect("reloads");
+    assert_eq!(again.curves["psrr"], *c);
+}
+
+#[test]
+fn an_old_curve_has_none_of_the_new_keys_and_serializes_without_them() {
+    let src = with(LDO, r#""noise": { "psrr": 65 }"#,
+        r#""noise": { "psrr": 65 }, "curves": { "psrr": { "x_unit": "Hz", "y_unit": "dB", "points": [[100, 70], [1000, 65]] } }"#);
+    let part = load(&src).expect("loads");
+    let c = &part.curves["psrr"];
+    assert!(c.x_scale.is_none() && c.y_scale.is_none() && !c.digitized && c.note.is_none() && c.extra.is_empty());
+    let text = serde_json::to_string(&part.curves["psrr"]).unwrap();
+    assert!(!text.contains("x_scale") && !text.contains("digitized") && !text.contains("note"), "{text}");
+}
+
+#[test]
+fn bad_scale_and_log_axis_with_zero_are_errors() {
+    let src = with(LDO, r#""noise": { "psrr": 65 }"#,
+        r#""noise": { "psrr": 65 }, "curves": { "psrr": { "x_unit": "Hz", "y_unit": "dB", "x_scale": "ln", "points": [[100, 70], [1000, 65]] } }"#);
+    assert_eq!(errors(&src), vec![r#"curves.psrr.x_scale: "ln" is not a scale; use "lin" or "log""#]);
+    let src = with(LDO, r#""noise": { "psrr": 65 }"#,
+        r#""noise": { "psrr": 65 }, "curves": { "psrr": { "x_unit": "Hz", "y_unit": "dB", "x_scale": "log", "points": [[0, 70], [1000, 65]] } }"#);
+    assert_eq!(errors(&src), vec!["curves.psrr.points[0]: x 0 Hz is not above zero, and the x axis is logarithmic"]);
+}
+
+#[test]
+fn new_curve_keys_in_a_1_0_file_are_a_warning_not_an_error() {
+    let src = with(LDO, r#""noise": { "psrr": 65 }"#,
+        r#""noise": { "psrr": 65 }, "curves": { "psrr": { "x_unit": "Hz", "y_unit": "dB", "digitized": true, "points": [[100, 70], [1000, 65]] } }"#);
+    assert!(errors(&src).is_empty());
+    let issues = validate(&load(&src).unwrap());
+    assert!(issues.iter().any(|i| i.message.contains("new in bspart 1.1")), "{:?}", issues);
+}
