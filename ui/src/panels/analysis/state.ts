@@ -12,6 +12,7 @@ import * as D from '@/agent/desktop';
 import { cancelPool } from './pool';
 import { defaultStepParam, stepValues } from './engineRun';
 import { setupProblem } from './setup-check';
+import { referenceOf, type Reference } from './reference';
 import { summarizeEngineError, type ErrorDiag } from './engineError';
 import type { AnalysisKind, AnalysisResult, Params } from './types';
 
@@ -51,6 +52,18 @@ function setupWords(kind: AnalysisKind, p: Params): string {
   return '';
 }
 export const analysisBusy = signal(false);
+/** The kept reference run (Keep as reference): later runs of its kind draw it dashed. Belongs to the open circuit. */
+export const reference = signal<Reference | null>(null);
+export function keepReference() {
+  const r = analysisResult.peek(), lr = lastRun.peek();
+  const when = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const ref = referenceOf(r, `${KIND_LABEL[r?.kind ?? 'tran']}${lr?.desc ? ` ${lr.desc}` : ''}, ${when}`);
+  if (!ref) { showToast('Nothing to keep: run a transient, DC sweep or AC sweep first.', 4000); return; }
+  reference.value = ref;
+  showToast(`Kept ${ref.label} as the reference. Later runs draw it dashed.`, 4000);
+}
+export function clearReference() { reference.value = null; }
+onChange(e => { if (e.kind === 'load' && reference.peek()) reference.value = null; });
 /** Message of the last failed run (null after a successful one). */
 export const analysisError = signal<string | null>(null);
 /** The Diags of the failed run behind analysisError (part, time, the convergence-aids note), when the engine gave them. */

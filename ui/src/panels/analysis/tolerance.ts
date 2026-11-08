@@ -208,3 +208,20 @@ export function defaultTolPct(type: string): number | null {
 export function tolKey(type: string): string | null {
   switch (type) { case 'res': return 'r'; case 'cap': return 'c'; case 'ind': return 'l'; case 'vdc': case 'battery': return 'v'; case 'idc': return 'i'; default: return null; }
 }
+
+const fin = (x: number) => (isFinite(x) ? x : null);
+
+/** The result as the agent API returns it (the same keys as the headless `tolerance` tool, docs/AGENT_API.md). */
+export function reportJson(res: TolResult) {
+  const sensitivity: Record<string, unknown> = {};
+  res.stats.forEach((s, mi) => { sensitivity[s.name] = [...res.sens[mi]].sort((a, b) => b.share - a.share); });
+  return {
+    tolMode: res.mode, seed: res.seed, runs: res.runs.length, failedRuns: res.failed, yieldPct: res.yieldPct,
+    parts: res.parts.map(p => ({ id: p.id, key: p.key, nominal: p.nominal, tolPct: p.tol * 100, dist: p.dist, explicit: p.explicit })),
+    measurements: res.stats.map(s => ({
+      name: s.name, unit: s.unit, nominal: s.nominal, count: s.count, mean: fin(s.mean), sigma: fin(s.sigma), min: fin(s.min), max: fin(s.max), minRun: s.minRun, maxRun: s.maxRun,
+      limitMin: s.limitMin ?? null, limitMax: s.limitMax ?? null, pass: s.pass, yieldPct: s.yieldPct,
+    })),
+    sensitivity, nominal: res.nominal,
+  };
+}

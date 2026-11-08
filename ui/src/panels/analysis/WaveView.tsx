@@ -17,6 +17,7 @@ import { theme, voltageColours } from '@/state/ui';
 import { effect } from '@preact/signals';
 import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks, columnRange, timeColumns } from './decimate';
 import type { Series } from './types';
+import { REF_PREFIX } from './reference';
 import { ScrubTrack } from './ScrubTrack';
 
 /** `series2`: traces on a second axis at the right (the live scope's currents over its voltages), own range `y2Range`. */
@@ -250,7 +251,7 @@ export function WaveView(props: WaveViewProps) {
       g.save(); g.beginPath(); g.rect(PAD_L, top, plotW, paneH); g.clip();
       const onAxis: [Series, number, (v: number) => number][] = [...p.series.map((s, si) => [s, si + pi * 3, toPy] as [Series, number, (v: number) => number]), ...s2.map((s, si) => [s, p.series.length + si + pi * 3, toPy2] as [Series, number, (v: number) => number])];
       onAxis.forEach(([s, ci, toPy]) => {
-        g.strokeStyle = seriesColor(el, s, ci); g.lineWidth = 1.5; g.beginPath();
+        g.strokeStyle = seriesColor(el, s, ci); g.lineWidth = 1.5; g.setLineDash(s.ref ? [6, 4] : []); g.beginPath();
         // a log axis has no place for x <= 0 (a spectrum's DC bin): the line starts at the first positive x, else it
         // was drawn in from minus infinity as a curve down the left edge
         const k0 = props.xLog ? Math.max(i0, lowerBound(x, Number.MIN_VALUE)) : i0;
@@ -264,7 +265,7 @@ export function WaveView(props: WaveViewProps) {
         barsOn.current = count > plotW * (barsOn.current ? limit - 0.4 : limit);
         if (!barsOn.current) {
           for (let k = k0; k < i1; k++) { const px = toPx(Number(x[k])), py = toPy(s.values[k]); k === k0 ? g.moveTo(px, py) : g.lineTo(px, py); }
-          g.stroke();
+          g.stroke(); g.setLineDash([]);
           // a single point has no line to draw
           if (n === 1) { g.beginPath(); g.arc(toPx(Number(x[0])), toPy(s.values[0]), 3.5, 0, 6.2832); g.fillStyle = g.strokeStyle; g.fill(); }
         } else {
@@ -418,6 +419,13 @@ export function WaveView(props: WaveViewProps) {
 
   const allSeries = panes.flatMap((p, pi) => [...p.series, ...(p.series2 ?? [])].map((s, si) => ({ s, ci: si + pi * 3 })));
   const shown = (s: Series) => (props.nameOf ? props.nameOf(s.name) : s.name);
+  // a kept reference trace's row also says how far the live trace is from it ("Δ +12.3 mV"): live minus reference
+  const refDelta = (s: Series, v: number, at: number) => {
+    if (!s.ref || !isFinite(v)) return '';
+    const base = allSeries.find(o => !o.s.ref && s.name.replace(REF_PREFIX, '') === o.s.name);
+    const b = base ? interpAt(x, base.s.values, at) : NaN;
+    return isFinite(b) ? `  Δ ${b - v >= 0 ? '+' : '−'}${eng(Math.abs(b - v), s.unit, 3)}` : '';
+  };
   const showRead = readout && cur;
   return (
     <div class={'wave' + (showRead ? ' with-read' : '')}>
@@ -447,7 +455,7 @@ export function WaveView(props: WaveViewProps) {
               <div class="wt-x">{eng(tx + off, xUnit, hd)}</div>
               {allSeries.slice(0, TIP_ROWS).map(({ s, ci }) => {
                 const v = interpAt(x, s.values, tx);
-                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}</b></div>;
+                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}{refDelta(s, v, tx)}</b></div>;
               })}
               {allSeries.length > TIP_ROWS && <div class="wt-row"><span>… {allSeries.length - TIP_ROWS} more (cursors list them all)</span></div>}
             </div>
@@ -460,7 +468,7 @@ export function WaveView(props: WaveViewProps) {
               <div class="wt-x">{eng(ph + off, xUnit, rd)}</div>
               {allSeries.slice(0, TIP_ROWS).map(({ s, ci }) => {
                 const v = interpAt(x, s.values, ph);
-                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}</b></div>;
+                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}{refDelta(s, v, ph)}</b></div>;
               })}
               {allSeries.length > TIP_ROWS && <div class="wt-row"><span>… {allSeries.length - TIP_ROWS} more (cursors list them all)</span></div>}
             </div>

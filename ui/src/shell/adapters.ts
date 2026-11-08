@@ -302,6 +302,10 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
   return fallback ? { ...r, note: joinNotes(fallback, r.note) } : r;
 }
 
+/** Measurements an agent's `tolerance` call passed in, used instead of the circuit's saved ones for that one run. */
+let measureOverride: MeasureDef[] | null = null;
+export const setMeasureOverride = (m: MeasureDef[] | null) => { measureOverride = m; };
+
 /** Tolerance analysis on the built-in engine (the WASM pool, like a parameter step: a circuit with vendor models runs with their
  *  fitted models). The runs of the chosen analysis come from toleranceRun.ts; the AC, DC and operating-point runs are made here. */
 async function engineTolerance(d: Doc, p: Params, tran: Params, extra: BscProbe[], probes: BscProbe[], setups?: { ac: Params; dc: Params; op: Params }): Promise<AnalysisResult> {
@@ -309,7 +313,7 @@ async function engineTolerance(d: Doc, p: Params, tran: Params, extra: BscProbe[
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
   const base = (['tran', 'ac', 'dc', 'op'] as const).find(b => b === p.base) ?? 'tran';
   const sp = base === 'ac' ? setups?.ac : base === 'dc' ? setups?.dc : setups?.op;
-  const saved = ((C.root.peek().measurements as MeasureDef[] | undefined) ?? []).filter(m => m && typeof m.name === 'string' && typeof m.kind === 'string');
+  const saved = (measureOverride ?? (C.root.peek().measurements as MeasureDef[] | undefined) ?? []).filter(m => m && typeof m.name === 'string' && typeof m.kind === 'string');
   analysisProgress.value = 0;
   try {
     const tol = await runTolerance({

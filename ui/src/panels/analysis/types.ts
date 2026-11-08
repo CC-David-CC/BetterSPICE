@@ -2,13 +2,13 @@
 import type { TolResult } from './tolerance';
 export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol';
 
-export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string }
+export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string; /** the kept reference run's trace: drawn dashed, with a delta in the readout */ ref?: boolean }
 /** x axis values in `t` (time, frequency or swept value). `series` is what the plot shows: the circuit's probes and
  *  the cross-probed traces; `all` is every signal the engine returned (the "All signals" view), absent when the run
  *  only computed the probed ones. */
 export interface Waves { t: Float32Array | Float64Array | number[]; xUnit?: string; xLog?: boolean; series: Series[]; all?: Series[] }
 
-export interface BodeSeries { name: string; magDb: Float64Array; phaseDeg: Float64Array }
+export interface BodeSeries { name: string; magDb: Float64Array; phaseDeg: Float64Array; ref?: boolean }
 export interface BodeResult { f: Float64Array; series: BodeSeries[]; all?: BodeSeries[] }
 export interface OpResult { rows: { name: string; value: number; unit: string }[] }
 
