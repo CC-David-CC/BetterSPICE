@@ -436,6 +436,17 @@ edits the same document you see, with the same operations as your own clicks.
   `bspice report f.bsc --html out.html`.
 - **Export SPICE netlist** (Ctrl+Alt+N) saves <name>.cir (parts without a SPICE equivalent are listed in a
   comment). CLI: `bspice export-spice f.bsc -o out.cir`.
+- **Share link** (File > Share link…) puts the open circuit into a web address and copies it. The circuit travels
+  inside the address, after the `#`, compressed: nothing is uploaded and no server is involved. Whoever opens the
+  link in a browser sees the circuit running in the [viewer](#15-the-browser-viewer-share-links-and-interactive-html),
+  with the scope, the sliders and the Inspector, and installs nothing. The dialog shows the link, its length and the
+  viewer address it starts with. The 644 examples make links of 1,300 to 9,000 characters before the viewer address (median 2,200). A link
+  over 2,000 characters is marked "long": some chat apps and forums cut those. A circuit that needs more than
+  60,000 characters is "too big for a link", and the dialog offers the two other ways: Interactive HTML and the
+  `.bsc` file.
+- **Export interactive HTML** (File > Export interactive HTML…) saves one `.html` file with the viewer, the engine
+  and the circuit inside. It is about 3.7 MB, opens by double-click from disk, and works in an email attachment or on
+  a forum that allows file attachments. It needs no network.
 
 ## 13. Verification
 
@@ -475,3 +486,40 @@ shield or the return wire). A pair has A1, A2, B1, B2 and refA / refB.
   (`--diff` for pairs; `bspice tline-calc board.bsc --part T1` for a part in a circuit).
 
 Formulas, parameters and the model: [DEVICES_EXT.md](DEVICES_EXT.md) section B16.
+
+## 15. The browser viewer, share links and interactive HTML
+
+The viewer is a second build of the same UI for people who only need to look at a circuit and play with it. It runs in
+any current browser, as plain static files. It has the schematic canvas, the live scope (the Scope, FFT, Logic, Console,
+Diagnostics and Modules tabs), **Run / Pause**, step, restart, the **Timebase**, and the Inspector. It leaves out what needs the
+desktop app: the file system, the part library, the AI agent connection, updates, the accurate (ngspice) Simulate and the
+AC sweep.
+
+**What a viewer user can do**
+
+- Open a share link (`…#c=<circuit>`), or an `.bsc` file with **Open file**, or drop a file on the page. Another
+  site's file can be opened with `…#u=<address of the .bsc file>` when that site allows it (it must send
+  `Access-Control-Allow-Origin`, or sit on the same host as the viewer).
+- Change values with the Inspector fields and their sliders, move parts, change the timebase. All of it stays in
+  the window. **Revert edits** opens the circuit again as it arrived, and reloading the page does the same. Nothing is
+  saved or sent anywhere.
+- Press **Space** to run or pause.
+
+**Vendor models.** The viewer does not carry the vendor model library (the `catalog` folder is not shipped with it). A
+part with a vendor model runs in the viewer only when its live-view equivalent is stored in the circuit (BetterSPICE
+adds it when it opens a circuit that uses the model, and it goes into the saved file and into share links). Other vendor parts run as generic devices or not at
+all, and the viewer says which parts at the top of the canvas. Share does the same check and warns the sender.
+
+**Where the viewer lives.** Links start with the viewer address, one setting. The default is a placeholder
+(`https://betterspice.app/view`) until a host is chosen. To use another address, type it in the Share dialog (it is kept
+in the browser as `bs.viewerUrl`), or build the app with `VITE_VIEWER_URL=https://example.org/view`.
+
+**Building and hosting it.** In `ui/`: `npm run build:viewer` writes `ui/dist-viewer/`. That folder is the whole viewer:
+`index.html`, an `assets` folder and `viewer-single.html` (the template Export interactive HTML fills). It uses relative
+paths, so it works from any folder of any static host: GitHub Pages from a public repository, Netlify, Cloudflare Pages,
+an S3 bucket or an ordinary web server. No server code runs. Serve `.wasm` files as `application/wasm` (most hosts do). To have the
+desktop app and the browser app carry the template, run `npm run build:viewer` before `npm run build`: the build then
+copies it to `dist/viewer/single.html`.
+
+**Privacy.** The link holds the circuit after the `#`. Browsers do not send that part to the host. The viewer loads no
+outside fonts, scripts or analytics.

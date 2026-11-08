@@ -1,0 +1,41 @@
+/* The viewer's frame: the app's tokens and parts, a smaller grid (bar, canvas + inspector, scope, status). */
+.app.viewer {
+  grid-template-columns: minmax(0, 1fr) var(--side-w, 320px);
+  grid-template-rows: 50px minmax(0, 1fr) var(--dock-h, 236px) 26px;
+  grid-template-areas: "tool tool" "canvas side" "scope side" "status status";
+}
+.app.viewer.hide-side { --side-w: 0px; }
+.app.viewer.v-none { grid-template-rows: 50px minmax(0, 1fr) 0 26px; }
+.app.viewer.v-none > .scope, .app.viewer.v-none > .side { display: none; }
+.app.viewer.v-none { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tool" "canvas" "scope" "status"; }
+.vbar .vmark { gap: 8px; letter-spacing: .04em; font-size: 13px; white-space: nowrap; }
+.vbar .vmark b { font-weight: 800; color: var(--accent-text); }
+.vbar .vmark span { font-weight: 400; color: var(--muted); }
+.vbar .vname { min-width: 0; flex: 0 1 280px; }
+.vbar .vname span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.vbar .vright { margin-left: auto; gap: 10px; flex: none; }
+.vbar .vnote { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.vbar .tool-row { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.vmsg { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); max-width: min(520px, 86%); background: var(--surface); border: 1px solid var(--rule); border-top: 2px solid var(--accent); padding: 16px 20px; z-index: 5; }
+.vmsg.err { border-top-color: var(--danger); }
+.vmsg > b { font-size: 15px; }
+.vmsg p { margin: 8px 0 0; color: var(--text); line-height: 1.4; }
+.vmsg .vhint { color: var(--muted); font-size: 12px; }
+.vbanner { position: absolute; left: 0; right: 0; top: 0; padding: 7px 14px; background: var(--surface); border-bottom: 1px solid var(--rule); border-left: 3px solid var(--warn); font-size: 12px; line-height: 1.35; z-index: 5; }
+.toasts { position: fixed; right: 14px; bottom: 40px; display: flex; flex-direction: column; gap: 6px; z-index: 60; }
+/* the model library comes with the desktop app: no Assign model section in the Inspector */
+.app.viewer .insp-panel [data-sec="model"] { display: none; }
+/* no AC sweep or activity log in the viewer: their dock tabs stay out */
+.app.viewer .scope-h [role=tab][title="Alt+2"], .app.viewer .scope-h [role=tab][title="Alt+7"] { display: none; }
+@media (max-width: 760px) {
+  /* a phone: the bar wraps onto two rows instead of running off the edge */
+  .app.viewer { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) var(--dock-h, 200px) 26px; grid-template-areas: "tool" "canvas" "scope" "status"; }
+  .app.viewer.v-none { grid-template-rows: auto minmax(0, 1fr) 0 26px; }
+  .app.viewer > .side { display: none; }
+  .vbar { padding: 2px 4px; }
+  .vbar .tool-row { flex-wrap: wrap; overflow: visible; row-gap: 2px; }
+  .vbar .tg { padding: 0 4px; }
+  .vbar .vname, .vbar .vmark span, .vbar .vnote, .vbar .read, .status .hint-keys { display: none; }
+  .vbar .vright { margin-left: auto; }
+  .vbar .speedgrp small, .vbar .speed-unit { display: none; }
+}

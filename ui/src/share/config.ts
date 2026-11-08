@@ -1,0 +1,14 @@
+// The one setting for where shared circuits open: the address of the hosted viewer (the dist-viewer folder from
+// `npm run build:viewer`, on any static web host). Links are this address plus `#c=<circuit>`.
+// The owner has not chosen a host yet: this is a placeholder. Set it in one of these ways, strongest first:
+//   1. localStorage key "bs.viewerUrl" (a person's own copy of the viewer, or a test)
+//   2. VITE_VIEWER_URL at build time (e.g. VITE_VIEWER_URL=https://example.org/view npm run build)
+//   3. DEFAULT_VIEWER_URL below
+export const DEFAULT_VIEWER_URL = 'https://betterspice.app/view';
+
+export function viewerBaseUrl(): string {
+  let v = '';
+  try { v = (typeof localStorage !== 'undefined' && localStorage.getItem('bs.viewerUrl')) || ''; } catch { /* storage blocked */ }
+  if (!v) v = (import.meta.env?.VITE_VIEWER_URL as string | undefined) || '';
+  return (v || DEFAULT_VIEWER_URL).trim();
+}

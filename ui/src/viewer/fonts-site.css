@@ -1,0 +1,2 @@
+/* The viewer site: every bundled font face (the browser fetches only the ones a page uses). */
+@import '../../public/fonts/fonts.css';

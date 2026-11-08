@@ -1,0 +1,10 @@
+.dlg.share { width: 640px; }
+.share-b { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
+.share-b p { margin: 0; line-height: 1.4; }
+.share-b .muted { color: var(--muted); }
+.share-row { display: flex; gap: 8px; align-items: center; }
+.share-row input { flex: 1; min-width: 0; height: 30px; padding: 0 8px; background: var(--ground); color: var(--text); border: 1px solid var(--rule); border-radius: var(--radius-surface); font-family: ui-monospace, 'JetBrains Mono', monospace; font-size: 12px; }
+.share-row input:focus { border-color: var(--accent); outline: 0; }
+.share-b label { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.share-note { padding: 8px 12px; border-left: 3px solid var(--warn); background: var(--raised); font-size: 12px; }
+.share-note.bad { border-left-color: var(--danger); }

@@ -41,6 +41,7 @@ const PartWizard = lazyComponent(() => import('@/panels/wizard/PartWizard').then
 import { ModelDialog, openModelDialog } from '@/panels/model/ModelDialog';
 const ImportReport = lazyComponent(() => import('@/panels/import/ImportReport').then(m => m.ImportReport));
 const ExportImage = lazyComponent(() => import('@/panels/export/ExportImage').then(m => m.ExportImage));
+const ShareDialog = lazyComponent(() => import('@/panels/share/ShareDialog').then(m => m.ShareDialog));
 import { loadExamples } from '@/panels/examples/data';
 import { installTestHooks, loadStressDoc } from './testHooks';
 import { registerTaxonomyHotkeys } from '@/panels/library/taxkeys';
@@ -141,6 +142,7 @@ export function App() {
       {dialog.value === 'model' && <Modal><ModelDialog /></Modal>}
       {dialog.value === 'import' && <Modal><ImportReport /></Modal>}
       {dialog.value === 'export' && <Modal><ExportImage /></Modal>}
+      {dialog.value === 'share' && <Modal><ShareDialog /></Modal>}
       {(dialog.value === 'about' || dialog.value === 'shortcuts') && <Modal key={dialog.value}><HelpDialogs /></Modal>}
       {dialog.value === 'update' && <Modal key="update"><UpdateDialog /></Modal>}
       {toasts.value.length > 0 && (
