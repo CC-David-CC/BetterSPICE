@@ -12,11 +12,11 @@
 <p align="center">
   <img src="docs/readme/brand/badge-engine.svg" alt="engine: Rust and WebAssembly">
   <img src="docs/readme/brand/badge-systems.svg" alt="runs on Windows, macOS and Linux">
-  <img src="docs/readme/brand/badge-status.svg" alt="status: beta 0.2.4">
+  <img src="docs/readme/brand/badge-status.svg" alt="status: beta 0.3.0">
   <br>
   <img src="docs/readme/brand/badge-ngspice.svg" alt="1,850 of 1,850 signals within tolerance of ngspice">
   <img src="docs/readme/brand/badge-models.svg" alt="169,551 vendor models">
-  <img src="docs/readme/brand/badge-examples.svg" alt="644 examples">
+  <img src="docs/readme/brand/badge-examples.svg" alt="702 examples">
 </p>
 
 <p align="center">
@@ -43,10 +43,10 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 
 | | | |
 |---|---|---|
-| **1,850 of 1,850** signals within tolerance of ngspice | **169,551** vendor SPICE models from more than 70 manufacturers | **644** example circuits that open and run |
+| **1,850 of 1,850** signals within tolerance of ngspice | **169,551** vendor SPICE models from more than 70 manufacturers | **702** example circuits that open and run |
 | **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
-**Version 0.2.4 beta.** The accuracy figures are from `bspice verify`, run on 7 November 2026.
+**Version 0.3.0 beta.** The accuracy figures are from `bspice verify`, run on 8 November 2026.
 
 ## Live, from the first wire
 
@@ -167,7 +167,7 @@ Connect Claude Code through `bspice mcp`, or any tool through the WebSocket cont
 
 From 0.2.4 (Windows now, the other systems with their next build), scripts and agents without MCP use the same tools from the shell: `bspice app add-part res --at 10,0`, `bspice app simulate tran --stop 10m`, `bspice app screenshot -o shot.png`. Each command prints JSON, and `bspice app help` lists them all.
 
-## 644 circuits to start from
+## 702 circuits to start from
 
 <img src="docs/manual/img/examples.jpg" width="100%" alt="The example browser">
 
