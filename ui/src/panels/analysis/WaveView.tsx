@@ -263,7 +263,8 @@ export function WaveView(props: WaveViewProps) {
         // points looks the same and rasterises many times slower (a buck's traces on a 2560 px window: 12 frames a second).
         const limit = props.scrolling && !xLog ? 1.2 : 2.2;
         barsOn.current = count > plotW * (barsOn.current ? limit - 0.4 : limit);
-        if (!barsOn.current) {
+        // (a kept reference trace is always a dashed line: bars cannot be dashed)
+        if (!barsOn.current || s.ref) {
           for (let k = k0; k < i1; k++) { const px = toPx(Number(x[k])), py = toPy(s.values[k]); k === k0 ? g.moveTo(px, py) : g.lineTo(px, py); }
           g.stroke(); g.setLineDash([]);
           // a single point has no line to draw
