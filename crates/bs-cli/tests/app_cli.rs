@@ -1,0 +1,638 @@
+//! End-to-end tests of `bspice app`: every command headless, every command forwarded to a fake app (an in-process
+//! control-API hub with a fake window that answers like ui/src/agent/bridge.ts), auth failure, a relay without a
+//! window, and the coverage check that every MCP tool has a command and a test here.
+//!
+//! Every spawned `bspice` gets a scratch APPDATA / USERPROFILE / XDG_CONFIG_HOME and BSPICE_AGENT_TOKEN, and a port
+//! that is either 1 (nothing listens) or the fake hub's: no test can reach the user's own BetterSPICE window or token.
+use bs_cli::hub::{Hub, UiLink, UiRequest};
+use serde_json::{json, Value};
+use std::collections::BTreeSet;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Sender};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+const TOKEN: &str = "fake-app-token-0123456789abcdef";
+
+fn bin() -> PathBuf {
+    PathBuf::from(env!("CARGO_BIN_EXE_bspice"))
+}
+
+fn fixture(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join(name)
+}
+
+fn rc_doc() -> Value {
+    serde_json::from_str(&std::fs::read_to_string(fixture("rc.bsc")).unwrap()).unwrap()
+}
+
+/// A scratch profile: config folders, a token file, an examples folder with one example.
+struct Env {
+    dir: PathBuf,
+    port: String,
+    token_file: PathBuf,
+}
+
+impl Env {
+    fn new(name: &str, port: &str, token: Option<&str>) -> Env {
+        let dir = std::env::temp_dir().join(format!("bs-app-cli-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("home")).unwrap();
+        std::fs::create_dir_all(dir.join("examples")).unwrap();
+        std::fs::copy(fixture("rc.bsc"), dir.join("examples").join("rc_example.bsc")).unwrap();
+        let token_file = dir.join("home").join("agent-token");
+        if let Some(t) = token {
+            std::fs::write(&token_file, t).unwrap();
+        }
+        Env { dir, port: port.into(), token_file }
+    }
+
+    /// A fresh copy of the RC fixture.
+    fn rc(&self, name: &str) -> String {
+        let f = self.dir.join(name);
+        std::fs::copy(fixture("rc.bsc"), &f).unwrap();
+        f.to_string_lossy().into_owned()
+    }
+
+    fn path(&self, name: &str) -> String {
+        self.dir.join(name).to_string_lossy().into_owned()
+    }
+
+    fn run(&self, args: &[&str]) -> Out {
+        self.run_in(args, None, &[])
+    }
+
+    fn run_in(&self, args: &[&str], stdin: Option<&str>, extra: &[(&str, &str)]) -> Out {
+        let home = self.dir.join("home");
+        let mut c = Command::new(bin());
+        c.arg("app")
+            .args(args)
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .env("BSPICE_PORT", &self.port)
+            .env("BSPICE_AGENT_TOKEN", &self.token_file)
+            .env("APPDATA", &home)
+            .env("USERPROFILE", &home)
+            .env("XDG_CONFIG_HOME", &home)
+            .env("HOME", &home)
+            .env("BSPICE_EXAMPLES", self.dir.join("examples"))
+            .env("BSPICE_PSPICE", "off")
+            .env_remove("BSPICE_HEADLESS")
+            .env_remove("BSPICE_AGENT_NAME")
+            .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for (k, v) in extra {
+            c.env(k, v);
+        }
+        let mut child = c.spawn().unwrap();
+        if let Some(t) = stdin {
+            let mut s = child.stdin.take().unwrap();
+            s.write_all(t.as_bytes()).unwrap();
+        }
+        let mut so = child.stdout.take().unwrap();
+        let mut se = child.stderr.take().unwrap();
+        let ro = std::thread::spawn(move || {
+            let mut b = String::new();
+            let _ = so.read_to_string(&mut b);
+            b
+        });
+        let re = std::thread::spawn(move || {
+            let mut b = String::new();
+            let _ = se.read_to_string(&mut b);
+            b
+        });
+        let t0 = Instant::now();
+        let code = loop {
+            if let Some(s) = child.try_wait().unwrap() {
+                break s.code();
+            }
+            if t0.elapsed() > Duration::from_secs(300) {
+                let _ = child.kill(); // only the process this test started
+                panic!("bspice app {args:?} did not finish within 300 s");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        Out { code, stdout: ro.join().unwrap(), stderr: re.join().unwrap(), args: args.iter().map(|s| s.to_string()).collect() }
+    }
+}
+
+impl Drop for Env {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[derive(Debug)]
+struct Out {
+    code: Option<i32>,
+    stdout: String,
+    stderr: String,
+    args: Vec<String>,
+}
+
+impl Out {
+    fn json(&self) -> Value {
+        serde_json::from_str(self.stdout.trim()).unwrap_or_else(|e| panic!("{:?}: stdout is not JSON ({e}): {}\nstderr: {}", self.args, self.stdout, self.stderr))
+    }
+    fn expect(&self, code: i32) -> &Self {
+        assert_eq!(self.code, Some(code), "{:?}\nstdout: {}\nstderr: {}", self.args, self.stdout, self.stderr);
+        self
+    }
+}
+
+// ---------------------------------------------------------------- the fake app
+
+/// A control-API hub on a free port with a fake window: every request is recorded and answered (an echo of the
+/// method and its params, a document for get_circuit / get_engine_input, a PNG for screenshot). Before each answer
+/// it emits `circuit.changed`, as the window does after an edit.
+struct FakeApp {
+    port: u16,
+    hub: Arc<Hub>,
+    seen: Arc<Mutex<Vec<(String, Value, String)>>>,
+}
+
+struct FakeUi(Mutex<Sender<UiRequest>>);
+impl UiLink for FakeUi {
+    fn send(&self, req: &UiRequest) -> Result<(), String> {
+        self.0.lock().unwrap().send(req.clone()).map_err(|e| e.to_string())
+    }
+}
+
+fn free_port() -> u16 {
+    let l = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    l.local_addr().unwrap().port()
+}
+
+fn fake_app(window: bool) -> FakeApp {
+    let port = free_port();
+    let hub = Hub::new(TOKEN.into(), None, false, "BetterSPICE (fake)");
+    let (tx, rx) = channel::<UiRequest>();
+    if window {
+        hub.set_ui(Arc::new(FakeUi(Mutex::new(tx))));
+        hub.emit("bridge.ready", json!({}));
+    }
+    hub.listen(port).unwrap();
+    let seen = Arc::new(Mutex::new(vec![]));
+    let png = base64_png();
+    {
+        let hub = hub.clone();
+        let seen = seen.clone();
+        std::thread::spawn(move || {
+            for r in rx {
+                seen.lock().unwrap().push((r.method.clone(), r.params.clone(), r.author.clone()));
+                hub.emit("circuit.changed", json!({"cause": r.method, "author": r.author}));
+                let res = match r.method.as_str() {
+                    "get_circuit" => json!({"path": "C:/fake/rc.bsc", "dirty": false, "doc": rc_doc()}),
+                    "get_engine_input" => json!({"path": null, "doc": rc_doc()}),
+                    "screenshot" => json!({"png": format!("data:image/png;base64,{png}"), "source": "window"}),
+                    m => json!({"echo": m, "params": r.params, "author": r.author}),
+                };
+                hub.reply(r.rid, Some(res), None);
+            }
+        });
+    }
+    FakeApp { port, hub, seen }
+}
+
+fn base64_png() -> String {
+    use base64::Engine as _;
+    let png = bs_cli::render::render_png(&rc_doc(), &Default::default()).unwrap();
+    base64::engine::general_purpose::STANDARD.encode(png)
+}
+
+impl FakeApp {
+    fn methods(&self) -> Vec<String> {
+        self.seen.lock().unwrap().iter().map(|s| s.0.clone()).collect()
+    }
+    fn last(&self, method: &str) -> Option<(Value, String)> {
+        self.seen.lock().unwrap().iter().rev().find(|s| s.0 == method).map(|s| (s.1.clone(), s.2.clone()))
+    }
+}
+
+// ---------------------------------------------------------------- the tables
+
+/// Every tool with the words of a headless test call. `{rc}` is a fresh copy of the RC fixture, `{dir}` the scratch
+/// folder. Expected exit code and a piece of stdout (exit 0) or stderr (otherwise).
+fn headless_cases() -> Vec<(&'static str, Vec<&'static str>, i32, &'static str)> {
+    vec![
+        ("open_circuit", vec!["open-circuit", "{rc}"], 0, "\"opened\""),
+        ("get_circuit", vec!["--file", "{rc}", "get-circuit"], 0, "RC step"),
+        ("save_circuit", vec!["--file", "{rc}", "save-circuit", "{dir}/saved.bsc"], 0, "\"saved\":true"),
+        ("apply", vec!["--file", "{rc}", "apply", "--ops", "[{\"op\":\"rotate\",\"ids\":[\"R1\"]}]"], 0, "\"applied\":true"),
+        ("add_part", vec!["--file", "{rc}", "add-part", "res", "--at", "10,0", "--p", "r=2200"], 0, "\"added\":[\"R2\"]"),
+        ("add_wire", vec!["--file", "{rc}", "add-wire", "--a", "6,0", "--b", "10,0"], 0, "\"applied\":true"),
+        ("set_param", vec!["--file", "{rc}", "set-param", "R1", "r", "2200"], 0, "\"applied\":true"),
+        ("delete", vec!["--file", "{rc}", "delete", "C1"], 0, "\"applied\":true"),
+        ("move", vec!["--file", "{rc}", "move", "R1", "--dx", "0", "--dy", "-2"], 0, "\"applied\":true"),
+        ("select", vec!["select", "R1"], 3, "acts on the user's view"),
+        ("view_focus", vec!["view-focus", "R1"], 3, "acts on the user's view"),
+        ("view_set", vec!["view-set", "--zoom", "2"], 3, "acts on the user's view"),
+        ("open_panel", vec!["open-panel", "scope"], 3, "acts on the user's view"),
+        ("set_mode", vec!["set-mode", "split"], 3, "acts on the user's view"),
+        ("show_trace", vec!["show-trace", "OUT"], 3, "acts on the user's view"),
+        ("annotate", vec!["annotate", "a note", "--at", "1,1"], 3, "acts on the user's view"),
+        ("run_live", vec!["run-live", "--speed", "0.01"], 3, "acts on the user's view"),
+        ("pause", vec!["pause"], 3, "acts on the user's view"),
+        ("place_part", vec!["--file", "{rc}", "place-part", "1N4148", "--at", "0,0"], 3, "acts on the user's view"),
+        ("simulate", vec!["--file", "{rc}", "simulate", "op"], 0, "\"V(OUT)\":1.0"),
+        ("get_measurements", vec!["--file", "{rc}", "get-measurements"], 1, "call simulate first"),
+        ("get_waveform", vec!["--file", "{rc}", "get-waveform", "V(OUT)"], 1, "call simulate first"),
+        ("get_diags", vec!["--file", "{rc}", "get-diags"], 0, "\"diags\""),
+        ("screenshot", vec!["--file", "{rc}", "screenshot", "-o", "{dir}/shot.png"], 0, "\"written\""),
+        ("list_parts", vec!["list-parts", "1N4148"], 0, "1N4148"),
+        ("create_part", vec!["--file", "{rc}", "create-part", "--bspart", "@{repo}/parts/library/1n4148.bspart", "--replace"], 0, "\"userLibrary\""),
+        ("create_symbol", vec!["--file", "{rc}", "create-symbol", "--symbol", "{\"id\":\"app-cli-sym\",\"pins\":[{\"name\":\"A\",\"number\":\"1\",\"at\":[-4,0]}]}"], 0, "Symbol app-cli-sym (1 pins)"),
+        ("parts_list", vec!["parts-list", "--kind", "all", "1n4148"], 0, "lib:1n4148.bspart"),
+        ("parts_get", vec!["parts-get", "lib:1n4148.bspart"], 0, "\"mpn\":\"1N4148\""),
+        ("symbols_list", vec!["--file", "{rc}", "symbols-list"], 0, "\"symbols\""),
+        ("list_examples", vec!["list-examples", "--limit", "1"], 0, "rc_example.bsc"),
+        ("open_example", vec!["open-example", "rc_example"], 0, "RC step"),
+        ("import_file", vec!["import-file", "{dir}/min.kicad_sch", "--flat"], 0, "\"format\":\"kicad\""),
+        ("run_analysis", vec!["--file", "{rc}", "run-analysis", "tran", "--stop", "1m", "--max-step", "10u"], 0, "\"analysis\":\"tran\""),
+        ("get_report", vec!["--file", "{rc}", "get-report", "--out", "{dir}/report.html", "--max-chars", "200"], 0, "report.html"),
+        ("verify_circuit", vec!["--file", "{rc}", "verify-circuit"], 0, "\"file\""),
+        ("get_events", vec!["get-events"], 0, "\"events\":[]"),
+    ]
+}
+
+/// Every tool with the words of a call to the fake app and the method + params the window must receive.
+fn app_cases() -> Vec<(&'static str, Vec<&'static str>, &'static str, Value)> {
+    vec![
+        ("open_circuit", vec!["open-circuit", "C:/x/a.bsc", "--new-tab"], "open_circuit", json!({"path": "C:/x/a.bsc", "newTab": true})),
+        ("get_circuit", vec!["get-circuit"], "get_circuit", json!({})),
+        ("save_circuit", vec!["save-circuit", "--path", "C:/x/b.bsc"], "save_circuit", json!({"path": "C:/x/b.bsc"})),
+        ("apply", vec!["apply", "--ops", "{\"op\":\"del\",\"ids\":[\"R1\"]}"], "apply", json!({"ops": [{"op": "del", "ids": ["R1"]}]})),
+        ("add_part", vec!["add-part", "res", "--at", "1,2", "--rot", "1", "--p", "r=1k"], "add_part", json!({"type": "res", "at": [1, 2], "rot": 1, "p": {"r": "1k"}})),
+        ("add_wire", vec!["add-wire", "--a", "0,0", "--b", "4,2", "--via", "vh", "--no-avoid"], "add_wire", json!({"a": [0, 0], "b": [4, 2], "via": "vh", "avoid": false})),
+        ("set_param", vec!["set-param", "R1", "r", "4.7k"], "set_param", json!({"id": "R1", "key": "r", "value": "4.7k"})),
+        ("delete", vec!["delete", "R1", "w:0,6,3,6"], "delete", json!({"ids": ["R1", "w:0,6,3,6"]})),
+        ("move", vec!["move", "R1", "--dx", "1", "--dy", "-1"], "move", json!({"ids": ["R1"], "dx": 1, "dy": -1})),
+        ("select", vec!["select", "R1", "C1"], "select", json!({"ids": ["R1", "C1"]})),
+        ("view_focus", vec!["view-focus", "--points", "1,2;3,4"], "view_focus", json!({"points": [[1, 2], [3, 4]]})),
+        ("view_set", vec!["view-set", "--zoom", "2", "--center", "3,4"], "view_set", json!({"zoom": 2.0, "center": [3, 4]})),
+        ("open_panel", vec!["open-panel", "scope"], "open_panel", json!({"name": "scope"})),
+        ("set_mode", vec!["set-mode", "split"], "set_mode", json!({"mode": "split"})),
+        ("show_trace", vec!["show-trace", "OUT"], "show_trace", json!({"probe": "OUT"})),
+        ("annotate", vec!["annotate", "a note", "--at", "1,1"], "annotate", json!({"text": "a note", "at": [1, 1]})),
+        ("run_live", vec!["run-live", "--speed", "0.001"], "run_live", json!({"speed": 0.001})),
+        ("pause", vec!["pause"], "pause", json!({})),
+        ("simulate", vec!["simulate", "tran", "--stop", "1m"], "simulate", json!({"analysis": "tran", "stop": "1m"})),
+        ("get_measurements", vec!["get-measurements", "V(OUT)"], "get_measurements", json!({"names": ["V(OUT)"]})),
+        ("get_waveform", vec!["get-waveform", "V(OUT)", "--max-points", "10"], "get_waveform", json!({"name": "V(OUT)", "maxPoints": 10})),
+        ("get_diags", vec!["get-diags"], "get_diags", json!({})),
+        ("screenshot", vec!["screenshot", "-o", "{dir}/window.png"], "screenshot", json!({})),
+        ("list_parts", vec!["list-parts", "diode"], "list_parts", json!({"query": "diode"})),
+        ("create_part", vec!["create-part", "--bspart", "{\"identity\":{\"mpn\":\"X1\"}}", "--replace"], "create_part", json!({"bspart": {"identity": {"mpn": "X1"}}, "replace": true})),
+        ("create_symbol", vec!["create-symbol", "--symbol", "@{dir}/sym.json"], "create_symbol", json!({"symbol": {"id": "s", "pins": []}})),
+        ("place_part", vec!["place-part", "1N4148", "--at", "0,0", "--rot", "1", "--id", "D9"], "place_part", json!({"partRef": "1N4148", "at": [0, 0], "rot": 1, "id": "D9"})),
+        ("parts_list", vec!["parts-list", "--kind", "all", "--source", "user"], "parts_list", json!({"kind": "all", "source": "user"})),
+        ("parts_get", vec!["parts-get", "lib:1n4148.bspart"], "parts_get", json!({"id": "lib:1n4148.bspart"})),
+        ("symbols_list", vec!["symbols-list", "--builtin"], "symbols_list", json!({"builtin": true})),
+        ("list_examples", vec!["list-examples", "rc", "--category", "Filters", "--offset", "0", "--limit", "2"], "list_examples", json!({"query": "rc", "category": "Filters", "offset": 0, "limit": 2})),
+        ("open_example", vec!["open-example", "rc_lowpass.bsc"], "open_example", json!({"path": "rc_lowpass.bsc"})),
+        ("import_file", vec!["import-file", "C:/x/board.kicad_sch", "--flat", "--no-add-supplies"], "import_file", json!({"path": "C:/x/board.kicad_sch", "flat": true, "addSupplies": false})),
+        ("run_analysis", vec!["run-analysis", "ac", "--source", "V1", "--f-start", "10", "--f-stop", "1meg"], "run_analysis", json!({"analysis": "ac", "source": "V1", "fStart": 10, "fStop": "1meg"})),
+        // computed by bspice on the window's engine-input document
+        ("get_report", vec!["get-report", "--out", "{dir}/app-report.html", "--max-chars", "100"], "get_engine_input", json!({})),
+        ("verify_circuit", vec!["verify-circuit"], "get_engine_input", json!({})),
+        // answered from the events the window pushed (see app_events_are_returned_and_streamed)
+        ("get_events", vec!["get-events"], "", json!(null)),
+    ]
+}
+
+fn fill(words: &[&'static str], env: &Env, rc: &str) -> Vec<String> {
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    words.iter().map(|w| w.replace("{rc}", rc).replace("{dir}", &env.dir.to_string_lossy()).replace("{repo}", &repo.to_string_lossy())).collect()
+}
+
+fn tool_names() -> BTreeSet<String> {
+    bs_cli::mcp::tools().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect()
+}
+
+// ---------------------------------------------------------------- tests
+
+/// The coverage check: the MCP server's tools/list (from a running `bspice mcp`), `bspice app tools` and both test
+/// tables name the same tools. A new MCP tool without a CLI test fails here.
+#[test]
+fn every_mcp_tool_has_a_command_and_a_test() {
+    let env = Env::new("cover", "1", None);
+    let home = env.dir.join("home");
+    let mut mcp = Command::new(bin())
+        .arg("mcp")
+        .env("BSPICE_PORT", "1")
+        .env("BSPICE_AGENT_TOKEN", &env.token_file)
+        .env("APPDATA", &home)
+        .env("USERPROFILE", &home)
+        .env("XDG_CONFIG_HOME", &home)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    {
+        let mut i = mcp.stdin.take().unwrap();
+        writeln!(i, "{}", json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})).unwrap();
+    }
+    let mut text = String::new();
+    mcp.stdout.take().unwrap().read_to_string(&mut text).unwrap();
+    let _ = mcp.wait();
+    let list: Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
+    let from_mcp: BTreeSet<String> = list["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
+    assert_eq!(from_mcp, tool_names());
+
+    let tools = env.run(&["tools"]);
+    tools.expect(0);
+    let cli = tools.json();
+    let from_cli: BTreeSet<String> = cli.as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
+    assert_eq!(from_cli, from_mcp, "bspice app tools lists other tools than bspice mcp");
+    for t in cli.as_array().unwrap() {
+        assert_eq!(t["command"].as_str().unwrap(), t["name"].as_str().unwrap().replace('_', "-"));
+        assert!(t["inputSchema"]["properties"].is_object());
+    }
+    let headless: BTreeSet<String> = headless_cases().iter().map(|c| c.0.to_string()).collect();
+    let app: BTreeSet<String> = app_cases().iter().map(|c| c.0.to_string()).collect();
+    assert_eq!(headless, from_mcp, "headless_cases() must test every MCP tool");
+    assert_eq!(app, from_mcp, "app_cases() must test every MCP tool");
+    // --pretty prints a table with every command
+    let pretty = env.run(&["tools", "--pretty"]);
+    for n in &from_mcp {
+        assert!(pretty.stdout.contains(&n.replace('_', "-")), "{n}");
+    }
+}
+
+/// Every command (the tool commands and the built-in ones) answers --help with its usage, exit 0.
+#[test]
+fn every_command_has_help() {
+    let env = Env::new("help", "1", None);
+    for (cmd, tool) in bs_cli::app_cmd::commands() {
+        let o = env.run(&[&cmd, "--help"]);
+        o.expect(0);
+        assert!(o.stdout.starts_with(&format!("bspice app {cmd}")), "{}", o.stdout);
+        assert!(o.stdout.contains(&format!("MCP tool `{tool}`")));
+    }
+    for cmd in ["status", "tools", "call", "watch", "batch"] {
+        let o = env.run(&[cmd, "--help"]);
+        o.expect(0);
+        assert!(o.stdout.starts_with(&format!("bspice app {cmd}")), "{cmd}: {}", o.stdout);
+    }
+    let o = env.run(&["help"]);
+    o.expect(0);
+    assert!(o.stdout.contains("Exit codes") && o.stdout.contains("add-part"));
+    env.run(&["help", "add-part"]).expect(0);
+    env.run(&[]).expect(2);
+    let bad = env.run(&["help", "nope"]);
+    bad.expect(2);
+    // and `bspice help` names the family
+    let top = Command::new(bin()).arg("help").output().unwrap();
+    assert!(String::from_utf8_lossy(&top.stdout).contains("bspice app <command>"));
+}
+
+/// Every command run headless (nothing on the port): edits land in the --file circuit, view tools exit 3.
+#[test]
+fn every_command_runs_headless() {
+    let env = Env::new("headless", "1", None);
+    std::fs::write(env.dir.join("min.kicad_sch"), "(kicad_sch (version 20230121) (generator eeschema)\n  (uuid 1)\n  (paper \"A4\")\n  (lib_symbols)\n)\n").unwrap();
+    for (tool, words, code, want) in headless_cases() {
+        let rc = env.rc(&format!("{tool}.bsc"));
+        let args = fill(&words, &env, &rc);
+        let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+        let o = env.run(&refs);
+        o.expect(code);
+        if code == 0 {
+            let v = o.json();
+            if v.is_object() {
+                assert_eq!(v["mode"], "headless", "{tool}: {}", o.stdout);
+            }
+            assert!(o.stdout.contains(want), "{tool}: no {want} in {}", o.stdout);
+        } else {
+            assert!(o.stdout.trim().is_empty(), "{tool}: an error prints nothing on stdout: {}", o.stdout);
+            assert!(o.stderr.contains(want), "{tool}: no {want} in {}", o.stderr);
+            let last: Value = serde_json::from_str(o.stderr.lines().last().unwrap()).unwrap();
+            assert_eq!(last["exit"], code, "{tool}: {}", o.stderr);
+        }
+        // the edits are in the file
+        let saved = std::fs::read_to_string(&rc).unwrap();
+        match tool {
+            "add_part" => assert!(saved.contains("\"R2\""), "{saved}"),
+            "set_param" => assert!(saved.contains("2200"), "{saved}"),
+            "delete" => assert!(!saved.contains("\"C1\""), "{saved}"),
+            "save_circuit" => assert!(Path::new(&env.path("saved.bsc")).is_file()),
+            "screenshot" => assert_eq!(&std::fs::read(env.path("shot.png")).unwrap()[1..4], b"PNG"),
+            "get_report" => assert!(std::fs::read_to_string(env.path("report.html")).unwrap().contains("RC step")),
+            "create_symbol" => assert!(saved.contains("app-cli-sym")),
+            "create_part" => assert!(env.dir.join("home").join("BetterSPICE").join("parts").join("1n4148.bspart").is_file(), "written to the scratch user library"),
+            _ => {}
+        }
+    }
+}
+
+/// `--headless` mirrors BSPICE_HEADLESS=1, and a batch keeps the headless circuit and its last run between lines.
+#[test]
+fn headless_flag_batch_and_stdin() {
+    let env = Env::new("batch", "1", None);
+    let rc = env.rc("b.bsc");
+    let script = format!("# a comment\nopen-circuit '{rc}'\n\nsimulate tran --stop 1m --max-step 10u\nget-measurements V(OUT)\nget-waveform V(OUT) --max-points 3\n{{\"tool\": \"add_part\", \"args\": {{\"type\": \"res\", \"at\": [10, 0]}}}}\nstatus\n");
+    let o = env.run_in(&["batch"], Some(&script), &[]);
+    o.expect(0);
+    let rows: Vec<Value> = o.stdout.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!(rows.len(), 6, "{}", o.stdout);
+    assert!(rows.iter().all(|r| r["ok"] == true), "{}", o.stdout);
+    assert_eq!(rows[1]["line"], 4);
+    assert_eq!(rows[2]["result"]["last"]["measurements"]["V(OUT)"]["final"], 1.0);
+    assert!(rows[3]["result"]["y"].as_array().unwrap().len() <= 4);
+    assert_eq!(rows[4]["result"]["added"], json!(["R2"]));
+    assert_eq!(rows[5]["result"]["circuit"]["parts"], 5);
+    assert!(std::fs::read_to_string(&rc).unwrap().contains("\"R2\""));
+
+    // a failing line stops the batch with its exit code; --keep-going runs the rest
+    let f = env.path("b.txt");
+    std::fs::write(&f, "select R1\nget-events\nadd-part\n").unwrap();
+    let o = env.run(&["batch", &f]);
+    o.expect(3);
+    assert_eq!(o.stdout.lines().count(), 1);
+    let o = env.run(&["batch", &f, "--keep-going"]);
+    o.expect(3);
+    let rows: Vec<Value> = o.stdout.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!(rows.iter().map(|r| r["exit"].as_i64().unwrap_or(0)).collect::<Vec<_>>(), vec![3, 0, 2]);
+    env.run(&["batch", "no/such/batch.txt"]).expect(2);
+
+    // apply --ops - reads stdin; -o writes the JSON result to a file
+    let o = env.run_in(&["--file", &rc, "apply", "--ops", "-", "-o", &env.path("apply.json"), "--pretty"], Some("[{\"op\":\"rotate\",\"ids\":[\"R1\"]}]"), &[]);
+    o.expect(0);
+    assert!(o.json()["written"].as_str().unwrap().ends_with("apply.json"));
+    assert!(std::fs::read_to_string(env.path("apply.json")).unwrap().contains("\"applied\": true"));
+    // the global options also go before the command
+    let o = env.run(&["--headless", "--pretty", "status"]);
+    o.expect(0);
+    assert!(o.stdout.contains("\n  \"headlessForced\": true"), "{}", o.stdout);
+    let o = env.run(&["status", "--file", &rc]);
+    assert_eq!(o.expect(0).json()["circuit"]["name"], "RC step");
+    // bad arguments: exit 2, the message on stderr
+    for args in [vec!["add-part"], vec!["add-part", "res", "--bogus", "1"], vec!["set-mode", "sideways"], vec!["--port", "0", "status"], vec!["nope"], vec!["call", "pause", "--json", "[]"]] {
+        let o = env.run(&args);
+        o.expect(2);
+        assert!(o.stdout.is_empty() && o.stderr.starts_with("bspice app"), "{args:?}: {}", o.stderr);
+    }
+    // a missing --file is a tool error, exit 1
+    env.run(&["--file", "no/such.bsc", "get-circuit"]).expect(1);
+    // `call` takes the JSON arguments of any tool, from stdin too
+    let o = env.run_in(&["--file", &rc, "call", "simulate", "--json", "-"], Some("{\"analysis\": \"op\"}"), &[]);
+    assert!(o.expect(0).json()["nodeVoltages"].is_object());
+    // watch needs the window
+    let o = env.run(&["watch", "--count", "1"]);
+    o.expect(3);
+    assert!(o.stderr.contains("needs the BetterSPICE window"), "{}", o.stderr);
+}
+
+/// Every command forwarded to the window: the fake app receives exactly the tool's arguments, the result says
+/// mode "app", and the caller is named.
+#[test]
+fn every_command_is_forwarded_to_the_window() {
+    let app = fake_app(true);
+    let env = Env::new("app", &app.port.to_string(), Some(TOKEN));
+    std::fs::write(env.dir.join("sym.json"), "{\"id\": \"s\", \"pins\": []}").unwrap();
+    for (tool, words, method, params) in app_cases() {
+        if method.is_empty() {
+            continue; // get_events: below
+        }
+        let args = fill(&words, &env, "");
+        let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+        let before = app.methods().len();
+        let o = env.run(&refs);
+        o.expect(0);
+        let v = o.json();
+        assert_eq!(v["mode"], "app", "{tool}: {}", o.stdout);
+        let (got, author) = app.last(method).unwrap_or_else(|| panic!("{tool}: the window got no `{method}`; it got {:?}", app.methods()));
+        assert!(app.methods().len() > before, "{tool}: nothing new reached the window");
+        if method == tool {
+            assert_eq!(got, params, "{tool}");
+            if !matches!(tool, "screenshot" | "get_circuit") {
+                assert_eq!(v["echo"], method, "{tool}: {}", o.stdout);
+            }
+        }
+        assert_eq!(author, "ai:cli", "{tool}");
+    }
+    // the screenshot is the window's PNG
+    assert_eq!(&std::fs::read(env.path("window.png")).unwrap()[1..4], b"PNG");
+    // the report was computed on the window's document
+    assert!(std::fs::read_to_string(env.path("app-report.html")).unwrap().contains("RC step"));
+    // --agent names the caller
+    env.run(&["--agent", "tester", "pause"]).expect(0);
+    assert_eq!(app.last("pause").unwrap().1, "ai:tester");
+    // status: reachable, the app's version, the open circuit
+    let o = env.run(&["status"]);
+    let s = o.expect(0).json();
+    assert_eq!((s["mode"].as_str(), s["reachable"].as_bool(), s["app"].as_str()), (Some("app"), Some(true), Some("BetterSPICE (fake)")));
+    assert_eq!(s["appVersion"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(s["circuit"]["name"], "RC step");
+    assert_eq!(s["circuit"]["path"], "C:/fake/rc.bsc");
+    assert_eq!(s["circuit"]["parts"], 4);
+    // --headless and --file never touch the window
+    let n = app.methods().len();
+    let rc = env.rc("h.bsc");
+    assert_eq!(env.run(&["--headless", "get-circuit"]).expect(0).json()["mode"], "headless");
+    assert_eq!(env.run(&["--file", &rc, "add-part", "res", "--at", "10,0"]).expect(0).json()["mode"], "headless");
+    env.run_in(&["get-circuit"], None, &[("BSPICE_HEADLESS", "1")]).expect(0);
+    assert_eq!(app.methods().len(), n, "a headless run reached the window: {:?}", &app.methods()[n..]);
+    // a batch keeps one connection
+    let o = env.run_in(&["batch"], Some("select R1\nset-mode schematic\n"), &[]);
+    o.expect(0);
+    assert_eq!(o.stdout.lines().count(), 2);
+    assert_eq!(app.last("set_mode").unwrap().0, json!({"mode": "schematic"}));
+}
+
+/// get_events returns what the window pushed; watch streams it as JSON lines and stops after --count.
+#[test]
+fn app_events_are_returned_and_streamed() {
+    let app = fake_app(true);
+    let env = Env::new("events", &app.port.to_string(), Some(TOKEN));
+    // the window emits circuit.changed before answering get_circuit: get-events on the same connection returns it
+    let o = env.run_in(&["batch"], Some("get-circuit\nget-events\n"), &[]);
+    o.expect(0);
+    let rows: Vec<Value> = o.stdout.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    let ev = &rows[1]["result"];
+    assert_eq!(ev["mode"], "app");
+    assert!(ev["events"].as_array().unwrap().iter().any(|e| e["event"] == "circuit.changed" && e["data"]["cause"] == "get_circuit"), "{ev}");
+    // a single get-events: no events yet, still mode app
+    let o = env.run(&["get-events"]);
+    assert_eq!(o.expect(0).json(), json!({"events": [], "mode": "app"}));
+    // watch: the user selects things every 100 ms
+    let stop = Arc::new(AtomicBool::new(false));
+    let emitter = {
+        let (hub, stop) = (app.hub.clone(), stop.clone());
+        std::thread::spawn(move || {
+            let mut i = 0;
+            while !stop.load(Ordering::SeqCst) {
+                hub.emit("selection.changed", json!({"ids": [format!("R{i}")]}));
+                i += 1;
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        })
+    };
+    let o = env.run(&["watch", "--count", "3", "--interval", "0.05"]);
+    stop.store(true, Ordering::SeqCst);
+    let _ = emitter.join();
+    o.expect(0);
+    let lines: Vec<Value> = o.stdout.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!(lines.len(), 3, "{}", o.stdout);
+    assert!(lines.iter().all(|l| l["event"] == "selection.changed"), "{}", o.stdout);
+    // --seconds ends a quiet watch with exit 0
+    let t0 = Instant::now();
+    let o = env.run(&["watch", "--seconds", "0.5"]);
+    o.expect(0);
+    assert!(o.stdout.is_empty() && t0.elapsed() < Duration::from_secs(20));
+}
+
+/// A wrong token: the window refuses the connection, so every edit is refused with the reason (exit 4), view tools
+/// exit 3, read-only lookups still answer (with a note on stderr), status says why (exit 3). Nothing reaches the
+/// window, and --headless works on files on purpose.
+#[test]
+fn a_wrong_token_refuses_edits_with_the_reason() {
+    let app = fake_app(true);
+    let env = Env::new("auth", &app.port.to_string(), Some("wrong-token-0123456789abcdef"));
+    for args in [vec!["add-part", "res", "--at", "0,0"], vec!["get-circuit"], vec!["simulate", "op"], vec!["open-circuit", "--json", "{\"bsc\":1}"], vec!["get-report"], vec!["apply", "--ops", "[]"]] {
+        let o = env.run(&args);
+        o.expect(4);
+        assert!(o.stderr.contains("cannot reach its window") && o.stderr.contains("Not authenticated") && o.stderr.contains("Nothing was done"), "{args:?}: {}", o.stderr);
+        assert!(o.stderr.contains("--headless"), "{}", o.stderr);
+        assert!(o.stdout.is_empty());
+    }
+    let o = env.run(&["select", "R1"]);
+    o.expect(3);
+    assert!(o.stderr.contains("could not be reached") && o.stderr.contains("refused"), "{}", o.stderr);
+    let o = env.run(&["list-examples", "--limit", "1"]);
+    o.expect(0);
+    assert!(o.stderr.contains("NOT in the BetterSPICE window"), "{}", o.stderr);
+    let o = env.run(&["status"]);
+    let s = o.expect(3).json();
+    assert_eq!((s["reachable"].as_bool(), s["running"].as_bool()), (Some(false), Some(true)));
+    assert!(s["problem"].as_str().unwrap().contains("refused"), "{s}");
+    let o = env.run(&["watch", "--count", "1"]);
+    o.expect(3);
+    assert!(o.stderr.contains("refused"), "{}", o.stderr);
+    let rc = env.rc("a.bsc");
+    env.run(&["--headless", "--file", &rc, "add-part", "res", "--at", "10,0"]).expect(0);
+    assert!(app.methods().is_empty(), "a refused caller reached the window: {:?}", app.methods());
+
+    // no token file at all: refused too, the message names the token path
+    let none = Env::new("auth-none", &app.port.to_string(), None);
+    let o = none.run(&["delete", "R1"]);
+    o.expect(4);
+    assert!(o.stderr.contains("no agent token"), "{}", o.stderr);
+}
+
+/// The relay answers but no window is connected to it: edits refused (exit 4), view tools exit 3.
+#[test]
+fn a_hub_without_a_window_refuses_edits() {
+    let app = fake_app(false);
+    let env = Env::new("nowin", &app.port.to_string(), Some(TOKEN));
+    let o = env.run(&["get-circuit"]);
+    o.expect(4);
+    assert!(o.stderr.contains("no window is connected"), "{}", o.stderr);
+    env.run(&["pause"]).expect(3);
+    let s = env.run(&["status"]);
+    assert!(s.expect(3).json()["problem"].as_str().unwrap().contains("no window is connected"));
+}

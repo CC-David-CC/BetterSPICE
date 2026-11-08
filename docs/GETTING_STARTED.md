@@ -115,6 +115,7 @@ $b = "target\release\bspice.exe"
 | Import KiCad / EasyEDA Pro | `& $b import "C:\path\board.kicad_sch" --out board.bsc --report report.json` |
 | Parts | `& $b parts list`, `& $b parts show 1N4148`, `& $b parts new --template ldo -o my.bspart` |
 | MCP server | `& $b mcp` |
+| Drive the open window from the shell | `& $b app status`, `& $b app add-part res --at 10,0`, `& $b app help` (section 7) |
 | Browser relay for agents | `& $b serve [--port 47800]` |
 
 Numbers take SI suffixes (`10m`, `1u`, `4.7k`, `1meg`). Exit codes: 0 OK, 1 diagnostics with errors, 2 usage error.
@@ -160,7 +161,37 @@ Check the whole chain: `node scripts/mcp-e2e.mjs` (desktop app running), `node s
 [--port 47816]` (starts `bspice serve` and a headless browser tab itself; needs `ui` built and served, see section 8).
 
 If the app runs but the MCP server cannot use it (stale token, no window on the relay, another program on the port),
-the server works headless and says so on stderr and in every tool result ("NOT in the BetterSPICE window: ...").
+edits are refused with the reason and nothing is changed. Parts, symbol and example lookups still answer, with a note
+("NOT in the BetterSPICE window: ..."). `BSPICE_HEADLESS=1` works on files on purpose.
+
+### The same tools from the shell: `bspice app`
+
+`bspice app` runs every MCP tool as a command, through the same code as `bspice mcp`, so a script or an agent
+without MCP can drive the open window. Each tool `add_part` is the command `add-part`. Its arguments are flags
+(`maxStep` is `--max-step`), points are `x,y`, lists repeat the flag or follow as words, and objects are JSON,
+`@file` or `-` for stdin.
+
+```powershell
+& $b app status                                   # reachable? mode, app version, open circuit
+& $b app add-part res --at 10,0 --p r=4.7k        # {"added":["R2"],"mode":"app",...}
+& $b app add-wire --a 6,0 --b 10,0
+& $b app apply --ops "@ops.json"
+& $b app simulate tran --stop 10m --max-step 10u
+& $b app get-waveform "V(OUT)" --max-points 200
+& $b app screenshot -o shot.png
+& $b app call set_mode --json '{"mode": "split"}'
+& $b app watch --count 10                         # the window's events as JSON lines
+Get-Content steps.txt | & $b app batch            # one command per line, one connection
+& $b app add-part --help                          # usage, from the tool's schema
+& $b app tools                                    # every tool with its argument schema
+```
+
+Results are JSON on stdout (`--pretty` indents them), errors go to stderr. Exit codes: 0 ok, 1 the tool failed,
+2 bad arguments, 3 the window is needed but cannot be reached, 4 an edit refused because BetterSPICE runs but its
+window cannot be reached. `--port N` picks the port (default `BSPICE_PORT`, else 47800), `--headless` works on files
+only as `BSPICE_HEADLESS=1` does, and `--file x.bsc` opens a circuit headless first and saves every edit to it. A
+batch keeps the headless circuit from line to line, so `open-circuit x.bsc` then `add-part res --at 0,0` edits
+x.bsc.
 
 ## 8. Tests
 

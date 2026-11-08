@@ -29,6 +29,9 @@ USAGE
   bspice import <file.kicad_sch|.zip|.epro|.epro2|.eprj> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]
   bspice parts list [dir] | show <file.bspart|name> | validate <file.bspart|dir>... | new --template <kind> [-o file]
   bspice mcp                                 MCP server on stdio (for AI agents)
+  bspice app <command> [options]             drive the running BetterSPICE window from the shell, one command per
+                                             MCP tool (bspice app help lists them; JSON out, exit 3 / 4 when the
+                                             window cannot be reached)
   bspice serve [--port 47800]                control-API relay for the browser UI (dev mode)
   bspice tline-calc <variant> [--diff] [key=value ...] | <file.bsc> --part T1
                                              transmission-line calculator: Z0, eps_eff, delay, R/L/C/G,
@@ -189,6 +192,10 @@ fn main() -> ExitCode {
         println!("{USAGE}");
         return ExitCode::from(2);
     };
+    // its own parser: the commands and flags come from the MCP tool schema (bs_cli::app_cmd)
+    if cmd == "app" {
+        return bs_cli::app_cmd::run(&argv[1..]);
+    }
     let args = Args::parse(&argv[1..]);
     if let Some(o) = unknown_option(&cmd, &args) {
         let known = known_options(&cmd, &args).unwrap_or(&[]);

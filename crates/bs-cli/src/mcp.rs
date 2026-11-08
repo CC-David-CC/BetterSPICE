@@ -130,7 +130,8 @@ fn check_run_analysis_args(a: &Value) -> Result<(), hub::RpcError> {
     Ok(())
 }
 
-const APP_ONLY: &[&str] = &["select", "view_focus", "view_set", "open_panel", "set_mode", "show_trace", "annotate", "run_live", "pause", "place_part"];
+/// Tools that act on the user's view: they need the window and have no headless form.
+pub const APP_ONLY: &[&str] = &["select", "view_focus", "view_set", "open_panel", "set_mode", "show_trace", "annotate", "run_live", "pause", "place_part"];
 
 /// Tools the MCP server always computes itself (bs-verify, ngspice), on the app's engine-input document when the
 /// app is connected so the result matches what the user sees.
@@ -148,12 +149,19 @@ struct AppConn {
     ws: WebSocket<MaybeTlsStream<TcpStream>>,
     next: u64,
     events: Vec<Value>,
+    /// The hub's `hello` answer (app name, version, author).
+    hello: Value,
 }
 
 /// BSPICE_HEADLESS=1: work on files only, never on a running app's window (scripts, tests).
-fn headless_forced() -> bool {
+fn headless_env() -> bool {
     std::env::var("BSPICE_HEADLESS").as_deref() == Ok("1")
 }
+
+/// Error code of an edit refused because the app runs but its window cannot be reached (`bspice app` exit 4).
+pub const E_REFUSED: i64 = -32011;
+/// Error code of a view tool called without a reachable window (`bspice app` exit 3).
+pub const E_APP_ONLY: i64 = -32012;
 
 /// Why the MCP server works headless although something answers on the control-API port.
 #[derive(Debug, PartialEq)]
@@ -178,10 +186,11 @@ impl AppConn {
         let url = agent_url(port, &token, agent);
         let (ws, _) = tungstenite::client(url.as_str(), MaybeTlsStream::Plain(tcp))
             .map_err(|e| ConnectFail::Problem(format!("127.0.0.1:{port} is not a BetterSPICE control API ({e}); another program may own the port, set BSPICE_PORT")))?;
-        let mut c = AppConn { ws, next: 1, events: vec![] };
+        let mut c = AppConn { ws, next: 1, events: vec![], hello: Value::Null };
         let hello = c.call("hello", json!({"agent": agent}), Duration::from_secs(3)).map_err(|e| {
             ConnectFail::Problem(format!("BetterSPICE on 127.0.0.1:{port} refused the connection: {} (the token in {} may be stale; restart the app)", e.message, hub::token_path().display()))
         })?;
+        c.hello = hello.clone();
         if !hello.get("ui").and_then(|v| v.as_bool()).unwrap_or(false) {
             let app = hello.get("app").and_then(|v| v.as_str()).unwrap_or("BetterSPICE");
             return Err(ConnectFail::Problem(format!("{app} answers on 127.0.0.1:{port} but no window is connected to it (open or reload the BetterSPICE window)")));
@@ -236,8 +245,9 @@ impl AppConn {
         }
     }
 
-    /// Collect pending events without a request.
-    fn poll_events(&mut self) {
+    /// Collect pending events without a request. Err when the connection is gone: a closed window otherwise left
+    /// `get_events` answering an empty list in mode "app" for good.
+    fn poll_events(&mut self) -> Result<(), String> {
         self.set_timeout(Some(Duration::from_millis(20)));
         for _ in 0..1000 {
             match self.ws.read() {
@@ -248,9 +258,13 @@ impl AppConn {
                         }
                     }
                 }
-                _ => break,
+                Ok(Message::Close(_)) => return Err("BetterSPICE closed the connection".into()),
+                Ok(_) => {}
+                Err(tungstenite::Error::Io(e)) if e.kind() == ErrorKind::WouldBlock || e.kind() == ErrorKind::TimedOut => break,
+                Err(e) => return Err(format!("lost the connection to BetterSPICE: {e}")),
             }
         }
+        Ok(())
     }
 }
 
@@ -679,9 +693,10 @@ impl Headless {
             }
             "list_examples" => hub::native("list_examples", a).unwrap(),
             "get_events" => Ok(json!({"events": [], "mode": "headless"})),
-            n if APP_ONLY.contains(&n) => Err(tool_err(format!(
-                "`{n}` acts on the user's view, which needs the BetterSPICE app (or `bspice serve` with a browser tab) running; none is reachable on 127.0.0.1:{DEFAULT_PORT}. Start the app and call it again."
-            ))),
+            n if APP_ONLY.contains(&n) => Err(hub::RpcError::new(
+                E_APP_ONLY,
+                format!("`{n}` acts on the user's view, which needs the BetterSPICE app (or `bspice serve` with a browser tab) running; none is reachable on 127.0.0.1:{DEFAULT_PORT}. Start the app and call it again."),
+            )),
             other => Err(hub::RpcError::new(hub::E_METHOD, format!("Unknown tool `{other}`."))),
         }
     }
@@ -1126,9 +1141,12 @@ Never build a circuit in a file and hand it over while the app is running. If a 
 Coordinates are integer grid units, and pins follow docs/DEVICES.md order. Errors are full sentences with a fix.";
 
 /// Tools that only read the catalog or the parts library: they work the same without the window.
-const READ_ONLY: [&str; 5] = ["list_parts", "parts_list", "parts_get", "symbols_list", "list_examples"];
+pub const READ_ONLY: [&str; 5] = ["list_parts", "parts_list", "parts_get", "symbols_list", "list_examples"];
 
-struct Server {
+/// One agent's connection state and the one tool dispatch shared by `bspice mcp` and `bspice app`: forward to the
+/// window when it is reachable (mode "app"), refuse edits when the app runs but cannot be reached, else work on
+/// files (mode "headless"). The two front ends only parse arguments and print results, so they cannot drift.
+pub struct Session {
     agent: String,
     port: u16,
     app: Option<AppConn>,
@@ -1137,29 +1155,107 @@ struct Server {
     /// The app seems to run but the connection failed: said once on stderr and with every headless result, so
     /// the agent does not believe its edits reach the window the user is watching.
     app_problem: Option<String>,
+    /// `bspice app --headless` / `--file`: files only, as BSPICE_HEADLESS=1.
+    force_headless: bool,
+    /// Prefix of the stderr notes ("bspice mcp", "bspice app").
+    who: &'static str,
 }
 
-impl Server {
-    fn new(agent: String, port: u16) -> Server {
-        Server { agent, port, app: None, last_try: None, headless: Headless::default(), app_problem: None }
+#[cfg(test)]
+type Server = Session;
+
+impl Session {
+    pub fn new(agent: String, port: u16) -> Session {
+        Session { agent, port, app: None, last_try: None, headless: Headless::default(), app_problem: None, force_headless: false, who: "bspice mcp" }
+    }
+
+    /// Files only, never the window (as BSPICE_HEADLESS=1).
+    pub fn set_headless(&mut self, on: bool) {
+        self.force_headless = on;
+    }
+
+    /// The name used in stderr notes.
+    pub fn set_name(&mut self, who: &'static str) {
+        self.who = who;
+    }
+
+    pub fn port(&self) -> u16 {
+        self.port
+    }
+
+    /// Why the app runs but cannot be used, if it does.
+    pub fn app_problem(&self) -> Option<&str> {
+        self.app_problem.as_deref()
+    }
+
+    /// The headless document state (`bspice app --file` opens its file here).
+    pub fn headless_mut(&mut self) -> &mut Headless {
+        &mut self.headless
+    }
+
+    fn headless_forced(&self) -> bool {
+        self.force_headless || headless_env()
+    }
+
+    /// Connect if possible and say where tools would run: mode, the app's name and version, the open circuit.
+    pub fn status(&mut self) -> Value {
+        let forced = self.headless_forced();
+        let connected = self.app().is_some();
+        let mut v = json!({
+            "mode": if connected { "app" } else { "headless" },
+            "reachable": connected,
+            "running": connected || self.app_problem.is_some(),
+            "port": self.port,
+            "headlessForced": forced,
+            "cliVersion": env!("CARGO_PKG_VERSION"),
+            "tokenPath": hub::token_path().to_string_lossy(),
+        });
+        if let Some(p) = &self.app_problem {
+            v["problem"] = json!(p);
+        }
+        let circuit = |doc: &Value, path: Value, dirty: Value| {
+            json!({
+                "name": doc.get("name"),
+                "path": path,
+                "dirty": dirty,
+                "parts": doc.get("parts").and_then(|p| p.as_array()).map(|p| p.len()).unwrap_or(0),
+                "wires": doc.get("wires").and_then(|p| p.as_array()).map(|p| p.len()).unwrap_or(0),
+            })
+        };
+        if let Some(app) = self.app.as_mut() {
+            v["app"] = app.hello.get("app").cloned().unwrap_or(Value::Null);
+            v["appVersion"] = app.hello.get("version").cloned().unwrap_or(Value::Null);
+            v["author"] = app.hello.get("author").cloned().unwrap_or(Value::Null);
+            match app.call("get_circuit", json!({}), Duration::from_secs(10)) {
+                Ok(c) => v["circuit"] = circuit(c.get("doc").unwrap_or(&Value::Null), c.get("path").cloned().unwrap_or(Value::Null), c.get("dirty").cloned().unwrap_or(Value::Null)),
+                Err(e) => v["circuitError"] = json!(e.message),
+            }
+        } else {
+            let path = self.headless.path.as_ref().map(|p| json!(p.to_string_lossy())).unwrap_or(Value::Null);
+            v["circuit"] = match &self.headless.doc {
+                Some(d) => circuit(d, path, Value::Null),
+                None => Value::Null,
+            };
+        }
+        v
     }
 
     fn app(&mut self) -> Option<&mut AppConn> {
-        if headless_forced() {
+        if self.headless_forced() {
             return None;
         }
         if self.app.is_none() && self.last_try.map(|t| t.elapsed() > Duration::from_secs(2)).unwrap_or(true) {
             self.last_try = Some(Instant::now());
             match AppConn::connect(self.port, &self.agent) {
                 Ok(c) => {
-                    eprintln!("bspice mcp: connected to BetterSPICE on 127.0.0.1:{} as ai:{}", self.port, self.agent);
+                    eprintln!("{}: connected to BetterSPICE on 127.0.0.1:{} as ai:{}", self.who, self.port, self.agent);
                     self.app = Some(c);
                     self.app_problem = None;
                 }
                 Err(ConnectFail::NotRunning) => self.app_problem = None,
                 Err(ConnectFail::Problem(why)) => {
                     if self.app_problem.as_deref() != Some(why.as_str()) {
-                        eprintln!("bspice mcp: working headless: {why}");
+                        eprintln!("{}: working headless: {why}", self.who);
                     }
                     self.app_problem = Some(why);
                 }
@@ -1172,31 +1268,45 @@ impl Server {
     fn app_only_err(&self, name: &str) -> hub::RpcError {
         let why = match &self.app_problem {
             Some(p) => format!("the app could not be reached: {p}"),
+            None if self.headless_forced() => "this run is headless (--headless, --file or BSPICE_HEADLESS=1), so the window is not used".to_string(),
             None => format!("none is running on 127.0.0.1:{}", self.port),
         };
-        tool_err(format!("`{name}` acts on the user's view, which needs the BetterSPICE app (or `bspice serve` with a browser tab); {why}. Start the app and call it again."))
+        hub::RpcError::new(E_APP_ONLY, format!("`{name}` acts on the user's view, which needs the BetterSPICE app (or `bspice serve` with a browser tab); {why}. Start the app and call it again."))
     }
 
     /// The app runs but cannot be reached: an edit made headless would go to a file the user does not see, so it is
     /// refused with the reason and the fix (BSPICE_HEADLESS=1 asks for files on purpose).
     fn refuse_headless(&self, name: &str) -> Result<(), hub::RpcError> {
         match &self.app_problem {
-            Some(p) if !READ_ONLY.contains(&name) && !headless_forced() => Err(tool_err(format!(
-                "BetterSPICE is running, but this MCP server cannot reach its window: {p}. Nothing was done, because the user would not see it. Tell the user; restarting the BetterSPICE app usually fixes it (the agent token is {}). Then call `{name}` again. To work on files the user does not see, start bspice mcp with BSPICE_HEADLESS=1.",
-                hub::token_path().display()
-            ))),
+            Some(p) if !READ_ONLY.contains(&name) && !self.headless_forced() => Err(hub::RpcError::new(
+                E_REFUSED,
+                format!(
+                    "BetterSPICE is running, but {} cannot reach its window: {p}. Nothing was done, because the user would not see it. Tell the user; restarting the BetterSPICE app usually fixes it (the agent token is {}). Then call `{name}` again. To work on files the user does not see, start {} with BSPICE_HEADLESS=1{}.",
+                    if self.who == "bspice mcp" { "this MCP server" } else { self.who },
+                    hub::token_path().display(),
+                    self.who,
+                    if self.who == "bspice app" { " (or --headless)" } else { "" }
+                ),
+            )),
             _ => Ok(()),
         }
     }
 
-    fn call_tool(&mut self, name: &str, args: &Value) -> Result<(Value, &'static str), hub::RpcError> {
+    /// Run one tool (a name from [`tools`]). Ok: the result and where it ran ("app" or "headless").
+    pub fn call_tool(&mut self, name: &str, args: &Value) -> Result<(Value, &'static str), hub::RpcError> {
         if name == "run_analysis" {
             check_run_analysis_args(args)?;
         }
         if name == "get_events" {
+            let who = self.who;
             if let Some(app) = self.app() {
-                app.poll_events();
+                let alive = app.poll_events();
                 let ev = std::mem::take(&mut app.events);
+                if let Err(why) = alive {
+                    eprintln!("{who}: {why}; working headless");
+                    self.app = None;
+                    self.app_problem = Some(format!("the connection to the app was lost ({why})"));
+                }
                 return Ok((json!({"events": ev, "mode": "app"}), "app"));
             }
         }
@@ -1233,7 +1343,7 @@ impl Server {
                     Err(e) if e.code == hub::E_NO_UI => {
                         self.app = None; // app went away: fall back to headless below
                         self.app_problem = Some(format!("the connection to the app was lost ({})", e.message));
-                        eprintln!("bspice mcp: {}; working headless", e.message);
+                        eprintln!("{}: {}; working headless", self.who, e.message);
                     }
                     Err(e) => return Err(e),
                 }
@@ -1247,12 +1357,24 @@ impl Server {
     }
 }
 
-fn content_for(name: &str, v: &Value, mode: &str) -> Value {
-    // every object result says where it ran: "app" (the user's window, they watch it) or "headless" (a file)
+/// Every object result says where it ran: "app" (the user's window, they watch it) or "headless" (a file).
+pub fn tag_mode(v: &Value, mode: &str) -> Value {
     let mut tagged = v.clone();
     if let Some(o) = tagged.as_object_mut() {
         o.entry("mode").or_insert_with(|| json!(mode));
     }
+    tagged
+}
+
+/// The PNG bytes of a `screenshot` result (`png` is base64, or a data URL).
+pub fn screenshot_png(v: &Value) -> Option<Vec<u8>> {
+    let s = v.get("png").and_then(|p| p.as_str())?;
+    let b = s.split_once("base64,").map(|(_, b)| b).unwrap_or(s);
+    base64::engine::general_purpose::STANDARD.decode(b.trim()).ok()
+}
+
+fn content_for(name: &str, v: &Value, mode: &str) -> Value {
+    let tagged = tag_mode(v, mode);
     let v = &tagged;
     if name == "screenshot" {
         let b64 = v
@@ -1302,7 +1424,7 @@ fn content_for(name: &str, v: &Value, mode: &str) -> Value {
 
 /// `handle`, but a panic in a tool answers that request with an error and the server goes on: it used to end the server,
 /// and the agent lost the open document and every later call.
-fn handle_guarded(srv: &mut Server, msg: &Value) -> Option<Value> {
+fn handle_guarded(srv: &mut Session, msg: &Value) -> Option<Value> {
     guarded(msg, || handle(srv, msg))
 }
 
@@ -1321,7 +1443,7 @@ fn guarded(msg: &Value, f: impl FnOnce() -> Option<Value>) -> Option<Value> {
 
 /// The reply to one parsed line: a message, or a batch (an empty batch and a message that is not an object are
 /// Invalid Request errors with id null, as JSON-RPC 2.0 says: a client waiting for them would wait for good).
-fn reply_to(srv: &mut Server, parsed: &Value) -> Option<Value> {
+fn reply_to(srv: &mut Session, parsed: &Value) -> Option<Value> {
     match parsed {
         Value::Array(batch) if batch.is_empty() => Some(hub::rpc_response(&Value::Null, Err(hub::RpcError::new(-32600, "Invalid Request: an empty batch.")))),
         Value::Array(batch) => {
@@ -1336,7 +1458,7 @@ fn reply_to(srv: &mut Server, parsed: &Value) -> Option<Value> {
     }
 }
 
-fn handle(srv: &mut Server, msg: &Value) -> Option<Value> {
+fn handle(srv: &mut Session, msg: &Value) -> Option<Value> {
     if !msg.is_object() {
         return Some(hub::rpc_response(&Value::Null, Err(hub::RpcError::new(-32600, "Invalid Request: a JSON-RPC message is an object."))));
     }
@@ -1414,7 +1536,7 @@ pub fn env_port() -> u16 {
 pub fn run_stdio() -> ExitCode {
     let port = env_port();
     let agent = std::env::var("BSPICE_AGENT_NAME").map(|s| hub::sanitize_agent(&s)).unwrap_or_else(|_| "agent".into());
-    let mut srv = Server::new(agent, port);
+    let mut srv = Session::new(agent, port);
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
     let mut input = stdin.lock();
