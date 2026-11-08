@@ -649,7 +649,7 @@ impl McuRun {
                         if bv == 0.0 {
                             0.0
                         } else {
-                            av.rem_euclid(bv)
+                            av % bv
                         }
                     }
                     Bin::Lt => bo(av < bv),

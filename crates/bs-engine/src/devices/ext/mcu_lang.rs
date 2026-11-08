@@ -100,7 +100,7 @@ fn fn_defs(b: &str) -> Vec<String> {
 
 /// Does the (blanked) code contain something only the MCU language has?
 fn has_mcu_marker(b: &str) -> bool {
-    const CALLS: [&str; 9] = ["pinMode(", "digitalWrite(", "digitalRead(", "analogRead(", "attachInterrupt(", "Serial.", "millis(", "delayMicroseconds(", "analogWrite("];
+    const CALLS: [&str; 15] = ["pinMode(", "digitalWrite(", "digitalRead(", "analogRead(", "attachInterrupt(", "Serial.", "millis(", "micros(", "delayMicroseconds(", "analogWrite(", "analogReadResolution(", "delay(", "duty(", "toggle(", "volts("];
     if CALLS.iter().any(|c| b.contains(c)) {
         return true;
     }
@@ -113,7 +113,7 @@ fn has_mcu_marker(b: &str) -> bool {
         if w.len() >= 3 && w[0] == "bus" && is_ident(w[1]) && matches!(w[2], "uart" | "i2c" | "spi" | "can") {
             return true;
         }
-        if t == "loop" || t == "setup" || t.starts_with("setup {") || t.starts_with("setup(") || t.starts_with("void setup") || t.starts_with("void loop") || t.starts_with("every ") || t.starts_with("every(") || t.starts_with("when ") || (w.len() >= 2 && w[0] == "wait" && !t.contains('(')) {
+        if t == "loop" || t == "setup" || t.starts_with("loop {") || t.starts_with("loop{") || t.starts_with("on(") || t.starts_with("on (") || t.starts_with("setup {") || t.starts_with("setup{") || t.starts_with("setup(") || t.starts_with("void setup") || t.starts_with("void loop") || t.starts_with("every ") || t.starts_with("every(") || t.starts_with("when ") || (w.len() >= 2 && w[0] == "wait" && !t.contains('(')) {
             return true;
         }
     }
@@ -461,7 +461,13 @@ fn tokenize(line: &str, ln: usize) -> Result<Vec<Tok>, LangErr> {
                 continue;
             }
             let Ok(x) = text.parse::<f64>() else { return err(ln, col, format!("{text} is not a number")) };
-            let tail: String = ch[i..].iter().take_while(|d| d.is_alphabetic() || **d == '%' || **d == 'Ω' || **d == 'µ').collect();
+            // `50%` is a percentage, `7%3` is 7 modulo 3: a % right before a digit, a name or a bracket is the operator
+            let pct = |k: usize| !ch.get(k + 1).is_some_and(|n| n.is_alphanumeric() || *n == '_' || *n == '(' || *n == '.');
+            let mut e = i;
+            while e < ch.len() && (ch[e].is_alphabetic() || (ch[e] == '%' && pct(e)) || ch[e] == 'Ω' || ch[e] == 'µ') {
+                e += 1;
+            }
+            let tail: String = ch[i..e].iter().collect();
             i += tail.chars().count();
             let Some((m, u)) = unit_scale(&tail) else {
                 return err(ln, col, format!("{}{} is not a number with a unit; write e.g. 10ms, 100us, 25kHz, 3.3V, 4k7, 50%", text, tail));
@@ -963,10 +969,30 @@ impl Parser {
             c.next();
             return Ok(Expr::Not(Box::new(self.not_e(c)?)));
         }
-        self.cmp_e(c)
+        self.bor_e(c)
     }
-    fn cmp_e(&mut self, c: &mut Cur) -> Result<Expr, LangErr> {
-        let a = self.bor_e(c)?;
+    // C precedence, loosest first: or, and, not, | , & , == != (and `is`), < > <= >=, << >>, + -, * / %.
+    // (Bit operators bind looser than comparisons, as in C: `a & 1 == 1` is `a & (1 == 1)`.)
+    fn bor_e(&mut self, c: &mut Cur) -> Result<Expr, LangErr> {
+        let mut a = self.band_e(c)?;
+        while c.is_op("|") {
+            c.next();
+            let b = self.band_e(c)?;
+            a = Expr::Bin(Bin::BitOr, Box::new(a), Box::new(b));
+        }
+        Ok(a)
+    }
+    fn band_e(&mut self, c: &mut Cur) -> Result<Expr, LangErr> {
+        let mut a = self.eq_e(c)?;
+        while c.is_op("&") {
+            c.next();
+            let b = self.eq_e(c)?;
+            a = Expr::Bin(Bin::BitAnd, Box::new(a), Box::new(b));
+        }
+        Ok(a)
+    }
+    fn eq_e(&mut self, c: &mut Cur) -> Result<Expr, LangErr> {
+        let mut a = self.rel_e(c)?;
         if c.is_word("is") {
             c.next();
             let neg = if c.is_word("not") {
@@ -984,37 +1010,32 @@ impl Parser {
             let e = if hi { Expr::Bin(Bin::Ne, Box::new(a), Box::new(Expr::Num(0.0))) } else { Expr::Bin(Bin::Eq, Box::new(a), Box::new(Expr::Num(0.0))) };
             return Ok(if neg { Expr::Not(Box::new(e)) } else { e });
         }
-        let op = match c.peek() {
-            Some(Tk::Op("<")) => Bin::Lt,
-            Some(Tk::Op(">")) => Bin::Gt,
-            Some(Tk::Op("<=")) => Bin::Le,
-            Some(Tk::Op(">=")) => Bin::Ge,
-            Some(Tk::Op("==")) => Bin::Eq,
-            Some(Tk::Op("!=")) => Bin::Ne,
-            Some(Tk::Op("=")) => return err(c.ln, c.col(), "to compare, write == (one = sets a value)"),
-            _ => return Ok(a),
-        };
-        c.next();
-        let b = self.bor_e(c)?;
-        Ok(Expr::Bin(op, Box::new(a), Box::new(b)))
-    }
-    fn bor_e(&mut self, c: &mut Cur) -> Result<Expr, LangErr> {
-        let mut a = self.band_e(c)?;
-        while c.is_op("|") {
+        loop {
+            let op = match c.peek() {
+                Some(Tk::Op("==")) => Bin::Eq,
+                Some(Tk::Op("!=")) => Bin::Ne,
+                Some(Tk::Op("=")) => return err(c.ln, c.col(), "to compare, write == (one = sets a value)"),
+                _ => return Ok(a),
+            };
             c.next();
-            let b = self.band_e(c)?;
-            a = Expr::Bin(Bin::BitOr, Box::new(a), Box::new(b));
+            let b = self.rel_e(c)?;
+            a = Expr::Bin(op, Box::new(a), Box::new(b));
         }
-        Ok(a)
     }
-    fn band_e(&mut self, c: &mut Cur) -> Result<Expr, LangErr> {
+    fn rel_e(&mut self, c: &mut Cur) -> Result<Expr, LangErr> {
         let mut a = self.shift_e(c)?;
-        while c.is_op("&") {
+        loop {
+            let op = match c.peek() {
+                Some(Tk::Op("<")) => Bin::Lt,
+                Some(Tk::Op(">")) => Bin::Gt,
+                Some(Tk::Op("<=")) => Bin::Le,
+                Some(Tk::Op(">=")) => Bin::Ge,
+                _ => return Ok(a),
+            };
             c.next();
             let b = self.shift_e(c)?;
-            a = Expr::Bin(Bin::BitAnd, Box::new(a), Box::new(b));
+            a = Expr::Bin(op, Box::new(a), Box::new(b));
         }
-        Ok(a)
     }
     fn shift_e(&mut self, c: &mut Cur) -> Result<Expr, LangErr> {
         let mut a = self.add_e(c)?;

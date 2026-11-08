@@ -109,6 +109,15 @@ fn lex(code: &str) -> Result<Vec<T>, LangErr> {
                     _ => i += 1,
                 }
             }
+        } else if c == '\'' && ((ch.get(i + 2) == Some(&'\'') && ch.get(i + 1).is_some_and(|x| *x != '\\' && *x != '\'')) || (ch.get(i + 1) == Some(&'\\') && ch.get(i + 3) == Some(&'\''))) {
+            // a C character constant: 'A' is 65, a backslash n is 10
+            let (code, len) = if ch[i + 1] == '\\' {
+                (match ch[i + 2] { 'n' => 10, 'r' => 13, 't' => 9, '0' => 0, o => o as u32 }, 4)
+            } else {
+                (ch[i + 1] as u32, 3)
+            };
+            out.push(T { k: K::Num, s: code.to_string(), line, col });
+            i += len;
         } else if c == '"' {
             let st = i;
             i += 1;
@@ -129,7 +138,9 @@ fn lex(code: &str) -> Result<Vec<T>, LangErr> {
             let hex = c == '0' && matches!(ch.get(i + 1), Some('x') | Some('X') | Some('b') | Some('B'));
             while i < ch.len() {
                 let d = ch[i];
-                if d.is_alphanumeric() || d == '_' || d == '.' || d == '%' || d == 'µ' || d == 'Ω' {
+                // `50%` is a percentage, `7%3` is 7 modulo 3
+                let pct = d == '%' && !ch.get(i + 1).is_some_and(|n| n.is_alphanumeric() || *n == '_' || *n == '(' || *n == '.');
+                if d.is_alphanumeric() || d == '_' || d == '.' || pct || d == 'µ' || d == 'Ω' {
                     // 1e-3 and 2.5e+4: a sign right after an exponent letter belongs to the number
                     if !hex && (d == 'e' || d == 'E') && matches!(ch.get(i + 1), Some('-') | Some('+')) && ch.get(i + 2).is_some_and(|x| x.is_ascii_digit()) {
                         i += 2;
@@ -168,7 +179,9 @@ fn lex(code: &str) -> Result<Vec<T>, LangErr> {
 /// Does this program use the Arduino-flavoured surface (and so need `lower`)? Old line-based programs
 /// never contain braces, semicolons, `let` / `const` / `fn` / `void` or a statement that starts with a call.
 pub fn needs_lowering(code: &str) -> bool {
-    let Ok(toks) = lex(code) else { return false };
+    // a program that does not lex but has braces is in the new style: lowering reports the bad character or text
+    // where it is, instead of the old tokenizer complaining about the first `{`
+    let Ok(toks) = lex(code) else { return super::mcu_lang::blank(code).chars().any(|c| c == '{' || c == '}') };
     for (k, t) in toks.iter().enumerate() {
         let start = k == 0 || toks[k - 1].line < t.line;
         if t.k == K::Op && matches!(t.s.as_str(), "{" | "}" | ";" | "++" | "--" | "+=" | "-=" | "*=" | "/=" | "&&" | "||") {
@@ -518,6 +531,8 @@ struct Node {
 struct P<'a> {
     toks: &'a [T],
     i: usize,
+    /// an opening bracket that a statement ran into a `{`, a `}` or the end of the program without closing
+    unclosed: Option<T>,
 }
 
 #[derive(PartialEq)]
@@ -533,8 +548,13 @@ impl<'a> P<'a> {
     fn read_stmt(&mut self) -> (Vec<T>, End) {
         let mut out: Vec<T> = Vec::new();
         let mut depth = 0i32;
+        let mut open: Vec<T> = Vec::new();
         while self.i < self.toks.len() {
             let t = &self.toks[self.i];
+            if depth > 0 && t.k == K::Op && matches!(t.s.as_str(), "{" | "}") {
+                self.unclosed = open.last().cloned();
+                return (out, End::Eof);
+            }
             if let Some(last) = out.last() {
                 if depth == 0 && t.line > last.line && !(last.k == K::Op && matches!(last.s.as_str(), "," | "+" | "-" | "*" | "/" | "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">=" | "&" | "|" | "=" | "(" | "!")) {
                     // Allman style: the brace on the next line opens the block of this statement
@@ -547,8 +567,14 @@ impl<'a> P<'a> {
             }
             if t.k == K::Op {
                 match t.s.as_str() {
-                    "(" | "[" => depth += 1,
-                    ")" | "]" => depth -= 1,
+                    "(" | "[" => {
+                        depth += 1;
+                        open.push(t.clone());
+                    }
+                    ")" | "]" => {
+                        depth -= 1;
+                        open.pop();
+                    }
                     ";" if depth <= 0 => {
                         self.i += 1;
                         return (out, End::Semi);
@@ -563,6 +589,9 @@ impl<'a> P<'a> {
             }
             out.push(t.clone());
             self.i += 1;
+        }
+        if depth > 0 {
+            self.unclosed = open.last().cloned();
         }
         (out, End::Eof)
     }
@@ -589,6 +618,9 @@ impl<'a> P<'a> {
                 continue;
             }
             let (head, end) = self.read_stmt();
+            if let Some(o) = self.unclosed.take() {
+                return err_at(&o, format!("this {} has no matching {}", o.s, if o.s == "(" { ")" } else { "]" }));
+            }
             if head.is_empty() {
                 if end == End::Brace {
                     // a bare { } block
@@ -681,6 +713,11 @@ fn is_new_if(n: &Node) -> bool {
 
 const TYPES: [&str; 17] = ["int", "float", "double", "long", "bool", "boolean", "byte", "char", "short", "unsigned", "uint8_t", "uint16_t", "uint32_t", "int8_t", "int16_t", "int32_t", "var"];
 
+/// A C type that stores whole numbers.
+fn is_int_type(w: &str) -> bool {
+    matches!(w, "int" | "long" | "short" | "byte" | "char" | "unsigned" | "uint8_t" | "uint16_t" | "uint32_t" | "int8_t" | "int16_t" | "int32_t")
+}
+
 const BUILTINS: [&str; 24] = [
     "pinMode", "digitalWrite", "digitalRead", "analogRead", "analogWrite", "analogReadResolution", "volts", "duty", "pwm", "dac", "toggle", "millis", "micros", "delay", "delayMicroseconds", "every", "on", "attachInterrupt", "min", "max", "abs", "clamp", "round", "floor",
 ];
@@ -747,6 +784,8 @@ struct Em {
     adc_bits: Option<u32>,
     db_id: usize,
     seen_loop: Option<usize>,
+    /// variables declared with a C integer type (int, long, byte, uint8_t ...): every value stored in them is cut toward zero
+    ints: HashSet<String>,
 }
 
 fn line_of(toks: &[T]) -> OutLine {
@@ -831,6 +870,9 @@ impl Em {
 
     fn pin_arg(&self, a: &[T], what: &str, at: &T) -> Result<String, LangErr> {
         if a.len() == 1 && a[0].k == K::Id {
+            if matches!(a[0].s.as_str(), "HIGH" | "LOW" | "INPUT" | "OUTPUT" | "INPUT_PULLUP" | "INPUT_PULLDOWN" | "RISING" | "FALLING" | "CHANGE") {
+                return err_at(&a[0], format!("{} is a level or a mode, not a pin; the pin comes first: {what}(PIN, ...)", a[0].s));
+            }
             return Ok(a[0].s.clone());
         }
         err_at(a.first().unwrap_or(at), format!("{what} takes a pin name first, e.g. {what}(LED, ...)"))
@@ -1271,6 +1313,14 @@ impl Em {
         r
     }
 
+    /// After `x = ...` for a variable of a C integer type: `x = x - x % 1` (the value cut toward zero, as C stores it).
+    fn trunc_after(&mut self, target: &str, at: &T) {
+        if self.ints.contains(target) {
+            let x = || syn_id(target, at);
+            self.emit(&[x(), syn("=", at), x(), syn("-", at), x(), syn("%", at), syn_num("1", at)]);
+        }
+    }
+
     fn assign_target(&self, t: &T) -> String {
         self.rename(&t.s)
     }
@@ -1287,6 +1337,7 @@ impl Em {
             while k < h.len() && h[k].k == K::Id && (TYPES.contains(&h[k].s.as_str()) || h[k].s == "const") && h.get(k + 1).is_some_and(|n| n.k == K::Id) {
                 k += 1;
             }
+            let is_int = h[..k].iter().any(|t| t.k == K::Id && is_int_type(&t.s)) && !h[..k].iter().any(|t| t.k == K::Id && matches!(t.s.as_str(), "float" | "double"));
             let parts = split_args(&h[k..]);
             for p in parts {
                 if p.is_empty() {
@@ -1311,7 +1362,12 @@ impl Em {
                 } else {
                     return err_at(&p[1], "write let x = 5 (a variable takes its value with =)");
                 }
+                let tname = l[0].s.clone();
                 self.emit(&l);
+                if is_int {
+                    self.ints.insert(tname.clone());
+                    self.trunc_after(&tname, &name);
+                }
             }
             return Ok(());
         }
@@ -1369,6 +1425,8 @@ impl Em {
             l.extend(rhs);
             l.push(syn(")", &h[1]));
             self.emit(&l);
+            let tn = self.assign_target(t0);
+            self.trunc_after(&tn, t0);
             return Ok(());
         }
         // assignment or an old statement: rewrite the expressions, keep the shape
@@ -1381,6 +1439,8 @@ impl Em {
             let mut l = vec![T { k: K::Id, s: target, line: t0.line, col: t0.col }, h[1].clone()];
             l.extend(rhs);
             self.emit(&l);
+            let tn = self.assign_target(t0);
+            self.trunc_after(&tn, t0);
             return Ok(());
         }
         // old statements keep their own words (print, wait, NAME on, send ...): only expressions change
@@ -1669,7 +1729,7 @@ pub fn lower(code: &str) -> Result<Lowered, LangErr> {
     let toks = lex(code)?;
     let mut decls = collect(&toks);
     resolve_roles(&mut decls)?;
-    let mut p = P { toks: &toks, i: 0 };
+    let mut p = P { toks: &toks, i: 0, unclosed: None };
     let tree = p.block(true, None)?;
     let mut fns = HashMap::new();
     collect_fns(&tree, &mut fns)?;
@@ -1704,6 +1764,7 @@ pub fn lower(code: &str) -> Result<Lowered, LangErr> {
         adc_bits,
         db_id: 0,
         seen_loop: None,
+        ints: HashSet::new(),
     };
     em.nodes(&tree, false)?;
     let _ = em.fns.values().map(|f| &f.at).count();
