@@ -472,8 +472,9 @@ fn ac_value(m: &MeasureDef, a: &AcResult) -> Result<f64, String> {
         }
         "ugf" => Ok(10f64.powf(cross_db(&lf, &s.mag_db, 0.0, false).ok_or("The gain never crosses 0 dB downward in the sweep.")?)),
         "phase_margin" | "gain_margin" => {
-            // a loop gain that starts near +-180 degrees (an inverting loop) is turned to start near 0
-            let off = 180.0 * (phase[0] / 180.0).round();
+            // a loop gain that starts near +-180 degrees (an inverting loop) is turned to start near 0; one that starts at
+            // -90 (an integrator) is not inverting
+            let off = if phase[0].abs() > 135.0 { 180.0 * (phase[0] / 180.0).round() } else { 0.0 };
             let adj: Vec<f64> = phase.iter().map(|p| p - off).collect();
             if m.kind == "phase_margin" {
                 let u = cross_db(&lf, &s.mag_db, 0.0, false).ok_or("The loop gain never crosses 0 dB downward in the sweep.")?;
@@ -881,6 +882,29 @@ mod tests {
         let pm1 = eval(&def("phase_margin", "V(T)"), &Data::Ac(&a3)).value.unwrap();
         let pm2 = eval(&def("phase_margin", "V(T)"), &Data::Ac(&inv)).value.unwrap();
         assert!((pm1 - pm2).abs() < 1e-6, "{pm1} {pm2}");
+    }
+
+    /// A loop with an integrator (type II compensator) starts at -90 degrees and keeps falling: PI loop gain
+    /// L = (fc / f) / (1 + j f / p2) has its unity-gain frequency where |L| = 1 and the margin 180 - 90 - atan(f / p2).
+    /// A phase that starts just past -90 must not be taken for an inverting loop.
+    #[test]
+    fn phase_margin_of_a_loop_with_an_integrator() {
+        let (fc, p2) = (1e3f64, 2e4f64);
+        let ppd = 200;
+        let f: Vec<f64> = (0..=(6 * ppd)).map(|k| 10f64.powf(k as f64 / ppd as f64)).collect();
+        let mag: Vec<f64> = f.iter().map(|x| 20.0 * ((fc / x) / (1.0 + (x / p2).powi(2)).sqrt()).log10()).collect();
+        let ph: Vec<f64> = f.iter().map(|x| -90.0 - (x / p2).atan().to_degrees()).collect();
+        let a = AcResult { f, series: vec![AcSeries { name: "V(T)".into(), mag_db: mag, phase_deg: ph }], diags: vec![] };
+        // |L(f)| = 1 by bisection on the formula
+        let g = |x: f64| (fc / x) / (1.0 + (x / p2).powi(2)).sqrt();
+        let (mut lo, mut hi) = (1e2f64, 1e6f64);
+        for _ in 0..200 {
+            let mid = (lo * hi).sqrt();
+            if g(mid) > 1.0 { lo = mid } else { hi = mid }
+        }
+        let want = 180.0 - 90.0 - (lo / p2).atan().to_degrees();
+        let pm = eval(&def("phase_margin", "V(T)"), &Data::Ac(&a)).value.unwrap();
+        assert!((pm - want).abs() < 0.3, "{pm} vs {want}");
     }
 
     #[test]

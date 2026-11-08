@@ -349,8 +349,9 @@ function acValue(m: MeasureDef, a: Extract<MData, { kind: 'ac' }>): number {
       return Math.pow(10, c[0]);
     }
     case 'phase_margin': case 'gain_margin': {
-      // a loop gain that starts near +-180 degrees (an inverting loop) is turned to start near 0
-      const off = 180 * Math.round(phase[0] / 180);
+      // a loop gain that starts near +-180 degrees (an inverting loop) is turned to start near 0; one that starts at
+      // -90 (an integrator) is not inverting
+      const off = Math.abs(phase[0]) > 135 ? 180 * Math.round(phase[0] / 180) : 0;
       const adj = phase.map(p => p - off);
       if (m.kind === 'phase_margin') {
         const u = cross(lf, mag, 0, false, 1);

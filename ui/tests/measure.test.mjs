@@ -118,6 +118,17 @@ test('phase margin and gain margin of a loop', () => {
   near(val({ name: 'pm', kind: 'phase_margin', signal: 'V(T)' }, three), val({ name: 'pm', kind: 'phase_margin', signal: 'V(T)' }, inv), 1e-6);
 });
 
+test('phase margin of a loop with an integrator (the phase starts at -90, not at an inverting 180)', () => {
+  const [fc, p2] = [1e3, 2e4];
+  const f = Array.from({ length: 1201 }, (_, k) => Math.pow(10, k / 200));
+  const g = x => (fc / x) / Math.sqrt(1 + (x / p2) ** 2);
+  const deg = Math.PI / 180;
+  const loop = { kind: 'ac', f, series: [{ name: 'V(T)', magDb: f.map(x => 20 * Math.log10(g(x))), phaseDeg: f.map(x => -90 - Math.atan(x / p2) / deg) }] };
+  let lo = 1e2, hi = 1e6;
+  for (let i = 0; i < 200; i++) { const mid = Math.sqrt(lo * hi); if (g(mid) > 1) lo = mid; else hi = mid; }
+  near(val({ name: 'pm', kind: 'phase_margin', signal: 'V(T)' }, loop), 90 - Math.atan(lo / p2) / deg, 0.3);
+});
+
 test('unwrapPhase removes jumps', () => {
   assert.deepEqual(unwrapPhase([-170, -179, 179, 170, 160]), [-170, -179, -181, -190, -200]);
 });
