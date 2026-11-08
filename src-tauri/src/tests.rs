@@ -597,14 +597,15 @@ fn startup_commands_are_fast() {
 }
 
 /// What large IPC payloads cost on the Rust side (serialising the command's return value to the JSON the webview
-/// parses): the 1000-part MainBoard file through read_text and a long transient result through simulate.
+/// parses): a big board (the `big_board` line of the git-ignored local-tests.txt) through read_text and a long transient result through simulate.
 /// `cargo test --release -p betterspice ipc_payload_costs -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn ipc_payload_costs() {
     setup();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let board = root.join("projects/big-board/replica/big-board-fixed.bsc");
+    let local = std::fs::read_to_string(root.join("local-tests.txt")).unwrap_or_default();
+    let board = std::path::PathBuf::from(local.lines().filter_map(|l| l.split_once('=')).find(|(k, _)| k.trim() == "big_board").map(|(_, v)| v.trim()).unwrap_or(""));
     if board.is_file() {
         let t = Instant::now();
         let text = block(commands::read_text(s(&board))).unwrap();
@@ -616,7 +617,7 @@ fn ipc_payload_costs() {
         let back: String = serde_json::from_str(&ipc).unwrap();
         let de = t.elapsed();
         assert_eq!(back.len(), text.len());
-        eprintln!("MainBoard: {} kB text, read_text {read:?}, IPC serialise {ser:?} ({} kB), parse back {de:?}", text.len() / 1024, ipc.len() / 1024);
+        eprintln!("big board: {} kB text, read_text {read:?}, IPC serialise {ser:?} ({} kB), parse back {de:?}", text.len() / 1024, ipc.len() / 1024);
     }
     let buck = root.join("examples/switching-converters/buck-12v-to-5v.bsc");
     let json = std::fs::read_to_string(&buck).unwrap();

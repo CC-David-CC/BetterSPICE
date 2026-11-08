@@ -27,7 +27,7 @@ from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
-MAIN = r"."
+MAIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the repo
 
 VENDOR_PREFIXES = ["SN", "MC", "CD", "UA", "KA", "MM", "DM", "TC", "HEF", "NTE", "NJM", "CA", "HA", "RC", "ST", "ON", "MIC", "IR", "ISL", "LTC", "AD", "LT", "TI", "M", "F", "N", "I", "S"]
 # suffix: package / grade / ordering code, optionally digit-bearing (DR2G, CP, LT1G, TA, BU)

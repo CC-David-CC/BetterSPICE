@@ -6,7 +6,7 @@
 // The large-result test reads the dump of crates/bs-models/tests/accurate_big.rs (BS_DUMP=<file>); skipped without it.
 import fs from 'node:fs';
 import path from 'node:path';
-import { launch, sleep, opt, root, writeJson, gridToScreen } from './lib.mjs';
+import { launch, sleep, opt, root, writeJson, gridToScreen, localFile } from './lib.mjs';
 
 const ONLY = new RegExp(opt('--only', '.'));
 const FIXTURE = opt('--fixture', process.env.BS_FIXTURE ?? '');
@@ -968,15 +968,15 @@ await test('desktop: progress bar, Cancel, run after cancel, error banner, stale
   } finally { await removeMock(); }
 });
 
-await test('large accurate-mode result (ref-buffer demo: 5 probes, 94 vectors after .save)', async (check, note) => {
-  const fx = FIXTURE || path.join(process.env.TEMP ?? '', 'claude/C--Users-user-Documents-BetterSPICE/a23fe5dd-84ac-48bd-a1a8-4bc2985484be/scratchpad/an/refbuf.json');
-  const bsc = path.join(root, 'projects/big-board/sims/ref-buffer/ref-buffer-demo.bsc');
-  if (!fs.existsSync(fx) || !fs.existsSync(bsc)) { note(`skipped: no fixture ${fx}`); return; }
+await test('large accurate-mode result (a vendor-model circuit: 5 probes, 94 vectors after .save)', async (check, note) => {
+  const fx = FIXTURE;
+  const bsc = localFile('vendor_circuit');
+  if (!fx || !fs.existsSync(fx) || !bsc) { note(`skipped: no fixture ${fx}`); return; }
   const raw = JSON.parse(fs.readFileSync(fx, 'utf8'));
   // the desktop's engine shape (bs-cli accurate_engine_shape): t + series
   const shaped = { analysis: 'tran', t: raw.waves.x, x_name: 'time', series: raw.waves.series.map(s => ({ name: s.name, unit: s.unit, values: s.values })), engine: 'ngspice', diags: [] };
   const doc = JSON.parse(fs.readFileSync(bsc, 'utf8'));
-  await ev(d => window.__qa.open(d, 'ref-buffer-demo.bsc'), doc);
+  await ev(d => window.__qa.open(d, path.basename(bsc)), doc);
   await installMock();
   try {
     await page.evaluate(f => { window.__mock.fixture = f; }, shaped);
@@ -995,7 +995,7 @@ await test('large accurate-mode result (ref-buffer demo: 5 probes, 94 vectors af
     const v = r.finals['INA_REF 1k'], want1k = shaped.series.find(s => s.name === 'V(INA_REF_1K)').values.at(-1);
     check(v === want1k, `INA_REF 1k final ${v} vs V(INA_REF_1K) ${want1k}`);
     note(`time to plot (UI side, ${shaped.series.length} vectors x ${shaped.t.length} points): ${t.toFixed(0)} ms`);
-    await shot('analysis-ref-buffer');
+    await shot('analysis-vendor-circuit');
   } finally { await removeMock(); }
 });
 

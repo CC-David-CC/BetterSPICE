@@ -39,3 +39,11 @@ bsim4v*.out
 .claude/agent-gate.log
 .claude/gate-*.count
 review/*/scratch-*/
+
+# local working folders: never in git
+/projects/
+/review/
+/.claude/
+/local-tests.txt
+__pycache__/
+*.pyc

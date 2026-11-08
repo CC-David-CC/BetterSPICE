@@ -1,13 +1,22 @@
 // Shared harness for the QA scripts in tools/qa: launches headless Chrome (puppeteer-core) against a running UI.
 // Start the UI first: `cd ui && npx vite build && npx vite preview --port 4390` (or pass --url).
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync, existsSync, statSync, createReadStream } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, statSync, createReadStream, readFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const root = path.resolve(here, '../..');
+// Files on this PC only (big boards, vendor-model circuits): `key = path` lines in the git-ignored local-tests.txt at
+// the repo root. '' when the key is absent, and the checks that need it skip.
+export function localFile(key) {
+  try {
+    const line = readFileSync(path.join(root, 'local-tests.txt'), 'utf8').split(/\r?\n/).find(l => l.split('=')[0].trim() === key);
+    const f = line ? line.slice(line.indexOf('=') + 1).trim() : '';
+    return f && existsSync(f) ? f : '';
+  } catch { return ''; }
+}
 const require = createRequire(path.join(root, 'ui', 'package.json'));
 const puppeteer = require('puppeteer-core');
 

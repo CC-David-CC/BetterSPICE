@@ -1,8 +1,15 @@
 //! Imported real boards (KiCad, via `bspice import`): DC operating point.
-//! Ignored by default; needs target/release/bspice and the board files.
+//! Ignored by default; needs target/release/bspice and the board files (paths in the git-ignored local-tests.txt).
 //! Run: cargo test -p bs-engine --release --test boards -- --ignored --nocapture
 use std::path::Path;
 use std::process::Command;
+
+/// A board file on this PC only, listed in the git-ignored local-tests.txt at the repo root (`key = path`).
+fn local(key: &str) -> String {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let text = std::fs::read_to_string(root.join("local-tests.txt")).unwrap_or_default();
+    text.lines().filter_map(|l| l.split_once('=')).find(|(k, _)| k.trim() == key).map(|(_, v)| v.trim().to_string()).unwrap_or_default()
+}
 
 fn board_op(sch: &str, name: &str) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -28,11 +35,11 @@ fn board_op(sch: &str, name: &str) {
 #[test]
 #[ignore]
 fn hslink_pro_op() {
-    board_op(r"C:\Users\user\Documents\Hpmicro\debugger\hardware\HSLink-hardware\HSLinkPro_v1.2.1\HSLinkPro.kicad_sch", "hslink");
+    board_op(&local("board_hslink"), "hslink");
 }
 
 #[test]
 #[ignore]
 fn hscant_op() {
-    board_op(r"C:\Users\user\Documents\Hpmicro\docs\custom-devboard\HPM5361\ref-designs\HSCanT\HSCanT.kicad_sch", "hscant");
+    board_op(&local("board_hscant"), "hscant");
 }

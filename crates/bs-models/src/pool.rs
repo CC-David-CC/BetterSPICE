@@ -502,16 +502,36 @@ fn write_shards_max(dir: &Path, kind: &str, models: &BTreeMap<String, Value>, he
     Ok(names)
 }
 
+/// Paths from the repo down in a status text (`library/raw/x.lib:12`, `sources/models/...`): the shipped catalog carries
+/// no folder above the repo, such as the user's home folder.
+fn repo_relative(text: &str) -> String {
+    const MARKS: [&str; 4] = ["/library/", "\\library\\", "/sources/", "\\sources\\"];
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = MARKS.iter().filter_map(|m| rest.find(m)).min() {
+        let start = rest[..i].rfind(|c: char| c.is_whitespace() || "\"'`(".contains(c)).map_or(0, |k| k + 1);
+        let prefix = &rest[start..i];
+        out.push_str(&rest[..start]);
+        if !(prefix.contains(':') || prefix.starts_with('/') || prefix.starts_with('\\')) {
+            out.push_str(prefix);
+            out.push_str(&rest[i..i + 1]);
+        }
+        rest = &rest[i + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Compact status record (no plots, no params: those go to model-params).
 pub fn status_record(o: &Outcome) -> Value {
     let mut m = Map::new();
     m.insert("s".into(), json!(o.status));
     m.insert("mpn".into(), json!(o.mpn));
     if !o.reason.is_empty() {
-        m.insert("reason".into(), json!(o.reason));
+        m.insert("reason".into(), json!(repo_relative(&o.reason)));
     }
     if !o.at.is_empty() {
-        m.insert("at".into(), json!(o.at));
+        m.insert("at".into(), json!(repo_relative(&o.at)));
     }
     if !o.construct.is_empty() {
         m.insert("construct".into(), json!(o.construct));
@@ -802,5 +822,17 @@ mod tests {
         // a pass of the raw run replaces it
         fb.lock().unwrap().insert("a".to_string(), broken);
         assert_eq!(settle(&fb, &j2, Outcome { id: "a".into(), status: "works".into(), ..Default::default() }).status, "works");
+    }
+}
+
+#[cfg(test)]
+mod repo_relative_tests {
+    #[test]
+    fn status_paths_start_at_the_repo() {
+        let r = super::repo_relative("`XOR` is used but defined nowhere in C:/Users/someone/Documents/BetterSPICE/library/raw/a.lib or its includes.");
+        assert_eq!(r, "`XOR` is used but defined nowhere in library/raw/a.lib or its includes.");
+        assert_eq!(super::repo_relative("/home/u/bs/sources/models/x.lib:4"), "sources/models/x.lib:4");
+        assert_eq!(super::repo_relative(r"C:\U\library\x.lib"), r"library\x.lib");
+        assert_eq!(super::repo_relative("kept relative: library/raw/a.lib"), "kept relative: library/raw/a.lib");
     }
 }

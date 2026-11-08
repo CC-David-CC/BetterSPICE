@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // BetterSPICE user manual: tools/manual/content/*.mjs -> docs/manual/manual.html -> docs/manual/BetterSPICE-User-Manual.pdf.
-// Layout: tools/manual/lib.mjs (other brand). Screenshots: tools/manual/capture.mjs (crops are cut here, see CROPS).
+// Layout: tools/manual/lib.mjs. Screenshots: tools/manual/capture.mjs (crops are cut here, see CROPS).
 // One Chrome render holds everything (cover, front matter, parts, index), so the PDF keeps its tags, /Lang and
 // bookmarks, and the printed folio is the viewer's page number. Running heads come from CSS margin boxes on named
 // pages, one per chapter. Page numbers in the contents, the mini contents, cross-references and the index come
@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import os from 'node:os';
 import { emitGuide } from './guide.mjs';
-import { root, outDir, imgDir, esc, has, CSS, MARK, resetFigures, CROPS } from './lib.mjs';
+import { root, outDir, imgDir, esc, has, CSS, MARK, resetFigures, CROPS, FONTDIR } from './lib.mjs';
 import { PARTS, FRONT, VERSION, DATE, INDEX_SEE, INDEX_DEFINED } from './content/index.mjs';
 
 const require = createRequire(path.join(root, 'ui', 'package.json'));
@@ -274,7 +274,7 @@ function assemble(pages, guide = false) {
   return { html, ids: [...ids], chapters, kinds, indexGroups: groups.size };
 }
 
-// ------------------------------------------------------------------ voice rules (other VOICE.md): no em dash, no exclamation mark, no semicolon in prose
+// ------------------------------------------------------------------ voice rules: no em dash, no exclamation mark, no semicolon in prose
 function voice(html) {
   const prose = html.replace(/<style>[\s\S]*?<\/style>/, '').replace(/<i>"[\s\S]*?"<\/i>/g, '').replace(/<pre[\s\S]*?<\/pre>/g, '').replace(/<code[^>]*>[\s\S]*?<\/code>/g, '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, '');
   const bad = [['em dash', /\u2014/g], ['exclamation mark', /![^=]/g], ['semicolon', /;/g], ['click on', /click on\b/gi], ['e.g.', /\be\.g\./g], ['i.e.', /\bi\.e\./g], ['accurate engine', /accurate engine/gi]]
@@ -402,7 +402,7 @@ d.set_page_labels([{"startpage": 0, "prefix": "", "style": "D", "firstpagenum": 
 d.set_pagemode("UseOutlines")
 # edge tabs (thumb index): an orange tab on the outer edge of every chapter page, one position per part
 import json, os
-font = "C:/Users/user/Documents/other/assets/fonts/Barlow-Bold.ttf"
+font = "${FONTDIR}/Barlow-Bold.ttf"
 tabs = json.load(open(sys.argv[3]))
 MM = 72 / 25.4
 for t in tabs:

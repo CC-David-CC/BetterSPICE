@@ -16,7 +16,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
-LTSPICE = Path(os.environ.get("LTSPICE", r"C:/Users/user/AppData/Local/Programs/ADI/LTspice/LTspice.exe"))
+LTSPICE = Path(os.environ.get("LTSPICE", os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs/ADI/LTspice/LTspice.exe")))
 WORK = Path(os.environ.get("ROBUST_WORK", "D:/BetterSPICE-temp/agents/robust2/work"))
 TARGET = Path(os.environ.get("CARGO_TARGET_DIR", "D:/BetterSPICE-temp/agents/robust2/target"))
 BSPICE = TARGET / "release" / "bspice.exe"

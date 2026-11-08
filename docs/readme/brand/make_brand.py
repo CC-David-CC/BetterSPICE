@@ -3,10 +3,10 @@
 Run: python docs/readme/brand/make_brand.py   (writes the .svg files next to this script)
 
 The letterforms are Barlow from ui/public/fonts, converted to outlines, so the files carry no font dependency and
-render the same on GitHub, in a browser or at a printer. Colours are the other tokens: #0D0D0D ground,
+render the same on GitHub, in a browser or at a printer. Colours: #0D0D0D ground,
 #FF6B00 the one accent. The app's own mark (src-tauri/icons, ui/public/favicon.svg) is not touched.
 
-The idea, the same as the other wordmark: BETTER in Regular, SPICE in Bold, and an orange rule under the word.
+The idea: BETTER in Regular, SPICE in Bold, and an orange rule under the word.
 Here the rule is the trace that runs through the waveform symbol, so the symbol and the rule are one line.
 """
 import os

@@ -9,7 +9,7 @@
 //   node tools/qa/editor.mjs [--url …] [--only roundtrip,fuzz,ops,ctx,empty] [--seed 3] [--steps 60] [--rounds 6]
 import fs from 'node:fs';
 import path from 'node:path';
-import { launch, sleep, writeJson, opt, root } from './lib.mjs';
+import { launch, sleep, writeJson, opt, root, localFile } from './lib.mjs';
 
 const only = (opt('--only', '') || 'roundtrip,fuzz,ops,ctx,empty,big,panels').split(',');
 let seed = Number(opt('--seed', 3));
@@ -100,7 +100,7 @@ if (only.includes('fuzz')) {
   const results = [];
   const starts = ['basics/rc-charge.bsc', 'filters/active-high-pass.bsc', 'switching-converters/buck-constant-on-time.bsc', null, 'digital-and-mixed/' + (fs.readdirSync(path.join(root, 'examples/digital-and-mixed'))[0]), 'op-amp-circuits/' + fs.readdirSync(path.join(root, 'examples/op-amp-circuits'))[2]];
   for (let round = 0; round < ROUNDS; round++) {
-    // --start <repo file>: fuzz that document instead (opened from its text, never saved), e.g. the big-board replica
+    // --start <repo file>: fuzz that document instead (opened from its text, never saved), e.g. a big board
     const startFile = opt('--start', '');
     const start = startFile || starts[round % starts.length];
     const text = startFile ? fs.readFileSync(path.join(root, startFile), 'utf8') : null;
@@ -260,20 +260,20 @@ if (only.includes('ctx')) {
 
 /* ------------------------------------------------------------ empty document */
 if (only.includes('empty') || only.includes('big')) {
-  // every menu command on an empty document and on the big-board replica (read from disk, never saved: Save / Save as
+  // every menu command on an empty document and on a big board (local-tests.txt `big_board`, read from disk, never saved: Save / Save as
   // are skipped there); each must run without page errors, and File / Tools commands must show something
   const os = await import('node:os');
   const dl = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-qa-dl-'));
   const cdp = await page.createCDPSession();
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dl }).catch(() => cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: dl }));
-  const big = fs.readFileSync(path.join(root, 'projects/big-board/replica/big-board-fixed.bsc'), 'utf8');
+  const big = localFile('big_board') ? fs.readFileSync(localFile('big_board'), 'utf8') : '';
   const cmds = await ev(() => window.__bs.commands().filter(c => /^(File|Edit|View|Simulate|Analysis|Tools|Help)$/.test(c.menu)).map(c => ({ id: c.id, menu: c.menu })));
-  for (const which of ['empty', 'big'].filter(w => only.includes(w))) {
+  for (const which of ['empty', 'big'].filter(w => only.includes(w) && (w !== 'big' || big))) {
     const res = [];
     for (const { id, menu } of cmds) {
       if (which === 'big' && /^file.(save|saveAs)$/.test(id)) continue;
       if (/^file.(open|import)$|^file.recent/.test(id)) continue; // native file pickers
-      await ev((which, big) => { window.__bsState.S.pause(); if (which === 'big') { window.__bsState.C.openDoc(big, 'MainBoard (read-only QA copy)'); window.__bsState.C.select(window.__bsState.C.doc.peek().parts.slice(0, 5).map(p => p.id)); } else window.__bsState.C.newDoc(); }, which, which === 'big' ? big : null);
+      await ev((which, big) => { window.__bsState.S.pause(); if (which === 'big') { window.__bsState.C.openDoc(big, 'big board (read-only QA copy)'); window.__bsState.C.select(window.__bsState.C.doc.peek().parts.slice(0, 5).map(p => p.id)); } else window.__bsState.C.newDoc(); }, which, which === 'big' ? big : null);
       const files0 = fs.readdirSync(dl).length;
       const before = await ev(() => JSON.stringify([window.__bs.uiState(), document.body.innerText.length]));
       let err = null;
@@ -298,10 +298,10 @@ if (only.includes('empty') || only.includes('big')) {
 }
 
 /* ------------------------------------------------------------ panels: overview minimap, split, dock tabs */
-if (only.includes('panels')) {
-  const big = fs.readFileSync(path.join(root, 'projects/big-board/replica/big-board-fixed.bsc'), 'utf8');
+if (only.includes('panels') && localFile('big_board')) {
+  const big = fs.readFileSync(localFile('big_board'), 'utf8');
   await boot();
-  await ev(big => { window.__bsState.S.pause(); window.__bsState.C.openDoc(big, 'MainBoard (read-only QA copy)'); }, big);
+  await ev(big => { window.__bsState.S.pause(); window.__bsState.C.openDoc(big, 'big board (read-only QA copy)'); }, big);
   await sleep(800);
   const mm = await ev(() => { const m = document.querySelector('.bs-minimap'); const r = m?.getBoundingClientRect(); return r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; });
   report(!!mm, 'overview minimap shows by itself on a 341-part sheet');

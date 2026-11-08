@@ -435,7 +435,7 @@ const sameRef = (a: unknown, b: unknown) => a === b || (a == null && b == null);
  * Geometry after an edit that changed only part parameters (a slider drag, a value typed in the inspector): the
  * changed parts get a new PartGeom, their labels keep their place (a wider text grows the box about its anchor; the
  * caller re-places all labels once the edits stop). Returns null when anything else changed (wires, labels, flags,
- * graphics, pins, type, variant, symbol, a body): the caller then rebuilds the whole sheet. A full rebuild of the big-board replica took ~9 ms per edit.
+ * graphics, pins, type, variant, symbol, a body): the caller then rebuilds the whole sheet. A full rebuild of a 341-part board took ~9 ms per edit.
  */
 export function patchGeometry(prev: Geometry, prevDoc: BscDoc, doc: BscDoc, measure: Measure): Geometry | null {
   if (prevDoc.parts.length !== doc.parts.length) return null;

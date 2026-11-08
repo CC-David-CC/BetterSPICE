@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Release side of the app's updates (crates/bs-update), from the build PC only, like the other apps' publish.
+"""Release side of the app's updates (crates/bs-update), from the build PC only.
 
   stage [--out DIR]       update.json with the read-only token, for the builds to carry beside the app. The token comes from
                           ~/.betterspice/update_token.txt (read-only, this repo only; none needed once the repo is public). No token: the file says so
@@ -16,7 +16,7 @@ The signing key is ~/.betterspice/release_signing.key: keep a copy; a new key me
 """
 import argparse, datetime, hashlib, json, os, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
 
-try:  # Windows' own certificate store: Python's fails on this PC with "unable to get issuer certificate" (other, 31 Oct)
+try:  # Windows' own certificate store: Python's fails on some PCs with "unable to get issuer certificate"
     import truststore
     truststore.inject_into_ssl()
 except ImportError:

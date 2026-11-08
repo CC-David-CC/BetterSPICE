@@ -412,7 +412,7 @@ try {
     await boot();
     const r = await ev(async () => {
       const { C } = window.__bsState;
-      // 12 V -> 10 k -> two diodes in series (the big-board's BAV99 bias string): about 1 mA through each diode
+      // 12 V -> 10 k -> two diodes in series (a BAV99 bias string): about 1 mA through each diode
       C.openDoc({ bsc: 1, name: 'xprobe', sim: { dt: 1e-6, speed: 1e-3, vRange: 15 }, parts: [{ id: 'GND1', type: 'gnd', pins: [[2, 16]] }, { id: 'V1', type: 'vdc', pins: [[2, 10], [2, 16]], p: { v: 12 } },
         { id: 'R1', type: 'res', pins: [[2, 10], [8, 10]], p: { r: 10000 } }, { id: 'D1', type: 'diode', variant: 'signal', pins: [[8, 10], [8, 13]], p: { is: 2.52e-9, n: 1.752, rs: 0.568 } },
         { id: 'D2', type: 'diode', variant: 'signal', pins: [[8, 13], [8, 16]], p: { is: 2.52e-9, n: 1.752, rs: 0.568 } }], wires: [[2, 16, 8, 16]], labels: [], probes: [] });
@@ -801,12 +801,17 @@ try {
   /* ---------------------------------------------------------- big group transforms stay fast */
   await run('big rotate', async () => {
     await boot();
-    // the big-board replica (341 parts, 941 wires), read from disk and never saved: rotating every part as a group
-    // re-routes hundreds of long wires through a dense sheet; that took 52 s before the route search had a budget
-    const big = fs.readFileSync(path.join(root, 'projects', 'big-board', 'replica', 'big-board-fixed.bsc'), 'utf8');
+    // a big board (341 parts, 941 wires; the `big_board` line of the git-ignored local-tests.txt), read from disk and
+    // never saved: rotating every part as a group re-routes hundreds of long wires through a dense sheet; that took
+    // 52 s before the route search had a budget
+    const local = (() => { try { return fs.readFileSync(path.join(root, 'local-tests.txt'), 'utf8'); } catch { return ''; } })();
+    const bigLine = local.split(/\r?\n/).find(l => l.split('=')[0].trim() === 'big_board');
+    const bigFile = bigLine ? bigLine.slice(bigLine.indexOf('=') + 1).trim() : '';
+    if (!bigFile || !fs.existsSync(bigFile)) { console.log('  big rotate: skipped, no big_board in local-tests.txt'); return; }
+    const big = fs.readFileSync(bigFile, 'utf8');
     const r = await ev(big => {
       const { C, S } = window.__bsState;
-      C.openDoc(big, 'MainBoard (read-only e2e copy)'); S.pause();
+      C.openDoc(big, 'big board (read-only e2e copy)'); S.pause();
       const before = JSON.stringify(C.root.peek());
       C.select(C.doc.peek().parts.map(p => p.id)); // parts only: every attached wire is re-routed (rubber band)
       const t0 = performance.now(); C.rotateSelection(); const ms = performance.now() - t0;
@@ -816,10 +821,10 @@ try {
       C.newDoc();
       return { ms: Math.round(ms), changed, restored };
     }, big);
-    check('rotating the 341 parts of the big-board replica as a group takes under 3 s and undoes exactly', r.ms < 3000 && r.changed && r.restored, JSON.stringify(r));
+    check('rotating the 341 parts of the big board as a group takes under 3 s and undoes exactly', r.ms < 3000 && r.changed && r.restored, JSON.stringify(r));
     const x = await ev(async big => {
       const { C } = window.__bsState;
-      C.openDoc(big, 'MainBoard (read-only e2e copy)');
+      C.openDoc(big, 'big board (read-only e2e copy)');
       const t0 = performance.now(); const svg = window.__bsState.exportSvg({}); const svgMs = performance.now() - t0;
       let png = 0, err = '';
       try { png = (await window.__bsState.exportPngDataUrl(4)).length; } catch (e) { err = e.message; }

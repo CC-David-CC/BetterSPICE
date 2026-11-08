@@ -1,4 +1,4 @@
-//! The update check, the way the other apps do it (Flash Tool `core/appupdate.py`): GitHub Releases of the BetterSPICE repo
+//! The update check: GitHub Releases of the BetterSPICE repo
 //! itself (owner 2026-11-07: source and releases in one repo, private until it leaves beta, public after). One release per version, tag `betterspice-v<version>`, carrying the packages, `app.json` and its signature:
 //!
 //!   {"format": 1, "app": "betterspice", "version": "0.2.1", "commit": "abc1234", "date": "2026-11-07", "notes": "...",
@@ -119,7 +119,7 @@ pub struct CheckResult {
 }
 
 fn agent(body_timeout_s: u64) -> ureq::Agent {
-    // the system's certificate store, not a list of our own: on the bench PC only Windows could complete the chain (other, 31 Oct)
+    // the system's certificate store, not a list of our own: on one test PC only Windows could complete the chain
     let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
     ureq::Agent::config_builder()
         .tls_config(tls)

@@ -1,13 +1,13 @@
-// QA: editor responsiveness on a big document (default: the big-board replica, ~340 parts / 950 wires / 6 pages
+// QA: editor responsiveness on a big document (default: the `big_board` of the git-ignored local-tests.txt, ~340 parts / 950 wires / 6 pages
 // merged, opened READ-ONLY from disk and never saved), or AG4's RC stress ladder (--stress 2000).
 // Every interaction is dispatched inside the page one per animation frame; we time the handler plus the frame it
 // causes (the editor's own draw), and report p50 / p95 / max in ms and the frame rate.
-//   node tools/qa/bigdoc.mjs [--url …] [--file projects/big-board/replica/big-board-fixed.bsc] [--stress N] [--size 1920x1080] [--out name]
+//   node tools/qa/bigdoc.mjs [--url …] [--file <a .bsc>] [--stress N] [--size 1920x1080] [--out name]
 import fs from 'node:fs';
 import path from 'node:path';
-import { launch, sleep, writeJson, opt, root } from './lib.mjs';
+import { launch, sleep, writeJson, opt, root, localFile } from './lib.mjs';
 
-const file = opt('--file', 'projects/big-board/replica/big-board-fixed.bsc');
+const file = opt('--file', localFile('big_board'));
 const stress = Number(opt('--stress', 0));
 const [W, H] = opt('--size', '1920x1080').split('x').map(Number);
 const { browser, page, boot, ev, takeErrors } = await launch({ width: W, height: H });

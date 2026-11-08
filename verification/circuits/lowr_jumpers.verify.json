@@ -1,5 +1,5 @@
 {
- "note": "1 uohm jumpers (1e6 S) next to 50 fF: the test-fixture weakness, ground-referenced so that every node is well determined.",
+ "note": "1 uohm jumpers (1e6 S) next to 50 fF: a test fixture's weakness, ground-referenced so that every node is well determined.",
  "analyses": [
   {
    "type": "op"

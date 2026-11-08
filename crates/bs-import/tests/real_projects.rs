@@ -1,4 +1,5 @@
-//! Integration tests on the user's own projects (read only; skipped when the folders are absent):
+//! Integration tests on the user's own projects (read only; the folders are listed in local-tests.txt, git-ignored,
+//! and the tests skip what is absent):
 //! - KiCad: every project under the known folders imports with no import-check errors and no unmatched passives;
 //!   when kicad-cli is installed, our netlist equals KiCad's own (`kicad-cli sch export netlist --format kicadxml`).
 //! - EasyEDA Pro: every recovery project imports; our schematic netlist equals the PCB's pad nets for at least
@@ -11,15 +12,20 @@ use std::path::{Path, PathBuf};
 
 use bs_import::*;
 
-const KICAD_DIRS: &[&str] = &[
-    r"C:\Users\user\Documents\KiCad",
-    r"C:\Users\user\Documents\Hpmicro",
-    r"C:\Users\user\Documents\PlatformIO",
-    r"C:\Users\user\Documents\other",
-    r"C:\Users\user\Documents\other-project",
-    r".\sources\engines\ngspice\examples",
-];
-const EASYEDA_DIRS: &[&str] = &[r"C:\Users\user\Documents\EasyEDA-Pro\projects-recovery", r"C:\Users\user\Documents\EasyEDA-Pro\projects"];
+/// Folders on this PC only, listed in the git-ignored local-tests.txt at the repo root (`key = path; path`).
+fn local(key: &str) -> Vec<PathBuf> {
+    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../local-tests.txt")).unwrap_or_default();
+    text.lines()
+        .filter_map(|l| l.split_once('='))
+        .filter(|(k, _)| k.trim() == key)
+        .flat_map(|(_, v)| v.split(';').map(|p| PathBuf::from(p.trim())).filter(|p| !p.as_os_str().is_empty()).collect::<Vec<_>>())
+        .collect()
+}
+fn kicad_dirs() -> Vec<PathBuf> {
+    let mut v = local("kicad_dirs");
+    v.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sources/engines/ngspice/examples"));
+    v
+}
 const KICAD_CLI: &str = r"C:\Program Files\KiCad\10.0\bin\kicad-cli.exe";
 
 fn full() -> bool {
@@ -41,8 +47,8 @@ fn walk(d: &Path, out: &mut Vec<PathBuf>, keep: &dyn Fn(&Path) -> bool) {
 
 fn kicad_projects() -> Vec<PathBuf> {
     let mut out = Vec::new();
-    for d in KICAD_DIRS {
-        walk(Path::new(d), &mut out, &|p| p.extension().map(|x| x == "kicad_pro").unwrap_or(false) && p.with_extension("kicad_sch").exists());
+    for d in kicad_dirs() {
+        walk(&d, &mut out, &|p| p.extension().map(|x| x == "kicad_pro").unwrap_or(false) && p.with_extension("kicad_sch").exists());
     }
     out.into_iter().map(|p| p.with_extension("kicad_sch")).collect()
 }
@@ -154,7 +160,7 @@ fn pcb_memberships(entries: &[(String, Vec<u8>)]) -> Vec<oracle::Membership> {
 #[test]
 fn easyeda_projects_match_their_pcb() {
     let mut list = Vec::new();
-    for d in EASYEDA_DIRS {
+    for d in local("easyeda_dirs") {
         // newest .epro per project folder
         let Ok(rd) = std::fs::read_dir(d) else { continue };
         for e in rd.flatten() {

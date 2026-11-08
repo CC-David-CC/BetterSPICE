@@ -29,7 +29,7 @@ from collections import Counter, defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
-MAIN = r"."
+MAIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the repo
 DEFAULT_SOURCES = [
     ("kicad", os.path.join(MAIN, "sources", "models", "KiCad-Spice-Library", "Models")),
     ("va-models", os.path.join(MAIN, "sources", "models", "VA-Models")),

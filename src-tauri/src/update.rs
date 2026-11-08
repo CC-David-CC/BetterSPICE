@@ -283,7 +283,7 @@ fn install_found<R: Runtime>(h: &tauri::AppHandle<R>, update: &Update) -> Result
     }
 }
 
-/// The unattended end-to-end test, as in the other apps (BS_UPDATE_AUTOTEST=<file>; unset, always, outside that test): a real
+/// The unattended end-to-end test (BS_UPDATE_AUTOTEST=<file>; unset, always, outside that test): a real
 /// release is checked, downloaded, installed and started again, each step written to the file; the new version says
 /// who it is and closes. Linux has no way to drive the window from outside, so this is how its update path gets run.
 fn autotest<R: Runtime>(h: &tauri::AppHandle<R>, rec: &patch::Recovered) {

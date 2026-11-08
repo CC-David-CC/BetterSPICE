@@ -1,4 +1,4 @@
-// The app's own updates (src-tauri/src/update.rs, crates/bs-update), the way the other apps have them: a quiet check after the
+// The app's own updates (src-tauri/src/update.rs, crates/bs-update): a quiet check after the
 // start, an "Update x.y.z" pill in the menu bar when there is one, and one dialog through every step: what changed, the
 // download, the check, the install, then Restart. Help > Install patch file takes a patch by hand, no server needed.
 import { signal } from '@preact/signals';

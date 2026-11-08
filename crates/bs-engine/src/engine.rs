@@ -1760,7 +1760,7 @@ impl Engine {
 
     /// G and C of every device, or of device `only`. C comes from the difference of two loads, so an entry that holds
     /// a large G keeps only the top bits of its C at h = 1: 1 pF next to a 1 uohm jumper (1e6 S) rounds to nothing, which
-    /// put the test-fixture 3 % off ngspice at 16 MHz. So load a third time at a fs step, where C/h dominates, and
+    /// put a test fixture 3 % off ngspice at 16 MHz. So load a third time at a fs step, where C/h dominates, and
     /// take that C wherever the two differ by no more than the round-off of the h = 1 one. A device whose load is not
     /// G + C/h (a behavioural block that filters over h) differs by more and keeps its h = 1 value.
     fn linearize_only(&mut self, only: Option<usize>) -> (Vec<f64>, Vec<f64>) {

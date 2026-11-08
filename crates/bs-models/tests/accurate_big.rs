@@ -1,5 +1,5 @@
-// Accurate-mode Simulate on a big vendor-model circuit (projects/big-board/sims/ref-buffer/ref-buffer-demo.bsc:
-// 15 TI INA240A1 + 5 TLV9062): the deck saves only the circuit's own nets and branch currents, never the
+// Accurate-mode Simulate on a big vendor-model circuit (15 TI INA240A1 + 5 TLV9062; a file on this PC only, the
+// `vendor_circuit` line of the git-ignored local-tests.txt): the deck saves only the circuit's own nets and branch currents, never the
 // thousands of subcircuit-internal vectors, and the probes' nets are all there. Ignored by default (about 30 s in
 // ngspice); run with `cargo test -p bs-models --release --test accurate_big -- --ignored --nocapture`.
 // BS_DUMP=<file.json> also writes the result (the UI's large-result test, tools/qa/analysis.mjs, reads it).
@@ -17,8 +17,9 @@ fn ref_buffer_demo_saves_only_circuit_nets() {
         eprintln!("ngspice not found; skipped");
         return;
     }
-    let dir = repo().join("projects/big-board/sims/ref-buffer");
-    let file = dir.join("ref-buffer-demo.bsc");
+    let text = std::fs::read_to_string(repo().join("local-tests.txt")).unwrap_or_default();
+    let file = PathBuf::from(text.lines().filter_map(|l| l.split_once('=')).find(|(k, _)| k.trim() == "vendor_circuit").map(|(_, v)| v.trim()).unwrap_or(""));
+    let dir = file.parent().map(PathBuf::from).unwrap_or_default();
     let Ok(json) = std::fs::read_to_string(&file) else {
         eprintln!("{} not found; skipped", file.display());
         return;

@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { opt, root, launch, serveDir, sleep } from './lib.mjs';
+import { opt, root, launch, serveDir, sleep, localFile } from './lib.mjs';
 import { encodeDoc } from '../../ui/src/share/codec.ts';
 
 const dir = path.resolve(opt('--dir', path.join(root, 'ui', 'dist-viewer')));
@@ -160,17 +160,16 @@ try {
   const banner2 = await page.evaluate(() => document.querySelector('.vbanner')?.textContent ?? '');
   check('a part with a stored live equivalent is not listed', /U8/.test(banner2) && !/U9/.test(banner2), banner2.slice(0, 160));
 
-  // ----- real circuits with vendor models (big-board sheets): link size, opens, runs
-  for (const rel of ['projects/big-board/sims/ref-buffer/ref-buffer-demo.bsc', 'projects/big-board/sims/vset-iset/vset-iset.bsc']) {
-    const f = path.join(root, rel);
-    if (!fs.existsSync(f)) continue;
+  // ----- real circuits with vendor models (local-tests.txt `vendor_circuit`, `vendor_circuit2`): link size, opens, runs
+  for (const f of [localFile('vendor_circuit'), localFile('vendor_circuit2')]) {
+    if (!f) continue;
     const d = JSON.parse(fs.readFileSync(f, 'utf8'));
     const payload = await encodeDoc(d);
     await go('#c=' + payload);
     await sleep(2500);
     const s1 = await st();
     const note = await page.evaluate(() => document.querySelector('.vbanner')?.textContent?.slice(0, 120) ?? '(no banner)');
-    check(`a real vendor-model circuit opens and runs: ${path.basename(rel)} (link ${payload.length + 3} chars)`, s1.state === 'ready' && s1.time > 0 && !s1.halted, JSON.stringify({ t: s1.time, halted: s1.halted, probes: s1.probes }) + ' ' + note);
+    check(`a real vendor-model circuit opens and runs: ${path.basename(f)} (link ${payload.length + 3} chars)`, s1.state === 'ready' && s1.time > 0 && !s1.halted, JSON.stringify({ t: s1.time, halted: s1.halted, probes: s1.probes }) + ' ' + note);
     // select a vendor part: the Inspector must open without trying the library
     const vid = d.parts.find(p => p.p && typeof p.p.modelId === 'string')?.id;
     if (vid) {
@@ -182,7 +181,7 @@ try {
       const hasAssign = await page.evaluate(() => !!document.querySelector('.insp-panel [data-sec="model"]') && getComputedStyle(document.querySelector('.insp-panel [data-sec="model"]')).display !== 'none');
       check(`a vendor part opens in the Inspector without errors and without the model section: ${vid}`, e.length === 0 && !hasAssign, e.join(' | ').slice(0, 200));
     }
-    await page.screenshot({ path: path.join(shots, 'viewer-real-' + path.basename(rel, '.bsc') + '.png') });
+    await page.screenshot({ path: path.join(shots, 'viewer-real-' + path.basename(f, '.bsc') + '.png') });
   }
 
   // ----- the single file, filled with a circuit, from file://

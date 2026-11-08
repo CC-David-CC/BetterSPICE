@@ -1,5 +1,5 @@
 // Shared helpers for the user manual (tools/manual/build.mjs and tools/manual/content/*.mjs).
-// Layout follows the other brand (other/docs/BRAND.md): A4, dark cover and part openers, white body pages, Barlow
+// Layout: A4, dark cover and part openers, white body pages, Barlow
 // only, one orange accent used as a shape (bars, rules, pins), hairline tables, no shadows, radii 0 or 2 px, every
 // colour a token on :root. The page spec is project notes, section 3.
 import { readFileSync, existsSync } from 'node:fs';
@@ -11,7 +11,13 @@ export const root = path.resolve(here, '../..');
 export const outDir = path.join(root, 'docs', 'manual');
 export const imgDir = path.join(outDir, 'img');
 export const meta = existsSync(path.join(imgDir, 'meta.json')) ? JSON.parse(readFileSync(path.join(imgDir, 'meta.json'), 'utf8')) : {};
-const FONTDIR = 'C:/Users/user/Documents/other/assets/fonts';
+// the Barlow .woff2 and .ttf files: the `manual_fonts` folder in the git-ignored local-tests.txt at the repo root
+export const FONTDIR = (() => {
+  try {
+    const l = readFileSync(path.join(root, 'local-tests.txt'), 'utf8').split(/\r?\n/).find(x => x.split('=')[0].trim() === 'manual_fonts');
+    return l ? l.slice(l.indexOf('=') + 1).trim().replace(/\\/g, '/') : '';
+  } catch { return ''; }
+})();
 
 export const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const plain = s => String(s).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
