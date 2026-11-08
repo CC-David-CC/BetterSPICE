@@ -788,7 +788,7 @@
     44
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: filters the inputs of an instrumentation amplifier against 1 MHz interference that appears as common mode, with a 10 mV, 1 kHz signal on top.\n\nHOW IT WORKS: Each input has 1 k and 1 nF to ground. The second input capacitor is 5 percent larger in two of the circuits. The third circuit adds 10 nF between the inputs. The amplifier is an ideal gain-10 block, so only the filter matters.\n\nWATCH: With matched capacitors the 1 MHz output is 0.0000000002 V. With the 5 percent mismatch it is 0.0734 V, as large as the 0.100 V signal. With 10 nF between the inputs it falls to 0.0036 V and the 1 kHz signal drops only from 0.1000 V to 0.0991 V.\n\nTRY: Use 1 percent capacitors in place of 5 percent and the conversion shrinks in proportion. Raise the differential capacitor and the signal bandwidth falls, so choose it from the bandwidth you need."
+   "text": "WHAT IT DOES: filters the inputs of an instrumentation amplifier against 1 MHz interference that appears as common mode, with a 10 mV, 1 kHz signal on top.\n\nHOW IT WORKS: Each input has 1 k and 1 nF to ground. The second input capacitor is 5 percent larger in two of the circuits. The third circuit adds 10 nF between the inputs. The amplifier is an ideal gain-10 block, so only the filter matters.\n\nWATCH: With matched capacitors the 1 MHz output is zero, below 0.000001 V. With the 5 percent mismatch it is 0.0734 V, nearly as large as the 0.100 V signal. With 10 nF between the inputs it falls to 0.0036 V and the 1 kHz signal drops only from 0.1000 V to 0.0991 V.\n\nTRY: Use 1 percent capacitors in place of 5 percent and the conversion shrinks in proportion. Raise the differential capacitor and the signal bandwidth falls, so choose it from the bandwidth you need."
   }
  ],
  "quarter-bridge-nonlinearity-half-bridge": [
@@ -798,13 +798,13 @@
     6
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: reads a 10 percent resistance change from a 350 ohm bridge with 5 V excitation, as a quarter bridge and as a half bridge.\n\nHOW IT WORKS: The quarter bridge has one active arm at 385 ohm. The half bridge has two arms, 315 ohm and 385 ohm. An ideal amplifier of gain 10 follows each. The bridge equations are V x / (4 + 2 x) for the quarter bridge and V x / 2 for the half bridge.\n\nWATCH: The quarter bridge gives 1.190 V where the small-signal formula V x / 4 times the gain gives 1.250 V, an error of 4.76 percent. The half bridge gives 2.500 V, exactly twice the sensitivity of the small-signal quarter bridge and with no error.\n\nTRY: Make the change 1 percent. The quarter bridge error falls to about half a percent. A half or full bridge also cancels the effect of temperature."
+   "text": "WHAT IT DOES: reads a 10 percent resistance change from a 350 ohm bridge with 5 V excitation, as a quarter bridge and as a half bridge.\n\nHOW IT WORKS: The quarter bridge has one active arm at 385 ohm. The half bridge has two arms, 315 ohm and 385 ohm. An ideal amplifier of gain 10 follows each. The bridge equations are V x / (4 + 2 x) for the quarter bridge and V x / 2 for the half bridge.\n\nWATCH: The quarter bridge gives 1.190 V where the small-signal formula V x / 4 times the gain gives 1.250 V, an error of 4.76 percent. The half bridge gives 2.500 V, exactly twice the sensitivity of the small-signal quarter bridge and with no error.\n\nTRY: Make the change 1 percent. The quarter bridge error falls to about half a percent. A half or full bridge also cancels the effect of temperature. A real strain gauge changes by 0.1 to 0.5 percent, so 10 percent is a large signal chosen to show the error."
   }
  ],
  "thermistor-divider-linearising-parallel-resistor": [
   {
    "at": [
-    39,
+    50,
     7
    ],
    "wrap": 88,
@@ -828,7 +828,7 @@
     7
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: reads a 1.000 V sensor signal across a cable whose ground carries other current, once against the converter ground and once with a difference amplifier.\n\nHOW IT WORKS: The sensor ground sits 0.3 V plus 0.3 V amplitude of 50 Hz above the converter ground. The single-ended reading is the signal wire against the converter ground. The difference amplifier uses four 10 k resistors and reads the signal wire against the sensor ground wire.\n\nWATCH: The single-ended reading moves between 1.000 V and 1.600 V, with a 50 Hz component of 0.300 V. The differential output is 1.000 V and its 50 Hz component is 0.0000024 V.\n\nTRY: Mismatch one resistor of the difference amplifier by 1 percent and some of the hum returns. A real design also needs an input range that covers the ground offset."
+   "text": "WHAT IT DOES: reads a 1.000 V sensor signal across a cable whose ground carries other current, once against the converter ground and once with a difference amplifier.\n\nHOW IT WORKS: The sensor ground sits 0.3 V plus 0.3 V amplitude of 50 Hz above the converter ground. The single-ended reading is the signal wire against the converter ground. The difference amplifier uses four 10 k resistors and reads the signal wire against the sensor ground wire.\n\nWATCH: The single-ended reading moves between 1.000 V and 1.600 V, with a 50 Hz component of 0.300 V. The differential output is 1.000 V and moves by only 0.00000015 V peak to peak.\n\nTRY: Mismatch one resistor of the difference amplifier by 1 percent and some of the hum returns. A real design also needs an input range that covers the ground offset."
   }
  ],
  "current-transformer-burden-resistor-open-secondary": [

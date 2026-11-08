@@ -2,8 +2,8 @@
   "bsc": 1,
   "name": "High-side N-MOSFET bootstrap: a small capacitor droops during a long on-time",
   "category": "Power and drives",
-  "description": "A high-side N-MOSFET is driven from a bootstrap capacitor that is charged through a diode while the low-side switch pulls the node low. During the on-time the driver leaks 100 uA out of the capacitor. With 1 uF the gate voltage barely moves, with 47 nF it falls by volts and the MOSFET leaves full enhancement while still carrying the load. The first 50 us are 100 kHz switching to charge the capacitor, then the output is held on for 4 ms.",
-  "sim": {"dt":2e-8,"speed":0.0005,"vRange":40,"simulate":{"stop":0.005,"maxStep":4e-8}},
+  "description": "A high-side N-MOSFET is driven from a bootstrap capacitor that is charged through a diode while the low-side switch pulls the node low. During the on-time the driver leaks 100 uA out of the capacitor. With 1 uF the gate voltage barely moves, with 47 nF it falls by volts and the MOSFET leaves full enhancement while still carrying the load. The first 21 us are 100 kHz switching to charge the capacitor, then the output is held on for 4 ms.",
+  "sim": {"dt":2e-8,"speed":0.0005,"vRange":40,"simulate":{"stop":0.005,"maxStep":4e-8,"method":"gear"}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[10,18],[10,22]],"p":{"v":12}},
     {"id":"VB","type":"vdc","pins":[[10,27],[10,31]],"p":{"v":24}},
@@ -75,6 +75,6 @@
     {"label":"V bs2","kind":"v","at":[28,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[53,10],"text":"WHAT IT DOES: drives a high-side N-MOSFET from a bootstrap capacitor, with two capacitor\nsizes, and holds the output on for 4 ms.\n\nHOW IT WORKS: While the low-side transistor pulls the node to ground, a Schottky diode\ncharges the bootstrap capacitor from 12 V. During the on-time the capacitor supplies the\ngate and a 100 k resistor models 100 uA of driver leakage. Two 100 kHz cycles charge it,\nthen the output stays on.\n\nWATCH: With 1 uF the gate-to-source voltage at 4.9 ms is 11.25 V and the load stays at\n23.97 V. With 47 nF it has fallen to 3.57 V, the transistor is nearly in its threshold\nregion and the load voltage has dropped to 17.0 V.\n\nTRY: Set the 47 nF capacitor to 220 nF. The droop shrinks in proportion. Real drivers\nalso need a refresh cycle for 100 percent duty, which a charge pump provides.","explain":true}
+    {"kind":"text","at":[53,10],"text":"WHAT IT DOES: drives a high-side N-MOSFET from a bootstrap capacitor, with two capacitor\nsizes, and holds the output on for 4 ms.\n\nHOW IT WORKS: While the low-side transistor pulls the node to ground, a Schottky diode\ncharges the bootstrap capacitor from 12 V. During the on-time the capacitor supplies the\ngate and a 100 k resistor models 100 uA of driver leakage. Two 100 kHz cycles charge it,\nthen the output stays on.\n\nWATCH: With 1 uF the gate-to-source voltage at 4.9 ms is 11.25 V and the load stays at\n23.97 V. With 47 nF it has fallen to 3.58 V, the transistor is nearly in its threshold\nregion and the load voltage has dropped to 17.1 V.\n\nTRY: Set the 47 nF capacitor to 220 nF. The droop shrinks in proportion. Real drivers\nalso need a refresh cycle for 100 percent duty, which a charge pump provides.","explain":true}
   ]
 }

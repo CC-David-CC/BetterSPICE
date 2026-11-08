@@ -48,7 +48,7 @@ export default function (def) {
   });
 
   def({ slug: 'hot-swap-current-limit-sense-resistor-transistor', category: 'Protection', name: 'Hot-swap switch: soft start and a transistor current limit across a sense resistor',
-    description: 'An N-MOSFET in the positive rail is switched on slowly by a gate resistor and capacitor: a 470 uF load capacitor charges at under 0.6 A. A sense resistor in the source and an NPN across it form a current limit: when the drop reaches the base-emitter voltage the transistor takes the gate drive away. A 0.1 ohm short appears at 150 ms and the current is held at 6.7 A instead of 120 A. The MOSFET carries 12 V times that current, so a real design adds a timer.',
+    description: 'An N-MOSFET in the positive rail is switched on slowly by a gate resistor and capacitor: a 470 uF load capacitor charges at under 0.6 A. A sense resistor in the source and an NPN across it form a current limit: when the drop reaches the base-emitter voltage the transistor takes the gate drive away. A 0.1 ohm short appears at 150 ms and the current is held at 6.7 A instead of the 54 A the short would draw. The MOSFET carries 12 V times that current, so a real design adds a timer.',
     sim: SIM(1e-5, 0.25, 14, 0.02) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VG'] });
     S.DC('V12', 'VIN', 12, 0, 0); S.DC('VG', 'VG', 20, 0, 1.8);
@@ -65,7 +65,7 @@ export default function (def) {
   });
 
   def({ slug: 'ldo-output-capacitor-esr-stability', category: 'Linear regulators', name: 'LDO stability: a ceramic output capacitor with no ESR rings, a little ESR calms it',
-    description: 'A discrete low-dropout regulator: an error amplifier (1 MHz gain-bandwidth) drives a P-MOSFET pass transistor and the output is divided down to the 1.25 V reference. The loop has the dominant pole of the amplifier and the output pole of the load and capacitor, so it needs the zero that the output capacitor ESR gives. With 5 milliohm the output rings after a load step, with 1 ohm of ESR it settles without overshoot. Many LDO datasheets give the allowed ESR range for exactly this reason.',
+    description: 'A discrete low-dropout regulator: an error amplifier (1 MHz gain-bandwidth) drives a P-MOSFET pass transistor and the output is divided down to the 1.25 V reference. The loop has the dominant pole of the amplifier and the output pole of the load and capacitor, so it needs the zero that the output capacitor ESR gives. With 5 milliohm the loop is unstable and the output oscillates after a load step, with 1 ohm of ESR it settles without overshoot. Many LDO datasheets give the allowed ESR range for exactly this reason.',
     sim: SIM(5e-8, 3e-4, 5, 3e-5) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VIN'] });
     S.DC('VI', 'VIN', 5, 0, 0); S.DC('VR', 'REF', 1.25, 0, 1.8);
@@ -83,7 +83,7 @@ export default function (def) {
   });
 
   def({ slug: 'linear-regulator-heat-dropper-resistor-sizing', category: 'Linear regulators', name: 'Linear regulator heat: a series dropper shares the dissipation, a too-big one drops out',
-    description: 'A 5 V regulator runs from 12 V at 0.3 A and burns 7 V times 0.3 A of heat in a package that cannot lose it. A 10 ohm resistor ahead of it takes 3 V of the drop and a third of the heat. The same idea with 22 ohm works at 0.3 A but a load step to 0.45 A takes 9.9 V of the supply, the regulator input falls below its dropout and the output collapses. The resistor value must be sized at the highest load current, not the typical one.',
+    description: 'A 5 V regulator runs from 12 V at 0.3 A and burns 7 V times 0.3 A of heat in a package that cannot lose it. A 10 ohm resistor ahead of it takes 3 V of the drop and 0.9 W of the 2.1 W of heat. The same idea with 22 ohm works at 0.3 A but a load step to 0.45 A takes 9.9 V of the supply, the regulator input falls below its dropout and the output collapses. The resistor value must be sized at the highest load current, not the typical one.',
     sim: SIM(2e-5, 0.04, 14, 0.004) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V12'] });
     S.DC('V12', 'V12', 12, 0, 0);
@@ -128,25 +128,25 @@ export default function (def) {
   });
 
   def({ slug: 'bulk-capacitor-ripple-current-esr-heating', category: 'Diode circuits', name: 'Bulk capacitor ripple current: the ESR turns it into heat',
-    description: 'A bridge rectifier charges a 2200 uF reservoir in short pulses that carry much more than the 1 A average load current. The RMS current through the capacitor is roughly twice the load current and flows through its ESR: 0.3 ohm of a general-purpose electrolytic dissipates several watts of heat in the can, 0.03 ohm of a low-ESR type about a tenth of that. The pulses are also what the ripple rating on the datasheet refers to.',
+    description: 'A bridge rectifier charges a 2200 uF reservoir in short pulses that carry much more than the 0.9 A average load current. The RMS current through the capacitor is roughly twice the load current and flows through its ESR: 0.1 ohm of a general-purpose electrolytic dissipates 0.5 W of heat in the can, 0.03 ohm of a low-ESR type about a third of that. The pulses are also what the ripple rating on the datasheet refers to.',
     sim: SIM(5e-5, 0.2, 25, 0.02) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vsin', 'AC', 'ACN', { amp: 18, freq: 50 }, 0, 0); S.R('RW', 'ACN', 0, 0.001, 1.0, 1.6);
-    for (const [k, row, esr] of [[1, -2.4, 0.3], [2, 3.8, 0.03]]) {
+    for (const [k, row, esr] of [[1, -2.4, 0.1], [2, 3.8, 0.03]]) { // 0.1 ohm: a general-purpose 2200 uF / 25 V electrolytic is 0.07 to 0.1 ohm (tan delta 0.14 at 120 Hz), 0.3 ohm was three times too high
       S.off((k - 1) * 8, -row + -2.4);
       S.D('DA' + k, 'AC', 'P' + k, D4007, 2.2, row - 1.0); S.D('DB' + k, 'ACN', 'P' + k, D4007, 2.2, row + 0.6);
       S.D('DC' + k, 'N' + k, 'AC', D4007, 3.4, row - 1.0); S.D('DD' + k, 'N' + k, 'ACN', D4007, 3.4, row + 0.6);
       S.C('CB' + k, 'P' + k, 'N' + k, 2200e-6, 4.8, row, 'v', { esr }); S.R('RL' + k, 'P' + k, 'N' + k, 15, 5.8, row, 'v');
       S.R('RG' + k, 'N' + k, 0, 0.001, 6.6, row + 1.4, 'v');
     }
-    S.v('V cap1', 'P1').v('V cap2', 'P2').i('I cap esr 0p3', 'CB1').i('I cap esr 0p03', 'CB2');
+    S.v('V cap1', 'P1').v('V cap2', 'P2').i('I cap esr 0p1', 'CB1').i('I cap esr 0p03', 'CB2');
   });
 
   def({ slug: 'liion-undervoltage-cutoff-versus-unprotected', category: 'Batteries and charging', name: 'Li-ion over-discharge: a cut-off switch stops at 3.2 V, the unprotected cell runs on',
-    description: 'Two identical small Li-ion cells (starting at 30 percent charge) power the same 10 ohm load. One has a comparator that opens a switch when the cell falls to 3.2 V, with 100 mV of hysteresis so that the recovery of the cell voltage after the load goes does not switch it back on. The other has no protection and runs to the end of its discharge curve, 2.96 V. The protected cell stops at 3.18 V and keeps its remaining charge.',
+    description: 'Two identical small Li-ion cells (starting at 30 percent charge) power the same 10 ohm load. One has a comparator with a 3.25 V threshold and 100 mV of hysteresis, so it opens a switch when the cell falls to 3.2 V and would close it again only at 3.3 V, which the recovery of the cell voltage after the load goes does not reach. The other has no protection and runs to the end of its discharge curve, 2.96 V. The protected cell stops at 3.2 V, rests at 3.23 V and keeps its remaining charge.',
     sim: SIM(1e-2, 30, 4.5, 3) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V5'] });
-    S.DC('V5', 'V5', 5, 0, 0); S.DC('VT', 'TH', 3.2, 0, 1.8);
+    S.DC('V5', 'V5', 5, 0, 0); S.DC('VT', 'TH', 3.25, 0, 1.8);
     S.p('B1', 'battery', 1.6, 0.0, 'v', ['CELL1', 0], { capacity_ah: 2e-3, soc: 0.3, r: 0.1 }, 'liion'); S.R('RL1', 'CELL1', 0, 10, 4.4, 0, 'v');
     S.p('B2', 'battery', 1.6, 4.4, 'v', ['CELL2', 0], { capacity_ah: 2e-3, soc: 0.3, r: 0.1 }, 'liion');
     S.p('U2', 'comparator', 3.4, 4.4, 'r', ['CELL2', 'TH', 'ON2', 'V5', 0], { hyst: 0.1, tpd: 1e-6 });
@@ -187,11 +187,11 @@ export const checks = {
     ...near(R, 'output at 10 V, 270 ohm', R.v('OUT_TYPICAL', 0.03), 4.856, 0.03), ...near(R, 'output at 10 V, 180 ohm', R.v('OUT_WORST_CASE', 0.03), 5.133, 0.03),
     ...near(R, 'zener current at 16 V no load, 270 ohm', -R.v('I(DZ1)', 0.09), 0.0396, 0.003), ...near(R, 'zener current at 16 V no load, 180 ohm', -R.v('I(DZ2)', 0.09), 0.059, 0.003), ...near(R, 'zener power at 16 V, 180 ohm (W)', -R.v('I(DZ2)', 0.09) * R.v('OUT_WORST_CASE', 0.09), 0.317, 0.02)],
   'bulk-capacitor-ripple-current-esr-heating': R => [
-    ...near(R, 'RMS ripple current, 0.3 ohm', rms(R, 'I(CB1)', 0.1), 1.96, 0.08), ...near(R, 'RMS ripple current, 0.03 ohm', rms(R, 'I(CB2)', 0.1), 2.28, 0.08),
-    ...near(R, 'ESR heat, 0.3 ohm (W)', rms(R, 'I(CB1)', 0.1) ** 2 * 0.3, 1.15, 0.1), ...near(R, 'ESR heat, 0.03 ohm (W)', rms(R, 'I(CB2)', 0.1) ** 2 * 0.03, 0.156, 0.02)],
+    ...near(R, 'RMS ripple current, 0.1 ohm', rms(R, 'I(CB1)', 0.1), 2.19, 0.08), ...near(R, 'RMS ripple current, 0.03 ohm', rms(R, 'I(CB2)', 0.1), 2.28, 0.08),
+    ...near(R, 'ESR heat, 0.1 ohm (W)', rms(R, 'I(CB1)', 0.1) ** 2 * 0.1, 0.48, 0.05), ...near(R, 'ESR heat, 0.03 ohm (W)', rms(R, 'I(CB2)', 0.1) ** 2 * 0.03, 0.156, 0.02)],
   'liion-undervoltage-cutoff-versus-unprotected': R => {
     const cut = R.edges('LOAD_PROTECTED', 'fall', 1.5)[0];
-    return [...near(R, 'cut-off time (s)', cut, 5.39, 0.3), ...near(R, 'cell at 1 s', R.v('PROTECTED', 1), 3.598, 0.02), ...near(R, 'unprotected cell at the end', R.v('UNPROTECTED', 29), 2.964, 0.02), ...near(R, 'protected cell at the end', R.v('PROTECTED', 29), 3.181, 0.03), ...near(R, 'protected load at the end', R.v('LOAD_PROTECTED', 29), 0, 0.01)];
+    return [...near(R, 'cut-off time (s)', cut, 5.13, 0.3), ...near(R, 'cell at 1 s', R.v('PROTECTED', 1), 3.598, 0.02), ...near(R, 'unprotected cell at the end', R.v('UNPROTECTED', 29), 2.964, 0.02), ...near(R, 'protected cell at the end', R.v('PROTECTED', 29), 3.233, 0.03), ...near(R, 'protected cell just before the cut-off', R.v('PROTECTED', cut - 0.01), 3.2, 0.015), ...near(R, 'protected load at the end', R.v('LOAD_PROTECTED', 29), 0, 0.01)];
   },
 };
 

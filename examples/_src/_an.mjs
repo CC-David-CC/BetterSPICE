@@ -12,7 +12,7 @@ export function sch(c, o = {}) {
   const auto = o.autoLabel ?? (globalThis.__AP_AUTO !== undefined ? globalThis.__AP_AUTO : Number(process.env.AP_AUTO ?? 7));
   const counts = {};
   const labels = auto ? { includes: (n) => (o.labels || []).includes(n) || (counts[String(n)] || 0) >= auto } : o.labels;
-  const gap = globalThis.__AP_GAP ?? (process.env.AP_GAP ? Number(process.env.AP_GAP) : 4);
+  const gap = Math.max(globalThis.__AP_GAP ?? (process.env.AP_GAP ? Number(process.env.AP_GAP) : 4), o.minGap ?? 0); // o.minGap: a sheet whose probe net labels need more room between neighbouring parts
   const S = sch0(c, { srcRow: SRCROW.has(c.meta.slug), ...o, labels, gap, gapY: o.gapY ?? (globalThis.__AP_GAPY ?? (process.env.AP_GAPY ? Number(process.env.AP_GAPY) : gap - 1)) });
   const p0 = S.p;
   S.p = (id, type, col, row, ori, nets, ...rest) => { for (const n of nets) if (n !== undefined && n !== null && n !== '~') counts[String(n)] = (counts[String(n)] || 0) + 1; return p0(id, type, col, row, ori, nets, ...rest); };

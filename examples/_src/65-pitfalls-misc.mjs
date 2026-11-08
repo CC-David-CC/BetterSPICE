@@ -19,7 +19,7 @@ export default function (def) {
   });
 
   def({ slug: 'ground-loop-single-ended-versus-differential-measurement', category: 'Sensors', name: 'Ground loop: a single-ended read picks up the cable ground drop, a differential read does not',
-    description: 'A sensor 10 m from the converter outputs 1.000 V relative to its own ground. The cable shield and the safety earth carry other current, so the sensor ground sits 0.3 V plus 0.3 V of 50 Hz hum above the converter ground. Reading the signal against the converter ground adds all of it: the reading moves between 1.0 V and 1.6 V. A difference amplifier on the signal and sensor-ground wires subtracts it, and the output is 1.000 V with microvolts of hum.',
+    description: 'A sensor 10 m from the converter outputs 1.000 V relative to its own ground. The cable shield and the safety earth carry other current, so the sensor ground sits 0.3 V plus 0.3 V of 50 Hz hum above the converter ground. Reading the signal against the converter ground adds all of it: the reading moves between 1.0 V and 1.6 V. A difference amplifier on the signal and sensor-ground wires subtracts it, and the output is 1.000 V with less than a microvolt of hum.',
     sim: SIM(1e-4, 0.06, 2.5, 0.006) }, c => {
     const S = sch(c, { W: 13, H: 12, names: ['SIG', 'SG', 'AIN', 'O'] });
     S.V('VG', 'vsin', 'SG', 0, { amp: 0.3, freq: 50, offset: 0.3 }, 0, 0);
@@ -80,7 +80,7 @@ export default function (def) {
   });
 
   def({ slug: 'bjt-switch-base-resistor-forced-beta-saturation', category: 'Transistor amplifiers', name: 'Transistor switch: a base resistor sized for the typical gain leaves a low-gain part half on',
-    description: 'A 2N3904-type NPN switches a 100 ohm load on 12 V (up to 120 mA) from a 3.3 V logic output. The base resistor can be chosen for the datasheet gain, 4.7 k for 0.5 mA, or for a forced gain of 10, 220 ohm for 12 mA. With a typical part (gain 200) both work, but a part at the low end of the gain spread (60) is starved by the first: it passes 36 mA, sits at 8.4 V and dissipates 0.3 W. With 220 ohm every part saturates at 0.08 V.',
+    description: 'A 2N3904-type NPN switches a 100 ohm load on 12 V (up to 120 mA) from a 3.3 V logic output. The base resistor can be chosen for the datasheet gain, 4.7 k for 0.5 mA, or for a forced gain of 10, 220 ohm for 12 mA. With a typical part (gain 200) both work, but a part at the low end of the gain spread (60) is starved by the first: it passes 36 mA, sits at 8.4 V and dissipates 0.3 W. With 220 ohm every part saturates at 0.2 V, the collector-emitter saturation voltage of the datasheet.',
     sim: SIM(1e-4, 0.01, 14, 0.001) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V12'] });
     S.DC('V12', 'V12', 12, 0, 0);
@@ -88,7 +88,7 @@ export default function (def) {
     [[1, 'a', 200, 4700], [2, 'b', 60, 4700], [3, 'c', 200, 220], [4, 'd', 60, 220]].forEach(([k, nm, bf, rb], j) => {
       const col = 2.4 + j * 3.2;
       S.R('RL' + k, 'V12', 'C' + k, 100, col, -1.4, 'v');
-      S.p('Q' + k, 'npn', col, 1.2, 'r', ['C' + k, 'B' + k, 0], { ...Q3904, bf });
+      S.p('Q' + k, 'npn', col, 1.2, 'r', ['C' + k, 'B' + k, 0], { ...Q3904, bf, rb: 10, rc: 1 }); // RB and RC of the Fairchild 2N3904 SPICE model: without RC the transistor saturates at 0.07 V, a third of the datasheet value
       S.R('RB' + k, 'CTL', 'B' + k, rb, col - 1.4, 1.4);
     });
     S.v('V c gain 200 rb 4k7', 'C1').v('V c gain 60 rb 4k7', 'C2').v('V c gain 200 rb 220', 'C3').v('V c gain 60 rb 220', 'C4').i('I load 4', 'RL4').i('I load 2', 'RL2');
@@ -176,7 +176,7 @@ export const checks = {
   },
   'ground-loop-single-ended-versus-differential-measurement': R => {
     const a = R.win('AIN', 0.02, 0.06), o = R.win('O', 0.02, 0.06);
-    return [...near(R, 'single-ended minimum', a.min, 1.0, 0.01), ...near(R, 'single-ended maximum', a.max, 1.6, 0.01), ...near(R, 'single-ended 50 Hz error', R.amp('AIN', 50, 0.02, 0.06), 0.3, 0.01), ...near(R, 'differential mean', o.mean, 1.0, 0.001), ...near(R, 'differential spread', o.max - o.min, 0, 0.0005)];
+    return [...near(R, 'single-ended minimum', a.min, 1.0, 0.01), ...near(R, 'single-ended maximum', a.max, 1.6, 0.01), ...near(R, 'single-ended 50 Hz error', R.amp('AIN', 50, 0.02, 0.06), 0.3, 0.01), ...near(R, 'differential mean', o.mean, 1.0, 0.001), ...near(R, 'differential spread', o.max - o.min, 0, 0.000001)];
   },
   'current-transformer-burden-resistor-open-secondary': R => [
     ...near(R, 'line current peak', R.win('I(RLINE)', 0.03, 0.06).max, 9.95, 0.15), ...near(R, 'burden voltage amplitude', R.amp('CT1', 50, 0.04, 0.06), 0.995, 0.03), ...near(R, 'open secondary amplitude', R.amp('CT2', 50, 0.04, 0.06), 312.7, 8)],
@@ -187,8 +187,8 @@ export const checks = {
   'op-amp-input-overvoltage-series-resistor-and-clamps': R => [
     ...near(R, 'input with 10 ohm in the fault', R.v('INPUT_10R', 0.02), 5.37, 0.05), ...near(R, 'input with 1 k in the fault', R.v('INPUT_1K', 0.02), 5.184, 0.05), ...near(R, 'clamp current with 10 ohm (A)', R.v('I(DU1)', 0.02), 1.863, 0.05), ...near(R, 'clamp current with 1 k (A)', R.v('I(DU2)', 0.02), 0.0188, 0.001)],
   'bjt-switch-base-resistor-forced-beta-saturation': R => [
-    ...near(R, 'gain 200, 4.7 k', R.v('C_GAIN_200_RB_4K7', 8e-3), 1.238, 0.05), ...near(R, 'gain 60, 4.7 k', R.v('C_GAIN_60_RB_4K7', 8e-3), 8.415, 0.1), ...near(R, 'gain 200, 220 ohm', R.v('C_GAIN_200_RB_220', 8e-3), 0.074, 0.01), ...near(R, 'gain 60, 220 ohm', R.v('C_GAIN_60_RB_220', 8e-3), 0.078, 0.01),
-    ...near(R, 'load current, gain 60, 4.7 k (A)', R.v('I(RL2)', 8e-3), 0.0359, 0.002), ...near(R, 'load current, gain 60, 220 ohm (A)', R.v('I(RL4)', 8e-3), 0.1192, 0.002)],
+    ...near(R, 'gain 200, 4.7 k', R.v('C_GAIN_200_RB_4K7', 8e-3), 1.271, 0.05), ...near(R, 'gain 60, 4.7 k', R.v('C_GAIN_60_RB_4K7', 8e-3), 8.424, 0.1), ...near(R, 'gain 200, 220 ohm', R.v('C_GAIN_200_RB_220', 8e-3), 0.193, 0.02), ...near(R, 'gain 60, 220 ohm', R.v('C_GAIN_60_RB_220', 8e-3), 0.197, 0.02),
+    ...near(R, 'load current, gain 60, 4.7 k (A)', R.v('I(RL2)', 8e-3), 0.0358, 0.002), ...near(R, 'load current, gain 60, 220 ohm (A)', R.v('I(RL4)', 8e-3), 0.118, 0.002)],
   'ic-supply-bounce-trace-inductance-local-decoupling': R => [
     ...near(R, 'bounce without capacitor (V pk-pk)', R.win('IC_NO_CAP', 3e-8, 1.2e-7).max - R.win('IC_NO_CAP', 3e-8, 1.2e-7).min, 1.1, 0.06), ...near(R, 'bounce, capacitor at the pin (V pk-pk)', R.win('IC_CAP_AT_PIN', 3e-8, 1.2e-7).max - R.win('IC_CAP_AT_PIN', 3e-8, 1.2e-7).min, 0.196, 0.03),
     ...near(R, 'bounce, capacitor 15 nH away (V pk-pk)', R.win('IC_CAP_FAR', 3e-8, 1.2e-7).max - R.win('IC_CAP_FAR', 3e-8, 1.2e-7).min, 1.6, 0.1)],

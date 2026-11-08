@@ -218,7 +218,7 @@
     8
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: powers three LEDs with a spread of saturation currents from 5 V, once with one shared 100 ohm resistor and once with 300 ohm each.\n\nHOW IT WORKS: The saturation currents are 1e-18, 3e-18 and 1e-17 A, a spread of 54 mV per step in forward voltage. LEDs in parallel have the same voltage and the exponential characteristic makes the currents differ by the ratio of the saturation currents.\n\nWATCH: With the shared resistor the currents are 3.73 mA, 9.02 mA and 19.56 mA. With a resistor per LED they are 10.55 mA, 10.73 mA and 10.92 mA.\n\nTRY: Make the shared resistor 47 ohm and the total rises but the ratio stays. Always give each LED in a parallel group its own resistor."
+   "text": "WHAT IT DOES: powers three LEDs with a spread of saturation currents from 5 V, once with one shared 100 ohm resistor and once with 300 ohm each.\n\nHOW IT WORKS: The saturation currents are 1e-18, 3e-18 and 1e-17 A, a spread of 54 mV per step in forward voltage. LEDs in parallel have the same voltage and the exponential characteristic makes the currents differ. The series resistance of the LEDs flattens the ratio, so the last LED takes 5.2 times the current of the first against the 10 times of the saturation currents.\n\nWATCH: With the shared resistor the currents are 3.73 mA, 9.02 mA and 19.56 mA. With a resistor per LED they are 10.55 mA, 10.73 mA and 10.92 mA.\n\nTRY: Make the shared resistor 47 ohm and the currents rise to 10.4 mA, 20.6 mA and 36.3 mA. The ratio falls to 3.5 because the series resistance matters more, but the spread and the overload of the last LED remain. Always give each LED in a parallel group its own resistor."
   }
  ]
 }

@@ -5,7 +5,7 @@ import { sch, SIM, NML, NM, PM, D4148, D4007, D5819, zen } from './_ex.mjs';
 export default function (def) {
   def({ slug: 'low-side-mosfet-floating-gate-at-boot', category: 'Power and drives', name: 'Low-side MOSFET switch: gate resistor and pull-down against a floating gate at boot',
     description: 'A microcontroller pin is not a driver while it boots: it is high impedance or a weak 50 k pull-up. Two identical logic-level MOSFETs switch a 24 ohm lamp load from 12 V. The right one has a gate resistor and a 10 k pull-down, so the weak pull-up only reaches 0.55 V and the lamp stays off during boot. The wrong one has no pull-down, so the pull-up lifts its gate to 3.3 V and the lamp takes 0.5 A until the firmware takes over.',
-    sim: SIM(2e-6, 0.016, 14, 0.0016) }, c => {
+    sim: (m => (m.simulate.method = 'gear', m))(SIM(2e-6, 0.016, 14, 0.0016)) }, c => { // gear: the trapezoidal rule alternated by 0.47 V on the gate node after the lamps went off (W_TRAP_RINGING)
     const S = sch(c, { W: 13, H: 12, labels: ['VCC'] });
     S.DC('V12', 'V12', 12, 0, 0); S.DC('V33', 'VCC', 3.3, 0, 1.6);
     S.V('VD', 'vpwl', 'DRV', 0, { points: [[0, 0], [8e-3, 0], [8.0001e-3, 3.3], [12e-3, 3.3], [12.0001e-3, 0], [1, 0]] }, 0, 3.2);
@@ -24,8 +24,8 @@ export default function (def) {
   });
 
   def({ slug: 'relay-release-time-diode-versus-diode-zener', category: 'Electromechanical', name: 'Relay coil clamp: a plain flyback diode releases late, a diode with a zener or a resistor releases fast',
-    description: 'Three identical 12 V relays are switched by the same MOSFET gate. A flyback diode across the coil is the textbook protection, but it keeps the coil current alive and holds the contact closed for milliseconds. A resistor in series with the diode or a zener in series with the diode lets the drain rise to 36 V and the current falls in a fraction of the time. The release time is measured from the gate edge to the contact opening.',
-    sim: SIM(5e-6, 0.03, 40, 0.003) }, c => {
+    description: 'Three identical 12 V relays are switched by the same MOSFET gate. A flyback diode across the coil is the textbook protection, but it keeps the coil current alive and holds the contact closed for milliseconds. A resistor in series with the diode or a zener in series with the diode lets the drain rise to 37 V (zener) or 43 V (resistor) and the current falls in a fraction of the time. The release time is measured from the gate edge to the contact opening.',
+    sim: (m => (m.simulate.method = 'gear', m))(SIM(5e-6, 0.03, 40, 0.003)) }, c => { // gear: numerical oscillation of the trapezoidal rule on the drain (W_TRAP_RINGING)
     const S = sch(c, { W: 13, H: 12, labels: ['V12', 'V5'] });
     S.DC('V12', 'V12', 12, 0, 0); S.DC('V5', 'V5', 5, 0, 1.8);
     S.V('VG', 'vpulse', 'GATE', 0, { v1: 0, v2: 5, delay: 5e-3, rise: 1e-7, fall: 1e-7, width: 12e-3, period: 1 }, 0, 3.6);
@@ -43,7 +43,7 @@ export default function (def) {
   });
 
   def({ slug: 'inductive-load-without-clamp-avalanche-energy', category: 'Power and drives', name: 'Solenoid switched with and without a clamp: the unclamped MOSFET avalanches',
-    description: 'A 24 V solenoid (0.2 H, 40 ohm) is switched off by a 60 V rated MOSFET. Without a clamp the inductor current has nowhere to go, so the drain flies up until the transistor avalanches at its rated 60 V and the transistor itself absorbs the stored energy, half L times I squared. A flyback diode takes the current instead, the drain stays at 24.7 V and the energy goes into the coil resistance. The avalanche energy is integrated from the run.',
+    description: 'A 24 V solenoid (0.2 H, 40 ohm) is switched off by a 60 V rated MOSFET. Without a clamp the inductor current has nowhere to go, so the drain flies up until the transistor avalanches at its rated 60 V and the transistor itself absorbs the stored energy, half L times I squared. A flyback diode takes the current instead, the drain stays at 25.0 V and the energy goes into the coil resistance. The avalanche energy is integrated from the run.',
     sim: SIM(2e-6, 0.03, 70, 0.003) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V24'] });
     S.DC('V24', 'V24', 24, 0, 0);
@@ -70,8 +70,8 @@ export default function (def) {
   });
 
   def({ slug: 'bootstrap-capacitor-droop-on-long-on-time', category: 'Power and drives', name: 'High-side N-MOSFET bootstrap: a small capacitor droops during a long on-time',
-    description: 'A high-side N-MOSFET is driven from a bootstrap capacitor that is charged through a diode while the low-side switch pulls the node low. During the on-time the driver leaks 100 uA out of the capacitor. With 1 uF the gate voltage barely moves, with 47 nF it falls by volts and the MOSFET leaves full enhancement while still carrying the load. The first 50 us are 100 kHz switching to charge the capacitor, then the output is held on for 4 ms.',
-    sim: SIM(2e-8, 5e-3, 40, 5e-4) }, c => {
+    description: 'A high-side N-MOSFET is driven from a bootstrap capacitor that is charged through a diode while the low-side switch pulls the node low. During the on-time the driver leaks 100 uA out of the capacitor. With 1 uF the gate voltage barely moves, with 47 nF it falls by volts and the MOSFET leaves full enhancement while still carrying the load. The first 21 us are 100 kHz switching to charge the capacitor, then the output is held on for 4 ms.',
+    sim: (m => (m.simulate.method = 'gear', m))(SIM(2e-8, 5e-3, 40, 5e-4)) }, c => { // gear: numerical oscillation of the trapezoidal rule on the bootstrap node (W_TRAP_RINGING)
     const S = sch(c, { W: 13, H: 12, labels: ['V12', 'VBUS'] });
     S.DC('V12', 'V12', 12, 0, 0); S.DC('VB', 'VBUS', 24, 0, 1.8);
     S.V('VC', 'vpwl', 'CMD', 0, { points: [[0, 0], [1e-6, 0], [1.01e-6, 5], [6e-6, 5], [6.01e-6, 0], [1.1e-5, 0], [1.101e-5, 5], [1.6e-5, 5], [1.601e-5, 0], [2.1e-5, 0], [2.101e-5, 5], [1, 5]] }, 0, 3.6);
@@ -121,8 +121,8 @@ export const checks = {
     ...near(R, 'late gate ok', R.v('GATE_OK', 15e-3), 0, 0.05)],
   'relay-release-time-diode-versus-diode-zener': R => {
     const tg = 17.0002e-3, rel = [1, 2, 3].map(k => R.edges('CONTACT' + k, 'fall', 2.5).find(t => t > tg) - tg);
-    return [...near(R, 'release time diode (ms)', rel[0] * 1e3, 3.57, 0.25), ...near(R, 'release time diode + 1k (ms)', rel[1] * 1e3, 1.18, 0.2), ...near(R, 'release time diode + zener (ms)', rel[2] * 1e3, 0.68, 0.15),
-      ...near(R, 'peak drain diode', R.win('DRAIN1', 0.017, 0.018).max, 12.8, 0.5), ...near(R, 'peak drain 1k', R.win('DRAIN2', 0.017, 0.018).max, 42.6, 1.5), ...near(R, 'peak drain zener', R.win('DRAIN3', 0.017, 0.018).max, 37, 1.5)];
+    return [...near(R, 'release time diode (ms)', rel[0] * 1e3, 3.58, 0.25), ...near(R, 'release time diode + 1k (ms)', rel[1] * 1e3, 1.19, 0.2), ...near(R, 'release time diode + zener (ms)', rel[2] * 1e3, 0.68, 0.15),
+      ...near(R, 'peak drain diode', R.win('DRAIN1', 0.017, 0.018).max, 12.8, 0.5), ...near(R, 'peak drain 1k', R.win('DRAIN2', 0.017, 0.018).max, 42.6, 1.5), ...near(R, 'peak drain zener', R.win('DRAIN3', 0.017, 0.018).max, 36.9, 1.5)];
   },
   'inductive-load-without-clamp-avalanche-energy': R => {
     const v = R.get('DRAIN1'), i = R.get('I(DAV1)'), T = R.time; let e = 0; for (let k = 1; k < T.length; k++) if (T[k] > 0.019) { const p = -v[k] * i[k]; if (p > 1) e += p * (T[k] - T[k - 1]); }
@@ -136,8 +136,8 @@ export const checks = {
       ...near(R, 'ring left bare', rp('BARE'), 23.2, 1.5), ...near(R, 'ring left with 5 ohm', rp('R5'), 6.9, 0.8), ...near(R, 'ring left with 1k', rp('R1K'), 4.7, 0.6)];
   },
   'bootstrap-capacitor-droop-on-long-on-time': R => [
-    ...near(R, 'Vgs 1 uF at 4.9 ms', R.v('GATE1', 4.9e-3) - R.v('SW1', 4.9e-3), 11.25, 0.3), ...near(R, 'Vgs 47 nF at 4.9 ms', R.v('GATE2', 4.9e-3) - R.v('SW2', 4.9e-3), 3.57, 0.5),
-    ...near(R, 'load voltage 1 uF', R.v('SW1', 4.9e-3), 23.97, 0.1), ...near(R, 'load voltage 47 nF', R.v('SW2', 4.9e-3), 17.0, 0.8), ...near(R, 'Vgs 47 nF at 0.1 ms', R.v('GATE2', 1e-4) - R.v('SW2', 1e-4), 11.2, 0.5)],
+    ...near(R, 'Vgs 1 uF at 4.9 ms', R.v('GATE1', 4.9e-3) - R.v('SW1', 4.9e-3), 11.25, 0.3), ...near(R, 'Vgs 47 nF at 4.9 ms', R.v('GATE2', 4.9e-3) - R.v('SW2', 4.9e-3), 3.58, 0.5),
+    ...near(R, 'load voltage 1 uF', R.v('SW1', 4.9e-3), 23.97, 0.1), ...near(R, 'load voltage 47 nF', R.v('SW2', 4.9e-3), 17.1, 0.8), ...near(R, 'Vgs 47 nF at 0.1 ms', R.v('GATE2', 1e-4) - R.v('SW2', 1e-4), 11.2, 0.5)],
   'half-bridge-dead-time-shoot-through': R => [
     ...near(R, 'bus current peak, no dead time', R.win('I(RB1)', 2e-6, 2.4e-5).max, 88, 8), ...near(R, 'bus current peak, 200 ns dead time', R.win('I(RB2)', 2e-6, 2.4e-5).max, 0.52, 0.1),
     ...near(R, 'bus current mean, no dead time', R.win('I(RB1)', 2e-6, 2.4e-5).mean, 0.41, 0.06), ...near(R, 'bus current mean, dead time', R.win('I(RB2)', 2e-6, 2.4e-5).mean, 0.094, 0.02),

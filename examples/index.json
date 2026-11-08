@@ -636,7 +636,7 @@
     "family": "diodes",
     "slug": "bulk-capacitor-ripple-current-esr-heating",
     "name": "Bulk capacitor ripple current: the ESR turns it into heat",
-    "description": "A bridge rectifier charges a 2200 uF reservoir in short pulses that carry much more than the 1 A average load current. The RMS current through the capacitor is roughly twice the load current and flows through its ESR: 0.3 ohm of a general-purpose electrolytic dissipates several watts of heat in the can, 0.03 ohm of a low-ESR type about a tenth of that. The pulses are also what the ripple rating on the datasheet refers to.",
+    "description": "A bridge rectifier charges a 2200 uF reservoir in short pulses that carry much more than the 0.9 A average load current. The RMS current through the capacitor is roughly twice the load current and flows through its ESR: 0.1 ohm of a general-purpose electrolytic dissipates 0.5 W of heat in the can, 0.03 ohm of a low-ESR type about a third of that. The pulses are also what the ripple rating on the datasheet refers to.",
     "file": "diode-circuits/bulk-capacitor-ripple-current-esr-heating.bsc"
   },
   {
@@ -980,7 +980,7 @@
     "family": "power",
     "slug": "ldo-output-capacitor-esr-stability",
     "name": "LDO stability: a ceramic output capacitor with no ESR rings, a little ESR calms it",
-    "description": "A discrete low-dropout regulator: an error amplifier (1 MHz gain-bandwidth) drives a P-MOSFET pass transistor and the output is divided down to the 1.25 V reference. The loop has the dominant pole of the amplifier and the output pole of the load and capacitor, so it needs the zero that the output capacitor ESR gives. With 5 milliohm the output rings after a load step, with 1 ohm of ESR it settles without overshoot. Many LDO datasheets give the allowed ESR range for exactly this reason.",
+    "description": "A discrete low-dropout regulator: an error amplifier (1 MHz gain-bandwidth) drives a P-MOSFET pass transistor and the output is divided down to the 1.25 V reference. The loop has the dominant pole of the amplifier and the output pole of the load and capacitor, so it needs the zero that the output capacitor ESR gives. With 5 milliohm the loop is unstable and the output oscillates after a load step, with 1 ohm of ESR it settles without overshoot. Many LDO datasheets give the allowed ESR range for exactly this reason.",
     "file": "linear-regulators/ldo-output-capacitor-esr-stability.bsc"
   },
   {
@@ -988,7 +988,7 @@
     "family": "power",
     "slug": "linear-regulator-heat-dropper-resistor-sizing",
     "name": "Linear regulator heat: a series dropper shares the dissipation, a too-big one drops out",
-    "description": "A 5 V regulator runs from 12 V at 0.3 A and burns 7 V times 0.3 A of heat in a package that cannot lose it. A 10 ohm resistor ahead of it takes 3 V of the drop and a third of the heat. The same idea with 22 ohm works at 0.3 A but a load step to 0.45 A takes 9.9 V of the supply, the regulator input falls below its dropout and the output collapses. The resistor value must be sized at the highest load current, not the typical one.",
+    "description": "A 5 V regulator runs from 12 V at 0.3 A and burns 7 V times 0.3 A of heat in a package that cannot lose it. A 10 ohm resistor ahead of it takes 3 V of the drop and 0.9 W of the 2.1 W of heat. The same idea with 22 ohm works at 0.3 A but a load step to 0.45 A takes 9.9 V of the supply, the regulator input falls below its dropout and the output collapses. The resistor value must be sized at the highest load current, not the typical one.",
     "file": "linear-regulators/linear-regulator-heat-dropper-resistor-sizing.bsc"
   },
   {
@@ -1546,6 +1546,14 @@
   {
     "category": "Op-amp circuits",
     "family": "analog",
+    "slug": "op-amp-input-overvoltage-series-resistor-and-clamps",
+    "name": "Op-amp input protection: clamp diodes need a series resistor to survive 24 V",
+    "description": "A 5 V op-amp follower has clamp diodes from its input to the rails, which is what the internal ESD structures and most external protection do. A 24 V fault on the input is clamped to one diode drop above the rail by both circuits, but only the one with a 1 k series resistor survives it: the clamp diode carries 19 mA. Without the resistor the same clamp takes the full current allowed by the source resistance, more than 1.8 A. The resistor costs nothing in a voltage follower with a high-impedance input.",
+    "file": "op-amp-circuits/op-amp-input-overvoltage-series-resistor-and-clamps.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
     "slug": "split-supply-virtual-ground-divider-versus-buffer",
     "name": "Virtual ground from a single supply: a resistor divider sags under load, an op-amp buffer holds",
     "description": "Three ways to make a 6 V mid-rail from 12 V for a load that takes about 10 mA from it. Two 1 k resistors give a source resistance of 500 ohm, so the load moves the mid-rail by nearly 3 V. An op-amp follower holds 6 V within a few millivolts. The follower with 10 uF on its output and the bare follower differ only in how large the glitch is when the load switches on.",
@@ -1556,16 +1564,8 @@
     "family": "analog",
     "slug": "single-supply-bias-divider-needs-a-filter-capacitor",
     "name": "Single-supply AC amplifier: an unfiltered bias divider passes supply ripple with the amplifier gain",
-    "description": "A gain-of-11 AC-coupled amplifier on a 9 V supply, fed from a 100 k source, is biased to half supply by a pair of 100 k resistors. The inverting input has a grounded capacitor, so for AC the gain from the bias point to the output is 11. When the divider drives the input directly, 100 mV of ripple at 1 kHz on the supply appears at the input at half size and leaves the amplifier amplified 11 times. The better circuit puts a 10 uF capacitor across the lower resistor and a 100 k resistor between the divider and the input, so the signal does not see the capacitor and the ripple is shunted before the input.",
+    "description": "A gain-of-11 AC-coupled amplifier on a 9 V supply, fed from a 100 k source, is biased to half supply by a pair of 100 k resistors. The inverting input has a grounded capacitor, so for AC the gain from the bias point to the output is 11. When the divider drives the input directly, 100 mV of ripple at 1 kHz on the supply appears at the input at a third of its size (the 100 k signal source loads the divider) and leaves the amplifier amplified 11 times. The better circuit puts a 10 uF capacitor across the lower resistor and a 100 k resistor between the divider and the input, so the signal does not see the capacitor and the ripple is shunted before the input.",
     "file": "op-amp-circuits/single-supply-bias-divider-needs-a-filter-capacitor.bsc"
-  },
-  {
-    "category": "Op-amp circuits",
-    "family": "analog",
-    "slug": "op-amp-input-overvoltage-series-resistor-and-clamps",
-    "name": "Op-amp input protection: clamp diodes need a series resistor to survive 24 V",
-    "description": "A 5 V op-amp follower has clamp diodes from its input to the rails, which is what the internal ESD structures and most external protection do. A 24 V fault on the input is clamped to one diode drop above the rail by both circuits, but only the one with a 1 k series resistor survives it: the clamp diode carries 19 mA. Without the resistor the same clamp takes the full current allowed by the source resistance, more than 1.8 A. The resistor costs nothing in a voltage follower with a high-impedance input.",
-    "file": "op-amp-circuits/op-amp-input-overvoltage-series-resistor-and-clamps.bsc"
   },
   {
     "category": "Oscillators",
@@ -2020,7 +2020,7 @@
     "family": "transistors",
     "slug": "bjt-switch-base-resistor-forced-beta-saturation",
     "name": "Transistor switch: a base resistor sized for the typical gain leaves a low-gain part half on",
-    "description": "A 2N3904-type NPN switches a 100 ohm load on 12 V (up to 120 mA) from a 3.3 V logic output. The base resistor can be chosen for the datasheet gain, 4.7 k for 0.5 mA, or for a forced gain of 10, 220 ohm for 12 mA. With a typical part (gain 200) both work, but a part at the low end of the gain spread (60) is starved by the first: it passes 36 mA, sits at 8.4 V and dissipates 0.3 W. With 220 ohm every part saturates at 0.08 V.",
+    "description": "A 2N3904-type NPN switches a 100 ohm load on 12 V (up to 120 mA) from a 3.3 V logic output. The base resistor can be chosen for the datasheet gain, 4.7 k for 0.5 mA, or for a forced gain of 10, 220 ohm for 12 mA. With a typical part (gain 200) both work, but a part at the low end of the gain spread (60) is starved by the first: it passes 36 mA, sits at 8.4 V and dissipates 0.3 W. With 220 ohm every part saturates at 0.2 V, the collector-emitter saturation voltage of the datasheet.",
     "file": "transistor-amplifiers/bjt-switch-base-resistor-forced-beta-saturation.bsc"
   },
   {
@@ -2164,7 +2164,7 @@
     "family": "motors",
     "slug": "inductive-load-without-clamp-avalanche-energy",
     "name": "Solenoid switched with and without a clamp: the unclamped MOSFET avalanches",
-    "description": "A 24 V solenoid (0.2 H, 40 ohm) is switched off by a 60 V rated MOSFET. Without a clamp the inductor current has nowhere to go, so the drain flies up until the transistor avalanches at its rated 60 V and the transistor itself absorbs the stored energy, half L times I squared. A flyback diode takes the current instead, the drain stays at 24.7 V and the energy goes into the coil resistance. The avalanche energy is integrated from the run.",
+    "description": "A 24 V solenoid (0.2 H, 40 ohm) is switched off by a 60 V rated MOSFET. Without a clamp the inductor current has nowhere to go, so the drain flies up until the transistor avalanches at its rated 60 V and the transistor itself absorbs the stored energy, half L times I squared. A flyback diode takes the current instead, the drain stays at 25.0 V and the energy goes into the coil resistance. The avalanche energy is integrated from the run.",
     "file": "power-and-drives/inductive-load-without-clamp-avalanche-energy.bsc"
   },
   {
@@ -2180,7 +2180,7 @@
     "family": "motors",
     "slug": "bootstrap-capacitor-droop-on-long-on-time",
     "name": "High-side N-MOSFET bootstrap: a small capacitor droops during a long on-time",
-    "description": "A high-side N-MOSFET is driven from a bootstrap capacitor that is charged through a diode while the low-side switch pulls the node low. During the on-time the driver leaks 100 uA out of the capacitor. With 1 uF the gate voltage barely moves, with 47 nF it falls by volts and the MOSFET leaves full enhancement while still carrying the load. The first 50 us are 100 kHz switching to charge the capacitor, then the output is held on for 4 ms.",
+    "description": "A high-side N-MOSFET is driven from a bootstrap capacitor that is charged through a diode while the low-side switch pulls the node low. During the on-time the driver leaks 100 uA out of the capacitor. With 1 uF the gate voltage barely moves, with 47 nF it falls by volts and the MOSFET leaves full enhancement while still carrying the load. The first 21 us are 100 kHz switching to charge the capacitor, then the output is held on for 4 ms.",
     "file": "power-and-drives/bootstrap-capacitor-droop-on-long-on-time.bsc"
   },
   {
@@ -2268,7 +2268,7 @@
     "family": "logic",
     "slug": "open-drain-shared-reset-versus-push-pull-contention",
     "name": "Shared reset line: open-drain supervisors work together, push-pull outputs fight",
-    "description": "Three voltage supervisors watch rails that come up at 1 ms, 4 ms and 7 ms. The reset line must stay low until all three are good. With open-drain outputs and one pull-up resistor the line is the wired AND of them: it is released at 9 ms when the last rail is good. If the same three supervisors have push-pull outputs, the one that is good drives high while another still drives low, and the line sits at an indeterminate level in between, with current flowing from the high output into the low output.",
+    "description": "Three voltage supervisors watch rails that come up at 1 ms, 4 ms and 7 ms. The reset line must stay low until all three are good. With open-drain outputs and one pull-up resistor the line is the wired AND of them: it is released at 8.2 ms, when the last rail passes the 2 V threshold. If the same three supervisors have push-pull outputs, the one that is good drives high while another still drives low, and the line sits at an indeterminate level in between, with current flowing from the high output into the low output.",
     "file": "digital-and-mixed/open-drain-shared-reset-versus-push-pull-contention.bsc"
   },
   {
@@ -2562,38 +2562,6 @@
   {
     "category": "Sensors",
     "family": "sensors",
-    "slug": "difference-amplifier-current-sense-resistor-matching",
-    "name": "High-side current sense with a difference amplifier: 1 percent resistors turn bus voltage into current error",
-    "description": "A 0.1 ohm shunt in a 24 V bus is read by three difference amplifiers of gain 10 (100 k and 1 M resistors). The ideal one reads 1.00 V for 1 A. With one resistor 1 percent off the common-mode rejection is only about 50 dB, so a change of the bus voltage alone, with no load current, moves the output by an amount comparable to the signal. With 0.1 percent resistors the error is ten times smaller. Integrated current-sense amplifiers use laser-trimmed resistors for this reason, and a common-mode range that includes the rail.",
-    "file": "sensors/difference-amplifier-current-sense-resistor-matching.bsc"
-  },
-  {
-    "category": "Sensors",
-    "family": "sensors",
-    "slug": "instrumentation-amplifier-rfi-filter-capacitor-matching",
-    "name": "Instrumentation amplifier input filter: mismatched capacitors turn RF common mode into a signal",
-    "description": "A sensor line carries 1 V of 1 MHz interference as common mode and a 10 mV, 1 kHz signal. Each input has a 1 k protection resistor and a 1 nF capacitor to ground. If the two capacitors differ by 5 percent the two inputs are delayed differently and the interference becomes a differential signal that the amplifier amplifies. A 10 nF capacitor between the inputs filters the differential voltage ten times more than the common-mode, and makes the conversion small. The amplifier is an ideal gain-10 block so that only the filter matters.",
-    "file": "sensors/instrumentation-amplifier-rfi-filter-capacitor-matching.bsc"
-  },
-  {
-    "category": "Sensors",
-    "family": "sensors",
-    "slug": "quarter-bridge-nonlinearity-half-bridge",
-    "name": "Strain gauge bridge: a quarter bridge is nonlinear, a half bridge is not",
-    "description": "A 350 ohm bridge with 5 V excitation reads a 10 percent resistance change. With one active arm (quarter bridge) the output is V x / (4 + 2x), which is 4.8 percent less than the small-signal V x / 4 that the gain is usually calculated from. With two active arms of opposite sign (half bridge) the output is exactly V x / 2 and doubles the sensitivity. Both bridges drive an ideal differential amplifier of gain 10.",
-    "file": "sensors/quarter-bridge-nonlinearity-half-bridge.bsc"
-  },
-  {
-    "category": "Sensors",
-    "family": "sensors",
-    "slug": "thermistor-divider-linearising-parallel-resistor",
-    "name": "NTC thermistor divider: a parallel resistor straightens the response",
-    "description": "A 10 k NTC (B = 3950) in a divider with 10 k from 3.3 V gives an S-shaped voltage against temperature. Putting 33.2 k in parallel with the NTC and lowering the series resistor to 9.76 k makes the response close to a straight line over 0 to 50 degrees. Each circuit is evaluated at 0, 25 and 50 degrees by three copies of the thermistor with different ambient temperatures. The deviation of the mid-point from the straight line between the end points is 3.6 percent of the span for the plain divider and 0.006 percent for the linearised one.",
-    "file": "sensors/thermistor-divider-linearising-parallel-resistor.bsc"
-  },
-  {
-    "category": "Sensors",
-    "family": "sensors",
     "slug": "ratiometric-pot-reading-supply-sag",
     "name": "Potentiometer position: a ratiometric reading ignores the supply, a fixed reference does not",
     "description": "A potentiometer at mid-position is supplied from a battery rail that sags from 5.0 V to 4.0 V as the battery runs down. The wiper voltage follows the supply. An ADC with a fixed 3.3 V reference reports the wiper voltage divided by 3.3 V, so the position reading drifts from 194 to 155 of 256 counts while the knob has not moved. An ADC that uses the same supply as its reference reports the ratio of wiper to supply, 128 of 256 counts, however the supply moves. The codes are computed from the traces.",
@@ -2604,7 +2572,7 @@
     "family": "sensors",
     "slug": "ground-loop-single-ended-versus-differential-measurement",
     "name": "Ground loop: a single-ended read picks up the cable ground drop, a differential read does not",
-    "description": "A sensor 10 m from the converter outputs 1.000 V relative to its own ground. The cable shield and the safety earth carry other current, so the sensor ground sits 0.3 V plus 0.3 V of 50 Hz hum above the converter ground. Reading the signal against the converter ground adds all of it: the reading moves between 1.0 V and 1.6 V. A difference amplifier on the signal and sensor-ground wires subtracts it, and the output is 1.000 V with microvolts of hum.",
+    "description": "A sensor 10 m from the converter outputs 1.000 V relative to its own ground. The cable shield and the safety earth carry other current, so the sensor ground sits 0.3 V plus 0.3 V of 50 Hz hum above the converter ground. Reading the signal against the converter ground adds all of it: the reading moves between 1.0 V and 1.6 V. A difference amplifier on the signal and sensor-ground wires subtracts it, and the output is 1.000 V with less than a microvolt of hum.",
     "file": "sensors/ground-loop-single-ended-versus-differential-measurement.bsc"
   },
   {
@@ -2614,6 +2582,38 @@
     "name": "Current transformer: the burden resistor makes the signal, an open secondary makes a dangerous voltage",
     "description": "A 1:100 current transformer reads a 10 A peak, 50 Hz line current. The secondary is a current source: with a 10 ohm burden resistor it delivers 0.1 A and a 1 V peak signal. The same transformer with its secondary left open has no place for the current to go. The magnetising inductance takes it and the secondary voltage rises to 313 V peak. A CT secondary must always be loaded or shorted, and a burden with a clamp across it is the safe design.",
     "file": "sensors/current-transformer-burden-resistor-open-secondary.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "difference-amplifier-current-sense-resistor-matching",
+    "name": "High-side current sense with a difference amplifier: 1 percent resistors turn bus voltage into current error",
+    "description": "A 0.1 ohm shunt in a 24 V bus is read by three difference amplifiers of gain 10 (100 k and 1 M resistors). The ideal one reads 1.00 V for 1 A. With one resistor 1 percent off the common-mode rejection is only about 60 dB, so a change of the bus voltage alone, with no load current, moves the output by an amount comparable to the signal. With 0.1 percent resistors the error is ten times smaller. Integrated current-sense amplifiers use laser-trimmed resistors for this reason, and a common-mode range that includes the rail.",
+    "file": "sensors/difference-amplifier-current-sense-resistor-matching.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "instrumentation-amplifier-rfi-filter-capacitor-matching",
+    "name": "Instrumentation amplifier input filter: mismatched capacitors turn RF common mode into a signal",
+    "description": "A sensor line carries 1 V of 1 MHz interference as common mode and a 10 mV, 1 kHz signal. Each input has a 1 k protection resistor and a 1 nF capacitor to ground. If the two capacitors differ by 5 percent the two inputs are delayed differently and the interference becomes a differential signal that the amplifier amplifies. A 10 nF capacitor between the inputs filters the differential voltage about twenty times more than the common-mode, and makes the conversion small. The amplifier is an ideal gain-10 block so that only the filter matters.",
+    "file": "sensors/instrumentation-amplifier-rfi-filter-capacitor-matching.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "quarter-bridge-nonlinearity-half-bridge",
+    "name": "Resistive bridge: a quarter bridge is nonlinear, a half bridge is not",
+    "description": "A 350 ohm bridge with 5 V excitation reads a 10 percent resistance change, a large signal chosen to make the error visible (a strain gauge changes by 0.1 to 0.5 percent). With one active arm (quarter bridge) the output is V x / (4 + 2x), which is 4.8 percent less than the small-signal V x / 4 that the gain is usually calculated from. With two active arms of opposite sign (half bridge) the output is exactly V x / 2 and doubles the sensitivity. Both bridges drive an ideal differential amplifier of gain 10.",
+    "file": "sensors/quarter-bridge-nonlinearity-half-bridge.bsc"
+  },
+  {
+    "category": "Sensors",
+    "family": "sensors",
+    "slug": "thermistor-divider-linearising-parallel-resistor",
+    "name": "NTC thermistor divider: a parallel resistor straightens the response",
+    "description": "A 10 k NTC (B = 3950) in a divider with 10 k from 3.3 V gives an S-shaped voltage against temperature. Putting 33.2 k in parallel with the NTC and lowering the series resistor to 9.76 k makes the response close to a straight line over 0 to 50 degrees. Each circuit is evaluated at 0, 25 and 50 degrees by three copies of the thermistor with different ambient temperatures. The deviation of the mid-point from the straight line between the end points is 3.6 percent of the span for the plain divider and 0.006 percent for the linearised one.",
+    "file": "sensors/thermistor-divider-linearising-parallel-resistor.bsc"
   },
   {
     "category": "Transmission lines",
@@ -2876,7 +2876,7 @@
     "family": "power",
     "slug": "liion-undervoltage-cutoff-versus-unprotected",
     "name": "Li-ion over-discharge: a cut-off switch stops at 3.2 V, the unprotected cell runs on",
-    "description": "Two identical small Li-ion cells (starting at 30 percent charge) power the same 10 ohm load. One has a comparator that opens a switch when the cell falls to 3.2 V, with 100 mV of hysteresis so that the recovery of the cell voltage after the load goes does not switch it back on. The other has no protection and runs to the end of its discharge curve, 2.96 V. The protected cell stops at 3.18 V and keeps its remaining charge.",
+    "description": "Two identical small Li-ion cells (starting at 30 percent charge) power the same 10 ohm load. One has a comparator with a 3.25 V threshold and 100 mV of hysteresis, so it opens a switch when the cell falls to 3.2 V and would close it again only at 3.3 V, which the recovery of the cell voltage after the load goes does not reach. The other has no protection and runs to the end of its discharge curve, 2.96 V. The protected cell stops at 3.2 V, rests at 3.23 V and keeps its remaining charge.",
     "file": "batteries-and-charging/liion-undervoltage-cutoff-versus-unprotected.bsc"
   },
   {
@@ -3028,7 +3028,7 @@
     "family": "electromech",
     "slug": "relay-release-time-diode-versus-diode-zener",
     "name": "Relay coil clamp: a plain flyback diode releases late, a diode with a zener or a resistor releases fast",
-    "description": "Three identical 12 V relays are switched by the same MOSFET gate. A flyback diode across the coil is the textbook protection, but it keeps the coil current alive and holds the contact closed for milliseconds. A resistor in series with the diode or a zener in series with the diode lets the drain rise to 36 V and the current falls in a fraction of the time. The release time is measured from the gate edge to the contact opening.",
+    "description": "Three identical 12 V relays are switched by the same MOSFET gate. A flyback diode across the coil is the textbook protection, but it keeps the coil current alive and holds the contact closed for milliseconds. A resistor in series with the diode or a zener in series with the diode lets the drain rise to 37 V (zener) or 43 V (resistor) and the current falls in a fraction of the time. The release time is measured from the gate edge to the contact opening.",
     "file": "electromechanical/relay-release-time-diode-versus-diode-zener.bsc"
   },
   {
@@ -3162,14 +3162,6 @@
   {
     "category": "Power management",
     "family": "power",
-    "slug": "decoupling-parallel-capacitors-anti-resonance",
-    "name": "Decoupling capacitors in parallel: different values create an impedance peak",
-    "description": "The impedance of a supply node seen by an IC, with each capacitor modelled with its ESR and 1 nH of mounting inductance, shown as the voltage divider with a 1 ohm source. A single 100 nF capacitor is inductive above its 16 MHz self-resonance. Adding 10 nF in parallel does not simply improve the high end: the inductive 100 nF and the capacitive 10 nF form a parallel resonance near 37 MHz where the impedance is 5 dB higher than with 100 nF alone. Two equal 100 nF capacitors lower the impedance everywhere.",
-    "file": "power-management/decoupling-parallel-capacitors-anti-resonance.bsc"
-  },
-  {
-    "category": "Power management",
-    "family": "power",
     "slug": "power-or-ing-schottky-ideal-diode-direct-connection",
     "name": "Two supplies into one load: direct connection, Schottky OR and an ideal diode when one supply dies",
     "description": "A 12 V supply and an 11.5 V backup, each with 0.1 ohm of source resistance, feed a 12 ohm load. At 5 ms the main supply fails to 0 V. Connected directly, the backup drives 57 A into the failed supply and the load sees 5.7 V. Behind Schottky diodes the load stays powered at 11.1 V but pays a diode drop all the time (11.58 V with both supplies good). An ideal diode, a P-MOSFET switched by a comparator, gives 11.85 V with both good, 11.36 V after the failure, and blocks the reverse current.",
@@ -3182,6 +3174,14 @@
     "name": "Decoupling placement: the same 100 nF capacitor works at the pin and fails at the end of a trace",
     "description": "A logic IC draws 100 mA current pulses with 2 ns edges from a supply that reaches it through 10 nH of trace. With nothing at the pin the supply at the IC bounces by 1.1 V peak to peak. With a 100 nF capacitor at the pin the capacitor supplies the pulse and the bounce is 0.2 V. With the same capacitor 15 nH of trace away from the pin, the pulse flows through that trace and the bounce is larger than with no capacitor at all, 1.6 V.",
     "file": "power-management/ic-supply-bounce-trace-inductance-local-decoupling.bsc"
+  },
+  {
+    "category": "Power management",
+    "family": "power",
+    "slug": "decoupling-parallel-capacitors-anti-resonance",
+    "name": "Decoupling capacitors in parallel: different values create an impedance peak",
+    "description": "The impedance of a supply node seen by an IC, with each capacitor modelled with its ESR and 1 nH of mounting inductance, shown as the voltage divider with a 1 ohm source. A single 100 nF capacitor is inductive above its 16 MHz self-resonance. Adding 10 nF in parallel does not simply improve the high end: the inductive 100 nF and the capacitive 10 nF form a parallel resonance near 37 MHz where the impedance is 5 dB higher than with 100 nF alone. Two equal 100 nF capacitors lower the impedance everywhere.",
+    "file": "power-management/decoupling-parallel-capacitors-anti-resonance.bsc"
   },
   {
     "category": "Protection",
@@ -3324,7 +3324,7 @@
     "family": "protection",
     "slug": "hot-swap-current-limit-sense-resistor-transistor",
     "name": "Hot-swap switch: soft start and a transistor current limit across a sense resistor",
-    "description": "An N-MOSFET in the positive rail is switched on slowly by a gate resistor and capacitor: a 470 uF load capacitor charges at under 0.6 A. A sense resistor in the source and an NPN across it form a current limit: when the drop reaches the base-emitter voltage the transistor takes the gate drive away. A 0.1 ohm short appears at 150 ms and the current is held at 6.7 A instead of 120 A. The MOSFET carries 12 V times that current, so a real design adds a timer.",
+    "description": "An N-MOSFET in the positive rail is switched on slowly by a gate resistor and capacitor: a 470 uF load capacitor charges at under 0.6 A. A sense resistor in the source and an NPN across it form a current limit: when the drop reaches the base-emitter voltage the transistor takes the gate drive away. A 0.1 ohm short appears at 150 ms and the current is held at 6.7 A instead of the 54 A the short would draw. The MOSFET carries 12 V times that current, so a real design adds a timer.",
     "file": "protection/hot-swap-current-limit-sense-resistor-transistor.bsc"
   },
   {
@@ -3532,7 +3532,7 @@
     "family": "timing",
     "slug": "555-astable-duty-below-50-percent-steering-diode",
     "name": "555 astable: the textbook circuit cannot go below 50 percent duty, a diode across RB can",
-    "description": "In the standard astable the capacitor charges through RA and RB and discharges through RB only, so the output is high for 0.693 (RA + RB) C and low for 0.693 RB C: the duty cycle is always above 50 percent. With RA = 2.2 k, RB = 10 k and 10 nF it is 51 percent in this model, not the 18 percent the numbers RA and RB suggest. A diode across RB makes the capacitor charge through RA alone: the high time is 0.693 RA C, the low time 0.693 RB C and the duty cycle drops to 22 percent.",
+    "description": "In the standard astable the capacitor charges through RA and RB and discharges through RB only, so the output is high for 0.693 (RA + RB) C and low for 0.693 RB C: the duty cycle is always above 50 percent. With RA = 2.2 k, RB = 10 k and 10 nF it is 55 percent. A diode across RB makes the capacitor charge through RA alone: the high time is about 0.693 RA C, the low time 0.693 RB C and the duty cycle drops to 23 percent (the diode drop lengthens the charge, so it is above the 18 percent of the bare formula).",
     "file": "timing/555-astable-duty-below-50-percent-steering-diode.bsc"
   },
   {
@@ -4572,7 +4572,7 @@
     "family": "mixed",
     "slug": "adc-driver-rc-filter-charge-kickback",
     "name": "ADC input driver: the RC filter that feeds the sampling capacitor",
-    "description": "A SAR converter samples through a 100 ohm switch into 20 pF, starting from an empty capacitor each time, with a 300 ns acquisition window. An op-amp (300 kHz gain-bandwidth) driving it directly is knocked down by 0.82 V by the charge step. A 33 ohm and 1 nF filter holds the charge locally: the driver output dips by only 47 mV and the sample is within 5 mV of the input. A filter with a 3.3 us time constant is too slow for the window and the sample is 45 mV low.",
+    "description": "A SAR converter samples through a 100 ohm switch into 20 pF, starting from an empty capacitor each time, with a 300 ns acquisition window. An op-amp (300 kHz gain-bandwidth) driving it directly is knocked down by 0.82 V by the charge step. A 33 ohm and 1 nF filter holds the charge locally: the driver output dips by only 47 mV and the sample is within 5 mV of the input. A filter with a 3.3 us time constant is too slow for the window and the sample is 46 mV low.",
     "file": "data-converters/adc-driver-rc-filter-charge-kickback.bsc"
   },
   {
@@ -4860,7 +4860,7 @@
     "family": "displays",
     "slug": "led-current-shared-resistor-versus-one-per-led",
     "name": "LEDs in parallel: one shared resistor lets the lowest-voltage LED hog the current",
-    "description": "Three LEDs whose forward voltages differ by the normal 50 mV steps are fed from 5 V. With one shared resistor they sit at the same voltage, and because the current is exponential in the voltage the LED with the lowest forward voltage takes most of it: the currents are in the ratio of the saturation currents. With one resistor per LED each current is set by its resistor, and the same 50 mV difference changes the current by only 2 percent.",
+    "description": "Three LEDs whose forward voltages differ by the normal 50 mV steps are fed from 5 V. With one shared resistor they sit at the same voltage, and because the current is exponential in the voltage the LED with the lowest forward voltage takes most of it: the current of the last LED is five times that of the first, a ratio set by the saturation currents and flattened by the series resistance of the LEDs. With one resistor per LED each current is set by its resistor, and the same 50 mV difference changes the current by only 2 percent.",
     "file": "led-drivers/led-current-shared-resistor-versus-one-per-led.bsc"
   },
   {

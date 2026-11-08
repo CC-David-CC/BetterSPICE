@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Solenoid switched with and without a clamp: the unclamped MOSFET avalanches",
   "category": "Power and drives",
-  "description": "A 24 V solenoid (0.2 H, 40 ohm) is switched off by a 60 V rated MOSFET. Without a clamp the inductor current has nowhere to go, so the drain flies up until the transistor avalanches at its rated 60 V and the transistor itself absorbs the stored energy, half L times I squared. A flyback diode takes the current instead, the drain stays at 24.7 V and the energy goes into the coil resistance. The avalanche energy is integrated from the run.",
+  "description": "A 24 V solenoid (0.2 H, 40 ohm) is switched off by a 60 V rated MOSFET. Without a clamp the inductor current has nowhere to go, so the drain flies up until the transistor avalanches at its rated 60 V and the transistor itself absorbs the stored energy, half L times I squared. A flyback diode takes the current instead, the drain stays at 25.0 V and the energy goes into the coil resistance. The avalanche energy is integrated from the run.",
   "sim": {"dt":0.000002,"speed":0.003,"vRange":70,"simulate":{"stop":0.03,"maxStep":0.000004}},
   "parts": [
     {"id":"V24","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":24}},

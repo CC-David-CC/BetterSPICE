@@ -520,7 +520,7 @@
     7
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: connects a 470 uF, 24 ohm load to a 12 V rail through an N-MOSFET with soft start and a current limit, and shorts the load at 150 ms.\n\nHOW IT WORKS: A gate resistor and a 2.2 uF capacitor ramp the gate of the MOSFET. The transistor takes its gate drive from a separate 20 V supply. A 0.1 ohm sense resistor in the source feeds an NPN. When the drop reaches its base-emitter voltage the NPN pulls the gate down.\n\nWATCH: The start-up current peaks at 0.587 A and the load runs at 0.498 A with 11.94 V on it. The 0.1 ohm short pulls the output to 0.67 V and the rail current is held at 6.73 A.\n\nTRY: Make the sense resistor 0.2 ohm and the limit halves. Remember that the transistor carries 12 V at this current, 80 W, so it can only do it for a short time."
+   "text": "WHAT IT DOES: connects a 470 uF, 24 ohm load to a 12 V rail through an N-MOSFET with soft start and a current limit, and shorts the load at 150 ms.\n\nHOW IT WORKS: A gate resistor and a 2.2 uF capacitor ramp the gate of the MOSFET. The transistor takes its gate drive from a separate 20 V supply. A 0.1 ohm sense resistor in the source feeds an NPN. When the drop reaches its base-emitter voltage the NPN pulls the gate down.\n\nWATCH: The start-up current peaks at 0.587 A and the load runs at 0.498 A with 11.94 V on it. The 0.1 ohm short pulls the output to 0.67 V and the rail current is held at 6.73 A.\n\nTRY: Make the sense resistor 0.2 ohm and the limit halves. Remember that the transistor carries 10.7 V at this current, 72 W, so it can only do it for a short time."
   }
  ]
 }
