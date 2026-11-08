@@ -630,7 +630,8 @@ pub enum Ins {
     Back(usize),
     /// end of `loop`: a pass that took no time lasts `tick`
     LoopBack(usize),
-    Print(Vec<Item>),
+    /// the values of a print line, and whether the line stays open (Serial.print): the next print of the same instant goes on it
+    Print(Vec<Item>, bool),
     Send(usize, Vec<Item>, Option<usize>),
     /// read: bus, address (i2c), count, target variable
     Read(usize, Option<Expr>, Option<Expr>, usize),
@@ -664,7 +665,7 @@ pub struct Program {
 }
 
 const KEYWORDS: &[&str] = &[
-    "pin", "bus", "loop", "every", "when", "end", "if", "else", "while", "repeat", "wait", "print", "send", "read", "into", "on", "off", "toggle", "high", "low", "is", "and", "or", "not", "rises", "falls", "changes", "gets", "time",
+    "pin", "bus", "loop", "every", "when", "end", "if", "else", "while", "repeat", "wait", "print", "nonl", "send", "read", "into", "on", "off", "toggle", "high", "low", "is", "and", "or", "not", "rises", "falls", "changes", "gets", "time",
     "true", "false", "font", "out", "in", "analog", "dac", "pwm", "pullup", "pulldown", "opendrain", "bits", "uart", "i2c", "spi", "can",
 ];
 
@@ -1215,7 +1216,7 @@ impl Parser {
     /// print / send items up to `into` or the end of the line.
     fn items(&mut self, c: &mut Cur) -> Result<Vec<Item>, LangErr> {
         let mut v = Vec::new();
-        while !c.done() && !c.is_word("into") {
+        while !c.done() && !c.is_word("into") && !c.is_word("nonl") {
             if let Some(Tk::Str(s)) = c.peek() {
                 v.push(Item::Str(s.clone()));
                 c.next();
@@ -1521,7 +1522,12 @@ impl Parser {
                 if c.is_word("into") {
                     return err(ln, c.col(), "print shows values; it has no into");
                 }
-                Self::emit(seg, Ins::Print(it), ln);
+                let nonl = c.is_word("nonl");
+                if nonl {
+                    c.next();
+                }
+                c.end_of_line("the values")?;
+                Self::emit(seg, Ins::Print(it, nonl), ln);
             }
             "send" | "read" => {
                 c.next();

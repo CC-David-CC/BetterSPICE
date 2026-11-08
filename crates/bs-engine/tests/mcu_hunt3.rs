@@ -167,3 +167,17 @@ fn micros_and_millis_are_whole_numbers_of_the_elapsed_time() {
     let (lg, _) = run_prog("pin O out\nloop { Serial.println(millis()); delay(1) }\n", &["v", "0", "o"], 12e-3);
     assert_eq!(lg[..10].join(" "), "0 1 2 3 4 5 6 7 8 9");
 }
+
+#[test]
+fn serial_print_keeps_the_line_open_until_println() {
+    // Serial.print("a"); Serial.print(1); Serial.println() is one line "a1"... joined with a space between the items of one call only
+    let (lg, d) = run_prog("pin O out\nloop {\n  Serial.print(\"T=\"); Serial.print(21.5); Serial.println(\" C\")\n  delay(1)\n}\n", &["v", "0", "o"], 3.5e-3);
+    assert!(d.is_empty(), "{d:?}");
+    assert_eq!(lg[..3].join("|"), "T=21.5 C|T=21.5 C|T=21.5 C");
+    // a line left open over a delay is closed by the next print of a later instant
+    let (lg, _) = run_prog("pin O out\nloop {\n  Serial.print(\"x\")\n  delay(1)\n}\n", &["v", "0", "o"], 3.5e-3);
+    assert_eq!(lg[..2].join("|"), "x|x");
+    // println alone is still a line, and so is the old print statement
+    let (lg, _) = run_prog("pin O out\nloop {\n  Serial.println(\"a\", 1)\n  print \"b\" 2\n  delay(1)\n}\n", &["v", "0", "o"], 1.5e-3);
+    assert_eq!(lg[..2].join("|"), "a 1|b 2");
+}

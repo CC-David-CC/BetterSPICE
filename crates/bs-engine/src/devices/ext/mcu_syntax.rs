@@ -1403,7 +1403,8 @@ impl Em {
             let m = h[2].s.as_str();
             return match m {
                 "begin" | "flush" | "end" => Ok(()),
-                "print" | "println" | "write" => self.print_stmt(inner, t0),
+                "print" | "write" => self.print_stmt(inner, t0, true),
+                "println" => self.print_stmt(inner, t0, false),
                 _ => err_at(&h[2], format!("Serial.{m} is not available; use Serial.println(a, b) to write to the Console")),
             };
         }
@@ -1458,7 +1459,8 @@ impl Em {
         self.emit(toks);
     }
 
-    fn print_stmt(&mut self, inner: &[T], at: &T) -> Result<(), LangErr> {
+    /// `open`: Serial.print, the line stays open and the next print of the same instant goes on it.
+    fn print_stmt(&mut self, inner: &[T], at: &T, open: bool) -> Result<(), LangErr> {
         let args = split_args(inner);
         let mut line = vec![syn_id("print", at)];
         let mut first = true;
@@ -1479,6 +1481,9 @@ impl Em {
                 line.extend(e);
                 line.push(syn(")", at));
             }
+        }
+        if open {
+            line.push(syn_id("nonl", at));
         }
         self.emit(&line);
         Ok(())
@@ -1604,7 +1609,7 @@ impl Em {
                 self.threads.extend(blk);
                 r
             }
-            "print" | "println" | "log" => self.print_stmt(inner, at),
+            "print" | "println" | "log" => self.print_stmt(inner, at, false),
             _ if self.fns.contains_key(name) => {
                 let mut a2 = Vec::new();
                 for a in &args {
