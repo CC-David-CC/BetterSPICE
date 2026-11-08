@@ -409,3 +409,46 @@ fn new_curve_keys_in_a_1_0_file_are_a_warning_not_an_error() {
     let issues = validate(&load(&src).unwrap());
     assert!(issues.iter().any(|i| i.message.contains("new in bspart 1.1")), "{:?}", issues);
 }
+
+// ---- parts written by the Part Wizard (tools/qa/wizard-walk.mjs --dump <dir>, tools/qa/wizard-curves.mjs)
+
+/// Validates every `.bspart` in the folder named by BS_WALK_DIR (skipped when it is not set): the part each of the 132
+/// part types builds with every field and curve filled. A failure names the file and the exact message.
+#[test]
+fn every_part_the_wizard_builds_passes_the_reader() {
+    let Ok(dir) = std::env::var("BS_WALK_DIR") else { return };
+    let mut n = 0;
+    let mut bad: Vec<String> = Vec::new();
+    for e in fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()) {
+        if e.path().extension().map_or(true, |x| x != "bspart") { continue; }
+        let text = fs::read_to_string(e.path()).unwrap();
+        let name = e.file_name().to_string_lossy().into_owned();
+        n += 1;
+        match load(&text) {
+            Err(errs) => for i in errs { bad.push(format!("{name}: {}: {}", i.path, i.message)); },
+            Ok(part) => {
+                for i in validate(&part).into_iter().filter(|i| matches!(i.severity, Severity::Error)) { bad.push(format!("{name}: {}: {}", i.path, i.message)); }
+                // the model mapping may fail for kinds with no live device or missing required fields, but never panic
+                let _ = to_bsc_part(&part);
+            }
+        }
+    }
+    assert!(n > 0, "no .bspart files in {dir}");
+    assert!(bad.is_empty(), "{} of {n} parts failed:\n{}", bad.len(), bad.join("\n"));
+}
+
+#[test]
+fn a_part_written_by_the_wizard_with_curves_validates_and_maps() {
+    let text = include_str!("fixtures/wizard-nmos-curves.bspart");
+    let part = load(text).expect("loads");
+    assert_eq!(part.bspart, "1.1");
+    let errs: Vec<String> = validate(&part).into_iter().filter(|i| matches!(i.severity, Severity::Error)).map(|i| format!("{}: {}", i.path, i.message)).collect();
+    assert!(errs.is_empty(), "{errs:?}");
+    let c = &part.curves["coss_vs_vds"];
+    assert_eq!((c.x_scale.as_deref(), c.y_scale.as_deref(), c.digitized, c.unverified, c.points.len()), (Some("log"), Some("log"), true, true, 15));
+    assert_eq!(part.curves["rds_vs_tj"].points[2], [25.0, 0.022]);
+    let b = to_bsc_part(&part).expect("maps");
+    // the fitted junction in model.live.p overrides, the fields still give the threshold and kp
+    assert!(b.p.get("cbd").and_then(|v| v.as_f64()).unwrap() > 2e-9);
+    assert!((b.p.get("vto").and_then(|v| v.as_f64()).unwrap() - 3.0).abs() < 1e-9);
+}

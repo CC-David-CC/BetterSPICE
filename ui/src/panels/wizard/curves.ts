@@ -93,13 +93,13 @@ export function readAxis(raw: string, unit: string, opt: { headerFactor?: number
 }
 
 /** Short engineering text for a number that goes into a cell ("250m", "4.7k", "1.2e-12" stays readable). */
-export function cellText(n: number): string {
+export function cellText(n: number, digits = 6): string {
   if (!isFinite(n)) return '';
   if (n === 0) return '0';
   const a = Math.abs(n);
   const ladder: [number, string][] = [[1e12, 'T'], [1e9, 'G'], [1e6, 'meg'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'u'], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f']];
-  for (const [m, p] of ladder) if (a >= m * 0.9999999) return String(Number((n / m).toPrecision(6))) + p;
-  return String(Number(n.toPrecision(6)));
+  for (const [m, p] of ladder) if (a >= m * 0.9999999) return String(Number((n / m).toPrecision(digits))) + p;
+  return String(Number(n.toPrecision(digits)));
 }
 
 /* ------------------------------------------------------------ the points of a curve */
@@ -180,7 +180,7 @@ export function cleanTrace(pts: [number, number][], xs: Scale = 'lin', tol = 1e-
 }
 
 /** Points to grid rows (text in the engineering form the grid shows). */
-export const pointsToRows = (pts: [number, number][]): CurveRow[] => pts.map(([x, y]) => ({ x: cellText(x), y: cellText(y) }));
+export const pointsToRows = (pts: [number, number][], digits = 6): CurveRow[] => pts.map(([x, y]) => ({ x: cellText(x, digits), y: cellText(y, digits) }));
 
 /* ------------------------------------------------------------ clipboard tables */
 export interface ParsedTable {
@@ -424,6 +424,8 @@ export interface Fitter {
   label: string;
   /** device parameter keys it fills */
   keys: string[];
+  /** another name for a key when the model has no such parameter (a level-1 MOSFET has cbd, pb, mj where VDMOS has cjo, vj, m) */
+  alt?: Record<string, string>;
   fit(pts: [number, number][], ctx: FitCtx): FitResult | { fail: string };
 }
 
@@ -551,7 +553,7 @@ function capFit(keys: string[], what: string, names: [string, string, string]): 
   };
 }
 const CAP_DIODE: Fitter = { ...capFit(['cj0', 'vj', 'm'], 'Junction capacitance: zero-bias capacitance, junction potential and grading coefficient', ['cj0', 'vj', 'm']), curves: ['cj_vs_vr'], kinds: ['diode.'] };
-const CAP_COSS: Fitter = { ...capFit(['cjo', 'vj', 'm'], 'C_oss vs V_DS: the body-diode junction (zero-bias capacitance, potential, grading)', ['cjo', 'vj', 'm']), curves: ['coss_vs_vds'], kinds: ['transistor.nmos', 'transistor.pmos'] };
+const CAP_COSS: Fitter = { ...capFit(['cjo', 'vj', 'm'], 'C_oss vs V_DS: the drain junction (zero-bias capacitance, potential, grading)', ['cjo', 'vj', 'm']), curves: ['coss_vs_vds'], kinds: ['transistor.nmos', 'transistor.pmos'], alt: { cjo: 'cbd', vj: 'pb', m: 'mj' } };
 const CRSS_FIT: Fitter = {
   curves: ['crss_vs_vds'], kinds: ['transistor.nmos', 'transistor.pmos'], keys: ['cgdmin', 'cgdmax'],
   label: 'C_rss vs V_DS: the smallest and largest gate-drain capacitance',

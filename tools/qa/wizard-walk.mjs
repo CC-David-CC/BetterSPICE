@@ -9,6 +9,9 @@ import { launch, sleep, writeJson, serveDir, root, opt } from './lib.mjs';
 
 const index = JSON.parse(fs.readFileSync(path.join(root, 'parts/templates/index.json'), 'utf8'));
 const only = opt('--only', '') ? opt('--only', '').split(',') : null;
+// --dump <dir>: write the part each type builds as <kind>.bspart (crates/bs-parts/tests/walk.rs validates them with the Rust reader)
+const dumpDir = opt('--dump', '');
+if (dumpDir) fs.mkdirSync(dumpDir, { recursive: true });
 const kinds = index.map(e => e.kind).filter(k => !only || only.includes(k));
 const STEPS = ['Part type', 'Identity', 'Electrical', 'Pins and package', 'Thermal', 'Curves', 'Model and verify', 'Save'];
 // noise the page makes without any wizard in it
@@ -62,6 +65,7 @@ for (const kind of kinds) {
     // the part builds, and the file loads back as it will be saved
     const bs = await page.evaluate(() => window.__bs.wizBuild());
     if (!bs || bs.kind !== kind) r.errors.push('wizBuild gave ' + (bs?.kind ?? 'nothing'));
+    else if (dumpDir) fs.writeFileSync(path.join(dumpDir, kind + '.bspart'), JSON.stringify(bs, null, 2));
     if (!cs.some(c => /Loads back/.test(c.text))) r.errors.push('"Loads back" check missing');
     // a curve of the template is in the file, with its units
     if (want) { const n = Object.keys(bs.curves ?? {}).length; if (n !== want) r.errors.push(`file has ${n} curves, template ${want}`); }

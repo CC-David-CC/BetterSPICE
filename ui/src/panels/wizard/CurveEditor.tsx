@@ -167,7 +167,7 @@ function Digitizer({ c, tpl, onClose }: { c: TCurve; tpl: Template; onClose: () 
     if (clean.length < 2) { setMsg('Trace at least 2 points along the curve'); return; }
     const n = Math.max(2, Math.min(200, Math.round(Number(s.max)) || 15));
     const out = resample(clean, n, xs, ys);
-    setCurve(c.key, d => ({ ...d, rows: pointsToRows(out), xScale: xs === defX ? '' : xs, yScale: ys === 'lin' ? '' : ys, digitized: true, unverified: true }));
+    setCurve(c.key, d => ({ ...d, rows: pointsToRows(out, 4), xScale: xs === defX ? '' : xs, yScale: ys === 'lin' ? '' : ys, digitized: true, unverified: true }));
     showToast(`${out.length} points from the image are in the grid. They are marked as read by eye; check them against the graph`);
     onClose();
   };
@@ -237,7 +237,7 @@ function Digitizer({ c, tpl, onClose }: { c: TCurve; tpl: Template; onClose: () 
             <svg class="dig-ov" viewBox={`0 0 ${s.w} ${s.h}`} width={s.w * s.zoom} height={s.h * s.zoom} onClick={click as any} style="cursor:crosshair" aria-label="Click on the image to place a point">
               {s.xp.map((p, i) => p !== undefined && <g key={'xa' + i}><path d={`M${p} 0 L${p} ${s.h}`} stroke="#0a84ff" stroke-width="1.5" vector-effect="non-scaling-stroke" /><text x={p + 3} y={12 / Math.max(s.zoom, .3)} font-size={12 / Math.max(s.zoom, .3)} fill="#0a84ff">x{i + 1} {s.xv[i]}</text></g>)}
               {s.yp.map((p, i) => p !== undefined && <g key={'ya' + i}><path d={`M0 ${p} L${s.w} ${p}`} stroke="#30a46c" stroke-width="1.5" vector-effect="non-scaling-stroke" /><text x={3} y={p - 3} font-size={12 / Math.max(s.zoom, .3)} fill="#30a46c">y{i + 1} {s.yv[i]}</text></g>)}
-              {s.pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={4 / Math.max(s.zoom, .3)} fill="rgba(255,60,60,.35)" stroke="#ff3c3c" stroke-width="1.5" vector-effect="non-scaling-stroke" />)}
+              {s.pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={(s.pts.length > 60 ? 2.2 : 4) / Math.max(s.zoom, .3)} fill="rgba(255,60,60,.35)" stroke="#ff3c3c" stroke-width="1" vector-effect="non-scaling-stroke" />)}
             </svg>
           </div>
         </div>
@@ -290,12 +290,14 @@ function FitCard({ c, t, r, pts, xs }: { c: TCurve; t: Template; r: Resolved; pt
   const ok = res && !('fail' in res) ? (res as FitResult) : null;
   const defs = liveDefs(r);
   const usable = (k: string) => defs.some(d => d.key === k || d.canon === k);
+  /** the model's own name for a fitted parameter (or undefined when it has none) */
+  const keyOf = (k: string) => (usable(k) ? k : f.alt?.[k] && usable(f.alt[k]) ? f.alt[k] : undefined);
   const applied = (k: string, v: number) => st.live[k] !== undefined && Math.abs((Number(readNum(st.live[k], '').v ?? NaN) - v)) <= 1e-6 * Math.abs(v);
   const apply = () => {
     if (!ok) return;
     const live = { ...wiz.value.live };
     const skipped: string[] = [];
-    for (const [k, v] of Object.entries(ok.params)) { if (usable(k)) live[k] = numText(v); else skipped.push(k); }
+    for (const [k, v] of Object.entries(ok.params)) { const to = keyOf(k); if (to) live[to] = numText(v); else skipped.push(k); }
     patch({ live });
     showToast(skipped.length ? `Applied to the model. ${skipped.join(', ')} ${skipped.length > 1 ? 'are' : 'is'} not a parameter of the ${r.type ?? 'device'} model and was left out` : 'Applied to the model parameters (step 7 shows them)');
   };
@@ -308,13 +310,13 @@ function FitCard({ c, t, r, pts, xs }: { c: TCurve; t: Template; r: Resolved; pt
       {ok && <>
         <div class="lrow hd"><span>Parameter</span><span>Fitted</span><span>In the model</span><span /></div>
         {Object.entries(ok.params).map(([k, v]) => {
-          const d = defs.find(x => x.key === k || x.canon === k);
-          return <div class="lrow" key={k}><span class="nm">{d?.label ?? k}<small>{k}</small></span><span class="usednow">{eng(v, d?.unit && d.unit !== 'Ω' ? d.unit : d?.unit === 'Ω' ? 'Ω' : '')}</span>
-            <span class="muted">{!usable(k) ? 'not in this model' : applied(k, v) ? 'applied' : st.live[k] ? `your value ${st.live[k]}` : 'datasheet fields'}</span><span /></div>;
+          const to = keyOf(k), d = defs.find(x => x.key === (to ?? k) || x.canon === (to ?? k));
+          return <div class="lrow" key={k}><span class="nm">{d?.label ?? k}<small>{to ?? k}</small></span><span class="usednow">{eng(v, d?.unit ?? '')}</span>
+            <span class="muted">{!to ? 'not in this model' : applied(to, v) ? 'applied' : st.live[to] ? `your value ${st.live[to]}` : r.fromFields?.has(to) ? 'datasheet fields' : 'model default'}</span><span /></div>;
         })}
         <p class="wiz-p"><b>Error {ok.error}</b> over your points (dashed line in the plot). {ok.note}</p>
         {ok.warning && <p class="fmsg" role="status">{ok.warning}</p>}
-        <button class="btn2 pri sm" onClick={apply} disabled={!Object.keys(ok.params).some(usable)}>Apply to the model</button>
+        <button class="btn2 pri sm" onClick={apply} disabled={!Object.keys(ok.params).some(k => keyOf(k))}>Apply to the model</button>
       </>}
     </div>
   );
