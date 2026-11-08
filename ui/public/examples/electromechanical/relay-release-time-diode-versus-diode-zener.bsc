@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Relay coil clamp: a plain flyback diode releases late, a diode with a zener or a resistor releases fast",
   "category": "Electromechanical",
-  "description": "Three identical 12 V relays are switched by the same MOSFET gate. A flyback diode across the coil is the textbook protection, but it keeps the coil current alive and holds the contact closed for milliseconds. A resistor in series with the diode or a zener in series with the diode lets the drain rise to 36 V and the current falls in a fraction of the time. The release time is measured from the gate edge to the contact opening.",
+  "description": "Three identical 12 V relays are switched by the same MOSFET gate. A flyback diode across the coil is the textbook protection, but it keeps the coil current alive and holds the contact closed for milliseconds. A resistor in series with the diode or a zener in series with the diode lets the drain rise to 37 V (zener) or 43 V (resistor) and the current falls in a fraction of the time. The release time is measured from the gate edge to the contact opening.",
   "sim": {"dt":0.000005,"speed":0.003,"vRange":40,"simulate":{"stop":0.03,"maxStep":0.00001}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[8,10],[8,14]],"p":{"v":12}},

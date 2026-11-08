@@ -22,7 +22,7 @@ export default function (def) {
   });
 
   def({ slug: 'adc-driver-rc-filter-charge-kickback', category: 'Data converters', name: 'ADC input driver: the RC filter that feeds the sampling capacitor',
-    description: 'A SAR converter samples through a 100 ohm switch into 20 pF, starting from an empty capacitor each time, with a 300 ns acquisition window. An op-amp (300 kHz gain-bandwidth) driving it directly is knocked down by 0.82 V by the charge step. A 33 ohm and 1 nF filter holds the charge locally: the driver output dips by only 47 mV and the sample is within 5 mV of the input. A filter with a 3.3 us time constant is too slow for the window and the sample is 45 mV low.',
+    description: 'A SAR converter samples through a 100 ohm switch into 20 pF, starting from an empty capacitor each time, with a 300 ns acquisition window. An op-amp (300 kHz gain-bandwidth) driving it directly is knocked down by 0.82 V by the charge step. A 33 ohm and 1 nF filter holds the charge locally: the driver output dips by only 47 mV and the sample is within 5 mV of the input. A filter with a 3.3 us time constant is too slow for the window and the sample is 46 mV low.',
     sim: SIM(2e-9, 1.2e-5, 3, 1.2e-6) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.DC('VIN', 'IN', 2.5, 0, 0);

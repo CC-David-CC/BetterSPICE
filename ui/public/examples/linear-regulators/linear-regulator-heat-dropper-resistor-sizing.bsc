@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Linear regulator heat: a series dropper shares the dissipation, a too-big one drops out",
   "category": "Linear regulators",
-  "description": "A 5 V regulator runs from 12 V at 0.3 A and burns 7 V times 0.3 A of heat in a package that cannot lose it. A 10 ohm resistor ahead of it takes 3 V of the drop and a third of the heat. The same idea with 22 ohm works at 0.3 A but a load step to 0.45 A takes 9.9 V of the supply, the regulator input falls below its dropout and the output collapses. The resistor value must be sized at the highest load current, not the typical one.",
+  "description": "A 5 V regulator runs from 12 V at 0.3 A and burns 7 V times 0.3 A of heat in a package that cannot lose it. A 10 ohm resistor ahead of it takes 3 V of the drop and 0.9 W of the 2.1 W of heat. The same idea with 22 ohm works at 0.3 A but a load step to 0.45 A takes 9.9 V of the supply, the regulator input falls below its dropout and the output collapses. The resistor value must be sized at the highest load current, not the typical one.",
   "sim": {"dt":0.00002,"speed":0.004,"vRange":14,"simulate":{"stop":0.04,"maxStep":0.00004}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[12,33],[12,37]],"p":{"v":12}},

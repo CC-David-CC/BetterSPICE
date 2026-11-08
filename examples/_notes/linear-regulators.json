@@ -498,7 +498,7 @@
     47
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: builds a low-dropout regulator from an error amplifier and a P-MOSFET and changes the ESR of the output capacitor.\n\nHOW IT WORKS: The error amplifier has 1 MHz gain-bandwidth and 100 ohm output resistance. The pass transistor is a P-MOSFET with 1 nF on its gate. With a 1 uF output capacitor the output pole is at a few kHz, so the loop needs the zero of the capacitor ESR. The load steps from 33 ohm to 9 ohm at 100 us.\n\nWATCH: With 5 milliohm ESR the output swings between 2.15 V and 4.67 V after the step and keeps ringing. With 1 ohm ESR it stays at 3.300 V.\n\nTRY: Try 0.1 ohm to find the lowest ESR that is still stable. Datasheets of LDO regulators give a minimum and a maximum ESR for this reason."
+   "text": "WHAT IT DOES: builds a low-dropout regulator from an error amplifier and a P-MOSFET and changes the ESR of the output capacitor.\n\nHOW IT WORKS: The error amplifier has 1 MHz gain-bandwidth and 100 ohm output resistance. The pass transistor is a P-MOSFET with 1 nF on its gate. With a 1 uF output capacitor the output pole is at a few kHz, so the loop needs the zero of the capacitor ESR. The load steps from 33 ohm to 9 ohm at 100 us.\n\nWATCH: With 5 milliohm ESR the output swings between 2.15 V and 4.67 V after the step and does not settle. With 1 ohm ESR it stays at 3.300 V.\n\nTRY: Try 0.1 ohm to find the lowest ESR that is still stable. Datasheets of LDO regulators give a minimum and a maximum ESR for this reason."
   }
  ],
  "linear-regulator-heat-dropper-resistor-sizing": [

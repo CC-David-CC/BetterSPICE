@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Bulk capacitor ripple current: the ESR turns it into heat",
   "category": "Diode circuits",
-  "description": "A bridge rectifier charges a 2200 uF reservoir in short pulses that carry much more than the 1 A average load current. The RMS current through the capacitor is roughly twice the load current and flows through its ESR: 0.3 ohm of a general-purpose electrolytic dissipates several watts of heat in the can, 0.03 ohm of a low-ESR type about a tenth of that. The pulses are also what the ripple rating on the datasheet refers to.",
+  "description": "A bridge rectifier charges a 2200 uF reservoir in short pulses that carry much more than the 0.9 A average load current. The RMS current through the capacitor is roughly twice the load current and flows through its ESR: 0.3 ohm of a general-purpose electrolytic dissipates 1.2 W of heat in the can, 0.03 ohm of a low-ESR type about a seventh of that. The pulses are also what the ripple rating on the datasheet refers to.",
   "sim": {"dt":0.00005,"speed":0.02,"vRange":25,"simulate":{"stop":0.2,"maxStep":0.0001}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[10,28],[10,32]],"p":{"amp":18,"freq":50}},

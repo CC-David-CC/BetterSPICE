@@ -120,7 +120,7 @@ export default function (def) {
   });
 
   def({ slug: '555-astable-duty-below-50-percent-steering-diode', category: 'Timing', name: '555 astable: the textbook circuit cannot go below 50 percent duty, a diode across RB can',
-    description: 'In the standard astable the capacitor charges through RA and RB and discharges through RB only, so the output is high for 0.693 (RA + RB) C and low for 0.693 RB C: the duty cycle is always above 50 percent. With RA = 2.2 k, RB = 10 k and 10 nF it is 51 percent in this model, not the 18 percent the numbers RA and RB suggest. A diode across RB makes the capacitor charge through RA alone: the high time is 0.693 RA C, the low time 0.693 RB C and the duty cycle drops to 22 percent.',
+    description: 'In the standard astable the capacitor charges through RA and RB and discharges through RB only, so the output is high for 0.693 (RA + RB) C and low for 0.693 RB C: the duty cycle is always above 50 percent. With RA = 2.2 k, RB = 10 k and 10 nF it is 55 percent. A diode across RB makes the capacitor charge through RA alone: the high time is about 0.693 RA C, the low time 0.693 RB C and the duty cycle drops to 23 percent (the diode drop lengthens the charge, so it is above the 18 percent of the bare formula).',
     sim: SIM(1e-7, 1.5e-3, 6, 1.5e-4) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VCC'] });
     S.DC('V5', 'VCC', 5, 0, 0);
@@ -137,7 +137,7 @@ export default function (def) {
   });
 
   def({ slug: 'open-drain-shared-reset-versus-push-pull-contention', category: 'Digital and mixed', name: 'Shared reset line: open-drain supervisors work together, push-pull outputs fight',
-    description: 'Three voltage supervisors watch rails that come up at 1 ms, 4 ms and 7 ms. The reset line must stay low until all three are good. With open-drain outputs and one pull-up resistor the line is the wired AND of them: it is released at 9 ms when the last rail is good. If the same three supervisors have push-pull outputs, the one that is good drives high while another still drives low, and the line sits at an indeterminate level in between, with current flowing from the high output into the low output.',
+    description: 'Three voltage supervisors watch rails that come up at 1 ms, 4 ms and 7 ms. The reset line must stay low until all three are good. With open-drain outputs and one pull-up resistor the line is the wired AND of them: it is released at 8.2 ms, when the last rail passes the 2 V threshold. If the same three supervisors have push-pull outputs, the one that is good drives high while another still drives low, and the line sits at an indeterminate level in between, with current flowing from the high output into the low output.',
     sim: SIM(1e-5, 0.012, 4.5, 0.0012) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VCC'] , srcRow: true});
     S.DC('V33', 'VCC', 3.3, 0, 0); S.DC('VR', 'REF', 2.0, 0, 1.8);
@@ -152,7 +152,7 @@ export default function (def) {
   });
 
   def({ slug: 'led-current-shared-resistor-versus-one-per-led', category: 'LED drivers', name: 'LEDs in parallel: one shared resistor lets the lowest-voltage LED hog the current',
-    description: 'Three LEDs whose forward voltages differ by the normal 50 mV steps are fed from 5 V. With one shared resistor they sit at the same voltage, and because the current is exponential in the voltage the LED with the lowest forward voltage takes most of it: the currents are in the ratio of the saturation currents. With one resistor per LED each current is set by its resistor, and the same 50 mV difference changes the current by only 2 percent.',
+    description: 'Three LEDs whose forward voltages differ by the normal 50 mV steps are fed from 5 V. With one shared resistor they sit at the same voltage, and because the current is exponential in the voltage the LED with the lowest forward voltage takes most of it: the current of the last LED is five times that of the first, a ratio set by the saturation currents and flattened by the series resistance of the LEDs. With one resistor per LED each current is set by its resistor, and the same 50 mV difference changes the current by only 2 percent.',
     sim: SIM(1e-3, 0.01, 6, 0.01) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V5'] });
     S.DC('V5', 'V5', 5, 0, 0);
@@ -195,8 +195,13 @@ export const checks = {
     const f = n => { const w = R.win(n, 6e-5, 1.2e-4); return R.freq(n, 6e-5, 1.2e-4, w.mean); };
     return [...near(R, 'frequency with 27 pF (Hz)', f('OSC_27P'), 3999973, 25), ...near(R, 'frequency with 10 pF (Hz)', f('OSC_10P'), 4000295, 25), ...near(R, 'frequency with 100 pF (Hz)', f('OSC_100P'), 3999438, 25)];
   },
-  '555-astable-duty-below-50-percent-steering-diode': R => [
-    ...near(R, 'duty, standard circuit', R.duty('OUT1', 5e-4, 1.5e-3), 0.513, 0.01), ...near(R, 'duty, with diode', R.duty('OUT2', 5e-4, 1.5e-3), 0.224, 0.01), ...near(R, 'frequency, standard (Hz)', R.freq('OUT1', 5e-4, 1.5e-3), 6461, 120), ...near(R, 'frequency, with diode (Hz)', R.freq('OUT2', 5e-4, 1.5e-3), 11054, 200)],
+  '555-astable-duty-below-50-percent-steering-diode': R => {
+    // whole cycles only: a window that cuts a cycle in two biases the duty (the first version read 51 percent for a true 54.7 percent)
+    const cyc = n => { const up = R.edges(n, 'rise', 1.7).filter(t => t > 5e-4), dn = R.edges(n, 'fall', 1.7); const hi = up.slice(0, -1).map(u => dn.find(d => d > u) - u); const per = (up[up.length - 1] - up[0]) / (up.length - 1); return { duty: hi.reduce((a, b) => a + b, 0) / hi.length / per, f: 1 / per }; };
+    const a = cyc('OUT1'), b = cyc('OUT2');
+    // hand calculation of the standard circuit: duty (RA + RB) / (RA + 2 RB) = 12.2 / 22.2 = 0.5495, f = 1.44 / ((RA + 2 RB) C) = 6.49 kHz
+    return [...near(R, 'duty, standard circuit', a.duty, 0.5495, 0.01), ...near(R, 'duty, with diode', b.duty, 0.2255, 0.01), ...near(R, 'frequency, standard (Hz)', a.f, 6489, 60), ...near(R, 'frequency, with diode (Hz)', b.f, 11054, 100)];
+  },
   'open-drain-shared-reset-versus-push-pull-contention': R => [
     ...near(R, 'open-drain reset while rails are coming up', R.v('RESET_OPEN_DRAIN', 6.5e-3), 0.003, 0.01), ...near(R, 'push-pull reset with one rail good', R.v('RESET_PUSH_PULL', 3.5e-3), 1.1, 0.05), ...near(R, 'push-pull reset with two rails good', R.v('RESET_PUSH_PULL', 6.5e-3), 2.2, 0.05),
     ...near(R, 'open-drain reset after all rails are good', R.v('RESET_OPEN_DRAIN', 10e-3), 3.3, 0.02), ...near(R, 'push-pull reset after all rails are good', R.v('RESET_PUSH_PULL', 10e-3), 3.3, 0.02)],

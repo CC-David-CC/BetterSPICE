@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "High-side current sense with a difference amplifier: 1 percent resistors turn bus voltage into current error",
   "category": "Sensors",
-  "description": "A 0.1 ohm shunt in a 24 V bus is read by three difference amplifiers of gain 10 (100 k and 1 M resistors). The ideal one reads 1.00 V for 1 A. With one resistor 1 percent off the common-mode rejection is only about 50 dB, so a change of the bus voltage alone, with no load current, moves the output by an amount comparable to the signal. With 0.1 percent resistors the error is ten times smaller. Integrated current-sense amplifiers use laser-trimmed resistors for this reason, and a common-mode range that includes the rail.",
+  "description": "A 0.1 ohm shunt in a 24 V bus is read by three difference amplifiers of gain 10 (100 k and 1 M resistors). The ideal one reads 1.00 V for 1 A. With one resistor 1 percent off the common-mode rejection is only about 60 dB, so a change of the bus voltage alone, with no load current, moves the output by an amount comparable to the signal. With 0.1 percent resistors the error is ten times smaller. Integrated current-sense amplifiers use laser-trimmed resistors for this reason, and a common-mode range that includes the rail.",
   "sim": {"dt":0.00002,"speed":0.01,"vRange":30,"simulate":{"stop":0.1,"maxStep":0.00004}},
   "parts": [
     {"id":"V30","type":"vdc","pins":[[10,16],[10,20]],"p":{"v":30}},

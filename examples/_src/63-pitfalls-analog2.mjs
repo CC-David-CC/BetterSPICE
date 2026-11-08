@@ -7,7 +7,7 @@ const A5 = (S, id, col, row, nets, p = OPA) => S.p(id, 'opamp', col, row, 'r', n
 
 export default function (def) {
   def({ slug: 'difference-amplifier-current-sense-resistor-matching', category: 'Sensors', name: 'High-side current sense with a difference amplifier: 1 percent resistors turn bus voltage into current error',
-    description: 'A 0.1 ohm shunt in a 24 V bus is read by three difference amplifiers of gain 10 (100 k and 1 M resistors). The ideal one reads 1.00 V for 1 A. With one resistor 1 percent off the common-mode rejection is only about 50 dB, so a change of the bus voltage alone, with no load current, moves the output by an amount comparable to the signal. With 0.1 percent resistors the error is ten times smaller. Integrated current-sense amplifiers use laser-trimmed resistors for this reason, and a common-mode range that includes the rail.',
+    description: 'A 0.1 ohm shunt in a 24 V bus is read by three difference amplifiers of gain 10 (100 k and 1 M resistors). The ideal one reads 1.00 V for 1 A. With one resistor 1 percent off the common-mode rejection is only about 60 dB, so a change of the bus voltage alone, with no load current, moves the output by an amount comparable to the signal. With 0.1 percent resistors the error is ten times smaller. Integrated current-sense amplifiers use laser-trimmed resistors for this reason, and a common-mode range that includes the rail.',
     sim: SIM(2e-5, 0.1, 30, 0.01) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V30'] });
     S.DC('V30', 'V30', 30, 0, 0);
@@ -25,7 +25,7 @@ export default function (def) {
   });
 
   def({ slug: 'instrumentation-amplifier-rfi-filter-capacitor-matching', category: 'Sensors', name: 'Instrumentation amplifier input filter: mismatched capacitors turn RF common mode into a signal',
-    description: 'A sensor line carries 1 V of 1 MHz interference as common mode and a 10 mV, 1 kHz signal. Each input has a 1 k protection resistor and a 1 nF capacitor to ground. If the two capacitors differ by 5 percent the two inputs are delayed differently and the interference becomes a differential signal that the amplifier amplifies. A 10 nF capacitor between the inputs filters the differential voltage ten times more than the common-mode, and makes the conversion small. The amplifier is an ideal gain-10 block so that only the filter matters.',
+    description: 'A sensor line carries 1 V of 1 MHz interference as common mode and a 10 mV, 1 kHz signal. Each input has a 1 k protection resistor and a 1 nF capacitor to ground. If the two capacitors differ by 5 percent the two inputs are delayed differently and the interference becomes a differential signal that the amplifier amplifies. A 10 nF capacitor between the inputs filters the differential voltage about twenty times more than the common-mode, and makes the conversion small. The amplifier is an ideal gain-10 block so that only the filter matters.',
     sim: SIM(5e-8, 4e-3, 0.5, 4e-4) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('VCM', 'vsin', 'CM', 0, { amp: 1, freq: 1e6 }, 0, 0);
@@ -55,7 +55,8 @@ export default function (def) {
   def({ slug: 'thermistor-divider-linearising-parallel-resistor', category: 'Sensors', name: 'NTC thermistor divider: a parallel resistor straightens the response',
     description: 'A 10 k NTC (B = 3950) in a divider with 10 k from 3.3 V gives an S-shaped voltage against temperature. Putting 33.2 k in parallel with the NTC and lowering the series resistor to 9.76 k makes the response close to a straight line over 0 to 50 degrees. Each circuit is evaluated at 0, 25 and 50 degrees by three copies of the thermistor with different ambient temperatures. The deviation of the mid-point from the straight line between the end points is 3.6 percent of the span for the plain divider and 0.006 percent for the linearised one.',
     sim: SIM(1e-3, 0.01, 4, 0.01) }, c => {
-    const S = sch(c, { W: 13, H: 12, labels: ['V33'] });
+    // minGap: the probe net labels (PLAIN_50C, LINEAR_25C) are 5 to 6 grid squares wide and overlapped the next column at the default gap of 4
+    const S = sch(c, { W: 13, H: 12, labels: ['V33'], minGap: 6, gapY: 3 });
     S.DC('V33', 'V33', 3.3, 0, 0);
     [0, 25, 50].forEach((t, j) => {
       S.R('RP' + j, 'V33', 'P' + j, 10000, 2.0 + j * 2.4, -1.6, 'v'); S.p('NP' + j, 'ntc', 2.0 + j * 2.4, 1.6, 'v', ['P' + j, 0], { r25: 10000, beta: 3950, t_amb: t });
@@ -68,7 +69,8 @@ export default function (def) {
   def({ slug: 'adc-reference-decoupling-pulsed-load', category: 'Data converters', name: 'ADC reference pin: the conversion pulses need a local capacitor',
     description: 'A SAR converter draws 2 mA from its reference pin in 200 ns bursts at 200 kHz. A cheap 2.5 V reference with 2 ohm output resistance droops by 4 mV on every burst, several least significant bits of a 12 bit converter. A 100 nF capacitor takes the charge locally and cuts the ripple to 2.5 mV. 10 uF with 0.3 ohm of ESR gives 0.6 mV. The reference and its capacitor should sit next to the pin on the same ground return.',
     sim: SIM(5e-9, 4e-5, 3, 4e-6) }, c => {
-    const S = sch(c, { W: 13, H: 12 });
+    // minGap: the caption of each pulse source (Square 2 mApp, 200 kHz) ran into the probe tag of the next circuit at the default gap of 4
+    const S = sch(c, { W: 13, H: 12, minGap: 7, gapY: 3 });
     for (const [k, row, cap, esr] of [[1, -1.6, 0, 0], [2, 2.8, 100e-9, 0.05], [3, 7.2, 10e-6, 0.3]]) {
       S.off((k - 1) * 8, -row + -1.6);
       S.p('U' + k, 'vref', 1.6, row, 'r', ['R' + k, 0], { v: 2.5, rout: 2 });
@@ -109,7 +111,7 @@ export default function (def) {
   });
 
   def({ slug: 'single-supply-bias-divider-needs-a-filter-capacitor', category: 'Op-amp circuits', name: 'Single-supply AC amplifier: an unfiltered bias divider passes supply ripple with the amplifier gain',
-    description: 'A gain-of-11 AC-coupled amplifier on a 9 V supply, fed from a 100 k source, is biased to half supply by a pair of 100 k resistors. The inverting input has a grounded capacitor, so for AC the gain from the bias point to the output is 11. When the divider drives the input directly, 100 mV of ripple at 1 kHz on the supply appears at the input at half size and leaves the amplifier amplified 11 times. The better circuit puts a 10 uF capacitor across the lower resistor and a 100 k resistor between the divider and the input, so the signal does not see the capacitor and the ripple is shunted before the input.',
+    description: 'A gain-of-11 AC-coupled amplifier on a 9 V supply, fed from a 100 k source, is biased to half supply by a pair of 100 k resistors. The inverting input has a grounded capacitor, so for AC the gain from the bias point to the output is 11. When the divider drives the input directly, 100 mV of ripple at 1 kHz on the supply appears at the input at a third of its size (the 100 k signal source loads the divider) and leaves the amplifier amplified 11 times. The better circuit puts a 10 uF capacitor across the lower resistor and a 100 k resistor between the divider and the input, so the signal does not see the capacitor and the ripple is shunted before the input.',
     sim: SIM(1e-5, 0.1, 6, 0.01) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VS1', 'VS2'] , srcRow: true});
     S.V('VS', 'vsin', 'VS1', 'VDC', { amp: 0.1, freq: 1000, offset: 0 }, 0, 0); S.DC('VD', 'VDC', 9, 0, 1.8);

@@ -788,7 +788,7 @@
     44
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: filters the inputs of an instrumentation amplifier against 1 MHz interference that appears as common mode, with a 10 mV, 1 kHz signal on top.\n\nHOW IT WORKS: Each input has 1 k and 1 nF to ground. The second input capacitor is 5 percent larger in two of the circuits. The third circuit adds 10 nF between the inputs. The amplifier is an ideal gain-10 block, so only the filter matters.\n\nWATCH: With matched capacitors the 1 MHz output is 0.0000000002 V. With the 5 percent mismatch it is 0.0734 V, as large as the 0.100 V signal. With 10 nF between the inputs it falls to 0.0036 V and the 1 kHz signal drops only from 0.1000 V to 0.0991 V.\n\nTRY: Use 1 percent capacitors in place of 5 percent and the conversion shrinks in proportion. Raise the differential capacitor and the signal bandwidth falls, so choose it from the bandwidth you need."
+   "text": "WHAT IT DOES: filters the inputs of an instrumentation amplifier against 1 MHz interference that appears as common mode, with a 10 mV, 1 kHz signal on top.\n\nHOW IT WORKS: Each input has 1 k and 1 nF to ground. The second input capacitor is 5 percent larger in two of the circuits. The third circuit adds 10 nF between the inputs. The amplifier is an ideal gain-10 block, so only the filter matters.\n\nWATCH: With matched capacitors the 1 MHz output is 0.0000000002 V. With the 5 percent mismatch it is 0.0734 V, nearly as large as the 0.100 V signal. With 10 nF between the inputs it falls to 0.0036 V and the 1 kHz signal drops only from 0.1000 V to 0.0991 V.\n\nTRY: Use 1 percent capacitors in place of 5 percent and the conversion shrinks in proportion. Raise the differential capacitor and the signal bandwidth falls, so choose it from the bandwidth you need."
   }
  ],
  "quarter-bridge-nonlinearity-half-bridge": [
@@ -804,7 +804,7 @@
  "thermistor-divider-linearising-parallel-resistor": [
   {
    "at": [
-    39,
+    50,
     7
    ],
    "wrap": 88,

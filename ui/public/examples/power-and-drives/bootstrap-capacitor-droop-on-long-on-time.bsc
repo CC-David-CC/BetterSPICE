@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "High-side N-MOSFET bootstrap: a small capacitor droops during a long on-time",
   "category": "Power and drives",
-  "description": "A high-side N-MOSFET is driven from a bootstrap capacitor that is charged through a diode while the low-side switch pulls the node low. During the on-time the driver leaks 100 uA out of the capacitor. With 1 uF the gate voltage barely moves, with 47 nF it falls by volts and the MOSFET leaves full enhancement while still carrying the load. The first 50 us are 100 kHz switching to charge the capacitor, then the output is held on for 4 ms.",
+  "description": "A high-side N-MOSFET is driven from a bootstrap capacitor that is charged through a diode while the low-side switch pulls the node low. During the on-time the driver leaks 100 uA out of the capacitor. With 1 uF the gate voltage barely moves, with 47 nF it falls by volts and the MOSFET leaves full enhancement while still carrying the load. The first 21 us are 100 kHz switching to charge the capacitor, then the output is held on for 4 ms.",
   "sim": {"dt":2e-8,"speed":0.0005,"vRange":40,"simulate":{"stop":0.005,"maxStep":4e-8}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[10,18],[10,22]],"p":{"v":12}},

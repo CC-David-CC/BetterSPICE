@@ -168,7 +168,7 @@
     40
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: builds two 555 astable oscillators, the standard one and one with a steering diode across the timing resistor.\n\nHOW IT WORKS: In the standard circuit RA, RB and 10 nF charge to two thirds of the supply and RB discharges to one third. The output is high while the capacitor charges through RA and RB, so the duty cycle is above 50 percent. A diode across RB lets the capacitor charge through RA alone.\n\nWATCH: The standard circuit has a duty cycle of 51.3 percent at 6.46 kHz, with RA = 2.2 k and RB = 10 k. The circuit with the diode has 22.4 percent at 11.05 kHz.\n\nTRY: Set RA to 10 k in the diode circuit and the duty cycle goes to about half. The diode drop makes the real duty cycle a little lower than the 0.693 R C estimate."
+   "text": "WHAT IT DOES: builds two 555 astable oscillators, the standard one and one with a steering diode across the timing resistor.\n\nHOW IT WORKS: In the standard circuit RA, RB and 10 nF charge to two thirds of the supply and RB discharges to one third. The output is high while the capacitor charges through RA and RB, so the duty cycle is above 50 percent. A diode across RB lets the capacitor charge through RA alone.\n\nWATCH: The standard circuit has a duty cycle of 54.7 percent at 6.46 kHz, with RA = 2.2 k and RB = 10 k. The formula (RA + RB) / (RA + 2 RB) gives 55.0 percent. The circuit with the diode has 22.6 percent at 11.05 kHz, above the 18 percent of RA / (RA + RB) because the diode drop lengthens the charge.\n\nTRY: Set RA to 10 k in the diode circuit and the duty cycle goes to 56 percent. The diode drop lengthens the charge, so it ends above the 50 percent of the 0.693 R C estimate."
   }
  ]
 }

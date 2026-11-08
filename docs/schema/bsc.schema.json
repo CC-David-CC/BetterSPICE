@@ -1389,6 +1389,14 @@
                     "type": "number",
                     "description": "default 0"
                   },
+                  "rc": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "re": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
                   "cje": {
                     "type": "number",
                     "description": "default 0"
@@ -1446,6 +1454,14 @@
                     "description": "default inf"
                   },
                   "rb": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "rc": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "re": {
                     "type": "number",
                     "description": "default 0"
                   },
@@ -10981,6 +10997,10 @@
                     "description": "default none"
                   },
                   "code": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "lang": {
                     "type": "string",
                     "description": "default none"
                   },

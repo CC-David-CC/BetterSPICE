@@ -24,7 +24,7 @@ export default function (def) {
   });
 
   def({ slug: 'relay-release-time-diode-versus-diode-zener', category: 'Electromechanical', name: 'Relay coil clamp: a plain flyback diode releases late, a diode with a zener or a resistor releases fast',
-    description: 'Three identical 12 V relays are switched by the same MOSFET gate. A flyback diode across the coil is the textbook protection, but it keeps the coil current alive and holds the contact closed for milliseconds. A resistor in series with the diode or a zener in series with the diode lets the drain rise to 36 V and the current falls in a fraction of the time. The release time is measured from the gate edge to the contact opening.',
+    description: 'Three identical 12 V relays are switched by the same MOSFET gate. A flyback diode across the coil is the textbook protection, but it keeps the coil current alive and holds the contact closed for milliseconds. A resistor in series with the diode or a zener in series with the diode lets the drain rise to 37 V (zener) or 43 V (resistor) and the current falls in a fraction of the time. The release time is measured from the gate edge to the contact opening.',
     sim: SIM(5e-6, 0.03, 40, 0.003) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V12', 'V5'] });
     S.DC('V12', 'V12', 12, 0, 0); S.DC('V5', 'V5', 5, 0, 1.8);
@@ -43,7 +43,7 @@ export default function (def) {
   });
 
   def({ slug: 'inductive-load-without-clamp-avalanche-energy', category: 'Power and drives', name: 'Solenoid switched with and without a clamp: the unclamped MOSFET avalanches',
-    description: 'A 24 V solenoid (0.2 H, 40 ohm) is switched off by a 60 V rated MOSFET. Without a clamp the inductor current has nowhere to go, so the drain flies up until the transistor avalanches at its rated 60 V and the transistor itself absorbs the stored energy, half L times I squared. A flyback diode takes the current instead, the drain stays at 24.7 V and the energy goes into the coil resistance. The avalanche energy is integrated from the run.',
+    description: 'A 24 V solenoid (0.2 H, 40 ohm) is switched off by a 60 V rated MOSFET. Without a clamp the inductor current has nowhere to go, so the drain flies up until the transistor avalanches at its rated 60 V and the transistor itself absorbs the stored energy, half L times I squared. A flyback diode takes the current instead, the drain stays at 25.0 V and the energy goes into the coil resistance. The avalanche energy is integrated from the run.',
     sim: SIM(2e-6, 0.03, 70, 0.003) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V24'] });
     S.DC('V24', 'V24', 24, 0, 0);
@@ -70,7 +70,7 @@ export default function (def) {
   });
 
   def({ slug: 'bootstrap-capacitor-droop-on-long-on-time', category: 'Power and drives', name: 'High-side N-MOSFET bootstrap: a small capacitor droops during a long on-time',
-    description: 'A high-side N-MOSFET is driven from a bootstrap capacitor that is charged through a diode while the low-side switch pulls the node low. During the on-time the driver leaks 100 uA out of the capacitor. With 1 uF the gate voltage barely moves, with 47 nF it falls by volts and the MOSFET leaves full enhancement while still carrying the load. The first 50 us are 100 kHz switching to charge the capacitor, then the output is held on for 4 ms.',
+    description: 'A high-side N-MOSFET is driven from a bootstrap capacitor that is charged through a diode while the low-side switch pulls the node low. During the on-time the driver leaks 100 uA out of the capacitor. With 1 uF the gate voltage barely moves, with 47 nF it falls by volts and the MOSFET leaves full enhancement while still carrying the load. The first 21 us are 100 kHz switching to charge the capacitor, then the output is held on for 4 ms.',
     sim: SIM(2e-8, 5e-3, 40, 5e-4) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V12', 'VBUS'] });
     S.DC('V12', 'V12', 12, 0, 0); S.DC('VB', 'VBUS', 24, 0, 1.8);

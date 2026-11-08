@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Shared reset line: open-drain supervisors work together, push-pull outputs fight",
   "category": "Digital and mixed",
-  "description": "Three voltage supervisors watch rails that come up at 1 ms, 4 ms and 7 ms. The reset line must stay low until all three are good. With open-drain outputs and one pull-up resistor the line is the wired AND of them: it is released at 9 ms when the last rail is good. If the same three supervisors have push-pull outputs, the one that is good drives high while another still drives low, and the line sits at an indeterminate level in between, with current flowing from the high output into the low output.",
+  "description": "Three voltage supervisors watch rails that come up at 1 ms, 4 ms and 7 ms. The reset line must stay low until all three are good. With open-drain outputs and one pull-up resistor the line is the wired AND of them: it is released at 8.2 ms, when the last rail passes the 2 V threshold. If the same three supervisors have push-pull outputs, the one that is good drives high while another still drives low, and the line sits at an indeterminate level in between, with current flowing from the high output into the low output.",
   "sim": {"dt":0.00001,"speed":0.0012,"vRange":4.5,"simulate":{"stop":0.012,"maxStep":0.00002}},
   "parts": [
     {"id":"V33","type":"vdc","pins":[[8,42],[8,46]],"p":{"v":3.3}},
