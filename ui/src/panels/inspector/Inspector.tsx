@@ -3,11 +3,12 @@ import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { selection, doc, readingOf, setParam, editor, lastAuthor as docAuthor, type Part } from '@/shell/adapters';
-import { gndDomain } from '@/engine/types';
+import { gndDomain, type BscProbe } from '@/engine/types';
+import { quantityOf, offerFor, scopeChoice } from '@/engine/probepair';
 import { floored } from '@/state/sim';
 import { lastAuthor, rememberPref, showToast } from '@/state/ui';
 import { showModulePins, watchModule, moduleTarget } from '@/panels/modules/state';
-import { editSubcircuit } from '@/editor/menu';
+import { editSubcircuit, netOfPt, setProbeQuantity, setProbeTag, setProbeScope } from '@/editor/menu';
 import { eng, parseEng } from '@/shell/format';
 import { potSplit } from '@/engine/pot';
 import { EngInput } from '@/shell/EngInput';
@@ -23,7 +24,7 @@ import { uiRequest } from '@/editor/signals';
 
 import { CodeTab } from './CodeTab';
 import { basicDefaultsFor } from './basicDefaults';
-import { applyOps, describeIds, labelSide, parseWireId } from '@/state/circuit';
+import { applyOps, describeIds, labelSide, parseWireId, topology } from '@/state/circuit';
 import { readoutFrame, pointV, probeValue } from '@/state/sim';
 import { CATALOG } from '@/editor';
 import { SOURCE_TYPES, isSourceType } from '@/editor/retype';
@@ -300,6 +301,28 @@ export function Inspector() {
   );
 }
 
+/** What a probe measures (voltage, current or both), what its tag reads and what goes to the scope. */
+function ProbeQuantity({ probe }: { probe: BscProbe }) {
+  const d = doc.value, have = quantityOf(d.probes, probe), offer = (topology.value, offerFor(d, probe, netOfPt));
+  const tag = !probe.value ? 'name' : probe.tagShow === 'v' || probe.tagShow === 'i' ? probe.tagShow : 'vi';
+  const seg = (name: string, label: string, cur: string, opts: [string, string, string, boolean?][], on: (v: any) => void) => (
+    <div class="insp-check insp-side">
+      <span class="sp-seg" role="group" aria-label={name}>
+        <span class="sp-seg-l">{label}</span>
+        {opts.map(([v, t, tip, off]) => <button key={v} aria-pressed={cur === v} title={tip} aria-label={`${name}: ${t}`} class={off ? 'dim' : ''} onClick={() => on(v)}>{t}</button>)}
+      </span>
+    </div>
+  );
+  return (
+    <>
+      {seg('Probe measures', 'Measures', have, [['v', 'Voltage', 'Voltage at the probe point'], ['i', 'Current', offer.i ? 'Current through the part (into its first pin)' : offer.why, !offer.i], ['vi', 'Both', offer.i ? 'Voltage and current, two traces' : offer.why, !offer.i]], q => { setProbeQuantity(probe, q); })}
+      {!offer.i && have === 'v' && <div class="insp-note">{offer.why}</div>}
+      {seg('Probe tag shows', 'Tag', tag, [['name', 'Name', 'Name only'], ['v', 'V', 'Voltage'], ['i', 'I', 'Current'], ['vi', 'V + I', 'Voltage and current']].filter(([v]) => have === 'vi' || v === 'name' || v === 'vi' || v === (have === 'v' ? 'v' : 'i')).map(([v, t, tip]) => [v, v === 'vi' && have !== 'vi' ? 'Value' : t, tip] as [string, string, string]), t => setProbeTag(probe, t))}
+      {have === 'vi' && seg('Probe on the scope', 'Scope', scopeChoice(d.probes, probe), [['v', 'V', 'Only the voltage trace'], ['i', 'I', 'Only the current trace'], ['vi', 'V + I', 'Both traces']], q => setProbeScope(probe, q))}
+    </>
+  );
+}
+
 /** Wires, net labels and probes: what they are and the live voltage there. */
 function OtherSelection({ ids }: { ids: string[] }) {
   const first = ids[0];
@@ -352,6 +375,7 @@ function OtherSelection({ ids }: { ids: string[] }) {
           Show value on the schematic
         </label>
       )}
+      {probe && <ProbeQuantity probe={probe} />}
       {netLabel && (
         <label class="insp-check">
           <input type="checkbox" checked={netLabel.value === true}

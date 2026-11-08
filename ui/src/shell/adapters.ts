@@ -162,7 +162,8 @@ export const scope = computed(() => {
   pieces.push({ a: at, b: Infinity, budget: S.VIEW_COARSE });
   const w = rec.view(pieces, tEnd);
   const dtv = w.n > 1 ? (w.x[w.n - 1] - w.x[0]) / (w.n - 1) : tr.window;
-  const series: Trace[] = tr.probes.map((p, j) => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: probeColour(p, j), values: w.v[j] ?? new Float64Array(w.n).fill(NaN), dt: dtv, scope: Math.max(0, Math.floor(Number(p.scope) || 0)) }));
+  // (a probe member marked noScope is measured, and plotted by the analyses, but the live scope leaves it out)
+  const series: Trace[] = tr.probes.map((p, j) => (p.noScope === true ? null : ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: probeColour(p, j), values: w.v[j] ?? new Float64Array(w.n).fill(NaN), dt: dtv, scope: Math.max(0, Math.floor(Number(p.scope) || 0)) }))).filter((t): t is Trace => t !== null);
   // x keeps the newest sample at 0 (trigger, FFT and the logic analyzer use that); tEnd is the run time to show
   return { x: w.x, series, window: tr.window, tEnd };
 });

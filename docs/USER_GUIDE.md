@@ -99,6 +99,15 @@ stopped.
   target (its name turns orange): new probes and *Add to scope* go there. Drag a trace name onto another scope to
   move it, click a name to hide it, and use the probe icon on a scope's header to add a probe straight to it.
   The scope a probe lives in is saved with the circuit.
+- **One probe, voltage, current or both**: select a probe (or right-click it) and pick *Measures*: *Voltage*,
+  *Current* or *Both*. Current is offered on a pin of a two-pin part, and on a wire with exactly two part pins on it.
+  It is the current into the part's first pin, as before. On a net where several pins meet there is no single current
+  path, so only voltage is offered and the Inspector says why. *Tag* chooses what the tag on the canvas reads: the name,
+  the voltage, the current or both, for example `OUT  4.98 V  1.21 A`. A probe set to both puts one trace of each on the
+  scope, volts on the left axis and amps on the right, and *Scope* chooses to draw the voltage, the current or both.
+  The Analysis view plots the same quantities. A probe set to both is saved as two ordinary probes (a voltage probe and
+  a current probe sharing a `pair`), so older builds and older files work as before. In the MCP tools the probe op takes
+  `quantity: "v" | "i" | "vi"` and `get_circuit` lists each probe's quantity.
 - **Reading values**: hover over any waveform to see the value of every trace at that instant. Right-click a
   scope for its menu: show/hide/move/remove traces, FFT, scale (auto, max hold, fixed), time ×2 / ÷2, trigger on
   a rising or falling edge, stacked traces, stats (max, min, average, RMS, peak-to-peak, frequency, duty),
