@@ -75,6 +75,11 @@ try {
   check('Undo takes the pasted table back', (await rowsOf(T)).length === 0);
   await clickBtn(/^Redo$/); await sleep(200);
   check('Redo brings it again', (await rowsOf(T)).length === 6);
+  // the keyboard: with the focus on a button of the dialog (no text box), Ctrl+Z and Ctrl+Shift+Z do the same
+  await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control'); await sleep(250);
+  check('Ctrl+Z (focus on a button) undoes the paste', (await rowsOf(T)).length === 0);
+  await page.keyboard.down('Control'); await page.keyboard.down('Shift'); await page.keyboard.press('z'); await page.keyboard.up('Shift'); await page.keyboard.up('Control'); await sleep(250);
+  check('Ctrl+Shift+Z redoes it', (await rowsOf(T)).length === 6);
   // a bad cell: a plain sentence next to the row, the grid keeps what was typed
   await page.evaluate(sel => { const i = document.querySelectorAll(`${sel} .cv-grid .cv-row:not(.hd)`)[3].querySelector('input'); i.focus(); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'seventy'); i.dispatchEvent(new Event('input', { bubbles: true })); }, curveBox(T));
   await sleep(200);
@@ -162,12 +167,13 @@ try {
   await goStep(7); await sleep(300);
   await clickBtn(/^Save to My parts|^Save changes to My parts/);
   await sleep(800);
+  const toast = await page.evaluate(() => [...document.querySelectorAll('.toast, [role=status], [role=alert]')].map(e => e.innerText).join(' | '));
   const saved = await ev(async m => {
     const U = await import('/src/editor/userlib.ts');
     const it = U.userParts.peek().find(p => p.source === 'user' && p.name === m);
     return it ? { id: it.id, file: it.file, error: it.error ?? null, data: it.data } : null;
   }, MPN);
-  check('the part is in My parts', !!saved && !saved.error, saved?.error);
+  check('the part is in My parts', !!saved && !saved.error, saved?.error ?? (saved ? '' : toast));
   check('the fitted parameters are in model.live.p of the file', saved?.data?.model?.live?.p?.cbd > 2e-9 && saved?.data?.model?.live?.p?.mj > 0.4, JSON.stringify(saved?.data?.model?.live?.p));
   const bs = saved?.data;
   if (bs) fs.writeFileSync(path.join(OUT, 'qa-nmos-curves.bspart'), JSON.stringify(bs, null, 2) + '\n');

@@ -754,6 +754,20 @@ function JsonPreview({ json, name }: { json: string; name: string }) {
 /* ------------------------------------------------------------ dialog */
 export function PartWizard() {
   useEffect(() => { loadTemplates(); loadTaxonomy(); }, []);
+  // Ctrl+Z and Ctrl+Shift+Z / Ctrl+Y undo and redo the draft while no text box has the focus (a text box keeps its own undo)
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'z' && k !== 'y') return;
+      const tg = e.target as HTMLElement | null;
+      if (tg && (/^(TEXTAREA|SELECT)$/.test(tg.tagName) || (tg.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'file'].includes((tg as HTMLInputElement).type)) || tg.isContentEditable)) return;
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      if (k === 'y' || e.shiftKey) redo(); else undo();
+    };
+    document.addEventListener('keydown', h, true);
+    return () => document.removeEventListener('keydown', h, true);
+  }, []);
   const st = wiz.value;
   const t = useTemplate();
   const obj = useMemo(() => buildBspart(st, t), [st, t]);
@@ -775,11 +789,7 @@ export function PartWizard() {
 
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
-      <div class="dlg wiz" role="dialog" aria-label="Part wizard" onKeyDown={e => {
-        const tg = e.target as HTMLElement, typing = /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) && !(tg as HTMLInputElement).readOnly && (tg as HTMLInputElement).type !== 'checkbox';
-        if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); e.stopPropagation(); if (e.shiftKey) redo(); else undo(); }
-        else if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'y') { e.preventDefault(); e.stopPropagation(); redo(); }
-      }}>
+      <div class="dlg wiz" role="dialog" aria-label="Part wizard">
         <div class="dlg-h">
           <h2>{st.editing ? `Edit part · ${st.editing.mpn}` : st.orig ? 'Edit part (copy)' : 'New part'}</h2>
           <span class="pill">Type <b>{t ? (isGeneric(t) && st.device ? `Any device · ${deviceLabel(st.device)}` : t.label) : 'not chosen'}</b></span>
