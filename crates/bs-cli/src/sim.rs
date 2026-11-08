@@ -452,6 +452,24 @@ mod tests {
         assert_eq!(e[0].code, "E_PARAM");
         assert!(e[0].message.contains("rk4"), "{:?}", e[0]);
     }
+
+    /// `reltol` reaches the engine in every analysis (tools/robustness runs the suite at 1e-6), and a value outside (0, 1) is refused.
+    #[test]
+    fn reltol_is_taken_and_checked() {
+        use serde_json::json;
+        for (an, p) in [
+            ("op", json!({"reltol": "1e-6"})),
+            ("tran", json!({"stop": "1m", "maxStep": "10u", "reltol": "1e-6"})),
+            ("ac", json!({"source": "V1", "reltol": "1e-6"})),
+            ("dc", json!({"source": "V1", "start": "0", "stop": "1", "step": "0.5", "reltol": "1e-6"})),
+        ] {
+            super::simulate(RC, an, &p).unwrap_or_else(|d| panic!("{an}: {d:?}"));
+        }
+        for bad in ["0", "1", "-1e-3", "inf", "x"] {
+            let e = super::simulate(RC, "op", &json!({ "reltol": bad })).expect_err(bad);
+            assert_eq!(e[0].code, "E_PARAM", "{bad}: {:?}", e[0]);
+        }
+    }
 }
 
 /// ngspice netlist of a `.bsc` circuit (`bspice export-spice`). Uses `bs_engine::export::to_spice`

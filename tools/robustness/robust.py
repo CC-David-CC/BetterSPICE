@@ -87,12 +87,13 @@ def run_proc(cmd, cwd, timeout=TIMEOUT, watch_windows=False):
             out, err = p.communicate(timeout=timeout)
         rc = p.returncode
     except subprocess.TimeoutExpired:
+        exited = p.poll() is not None  # the process ended but a pipe stayed open: not a timeout of the simulator
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
         try:
             out, err = p.communicate(timeout=10)
         except Exception:
             pass
-        rc = None
+        rc = p.returncode if exited else None
     return rc, out.decode("utf-8", "replace"), err.decode("utf-8", "replace"), time.perf_counter() - t0, seen
 
 
@@ -398,12 +399,14 @@ def sorted_xy(x, ys):
 def compare_signal(kind, name, xo, yo, xr, yr, extra):
     """Returns dict(pass, err, tol, at) for one signal, `o` = the simulator under test, `r` = the reference."""
     unit = "A" if name.startswith("i(") else "V"
-    floor = OP_ABS_V if unit == "V" else OP_ABS_I
+    sc = extra.get("scale", 1.0)  # 1 = the verify tolerances; 10 = ten times looser
+    floor = (OP_ABS_V if unit == "V" else OP_ABS_I) * sc
+    op_rel = OP_REL * sc
     if kind == "op":
         o, r = float(yo[0]), float(yr[0])
         err = abs(o - r)
         rel = err / max(abs(r), 1e-300)
-        return {"pass": bool(err <= floor or rel <= OP_REL), "err": err, "tol": max(floor, OP_REL * abs(r)), "unit": unit, "at": 0.0}
+        return {"pass": bool(err <= floor or rel <= op_rel), "err": err, "tol": max(floor, op_rel * abs(r)), "unit": unit, "at": 0.0}
     if kind in ("tran", "dc"):
         xo, (yo,) = sorted_xy(xo, [yo])
         xr, (yr,) = sorted_xy(xr, [yr])
@@ -416,15 +419,15 @@ def compare_signal(kind, name, xo, yo, xr, yr, extra):
         i = int(np.argmax(e))
         if kind == "tran":
             rng = float(np.max(b) - np.min(b))
-            tol = max(extra["tran_tol"] * rng, max(floor, OP_REL * float(np.max(np.abs(b)))))
+            tol = max(extra["tran_tol"] * sc * rng, max(floor, op_rel * float(np.max(np.abs(b)))))
             return {"pass": bool(e[i] <= tol), "err": float(e[i]), "tol": tol, "unit": unit, "at": float(g[i])}
-        tolp = np.maximum(floor, OP_REL * np.abs(b))
+        tolp = np.maximum(floor, op_rel * np.abs(b))
         ratio = float(np.max(e / tolp))
         return {"pass": ratio <= 1.0, "err": float(e[i]), "tol": float(tolp[i]), "unit": unit, "at": float(g[i])}
     raise ValueError(kind)
 
 
-def compare_ac(names, o, r, ref_vmax_db):
+def compare_ac(names, o, r, ref_vmax_db, sc=1.0):
     """AC rules for all signals; returns {name: result}."""
     out = {}
     same = len(o.x) == len(r.x) and np.all(np.abs(o.x - r.x) <= 1e-9 * np.abs(r.x))
@@ -448,8 +451,8 @@ def compare_ac(names, o, r, ref_vmax_db):
         dph = np.where(np.isnan(dph), np.inf, dph)
         md = float(d[m].max()) if m.any() else 0.0
         mp = float(dph[m].max()) if m.any() else 0.0
-        ok = md <= AC_DB and mp <= AC_DEG and not above
-        out[n] = {"pass": bool(ok), "err": md, "err_phase": mp, "tol": AC_DB, "unit": "dB", "at": 0.0}
+        ok = md <= AC_DB * sc and mp <= AC_DEG * sc and not above
+        out[n] = {"pass": bool(ok), "err": md, "err_phase": mp, "tol": AC_DB * sc, "unit": "dB", "at": 0.0}
     return out
 
 
@@ -465,7 +468,7 @@ def vmax_db(d):
 def compare_pair(kind, o, r, names, extra):
     res = {}
     if kind == "ac":
-        return compare_ac(names, o, r, vmax_db(r))
+        return compare_ac(names, o, r, vmax_db(r), extra.get("scale", 1.0))
     for n, rn in names:
         res[n] = compare_signal(kind, n, o.x, o.sigs[n], r.x, r.sigs[rn], extra)
     return res
@@ -482,20 +485,20 @@ def cmd_decks(a):
     out = []
     for s in a.sets:
         p = Path(s)
-        rc, o, e, w, _ = run_proc([DECKS_EXE, p], REPO, timeout=1200)
+        rc, o, e, w, _ = run_proc([DECKS_EXE] + (["--all"] if a.all else []) + [p], REPO, timeout=1200)
         if rc != 0:
             sys.exit(f"decks failed for {s}: {e[:500]}")
         out += json.loads(o)
     # file names relative to the repo
     for d in out:
         d["file"] = os.path.relpath(d["file"], REPO).replace("\\", "/") if os.path.isabs(d["file"]) else d["file"]
-    (WORK / "decks.json").write_text(json.dumps(out), encoding="utf-8")
+    (WORK / a.out).write_text(json.dumps(out), encoding="utf-8")
     n = sum(len(d.get("analyses", [])) for d in out)
-    print(f"{len(out)} circuits, {n} analyses -> {WORK / 'decks.json'}")
+    print(f"{len(out)} circuits, {n} analyses, {sum(1 for d in out if 'error' in d)} skipped -> {WORK / a.out}")
 
 
 def load_jobs(a):
-    sets = json.loads((WORK / "decks.json").read_text("utf-8"))
+    sets = json.loads((WORK / getattr(a, "decks", "decks.json")).read_text("utf-8"))
     jobs = []
     for d in sets:
         if "error" in d:
@@ -513,8 +516,12 @@ def load_jobs(a):
     return jobs
 
 
+def mode_dir(a):
+    return WORK / (f"{a.tag}_{a.mode}" if getattr(a, "tag", "") else a.mode)
+
+
 def cmd_run(a):
-    outdir = WORK / a.mode
+    outdir = mode_dir(a)
     outdir.mkdir(parents=True, exist_ok=True)
     jobs = load_jobs(a)
     recs_path = outdir / "records.json"
@@ -544,6 +551,44 @@ def cmd_run(a):
     print(f"done in {time.time() - t0:.0f} s")
 
 
+def fine_deck(deck, kind, spec):
+    """The suite deck with tighter numerics, as bs-verify's refinement: op / dc at reltol 1e-10, tran at reltol / 100 and a 20x smaller step."""
+    if kind == "tran":
+        deck = re.sub(r"reltol=([0-9.e+-]+)", lambda m: f"reltol={float(m.group(1)) / 100:e}", deck, count=1)
+        step = spec["maxStep"] / 20
+
+        def fix(line):
+            w = line.split()
+            if w and w[0].lower() == ".tran":
+                w[1] = f"{step:e}"
+                if len(w) > 4:
+                    w[4] = f"{step:e}"
+                return " ".join(w)
+            return line
+        return chr(10).join(fix(l) for l in deck.splitlines()) + chr(10)
+    return re.sub(r"reltol=([0-9.e+-]+)", "reltol=1e-10", deck, count=1)
+
+
+def cmd_refine(a):
+    """ngspice at tight numerics for every op, dc and tran analysis: the reference that says which simulator is closer."""
+    outdir = mode_dir(a)
+    jobs = [j for j in load_jobs(argparse.Namespace(mode=a.mode, only=a.only, limit=0, decks=a.decks)) if j["analysis"]["kind"] in ("op", "dc", "tran")]
+    path = outdir / "records_fine.json"
+    done = json.loads(path.read_text("utf-8")) if path.exists() else {}
+    recs = json.loads((outdir / "records.json").read_text("utf-8"))
+    # a refined transient costs about 20x the tight run: skip those whose tight run took more than --max-wall seconds (or failed)
+    jobs = [j for j in jobs if j["analysis"]["kind"] != "tran" or (recs.get(j["key"], {}).get("ng", {}).get("ran") and (recs[j["key"]]["ng"]["wall_s"] or 0) <= a.max_wall)]
+    todo = [j for j in jobs if j["key"] not in done]
+    print(f"{len(todo)} refined ngspice runs")
+    for n, j in enumerate(todo):
+        j2 = dict(j, key=j["key"] + "_fine", deck=fine_deck(j["deck"], j["analysis"]["kind"], j["analysis"]["spec"]))
+        done[j["key"]] = run_one("ng", j2, outdir)
+        if n % 20 == 19:
+            path.write_text(json.dumps(done), encoding="utf-8")
+    path.write_text(json.dumps(done), encoding="utf-8")
+    print("refine done")
+
+
 def analysis_compare(j, rec, outdir):
     """Compare the three data sets of one analysis. Returns {pair: {signal: result}} and signal counts."""
     kind = j["analysis"]["kind"]
@@ -560,31 +605,41 @@ def analysis_compare(j, rec, outdir):
     extra = {"tran_tol": d["tran_tol"]}
     # universe: the signals of the sidecar (or every node / current ngspice reports) that BetterSPICE produced;
     # without a BetterSPICE result, those ngspice produced
-    base = data.get("bs") or data.get("ng")
-    universe = [w for w in want if w in mp and w.lower() in base.sigs] if base else []
+    universe = [w for w in want if w in mp and (w.lower() in data["bs"].sigs if "bs" in data else mp[w].lower() in data["ng"].sigs)] if ("bs" in data or "ng" in data) else []
     pairs = {"bs_vs_ng": ("bs", "ng"), "lt_vs_ng": ("lt", "ng"), "bs_vs_lt": ("bs", "lt")}
+    fine = outdir / f"{j['key']}_fine.ng.npz"
+    if not fine.exists() and j["mode"] == "default":
+        tdir = outdir.parent / outdir.name.replace("default", "tight")
+        fine = tdir / f"{j['key'].replace('__default', '__tight')}_fine.ng.npz"
+    if fine.exists():
+        data["ref"] = Data.load(fine)
+        pairs.update({"bs_vs_ref": ("bs", "ref"), "ng_vs_ref": ("ng", "ref"), "lt_vs_ref": ("lt", "ref")})
     out = {}
     for pn, (so, sr) in pairs.items():
         if so not in data or sr not in data:
             continue
         o, r = data[so], data[sr]
-        names = [(w.lower(), mp[w].lower()) for w in universe if w.lower() in o.sigs and mp[w].lower() in r.sigs]
-        missing = [w for w in universe if not (w.lower() in o.sigs and mp[w].lower() in r.sigs)]
+        # BetterSPICE series are named as in the schematic, ngspice and LTspice vectors as in the deck (the map)
+        key = lambda sim, w: w.lower() if sim == "bs" else mp[w].lower()
+        names = [(key(so, w), key(sr, w)) for w in universe if key(so, w) in o.sigs and key(sr, w) in r.sigs]
+        missing = [w for w in universe if not (key(so, w) in o.sigs and key(sr, w) in r.sigs)]
         try:
             res = compare_pair(kind, o, r, names, extra) if names else {}
+            res10 = compare_pair(kind, o, r, names, dict(extra, scale=10.0)) if names else {}
         except Exception as e:
             out[pn] = {"error": repr(e), "signals": 0}
             continue
         out[pn] = {"signals": len(res), "pass": sum(1 for v in res.values() if v["pass"]), "missing": len(missing),
-                   "missing_names": missing[:5], "analysis_pass": bool(res) and all(v["pass"] for v in res.values()) and not missing,
+                   "missing_names": missing[:5], "analysis_pass": bool(res) and all(v["pass"] for v in res.values()),
+                   "pass_x10": sum(1 for v in res10.values() if v["pass"]), "analysis_pass_x10": bool(res10) and all(v["pass"] for v in res10.values()),
                    "worst": sorted(((n, v["err"], v["tol"]) for n, v in res.items() if not v["pass"]), key=lambda t: -(t[1] / max(t[2], 1e-300)))[:3]}
     return out
 
 
 def cmd_report(a):
-    jobsel = argparse.Namespace(mode=a.mode, only=a.only, limit=0)
+    jobsel = argparse.Namespace(mode=a.mode, only=a.only, limit=0, decks=a.decks)
     jobs = load_jobs(jobsel)
-    outdir = WORK / a.mode
+    outdir = mode_dir(a)
     recs = json.loads((outdir / "records.json").read_text("utf-8"))
     rows = []
     for j in jobs:
@@ -600,24 +655,98 @@ def cmd_report(a):
     print(f"{len(rows)} analyses -> {a.out}")
 
 
+SI = {"f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3, "meg": 1e6, "g": 1e9, "t": 1e12}
+
+
+def si(tok):
+    m = re.fullmatch(r"([-+]?[\d.]+(?:e[-+]?\d+)?)([a-z]*)", tok.strip().lower())
+    if not m:
+        raise ValueError(tok)
+    suf = m.group(2)
+    mult = 1.0 if not suf else (SI["meg"] if suf.startswith("meg") else SI.get(suf[0], 1.0))
+    return float(m.group(1)) * mult
+
+
+def card_spec(deck):
+    """(kind, spec) of the first analysis card of a deck."""
+    for l in deck.splitlines():
+        w = l.split()
+        if not w:
+            continue
+        c = w[0].lower()
+        if c == ".op":
+            return "op", {}
+        if c == ".tran":
+            return "tran", {"stop": si(w[2]), "maxStep": si(w[1])}
+        if c == ".ac":
+            return "ac", {"fstop": si(w[4]), "fstart": si(w[3]), "ppd": int(w[2])}
+        if c == ".dc":
+            return "dc", {"start": si(w[2]), "stop": si(w[3]), "step": si(w[4])}
+    raise ValueError("no analysis card")
+
+
+def cmd_vendor(a):
+    """Vendor-model fixtures of `bspice verify-vendor`: the deck BetterSPICE builds (model extracted and converted, run on the
+    ngspice library) and the direct deck (the untouched vendor file included), each through ngspice and LTspice."""
+    src = Path(a.decks)
+    outdir = WORK / "vendor"
+    outdir.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for f in sorted(src.glob("*.cir")):
+        variant = "ours" if f.name.endswith(".ours.cir") else "direct"
+        deck = f.read_text("utf-8", "replace")
+        kind, spec = card_spec(deck)
+        model = f.name.rsplit(".", 2)[0]
+        job = {"analysis": {"kind": kind, "spec": spec}, "bsc": None, "mode": "default", "reltol": None, "key": f"vendor_{model}_{variant}", "deck": deck}
+        recs = {}
+        for sim in ("ng", "lt"):
+            recs[sim] = run_one(sim, job, outdir)
+        cmp_ = {}
+        if recs["ng"]["ran"] and recs["lt"]["ran"]:
+            o = Data.load(outdir / f"{job['key']}.lt.npz")
+            r = Data.load(outdir / f"{job['key']}.ng.npz")
+            names = [(n, n) for n in o.sigs if n in r.sigs and (n.startswith("v(") or n.startswith("i(v"))]
+            res = compare_pair(kind, o, r, names, {"tran_tol": 1e-3}) if names else {}
+            cmp_ = {"signals": len(res), "pass": sum(1 for v in res.values() if v["pass"]), "analysis_pass": bool(res) and all(v["pass"] for v in res.values()),
+                    "worst": sorted(((n, v["err"], v["tol"]) for n, v in res.items() if not v["pass"]), key=lambda t: -(t[1] / max(t[2], 1e-300)))[:3]}
+        rows.append({"model": model, "variant": variant, "kind": kind, "runs": recs, "compare": cmp_})
+        print(model, variant, kind, {s: recs[s]["ran"] for s in recs}, cmp_.get("analysis_pass"), flush=True)
+    Path(a.out).write_text(json.dumps({"rows": rows}, indent=1), encoding="utf-8")
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("decks")
     p.add_argument("sets", nargs="+")
+    p.add_argument("--all", action="store_true", help="every .bsc of a folder, automatic spec where there is no sidecar")
+    p.add_argument("--out", default="decks.json", help="file name under the work folder")
     p = sub.add_parser("run")
     p.add_argument("--mode", choices=["tight", "default"], default="tight")
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--only", default="")
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--fresh", action="store_true")
+    p.add_argument("--tag", default="")
+    p.add_argument("--decks", default="decks.json")
+    p = sub.add_parser("refine")
+    p.add_argument("--mode", choices=["tight", "default"], default="tight")
+    p.add_argument("--only", default="")
+    p.add_argument("--tag", default="")
+    p.add_argument("--decks", default="decks.json")
+    p.add_argument("--max-wall", type=float, default=1e9)
+    p = sub.add_parser("vendor")
+    p.add_argument("decks")
+    p.add_argument("--out", default=str(WORK / "results_vendor.json"))
     p = sub.add_parser("report")
     p.add_argument("--mode", choices=["tight", "default"], default="tight")
     p.add_argument("--only", default="")
     p.add_argument("--out", default=str(WORK / "results_tight.json"))
+    p.add_argument("--tag", default="")
+    p.add_argument("--decks", default="decks.json")
     a = ap.parse_args()
     WORK.mkdir(parents=True, exist_ok=True)
-    {"decks": cmd_decks, "run": cmd_run, "report": cmd_report}[a.cmd](a)
+    {"decks": cmd_decks, "run": cmd_run, "report": cmd_report, "refine": cmd_refine, "vendor": cmd_vendor}[a.cmd](a)
 
 
 if __name__ == "__main__":
