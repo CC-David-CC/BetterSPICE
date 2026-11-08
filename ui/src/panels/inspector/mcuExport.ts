@@ -112,10 +112,12 @@ function rw1(t: Tk[], c: Ctx): string {
     if (x.s === 'dt' && c.dt) { put(c.dt, x); continue; }
     if (x.s === 'Serial' && t[k + 1]?.s === '.' && t[k + 3]?.s === '(') {
       const m = t[k + 2].s, e = close(t, k + 3), args = splitArgs(t.slice(k + 4, e));
-      if (m === 'begin') { k = e; continue; }
+      if (m === 'begin' || m === 'flush' || m === 'end') { k = e; if (t[k + 1]?.s === ';') k++; continue; }
+      // Serial.print leaves the line open, Serial.println ends it
+      const nl = m === 'println';
       const parts = args.map(a => (a.length === 1 && a[0].k === 'str' ? a[0].s : rw1(a, c)));
-      if (c.kind === 'arduino') put(parts.map((p, i) => `Serial.print(${p});${i < parts.length - 1 ? ' Serial.print(\' \');' : ''}`).join(' ') + ' Serial.println();', x);
-      else put(`printf(${JSON.stringify(parts.map(p => (p.startsWith('"') ? '%s' : '%g')).join(' ') + '\n')}${parts.map(p => ', ' + (p.startsWith('"') ? p : `(double)(${p})`)).join('')});`, x);
+      if (c.kind === 'arduino') put(parts.map((p, i) => `Serial.print(${p});${i < parts.length - 1 ? ' Serial.print(\' \');' : ''}`).join(' ') + (nl ? (parts.length ? ' ' : '') + 'Serial.println();' : ''), x);
+      else put(`printf(${JSON.stringify(parts.map(p => (p.startsWith('"') ? '%s' : '%g')).join(' ') + (nl ? '\n' : ''))}${parts.map(p => ', ' + (p.startsWith('"') ? p : `(double)(${p})`)).join('')});`, x);
       k = e; if (t[k + 1]?.s === ';') k++; continue;
     }
     const call = t[k + 1]?.k === 'op' && t[k + 1].s === '(' && !after;

@@ -182,3 +182,16 @@ test('the STM32 file defines each pin name as the id that read_adc and set_pwm_d
   assert.match(h.text, /#define GATE 1 /);
   assert.match(h.text, /set_pwm_duty\(GATE, /);
 });
+
+test('Serial.print leaves the line open, Serial.println ends it, Serial.flush writes nothing', () => {
+  const code = 'pin O = PA5 out\nloop {\n  Serial.print("T="); Serial.print(21.5); Serial.println(" C"); Serial.println(); Serial.flush()\n}\n';
+  const a = exportFirmware(code, 'arduino', {});
+  assert.ok(a.ok);
+  assert.doesNotMatch(a.text, /Serial\.print\("T="\); Serial\.println\(\)/);
+  assert.match(a.text, /Serial\.print\(" C"\); Serial\.println\(\);/);
+  assert.doesNotMatch(a.text, /flush/);
+  const h = exportFirmware(code, 'stm32', {});
+  assert.match(h.text, /printf\("%s"/);
+  assert.match(h.text, /printf\("%s\\n"/);
+  assert.match(h.text, /printf\("\\n"\);/);
+});
