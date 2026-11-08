@@ -1,6 +1,6 @@
 # BetterSPICE on NixOS
 
-BetterSPICE 0.2.1 for Nix and NixOS. The Nix package builds BetterSPICE from source with nixpkgs, so it runs
+BetterSPICE 0.3.2 for Nix and NixOS. The Nix package builds BetterSPICE from source with nixpkgs, so it runs
 on the system's own WebKitGTK 4.1, GTK 3, Mesa and GPU drivers (native hardware rendering), with ngspice from
 nixpkgs (`libngspice`) and the `bspice` command line next to the app.
 
@@ -17,13 +17,13 @@ All of them: the desktop entry with the BetterSPICE icon, the file types `.bsc` 
 
 | File | Use |
 |---|---|
-| `betterspice-flake-0.2.1.tar.gz` (40 MB) | the flake: BetterSPICE's source with `flake.nix`, `flake.lock`, `default.nix` and `nix/` |
-| `betterspice-full-closure-x86_64-linux.nar.zst` (828 MB; 192 store paths, 3.9 GB unpacked) | the built `betterspice-full` and everything it needs (glibc, WebKitGTK, ngspice, the model library), made with `nix-store --export` and compressed with zstd: import it and nothing is built |
-| `STORE-PATHS.txt` | the three package paths in that closure (full, app, models) |
-| `run-betterspice-nixos.sh` | fallback: runs the Full AppImage through `appimage-run` |
-| `README.md` | this file |
+| `betterspice-flake-0.3.2.tar.gz` (46 MB) | the flake: BetterSPICE's source with `flake.nix`, `flake.lock`, `default.nix` and `nix/` |
+| `betterspice-full-closure-x86_64-linux.nar.zst` (837 MB; 192 store paths, 4.0 GB unpacked) | the built `betterspice-full` and everything it needs (glibc, WebKitGTK, ngspice, the model library), made with `nix-store --export` and compressed with zstd: import it and nothing is built |
+| `BetterSPICE-0.3.2-NixOS-STORE-PATHS.txt` | the three package paths in that closure (full, app, models) |
+| `run-betterspice-nixos.sh` (on the 0.2.1 release) | fallback: runs the Full AppImage through `appimage-run` |
+| `BetterSPICE-0.3.2-NixOS-README.md` | this file |
 
-The model library zip the flake needs is in the installer folder: `../../Model-Library/BetterSPICE-0.2.1-Model-Library.zip`.
+The model library has not changed since 0.2.1, so the flake still needs `BetterSPICE-0.2.1-Model-Library.zip` (897 MB): it is on the 0.2.1 release and in the installer folder's `Model-Library`. The prebuilt closure already holds the library.
 
 ## 1. Install from the flake (builds on your machine)
 
@@ -31,8 +31,8 @@ Needs flakes (`nix.settings.experimental-features = [ "nix-command" "flakes" ];`
 minutes and 6 GB of free space in `/nix` while it runs.
 
 ```sh
-tar -xzf betterspice-flake-0.2.1.tar.gz        # -> betterspice-flake-0.2.1/
-cd betterspice-flake-0.2.1
+tar -xzf betterspice-flake-0.3.2.tar.gz        # -> betterspice-flake-0.3.2/
+cd betterspice-flake-0.3.2
 
 # once: the vendor model library is not downloadable, add its zip to the Nix store (only betterspice-full needs it)
 nix-store --add-fixed sha256 /path/to/BetterSPICE-0.2.1-Model-Library.zip
@@ -113,7 +113,7 @@ in {
 
 # or without flakes
 { pkgs, ... }: {
-  home.packages = [ (import /home/you/betterspice-flake-0.2.1 { inherit pkgs; }).betterspice-full ];
+  home.packages = [ (import /home/you/betterspice-flake-0.3.2 { inherit pkgs; }).betterspice-full ];
 }
 ```
 
@@ -122,7 +122,7 @@ The desktop entry and the file types appear after the next login (home-manager l
 
 ## 5. Fallback: the AppImage
 
-If you would rather not build: put `BetterSPICE-0.2.1-Linux-Full-x86_64.AppImage` (from `..`) next to
+If you would rather not build: put a Full AppImage from the releases page (the newest is `BetterSPICE-0.2.2-Linux-Full-x86_64.AppImage`) next to
 `run-betterspice-nixos.sh`, or leave both where they are, and run
 
 ```sh
@@ -165,7 +165,25 @@ libraries, so the native package above is the better choice for the GPU.
 The app's log is `~/.config/BetterSPICE/betterspice.log` (startup times, errors); starting `betterspice` from a
 terminal also shows WebKitGTK's own messages.
 
-## How it was tested (7 November 2026, WSL, Nix 2.35.4 single-user as root, sandbox on, nixpkgs nixos-unstable 1c89083e)
+## How 0.3.2 was tested (9 November 2026, WSL, Nix single-user as root, sandbox on, the flake's own nixpkgs pin)
+
+- `nix build .#betterspice-full` from this tarball on a fresh Arch install with Nix from its package (6 cores, one
+  job): wasm, UI, app and full, with the model library package from the 0.2.1 zip. Store paths: see
+  `BetterSPICE-0.3.2-NixOS-STORE-PATHS.txt`.
+- The prebuilt closure: `zstd -t` passes; imported with `zstd -dc ... | nix-store --import` into an **empty** Nix store
+  on a second, clean Arch install (no WebKitGTK, GTK or ngspice before; 192 paths, `nix-store --verify-path` ok);
+  `nix profile add` of the full path gives `bspice 0.3.2 (engine: linked)`, 702 examples listed, an example simulated
+  through `bspice mcp`, and the TI TLV9062 vendor follower V(OUT) = 1.0001127213482135 V (nixpkgs' ngspice; the same
+  value as 0.2.1). `nix build .#betterspice-full` from the unchanged flake in that store gives the same output path
+  and builds nothing.
+- No file in the installed packages holds a home-folder path or a personal address.
+- Updates: a Nix install has no `update.json` and no patch: an update is a new flake, or a new closure.
+- Not tested for 0.3.2: the window on a virtual display (it was for 0.2.1, see below), a real GPU, Wayland, NVIDIA,
+  NixOS itself (the tests ran on Arch Linux with Nix) and the AppImage fallback. Check on the NixOS machine: the
+  window opens, the scope animates smoothly, `WEBKIT_DISABLE_DMABUF_RENDERER=0 betterspice` (does native DMA-BUF
+  work?), double-click a `.bsc` file, F1.
+
+## How 0.2.1 was tested (7 November 2026, WSL, Nix 2.35.4 single-user as root, sandbox on, nixpkgs nixos-unstable 1c89083e)
 
 - `nix build .#betterspice-full` from this tarball in an empty folder: wasm (2 min), UI, app and the model library
   package built in about 15 minutes (4 cores, one job). Store paths: see `STORE-PATHS.txt`.
