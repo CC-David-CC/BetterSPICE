@@ -130,14 +130,18 @@ pub fn sheet_of(mpn: &str) -> Option<&'static Value> {
     None
 }
 
-fn sheet_value(row: &Value, e: &Value) -> Option<Value> {
+fn sheet_value(row: &Value, e: &Value, model_value: Option<f64>) -> Option<Value> {
     let ds = row["ds"].as_str()?;
     let f = e["fig"].get(ds)?.as_object()?;
     let unit = row["unit"].as_str().unwrap_or("");
     let scale = row["scale"].as_f64();
     let digits = row["digits"].as_u64().unwrap_or(3) as usize;
     let w = |x: f64| fmt_value(x, unit, scale, digits);
-    let (typ, min, max) = (f.get("typ").and_then(|x| x.as_f64()), f.get("min").and_then(|x| x.as_f64()), f.get("max").and_then(|x| x.as_f64()));
+    let (mut typ, mut min, mut max) = (f.get("typ").and_then(|x| x.as_f64()), f.get("min").and_then(|x| x.as_f64()), f.get("max").and_then(|x| x.as_f64()));
+    // a table of magnitudes beside a model number below zero (Vgs(off) of an N-channel JFET): the sheet's range gets the model's sign
+    if row["dsSign"] == "model" && model_value.is_some_and(|v| v < 0.0) {
+        (typ, min, max) = (typ.map(|x| -x), max.map(|x| -x), min.map(|x| -x));
+    }
     let mut parts: Vec<String> = vec![];
     if min.is_some() && max.is_some() && typ.is_none() {
         parts.push(format!("{} to {}", w(min.unwrap()), w(max.unwrap())));
@@ -327,7 +331,7 @@ pub fn build(inp: &Input) -> Option<Value> {
                 }
             }
         }
-        let sv = sheet.and_then(|e| sheet_value(row, e));
+        let sv = sheet.and_then(|e| sheet_value(row, e, if have { value } else { None }));
         let sword = row["ds"].as_str().and_then(|d| sheet.and_then(|e| e["text"].get(d)).and_then(|x| x.as_str()));
         if !have && sv.is_none() && sword.is_none() {
             continue;
