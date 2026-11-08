@@ -223,3 +223,26 @@ test("trigger patterns: decimal, hex and binary with don't-care bits", () => {
   assert.equal(D.parsePattern('hello'), null); assert.equal(D.parsePattern(''), null);
   assert.ok(!D.patternMatches(D.parsePattern('0'), NaN));
 });
+
+test('bus grouping: bits merge into one value, same-instant edges apply together, unknown bits make the bus unknown', async () => {
+  const B = await import('../src/logic/buses.ts');
+  const b0 = edges([[0, 0], [1, 1], [2, 0], [3, 1]], 0), b1 = edges([[0, 0], [2, 1], [3, 1]], 0), b2 = edges([[0, 0], [3, 1]], 0);
+  const m = B.mergeBus([b0, b1, b2]);
+  assert.deepEqual(m.t, [1, 2, 3]); assert.deepEqual(m.v, [1, 2, 7]); assert.equal(m.base, 0);
+  // a counter step 1 -> 2 changes two bits at t = 2: no 0 or 3 appears in between
+  const x = B.mergeBus([edges([[1, 1], [2, 0]], 0), edges([[2, 1]], 0)]);
+  assert.deepEqual(x.v, [1, 2]);
+  const u = B.mergeBus([{ t: [5], v: [1], base: NaN }, edges([[0, 1]], 0)]);
+  assert.ok(Number.isNaN(u.base)); assert.deepEqual(u.v, [3]);
+  assert.equal(B.fmtBus(0x41, 8, 'ascii'), "'A'"); assert.equal(B.fmtBus(0x07, 8, 'ascii'), '0x07');
+  assert.equal(B.fmtBus(5, 4, 'bin'), '0101'); assert.equal(B.fmtBus(NaN, 4, 'hex'), 'X'); assert.equal(B.fmtBus(255, 8, 'dec'), '255');
+});
+
+test('channel guesses from names', () => {
+  assert.deepEqual(D.guessChannels('i2c', ['U1.out2', 'SDA', 'SCL']), { scl: 'SCL', sda: 'SDA' });
+  assert.deepEqual(D.guessChannels('i2c', ['U1.out0', 'U1.out1']), { scl: 'U1.out0', sda: 'U1.out1' });
+  assert.deepEqual(D.guessChannels('uart', ['CLK', 'TX', 'RX']), { line: 'TX' });
+  assert.deepEqual(D.guessChannels('spi', ['CS', 'SCK', 'MOSI', 'MISO']), { clk: 'SCK', mosi: 'MOSI', miso: 'MISO', cs: 'CS' });
+  assert.deepEqual(D.guessChannels('spi', ['a', 'b']), { clk: 'a', mosi: 'b', miso: '', cs: '' });
+  assert.deepEqual(D.guessChannels('uart', []), { line: '' });
+});

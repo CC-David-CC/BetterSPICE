@@ -298,3 +298,21 @@ export function parsePattern(text: string): Pattern | null {
   return null;
 }
 export const patternMatches = (p: Pattern, v: number) => Number.isFinite(v) && ((v >>> 0) & p.mask) === (p.value & p.mask);
+
+/* ------------------------------------------------------------ choosing channels */
+/** A first guess at the channels of a decoder from their names: roles to channel names ('' when none fits). */
+export function guessChannels(kind: 'uart' | 'i2c' | 'spi', names: string[]): Record<string, string> {
+  const find = (re: RegExp, not: string[] = []) => names.find(n => !not.includes(n) && re.test(n.toLowerCase().replace(/^.*\./, ''))) ?? '';
+  const rest = (used: string[]) => names.find(n => !used.includes(n)) ?? '';
+  if (kind === 'uart') return { line: find(/tx|rx|uart|serial|txd|rxd/) || rest([]) };
+  if (kind === 'i2c') {
+    const scl = find(/scl|sclk/) || find(/clk|clock/), sda = find(/sda/, [scl]) || find(/data/, [scl]);
+    const s1 = scl || rest([]);
+    return { scl: s1, sda: sda || rest([s1]) };
+  }
+  const clk = find(/sck|sclk|clk|clock/) || rest([]);
+  const mosi = find(/mosi|copi|sdo|dout/, [clk]) || rest([clk]);
+  const miso = find(/miso|cipo|sdi/, [clk, mosi]);
+  const cs = find(/^(n?cs|ss|nss|sel|cs_?n|csn)\d*$/, [clk, mosi, miso]);
+  return { clk, mosi, miso, cs };
+}
