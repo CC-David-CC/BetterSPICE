@@ -477,8 +477,8 @@ thread_local! {
 
 thread_local! {
     /// Integration method of the circuit being verified (`Spec::method`, or the environment variable
-    /// `BSPICE_VERIFY_METHOD`): `trap` (default), `gear` (ngspice Gear order 2; the built-in engine runs backward
-    /// Euler) or `be` (backward Euler in both).
+    /// `BSPICE_VERIFY_METHOD`): `trap` (default), `gear` (second-order Gear in both)
+    /// or `be` (backward Euler in both).
     static METHOD: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }
 

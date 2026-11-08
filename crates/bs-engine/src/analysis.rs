@@ -552,7 +552,7 @@ pub fn trap_ringing_diag(r: &TrapRing) -> Diag {
             crate::diag::eng(r.pp, "V"),
             crate::diag::eng(r.period(), "s")
         ),
-        "To remove it, set the integration method to Gear or Backward Euler in Setup (F6); the built-in engine runs both as backward Euler. To tell it from real ringing, run once with Gear or Backward Euler: a numerical oscillation is gone, a real ring is still there, only damped (a damped method can also stop a real oscillator from starting, so check that the circuit still does what it did). A real ring that the steps resolve is smooth over several points per cycle and is never flagged. Lowering the maximum step changes it only when that step sets the point spacing (the solver's own error control often does). A real ring as fast as this (a stray L and C) looks the same at a coarse step: set the maximum step to a tenth of its period to see it.",
+        "To remove it, set the integration method to Gear or Backward Euler in Setup (F6); Gear is second order and damps less than Backward Euler, which is first order. To tell it from real ringing, run once with Gear or Backward Euler: a numerical oscillation is gone, a real ring is still there, only damped (a damped method can also stop a real oscillator from starting, so check that the circuit still does what it did). A real ring that the steps resolve is smooth over several points per cycle and is never flagged. Lowering the maximum step changes it only when that step sets the point spacing (the solver's own error control often does). A real ring as fast as this (a stray L and C) looks the same at a coarse step: set the maximum step to a tenth of its period to see it.",
     )
 }
 
