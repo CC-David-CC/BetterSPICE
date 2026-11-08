@@ -602,6 +602,57 @@ fn mcp_says_why_it_works_headless_when_the_app_is_unreachable() {
     let _ = std::fs::remove_dir_all(&cfg_b);
 }
 
+/// `BSPICE_AGENT_TOKEN` names the one token file of a run (tests and scripts use a scratch file so that they never touch
+/// the user's token). The token of the user's older settings folder was still consulted behind it: a scratch `serve`
+/// adopted the running app's token and wrote it into the scratch file, and a client with no scratch token file
+/// connected with the user's token. (Found 2026-11-08 in the viewer, MCP and update hunt.)
+#[test]
+fn a_token_file_named_by_the_environment_never_falls_back_to_the_users_token() {
+    let cfg = scratch("tokenenv");
+    let c = cfg.to_string_lossy().to_string();
+    let old_dir = cfg.join("BetterSPICE");
+    std::fs::create_dir_all(&old_dir).unwrap();
+    let users = "USERTOKEN0123456789USERTOKEN0123";
+    std::fs::write(old_dir.join("agent-token"), users).unwrap();
+    std::fs::create_dir_all(cfg.join(".bspice")).unwrap();
+    std::fs::write(cfg.join(".bspice").join("agent-token"), users).unwrap();
+    let own = cfg.join("own-token");
+    let port = "47989";
+    struct Kill(std::process::Child);
+    impl Drop for Kill {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+        }
+    }
+    let serve = Kill(
+        Command::new(bin())
+            .args(["serve", "--port", port])
+            .env("APPDATA", &c)
+            .env("USERPROFILE", &c)
+            .env("XDG_CONFIG_HOME", &c)
+            .env("BSPICE_AGENT_TOKEN", &own)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let t0 = std::time::Instant::now();
+    while !own.is_file() && t0.elapsed() < Duration::from_secs(30) {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let made = std::fs::read_to_string(&own).unwrap_or_default();
+    assert!(made.trim().len() >= 16, "the server made its own token file");
+    assert_ne!(made.trim(), users, "the scratch server adopted the user's token");
+    assert_eq!(std::fs::read_to_string(old_dir.join("agent-token")).unwrap(), users, "the user's token file was changed");
+    // a client whose own token file is missing says so, instead of connecting with the user's token
+    let mut m = Mcp::start(&[("BSPICE_PORT", port), ("APPDATA", &c), ("USERPROFILE", &c), ("XDG_CONFIG_HOME", &c), ("BSPICE_AGENT_TOKEN", &cfg.join("missing-token").to_string_lossy())]);
+    let t = m.tool_text("select", json!({"ids": ["R1"]}));
+    assert!(t.contains("no agent token"), "{t}");
+    drop(m);
+    drop(serve);
+    let _ = std::fs::remove_dir_all(&cfg);
+}
+
 /// A window that reloads (or a browser tab that closes) mid-request never answers: the agent waited for the full
 /// timeout, 600 s for an analysis. bridge.closed now answers every waiting request at once.
 #[test]
