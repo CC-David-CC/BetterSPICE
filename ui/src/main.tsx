@@ -18,4 +18,11 @@ document.addEventListener('contextmenu', e => {
 
 startOverstress();
 render(<App />, document.getElementById('app')!);
+// the startup splash (index.html) fades once the first frame of the UI is drawn
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  const sp = document.getElementById('splash');
+  if (!sp) return;
+  sp.style.opacity = '0';
+  setTimeout(() => sp.remove(), 320);
+}));
 installTutorial();

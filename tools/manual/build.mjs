@@ -8,7 +8,7 @@
 // build checks every internal link and that the tag tree survived.
 //   node tools/manual/build.mjs
 import { createRequire } from 'node:module';
-import { writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { writeFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
@@ -21,6 +21,8 @@ const require = createRequire(path.join(root, 'ui', 'package.json'));
 const puppeteer = require('puppeteer-core');
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const tmp = os.tmpdir();
+// the cover's wordmark: the GitHub banner's lockup in Barlow outlines (docs/readme/brand/make_brand.py)
+const WORDMARK_SVG = readFileSync(path.join(root, 'docs', 'readme', 'brand', 'betterspice-wordmark-on-dark.svg'), 'utf8').replace('<svg ', '<svg style="width:170mm;height:auto;display:block" ');
 
 const strip = s => String(s).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 const cssStr = s => '"' + strip(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
@@ -141,8 +143,8 @@ function assemble(pages, guide = false) {
   const sections = [];
   // cover
   sections.push(`<div class="cover" id="cover">
-  <div class="covmark">${MARK(150)}</div>
-  <div class="covtext"><div class="covname">BETTER<b>SPICE</b></div><div class="covtag">Circuit simulator</div>
+  <div class="covmark">${WORDMARK_SVG}</div>
+  <div class="covtext"><div class="covtag">Live circuit simulator</div>
     ${has('live-run') ? `<div class="covshot"><img src="img/live-run.jpg" alt="An active high-pass filter running in BetterSPICE, with coloured wires and the scope"></div>` : ''}</div>
   <div class="covfoot"><div>User manual</div><div>Version ${VERSION} &nbsp;&middot;&nbsp; ${DATE}</div><div>Windows desktop app and browser</div></div>
 </div>`);

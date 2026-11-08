@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { openMenu, viewMode, docTitle, docSaved, followAI, agentSeen, type ViewMode } from '@/state/ui';
 import { commandsVersion, menuCommands, type Command } from './commands';
-import { Logo } from './icons';
+import { Wordmark } from './icons';
 import { UpdatePill } from './Updates';
 import { exampleMenuExtras } from '@/panels/examples/menu';
 import { filePath, docs as tabs, activeDoc } from '@/state/circuit';
@@ -148,7 +148,7 @@ export function MenuBar() {
   }, []);
   return (
     <nav class="menu" ref={ref} aria-label="Main menu">
-      <div class="mark"><Logo /><span>BETTER</span><b>SPICE</b></div>
+      <div class="mark"><Wordmark height={20} /></div>
       {MENUS.map(m => <Menu key={m} name={m} />)}
       <div class="right">
         <UpdatePill />

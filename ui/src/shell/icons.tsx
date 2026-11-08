@@ -1,3 +1,4 @@
+import { WORDMARK } from './wordmark';
 // Toolbar / UI icons, 20x20 line drawings from the approved design (the design mockup).
 const ICONS: Record<string, string> = {
   popout: 'M11 3 L17 3 L17 9 M17 3 L9 11 M14 12 L14 17 L3 17 L3 6 L8 6',
@@ -59,6 +60,19 @@ export function Icon({ name, size = 19 }: { name: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
       <path d={ICONS[name] ?? ''} />
+    </svg>
+  );
+}
+
+/** The BetterSPICE wordmark (the GitHub banner's lockup, Barlow outlines): BETTER in the text colour, SPICE and the
+ *  trace in the accent, so it follows the theme. `height` in px; the width follows. The plain Logo stays for small spots. */
+export function Wordmark({ height = 20, title = 'BetterSPICE' }: { height?: number; title?: string }) {
+  const w = (WORDMARK.w / WORDMARK.h) * height;
+  return (
+    <svg class="wordmark" width={w.toFixed(1)} height={height} viewBox={`0 0 ${WORDMARK.w} ${WORDMARK.h}`} role="img" aria-label={title}>
+      <path d={WORDMARK.trace} stroke="var(--accent)" stroke-width={WORDMARK.rule} fill="none" stroke-linejoin="round" />
+      <path d={WORDMARK.better} fill="currentColor" />
+      <path d={WORDMARK.spice} fill="var(--accent-text, var(--accent))" />
     </svg>
   );
 }

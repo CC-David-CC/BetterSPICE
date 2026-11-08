@@ -10,6 +10,7 @@ import type { Cue, Sel, Step } from './types';
 import { place, type Place, type R } from './layout';
 import { askLeave, back, chaptersOf, chooser, ctx, curStep, dismissWelcome, exit, hintText, last, next, nudge, openChapters, pos, saved, startFull, startQuick, stepsOf, tryState, totalSteps } from './store';
 import { enterPractice, practiceTab } from './practice';
+import { Wordmark } from '@/shell/icons';
 
 const nf = new Intl.NumberFormat('en-US');
 /** {models} and {examples} come from the app, so a count is never typed into a step */
@@ -339,7 +340,7 @@ function Welcome() {
     <div class="tut-root">
       <div class="tut-dim plain" />
       <div ref={ref} class="tut-card tut-wel tut-ctr" role="dialog" aria-modal="true" aria-labelledby="tut-wt" tabIndex={-1}>
-        <div class="tut-h"><span style={{ color: 'var(--accent)' }}>{document.querySelector('.mark svg') && <span dangerouslySetInnerHTML={{ __html: document.querySelector('.mark svg')!.outerHTML }} />}</span><span class="eyebrow">Welcome to BetterSPICE</span></div>
+        <div class="tut-h"><Wordmark height={26} /><span class="eyebrow">Welcome</span></div>
         <h1 id="tut-wt">Learn it by using it</h1>
         <p class="lead">Two ways in. Both run on a practice circuit in its own tab, so nothing of yours is touched. You can leave at any step.</p>
         <div class="tut-opts">
