@@ -40,8 +40,8 @@ export default function (def) {
     S.v('V matched', 'O1').v('V mismatched', 'O2').v('V with cdiff', 'O3');
   });
 
-  def({ slug: 'quarter-bridge-nonlinearity-half-bridge', category: 'Sensors', name: 'Strain gauge bridge: a quarter bridge is nonlinear, a half bridge is not',
-    description: 'A 350 ohm bridge with 5 V excitation reads a 10 percent resistance change. With one active arm (quarter bridge) the output is V x / (4 + 2x), which is 4.8 percent less than the small-signal V x / 4 that the gain is usually calculated from. With two active arms of opposite sign (half bridge) the output is exactly V x / 2 and doubles the sensitivity. Both bridges drive an ideal differential amplifier of gain 10.',
+  def({ slug: 'quarter-bridge-nonlinearity-half-bridge', category: 'Sensors', name: 'Resistive bridge: a quarter bridge is nonlinear, a half bridge is not',
+    description: 'A 350 ohm bridge with 5 V excitation reads a 10 percent resistance change, a large signal chosen to make the error visible (a strain gauge changes by 0.1 to 0.5 percent). With one active arm (quarter bridge) the output is V x / (4 + 2x), which is 4.8 percent less than the small-signal V x / 4 that the gain is usually calculated from. With two active arms of opposite sign (half bridge) the output is exactly V x / 2 and doubles the sensitivity. Both bridges drive an ideal differential amplifier of gain 10.',
     sim: SIM(1e-4, 5e-3, 3, 2e-3) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VEX'] });
     S.DC('VX', 'VEX', 5, 0, 0);

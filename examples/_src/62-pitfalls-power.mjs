@@ -128,18 +128,18 @@ export default function (def) {
   });
 
   def({ slug: 'bulk-capacitor-ripple-current-esr-heating', category: 'Diode circuits', name: 'Bulk capacitor ripple current: the ESR turns it into heat',
-    description: 'A bridge rectifier charges a 2200 uF reservoir in short pulses that carry much more than the 0.9 A average load current. The RMS current through the capacitor is roughly twice the load current and flows through its ESR: 0.3 ohm of a general-purpose electrolytic dissipates 1.2 W of heat in the can, 0.03 ohm of a low-ESR type about a seventh of that. The pulses are also what the ripple rating on the datasheet refers to.',
+    description: 'A bridge rectifier charges a 2200 uF reservoir in short pulses that carry much more than the 0.9 A average load current. The RMS current through the capacitor is roughly twice the load current and flows through its ESR: 0.1 ohm of a general-purpose electrolytic dissipates 0.5 W of heat in the can, 0.03 ohm of a low-ESR type about a third of that. The pulses are also what the ripple rating on the datasheet refers to.',
     sim: SIM(5e-5, 0.2, 25, 0.02) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     S.V('V1', 'vsin', 'AC', 'ACN', { amp: 18, freq: 50 }, 0, 0); S.R('RW', 'ACN', 0, 0.001, 1.0, 1.6);
-    for (const [k, row, esr] of [[1, -2.4, 0.3], [2, 3.8, 0.03]]) {
+    for (const [k, row, esr] of [[1, -2.4, 0.1], [2, 3.8, 0.03]]) { // 0.1 ohm: a general-purpose 2200 uF / 25 V electrolytic is 0.07 to 0.1 ohm (tan delta 0.14 at 120 Hz), 0.3 ohm was three times too high
       S.off((k - 1) * 8, -row + -2.4);
       S.D('DA' + k, 'AC', 'P' + k, D4007, 2.2, row - 1.0); S.D('DB' + k, 'ACN', 'P' + k, D4007, 2.2, row + 0.6);
       S.D('DC' + k, 'N' + k, 'AC', D4007, 3.4, row - 1.0); S.D('DD' + k, 'N' + k, 'ACN', D4007, 3.4, row + 0.6);
       S.C('CB' + k, 'P' + k, 'N' + k, 2200e-6, 4.8, row, 'v', { esr }); S.R('RL' + k, 'P' + k, 'N' + k, 15, 5.8, row, 'v');
       S.R('RG' + k, 'N' + k, 0, 0.001, 6.6, row + 1.4, 'v');
     }
-    S.v('V cap1', 'P1').v('V cap2', 'P2').i('I cap esr 0p3', 'CB1').i('I cap esr 0p03', 'CB2');
+    S.v('V cap1', 'P1').v('V cap2', 'P2').i('I cap esr 0p1', 'CB1').i('I cap esr 0p03', 'CB2');
   });
 
   def({ slug: 'liion-undervoltage-cutoff-versus-unprotected', category: 'Batteries and charging', name: 'Li-ion over-discharge: a cut-off switch stops at 3.2 V, the unprotected cell runs on',
@@ -187,8 +187,8 @@ export const checks = {
     ...near(R, 'output at 10 V, 270 ohm', R.v('OUT_TYPICAL', 0.03), 4.856, 0.03), ...near(R, 'output at 10 V, 180 ohm', R.v('OUT_WORST_CASE', 0.03), 5.133, 0.03),
     ...near(R, 'zener current at 16 V no load, 270 ohm', -R.v('I(DZ1)', 0.09), 0.0396, 0.003), ...near(R, 'zener current at 16 V no load, 180 ohm', -R.v('I(DZ2)', 0.09), 0.059, 0.003), ...near(R, 'zener power at 16 V, 180 ohm (W)', -R.v('I(DZ2)', 0.09) * R.v('OUT_WORST_CASE', 0.09), 0.317, 0.02)],
   'bulk-capacitor-ripple-current-esr-heating': R => [
-    ...near(R, 'RMS ripple current, 0.3 ohm', rms(R, 'I(CB1)', 0.1), 1.96, 0.08), ...near(R, 'RMS ripple current, 0.03 ohm', rms(R, 'I(CB2)', 0.1), 2.28, 0.08),
-    ...near(R, 'ESR heat, 0.3 ohm (W)', rms(R, 'I(CB1)', 0.1) ** 2 * 0.3, 1.15, 0.1), ...near(R, 'ESR heat, 0.03 ohm (W)', rms(R, 'I(CB2)', 0.1) ** 2 * 0.03, 0.156, 0.02)],
+    ...near(R, 'RMS ripple current, 0.1 ohm', rms(R, 'I(CB1)', 0.1), 2.19, 0.08), ...near(R, 'RMS ripple current, 0.03 ohm', rms(R, 'I(CB2)', 0.1), 2.28, 0.08),
+    ...near(R, 'ESR heat, 0.1 ohm (W)', rms(R, 'I(CB1)', 0.1) ** 2 * 0.1, 0.48, 0.05), ...near(R, 'ESR heat, 0.03 ohm (W)', rms(R, 'I(CB2)', 0.1) ** 2 * 0.03, 0.156, 0.02)],
   'liion-undervoltage-cutoff-versus-unprotected': R => {
     const cut = R.edges('LOAD_PROTECTED', 'fall', 1.5)[0];
     return [...near(R, 'cut-off time (s)', cut, 5.13, 0.3), ...near(R, 'cell at 1 s', R.v('PROTECTED', 1), 3.598, 0.02), ...near(R, 'unprotected cell at the end', R.v('UNPROTECTED', 29), 2.964, 0.02), ...near(R, 'protected cell at the end', R.v('PROTECTED', 29), 3.233, 0.03), ...near(R, 'protected cell just before the cut-off', R.v('PROTECTED', cut - 0.01), 3.2, 0.015), ...near(R, 'protected load at the end', R.v('LOAD_PROTECTED', 29), 0, 0.01)];
