@@ -26,6 +26,10 @@ pub struct Live {
     /// A topology edit just replaced the engine and no step has been taken since (its first step may start from a poor
     /// guess: see `advance`).
     fresh_edit: bool,
+    /// The convergence doctor may retry a failed step (see `rescue_step`).
+    rescue: bool,
+    /// Notes the doctor left before the first `advance` (the starting point needed help): handed out with its report.
+    notes: Vec<Diag>,
 }
 
 /// Scope rows taken inside the step loop, so a row costs a few reads instead of a return to the caller and a refresh of
@@ -134,6 +138,11 @@ fn live_dt(c: &Circuit) -> f64 {
 impl Live {
     /// Build the simulator and solve the DC operating point.
     pub fn new(c: &Circuit) -> Result<Live, Vec<Diag>> {
+        Live::new_with(c, &crate::analysis::SimOptions::default())
+    }
+
+    /// `new` with solver settings (the defaults for the live view; tests and the convergence doctor use others).
+    pub fn new_with(c: &Circuit, o: &crate::analysis::SimOptions) -> Result<Live, Vec<Diag>> {
         // like every analysis and `edit`: a circuit that was only parsed (not `load`ed) must give
         // diagnostics, not an out-of-range pin index in a device constructor
         let d = crate::checks::check(c);
@@ -141,13 +150,35 @@ impl Live {
             return Err(d);
         }
         let mut eng = Engine::new(c)?;
+        o.apply(&mut eng);
+        let mut notes = Vec::new();
         if crate::analysis::needs_uic(c) || starts_at_rest(c) {
             eng.uic_start();
-        } else {
-            eng.op().map_err(|d| vec![d])?;
+        } else if let Err(first) = eng.op() {
+            // the convergence doctor for the starting point: the same rungs as an operating-point analysis
+            let errs = vec![first];
+            if !o.rescue || !crate::doctor::is_convergence_failure(&errs) {
+                return Err(errs);
+            }
+            let mut found = None;
+            for r in crate::doctor::rungs(o, 0.0, false) {
+                let Ok(mut e2) = Engine::new(c) else { break };
+                r.opts.apply(&mut e2);
+                if e2.op().is_ok() {
+                    found = Some((e2, r));
+                    break;
+                }
+            }
+            match found {
+                Some((e2, r)) => {
+                    notes.push(crate::doctor::success(c, &errs, &r, 0.0));
+                    eng = e2;
+                }
+                None => return Err(errs),
+            }
         }
         eng.start_tran(live_dt(c));
-        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), sampler: None, stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new(), fresh_edit: false };
+        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), sampler: None, stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new(), fresh_edit: false, rescue: o.rescue, notes };
         l.init_readouts();
         // initial value of every digital channel at t = 0
         l.eng.record_digital();
@@ -191,6 +222,7 @@ impl Live {
     /// Step until `sim_seconds` of simulated time passed or `max_wall_ms` elapsed.
     pub fn advance(&mut self, sim_seconds: f64, max_wall_ms: f64) -> Report {
         let mut rep = Report { t: self.eng.t, ..Report::default() };
+        rep.diags.append(&mut self.notes);
         if let Some(d) = &self.stopped {
             rep.stopped = true;
             rep.diags.push(d.clone());
@@ -216,6 +248,17 @@ impl Live {
                     continue;
                 }
             }
+            // the convergence doctor: a step that did not converge is tried again with other settings, kept once one works
+            let stepped = match stepped {
+                Err(d) if self.rescue && crate::doctor::is_convergence_failure(std::slice::from_ref(&d)) => match self.rescue_step(&d) {
+                    Some(note) => {
+                        rep.diags.push(note);
+                        Ok(())
+                    }
+                    None => Err(d),
+                },
+                other => other,
+            };
             if let Err(d) = stepped {
                 self.stopped = Some(d.clone());
                 rep.diags.push(d);
@@ -266,6 +309,63 @@ impl Live {
             rep.wall_ms = now - s;
         }
         rep
+    }
+
+    /// The convergence doctor for the live view: the failed step is tried again with a patient DC solve, a raised gmin,
+    /// Gear and a smaller maximum step, one after another and keeping what was changed once a step goes through. Returns
+    /// the note for the Diagnostics panel when one worked (the engine is left with those settings), else restores the
+    /// settings and returns None.
+    fn rescue_step(&mut self, first: &Diag) -> Option<Diag> {
+        use serde_json::json;
+        let saved = (self.eng.opts.clone(), self.eng.force_be, self.eng.max_step);
+        let was_gear = self.eng.gear2;
+        let ms = self.eng.max_step;
+        let mut rungs: Vec<(String, serde_json::Value)> = vec![("a slower, finer DC solve and more Newton iterations".into(), serde_json::Value::Null)];
+        for g in [1e-9, 1e-7] {
+            if self.eng.opts.gmin < g {
+                rungs.push((format!("a gmin of {} (the conductance that holds a net with no DC path to ground)", crate::diag::eng(g, "S")), json!({ "gmin": g })));
+            }
+        }
+        if !self.eng.force_be && !self.eng.gear2 {
+            rungs.push(("Gear integration (second order, damps ringing)".into(), json!({ "method": "gear" })));
+        }
+        if ms.is_finite() {
+            rungs.push((format!("a maximum step of {}", crate::diag::eng(ms / 10.0, "s")), json!({ "maxStep": ms / 10.0 })));
+        }
+        // each rung adds to the ones before it: they are cumulative here (the run is already under way)
+        for (words, apply) in rungs {
+            if apply.is_null() {
+                self.eng.opts.patient = true;
+                self.eng.opts.itl_dc = self.eng.opts.itl_dc.max(400);
+                self.eng.opts.itl_tran = self.eng.opts.itl_tran.max(100);
+            } else if let Some(g) = apply.get("gmin").and_then(|v| v.as_f64()) {
+                self.eng.opts.gmin = self.eng.opts.gmin.max(g);
+            } else if apply.get("method").is_some() {
+                self.eng.gear2 = true;
+            } else if let Some(m) = apply.get("maxStep").and_then(|v| v.as_f64()) {
+                self.eng.set_max_step(m);
+            }
+            if self.eng.step().is_ok() {
+                // what the user can write into the setup to start this way: everything changed so far
+                let mut all = serde_json::Map::new();
+                if self.eng.opts.gmin > saved.0.gmin {
+                    all.insert("gmin".into(), json!(self.eng.opts.gmin));
+                }
+                if self.eng.gear2 && !was_gear {
+                    all.insert("method".into(), json!("gear"));
+                }
+                if self.eng.max_step < saved.2 {
+                    all.insert("maxStep".into(), json!(self.eng.max_step));
+                }
+                let apply = if all.is_empty() { serde_json::Value::Null } else { all.into() };
+                return Some(crate::doctor::note(&self.circuit, std::slice::from_ref(first), &words, &apply));
+            }
+        }
+        self.eng.opts = saved.0;
+        self.eng.gear2 = was_gear;
+        self.eng.force_be = saved.1;
+        self.eng.set_max_step(if saved.2.is_finite() { saved.2 } else { 0.0 });
+        None
     }
 
     /// Rebuild the engine for the circuit as it is, from the document's start state (rest, or the operating point), at the

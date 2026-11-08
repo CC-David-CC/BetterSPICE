@@ -82,7 +82,7 @@ pub fn tools() -> Vec<Value> {
         ),
         tool("get_measurements", "Min, max, mean, RMS, peak-peak and final value of each signal of the last run (or the live probes in the app).", json!({"names": {"type": "array", "items": {"type": "string"}}}), &[]),
         tool("get_waveform", "Samples of one signal of the last run, e.g. V(OUT) or I(R1), decimated to maxPoints.", json!({"name": {"type": "string"}, "maxPoints": {"type": "integer"}, "from": {"type": "number"}, "to": {"type": "number"}}), &["name"]),
-        tool("get_diags", "Diagnostics (errors and warnings) for the open circuit, each with code, message, fix and the parts/points involved.", json!({}), &[]),
+        tool("get_diags", "Diagnostics (errors and warnings) for the open circuit, each with code, message, fix and the parts/points involved. Includes the rating and stress warnings (W_OVER_POWER, W_OVER_VOLTAGE, W_OVER_CURRENT, W_DIODE_ACROSS_SOURCE) and the convergence doctor's note (W_CONVERGENCE_AIDS, with `apply`, the setup change that fixes it).", json!({}), &[]),
         tool("screenshot", "PNG of the schematic: the user's exact pixels when the app is running, else a headless render.", json!({}), &[]),
         tool("list_parts", "Parts in the library (.bspart): mpn, manufacturer, kind, description. Optional text query.", json!({"query": {"type": "string"}}), &[]),
         tool(
@@ -559,7 +559,13 @@ impl Headless {
             }
             "get_diags" => {
                 let d = self.doc_mut()?.to_string();
-                Ok(json!({"diags": crate::sim::validate_in(&d, self.path.as_deref())}))
+                let mut diags = crate::sim::validate_in(&d, self.path.as_deref());
+                // the pre-solve checks, then the operating point: its run-time warnings (a diode across a source, a part over a
+                // rating it carries) and the convergence doctor's note, as the window lists them
+                if !diags.iter().any(|x| x.is_error()) {
+                    diags.extend(crate::sim::op_diags(&d, self.path.as_deref()));
+                }
+                Ok(json!({"diags": diags}))
             }
             "screenshot" => {
                 let d = self.doc_mut()?.clone();

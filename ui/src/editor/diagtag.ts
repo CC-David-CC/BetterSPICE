@@ -8,6 +8,7 @@ const TITLE: Record<string, string> = {
   E_NEWTON: 'Did not converge', E_TIMESTEP: 'Step too small', E_MODEL: 'Model problem', E_SCRIPT: 'Script error',
   E_PARSE: 'Unreadable', E_NUMERIC: 'Numeric error',
   W_MODEL_RETIRED: 'Retired model', W_LIVE_GENERIC: 'Generic in live view',
+  W_OVER_POWER: 'Over power rating', W_OVER_VOLTAGE: 'Over voltage rating', W_OVER_CURRENT: 'Over current rating', W_DIODE_ACROSS_SOURCE: 'Diode across source',
   W_CONVERT: 'Converted model', W_TRAP_RINGING: 'Re-run with Gear', W_CONVERGENCE_AIDS: 'Convergence aids', W_SAVE_PROBES: 'Probes only',
 };
 

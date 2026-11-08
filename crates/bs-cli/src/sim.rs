@@ -80,6 +80,26 @@ pub fn validate_in(json: &str, path: Option<&std::path::Path>) -> Vec<DiagJson> 
     validate(json)
 }
 
+/// The diagnostics of an operating point: its run-time warnings (a diode across a source, a part over a rating it carries,
+/// the convergence doctor's note) or, if it fails, the errors. Empty without the engine or when the circuit does not load.
+pub fn op_diags(json: &str, path: Option<&std::path::Path>) -> Vec<DiagJson> {
+    #[cfg(feature = "engine")]
+    {
+        let loaded = match path.and_then(|p| p.parent()) {
+            Some(base) => imp::load_in(json, base).ok(),
+            None => bs_engine::load(json).ok(),
+        };
+        if let Some(c) = loaded {
+            return match bs_engine::analysis::op(&c) {
+                Ok(r) => imp::conv(r.diags),
+                Err(d) => imp::conv(d),
+            };
+        }
+    }
+    let _ = (json, path);
+    Vec::new()
+}
+
 /// A `.bsc` file's text (bs_cli::fsx::read_text: BOM dropped, folders / binary / non-UTF-8 files named), as a Diag.
 pub fn read_file(path: &std::path::Path) -> Result<String, Vec<DiagJson>> {
     crate::fsx::read_text(path).map_err(|m| vec![DiagJson::error("E_FILE", m, "Pass an existing .bsc file (paths are relative to the current directory).")])
@@ -220,6 +240,7 @@ mod imp {
                 parts: x.parts,
                 at: x.at,
                 time: x.time,
+                apply: x.apply,
             })
             .collect()
     }

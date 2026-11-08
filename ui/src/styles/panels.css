@@ -221,6 +221,18 @@ table.meas tr.sel td { color: var(--accent-text); }
   display: grid; grid-template-columns: 10px 130px minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; width: 100%;
   padding: 8px 14px; border: 0; border-bottom: 1px solid var(--rule); background: none; color: var(--text); text-align: left;
 }
+.diag-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.diag-wrap .diag-list { position: static; flex: 1; min-height: 0; }
+.diag-bar { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--rule); flex: none; flex-wrap: wrap; }
+.diag-bar .diag-q { height: 24px; min-width: 160px; flex: 1 1 160px; max-width: 320px; }
+.diag-bar select.input { height: 24px; margin-left: 4px; }
+.diag-gh { margin: 0; padding: 6px 14px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--panel); position: sticky; top: 0; border-bottom: 1px solid var(--rule); }
+.diag-more { margin: 8px 14px; }
+.diag-gh .dock-meta { margin-left: 8px; letter-spacing: 0; }
+.dwhy { grid-column: 3; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.dwhy a { color: var(--accent); margin-left: 4px; }
+.diag-row.doctor { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.dtag { color: var(--accent); font-weight: 700; margin-right: 4px; }
 .diag-row:hover, .diag-row.on { background: var(--raised); }
 div.diag-row { cursor: pointer; }
 .dfix .dqf { height: 22px; margin-left: 8px; padding: 0 8px; font-size: 11px; }
@@ -1025,3 +1037,8 @@ label.btn2 { display: inline-flex; align-items: center; cursor: pointer; }
 .lg-trow:hover { background: var(--raised); }
 .lg-trow .t, .lg-trow .k, .lg-trow .n { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lg-trow.err .v, .lg-trow .e { color: var(--danger); }
+
+/* ---------- long-run notice in the Analysis view ---------- */
+.an-notice { margin: 6px 12px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 4px; background: color-mix(in srgb, var(--warn) 8%, transparent); font-size: 12px; }
+.an-drawbacks { margin: 4px 0 6px 18px; padding: 0; color: var(--muted); }
+.an-notice-btns { display: flex; gap: 8px; }

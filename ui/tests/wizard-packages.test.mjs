@@ -94,5 +94,7 @@ test('the inspector: chip sizes only on resistors, capacitors, inductors and LED
     const chip = k.pkgs.filter(p => CHIP.some(c => p.name.includes(c)));
     if (chip.length) assert.ok(/^(res|cap-mlcc|ind|led)$/.test(k.id), `${k.id}: ${chip.map(p => p.name)}`);
   }
-  for (const t of ['ldo', 'reg', 'opamp', 'nmos', 'npn', 'comparator', 'ctrl', 'timer555']) assert.equal(KINDS.find(k => k.has(t, undefined)), undefined, `${t} shows a package list`);
+  // transistors carry maximum ratings (voltage classes, never chip sizes): see the check on the chip names above
+  assert.ok(KINDS.find(k => k.has('nmos', undefined))?.pkgs.every(p => p.group === 'Voltage class'));
+  for (const t of ['ldo', 'reg', 'opamp', 'comparator', 'ctrl', 'timer555']) assert.equal(KINDS.find(k => k.has(t, undefined)), undefined, `${t} shows a package list`);
 });

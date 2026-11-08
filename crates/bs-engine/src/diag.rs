@@ -32,6 +32,16 @@ pub mod codes {
     pub const W_ISO_TIED: &str = "W_ISO_TIED";
     /// A two-terminal part (resistor, capacitor, diode, LED) has both pins on one net: a wire runs across it.
     pub const W_PART_SHORTED: &str = "W_PART_SHORTED";
+    /// The first run failed to converge and a retry with other settings worked (the convergence doctor).
+    pub const W_CONVERGENCE_AIDS: &str = "W_CONVERGENCE_AIDS";
+    /// A part runs over its power rating.
+    pub const W_OVER_POWER: &str = "W_OVER_POWER";
+    /// A part sees more voltage than its rating (a capacitor's working voltage, a semiconductor's Vmax, a diode's reverse voltage).
+    pub const W_OVER_VOLTAGE: &str = "W_OVER_VOLTAGE";
+    /// A part carries more current than its rating (an inductor's rated current, a diode's forward current, a transistor's Imax).
+    pub const W_OVER_CURRENT: &str = "W_OVER_CURRENT";
+    /// A diode or LED sits straight across an ideal voltage source: nothing limits its current.
+    pub const W_DIODE_ACROSS_SOURCE: &str = "W_DIODE_ACROSS_SOURCE";
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -52,6 +62,10 @@ pub struct Diag {
     /// Simulation time when it happened.
     #[serde(default)]
     pub time: Option<f64>,
+    /// Setup changes that make the fix: `{"method": "gear", "maxStep": 2e-7}` (the transient Setup's field names, as in
+    /// `sim.simulate`). The "Fix convergence" button writes them; absent for every other diagnostic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apply: Option<serde_json::Value>,
 }
 
 impl Diag {
@@ -64,6 +78,7 @@ impl Diag {
             parts: Vec::new(),
             at: Vec::new(),
             time: None,
+            apply: None,
         }
     }
     pub fn warning(code: &str, message: impl Into<String>, fix: impl Into<String>) -> Diag {
@@ -88,6 +103,10 @@ impl Diag {
                 self.at.push(a);
             }
         }
+        self
+    }
+    pub fn with_apply(mut self, apply: serde_json::Value) -> Diag {
+        self.apply = Some(apply);
         self
     }
     pub fn at_time(mut self, t: f64) -> Diag {

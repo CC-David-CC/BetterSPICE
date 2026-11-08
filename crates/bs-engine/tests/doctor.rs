@@ -1,0 +1,120 @@
+//! The convergence doctor (doctor.rs): a run that fails to converge is retried with a ladder of settings, the first that
+//! works is used and named, and a run that converges is never touched.
+use bs_engine::analysis::{op_with, tran_with, Method, SimOptions};
+use bs_engine::doctor;
+use bs_engine::*;
+
+fn verif(name: &str) -> Circuit {
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../verification/circuits").join(name);
+    load_path(&p).unwrap_or_else(|d| panic!("{name}: {d:#?}"))
+}
+
+/// Two Newton iterations are too few for a diode at the operating point: the plain run stops with E_NEWTON.
+fn starved(c: &Circuit, rescue: bool) -> SimOptions {
+    SimOptions { itl_dc: 3, itl_tran: 3, rescue, ..SimOptions::for_circuit(c) }
+}
+
+#[test]
+fn operating_point_fails_without_the_doctor_and_passes_with_it() {
+    let c = verif("diode_ac.bsc");
+    let e = op_with(&c, &starved(&c, false)).unwrap_err();
+    assert_eq!(e[0].code, codes::E_NEWTON, "{e:?}");
+    let r = op_with(&c, &starved(&c, true)).unwrap_or_else(|d| panic!("{d:#?}"));
+    let n = r.diags.iter().find(|d| d.code == codes::W_CONVERGENCE_AIDS).expect("a note");
+    assert!(n.message.contains("a slower, finer DC solve and more Newton iterations") && n.message.contains("converged"), "{}", n.message);
+    // the answer is the one a run with enough iterations gives
+    let good = op_with(&c, &SimOptions::for_circuit(&c)).unwrap();
+    for (a, b) in r.node_v.iter().zip(&good.node_v) {
+        assert!((a - b).abs() <= 1e-9 * (1.0 + b.abs()), "{a} against {b}");
+    }
+}
+
+#[test]
+fn transient_fails_without_the_doctor_and_passes_with_it() {
+    let c = verif("cmc_curve_100k.bsc");
+    let (stop, ms) = (c.file.sim.simulate.as_ref().and_then(|s| s.stop).unwrap(), c.file.sim.simulate.as_ref().and_then(|s| s.max_step).unwrap_or(1e-6));
+    let o = |rescue| SimOptions { itl_tran: 1, rescue, ..SimOptions::for_circuit(&c) };
+    let e = tran_with(&c, stop, ms, &o(false)).unwrap_err();
+    assert!(doctor::is_convergence_failure(&e), "{e:?}");
+    let w = tran_with(&c, stop, ms, &o(true)).unwrap_or_else(|d| panic!("{d:#?}"));
+    assert!(w.diags.iter().any(|d| d.code == codes::W_CONVERGENCE_AIDS), "{:?}", w.diags);
+}
+
+#[test]
+fn a_run_that_converges_is_not_touched() {
+    let c = verif("diode_ac.bsc");
+    let o = SimOptions::for_circuit(&c);
+    let (stop, ms) = (1e-3, 1e-5);
+    let on = tran_with(&c, stop, ms, &SimOptions { rescue: true, ..o.clone() }).unwrap();
+    let off = tran_with(&c, stop, ms, &SimOptions { rescue: false, ..o }).unwrap();
+    assert_eq!(on.t, off.t);
+    for (a, b) in on.series.iter().zip(&off.series) {
+        assert_eq!(a.values, b.values, "{}", a.name);
+    }
+    assert!(!on.diags.iter().any(|d| d.code == codes::W_CONVERGENCE_AIDS));
+}
+
+#[test]
+fn the_ladder_has_its_rungs_in_order() {
+    let o = SimOptions::default();
+    let r = doctor::rungs(&o, 1e-6, true);
+    let w: Vec<&str> = r.iter().map(|x| x.words.as_str()).collect();
+    assert_eq!(w.len(), 8, "{w:?}");
+    assert!(w[0].contains("slower, finer DC solve") && r[0].opts.patient && r[0].opts.itl_dc >= 400 && r[0].apply.is_null());
+    assert!(w[1].contains("gmin of 1 nS") && r[1].opts.gmin == 1e-9, "{}", w[1]);
+    assert!(w[2].contains("100 nS") && r[2].opts.gmin == 1e-7, "{}", w[2]);
+    assert!(w[3].starts_with("Gear") && r[3].opts.method == Method::Gear && r[3].apply["method"] == "gear");
+    assert!(w[4].contains("maximum step of 100 ns") && r[4].max_step == 1e-7 && r[4].apply["maxStep"] == 1e-7);
+    assert!(r[5].opts.method == Method::Gear && r[5].max_step == 1e-7);
+    assert!(r[6].opts.gmin == 1e-9 && r[6].opts.method == Method::Gear && r[6].max_step == 1e-7 && r[6].apply["gmin"] == 1e-9);
+    // the last resort is backward Euler, and its words say it also damps real ringing
+    assert!(w[7].starts_with("backward Euler") && w[7].contains("damps real ringing") && r[7].opts.method == Method::Euler && r[7].apply["method"] == "be");
+    // an operating point has no step or integration method to change
+    assert_eq!(doctor::rungs(&o, 0.0, false).len(), 3);
+    // Gear is not offered when it is already set, and a gmin already above a rung is skipped
+    let g = SimOptions { method: Method::Gear, gmin: 1e-8, ..SimOptions::default() };
+    let w: Vec<String> = doctor::rungs(&g, 1e-6, true).into_iter().map(|x| x.words).collect();
+    assert!(!w.iter().any(|x| x.starts_with("Gear")) && !w.iter().any(|x| x.contains("1 nS")), "{w:?}");
+}
+
+#[test]
+fn every_rung_changes_what_the_engine_runs_with() {
+    // gmin from the setup is read (sim.simulate.gmin, what the Fix convergence button writes) and the run still works
+    let json = r#"{"bsc":1,"name":"t","sim":{"simulate":{"stop":1e-3,"gmin":1e-9}},"parts":[
+        {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},{"id":"GND1","type":"gnd","pins":[[0,4]]},
+        {"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":1e3}}],"wires":[],"labels":[]}"#;
+    let c = load(json).unwrap();
+    assert_eq!(SimOptions::for_circuit(&c).gmin, 1e-9);
+    assert_eq!(SimOptions::default().gmin, 1e-12);
+    assert!(op_with(&c, &SimOptions::for_circuit(&c)).is_ok());
+    // Gear: the engine takes its first-order damped rule
+    let c = verif("diode_ac.bsc");
+    let g = tran_with(&c, 1e-3, 1e-5, &SimOptions { method: Method::Euler, ..SimOptions::for_circuit(&c) }).unwrap();
+    let t = tran_with(&c, 1e-3, 1e-5, &SimOptions::for_circuit(&c)).unwrap();
+    assert!(g.t != t.t || g.series.iter().zip(&t.series).any(|(a, b)| a.values != b.values));
+}
+
+#[test]
+fn the_live_view_starts_with_help_when_the_operating_point_needs_it() {
+    let c = verif("diode_ac.bsc");
+    assert!(Live::new_with(&c, &starved(&c, false)).is_err());
+    let mut l = Live::new_with(&c, &starved(&c, true)).unwrap_or_else(|d| panic!("{d:#?}"));
+    let rep = l.advance(1e-4, 1e4);
+    assert!(!rep.stopped, "{:?}", rep.diags);
+    assert!(rep.diags.iter().any(|d| d.code == codes::W_CONVERGENCE_AIDS), "{:?}", rep.diags);
+}
+
+#[test]
+fn the_buzzer_runs_at_a_small_step_without_a_workaround() {
+    // E_SINGULAR at 2 ns on the motional node: the truncation check cut the step to 6e-13 s, where the matrix is at round-off
+    let c = load_file_in_tests("buzzer_small_step.bsc");
+    let o = SimOptions { rescue: false, ..SimOptions::for_circuit(&c) };
+    let w = tran_with(&c, 2e-4, 2e-7, &o).unwrap_or_else(|d| panic!("{d:#?}"));
+    assert!(w.t.len() > 500);
+    assert!(w.diags.iter().all(|d| !d.is_error()), "{:?}", w.diags);
+}
+
+fn load_file_in_tests(name: &str) -> Circuit {
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/circuits").join(name);
+    load_path(&p).unwrap_or_else(|d| panic!("{d:#?}"))
+}

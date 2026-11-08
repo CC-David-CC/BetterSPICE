@@ -1,5 +1,8 @@
-// Diagnostics: every Diag with code, message and fix; click highlights parts / points via the editor API.
-import { useState } from 'preact/hooks';
+// Diagnostics: every Diag with code, message and fix; click highlights parts / points via the editor API. Grouped by
+// severity or by part, filtered by severity chips and a text box, with a one-line reason per code, a link to the guide, the
+// quick fixes (one undo step each) and the convergence doctor's report on top. Rows are drawn 100 at a time per group, so a
+// circuit with thousands of warnings stays fast.
+import { useMemo, useState } from 'preact/hooks';
 import { doc, editor, selection, type Diag } from '@/shell/adapters';
 import { shownDiags as diags } from '@/shell/CanvasSlot';
 import { eng } from '@/shell/format';
@@ -8,6 +11,8 @@ import { viewDiags } from '@/editor/flatten';
 import { pkey, gndDomain, isGroundPower } from '@/engine/types';
 import { prettyNetText } from '@/editor/netname';
 import { activeTool, showToast } from '@/state/ui';
+import { openGuide } from '@/guide/state';
+import { codeId } from '@/guide/helpMap';
 
 type Pt = [number, number];
 const SOURCES = /^(vdc|vsin|vpulse|vpwl|vsquare|vfunc|battery|idc|isin|ifunc)$/;
@@ -101,19 +106,111 @@ function quickFixes(d: Diag): { label: string; title: string; run: () => void }[
       { label: `Delete ${id}`, title: `Remove ${id} from the circuit`, run: () => applyOps([{ op: 'del', ids: [id] }], 'user', { summary: `Deleted ${id}` }) },
     ];
   }
+  if (d.code === 'W_DIODE_ACROSS_SOURCE' && parts.some(p => p.id === d.parts[0])) {
+    // a 330 Ω resistor in series with the diode, put on the wire that leaves its first pin (a part dropped on a wire splits it)
+    const dio = parts.find(p => p.id === d.parts[0])!;
+    const run = () => {
+      const d0 = doc.peek();
+      const p0 = dio.pins[0] as Pt;
+      for (const w of d0.wires) {
+        const ends: [Pt, Pt][] = [[[w[0], w[1]], [w[2], w[3]]], [[w[2], w[3]], [w[0], w[1]]]];
+        for (const [a0, b0] of ends) {
+          if (a0[0] !== p0[0] || a0[1] !== p0[1]) continue;
+          const dx = Math.sign(b0[0] - a0[0]), dy = Math.sign(b0[1] - a0[1]);
+          if ((dx !== 0 && dy !== 0) || Math.abs(b0[0] - a0[0]) + Math.abs(b0[1] - a0[1]) < 7) continue;
+          const at = (k: number): Pt => [a0[0] + dx * k, a0[1] + dy * k];
+          applyOps([{ op: 'add', part: { type: 'res', pins: [at(2), at(6)], p: { r: 330 } } }], 'user', { summary: `Added 330 Ω in series with ${dio.id}` });
+          return;
+        }
+      }
+      showToast(`No straight wire at least 7 grid long leaves ${dio.id}: place a resistor in series with it by hand.`, 6000, { kind: 'warn' });
+    };
+    return [{ label: 'Add 330 Ω in series', title: `Put a 330 Ω resistor between ${dio.id} and the source (one undo step)`, run }];
+  }
+  if (d.code === 'W_CONVERGENCE_AIDS' && d.apply && (d.apply.method || d.apply.maxStep || d.apply.gmin)) {
+    const a = d.apply;
+    const said = [a.method ? `integration method ${a.method}` : '', a.maxStep ? `maximum step ${eng(a.maxStep, 's')}` : '', a.gmin ? `gmin ${eng(a.gmin, 'S')}` : ''].filter(Boolean).join(', ');
+    return [{ label: 'Fix convergence', title: `Write ${said} into the simulate setup (undo with Ctrl+Z)`, run: () => {
+      const cur = { ...(((root.peek().sim as any)?.simulate ?? {}) as Record<string, unknown>) };
+      if (a.method) cur.method = a.method;
+      if (a.maxStep) cur.maxStep = a.maxStep;
+      if (a.gmin) cur.gmin = a.gmin;
+      applyOps({ op: 'set', id: '$doc', key: 'sim.simulate', value: cur } as any, 'user', { summary: 'Fix convergence' });
+      showToast(`Simulate setup now has ${said}. Undo with Ctrl+Z.`, 6000);
+    } }];
+  }
   return [];
 }
+
 
 /** A diagnostic told apart from the others: the picked row stays on it when the list changes (an index moved to another). */
 const dkey = (d: Diag) => `${d.code}|${d.message}|${d.parts.join(',')}`;
 
+/** One short reason per code: why it appears, in plain words. The guide has the long form. */
+const WHY: Record<string, string> = {
+  E_NO_GROUND: 'Voltages need a zero point. Without a ground symbol the engine cannot tell which net is 0 V.',
+  E_FLOATING_NET: 'A net with no path to ground has no defined voltage, so the equations have no single answer.',
+  E_UNCONNECTED_PIN: 'A pin that goes nowhere usually means a wire was missed.',
+  E_VSRC_LOOP: 'Voltage sources, inductors and 0 Ω links in a loop force two different voltages onto one net.',
+  E_VSRC_SHORT: 'A source with both pins on one net is a short that no value can satisfy.',
+  E_ISRC_OPEN: 'A current source needs a path for its current, or its voltage grows without limit.',
+  E_SINGULAR: 'The equations are singular. A net is held by nothing, or two parts fix the same voltage.',
+  E_NEWTON: 'The solver could not find a steady point. A sharp nonlinear part or an unrealistic value is the usual cause.',
+  E_TIMESTEP: 'The time step shrank below what the solver can use. A near-instant edge or an ideal source on a gate is the usual cause.',
+  E_PARAM: 'A value is outside what the part accepts.',
+  E_MODEL: 'The assigned model could not be used as given.',
+  W_CONVERGENCE_AIDS: 'The first run did not converge and a retry with other settings did. The note says which settings worked.',
+  W_GMIN_SHUNT: 'A net had no DC path, so a tiny conductance holds it near 0 V. Give it a real path.',
+  W_PART_SHORTED: 'Both pins of the part are on one net, so a wire runs across it and it does nothing.',
+  W_ISO_TIED: 'Two grounds meant to be isolated are joined by a net.',
+  W_TRAP_RINGING: 'The trapezoidal rule rings on stiff switching nodes. Gear integration removes it.',
+  W_OVER_POWER: 'The power in the part is above the rating typed for it. Real parts overheat there.',
+  W_OVER_VOLTAGE: 'The voltage across the part is above the rating typed for it. Real parts break down or age fast.',
+  W_OVER_CURRENT: 'The current through the part is above the rating typed for it. Real parts overheat or saturate.',
+  W_DIODE_ACROSS_SOURCE: 'A diode straight across a source has nothing to limit its current. The simulation shows a number no real part survives.',
+  W_RATING: 'A part runs over a rating it carries.',
+};
+const GUIDE_ROW: Record<string, string> = { W_OVER_POWER: 'W_RATING', W_OVER_VOLTAGE: 'W_RATING', W_OVER_CURRENT: 'W_RATING', W_DIODE_ACROSS_SOURCE: 'W_RATING' };
+/** Codes the guide has a row for (the others open the chapter). */
+const IN_GUIDE = new Set(['E_NO_GROUND', 'E_FLOATING_NET', 'E_UNCONNECTED_PIN', 'E_VSRC_LOOP', 'E_VSRC_SHORT', 'E_ISRC_OPEN', 'E_SINGULAR', 'E_NEWTON', 'E_TIMESTEP', 'E_PARAM', 'W_CONVERGENCE_AIDS', 'W_GMIN_SHUNT', 'W_PART_SHORTED', 'W_ISO_TIED', 'W_TRAP_RINGING', 'W_RATING']);
+const openWhy = (code: string) => { const c = GUIDE_ROW[code] ?? code; openGuide(IN_GUIDE.has(c) ? codeId(c) : 'diagnostics#Where diagnostics appear'); };
+
+const PAGE = 100;
+type Mode = 'severity' | 'part' | 'flat';
+const rank = (d: Diag) => (d.code === 'W_CONVERGENCE_AIDS' ? 0 : d.severity === 'error' ? 1 : 2);
+
 export function Diagnostics() {
   const [sel, setSel] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>('severity');
+  const [query, setQuery] = useState('');
+  const [hide, setHide] = useState<{ error: boolean; warning: boolean }>({ error: false, warning: false });
+  const [more, setMore] = useState<Record<string, number>>({});
   const list = diags.value;
-  if (!list.length) return <div class="empty pad">No problems. The circuit passed every pre-solve check.</div>;
   // engine diagnostics name the flattened circuit (`S1/R9`, points offset by the sheet's block): inside a sheet, the
   // highlight, the selection and the quick fixes use that sheet's own ids and points (flatten.viewDiags)
   const path = sheetPath.value, rt = root.value;
+  const nErr = useMemo(() => list.filter(d => d.severity === 'error').length, [list]);
+  const nWarn = list.length - nErr;
+  const groups = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const shown = list.filter(d => !hide[d.severity] && (!q || `${d.code} ${d.message} ${d.fix} ${d.parts.join(' ')}`.toLowerCase().includes(q)));
+    const sorted = [...shown].sort((a, b) => rank(a) - rank(b));
+    if (mode === 'flat') return [{ key: 'all', title: '', rows: sorted }];
+    const by = new Map<string, Diag[]>();
+    for (const d of sorted) {
+      const k = mode === 'severity' ? (d.severity === 'error' ? 'Errors' : 'Warnings') : d.parts[0] ?? 'No part';
+      (by.get(k) ?? by.set(k, []).get(k)!).push(d);
+    }
+    const keys = [...by.keys()];
+    if (mode === 'severity') keys.sort((a, b) => (a === 'Errors' ? 0 : 1) - (b === 'Errors' ? 0 : 1));
+    else {
+      // (a loop, not Math.min(...rows): a group of tens of thousands of rows would overflow the argument stack)
+      const worst = new Map(keys.map(k => [k, by.get(k)!.reduce((m, d) => Math.min(m, rank(d)), 9)]));
+      keys.sort((a, b) => worst.get(a)! - worst.get(b)! || a.localeCompare(b, undefined, { numeric: true }));
+    }
+    return keys.map(k => ({ key: k, title: k, rows: by.get(k)! }));
+  }, [list, mode, query, hide]);
+  if (!list.length) return <div class="empty pad">No problems. The circuit passed every pre-solve check.</div>;
   const inView = (d: Diag): Diag | undefined => viewDiags([d], rt, path)[0];
   const pick = (d0: Diag) => {
     setSel(dkey(d0));
@@ -124,23 +221,46 @@ export function Diagnostics() {
     const here = d.parts.filter(id => doc.value.parts.some(p => p.id === id));
     if (here.length) { selection.value = [here[0]]; editor.focus(here); }
   };
+  const row = (d: Diag, i: number) => {
+    const v = inView(d), fixes = v ? quickFixes(v) : [];
+    return (
+      // a row holds buttons now (quick fixes), so it is no button itself; Tab and Enter still reach it
+      <div key={dkey(d) + '#' + i} role="listitem" tabIndex={0} class={'diag-row' + (dkey(d) === sel ? ' on' : '') + (d.severity === 'error' ? ' err' : ' warn') + (d.code === 'W_CONVERGENCE_AIDS' ? ' doctor' : '')} onClick={() => pick(d)}
+        onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); pick(d); } }}>
+        <span class="sev" aria-label={d.severity} />
+        <code class="dcode">{d.code.split('_').map((w, k) => <span key={k}>{k > 0 && '_'}{k > 0 && <wbr />}{w}</span>)}</code>
+        <span class="dmsg">{d.code === 'W_CONVERGENCE_AIDS' && <b class="dtag">Convergence doctor </b>}{prettyNetText(d.message, root.value)}{d.time != null && <em> at t = {eng(d.time, 's')}</em>}</span>
+        <span class="dfix"><b>Fix</b> {prettyNetText(d.fix, root.value)}
+          {fixes.map(f => <button key={f.label} class="btn2 sm dqf" title={f.title} onClick={e => { e.stopPropagation(); f.run(); }}>{f.label}</button>)}</span>
+        {WHY[d.code] && <span class="dwhy">{WHY[d.code]} <a href="#" onClick={e => { e.preventDefault(); e.stopPropagation(); openWhy(d.code); }}>Guide</a></span>}
+        {d.parts.length > 0 && <span class="dparts">{d.parts.join(', ')}</span>}
+      </div>
+    );
+  };
+  const nShown = groups.reduce((n, g) => n + g.rows.length, 0);
   return (
-    <div class="diag-list" role="list">
-      {list.map((d, i) => {
-        const v = inView(d), fixes = v ? quickFixes(v) : [];
-        return (
-          // a row holds buttons now (quick fixes), so it is no button itself; Tab and Enter still reach it
-          <div key={dkey(d) + '#' + i} role="listitem" tabIndex={0} class={'diag-row' + (dkey(d) === sel ? ' on' : '') + (d.severity === 'error' ? ' err' : ' warn')} onClick={() => pick(d)}
-            onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); pick(d); } }}>
-            <span class="sev" aria-label={d.severity} />
-            <code class="dcode">{d.code}</code>
-            <span class="dmsg">{prettyNetText(d.message, root.value)}{d.time != null && <em> at t = {eng(d.time, 's')}</em>}</span>
-            <span class="dfix"><b>Fix</b> {prettyNetText(d.fix, root.value)}
-              {fixes.map(f => <button key={f.label} class="btn2 sm dqf" title={f.title} onClick={e => { e.stopPropagation(); f.run(); }}>{f.label}</button>)}</span>
-            {d.parts.length > 0 && <span class="dparts">{d.parts.join(', ')}</span>}
-          </div>
-        );
-      })}
+    <div class="diag-wrap">
+      <div class="diag-bar" role="toolbar" aria-label="Diagnostics filter">
+        <button class={'chip' + (hide.error ? '' : ' on')} aria-pressed={!hide.error} title="Show or hide errors" onClick={() => setHide({ ...hide, error: !hide.error })}>Errors {nErr}</button>
+        <button class={'chip' + (hide.warning ? '' : ' on')} aria-pressed={!hide.warning} title="Show or hide warnings" onClick={() => setHide({ ...hide, warning: !hide.warning })}>Warnings {nWarn}</button>
+        <input class="input diag-q" type="search" placeholder="Filter by code, part or text" aria-label="Filter diagnostics" value={query} onInput={e => setQuery((e.currentTarget as HTMLInputElement).value)} />
+        <label class="dock-meta">Group <select class="input" aria-label="Group by" value={mode} onChange={e => setMode((e.currentTarget as HTMLSelectElement).value as Mode)}>
+          <option value="severity">by severity</option><option value="part">by part</option><option value="flat">none</option></select></label>
+        <span class="dock-meta">{nShown === list.length ? `${list.length} shown` : `${nShown} of ${list.length} shown`}</span>
+      </div>
+      <div class="diag-list" role="list">
+        {nShown === 0 && <div class="empty pad">Nothing matches the filter.</div>}
+        {groups.map(g => {
+          const cap = PAGE + (more[g.key] ?? 0), rows = g.rows.slice(0, cap);
+          return (
+            <section key={g.key} class="diag-group" aria-label={g.title || 'Diagnostics'}>
+              {g.title && <h4 class="diag-gh">{g.title} <span class="dock-meta">{g.rows.length}</span></h4>}
+              {rows.map(row)}
+              {g.rows.length > cap && <button class="btn2 sm diag-more" onClick={() => setMore({ ...more, [g.key]: (more[g.key] ?? 0) + PAGE })}>Show {Math.min(PAGE, g.rows.length - cap)} more of {g.rows.length - cap}</button>}
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

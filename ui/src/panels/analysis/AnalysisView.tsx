@@ -10,7 +10,8 @@ import { WaveView, type Pane } from './WaveView';
 import { TolView } from './TolView';
 import { refTraces, refBode } from './reference';
 import { MeasurePanel } from '@/panels/measure/MeasurePanel';
-import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, reference, keepReference, clearReference } from './state';
+import { fmtDuration } from './estimate';
+import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, reference, keepReference, clearReference, runNotice, acceptFasterRun, keepSlowRun } from './state';
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
 import { existingProbe } from '@/editor/menu';
@@ -465,6 +466,24 @@ function AnalysisBody({ popout }: { popout?: number }) {
               {pct != null ? ` · ${pct.toFixed(0)} %` : ''} · {secs.toFixed(1)} s
               {secs > 15 ? ' · long run: Cancel stops it' : ''}
             </span>
+          </div>
+        );
+      })()}
+      {analysisBusy.value && runNotice.value && (() => {
+        const n = runNotice.value!;
+        const o = n.offer;
+        return (
+          <div class="an-notice" role="status" aria-live="polite" data-testid="run-notice">
+            <div><b>This run is estimated to take {n.early ? 'about ' : 'at least '}{fmtDuration(n.seconds)}.</b>{' '}
+              <span class="dock-meta">{n.early ? 'Projected from the progress so far.' : 'The stop time over the maximum step, at the speed measured for this circuit.'}</span></div>
+            <div>
+              {o ? `A faster choice: Gear with a maximum step of ${eng(o.maxStep, 's').replace(/⁠/g, '')}, about ${fmtDuration(o.seconds)}. It costs this:` : 'The setup already uses a damped method, so a larger maximum step or a looser tolerance is the only way to speed it up.'}
+            </div>
+            {o && <ul class="an-drawbacks">{o.drawbacks.map(d => <li key={d}>{d}</li>)}</ul>}
+            <div class="an-notice-btns">
+              {o && <button class="btn2 sm" onClick={acceptFasterRun}>Switch to Gear and {eng(o.maxStep, 's').replace(/⁠/g, '')}</button>}
+              <button class="btn2 sm pri" onClick={keepSlowRun}>Keep {n.method === 'trap' ? 'trapezoidal' : n.method}</button>
+            </div>
           </div>
         );
       })()}

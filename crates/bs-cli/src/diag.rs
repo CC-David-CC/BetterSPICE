@@ -14,11 +14,14 @@ pub struct DiagJson {
     pub at: Vec<[i32; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time: Option<f64>,
+    /// The convergence doctor's setup change (`{"method":"gear","maxStep":2e-7}`), when the diagnostic carries one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apply: Option<Value>,
 }
 
 impl DiagJson {
     pub fn error(code: &str, message: impl Into<String>, fix: impl Into<String>) -> Self {
-        DiagJson { severity: "Error".into(), code: code.into(), message: message.into(), fix: fix.into(), parts: vec![], at: vec![], time: None }
+        DiagJson { severity: "Error".into(), code: code.into(), message: message.into(), fix: fix.into(), parts: vec![], at: vec![], time: None, apply: None }
     }
     pub fn warning(code: &str, message: impl Into<String>, fix: impl Into<String>) -> Self {
         DiagJson { severity: "Warning".into(), ..Self::error(code, message, fix) }

@@ -1036,6 +1036,13 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
                                     format!("Nothing to do if the result looks right. {setup}"),
                                 )
                                 .with_parts(parts);
+                                // the Fix convergence button writes the same two settings into the setup
+                                if tran && fails.contains(&ConvFail::Timestep) {
+                                    let step = card.lines().last().and_then(|l| l.split_whitespace().nth(4)).and_then(crate::text::spice_num).unwrap_or(0.0);
+                                    if step > 0.0 {
+                                        d = d.with_apply(serde_json::json!({ "method": "gear", "maxStep": step / 10.0 }));
+                                    }
+                                }
                                 d.time = time;
                                 diags.push(d);
                                 return Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": retry, "waves": w, "diags": diags }));
