@@ -645,3 +645,50 @@ fn a_hub_without_a_window_refuses_edits() {
     let s = env.run(&["status"]);
     assert!(s.expect(3).json()["problem"].as_str().unwrap().contains("no window is connected"));
 }
+
+/// What a report is made of must not depend on the road: the same circuit through the window (its engine-input document)
+/// and headless on the file gives the same page, for every option. Only the clock and the file name differ.
+#[test]
+fn get_report_is_the_same_through_the_window_and_headless() {
+    let app = fake_app(true);
+    let env = Env::new("report-same", &app.port.to_string(), Some(TOKEN));
+    let rc = env.rc("same.bsc");
+    let strip = |html: String| -> String {
+        // the clock, the file name, and the date in the title block
+        html.lines().filter(|l| !l.contains("same.bsc") && !l.contains("untitled.bsc") && !l.contains("generated") && !l.contains("UTC") && !l.contains("fake")).collect::<Vec<_>>().join("
+")
+    };
+    let cases: Vec<Vec<&str>> = vec![
+        vec![],
+        vec!["--sections", "tran", "--sections", "summary"],
+        vec!["--sections", "parts", "--theme", "light"],
+        vec!["--theme", "dark", "--run-missing"],
+        vec!["--run-missing", "--sections", "ac", "--sections", "tol", "--sections", "dc"],
+        vec!["--sections", "spectrum", "--run-missing", "--fft-window", "hann"],
+    ];
+    for (i, extra) in cases.iter().enumerate() {
+        let (a, b) = (env.path(&format!("h{i}.html")), env.path(&format!("w{i}.html")));
+        let mut h = vec!["--file", rc.as_str(), "get-report", "--out", a.as_str()];
+        h.extend(extra);
+        let mut w = vec!["get-report", "--out", b.as_str()];
+        w.extend(extra);
+        let (oh, ow) = (env.run(&h), env.run(&w));
+        assert_eq!(oh.code, ow.code, "{extra:?}
+headless: {} {}
+window: {} {}", oh.stdout, oh.stderr, ow.stdout, ow.stderr);
+        if oh.code != Some(0) {
+            assert_eq!(oh.json()["error"]["message"], ow.json()["error"]["message"], "{extra:?}");
+            continue;
+        }
+        assert_eq!(oh.json()["mode"], "headless");
+        assert_eq!(ow.json()["mode"], "app");
+        let (ha, hb) = (strip(std::fs::read_to_string(&a).unwrap()), strip(std::fs::read_to_string(&b).unwrap()));
+        if ha != hb {
+            let at = ha.lines().zip(hb.lines()).position(|(x, y)| x != y).unwrap_or(0);
+            panic!("{extra:?}: the report differs at line {at}:
+headless: {}
+window:   {}", ha.lines().nth(at).unwrap_or(""), hb.lines().nth(at).unwrap_or(""));
+        }
+        assert_eq!(oh.json()["bytes"].as_u64().is_some(), true);
+    }
+}

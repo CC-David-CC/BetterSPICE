@@ -162,8 +162,14 @@ pub fn token_path() -> PathBuf {
 }
 
 /// Where the token was before 0.2.3 (Windows: `%APPDATA%/BetterSPICE/agent-token`), kept up to date for older `bspice`.
-fn old_token_path() -> PathBuf {
-    config_dir().join("agent-token")
+/// None when `BSPICE_AGENT_TOKEN` names the file: a run pointed at its own token file (tests, scripts) neither reads
+/// nor writes the user's token, also not the old copy. Before this a scratch run without its own APPDATA adopted the
+/// token of the user's running app and wrote it into the scratch file.
+fn old_token_path() -> Option<PathBuf> {
+    if std::env::var_os("BSPICE_AGENT_TOKEN").is_some_and(|p| !p.is_empty()) {
+        return None;
+    }
+    Some(config_dir().join("agent-token"))
 }
 
 fn token_in(p: &std::path::Path) -> Option<String> {
@@ -176,8 +182,8 @@ fn token_in(p: &std::path::Path) -> Option<String> {
 pub fn load_or_create_token() -> Result<(String, PathBuf), String> {
     let p = token_path();
     let old = old_token_path();
-    let t = token_in(&p).or_else(|| token_in(&old)).unwrap_or_else(random_token);
-    for f in [&p, &old] {
+    let t = token_in(&p).or_else(|| old.as_deref().and_then(token_in)).unwrap_or_else(random_token);
+    for f in std::iter::once(&p).chain(old.iter()) {
         if token_in(f).as_deref() == Some(t.as_str()) {
             private_to_user(f);
             continue;
@@ -214,7 +220,7 @@ fn private_to_user(p: &std::path::Path) {
 
 /// Token for clients (MCP server): the shared file, else the one older app versions write.
 pub fn read_token() -> Option<String> {
-    token_in(&token_path()).or_else(|| token_in(&old_token_path()))
+    token_in(&token_path()).or_else(|| old_token_path().and_then(|o| token_in(&o)))
 }
 
 /// Percent-encode everything but RFC 3986 unreserved characters (UTF-8 bytes), for a URL query value.

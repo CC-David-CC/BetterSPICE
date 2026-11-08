@@ -552,7 +552,7 @@ edits the same document you see, with the same operations as your own clicks.
   inside the address, after the `#`, compressed: nothing is uploaded and no server is involved. Whoever opens the
   link in a browser sees the circuit running in the [viewer](#15-the-browser-viewer-share-links-and-interactive-html),
   with the scope, the sliders and the Inspector, and installs nothing. The dialog shows the link, its length and the
-  viewer address it starts with. The 644 examples make links of 1,300 to 9,000 characters before the viewer address (median 2,200). A link
+  viewer address it starts with. The 694 examples make links of 1,300 to 9,000 characters before the viewer address (median 2,200). A link
   over 2,000 characters is marked "long": some chat apps and forums cut those. A circuit that needs more than
   60,000 characters is "too big for a link", and the dialog offers the two other ways: Interactive HTML and the
   `.bsc` file.
@@ -680,7 +680,7 @@ adds it when it opens a circuit that uses the model, and it goes into the saved 
 all, and the viewer says which parts at the top of the canvas. Share does the same check and warns the sender.
 
 **Where the viewer lives.** Links start with the viewer address, one setting. The default is a placeholder
-(`https://betterspice.app/view`) until a host is chosen. To use another address, type it in the Share dialog (it is kept
+(`https://betterspice.app/view`) until a host is chosen, and while it is the placeholder the Share dialog makes no link (it has nowhere to open) and offers Export interactive HTML instead. To use another address, type it in the Share dialog (it is kept
 in the browser as `bs.viewerUrl`), or build the app with `VITE_VIEWER_URL=https://example.org/view`.
 
 **Building and hosting it.** In `ui/`: `npm run build:viewer` writes `ui/dist-viewer/`. That folder is the whole viewer:

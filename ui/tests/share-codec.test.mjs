@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
-import { encodeDoc, decodeDoc, ShareError, inflateRaw, forceNoStreams, parseFragment, linkFor, linkSize, crc32, LINK_SHORT, LINK_MAX } from '../src/share/codec.ts';
+import { encodeDoc, decodeDoc, ShareError, inflateRaw, forceNoStreams, parseFragment, linkFor, linkSize, crc32, normalizeViewerUrl, LINK_SHORT, LINK_MAX } from '../src/share/codec.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../examples');
 const files = fs.readdirSync(root, { recursive: true }).map(String).filter(f => f.endsWith('.bsc')).sort();
@@ -141,4 +141,18 @@ test('a link that swells to hundreds of megabytes is refused, with and without t
   assert.match(await msg(t), /more than 32 MB/);
   forceNoStreams(true);
   try { assert.match(await msg(t), /more than 32 MB/); } finally { forceNoStreams(false); }
+});
+
+test('a viewer address typed without a scheme becomes a web address', () => {
+  assert.equal(normalizeViewerUrl('example.org/view'), 'https://example.org/view');
+  assert.equal(normalizeViewerUrl('  example.org  '), 'https://example.org');
+  assert.equal(normalizeViewerUrl('//example.org/view'), 'https://example.org/view');
+  assert.equal(normalizeViewerUrl('https://example.org/view'), 'https://example.org/view');
+  assert.equal(normalizeViewerUrl('HTTP://Example.org/view'), 'HTTP://Example.org/view');
+  assert.equal(normalizeViewerUrl('localhost:5174/viewer.html'), 'http://localhost:5174/viewer.html');
+  assert.equal(normalizeViewerUrl('192.168.1.20:8080/v'), 'http://192.168.1.20:8080/v');
+  assert.equal(normalizeViewerUrl('localhost.example.org/v'), 'https://localhost.example.org/v');
+  assert.equal(normalizeViewerUrl(''), '');
+  assert.equal(normalizeViewerUrl('   '), '');
+  assert.equal(linkFor(normalizeViewerUrl('example.org/view'), 'AbC'), 'https://example.org/view#c=AbC');
 });

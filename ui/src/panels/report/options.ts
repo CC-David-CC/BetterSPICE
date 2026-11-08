@@ -24,6 +24,15 @@ export const REPORT_SECTIONS: ReportSection[] = [
 
 export interface ReportChoice { sections: string[]; runMissing: boolean }
 
+/** A plain browser has no native report builder: it writes the short report (schematic, parts and operating point, the
+ *  transient, the diagnostics). These are the sections of the dialog it can honour. */
+export const BROWSER_SECTIONS = ['parts', 'tran', 'diagnostics'];
+
+/** The choice as this window can carry it out: in a browser only the sections the short report has. */
+export function choiceFor(choice: ReportChoice, desktop: boolean): ReportChoice {
+  return desktop ? choice : { sections: choice.sections.filter(id => BROWSER_SECTIONS.includes(id)), runMissing: false };
+}
+
 export const defaultChoice = (): ReportChoice => ({ sections: REPORT_SECTIONS.map(s => s.id), runMissing: false });
 
 /** The analyses with a result in this session (the Analysis view keeps one per kind). The spectrum comes from a transient. */
@@ -65,7 +74,11 @@ export function reportOptions(choice: ReportChoice, ran: string[], theme: 'dark'
 }
 
 /** One line for the dialog: what the report will hold and what it will leave as a note. */
-export function choiceSummary(choice: ReportChoice, ran: string[]): string {
+export function choiceSummary(choice: ReportChoice, ran: string[], desktop = true): string {
+  if (!desktop) {
+    const n = choiceFor(choice, false).sections.length;
+    return n ? `${n} of ${BROWSER_SECTIONS.length} sections. This page runs in a browser, which writes the short report. The other sections need the desktop app.` : 'Tick at least one section.';
+  }
   const n = choice.sections.length;
   if (!n) return 'Tick at least one section.';
   const miss = missingSections(choice, ran);
