@@ -58,7 +58,9 @@ export function overstress(parts: StressPart[], reading: (id: string) => Fig | n
       const s = sources.find(({ p: q, i: k }) => q.pins.length >= 2 && ((netOf(k, 0) === a && netOf(k, 1) === b) || (netOf(k, 0) === b && netOf(k, 1) === a)));
       if (s) out.push({
         severity: 'warning', code: W_DIODE_ACROSS_SOURCE, parts: [p.id, s.p.id], at, time: null, source: 'overstress',
-        message: `${p.id} sits straight across ${s.p.id}: nothing limits its forward current, which reaches ${eng(f.i, 'A')}.`,
+        message: f.i >= 1e6
+          ? `${p.id} sits straight across ${s.p.id}: nothing limits its forward current, so the model lets it grow past ${eng(1e6, 'A')}.`
+          : `${p.id} sits straight across ${s.p.id}: nothing limits its forward current, which reaches ${eng(f.i, 'A')}.`,
         fix: `Put a resistor in series with ${p.id}, or move it so it does not touch both pins of ${s.p.id}.`,
       });
     }

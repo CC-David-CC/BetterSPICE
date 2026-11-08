@@ -207,6 +207,7 @@ table.meas tr.sel td { color: var(--accent-text); }
 .diag-bar select.input { height: 24px; margin-left: 4px; }
 .diag-gh { margin: 0; padding: 6px 14px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--panel); position: sticky; top: 0; border-bottom: 1px solid var(--rule); }
 .diag-more { margin: 8px 14px; }
+.diag-gh .dock-meta { margin-left: 8px; letter-spacing: 0; }
 .dwhy { grid-column: 3; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
 .dwhy a { color: var(--accent); margin-left: 4px; }
 .diag-row.doctor { background: color-mix(in srgb, var(--accent) 8%, transparent); }

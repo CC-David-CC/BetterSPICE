@@ -50,7 +50,8 @@ test('a diode or LED straight across a source warns with no rating, a series res
   const net = (i, k) => (i === 0 ? [1, 0][k] : i === 1 ? [1, 0][k] : [1, 0][k]);
   const d = overstress(parts, id => (id === 'D1' ? { v: 5, i: 1e6, p: 5e6 } : { v: 5, i: 1.47, p: 7 }), net);
   assert.deepEqual(d.map(x => x.code), [W_DIODE_ACROSS_SOURCE, W_DIODE_ACROSS_SOURCE]);
-  assert.match(plain(d[0].message), /^D1 sits straight across V1: nothing limits its forward current, which reaches 1 MA\.$/);
+  assert.match(plain(d[0].message), /^D1 sits straight across V1: nothing limits its forward current, so the model lets it grow past 1 MA\.$/);
+  assert.match(plain(overstress(parts, id => (id === 'D1' ? { v: 5, i: 20, p: 100 } : { v: 5, i: 1.47, p: 7 }), net)[0].message), /which reaches 20 A\.$/);
   // 4 A through a diode is below the 5 A line, 0.9 A through an LED below its 1 A line
   assert.equal(overstress(parts, id => (id === 'D1' ? { v: 5, i: 4, p: 20 } : { v: 5, i: 0.9, p: 4 }), net).length, 0);
   // not on the source's nets (a resistor in series makes the diode's net its own)

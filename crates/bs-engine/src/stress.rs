@@ -213,7 +213,11 @@ fn run(s: &Sampler) -> Vec<Diag> {
                 out.push(
                     mk(
                         codes::W_DIODE_ACROSS_SOURCE,
-                        format!("{} sits straight across {}: nothing limits its forward current, which reaches {}.", p.id, q.id, eng(pi_[1], "A")),
+                        if pi_[1] >= 1e6 {
+                            format!("{} sits straight across {}: nothing limits its forward current, so the model lets it grow past {}.", p.id, q.id, eng(1e6, "A"))
+                        } else {
+                            format!("{} sits straight across {}: nothing limits its forward current, which reaches {}.", p.id, q.id, eng(pi_[1], "A"))
+                        },
                         format!("Put a resistor in series with {}, or move it so it does not touch both pins of {}.", p.id, q.id),
                     )
                     .with_parts([q.id.clone()]),

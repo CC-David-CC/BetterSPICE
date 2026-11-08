@@ -470,10 +470,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
         const o = n.offer;
         return (
           <div class="an-notice" role="status" aria-live="polite" data-testid="run-notice">
+            <div><b>This run is estimated to take {n.early ? 'about ' : 'at least '}{fmtDuration(n.seconds)}.</b>{' '}
+              <span class="dock-meta">{n.early ? 'Projected from the progress so far.' : 'The stop time over the maximum step, at the speed measured for this circuit.'}</span></div>
             <div>
-              This run is estimated to take {n.early ? 'about ' : 'at least '}{fmtDuration(n.seconds)}
-              {n.early ? ' (projected from the progress so far)' : ' (the stop time over the maximum step, at the speed measured for this circuit)'}.
-              {o ? ` A faster choice: Gear with a maximum step of ${eng(o.maxStep, 's').replace(/⁠/g, '')}, about ${fmtDuration(o.seconds)}.` : ' The setup already uses a damped method, so a looser maximum step or tolerance is the only way to speed it up.'}
+              {o ? `A faster choice: Gear with a maximum step of ${eng(o.maxStep, 's').replace(/⁠/g, '')}, about ${fmtDuration(o.seconds)}. It costs this:` : 'The setup already uses a damped method, so a larger maximum step or a looser tolerance is the only way to speed it up.'}
             </div>
             {o && <ul class="an-drawbacks">{o.drawbacks.map(d => <li key={d}>{d}</li>)}</ul>}
             <div class="an-notice-btns">

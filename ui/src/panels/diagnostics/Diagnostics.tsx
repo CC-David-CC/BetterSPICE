@@ -228,7 +228,7 @@ export function Diagnostics() {
       <div key={dkey(d) + '#' + i} role="listitem" tabIndex={0} class={'diag-row' + (dkey(d) === sel ? ' on' : '') + (d.severity === 'error' ? ' err' : ' warn') + (d.code === 'W_CONVERGENCE_AIDS' ? ' doctor' : '')} onClick={() => pick(d)}
         onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); pick(d); } }}>
         <span class="sev" aria-label={d.severity} />
-        <code class="dcode">{d.code}</code>
+        <code class="dcode">{d.code.split('_').map((w, k) => <span key={k}>{k > 0 && '_'}{k > 0 && <wbr />}{w}</span>)}</code>
         <span class="dmsg">{d.code === 'W_CONVERGENCE_AIDS' && <b class="dtag">Convergence doctor </b>}{prettyNetText(d.message, root.value)}{d.time != null && <em> at t = {eng(d.time, 's')}</em>}</span>
         <span class="dfix"><b>Fix</b> {prettyNetText(d.fix, root.value)}
           {fixes.map(f => <button key={f.label} class="btn2 sm dqf" title={f.title} onClick={e => { e.stopPropagation(); f.run(); }}>{f.label}</button>)}</span>
