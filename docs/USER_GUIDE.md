@@ -104,6 +104,16 @@ stopped.
   a rising or falling edge, stacked traces, stats (max, min, average, RMS, peak-to-peak, frequency, duty),
   cursors, hold, and CSV export.
 - **Layout**: drag any pane edge to resize it (double-click an edge to reset); View → Reset pane sizes.
+- **FFT (Alt+3)**: the live spectrum of the trace chosen in the scope menu. The bar over the plot sets the
+  window (Hann, Hamming, Blackman, Blackman-Harris, flat top, rectangular), the averaging (linear, exponential or max
+  hold, with a count), the level unit (dBV, dBm into a load you type, V rms, V peak) and a log or linear frequency axis.
+  Levels are RMS values, so a 1 V peak sine reads -3.01 dBV in every window. **Peaks** marks the strongest tones with
+  frequency and level, **Harmonics** tags the fundamental and its harmonics, and **Distortion** shows THD, THD+N, SNR,
+  SINAD, SFDR and ENOB of the strongest tone, which is found automatically. The line under the plot gives the record
+  length, sample rate, bin spacing and the resolution bandwidth. Keys with the plot focused: **W** window, **A**
+  averaging, **U** unit, **L** log or linear axis, **P** peaks, **H** harmonics, **D** distortion, **R** restart the
+  averaging, **Space** freeze. The choices are remembered. The Analysis view's FFT (Shift+F8) still reads peak
+  amplitude in its dBV.
 - **Diagnostics**: when the engine cannot go on it stops with a red *Halted* button on the canvas. **Alt+6** lists
   every problem with its code, a sentence naming the part and net, and the fix; click a row to highlight the parts.
   The canvas marks problems with a short tag in words ("Floating net", "ISO1 tied to GND"). Frequent problems have
@@ -195,6 +205,33 @@ analyzer…** adds a channel with a threshold. Programmable `ctrl` blocks (Rhai 
 PWM / digital / DAC outputs) show their code in the inspector's **Code** tab. `log()` output goes to the
 **Console** tab, and script errors show up as `E_SCRIPT` diagnostics with the line and column. Try
 `examples/digital-control/`.
+
+In the Logic tab, click the plot for cursor A and shift-click for cursor B. The plot shows their time difference
+and frequency, and each channel's value at both. The wheel zooms, a drag pans, a double-click follows the run again.
+
+- **Decoders**: the *Decoders* button adds a UART, I2C or SPI decoder. Pick its channels (a guess from the names
+  is made) and its settings. Decoded frames are drawn over the waveforms in their own lane, and *Table* lists them
+  with the time, kind and value. Click a row to put the cursors on that frame. UART bytes also read as text. Errors
+  (framing, parity, short byte, a clock paused mid-word) are marked in red. The UART baud rate can be set to Auto. I2C
+  reads the 7-bit address, read or write, data, ACK or NACK, start, repeated start and stop. SPI decodes modes 0 to 3
+  with an optional chip select. A ctrl block's own outputs show only what the master drives. To see the slave's ACK,
+  add the net itself with *Add to logic analyzer*.
+- **Channels**: rename a channel, pick its colour or hide it. Tick several 1-bit channels and press *Group* to make a
+  bus that reads as one number in hex, decimal, binary or ASCII (the format menu).
+- **Measure**: period, frequency, high and low widths and duty of one channel, over the window or between the cursors.
+- **Trigger**: on a rising, falling or any edge, or on a value or pattern of a channel or bus (`5`, `0x1F`, or
+  `b10x1` where `x` is a bit that does not matter).
+- Keys with the plot focused: **+** and **-** zoom, the arrows pan, **L** live or hold, **C** clear the cursors, **T**
+  table, **H** channels, **D** decoders, **M** measure, **F** next format.
+- The names, buses and decoders belong to the session. They are not saved in the circuit.
+
+The **Console** (Alt+5) lists `log()` lines, MCU print lines, text from USB-UART bridges and script errors. Chips
+filter by level (information, warnings, errors) and by channel (Log, MCU, Serial). The search box takes words that must
+all appear, `"a phrase"`, `-word` to leave lines out and `part:U1` for one part (**Ctrl+F** or **/** to focus it,
+**Esc** to clear it). Identical lines in a row fold into one line with a count (*Group repeats*). Each line has its
+wall clock time and its simulated time. Click a line to select the part it names. *Copy* (**Ctrl+Shift+C**) and *Save*
+write the lines shown as text, **Ctrl+L** clears with Undo, and *Follow* (or **End**) keeps the newest line in view.
+Scrolling up pauses it.
 
 ## 11. Working with an AI agent
 

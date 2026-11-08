@@ -175,3 +175,20 @@ test('record length and resolution bandwidth: Hann on 4096 points at 1 MS/s has 
   const sp = S.spectrumOf(sig([[1, fOfBin(10)]]), DT, 'hann');
   near(sp.df, 244.14, 0.01); near(S.rbw(sp), 366.2, 0.1);
 });
+
+test('peak threshold: a tone 80 dB down is left out when minRel asks for 60 dB, and kept without it', () => {
+  const x = sig([[1, fOfBin(50)], [1e-4, fOfBin(400)]], 1e-6, 8192);
+  const sp = S.spectrumOf(x, DT, 'blackmanharris');
+  const all = S.findPeaks(sp.amp, sp.df, sp.enbw, 4, 5, 4);
+  const cut = S.findPeaks(sp.amp, sp.df, sp.enbw, 4, 5, 4, 1e-3);
+  assert.equal(all.length, 2); assert.equal(cut.length, 1);
+  assert.equal(Math.round(cut[0].f / sp.df), 100 * 0 + Math.round(fOfBin(50) / sp.df));
+});
+
+test('a sine sampled for a non-integer number of cycles still reads its level with a flat top window (scalloping)', () => {
+  for (const frac of [0.0, 0.25, 0.5]) {
+    const sp = S.spectrumOf(sig([[1, fOfBin(200 + frac)]], 0, 4096), DT, 'flattop');
+    let best = 0; for (const a of sp.amp) best = Math.max(best, a);
+    near(20 * Math.log10(best), 0, 0.12, 'flattop peak, offset ' + frac);
+  }
+});
