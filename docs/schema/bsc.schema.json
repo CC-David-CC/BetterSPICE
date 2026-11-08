@@ -206,7 +206,7 @@
           "minLength": 1
         },
         "type": {
-          "enum": ["res", "cap", "ind", "pot", "xfmr", "switch", "vswitch", "fuse", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "vcvs", "vccs", "ccvs", "cccs", "gnd", "battery", "diode", "led", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "igbt", "opamp", "comparator", "vref", "timer555", "reg", "not", "and", "or", "nand", "nor", "xor", "dff", "counter4", "pwmgen", "ctrl", "wireseg", "vfunc", "ifunc", "vsquare", "pwmctl", "gatedrv", "ledctl", "chgctl", "hbridge", "supervisor", "adc", "dac", "sh", "vco", "pfd", "divider", "pid", "filter", "fsm", "lut", "deadtime", "softstart", "uvlo", "ocp", "subckt", "relay", "relay_latch", "ssr", "sw", "encoder", "amux", "opto", "pptc", "ntc", "ptc", "rtd", "ldr", "ferrite", "mov", "diac", "crd", "strain", "photodiode", "lamp", "tcouple", "dcmotor", "solenoid", "buzzer", "speaker", "solar", "peltier", "xtal", "resonator", "xo", "stepper", "servo", "bldc", "pot_dual", "rnet", "cmc", "cap3", "xfmr_multi", "jumper", "net_tie", "bridge", "diode2", "esd", "scr", "triac", "gdt", "darr", "loadsw", "hbridge2", "stepdrv", "inamp", "csa", "isense_hall", "mult", "ota", "audioamp", "ldo", "buckic", "boostic", "charger", "batprot", "psu_module", "offline", "led_rgb", "led_bar", "seg7", "seg7x4", "ledmatrix", "ws2812", "phototr", "irrx", "display", "hall", "asensor", "bridge_sensor", "gas", "mic", "touch", "pir", "ultrasonic", "gate", "logic", "lvlshift", "rs485", "can", "rs232", "isolator", "chip", "mcu", "timer556", "digipot", "conn", "tp", "mhole", "fiducial", "antenna", "saw", "balun", "rfamp", "attenuator", "tline", "tline_diff"]
+          "enum": ["res", "cap", "ind", "pot", "xfmr", "xfmr_wdg", "switch", "vswitch", "fuse", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "vcvs", "vccs", "ccvs", "cccs", "gnd", "battery", "diode", "led", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "igbt", "opamp", "comparator", "vref", "timer555", "reg", "not", "and", "or", "nand", "nor", "xor", "dff", "counter4", "pwmgen", "ctrl", "wireseg", "vfunc", "ifunc", "vsquare", "pwmctl", "gatedrv", "ledctl", "chgctl", "hbridge", "supervisor", "adc", "dac", "sh", "vco", "pfd", "divider", "pid", "filter", "fsm", "lut", "deadtime", "softstart", "uvlo", "ocp", "subckt", "relay", "relay_latch", "ssr", "sw", "encoder", "amux", "opto", "pptc", "ntc", "ptc", "rtd", "ldr", "ferrite", "mov", "diac", "crd", "strain", "photodiode", "lamp", "tcouple", "dcmotor", "solenoid", "buzzer", "speaker", "solar", "peltier", "xtal", "resonator", "xo", "stepper", "servo", "bldc", "pot_dual", "rnet", "cmc", "cap3", "xfmr_multi", "jumper", "net_tie", "bridge", "diode2", "esd", "scr", "triac", "gdt", "darr", "loadsw", "hbridge2", "stepdrv", "inamp", "csa", "isense_hall", "mult", "ota", "audioamp", "ldo", "buckic", "boostic", "charger", "batprot", "psu_module", "offline", "led_rgb", "led_bar", "seg7", "seg7x4", "ledmatrix", "ws2812", "phototr", "irrx", "display", "hall", "asensor", "bridge_sensor", "gas", "mic", "touch", "pir", "ultrasonic", "gate", "logic", "lvlshift", "rs485", "can", "rs232", "isolator", "chip", "mcu", "timer556", "digipot", "conn", "tp", "mhole", "fiducial", "antenna", "saw", "balun", "rfamp", "attenuator", "tline", "tline_diff"]
         },
         "variant": {
           "type": "string"
@@ -436,6 +436,131 @@
               }
             },
             "description": "xfmr: pins p1, p2, s1, s2"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "xfmr_wdg"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "windings": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "core": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "lp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "k": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "al": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ae": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "le": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "mur": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "lg": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "fringe": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "sat": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "bsat": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "lsat": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "knee": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rc": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "pv": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "pv_f": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "pv_b": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "temp": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "calc_mode": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "calc_v": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "calc_f": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "calc_d": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "calc_i": {
+                    "type": "number",
+                    "description": "default none"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1,
+                "description": "pin order per variant: docs/DEVICES_EXT.md"
+              }
+            },
+            "description": "xfmr_wdg (extended type, docs/DEVICES_EXT.md)"
           }
         },
         {
@@ -5983,7 +6108,36 @@
             "properties": {
               "p": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "model": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "lib": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "libSource": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "modelId": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "pinout": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "pinmap": {
+                    "type": "array",
+                    "description": "default none"
+                  }
+                },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "pins": {
@@ -8132,6 +8286,18 @@
                   "irated": {
                     "type": "number",
                     "description": "default none"
+                  },
+                  "lidc": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "zcm": {
+                    "type": "array",
+                    "description": "default none"
+                  },
+                  "zdm": {
+                    "type": "array",
+                    "description": "default none"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
@@ -8220,6 +8386,14 @@
                     "description": "default none"
                   },
                   "n": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "ratio_aux": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rp": {
                     "type": "number",
                     "description": "default none"
                   },
@@ -10178,14 +10352,6 @@
                     "type": "number",
                     "description": "default 100"
                   },
-                  "r0": {
-                    "type": "number",
-                    "description": "default none"
-                  },
-                  "ppm0": {
-                    "type": "number",
-                    "description": "default none"
-                  },
                   "k": {
                     "type": "number",
                     "description": "default none"
@@ -10732,6 +10898,46 @@
                   },
                   "pullups": {
                     "type": "string",
+                    "description": "default none"
+                  },
+                  "addr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "regs": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "ro": {
+                    "type": "string",
+                    "description": "default none"
+                  },
+                  "size": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "value": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "scale": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "value_reg": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "value_bytes": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "int_above": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "cpha": {
+                    "type": "number",
                     "description": "default none"
                   }
                 },

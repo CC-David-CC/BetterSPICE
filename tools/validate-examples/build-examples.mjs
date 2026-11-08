@@ -81,7 +81,7 @@ for (const c of all) {
   mkdirSync(join(root, 'examples', dir), { recursive: true });
   const file = `${dir}/${m.slug}.bsc`;
   writeFileSync(join(root, 'examples', file), dumpBsc(doc));
-  index.push({ category: m.category, family: FAMILY[m.category], slug: m.slug, name: m.name, description: m.description, file });
+  index.push({ category: m.category, family: FAMILY[m.category], slug: m.slug, name: m.name, description: m.description, ...(m.tags ? { tags: m.tags } : {}), file });
 }
 index.sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category));
 writeFileSync(join(root, 'examples/index.json'), JSON.stringify(index, null, 2) + '\n');

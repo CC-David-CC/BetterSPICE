@@ -66,7 +66,7 @@ for (const c of all) {
     for (let k = 0; ; k++) { try { writeFileSync(join(base, file), dumpBsc(doc)); break; } catch (e) { if (k >= 20) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } } // a dev server may hold the file for a moment
   }
   index = index.filter(e => e.slug !== m.slug);
-  index.push({ category: m.category, family: FAMILY[m.category], slug: m.slug, name: m.name, description: m.description, file });
+  index.push({ category: m.category, family: FAMILY[m.category], slug: m.slug, name: m.name, description: m.description, ...(m.tags ? { tags: m.tags } : {}), file });
   if (c.netPins) nm[m.slug] = c.netPins;
 }
 index = index.map((e, i) => [e, i]).sort((a, b) => CATEGORY_ORDER.indexOf(a[0].category) - CATEGORY_ORDER.indexOf(b[0].category) || a[1] - b[1]).map(x => x[0]);

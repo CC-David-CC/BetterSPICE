@@ -8,6 +8,7 @@ export const ZEN12 = { is: 1e-14, n: 1.5, rs: 5, bv: 12, ibv: 5e-3 };
 export const SK100 = { is: 3e-5, n: 1.1, rs: 0.02, bv: 100, cj0: 3e-10 };                           // 100 V Schottky
 export const SK60 = { is: 3e-5, n: 1.1, rs: 0.03, bv: 60, cj0: 2e-10 };
 export const wd = (name, pins, turns, o = {}) => ({ name, pins, turns, ...o });
+export const TAGS = ['vendor-models'];
 export const CONV = (vr, stop, maxStep = 1e-7, speed) => ({ dt: 5e-8, speed: speed ?? stop / 20, vRange: vr, simulate: { stop, maxStep } });
 
 // helpers over a Run (tools/validate-examples/behave.mjs): a trace, or the difference of two traces
@@ -69,4 +70,55 @@ export function galvanic(doc, nameA, nameB, groups = {}) {
   const seen = new Set([a]), q = [a];
   while (q.length) { const x = q.pop(); if (x === b) return { path: true }; for (const y of adj.get(x) || []) if (!seen.has(y)) { seen.add(y); q.push(y); } }
   return { path: false };
+}
+
+/** Amplitude of the harmonic of frequency f in x over [t0, t1] (whole periods), by trapezoid correlation with sin and cos. */
+export function harm(R, x, f, t0, t1) {
+  const T = R.time, w = 2 * Math.PI * f; let a = 0, b = 0;
+  for (let i = 1; i < T.length; i++) {
+    const p = Math.max(T[i - 1], t0), q = Math.min(T[i], t1); if (q <= p) continue;
+    const u = (z) => x[i - 1] + (x[i] - x[i - 1]) * (z - T[i - 1]) / (T[i] - T[i - 1]);
+    const y0 = u(p), y1 = u(q);
+    a += 0.5 * (y0 * Math.sin(w * p) + y1 * Math.sin(w * q)) * (q - p);
+    b += 0.5 * (y0 * Math.cos(w * p) + y1 * Math.cos(w * q)) * (q - p);
+  }
+  return 2 * Math.hypot(a, b) / (t1 - t0);
+}
+/** Power factor, THD (harmonics 2 to 21) and rms values of a line current x against the line voltage v, over whole cycles of f. */
+export function pf(R, v, x, f, t0, t1) {
+  const vi = mul(v, x), P = stat(R, vi, t0, t1).mean, Vr = stat(R, v, t0, t1).rms, Ir = stat(R, x, t0, t1).rms;
+  const a1 = harm(R, x, f, t0, t1); let s = 0;
+  for (let k = 2; k <= 21; k++) s += harm(R, x, k * f, t0, t1) ** 2;
+  return { P, Vr, Ir, pf: P / (Vr * Ir), thd: Math.sqrt(s) / a1, i1: a1 / Math.SQRT2 };
+}
+/** Widths (s) of the pulses of x above thr in [t0, t1]. */
+export function widths(R, x, thr, t0, t1) {
+  const T = R.time, out = []; let up = null;
+  for (let i = 1; i < T.length; i++) {
+    if (T[i] < t0 || T[i] > t1) continue;
+    if (x[i - 1] <= thr && x[i] > thr) up = T[i - 1] + (thr - x[i - 1]) / (x[i] - x[i - 1]) * (T[i] - T[i - 1]);
+    else if (x[i - 1] > thr && x[i] <= thr && up !== null) out.push(T[i - 1] + (thr - x[i - 1]) / (x[i] - x[i - 1]) * (T[i] - T[i - 1]) - up);
+  }
+  return out;
+}
+
+/** Loop gain T = -V(m) / V(n) of a series-injection loop break (AC result A of behave.mjs): [dB, phase deg wrapped to -360..0] at f. */
+export function loopAt(A, m, n, f) {
+  const db = A.db(m, f) - A.db(n, f);
+  let ph = A.ph(m, f) - A.ph(n, f) + 180;
+  ph = ((ph % 360) + 360) % 360 - 360;
+  return [db, ph];
+}
+/** First unity-gain crossover (Hz), phase margin (deg) and gain margin (dB, at the first -180 crossing above it) of that loop, on a log grid. */
+export function loopMargins(A, m, n, f0 = 100, f1 = 1e6) {
+  let fx = NaN, pm = NaN, gm = NaN, prev = null;
+  for (let k = 0; k <= 600; k++) {
+    const f = f0 * (f1 / f0) ** (k / 600), [db, ph] = loopAt(A, m, n, f);
+    if (prev) {
+      if (Number.isNaN(fx) && prev.db >= 0 && db < 0) { fx = f; pm = 180 + ph; }
+      if (!Number.isNaN(fx) && Number.isNaN(gm) && prev.ph > -180 && ph <= -180) gm = -db;
+    }
+    prev = { db, ph };
+  }
+  return { fx, pm, gm };
 }

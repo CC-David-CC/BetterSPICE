@@ -52,6 +52,58 @@
   ],
   "st": "c"
  },
+ "LM21212-1_AVG": {
+  "lib": "ti-pspice/SNVM802/LM21212-1_PSPICE_AVG/LM21212-1_AVG.LIB",
+  "libSource": "raw",
+  "model": "LM21212-1_AVG",
+  "modelId": "96a1cdefe95cb4fb",
+  "pins": [
+   "VINP",
+   "GND",
+   "FB",
+   "COMP",
+   "SW"
+  ],
+  "st": "w"
+ },
+ "LM3150_TRANS": {
+  "lib": "ti-regulators/LM3150/SNVMB62_LM3150_TRANS.LIB",
+  "libSource": "raw",
+  "model": "LM3150_TRANS",
+  "modelId": "240b079c6f2334c2",
+  "pins": [
+   "EN",
+   "VIN",
+   "RON",
+   "SS",
+   "FB",
+   "SGND_1",
+   "SGND_2",
+   "PGND",
+   "LG",
+   "ILIM",
+   "SW",
+   "BST",
+   "HG",
+   "VCC",
+   "EP"
+  ],
+  "st": "w"
+ },
+ "LM5022_AVG": {
+  "lib": "ti-pspice/SNVM337/LM5022_PSPICE_AVG/LM5022_AVG.lib",
+  "libSource": "raw",
+  "model": "LM5022_AVG",
+  "modelId": "150e518cd98c3f49",
+  "pins": [
+   "VIN",
+   "FB",
+   "COMP",
+   "GND",
+   "VOUT"
+  ],
+  "st": "c"
+ },
  "LM5022_TRANS": {
   "lib": "cat/ti/SNVMAF6/LM5022_PSPICE_TRANS/LM5022_TRANS.LIB",
   "libSource": "rawfix",
@@ -140,6 +192,21 @@
   ],
   "st": "w"
  },
+ "LM5116_AVG": {
+  "lib": "ti-regulators/LM5116/SNVM959_LM5116_AVG.LIB",
+  "libSource": "raw",
+  "model": "LM5116_AVG",
+  "modelId": "86cbf2258aa321ca",
+  "pins": [
+   "VIN",
+   "RT",
+   "GND",
+   "FB",
+   "COMP",
+   "SW"
+  ],
+  "st": "c"
+ },
  "LM5116_TRANS": {
   "lib": "ti-regulators/LM5116/SNVM052_LM5116_TRANS.LIB",
   "libSource": "raw",
@@ -169,6 +236,21 @@
    "EP"
   ],
   "st": "w"
+ },
+ "LM5122_AVG": {
+  "lib": "ti-regulators/LM5122/SNVMBC0_LM5122_AVG.LIB",
+  "libSource": "raw",
+  "model": "LM5122_AVG",
+  "modelId": "ebafc400c29ba29e",
+  "pins": [
+   "VOUT",
+   "VIN",
+   "SW",
+   "COMP",
+   "FB",
+   "PGND"
+  ],
+  "st": "c"
  },
  "LM5122_TRANS": {
   "lib": "ti-regulators/LM5122/SNVM416_LM5122_TRANS.LIB",
@@ -230,6 +312,59 @@
   ],
   "st": "c"
  },
+ "LM5156-Q1_AVG": {
+  "lib": "ti-regulators/LM5156/SNVMC69_LM5156-Q1_AVG.lib",
+  "libSource": "raw",
+  "model": "LM5156-Q1_AVG",
+  "modelId": "54eb05b93d9fcf3b",
+  "pins": [
+   "GND",
+   "COMP",
+   "cs",
+   "FB",
+   "DITHOFF",
+   "RT",
+   "S",
+   "SW",
+   "Vin",
+   "VOUT"
+  ],
+  "st": "w"
+ },
+ "LM5157_AVG": {
+  "lib": "cat/ti/SNVMC63/LM5157_PSpice_AVG/LM5157_AVG.lib",
+  "libSource": "rawfix",
+  "model": "LM5157_AVG",
+  "modelId": "b2799c5452fa52ec",
+  "pins": [
+   "AGND",
+   "COMP",
+   "FB",
+   "PGND",
+   "RT",
+   "SW",
+   "Vin",
+   "VOUT"
+  ],
+  "st": "w"
+ },
+ "LM5158_AVG": {
+  "lib": "ti-pspice/SNVMC91/LM5158_PSpice_AVG/LM5158_AVG.lib",
+  "libSource": "raw",
+  "model": "LM5158_AVG",
+  "modelId": "a7cb35dc73160bd9",
+  "pins": [
+   "AGND",
+   "COMP",
+   "FB",
+   "PGND",
+   "RT",
+   "SW",
+   "Vin",
+   "VOUT"
+  ],
+  "st": "w"
+ },
  "LM5175_TRANS": {
   "lib": "ti-pspice/SNVM731/LM5175_PSPICE_TRANS/LM5175_TRANS.lib",
   "libSource": "raw",
@@ -265,6 +400,32 @@
    "HDRV1",
    "SW1",
    "PAD"
+  ],
+  "st": "c"
+ },
+ "LM5575_AVG": {
+  "lib": "ti-pspice/SNVMBI2/LM5575_PSPICE_AVG/LM5575_AVG.LIB",
+  "libSource": "raw",
+  "model": "LM5575_AVG",
+  "modelId": "84566715c26d178b",
+  "pins": [
+   "VCC",
+   "SD",
+   "VIN",
+   "SYNC",
+   "COMP",
+   "FB",
+   "RT",
+   "RAMP",
+   "AGND",
+   "SS",
+   "OUT",
+   "PGND",
+   "IS",
+   "SW",
+   "PRE",
+   "BST",
+   "DAP"
   ],
   "st": "c"
  },
@@ -477,6 +638,163 @@
    "14",
    "15",
    "16"
+  ],
+  "st": "w"
+ },
+ "TPS40057_TRANS": {
+  "lib": "ti-regulators/TPS40057/SLUM285_TPS40057_TRANS.LIB",
+  "libSource": "raw",
+  "model": "TPS40057_TRANS",
+  "modelId": "edb3e43e80d5f29f",
+  "pins": [
+   "BP5",
+   "BP10",
+   "BOOST",
+   "COMP",
+   "HDRV",
+   "ILIM",
+   "KFF",
+   "LDRV",
+   "PGND",
+   "RT",
+   "SGND",
+   "SS_SD",
+   "SW",
+   "SYNC",
+   "VFB",
+   "VIN",
+   "PAD"
+  ],
+  "st": "w"
+ },
+ "TPS40170": {
+  "lib": "cat/ti/SLUM141/TPS40170_PSPICE_TRANS/TPS40170.lib",
+  "libSource": "rawfix",
+  "model": "TPS40170",
+  "modelId": "f256b5b19604577d",
+  "pins": [
+   "SYNC",
+   "FB",
+   "HDRV",
+   "RT",
+   "SS",
+   "SW",
+   "PGND",
+   "AGND",
+   "TRK",
+   "COMP",
+   "M/S",
+   "PGOOD",
+   "VBP",
+   "VDD",
+   "VIN",
+   "LDRV",
+   "ILIM",
+   "UVLO",
+   "BOOT",
+   "ENABLE"
+  ],
+  "st": "c"
+ },
+ "TPS40190": {
+  "lib": "ti-pspice/SLVC179/TPS40190_PSPICE_TRANS/TPS40190_TRANS.lib",
+  "libSource": "raw",
+  "model": "TPS40190",
+  "modelId": "03c2e8871bae5457",
+  "pins": [
+   "BOOT",
+   "BP5",
+   "COMP",
+   "ENABLE",
+   "FB",
+   "GND",
+   "HDRV",
+   "LDRV",
+   "SW",
+   "VDD"
+  ],
+  "st": "w"
+ },
+ "TPS40190AVG": {
+  "lib": "ti-pspice/SLUM371/TPS40190_PSPICE_AVG/TPS40190_AVG.lib",
+  "libSource": "raw",
+  "model": "TPS40190AVG",
+  "modelId": "0a43126fe54382bd",
+  "pins": [
+   "FB",
+   "COMP",
+   "VIN",
+   "OUT",
+   "GND"
+  ],
+  "st": "w"
+ },
+ "TPS40195": {
+  "lib": "ti-pspice/SLVC181/TPS40195_PSpice_01Oct2008/TPS40195_TRANS/tps40195.lib",
+  "libSource": "raw",
+  "model": "TPS40195",
+  "modelId": "ad5c870b9be9f1ca",
+  "pins": [
+   "BOOT",
+   "BP",
+   "COMP",
+   "EN",
+   "FB",
+   "GND",
+   "HDRV",
+   "ILIM",
+   "LDRV",
+   "PGOOD",
+   "RT",
+   "SS_SEL",
+   "SW",
+   "SYNC",
+   "UVLO",
+   "VDD"
+  ],
+  "st": "w"
+ },
+ "TPS40195AVG": {
+  "lib": "ti-pspice/SLVC181/TPS40195_PSpice_01Oct2008/TPS40195_Avg/tps40195avg.lib",
+  "libSource": "raw",
+  "model": "TPS40195AVG",
+  "modelId": "bf36e274b78a0a65",
+  "pins": [
+   "FB",
+   "COMP",
+   "VIN",
+   "VOUT",
+   "GND"
+  ],
+  "st": "w"
+ },
+ "TPS40210Avg": {
+  "lib": "ti-regulators/TPS40210/SLUC088_tps40210avg.lib",
+  "libSource": "raw",
+  "model": "TPS40210Avg",
+  "modelId": "12c8d32ce2142b9e",
+  "pins": [
+   "VOUT",
+   "FB",
+   "GND",
+   "IND",
+   "VIN",
+   "COMP"
+  ],
+  "st": "w"
+ },
+ "TPS61175_Q1_AVG": {
+  "lib": "ti-pspice/SLVMBT7/SLVMBT7/TPS61175-Q1_PSPICE_AVG/TPS61175-Q1_AVG.LIB",
+  "libSource": "raw",
+  "model": "TPS61175_Q1_AVG",
+  "modelId": "bab931a1e2a8c9a2",
+  "pins": [
+   "VOUT",
+   "VIN",
+   "SW",
+   "COMP",
+   "FB",
+   "PGND"
   ],
   "st": "w"
  },
@@ -731,6 +1049,22 @@
    "DMAX"
   ],
   "st": "c"
+ },
+ "UCC28251_AVG": {
+  "lib": "ti-pspice/SLUM358/UCC28251_PSPICE_AVG/UCC28251_AVG.LIB",
+  "libSource": "raw",
+  "model": "UCC28251_AVG",
+  "modelId": "d7f507dd6da87a34",
+  "pins": [
+   "VIN",
+   "VI",
+   "VREF",
+   "OUT",
+   "DUTY",
+   "FBCK",
+   "GND"
+  ],
+  "st": "w"
  },
  "UCC28610": {
   "lib": "bordodynov/lib/lib/sym/ValVol/ValVol.lib",
