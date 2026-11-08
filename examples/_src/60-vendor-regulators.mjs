@@ -127,6 +127,65 @@ checks['offline-flyback-uc3843-230vac-12v'] = (R, doc) => {
   ];
 };
 
+
+checks['hv-buck-tps54160-48v-5v-loop-measured'] = (R) => {
+  const out = arr(R, 'OUT'), pre = stat(R, out, 0.5e-3, 0.95e-3), dip = stat(R, out, 1.0e-3, 1.3e-3), rel = stat(R, out, 1.5e-3, 1.8e-3), late = stat(R, out, 1.9e-3, 2.0e-3);
+  return [
+    ...want(R, 'output voltage before the step', pre.mean, 4.98, 0.06, ' V'),
+    ...want(R, 'dip after the 0.5 A to 1 A step', pre.mean - dip.min, 0.1, 0.08, ' V'),
+    ...want(R, 'overshoot after the release', rel.max - pre.mean, 0.1, 0.08, ' V'),
+    ...below(R, 'settled error after the release', Math.abs(late.mean - pre.mean), 0.03, ' V'),
+  ];
+};
+acChecks['hv-buck-tps54160-48v-5v-loop-measured'] = (A) => {
+  const m = loopMargins(A, 'OUT', 'N'), [g200] = loopAt(A, 'OUT', 'N', 200);
+  A.logs.push(`crossover ${(m.fx / 1e3).toFixed(2)} kHz, phase margin ${m.pm.toFixed(1)} deg, gain margin ${m.gm.toFixed(1)} dB, gain at 200 Hz ${g200.toFixed(1)} dB`);
+  return [
+    ...(m.fx > 6e3 && m.fx < 10e3 ? [] : [`crossover ${m.fx} Hz, expected 6 to 10 kHz`]),
+    ...(m.pm > 50 && m.pm < 75 ? [] : [`phase margin ${m.pm} deg, expected 50 to 75`]),
+    ...(m.gm > 8 ? [] : [`gain margin ${m.gm} dB, expected above 8`]),
+    ...(g200 > 25 ? [] : [`gain at 200 Hz ${g200} dB, expected above 25`]),
+  ];
+};
+
+
+checks['sync-buck-lm5116-48v-5v-loop-measured'] = (R) => {
+  const out = arr(R, 'OUT'), pre = stat(R, out, 0.5e-3, 0.95e-3), dip = stat(R, out, 1.0e-3, 1.3e-3), rel = stat(R, out, 1.5e-3, 1.8e-3), late = stat(R, out, 1.9e-3, 2.0e-3);
+  return [
+    ...want(R, 'output voltage before the step', pre.mean, 5.01, 0.08, ' V'),
+    ...want(R, 'dip after the 1.5 A to 3 A step', pre.mean - dip.min, 0.2, 0.15, ' V'),
+    ...below(R, 'overshoot after the release', rel.max - pre.mean, 0.4, ' V'),
+    ...below(R, 'settled error after the release', Math.abs(late.mean - pre.mean), 0.05, ' V'),
+  ];
+};
+acChecks['sync-buck-lm5116-48v-5v-loop-measured'] = (A) => {
+  const m = loopMargins(A, 'OUT', 'N'), [g200] = loopAt(A, 'OUT', 'N', 200);
+  A.logs.push(`crossover ${(m.fx / 1e3).toFixed(2)} kHz, phase margin ${m.pm.toFixed(1)} deg, gain margin ${m.gm.toFixed(1)} dB, gain at 200 Hz ${g200.toFixed(1)} dB`);
+  return [
+    ...(m.fx > 3e3 && m.fx < 5e3 ? [] : [`crossover ${m.fx} Hz, expected 3 to 5 kHz`]),
+    ...(m.pm > 50 && m.pm < 75 ? [] : [`phase margin ${m.pm} deg, expected 50 to 75`]),
+    ...(m.gm > 8 ? [] : [`gain margin ${m.gm} dB, expected above 8`]),
+    ...(g200 > 20 ? [] : [`gain at 200 Hz ${g200} dB, expected above 20`]),
+  ];
+};
+
+
+checks['dcm-boost-pfc-uc3843-230vac-400v'] = (R, doc) => {
+  const T = R.time, tEnd = T[T.length - 1], t0 = tEnd - 20e-3, t1 = tEnd;       // the last two 50 Hz cycles
+  const src = doc.parts.find(p => p.id === 'VAC').p, vac = Float64Array.from(T, (t) => src.amp * Math.sin(2 * Math.PI * src.freq * t));
+  const iin = Float64Array.from(R.get('I(VAC)'), (x) => -x);
+  const m = pf(R, vac, iin, src.freq, t0, t1), vo = stat(R, arr(R, 'OUT'), t0, t1), pout = stat(R, mul(arr(R, 'OUT'), arr(R, 'OUT')), t0, t1).mean / 1500;
+  R.logs.push(`input power ${m.P.toFixed(1)} W, output power ${pout.toFixed(1)} W, line current ${m.Ir.toFixed(3)} A rms, fundamental ${m.i1.toFixed(3)} A rms, power factor ${m.pf.toFixed(3)}, THD ${(m.thd * 100).toFixed(1)} %`);
+  return [
+    ...want(R, 'power factor', m.pf, 0.81, 0.05),
+    ...want(R, 'current THD', m.thd, 0.30, 0.08),
+    ...want(R, 'input power', m.P, 124.5, 10, ' W'),
+    ...want(R, 'output voltage', vo.mean, 424, 12, ' V'),
+    ...want(R, 'efficiency', pout / m.P, 0.96, 0.05),
+    ...below(R, 'drain peak', stat(R, arr(R, 'SW'), t0, t1).max, 650, ' V (the 650 V rating)'),
+  ];
+};
+
 export default function (def) {
   // ---------------------------------------------------------------------------------------------------------------------
   // 1. Offline flyback, 230 V AC to 12 V / 2 A, UC3843 + TL431 + optocoupler
@@ -247,6 +306,69 @@ export default function (def) {
     S.R('RT', 'N', 'FB', 162e3, 2.4, 5.4, 'h'); S.R('RB', 'FB', 0, 10e3, 3.4, 6.4, 'v');
     S.R('RZC', 'FB', 'KC', 75e3, 4.4, 5.4, 'h'); S.C('CZC', 'KC', 'COMP', 3.3e-9, 5.4, 5.4, 'h', { esr: 0.01 }); S.C('CPC', 'FB', 'COMP', 180e-12, 4.4, 7.4, 'h', { esr: 0.01 });
     S.v('V out', 'OUT').v('V N', 'N').v('V COMP', 'COMP').v('V sw', 'SWA').i('I L1', 'L1');
+  });
+
+  // ---------------------------------------------------------------------------------------------------------------------
+  // 6. High-voltage buck 48 V to 5 V, peak current mode, loop measured (TPS54160 averaged model)
+  def({ slug: 'hv-buck-tps54160-48v-5v-loop-measured', category: CAT, tags: TAGS, name: 'High-voltage peak-current-mode buck 48 V to 5 V with its measured loop (TPS54160)',
+    description: 'The TPS54160 averaged vendor model (60 V, 1.5 A, 415 kHz) is a 48 V input buck regulator whose current-mode modulator and transconductance error amplifier are in the model. The model assumes L = 27 uH, so L1 has that value. A type II network on COMP (RC, CC, CP) sets the loop. VINJ breaks the loop at the top of the feedback divider so Simulate can sweep it: loop gain = minus V(OUT) / V(N). A load step shows the same loop in the time domain.',
+    sim: CONV(60, 2e-3, 2e-7), ac: ['VINJ', 100, 1e6] }, c => {
+    const S = sch(c, { W: 14, H: 12, names: ['OUT', 'N', 'FB', 'COMP', 'PH', 'VIN'], labels: ['FB', 'COMP', 'N', 'VIN', 'GL'], gap: 4, gapY: 2 });
+    S.DC('V1', 'VIN', 48, 0, 1); S.C('CIN', 'VIN', 0, 4.7e-6, 1, 2, 'v', { esr: 0.01 });
+    chip(S, 'U1', 'TPS54160_AVG', 3, 3, [['COMP', 'COMP', 'l'], ['GND', 0, 'b'], ['PH', 'PH', 'r'], ['VIN', 'VIN', 't'], ['VSENSE', 'FB', 'l']], { accurateOnly: true });
+    S.L('L1', 'PH', 'OUT', 27e-6, 5, 2, 'h', { dcr: 0.05 });
+    S.C('CO1', 'OUT', 0, 47e-6, 6, 3.4, 'v', { esr: 0.008 }); S.C('CO2', 'OUT', 0, 47e-6, 6.8, 3.4, 'v', { esr: 0.008 });
+    S.R('RL', 'OUT', 0, 10, 7.6, 3.4, 'v');
+    S.R('RLS', 'OUT', 'LD', 10, 8.4, 2, 'h'); S.p('M2', 'nmos', 9.4, 3.2, 'r', ['LD', 'GL', 0], FET100, 'power'); S.V('VL', 'vpulse', 'GL', 0, { v1: 0, v2: 10, delay: 1e-3, width: 5e-4, period: 1, rise: 1e-7, fall: 1e-7 }, 10.4, 3.4);
+    S.V('VINJ', 'vdc', 'OUT', 'N', { v: 0 }, 1.4, 5.4, 'v');
+    S.R('RT', 'N', 'FB', 52.3e3, 2.4, 5.4, 'h'); S.R('RB', 'FB', 0, 10e3, 3.4, 6.4, 'v');
+    S.R('RZC', 'COMP', 'KC', 61.9e3, 4.4, 5.4, 'h'); S.C('CZC', 'KC', 0, 750e-12, 5.4, 6.4, 'v', { esr: 0.01 }); S.C('CPC', 'COMP', 0, 15e-12, 4.4, 6.4, 'v', { esr: 0.01 });
+    S.v('V out', 'OUT').v('V N', 'N').v('V COMP', 'COMP').v('V ph', 'PH').i('I L1', 'L1');
+  });
+
+  // ---------------------------------------------------------------------------------------------------------------------
+  // 7. Synchronous buck controller 48 V to 5 V 3 A, loop measured (LM5116 averaged model)
+  def({ slug: 'sync-buck-lm5116-48v-5v-loop-measured', category: CAT, tags: TAGS, name: 'Synchronous buck controller 48 V to 5 V 3 A with its measured loop (LM5116)',
+    description: 'The LM5116 averaged vendor model (an 80 V emulated peak-current-mode synchronous buck controller, the high-side and low-side switches are inside the average) provides the modulator and the voltage error amplifier. The model assumes L = 15 uH and 166 kHz, so L1 has that value. A type II network around the error amplifier (RZ, CZ, CP between COMP and FB) sets the loop. VINJ breaks the loop at the top of the feedback divider: loop gain = minus V(OUT) / V(N). A load step shows the same loop in the time domain.',
+    sim: CONV(60, 2e-3, 2e-7), ac: ['VINJ', 100, 1e6] }, c => {
+    const S = sch(c, { W: 14, H: 12, names: ['OUT', 'N', 'FB', 'COMP', 'SWA', 'VIN'], labels: ['FB', 'COMP', 'N', 'VIN', 'GL'], gap: 4, gapY: 2 });
+    S.DC('V1', 'VIN', 48, 0, 1); S.C('CIN', 'VIN', 0, 4.7e-6, 1, 2, 'v', { esr: 0.01 });
+    chip(S, 'U1', 'LM5116_AVG', 3, 3, [['VIN', 'VIN', 't'], ['RT', 'RTN', 'l'], ['GND', 0, 'b'], ['FB', 'FB', 'l'], ['COMP', 'COMP', 'l'], ['SW', 'SWA', 'r']], { accurateOnly: true });
+    S.R('RRT', 'RTN', 0, 20e3, 1.4, 3.4, 'v');
+    S.L('L1', 'SWA', 'OUT', 15e-6, 5, 2, 'h', { dcr: 0.01 });
+    S.C('CO1', 'OUT', 0, 100e-6, 6, 3.4, 'v', { esr: 0.005 }); S.C('CO2', 'OUT', 0, 100e-6, 6.8, 3.4, 'v', { esr: 0.005 });
+    S.R('RL', 'OUT', 0, 3.33, 7.6, 3.4, 'v');
+    S.R('RLS', 'OUT', 'LD', 3.33, 8.4, 2, 'h'); S.p('M2', 'nmos', 9.4, 3.2, 'r', ['LD', 'GL', 0], FET100, 'power'); S.V('VL', 'vpulse', 'GL', 0, { v1: 0, v2: 10, delay: 1e-3, width: 5e-4, period: 1, rise: 2e-6, fall: 2e-6 }, 10.4, 3.4);
+    S.V('VINJ', 'vdc', 'OUT', 'N', { v: 0 }, 1.4, 5.4, 'v');
+    S.R('RT', 'N', 'FB', 31.2e3, 2.4, 5.4, 'h'); S.R('RB', 'FB', 0, 10e3, 3.4, 6.4, 'v');
+    S.R('RZC', 'FB', 'KC', 13e3, 4.4, 5.4, 'h'); S.C('CZC', 'KC', 'COMP', 5.1e-9, 5.4, 5.4, 'h', { esr: 0.01 }); S.C('CPC', 'FB', 'COMP', 51e-12, 4.4, 7.4, 'h', { esr: 0.01 });
+    S.v('V out', 'OUT').v('V N', 'N').v('V COMP', 'COMP').v('V sw', 'SWA').i('I L1', 'L1');
+  });
+
+  // ---------------------------------------------------------------------------------------------------------------------
+  // 8. Discontinuous-conduction boost PFC, 230 V AC to 400 V, UC3843 used as a fixed on-time voltage-mode controller
+  def({ slug: 'dcm-boost-pfc-uc3843-230vac-400v', category: CAT, tags: TAGS, name: 'Fixed on-time boost PFC, 230 V AC to 420 V 120 W, UC3843 as a fixed on-time controller',
+    description: 'A single-switch boost PFC with the simplest control that gives a good power factor: the on-time is constant over the line cycle and the inductor runs in discontinuous conduction, so the input current follows the input voltage by itself. The UC3843 (vendor model) is used without current feedback: CS sees only a ramp from the oscillator, so COMP sets the on-time (voltage mode). The slow voltage loop (CCP, 4.7 uF) holds 400 V. The bulk capacitor starts charged (ic) so that a few line cycles are enough to measure the power factor and the harmonics.',
+    sim: { ...CONV(450, 60e-3, 2e-7), simulate: { stop: 60e-3, maxStep: 2e-7, uic: true, options: 'reltol=3e-3 abstol=1e-9 vntol=1e-4' } } }, c => {
+    const S = sch(c, { W: 14, H: 12, names: ['SW', 'OUT', 'COMP', 'GATE', 'REC'], labels: ['FB', 'VREF', 'COMP', 'GATE', 'CS', 'RTCT', 'VCC', 'REC'], gap: 4, gapY: 2 });
+    S.V('VAC', 'vsin', 'ACL', 'ACN', { amp: 325.3, freq: 50 }, 0, 1);
+    S.R('RIN', 'ACL', 'AC1', 2.2, 1.2, 0, 'h'); S.C('CX', 'AC1', 'ACN', 100e-9, 1.2, 2, 'v');
+    S.R('RN', 'ACN', 0, 10e6, 0.4, 2.6, 'v');
+    S.D('D1', 'AC1', 'REC', RECT, 2.0, 0, 'h'); S.D('D2', 'ACN', 'REC', RECT, 2.4, 0.6, 'h');
+    S.D('D3', 0, 'AC1', RECT, 2.0, 2, 'h'); S.D('D4', 0, 'ACN', RECT, 2.4, 2.6, 'h');
+    S.C('CF', 'REC', 0, 220e-9, 3, 2, 'v', { esr: 0.05 });
+    S.L('L1', 'REC', 'SW', 500e-6, 3.6, 0, 'h', { dcr: 0.2 });
+    S.p('M1', 'nmos', 4.6, 2.2, 'r', ['SW', 'G', 'CSN'], HVFET, 'power'); S.R('RG', 'GATE', 'G', 10, 3.8, 3.4, 'h'); S.R('RGS', 'G', 'CSN', 10e3, 4.6, 3.4, 'v');
+    S.R('RCS', 'CSN', 0, 0.05, 5.4, 3.6, 'v');
+    S.D('DB', 'SW', 'OUT', FRD, 5.4, 0, 'h');
+    S.C('CO', 'OUT', 0, 100e-6, 6.4, 2.2, 'v', { esr: 0.2, ic: 400 }); S.R('RL', 'OUT', 0, 1500, 7.2, 2.2, 'v');
+    S.R('R1', 'OUT', 'FB', 1.6e6, 8.2, 0, 'v'); S.R('R2', 'FB', 0, 10e3, 8.2, 2.4, 'v');
+    S.V('VB', 'vdc', 'VCC', 0, { v: 15 }, 0.2, 5, 'v');
+    chip(S, 'U1', 'uc3843', 3, 5.4, [['Err', 'COMP', 'l'], ['Vfb', 'FB', 'l'], ['Ifb', 'CS', 'l'], ['Osc', 'RTCT', 'l'], ['Com', 0, 'b'], ['Out', 'GATE', 'r'], ['Vcc', 'VCC', 't'], ['Ref', 'VREF', 'r']]);
+    S.R('RT', 'VREF', 'RTCT', 10e3, 1.4, 7, 'v'); S.C('CT', 'RTCT', 0, 1.5e-9, 2.2, 7, 'v', { esr: 0.02 }); S.C('CR', 'VREF', 0, 100e-9, 3.0, 7, 'v', { esr: 0.05 });
+    S.R('RCP', 'COMP', 'KC', 100e3, 4.4, 5.6, 'h'); S.C('CCP', 'KC', 'FB', 4.7e-6, 5.2, 5.6, 'h', { esr: 0.05, ic: -0.8 });
+    S.R('RSL', 'RTCT', 'KS', 1e3, 6, 7, 'h'); S.C('CSL', 'KS', 'CS', 2.2e-9, 6.4, 8, 'h', { esr: 0.05 }); S.R('RF', 'CSN', 'CS', 1e3, 6.8, 6, 'h'); S.C('CF2', 'CS', 0, 220e-12, 7.4, 7, 'v', { esr: 0.05 });
+    S.v('V out', 'OUT').v('V gate', 'GATE').v('V COMP', 'COMP').v('V rect', 'REC').v('V sw', 'SW').i('I in', 'VAC').i('I L1', 'L1');
   });
 
 }

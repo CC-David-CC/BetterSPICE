@@ -168,5 +168,107 @@
    "wrap": 66,
    "text": "TRY: delete DCL, which removes the RCD clamp. The output does not change, it stays 12.05 V. The leakage inductance now rings with the drain capacitance: the drain peak rises to 813 V in the last 10 ms and to 971 V at the start, far above the 650 V rating, and the bias winding lifts VCC to 32.7 V."
   }
+ ],
+ "hv-buck-tps54160-48v-5v-loop-measured": [
+  {
+   "at": [
+    57,
+    8
+   ],
+   "wrap": 66,
+   "text": "WHAT IT DOES: Steps 48 V down to 5 V for a 10 ohm load (0.5 A) and lets Simulate measure the loop. A 60 V part is the usual choice for a 48 V rail. The current-mode modulator and the transconductance error amplifier are the TPS54160 averaged model from the model library. Only L1 and the output capacitors are separate parts.\n\nHOW IT WORKS: The model compares VSENSE with 0.8 V and turns the difference into a current into COMP with a transconductance of 97 uS. The voltage on COMP sets the peak inductor current, so the power stage has one dominant pole. RT and RB set 0.8 V x (1 + 52.3k / 10k) = 4.98 V. RZC and CZC put a zero at 3.4 kHz and CPC adds a pole near 120 kHz. VINJ is a 0 V source that breaks the loop at the top of the divider, so the loop gain is minus V(OUT) over V(N)."
+  },
+  {
+   "at": [
+    57,
+    19.3
+   ],
+   "wrap": 66,
+   "text": "DESIGN. L1 = 27 uH is the value the model assumes. At 48 V in and 5 V out the duty is 0.10 and the ripple is 5 V x 0.9 / (27 uH x 415 kHz) = 0.4 A. The target crossover is about 8 kHz. The values of RZC, CZC and CPC come from the plant measured by an AC sweep, divided by the compensator that was in the circuit, and a search for 60 degrees of phase margin."
+  },
+  {
+   "at": [
+    57,
+    25
+   ],
+   "wrap": 66,
+   "text": "WATCH: The AC sweep gives a crossover at 8.71 kHz with 61.2 degrees of phase margin and 28.6 dB of gain margin. The gain at 200 Hz is 51.8 dB. The output is 4.984 V. The 0.5 A to 1 A load step at 1 ms dips the output by 72 mV and the release at 1.5 ms overshoots by 73 mV. It is back to within a microvolt by 2 ms."
+  },
+  {
+   "at": [
+    57,
+    30.1
+   ],
+   "wrap": 66,
+   "text": "TRY: set CZC to 100 pF, which moves the zero up to 26 kHz. The crossover moves to 14.2 kHz and the phase margin falls to 16 degrees. Or set RZC to 400k, which raises the gain: the crossover moves to 28.6 kHz and the phase margin falls to 17 degrees."
+  }
+ ],
+ "sync-buck-lm5116-48v-5v-loop-measured": [
+  {
+   "at": [
+    61,
+    8
+   ],
+   "wrap": 66,
+   "text": "WHAT IT DOES: Steps 48 V down to 5 V for a 1.67 ohm load (3 A) with a synchronous buck controller, and lets Simulate measure the loop. The LM5116 averaged model from the model library holds the emulated current-mode modulator and the error amplifier. Its high-side and low-side switches are inside the average, so no MOSFETs are drawn. Only L1 and the output capacitors are separate parts.\n\nHOW IT WORKS: The model compares FB with 1.215 V and drives COMP with a voltage amplifier. The voltage on COMP sets the peak inductor current. RT and RB set 1.215 V x (1 + 31.2k / 10k) = 5.0 V. RZC and CZC around the amplifier put a zero at 2.4 kHz and CPC a pole near 240 kHz (a type II network). RRT stands for the timing resistor of the real part, the model has its frequency (166 kHz) built in. VINJ breaks the loop at the top of the divider, so the loop gain is minus V(OUT) over V(N)."
+  },
+  {
+   "at": [
+    61,
+    19.9
+   ],
+   "wrap": 66,
+   "text": "DESIGN. L1 = 15 uH and 166 kHz are the values the model assumes. At 48 V in and 5 V out the duty is 0.10 and the ripple is 5 V x 0.9 / (15 uH x 166 kHz) = 1.8 A. The target crossover is about 4 kHz. The values of RZC, CZC and CPC come from the plant measured by an AC sweep, divided by the compensator that was in the circuit, and a search for 60 degrees of phase margin. The load step edge takes 2 us because a 100 ns edge made the first ngspice run stop."
+  },
+  {
+   "at": [
+    61,
+    26.9
+   ],
+   "wrap": 66,
+   "text": "WATCH: The AC sweep gives a crossover at 4.17 kHz with 59.7 degrees of phase margin and 33.9 dB of gain margin. The gain at 200 Hz is 35.6 dB. The output is 5.010 V. The 1.5 A to 3 A load step at 1 ms dips the output by 0.19 V and the release at 1.5 ms overshoots by 0.20 V. It is back to within 0.2 mV by 2 ms."
+  },
+  {
+   "at": [
+    61,
+    32
+   ],
+   "wrap": 66,
+   "text": "TRY: set CZC to 500 pF, which moves the zero up to 24 kHz. The crossover moves to 9.1 kHz and the phase margin falls to 3.8 degrees. Or set RZC to 150k: the crossover moves to 21.6 kHz and the phase margin falls to 2.6 degrees. In both cases the load step run stops with a convergence error because the loop oscillates."
+  }
+ ],
+ "dcm-boost-pfc-uc3843-230vac-400v": [
+  {
+   "at": [
+    61,
+    9
+   ],
+   "wrap": 66,
+   "text": "WHAT IT DOES: A single-switch boost PFC for 230 V AC: a rectifier, an inductor, a MOSFET and a diode charge a 100 uF bulk capacitor to about 420 V for a 1.5 kohm load (120 W). The chip is the real UC3843 model, used in an unusual way: it has no current feedback here, CS sees only a ramp from the oscillator, so COMP sets the on-time (voltage mode). The line current is 0.67 A rms with a power factor of 0.81, where the mains flyback of this category (no PFC) has 0.47.\n\nHOW IT WORKS: With a constant on-time and an inductor that empties before the next tick (discontinuous conduction) the average input current of a boost is nearly proportional to the input voltage, so the current follows the line without a multiplier. M1 conducts for about 2.4 us of every 9.8 us. L1 charges from the rectified line, then D1 passes the energy to CO. R1 and R2 divide the output to 2.5 V at FB. RCP and CCP (4.7 uF) make the voltage loop far slower than the line, so the on-time does not follow the 100 Hz ripple. The bulk capacitor and CCP start charged (ic) so that a few line cycles are enough. VB is a 15 V bias supply for the chip, in a real supply it comes from an auxiliary winding on L1."
+  },
+  {
+   "at": [
+    61,
+    23.4
+   ],
+   "wrap": 66,
+   "text": "DESIGN. At 230 V AC the peak is 325 V. The loop settles at an on-time of 2.9 us (2.7 to 3.3 us in the last cycle, 27 % duty). At the line peak the inductor current reaches 325 V x 2.9 us / 500 uH = 1.9 A and needs 500 uH x 1.9 A / (424 V - 325 V) = 9.6 us to fall, so on plus off is 12.5 us against the 9.8 us period: near the peaks the converter is in continuous conduction and the current is no longer proportional to the voltage. That is what limits the power factor to 0.81. RCS is 0.05 ohm, a token value, because the chip must not cut the pulse on current."
+  },
+  {
+   "at": [
+    61,
+    31
+   ],
+   "wrap": 66,
+   "text": "WATCH: Over the last two line cycles the input takes 124.3 W for 120.1 W out (96.7 %). The line current is 0.667 A rms with 0.542 A in the fundamental, the power factor is 0.810 and the current THD is 29.9 %. The output is 424.5 V, above the 400 V that R1 and R2 ask for: the cause was not traced, the loop is slow (4.7 uF) and the run covers only three line cycles. The drain peaks at 432 V."
+  },
+  {
+   "at": [
+    61,
+    36.7
+   ],
+   "wrap": 66,
+   "text": "TRY: set L1 to 150 uH and RL to 3 kohm. The inductor enters continuous conduction at the peaks, the input power rises to 180 W, the output voltage runs up to 532 V (drain peak 551 V), the power factor falls to 0.64 and the line current to 1.23 A rms. The run is not settled, but the trend is the point: a boost PFC for 230 V needs a current loop (or transition mode) and a multiplier."
+  }
  ]
 }
