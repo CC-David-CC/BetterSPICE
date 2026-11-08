@@ -1,0 +1,165 @@
+{
+  "about": "Key figures of a vendor model, per catalog kind. Read by ui/src/panels/library/keyfigures.ts (Inspector, model dialog, library hover) and by crates/bs-models/src/info.rs (bspice models info, the model_info tool): one table, two readers. A row takes its number from the first source that has it: m = stored bench result (model-status, `bspice models validate`), p = a model parameter (source `card` for a vendor model card passed through whole, `fit` for the fitted live-view model), calc = a named calculation on the bench results, ds = the maker's datasheet (datasheet-figures.json). `scale` is applied before the value is written (V/s shown as V/us). A datasheet figure is shown next to the model's own number when both exist.",
+  "legend": {
+    "bench": "Measured on the vendor model by BetterSPICE's test circuits (bspice models validate), stored with the catalog.",
+    "measured": "Measured on the vendor model now, in the desktop app.",
+    "fit": "From the fitted live-view model, which is built from the bench results.",
+    "card": "A parameter of the vendor model card, as written.",
+    "datasheet": "From the maker's datasheet."
+  },
+  "kinds": {
+    "opamp": {
+      "title": "Op-amp",
+      "rows": [
+        { "id": "gbw", "label": "Gain-bandwidth product", "unit": "Hz", "m": ["gbw"], "p": "gbw", "ds": "gbw", "cond": "open loop, 10 kOhm load" },
+        { "id": "slew", "label": "Slew rate", "unit": "V/µs", "scale": 1e-6, "m": ["slew"], "p": "slew", "ds": "slew", "cond": "unity-gain step, 10 kOhm load" },
+        { "id": "a0", "label": "Open-loop gain", "unit": "dB", "m": ["a0_db"], "p": "gain", "pcalc": "db", "ds": "a0_db", "cond": "DC" },
+        { "id": "vos", "label": "Input offset voltage", "unit": "V", "m": ["vos"], "p": "vos", "ds": "vos" },
+        { "id": "ib", "label": "Input bias current", "unit": "A", "m": ["input_bias"], "ds": "ib" },
+        { "id": "iq", "label": "Supply current", "unit": "A", "m": ["iq"], "p": "iq", "ds": "iq", "cond": "no load, input at mid-supply" },
+        { "id": "vhi", "label": "Output high, below V+", "unit": "V", "calc": "opamp_hi", "cond": "10 kOhm load" },
+        { "id": "vlo", "label": "Output low, above V-", "unit": "V", "calc": "opamp_lo", "cond": "10 kOhm load" },
+        { "id": "r2r", "label": "Rail-to-rail output", "unit": "", "calc": "opamp_r2r", "cond": "both swings within 0.25 V" },
+        { "id": "pm", "label": "Phase margin", "unit": "°", "m": ["pm"], "ds": "pm", "cond": "open loop, at unity gain" },
+        { "id": "zout", "label": "Output impedance", "unit": "Ohm", "m": ["zout"], "p": "rout", "ds": "zout", "cond": "open loop, 100 Hz" },
+        { "id": "vsupply", "label": "Supply voltage range", "unit": "V", "ds": "vsupply" },
+        { "id": "noise", "label": "Input noise density", "unit": "V/√Hz", "ds": "noise", "cond": "1 kHz" },
+        { "id": "tested", "label": "Measured with", "unit": "", "calc": "opamp_tested" }
+      ],
+      "notMeasured": ["input common-mode range", "rail-to-rail input", "noise density", "PSRR and CMRR"]
+    },
+    "comparator": {
+      "title": "Comparator",
+      "rows": [
+        { "id": "tpd", "label": "Propagation delay", "unit": "s", "m": ["tpd"], "ds": "tpd", "cond": "100 mV overdrive, 10 kOhm pull-up" },
+        { "id": "vos", "label": "Input offset (threshold error)", "unit": "V", "calc": "cmp_vos", "ds": "vos", "cond": "against the reference input" },
+        { "id": "voh", "label": "Output high", "unit": "V", "m": ["voh"], "cond": "10 kOhm pull-up to V+" },
+        { "id": "vol", "label": "Output low", "unit": "V", "m": ["vol"], "cond": "10 kOhm pull-up to V+" },
+        { "id": "iq", "label": "Supply current", "unit": "A", "m": ["iq"], "ds": "iq" },
+        { "id": "out", "label": "Output type", "unit": "", "ds": "out_type" },
+        { "id": "hyst", "label": "Hysteresis", "unit": "V", "ds": "hyst" },
+        { "id": "vsupply", "label": "Supply voltage range", "unit": "V", "ds": "vsupply" },
+        { "id": "tested", "label": "Measured with", "unit": "", "calc": "cmp_tested" }
+      ],
+      "notMeasured": ["hysteresis", "output type (open-drain or push-pull)", "propagation delay at other overdrives"]
+    },
+    "regulator": {
+      "title": "Regulator",
+      "rows": [
+        { "id": "vout", "label": "Output voltage", "unit": "V", "m": ["vout"], "ds": "vout", "cond": "500 Ohm load, input swept" },
+        { "id": "vdo", "label": "Dropout voltage", "unit": "V", "calc": "reg_vdo", "ds": "vdo" },
+        { "id": "iq", "label": "Quiescent current", "unit": "A", "m": ["iq"], "ds": "iq", "cond": "input 3 V above the output" },
+        { "id": "line", "label": "Line regulation", "unit": "mV/V", "scale": 1000, "m": ["line_reg"], "cond": "top of the input sweep" },
+        { "id": "rout", "label": "Load regulation (output resistance)", "unit": "Ohm", "m": ["rout"], "cond": "0 to 100 mA" },
+        { "id": "ilim", "label": "Current limit", "unit": "", "calc": "reg_ilim" },
+        { "id": "iout", "label": "Output current limit", "unit": "A", "ds": "iout_max" },
+        { "id": "vin", "label": "Input voltage limit", "unit": "V", "ds": "vin_max" }
+      ],
+      "notMeasured": ["current limit", "PSRR", "output noise", "transient response"]
+    },
+    "reference": {
+      "title": "Voltage reference",
+      "rows": [
+        { "id": "vref", "label": "Reference voltage", "unit": "V", "m": ["vref"], "p": "v", "ds": "vref" },
+        { "id": "rout", "label": "Dynamic resistance", "unit": "Ohm", "m": ["rout"], "p": "rout", "ds": "zka", "cond": "shunt reference, 10 V to 15 V supply" },
+        { "id": "line", "label": "Line regulation", "unit": "mV/V", "scale": 1000, "m": ["line_reg"], "cond": "series reference, 10 V to 15 V input" },
+        { "id": "vinmin", "label": "Input needed for regulation", "unit": "V", "m": ["vin_min"] },
+        { "id": "tc", "label": "Temperature coefficient", "unit": "ppm/°C", "ds": "tc" },
+        { "id": "imin", "label": "Minimum operating current", "unit": "A", "ds": "imin" }
+      ],
+      "notMeasured": ["temperature coefficient", "minimum operating current", "noise"]
+    },
+    "nmos": { "title": "N-channel MOSFET", "same": "mosfet" },
+    "pmos": { "title": "P-channel MOSFET", "same": "mosfet" },
+    "mosfet": {
+      "rows": [
+        { "id": "vth", "label": "Gate threshold voltage", "unit": "V", "m": ["vth_250u", "vth_10u"], "abs": true, "ds": "vth", "condBy": { "vth_250u": "Id = 250 µA", "vth_10u": "Id = 10 µA" } },
+        { "id": "rds", "label": "On-resistance Rds(on)", "unit": "Ohm", "m": ["rds_on"], "ds": "rds", "cond": "Vgs = 10 V, Vds = 0.1 V" },
+        { "id": "vds", "label": "Drain-source voltage rating", "unit": "V", "ds": "vds" },
+        { "id": "id", "label": "Drain current rating", "unit": "A", "ds": "id" },
+        { "id": "ciss", "label": "Input capacitance Ciss", "unit": "F", "ds": "ciss" },
+        { "id": "coss", "label": "Output capacitance Coss", "unit": "F", "ds": "coss" },
+        { "id": "crss", "label": "Reverse transfer capacitance Crss", "unit": "F", "ds": "crss" },
+        { "id": "qg", "label": "Total gate charge Qg", "unit": "C", "ds": "qg" },
+        { "id": "vsd", "label": "Body diode forward voltage", "unit": "V", "ds": "vsd" },
+        { "id": "cgs", "label": "Gate-source capacitance Cgs", "unit": "F", "p": "cgs" },
+        { "id": "cgd", "label": "Gate-drain capacitance Cgd, max", "unit": "F", "p": "cgdmax" },
+        { "id": "cjo", "label": "Body diode Cj0", "unit": "F", "p": "cjo" }
+      ],
+      "notMeasured": ["Ciss, Coss, Crss and Qg (shown from the datasheet or the model card when they are there)", "Vds max", "body diode forward voltage"]
+    },
+    "npn": { "title": "NPN transistor", "same": "bjt" },
+    "pnp": { "title": "PNP transistor", "same": "bjt" },
+    "bjt": {
+      "rows": [
+        { "id": "hfe1m", "label": "Current gain hFE", "unit": "", "m": ["hfe_1m"], "ds": "hfe_1m", "cond": "Ic = 1 mA, Vce = 2 V" },
+        { "id": "hfe10m", "label": "Current gain hFE", "unit": "", "m": ["hfe_10m"], "ds": "hfe_10m", "cond": "Ic = 10 mA, Vce = 2 V" },
+        { "id": "hfe1", "label": "Current gain hFE", "unit": "", "m": ["hfe_1"], "ds": "hfe_1", "cond": "Ic = 1 A, Vce = 2 V" },
+        { "id": "vbe", "label": "Base-emitter voltage", "unit": "V", "m": ["vbe_1m"], "ds": "vbe", "cond": "Ic = 1 mA" },
+        { "id": "vcesat", "label": "Vce(sat)", "unit": "V", "m": ["vce_sat_1a"], "ds": "vcesat", "cond": "Ib = 100 mA, Ic about 1 A" },
+        { "id": "vaf", "label": "Early voltage", "unit": "V", "m": ["vaf_est"], "cond": "from Ic at Vce = 5 V and 10 V" },
+        { "id": "ft", "label": "Transition frequency fT", "unit": "Hz", "ds": "ft" },
+        { "id": "vceo", "label": "Collector-emitter voltage Vceo", "unit": "V", "ds": "vceo" },
+        { "id": "ic", "label": "Collector current rating", "unit": "A", "ds": "ic" },
+        { "id": "tf", "label": "Forward transit time Tf", "unit": "s", "p": "tf" },
+        { "id": "cje", "label": "Base-emitter capacitance Cje", "unit": "F", "p": "cje" },
+        { "id": "cjc", "label": "Base-collector capacitance Cjc", "unit": "F", "p": "cjc" }
+      ],
+      "notMeasured": ["fT", "Vceo", "switching times"]
+    },
+    "diode": { "title": "Diode", "same": "diodes", "vbrLabel": "Breakdown voltage" },
+    "schottky": { "title": "Schottky diode", "same": "diodes", "vbrLabel": "Breakdown voltage" },
+    "led": { "title": "LED", "same": "diodes", "vbrLabel": "Breakdown voltage" },
+    "zener": { "title": "Zener diode", "same": "diodes", "vbrLabel": "Zener voltage" },
+    "diodes": {
+      "rows": [
+        { "id": "vf1m", "label": "Forward voltage", "unit": "V", "m": ["vf_1m"], "ds": "vf_1m", "cond": "If = 1 mA" },
+        { "id": "vf10m", "label": "Forward voltage", "unit": "V", "m": ["vf_10m"], "ds": "vf_10m", "cond": "If = 10 mA" },
+        { "id": "vf100m", "label": "Forward voltage", "unit": "V", "m": ["vf_100m"], "ds": "vf_100m", "cond": "If = 100 mA" },
+        { "id": "vf1", "label": "Forward voltage", "unit": "V", "m": ["vf_1"], "ds": "vf_1", "cond": "If = 1 A" },
+        { "id": "vbr", "label": "@vbrLabel", "unit": "V", "m": ["vbr_1m"], "ds": "vbr", "cond": "reverse current 1 mA" },
+        { "id": "vz", "label": "Zener voltage, nominal", "unit": "V", "ds": "vz", "onlyKinds": ["zener"] },
+        { "id": "ir", "label": "Reverse leakage", "unit": "A", "m": ["ir_5v"], "ds": "ir", "cond": "5 V reverse" },
+        { "id": "vrrm", "label": "Reverse voltage rating", "unit": "V", "ds": "vrrm" },
+        { "id": "ifmax", "label": "Forward current rating", "unit": "A", "ds": "if_max" },
+        { "id": "cj", "label": "Junction capacitance Cj0", "unit": "F", "p": "cjo", "ds": "cj", "cond": "zero bias" },
+        { "id": "tt", "label": "Transit time Tt", "unit": "s", "p": "tt", "ds": "trr", "dsLabel": "reverse recovery time trr" },
+        { "id": "is", "label": "Saturation current Is", "unit": "A", "p": "is" },
+        { "id": "rs", "label": "Series resistance Rs", "unit": "Ohm", "p": "rs" }
+      ],
+      "notMeasured": ["reverse recovery time (Tt is the model's transit time)", "capacitance at a bias", "temperature behaviour"]
+    },
+    "jfet": {
+      "title": "JFET",
+      "rows": [
+        { "id": "idss", "label": "Drain current at Vgs = 0, Idss", "unit": "A", "m": ["idss"], "ds": "idss", "cond": "Vds = 10 V" },
+        { "id": "vgsoff", "label": "Gate-source cutoff Vgs(off)", "unit": "V", "m": ["vgs_off"], "ds": "vgsoff", "cond": "Id = 1 % of Idss" },
+        { "id": "vto", "label": "Threshold Vto", "unit": "V", "p": "vto" },
+        { "id": "cgs", "label": "Gate-source capacitance Cgs", "unit": "F", "p": "cgs" },
+        { "id": "cgd", "label": "Gate-drain capacitance Cgd", "unit": "F", "p": "cgd" }
+      ],
+      "notMeasured": ["transconductance", "noise", "capacitances at a bias"]
+    },
+    "timer": {
+      "title": "Timer",
+      "rows": [
+        { "id": "f", "label": "Astable frequency", "unit": "Hz", "m": ["f"], "cond": "RA 1 kOhm, RB 10 kOhm, C 10 nF, 5 V" },
+        { "id": "fx", "label": "Expected from the datasheet formula", "unit": "Hz", "m": ["f_expected"], "cond": "1.44 / ((RA + 2 RB) C)" },
+        { "id": "duty", "label": "Duty cycle", "unit": "%", "m": ["duty"], "scale": 100 },
+        { "id": "vsupply", "label": "Supply voltage range", "unit": "V", "ds": "vsupply" }
+      ],
+      "notMeasured": ["threshold and trigger levels", "supply current", "output drive"]
+    },
+    "logic": {
+      "title": "Logic",
+      "rows": [
+        { "id": "tpd", "label": "Propagation delay", "unit": "s", "m": ["tpd"], "ds": "tpd", "cond": "5 V, 1 kOhm drive, 10 kOhm load" },
+        { "id": "levels", "label": "Output levels valid", "unit": "%", "m": ["levels_ok"], "scale": 100, "cond": "below 1.5 V or above 2.4 V" },
+        { "id": "tt", "label": "Truth table", "unit": "", "calc": "logic_tt" },
+        { "id": "io", "label": "Inputs and outputs found", "unit": "", "calc": "logic_io" },
+        { "id": "vsupply", "label": "Supply voltage range", "unit": "V", "ds": "vsupply" }
+      ],
+      "notMeasured": ["supply current", "output drive strength", "input thresholds"]
+    }
+  }
+}

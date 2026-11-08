@@ -1025,3 +1025,23 @@ label.btn2 { display: inline-flex; align-items: center; cursor: pointer; }
 .lg-trow:hover { background: var(--raised); }
 .lg-trow .t, .lg-trow .k, .lg-trow .n { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lg-trow.err .v, .lg-trow .e { color: var(--danger); }
+
+/* Key figures of a vendor model (library/KeyFigures.tsx): Inspector section, model dialog preview, library card */
+.kf { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; min-width: 0; }
+.kf-rows { display: flex; flex-direction: column; }
+.kf-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: baseline; padding: 5px 0; border-top: 1px solid var(--border, rgba(127,127,127,.25)); }
+.kf-row:first-child { border-top: 0; }
+.kf-l { font-size: 12px; color: var(--text); overflow-wrap: anywhere; }
+.kf-v { display: flex; align-items: baseline; gap: 6px; justify-content: flex-end; text-align: right; font-variant-numeric: tabular-nums; }
+.kf-n { font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+.kf-s { font-style: normal; font-size: 9.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 0 4px; line-height: 13px; border: 1px solid currentColor; border-radius: var(--radius-surface); white-space: nowrap; color: var(--muted); }
+.kf-s.bench, .kf-s.measured { color: var(--accent-text, var(--text)); }
+.kf-s.card { color: var(--info, var(--muted)); }
+.kf-s.datasheet { color: var(--info, var(--muted)); }
+.kf-c { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 1px; margin-top: 1px; font-size: 10.5px; color: var(--muted); overflow-wrap: anywhere; }
+.kf-sheet { color: var(--info, var(--muted)); }
+.kf-foot { font-size: 10.5px; color: var(--muted); line-height: 1.4; }
+.kf-meas { color: var(--accent-text, var(--text)); }
+.kf-card { position: fixed; z-index: 60; width: 320px; max-width: calc(100vw - 24px); max-height: 70vh; overflow: auto; padding: 10px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border, rgba(127,127,127,.4)); box-shadow: 0 6px 24px rgba(0,0,0,.35); border-radius: var(--radius-surface); pointer-events: none; }
+.kf-card h4 { margin: 0 0 4px; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.kf-h { margin: 6px 0 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }

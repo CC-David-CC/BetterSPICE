@@ -1,0 +1,115 @@
+{
+ "LM358": [
+  "Gain-bandwidth product 810 kHz [bench] (open loop, 10 kΩ load); datasheet 700 kHz",
+  "Slew rate 0.223 V/µs [bench] (unity-gain step, 10 kΩ load); datasheet 0.3 V/µs",
+  "Open-loop gain 104 dB [bench] (DC); datasheet 100 dB",
+  "Input offset voltage -386 µV [bench]; datasheet typ 2 mV · max 7 mV",
+  "Input bias current typ 20 nA · max 250 nA [datasheet]",
+  "Supply current 216 µA [bench] (no load, input at mid-supply); datasheet typ 350 µA · max 600 µA",
+  "Output high, below V+ 1.46 V [bench] (10 kΩ load)",
+  "Output low, above V- 763 mV [bench] (10 kΩ load)",
+  "Rail-to-rail output No [bench] (both swings within 0.25 V)",
+  "Phase margin 69.7° [bench] (open loop, at unity gain)",
+  "Output impedance 850 Ω [bench] (open loop, 100 Hz)",
+  "Supply voltage range 3 V to 32 V [datasheet]",
+  "Input noise density 40 nV/√Hz [datasheet] (1 kHz)",
+  "Measured with ±5 V supply [bench]"
+ ],
+ "TL072 offset floor": [
+  "Gain-bandwidth product 4.48 MHz [bench] (open loop, 10 kΩ load); datasheet 5.25 MHz",
+  "Slew rate 14.1 V/µs [bench] (unity-gain step, 10 kΩ load); datasheet 20 V/µs",
+  "Open-loop gain 106 dB [bench] (DC)",
+  "Input offset voltage 0 V [bench]; datasheet typ 3 mV · max 10 mV",
+  "Input bias current 65 pA [datasheet]",
+  "Supply current 1.41 mA [bench] (no load, input at mid-supply); datasheet 1.4 mA",
+  "Supply voltage range 9 V to 36 V [datasheet]",
+  "Input noise density 18 nV/√Hz [datasheet] (1 kHz)",
+  "Measured with ±5 V supply [bench]"
+ ],
+ "LM7805": [
+  "Output voltage 5 V [bench] (500 Ω load, input swept); datasheet typ 5 V · min 4.8 V · max 5.2 V",
+  "Dropout voltage 1.35 V [bench] (at 10 mA load, Vout drops 2 %); datasheet 2 V",
+  "Quiescent current 7.58 mA [bench] (input 3 V above the output); datasheet typ 5 mA · max 8 mA",
+  "Line regulation 0.234 mV/V [bench] (top of the input sweep)",
+  "Load regulation (output resistance) 2 mΩ [bench] (0 to 100 mA)",
+  "Output current limit 1.5 A [datasheet]",
+  "Input voltage limit max 35 V [datasheet]"
+ ],
+ "LM317 adjustable": [
+  "Output voltage with the bench divider 5.22 V [bench] (the divider sets about 5 V)",
+  "Dropout voltage 1.49 V [bench] (at 10.4 mA load, Vout drops 2 %)",
+  "Quiescent current 5.44 mA [bench] (input 3 V above the output); datasheet typ 50 µA · max 100 µA",
+  "Line regulation 0.91 mV/V [bench] (top of the input sweep)",
+  "Load regulation (output resistance) 11.7 mΩ [bench] (0 to 100 mA)",
+  "Output current limit 1.5 A [datasheet]",
+  "Input voltage limit max 40 V [datasheet]"
+ ],
+ "IRF540N": [
+  "Gate threshold voltage 3.55 V [bench] (Id = 250 µA); datasheet 2 V to 4 V",
+  "On-resistance Rds(on) 36.9 mΩ [bench] (Vgs = 10 V, Vds = 0.1 V); datasheet max 44 mΩ",
+  "Drain-source voltage rating min 100 V [datasheet]",
+  "Drain current rating 33 A [datasheet] (Tc = 25 C)",
+  "Input capacitance Ciss 1.96 nF [datasheet] (Vds = 25 V)",
+  "Output capacitance Coss 250 pF [datasheet]",
+  "Reverse transfer capacitance Crss 40 pF [datasheet]",
+  "Total gate charge Qg max 71 nC [datasheet] (Vgs = 10 V)",
+  "Body diode forward voltage max 1.2 V [datasheet]"
+ ],
+ "1N4733A": [
+  "Forward voltage 458 mV [bench] (If = 1 mA)",
+  "Forward voltage 535 mV [bench] (If = 10 mA)",
+  "Forward voltage 658 mV [bench] (If = 100 mA)",
+  "Forward voltage 1.28 V [bench] (If = 1 A)",
+  "Zener voltage 4.84 V [bench] (reverse current 1 mA)",
+  "Zener voltage, nominal 5.1 V [datasheet] (at Izt = 49 mA, 1 W part)"
+ ],
+ "1N4148": [
+  "Forward voltage 610 mV [bench] (If = 1 mA)",
+  "Forward voltage 740 mV [bench] (If = 10 mA); datasheet max 1 V",
+  "Forward voltage 945 mV [bench] (If = 100 mA)",
+  "Forward voltage 1.65 V [bench] (If = 1 A)",
+  "Breakdown voltage 100 V [bench] (reverse current 1 mA)",
+  "Reverse leakage 4.28 nA [bench] (5 V reverse); datasheet max 25 nA",
+  "Reverse voltage rating 100 V [datasheet]",
+  "Forward current rating 200 mA [datasheet]",
+  "Junction capacitance Cj0 max 4 pF [datasheet] (VR = 0, 1 MHz)",
+  "Transit time Tt max 4 ns [datasheet]"
+ ],
+ "LM393": [
+  "Propagation delay 343 ns [bench] (100 mV overdrive, 10 kΩ pull-up)",
+  "Input offset (threshold error) 960 µV [bench] (against the reference input); datasheet typ 2 mV · max 5 mV",
+  "Output high 5 V [bench] (10 kΩ pull-up to V+)",
+  "Output low 50.2 mV [bench] (10 kΩ pull-up to V+)",
+  "Supply current 628 µA [bench]; datasheet typ 400 µA · max 1 mA",
+  "Output type open collector [datasheet]",
+  "Supply voltage range 2 V to 36 V [datasheet]",
+  "Measured with 5 V supply [bench]"
+ ],
+ "TL431": [
+  "Reference voltage 2.5 V [bench]; datasheet typ 2.5 V · min 2.44 V · max 2.55 V",
+  "Dynamic resistance 317 mΩ [bench] (shunt reference, 10 V to 15 V supply); datasheet 220 mΩ",
+  "Minimum operating current typ 400 µA · max 1 mA [datasheet]"
+ ],
+ "2N3904 variant": [
+  "Current gain hFE 130 [bench] (Ic = 1 mA, Vce = 2 V); datasheet min 70",
+  "Current gain hFE 142 [bench] (Ic = 10 mA, Vce = 2 V); datasheet 100 to 300",
+  "Base-emitter voltage 660 mV [bench] (Ic = 1 mA); datasheet 650 mV to 850 mV",
+  "Vce(sat) max 200 mV [datasheet] (Ic = 10 mA, Ib = 1 mA)",
+  "Early voltage 74 V [bench] (from Ic at Vce = 5 V and 10 V)",
+  "Transition frequency fT min 300 MHz [datasheet]",
+  "Collector-emitter voltage Vceo min 40 V [datasheet]",
+  "Collector current rating 200 mA [datasheet]"
+ ],
+ "no bench result": [
+  "Gate threshold voltage 2 V to 4 V [datasheet] (Id = 250 uA)",
+  "On-resistance Rds(on) max 44 mΩ [datasheet] (Vgs = 10 V, Id = 16 A)",
+  "Drain-source voltage rating min 100 V [datasheet]",
+  "Drain current rating 33 A [datasheet] (Tc = 25 C)",
+  "Input capacitance Ciss 1.96 nF [datasheet] (Vds = 25 V)",
+  "Output capacitance Coss 250 pF [datasheet]",
+  "Reverse transfer capacitance Crss 40 pF [datasheet]",
+  "Total gate charge Qg max 71 nC [datasheet] (Vgs = 10 V)",
+  "Body diode forward voltage max 1.2 V [datasheet]"
+ ],
+ "unknown kind": null
+}

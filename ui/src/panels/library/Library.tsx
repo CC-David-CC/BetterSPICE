@@ -7,6 +7,7 @@ import { showToast, rememberPref } from '@/state/ui';
 import { Icon } from '@/shell/icons';
 import { getCommand, commandsVersion, runCommand } from '@/shell/commands';
 import { PartSym } from './symbols';
+import { ModelHoverCard } from './KeyFiguresView';
 import { mismatchOfModel, mismatchSentence, MARK_TEXT } from './datasheetMismatch';
 import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, catalogErrors, countForKinds, whenIdle, statusText, replacedText, pspiceBadge, models, type Model } from './catalog';
 import { pspiceAvailable } from '@/agent/desktop-shell';
@@ -114,13 +115,23 @@ function EmptyModels({ r }: { r: Extract<Row, { k: 'z' }> }) {
 const expanded = signal<Set<string>>(new Set());
 function toggleMore(mpn: string) { const s = new Set(expanded.peek()); const k = mpn.toLowerCase(); s.has(k) ? s.delete(k) : s.add(k); expanded.value = s; }
 
+/** The model whose key figures card is up, and where. The pointer rests 450 ms on a row before the card opens. */
+const hoverCard = signal<{ m: Model; x: number; y: number } | null>(null);
+let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+const hoverOn = (m: Model, el: HTMLElement) => {
+  clearTimeout(hoverTimer);
+  if (!m.id || m.dialect === 'BSPART') return;
+  hoverTimer = setTimeout(() => { const r = el.getBoundingClientRect(); hoverCard.value = { m, x: r.right + 8, y: r.top - 4 }; }, 450);
+};
+const hoverOff = () => { clearTimeout(hoverTimer); if (hoverCard.peek()) hoverCard.value = null; };
+
 function ModelRow({ m, hl, more }: { m: Model; hl?: boolean; more?: number }) {
   const st = statusText(m);
   const bad = !!m.issue || m.status === 'bad' || m.status === 'enc';
   const rep = replacedText(m);
   const ds = mismatchOfModel(m);
   return (
-    <button class={'mrow' + (m.issue ? ' issue' : '') + (hl ? ' hl' : '')} title={`Place ${rep ? m.replacedBy!.mpn : m.mpn}${bad ? `. ${st}` : ''}${ds ? `. ${mismatchSentence(ds)}` : ''}`} onClick={() => placeModelRow(m)} {...dragFrom(modelItem(m))}>
+    <button class={'mrow' + (m.issue ? ' issue' : '') + (hl ? ' hl' : '')} title={`Place ${rep ? m.replacedBy!.mpn : m.mpn}${bad ? `. ${st}` : ''}${ds ? `. ${mismatchSentence(ds)}` : ''}`} onClick={() => { hoverOff(); placeModelRow(m); }} onMouseEnter={e => hoverOn(m, e.currentTarget as HTMLElement)} onMouseLeave={hoverOff} {...dragFrom(modelItem(m))}>
       <b>{m.mpn}{ds && <span class="dsm" data-ds-mark>{MARK_TEXT}</span>}</b><span class="d">{rep ? <>{m.origin ? m.origin + ' · ' : ''}{rep}</> : m.issue ? m.issue : <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>
       {m.pspice && !m.issue ? <em class={'tag psp' + (pspiceAvailable() === true ? '' : ' off')} title={st}>{pspiceBadge()}</em> : <em class="tag">{m.dialect}</em>}<i class={'st ' + (m.issue ? 'bad' : m.status)} title={st} aria-label={st} />
       {more ? <span class="more mrow-more" role="button" tabIndex={0} title={`Show the other ${more} model${more > 1 ? 's' : ''} named ${m.mpn}`}
@@ -381,6 +392,7 @@ export function Library() {
         </div>
       </div>
       {flat ? <Results /> : <Tree />}
+      {hoverCard.value && <ModelHoverCard m={hoverCard.value.m} x={hoverCard.value.x} y={hoverCard.value.y} />}
     </aside>
   );
 }
