@@ -45,6 +45,7 @@ export function ShareDialog() {
   const setBaseUrl = (v: string) => {
     const t = v.trim();
     try { if (t && t !== DEFAULT_VIEWER_URL) localStorage.setItem('bs.viewerUrl', t); else localStorage.removeItem('bs.viewerUrl'); } catch { /* session only */ }
+    setCopied(null);
     setBase(t || DEFAULT_VIEWER_URL);
   };
   const saveBsc = async () => {
@@ -75,11 +76,11 @@ export function ShareDialog() {
             <p><b>Interactive HTML</b>: one file anyone can open in a browser. Attach it to a post or an email.</p>
             <p><b>The .bsc file</b>: the viewer opens it with Open file, and the full app opens it too. Put it on any web host and a link of the form viewer-address#u=file-address opens it in the viewer.</p>
           </>}
-          {info?.vendor && info.vendor.names.length > 0 && <p class="share-note">{info.vendor.names.length} part{info.vendor.names.length === 1 ? '' : 's'} use vendor models the viewer does not carry ({info.vendor.names.slice(0, 4).join(', ')}{info.vendor.names.length > 4 ? ', …' : ''}). In the viewer they run as generic devices, so the numbers there are approximate.</p>}
+          {info?.vendor && info.vendor.names.length > 0 && <p class="share-note">{info.vendor.names.length} part{info.vendor.names.length === 1 ? '' : 's'} use vendor models the viewer does not carry ({info.vendor.names.slice(0, 4).join(', ')}{info.vendor.names.length > 4 ? ', …' : ''}). In the viewer they run as generic devices, or not at all, so results near them are approximate.</p>}
           {miss.length > 0 && <p class="share-note bad">{miss.length === 1 ? 'The sheet' : 'These sheets'} {miss.slice(0, 3).join(', ')} {miss.length === 1 ? 'is a file that was never opened' : 'are files that were never opened'}, so the link does not hold {miss.length === 1 ? 'it' : 'them'}. Open {miss.length === 1 ? 'it' : 'them'} first.</p>}
           <label for="share-base">Viewer address</label>
           <div class="share-row">
-            <input id="share-base" defaultValue={base} spellcheck={false} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') setBaseUrl((e.currentTarget as HTMLInputElement).value); }} onBlur={e => { const v = (e.currentTarget as HTMLInputElement).value; if (v.trim() !== base) setBaseUrl(v); }} />
+            <input id="share-base" defaultValue={base} spellcheck={false} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') setBaseUrl((e.currentTarget as HTMLInputElement).value); }} onBlur={e => { const v = (e.currentTarget as HTMLInputElement).value; if (v.trim() !== base) setBaseUrl(v); }} />
           </div>
           <p class="muted">{placeholder ? 'This is a placeholder until the viewer has a home. ' : ''}Where the viewer is hosted (the ui/dist-viewer folder on any static web host). The links made here start with this address.</p>
         </div>

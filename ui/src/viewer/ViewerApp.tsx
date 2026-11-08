@@ -78,7 +78,7 @@ function Notice() {
   if (v && v.names.length) return (
     <div class="vbanner warn" role="note">
       Vendor models in this circuit are not included in the viewer ({v.names.slice(0, 4).join(', ')}{v.names.length > 4 ? ` and ${v.names.length - 4} more` : ''}).
-      Those parts run as generic devices, so their numbers are approximate. The desktop app runs the real vendor models.
+      Those parts run as generic devices, or not at all, so results near them are approximate. The desktop app runs the real vendor models.
     </div>
   );
   return null;
