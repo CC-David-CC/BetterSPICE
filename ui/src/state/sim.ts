@@ -583,7 +583,7 @@ function dropInflight() {
   reqKind.clear();
 }
 const client = new LiveClient(onCore, () => { engineThread.value = 'inline'; dropInflight(); startEngine(); },
-  !(typeof location !== 'undefined' && /[?&]worker=0/.test(location.search)));
+  !((typeof location !== 'undefined' && /[?&]worker=0/.test(location.search)) || (globalThis as { __bsNoWorker?: boolean }).__bsNoWorker));
 engineThread.value = client.mode;
 
 /* ------------------------------------------------------------ load / edit */

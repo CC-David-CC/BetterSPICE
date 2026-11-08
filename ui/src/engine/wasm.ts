@@ -108,7 +108,8 @@ export async function loadWasmModule(): Promise<any> {
     if (!key) throw new Error('WASM package not found in ui/src/engine/wasm/pkg');
     modPromise = (async () => {
       const m: any = await PKG[key]();
-      if (typeof m.default === 'function') await m.default();
+      // the single-file export carries the engine inside the page: __bsWasm hands over its bytes (src/viewer/single.ts)
+      if (typeof m.default === 'function') { const own = (globalThis as { __bsWasm?: () => Promise<Uint8Array> }).__bsWasm?.(); await (own ? m.default({ module_or_path: own }) : m.default()); }
       if (typeof m.Engine !== 'function') throw new Error(`WASM package ${key} has no Engine class`);
       loadedMod = m;
       if (typeof m.capabilities === 'function') {
