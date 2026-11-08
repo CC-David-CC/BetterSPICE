@@ -1,0 +1,225 @@
+//! The Arduino-flavoured surface of the MCU language (crates/bs-engine/src/devices/ext/mcu_syntax.rs):
+//! each program written with `digitalWrite`, `setup()` / `loop()`, `every(...) { }`, `on(...)` and `fn`
+//! runs in a circuit next to its line-based equivalent and gives the same waveforms, sample by sample.
+mod common;
+use bs_engine::analysis;
+use bs_engine::*;
+use common::*;
+
+fn leak(s: String) -> &'static str {
+    Box::leak(s.into_boxed_str())
+}
+
+fn prog(code: &str) -> &'static str {
+    leak(serde_json::json!({ "code": code }).to_string())
+}
+
+fn live(parts: &[(&str, &str, &[&str], &str)], dt: f64) -> Live {
+    let mut l = Live::new(&net_var(parts, &[])).unwrap_or_else(|d| panic!("{d:#?}"));
+    l.set_dt(dt);
+    l
+}
+
+fn logs(l: &mut Live, part: &str) -> Vec<String> {
+    l.take_logs().into_iter().filter(|x| x.1 == part).map(|x| x.2).collect()
+}
+
+fn run(l: &mut Live, t: f64) -> Vec<Diag> {
+    let mut d = Vec::new();
+    for _ in 0..20 {
+        d.extend(l.advance(t / 20.0, 1e9).diags);
+    }
+    d
+}
+
+/// Largest difference between two waveforms of the same name and their range.
+fn same(a: &Waves, b: &Waves, name: &str) -> (f64, f64, f64) {
+    let (x, y) = (&a.get(name).unwrap_or_else(|| panic!("no {name}")).values, &b.get(name).unwrap_or_else(|| panic!("no {name}")).values);
+    assert_eq!(x.len(), y.len(), "{name}: {} vs {} samples", x.len(), y.len());
+    let d = x.iter().zip(y).map(|(p, q)| (p - q).abs()).fold(0.0, f64::max);
+    let lo = x.iter().cloned().fold(f64::MAX, f64::min);
+    let hi = x.iter().cloned().fold(f64::MIN, f64::max);
+    (d, lo, hi)
+}
+
+// ---- (a) blink
+
+const BLINK_OLD: &str = "pin LED out\nloop\n  LED on\n  wait 5ms\n  LED off\n  wait 5ms\nend\n";
+const BLINK_NEW: &str = "const LED = PA5\nsetup { pinMode(LED, OUTPUT) }\nloop {\n  digitalWrite(LED, HIGH); delay(5ms)\n  digitalWrite(LED, LOW);  delay(5)\n}\n";
+
+fn blink_circuit(code: &str) -> Circuit {
+    net(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &["v", "0", "led"], prog(code)), ("R1", "res", &["led", "0"], r#"{"r":1000}"#)])
+}
+
+#[test]
+fn blink_matches_its_old_style_twin() {
+    let a = analysis::tran(&blink_circuit(BLINK_OLD), 30e-3, 1e-4).unwrap();
+    let b = analysis::tran(&blink_circuit(BLINK_NEW), 30e-3, 1e-4).unwrap();
+    let (d, lo, hi) = same(&a, &b, "V(led)");
+    assert!(d < 1e-12, "max difference {d}");
+    assert!(lo < 0.01 && hi > 3.2, "the LED pin did not blink: {lo}..{hi}");
+}
+
+// ---- (b) digital PI loop for a buck stage: sample the output, run the integrator, set the duty
+
+const BUCK_OLD: &str = "pin VSENSE analog bits 12\npin GATE pwm 100kHz\ntarget = 2\nkp = 0.005\nki = 150\ninteg = 0.35\nevery 50us\n  vout = VSENSE * 2\n  err = target - vout\n  integ = clamp(integ + ki * err * 50us, 0, 0.9)\n  GATE = clamp(integ + kp * err, 0, 0.9)\nend\nevery 100us\n  print \"Vout\" vout \"duty\" GATE\nend\n";
+const BUCK_NEW: &str = "const DIVIDER = 2.0\npin VSENSE = PA0 analog 12bit\npin GATE = PA8 pwm 100kHz\nlet target = 2, kp = 0.005, ki = 150, integ = 0.35\n\nevery(50us) {\n  let vout = volts(VSENSE) * DIVIDER\n  let err = target - vout\n  integ = constrain(integ + ki * err * dt, 0, 0.9)\n  duty(GATE, constrain(integ + kp * err, 0, 0.9))\n}\nevery(100us) { Serial.println(\"Vout\", vout, \"duty\", duty(GATE)) }\n";
+
+fn buck_parts(code: &str) -> Vec<(&'static str, &'static str, Vec<&'static str>, &'static str)> {
+    vec![
+        ("V1", "vdc", vec!["v", "0"], r#"{"v":3.3}"#),
+        ("U1", "mcu", vec!["v", "0", "vs", "gate"], prog(code)),
+        ("R1", "res", vec!["gate", "x"], r#"{"r":0.1}"#),
+        ("L1", "ind", vec!["x", "out"], r#"{"l":100e-6}"#),
+        ("C1", "cap", vec!["out", "0"], r#"{"c":100e-6}"#),
+        ("RL", "res", vec!["out", "0"], r#"{"r":10}"#),
+        ("RA", "res", vec!["out", "vs"], r#"{"r":10000}"#),
+        ("RB", "res", vec!["vs", "0"], r#"{"r":10000}"#),
+    ]
+}
+
+fn buck(code: &str) -> Circuit {
+    let p = buck_parts(code);
+    let q: Vec<(&str, &str, &[&str], &str)> = p.iter().map(|(a, b, c, d)| (*a, *b, c.as_slice(), *d)).collect();
+    net(&q)
+}
+
+#[test]
+fn digital_pi_loop_matches_its_old_style_twin() {
+    let a = analysis::tran(&buck(BUCK_OLD), 2e-3, 2e-7).unwrap();
+    let b = analysis::tran(&buck(BUCK_NEW), 2e-3, 2e-7).unwrap();
+    for n in ["V(out)", "V(gate)", "V(vs)"] {
+        let (d, lo, hi) = same(&a, &b, n);
+        assert!(d < 1e-12, "{n}: max difference {d} over {lo}..{hi}");
+    }
+    // the loop really moves the output toward the target (2 V) from the start
+    let v_end = wave_at(&b, "V(out)", 1.9e-3);
+    assert!(v_end > 0.3 && v_end < 2.6, "{v_end}");
+}
+
+#[test]
+fn print_and_serial_println_give_the_same_console_lines() {
+    let mut l1 = live(&buck_parts_slice(BUCK_OLD), 1e-6);
+    let mut l2 = live(&buck_parts_slice(BUCK_NEW), 1e-6);
+    run(&mut l1, 1e-3);
+    run(&mut l2, 1e-3);
+    let (a, b) = (logs(&mut l1, "U1"), logs(&mut l2, "U1"));
+    assert!(a.len() >= 9, "{a:?}");
+    assert_eq!(a, b);
+}
+
+fn buck_parts_slice(code: &str) -> Vec<(&'static str, &'static str, &'static [&'static str], &'static str)> {
+    buck_parts(code).into_iter().map(|(a, b, c, d)| (a, b, &*Box::leak(c.into_boxed_slice()), d)).collect()
+}
+
+// ---- (c) debounced button driving a PWM fan
+
+const FAN_OLD: &str = "pin BTN in pullup\npin FAN pwm 25kHz\nlevel = 0\nlast = -1000\nwhen BTN falls\n  if time - last >= 20ms\n    last = time\n    level = (level + 1) % 4\n    FAN = level / 3\n  end\nend\n";
+const FAN_NEW: &str = "pin BTN = PB0 in pullup\npin FAN = PA8 pwm 25kHz\nlet level = 0\non(BTN, FALLING, debounce: 20ms) {\n  level = (level + 1) % 4\n  duty(FAN, level / 3)\n}\n";
+const FAN_POLL_OLD: &str = "pin BTN in pullup\npin FAN pwm 25kHz\nlevel = 0\nlast = 0\nFAN = 0\nloop\n  if BTN == 0 and floor(time * 1000) - last > 20\n    level = (level + 1) % 4\n    FAN = level / 3\n    last = floor(time * 1000)\n    while BTN == 0\n      wait 5ms\n    end\n  end\nend\n";
+const FAN_POLL_NEW: &str = "const BTN = PB0\nconst FAN = PA8\nlet level = 0, last = 0\nsetup { pinMode(BTN, INPUT_PULLUP); pwm(FAN, 25kHz, 0) }\nloop {\n  if (digitalRead(BTN) == LOW && millis() - last > 20) {\n    level = (level + 1) % 4\n    duty(FAN, level / 3)\n    last = millis()\n    while (digitalRead(BTN) == LOW) delay(5ms)\n  }\n}\n";
+
+fn fan(code: &str) -> Circuit {
+    // two presses with contact bounce on the first: a 4 ms burst of falling edges, then a clean press
+    let pts = r#"{"points":[[0,3.3],[5e-3,3.3],[5.0001e-3,0],[5.5e-3,0],[5.5001e-3,3.3],[6e-3,3.3],[6.0001e-3,0],[7e-3,0],[7.0001e-3,3.3],[7.4e-3,3.3],[7.4001e-3,0],[15e-3,0],[15.0001e-3,3.3],[40e-3,3.3],[40.0001e-3,0],[60e-3,0],[60.0001e-3,3.3]]}"#;
+    net(&[
+        ("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#),
+        ("VB", "vpwl", &["b0", "0"], pts),
+        ("RB", "res", &["b0", "btn"], r#"{"r":100}"#),
+        ("U1", "mcu", &["v", "0", "btn", "fan"], prog(code)),
+        ("RF", "res", &["fan", "avg"], r#"{"r":1000}"#),
+        ("CF", "cap", &["avg", "0"], r#"{"c":1e-6}"#),
+    ])
+}
+
+#[test]
+fn debounced_button_matches_its_old_style_twin() {
+    // (program pair, duty after the first burst of bounces, duty after the press at 40 ms); the polling loop starts its 20 ms
+    // lockout at power-up, so it ignores the early press at 5 ms
+    for (old, new, d1, d2) in [(FAN_OLD, FAN_NEW, 1.0 / 3.0, 2.0 / 3.0), (FAN_POLL_OLD, FAN_POLL_NEW, 0.0, 1.0 / 3.0)] {
+        let a = analysis::tran(&fan(old), 80e-3, 2e-6).unwrap();
+        let b = analysis::tran(&fan(new), 80e-3, 2e-6).unwrap();
+        for n in ["V(avg)", "V(fan)"] {
+            let (d, lo, hi) = same(&a, &b, n);
+            assert!(d < 1e-12, "{n}: max difference {d} over {lo}..{hi}");
+        }
+        // the bounce counted at most once
+        let v = wave_at(&b, "V(avg)", 39e-3);
+        assert!((v - 3.3 * d1).abs() < 0.1, "after the first burst the average is {v}");
+        let v = wave_at(&b, "V(avg)", 59e-3);
+        assert!((v - 3.3 * d2).abs() < 0.1, "after the press at 40 ms the average is {v}");
+    }
+}
+
+// ---- statements and expressions
+
+fn out_of(code: &str, pins: &[&str], t: f64) -> (f64, Vec<String>, Vec<Diag>) {
+    let c = net(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", pins, prog(code)), ("R1", "res", &["o", "0"], r#"{"r":100000}"#)]);
+    let mut l = Live::new(&c).unwrap_or_else(|d| panic!("{d:#?}"));
+    l.set_dt(1e-5);
+    let d = run(&mut l, t);
+    let f = l.frame();
+    let v = f.node_v[f.net_names.iter().position(|x| x == "o").unwrap()];
+    (v, logs(&mut l, "U1"), d)
+}
+
+#[test]
+fn functions_c_operators_and_compound_assignment() {
+    let code = "pin O out\nfn twice(x) {\n  let y = x * 2\n  return y\n}\nfn big(x) { if (x > 5) { return 1 } else { return 0 } }\nlet n = 0\nsetup { n += 3; n++ }\nloop {\n  digitalWrite(O, big(twice(n)) && !(n == 0))\n  Serial.println(\"n\", n, twice(n))\n  delay(1)\n}\n";
+    let (v, lg, d) = out_of(code, &["v", "0", "o"], 3e-3);
+    assert!(d.is_empty(), "{d:?}");
+    assert!(close(v, 3.3, 0.05), "{v}");
+    assert_eq!(lg[0], "n 4 8", "{lg:?}");
+}
+
+#[test]
+fn analog_read_counts_volts_and_millis() {
+    // A reads 3.3 V * 100k / 100k... the divider is the source: the pin sits at VDD / 2 through R2 and its keeper
+    let code = "pin A analog 10bit\npin O out\nloop {\n  Serial.println(analogRead(A), volts(A), millis())\n  delay(10)\n}\n";
+    let (_, lg, d) = out_of(code, &["v", "0", "a", "o"], 12e-3);
+    assert!(d.is_empty(), "{d:?}");
+    let first: Vec<&str> = lg[0].split(' ').collect();
+    assert_eq!(first.len(), 3, "{lg:?}");
+    assert!(first[0].parse::<f64>().unwrap() <= 1023.0);
+    assert_eq!(first[2], "0");
+    assert_eq!(lg[1].split(' ').nth(2).unwrap(), "10", "{lg:?}");
+}
+
+#[test]
+fn attach_interrupt_calls_a_function() {
+    let code = "pin B in pullup\npin O out\nlet n = 0\nfn count() { n++; digitalWrite(O, n % 2) }\nsetup { attachInterrupt(B, count, FALLING) }\nloop { delay(1) }\n";
+    let c = net(&[
+        ("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#),
+        ("VB", "vpwl", &["b0", "0"], r#"{"points":[[0,3.3],[2e-3,3.3],[2.0001e-3,0],[3e-3,0],[3.0001e-3,3.3],[5e-3,3.3],[5.0001e-3,0]]}"#),
+        ("RB", "res", &["b0", "b"], r#"{"r":100}"#),
+        ("U1", "mcu", &["v", "0", "b", "o"], prog(code)),
+        ("R1", "res", &["o", "0"], r#"{"r":100000}"#),
+    ]);
+    let w = analysis::tran(&c, 6e-3, 1e-5).unwrap();
+    assert!(wave_at(&w, "V(o)", 1e-3) < 0.1);
+    assert!(wave_at(&w, "V(o)", 4e-3) > 3.0);
+    assert!(wave_at(&w, "V(o)", 5.9e-3) < 0.1);
+}
+
+#[test]
+fn pwm_and_analog_write_set_the_duty() {
+    let code = "pin P pwm 10kHz\nsetup { analogWrite(P, 64) }\nloop { delay(1) }\n";
+    let c = net(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &["v", "0", "p"], prog(code)), ("R1", "res", &["p", "a"], r#"{"r":1000}"#), ("C1", "cap", &["a", "0"], r#"{"c":1e-6}"#)]);
+    let w = analysis::tran(&c, 20e-3, 2e-6).unwrap();
+    let v = wave_at(&w, "V(a)", 19.9e-3);
+    assert!(close(v, 3.3 * 64.0 / 255.0, 0.05), "{v}");
+}
+
+#[test]
+fn errors_name_the_line_and_the_source_column() {
+    let bad = |code: &str| -> String {
+        let c = net_unchecked(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &["v", "0", "a"], prog(code))]).unwrap();
+        let e = analysis::op(&c).unwrap_err();
+        e.iter().map(|d| d.message.clone()).collect::<Vec<_>>().join(" | ")
+    };
+    let m = bad("loop {\n  digitalWrit(PA1, HIGH)\n}\n");
+    assert!(m.contains("line 2") && m.contains("Did you mean digitalWrite"), "{m}");
+    let m = bad("pin A analog\nloop {\n  digitalWrite(A, HIGH)\n}\n");
+    assert!(m.contains("line 3") && m.contains("A is an analog input"), "{m}");
+}
+

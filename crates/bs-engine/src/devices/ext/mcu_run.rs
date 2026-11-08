@@ -306,10 +306,18 @@ impl McuRun {
         let rp = p.num("r_pull", 40e3).max(1.0);
         let mut pins = Vec::new();
         for d in &prog.pins {
-            let Some(k) = names.iter().position(|n| *n == d.name) else {
+            let variant = p.variant.as_deref().unwrap_or("");
+            // the chip pin: `pin A = PA0 ...` names it, else the declared name (a chip pin, a board name such as D13, or on the generic MCU the pin itself)
+            let by_name = |n: &str| names.iter().position(|x| x == n).or_else(|| lang::board_alias(variant, n).and_then(|a| names.iter().position(|x| *x == a)));
+            let found = match &d.phys {
+                Some(ph) => by_name(ph).or_else(|| if variant.is_empty() || variant == "generic" { by_name(&d.name) } else { None }),
+                None => by_name(&d.name),
+            };
+            let Some(k) = found else {
+                let wanted = d.phys.as_deref().unwrap_or(&d.name);
                 return Err(Diag::error(
                     codes::E_SCRIPT,
-                    format!("{} line {} col 1: {} is not a pin of this chip ({}).", p.id, d.line, d.name, names.iter().filter(|n| !super::models_b::is_supply(n) && !super::models_b::is_ground(n)).take(6).cloned().collect::<Vec<_>>().join(", ")),
+                    format!("{} line {} col 1: {} is not a pin of this chip ({}).{}", p.id, d.line, wanted, names.iter().filter(|n| !super::models_b::is_supply(n) && !super::models_b::is_ground(n)).take(6).cloned().collect::<Vec<_>>().join(", "), lang::did_you_mean(wanted, &names.iter().map(|x| x.as_str()).collect::<Vec<_>>())),
                     format!("Use the generic MCU (its pins follow the program) or a pin name of {}.", p.id),
                 )
                 .with_parts([p.id.clone()]));

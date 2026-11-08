@@ -62,7 +62,7 @@ impl Mcu {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         // a program in the MCU language (no `fn name(...)`): its declarations are the pins
         if let Some(code) = p.str("code") {
-            if !code.trim().is_empty() && !super::mcu_lang::is_rhai(code) {
+            if !code.trim().is_empty() && super::mcu_lang::detect(code, p.str("lang")) == super::mcu_lang::Lang::Mcu {
                 return super::mcu_run::McuRun::build(p, models_b::names_of(p));
             }
         }

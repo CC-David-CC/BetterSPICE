@@ -24,26 +24,163 @@
 
 use std::fmt::Write as _;
 
-/// Old Rhai programs (`fn step(s, t, ain) { ... }`) keep running on the ctrl engine.
-pub fn is_rhai(code: &str) -> bool {
-    let b = code.as_bytes();
+/// The language of an `mcu` part's code.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Lang {
+    /// the MCU language (line-based, or with the Arduino-flavoured surface of mcu_syntax.rs)
+    Mcu,
+    /// a Rhai program (`fn init(s)`, `fn step(s, t, ain)`) on the ctrl engine
+    Rhai,
+}
+
+/// `code` with comments and strings blanked (newlines kept), so that a word in a comment never counts.
+/// `//`, `#` and `/* */` are comments; `#{` is a Rhai map and stays.
+pub fn blank(code: &str) -> String {
+    let ch: Vec<char> = code.chars().collect();
+    let mut out = String::with_capacity(code.len());
     let mut i = 0;
-    while let Some(k) = code[i..].find("fn ") {
+    while i < ch.len() {
+        let c = ch[i];
+        if c == '"' {
+            out.push(' ');
+            i += 1;
+            while i < ch.len() && ch[i] != '"' && ch[i] != '\n' {
+                if ch[i] == '\\' {
+                    out.push(' ');
+                    i += 1;
+                }
+                out.push(' ');
+                i += 1;
+            }
+            if i < ch.len() && ch[i] == '"' {
+                out.push(' ');
+                i += 1;
+            }
+        } else if (c == '/' && ch.get(i + 1) == Some(&'/')) || (c == '#' && ch.get(i + 1) != Some(&'{')) {
+            while i < ch.len() && ch[i] != '\n' {
+                out.push(' ');
+                i += 1;
+            }
+        } else if c == '/' && ch.get(i + 1) == Some(&'*') {
+            out.push_str("  ");
+            i += 2;
+            while i < ch.len() && !(ch[i] == '*' && ch.get(i + 1) == Some(&'/')) {
+                out.push(if ch[i] == '\n' { '\n' } else { ' ' });
+                i += 1;
+            }
+            if i < ch.len() {
+                out.push_str("  ");
+                i += 2;
+            }
+        } else {
+            out.push(c);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Names after `fn ` followed by `(` in (blanked) code.
+fn fn_defs(b: &str) -> Vec<String> {
+    let bytes = b.as_bytes();
+    let mut v = Vec::new();
+    let mut i = 0;
+    while let Some(k) = b[i..].find("fn ") {
         let s = i + k;
-        let before_ok = s == 0 || !(b[s - 1].is_ascii_alphanumeric() || b[s - 1] == b'_');
-        let rest = code[s + 3..].trim_start();
+        let before_ok = s == 0 || !(bytes[s - 1].is_ascii_alphanumeric() || bytes[s - 1] == b'_');
+        let rest = b[s + 3..].trim_start();
         let name: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
         if before_ok && !name.is_empty() && rest[name.len()..].trim_start().starts_with('(') {
-            return true;
+            v.push(name);
         }
         i = s + 3;
     }
+    v
+}
+
+/// Does the (blanked) code contain something only the MCU language has?
+fn has_mcu_marker(b: &str) -> bool {
+    const CALLS: [&str; 9] = ["pinMode(", "digitalWrite(", "digitalRead(", "analogRead(", "attachInterrupt(", "Serial.", "millis(", "delayMicroseconds(", "analogWrite("];
+    if CALLS.iter().any(|c| b.contains(c)) {
+        return true;
+    }
+    for line in b.lines() {
+        let t = line.trim();
+        let w: Vec<&str> = t.split_whitespace().collect();
+        if w.len() >= 3 && w[0] == "pin" && is_ident(w[1]) && (w[2] == "=" || matches!(w[2], "out" | "in" | "analog" | "dac" | "pwm" | "complement")) {
+            return true;
+        }
+        if w.len() >= 3 && w[0] == "bus" && is_ident(w[1]) && matches!(w[2], "uart" | "i2c" | "spi" | "can") {
+            return true;
+        }
+        if t == "loop" || t == "setup" || t.starts_with("setup {") || t.starts_with("setup(") || t.starts_with("void setup") || t.starts_with("void loop") || t.starts_with("every ") || t.starts_with("every(") || t.starts_with("when ") || (w.len() >= 2 && w[0] == "wait" && !t.contains('(')) {
+            return true;
+        }
+    }
     false
+}
+
+/// The language of an `mcu` part's code. `tag` is the part's `lang` parameter (`"mcu"`, `"rhai"`, or `"auto"` / none).
+/// Auto: a program that defines `fn init(` / `fn step(` is Rhai, as is one with any `fn name(` and nothing of the
+/// MCU language in it (`pin LED out`, `setup`, `pinMode(`, `wait 10ms` ...). Comments and strings never count.
+pub fn detect(code: &str, tag: Option<&str>) -> Lang {
+    match tag {
+        Some("rhai") => return Lang::Rhai,
+        Some("mcu") => return Lang::Mcu,
+        _ => {}
+    }
+    let b = blank(code);
+    let fns = fn_defs(&b);
+    if fns.is_empty() {
+        return Lang::Mcu;
+    }
+    if fns.iter().any(|f| f == "step" || f == "init") {
+        return Lang::Rhai;
+    }
+    if has_mcu_marker(&b) {
+        Lang::Mcu
+    } else {
+        Lang::Rhai
+    }
+}
+
+/// Old Rhai programs (`fn step(s, t, ain) { ... }`) keep running on the ctrl engine.
+pub fn is_rhai(code: &str) -> bool {
+    detect(code, None) == Lang::Rhai
 }
 
 fn is_ident(s: &str) -> bool {
     let mut c = s.chars();
     matches!(c.next(), Some(ch) if ch.is_ascii_alphabetic() || ch == '_') && c.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+}
+
+/// " Did you mean X?" for a name that is not known (edit distance of at most a third of the length, 1 to 2).
+pub fn did_you_mean(name: &str, cands: &[&str]) -> String {
+    fn dist(a: &str, b: &str) -> usize {
+        let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+        let mut prev: Vec<usize> = (0..=b.len()).collect();
+        for i in 1..=a.len() {
+            let mut cur = vec![i];
+            for j in 1..=b.len() {
+                let sub = prev[j - 1] + (a[i - 1] != b[j - 1]) as usize;
+                cur.push(sub.min(prev[j] + 1).min(cur[j - 1] + 1));
+            }
+            prev = cur;
+        }
+        prev[b.len()]
+    }
+    let lim = (name.chars().count() / 3).clamp(1, 2);
+    let mut best: Option<(usize, &str)> = None;
+    for c in cands {
+        if *c == name {
+            continue;
+        }
+        let d = dist(&name.to_ascii_lowercase(), &c.to_ascii_lowercase());
+        if d <= lim && best.is_none_or(|b| d < b.0) {
+            best = Some((d, c));
+        }
+    }
+    best.map_or(String::new(), |(_, c)| format!(" Did you mean {c}?"))
 }
 
 fn strip_comment(line: &str) -> &str {
@@ -63,14 +200,19 @@ fn strip_comment(line: &str) -> &str {
     line
 }
 
-/// The schematic pins a program declares, in order: (name, side 'l' / 'r').
-/// A tolerant scan (lines with errors still give their pins), mirrored by
-/// `mcuPins` in ui/src/editor/symbols/ext-pins.ts. VDD and GND are not listed.
-pub fn declared_pins(code: &str) -> Vec<(String, char)> {
-    let mut out: Vec<(String, char)> = Vec::new();
-    let mut push = |n: &str, side: char| {
-        if is_ident(n) && !out.iter().any(|x| x.0 == n) && n != "VDD" && n != "GND" {
-            out.push((n.to_string(), side));
+/// A pin the program declares: name, side ('l' / 'r') and the chip pin it is wired to (`pin VOUT = PA0 analog`).
+pub use super::mcu_syntax::PinSpec;
+
+/// The schematic pins a program declares, in order. A tolerant scan (lines with errors still give their pins),
+/// mirrored by `mcuPins` in ui/src/editor/symbols/ext-pins.ts. VDD and GND are not listed.
+pub fn pin_specs(code: &str) -> Vec<PinSpec> {
+    if super::mcu_syntax::needs_lowering(code) {
+        return super::mcu_syntax::scan_pins(code);
+    }
+    let mut out: Vec<PinSpec> = Vec::new();
+    let mut push = |n: &str, side: char, phys: Option<String>| {
+        if is_ident(n) && !out.iter().any(|x| x.name == n) && n != "VDD" && n != "GND" {
+            out.push(PinSpec { name: n.to_string(), side, phys });
         }
     };
     for line in code.lines() {
@@ -79,8 +221,9 @@ pub fn declared_pins(code: &str) -> Vec<(String, char)> {
             continue;
         }
         if t[0] == "pin" {
-            let side = if matches!(t[2], "in" | "analog") { 'l' } else { 'r' };
-            push(t[1], side);
+            let (kind, phys) = if t[2] == "=" && t.len() >= 5 { (t[4], Some(t[3].to_string())) } else { (t[2], None) };
+            let side = if matches!(kind, "in" | "analog") { 'l' } else { 'r' };
+            push(t[1], side, phys);
         } else if t[0] == "bus" {
             let sides: &[char] = match t[2] {
                 "uart" => &['r', 'l'],
@@ -91,13 +234,18 @@ pub fn declared_pins(code: &str) -> Vec<(String, char)> {
             };
             for (k, &s) in sides.iter().enumerate() {
                 match t.get(3 + k) {
-                    Some(n) if is_ident(n) => push(n, s),
+                    Some(n) if is_ident(n) => push(n, s, None),
                     _ => break,
                 }
             }
         }
     }
     out
+}
+
+/// The schematic pins a program declares, in order: (name, side 'l' / 'r').
+pub fn declared_pins(code: &str) -> Vec<(String, char)> {
+    pin_specs(code).into_iter().map(|p| (p.name, p.side)).collect()
 }
 
 /// Full pin list of a generic MCU running this program: VDD, GND, then the declared pins.
@@ -107,10 +255,62 @@ pub fn pin_names(code: &str) -> Vec<String> {
     v
 }
 
+/// Arduino and board names of the preset chips: `D13` of an Uno is PB5 of the ATmega328P.
+pub fn board_alias(variant: &str, name: &str) -> Option<String> {
+    let n = name;
+    let digits = |p: &str| -> Option<usize> { n.strip_prefix(p).and_then(|d| d.parse::<usize>().ok()) };
+    match variant {
+        "atmega328p_tqfp32" => {
+            if n == "LED_BUILTIN" {
+                return Some("PB5".into());
+            }
+            if let Some(d) = digits("D") {
+                return Some(match d {
+                    0..=7 => format!("PD{d}"),
+                    8..=13 => format!("PB{}", d - 8),
+                    _ => return None,
+                });
+            }
+            if let Some(a) = digits("A") {
+                return Some(match a {
+                    0..=5 => format!("PC{a}"),
+                    6 => "ADC6".into(),
+                    7 => "ADC7".into(),
+                    _ => return None,
+                });
+            }
+            None
+        }
+        "attiny85_dip8" => match n {
+            "D0" => Some("PB0".into()),
+            "D1" | "LED_BUILTIN" => Some("PB1".into()),
+            "D2" | "A1" => Some("PB2".into()),
+            "D3" | "A3" => Some("PB3".into()),
+            "D4" | "A2" => Some("PB4".into()),
+            "D5" | "A0" => Some("PB5".into()),
+            _ => None,
+        },
+        "stm32f103c8_lqfp48" => {
+            if n == "LED_BUILTIN" {
+                return Some("PC13".into());
+            }
+            if let Some(a) = digits("A") {
+                return Some(match a {
+                    0..=7 => format!("PA{a}"),
+                    8 | 9 => format!("PB{}", a - 8),
+                    _ => return None,
+                });
+            }
+            None
+        }
+        _ => None,
+    }
+}
+
 // ------------------------------------------------------------------ tokens
 
 #[derive(Clone, Debug, PartialEq)]
-enum Tk {
+pub enum Tk {
     Id(String),
     /// value, unit letter ('s' time, 'H' frequency, 'V', 'A', 'O' ohm, '%', ' ' none)
     Num(f64, char),
@@ -145,7 +345,7 @@ fn unit_scale(suffix: &str) -> Option<(f64, char)> {
     if suffix == "%" {
         return Some((0.01, '%'));
     }
-    let units: [(&str, char); 12] = [("baud", ' '), ("bps", ' '), ("Hz", 'H'), ("hz", 'H'), ("ohm", 'O'), ("Ohm", 'O'), ("Ω", 'O'), ("V", 'V'), ("v", 'V'), ("A", 'A'), ("s", 's'), ("S", 's')];
+    let units: [(&str, char); 14] = [("baud", ' '), ("bps", ' '), ("bits", ' '), ("bit", ' '), ("Hz", 'H'), ("hz", 'H'), ("ohm", 'O'), ("Ohm", 'O'), ("Ω", 'O'), ("V", 'V'), ("v", 'V'), ("A", 'A'), ("s", 's'), ("S", 's')];
     let (pre, unit) = units.iter().find_map(|(u, c)| suffix.strip_suffix(u).map(|p| (p, *c))).unwrap_or((suffix, ' '));
     let m = match pre {
         "" => 1.0,
@@ -321,6 +521,8 @@ pub struct PinDecl {
     pub name: String,
     pub kind: PinKind,
     pub line: usize,
+    /// the chip pin this one is wired to (`pin VOUT_SENSE = PA0 analog`), or the board name (`D13`)
+    pub phys: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -580,6 +782,15 @@ impl Parser {
         let col = c.col();
         let name = c.word("a pin name after pin, e.g. pin LED out")?;
         self.check_new_name(&name, c.ln, col)?;
+        let mut phys = None;
+        if c.is_op("=") {
+            c.next();
+            let pc = c.col();
+            match c.next() {
+                Some(Tk::Id(s)) => phys = Some(s.clone()),
+                _ => return err(c.ln, pc, format!("write the chip pin after =, e.g. pin {name} = PA0 analog")),
+            }
+        }
         let kc = c.col();
         let kw = match c.next() {
             Some(Tk::Id(s)) => s.clone(),
@@ -613,7 +824,16 @@ impl Parser {
             }
             "analog" | "dac" => {
                 let mut bits = 12;
-                if c.is_word("bits") {
+                if let Some(Tk::Num(v, ' ')) = c.peek() {
+                    // analog 12bit
+                    let bc = c.col();
+                    if *v >= 1.0 && *v <= 24.0 && v.fract() == 0.0 {
+                        bits = *v as u32;
+                        c.next();
+                    } else {
+                        return err(c.ln, bc, "bits takes a number from 1 to 24, e.g. 12bit");
+                    }
+                } else if c.is_word("bits") {
                     c.next();
                     let bc = c.col();
                     match c.next() {
@@ -664,7 +884,7 @@ impl Parser {
             _ => return err(c.ln, kc, format!("{kw} is not a pin kind; write out, in, analog, dac, pwm or complement")),
         };
         c.end_of_line("the pin declaration")?;
-        self.prog.pins.push(PinDecl { name, kind, line: c.ln });
+        self.prog.pins.push(PinDecl { name, kind, line: c.ln, phys });
         Ok(())
     }
 
@@ -692,7 +912,7 @@ impl Parser {
             c.next();
             self.check_new_name(&n, c.ln, pc)?;
             pins.push(self.prog.pins.len());
-            self.prog.pins.push(PinDecl { name: n, kind: PinKind::Bus { bus: b, line: k as u8 }, line: c.ln });
+            self.prog.pins.push(PinDecl { name: n, kind: PinKind::Bus { bus: b, line: k as u8 }, line: c.ln, phys: None });
             let _ = r;
         }
         let rc = c.col();
@@ -1358,9 +1578,12 @@ impl Parser {
                     self.assigned[v] = true;
                     Self::emit(seg, Ins::Var(v, e), ln);
                 } else if matches!(c.peek(), Some(Tk::Id(s)) if matches!(s.as_str(), "on" | "off" | "toggle" | "high" | "low")) {
-                    return err(ln, col0, format!("{w} is not declared; declare it first: pin {w} out"));
+                    let cands: Vec<&str> = self.prog.pins.iter().map(|x| x.name.as_str()).collect();
+                    let dm = did_you_mean(&w, &cands);
+                    return err(ln, col0, format!("{w} is not declared; declare it first: pin {w} out.{dm}"));
                 } else {
-                    return err(ln, col0, format!("{w} is not a statement; see the syntax list (pin, loop, wait, if, NAME on, NAME = value ...)"));
+                    let dm = did_you_mean(&w, KEYWORDS);
+                    return err(ln, col0, format!("{w} is not a statement; see the syntax list (pin, loop, wait, if, NAME on, NAME = value ...).{dm}"));
                 }
             }
         }
@@ -1380,8 +1603,38 @@ fn pin_hint(n: &str, kind: PinKind, level: bool) -> String {
     }
 }
 
-/// Compile a program. Errors name the line and say what to write.
+/// The tokens of one piece of text (numbers with units become values), for mcu_syntax.rs.
+pub fn tokenize_for_syntax(s: &str) -> Option<Vec<Tk>> {
+    tokenize(s, 1).ok().map(|v| v.into_iter().map(|t| t.t).collect())
+}
+
+/// Compile a program. Errors name the line and say what to write. A program in the Arduino-flavoured
+/// surface (braces, `setup()` / `loop()`, `digitalWrite(...)`, `fn`) is lowered to the line-based language first
+/// (mcu_syntax.rs); its errors and run-time messages still name the line the user wrote.
 pub fn compile(code: &str) -> Result<Program, LangErr> {
+    if super::mcu_syntax::needs_lowering(code) {
+        let lo = super::mcu_syntax::lower(code)?;
+        let mut p = match compile_plain(&lo.text()) {
+            Ok(p) => p,
+            Err(e) => return Err(lo.remap(e)),
+        };
+        for t in p.threads.iter_mut() {
+            for l in t.lines.iter_mut() {
+                *l = lo.src_line(*l);
+            }
+        }
+        for d in p.pins.iter_mut() {
+            d.line = lo.src_line(d.line);
+        }
+        for b in p.buses.iter_mut() {
+            b.line = lo.src_line(b.line);
+        }
+        return Ok(p);
+    }
+    compile_plain(code)
+}
+
+fn compile_plain(code: &str) -> Result<Program, LangErr> {
     let mut lines = Vec::new();
     for (k, l) in code.lines().enumerate() {
         let toks = tokenize(l, k + 1)?;
@@ -1398,7 +1651,10 @@ pub fn compile(code: &str) -> Result<Program, LangErr> {
     for (k, v) in p.prog.vars.iter().enumerate() {
         if !p.assigned[k] {
             let (l, c) = p.first_read[k].unwrap_or((1, 1));
-            return err(l, c, format!("{v} has no value: set it first (e.g. {v} = 0) or declare it as a pin (pin {v} in)"));
+            let mut cands: Vec<&str> = p.prog.pins.iter().map(|x| x.name.as_str()).collect();
+            cands.extend(p.prog.vars.iter().enumerate().filter(|(i, _)| p.assigned[*i]).map(|(_, x)| x.as_str()));
+            let dm = did_you_mean(v, &cands);
+            return err(l, c, format!("{v} has no value: set it first (e.g. {v} = 0) or declare it as a pin (pin {v} in).{dm}"));
         }
     }
     let n_main_bus = p.prog.buses.iter().filter(|b| b.kind == BusKind::Can).count();
