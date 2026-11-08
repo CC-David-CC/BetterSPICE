@@ -3,9 +3,10 @@
 import { signal, computed, batch, effect } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
-import { applyOp, type PlanSpec, pinLabelDirs, cloneOps, freeOffset, sheetFromSubcktOps, syncSheetPins, type DroppedPin, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
+import { applyOp, type PlanSpec, pinLabelDirs, cloneOps, freeOffset, sheetFromSubcktOps, syncSheetPins, type DroppedPin, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, probeId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
 import { showToast } from './ui';
+import { companion } from '../engine/probepair';
 import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
 export type { SheetRef } from '../editor/flatten';
 import { defaultVariant } from '../editor/symbols/catalog';
@@ -513,7 +514,11 @@ export function hideAiCursor() { aiCursor.value = null; }
 /* ------------------------------------------------------------ convenience edits on the selection */
 export function deleteSelection(author: Author = 'user') {
   const s = selection.peek();
-  if (s.length) applyOps({ op: 'del', ids: s }, author);
+  if (!s.length) return;
+  // a probe set to Both is one probe stored as two: deleting its ring takes the other member with it
+  const probes = doc.peek().probes, ids = new Set(s);
+  for (const id of s) { const p = probes.find(q => probeId(q) === id); const c = p && companion(probes, p); if (c) ids.add(probeId(c)); }
+  applyOps({ op: 'del', ids: [...ids] }, author);
 }
 /** Apply a move / rotate / mirror to the selection and keep the same elements selected: wires, labels and flags carry
  *  their coordinates in their ids, so the ids are mapped through the transform. */
