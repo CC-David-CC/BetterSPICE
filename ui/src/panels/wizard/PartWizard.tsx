@@ -259,6 +259,19 @@ function chooseTemplate(t: Template, extra: Partial<WizState> = {}) {
   const variant = t.variants?.includes(st.identity.variant) ? st.identity.variant : '';
   const next: WizState = { ...st, ...extra, template: t.kind, identity: { ...st.identity, ...(extra.identity ?? {}), variant }, focus: null };
   wiz.value = withPins(st, next, t, tPrev);
+  // "Device type of your choice" sits at the bottom of the list, but its device box is drawn at the top: bring the
+  // box into view and focus it, or the user is left with a greyed-out Next and nothing to choose in sight
+  if (isGeneric(t) && !next.device) showDeviceBox();
+}
+
+/** Scroll the "Any device" device-type box into view and focus it (after the render that adds it). */
+function showDeviceBox() {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const s = document.querySelector<HTMLSelectElement>('[role="dialog"][aria-label="Part wizard"] select[aria-label="Device type"]');
+    if (!s) return;
+    s.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    s.focus({ preventScroll: true });
+  }));
 }
 
 /** QA and agents: start a fresh part of this kind as the Part type step does (default pin table, no values). */
@@ -839,7 +852,9 @@ export function PartWizard() {
         </div>
         <div class="dlg-f wiz-f">
           {/* a disabled Next said nothing about why */}
-          {!canNext ? <span>{t && isGeneric(t) ? 'Choose the device type above to go on.' : 'Pick a part type above to start.'}</span>
+          {!canNext ? (t && isGeneric(t)
+            ? <span>Choose what the part simulates as to go on. <button class="linkbtn" onClick={showDeviceBox}>Choose the device type</button></span>
+            : <span>Pick a part type above to start.</span>)
             : here ? <span class="badtxt">{here} problem{here > 1 ? 's' : ''} on this step (marked in red). You can go on and come back; nothing is lost.</span>
               : <span>Fields marked <b class="req">*</b> are required for simulation. Everything else improves accuracy.</span>}
           <span class="grow" />
