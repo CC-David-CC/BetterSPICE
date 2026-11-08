@@ -8,7 +8,7 @@ import { getCommand, runCommand, commandsVersion, type Command } from './command
 import { stepValues } from '@/panels/analysis/engineRun';
 import { Icon } from './icons';
 import { running, speed, simTime, dt, sim } from './adapters';
-import { currentSpeed, setCurrentSpeed } from '@/editor/signals';
+import { currentSpeed, setCurrentSpeed, energyView } from '@/editor/signals';
 import { fitCurrentSpeed } from './currentSpeed';
 import { eng, parseEng } from './format';
 import { probeMeter } from '@/state/circuit';
@@ -109,6 +109,7 @@ const GROUPS: Group[] = [
       <span class="speed-val">{currentSpeed.value >= 10 ? Math.round(currentSpeed.value) : currentSpeed.value.toPrecision(2)}×</span>
       <button class="mini-btn" title="Fit the dot speed to the selected parts (or the whole circuit): pick a part to study its current" onClick={fitCurrentSpeed}>Fit</button>
     </div>) },
+  { id: 'energy', prio: 9.3, cmds: ['view.energy'], render: () => <TB cmd="view.energy" icon="energy" on={energyView.value} /> },
   { id: 'dt', prio: 2, cmds: [], render: () => <div class="read" style={{ minWidth: '76px' }}><small>Timestep</small><span class="figure">{dtText}</span></div> },
   { id: 'simulate', prio: 10, cmds: ['sim.simulate', 'sim.setup'], render: () => <SimulateGroup />, compact: { render: () => <SimulateGroup compact />, est: 280 } },
   { id: 'ac', prio: 1, cmds: ['analysis.ac'], render: () => <button class="anbtn" title="AC sweep setup (F7 runs it)" onClick={() => openSetup('ac')}><code>.ac</code>{acLabel()}</button> },

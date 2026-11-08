@@ -1,7 +1,7 @@
 // Shell commands: every action gets a menu entry, a hotkey and a palette entry.
 import { checkForUpdates, installPatchFile } from './Updates';
 import { isDesktop } from '@/agent/desktop';
-import { currentSpeed, setCurrentSpeed } from '@/editor/signals';
+import { currentSpeed, setCurrentSpeed, energyView, energyAverage, setEnergyAverage } from '@/editor/signals';
 import { fitCurrentSpeed } from './currentSpeed';
 import { resetLayout } from './Resizer';
 import { registerAll, type Command } from './commands';
@@ -171,6 +171,8 @@ export function registerCoreCommands() {
     { id: 'view.currentFaster', label: 'Current dots faster', hotkey: ']', menuPath: 'View/Current dots faster', group: 1.5, run: () => dotSpeed(currentSpeed.peek() * 1.5) },
     { id: 'view.currentSlower', label: 'Current dots slower', hotkey: '[', menuPath: 'View/Current dots slower', group: 1.5, run: () => dotSpeed(currentSpeed.peek() / 1.5) },
     { id: 'view.currentFit', label: 'Fit current dot speed to selection', hotkey: 'Shift+]', menuPath: 'View/Fit current dots to selection', group: 1.5, run: () => { const before = currentSpeed.peek(); fitCurrentSpeed(); if (currentSpeed.peek() === before) showToast('Fit current dots: run the circuit first (no currents yet).'); else dotSpeed(currentSpeed.peek()); } },
+    { id: 'view.energy', label: 'Energy view', hotkey: 'Alt+E', menuPath: 'View/Energy view', group: 1.6, run: () => { energyView.value = !energyView.value; }, checked: () => energyView.value },
+    { id: 'view.energyAverage', label: 'Energy figures as a moving average (off: instant values)', menuPath: 'View/Energy average', group: 1.6, run: () => setEnergyAverage(!energyAverage.peek()), checked: () => energyAverage.value },
     { id: 'view.hideLibrary', label: 'Hide library', hotkey: 'Ctrl+B', menuPath: 'View/Hide library', group: 9, run: () => togglePane('lib'), checked: () => hiddenPanes.value.includes('lib') },
     { id: 'view.hideInspector', label: 'Hide inspector and measurements', hotkey: 'Ctrl+Shift+B', menuPath: 'View/Hide inspector', group: 9, run: () => togglePane('side'), checked: () => hiddenPanes.value.includes('side') },
     { id: 'view.hideDock', label: 'Hide dock (scope and panels)', hotkey: 'Ctrl+J', menuPath: 'View/Hide dock', group: 9, run: () => togglePane('dock'), checked: () => hiddenPanes.value.includes('dock') },

@@ -27,3 +27,18 @@ export function setCurrentSpeed(v: number) {
   currentSpeed.value = x;
   try { localStorage.setItem(CS_KEY, String(x)); } catch { /* storage unavailable: session only */ }
 }
+
+/** Energy view (View > Energy view): power flow bands on the wires, the power each part takes or gives, the energy held
+ *  by capacitors and inductors, and the loss ledger. Off when the app starts. Drawn by the canvas, measured by state/energy.ts. */
+export const energyView = signal(false);
+/** Energy figures as a short moving average (true) or the instant values of each frame (false). Per viewer. */
+const EA_KEY = 'bs.energyAverage';
+function loadEa(): boolean { try { return localStorage.getItem(EA_KEY) !== '0'; } catch { return true; } }
+export const energyAverage = signal(loadEa());
+export function setEnergyAverage(on: boolean) {
+  energyAverage.value = on;
+  try { localStorage.setItem(EA_KEY, on ? '1' : '0'); } catch { /* storage unavailable: session only */ }
+}
+
+/** Where the ledger panel stands (the canvas finds a corner clear of the circuit, folded to its header when none has room for all of it). */
+export const energyPanel = signal<{ corner: 'tr' | 'tl' | 'bl' | 'br' | 'tc'; folded: boolean }>({ corner: 'tr', folded: false });
