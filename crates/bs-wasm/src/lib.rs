@@ -503,6 +503,34 @@ mod imp {
         }
         e::analysis::dc_sweep_keep(&c, source, start, stop, step, &e::analysis::SimOptions::default(), Some(&keep)).map(|r| to_js(&r)).map_err(|d| throw(&d))
     }
+    /// The toleranced part values of a circuit (`p.tol`, or the default of the part's kind).
+    pub fn tol_parts(json: &str) -> Result<JsValue, JsValue> {
+        let c = load(json)?;
+        Ok(to_js(&e::tolerance::tol_parts(&c)))
+    }
+    /// The part values of each run of a tolerance plan (see `bs_engine::tolerance`).
+    pub fn tol_plan(parts_json: &str, kind: &str, n: u32, seed: f64, effect: Option<Vec<f64>>) -> Result<JsValue, JsValue> {
+        let parts: Vec<e::tolerance::TolPart> = serde_json::from_str(parts_json).map_err(|er| JsValue::from_str(&format!("bad parts: {er}")))?;
+        let runs = match kind {
+            "mc" => e::tolerance::plan_mc(&parts, (n as usize).min(e::tolerance::MAX_RUNS), seed.max(0.0) as u64),
+            "corners" => {
+                if parts.len() > e::tolerance::WC_FULL_MAX {
+                    return Err(JsValue::from_str("too many parts for every corner"));
+                }
+                e::tolerance::plan_corners(&parts)
+            }
+            "oat" => e::tolerance::plan_oat(&parts),
+            "nested" => {
+                let eff = effect.unwrap_or_default();
+                if eff.len() != parts.len() {
+                    return Err(JsValue::from_str("nested needs one effect per part"));
+                }
+                e::tolerance::plan_nested(&parts, &eff)
+            }
+            other => return Err(JsValue::from_str(&format!("unknown plan {other}"))),
+        };
+        Ok(to_js(&runs))
+    }
     pub fn validate(json: &str) -> JsValue {
         match e::parse(json) {
             Err(d) => to_js(&d),
@@ -609,6 +637,12 @@ mod imp {
     pub fn dc_sweep(_j: &str, _s: &str, _a: f64, _b: f64, _c: f64, _n: Option<Array>) -> Result<JsValue, JsValue> {
         Err(missing())
     }
+    pub fn tol_parts(_j: &str) -> Result<JsValue, JsValue> {
+        Err(missing())
+    }
+    pub fn tol_plan(_p: &str, _k: &str, _n: u32, _s: f64, _e: Option<Vec<f64>>) -> Result<JsValue, JsValue> {
+        Err(missing())
+    }
     pub fn validate(_j: &str) -> JsValue {
         JsValue::NULL
     }
@@ -639,6 +673,20 @@ pub fn tran_pick(bsc_json: &str, stop: f64, max_step: f64, names: &Array) -> Res
 
 /// `{ netOfPoint: { "x,y": netId }, netNames: string[] }` without solving: maps probe points to the
 /// `V(name)` series of `tran` / `dcSweep`. Throws EngineError when the circuit does not load.
+/// The toleranced part values of a circuit: `[{ id, key, nominal, tol, dist, explicit }]`, `tol` a fraction. Throws EngineError.
+#[wasm_bindgen(js_name = tolParts)]
+pub fn tol_parts(bsc_json: &str) -> Result<JsValue, JsValue> {
+    imp::tol_parts(bsc_json)
+}
+
+/// The runs of a tolerance analysis, each the absolute value of every part in `parts_json` (the `tolParts` array):
+/// kind `mc` (n runs, seed), `corners` (every corner, up to 8 parts), `oat` (each part low then high) or `nested`
+/// (sensitivity-ordered corners from `effect`, one number per part).
+#[wasm_bindgen(js_name = tolPlan)]
+pub fn tol_plan(parts_json: &str, kind: &str, n: u32, seed: f64, effect: Option<Vec<f64>>) -> Result<JsValue, JsValue> {
+    imp::tol_plan(parts_json, kind, n, seed, effect)
+}
+
 #[wasm_bindgen(js_name = netMap)]
 pub fn net_map(bsc_json: &str) -> Result<JsValue, JsValue> {
     imp::net_map(bsc_json)

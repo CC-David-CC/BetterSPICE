@@ -5,11 +5,11 @@ import { eng } from '@/shell/format';
 export interface Field {
   key: string; label: string; unit?: string; def: string; help: string; options?: string[]; /** placeholder when empty */ ph?: string;
   /** words shown for the option codes (the codes stay the saved values) */ labels?: Record<string, string>;
-  /** suggestions from the circuit: its sources, named nets, probes, or part.key values */ pick?: 'source' | 'node' | 'probe' | 'param';
+  /** suggestions from the circuit: its sources, named nets, probes, or part.key values */ pick?: 'source' | 'node' | 'probe' | 'param' | 'measure';
 }
 
 export const KIND_LABEL: Record<AnalysisKind, string> = {
-  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT',
+  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance',
 };
 /** Label inside a sentence ("Run AC sweep", "Ran transient"): acronyms keep their case. */
 export function kindInText(k: AnalysisKind): string {
@@ -24,6 +24,7 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   op: 'Solves the DC steady state once: every node voltage and branch current with capacitors open and inductors shorted.',
   step: 'Repeats the chosen analysis once per parameter value, so you can compare, for example, five load resistors on one plot.',
   fft: 'Turns a transient result into a spectrum, showing which frequencies are present and how strong they are.',
+  tol: 'Repeats an analysis with every toleranced part value drawn at random (Monte Carlo) or set to its extremes (worst case). Shows all runs at once, how a measurement spreads and how many runs meet its limits.',
 };
 
 export const FIELDS: Record<AnalysisKind, Field[]> = {
@@ -56,6 +57,13 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'values', label: 'Values', def: '100, 220, 470, 1k, 2.2k', help: 'Up to 12 values, separated by commas, one run each.' },
     { key: 'base', label: 'Analysis to repeat', def: 'tran', options: ['tran', 'ac', 'dc'], labels: { tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep' }, help: 'The analysis that runs once per value with its own settings from its tab.' },
     { key: 'signal', label: 'Probe to plot', def: '', pick: 'probe', ph: 'empty: every probe', help: 'The probe label to compare across the values, for example V out. Empty plots every probe once per value.' },
+  ],
+  tol: [
+    { key: 'base', label: 'Analysis to repeat', def: 'tran', options: ['tran', 'ac', 'dc', 'op'], labels: { tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point' }, help: 'Runs with the settings of its own tab. Its probes and the saved measurements are what the runs are judged by.' },
+    { key: 'mode', label: 'Method', def: 'mc', options: ['mc', 'worst'], labels: { mc: 'Monte Carlo (random values)', worst: 'Worst case (extreme values)' }, help: 'Monte Carlo draws every part value at random inside its tolerance. Worst case sets every part to its low or high end: all corners up to 8 parts, the most sensitive parts first beyond that.' },
+    { key: 'runs', label: 'Runs', unit: '', def: '200', help: 'Monte Carlo runs, 1 to 20000. Worst case ignores it.' },
+    { key: 'seed', label: 'Seed', unit: '', def: '1', help: 'The same seed gives the same runs, here and in the bspice command line.' },
+    { key: 'metric', label: 'Order corners by', def: '', pick: 'measure', ph: 'empty: the first measurement', help: 'Worst case with more than 8 toleranced parts orders its corners by how much each part moves this measurement.' },
   ],
   fft: [
     { key: 'signal', label: 'Signal', def: '', pick: 'probe', ph: 'empty: the first probe', help: 'The probe (its label) whose transient waveform is analysed.' },

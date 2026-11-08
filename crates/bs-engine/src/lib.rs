@@ -16,9 +16,11 @@ pub mod engine;
 pub mod export;
 pub mod hier;
 pub mod matrix;
+pub mod measure;
 pub mod num;
 pub mod params;
 pub mod threads;
+pub mod tolerance;
 pub mod types;
 
 mod live;

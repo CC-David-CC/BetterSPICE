@@ -1,0 +1,418 @@
+// Named measurements with pass/fail limits: pure, so a plain node test can load it. A twin of crates/bs-engine/src/measure.rs
+// (the headless MCP tools and the tests there): both follow docs/USER_GUIDE.md "Measurements" and are tested on the same
+// synthetic waveforms, so a number means the same in the window and in the CLI.
+
+/** One measurement as saved in the circuit (`measurements` in the .bsc). */
+export interface MeasureDef {
+  name: string;
+  /** min max mean rms pp final value at freq duty rise fall overshoot settling ripple delay efficiency, and for an AC
+   *  result gain phase bw3db ugf phase_margin gain_margin */
+  kind: string;
+  /** a series name, or for `efficiency` the output power expression */
+  signal?: string;
+  /** `delay` target, or the input power expression of `efficiency` */
+  signal2?: string;
+  from?: number; to?: number;
+  /** `at`: the x position (time); `gain` / `phase`: the frequency */
+  at?: number;
+  /** `settling`: the band as a fraction of the step (default 0.02) */
+  band?: number;
+  /** `rise` / `fall`: lower and upper thresholds as fractions of the step (default 0.1 and 0.9) */
+  low?: number; high?: number;
+  /** `delay`: the level as a fraction of each swing (default 0.5); `bw3db`: the reference gain in dB */
+  level?: number;
+  /** `delay`: `rise` (default) or `fall` */
+  edge?: string;
+  min?: number; max?: number;
+}
+
+export interface MeasureResult {
+  name: string; kind: string;
+  value: number | null;
+  unit: string;
+  /** true PASS, false FAIL, null no limits */
+  pass: boolean | null;
+  min?: number; max?: number;
+  note?: string;
+}
+
+export interface Sig { name: string; unit: string; values: ArrayLike<number> }
+export interface AcSig { name: string; magDb: ArrayLike<number>; phaseDeg: ArrayLike<number> }
+export type MData =
+  | { kind: 'time'; x: ArrayLike<number>; series: Sig[] }
+  | { kind: 'ac'; f: ArrayLike<number>; series: AcSig[] }
+  | { kind: 'op'; rows: { name: string; value: number; unit: string }[] };
+
+/** Every kind: its label, what it reads and which of the optional fields it uses (the editor shows only those). */
+export interface KindInfo { kind: string; label: string; data: 'time' | 'ac'; fields: ('signal' | 'signal2' | 'from' | 'to' | 'at' | 'band' | 'low' | 'high' | 'level' | 'edge')[]; help: string }
+export const KINDS: KindInfo[] = [
+  { kind: 'min', label: 'Minimum', data: 'time', fields: ['signal', 'from', 'to'], help: 'Lowest value in the window.' },
+  { kind: 'max', label: 'Maximum', data: 'time', fields: ['signal', 'from', 'to'], help: 'Highest value in the window.' },
+  { kind: 'mean', label: 'Average', data: 'time', fields: ['signal', 'from', 'to'], help: 'Time-weighted average in the window.' },
+  { kind: 'rms', label: 'RMS', data: 'time', fields: ['signal', 'from', 'to'], help: 'Time-weighted root mean square in the window.' },
+  { kind: 'pp', label: 'Peak to peak', data: 'time', fields: ['signal', 'from', 'to'], help: 'Highest minus lowest value in the window.' },
+  { kind: 'final', label: 'Final value', data: 'time', fields: ['signal', 'from', 'to'], help: 'The last value in the window.' },
+  { kind: 'at', label: 'Value at', data: 'time', fields: ['signal', 'at'], help: 'The value at one time (or swept value), interpolated.' },
+  { kind: 'freq', label: 'Frequency', data: 'time', fields: ['signal', 'from', 'to'], help: 'Repetition rate from the rising edges through the middle level.' },
+  { kind: 'duty', label: 'Duty cycle', data: 'time', fields: ['signal', 'from', 'to'], help: 'Percent of each period spent above the middle level.' },
+  { kind: 'rise', label: 'Rise time', data: 'time', fields: ['signal', 'from', 'to', 'low', 'high'], help: 'Time between the lower and upper threshold (default 10 % and 90 %) on the first rising edge.' },
+  { kind: 'fall', label: 'Fall time', data: 'time', fields: ['signal', 'from', 'to', 'low', 'high'], help: 'Time between the upper and lower threshold on the first falling edge.' },
+  { kind: 'overshoot', label: 'Overshoot', data: 'time', fields: ['signal', 'from', 'to'], help: 'Percent the output goes past its final value after a step. The window should hold one step.' },
+  { kind: 'settling', label: 'Settling time', data: 'time', fields: ['signal', 'from', 'to', 'band'], help: 'Time from the window start until the output stays within the band (default 2 % of the step) of its final value.' },
+  { kind: 'ripple', label: 'Ripple', data: 'time', fields: ['signal', 'from', 'to'], help: 'Peak to peak after a start time. Set From to skip the start-up.' },
+  { kind: 'delay', label: 'Delay between signals', data: 'time', fields: ['signal', 'signal2', 'from', 'to', 'level', 'edge'], help: 'Time from the first signal crossing its middle level to the second one doing so.' },
+  { kind: 'efficiency', label: 'Efficiency', data: 'time', fields: ['signal', 'signal2', 'from', 'to'], help: 'Average output power over average input power, in percent. Signal is the output power expression, Signal 2 the input power expression, for example V(OUT)*I(RL).' },
+  { kind: 'gain', label: 'Gain at frequency', data: 'ac', fields: ['signal', 'at'], help: 'Gain in dB at one frequency.' },
+  { kind: 'phase', label: 'Phase at frequency', data: 'ac', fields: ['signal', 'at'], help: 'Phase in degrees at one frequency.' },
+  { kind: 'bw3db', label: '-3 dB frequency', data: 'ac', fields: ['signal', 'level'], help: 'First frequency where the gain is 3 dB below its first value (or below the reference gain in Level).' },
+  { kind: 'ugf', label: 'Unity-gain frequency', data: 'ac', fields: ['signal'], help: 'First frequency where the gain falls through 0 dB.' },
+  { kind: 'phase_margin', label: 'Phase margin', data: 'ac', fields: ['signal'], help: 'For a loop gain: 180 degrees plus the phase at the unity-gain frequency.' },
+  { kind: 'gain_margin', label: 'Gain margin', data: 'ac', fields: ['signal'], help: 'For a loop gain: minus the gain, in dB, where the phase reaches -180 degrees.' },
+];
+const KIND_DATA = new Map(KINDS.map(k => [k.kind, k.data]));
+
+const unitOfKind = (kind: string): string => {
+  switch (kind) {
+    case 'freq': case 'bw3db': case 'ugf': return 'Hz';
+    case 'duty': case 'overshoot': case 'efficiency': return '%';
+    case 'rise': case 'fall': case 'settling': case 'delay': return 's';
+    case 'gain': case 'gain_margin': return 'dB';
+    case 'phase': case 'phase_margin': return 'deg';
+    default: return '';
+  }
+};
+
+/** PASS / FAIL against the limits; null when there are none. A limit on a value that does not exist fails. */
+export function verdict(value: number | null, min?: number, max?: number): boolean | null {
+  const hasMin = typeof min === 'number' && isFinite(min), hasMax = typeof max === 'number' && isFinite(max);
+  if (!hasMin && !hasMax) return null;
+  if (value === null || !isFinite(value)) return false;
+  return (!hasMin || value >= min!) && (!hasMax || value <= max!);
+}
+
+class Fail extends Error {}
+
+function noSignal(name: string | undefined, names: string[]): string {
+  if (!name || !name.trim()) return 'Pick a signal.';
+  const have = names.slice(0, 6);
+  return `There is no signal "${name.trim()}" in this result${have.length ? ` (it has ${have.join(', ')})` : ''}.`;
+}
+
+/** Case-insensitive lookup. A bare net name ("OUT") also finds "V(OUT)". */
+function find<T extends { name: string }>(list: T[], name: string | undefined): T | undefined {
+  const n = (name ?? '').trim().toLowerCase();
+  if (!n) return undefined;
+  return list.find(s => s.name.toLowerCase() === n) ?? list.find(s => s.name.toLowerCase() === `v(${n})`);
+}
+
+/** Evaluate one definition. Never throws: a missing signal or an unmeasurable shape gives value null and a note. */
+export function evalMeasure(m: MeasureDef, d: MData): MeasureResult {
+  const isAcKind = KIND_DATA.get(m.kind) === 'ac';
+  let unit = unitOfKind(m.kind);
+  let value: number | null = null, note: string | undefined;
+  try {
+    let v: number;
+    if (d.kind === 'ac') {
+      if (!isAcKind) throw new Fail(`${m.kind} needs a transient, DC or operating-point result, not an AC sweep.`);
+      v = acValue(m, d);
+    } else {
+      if (isAcKind) throw new Fail(`${m.kind} needs an AC sweep result.`);
+      const sigs: Sig[] = d.kind === 'time' ? d.series : d.rows.map(r => ({ name: r.name, unit: r.unit, values: [r.value] }));
+      if (!unit) unit = find(sigs, m.signal)?.unit ?? '';
+      v = d.kind === 'time' ? timeValue(m, d.x, sigs) : opValue(m, sigs);
+    }
+    if (isFinite(v)) value = v; else note = 'The value is not a finite number.';
+  } catch (e) {
+    if (!(e instanceof Fail)) throw e;
+    note = e.message;
+  }
+  return { name: m.name, kind: m.kind, value, unit, pass: verdict(value, m.min, m.max), ...(m.min !== undefined ? { min: m.min } : {}), ...(m.max !== undefined ? { max: m.max } : {}), ...(note ? { note } : {}) };
+}
+
+export const evalAll = (defs: MeasureDef[], d: MData): MeasureResult[] => defs.map(m => evalMeasure(m, d));
+
+function opValue(m: MeasureDef, sigs: Sig[]): number {
+  switch (m.kind) {
+    case 'value': case 'final': case 'min': case 'max': case 'mean': case 'at': {
+      const s = find(sigs, m.signal); if (!s) throw new Fail(noSignal(m.signal, sigs.map(x => x.name)));
+      return s.values[0];
+    }
+    case 'rms': { const s = find(sigs, m.signal); if (!s) throw new Fail(noSignal(m.signal, sigs.map(x => x.name))); return Math.abs(s.values[0]); }
+    case 'pp': return 0;
+    case 'efficiency': {
+      const p = exprSeries(m.signal, sigs, 2, true), q = exprSeries(m.signal2, sigs, 2, true);
+      return ratioPct(p[0], q[0]);
+    }
+    default: throw new Fail(`${m.kind} needs a transient result; an operating point has no waveform.`);
+  }
+}
+
+function ratioPct(out: number, inp: number): number {
+  if (Math.abs(inp) < 1e-30) throw new Fail('The input power is zero.');
+  return 100 * out / inp;
+}
+
+function windowOf(x: ArrayLike<number>, y: ArrayLike<number>, from?: number, to?: number): [number[], number[]] {
+  const n = Math.min(x.length, y.length);
+  const lo = from ?? -Infinity, hi = to ?? Infinity;
+  const eps = (v: number) => 1e-12 * Math.max(Math.abs(v), 1e-30);
+  const ox: number[] = [], oy: number[] = [];
+  for (let i = 0; i < n; i++) if (x[i] >= lo - eps(lo) && x[i] <= hi + eps(hi) && isFinite(y[i])) { ox.push(x[i]); oy.push(y[i]); }
+  return [ox, oy];
+}
+
+/** Value at `at` by linear interpolation (the ends hold). */
+export function interp(x: ArrayLike<number>, y: ArrayLike<number>, at: number): number {
+  const n = Math.min(x.length, y.length);
+  if (!n || !isFinite(at)) return NaN;
+  if (at <= x[0]) return y[0];
+  if (at >= x[n - 1]) return y[n - 1];
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (x[mid] <= at) lo = mid; else hi = mid; }
+  const k = Math.max(1, hi), x0 = x[k - 1], x1 = x[k];
+  return x1 > x0 ? y[k - 1] + (y[k] - y[k - 1]) * (at - x0) / (x1 - x0) : y[k];
+}
+
+function meanRms(x: number[], y: number[]): [number, number] {
+  const n = y.length;
+  if (!n) return [NaN, NaN];
+  let span = 0, ws = 0, wq = 0;
+  for (let k = 1; k < n; k++) {
+    const dt = x[k] - x[k - 1];
+    if (dt > 0) { span += dt; ws += dt * (y[k] + y[k - 1]) / 2; wq += dt * (y[k] * y[k] + y[k - 1] * y[k - 1]) / 2; }
+  }
+  if (span > 0) return [ws / span, Math.sqrt(wq / span)];
+  let s = 0, q = 0; for (const v of y) { s += v; q += v * v; }
+  return [s / n, Math.sqrt(q / n)];
+}
+
+const minMax = (y: ArrayLike<number>): [number, number] => {
+  let a = Infinity, b = -Infinity;
+  for (let i = 0; i < y.length; i++) { if (y[i] < a) a = y[i]; if (y[i] > b) b = y[i]; }
+  return [a, b];
+};
+
+/** Time of the first crossing of `level` in the direction, at or after index `from`, interpolated; null when none. */
+function cross(x: ArrayLike<number>, y: ArrayLike<number>, level: number, rising: boolean, from: number): [number, number] | null {
+  for (let k = Math.max(from, 1); k < y.length; k++) {
+    const a = y[k - 1], b = y[k];
+    if (rising ? (a < level && b >= level) : (a > level && b <= level)) {
+      const f = b !== a ? (level - a) / (b - a) : 0;
+      return [x[k - 1] + f * (x[k] - x[k - 1]), k];
+    }
+  }
+  return null;
+}
+
+/** The two levels a step is measured between: the first and last value when the window holds one clean transition (they
+ *  differ by at least half the swing), else the minimum and maximum (a pulse train). */
+function stepLevels(y: number[]): [number, number, boolean] {
+  const [mn, mx] = minMax(y);
+  const ini = y[0], fin = y[y.length - 1];
+  return Math.abs(fin - ini) >= 0.5 * (mx - mn) && mx - mn > 0 ? [ini, fin, true] : [mn, mx, false];
+}
+
+/** Frequency (Hz) and duty (0..1) of a repeating signal: rising crossings of the middle level with 10 % hysteresis. */
+export function freqDuty(x: number[], y: number[]): [number, number] {
+  const [mn, mx] = minMax(y);
+  const mid = (mn + mx) / 2, pp = mx - mn;
+  if (!(pp > 1e-12 && pp > 1e-3 * Math.max(Math.abs(mn), Math.abs(mx)))) return [NaN, NaN];
+  const lo = mid - 0.1 * pp;
+  const rises: number[] = [];
+  let armed = false;
+  for (let k = 1; k < y.length; k++) {
+    if (y[k - 1] < lo) armed = true;
+    if (armed && y[k - 1] < mid && y[k] >= mid) { rises.push(x[k - 1] + (x[k] - x[k - 1]) * (mid - y[k - 1]) / (y[k] - y[k - 1])); armed = false; }
+    if (y[k] < lo) armed = true;
+  }
+  if (rises.length < 2) return [NaN, NaN];
+  const span = rises[rises.length - 1] - rises[0];
+  let hi = 0;
+  for (let k = 1; k < y.length; k++) if (x[k] > rises[0] && x[k - 1] < rises[rises.length - 1] && y[k - 1] >= mid) hi += Math.min(x[k], rises[rises.length - 1]) - Math.max(x[k - 1], rises[0]);
+  return [(rises.length - 1) / span, span > 0 ? hi / span : NaN];
+}
+
+function timeValue(m: MeasureDef, t: ArrayLike<number>, sigs: Sig[]): number {
+  const kind = m.kind;
+  if (kind === 'efficiency') {
+    const p = exprSeries(m.signal, sigs, t.length, false), q = exprSeries(m.signal2, sigs, t.length, false);
+    const [tx, py] = windowOf(t, p, m.from, m.to), [, qy] = windowOf(t, q, m.from, m.to);
+    if (py.length < 2 || py.length !== qy.length) throw new Fail('The window holds fewer than two points.');
+    return ratioPct(meanRms(tx, py)[0], meanRms(tx, qy)[0]);
+  }
+  const s = find(sigs, m.signal);
+  if (!s) throw new Fail(noSignal(m.signal, sigs.map(x => x.name)));
+  if (kind === 'at' || kind === 'value') {
+    if (m.at === undefined) throw new Fail('Give the time.');
+    return interp(t, s.values, m.at);
+  }
+  const [x, y] = windowOf(t, s.values, m.from, m.to);
+  if (!y.length) throw new Fail('The window holds no points.');
+  const [mn, mx] = minMax(y);
+  switch (kind) {
+    case 'min': return mn;
+    case 'max': return mx;
+    case 'pp': case 'ripple': return mx - mn;
+    case 'final': return y[y.length - 1];
+    case 'mean': return meanRms(x, y)[0];
+    case 'rms': return meanRms(x, y)[1];
+    case 'freq': case 'duty': {
+      const [f, dty] = freqDuty(x, y);
+      const v = kind === 'freq' ? f : dty * 100;
+      if (!isFinite(v)) throw new Fail('No repeating edges in the window.');
+      return v;
+    }
+    case 'rise': case 'fall': {
+      if (y.length < 2) throw new Fail('The window holds fewer than two points.');
+      const [a, b] = stepLevels(y);
+      const rising = kind === 'rise';
+      const [start, end] = rising ? [Math.min(a, b), Math.max(a, b)] : [Math.max(a, b), Math.min(a, b)];
+      if (Math.abs(end - start) < 1e-30) throw new Fail('The signal does not move.');
+      const lf = m.low ?? 0.1, hf = m.high ?? 0.9;
+      if (!(0 <= lf && lf < hf && hf <= 1)) throw new Fail('Thresholds must satisfy 0 <= low < high <= 1.');
+      const c1 = cross(x, y, start + lf * (end - start), rising, 1);
+      if (!c1) throw new Fail('The signal never crosses the lower threshold.');
+      const c2 = cross(x, y, start + hf * (end - start), rising, c1[1]);
+      if (!c2) throw new Fail('The signal never reaches the upper threshold.');
+      return c2[0] - c1[0];
+    }
+    case 'overshoot': case 'settling': {
+      if (y.length < 2) throw new Fail('The window holds fewer than two points.');
+      const [ini, fin, clean] = stepLevels(y);
+      if (!clean) throw new Fail('The window holds no single step: start it before the edge and end it after the output has settled.');
+      if (kind === 'overshoot') {
+        const step = fin - ini, peak = step > 0 ? mx - fin : fin - mn;
+        return 100 * Math.max(peak, 0) / Math.abs(step);
+      }
+      const band = Math.abs(m.band ?? 0.02) * Math.abs(fin - ini);
+      let lastOut = -1;
+      for (let k = 0; k < y.length; k++) if (Math.abs(y[k] - fin) > band) lastOut = k;
+      if (lastOut < 0) return 0;
+      if (lastOut + 1 >= y.length) throw new Fail('The signal is still outside the band at the end of the window.');
+      const a = Math.abs(y[lastOut] - fin), b = Math.abs(y[lastOut + 1] - fin);
+      const f = Math.abs(a - b) > 0 ? (a - band) / (a - b) : 1;
+      return x[lastOut] + Math.min(1, Math.max(0, f)) * (x[lastOut + 1] - x[lastOut]) - x[0];
+    }
+    case 'delay': {
+      const s2 = find(sigs, m.signal2);
+      if (!s2) throw new Fail(noSignal(m.signal2, sigs.map(z => z.name)));
+      const [xa, ya] = windowOf(t, s.values, m.from, m.to), [xb, yb] = windowOf(t, s2.values, m.from, m.to);
+      if (ya.length < 2 || yb.length < 2) throw new Fail('The window holds fewer than two points.');
+      const rising = !((m.edge ?? '').toLowerCase() === 'fall');
+      const f = m.level ?? 0.5;
+      const at = (xx: number[], yy: number[]) => { const [a, b] = minMax(yy); return cross(xx, yy, a + f * (b - a), rising, 1)?.[0] ?? null; };
+      const ta = at(xa, ya); if (ta === null) throw new Fail('The first signal has no such edge in the window.');
+      const tb = at(xb, yb); if (tb === null) throw new Fail('The second signal has no such edge in the window.');
+      return tb - ta;
+    }
+    default: throw new Fail(`Unknown measurement kind "${kind}".`);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------- AC
+
+/** Phase with the +-180 wraps removed, so a loop's phase keeps falling past -180. */
+export function unwrapPhase(p: ArrayLike<number>): number[] {
+  const out: number[] = [];
+  let off = 0;
+  for (let k = 0; k < p.length; k++) {
+    if (k > 0) {
+      const d = p[k] - p[k - 1];
+      if (d > 180) off -= 360 * Math.floor((d + 180) / 360);
+      else if (d < -180) off += 360 * Math.floor((-d + 180) / 360);
+    }
+    out.push(p[k] + off);
+  }
+  return out;
+}
+
+function acValue(m: MeasureDef, a: Extract<MData, { kind: 'ac' }>): number {
+  const s = find(a.series, m.signal);
+  if (!s) throw new Fail(noSignal(m.signal, a.series.map(z => z.name)).replace('in this result', 'in this AC result'));
+  const f = a.f;
+  if (f.length < 2 || s.magDb.length !== f.length) throw new Fail('The AC result is empty.');
+  const lf = Array.from(f, v => Math.log10(Math.max(v, 1e-30)));
+  const atF = (ys: ArrayLike<number>, hz: number) => interp(lf, ys, Math.log10(Math.max(hz, 1e-30)));
+  const phase = unwrapPhase(s.phaseDeg);
+  const mag = s.magDb;
+  switch (m.kind) {
+    case 'gain': if (m.at === undefined) throw new Fail('Give the frequency.'); return atF(mag, m.at);
+    case 'phase': if (m.at === undefined) throw new Fail('Give the frequency.'); return atF(phase, m.at);
+    case 'bw3db': {
+      const c = cross(lf, mag, (m.level ?? mag[0]) - 3.0103, false, 1);
+      if (!c) throw new Fail('The gain never falls 3 dB below its reference in the sweep.');
+      return Math.pow(10, c[0]);
+    }
+    case 'ugf': {
+      const c = cross(lf, mag, 0, false, 1);
+      if (!c) throw new Fail('The gain never crosses 0 dB downward in the sweep.');
+      return Math.pow(10, c[0]);
+    }
+    case 'phase_margin': case 'gain_margin': {
+      // a loop gain that starts near +-180 degrees (an inverting loop) is turned to start near 0
+      const off = 180 * Math.round(phase[0] / 180);
+      const adj = phase.map(p => p - off);
+      if (m.kind === 'phase_margin') {
+        const u = cross(lf, mag, 0, false, 1);
+        if (!u) throw new Fail('The loop gain never crosses 0 dB downward in the sweep.');
+        return 180 + interp(lf, adj, u[0]);
+      }
+      const c = cross(lf, adj, -180, false, 1);
+      if (!c) throw new Fail('The loop phase never reaches -180 degrees in the sweep.');
+      return -interp(lf, mag, c[0]);
+    }
+    default: throw new Fail(`Unknown measurement kind "${m.kind}".`);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------- expressions
+
+type Val = number | number[];
+const zip = (a: Val, b: Val, f: (x: number, y: number) => number): Val => {
+  if (typeof a === 'number') return typeof b === 'number' ? f(a, b) : b.map(v => f(a, v));
+  return typeof b === 'number' ? a.map(v => f(v, b)) : a.map((v, i) => f(v, b[i]));
+};
+
+/** Evaluate a signal expression ("V(OUT)*I(RL)", "-V(IN)*I(V1)") sample by sample: + - * / and brackets, numbers, V(name) / I(name)
+ *  and "quoted series names". With `scalar` the signals hold one value (an operating point). */
+function exprSeries(src: string | undefined, sigs: Sig[], n: number, scalar: boolean): number[] {
+  if (!src || !src.trim()) throw new Fail('Give the power expression, for example V(OUT)*I(RL).');
+  const b = Array.from(src);
+  let i = 0;
+  const ws = () => { while (i < b.length && /\s/.test(b[i])) i++; };
+  const lookup = (name: string): Val => {
+    const s = find(sigs, name);
+    if (!s) throw new Fail(noSignal(name, sigs.map(z => z.name)));
+    if (scalar) return s.values[0];
+    if (s.values.length !== n) throw new Fail(`The signal "${name}" has a different number of points.`);
+    return Array.from(s.values);
+  };
+  const atom = (): Val => {
+    ws();
+    const c = b[i];
+    if (c === undefined) throw new Fail('The expression ends early.');
+    if (c === '(') { i++; const v = expr(); ws(); if (b[i] !== ')') throw new Fail('Missing a closing bracket.'); i++; return v; }
+    if (c === '"') { const e = b.indexOf('"', i + 1); if (e < 0) throw new Fail('Missing a closing quote.'); const name = b.slice(i + 1, e).join(''); i = e + 1; return lookup(name); }
+    if (/[0-9.]/.test(c)) {
+      const s = i;
+      while (i < b.length && (/[0-9.]/.test(b[i]) || (/[eE]/.test(b[i]) && /[0-9+-]/.test(b[i + 1] ?? '')) || (/[+-]/.test(b[i]) && /[eE]/.test(b[i - 1])))) i++;
+      const t = b.slice(s, i).join(''), v = Number(t);
+      if (!isFinite(v)) throw new Fail(`"${t}" is not a number.`);
+      return v;
+    }
+    if (/[A-Za-z]/.test(c)) {
+      const s = i;
+      while (i < b.length && /[A-Za-z0-9_]/.test(b[i])) i++;
+      if (b[i] === '(') { const e = b.indexOf(')', i); if (e < 0) throw new Fail('Missing a closing bracket.'); const name = b.slice(s, e + 1).join(''); i = e + 1; return lookup(name); }
+      return lookup(b.slice(s, i).join(''));
+    }
+    throw new Fail(`Unexpected "${c}" in the expression.`);
+  };
+  const unary = (): Val => { ws(); if (b[i] === '-') { i++; return zip(0, unary(), (x, y) => x - y); } return atom(); };
+  const term = (): Val => { let v = unary(); for (;;) { ws(); if (b[i] === '*') { i++; v = zip(v, unary(), (x, y) => x * y); } else if (b[i] === '/') { i++; v = zip(v, unary(), (x, y) => x / y); } else return v; } };
+  const expr = (): Val => { let v = term(); for (;;) { ws(); if (b[i] === '+') { i++; v = zip(v, term(), (x, y) => x + y); } else if (b[i] === '-') { i++; v = zip(v, term(), (x, y) => x - y); } else return v; } };
+  const v = expr();
+  ws();
+  if (i < b.length) throw new Fail(`Unexpected "${b.slice(i).join('')}" in the expression.`);
+  return typeof v === 'number' ? new Array(n).fill(v) : v;
+}

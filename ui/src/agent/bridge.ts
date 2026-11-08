@@ -17,6 +17,7 @@ import * as D from './desktop';
 import { flatten, hasSheets, withAuxLabels } from '../editor/flatten';
 import './desktop-shell'; // recent files, Explorer opens, close prompt, About versions (desktop)
 import type { Pt } from '../engine/types';
+import { evalAll, type MData, type MeasureDef } from '../panels/measure/measure';
 
 type Json = any;
 export interface AgentRequest { rid: number; method: string; params: Json; author: string }
@@ -206,6 +207,30 @@ function measure(r: Json, names?: string[]) {
     for (const x of r.rows) if (!want || want.includes(String(x.name).toLowerCase())) out[x.name] = x.value;
   }
   return out;
+}
+
+/** A finished run as the named measurements read it (the engine's JSON: tran / dc `{t, series}`, ac `{f, series}`, op `{net_names, node_v}`). */
+function measureData(r: Json): MData | null {
+  if (!r) return null;
+  if (Array.isArray(r.f) && Array.isArray(r.series)) return { kind: 'ac', f: r.f, series: r.series.map((s: Json) => ({ name: s.name, magDb: s.mag_db ?? s.magDb ?? [], phaseDeg: s.phase_deg ?? s.phaseDeg ?? [] })) };
+  if (Array.isArray(r.t) && Array.isArray(r.series)) return { kind: 'time', x: r.t, series: r.series.map((s: Json) => ({ name: s.name, unit: s.unit ?? '', values: s.values ?? [] })) };
+  if (Array.isArray(r.net_names)) {
+    const rows: { name: string; value: number; unit: string }[] = [];
+    r.net_names.forEach((n: string, i: number) => { if (i > 0 && n) rows.push({ name: `V(${n})`, value: r.node_v[i], unit: 'V' }); });
+    (r.part_ids ?? []).forEach((id: string, i: number) => { const c = r.pin_i?.[i]?.[0]; if (typeof c === 'number') rows.push({ name: `I(${id})`, value: c, unit: 'A' }); });
+    return { kind: 'op', rows };
+  }
+  return null;
+}
+const savedDefs = (): MeasureDef[] => { const m = C.root.peek().measurements; return Array.isArray(m) ? m.filter((x: Json) => x && typeof x.name === 'string' && typeof x.kind === 'string') : []; };
+/** `{results, allPass}` of measurement definitions on the last simulate result. */
+function evaluateNamed(defs: MeasureDef[]): Json {
+  const last = lastSimulation.peek();
+  if (!last) throw new RpcError(E_TOOL, 'No simulation results yet: call simulate first.');
+  const data = measureData(last.result);
+  if (!data) throw new RpcError(E_TOOL, `The last ${last.analysis} run has nothing to measure.`);
+  const results = evalAll(defs, data);
+  return { results, allPass: results.every(r => r.pass !== false) };
 }
 
 function liveProbes(): Record<string, number> {
@@ -444,7 +469,58 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
       const missing = p.names.map((n: any) => String(n)).filter((n: string) => !have.includes(n.toLowerCase()));
       if (missing.length) { out.missing = missing; out.note = `No signal named ${missing.join(', ')} in the last run; signals: ${(last.result?.series || []).map((s: any) => s.name).join(', ')}.`; }
     }
+    // the circuit's saved named measurements with PASS / FAIL, when there are any and the last run has data for them
+    const defs = savedDefs();
+    if (last && defs.length) { try { const n = evaluateNamed(defs); out.named = n.results; out.allPass = n.allPass; } catch { /* the last run has nothing to measure */ } }
     return out;
+  },
+  measure(p, author) {
+    const defs: MeasureDef[] = Array.isArray(p.measurements) ? p.measurements.map((m: Json, i: number) => {
+      if (!m || typeof m.kind !== 'string') throw new RpcError(E_PARAMS, `measurements[${i}] needs a kind, for example "rise".`);
+      return { ...m, name: typeof m.name === 'string' && m.name ? m.name : `${m.kind}${m.signal ? ` of ${m.signal}` : ''}` } as MeasureDef;
+    }) : savedDefs();
+    if (!defs.length) throw new RpcError(E_PARAMS, 'No measurements: pass `measurements` or save some in the circuit (the Measurements panel of the Analysis view).');
+    if (p.save === true) {
+      if (!Array.isArray(p.measurements)) throw new RpcError(E_PARAMS, '`save` needs `measurements` to save.');
+      applyAs([{ op: 'doc', key: 'measurements', value: defs }], author);
+    }
+    presence(author, `Measuring ${defs.length} value${defs.length === 1 ? '' : 's'}`);
+    return evaluateNamed(defs);
+  },
+  async tolerance(p, author) {
+    const A = await import('../panels/analysis/state');
+    const AD = await import('../shell/adapters');
+    const TOL = await import('../panels/analysis/tolerance');
+    const base = String(p.analysis ?? 'tran').toLowerCase();
+    if (!['tran', 'ac', 'dc', 'op'].includes(base)) throw new RpcError(E_PARAMS, `Unknown analysis "${base}". Use tran, ac, dc or op.`);
+    const mode = String(p.mode ?? 'mc').toLowerCase();
+    if (!['mc', 'worst'].includes(mode)) throw new RpcError(E_PARAMS, `Unknown mode "${mode}". Use mc or worst.`);
+    const runs = Math.round(numP(p, 'runs', 200)!), seed = Math.round(numP(p, 'seed', 1)!);
+    if (mode === 'mc' && !(runs >= 1 && runs <= TOL.MAX_RUNS)) throw new RpcError(E_PARAMS, `runs must be between 1 and ${TOL.MAX_RUNS}, got ${runs}.`);
+    if (!(seed >= 0)) throw new RpcError(E_PARAMS, `seed must be 0 or more, got ${seed}.`);
+    if (A.analysisBusy.peek()) throw new RpcError(E_TOOL, 'A simulation is already running in the window. Wait for it to finish or cancel it.');
+    // the call's settings replace the setup tabs for this run only (the circuit's saved setup is not touched)
+    const before = A.analysisParams.peek(), s = (k: string) => (p[k] === undefined || p[k] === null ? undefined : String(p[k]));
+    const pick = (obj: Record<string, string | undefined>) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as Record<string, string>;
+    const next = {
+      ...before,
+      tran: { ...before.tran, ...pick({ stop: s('stop'), maxStep: s('maxStep'), start: s('start') }) },
+      ac: { ...before.ac, ...pick({ source: s('source'), fStart: s('fStart'), fStop: s('fStop'), ppd: s('ptsPerDec') }) },
+      dc: { ...before.dc, ...pick({ source: s('source'), start: s('start'), stop: s('stop'), step: s('step') }) },
+      tol: { ...before.tol, base, mode, runs: String(runs), seed: String(seed), metric: s('metric') ?? '' },
+    };
+    A.analysisParams.value = next;
+    A.analysisKind.value = 'tol';
+    AD.setMeasureOverride(Array.isArray(p.measurements) ? p.measurements.map((m: Json) => ({ ...m, name: m.name || `${m.kind}${m.signal ? ` of ${m.signal}` : ''}` })) : null);
+    presence(author, `Running a ${mode === 'worst' ? 'worst case' : `Monte Carlo of ${runs} runs`}`);
+    try {
+      (await import('../shell/reveal')).revealResults();
+      await A.runCurrentAnalysis();
+    } finally { AD.setMeasureOverride(null); A.analysisParams.value = before; }
+    if (A.analysisError.peek()) throw new RpcError(E_TOOL, A.analysisError.peek()!);
+    const r = A.analysisResult.peek();
+    if (!r || r.kind !== 'tol') throw new RpcError(E_TOOL, 'The tolerance analysis did not finish.');
+    return { ...TOL.reportJson(r.tol), analysis: base };
   },
   get_waveform(p) {
     const last = lastSimulation.peek();

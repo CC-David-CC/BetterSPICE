@@ -12,13 +12,13 @@ import { parseEng, eng } from '@/shell/format';
 import { analysisDoc } from '@/shell/adapters';
 import type { BscDoc } from '@/engine/types';
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol'];
 const SOURCE = /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/;
 
 /** What the circuit offers for each kind of pick field (the run uses the same flat document). */
 /** Text a part carries that can read as a number (a model named 1N4148 or 2N2222 reads as 1.4 n): not values to step. */
 const TEXT_KEYS = new Set(['model', 'modelId', 'modelLine', 'lib', 'libSource', 'title', 'code', 'pinout']);
-function picks(d: BscDoc): Record<'source' | 'node' | 'probe' | 'param', string[]> {
+function picks(d: BscDoc): Record<'source' | 'node' | 'probe' | 'param' | 'measure', string[]> {
   const names = new Set<string>();
   for (const l of [...d.labels, ...(d.globals ?? [])]) if (!l.name.startsWith('~') && !/\[/.test(l.name)) names.add(l.name);
   for (const pw of d.power ?? []) names.add(pw.net);
@@ -26,10 +26,11 @@ function picks(d: BscDoc): Record<'source' | 'node' | 'probe' | 'param', string[
     source: d.parts.filter(x => SOURCE.test(x.type)).map(x => x.id),
     node: [...names],
     probe: d.probes.map(x => x.label),
+    measure: ((d.measurements as { name?: string }[] | undefined) ?? []).map(m => String(m.name ?? '')).filter(Boolean),
     param: d.parts.flatMap(q => Object.entries(q.p ?? {}).filter(([k, v]) => !TEXT_KEYS.has(k) && (typeof v === 'number' || (typeof v === 'string' && isFinite(parseEng(v))))).map(([k]) => `${q.id}.${k}`)),
   };
 }
-const PICK_WORD = { source: 'source', probe: 'probe', param: 'part value' } as const;
+const PICK_WORD = { source: 'source', probe: 'probe', param: 'part value', measure: 'measurement' } as const;
 
 export function SimSetup() {
   const kind = analysisKind.value;

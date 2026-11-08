@@ -1,0 +1,31 @@
+/* Tolerance analysis result: summary, cloud of runs, histogram with yield, sensitivity bars, statistics table. */
+.tol { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+.tol-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; color: var(--muted); font-size: 12px; }
+.tol-sum b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tol-yield { font-size: 13px; padding: 2px 10px; border-radius: var(--radius-surface); font-weight: 700; color: var(--on-accent); background: var(--ok); }
+.tol-yield.low { background: var(--warn); }
+.tol-yield.bad { color: #fff; background: var(--danger); }
+.tol-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; align-items: start; }
+@media (max-width: 1100px) { .tol-grid { grid-template-columns: minmax(0, 1fr); } }
+.tol-card { border: 1px solid var(--rule); background: var(--surface); padding: 8px 10px 10px; min-width: 0; }
+.tol-card h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tol-card h3 select { max-width: 60%; }
+.tol-cloud { width: 100%; height: 280px; display: block; background: var(--scope-bg); }
+.tol-hist { width: 100%; height: 190px; display: block; }
+.tol-hist text, .tol-sens text { fill: var(--muted); font-size: 10px; font-family: var(--font-sans); }
+.tol-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 4px 12px; margin: 6px 0 0; font-size: 12px; }
+.tol-stats span { color: var(--muted); display: block; font-size: 10px; }
+.tol-stats b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.tol-lim { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; margin-top: 8px; font-size: 11px; color: var(--muted); }
+.tol-lim label { display: flex; flex-direction: column; gap: 2px; }
+.tol-lim .input { width: 110px; }
+.tol-lim .res { font-size: 13px; color: var(--text); font-weight: 700; }
+.tol-tab { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tol-tab th { text-align: right; color: var(--muted); font-weight: 500; padding: 3px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.tol-tab td { text-align: right; padding: 4px 10px; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tol-tab th:first-child, .tol-tab td:first-child { text-align: left; }
+.tol-tab tr.on td { background: var(--raised); }
+.tol-tab tr { cursor: pointer; }
+.tol-note { color: var(--muted); font-size: 12px; margin: 0; }
+.tol-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.tol-leg i { display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: middle; }

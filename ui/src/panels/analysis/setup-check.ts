@@ -20,6 +20,9 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
     const d = v('stop') - v('start');
     if (v('step') === 0) out.step = 'Cannot be zero.';
     else if (d * v('step') < 0) out.step = `Must be ${d < 0 ? 'negative: the sweep runs downwards' : 'positive: the sweep runs upwards'}.`;
+  } else if (kind === 'tol') {
+    if (p.mode !== 'worst' && !(v('runs') >= 1 && v('runs') <= 20000)) out.runs = 'A whole number from 1 to 20000.';
+    if (!(v('seed') >= 0)) out.seed = 'A whole number of 0 or more.';
   } else if (kind === 'step') {
     const why = stepWhy?.(p.values ?? '');
     if (why) out.values = why;

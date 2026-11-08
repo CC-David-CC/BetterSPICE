@@ -266,9 +266,9 @@ export function registerCoreCommands() {
       run: () => { threadSetting.value = n; showToast(`Threads: ${n} of ${cores()} cores.`); },
     })),
     // Analysis
-    ...(['tran', 'ac', 'dc', 'op', 'step', 'fft'] as const).map((k, i): Command => ({
-      id: `analysis.${k}`, label: ({ tran: 'Transient (.tran)', ac: 'AC sweep (.ac)', dc: 'DC sweep (.dc)', op: 'Operating point (.op)', step: 'Parameter step (.step)', fft: 'FFT' })[k],
-      hotkey: ['Shift+F5', 'F7', 'F8', 'F9', 'Shift+F7', 'Shift+F8'][i], menuPath: `Analysis/${k}`, group: 0,
+    ...(['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol'] as const).map((k, i): Command => ({
+      id: `analysis.${k}`, label: ({ tran: 'Transient (.tran)', ac: 'AC sweep (.ac)', dc: 'DC sweep (.dc)', op: 'Operating point (.op)', step: 'Parameter step (.step)', fft: 'FFT', tol: 'Tolerance (Monte Carlo, worst case)' })[k],
+      hotkey: ['Shift+F5', 'F7', 'F8', 'F9', 'Shift+F7', 'Shift+F8', 'Shift+F9'][i], menuPath: `Analysis/${k}`, group: 0,
       // QL-13: the key runs the analysis once the circuit has its setup (saved by the setup dialog); the first time, or with
       // no setup in the file, it opens the setup. F6 opens the setup of the current analysis at any time.
       run: () => { analysisKind.value = k; if (k === 'op' || hasSetup(k)) { runCurrentAnalysis(); revealResults(); } else openDialog('simsetup'); },

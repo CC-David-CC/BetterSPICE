@@ -7,7 +7,10 @@ import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { downloadText, csvField, saveUserFile } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
-import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace } from './state';
+import { TolView } from './TolView';
+import { refTraces, refBode } from './reference';
+import { MeasurePanel } from '@/panels/measure/MeasurePanel';
+import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, reference, keepReference, clearReference } from './state';
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
 import { existingProbe } from '@/editor/menu';
@@ -70,8 +73,8 @@ export const prettyName = (name: string) => prettyNetText(name, root.peek());
 /** `colours`: chosen trace colours by series name (the Analysis plot menu); both panes of a series share it. */
 export function bodePanes(b: BodeResult, colours?: Record<string, string>): Pane[] {
   return [
-    { series: b.series.map(s => ({ name: `|${s.name}|`, unit: 'dB', values: s.magDb, color: colours?.[s.name] })), yLabel: 'dB' },
-    { series: b.series.map(s => ({ name: `∠${s.name}`, unit: '°', values: s.phaseDeg, color: colours?.[s.name] })), yLabel: '°' },
+    { series: b.series.map(s => ({ name: `|${s.name}|`, unit: 'dB', values: s.magDb, color: colours?.[s.name] ?? (s.ref ? 'var(--muted)' : undefined), ...(s.ref ? { ref: true } : {}) })), yLabel: 'dB' },
+    { series: b.series.map(s => ({ name: `∠${s.name}`, unit: '°', values: s.phaseDeg, color: colours?.[s.name] ?? (s.ref ? 'var(--muted)' : undefined), ...(s.ref ? { ref: true } : {}) })), yLabel: '°' },
   ];
 }
 
@@ -197,7 +200,7 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   );
 }
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol'];
 /** the data type of a trace name dragged between the panes of the transient plot (not the live scope's, whose drop would move a probe) */
 const AN_DRAG = 'application/x-bs-an-trace';
 
@@ -237,9 +240,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
     if (!r || r.kind === 'op') return null;
     // "All signals" on a board-sized circuit is thousands of traces (seconds per redraw, an unreadable legend):
     // the first ALL_CAP are drawn and the note says how many there are; AC leaves out nodes at the engine floor (rails)
-    if (r.kind === 'ac') return { ...r.bode, series: all && r.bode.all ? r.bode.all.filter(acLive).slice(0, ALL_CAP) : r.bode.series };
-    return { ...r.waves, series: all && r.waves.all ? r.waves.all.slice(0, ALL_CAP) : r.waves.series };
-  }, [r, all]);
+    // the kept reference run is drawn dashed behind the plotted traces (not among "All signals")
+    if (r.kind === 'ac') return { ...r.bode, series: all && r.bode.all ? r.bode.all.filter(acLive).slice(0, ALL_CAP) : [...r.bode.series, ...refBode(reference.value, r)] };
+    return { ...r.waves, series: all && r.waves.all ? r.waves.all.slice(0, ALL_CAP) : [...r.waves.series, ...refTraces(reference.value, r)] };
+  }, [r, all, reference.value]);
   /** what a trace is called in the legend: its chosen name, else the pretty engine name. A Bode series keeps its |…| / ∠… wrapper. */
   const labelOf = (name: string) => {
     if (r?.kind === 'ac') {
@@ -471,6 +475,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
           : <button class="tb" title="Pop the Analysis view out into its own window" aria-label="Pop out the Analysis view" onClick={() => popOut('analysis')}><Icon name="popout" /></button>}
         {isTran && <button class="tb" title={all ? 'All signals plots every net and part: turn it off (Probes only) to choose traces' : 'Add or remove traces on the plot: nets and parts'} aria-label="Add or remove traces" aria-haspopup="menu" disabled={!canPick}
           onClick={e => { const b = (e.currentTarget as HTMLElement).getBoundingClientRect(); setPicker(picker ? null : { x: b.left, y: b.bottom + 4, doc: (e.currentTarget as Node).ownerDocument ?? document }); }}><Icon name="plus" /></button>}
+        <button class="btn2 sm" title="Keep this result as the reference: later runs draw it dashed, with the difference in the readout" disabled={!r || !['tran', 'dc', 'ac'].includes(r.kind) || analysisBusy.value} onClick={keepReference}>Keep as reference</button>
+        {reference.value && <button class="btn2 sm on" title={`Reference: ${reference.value.label}. Click to remove it from the plot`} onClick={clearReference}>Clear reference</button>}
         <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!view} onClick={() => zoomBy(1)}><Icon name="zin" /></button>
         <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!view} onClick={() => zoomBy(-1)}><Icon name="zout" /></button>
         <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => { anCursors.value = !cursors; }}><Icon name="cursor" /></button>
@@ -533,7 +539,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
           ? <div class="an-empty" role="status"><b>Simulating…</b><span><button class="btn2 sm" onClick={cancelAnalysis}>Cancel</button></span></div>
           : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button></span></div>)}
         {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
-        {r && shown && !shown.series.length && (
+        {r?.kind === 'tol' && <TolView r={r} />}
+        {r && r.kind !== 'tol' && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
@@ -552,6 +559,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           </table>
         )}
       </div>
+      {r && <MeasurePanel r={r} />}
       {picker && canPick && <TracePicker heading="Plot: click to add, ✓ to take off" label="Add or remove traces on the plot" at={picker} doc={picker.doc} row={rowOf} onToggle={it => { void togglePick(it); }} onClose={() => setPicker(null)}
         note="Nets and parts the run did not save are added by a new run: a quick one starts at once, a long one waits for Run again." />}
       {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} only={menu.only} removed={ov.removed.length} scale={scaleMode} limits={limits} stacked={stackedEff} panes={isTran ? { n: paneCount, custom } : undefined} split={split} overlay={overlay} canOverlay={overlayable}

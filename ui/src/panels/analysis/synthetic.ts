@@ -160,5 +160,7 @@ export function synthesize(kind: AnalysisKind, p: Params): AnalysisResult {
       const vals = Array.isArray(s.values) ? s.values.slice(i0) : s.values.subarray(i0);
       return done({ kind, waves: fftMag(vals, dt, p.window || 'hann', num(p.points, 65536)) });
     }
+    // (a tolerance analysis has no preview: it needs the engine)
+    case 'tol': return done({ kind: 'op', op: { rows: [] } });
   }
 }

@@ -100,7 +100,9 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `run_live` | `{speed?}` (sim seconds per wall second) | `{running, speed}` |
 | `pause` | | `{running: false, t}` |
 | `simulate` | `{analysis: op\|tran\|ac\|dc, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?}`; numbers may be SI strings (`"10m"`) | `{analysis, signals, points, measurements, diags}`; data via `get_waveform` |
-| `get_measurements` | `{names?}` | `{live: {t, probes}, last: {analysis, measurements: {<signal>: {min, max, mean, rms, pp, final, points}}}, missing?, note?}`; `missing` lists asked-for names the run does not have |
+| `get_measurements` | `{names?}` | `{live: {t, probes}, last: {analysis, measurements: {<signal>: {min, max, mean, rms, pp, final, points}}}, missing?, note?}`; `missing` lists asked-for names the run does not have. With named measurements saved in the circuit it adds `named` (the results below) and `allPass` |
+| `tolerance` | `{analysis?: op\|tran\|ac\|dc (tran), mode?: mc\|worst (mc), runs? (200, 1 to 20000), seed? (1), measurements?, metric?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{tolMode, analysis, seed, runs, failedRuns, yieldPct, parts, measurements: [{name, unit, nominal, count, mean, sigma, min, max, minRun, maxRun, limitMin, limitMax, pass, yieldPct}], sensitivity: {<measurement>: [{id, key, corr?, effect?, share}]}, nominal}`. See Tolerance analysis below |
+| `measure` | `{measurements?, save?}`: definitions to evaluate on the last `simulate` result, default the ones saved in the circuit. `save: true` stores the given ones | `{results: [{name, kind, value, unit, pass, min, max, note}], allPass}`. See Measurements below |
 | `get_waveform` | `{name, maxPoints? (500), from?, to?}` | tran/dc `{name, unit, x, y}`, ac `{name, f, magDb, phaseDeg}`; `from >= to` or a window outside the run is an error |
 | `get_diags` | | `{diags: Diag[]}` (code, message, fix, parts, at, time) |
 | `screenshot` | | `{png: <data URL or base64>, width, height, source}` |
@@ -127,6 +129,53 @@ When something answers on the control-API port but the MCP server cannot use it 
 Parts and symbols an agent creates land in the user library: desktop `%APPDATA%\BetterSPICE\parts\` (`.bspart` / `.bssym` files, also written by headless MCP), browser IndexedDB `betterspice-parts`.
 
 End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates a symbol and a part, places and wires it, runs it, reads measurements, takes a screenshot (saved to `target/mcp-e2e/`), builds the report and verifies. Headless it also calls every tool with no and with wrongly typed arguments (each must answer with a result or an error sentence), checks that invalid JSON and non-UTF-8 input lines do not stop the server, and keeps its user parts library under the output folder instead of `%APPDATA%`. `list_examples`, `list_parts`, `create_part` and (with `json`) `validate` / `simulate` are answered by the server itself when no window is connected.
+
+## Tolerance analysis
+
+`tolerance` repeats an analysis with part values varied inside their tolerances. It runs on the built-in engine, like a parameter step. In the app it runs in the window and the user sees the result in the Analysis view. Headless it runs on the file, at most 6 runs at the same time.
+
+A part has a tolerance in `p.tol` (percent, a number or text such as `"5 %"`) and a distribution in `p.tolDist`: `gauss` (the default, `tol` is the 3-sigma limit and draws are cut at plus and minus 3 sigma) or `uniform`. A resistor with no `tol` counts as 1 %, a capacitor 10 % and an inductor 20 % in this analysis. Voltage and current sources and batteries are exact unless they set `tol`. `tol` 0 makes a part exact. Outside this analysis a part with no `tol` keeps its exact value. Write them with `set_param`, for example `set_param V1 tol 2`.
+
+`mode: "mc"` draws `runs` runs. The same `seed` gives the same runs. `mode: "worst"` puts every toleranced part at its low or high end. Up to 8 parts all 2^n corners run. With more parts the corners are ordered by how much each part moves the measurement named in `metric` (default the first), which needs 4n runs. A run that fails (no convergence) is counted in `failedRuns` and fails every limit. If the nominal run fails, the call fails.
+
+`sensitivity` lists for each measurement how much each part matters. `share` is a percentage that sums to 100. Monte Carlo gives `corr` (correlation of the part value with the measurement) and worst case gives `effect` (the measurement at the part's high end minus its low end).
+
+```json
+{"analysis": "ac", "source": "V1", "fStart": 10, "fStop": "1meg", "runs": 200, "seed": 7,
+ "measurements": [{"name": "fc", "kind": "bw3db", "signal": "V(OUT)", "min": 150, "max": 170}]}
+```
+
+## Measurements
+
+A measurement has a name, a kind, a signal and optional limits `min` and `max`. With a limit it gets `pass: true` or `pass: false`. A limit on a value that cannot be measured (the signal is missing, the output never settles) fails. The circuit stores them as the top-level array `measurements` in the `.bsc`. `measure` with `save: true` writes them. Signals are series names of the run, such as `V(OUT)` or `I(R1)`. A bare net name finds `V(NET)`. Matching ignores case.
+
+Definition fields: `name`, `kind`, `signal`, `signal2`, `from`, `to`, `at`, `band`, `low`, `high`, `level`, `edge`, `min`, `max`. `from` and `to` are a window on the x axis (seconds, hertz or the swept value). Empty means the whole run.
+
+| Kind | Meaning | Fields |
+|---|---|---|
+| `min` `max` `mean` `rms` `pp` `final` | over the window. Mean and rms are time weighted | `from`, `to` |
+| `value`, `at` | value at x by linear interpolation | `at` |
+| `freq`, `duty` | frequency in Hz and duty in percent from rising crossings of the middle level | `from`, `to` |
+| `rise`, `fall` | 10 to 90 % time. The window should hold one edge. Levels are the first and last value of the window, or its minimum and maximum for a pulse train | `low` and `high` (fractions, 0.1 and 0.9), `from`, `to` |
+| `overshoot` | percent beyond the final value, relative to the step. Needs one clean step in the window | `from`, `to` |
+| `settling` | time from the window start until the signal stays within `band` of the final value | `band` (fraction of the step, 0.02), `from`, `to` |
+| `ripple` | peak to peak over the window | `from` (start after start-up), `to` |
+| `delay` | time from `signal` to `signal2` at the same edge and level | `signal2`, `level` (0.5), `edge` (`rise` or `fall`), `from`, `to` |
+| `efficiency` | percent, mean of the power expression `signal` over the mean of `signal2` | `signal` and `signal2` are expressions such as `V(OUT)*I(RL)` and `-V(IN)*I(V1)` |
+| `gain`, `phase` | AC gain in dB or unwrapped phase in degrees at a frequency | `at` (Hz) |
+| `bw3db` | frequency where the gain falls 3 dB below the first point | `level` (reference in dB) |
+| `ugf` | frequency where the gain first crosses 0 dB downward | |
+| `phase_margin`, `gain_margin` | for a loop gain. 180 degrees plus the phase at `ugf`, and minus the gain where the phase reaches minus 180 degrees | |
+
+Efficiency expressions use `+ - * /`, brackets, numbers, `V(name)`, `I(name)` and `"quoted series name"`. Time measurements need a transient, DC or operating-point result and AC kinds need an AC result. Otherwise `value` is null and `note` says why.
+
+```json
+{"measurements": [
+  {"name": "Rise", "kind": "rise", "signal": "V(OUT)", "min": 1e-6, "max": 5e-6},
+  {"name": "Overshoot", "kind": "overshoot", "signal": "V(OUT)", "max": 10},
+  {"name": "Ripple", "kind": "ripple", "signal": "V(OUT)", "from": 0.002, "max": 0.05}
+]}
+```
 
 ## Events
 

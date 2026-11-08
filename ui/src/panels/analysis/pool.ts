@@ -12,6 +12,10 @@ let workers: Worker[] = [];
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 let broken = typeof Worker === 'undefined';
 let seq = 0;
+/** Calls in flight per worker, and how many workers concurrent `runCall`s may use (a tolerance analysis sets it). */
+const load = new WeakMap<Worker, number>();
+let callLanes = 1;
+export function setCallLanes(n: number) { callLanes = Math.max(1, Math.min(6, Math.floor(n))); }
 
 /** Workers the pool may use: the Threads setting (Simulate > Threads); Auto = all cores but two (UI thread + live
  *  engine), at least one, at most 16. */
@@ -80,16 +84,26 @@ export async function runCall<T = any>(call: CallJob['call'], args: unknown[]): 
   const inline = async () => { const m = await loadWasmModule(); const r = m[call](...args); return (typeof r === 'string' ? JSON.parse(r) : r) as T; };
   if (broken) return inline();
   if (!workers.length) { const w = spawn(); if (!w) return inline(); workers.push(w); }
-  inflight++;
-  try { return await runOn<T>(workers[0], { call, args }, () => {}); }
+  // calls in flight at the same time (a tolerance analysis of AC sweeps) spread over up to `callLanes` workers, the least loaded first
+  let w = workers[0];
+  const cap = Math.max(1, Math.min(poolSize(), callLanes));
+  for (const x of workers.slice(0, cap)) if ((load.get(x) ?? 0) < (load.get(w) ?? 0)) w = x;
+  if ((load.get(w) ?? 0) > 0 && workers.length < cap) { const nw = spawn(); if (nw) { workers.push(nw); w = nw; } }
+  inflight++; load.set(w, (load.get(w) ?? 0) + 1);
+  try { return await runOn<T>(w, { call, args }, () => {}); }
   catch (e) {
-    if ((e as any)?.workerFailed) { broken = true; workers.forEach(w => w.terminate()); workers = []; return inline(); }
+    if ((e as any)?.workerFailed) { broken = true; workers.forEach(x => x.terminate()); workers = []; return inline(); }
     throw e;
-  } finally { inflight--; idleLater(); }
+  } finally { inflight--; load.set(w, (load.get(w) ?? 1) - 1); idleLater(); }
 }
 
+/** Options of `runTrans` for long batches (tolerance analysis): `cap` limits the workers used (memory), `reduce` turns each
+ *  finished run into what the caller keeps (the full waveform is then dropped at once, not held for the whole batch) and
+ *  `onError` keeps a run that failed in the engine as a result (an error that is not a cancel) instead of ending the batch. */
+export interface TransOpts { cap?: number; reduce?: (o: TranOut, k: number) => unknown; onError?: (e: Error, k: number) => unknown }
+
 /** Run transients in parallel; results in job order. progress(0..1) is the mean over all jobs. */
-export async function runTrans(jobs: TranJob[], progress: (p: number) => void = () => {}): Promise<TranOut[]> {
+export async function runTrans(jobs: TranJob[], progress: (p: number) => void = () => {}, opts: TransOpts = {}): Promise<TranOut[]> {
   if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
   const prog = jobs.map(() => 0);
   // once a job failed the batch has rejected and the caller cleared its progress: the jobs still running in other
@@ -100,20 +114,24 @@ export async function runTrans(jobs: TranJob[], progress: (p: number) => void = 
     const yieldUi = () => new Promise(r => setTimeout(r, 0));
     inlineRuns++;
     try { return await runTran(jobs[k], p => { if (cancelInline) throw new TranError('Simulation cancelled.'); prog[k] = p; report(); return yieldUi(); }); }
+    catch (e) { if (opts.onError && !/cancelled/i.test((e as Error)?.message ?? '')) return opts.onError(e as Error, k) as TranOut; throw e; }
     finally { if (--inlineRuns === 0) cancelInline = false; }
   };
-  if (broken) { const out: TranOut[] = []; for (let k = 0; k < jobs.length; k++) out.push(await inline(k)); return out; }
-  const n = Math.min(jobs.length, poolSize());
+  // (a run `onError` already turned into a result is not reduced again)
+  const keep = (o: TranOut, k: number): TranOut => (opts.reduce && !(opts.onError && (o as unknown as { error?: unknown })?.error !== undefined && !(o as TranOut).t) ? opts.reduce(o, k) as TranOut : o);
+  if (broken) { const out: TranOut[] = []; for (let k = 0; k < jobs.length; k++) out.push(keep(await inline(k), k)); return out; }
+  const n = Math.min(jobs.length, poolSize(), opts.cap ?? Infinity);
   while (workers.length < n) { const w = spawn(); if (!w) break; workers.push(w); }
-  if (!workers.length) return runTrans(jobs, progress);
+  if (!workers.length) return runTrans(jobs, progress, opts);
   const out: TranOut[] = new Array(jobs.length);
   let next = 0, stopped = false;
   const lane = async (w: Worker) => {
     while (next < jobs.length && !stopped) {
       const k = next++;
-      try { out[k] = await runOn(w, jobs[k], p => { prog[k] = p; report(); }); }
+      try { out[k] = keep(await runOn(w, jobs[k], p => { prog[k] = p; report(); }), k); }
       catch (e) {
-        if ((e as any)?.workerFailed) { broken = true; out[k] = await inline(k); }
+        if ((e as any)?.workerFailed) { broken = true; out[k] = keep(await inline(k), k); }
+        else if (opts.onError && !/cancelled/i.test((e as Error)?.message ?? '')) out[k] = opts.onError(e as Error, k) as TranOut;
         else { stopped = true; failed = true; throw e; }
       }
       prog[k] = 1; report();

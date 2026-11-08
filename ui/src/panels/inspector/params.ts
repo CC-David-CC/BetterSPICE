@@ -35,20 +35,27 @@ export const TYPE_SYM: Record<string, string> = {
   nor: 'nor', xor: 'xor', dff: 'dff', counter4: 'counter', ctrl: 'ctrl', pwmgen: 'pwmgen', probe: 'probeV', label: 'label',
 };
 
+/** Tolerance of a value, read by the Tolerance analysis only (a normal run keeps the exact value). A resistor counts as 1 %,
+ *  a capacitor 10 % and an inductor 20 % when it sets none (the engine's default_tol_pct); 0 makes a part exact. */
+const TOL = (def: number): ParamDef[] => [
+  P('tol', 'Tolerance', '%', def, { min: 0, max: 100, group: 'Tolerance', note: def ? `Used by the Tolerance analysis. Left empty it counts as ${def} %. 0 means exact.` : 'Used by the Tolerance analysis. 0 or empty means exact.' }),
+  { key: 'tolDist', label: 'Tolerance distribution', def: 'gauss', options: ['gauss', 'uniform'], group: 'Tolerance', note: 'Gauss: the tolerance is the 3-sigma limit. Uniform: any value inside it is equally likely.' },
+];
+
 export const PARAMS: Record<string, ParamDef[]> = {
-  res: [P('r', 'Resistance', 'Ω', 1000, { main: true, min: 0.1, max: 1e7 })],
+  res: [P('r', 'Resistance', 'Ω', 1000, { main: true, min: 0.1, max: 1e7 }), ...TOL(1)],
   // ic: the value at t = 0 (set on any capacitor or inductor, the circuit starts from these instead of the operating
   // point); unset is not 0: it means "from the operating point"
-  cap: [P('c', 'Capacitance', 'F', 1e-6, { main: true, min: 1e-12, max: 1 }), P('esr', 'ESR', 'Ω', 0), P('ic', 'Initial voltage', 'V', 0, IC_UNSET)],
-  ind: [P('l', 'Inductance', 'H', 1e-3, { main: true, min: 1e-9, max: 10 }), P('dcr', 'Winding resistance', 'Ω', 0), P('ic', 'Initial current', 'A', 0, IC_UNSET)],
+  cap: [P('c', 'Capacitance', 'F', 1e-6, { main: true, min: 1e-12, max: 1 }), P('esr', 'ESR', 'Ω', 0), P('ic', 'Initial voltage', 'V', 0, IC_UNSET), ...TOL(10)],
+  ind: [P('l', 'Inductance', 'H', 1e-3, { main: true, min: 1e-9, max: 10 }), P('dcr', 'Winding resistance', 'Ω', 0), P('ic', 'Initial current', 'A', 0, IC_UNSET), ...TOL(20)],
   pot: [P('r', 'Total resistance', 'Ω', 10000, { min: 10, max: 1e7 }), P('pos', 'Wiper position', '', 0.5, { main: true, min: 0, max: 1 }), P('r_end', 'End resistance', 'Ω', 50, { note: 'Left at each end of the track (default 0.5 % of the total).' })],
   xfmr: [P('lp', 'Primary inductance', 'H', 1e-3), P('ratio', 'Turns ratio', '', 1, { main: true, min: 0.01, max: 100 }), P('k', 'Coupling', '', 0.999)],
   switch: [P('closed', 'Closed', '', 1, { options: ['0', '1'], note: 'Click the switch on the canvas to toggle it.' }), P('ron', 'On resistance', 'Ω', 0.01), P('roff', 'Off resistance', 'Ω', 1e9)],
   vswitch: [P('von', 'On above', 'V', 1), P('voff', 'Off below', 'V', 0), P('ron', 'On resistance', 'Ω', 0.01), P('roff', 'Off resistance', 'Ω', 1e9)],
-  vdc: [P('v', 'Voltage', 'V', 5, { main: true, min: -50, max: 50 })],
+  vdc: [P('v', 'Voltage', 'V', 5, { main: true, min: -50, max: 50 }), ...TOL(0)],
   vsin: [P('amp', 'Amplitude', 'V', 5, { main: true, min: 0, max: 400 }), P('freq', 'Frequency', 'Hz', 50, { min: 0.1, max: 1e7 }), P('offset', 'Offset', 'V', 0), P('phase', 'Phase', '°', 0), P('delay', 'Start delay', 's', 0)],
   vpulse: [P('v1', 'Low', 'V', 0), P('v2', 'High', 'V', 5, { main: true, min: -50, max: 50 }), P('delay', 'Delay', 's', 0), P('rise', 'Rise', 's', 1e-9), P('fall', 'Fall', 's', 1e-9), P('width', 'Width', 's', 5e-6), P('period', 'Period', 's', 1e-5)],
-  idc: [P('i', 'Current', 'A', 1e-3, { main: true, min: -10, max: 10 })],
+  idc: [P('i', 'Current', 'A', 1e-3, { main: true, min: -10, max: 10 }), ...TOL(0)],
   isin: [P('amp', 'Amplitude', 'A', 1e-3, { main: true }), P('freq', 'Frequency', 'Hz', 50), P('offset', 'Offset', 'A', 0), P('phase', 'Phase', '°', 0), P('delay', 'Start delay', 's', 0)],
   vcvs: [P('gain', 'Gain', 'V/V', 1, { main: true, min: -1e3, max: 1e3 })],
   vccs: [P('gm', 'Transconductance', 'S', 1e-3, { main: true })],
@@ -57,7 +64,7 @@ export const PARAMS: Record<string, ParamDef[]> = {
   // with a chemistry (variant) the voltage follows soc x cells on the chemistry curve; `v` set pins it (ext/board.rs Battery)
   battery: [P('v', 'Fixed voltage', 'V', 3.7, { main: true, min: 0.5, max: 60, unset: 'from the chemistry curve', when: p => !!p.variant, note: 'Leave empty on a battery with a chemistry: its voltage then follows the state of charge.' }),
     P('v', 'Voltage', 'V', 3.7, { main: true, min: 0.5, max: 60, when: p => !p.variant }), P('soc', 'State of charge', '', 0.8, { min: 0, max: 1 }), P('cells', 'Cells in series', '', 1, { min: 1, max: 24 }),
-    P('capacity_ah', 'Capacity', 'Ah', 2), P('r', 'Internal resistance', 'Ω', 0.05), P('r1', 'Polarisation resistance', 'Ω', 0.02), P('c1', 'Polarisation capacitance', 'F', 2000)],
+    P('capacity_ah', 'Capacity', 'Ah', 2), P('r', 'Internal resistance', 'Ω', 0.05), P('r1', 'Polarisation resistance', 'Ω', 0.02), P('c1', 'Polarisation capacitance', 'F', 2000), ...TOL(0)],
   comparator: [P('hyst', 'Hysteresis', 'V', 0, { main: true, min: 0, max: 1 }), P('tpd', 'Propagation delay', 's', 1e-7), P('opendrain', 'Open drain', '', 0, { options: ['0', '1'] })],
   vref: [P('v', 'Voltage', 'V', 2.5, { main: true, min: 0.5, max: 10 }), P('rout', 'Output resistance', 'Ω', 0.1)],
   timer555: [],
@@ -100,7 +107,7 @@ export function typeKeys(type: string): Set<string> {
 
 /** Basic tier: the 2-4 most important fields per type (and variant), shown in the inspector. */
 const BASIC: Record<string, string[]> = {
-  res: ['r'], cap: ['c', 'esr'], ind: ['l', 'dcr'], pot: ['r', 'pos'], xfmr: ['ratio', 'lp'], xfmr_wdg: XFMR_PARAMS.map(d => d.key), switch: ['closed', 'ron'], vswitch: ['von', 'voff', 'ron'],
+  res: ['r', 'tol'], cap: ['c', 'esr', 'tol'], ind: ['l', 'dcr', 'tol'], pot: ['r', 'pos'], xfmr: ['ratio', 'lp'], xfmr_wdg: XFMR_PARAMS.map(d => d.key), switch: ['closed', 'ron'], vswitch: ['von', 'voff', 'ron'],
   fuse: ['irated', 'itrip', 'r'], 'fuse:thermal': ['t_open', 't_amb', 'r'], 'fuse:thermostat': ['t_open', 't_close', 't_amb', 'rth'], vdc: ['v'], vsin: ['amp', 'freq', 'offset'], vpulse: ['v1', 'v2', 'period', 'width'], idc: ['i'], battery: ['v', 'r', 'capacity_ah'],
   diode: ['n', 'bv', 'rs', 'cj0'], 'diode:zener': ['bv', 'rs', 'ibv'], 'diode:schottky': ['is', 'n', 'bv'], led: ['color', 'rs'],
   npn: ['bf', 'vaf'], pnp: ['bf', 'vaf'], nmos: ['vto', 'kp', 'lambda'], pmos: ['vto', 'kp', 'lambda'], njf: ['vto', 'beta'], pjf: ['vto', 'beta'],
