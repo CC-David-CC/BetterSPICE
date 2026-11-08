@@ -1,11 +1,27 @@
 <p align="center">
-  <img src="ui/public/favicon.svg" width="72" alt="BetterSPICE mark">
+  <img src="src-tauri/icons/128x128@2x.png" width="128" alt="BetterSPICE app icon">
 </p>
 
 <h1 align="center">BetterSPICE</h1>
 
 <p align="center">
-  <b>A circuit simulator that runs while you draw, and answers to ngspice when you need the number.</b>
+  <b>A circuit simulator that runs while you draw, and answers to ngspice when you need the number.</b><br>
+  Wires show voltage and current as you edit, microcontrollers run your program inside the circuit,<br>
+  and one key runs a full transient, AC or DC analysis on the same schematic. A native app for Windows, macOS and Linux.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/engine-Rust%20%2B%20WebAssembly-FF6B00?style=flat-square&labelColor=1A1A1A" alt="engine: Rust and WebAssembly">
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-native-FF6B00?style=flat-square&labelColor=1A1A1A" alt="Windows, macOS and Linux">
+  <img src="https://img.shields.io/badge/status-beta%200.2.3-FF6B00?style=flat-square&labelColor=1A1A1A" alt="status: beta 0.2.3">
+  <br>
+  <img src="https://img.shields.io/badge/checked%20against%20ngspice-1%2C850%20of%201%2C850%20signals-FF6B00?style=flat-square&labelColor=1A1A1A" alt="1,850 of 1,850 signals within tolerance of ngspice">
+  <img src="https://img.shields.io/badge/vendor%20models-169%2C551-FF6B00?style=flat-square&labelColor=1A1A1A" alt="169,551 vendor models">
+  <img src="https://img.shields.io/badge/examples-644-FF6B00?style=flat-square&labelColor=1A1A1A" alt="644 examples">
+</p>
+
+<p align="center">
+  <a href="#get-betterspice"><img src="https://img.shields.io/badge/Download%20BetterSPICE-FF6B00?style=for-the-badge&labelColor=FF6B00" alt="Download BetterSPICE"></a>
 </p>
 
 <p align="center">
@@ -13,9 +29,10 @@
   <a href="#checked-against-ngspice-signal-by-signal">Accuracy</a> ·
   <a href="#169551-vendor-models-ready-to-assign">Vendor models</a> ·
   <a href="#microcontrollers-in-the-loop">Microcontrollers</a> ·
-  <a href="#an-ai-agent-on-the-same-schematic">AI agent</a> ·
   <a href="#get-betterspice">Get it</a>
 </p>
+
+<br>
 
 <p align="center">
   <img src="docs/readme/digital-buck.gif" width="100%" alt="A buck converter regulated by a program: the controller's code is open in the inspector while the switch node, output and inductor current run on the scope">
@@ -30,7 +47,7 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 | **1,850 of 1,850** signals within tolerance of ngspice | **169,551** vendor SPICE models from more than 70 manufacturers | **644** example circuits that open and run |
 | **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
-**Version 0.2.2 beta.** The accuracy figures are from `bspice verify`, run on 7 November 2026.
+**Version 0.2.3 beta.** The accuracy figures are from `bspice verify`, run on 7 November 2026.
 
 ## Live, from the first wire
 
