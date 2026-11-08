@@ -336,6 +336,16 @@ function onSnaps(m: SnapsMsg) {
   }
   w.res(out);
 }
+/** Most frames per real second the Energy view asks the engine to keep. */
+const ENERGY_FPS = 40000;
+let energyFrames_ = false;
+/** The Energy view starts or stops asking for a stored frame per engine step. */
+export function setEnergyFrames(on: boolean) {
+  if (energyFrames_ === on) return;
+  energyFrames_ = on;
+  send({ t: 'energyOn', on });
+  sendSampling();
+}
 /** Simulated seconds per wall second the engine really achieves (0 until measured). */
 export const simRateNow = () => simRate;
 
@@ -749,7 +759,11 @@ export function setWindow(w: number) { const t = traces.peek(); traces.value = {
 function sendSampling() {
   const f = scopeFocus.peek(), w = traces.peek().window;
   const cover = f.length ? Math.min(w, f[f.length - 1][1] - f[0][0]) : w;
-  send({ t: 'sampleDt', dt: sampleIv(), snapDt: Math.max(sampleIv(), cover / SNAP_PER_VIEW, sampleIv() * ROWS_MAX / SNAPS_MAX) });
+  let snapDt = Math.max(sampleIv(), cover / SNAP_PER_VIEW, sampleIv() * ROWS_MAX / SNAPS_MAX);
+  // the Energy view wants a frame for every engine step (switching edges and ringing last a few steps): at most ENERGY_FPS
+  // of them per real second, kept in the core's own short memory
+  if (energyFrames_) snapDt = Math.max(infoDt, Math.min(snapDt, Math.max(speed.peek(), simRate) / ENERGY_FPS));
+  send({ t: 'sampleDt', dt: sampleIv(), snapDt });
 }
 const SNAP_PER_VIEW = 8192;
 /** Most copies per real second: each is a return from the engine, so a zoomed view must not ask for one per step. */

@@ -32,6 +32,8 @@ export type ToCore =
   | { t: 'sampler'; sampler: SamplerSpec }
   /** the stored frames after run time `from`, at most about `max` (answered by a 'snaps' message) */
   | { t: 'snapRange'; req: number; from: number; max: number }
+  /** the Energy view is on: keep every step-sized frame of the last moments for 'snapRange' (and the UI has set the spacing) */
+  | { t: 'energyOn'; on: boolean }
   /** another document tab comes forward: keep this engine as it is, under the tab's key */
   | { t: 'park'; key: number }
   /** back to a tab: continue its parked engine where it stopped (a plain load when it is no longer parked) */

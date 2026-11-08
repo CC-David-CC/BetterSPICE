@@ -113,19 +113,27 @@ stopped.
     that turn power into heat get an orange wash that deepens with the loss. A capacitor or inductor shows a level
     that rises with the energy it holds (½CV² or ½LI²) against its own largest value of the last 30 seconds, and says
     "holds 26 µJ".
-  - *Ledger*: the panel at the top right lists **Input** (net power of the sources), **Output** (the loads),
+  - *Ledger*: the panel lists **Input** (net power of the sources), **Output** (the loads),
     **Losses** (including the ESR of capacitors and the DCR of inductors), **Stored change** (the rate at which
     capacitors, inductors and transformers gain energy), **Efficiency** and **Energy held**. **Residual** is input minus
     output, losses and stored change. It is zero when every pin current is accounted for, and the panel says
     *Does not balance* in red when it is not. Click a row to select the part. The *Check* line differentiates the
-    stored energy from frame to frame and compares it with the power into the capacitors and inductors.
+    stored energy from frame to frame and compares it with the power into the capacitors and inductors. The panel stands in
+    a corner where it covers no part, label or note. When the circuit leaves no room for all of it, it opens folded to
+    its header, which shows the input power and the efficiency. The plus button unfolds it.
+  - *Not measurable*: a switching circuit has edges faster than the engine's steps, and the moving average then cannot
+    split the loss between the parts. The ledger tests for this (the stored energy must change at the rate the power
+    into it says, nothing that only heats may give power, the output may not exceed the input). When a test fails, the
+    panel says *Not measurable at this timebase* with the reason and gives no losses or efficiency. A slower timebase or
+    **Instant** still works. The flyback example is such a case.
   - *Which part is the load*: LEDs, lamps, motors, speakers and buzzers are loads, and so is a resistor named RL, RLOAD or LOAD
     (or whose label says load). The **Load** button on a resistor's row changes that for the session. A part parameter
     `load` set to true or false is saved with the circuit. Without a load there is no efficiency.
   - *Average or Instant*: **Average** is a moving average over about half a second of wall time (the same stretch of
     simulated time as at the timebase in force), weighted by the time between the engine's stored frames, so a
     switching circuit reads steadily. **Instant** shows each frame as it is, ripple included. At a slow timebase the
-    average spans only a few switching cycles, so a small ripple is still visible in it.
+    average spans only a few switching cycles, so a small ripple is still visible in it. The text of a part sits where
+    no part, label or note is, with a thin line back to the part when it has to stand some way off.
   - *Limits*: the power on a wire is relative to ground. Transformers and chokes show the power they take as stored
     change, because their stored energy is not modelled. In a circuit with module boxes the ledger covers the sheet on
     screen and counts each box by the power at its pins. With Energy off the canvas costs what it did before.

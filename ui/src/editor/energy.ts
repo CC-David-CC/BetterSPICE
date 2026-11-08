@@ -142,12 +142,17 @@ export interface Ledger {
   energy: number;
   /** per part, biggest |p| first */
   rows: LedgerRow[];
+  /** false when the averages cannot be trusted at this timebase (see `reason`): the panel and get_energy then give no figures */
+  measurable: boolean;
+  reason?: string;
   /** parts that contribute nothing because their pins have no current or net in the frame */
   unread: string[];
 }
 
 /** Residual below this fraction of the gross power counts as balanced (the solver's own tolerance is 1e-3 on currents). */
 export const BALANCE_TOL = 1e-3;
+/** Average-mode tests of sumLedger: the energy check may differ by this fraction of the gross power, a dissipating part may be this far negative. */
+export const CHECK_TOL = 0.05, HEAT_TOL = 0.02;
 
 /** The ledger sums of per-part figures. Pure, so tests can feed synthetic data. */
 export function sumLedger(rows: LedgerRow[], t: number, mode: 'instant' | 'average', check: Ledger['check'], unread: string[] = []): Ledger {
@@ -169,7 +174,26 @@ export function sumLedger(rows: LedgerRow[], t: number, mode: 'instant' | 'avera
   const residual = input - load - loss - stored;
   const residualRel = gross > 0 ? Math.abs(residual) / gross : 0;
   const sorted = rows.slice().sort((a, b) => Math.abs(b.p) - Math.abs(a.p));
+  // An average over frames is only as good as the engine's steps are fine against the switching edges. Two tests catch the
+  // bad cases: the stored energy must change the way the power into the capacitors and inductors says, and nothing that only
+  // dissipates may give power on average (a switch or a diode with negative average heat is the edges attributed to the
+  // wrong part). Instant values are single frames and are not tested.
+  let measurable = true, reason: string | undefined;
+  if (mode === 'average') {
+    const neg = rows.filter(r => r.role === 'loss' && r.p < -HEAT_TOL * gross).map(r => r.id);
+    if (check && check.rel > CHECK_TOL) {
+      measurable = false;
+      reason = `The energy held by the capacitors and inductors does not change at the rate the power into them gives (off by ${(check.rel * 100).toFixed(0)} % of the power moving): the engine's steps are too coarse for this circuit's switching edges.`;
+    } else if (input > 0 && load / input > 1.03) {
+      measurable = false;
+      reason = `The output reads ${(load / input * 100).toFixed(0)} % of the input, which no circuit does: the frames do not catch its switching edges at this step size.`;
+    } else if (neg.length) {
+      measurable = false;
+      reason = `${neg.slice(0, 3).join(', ')} would show negative average heat: the energy of the switching edges lands on the wrong parts at this step size.`;
+    }
+  }
   return {
+    measurable, reason,
     t, mode, input, load, loss, stored, residual, residualRel, balanced: residualRel <= BALANCE_TOL || Math.abs(residual) < 1e-12,
     efficiency: input > 0 && load > 0 ? load / input : null, gross, check, energy, rows: sorted, unread,
   };
@@ -277,11 +301,13 @@ export class EnergyMeter {
   // scalars for the energy check: power into capacitors + inductors (mid-point of two frames), and d/dt of their energy between the frames
   private ciI = 0; ciA = 0; ci1 = 0; deI = 0; deA = 0; de1 = 0;
   private ciPrev = NaN;
+  /** run time and wall time of the first frame since the last reset: the average is a plain mean until its window has filled */
+  private t0 = NaN; private wall0 = NaN;
   private ePrevTotal = NaN; private tPrev = NaN;
   private haveCheck = false;
 
   reset() {
-    this.frames = 0; this.t = NaN; this.wall = NaN; this.wallW = NaN; this.ePrevTotal = NaN; this.tPrev = NaN; this.ciPrev = NaN; this.haveCheck = false;
+    this.frames = 0; this.t = NaN; this.t0 = NaN; this.wall0 = NaN; this.wall = NaN; this.wallW = NaN; this.ePrevTotal = NaN; this.tPrev = NaN; this.ciPrev = NaN; this.haveCheck = false;
     this.wireRef = this.partRef = this.lossRef = 0;
     for (const a of [this.pI, this.pA, this.p1, this.lossI, this.lossA, this.loss1, this.stI, this.stA, this.st1, this.eI, this.eA, this.e1, this.ePeak, this.wI, this.wA, this.w1, this.mI, this.mA, this.m1]) a.fill(0);
     this.ciA = this.ci1 = this.deA = this.de1 = 0;
@@ -321,7 +347,9 @@ export class EnergyMeter {
       const repeat = f.t === this.t && this.frames > 0;
       // a repeat of the same moment (paused, a value edit) refreshes the instant figures and takes them as the average
       const first = this.frames === 0 || repeat;
-      const alpha = first ? 1 : 1 - Math.exp(-dtWall / (AVG_TAU / 2));
+      if (this.frames === 0) this.wall0 = wallMs;
+      const tauW = Math.min(AVG_TAU, Math.max((wallMs - this.wall0) / 1000, dtWall));
+      const alpha = first ? 1 : 1 - Math.exp(-dtWall / (tauW / 2));
       const kPeak = first ? 0 : Math.exp(-Math.min(dtWall, 5) / PEAK_TAU), kRef = first ? 0 : Math.exp(-Math.min(dtWall, 5) / REF_TAU);
       this.parts(plan, f, alpha, kPeak, kRef, repeat ? NaN : f.t - this.t);
       this.wall = wallMs;
@@ -343,7 +371,9 @@ export class EnergyMeter {
       if (this.frames > 0 && f.t <= this.t) continue;
       const dt = this.frames === 0 ? Infinity : f.t - this.t;
       const k = (tau: number) => (Number.isFinite(dt) ? Math.exp(-dt / tau) : 0);
-      const alpha = this.frames === 0 || !(tauSim > 0) ? 1 : 1 - k(tauSim / 2);
+      // until a window has passed the average is the plain mean of what there is (a young exponential average is its first frame)
+      const tauK = Math.min(tauSim, Math.max(Number.isFinite(this.t0) ? f.t - this.t0 : 0, Number.isFinite(dt) ? dt : 0));
+      const alpha = this.frames === 0 || !(tauSim > 0) ? 1 : 1 - k(tauK / 2);
       this.parts(plan, f, alpha, k(tauSim * (PEAK_TAU / AVG_TAU)), k(tauSim * (REF_TAU / AVG_TAU)), Number.isFinite(dt) ? dt : NaN);
       n++;
     }
@@ -355,6 +385,7 @@ export class EnergyMeter {
 
   /** One frame of the parts: figures, averages, references, the energy check, the sheet boxes. `dt`: simulated time since the last frame (NaN: none). */
   private parts(plan: Plan, f: EFrame, alpha: number, peakK: number, refK: number, dt: number) {
+    if (this.frames === 0 || !Number.isFinite(this.t0)) this.t0 = f.t;
     const nodeV = f.nodeV, nv = nodeV.length;
     let vb = this.vbuf(8);
     let ci = 0, eTotal = 0, pref = 0, lref = 0;

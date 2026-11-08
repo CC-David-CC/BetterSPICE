@@ -314,3 +314,35 @@ test('ledger: the energy check is a fraction of the gross power', () => {
   const L = E.sumLedger(rows, 0, 'instant', { storedPower: 0.002, dEdt: 0.001, diff: -0.001, rel: 1 });
   near(L.check.rel, 0.001 / 10, 1e-12);
 });
+
+test('ledger: an average that cannot be trusted says so instead of giving figures', () => {
+  const ok = [row('V1', 'vdc', 'source', -10), row('RL', 'res', 'load', 9), row('M1', 'nmos', 'loss', 1)];
+  assert.ok(E.sumLedger(ok, 0, 'average', null).measurable);
+  // a switch that gives power on average is the switching edges on the wrong part
+  const neg = [row('V1', 'vdc', 'source', -10), row('RL', 'res', 'load', 9), row('M1', 'nmos', 'loss', -1)];
+  const a = E.sumLedger(neg, 0, 'average', null);
+  assert.ok(!a.measurable && /M1/.test(a.reason), a.reason);
+  assert.ok(E.sumLedger(neg, 0, 'instant', null).measurable, 'one frame is what it is');
+  // a little negative is noise, not a verdict
+  assert.ok(E.sumLedger([row('V1', 'vdc', 'source', -10), row('RL', 'res', 'load', 10.05), row('M1', 'nmos', 'loss', -0.05)], 0, 'average', null).measurable);
+  // the stored energy not changing the way the power into it says
+  const c = E.sumLedger(ok, 0, 'average', { storedPower: 1, dEdt: 3, diff: 2, rel: 0 });
+  assert.ok(!c.measurable && /coarse/.test(c.reason));
+  // more out than in
+  const eff = E.sumLedger([row('V1', 'vdc', 'source', -10), row('RL', 'res', 'load', 10.6), row('M1', 'nmos', 'loss', -0.6)], 0, 'average', null);
+  assert.ok(!eff.measurable);
+});
+
+test('meter: a young average is the mean of the frames so far, not the first frame', () => {
+  const doc = { bsc: 1, name: 'sq', sim: {}, wires: [], labels: [], probes: [], parts: [
+    { id: 'V1', type: 'vpulse', pins: [[0, 0], [0, 4]], p: {} },
+    { id: 'RL', type: 'res', pins: [[0, 0], [0, 4]], p: { r: 100 } },
+    { id: 'GND1', type: 'gnd', pins: [[0, 4]] }] };
+  const nop = new Map([['0,0', 1], ['0,4', 0]]);
+  const T = 10e-6, frames = [];
+  // the first frame lands on a pulse (1 W): an exponential average that starts there would read 1 W for a long while
+  for (let k = 0; k < 300; k++) { const t = k * T / 100, v = (t % T) < 0.4 * T ? 10 : 0, i = v / 100; frames.push({ t, nodeV: [0, v], pinI: [[-i, i], [i, -i], [0]], netOfPoint: nop }); }
+  const m = new E.EnergyMeter();
+  m.pushDense(doc, frames, 50 * T);
+  near(m.ledger(true).input, 0.4, 0.06);
+});

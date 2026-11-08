@@ -15,6 +15,10 @@ export class SnapRing {
   private stride = 1;
   private skip = 0;
   private lastT = -Infinity;
+  /** `tail`: a short memory of the newest frames at a fixed spacing (the Energy view): when full the oldest half goes and the
+   *  spacing stays, where the playhead's ring thins itself and doubles the spacing */
+  private tail: boolean;
+  constructor(tail = false) { this.tail = tail; }
 
   reset() { this.n = 0; this.stride = 1; this.skip = 0; this.lastT = -Infinity; this.rec = 0; this.buf = new Float64Array(0); }
   get count() { return this.n; }
@@ -26,12 +30,16 @@ export class SnapRing {
     if (rec !== this.rec || t < this.lastT) {
       this.reset();
       this.rec = rec; this.nv = nodeV.length;
-      this.cap = Math.max(64, Math.min(MAX_FRAMES, Math.floor(MAX_FLOATS / rec)));
+      this.cap = Math.max(64, Math.min(MAX_FRAMES, Math.floor((this.tail ? 3e6 : MAX_FLOATS) / rec)));
     }
     if (t === this.lastT) return;
     if (this.skip > 0) { this.skip--; return; }
     this.skip = this.stride - 1;
-    if (this.n === this.cap) {
+    if (this.n === this.cap && this.tail) {
+      const keep = this.n >> 1;
+      this.buf.copyWithin(0, (this.n - keep) * rec, this.n * rec);
+      this.n = keep;
+    } else if (this.n === this.cap) {
       for (let k = 1; 2 * k < this.n; k++) this.buf.copyWithin(k * rec, 2 * k * rec, (2 * k + 1) * rec);
       this.n = (this.n + 1) >> 1;
       this.stride *= 2; this.skip = this.stride - 1;

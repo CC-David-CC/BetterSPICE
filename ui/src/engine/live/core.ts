@@ -51,6 +51,9 @@ export class LiveCore {
   private snapDt = 1e-5;
   // whole frames for the paused playhead (see snaps.ts); at most SNAP_BUDGET_MS of each second goes to copying them
   private snaps = new SnapRing();
+  // the Energy view's own short memory of frames at the step spacing (no thinning, no time budget: it is opt-in)
+  private eOn = false;
+  private eRing = new SnapRing(true);
   private snapSim = 0;
   private snapMs = 0;
   private snapWin = 0;
@@ -143,7 +146,7 @@ export class LiveCore {
       case 'load': {
         const t0 = performance.now();
         this.v = m.v;
-        this.snaps.reset();
+        this.snaps.reset(); this.eRing.reset();
         const { diags, engineDiags } = this.load(m.doc, m.sampler);
         this.post({ t: 'loaded', id: m.id, info: this.info(), diags, engineDiags, ms: performance.now() - t0 }, []);
         this.record();
@@ -154,7 +157,7 @@ export class LiveCore {
       case 'edit': {
         const t0 = performance.now();
         this.v = m.v;
-        this.snaps.reset();
+        this.snaps.reset(); this.eRing.reset();
         const r = this.edit(m.doc, m.sampler);
         if (r.reloaded) this.post({ t: 'loaded', id: m.id, info: this.info(), diags: r.diags, engineDiags: r.engineDiags, ms: performance.now() - t0 }, []);
         else this.post({ t: 'edited', id: m.id, info: this.info(), diags: r.diags, stepDiags: r.stepDiags, ms: performance.now() - t0 }, []);
@@ -215,10 +218,11 @@ export class LiveCore {
         return;
       }
       case 'snapRange': {
-        const r = this.snaps.range(m.from, m.max);
+        const r = (this.eOn ? this.eRing.range(m.from, m.max) : null) ?? this.snaps.range(m.from, m.max);
         this.post({ t: 'snaps', v: this.v, req: m.req, n: r ? r.n : 0, rec: r ? r.rec : 0, nv: r ? r.nv : 0, data: r ? r.data : null }, r ? [r.data.buffer] : []);
         return;
       }
+      case 'energyOn': this.eOn = m.on; this.eRing.reset(); return;
       case 'sampler': this.setSampler(m.sampler); return;
       case 'park': {
         if (!this.doc) return;
@@ -518,7 +522,7 @@ export class LiveCore {
     if (!this.doc || (!force && this.snapSim < this.snapDt / 2)) return;
     const now = performance.now();
     if (now - this.snapWin > 1000) { this.snapWin = now; this.snapMs = 0; }
-    if (!force && this.snapMs > SNAP_BUDGET_MS) return;
+    if (!force && !this.eOn && this.snapMs > SNAP_BUDGET_MS) return;
     this.snapSim = 0;
     const e = this.engine, nPins = this.pinOff[this.pinOff.length - 1];
     if (this.snapPins.length !== nPins) this.snapPins = new Float64Array(nPins);
@@ -537,7 +541,8 @@ export class LiveCore {
         for (let j = 0; j < b - a; j++) this.snapPins[a + j] = pi ? pi[j] ?? 0 : 0;
       }
     }
-    this.snaps.push(time, this.snapNode, this.snapPins);
+    if (this.snapMs <= SNAP_BUDGET_MS || force) this.snaps.push(time, this.snapNode, this.snapPins);
+    if (this.eOn) this.eRing.push(time, this.snapNode, this.snapPins);
     this.snapMs += performance.now() - now;
   }
 

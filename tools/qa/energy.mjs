@@ -54,7 +54,13 @@ async function drawCost(ms = 3000) {
 const results = {};
 for (const [name, file] of EXAMPLES) {
   await open(file, dist.url);
-  await sleep(2500); // warm up: the circuit settles
+  // warm up: run 15 times faster for a while so a converter is past its start-up, then back to the example's timebase
+  if (!['rc-charge', 'lc-tank'].includes(name)) { // (the two basics are about their start-up: let them run as they are)
+    await ev(() => { const S = window.__bsState.S; window.__sp0 = S.speed.peek(); S.setSpeed(window.__sp0 * 15); });
+    await sleep(4000);
+    await ev(() => window.__bsState.S.setSpeed(window.__sp0));
+  }
+  await sleep(1500);
   { const c0 = await page.$('.bs-editor'); if (c0) await c0.screenshot({ path: path.join(SHOTS, `${name}-off-canvas.png`) }); }
   await ev(() => { window.__bs.energy.view.value = true; });
   await sleep(1500);
@@ -65,8 +71,21 @@ for (const [name, file] of EXAMPLES) {
       const a = En.meter.ledger(true), i = En.meter.ledger(false);
       if (a && i) out.push({ a, i });
     }
-    const pick = (L) => ({ input: L.input, load: L.load, loss: L.loss, stored: L.stored, residual: L.residual, rel: L.residualRel, eff: L.efficiency, chk: L.check ? L.check.rel : null, unread: L.unread.length, energy: L.energy, t: L.t, balanced: L.balanced });
-    return { n: out.length, avg: out.map(o => pick(o.a)), inst: out.map(o => pick(o.i)), parts: out.length ? out[out.length - 1].a.rows.map(x => ({ id: x.id, role: x.role, p: x.p })) : [] };
+    const pick = (L) => ({ measurable: L.measurable, reason: L.reason, negHeat: L.rows.filter(x => x.role === 'loss' && x.p < -0.02 * L.gross).map(x => x.id), minHeat: Math.min(0, ...L.rows.filter(x => x.role === 'loss').map(x => x.p / L.gross)), input: L.input, load: L.load, loss: L.loss, stored: L.stored, residual: L.residual, rel: L.residualRel, eff: L.efficiency, chk: L.check ? L.check.rel : null, unread: L.unread.length, energy: L.energy, t: L.t, balanced: L.balanced });
+    // the ledger panel against the circuit at the opening view: parts and their labels under it
+    const ed = window.__bsEditor, geo = ed.ensureGeo(), pn = document.querySelector('.en-panel'), cv = document.querySelector('.bs-editor canvas');
+    let under = [];
+    if (pn && cv) {
+      const a = pn.getBoundingClientRect(), b = cv.getBoundingClientRect();
+      const R = [(a.left - b.left - ed.ox) / ed.scale, (a.top - b.top - ed.oy) / ed.scale, (a.right - b.left - ed.ox) / ed.scale, (a.bottom - b.top - ed.oy) / ed.scale];
+      const hit = r => r[2] > R[0] && r[0] < R[2] && r[3] > R[1] && r[1] < R[3];
+      for (const g of geo.parts) if (hit(g.box)) under.push(g.part.id);
+      for (const l of geo.labels.values()) if (hit([l.x, l.y, l.x + l.w, l.y + l.h])) under.push('label ' + l.id);
+      for (const n of geo.netLabels) if (hit([n.x, n.y, n.x + n.w, n.y + n.h])) under.push('net ' + n.name);
+      for (const e of geo.extras) if (e.hard && hit(e.box)) under.push('note');
+    }
+    const folded = !document.querySelector('.en-sum');
+    return { under, folded, n: out.length, avg: out.map(o => pick(o.a)), inst: out.map(o => pick(o.i)), parts: out.length ? out[out.length - 1].a.rows.map(x => ({ id: x.id, role: x.role, p: x.p })) : [] };
   });
   const mean = (xs) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
   const sum = (arr) => ({
@@ -82,11 +101,21 @@ for (const [name, file] of EXAMPLES) {
   console.log(`  instant: in ${fmt(I.input)} W, load ${fmt(I.load)} W, loss ${fmt(I.loss)} W, stored ${fmt(I.stored)} W, worst residual ${(I.maxRel * 100).toExponential(2)} % of gross`);
   check(r.n >= 30, `${name}: ledger available on every sample`, `${r.n}/40`);
   check(A.allBalanced && I.allBalanced, `${name}: ledger balances (average and instant)`, `worst ${(Math.max(A.maxRel, I.maxRel) * 100).toExponential(2)} % of gross`);
+  const last = r.avg[r.avg.length - 1];
+  console.log(`  measurable ${last.measurable}${last.reason ? ' (' + last.reason + ')' : ''}, worst dissipating part ${(last.minHeat * 100).toFixed(2)} % of gross, panel ${r.folded ? 'folded' : 'open'}, under the panel: ${r.under.join(', ') || 'nothing'}`);
+  check(r.under.length === 0, `${name}: the panel covers no part, label or note at the opening view`, r.under.join(', '));
+  check(r.avg.every(x => x.measurable ? x.negHeat.length === 0 : !!x.reason), `${name}: no dissipating part shows negative average heat, else the ledger says it is not measurable`, r.avg.filter(x => x.negHeat.length).map(x => x.negHeat.join('+')).slice(0, 2).join(' | '));
+  check(!last.measurable || A.eff === null || (A.eff > 0.05 && A.eff < 1.0), `${name}: a measured efficiency is a real one`, A.eff === null ? 'none' : (A.eff * 100).toFixed(1) + ' %');
   check(A.unread === 0, `${name}: every part has its pin currents`, `${A.unread} unread`);
   // screenshots: the whole window, and the canvas alone
   await page.screenshot({ path: path.join(SHOTS, `${name}-window.png`) });
   const cv = await page.$('.bs-editor');
   if (cv) await cv.screenshot({ path: path.join(SHOTS, `${name}-canvas.png`) });
+  // the ledger unfolded (the panel starts folded where the circuit leaves no room): its figures, for reading
+  { const wasFolded = !(await ev(() => !!document.querySelector('.en-sum') || !!document.querySelector('.en-empty')));
+    if (wasFolded) { await page.click('.en-panel header .en-x'); await sleep(350); }
+    const pn = await page.$('.en-panel'); if (pn) await pn.screenshot({ path: path.join(SHOTS, `${name}-ledger.png`) });
+    if (wasFolded) { await page.click('.en-panel header .en-x'); await sleep(200); } }
   if (name === 'buck') {
     // the inductor fill rising and falling: instant figures, three moments a few frames apart
     await ev(() => { window.__bs.energy.average.value = false; });
@@ -147,19 +176,29 @@ await sleep(1000);
 const toolRaw = await ev(async () => window.__bs.agent('get_energy', { windowMs: 600, limit: 5 }));
 const tool = toolRaw?.result ?? toolRaw;
 console.log('\nget_energy', JSON.stringify(tool).slice(0, 700));
-check(tool && tool.balanced === true && tool.parts.length === 5 && tool.partsTotal >= 5, 'get_energy returns a balanced ledger with the five biggest parts');
+check(tool && (tool.measurable ? tool.balanced === true && tool.parts.length === 5 && tool.partsTotal >= 5 : !!tool.reason && tool.input === null && tool.efficiency === null && tool.parts.length === 0), 'get_energy returns a balanced ledger with the five biggest parts, or says why it cannot', tool?.measurable ? '' : 'not measurable: ' + tool?.reason);
+// and on a circuit that has settled: the buck, 15 times faster for a while
+await open(EXAMPLES.find(([n]) => n === 'buck')?.[1] ?? EXAMPLES[0][1], dist.url);
+await ev(() => { const S = window.__bsState.S; window.__sp0 = S.speed.peek(); S.setSpeed(window.__sp0 * 15); }); await sleep(4000);
+await ev(() => window.__bsState.S.setSpeed(window.__sp0)); await sleep(1500);
+const tool2 = (await ev(async () => window.__bs.agent('get_energy', { windowMs: 600, limit: 5 })))?.result;
+console.log('get_energy (settled)', JSON.stringify(tool2).slice(0, 500));
+check(tool2?.measurable === true && tool2.balanced === true && tool2.parts.length === 5 && tool2.efficiency > 0.8 && tool2.efficiency < 1 && tool2.parts.every(x => x.heat >= 0), 'get_energy on the settled buck: measurable, balanced, five parts, an efficiency of a real converter');
 check(await ev(() => window.__bs.energy.view.peek() === false && window.__bs.energy.meter.plan === null), 'get_energy leaves the meter off when the view is off');
 results.tool = tool;
 
-// the ledger folds to its header
+// the ledger folds and unfolds
 await ev(() => { window.__bs.energy.view.value = true; }); await sleep(1200);
+const body = () => ev(() => !!document.querySelector('.en-sum') || !!document.querySelector('.en-empty'));
+const before = await body();
 await page.click('.en-panel header .en-x');
 await sleep(300);
-const folded = await ev(() => ({ sum: !!document.querySelector('.en-sum'), head: !!document.querySelector('.en-panel header') }));
+const after = await body();
 const cvf = await page.$('.bs-editor');
-if (cvf) await cvf.screenshot({ path: path.join(SHOTS, 'folded-canvas.png') });
-check(!folded.sum && folded.head, 'the fold button leaves the header only');
+if (cvf) await cvf.screenshot({ path: path.join(SHOTS, 'fold-toggled-canvas.png') });
 await page.click('.en-panel header .en-x');
+await sleep(300);
+check(before !== after && (await body()) === before, 'the fold button hides the panel body and the next click brings it back', `body ${before} -> ${after} -> ${await body()}`);
 await ev(() => { window.__bs.energy.view.value = false; });
 
 const errs = takeErrors().filter(e => !/status of 404/.test(e));

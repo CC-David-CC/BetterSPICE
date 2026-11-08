@@ -1,7 +1,7 @@
 // Energy view panel: the loss ledger. Input, output, losses, stored change and what is left over, then the parts by power.
 // Shown on the canvas while the Energy view is on (View > Energy view). The numbers come from state/energy.ts.
 import { signal } from '@preact/signals';
-import { energyAverage, energyView, setEnergyAverage } from '@/editor/signals';
+import { energyAverage, energyPanel, energyView, setEnergyAverage } from '@/editor/signals';
 import { ledger, loadOverride, toggleLoad } from '@/state/energy';
 import type { LedgerRow } from '@/editor/energy';
 import { selection } from './adapters';
@@ -9,8 +9,8 @@ import { eng } from './format';
 
 const ROLE: Record<string, string> = { source: 'source', load: 'load', loss: 'heat', cap: 'capacitor', ind: 'inductor', magnetic: 'magnetic', module: 'module' };
 const SHOWN = 8;
-/** the panel folded to its header, so it does not cover the circuit */
-const folded = signal(false);
+/** The user's choice to fold or unfold the panel; null: follow the canvas, which folds it when the circuit leaves no room (editor.placeEnergyPanel) */
+const userFold = signal<boolean | null>(null);
 
 function Row({ k, v, hint, cls }: { k: string; v: string; hint?: string; cls?: string }) {
   return <div class={'en-row ' + (cls ?? '')} title={hint}><span>{k}</span><b>{v}</b></div>;
@@ -19,11 +19,13 @@ function Row({ k, v, hint, cls }: { k: string; v: string; hint?: string; cls?: s
 function PartRow({ r, sel }: { r: LedgerRow; sel: boolean }) {
   const canLoad = r.type === 'res' || r.type === 'pot' || r.role === 'load';
   const isLoad = r.role === 'load';
+  // a part that only dissipates cannot give power: a small negative figure is the sampling, shown as zero
+  const p = (r.role === 'loss' || r.role === 'load') && r.p < 0 ? 0 : r.p;
   return (
     <div class={'en-part' + (sel ? ' sel' : '')} onClick={() => { selection.value = [r.id]; }}>
       <span class="en-id">{r.id}</span>
       <span class="en-role">{ROLE[r.role] ?? r.role}</span>
-      <span class="en-p" title={r.p < 0 ? 'gives this power to the circuit' : 'takes this power from the circuit'}>{eng(r.p, 'W')}</span>
+      <span class="en-p" title={r.p < 0 ? 'gives this power to the circuit' : 'takes this power from the circuit'}>{eng(p, 'W')}</span>
       {canLoad
         ? <button class={'en-load' + (isLoad ? ' on' : '')} aria-pressed={isLoad} title={isLoad ? 'Counted as output power. Click to count it as a loss.' : 'Click to count this part as output power (the load).'}
             onClick={e => { e.stopPropagation(); toggleLoad(r.id, !isLoad); }}>Load</button>
@@ -34,21 +36,30 @@ function PartRow({ r, sel }: { r: LedgerRow; sel: boolean }) {
 
 export function EnergyLedger() {
   if (!energyView.value) return null;
-  const avg = energyAverage.value, L = ledger.value;
+  const avg = energyAverage.value, L = ledger.value, pos = energyPanel.value;
+  const folded = { value: userFold.value ?? pos.folded };
   loadOverride.value; // a Load toggle re-reads the ledger on the next frame
   const sel = new Set(selection.value);
   return (
-    <aside class="en-panel" aria-label="Energy ledger">
+    <aside class={'en-panel en-' + pos.corner} aria-label="Energy ledger">
       <header>
         <b>Energy</b>
-        <span class="en-modes" role="group" aria-label="Figures">
-          <button class={avg ? 'on' : ''} aria-pressed={avg} title="Short moving average (a quarter of a second): switching circuits read steadily" onClick={() => setEnergyAverage(true)}>Average</button>
+        {folded.value && L && <span class="en-brief" title="Unfold the ledger for the rest">{L.measurable ? `${eng(L.input, 'W')} in${L.efficiency === null ? '' : ' · ' + (L.efficiency * 100).toFixed(0) + ' %'}` : 'not measurable'}</span>}
+        {!folded.value && <span class="en-modes" role="group" aria-label="Figures">
+          <button class={avg ? 'on' : ''} aria-pressed={avg} title="Moving average over about a second: switching circuits read steadily" onClick={() => setEnergyAverage(true)}>Average</button>
           <button class={!avg ? 'on' : ''} aria-pressed={!avg} title="The values of each frame, ripple included" onClick={() => setEnergyAverage(false)}>Instant</button>
-        </span>
-        <button class="en-x" aria-label={folded.value ? 'Show the ledger' : 'Fold the ledger'} aria-expanded={!folded.value} title={folded.value ? 'Show the ledger' : 'Fold the ledger to its header'} onClick={() => { folded.value = !folded.value; }}>{folded.value ? '+' : '−'}</button>
+        </span>}
+        <button class="en-x" aria-label={folded.value ? 'Show the ledger' : 'Fold the ledger'} aria-expanded={!folded.value} title={folded.value ? 'Show the ledger' : 'Fold the ledger to its header'} onClick={() => { userFold.value = !folded.value; }}>{folded.value ? '+' : '−'}</button>
         <button class="en-x" aria-label="Turn the Energy view off" title="Turn the Energy view off (Alt+E)" onClick={() => { energyView.value = false; }}>×</button>
       </header>
-      {folded.value ? null : !L ? <div class="en-empty">Run the circuit to see where its power goes.</div> : <>
+      {folded.value ? null : !L ? <div class="en-empty">Run the circuit to see where its power goes.</div> : !L.measurable ? <>
+        <div class="en-sum">
+          <Row k="Residual" v={eng(L.residual, 'W')} cls={L.balanced ? 'ok' : 'bad'} hint="Input minus output, losses and stored change" />
+          <Row k="Energy held" v={eng(L.energy, 'J')} hint="1/2 C V² and 1/2 L I² summed over the capacitors and inductors" />
+        </div>
+        <div class="en-state bad">Not measurable at this timebase</div>
+        <div class="en-check">{L.reason} Slow the timebase, or read Instant.</div>
+      </> : <>
         <div class="en-sum">
           <Row k="Input" v={eng(L.input, 'W')} hint="Net power the sources deliver" />
           <Row k="Output" v={L.load > 0 || L.rows.some(r => r.role === 'load') ? eng(L.load, 'W') : 'no load marked'} hint="Power taken by the loads (LEDs, motors, speakers, resistors named RL or marked Load)" />

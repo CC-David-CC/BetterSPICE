@@ -39,3 +39,6 @@ export function setEnergyAverage(on: boolean) {
   energyAverage.value = on;
   try { localStorage.setItem(EA_KEY, on ? '1' : '0'); } catch { /* storage unavailable: session only */ }
 }
+
+/** Where the ledger panel stands (the canvas finds a corner clear of the circuit, folded to its header when none has room for all of it). */
+export const energyPanel = signal<{ corner: 'tr' | 'tl' | 'bl' | 'br' | 'tc'; folded: boolean }>({ corner: 'tr', folded: false });

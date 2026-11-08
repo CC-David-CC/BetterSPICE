@@ -262,6 +262,10 @@ body.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(-
 
 /* Energy view: the loss ledger on the canvas (shell/EnergyLedger.tsx). Hairlines, flat, one accent. */
 .en-panel { position: absolute; right: 14px; top: 12px; z-index: 3; width: 292px; max-height: calc(100% - 24px); overflow: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface); font-size: 12px; color: var(--text); }
+.en-panel.en-tl { right: auto; left: 14px; }
+.en-panel.en-br { top: auto; bottom: 48px; }
+.en-panel.en-tc { right: auto; left: 50%; transform: translateX(-50%); }
+.en-panel.en-bl { right: auto; left: 14px; top: auto; bottom: 48px; }
 .en-panel header { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--rule); }
 .en-panel header > b { font-size: 13px; letter-spacing: .02em; flex: 1; }
 .en-modes { display: inline-flex; border: 1px solid var(--rule); }
@@ -290,3 +294,7 @@ body.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(-
 .en-load { border: 1px solid var(--rule); padding: 0 4px; font-size: 10px; }
 .en-load.on { border-color: var(--accent); color: var(--accent-text); }
 .en-more { padding: 4px 10px; color: var(--muted); font-size: 11px; }
+.en-brief { flex: 1; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.en-panel header > b { flex: 0 0 auto; }
+.en-panel header > b:first-child:not(:only-child) { flex: 0 0 auto; }
+.en-modes { margin-left: auto; }

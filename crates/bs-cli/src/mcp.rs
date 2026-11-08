@@ -67,7 +67,7 @@ pub fn tools() -> Vec<Value> {
         tool("get_measurements", "Min, max, mean, RMS, peak-peak and final value of each signal of the last run (or the live probes in the app).", json!({"names": {"type": "array", "items": {"type": "string"}}}), &[]),
         tool(
             "get_energy",
-            "Where the power of the live simulation goes (the app's Energy view): input from the sources, output in the loads, losses, rate of change of stored energy, the residual (zero when every pin current is accounted for), efficiency, and per part the power it takes (negative: it gives), its loss and its stored energy. `mode` average (default, over `windowMs`, 800 ms) or instant. Name the load resistor RL or set its parameter `load` to true to get an efficiency. App only.",
+            "Where the power of the live simulation goes (the app's Energy view): input from the sources, output in the loads, losses, rate of change of stored energy, the residual (zero when every pin current is accounted for), efficiency, and per part the power it takes (negative: it gives), its loss and its stored energy. `mode` average (default, over `windowMs`, 800 ms) or instant. Name the load resistor RL or set its parameter `load` to true to get an efficiency. `measurable` false (with `reason`, no figures) means the average cannot be trusted at this timebase: slow it or use `mode` instant. App only.",
             json!({"mode": {"type": "string", "enum": ["average", "instant"]}, "windowMs": {"type": "integer", "minimum": 0, "maximum": 5000}, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}),
             &[],
         ),

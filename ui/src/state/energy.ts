@@ -40,7 +40,7 @@ async function poll() {
   if (polling) return;
   polling = true;
   try {
-    const fs = await S.energyFrames(denseT, 256);
+    const fs = await S.energyFrames(denseT, 4096);
     const d = C.doc.peek();
     // frames of this circuit only: an edit or a tab switch in flight has another part count
     const ok = fs ? fs.filter(f => f.pinI.length === d.parts.length) : [];
@@ -55,8 +55,9 @@ const active = computed(() => energyView.value || demand.value > 0);
 // the engine's stored frames are fetched every 100 ms while the meter runs
 effect(() => {
   if (!active.value) return;
+  S.setEnergyFrames(true);
   const timer = setInterval(poll, 100);
-  return () => clearInterval(timer);
+  return () => { clearInterval(timer); S.setEnergyFrames(false); };
 });
 // the frame the UI shows: the wires, and the parts too while no stored frames arrive (paused, just edited)
 effect(() => {

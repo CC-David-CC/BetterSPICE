@@ -18,7 +18,7 @@ import { defaultVariant } from './symbols/catalog';
 import { diagTag, isNoteCode, noteTagFill } from './diagtag';
 import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
-import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic, energyView, energyAverage } from './signals';
+import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic, energyView, energyAverage, energyPanel } from './signals';
 import { meter as energyMeter } from '../state/energy';
 import { bandWidth } from './energy';
 import { latinKey, fieldOwnsKey } from './keymap';
@@ -382,6 +382,7 @@ export class Editor {
     if (f && f.seq !== this.lastSeq) { this.lastSeq = f.seq; this.needDraw = true; if (!running) this.baseDirty = true; }
     if (running && f && !S.halted.peek() && !reducedMotion.peek()) { if (energyView.peek()) this.energyPhase += dtw * 46; else this.advanceDots(dtw); this.needDraw = true; }
     // a part over its power rating pulses, at 30 fps at most (the dynamic layer only: the cached static layer is not redrawn for it)
+    if (energyView.peek() && now - this.epAt > 300) { this.epAt = now; this.placeEnergyPanel(); }
     if (this.over.length && !reducedMotion.peek() && now - this.pulseAt >= 30) { this.pulseAt = now; this.needDraw = true; }
     if (this.anim) {
       const k = Math.min(1, (now - this.anim.t0) / this.anim.dur), e = 1 - Math.pow(1 - k, 3);
@@ -1140,6 +1141,65 @@ export class Editor {
   /** Screen px the flow dashes have moved (Energy view). */
   energyPhase = 0;
 
+  private energyLay: { geo: Geometry; plan: object; map: Map<number, Rect> } | null = null;
+  /** Where each part's text goes: the nearest spot around its body that no part body, label, net label or note covers and no other
+   *  energy text takes (the probe tags' rule). Room for the longest text it can show, so a place holds while the numbers change. */
+  energyLayout(geo: Geometry, plan: { info: { role: string }[] }): Map<number, Rect> {
+    if (this.energyLay && this.energyLay.geo === geo && this.energyLay.plan === plan) return this.energyLay.map;
+    const ctx = this.ctx;
+    ctx.font = `600 10px ${this.theme.font}`;
+    const fixed0 = obstacles(geo);
+    // the probe tags are in the way too (they are drawn by the base layer, whose rectangles are in probeHits)
+    const tags = this.probeHits.map(h => h.r);
+    const fixed = { hits: (r: Rect) => fixed0.hits(r) || tags.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]), area: (r: Rect) => fixed0.area(r) };
+    const placed: Rect[] = [], map = new Map<number, Rect>();
+    const W = ctx.measureText('takes 000 mW · holds 000 mJ').width + 8, H = 13;
+    const hitsPlaced = (r: Rect) => placed.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]);
+    for (const g of geo.parts) {
+      const info = plan.info[g.idx];
+      if (!info || info.role === 'skip') continue;
+      const [x0, y0, x1, y1] = g.box, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      const cands: Rect[] = [];
+      for (const d of [3, 12, 22, 34, 48]) {
+        cands.push([cx - W / 2, y1 + d, cx + W / 2, y1 + d + H], [cx - W / 2, y0 - d - H, cx + W / 2, y0 - d],
+          [x1 + d, cy - H / 2, x1 + d + W, cy + H / 2], [x0 - d - W, cy - H / 2, x0 - d, cy + H / 2],
+          [x1 + d, y1 + d / 2, x1 + d + W, y1 + d / 2 + H], [x0 - d - W, y1 + d / 2, x0 - d, y1 + d / 2 + H]);
+      }
+      let best: Rect | null = null, bestA = Infinity;
+      for (const r of cands) {
+        if (!fixed.hits(r) && !hitsPlaced(r)) { best = r; break; }
+        const a = fixed.area(r) + placed.reduce((sum, o) => sum + Math.max(0, Math.min(o[2], r[2]) - Math.max(o[0], r[0])) * Math.max(0, Math.min(o[3], r[3]) - Math.max(o[1], r[1])), 0);
+        if (a < bestA) { bestA = a; best = r; }
+      }
+      if (best) { placed.push(best); map.set(g.idx, best); }
+    }
+    this.energyLay = { geo, plan, map };
+    return map;
+  }
+
+  /** Where the ledger panel can stand without covering the circuit: a corner whose rectangle holds no part, label or note; if none is
+   *  free for the whole panel, the folded header in a free corner. Written to `energyPanel` when it changes. */
+  placeEnergyPanel() {
+    if (!this.w || !this.h) return;
+    const geo = this.ensureGeo(), ob = obstacles(geo), doc = C.doc.peek();
+    const FULL_W = 306, FULL_H = 470, HEAD_H = 36, M = 8;
+    type Corner = 'tr' | 'tl' | 'bl' | 'br' | 'tc';
+    const free = (corner: Corner, h: number) => {
+      const x0 = corner === 'tr' || corner === 'br' ? this.w - 14 - FULL_W : corner === 'tc' ? (this.w - FULL_W) / 2 : 14, y0 = corner === 'bl' || corner === 'br' ? this.h - 48 - h : 12;
+      const [a, b] = this.toWorld(x0 - M, y0 - M), [c, d] = this.toWorld(x0 + FULL_W + M, y0 + h + M);
+      const r: Rect = [a, b, c, d];
+      // the whole panel keeps off the wires too, the folded header only off parts, labels and notes
+      return !ob.hits(r) && (h <= HEAD_H || wiresNear(geo, doc, r).length === 0);
+    };
+    const order: Corner[] = ['tr', 'tl', 'bl', 'br', 'tc'];
+    let corner: Corner = 'tr', folded = true;
+    const full = order.find(c => free(c, FULL_H));
+    if (full) { corner = full; folded = false; } else { corner = order.find(c => free(c, HEAD_H)) ?? 'tr'; }
+    const cur = energyPanel.peek();
+    if (cur.corner !== corner || cur.folded !== folded) energyPanel.value = { corner, folded };
+  }
+  epAt = 0;
+
   /** Energy view: flow bands on the wires (width on a log scale of the power they carry, dashes moving the way the power
    *  goes), and per part the power it gives or takes, a heat wash on what dissipates and a fill level on capacitors and
    *  inductors. Reads the meter (state/energy.ts), which runs on the live frame. */
@@ -1188,11 +1248,17 @@ export class Editor {
     const detail = s >= 0.5;
     ctx.font = `600 10px ${T.font}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    // a text on the ground colour, so a note of the circuit behind it does not run through it
-    const badge = (txt: string, cx: number, y: number, col: string) => {
-      const w = ctx.measureText(txt).width + 6;
-      ctx.globalAlpha = 0.85; ctx.fillStyle = T.bg; ctx.fillRect(cx - w / 2, y - 1, w, 13);
-      ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.fillText(txt, cx, y);
+    const lay = this.energyLayout(geo, plan);
+    // a text on the ground colour, in the spot the layout found for it
+    const badge = (k: number, txt: string, col: string, box: Rect) => {
+      const r = lay.get(k);
+      if (!r) return;
+      // a text that had to go some way from its part is joined to it by a thin line
+      const nx = Math.max(r[0], Math.min((box[0] + box[2]) / 2, r[2])), ny = Math.max(r[1], Math.min((box[1] + box[3]) / 2, r[3]));
+      const px = Math.max(box[0], Math.min(nx, box[2])), py = Math.max(box[1], Math.min(ny, box[3]));
+      if (Math.hypot(nx - px, ny - py) > 10) { ctx.globalAlpha = 0.5; ctx.strokeStyle = col; ctx.lineWidth = 1 / s; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(nx, ny); ctx.stroke(); }
+      ctx.globalAlpha = 0.88; ctx.fillStyle = T.bg; ctx.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+      ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.fillText(txt, (r[0] + r[2]) / 2, r[1] + 2);
     };
     for (const g of partsInView(geo, [vx0, vy0, vx1, vy1])) {
       const k = g.idx, info = plan.info[k];
@@ -1206,22 +1272,24 @@ export class Editor {
         ctx.globalAlpha = 0.55; rr(bx, by, bw, bh); ctx.lineWidth = 1 / s; ctx.strokeStyle = T.accent; ctx.stroke();
         if (fill > 0) { ctx.globalAlpha = 0.5; ctx.fillStyle = T.accent; ctx.fillRect(bx, by + bh * (1 - fill), bw, bh * fill); }
       }
-      const heat = info.role === 'cap' || info.role === 'ind' ? L[k] : info.role === 'loss' ? p : 0;
+      // a part that only dissipates cannot give power: a negative figure there is the sampling, shown as nothing
+      const dissipates = info.role === 'loss' || info.role === 'load';
+      const heat = info.role === 'cap' || info.role === 'ind' ? L[k] : dissipates ? p : 0;
       if (heat > 0 && lref > 0 && heat > lref * 1e-2) {
         // heat: a wash that grows with the log of the loss against the hottest part
         const a = 0.08 + 0.32 * Math.min(1, Math.log10(heat / lref) / 2 + 1);
         ctx.globalAlpha = a; ctx.fillStyle = T.accent; rr(x0 - 3, y0 - 3, x1 - x0 + 6, y1 - y0 + 6); ctx.fill();
       }
-      const big = Math.abs(p) > pref * 1e-3 && Math.abs(p) > 1e-12;
+      const big = Math.abs(p) > pref * 1e-3 && Math.abs(p) > 1e-12 && !(dissipates && p < 0);
       if (p < 0 && big) {
         // gives power: a solid outline
         ctx.globalAlpha = 0.95; ctx.strokeStyle = T.accent; ctx.lineWidth = 2 / s; rr(x0 - 4, y0 - 4, x1 - x0 + 8, y1 - y0 + 8); ctx.stroke();
       }
       if (detail && big) {
         const txt = (p < 0 ? 'gives ' : 'takes ') + eng(Math.abs(p), 'W', 3) + (Number.isFinite(fill) ? ' · holds ' + eng(avg ? m.eA[k] : m.eI[k], 'J', 3) : '');
-        badge(txt, (x0 + x1) / 2, y1 + 7, p < 0 ? T.accent : T.text);
+        badge(k, txt, p < 0 ? T.accent : T.text, g.box);
       } else if (detail && Number.isFinite(fill)) {
-        badge('holds ' + eng(avg ? m.eA[k] : m.eI[k], 'J', 3), (x0 + x1) / 2, y1 + 7, T.text);
+        badge(k, 'holds ' + eng(avg ? m.eA[k] : m.eI[k], 'J', 3), T.text, g.box);
       }
     }
     ctx.restore();
