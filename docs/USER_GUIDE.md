@@ -221,6 +221,9 @@ on(BTN, FALLING, debounce: 20ms) {
   logic analyzer.
 - Typing offers completions, pointing at a pin name shows its value now, and an error is underlined at its column with a
   "did you mean". The Language box (Auto, MCU language, Rhai) fixes the language when Auto guesses wrong.
+- **Export** in the Code tab saves a program in the Arduino style as an Arduino sketch (`.ino`) or an STM32 HAL
+  file (`main_app.c`) with the same pin names. It is a starting point: board pin numbers, the PWM frequency, the ADC
+  and the timers are marked TODO where the chip needs a choice.
 - The MCU language needs the WASM engine. `ctrl` blocks keep their Rhai API.
 
 The full reference is MCU_PERIPHERALS.md.

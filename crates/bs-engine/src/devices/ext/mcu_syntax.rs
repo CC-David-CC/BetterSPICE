@@ -305,7 +305,7 @@ fn collect(toks: &[T]) -> Vec<Decl> {
         }
         let start = stmt_start(toks, k);
         // explicit declarations
-        if start && t.s == "pin" && toks.get(k + 1).is_some_and(|n| n.k == K::Id) && toks.get(k + 2).is_some() {
+        if start && t.s == "pin" && toks.get(k + 1).is_some_and(|n| n.k == K::Id) && toks.get(k + 2).is_some() && stmt_tokens(toks, k).len() >= 3 {
             let st = stmt_tokens(toks, k);
             let name = st[1].s.clone();
             let kind_at = if st.get(2).is_some_and(|n| n.is_op("=")) { 4 } else { 2 };
@@ -327,7 +327,7 @@ fn collect(toks: &[T]) -> Vec<Decl> {
             k += st.len();
             continue;
         }
-        if start && t.s == "bus" && toks.get(k + 1).is_some_and(|n| n.k == K::Id) && toks.get(k + 2).is_some_and(|n| BUS_KINDS.contains(&n.s.as_str())) {
+        if start && t.s == "bus" && toks.get(k + 1).is_some_and(|n| n.k == K::Id) && toks.get(k + 2).is_some_and(|n| BUS_KINDS.contains(&n.s.as_str())) && stmt_tokens(toks, k).len() >= 3 {
             let st = stmt_tokens(toks, k);
             let kind = st[2].s.clone();
             let roles = match kind.as_str() {

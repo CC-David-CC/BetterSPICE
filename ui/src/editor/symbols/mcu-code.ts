@@ -167,7 +167,7 @@ function collect(toks: Tk[]): Decl[] {
     const t = toks[k];
     if (t.k !== 'id') { k++; continue; }
     const start = stmtStart(toks, k);
-    if (start && t.s === 'pin' && toks[k + 1]?.k === 'id' && toks[k + 2]) {
+    if (start && t.s === 'pin' && toks[k + 1]?.k === 'id' && toks[k + 2] && stmtTokens(toks, k).length >= 3) {
       const st = stmtTokens(toks, k);
       const kindAt = isOp(st[2], '=') ? 4 : 2;
       const kind = st[kindAt]?.s ?? '';
@@ -181,7 +181,7 @@ function collect(toks: Tk[]): Decl[] {
       }
       k += st.length; continue;
     }
-    if (start && t.s === 'bus' && toks[k + 1]?.k === 'id' && toks[k + 2] && ['uart', 'i2c', 'spi', 'can'].includes(toks[k + 2].s)) {
+    if (start && t.s === 'bus' && toks[k + 1]?.k === 'id' && toks[k + 2] && ['uart', 'i2c', 'spi', 'can'].includes(toks[k + 2].s) && stmtTokens(toks, k).length >= 3) {
       const st = stmtTokens(toks, k);
       const kind = st[2].s;
       const n = kind === 'spi' ? 4 : 2;

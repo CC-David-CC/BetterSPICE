@@ -169,6 +169,12 @@ plain sentence, with "Did you mean" where a near name exists. A click on the sen
 When a program does not compile it does not start at all, and the sentence says so. The built-in reference card has the
 Arduino, MicroPython and BetterSPICE forms side by side.
 
+**Export.** The Export box in the Code tab turns a program in the Arduino style into `sketch.ino` or an STM32 HAL
+`main_app.c` (`app_init()` and `app_loop()` to call from `main`). Pin names stay, `every` becomes a `micros()` timer
+test, `on(...)` becomes an interrupt handler with the debounce, `volts(P)` becomes the ADC reading scaled to VDD, and
+`%` on numbers becomes `fmodf`. The program is not compiled for you: pin numbers that the chip does not give, the
+PWM frequency and the ADC and timer set-up are marked TODO. A program in the line style is refused.
+
 The MCU language runs in the WASM engine only. When the WASM engine could not load and the JS live engine is used, an
 `mcu` part is left open and a warning says so (it is not ported: the interpreter, the timing and the pin model are
 Rust, and a second copy would drift from them).

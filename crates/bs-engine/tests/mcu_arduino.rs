@@ -364,3 +364,62 @@ fn every_code_tab_template_compiles() {
     }
     assert!(n >= 14, "{n} templates found");
 }
+
+/// Random token soup never panics the compiler, the pin scan or the language detection (a panic would take the editor down).
+#[test]
+fn garbage_programs_give_errors_not_panics() {
+    use bs_engine::devices::ext::mcu_lang::{compile, detect, pin_names};
+    let words = [
+        "pin", "bus", "loop", "setup", "every", "on", "if", "else", "while", "repeat", "fn", "let", "const", "return", "void", "int", "uart", "i2c", "analog", "out", "in", "pwm", "pullup",
+        "digitalWrite", "digitalRead", "analogRead", "pinMode", "pwm", "duty", "delay", "attachInterrupt", "Serial", ".", "println", "OUTPUT", "FALLING", "debounce", ":", "LED", "BTN", "A0", "PA5", "x", "dt", "HIGH", "LOW",
+        "(", ")", "{", "}", ";", ",", "=", "==", "&&", "||", "!", "+", "-", "*", "/", "%", "++", "+=", "<", ">", "10ms", "25kHz", "3.3V", "0x3C", "1e-3", "12bit", "\"text\"", "\"open", "//c", "#c", "/*", "*/", "[", "]", "?", "@", "\n", "\n", "\n",
+    ];
+    let mut seed = 0x1234_5678_9ABC_DEF0u64;
+    let mut next = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    let (mut ok, mut bad) = (0, 0);
+    for _ in 0..30000 {
+        let n = 1 + (next() % 24) as usize;
+        let mut code = String::new();
+        for _ in 0..n {
+            code.push_str(words[(next() % words.len() as u64) as usize]);
+            code.push(' ');
+        }
+        let _ = detect(&code, None);
+        let _ = pin_names(&code);
+        match compile(&code) {
+            Ok(_) => ok += 1,
+            Err(e) => {
+                bad += 1;
+                assert!(e.line >= 1 && e.col >= 1, "{code:?}: {e:?}");
+            }
+        }
+    }
+    println!("{ok} compiled, {bad} refused");
+}
+
+/// The `lang` parameter is accepted, and `rhai` makes the part run its program as the old ctrl API.
+#[test]
+fn the_lang_parameter_picks_the_engine() {
+    // line-style code with a tag that says mcu: runs as the MCU language
+    let code = "pin LED out\nloop\n  LED toggle\n  wait 5ms\nend\n";
+    let p = leak(serde_json::json!({ "code": code, "lang": "mcu" }).to_string());
+    let c = net(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &["v", "0", "led"], p), ("R1", "res", &["led", "0"], r#"{"r":1000}"#)]);
+    let w = analysis::tran(&c, 26e-3, 1e-4).unwrap();
+    assert_eq!(rises(&w, "V(led)", 1.6).len(), 3);
+    // the same code tagged rhai is a Rhai program: it does not compile there
+    let p = leak(serde_json::json!({ "code": code, "lang": "rhai", "pinmap": {"PB0": "out0"} }).to_string());
+    let c = net_unchecked(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &["v", "0", "led"], p), ("R1", "res", &["led", "0"], r#"{"r":1000}"#)]);
+    if let Ok(c) = c {
+        assert!(analysis::tran(&c, 1e-3, 1e-4).is_err());
+    }
+}
+
+fn rises(w: &Waves, name: &str, th: f64) -> Vec<f64> {
+    let s = &w.get(name).unwrap_or_else(|| panic!("no {name}")).values;
+    (1..s.len()).filter(|&k| s[k - 1] < th && s[k] >= th).map(|k| w.t[k]).collect()
+}

@@ -12,6 +12,8 @@ import { readoutFrame, partReading, addProbe, addLogicProbe } from '@/state/sim'
 import { tokenize, DEFAULT_CODE, parseScriptPos } from './rhai';
 import { tokenizeMcu, SYNTAX, TEMPLATES, DEFAULT_MCU_CODE, COMPLETIONS, WORD_HELP, CHEAT, type Completion } from './mculang';
 import { pinRows, pinTip, roleWord, chipPinNames, type PinRow } from './mcuPinInfo';
+import { exportFirmware, type ExportKind } from './mcuExport';
+import { downloadText } from '@/shell/files';
 import { hinted, limitReason } from './paramHints';
 import { paramRefusal } from '@/engine/wasm';
 
@@ -96,6 +98,7 @@ export function CodeTab({ part }: { part: Part }) {
   const [lastSaved, setLastSaved] = useState(saved);
   const [comp, setComp] = useState<Comp | null>(null);
   const [hover, setHover] = useState<Hover | null>(null);
+  const [exportErr, setExportErr] = useState('');
   if (lastPart !== part.id) { setLastPart(part.id); setLastSaved(saved); setText(saved); setComp(null); setHover(null); }
   // the code changed behind the editor (undo, redo, an AI edit, a reload): show it, unless there are unsaved edits here
   else if (lastSaved !== saved) { setLastSaved(saved); if (text === lastSaved) setText(saved); }
@@ -249,7 +252,7 @@ export function CodeTab({ part }: { part: Part }) {
       const m = /^[\s]*/.exec(ln);
       const first = hover.col >= Math.min(ec - 1, ln.length) || hover.col >= (m ? m[0].length : 0) && ec === 1;
       const e = errs.find(q => q.pos?.line === hover.line + 1);
-      if (e && first && hover.word) return e.d.message.replace(/^.*?line \d+(?: col \d+)?: /, '');
+      if (e && first && hover.word) return e.d.message.replace(/^.*?line \d+(?: col \d+)?: /, '').replace(/ Using the JS live engine.*$/, '');
     }
     if (!hover.word) return null;
     const w = hover.word;
@@ -291,6 +294,20 @@ export function CodeTab({ part }: { part: Part }) {
             <option value="mcu">MCU language</option>
             <option value="rhai">Rhai (ctrl API)</option>
           </select>
+          {lang === 'mcu' && (
+            <select class="input" aria-label="Export the program as firmware source" title="Save the program as an Arduino sketch or an STM32 HAL file with the same pin names" value=""
+              onChange={e => {
+                const el = e.currentTarget as HTMLSelectElement, kind = el.value as ExportKind;
+                el.value = '';
+                if (!kind) return;
+                const r = exportFirmware(text, kind, { variant: part.variant, vdd: Number(pp.vdd ?? 3.3) || 3.3, title: part.id });
+                if (r.ok) { setExportErr(''); downloadText(r.file, r.text, 'text/plain'); } else setExportErr(r.error);
+              }}>
+              <option value="">Export…</option>
+              <option value="arduino">Arduino sketch (.ino)</option>
+              <option value="stm32">STM32 HAL (.c)</option>
+            </select>
+          )}
           <span class="code-hint">{lang === 'mcu' ? 'Pins are the names in your code. Type to complete, point at a name to see its value.' : 'Rhai program (old ctrl API, pins from pinmap).'}</span>
         </div>
       )}
@@ -372,6 +389,7 @@ export function CodeTab({ part }: { part: Part }) {
               {pos && lang === 'mcu' ? ' The program did not start.' : ''}
             </button>
           ))}
+        {exportErr && <span class="bad">{exportErr}</span>}
         {warns.map((d, i) => <span key={'w' + i} class="warn">{d.message} {d.fix}</span>)}
       </div>
       {lang === 'mcu' && rows.length > 0 && (
