@@ -151,3 +151,34 @@ loop { }
 `, 'arduino', {});
   assert.match(a.text, /static uint32_t next0 = 2000;/);
 });
+
+test('two-word types (unsigned long) are declared once, and const int ledPin = 13 is the Arduino pin', () => {
+  const code = `const int ledPin = 13;
+int ledState = LOW;
+unsigned long previousMillis = 0;
+const long interval = 2;
+void setup() { pinMode(ledPin, OUTPUT); }
+void loop() {
+  unsigned long currentMillis = millis();
+  if (currentMillis - previousMillis >= interval) {
+    previousMillis = currentMillis;
+    digitalWrite(ledPin, ledState);
+  }
+}
+`;
+  const a = exportFirmware(code, 'arduino', {});
+  assert.ok(a.ok);
+  assert.match(a.text, /#define ledPin 13/);
+  assert.match(a.text, /static uint32_t previousMillis = 0;/);
+  assert.match(a.text, /static uint32_t currentMillis = 0;/);
+  assert.doesNotMatch(a.text, /static [a-z0-9_]+ long\b/);
+  assert.doesNotMatch(a.text, /^\s*(unsigned )?long [a-zA-Z]/m);
+});
+
+test('the STM32 file defines each pin name as the id that read_adc and set_pwm_duty take', () => {
+  const h = exportFirmware('pin VS = PA0 analog 12bit\npin GATE = PA8 pwm 100kHz\nevery(50us) { duty(GATE, volts(VS) / 3.3) }\n', 'stm32', {});
+  assert.ok(h.ok);
+  assert.match(h.text, /#define VS 0 /);
+  assert.match(h.text, /#define GATE 1 /);
+  assert.match(h.text, /set_pwm_duty\(GATE, /);
+});

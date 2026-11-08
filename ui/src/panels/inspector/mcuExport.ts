@@ -49,6 +49,7 @@ const isStart = (t: Tk[], k: number) => k === 0 || t[k - 1].line < t[k].line || 
 const close = (t: Tk[], open: number) => { let d = 0; for (let k = open; k < t.length; k++) { if (t[k].s === '(' && t[k].k === 'op') d++; else if (t[k].s === ')' && t[k].k === 'op') { d--; if (!d) return k; } } return t.length - 1; };
 const splitArgs = (t: Tk[]): Tk[][] => { const out: Tk[][] = []; let cur: Tk[] = [], d = 0; for (const x of t) { if (x.k === 'op' && (x.s === '(' || x.s === '[')) d++; if (x.k === 'op' && (x.s === ')' || x.s === ']')) d--; if (d === 0 && x.k === 'op' && x.s === ',') { out.push(cur); cur = []; } else cur.push(x); } if (cur.length || out.length) out.push(cur); return out; };
 
+const TYPE_WORDS = ['let', 'var', 'float', 'double', 'bool', 'boolean', 'signed', 'int', 'long', 'byte', 'short', 'char', 'unsigned', 'uint8_t', 'uint16_t', 'uint32_t', 'int8_t', 'int16_t', 'int32_t'];
 const PIN_FNS = ['attachInterrupt', 'volts', 'analogRead', 'digitalRead', 'digitalWrite', 'toggle', 'duty', 'analogWrite', 'pwm', 'dac'];
 
 /** `a % b` on floats: fmodf(a, b). The operands are a name, a number or a bracket group (with a call in front). */
@@ -97,6 +98,7 @@ function rw(t0: Tk[], c: Ctx): string {
 function rw1(t: Tk[], c: Ctx): string {
   let out = '', line = t.length ? t[0].line : 0;
   const put = (s: string, at: Tk) => { if (s === '}' && at.line === line && /[^;{}\s]\s*$/.test(out)) out += ';'; if (at.line !== line) { out += '\n'; line = at.line; } else if (out && !/[\s(]$/.test(out) && !/^[,;).]/.test(s) && !out.endsWith('.')) out += ' '; out += s; };
+  let declWord = false;
   for (let k = 0; k < t.length; k++) {
     const x = t[k];
     if (x.k === 'num') { put(plainNumber(x.s), x); continue; }
@@ -104,7 +106,9 @@ function rw1(t: Tk[], c: Ctx): string {
     const prev = t[k - 1];
     const after = (prev && prev.k === 'op' && prev.s === '.');
     // declarations: the variable is a global of the program, so only the assignment stays
-    if (isStart(t, k) && ['let', 'int', 'float', 'double', 'long', 'bool', 'byte', 'var', ...INT_TYPES].includes(x.s) && t[k + 1]?.k === 'id') continue;
+    // (the words of a declaration, one or several: `int x`, `unsigned long x`)
+    if ((isStart(t, k) || declWord) && TYPE_WORDS.includes(x.s) && t[k + 1]?.k === 'id') { declWord = true; continue; }
+    declWord = false;
     if (x.s === 'dt' && c.dt) { put(c.dt, x); continue; }
     if (x.s === 'Serial' && t[k + 1]?.s === '.' && t[k + 3]?.s === '(') {
       const m = t[k + 2].s, e = close(t, k + 3), args = splitArgs(t.slice(k + 4, e));
@@ -168,17 +172,19 @@ function rw1(t: Tk[], c: Ctx): string {
 
 /** Variables the program declares with let / int / float ..., all global in the language. */
 const INT_TYPES = ['int', 'long', 'byte', 'short', 'char', 'unsigned', 'uint8_t', 'uint16_t', 'uint32_t', 'int8_t', 'int16_t', 'int32_t'];
-function globals(t: Tk[], pins: Map<string, Pin>): { name: string; int: boolean }[] {
-  const names: { name: string; int: boolean }[] = [];
+function globals(t: Tk[], pins: Map<string, Pin>): { name: string; int: boolean; unsigned: boolean }[] {
+  const names: { name: string; int: boolean; unsigned: boolean }[] = [];
   for (let k = 0; k < t.length; k++) {
-    if (t[k].k === 'id' && ['let', 'int', 'float', 'double', 'long', 'bool', 'byte', 'var', ...INT_TYPES].includes(t[k].s) && t[k + 1]?.k === 'id' && isStart(t, k)) {
+    if (t[k].k === 'id' && TYPE_WORDS.includes(t[k].s) && t[k + 1]?.k === 'id' && isStart(t, k)) {
       let d = 0;
       let lead = k;
-      while (t[lead + 1]?.k === 'id' && t[lead + 2]?.k === 'id' && lead < k + 3) lead++;
-      const isInt = INT_TYPES.includes(t[k].s) && !['float', 'double'].includes(t[lead].s);
-      for (let j = k + 1; j < t.length && t[j].line === t[k].line; j++) {
+      while (TYPE_WORDS.includes(t[lead + 1]?.s) && t[lead + 2]?.k === 'id' && lead < k + 3) lead++;
+      const words = t.slice(k, lead + 1).map(w => w.s);
+      const isInt = words.some(w => INT_TYPES.includes(w)) && !words.some(w => w === 'float' || w === 'double');
+      const unsigned = words.some(w => w === 'unsigned' || /^uint/.test(w));
+      for (let j = lead + 1; j < t.length && t[j].line === t[k].line; j++) {
         if (t[j].k === 'op' && (t[j].s === '(' || t[j].s === '[')) d++; else if (t[j].k === 'op' && (t[j].s === ')' || t[j].s === ']')) d--;
-        if (d === 0 && t[j].k === 'id' && (j === k + 1 || (t[j - 1].k === 'op' && t[j - 1].s === ',')) && !pins.has(t[j].s) && !names.some(n => n.name === t[j].s)) names.push({ name: t[j].s, int: isInt });
+        if (d === 0 && t[j].k === 'id' && (j === lead + 1 || (t[j - 1].k === 'op' && t[j - 1].s === ',')) && !pins.has(t[j].s) && !names.some(n => n.name === t[j].s)) names.push({ name: t[j].s, int: isInt, unsigned });
       }
     }
   }
@@ -244,6 +250,13 @@ export function exportFirmware(code: string, kind: ExportKind, opts: { variant?:
   }
   const c: Ctx = { kind, pins, vref: String(vdd), adcMax: kind === 'arduino' ? '1023.0' : '4095.0' };
   const { blocks, plain } = items(toks);
+  // `const int ledPin = 13;` is the Arduino pin number of ledPin
+  for (const st of plain) {
+    if (st[0]?.s !== 'const') continue;
+    const eq = st.findIndex(x => x.s === '=' && x.k === 'op');
+    const p = eq > 0 ? pins.get(st[eq - 1].s) : undefined;
+    if (p && st.length === eq + 2 && st[eq + 1].k === 'num' && /^\d+$/.test(st[eq + 1].s) && p.arduino.includes('TODO')) p.arduino = st[eq + 1].s;
+  }
   const names = globals(toks, pins);
   const fns = blocks.filter(b => (b.head[0]?.s === 'fn' || b.head[0]?.s === 'void' || ['int', 'float', 'double', 'long', 'bool'].includes(b.head[0]?.s)) && b.head.some(x => x.s === '(') && !['setup', 'loop'].includes(b.head[1]?.s));
   const named = (b: Block, w: string) => b.head[0]?.s === w || (b.head[0]?.s === 'void' && b.head[1]?.s === w);
@@ -255,13 +268,14 @@ export function exportFirmware(code: string, kind: ExportKind, opts: { variant?:
   if (kind === 'stm32') L.push('#include "main.h"', '#include <math.h>', '#include <stdio.h>', '#include <stdint.h>', '', '#define HIGH 1', '#define LOW 0');
   L.push('');
   // pins
+  let pinIndex = 0;
   for (const p of pins.values()) {
     if (kind === 'arduino') L.push(`#define ${p.id} ${p.arduino}${p.spec.phys ? `  // wired to ${p.spec.phys} in the circuit` : ''}`);
-    else L.push(p.port ? `#define ${p.id}_PORT ${p.port}\n#define ${p.id}_PIN ${p.num}` : `#define ${p.id}_PORT NULL  /* TODO: the GPIO port of ${p.id} */\n#define ${p.id}_PIN 0`);
+    else L.push(p.port ? `#define ${p.id}_PORT ${p.port}\n#define ${p.id}_PIN ${p.num}` : `#define ${p.id}_PORT NULL  /* TODO: the GPIO port of ${p.id} */\n#define ${p.id}_PIN 0`, `#define ${p.id} ${pinIndex++}  /* the pin as an argument of read_adc and set_pwm_duty */`);
   }
   L.push('', `static const float VREF = ${vdd};`, '');
   for (const p of pins.values()) if (p.spec.role === 'pwm') L.push(`static float duty_${p.id} = 0;`);
-  for (const n of names) L.push(n.int ? `static int32_t ${n.name} = 0;` : `static float ${n.name} = 0;`);
+  for (const n of names) L.push(n.int ? `static ${n.unsigned ? 'uint32_t' : 'int32_t'} ${n.name} = 0;` : `static float ${n.name} = 0;`);
   L.push('static inline float fclamp(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }');
   L.push('static inline float fmap(float x, float a, float b, float c2, float d) { return b == a ? c2 : c2 + (x - a) * (d - c2) / (b - a); }');
   if (kind === 'stm32') L.push('extern ADC_HandleTypeDef hadc1;', 'extern TIM_HandleTypeDef htim1;', 'static float read_adc(int channel) { /* TODO: select the ADC channel of the pin, start and poll hadc1 */ (void)channel; return 0; }',
@@ -278,7 +292,7 @@ export function exportFirmware(code: string, kind: ExportKind, opts: { variant?:
       if (eq > 0 && st[eq - 1].k === 'id' && !pins.has(st[eq - 1].s)) consts.push(`static const float ${st[eq - 1].s} = ${rw(st.slice(eq + 1), c)}`);
       continue;
     }
-    if (['let', 'int', 'float', 'double', 'long', 'bool', 'byte', 'var', ...INT_TYPES].includes(w)) consts.push('/* in setup: */ ' + rw(st, c));
+    if (TYPE_WORDS.includes(w)) consts.push('/* in setup: */ ' + rw(st, c));
   }
   const initTop = consts.filter(x => x.startsWith('/* in setup: */')).map(x => x.slice(15).trim());
   L.push(...consts.filter(x => !x.startsWith('/* in setup: */')), '');
