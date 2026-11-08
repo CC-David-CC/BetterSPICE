@@ -8,10 +8,10 @@ import argparse, json, statistics as st
 from collections import Counter, defaultdict
 from pathlib import Path
 
-SIMS = ("bs", "ng", "lt")
-NAME = {"bs": "BetterSPICE", "ng": "ngspice", "lt": "LTspice"}
-PAIRS = (("bs_vs_ng", "BetterSPICE vs ngspice"), ("lt_vs_ng", "LTspice vs ngspice"), ("bs_vs_lt", "BetterSPICE vs LTspice"))
-REFS = (("bs_vs_ref", "BetterSPICE"), ("ng_vs_ref", "ngspice"), ("lt_vs_ref", "LTspice"))
+SIMS = ("bs", "bn", "ng", "lt")
+NAME = {"bn": "BetterSPICE (rescue off)", "bs": "BetterSPICE (default)", "ng": "ngspice", "lt": "LTspice"}
+PAIRS = (("bn_vs_ng", "BetterSPICE (rescue off) vs ngspice"), ("bs_vs_ng", "BetterSPICE (default) vs ngspice"), ("lt_vs_ng", "LTspice vs ngspice"), ("bs_vs_lt", "BetterSPICE (default) vs LTspice"), ("bn_vs_lt", "BetterSPICE (rescue off) vs LTspice"))
+REFS = (("bn_vs_ref", "BetterSPICE (rescue off)"), ("bs_vs_ref", "BetterSPICE (default)"), ("ng_vs_ref", "ngspice"), ("lt_vs_ref", "LTspice"))
 
 
 def med(v):
@@ -30,6 +30,11 @@ def norm(m):
 
 def summarize(rows):
     out = {"analyses": len(rows), "circuits": len({r["file"] for r in rows}), "by_kind": dict(Counter(r["kind"] for r in rows)), "sims": {}, "pairs": {}, "failures": {}}
+    out["rescue"] = {"default_runs_that_used_the_doctor": sum(1 for r in rows if r["runs"]["bs"].get("rescued")),
+                     "ran_with_rescue_failed_without": sum(1 for r in rows if r["runs"]["bs"]["ran"] and not r["runs"]["bn"]["ran"]),
+                     "ran_without_rescue_failed_with": sum(1 for r in rows if r["runs"]["bn"]["ran"] and not r["runs"]["bs"]["ran"])}
+    out["lt_ran_bn_not"] = sum(1 for r in rows if r["runs"]["lt"]["ran"] and not r["runs"]["bn"]["ran"])
+    out["bn_ran_lt_not"] = sum(1 for r in rows if r["runs"]["bn"]["ran"] and not r["runs"]["lt"]["ran"])
     for s in SIMS:
         runs = [r["runs"][s] for r in rows]
         ran = [x for x in runs if x["ran"]]

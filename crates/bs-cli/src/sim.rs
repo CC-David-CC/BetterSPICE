@@ -302,6 +302,13 @@ mod imp {
             }
             o.reltol = r;
         }
+        if let Some(r) = text(params, &["rescue"]) {
+            o.rescue = match r.to_ascii_lowercase().as_str() {
+                "on" | "true" | "1" => true,
+                "off" | "false" | "0" => false,
+                _ => return Err(vec![DiagJson::error("E_PARAM", format!("rescue `{r}` is not on or off."), "Use --rescue off to switch the convergence doctor off.")]),
+            };
+        }
         Ok(o)
     }
 
@@ -465,6 +472,12 @@ mod tests {
         ] {
             super::simulate(RC, an, &p).unwrap_or_else(|d| panic!("{an}: {d:?}"));
         }
+        // `rescue` switches the convergence doctor off (tools/robustness runs BetterSPICE both ways)
+        for r in ["off", "on"] {
+            super::simulate(RC, "op", &json!({ "rescue": r })).unwrap_or_else(|d| panic!("rescue {r}: {d:?}"));
+        }
+        let e = super::simulate(RC, "op", &json!({ "rescue": "maybe" })).expect_err("rescue maybe");
+        assert_eq!(e[0].code, "E_PARAM");
         for bad in ["0", "1", "-1e-3", "inf", "x"] {
             let e = super::simulate(RC, "op", &json!({ "reltol": bad })).expect_err(bad);
             assert_eq!(e[0].code, "E_PARAM", "{bad}: {:?}", e[0]);

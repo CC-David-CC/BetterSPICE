@@ -86,10 +86,10 @@ impl Args {
 fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
     Some(match cmd {
         "validate" | "verify-status" | "mcp" => &[],
-        "op" => &["reltol", "out", "o"],
-        "tran" => &["stop", "tstop", "max-step", "maxstep", "step", "method", "reltol", "out", "o"],
-        "ac" => &["reltol", "source", "src", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
-        "dc" => &["reltol", "source", "src", "start", "stop", "step", "out", "o"],
+        "op" => &["reltol", "rescue", "out", "o"],
+        "tran" => &["stop", "tstop", "max-step", "maxstep", "step", "method", "reltol", "rescue", "out", "o"],
+        "ac" => &["reltol", "rescue", "source", "src", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
+        "dc" => &["reltol", "rescue", "source", "src", "start", "stop", "step", "out", "o"],
         "render" => &["png", "o", "out", "scale"],
         "export-spice" => &["o", "out"],
         "ngspice" => &["analysis", "a", "out", "o"],
@@ -363,10 +363,10 @@ fn cmd_validate(args: &Args) -> ExitCode {
 fn sim_params(cmd: &str, a: &Args) -> Value {
     let mut m = serde_json::Map::new();
     let pairs: &[(&str, &[&str])] = match cmd {
-        "tran" => &[("reltol", &["reltol"]), ("stop", &["stop", "tstop"]), ("maxStep", &["max-step", "maxstep", "step"]), ("method", &["method"])],
-        "ac" => &[("reltol", &["reltol"]), ("source", &["source", "src"]), ("fStart", &["fstart", "f-start"]), ("fStop", &["fstop", "f-stop"]), ("ptsPerDec", &["ppd", "pts-per-dec", "points"])],
-        "dc" => &[("reltol", &["reltol"]), ("source", &["source", "src"]), ("start", &["start"]), ("stop", &["stop"]), ("step", &["step"])],
-        "op" => &[("reltol", &["reltol"])],
+        "tran" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("stop", &["stop", "tstop"]), ("maxStep", &["max-step", "maxstep", "step"]), ("method", &["method"])],
+        "ac" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("fStart", &["fstart", "f-start"]), ("fStop", &["fstop", "f-stop"]), ("ptsPerDec", &["ppd", "pts-per-dec", "points"])],
+        "dc" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("start", &["start"]), ("stop", &["stop"]), ("step", &["step"])],
+        "op" => &[("reltol", &["reltol"]), ("rescue", &["rescue"])],
         _ => &[],
     };
     for (key, names) in pairs {

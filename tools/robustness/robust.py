@@ -28,8 +28,8 @@ TIMEOUT = float(os.environ.get("ROBUST_TIMEOUT", "180"))
 OP_ABS_V, OP_ABS_I, OP_REL = 1e-6, 1e-9, 1e-6
 AC_DB, AC_DEG, AC_FLOOR_REL = 0.01, 0.1, 1e-8
 
-SIMS = ("bs", "ng", "lt")
-SIMNAME = {"bs": "BetterSPICE", "ng": "ngspice", "lt": "LTspice"}
+SIMS = ("bs", "ng", "lt", "bn")  # bn = BetterSPICE with the convergence doctor (rescue) off
+SIMNAME = {"bs": "BetterSPICE", "ng": "ngspice", "lt": "LTspice", "bn": "BetterSPICE (rescue off)"}
 
 
 # ---------------------------------------------------------------- running processes
@@ -284,10 +284,10 @@ def run_one(sim, job, outdir):
     rec = {"sim": sim, "ran": False, "read": True, "fail_class": "", "msg": "", "wall_s": None, "reported_s": None, "points": 0, "windows": 0}
     npz = outdir / f"{key}.{sim}.npz"
     kind = a["kind"]
-    if sim == "bs":
+    if sim in ("bs", "bn"):
         reltol = job["reltol"] if mode == "tight" else None
         res = outdir / f"{key}.bs.json"
-        cmd = bs_cmd(bsc, a, reltol) + ["--out", str(res)]
+        cmd = bs_cmd(bsc, a, reltol) + (["--rescue", "off"] if sim == "bn" else []) + ["--out", str(res)]
         rc, out, err, wall, _ = run_proc(cmd, REPO)
         rec["wall_s"] = wall
         if rc is None:
@@ -299,7 +299,9 @@ def run_one(sim, job, outdir):
             rec["fail_class"] = classify(rec["msg"])
             rec["read"] = rec["fail_class"] != "read"
             return rec
-        d = load_bs(kind, json.loads(res.read_text()))
+        jd = json.loads(res.read_text())
+        rec["rescued"] = any("CONVERGENCE_AIDS" in json.dumps(x) or "convergence doctor" in json.dumps(x).lower() for x in jd.get("diags", []))
+        d = load_bs(kind, jd)
         res.unlink()
     else:
         deck = job["deck"]
@@ -526,13 +528,14 @@ def cmd_run(a):
     jobs = load_jobs(a)
     recs_path = outdir / "records.json"
     done = json.loads(recs_path.read_text("utf-8")) if recs_path.exists() and not a.fresh else {}
-    todo = [j for j in jobs if j["key"] not in done]
+    only = a.sims.split(",") if a.sims else None  # rerun just these simulators and keep the other records
+    todo = jobs if only else [j for j in jobs if j["key"] not in done]
     print(f"{len(jobs)} jobs, {len(todo)} to run, mode {a.mode}, {a.workers} workers")
     t0 = time.time()
 
     def work(j):
-        r = {}
-        for s in SIMS:
+        r = dict(done.get(j["key"], {})) if only else {}
+        for s in (only or SIMS):
             try:
                 r[s] = run_one(s, j, outdir)
             except Exception as e:  # a bug in this tool must not look like a simulator result
@@ -606,21 +609,21 @@ def analysis_compare(j, rec, outdir):
     # universe: the signals of the sidecar (or every node / current ngspice reports) that BetterSPICE produced;
     # without a BetterSPICE result, those ngspice produced
     universe = [w for w in want if w in mp and (w.lower() in data["bs"].sigs if "bs" in data else mp[w].lower() in data["ng"].sigs)] if ("bs" in data or "ng" in data) else []
-    pairs = {"bs_vs_ng": ("bs", "ng"), "lt_vs_ng": ("lt", "ng"), "bs_vs_lt": ("bs", "lt")}
+    pairs = {"bs_vs_ng": ("bs", "ng"), "lt_vs_ng": ("lt", "ng"), "bs_vs_lt": ("bs", "lt"), "bn_vs_ng": ("bn", "ng"), "bn_vs_lt": ("bn", "lt")}
     fine = outdir / f"{j['key']}_fine.ng.npz"
     if not fine.exists() and j["mode"] == "default":
         tdir = outdir.parent / outdir.name.replace("default", "tight")
         fine = tdir / f"{j['key'].replace('__default', '__tight')}_fine.ng.npz"
     if fine.exists():
         data["ref"] = Data.load(fine)
-        pairs.update({"bs_vs_ref": ("bs", "ref"), "ng_vs_ref": ("ng", "ref"), "lt_vs_ref": ("lt", "ref")})
+        pairs.update({"bs_vs_ref": ("bs", "ref"), "ng_vs_ref": ("ng", "ref"), "lt_vs_ref": ("lt", "ref"), "bn_vs_ref": ("bn", "ref")})
     out = {}
     for pn, (so, sr) in pairs.items():
         if so not in data or sr not in data:
             continue
         o, r = data[so], data[sr]
         # BetterSPICE series are named as in the schematic, ngspice and LTspice vectors as in the deck (the map)
-        key = lambda sim, w: w.lower() if sim == "bs" else mp[w].lower()
+        key = lambda sim, w: w.lower() if sim in ("bs", "bn") else mp[w].lower()
         names = [(key(so, w), key(sr, w)) for w in universe if key(so, w) in o.sigs and key(sr, w) in r.sigs]
         missing = [w for w in universe if not (key(so, w) in o.sigs and key(sr, w) in r.sigs)]
         try:
@@ -727,6 +730,7 @@ def main():
     p.add_argument("--only", default="")
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--fresh", action="store_true")
+    p.add_argument("--sims", default="", help="comma list of simulators to (re)run, keeping the other records")
     p.add_argument("--tag", default="")
     p.add_argument("--decks", default="decks.json")
     p = sub.add_parser("refine")

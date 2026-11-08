@@ -10,7 +10,8 @@ R = json.loads((HERE / "results.json").read_text("utf-8"))
 M = {k: (v.replace(";", ",") if isinstance(v, str) else v) for k, v in R["meta"].items()}
 S = {k: v["summary"] for k, v in R["sets"].items()}
 ROWS = {k: v["rows"] for k, v in R["sets"].items()}
-NAMES = {"bs": "BetterSPICE", "ng": "ngspice", "lt": "LTspice"}
+NAMES = {"bs": "BetterSPICE (default, with rescue)", "bn": "BetterSPICE (rescue off, like ngspice and LTspice)", "ng": "ngspice", "lt": "LTspice"}
+ORDER = ("bn", "bs", "ng", "lt")
 
 
 def sim(key, s, f):
@@ -24,10 +25,10 @@ def pair(key, p, f):
 def table_runs(key):
     s = S[key]
     n = s["analyses"]
-    L = ["| | BetterSPICE | ngspice | LTspice |", "|---|---:|---:|---:|"]
+    L = ["| | " + " | ".join(NAMES[x] for x in ORDER) + " |", "|---|" + "---:|" * 4]
 
     def row(label, fn):
-        L.append(f"| {label} | " + " | ".join(fn(s["sims"][x]) for x in ("bs", "ng", "lt")) + " |")
+        L.append(f"| {label} | " + " | ".join(fn(s["sims"][x]) for x in ORDER) + " |")
     row("Netlist read without a parse error", lambda o: f"{o['read']} of {o['attempted']}")
     row("Ran to the end", lambda o: f"{o['ran_to_end']} of {o['attempted']}")
     row("Not read (parse error)", lambda o: str(o["fail_read"]))
@@ -41,7 +42,7 @@ def table_runs(key):
 
 def table_agree(key):
     L = ["| Comparison | Analyses compared | Within the verify tolerances | Within 10 times the tolerances | Signals compared | Signals within the verify tolerances |", "|---|---:|---:|---:|---:|---:|"]
-    for pn, lab in (("bs_vs_ng", "BetterSPICE against ngspice"), ("lt_vs_ng", "LTspice against ngspice"), ("bs_vs_lt", "BetterSPICE against LTspice")):
+    for pn, lab in (("bn_vs_ng", "BetterSPICE (rescue off) against ngspice"), ("bs_vs_ng", "BetterSPICE (default) against ngspice"), ("lt_vs_ng", "LTspice against ngspice"), ("bn_vs_lt", "BetterSPICE (rescue off) against LTspice"), ("bs_vs_lt", "BetterSPICE (default) against LTspice")):
         p = S[key]["pairs"][pn]
         L.append(f"| {lab} | {p['analyses_compared']} | {p['analyses_pass']} | {p['analyses_pass_x10']} | {p['signals']} | {p['signals_pass']} |")
     return "\n".join(L)
@@ -49,17 +50,17 @@ def table_agree(key):
 
 def table_ref(key):
     L = ["| Against the refined ngspice reference | Analyses compared | Within the verify tolerances | Within 10 times the tolerances | Signals compared | Signals within the verify tolerances |", "|---|---:|---:|---:|---:|---:|"]
-    for pn, lab in (("bs_vs_ref", "BetterSPICE"), ("ng_vs_ref", "ngspice"), ("lt_vs_ref", "LTspice")):
+    for pn, lab in (("bn_vs_ref", "BetterSPICE (rescue off)"), ("bs_vs_ref", "BetterSPICE (default)"), ("ng_vs_ref", "ngspice"), ("lt_vs_ref", "LTspice")):
         p = S[key]["pairs"][pn]
         L.append(f"| {lab} | {p['analyses_compared']} | {p['analyses_pass']} | {p['analyses_pass_x10']} | {p['signals']} | {p['signals_pass']} |")
     return "\n".join(L)
 
 
 def by_kind(key):
-    L = ["| Analysis | Count | BetterSPICE vs ngspice | LTspice vs ngspice | BetterSPICE vs LTspice |", "|---|---:|---:|---:|---:|"]
+    L = ["| Analysis | Count | BetterSPICE (rescue off) vs ngspice | BetterSPICE (default) vs ngspice | LTspice vs ngspice | BetterSPICE (rescue off) vs LTspice |", "|---|---:|---:|---:|---:|---:|"]
     for k, n in S[key]["by_kind"].items():
-        c = [S[key]["pairs"][p]["by_kind"][k] for p in ("bs_vs_ng", "lt_vs_ng", "bs_vs_lt")]
-        L.append(f"| {k} | {n} | {c[0]['pass']} of {c[0]['compared']} | {c[1]['pass']} of {c[1]['compared']} | {c[2]['pass']} of {c[2]['compared']} |")
+        c = [S[key]["pairs"][p]["by_kind"][k] for p in ("bn_vs_ng", "bs_vs_ng", "lt_vs_ng", "bn_vs_lt")]
+        L.append(f"| {k} | {n} | " + " | ".join(f"{x['pass']} of {x['compared']}" for x in c) + " |")
     return "\n".join(L)
 
 
@@ -70,7 +71,7 @@ def clean(t):
 def failures(key):
     L = ["| Simulator | Class | Count | Message (numbers replaced by #) |", "|---|---|---:|---|"]
     any_ = False
-    for s in ("bs", "ng", "lt"):
+    for s in ORDER:
         for f in S[key]["failures"][s]:
             any_ = True
             msg = clean(f["message"])[:170]
@@ -128,14 +129,16 @@ All numbers on this page come from `tools/robustness/results.json`, written by t
 Circuits from `verification/circuits` (the verify suite, {S[V]['circuits']} circuits, {S[V]['analyses']} analyses) and from `examples` (the exact-class examples, {S[E]['circuits']} circuits, {S[E]['analyses']} analyses). Each analysis is one op, tran, ac or dc run.
 Numerics as in `bspice verify` (reltol 1e-6, the sidecar options).
 
-| | BetterSPICE | ngspice | LTspice |
-|---|---:|---:|---:|
-| Verify suite: netlist read | {sim(V,'bs','read')} of {S[V]['analyses']} | {sim(V,'ng','read')} of {S[V]['analyses']} | {sim(V,'lt','read')} of {S[V]['analyses']} |
-| Verify suite: ran to the end | {sim(V,'bs','ran_to_end')} of {S[V]['analyses']} | {sim(V,'ng','ran_to_end')} of {S[V]['analyses']} | {sim(V,'lt','ran_to_end')} of {S[V]['analyses']} |
-| Examples: netlist read | {sim(E,'bs','read')} of {S[E]['analyses']} | {sim(E,'ng','read')} of {S[E]['analyses']} | {sim(E,'lt','read')} of {S[E]['analyses']} |
-| Examples: ran to the end | {sim(E,'bs','ran_to_end')} of {S[E]['analyses']} | {sim(E,'ng','ran_to_end')} of {S[E]['analyses']} | {sim(E,'lt','ran_to_end')} of {S[E]['analyses']} |
-| Verify suite: within the verify tolerances of ngspice | {pair(V,'bs_vs_ng','analyses_pass')} of {pair(V,'bs_vs_ng','analyses_compared')} | the reference | {pair(V,'lt_vs_ng','analyses_pass')} of {pair(V,'lt_vs_ng','analyses_compared')} |
-| Examples: within the verify tolerances of ngspice | {pair(E,'bs_vs_ng','analyses_pass')} of {pair(E,'bs_vs_ng','analyses_compared')} | the reference | {pair(E,'lt_vs_ng','analyses_pass')} of {pair(E,'lt_vs_ng','analyses_compared')} |
+| | BetterSPICE (rescue off, like ngspice and LTspice) | BetterSPICE (default, with rescue) | ngspice | LTspice |
+|---|---:|---:|---:|---:|
+| Verify suite: netlist read | {sim(V,'bn','read')} of {S[V]['analyses']} | {sim(V,'bs','read')} of {S[V]['analyses']} | {sim(V,'ng','read')} of {S[V]['analyses']} | {sim(V,'lt','read')} of {S[V]['analyses']} |
+| Verify suite: ran to the end | {sim(V,'bn','ran_to_end')} of {S[V]['analyses']} | {sim(V,'bs','ran_to_end')} of {S[V]['analyses']} | {sim(V,'ng','ran_to_end')} of {S[V]['analyses']} | {sim(V,'lt','ran_to_end')} of {S[V]['analyses']} |
+| Examples: netlist read | {sim(E,'bn','read')} of {S[E]['analyses']} | {sim(E,'bs','read')} of {S[E]['analyses']} | {sim(E,'ng','read')} of {S[E]['analyses']} | {sim(E,'lt','read')} of {S[E]['analyses']} |
+| Examples: ran to the end | {sim(E,'bn','ran_to_end')} of {S[E]['analyses']} | {sim(E,'bs','ran_to_end')} of {S[E]['analyses']} | {sim(E,'ng','ran_to_end')} of {S[E]['analyses']} | {sim(E,'lt','ran_to_end')} of {S[E]['analyses']} |
+| Verify suite: within the verify tolerances of ngspice | {pair(V,'bn_vs_ng','analyses_pass')} of {pair(V,'bn_vs_ng','analyses_compared')} | {pair(V,'bs_vs_ng','analyses_pass')} of {pair(V,'bs_vs_ng','analyses_compared')} | the reference | {pair(V,'lt_vs_ng','analyses_pass')} of {pair(V,'lt_vs_ng','analyses_compared')} |
+| Examples: within the verify tolerances of ngspice | {pair(E,'bn_vs_ng','analyses_pass')} of {pair(E,'bn_vs_ng','analyses_compared')} | {pair(E,'bs_vs_ng','analyses_pass')} of {pair(E,'bs_vs_ng','analyses_compared')} | the reference | {pair(E,'lt_vs_ng','analyses_pass')} of {pair(E,'lt_vs_ng','analyses_compared')} |
+
+The rescue is BetterSPICE's convergence doctor: when a run stops with a Newton, singular matrix or time step failure, it retries with a fixed ladder of other settings (a patient DC solve, a larger gmin, Gear-2 integration, a smaller maximum step) and keeps the first that works. It only runs after a failure. The two BetterSPICE columns differ only in that switch (`bspice --rescue off`). The rescue-off column is the like-for-like one, because ngspice and LTspice ran without any retry of ours.
 
 Two things are measured separately. "Read" counts the analyses whose netlist the simulator accepted. "Ran to the end" counts the analyses that also reached the end of the requested sweep or stop time.
 The agreement rows use the strict point-by-point rule of `bspice verify` without its refinements (the edge-aware, converged-reference, known-difference and periodic passes), so they are stricter than the `bspice verify` score.
@@ -149,20 +152,19 @@ Convergence and reading, verify suite at reltol 1e-6:
 
 {table_runs(V)}
 
-- BetterSPICE ran all {S[V]['analyses']} analyses. ngspice ran {sim(V,'ng','ran_to_end')}: {', '.join(ng_fail_v) or 'none failed'}. LTspice ran {sim(V,'lt','ran_to_end')}: it did not read {sim(V,'lt','fail_read')} analyses ({', '.join(sorted(set(lt_fail_v))) or 'none'}), because the netlist uses `AREAB` and `AREAC`, instance parameters that exist in ngspice only.
+- BetterSPICE with the rescue off ran {sim(V,'bn','ran_to_end')} of {S[V]['analyses']} analyses (default: {sim(V,'bs','ran_to_end')}). ngspice ran {sim(V,'ng','ran_to_end')}: {', '.join(ng_fail_v) or 'none failed'}. LTspice ran {sim(V,'lt','ran_to_end')}: it did not read {sim(V,'lt','fail_read')} analyses ({', '.join(sorted(set(lt_fail_v))) or 'none'}), because the netlist uses `AREAB` and `AREAC`, instance parameters that exist in ngspice only.
 - Of the {S[V]['analyses']} verify-suite analyses, {lt_ign_v} ran in LTspice with its log reporting "Ignoring unknown model parameter" at least once. The exporter writes every model parameter explicitly, and LTspice does not know several of them (the most frequent are `TM1`, `TM2`, `TTT1`, `TTT2`, `TCV`, `MU`, `SUBSHIFT`, `TLEV`, `BEX`, `EG`). Most are temperature coefficients, so their effect at 27 degrees C was not separated from LTspice's own model differences.
-- With every simulator at its default options (reltol 1e-3), BetterSPICE ran {sim(VD,'bs','ran_to_end')} of {S[VD]['analyses']}, ngspice {sim(VD,'ng','ran_to_end')} and LTspice {sim(VD,'lt','ran_to_end')}.
+- With every simulator at its default options (reltol 1e-3), BetterSPICE ran {sim(VD,'bn','ran_to_end')} of {S[VD]['analyses']} with the rescue off and {sim(VD,'bs','ran_to_end')} with it, ngspice {sim(VD,'ng','ran_to_end')} and LTspice {sim(VD,'lt','ran_to_end')}.
 
 Examples (the exact-class example circuits, auto spec of `bspice verify --all`) at reltol 1e-6:
 
 {table_runs(E)}
 
-- BetterSPICE ran {sim(E,'bs','ran_to_end')} of {S[E]['analyses']}. ngspice stopped with "Timestep too small" in {sim(E,'ng','fail_converge')} analyses ({', '.join(ng_fail_e)}). LTspice ran {sim(E,'lt','ran_to_end')} of {S[E]['analyses']}.
+- BetterSPICE with the rescue off ran {sim(E,'bn','ran_to_end')} of {S[E]['analyses']} (default: {sim(E,'bs','ran_to_end')}). ngspice stopped with "Timestep too small" in {sim(E,'ng','fail_converge')} analyses ({', '.join(ng_fail_e)}). LTspice ran {sim(E,'lt','ran_to_end')} of {S[E]['analyses']}.
 - The slowest example is `flyback.bsc` (a 10 ms transient with a 50 ns step): BetterSPICE needed 74 s, LTspice 98 s, and ngspice stopped after 0.2 s.
-- At default options, ngspice stopped in {sim(ED,'ng','fail_converge')} of {S[ED]['analyses']} example analyses, BetterSPICE in {sim(ED,'bs','fail_converge')} and LTspice in {sim(ED,'lt','fail_converge')}.
+- At default options, ngspice stopped in {sim(ED,'ng','fail_converge')} of {S[ED]['analyses']} example analyses, BetterSPICE in {sim(ED,'bn','fail_converge')} with the rescue off and {sim(ED,'bs','fail_converge')} with it, and LTspice in {sim(ED,'lt','fail_converge')}.
 
-BetterSPICE's `bspice` command retries a failed solve with other settings (`rescue`, on by default) before it reports an error. The ngspice and LTspice runs were not given a retry.
-A fair reading is therefore "what a user gets from each tool's default behaviour", not "the same solver on the same footing".
+With the rescue off, BetterSPICE is compared with the other two on the same footing. The default column shows what a user gets from the program as shipped. In the verify suite {S[V]['rescue']['default_runs_that_used_the_doctor']} default runs carried the doctor's note, and in the examples {S[E]['rescue']['default_runs_that_used_the_doctor']}. Runs that ran with the rescue and failed without it: {S[V]['rescue']['ran_with_rescue_failed_without']} in the verify suite and {S[E]['rescue']['ran_with_rescue_failed_without']} in the examples.
 
 ### Agreement
 
@@ -184,8 +186,8 @@ Examples, reltol 1e-6:
 
 How to read this:
 
-- BetterSPICE against ngspice: {pair(V,'bs_vs_ng','analyses_pass')} of {pair(V,'bs_vs_ng','analyses_compared')} verify-suite analyses are within the strict point-by-point tolerances, and {pair(V,'bs_vs_ng','analyses_pass_x10')} within ten times those. `bspice verify` passes all {own['analyses']} because it also applies the edge-aware, converged-reference and known-difference rules. The strict rule fails where the two engines place time points differently across a fast edge, and where ngspice at reltol 1e-6 has not converged as far as its own tolerance claims.
-- The refined reference is ngspice rerun at reltol 1e-10 (op and dc) or at reltol/100 and a 20 times smaller step (transient). Against it, BetterSPICE is within tolerance in {pair(V,'bs_vs_ref','analyses_pass')} of {pair(V,'bs_vs_ref','analyses_compared')} verify-suite analyses, ngspice's own reltol 1e-6 run in {pair(V,'ng_vs_ref','analyses_pass')} of {pair(V,'ng_vs_ref','analyses_compared')}, and LTspice in {pair(V,'lt_vs_ref','analyses_pass')} of {pair(V,'lt_vs_ref','analyses_compared')}.
+- BetterSPICE (rescue off) against ngspice: {pair(V,'bn_vs_ng','analyses_pass')} of {pair(V,'bn_vs_ng','analyses_compared')} verify-suite analyses are within the strict point-by-point tolerances, and {pair(V,'bn_vs_ng','analyses_pass_x10')} within ten times those. `bspice verify` passes all {own['analyses']} because it also applies the edge-aware, converged-reference and known-difference rules. The strict rule fails where the two engines place time points differently across a fast edge, and where ngspice at reltol 1e-6 has not converged as far as its own tolerance claims.
+- The refined reference is ngspice rerun at reltol 1e-10 (op and dc) or at reltol/100 and a 20 times smaller step (transient). Against it, BetterSPICE (rescue off) is within tolerance in {pair(V,'bn_vs_ref','analyses_pass')} of {pair(V,'bn_vs_ref','analyses_compared')} verify-suite analyses, ngspice's own reltol 1e-6 run in {pair(V,'ng_vs_ref','analyses_pass')} of {pair(V,'ng_vs_ref','analyses_compared')}, and LTspice in {pair(V,'lt_vs_ref','analyses_pass')} of {pair(V,'lt_vs_ref','analyses_compared')}.
 - LTspice differs from ngspice by more than the strict tolerances in {pair(V,'lt_vs_ng','analyses_compared') - pair(V,'lt_vs_ng','analyses_pass')} of {pair(V,'lt_vs_ng','analyses_compared')} verify-suite analyses. The tolerances are tight (1 microvolt, 1 nanoampere, 0.1 percent of the signal range, 0.01 dB), and the two programs implement the device equations independently, so these are model differences more than solver failures. At ten times the tolerances, LTspice agrees with ngspice in {pair(V,'lt_vs_ng','analyses_pass_x10')} of {pair(V,'lt_vs_ng','analyses_compared')} analyses. The cause of each difference was not traced.
 - "Signals compared" can be lower for LTspice than for BetterSPICE because an LTspice raw file omits some nodes (merged or renamed nets). Those signals are counted as missing in `results.json` and are not counted as disagreements.
 
@@ -216,8 +218,8 @@ For the examples the same counts are {pair(ED,'bs_vs_ref','analyses_pass')}, {pa
 
 ## Where LTspice is better
 
-- At reltol 1e-6, in the verify suite, no analysis ran in LTspice and failed in BetterSPICE ({S[V]['lt_ran_bs_not']}). In the examples it happened {S[E]['lt_ran_bs_not']} times.
-- BetterSPICE ran {S[V]['bs_ran_lt_not']} verify-suite analyses that LTspice could not read, and {S[E]['bs_ran_lt_not']} example analyses that LTspice did not run.
+- At reltol 1e-6, in the verify suite, no analysis ran in LTspice and failed in BetterSPICE, with the rescue on or off ({S[V]['lt_ran_bn_not']}). In the examples it happened {S[E]['lt_ran_bn_not']} times with the rescue off.
+- BetterSPICE (rescue off) ran {S[V]['bn_ran_lt_not']} verify-suite analyses that LTspice could not read, and {S[E]['bn_ran_lt_not']} example analyses that LTspice did not run.
 - Agreement with ngspice: there are analyses where LTspice is within the strict tolerances of ngspice and BetterSPICE is not. Verify suite at reltol 1e-6: {S[V]['lt_closer_to_ng_than_bs']}, at default options {S[VD]['lt_closer_to_ng_than_bs']}. Examples at reltol 1e-6: {S[E]['lt_closer_to_ng_than_bs']}, at default options {S[ED]['lt_closer_to_ng_than_bs']}. The reverse (BetterSPICE within tolerance and LTspice not) happens in {S[V]['bs_closer_to_ng_than_lt']}, {S[VD]['bs_closer_to_ng_than_lt']}, {S[E]['bs_closer_to_ng_than_lt']} and {S[ED]['bs_closer_to_ng_than_lt']} analyses.
 - Against the refined reference, LTspice is within tolerance where BetterSPICE is not in {S[V]['ref_lt_within_bs_not']} verify-suite and {S[E]['ref_lt_within_bs_not']} example analyses at reltol 1e-6 (the reverse: {S[V]['ref_bs_within_lt_not']} and {S[E]['ref_bs_within_lt_not']}). At default options the counts are {S[VD]['ref_lt_within_bs_not']} and {S[ED]['ref_lt_within_bs_not']} (the reverse: {S[VD]['ref_bs_within_lt_not']} and {S[ED]['ref_bs_within_lt_not']}).
 - Speed: LTspice was faster than BetterSPICE in {TS['lt_faster_all']} of {TS['n']} example transients, among them {', '.join(TS['lt_faster']) or 'none of the long ones'}. Over all analyses of both sets at reltol 1e-6 that both finished, LTspice had the lower process wall time in {LTF} of {LTN} ({', '.join(LTL) or 'none'}).
@@ -248,7 +250,7 @@ Examples at default options:
 
 {failures(ED)}
 
-BetterSPICE had no failures in any of the four runs.
+BetterSPICE had {sum(S[k]['sims']['bn']['attempted'] - S[k]['sims']['bn']['ran_to_end'] for k in S)} failures with the rescue off and {sum(S[k]['sims']['bs']['attempted'] - S[k]['sims']['bs']['ran_to_end'] for k in S)} with it in the four runs.
 
 ## Vendor models
 
@@ -277,7 +279,7 @@ The PC was shared with other jobs, so wall times are indicative.
 
 1. **Circuits.** The verify suite is every `.bsc` with a `.verify.json` under `verification/circuits` ({S[V]['circuits']} circuits, {S[V]['analyses']} analyses). The example set is `examples` with the automatic spec of `bspice verify --all` (op, a transient from `sim.simulate` or three periods of the slowest source, and an AC run on the first sine source). 484 of the 644 example circuits have approximate-class parts (opamp macromodels, regulators, timers, behavioural blocks) that `bspice verify` does not compare point by point. They were left out, and {S[E]['circuits']} circuits remain.
 2. **Netlists.** The decks are those `bspice verify` builds, written out by `cargo run --release -p bs-verify --example decks`: `bs_engine::export::to_spice` plus the analysis card, with every model parameter explicit. For AC the source line carries `AC 1`. Two versions of each deck exist: with `.options reltol=1e-6` (and the sidecar's options) and with no options card.
-3. **BetterSPICE** runs the `.bsc` itself with `bspice op`, `tran`, `ac` or `dc` (`--reltol 1e-6` in the tight setting, which this work added to the command line), headless, with `BSPICE_PORT=1`. It does not read the SPICE deck.
+3. **BetterSPICE** runs the `.bsc` itself with `bspice op`, `tran`, `ac` or `dc` (`--reltol 1e-6` in the tight setting, and `--rescue off` for the like-for-like column, both added to the command line by this work), headless, with `BSPICE_PORT=1`. It does not read the SPICE deck.
 4. **ngspice** runs the deck through `bspice ngspice` (the bundled `ngspice.dll`, {M['ngspice']}, in the `ngbehavior=ltpsa` compatibility mode that BetterSPICE uses).
 5. **LTspice** runs the deck with `LTspice.exe -b deck.cir` ({M['ltspice']}, batch mode), hidden, with a timeout, killing only the process the tool started. The tool polls for visible windows of that process during every run, and it saw {max(sim(k,'lt','windows_seen_max') for k in S)} in all of them. At reltol 1e-6 the deck gets `.options numdgt=15` so the raw file holds double precision. The raw files are binary LTspice raw files read by `robust.py` (UTF-16 header, double time, single or double data).
 6. **Comparison.** The rules of `crates/bs-verify`, in Python: op within 1 microvolt or 1e-6 relative (currents 1 nanoampere), transient within 0.1 percent of the reference signal range on the union of both time grids with linear interpolation (the sidecar's `tranTol` where set), dc within the op tolerance at every point, ac within 0.01 dB and 0.1 degree wherever the reference is within 160 dB of the signal's maximum and of the largest node. The "10 times" columns multiply every tolerance by 10. Signal names are mapped through the exporter's own net-name mapping (`ng_name` in bs-verify), and the same signals are compared in every pair.
@@ -291,7 +293,7 @@ Versions: {M['ngspice']}, {M['ltspice']}, BetterSPICE {M['betterspice_commit']}.
 
 - **Spot check.** `tools/robustness/spotcheck.py` rereads the LTspice raw with a second reader, reruns BetterSPICE and ngspice to JSON, prints the same signal at the same x values from all three, and recomputes the worst difference with plain interpolation. It was run on five analyses (the RC step transient, the BJT amplifier AC sweep, the resistor divider dc sweep, the diode rectifier transient and the CMOS inverter dc sweep). The worst differences agreed with the tool's numbers in all five, for all three pairs. The output is stored in `results.json`.
 - **Determinism.** {det.get('circuits', 0)} circuits ({det.get('analyses', 0)} analyses), spread evenly over the verify suite, were run twice through all three simulators. Ran to the end, failure class, point count and the pass or fail of every comparison were identical: {len(det.get('differences', []))} differences. Wall times differ, as they must.
-- **Tool bugs found on the way** (all fixed before the numbers above): LTspice dc sweeps were read with the absolute value of the sweep axis, a dc sweep ending one step before a stop value that is not a multiple of the step was counted as an early stop, and three LTspice runs were recorded as timeouts when the process had finished and only its output pipe was still open. A name mapping bug dropped signals whose BetterSPICE name differs from the deck name when ngspice or LTspice was the simulator under test. All sets were rerun after the fixes.
+- **Tool bugs found on the way** (all fixed before the numbers above): LTspice dc sweeps were read with the absolute value of the sweep axis, a dc sweep ending one step before a stop value that is not a multiple of the step was counted as an early stop, and three LTspice runs were recorded as timeouts when the process had finished and only its output pipe was still open. A name mapping bug dropped signals whose BetterSPICE name differs from the deck name when ngspice or LTspice was the simulator under test. All sets were rerun after the fixes. In the second pass (rescue off) a few runs failed for lack of memory on the shared PC (a Python MemoryError, an ngspice crash) and were rerun alone, where they ran.
 
 ## Honest limits
 
@@ -299,7 +301,7 @@ Versions: {M['ngspice']}, {M['ltspice']}, BetterSPICE {M['betterspice_commit']}.
 - **ngspice is the reference but not the truth.** The agreement columns say "agrees with ngspice". The refined rows reduce, but do not remove, that dependence.
 - **ngspice runs in compatibility mode** `ngbehavior=ltpsa` (LTspice and PSpice syntax), the way BetterSPICE runs it. A plain ngspice command-line run was not tried.
 - **The point-by-point agreement rule is stricter than `bspice verify`.** It omits the edge-aware, converged-reference, known-difference and periodic passes.
-- **Rescue.** BetterSPICE retries failed solves, the other two did not get a retry. ngspice and LTspice apply their own built-in convergence aids.
+- **Rescue.** BetterSPICE's convergence doctor retries a run that failed to converge. It is on by default, so the table shows BetterSPICE both ways. No default run of either set carried the doctor's note ({S[V]['rescue']['default_runs_that_used_the_doctor'] + S[VD]['rescue']['default_runs_that_used_the_doctor'] + S[E]['rescue']['default_runs_that_used_the_doctor'] + S[ED]['rescue']['default_runs_that_used_the_doctor']} in four passes), and no analysis ran with the rescue and failed without it, so the two rows have the same counts. ngspice and LTspice apply their own built-in convergence aids, which cannot be switched off from this tool.
 - **LTspice outputs fewer signals than ngspice** on some decks (merged and renamed nets), which is why its "signals compared" counts are lower. They are listed as missing, not failed.
 - **Timeouts.** The verify suite used a 180 s limit and the examples 90 s. Two exceptions are written in `results.json` under `meta.notes`.
 - **Wall times** include process start, JSON writing for BetterSPICE and ngspice, and raw file writing for LTspice. The PC ran other jobs.
