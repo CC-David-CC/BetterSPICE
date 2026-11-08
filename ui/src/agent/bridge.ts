@@ -9,6 +9,7 @@
 //  - desktop (Tauri): event `agent://request` in, commands `agent_reply` / `agent_emit` out;
 //  - browser (dev):   WebSocket to ws://127.0.0.1:47800/ui served by `bspice serve`.
 // Importing this module starts the bridge once (main.tsx: `import './agent/bridge';`).
+import { quantityOf } from '@/engine/probepair';
 import { effect, signal } from '@preact/signals';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
@@ -305,7 +306,9 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
   },
   get_circuit() {
     const v = C.view.peek();
-    return { path: C.filePath.peek(), dirty: C.dirty.peek(), doc: C.doc.peek(), selection: C.selection.peek(), view: { zoom: v.zoom, center: [v.cx, v.cy] } };
+    const dd = C.doc.peek();
+    // each probe also tells what it measures: quantity v, i or vi (a voltage and a current probe sharing a pair)
+    return { path: C.filePath.peek(), dirty: C.dirty.peek(), doc: { ...dd, probes: dd.probes.map(p => ({ ...p, quantity: quantityOf(dd.probes, p) })) }, selection: C.selection.peek(), view: { zoom: v.zoom, center: [v.cx, v.cy] } };
   },
   async save_circuit(p, author) {
     // as File > Save (ED-02, ED-12): only a real location is written without the dialog (an example or a dropped file

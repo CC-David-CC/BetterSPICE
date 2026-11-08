@@ -36,11 +36,14 @@ const DEFAULT: ScopeOptions = {
   hidden: [], stacked: false, scale: 'auto', limits: {}, stats: false, hold: false,
   trigger: { on: false, trace: '', edge: 'rise', level: null }, currents: 'own',
 };
+/** Paused with a zoomed time window: fit the vertical axis to what is in view, as the Analysis plot does (default on). Kept with the scope prefs. */
+export const fitViewOn = () => scopePrefs.value.fitView !== false;
+export const setFitView = (on: boolean) => { scopePrefs.value = { ...scopePrefs.peek(), fitView: on }; };
 /** Options per scope pane (index = probe.scope). */
 export const scopeOptsAll = signal<Record<number, ScopeOptions>>({});
 /** The display choices last made in any scope, remembered per viewer (bs.prefs "scope"): new panes and other circuits
  *  start with them. Trace-specific ones (hidden traces, trigger source and level, a fixed range) are not carried. */
-export const scopePrefs = signal<{ stacked?: boolean; stats?: boolean; scale?: 'auto' | 'max'; trigger?: { on: boolean; edge: TriggerEdge }; currents?: 'own' | 'overlay' }>({});
+export const scopePrefs = signal<{ fitView?: boolean; stacked?: boolean; stats?: boolean; scale?: 'auto' | 'max'; trigger?: { on: boolean; edge: TriggerEdge }; currents?: 'own' | 'overlay' }>({});
 rememberPref('scope', scopePrefs, v => !!v && typeof v === 'object' && !Array.isArray(v));
 function withPrefs(o: ScopeOptions): ScopeOptions {
   const p = scopePrefs.value;
@@ -50,7 +53,7 @@ export function optsOf(i: number): ScopeOptions { return scopeOptsAll.value[i] ?
 export function setOpts(i: number, patch: Partial<ScopeOptions>) {
   const n = { ...optsOf(i), ...patch };
   scopeOptsAll.value = { ...scopeOptsAll.value, [i]: n };
-  scopePrefs.value = { stacked: n.stacked, stats: n.stats, scale: n.scale === 'fixed' || n.scale === 'manual' ? scopePrefs.peek().scale ?? 'auto' : n.scale, trigger: { on: n.trigger.on, edge: n.trigger.edge }, currents: n.currents };
+  scopePrefs.value = { fitView: scopePrefs.peek().fitView, stacked: n.stacked, stats: n.stats, scale: n.scale === 'fixed' || n.scale === 'manual' ? scopePrefs.peek().scale ?? 'auto' : n.scale, trigger: { on: n.trigger.on, edge: n.trigger.edge }, currents: n.currents };
 }
 /** Trace shown in the FFT tab (any scope). */
 export const fftTrace = signal<string | null>(null);

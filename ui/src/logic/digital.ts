@@ -13,7 +13,7 @@ export interface DigitalTrace {
   name: string;
   /** 1 = bit, else bus width */
   width: number;
-  group: 'device' | 'net';
+  group: 'device' | 'net' | 'bus';
   /** part id (device channels) */
   part?: string;
   /** edge ring buffer: time and new value (NaN = X/Z) */
@@ -43,6 +43,25 @@ function push(tr: DigitalTrace, t: number, v: number) {
   tr.head = (tr.head + 1) % CAP;
   tr.count = Math.min(tr.count + 1, CAP);
   tr.last = v;
+}
+/** A trace made from edges (a bus grouped by the user): the last CAP edges are kept. */
+export function traceFromEdges(name: string, width: number, e: { t: ArrayLike<number>; v: ArrayLike<number>; base: number }, first: number): DigitalTrace {
+  const tr = mk(name, width, 'device');
+  tr.group = 'bus';
+  const n = e.t.length, skip = Math.max(0, n - CAP);
+  tr.base = skip ? Number(e.v[skip - 1]) : e.base;
+  for (let i = skip; i < n; i++) { tr.t[i - skip] = Number(e.t[i]); tr.v[i - skip] = Number(e.v[i]); }
+  tr.count = n - skip; tr.head = tr.count % CAP;
+  tr.last = n ? Number(e.v[n - 1]) : e.base;
+  tr.first = first;
+  return tr;
+}
+/** The edges of a trace as arrays in time order (for the decoders and measurements). */
+export function edgesOf(tr: DigitalTrace): { t: Float64Array; v: Float64Array; base: number } {
+  const t = new Float64Array(tr.count), v = new Float64Array(tr.count);
+  const start = (tr.head - tr.count + CAP) % CAP;
+  for (let k = 0; k < tr.count; k++) { const i = (start + k) % CAP; t[k] = tr.t[i]; v[k] = tr.v[i]; }
+  return { t, v, base: tr.base };
 }
 /** Value of a trace at time t (NaN when unknown). */
 export function valueAt(tr: DigitalTrace, t: number): number {

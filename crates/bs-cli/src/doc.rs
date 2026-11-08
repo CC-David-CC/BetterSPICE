@@ -506,6 +506,79 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
                 label = format!("{label} {k}");
             }
             pr["label"] = json!(label);
+            // quantity: v | i | vi. One probe that measures a voltage, a current or both. Both are stored as two ordinary
+            // probes (a voltage and a current probe) that share a "pair" id, so older readers see the same two probes
+            let qty = pr.get("quantity").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            if let Some(o) = pr.as_object_mut() {
+                o.remove("quantity");
+            }
+            if !qty.is_empty() && !matches!(qty.as_str(), "v" | "i" | "vi") {
+                return Err(e("Probe quantity must be \"v\", \"i\" or \"vi\" (voltage, current, both)."));
+            }
+            if !qty.is_empty() {
+                let two_pin = |p: &Value| p["pins"].as_array().map(|a| a.len() == 2).unwrap_or(false) && p["type"].as_str() != Some("gnd");
+                let mut part = pr.get("part").and_then(|v| v.as_str()).map(|s| s.to_string());
+                let mut at = pr.get("at").cloned().filter(|v| v.is_array());
+                if part.is_none() && qty != "v" {
+                    if let Some(a) = &at {
+                        part = doc["parts"].as_array().into_iter().flatten().find(|p| two_pin(p) && p["pins"].as_array().map(|ps| ps.iter().any(|q| q == a)).unwrap_or(false)).and_then(|p| p["id"].as_str().map(|s| s.to_string()));
+                    }
+                }
+                if at.is_none() {
+                    if let Some(pid) = &part {
+                        at = doc["parts"].as_array().into_iter().flatten().find(|p| p["id"].as_str() == Some(pid.as_str())).and_then(|p| p["pins"].get(0).cloned());
+                    }
+                }
+                if qty != "v" && part.is_none() {
+                    return Err(e("A probe with quantity i or vi needs \"part\" (the two-pin part whose current it shows), or \"at\" on a pin of one."));
+                }
+                if qty != "i" && at.is_none() {
+                    return Err(e("A probe with quantity v or vi needs \"at\" (the point whose voltage it shows)."));
+                }
+                let scope = pr.get("scope").cloned();
+                let mut list: Vec<Value> = vec![];
+                let pair = format!("pr{}", doc["probes"].as_array().map(|a| a.len()).unwrap_or(0) + 1);
+                let mut v = json!({"label": label, "kind": "v", "at": at});
+                let mut c = json!({"label": format!("I {}", part.clone().unwrap_or_default()), "kind": "i", "part": part});
+                for extra in ["value", "tag", "color"] {
+                    if let Some(x) = pr.get(extra) {
+                        v[extra] = x.clone();
+                    }
+                }
+                if let Some(s) = &scope {
+                    v["scope"] = s.clone();
+                    c["scope"] = s.clone();
+                }
+                if qty == "vi" {
+                    v["pair"] = json!(pair);
+                    c["pair"] = json!(pair);
+                }
+                if qty != "i" {
+                    list.push(v);
+                }
+                if qty != "v" {
+                    if qty == "i" {
+                        c["label"] = json!(label);
+                    }
+                    list.push(c);
+                }
+                let mut made = vec![];
+                for mut p in list {
+                    let base = p["label"].as_str().unwrap_or("probe").to_string();
+                    let used: HashSet<String> = doc["probes"].as_array().into_iter().flatten().filter_map(|q| q["label"].as_str().map(|s| s.to_string())).collect();
+                    let mut l = base.clone();
+                    let mut k = 2;
+                    while used.contains(&l) {
+                        l = format!("{base} {k}");
+                        k += 1;
+                    }
+                    p["label"] = json!(l);
+                    made.push(l);
+                    doc["probes"].as_array_mut().unwrap().push(p);
+                }
+                let ids = part.into_iter().collect();
+                return Ok(out(format!("Probe {}", made.join(" and ")), ids));
+            }
             let ids = pr.get("part").and_then(|v| v.as_str()).map(|s| vec![s.to_string()]).unwrap_or_default();
             doc["probes"].as_array_mut().unwrap().push(pr);
             Ok(out(format!("Probe {label}"), ids))
@@ -603,6 +676,23 @@ fn check_ids(doc: &Value, ids: &HashSet<String>) -> Result<(), String> {
     Ok(())
 }
 
+/// The probes with a read-only "quantity" ("v", "i" or "vi" when a voltage and a current probe share a pair).
+fn probes_with_quantity(doc: &Value) -> Value {
+    let list: Vec<Value> = doc["probes"].as_array().into_iter().flatten().cloned().collect();
+    let out: Vec<Value> = list
+        .iter()
+        .map(|p| {
+            let pair = p.get("pair").and_then(|v| v.as_str()).unwrap_or("");
+            let is_i = p["kind"].as_str() == Some("i");
+            let both = !pair.is_empty() && list.iter().any(|q| !std::ptr::eq(q, p) && q.get("pair").and_then(|v| v.as_str()) == Some(pair) && (q["kind"].as_str() == Some("i")) != is_i);
+            let mut x = p.clone();
+            x["quantity"] = json!(if both { "vi" } else if is_i { "i" } else { "v" });
+            x
+        })
+        .collect();
+    Value::Array(out)
+}
+
 fn describe(ids: &HashSet<String>) -> String {
     let mut v: Vec<&String> = ids.iter().collect();
     v.sort();
@@ -643,7 +733,7 @@ pub fn summary(doc: &Value) -> Value {
         *by_type.entry(p["type"].as_str().unwrap_or("?").to_string()).or_default() += 1;
     }
     let sheets = sheets_summary(doc, "");
-    let mut v = json!({ "name": doc["name"], "counts": { "parts": parts.len(), "wires": wires.len(), "labels": labels.len(), "sheets": sheets.len(), "byType": by_type }, "parts": parts, "wires": wires, "labels": labels, "probes": doc["probes"], "sim": doc["sim"] });
+    let mut v = json!({ "name": doc["name"], "counts": { "parts": parts.len(), "wires": wires.len(), "labels": labels.len(), "sheets": sheets.len(), "byType": by_type }, "parts": parts, "wires": wires, "labels": labels, "probes": probes_with_quantity(doc), "sim": doc["sim"] });
     if !sheets.is_empty() {
         v["sheets"] = Value::Array(sheets);
     }
@@ -813,5 +903,32 @@ mod tests {
         let mut d = empty_doc("t");
         apply_ops(&mut d, &[json!({"op": "wire", "a": [0, 0], "b": [10, 0]}), json!({"op": "wire", "a": [5, 0], "b": [5, 5]})]).unwrap();
         assert_eq!(wires_of(&d).len(), 3);
+    }
+
+    #[test]
+    fn probe_quantity_voltage_current_or_both() {
+        let mut d = empty_doc("t");
+        apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "res", "at": [0, 0]}})]).unwrap();
+        let pin = d["parts"][0]["pins"][0].clone();
+        // both, found from the pin: a voltage probe and a current probe that share a pair
+        apply_ops(&mut d, &[json!({"op": "probe", "probe": {"label": "OUT", "at": pin, "quantity": "vi"}})]).unwrap();
+        let p = d["probes"].as_array().unwrap();
+        assert_eq!(p.len(), 2);
+        assert_eq!((p[0]["kind"].as_str(), p[1]["kind"].as_str()), (Some("v"), Some("i")));
+        assert_eq!(p[0]["pair"], p[1]["pair"]);
+        assert_eq!(p[1]["part"], "R1");
+        assert!(p[0].get("quantity").is_none());
+        let q = probes_with_quantity(&d);
+        assert_eq!((q[0]["quantity"].as_str(), q[1]["quantity"].as_str()), (Some("vi"), Some("vi")));
+        // single quantities and old-style probes
+        apply_ops(&mut d, &[json!({"op": "probe", "probe": {"label": "I only", "part": "R1", "quantity": "i"}}), json!({"op": "probe", "probe": {"label": "V old", "kind": "v", "at": pin}})]).unwrap();
+        let q = probes_with_quantity(&d);
+        assert_eq!((q[2]["quantity"].as_str(), q[2]["kind"].as_str()), (Some("i"), Some("i")));
+        assert_eq!(q[3]["quantity"], "v");
+        assert!(q[3].get("pair").is_none());
+        // no single current path: the reason
+        let err = apply_ops(&mut d, &[json!({"op": "probe", "probe": {"label": "X", "at": [50, 50], "quantity": "vi"}})]).unwrap_err();
+        assert!(err.contains("needs"), "{err}");
+        assert!(apply_ops(&mut d, &[json!({"op": "probe", "probe": {"label": "Y", "at": pin, "quantity": "x"}})]).is_err());
     }
 }

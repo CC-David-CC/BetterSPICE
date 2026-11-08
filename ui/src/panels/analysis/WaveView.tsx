@@ -15,6 +15,7 @@ function digitsFor(lo: number, hi: number, step: number): number {
 const tickDigits = (t: number[]) => (t.length > 1 ? digitsFor(t[0], t[t.length - 1], Math.abs(t[1] - t[0])) : 3);
 import { theme, voltageColours } from '@/state/ui';
 import { effect } from '@preact/signals';
+import { fitRange } from './fit';
 import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks, columnRange, timeColumns } from './decimate';
 import type { Series } from './types';
 import { REF_PREFIX } from './reference';
@@ -69,6 +70,8 @@ export interface WaveViewProps {
    *  dropping calls `onDrop` with the pane's index and the dragged data (the Analysis plot's chips, moved between panes) */
   dropType?: string;
   onDrop?: (pane: number, data: string) => void;
+  /** labelled markers on the first pane (the FFT's peaks and harmonics): x, y in that pane's units, a label */
+  marks?: { x: number; y: number; label: string; kind?: 'peak' | 'harm' }[];
 }
 
 /** Most rows the hover readout lists (the cursor table lists every trace). */
@@ -177,16 +180,7 @@ export function WaveView(props: WaveViewProps) {
     return autoRange(p.series);
   }
   function y2RangeFor(i: number): Range { if (yr2[i]) return yr2[i]!; const p = panes[i]; return p.y2Range ?? autoRange(p.series2 ?? []); }
-  function autoRange(list: Series[]): Range {
-    const [i0, i1] = visibleIdx();
-    let lo = Infinity, hi = -Infinity;
-    for (const s of list) { const [a, b] = rangeMinMax(s.values, i0, i1); if (a < lo) lo = a; if (b > hi) hi = b; }
-    if (!isFinite(lo)) return [-1, 1];
-    // a flat line: ±10 % of its value, or ±1 when it is zero or numerical noise (a phase of −3.5e-15° gave seven "0°" ticks)
-    if (hi - lo < 1e-12) { const m = Math.abs(hi) >= 1e-13 ? Math.abs(hi) * 0.1 : 1; return [lo - m, hi + m]; }
-    const pad = (hi - lo) * 0.08;
-    return [lo - pad, hi + pad];
-  }
+  function autoRange(list: Series[]): Range { return fitRange(list, x, vx); }
 
   // ---------- draw ----------
   useEffect(() => {
@@ -202,6 +196,8 @@ export function WaveView(props: WaveViewProps) {
     g.fillStyle = cBg; g.fillRect(0, 0, size.w, size.h);
     g.font = '500 10px Barlow, sans-serif'; g.textBaseline = 'middle';
     const [i0, i1] = visibleIdx();
+    // the axis ranges as drawn, for the headless checks
+    c.dataset.vx = `${vx[0]},${vx[1]}`; c.dataset.yr = panes.map((_, k) => yRangeFor(k).join(',')).join(';');
     // x ticks
     const xt = xLog ? logTicks(vx[0], vx[1]) : niceTicks(vx[0] + off, vx[1] + off, Math.max(2, Math.floor(plotW / 110))).map(t => t - off);
     panes.forEach((p, pi) => {
@@ -335,6 +331,25 @@ export function WaveView(props: WaveViewProps) {
         g.strokeStyle = cText; g.setLineDash(k ? [4, 3] : []); g.beginPath(); g.moveTo(px, PAD_T); g.lineTo(px, size.h - PAD_B); g.stroke(); g.setLineDash([]);
         g.fillStyle = cText; g.textAlign = 'left'; g.fillText(k ? 'B' : 'A', px + 4, PAD_T + 8);
       });
+    }
+    if (props.marks?.length && panes.length) {
+      const [m0, m1] = yRangeFor(0), top = paneTop(0);
+      const accent = css(el, '--accent');
+      g.font = '600 10px Barlow, sans-serif'; g.textBaseline = 'middle';
+      let row = 0;
+      for (const mk of props.marks) {
+        if (!(mk.x >= vx[0] && mk.x <= vx[1]) || !isFinite(mk.y)) continue;
+        const px = toPx(mk.x), py = Math.max(top + 14, Math.min(top + paneH - 4, top + paneH - ((mk.y - m0) / (m1 - m0)) * paneH));
+        const harm = mk.kind === 'harm';
+        g.fillStyle = harm ? cMuted : accent; g.strokeStyle = g.fillStyle;
+        g.beginPath(); g.moveTo(px - 4, py - 9); g.lineTo(px + 4, py - 9); g.lineTo(px, py - 3); g.closePath(); g.fill();
+        const w = g.measureText(mk.label).width;
+        // labels sit above their marker, staggered over three rows so neighbours do not overprint
+        const lx = Math.min(Math.max(px, PAD_L + w / 2 + 2), PAD_L + plotW - w / 2 - 2), ly = Math.max(top + 8, py - 16 - (harm ? 0 : (row++ % 3) * 12));
+        g.fillStyle = cBg; g.globalAlpha = 0.75; g.fillRect(lx - w / 2 - 2, ly - 6, w + 4, 12); g.globalAlpha = 1;
+        g.fillStyle = harm ? cMuted : cText; g.textAlign = 'center'; g.fillText(mk.label, lx, ly);
+      }
+      g.textAlign = 'left';
     }
     if (ph !== null && ph >= vx[0] && ph <= vx[1]) {
       const px = Math.round(toPx(ph)) + 0.5;

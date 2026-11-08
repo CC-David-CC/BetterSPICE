@@ -1311,6 +1311,27 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       if (used.has(label)) { let k = 2; while (used.has(label + ' ' + k)) k++; label = label + ' ' + k; }
       // an agent's probe without "kind" gets one as a file's does (normalizeDoc): without it the probe read null forever
       const pk = op.probe.kind === 'v' || op.probe.kind === 'vd' || op.probe.kind === 'i' ? op.probe.kind : op.probe.part && !op.probe.at ? 'i' : op.probe.at && op.probe.ref ? 'vd' : 'v';
+      // quantity 'v' | 'i' | 'vi': one probe that measures a voltage, a current or both (two probes sharing a `pair`, as the file keeps them)
+      const qty = (op.probe as any).quantity;
+      if (qty !== undefined) {
+        if (qty !== 'v' && qty !== 'i' && qty !== 'vi') throw new Error('Probe quantity must be "v", "i" or "vi" (voltage, current, both).');
+        const { quantity: _q, ...rest } = op.probe as any;
+        const two = (p: BscDoc['parts'][number]) => p.pins.length === 2 && p.type !== 'gnd';
+        let part: string | undefined = rest.part;
+        let at: Pt | undefined = rest.at;
+        if (!part && qty !== 'v' && at) part = doc.parts.find(p => two(p) && p.pins.some(q => q[0] === at![0] && q[1] === at![1]))?.id;
+        if (!at && part) at = doc.parts.find(p => p.id === part)?.pins[0];
+        if (qty !== 'v' && !part) throw new Error('A probe with quantity i or vi needs "part" (the two-pin part whose current it shows), or "at" on a pin of one.');
+        if (qty !== 'i' && !at) throw new Error('A probe with quantity v or vi needs "at" (the point whose voltage it shows).');
+        const pair = qty === 'vi' ? `pr${doc.probes.length + 1}${Math.random().toString(36).slice(2, 5)}` : undefined;
+        const uniq = (l: string, taken: Set<string>) => { let x = l, k = 2; while (taken.has(x)) x = `${l} ${k++}`; taken.add(x); return x; };
+        const taken = new Set(doc.probes.map(p => p.label));
+        const extra = { ...(rest.scope !== undefined || scope !== undefined ? { scope: rest.scope ?? scope } : {}), ...(rest.value === true ? { value: true } : {}), ...(Array.isArray(rest.tag) ? { tag: rest.tag } : {}), ...(typeof rest.color === 'string' ? { color: rest.color } : {}) };
+        const made: BscProbe[] = [];
+        if (qty !== 'i') made.push({ label: uniq(op.probe.label || `V ${part ?? 'probe'}`, taken), kind: 'v', at, ...(pair ? { pair } : {}), ...extra });
+        if (qty !== 'v') made.push({ label: uniq(qty === 'i' && op.probe.label ? op.probe.label : `I ${part}`, taken), kind: 'i', part, ...(pair ? { pair } : {}), ...extra });
+        return { doc: { ...doc, probes: [...doc.probes, ...made] }, summary: `Probe ${made.map(m => m.label).join(' and ')}`, partIds: part ? [part] : [], kind: 'meta' };
+      }
       return { doc: { ...doc, probes: [...doc.probes, { ...op.probe, kind: pk, label, ...(scope !== undefined ? { scope } : {}) }] }, summary: `Probe ${label}`, partIds: op.probe.part ? [op.probe.part] : [], kind: 'meta' };
     }
     case 'doc': {

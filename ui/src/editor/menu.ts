@@ -1,6 +1,7 @@
 // Part context menu (right-click) and the model dialog hand-off to the shell.
 // The model dialog belongs to the shell (AG3): `openModelDialog(partId, tab)` exported from @/shell. Until it exists
 // the request is published on `uiRequest` so the shell can still react.
+import { quantityOps, offerFor, quantityOf, scopeOps, scopeChoice, companion, type Quantity } from '../engine/probepair';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { uiRequest } from './signals';
@@ -251,6 +252,56 @@ export function editGraphicText(host: HTMLElement, x: number, y: number, id: str
   inlineEdit(host, x, y, { label: 'Text', value: was, placeholder: 'Note on the schematic', hint: 'Enter to apply · Esc to cancel', validate: t => (t.trim() ? null : 'Type a text or press Esc; Del removes the note.'),
     onCommit: text => { if (text !== was) C.applyOps({ op: 'set', id, key: 'text', value: text }, 'user', { summary: 'Edited a text note' }); } });
   return true;
+}
+
+/* ---- one probe, a chosen quantity (voltage, current or both): see engine/probepair.ts ---- */
+const QWORD: Record<Quantity, string> = { v: 'voltage', i: 'current', vi: 'voltage and current' };
+/** The net of a grid point: a pin or wire end, or a point along a wire. */
+export function netOfPt(pt: Pt): number | undefined {
+  const t = C.topology.peek(), n = t.netOf.get(pkey(pt[0], pt[1]));
+  if (n !== undefined) return n;
+  const i = C.doc.peek().wires.findIndex(w => (w[0] === w[2] && pt[0] === w[0] && pt[1] >= Math.min(w[1], w[3]) && pt[1] <= Math.max(w[1], w[3])) || (w[1] === w[3] && pt[1] === w[1] && pt[0] >= Math.min(w[0], w[2]) && pt[0] <= Math.max(w[0], w[2])));
+  return i >= 0 ? t.wireNet[i] : undefined;
+}
+/** Make probe `p` measure voltage, current or both. A point with no single current path keeps voltage only, and says why. */
+export function setProbeQuantity(p: BscProbe, q: Quantity): boolean {
+  const r = quantityOps(C.doc.peek(), p, q, netOfPt, at => netProbe(at).label, () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+  if ('why' in r) { showToast(r.why, 6000); return false; }
+  if (r.ops.length) C.applyOps(r.ops, 'user', { summary: `${p.label}: measures ${QWORD[q]}` });
+  return true;
+}
+/** What the tag of a probe reads: its name only, the voltage, the current or both (a name only tag has no value). */
+export function setProbeTag(p: BscProbe, t: 'name' | Quantity) {
+  const id = 'p:' + p.label;
+  C.applyOps([{ op: 'set', id, key: 'value', value: t === 'name' ? undefined : true }, { op: 'set', id, key: 'tagShow', value: t === 'name' || t === 'vi' ? undefined : t }] as any, 'user', { summary: `${p.label}: tag shows ${t === 'name' ? 'the name' : QWORD[t]}` });
+}
+/** Which of its quantities the live scope draws for probe `p`. */
+export function setProbeScope(p: BscProbe, q: Quantity) {
+  C.applyOps(scopeOps(C.doc.peek().probes, p, q), 'user', { summary: `${p.label}: scope shows ${QWORD[q]}` });
+}
+/** The primary probe of the one at hand (the one that carries the tag), by label. */
+export function probeByLabel(label: string): BscProbe | undefined { return C.doc.peek().probes.find(q => q.label === label); }
+
+/** Context menu of a probe: what it measures, what its tag reads, what goes to the scope. */
+export function showProbeMenu(host: HTMLElement, x: number, y: number, label: string) {
+  const p = probeByLabel(label);
+  if (!p) return;
+  if (!C.selection.peek().includes('p:' + label)) C.select(['p:' + label]);
+  const d = C.doc.peek(), probes = d.probes, have = quantityOf(probes, p), offer = offerFor(d, p, netOfPt);
+  const tag = !p.value ? 'name' : p.tagShow === 'v' || p.tagShow === 'i' ? p.tagShow : 'vi';
+  const ck = (on: boolean) => (on ? '✓ ' : '    ');
+  const items: Item[] = [
+    [`${ck(have === 'v')}Measure voltage`, '', () => { setProbeQuantity(p, 'v'); }],
+    [`${ck(have === 'i')}Measure current${offer.i ? '' : ' (no single path here)'}`, '', () => { setProbeQuantity(p, 'i'); }],
+    [`${ck(have === 'vi')}Measure voltage and current${offer.i ? '' : ' (no single path here)'}`, '', () => { setProbeQuantity(p, 'vi'); }],
+    [`${ck(tag === 'name')}Tag: name only`, '', () => setProbeTag(p, 'name')],
+    [`${ck(tag === 'v')}Tag: voltage`, '', () => setProbeTag(p, 'v')],
+    [`${ck(tag === 'i')}Tag: current`, '', () => setProbeTag(p, 'i')],
+    [`${ck(tag === 'vi')}Tag: voltage and current`, '', () => setProbeTag(p, 'vi')],
+    ...(have === 'vi' ? (['v', 'i', 'vi'] as Quantity[]).map(q => [`${ck(scopeChoice(probes, p) === q)}Scope: ${QWORD[q]}`, '', () => setProbeScope(p, q)] as Item) : []),
+    ['Delete', 'Del', () => C.applyOps({ op: 'del', ids: ['p:' + p.label, ...(companion(probes, p) ? ['p:' + companion(probes, p)!.label] : [])] })],
+  ];
+  showMenu(host, x, y, p.label, items);
 }
 
 /** Context menu of a drawing on the schematic (text, line, rectangle, ...): it had none. */

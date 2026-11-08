@@ -12,7 +12,7 @@ import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { WaveView } from '@/panels/analysis/WaveView';
 import { ScrubTrack } from '@/panels/analysis/ScrubTrack';
-import { fftMag, fftOf, fftUnit } from '@/panels/analysis/synthetic';
+import { FftPanel } from './FftPanel';
 import { analysisResult, analysisResults } from '@/panels/analysis/state';
 import { NO_PROBES_HINT } from '@/panels/analysis/probed';
 import { dockExtra } from '@/panels/dock-state';
@@ -25,7 +25,8 @@ import { parseEng } from '@/engine/format';
 import { bodePanes, AnalysisView, prettyName } from '@/panels/analysis/AnalysisView';
 import { ScopeMenu, removeTrace } from './ScopeMenu';
 import { probeOnce, existingProbe } from '@/editor/menu';
-import { scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, windowIdx, findTrigger, fftTrace, activeScope } from './scope-options';
+import { fitRange } from '@/panels/analysis/fit';
+import { fitViewOn, setFitView, scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, windowIdx, findTrigger, fftTrace, activeScope } from './scope-options';
 import { clearTraces, running, traces, floored, traceSlice } from '@/state/sim';
 import { lowerBound } from '@/panels/analysis/decimate';
 import { limitedRange, needsAuto } from './scale-limits';
@@ -190,12 +191,25 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
   // currents over the voltages (right axis) when the scope is set so, else each unit in its own chart
   const overlay = !o.stacked && o.currents === 'overlay' && units.length === 2 && units.includes('V') && units.includes('A');
   const groups = o.stacked ? visible.map(t => [t]) : overlay ? [visible] : units.length > 1 ? units.map(u => visible.filter(t => t.unit === u)) : [visible];
+  // linked panes share one time window; the logic analyzer follows the first scope's (or the linked) window
+  const linked = scopeLink.value;
+  // unlinked panes keep their own window (paused: the screen they showed when paused, until zoomed)
+  if (!xRange) { const own = scopePaneRange.value[i]; xRange = linked ? scopeLinkedRange.value : own !== undefined ? own : scopePauseRange.value; }
+  // no data yet: the axis shows the first screen, 0 .. window (never negative times)
+  if (data.x.length < 2) xRange = [0, data.window];
+  // running: exactly the window (or all there is while the run is shorter), not from whichever point the read starts at
+  const fullRange: [number, number] | undefined = running.value && !o.hold && data.x.length > 1 ? [Math.max(Number(data.x[0]), -data.window), 0] : undefined;
+  // stats and CSV export cover what the plot shows
+  const vis = xRange ?? seen;
+  const fitView = fitViewOn() && !running.value && vis !== null && data.x.length > 1;
   const rangeFor = (key: string, g: typeof visible) => {
     let yRange: [number, number] | undefined;
     if (o.scale === 'manual') {
       const lim = o.limits[g[0]?.unit ?? ''];
       return limitedRange(needsAuto(lim) ? stableRange(key, rangeOf(g), !running.value) : null, lim);
     }
+    // paused with the time axis zoomed: the same fit the Analysis plot makes of what is in view (not the whole record)
+    if (fitView && o.scale === 'auto' && !o.hold) return g.length ? fitRange(g, data.x, vis) : undefined;
     if (o.scale === 'auto' && !o.hold) yRange = stableRange(key, rangeOf(g), !running.value) ?? undefined;
     if (o.scale !== 'auto') {
       const now = rangeOf(g), prev = heldRanges.get(key);
@@ -214,16 +228,6 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
     return { series: ser(g), yRange: rangeFor(key, g) };
   });
 
-  // linked panes share one time window; the logic analyzer follows the first scope's (or the linked) window
-  const linked = scopeLink.value;
-  // unlinked panes keep their own window (paused: the screen they showed when paused, until zoomed)
-  if (!xRange) { const own = scopePaneRange.value[i]; xRange = linked ? scopeLinkedRange.value : own !== undefined ? own : scopePauseRange.value; }
-  // no data yet: the axis shows the first screen, 0 .. window (never negative times)
-  if (data.x.length < 2) xRange = [0, data.window];
-  // running: exactly the window (or all there is while the run is shorter), not from whichever point the read starts at
-  const fullRange: [number, number] | undefined = running.value && !o.hold && data.x.length > 1 ? [Math.max(Number(data.x[0]), -data.window), 0] : undefined;
-  // stats and CSV export cover what the plot shows
-  const vis = xRange ?? seen;
   const onRange = (r: [number, number] | null) => {
     setSeen(r);
     if (scopeLink.peek()) scopeLinkedRange.value = r;
@@ -304,55 +308,10 @@ function BodeBody() {
   return <WaveView x={r.bode.f} xUnit="Hz" xLog panes={bodePanes(r.bode)} nameOf={prettyName} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
 
-/** Most points the live spectrum transforms. */
-const FFT_MAX = 1 << 16;
 /** Rows the statistics table reads: the shown window's own rows, as long as it holds no more than this. */
 const STATS_MAX = 1 << 15;
-/** Samples [i0, i1) of a trace for the live spectrum, box-averaged down to at most `max` points (resampling more
- *  samples than FFT points straight onto the FFT grid folds high frequencies down). */
-function fftInput(x: ArrayLike<number>, v: ArrayLike<number>, i0: number, i1: number, max = FFT_MAX): [Float64Array, Float64Array] {
-  const k = Math.max(1, Math.ceil((i1 - i0) / max)), m = Math.floor((i1 - i0) / k);
-  const xo = new Float64Array(m), vo = new Float64Array(m);
-  for (let j = 0; j < m; j++) {
-    let sx = 0, sv = 0, c = 0;
-    for (let q = i0 + j * k; q < i0 + (j + 1) * k; q++) { sx += Number(x[q]); const y = Number(v[q]); if (isFinite(y)) { sv += y; c++; } }
-    xo[j] = sx / k; vo[j] = c ? sv / c : NaN;
-  }
-  return [xo, vo];
-}
-
-/** Live spectrum of a scope trace. Recomputed at most 10 times a second and averaged over time in power (like a
- *  spectrum analyser's averaging), with the stable auto scale: a scrolling window no longer makes it flicker. */
-function FftBody() {
-  const sc = scope.value;
-  const st = useRef<{ key: string; pow: Float64Array | null; f: ArrayLike<number> | null; at: number; out: ReturnType<typeof fftMag> | null }>({ key: '', pow: null, f: null, at: 0, out: null });
-  const pick = fftTrace.value;
-  const s0 = sc.series.find(t => t.name === pick) ?? sc.series[0];
-  const i0 = 0, i1 = sc.x.length;
-  const n = i1 - i0;
-  if (s0 && n >= 64) {
-    const now = performance.now(), m = st.current;
-    if (!m.out || now - m.at > 100) {
-      // at least as many points as samples (4096 for one live screen), so nothing above the data's Nyquist is folded
-      // the recording's own rows, not the plot's: paused, what the linked scopes show, else one screen ending at the playhead
-      const lr = scopeLink.peek() ? scopeLinkedRange.peek() : null, ph = scopePlayhead.peek(), win = traces.peek().window;
-      const s = traceSlice(lr ?? (running.peek() ? null : [(ph ?? 0) - win, (ph ?? 0) + 1e-30]), FFT_MAX);
-      const j = traces.peek().probes.findIndex(p => p.label === s0.name);
-      const w = fftOf(...fftInput(s.x, j >= 0 ? s.v[j] : s0.values, 0, s.x.length), 'hann', Math.min(FFT_MAX, Math.max(4096, s.x.length)));
-      const db = w.series[0].values as ArrayLike<number>;
-      const key = `${s0.name}|${db.length}|${Number(w.t[1]).toPrecision(4)}`;
-      if (key !== m.key || !m.pow) { m.key = key; m.pow = Float64Array.from(db, v => Math.pow(10, v / 10)); }
-      else for (let k = 0; k < db.length; k++) m.pow[k] = m.pow[k] * 0.7 + Math.pow(10, db[k] / 10) * 0.3;
-      const avg = Float64Array.from(m.pow, p => 10 * Math.log10(Math.max(p, 1e-24)));
-      m.out = { ...w, series: [{ ...w.series[0], name: `${s0.name} spectrum`, unit: fftUnit(s0.unit), values: avg }] };
-      m.at = now;
-    }
-  }
-  const w = s0 && n >= 64 ? st.current.out : null;
-  if (!w) return <div class="empty pad">No live traces yet. Add a probe to see its spectrum.</div>;
-  const yRange = stableRange(`fft|${s0!.name}`, rangeOf(w.series)) ?? undefined;
-  return <WaveView x={w.t} xUnit="Hz" xLog legend panes={[{ series: w.series, yRange }]} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
-}
+/** Live spectrum of a scope trace (FftPanel.tsx). */
+const FftBody = () => <FftPanel stable={stableRange} />;
 
 // the badges' list (open pins once edits pause), red only when there is an error: a warning alone was a red "1"
 const errCount = computed(() => badgeDiags.value.length);
@@ -435,6 +394,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
             <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!hasData} onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: 1 }; }}><Icon name="zin" /></button>
             <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!hasData} onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
             <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} disabled={!hasData} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
+            {tab === 'scope' && <button class={'tb wide-tb' + (fitViewOn() ? ' on' : '')} title="Paused and zoomed in time: fit the vertical axis to the voltages and currents in view, as the Analysis plot does. Off keeps the axis of the whole record." aria-label="Fit Y to view" aria-pressed={fitViewOn()} onClick={() => setFitView(!fitViewOn())}>Fit Y</button>}
             <button class="tb" title="Fit" aria-label="Fit" disabled={!hasData} onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
           <button class={'tb' + (scopeLink.value ? ' on' : '')} title={scopeLink.value ? 'Time axes linked: zoom and pan move every scope together (click to zoom each on its own)' : 'Time axes separate (click to link: zoom and pan move every scope together)'} aria-label="Link scope time axes" aria-pressed={scopeLink.value} onClick={() => { scopeLink.value = !scopeLink.value; }}><Icon name="link" /></button>
             {tab === 'scope' && <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="erase" size={14} />Clear history</button>}

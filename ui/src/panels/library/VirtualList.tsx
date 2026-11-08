@@ -15,9 +15,13 @@ interface Props<T> {
   stickToEnd?: boolean;
   /** keyboard selection: scroll this row into view when it changes */
   focusIndex?: number;
+  /** logs: bump to scroll to the end and follow it again (a "Follow" button) */
+  endTick?: number;
+  /** logs: told when the list is scrolled to its end or away from it */
+  onAtEnd?: (atEnd: boolean) => void;
 }
 
-export function VirtualList<T>({ items, rowHeight, render, class: cls = '', overscan = 6, label, resetOn, stickToEnd, focusIndex }: Props<T>) {
+export function VirtualList<T>({ items, rowHeight, render, class: cls = '', overscan = 6, label, resetOn, stickToEnd, focusIndex, endTick, onAtEnd }: Props<T>) {
   const ref = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
   const [h, setH] = useState(600);
@@ -30,6 +34,12 @@ export function VirtualList<T>({ items, rowHeight, render, class: cls = '', over
   }, []);
   useLayoutEffect(() => { if (ref.current) { ref.current.scrollTop = 0; setTop(0); } }, [resetOn]);
   const atEnd = useRef(true);
+  const lastTick = useRef(endTick);
+  useLayoutEffect(() => {
+    if (endTick === lastTick.current) return;
+    lastTick.current = endTick; atEnd.current = true;
+    const el = ref.current; if (el) { el.scrollTop = el.scrollHeight; setTop(el.scrollTop); }
+  }, [endTick]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (stickToEnd && el && atEnd.current) { el.scrollTop = el.scrollHeight; setTop(el.scrollTop); }
@@ -54,7 +64,7 @@ export function VirtualList<T>({ items, rowHeight, render, class: cls = '', over
   const rows: ComponentChildren[] = [];
   for (let i = first; i < last; i++) rows.push(<div key={i} class="vrow" role="listitem">{render(items[i], i)}</div>);
   return (
-    <div ref={ref} class={'vlist ' + cls} role="list" aria-label={label} onScroll={e => { const el = e.currentTarget as HTMLDivElement; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24; setTop(el.scrollTop); }}>
+    <div ref={ref} class={'vlist ' + cls} role="list" aria-label={label} onScroll={e => { const el = e.currentTarget as HTMLDivElement; const e2 = el.scrollHeight - el.scrollTop - el.clientHeight < 24; if (e2 !== atEnd.current) onAtEnd?.(e2); atEnd.current = e2; setTop(el.scrollTop); }}>
       <div style={{ height: `${prefix[first]}px` }} />
       {rows}
       <div style={{ height: `${prefix[items.length] - prefix[last]}px` }} />

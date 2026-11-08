@@ -1,5 +1,6 @@
 // Editor: Canvas2D schematic renderer + interaction. Every edit goes through circuit.applyOps (same path as AI edits).
 // Redraws only when something changed; while simulating it animates at display rate.
+import { isPrimary, tagMembers } from '../engine/probepair';
 import { effect, signal } from '@preact/signals';
 import type { BscDoc, BscPart, BscProbe, Diag, Pt } from '../engine/types';
 import { pkey, sheetPinAt, gndDomain } from '../engine/types';
@@ -23,7 +24,7 @@ import { latinKey, fieldOwnsKey } from './keymap';
 import { isRated, figures, overOf } from './rating';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
-import { showPartMenu, showNetMenu, showCanvasMenu, showGraphicMenu, editGraphicText, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
+import { showProbeMenu, showPartMenu, showNetMenu, showCanvasMenu, showGraphicMenu, editGraphicText, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
 import { showModulePins } from '../panels/modules/state';
 import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
@@ -908,6 +909,8 @@ export class Editor {
   }
 
   probeHits: { r: Rect; id: string; label: string; tag?: { anchor: Pt } }[] = [];
+  /** what each probe tag read in the last frame (the headless checks read it) */
+  tagTexts = new Map<string, string>();
   /** a tag being dragged: its top-left in world px */
   tagDrag: { label: string; x: number; y: number } | null = null;
   drawProbes(doc: BscDoc, geo: Geometry, mainGeo: Geometry, sel: Set<string>) {
@@ -939,9 +942,11 @@ export class Editor {
     doc.probes.forEach((p, j) => {
       const col = colour(p, j);
       const unit = p.kind === 'i' ? 'A' : 'V';
-      const showV = p.value === true;
-      const pv = showV && rf ? S.probeValue(p, rf, doc) : NaN;
-      const valText = isFinite(pv) ? eng(S.floored(pv, unit), unit) : '–';
+      // a voltage and a current probe that share a pair are one probe: the first carries the tag, which reads what its tag choice says
+      const prim = isPrimary(doc.probes, p);
+      const showV = p.value === true && prim;
+      const reads = prim ? tagMembers(doc.probes, p) : [p];
+      const valText = showV ? reads.map(m => { const u = m.kind === 'i' ? 'A' : 'V', x = rf ? S.probeValue(m, rf, doc) : NaN; return isFinite(x) ? eng(S.floored(x, u), u) : '–'; }).join('  ') : '–';
       const vw = showV ? Math.max(valW, Math.ceil(ctx.measureText(valText).width) + 10) : 0;
       const id = 'p:' + p.label;
       const selected = sel.has(id);
@@ -955,9 +960,12 @@ export class Editor {
       else { anchor = p.at; ring(p.at, false); if (p.kind === 'vd') ring(p.ref, true); }
       if (!anchor) return;
       const ax = anchor[0] * G, ay = anchor[1] * G;
+      // the second probe of a pair has its ring but no tag of its own
+      if (!prim) { this.probeHits.push({ r: [ax - 9, ay - 9, ax + 9, ay + 9], id, label: p.label }); return; }
       // a tag the user placed (dragged): there, joined to its probe by a thin line when it is not beside it
       const own = this.tagDrag && this.drag?.kind === 'tag' && this.tagDrag.label === p.label ? [this.tagDrag.x - ax, this.tagDrag.y - ay]
         : Array.isArray(p.tag) && p.tag.length === 2 && p.tag.every(v => typeof v === 'number' && isFinite(v)) ? [(p.tag as number[])[0] * G, (p.tag as number[])[1] * G] : null;
+      this.tagTexts.set(p.label, showV ? valText : '');
       const lw = Math.ceil(ctx.measureText(p.label).width) + 10, tw = lw + vw, th = 14;
       let best: Rect | null = own ? [ax + own[0], ay + own[1], ax + own[0] + tw, ay + own[1] + th] : null;
       // nearest free spot: diagonals first, then straight out, stepping away from the ring
@@ -1662,6 +1670,7 @@ export class Editor {
           else if (hit && C.doc.peek().parts.some(p => p.id === hit)) showPartMenu(this.host, sx, sy, hit);
           else if (hit && hit.startsWith('sh:')) showSheetMenu(this.host, sx, sy, hit.slice(3));
           else if (hit && hit.startsWith('gr:')) showGraphicMenu(this.host, sx, sy, hit);
+          else if (hit && hit.startsWith('p:')) showProbeMenu(this.host, sx, sy, hit.slice(2));
           else if (!hit) showCanvasMenu(this.host, sx, sy, this.snap(sx, sy));
         }
       }

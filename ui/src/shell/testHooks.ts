@@ -23,6 +23,7 @@ import * as Adapters from './adapters';
 import { wiz, patch, empty as emptyWiz } from '@/panels/wizard/state';
 import { openModelDialog } from '@/panels/model/ModelDialog';
 import { importReport } from '@/panels/import/importer';
+import { decoded as logicDecoded } from '@/logic/setup';
 
 function addCtrl() {
   if (!doc.value.parts.some(p => p.id === 'U3'))
@@ -86,6 +87,8 @@ export function installTestHooks() {
       return S.time.peek();
     },
     dock: (tab: 'none' | 'logic' | 'console' | 'diagnostics' | 'activity') => { dockExtra.value = tab; },
+    /** what the logic analyzer's decoders read now, whole (the table only renders the rows in view) */
+    logicDecoded: () => logicDecoded.peek().map(d => ({ name: d.name, problem: d.problem, anns: d.anns.map(a => ({ track: a.track, kind: a.kind, text: a.text, value: a.value, t0: a.t0, t1: a.t1, err: a.err })) })),
     setAnalysisParam: (k: AnalysisKind, key: string, v: string) => setAnalysisParam(k, key, v),
     firstPartOfType: (types: string[]) => C.doc.peek().parts.find(p => types.includes(p.type))?.id ?? null,
     patchCode: (id: string, after: string, insert: string, initAdd: string) => {
