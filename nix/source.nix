@@ -18,6 +18,11 @@ let
     ../verification/status.json # include_str! in bs-cli
     ../ui/public/catalog/pinouts.json # include_str! in bs-models
     ../ui/src/panels/library/placement.json # include_str! in bs-models
+    ../ui/src/panels/library/key-figures.json # include_str! in bs-models (info.rs)
+    ../ui/src/panels/library/datasheet-figures.json # include_str! in bs-models (info.rs)
+    ../ui/public/fonts/barlow-latin-400-normal.woff2 # include_bytes! in bs-verify (report_html.rs)
+    ../ui/public/fonts/barlow-latin-500-normal.woff2
+    ../ui/public/fonts/barlow-latin-600-normal.woff2
     ../docs/SYMBOLS.md # include_str! in bs-cli
   ];
 in
