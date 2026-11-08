@@ -290,7 +290,7 @@ export function CodeTab({ part }: { part: Part }) {
           </select>
           <select class="input" aria-label="Language of the code" title="Auto picks the language from the code. Choose one to fix it." value={tag === 'mcu' || tag === 'rhai' ? tag : 'auto'}
             onChange={e => setParam(part.id, 'lang', (e.currentTarget as HTMLSelectElement).value)}>
-            <option value="auto">Auto ({lang === 'mcu' ? 'MCU language' : 'Rhai'})</option>
+            <option value="auto">Auto: {lang === 'mcu' ? 'MCU' : 'Rhai'}</option>
             <option value="mcu">MCU language</option>
             <option value="rhai">Rhai (ctrl API)</option>
           </select>

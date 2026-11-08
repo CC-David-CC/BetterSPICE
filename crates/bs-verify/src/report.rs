@@ -659,7 +659,7 @@ mod tests {
     #[test]
     fn the_summary_says_pass_or_fail_in_words() {
         let ok = build(&divider(serde_json::json!({}), serde_json::json!({})), "d.bsc", &opts(serde_json::json!({"sections": ["summary"]}))).unwrap();
-        assert!(ok.contains("All 1 measurements pass") && ok.contains("PASS") && ok.contains("Tolerance not run"), "{}", body(&ok));
+        assert!(ok.contains("The measurement with limits passes") && ok.contains("PASS") && ok.contains("Tolerance not run"), "{}", body(&ok));
         let bad = divider(serde_json::json!({}), serde_json::json!({})).replace("\"max\":5.1", "\"max\":4.95");
         let r = build(&bad, "d.bsc", &opts(serde_json::json!({"sections": ["summary"]}))).unwrap();
         assert!(r.contains("1 of 1 measurements fail") && r.contains("FAIL"), "{}", body(&r));

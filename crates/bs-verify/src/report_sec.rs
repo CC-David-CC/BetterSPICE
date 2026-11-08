@@ -122,9 +122,10 @@ fn summary(cx: &Ctx) -> String {
     } else if done.len() < n {
         verdict_tile("Measurements", "warn", &format!("{} of {} measurements could be read", done.len(), n), "The others need an analysis that was not run.")
     } else if limited == 0 {
-        verdict_tile("Measurements", "na", &format!("{n} measurements, none with limits"), "Without a limit a measurement cannot fail.")
+        verdict_tile("Measurements", "na", &if n == 1 { "1 measurement, without limits".to_string() } else { format!("{n} measurements, none with limits") }, "Without a limit a measurement cannot fail.")
     } else {
-        verdict_tile("Measurements", "pass", &format!("All {n} measurements pass"), &format!("{limited} {} limits.", if limited == 1 { "has" } else { "have" }))
+        let head = if limited == 1 { "The measurement with limits passes".to_string() } else { format!("All {limited} measurements with limits pass") };
+        verdict_tile("Measurements", "pass", &head, &format!("{limited} of {n} {} limits.", if limited == 1 { "has" } else { "have" }))
     });
     // 2. tolerance
     v.push_str(&match &cx.tol {
