@@ -29,6 +29,11 @@ pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS
         through the accurate path (vendor model in ngspice, .op), checking the operating point
   bspice models reshard                   file model-status / model-params records under the catalog's
                                           current kinds, drop records of ids no longer in the catalog
+  bspice models info <id|part number> [--kind K] [--lines]
+        the key figures of a model (op-amp: gain-bandwidth, slew rate...; MOSFET: Rds(on)...) from the stored bench
+        results, the fit and the datasheet table, each marked bench / fit / card / datasheet (docs/MODELS.md)
+  bspice models measure <catalog id> [--timeout 60] [--cache DIR]
+        run the bench on one model now (a worker process, as validate) and print the results; kept in --cache
   bspice models stats [--kind K]          counts per kind and status from the shards
   bspice models equiv [--kind K|all] [--family two|multi] [--ids FILE] [--mpn NAME] [--limit N] [--jobs 8] [--force]
                       [--timeout 120] [--catalog DIR] [--out DIR]
@@ -82,6 +87,8 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> i32 {
         "convstat" => convstat_cmd(opts),
         "convert" => convert_cmd(pos),
         "show" => show(pos, opts),
+        "info" => info_cmd(pos, opts, flags),
+        "measure" => measure_cmd(pos, opts),
         "help" | "--help" => {
             println!("{USAGE}");
             0
@@ -945,6 +952,80 @@ fn num_opt<T: std::str::FromStr>(opts: &[(String, String)], names: &[&str], defa
     match opt(opts, names) {
         None => Ok(default),
         Some(s) => s.trim().parse().map_err(|_| format!("--{} {s} is not a whole number (0 or more)", names[0])),
+    }
+}
+
+/// `bspice models info <id|part number> [--kind K] [--lines]`: the key figures of a model from the stored results.
+fn info_cmd(pos: &[String], opts: &[(String, String)], flags: &[String]) -> i32 {
+    let Some(q) = pos.get(1) else {
+        eprintln!("bspice models info <id|part number> [--kind K] [--lines]");
+        return 2;
+    };
+    let cat = match catalog(opts) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("bspice models info: {e}");
+            return 1;
+        }
+    };
+    match crate::info::model_info(&cat, q, opt(opts, &["kind", "k"])) {
+        Ok(v) => {
+            if flags.iter().any(|f| f == "lines") {
+                for m in v["models"].as_array().into_iter().flatten() {
+                    println!("{} ({}, {})", m["mpn"].as_str().unwrap_or(""), m["kind"].as_str().unwrap_or(""), m["id"].as_str().unwrap_or(""));
+                    for l in m["lines"].as_array().into_iter().flatten() {
+                        println!("  {}", l.as_str().unwrap_or(""));
+                    }
+                }
+            } else {
+                println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+            }
+            0
+        }
+        Err(e) => {
+            eprintln!("bspice models info: {e}");
+            1
+        }
+    }
+}
+
+/// `bspice models measure <id> [--timeout 60] [--cache DIR]`: run the bench on one model now.
+fn measure_cmd(pos: &[String], opts: &[(String, String)]) -> i32 {
+    let Some(q) = pos.get(1) else {
+        eprintln!("bspice models measure <catalog id> [--timeout 60] [--cache DIR]");
+        return 2;
+    };
+    let cat = match catalog(opts) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("bspice models measure: {e}");
+            return 1;
+        }
+    };
+    let exe = match std::env::current_exe() {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("bspice models measure: cannot find the bspice executable: {e}");
+            return 1;
+        }
+    };
+    let timeout = match num_opt(opts, &["timeout"], 60u64) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("bspice models measure: {e}");
+            return 2;
+        }
+    };
+    let cache = opt(opts, &["cache"]).map(PathBuf::from);
+    match crate::info::measure(&cat, q, &exe, timeout, cache.as_deref()) {
+        Ok(v) => {
+            println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+            0
+        }
+        Err(e) => {
+            eprintln!("bspice models measure: {e}");
+            1
+        }
     }
 }
 

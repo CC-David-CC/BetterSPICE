@@ -249,6 +249,8 @@ fn headless_cases() -> Vec<(&'static str, Vec<&'static str>, i32, &'static str)>
         ("create_symbol", vec!["--file", "{rc}", "create-symbol", "--symbol", "{\"id\":\"app-cli-sym\",\"pins\":[{\"name\":\"A\",\"number\":\"1\",\"at\":[-4,0]}]}"], 0, "Symbol app-cli-sym (1 pins)"),
         ("parts_list", vec!["parts-list", "--kind", "all", "1n4148"], 0, "lib:1n4148.bspart"),
         ("parts_get", vec!["parts-get", "lib:1n4148.bspart"], 0, "\"mpn\":\"1N4148\""),
+        // no such model (or no catalog on this machine): the error names the model, the app is not asked for read-only tools
+        ("model_info", vec!["model-info", "no-such-model-xyz"], 1, "No model"),
         ("symbols_list", vec!["--file", "{rc}", "symbols-list"], 0, "\"symbols\""),
         ("list_examples", vec!["list-examples", "--limit", "1"], 0, "rc_example.bsc"),
         ("open_example", vec!["open-example", "rc_example"], 0, "RC step"),
@@ -294,6 +296,7 @@ fn app_cases() -> Vec<(&'static str, Vec<&'static str>, &'static str, Value)> {
         ("place_part", vec!["place-part", "1N4148", "--at", "0,0", "--rot", "1", "--id", "D9"], "place_part", json!({"partRef": "1N4148", "at": [0, 0], "rot": 1, "id": "D9"})),
         ("parts_list", vec!["parts-list", "--kind", "all", "--source", "user"], "parts_list", json!({"kind": "all", "source": "user"})),
         ("parts_get", vec!["parts-get", "lib:1n4148.bspart"], "parts_get", json!({"id": "lib:1n4148.bspart"})),
+        ("model_info", vec!["model-info", "opa-demo"], "model_info", json!({"id": "opa-demo"})),
         ("symbols_list", vec!["symbols-list", "--builtin"], "symbols_list", json!({"builtin": true})),
         ("list_examples", vec!["list-examples", "rc", "--category", "Filters", "--offset", "0", "--limit", "2"], "list_examples", json!({"query": "rc", "category": "Filters", "offset": 0, "limit": 2})),
         ("open_example", vec!["open-example", "rc_lowpass.bsc"], "open_example", json!({"path": "rc_lowpass.bsc"})),

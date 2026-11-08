@@ -16,6 +16,7 @@ pub mod resolve;
 pub mod bench;
 pub mod expr;
 pub mod ic;
+pub mod info;
 pub mod map;
 pub mod ng;
 pub mod ngcompat;

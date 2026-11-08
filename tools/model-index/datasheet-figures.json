@@ -1,0 +1,5557 @@
+{
+ "schema": 1,
+ "about": "Datasheet figures for the Key figures section, keyed by the part number with only A-Z and 0-9. Built by tools/model-index/datasheet_figures.py. fig: figure id -> {typ, min, max} in SI units; note: figure id -> test condition; text: words. reads: figure id -> read, where it differs from the entry. read: fetched (number read from the maker PDF), audit (re-read in the model audit), remembered (from memory of the datasheet, not re-read).",
+ "parts": {
+  "1N4148": {
+   "kind": "diode",
+   "doc": "onsemi / Fairchild 1N4148 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/1n4148-d.pdf",
+   "read": "remembered",
+   "fig": {
+    "vf_10m": {
+     "max": 1.0
+    },
+    "ir": {
+     "max": 2.5e-08
+    },
+    "vrrm": {
+     "typ": 100
+    },
+    "cj": {
+     "max": 4e-12
+    },
+    "trr": {
+     "max": 4e-09
+    },
+    "if_max": {
+     "typ": 0.2
+    }
+   },
+   "note": {
+    "ir": "VR = 20 V, not 5 V",
+    "cj": "VR = 0, 1 MHz"
+   }
+  },
+  "1N4733A": {
+   "kind": "zener",
+   "doc": "onsemi 1N4728A-1N4764A datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/1n4728a-d.pdf",
+   "read": "remembered",
+   "fig": {
+    "vz": {
+     "typ": 5.1
+    },
+    "ir": {
+     "max": 1e-05
+    }
+   },
+   "note": {
+    "vz": "at Izt = 49 mA, 1 W part",
+    "ir": "VR = 1 V"
+   }
+  },
+  "2N3819": {
+   "kind": "jfet",
+   "doc": "2N3819 datasheet",
+   "url": "https://www.dmf.unisalento.it/~panareo/Data_Sheet/2N3819.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.002,
+     "max": 0.02
+    },
+    "vgsoff": {
+     "min": 3,
+     "max": 8
+    }
+   }
+  },
+  "2N3820": {
+   "kind": "jfet",
+   "doc": "2N3820 datasheet",
+   "url": "https://datasheets.globalspec.com/ds/central-semiconductor/2n3820/6cbc2faf-3547-450f-add4-ab0c957ed475",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.0003,
+     "max": 0.015
+    },
+    "vgsoff": {
+     "max": 8
+    }
+   }
+  },
+  "2N3904": {
+   "kind": "npn",
+   "doc": "onsemi 2N3904 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf",
+   "read": "remembered",
+   "fig": {
+    "hfe_1m": {
+     "min": 70
+    },
+    "hfe_10m": {
+     "min": 100,
+     "max": 300
+    },
+    "vcesat": {
+     "max": 0.2
+    },
+    "vbe": {
+     "min": 0.65,
+     "max": 0.85
+    },
+    "ft": {
+     "min": 300000000.0
+    },
+    "vceo": {
+     "min": 40
+    },
+    "ic": {
+     "typ": 0.2
+    }
+   },
+   "note": {
+    "vcesat": "Ic = 10 mA, Ib = 1 mA",
+    "vbe": "Ic = 10 mA, Ib = 1 mA",
+    "hfe_1m": "Vce = 1 V",
+    "hfe_10m": "Vce = 1 V"
+   }
+  },
+  "2N4117": {
+   "kind": "jfet",
+   "doc": "2N4117 datasheet",
+   "url": "https://mouser.com/datasheet/2/676/InterFET_2N4117_19A r01 (2)-1217134.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 3e-05,
+     "max": 9e-05
+    },
+    "vgsoff": {
+     "min": 0.6,
+     "max": 1.8
+    }
+   }
+  },
+  "2N4118": {
+   "kind": "jfet",
+   "doc": "2N4118 datasheet",
+   "url": "https://mouser.com/datasheet/2/676/InterFET_2N4117_19A r01 (2)-1217134.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 8e-05,
+     "max": 0.00024
+    },
+    "vgsoff": {
+     "min": 1,
+     "max": 3
+    }
+   }
+  },
+  "2N4119": {
+   "kind": "jfet",
+   "doc": "2N4119 datasheet",
+   "url": "https://mouser.com/datasheet/2/676/InterFET_2N4117_19A r01 (2)-1217134.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.0002,
+     "max": 0.0006
+    },
+    "vgsoff": {
+     "min": 2,
+     "max": 6
+    }
+   }
+  },
+  "2N4338": {
+   "kind": "jfet",
+   "doc": "2N4338 datasheet",
+   "url": "https://www.mouser.com/datasheet/2/676/jfet_2n4338_2n4339_interfet-2888176.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.0002,
+     "max": 0.0006
+    },
+    "vgsoff": {
+     "min": 0.3,
+     "max": 1
+    }
+   }
+  },
+  "2N4339": {
+   "kind": "jfet",
+   "doc": "2N4339 datasheet",
+   "url": "https://www.mouser.com/datasheet/2/676/jfet_2n4338_2n4339_interfet-2888176.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.0005,
+     "max": 0.0015
+    },
+    "vgsoff": {
+     "min": 0.6,
+     "max": 1.8
+    }
+   }
+  },
+  "2N4391": {
+   "kind": "jfet",
+   "doc": "2N4391 datasheet",
+   "url": "https://pdf.direnc.net/upload/2n4393-datasheet.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.05,
+     "max": 0.15
+    },
+    "vgsoff": {
+     "min": 4,
+     "max": 10
+    }
+   }
+  },
+  "2N4392": {
+   "kind": "jfet",
+   "doc": "2N4392 datasheet",
+   "url": "https://pdf.direnc.net/upload/2n4393-datasheet.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.025,
+     "max": 0.075
+    },
+    "vgsoff": {
+     "min": 2,
+     "max": 5
+    }
+   }
+  },
+  "2N4393": {
+   "kind": "jfet",
+   "doc": "2N4393 datasheet",
+   "url": "https://pdf.direnc.net/upload/2n4393-datasheet.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.005,
+     "max": 0.03
+    },
+    "vgsoff": {
+     "min": 0.5,
+     "max": 3
+    }
+   }
+  },
+  "2N4416": {
+   "kind": "jfet",
+   "doc": "2N4416 datasheet",
+   "url": "https://physicscourses.colorado.edu/phys3330/phys3330_fa09/pdfdocs/2N4416a.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.005,
+     "max": 0.015
+    },
+    "vgsoff": {
+     "min": 2.5,
+     "max": 6
+    }
+   }
+  },
+  "2N4416A": {
+   "kind": "jfet",
+   "doc": "2N4416A datasheet",
+   "url": "https://physicscourses.colorado.edu/phys3330/phys3330_fa09/pdfdocs/2N4416a.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.005,
+     "max": 0.015
+    },
+    "vgsoff": {
+     "min": 2.5,
+     "max": 6
+    }
+   }
+  },
+  "2N4856": {
+   "kind": "jfet",
+   "doc": "2N4856 datasheet",
+   "url": "https://pccomponents.com/datasheets/SILIC-2N4856A.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.05
+    },
+    "vgsoff": {
+     "min": 4,
+     "max": 10
+    }
+   }
+  },
+  "2N4857": {
+   "kind": "jfet",
+   "doc": "2N4857 datasheet",
+   "url": "https://pccomponents.com/datasheets/SILIC-2N4856A.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.02,
+     "max": 0.1
+    },
+    "vgsoff": {
+     "min": 2,
+     "max": 6
+    }
+   }
+  },
+  "2N4858": {
+   "kind": "jfet",
+   "doc": "2N4858 datasheet",
+   "url": "https://pccomponents.com/datasheets/SILIC-2N4856A.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.008,
+     "max": 0.08
+    },
+    "vgsoff": {
+     "min": 0.8,
+     "max": 4
+    }
+   }
+  },
+  "2N5457": {
+   "kind": "jfet",
+   "doc": "2N5457 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5457-d.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.001,
+     "max": 0.005
+    },
+    "vgsoff": {
+     "min": 0.5,
+     "max": 6
+    }
+   }
+  },
+  "2N5458": {
+   "kind": "jfet",
+   "doc": "2N5458 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5457-d.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.002,
+     "max": 0.009
+    },
+    "vgsoff": {
+     "min": 1,
+     "max": 7
+    }
+   }
+  },
+  "2N5459": {
+   "kind": "jfet",
+   "doc": "2N5459 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5457-d.pdf",
+   "read": "remembered",
+   "fig": {
+    "idss": {
+     "min": 0.004,
+     "max": 0.016
+    },
+    "vgsoff": {
+     "min": 2,
+     "max": 8
+    }
+   }
+  },
+  "2N5460": {
+   "kind": "jfet",
+   "doc": "2N5460 datasheet",
+   "url": "https://my.centralsemi.com/datasheets/2N5460-5462.PDF",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.001,
+     "max": 0.005
+    },
+    "vgsoff": {
+     "min": 0.75,
+     "max": 6
+    }
+   }
+  },
+  "2N5461": {
+   "kind": "jfet",
+   "doc": "2N5461 datasheet",
+   "url": "https://my.centralsemi.com/datasheets/2N5460-5462.PDF",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.002,
+     "max": 0.009
+    },
+    "vgsoff": {
+     "min": 1,
+     "max": 7.5
+    }
+   }
+  },
+  "2N5462": {
+   "kind": "jfet",
+   "doc": "2N5462 datasheet",
+   "url": "https://my.centralsemi.com/datasheets/2N5460-5462.PDF",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.004,
+     "max": 0.016
+    },
+    "vgsoff": {
+     "min": 1.8,
+     "max": 9
+    }
+   }
+  },
+  "2N5484": {
+   "kind": "jfet",
+   "doc": "2N5484 datasheet",
+   "url": "https://www.next.gr/components-datasheets/2N5484.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.001,
+     "max": 0.005
+    },
+    "vgsoff": {
+     "min": 0.3,
+     "max": 3
+    }
+   }
+  },
+  "2N5485": {
+   "kind": "jfet",
+   "doc": "2N5485 datasheet",
+   "url": "https://www.next.gr/components-datasheets/2N5484.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.004,
+     "max": 0.01
+    },
+    "vgsoff": {
+     "min": 0.5,
+     "max": 4
+    }
+   }
+  },
+  "2N5486": {
+   "kind": "jfet",
+   "doc": "2N5486 datasheet",
+   "url": "https://www.next.gr/components-datasheets/2N5484.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.008,
+     "max": 0.02
+    },
+    "vgsoff": {
+     "min": 2,
+     "max": 6
+    }
+   }
+  },
+  "2N5911": {
+   "kind": "jfet",
+   "doc": "2N5911 datasheet",
+   "url": "https://www.mouser.com/datasheet/2/1442/LS5911SeriesDSRevA9-3180093.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.007,
+     "max": 0.04
+    },
+    "vgsoff": {
+     "min": 1,
+     "max": 5
+    }
+   }
+  },
+  "2N5912": {
+   "kind": "jfet",
+   "doc": "2N5912 datasheet",
+   "url": "https://www.mouser.com/datasheet/2/1442/LS5911SeriesDSRevA9-3180093.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.007,
+     "max": 0.04
+    },
+    "vgsoff": {
+     "min": 1,
+     "max": 5
+    }
+   }
+  },
+  "2N7000": {
+   "kind": "nmos",
+   "doc": "2N7000 datasheet",
+   "url": "https://www.onsemi.com/download/data-sheet/pdf/nds7002a-d.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.8,
+     "max": 3.0
+    },
+    "rds": {
+     "max": 5.0,
+     "typ": 1.2
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "2N7002": {
+   "kind": "nmos",
+   "doc": "2N7002 datasheet",
+   "url": "https://www.onsemi.com/download/data-sheet/pdf/nds7002a-d.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 2.5
+    },
+    "rds": {
+     "max": 7.5,
+     "typ": 1.2
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "2SJ74": {
+   "kind": "jfet",
+   "doc": "2SJ74 datasheet",
+   "url": "https://html.alldatasheet.vn/html-pdf/212909/TOSHIBA/2SJ74_07/295/1/2SJ74_07.html",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.0026,
+     "max": 0.02
+    },
+    "vgsoff": {
+     "min": 0.15,
+     "max": 2
+    }
+   }
+  },
+  "2SK117": {
+   "kind": "jfet",
+   "doc": "2SK117 datasheet",
+   "url": "https://datasheetspdf.com/pdf/202192/ToshibaSemiconductor/2SK117/1",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.0012,
+     "max": 0.014
+    },
+    "vgsoff": {
+     "min": 0.2,
+     "max": 1.5
+    }
+   }
+  },
+  "2SK170": {
+   "kind": "jfet",
+   "doc": "2SK170 datasheet",
+   "url": "https://xdevs.com/doc/Keithley/2182A/doc/2SK170.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.0026,
+     "max": 0.02
+    },
+    "vgsoff": {
+     "min": 0.2,
+     "max": 1.5
+    }
+   }
+  },
+  "2SK170BL": {
+   "kind": "jfet",
+   "doc": "2SK170BL datasheet",
+   "url": "https://xdevs.com/doc/Keithley/2182A/doc/2SK170.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.006,
+     "max": 0.012
+    },
+    "vgsoff": {
+     "min": 0.2,
+     "max": 1.5
+    }
+   }
+  },
+  "2SK170GR": {
+   "kind": "jfet",
+   "doc": "2SK170GR datasheet",
+   "url": "https://xdevs.com/doc/Keithley/2182A/doc/2SK170.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.0026,
+     "max": 0.0065
+    },
+    "vgsoff": {
+     "min": 0.2,
+     "max": 1.5
+    }
+   }
+  },
+  "2SK30A": {
+   "kind": "jfet",
+   "doc": "2SK30A datasheet",
+   "url": "https://www.retroamplis.com/WebRoot/StoreES2/Shops/62070367/MediaGallery/Datasheets/2SK30A_-_TGS.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.0003,
+     "max": 0.0065
+    },
+    "vgsoff": {
+     "min": 0.4,
+     "max": 5
+    }
+   }
+  },
+  "AD711": {
+   "kind": "opamp",
+   "doc": "AD711 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD711.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 4000000.0
+    },
+    "slew": {
+     "typ": 20000000.0
+    }
+   }
+  },
+  "AD712": {
+   "kind": "opamp",
+   "doc": "AD712 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD712.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 4000000.0
+    },
+    "slew": {
+     "typ": 20000000.0
+    }
+   }
+  },
+  "AD790": {
+   "kind": "comparator",
+   "doc": "AD790 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD790.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "AD820": {
+   "kind": "opamp",
+   "doc": "AD820 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD820.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1800000.0
+    },
+    "slew": {
+     "typ": 3000000.0
+    }
+   }
+  },
+  "AD822": {
+   "kind": "opamp",
+   "doc": "AD822 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD822.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1800000.0
+    },
+    "slew": {
+     "typ": 3000000.0
+    }
+   }
+  },
+  "AD8541": {
+   "kind": "opamp",
+   "doc": "AD8541 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD8541_8542_8544.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 920000.0
+    }
+   }
+  },
+  "AD8542": {
+   "kind": "opamp",
+   "doc": "AD8542 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD8541_8542_8544.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 920000.0
+    }
+   }
+  },
+  "AD8561": {
+   "kind": "comparator",
+   "doc": "AD8561 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD8561.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "AD8605": {
+   "kind": "opamp",
+   "doc": "AD8605 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD8605_8606_8608.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 10000000.0
+    },
+    "slew": {
+     "typ": 5000000.0
+    }
+   }
+  },
+  "AD8606": {
+   "kind": "opamp",
+   "doc": "AD8606 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD8605_8606_8608.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 10000000.0
+    },
+    "slew": {
+     "typ": 5000000.0
+    }
+   }
+  },
+  "AD8610": {
+   "kind": "opamp",
+   "doc": "AD8610 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD8610_8620.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 25000000.0
+    },
+    "slew": {
+     "typ": 60000000.0
+    }
+   }
+  },
+  "AD8620": {
+   "kind": "opamp",
+   "doc": "AD8620 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD8610_8620.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 25000000.0
+    },
+    "slew": {
+     "typ": 60000000.0
+    }
+   }
+  },
+  "AD8628": {
+   "kind": "opamp",
+   "doc": "AD8628 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD8628_8629_8630.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 2500000.0
+    },
+    "slew": {
+     "typ": 1000000.0
+    }
+   }
+  },
+  "ADCMP601": {
+   "kind": "comparator",
+   "doc": "ADCMP601 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/ADCMP600_601_602.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "AO3400A": {
+   "kind": "nmos",
+   "doc": "AO3400A datasheet",
+   "url": "https://www.aosmd.com/sites/default/files/res/datasheets/AO3400A.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.65,
+     "max": 1.45
+    },
+    "rds": {
+     "max": 0.0265
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "AO3401": {
+   "kind": "pmos",
+   "doc": "AO3401 datasheet",
+   "url": "https://www.aosmd.com/res/datasheets/AO3401.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.5,
+     "max": 1.3
+    },
+    "rds": {
+     "max": 0.05
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "AO3401A": {
+   "kind": "pmos",
+   "doc": "AO3401A datasheet",
+   "url": "https://www.aosmd.com/res/datasheets/AO3401A.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.5,
+     "max": 1.3
+    },
+    "rds": {
+     "max": 0.05
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "AO3407": {
+   "kind": "pmos",
+   "doc": "AO3407 datasheet",
+   "url": "https://www.aosmd.com/res/datasheets/AO3407.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 3.0
+    },
+    "rds": {
+     "max": 0.048
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "AO3415A": {
+   "kind": "pmos",
+   "doc": "AO3415A datasheet",
+   "url": "https://www.aosmd.com/res/datasheets/AO3415A.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.3,
+     "max": 0.9
+    },
+    "rds": {
+     "max": 0.041
+    }
+   },
+   "note": {
+    "rds": "Vgs = 4.5 V"
+   }
+  },
+  "AO3416": {
+   "kind": "nmos",
+   "doc": "AO3416 datasheet",
+   "url": "https://www.aosmd.com/sites/default/files/res/datasheets/AO3416.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.4,
+     "max": 1.1
+    },
+    "rds": {
+     "max": 0.022
+    }
+   },
+   "note": {
+    "rds": "Vgs = 4.5 V"
+   }
+  },
+  "BF245": {
+   "kind": "jfet",
+   "doc": "BF245 datasheet",
+   "url": "https://www.komponenten.es.aau.dk/fileadmin/komponenten/Data_Sheet/Fet/BF245A-B-C_2.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.002,
+     "max": 0.025
+    },
+    "vgsoff": {
+     "min": 0.25,
+     "max": 8
+    }
+   }
+  },
+  "BF245A": {
+   "kind": "jfet",
+   "doc": "BF245A datasheet",
+   "url": "https://www.komponenten.es.aau.dk/fileadmin/komponenten/Data_Sheet/Fet/BF245A-B-C_2.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.002,
+     "max": 0.0065
+    },
+    "vgsoff": {
+     "min": 0.25,
+     "max": 8
+    }
+   }
+  },
+  "BF245B": {
+   "kind": "jfet",
+   "doc": "BF245B datasheet",
+   "url": "https://www.komponenten.es.aau.dk/fileadmin/komponenten/Data_Sheet/Fet/BF245A-B-C_2.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.006,
+     "max": 0.015
+    },
+    "vgsoff": {
+     "min": 0.25,
+     "max": 8
+    }
+   }
+  },
+  "BF245C": {
+   "kind": "jfet",
+   "doc": "BF245C datasheet",
+   "url": "https://www.komponenten.es.aau.dk/fileadmin/komponenten/Data_Sheet/Fet/BF245A-B-C_2.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.012,
+     "max": 0.025
+    },
+    "vgsoff": {
+     "min": 0.25,
+     "max": 8
+    }
+   }
+  },
+  "BF256": {
+   "kind": "jfet",
+   "doc": "BF256 datasheet",
+   "url": "https://datasheetspdf.com/pdf/126093/FairchildSemiconductor/BF256A/1",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.003,
+     "max": 0.018
+    },
+    "vgsoff": {
+     "min": 0.5,
+     "max": 8
+    }
+   }
+  },
+  "BF256A": {
+   "kind": "jfet",
+   "doc": "BF256A datasheet",
+   "url": "https://datasheetspdf.com/pdf/126093/FairchildSemiconductor/BF256A/1",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.003,
+     "max": 0.007
+    },
+    "vgsoff": {
+     "min": 0.5,
+     "max": 8
+    }
+   }
+  },
+  "BF256B": {
+   "kind": "jfet",
+   "doc": "BF256B datasheet",
+   "url": "https://datasheetspdf.com/pdf/126093/FairchildSemiconductor/BF256A/1",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.006,
+     "max": 0.013
+    },
+    "vgsoff": {
+     "min": 0.5,
+     "max": 8
+    }
+   }
+  },
+  "BF256C": {
+   "kind": "jfet",
+   "doc": "BF256C datasheet",
+   "url": "https://datasheetspdf.com/pdf/126093/FairchildSemiconductor/BF256A/1",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.011,
+     "max": 0.018
+    },
+    "vgsoff": {
+     "min": 0.5,
+     "max": 8
+    }
+   }
+  },
+  "BF862": {
+   "kind": "jfet",
+   "doc": "BF862 datasheet",
+   "url": "https://datasheet.chipsmall.com/BF862-215/167519.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.01,
+     "max": 0.025
+    },
+    "vgsoff": {
+     "min": 0.3,
+     "max": 1.2
+    }
+   }
+  },
+  "BS170": {
+   "kind": "nmos",
+   "doc": "BS170 datasheet",
+   "url": "https://www.onsemi.com/download/data-sheet/pdf/bs170-d.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.8,
+     "max": 3.0
+    },
+    "rds": {
+     "max": 5.0,
+     "typ": 1.8
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "BS250": {
+   "kind": "pmos",
+   "doc": "BS250 datasheet",
+   "url": "https://www.diodes.com/assets/Datasheets/BS250P.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 3.5
+    },
+    "rds": {
+     "max": 14.0
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "BSS123": {
+   "kind": "nmos",
+   "doc": "BSS123 datasheet",
+   "url": "https://www.onsemi.com/download/data-sheet/pdf/bss123-d.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.8,
+     "max": 2.0
+    },
+    "rds": {
+     "max": 6.0
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "BSS138": {
+   "kind": "nmos",
+   "doc": "BSS138 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/bss138_f085-d.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.8,
+     "max": 1.5
+    },
+    "rds": {
+     "max": 3.5
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "BSS84": {
+   "kind": "pmos",
+   "doc": "BSS84 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/bss84-d.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.8,
+     "max": 2.0
+    },
+    "rds": {
+     "max": 10.0,
+     "typ": 1.2
+    }
+   },
+   "note": {
+    "rds": "Vgs = 5 V"
+   }
+  },
+  "BUZ80": {
+   "kind": "nmos",
+   "doc": "BUZ80 datasheet",
+   "url": "https://docs.rs-online.com/b550/0900766b80026b6c.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.1,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 4.0,
+     "typ": 3.5
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "CA3140": {
+   "kind": "opamp",
+   "doc": "CA3140 datasheet",
+   "url": "https://www.renesas.com/us/en/document/dst/ca3140-ca3140a-datasheet",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 4500000.0
+    },
+    "slew": {
+     "typ": 9000000.0
+    }
+   }
+  },
+  "DMG2305UX": {
+   "kind": "pmos",
+   "doc": "DMG2305UX datasheet",
+   "url": "https://www.diodes.com/assets/Datasheets/DMG2305UX.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.5,
+     "max": 0.9
+    },
+    "rds": {
+     "max": 0.052
+    }
+   },
+   "note": {
+    "rds": "Vgs = 4.5 V"
+   }
+  },
+  "DMP2305U": {
+   "kind": "pmos",
+   "doc": "DMP2305U datasheet",
+   "url": "https://www.diodes.com/datasheet/download/DMP2305U.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.5,
+     "max": 0.9
+    },
+    "rds": {
+     "max": 0.06,
+     "typ": 0.045
+    }
+   },
+   "note": {
+    "rds": "Vgs = 4.5 V"
+   }
+  },
+  "FDC634P": {
+   "kind": "pmos",
+   "doc": "FDC634P datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/fdc634p-d.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.4,
+     "max": 1.5
+    },
+    "rds": {
+     "max": 0.08
+    }
+   },
+   "note": {
+    "rds": "Vgs = 4.5 V"
+   }
+  },
+  "FDN340P": {
+   "kind": "pmos",
+   "doc": "FDN340P datasheet",
+   "url": "https://www.onsemi.com/download/data-sheet/pdf/fdn340p-d.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.4,
+     "max": 1.5
+    },
+    "rds": {
+     "max": 0.07
+    }
+   },
+   "note": {
+    "rds": "Vgs = 4.5 V"
+   }
+  },
+  "FDN358P": {
+   "kind": "pmos",
+   "doc": "FDN358P datasheet",
+   "url": "https://onsemi.com/products/discrete-power-modules/mosfets/fdn358p",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 3.0
+    },
+    "rds": {
+     "max": 0.125
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "FDN360P": {
+   "kind": "pmos",
+   "doc": "FDN360P datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/fdn360p-d.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 3.0
+    },
+    "rds": {
+     "max": 0.08
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "FDS6675": {
+   "kind": "pmos",
+   "doc": "FDS6675 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/fds6675-d.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 3.0
+    },
+    "rds": {
+     "max": 0.014
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "FQP27P06": {
+   "kind": "pmos",
+   "doc": "FQP27P06 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/fqp27p06-d.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.07
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF1010E": {
+   "kind": "nmos",
+   "doc": "IRF1010E datasheet",
+   "url": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-irf1010e-datasheet-en.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.012
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF1404": {
+   "kind": "nmos",
+   "doc": "IRF1404 datasheet",
+   "url": "https://www.infineon.com/part/IRF1404",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.004
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF1405": {
+   "kind": "nmos",
+   "doc": "IRF1405 datasheet",
+   "url": "https://www.infineon.com/part/IRF1405",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.0053
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF2807": {
+   "kind": "nmos",
+   "doc": "IRF2807 datasheet",
+   "url": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-irf2807-datasheet-en.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.013
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF3205": {
+   "kind": "nmos",
+   "doc": "IRF3205 datasheet",
+   "url": "https://www.infineon.com/part/IRF3205",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.008
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF3710": {
+   "kind": "nmos",
+   "doc": "IRF3710 datasheet",
+   "url": "https://infineon.com/dgdl/Infineon-IRF3710-DataSheet-v01_01-EN.pdf?fileId=5546d462533600a4015355df95df1947",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.023
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF4905": {
+   "kind": "pmos",
+   "doc": "IRF4905 datasheet",
+   "url": "https://www.infineon.com/part/IRF4905",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.02
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF510": {
+   "kind": "nmos",
+   "doc": "IRF510 datasheet",
+   "url": "https://www.vishay.com/docs/91015/irf510.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.54
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF520": {
+   "kind": "nmos",
+   "doc": "IRF520 datasheet",
+   "url": "https://www.vishay.com/en/product/91017/",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.27
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF5210": {
+   "kind": "pmos",
+   "doc": "IRF5210 datasheet",
+   "url": "https://www.infineon.com/part/IRF5210",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.06
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF530": {
+   "kind": "nmos",
+   "doc": "IRF530 datasheet",
+   "url": "https://www.vishay.com/en/product/91019/",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.16
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF5305": {
+   "kind": "pmos",
+   "doc": "IRF5305 datasheet",
+   "url": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-irf5305-datasheet-en.pdf?fileId=5546d462533600a4015355e370101993",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.06
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF540": {
+   "kind": "nmos",
+   "doc": "IRF540 datasheet",
+   "url": "https://www.vishay.com/docs/91021/irf540.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.077
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF540N": {
+   "kind": "nmos",
+   "doc": "Infineon IRF540N datasheet",
+   "url": "https://www.infineon.com/dgdl/irf540n.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.044
+    },
+    "vds": {
+     "min": 100
+    },
+    "id": {
+     "typ": 33
+    },
+    "ciss": {
+     "typ": 1.96e-09
+    },
+    "coss": {
+     "typ": 2.5e-10
+    },
+    "crss": {
+     "typ": 4e-11
+    },
+    "qg": {
+     "max": 7.1e-08
+    },
+    "vsd": {
+     "max": 1.2
+    }
+   },
+   "note": {
+    "vth": "Id = 250 uA",
+    "rds": "Vgs = 10 V, Id = 16 A",
+    "id": "Tc = 25 C",
+    "ciss": "Vds = 25 V",
+    "qg": "Vgs = 10 V"
+   },
+   "reads": {}
+  },
+  "IRF610": {
+   "kind": "nmos",
+   "doc": "IRF610 datasheet",
+   "url": "https://www.vishay.com/en/product/91023/",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 1.5
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF620": {
+   "kind": "nmos",
+   "doc": "IRF620 datasheet",
+   "url": "https://www.vishay.com/en/mosfets/index.html",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.8
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF630": {
+   "kind": "nmos",
+   "doc": "IRF630 datasheet",
+   "url": "https://www.vishay.com/docs/91031/irf630.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.4
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF640": {
+   "kind": "nmos",
+   "doc": "IRF640 datasheet",
+   "url": "https://www.vishay.com/en/product/91036/",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.18
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF720": {
+   "kind": "nmos",
+   "doc": "IRF720 datasheet",
+   "url": "https://www.vishay.com/docs/91043/91043.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 1.8
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF730": {
+   "kind": "nmos",
+   "doc": "IRF730 datasheet",
+   "url": "https://www.vishay.com/docs/91047/91047.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 1.0
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF7316": {
+   "kind": "pmos",
+   "doc": "IRF7316 datasheet",
+   "url": "https://www.infineon.com/part/IRF7316",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 3.0
+    },
+    "rds": {
+     "max": 0.058
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF740": {
+   "kind": "nmos",
+   "doc": "IRF740 datasheet",
+   "url": "https://www.vishay.com/docs/91054/91054.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.55
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF7404": {
+   "kind": "pmos",
+   "doc": "IRF7404 datasheet",
+   "url": "https://www.infineon.com/dgdl/irf7404pbf-1.pdf?fileId=5546d462533600a4015355fa3a091ba2",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 0.7,
+     "max": 1.6
+    },
+    "rds": {
+     "max": 0.04
+    }
+   },
+   "note": {
+    "rds": "Vgs = 4.5 V"
+   }
+  },
+  "IRF7406": {
+   "kind": "pmos",
+   "doc": "IRF7406 datasheet",
+   "url": "https://www.infineon.com/part/IRF7406",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 3.0
+    },
+    "rds": {
+     "max": 0.045
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF7416": {
+   "kind": "pmos",
+   "doc": "IRF7416 datasheet",
+   "url": "https://www.infineon.com/part/IRF7416",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 2.04
+    },
+    "rds": {
+     "max": 0.02
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF820": {
+   "kind": "nmos",
+   "doc": "IRF820 datasheet",
+   "url": "https://www.vishay.com/docs/91059/91059.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 3.0
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF830": {
+   "kind": "nmos",
+   "doc": "IRF830 datasheet",
+   "url": "https://www.vishay.com/docs/91063/91063.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 1.5
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF840": {
+   "kind": "nmos",
+   "doc": "IRF840 datasheet",
+   "url": "https://www.vishay.com/en/product/91070/",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.85
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF9520": {
+   "kind": "pmos",
+   "doc": "IRF9520 datasheet",
+   "url": "https://www.vishay.com/docs/91074/91074.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.6
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF9530": {
+   "kind": "pmos",
+   "doc": "IRF9530 datasheet",
+   "url": "https://www.vishay.com/docs/91076/91076.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.3
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF9540": {
+   "kind": "pmos",
+   "doc": "IRF9540 datasheet",
+   "url": "https://www.vishay.com/docs/91078/91078.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.2
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF9540N": {
+   "kind": "pmos",
+   "doc": "IRF9540N datasheet",
+   "url": "https://www.infineon.com/part/IRF9540N",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.117
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF9610": {
+   "kind": "pmos",
+   "doc": "IRF9610 datasheet",
+   "url": "https://www.vishay.com/docs/91080/91080.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 3.0
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF9630": {
+   "kind": "pmos",
+   "doc": "IRF9630 datasheet",
+   "url": "https://www.vishay.com/docs/91084/irf9630.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.8
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF9640": {
+   "kind": "pmos",
+   "doc": "IRF9640 datasheet",
+   "url": "https://www.vishay.com/docs/91086/irf9640.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.5
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF9Z24": {
+   "kind": "pmos",
+   "doc": "IRF9Z24 datasheet",
+   "url": "https://www.vishay.com/docs/91090/91090.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.28
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF9Z34": {
+   "kind": "pmos",
+   "doc": "IRF9Z34 datasheet",
+   "url": "https://www.vishay.com/docs/91092/91092.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.14
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRF9Z34N": {
+   "kind": "pmos",
+   "doc": "IRF9Z34N datasheet",
+   "url": "https://www.infineon.com/part/IRF9Z34N",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.1
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFB9N65A": {
+   "kind": "nmos",
+   "doc": "IRFB9N65A datasheet",
+   "url": "https://www.vishay.com/docs/91104/91104.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.93
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFP240": {
+   "kind": "nmos",
+   "doc": "IRFP240 datasheet",
+   "url": "https://www.vishay.com/docs/91210/irfp240.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.18
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFP250": {
+   "kind": "nmos",
+   "doc": "IRFP250 datasheet",
+   "url": "https://www.vishay.com/docs/91212/irfp250.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.085
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFP260N": {
+   "kind": "nmos",
+   "doc": "IRFP260N datasheet",
+   "url": "https://www.infineon.com/part/IRFP260N",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.04
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFP460": {
+   "kind": "nmos",
+   "doc": "IRFP460 datasheet",
+   "url": "https://www.vishay.com/docs/91237/91237.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.27
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFP9140": {
+   "kind": "pmos",
+   "doc": "IRFP9140 datasheet",
+   "url": "https://www.vishay.com/docs/91238/sihfp914.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.2
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFP9240": {
+   "kind": "pmos",
+   "doc": "IRFP9240 datasheet",
+   "url": "https://www.vishay.com/en/product/91239/",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.5
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFR120": {
+   "kind": "nmos",
+   "doc": "IRFR120 datasheet",
+   "url": "https://www.vishay.com/docs/91266/sihfr120.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.27
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFR9024": {
+   "kind": "pmos",
+   "doc": "IRFR9024 datasheet",
+   "url": "https://www.vishay.com/en/product/91278/",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.28
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFR9120": {
+   "kind": "pmos",
+   "doc": "IRFR9120 datasheet",
+   "url": "https://www.vishay.com/docs/91280/sihfr912.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.6
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFZ24": {
+   "kind": "nmos",
+   "doc": "IRFZ24 datasheet",
+   "url": "https://www.vishay.com/docs/91406/irfz24.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.1
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFZ34": {
+   "kind": "nmos",
+   "doc": "IRFZ34 datasheet",
+   "url": "https://www.vishay.com/docs/91290/irfz34.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.05
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFZ44": {
+   "kind": "nmos",
+   "doc": "IRFZ44 datasheet",
+   "url": "https://www.vishay.com/en/product/91291/",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.028
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFZ44N": {
+   "kind": "nmos",
+   "doc": "IRFZ44N datasheet",
+   "url": "https://www.infineon.com/part/IRFZ44N",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.0175
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFZ46N": {
+   "kind": "nmos",
+   "doc": "IRFZ46N datasheet",
+   "url": "https://www.infineon.com/part/IRFZ46N",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.0165
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRFZ48N": {
+   "kind": "nmos",
+   "doc": "IRFZ48N datasheet",
+   "url": "https://www.infineon.com/part/IRFZ48N",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.014
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRL2203N": {
+   "kind": "nmos",
+   "doc": "IRL2203N datasheet",
+   "url": "https://www.infineon.com/part/IRL2203N",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 3.0
+    },
+    "rds": {
+     "max": 0.007
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRL3705N": {
+   "kind": "nmos",
+   "doc": "IRL3705N datasheet",
+   "url": "https://www.infineon.com/part/IRL3705N",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 2.0
+    },
+    "rds": {
+     "max": 0.01
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRL3803": {
+   "kind": "nmos",
+   "doc": "IRL3803 datasheet",
+   "url": "https://www.infineon.com/part/IRL3803",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 3.0
+    },
+    "rds": {
+     "max": 0.006
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRL540N": {
+   "kind": "nmos",
+   "doc": "IRL540N datasheet",
+   "url": "https://www.infineon.com/part/IRL540N",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 2.0
+    },
+    "rds": {
+     "max": 0.044
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRLML0030": {
+   "kind": "nmos",
+   "doc": "IRLML0030 datasheet",
+   "url": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-irlml0030-datasheet-en.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.3,
+     "max": 2.3
+    },
+    "rds": {
+     "max": 0.027,
+     "typ": 0.022
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRLML0040": {
+   "kind": "nmos",
+   "doc": "IRLML0040 datasheet",
+   "url": "https://www.infineon.com/dgdl/Infineon-IRLML0040-DataSheet-v01_01-EN.pdf?fileId=5546d462533600a401535664894825e4",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 2.5
+    },
+    "rds": {
+     "max": 0.056,
+     "typ": 0.044
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRLML0060": {
+   "kind": "nmos",
+   "doc": "IRLML0060 datasheet",
+   "url": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-irlml0060-datasheet-en.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 2.5
+    },
+    "rds": {
+     "max": 0.092,
+     "typ": 0.078
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRLML2502": {
+   "kind": "nmos",
+   "doc": "IRLML2502 datasheet",
+   "url": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-irlml2502-datasheet-en.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.6,
+     "max": 1.2
+    },
+    "rds": {
+     "max": 0.045
+    }
+   },
+   "note": {
+    "rds": "Vgs = 4.5 V"
+   }
+  },
+  "IRLML5203": {
+   "kind": "pmos",
+   "doc": "IRLML5203 datasheet",
+   "url": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-irlml5203-datasheet-en.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 2.5
+    },
+    "rds": {
+     "max": 0.098
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRLML6344": {
+   "kind": "nmos",
+   "doc": "IRLML6344 datasheet",
+   "url": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-irlml6344-datasheet-en.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.5,
+     "max": 1.1
+    },
+    "rds": {
+     "max": 0.029
+    }
+   },
+   "note": {
+    "rds": "Vgs = 4.5 V"
+   }
+  },
+  "IRLML6401": {
+   "kind": "pmos",
+   "doc": "IRLML6401 datasheet",
+   "url": "https://infineon.com/dgdl/irlml6401pbf.pdf?fileId=5546d462533600a401535668b96d2634",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.4,
+     "max": 0.95
+    },
+    "rds": {
+     "max": 0.05
+    }
+   },
+   "note": {
+    "rds": "Vgs = 4.5 V"
+   }
+  },
+  "IRLML6402": {
+   "kind": "pmos",
+   "doc": "IRLML6402 datasheet",
+   "url": "https://www.infineon.com/dgdl/Infineon-IRLML6402-DataSheet-v01_01-EN.pdf?fileId=5546d462533600a401535668d5c2263c",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.4,
+     "max": 1.2
+    },
+    "rds": {
+     "max": 0.065
+    }
+   },
+   "note": {
+    "rds": "Vgs = 4.5 V"
+   }
+  },
+  "IRLZ34N": {
+   "kind": "nmos",
+   "doc": "IRLZ34N datasheet",
+   "url": "https://www.infineon.com/part/IRLZ34N",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 2.0
+    },
+    "rds": {
+     "max": 0.035
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "IRLZ44N": {
+   "kind": "nmos",
+   "doc": "IRLZ44N datasheet",
+   "url": "https://www.infineon.com/part/IRLZ44N",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 2.0
+    },
+    "rds": {
+     "max": 0.022
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "J107": {
+   "kind": "jfet",
+   "doc": "J107 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/j105-d.pdf",
+   "read": "remembered",
+   "fig": {
+    "idss": {
+     "min": 0.1
+    },
+    "vgsoff": {
+     "min": 0.5,
+     "max": 4.5
+    }
+   }
+  },
+  "J108": {
+   "kind": "jfet",
+   "doc": "J108 datasheet",
+   "url": "https://dtsheet.com/doc/203509/philips-j108",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.08
+    },
+    "vgsoff": {
+     "min": 3,
+     "max": 10
+    }
+   }
+  },
+  "J109": {
+   "kind": "jfet",
+   "doc": "J109 datasheet",
+   "url": "https://dtsheet.com/doc/203509/philips-j108",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.04
+    },
+    "vgsoff": {
+     "min": 2,
+     "max": 6
+    }
+   }
+  },
+  "J110": {
+   "kind": "jfet",
+   "doc": "J110 datasheet",
+   "url": "https://dtsheet.com/doc/203509/philips-j108",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.01
+    },
+    "vgsoff": {
+     "min": 0.5,
+     "max": 4
+    }
+   }
+  },
+  "J111": {
+   "kind": "jfet",
+   "doc": "J111 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/j111-d.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.02
+    },
+    "vgsoff": {
+     "min": 3,
+     "max": 10
+    }
+   }
+  },
+  "J112": {
+   "kind": "jfet",
+   "doc": "J112 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/j111-d.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.005
+    },
+    "vgsoff": {
+     "min": 1,
+     "max": 5
+    }
+   }
+  },
+  "J113": {
+   "kind": "jfet",
+   "doc": "J113 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/j111-d.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.002
+    },
+    "vgsoff": {
+     "min": 0.5,
+     "max": 3
+    }
+   }
+  },
+  "J174": {
+   "kind": "jfet",
+   "doc": "J174 datasheet",
+   "url": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.02,
+     "max": 0.1
+    },
+    "vgsoff": {
+     "min": 5,
+     "max": 10
+    }
+   }
+  },
+  "J175": {
+   "kind": "jfet",
+   "doc": "J175 datasheet",
+   "url": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.007,
+     "max": 0.07
+    },
+    "vgsoff": {
+     "min": 3,
+     "max": 6
+    }
+   }
+  },
+  "J176": {
+   "kind": "jfet",
+   "doc": "J176 datasheet",
+   "url": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.002,
+     "max": 0.025
+    },
+    "vgsoff": {
+     "min": 1,
+     "max": 4
+    }
+   }
+  },
+  "J177": {
+   "kind": "jfet",
+   "doc": "J177 datasheet",
+   "url": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.0015,
+     "max": 0.02
+    },
+    "vgsoff": {
+     "min": 0.8,
+     "max": 2.5
+    }
+   }
+  },
+  "J201": {
+   "kind": "jfet",
+   "doc": "J201 datasheet",
+   "url": "https://neurophysics.ucsd.edu/Manuals/Siliconix/J:SST 201 Series.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.0002,
+     "max": 0.001
+    },
+    "vgsoff": {
+     "min": 0.3,
+     "max": 1.5
+    }
+   }
+  },
+  "J202": {
+   "kind": "jfet",
+   "doc": "J202 datasheet",
+   "url": "https://neurophysics.ucsd.edu/Manuals/Siliconix/J:SST 201 Series.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.0009,
+     "max": 0.0045
+    },
+    "vgsoff": {
+     "min": 0.8,
+     "max": 4
+    }
+   }
+  },
+  "J210": {
+   "kind": "jfet",
+   "doc": "J210 datasheet",
+   "url": "https://www.mouser.com/datasheet/2/676/jfet_j210_j211_j212_interfet-2887995.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.002,
+     "max": 0.015
+    },
+    "vgsoff": {
+     "min": 1,
+     "max": 3
+    }
+   }
+  },
+  "J211": {
+   "kind": "jfet",
+   "doc": "J211 datasheet",
+   "url": "https://www.mouser.com/datasheet/2/676/jfet_j210_j211_j212_interfet-2887995.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.007,
+     "max": 0.02
+    },
+    "vgsoff": {
+     "min": 2.5,
+     "max": 4.5
+    }
+   }
+  },
+  "J212": {
+   "kind": "jfet",
+   "doc": "J212 datasheet",
+   "url": "https://www.mouser.com/datasheet/2/676/jfet_j210_j211_j212_interfet-2887995.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.015,
+     "max": 0.04
+    },
+    "vgsoff": {
+     "min": 4,
+     "max": 6
+    }
+   }
+  },
+  "J270": {
+   "kind": "jfet",
+   "doc": "J270 datasheet",
+   "url": "https://www.ioa.s.u-tokyo.ac.jp/kibans/anir/detector/vishay_J270_70258.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.002,
+     "max": 0.015
+    },
+    "vgsoff": {
+     "min": 0.5,
+     "max": 2
+    }
+   }
+  },
+  "J271": {
+   "kind": "jfet",
+   "doc": "J271 datasheet",
+   "url": "https://www.ioa.s.u-tokyo.ac.jp/kibans/anir/detector/vishay_J270_70258.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.006,
+     "max": 0.05
+    },
+    "vgsoff": {
+     "min": 1.5,
+     "max": 4.5
+    }
+   }
+  },
+  "J308": {
+   "kind": "jfet",
+   "doc": "J308 datasheet",
+   "url": "https://www.qsl.net/o/on7pc/datasheet/transistors/J308-D.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.012,
+     "max": 0.06
+    },
+    "vgsoff": {
+     "min": 1,
+     "max": 6.5
+    }
+   }
+  },
+  "J309": {
+   "kind": "jfet",
+   "doc": "J309 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/j309-d.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.012,
+     "max": 0.03
+    },
+    "vgsoff": {
+     "min": 1,
+     "max": 4
+    }
+   }
+  },
+  "J310": {
+   "kind": "jfet",
+   "doc": "J310 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/j309-d.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.024,
+     "max": 0.06
+    },
+    "vgsoff": {
+     "min": 2,
+     "max": 6.5
+    }
+   }
+  },
+  "LF351": {
+   "kind": "opamp",
+   "doc": "LF351 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lf351.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 4000000.0
+    },
+    "slew": {
+     "typ": 13000000.0
+    }
+   }
+  },
+  "LF353": {
+   "kind": "opamp",
+   "doc": "LF353 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lf353.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 3000000.0
+    },
+    "slew": {
+     "typ": 13000000.0
+    }
+   }
+  },
+  "LF356": {
+   "kind": "opamp",
+   "doc": "LF356 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lf356.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 5000000.0
+    },
+    "slew": {
+     "typ": 12000000.0
+    }
+   }
+  },
+  "LF357": {
+   "kind": "opamp",
+   "doc": "LF357 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lf357.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 20000000.0
+    },
+    "slew": {
+     "typ": 50000000.0
+    }
+   }
+  },
+  "LF411": {
+   "kind": "opamp",
+   "doc": "LF411 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lf411.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 4000000.0
+    },
+    "slew": {
+     "typ": 15000000.0
+    }
+   }
+  },
+  "LF412": {
+   "kind": "opamp",
+   "doc": "LF412 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lf412.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 4000000.0
+    },
+    "slew": {
+     "typ": 15000000.0
+    }
+   }
+  },
+  "LM1458": {
+   "kind": "opamp",
+   "doc": "LM1458 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/mc1458.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 500000.0
+    }
+   }
+  },
+  "LM2901": {
+   "kind": "comparator",
+   "doc": "LM2901 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm2901.pdf",
+   "read": "audit",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "LM2902": {
+   "kind": "opamp",
+   "doc": "LM2902 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm2902.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 1200000.0
+    },
+    "slew": {
+     "typ": 500000.0
+    }
+   }
+  },
+  "LM2903": {
+   "kind": "comparator",
+   "doc": "LM2903 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm2903.pdf",
+   "read": "audit",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "LM2904": {
+   "kind": "opamp",
+   "doc": "LM2904 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm2904.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 700000.0
+    },
+    "slew": {
+     "typ": 300000.0
+    }
+   }
+  },
+  "LM311": {
+   "kind": "comparator",
+   "doc": "LM311 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm311.pdf",
+   "read": "audit",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "LM317": {
+   "kind": "regulator",
+   "doc": "TI LM317 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm317.pdf",
+   "read": "remembered",
+   "fig": {
+    "iq": {
+     "typ": 5e-05,
+     "max": 0.0001
+    },
+    "iout_max": {
+     "typ": 1.5
+    },
+    "vin_max": {
+     "max": 40
+    }
+   },
+   "note": {
+    "iq": "adjust pin current, not a quiescent current"
+   }
+  },
+  "LM318": {
+   "kind": "opamp",
+   "doc": "LM318 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm318-n.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 15000000.0
+    },
+    "slew": {
+     "typ": 70000000.0
+    }
+   }
+  },
+  "LM319": {
+   "kind": "comparator",
+   "doc": "LM319 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm319-n.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "LM324": {
+   "kind": "opamp",
+   "doc": "LM324 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm324.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 1200000.0
+    },
+    "slew": {
+     "typ": 500000.0
+    }
+   }
+  },
+  "LM339": {
+   "kind": "comparator",
+   "doc": "LM339 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm339.pdf",
+   "read": "audit",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "LM358": {
+   "kind": "opamp",
+   "doc": "TI LM358 datasheet SLOS068AB, 5 V table",
+   "url": "https://www.ti.com/lit/ds/symlink/lm358.pdf",
+   "read": "fetched",
+   "fig": {
+    "gbw": {
+     "typ": 700000.0
+    },
+    "slew": {
+     "typ": 300000.0
+    },
+    "vos": {
+     "typ": 0.002,
+     "max": 0.007
+    },
+    "ib": {
+     "typ": 2e-08,
+     "max": 2.5e-07
+    },
+    "iq": {
+     "typ": 0.00035,
+     "max": 0.0006
+    },
+    "noise": {
+     "typ": 4e-08
+    },
+    "a0_db": {
+     "typ": 100
+    },
+    "vsupply": {
+     "min": 3,
+     "max": 32
+    }
+   },
+   "note": {
+    "iq": "per amplifier, VS = 5 V",
+    "a0_db": "VS = 15 V, RL 2 kOhm"
+   },
+   "reads": {}
+  },
+  "LM393": {
+   "kind": "comparator",
+   "doc": "TI LM393 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+   "read": "remembered",
+   "fig": {
+    "vos": {
+     "typ": 0.002,
+     "max": 0.005
+    },
+    "iq": {
+     "typ": 0.0004,
+     "max": 0.001
+    },
+    "vsupply": {
+     "min": 2,
+     "max": 36
+    }
+   },
+   "text": {
+    "out_type": "open collector"
+   },
+   "note": {
+    "iq": "both comparators"
+   },
+   "reads": {}
+  },
+  "LM397": {
+   "kind": "comparator",
+   "doc": "LM397 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm397.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "LM4562": {
+   "kind": "opamp",
+   "doc": "LM4562 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm4562.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 55000000.0
+    },
+    "slew": {
+     "typ": 20000000.0
+    }
+   }
+  },
+  "LM741": {
+   "kind": "opamp",
+   "doc": "LM741 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm741.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 1500000.0
+    },
+    "slew": {
+     "typ": 500000.0
+    }
+   }
+  },
+  "LM7805": {
+   "kind": "regulator",
+   "doc": "TI LM340 / LM78xx datasheet SNOSBT0L, LM340A 5 V table",
+   "url": "https://www.ti.com/lit/ds/symlink/lm7800.pdf",
+   "read": "fetched",
+   "fig": {
+    "vout": {
+     "typ": 5.0,
+     "min": 4.9,
+     "max": 5.1
+    },
+    "vdo": {
+     "typ": 2.0
+    },
+    "iq": {
+     "max": 0.006
+    },
+    "iout_max": {
+     "typ": 1.5
+    }
+   },
+   "note": {
+    "vout": "TJ = 25 C, IO = 1 A, VI = 10 V",
+    "vdo": "at 1 A",
+    "iq": "TJ = 25 C"
+   }
+  },
+  "LM833": {
+   "kind": "opamp",
+   "doc": "LM833 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lm833-n.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 15000000.0
+    },
+    "slew": {
+     "typ": 7000000.0
+    }
+   }
+  },
+  "LMC6482": {
+   "kind": "opamp",
+   "doc": "LMC6482 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lmc6482.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1500000.0
+    },
+    "slew": {
+     "typ": 1300000.0
+    }
+   }
+  },
+  "LMC660": {
+   "kind": "opamp",
+   "doc": "LMC660 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lmc660.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1400000.0
+    },
+    "slew": {
+     "typ": 1100000.0
+    }
+   }
+  },
+  "LMC662": {
+   "kind": "opamp",
+   "doc": "LMC662 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lmc662.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1400000.0
+    },
+    "slew": {
+     "typ": 1100000.0
+    }
+   }
+  },
+  "LMV321": {
+   "kind": "opamp",
+   "doc": "LMV321 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lmv321.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 1000000.0
+    }
+   }
+  },
+  "LMV324": {
+   "kind": "opamp",
+   "doc": "LMV324 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lmv324.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 1000000.0
+    }
+   }
+  },
+  "LMV331": {
+   "kind": "comparator",
+   "doc": "LMV331 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lmv331.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "LMV339": {
+   "kind": "comparator",
+   "doc": "LMV339 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lmv339.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "LMV358": {
+   "kind": "opamp",
+   "doc": "LMV358 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lmv358.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 1000000.0
+    }
+   }
+  },
+  "LMV393": {
+   "kind": "comparator",
+   "doc": "LMV393 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/lmv393.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "LSK170A": {
+   "kind": "jfet",
+   "doc": "LSK170A datasheet",
+   "url": "https://www.mouser.com/pdfDocs/LSK170SeriesDSRevA22.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.0026,
+     "max": 0.0065
+    },
+    "vgsoff": {
+     "min": 0.2,
+     "max": 2
+    }
+   }
+  },
+  "LSK170B": {
+   "kind": "jfet",
+   "doc": "LSK170B datasheet",
+   "url": "https://www.mouser.com/pdfDocs/LSK170SeriesDSRevA22.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.006,
+     "max": 0.012
+    },
+    "vgsoff": {
+     "min": 0.2,
+     "max": 2
+    }
+   }
+  },
+  "LSK170C": {
+   "kind": "jfet",
+   "doc": "LSK170C datasheet",
+   "url": "https://www.mouser.com/pdfDocs/LSK170SeriesDSRevA22.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.01,
+     "max": 0.02
+    },
+    "vgsoff": {
+     "min": 0.2,
+     "max": 2
+    }
+   }
+  },
+  "LT1001": {
+   "kind": "opamp",
+   "doc": "LT1001 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/1001fa.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 800000.0
+    },
+    "slew": {
+     "typ": 250000.0
+    }
+   }
+  },
+  "LT1007": {
+   "kind": "opamp",
+   "doc": "LT1007 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/10057fd.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 8000000.0
+    },
+    "slew": {
+     "typ": 2500000.0
+    }
+   }
+  },
+  "LT1011": {
+   "kind": "comparator",
+   "doc": "LT1011 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/lt1011.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "LT1013": {
+   "kind": "opamp",
+   "doc": "LT1013 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/1013fd.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 700000.0
+    },
+    "slew": {
+     "typ": 400000.0
+    }
+   }
+  },
+  "LT1014": {
+   "kind": "opamp",
+   "doc": "LT1014 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/1013fd.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 700000.0
+    },
+    "slew": {
+     "typ": 400000.0
+    }
+   }
+  },
+  "LT1016": {
+   "kind": "comparator",
+   "doc": "LT1016 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/lt1016.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "LT1028": {
+   "kind": "opamp",
+   "doc": "LT1028 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/1028fd.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 75000000.0
+    },
+    "slew": {
+     "typ": 15000000.0
+    }
+   }
+  },
+  "LT1055": {
+   "kind": "opamp",
+   "doc": "LT1055 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/lt1055.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 5000000.0
+    },
+    "slew": {
+     "typ": 13000000.0
+    }
+   }
+  },
+  "LT1056": {
+   "kind": "opamp",
+   "doc": "LT1056 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/lt1055.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 6500000.0
+    },
+    "slew": {
+     "typ": 16000000.0
+    }
+   }
+  },
+  "LT1112": {
+   "kind": "opamp",
+   "doc": "LT1112 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/11124fe.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 750000.0
+    },
+    "slew": {
+     "typ": 160000.0
+    }
+   }
+  },
+  "LT1124": {
+   "kind": "opamp",
+   "doc": "LT1124 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/11245fb.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 12500000.0
+    },
+    "slew": {
+     "typ": 4500000.0
+    }
+   }
+  },
+  "LT1128": {
+   "kind": "opamp",
+   "doc": "LT1128 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/1028fd.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 20000000.0
+    },
+    "slew": {
+     "typ": 6000000.0
+    }
+   }
+  },
+  "LT1394": {
+   "kind": "comparator",
+   "doc": "LT1394 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/1394fc.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "LT1490": {
+   "kind": "opamp",
+   "doc": "LT1490 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/14901fb.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 200000.0
+    },
+    "slew": {
+     "typ": 70000.0
+    }
+   }
+  },
+  "LT1671": {
+   "kind": "comparator",
+   "doc": "LT1671 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/1671fa.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "LT1677": {
+   "kind": "opamp",
+   "doc": "LT1677 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/1677fa.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 7200000.0
+    },
+    "slew": {
+     "typ": 2500000.0
+    }
+   }
+  },
+  "LT1715": {
+   "kind": "comparator",
+   "doc": "LT1715 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/1715fa.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "LT1719": {
+   "kind": "comparator",
+   "doc": "LT1719 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/1719fa.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "LT1720": {
+   "kind": "comparator",
+   "doc": "LT1720 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/17201fb.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "LTC1050": {
+   "kind": "opamp",
+   "doc": "LTC1050 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/1050fb.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 2500000.0
+    },
+    "slew": {
+     "typ": 4000000.0
+    }
+   }
+  },
+  "LTC1440": {
+   "kind": "comparator",
+   "doc": "LTC1440 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/144012fa.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "LTC2050": {
+   "kind": "opamp",
+   "doc": "LTC2050 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/2050fe.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 3000000.0
+    },
+    "slew": {
+     "typ": 2000000.0
+    }
+   }
+  },
+  "LTC6752": {
+   "kind": "comparator",
+   "doc": "LTC6752 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/LTC6752.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "MAX907": {
+   "kind": "comparator",
+   "doc": "MAX907 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/MAX907-MAX909.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "MAX909": {
+   "kind": "comparator",
+   "doc": "MAX909 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/MAX907-MAX909.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "MAX961": {
+   "kind": "comparator",
+   "doc": "MAX961 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/MAX961-MAX999.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "MC1458": {
+   "kind": "opamp",
+   "doc": "MC1458 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/mc1458.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 500000.0
+    }
+   }
+  },
+  "MC33078": {
+   "kind": "opamp",
+   "doc": "MC33078 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/mc33078-d.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 16000000.0
+    },
+    "slew": {
+     "typ": 7000000.0
+    }
+   }
+  },
+  "MC33079": {
+   "kind": "opamp",
+   "doc": "MC33079 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/mc33078-d.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 16000000.0
+    },
+    "slew": {
+     "typ": 7000000.0
+    }
+   }
+  },
+  "MC33171": {
+   "kind": "opamp",
+   "doc": "MC33171 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/mc33171-d.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1800000.0
+    },
+    "slew": {
+     "typ": 2100000.0
+    }
+   }
+  },
+  "MC33172": {
+   "kind": "opamp",
+   "doc": "MC33172 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/mc33171-d.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1800000.0
+    },
+    "slew": {
+     "typ": 2100000.0
+    }
+   }
+  },
+  "MC34071": {
+   "kind": "opamp",
+   "doc": "MC34071 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/mc34071-d.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 4500000.0
+    },
+    "slew": {
+     "typ": 13000000.0
+    }
+   }
+  },
+  "MC34072": {
+   "kind": "opamp",
+   "doc": "MC34072 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/mc34071-d.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 4500000.0
+    },
+    "slew": {
+     "typ": 13000000.0
+    }
+   }
+  },
+  "MCP6001": {
+   "kind": "opamp",
+   "doc": "MCP6001 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/MCP6001-1R-1U-2-4-1-MHz-Low-Power-Op-Amp-DS20001733L.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 600000.0
+    }
+   }
+  },
+  "MCP6002": {
+   "kind": "opamp",
+   "doc": "MCP6002 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/MCP6001-1R-1U-2-4-1-MHz-Low-Power-Op-Amp-DS20001733L.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 600000.0
+    }
+   }
+  },
+  "MCP6004": {
+   "kind": "opamp",
+   "doc": "MCP6004 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/MCP6001-1R-1U-2-4-1-MHz-Low-Power-Op-Amp-DS20001733L.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 600000.0
+    }
+   }
+  },
+  "MCP601": {
+   "kind": "opamp",
+   "doc": "MCP601 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/21314g.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 2800000.0
+    },
+    "slew": {
+     "typ": 2300000.0
+    }
+   }
+  },
+  "MCP602": {
+   "kind": "opamp",
+   "doc": "MCP602 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/21314g.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 2800000.0
+    },
+    "slew": {
+     "typ": 2300000.0
+    }
+   }
+  },
+  "MCP6021": {
+   "kind": "opamp",
+   "doc": "MCP6021 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/20001685E.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 10000000.0
+    },
+    "slew": {
+     "typ": 7000000.0
+    }
+   }
+  },
+  "MCP6231": {
+   "kind": "opamp",
+   "doc": "MCP6231 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/21881e.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 300000.0
+    },
+    "slew": {
+     "typ": 150000.0
+    }
+   }
+  },
+  "MCP6241": {
+   "kind": "opamp",
+   "doc": "MCP6241 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/21882d.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 650000.0
+    },
+    "slew": {
+     "typ": 300000.0
+    }
+   }
+  },
+  "MCP6271": {
+   "kind": "opamp",
+   "doc": "MCP6271 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/21810F.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 2000000.0
+    },
+    "slew": {
+     "typ": 900000.0
+    }
+   }
+  },
+  "MCP6291": {
+   "kind": "opamp",
+   "doc": "MCP6291 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/21812E.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 10000000.0
+    },
+    "slew": {
+     "typ": 7000000.0
+    }
+   }
+  },
+  "MCP6541": {
+   "kind": "comparator",
+   "doc": "MCP6541 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/21696H.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "MCP6542": {
+   "kind": "comparator",
+   "doc": "MCP6542 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/21696H.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "MCP6546": {
+   "kind": "comparator",
+   "doc": "MCP6546 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/21714G.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "MCP6561": {
+   "kind": "comparator",
+   "doc": "MCP6561 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/22139C.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "MMBF4391": {
+   "kind": "jfet",
+   "doc": "MMBF4391 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/mmbf4391lt1-d.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.05,
+     "max": 0.15
+    },
+    "vgsoff": {
+     "min": 4,
+     "max": 10
+    }
+   }
+  },
+  "MMBF4392": {
+   "kind": "jfet",
+   "doc": "MMBF4392 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/mmbf4391lt1-d.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.025,
+     "max": 0.075
+    },
+    "vgsoff": {
+     "min": 2,
+     "max": 5
+    }
+   }
+  },
+  "MMBF4393": {
+   "kind": "jfet",
+   "doc": "MMBF4393 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/mmbf4391lt1-d.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.005,
+     "max": 0.03
+    },
+    "vgsoff": {
+     "min": 0.5,
+     "max": 3
+    }
+   }
+  },
+  "MMBF5457": {
+   "kind": "jfet",
+   "doc": "MMBF5457 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/mmbf5457-d.pdf",
+   "read": "remembered",
+   "fig": {
+    "idss": {
+     "min": 0.001,
+     "max": 0.005
+    },
+    "vgsoff": {
+     "min": 0.5,
+     "max": 6
+    }
+   }
+  },
+  "MMBFJ175": {
+   "kind": "jfet",
+   "doc": "MMBFJ175 datasheet",
+   "url": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.007,
+     "max": 0.07
+    },
+    "vgsoff": {
+     "min": 3,
+     "max": 6
+    }
+   }
+  },
+  "MMBFJ177": {
+   "kind": "jfet",
+   "doc": "MMBFJ177 datasheet",
+   "url": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.0015,
+     "max": 0.02
+    },
+    "vgsoff": {
+     "min": 0.8,
+     "max": 2.5
+    }
+   }
+  },
+  "MMBFJ309": {
+   "kind": "jfet",
+   "doc": "MMBFJ309 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/mmbfj309lt1-d.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.012,
+     "max": 0.03
+    },
+    "vgsoff": {
+     "min": 1,
+     "max": 4
+    }
+   }
+  },
+  "MMBFJ310": {
+   "kind": "jfet",
+   "doc": "MMBFJ310 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/mmbfj309lt1-d.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.024,
+     "max": 0.06
+    },
+    "vgsoff": {
+     "min": 2,
+     "max": 6.5
+    }
+   }
+  },
+  "MPF102": {
+   "kind": "jfet",
+   "doc": "MPF102 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/mpf102-d.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.002,
+     "max": 0.02
+    },
+    "vgsoff": {
+     "max": 8
+    }
+   }
+  },
+  "NCS2200": {
+   "kind": "comparator",
+   "doc": "NCS2200 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/ncs2200-d.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "NCS2250": {
+   "kind": "comparator",
+   "doc": "NCS2250 datasheet",
+   "url": "https://www.onsemi.com/pdf/datasheet/ncs2250-d.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "NDS0605": {
+   "kind": "pmos",
+   "doc": "NDS0605 datasheet",
+   "url": "https://www.onsemi.com/download/data-sheet/pdf/NDS0605-D.PDF",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 3.0
+    },
+    "rds": {
+     "max": 5.0
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "NDS7002A": {
+   "kind": "nmos",
+   "doc": "NDS7002A datasheet",
+   "url": "https://www.onsemi.com/download/data-sheet/pdf/nds7002a-d.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 2.5
+    },
+    "rds": {
+     "max": 2.0,
+     "typ": 1.2
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "NE5532": {
+   "kind": "opamp",
+   "doc": "NE5532 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/ne5532.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 12000000.0
+    },
+    "slew": {
+     "typ": 5000000.0
+    }
+   }
+  },
+  "NE5534": {
+   "kind": "opamp",
+   "doc": "NE5534 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/ne5534.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 10000000.0
+    },
+    "slew": {
+     "typ": 13000000.0
+    }
+   }
+  },
+  "NJM2068": {
+   "kind": "opamp",
+   "doc": "NJM2068 datasheet",
+   "url": "https://www.nisshinbo-microdevices.co.jp/en/pdf/datasheet/NJM2068_E.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 27000000.0
+    },
+    "slew": {
+     "typ": 6000000.0
+    }
+   }
+  },
+  "NJM4558": {
+   "kind": "opamp",
+   "doc": "NJM4558 datasheet",
+   "url": "https://www.nisshinbo-microdevices.co.jp/en/pdf/datasheet/NJM4558_E.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 3000000.0
+    },
+    "slew": {
+     "typ": 1000000.0
+    }
+   }
+  },
+  "NJM4580": {
+   "kind": "opamp",
+   "doc": "NJM4580 datasheet",
+   "url": "https://www.nisshinbo-microdevices.co.jp/en/pdf/datasheet/NJM4580_E.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 15000000.0
+    },
+    "slew": {
+     "typ": 5000000.0
+    }
+   }
+  },
+  "NVMFS6H824NLT1G": {
+   "kind": "nmos",
+   "doc": "NVMFS6H824NLT1G datasheet",
+   "url": "https://www.onsemi.com/download/data-sheet/pdf/nvmfs6h824nl-d.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.2,
+     "max": 2.5
+    },
+    "rds": {
+     "max": 0.004,
+     "typ": 0.0033
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "OP07": {
+   "kind": "opamp",
+   "doc": "OP07 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/OP07.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 600000.0
+    },
+    "slew": {
+     "typ": 300000.0
+    }
+   }
+  },
+  "OP177": {
+   "kind": "opamp",
+   "doc": "OP177 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/OP177.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 600000.0
+    },
+    "slew": {
+     "typ": 300000.0
+    }
+   }
+  },
+  "OP184": {
+   "kind": "opamp",
+   "doc": "OP184 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/OP184_284_484.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 4250000.0
+    },
+    "slew": {
+     "typ": 4000000.0
+    }
+   }
+  },
+  "OP27": {
+   "kind": "opamp",
+   "doc": "OP27 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/OP27.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 8000000.0
+    },
+    "slew": {
+     "typ": 2800000.0
+    }
+   }
+  },
+  "OP275": {
+   "kind": "opamp",
+   "doc": "OP275 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/OP275.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 9000000.0
+    },
+    "slew": {
+     "typ": 22000000.0
+    }
+   }
+  },
+  "OP284": {
+   "kind": "opamp",
+   "doc": "OP284 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/OP184_284_484.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 4250000.0
+    },
+    "slew": {
+     "typ": 4000000.0
+    }
+   }
+  },
+  "OP297": {
+   "kind": "opamp",
+   "doc": "OP297 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/OP297.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 500000.0
+    },
+    "slew": {
+     "typ": 150000.0
+    }
+   }
+  },
+  "OP37": {
+   "kind": "opamp",
+   "doc": "OP37 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/OP37.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 63000000.0
+    },
+    "slew": {
+     "typ": 17000000.0
+    }
+   }
+  },
+  "OP77": {
+   "kind": "opamp",
+   "doc": "OP77 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/OP77.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 600000.0
+    },
+    "slew": {
+     "typ": 300000.0
+    }
+   }
+  },
+  "OP97": {
+   "kind": "opamp",
+   "doc": "OP97 datasheet",
+   "url": "https://www.analog.com/media/en/technical-documentation/data-sheets/OP97.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 900000.0
+    },
+    "slew": {
+     "typ": 200000.0
+    }
+   }
+  },
+  "OPA134": {
+   "kind": "opamp",
+   "doc": "OPA134 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa134.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 8000000.0
+    },
+    "slew": {
+     "typ": 20000000.0
+    }
+   }
+  },
+  "OPA1612": {
+   "kind": "opamp",
+   "doc": "OPA1612 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa1612.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 40000000.0
+    },
+    "slew": {
+     "typ": 27000000.0
+    }
+   }
+  },
+  "OPA171": {
+   "kind": "opamp",
+   "doc": "OPA171 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa171.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 3000000.0
+    },
+    "slew": {
+     "typ": 1500000.0
+    }
+   }
+  },
+  "OPA172": {
+   "kind": "opamp",
+   "doc": "OPA172 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa172.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 10000000.0
+    },
+    "slew": {
+     "typ": 10000000.0
+    }
+   }
+  },
+  "OPA188": {
+   "kind": "opamp",
+   "doc": "OPA188 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa188.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 2000000.0
+    },
+    "slew": {
+     "typ": 800000.0
+    }
+   }
+  },
+  "OPA192": {
+   "kind": "opamp",
+   "doc": "OPA192 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa192.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 10000000.0
+    },
+    "slew": {
+     "typ": 20000000.0
+    }
+   }
+  },
+  "OPA2134": {
+   "kind": "opamp",
+   "doc": "TI OPA134 / OPA2134 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa2134.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 8000000.0
+    },
+    "slew": {
+     "typ": 20000000.0
+    },
+    "vos": {
+     "typ": 0.0005,
+     "max": 0.002
+    },
+    "ib": {
+     "typ": 5e-12
+    },
+    "noise": {
+     "typ": 8e-09
+    },
+    "vsupply": {
+     "min": 5,
+     "max": 36
+    }
+   },
+   "note": {},
+   "reads": {
+    "gbw": "audit",
+    "slew": "audit"
+   }
+  },
+  "OPA2172": {
+   "kind": "opamp",
+   "doc": "OPA2172 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa2172.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 10000000.0
+    },
+    "slew": {
+     "typ": 10000000.0
+    }
+   }
+  },
+  "OPA2227": {
+   "kind": "opamp",
+   "doc": "OPA2227 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa2227.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 8000000.0
+    },
+    "slew": {
+     "typ": 2300000.0
+    }
+   }
+  },
+  "OPA227": {
+   "kind": "opamp",
+   "doc": "OPA227 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa227.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 8000000.0
+    },
+    "slew": {
+     "typ": 2300000.0
+    }
+   }
+  },
+  "OPA2277": {
+   "kind": "opamp",
+   "doc": "OPA2277 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa2277.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 800000.0
+    }
+   }
+  },
+  "OPA2604": {
+   "kind": "opamp",
+   "doc": "OPA2604 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa2604.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 20000000.0
+    },
+    "slew": {
+     "typ": 25000000.0
+    }
+   }
+  },
+  "OPA277": {
+   "kind": "opamp",
+   "doc": "OPA277 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa277.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 800000.0
+    }
+   }
+  },
+  "OPA333": {
+   "kind": "opamp",
+   "doc": "OPA333 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa333.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 350000.0
+    },
+    "slew": {
+     "typ": 160000.0
+    }
+   }
+  },
+  "OPA340": {
+   "kind": "opamp",
+   "doc": "OPA340 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa340.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 5500000.0
+    },
+    "slew": {
+     "typ": 6000000.0
+    }
+   }
+  },
+  "OPA350": {
+   "kind": "opamp",
+   "doc": "OPA350 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa350.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 38000000.0
+    },
+    "slew": {
+     "typ": 22000000.0
+    }
+   }
+  },
+  "OPA365": {
+   "kind": "opamp",
+   "doc": "OPA365 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa365.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 50000000.0
+    },
+    "slew": {
+     "typ": 25000000.0
+    }
+   }
+  },
+  "OPA376": {
+   "kind": "opamp",
+   "doc": "OPA376 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa376.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 5500000.0
+    },
+    "slew": {
+     "typ": 2000000.0
+    }
+   }
+  },
+  "OPA604": {
+   "kind": "opamp",
+   "doc": "OPA604 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 20000000.0
+    },
+    "slew": {
+     "typ": 25000000.0
+    }
+   }
+  },
+  "OPA627": {
+   "kind": "opamp",
+   "doc": "OPA627 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/opa627.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 16000000.0
+    },
+    "slew": {
+     "typ": 55000000.0
+    }
+   }
+  },
+  "PMBF4393": {
+   "kind": "jfet",
+   "doc": "PMBF4393 datasheet",
+   "url": "https://assets.nexperia.com/documents/data-sheet/PMBF4391_4392_4393.pdf",
+   "read": "remembered",
+   "fig": {
+    "idss": {
+     "min": 0.005,
+     "max": 0.03
+    },
+    "vgsoff": {
+     "min": 0.5,
+     "max": 3
+    }
+   }
+  },
+  "PN4117": {
+   "kind": "jfet",
+   "doc": "PN4117 datasheet",
+   "url": "https://mouser.com/datasheet/2/676/InterFET_2N4117_19A r01 (2)-1217134.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 3e-05,
+     "max": 9e-05
+    },
+    "vgsoff": {
+     "min": 0.6,
+     "max": 1.8
+    }
+   }
+  },
+  "RC4558": {
+   "kind": "opamp",
+   "doc": "RC4558 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/rc4558.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 4000000.0
+    },
+    "slew": {
+     "typ": 2200000.0
+    }
+   }
+  },
+  "SI7489DP": {
+   "kind": "pmos",
+   "doc": "Si7489DP datasheet",
+   "url": "https://www.vishay.com/docs/73436/si7489dp.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 3.0
+    },
+    "rds": {
+     "max": 0.041,
+     "typ": 0.033
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "SQJ910AEPQ1": {
+   "kind": "nmos",
+   "doc": "SQJ910AEP_Q1 datasheet",
+   "url": "https://www.vishay.com/docs/63748/sqj910aep.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.5,
+     "max": 2.5
+    },
+    "rds": {
+     "max": 0.007,
+     "typ": 0.0058
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "SQJ910AEPQ2": {
+   "kind": "nmos",
+   "doc": "SQJ910AEP_Q2 datasheet",
+   "url": "https://www.vishay.com/docs/63748/sqj910aep.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.5,
+     "max": 2.5
+    },
+    "rds": {
+     "max": 0.007,
+     "typ": 0.0058
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "STP10P6F6": {
+   "kind": "pmos",
+   "doc": "STP10P6F6 datasheet",
+   "url": "https://www.st.com/resource/en/datasheet/stp10p6f6.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.16,
+     "typ": 0.13
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "STP12NM50": {
+   "kind": "nmos",
+   "doc": "STP12NM50 datasheet",
+   "url": "https://www.st.com/resource/en/datasheet/stp12nm50.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 3.0,
+     "max": 5.0
+    },
+    "rds": {
+     "max": 0.35
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "STP16NF06": {
+   "kind": "nmos",
+   "doc": "STP16NF06 datasheet",
+   "url": "https://www.st.com/resource/en/datasheet/stp16nf06.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.1
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "STP55NF06": {
+   "kind": "nmos",
+   "doc": "STP55NF06 datasheet",
+   "url": "https://www.st.com/resource/en/datasheet/stb55nf06.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.018
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "STP75NF75": {
+   "kind": "nmos",
+   "doc": "STP75NF75 datasheet",
+   "url": "https://www.st.com/resource/en/datasheet/stb75nf75.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 2.0,
+     "max": 4.0
+    },
+    "rds": {
+     "max": 0.011
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "TL061": {
+   "kind": "opamp",
+   "doc": "TL061 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tl061.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 3500000.0
+    }
+   }
+  },
+  "TL062": {
+   "kind": "opamp",
+   "doc": "TL062 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tl062.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 3500000.0
+    }
+   }
+  },
+  "TL064": {
+   "kind": "opamp",
+   "doc": "TL064 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tl064.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 3500000.0
+    }
+   }
+  },
+  "TL071": {
+   "kind": "opamp",
+   "doc": "TL071 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tl071.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 5250000.0
+    },
+    "slew": {
+     "typ": 20000000.0
+    }
+   }
+  },
+  "TL072": {
+   "kind": "opamp",
+   "doc": "TI TL07x datasheet (TL07xH, the current TL072 die), 5 V to 40 V table",
+   "url": "https://www.ti.com/lit/ds/symlink/tl072.pdf",
+   "read": "fetched",
+   "fig": {
+    "gbw": {
+     "typ": 5250000.0
+    },
+    "slew": {
+     "typ": 20000000.0
+    },
+    "vos": {
+     "typ": 0.001,
+     "max": 0.004
+    },
+    "ib": {
+     "typ": 1e-12,
+     "max": 3e-10
+    }
+   },
+   "note": {
+    "vos": "TL07xH, VS = 40 V",
+    "ib": "TL07xH, DCK and DBV packages"
+   },
+   "reads": {}
+  },
+  "TL074": {
+   "kind": "opamp",
+   "doc": "TL074 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tl074.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 5250000.0
+    },
+    "slew": {
+     "typ": 20000000.0
+    }
+   }
+  },
+  "TL081": {
+   "kind": "opamp",
+   "doc": "TL081 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tl081.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 5250000.0
+    },
+    "slew": {
+     "typ": 20000000.0
+    }
+   }
+  },
+  "TL082": {
+   "kind": "opamp",
+   "doc": "TL082 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tl082.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 5250000.0
+    },
+    "slew": {
+     "typ": 20000000.0
+    }
+   }
+  },
+  "TL084": {
+   "kind": "opamp",
+   "doc": "TL084 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tl084.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 5250000.0
+    },
+    "slew": {
+     "typ": 20000000.0
+    }
+   }
+  },
+  "TL331": {
+   "kind": "comparator",
+   "doc": "TL331 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tl331.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "TL431": {
+   "kind": "reference",
+   "doc": "TI TL431 datasheet, TL431C table",
+   "url": "https://www.ti.com/lit/ds/symlink/tl431.pdf",
+   "read": "fetched",
+   "fig": {
+    "vref": {
+     "typ": 2.495,
+     "min": 2.44,
+     "max": 2.55
+    },
+    "zka": {
+     "typ": 0.2,
+     "max": 0.5
+    },
+    "imin": {
+     "typ": 0.0004,
+     "max": 0.001
+    }
+   },
+   "note": {
+    "vref": "TL431C, VKA = Vref, IKA = 10 mA",
+    "zka": "IKA = 1 mA to 100 mA, f below 1 kHz"
+   }
+  },
+  "TLC2272": {
+   "kind": "opamp",
+   "doc": "TLC2272 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlc2272.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 2180000.0
+    },
+    "slew": {
+     "typ": 3600000.0
+    }
+   }
+  },
+  "TLC2274": {
+   "kind": "opamp",
+   "doc": "TLC2274 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlc2274.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 2180000.0
+    },
+    "slew": {
+     "typ": 3600000.0
+    }
+   }
+  },
+  "TLC339": {
+   "kind": "comparator",
+   "doc": "TLC339 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlc339.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "TLC3702": {
+   "kind": "comparator",
+   "doc": "TLC3702 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlc3702.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "TLC372": {
+   "kind": "comparator",
+   "doc": "TLC372 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlc372.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "TLC393": {
+   "kind": "comparator",
+   "doc": "TLC393 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlc393.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "TLV1701": {
+   "kind": "comparator",
+   "doc": "TLV1701 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv1701.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "TLV1805": {
+   "kind": "comparator",
+   "doc": "TLV1805 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv1805.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "TLV2372": {
+   "kind": "opamp",
+   "doc": "TLV2372 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv2372.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 2400000.0
+    },
+    "slew": {
+     "typ": 2400000.0
+    }
+   }
+  },
+  "TLV271": {
+   "kind": "opamp",
+   "doc": "TLV271 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv271.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 3000000.0
+    },
+    "slew": {
+     "typ": 2400000.0
+    }
+   }
+  },
+  "TLV272": {
+   "kind": "opamp",
+   "doc": "TLV272 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv272.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 3000000.0
+    },
+    "slew": {
+     "typ": 2400000.0
+    }
+   }
+  },
+  "TLV3011": {
+   "kind": "comparator",
+   "doc": "TLV3011 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv3011.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "TLV3012": {
+   "kind": "comparator",
+   "doc": "TLV3012 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv3012.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "TLV3201": {
+   "kind": "comparator",
+   "doc": "TLV3201 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv3201.pdf",
+   "read": "audit",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "TLV3501": {
+   "kind": "comparator",
+   "doc": "TLV3501 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv3501.pdf",
+   "read": "audit",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "TLV7011": {
+   "kind": "comparator",
+   "doc": "TLV7011 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv7011.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "TLV7021": {
+   "kind": "comparator",
+   "doc": "TLV7021 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv7021.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "TLV9001": {
+   "kind": "opamp",
+   "doc": "TLV9001 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv9001.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 2500000.0
+    }
+   }
+  },
+  "TLV9002": {
+   "kind": "opamp",
+   "doc": "TLV9002 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv9002.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 2500000.0
+    }
+   }
+  },
+  "TLV9022": {
+   "kind": "comparator",
+   "doc": "TLV9022 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv9022.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "open collector"
+   }
+  },
+  "TLV9032": {
+   "kind": "comparator",
+   "doc": "TLV9032 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv9032.pdf",
+   "read": "remembered",
+   "fig": {},
+   "text": {
+    "out_type": "push-pull"
+   }
+  },
+  "TLV9062": {
+   "kind": "opamp",
+   "doc": "TLV9062 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/tlv9062.pdf",
+   "read": "remembered",
+   "fig": {
+    "gbw": {
+     "typ": 10000000.0
+    },
+    "slew": {
+     "typ": 6500000.0
+    }
+   }
+  },
+  "TP0610": {
+   "kind": "pmos",
+   "doc": "TP0610 datasheet",
+   "url": "https://www.vishay.com/docs/71411/tp0610k.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.0,
+     "max": 2.4
+    },
+    "rds": {
+     "max": 10.0
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "U309": {
+   "kind": "jfet",
+   "doc": "U309 datasheet",
+   "url": "https://www.farnell.com/datasheets/19056.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.012,
+     "max": 0.03
+    },
+    "vgsoff": {
+     "min": 1,
+     "max": 4
+    }
+   }
+  },
+  "U310": {
+   "kind": "jfet",
+   "doc": "U310 datasheet",
+   "url": "https://www.farnell.com/datasheets/19056.pdf",
+   "read": "audit",
+   "fig": {
+    "idss": {
+     "min": 0.024,
+     "max": 0.06
+    },
+    "vgsoff": {
+     "min": 2.5,
+     "max": 6
+    }
+   }
+  },
+  "UA741": {
+   "kind": "opamp",
+   "doc": "UA741 datasheet",
+   "url": "https://www.ti.com/lit/ds/symlink/ua741.pdf",
+   "read": "audit",
+   "fig": {
+    "gbw": {
+     "typ": 1000000.0
+    },
+    "slew": {
+     "typ": 500000.0
+    }
+   }
+  },
+  "VP0106": {
+   "kind": "pmos",
+   "doc": "VP0106 datasheet",
+   "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/VP0106%20C082313.pdf",
+   "read": "remembered",
+   "fig": {
+    "vth": {
+     "min": 1.5,
+     "max": 3.5
+    },
+    "rds": {
+     "max": 8.0
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "ZVN2106A": {
+   "kind": "nmos",
+   "doc": "ZVN2106A datasheet",
+   "url": "https://www.diodes.com/datasheet/download/ZVN2106A.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.8,
+     "max": 2.4
+    },
+    "rds": {
+     "max": 2.0
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "ZVN3306A": {
+   "kind": "nmos",
+   "doc": "ZVN3306A datasheet",
+   "url": "https://www.diodes.com/assets/Datasheets/ZVN3306A.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 0.8,
+     "max": 2.4
+    },
+    "rds": {
+     "max": 5.0
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "ZVP2106A": {
+   "kind": "pmos",
+   "doc": "ZVP2106A datasheet",
+   "url": "https://www.diodes.com/assets/Datasheets/ZVP2106A.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.5,
+     "max": 3.5
+    },
+    "rds": {
+     "max": 5.0
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  },
+  "ZVP3306A": {
+   "kind": "pmos",
+   "doc": "ZVP3306A datasheet",
+   "url": "https://www.diodes.com/datasheet/download/ZVP3306A.pdf",
+   "read": "audit",
+   "fig": {
+    "vth": {
+     "min": 1.5,
+     "max": 3.5
+    },
+    "rds": {
+     "max": 14.0
+    }
+   },
+   "note": {
+    "rds": "Vgs = 10 V"
+   }
+  }
+ }
+}

@@ -209,6 +209,7 @@ async function assign(part: Part, picked: Model) {
 }
 
 import { mismatchOfModel, mismatchSentence, MARK_TEXT } from '@/panels/library/datasheetMismatch';
+import { ModelKeyFigures } from '@/panels/library/KeyFiguresView';
 import { DatasheetNote } from '@/panels/library/DatasheetNote';
 
 function LibraryTab({ part }: { part: Part }) {
@@ -273,6 +274,7 @@ function LibraryTab({ part }: { part: Part }) {
         {pick ? <>
           <h3>{pick.mpn}</h3>
           <p class="muted">{pick.desc}</p>
+          {pick.dialect !== 'BSPART' && <><h4 class="kf-h">Key figures</h4><ModelKeyFigures m={pick} /></>}
           <table class="meas spec"><tbody>{specRows(pick).map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{v}</td></tr>)}</tbody></table>
           {mismatchOfModel(pick) && <DatasheetNote rec={mismatchOfModel(pick)!} />}
           <button class="btn2 pri" onClick={() => { assign(part, pick); closeDialog(); }}>Assign {pick.mpn}</button>

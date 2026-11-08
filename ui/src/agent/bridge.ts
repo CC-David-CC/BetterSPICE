@@ -559,6 +559,8 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
   parts_list: p => partsList(p),
   'parts.get': p => partsGet(p),
   parts_get: p => partsGet(p),
+  model_info: p => modelInfoTool(p),
+  'model.info': p => modelInfoTool(p),
   'symbols.list': p => symbolsList(p),
   symbols_list: p => symbolsList(p),
   get_engine_input: () => ({ path: C.filePath.peek(), doc: engineInputDoc() }),
@@ -684,6 +686,41 @@ async function partsGet(p: Json) {
   const def = Object.entries((C.root.peek() as any).partDefs || {}).find(([k]) => k.toLowerCase() === ref.toLowerCase());
   if (def) return { id: 'doc:' + def[0], kind: 'part', source: 'document', name: def[0], data: def[1] };
   throw new RpcError(E_TOOL, `No part "${ref}" in the user library, parts/library or this document. Call parts.list to see the ids.`);
+}
+/** Key figures of a placed part (`part`: its id) or of a catalog model (`id`: catalog id or part number). `measure: true` runs
+ *  the bench in the desktop app when the catalog stores no result for the model (it can take a minute). */
+async function modelInfoTool(p: Json) {
+  const store = await import('../panels/library/figureStore');
+  const kf = await import('../panels/library/keyfigures');
+  let d: Awaited<ReturnType<typeof store.descOfPart>> = null;
+  if (p.part !== undefined) {
+    const part = C.doc.peek().parts.find(x => x.id === String(p.part));
+    if (!part) throw new RpcError(E_TOOL, `No part "${String(p.part)}" in the open circuit. Call get_circuit for the ids.`);
+    d = await store.descOfPart(part);
+    if (!d) throw new RpcError(E_TOOL, `${part.id} has no vendor model, so it has no key figures. Assign one from the library first.`);
+  } else {
+    const q = String(need(p.id ?? p.mpn ?? p.query ?? p.modelId, 'id'));
+    const cat = await import('../panels/library/catalog');
+    await cat.loadCatalog();
+    for (const k of kf.FIGURE_KINDS) {
+      const s = await store.loadStored(k);
+      if (s && s[q]) { d = { id: q, kind: k, mpn: q }; break; }
+    }
+    if (!d) {
+      await cat.ensureAll();
+      const ql = q.toLowerCase();
+      const hit = cat.models.peek().find(m => (m.id === q || m.mpn.toLowerCase() === ql) && (!p.kind || m.kind === p.kind));
+      d = hit ? store.descOfModel(hit) : null;
+    }
+    if (!d) throw new RpcError(E_TOOL, `No model "${q}" of a kind with key figures in the catalog. The match is on the catalog id or the part number.`);
+  }
+  if (p.measure === true) await store.measureNow(d);
+  const st = await store.figuresFor(d);
+  return {
+    id: d.id, mpn: d.mpn, kind: d.kind, storedBenchResults: st.stored, encrypted: st.encrypted, canMeasure: st.canMeasure,
+    ...(st.failure ? { failure: st.failure } : {}),
+    keyFigures: st.set ?? null, lines: st.set ? st.set.figures.map(f => kf.figureLine(f)) : [],
+  };
 }
 async function symbolsList(p: Json) {
   const L = await userLib();

@@ -1,0 +1,17 @@
+{
+  "cases": [
+    {"name": "LM358", "kind": "opamp", "mpn": "LM358", "m": {"a0_db": 103.87, "gbw": 810196.0, "headroom": 1.10915, "iq": 0.00021641, "pm": 69.7323, "slew": 222550.0, "vos": -0.000386336, "vout_max": 3.54428, "vout_min": -4.23742, "vs": 5.0, "zout": 850.455}},
+    {"name": "TL072 offset floor", "kind": "opamp", "mpn": "TL072", "m": {"a0_db": 105.964, "gbw": 4479940.0, "iq": 0.00140679, "slew": 14086400.0, "vos": -5.65495e-12, "vs": 5.0}},
+    {"name": "LM7805", "kind": "regulator", "mpn": "LM7805", "m": {"iq": 0.00758043, "line_reg": 0.000233695, "rout": 0.00199614, "vdo": 1.3486, "vnom": 5.0, "vout": 5.00414}},
+    {"name": "op-amp biased input", "kind": "opamp", "mpn": "OPGND", "m": {"a0_db": 99.96, "gbw": 995994.5, "headroom": 2.56, "input_bias": 2.25, "iq": 0.000775, "pm": 90.0, "slew": 5424583.0, "vos": -2.26e-5, "vout_max": 4.925, "vout_min": 0.0498, "vs": 5.0, "zout": 50.0}},
+    {"name": "LM317 adjustable", "kind": "regulator", "mpn": "LM317", "pins": ["1", "2", "3"], "m": {"iq": 0.00543981, "line_reg": 0.000910055, "rout": 0.0116873, "vdo": 1.49059, "vout": 5.22058}},
+    {"name": "IRF540N", "kind": "nmos", "mpn": "irf540n", "m": {"id_max_vgs": 0.996328, "rds_on": 0.0369015, "vth_250u": 3.5506}},
+    {"name": "1N4733A", "kind": "zener", "mpn": "1N4733A", "m": {"ir_5v": 0.0107733, "vbr_1m": 4.8359, "vf_1": 1.28119, "vf_100m": 0.657558, "vf_10m": 0.534711, "vf_1m": 0.45796}},
+    {"name": "1N4148", "kind": "diode", "mpn": "1N4148", "m": {"ir_5v": 4.28086e-09, "vbr_1m": 99.9703, "vf_1": 1.65146, "vf_100m": 0.945309, "vf_10m": 0.740416, "vf_1m": 0.61048}},
+    {"name": "LM393", "kind": "comparator", "mpn": "LM393", "m": {"iq": 0.000628367, "tpd": 3.43173e-07, "voh": 5.0, "vol": 0.0501602, "vp": 5.0, "vth": 2.50096}},
+    {"name": "TL431", "kind": "reference", "mpn": "TL431", "m": {"rout": 0.316558, "vref": 2.49669}},
+    {"name": "2N3904 variant", "kind": "npn", "mpn": "2N3904_C", "m": {"hfe_1m": 130.2, "hfe_10m": 142.0, "vbe_1m": 0.66, "vaf_est": 74.0, "ic_ib100u_5v": 0.0136}},
+    {"name": "no bench result", "kind": "nmos", "mpn": "IRF540N"},
+    {"name": "unknown kind", "kind": "other", "mpn": "X"}
+  ]
+}

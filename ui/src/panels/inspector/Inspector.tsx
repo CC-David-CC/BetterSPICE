@@ -38,6 +38,7 @@ import { XfmrEditor, XfmrCalc } from './XfmrEditor';
 import { CmcCurves } from './CmcCurves';
 import { mismatchOfPart, mismatchSentence, MARK_TEXT } from '@/panels/library/datasheetMismatch';
 import { DatasheetNote } from '@/panels/library/DatasheetNote';
+import { PartKeyFigures } from '@/panels/library/KeyFiguresView';
 import { PREVIEW_TYPES } from '@/engine/sourcewave';
 import { paramRefusal } from '@/engine/wasm';
 
@@ -289,6 +290,11 @@ export function Inspector() {
               {hasVendorModel(part) && <button class="linkbtn" data-edit-copy title={edited ? 'The edited copy of the model text' : "Copy the vendor's model text into this circuit and change values in it; the vendor file is untouched"} onClick={() => openModelDialog(part.id, 'text')}>{edited ? 'Model text…' : 'Edit a copy of this model…'}</button>}
               {model && <button class="linkbtn" title="Back to the generic part: Simulate no longer loads the vendor model; the values stay" onClick={() => removeModel(part)}>Remove model</button>}
             </div>
+          </Section>
+        )}
+        {!group && model && part.type !== 'gnd' && (
+          <Section id="figures" title="Key figures" aside="vendor model">
+            <PartKeyFigures part={part} />
           </Section>
         )}
       </>}
