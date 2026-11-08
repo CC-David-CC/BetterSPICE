@@ -256,6 +256,34 @@
               "iq": {
                 "$ref": "#/$defs/quantity",
                 "description": "Supply current (I_DD), unit A, range 0..1. Electrical Characteristics, row \"Supply Current\" at full rate."
+              },
+              "sinad": {
+                "$ref": "#/$defs/quantity",
+                "description": "Signal-to-noise-and-distortion (SINAD), unit dB, range 10..140. Dynamic Performance table, row \"SINAD\" at the stated input frequency."
+              },
+              "sfdr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Spurious-free dynamic range (SFDR), unit dB, range 10..160. Dynamic Performance table, row \"SFDR\"."
+              },
+              "thd": {
+                "$ref": "#/$defs/quantity",
+                "description": "Total harmonic distortion (THD), unit dB, range -160..0. Dynamic Performance table, row \"THD\" (negative dB)."
+              },
+              "gain_err": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gain error (E_G), unit %, range 0..20. DC Accuracy table, row \"Gain Error\"."
+              },
+              "offset_err": {
+                "$ref": "#/$defs/quantity",
+                "description": "Offset error (E_OS), unit V, range 0..1. DC Accuracy table, row \"Offset Error\"."
+              },
+              "t_ap": {
+                "$ref": "#/$defs/quantity",
+                "description": "Aperture jitter (t_j), unit s, range 1e-15..1e-09. Dynamic Performance or Timing table, row \"Aperture Jitter\"."
+              },
+              "p_diss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power consumption (P), unit W, range 1e-06..10. Electrical Characteristics, row \"Power Dissipation\" at the stated rate."
               }
             },
             "required": ["bits", "fs", "vref"]
@@ -351,6 +379,34 @@
               "vout_min_over_vin": {
                 "$ref": "#/$defs/quantity",
                 "description": "Minimum V_OUT above V_IN (V_OUT − V_IN), unit V, range 0..100. Application Information: a boost cannot regulate when V_IN approaches V_OUT; note the stated margin (output then follows V_IN − V_F)."
+              },
+              "vfb": {
+                "$ref": "#/$defs/quantity",
+                "description": "Feedback reference voltage (V_FB), unit V, range 0.1..5. Electrical Characteristics, row \"Feedback Voltage\" or \"Reference Voltage\" (V_FB)."
+              },
+              "ton_min": {
+                "$ref": "#/$defs/quantity",
+                "description": "Minimum on-time (t_on(min)), unit s, range 1e-09..1e-05. Electrical Characteristics, row \"Minimum On-Time\"."
+              },
+              "iq_shdn": {
+                "$ref": "#/$defs/quantity",
+                "description": "Shutdown current (I_SD), unit A, range 0..0.01. Electrical Characteristics, row \"Shutdown Current\" with EN low."
+              },
+              "uvlo_on": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input undervoltage lockout, rising (V_UVLO), unit V, range 0.5..60. Electrical Characteristics, row \"UVLO Threshold, Rising\"."
+              },
+              "uvlo_off": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input undervoltage lockout, falling (V_UVLO), unit V, range 0.5..60. Electrical Characteristics, row \"UVLO Threshold, Falling\"."
+              },
+              "line_reg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Line regulation (ΔV/ΔV_IN), unit %/V, range 0..10. Electrical Characteristics, row \"Line Regulation\"."
+              },
+              "load_reg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Load regulation (ΔV/ΔI), unit %, range 0..10. Electrical Characteristics, row \"Load Regulation\"."
               }
             },
             "required": ["vin", "vout", "iout_max", "eff", "fsw"]
@@ -382,6 +438,10 @@
               "pd_max": {
                 "$ref": "#/$defs/quantity",
                 "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              },
+              "tsd": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal shutdown temperature (T_SD), unit C, range 100..200. Electrical Characteristics, row \"Thermal Shutdown\"."
               }
             }
           }
@@ -442,6 +502,42 @@
               "l_value": {
                 "$ref": "#/$defs/quantity",
                 "description": "Inductor value (module / recommended) (L), unit H, range 0..1. Module: BOM or schematic; IC: Application Information \"Inductor Selection\" table."
+              },
+              "vfb": {
+                "$ref": "#/$defs/quantity",
+                "description": "Feedback reference voltage (V_FB), unit V, range 0.1..5. Electrical Characteristics, row \"Feedback Voltage\" or \"Reference Voltage\" (V_FB)."
+              },
+              "dmax": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum duty cycle (D_max), unit 1, range 0.1..1. Electrical Characteristics, row \"Maximum Duty Cycle\"."
+              },
+              "ton_min": {
+                "$ref": "#/$defs/quantity",
+                "description": "Minimum on-time (t_on(min)), unit s, range 1e-09..1e-05. Electrical Characteristics, row \"Minimum On-Time\"."
+              },
+              "iq_shdn": {
+                "$ref": "#/$defs/quantity",
+                "description": "Shutdown current (I_SD), unit A, range 0..0.01. Electrical Characteristics, row \"Shutdown Current\" with EN low."
+              },
+              "uvlo_on": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input undervoltage lockout, rising (V_UVLO), unit V, range 0.5..60. Electrical Characteristics, row \"UVLO Threshold, Rising\"."
+              },
+              "uvlo_off": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input undervoltage lockout, falling (V_UVLO), unit V, range 0.5..60. Electrical Characteristics, row \"UVLO Threshold, Falling\"."
+              },
+              "rdson_low": {
+                "$ref": "#/$defs/quantity",
+                "description": "Low-side switch on-resistance (R_DS(on)), unit Ohm, range 0.0001..10. Electrical Characteristics, row \"Low-Side MOSFET On-Resistance\" (synchronous parts)."
+              },
+              "line_reg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Line regulation (ΔV/ΔV_IN), unit %/V, range 0..10. Electrical Characteristics, row \"Line Regulation\"."
+              },
+              "load_reg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Load regulation (ΔV/ΔI), unit %, range 0..10. Electrical Characteristics, row \"Load Regulation\"."
               }
             },
             "required": ["vin", "vout", "iout_max", "eff", "fsw"]
@@ -473,6 +569,10 @@
               "pd_max": {
                 "$ref": "#/$defs/quantity",
                 "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              },
+              "tsd": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal shutdown temperature (T_SD), unit C, range 100..200. Electrical Characteristics, row \"Thermal Shutdown\"."
               }
             }
           }
@@ -529,6 +629,26 @@
               "lifetime": {
                 "$ref": "#/$defs/quantity",
                 "description": "Endurance (load life) (L_life), unit h, range 0..10000000.0. Specifications, row \"Endurance\" or \"Load Life\": hours at the maximum category temperature."
+              },
+              "tc_pct": {
+                "$ref": "#/$defs/quantity",
+                "description": "Capacitance change over temperature (ΔC/C), unit %, range 0.001..90. Dielectric code: X7R is ±15 %, X5R ±15 %, C0G ±0.3 % (30 ppm/°C), Y5V +22/−82 %. Or the \"Capacitance vs Temperature\" graph."
+              },
+              "srf": {
+                "$ref": "#/$defs/quantity",
+                "description": "Self-resonant frequency (f_SRF), unit Hz, range 1000.0..100000000000.0. Impedance vs frequency graph: the frequency of the lowest impedance, or the SRF row."
+              },
+              "insulation_r": {
+                "$ref": "#/$defs/quantity",
+                "description": "Insulation resistance (IR), unit Ohm, range 1000.0..1e+16. Electrical Specifications, row \"Insulation Resistance\" (or a time constant R·C in Ω·F)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features, row \"Operating Temperature Range\" (minimum and maximum)."
+              },
+              "aging": {
+                "$ref": "#/$defs/quantity",
+                "description": "Aging rate (aging), unit %, range 0..20. Electrical Specifications, row \"Aging Rate\" (percent per decade-hour, class II ceramics)."
               }
             },
             "required": ["capacitance"]
@@ -754,6 +874,30 @@
               "vol": {
                 "$ref": "#/$defs/quantity",
                 "description": "Output low voltage (V_OL), unit V, range 0..5. Electrical Characteristics, row \"Low-Level Output Voltage\" at the stated sink current."
+              },
+              "ios": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input offset current (I_OS), unit A, range 0..0.001. Electrical Characteristics, row \"Input Offset Current\"."
+              },
+              "vicm_headroom": {
+                "$ref": "#/$defs/quantity",
+                "description": "Common-mode range beyond the rail (V_ICM), unit V, range -5..5. Electrical Characteristics, row \"Input Common-Mode Voltage Range\": how far past each supply the inputs may go (negative = inside the rail)."
+              },
+              "ileak_oc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output leakage (open-drain high) (I_OH), unit A, range 0..0.001. Electrical Characteristics, row \"Output Leakage Current\" (open-drain or open-collector outputs)."
+              },
+              "cmrr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Common-mode rejection ratio (CMRR), unit dB, range 0..200. Electrical Characteristics, row \"Common-Mode Rejection Ratio\"."
+              },
+              "psrr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power-supply rejection ratio (PSRR), unit dB, range 0..200. Electrical Characteristics, row \"Power-Supply Rejection Ratio\"."
+              },
+              "t_start": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power-on delay (t_on), unit s, range 1e-09..1. Electrical Characteristics, row \"Power-On Time\" or \"Turn-On Delay\"."
               }
             },
             "required": ["tpd", "output_type"]
@@ -828,6 +972,22 @@
               "slew": {
                 "$ref": "#/$defs/quantity",
                 "description": "Output slew rate (SR), unit V/s, range 0..10000000000.0. AC Characteristics, row \"Slew Rate\" (V/µs → V/s)."
+              },
+              "gain_err": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gain error (E_G), unit %, range 0..20. DC Accuracy table, row \"Gain Error\"."
+              },
+              "offset_err": {
+                "$ref": "#/$defs/quantity",
+                "description": "Offset error (E_OS), unit V, range 0..1. DC Accuracy table, row \"Offset Error\"."
+              },
+              "psrr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power-supply rejection (PSRR), unit dB, range 0..160. Electrical Characteristics, row \"PSRR\"."
+              },
+              "iq": {
+                "$ref": "#/$defs/quantity",
+                "description": "Supply current (I_Q), unit A, range 0..1. Electrical Characteristics, row \"Supply Current\"."
               }
             },
             "required": ["bits", "vref", "tsettle"]
@@ -838,6 +998,10 @@
               "glitch": {
                 "$ref": "#/$defs/quantity",
                 "description": "Glitch impulse (Q_G), unit Vs, range 0..1e-06. AC Characteristics, row \"Digital-to-Analog Glitch Impulse\" (nV·s)."
+              },
+              "noise": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output noise density (e_n), unit V/rtHz, range 1e-10..0.0001. Electrical Characteristics, row \"Output Noise Density\" at 1 kHz."
               }
             }
           },
@@ -915,6 +1079,26 @@
               "trr": {
                 "$ref": "#/$defs/quantity",
                 "description": "Reverse recovery time (t_rr), unit s, range 0..0.001. Electrical Characteristics, row \"Reverse Recovery Time\" (t_rr) with its I_F / I_R / I_rr test conditions."
+              },
+              "vf_low": {
+                "$ref": "#/$defs/quantity",
+                "description": "Forward voltage at low current (V_F), unit V, range 0.05..5. Forward-voltage graph or table at a second, lower current (for example 1 mA). With V_F above it, it sets the emission coefficient."
+              },
+              "ir_hot": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse leakage at high temperature (I_R), unit A, range 0..1. Electrical Characteristics, row \"Reverse Current\" at T_A or T_J = 100 to 150 °C."
+              },
+              "qrr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse recovery charge (Q_rr), unit C, range 0..0.001. Electrical Characteristics, row \"Reverse Recovery Charge\"."
+              },
+              "ifrm": {
+                "$ref": "#/$defs/quantity",
+                "description": "Repetitive peak forward current (I_FRM), unit A, range 0.001..10000. Absolute Maximum Ratings, row \"Repetitive Peak Forward Current\"."
+              },
+              "vf_tc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Forward voltage temperature coefficient (ΔV_F/ΔT), unit V/C, range -0.02..0.02. Typical Characteristics, \"Forward Voltage vs Temperature\": about -2 mV/°C for silicon junctions (type -2m)."
               }
             },
             "required": ["vf"]
@@ -1087,6 +1271,70 @@
               "eoff": {
                 "$ref": "#/$defs/quantity",
                 "description": "Turn-off switching energy (E_off), unit J, range 0..10. Switching Characteristics, row \"Turn-Off Switching Loss\" (E_off)."
+              },
+              "vge_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum gate-emitter voltage (V_GES), unit V, range 1..100. Absolute Maximum Ratings, row \"Gate-Emitter Voltage\" (V_GES)."
+              },
+              "ic_100c": {
+                "$ref": "#/$defs/quantity",
+                "description": "Continuous collector current at 100 °C (I_C(100)), unit A, range 0.1..5000. Absolute Maximum Ratings, row \"Collector Current\" at T_C = 100 °C."
+              },
+              "ic_pulse": {
+                "$ref": "#/$defs/quantity",
+                "description": "Pulsed collector current (I_CM), unit A, range 0.1..10000. Absolute Maximum Ratings, row \"Pulsed Collector Current\" (I_CM)."
+              },
+              "ices": {
+                "$ref": "#/$defs/quantity",
+                "description": "Collector cut-off current (I_CES), unit A, range 0..0.1. Electrical Characteristics, row \"Zero Gate Voltage Collector Current\" (I_CES)."
+              },
+              "td_on": {
+                "$ref": "#/$defs/quantity",
+                "description": "Turn-on delay time (t_d(on)), unit s, range 1e-09..0.001. Switching Characteristics, row \"Turn-On Delay Time\"; test conditions in the footnote."
+              },
+              "tr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Rise time (t_r), unit s, range 1e-09..0.001. Switching Characteristics, row \"Rise Time\"."
+              },
+              "td_off": {
+                "$ref": "#/$defs/quantity",
+                "description": "Turn-off delay time (t_d(off)), unit s, range 1e-09..0.001. Switching Characteristics, row \"Turn-Off Delay Time\"."
+              },
+              "tf": {
+                "$ref": "#/$defs/quantity",
+                "description": "Fall time (t_f), unit s, range 1e-09..0.001. Switching Characteristics, row \"Fall Time\" (the current tail may follow, see the note)."
+              },
+              "etot": {
+                "$ref": "#/$defs/quantity",
+                "description": "Total switching energy (E_ts), unit J, range 0..10. Switching Characteristics, row \"Total Switching Loss\" (E_ts = E_on + E_off)."
+              },
+              "qge": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate-emitter charge (Q_ge), unit C, range 0..1e-05. Electrical Characteristics, row \"Gate-Emitter Charge\"."
+              },
+              "qgc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate-collector charge (Q_gc), unit C, range 0..1e-05. Electrical Characteristics, row \"Gate-Collector Charge\"."
+              },
+              "coes": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output capacitance (C_oes), unit F, range 0..1e-06. Electrical Characteristics, row \"Output Capacitance\" (C_oes) at V_CE = 25 V."
+              },
+              "cres": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse transfer capacitance (C_res), unit F, range 0..1e-06. Electrical Characteristics, row \"Reverse Transfer Capacitance\" (C_res)."
+              },
+              "vf_diode": {
+                "$ref": "#/$defs/quantity",
+                "description": "Anti-parallel diode forward voltage (V_F), unit V, range 0.3..10. Diode Characteristics, row \"Diode Forward Voltage\"; I_F in the conditions."
+              },
+              "trr_diode": {
+                "$ref": "#/$defs/quantity",
+                "description": "Anti-parallel diode reverse recovery time (t_rr), unit s, range 1e-09..0.001. Diode Characteristics, row \"Diode Reverse Recovery Time\"."
+              },
+              "t_sc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Short-circuit withstand time (t_SC), unit s, range 1e-07..0.001. Absolute Maximum Ratings or Electrical Characteristics, row \"Short-Circuit Withstand Time\" at the stated V_GE and V_CC."
               }
             },
             "required": ["vge_th", "vce_sat"]
@@ -1157,6 +1405,34 @@
               "srf": {
                 "$ref": "#/$defs/quantity",
                 "description": "Self-resonant frequency (SRF), unit Hz, range 1000.0..100000000000.0. Electrical Specifications table, column \"SRF\" (MHz); stay well below it."
+              },
+              "isat_30": {
+                "$ref": "#/$defs/quantity",
+                "description": "Saturation current at 30 % drop (I_sat(30)), unit A, range 0.001..1000. Electrical Specifications: the current where L has fallen by 30 % (I_sat). The 10 % and 20 % rows are the next fields."
+              },
+              "isat_10": {
+                "$ref": "#/$defs/quantity",
+                "description": "Current at 10 % inductance drop (I_sat(10)), unit A, range 0.001..1000. Electrical Specifications, row \"I_sat\" for a 10 % drop (some vendors call it I_DC1)."
+              },
+              "delta_t": {
+                "$ref": "#/$defs/quantity",
+                "description": "Temperature rise at rated current (ΔT), unit C, range 1..100. Electrical Specifications, the rise the rated I_rms causes (usually 40 °C)."
+              },
+              "q": {
+                "$ref": "#/$defs/quantity",
+                "description": "Quality factor (Q), unit 1, range 0.1..1000. Electrical Specifications, row \"Q\" at the stated frequency (RF parts)."
+              },
+              "cp": {
+                "$ref": "#/$defs/quantity",
+                "description": "Parasitic winding capacitance (C_p), unit F, range 1e-14..1e-08. Often implied by the self-resonant frequency (C_p = 1 / ((2π·SRF)² · L)); a few pF to nF."
+              },
+              "tcl": {
+                "$ref": "#/$defs/quantity",
+                "description": "Inductance temperature coefficient (TCL), unit %/C, range -1..1. Electrical Specifications or the L vs temperature graph (%/°C)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features, row \"Operating Temperature Range\"."
               }
             },
             "required": ["inductance"]
@@ -1214,6 +1490,18 @@
               "crss": {
                 "$ref": "#/$defs/quantity",
                 "description": "Reverse transfer capacitance (C_rss), unit F, range 0..1e-09. Small-Signal Characteristics, row \"Reverse Transfer Capacitance\" (C_rss)."
+              },
+              "rds_on": {
+                "$ref": "#/$defs/quantity",
+                "description": "Drain-source on-resistance (r_ds(on)), unit Ohm, range 0.1..1000000.0. Electrical Characteristics, row \"Static Drain-Source On-Resistance\" at V_GS = 0 (small-signal parts)."
+              },
+              "cgs": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate-source capacitance (C_gs), unit F, range 0..1e-09. Electrical Characteristics, row \"Gate-Source Capacitance\"."
+              },
+              "cgd": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate-drain capacitance (C_gd), unit F, range 0..1e-09. Electrical Characteristics, row \"Gate-Drain Capacitance\" (C_rss)."
               }
             },
             "required": ["vgs_off", "idss"]
@@ -1224,6 +1512,10 @@
               "en": {
                 "$ref": "#/$defs/quantity",
                 "description": "Input voltage noise density (e_n), unit V/rtHz, range 0..1e-05. Small-Signal Characteristics, row \"Equivalent Short-Circuit Input Noise Voltage\" (nV/√Hz) at 1 kHz."
+              },
+              "nf": {
+                "$ref": "#/$defs/quantity",
+                "description": "Noise figure (NF), unit dB, range 0..40. Electrical Characteristics, row \"Noise Figure\" with R_G and f."
               }
             }
           },
@@ -1298,6 +1590,42 @@
                 "$ref": "#/$defs/quantity",
                 "description": "Load regulation (ΔV_OUT), unit %, range 0..20. Electrical Characteristics, row \"Load Regulation\", 1 mA to I_OUT max."
               },
+              "iq_off": {
+                "$ref": "#/$defs/quantity",
+                "description": "Shutdown current (I_SD), unit A, range 0..0.01. Electrical Characteristics, row \"Shutdown Current\" or \"Standby Current\" with EN low."
+              },
+              "ign": {
+                "$ref": "#/$defs/quantity",
+                "description": "Ground current at full load (I_GND), unit A, range 0..1. Electrical Characteristics, row \"Ground Pin Current\" at the stated load."
+              },
+              "vout_acc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output voltage accuracy (ΔV_OUT), unit %, range 0.01..20. Electrical Characteristics, row \"Output Voltage Accuracy\" or \"Tolerance\" over line, load and temperature."
+              },
+              "vout_tc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output voltage temperature coefficient (TC), unit ppm/C, range 0..5000. Electrical Characteristics, row \"Output Voltage Temperature Coefficient\"."
+              },
+              "isc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Short-circuit current (I_SC), unit A, range 0..100. Electrical Characteristics, row \"Short-Circuit Current\" (foldback parts list a lower value than the limit)."
+              },
+              "ven_h": {
+                "$ref": "#/$defs/quantity",
+                "description": "Enable threshold, high (V_EN(H)), unit V, range 0..20. Electrical Characteristics, row \"EN Input High Voltage\"."
+              },
+              "ven_l": {
+                "$ref": "#/$defs/quantity",
+                "description": "Enable threshold, low (V_EN(L)), unit V, range 0..20. Electrical Characteristics, row \"EN Input Low Voltage\"."
+              },
+              "t_start": {
+                "$ref": "#/$defs/quantity",
+                "description": "Start-up time (t_on), unit s, range 1e-07..10. Electrical Characteristics, row \"Turn-On Time\" or \"Start-Up Time\" at the stated C_OUT."
+              },
+              "uvlo": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input undervoltage lockout (V_UVLO), unit V, range 0.3..30. Electrical Characteristics, row \"UVLO Threshold\" (rising)."
+              },
               "cout_min": {
                 "$ref": "#/$defs/quantity",
                 "description": "Minimum output capacitor (C_OUT(min)), unit F, range 0..1. Application Information, \"Output Capacitor\"; ceramic is fine when no minimum ESR is given."
@@ -1344,6 +1672,14 @@
               "pd_max": {
                 "$ref": "#/$defs/quantity",
                 "description": "Power dissipation (P_D), unit W, range 0.001..5000. Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+              },
+              "tsd": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal shutdown temperature (T_SD), unit C, range 100..200. Electrical Characteristics, row \"Thermal Shutdown Temperature\"."
+              },
+              "tsd_hys": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal shutdown hysteresis (ΔT_SD), unit C, range 1..100. Electrical Characteristics, row \"Thermal Shutdown Hysteresis\"."
               }
             }
           }
@@ -1400,6 +1736,26 @@
               "rs": {
                 "$ref": "#/$defs/quantity",
                 "description": "Series resistance (model) (R_S), unit Ohm, range 0..1000. Not in the datasheet: slope of the I_F vs V_F graph near the rated current."
+              },
+              "lam_peak": {
+                "$ref": "#/$defs/quantity",
+                "description": "Peak wavelength (λ_P), unit m, range 1e-07..2e-06. Electrical / Optical Characteristics, row \"Peak Wavelength\" (λ_P). The row above it is usually the dominant wavelength."
+              },
+              "half_width": {
+                "$ref": "#/$defs/quantity",
+                "description": "Spectral half-width (Δλ), unit m, range 1e-09..5e-07. Optical Characteristics, row \"Spectral Line Half-Width\" (Δλ)."
+              },
+              "ir_leak": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse current (I_R), unit A, range 0..0.01. Electrical Characteristics, row \"Reverse Current\" at the stated V_R."
+              },
+              "cj": {
+                "$ref": "#/$defs/quantity",
+                "description": "Junction capacitance (C_J), unit F, range 0..1e-06. Electrical Characteristics, row \"Capacitance\" at V_R = 0 and 1 MHz."
+              },
+              "vf_tc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Forward voltage temperature coefficient (ΔV_F/ΔT), unit V/C, range -0.02..0.02. Typical Characteristics, \"Forward Voltage vs Temperature\" (about -2 to -4 mV/°C)."
               }
             },
             "required": ["vf"]
@@ -1556,6 +1912,26 @@
               "cin": {
                 "$ref": "#/$defs/quantity",
                 "description": "Input capacitance (C_I), unit F, range 0..1e-10. DC / Switching Characteristics, row \"Input Capacitance\" (C_I)."
+              },
+              "voh": {
+                "$ref": "#/$defs/quantity",
+                "description": "High-level output voltage (V_OH), unit V, range 0..20. Electrical Characteristics, row \"High-Level Output Voltage\" at the stated I_OH."
+              },
+              "vol": {
+                "$ref": "#/$defs/quantity",
+                "description": "Low-level output voltage (V_OL), unit V, range 0..20. Electrical Characteristics, row \"Low-Level Output Voltage\" at the stated I_OL."
+              },
+              "tt": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output transition time (t_t), unit s, range 1e-12..0.001. Switching Characteristics, row \"Transition Time\" (t_t, t_r or t_f)."
+              },
+              "ii": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input leakage current (I_I), unit A, range 0..0.001. Electrical Characteristics, row \"Input Current\" (I_I)."
+              },
+              "ioz": {
+                "$ref": "#/$defs/quantity",
+                "description": "Off-state output current (I_OZ), unit A, range 0..0.001. Electrical Characteristics, row \"Off-State Output Current\" (three-state outputs)."
               }
             },
             "required": ["vcc", "tpd"]
@@ -1744,6 +2120,70 @@
               "trr": {
                 "$ref": "#/$defs/quantity",
                 "description": "Body diode reverse recovery time (t_rr), unit s, range 0..0.0001. Source-Drain Diode Characteristics, row \"Reverse Recovery Time\" (t_rr)."
+              },
+              "id_100c": {
+                "$ref": "#/$defs/quantity",
+                "description": "Continuous drain current at 100 °C (I_D(100)), unit A, range 0.001..5000. Absolute Maximum Ratings, row \"Continuous Drain Current\" at T_C = 100 °C (the first row is usually 25 °C)."
+              },
+              "id_pulse": {
+                "$ref": "#/$defs/quantity",
+                "description": "Pulsed drain current (I_DM), unit A, range 0.001..20000. Absolute Maximum Ratings, row \"Pulsed Drain Current\" (I_DM); the pulse width is in the footnote."
+              },
+              "rds_on_low": {
+                "$ref": "#/$defs/quantity",
+                "description": "On-resistance at low gate drive (R_DS(on)), unit Ohm, range 1e-05..100. Electrical Characteristics, the second R_DS(on) row (for example at V_GS = 4.5 V when the first is at 10 V). Put V_GS and I_D in the conditions."
+              },
+              "rds_on_hot": {
+                "$ref": "#/$defs/quantity",
+                "description": "On-resistance at high temperature (R_DS(on)), unit Ohm, range 1e-05..100. Electrical Characteristics at T_J = 125 or 150 °C, or the normalised R_DS(on) vs temperature graph times the 25 °C value."
+              },
+              "idss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Zero-gate-voltage drain current (I_DSS), unit A, range 0..0.1. Electrical Characteristics, row \"Zero Gate Voltage Drain Current\" (I_DSS), at V_DS = the rated voltage."
+              },
+              "igss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate-body leakage current (I_GSS), unit A, range 0..0.001. Electrical Characteristics, row \"Gate-Body Leakage Current\" (I_GSS) at V_GS = ±the rated gate voltage."
+              },
+              "rg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate resistance (R_G), unit Ohm, range 0.001..1000. Electrical Characteristics, row \"Gate Resistance\" (R_G) at f = 1 MHz."
+              },
+              "qgs": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate-source charge (Q_gs), unit C, range 0..1e-05. Electrical Characteristics, row \"Gate-Source Charge\" (Q_gs)."
+              },
+              "qgd": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate-drain (Miller) charge (Q_gd), unit C, range 0..1e-05. Electrical Characteristics, row \"Gate-Drain Charge\" (Q_gd)."
+              },
+              "td_on": {
+                "$ref": "#/$defs/quantity",
+                "description": "Turn-on delay time (t_d(on)), unit s, range 1e-10..0.001. Switching Characteristics, row \"Turn-On Delay Time\"; the test circuit and R_G are in the conditions."
+              },
+              "tr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Rise time (t_r), unit s, range 1e-10..0.001. Switching Characteristics, row \"Rise Time\"."
+              },
+              "td_off": {
+                "$ref": "#/$defs/quantity",
+                "description": "Turn-off delay time (t_d(off)), unit s, range 1e-10..0.001. Switching Characteristics, row \"Turn-Off Delay Time\"."
+              },
+              "tf": {
+                "$ref": "#/$defs/quantity",
+                "description": "Fall time (t_f), unit s, range 1e-10..0.001. Switching Characteristics, row \"Fall Time\"."
+              },
+              "is_body": {
+                "$ref": "#/$defs/quantity",
+                "description": "Body diode continuous current (I_S), unit A, range 0.001..5000. Absolute Maximum Ratings or Source-Drain Diode Characteristics, row \"Continuous Source Current (Body Diode)\"."
+              },
+              "qrr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Body diode reverse recovery charge (Q_rr), unit C, range 0..0.001. Source-Drain Diode table, row \"Reverse Recovery Charge\" (Q_rr), with I_F and di/dt in the footnote."
+              },
+              "eas": {
+                "$ref": "#/$defs/quantity",
+                "description": "Single-pulse avalanche energy (E_AS), unit J, range 1e-06..100000. Absolute Maximum Ratings, row \"Single Pulse Avalanche Energy\" (E_AS); the starting T_J, L and I_AS are in the footnote."
               }
             },
             "required": ["vgs_th", "rds_on"]
@@ -1834,13 +2274,46 @@
               "t_off": {
                 "$ref": "#/$defs/quantity",
                 "description": "Turn-off time (storage + fall) (t_s + t_f), unit s, range 0..0.001. Switching Characteristics, rows \"Storage Time\" and \"Fall Time\"; add them."
+              },
+              "vcbo": {
+                "$ref": "#/$defs/quantity",
+                "description": "Collector-base voltage (V_CBO), unit V, range 1..2000. Absolute Maximum Ratings, row \"Collector-Base Voltage\" (V_CBO)."
+              },
+              "vebo": {
+                "$ref": "#/$defs/quantity",
+                "description": "Emitter-base voltage (V_EBO), unit V, range 0.5..100. Absolute Maximum Ratings, row \"Emitter-Base Voltage\" (V_EBO)."
+              },
+              "ic_peak": {
+                "$ref": "#/$defs/quantity",
+                "description": "Peak collector current (I_CM), unit A, range 0.001..1000. Absolute Maximum Ratings, row \"Peak Collector Current\" (I_CM), with the pulse width in the footnote."
+              },
+              "icbo": {
+                "$ref": "#/$defs/quantity",
+                "description": "Collector cut-off current (I_CBO), unit A, range 0..0.01. Electrical Characteristics, row \"Collector Cut-Off Current\" (I_CBO)."
+              },
+              "iebo": {
+                "$ref": "#/$defs/quantity",
+                "description": "Emitter cut-off current (I_EBO), unit A, range 0..0.01. Electrical Characteristics, row \"Emitter Cut-Off Current\" (I_EBO)."
+              },
+              "vbe_sat": {
+                "$ref": "#/$defs/quantity",
+                "description": "Base-emitter saturation voltage (V_BE(sat)), unit V, range 0.1..5. Electrical Characteristics, row \"Base-Emitter Saturation Voltage\"; I_C and I_B (usually a ratio of 10) in the conditions."
+              },
+              "t_on_ts": {
+                "$ref": "#/$defs/quantity",
+                "description": "Storage time (t_s), unit s, range 0..0.001. Switching Characteristics, row \"Storage Time\"."
               }
             },
             "required": ["hfe"]
           },
           "noise": {
             "type": "object",
-            "properties": {}
+            "properties": {
+              "nf": {
+                "$ref": "#/$defs/quantity",
+                "description": "Noise figure (NF), unit dB, range 0..40. Electrical Characteristics, row \"Noise Figure\" with source resistance and f."
+              }
+            }
           },
           "thermal": {
             "type": "object",
@@ -1929,9 +2402,45 @@
                 "$ref": "#/$defs/quantity",
                 "description": "Short-circuit output current (I_SC), unit A, range 0..10. Electrical Characteristics, row \"Short-Circuit Output Current\"."
               },
+              "vos_drift": {
+                "$ref": "#/$defs/quantity",
+                "description": "Offset voltage drift (ΔV_OS/ΔT), unit V/C, range 0..0.001. Electrical Characteristics, row \"Input Offset Voltage Drift\" (µV/°C); type 2u for 2 µV/°C."
+              },
+              "rin_diff": {
+                "$ref": "#/$defs/quantity",
+                "description": "Differential input resistance (R_IN(dm)), unit Ohm, range 1..1e+16. Electrical Characteristics, row \"Input Resistance, Differential\"."
+              },
+              "rin_cm": {
+                "$ref": "#/$defs/quantity",
+                "description": "Common-mode input resistance (R_IN(cm)), unit Ohm, range 1..1e+16. Electrical Characteristics, row \"Input Resistance, Common-Mode\"."
+              },
+              "cin": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input capacitance (C_IN), unit F, range 1e-14..1e-09. Electrical Characteristics, row \"Input Capacitance\" (differential or common-mode, say which in the note)."
+              },
+              "rr_in": {
+                "$ref": "#/$defs/quantity",
+                "description": "Rail-to-rail input (1 = yes) (RRI), unit 1, range 0..1. Front page feature list: \"Rail-to-rail input\" gives 1, otherwise 0. Check the common-mode range row for the real limits."
+              },
+              "rr_out": {
+                "$ref": "#/$defs/quantity",
+                "description": "Rail-to-rail output (1 = yes) (RRO), unit 1, range 0..1. Front page feature list: \"Rail-to-rail output\" gives 1, otherwise 0. The swing row has the real headroom."
+              },
+              "ts": {
+                "$ref": "#/$defs/quantity",
+                "description": "Settling time (t_s), unit s, range 1e-09..1. Electrical Characteristics, row \"Settling Time\" to 0.1 % or 0.01 % (say which in the note)."
+              },
+              "t_startup": {
+                "$ref": "#/$defs/quantity",
+                "description": "Turn-on time (t_on), unit s, range 1e-09..1. Electrical Characteristics, row \"Turn-On Time\" or \"Start-Up Time\"."
+              },
               "phase_margin": {
                 "$ref": "#/$defs/quantity",
                 "description": "Phase margin (φ_m), unit deg, range 0..180. Row \"Phase Margin\" or the Open-Loop Gain and Phase graph at the unity-gain frequency."
+              },
+              "cl_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Capacitive load for stability (C_L(max)), unit F, range 1e-12..0.001. Typical Characteristics, \"Small-Signal Overshoot vs Capacitive Load\", or the applications note: the largest load with no oscillation."
               }
             },
             "required": ["avol", "gbw", "slew"]
@@ -1954,6 +2463,18 @@
               "psrr": {
                 "$ref": "#/$defs/quantity",
                 "description": "Power-supply rejection ratio (PSRR), unit dB, range 0..200. Electrical Characteristics, row \"Supply-Voltage Rejection Ratio\" (k_SVR or PSRR, DC)."
+              },
+              "en_pp": {
+                "$ref": "#/$defs/quantity",
+                "description": "Noise 0.1 to 10 Hz, peak to peak (e_n(pp)), unit V, range 1e-09..0.001. Electrical Characteristics, row \"Input Voltage Noise, 0.1 Hz to 10 Hz\" (µV p-p)."
+              },
+              "fc_en": {
+                "$ref": "#/$defs/quantity",
+                "description": "1/f noise corner frequency (f_c), unit Hz, range 0.001..1000000.0. Typical Characteristics, \"Input Voltage Noise Density vs Frequency\": the frequency where the density has fallen to 1.41 times its flat value."
+              },
+              "thd_n": {
+                "$ref": "#/$defs/quantity",
+                "description": "Total harmonic distortion plus noise (THD+N), unit %, range 1e-06..100. Electrical Characteristics, row \"THD+N\" with f, gain and output level in the conditions."
               }
             }
           },
@@ -2130,6 +2651,70 @@
               "trr": {
                 "$ref": "#/$defs/quantity",
                 "description": "Body diode reverse recovery time (t_rr), unit s, range 0..0.0001. Source-Drain Diode Characteristics, row \"Reverse Recovery Time\" (t_rr)."
+              },
+              "id_100c": {
+                "$ref": "#/$defs/quantity",
+                "description": "Continuous drain current at 100 °C (I_D(100)), unit A, range 0.001..5000. Absolute Maximum Ratings, row \"Continuous Drain Current\" at T_C = 100 °C (the first row is usually 25 °C)."
+              },
+              "id_pulse": {
+                "$ref": "#/$defs/quantity",
+                "description": "Pulsed drain current (I_DM), unit A, range 0.001..20000. Absolute Maximum Ratings, row \"Pulsed Drain Current\" (I_DM); the pulse width is in the footnote."
+              },
+              "rds_on_low": {
+                "$ref": "#/$defs/quantity",
+                "description": "On-resistance at low gate drive (R_DS(on)), unit Ohm, range 1e-05..100. Electrical Characteristics, the second R_DS(on) row (for example at V_GS = 4.5 V when the first is at 10 V). Put V_GS and I_D in the conditions."
+              },
+              "rds_on_hot": {
+                "$ref": "#/$defs/quantity",
+                "description": "On-resistance at high temperature (R_DS(on)), unit Ohm, range 1e-05..100. Electrical Characteristics at T_J = 125 or 150 °C, or the normalised R_DS(on) vs temperature graph times the 25 °C value."
+              },
+              "idss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Zero-gate-voltage drain current (I_DSS), unit A, range 0..0.1. Electrical Characteristics, row \"Zero Gate Voltage Drain Current\" (I_DSS), at V_DS = the rated voltage."
+              },
+              "igss": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate-body leakage current (I_GSS), unit A, range 0..0.001. Electrical Characteristics, row \"Gate-Body Leakage Current\" (I_GSS) at V_GS = ±the rated gate voltage."
+              },
+              "rg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate resistance (R_G), unit Ohm, range 0.001..1000. Electrical Characteristics, row \"Gate Resistance\" (R_G) at f = 1 MHz."
+              },
+              "qgs": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate-source charge (Q_gs), unit C, range 0..1e-05. Electrical Characteristics, row \"Gate-Source Charge\" (Q_gs)."
+              },
+              "qgd": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gate-drain (Miller) charge (Q_gd), unit C, range 0..1e-05. Electrical Characteristics, row \"Gate-Drain Charge\" (Q_gd)."
+              },
+              "td_on": {
+                "$ref": "#/$defs/quantity",
+                "description": "Turn-on delay time (t_d(on)), unit s, range 1e-10..0.001. Switching Characteristics, row \"Turn-On Delay Time\"; the test circuit and R_G are in the conditions."
+              },
+              "tr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Rise time (t_r), unit s, range 1e-10..0.001. Switching Characteristics, row \"Rise Time\"."
+              },
+              "td_off": {
+                "$ref": "#/$defs/quantity",
+                "description": "Turn-off delay time (t_d(off)), unit s, range 1e-10..0.001. Switching Characteristics, row \"Turn-Off Delay Time\"."
+              },
+              "tf": {
+                "$ref": "#/$defs/quantity",
+                "description": "Fall time (t_f), unit s, range 1e-10..0.001. Switching Characteristics, row \"Fall Time\"."
+              },
+              "is_body": {
+                "$ref": "#/$defs/quantity",
+                "description": "Body diode continuous current (I_S), unit A, range 0.001..5000. Absolute Maximum Ratings or Source-Drain Diode Characteristics, row \"Continuous Source Current (Body Diode)\"."
+              },
+              "qrr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Body diode reverse recovery charge (Q_rr), unit C, range 0..0.001. Source-Drain Diode table, row \"Reverse Recovery Charge\" (Q_rr), with I_F and di/dt in the footnote."
+              },
+              "eas": {
+                "$ref": "#/$defs/quantity",
+                "description": "Single-pulse avalanche energy (E_AS), unit J, range 1e-06..100000. Absolute Maximum Ratings, row \"Single Pulse Avalanche Energy\" (E_AS); the starting T_J, L and I_AS are in the footnote."
               }
             },
             "required": ["vgs_th", "rds_on"]
@@ -2220,13 +2805,46 @@
               "t_off": {
                 "$ref": "#/$defs/quantity",
                 "description": "Turn-off time (storage + fall) (t_s + t_f), unit s, range 0..0.001. Switching Characteristics, rows \"Storage Time\" and \"Fall Time\"; add them."
+              },
+              "vcbo": {
+                "$ref": "#/$defs/quantity",
+                "description": "Collector-base voltage (V_CBO), unit V, range 1..2000. Absolute Maximum Ratings, row \"Collector-Base Voltage\" (V_CBO)."
+              },
+              "vebo": {
+                "$ref": "#/$defs/quantity",
+                "description": "Emitter-base voltage (V_EBO), unit V, range 0.5..100. Absolute Maximum Ratings, row \"Emitter-Base Voltage\" (V_EBO)."
+              },
+              "ic_peak": {
+                "$ref": "#/$defs/quantity",
+                "description": "Peak collector current (I_CM), unit A, range 0.001..1000. Absolute Maximum Ratings, row \"Peak Collector Current\" (I_CM), with the pulse width in the footnote."
+              },
+              "icbo": {
+                "$ref": "#/$defs/quantity",
+                "description": "Collector cut-off current (I_CBO), unit A, range 0..0.01. Electrical Characteristics, row \"Collector Cut-Off Current\" (I_CBO)."
+              },
+              "iebo": {
+                "$ref": "#/$defs/quantity",
+                "description": "Emitter cut-off current (I_EBO), unit A, range 0..0.01. Electrical Characteristics, row \"Emitter Cut-Off Current\" (I_EBO)."
+              },
+              "vbe_sat": {
+                "$ref": "#/$defs/quantity",
+                "description": "Base-emitter saturation voltage (V_BE(sat)), unit V, range 0.1..5. Electrical Characteristics, row \"Base-Emitter Saturation Voltage\"; I_C and I_B (usually a ratio of 10) in the conditions."
+              },
+              "t_on_ts": {
+                "$ref": "#/$defs/quantity",
+                "description": "Storage time (t_s), unit s, range 0..0.001. Switching Characteristics, row \"Storage Time\"."
               }
             },
             "required": ["hfe"]
           },
           "noise": {
             "type": "object",
-            "properties": {}
+            "properties": {
+              "nf": {
+                "$ref": "#/$defs/quantity",
+                "description": "Noise figure (NF), unit dB, range 0..40. Electrical Characteristics, row \"Noise Figure\" with source resistance and f."
+              }
+            }
           },
           "thermal": {
             "type": "object",
@@ -2416,6 +3034,26 @@
               "l_parasitic": {
                 "$ref": "#/$defs/quantity",
                 "description": "Parasitic inductance (L_s), unit H, range 0..1e-05. Rarely in the table; look for \"High Frequency Performance\" or an impedance graph, else leave empty."
+              },
+              "voltage_coeff": {
+                "$ref": "#/$defs/quantity",
+                "description": "Voltage coefficient (VCR), unit ppm/V, range 0..1000. Electrical Specifications, row \"Voltage Coefficient of Resistance\" (precision and thick-film parts)."
+              },
+              "v_overload": {
+                "$ref": "#/$defs/quantity",
+                "description": "Short-time overload voltage (V_ov), unit V, range 0.1..100000. Electrical Specifications, row \"Overload Voltage\" (usually 2.5 times the rated voltage for 5 s)."
+              },
+              "t_rated": {
+                "$ref": "#/$defs/quantity",
+                "description": "Rated ambient temperature (T_R), unit C, range 0..200. Electrical Specifications, the temperature the power rating holds up to (usually 70 °C)."
+              },
+              "noise_index": {
+                "$ref": "#/$defs/quantity",
+                "description": "Current noise index (NI), unit dB, range -60..40. Electrical Specifications, row \"Current Noise\" (dB, µV/V per decade)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["resistance"]
@@ -2477,6 +3115,26 @@
               "rs": {
                 "$ref": "#/$defs/quantity",
                 "description": "Series resistance (model) (R_S), unit Ohm, range 0..1000. Not in the datasheet: slope of the V_F vs I_F graph at high current (ΔV_F / ΔI_F)."
+              },
+              "vf_low": {
+                "$ref": "#/$defs/quantity",
+                "description": "Forward voltage at low current (V_F), unit V, range 0.05..5. Forward-voltage graph or table at a second, lower current (for example 1 mA)."
+              },
+              "ir_hot": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reverse leakage at high temperature (I_R), unit A, range 0..1. Electrical Characteristics, row \"Reverse Current\" at T_J = 100 to 125 °C; Schottky leakage grows by orders of magnitude with temperature."
+              },
+              "qc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Total capacitive charge (Q_c), unit C, range 0..0.001. Electrical Characteristics, row \"Total Capacitive Charge\" (Q_c), the Schottky counterpart of reverse recovery charge."
+              },
+              "ifrm": {
+                "$ref": "#/$defs/quantity",
+                "description": "Repetitive peak forward current (I_FRM), unit A, range 0.001..10000. Absolute Maximum Ratings, row \"Repetitive Peak Forward Current\"."
+              },
+              "vf_tc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Forward voltage temperature coefficient (ΔV_F/ΔT), unit V/C, range -0.02..0.02. Typical Characteristics, \"Forward Voltage vs Temperature\" (about -1 to -2 mV/°C)."
               }
             },
             "required": ["vf"]
@@ -2563,6 +3221,30 @@
               "timing_error": {
                 "$ref": "#/$defs/quantity",
                 "description": "Initial timing error (Δt/t), unit %, range 0..50. Electrical Characteristics, row \"Timing Error, Initial Accuracy\" (monostable and astable rows)."
+              },
+              "i_thr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Threshold current (I_THR), unit A, range 0..0.001. Electrical Characteristics, row \"Threshold Current\"."
+              },
+              "i_trig": {
+                "$ref": "#/$defs/quantity",
+                "description": "Trigger current (I_TRIG), unit A, range 0..0.001. Electrical Characteristics, row \"Trigger Current\"."
+              },
+              "i_reset": {
+                "$ref": "#/$defs/quantity",
+                "description": "Reset current (I_RST), unit A, range 0..0.01. Electrical Characteristics, row \"Reset Current\"."
+              },
+              "r_dis": {
+                "$ref": "#/$defs/quantity",
+                "description": "Discharge on-resistance (R_DIS), unit Ohm, range 1..10000. Electrical Characteristics, row \"Discharge Switch On-State Voltage\" divided by the stated current, or \"Discharge Saturation Voltage\"."
+              },
+              "drift_t": {
+                "$ref": "#/$defs/quantity",
+                "description": "Timing drift with temperature (Δt/ΔT), unit ppm/C, range 0..5000. Electrical Characteristics, row \"Temperature Drift of Timing\"."
+              },
+              "drift_v": {
+                "$ref": "#/$defs/quantity",
+                "description": "Timing drift with supply (Δt/ΔV), unit %/V, range 0..10. Electrical Characteristics, row \"Drift With Supply Voltage\"."
               }
             },
             "required": ["vcc"]
@@ -2641,6 +3323,10 @@
               "isat": {
                 "$ref": "#/$defs/quantity",
                 "description": "Primary saturation current (I_sat), unit A, range 0..10000. Row \"Saturation Current\" or \"Peak Current\", if given (flyback transformers)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["lp", "turns_ratio"]
@@ -2698,6 +3384,18 @@
               "cj": {
                 "$ref": "#/$defs/quantity",
                 "description": "Junction capacitance (C_J), unit F, range 0..1e-06. Electrical Characteristics, row \"Capacitance\" at 0 V or V_RWM, 1 MHz (matters for data lines)."
+              },
+              "it_test": {
+                "$ref": "#/$defs/quantity",
+                "description": "Breakdown test current (I_T), unit A, range 1e-06..1. Electrical Characteristics: the current V_BR is measured at (I_T), typically 1 or 10 mA."
+              },
+              "tc_vbr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Breakdown voltage temperature coefficient (α_VBR), unit %/C, range 0..1. Electrical Characteristics, row \"Temperature Coefficient of V_BR\" (about 0.1 %/°C)."
+              },
+              "t_clamp": {
+                "$ref": "#/$defs/quantity",
+                "description": "Response time (t_resp), unit s, range 1e-12..0.001. Features or Electrical Characteristics, row \"Response Time\" (a few ps to ns for the junction itself)."
               }
             },
             "required": ["vbr", "vc", "ipp"]
@@ -2772,6 +3470,34 @@
               "iref": {
                 "$ref": "#/$defs/quantity",
                 "description": "Reference input current (I_REF), unit A, range 0..0.001. Electrical Characteristics, row \"Reference Input Current\" (adjustable shunt types)."
+              },
+              "vref_acc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Initial accuracy (ΔV_REF), unit %, range 0.0005..20. Electrical Characteristics, row \"Initial Accuracy\" or \"Output Voltage Tolerance\" at 25 °C."
+              },
+              "line_reg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Line regulation (ΔV/ΔV_IN), unit %/V, range 0..10. Electrical Characteristics, row \"Line Regulation\"."
+              },
+              "load_reg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Load regulation (ΔV/ΔI), unit V/A, range 0..1000. Electrical Characteristics, row \"Load Regulation\" (mV/mA is the same as V/A: type 0.2 for 0.2 mV/mA)."
+              },
+              "iq": {
+                "$ref": "#/$defs/quantity",
+                "description": "Supply current (I_Q), unit A, range 0..0.1. Electrical Characteristics, row \"Supply Current\" or \"Quiescent Current\" (series references)."
+              },
+              "iload_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum load current (I_L), unit A, range 0..1. Electrical Characteristics, row \"Output Current\" (sourcing, and sinking if listed)."
+              },
+              "drift_lt": {
+                "$ref": "#/$defs/quantity",
+                "description": "Long-term drift (ΔV/Δt), unit ppm, range 0..10000. Electrical Characteristics, row \"Long-Term Stability\" (ppm per 1000 h)."
+              },
+              "hyst_th": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal hysteresis (ΔV_hys), unit ppm, range 0..10000. Electrical Characteristics, row \"Thermal Hysteresis\"."
               }
             },
             "required": ["vref"]
@@ -2851,6 +3577,22 @@
               "izm": {
                 "$ref": "#/$defs/quantity",
                 "description": "Maximum zener current (I_ZM), unit A, range 0..100. Usually not listed: I_ZM = P_D / V_Z(max) from the Power Dissipation rating."
+              },
+              "izt": {
+                "$ref": "#/$defs/quantity",
+                "description": "Test current (I_ZT), unit A, range 1e-06..10. Electrical Characteristics: the test current V_Z is quoted at (I_ZT). Put the same value in the V_Z condition."
+              },
+              "izk": {
+                "$ref": "#/$defs/quantity",
+                "description": "Knee current (I_ZK), unit A, range 1e-06..1. Electrical Characteristics, row \"Knee Impedance\" (Z_ZK) names the knee current I_ZK."
+              },
+              "izsm": {
+                "$ref": "#/$defs/quantity",
+                "description": "Non-repetitive surge current (I_ZSM), unit A, range 0.001..1000. Absolute Maximum Ratings or the surge table, row \"Non-Repetitive Peak Reverse Current\"."
+              },
+              "cj": {
+                "$ref": "#/$defs/quantity",
+                "description": "Junction capacitance (C_J), unit F, range 0..1e-06. Electrical Characteristics, row \"Total Capacitance\" (C_T) at the stated V_R and 1 MHz."
               }
             },
             "required": ["vz"]
@@ -2941,6 +3683,26 @@
               "coil_diode": {
                 "$ref": "#/$defs/quantity",
                 "description": "Built-in coil diode (D_coil), unit 0/1, range 0..1. Ordering code / schematic on page 1: \"with diode\" (often suffix D) → 1."
+              },
+              "p_coil": {
+                "$ref": "#/$defs/quantity",
+                "description": "Coil power (P_c), unit W, range 0.0001..100. Specifications, row \"Coil Power\" (nominal)."
+              },
+              "v_contact_max": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum switching current (I_sw), unit A, range 0.001..1000. Contact data, row \"Switching Current (max)\"."
+              },
+              "life_mech": {
+                "$ref": "#/$defs/quantity",
+                "description": "Mechanical life (N_mech), unit 1, range 1000.0..1000000000.0. Specifications, row \"Mechanical Life\" (operations)."
+              },
+              "life_elec": {
+                "$ref": "#/$defs/quantity",
+                "description": "Electrical life (N_elec), unit 1, range 100.0..1000000000.0. Specifications, row \"Electrical Life\" at the stated load (operations)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["v_coil", "r_coil"]
@@ -2990,6 +3752,10 @@
               "i_break": {
                 "$ref": "#/$defs/quantity",
                 "description": "Breaking capacity (I_break), unit A, range 1..1000000.0. Ordering table, column \"Interrupting Rating\" (informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["i_rated"]
@@ -3047,6 +3813,22 @@
               "drive": {
                 "$ref": "#/$defs/quantity",
                 "description": "Drive level (DL), unit W, range 1e-08..0.001. \"Drive level\" (µW)."
+              },
+              "ppm_age": {
+                "$ref": "#/$defs/quantity",
+                "description": "Aging (Δf/f), unit ppm, range 0..100. Electrical Specifications, row \"Aging (first year)\"."
+              },
+              "stab_t": {
+                "$ref": "#/$defs/quantity",
+                "description": "Frequency stability over temperature (Δf/f), unit ppm, range 0..1000. Electrical Specifications, row \"Frequency Stability over Temperature\"."
+              },
+              "pull": {
+                "$ref": "#/$defs/quantity",
+                "description": "Pullability (S), unit ppm/F, range 0..1000000000000000.0. Electrical Specifications, row \"Pullability\" (ppm per pF: 20 ppm/pF is 2e13 per F)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["freq", "cl"]
@@ -3130,6 +3912,10 @@
               "vdd": {
                 "$ref": "#/$defs/quantity",
                 "description": "Supply range (V_DD), unit V, range 1..36. Recommended Operating Conditions, row \"Supply Voltage\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["ron"]
@@ -3175,6 +3961,10 @@
               "gain": {
                 "$ref": "#/$defs/quantity",
                 "description": "Peak gain (G), unit dBi, range -20..30. \"Peak gain\" (informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["f0"]
@@ -3224,6 +4014,10 @@
               "range": {
                 "$ref": "#/$defs/quantity",
                 "description": "Measurement range (range), unit unit, range -1000000.0..1000000.0. \"Measurement range\" (informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["sens"]
@@ -3261,6 +4055,10 @@
               "z0": {
                 "$ref": "#/$defs/quantity",
                 "description": "Impedance (Z_0), unit Ohm, range 25..100. \"Impedance\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["atten_db"]
@@ -3310,6 +4108,10 @@
               "vdd": {
                 "$ref": "#/$defs/quantity",
                 "description": "Supply range (V_DD), unit V, range 1..60. Recommended operating conditions."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["gain"]
@@ -3352,6 +4154,10 @@
               "f_range": {
                 "$ref": "#/$defs/quantity",
                 "description": "Frequency range (f), unit Hz, range 10000.0..10000000000.0. \"Frequency range\" (informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["ratio"]
@@ -3405,6 +4211,10 @@
               "t_ocp": {
                 "$ref": "#/$defs/quantity",
                 "description": "Overcurrent delay (t_OI1), unit s, range 0.0001..0.1. \"Overcurrent detection delay time\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["v_oc", "v_od"]
@@ -3450,6 +4260,10 @@
               "l_phase": {
                 "$ref": "#/$defs/quantity",
                 "description": "Phase inductance (L_ph), unit H, range 1e-07..0.1. \"Inductance\" (line-to-line / 2)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["kv", "r_phase"]
@@ -3499,6 +4313,10 @@
               "dmax": {
                 "$ref": "#/$defs/quantity",
                 "description": "Maximum duty cycle (D_max), unit 1, range 0.5..0.99. \"Maximum duty cycle\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vref", "fsw"]
@@ -3553,6 +4371,10 @@
               "ifsm": {
                 "$ref": "#/$defs/quantity",
                 "description": "Surge current (I_FSM), unit A, range 1..2000. Maximum ratings, \"Peak forward surge current\" (informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vf"]
@@ -3598,6 +4420,10 @@
               "capacity": {
                 "$ref": "#/$defs/quantity",
                 "description": "Capacity (FS), unit unit, range 0..1000000.0. \"Rated capacity\" (informational: x = load / capacity)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["sens"]
@@ -3659,6 +4485,10 @@
               "iq": {
                 "$ref": "#/$defs/quantity",
                 "description": "Quiescent current (I_Q), unit A, range 1e-06..0.02. \"Quiescent current, not switching\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vref", "fsw"]
@@ -3717,6 +4547,10 @@
               "spl": {
                 "$ref": "#/$defs/quantity",
                 "description": "Sound pressure level (SPL), unit dB, range 40..130. \"Sound output at 10 cm\" (informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["f0"]
@@ -3758,6 +4592,10 @@
               "tpd": {
                 "$ref": "#/$defs/quantity",
                 "description": "Loop delay (t_LOOP), unit s, range 1e-08..1e-06. \"Loop delay TXD to RXD\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -3801,6 +4639,10 @@
               "vrated": {
                 "$ref": "#/$defs/quantity",
                 "description": "Rated voltage (V_R), unit V, range 1..2000. Ordering table, \"Rated voltage\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["c"]
@@ -3846,6 +4688,10 @@
               "v_trickle": {
                 "$ref": "#/$defs/quantity",
                 "description": "Trickle-charge threshold (V_TRIKL), unit V, range 2..3.5. \"Trickle charge threshold voltage\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vfloat", "k_prog"]
@@ -3888,6 +4734,10 @@
               "vdd": {
                 "$ref": "#/$defs/quantity",
                 "description": "Supply range (V_DD), unit V, range 0.5..60. Recommended operating conditions."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -3935,6 +4785,10 @@
               "z100": {
                 "$ref": "#/$defs/quantity",
                 "description": "Common-mode impedance at 100 MHz (Z_CM), unit Ohm, range 1..100000. Impedance graph or table (informational for USB / CAN chokes)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["l"]
@@ -3972,6 +4826,10 @@
               "r_contact": {
                 "$ref": "#/$defs/quantity",
                 "description": "Contact resistance (R_C), unit Ohm, range 0..1. Electrical, \"Contact resistance\" (used only when mated with r_contact > 0)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -4011,6 +4869,10 @@
               "pov": {
                 "$ref": "#/$defs/quantity",
                 "description": "Peak operating voltage (POV), unit V, range 5..200. Absolute maximum, \"Peak operating voltage\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["ip"]
@@ -4056,6 +4918,30 @@
               "vcm": {
                 "$ref": "#/$defs/quantity",
                 "description": "Common-mode range (V_CM), unit V, range -20..120. \"Common-mode input range\"."
+              },
+              "gain_err": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gain error (ε_G), unit %, range 0..20. Electrical Characteristics, row \"Gain Error\"."
+              },
+              "vos_drift": {
+                "$ref": "#/$defs/quantity",
+                "description": "Offset voltage drift (ΔV_OS/ΔT), unit V/C, range 0..0.001. Electrical Characteristics, row \"Offset Voltage Drift\"."
+              },
+              "cmrr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Common-mode rejection ratio (CMRR), unit dB, range 0..200. Electrical Characteristics, row \"CMRR\"."
+              },
+              "psrr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power-supply rejection ratio (PSRR), unit dB, range 0..200. Electrical Characteristics, row \"PSRR\"."
+              },
+              "iq": {
+                "$ref": "#/$defs/quantity",
+                "description": "Quiescent current (I_Q), unit A, range 0..0.1. Electrical Characteristics, row \"Quiescent Current\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["gain"]
@@ -4101,6 +4987,10 @@
               "vce_max": {
                 "$ref": "#/$defs/quantity",
                 "description": "Output voltage (V_CE), unit V, range 5..100. Absolute maximum, \"Output voltage\" (informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vce_sat"]
@@ -4164,6 +5054,10 @@
                 "$ref": "#/$defs/quantity",
                 "description": "Terminal inductance (L), unit H, range 1e-06..1. \"Terminal inductance\"."
               },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
+              },
               "j": {
                 "$ref": "#/$defs/quantity",
                 "description": "Rotor inertia (J), unit kg·m², range 1e-10..1. \"Rotor inertia\" (g·cm² × 1e-7)."
@@ -4212,6 +5106,10 @@
               "ih": {
                 "$ref": "#/$defs/quantity",
                 "description": "Holding current (I_H), unit A, range 1e-06..1. Row \"Holding current\" (SIDAC / TSS)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vbo"]
@@ -4253,6 +5151,10 @@
               "r_w": {
                 "$ref": "#/$defs/quantity",
                 "description": "Wiper resistance (R_W), unit Ohm, range 1..1000. \"Wiper resistance\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["r", "steps"]
@@ -4302,6 +5204,10 @@
               "cj": {
                 "$ref": "#/$defs/quantity",
                 "description": "Junction capacitance (C_J), unit F, range 1e-13..1e-09. Row \"C_T / C_D\" at V_R."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vf"]
@@ -4343,6 +5249,10 @@
               "if_bl": {
                 "$ref": "#/$defs/quantity",
                 "description": "Backlight current (I_F(BL)), unit A, range 0.001..0.5. Backlight characteristics, \"Forward current\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["idd"]
@@ -4388,6 +5298,10 @@
               "bounce": {
                 "$ref": "#/$defs/quantity",
                 "description": "Chattering / bounce (t_bounce), unit s, range 0..0.01. Electrical: \"Chattering\" or \"Bounce\" (ms at a given speed)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["ppr"]
@@ -4437,6 +5351,10 @@
               "cj": {
                 "$ref": "#/$defs/quantity",
                 "description": "Line capacitance (C_J), unit F, range 1e-13..1e-09. Row \"Line capacitance / Junction capacitance\" (I/O to GND)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vrwm"]
@@ -4482,6 +5400,10 @@
               "f_srf": {
                 "$ref": "#/$defs/quantity",
                 "description": "Impedance peak frequency (f_peak), unit Hz, range 1000000.0..10000000000.0. Impedance vs frequency graph: frequency of the |Z| peak."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["z100"]
@@ -4549,6 +5471,10 @@
               "k": {
                 "$ref": "#/$defs/quantity",
                 "description": "Concentration slope (α), unit 1, range 0.1..2. Sensitivity graph log(Rs/R0) vs log(ppm): the slope."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["r_h"]
@@ -4594,6 +5520,10 @@
               "c": {
                 "$ref": "#/$defs/quantity",
                 "description": "Capacitance (C), unit F, range 1e-13..1e-10. Row \"Capacitance\" (pF)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["v_spark"]
@@ -4639,6 +5569,10 @@
               "icc": {
                 "$ref": "#/$defs/quantity",
                 "description": "Supply current (I_CC), unit A, range 1e-06..0.03. \"Supply current\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["bop"]
@@ -4680,6 +5614,10 @@
               "vm": {
                 "$ref": "#/$defs/quantity",
                 "description": "Motor supply range (V_M), unit V, range 1..60. Recommended operating conditions, \"VM\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["ron"]
@@ -4742,12 +5680,41 @@
               "iq": {
                 "$ref": "#/$defs/quantity",
                 "description": "Quiescent current (I_Q), unit A, range 1e-06..0.05. \"Quiescent current\"."
+              },
+              "vos_drift": {
+                "$ref": "#/$defs/quantity",
+                "description": "Offset voltage drift (ΔV_OS/ΔT), unit V/C, range 0..0.001. Electrical Characteristics, row \"Offset Voltage Drift\" (µV/°C)."
+              },
+              "ib": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input bias current (I_B), unit A, range 0..0.001. Electrical Characteristics, row \"Input Bias Current\"."
+              },
+              "gain_err": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gain error (ε_G), unit %, range 0..20. Electrical Characteristics, row \"Gain Error\" at the stated gain."
+              },
+              "nonlin": {
+                "$ref": "#/$defs/quantity",
+                "description": "Gain nonlinearity (NL), unit ppm, range 0..10000. Electrical Characteristics, row \"Nonlinearity\"."
+              },
+              "psrr": {
+                "$ref": "#/$defs/quantity",
+                "description": "Power-supply rejection ratio (PSRR), unit dB, range 0..200. Electrical Characteristics, row \"PSRR\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
           "noise": {
             "type": "object",
-            "properties": {}
+            "properties": {
+              "en": {
+                "$ref": "#/$defs/quantity",
+                "description": "Input voltage noise density (e_n), unit V/rtHz, range 1e-10..1e-05. Electrical Characteristics, row \"Voltage Noise Density\" at 1 kHz."
+              }
+            }
           },
           "thermal": {
             "type": "object",
@@ -4777,6 +5744,10 @@
               "vs": {
                 "$ref": "#/$defs/quantity",
                 "description": "Supply voltage (V_S), unit V, range 2..6. Recommended operating conditions."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               },
               "t_burst": {
                 "$ref": "#/$defs/quantity",
@@ -4826,6 +5797,10 @@
               "vq": {
                 "$ref": "#/$defs/quantity",
                 "description": "Zero-current output (V_IOUT(Q)), unit V, range 0..5. \"Zero current output voltage\" (V_CC × 0.5 ratiometric)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["sens"]
@@ -4867,6 +5842,26 @@
               "viso": {
                 "$ref": "#/$defs/quantity",
                 "description": "Isolation rating (V_ISO), unit V, range 100..10000. \"Isolation voltage\" (informational)."
+              },
+              "cmti": {
+                "$ref": "#/$defs/quantity",
+                "description": "Common-mode transient immunity (CMTI), unit V/s, range 1000000.0..1000000000000.0. Electrical Characteristics, row \"CMTI\" (kV/µs: 50 kV/µs is 5e10 V/s)."
+              },
+              "data_rate": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum data rate (DR), unit Hz, range 1000.0..10000000000.0. Switching Characteristics, row \"Data Rate\" (Mbps counts as MHz here)."
+              },
+              "pwd": {
+                "$ref": "#/$defs/quantity",
+                "description": "Pulse width distortion (PWD), unit s, range 1e-12..1e-06. Switching Characteristics, row \"Pulse Width Distortion\"."
+              },
+              "skew": {
+                "$ref": "#/$defs/quantity",
+                "description": "Channel-to-channel skew (t_sk), unit s, range 1e-12..1e-06. Switching Characteristics, row \"Channel-to-Channel Output Skew\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -4945,6 +5940,10 @@
               "v_maint": {
                 "$ref": "#/$defs/quantity",
                 "description": "Maintaining voltage (neon) (V_M), unit V, range 40..200. Neon lamps: \"Maintaining voltage\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["v_rated"]
@@ -4998,6 +5997,30 @@
               "ven": {
                 "$ref": "#/$defs/quantity",
                 "description": "Enable threshold (V_EN), unit V, range 0.2..5. \"EN input high threshold\"."
+              },
+              "iq_off": {
+                "$ref": "#/$defs/quantity",
+                "description": "Shutdown current (I_SD), unit A, range 0..0.01. Electrical Characteristics, row \"Shutdown Current\" with EN low."
+              },
+              "line_reg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Line regulation (ΔV/ΔV_IN), unit %/V, range 0..10. Electrical Characteristics, row \"Line Regulation\"."
+              },
+              "load_reg": {
+                "$ref": "#/$defs/quantity",
+                "description": "Load regulation (ΔV/ΔI), unit %, range 0..10. Electrical Characteristics, row \"Load Regulation\"."
+              },
+              "isc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Short-circuit current (I_SC), unit A, range 0..100. Electrical Characteristics, row \"Short-Circuit Current\"."
+              },
+              "t_start": {
+                "$ref": "#/$defs/quantity",
+                "description": "Start-up time (t_on), unit s, range 1e-07..10. Electrical Characteristics, row \"Turn-On Time\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vout"]
@@ -5008,6 +6031,10 @@
               "psrr": {
                 "$ref": "#/$defs/quantity",
                 "description": "PSRR (PSRR), unit dB, range 10..120. \"PSRR\" at 1 kHz."
+              },
+              "noise": {
+                "$ref": "#/$defs/quantity",
+                "description": "Output noise (e_n), unit V, range 0..0.01. Electrical Characteristics, row \"Output Noise Voltage\" (10 Hz to 100 kHz)."
               }
             }
           },
@@ -5057,6 +6084,10 @@
               "t_fall": {
                 "$ref": "#/$defs/quantity",
                 "description": "Response time, decay (t_f), unit s, range 0.0001..1. Same column, decay value."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["r10"]
@@ -5098,6 +6129,10 @@
               "if_max": {
                 "$ref": "#/$defs/quantity",
                 "description": "Max forward current (I_F(max)), unit A, range 0.001..2. Absolute maximum, \"Forward current\" (W_RATING)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vf"]
@@ -5143,6 +6178,10 @@
               "if_test": {
                 "$ref": "#/$defs/quantity",
                 "description": "Test current (I_F), unit A, range 0.001..0.1. Condition of the V_F rows."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vf_r", "vf_g", "vf_b"]
@@ -5184,6 +6223,10 @@
               "if_max": {
                 "$ref": "#/$defs/quantity",
                 "description": "Max forward current (I_F(max)), unit A, range 0.001..2. Absolute maximum, \"Forward current\" (W_RATING)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vf"]
@@ -5237,6 +6280,10 @@
               "vin": {
                 "$ref": "#/$defs/quantity",
                 "description": "Input voltage range (V_IN), unit V, range 0.5..80. Recommended operating conditions."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["ron"]
@@ -5291,6 +6338,10 @@
               "icc": {
                 "$ref": "#/$defs/quantity",
                 "description": "Quiescent current (I_CC), unit A, range 1e-09..0.05. \"Quiescent supply current\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["family"]
@@ -5336,6 +6387,10 @@
               "vccb": {
                 "$ref": "#/$defs/quantity",
                 "description": "VCCB range (V_CCB), unit V, range 0.6..6. Recommended operating conditions."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -5379,6 +6434,10 @@
               "adc_bits": {
                 "$ref": "#/$defs/quantity",
                 "description": "ADC resolution (N), unit bits, range 8..24. ADC characteristics, \"Resolution\" (for pins mapped as ain)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -5448,6 +6507,10 @@
               "snr": {
                 "$ref": "#/$defs/quantity",
                 "description": "Signal-to-noise ratio (SNR), unit dB, range 30..90. \"S/N ratio\" (informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["sens"]
@@ -5501,6 +6564,10 @@
               "c": {
                 "$ref": "#/$defs/quantity",
                 "description": "Capacitance (C), unit F, range 1e-12..1e-07. Column \"Typical capacitance at 1 kHz\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["v1ma"]
@@ -5538,6 +6605,10 @@
               "bw": {
                 "$ref": "#/$defs/quantity",
                 "description": "Bandwidth (BW), unit Hz, range 1000.0..1000000000.0. \"Small-signal bandwidth\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -5603,6 +6674,30 @@
               "imax_icl": {
                 "$ref": "#/$defs/quantity",
                 "description": "Max steady current (ICL) (I_max), unit A, range 0.01..100. Inrush limiters: \"Max. steady state current\" (informational)."
+              },
+              "tol_r25": {
+                "$ref": "#/$defs/quantity",
+                "description": "Resistance tolerance at 25 °C (±tol), unit %, range 0.01..50. Electrical Specifications, row \"R25 Tolerance\" (F = 1 %, J = 5 %)."
+              },
+              "tol_beta": {
+                "$ref": "#/$defs/quantity",
+                "description": "B-value tolerance (±tol_B), unit %, range 0.01..20. Electrical Specifications, row \"B Constant Tolerance\"."
+              },
+              "dissip": {
+                "$ref": "#/$defs/quantity",
+                "description": "Dissipation constant (δ), unit W/C, range 1e-05..1. Electrical Specifications, row \"Dissipation Constant\" (mW/°C in still air)."
+              },
+              "tau_th": {
+                "$ref": "#/$defs/quantity",
+                "description": "Thermal time constant (τ), unit s, range 0.01..1000. Electrical Specifications, row \"Thermal Time Constant\"."
+              },
+              "t_max_ntc": {
+                "$ref": "#/$defs/quantity",
+                "description": "Maximum operating temperature (T_max), unit C, range 50..400. Electrical Specifications, row \"Operating Temperature Range\" (upper limit)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["r25", "beta"]
@@ -5665,6 +6760,10 @@
               "vdss": {
                 "$ref": "#/$defs/quantity",
                 "description": "Breakdown voltage (BV_DSS), unit V, range 100..1500. Absolute maximum, \"Drain voltage\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["ilim", "fsw"]
@@ -5735,6 +6834,10 @@
               "viso": {
                 "$ref": "#/$defs/quantity",
                 "description": "Isolation voltage (V_ISO), unit V, range 100..20000. Isolation characteristics, row \"Isolation voltage\" (Vrms, 1 min; informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["ctr"]
@@ -5772,6 +6875,10 @@
               "iabc_max": {
                 "$ref": "#/$defs/quantity",
                 "description": "Max amplifier bias current (I_ABC), unit A, range 1e-06..0.01. Absolute maximum, \"Amplifier bias current\" (informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -5807,6 +6914,10 @@
               "vmax": {
                 "$ref": "#/$defs/quantity",
                 "description": "Max voltage (V_max), unit V, range 0.5..100. Specification, \"V_max\" (r ≈ V_max / I_max at ΔT = 0)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["imax", "vmax"]
@@ -5857,6 +6968,10 @@
               "cj": {
                 "$ref": "#/$defs/quantity",
                 "description": "Junction capacitance (C_D), unit F, range 1e-13..1e-09. \"Diode capacitance\" at V_R = 0 / 3 V."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["i_light"]
@@ -5902,6 +7017,10 @@
               "tr": {
                 "$ref": "#/$defs/quantity",
                 "description": "Rise / fall time (t_r), unit s, range 1e-07..0.001. \"Rise time / fall time\" at R_L."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["i_light"]
@@ -5939,6 +7058,10 @@
               "icc": {
                 "$ref": "#/$defs/quantity",
                 "description": "Quiescent current (I_Q), unit A, range 1e-06..0.01. \"Static current\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -5978,6 +7101,10 @@
               "tol": {
                 "$ref": "#/$defs/quantity",
                 "description": "Tolerance (±tol), unit %, range 1..30. \"Total resistance tolerance\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["r"]
@@ -6040,6 +7167,10 @@
               "vmax": {
                 "$ref": "#/$defs/quantity",
                 "description": "Maximum voltage (V_max), unit V, range 1..1000. Column \"V_max\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["ihold", "itrip"]
@@ -6089,6 +7220,10 @@
               "viso": {
                 "$ref": "#/$defs/quantity",
                 "description": "Isolation voltage (V_ISO), unit V, range 100..10000. \"Isolation voltage\" (informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vout", "pout"]
@@ -6135,6 +7270,10 @@
               "alpha": {
                 "$ref": "#/$defs/quantity",
                 "description": "Temperature coefficient (α), unit 1/K, range -0.1..0.5. Silicon KTY: \"Temperature coefficient α\" (%/K → /100)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["r25"]
@@ -6197,6 +7336,10 @@
               "i_contact": {
                 "$ref": "#/$defs/quantity",
                 "description": "Rated contact current (I_contact), unit A, range 0..1000. Contact Data, row \"Rated Load\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["v_coil", "r_coil"]
@@ -6242,6 +7385,10 @@
               "tol": {
                 "$ref": "#/$defs/quantity",
                 "description": "Frequency tolerance (Δf/f), unit %, range 0..5. \"Initial tolerance\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["freq"]
@@ -6287,6 +7434,10 @@
               "icc": {
                 "$ref": "#/$defs/quantity",
                 "description": "Supply current (I_CC), unit A, range 0.0001..1. \"Device current\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["gain_db"]
@@ -6333,6 +7484,10 @@
               "tol": {
                 "$ref": "#/$defs/quantity",
                 "description": "Tolerance (±tol), unit %, range 0.01..20. Tolerance letter (F 1 %, J 5 %)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["r", "n"]
@@ -6370,6 +7525,10 @@
               "vth": {
                 "$ref": "#/$defs/quantity",
                 "description": "Receiver threshold (V_TH), unit V, range 0.5..3. Receiver, \"Input threshold low / high\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -6413,6 +7572,10 @@
               "tpd": {
                 "$ref": "#/$defs/quantity",
                 "description": "Propagation delay (t_PD), unit s, range 1e-09..1e-05. \"Driver / receiver propagation delay\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -6452,6 +7615,10 @@
               "class": {
                 "$ref": "#/$defs/quantity",
                 "description": "Tolerance class (class), unit 1, range 0..3. Class B / A / AA (informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["r0"]
@@ -6498,6 +7665,10 @@
               "il": {
                 "$ref": "#/$defs/quantity",
                 "description": "Insertion loss (IL), unit dB, range 0..20. \"Insertion loss\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["f0", "bw"]
@@ -6551,6 +7722,10 @@
               "it_rms": {
                 "$ref": "#/$defs/quantity",
                 "description": "RMS on-state current (I_T(RMS)), unit A, range 0.1..5000. Absolute maximum, \"I_T(RMS)\" (informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["igt"]
@@ -6596,6 +7771,10 @@
               "common": {
                 "$ref": "#/$defs/quantity",
                 "description": "Common anode / cathode (CA/CC), unit 1, range 0..1. Part number / internal circuit drawing (…AS = cathode, …BS = anode for 5161) → variant."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vf", "common"]
@@ -6641,6 +7820,10 @@
               "common": {
                 "$ref": "#/$defs/quantity",
                 "description": "Common anode / cathode (CA/CC), unit 1, range 0..1. Internal circuit drawing → variant."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["vf", "common"]
@@ -6698,6 +7881,10 @@
               "v_min": {
                 "$ref": "#/$defs/quantity",
                 "description": "Operating voltage (min) (V_min), unit V, range 2..12. \"Operating voltage\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["range"]
@@ -6743,6 +7930,10 @@
               "pmax": {
                 "$ref": "#/$defs/quantity",
                 "description": "Max power (P_mpp), unit W, range 0.001..1000. \"P_max\", with V_mpp / I_mpp (fit n and rs)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["isc", "voc"]
@@ -6780,6 +7971,10 @@
               "r": {
                 "$ref": "#/$defs/quantity",
                 "description": "Coil resistance (R), unit Ohm, range 0.1..10000. Specification, \"Coil resistance\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               },
               "stroke": {
                 "$ref": "#/$defs/quantity",
@@ -6850,6 +8045,10 @@
               "p_rated": {
                 "$ref": "#/$defs/quantity",
                 "description": "Rated power (P), unit W, range 0.01..1000. \"Rated input power\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["z"]
@@ -6911,6 +8110,10 @@
               "ih": {
                 "$ref": "#/$defs/quantity",
                 "description": "Holding current (AC) (I_H), unit A, range 0..1. Output characteristics, row \"Holding Current\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["if_on"]
@@ -6956,6 +8159,10 @@
               "toff": {
                 "$ref": "#/$defs/quantity",
                 "description": "Fixed off time (t_OFF), unit s, range 1e-06..0.0001. \"Fixed off-time\" (A4988 ~20 µs)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["rsense"]
@@ -7006,6 +8213,10 @@
               "l_phase": {
                 "$ref": "#/$defs/quantity",
                 "description": "Phase inductance (L_ph), unit H, range 1e-05..1. Specification table, \"Phase inductance\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               },
               "t_hold": {
                 "$ref": "#/$defs/quantity",
@@ -7059,6 +8270,10 @@
               "gf": {
                 "$ref": "#/$defs/quantity",
                 "description": "Gauge factor (k), unit 1, range 0.5..200. Specification, \"Gauge factor\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["r0", "gf"]
@@ -7105,6 +8320,10 @@
                 "$ref": "#/$defs/quantity",
                 "description": "Bounce time (t_bounce), unit s, range 0..0.05. Electrical specifications, row \"Bounce Time\" (tactile switches: ≤ 5 ms typical)."
               },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
+              },
               "positions": {
                 "$ref": "#/$defs/quantity",
                 "description": "Positions (N_pos), unit 1, range 2..12. Mechanical specifications: number of positions (rotary / selector switches)."
@@ -7147,6 +8366,10 @@
               "r_loop": {
                 "$ref": "#/$defs/quantity",
                 "description": "Loop resistance (R_loop), unit Ohm, range 0.1..1000. Wire table: Ω/m × length (both legs)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["type"]
@@ -7189,6 +8412,10 @@
               "icc": {
                 "$ref": "#/$defs/quantity",
                 "description": "Supply current (I_CC), unit A, range 1e-05..0.02. \"Supply current\" (both timers)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -7224,6 +8451,10 @@
               "idd": {
                 "$ref": "#/$defs/quantity",
                 "description": "Operating current (I_DD), unit A, range 1e-07..0.01. \"Operating current\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -7297,6 +8528,10 @@
               "it_rms": {
                 "$ref": "#/$defs/quantity",
                 "description": "RMS on-state current (I_T(RMS)), unit A, range 0.1..100. Absolute maximum, \"I_T(RMS)\" (informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["igt"]
@@ -7334,6 +8569,10 @@
               "icc": {
                 "$ref": "#/$defs/quantity",
                 "description": "Operating current (I), unit A, range 0.0001..0.1. \"Working current\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -7381,6 +8620,10 @@
               "idd": {
                 "$ref": "#/$defs/quantity",
                 "description": "Quiescent supply current (I_DD), unit A, range 1e-05..0.01. \"Supply current\" with LEDs off."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             }
           },
@@ -7440,6 +8683,10 @@
               "viso": {
                 "$ref": "#/$defs/quantity",
                 "description": "Isolation voltage (V_ISO), unit V, range 100..20000. \"Hi-pot / isolation\" (informational)."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["lp", "ratio"]
@@ -7497,6 +8744,10 @@
               "pull": {
                 "$ref": "#/$defs/quantity",
                 "description": "Pull range (VCXO) (APR), unit ppm, range 0..1000. VCXO: \"Absolute pull range\"."
+              },
+              "t_op": {
+                "$ref": "#/$defs/quantity",
+                "description": "Operating temperature range (T_op), unit C, range -273..400. Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
               }
             },
             "required": ["freq"]
@@ -7629,6 +8880,18 @@
         },
         "unverified": {
           "type": "boolean"
+        },
+        "x_scale": {
+          "enum": ["lin", "log"]
+        },
+        "y_scale": {
+          "enum": ["lin", "log"]
+        },
+        "digitized": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string"
         }
       }
     },

@@ -87,6 +87,83 @@
       "datasheet_hint": "Electrical Characteristics, row \"Reference Input Current\" (adjustable shunt types)."
     },
     {
+      "key": "vref_acc",
+      "label": "Initial accuracy",
+      "symbol": "ΔV_REF",
+      "unit": "%",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.0005, 20],
+      "datasheet_hint": "Electrical Characteristics, row \"Initial Accuracy\" or \"Output Voltage Tolerance\" at 25 °C."
+    },
+    {
+      "key": "line_reg",
+      "label": "Line regulation",
+      "symbol": "ΔV/ΔV_IN",
+      "unit": "%/V",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "datasheet_hint": "Electrical Characteristics, row \"Line Regulation\"."
+    },
+    {
+      "key": "load_reg",
+      "label": "Load regulation",
+      "symbol": "ΔV/ΔI",
+      "unit": "V/A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000],
+      "datasheet_hint": "Electrical Characteristics, row \"Load Regulation\" (mV/mA is the same as V/A: type 0.2 for 0.2 mV/mA)."
+    },
+    {
+      "key": "iq",
+      "label": "Supply current",
+      "symbol": "I_Q",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.1],
+      "datasheet_hint": "Electrical Characteristics, row \"Supply Current\" or \"Quiescent Current\" (series references)."
+    },
+    {
+      "key": "iload_max",
+      "label": "Maximum load current",
+      "symbol": "I_L",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Electrical Characteristics, row \"Output Current\" (sourcing, and sinking if listed)."
+    },
+    {
+      "key": "drift_lt",
+      "label": "Long-term drift",
+      "symbol": "ΔV/Δt",
+      "unit": "ppm",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000],
+      "datasheet_hint": "Electrical Characteristics, row \"Long-Term Stability\" (ppm per 1000 h)."
+    },
+    {
+      "key": "hyst_th",
+      "label": "Thermal hysteresis",
+      "symbol": "ΔV_hys",
+      "unit": "ppm",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10000],
+      "datasheet_hint": "Electrical Characteristics, row \"Thermal Hysteresis\"."
+    },
+    {
       "key": "noise",
       "label": "Output noise",
       "symbol": "e_n",
@@ -155,5 +232,42 @@
       "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
     }
   ],
-  "curves": []
+  "curves": [
+    {
+      "key": "vref_vs_tj",
+      "label": "Reference voltage vs temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Output Voltage vs Temperature\"."
+    },
+    {
+      "key": "zout_vs_f",
+      "label": "Output impedance vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "Ohm",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Output Impedance vs Frequency\" (or \"Reference Impedance\")."
+    },
+    {
+      "key": "noise_vs_f",
+      "label": "Noise density vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "V/rtHz",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Noise Voltage Density vs Frequency\"."
+    },
+    {
+      "key": "ik_vs_vka",
+      "label": "Cathode current vs cathode voltage (shunt)",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Cathode Current vs Cathode Voltage\" (shunt references, TL431 style)."
+    }
+  ]
 }

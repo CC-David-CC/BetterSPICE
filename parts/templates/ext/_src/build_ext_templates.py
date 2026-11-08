@@ -679,6 +679,10 @@ tpl("attenuator", "RF · Attenuator", [
 
 
 def main():
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_src"))
+    import extend_templates
+    extend_templates.apply(T, "ext")  # more datasheet fields and curves (parts/templates/_src/extend_templates.py)
     missing = [t for t in PINS if t not in T]
     extra = [t for t in T if t not in PINS and t != "fuse"]
     assert not missing, ("no template for", missing)

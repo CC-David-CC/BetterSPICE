@@ -662,6 +662,10 @@ HAND = ["generic"]
 
 
 def main():
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import extend_templates
+    extend_templates.apply(T, "top")  # more datasheet fields and curves (extend_templates.py)
     names = sorted(T)
     for name in names:
         t = T[name]

@@ -122,6 +122,111 @@
       "tier": "Q"
     },
     {
+      "key": "gain_err",
+      "label": "Gain error",
+      "symbol": "ε_G",
+      "unit": "%",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        20
+      ],
+      "conditions": [
+        "ta"
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"Gain Error\"."
+    },
+    {
+      "key": "vos_drift",
+      "label": "Offset voltage drift",
+      "symbol": "ΔV_OS/ΔT",
+      "unit": "V/C",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        0.001
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"Offset Voltage Drift\"."
+    },
+    {
+      "key": "cmrr",
+      "label": "Common-mode rejection ratio",
+      "symbol": "CMRR",
+      "unit": "dB",
+      "columns": [
+        "min",
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        200
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"CMRR\"."
+    },
+    {
+      "key": "psrr",
+      "label": "Power-supply rejection ratio",
+      "symbol": "PSRR",
+      "unit": "dB",
+      "columns": [
+        "min",
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        200
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"PSRR\"."
+    },
+    {
+      "key": "iq",
+      "label": "Quiescent current",
+      "symbol": "I_Q",
+      "unit": "A",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        0.1
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"Quiescent Current\"."
+    },
+    {
+      "key": "t_op",
+      "label": "Operating temperature range",
+      "symbol": "T_op",
+      "unit": "C",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -273,
+        400
+      ],
+      "datasheet_hint": "Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
+    },
+    {
       "key": "pin_count",
       "label": "Pin count",
       "symbol": "N_pins",
@@ -139,5 +244,15 @@
       "tier": "A"
     }
   ],
-  "curves": []
+  "curves": [
+    {
+      "key": "gain_err_vs_f",
+      "label": "Gain vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "dB",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Gain vs Frequency\" (the -3 dB point is the bandwidth)."
+    }
+  ]
 }

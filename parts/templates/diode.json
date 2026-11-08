@@ -17,7 +17,7 @@
       "required": true,
       "group": "Electrical",
       "range": [0.05, 20],
-      "conditions": ["if", "ta"],
+      "conditions": ["if", "ta", "tj"],
       "datasheet_hint": "Electrical Characteristics table, row \"Forward Voltage\" (V_F) at the stated I_F; put that I_F in the conditions."
     },
     {
@@ -112,6 +112,64 @@
       "datasheet_hint": "Electrical Characteristics, row \"Reverse Recovery Time\" (t_rr) with its I_F / I_R / I_rr test conditions."
     },
     {
+      "key": "vf_low",
+      "label": "Forward voltage at low current",
+      "symbol": "V_F",
+      "unit": "V",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.05, 5],
+      "conditions": ["if", "ta"],
+      "datasheet_hint": "Forward-voltage graph or table at a second, lower current (for example 1 mA). With V_F above it, it sets the emission coefficient."
+    },
+    {
+      "key": "ir_hot",
+      "label": "Reverse leakage at high temperature",
+      "symbol": "I_R",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "conditions": ["vr", "tj"],
+      "datasheet_hint": "Electrical Characteristics, row \"Reverse Current\" at T_A or T_J = 100 to 150 °C."
+    },
+    {
+      "key": "qrr",
+      "label": "Reverse recovery charge",
+      "symbol": "Q_rr",
+      "unit": "C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.001],
+      "conditions": ["if"],
+      "datasheet_hint": "Electrical Characteristics, row \"Reverse Recovery Charge\"."
+    },
+    {
+      "key": "ifrm",
+      "label": "Repetitive peak forward current",
+      "symbol": "I_FRM",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.001, 10000],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Repetitive Peak Forward Current\"."
+    },
+    {
+      "key": "vf_tc",
+      "label": "Forward voltage temperature coefficient",
+      "symbol": "ΔV_F/ΔT",
+      "unit": "V/C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [-0.02, 0.02],
+      "datasheet_hint": "Typical Characteristics, \"Forward Voltage vs Temperature\": about -2 mV/°C for silicon junctions (type -2m)."
+    },
+    {
       "key": "theta_ja",
       "label": "Thermal resistance, junction to ambient",
       "symbol": "θ_JA",
@@ -177,6 +235,42 @@
       "y_unit": "V",
       "group": "Electrical",
       "datasheet_hint": "Graph \"Typical Forward Characteristics\" (I_F vs V_F, log current axis) at 25 °C; read 4 to 6 points."
+    },
+    {
+      "key": "ir_vs_vr",
+      "label": "Reverse current vs reverse voltage",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Reverse Current vs Reverse Voltage\" at the stated temperature."
+    },
+    {
+      "key": "cj_vs_vr",
+      "label": "Junction capacitance vs reverse voltage",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "F",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Junction Capacitance vs Reverse Voltage\". It sets the model's zero-bias capacitance, potential and grading."
+    },
+    {
+      "key": "vf_vs_tj",
+      "label": "Forward voltage vs junction temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Forward Voltage vs Temperature\" at the stated current."
+    },
+    {
+      "key": "if_vs_ta",
+      "label": "Current derating vs temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Forward Current Derating Curve\"."
     }
   ]
 }

@@ -161,6 +161,61 @@
       "tier": "Q"
     },
     {
+      "key": "p_coil",
+      "label": "Coil power",
+      "symbol": "P_c",
+      "unit": "W",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.0001, 100],
+      "datasheet_hint": "Specifications, row \"Coil Power\" (nominal)."
+    },
+    {
+      "key": "v_contact_max",
+      "label": "Maximum switching current",
+      "symbol": "I_sw",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.001, 1000],
+      "datasheet_hint": "Contact data, row \"Switching Current (max)\"."
+    },
+    {
+      "key": "life_mech",
+      "label": "Mechanical life",
+      "symbol": "N_mech",
+      "unit": "",
+      "columns": ["min"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1000.0, 1000000000.0],
+      "datasheet_hint": "Specifications, row \"Mechanical Life\" (operations)."
+    },
+    {
+      "key": "life_elec",
+      "label": "Electrical life",
+      "symbol": "N_elec",
+      "unit": "",
+      "columns": ["min"],
+      "required": false,
+      "group": "Electrical",
+      "range": [100.0, 1000000000.0],
+      "datasheet_hint": "Specifications, row \"Electrical Life\" at the stated load (operations)."
+    },
+    {
+      "key": "t_op",
+      "label": "Operating temperature range",
+      "symbol": "T_op",
+      "unit": "C",
+      "columns": ["min", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [-273, 400],
+      "datasheet_hint": "Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
+    },
+    {
       "key": "pin_count",
       "label": "Pin count",
       "symbol": "N_pins",

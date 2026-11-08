@@ -11,6 +11,7 @@
   ],
   "groups": [
     "Electrical",
+    "Noise and ripple",
     "Package"
   ],
   "pins": [
@@ -182,6 +183,130 @@
       "tier": "A"
     },
     {
+      "key": "vos_drift",
+      "label": "Offset voltage drift",
+      "symbol": "ΔV_OS/ΔT",
+      "unit": "V/C",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        0.001
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"Offset Voltage Drift\" (µV/°C)."
+    },
+    {
+      "key": "ib",
+      "label": "Input bias current",
+      "symbol": "I_B",
+      "unit": "A",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        0.001
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"Input Bias Current\"."
+    },
+    {
+      "key": "gain_err",
+      "label": "Gain error",
+      "symbol": "ε_G",
+      "unit": "%",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        20
+      ],
+      "conditions": [
+        "ta"
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"Gain Error\" at the stated gain."
+    },
+    {
+      "key": "nonlin",
+      "label": "Gain nonlinearity",
+      "symbol": "NL",
+      "unit": "ppm",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        10000
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"Nonlinearity\"."
+    },
+    {
+      "key": "psrr",
+      "label": "Power-supply rejection ratio",
+      "symbol": "PSRR",
+      "unit": "dB",
+      "columns": [
+        "min",
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        200
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"PSRR\"."
+    },
+    {
+      "key": "t_op",
+      "label": "Operating temperature range",
+      "symbol": "T_op",
+      "unit": "C",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -273,
+        400
+      ],
+      "datasheet_hint": "Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
+    },
+    {
+      "key": "en",
+      "label": "Input voltage noise density",
+      "symbol": "e_n",
+      "unit": "V/rtHz",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [
+        1e-10,
+        1e-05
+      ],
+      "conditions": [
+        "f"
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"Voltage Noise Density\" at 1 kHz."
+    },
+    {
       "key": "pin_count",
       "label": "Pin count",
       "symbol": "N_pins",
@@ -199,5 +324,24 @@
       "tier": "A"
     }
   ],
-  "curves": []
+  "curves": [
+    {
+      "key": "cmrr_vs_f",
+      "label": "CMRR vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "dB",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"CMRR vs Frequency\" at the stated gain."
+    },
+    {
+      "key": "gain_vs_f",
+      "label": "Gain vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "dB",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Gain vs Frequency\"."
+    }
+  ]
 }

@@ -185,6 +185,107 @@
       "tier": "Q"
     },
     {
+      "key": "iq_off",
+      "label": "Shutdown current",
+      "symbol": "I_SD",
+      "unit": "A",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        0.01
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"Shutdown Current\" with EN low."
+    },
+    {
+      "key": "line_reg",
+      "label": "Line regulation",
+      "symbol": "ΔV/ΔV_IN",
+      "unit": "%/V",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        10
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"Line Regulation\"."
+    },
+    {
+      "key": "load_reg",
+      "label": "Load regulation",
+      "symbol": "ΔV/ΔI",
+      "unit": "%",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        10
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"Load Regulation\"."
+    },
+    {
+      "key": "isc",
+      "label": "Short-circuit current",
+      "symbol": "I_SC",
+      "unit": "A",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        0,
+        100
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"Short-Circuit Current\"."
+    },
+    {
+      "key": "t_start",
+      "label": "Start-up time",
+      "symbol": "t_on",
+      "unit": "s",
+      "columns": [
+        "typ",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-07,
+        10
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"Turn-On Time\"."
+    },
+    {
+      "key": "t_op",
+      "label": "Operating temperature range",
+      "symbol": "T_op",
+      "unit": "C",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -273,
+        400
+      ],
+      "datasheet_hint": "Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
+    },
+    {
       "key": "psrr",
       "label": "PSRR",
       "symbol": "PSRR",
@@ -201,6 +302,25 @@
       "datasheet_hint": "\"PSRR\" at 1 kHz.",
       "param": "psrr_db",
       "tier": "A"
+    },
+    {
+      "key": "noise",
+      "label": "Output noise",
+      "symbol": "e_n",
+      "unit": "V",
+      "columns": [
+        "typ"
+      ],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [
+        0,
+        0.01
+      ],
+      "conditions": [
+        "bw"
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"Output Noise Voltage\" (10 Hz to 100 kHz)."
     },
     {
       "key": "pin_count",
@@ -238,5 +358,24 @@
       "tier": "A"
     }
   ],
-  "curves": []
+  "curves": [
+    {
+      "key": "vdo_vs_iout",
+      "label": "Dropout vs load current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Dropout Voltage vs Output Current\"."
+    },
+    {
+      "key": "psrr_vs_f",
+      "label": "PSRR vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "dB",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"PSRR vs Frequency\"."
+    }
+  ]
 }

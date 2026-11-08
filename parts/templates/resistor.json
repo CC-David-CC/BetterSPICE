@@ -74,6 +74,61 @@
       "datasheet_hint": "Rarely in the table; look for \"High Frequency Performance\" or an impedance graph, else leave empty."
     },
     {
+      "key": "voltage_coeff",
+      "label": "Voltage coefficient",
+      "symbol": "VCR",
+      "unit": "ppm/V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1000],
+      "datasheet_hint": "Electrical Specifications, row \"Voltage Coefficient of Resistance\" (precision and thick-film parts)."
+    },
+    {
+      "key": "v_overload",
+      "label": "Short-time overload voltage",
+      "symbol": "V_ov",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.1, 100000],
+      "datasheet_hint": "Electrical Specifications, row \"Overload Voltage\" (usually 2.5 times the rated voltage for 5 s)."
+    },
+    {
+      "key": "t_rated",
+      "label": "Rated ambient temperature",
+      "symbol": "T_R",
+      "unit": "C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 200],
+      "datasheet_hint": "Electrical Specifications, the temperature the power rating holds up to (usually 70 °C)."
+    },
+    {
+      "key": "noise_index",
+      "label": "Current noise index",
+      "symbol": "NI",
+      "unit": "dB",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [-60, 40],
+      "datasheet_hint": "Electrical Specifications, row \"Current Noise\" (dB, µV/V per decade)."
+    },
+    {
+      "key": "t_op",
+      "label": "Operating temperature range",
+      "symbol": "T_op",
+      "unit": "C",
+      "columns": ["min", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [-273, 400],
+      "datasheet_hint": "Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
+    },
+    {
       "key": "pin_count",
       "label": "Pin count",
       "symbol": "N_pins",
@@ -85,5 +140,24 @@
       "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
     }
   ],
-  "curves": []
+  "curves": [
+    {
+      "key": "derating",
+      "label": "Power derating",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "W",
+      "group": "Electrical",
+      "datasheet_hint": "Derating curve (rated power vs ambient temperature). Read the point where it starts to fall and where it reaches zero."
+    },
+    {
+      "key": "z_vs_f",
+      "label": "Impedance vs frequency",
+      "x": "f",
+      "x_unit": "Hz",
+      "y_unit": "Ohm",
+      "group": "Electrical",
+      "datasheet_hint": "Impedance graph vs frequency, when the datasheet shows one (RF and wire-wound parts)."
+    }
+  ]
 }

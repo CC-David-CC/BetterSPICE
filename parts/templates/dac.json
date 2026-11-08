@@ -74,6 +74,18 @@
       "datasheet_hint": "AC Characteristics, row \"Digital-to-Analog Glitch Impulse\" (nV·s)."
     },
     {
+      "key": "noise",
+      "label": "Output noise density",
+      "symbol": "e_n",
+      "unit": "V/rtHz",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [1e-10, 0.0001],
+      "conditions": ["f"],
+      "datasheet_hint": "Electrical Characteristics, row \"Output Noise Density\" at 1 kHz."
+    },
+    {
       "key": "rout",
       "label": "Output resistance",
       "symbol": "R_OUT",
@@ -94,6 +106,50 @@
       "group": "Electrical",
       "range": [0, 10000000000.0],
       "datasheet_hint": "AC Characteristics, row \"Slew Rate\" (V/µs → V/s)."
+    },
+    {
+      "key": "gain_err",
+      "label": "Gain error",
+      "symbol": "E_G",
+      "unit": "%",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 20],
+      "datasheet_hint": "DC Accuracy table, row \"Gain Error\"."
+    },
+    {
+      "key": "offset_err",
+      "label": "Offset error",
+      "symbol": "E_OS",
+      "unit": "V",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "DC Accuracy table, row \"Offset Error\"."
+    },
+    {
+      "key": "psrr",
+      "label": "Power-supply rejection",
+      "symbol": "PSRR",
+      "unit": "dB",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 160],
+      "datasheet_hint": "Electrical Characteristics, row \"PSRR\"."
+    },
+    {
+      "key": "iq",
+      "label": "Supply current",
+      "symbol": "I_Q",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1],
+      "datasheet_hint": "Electrical Characteristics, row \"Supply Current\"."
     },
     {
       "key": "theta_ja",

@@ -119,6 +119,72 @@
       "datasheet_hint": "Electrical Characteristics, row \"Timing Error, Initial Accuracy\" (monostable and astable rows)."
     },
     {
+      "key": "i_thr",
+      "label": "Threshold current",
+      "symbol": "I_THR",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.001],
+      "datasheet_hint": "Electrical Characteristics, row \"Threshold Current\"."
+    },
+    {
+      "key": "i_trig",
+      "label": "Trigger current",
+      "symbol": "I_TRIG",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.001],
+      "datasheet_hint": "Electrical Characteristics, row \"Trigger Current\"."
+    },
+    {
+      "key": "i_reset",
+      "label": "Reset current",
+      "symbol": "I_RST",
+      "unit": "A",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.01],
+      "datasheet_hint": "Electrical Characteristics, row \"Reset Current\"."
+    },
+    {
+      "key": "r_dis",
+      "label": "Discharge on-resistance",
+      "symbol": "R_DIS",
+      "unit": "Ohm",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 10000],
+      "datasheet_hint": "Electrical Characteristics, row \"Discharge Switch On-State Voltage\" divided by the stated current, or \"Discharge Saturation Voltage\"."
+    },
+    {
+      "key": "drift_t",
+      "label": "Timing drift with temperature",
+      "symbol": "Δt/ΔT",
+      "unit": "ppm/C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 5000],
+      "datasheet_hint": "Electrical Characteristics, row \"Temperature Drift of Timing\"."
+    },
+    {
+      "key": "drift_v",
+      "label": "Timing drift with supply",
+      "symbol": "Δt/ΔV",
+      "unit": "%/V",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 10],
+      "datasheet_hint": "Electrical Characteristics, row \"Drift With Supply Voltage\"."
+    },
+    {
       "key": "theta_ja",
       "label": "Thermal resistance, junction to ambient",
       "symbol": "θ_JA",

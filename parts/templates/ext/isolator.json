@@ -117,6 +117,87 @@
       "tier": "A"
     },
     {
+      "key": "cmti",
+      "label": "Common-mode transient immunity",
+      "symbol": "CMTI",
+      "unit": "V/s",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1000000.0,
+        1000000000000.0
+      ],
+      "datasheet_hint": "Electrical Characteristics, row \"CMTI\" (kV/µs: 50 kV/µs is 5e10 V/s)."
+    },
+    {
+      "key": "data_rate",
+      "label": "Maximum data rate",
+      "symbol": "DR",
+      "unit": "Hz",
+      "columns": [
+        "min"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1000.0,
+        10000000000.0
+      ],
+      "datasheet_hint": "Switching Characteristics, row \"Data Rate\" (Mbps counts as MHz here)."
+    },
+    {
+      "key": "pwd",
+      "label": "Pulse width distortion",
+      "symbol": "PWD",
+      "unit": "s",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-12,
+        1e-06
+      ],
+      "datasheet_hint": "Switching Characteristics, row \"Pulse Width Distortion\"."
+    },
+    {
+      "key": "skew",
+      "label": "Channel-to-channel skew",
+      "symbol": "t_sk",
+      "unit": "s",
+      "columns": [
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        1e-12,
+        1e-06
+      ],
+      "datasheet_hint": "Switching Characteristics, row \"Channel-to-Channel Output Skew\"."
+    },
+    {
+      "key": "t_op",
+      "label": "Operating temperature range",
+      "symbol": "T_op",
+      "unit": "C",
+      "columns": [
+        "min",
+        "max"
+      ],
+      "required": false,
+      "group": "Electrical",
+      "range": [
+        -273,
+        400
+      ],
+      "datasheet_hint": "Features or Recommended Operating Conditions, row \"Operating Temperature Range\" (minimum and maximum)."
+    },
+    {
       "key": "pin_count",
       "label": "Pin count",
       "symbol": "N_pins",

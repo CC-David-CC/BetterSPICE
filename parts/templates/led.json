@@ -108,6 +108,63 @@
       "datasheet_hint": "Not in the datasheet: slope of the I_F vs V_F graph near the rated current."
     },
     {
+      "key": "lam_peak",
+      "label": "Peak wavelength",
+      "symbol": "λ_P",
+      "unit": "m",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-07, 2e-06],
+      "datasheet_hint": "Electrical / Optical Characteristics, row \"Peak Wavelength\" (λ_P). The row above it is usually the dominant wavelength."
+    },
+    {
+      "key": "half_width",
+      "label": "Spectral half-width",
+      "symbol": "Δλ",
+      "unit": "m",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1e-09, 5e-07],
+      "datasheet_hint": "Optical Characteristics, row \"Spectral Line Half-Width\" (Δλ)."
+    },
+    {
+      "key": "ir_leak",
+      "label": "Reverse current",
+      "symbol": "I_R",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.01],
+      "conditions": ["vr"],
+      "datasheet_hint": "Electrical Characteristics, row \"Reverse Current\" at the stated V_R."
+    },
+    {
+      "key": "cj",
+      "label": "Junction capacitance",
+      "symbol": "C_J",
+      "unit": "F",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 1e-06],
+      "conditions": ["vr", "f"],
+      "datasheet_hint": "Electrical Characteristics, row \"Capacitance\" at V_R = 0 and 1 MHz."
+    },
+    {
+      "key": "vf_tc",
+      "label": "Forward voltage temperature coefficient",
+      "symbol": "ΔV_F/ΔT",
+      "unit": "V/C",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Electrical",
+      "range": [-0.02, 0.02],
+      "datasheet_hint": "Typical Characteristics, \"Forward Voltage vs Temperature\" (about -2 to -4 mV/°C)."
+    },
+    {
       "key": "theta_ja",
       "label": "Thermal resistance, junction to ambient",
       "symbol": "θ_JA",
@@ -173,6 +230,42 @@
       "y_unit": "V",
       "group": "Electrical",
       "datasheet_hint": "Graph \"Forward Current vs Forward Voltage\" at 25 °C."
+    },
+    {
+      "key": "iv_vs_if",
+      "label": "Luminous intensity vs forward current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "cd",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Luminous Intensity vs Forward Current\" (if relative, multiply by the typical value in the table)."
+    },
+    {
+      "key": "iv_vs_tj",
+      "label": "Relative intensity vs junction temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Relative Luminous Intensity vs Temperature\" (1 at 25 °C)."
+    },
+    {
+      "key": "vf_vs_tj",
+      "label": "Forward voltage vs junction temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Forward Voltage vs Temperature\" at the stated current."
+    },
+    {
+      "key": "if_vs_ta",
+      "label": "Current derating vs ambient temperature",
+      "x": "tj",
+      "x_unit": "C",
+      "y_unit": "A",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Forward Current Derating Curve\"."
     }
   ]
 }

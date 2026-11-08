@@ -4,7 +4,7 @@
   "kind": "transistor.pnp",
   "label": "Transistor · PNP BJT",
   "device": "pnp",
-  "groups": ["Electrical", "Thermal", "Package"],
+  "groups": ["Electrical", "Noise and ripple", "Thermal", "Package"],
   "pins": ["c", "b", "e"],
   "fields": [
     {
@@ -132,6 +132,99 @@
       "datasheet_hint": "Switching Characteristics, rows \"Storage Time\" and \"Fall Time\"; add them."
     },
     {
+      "key": "vcbo",
+      "label": "Collector-base voltage",
+      "symbol": "V_CBO",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [1, 2000],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Collector-Base Voltage\" (V_CBO)."
+    },
+    {
+      "key": "vebo",
+      "label": "Emitter-base voltage",
+      "symbol": "V_EBO",
+      "unit": "V",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.5, 100],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Emitter-Base Voltage\" (V_EBO)."
+    },
+    {
+      "key": "ic_peak",
+      "label": "Peak collector current",
+      "symbol": "I_CM",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.001, 1000],
+      "conditions": ["t"],
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Peak Collector Current\" (I_CM), with the pulse width in the footnote."
+    },
+    {
+      "key": "icbo",
+      "label": "Collector cut-off current",
+      "symbol": "I_CBO",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.01],
+      "conditions": ["vcb", "tj"],
+      "datasheet_hint": "Electrical Characteristics, row \"Collector Cut-Off Current\" (I_CBO)."
+    },
+    {
+      "key": "iebo",
+      "label": "Emitter cut-off current",
+      "symbol": "I_EBO",
+      "unit": "A",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.01],
+      "conditions": ["veb"],
+      "datasheet_hint": "Electrical Characteristics, row \"Emitter Cut-Off Current\" (I_EBO)."
+    },
+    {
+      "key": "vbe_sat",
+      "label": "Base-emitter saturation voltage",
+      "symbol": "V_BE(sat)",
+      "unit": "V",
+      "columns": ["typ", "max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0.1, 5],
+      "conditions": ["ic", "ib"],
+      "datasheet_hint": "Electrical Characteristics, row \"Base-Emitter Saturation Voltage\"; I_C and I_B (usually a ratio of 10) in the conditions."
+    },
+    {
+      "key": "t_on_ts",
+      "label": "Storage time",
+      "symbol": "t_s",
+      "unit": "s",
+      "columns": ["max"],
+      "required": false,
+      "group": "Electrical",
+      "range": [0, 0.001],
+      "datasheet_hint": "Switching Characteristics, row \"Storage Time\"."
+    },
+    {
+      "key": "nf",
+      "label": "Noise figure",
+      "symbol": "NF",
+      "unit": "dB",
+      "columns": ["typ"],
+      "required": false,
+      "group": "Noise and ripple",
+      "range": [0, 40],
+      "conditions": ["f", "ic"],
+      "datasheet_hint": "Electrical Characteristics, row \"Noise Figure\" with source resistance and f."
+    },
+    {
       "key": "theta_ja",
       "label": "Thermal resistance, junction to ambient",
       "symbol": "θ_JA",
@@ -197,6 +290,42 @@
       "y_unit": "",
       "group": "Electrical",
       "datasheet_hint": "Graph \"DC Current Gain vs Collector Current\" at V_CE = −1 V, 25 °C (use magnitudes)."
+    },
+    {
+      "key": "vbe_vs_ic",
+      "label": "Base-emitter voltage vs collector current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"V_BE(on) vs Collector Current\". It sets the saturation current and the emission coefficient of the model."
+    },
+    {
+      "key": "vce_sat_vs_ic",
+      "label": "Collector-emitter saturation vs current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "V",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"V_CE(sat) vs Collector Current\" at the stated I_C / I_B ratio."
+    },
+    {
+      "key": "ft_vs_ic",
+      "label": "Transition frequency vs collector current",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "Hz",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Current-Gain Bandwidth Product vs Collector Current\" (f_T)."
+    },
+    {
+      "key": "cob_vs_vcb",
+      "label": "Output capacitance vs collector-base voltage",
+      "x": "v",
+      "x_unit": "V",
+      "y_unit": "F",
+      "group": "Electrical",
+      "datasheet_hint": "Typical Characteristics, \"Capacitance vs Reverse Voltage\" (C_ob, C_ib)."
     }
   ]
 }
