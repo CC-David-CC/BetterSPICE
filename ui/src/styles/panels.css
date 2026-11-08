@@ -1038,12 +1038,11 @@ label.btn2 { display: inline-flex; align-items: center; cursor: pointer; }
 .lg-trow .t, .lg-trow .k, .lg-trow .n { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lg-trow.err .v, .lg-trow .e { color: var(--danger); }
 
-<<<<<<< HEAD
 /* ---------- long-run notice in the Analysis view ---------- */
 .an-notice { margin: 6px 12px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 4px; background: color-mix(in srgb, var(--warn) 8%, transparent); font-size: 12px; }
 .an-drawbacks { margin: 4px 0 6px 18px; padding: 0; color: var(--muted); }
 .an-notice-btns { display: flex; gap: 8px; }
-=======
+
 /* Key figures of a vendor model (library/KeyFigures.tsx): Inspector section, model dialog preview, library card */
 .kf { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; min-width: 0; }
 .kf-rows { display: flex; flex-direction: column; }
@@ -1065,4 +1064,3 @@ label.btn2 { display: inline-flex; align-items: center; cursor: pointer; }
 .kf-h { margin: 6px 0 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .kf-more { align-self: flex-start; margin-top: 2px; }
 .kf-sc { margin-left: .3em; }
->>>>>>> overnight/modelinfo
