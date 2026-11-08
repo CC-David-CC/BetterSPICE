@@ -18,7 +18,9 @@ import { defaultVariant } from './symbols/catalog';
 import { diagTag, isNoteCode, noteTagFill } from './diagtag';
 import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
-import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic } from './signals';
+import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic, energyView, energyAverage } from './signals';
+import { meter as energyMeter } from '../state/energy';
+import { bandWidth } from './energy';
 import { latinKey, fieldOwnsKey } from './keymap';
 import { isRated, figures, overOf } from './rating';
 import { Minimap } from './minimap';
@@ -378,7 +380,7 @@ export class Editor {
     const f = S.frame.peek();
     const running = S.running.peek();
     if (f && f.seq !== this.lastSeq) { this.lastSeq = f.seq; this.needDraw = true; if (!running) this.baseDirty = true; }
-    if (running && f && !S.halted.peek() && !reducedMotion.peek()) { this.advanceDots(dtw); this.needDraw = true; }
+    if (running && f && !S.halted.peek() && !reducedMotion.peek()) { if (energyView.peek()) this.energyPhase += dtw * 46; else this.advanceDots(dtw); this.needDraw = true; }
     // a part over its power rating pulses, at 30 fps at most (the dynamic layer only: the cached static layer is not redrawn for it)
     if (this.over.length && !reducedMotion.peek() && now - this.pulseAt >= 30) { this.pulseAt = now; this.needDraw = true; }
     if (this.anim) {
@@ -512,7 +514,8 @@ export class Editor {
     const visible = (r: Rect) => r[2] >= vx0 && r[0] <= vx1 && r[3] >= vy0 && r[1] <= vy1;
     ctx.setTransform(d * s, 0, 0, d * s, d * this.ox, d * this.oy);
     ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
-    if (f && s > 0.3 && !pv && reducedMotion.peek()) this.drawArrows(ctx, doc, geo, f, visible, vx0, vx1, vy0, vy1);
+    if (f && !pv && energyView.peek()) this.drawEnergy(ctx, doc, geo, visible, vx0, vx1, vy0, vy1);
+    else if (f && s > 0.3 && !pv && reducedMotion.peek()) this.drawArrows(ctx, doc, geo, f, visible, vx0, vx1, vy0, vy1);
     else if (f && s > 0.3 && !pv) {
       ctx.fillStyle = T.dot; ctx.beginPath();
       const S2 = 16;
@@ -1134,6 +1137,92 @@ export class Editor {
    *  over a rating (power, voltage or current, whichever the part carries) pulse red: a halo on the body in the dynamic
    *  layer. Only rated parts are looked at,
    *  once per new document and readout frame, so a circuit with none costs a comparison per frame. */
+  /** Screen px the flow dashes have moved (Energy view). */
+  energyPhase = 0;
+
+  /** Energy view: flow bands on the wires (width on a log scale of the power they carry, dashes moving the way the power
+   *  goes), and per part the power it gives or takes, a heat wash on what dissipates and a fill level on capacitors and
+   *  inductors. Reads the meter (state/energy.ts), which runs on the live frame. */
+  drawEnergy(ctx: CanvasRenderingContext2D, doc: BscDoc, geo: Geometry, visible: (r: Rect) => boolean, vx0: number, vx1: number, vy0: number, vy1: number) {
+    const m = energyMeter, plan = m.plan;
+    if (!plan || plan.doc !== doc || m.frames === 0) return;
+    const T = this.theme, s = this.scale, avg = energyAverage.peek(), still = reducedMotion.peek();
+    const wp = m.wirePower(avg), wref = m.wireRef;
+    // the accent, unless the wires are already that colour (orange and blue voltage colours): then the dot colour, which is chosen to show on them
+    const ar = rgb(T.accent), near = T.vpos.reduce((a, c, i) => a + Math.abs(c - ar[i]), 0) < 90 || T.vneg.reduce((a, c, i) => a + Math.abs(c - ar[i]), 0) < 90;
+    const band = near ? T.dot : T.accent;
+    ctx.save();
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = band;
+    const wires = doc.wires;
+    for (let i = 0; i < wires.length; i++) {
+      const w = wires[i];
+      const ax = w[0] * G, ay = w[1] * G, bx = w[2] * G, by = w[3] * G;
+      if (Math.max(ax, bx) < vx0 || Math.min(ax, bx) > vx1 || Math.max(ay, by) < vy0 || Math.min(ay, by) > vy1) continue;
+      const pw = wp[i], px = bandWidth(pw, wref);
+      if (!px) continue;
+      const lw = Math.max(px, 1.2) / s, len = Math.hypot(bx - ax, by - ay);
+      if (len < 1) continue;
+      ctx.lineWidth = lw;
+      // the band: how much power the wire carries
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.28;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      // the flow: dashes that move from the end the power comes from to the end it goes to
+      ctx.globalAlpha = 0.9;
+      if (still) {
+        // reduced motion: an arrowhead at the middle instead of moving dashes
+        const dir = pw >= 0 ? 1 : -1, ux = (bx - ax) / len * dir, uy = (by - ay) / len * dir, mx = (ax + bx) / 2, my = (ay + by) / 2, h = (px * 1.3 + 3) / s;
+        ctx.fillStyle = band;
+        ctx.beginPath(); ctx.moveTo(mx + ux * h, my + uy * h); ctx.lineTo(mx - ux * h * 0.6 - uy * h * 0.8, my - uy * h * 0.6 + ux * h * 0.8); ctx.lineTo(mx - ux * h * 0.6 + uy * h * 0.8, my - uy * h * 0.6 - ux * h * 0.8); ctx.closePath(); ctx.fill();
+      } else {
+        const dash = Math.max(7, px * 2.2) / s, gap = Math.max(9, px * 2.6) / s;
+        ctx.setLineDash([dash, gap]);
+        ctx.lineDashOffset = -(pw >= 0 ? 1 : -1) * this.energyPhase / s;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]); ctx.lineDashOffset = 0;
+    // parts
+    const P = m.partPower(avg), L = m.partLoss(avg), pref = m.partRef, lref = m.lossRef;
+    const detail = s >= 0.5;
+    ctx.font = `600 10px ${T.font}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (const g of partsInView(geo, [vx0, vy0, vx1, vy1])) {
+      const k = g.idx, info = plan.info[k];
+      if (!info || info.role === 'skip' || k >= P.length) continue;
+      const [x0, y0, x1, y1] = g.box, p = P[k];
+      const rr = (x: number, y: number, w: number, h: number) => { ctx.beginPath(); (ctx as any).roundRect ? (ctx as any).roundRect(x, y, w, h, 3) : ctx.rect(x, y, w, h); };
+      const fill = m.fill(k, avg);
+      if (Number.isFinite(fill)) {
+        // stored energy: a level rising in the symbol box, 0 at the bottom, its own 30 s peak at the top
+        const mg = 3, bx = x0 - mg, by = y0 - mg, bw = x1 - x0 + 2 * mg, bh = y1 - y0 + 2 * mg;
+        ctx.globalAlpha = 0.55; rr(bx, by, bw, bh); ctx.lineWidth = 1 / s; ctx.strokeStyle = T.accent; ctx.stroke();
+        if (fill > 0) { ctx.globalAlpha = 0.5; ctx.fillStyle = T.accent; ctx.fillRect(bx, by + bh * (1 - fill), bw, bh * fill); }
+      }
+      const heat = info.role === 'cap' || info.role === 'ind' ? L[k] : info.role === 'loss' ? p : 0;
+      if (heat > 0 && lref > 0 && heat > lref * 1e-2) {
+        // heat: a wash that grows with the log of the loss against the hottest part
+        const a = 0.08 + 0.32 * Math.min(1, Math.log10(heat / lref) / 2 + 1);
+        ctx.globalAlpha = a; ctx.fillStyle = T.accent; rr(x0 - 3, y0 - 3, x1 - x0 + 6, y1 - y0 + 6); ctx.fill();
+      }
+      const big = Math.abs(p) > pref * 1e-3 && Math.abs(p) > 1e-12;
+      if (p < 0 && big) {
+        // gives power: a solid outline
+        ctx.globalAlpha = 0.95; ctx.strokeStyle = T.accent; ctx.lineWidth = 2 / s; rr(x0 - 4, y0 - 4, x1 - x0 + 8, y1 - y0 + 8); ctx.stroke();
+      }
+      if (detail && big) {
+        const txt = (p < 0 ? 'gives ' : 'takes ') + eng(Math.abs(p), 'W', 3) + (Number.isFinite(fill) ? ' · holds ' + eng(avg ? m.eA[k] : m.eI[k], 'J', 3) : '');
+        ctx.globalAlpha = 1; ctx.fillStyle = p < 0 ? T.accent : T.text;
+        ctx.fillText(txt, (x0 + x1) / 2, y1 + 7);
+      } else if (detail && Number.isFinite(fill)) {
+        ctx.globalAlpha = 1; ctx.fillStyle = T.text;
+        ctx.fillText('holds ' + eng(avg ? m.eA[k] : m.eI[k], 'J', 3), (x0 + x1) / 2, y1 + 7);
+      }
+    }
+    ctx.restore();
+  }
+
   drawOverPower(ctx: CanvasRenderingContext2D, doc: BscDoc, geo: Geometry, now: number, visible: (r: Rect) => boolean) {
     if (this.ratedDoc !== doc) {
       this.ratedDoc = doc; this.overRf = null;

@@ -259,3 +259,34 @@ body.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(-
 .update-bar { height: 4px; background: var(--rule); margin: 8px 0; }
 .update-bar i { display: block; height: 100%; background: var(--accent); transition: width 150ms linear; }
 .update-auto { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+
+/* Energy view: the loss ledger on the canvas (shell/EnergyLedger.tsx). Hairlines, flat, one accent. */
+.en-panel { position: absolute; right: 14px; top: 12px; z-index: 3; width: 292px; max-height: calc(100% - 24px); overflow: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface); font-size: 12px; color: var(--text); }
+.en-panel header { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--rule); }
+.en-panel header > b { font-size: 13px; letter-spacing: .02em; flex: 1; }
+.en-modes { display: inline-flex; border: 1px solid var(--rule); }
+.en-modes button, .en-x, .en-load { font: inherit; font-size: 11px; background: transparent; color: var(--muted); border: 0; padding: 2px 8px; cursor: pointer; transition: color var(--motion-micro), background var(--motion-micro); }
+.en-modes button.on { background: var(--accent); color: var(--on-accent); }
+.en-modes button:not(.on):hover, .en-x:hover { color: var(--text); }
+.en-x { font-size: 16px; line-height: 1; padding: 0 4px; }
+.en-empty { padding: 12px 10px; color: var(--muted); }
+.en-sum { padding: 6px 10px 2px; }
+.en-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--rule); }
+.en-row span { color: var(--muted); }
+.en-row b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.en-row.ok b { color: var(--ok); }
+.en-row.bad b { color: var(--danger); }
+.en-state { padding: 4px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.en-state.ok { color: var(--ok); }
+.en-state.bad, .en-check.bad { color: var(--danger); }
+.en-check { padding: 0 10px 6px; color: var(--muted); font-size: 11px; }
+.en-parts { border-top: 1px solid var(--rule); }
+.en-part { display: grid; grid-template-columns: 52px 1fr auto 44px; align-items: center; gap: 6px; padding: 3px 10px; border-bottom: 1px solid var(--rule); cursor: pointer; }
+.en-part:hover { background: var(--raised); }
+.en-part.sel { background: var(--raised); border-left: 2px solid var(--accent); padding-left: 8px; }
+.en-id { font-weight: 600; }
+.en-role { color: var(--muted); }
+.en-p { font-variant-numeric: tabular-nums; text-align: right; }
+.en-load { border: 1px solid var(--rule); padding: 0 4px; font-size: 10px; }
+.en-load.on { border-color: var(--accent); color: var(--accent-text); }
+.en-more { padding: 4px 10px; color: var(--muted); font-size: 11px; }

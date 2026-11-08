@@ -1,0 +1,411 @@
+// Energy view: where the power of a running circuit comes from and where it goes. Pure functions and one meter class
+// with no signals and no DOM, so node tests load it as it is. state/energy.ts drives the meter from the live frame,
+// editor.ts draws it, the ledger panel and the get_energy tool read it.
+//
+// Everything comes from what the engine already exposes for every frame: the voltage of every net, the current into
+// every pin of every part, the current in every wire. Power into a part is the sum of (pin current x pin voltage),
+// which is how the Inspector and the Measurements table read it, so a part with negative power delivers it.
+//
+// Sign conventions (power ABSORBED by the part, positive = takes power from the circuit):
+//   source    p < 0 while it delivers. Input power is the sum of -p over the sources (net: a charging battery counts negative).
+//   load      p > 0. Output power. LEDs, lamps, motors, speakers, and a resistor named like a load (RL, RLOAD, ...).
+//   loss      resistors, switches, diodes, transistors, regulators, ICs: whatever they absorb ends as heat.
+//   cap / ind absorbed power splits into the series loss (ESR, DCR, parallel loss) and the rate the stored energy changes.
+//   magnetic  transformers and chokes: whatever they absorb is counted as stored change (their energy is not modelled).
+//   module    a sheet box: its pins' net power.
+import type { BscDoc, BscPart, Pt } from '../engine/types';
+import { pkey, sheetPinAt } from '../engine/types';
+import { parseEng } from '../engine/format';
+
+export type Role = 'source' | 'load' | 'loss' | 'cap' | 'ind' | 'magnetic' | 'module' | 'skip';
+
+const SOURCES = new Set(['vdc', 'vsin', 'vpulse', 'vsquare', 'vfunc', 'ifunc', 'vpwl', 'idc', 'isin', 'vcvs', 'vccs', 'ccvs', 'cccs', 'battery', 'solar']);
+const LOADS = new Set(['led', 'led_rgb', 'led_bar', 'lamp', 'dcmotor', 'solenoid', 'buzzer', 'speaker', 'stepper', 'servo', 'bldc', 'peltier', 'seg7', 'seg7x4', 'ledmatrix', 'display', 'ws2812']);
+const MAGNETIC = new Set(['xfmr', 'xfmr_wdg', 'xfmr_multi', 'cmc']);
+/** a resistor that is the circuit's load by its name: RL, RL1, RLOAD, R_LOAD, LOAD, Rload2 ... */
+const LOAD_ID = /^(?:R_?)?(?:L|LOAD|LD|LOAD_?\d*)\d*$/i;
+/** A load chosen by hand for this session (the ledger's Load toggle): id -> true / false. Overrides the part's own `load` flag. */
+export type LoadOverride = ReadonlyMap<string, boolean>;
+
+function num(p: Record<string, unknown> | undefined, k: string, def: number): number {
+  const v = p?.[k];
+  if (v === undefined || v === null || v === '') return def;
+  const x = typeof v === 'string' ? parseEng(v) : Number(v);
+  return Number.isFinite(x) ? x : def;
+}
+
+export interface PartInfo {
+  role: Role;
+  /** C (F) or L (H) */
+  val: number;
+  /** ESR (cap) or DCR (ind), ohms */
+  series: number;
+  /** inductor parallel loss resistance, ohms (Infinity: none) */
+  rp: number;
+}
+
+/** What a part is for the ledger. `over`: a Load toggle set this session. */
+export function classify(part: Pick<BscPart, 'id' | 'type' | 'p'> & { [k: string]: unknown }, over?: LoadOverride): PartInfo {
+  const t = part.type, p = part.p as Record<string, unknown> | undefined;
+  const base: PartInfo = { role: 'loss', val: 0, series: 0, rp: Infinity };
+  if (t === 'gnd') return { ...base, role: 'skip' };
+  if (SOURCES.has(t)) return { ...base, role: 'source' };
+  if (t === 'cap') return { ...base, role: 'cap', val: Math.max(0, num(p, 'c', 1e-6)), series: Math.max(0, num(p, 'esr', 0)) };
+  if (t === 'ind') {
+    const rp = num(p, 'rp', Infinity);
+    return { ...base, role: 'ind', val: Math.max(0, num(p, 'l', 1e-3)), series: Math.max(0, num(p, 'dcr', 0)), rp: rp > 0 ? rp : Infinity };
+  }
+  if (MAGNETIC.has(t)) return { ...base, role: 'magnetic' };
+  let isLoad = LOADS.has(t);
+  if (t === 'res' || t === 'pot' || t === 'rnet') {
+    const flag = over?.get(part.id) ?? (typeof p?.load === 'boolean' ? p.load : undefined);
+    const named = LOAD_ID.test(part.id) || /load/i.test(String(part.label ?? p?.label ?? p?.name ?? ''));
+    isLoad = flag ?? (t === 'res' && named);
+  } else {
+    const flag = over?.get(part.id) ?? (typeof p?.load === 'boolean' ? p.load : undefined);
+    if (flag !== undefined) isLoad = flag;
+  }
+  return { ...base, role: isLoad ? 'load' : 'loss' };
+}
+
+/** Stored energy of a capacitor: 1/2 C Vc^2 with Vc the voltage on the capacitance itself (the pins minus the ESR drop). */
+export function capEnergy(c: number, vPins: number, iPin: number, esr = 0): number {
+  const vc = vPins - iPin * esr;
+  return 0.5 * c * vc * vc;
+}
+/** Stored energy of an inductor: 1/2 L I^2 with I the current in the coil (the pin current minus the parallel loss current). */
+export function indEnergy(l: number, iPin: number, vPins = 0, rp = Infinity): number {
+  const il = Number.isFinite(rp) ? iPin - vPins / rp : iPin;
+  return 0.5 * l * il * il;
+}
+
+/** Power into one part from its pin voltages and currents (current INTO the pin). Non-finite pins are skipped. */
+export function pinPower(v: ArrayLike<number>, i: ArrayLike<number>): number {
+  let s = 0;
+  for (let k = 0; k < i.length; k++) {
+    const a = i[k], b = v[k];
+    if (Number.isFinite(a) && Number.isFinite(b)) s += a * b;
+  }
+  return s;
+}
+
+/** Split of the power a part absorbs: `loss` ends as heat, `stored` charges a field. Their sum is `p`. */
+export function splitPower(info: PartInfo, p: number, vPins: number, iPin: number): { loss: number; stored: number; energy: number } {
+  switch (info.role) {
+    case 'cap': { const loss = iPin * iPin * info.series; return { loss, stored: p - loss, energy: capEnergy(info.val, vPins, iPin, info.series) }; }
+    case 'ind': {
+      const loss = iPin * iPin * info.series + (Number.isFinite(info.rp) ? (vPins * vPins) / info.rp : 0);
+      return { loss, stored: p - loss, energy: indEnergy(info.val, iPin, vPins, info.rp) };
+    }
+    case 'magnetic': return { loss: 0, stored: p, energy: NaN };
+    case 'source': return { loss: 0, stored: 0, energy: NaN };
+    default: return { loss: p, stored: 0, energy: NaN };
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------- ledger */
+export interface LedgerRow { id: string; type: string; role: Role; p: number; loss: number; stored: number; energy: number | null }
+export interface Ledger {
+  t: number;
+  mode: 'instant' | 'average';
+  /** net power the sources deliver (W) */
+  input: number;
+  /** power taken by the loads (W) */
+  load: number;
+  /** heat in everything else, series ESR / DCR of capacitors and inductors included (W) */
+  loss: number;
+  /** rate the stored energy changes: power into capacitors, inductors and magnetics less their series loss (W) */
+  stored: number;
+  /** input - load - loss - stored (W): zero when every pin current of the circuit is accounted for */
+  residual: number;
+  /** |residual| as a fraction of the gross power moving (the sum of |p| over the parts, halved) */
+  residualRel: number;
+  balanced: boolean;
+  /** load / input, null when there is no load marked or no net input */
+  efficiency: number | null;
+  /** half the sum of |p| over all parts */
+  gross: number;
+  /** independent check: the rate of change of 1/2 C V^2 and 1/2 L I^2 from successive frames, against the power into those parts */
+  check: { storedPower: number; dEdt: number; diff: number; rel: number } | null;
+  /** energy held now by capacitors and inductors (J) */
+  energy: number;
+  /** per part, biggest |p| first */
+  rows: LedgerRow[];
+  /** parts that contribute nothing because their pins have no current or net in the frame */
+  unread: string[];
+}
+
+/** Residual below this fraction of the gross power counts as balanced (the solver's own tolerance is 1e-3 on currents). */
+export const BALANCE_TOL = 1e-3;
+
+/** The ledger sums of per-part figures. Pure, so tests can feed synthetic data. */
+export function sumLedger(rows: LedgerRow[], t: number, mode: 'instant' | 'average', check: Ledger['check'], unread: string[] = []): Ledger {
+  let input = 0, load = 0, loss = 0, stored = 0, gross = 0, energy = 0;
+  for (const r of rows) {
+    if (!Number.isFinite(r.p)) continue;
+    gross += Math.abs(r.p);
+    switch (r.role) {
+      case 'source': input -= r.p; break;
+      case 'load': load += r.p; break;
+      case 'cap': case 'ind': loss += r.loss; stored += r.stored; break;
+      case 'magnetic': stored += r.stored; break;
+      default: loss += r.p; break;
+    }
+    if (r.energy !== null && Number.isFinite(r.energy)) energy += r.energy;
+  }
+  gross /= 2;
+  const residual = input - load - loss - stored;
+  const residualRel = gross > 0 ? Math.abs(residual) / gross : 0;
+  const sorted = rows.slice().sort((a, b) => Math.abs(b.p) - Math.abs(a.p));
+  return {
+    t, mode, input, load, loss, stored, residual, residualRel, balanced: residualRel <= BALANCE_TOL || Math.abs(residual) < 1e-12,
+    efficiency: input > 0 && load > 0 ? load / input : null, gross, check, energy, rows: sorted, unread,
+  };
+}
+
+/* ------------------------------------------------------------------------------------------------- scale */
+/** Width in px of a flow band for power `p` against the reference `ref` (the biggest power on screen): log scale over three
+ *  decades, 1.2 px at the bottom to `max` px at the reference. 0 below the bottom (not drawn). */
+export function bandWidth(p: number, ref: number, max = 9): number {
+  const a = Math.abs(p);
+  if (!(ref > 0) || !(a > ref * 1e-3)) return 0;
+  const k = Math.min(1, Math.log10(a / ref) / 3 + 1);
+  return 1.2 + (max - 1.2) * k;
+}
+
+/* ------------------------------------------------------------------------------------------------- meter */
+interface Plan {
+  doc: BscDoc;
+  nop: Map<string, number>;
+  ids: string[];
+  info: PartInfo[];
+  /** per part, per pin: engine net or -1 */
+  pinNet: Int32Array[];
+  wireA: Int32Array;
+  modules: { id: string; pts: Pt[]; pinNet: Int32Array }[];
+  over: LoadOverride | undefined;
+}
+
+export interface EFrame {
+  t: number;
+  nodeV: ArrayLike<number>;
+  pinI: ArrayLike<number>[];
+  netOfPoint: Map<string, number>;
+  /** current in each wire of the doc, positive from end a to end b */
+  wireI?: ArrayLike<number>;
+  /** current into each pin of the sheet boxes of the sheet on screen ("x,y" -> A) */
+  pinCur?: Map<string, number>;
+}
+
+const netOf = (nop: Map<string, number>, x: number, y: number) => nop.get(pkey(x, y)) ?? -1;
+
+export function buildPlan(doc: BscDoc, nop: Map<string, number>, over?: LoadOverride): Plan {
+  const n = doc.parts.length;
+  const info: PartInfo[] = new Array(n), pinNet: Int32Array[] = new Array(n), ids: string[] = new Array(n);
+  for (let k = 0; k < n; k++) {
+    const part = doc.parts[k];
+    ids[k] = part.id;
+    info[k] = classify(part, over);
+    const pn = new Int32Array(part.pins.length);
+    for (let j = 0; j < pn.length; j++) pn[j] = netOf(nop, part.pins[j][0], part.pins[j][1]);
+    pinNet[k] = pn;
+  }
+  const wireA = new Int32Array(doc.wires.length);
+  doc.wires.forEach((w, i) => { const a = netOf(nop, w[0], w[1]); wireA[i] = a >= 0 ? a : netOf(nop, w[2], w[3]); });
+  const modules: Plan['modules'] = [];
+  for (const sh of doc.sheets ?? []) {
+    if (!sh.doc) continue;
+    const pts = (sh.pins ?? []).map(sp => sheetPinAt(sh, sp));
+    modules.push({ id: sh.id, pts, pinNet: Int32Array.from(pts, q => netOf(nop, q[0], q[1])) });
+  }
+  return { doc, nop, ids, info, pinNet, wireA, modules, over };
+}
+
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/** Wall-clock time constant of the moving average (s), and of the peak the stored-energy fill is measured against. */
+export const AVG_TAU = 0.25;
+export const PEAK_TAU = 30;
+
+/**
+ * Runs on every live frame (state/energy.ts): per part the power, its loss / stored split and the stored energy, and per
+ * wire the power it carries. Keeps the instant values and a moving average of them (the average is a plain
+ * exponential average over the frames, the same weights for every figure, so the ledger of the averages balances as
+ * the ledger of one frame does). Allocation-free after the plan is built.
+ */
+export class EnergyMeter {
+  plan: Plan | null = null;
+  /** frames seen since the last reset */
+  frames = 0;
+  t = NaN;
+  private wall = NaN;
+  // per part: instant (i) and averaged (a)
+  pI = new Float64Array(0); pA = new Float64Array(0);
+  lossI = new Float64Array(0); lossA = new Float64Array(0);
+  stI = new Float64Array(0); stA = new Float64Array(0);
+  eI = new Float64Array(0); eA = new Float64Array(0);
+  ePeak = new Float64Array(0);
+  /** unread parts: pin currents missing from the frame */
+  private unreadMask = new Uint8Array(0);
+  // per wire
+  wI = new Float64Array(0); wA = new Float64Array(0);
+  // per module
+  mI = new Float64Array(0); mA = new Float64Array(0);
+  /** reference powers for the band scale and the heat: sticky maxima of what is on screen */
+  wireRef = 0; partRef = 0; lossRef = 0;
+  // scalars for the energy check: power into capacitors + inductors, and the d/dt of their energy from frame to frame
+  private ciI = 0; ciA = 0; deI = 0; deA = 0;
+  private ePrevTotal = NaN; private tPrev = NaN;
+  private haveCheck = false;
+
+  reset() {
+    this.frames = 0; this.t = NaN; this.wall = NaN; this.ePrevTotal = NaN; this.tPrev = NaN; this.haveCheck = false;
+    this.wireRef = this.partRef = this.lossRef = 0;
+    for (const a of [this.pI, this.pA, this.lossI, this.lossA, this.stI, this.stA, this.eI, this.eA, this.ePeak, this.wI, this.wA, this.mI, this.mA]) a.fill(0);
+  }
+
+  /** Make the arrays fit a new plan; keep the figures when the same parts are still there (a value edit), else start over. */
+  private fit(plan: Plan) {
+    const old = this.plan;
+    const keep = old && sameIds(old.ids, plan.ids) && old.doc.wires.length === plan.doc.wires.length && old.modules.length === plan.modules.length;
+    this.plan = plan;
+    if (keep) return;
+    const n = plan.ids.length, w = plan.doc.wires.length, m = plan.modules.length;
+    this.pI = new Float64Array(n); this.pA = new Float64Array(n);
+    this.lossI = new Float64Array(n); this.lossA = new Float64Array(n);
+    this.stI = new Float64Array(n); this.stA = new Float64Array(n);
+    this.eI = new Float64Array(n); this.eA = new Float64Array(n); this.ePeak = new Float64Array(n);
+    this.unreadMask = new Uint8Array(n);
+    this.wI = new Float64Array(w); this.wA = new Float64Array(w);
+    this.mI = new Float64Array(m); this.mA = new Float64Array(m);
+    this.reset();
+  }
+
+  /** Feed one frame. `wallMs`: a monotonic clock in ms (performance.now()). Returns false when the frame was a repeat. */
+  push(doc: BscDoc, f: EFrame, wallMs: number, over?: LoadOverride): boolean {
+    let plan = this.plan;
+    if (!plan || plan.doc !== doc || plan.nop !== f.netOfPoint || plan.over !== over) this.fit(plan = buildPlan(doc, f.netOfPoint, over));
+    if (f.t < this.t) this.reset(); // the run restarted
+    const repeat = f.t === this.t && this.frames > 0;
+    // a repeat of the same moment (paused, a value edit) refreshes the instant figures but does not average
+    const dtWall = Number.isFinite(this.wall) ? Math.max(0, (wallMs - this.wall) / 1000) : Infinity;
+    const alpha = this.frames === 0 ? 1 : repeat ? 1 : 1 - Math.exp(-dtWall / AVG_TAU);
+    const peakK = this.frames === 0 || !Number.isFinite(dtWall) ? 0 : Math.exp(-Math.min(dtWall, 5) / PEAK_TAU);
+    const nodeV = f.nodeV, nv = nodeV.length;
+    const vbuf = this.vbuf(8);
+    let ci = 0, eTotal = 0, wref = 0, pref = 0, lref = 0;
+    const n = plan.ids.length;
+    for (let k = 0; k < n; k++) {
+      const info = plan.info[k];
+      if (info.role === 'skip') continue;
+      const pn = plan.pinNet[k], pi = f.pinI[k];
+      if (!pi || pi.length < pn.length) { this.unreadMask[k] = 1; this.setPart(k, 0, 0, 0, 0, alpha, peakK, false); continue; }
+      this.unreadMask[k] = 0;
+      let vb = vbuf;
+      if (pn.length > vb.length) vb = this.vbuf(pn.length);
+      for (let j = 0; j < pn.length; j++) { const nn = pn[j]; vb[j] = nn >= 0 && nn < nv ? nodeV[nn] : 0; }
+      let p = 0;
+      for (let j = 0; j < pn.length; j++) { const a = pi[j]; if (Number.isFinite(a) && Number.isFinite(vb[j])) p += a * vb[j]; }
+      const v = vb[0] - (pn.length > 1 ? vb[1] : 0), i0 = Number.isFinite(pi[0]) ? pi[0] : 0;
+      const s = splitPower(info, p, v, i0);
+      this.setPart(k, p, s.loss, s.stored, s.energy, alpha, peakK, true);
+      if (info.role === 'cap' || info.role === 'ind') { ci += s.stored; eTotal += s.energy; }
+      const a = Math.abs(this.pA[k]);
+      if (a > pref) pref = a;
+      const l = Math.abs(info.role === 'cap' || info.role === 'ind' ? this.lossA[k] : info.role === 'loss' ? this.pA[k] : 0);
+      if (l > lref) lref = l;
+    }
+    // sheet boxes
+    for (let m = 0; m < plan.modules.length; m++) {
+      const mod = plan.modules[m];
+      let p = 0;
+      for (let j = 0; j < mod.pts.length; j++) {
+        const cur = f.pinCur?.get(pkey(mod.pts[j][0], mod.pts[j][1])), nn = mod.pinNet[j];
+        if (cur !== undefined && Number.isFinite(cur) && nn >= 0 && nn < nv) p += cur * nodeV[nn];
+      }
+      this.mI[m] = p; this.mA[m] += alpha * (p - this.mA[m]);
+    }
+    // wires: power along a -> b through the wire, relative to ground
+    const wi = f.wireI, nw = plan.doc.wires.length;
+    if (wi) {
+      for (let i = 0; i < nw; i++) {
+        const nn = plan.wireA[i], c = wi[i];
+        const w = nn >= 0 && nn < nv && Number.isFinite(c) ? nodeV[nn] * c : 0;
+        this.wI[i] = w; this.wA[i] += alpha * (w - this.wA[i]);
+        const a = Math.abs(this.wA[i]);
+        if (a > wref) wref = a;
+      }
+    }
+    // sticky references: a new maximum is taken at once, a lower one is approached slowly
+    const rk = repeat || this.frames === 0 ? 0 : Math.exp(-Math.min(dtWall, 5) / 4);
+    this.wireRef = Math.max(wref, this.wireRef * rk);
+    this.partRef = Math.max(pref, this.partRef * rk);
+    this.lossRef = Math.max(lref, this.lossRef * rk);
+    // energy check
+    this.ciI = ci; this.ciA += alpha * (ci - this.ciA);
+    if (!repeat) {
+      const dt = f.t - this.tPrev;
+      if (Number.isFinite(this.ePrevTotal) && dt > 0) {
+        const de = (eTotal - this.ePrevTotal) / dt;
+        this.deI = de;
+        this.deA = this.haveCheck ? this.deA + alpha * (de - this.deA) : de;
+        this.haveCheck = true;
+      }
+      this.ePrevTotal = eTotal; this.tPrev = f.t;
+    }
+    this.t = f.t; this.wall = wallMs;
+    if (!repeat) this.frames++;
+    else if (this.frames === 0) this.frames = 1;
+    return !repeat;
+  }
+
+  private vb: Float64Array = new Float64Array(8);
+  private vbuf(n: number): Float64Array { if (this.vb.length < n) this.vb = new Float64Array(n); return this.vb; }
+
+  private setPart(k: number, p: number, loss: number, stored: number, energy: number, alpha: number, peakK: number, read: boolean) {
+    this.pI[k] = p; this.pA[k] += alpha * (p - this.pA[k]);
+    this.lossI[k] = loss; this.lossA[k] += alpha * (loss - this.lossA[k]);
+    this.stI[k] = stored; this.stA[k] += alpha * (stored - this.stA[k]);
+    if (Number.isFinite(energy)) {
+      this.eI[k] = energy; this.eA[k] += alpha * (energy - this.eA[k]);
+      this.ePeak[k] = Math.max(energy, this.ePeak[k] * peakK);
+    } else if (!read) { this.eI[k] = 0; this.eA[k] = 0; }
+  }
+
+  /** Fill of a capacitor or inductor: its stored energy against its own peak of the last 30 s (0..1), NaN for other parts. */
+  fill(k: number, average: boolean): number {
+    const r = this.plan?.info[k]?.role;
+    if (r !== 'cap' && r !== 'ind') return NaN;
+    const pk = this.ePeak[k];
+    if (!(pk > 0)) return 0;
+    return Math.max(0, Math.min(1, (average ? this.eA[k] : this.eI[k]) / pk));
+  }
+
+  /** Per-wire power for drawing (W, along a -> b). */
+  wirePower(average: boolean): Float64Array { return average ? this.wA : this.wI; }
+  partPower(average: boolean): Float64Array { return average ? this.pA : this.pI; }
+  partLoss(average: boolean): Float64Array { return average ? this.lossA : this.lossI; }
+
+  ledger(average: boolean): Ledger | null {
+    const plan = this.plan;
+    if (!plan || this.frames === 0) return null;
+    const P = average ? this.pA : this.pI, L = average ? this.lossA : this.lossI, S = average ? this.stA : this.stI, E = average ? this.eA : this.eI;
+    const rows: LedgerRow[] = [], unread: string[] = [];
+    for (let k = 0; k < plan.ids.length; k++) {
+      const info = plan.info[k];
+      if (info.role === 'skip') continue;
+      if (this.unreadMask[k]) { unread.push(plan.ids[k]); continue; }
+      const part = plan.doc.parts[k];
+      rows.push({ id: plan.ids[k], type: part.type, role: info.role, p: P[k], loss: L[k], stored: S[k], energy: info.role === 'cap' || info.role === 'ind' ? E[k] : null });
+    }
+    const MP = average ? this.mA : this.mI;
+    plan.modules.forEach((m, i) => rows.push({ id: m.id, type: 'module', role: 'module', p: MP[i], loss: MP[i], stored: 0, energy: null }));
+    const ci = average ? this.ciA : this.ciI, de = average ? this.deA : this.deI;
+    let check: Ledger['check'] = null;
+    if (this.haveCheck) {
+      const diff = de - ci, scale = Math.max(Math.abs(ci), Math.abs(de));
+      check = { storedPower: ci, dEdt: de, diff, rel: scale > 0 ? Math.abs(diff) / scale : 0 };
+    }
+    return sumLedger(rows, this.t, average ? 'average' : 'instant', check, unread);
+  }
+}

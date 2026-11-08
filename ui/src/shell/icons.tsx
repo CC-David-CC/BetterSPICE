@@ -43,6 +43,7 @@ const ICONS: Record<string, string> = {
   setup: 'M3 6 L17 6 M3 14 L17 14 M7 3 L7 9 M13 11 L13 17',
   cursor: 'M7 2 L7 18 M13 2 L13 18 M3 10 L7 10 M13 10 L17 10',
   search: 'M8.5 3 A5.5 5.5 0 1 0 8.5 14 A5.5 5.5 0 1 0 8.5 3 M12.5 12.5 L17 17',
+  energy: 'M11.5 2 L5 11 L10 11 L8.5 18 L15 8.5 L10 8.5 Z',
   more: 'M4 10 L4.5 10 M10 10 L10.5 10 M16 10 L16.5 10',
   close: 'M5 5 L15 15 M15 5 L5 15',
   check: 'M4 10 L8 14 L16 6',
