@@ -110,6 +110,8 @@ export interface Diag {
   time?: number | null;
   /** Which engine produced it ('js', 'wasm', 'editor'). */
   source?: string;
+  /** The convergence doctor's suggested setup change (`{ method: 'gear', maxStep: 2e-7, gmin: 1e-9 }`): the "Fix convergence" button writes it into the simulate setup. */
+  apply?: { method?: string; maxStep?: number; gmin?: number } | null;
 }
 
 export interface Frame {

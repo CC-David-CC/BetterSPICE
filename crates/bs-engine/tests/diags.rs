@@ -133,7 +133,7 @@ fn singular_names_branch() {
 #[test]
 fn newton_failure_names_device() {
     let c = net(&[("V1", "vdc", &["in", "0"], r#"{"v":5}"#), ("R1", "res", &["in", "a"], r#"{"r":10}"#), ("D1", "diode", &["a", "0"], "{}")]);
-    let o = SimOptions { itl_dc: 2, ..SimOptions::default() };
+    let o = SimOptions { itl_dc: 2, rescue: false, ..SimOptions::default() };
     let d = analysis::op_with(&c, &o).unwrap_err();
     let x = find(&d, codes::E_NEWTON);
     assert!(x.message.contains("D1"), "{}", x.message);
@@ -148,7 +148,7 @@ fn timestep_failure_names_device() {
         ("R1", "res", &["in", "a"], r#"{"r":10}"#),
         ("D1", "diode", &["a", "0"], "{}"),
     ]);
-    let o = SimOptions { itl_tran: 1, ..SimOptions::default() };
+    let o = SimOptions { itl_tran: 1, rescue: false, ..SimOptions::default() };
     let d = analysis::tran_with(&c, 1e-3, 1e-5, &o).unwrap_err();
     let x = find(&d, codes::E_TIMESTEP);
     assert!(x.message.contains("D1"), "{}", x.message);

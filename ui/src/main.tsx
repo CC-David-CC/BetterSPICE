@@ -3,6 +3,7 @@ import { render } from 'preact';
 import './styles/tokens.css';
 import { App } from './shell/App';
 import './agent/bridge'; // AI control API bridge (AG2): lets agents drive this UI
+import { startOverstress } from './state/overstress'; // standing overstress warnings from the live readings
 import { installTutorial } from './tutorial'; // Help > Quick intro / Full tour and the first-open welcome
 import './tutorial/tutorial.css';
 
@@ -15,5 +16,6 @@ document.addEventListener('contextmenu', e => {
   e.preventDefault();
 }, true);
 
+startOverstress();
 render(<App />, document.getElementById('app')!);
 installTutorial();

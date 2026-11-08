@@ -26,7 +26,8 @@ const EPS: f64 = 1e-9;
 
 fn rating(c: &Circuit, i: usize, key: &str) -> Option<f64> {
     let fp = c.file.parts.get(i).filter(|fp| fp.id == c.parts[i].id)?;
-    let v = fp.extra.get(key).or_else(|| fp.p.get(key))?;
+    // (never `p`: a level-2 MOSFET has a vmax of its own there, a Darlington array an imax)
+    let v = fp.extra.get(key)?;
     let x = match v {
         Value::Number(n) => n.as_f64()?,
         Value::String(s) => crate::params::parse_value(s)?,

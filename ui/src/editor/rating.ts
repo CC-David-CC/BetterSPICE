@@ -158,6 +158,24 @@ const POT_PKGS = [
   ppk('Wirewound', 'Wirewound 3 W', 'Wirewound pot', 3), ppk('Wirewound', 'Rheostat 25 W', 'Rheostat', 25), ppk('Wirewound', 'Rheostat 50 W', 'Rheostat, large', 50),
 ];
 
+// ---------- transistors ----------
+/** Absolute maximum voltage across the first and last pin (Vce for a bipolar, Vds for a FET, Vce for an IGBT), maximum current into
+ *  the first pin and maximum power. They are notes on the part like the other ratings: the simulation never reads them. */
+const VMAX: Limit = {
+  key: 'vmax', label: 'Max voltage (Vce, Vds)', unit: 'V', presets: [12, 20, 30, 40, 60, 100, 200, 400, 600, 1000],
+  of: f => f.v, sense: 'abs', said: (v, r) => `${v}: over the ${r} maximum voltage`,
+};
+const IMAX: Limit = {
+  key: 'imax', label: 'Max current (Ic, Id)', unit: 'A', presets: [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100],
+  of: f => f.i, sense: 'abs', said: (v, r) => `${v}: over the ${r} maximum current`,
+};
+const PMAX: Limit = {
+  key: 'pmax', label: 'Max power', unit: 'W', presets: POWER.presets,
+  of: f => f.p, sense: 'abs', said: (v, r) => `${v}: over the ${r} maximum power`,
+};
+/** Voltage classes of the usual parts: a small-signal bipolar is 40 V, a logic-level FET 20 to 60 V. The maker's own figure is the one to type. */
+const TR_PKGS = [12, 20, 30, 40, 60, 100, 200, 600].map(v => volts(`Class ${v} V`, 'Voltage class', `${v} V`, v, `${v} V class`));
+
 // ---------- the table ----------
 export const KINDS: Kind[] = [
   { id: 'res', has: t => t === 'res', limits: [POWER], pkgKey: 'prated', groups: ['Surface mount', 'Through-hole axial', 'Current sense (shunt)', 'Power'], pkgs: RES_PACKAGES,
@@ -172,6 +190,8 @@ export const KINDS: Kind[] = [
   diodeKind('diode-signal', (t, v) => t === 'diode' && (v === 'signal' || v === 'switching'), [IFMAX, VRMAX], D_SIG, 'Typical forward currents of small-signal packages (1N4148, BAS16 style).'),
   diodeKind('diode-rect', (t, v) => t === 'diode' && v !== 'tvs' && v !== 'varactor', [IFMAX, VRMAX], D_RECT, 'Typical average forward currents of rectifier packages (1N400x, M1-M7, S2, S3 style).'),
   diodeKind('led', t => t === 'led', [IFMAX], D_LED, 'Indicator LEDs run on about 20 mA; power LEDs by their watts.'),
+  { id: 'transistor', has: t => ['npn', 'pnp', 'nmos', 'pmos', 'njf', 'pjf', 'igbt'].includes(t), limits: [VMAX, IMAX, PMAX], pkgKey: 'vmax', groups: ['Voltage class'], pkgs: TR_PKGS,
+    note: 'Absolute maximum ratings from the datasheet. The voltage class sets only the voltage: type the current and power.' },
   // capacitors by variant; the last one also takes a capacitor with no variant or one the table does not know
   capKind('cap-al', ['polarized'], groupsOf(ELEC_PKGS), ELEC_PKGS, 'Typical working voltages of aluminium electrolytics. Reverse voltage beyond 0.5 V warns.', REVERSE_MARGIN),
   capKind('cap-ta', ['tantalum'], groupsOf(TANT_PKGS), TANT_PKGS, 'Typical working voltages of tantalum capacitors (derate by half in a power rail). Reverse voltage beyond 0.5 V warns.', REVERSE_MARGIN),

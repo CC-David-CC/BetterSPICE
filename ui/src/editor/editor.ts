@@ -170,6 +170,10 @@ export class Editor {
   rated: number[] = [];
   overRf: unknown = null;
   over: number[] = [];
+  /** Parts the standing overstress warnings (state/overstress.ts) are about, and what they were computed from. */
+  stressIdx: number[] = [];
+  stressSeen: unknown = null;
+  stressDoc: BscDoc | null = null;
   pulseAt = 0;
   /** view the cached static layer was rendered for */
   baseView = { ox: NaN, oy: NaN, scale: NaN };
@@ -380,7 +384,7 @@ export class Editor {
     if (f && f.seq !== this.lastSeq) { this.lastSeq = f.seq; this.needDraw = true; if (!running) this.baseDirty = true; }
     if (running && f && !S.halted.peek() && !reducedMotion.peek()) { this.advanceDots(dtw); this.needDraw = true; }
     // a part over its power rating pulses, at 30 fps at most (the dynamic layer only: the cached static layer is not redrawn for it)
-    if (this.over.length && !reducedMotion.peek() && now - this.pulseAt >= 30) { this.pulseAt = now; this.needDraw = true; }
+    if ((this.over.length || this.stressIdx.length) && !reducedMotion.peek() && now - this.pulseAt >= 30) { this.pulseAt = now; this.needDraw = true; }
     if (this.anim) {
       const k = Math.min(1, (now - this.anim.t0) / this.anim.dur), e = 1 - Math.pow(1 - k, 3);
       const a = this.anim.from, b = this.anim.to;
@@ -1140,7 +1144,14 @@ export class Editor {
       this.rated = [];
       doc.parts.forEach((p, i) => { if (isRated(p)) this.rated.push(i); });
     }
-    if (!this.rated.length) { if (this.over.length) this.over = []; return; }
+    const sd = S.stressDiags.peek();
+    if (this.stressSeen !== sd || this.stressDoc !== doc) {
+      this.stressSeen = sd; this.stressDoc = doc;
+      const ids = new Set(sd.map(d => d.parts[0]));
+      this.stressIdx = [];
+      doc.parts.forEach((p, i) => { if (ids.has(p.id)) this.stressIdx.push(i); });
+    }
+    if (!this.rated.length && !this.stressIdx.length) { if (this.over.length) this.over = []; return; }
     const rf = S.readoutFrame.peek();
     if (this.overRf !== rf) {
       this.overRf = rf;
@@ -1150,13 +1161,14 @@ export class Editor {
         if (f && overOf(p, f)) this.over.push(i);
       }
     }
-    if (!this.over.length) return;
+    const shown = this.over.concat(this.stressIdx.filter(i => !this.over.includes(i)));
+    if (!shown.length) return;
     // 1.4 Hz between a faint and a strong red; reduced motion: steady
     const a = reducedMotion.peek() ? 0.7 : 0.55 + 0.3 * Math.sin(now / 1000 * 2 * Math.PI * 1.4);
     const T = this.theme;
     ctx.save();
     ctx.lineWidth = 2;
-    for (const i of this.over) {
+    for (const i of shown) {
       const g = geo.parts[i]?.idx === i ? geo.parts[i] : geo.parts.find(q => q.idx === i);
       if (!g || !visible(g.hit)) continue;
       const [x0, y0, x1, y1] = g.box, m = 5;
