@@ -12,7 +12,7 @@ import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { WaveView } from '@/panels/analysis/WaveView';
 import { ScrubTrack } from '@/panels/analysis/ScrubTrack';
-import { fftMag, fftOf, fftUnit } from '@/panels/analysis/synthetic';
+import { FftPanel } from './FftPanel';
 import { analysisResult, analysisResults } from '@/panels/analysis/state';
 import { NO_PROBES_HINT } from '@/panels/analysis/probed';
 import { dockExtra } from '@/panels/dock-state';
@@ -304,55 +304,10 @@ function BodeBody() {
   return <WaveView x={r.bode.f} xUnit="Hz" xLog panes={bodePanes(r.bode)} nameOf={prettyName} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
 
-/** Most points the live spectrum transforms. */
-const FFT_MAX = 1 << 16;
 /** Rows the statistics table reads: the shown window's own rows, as long as it holds no more than this. */
 const STATS_MAX = 1 << 15;
-/** Samples [i0, i1) of a trace for the live spectrum, box-averaged down to at most `max` points (resampling more
- *  samples than FFT points straight onto the FFT grid folds high frequencies down). */
-function fftInput(x: ArrayLike<number>, v: ArrayLike<number>, i0: number, i1: number, max = FFT_MAX): [Float64Array, Float64Array] {
-  const k = Math.max(1, Math.ceil((i1 - i0) / max)), m = Math.floor((i1 - i0) / k);
-  const xo = new Float64Array(m), vo = new Float64Array(m);
-  for (let j = 0; j < m; j++) {
-    let sx = 0, sv = 0, c = 0;
-    for (let q = i0 + j * k; q < i0 + (j + 1) * k; q++) { sx += Number(x[q]); const y = Number(v[q]); if (isFinite(y)) { sv += y; c++; } }
-    xo[j] = sx / k; vo[j] = c ? sv / c : NaN;
-  }
-  return [xo, vo];
-}
-
-/** Live spectrum of a scope trace. Recomputed at most 10 times a second and averaged over time in power (like a
- *  spectrum analyser's averaging), with the stable auto scale: a scrolling window no longer makes it flicker. */
-function FftBody() {
-  const sc = scope.value;
-  const st = useRef<{ key: string; pow: Float64Array | null; f: ArrayLike<number> | null; at: number; out: ReturnType<typeof fftMag> | null }>({ key: '', pow: null, f: null, at: 0, out: null });
-  const pick = fftTrace.value;
-  const s0 = sc.series.find(t => t.name === pick) ?? sc.series[0];
-  const i0 = 0, i1 = sc.x.length;
-  const n = i1 - i0;
-  if (s0 && n >= 64) {
-    const now = performance.now(), m = st.current;
-    if (!m.out || now - m.at > 100) {
-      // at least as many points as samples (4096 for one live screen), so nothing above the data's Nyquist is folded
-      // the recording's own rows, not the plot's: paused, what the linked scopes show, else one screen ending at the playhead
-      const lr = scopeLink.peek() ? scopeLinkedRange.peek() : null, ph = scopePlayhead.peek(), win = traces.peek().window;
-      const s = traceSlice(lr ?? (running.peek() ? null : [(ph ?? 0) - win, (ph ?? 0) + 1e-30]), FFT_MAX);
-      const j = traces.peek().probes.findIndex(p => p.label === s0.name);
-      const w = fftOf(...fftInput(s.x, j >= 0 ? s.v[j] : s0.values, 0, s.x.length), 'hann', Math.min(FFT_MAX, Math.max(4096, s.x.length)));
-      const db = w.series[0].values as ArrayLike<number>;
-      const key = `${s0.name}|${db.length}|${Number(w.t[1]).toPrecision(4)}`;
-      if (key !== m.key || !m.pow) { m.key = key; m.pow = Float64Array.from(db, v => Math.pow(10, v / 10)); }
-      else for (let k = 0; k < db.length; k++) m.pow[k] = m.pow[k] * 0.7 + Math.pow(10, db[k] / 10) * 0.3;
-      const avg = Float64Array.from(m.pow, p => 10 * Math.log10(Math.max(p, 1e-24)));
-      m.out = { ...w, series: [{ ...w.series[0], name: `${s0.name} spectrum`, unit: fftUnit(s0.unit), values: avg }] };
-      m.at = now;
-    }
-  }
-  const w = s0 && n >= 64 ? st.current.out : null;
-  if (!w) return <div class="empty pad">No live traces yet. Add a probe to see its spectrum.</div>;
-  const yRange = stableRange(`fft|${s0!.name}`, rangeOf(w.series)) ?? undefined;
-  return <WaveView x={w.t} xUnit="Hz" xLog legend panes={[{ series: w.series, yRange }]} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
-}
+/** Live spectrum of a scope trace (FftPanel.tsx). */
+const FftBody = () => <FftPanel stable={stableRange} />;
 
 // the badges' list (open pins once edits pause), red only when there is an error: a warning alone was a red "1"
 const errCount = computed(() => badgeDiags.value.length);

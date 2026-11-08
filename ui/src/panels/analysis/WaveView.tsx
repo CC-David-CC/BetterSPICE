@@ -68,6 +68,8 @@ export interface WaveViewProps {
    *  dropping calls `onDrop` with the pane's index and the dragged data (the Analysis plot's chips, moved between panes) */
   dropType?: string;
   onDrop?: (pane: number, data: string) => void;
+  /** labelled markers on the first pane (the FFT's peaks and harmonics): x, y in that pane's units, a label */
+  marks?: { x: number; y: number; label: string; kind?: 'peak' | 'harm' }[];
 }
 
 /** Most rows the hover readout lists (the cursor table lists every trace). */
@@ -333,6 +335,25 @@ export function WaveView(props: WaveViewProps) {
         g.strokeStyle = cText; g.setLineDash(k ? [4, 3] : []); g.beginPath(); g.moveTo(px, PAD_T); g.lineTo(px, size.h - PAD_B); g.stroke(); g.setLineDash([]);
         g.fillStyle = cText; g.textAlign = 'left'; g.fillText(k ? 'B' : 'A', px + 4, PAD_T + 8);
       });
+    }
+    if (props.marks?.length && panes.length) {
+      const [m0, m1] = yRangeFor(0), top = paneTop(0);
+      const accent = css(el, '--accent');
+      g.font = '600 10px Barlow, sans-serif'; g.textBaseline = 'middle';
+      let row = 0;
+      for (const mk of props.marks) {
+        if (!(mk.x >= vx[0] && mk.x <= vx[1]) || !isFinite(mk.y)) continue;
+        const px = toPx(mk.x), py = Math.max(top + 14, Math.min(top + paneH - 4, top + paneH - ((mk.y - m0) / (m1 - m0)) * paneH));
+        const harm = mk.kind === 'harm';
+        g.fillStyle = harm ? cMuted : accent; g.strokeStyle = g.fillStyle;
+        g.beginPath(); g.moveTo(px - 4, py - 9); g.lineTo(px + 4, py - 9); g.lineTo(px, py - 3); g.closePath(); g.fill();
+        const w = g.measureText(mk.label).width;
+        // labels sit above their marker, staggered over three rows so neighbours do not overprint
+        const lx = Math.min(Math.max(px, PAD_L + w / 2 + 2), PAD_L + plotW - w / 2 - 2), ly = Math.max(top + 8, py - 16 - (harm ? 0 : (row++ % 3) * 12));
+        g.fillStyle = cBg; g.globalAlpha = 0.75; g.fillRect(lx - w / 2 - 2, ly - 6, w + 4, 12); g.globalAlpha = 1;
+        g.fillStyle = harm ? cMuted : cText; g.textAlign = 'center'; g.fillText(mk.label, lx, ly);
+      }
+      g.textAlign = 'left';
     }
     if (ph !== null && ph >= vx[0] && ph <= vx[1]) {
       const px = Math.round(toPx(ph)) + 0.5;
