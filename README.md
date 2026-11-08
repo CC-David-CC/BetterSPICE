@@ -1,27 +1,26 @@
 <p align="center">
-  <img src="src-tauri/icons/128x128@2x.png" width="128" alt="BetterSPICE app icon">
+  <img src="docs/readme/brand/betterspice-banner.svg" width="100%" alt="BetterSPICE, live circuit simulator">
 </p>
-
-<h1 align="center">BetterSPICE</h1>
 
 <p align="center">
   <b>A circuit simulator that runs while you draw, and answers to ngspice when you need the number.</b><br>
-  Wires show voltage and current as you edit, microcontrollers run your program inside the circuit,<br>
-  and one key runs a full transient, AC or DC analysis on the same schematic. A native app for Windows, macOS and Linux.
+  Wires show voltage and current as you edit, and microcontrollers run your program inside the circuit.<br>
+  One key runs a full transient, AC or DC analysis on the same schematic.<br>
+  A native app for Windows, macOS and Linux.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/engine-Rust%20%2B%20WebAssembly-FF6B00?style=flat-square&labelColor=1A1A1A" alt="engine: Rust and WebAssembly">
-  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-native-FF6B00?style=flat-square&labelColor=1A1A1A" alt="Windows, macOS and Linux">
-  <img src="https://img.shields.io/badge/status-beta%200.2.3-FF6B00?style=flat-square&labelColor=1A1A1A" alt="status: beta 0.2.3">
+  <img src="docs/readme/brand/badge-engine.svg" alt="engine: Rust and WebAssembly">
+  <img src="docs/readme/brand/badge-systems.svg" alt="runs on Windows, macOS and Linux">
+  <img src="docs/readme/brand/badge-status.svg" alt="status: beta 0.2.3">
   <br>
-  <img src="https://img.shields.io/badge/checked%20against%20ngspice-1%2C850%20of%201%2C850%20signals-FF6B00?style=flat-square&labelColor=1A1A1A" alt="1,850 of 1,850 signals within tolerance of ngspice">
-  <img src="https://img.shields.io/badge/vendor%20models-169%2C551-FF6B00?style=flat-square&labelColor=1A1A1A" alt="169,551 vendor models">
-  <img src="https://img.shields.io/badge/examples-644-FF6B00?style=flat-square&labelColor=1A1A1A" alt="644 examples">
+  <img src="docs/readme/brand/badge-ngspice.svg" alt="1,850 of 1,850 signals within tolerance of ngspice">
+  <img src="docs/readme/brand/badge-models.svg" alt="169,551 vendor models">
+  <img src="docs/readme/brand/badge-examples.svg" alt="644 examples">
 </p>
 
 <p align="center">
-  <a href="#get-betterspice"><img src="https://img.shields.io/badge/Download%20BetterSPICE-FF6B00?style=for-the-badge&labelColor=FF6B00" alt="Download BetterSPICE"></a>
+  <a href="#get-betterspice"><img src="docs/readme/brand/download.svg" alt="Download BetterSPICE"></a>
 </p>
 
 <p align="center">
@@ -174,18 +173,22 @@ Press **E**. The examples run from a voltage divider to switching converters, PL
 
 ## Get BetterSPICE
 
-BetterSPICE is in beta and this repository is private until the beta ends.
+BetterSPICE is in beta and this repository is private until the beta ends. Every file below is on the [releases page](https://github.com/arwidcool/BetterSPICE/releases), with a `SHA256SUMS.txt` beside it.
 
-| System | Install | How it updates |
-|---|---|---|
-| Windows | Setup from the [0.2.1 release](https://github.com/arwidcool/BetterSPICE/releases/tag/betterspice-v0.2.1), then update in the app | Patch |
-| Ubuntu 24.04 | `.deb` from the installer folder | Patch |
-| Arch Linux | `pacman` package from the installer folder | Patch |
-| AppImage | App-only or Full | Whole file |
-| NixOS | Flake or prebuilt closure, currently 0.2.1 | New flake |
-| macOS, Apple Silicon | **Full** `.pkg`: the app in Applications and the whole model library, in one install. Or the App-only `.dmg` | The app alone, about 55 MB. The library stays |
+| System | Download | Size | Updates |
+|---|---|---|---|
+| **Windows** 10 and 11, x64 | [Setup 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Windows-Setup.exe), then **Help > Check for updates** brings it to 0.2.3 | 75 MB | In the app |
+| **macOS** 11 or later, Apple Silicon | [Full installer 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-macOS-arm64-Full.pkg): the app in Applications and the whole model library, in one install | 825 MB | In the app, about 55 MB. The library stays |
+| | [App only, .dmg 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-macOS-arm64.dmg) | 55 MB | In the app |
+| **Linux**, x86-64 | [AppImage Full 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-Full-x86_64.AppImage), with the model library | 449 MB | Replace the file |
+| | [AppImage, app only 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-x86_64.AppImage) | 136 MB | Replace the file |
+| **Ubuntu 24.04** | `.deb` from the installer folder, then [the 0.2.2 patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-deb-Patch) | patch 58 MB | In the app |
+| **Arch Linux** | `pacman` packages from the installer folder, then [the 0.2.2 patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Arch-Patch) | patch 55 MB | In the app |
+| **NixOS** | Flake or prebuilt closure from the installer folder, 0.2.1 | | New flake |
 
-The setups are not code-signed yet, so Windows SmartScreen asks once, and on a Mac you allow the first start in System Settings > Privacy & Security > Open Anyway. **Full** packages include the model library, and **App-only** ones can add it later.
+**0.2.3 is out for Windows only so far.** Its changes are all in how AI agents connect to the window, so the 0.2.2 builds for macOS and Linux have everything else. A copy already installed on Windows can also take the [0.2.3 patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.3/BetterSPICE-0.2.3-Windows-Patch.exe) (54 MB) directly.
+
+The setups are not code-signed yet, so Windows SmartScreen asks once, and on a Mac you allow the first start in System Settings > Privacy & Security > Open Anyway. **Full** packages include the model library, and **app-only** ones can add it later.
 
 ### Updates
 
