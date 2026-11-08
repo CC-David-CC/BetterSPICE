@@ -49,6 +49,7 @@ import { registerTaxonomyHotkeys } from '@/panels/library/taxkeys';
 import { openDoc } from './adapters';
 import { registerManual } from './manual';
 import { GuideFloat } from '@/guide/Host';
+import { ReportProgress } from '@/panels/report/ReportProgress';
 import { installGuideKeys } from '@/guide/context';
 
 registerCoreCommands();
@@ -147,6 +148,7 @@ export function App() {
       {dialog.value === 'report' && <Modal><ReportDialog /></Modal>}
       {(dialog.value === 'about' || dialog.value === 'shortcuts') && <Modal key={dialog.value}><HelpDialogs /></Modal>}
       {dialog.value === 'update' && <Modal key="update"><UpdateDialog /></Modal>}
+      <ReportProgress />
       {toasts.value.length > 0 && (
         <div class="toasts" role="status" aria-live="polite">
           {toasts.value.map((t, i, a) => (

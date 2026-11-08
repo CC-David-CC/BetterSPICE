@@ -141,10 +141,12 @@ export const runStatus = signal<RunStatus | null>(null);
  *  until the user clicks Switch, and the default method stays trapezoidal. */
 export interface RunNotice { seconds: number; early: boolean; method: string; maxStep: number; offer: Offer | null }
 export const runNotice = signal<RunNotice | null>(null);
+/** The user answered the notice of the run in flight (Keep): the progress projection must not raise it again. Reset when a run starts. */
+let noticeAnswered = false;
 
 /** Raise the notice for a transient estimated to take `seconds`, once per run. */
 function noteLongRun(seconds: number, early: boolean) {
-  if (runNotice.peek() || !(seconds > LONG_RUN_S)) return;
+  if (noticeAnswered || runNotice.peek() || !(seconds > LONG_RUN_S)) return;
   const p = analysisParams.peek().tran, maxStep = parseEng(p.maxStep);
   runNotice.value = { seconds, early, method: p.method || 'trap', maxStep, offer: isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep, seconds) : null };
 }
@@ -164,6 +166,8 @@ export async function acceptFasterRun() {
 /** "Keep": leave the setup as it is. */
 export function keepSlowRun() {
   if (runNotice.peek()) showToast('Kept the setup as it is. The run goes on.', 3000);
+  // the progress projection (every 250 ms) raised it again at once, so Keep looked like it did nothing
+  noticeAnswered = true;
   runNotice.value = null;
 }
 
@@ -190,6 +194,7 @@ export async function runCurrentAnalysis() {
     return;
   }
   runNotice.value = null;
+  noticeAnswered = false;
   if (kind === 'tran') {
     const pt = analysisParams.peek().tran;
     const est = estimateRun(parseEng(pt.stop), parseEng(pt.maxStep), root.peek().parts.length, usPerStep.peek());

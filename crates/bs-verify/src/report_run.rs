@@ -434,10 +434,38 @@ fn out_curves(cx: &Ctx, out: &Out, only: Option<&str>) -> (Vec<f64>, Vec<(String
     }
 }
 
+/// Step labels the app's progress bar shows (report_progress).
+pub const STEP_OP: &str = "Operating point";
+pub const STEP_TRAN: &str = "Transient";
+pub const STEP_AC: &str = "AC analysis";
+pub const STEP_DC: &str = "DC sweep";
+pub const STEP_STEP: &str = "Parameter step";
+pub const STEP_TOL: &str = "Tolerance analysis";
+pub const STEP_FFT: &str = "Spectrum";
+pub const STEP_WRITE: &str = "Writing the report";
+
 pub fn run_all(cx: &mut Ctx) {
+    use crate::report_progress as prog;
     let o = cx.o;
     let want = |id: &str| o.wants(id);
+    let need_tran = avail(cx, "tran") && (want("tran") || want("spectrum") || want("summary"));
+    let need_ac = avail(cx, "ac") && (want("ac") || want("summary"));
+    let need_dc = avail(cx, "dc") && (want("dc") || want("summary"));
+    let need_step = want("step") && avail(cx, "step");
+    let need_tol = avail(cx, "tol") && (want("tol") || want("summary"));
+    let need_fft = want("spectrum") && avail(cx, "fft");
+    if prog::active() {
+        let mut plan = vec![STEP_OP];
+        for (on, l) in [(need_tran, STEP_TRAN), (need_ac, STEP_AC), (need_dc, STEP_DC), (need_step, STEP_STEP), (need_tol, STEP_TOL), (need_fft, STEP_FFT)] {
+            if on && !cx.has_err {
+                plan.push(l);
+            }
+        }
+        plan.push(STEP_WRITE);
+        prog::plan(plan);
+    }
     // operating point: the base of the parts table, the DC tables and the overstress check
+    prog::stage(STEP_OP);
     if !cx.has_err {
         match analysis::op_with(cx.c, &cx.so) {
             Ok(op) => {
@@ -454,8 +482,11 @@ pub fn run_all(cx: &mut Ctx) {
         return;
     }
     // transient
-    let need_tran = avail(cx, "tran") && (want("tran") || want("spectrum") || want("summary"));
+    if prog::stop_now() {
+        return;
+    }
     if need_tran {
+        prog::stage(STEP_TRAN);
         if let Some((stop, ms)) = tran_cfg(cx) {
             match analysis::tran_with(cx.c, stop, ms, &cx.so) {
                 Ok(mut w) => {
@@ -473,7 +504,11 @@ pub fn run_all(cx: &mut Ctx) {
         cx.note("tran", false, "The transient", "Run a transient in the app first, or tick \"run what is missing\" when you generate the report.");
     }
     // AC
-    if avail(cx, "ac") && (want("ac") || want("summary")) {
+    if prog::stop_now() {
+        return;
+    }
+    if need_ac {
+        prog::stage(STEP_AC);
         match ac_cfg(cx) {
             Some(a) => match analysis::ac_with(cx.c, &a.source, a.fstart, a.fstop, a.ppd, &cx.so) {
                 Ok(r) => {
@@ -491,7 +526,11 @@ pub fn run_all(cx: &mut Ctx) {
         cx.note("ac", false, "The AC analysis", "Run an AC sweep in the app first, or tick \"run what is missing\" when you generate the report.");
     }
     // DC sweep
-    if avail(cx, "dc") && (want("dc") || want("summary")) {
+    if prog::stop_now() {
+        return;
+    }
+    if need_dc {
+        prog::stage(STEP_DC);
         match dc_cfg(cx) {
             Some(d) => match analysis::dc_sweep_with(cx.c, &d.source, d.start, d.stop, d.step, &cx.so) {
                 Ok(mut w) => {
@@ -510,22 +549,34 @@ pub fn run_all(cx: &mut Ctx) {
         cx.note("dc", false, "The DC sweep", "Run a DC sweep in the app first, or tick \"run what is missing\" when you generate the report. The operating point below needs no sweep.");
     }
     // parameter step
+    if prog::stop_now() {
+        return;
+    }
     if want("step") {
-        if avail(cx, "step") {
+        if need_step {
+            prog::stage(STEP_STEP);
             run_step(cx);
         } else {
             cx.note("step", false, "The parameter step", "Run a parameter step in the app first, or tick \"run what is missing\" when you generate the report.");
         }
     }
     // tolerance
-    if avail(cx, "tol") && (want("tol") || want("summary")) {
+    if prog::stop_now() {
+        return;
+    }
+    if need_tol {
+        prog::stage(STEP_TOL);
         run_tol(cx);
     } else if want("tol") {
         cx.note("tol", false, "The tolerance analysis", "Run a tolerance analysis in the app first, or tick \"run what is missing\" when you generate the report.");
     }
     // spectrum
+    if prog::stop_now() {
+        return;
+    }
     if want("spectrum") {
-        if cx.tran.is_some() && avail(cx, "fft") {
+        if cx.tran.is_some() && need_fft {
+            prog::stage(STEP_FFT);
             run_fft(cx);
         } else if avail(cx, "fft") {
             if !cx.msgs.contains_key("tran") {
@@ -591,7 +642,11 @@ fn run_step(cx: &mut Ctx) {
         auto = true;
     }
     let mut runs = vec![];
+    crate::report_progress::runs(values.len());
     for v in &values {
+        if crate::report_progress::stop_now() {
+            return;
+        }
         let mut c = cx.c.clone();
         if let Some(p) = c.parts.iter_mut().find(|p| p.id == part) {
             p.p.insert(key.to_string(), serde_json::json!(*v));
@@ -610,6 +665,9 @@ fn run_step(cx: &mut Ctx) {
                 runs.push(StepOne { value: *v, curves, measures, error: None });
             }
             Err(e) => runs.push(StepOne { value: *v, curves: vec![], measures: vec![], error: Some(e) }),
+        }
+        if crate::report_progress::active() {
+            crate::report_progress::run_done();
         }
     }
     let (x_unit, x_log, y_unit) = match base.as_str() {
@@ -657,7 +715,12 @@ fn run_tol(cx: &mut Ctx) {
     }
     let metric = get("metric").and_then(|m| defs.iter().position(|d| d.name.eq_ignore_ascii_case(&m))).unwrap_or(0);
     let probes = &cx.probes;
+    // the app's report: count the runs for its bar, and after Cancel skip the runs not started yet
+    let track = crate::report_progress::active();
     let one = |values: Vec<f64>| -> (RunResult, Out) {
+        if track && crate::report_progress::cancelled() {
+            return (RunResult { values, measures: vec![], out: None, error: Some(crate::report_progress::CANCELLED.into()) }, Out::Op(OpResult::default()));
+        }
         let cc = tolerance::apply(cx.c, &parts, &values);
         match tolerance::run_base(&cc, &base) {
             Ok(mut out) => {
@@ -688,8 +751,12 @@ fn run_tol(cx: &mut Ctx) {
     let run_plan = |plan: Vec<Vec<f64>>, keep_curves: bool| -> Vec<(RunResult, Vec<Vec<f64>>)> {
         let stride = (plan.len() / 200).max(1);
         let items: Vec<(usize, Vec<f64>)> = plan.into_iter().enumerate().collect();
+        crate::report_progress::runs(items.len());
         bs_engine::threads::map_n(&items, jobs(items.len()), |(i, v)| {
             let (r, out) = one(v.clone());
+            if track {
+                crate::report_progress::run_done();
+            }
             let curves = if keep_curves && r.error.is_none() && i % stride == 0 {
                 let (rx, cs) = out_curves(cx, &out, None);
                 cs.iter().map(|(_, _, y)| resample(&rx, y, &grid)).collect()
@@ -729,6 +796,10 @@ fn run_tol(cx: &mut Ctx) {
             }
             let m = metric.min(defs.len() - 1);
             let mut runs: Vec<RunResult> = run_plan(tolerance::plan_oat(&parts), false).into_iter().map(|x| x.0).collect();
+            // a cancelled run has no measurements to order the corners by
+            if crate::report_progress::stop_now() {
+                return;
+            }
             let effect: Vec<f64> = (0..parts.len())
                 .map(|i| match (runs[2 * i + 1].measures[m].value, runs[2 * i].measures[m].value) {
                     (Some(h), Some(l)) => h - l,
@@ -744,6 +815,9 @@ fn run_tol(cx: &mut Ctx) {
             runs
         }
     };
+    if crate::report_progress::stop_now() {
+        return;
+    }
     let rep = tolerance::summarize(parts, mode, nominal, runs, &defs);
     let clouds: Vec<Cloud> = nom_on_grid
         .iter()

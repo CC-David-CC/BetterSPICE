@@ -18,6 +18,7 @@ import { openAllCategories } from '@/panels/library/Library';
 import { analysisKind, runCurrentAnalysis, setParam as setAnalysisParam, analysisParams, analysisResult, analysisError } from '@/panels/analysis/state';
 import type { AnalysisKind } from '@/panels/analysis/types';
 import * as AnalysisState from '@/panels/analysis/state';
+import { analysisProgress } from '@/panels/analysis/engineRun';
 import * as ScopeOpts from '@/panels/scope/scope-options';
 import * as Scopes from '@/panels/scope/scopes';
 import * as Adapters from './adapters';
@@ -150,7 +151,9 @@ export function installTestHooks() {
     },
     analysis: () => ({ params: analysisParams.value, kind: analysisResult.value?.kind ?? null, error: analysisError.value }),
     /** the Analysis view's state and the shell adapters (tools/qa/analysis.mjs) */
-    A: AnalysisState, adapters: Adapters, wasm: loadWasmModule, scopeOpts: ScopeOpts, scopes: Scopes,
+    A: AnalysisState, adapters: Adapters,
+    /** stand in for a run's progress report (the desktop engine sends one every 250 ms; a browser run of the pool may not) */
+    runProgress: (f: number | null) => { analysisProgress.value = f; }, wasm: loadWasmModule, scopeOpts: ScopeOpts, scopes: Scopes,
     agent: (method: string, params: Record<string, unknown> = {}) => import('@/agent/bridge').then(b => b.callAsAgent(method, params as any, 'qa')),
     /** Part Wizard QA: a fresh part of a kind with its default pins, the dialog open at a step; fill; read the state */
     wizStart: async (kind: string, step = 1) => { const m = await import('@/panels/wizard/PartWizard'); const ok = await m.startTemplate(kind); if (ok) { patch({ step }); dialog.value = 'wizard'; } return ok; },

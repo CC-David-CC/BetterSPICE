@@ -12,6 +12,7 @@ import { exportSvg } from '@/editor';
 import { flatten, hasSheets, withAuxLabels } from '@/editor/flatten';
 import { showToast, logActivity, docTitle, theme } from '@/state/ui';
 import type { Series } from '@/panels/analysis/types';
+import { reportRun, trackReport, reportSaving } from './run';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -68,20 +69,33 @@ async function nativeReport(choice: ReportChoice): Promise<string | null> {
 }
 
 export async function generateReport(choice: ReportChoice = defaultChoice()) {
+  // one at a time: a second Generate while one runs would race it for the progress panel
+  if (reportRun.peek()) { showToast('A report is already being made. Cancel it first, or wait for the Save dialog.', 5000); return; }
+  const stop = trackReport(D.isDesktop(), D.isDesktop() ? 'Starting' : 'Running the operating point and the transient');
+  try { await makeReport(choice); } finally { stop(); }
+}
+
+async function makeReport(choice: ReportChoice) {
   // the whole circuit, also when a child sheet is open (the report was named after it and listed only its parts)
   const d = C.root.peek();
   const name = (d.name || 'circuit').replace(/[^\w.-]+/g, '_').toLowerCase() + '-report.html';
   try {
     const native = await nativeReport(choice);
     if (native) {
+      reportSaving();
       const p = await D.saveFile(native, null, name, [{ name: 'HTML report', extensions: ['html'] }]);
-      if (p) { logActivity('user', `Generated report ${name}`); showToast(`Report saved: ${name}`); }
+      if (p) { logActivity('user', `Generated report ${name}`); showToast(`Report saved: ${p}`, 7000); }
+      else showToast('The report was not saved.', 4000);
       return;
     }
-  } catch (e) { showToast(`Report failed: ${(e as Error).message}`); return; }
+  } catch (e) {
+    const msg = (e as Error).message;
+    if (/cancelled/i.test(msg)) { showToast('Report cancelled.', 4000); logActivity('user', 'Cancelled the report'); }
+    else showToast(`Report failed: ${msg}`, 9000);
+    return;
+  }
   // a plain browser writes the short report: the sections the dialog offered are the ones that are in it
   const want = (id: string) => choice.sections.includes(id);
-  showToast('Generating report: running operating point and transient…');
   const tran = analysisParams.peek().tran;
   let op: { name: string; value: number; unit: string }[] = [], wave: { t: ArrayLike<number>; series: Series[] } | null = null;
   const errors: string[] = [];
@@ -118,6 +132,7 @@ ${want('parts') ? `<h2>Schematic</h2>${svg ? `<div class="sch">${svg}</div>` : '
 ${want('tran') ? `<h2>Waveforms</h2>${waveHtml}` : ''}
 ${want('diagnostics') ? `<h2>Diagnostics</h2>${dg.length ? `<table>${dg.map(x => `<tr><td>${esc(x.code)}</td><td>${esc(x.message)}<br><span class="muted">Fix: ${esc(x.fix)}</span></td></tr>`).join('')}</table>` : '<p>None.</p>'}` : ''}
 </body></html>`;
+  reportSaving();
   try {
     if (D.isDesktop()) { const p = await D.saveFile(html, null, name, [{ name: 'HTML report', extensions: ['html'] }]); if (!p) return; }
     else downloadText(name, html, 'text/html');

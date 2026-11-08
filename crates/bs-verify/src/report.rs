@@ -525,6 +525,10 @@ pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String
         side,
     };
     run_all(&mut cx);
+    if crate::report_progress::stop_now() {
+        return Err(crate::report_progress::CANCELLED.into());
+    }
+    crate::report_progress::stage(crate::report_run::STEP_WRITE);
     Ok(crate::report_sec::render(&cx))
 }
 

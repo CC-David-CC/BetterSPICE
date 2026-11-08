@@ -12,7 +12,7 @@
 //! - `list_examples() -> ExampleInfo[]`
 //! - `verify_circuit({ json, path? }) -> CircuitResult` (bs-engine vs ngspice, MCP verify_circuit)
 //! - `user_parts_dir() -> path` (creates %APPDATA%/BetterSPICE/parts), `list_dir({ path }) -> name[]`, `remove_file({ path })`
-//! - `report({ json, path?, out?, fftProbe?, schematicSvg? }) -> html`
+//! - `report({ json, path?, out?, fftProbe?, schematicSvg? }) -> html`, `report_progress()`, `report_cancel()`
 //! - `verification_status() -> [{device, class, analyses, analyses_pass, worst, approx_pct?}]` (self-contained circuit report, see report.rs)
 //! - `watch_file({ path })` / `unwatch_file()`: emits `file://changed` `{ path, text }` on external writes
 //! - desktop.rs: `recent_files`, `add_recent`, `clear_recent`, `take_open_requests`, `set_dirty`, `close_now`, `app_info`
@@ -160,6 +160,8 @@ pub fn run() {
             commands::validate,
             import::import_file, import::pick_import_file,
             report::report,
+            report::report_progress,
+            report::report_cancel,
             report::verification_status,
             commands::list_examples,
             commands::manual_path,

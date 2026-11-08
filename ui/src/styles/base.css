@@ -81,6 +81,18 @@ select.input { padding-right: 4px; }
   border-left: 3px solid var(--info); border-radius: var(--radius-surface); font-weight: 500; cursor: pointer; overflow-wrap: anywhere;
 }
 .toast.ok { border-left-color: var(--ok); } .toast.warn { border-left-color: var(--warn); } .toast.error { border-left-color: var(--danger); }
+/* File > Generate report: the report being made */
+.rep-prog { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 95; width: min(440px, calc(100vw - 32px)); display: grid; gap: 8px;
+  padding: 12px 14px; background: var(--surface); border: 1px solid var(--rule); border-left: 3px solid var(--accent); border-radius: var(--radius-surface); box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+.rep-prog-h { display: flex; align-items: baseline; gap: 10px; }
+.rep-prog-h b { flex: 1; }
+.rep-prog-t, .rep-prog-p { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rep-prog-bar { position: relative; height: 6px; border-radius: 3px; background: var(--rule); overflow: hidden; }
+.rep-prog-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 3px; transition: width .2s linear; }
+.rep-prog-bar.indet i { animation: an-sweep 1.2s ease-in-out infinite; }
+.rep-prog-s { display: flex; gap: 10px; font-size: 12px; }
+.rep-prog-s > span:first-child { flex: 1; min-width: 0; }
+.rep-prog-f { display: flex; justify-content: flex-end; }
 
 /* modal backdrop shared by dialogs */
 .backdrop {

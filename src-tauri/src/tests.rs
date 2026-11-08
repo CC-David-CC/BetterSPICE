@@ -308,25 +308,79 @@ fn verify_circuit_reports_bad_input_as_a_result() {
     assert!(v.is_object(), "{v}");
 }
 
+/// The report tests one at a time: the progress of the report being built is process-wide (the app builds one at a time).
+static REPORT_LOCK: Mutex<()> = Mutex::new(());
+
 #[test]
 fn report_errors_and_output() {
+    let _one = REPORT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     setup();
-    let e = block(report::report("{".into(), None, None, None, None)).unwrap_err();
+    let e = block(report::report("{".into(), None, None, None, None, None)).unwrap_err();
     assert!(!e.is_empty());
     let d = tmp("report");
     let out = d.join("r.html");
-    let html = block(report::report(RC.into(), None, Some(s(&out)), None, None)).unwrap();
+    let html = block(report::report(RC.into(), None, Some(s(&out)), None, None, None)).unwrap();
     assert!(html.contains("<html") && out.is_file());
-    let e = block(report::report(RC.into(), None, Some(s(&d.join("no/dir/r.html"))), None, None)).unwrap_err();
+    let e = block(report::report(RC.into(), None, Some(s(&d.join("no/dir/r.html"))), None, None, None)).unwrap_err();
     assert!(e.contains("Cannot write the report"), "{e}");
     assert!(report::verification_status().is_ok());
     // BF-02: `out` is a report file, not any file
     let keep = d.join("keep.txt");
     std::fs::write(&keep, "mine").unwrap();
-    let e = block(report::report(RC.into(), None, Some(s(&keep)), None, None)).unwrap_err();
+    let e = block(report::report(RC.into(), None, Some(s(&keep)), None, None, None)).unwrap_err();
     assert!(e.contains(".html"), "{e}");
     assert_eq!(std::fs::read_to_string(&keep).unwrap(), "mine");
     let _ = std::fs::remove_dir_all(&d);
+}
+
+/// File > Generate report showed nothing while the report ran its analyses (26 s for the buck example, 100 s for a
+/// current-mode boost): `report_progress` follows the build step by step, and `report_cancel` stops it.
+#[test]
+fn report_progress_follows_the_build_and_cancel_stops_it() {
+    let _one = REPORT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    setup();
+    // an RC whose 400-run tolerance analysis repeats a 20 ms transient: long enough to watch and cancel
+    let doc = r#"{"bsc":1,"name":"slow rc","sim":{"simulate":{"stop":0.02,"maxStep":1e-6},"tol":{"base":"tran","runs":400}},"parts":[
+      {"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":1,"freq":1000}},
+      {"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":1000}},
+      {"id":"C1","type":"cap","pins":[[4,0],[4,4]],"p":{"c":1e-7}},
+      {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[[0,4,4,4]],"labels":[],"probes":[{"at":[4,0],"label":"out"}]}"#;
+    assert_eq!(report::report_progress()["busy"], json!(false));
+    assert!(!report::report_cancel(), "nothing to cancel");
+    let opts = json!({"sections": ["summary", "tol"], "runMissing": true});
+    let h = std::thread::spawn(move || block(report::report(doc.into(), None, None, None, None, Some(opts))));
+    let t0 = Instant::now();
+    let mut seen = vec![];
+    let mut in_tol = None;
+    while t0.elapsed() < Duration::from_secs(120) && !h.is_finished() {
+        let p = report::report_progress();
+        if p["busy"] == json!(true) {
+            let st = p["stage"].as_str().unwrap_or("").to_string();
+            if !seen.contains(&st) {
+                seen.push(st.clone());
+            }
+            assert!(p["fraction"].as_f64().is_some_and(|f| (0.0..=1.0).contains(&f)), "{p}");
+            if st == "Tolerance analysis" && p["runsDone"].as_u64().unwrap_or(0) > 0 {
+                in_tol = Some(p.clone());
+                break;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let p = in_tol.unwrap_or_else(|| panic!("never saw the tolerance runs counted; steps seen: {seen:?}"));
+    assert_eq!(p["runs"], json!(400), "{p}");
+    assert!(p["steps"].as_u64().unwrap() >= 3 && p["step"].as_u64().unwrap() >= 2, "{p}");
+    assert!(seen.iter().any(|s| s == "Operating point" || s == "Transient"), "{seen:?}");
+    assert!(report::report_cancel(), "a report is being built");
+    assert_eq!(report::report_progress()["cancelling"], json!(true));
+    let t1 = Instant::now();
+    let r = h.join().unwrap();
+    assert_eq!(r.unwrap_err(), "The report was cancelled.");
+    assert!(t1.elapsed() < Duration::from_secs(20), "Cancel took {:?}", t1.elapsed());
+    assert_eq!(report::report_progress()["busy"], json!(false), "the bar goes away");
+    // the next report is not cancelled by the old click
+    let html = block(report::report(RC.into(), None, None, None, None, None)).unwrap();
+    assert!(html.contains("<html"));
 }
 
 #[test]
