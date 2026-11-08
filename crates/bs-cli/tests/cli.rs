@@ -511,7 +511,8 @@ struct Mcp {
 impl Mcp {
     fn start(env: &[(&str, &str)]) -> Mcp {
         let mut cmd = Command::new(bin());
-        cmd.arg("mcp").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        // a token file named by the caller's environment would win over the profile folders these tests set up
+        cmd.arg("mcp").env_remove("BSPICE_AGENT_TOKEN").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
         for (k, v) in env {
             cmd.env(k, v);
         }
@@ -560,6 +561,7 @@ fn mcp_says_why_it_works_headless_when_the_app_is_unreachable() {
     let serve = Kill(
         Command::new(bin())
             .args(["serve", "--port", port])
+            .env_remove("BSPICE_AGENT_TOKEN")
             .env("APPDATA", &a)
             .env("USERPROFILE", &a)
             .env("XDG_CONFIG_HOME", &a)
