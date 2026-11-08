@@ -547,12 +547,15 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
   },
   async get_energy(p) {
     // where the power goes in the live simulation: the Energy view's loss ledger (ui/src/editor/energy.ts)
-    const average = String(p.mode ?? 'average').toLowerCase() !== 'instant';
-    const ms = Math.max(0, Math.min(5000, Number(p.windowMs ?? 800)));
+    // a word or number that is not one of the documented values is an error, not a silent default
+    const modeName = String(p.mode ?? 'average').toLowerCase();
+    if (!['average', 'instant'].includes(modeName)) throw new RpcError(E_PARAMS, `Unknown mode "${p.mode}". Use average or instant.`);
+    const average = modeName !== 'instant';
+    const ms = Math.max(0, Math.min(5000, numP(p, 'windowMs', 800)!));
+    const limit = Math.max(1, Math.min(500, Math.round(numP(p, 'limit', 40)!)));
     if (!S.frame.peek()) throw new RpcError(E_TOOL, 'No live frame yet: open a circuit with a ground and a source, or call run_live.');
     const L = await sampleEnergy(average ? ms : 60, average);
     if (!L) throw new RpcError(E_TOOL, 'The engine produced no frame in the sampling window: it is halted, or the page is hidden. Call get_diags.');
-    const limit = Math.max(1, Math.min(500, Number(p.limit ?? 40)));
     const running = S.running.peek() && !S.halted.peek();
     return {
       t: L.t, mode: L.mode, running, windowMs: average && running ? ms : 0,
