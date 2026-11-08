@@ -10,7 +10,12 @@ export function eng(v: number, unit = '', digits = 3): string {
   for (const [m, p] of PREFIX) {
     if (a >= m * 0.9995) {
       let s = (v / m).toPrecision(digits);
-      if (s.indexOf('e') >= 0) s = (v / m).toFixed(0);
+      // beyond the largest prefix (a runaway current of 9e57 A): an exponent, not toFixed's 58-digit string that
+      // overflowed the Measurements table; below 1000 of the prefix toPrecision only uses an exponent for 1000 itself
+      if (s.indexOf('e') >= 0) {
+        if (a >= m * 1e3) return v.toExponential(Math.max(0, digits - 1)).replace('e+', 'e') + TS + unit;
+        s = (v / m).toFixed(0);
+      }
       return s + TS + p + unit;
     }
   }

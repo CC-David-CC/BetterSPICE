@@ -21,7 +21,12 @@ export function eng(v: number, unit = '', digits = 3): string {
   for (const [m, p] of PREFIX) {
     if (a >= m * 0.9995) {
       let s = (v / m).toPrecision(digits);
-      if (s.includes('e')) s = (v / m).toFixed(0);
+      // beyond the largest prefix (a runaway 9e57 A): an exponent, not toFixed's 58-digit string that ran over the
+      // Measurements table's columns
+      if (s.includes('e')) {
+        if (a >= m * 1e3) return v.toExponential(Math.max(0, digits - 1)).replace('e+', 'e') + TS + unit;
+        s = (v / m).toFixed(0);
+      }
       s = s.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
       return s + TS + p + unit;
     }
