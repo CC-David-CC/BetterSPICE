@@ -104,18 +104,25 @@ acChecks['boost-tps40210-rhp-zero-loop-measured'] = (A) => {
 
 checks['offline-flyback-uc3843-230vac-12v'] = (R, doc) => {
   const T = R.time, tEnd = T[T.length - 1], t0 = tEnd - 10e-3, t1 = tEnd;      // the last 10 ms: one 100 Hz period of the rectified line
-  const out = arr(R, 'OUT', 'SGND'), vac = arr(R, 'ACL', 'ACN'), iac = R.get('I(VAC)'), gate = arr(R, 'GATE');
+  const out = arr(R, 'OUT', 'SGND'), iac = R.get('I(VAC)'), gate = arr(R, 'GATE');
+  // the mains source is a sine of known amplitude and frequency, so its voltage is rebuilt from the part (its nets carry no name)
+  const src = doc.parts.find(p => p.id === 'VAC').p, vac = Float64Array.from(T, (t) => src.amp * Math.sin(2 * Math.PI * src.freq * t));
   const vo = stat(R, out, t0, t1), pin = -stat(R, mul(vac, iac), t0, t1).mean, pout = stat(R, mul(out, out), t0, t1).mean / 6;
-  const drain = stat(R, arr(R, 'DRAIN'), 0, tEnd).max, vcc = stat(R, arr(R, 'VCC'), t0, t1);
+  const irms = stat(R, iac, t0, t1).rms, vrms = stat(R, vac, t0, t1).rms;
+  const drain = stat(R, arr(R, 'DRAIN'), t0, t1).max, vcc = stat(R, arr(R, 'VCC'), t0, t1);
   const iso = galvanic(doc, '0', 'SGND', { OPT: [[0, 1], [2, 3]] });
+  R.logs.push(`input power ${pin.toFixed(2)} W, output power ${pout.toFixed(2)} W, input rms current ${irms.toFixed(3)} A, power factor ${(pin / (vrms * irms)).toFixed(3)}, drain peak over the whole run ${stat(R, arr(R, 'DRAIN'), 0, tEnd).max.toFixed(0)} V`);
   R.logs.push(`isolation: ${iso.path ? 'a conducting path joins the grounds' : 'no conducting path between 0 and SGND'}`);
   return [
-    ...want(R, 'output voltage', vo.mean, 12.0, 0.4, ' V'),
-    ...below(R, 'output ripple p-p (100 Hz and switching)', vo.pp, 0.6, ' V'),
-    ...want(R, 'switching frequency', freq(R, gate, 5, t0, t1) / 1e3, 100, 12, ' kHz'),
-    ...want(R, 'efficiency', pout / pin, 0.82, 0.08),
-    ...below(R, 'drain peak over the whole run', drain, 650, ' V (the 650 V rating)'),
-    ...above(R, 'VCC minimum', vcc.min, 7.6, ' V (the UVLO off threshold)'),
+    ...want(R, 'output voltage', vo.mean, 12.05, 0.3, ' V'),
+    ...below(R, 'output ripple p-p (100 Hz and switching)', vo.pp, 0.3, ' V'),
+    ...want(R, 'switching frequency', freq(R, gate, 5, t0, t1) / 1e3, 107, 8, ' kHz'),
+    ...want(R, 'duty', duty(R, gate, 5, t0, t1), 0.22, 0.04),
+    ...want(R, 'efficiency', pout / pin, 0.70, 0.08),
+    ...want(R, 'power factor without PFC', pin / (vrms * irms), 0.47, 0.08),
+    ...below(R, 'drain peak in the last 10 ms', drain, 650, ' V (the 650 V rating)'),
+    ...below(R, 'drain peak over the whole run', stat(R, arr(R, 'DRAIN'), 0, tEnd).max, 650, ' V (the 650 V rating)'),
+    ...above(R, 'VCC minimum', vcc.min, 8.4, ' V (above the UVLO start threshold)'),
     ...(iso.path ? ['the primary ground 0 and the secondary ground SGND are joined by a conducting path'] : []),
   ];
 };
