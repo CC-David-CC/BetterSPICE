@@ -87,6 +87,16 @@ function tagGmin(d: Diag): Diag {
 function partsGone(d: Diag): boolean {
   return d.parts.length > 0 && !d.parts.some(id => engineDoc.parts.some(p => p.id === id));
 }
+/** A diagnostic whose message names a part that is no longer in the circuit ("R3 pin 2", "U1 internal node pole"):
+ *  the engine's W_GMIN_SHUNT can carry a neighbour, or no part at all, in `parts`, so `partsGone` alone kept it after the
+ *  part it is really about was deleted. Ids inside sub-sheets (with a "/") are left to the next load. */
+function namesGonePart(d: Diag): boolean {
+  const ids = new Set<string>();
+  for (const m of d.message.matchAll(/\b([A-Za-z][\w.-]*) (?:pin \S+|internal node)/g)) if (!m[1].includes('/')) ids.add(m[1]);
+  if (!ids.size) return false;
+  const have = new Set(engineDoc.parts.map(p => p.id));
+  return [...ids].some(id => !have.has(id) && /\d/.test(id));
+}
 function gminStale(d: Diag): boolean {
   if (d.code !== 'W_GMIN_SHUNT') return false;
   const was = gminNet.get(d);
@@ -487,7 +497,7 @@ function onCore(m: FromCore) {
         batch(() => {
           engineName.value = m.info.engine;
           // an empty sheet is not a broken circuit: no "no ground" error, no JS-engine fallback warning
-          engineDiags.value = emptyDoc() ? [] : m.engineDiags;
+          engineDiags.value = emptyDoc() ? [] : m.engineDiags.map(tagGmin);
           loadDiags.value = emptyDoc() ? [] : m.diags;
           scriptDiagsToConsole(m.diags);
           runDiags.value = [];
@@ -514,9 +524,11 @@ function onCore(m: FromCore) {
         // an edit may fix earlier runtime errors: keep only runtime warnings
         scriptDiagsToConsole(m.stepDiags);
         batch(() => {
-          runDiags.value = [...runDiags.peek().filter(x => x.severity === 'warning' && !gminStale(x) && !partsGone(x)), ...m.stepDiags.map(tagGmin)];
+          // nothing may stay about a part that is gone: the load-time list too (it was only replaced on a full load)
+          const live = (x: Diag) => !gminStale(x) && !partsGone(x) && !namesGonePart(x);
+          runDiags.value = [...runDiags.peek().filter(x => x.severity === 'warning' && live(x)), ...m.stepDiags.map(tagGmin)];
           loadDiags.value = emptyDoc() ? [] : m.diags;
-          if (emptyDoc()) engineDiags.value = [];
+          engineDiags.value = emptyDoc() ? [] : engineDiags.peek().filter(live);
           scriptDiagsToConsole(m.diags);
           halted.value = !m.info.runnable && !emptyDoc();
           dt.value = infoDt = m.info.dt;

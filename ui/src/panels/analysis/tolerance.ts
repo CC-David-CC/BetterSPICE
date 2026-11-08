@@ -161,6 +161,18 @@ export function yieldOf(res: TolResult, mi: number, min: number | undefined, max
   return 100 * ok / Math.max(1, res.runs.length);
 }
 
+/** Overall yield (a run passes when it ran and every measurement passes) with the limits of measurement `mi` replaced
+ *  by limits typed after the run; null when no measurement has a limit. Keeps the summary, the table and the
+ *  histogram in agreement while the user tries other limits. */
+export function overallWith(res: TolResult, mi: number, min: number | undefined, max: number | undefined): number | null {
+  const typed = min !== undefined || max !== undefined;
+  const other = res.defs.some((d, k) => k !== mi && (d.min !== undefined || d.max !== undefined));
+  if (!typed && !other) return null;
+  const inside = (v: number | null | undefined) => v !== null && v !== undefined && isFinite(v) && (min === undefined || v >= min) && (max === undefined || v <= max);
+  const ok = res.runs.filter(r => !r.error && r.measures.every((m, k) => k === mi ? (!typed || inside(m.value)) : m.pass !== false)).length;
+  return 100 * ok / Math.max(1, res.runs.length);
+}
+
 /** The runs as CSV: one row per run (nominal first), the part values then every measurement. */
 export function toleranceCsv(res: TolResult): string {
   const q = (s: string) => /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

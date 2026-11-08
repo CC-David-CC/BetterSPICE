@@ -946,6 +946,8 @@ export class Editor {
       const prim = isPrimary(doc.probes, p);
       const showV = p.value === true && prim;
       const reads = prim ? tagMembers(doc.probes, p) : [p];
+      // a voltage and current pair reads as one probe: its tag shows the shared name ("R1"), not the first member's "I R1"
+      const tagName = reads.length > 1 ? p.label.replace(/^[VI] (?=\S)/, '') : p.label;
       const valText = showV ? reads.map(m => { const u = m.kind === 'i' ? 'A' : 'V', x = rf ? S.probeValue(m, rf, doc) : NaN; return isFinite(x) ? eng(S.floored(x, u), u) : '–'; }).join('  ') : '–';
       const vw = showV ? Math.max(valW, Math.ceil(ctx.measureText(valText).width) + 10) : 0;
       const id = 'p:' + p.label;
@@ -966,7 +968,7 @@ export class Editor {
       const own = this.tagDrag && this.drag?.kind === 'tag' && this.tagDrag.label === p.label ? [this.tagDrag.x - ax, this.tagDrag.y - ay]
         : Array.isArray(p.tag) && p.tag.length === 2 && p.tag.every(v => typeof v === 'number' && isFinite(v)) ? [(p.tag as number[])[0] * G, (p.tag as number[])[1] * G] : null;
       this.tagTexts.set(p.label, showV ? valText : '');
-      const lw = Math.ceil(ctx.measureText(p.label).width) + 10, tw = lw + vw, th = 14;
+      const lw = Math.ceil(ctx.measureText(tagName).width) + 10, tw = lw + vw, th = 14;
       let best: Rect | null = own ? [ax + own[0], ay + own[1], ax + own[0] + tw, ay + own[1] + th] : null;
       // nearest free spot: diagonals first, then straight out, stepping away from the ring
       const cands: Rect[] = [];
@@ -998,7 +1000,7 @@ export class Editor {
       if (showV) { ctx.fillStyle = T.bg; ctx.fillRect(best[0] + lw, best[1], vw, th); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(best[0] + lw + 0.5, best[1] + 0.5, vw - 1, th - 1); }
       if (selected) { ctx.strokeStyle = T.sel; ctx.lineWidth = 1.5 / this.scale; ctx.strokeRect(best[0] - 1, best[1] - 1, tw + 2, th + 2); }
       ctx.fillStyle = T.bg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(p.label, best[0] + 5, best[1] + th / 2 + 0.5);
+      ctx.fillText(tagName, best[0] + 5, best[1] + th / 2 + 0.5);
       if (showV) { ctx.fillStyle = T.text; ctx.textAlign = 'right'; ctx.fillText(valText, best[0] + tw - 5, best[1] + th / 2 + 0.5); }
       ctx.textAlign = 'left';
       this.probeHits.push({ r: best, id, label: p.label, tag: { anchor: [ax, ay] } });

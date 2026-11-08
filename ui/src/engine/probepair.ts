@@ -68,7 +68,7 @@ export function offerFor(d: BscDoc, p: BscProbe, netOf: NetOf): { v: boolean; i:
 
 /** Ops that make probe `p` measure quantity `q`. `voltageLabel(at)` names a new voltage probe, `newPair()` makes a pair id.
  *  The reason, instead of ops, when the point has no single current path. */
-export function quantityOps(d: BscDoc, p: BscProbe, q: Quantity, netOf: NetOf, voltageLabel: (at: Pt) => string, newPair: () => string): { ops: any[] } | { why: string } {
+export function quantityOps(d: BscDoc, p: BscProbe, q: Quantity, netOf: NetOf, voltageLabel: (at: Pt, part?: string) => string, newPair: () => string): { ops: any[] } | { why: string } {
   const probes = d.probes;
   if (q === quantityOf(probes, p)) return { ops: [] };
   const e = endpoints(d, p, netOf);
@@ -83,7 +83,7 @@ export function quantityOps(d: BscDoc, p: BscProbe, q: Quantity, netOf: NetOf, v
   const scope = p.scope;
   const move: Record<string, unknown> = { ...(p.value === true ? { value: true } : {}), ...(Array.isArray(p.tag) ? { tag: p.tag } : {}) };
   const add: BscProbe[] = [];
-  if (wantV && !hasV) add.push({ label: voltageLabel(e.at!), kind: 'v', at: e.at, ...(scope !== undefined ? { scope } : {}) });
+  if (wantV && !hasV) add.push({ label: voltageLabel(e.at!, e.part), kind: 'v', at: e.at, ...(scope !== undefined ? { scope } : {}) });
   if (wantI && !hasI) add.push({ label: `I ${e.part}`, kind: 'i', part: e.part, ...(scope !== undefined ? { scope } : {}) });
   const drop = members.filter(m => (isI(m) ? !wantI : !wantV));
   const keep = members.filter(m => !drop.includes(m));

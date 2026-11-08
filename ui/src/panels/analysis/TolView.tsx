@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { eng, parseEng } from '@/shell/format';
 import { saveCsv } from './AnalysisView';
-import { binsFor, histogram, toleranceCsv, yieldOf, type TolResult } from './tolerance';
+import { binsFor, histogram, toleranceCsv, yieldOf, overallWith, type TolResult } from './tolerance';
 import './tolerance.css';
 
 const unitFor = (u: string) => (u === 'deg' ? '°' : u);
@@ -79,7 +79,7 @@ function Hist({ res, mi, min, max }: { res: TolResult; mi: number; min: number |
       <text x={L} y={H - 12} text-anchor="start">{fmt(hs.lo, u, 3)}</text>
       <text x={L + pw / 2} y={H - 12} text-anchor="middle">{fmt((hs.lo + hs.hi) / 2, u, 3)}</text>
       <text x={L + pw} y={H - 12} text-anchor="end">{fmt(hs.hi, u, 3)}</text>
-      <text x={L + pw / 2} y={H - 1} text-anchor="middle">runs per bin</text>
+      <text transform={`translate(8 ${T + ph / 2}) rotate(-90)`} text-anchor="middle">runs per bin</text>
     </svg>
   );
 }
@@ -133,7 +133,10 @@ export function TolView({ r }: { r: Extract<import('./types').AnalysisResult, { 
   const baseWord = res.base === 'tran' ? 'transient' : res.base === 'ac' ? 'AC sweep' : res.base === 'dc' ? 'DC sweep' : 'operating point';
   const worst = res.mode === 'worst';
   const firstErr = res.runs.find(x => x.error)?.error;
-  const overall = res.yieldPct;
+  // limits typed under the histogram apply everywhere on this page: the summary, the table row and the bars
+  const d0 = res.defs[m];
+  const edited = (lo ?? null) !== (d0?.min ?? null) || (hi ?? null) !== (d0?.max ?? null);
+  const overall = edited ? overallWith(res, m, lo, hi) : res.yieldPct;
   return (
     <div class="tol" aria-label="Tolerance analysis result">
       <div class="tol-sum">
@@ -190,12 +193,17 @@ export function TolView({ r }: { r: Extract<import('./types').AnalysisResult, { 
         <h3>Measurements over {res.runs.length} runs</h3>
         <table class="tol-tab" aria-label="Statistics of every measurement">
           <thead><tr><th>Measurement</th><th>Nominal</th><th>Mean</th><th>Sigma</th><th>Minimum</th><th>Maximum</th><th>Limits</th><th>Yield</th></tr></thead>
-          <tbody>{res.stats.map((x, k) => (
+          <tbody>{res.stats.map((x, k) => {
+            const typed = k === m && edited;
+            const lmin = typed ? lo : x.limitMin, lmax = typed ? hi : x.limitMax;
+            const y = typed ? yld : x.yieldPct;
+            return (
             <tr key={x.name} class={k === m ? 'on' : ''} onClick={() => setMi(k)}>
               <td>{x.name}</td><td>{fmt(x.nominal, x.unit)}</td><td>{fmt(x.mean, x.unit)}</td><td>{fmt(x.sigma, x.unit)}</td><td>{fmt(x.min, x.unit)}</td><td>{fmt(x.max, x.unit)}</td>
-              <td>{[x.limitMin !== undefined ? `min ${fmt(x.limitMin, x.unit, 3)}` : '', x.limitMax !== undefined ? `max ${fmt(x.limitMax, x.unit, 3)}` : ''].filter(Boolean).join(', ') || '–'}</td>
-              <td>{x.yieldPct === null ? '–' : `${x.yieldPct.toFixed(1)} %`}</td>
-            </tr>))}</tbody>
+              <td>{[lmin !== undefined ? `min ${fmt(lmin, x.unit, 3)}` : '', lmax !== undefined ? `max ${fmt(lmax, x.unit, 3)}` : ''].filter(Boolean).join(', ') || '–'}{typed ? <span class="tol-typed" title="Limits typed above, not saved with the measurement"> (typed)</span> : null}</td>
+              <td>{y === null ? '–' : `${y.toFixed(1)} %`}</td>
+            </tr>);
+          })}</tbody>
         </table>
       </div>
     </div>

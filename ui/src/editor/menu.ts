@@ -263,9 +263,15 @@ export function netOfPt(pt: Pt): number | undefined {
   const i = C.doc.peek().wires.findIndex(w => (w[0] === w[2] && pt[0] === w[0] && pt[1] >= Math.min(w[1], w[3]) && pt[1] <= Math.max(w[1], w[3])) || (w[1] === w[3] && pt[1] === w[1] && pt[0] >= Math.min(w[0], w[2]) && pt[0] <= Math.max(w[0], w[2])));
   return i >= 0 ? t.wireNet[i] : undefined;
 }
+/** A probe label not used yet: `base`, else `base 2`, `base 3`... (a pair's voltage is named after its part: "V R1" next to "I R1"). */
+function freeProbeLabel(base: string): string {
+  const used = new Set(C.doc.peek().probes.map(q => q.label));
+  if (!used.has(base)) return base;
+  for (let k = 2; ; k++) if (!used.has(`${base} ${k}`)) return `${base} ${k}`;
+}
 /** Make probe `p` measure voltage, current or both. A point with no single current path keeps voltage only, and says why. */
 export function setProbeQuantity(p: BscProbe, q: Quantity): boolean {
-  const r = quantityOps(C.doc.peek(), p, q, netOfPt, at => netProbe(at).label, () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+  const r = quantityOps(C.doc.peek(), p, q, netOfPt, (at, part) => part ? freeProbeLabel(`V ${part}`) : netProbe(at).label, () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
   if ('why' in r) { showToast(r.why, 6000); return false; }
   if (r.ops.length) C.applyOps(r.ops, 'user', { summary: `${p.label}: measures ${QWORD[q]}` });
   return true;

@@ -104,7 +104,7 @@ export function MeasurePanel({ r }: { r: AnalysisResult }) {
                     const m = x.res[i];
                     return <td key={k} class="ms-val" title={m?.note}>{m ? val(m) : '–'} {m?.pass === true && <b class="ms-badge pass">PASS</b>}{m?.pass === false && <b class="ms-badge fail">FAIL</b>}{m?.value === null && m?.note ? <span class="ms-note"> {m.note}</span> : null}</td>;
                   })}
-                  <td class="ms-act"><button class="linkbtn" onClick={() => setEdit({ at: i, def: { ...d } })}>Edit</button> <button class="linkbtn" onClick={() => remove(i)}>Remove</button></td>
+                  <td class="ms-act"><button class="linkbtn" onClick={() => setEdit({ at: i, def: { ...d } })}>Edit</button><span class="ms-sep" aria-hidden="true">·</span><button class="linkbtn" onClick={() => remove(i)}>Remove</button></td>
                 </tr>))}</tbody>
             </table>
           )}
