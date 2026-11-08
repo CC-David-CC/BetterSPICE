@@ -130,3 +130,13 @@ test('a big random circuit is far over the limit and says so', async () => {
   assert.deepEqual(await decodeDoc(t), d);
   assert.equal(linkSize(t.length + 40), 'toobig');
 });
+
+test('a link that swells to hundreds of megabytes is refused, with and without the browser stream', async () => {
+  const big = Buffer.alloc(120 * 1024 * 1024, 0x20);
+  const crc = crc32(big);
+  const t = Buffer.concat([Buffer.from([crc >>> 24, (crc >>> 16) & 255, (crc >>> 8) & 255, crc & 255]), zlib.deflateRawSync(big, { level: 9 })]).toString('base64url');
+  assert.ok(t.length < 400000, 'the bomb is small: ' + t.length);
+  assert.match(await msg(t), /more than 32 MB/);
+  forceNoStreams(true);
+  try { assert.match(await msg(t), /more than 32 MB/); } finally { forceNoStreams(false); }
+});

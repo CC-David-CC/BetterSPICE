@@ -42,12 +42,29 @@ export function crc32(b: Uint8Array): number {
 }
 
 // ---------- deflate-raw ----------
-async function pump(stream: { writable: WritableStream<Uint8Array>; readable: ReadableStream<Uint8Array> }, data: Uint8Array): Promise<Uint8Array> {
+/** The most a link may unpack to. A real circuit is under a few MB; a link made to swell (a "zip bomb") stops here. */
+export const MAX_UNPACKED = 32 * 1024 * 1024;
+const TOO_BIG = 'The link unpacks to more than 32 MB, which is too much for a circuit. It was probably not made by BetterSPICE.';
+
+async function pump(stream: { writable: WritableStream<Uint8Array>; readable: ReadableStream<Uint8Array> }, data: Uint8Array, limit = Infinity): Promise<Uint8Array> {
   const w = stream.writable.getWriter();
   // the read below reports a failure: these promises would only repeat it as an unhandled rejection
   w.write(data).catch(() => {});
   w.close().catch(() => {});
-  return new Uint8Array(await new Response(stream.readable).arrayBuffer());
+  const r = stream.readable.getReader();
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await r.read();
+    if (done) break;
+    n += value.length;
+    if (n > limit) { r.cancel().catch(() => {}); throw new ShareError(TOO_BIG); }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
 }
 const g = globalThis as unknown as { CompressionStream?: new (f: string) => never; DecompressionStream?: new (f: string) => never };
 
@@ -66,11 +83,11 @@ export async function deflateRaw(b: Uint8Array): Promise<Uint8Array | null> {
 }
 export async function inflateRawAuto(b: Uint8Array): Promise<Uint8Array> {
   if (support().d) {
-    try { return await pump(new g.DecompressionStream!('deflate-raw'), b); }
-    catch { throw new ShareError('The link is damaged: its data does not unpack. It was probably cut or changed when it was copied.'); }
+    try { return await pump(new g.DecompressionStream!('deflate-raw'), b, MAX_UNPACKED); }
+    catch (e) { if (e instanceof ShareError) throw e; throw new ShareError('The link is damaged: its data does not unpack. It was probably cut or changed when it was copied.'); }
   }
-  try { return inflateRaw(b); }
-  catch { throw new ShareError('The link is damaged: its data does not unpack. It was probably cut or changed when it was copied.'); }
+  try { return inflateRaw(b, MAX_UNPACKED); }
+  catch (e) { if (e instanceof ShareError) throw e; throw new ShareError('The link is damaged: its data does not unpack. It was probably cut or changed when it was copied.'); }
 }
 
 // A small inflate (RFC 1951) after zlib's "puff": the fallback for browsers without DecompressionStream('deflate-raw').
@@ -88,7 +105,7 @@ function huff(lengths: ArrayLike<number>, n: number): Huff {
   return { count, symbol };
 }
 let FIXED: [Huff, Huff] | null = null;
-export function inflateRaw(src: Uint8Array): Uint8Array {
+export function inflateRaw(src: Uint8Array, limit = Infinity): Uint8Array {
   let pos = 0, bitbuf = 0, bitcnt = 0;
   let out = new Uint8Array(Math.max(1024, src.length * 4)), n = 0;
   const bits = (need: number): number => {
@@ -107,7 +124,7 @@ export function inflateRaw(src: Uint8Array): Uint8Array {
     }
     throw new Error('bad code');
   };
-  const room = (k: number) => { if (n + k > out.length) { const o = new Uint8Array(Math.max(out.length * 2, n + k)); o.set(out.subarray(0, n)); out = o; } };
+  const room = (k: number) => { if (n + k > limit) throw new ShareError(TOO_BIG); if (n + k > out.length) { const o = new Uint8Array(Math.max(out.length * 2, n + k)); o.set(out.subarray(0, n)); out = o; } };
   let last = 0;
   do {
     last = bits(1);
