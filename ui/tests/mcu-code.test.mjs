@@ -74,3 +74,21 @@ test('did you mean', () => {
   assert.equal(didYouMean('digitalWrit', ['digitalWrite', 'delay']), 'digitalWrite');
   assert.equal(didYouMean('zzzz', ['LED']), undefined);
 });
+
+// Hunt 3 (2026-11-08): the same answers as the engine for tricky programs
+test('a program of functions and a new-style loop stays in the MCU language, a Rhai one does not', async () => {
+  const M = await import('../src/editor/symbols/mcu-code.ts');
+  assert.equal(M.detectLang('fn half(x) { return x / 2 }\nloop {\n  duty(P, half(0.2))\n  delay(1ms)\n}\n'), 'mcu');
+  assert.equal(M.detectLang('fn half(x) { return x / 2 }\non(B, RISING) { n++ }\n'), 'mcu');
+  assert.equal(M.detectLang('fn init(s) { }\nfn step(s, t, ain) { }\n'), 'rhai');
+  assert.equal(M.detectLang('fn helper(x) { x * 2 }\n// loop {\n'), 'rhai');
+});
+
+test('7%3 is a remainder, 50% a percentage, and a character constant is its code', async () => {
+  const M = await import('../src/editor/symbols/mcu-code.ts');
+  assert.deepEqual(M.lexMcu('x = 7%3').map(t => t.s), ['x', '=', '7', '%', '3']);
+  assert.deepEqual(M.lexMcu('duty(P, 50%)').map(t => t.s), ['duty', '(', 'P', ',', '50%', ')']);
+  assert.deepEqual(M.lexMcu("c = 'A' + '\n'").map(t => t.s), ['c', '=', '65', '+', '10']);
+  // a bad character in a program with braces is still a new-style program
+  assert.equal(M.needsLowering('loop {\n  x = 5 @ 3\n}\n'), true);
+});

@@ -109,6 +109,10 @@
   "Collector-emitter voltage Vceo min 40 V [datasheet]",
   "Collector current rating 200 mA [datasheet]"
  ],
+ "2N5457 JFET, the sheet keeps Vgs(off) as a magnitude": [
+  "Drain current at Vgs = 0, Idss 2.16 mA [bench] (Vds = 10 V), datasheet 1 mA to 5 mA",
+  "Gate-source cutoff Vgs(off) -1.24 V [bench] (Id = 1 % of Idss), datasheet -6 V to -500 mV"
+ ],
  "no bench result": [
   "Gate threshold voltage 2 V to 4 V [datasheet] (Id = 250 uA)",
   "On-resistance Rds(on) max 44 mΩ [datasheet] (Vgs = 10 V, Id = 16 A)",

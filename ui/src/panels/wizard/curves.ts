@@ -59,14 +59,26 @@ export function unitFactor(text: string, base: string): number | undefined {
 export const dispU = (u: string) => (u === 'Ohm' ? 'Ω' : u === 'C' ? '°C' : u);
 
 const NUM_RE = /^[-+]?(?:\d+(?:[.,]\d+)*|[.,]\d+)(?:[eE][-+]?\d+)?/;
-const THOUSANDS = /^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/;
-/** A number as the datasheet prints it: "1.5", "1,5" (decimal comma), "1,000" (thousands), "4.7E-3", "−3", "1 000". */
+// a thousands group never starts with 0: "0,500" is 0.5, "1,500" is 1500 and "1.500,25" is 1500.25
+const THOUSANDS = /^[-+]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/;
+const EU_THOUSANDS = /^[-+]?[1-9]\d{0,2}(\.\d{3})+,\d+$/;
+/** A number as the datasheet prints it: "1.5", "1,5" (decimal comma), "1,000" (thousands), "1.234,5" (European), "4.7E-3", "−3", "1 000". */
 function plainNumber(tok: string, decimalComma?: boolean): number {
   let s = tok.replace(/−/g, '-').replace(/\s+/g, '');
-  if (THOUSANDS.test(s) && !decimalComma) s = s.replace(/,/g, '');
+  if (EU_THOUSANDS.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  else if (THOUSANDS.test(s) && !decimalComma) s = s.replace(/,/g, '');
   else if (s.includes(',') && !s.includes('.')) s = s.replace(',', '.');
-  else s = s.replace(/,/g, '');
+  else if (s.includes(',')) return NaN;
   return Number(s);
+}
+/** The text with its leading number in plain JavaScript form ("−3,3 V" -> "-3.3 V", "4,7k" -> "4.7k", "1.234,5" -> "1234.5"), for
+ *  code that reads a number with `parseEng`. Text without a comma or a Unicode minus is returned as typed. */
+export function plainLeadingNumber(raw: string): string {
+  const s = raw.replace(/−/g, '-').replace(/[   ]/g, ' ').trim();
+  const m = /^[-+]?\d[\d.,]*/.exec(s) ?? /^[-+]?,\d+/.exec(s);
+  if (!m || !m[0].includes(',')) return s;
+  const n = plainNumber(m[0]);
+  return isFinite(n) ? String(n) + s.slice(m[0].length) : s;
 }
 /** Reads one cell in the axis unit. "250m" -> 0.25 for V, "250 mV" -> 0.25, "1,5k" -> 1500, "10 mΩ" for an Ohm axis ->
  *  0.01. `headerFactor` is the factor of the column header unit and applies to bare numbers. */
@@ -74,6 +86,8 @@ export function readAxis(raw: string, unit: string, opt: { headerFactor?: number
   let s = (raw ?? '').replace(/−/g, '-').replace(/ /g, ' ').trim();
   if (!s) return {};
   s = s.replace(/^[~≈<>≤≥±]+\s*/, '').replace(/^(typ\.?|max\.?|min\.?)\s*/i, '');
+  // a footnote mark ("2.5*", "2.5†", "2.5²") or a trailing qualifier ("2.5 typ", "2.5 (max)") is not part of the number
+  s = s.replace(/[*†‡¹²³⁴⁵⁶⁷⁸⁹⁰]+$/, '').replace(/\s*\((?:typ|max|min)\.?\)$/i, '').replace(/\s+(?:typical|typ|maximum|max|minimum|min)\.?$/i, '').trim();
   const m = NUM_RE.exec(s.replace(/(\d)\s+(?=\d{3}\b)/g, '$1'));
   if (!m) return { err: `"${raw.trim()}" is not a number (examples: 4.7k, 250m, 1e-3, 2,5)` };
   const num = plainNumber(m[0], opt.decimalComma);
@@ -237,12 +251,35 @@ function headerTokens(line: string): string[] {
   return out;
 }
 
+/** CSV with quotes ("1,5";"2,5" or "1.5","2.5"): the cells are unquoted and rejoined with tabs, so a comma inside a cell survives.
+ *  Text with an odd number of quotes on a line (an inch mark) is left alone. */
+export function unquoteCsv(text: string): string {
+  if (!text.includes('"')) return text;
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  if (lines.some(l => (l.match(/"/g) ?? []).length % 2)) return text;
+  const counts: Record<string, number> = { '\t': 0, ';': 0, ',': 0 };
+  let q = false;
+  for (const c of text) { if (c === '"') q = !q; else if (!q && c in counts) counts[c]++; }
+  const delim = counts['\t'] ? '\t' : counts[';'] ? ';' : ',';
+  return lines.map(l => {
+    const cells: string[] = []; let cur = '', inq = false;
+    for (let i = 0; i < l.length; i++) {
+      const c = l[i];
+      if (c === '"') { if (inq && l[i + 1] === '"') { cur += '"'; i++; } else inq = !inq; }
+      else if (c === delim && !inq) { cells.push(cur); cur = ''; }
+      else cur += c;
+    }
+    cells.push(cur);
+    return cells.join('\t');
+  }).join('\n');
+}
+
 /** Reads a table pasted from a PDF, a web page or a spreadsheet: tab, several spaces, semicolons or commas between
  *  cells, decimal points or decimal commas, a header row with units ("Vgs (V)  Rds(on) (mΩ)"), units inside the cells,
  *  or the table turned on its side (a row of x values over a row of y values). */
 export function parseTable(text: string, xUnit: string, yUnit: string, opt: { xCol?: number; yCol?: number } = {}): ParsedTable {
   const res: ParsedTable = { rows: [], header: [], columns: 0, xCol: 0, yCol: 1, transposed: false, decimalComma: false, skipped: [], notes: [] };
-  const t = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n').replace(/[    ]/g, ' ').replace(/−/g, '-')
+  const t = unquoteCsv(text).replace(/^﻿/, '').replace(/\r\n?/g, '\n').replace(/[    ]/g, ' ').replace(/−/g, '-')
     .replace(/(^|[\s;,\t])[–—](?=\d)/g, '$1-');
   const lines = t.split('\n').map(l => l.replace(/\s+$/, '')).filter(l => l.trim());
   if (!lines.length) { res.error = 'The clipboard has no text. Copy two columns (x and y) from the datasheet or a spreadsheet'; return res; }

@@ -204,6 +204,9 @@ pub struct McuRun {
     t: f64,
     logs: Vec<String>,
     log_drop: bool,
+    /// text of Serial.print calls that no Serial.println has closed yet, and when it was written
+    pend: String,
+    pend_t: f64,
     diags: Vec<Diag>,
     rng: u64,
     failed: bool,
@@ -414,6 +417,8 @@ impl McuRun {
             t: 0.0,
             logs: Vec::new(),
             log_drop: false,
+            pend: String::new(),
+            pend_t: 0.0,
             diags: Vec::new(),
             rng: seed | 1,
             failed: false,
@@ -570,6 +575,7 @@ impl McuRun {
         for v in self.vars.iter_mut() {
             *v = 0.0;
         }
+        self.pend.clear();
         let prog = self.prog.clone();
         for (k, th) in self.th.iter_mut().enumerate() {
             th.pc = 0;
@@ -649,7 +655,7 @@ impl McuRun {
                         if bv == 0.0 {
                             0.0
                         } else {
-                            av.rem_euclid(bv)
+                            av % bv
                         }
                     }
                     Bin::Lt => bo(av < bv),
@@ -1203,7 +1209,7 @@ impl McuRun {
                     }
                     th.pass_t = th.tb;
                 }
-                Ins::Print(items) => {
+                Ins::Print(items, nonl) => {
                     let mut s = String::new();
                     for it in items {
                         if !s.is_empty() {
@@ -1218,6 +1224,25 @@ impl McuRun {
                             }
                         }
                     }
+                    // an open line from an earlier instant is closed first; one from this instant takes this text on
+                    if !self.pend.is_empty() && t > self.pend_t + 1e-12 {
+                        let p = std::mem::take(&mut self.pend);
+                        if self.logs.len() < 2000 {
+                            self.logs.push(p);
+                        }
+                    }
+                    if *nonl {
+                        self.pend.push_str(&s);
+                        self.pend_t = t;
+                        continue;
+                    }
+                    let s = if self.pend.is_empty() {
+                        s
+                    } else {
+                        let mut line = std::mem::take(&mut self.pend);
+                        line.push_str(&s);
+                        line
+                    };
                     if self.logs.len() < 2000 {
                         self.logs.push(s);
                     } else if !self.log_drop {
