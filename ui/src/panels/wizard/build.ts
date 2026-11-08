@@ -57,7 +57,7 @@ export function dispUnit(u: string): string {
 /** Unit of a test condition key (docs/BSPART.md §6 rule 5). */
 export function condUnit(k: string): string {
   if (k === 'ta' || k === 'tj') return 'C';
-  if (/^(vin|vout|vcc|vs|vce|vds|vgs|vr|vz|vbe|vge|vf)$/.test(k)) return 'V';
+  if (/^(vin|vout|vcc|vs|vce|vds|vgs|vr|vz|vbe|vge|vf|vcb|veb|vk|vdd)$/.test(k)) return 'V';
   if (/^(if|ir|ic|ib|id|iz|iout|il|ie)$/.test(k)) return 'A';
   if (k === 'f' || k === 'bw') return 'Hz';
   if (k === 'rl') return 'Ohm';
@@ -107,6 +107,76 @@ export function fieldIssues(f: TField, st: WizState): FieldIssue[] {
   }
   if (raw.page && raw.page.trim() && !/^[1-9]\d*$/.test(raw.page.trim())) out.push({ col: 'page', level: 'error', text: `datasheet page "${raw.page}" must be a whole number from 1` });
   return out;
+}
+
+/* ------------------------------------------------------------ combinations of fields that cannot both be true */
+interface Rule { a: string; ca: Col[]; op: '<=' | '<'; b: string; cb: Col[]; why: string; level?: 'warn' | 'error' }
+const RULES: Rule[] = [
+  { a: 'theta_jc', ca: ['typ', 'max'], op: '<=', b: 'theta_ja', cb: ['typ', 'max'], why: 'junction to case is normally the smaller of the two thermal resistances' },
+  { a: 'id_100c', ca: ['max'], op: '<=', b: 'id_max', cb: ['max'], why: 'the continuous current at 100 °C is below the one at 25 °C' },
+  { a: 'id_max', ca: ['max'], op: '<=', b: 'id_pulse', cb: ['max'], why: 'the pulsed current is above the continuous current' },
+  { a: 'ic_100c', ca: ['max'], op: '<=', b: 'ic_max', cb: ['max'], why: 'the continuous current at 100 °C is below the one at 25 °C' },
+  { a: 'ic_max', ca: ['max'], op: '<=', b: 'ic_pulse', cb: ['max'], why: 'the pulsed current is above the continuous current' },
+  { a: 'ic_max', ca: ['max'], op: '<=', b: 'ic_peak', cb: ['max'], why: 'the peak current is above the continuous current' },
+  { a: 'rds_on', ca: ['typ', 'max'], op: '<=', b: 'rds_on_hot', cb: ['typ', 'max'], why: 'on-resistance rises with temperature' },
+  { a: 'rds_on', ca: ['typ', 'max'], op: '<=', b: 'rds_on_low', cb: ['typ', 'max'], why: 'on-resistance rises when the gate drive is lower' },
+  { a: 'vgs_th', ca: ['max', 'typ'], op: '<', b: 'vgs_max', cb: ['max'], why: 'the threshold must lie below the largest allowed gate voltage', level: 'error' },
+  { a: 'if_avg', ca: ['max'], op: '<=', b: 'ifsm', cb: ['max'], why: 'the surge current is far above the average current' },
+  { a: 'if_avg', ca: ['max'], op: '<=', b: 'ifrm', cb: ['max'], why: 'the repetitive peak current is above the average current' },
+  { a: 'if_max', ca: ['max'], op: '<=', b: 'ifp', cb: ['max'], why: 'the peak current is above the continuous current' },
+  { a: 'ir', ca: ['max', 'typ'], op: '<=', b: 'ir_hot', cb: ['max', 'typ'], why: 'leakage grows with temperature' },
+  { a: 'isat_10', ca: ['typ', 'max'], op: '<=', b: 'isat_30', cb: ['typ', 'max'], why: 'inductance has fallen 10 % at a lower current than 30 %' },
+  { a: 'vil', ca: ['max'], op: '<', b: 'vih', cb: ['min'], why: 'the low input level must be below the high one', level: 'error' },
+  { a: 'uvlo_off', ca: ['typ'], op: '<=', b: 'uvlo_on', cb: ['typ'], why: 'the falling lockout threshold is not above the rising one' },
+  { a: 'ven_l', ca: ['max'], op: '<', b: 'ven_h', cb: ['min'], why: 'the enable low level must be below the high level', level: 'error' },
+  { a: 'tsd_hys', ca: ['typ'], op: '<', b: 'tsd', cb: ['typ'], why: 'the hysteresis is smaller than the shutdown temperature', level: 'error' },
+  { a: 'vce_sat', ca: ['typ', 'max'], op: '<', b: 'vceo', cb: ['max'], why: 'the saturation voltage is below the breakdown voltage' },
+  { a: 'izk', ca: ['typ'], op: '<=', b: 'izt', cb: ['typ'], why: 'the knee current is below the test current' },
+  { a: 'izt', ca: ['typ'], op: '<=', b: 'izm', cb: ['max'], why: 'the test current is below the maximum zener current' },
+  { a: 'vrwm', ca: ['max'], op: '<', b: 'vbr', cb: ['min', 'typ', 'max'], why: 'the stand-off voltage is below the breakdown voltage', level: 'error' },
+  { a: 'vbr', ca: ['max', 'typ'], op: '<=', b: 'vc', cb: ['max'], why: 'the clamping voltage is above the breakdown voltage' },
+  { a: 'ik_min', ca: ['min', 'typ'], op: '<=', b: 'ik_max', cb: ['max', 'typ'], why: 'the minimum cathode current is below the maximum' },
+];
+export interface CrossIssue { keys: string[]; text: string; level: 'warn' | 'error' }
+const pick = (n: Partial<Record<Col, number>>, cols: Col[]) => { for (const c of cols) if (n[c] !== undefined) return n[c]; return undefined; };
+/** Values that do not fit together, in plain sentences, with the fields they come from. */
+export function crossIssues(t: Template | undefined, st: WizState): CrossIssue[] {
+  if (!t) return [];
+  const out: CrossIssue[] = [];
+  const fld = (k: string) => t.fields.find(x => x.key === k);
+  const get = (k: string, cols: Col[]) => { const f = fld(k); return f ? { f, v: pick(fieldNumbers(f, st), cols) } : undefined; };
+  for (const r of RULES) {
+    const a = get(r.a, r.ca), b = get(r.b, r.cb);
+    if (!a || !b || a.v === undefined || b.v === undefined || a.f.unit !== b.f.unit) continue;
+    if (r.op === '<=' ? a.v <= b.v * (1 + 1e-9) : a.v < b.v) continue;
+    out.push({ keys: [r.a, r.b], level: r.level ?? 'warn', text: `${a.f.label} ${eng(a.v, dispUnit(a.f.unit))} is ${r.op === '<' ? 'not below' : 'above'} ${b.f.label} ${eng(b.v, dispUnit(b.f.unit))}: ${r.why}. Check the values and the columns.` });
+  }
+  // a second forward-voltage point at a lower current must have the lower voltage
+  const vf = fld('vf'), lo = fld('vf_low');
+  if (vf && lo) {
+    const a = pick(fieldNumbers(vf, st), ['typ', 'max']), b = pick(fieldNumbers(lo, st), ['typ']);
+    const ia = readNum(st.values.vf?.cond?.if, 'A').v, ib = readNum(st.values.vf_low?.cond?.if, 'A').v;
+    if (a !== undefined && b !== undefined && ia !== undefined && ib !== undefined && ib < ia && b >= a)
+      out.push({ keys: ['vf', 'vf_low'], level: 'warn', text: `V_F at the lower current ${eng(ib, 'A')} (${eng(b, 'V')}) is not below V_F at ${eng(ia, 'A')} (${eng(a, 'V')}): a diode drops less voltage at less current. Check the currents.` });
+  }
+  // dissipation against the thermal limit
+  const pd = get('pd_max', ['max']), th = get('theta_ja', ['typ', 'max']), tj = get('tj_max', ['max']);
+  if (pd?.v !== undefined && th?.v !== undefined && tj?.v !== undefined && pd.v * th.v > (tj.v - 25) * 1.6)
+    out.push({ keys: ['pd_max', 'theta_ja', 'tj_max'], level: 'warn', text: `${eng(pd.v, 'W')} through ${eng(th.v, '°C/W')} would heat the junction ${Math.round(pd.v * th.v)} °C above ambient, more than T_J(max) allows (${Math.round(tj.v - 25)} °C from 25 °C). P_D is usually quoted on a better board than θ_JA: check both.` });
+  if (t.kind === 'regulator.buck') {
+    const vo = get('vout', ['typ', 'max']), vi = get('vin', ['min']);
+    if (vo?.v !== undefined && vi?.v !== undefined && vo.v > vi.v) out.push({ keys: ['vout', 'vin'], level: 'warn', text: `A buck converter cannot make ${eng(vo.v, 'V')} from ${eng(vi.v, 'V')}: its output stays below the input.` });
+  }
+  if (t.kind === 'regulator.boost') {
+    const vo = get('vout', ['typ', 'min']), vi = get('vin', ['max']);
+    if (vo?.v !== undefined && vi?.v !== undefined && vo.v < vi.v) out.push({ keys: ['vout', 'vin'], level: 'warn', text: `A boost converter makes ${eng(vo.v, 'V')} from up to ${eng(vi.v, 'V')}: its output is above the input.` });
+  }
+  return out;
+}
+
+/** fieldIssues plus the combinations of fields this one takes part in (needs the template). */
+export function fieldIssuesIn(f: TField, st: WizState, t: Template | undefined): FieldIssue[] {
+  return [...fieldIssues(f, st), ...crossIssues(t, st).filter(c => c.keys.includes(f.key)).map(c => ({ col: 'field' as const, level: c.level, text: c.text }))];
 }
 
 export function fileName(st: WizState) {
@@ -419,6 +489,7 @@ export function runChecks(st: WizState, t: Template | undefined): Check[] {
   if (!st.identity.mpn.trim()) out.push({ level: 'error', text: 'Part number (MPN) is required.', step: 1 });
   let fieldErr = 0;
   for (const f of t.fields) for (const i of fieldIssues(f, st)) if (i.level === 'error') { fieldErr++; out.push({ level: 'error', text: `${f.label}: ${i.text}`, step: stepOfField(f) }); }
+  for (const ci of crossIssues(t, st)) out.push({ level: ci.level, text: ci.text, step: stepOfField(t.fields.find(x => x.key === ci.keys[0])!) });
   if (!fieldErr && t.fields.length) out.push({ level: 'ok', text: 'Every value is a number in its unit, inside its range, with min ≤ typ ≤ max' });
   const g = (k: string, c: Col) => { const f = t.fields.find(x => x.key === k); return f ? fieldNumbers(f, st)[c] : undefined; };
   if (t.kind === 'regulator.ldo') {

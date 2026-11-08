@@ -281,3 +281,12 @@ test('R_DS(on) fit keeps a known threshold and warns when the free fit goes belo
   const g = C.runFit(C.fitterFor('transistor.nmos', 'rds_vs_vgs'), flat, { vth: 1.8 });
   assert.equal(g.params.vto, 1.8);
 });
+
+test('JFET transfer fit recovers pinch-off and beta (n and p channel)', () => {
+  const vto = -2.4, beta = 3e-3;
+  const pts = [-2.2, -2, -1.6, -1.2, -0.8, -0.4, 0].map(v => [v, beta * (v - vto) ** 2]);
+  const r = C.runFit(C.fitterFor('transistor.jfet', 'id_vs_vgs'), pts);
+  near(r.params.vto, vto, 1e-6); near(r.params.beta, beta, 1e-6);
+  const p = C.runFit(C.fitterFor('transistor.jfet', 'id_vs_vgs'), [0, 0.4, 0.8, 1.2, 1.6, 2].map(v => [v, beta * (2.4 - v) ** 2]));
+  near(p.params.vto, 2.4, 1e-6); near(p.params.beta, beta, 1e-6);
+});

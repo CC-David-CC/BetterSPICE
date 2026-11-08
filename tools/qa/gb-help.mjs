@@ -408,7 +408,7 @@ await run('coverage', async () => {
   for (const [cmd, nm] of [['sim.setup', 'setup'], ['tools.wizard', 'wizard'], ['examples.open', 'examples'], ['help.shortcuts', 'shortcuts'], ['help.about', 'about'], ['file.exportPng', 'export'], ['palette', 'palette'], ['file.import', 'import']]) {
     await visit('dialog ' + nm, async () => { await resetUi(); await ev(c => window.__bs.run(c), cmd); await sleep(600); });
     if (nm === 'setup') for (let i = 2; i <= 6; i++) await visit(`dialog setup tab ${i}`, async () => { await click(`.dlg.setup .tabs button:nth-child(${i})`); });
-    if (nm === 'wizard') for (let i = 2; i <= 7; i++) await visit(`dialog wizard step ${i}`, async () => { await ev(i => window.__bs.wizard(i - 1), i); await sleep(300); });
+    if (nm === 'wizard') for (let i = 2; i <= 8; i++) await visit(`dialog wizard step ${i}`, async () => { await ev(i => window.__bs.wizard(i - 1), i); await sleep(300); });
     await resetUi();
   }
   await visit('dialog import report', async () => { await ev(() => window.__bs.importDemo()); });

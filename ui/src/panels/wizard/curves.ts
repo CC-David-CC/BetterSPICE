@@ -618,7 +618,21 @@ const ZENER_FIT: Fitter = {
       note: `Fits V = V0 + Zz·I through the points, then quotes V_Z at ${(iz * 1000).toPrecision(3)} mA as the part mapping does (bv = V_Z − I·Zz).` };
   },
 };
-export const FITTERS: Fitter[] = [DIODE_FIT, BJT_FIT, MOS_TRANSFER, MOS_RDS, IGBT_FIT, CAP_DIODE, CAP_COSS, CRSS_FIT, AOL_FIT, LDO_FIT, ZENER_FIT];
+const JFET_FIT: Fitter = {
+  curves: ['id_vs_vgs'], kinds: ['transistor.jfet'], keys: ['vto', 'beta'],
+  label: 'Transfer curve I_D vs V_GS: pinch-off voltage and beta (square law)',
+  fit(raw) {
+    const pts = raw.map(p => [p[0], Math.abs(p[1])] as [number, number]).filter(p => p[1] > 0).sort((a, b) => a[0] - b[0]);
+    if (pts.length < 3) return { fail: 'Needs at least 3 points with drain current above zero' };
+    const r = linreg(pts.map(p => p[0]), pts.map(p => Math.sqrt(p[1])));
+    if (!(Math.abs(r.slope) > 0)) return { fail: 'The current does not change with the gate voltage; check the axes' };
+    const vto = -r.icpt / r.slope, beta = r.slope * r.slope;
+    const model = (v: number) => { const a = (v - vto) * Math.sign(r.slope); return a > 0 ? beta * a * a : 0; };
+    const rms = relRms(pts, model);
+    return { params: { vto, beta }, model, error: pct(rms), errorValue: rms, warning: rms > 0.25 ? 'The square law is more than 25 % away from the points.' : undefined, note: 'Fits I_D = beta·(V_GS − V_TO)² over all points.' };
+  },
+};
+export const FITTERS: Fitter[] = [JFET_FIT, DIODE_FIT, BJT_FIT, MOS_TRANSFER, MOS_RDS, IGBT_FIT, CAP_DIODE, CAP_COSS, CRSS_FIT, AOL_FIT, LDO_FIT, ZENER_FIT];
 
 /** The fitter for a curve of a template kind, if the model has parameters it can fill. */
 export function fitterFor(kind: string, curveKey: string): Fitter | undefined {

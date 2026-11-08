@@ -14,12 +14,13 @@ import { templates, loadTemplates, sectionOf, familyOf, type Template, type TFie
 import { families, loadTaxonomy } from '@/panels/library/taxonomy';
 import { PartSym } from '@/panels/library/symbols';
 import { Icon } from '@/shell/icons';
-import { wiz, patch, setValue, setCond, resetWizard, emptySpice, STEPS, STEP, type PinRow, type WizState, type Mounting } from './state';
+import { wiz, patch, setValue, setCond, resetWizard, emptySpice, empty as emptyState, STEPS, STEP, type PinRow, type WizState, type Mounting } from './state';
+import { emptyCurve } from './curves';
 import { CurveEditor } from './CurveEditor';
 import { history, undo, redo } from './history';
 import {
-  buildBspart, runChecks, fileName, isFilled, toJson, fieldNumbers, fieldIssues, resolve, defaultPins, autoAssign, symbolSync, syncSymbol,
-  liveDefs, stepErrors, isGeneric, condUnit, normPin, dispUnit, modelUse, THERMAL_USED, type Resolved,
+  buildBspart, runChecks, fileName, isFilled, toJson, fieldNumbers, fieldIssuesIn, resolve, defaultPins, autoAssign, symbolSync, syncSymbol,
+  liveDefs, stepErrors, isGeneric, condUnit, normPin, dispUnit, modelUse, THERMAL_USED, numText, crossIssues, type Resolved,
 } from './build';
 import { PACKAGES, findPackage, packagesFor, type PkgPreset } from './packages';
 import { verifyPart, type VerifyResult } from './verify';
@@ -138,7 +139,7 @@ function FieldRow({ f, t }: { f: TField; t?: Template }) {
   const st = wiz.value;
   const v = st.values[f.key] ?? {};
   const active = st.focus === f.key;
-  const issues = fieldIssues(f, st);
+  const issues = fieldIssuesIn(f, st, t);
   const bad = (c: string) => issues.some(i => i.col === c && i.level === 'error');
   const showReq = issues.filter(i => !(i.col === 'field' && i.text.startsWith('required')) || active || st.step > 2);
   return (
@@ -255,6 +256,45 @@ function chooseTemplate(t: Template, extra: Partial<WizState> = {}) {
   const variant = t.variants?.includes(st.identity.variant) ? st.identity.variant : '';
   const next: WizState = { ...st, ...extra, template: t.kind, identity: { ...st.identity, ...(extra.identity ?? {}), variant }, focus: null };
   wiz.value = withPins(st, next, t, tPrev);
+}
+
+/** QA and agents: start a fresh part of this kind as the Part type step does (default pin table, no values). */
+export async function startTemplate(kind: string): Promise<boolean> {
+  await loadTemplates();
+  const t = templates.value.find(x => x.kind === kind);
+  if (!t) return false;
+  wiz.value = { ...emptyState(), step: 1 };
+  chooseTemplate(t);
+  return true;
+}
+/** QA: fill every field and every curve of the part being made with values that pass the checks (a part number, a number
+ *  inside each field's range, five points per curve). `skipCurves`: leave the curves empty. */
+export function fillSample(opts: { skipCurves?: boolean } = {}) {
+  const st = wiz.value, t = useTemplate();
+  if (!t) return;
+  const values: WizState['values'] = {};
+  for (const f of t.fields) {
+    const [lo, hi] = f.range ?? [0, 1];
+    const mid = lo > 0 && hi / lo > 100 ? Math.sqrt(lo * hi) : (lo + hi) / 2 || hi / 2 || 1;
+    const v: Record<string, string> = {};
+    for (const c of f.columns) v[c] = numText(c === 'min' ? mid * 0.9 : c === 'max' ? mid * 1.1 : mid);
+    values[f.key] = { ...v, ...(f.conditions?.length ? { cond: Object.fromEntries(f.conditions.map(k => [k, numText(k === 'ta' || k === 'tj' ? 25 : k === 'f' ? 1000 : 0.01)])) } : {}) } as WizState['values'][string];
+  }
+  const curves: WizState['curves'] = {};
+  if (!opts.skipCurves) for (const c of t.curves ?? []) {
+    const log = c.x_unit === 'Hz', n = 6;
+    const rows = Array.from({ length: n }, (_, i) => ({ x: numText(log ? Math.pow(10, 2 + i) : 1 + i * 2), y: numText(c.y_unit === 'dB' ? 80 - 10 * i : c.y_unit === 'deg' ? 90 - 10 * i : 0.1 * (i + 1)) }));
+    curves[c.key] = { ...emptyCurve(), rows };
+  }
+  patch({ values, curves, identity: { ...st.identity, mpn: st.identity.mpn.trim() || 'WALK-' + t.name } });
+  // values made up from the ranges can break a rule between two fields: drop the second field of an error
+  for (let k = 0; k < 6; k++) {
+    const bad = crossIssues(t, wiz.value).filter(c => c.level === 'error');
+    if (!bad.length) break;
+    const v = { ...wiz.value.values };
+    for (const c of bad) { const k = t.fields.find(x => x.key === c.keys[0])?.required ? c.keys[1] : c.keys[0]; delete v[k]; }
+    patch({ values: v });
+  }
 }
 
 function StepType() {
