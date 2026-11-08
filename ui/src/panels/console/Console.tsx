@@ -82,8 +82,16 @@ export function Console() {
 
   const text = () => formatLines(shown);
   const copy = () => {
-    const n = shown.length;
-    navigator.clipboard?.writeText(text()).then(() => showToast(`Copied ${n} console line${n === 1 ? '' : 's'}`), () => showToast('The clipboard is not available here', 4000));
+    const n = shown.length, t = text(), ok = () => showToast(`Copied ${n} console line${n === 1 ? '' : 's'}`);
+    // the async clipboard needs permission and focus; a hidden text area and the copy command is the fallback
+    const fallback = () => {
+      const a = document.createElement('textarea');
+      a.value = t; a.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(a); a.select();
+      let done = false; try { done = document.execCommand('copy'); } catch { /* none */ }
+      a.remove();
+      if (done) ok(); else showToast('The clipboard is not available here', 4000);
+    };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(ok, fallback); else fallback();
   };
   const save = async () => {
     const head = 'wall time\tsimulated time\tpart\tlevel\tmessage\n';
@@ -106,7 +114,6 @@ export function Console() {
     if (k === '/' && !mod) { eat(); search.current?.focus(); return; }
     if (mod && !e.shiftKey && (k === 'l' || k === 'L')) { eat(); clear(); return; }
     if (mod && e.shiftKey && (k === 'c' || k === 'C')) { eat(); copy(); return; }
-    if (mod && e.shiftKey && (k === 's' || k === 'S')) { eat(); void save(); return; }
     if (k === 'End') { eat(); conFollow.value = true; conEndTick.value++; conSel.value = shown.length - 1; return; }
     if (k === 'ArrowDown' || k === 'ArrowUp') { eat(); conFollow.value = false; conSel.value = Math.max(0, Math.min(shown.length - 1, (conSel.value < 0 ? shown.length : conSel.value) + (k === 'ArrowDown' ? 1 : -1))); return; }
     if (k === 'Enter' && conSel.value >= 0 && shown[conSel.value]) { eat(); select(shown[conSel.value], conSel.value); }
@@ -134,7 +141,7 @@ export function Console() {
         <span class="con-sep" />
         {chip(conFollow.value, 'Follow', () => { conFollow.value = !conFollow.value; if (conFollow.value) conEndTick.value++; }, 'Scroll to new lines as they arrive (End). Scrolling up turns it off.')}
         <button class="btn2 sm" title="Copy the lines shown, tab separated (Ctrl+Shift+C)" disabled={!shown.length} onClick={copy}>Copy</button>
-        <button class="btn2 sm" title="Save the lines shown as a text file (Ctrl+Shift+S)" disabled={!shown.length} onClick={() => void save()}>Save</button>
+        <button class="btn2 sm" title="Save the lines shown as a text file" disabled={!shown.length} onClick={() => void save()}>Save</button>
         <button class="btn2 sm" title="Empty the console, with Undo (Ctrl+L)" disabled={!lines.length} onClick={clear}>Clear</button>
       </div>
       <div class="con-body">
