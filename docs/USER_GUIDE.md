@@ -536,10 +536,8 @@ edits the same document you see, with the same operations as your own clicks.
   edits asks first.
 - **Export image** (Ctrl+Shift+P): SVG or PNG, with print (light) / dark / as-on-screen themes, optional live
   values and diagnostics, and a filled or transparent background.
-- **Generate report** (Ctrl+Shift+G): one self-contained HTML file (print it to PDF). It has the schematic, the
-  part list with model sources, the operating point, every probe's waveform with min / max / mean / RMS / p-p /
-  frequency, the analysis results, diagnostics and the verification status of each device class. CLI:
-  `bspice report f.bsc --html out.html`.
+- **Generate report** (Ctrl+Shift+G) writes one self-contained HTML file that prints cleanly to PDF. See
+  [Write a report](#write-a-report) below.
 - **Export SPICE netlist** (Ctrl+Alt+N) saves <name>.cir (parts without a SPICE equivalent are listed in a
   comment). CLI: `bspice export-spice f.bsc -o out.cir`.
 - **Share link** (File > Share link…) puts the open circuit into a web address and copies it. The circuit travels
@@ -554,6 +552,63 @@ edits the same document you see, with the same operations as your own clicks.
   and the circuit inside. It is about 3.7 MB, opens by double-click from disk, and works in an email attachment or on
   a forum that allows file attachments. It needs no network.
 
+
+### Write a report
+
+File, Generate report opens a short dialog. Tick the sections you want and press Generate. The file is a single HTML
+page with the fonts inside it, so it opens the same offline. On screen it follows the app's theme. Printed to PDF it is
+always on white paper, with a page break before each section and no plot cut by a page edge. The plots are vector
+graphics, so they stay sharp at any zoom and in print.
+
+The report covers every analysis that has been run for the circuit in this session. Each one gets its own section:
+
+1. **Summary.** The circuit name, the date, the BetterSPICE version and the engine. A table of every named measurement
+   with its value, its limits and PASS or FAIL. Four verdicts in plain words with their numbers: all measurements pass,
+   the tolerance yield, no overstress, and no convergence aids needed.
+2. **Schematic and parts.** The schematic picture. The part list with values, tolerances, the model (vendor or generic,
+   with its source) and the ratings that are set. The operating point of each part (voltage, current, power) against its
+   ratings, with the margin in percent. A margin under 20 percent reads LOW MARGIN, below zero reads OVER.
+3. **Transient.** One plot per probe, the statistics of each signal, the named measurements, and the kept reference run
+   drawn dashed behind the plot of the same signal.
+4. **AC.** The Bode plots with the -3 dB points marked. For a loop gain, the 0 dB crossing, the phase margin and the gain
+   margin. Gain and phase at each decade and at the frequencies your measurements name. A response counts as a loop gain
+   when it has more than 20 dB of gain at the start and crosses 0 dB, or when you defined a phase margin, gain margin or
+   unity-gain measurement, or when the AC setup has `"loop": true`.
+5. **DC sweep and operating point.** The operating point tables, and the DC sweep as a plot and a table.
+6. **Parameter step.** The curves of every step overlaid on one plot per signal, and the measurements of each step in a
+   table.
+7. **Tolerance.** The cloud of runs behind the nominal curve, a histogram of each measurement with its limits, the yield,
+   the sensitivity bars, the statistics table, the toleranced parts, the seed and the number of runs. The same seed gives
+   the same runs as in the app and in the command line.
+8. **Spectrum.** The FFT of a probe with the window used, the harmonics table, and THD, THD+N, SNR, SINAD, SFDR and
+   ENOB. The numbers come from the same code as the live FFT tab.
+9. **Diagnostics and run notes.** Every warning and error with its fix, the notes of the convergence doctor, and the
+   settings used (integration method, tolerances, step sizes, seed) so the result can be reproduced.
+10. **Appendix.** The SPICE netlist, the simulation settings saved in the file, and the verification status of the device
+    models used.
+
+**Which analyses are included.** In the app, a section is made from the analyses you have run in the session. A selected
+section with no result says so in a short note. Tick **Run what is missing** to run those analyses for the report, with
+the setup saved in the circuit (Simulate, Setup) or with defaults when it has none. The command line and the agent tool
+have no session, so they include the analyses the circuit file has a setup for (`sim.simulate`, `sim.ac`, `sim.dc`,
+`sim.step`, `sim.tol`, `sim.fft`) and run the others only with `--run-missing`.
+
+**The command line and agents.**
+
+```
+bspice report f.bsc --html out.html
+bspice report f.bsc --sections summary,tol,spectrum --window blackmanharris --run-missing --theme light
+bspice app get-report --sections tol --sections spectrum --out out.html
+```
+
+`--sections` takes any of `summary, parts, tran, ac, dc, step, tol, spectrum, diagnostics, appendix`. `--theme` is
+`auto` (the default, the viewer's own colours), `dark` or `light`. `--fft` names the probe for the spectrum and
+`--window` is `hann`, `hamming`, `blackman`, `blackmanharris`, `flattop` or `rect`. The `get_report` tool takes the
+same options as `sections`, `runMissing`, `theme`, `fftProbe` and `fftWindow`.
+
+**Notes.** The tolerance section needs parts with a tolerance. Resistors (1 percent), capacitors (10 percent) and inductors
+(20 percent) have one by default. Measurements without limits cannot fail, so a circuit with none gets no yield. The
+overstress verdict can only warn about parts that have a rating, so set ratings in the Inspector to get margins.
 ## 13. Verification
 
 Every exact-class device (R, C, L, sources, switch, diode, BJT, MOSFET level 1, JFET, controlled sources,

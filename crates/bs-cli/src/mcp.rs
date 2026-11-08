@@ -132,7 +132,12 @@ pub fn tools() -> Vec<Value> {
             json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc"]}, "stop": {}, "maxStep": {}, "start": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "step": {}, "out": {"type": "string"}}),
             &["analysis"],
         ),
-        tool("get_report", "Build the circuit report (schematic, parts, op point, transient and AC measurements, FFT, verification class of every device) as self-contained HTML, written to `out` (default: next to the circuit, or the temp folder). Returns its path and the report as text.", json!({"out": {"type": "string"}, "fftProbe": {"type": "string"}, "maxChars": {"type": "integer"}}), &[]),
+        tool(
+            "get_report",
+            "Build the circuit report as one self-contained HTML file that prints cleanly to PDF, written to `out` (default: next to the circuit, or the temp folder). Sections, in page order: summary (named measurements with PASS or FAIL, verdicts for measurements, tolerance yield, overstress and convergence), parts (schematic, part list with values, tolerances, models and ratings, operating point against ratings), tran (plots, statistics, named measurements), ac (Bode with -3 dB points, phase and gain margin of a loop gain, gain at chosen frequencies), dc (operating point tables, DC sweep), step (overlaid curves, measurements per step), tol (cloud, histograms, yield, sensitivity, statistics, seed), spectrum (FFT with window, harmonics, THD, SNR, SINAD, SFDR), diagnostics (every warning with its fix, the convergence doctor's notes, integration method and settings) and appendix (SPICE netlist, simulation settings, verification status of the models). `sections` picks some of them. An analysis is included when the circuit file has a setup for it (sim.simulate, sim.ac, sim.dc, sim.step, sim.tol, sim.fft) or when `runMissing` is true, which runs it with defaults. Returns its path and the report as text.",
+            json!({"out": {"type": "string"}, "sections": {"type": "array", "items": {"type": "string", "enum": ["summary", "parts", "tran", "ac", "dc", "step", "tol", "spectrum", "diagnostics", "appendix"]}, "description": "sections to include, default all"}, "runMissing": {"type": "boolean", "description": "also run the analyses the circuit has no setup for, with default settings"}, "theme": {"type": "string", "enum": ["auto", "dark", "light"], "description": "screen colours, default auto (the viewer's own); print is always on paper"}, "fftProbe": {"type": "string"}, "fftWindow": {"type": "string", "enum": ["hann", "hamming", "blackman", "blackmanharris", "flattop", "rect"]}, "maxChars": {"type": "integer"}}),
+            &[],
+        ),
         tool("verify_circuit", "Run the open circuit in BetterSPICE and in ngspice and compare (op, transient, AC; the .verify.json next to the file, else automatic settings). Per analysis and signal: error, tolerance, pass.", json!({}), &[]),
         tool("get_events", "Events since the last call (what the user did in the app: circuit.changed with ops, selection.changed, view.changed, sim.state, sim.diags). Empty in headless mode.", json!({}), &[]),
     ]
@@ -957,9 +962,9 @@ pub fn html_text(html: &str, max: usize) -> String {
     t
 }
 
-/// `get_report`: the circuit report (`bspice report`) of a document. `a`: {out?, fftProbe?, maxChars?, html?}.
+/// `get_report`: the circuit report (`bspice report`) of a document. `a`: {out?, sections?, runMissing?, theme?, fftProbe?, fftWindow?, maxChars?, html?}.
 pub fn report_doc(json: &str, path: Option<&std::path::Path>, a: &Value) -> Result<Value, String> {
-    let opts = crate::report::ReportOptions { fft_probe: a.get("fftProbe").and_then(|v| v.as_str()).map(|s| s.to_string()), ..Default::default() };
+    let opts = crate::report::ReportOptions::from_json(a)?;
     let html = match path.filter(|p| p.is_file()) {
         Some(p) => crate::report::generate_path(json, p, &opts)?,
         None => crate::report::generate(json, "untitled.bsc", &opts)?,

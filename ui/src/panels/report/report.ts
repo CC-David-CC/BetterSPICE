@@ -2,14 +2,15 @@
 // schematic picture, part list with parameters and model sources, operating point, every probe's waveform with
 // measurements, diagnostics and engine version. Print to PDF from the browser.
 import { diags, runAnalysis, engineName } from '@/shell/adapters';
-import { analysisParams } from '@/panels/analysis/state';
+import { analysisParams, analysisResults, reference } from '@/panels/analysis/state';
+import { defaultChoice, reportOptions, sessionRan, type ReportChoice } from './options';
 import { eng, parseEng } from '@/shell/format';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
 import * as C from '@/state/circuit';
 import { exportSvg } from '@/editor';
 import { flatten, hasSheets, withAuxLabels } from '@/editor/flatten';
-import { showToast, logActivity, docTitle } from '@/state/ui';
+import { showToast, logActivity, docTitle, theme } from '@/state/ui';
 import type { Series } from '@/panels/analysis/types';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -47,7 +48,7 @@ function schematicSvg(): string {
 const engineDoc = () => { const r = C.root.peek(); return hasSheets(r) ? flatten(r).doc : withAuxLabels(r); };
 
 /** Desktop: AG6's `report` command (same as `bspice report`). Returns null when the command is not available. */
-async function nativeReport(): Promise<string | null> {
+async function nativeReport(choice: ReportChoice): Promise<string | null> {
   if (!D.isDesktop()) return null;
   try {
     const { invoke } = await import('@tauri-apps/api/core');
@@ -55,7 +56,9 @@ async function nativeReport(): Promise<string | null> {
     const svg = schematicSvg();
     // the whole circuit with its unsaved sheet edits (C.serialize() leaves out the contents of sheets kept in files, so the
     // report read the old ones from disk), as get_report sends it; the CLI draws the schematic when the editor cannot
-    return await invoke<string>('report', { json: JSON.stringify(engineDoc()), path: C.filePath.peek() ?? undefined, schematicSvg: svg || undefined });
+    // the sections, whether to run what is missing, what the session has run, the kept reference and the app's theme
+    const options = reportOptions(choice, sessionRan(Object.keys(analysisResults.peek())), theme.peek(), { fftWindow: analysisParams.peek().fft?.window, reference: reference.peek() });
+    return await invoke<string>('report', { json: JSON.stringify(engineDoc()), path: C.filePath.peek() ?? undefined, schematicSvg: svg || undefined, options });
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);
     // only a missing command falls back: a report error that says "model file not found" is the answer
@@ -64,12 +67,12 @@ async function nativeReport(): Promise<string | null> {
   }
 }
 
-export async function generateReport() {
+export async function generateReport(choice: ReportChoice = defaultChoice()) {
   // the whole circuit, also when a child sheet is open (the report was named after it and listed only its parts)
   const d = C.root.peek();
   const name = (d.name || 'circuit').replace(/[^\w.-]+/g, '_').toLowerCase() + '-report.html';
   try {
-    const native = await nativeReport();
+    const native = await nativeReport(choice);
     if (native) {
       const p = await D.saveFile(native, null, name, [{ name: 'HTML report', extensions: ['html'] }]);
       if (p) { logActivity('user', `Generated report ${name}`); showToast(`Report saved: ${name}`); }

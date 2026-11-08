@@ -13,6 +13,10 @@ pub mod par;
 pub mod periodic;
 pub mod plot;
 pub mod report;
+pub mod report_html;
+pub mod report_run;
+pub mod report_sec;
+pub mod spectrum;
 pub mod vendor;
 
 use std::path::{Path, PathBuf};

@@ -1,0 +1,13 @@
+.dlg.report { width: 560px; }
+.report-b { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
+.report-b p { margin: 0; line-height: 1.4; }
+.report-secs { display: flex; flex-direction: column; border: 1px solid var(--rule); }
+.report-sec { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--rule); cursor: pointer; }
+.report-sec:last-child { border-bottom: 0; }
+.report-sec:hover { background: var(--raised); }
+.report-sec .nm { flex: 1; }
+.report-sec .st { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.report-sec .st.ok { color: var(--ok); }
+.report-sec .st.no { color: var(--muted); }
+.report-run { display: flex; align-items: center; gap: 10px; }
+.report-note { padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--raised); font-size: 12px; }

@@ -24,7 +24,8 @@ USAGE
   bspice verify-approx [--models <dir>] [--json out.json]
                                              approximate-class blocks vs vendor / transistor-level references
   bspice verify-status                       per-device verification status (exact / approximate ±x %) as JSON
-  bspice report <file.bsc> [--html out.html] [--fft <probe label>] [--svg schematic.svg]
+  bspice report <file.bsc> [--html out.html] [--fft <probe label>] [--window hann|blackman|rect|...] [--svg schematic.svg]
+                                             [--sections summary,parts,tran,ac,dc,step,tol,spectrum,diagnostics,appendix] [--run-missing] [--theme auto|dark|light]
                                              circuit report (self-contained HTML, prints to PDF)
   bspice import <file.kicad_sch|.zip|.epro|.epro2|.eprj> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]
   bspice parts list [dir] | show <file.bspart|name> | validate <file.bspart|dir>... | new --template <kind> [-o file]
@@ -96,7 +97,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "verify" => &["all", "grid", "failures", "html", "json"],
         "verify-vendor" => &["models", "html"],
         "verify-approx" => &["models", "json"],
-        "report" => &["html", "o", "out", "svg", "fft"],
+        "report" => &["html", "o", "out", "svg", "fft", "window", "sections", "run-missing", "theme"],
         "tline-calc" if a.pos.first().is_some_and(|f| f.ends_with(".bsc")) => &["part", "p"],
         "parts" => &["query", "q", "template", "t", "kind", "o", "out"],
         "import" => &["schematic", "s", "out", "o", "report", "r", "no-supplies", "flat", "quiet", "q"],
@@ -116,7 +117,7 @@ fn unknown_option(cmd: &str, a: &Args) -> Option<String> {
 
 fn is_flag(name: &str) -> bool {
     // boolean switches: they never take the next word as their value (`bspice import --flat x.zip`)
-    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only" | "changed" | "stamp-fp" | "retry-encrypted" | "pspice-only" | "pspice-quick" | "pspice-upgrade" | "diff" | "md")
+    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only" | "changed" | "stamp-fp" | "retry-encrypted" | "pspice-only" | "pspice-quick" | "pspice-upgrade" | "diff" | "md" | "run-missing")
 }
 
 fn usage_err(msg: &str) -> ExitCode {
@@ -745,7 +746,25 @@ fn cmd_report(args: &Args) -> ExitCode {
         },
         None => None,
     };
-    let opts = bs_verify::report::ReportOptions { fft_probe: args.opt(&["fft"]).map(|s| s.to_string()), schematic_svg, ..Default::default() };
+    let mut sel = serde_json::json!({});
+    if let Some(v) = args.opt(&["fft"]) {
+        sel["fftProbe"] = serde_json::json!(v);
+    }
+    if let Some(v) = args.opt(&["window"]) {
+        sel["fftWindow"] = serde_json::json!(v);
+    }
+    if let Some(v) = args.opt(&["sections"]) {
+        sel["sections"] = serde_json::json!(v);
+    }
+    if let Some(v) = args.opt(&["theme"]) {
+        sel["theme"] = serde_json::json!(v);
+    }
+    sel["runMissing"] = serde_json::json!(args.flags.iter().any(|f| f == "run-missing") || args.opt(&["run-missing"]).is_some_and(|v| v != "false"));
+    let mut opts = match bs_verify::report::ReportOptions::from_json(&sel) {
+        Ok(o) => o,
+        Err(m) => return usage_err(&m),
+    };
+    opts.schematic_svg = schematic_svg;
     match bs_cli::report::generate_path(&text, Path::new(file), &opts) {
         Ok(page) => match std::fs::write(&out, page) {
             Ok(()) => {
