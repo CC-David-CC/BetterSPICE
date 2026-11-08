@@ -90,7 +90,7 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
 pub fn names_of(p: &Part) -> Vec<String> {
     if any_count(&p.kind, p.variant.as_deref()) {
         // a program in the MCU language declares the pins (VDD, GND, then in declaration order)
-        if let Some(code) = p.str("code").filter(|c| p.kind == "mcu" && !c.trim().is_empty() && !super::mcu_lang::is_rhai(c)) {
+        if let Some(code) = p.str("code").filter(|c| p.kind == "mcu" && !c.trim().is_empty() && super::mcu_lang::detect(c, p.str("lang")) == super::mcu_lang::Lang::Mcu) {
             let v = super::mcu_lang::pin_names(code);
             if v.len() == p.pins.len() {
                 return v;

@@ -130,7 +130,7 @@
     0.9
    ],
    "wrap": 48,
-   "text": "HOW IT WORKS: M1 switches the 12 V on and off 100,000 times a second, D1 carries L1's current while M1 is off, and L1 with C1 average the pulses to 12 V times the duty (the fraction of time M1 is on). RA and RB divide VOUT by 4 into FB. U1 reads FB 20,000 times a second, multiplies by 4 to get VOUT and subtracts it from the 5 V target to get the error. Its PI controller sets the duty from two terms: a proportional term of 0.005 per volt of error, which reacts at once, and an integral term that adds 150 x error / 20,000 to a running total each sample, which only stops growing when the error is zero. E1 boosts the 3.3 V pulse by 3 so it can drive M1. Example: at 0.5 ms VOUT is 4.63 V, so the error is 0.37 V. Each sample the total grows by 150 x 0.37 / 20,000 = 0.0028 (a quarter of a point of duty) and the proportional term adds 0.0019. The duty keeps rising until VOUT reaches the target."
+   "text": "HOW IT WORKS: M1 switches the 12 V on and off 100,000 times a second, D1 carries L1's current while M1 is off, and L1 with C1 average the pulses to 12 V times the duty (the fraction of time M1 is on). RA and RB divide VOUT by 4 into FB. U1 reads FB on its VOUT_SENSE pin 20,000 times a second, multiplies by 4 to get VOUT and subtracts it from the 5 V target to get the error. Its PI controller sets the duty from two terms: a proportional term of 0.005 per volt of error, which reacts at once, and an integral term that adds 150 x error / 20,000 to a running total each sample, which only stops growing when the error is zero. E1 boosts the 3.3 V pulse by 3 so it can drive M1. Example: at 0.5 ms VOUT is 4.63 V, so the error is 0.37 V. Each sample the total grows by 150 x 0.37 / 20,000 = 0.0028 (a quarter of a point of duty) and the proportional term adds 0.0019. The duty keeps rising until VOUT reaches the target."
   },
   {
    "at": [
@@ -138,7 +138,7 @@
     16.3
    ],
    "wrap": 36,
-   "text": "WATCH: V out rises from 4.63 V at 0.5 ms to 5.00 V by 4 ms. It ripples by 64 mV, and U1 samples at 20 kHz, in the valley of that ripple, so the valley sits at 5.00 V and the mean is 5.03 V. (RB is 10.1 k so that, with U1's 1 Mohm input, the lower divider leg is exactly 10 k.) The PWM duty settles at 43.7 %.\n\nTRY: halve RL to 2.5 ohm, doubling the load current from 1 A to 2 A. The valley of V out stays at 5.00 V while the integrator moves the duty from 43.7 % to 44.2 %."
+   "text": "WATCH: V out rises from 4.63 V at 0.5 ms to 5.00 V by 4 ms. It ripples by 64 mV, and U1 samples at 20 kHz, in the valley of that ripple, so the valley sits at 5.00 V and the mean is 5.03 V. (RB is 10 k, so the divider is exactly 4:1.) The PWM duty settles at 43.7 %.\n\nTRY: halve RL to 2.5 ohm, doubling the load current from 1 A to 2 A. The valley of V out stays at 5.00 V while the integrator moves the duty from 43.7 % to 44.2 %."
   },
   {
    "at": [

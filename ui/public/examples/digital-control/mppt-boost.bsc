@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Perturb-and-observe MPPT boost into a 24 V battery",
   "category": "Digital control",
-  "description": "The \"solar panel\" is 20 V behind 10 Ω, so it delivers most power (10 W) at 10 V. U1 measures panel voltage and current, nudges the boost duty every millisecond (the 10.1 k divider leg is 10 k with the 1 MΩ ADC input) and reverses when the power drops. Watch V panel walk from 15 V down to about 10 V and the power settle near 10 W.",
+  "description": "The \"solar panel\" is 20 V behind 10 Ω, so it delivers most power (10 W) at 10 V. U1 is a microcontroller whose pins are named in its code. It measures panel voltage (VSENSE, through the 90 k / 10 k divider) and current (ISENSE), nudges the boost duty on GATE every millisecond and reverses when the power drops. Watch V panel walk from 15 V down to about 10 V and the power settle near 10 W.",
   "sim": {"dt":5e-8,"speed":0.002,"vRange":26,"simulate":{"stop":0.1,"maxStep":1e-7}},
   "parts": [
     {"id":"VPV","type":"vdc","pins":[[2,4],[2,8]],"p":{"v":20}},
@@ -17,13 +17,15 @@
     {"id":"RS","type":"res","pins":[[2,10],[2,14]],"p":{"r":0.05}},
     {"id":"GND1","type":"gnd","pins":[[20,14]]},
     {"id":"RA","type":"res","pins":[[36,2],[36,6]],"p":{"r":90000}},
-    {"id":"RB","type":"res","pins":[[36,6],[36,10]],"p":{"r":10100}},
+    {"id":"RB","type":"res","pins":[[36,6],[36,10]],"p":{"r":10000}},
     {"id":"GND2","type":"gnd","pins":[[36,12]]},
     {"id":"E1","type":"vcvs","pins":[[46,14],[46,18],[44,15],[44,17]],"p":{"gain":20}},
     {"id":"GND3","type":"gnd","pins":[[42,15]]},
     {"id":"GND4","type":"gnd","pins":[[46,20]]},
-    {"id":"U1","type":"ctrl","pins":[[44,2],[44,4],[50,3],[47,8]],"p":{"inputs":2,"outputs":1,"fs":10000,"bits":12,"vref":3.3,"vhi":5,"code":"// Perturb-and-observe maximum power point tracking.\n// ain[0] = V_PV / 10 (RA 90 k, RB 10.1 k: in parallel with the 1 M ADC input it is 10 k); ain[1] = 20 * I_PV * 0.05 ohm (E1 sense amplifier).\n// out0 = PWM to the boost switch M1. Boost: V_PV = V_BAT * (1 - duty), so more duty = lower panel voltage.\nfn init(s) {\n    s.duty = 0.30;            // start with the panel near open circuit\n    s.p_last = 0.0;\n    s.dir = 1.0;              // +1 = increase duty\n    s.n = 0;\n    s.m = 0;\n}\nfn step(s, t, ain) {\n    let v = ain[0] * 10.0;\n    let i = ain[1] / (20.0 * 0.05);\n    let p = v * i;\n    s.n += 1;\n    if s.n >= 10 {                              // perturb every 1 ms so the converter settles first\n        s.n = 0;\n        if p < s.p_last { s.dir = -s.dir; }     // power fell: go the other way\n        s.p_last = p;\n        s.duty = clamp(s.duty + 0.01 * s.dir, 0.05, 0.90);\n        s.m += 1;\n        if s.m >= 10 { s.m = 0; log(\"P_PV \" + p + \" W  V_PV \" + v + \" V  duty \" + s.duty); }   // every 10 ms\n    }\n    pwm(0, 100000.0, s.duty);\n}"}},
-    {"id":"GND5","type":"gnd","pins":[[47,8]]}
+    {"id":"U1","type":"mcu","pins":[[56,21],[56,31],[52,25],[52,27],[60,26]],"p":{"code":"// Perturb-and-observe maximum power point tracking.\n// VSENSE = V_PV / 10 (RA 90 k, RB 10 k). ISENSE = 20 * I_PV * 0.05 ohm (the E1 sense amplifier).\n// GATE is the PWM to the boost switch M1. Boost: V_PV = V_BAT * (1 - duty), so more duty = lower panel voltage.\nconst V_DIVIDER = 10.0\nconst I_PER_VOLT = 1.0 / (20.0 * 0.05)  // amps per volt at ISENSE\npin VSENSE = PA0 analog 12bit\npin ISENSE = PA1 analog 12bit\npin GATE   = PA8 pwm 100kHz\n\nlet d = 0.30             // duty: start with the panel near open circuit\nlet p_last = 0\nlet dir = 1              // +1 = increase duty\nlet n = 0\n\nsetup { duty(GATE, d) }\n\nevery(1ms) {             // perturb every 1 ms so the converter settles first\n  let v = volts(VSENSE) * V_DIVIDER\n  let i = volts(ISENSE) * I_PER_VOLT\n  let p = v * i\n  if (p < p_last) { dir = -dir }            // power fell: go the other way\n  p_last = p\n  d = constrain(d + 0.01 * dir, 0.05, 0.90)\n  duty(GATE, d)\n  n++\n  if (n >= 10) { n = 0; Serial.println(\"P_PV\", p, \"W  V_PV\", v, \"V  duty\", d) }   // every 10 ms\n}\n"}},
+    {"id":"GND5","type":"gnd","pins":[[56,33]]},
+    {"id":"V5","type":"vdc","pins":[[66,26],[66,30]],"p":{"v":5}},
+    {"id":"GND6","type":"gnd","pins":[[66,31]]}
   ],
   "wires": [
     [2,2,2,4], [2,8,2,10], [2,2,3,2], [7,2,8,2], [8,2,10,2], [10,2,12,2],
@@ -31,8 +33,8 @@
     [13,6,15,6], [18,2,19,2], [23,2,24,2], [24,2,26,2], [26,2,30,2], [26,2,26,6],
     [26,10,26,14], [30,10,30,14], [2,10,4,10], [2,14,10,14], [10,14,18,14], [18,14,20,14],
     [20,14,26,14], [26,14,30,14], [34,2,36,2], [36,10,36,12], [36,6,38,6], [42,15,44,15],
-    [42,17,44,17], [42,17,42,19], [46,18,46,20], [46,14,48,14], [42,2,44,2], [42,4,44,4],
-    [50,3,52,3]
+    [42,17,44,17], [42,17,42,19], [46,18,46,20], [46,14,48,14], [56,19,56,21], [56,31,56,33],
+    [50,25,52,25], [50,27,52,27], [60,26,62,26], [66,25,66,26], [66,30,66,31]
   ],
   "labels": [
     {"name":"PWM","at":[13,6]},
@@ -42,9 +44,11 @@
     {"name":"PVN","at":[42,19]},
     {"name":"ISENSE","at":[48,14]},
     {"name":"PV","at":[10,2]},
-    {"name":"VSENSE","at":[42,2]},
-    {"name":"ISENSE","at":[42,4]},
-    {"name":"PWM","at":[52,3]}
+    {"name":"VCC","at":[56,19]},
+    {"name":"VSENSE","at":[50,25]},
+    {"name":"ISENSE","at":[50,27]},
+    {"name":"PWM","at":[62,26]},
+    {"name":"VCC","at":[66,25]}
   ],
   "probes": [
     {"label":"V panel","kind":"v","at":[10,2]},

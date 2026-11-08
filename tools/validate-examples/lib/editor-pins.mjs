@@ -14,19 +14,22 @@ const symDir = process.env.BS_SYMDIR || join(root, 'ui', 'src', 'editor', 'symbo
 function load(name) {
   return readFileSync(join(symDir, name), 'utf8')
     .replace(/^import type .*$/gm, '')
-    .replace(/from '\.\/iclayout'/g, "from './iclayout.ts'");
+    .replace(/from '\.\/iclayout'/g, "from './iclayout.ts'")
+    .replace(/from '\.\/mcu-code'/g, "from './mcu-code.ts'");
 }
 // pins.ts pulls the extension table in with Vite's import.meta.glob; Node has no glob, so swap it for a static import.
 const pinsSrc = load('pins.ts').replace(/const EXT = import\.meta\.glob\([^;]*;/,
   existsSync(join(symDir, 'ext-pins.ts')) ? "import * as __ext from './ext-pins.ts'; const EXT = { ext: __ext };" : 'const EXT = {};');
 const icSrc = load('iclayout.ts');
 const extSrc = existsSync(join(symDir, 'ext-pins.ts')) ? load('ext-pins.ts') : '';
-const hash = createHash('sha1').update(pinsSrc).update(icSrc).update(extSrc).digest('hex').slice(0, 12);
+const mcuSrc = existsSync(join(symDir, 'mcu-code.ts')) ? load('mcu-code.ts') : '';
+const hash = createHash('sha1').update(pinsSrc).update(icSrc).update(extSrc).update(mcuSrc).digest('hex').slice(0, 12);
 const dir = join(tmpdir(), 'bs-editor-pins-' + hash);
 mkdirSync(dir, { recursive: true });
 writeFileSync(join(dir, 'pins.ts'), pinsSrc);
 writeFileSync(join(dir, 'iclayout.ts'), icSrc);
 if (extSrc) writeFileSync(join(dir, 'ext-pins.ts'), extSrc);
+if (mcuSrc) writeFileSync(join(dir, 'mcu-code.ts'), mcuSrc);
 const pins = await import(pathToFileURL(join(dir, 'pins.ts')).href);
 const ic = await import(pathToFileURL(join(dir, 'iclayout.ts')).href);
 

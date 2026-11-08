@@ -100,6 +100,12 @@ export class JsEngine implements LiveEngine {
       this.devOfPart.push(d);
     });
     for (const [type, ids] of unsupported) {
+      // the MCU language (pins by name, PWM, ADC, timers, buses) runs only in the Rust engine: it is not ported to this fallback
+      if (type === 'mcu') {
+        diags.push(diag('E_MODEL', `The code of ${ids.join(', ')} does not run in the JS live engine: the MCU language runs only in the WASM engine. ${ids.length > 1 ? 'They are' : 'It is'} left open here. If the WASM engine refused the program, fix the error shown with its code first.`,
+          'Rebuild ui/src/engine/wasm/pkg with scripts/build-wasm.ps1, or run Simulate in the desktop app.', ids, [], 'warning'));
+        continue;
+      }
       diags.push(diag('E_MODEL', `The JS live engine has no model for type "${type}" (${ids.join(', ')}); ${ids.length > 1 ? 'they are' : 'it is'} left open.`,
         'Use the WASM engine or Simulate for this part type.', ids, [], 'warning'));
     }

@@ -20,6 +20,31 @@ function codeGlyph(pen: Pen, x: number, y: number) {
 /** Types that report a live duty per output (extra.<pin>_duty). */
 export const DUTY_TYPES = new Set(['ctrl', 'pwmgen', 'mcu']);
 
+/** Colour of an MCU pin by its state: high red, low blue, floating grey, pwm orange (with its duty), analog green (with its volts). */
+export function mcuPinState(role: string | undefined, v: number, vdd: number, duty: number | undefined): { color: string; glow: number; state: string } | null {
+  if (!role || !isFinite(v)) return null;
+  if (role === 'pwm' && duty !== undefined && isFinite(duty)) return { color: 'orange', glow: 1, state: 'pwm' };
+  if (role === 'analog' || role === 'dac') return { color: 'green', glow: 1, state: 'analog' };
+  if (v >= 0.7 * vdd) return { color: 'red', glow: 1, state: 'high' };
+  if (v <= 0.3 * vdd) return { color: 'blue', glow: 1, state: 'low' };
+  return { color: 'white', glow: 0.45, state: 'floating' };
+}
+
+/** The pin colours of an `mcu` and the volts of its analog pins, drawn where the lead meets the box. */
+function mcuPinDots(pen: Pen, L: IcLayout, s: SymState, ex: Record<string, number>) {
+  const pv = s.live?.pinV;
+  if (!pv) return;
+  const vdd = ex.vdd > 0.5 ? ex.vdd : 3.3;
+  L.spec.pins.forEach((p, k) => {
+    if (p.side === 't' || p.side === 'b') return;
+    const st = mcuPinState(p.role, pv[k], vdd, ex[(p.key ?? p.name) + '_duty']);
+    if (!st) return;
+    const e = L.ends[k], at = s.pins[k], dir = Math.sign(at[0] - e[0]) || 1;
+    pen.begin(); pen.circle(e[0], e[1], 3.6); pen.fill({ glow: st.glow, color: st.color });
+    if (st.state === 'analog') pen.text((Math.abs(pv[k]) < 10 ? pv[k].toFixed(2) : pv[k].toFixed(1)) + ' V', e[0] + dir * 3, at[1] - 9, { size: 9, weight: 600, style: 'accent', align: dir > 0 ? 'left' : 'right' });
+  });
+}
+
 /** HD44780 glass: the 32 visible characters (live extra.c0..c31) in four lines of eight under the title. */
 function lcdGlass(pen: Pen, L: IcLayout, ex: Record<string, number> | undefined) {
   const cw = 5.5, lh = 10, x0 = -4 * cw, y0 = L.title.y + 12;
@@ -61,11 +86,20 @@ export const icSymbol: SymDef = {
     pen.text(L.spec.title, L.title.x, L.title.y, { size: L.title.size, weight: 700, style: 'value' });
     if (L.spec.glyph === 'code') codeGlyph(pen, x1 - 14, y0 + 10);
     if (s.type === 'display' && (s.variant ?? 'hd44780') === 'hd44780') lcdGlass(pen, L, s.live?.extra);
+    // what the program calls a pin, next to the chip's own name (`VOUT_SENSE` on PA0)
+    if (s.type === 'mcu') {
+      L.spec.pins.forEach((p, k) => {
+        if (!p.alias || p.side === 't' || p.side === 'b') return;
+        const e = L.ends[k], at = s.pins[k], dir = Math.sign(at[0] - e[0]) || 1;
+        pen.text(p.alias, e[0] + dir * 3, at[1] + 10, { size: 8, weight: 600, style: 'accent', align: dir > 0 ? 'left' : 'right' });
+      });
+    }
     // live duty readout next to PWM outputs (ctrl / pwmgen engines report extra.out<k>_duty)
     const ex = s.live?.extra;
+    if (ex && s.type === 'mcu') mcuPinDots(pen, L, s, ex);
     if (ex) {
       L.spec.pins.forEach((p, k) => {
-        const d = ex[p.name + '_duty'];
+        const d = ex[(p.key ?? p.name) + '_duty'];
         if (typeof d === 'number' && isFinite(d)) {
           const at = s.pins[k];
           const e = L.ends[k], dir = Math.sign(at[0] - e[0]) || 1;

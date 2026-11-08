@@ -4,6 +4,7 @@
 // Pin order = the order in docs/DEVICES_EXT.md. Local grid units, rotation 0, y down.
 import type { PinDef } from './pins';
 import type { IcPin, IcSpec, Side } from './iclayout';
+import { detectLang, mcuSpecs, presetBindings } from './mcu-code';
 
 type P3 = [string, number, number];
 const two = (a: string, b: string, vertical = false): PinDef => ({ kind: 'two', names: [a, b], vertical });
@@ -198,29 +199,14 @@ for (const f of ['tri_buf', 'tri_inv']) addGate(f, [['in', -3, 0], ['oe', 0, -2]
 type BoxTable = Record<string, { title: string; pins: string } | { title: string; list: IcPin[] }>;
 const boxes = (t: BoxTable, def: string, note?: string): PinDef => ic(v => { const d: any = t[v || def] || t[def]; return { title: d.title, pins: d.list || pt(d.pins) }; }, note);
 
-/** Old Rhai ctrl programs have `fn name(`; anything else is the MCU language (crates/bs-engine/src/devices/ext/mcu_lang.rs). */
-export function isRhai(code: string): boolean { return /(^|[^A-Za-z0-9_])fn\s+[A-Za-z0-9_]+\s*\(/.test(code); }
-/** Pins a program in the MCU language declares, in order (mirror of `declared_pins` in mcu_lang.rs): `pin NAME kind`
- *  (in / analog on the left, the rest on the right) and `bus NAME kind A B ...` (uart TX RX, i2c SDA SCL,
- *  spi SCK MOSI MISO CS, can TX RX). Tolerant: a line with an error still gives its pins. */
+/** The code of an `mcu` part is a Rhai program (`fn init(s)`, `fn step(s, t, ain)`) or the MCU language: by the part's `lang` tag, else by the
+ *  code with comments and strings left out (crates/bs-engine/src/devices/ext/mcu_lang.rs `detect`; mcu-code.ts). */
+export function isRhai(code: string, tag?: unknown): boolean { return detectLang(code, tag) === 'rhai'; }
+/** Pins a program in the MCU language declares or uses, in order (mirror of `pin_specs` in mcu_lang.rs; mcu-code.ts): `pin NAME kind` and
+ *  `pin NAME = PA0 kind` (in / analog on the left, the rest on the right), `bus NAME kind A B ...`, `pinMode(...)` and how a pin is used
+ *  (`analogRead(P)` makes P analog). Tolerant: a line with an error still gives its pins. An alias (`= PA0`) is drawn next to the pin. */
 export function mcuPins(code: string): IcPin[] {
-  const out: IcPin[] = [];
-  const ident = /^[A-Za-z_][A-Za-z0-9_]*$/;
-  const push = (n: string, side: Side) => { if (ident.test(n) && n !== 'VDD' && n !== 'GND' && !out.some(q => q.name === n)) out.push({ name: n, side }); };
-  const BUS: Record<string, Side[]> = { uart: ['r', 'l'], i2c: ['r', 'r'], spi: ['r', 'r', 'l', 'r'], can: ['r', 'l'] };
-  for (const raw of code.split('\n')) {
-    let line = raw, q = false;
-    for (let k = 0; k < raw.length; k++) {
-      const c = raw[k];
-      if (c === '"') q = !q; else if (c === '\\' && q) k++;
-      else if (!q && (c === '#' || (c === '/' && raw[k + 1] === '/'))) { line = raw.slice(0, k); break; }
-    }
-    const t = line.trim().split(/\s+/);
-    if (t.length < 3) continue;
-    if (t[0] === 'pin') push(t[1], t[2] === 'in' || t[2] === 'analog' ? 'l' : 'r');
-    else if (t[0] === 'bus') for (const [k, s] of (BUS[t[2]] || []).entries()) { if (!ident.test(t[3 + k] || '')) break; push(t[3 + k], s); }
-  }
-  return out;
+  return mcuSpecs(code).map(s => ({ name: s.name, side: s.side as Side, alias: s.phys, role: s.role }));
 }
 
 const MCU: Record<string, { title: string; pins: string }> = {
@@ -391,9 +377,17 @@ const PINS_B: Record<string, PinDef> = {
   }, 'variant tables, or p.pinout ("name:side ...") for generic'),
   mcu: ic((v, p) => {
     const d = MCU[v || ''];
-    if (d) return { title: d.title, pins: halves(d.pins) };
     const code = typeof p?.code === 'string' ? p.code : '';
-    if (code.trim() && !isRhai(code)) return { title: String(p?.title || 'MCU').slice(0, 12), pins: [{ name: 'VDD', side: 't' }, { name: 'GND', side: 'b' }, ...mcuPins(code)] };
+    if (d) {
+      const pins = halves(d.pins);
+      // the pins the program uses carry its name for them (and their role) next to the chip's own name
+      if (code.trim() && !isRhai(code, p?.lang)) {
+        const bound = presetBindings(v || '', pins.map(q => q.name), mcuSpecs(code));
+        for (const q of pins) { const sp = bound.get(q.name); if (sp) { q.key = sp.name; q.role = sp.role; if (sp.name !== q.name) q.alias = sp.name; } }
+      }
+      return { title: d.title, pins };
+    }
+    if (code.trim() && !isRhai(code, p?.lang)) return { title: String(p?.title || 'MCU').slice(0, 12), pins: [{ name: 'VDD', side: 't' }, { name: 'GND', side: 'b' }, ...mcuPins(code)] };
     return { title: String(p?.title || 'MCU').slice(0, 12), pins: pt(String(p?.pinout || 'VDD:t GND:b PA0:l PA1:l PB0:r PB1:r')) };
   }, 'presets, the declarations of a program in the MCU language, or p.pinout ("name:side ...") for generic'),
   /* timing, mixed-signal */

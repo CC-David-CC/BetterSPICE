@@ -356,7 +356,7 @@ fn code_tab_templates_compile() {
         assert!(d.iter().all(|d| d.code != "E_SCRIPT"), "{code}\n{d:?}");
         n += 1;
     }
-    assert_eq!(n, 8);
+    assert_eq!(n, 14);
 }
 
 /// The MCU-language examples (examples/_src/46-mcu.mjs) run without warnings and do what they say.

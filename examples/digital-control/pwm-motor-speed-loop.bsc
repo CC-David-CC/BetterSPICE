@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "PWM motor speed loop (PI)",
   "category": "Digital control",
-  "description": "The DC motor is RA + LA + back-EMF E1. Its mechanics are an RC: E2 turns the current (via RS) into torque/B, RM-CM give the inertia time constant J/B = 0.1 s, and the SPEED node reads ω/100 (the 111.1 k divider leg is 100 k with the 1 MΩ ADC input, so TACH = SPEED / 4). U1 runs a PI loop that steps the speed target between 400 and 800 rad/s every second.",
+  "description": "The DC motor is RA + LA + back-EMF E1. Its mechanics are an RC: E2 turns the current (via RS) into torque/B, RM-CM give the inertia time constant J/B = 0.1 s, and the SPEED node reads ω/100 (the 100 k divider leg makes TACH = SPEED / 4). U1 is a microcontroller whose pins are named in its code. It runs a PI loop on TACH and drives GATE, a 5 kHz PWM, and steps the speed target between 400 and 800 rad/s every second.",
   "sim": {"dt":0.00001,"speed":0.2,"vRange":12,"simulate":{"stop":3,"maxStep":0.00001}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[2,10],[2,14]],"p":{"v":12}},
@@ -23,17 +23,20 @@
     {"id":"CM","type":"cap","pins":[[38,5],[38,9]],"p":{"c":0.00001}},
     {"id":"GND5","type":"gnd","pins":[[38,10]]},
     {"id":"RT","type":"res","pins":[[42,4],[42,8]],"p":{"r":300000}},
-    {"id":"RB","type":"res","pins":[[42,8],[42,12]],"p":{"r":111100}},
+    {"id":"RB","type":"res","pins":[[42,8],[42,12]],"p":{"r":100000}},
     {"id":"GND6","type":"gnd","pins":[[42,12]]},
-    {"id":"U1","type":"ctrl","pins":[[30,16],[38,16],[34,19]],"p":{"inputs":1,"outputs":1,"fs":1000,"bits":12,"vref":3.3,"vhi":5,"code":"// PI speed loop. ain[0] = SPEED / 4 (RT 300 k, RB 111.1 k: in parallel with the 1 M ADC input it is 100 k); SPEED volts = rad/s / 100.\n// out0 = 5 kHz PWM to the low-side switch M1.\nfn init(s) {\n    s.kp = 0.05;              // duty per (rad/s / 100) of error\n    s.ki = 0.8;               // duty per (rad/s / 100) per second\n    s.dt = 1.0 / 1000.0;\n    s.integ = 0.0;\n    s.n = 0;\n}\nfn step(s, t, ain) {\n    let target = if (t % 2.0) < 1.0 { 4.0 } else { 8.0 };   // 400 / 800 rad/s\n    let speed = ain[0] * 4.0;\n    let err = target - speed;\n    s.integ = clamp(s.integ + s.ki * err * s.dt, 0.0, 1.0);\n    let duty = clamp(s.integ + s.kp * err, 0.0, 0.98);\n    pwm(0, 5000.0, duty);\n    s.n += 1;\n    if s.n >= 100 { s.n = 0; log(\"target \" + target * 100.0 + \" rad/s  speed \" + speed * 100.0 + \" rad/s  duty \" + duty); }   // every 0.1 s\n}"}},
-    {"id":"GND7","type":"gnd","pins":[[34,19]]}
+    {"id":"U1","type":"mcu","pins":[[34,18],[34,26],[30,22],[38,22]],"p":{"code":"// PI speed loop. TACH = SPEED / 4 (RT 300 k, RB 100 k). SPEED volts = rad/s / 100.\n// GATE is a 5 kHz PWM to the low-side switch M1.\nconst DIVIDER = 4.0\npin TACH = PA0 analog 12bit\npin GATE = PA8 pwm 5kHz\n\nlet kp = 0.05           // duty per (rad/s / 100) of error\nlet ki = 0.8            // duty per (rad/s / 100) per second\nlet integ = 0.0\nlet n = 0\n\nevery(1ms) {            // the 1 kHz control loop\n  let target = 4.0                                   // 400 rad/s\n  if (time % 2.0 >= 1.0) { target = 8.0 }            // 800 rad/s in the second half of every 2 s\n  let speed = volts(TACH) * DIVIDER\n  let err = target - speed\n  integ = constrain(integ + ki * err * dt, 0, 1.0)\n  let d = constrain(integ + kp * err, 0, 0.98)\n  duty(GATE, d)\n  n++\n  if (n >= 100) { n = 0; Serial.println(\"target\", target * 100, \"rad/s  speed\", speed * 100, \"rad/s  duty\", d) }   // every 0.1 s\n}\n"}},
+    {"id":"GND7","type":"gnd","pins":[[34,28]]},
+    {"id":"V5","type":"vdc","pins":[[44,22],[44,26]],"p":{"v":5}},
+    {"id":"GND8","type":"gnd","pins":[[44,27]]}
   ],
   "wires": [
     [2,2,2,10], [2,14,2,22], [2,2,16,2], [12,9,14,9], [12,11,14,11], [16,12,16,13],
     [16,13,16,14], [10,13,16,13], [10,17,10,18], [20,2,20,14], [16,2,20,2], [11,16,13,16],
     [16,18,18,18], [2,22,8,22], [8,22,10,22], [10,22,16,22], [26,5,28,5], [26,7,28,7],
     [26,7,26,9], [30,8,30,10], [30,4,32,4], [32,4,33,4], [37,4,38,4], [38,4,42,4],
-    [38,4,38,5], [38,9,38,10], [42,8,44,8], [28,16,30,16], [38,16,40,16]
+    [38,4,38,5], [38,9,38,10], [42,8,44,8], [34,16,34,18], [34,26,34,28], [28,22,30,22],
+    [38,22,40,22], [44,21,44,22], [44,26,44,27]
   ],
   "labels": [
     {"name":"SPEED","at":[12,9]},
@@ -42,13 +45,15 @@
     {"name":"IM","at":[26,5]},
     {"name":"SPEED","at":[42,4]},
     {"name":"TACH","at":[44,8]},
-    {"name":"TACH","at":[28,16]},
-    {"name":"PWM","at":[40,16]}
+    {"name":"VCC","at":[34,16]},
+    {"name":"TACH","at":[28,22]},
+    {"name":"PWM","at":[40,22]},
+    {"name":"VCC","at":[44,21]}
   ],
   "probes": [
     {"label":"Speed (rad/s ÷ 100)","kind":"v","at":[42,4]},
     {"label":"I motor","kind":"i","part":"RA"},
-    {"label":"PWM","kind":"v","at":[40,16]}
+    {"label":"PWM","kind":"v","at":[40,22]}
   ],
   "graphics": [
     {"kind":"text","at":[1.1,-8.3],"text":"WHAT IT DOES: holds a DC motor at a\ntarget speed, 400 rad/s for one\nsecond and 800 rad/s for the next,\nby adjusting the on-time of a switch\nthat feeds the motor.","explain":true},
