@@ -43,7 +43,7 @@ export default function (def) {
   def({ slug: 'half-wave-precision-rectifier-clamp-diode', category: cat, name: 'Precision half-wave rectifier: the clamp diode keeps the op-amp out of saturation',
     description: 'An inverting half-wave rectifier works with one diode in the feedback path, but on the half-cycle it blocks the op-amp output runs into the negative rail and has to slew back (1 V per microsecond here) before the next half-cycle can start. The second diode from the inverting input to the output clamps the output at one diode drop below zero, so the loop stays closed. At 20 kHz and 1 V peak the clamped version has an average output of 0.314 V (ideal 0.318 V) and the one without the diode only 0.097 V.',
     sim: SIM(1e-7, 4e-4, 1.4, 4e-5) }, c => {
-    const S = sch(c, { W: 13, H: 12 });
+    const S = sch(c, { W: 13, H: 12, labels: ['A1', 'A2'] });
     S.V('V1', 'vsin', 'IN', 0, { amp: 1, freq: 20000 }, 0, 0);
     S.R('R1', 'IN', 'N1', 10000, 1.6, -1.8); S.R('RF1', 'N1', 'OUT1', 10000, 3.4, -2.8);
     A3(S, 'U1', 3.0, -1.0, [0, 'N1', 'A1'], OPR); S.D('D2', 'A1', 'OUT1', D4148, 4.6, -1.0); S.D('D1', 'N1', 'A1', D4148, 3.0, -2.8, 'h');
@@ -51,7 +51,7 @@ export default function (def) {
     S.R('R2', 'IN', 'N2', 10000, 1.6, 2.2); S.R('RF2', 'N2', 'OUT2', 10000, 3.4, 1.2);
     A3(S, 'U2', 3.0, 3.0, [0, 'N2', 'A2'], OPR); S.D('D4', 'A2', 'OUT2', D4148, 4.6, 3.0);
     S.R('RL2', 'OUT2', 0, 10000, 5.8, 3.8, 'v');
-    S.v('V in', 'IN').v('V clamped', 'OUT1').v('V no clamp', 'OUT2').v('V amp1', 'A1').v('V amp2', 'A2');
+    S.v('V in', 'IN').v('V clamped', 'OUT1').v('V no clamp', 'OUT2');
   });
 
   def({ slug: 'sallen-key-low-pass-gbw-ruins-stopband', category: 'Filters', name: 'Sallen-Key low-pass: a slow op-amp wrecks the stopband',
@@ -98,7 +98,7 @@ export const checks = {
     ...near(R, 'driver dip, no filter', R.win('DRIVE1', 2e-6, 3e-6).min, 1.685, 0.04), ...near(R, 'driver dip, 33 ohm and 1 nF', R.win('DRIVE2', 2e-6, 3e-6).min, 2.453, 0.01)],
   'half-wave-precision-rectifier-clamp-diode': R => [
     ...near(R, 'mean with clamp diode', R.win('CLAMPED', 1e-4, 3e-4).mean, 0.3137, 0.006), ...near(R, 'mean without clamp diode', R.win('NO_CLAMP', 1e-4, 3e-4).mean, 0.0972, 0.02),
-    ...near(R, 'amplifier output with clamp, minimum', R.win('AMP1', 1e-4, 3e-4).min, -0.48, 0.05), ...near(R, 'amplifier output without clamp, minimum', R.win('AMP2', 1e-4, 3e-4).min, -15, 0.2)],
+    ...near(R, 'amplifier output with clamp, minimum', R.win('A1', 1e-4, 3e-4).min, -0.48, 0.05), ...near(R, 'amplifier output without clamp, minimum', R.win('A2', 1e-4, 3e-4).min, -15, 0.2)],
   'photodiode-tia-feedback-capacitor-peaking': R => [
     ...near(R, 'peak without Cf', R.win('NO_CF', 6e-6, 1e-4).max, 1.82, 0.03), ...near(R, 'peak with 12 pF', R.win('CF_12P', 6e-6, 1e-4).max, 1.156, 0.02), ...near(R, 'peak with 100 pF', R.win('CF_100P', 6e-6, 1e-4).max, 0.996, 0.01),
     ...near(R, 'rise time 10-90 percent without Cf (us)', rise(R, 'NO_CF'), 1.353, 0.15), ...near(R, 'rise time with 12 pF (us)', rise(R, 'CF_12P'), 2.21, 0.2), ...near(R, 'rise time with 100 pF (us)', rise(R, 'CF_100P'), 21.6, 1.5)],

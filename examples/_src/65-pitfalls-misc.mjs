@@ -39,7 +39,7 @@ export default function (def) {
     S.p('T1', 'xfmr', 4.2, 0.8, 'r', ['L1', 'L2', 'CT1', 0], { lp: 1e-3, ratio: 100, k: 0.9999 });
     S.p('T2', 'xfmr', 4.2, 5.2, 'r', ['L2', 0, 'CT2', 0], { lp: 1e-3, ratio: 100, k: 0.9999 });
     S.R('RB', 'CT1', 0, 10, 6.4, 1.6, 'v'); S.R('ROP', 'CT2', 0, 1e7, 6.4, 6.0, 'v');
-    S.v('V burden', 'CT1').v('V open', 'CT2');
+    S.i('I burden', 'RB').v('V open', 'CT2');
   });
 
   def({ slug: 'power-or-ing-schottky-ideal-diode-direct-connection', category: 'Power management', name: 'Two supplies into one load: direct connection, Schottky OR and an ideal diode when one supply dies',

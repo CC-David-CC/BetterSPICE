@@ -28,7 +28,7 @@
     {"name":"CT2","at":[12,40]}
   ],
   "probes": [
-    {"label":"V burden","kind":"v","at":[12,23]},
+    {"label":"I burden","kind":"i","part":"RB"},
     {"label":"V open","kind":"v","at":[12,41]}
   ],
   "graphics": [

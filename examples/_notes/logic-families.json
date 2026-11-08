@@ -648,8 +648,8 @@
  "slow-edge-with-noise-plain-gate-versus-schmitt": [
   {
    "at": [
-    30,
-    7
+    36,
+    9
    ],
    "wrap": 88,
    "text": "WHAT IT DOES: feeds a 4 ms ramp with 0.3 V of 100 kHz noise to a plain gate and to an input with hysteresis.\n\nHOW IT WORKS: The gate switches at 2.5 V. The comparator also uses 2.5 V as its centre but has 0.8 V of hysteresis, so it needs the input to move 0.4 V past the threshold before it changes back.\n\nWATCH: The plain gate produces 95 output edges. The comparator produces 1.\n\nTRY: Reduce the hysteresis to 0.2 V and the Schmitt input starts to chatter when the noise exceeds 0.1 V. Choose the hysteresis larger than the peak noise."

@@ -5,49 +5,49 @@
   "description": "A push button pulls a line to ground through contacts that bounce for about 3 ms (seven edges). The raw line gives all of them. An RC filter with a 0.82 ms time constant smooths the bounces but its slowly moving voltage still crosses the threshold of a plain gate five times. With a Schmitt input after the same RC the output makes one clean transition, 3.4 ms after the first contact.",
   "sim": {"dt":0.00001,"speed":0.003,"vRange":6,"simulate":{"stop":0.03,"maxStep":0.00002}},
   "parts": [
-    {"id":"V5","type":"vdc","pins":[[8,16],[8,20]],"p":{"v":5}},
-    {"id":"VT","type":"vdc","pins":[[8,31],[8,35]],"p":{"v":2.5}},
-    {"id":"VB","type":"vpwl","pins":[[8,41],[8,45]],"p":{"points":[[0,0],[0.01,0],[0.010001,1],[0.0104,1],[0.010401,0],[0.0109,0],[0.010901,1],[0.0112,1],[0.011201,0],[0.0121,0],[0.012101,1],[0.0124,1],[0.012401,0],[0.013,0],[0.013001,1],[1,1]]}},
-    {"id":"RU","type":"res","pins":[[14,9],[14,13]],"p":{"r":10000}},
-    {"id":"SB","type":"vswitch","pins":[[12,26],[16,26],[13,28],[15,28]],"p":{"von":0.5,"voff":0.2,"ron":10,"roff":1000000000}},
-    {"id":"G0","type":"not","pins":[[19,11],[25,11]],"p":{"vdd":5,"tpd":1e-8}},
-    {"id":"RF","type":"res","pins":[[20,26],[24,26]],"p":{"r":10000}},
-    {"id":"CF","type":"cap","pins":[[22,31],[22,35]],"p":{"c":8.2e-8}},
-    {"id":"G1","type":"not","pins":[[19,18],[25,18]],"p":{"vdd":5,"tpd":1e-8}},
-    {"id":"U2","type":"comparator","pins":[[19,44],[19,42],[25,43],[22,41],[22,45]],"p":{"hyst":1,"tpd":1e-7}},
-    {"id":"GND1","type":"gnd","pins":[[8,20]]},
-    {"id":"GND2","type":"gnd","pins":[[8,35]]},
-    {"id":"GND3","type":"gnd","pins":[[8,45]]},
-    {"id":"GND4","type":"gnd","pins":[[16,26]]},
-    {"id":"GND5","type":"gnd","pins":[[15,28]]},
-    {"id":"GND6","type":"gnd","pins":[[22,35]]},
-    {"id":"GND7","type":"gnd","pins":[[22,45]]}
+    {"id":"V5","type":"vdc","pins":[[8,41],[8,45]],"p":{"v":5}},
+    {"id":"VT","type":"vdc","pins":[[12,41],[12,45]],"p":{"v":2.5}},
+    {"id":"VB","type":"vpwl","pins":[[16,41],[16,45]],"p":{"points":[[0,0],[0.01,0],[0.010001,1],[0.0104,1],[0.010401,0],[0.0109,0],[0.010901,1],[0.0112,1],[0.011201,0],[0.0121,0],[0.012101,1],[0.0124,1],[0.012401,0],[0.013,0],[0.013001,1],[1,1]]}},
+    {"id":"RU","type":"res","pins":[[16,9],[16,13]],"p":{"r":10000}},
+    {"id":"SB","type":"vswitch","pins":[[14,26],[18,26],[15,28],[17,28]],"p":{"von":0.5,"voff":0.2,"ron":10,"roff":1000000000}},
+    {"id":"G0","type":"not","pins":[[21,11],[27,11]],"p":{"vdd":5,"tpd":1e-8}},
+    {"id":"RF","type":"res","pins":[[22,26],[26,26]],"p":{"r":10000}},
+    {"id":"CF","type":"cap","pins":[[24,31],[24,35]],"p":{"c":8.2e-8}},
+    {"id":"G1","type":"not","pins":[[21,18],[27,18]],"p":{"vdd":5,"tpd":1e-8}},
+    {"id":"U2","type":"comparator","pins":[[21,44],[21,42],[27,43],[24,41],[24,45]],"p":{"hyst":1,"tpd":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,45]]},
+    {"id":"GND2","type":"gnd","pins":[[12,45]]},
+    {"id":"GND3","type":"gnd","pins":[[16,45]]},
+    {"id":"GND4","type":"gnd","pins":[[18,26]]},
+    {"id":"GND5","type":"gnd","pins":[[17,28]]},
+    {"id":"GND6","type":"gnd","pins":[[24,35]]},
+    {"id":"GND7","type":"gnd","pins":[[24,45]]}
   ],
   "wires": [
-    [8,15,8,16], [14,8,14,9], [22,40,22,41], [25,11,26,11], [25,18,26,18], [25,43,26,43],
-    [8,41,13,41], [13,28,13,41], [14,13,17,13], [17,13,19,13], [19,11,19,13], [17,13,17,24],
-    [17,24,17,26], [17,26,20,26], [11,24,17,24], [11,24,11,26], [11,26,12,26], [6,31,8,31],
-    [6,31,6,48], [6,48,10,48], [10,44,10,48], [10,44,19,44], [24,26,24,31], [22,31,24,31],
-    [24,24,24,26], [19,24,24,24], [19,18,19,24], [18,31,22,31], [18,31,18,42], [18,42,19,42]
+    [8,40,8,41], [16,8,16,9], [24,40,24,41], [27,11,28,11], [27,18,28,18], [27,43,28,43],
+    [12,39,12,41], [12,39,18,39], [18,39,18,44], [18,44,21,44], [15,41,16,41], [15,28,15,41],
+    [16,13,19,13], [19,13,21,13], [21,11,21,13], [19,13,19,24], [19,24,19,26], [19,26,22,26],
+    [13,24,19,24], [13,24,13,26], [13,26,14,26], [26,26,26,31], [24,31,26,31], [26,24,26,26],
+    [21,24,26,24], [21,18,21,24], [20,31,24,31], [20,31,20,42], [20,42,21,42]
   ],
   "labels": [
-    {"name":"VCC","at":[8,15]},
-    {"name":"VCC","at":[14,8]},
-    {"name":"VCC","at":[22,40]},
-    {"name":"OUT0","at":[26,11]},
-    {"name":"OUT1","at":[26,18]},
-    {"name":"OUT2","at":[26,43]},
-    {"name":"RAW","at":[14,13]},
-    {"name":"FILTERED","at":[24,26]}
+    {"name":"VCC","at":[8,40]},
+    {"name":"VCC","at":[16,8]},
+    {"name":"VCC","at":[24,40]},
+    {"name":"OUT0","at":[28,11]},
+    {"name":"OUT1","at":[28,18]},
+    {"name":"OUT2","at":[28,43]},
+    {"name":"RAW","at":[16,13]},
+    {"name":"FILTERED","at":[26,26]}
   ],
   "probes": [
-    {"label":"V raw","kind":"v","at":[14,13]},
-    {"label":"V filtered","kind":"v","at":[24,26]},
-    {"label":"V raw inverted","kind":"v","at":[25,11]},
-    {"label":"V rc plain gate","kind":"v","at":[25,18]},
-    {"label":"V rc schmitt","kind":"v","at":[25,43]}
+    {"label":"V raw","kind":"v","at":[16,13]},
+    {"label":"V filtered","kind":"v","at":[26,26]},
+    {"label":"V raw inverted","kind":"v","at":[27,11]},
+    {"label":"V rc plain gate","kind":"v","at":[27,18]},
+    {"label":"V rc schmitt","kind":"v","at":[27,43]}
   ],
   "graphics": [
-    {"kind":"text","at":[37,7],"text":"WHAT IT DOES: cleans up a push button whose contacts bounce for 3 ms.\n\nHOW IT WORKS: A 10 k pull-up and the button make the raw line. The button closes at 10.0\nms and bounces at 10.4, 10.9, 11.2, 12.1, 12.4 and 13.0 ms. A 10 k and 82 nF filter has\na time constant of 0.82 ms. One path goes to a plain gate, the other to an input with 1\nV of hysteresis.\n\nWATCH: The raw line shows 7 edges. The filtered line into a plain gate shows 5 edges,\nbecause the slow voltage crosses the threshold several times. The Schmitt input shows 1\nedge, at 13.40 ms.\n\nTRY: Use 220 nF in the filter and the plain gate also gives one edge, but the delay is\nlonger. The Schmitt input lets the RC be as small as the bounce requires.","explain":true}
+    {"kind":"text","at":[39,7],"text":"WHAT IT DOES: cleans up a push button whose contacts bounce for 3 ms.\n\nHOW IT WORKS: A 10 k pull-up and the button make the raw line. The button closes at 10.0\nms and bounces at 10.4, 10.9, 11.2, 12.1, 12.4 and 13.0 ms. A 10 k and 82 nF filter has\na time constant of 0.82 ms. One path goes to a plain gate, the other to an input with 1\nV of hysteresis.\n\nWATCH: The raw line shows 7 edges. The filtered line into a plain gate shows 5 edges,\nbecause the slow voltage crosses the threshold several times. The Schmitt input shows 1\nedge, at 13.40 ms.\n\nTRY: Use 220 nF in the filter and the plain gate also gives one edge, but the delay is\nlonger. The Schmitt input lets the RC be as small as the bounce requires.","explain":true}
   ]
 }

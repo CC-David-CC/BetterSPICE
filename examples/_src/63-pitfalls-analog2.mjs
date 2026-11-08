@@ -21,7 +21,7 @@ export default function (def) {
       A5(S, 'U' + k, 4.2, row, ['P' + k, 'N' + k, 'O' + k, 'V30', 0]);
       S.R('R2' + k, 'N' + k, 'O' + k, 1e6, 4.2, row - 2.0); S.R('R4' + k, 'P' + k, 0, r4, 3.0, row + 1.8, 'v');
     }
-    S.v('V ideal', 'O1').v('V one percent', 'O2').v('V tenth percent', 'O3').v('V bus', 'BUS');
+    S.v('V ideal', 'O1').v('V one percent', 'O2').v('V tenth percent', 'O3');
   });
 
   def({ slug: 'instrumentation-amplifier-rfi-filter-capacitor-matching', category: 'Sensors', name: 'Instrumentation amplifier input filter: mismatched capacitors turn RF common mode into a signal',
@@ -42,7 +42,7 @@ export default function (def) {
 
   def({ slug: 'quarter-bridge-nonlinearity-half-bridge', category: 'Sensors', name: 'Strain gauge bridge: a quarter bridge is nonlinear, a half bridge is not',
     description: 'A 350 ohm bridge with 5 V excitation reads a 10 percent resistance change. With one active arm (quarter bridge) the output is V x / (4 + 2x), which is 4.8 percent less than the small-signal V x / 4 that the gain is usually calculated from. With two active arms of opposite sign (half bridge) the output is exactly V x / 2 and doubles the sensitivity. Both bridges drive an ideal differential amplifier of gain 10.',
-    sim: SIM(1e-4, 5e-3, 3, 5e-4) }, c => {
+    sim: SIM(1e-4, 5e-3, 3, 2e-3) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['VEX'] });
     S.DC('VX', 'VEX', 5, 0, 0);
     S.R('A1', 'VEX', 'QL', 350, 2.2, -1.6); S.R('A2', 'QL', 0, 350, 2.2, 0.8, 'v'); S.R('A3', 'VEX', 'QR', 350, 4.4, -1.6); S.R('A4', 'QR', 0, 385, 4.4, 0.8, 'v');
@@ -54,7 +54,7 @@ export default function (def) {
 
   def({ slug: 'thermistor-divider-linearising-parallel-resistor', category: 'Sensors', name: 'NTC thermistor divider: a parallel resistor straightens the response',
     description: 'A 10 k NTC (B = 3950) in a divider with 10 k from 3.3 V gives an S-shaped voltage against temperature. Putting 33.2 k in parallel with the NTC and lowering the series resistor to 9.76 k makes the response close to a straight line over 0 to 50 degrees. Each circuit is evaluated at 0, 25 and 50 degrees by three copies of the thermistor with different ambient temperatures. The deviation of the mid-point from the straight line between the end points is 3.6 percent of the span for the plain divider and 0.006 percent for the linearised one.',
-    sim: SIM(1e-3, 0.01, 4, 0.001) }, c => {
+    sim: SIM(1e-3, 0.01, 4, 0.01) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V33'] });
     S.DC('V33', 'V33', 3.3, 0, 0);
     [0, 25, 50].forEach((t, j) => {
@@ -111,7 +111,7 @@ export default function (def) {
   def({ slug: 'single-supply-bias-divider-needs-a-filter-capacitor', category: 'Op-amp circuits', name: 'Single-supply AC amplifier: an unfiltered bias divider passes supply ripple with the amplifier gain',
     description: 'A gain-of-11 AC-coupled amplifier on a 9 V supply, fed from a 100 k source, is biased to half supply by a pair of 100 k resistors. The inverting input has a grounded capacitor, so for AC the gain from the bias point to the output is 11. When the divider drives the input directly, 100 mV of ripple at 1 kHz on the supply appears at the input at half size and leaves the amplifier amplified 11 times. The better circuit puts a 10 uF capacitor across the lower resistor and a 100 k resistor between the divider and the input, so the signal does not see the capacitor and the ripple is shunted before the input.',
     sim: SIM(1e-5, 0.1, 6, 0.01) }, c => {
-    const S = sch(c, { W: 13, H: 12, labels: ['VS1', 'VS2'] });
+    const S = sch(c, { W: 13, H: 12, labels: ['VS1', 'VS2'] , srcRow: true});
     S.V('VS', 'vsin', 'VS1', 'VDC', { amp: 0.1, freq: 1000, offset: 0 }, 0, 0); S.DC('VD', 'VDC', 9, 0, 1.8);
     S.V('VG', 'vsin', 'SIG', 0, { amp: 0.01, freq: 100 }, 0, 3.6);
     for (const [k, row, cb] of [[1, -1.0, 0], [2, 6.4, 10e-6]]) {

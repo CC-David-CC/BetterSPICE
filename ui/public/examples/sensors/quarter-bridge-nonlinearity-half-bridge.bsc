@@ -3,7 +3,7 @@
   "name": "Strain gauge bridge: a quarter bridge is nonlinear, a half bridge is not",
   "category": "Sensors",
   "description": "A 350 ohm bridge with 5 V excitation reads a 10 percent resistance change. With one active arm (quarter bridge) the output is V x / (4 + 2x), which is 4.8 percent less than the small-signal V x / 4 that the gain is usually calculated from. With two active arms of opposite sign (half bridge) the output is exactly V x / 2 and doubles the sensitivity. Both bridges drive an ideal differential amplifier of gain 10.",
-  "sim": {"dt":0.0001,"speed":0.0005,"vRange":3,"simulate":{"stop":0.005,"maxStep":0.0002}},
+  "sim": {"dt":0.0001,"speed":0.002,"vRange":3,"simulate":{"stop":0.005,"maxStep":0.0002}},
   "parts": [
     {"id":"VX","type":"vdc","pins":[[10,14],[10,18]],"p":{"v":5}},
     {"id":"A1","type":"res","pins":[[8,9],[12,9]],"p":{"r":350}},

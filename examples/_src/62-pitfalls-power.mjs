@@ -142,7 +142,7 @@ export default function (def) {
     S.v('V cap1', 'P1').v('V cap2', 'P2').i('I cap esr 0p3', 'CB1').i('I cap esr 0p03', 'CB2');
   });
 
-  def({ slug: 'liion-undervoltage-cutoff-versus-unprotected', category: 'Batteries and charging', name: 'Li-ion over-discharge: a cut-off switch stops at 3.0 V, the unprotected cell runs on',
+  def({ slug: 'liion-undervoltage-cutoff-versus-unprotected', category: 'Batteries and charging', name: 'Li-ion over-discharge: a cut-off switch stops at 3.2 V, the unprotected cell runs on',
     description: 'Two identical small Li-ion cells (starting at 30 percent charge) power the same 10 ohm load. One has a comparator that opens a switch when the cell falls to 3.2 V, with 100 mV of hysteresis so that the recovery of the cell voltage after the load goes does not switch it back on. The other has no protection and runs to the end of its discharge curve, 2.96 V. The protected cell stops at 3.18 V and keeps its remaining charge.',
     sim: SIM(1e-2, 30, 4.5, 3) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V5'] });

@@ -65,14 +65,12 @@
     {"name":"V30","at":[38,30]},
     {"name":"IDEAL","at":[21,33]},
     {"name":"ONE_PERCENT","at":[31,33]},
-    {"name":"TENTH_PERCENT","at":[41,33]},
-    {"name":"BUS","at":[10,31]}
+    {"name":"TENTH_PERCENT","at":[41,33]}
   ],
   "probes": [
     {"label":"V ideal","kind":"v","at":[21,33]},
     {"label":"V one percent","kind":"v","at":[31,33]},
-    {"label":"V tenth percent","kind":"v","at":[41,33]},
-    {"label":"V bus","kind":"v","at":[10,31]}
+    {"label":"V tenth percent","kind":"v","at":[41,33]}
   ],
   "graphics": [
     {"kind":"text","at":[53,6],"text":"WHAT IT DOES: reads the current in a 0.1 ohm shunt in a 24 V bus with three difference\namplifiers of gain 10, with perfectly matched, 1 percent and 0.1 percent resistors.\n\nHOW IT WORKS: The bus is 12 V for 20 ms and 24 V after that, and the 23.9 ohm load is\nconnected at 70 ms. Any change of the bus voltage is common mode and should not reach\nthe output. A resistor mismatch converts it to a signal. The amplifiers run from 30 V.\n\nWATCH: With no load the matched amplifier reads 0.0005 V. The 1 percent one reads 0.108\nV at 12 V and 0.216 V at 24 V, as if the load took 0.11 A and 0.22 A. The 0.1 percent\none reads 0.011 V and 0.022 V. With the 1 A load the outputs are 0.9995 V, 1.216 V and\n1.021 V.\n\nTRY: Make the shunt 1 ohm and the same error shrinks to a tenth of the signal. Or choose\nan integrated current-sense amplifier with trimmed resistors and a common-mode range\nthat includes the bus voltage.","explain":true}

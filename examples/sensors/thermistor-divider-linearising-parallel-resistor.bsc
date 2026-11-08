@@ -3,7 +3,7 @@
   "name": "NTC thermistor divider: a parallel resistor straightens the response",
   "category": "Sensors",
   "description": "A 10 k NTC (B = 3950) in a divider with 10 k from 3.3 V gives an S-shaped voltage against temperature. Putting 33.2 k in parallel with the NTC and lowering the series resistor to 9.76 k makes the response close to a straight line over 0 to 50 degrees. Each circuit is evaluated at 0, 25 and 50 degrees by three copies of the thermistor with different ambient temperatures. The deviation of the mid-point from the straight line between the end points is 3.6 percent of the span for the plain divider and 0.006 percent for the linearised one.",
-  "sim": {"dt":0.001,"speed":0.001,"vRange":4,"simulate":{"stop":0.01,"maxStep":0.002}},
+  "sim": {"dt":0.001,"speed":0.01,"vRange":4,"simulate":{"stop":0.01,"maxStep":0.002}},
   "parts": [
     {"id":"V33","type":"vdc","pins":[[8,18],[8,22]],"p":{"v":3.3}},
     {"id":"RP0","type":"res","pins":[[8,9],[8,13]],"p":{"r":10000}},

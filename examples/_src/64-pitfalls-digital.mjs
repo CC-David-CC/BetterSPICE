@@ -23,7 +23,7 @@ export default function (def) {
   def({ slug: 'mosfet-level-shifter-missing-pull-up', category: 'Interface', name: 'BSS138 level shifter: a missing pull-up on the 3.3 V side leaves the high level at 2 V',
     description: 'The single-MOSFET bidirectional shifter between 3.3 V and 5 V needs a pull-up on each side. With both in place the idle level is 3.3 V and 5 V, and either side can pull the line low through the transistor or its body diode. With the 3.3 V side pull-up left out, the high level on that side is only what the channel passes before the gate-source voltage reaches the threshold: about 2 V, below the input-high level of a 3.3 V device. The 5 V side then sends a high that the 3.3 V side does not see. Each side is then pulled low in turn to show both directions.',
     sim: SIM(1e-7, 2.4e-4, 6, 2e-5) }, c => {
-    const S = sch(c, { W: 13, H: 12, labels: ['V33', 'V5'] });
+    const S = sch(c, { W: 13, H: 12, labels: ['V33', 'V5'] , srcRow: true});
     S.DC('V33', 'V33', 3.3, 0, 0); S.DC('V5', 'V5', 5, 0, 1.8);
     S.V('VH', 'vpulse', 'HD', 0, { v1: 0, v2: 1, delay: 4e-5, rise: 1e-8, fall: 1e-8, width: 4e-5, period: 2.4e-4 }, 0, 3.6);
     S.V('VL', 'vpulse', 'LD', 0, { v1: 0, v2: 1, delay: 1.4e-4, rise: 1e-8, fall: 1e-8, width: 4e-5, period: 2.4e-4 }, 0, 5.4);
@@ -56,7 +56,7 @@ export default function (def) {
   def({ slug: 'slow-edge-with-noise-plain-gate-versus-schmitt', category: 'Logic families', name: 'Slow edge with noise: a plain gate chatters, a Schmitt input switches once',
     description: 'A sensor signal rises over 4 ms and carries 0.3 V of 100 kHz noise. A plain gate switches at one threshold, 2.5 V, so every noise peak crossing it in the slow region produces an output edge: 95 edges for one real transition, enough to clock a counter many times. An input with 0.8 V of hysteresis, here a comparator with the threshold at the same 2.5 V, switches once.',
     sim: SIM(5e-7, 6e-3, 6, 6e-4) }, c => {
-    const S = sch(c, { W: 13, H: 12, labels: ['VCC'] });
+    const S = sch(c, { W: 13, H: 12, labels: ['VCC'] , srcRow: true});
     S.DC('V5', 'VCC', 5, 0, 0); S.DC('VT', 'THR', 2.5, 0, 1.8);
     S.V('VR', 'vpwl', 'BASE', 0, { points: [[0, 0], [1e-3, 0], [5e-3, 5], [1, 5]] }, 0, 3.6);
     S.V('VN', 'vsin', 'SIG', 'BASE', { amp: 0.3, freq: 1e5 }, 0, 5.4);
@@ -68,7 +68,7 @@ export default function (def) {
   def({ slug: 'switch-debounce-rc-with-and-without-schmitt', category: 'Digital and mixed', name: 'Button debounce: an RC alone still glitches, RC plus Schmitt gives one clean edge',
     description: 'A push button pulls a line to ground through contacts that bounce for about 3 ms (seven edges). The raw line gives all of them. An RC filter with a 0.82 ms time constant smooths the bounces but its slowly moving voltage still crosses the threshold of a plain gate five times. With a Schmitt input after the same RC the output makes one clean transition, 3.4 ms after the first contact.',
     sim: SIM(1e-5, 0.03, 6, 0.003) }, c => {
-    const S = sch(c, { W: 13, H: 12, labels: ['VCC'] });
+    const S = sch(c, { W: 13, H: 12, labels: ['VCC'] , srcRow: true});
     S.DC('V5', 'VCC', 5, 0, 0); S.DC('VT', 'THR', 2.5, 0, 1.8);
     const b = [[0, 0], [10e-3, 0], [10.001e-3, 1], [10.4e-3, 1], [10.401e-3, 0], [10.9e-3, 0], [10.901e-3, 1], [11.2e-3, 1], [11.201e-3, 0], [12.1e-3, 0], [12.101e-3, 1], [12.4e-3, 1], [12.401e-3, 0], [13e-3, 0], [13.001e-3, 1], [1, 1]];
     S.V('VB', 'vpwl', 'CLOSE', 0, { points: b }, 0, 3.6);
@@ -84,7 +84,7 @@ export default function (def) {
   def({ slug: 'rs485-idle-bus-failsafe-bias-resistors', category: 'Interface', name: 'RS-485 idle bus: without bias resistors the receiver output is undefined',
     description: 'When no driver is active the terminated differential pair sits at zero volts, and a receiver with 50 mV of hysteresis chatters on any noise: 40 edges in the first 100 us of idle here, enough to look like data. Bias resistors, 680 ohm to 5 V on A and to ground on B, with the 120 ohm termination, set the idle at 0.37 V differential on average and the receiver output stays high. A data burst at 0.1 ms is still received. The interference is 0.16 V differential at 200 kHz.',
     sim: SIM(1e-7, 8e-4, 6, 8e-5) }, c => {
-    const S = sch(c, { W: 13, H: 12, labels: ['VCC', 'LA1', 'LB1', 'LA2', 'LB2'] });
+    const S = sch(c, { W: 13, H: 12, labels: ['VCC', 'LA1', 'LB1', 'LA2', 'LB2'], srcRow: true });
     S.DC('V5', 'VCC', 5, 0, 0);
     S.V('VTX', 'vpwl', 'TXA', 'TXB', { points: [[0, 0], [1e-4, 0], [1.001e-4, 2], [2e-4, 2], [2.001e-4, -2], [3e-4, -2], [3.001e-4, 0], [1, 0]] }, 0, 3.6);
     S.DC('VCM', 'TXB', 2.5, 0, 5.4);
@@ -139,7 +139,7 @@ export default function (def) {
   def({ slug: 'open-drain-shared-reset-versus-push-pull-contention', category: 'Digital and mixed', name: 'Shared reset line: open-drain supervisors work together, push-pull outputs fight',
     description: 'Three voltage supervisors watch rails that come up at 1 ms, 4 ms and 7 ms. The reset line must stay low until all three are good. With open-drain outputs and one pull-up resistor the line is the wired AND of them: it is released at 9 ms when the last rail is good. If the same three supervisors have push-pull outputs, the one that is good drives high while another still drives low, and the line sits at an indeterminate level in between, with current flowing from the high output into the low output.',
     sim: SIM(1e-5, 0.012, 4.5, 0.0012) }, c => {
-    const S = sch(c, { W: 13, H: 12, labels: ['VCC'] });
+    const S = sch(c, { W: 13, H: 12, labels: ['VCC'] , srcRow: true});
     S.DC('V33', 'VCC', 3.3, 0, 0); S.DC('VR', 'REF', 2.0, 0, 1.8);
     const rails = [[1, [[0, 0], [1e-3, 0], [3e-3, 3.3], [1, 3.3]]], [2, [[0, 0], [4e-3, 0], [6e-3, 3.3], [1, 3.3]]], [3, [[0, 0], [7e-3, 0], [9e-3, 3.3], [1, 3.3]]]];
     for (const [k, pts] of rails) S.V('VP' + k, 'vpwl', 'P' + k, 0, { points: pts }, 0, 1.8 + k * 1.8);
@@ -153,7 +153,7 @@ export default function (def) {
 
   def({ slug: 'led-current-shared-resistor-versus-one-per-led', category: 'LED drivers', name: 'LEDs in parallel: one shared resistor lets the lowest-voltage LED hog the current',
     description: 'Three LEDs whose forward voltages differ by the normal 50 mV steps are fed from 5 V. With one shared resistor they sit at the same voltage, and because the current is exponential in the voltage the LED with the lowest forward voltage takes most of it: the currents are in the ratio of the saturation currents. With one resistor per LED each current is set by its resistor, and the same 50 mV difference changes the current by only 2 percent.',
-    sim: SIM(1e-3, 0.01, 6, 0.001) }, c => {
+    sim: SIM(1e-3, 0.01, 6, 0.01) }, c => {
     const S = sch(c, { W: 13, H: 12, labels: ['V5'] });
     S.DC('V5', 'V5', 5, 0, 0);
     S.R('RS', 'V5', 'LS', 100, 2.0, -1.6);

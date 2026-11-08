@@ -646,7 +646,7 @@
  "mosfet-level-shifter-missing-pull-up": [
   {
    "at": [
-    55,
+    59,
     7
    ],
    "wrap": 88,
@@ -656,7 +656,7 @@
  "rs485-idle-bus-failsafe-bias-resistors": [
   {
    "at": [
-    62,
+    72,
     7
    ],
    "wrap": 88,

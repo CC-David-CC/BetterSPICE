@@ -3,7 +3,7 @@
   "name": "LEDs in parallel: one shared resistor lets the lowest-voltage LED hog the current",
   "category": "LED drivers",
   "description": "Three LEDs whose forward voltages differ by the normal 50 mV steps are fed from 5 V. With one shared resistor they sit at the same voltage, and because the current is exponential in the voltage the LED with the lowest forward voltage takes most of it: the currents are in the ratio of the saturation currents. With one resistor per LED each current is set by its resistor, and the same 50 mV difference changes the current by only 2 percent.",
-  "sim": {"dt":0.001,"speed":0.001,"vRange":6,"simulate":{"stop":0.01,"maxStep":0.002}},
+  "sim": {"dt":0.001,"speed":0.01,"vRange":6,"simulate":{"stop":0.01,"maxStep":0.002}},
   "parts": [
     {"id":"V5","type":"vdc","pins":[[10,14],[10,18]],"p":{"v":5}},
     {"id":"RS","type":"res","pins":[[8,9],[12,9]],"p":{"r":100}},

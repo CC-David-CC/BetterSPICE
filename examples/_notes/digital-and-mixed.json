@@ -322,7 +322,7 @@
  "switch-debounce-rc-with-and-without-schmitt": [
   {
    "at": [
-    37,
+    39,
     7
    ],
    "wrap": 88,
@@ -332,7 +332,7 @@
  "open-drain-shared-reset-versus-push-pull-contention": [
   {
    "at": [
-    43,
+    52,
     8
    ],
    "wrap": 88,
