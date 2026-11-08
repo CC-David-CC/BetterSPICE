@@ -127,6 +127,9 @@ test('phase margin of a loop with an integrator (the phase starts at -90, not at
   let lo = 1e2, hi = 1e6;
   for (let i = 0; i < 200; i++) { const mid = Math.sqrt(lo * hi); if (g(mid) > 1) lo = mid; else hi = mid; }
   near(val({ name: 'pm', kind: 'phase_margin', signal: 'V(T)' }, loop), 90 - Math.atan(lo / p2) / deg, 0.3);
+  // the same loop measured inverted: the phase starts at +90 (minus a little) and the margin is the same
+  const inv = { kind: 'ac', f, series: [{ name: 'V(T)', magDb: loop.series[0].magDb, phaseDeg: loop.series[0].phaseDeg.map(p => { const q = p + 180; return q > 180 ? q - 360 : q; }) }] };
+  near(val({ name: 'pm', kind: 'phase_margin', signal: 'V(T)' }, inv), 90 - Math.atan(lo / p2) / deg, 0.3);
 });
 
 test('a value at a position the result does not cover is not measured (the ends are not held)', () => {

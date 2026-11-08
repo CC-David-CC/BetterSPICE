@@ -488,9 +488,11 @@ fn ac_value(m: &MeasureDef, a: &AcResult) -> Result<f64, String> {
         }
         "ugf" => Ok(10f64.powf(cross_db(&lf, &s.mag_db, 0.0, false).ok_or("The gain never crosses 0 dB downward in the sweep.")?)),
         "phase_margin" | "gain_margin" => {
-            // a loop gain that starts near +-180 degrees (an inverting loop) is turned to start near 0; one that starts at
-            // -90 (an integrator) is not inverting
-            let off = if phase[0].abs() > 135.0 { 180.0 * (phase[0] / 180.0).round() } else { 0.0 };
+            // A loop gain measured as an inverting transfer starts 180 degrees away from the loop's own phase (0, -90 or -180 at
+            // low frequency): +-180 is an inverting loop of type 0 and +90 an inverting integrator, while -90 is an
+            // integrator that is not inverted. Turn the first kind to start in (-135, 45].
+            let q = phase[0] - 360.0 * (phase[0] / 360.0).round();
+            let off = 360.0 * (phase[0] / 360.0).round() + if q > 45.0 { 180.0 } else if q < -135.0 { -180.0 } else { 0.0 };
             let adj: Vec<f64> = phase.iter().map(|p| p - off).collect();
             if m.kind == "phase_margin" {
                 let u = cross_db(&lf, &s.mag_db, 0.0, false).ok_or("The loop gain never crosses 0 dB downward in the sweep.")?;
@@ -921,6 +923,18 @@ mod tests {
         let want = 180.0 - 90.0 - (lo / p2).atan().to_degrees();
         let pm = eval(&def("phase_margin", "V(T)"), &Data::Ac(&a)).value.unwrap();
         assert!((pm - want).abs() < 0.3, "{pm} vs {want}");
+        // the same loop measured inverted (phase +90 - atan at the start, wrapped into +-180) has the same margin
+        let inv = AcResult {
+            f: a.f.clone(),
+            series: vec![AcSeries {
+                name: "V(T)".into(),
+                mag_db: a.series[0].mag_db.clone(),
+                phase_deg: a.series[0].phase_deg.iter().map(|p| { let q = p + 180.0; if q > 180.0 { q - 360.0 } else { q } }).collect(),
+            }],
+            diags: vec![],
+        };
+        let pm2 = eval(&def("phase_margin", "V(T)"), &Data::Ac(&inv)).value.unwrap();
+        assert!((pm2 - want).abs() < 0.3, "inverted: {pm2} vs {want}");
     }
 
     /// A value "at" a position the result does not cover is not measurable (the ends must not be held): the gain of the RC
