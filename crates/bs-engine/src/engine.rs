@@ -136,6 +136,9 @@ pub struct LoadCtx<'a> {
     /// Integration coefficient (2/h trap, 1/h BE, 0 DC).
     pub ag0: f64,
     pub trap: bool,
+    /// Gear-2 (variable-step BDF2): the weights of the two previous charges, `[a1, a2]`, with `ag0` = a0
+    /// (dq/dt = a0 q + a1 q[-1] + a2 q[-2]). `[0, 0]` unless the step uses Gear-2.
+    pub gear: [f64; 2],
     /// Source stepping factor 0..1 (independent sources multiply by it).
     pub srcfact: f64,
     pub gmin: f64,
@@ -164,7 +167,10 @@ impl LoadCtx<'_> {
             return (0.0, 0.0);
         }
         let mut cq = self.ag0 * (q - self.st.q[1][i]);
-        if self.trap {
+        if self.gear[0] != 0.0 {
+            // BDF2: a0 q + a1 q1 + a2 q2 (the weights sum to zero, so a constant charge has no current)
+            cq = self.ag0 * q + self.gear[0] * self.st.q[1][i] + self.gear[1] * self.st.q[2][i];
+        } else if self.trap {
             cq -= self.st.c[1][i];
         }
         self.st.c[0][i] = cq;
@@ -322,6 +328,10 @@ pub struct Engine {
     pub lte_dev: Option<usize>,
     /// Use backward Euler only (no trapezoidal).
     pub force_be: bool,
+    /// Second-order Gear (BDF2) instead of the trapezoidal rule for the steps that are not backward-Euler restarts.
+    pub gear2: bool,
+    /// Gear-2 weights `[a0, a1, a2]` of the step being solved (all zero when it does not use Gear-2).
+    gear_c: [f64; 3],
     /// Extra breakpoint (tran stop time).
     pub stop_bp: f64,
     /// Linear circuits: key of the matrix the LU currently holds.
@@ -437,6 +447,8 @@ impl Engine {
             all_linear,
             lte_dev: None,
             force_be: false,
+            gear2: false,
+            gear_c: [0.0; 3],
             stop_bp: f64::INFINITY,
             lu_key: None,
         })
@@ -465,10 +477,13 @@ impl Engine {
     /// One Newton solve at the present settings. Starts from `self.xg`.
     #[allow(clippy::too_many_arguments)]
     fn newton(&mut self, mode: Mode, t: f64, h: f64, trap: bool, srcfact: f64, diag: f64, maxit: u32, init: bool) -> Result<u32, NewtonFail> {
+        let gear_c = if mode == Mode::Tran { self.gear_c } else { [0.0; 3] };
         let ag0 = match mode {
             Mode::Dc => 0.0,
             Mode::Tran => {
-                if trap {
+                if gear_c[0] != 0.0 {
+                    gear_c[0]
+                } else if trap {
                     2.0 / h
                 } else {
                     1.0 / h
@@ -497,6 +512,7 @@ impl Engine {
                 h,
                 ag0,
                 trap,
+                gear: [gear_c[1], gear_c[2]],
                 srcfact,
                 gmin: self.opts.gmin,
                 noncon: false,
@@ -653,6 +669,7 @@ impl Engine {
                     h,
                     ag0,
                     trap,
+                gear: [gear_c[1], gear_c[2]],
                     srcfact,
                     gmin: self.opts.gmin,
                     noncon: false,
@@ -945,7 +962,7 @@ impl Engine {
             let mut shunt = false;
             loop {
                 tries += 1;
-                if tries > if patient { 2000 } else { 200 } {
+                if tries > if patient { 600 } else { 200 } {
                     ok = false;
                     break;
                 }
@@ -1010,7 +1027,7 @@ impl Engine {
                 let mut tries = 0;
                 loop {
                     tries += 1;
-                    if tries > if patient { 4000 } else { 400 } || df < if patient { 1e-9 } else { 1e-5 } {
+                    if tries > if patient { 1200 } else { 400 } || df < if patient { 1e-9 } else { 1e-5 } {
                         break;
                     }
                     let fn_ = (f + df).min(1.0);
@@ -1045,7 +1062,7 @@ impl Engine {
             let mut g: f64 = 1.0;
             let mut good = self.xg.clone();
             let mut first = true;
-            for _ in 0..if patient { 6000 } else { 600 } {
+            for _ in 0..if patient { 1800 } else { 600 } {
                 self.ptran_ref = Some(good.clone());
                 match self.newton(Mode::Dc, 0.0, 0.0, false, 1.0, g, itl, first) {
                     Ok(it) => {
@@ -1097,6 +1114,7 @@ impl Engine {
                 h: 0.0,
                 ag0: 0.0,
                 trap: false,
+                gear: [0.0, 0.0],
                 srcfact: 1.0,
                 gmin: self.opts.gmin,
                 noncon: false,
@@ -1227,6 +1245,7 @@ impl Engine {
             h: 0.0,
             ag0: 0.0,
             trap: false,
+            gear: [0.0, 0.0],
             srcfact: 1.0,
             gmin: self.opts.gmin,
             noncon: false,
@@ -1397,7 +1416,8 @@ impl Engine {
                 let d2b = (d1[1] - d1[2]) / (ts[1] - ts[3]);
                 let d3 = (d2a - d2b) / (ts[0] - ts[3]);
                 // trapCoeff[1] = 1/12, del = sqrt(trtol tol / max(abstol, f |dd3|))
-                let e = (d3.abs() / 12.0).max(o.abstol);
+                // BDF2's error constant at a constant step is 2/9 against the trapezoidal rule's 1/12
+                let e = (d3.abs() / 12.0 * if self.gear2 { 8.0 / 3.0 } else { 1.0 }).max(o.abstol);
                 if !e.is_finite() {
                     continue;
                 }
@@ -1452,7 +1472,18 @@ impl Engine {
                 hit_bp = false;
             }
             let tn = self.t + h;
-            let trap = !self.order1 && !self.force_be;
+            let order2 = !self.order1 && !self.force_be;
+            // Gear-2 needs two accepted charges behind it; the first steps after a restart are backward Euler (as the
+            // trapezoidal rule's are)
+            let gear = order2 && self.gear2 && self.npts >= 2 && self.times[0] > self.times[1];
+            let trap = order2 && !self.gear2;
+            self.gear_c = if gear {
+                let h1 = self.times[0] - self.times[1];
+                let rho = h / h1;
+                [(1.0 + 2.0 * rho) / ((1.0 + rho) * h), -(1.0 + rho) / h, rho * rho / ((1.0 + rho) * h)]
+            } else {
+                [0.0; 3]
+            };
             self.xg.copy_from_slice(&self.x);
             match self.newton(Mode::Tran, tn, h, trap, 1.0, 0.0, self.opts.itl_tran, false) {
                 Err(NewtonFail::Singular(s)) => {
@@ -1496,7 +1527,7 @@ impl Engine {
                 hit_bp = false;
                 continue;
             }
-            let hl = if forced { f64::INFINITY } else { self.lte_step(h, trap) };
+            let hl = if forced { f64::INFINITY } else { self.lte_step(h, trap || gear) };
             if hl <= 0.9 * h && !ev && !at_min {
                 self.rejected += 1;
                 lte_back = Some(h);
@@ -1778,6 +1809,7 @@ impl Engine {
             h,
             ag0: if mode == Mode::Dc { 0.0 } else { 1.0 / h },
             trap: false,
+            gear: [0.0, 0.0],
             srcfact: 1.0,
             gmin: self.opts.gmin,
             noncon: false,

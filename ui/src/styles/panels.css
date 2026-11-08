@@ -916,3 +916,8 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .md-text-area:focus { outline: 1px solid var(--accent); outline-offset: -1px; }
 .md-text-bar { display: flex; align-items: center; gap: 8px; }
 .md-text-bar .muted { margin-left: auto; font-size: 11px; }
+
+/* ---------- long-run notice in the Analysis view ---------- */
+.an-notice { margin: 6px 12px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 4px; background: color-mix(in srgb, var(--warn) 8%, transparent); font-size: 12px; }
+.an-drawbacks { margin: 4px 0 6px 18px; padding: 0; color: var(--muted); }
+.an-notice-btns { display: flex; gap: 8px; }

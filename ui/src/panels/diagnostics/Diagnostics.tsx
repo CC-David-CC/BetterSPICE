@@ -106,6 +106,27 @@ function quickFixes(d: Diag): { label: string; title: string; run: () => void }[
       { label: `Delete ${id}`, title: `Remove ${id} from the circuit`, run: () => applyOps([{ op: 'del', ids: [id] }], 'user', { summary: `Deleted ${id}` }) },
     ];
   }
+  if (d.code === 'W_DIODE_ACROSS_SOURCE' && parts.some(p => p.id === d.parts[0])) {
+    // a 330 Ω resistor in series with the diode, put on the wire that leaves its first pin (a part dropped on a wire splits it)
+    const dio = parts.find(p => p.id === d.parts[0])!;
+    const run = () => {
+      const d0 = doc.peek();
+      const p0 = dio.pins[0] as Pt;
+      for (const w of d0.wires) {
+        const ends: [Pt, Pt][] = [[[w[0], w[1]], [w[2], w[3]]], [[w[2], w[3]], [w[0], w[1]]]];
+        for (const [a0, b0] of ends) {
+          if (a0[0] !== p0[0] || a0[1] !== p0[1]) continue;
+          const dx = Math.sign(b0[0] - a0[0]), dy = Math.sign(b0[1] - a0[1]);
+          if ((dx !== 0 && dy !== 0) || Math.abs(b0[0] - a0[0]) + Math.abs(b0[1] - a0[1]) < 7) continue;
+          const at = (k: number): Pt => [a0[0] + dx * k, a0[1] + dy * k];
+          applyOps([{ op: 'add', part: { type: 'res', pins: [at(2), at(6)], p: { r: 330 } } }], 'user', { summary: `Added 330 Ω in series with ${dio.id}` });
+          return;
+        }
+      }
+      showToast(`No straight wire at least 7 grid long leaves ${dio.id}: place a resistor in series with it by hand.`, 6000, { kind: 'warn' });
+    };
+    return [{ label: 'Add 330 Ω in series', title: `Put a 330 Ω resistor between ${dio.id} and the source (one undo step)`, run }];
+  }
   if (d.code === 'W_CONVERGENCE_AIDS' && d.apply && (d.apply.method || d.apply.maxStep || d.apply.gmin)) {
     const a = d.apply;
     const said = [a.method ? `integration method ${a.method}` : '', a.maxStep ? `maximum step ${eng(a.maxStep, 's')}` : '', a.gmin ? `gmin ${eng(a.gmin, 'S')}` : ''].filter(Boolean).join(', ');
@@ -182,7 +203,11 @@ export function Diagnostics() {
     }
     const keys = [...by.keys()];
     if (mode === 'severity') keys.sort((a, b) => (a === 'Errors' ? 0 : 1) - (b === 'Errors' ? 0 : 1));
-    else keys.sort((a, b) => Math.min(...by.get(a)!.map(rank)) - Math.min(...by.get(b)!.map(rank)) || a.localeCompare(b, undefined, { numeric: true }));
+    else {
+      // (a loop, not Math.min(...rows): a group of tens of thousands of rows would overflow the argument stack)
+      const worst = new Map(keys.map(k => [k, by.get(k)!.reduce((m, d) => Math.min(m, rank(d)), 9)]));
+      keys.sort((a, b) => worst.get(a)! - worst.get(b)! || a.localeCompare(b, undefined, { numeric: true }));
+    }
     return keys.map(k => ({ key: k, title: k, rows: by.get(k)! }));
   }, [list, mode, query, hide]);
   if (!list.length) return <div class="empty pad">No problems. The circuit passed every pre-solve check.</div>;

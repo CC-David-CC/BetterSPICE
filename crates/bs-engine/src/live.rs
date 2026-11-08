@@ -318,6 +318,7 @@ impl Live {
     fn rescue_step(&mut self, first: &Diag) -> Option<Diag> {
         use serde_json::json;
         let saved = (self.eng.opts.clone(), self.eng.force_be, self.eng.max_step);
+        let was_gear = self.eng.gear2;
         let ms = self.eng.max_step;
         let mut rungs: Vec<(String, serde_json::Value)> = vec![("a slower, finer DC solve and more Newton iterations".into(), serde_json::Value::Null)];
         for g in [1e-9, 1e-7] {
@@ -325,8 +326,8 @@ impl Live {
                 rungs.push((format!("a gmin of {} (the conductance that holds a net with no DC path to ground)", crate::diag::eng(g, "S")), json!({ "gmin": g })));
             }
         }
-        if !self.eng.force_be {
-            rungs.push(("Gear integration (first order, strongly damped)".into(), json!({ "method": "gear" })));
+        if !self.eng.force_be && !self.eng.gear2 {
+            rungs.push(("Gear integration (second order, damps ringing)".into(), json!({ "method": "gear" })));
         }
         if ms.is_finite() {
             rungs.push((format!("a maximum step of {}", crate::diag::eng(ms / 10.0, "s")), json!({ "maxStep": ms / 10.0 })));
@@ -340,7 +341,7 @@ impl Live {
             } else if let Some(g) = apply.get("gmin").and_then(|v| v.as_f64()) {
                 self.eng.opts.gmin = self.eng.opts.gmin.max(g);
             } else if apply.get("method").is_some() {
-                self.eng.force_be = true;
+                self.eng.gear2 = true;
             } else if let Some(m) = apply.get("maxStep").and_then(|v| v.as_f64()) {
                 self.eng.set_max_step(m);
             }
@@ -350,7 +351,7 @@ impl Live {
                 if self.eng.opts.gmin > saved.0.gmin {
                     all.insert("gmin".into(), json!(self.eng.opts.gmin));
                 }
-                if self.eng.force_be && !saved.1 {
+                if self.eng.gear2 && !was_gear {
                     all.insert("method".into(), json!("gear"));
                 }
                 if self.eng.max_step < saved.2 {
@@ -361,6 +362,7 @@ impl Live {
             }
         }
         self.eng.opts = saved.0;
+        self.eng.gear2 = was_gear;
         self.eng.force_be = saved.1;
         self.eng.set_max_step(if saved.2.is_finite() { saved.2 } else { 0.0 });
         None

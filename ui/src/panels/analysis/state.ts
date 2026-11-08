@@ -12,6 +12,9 @@ import * as D from '@/agent/desktop';
 import { cancelPool } from './pool';
 import { defaultStepParam, stepValues } from './engineRun';
 import { setupProblem } from './setup-check';
+import { LONG_RUN_S, estimateRun, projectFromProgress, fasterOffer, fmtDuration, type Offer } from './estimate';
+import { usPerStep } from '@/shell/adapters';
+import { analysisProgress } from './engineRun';
 import { summarizeEngineError, type ErrorDiag } from './engineError';
 import type { AnalysisKind, AnalysisResult, Params } from './types';
 
@@ -120,6 +123,36 @@ function readSetups(sim: Record<string, any> | undefined, base: Record<AnalysisK
 export interface RunStatus { startedAt: number; elapsedMs: number; percent: number | null; status: string; ngspice: boolean; pspice?: boolean }
 export const runStatus = signal<RunStatus | null>(null);
 
+/** A transient that is going to take long, with the faster choice and what it costs. Shown without stopping the run; nothing changes
+ *  until the user clicks Switch, and the default method stays trapezoidal. */
+export interface RunNotice { seconds: number; early: boolean; method: string; maxStep: number; offer: Offer | null }
+export const runNotice = signal<RunNotice | null>(null);
+
+/** Raise the notice for a transient estimated to take `seconds`, once per run. */
+function noteLongRun(seconds: number, early: boolean) {
+  if (runNotice.peek() || !(seconds > LONG_RUN_S)) return;
+  const p = analysisParams.peek().tran, maxStep = parseEng(p.maxStep);
+  runNotice.value = { seconds, early, method: p.method || 'trap', maxStep, offer: isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep, seconds) : null };
+}
+
+/** "Switch": write the faster choice into the transient setup (undoable like any Setup edit), say so, and run again. */
+export async function acceptFasterRun() {
+  const n = runNotice.peek();
+  if (!n?.offer) return;
+  runNotice.value = null;
+  setParam('tran', 'method', n.offer.method);
+  setParam('tran', 'maxStep', engText(n.offer.maxStep));
+  showToast(`Switched this circuit's transient to Gear with a maximum step of ${eng(n.offer.maxStep, 's').replace(/⁠/g, '')}. The default stays trapezoidal. Setup (F6) changes it back.`, 9000);
+  await cancelAnalysis();
+  for (let i = 0; i < 40 && analysisBusy.peek(); i++) await new Promise(r => setTimeout(r, 100));
+  await runCurrentAnalysis();
+}
+/** "Keep": leave the setup as it is. */
+export function keepSlowRun() {
+  if (runNotice.peek()) showToast('Kept the setup as it is. The run goes on.', 3000);
+  runNotice.value = null;
+}
+
 /** Bumped when another circuit is loaded (open, example, tab switch): a run started on the previous one is stale. */
 let runGen = 0;
 
@@ -142,6 +175,12 @@ export async function runCurrentAnalysis() {
     if (viewMode.peek() === 'schematic') viewMode.value = 'split';
     return;
   }
+  runNotice.value = null;
+  if (kind === 'tran') {
+    const pt = analysisParams.peek().tran;
+    const est = estimateRun(parseEng(pt.stop), parseEng(pt.maxStep), root.peek().parts.length, usPerStep.peek());
+    if (est) noteLongRun(est.seconds, false);
+  }
   analysisBusy.value = true;
   analysisError.value = null;
   const startedAt = Date.now();
@@ -159,6 +198,11 @@ export async function runCurrentAnalysis() {
         const eng = (p as { engine?: string }).engine;
         if (p.busy) next = { ...next, ngspice: eng !== 'bs-engine', pspice: eng === 'pspice', percent: p.percent, status: p.status };
       } catch { /* an older desktop build without simulate_progress: elapsed time only */ }
+    }
+    if (kind === 'tran' && !runNotice.peek()) {
+      const frac = next.percent != null ? next.percent / 100 : analysisProgress.peek();
+      const total = frac != null ? projectFromProgress(next.elapsedMs / 1000, frac) : null;
+      if (total) noteLongRun(total, true);
     }
     if (runStatus.peek()) runStatus.value = next;
     polling = false;
@@ -201,6 +245,7 @@ export async function runCurrentAnalysis() {
     clearInterval(timer);
     runStatus.value = null;
     analysisBusy.value = false;
+    if (runNotice.peek()) runNotice.value = null;
   }
 }
 

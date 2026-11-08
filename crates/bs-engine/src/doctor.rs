@@ -8,7 +8,7 @@
 //! 1. a patient DC solve and more Newton iterations (gmin stepping, source stepping and pseudo-transient continuation
 //!    with finer increments: the operating-point solver always runs those three, this lets them run longer),
 //! 2. gmin 1e-9 S, then 1e-7 S (the conductance that holds a net with no DC path to ground, and the floor of gmin stepping),
-//! 3. Gear (the engine's backward Euler: first order, strongly damped),
+//! 3. Gear-2 (second order, damps ringing),
 //! 4. a maximum step ten times smaller,
 //! 5. Gear with the smaller step, then that with gmin 1e-9 S and the patient solve.
 //!
@@ -27,6 +27,52 @@ pub struct Rung {
     pub max_step: f64,
     /// What to write into `sim.simulate` to run this way from the start (null: nothing to set, it is automatic).
     pub apply: Value,
+}
+
+/// Wall-clock budget of one ladder: the retries together may take about twice as long as the run that failed (and at least
+/// 3 s), so a hopeless circuit does not cost minutes. Native builds only: the WebAssembly build has no clock to read and
+/// runs every rung.
+pub struct Budget {
+    #[cfg(not(target_arch = "wasm32"))]
+    start: std::time::Instant,
+    #[cfg(not(target_arch = "wasm32"))]
+    limit: f64,
+}
+
+impl Budget {
+    /// Start the clock; `first` is the time the failed run took.
+    pub fn new(first: f64) -> Budget {
+        let _ = first;
+        Budget {
+            #[cfg(not(target_arch = "wasm32"))]
+            start: std::time::Instant::now(),
+            #[cfg(not(target_arch = "wasm32"))]
+            limit: (2.0 * first).max(3.0),
+        }
+    }
+    pub fn spent(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.start.elapsed().as_secs_f64() > self.limit
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            false
+        }
+    }
+}
+
+/// Seconds since an arbitrary start, for timing a run (0 on WebAssembly).
+pub fn stopwatch() -> impl Fn() -> f64 {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let t = std::time::Instant::now();
+        move || t.elapsed().as_secs_f64()
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        || 0.0
+    }
 }
 
 /// A failure the ladder can help with: Newton did not converge, the matrix was singular, or the step collapsed.
@@ -57,25 +103,34 @@ pub fn rungs(o: &SimOptions, ms: f64, tran: bool) -> Vec<Rung> {
     }
     if tran {
         let small = ms / 10.0;
-        let gear = |mut p: SimOptions| {
-            p.method = Method::Euler;
+        let with = |mut p: SimOptions, m: Method| {
+            p.method = m;
             p
         };
-        let euler_already = o.method == Method::Euler;
-        if !euler_already {
-            v.push(Rung { words: "Gear integration (first order, strongly damped)".into(), opts: gear(more(o)), max_step: ms, apply: json!({ "method": "gear" }) });
+        let gear_already = o.method == Method::Gear;
+        let g = o.gmin.max(1e-9);
+        if !gear_already {
+            v.push(Rung { words: "Gear integration (second order, damps ringing)".into(), opts: with(more(o), Method::Gear), max_step: ms, apply: json!({ "method": "gear" }) });
         }
         v.push(Rung { words: format!("a maximum step of {}", eng(small, "s")), opts: more(o), max_step: small, apply: json!({ "maxStep": small }) });
-        if !euler_already {
-            v.push(Rung { words: format!("Gear integration and a maximum step of {}", eng(small, "s")), opts: gear(more(o)), max_step: small, apply: json!({ "method": "gear", "maxStep": small }) });
+        if !gear_already {
+            v.push(Rung { words: format!("Gear integration and a maximum step of {}", eng(small, "s")), opts: with(more(o), Method::Gear), max_step: small, apply: json!({ "method": "gear", "maxStep": small }) });
         }
-        let g = o.gmin.max(1e-9);
         v.push(Rung {
-            words: format!("{}a maximum step of {} and gmin of {}", if euler_already { "" } else { "Gear integration, " }, eng(small, "s"), eng(g, "S")),
-            opts: gear(with_gmin(&more(o), g)),
+            words: format!("{}a maximum step of {} and gmin of {}", if gear_already { "" } else { "Gear integration, " }, eng(small, "s"), eng(g, "S")),
+            opts: with(with_gmin(&more(o), g), Method::Gear),
             max_step: small,
-            apply: if euler_already { json!({ "maxStep": small, "gmin": g }) } else { json!({ "method": "gear", "maxStep": small, "gmin": g }) },
+            apply: if gear_already { json!({ "maxStep": small, "gmin": g }) } else { json!({ "method": "gear", "maxStep": small, "gmin": g }) },
         });
+        // last resort: backward Euler, first order and strongly damped (it damps real ringing too)
+        if o.method != Method::Euler {
+            v.push(Rung {
+                words: format!("backward Euler (first order, strongly damped: it also damps real ringing), a maximum step of {} and gmin of {}", eng(small, "s"), eng(g, "S")),
+                opts: with(with_gmin(&more(o), g), Method::Euler),
+                max_step: small,
+                apply: json!({ "method": "be", "maxStep": small, "gmin": g }),
+            });
+        }
     }
     v
 }

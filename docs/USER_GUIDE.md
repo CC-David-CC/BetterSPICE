@@ -110,6 +110,35 @@ stopped.
   one-click fixes in the row: *Add ground*, *Add 1 GΩ to ground*, *Wire it*, *Delete*, *Show the tie*. A pin left open
   while you draw is counted only once the edits pause. The counts are red when there is an error and amber for
   warnings only. Examples: `E_NO_GROUND`, `E_FLOATING_NET`, `E_VSRC_LOOP`, `E_NEWTON`, `W_ISO_TIED`.
+  The tab groups the rows by severity or by part (**Group**), hides errors or warnings with the two chips, and
+  filters by code, part or text. Each row gives a one-line reason for its code and a **Guide** link. Long lists draw
+  100 rows at a time per group with a *Show more* button. Clicking a row selects the first part and frames it on the
+  canvas.
+- **Convergence doctor**: when a run stops because the solver did not converge (`E_NEWTON`, `E_SINGULAR` or
+  `E_TIMESTEP`), the engine tries again by itself and stops at the first setting that works. In order: a slower, finer
+  DC solve with more Newton iterations (gmin stepping, source stepping and pseudo-transient continuation with
+  finer increments), a larger gmin (1 nS, then 100 nS), Gear integration, a maximum step ten times smaller, and the
+  last two together with gmin. For an operating point only the first three apply. The result is the run that worked,
+  and a `W_CONVERGENCE_AIDS` row says in plain words which setting worked, names the part at fault where it can, and
+  gives a one-sentence fix (a switch that flips in no voltage range, a source edge of zero time, an ideal source on a
+  gate). When the setting can be saved, the row has a **Fix convergence** button: it writes the method, the maximum
+  step or gmin into the simulate setup as one undo step (Ctrl+Z). A run that converges the first time is never
+  touched and takes the same steps as before. In the live view the same ladder runs on a step that fails, and the
+  settings it found stay on until you reset. For vendor models Simulate has its own retry with ngspice's aids,
+  reported with the same code. An agent reads the row with `get_diags`: it carries `apply`, for example
+  `{"method": "gear", "maxStep": 2e-7}`, which can be written to `sim.simulate` with a `set` operation. The setup field
+  `gmin` in `sim.simulate` is read by the engine (default 1 pS).
+- **Rating and stress warnings**: these stand on their own, with no need to open the inspector. A part that carries a
+  rating (package and rating fields in the inspector, notes on the part) and runs over it gets a warning, a red pulse
+  on the canvas and a row: `W_OVER_POWER` (resistor, potentiometer or zener power), `W_OVER_VOLTAGE` (a capacitor's
+  working voltage, a polarised capacitor driven backwards, a diode's reverse voltage, a transistor's maximum
+  voltage), `W_OVER_CURRENT` (an inductor's rated current, a diode's forward current, a transistor's maximum
+  current) and the power of a transistor against its maximum. `W_DIODE_ACROSS_SOURCE` needs no rating: a diode or LED
+  with both pins on the two pins of a DC source, carrying more than 5 A (1 A for an LED), has nothing to limit its
+  current. A part with no rating is never warned about. In a transient the power is the average over 1 % of the run, so
+  a spike shorter than that does not count, and voltage and current are peaks. The live view shows a warning for 2.5 s
+  after the last frame that went over, so a pulsed load does not flicker. Operating points, transients and
+  `get_diags` report the same codes. The notes are not read by the simulation.
 - A few part types are not simulated by the fast engine yet: gate drivers, H-bridges, LED controllers and
   supervisors. With one of these in the circuit, the whole circuit runs on the slower JS engine, and the status
   bar says `· JS` (QA B-03).

@@ -96,16 +96,18 @@ pub enum Method {
     Trap,
     /// Backward Euler only (heavily damped, first order).
     Euler,
+    /// Gear-2 (variable-step BDF2, second order, damps ringing), with backward-Euler restarts at breakpoints.
+    Gear,
 }
 
 impl Method {
-    /// The method a Setup (F6) value names: `trap`, `gear` or `be` (also `euler`). The built-in engine has no Gear
-    /// rule: `gear` and `be` both run its backward Euler (first order, strongly damped), so both remove the
-    /// trapezoidal rule's point-to-point oscillation; only a run in ngspice integrates with Gear itself.
+    /// The method a Setup (F6) value names: `trap`, `gear` or `be` (also `euler`). `gear` is second-order Gear (BDF2,
+    /// as in ngspice, with backward-Euler restarts at breakpoints), `be` first-order backward Euler.
     pub fn from_setup(s: &str) -> Option<Method> {
         match s.trim().to_ascii_lowercase().as_str() {
             "trap" | "trapezoidal" => Some(Method::Trap),
-            "gear" | "be" | "euler" => Some(Method::Euler),
+            "gear" | "gear2" => Some(Method::Gear),
+            "be" | "euler" => Some(Method::Euler),
             _ => None,
         }
     }
@@ -185,6 +187,7 @@ impl SimOptions {
             patient: self.patient,
         };
         e.force_be = self.method == Method::Euler;
+        e.gear2 = self.method == Method::Gear;
     }
 }
 
@@ -222,13 +225,19 @@ pub fn op(c: &Circuit) -> Result<OpResult, Vec<Diag>> {
 }
 
 pub fn op_with(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
+    let secs = crate::doctor::stopwatch();
     let first = op_once(c, o);
+    let took = secs();
     let Err(errs) = first else { return first };
     if !o.rescue || !crate::doctor::is_convergence_failure(&errs) {
         return Err(errs);
     }
     let mut tried: Vec<String> = Vec::new();
+    let budget = crate::doctor::Budget::new(took);
     for r in crate::doctor::rungs(o, 0.0, false) {
+        if budget.spent() {
+            break;
+        }
         match op_once(c, &r.opts) {
             Ok(mut res) => {
                 res.diags.insert(0, crate::doctor::success(c, &errs, &r, 0.0));
@@ -295,7 +304,9 @@ pub fn series_names(c: &Circuit) -> Vec<String> {
 /// `tran_with` recording only the series with `keep[k]` set (index as in `series_names`; the others stay empty): a
 /// long run of a big circuit then holds just the signals asked for (the WASM `tranPick`).
 pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option<&[bool]>) -> Result<Waves, Vec<Diag>> {
+    let secs = crate::doctor::stopwatch();
     let first = tran_once(c, stop, max_step, o, keep);
+    let took = secs();
     // the convergence doctor runs only after a failure: a run that converges is never touched
     let Err(errs) = first else { return first };
     if !o.rescue || !crate::doctor::is_convergence_failure(&errs) {
@@ -303,8 +314,14 @@ pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Op
     }
     let ms = if max_step > 0.0 { max_step } else { stop / 50.0 };
     let mut tried: Vec<String> = Vec::new();
+    let budget = crate::doctor::Budget::new(took);
     for r in crate::doctor::rungs(o, ms, true) {
-        if stop / r.max_step > 2e7 {
+        if budget.spent() {
+            break;
+        }
+        // a smaller maximum step multiplies the work: not for a run that is already long (it would also hold ten times the
+        // points in memory)
+        if r.max_step < ms && stop / r.max_step > 2e5 {
             continue;
         }
         match tran_once(c, stop, r.max_step, &r.opts, keep) {
