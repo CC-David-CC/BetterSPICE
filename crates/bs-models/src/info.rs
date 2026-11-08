@@ -507,6 +507,31 @@ mod tests {
         assert_eq!(fmt_value(f64::NAN, "V", None, 3), "\u{2013}");
     }
 
+    /// Extreme numbers come out as the UI reader writes them (the list is the one printed by `fmtValue` in ui/src/panels/library/keyfigures.ts).
+    #[test]
+    fn extreme_numbers_are_written_like_the_ui() {
+        let cases: [(f64, &str, &str); 14] = [
+            (0.0, "V", "0 V"),
+            (1e-12, "V", "0 V"),
+            (9.99e-10, "V", "0 V"),
+            (1e-9, "V", "1 nV"),
+            (999.96, "Hz", "1 kHz"),
+            (999999.5, "Hz", "1 MHz"),
+            (123456789012.0, "Hz", "123 GHz"),
+            (1e-20, "A", "0 A"),
+            (-3e-9, "A", "-3 nA"),
+            (5e-10, "s", "500 ps"),
+            (7.5e-13, "F", "750 fF"),
+            (0.001, "Ohm", "1 m\u{3a9}"),
+            (1e9, "Ohm", "1 G\u{3a9}"),
+            (f64::INFINITY, "V", "\u{2013}"),
+        ];
+        for (v, u, want) in cases {
+            let got = fmt_value(v, u, None, 3).replace('\u{2060}', "");
+            assert_eq!(got.replace(' ', " "), want, "{v} {u}");
+        }
+    }
+
     #[test]
     fn datasheet_names_find_their_entry() {
         assert!(sheet_of("LM358").is_some());
