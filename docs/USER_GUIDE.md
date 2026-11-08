@@ -11,7 +11,7 @@ something is known to be broken, the guide says so.
 | Toolbar | file and edit buttons, drawing tools, **Run / Pause**, step, reset, sim time, **Timebase** (simulated time per real second), the **Current** dot speed, and the accurate **Simulate** group: *Simulate for*, *max step*, **Simulate (F5)**. In a narrow window the timebase shrinks to "10 ms/s ▾" and less-used groups move into **More** |
 | Library (left) | search box (**/**), source chips (All, BSPART, LTspice, PSpice, TI, ADI, HSPICE, Verified only), then the part tree: 21 families → subcategories → symbol variants → models |
 | Canvas | the schematic. While it runs, wire colour shows voltage and moving dots show current. Hover a part for a V / I / P readout |
-| Inspector (right) | the selected part: live V / I / P, model, main parameters (editable while it runs), **Assign model…**, **Quick model from datasheet** (not for resistors and capacitors), **All N parameters**, **Add to scope**, **Delete**. Programmable `ctrl` blocks get a **Code** tab; a ground gets its **Ground name** |
+| Inspector (right) | the selected part: live V / I / P, model, main parameters (editable while it runs), **Assign model…**, **Quick model from datasheet** (not for resistors and capacitors), **All N parameters**, **Add to scope**, **Delete**. Programmable `ctrl` blocks and `mcu` parts get a **Code** tab; a ground gets its **Ground name** |
 | Measurements (right) | every part's value, V, I and P, live |
 | Dock (bottom) | Scope, Bode, FFT, Logic, Console, Diagnostics, Activity |
 | Status bar | engine and its state (`Live MNA · WASM · running`; `· JS` is the fallback, `· paused`, `· halted`), ngspice state, step, cost per step, node count, frame rate, diagnostics count (red with errors, amber with warnings only) |
@@ -195,6 +195,35 @@ analyzer…** adds a channel with a threshold. Programmable `ctrl` blocks (Rhai 
 PWM / digital / DAC outputs) show their code in the inspector's **Code** tab. `log()` output goes to the
 **Console** tab, and script errors show up as `E_SCRIPT` diagnostics with the line and column. Try
 `examples/digital-control/`.
+
+### Programming a microcontroller
+
+The `mcu` part runs code you write in its **Code** tab, inside the simulated circuit. Pins are the names in your code.
+Start from a template (Blink, Button steps a PWM fan, Digital PI voltage loop and others) and wire the pins it names:
+
+```
+pin BTN in pullup
+pin FAN pwm 25kHz
+let level = 0
+
+on(BTN, FALLING, debounce: 20ms) {
+  level = (level + 1) % 4
+  duty(FAN, level / 3)
+}
+```
+
+- A name becomes a pin of the chip as soon as the code uses it. `pin VOUT = PA0 analog 12bit` names the chip pin PA0
+  as VOUT. On the ATmega328P, ATtiny85 and STM32F103 presets you can also use board names such as `D13` and `A0`.
+- The code looks like Arduino code (`pinMode`, `digitalWrite`, `analogRead`, `delay`, `millis`, `Serial.println`,
+  `fn`) and the older line statements (`LED on`, `wait 10ms`, `loop` ... `end`) still work in the same program.
+- While it runs, the pins on the symbol are coloured: red high, blue low, grey floating, orange PWM with its duty,
+  green analog with its volts. The **Pin map** under the editor lists them and adds any of them to the scope or the
+  logic analyzer.
+- Typing offers completions, pointing at a pin name shows its value now, and an error is underlined at its column with a
+  "did you mean". The Language box (Auto, MCU language, Rhai) fixes the language when Auto guesses wrong.
+- The MCU language needs the WASM engine. `ctrl` blocks keep their Rhai API.
+
+The full reference is MCU_PERIPHERALS.md.
 
 ## 11. Working with an AI agent
 

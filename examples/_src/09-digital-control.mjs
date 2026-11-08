@@ -14,6 +14,29 @@ function controller(c, id, origin, ins, outs, p) {
   return part;
 }
 
+/** A generic MCU (pins named by its program) at `origin`. VDD is tied to net `vnet`, GND to ground, and a source `vid` of `vdd` volts
+ *  from `vnet` to ground is drawn at `supplyAt`. Every other pin gets a stub of length 2 with a net label from `nets` ({ PIN: 'NET' }). */
+function mcuPart(c, id, origin, code, nets, vdd, vid, supplyAt, vnet = 'VCC') {
+  c.sym(id, 'mcu', origin, 'r', { code: code.join('\n') + '\n' });
+  const part = c.byId.get(id);
+  const xs = part.pins.map(q => q[0]), ys = part.pins.map(q => q[1]);
+  const [x0, x1, y0] = [Math.min(...xs), Math.max(...xs), Math.min(...ys)];
+  const ends = {};
+  for (const [pin, net] of Object.entries({ VDD: vnet, GND: 0, ...nets })) {
+    const q = c.pin(id, pin.toLowerCase());
+    const d = q[0] === x0 ? [-1, 0] : q[0] === x1 ? [1, 0] : q[1] === y0 ? [0, -1] : [0, 1];
+    const e = [q[0] + d[0] * 2, q[1] + d[1] * 2];
+    c.wire(q, e);
+    ends[pin] = e;
+    if (net === 0) c.gnd(e); else c.label(net, e);
+  }
+  const [sx, sy] = supplyAt;
+  c.add(vid, 'vdc', [[sx, sy], [sx, sy + 4]], { v: vdd });
+  c.wire([sx, sy - 1], [sx, sy]); c.label(vnet, [sx, sy - 1]);
+  c.wire([sx, sy + 4], [sx, sy + 5]); c.gnd([sx, sy + 5]);
+  return ends;
+}
+
 /** Floating gate driver for a high-side N-MOSFET: vcvs E (gain) with + on the gate (x, y-2) and − on the source node.
  *  Uses the same geometry as highSide(): gate on top (orientation md), drain (x-2, y), source (x+2, y). Control input label `pwm`. */
 function highSideDriven(c, mid, eid, x, y, pwm, gain = 3) {
@@ -28,7 +51,7 @@ export default function (def) {
   const cat = 'Digital control';
 
   def({ slug: 'digital-pi-buck', category: cat, name: 'Digital PI voltage loop for a buck converter',
-    description: 'U1 samples VOUT through the 30 k / 10.1 k divider (the 10.1 k in parallel with the 1 MΩ ADC input is exactly 10 k) at 20 kHz, runs a PI controller in code and sets the duty of a 100 kHz PWM. E1 is an isolated gate driver (×3). Watch VOUT settle: the 20 kHz samples fall in the valley of its 64 mV ripple, so the valley is held at 5.00 V and the mean is 5.03 V (5.07 V with a plain 10 k divider leg, which the ADC input loads); change RL and see the integrator retune the duty.',
+    description: 'U1 is a microcontroller whose pins are named in its code. It samples VOUT on VOUT_SENSE through the 30 k / 10 k divider at 20 kHz, runs a PI controller and sets the duty of GATE, a 100 kHz PWM. E1 is an isolated gate driver (×3). Watch VOUT settle: the 20 kHz samples fall in the valley of its 64 mV ripple, so the valley is held at 5.00 V and the mean is 5.03 V. Change RL and see the integrator retune the duty. Open the Code tab and point at VOUT_SENSE to see its value.',
     sim: { dt: 5e-8, speed: 2e-4, vRange: 12, simulate: { stop: 0.02, maxStep: 5e-8 } } }, c => {
     vert(c, 'V1', 'vdc', 2, 4, 16, { v: 12 });
     c.wire([2, 4], [12, 4]);
@@ -39,34 +62,35 @@ export default function (def) {
     c.wire([28, 4], [36, 4]);
     vert(c, 'C1', 'cap', 28, 4, 16, { c: 100e-6, esr: 0.1 });
     c.add('RA', 'res', [[32, 4], [32, 10]], { r: 30000 });
-    c.add('RB', 'res', [[32, 10], [32, 16]], { r: 10100 });
+    c.add('RB', 'res', [[32, 10], [32, 16]], { r: 10000 });
     c.label('FB', [32, 10]);
     vert(c, 'RL', 'res', 36, 4, 16, { r: 5 });
     c.wire([2, 16], [36, 16]);
     c.gnd([8, 16]);
-    controller(c, 'U1', [14, 20], ['FB'], ['PWM'], { fs: 20000, bits: 12, vref: 3.3, vhi: 3.3, code: [
+    const u1 = mcuPart(c, 'U1', [14, 28], [
       '// Digital PI voltage loop: 12 V -> 5 V buck.',
-      '// ain[0] = VOUT / 4 (divider RA 30 k, RB 10.1 k: in parallel with the 1 M ADC input it is 10 k). out0 = PWM to the isolated gate driver E1.',
-      'fn init(s) {',
-      '    s.target = 5.0;           // output set point, volts',
-      '    s.kp = 0.005;             // proportional gain, duty per volt of error',
-      '    s.ki = 150.0;             // integral gain, duty per volt-second',
-      '    s.dt = 1.0 / 20000.0;     // sample period = 1 / fs',
-      '    s.integ = 0.35;           // start below the expected duty (5/12) for a soft start',
-      '    s.k = 0;                  // sample counter for the Console log',
+      '// VOUT goes through the divider RA 30 k, RB 10 k into VOUT_SENSE, so the pin sees VOUT / 4.',
+      '// GATE is the PWM to the isolated gate driver E1.',
+      'const DIVIDER = 4.0                      // (RA + RB) / RB, named here instead of a magic number in the loop',
+      'pin VOUT_SENSE = PA0 analog 12bit        // the name in the code, the chip pin it is wired to',
+      'pin GATE       = PA8 pwm 100kHz',
+      '',
+      'let target = 5.0        // output set point, volts',
+      'let kp = 0.005          // proportional gain, duty per volt of error',
+      'let ki = 150.0          // integral gain, duty per volt-second',
+      'let integ = 0.35        // start below the expected duty (5/12) for a soft start',
+      '',
+      'every(50us) {           // the 20 kHz sample, dt is this period in seconds',
+      '  let vout = volts(VOUT_SENSE) * DIVIDER                    // undo the divider',
+      '  let err = target - vout',
+      '  integ = constrain(integ + ki * err * dt, 0, 0.9)          // integrator with anti-windup clamp',
+      '  duty(GATE, constrain(integ + kp * err, 0, 0.9))           // never 100 %: keeps the driver model honest',
       '}',
-      'fn step(s, t, ain) {',
-      '    let vout = ain[0] * 4.0;                                  // undo the divider',
-      '    let err = s.target - vout;',
-      '    s.integ = clamp(s.integ + s.ki * err * s.dt, 0.0, 0.9);   // integrator with anti-windup clamp',
-      '    let duty = clamp(s.integ + s.kp * err, 0.0, 0.9);         // never 100 %: keeps the driver model honest',
-      '    pwm(0, 100000.0, duty);                                   // channel 0, 100 kHz',
-      '    s.k += 1;',
-      '    if s.k >= 20 { s.k = 0; log("t " + t + "  duty " + duty + "  Vout " + vout); }   // every 1 ms to the Console',
-      '}',
-    ].join('\n') });
+      '',
+      'every(1ms) { Serial.println("t", time, "duty", duty(GATE), "Vout", vout) }   // every 1 ms to the Console',
+    ], { VOUT_SENSE: 'FB', GATE: 'PWM' }, 3.3, 'V3', [26, 28], 'VCC');
     c.label('SW', [18, 4]).label('VOUT', [36, 4]);
-    c.v('V out', [36, 4]).v('V SW', [18, 4]).v('PWM', [20, 20]).i('I L1', 'L1');
+    c.v('V out', [36, 4]).v('V SW', [18, 4]).v('PWM', u1.GATE).i('I L1', 'L1');
   });
 
   def({ slug: 'adc-led-dimmer', category: cat, name: 'ADC-feedback LED current dimmer',
@@ -108,7 +132,7 @@ export default function (def) {
   });
 
   def({ slug: 'mppt-boost', category: cat, name: 'Perturb-and-observe MPPT boost into a 24 V battery',
-    description: 'The "solar panel" is 20 V behind 10 Ω, so it delivers most power (10 W) at 10 V. U1 measures panel voltage and current, nudges the boost duty every millisecond (the 10.1 k divider leg is 10 k with the 1 MΩ ADC input) and reverses when the power drops. Watch V panel walk from 15 V down to about 10 V and the power settle near 10 W.',
+    description: 'The "solar panel" is 20 V behind 10 Ω, so it delivers most power (10 W) at 10 V. U1 is a microcontroller whose pins are named in its code. It measures panel voltage (VSENSE, through the 90 k / 10 k divider) and current (ISENSE), nudges the boost duty on GATE every millisecond and reverses when the power drops. Watch V panel walk from 15 V down to about 10 V and the power settle near 10 W.',
     sim: { dt: 5e-8, speed: 2e-3, vRange: 26, simulate: { stop: 0.1, maxStep: 1e-7 } } }, c => {
     vert(c, 'VPV', 'vdc', 2, 2, 10, { v: 20 });
     horz(c, 'RPV', 'res', 2, 2, 8, { r: 10 });
@@ -132,7 +156,7 @@ export default function (def) {
     c.gnd([20, 14]);
     // sense: divider for voltage, vcvs as a current-sense amplifier: 20 × (0 − V(PVN)) = 20 × I·RS
     c.add('RA', 'res', [[36, 2], [36, 6]], { r: 90000 });
-    c.add('RB', 'res', [[36, 6], [36, 10]], { r: 10100 });
+    c.add('RB', 'res', [[36, 6], [36, 10]], { r: 10000 });
     c.wire([36, 2], [34, 2]); c.label('PV', [34, 2]);
     c.wire([36, 10], [36, 12]); c.gnd([36, 12]);
     c.wire([36, 6], [38, 6]); c.label('VSENSE', [38, 6]);
@@ -142,38 +166,40 @@ export default function (def) {
     c.wire([46, 18], [46, 20]); c.gnd([46, 20]);
     c.wire([46, 14], [48, 14]); c.label('ISENSE', [48, 14]);
     c.label('PV', [10, 2]);
-    controller(c, 'U1', [47, 3], ['VSENSE', 'ISENSE'], ['PWM'], { fs: 10000, bits: 12, vref: 3.3, vhi: 5, code: [
+    mcuPart(c, 'U1', [56, 26], [
       '// Perturb-and-observe maximum power point tracking.',
-      '// ain[0] = V_PV / 10 (RA 90 k, RB 10.1 k: in parallel with the 1 M ADC input it is 10 k); ain[1] = 20 * I_PV * 0.05 ohm (E1 sense amplifier).',
-      '// out0 = PWM to the boost switch M1. Boost: V_PV = V_BAT * (1 - duty), so more duty = lower panel voltage.',
-      'fn init(s) {',
-      '    s.duty = 0.30;            // start with the panel near open circuit',
-      '    s.p_last = 0.0;',
-      '    s.dir = 1.0;              // +1 = increase duty',
-      '    s.n = 0;',
-      '    s.m = 0;',
+      '// VSENSE = V_PV / 10 (RA 90 k, RB 10 k). ISENSE = 20 * I_PV * 0.05 ohm (the E1 sense amplifier).',
+      '// GATE is the PWM to the boost switch M1. Boost: V_PV = V_BAT * (1 - duty), so more duty = lower panel voltage.',
+      'const V_DIVIDER = 10.0',
+      'const I_PER_VOLT = 1.0 / (20.0 * 0.05)  // amps per volt at ISENSE',
+      'pin VSENSE = PA0 analog 12bit',
+      'pin ISENSE = PA1 analog 12bit',
+      'pin GATE   = PA8 pwm 100kHz',
+      '',
+      'let d = 0.30             // duty: start with the panel near open circuit',
+      'let p_last = 0',
+      'let dir = 1              // +1 = increase duty',
+      'let n = 0',
+      '',
+      'setup { duty(GATE, d) }',
+      '',
+      'every(1ms) {             // perturb every 1 ms so the converter settles first',
+      '  let v = volts(VSENSE) * V_DIVIDER',
+      '  let i = volts(ISENSE) * I_PER_VOLT',
+      '  let p = v * i',
+      '  if (p < p_last) { dir = -dir }            // power fell: go the other way',
+      '  p_last = p',
+      '  d = constrain(d + 0.01 * dir, 0.05, 0.90)',
+      '  duty(GATE, d)',
+      '  n++',
+      '  if (n >= 10) { n = 0; Serial.println("P_PV", p, "W  V_PV", v, "V  duty", d) }   // every 10 ms',
       '}',
-      'fn step(s, t, ain) {',
-      '    let v = ain[0] * 10.0;',
-      '    let i = ain[1] / (20.0 * 0.05);',
-      '    let p = v * i;',
-      '    s.n += 1;',
-      '    if s.n >= 10 {                              // perturb every 1 ms so the converter settles first',
-      '        s.n = 0;',
-      '        if p < s.p_last { s.dir = -s.dir; }     // power fell: go the other way',
-      '        s.p_last = p;',
-      '        s.duty = clamp(s.duty + 0.01 * s.dir, 0.05, 0.90);',
-      '        s.m += 1;',
-      '        if s.m >= 10 { s.m = 0; log("P_PV " + p + " W  V_PV " + v + " V  duty " + s.duty); }   // every 10 ms',
-      '    }',
-      '    pwm(0, 100000.0, s.duty);',
-      '}',
-    ].join('\n') });
+    ], { VSENSE: 'VSENSE', ISENSE: 'ISENSE', GATE: 'PWM' }, 5, 'V5', [66, 26], 'VCC');
     c.v('V panel', [10, 2]).v('I panel (sense)', [48, 14]).i('I battery', 'VB').i('I L1', 'L1');
   });
 
   def({ slug: 'pwm-motor-speed-loop', category: cat, name: 'PWM motor speed loop (PI)',
-    description: 'The DC motor is RA + LA + back-EMF E1. Its mechanics are an RC: E2 turns the current (via RS) into torque/B, RM-CM give the inertia time constant J/B = 0.1 s, and the SPEED node reads ω/100 (the 111.1 k divider leg is 100 k with the 1 MΩ ADC input, so TACH = SPEED / 4). U1 runs a PI loop that steps the speed target between 400 and 800 rad/s every second.',
+    description: 'The DC motor is RA + LA + back-EMF E1. Its mechanics are an RC: E2 turns the current (via RS) into torque/B, RM-CM give the inertia time constant J/B = 0.1 s, and the SPEED node reads ω/100 (the 100 k divider leg makes TACH = SPEED / 4). U1 is a microcontroller whose pins are named in its code. It runs a PI loop on TACH and drives GATE, a 5 kHz PWM, and steps the speed target between 400 and 800 rad/s every second.',
     sim: { dt: 1e-5, speed: 0.2, vRange: 12, simulate: { stop: 3, maxStep: 1e-5 } } }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 22, { v: 12 });
     c.wire([2, 2], [16, 2]);
@@ -209,31 +235,34 @@ export default function (def) {
     c.gnd([38, 10]);
     c.label('SPEED', [42, 4]);
     c.add('RT', 'res', [[42, 4], [42, 8]], { r: 300000 });
-    c.add('RB', 'res', [[42, 8], [42, 12]], { r: 111100 });
+    c.add('RB', 'res', [[42, 8], [42, 12]], { r: 100000 });
     c.gnd([42, 12]);
     c.wire([42, 8], [44, 8]); c.label('TACH', [44, 8]);
-    controller(c, 'U1', [34, 16], ['TACH'], ['PWM'], { fs: 1000, bits: 12, vref: 3.3, vhi: 5, code: [
-      '// PI speed loop. ain[0] = SPEED / 4 (RT 300 k, RB 111.1 k: in parallel with the 1 M ADC input it is 100 k); SPEED volts = rad/s / 100.',
-      '// out0 = 5 kHz PWM to the low-side switch M1.',
-      'fn init(s) {',
-      '    s.kp = 0.05;              // duty per (rad/s / 100) of error',
-      '    s.ki = 0.8;               // duty per (rad/s / 100) per second',
-      '    s.dt = 1.0 / 1000.0;',
-      '    s.integ = 0.0;',
-      '    s.n = 0;',
+    const u1 = mcuPart(c, 'U1', [34, 22], [
+      '// PI speed loop. TACH = SPEED / 4 (RT 300 k, RB 100 k). SPEED volts = rad/s / 100.',
+      '// GATE is a 5 kHz PWM to the low-side switch M1.',
+      'const DIVIDER = 4.0',
+      'pin TACH = PA0 analog 12bit',
+      'pin GATE = PA8 pwm 5kHz',
+      '',
+      'let kp = 0.05           // duty per (rad/s / 100) of error',
+      'let ki = 0.8            // duty per (rad/s / 100) per second',
+      'let integ = 0.0',
+      'let n = 0',
+      '',
+      'every(1ms) {            // the 1 kHz control loop',
+      '  let target = 4.0                                   // 400 rad/s',
+      '  if (time % 2.0 >= 1.0) { target = 8.0 }            // 800 rad/s in the second half of every 2 s',
+      '  let speed = volts(TACH) * DIVIDER',
+      '  let err = target - speed',
+      '  integ = constrain(integ + ki * err * dt, 0, 1.0)',
+      '  let d = constrain(integ + kp * err, 0, 0.98)',
+      '  duty(GATE, d)',
+      '  n++',
+      '  if (n >= 100) { n = 0; Serial.println("target", target * 100, "rad/s  speed", speed * 100, "rad/s  duty", d) }   // every 0.1 s',
       '}',
-      'fn step(s, t, ain) {',
-      '    let target = if (t % 2.0) < 1.0 { 4.0 } else { 8.0 };   // 400 / 800 rad/s',
-      '    let speed = ain[0] * 4.0;',
-      '    let err = target - speed;',
-      '    s.integ = clamp(s.integ + s.ki * err * s.dt, 0.0, 1.0);',
-      '    let duty = clamp(s.integ + s.kp * err, 0.0, 0.98);',
-      '    pwm(0, 5000.0, duty);',
-      '    s.n += 1;',
-      '    if s.n >= 100 { s.n = 0; log("target " + target * 100.0 + " rad/s  speed " + speed * 100.0 + " rad/s  duty " + duty); }   // every 0.1 s',
-      '}',
-    ].join('\n') });
-    c.v('Speed (rad/s ÷ 100)', [42, 4]).i('I motor', 'RA').v('PWM', [40, 16]);
+    ], { TACH: 'TACH', GATE: 'PWM' }, 5, 'V5', [44, 22], 'VCC');
+    c.v('Speed (rad/s ÷ 100)', [42, 4]).i('I motor', 'RA').v('PWM', u1.GATE);
   });
 
   def({ slug: 'sigma-delta-modulator', category: cat, name: 'First-order sigma-delta modulator',

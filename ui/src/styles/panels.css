@@ -180,6 +180,27 @@
 .code-tools { display: flex; gap: 8px; align-items: center; min-width: 0; } .code-tools select { height: 26px; flex: none; } .code-hint { font-size: 11px; color: var(--muted); min-width: 0; }
 .code-ref { font-size: 11px; color: var(--muted); } .code-ref summary { cursor: pointer; font-weight: 600; color: var(--text); }
 .code-ref table { border-collapse: collapse; width: 100%; margin-top: 6px; } .code-ref td { padding: 2px 6px 2px 0; vertical-align: top; } .code-ref code { font-family: 'JetBrains Mono', monospace; color: var(--text); white-space: nowrap; }
+/* code editor help: error underline, completions, hover, pin map */
+.code-hl .tk-ul { text-decoration: underline wavy var(--danger); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.code-meas { position: absolute; visibility: hidden; white-space: pre; pointer-events: none; left: 0; top: 0; }
+.code-comp { position: absolute; z-index: 5; margin: 0; padding: 2px; list-style: none; min-width: 220px; max-width: 420px; background: var(--panel, var(--ground)); border: 1px solid var(--rule); border-radius: var(--radius-surface); box-shadow: 0 4px 14px rgba(0,0,0,.35); font-size: 11px; }
+.code-comp li { display: flex; gap: 8px; align-items: baseline; padding: 2px 6px; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.code-comp li b { font-weight: 600; color: var(--text); flex: none; }
+.code-comp li span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.code-comp li.sel { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.code-comp li.k-pin b { color: var(--accent); }
+.code-tip { position: absolute; z-index: 6; max-width: 360px; padding: 4px 8px; background: var(--panel, var(--ground)); border: 1px solid var(--rule); border-radius: var(--radius-surface); box-shadow: 0 4px 14px rgba(0,0,0,.35); font: 11px/1.4 var(--font, inherit); color: var(--text); pointer-events: none; white-space: normal; }
+.code-status .code-err { all: unset; cursor: pointer; color: var(--danger); font-size: 11px; display: block; }
+.code-status .code-err:hover { text-decoration: underline; }
+.code-pins { font-size: 11px; color: var(--muted); } .code-pins summary { cursor: pointer; font-weight: 600; color: var(--text); }
+.code-pins table { border-collapse: collapse; width: 100%; margin-top: 6px; } .code-pins th { text-align: left; font-weight: 500; color: var(--faint); padding: 0 6px 2px 0; }
+.code-pins td { padding: 2px 6px 2px 0; vertical-align: middle; font-variant-numeric: tabular-nums; } .code-pins td.acts { white-space: nowrap; text-align: right; }
+.code-pins .st-high { color: #ef4444; } .code-pins .st-low { color: #3b82f6; } .code-pins .st-pwm { color: #ff8800; } .code-pins .st-analog { color: #22c55e; }
+.code-pins .linklike { all: unset; cursor: pointer; font-family: 'JetBrains Mono', monospace; color: var(--accent); } .code-pins .linklike:hover { text-decoration: underline; }
+.code-pins .mini { height: 20px; padding: 0 6px; font-size: 10px; margin-left: 4px; border: 1px solid var(--rule); border-radius: var(--radius-control, 3px); background: transparent; color: var(--text); cursor: pointer; }
+.code-pins .mini:disabled { color: var(--faint); cursor: default; }
+.code-ref .cheat th { text-align: left; font-weight: 500; color: var(--faint); } .code-ref .cheat code { white-space: normal; }
+.code-ref details { margin-top: 6px; } .code-ref p { margin: 6px 0 0; }
 
 /* ---------- measurements ---------- */
 table.meas { width: 100%; border-collapse: collapse; }

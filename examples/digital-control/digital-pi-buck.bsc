@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Digital PI voltage loop for a buck converter",
   "category": "Digital control",
-  "description": "U1 samples VOUT through the 30 k / 10.1 k divider (the 10.1 k in parallel with the 1 MΩ ADC input is exactly 10 k) at 20 kHz, runs a PI controller in code and sets the duty of a 100 kHz PWM. E1 is an isolated gate driver (×3). Watch VOUT settle: the 20 kHz samples fall in the valley of its 64 mV ripple, so the valley is held at 5.00 V and the mean is 5.03 V (5.07 V with a plain 10 k divider leg, which the ADC input loads); change RL and see the integrator retune the duty.",
+  "description": "U1 is a microcontroller whose pins are named in its code. It samples VOUT on VOUT_SENSE through the 30 k / 10 k divider at 20 kHz, runs a PI controller and sets the duty of GATE, a 100 kHz PWM. E1 is an isolated gate driver (×3). Watch VOUT settle: the 20 kHz samples fall in the valley of its 64 mV ripple, so the valley is held at 5.00 V and the mean is 5.03 V. Change RL and see the integrator retune the duty. Open the Code tab and point at VOUT_SENSE to see its value.",
   "sim": {"dt":5e-8,"speed":0.0002,"vRange":12,"simulate":{"stop":0.02,"maxStep":5e-8}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},
@@ -13,37 +13,42 @@
     {"id":"L1","type":"ind","pins":[[22,4],[26,4]],"p":{"l":0.000047,"dcr":0.03}},
     {"id":"C1","type":"cap","pins":[[28,8],[28,12]],"p":{"c":0.0001,"esr":0.1}},
     {"id":"RA","type":"res","pins":[[32,4],[32,10]],"p":{"r":30000}},
-    {"id":"RB","type":"res","pins":[[32,10],[32,16]],"p":{"r":10100}},
+    {"id":"RB","type":"res","pins":[[32,10],[32,16]],"p":{"r":10000}},
     {"id":"RL","type":"res","pins":[[36,8],[36,12]],"p":{"r":5}},
     {"id":"GND2","type":"gnd","pins":[[8,16]]},
-    {"id":"U1","type":"ctrl","pins":[[10,20],[18,20],[14,23]],"p":{"inputs":1,"outputs":1,"fs":20000,"bits":12,"vref":3.3,"vhi":3.3,"code":"// Digital PI voltage loop: 12 V -> 5 V buck.\n// ain[0] = VOUT / 4 (divider RA 30 k, RB 10.1 k: in parallel with the 1 M ADC input it is 10 k). out0 = PWM to the isolated gate driver E1.\nfn init(s) {\n    s.target = 5.0;           // output set point, volts\n    s.kp = 0.005;             // proportional gain, duty per volt of error\n    s.ki = 150.0;             // integral gain, duty per volt-second\n    s.dt = 1.0 / 20000.0;     // sample period = 1 / fs\n    s.integ = 0.35;           // start below the expected duty (5/12) for a soft start\n    s.k = 0;                  // sample counter for the Console log\n}\nfn step(s, t, ain) {\n    let vout = ain[0] * 4.0;                                  // undo the divider\n    let err = s.target - vout;\n    s.integ = clamp(s.integ + s.ki * err * s.dt, 0.0, 0.9);   // integrator with anti-windup clamp\n    let duty = clamp(s.integ + s.kp * err, 0.0, 0.9);         // never 100 %: keeps the driver model honest\n    pwm(0, 100000.0, duty);                                   // channel 0, 100 kHz\n    s.k += 1;\n    if s.k >= 20 { s.k = 0; log(\"t \" + t + \"  duty \" + duty + \"  Vout \" + vout); }   // every 1 ms to the Console\n}"}},
-    {"id":"GND3","type":"gnd","pins":[[14,23]]}
+    {"id":"U1","type":"mcu","pins":[[14,24],[14,32],[9,28],[19,28]],"p":{"code":"// Digital PI voltage loop: 12 V -> 5 V buck.\n// VOUT goes through the divider RA 30 k, RB 10 k into VOUT_SENSE, so the pin sees VOUT / 4.\n// GATE is the PWM to the isolated gate driver E1.\nconst DIVIDER = 4.0                      // (RA + RB) / RB, named here instead of a magic number in the loop\npin VOUT_SENSE = PA0 analog 12bit        // the name in the code, the chip pin it is wired to\npin GATE       = PA8 pwm 100kHz\n\nlet target = 5.0        // output set point, volts\nlet kp = 0.005          // proportional gain, duty per volt of error\nlet ki = 150.0          // integral gain, duty per volt-second\nlet integ = 0.35        // start below the expected duty (5/12) for a soft start\n\nevery(50us) {           // the 20 kHz sample, dt is this period in seconds\n  let vout = volts(VOUT_SENSE) * DIVIDER                    // undo the divider\n  let err = target - vout\n  integ = constrain(integ + ki * err * dt, 0, 0.9)          // integrator with anti-windup clamp\n  duty(GATE, constrain(integ + kp * err, 0, 0.9))           // never 100 %: keeps the driver model honest\n}\n\nevery(1ms) { Serial.println(\"t\", time, \"duty\", duty(GATE), \"Vout\", vout) }   // every 1 ms to the Console\n"}},
+    {"id":"GND3","type":"gnd","pins":[[14,34]]},
+    {"id":"V3","type":"vdc","pins":[[26,28],[26,32]],"p":{"v":3.3}},
+    {"id":"GND4","type":"gnd","pins":[[26,33]]}
   ],
   "wires": [
     [2,4,2,8], [2,12,2,16], [2,4,12,4], [14,-3,17,-3], [17,-3,17,4], [10,0,12,0],
     [9,-2,12,-2], [16,4,17,4], [17,4,18,4], [18,4,20,4], [20,4,20,8], [20,12,20,16],
     [20,4,22,4], [26,4,28,4], [28,4,32,4], [32,4,36,4], [28,4,28,8], [28,12,28,16],
     [36,4,36,8], [36,12,36,16], [2,16,8,16], [8,16,20,16], [20,16,28,16], [28,16,32,16],
-    [32,16,36,16], [8,20,10,20], [18,20,20,20]
+    [32,16,36,16], [14,22,14,24], [14,32,14,34], [7,28,9,28], [19,28,21,28], [26,27,26,28],
+    [26,32,26,33]
   ],
   "labels": [
     {"name":"PWM","at":[10,0]},
     {"name":"FB","at":[32,10]},
-    {"name":"FB","at":[8,20]},
-    {"name":"PWM","at":[20,20]},
+    {"name":"VCC","at":[14,22]},
+    {"name":"FB","at":[7,28]},
+    {"name":"PWM","at":[21,28]},
+    {"name":"VCC","at":[26,27]},
     {"name":"SW","at":[18,4]},
     {"name":"VOUT","at":[36,4]}
   ],
   "probes": [
     {"label":"V out","kind":"v","at":[36,4]},
     {"label":"V SW","kind":"v","at":[18,4]},
-    {"label":"PWM","kind":"v","at":[20,20]},
+    {"label":"PWM","kind":"v","at":[21,28]},
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
     {"kind":"text","at":[45.4,-3.7],"text":"WHAT IT DOES: turns 12 V into about\n5 V for a 5 ohm load and holds it\nthere when the load changes. The\ncontroller is a small program, not\nanalog parts.","explain":true},
-    {"kind":"text","at":[45.4,0.9],"text":"HOW IT WORKS: M1 switches the 12 V on and off\n100,000 times a second, D1 carries L1's current\nwhile M1 is off, and L1 with C1 average the\npulses to 12 V times the duty (the fraction of\ntime M1 is on). RA and RB divide VOUT by 4 into\nFB. U1 reads FB 20,000 times a second,\nmultiplies by 4 to get VOUT and subtracts it\nfrom the 5 V target to get the error. Its PI\ncontroller sets the duty from two terms: a\nproportional term of 0.005 per volt of error,\nwhich reacts at once, and an integral term that\nadds 150 x error / 20,000 to a running total\neach sample, which only stops growing when the\nerror is zero. E1 boosts the 3.3 V pulse by 3 so\nit can drive M1. Example: at 0.5 ms VOUT is 4.63\nV, so the error is 0.37 V. Each sample the total\ngrows by 150 x 0.37 / 20,000 = 0.0028 (a quarter\nof a point of duty) and the proportional term\nadds 0.0019. The duty keeps rising until VOUT\nreaches the target.","explain":true},
-    {"kind":"text","at":[45.4,16.3],"text":"WATCH: V out rises from 4.63 V at\n0.5 ms to 5.00 V by 4 ms. It ripples\nby 64 mV, and U1 samples at 20 kHz,\nin the valley of that ripple, so the\nvalley sits at 5.00 V and the mean\nis 5.03 V. (RB is 10.1 k so that,\nwith U1's 1 Mohm input, the lower\ndivider leg is exactly 10 k.) The\nPWM duty settles at 43.7 %.\n\nTRY: halve RL to 2.5 ohm, doubling\nthe load current from 1 A to 2 A.\nThe valley of V out stays at 5.00 V\nwhile the integrator moves the duty\nfrom 43.7 % to 44.2 %.","explain":true},
+    {"kind":"text","at":[45.4,0.9],"text":"HOW IT WORKS: M1 switches the 12 V on and off\n100,000 times a second, D1 carries L1's current\nwhile M1 is off, and L1 with C1 average the\npulses to 12 V times the duty (the fraction of\ntime M1 is on). RA and RB divide VOUT by 4 into\nFB. U1 reads FB on its VOUT_SENSE pin 20,000\ntimes a second, multiplies by 4 to get VOUT and\nsubtracts it from the 5 V target to get the\nerror. Its PI controller sets the duty from two\nterms: a proportional term of 0.005 per volt of\nerror, which reacts at once, and an integral\nterm that adds 150 x error / 20,000 to a running\ntotal each sample, which only stops growing when\nthe error is zero. E1 boosts the 3.3 V pulse by\n3 so it can drive M1. Example: at 0.5 ms VOUT is\n4.63 V, so the error is 0.37 V. Each sample the\ntotal grows by 150 x 0.37 / 20,000 = 0.0028 (a\nquarter of a point of duty) and the proportional\nterm adds 0.0019. The duty keeps rising until\nVOUT reaches the target.","explain":true},
+    {"kind":"text","at":[45.4,16.3],"text":"WATCH: V out rises from 4.63 V at\n0.5 ms to 5.00 V by 4 ms. It ripples\nby 64 mV, and U1 samples at 20 kHz,\nin the valley of that ripple, so the\nvalley sits at 5.00 V and the mean\nis 5.03 V. (RB is 10 k, so the\ndivider is exactly 4:1.) The PWM\nduty settles at 43.7 %.\n\nTRY: halve RL to 2.5 ohm, doubling\nthe load current from 1 A to 2 A.\nThe valley of V out stays at 5.00 V\nwhile the integrator moves the duty\nfrom 43.7 % to 44.2 %.","explain":true},
     {"kind":"text","at":[4,6.5],"text":"Power stage: M1 chops\nthe 12 V, D1 and L1\nkeep the current\nflowing when M1 is\noff, C1 smooths it. RL\nis the load.","explain":true},
     {"kind":"text","at":[38,5.5],"text":"RA and RB divide VOUT\nby 4: U1 sees 1.25 V\nat 5 V.","explain":true},
     {"kind":"text","at":[24,19],"text":"U1 samples FB at 20 kHz and runs the\nPI loop (kp 0.005, ki 150). Its output\nis the 100 kHz PWM.","explain":true}

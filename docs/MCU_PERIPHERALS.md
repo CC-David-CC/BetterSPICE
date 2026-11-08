@@ -78,13 +78,100 @@ Errors name the line and say what to write, e.g. `U1 line 3 col 3: FAN is a pwm 
 `W_MCU_PIN` (floating input, over-current, shorted output), `W_MCU_BUS` (missing I2C pull-up, NACK, framing error,
 floating SPI CS, unacknowledged CAN frame).
 
+## Arduino style
+
+The same language also reads like the code you would flash. Both styles run on one engine and can be mixed in one
+program. A program counts as Arduino style when it uses braces, semicolons, `let` / `const` / `fn`, `setup`, or a call such
+as `digitalWrite(LED, HIGH)`. Everything is turned into the line statements above before it runs, so the timing and
+the electrical behaviour are the same, and an error still names the line and column you wrote.
+
+```
+const DIVIDER = 4.0                      // the divider ratio, so the loop works in output volts
+pin VOUT_SENSE = PA0 analog 12bit        // the name in the code, the chip pin it is wired to
+pin GATE       = PA8 pwm 100kHz
+let target = 5.0, kp = 0.005, ki = 150, integ = 0.35
+
+every(50us) {                            // dt is this period in seconds
+  let vout = volts(VOUT_SENSE) * DIVIDER
+  let err = target - vout
+  integ = constrain(integ + ki * err * dt, 0, 0.9)
+  duty(GATE, constrain(integ + kp * err, 0, 0.9))
+}
+every(1ms) { Serial.println("Vout", vout, "duty", duty(GATE)) }
+```
+
+| Write | Meaning |
+|---|---|
+| `setup { ... }`, `loop { ... }` | `setup` runs once, `loop` repeats (a pass that lets no time go by lasts `tick`, 1 ms). `void setup() { ... }` and `void loop() { ... }` work too, and `setup` may come after `loop` in the file |
+| `every(50us) { ... }`, `every(20kHz) { ... }` | periodic block. Inside it `dt` is the period in seconds |
+| `on(BTN, FALLING) { ... }`, `on(BTN, FALLING, debounce: 20ms) { ... }` | edge block (`RISING`, `FALLING`, `CHANGE`). `debounce:` ignores a later edge that comes within that time of the last one that counted |
+| `attachInterrupt(BTN, handler, FALLING)` | calls `fn handler()` at each edge, with an optional fourth value for the debounce time |
+| `pinMode(PIN, OUTPUT)` | `OUTPUT`, `INPUT`, `INPUT_PULLUP`, `INPUT_PULLDOWN`. Sets the role of a pin |
+| `digitalWrite(PIN, HIGH)`, `toggle(PIN)` | set or flip an output. `digitalWrite(PIN, expr)` writes true or false |
+| `digitalRead(PIN)` | 0 or 1 |
+| `analogRead(PIN)` | ADC counts (the pin's `bits`, 12 by default). `volts(PIN)` is the same reading in volts. `analogReadResolution(10)` sets the bits of the pins that do not say |
+| `analogWrite(PIN, 0..255)` | PWM duty as Arduino counts it. `duty(PIN, 0..1)` sets the duty, `duty(PIN)` reads it |
+| `pwm(PIN, 25kHz, 0.4)` | frequency and duty. The frequency must be a number and is fixed where the pin is first declared or used. A pin with no frequency runs at 490 Hz |
+| `dac(PIN, 1.2V)` | DAC output |
+| `delay(500)`, `delay(5ms)`, `delayMicroseconds(50)` | a bare number in `delay` is milliseconds, as in Arduino. A value with a unit keeps it. A variable in `delay` is milliseconds |
+| `millis()`, `micros()` | whole milliseconds or microseconds since start. `time` is still seconds |
+| `Serial.println("v", x)`, `Serial.print(...)`, `print(...)` | a line in the Console. `Serial.begin(9600)` is accepted and does nothing |
+| `let x = 0`, `int n = 3`, `float k = 1.5`, `const LIMIT = 30` | variables are global numbers. Inside a `fn` they are local to that call |
+| `x++`, `x--`, `x += 2`, `x -= 2`, `x *= 2`, `x /= 2` | one statement on its own line |
+| `if (c) { ... } else if (c) { ... } else { ... }`, `if (c) stmt` | conditions use `&&`, `\|\|`, `!`, `==`, `!=` or the words `and`, `or`, `not` |
+| `while (c) { ... }`, `repeat (8) { ... }` | loops. There is no `for`, use `repeat` or `while` |
+| `fn name(a, b) { ... return a + b }` | a helper. `return` must be the last statement of its branch, a function cannot call itself, and the call is copied in place, so each call has its own variables. Calls are not allowed in `while` or `else if` conditions |
+| `constrain(x, lo, hi)`, `clamp`, `map`, `min`, `max`, `abs`, `round`, `floor` | maths |
+
+**Pins by name.** A name becomes a pin of the chip the moment the code uses it. `pin NAME kind` and `pinMode` say what it is.
+Otherwise the way it is used decides: `analogRead(P)` makes P an analog input, `digitalWrite(P, ...)` an output,
+`digitalRead(P)` or `on(P, ...)` an input, `pwm(P, ...)` or `analogWrite(P, ...)` a PWM output. Using one pin in
+two ways is an error that names both lines. `const LED = PA5` and `pin LED = PA5 out` name the chip pin PA5 as LED in
+the code. A typing mistake in a name makes a new pin on the generic chip, which shows on the symbol, and an error on a
+preset, with a "did you mean".
+
+**Pin kinds** accept `12bit` as well as `bits 12`: `pin POT analog 12bit`.
+
+**Language tag.** The Code tab has a Language box: Auto, MCU language or Rhai. Auto reads the code with comments and
+strings left out: a program that defines `fn init(` or `fn step(`, or any `fn name(` with nothing of the MCU language
+in it, is Rhai. Anything else is the MCU language, so `fn` can be used for helpers. The choice is stored in the part
+parameter `lang` (`mcu`, `rhai` or `auto`).
+
+**Not in Arduino style yet:** arrays, strings as values, `for`, `switch`, recursion, changing a PWM frequency while
+the program runs, ADC triggered by the PWM counter and comparators (those stay on the Rhai `ctrl` block).
+
 ## Pins on the schematic
 
 The generic `mcu` symbol shows VDD (top), GND (bottom) and the declared pins in declaration order: inputs (`in`,
 `analog`, UART RX, SPI MISO, CAN RX) on the left, the rest on the right. Editing the code re-draws the chip; wires
-stay on the pins that keep their name. On a preset (ATmega328P, ATtiny85, STM32F103) the declared names must be pin
-names of the chip (`pin PB5 out`). A program with `fn name(...)` is the old Rhai ctrl API (`pinmap` maps its
-channels), so old circuits keep working.
+stay on the pins that keep their name. On a preset (ATmega328P, ATtiny85, STM32F103) a declared name is a pin of the
+chip (`pin PB5 out`), a board name (`pin LED = D13 out`, `A0`, `LED_BUILTIN`) or a name of your own for a chip pin
+(`pin VOUT_SENSE = PA0 analog`). Board names: Arduino Uno numbering on the ATmega328P (D0 to D13, A0 to A7), the
+ATtiny core numbering on the ATtiny85 (D0 to D5, A0 to A3) and A0 to A9 plus LED_BUILTIN (PC13) on the Blue Pill.
+The symbol keeps the chip's own pin name and draws the name from your code next to the lead, in small type. On the generic chip the
+declared name is the pin and the label after `=` is drawn next to it.
+
+While the simulation runs, each pin the code uses gets a dot where its lead meets the box: red for high, blue for low,
+grey for floating, orange for PWM (with its duty in percent next to it) and green for an analog pin (with its volts).
+The Code tab lists the same pins in a **Pin map** table with their role, their value now and two buttons,
+**Scope** (adds the pin voltage to the scope) and **Logic** (adds it to the logic analyzer).
+
+A program that defines `fn init(` or `fn step(` is the old Rhai ctrl API (`pinmap` maps its channels), so old circuits
+keep working. A comment or a text that only mentions `fn name(` no longer changes the language.
+
+## The Code tab
+
+Typing offers completions from the pins of the part and the words of the language (Ctrl+Space asks for them, Tab or
+Enter takes one, Esc closes the list). After `analogRead(` only analog pins are offered, after `on(PIN, ` the edges,
+and so on. Pointing at a pin name shows what it is and its value now ("VOUT_SENSE (PA0): analog input. 2.31 V, 2865
+counts"), and pointing at a word of the language shows its form. A mistake is underlined at its column and carries a
+plain sentence, with "Did you mean" where a near name exists. A click on the sentence below the editor jumps to the line.
+When a program does not compile it does not start at all, and the sentence says so. The built-in reference card has the
+Arduino, MicroPython and BetterSPICE forms side by side.
+
+The MCU language runs in the WASM engine only. When the WASM engine could not load and the JS live engine is used, an
+`mcu` part is left open and a warning says so (it is not ported: the interpreter, the timing and the pin model are
+Rust, and a second copy would drift from them).
 
 ## Parameters
 

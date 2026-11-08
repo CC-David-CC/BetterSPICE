@@ -1,13 +1,17 @@
 // Code tab for the `ctrl` block (Rhai) and the `mcu` part (the MCU language, or an old Rhai program):
-// editor (JetBrains Mono), line numbers, colouring, E_SCRIPT error markers; for the MCU language also templates,
-// the syntax list and the pin / bus warnings (what to fix in the circuit).
+// editor (JetBrains Mono), line numbers, colouring, E_SCRIPT errors underlined at their column; for the MCU language also
+// autocomplete from the part's pins and the language, a hover that shows a pin's live value, the pin map, templates, the
+// cheat sheet and the pin / bus warnings (what to fix in the circuit).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { applyOps, setParam, diags, type Part } from '@/shell/adapters';
+import { applyOps, setParam, diags, doc, type Part } from '@/shell/adapters';
 import { parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
 import { isRhai } from '@/editor/symbols/ext-pins';
+import { mcuSpecs, boardAlias, blank, type McuRole } from '@/editor/symbols/mcu-code';
+import { readoutFrame, partReading, addProbe, addLogicProbe } from '@/state/sim';
 import { tokenize, DEFAULT_CODE, parseScriptPos } from './rhai';
-import { tokenizeMcu, SYNTAX, TEMPLATES, DEFAULT_MCU_CODE } from './mculang';
+import { tokenizeMcu, SYNTAX, TEMPLATES, DEFAULT_MCU_CODE, COMPLETIONS, WORD_HELP, CHEAT, type Completion } from './mculang';
+import { pinRows, pinTip, roleWord, chipPinNames, type PinRow } from './mcuPinInfo';
 import { hinted, limitReason } from './paramHints';
 import { paramRefusal } from '@/engine/wasm';
 
@@ -46,6 +50,43 @@ function tabKey(el: HTMLTextAreaElement, ind: string, back: boolean) {
   else el.setSelectionRange(a, a + repl.length);
 }
 
+/** The editor's frame of mind: padding and line height of `.code-ed` (panels.css). */
+const PAD = 8, LH = 18;
+
+/** Inside a comment or a string at the caret of this line? */
+function inCommentOrString(before: string): boolean {
+  let q = false;
+  for (let k = 0; k < before.length; k++) {
+    const c = before[k];
+    if (c === '"') q = !q; else if (c === '\\' && q) k++;
+    else if (!q && (c === '#' || (c === '/' && before[k + 1] === '/'))) return true;
+  }
+  return q;
+}
+
+/** The call the caret is inside, `analogRead(` for `x = analogRead(`: its name and the argument index. */
+function enclosingCall(before: string): { name: string; arg: number } | null {
+  let depth = 0, arg = 0;
+  for (let k = before.length - 1; k >= 0; k--) {
+    const c = before[k];
+    if (c === ')') depth++;
+    else if (c === '(') {
+      if (depth === 0) { const m = /([A-Za-z_][A-Za-z0-9_.]*)\s*$/.exec(before.slice(0, k)); return m ? { name: m[1], arg } : null; }
+      depth--;
+    } else if (c === ',' && depth === 0) arg++;
+    else if (c === '\n' || c === '{' || c === '}' || c === ';') return null;
+  }
+  return null;
+}
+
+const CALL_ROLES: Record<string, McuRole[]> = {
+  analogRead: ['analog'], volts: ['analog'], digitalWrite: ['out'], toggle: ['out'], digitalRead: ['in', 'out'],
+  duty: ['pwm'], pwm: ['pwm'], analogWrite: ['pwm'], dac: ['dac'], on: ['in'], attachInterrupt: ['in'],
+};
+
+interface Comp { items: Completion[]; sel: number; from: number; to: number; x: number; y: number }
+interface Hover { word: string; line: number; col: number; x: number; y: number }
+
 export function CodeTab({ part }: { part: Part }) {
   const pp = part.p ?? {};
   const isMcu = part.type === 'mcu';
@@ -53,19 +94,31 @@ export function CodeTab({ part }: { part: Part }) {
   const [text, setText] = useState(saved);
   const [lastPart, setLastPart] = useState(part.id);
   const [lastSaved, setLastSaved] = useState(saved);
-  if (lastPart !== part.id) { setLastPart(part.id); setLastSaved(saved); setText(saved); }
+  const [comp, setComp] = useState<Comp | null>(null);
+  const [hover, setHover] = useState<Hover | null>(null);
+  if (lastPart !== part.id) { setLastPart(part.id); setLastSaved(saved); setText(saved); setComp(null); setHover(null); }
   // the code changed behind the editor (undo, redo, an AI edit, a reload): show it, unless there are unsaved edits here
   else if (lastSaved !== saved) { setLastSaved(saved); if (text === lastSaved) setText(saved); }
   const hl = useRef<HTMLPreElement>(null);
   const gut = useRef<HTMLDivElement>(null);
-  const lang = isMcu && !isRhai(text) ? 'mcu' : 'rhai';
+  const ta = useRef<HTMLTextAreaElement>(null);
+  const meas = useRef<HTMLSpanElement>(null);
+  const tag = typeof pp.lang === 'string' ? pp.lang : 'auto';
+  const lang = isMcu && !isRhai(text, tag) ? 'mcu' : 'rhai';
   const tok = lang === 'mcu' ? tokenizeMcu : tokenize;
   const errs = diags.value.filter(d => d.code === 'E_SCRIPT' && d.parts.includes(part.id))
     .map(d => ({ d, pos: parseScriptPos(d.message) }));
   const warns = isMcu ? diags.value.filter(d => (d.code === 'W_MCU_PIN' || d.code === 'W_MCU_BUS') && d.parts.includes(part.id)) : [];
   const errLines = new Set(errs.map(e => e.pos?.line).filter(Boolean) as number[]);
+  const errCol = new Map<number, number>();
+  for (const e of errs) if (e.pos && !errCol.has(e.pos.line)) errCol.set(e.pos.line, e.pos.col);
   const lines = text.split('\n');
   const dirty = text !== saved;
+  // live values of the pins: the frame the readouts show (4 Hz live, or the scope's playhead while paused)
+  const frame = lang === 'mcu' ? readoutFrame.value : null;
+  const reading = frame ? partReading(part.id, frame) : null;
+  const rows: PinRow[] = lang === 'mcu' ? pinRows(part, text, reading?.pinV ?? null, frame?.extra?.[part.id]) : [];
+  const probes = doc.value.probes;
   // unsaved code by part id: committed once, by blur, Ctrl+S or the unmount when another part is selected
   const pending = useRef<{ id: string; text: string } | null>(null);
   pending.current = dirty ? { id: part.id, text } : null;
@@ -84,6 +137,137 @@ export function CodeTab({ part }: { part: Part }) {
   };
   const quick = isMcu ? QUICK_MCU : QUICK, qdef = isMcu ? QDEF_MCU : QDEF;
 
+  /** Character width of the editor font, measured on a hidden run of 20 characters. */
+  const charW = () => (meas.current ? meas.current.getBoundingClientRect().width / 20 : 7.2) || 7.2;
+
+  /** Jump to a line and column (1-based): the caret goes there and the line scrolls into view. */
+  const jump = (line: number, col = 1) => {
+    const el = ta.current;
+    if (!el) return;
+    const ls = text.split('\n');
+    let off = 0;
+    for (let k = 0; k < line - 1 && k < ls.length; k++) off += ls[k].length + 1;
+    off += Math.min(Math.max(col - 1, 0), (ls[line - 1] ?? '').length);
+    el.focus();
+    el.setSelectionRange(off, off);
+    const y = (line - 1) * LH;
+    if (y < el.scrollTop || y + LH * 2 > el.scrollTop + el.clientHeight) el.scrollTop = Math.max(0, y - el.clientHeight / 3);
+  };
+
+  // ---------------------------------------------------------------- autocomplete
+  const candidates = (el: HTMLTextAreaElement, force: boolean): Comp | null => {
+    if (lang !== 'mcu') return null;
+    const pos = el.selectionStart, v = el.value;
+    if (el.selectionEnd !== pos) return null;
+    const ls = v.lastIndexOf('\n', pos - 1) + 1;
+    const before = v.slice(ls, pos);
+    if (inCommentOrString(before)) return null;
+    const m = /[A-Za-z_][A-Za-z0-9_.]*$/.exec(before);
+    const word = m ? m[0] : '';
+    if (!word && !force) return null;
+    if (/\d$/.test(before) && !m) return null;
+    const call = enclosingCall(v.slice(0, pos).slice(Math.max(0, v.slice(0, pos).lastIndexOf('\n'))));
+    const specs = mcuSpecs(v);
+    const items: Completion[] = [];
+    const roles = call && call.arg === 0 ? CALL_ROLES[call.name] : undefined;
+    const pinItems: Completion[] = [];
+    const seen = new Set<string>();
+    const addPin = (label: string, detail: string, role?: McuRole) => {
+      if (seen.has(label)) return;
+      if (roles && role && !roles.includes(role)) return;
+      seen.add(label);
+      pinItems.push({ label, detail, insert: label, kind: 'pin' });
+    };
+    for (const s of specs) addPin(s.name, `${s.name}${s.phys ? ` (${s.phys})` : ''}: ${roleWord(s.role)}`, s.role);
+    const chip = chipPinNames(part).filter(n => !/^(VDD|VCC|GND|VSS|AVCC|AREF|VBAT|VDDA|VSSA|NRST|BOOT0)/.test(n));
+    const variant = part.variant ?? '';
+    if (['atmega328p_tqfp32', 'attiny85_dip8', 'stm32f103c8_lqfp48'].includes(variant)) {
+      for (const n of chip) addPin(n, `${n}: chip pin`);
+      for (const n of [...Array.from({ length: 14 }, (_, k) => 'D' + k), ...Array.from({ length: 10 }, (_, k) => 'A' + k), 'LED_BUILTIN']) {
+        const c = boardAlias(variant, n);
+        if (c && chip.includes(c)) addPin(n, `${n}: the board name of ${c}`);
+      }
+    }
+    let pool: Completion[];
+    if (call && call.name === 'pinMode' && call.arg === 1) pool = COMPLETIONS.filter(c => ['OUTPUT', 'INPUT', 'INPUT_PULLUP', 'INPUT_PULLDOWN'].includes(c.label));
+    else if ((call?.name === 'on' || call?.name === 'attachInterrupt') && call.arg >= 1) pool = COMPLETIONS.filter(c => ['RISING', 'FALLING', 'CHANGE'].includes(c.label));
+    else if (call && call.arg === 0 && CALL_ROLES[call.name]) pool = pinItems;
+    else if (call && call.arg >= 1 && call.name === 'digitalWrite') pool = COMPLETIONS.filter(c => ['HIGH', 'LOW'].includes(c.label));
+    else if (/^\s*pin\s+\S+\s+(=\s+\S+\s+)?\w*$/.test(before) && word) pool = ['out', 'in', 'analog', 'dac', 'pwm', 'complement'].map(l => ({ label: l, detail: 'pin kind', insert: l, kind: 'kw' as const }));
+    else if (/^\s*pin\s+\w*$/.test(before)) pool = chip.length && variant ? pinItems : [];
+    else pool = [...pinItems, ...COMPLETIONS];
+    const lw = word.toLowerCase();
+    for (const c of pool) if (c.label.toLowerCase().startsWith(lw) && c.label !== word) items.push(c);
+    if (!items.length) return null;
+    items.sort((a, b) => (a.kind === 'pin' ? 0 : 1) - (b.kind === 'pin' ? 0 : 1));
+    const cw = charW();
+    const line = (v.slice(0, pos).match(/\n/g) ?? []).length;
+    const col = pos - ls - word.length;
+    return { items: items.slice(0, 9), sel: 0, from: pos - word.length, to: pos, x: PAD + col * cw - el.scrollLeft, y: PAD + (line + 1) * LH - el.scrollTop };
+  };
+  const accept = (c: Comp, k: number) => {
+    const el = ta.current, it = c.items[k];
+    if (!el || !it) return;
+    const next = el.value[c.to];
+    // a call whose bracket is already there only gets its name
+    const ins = (it.kind === 'fn' || it.kind === 'kw') && next === '(' ? it.label : it.insert;
+    editRange(el, c.from, c.to, ins);
+    // put the caret where the first argument or the body starts
+    const a = ins.indexOf('(');
+    const sel = ins.indexOf('\n  \n');
+    if (sel >= 0) el.setSelectionRange(c.from + sel + 3, c.from + sel + 3);
+    else if (a >= 0 && ins.length > a + 1 && ins[a + 1] !== ')') {
+      const end = ins.indexOf(',', a) > 0 ? ins.indexOf(',', a) : ins.lastIndexOf(')');
+      el.setSelectionRange(c.from + a + 1, c.from + end);
+    }
+    setComp(null);
+  };
+
+  // ---------------------------------------------------------------- hover
+  const onMove = (e: MouseEvent) => {
+    const el = e.currentTarget as HTMLTextAreaElement;
+    const r = el.getBoundingClientRect();
+    const x = e.clientX - r.left + el.scrollLeft - PAD, y = e.clientY - r.top + el.scrollTop - PAD;
+    const line = Math.floor(y / LH), col = Math.floor(x / charW());
+    const ln = lines[line];
+    if (ln === undefined || col < 0 || y < 0) { if (hover) setHover(null); return; }
+    let w: RegExpExecArray | null, word = '';
+    const re = /[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?/g;
+    while ((w = re.exec(ln))) if (col >= w.index && col < w.index + w[0].length) { word = w[0]; break; }
+    const ec = errCol.get(line + 1);
+    const onErr = ec !== undefined && (word ? true : false) && col >= ec - 1;
+    if (!word && ec === undefined) { if (hover) setHover(null); return; }
+    if (hover && hover.word === word && hover.line === line && Math.abs(hover.x - (e.clientX - r.left)) < 4) return;
+    setHover({ word: onErr || word ? word : '', line, col, x: e.clientX - r.left, y: e.clientY - r.top });
+  };
+  const tipText = (): string | null => {
+    if (!hover) return null;
+    // an error under the pointer: its sentence
+    const ec = errCol.get(hover.line + 1);
+    if (ec !== undefined) {
+      const ln = lines[hover.line] ?? '';
+      const m = /^[\s]*/.exec(ln);
+      const first = hover.col >= Math.min(ec - 1, ln.length) || hover.col >= (m ? m[0].length : 0) && ec === 1;
+      const e = errs.find(q => q.pos?.line === hover.line + 1);
+      if (e && first && hover.word) return e.d.message.replace(/^.*?line \d+(?: col \d+)?: /, '');
+    }
+    if (!hover.word) return null;
+    const w = hover.word;
+    const row = rows.find(r => r.name === w || r.chip === w);
+    if (row) return pinTip(row);
+    const base = w.split('.')[0];
+    const row2 = rows.find(r => r.name === base);
+    if (row2 && w.endsWith('.counts')) return pinTip(row2);
+    return WORD_HELP[w] ?? null;
+  };
+  const tip = lang === 'mcu' ? tipText() : null;
+
+  const onInput = (e: Event) => {
+    const el = e.currentTarget as HTMLTextAreaElement;
+    setText(el.value);
+    setComp(candidates(el, false));
+  };
+
   return (
     <div class="code-tab">
       {(!isMcu || lang === 'mcu') && (
@@ -101,7 +285,13 @@ export function CodeTab({ part }: { part: Part }) {
             <option value="">Template…</option>
             {TEMPLATES.map((t, k) => <option key={t.name} value={String(k)}>{t.name}</option>)}
           </select>
-          <span class="code-hint">{lang === 'mcu' ? 'Each pin and bus you declare becomes a pin of the chip.' : 'Rhai program (old ctrl API, pins from pinmap).'}</span>
+          <select class="input" aria-label="Language of the code" title="Auto picks the language from the code. Choose one to fix it." value={tag === 'mcu' || tag === 'rhai' ? tag : 'auto'}
+            onChange={e => setParam(part.id, 'lang', (e.currentTarget as HTMLSelectElement).value)}>
+            <option value="auto">Auto ({lang === 'mcu' ? 'MCU language' : 'Rhai'})</option>
+            <option value="mcu">MCU language</option>
+            <option value="rhai">Rhai (ctrl API)</option>
+          </select>
+          <span class="code-hint">{lang === 'mcu' ? 'Pins are the names in your code. Type to complete, point at a name to see its value.' : 'Rhai program (old ctrl API, pins from pinmap).'}</span>
         </div>
       )}
       <div class="code-ed">
@@ -109,40 +299,128 @@ export function CodeTab({ part }: { part: Part }) {
           {lines.map((_, i) => <div key={i} class={errLines.has(i + 1) ? 'err' : ''}>{i + 1}</div>)}
         </div>
         <div class="code-area">
+          <span class="code-meas" ref={meas} aria-hidden="true">MMMMMMMMMMMMMMMMMMMM</span>
           <pre class="code-hl" ref={hl} aria-hidden="true">
-            {lines.map((ln, i) => (
-              <div key={i} class={errLines.has(i + 1) ? 'err' : ''}>{tok(ln).map((t, j) => <span key={j} class={'tk-' + t.t}>{t.s}</span>)}{'\n'}</div>
-            ))}
+            {lines.map((ln, i) => {
+              const ec = errCol.get(i + 1);
+              const toks = tok(ln);
+              let off = 0, done = ec === undefined;
+              const spans = toks.map((t, j) => {
+                const len = t.s.length;
+                const bad = !done && t.t !== 'ws' && off + len > (ec as number) - 1;
+                if (bad) done = true;
+                off += len;
+                return <span key={j} class={'tk-' + t.t + (bad ? ' tk-ul' : '')}>{t.s}</span>;
+              });
+              if (!done) spans.push(<span key="e" class="tk-ul tk-ws">{' '}</span>);
+              return <div key={i} class={errLines.has(i + 1) ? 'err' : ''}>{spans}{'\n'}</div>;
+            })}
           </pre>
-          <textarea class="code-in" spellcheck={false} value={text} aria-label={`${part.id} ${lang === 'mcu' ? 'MCU' : 'Rhai'} code`} wrap="off"
-            onInput={e => setText((e.currentTarget as HTMLTextAreaElement).value)}
-            onBlur={commit}
-            onScroll={e => { const el = e.currentTarget as HTMLTextAreaElement; if (hl.current) { hl.current.scrollTop = el.scrollTop; hl.current.scrollLeft = el.scrollLeft; } if (gut.current) gut.current.scrollTop = el.scrollTop; }}
+          <textarea class="code-in" ref={ta} spellcheck={false} value={text} aria-label={`${part.id} ${lang === 'mcu' ? 'MCU' : 'Rhai'} code`} wrap="off"
+            onInput={onInput}
+            onBlur={() => { commit(); setComp(null); setHover(null); }}
+            onMouseMove={onMove}
+            onMouseLeave={() => setHover(null)}
+            onClick={() => setComp(null)}
+            onScroll={e => { const el = e.currentTarget as HTMLTextAreaElement; if (hl.current) { hl.current.scrollTop = el.scrollTop; hl.current.scrollLeft = el.scrollLeft; } if (gut.current) gut.current.scrollTop = el.scrollTop; if (comp) setComp(null); if (hover) setHover(null); }}
             onKeyDown={e => {
               e.stopPropagation();
               const el = e.currentTarget as HTMLTextAreaElement;
               const ind = lang === 'mcu' ? '  ' : '    ';
+              if (comp) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setComp({ ...comp, sel: (comp.sel + (e.key === 'ArrowDown' ? 1 : comp.items.length - 1)) % comp.items.length }); return; }
+                if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); accept(comp, comp.sel); return; }
+                if (e.key === 'Escape') { e.preventDefault(); setComp(null); return; }
+              }
+              if (e.key === ' ' && e.ctrlKey && lang === 'mcu') { e.preventDefault(); setComp(candidates(el, true)); return; }
               if (e.key === 'Tab') { e.preventDefault(); tabKey(el, ind, e.shiftKey); }
+              // Enter keeps the indent of the line, and one more after an opening brace
+              else if (e.key === 'Enter' && lang === 'mcu' && el.selectionStart === el.selectionEnd) {
+                const v = el.value, p = el.selectionStart, ls = v.lastIndexOf('\n', p - 1) + 1;
+                const cur = v.slice(ls, p);
+                const lead = /^[ ]*/.exec(cur)![0];
+                const open = /\{\s*$/.test(cur);
+                if (lead || open) {
+                  e.preventDefault();
+                  const nx = v[p];
+                  if (open && nx === '}') { editRange(el, p, p, '\n' + lead + ind + '\n' + lead); const c = p + 1 + lead.length + ind.length; el.setSelectionRange(c, c); }
+                  else editRange(el, p, p, '\n' + lead + (open ? ind : ''));
+                }
+              }
               // Esc leaves the editor (Tab is the indent key here, so the keyboard had no other way out); the edit is applied by the blur
-              if (e.key === 'Escape') el.blur();
-              if (e.key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commit(); }
+              else if (e.key === 'Escape') el.blur();
+              else if (e.key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commit(); }
             }} />
+          {comp && (
+            <ul class="code-comp" role="listbox" aria-label="Completions" style={{ left: Math.max(0, comp.x) + 'px', top: comp.y + 'px' }}>
+              {comp.items.map((it, k) => (
+                <li key={it.label} role="option" aria-selected={k === comp.sel} class={(k === comp.sel ? 'sel ' : '') + 'k-' + it.kind}
+                  onMouseDown={e => { e.preventDefault(); accept(comp, k); }}>
+                  <b>{it.label}</b><span>{it.detail}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {tip && hover && !comp && <div class="code-tip" role="tooltip" style={{ left: Math.min(hover.x + 12, 240) + 'px', top: hover.y + 16 + 'px' }}>{tip}</div>}
         </div>
       </div>
       <div class="code-status">
         {errs.length === 0 ? <span class="ok">{dirty ? 'Edited · applies when you leave the editor or press Ctrl+S' : 'No script errors'}</span> :
-          errs.map(({ d, pos }, i) => <span key={i} class="bad">{pos ? `Line ${pos.line}: ` : ''}{pos ? d.message.replace(/^.*?line \d+(?: col \d+)?: /, '').replace(/ Using the JS live engine.*$/, '') : d.message}</span>)}
+          errs.map(({ d, pos }, i) => (
+            <button type="button" key={i} class="bad code-err" title="Go to the line" onClick={() => pos && jump(pos.line, pos.col)}>
+              {pos ? `Line ${pos.line}: ` : ''}{pos ? d.message.replace(/^.*?line \d+(?: col \d+)?: /, '').replace(/ Using the JS live engine.*$/, '') : d.message}
+              {pos && lang === 'mcu' ? ' The program did not start.' : ''}
+            </button>
+          ))}
         {warns.map((d, i) => <span key={'w' + i} class="warn">{d.message} {d.fix}</span>)}
       </div>
-      {lang === 'mcu' && (
-        <details class="code-ref">
-          <summary>Syntax</summary>
+      {lang === 'mcu' && rows.length > 0 && (
+        <details class="code-pins" open>
+          <summary>Pin map</summary>
           <table>
+            <thead><tr><th>Pin</th><th>Chip</th><th>Role</th><th>Now</th><th></th></tr></thead>
             <tbody>
-              {SYNTAX.map(([c, m]) => <tr key={c}><td><code>{c}</code></td><td>{m}</td></tr>)}
+              {rows.map(r => {
+                const lbl = `${part.id}.${r.name}`;
+                const onScope = probes.some(p => p.label === lbl), onLogic = probes.some(p => p.label === lbl + ' (logic)');
+                const at = r.idx >= 0 ? part.pins[r.idx] : null;
+                return (
+                  <tr key={r.name}>
+                    <td><button type="button" class="linklike" title={`Go to line ${r.line}`} onClick={() => jump(r.line)}>{r.name}</button></td>
+                    <td>{r.chip && r.chip !== r.name ? r.chip : ''}</td>
+                    <td>{roleWord(r.role)}</td>
+                    <td class={'st-' + (r.state || 'none')}>{r.text || '–'}</td>
+                    <td class="acts">
+                      <button type="button" class="mini" disabled={!at || onScope} title="Plot the pin voltage in the scope" onClick={() => at && addProbe({ label: lbl, kind: 'v', at: [at[0], at[1]] })}>{onScope ? 'On scope' : 'Scope'}</button>
+                      <button type="button" class="mini" disabled={!at || onLogic} title="Show the pin as a digital trace in the logic analyzer" onClick={() => at && addLogicProbe([at[0], at[1]], lbl + ' (logic)', (frame?.extra?.[part.id]?.vdd ?? 3.3) / 2)}>{onLogic ? 'On analyzer' : 'Logic'}</button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-          <p>Numbers take units: 10ms, 100us, 25kHz, 3.3V, 4k7, 50%. Comments start with #. Close every block with end.</p>
+        </details>
+      )}
+      {lang === 'mcu' && (
+        <details class="code-ref">
+          <summary>Reference</summary>
+          <table class="cheat">
+            <thead><tr><th>Arduino</th><th>MicroPython</th><th>BetterSPICE</th></tr></thead>
+            <tbody>
+              {CHEAT.map(([a, m, b]) => <tr key={a}><td><code>{a}</code></td><td><code>{m}</code></td><td><code>{b}</code></td></tr>)}
+            </tbody>
+          </table>
+          <p>Pins are the names in your code: <code>pin VOUT = PA0 analog 12bit</code> names the chip pin PA0 for the code and draws VOUT next to it. On a preset chip you can also write the board names (D13, A0). A pin gets its role from how you use it or from <code>pin</code> and <code>pinMode</code>.</p>
+          <p>Numbers take units: 10ms, 100us, 25kHz, 3.3V, 4k7, 50%. A bare number in <code>delay</code> is milliseconds. Comments start with // or #. <code>fn</code> helpers are copied in place at each call.</p>
+          <details>
+            <summary>Line style</summary>
+            <table>
+              <tbody>
+                {SYNTAX.map(([c, m]) => <tr key={c}><td><code>{c}</code></td><td>{m}</td></tr>)}
+              </tbody>
+            </table>
+            <p>The line style stays valid: close every block with end.</p>
+          </details>
         </details>
       )}
     </div>
