@@ -1,13 +1,13 @@
 # BetterSPICE user guide
 
-This guide covers what works in the build of 2026-10-18. Every section was tried in the app by the QA pass. When
-something is known to be broken, the guide says so.
+This guide covers what works in the build of BetterSPICE 0.3.0 (8 November 2026). The sections were checked against the
+app. When something is known to be broken, the guide says so.
 
 ## 1. The window
 
 | Area | What it is |
 |---|---|
-| Menu bar | File, Edit, View, Place, Simulate, Analysis, Tools, Examples, Help. On the right: **Follow AI**, the file name and saved state, and the view switch **Schematic / Analysis / Split** (Ctrl+1 / Ctrl+2 / Ctrl+3) |
+| Menu bar | The BetterSPICE wordmark, then File, Edit, View, Place, Simulate, Analysis, Tools, Examples, Help. On the right: **Follow AI**, the file name and saved state, and the view switch **Schematic / Analysis / Split** (Ctrl+1 / Ctrl+2 / Ctrl+3) |
 | Toolbar | file and edit buttons, drawing tools, **Run / Pause**, step, reset, sim time, **Timebase** (simulated time per real second), the **Current** dot speed, and the accurate **Simulate** group: *Simulate for*, *max step*, **Simulate (F5)**. In a narrow window the timebase shrinks to "10 ms/s ▾" and less-used groups move into **More** |
 | Library (left) | search box (**/**), source chips (All, BSPART, LTspice, PSpice, TI, ADI, HSPICE, Verified only), then the part tree: 21 families → subcategories → symbol variants → models |
 | Canvas | the schematic. While it runs, wire colour shows voltage and moving dots show current. Hover a part for a V / I / P readout |
@@ -15,6 +15,9 @@ something is known to be broken, the guide says so.
 | Measurements (right) | every part's value, V, I and P, live |
 | Dock (bottom) | Scope, Bode, FFT, Logic, Console, Diagnostics, Activity |
 | Status bar | engine and its state (`Live MNA · WASM · running`; `· JS` is the fallback, `· paused`, `· halted`), ngspice state, step, cost per step, node count, frame rate, diagnostics count (red with errors, amber with warnings only) |
+
+The app opens with a splash that shows the BetterSPICE logo, and the same wordmark stands at the left of the menu bar and
+on the welcome card.
 
 **Ctrl+K** opens the command palette (every command, searchable). **?** lists all shortcuts. **F10** opens the menu
 bar from the keyboard, and **Ctrl+F6** / **Ctrl+Shift+F6** move the keyboard between the library, canvas, inspector
@@ -194,8 +197,8 @@ stopped.
   after the last frame that went over, so a pulsed load does not flicker. Operating points, transients and
   `get_diags` report the same codes. The notes are not read by the simulation.
 - A few part types are not simulated by the fast engine yet: gate drivers, H-bridges, LED controllers and
-  supervisors. With one of these in the circuit, the whole circuit runs on the slower JS engine, and the status
-  bar says `· JS` (QA B-03).
+  supervisors. Such a part is left out of the live run (no physics, zero current) and a `W_SYMBOL_ONLY` warning names it.
+  The library tags these parts. The rest of the circuit keeps running on the fast engine (QA B-03).
 
 ## 4. Simulate and analyses
 
@@ -209,7 +212,7 @@ models. In the browser it runs the WASM engine.
 | AC sweep | F7 | source, start / stop frequency, points per decade. The Bode view shows −3 dB points and gain / phase crossovers |
 | DC sweep | F8 | source, start, stop, step |
 | Operating point | F9 | table of node voltages and currents |
-| Parameter step | Shift+F7 | repeats another analysis for a list of values of `part.key` (e.g. `R1.r` = `100, 220, 470, 1k`). **Type a part that exists**: the default `RL.r` fails on most circuits (QA B-01) |
+| Parameter step | Shift+F7 | repeats another analysis for a list of values of `part.key` (e.g. `R1.r` = `100, 220, 470, 1k`). The part defaults to the first resistor of the circuit. Type a part that exists, or the run says there is no such part |
 | FFT | Shift+F8 | spectrum of a probe |
 | Tolerance | Shift+F9 | Monte Carlo or worst case on the part tolerances, see [Tolerance analysis](#tolerance-analysis) |
 
@@ -220,6 +223,17 @@ splits (the schematic is refitted when parts would be cut off); Split and Analys
 Analysis view: drag a box to zoom, use the wheel to zoom, Ctrl-drag to pan, and double-click to reset. The
 toolbar there toggles cursors and exports the data. In **Split** view (Ctrl+3), clicking a net or part on the
 schematic adds its trace. **Ctrl+F5** runs the last analysis again.
+
+**Integration method.** The Transient tab of the setup has an *Integration method*. *Trapezoidal* is the default and keeps
+the most detail. *Gear* is Gear-2, a variable-step second order method that damps ringing in stiff circuits. *Backward
+Euler* is first order and the most robust, and it damps real ringing too. The setup text says which is which. The choice
+is saved in the circuit as `method`. The convergence doctor tries Gear-2 before backward Euler.
+
+**Long runs.** Before a run, BetterSPICE estimates the time from the stop time, the maximum step and the measured cost of a
+step (a part-count guess until a step has been measured). When the estimate passes 30 seconds, a notice in the Analysis
+view gives it, with a faster choice: Gear with a maximum step four times larger and its estimated time. It also states the
+two drawbacks. **Switch to Gear** (the button names the new step) writes the setup, says so in a message and runs again. **Keep trapezoidal** changes nothing. Nothing
+switches without the click, and the estimate is a lower bound.
 
 ### Tolerance analysis
 
@@ -313,7 +327,7 @@ models that fit the part.
   format. Click a row, then **Assign <name>**. The pin map and parameters are set for you.
 - **Quick model** (Ctrl+Shift+M): type datasheet numbers (diode Vf @ If, BJT hFE @ Ic, MOSFET Vth and Rds(on), op-amp
   GBW and slew, …), then **Apply to <part>**. The parameters are fitted. **Save as .bspart** keeps the result.
-  The model name stays the vendor's after a fit (QA B-12).
+  The fitted model is renamed "<name> (fitted)", so nothing claims to be the vendor model (QA B-12).
 - **Advanced**: every raw parameter of the device model.
 
 The inspector shows the assigned model. Discrete vendor models (diodes, BJTs, MOSFETs, JFETs) run in the live view
@@ -365,7 +379,7 @@ a placed part, and `measure: true` runs the bench when the catalog has no result
 ## 6. Part Wizard and `.bspart`
 
 **Tools → Part Wizard… (Ctrl+Shift+N)** turns a datasheet into a part file in eight steps: *Part type* (132
-templates, e.g. LDO), *Identity* (MPN, maker, datasheet), *Electrical* (min / typ / max with page numbers and test
+templates with 1,310 fields in all, e.g. LDO), *Identity* (MPN, maker, datasheet), *Electrical* (min / typ / max with page numbers and test
 conditions), *Pins and package*, *Thermal*, *Curves*, *Model and verify*, *Save*. It writes `<mpn>.bspart`. The browser
 downloads it, and the file can go in `parts/library/`. Progress is kept if you close the wizard. The format is
 described in [BSPART.md](BSPART.md). From the command line: `bspice parts new --template ldo -o my.bspart`.
@@ -418,10 +432,11 @@ live model does not read them yet. The step says so.
 
 ## 7. Symbol editor and My parts
 
-The symbol editor (pin and graphics tools, IC-box generator, auto-place from a pin list, live audit) and the
-"My parts" user library are built, but **they cannot be opened from the menus or the library in this build**
-(QA B-06). Today, parts and symbols reach the user library through an AI agent (`create_symbol`,
-`create_part`, `place_part`). The symbol format is described in [SYMBOL_FORMAT.md](SYMBOL_FORMAT.md).
+**Tools → Symbol editor…** (Ctrl+Alt+B) opens the symbol editor: pin and graphics tools, an IC-box generator, auto-place
+from a pin list and a live audit. **Tools → My parts** (Ctrl+Alt+M) opens the user library, which is also a family in the
+library tree. From there you place a part, edit its symbol, remove it (two steps) or start a new symbol or part. The Part
+Wizard's *Pins and package* step has an **Edit symbol…** button. An AI agent can do the same with `create_symbol`,
+`create_part` and `place_part`. The symbol format is described in [SYMBOL_FORMAT.md](SYMBOL_FORMAT.md).
 
 ## 8. Import KiCad and EasyEDA Pro
 
@@ -435,14 +450,15 @@ kept as boxes, and warnings. CLI: `bspice import <file> --out x.bsc --report r.j
 
 Real boards import and draw. Most of them do not solve a DC operating point yet, because ICs without a model leave
 nets undetermined (QA B-10). Boards without a supply run at 0 V. Assign models to the important ICs, or add a
-source. LTspice `.asc` is in the file picker and the menu label but is not supported (QA B-15).
+source. LTspice `.asc` files are not supported, and the picker does not list them.
 Details: [IMPORT.md](IMPORT.md).
 
 ## 9. Examples
 
-Press **E** (or use the Examples menu) to browse 150 circuits in 23 categories: basics, filters, op-amp circuits,
-switching converters, regulators, oscillators, digital, digital control, sensors, batteries, transmission lines
-and more. Each opens running, with probes on the signals worth watching.
+Press **E** (or use the Examples menu) to browse 702 circuits in 40 categories: basics, filters, op-amp circuits,
+switching converters, regulators, oscillators, digital, digital control, sensors, batteries, transmission lines,
+logic families, data converters, PLLs, motors and more. Among them are 8 regulators built on vendor chips and 50 commonly
+botched circuits, each with a note on the usual mistake. Each opens running, with probes on the signals worth watching.
 
 The category **Vendor-chip regulators** holds complete regulators built around a real vendor controller model from the
 model library (UC3843, TPS40195, TPS40210, TL431 and others), with the power stage drawn as discrete parts. They carry the tag
@@ -552,7 +568,7 @@ edits the same document you see, with the same operations as your own clicks.
   inside the address, after the `#`, compressed: nothing is uploaded and no server is involved. Whoever opens the
   link in a browser sees the circuit running in the [viewer](#15-the-browser-viewer-share-links-and-interactive-html),
   with the scope, the sliders and the Inspector, and installs nothing. The dialog shows the link, its length and the
-  viewer address it starts with. The 694 examples make links of 1,300 to 9,000 characters before the viewer address (median 2,200). A link
+  viewer address it starts with. The examples make links of roughly 1,300 to 9,000 characters before the viewer address. A link
   over 2,000 characters is marked "long": some chat apps and forums cut those. A circuit that needs more than
   60,000 characters is "too big for a link", and the dialog offers the two other ways: Interactive HTML and the
   `.bsc` file.
@@ -622,9 +638,16 @@ overstress verdict can only warn about parts that have a rating, so set ratings 
 Every exact-class device (R, C, L, sources, switch, diode, BJT, MOSFET level 1, JFET, controlled sources,
 transformer) is compared with ngspice-47 on the same netlist: `bspice verify verification/circuits --html
 verification/report.html`. The report has overlay plots (ours solid, ngspice dashed) and an error table. The
-current result is 27/27 circuits and 406/406 signals within tolerance. Approximate-class blocks (power blocks,
-controller ICs, op-amp macromodels) are marked "approximate" in reports. Details:
+current result is 153 of 153 circuits and 1,850 of 1,850 signals within tolerance. Approximate-class blocks (power
+blocks, controller ICs, op-amp macromodels) are marked "approximate" in reports. Details:
 [VERIFICATION.md](VERIFICATION.md).
+
+**Robustness against ngspice and LTspice.** [ROBUSTNESS.md](ROBUSTNESS.md) counts how often each simulator reads a netlist and
+runs it to the end. The same 722 analyses (153 verification circuits and 160 example circuits) went through BetterSPICE,
+ngspice 47 and LTspice 26.1.1. BetterSPICE ran all 722 to the end with its convergence rescue switched off
+(`bspice --rescue off`), and also with it on. ngspice stopped early in 5 and LTspice could not read 3. The page also gives
+agreement within the strict point-by-point rule of `bspice verify` without its refinements (638 of 717 against ngspice, 450
+of 714 for LTspice), and median run times. The tool and its results are in `tools/robustness/`.
 
 ## 14. Transmission lines, PCB traces and cables
 

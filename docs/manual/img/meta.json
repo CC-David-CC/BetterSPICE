@@ -13,7 +13,7 @@
   },
   "menu-file": {
    "w": 316,
-   "h": 373,
+   "h": 433,
    "errors": []
   },
   "menu-edit": {
@@ -22,8 +22,8 @@
    "errors": []
   },
   "menu-view": {
-   "w": 620,
-   "h": 572,
+   "w": 920,
+   "h": 452,
    "errors": []
   },
   "menu-place": {
@@ -33,27 +33,27 @@
   },
   "menu-simulate": {
    "w": 285,
-   "h": 373,
+   "h": 412,
    "errors": []
   },
   "menu-analysis": {
-   "w": 322,
-   "h": 343,
+   "w": 345,
+   "h": 373,
    "errors": []
   },
   "menu-tools": {
-   "w": 352,
-   "h": 274,
+   "w": 280,
+   "h": 244,
    "errors": []
   },
   "menu-examples": {
-   "w": 620,
-   "h": 604,
+   "w": 920,
+   "h": 475,
    "errors": []
   },
   "menu-help": {
    "w": 280,
-   "h": 124,
+   "h": 292,
    "errors": []
   },
   "palette": {
@@ -188,7 +188,7 @@
   },
   "setup-tran": {
    "w": 760,
-   "h": 471,
+   "h": 505,
    "errors": []
   },
   "setup-ac": {
@@ -532,8 +532,8 @@
    "errors": []
   },
   "iso-menu": {
-   "w": 294,
-   "h": 431,
+   "w": 341,
+   "h": 433,
    "errors": []
   },
   "tabs-list": {
@@ -572,8 +572,8 @@
    "errors": []
   },
   "mcu-symbol": {
-   "w": 436,
-   "h": 368,
+   "w": 427,
+   "h": 336,
    "errors": []
   },
   "mcu-blink-run": {
@@ -597,8 +597,8 @@
    "errors": []
   },
   "subckt-menu": {
-   "w": 329,
-   "h": 445,
+   "w": 381,
+   "h": 447,
    "errors": []
   },
   "insp-presets": {
@@ -640,6 +640,96 @@
    "w": 320,
    "h": 640,
    "errors": []
+  },
+  "meas-ac": {
+   "w": 1000,
+   "h": 890,
+   "errors": []
+  },
+  "setup-tol": {
+   "w": 760,
+   "h": 540,
+   "errors": []
+  },
+  "tol-ac": {
+   "w": 1000,
+   "h": 890,
+   "errors": []
+  },
+  "tol-worst": {
+   "w": 1000,
+   "h": 890,
+   "errors": []
+  },
+  "ref-kept": {
+   "w": 1000,
+   "h": 890,
+   "errors": []
+  },
+  "energy-view": {
+   "w": 1000,
+   "h": 623,
+   "errors": []
+  },
+  "probe-vi": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "fft-readouts": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "fit-y": {
+   "w": 1000,
+   "h": 424,
+   "errors": []
+  },
+  "console-filter": {
+   "w": 1600,
+   "h": 424,
+   "errors": []
+  },
+  "diag-tab": {
+   "w": 1600,
+   "h": 424,
+   "errors": []
+  },
+  "key-figures": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "wizard-curves-paste": {
+   "w": 1480,
+   "h": 900,
+   "errors": []
+  },
+  "wizard-curves-digitize": {
+   "w": 1480,
+   "h": 900,
+   "errors": []
+  },
+  "mcu-live": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "long-run-notice": {
+   "w": 1000,
+   "h": 890,
+   "errors": []
+  },
+  "share-dialog": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "mcu-code-run": {
+   "w": 320,
+   "h": 890,
+   "errors": []
   }
  },
  "regions": {
@@ -662,7 +752,7 @@
    "h": 50
   },
   "simgrp": {
-   "x": 1129.03125,
+   "x": 1180.03125,
    "y": 42.5,
    "w": 280.796875,
    "h": 32
@@ -769,6 +859,13 @@
    "menu": "File"
   },
   {
+   "id": "file.reportAll",
+   "label": "Generate report with every section",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
    "id": "file.import",
    "label": "Import KiCad / EasyEDA Pro…",
    "hotkey": "Ctrl+I",
@@ -779,6 +876,20 @@
    "id": "file.exportNetlist",
    "label": "Export SPICE netlist…",
    "hotkey": "Ctrl+Alt+N",
+   "scope": "shell",
+   "menu": "File"
+  },
+  {
+   "id": "file.share",
+   "label": "Share link…",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "File"
+  },
+  {
+   "id": "file.exportHtml",
+   "label": "Export interactive HTML…",
+   "hotkey": "",
    "scope": "shell",
    "menu": "File"
   },
@@ -840,10 +951,17 @@
   },
   {
    "id": "edit.subcircuit",
-   "label": "Create subcircuit from selection",
+   "label": "Create module from selection…",
    "hotkey": "Ctrl+G",
    "scope": "shell",
    "menu": "Edit"
+  },
+  {
+   "id": "view.modules",
+   "label": "Modules",
+   "hotkey": "Alt+8",
+   "scope": "shell",
+   "menu": "View"
   },
   {
    "id": "edit.selectAll",
@@ -947,6 +1065,20 @@
    "id": "view.currentFit",
    "label": "Fit current dot speed to selection",
    "hotkey": "Shift+]",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.energy",
+   "label": "Energy view",
+   "hotkey": "Alt+E",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.energyAverage",
+   "label": "Energy figures as a moving average (off: instant values)",
+   "hotkey": "",
    "scope": "shell",
    "menu": "View"
   },
@@ -1490,6 +1622,55 @@
    "menu": "Simulate"
   },
   {
+   "id": "sim.threads.auto",
+   "label": "Threads: Auto (23)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "sim.threads.1",
+   "label": "Threads: 1",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "sim.threads.2",
+   "label": "Threads: 2",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "sim.threads.4",
+   "label": "Threads: 4",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "sim.threads.8",
+   "label": "Threads: 8",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "sim.threads.16",
+   "label": "Threads: 16",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "sim.threads.24",
+   "label": "Threads: 24",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
    "id": "analysis.tran",
    "label": "Transient (.tran)",
    "hotkey": "Shift+F5",
@@ -1532,6 +1713,13 @@
    "menu": "Analysis"
   },
   {
+   "id": "analysis.tol",
+   "label": "Tolerance (Monte Carlo, worst case)",
+   "hotkey": "Shift+F9",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
    "id": "analysis.view",
    "label": "Show results (Analysis view)",
    "hotkey": "Ctrl+Shift+W",
@@ -1570,13 +1758,6 @@
    "id": "tools.search",
    "label": "Search models and parts",
    "hotkey": "/",
-   "scope": "shell",
-   "menu": "Tools"
-  },
-  {
-   "id": "tools.aiDemo",
-   "label": "Simulate an AI agent session (demo)",
-   "hotkey": "Ctrl+Alt+I",
    "scope": "shell",
    "menu": "Tools"
   },
@@ -1686,9 +1867,44 @@
    "menu": "Help"
   },
   {
+   "id": "help.updates",
+   "label": "Check for updates…",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Help"
+  },
+  {
+   "id": "help.patch",
+   "label": "Install patch file…",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Help"
+  },
+  {
    "id": "help.about",
    "label": "About BetterSPICE",
    "hotkey": "Ctrl+Alt+H",
+   "scope": "shell",
+   "menu": "Help"
+  },
+  {
+   "id": "help.guide",
+   "label": "User guide",
+   "hotkey": "F1",
+   "scope": "shell",
+   "menu": "Help"
+  },
+  {
+   "id": "help.tour.quick",
+   "label": "Quick intro tour (2 minutes)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Help"
+  },
+  {
+   "id": "help.tour.full",
+   "label": "Full tour",
+   "hotkey": "",
    "scope": "shell",
    "menu": "Help"
   },
@@ -1801,6 +2017,7 @@
     "power-factor-correction-capacitor.bsc",
     "rc-charge.bsc",
     "rc-integrator-differentiator-square-wave.bsc",
+    "resistor-divider-as-supply-load-regulation.bsc",
     "rl-step.bsc",
     "rlc-damping-comparison.bsc",
     "rlc-series-resonance.bsc",
@@ -1816,6 +2033,7 @@
     "battery-internal-resistance.bsc",
     "diode-or-power-path.bsc",
     "li-ion-discharge-curve.bsc",
+    "liion-undervoltage-cutoff-versus-unprotected.bsc",
     "linear-cccv-charger.bsc",
     "lm317-nimh-constant-current-charger.bsc",
     "low-battery-monitor.bsc",
@@ -1911,7 +2129,10 @@
   {
    "category": "data-converters",
    "files": [
+    "adc-driver-rc-filter-charge-kickback.bsc",
     "adc-oversampling-moving-average.bsc",
+    "adc-reference-decoupling-pulsed-load.bsc",
+    "anti-alias-filter-before-sampling-aliasing.bsc",
     "dac-sine-generator-lut.bsc",
     "delta-modulator.bsc",
     "dual-slope-adc.bsc",
@@ -1930,10 +2151,13 @@
    "files": [
     "binary-counter-leds.bsc",
     "cd4017-led-chaser.bsc",
+    "comparator-open-drain-output-needs-a-pull-up.bsc",
     "comparator-pwm.bsc",
     "dff-frequency-divider.bsc",
     "nand-sr-latch.bsc",
+    "open-drain-shared-reset-versus-push-pull-contention.bsc",
     "r2r-dac-staircase.bsc",
+    "switch-debounce-rc-with-and-without-schmitt.bsc",
     "switch-debounce.bsc",
     "xor-edge-detector.bsc"
    ]
@@ -1962,6 +2186,7 @@
     "bridge-lc-choke-input-filter.bsc",
     "bridge-rectifier-filtered.bsc",
     "bridge-rectifier-transformer.bsc",
+    "bulk-capacitor-ripple-current-esr-heating.bsc",
     "center-tap-dual-rail-supply.bsc",
     "cockcroft-walton-x4.bsc",
     "cockcroft-walton-x6.bsc",
@@ -1987,6 +2212,59 @@
     "zener-iv-curve.bsc",
     "zener-regulator-load-step.bsc",
     "zener-shunt-regulator.bsc"
+   ]
+  },
+  {
+   "category": "discrete-data-converters",
+   "files": [
+    "charge-balance-voltage-to-frequency-converter.bsc",
+    "current-steering-dac-4bit-binary-sources.bsc",
+    "dac-major-carry-glitch-skewed-msb.bsc",
+    "flash-adc-2bit-three-comparators.bsc",
+    "flash-adc-4bit-15-comparators-gate-encoder.bsc",
+    "pipeline-adc-three-1p5bit-stages.bsc",
+    "pwm-dac-second-order-filter-ripple.bsc",
+    "r2r-current-mode-dac-4bit-opamp.bsc",
+    "r2r-dac-8bit-counter-ramp.bsc",
+    "r2r-dac-8bit-msb-resistor-mismatch.bsc",
+    "resistor-string-dac-3bit-decoder.bsc",
+    "sample-and-hold-acquisition-time-error.bsc",
+    "sar-adc-4bit-flip-flops-and-gates.bsc",
+    "sar-adc-8bit-controller-and-r2r-dac.bsc",
+    "sigma-delta-adc-counter-decimator.bsc",
+    "single-slope-adc-integrator-ramp-counter.bsc",
+    "thermometer-coded-dac-3bit-unary-current-cells.bsc",
+    "tracking-adc-up-down-counter.bsc"
+   ]
+  },
+  {
+   "category": "discrete-switching-regulators",
+   "files": [
+    "boost-nmos-voltage-mode-regulator.bsc",
+    "boost-peak-current-mode-sr-latch.bsc",
+    "boost-pulse-skipping-fixed-peak-current.bsc",
+    "boost-regulator-load-step.bsc",
+    "boost-synchronous-dead-time-gates.bsc",
+    "buck-cot-monostable-regulator.bsc",
+    "buck-hysteretic-comparator-ripple-regulator.bsc",
+    "buck-led-hysteretic-current-regulator.bsc",
+    "buck-nmos-synchronous-dead-time-gates.bsc",
+    "buck-pmos-voltage-mode-regulator.bsc",
+    "buck-regulator-line-and-load-step.bsc",
+    "buck-synchronous-complementary-switches.bsc",
+    "buck-undervoltage-lockout-comparator.bsc",
+    "cuk-converter-nmos-voltage-mode.bsc",
+    "flyback-nmos-voltage-mode-regulator.bsc",
+    "flyback-peak-current-mode-sr-latch.bsc",
+    "forward-converter-voltage-mode-regulator.bsc",
+    "full-bridge-voltage-mode-regulator.bsc",
+    "half-bridge-voltage-mode-regulator.bsc",
+    "interleaved-two-phase-boost-nmos.bsc",
+    "interleaved-two-phase-buck-pmos.bsc",
+    "inverting-buck-boost-pmos-regulator.bsc",
+    "push-pull-voltage-mode-regulator.bsc",
+    "sepic-nmos-voltage-mode-regulator.bsc",
+    "zeta-pmos-voltage-mode-regulator.bsc"
    ]
   },
   {
@@ -2018,6 +2296,7 @@
     "relay-buzzer-self-interrupting.bsc",
     "relay-driver-flyback.bsc",
     "relay-logic-gates-and-or-not.bsc",
+    "relay-release-time-diode-versus-diode-zener.bsc",
     "relay-self-hold-start-stop.bsc",
     "relay-timer-555-monostable.bsc",
     "rotary-encoder-direction.bsc",
@@ -2032,7 +2311,9 @@
     "active-high-pass.bsc",
     "active-twin-t-notch-60hz.bsc",
     "all-pass-first-order.bsc",
+    "cascaded-rc-filters-loading-between-stages.bsc",
     "chebyshev-3rd-order-active-low-pass.bsc",
+    "emi-common-mode-choke-curve.bsc",
     "fm-de-emphasis-network.bsc",
     "lc-butterworth-low-pass-3.bsc",
     "lc-chebyshev-low-pass-5.bsc",
@@ -2054,6 +2335,7 @@
     "sallen-key-butterworth-4th-order.bsc",
     "sallen-key-chebyshev-low-pass.bsc",
     "sallen-key-high-pass.bsc",
+    "sallen-key-low-pass-gbw-ruins-stopband.bsc",
     "sallen-key-low-pass.bsc",
     "scope-probe-compensation.bsc",
     "speaker-crossover-2nd-order.bsc",
@@ -2062,6 +2344,35 @@
     "tow-thomas-biquad.bsc",
     "twin-t-notch.bsc",
     "wien-network-frequency-response.bsc"
+   ]
+  },
+  {
+   "category": "gate-level-logic",
+   "files": [
+    "alu-4bit-gates-and-multiplexers.bsc",
+    "barrel-shifter-4bit-multiplexers.bsc",
+    "bcd-adder-one-digit.bsc",
+    "bcd-to-7-segment-decoder-from-gates.bsc",
+    "carry-lookahead-adder-4bit.bsc",
+    "cmos-aoi21-gate.bsc",
+    "cmos-domino-and-gate.bsc",
+    "cmos-mirror-full-adder-28-transistors.bsc",
+    "cmos-mux-2to1-transmission-gates.bsc",
+    "cmos-sr-latch-from-nor-transistors.bsc",
+    "decoder-2to4-nand-with-enable.bsc",
+    "diode-logic-and-or-gates.bsc",
+    "ecl-or-nor-gate-differential-pair.bsc",
+    "edge-triggered-d-flip-flop-six-nand.bsc",
+    "equality-comparator-4bit-xnor.bsc",
+    "excess-3-code-converter-gates.bsc",
+    "full-adder-nine-nand-gates.bsc",
+    "full-subtractor-gates.bsc",
+    "hamming-7-4-error-correcting-code-gates.bsc",
+    "multiplier-3x3-array-gates.bsc",
+    "nmos-depletion-load-nand-nor-gates.bsc",
+    "parity-tree-8bit-xor.bsc",
+    "priority-encoder-8to3-gates.bsc",
+    "pseudo-nmos-nor3-gate.bsc"
    ]
   },
   {
@@ -2087,14 +2398,17 @@
     "i2c-bus-pull-ups-rise-time.bsc",
     "i2c-level-shifter-txs0102.bsc",
     "i2c-master-write-byte.bsc",
+    "i2c-pull-up-resistor-window-rise-time-and-low-level.bsc",
     "isolated-grounds-transformer-opto.bsc",
     "level-shifter-74lvc1t45.bsc",
     "manchester-encoder-xor.bsc",
+    "mosfet-level-shifter-missing-pull-up.bsc",
     "one-wire-reset-presence-pulse.bsc",
     "optocoupler-24v-plc-input.bsc",
     "optocoupler-6n137-high-speed.bsc",
     "pwm-to-0-10v-converter.bsc",
     "rs232-level-shifter-max3232.bsc",
+    "rs485-idle-bus-failsafe-bias-resistors.bsc",
     "rs485-link.bsc",
     "spi-master-mode0-byte.bsc",
     "uart-transmit-8n1-ctrl.bsc"
@@ -2124,6 +2438,7 @@
    "files": [
     "bicolor-led-polarity-drive.bsc",
     "constant-current-led-two-transistors.bsc",
+    "led-current-shared-resistor-versus-one-per-led.bsc",
     "led-pwm-dimmer-comparator-triangle.bsc",
     "led-strip-series-parallel-12v.bsc",
     "lm317-constant-current-led-source.bsc",
@@ -2138,7 +2453,9 @@
     "discrete-pnp-ldo.bsc",
     "discrete-two-transistor-regulator.bsc",
     "ldo-load-transient.bsc",
+    "ldo-output-capacitor-esr-stability.bsc",
     "ldo-ripple-and-dropout.bsc",
+    "linear-regulator-heat-dropper-resistor-sizing.bsc",
     "lm317-adjustable-regulator.bsc",
     "lm317-constant-current-source.bsc",
     "lm317-external-pass-transistor.bsc",
@@ -2146,13 +2463,15 @@
     "opamp-series-regulator.bsc",
     "series-regulator-current-limit.bsc",
     "tl431-shunt.bsc",
-    "zener-bjt-pass.bsc"
+    "zener-bjt-pass.bsc",
+    "zener-shunt-regulator-worst-case-sizing.bsc"
    ]
   },
   {
    "category": "logic-families",
    "files": [
     "cmos-d-latch-transmission-gates.bsc",
+    "cmos-input-left-floating-supply-current.bsc",
     "cmos-inverter-transfer.bsc",
     "cmos-nand-gate.bsc",
     "cmos-nor-gate.bsc",
@@ -2165,6 +2484,7 @@
     "mosfet-level-shifter-3v3-5v.bsc",
     "open-collector-wired-and.bsc",
     "rtl-nor-gate.bsc",
+    "slow-edge-with-noise-plain-gate-versus-schmitt.bsc",
     "ttl-nand-gate-discrete.bsc"
    ]
   },
@@ -2194,36 +2514,76 @@
   {
    "category": "op-amp-circuits",
    "files": [
+    "4-20ma-current-loop-transmitter.bsc",
+    "4-20ma-receiver-with-fault-detect.bsc",
+    "ac-voltmeter-average-responding-rectifier.bsc",
+    "analog-computer-damped-oscillator.bsc",
     "antilog-amplifier.bsc",
+    "bidirectional-current-sense-amplifier-with-reference.bsc",
+    "bipolar-to-unipolar-level-shifter.bsc",
+    "bootstrapped-zener-reference-10v-opamp.bsc",
+    "bridge-instrumentation-amplifier.bsc",
+    "capacitance-multiplier-miller-opamp.bsc",
+    "cascaded-stages-vs-single-gain-bandwidth.bsc",
     "charge-amplifier.bsc",
+    "comparator-pwm-modulator.bsc",
+    "comparator-sine-to-pulse-adjustable-duty.bsc",
     "comparator-with-hysteresis.bsc",
+    "dc-servo-amplifier-offset-removal.bsc",
+    "difference-amp-cmrr-resistor-mismatch.bsc",
     "difference-amplifier.bsc",
     "differentiator.bsc",
+    "electronic-load-constant-current.bsc",
     "frequency-doubler-multiplier.bsc",
+    "gyrator-lc-band-pass-filter.bsc",
     "gyrator-simulated-inductor.bsc",
+    "half-wave-precision-rectifier-clamp-diode.bsc",
+    "high-side-current-sense-opamp-mosfet.bsc",
     "howland-current-source.bsc",
     "instrumentation-amplifier.bsc",
+    "integrator-with-reset-switch.bsc",
     "integrator.bsc",
     "inverting-amplifier.bsc",
+    "led-current-sink-opamp-npn.bsc",
     "log-amplifier.bsc",
+    "lossy-integrator-bounded-dc-gain.bsc",
     "non-inverting-amplifier.bsc",
+    "op-amp-input-overvoltage-series-resistor-and-clamps.bsc",
+    "opamp-capacitive-load-isolation-resistor.bsc",
+    "opamp-class-ab-output-booster.bsc",
     "opamp-gbw-slew-limits.bsc",
     "opamp-with-real-supplies.bsc",
+    "peak-detector-with-hold-and-reset.bsc",
+    "peak-to-peak-detector-two-opamp-peaks.bsc",
     "pi-controller-opamp.bsc",
     "precision-clamp-opamp.bsc",
     "precision-full-wave-rectifier.bsc",
     "precision-peak-detector.bsc",
     "precision-rectifier.bsc",
+    "programmable-gain-instrumentation-amplifier.bsc",
+    "programmable-gain-inverting-amplifier.bsc",
+    "rail-splitter-virtual-ground.bsc",
+    "riaa-phono-preamp-equalization.bsc",
     "sample-and-hold-opamp.bsc",
+    "schmitt-trigger-noninverting-comparator-thresholds.bsc",
     "schmitt-trigger.bsc",
     "single-supply-ac-amplifier.bsc",
+    "single-supply-bias-divider-needs-a-filter-capacitor.bsc",
+    "split-supply-virtual-ground-divider-versus-buffer.bsc",
     "summing-amplifier.bsc",
+    "synchronous-detector-in-phase.bsc",
+    "synchronous-detector-quadrature.bsc",
+    "t-network-inverting-amplifier-gain-1000.bsc",
+    "thermocouple-amplifier-type-k-with-cold-junction.bsc",
     "transimpedance-amplifier-compensated.bsc",
+    "transistor-log-amplifier-npn.bsc",
     "voltage-controlled-amplifier-multiplier.bsc",
     "voltage-follower.bsc",
     "voltage-to-current-converter-mosfet.bsc",
     "voltage-to-frequency-integrator.bsc",
+    "wide-band-pass-filter-two-first-order-stages.bsc",
     "window-comparator.bsc",
+    "zener-feedback-precision-limiter.bsc",
     "zero-crossing-detector.bsc"
    ]
   },
@@ -2270,10 +2630,15 @@
   {
    "category": "power-and-drives",
    "files": [
+    "bootstrap-capacitor-droop-on-long-on-time.bsc",
     "electronic-load.bsc",
     "h-bridge-motor.bsc",
+    "half-bridge-dead-time-shoot-through.bsc",
     "high-side-pmos-switch-level-shifter.bsc",
     "inductive-load-flyback.bsc",
+    "inductive-load-without-clamp-avalanche-energy.bsc",
+    "low-side-mosfet-floating-gate-at-boot.bsc",
+    "mosfet-gate-drive-ringing-gate-resistor.bsc",
     "mosfet-gate-resistor-switching-speed.bsc",
     "pmos-reverse-polarity.bsc",
     "push-pull-inverter-12v-to-120v.bsc",
@@ -2282,6 +2647,7 @@
     "solenoid-pwm-hold.bsc",
     "spwm-full-bridge-inverter.bsc",
     "stepper-uln2003.bsc",
+    "switch-node-ring-rc-snubber-sized-from-ring.bsc",
     "three-phase-inverter-six-step.bsc",
     "totem-pole-gate-driver.bsc",
     "triac-lamp-dimmer.bsc"
@@ -2292,11 +2658,14 @@
    "files": [
     "ams1117-from-usb.bsc",
     "buck-ic-12v-to-3v3-load-step.bsc",
+    "decoupling-parallel-capacitors-anti-resonance.bsc",
+    "ic-supply-bounce-trace-inductance-local-decoupling.bsc",
     "ideal-diode-oring.bsc",
     "ldo-power-good-sequencing.bsc",
     "llc-half-bridge-resonance.bsc",
     "load-switch-soft-start.bsc",
     "pfc-transition-mode-boost.bsc",
+    "power-or-ing-schottky-ideal-diode-direct-connection.bsc",
     "tl494-buck-12v-to-5v.bsc",
     "tps40200-buck-bootstrap-driver.bsc",
     "uc3843-boost-12v-to-24v.bsc"
@@ -2309,15 +2678,19 @@
     "efuse-current-limit-and-shutdown.bsc",
     "esd-array-surge-clamp.bsc",
     "fuse-blow-on-short.bsc",
+    "hot-swap-current-limit-sense-resistor-transistor.bsc",
     "inductive-kickback-clamp-comparison.bsc",
     "mosfet-soft-start-inrush-limiter.bsc",
     "mov-mains-surge.bsc",
     "ntc-inrush-current-limiter.bsc",
     "overvoltage-disconnect-pmos.bsc",
     "reverse-polarity-nmos.bsc",
+    "reverse-polarity-pmos-orientation-and-diode-loss.bsc",
     "scr-crowbar.bsc",
     "three-stage-surge-protection.bsc",
+    "tvs-standoff-voltage-versus-supply-tolerance.bsc",
     "tvs-surge-clamp.bsc",
+    "usb-vbus-hot-plug-overshoot-ceramic-damping.bsc",
     "uvlo-comparator-load-disconnect.bsc"
    ]
   },
@@ -2343,8 +2716,12 @@
    "files": [
     "bss138-level-shifter.bsc",
     "current-loop-4-20ma-transmitter.bsc",
+    "current-transformer-burden-resistor-open-secondary.bsc",
+    "difference-amplifier-current-sense-resistor-matching.bsc",
+    "ground-loop-single-ended-versus-differential-measurement.bsc",
     "hall-current-sensor-acs712.bsc",
     "hall-switch-and-linear.bsc",
+    "instrumentation-amplifier-rfi-filter-capacitor-matching.bsc",
     "ldr-night-light.bsc",
     "lm35-temperature-gain-stage.bsc",
     "load-cell-instrumentation-amplifier.bsc",
@@ -2353,10 +2730,14 @@
     "microphone-preamp-envelope-detector.bsc",
     "ntc-bridge-amplifier.bsc",
     "ntc-thermostat.bsc",
+    "photodiode-tia-feedback-capacitor-peaking.bsc",
     "photodiode-tia.bsc",
+    "quarter-bridge-nonlinearity-half-bridge.bsc",
+    "ratiometric-pot-reading-supply-sag.bsc",
     "rtd-pt100.bsc",
     "slot-interrupter-schmitt.bsc",
     "solar-cell-iv-curve.bsc",
+    "thermistor-divider-linearising-parallel-resistor.bsc",
     "thermistor-linearisation-lut.bsc",
     "thermocouple-amplifier.bsc",
     "thermocouple-k-amplifier.bsc",
@@ -2411,10 +2792,27 @@
   {
    "category": "timing",
    "files": [
+    "555-astable-duty-below-50-percent-steering-diode.bsc",
     "555-pwm-dimmer.bsc",
     "cd4060-rc-oscillator-divider.bsc",
+    "crystal-load-capacitors-set-the-frequency.bsc",
     "crystal-oscillator-pierce.bsc",
     "xo-clock-divider-74hc74.bsc"
+   ]
+  },
+  {
+   "category": "transformers",
+   "files": [
+    "flyback-bias-winding-controller-supply.bsc",
+    "flyback-custom-transformer.bsc",
+    "flyback-three-outputs-multi-winding.bsc",
+    "forward-reset-winding-transformer.bsc",
+    "forward-tapped-secondary-output-select.bsc",
+    "full-bridge-center-tapped-secondary.bsc",
+    "half-bridge-center-tapped-transformer.bsc",
+    "push-pull-center-tapped-transformer.bsc",
+    "push-pull-tapped-secondary-two-outputs.bsc",
+    "tapped-inductor-boost.bsc"
    ]
   },
   {
@@ -2423,6 +2821,7 @@
     "bjt-bias-fixed-vs-divider.bsc",
     "bjt-phase-splitter.bsc",
     "bjt-schmitt-trigger.bsc",
+    "bjt-switch-base-resistor-forced-beta-saturation.bsc",
     "cascode-amplifier.bsc",
     "cascode-current-mirror.bsc",
     "class-a-inductor-load-amplifier.bsc",
@@ -2480,6 +2879,23 @@
     "tline-thevenin-termination.bsc",
     "tline-unmatched-loads.bsc"
    ]
+  },
+  {
+   "category": "vendor-chip-regulators",
+   "files": [
+    "boost-tps40210-rhp-zero-loop-measured.bsc",
+    "boost-uc3843-12v-24v-current-limit.bsc",
+    "buck-tps40195-type3-loop-measured.bsc",
+    "dcm-boost-pfc-uc3843-230vac-400v.bsc",
+    "hv-buck-tps54160-48v-5v-loop-measured.bsc",
+    "offline-flyback-uc3843-230vac-12v.bsc",
+    "sepic-uc3843-12v-slope-compensation.bsc",
+    "sync-buck-lm5116-48v-5v-loop-measured.bsc"
+   ]
+  },
+  {
+   "category": "_notes",
+   "files": []
   },
   {
    "category": "_plan",

@@ -56,6 +56,23 @@ ${tbl(['Control', 'Key', 'What it does'], [
   ['Reset', 'View menu', 'Back to 1x.'],
 ])}
 <p>If Windows is set to reduce motion, the wires show fixed arrows for the current direction instead of moving dots.</p>
+<h3>Energy view</h3>
+<p>${k('Alt+E')}, the lightning bolt in the toolbar, or ${m('View', 'Energy view')} shows where the power of the running circuit comes from and where it goes. It is off when the app starts and it replaces the current dots while it is on. With it off, the canvas costs what it did before.</p>
+${fig('energy-view', 'The energy view on the 12 V to 5 V buck: bands on the wires that carry power, the parts that give and take it, and the ledger in a corner.', '', { crop: false, width: 160 })}
+${tbl(['What you see', 'What it means'], [
+  ['Flow bands', 'A band lies on every wire that carries power. Its width grows with the power on a log scale (the thinnest band is a thousandth of the widest). Its dashes move from the end the power comes from to the end it goes to. The power on a wire is its voltage to ground times its current. With reduced motion set, an arrowhead replaces the moving dashes.'],
+  ['Parts that give power', 'An orange outline and the words <i>gives 5.8 W</i>. A part that takes power says <i>takes</i>.'],
+  ['Parts that make heat', 'An orange wash that deepens with the loss.'],
+  ['Capacitors and inductors', 'A level that rises with the energy held (½CV² or ½LI²) against the part\'s own largest value of the last 30 seconds, and the words <i>holds 26 µJ</i>.'],
+  ['Ledger', 'A panel with <b>Input</b> (net power of the sources), <b>Output</b> (the loads), <b>Losses</b> (including capacitor ESR and inductor DCR), <b>Stored change</b>, <b>Efficiency</b> and <b>Energy held</b>. <b>Residual</b> is input minus output, losses and stored change. It is zero when every pin current is accounted for, and the panel says <i>Does not balance</i> in red when it is not. Click a row to select the part.'],
+], 'fields')}
+${bullets([
+  'The ledger stands in a corner where it covers no part, label or note. When the circuit leaves no room, it opens folded to its header, which shows the input power and the efficiency. The plus button unfolds it.',
+  '<b>Average</b> is a moving average over about half a second of wall time, so a switching circuit reads steadily. <b>Instant</b> shows each frame as it is, ripple included.',
+  'The load is an LED, lamp, motor, speaker or buzzer, or a resistor named RL, RLOAD or LOAD. The <b>Load</b> button on a resistor\'s row changes that for the session. A part parameter <code>load</code> set to true or false is saved with the circuit. Without a load there is no efficiency.',
+  'A switching circuit can have edges faster than the engine\'s steps. The moving average then cannot split the loss between the parts. The ledger tests for this, and when a test fails the panel says <i>Not measurable at this timebase</i> with the reason and shows no losses or efficiency. A slower timebase or <b>Instant</b> still works. The flyback example is such a case.',
+  'The power on a wire is relative to ground. Transformers and chokes show the power they take as stored change, because their stored energy is not modelled.',
+])}
 <h3>Voltage colours</h3>
 ${fig('voltage-colours', 'Orange and blue voltage colours: orange positive, blue negative.')}
 <p>Wire colour goes from the zero colour at 0 V to the full positive or negative colour at the circuit's voltage range, 10 V unless the circuit file sets another. ${k('Ctrl+Shift+K')}, or ${m('View', 'Orange and blue voltage colours (off: green and red)')}, switches between the default green and red scale and the orange and blue scale.</p>
@@ -94,6 +111,15 @@ ${tbl(['How', 'Probe', 'Label'], [
   ['Probe tool, ' + act('Shift+click') + ' on an isolated side', 'The voltage against the main ground GND, even on an isolated side', '<code>V OUT (vs GND)</code>'],
   ['Split view, ' + act('Alt+click') + ' a net or part', 'A trace in the Analysis view, not a saved probe', ''],
 ])}
+<h3>A probe for voltage, current or both</h3>
+<p>Select a probe, or right-click it, and choose <b>Measures</b>: <b>Voltage</b>, <b>Current</b> or <b>Both</b>. Current is offered on a pin of a two-pin part and on a wire with exactly two part pins on it. It is the current into the part\'s first pin. On a net where several pins meet there is no single current path, so only voltage is offered and the inspector says why.</p>
+${fig('probe-vi', 'A probe set to Both on the RC circuit: one trace of each in the scope, the volts in one chart and the amps in their own chart below, and the inspector with Measures, Tag and Scope.', '', { crop: false, width: 160 })}
+${tbl(['Setting', 'What it does'], [
+  ['Measures', 'Voltage, Current or Both.'],
+  ['Tag', 'What the tag on the canvas reads: the name, the voltage, the current or both, for example <code>OUT  4.98 V  1.21 A</code>.'],
+  ['Scope', 'Which scope the probe draws in, and whether it draws the voltage, the current or both.'],
+])}
+<p>A probe set to Both puts one trace of each on the scope. With <b>Current: Own chart</b> the amps get a chart of their own. With <b>On V chart</b> they share the voltage chart on a second axis at the right. The Analysis view plots the same quantities. In the file it is two ordinary probes (a voltage probe and a current probe that share a <code>pair</code>), so older builds and older files work as before. In the MCP tools the probe operation takes <code>quantity</code> with <code>"v"</code>, <code>"i"</code> or <code>"vi"</code>.</p>
 <p>Labels follow one rule everywhere: the net\'s name if it has one (<code>V OUT</code>), else the part and pin (<code>V R1 pin 2</code>), the same words the hover card uses. On an isolated side the probe, the part menu\'s <b>Add probe</b> and the net menu\'s <b>Add probe (scope)</b> measure against that side\'s ground, because a voltage against a ground the side isn't connected to would show the float of the whole side. Capacitors, transformers, optocouplers, solid-state relays, relays and isolators keep their two sides apart, so they aren't joined by a probe. Probing the same pair twice finds the existing probe.</p>
 <p>To remove a probe, right-click its name in the scope header and choose <b>Remove from scope</b> (or press Del while that menu is open), click the <b>×</b> that appears when you hold the pointer over the name, or click the probe on the canvas and press Del. Undo brings it back.</p>
 ${fig('scope', 'The Scope tab: two voltage probes, each with its live value in the header.')}
@@ -107,6 +133,7 @@ ${bullets([
   'Click a trace chip to hide or show it. Right-click it for its own menu: <b>Remove from scope</b>, <b>Hide (keep recording)</b>, <b>Show value on the schematic</b>, <b>Rename…</b>, its colour, <b>Currents on the voltage chart (right axis)</b> when the scope has both, <b>Move to scope 2</b> or <b>Move to a new scope</b>, and <b>Spectrum (FFT)</b>. Drag a chip onto another scope to move the trace there.',
   'Hold the pointer over the plot to read every trace at that instant. The readout has one digit more than the axis ticks (2.92 ms against 1 ms ticks). Drag a box to zoom, use the wheel to zoom in time, Ctrl-drag or right-drag to pan, and double-click to reset. The axis labels gain digits as you zoom in (65.501 ms, 65.502 ms), so neighbouring ticks never read the same.',
   'The dock header has <b>+ Scope</b>, <b>Zoom in</b>, <b>Zoom out</b>, <b>Cursors</b>, <b>Fit</b>, <b>Link time axes</b> (the chain button, on by default), <b>Clear history</b> (clears the history of all scopes and restarts the auto scale) and <b>Pop out the dock</b>. Zoom, cursors and fit are greyed on a tab with no data yet. When the window is narrow, the dock tabs scroll, with ‹ and › arrows on the side that has more tabs. Each tab\'s tooltip shows its key.',
+  'With the run paused and the time axis zoomed in, the vertical axis <b>fits the voltages and currents in view</b>, as the Analysis plot does. The <b>Fit Y</b> button in the dock header and <b>Scale, Fit Y to the zoomed view when paused</b> in the scope menu turn this off, which keeps the axis of the whole record. The choice is remembered. While the run is going the scale works as before.',
   'The corner of a scope shows <b>Hold</b>, <b>Trig ↑</b> or <b>Trig ↓</b>, <b>Max</b> or <b>Fixed</b> while those options are on.',
 ])}
 ${fig('scope-empty', 'A new circuit’s scope before any probe: one line and a Probe tool button, no axes.', '', { crop: false, width: 150 })}
@@ -165,7 +192,19 @@ ${fig('bode-dock', 'The Bode tab in the dock.')}
 <p>The Bode tab shows the last AC sweep: magnitude in dB and phase in degrees against a logarithmic frequency axis, for the probes. Before any AC sweep it says <i>"No AC result yet. Set up an AC sweep (F7) to see gain and phase here."</i> Zoom and cursors work as in the scope.</p>
 <h3>FFT tab</h3>
 ${fig('fft-dock', 'The FFT tab: the spectrum of a Wien-bridge oscillator.')}
-<p>The FFT tab shows the spectrum of one scope trace, the one chosen with <b>FFT</b> in the scope menu or the first trace. It uses a Hann window and 4096 points, recomputes up to ten times a second and averages the power over time (30 % new, 70 % old) so the picture is steady. For the spectrum of an accurate transient, use the FFT analysis (${ref('analyses#FFT')}).</p>
+<p>The FFT tab shows the live spectrum of one scope trace, the one chosen with <b>FFT</b> in the scope menu or the first trace. Levels are RMS values, so a 1 V peak sine reads -3.01 dBV in every window. The line under the plot gives the record length, the sample rate, the bin spacing and the resolution bandwidth.</p>
+${fig('fft-readouts', 'The FFT tab with peaks, harmonics and distortion on: the strongest tones with frequency and level, the harmonics tagged, and THD, THD+N, SNR, SINAD, SFDR and ENOB.')}
+${tbl(['Control', 'What it does', 'Key'], [
+  ['Window', 'Hann, Hamming, Blackman, Blackman-Harris, flat top or rectangular.', k('W')],
+  ['Averaging', 'Linear, exponential or max hold, with a count. ' + k('R') + ' restarts it.', k('A')],
+  ['Unit', 'dBV, dBm into a load you type, V rms or V peak.', k('U')],
+  ['Axis', 'Logarithmic or linear frequency.', k('L')],
+  ['Peaks', 'Marks the strongest tones with frequency and level.', k('P')],
+  ['Harmonics', 'Tags the fundamental and its harmonics.', k('H')],
+  ['Distortion', 'THD, THD+N, SNR, SINAD, SFDR and ENOB of the strongest tone, which is found automatically.', k('D')],
+  ['Freeze', 'Holds the picture.', k('Space')],
+])}
+<p>The keys work with the plot focused. The choices are remembered. The Analysis view\'s FFT (${ref('analyses#FFT')}) reads peak amplitude in its dBV. Use it for the spectrum of an accurate transient.</p>
 <h3>Logic analyzer</h3>
 ${fig('logic', 'A binary counter driving LEDs, with the Logic tab open.')}
 <p>${k('Alt+4')} opens the Logic tab, a digital waveform viewer that shares its time axis with the first scope (with linked scopes, with the shared window).</p>
@@ -186,6 +225,8 @@ ${tbl(['Control', 'What it does'], [
 ${example('Trigger on a counter', ['Open <b>Counters and registers</b> and a binary counter example.', 'Press ' + k('Alt+4') + '. Set Trigger to <b>Normal</b>, the signal to the most significant bit and the condition to <b>Rising edge</b>.'], 'The picture locks on each rollover of the top bit. Click and Shift-click two edges to read their spacing.')}
 <h3>Console</h3>
 <p>The Console tab shows the lines that programmable control blocks print with <code>log()</code> and that microcontrollers print with <code>print</code>, and their script errors: the clock time, the simulated time, the part and the message. Error lines are red and counted on the tab. Click a line to select the part. It keeps the last 5000 lines, from every circuit you opened in the session. ${m('Tools', 'Clear console')} empties it (greyed when it's empty, and the message offers Undo). ${ref('ctrl')} and ${ref('mcu')} describe the scripting.</p>
+${fig('console-filter', 'The Console with its level chips, channel chips and search box.')}
+<p>Chips filter the lines by level (information, warnings, errors) and by channel (Log, MCU, Serial). The search box takes words that must all appear, <code>"a phrase"</code>, <code>-word</code> to leave lines out and <code>part:U1</code> for one part. ${k('Ctrl+F')} or ${k('/')} focuses it and ${k('Esc')} clears it. Identical lines in a row fold into one line with a count (<b>Group repeats</b>). <b>Copy</b> (${k('Ctrl+Shift+C')}) and <b>Save</b> write the lines shown as text, ${k('Ctrl+L')} clears with Undo, and <b>Follow</b> (or ${k('End')}) keeps the newest line in view. Scrolling up pauses it.</p>
 <h4>The input bar for a USB-UART bridge</h4>
 <p>When the circuit has a USB-UART bridge (a <code>chip</code> of variant <code>usb_uart</code>, ${ref('dev-iface#Chips and displays')}), the Console gets an input bar under the lines. The bridge is the Console's other end: what the microcontroller sends to it shows as lines, tagged with the bridge's designator, and what you type goes out on the bridge's TXD pin to the microcontroller's RX.</p>
 ${fig('console-send', 'The Console with a USB-UART bridge: the MCU\’s line from UB, and below the input bar with the text sent, echoed as →.')}
@@ -246,6 +287,26 @@ ${tbl(['Run', 'Threads it uses'], [
 ])}
 <p>Results don't depend on the setting: a run on one thread and on many gives the same numbers, in the same order. Set Threads to <b>1</b> to keep the other cores free for something else, for example a long build.</p>
 ${tip('Command line.', 'Every <code>bspice</code> command takes <code>--threads auto</code> or <code>--threads N</code>, and the variable <code>BSPICE_THREADS</code> sets the same thing. <code>bspice verify</code> runs its circuits side by side and prints, for example, <i>"Simulated on 23 threads (144 circuits in 0.9 s)"</i> (' + ref('cli#Conventions') + ').')}
+<h3>Integration method and long runs</h3>
+<p>The Transient tab has an <b>Integration method</b>. <b>Trapezoidal</b> is the default and keeps the most detail. <b>Gear-2</b> is a variable-step second order method that damps ringing in stiff circuits. <b>Backward Euler</b> is first order and the most robust, and it damps real ringing too. The choice is saved in the circuit as <code>method</code>.</p>
+<p>Before a run, BetterSPICE estimates its time from the stop time, the maximum step and the measured cost of a step (a part-count guess until a step has been measured). When the estimate passes 30 seconds, a notice in the Analysis view gives it, with a faster choice: Gear-2 with a maximum step four times larger and its estimated time. It also states the two drawbacks of that choice.</p>
+${fig('long-run-notice', 'The long-run notice on a 20 s run at a 100 ns step: the estimate, the faster choice with its two drawbacks, and the two buttons.')}
+${bullets([
+  '<b>Switch to Gear and 400 ns</b> (the button names the new step) writes the setup, says so in a message, cancels the run and runs again.',
+  '<b>Keep trapezoidal</b> changes nothing, and the next long run shows the notice again.',
+  'Nothing switches without the click. The estimate is a lower bound.',
+])}
+<h3>Convergence doctor</h3>
+<p>When a run stops because the solver did not converge (<code>E_NEWTON</code>, <code>E_SINGULAR</code> or <code>E_TIMESTEP</code>), the engine tries again by itself and stops at the first setting that works. The order is a slower, finer DC solve with more Newton iterations, a larger gmin (1 nS, then 100 nS), Gear-2 integration, a maximum step ten times smaller, and the last two together with gmin. For an operating point only the first three apply. The result is the run that worked, and a <code>W_CONVERGENCE_AIDS</code> row says in plain words which setting worked, names the part at fault where it can, and gives a sentence on how to fix it (a switch that flips in no voltage range, a source edge of zero time, an ideal source on a gate).</p>
+${bullets([
+  'When the setting can be saved, the row has a <b>Fix convergence</b> button. It writes the method, the maximum step or gmin into the Simulate setup as one undo step.',
+  'A run that converges the first time is never touched and takes the same steps as before.',
+  'In the live view the same ladder runs on a step that fails, and the settings it found stay on until you reset.',
+  'For vendor models Simulate has its own retry with ngspice\'s aids, reported with the same code.',
+  'An agent reads the row with <code>get_diags</code>. It carries <code>apply</code>, for example <code>{"method": "gear", "maxStep": 2e-7}</code>, which can be written to <code>sim.simulate</code>.',
+])}
+<h3>Ratings and stress warnings</h3>
+<p>A part that carries a rating and runs over it gets a warning, a red pulse on the canvas and a row in the Diagnostics tab, with no need to open the inspector. The codes are <code>W_OVER_POWER</code>, <code>W_OVER_VOLTAGE</code> and <code>W_OVER_CURRENT</code>. <code>W_DIODE_ACROSS_SOURCE</code> needs no rating: a diode or LED across both pins of a DC source, carrying more than 5 A (1 A for an LED), has nothing to limit its current. A part with no rating is never warned about. In a transient the power is the average over 1 % of the run and voltage and current are peaks. The live view keeps a warning for 2.5 s after the last frame that went over, so a pulsed load does not flicker. ${ref('diagnostics')} lists the codes.</p>
 <h3>Settings saved in the circuit</h3>
 <p>A circuit file can carry the Simulate settings it needs in <code>sim.simulate</code>. The Transient tab opens with them, and Simulate applies them:</p>
 ${tbl(['Key', 'Example', 'What it does'], [
@@ -281,7 +342,7 @@ const analyses = () => `
 <p>The Analysis menu runs the classic SPICE analyses. ${k('F6')} opens <b>Simulation setup</b>, with one tab per analysis, an explanation beside every field, and a Run button. The setup is saved in the circuit file.</p>
 <h3>The setup dialog</h3>
 ${bullets([
-  'Tabs: Transient, AC sweep, DC sweep, Operating point, Parameter step, FFT.',
+  'Tabs: Transient, AC sweep, DC sweep, Operating point, Parameter step, FFT, Tolerance.',
   'Values read from the circuit show in engineering notation (<code>1G</code>, <code>1µ</code>, <code>1.59155k</code>, up to six digits so nothing is lost on save), and the fields read them back.',
   'Number fields check what you type as you type. Text that\'s not a number turns red with <i>"Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg."</i> and disables Run.',
   'The dialog puts the focus in its first field and keeps ' + k('Tab') + ' inside. ' + k('Enter') + ' anywhere runs, also from a number field. <b>Reset tab</b> restores that tab\'s defaults. <b>Close</b> (or ' + k('Esc') + ') keeps your changes without running.',
@@ -299,6 +360,7 @@ ${tbl(['Analysis', 'Key', 'Result'], [
   ['Operating point', k('F9') + ' runs it at once', 'A table of node voltages and branch currents'],
   ['Parameter step', k('Shift+F7'), 'One curve per parameter value, overlaid'],
   ['FFT', k('Shift+F8'), 'A spectrum in dB against frequency'],
+  ['Tolerance', k('Shift+F9'), 'Monte Carlo or worst case on the part tolerances'],
 ])}
 <h3>Transient</h3>
 ${fig('setup-tran', 'Setup, Transient tab.')}
@@ -307,7 +369,7 @@ ${fields([
   ['Stop time', 'seconds, above 0', '200m', 'How long the simulated capture is. Also the <b>Simulate for</b> field in the toolbar.'],
   ['Start saving at', 'seconds, 0 or more', '0', 'Results before this time are computed but not kept, to skip the start-up. It must be earlier than the stop time: otherwise the field says <i>"Must be earlier than the stop time…"</i> and Run is greyed.'],
   ['Maximum timestep', 'seconds, above 0', '1u', 'The solver never takes a longer step. Smaller is more precise and slower. Also the <b>max step</b> field in the toolbar.'],
-  ['Integration method', 'Trapezoidal (accurate), Gear (damps ringing), Backward Euler (most robust)', 'Trapezoidal', 'Trapezoidal keeps the most detail. Gear damps ringing in stiff circuits. Backward Euler is the most robust. Used by ngspice runs and by the BetterSPICE engine. The engine has no Gear rule: Gear and Backward Euler both run its backward Euler (first order, strongly damped); trapezoidal is its default, with backward-Euler restarts. Choose one of the damped methods when the run warns <code>W_TRAP_RINGING</code> (a numerical oscillation of the trapezoidal rule, explained in the Fix chapter).'],
+  ['Integration method', 'Trapezoidal (accurate), Gear-2 (damps ringing), Backward Euler (most robust)', 'Trapezoidal', 'Trapezoidal keeps the most detail. Gear-2 (second order) damps ringing in stiff circuits and allows a larger step, at some cost in accuracy. Backward Euler (first order) is the most robust and damps the most. Used by ngspice runs and by the BetterSPICE engine. Choose a damped method when the run warns <code>W_TRAP_RINGING</code> (a numerical oscillation of the trapezoidal rule, explained in the Fix chapter).'],
   ['Start from initial conditions', 'No (DC operating point), Yes (ic values)', 'No (DC operating point)', 'Yes skips the DC operating point and starts capacitors and inductors at their <code>ic</code> values. Used by ngspice runs. The BetterSPICE engine starts from <code>ic</code> values when the circuit sets them. A circuit can set this, the method and ngspice options itself (' + ref('accurate#Settings saved in the circuit') + ').'],
 ])}
 ${example('A buck converter start-up', ['Open <b>Switching converters</b>, a synchronous buck.', 'Press ' + k('Shift+F5') + '. Set Stop time <code>2m</code> and Maximum timestep <code>50n</code>. Press Enter.'], 'The output rises to its set voltage with the soft start, and the inductor current shows the ripple. Zoom into the end to read the steady ripple.')}
@@ -354,6 +416,29 @@ ${fields([
 ])}
 <p>Each curve is named like <code>V out · R1.r = 470</code>. The Analysis bar shows the progress as a percentage. In the browser the values run in parallel, one per processor core. Errors name the problem, for example <i>"X has no value "key", its values: …"</i>.</p>
 ${pair('analysis-step', 'Parameter step over a transient: an RC charge for four resistor values.', 'analysis-step-ac', 'Parameter step over an AC sweep: a high-pass filter for four capacitor values.')}
+<h3>Tolerance</h3>
+${fig('setup-tol', 'Setup, Tolerance tab.')}
+<p><i>Repeats an analysis many times with the part values changed inside their tolerances. It answers how much the result moves and how many builds would still meet the specification.</i></p>
+<p><b>Tolerance of a part.</b> Select a part and set <b>Tolerance</b> (percent) in the inspector, and <b>Tolerance distribution</b> under All parameters. <b>Gauss</b> means the tolerance is the 3-sigma limit and a draw is cut at plus and minus 3 sigma. <b>Uniform</b> means every value inside the tolerance is equally likely. The two are saved in the circuit as <code>p.tol</code> and <code>p.tolDist</code>. In this analysis a resistor with no tolerance counts as 1 %, a capacitor as 10 % and an inductor as 20 %. Sources and batteries are exact unless they get one, and a tolerance of 0 makes any part exact. Every other analysis keeps the exact value of every part.</p>
+${fields([
+  ['Analysis to repeat', 'Transient, AC sweep, DC sweep or Operating point', 'Transient', 'The analysis to run again, with the settings of its own tab.'],
+  ['Method', 'Monte Carlo, Worst case', 'Monte Carlo', 'Monte Carlo draws every part at random. Worst case sets every part to its low or high end.'],
+  ['Runs', '1 to 20000', '200', 'The number of Monte Carlo runs.'],
+  ['Seed', 'a whole number', '1', 'The same seed gives the same runs, here and in <code>bspice</code>.'],
+  ['Order corners by', 'a measurement', 'the first', 'Worst case with more than 8 toleranced parts orders its corners by this measurement.'],
+])}
+<p>Worst case runs every corner (2 to the power of the number of parts) up to 8 parts. With more parts it first moves one part at a time, then sets the most sensitive part, the two most sensitive, and so on, all pushing the chosen measurement up and all pushing it down. That finds the extremes of a smooth response in 4 runs per part. No more than 6 runs go at the same time. The runs use the built-in engine, like a parameter step, and a circuit with vendor models runs with their fitted models.</p>
+${fig('tol-ac', 'A tolerance analysis of the RC low-pass filter, 200 Monte Carlo runs: the cloud of runs behind the nominal curve, the histogram of the -3 dB frequency, the yield against the typed limits and the bars of which parts matter.')}
+<p>What is judged is the circuit\'s <b>measurements</b> that fit the analysis (${ref('analysis-view#Measurements')}). A circuit with none uses the final value of its first probes, or the -3 dB frequency for an AC sweep. The result has these parts.</p>
+${tbl(['Part of the result', 'What it shows'], [
+  ['The cloud', 'All runs drawn over each other, with the nominal run on top.'],
+  ['Spread of', 'A histogram of one measurement, marked with the nominal value and the mean, with sigma, minimum and maximum beside it.'],
+  ['Yield', 'Type the lowest and highest allowed value and the share of runs inside shows at once. Limits saved in a measurement start there. A run the engine could not solve counts as a failure.'],
+  ['Which parts matter', 'A bar per part with its share of the spread. For Monte Carlo it is the squared correlation of the part value with the measurement. For worst case it is the change of the measurement when the part goes from low to high.'],
+  ['Table', 'Every measurement with nominal, mean, sigma, minimum, maximum and yield. <b>Export CSV</b> writes one row per run.'],
+])}
+${fig('tol-worst', 'The same circuit as a worst case: the 4 corners run from 1.432 kHz to 1.786 kHz, outside the limits 1.5 kHz to 1.7 kHz, so every corner fails. Read the minimum and maximum, not the mean.')}
+<p>Worst case runs corners, so its mean, sigma and yield describe the corners only. Agents reach this with the <code>tolerance</code> tool.</p>
 <h3>FFT</h3>
 ${fig('setup-fft', 'Setup, FFT tab.')}
 <p><i>Turns a transient result into a spectrum.</i> The FFT first runs a transient with the Transient tab's stop time and maximum timestep, then analyses one probe.</p>
@@ -374,7 +459,7 @@ ${callout('analysis-ac', pins([[1, 47.5, 2.3], [2, 72.5, 2.3], [3, 32.5, 6.4], [
 ${pair('analysis-edited', 'An AC result after a resistor was changed: the chip <b>Circuit edited since this run</b> appears.', 'analysis-notrun', 'The FFT tab of the same circuit, not run yet: it says so and offers Run.')}
 <h3>The bars</h3>
 ${tbl(['Bar', 'Contents'], [
-  [pin(1) + ' ' + pin(2) + ' Top', 'The six analysis tabs, a line such as <code>Transient · 4 002 points · 37 ms</code>, <b>Setup F6</b> and <b>Run</b>, which becomes <b>Cancel</b> during a run.'],
+  [pin(1) + ' ' + pin(2) + ' Top', 'The seven analysis tabs, a line such as <code>Transient · 4 002 points · 37 ms</code>, <b>Setup F6</b> and <b>Run</b>, which becomes <b>Cancel</b> during a run.'],
   ['Progress', 'While running: a bar and <i>"Simulating in ngspice (vendor models) · 42 % · 6 s"</i>.'],
   ['Error', 'After a failure: <b>Simulation failed:</b> with the reason, and <b>Dismiss</b>.'],
   [pin(3) + ' Tools', 'Pop out, Cursors, One pane per unit, Fit, Export CSV, PNG, All signals, Remove probed traces.'],
@@ -392,6 +477,27 @@ ${tbl(['Tool', 'What it does'], [
   ['All signals / Probes only', 'Plots every node voltage and part current the engine returned, up to 120, or only the probes. Turning it on reruns a probes-only transient in full.'],
   ['Remove N probed traces', 'Removes the traces you added by clicking the schematic.'],
 ])}
+<h3>Measurements</h3>
+<p>Under the plot of a transient, DC sweep, AC sweep, operating point or parameter step, the <b>Measurements</b> panel lists named measurements with a value and, when limits are set, <b>PASS</b> or <b>FAIL</b>. <b>Add measurement</b> opens the editor. Measurements are saved in the circuit, evaluated after every run, shown for every value of a parameter step, and judged in every run of a tolerance analysis. <b>Export CSV</b> saves the table.</p>
+${fig('meas-ac', 'A measurement of the -3 dB frequency of V out with the limits 1.5 kHz and 1.7 kHz: the value and PASS.')}
+${tbl(['Measurement', 'What it reads'], [
+  ['Minimum, maximum, average, RMS, peak to peak, final value', 'The window From to To, or the whole run when empty. Average and RMS are time-weighted.'],
+  ['Value at', 'One time (or swept value), interpolated.'],
+  ['Frequency, duty cycle', 'Rising edges through the middle level, with 10 % hysteresis.'],
+  ['Rise time, fall time', 'Between the lower and upper threshold (default 10 % and 90 % of the step) on the first edge.'],
+  ['Overshoot', 'Percent past the final value after a step.'],
+  ['Settling time', 'From the window start until the output stays within a band (default 2 % of the step) of its final value.'],
+  ['Ripple', 'Peak to peak after a start time. Set From past the start-up.'],
+  ['Delay between signals', 'From the first signal crossing its middle level to the second one doing so.'],
+  ['Efficiency', 'Average output power over average input power, in percent. Both are expressions of probe labels, for example <code>"Vout"*"Iout"</code> over <code>-"Vin"*"Iin"</code>.'],
+  ['Gain at, phase at', 'An AC result at one frequency.'],
+  ['-3 dB frequency, unity-gain frequency', 'An AC result.'],
+  ['Phase margin, gain margin', 'An AC result that is a loop gain. A loop whose low-frequency phase starts near 180 degrees is handled.'],
+])}
+<p>Rise, fall, overshoot and settling take the first and last value of the window as the two levels when the window holds one clean step (they differ by at least half the swing). Otherwise rise and fall use the minimum and maximum, and overshoot and settling say the window holds no single step. Start the window before the edge and end it after the output has settled. A limit on a value that cannot be measured counts as a FAIL and the row says why. Total harmonic distortion is not a measurement here. It is in the FFT.</p>
+<h3>Keep as reference</h3>
+<p><b>Keep as reference</b> in the Analysis toolbar keeps the transient, DC sweep or AC sweep on screen. Later runs of the same kind draw it dashed behind their own traces, and the hover readout shows the difference of each trace to it. <b>Clear reference</b> removes it. It is not saved with the circuit.</p>
+${fig('ref-kept', 'An RC charge after the capacitor was changed: the first run kept as the dashed reference, and the readout with the difference to it.')}
 <h3>Working with the plot</h3>
 ${tbl(['Action', 'How'], [
   ['Read values', 'Hold the pointer over the plot. A line follows the pointer and a box lists every trace at that point, up to 16.'],

@@ -206,7 +206,7 @@ ${steps([
   'Click <b>Next</b>. In the <b>Output voltage</b> row, type <code>3.234</code>, <code>3.3</code> and <code>3.366</code> under Min, Typ and Max, and <code>4</code> as the page.' + see('The <b>Checks</b> card turns the output voltage check green.'),
   'In <b>Dropout voltage</b>, type <code>250m</code> under Typ and <code>400m</code> under Max, page <code>4</code>.',
   'Click <b>Next</b>. In <b>Common package</b>, pick <b>SOT-23-5</b>: the pin table gets five rows. Name them 1 VIN, 2 GND, 3 EN, 4 NC, 5 VOUT and click <b>Auto-assign functions</b>. Set EN to <b>other</b>.' + see('The device pin chips read <i>in → 1</i>, <i>gnd → 2</i>, <i>out → 5</i>. The simulation uses IN, GND and OUT. EN is kept in the file for the drawing and the datasheet. (The variant <b>en5</b> on step 2 has an EN pin in the model too.)'),
-  'Click <b>Skip optional</b> until step 6 and press <b>Run the test circuit</b>, then go on to step 7, <b>Save</b>. Click <b>Save to My parts</b>.' + see('A message: <i>Saved AP2112K-3.3TRG1 to My parts</i>, with a <b>Place now</b> button.'),
+  'Click <b>Skip optional</b> until step 7 and press <b>Run the test circuit</b>, then go on to step 8, <b>Save</b>. Click <b>Save to My parts</b>.' + see('A message: <i>Saved AP2112K-3.3TRG1 to My parts</i>, with a <b>Place now</b> button.'),
 ])}
 ${fig('wizard-2', 'Step 3, Electrical: Min, Typ and Max, the unit, and the page of the datasheet each value came from.', '', { crop: [62, 50, 1100, 560] })}
 ${fig('t4-saved', 'Saved to My parts: the message offers Place now.', '', { width: 120, crop: false })}
@@ -219,7 +219,7 @@ ${steps([
 ])}
 ${recover([
   ['A red check, <i>No package pin is mapped to IN, GND, OUT</i>', 'Go back to step 4 and give each of those functions a package pin.'],
-  ['The part is missing from My parts', 'Step 7 has two buttons. <b>Save to My parts</b> adds it to the library. <b>Save</b> only writes a file.'],
+  ['The part is missing from My parts', 'Step 8 has two buttons. <b>Save to My parts</b> adds it to the library. <b>Save</b> only writes a file.'],
   ['The output reads 0 V', 'Check that the GND pin is wired to ground and the source is on IN, not OUT.'],
 ])}
 <h3>What you did</h3>

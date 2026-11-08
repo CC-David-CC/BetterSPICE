@@ -53,6 +53,12 @@ export const DIAG = [
     ['W_LATCH_MARGIN', 'A latching relay switched on a pulse shorter than its minimum.', 'Lengthen the pulse.'],
     ['W_TIMING', 'U1: a write arrived while the display controller was busy, so it was ignored. A warning for a part driven faster than its datasheet timing allows (an HD44780 write while its busy flag is set, instruction times 37 µs, clear and home 1.52 ms).', 'Wait for the busy flag to clear, or lengthen the delay between writes in the program.'],
   ]],
+  ['Ratings and stress', [
+    ['W_OVER_POWER', 'R3 dissipates 1.2 W, over its 250 mW power rating. Also a potentiometer, a Zener diode or a transistor against its maximum power. In a transient the power is the average over 1 % of the run, so a spike shorter than that does not count.', 'Use a part rated for more power, or lower the voltage or current. A part with no rating is never warned about.'],
+    ['W_OVER_VOLTAGE', 'C1 sees 28 V, over its 25 V voltage rating. Also a polarised capacitor driven backwards, a diode\'s reverse voltage and a transistor\'s maximum voltage. The value is a peak.', 'Use a part rated above the voltage, or lower it. Turn a polarised capacitor around.'],
+    ['W_OVER_CURRENT', 'L1 carries 3.4 A, over its 2 A current rating. Also a diode\'s forward current and a transistor\'s maximum current. The value is a peak.', 'Use a part rated above the current, or add series resistance.'],
+    ['W_DIODE_ACROSS_SOURCE', 'D1 sits straight across V1: nothing limits its forward current, which reaches 40 A. A diode or LED with both pins on the two pins of a DC source, above 5 A (1 A for an LED). It needs no rating.', 'Put a resistor in series with the diode, or move it so it does not touch both pins of the source.'],
+  ]],
   ['Simulate with vendor models', [
     ['E_MODEL (files)', 'The model file was not found, is not installed, has no definition of that name, or a pin map points past its pins.', 'Choose the model again in Assign model, or set its file path.'],
     ['E_MODEL (encrypted)', 'The model is encrypted for a simulator that cannot run here.', 'Choose an unencrypted model of the same part.'],
@@ -66,7 +72,7 @@ export const DIAG = [
     ['W_PSPICE', 'A warning from PSpice, quoted.', 'Read it.'],
     ["W_CONVERT", "U1: the model name ran with the BetterSPICE conversion (the rule that applied): ngspice cannot run the card as written. A note, drawn on the canvas as a small grey tag, not a warning box.", "Nothing to do. <code>docs/MODELS.md</code> lists what the converter rewrites, and " + ref('catalogue#Dialects and conversion') + " explains the amber status dot."],
     ['W_SAVE_PROBES', 'A long run kept only the probed signals.', 'Click a net to add its trace, or shorten the run.'],
-    ['W_CONVERGENCE_AIDS', 'ngspice stopped on the first run (<i>timestep too small</i>, or no DC operating point), so Simulate ran it once more with convergence aids: Gear integration, a tenth of the maximum step and more iterations per time point, or 1 TΩ shunts and more iterations for an operating point. The warning names the aids, the time and the part. As an error: the second run stopped too.', 'Nothing if the result looks right. To skip the failed first run, set the aids in ' + m('Simulate', 'Setup') + ' (Integration method Gear, the maximum step the warning gives).'],
+    ['W_CONVERGENCE_AIDS', 'The convergence doctor: the first try stopped (<code>E_NEWTON</code>, <code>E_SINGULAR</code> or <code>E_TIMESTEP</code>, or in ngspice <i>timestep too small</i> or no DC operating point), so the run was repeated with other settings, and the first one that worked was kept. The warning says in plain words which setting worked, names the part at fault where it can, and gives a sentence on how to run that way from the start. Built-in engine: a patient DC solve, a larger gmin (1 nS, then 100 nS), Gear-2 integration, a ten times smaller maximum step. Simulate with vendor models: Gear integration, a tenth of the maximum step and more iterations, or 1 TΩ shunts for an operating point. As an error: the retry stopped too.', 'Nothing if the result looks right. When the row has a <b>Fix convergence</b> button, it writes the method, maximum step or gmin into the Simulate setup as one undo step. See ' + ref('accurate#Convergence doctor') + '.'],
     ['W_PSPICE_TRACES', 'PSpice for TI keeps at most 4 traces per run.', 'Probe the signals you need.'],
     ['E_NGSPICE', 'ngspice failed. Its message is quoted.', 'Fix the circuit as the message says.'],
     ['E_NGSPICE_MISSING', 'ngspice is not installed or not found.', 'Reinstall, or set <code>BSPICE_NGSPICE</code>.'],
@@ -216,6 +222,7 @@ const diagnostics = () => `
 <p><b>E_</b> codes are errors: the run stops. <b>W_</b> codes are warnings: it keeps running. Numbers in messages use engineering units, such as 4.7 kΩ or 1.5 µs.</p>
 ${fig('diagnostics-quickfix', 'C2 leaves the middle net with no DC path to ground. The diagnostic names the net, the parts and the fix, with a quick-fix button.', '', { width: 150, crop: false })}
 <h3>Where diagnostics appear</h3>
+${fig('diag-tab', 'The Diagnostics tab: errors and warnings as chips, a filter box, Group, and a row with its fix, a quick-fix button and a Guide link.')}
 ${bullets([
   'The <b>Diagnostics</b> tab (' + k('Alt+6') + '): one row per diagnostic with a red or amber dot, the code, the message, <b>Fix</b> with the advice, and the parts. Run-time problems add the circuit time.',
   'The status bar badge: the number of errors (red) and warnings (amber). The badge is red only when there\'s an error. Open pins are counted once your edits have paused for 1.5 s.',
@@ -223,6 +230,7 @@ ${bullets([
   'The red <b>Halted</b> button and pill, which open the tab.',
   'A message at the bottom of the window for the most important ones, such as files that can\'t be opened.',
 ])}
+<p>The tab groups the rows by severity or by part (<b>Group</b>), hides errors or warnings with the two chips, and filters by code, part or text. Each row gives a one-line reason for its code and a <b>Guide</b> link. Long lists draw 100 rows at a time per group with a <b>Show more</b> button.</p>
 <p>Click a row or a marker to ring the parts, select the first one and zoom to it. The rows can also be reached with ${k('Tab')}; ${k('Enter')} picks one. Some rows have quick-fix buttons, each one undo step: <b>Add ground</b> for <code>E_NO_GROUND</code>, <b>Add 1 GΩ to ground</b> for <code>E_FLOATING_NET</code> (placed in the first free direction from the net, so it never cuts a wire), <b>Wire it</b> or <b>Delete</b> for <code>E_UNCONNECTED_PIN</code>, and <b>Show the tie</b> and <b>Make it the main ground</b> for <code>W_ISO_TIED</code>. With no problems the tab says <i>"No problems. The circuit passed every pre-solve check."</i> Diagnostics from a failed analysis clear when a later run succeeds.</p>
 ${example('Find a floating net', ['Place a DC source, a resistor and a capacitor in series to ground, and a second capacitor from the middle to ground.', 'Look at the status bar.', 'Click the badge, then <b>Add 1 GΩ to ground</b> in the row.'], 'The badge turns red with <code>E_FLOATING_NET</code>. Clicking it rings the net and both capacitors. The quick fix adds the resistor and the badge clears.')}
 <h3>The codes you meet most</h3>
