@@ -117,7 +117,8 @@ export async function runTrans(jobs: TranJob[], progress: (p: number) => void = 
     catch (e) { if (opts.onError && !/cancelled/i.test((e as Error)?.message ?? '')) return opts.onError(e as Error, k) as TranOut; throw e; }
     finally { if (--inlineRuns === 0) cancelInline = false; }
   };
-  const keep = (o: TranOut, k: number): TranOut => (opts.reduce ? opts.reduce(o, k) as TranOut : o);
+  // (a run `onError` already turned into a result is not reduced again)
+  const keep = (o: TranOut, k: number): TranOut => (opts.reduce && !(opts.onError && (o as unknown as { error?: unknown })?.error !== undefined && !(o as TranOut).t) ? opts.reduce(o, k) as TranOut : o);
   if (broken) { const out: TranOut[] = []; for (let k = 0; k < jobs.length; k++) out.push(keep(await inline(k), k)); return out; }
   const n = Math.min(jobs.length, poolSize(), opts.cap ?? Infinity);
   while (workers.length < n) { const w = spawn(); if (!w) break; workers.push(w); }
