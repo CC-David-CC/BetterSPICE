@@ -152,12 +152,12 @@ export function takeOver() {
 }
 
 // ---------- Console (ctrl block log() output and script errors) ----------
-export interface ConsoleEntry { id: number; time: number; simTime?: number; part: string; level: 'log' | 'error'; text: string }
+export interface ConsoleEntry { id: number; time: number; simTime?: number; part: string; level: 'log' | 'warn' | 'error'; text: string }
 export const consoleLog = signal<ConsoleEntry[]>([]);
 let consoleId = 1;
 const CONSOLE_MAX = 5000;
 let consoleQueue: ConsoleEntry[] = [];
-export function pushConsole(part: string, text: string, level: 'log' | 'error' = 'log', simTime?: number) {
+export function pushConsole(part: string, text: string, level: 'log' | 'warn' | 'error' = 'log', simTime?: number) {
   // the lines of one frame land in one update (one copy of the list, one render), not one per line
   if (!consoleQueue.length) queueMicrotask(() => {
     const q = consoleQueue; consoleQueue = [];

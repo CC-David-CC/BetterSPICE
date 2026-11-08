@@ -223,12 +223,24 @@ div.diag-row { cursor: pointer; }
 .asum { overflow-wrap: anywhere; }
 .aparts { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .console { font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 4px 0; }
-.con-row { display: grid; grid-template-columns: 70px 100px 60px minmax(0, 1fr); gap: 10px; padding: 3px 14px; cursor: pointer; }
+.con-row { display: grid; grid-template-columns: var(--con-cols, 86px 104px 64px minmax(0, 1fr) auto); gap: 10px; padding: 3px 14px; cursor: pointer; border-left: 2px solid transparent; }
 .con-row:hover { background: var(--raised); }
 .con-row .ctime, .con-row .csim { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .con-row .cpart { color: var(--muted); }
 .con-row .cmsg { overflow-wrap: anywhere; white-space: pre-wrap; }
 .con-row.err .cmsg { color: var(--danger); }
+.con-row.err { border-left-color: var(--danger); }
+.con-row.warn .cmsg { color: var(--warn); }
+.con-row.warn { border-left-color: var(--warn); }
+.con-row.sel { background: var(--raised); border-left-color: var(--accent); }
+.con-row .ccount { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.con-wrap { outline: none; }
+.con-bar { flex: none; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px 14px; border-bottom: 1px solid var(--rule); }
+.con-bar .chip b { font-weight: 600; margin-left: 5px; font-variant-numeric: tabular-nums; }
+.con-bar .chip.warn.on { background: none; color: var(--warn); border-color: var(--warn); }
+.con-bar .chip.bad.on { background: none; color: var(--danger); border-color: var(--danger); }
+.con-bar .con-search { flex: 1 1 160px; min-width: 120px; max-width: 280px; }
+.con-bar .con-sep { width: 1px; height: 16px; background: var(--rule); }
 .con-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .con-body { position: relative; flex: 1; min-height: 0; }
 .con-send { flex: none; display: flex; gap: 8px; align-items: center; padding: 6px 14px; border-top: 1px solid var(--rule); }

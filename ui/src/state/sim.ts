@@ -751,7 +751,7 @@ function handleReport(nd: Diag[], halt?: boolean) {
     void loadEngine(root.peek()).then(() => {
       // not a problem with the circuit: say what happened once, plainly, and keep the details in the console
       showToast('Simulation restarted from t = 0 to apply your change.');
-      pushConsole('', `Restarted from t = 0 after an edit: the engine could not continue from the previous state (${nd[0].code} at t = ${(at * 1e3).toFixed(3)} ms). ${nd[0].message}`, 'log', at);
+      pushConsole('', `Restarted from t = 0 after an edit: the engine could not continue from the previous state (${nd[0].code} at t = ${(at * 1e3).toFixed(3)} ms). ${nd[0].message}`, 'warn', at);
     });
     return;
   }
@@ -770,7 +770,7 @@ const CONSOLE_MAX_PER_DRAIN = 200;
 function logsToConsole(logs: { t: number; part: string; text: string }[]) {
   if (logs.length > CONSOLE_MAX_PER_DRAIN) {
     const dropped = logs.length - CONSOLE_MAX_PER_DRAIN;
-    pushConsole(String(logs[0].part), `… ${dropped} earlier console lines in this frame were dropped (more than ${CONSOLE_MAX_PER_DRAIN} per frame)`, 'log', logs[0].t);
+    pushConsole(String(logs[0].part), `… ${dropped} earlier console lines in this frame were dropped (more than ${CONSOLE_MAX_PER_DRAIN} per frame)`, 'warn', logs[0].t);
     logs = logs.slice(-CONSOLE_MAX_PER_DRAIN);
   }
   for (const l of logs) pushConsole(String(l.part), String(l.text), 'log', typeof l.t === 'number' ? l.t : undefined);
@@ -779,7 +779,7 @@ function logsToConsole(logs: { t: number; part: string; text: string }[]) {
 export function drainConsole() { /* the live engine core sends ctrl log() / print lines with each frame */ }
 /** Script errors (E_SCRIPT: ctrl compile / runtime errors) also go to the Console panel as errors. */
 function scriptDiagsToConsole(ds: Diag[]) {
-  for (const d of ds) if (d.code === 'E_SCRIPT') pushConsole(d.parts[0] || 'ctrl', d.message, 'error', d.time ?? undefined);
+  for (const d of ds) if (d.code === 'E_SCRIPT') pushConsole(d.parts[0] || 'ctrl', d.message, d.severity === 'warning' ? 'warn' : 'error', d.time ?? undefined);
 }
 
 /* ------------------------------------------------------------ document tabs (QL-04) */

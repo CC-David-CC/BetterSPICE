@@ -1,21 +1,39 @@
-// Console: log() output from ctrl blocks and script errors, with timestamps.
-import { consoleLog } from '@/state/ui';
-import { diags, doc, selection, type Diag } from '@/shell/adapters';
+// Console: log() output of ctrl blocks, MCU print lines, text from USB-UART bridges and script errors. Level filters,
+// channels, search, repeated lines grouped with a count, wall and simulated time, click a line to select its part,
+// copy, save, clear, and a Follow switch for the autoscroll.
+import { consoleLog, showToast } from '@/state/ui';
+import { diags, doc, selection } from '@/shell/adapters';
 import { VirtualList } from '@/panels/library/VirtualList';
 import { sendConsoleText } from '@/state/sim';
 import { signal } from '@preact/signals';
+import { useMemo, useRef } from 'preact/hooks';
+import { runCommand } from '@/shell/commands';
+import { saveUserFile } from '@/shell/files';
+import {
+  CHANNELS, FILTER_ALL, groupRepeats, matches, formatLines, levelCounts, levelOf, parseSearch, partsNamed, simTimeText, wallTime, channelOf,
+  type ConsoleFilter, type ConsoleLine, type Group, type Level, type Channel,
+} from './console-model';
 
-const existing = (ids: string[]) => ids.filter(id => doc.value.parts.some(p => p.id === id));
-import { eng } from '@/shell/format';
-
-const fmt = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour12: false });
-
-type Row = { log: (typeof consoleLog.value)[number] } | { err: Diag };
+/** What the Console shows: kept while the app runs, shared with the pop-out dock. */
+export const conFilter = signal<ConsoleFilter>(FILTER_ALL);
+const conGroup = signal(true);
+const conWall = signal(true);
+const conSim = signal(true);
+const conFollow = signal(true);
+const conSel = signal(-1);
+const conEndTick = signal(0);
 
 /** USB-UART bridges in the document (chip, variant usb_uart): the Console is their USB side. */
 const bridgeIds = () => doc.value.parts.filter(p => p.type === 'chip' && p.variant === 'usb_uart').map(p => p.id);
 const target = signal('');
 const draft = signal('');
+
+/** Part type per id for the channel of a line: 'usb_uart' for a bridge chip, 'mcu' for an MCU. */
+function partKinds(): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const p of doc.value.parts) m.set(p.id, p.type === 'chip' && p.variant === 'usb_uart' ? 'usb_uart' : p.type);
+  return m;
+}
 
 /** Input line under the Console: what you type is sent to the bridge, which puts it on its TXD (to the MCU's RX). */
 function SendBar({ ids }: { ids: string[] }) {
@@ -33,33 +51,113 @@ function SendBar({ ids }: { ids: string[] }) {
   );
 }
 
-export function Console() {
-  const ids = bridgeIds();
-  const list = <ConsoleList bridges={ids.length > 0} />;
-  if (!ids.length) return list;
-  return <div class="con-wrap"><div class="con-body">{list}</div><SendBar ids={ids} /></div>;
+/** Every line the Console knows: the log, then the script errors of the current run (shown as "now"). */
+function allLines(scriptErrs: ReturnType<typeof diags.peek>): (ConsoleLine & { live?: boolean })[] {
+  const logs = consoleLog.value as ConsoleLine[];
+  if (!scriptErrs.length) return logs;
+  return [...logs, ...scriptErrs.map((d, i) => ({ id: -1 - i, time: 0, simTime: d.time ?? undefined, part: d.parts[0] ?? '', level: (d.severity === 'warning' ? 'warn' : 'error') as 'warn' | 'error', text: d.message, live: true }))];
 }
 
-function ConsoleList({ bridges }: { bridges: boolean }) {
-  const logs = consoleLog.value;
-  const scriptErrs = diags.value.filter(d => d.code === 'E_SCRIPT');
-  if (!logs.length && !scriptErrs.length) return <div class="empty pad">{bridges ? 'Console is empty. Text the MCU sends to a USB-UART bridge appears here; type below to send text to it.' : 'Console is empty. log("…") calls in ctrl block code, MCU print lines, text received by a USB-UART bridge and script errors appear here.'}</div>;
-  // virtualised and following the end while scrolled to the bottom: 5000 plain rows re-rendered per line froze the UI,
-  // and a scroll keyed on the length stopped following once the log reached its cap
-  const rows: Row[] = [...logs.map(log => ({ log })), ...scriptErrs.map(err => ({ err }))];
+const stamp = () => { const d = new Date(), p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
+
+export function Console() {
+  const ids = bridgeIds();
+  const wrap = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const errs = useMemo(() => diags.value.filter(d => d.code === 'E_SCRIPT'), [diags.value]);
+  const lines = allLines(errs);
+  const f = conFilter.value;
+  const kinds = useMemo(partKinds, [doc.value.parts]);
+  const shown = useMemo(() => {
+    const terms = parseSearch(f.search);
+    return groupRepeats(lines.filter(l => matches(l, f, kinds, terms)), conGroup.value);
+  }, [lines, f, kinds, conGroup.value]);
+  const counts = levelCounts(lines);
+  const chCount = useMemo(() => { const c: Record<Channel, number> = { log: 0, mcu: 0, serial: 0 }; for (const l of lines) c[channelOf(l, kinds)]++; return c; }, [lines, kinds]);
+
+  const setF = (p: Partial<ConsoleFilter>) => { conFilter.value = { ...conFilter.value, ...p }; conSel.value = -1; };
+  const toggleLevel = (l: Level) => setF({ levels: { ...f.levels, [l]: !f.levels[l] } });
+  const toggleChannel = (c: Channel) => setF({ channels: { ...f.channels, [c]: !f.channels[c] } });
+  const partIds = useMemo(() => new Set(doc.value.parts.map(p => p.id)), [doc.value.parts]);
+
+  const text = () => formatLines(shown);
+  const copy = () => {
+    const n = shown.length;
+    navigator.clipboard?.writeText(text()).then(() => showToast(`Copied ${n} console line${n === 1 ? '' : 's'}`), () => showToast('The clipboard is not available here', 4000));
+  };
+  const save = async () => {
+    const head = 'wall time\tsimulated time\tpart\tlevel\tmessage\n';
+    try { const p = await saveUserFile(`console-${stamp()}.txt`, head + text() + '\n', { name: 'Text', extensions: ['txt'] }); if (p) showToast(`Saved ${p}`); }
+    catch (e) { showToast(`Could not save the console: ${(e as Error).message || e}`, 6000); }
+  };
+  const clear = () => { runCommand('tools.clearConsole'); conSel.value = -1; };
+  const select = (g: Group, i: number) => {
+    conSel.value = i;
+    const here = partsNamed(g.first, partIds);
+    if (here.length) selection.value = here;
+  };
+  const onKey = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement, typing = t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA';
+    const k = e.key, mod = e.ctrlKey || e.metaKey;
+    const eat = () => { e.preventDefault(); e.stopPropagation(); };
+    if (k === 'Escape' && typing && t === search.current) { eat(); if (f.search) setF({ search: '' }); else wrap.current?.focus(); return; }
+    if (mod && !e.shiftKey && (k === 'f' || k === 'F')) { eat(); search.current?.focus(); search.current?.select(); return; }
+    if (typing) return;
+    if (k === '/' && !mod) { eat(); search.current?.focus(); return; }
+    if (mod && !e.shiftKey && (k === 'l' || k === 'L')) { eat(); clear(); return; }
+    if (mod && e.shiftKey && (k === 'c' || k === 'C')) { eat(); copy(); return; }
+    if (mod && e.shiftKey && (k === 's' || k === 'S')) { eat(); void save(); return; }
+    if (k === 'End') { eat(); conFollow.value = true; conEndTick.value++; conSel.value = shown.length - 1; return; }
+    if (k === 'ArrowDown' || k === 'ArrowUp') { eat(); conFollow.value = false; conSel.value = Math.max(0, Math.min(shown.length - 1, (conSel.value < 0 ? shown.length : conSel.value) + (k === 'ArrowDown' ? 1 : -1))); return; }
+    if (k === 'Enter' && conSel.value >= 0 && shown[conSel.value]) { eat(); select(shown[conSel.value], conSel.value); }
+  };
+  const cols = [conWall.value ? '86px' : '', conSim.value ? '104px' : '', '64px', 'minmax(0, 1fr)', 'auto'].filter(Boolean).join(' ');
+  const chip = (on: boolean, label: preact.ComponentChildren, click: () => void, title: string, cls = '') =>
+    <button class={'chip ' + cls + (on ? ' on' : '')} aria-pressed={on} title={title} onClick={click}>{label}</button>;
+
   return (
-    <VirtualList items={rows} rowHeight={22} class="console" label="Console" stickToEnd render={r => 'log' in r ? (
-      <div class={'con-row' + (r.log.level === 'error' ? ' err' : '')} onClick={() => { const here = existing([r.log.part]); if (here.length) selection.value = here; }}>
-        <span class="ctime">{fmt(r.log.time)}</span>
-        <span class="csim">{r.log.simTime != null ? 't = ' + eng(r.log.simTime, 's') : ''}</span>
-        <span class="cpart">{r.log.part}</span>
-        <span class="cmsg">{r.log.text}</span>
+    <div class="con-wrap" ref={wrap} tabIndex={0} onKeyDown={onKey} style={`--con-cols: ${cols}`} aria-label="Console">
+      <div class="con-bar" role="toolbar" aria-label="Console filters">
+        {chip(f.levels.info, <>Info <b>{counts.info}</b></>, () => toggleLevel('info'), 'Show or hide information lines')}
+        {chip(f.levels.warn, <>Warnings <b>{counts.warn}</b></>, () => toggleLevel('warn'), 'Show or hide warnings', 'warn')}
+        {chip(f.levels.error, <>Errors <b>{counts.error}</b></>, () => toggleLevel('error'), 'Show or hide errors', 'bad')}
+        <span class="con-sep" />
+        {CHANNELS.filter(c => chCount[c.id] > 0 || !f.channels[c.id]).map(c =>
+          chip(f.channels[c.id], <>{c.label} <b>{chCount[c.id]}</b></>, () => toggleChannel(c.id),
+            c.id === 'log' ? 'ctrl log() lines, script errors and notices' : c.id === 'mcu' ? 'print lines of MCU programs' : 'text received by a USB-UART bridge, and what you sent'))}
+        <input ref={search} class="input sm con-search" type="search" placeholder="Search  (/ or Ctrl+F)" aria-label="Search the console" spellcheck={false}
+          title={'Words must all appear. "a phrase" matches exactly, -word leaves lines out, part:U1 shows one part.'}
+          value={f.search} onInput={e => setF({ search: (e.currentTarget as HTMLInputElement).value })} />
+        {chip(conGroup.value, 'Group repeats', () => { conGroup.value = !conGroup.value; conSel.value = -1; }, 'Fold identical lines in a row into one line with a count')}
+        {chip(conWall.value, 'Clock', () => { conWall.value = !conWall.value; }, 'Show the wall clock time of each line')}
+        {chip(conSim.value, 'Sim time', () => { conSim.value = !conSim.value; }, 'Show the simulated time of each line')}
+        <span class="con-sep" />
+        {chip(conFollow.value, 'Follow', () => { conFollow.value = !conFollow.value; if (conFollow.value) conEndTick.value++; }, 'Scroll to new lines as they arrive (End). Scrolling up turns it off.')}
+        <button class="btn2 sm" title="Copy the lines shown, tab separated (Ctrl+Shift+C)" disabled={!shown.length} onClick={copy}>Copy</button>
+        <button class="btn2 sm" title="Save the lines shown as a text file (Ctrl+Shift+S)" disabled={!shown.length} onClick={() => void save()}>Save</button>
+        <button class="btn2 sm" title="Empty the console, with Undo (Ctrl+L)" disabled={!lines.length} onClick={clear}>Clear</button>
       </div>
-    ) : (
-      <div class="con-row err" onClick={() => { const here = existing(r.err.parts.slice(0, 1)); if (here.length) selection.value = here; }}>
-        <span class="ctime">now</span><span class="csim">{r.err.time != null ? 't = ' + eng(r.err.time, 's') : ''}</span>
-        <span class="cpart">{r.err.parts[0] ?? ''}</span><span class="cmsg">{r.err.message}</span>
+      <div class="con-body">
+        {!lines.length
+          ? <div class="empty pad">{ids.length ? 'Console is empty. Text the MCU sends to a USB-UART bridge appears here; type below to send text to it.' : 'Console is empty. log("…") calls in ctrl block code, MCU print lines, text received by a USB-UART bridge and script errors appear here.'}</div>
+          : !shown.length
+            ? <div class="empty pad">No lines match. <button class="linkbtn" onClick={() => { conFilter.value = FILTER_ALL; }}>Show everything</button></div>
+            : <VirtualList items={shown} rowHeight={22} class="console" label="Console" stickToEnd={conFollow.value} endTick={conEndTick.value} focusIndex={conSel.value}
+                onAtEnd={a => { if (conFollow.value !== a) conFollow.value = a; }} render={(g, i) => {
+                const l = g.first as ConsoleLine & { live?: boolean }, lv = levelOf(l);
+                return (
+                  <div class={'con-row' + (lv === 'error' ? ' err' : lv === 'warn' ? ' warn' : '') + (i === conSel.value ? ' sel' : '')} onClick={() => select(g, i)}
+                    title={g.count > 1 ? `${g.count} times, from ${wallTime(g.first.time)} to ${wallTime(g.last.time)}` : undefined}>
+                    {conWall.value && <span class="ctime">{l.live ? 'now' : wallTime(l.time)}</span>}
+                    {conSim.value && <span class="csim">{simTimeText(l.simTime)}</span>}
+                    <span class="cpart">{l.part}</span>
+                    <span class="cmsg">{l.text}</span>
+                    <span class="ccount">{g.count > 1 ? `×${g.count}` : ''}</span>
+                  </div>
+                );
+              }} />}
       </div>
-    )} />
+      {ids.length > 0 && <SendBar ids={ids} />}
+    </div>
   );
 }
