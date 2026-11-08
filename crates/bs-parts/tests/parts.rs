@@ -395,7 +395,7 @@ fn an_old_curve_has_none_of_the_new_keys_and_serializes_without_them() {
 fn bad_scale_and_log_axis_with_zero_are_errors() {
     let src = with(LDO, r#""noise": { "psrr": 65 }"#,
         r#""noise": { "psrr": 65 }, "curves": { "psrr": { "x_unit": "Hz", "y_unit": "dB", "x_scale": "ln", "points": [[100, 70], [1000, 65]] } }"#);
-    assert_eq!(errors(&src), vec![r#"curves.psrr.x_scale: "ln" is not a scale; use "lin" or "log""#]);
+    assert_eq!(errors(&src), vec![r#"curves.psrr.x_scale: "ln" is not a scale. Use "lin" or "log""#]);
     let src = with(LDO, r#""noise": { "psrr": 65 }"#,
         r#""noise": { "psrr": 65 }, "curves": { "psrr": { "x_unit": "Hz", "y_unit": "dB", "x_scale": "log", "points": [[0, 70], [1000, 65]] } }"#);
     assert_eq!(errors(&src), vec!["curves.psrr.points[0]: x 0 Hz is not above zero, and the x axis is logarithmic"]);

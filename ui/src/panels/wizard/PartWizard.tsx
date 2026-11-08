@@ -141,6 +141,8 @@ function FieldRow({ f, t }: { f: TField; t?: Template }) {
   const active = st.focus === f.key;
   const issues = fieldIssuesIn(f, st, t);
   const bad = (c: string) => issues.some(i => i.col === c && i.level === 'error');
+  // columns this part type does not show that the file has (kept as they are)
+  const kept = (['min', 'typ', 'max'] as const).filter(c => typeof (v.extra as any)?.[c] === 'number');
   const showReq = issues.filter(i => !(i.col === 'field' && i.text.startsWith('required')) || active || st.step > 2);
   return (
     <div class={'fwrap' + (issues.some(i => i.level === 'error') ? ' haserr' : '')}>
@@ -156,13 +158,14 @@ function FieldRow({ f, t }: { f: TField; t?: Template }) {
           <span>{f.datasheet_hint ?? 'See the Electrical Characteristics table.'}</span>
         </span>
       </div>
-      {(f.conditions?.length || showReq.length > 0) ? (
+      {(f.conditions?.length || showReq.length > 0 || kept.length) ? (
         <div class="fsub">
           {f.conditions?.length ? <span class="conds">at {f.conditions.map(c => (
             <label key={c} class="cond"><span>{c}</span><input class={'fin sm' + (issues.some(i => i.col === 'cond' && i.text.includes(` ${c}:`)) ? ' bad' : '')} value={v.cond?.[c] ?? ''} placeholder={dispUnit(condUnit(c)) || '–'} aria-label={`${f.label} test condition ${c}`}
               onFocus={() => patch({ focus: f.key })} onInput={e => setCond(f.key, c, (e.currentTarget as HTMLInputElement).value)} /><em>{dispUnit(condUnit(c))}</em></label>
           ))}</span> : null}
           {showReq.map((i, k) => <span key={k} class={i.level === 'error' ? 'fmsg err' : 'fmsg'} role={i.level === 'error' ? 'alert' : undefined}>{i.text}</span>)}
+          {kept.length ? <span class="muted" title="The file has this value and the wizard keeps it as it is.">Also in the file: {kept.map(c => `${c} ${eng(Number((v.extra as any)[c]), dispUnit(f.unit))}`).join(', ')}</span> : null}
         </div>
       ) : null}
     </div>
@@ -640,7 +643,7 @@ function StepCurves({ t, r }: { t: Template; r: Resolved }) {
   const list = t.curves ?? [];
   if (!list.length) return <div class="fgrp"><h4>Datasheet curves</h4><p class="wiz-p">This part type has no datasheet graphs to enter. Nothing is needed here: go on to the model.</p></div>;
   return <>
-    <div class="pdf"><span>Each graph is a list of x and y points. Paste a table from the PDF, type the rows, or digitize a screenshot of the graph. Curves are optional and are saved with the part; where the model has parameters for a curve, Fit to the model fills them.</span></div>
+    <div class="pdf"><span>Each graph is a list of x and y points. Paste a table from the PDF, type the rows, or digitize a screenshot of the graph. Curves are optional and are saved with the part. Where the model has parameters for a curve, Fit to the model fills them.</span></div>
     {list.map(c => <CurveEditor key={c.key} c={c} t={t} r={r} />)}
   </>;
 }

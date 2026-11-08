@@ -154,11 +154,57 @@ with ngspice's equations. Subcircuit models (op-amps, regulators) run in ngspice
 
 ## 6. Part Wizard and `.bspart`
 
-**Tools → Part Wizard… (Ctrl+Shift+N)** turns a datasheet into a part file in seven steps: *Part type* (131
-templates, e.g. LDO), *Identity* (MPN, maker, datasheet), *Electrical* (min / typ / max with page numbers),
-*Pins and package*, *Thermal*, *Model and verify*, *Save*. It writes `<mpn>.bspart`. The browser downloads it,
-and the file can go in `parts/library/`. Progress is kept if you close the wizard. The format is described in
-[BSPART.md](BSPART.md). From the command line: `bspice parts new --template ldo -o my.bspart`.
+**Tools → Part Wizard… (Ctrl+Shift+N)** turns a datasheet into a part file in eight steps: *Part type* (132
+templates, e.g. LDO), *Identity* (MPN, maker, datasheet), *Electrical* (min / typ / max with page numbers and test
+conditions), *Pins and package*, *Thermal*, *Curves*, *Model and verify*, *Save*. It writes `<mpn>.bspart`. The browser
+downloads it, and the file can go in `parts/library/`. Progress is kept if you close the wizard. The format is
+described in [BSPART.md](BSPART.md). From the command line: `bspice parts new --template ldo -o my.bspart`.
+
+**Checks while you type.** Every value is checked against its unit and range, min ≤ typ ≤ max, and against the other
+fields (a continuous current above the pulsed current, a leakage at temperature below the leakage at 25 °C, a junction
+to case resistance above junction to ambient). The message is a plain sentence next to the field, and the Checks card
+lists them with a link to the step. Nothing you type is lost when a check fails or when you change step. A field with a
+small *stored only* tag is saved in the file and shown in the part's data, but the simulation model does not read it.
+
+**Undo.** *Undo* and *Redo* in the wizard header take back and redo changes to the part: a field, a pin row, a pasted
+table, a digitized curve. Typing in one box counts as one step. Ctrl+Z works when no text box has the focus. *Open
+.bspart…* on the first step opens an existing part for editing, curves included. A file made before version 1.1 opens
+and saves unchanged.
+
+**Curves.** The *Curves* step has one editor for each graph the part type has: V_F vs I_F, R_DS(on) vs gate voltage
+and vs temperature, C_iss, C_oss and C_rss vs V_DS, gate charge, open-loop gain and phase vs frequency, dropout vs load,
+PSRR, inductance vs current and more. An editor has four ways in:
+
+1. *Type rows* in the x / y grid. The unit of each axis is next to the cell. Type SI prefixes (`250m`, `4.7k`, `10u`) or
+   a unit (`45 mΩ`, `10 kHz`). A unit that does not fit the axis is an error, not a silent change.
+2. *Paste a table*. Copy two columns from the PDF, a web page or a spreadsheet and press Ctrl+V on the grid, or press
+   *Paste table from clipboard*, or open *Paste table…* and paste into the box to see how it was read before using it.
+   Tabs, several spaces, semicolons and commas are understood, as are decimal commas (`2,5`), a header with units
+   (`Vgs (V)  Rds(on) (mΩ)` converts mΩ to Ω), units inside the cells, and a table turned on its side (a row of x
+   values over a row of y values). With more than two number columns you choose which two to use. Lines it could not
+   read are listed.
+3. *Digitize an image*. Paste a screenshot of the datasheet graph (Win+Shift+S, then Ctrl+V), drop an image file on
+   the area, or open one. Step 1: click two known ticks on the x axis and type their values, and say whether the axis is
+   linear or logarithmic. Step 2: the same for y. Step 3: click along the curve, or pick the curve's colour on the line
+   and press *Trace the colour* to follow it, then remove strays with *Undo last*. *Use N points* puts up to the number of
+   rows you set in the grid. The traced points are shown on the image. Digitized points are marked *read by eye* because
+   a click is good to about a pixel. On a linear axis 400 pixels high that is 0.25 % of the span, and on a
+   logarithmic axis of three decades over 340 pixels it is about 2 % of the value.
+4. *Edit the grid*. Rows may be in any order. The file stores them sorted by x, and each x needs one y.
+
+Each curve has a live plot with linear or logarithmic axes (the frequency graphs start logarithmic), the datasheet
+page, a *read by eye* flag, a note and the test conditions printed under the graph.
+
+**Fit to the model.** For the curves the model can use, *Fit to the model* fits the model's equation to your points,
+shows the fitted parameters, draws the fitted curve as a dashed line over the points and gives the error. *Apply to the
+model* writes the parameters into the part's model parameters (step 7 shows them and lets you change them). The fits are:
+diode, LED and Schottky V_F vs I_F (saturation current, emission coefficient, series resistance), BJT V_BE vs I_C,
+MOSFET transfer curve and R_DS(on) vs V_GS (threshold and transconductance, and the R_DS(on) fit keeps the threshold you
+typed on the Electrical step), MOSFET C_oss vs V_DS (the drain junction), IGBT and JFET transfer curves, diode
+capacitance vs reverse voltage, op-amp open-loop gain vs frequency (DC gain and gain-bandwidth from one pole), LDO
+dropout vs load (the dropout at the rated current) and the Zener knee. A warning appears when the model is far from the points,
+for example a square law against a power MOSFET at high current. The other curves are saved with the part and the
+live model does not read them yet. The step says so.
 
 ## 7. Symbol editor and My parts
 

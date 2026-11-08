@@ -1,4 +1,4 @@
-# The `.bspart` part standard, version 1.0
+# The `.bspart` part standard, version 1.1
 
 A `.bspart` file describes one real component: who makes it, its package and pins, its datasheet numbers (with min / typ / max and test conditions), its thermal limits, a fast behavioural model for the live view and, optionally, a vendor SPICE model for **Simulate**. Every number can point back to the page of the datasheet it came from.
 
@@ -12,7 +12,14 @@ Humans and AI agents write these files the same way: with any editor, then `bspi
 
 ## 1. Versioning
 
-`"bspart": "1.0"`. The major number changes only when an existing field changes meaning or a reader would misread an old file; readers reject an unknown major version with `bspart: version "2.0" is not supported; this reader handles 1.x`. Minor versions only add optional fields; readers accept any `1.x` and keep unknown keys (they are preserved on save and reported as warnings, never errors).
+`"bspart": "1.1"`. The major number changes only when an existing field changes meaning or a reader would misread an old file. Readers reject an unknown major version with `bspart: version "2.0" is not supported; this reader handles 1.x`. Minor versions only add optional fields; readers accept any `1.x` and keep unknown keys (they are preserved on save and reported as warnings, never errors).
+
+| version | what it added |
+|---|---|
+| 1.0 | the first release: identity, package, quantities, thermal, curves, model, provenance, symbol |
+| 1.1 | optional curve keys `x_scale`, `y_scale`, `digitized`, `note` (section 8). The Part Wizard writes 1.1 only when a curve uses one of them, so a part without them stays `1.0` |
+
+Every `1.0` file loads unchanged by a `1.1` reader and gives the same part. A `1.0` file that already carries one of the new curve keys is read, and the validator says in a warning that they are new in 1.1.
 
 ## 2. Top-level layout
 
@@ -152,7 +159,7 @@ The live engine reports dissipated power per part; with `theta_ja` and `tj_max` 
 
 ## 8. Curves
 
-Curves hold datasheet graphs as point lists, e.g. PSRR or CMRR vs frequency, V_F vs I_F, R_DS(on) vs V_GS, dropout vs load current.
+Curves hold datasheet graphs as point lists, e.g. PSRR or CMRR vs frequency, V_F vs I_F, R_DS(on) vs V_GS or temperature, C_oss vs V_DS, dropout vs load current, inductance vs current. Each template names the curves its kind has (`curves` in the template, section 12). The Part Wizard's *Curves* step has an editor for each.
 
 ```json
 "curves": {
@@ -166,7 +173,33 @@ Curves hold datasheet graphs as point lists, e.g. PSRR or CMRR vs frequency, V_F
 }
 ```
 
-Points are `[x, y]` in SI units, sorted by strictly increasing `x`, at least one point. `x_unit` / `y_unit` must match the template's curve definition. Readers interpolate log-x for frequency curves and linear otherwise; one point is valid and means "flat" (the wizard previews this).
+Points are `[x, y]` in SI units, sorted by strictly increasing `x`, at least one point. `x_unit` / `y_unit` must match the template's curve definition. One point is valid and means "flat" (the wizard previews this).
+
+Optional keys (new in 1.1):
+
+| key | meaning |
+|---|---|
+| `x_scale`, `y_scale` | `"lin"` or `"log"`: the axis scale of the graph the points came from, which is how a reader should interpolate between them. Without `x_scale`, frequency curves (`x_unit` `Hz`) are log in x and every other curve is linear. Without `y_scale` the y axis is linear. A log axis needs every point above zero on that axis. |
+| `digitized` | `true` when the points were read off an image of the graph (the Part Wizard's digitizer) and not typed from a table. A digitized curve should also carry `"unverified": true`. |
+| `note` | one line: the figure, the line of a family, the condition that is not a number |
+
+`conditions` (flat map in SI units, as for quantities in section 6) holds the test conditions printed under the graph, for example `{ "vgs": 10, "tj": 25 }`. `source.page` and `source.figure` say where the graph is. A family of lines in one figure (I_D vs V_DS at several V_GS) is stored as one curve per line, with the line's condition in `conditions`.
+
+Whether a curve feeds the live model depends on the kind. The Part Wizard's *Fit to the model* reads these curves and writes the fitted device parameters into `model.live.p` (section 9), so the file stays self-contained and every reader gives the same part.
+
+- `vf_vs_if` (diode, LED, Schottky) gives `is`, `n`, `rs`.
+- `vbe_vs_ic` (BJT) gives `is`, `nf`.
+- `id_vs_vgs` and `rds_vs_vgs` (MOSFET) give `vto`, `kp`.
+- `ic_vs_vge` (IGBT) gives `vth`, `kp`.
+- `id_vs_vgs` (JFET) gives `vto`, `beta`.
+- `cj_vs_vr` (diode) gives `cj0`, `vj`, `m`.
+- `coss_vs_vds` (MOSFET) gives `cbd`, `pb`, `mj` (or `cjo`, `vj`, `m` for a VDMOS model).
+- `crss_vs_vds` gives `cgdmin`, `cgdmax` (VDMOS).
+- `aol_vs_f` (op-amp) gives `gain`, `gbw`.
+- `vdo_vs_iout` (LDO) gives `vdo` at the rated current.
+- `iz_vs_vz` (Zener) gives `bv`, `ibv`, `rs`.
+
+Every other curve is stored with the part and shown in its data, and the live model does not read it.
 
 ## 9. Model
 
@@ -290,6 +323,8 @@ Optional top-level `symbol`: the part's own schematic drawing, exactly the objec
 }
 ```
 
+The templates are generated: `parts/templates/_src/build_templates.py` (top level) and `parts/templates/ext/_src/build_ext_templates.py` (extended kinds) write the JSON, and both call `parts/templates/_src/extend_templates.py`, which adds the datasheet fields and curves beyond the first set (MOSFET gate charge and switching times, op-amp noise and drift, LDO shutdown current and accuracy, diode leakage at temperature, capacitor and inductor impedance curves, and more). Edit the scripts and run the extended generator first, then the top-level one, rather than editing the JSON.
+
 - `columns`: which of min / typ / max the wizard shows for the field.
 - `required`: true only if the live model cannot run without it.
 - `group` → section: *Thermal* → `thermal`, *Noise and ripple* → `noise`, *Package* → `package.fields`, everything else (*Electrical*, *Stability*) → `electrical`.
@@ -307,6 +342,9 @@ Every message names the JSON path, the value and what is allowed. Examples (exac
 - `electrical.vout: min 3.35 V is greater than typ 3.3 V; expected min ≤ typ ≤ max`
 - `electrical.vdo.unit: "mV" does not match the template unit "V"; store values in SI base units`
 - `curves.psrr.points[2]: x 1000 Hz is not greater than the previous x 1000 Hz; points must be sorted by strictly increasing x`
+- `curves.psrr.x_scale: "ln" is not a scale. Use "lin" or "log"`
+- `curves.psrr.points[0]: x 0 Hz is not above zero, and the x axis is logarithmic`
+- warning `curves.psrr: uses x_scale, y_scale, digitized or note, which are new in bspart 1.1, and the file says 1.0 (kept)`
 - `package.pins[3].number: "4" is used twice`
 - `model.live.pins.out: package pin "6" does not exist; package pins are 1, 2, 3, 4, 5`
 - `provenance.datasheet.sha256: "abc" is not 64 lowercase hex characters`

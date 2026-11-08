@@ -86,8 +86,8 @@ export function readAxis(raw: string, unit: string, opt: { headerFactor?: number
   if (rest.length === 1 && PFX[rest] !== undefined && !(normU(unit) === rest)) return { v: q(num * PFX[rest]) };
   const f = unitFactor(rest, unit);
   if (f === undefined) {
-    if (!unit) return { err: `"${rest}": this axis has no unit; type the number only` };
-    return { err: `"${rest}" is not ${dispU(unit)}; type the value in ${dispU(unit)} (prefixes like m, µ, k are fine)` };
+    if (!unit) return { err: `"${rest}": this axis has no unit. Type the number only` };
+    return { err: `"${rest}" is not ${dispU(unit)}. Type the value in ${dispU(unit)} (prefixes like m, µ, k are fine)` };
   }
   return { v: q(num * f) };
 }
@@ -128,7 +128,7 @@ export function checkCurve(c: CurveDoc, xUnit: string, yUnit: string, defXScale:
   const reordered = pts.some((p, i) => i > 0 && p.x < pts[i - 1].x);
   const sorted = [...pts].sort((p, q) => p.x - q.x);
   for (let i = 1; i < sorted.length; i++) {
-    if (sorted[i].x === sorted[i - 1].x) issues.push({ row: sorted[i].row, col: 'x', level: 'error', text: `Rows ${Math.min(sorted[i].row, sorted[i - 1].row) + 1} and ${Math.max(sorted[i].row, sorted[i - 1].row) + 1} have the same x (${c.rows[sorted[i].row].x.trim()}); the file needs strictly increasing x, so give each x one y` });
+    if (sorted[i].x === sorted[i - 1].x) issues.push({ row: sorted[i].row, col: 'x', level: 'error', text: `Rows ${Math.min(sorted[i].row, sorted[i - 1].row) + 1} and ${Math.max(sorted[i].row, sorted[i - 1].row) + 1} have the same x (${c.rows[sorted[i].row].x.trim()}). The file needs strictly increasing x, so give each x one y` });
   }
   if (sorted.length === 1) issues.push({ row: sorted[0].row, col: 'row', level: 'warn', text: 'One point is a flat line. Add more points to describe the graph' });
   return { points: sorted.map(p => [p.x, p.y]), issues, reordered };
@@ -272,14 +272,14 @@ export function parseTable(text: string, xUnit: string, yUnit: string, opt: { xC
     res.header = [a[0], b[0]];
     const ux = headerUnit(a[0]), uy = headerUnit(b[0]);
     const fx = ux ? unitFactor(ux, xUnit) : undefined, fy = uy ? unitFactor(uy, yUnit) : undefined;
-    if (ux && fx === undefined) res.notes.push(`Header unit "${ux}" is not ${dispU(xUnit) || 'the x unit'}; the x row is read as ${dispU(xUnit) || 'plain numbers'}`);
-    if (uy && fy === undefined) res.notes.push(`Header unit "${uy}" is not ${dispU(yUnit) || 'the y unit'}; the y row is read as ${dispU(yUnit) || 'plain numbers'}`);
+    if (ux && fx === undefined) res.notes.push(`Header unit "${ux}" is not ${dispU(xUnit) || 'the x unit'}. The x row is read as ${dispU(xUnit) || 'plain numbers'}`);
+    if (uy && fy === undefined) res.notes.push(`Header unit "${uy}" is not ${dispU(yUnit) || 'the y unit'}. The y row is read as ${dispU(yUnit) || 'plain numbers'}`);
     for (let i = 1; i <= n; i++) {
       const x = readAxis(a[i], xUnit, { headerFactor: fx ?? 1, decimalComma: res.decimalComma }), y = readAxis(b[i], yUnit, { headerFactor: fy ?? 1, decimalComma: res.decimalComma });
       if (x.v !== undefined && y.v !== undefined) res.rows.push([x.v, y.v]); else res.skipped.push(`column ${i}: ${a[i]} / ${b[i]}`);
     }
     res.columns = 2;
-    if (labelled.length > 2) res.notes.push(`Only the first two rows were read (${a[0]} and ${b[0]}); ${labelled.length - 2} more rows were left out`);
+    if (labelled.length > 2) res.notes.push(`Only the first two rows were read (${a[0]} and ${b[0]}). ${labelled.length - 2} more rows were left out`);
     if (!res.rows.length) res.error = 'No x and y pair could be read from the two rows';
     return res;
   }
@@ -464,7 +464,7 @@ const BJT_FIT: Fitter = {
     const pts = raw.filter(p => p[0] > 0 && p[1] > 0);
     if (pts.length < 3) return { fail: 'Needs at least 3 points with collector current above zero' };
     const r = linreg(pts.map(p => Math.log(p[0])), pts.map(p => Math.abs(p[1])));
-    if (!(r.slope > 0)) return { fail: 'V_BE does not rise with the current; check the axes' };
+    if (!(r.slope > 0)) return { fail: 'V_BE does not rise with the current. Check the axes' };
     const nf = r.slope / VT, is = Math.exp(-r.icpt / r.slope);
     const model = (i: number) => nf * VT * Math.log(i / is);
     let s = 0; for (const [i, v] of pts) s += (model(i) - v) ** 2;
@@ -482,7 +482,7 @@ const MOS_TRANSFER: Fitter = {
     let use = pts.filter(p => p[1] >= 0.1 * imax);
     if (use.length < 3) use = pts;
     const r = linreg(use.map(p => p[0]), use.map(p => Math.sqrt(p[1])));
-    if (!(r.slope > 0)) return { fail: 'The current does not rise with the gate voltage; check the axes' };
+    if (!(r.slope > 0)) return { fail: 'The current does not rise with the gate voltage. Check the axes' };
     const vto = -r.icpt / r.slope, kp = 2 * r.slope * r.slope;
     const model = (v: number) => { const a = Math.abs(v) - vto; return a > 0 ? 0.5 * kp * a * a : 0; };
     const rms = relRms(use, model);
@@ -506,8 +506,8 @@ const MOS_RDS: Fitter = {
       kp = a / b; vto = ctx.vth; how = `Keeps the threshold of ${ctx.vth} V from the datasheet field and fits kp.`;
     } else {
       const r = linreg(pts.map(p => p[0]), pts.map(p => 1 / p[1]));
-      if (!(r.slope > 0)) return { fail: 'The resistance does not fall with the gate voltage; check the axes' };
-      kp = r.slope; vto = -r.icpt / r.slope; how = 'Fits the threshold and kp together; enter the threshold voltage on the Electrical step to fix it.';
+      if (!(r.slope > 0)) return { fail: 'The resistance does not fall with the gate voltage. Check the axes' };
+      kp = r.slope; vto = -r.icpt / r.slope; how = 'Fits the threshold and kp together. Enter the threshold voltage on the Electrical step to fix it.';
     }
     const model = (v: number) => { const a = Math.abs(v) - vto; return a > 0 ? 1 / (kp * a) : Infinity; };
     const use = pts.filter(p => p[0] > vto);
@@ -525,7 +525,7 @@ const IGBT_FIT: Fitter = {
     const imax = Math.max(...pts.map(p => p[1]));
     let use = pts.filter(p => p[1] >= 0.1 * imax); if (use.length < 3) use = pts;
     const r = linreg(use.map(p => p[0]), use.map(p => Math.sqrt(p[1])));
-    if (!(r.slope > 0)) return { fail: 'The current does not rise with the gate voltage; check the axes' };
+    if (!(r.slope > 0)) return { fail: 'The current does not rise with the gate voltage. Check the axes' };
     const vth = -r.icpt / r.slope, kp = r.slope * r.slope / 2;
     const model = (v: number) => (v > vth ? 2 * kp * (v - vth) ** 2 : 0);
     const rms = relRms(use, model);
@@ -611,7 +611,7 @@ const ZENER_FIT: Fitter = {
     const hi = pts.filter(p => p[1] >= 0.1 * pts[pts.length - 1][1]);
     const use = hi.length >= 3 ? hi : pts;
     const r = linreg(use.map(p => p[1]), use.map(p => p[0]));
-    if (!(r.slope >= 0)) return { fail: 'The voltage falls as the current rises; check the axes' };
+    if (!(r.slope >= 0)) return { fail: 'The voltage falls as the current rises. Check the axes' };
     const vz = r.icpt + r.slope * iz;
     const model = (i: number) => r.icpt + r.slope * i;
     let s = 0; for (const [v, i] of use) s += (model(i) - v) ** 2;
@@ -627,7 +627,7 @@ const JFET_FIT: Fitter = {
     const pts = raw.map(p => [p[0], Math.abs(p[1])] as [number, number]).filter(p => p[1] > 0).sort((a, b) => a[0] - b[0]);
     if (pts.length < 3) return { fail: 'Needs at least 3 points with drain current above zero' };
     const r = linreg(pts.map(p => p[0]), pts.map(p => Math.sqrt(p[1])));
-    if (!(Math.abs(r.slope) > 0)) return { fail: 'The current does not change with the gate voltage; check the axes' };
+    if (!(Math.abs(r.slope) > 0)) return { fail: 'The current does not change with the gate voltage. Check the axes' };
     const vto = -r.icpt / r.slope, beta = r.slope * r.slope;
     const model = (v: number) => { const a = (v - vto) * Math.sign(r.slope); return a > 0 ? beta * a * a : 0; };
     const rms = relRms(pts, model);

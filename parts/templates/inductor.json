@@ -128,7 +128,7 @@
       "required": false,
       "group": "Electrical",
       "range": [1e-14, 1e-08],
-      "datasheet_hint": "Often implied by the self-resonant frequency (C_p = 1 / ((2π·SRF)² · L)); a few pF to nF."
+      "datasheet_hint": "Often implied by the self-resonant frequency (C_p = 1 / ((2π·SRF)² · L)). A few pF to nF."
     },
     {
       "key": "tcl",
@@ -192,7 +192,7 @@
       "x_unit": "Hz",
       "y_unit": "H",
       "group": "Electrical",
-      "datasheet_hint": "Inductance-vs-frequency graph; it falls toward the self-resonance."
+      "datasheet_hint": "Inductance-vs-frequency graph. It falls toward the self-resonance."
     },
     {
       "key": "q_vs_f",

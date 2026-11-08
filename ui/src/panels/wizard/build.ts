@@ -323,7 +323,11 @@ export function buildBspart(st: WizState, t: Template | undefined): Record<strin
   const setId = (k: string, v: string) => { if (v.trim()) id[k] = v.trim(); else delete id[k]; };
   id.mpn = I.mpn.trim();
   setId('manufacturer', I.manufacturer); setId('family', I.family); setId('description', I.description);
-  setId('variant', I.variant); setId('function', I.function); setId('polarity', I.polarity); setId('topology', I.topology); setId('color', I.color);
+  // the device variant lives where the file had it (identity, model.live, or both for a new part)
+  const idHad = typeof o.identity?.variant === 'string', liveHad = typeof o.model?.live?.variant === 'string';
+  const variantInId = !st.orig || idHad || !liveHad, variantInLive = !st.orig || liveHad || !idHad;
+  if (variantInId) setId('variant', I.variant); else delete id.variant;
+  setId('function', I.function); setId('polarity', I.polarity); setId('topology', I.topology); setId('color', I.color);
   out.identity = id;
   const pkg: Record<string, unknown> = { ...(o.package && typeof o.package === 'object' ? o.package : {}) };
   delete pkg.pins; delete pkg.fields; delete pkg.name;
@@ -336,7 +340,8 @@ export function buildBspart(st: WizState, t: Template | undefined): Record<strin
   const sections: Record<string, Record<string, unknown>> = { electrical: keep(o.electrical), noise: keep(o.noise), thermal: keep(o.thermal), package: keep(o.package?.fields) };
   for (const f of t?.fields ?? []) {
     const nums = fieldNumbers(f, st);
-    if (!Object.keys(nums).length) continue;
+    const kept = (st.values[f.key]?.extra ?? {}) as Record<string, unknown>;
+    if (!Object.keys(nums).length && !['min', 'typ', 'max'].some(c => typeof kept[c] === 'number')) continue;
     sections[sectionOf(f.group)][f.key] = quantity(f, st.values[f.key] ?? {}, nums);
   }
   if (Object.keys(sections.package).length) pkg.fields = sections.package;
@@ -374,7 +379,19 @@ export function buildBspart(st: WizState, t: Template | undefined): Record<strin
   const model: Record<string, unknown> = {};
   const live: Record<string, unknown> = {};
   if (isGeneric(t) && st.device) live.device = st.device;
-  if (I.variant.trim()) live.variant = I.variant.trim();
+  if (I.variant.trim() && variantInLive) live.variant = I.variant.trim();
+  if (st.orig && o.kind === t?.kind && !isGeneric(t) && typeof o.model?.live?.device === 'string') live.device = o.model.live.device;
+  // a file that mapped device pins to package pins keeps doing so: written from the pin functions of the table
+  if (st.orig && o.kind === t?.kind && o.model?.live?.pins && typeof o.model.live.pins === 'object') {
+    const map: Record<string, string | string[]> = {};
+    for (const pr of st.pkg.pins) {
+      const fn = pr.function.trim();
+      if (!fn || fn === 'nc' || fn === 'other' || !pr.number.trim()) continue;
+      const cur = map[fn];
+      map[fn] = cur === undefined ? pr.number.trim() : Array.isArray(cur) ? [...cur, pr.number.trim()] : [cur, pr.number.trim()];
+    }
+    if (Object.keys(map).length) live.pins = map;
+  }
   const p: Record<string, unknown> = {};
   // a number where the text reads as one ("4.7k", "2.2 µF"), else the text (a colour, a logic family, firmware)
   for (const [k, raw] of Object.entries(st.live)) {
@@ -423,16 +440,18 @@ export function bspartToWiz(bs: any, templates: Template[], editing: WizState['e
   for (const f of t.fields) {
     const q = secs.map(s => (s && typeof s === 'object' ? s[f.key] : undefined)).find(x => x !== undefined);
     if (q === undefined) continue;
-    if (typeof q === 'number') { values[f.key] = { typ: numText(q) }; continue; }
-    if (!q || typeof q !== 'object') continue;
+    if (typeof q !== 'number' && (!q || typeof q !== 'object')) continue;
+    const qo: any = typeof q === 'number' ? { typ: q } : q;
     const fv: FieldVal = {};
-    for (const c of ['min', 'typ', 'max'] as const) if (typeof q[c] === 'number') fv[c] = numText(q[c]);
-    // a column the template does not show (a typ on a max-only field) moves to one it shows, so no number is lost
-    for (const c of ['min', 'typ', 'max'] as const) if (fv[c] !== undefined && !f.columns.includes(c)) { const to = f.columns.find(x => fv[x] === undefined); if (to) fv[to] = fv[c]; delete fv[c]; }
-    if (q.conditions && typeof q.conditions === 'object') fv.cond = Object.fromEntries(Object.entries(q.conditions).filter(([, v]) => typeof v === 'number').map(([k, v]) => [k, numText(v as number)]));
-    if (q.source && typeof q.source.page === 'number') fv.page = String(q.source.page);
-    const { min: _a, typ: _b, max: _c, unit: _u, conditions: _d, ...rest } = q;
+    // a column the template does not show (a typ on a max-only field) stays in the file as it was: it is kept in `extra`
+    // and written back, never moved to another column (that would change what the number means)
+    const hidden: Record<string, number> = {};
+    for (const c of ['min', 'typ', 'max'] as const) if (typeof qo[c] === 'number') { if (f.columns.includes(c)) fv[c] = numText(qo[c]); else hidden[c] = qo[c]; }
+    if (qo.conditions && typeof qo.conditions === 'object') fv.cond = Object.fromEntries(Object.entries(qo.conditions).filter(([, v]) => typeof v === 'number').map(([k, v]) => [k, numText(v as number)]));
+    if (qo.source && typeof qo.source.page === 'number') fv.page = String(qo.source.page);
+    const { min: _a, typ: _b, max: _c, unit: _u, conditions: _d, ...rest } = qo;
     if (rest.source && typeof rest.source === 'object') { const { page: _p, ...src } = rest.source; if (Object.keys(src).length) rest.source = src; else delete rest.source; }
+    Object.assign(rest, hidden);
     if (Object.keys(rest).length) fv.extra = rest;
     values[f.key] = fv;
   }
@@ -458,7 +477,6 @@ export function bspartToWiz(bs: any, templates: Template[], editing: WizState['e
   const ds = bs.provenance?.datasheet ?? {};
   // the stored state keeps model.live.pins out: the functions now carry the mapping
   const orig = structuredClone(bs);
-  if (orig.model?.live) { delete orig.model.live.pins; }
   return normalize({
     step: 1, template: t.kind,
     identity: { mpn: id.mpn ?? '', manufacturer: id.manufacturer ?? '', family: id.family ?? '', description: id.description ?? '', datasheetUrl: ds.url ?? '', datasheetFile: ds.file ?? '',

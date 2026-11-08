@@ -1290,7 +1290,7 @@
               },
               "td_on": {
                 "$ref": "#/$defs/quantity",
-                "description": "Turn-on delay time (t_d(on)), unit s, range 1e-09..0.001. Switching Characteristics, row \"Turn-On Delay Time\"; test conditions in the footnote."
+                "description": "Turn-on delay time (t_d(on)), unit s, range 1e-09..0.001. Switching Characteristics, row \"Turn-On Delay Time\". Test conditions in the footnote."
               },
               "tr": {
                 "$ref": "#/$defs/quantity",
@@ -1326,7 +1326,7 @@
               },
               "vf_diode": {
                 "$ref": "#/$defs/quantity",
-                "description": "Anti-parallel diode forward voltage (V_F), unit V, range 0.3..10. Diode Characteristics, row \"Diode Forward Voltage\"; I_F in the conditions."
+                "description": "Anti-parallel diode forward voltage (V_F), unit V, range 0.3..10. Diode Characteristics, row \"Diode Forward Voltage\". I_F in the conditions."
               },
               "trr_diode": {
                 "$ref": "#/$defs/quantity",
@@ -1424,7 +1424,7 @@
               },
               "cp": {
                 "$ref": "#/$defs/quantity",
-                "description": "Parasitic winding capacitance (C_p), unit F, range 1e-14..1e-08. Often implied by the self-resonant frequency (C_p = 1 / ((2π·SRF)² · L)); a few pF to nF."
+                "description": "Parasitic winding capacitance (C_p), unit F, range 1e-14..1e-08. Often implied by the self-resonant frequency (C_p = 1 / ((2π·SRF)² · L)). A few pF to nF."
               },
               "tcl": {
                 "$ref": "#/$defs/quantity",
@@ -2127,7 +2127,7 @@
               },
               "id_pulse": {
                 "$ref": "#/$defs/quantity",
-                "description": "Pulsed drain current (I_DM), unit A, range 0.001..20000. Absolute Maximum Ratings, row \"Pulsed Drain Current\" (I_DM); the pulse width is in the footnote."
+                "description": "Pulsed drain current (I_DM), unit A, range 0.001..20000. Absolute Maximum Ratings, row \"Pulsed Drain Current\" (I_DM). The pulse width is in the footnote."
               },
               "rds_on_low": {
                 "$ref": "#/$defs/quantity",
@@ -2159,7 +2159,7 @@
               },
               "td_on": {
                 "$ref": "#/$defs/quantity",
-                "description": "Turn-on delay time (t_d(on)), unit s, range 1e-10..0.001. Switching Characteristics, row \"Turn-On Delay Time\"; the test circuit and R_G are in the conditions."
+                "description": "Turn-on delay time (t_d(on)), unit s, range 1e-10..0.001. Switching Characteristics, row \"Turn-On Delay Time\". The test circuit and R_G are in the conditions."
               },
               "tr": {
                 "$ref": "#/$defs/quantity",
@@ -2183,7 +2183,7 @@
               },
               "eas": {
                 "$ref": "#/$defs/quantity",
-                "description": "Single-pulse avalanche energy (E_AS), unit J, range 1e-06..100000. Absolute Maximum Ratings, row \"Single Pulse Avalanche Energy\" (E_AS); the starting T_J, L and I_AS are in the footnote."
+                "description": "Single-pulse avalanche energy (E_AS), unit J, range 1e-06..100000. Absolute Maximum Ratings, row \"Single Pulse Avalanche Energy\" (E_AS). The starting T_J, L and I_AS are in the footnote."
               }
             },
             "required": ["vgs_th", "rds_on"]
@@ -2297,7 +2297,7 @@
               },
               "vbe_sat": {
                 "$ref": "#/$defs/quantity",
-                "description": "Base-emitter saturation voltage (V_BE(sat)), unit V, range 0.1..5. Electrical Characteristics, row \"Base-Emitter Saturation Voltage\"; I_C and I_B (usually a ratio of 10) in the conditions."
+                "description": "Base-emitter saturation voltage (V_BE(sat)), unit V, range 0.1..5. Electrical Characteristics, row \"Base-Emitter Saturation Voltage\". I_C and I_B (usually a ratio of 10) in the conditions."
               },
               "t_on_ts": {
                 "$ref": "#/$defs/quantity",
@@ -2404,7 +2404,7 @@
               },
               "vos_drift": {
                 "$ref": "#/$defs/quantity",
-                "description": "Offset voltage drift (ΔV_OS/ΔT), unit V/C, range 0..0.001. Electrical Characteristics, row \"Input Offset Voltage Drift\" (µV/°C); type 2u for 2 µV/°C."
+                "description": "Offset voltage drift (ΔV_OS/ΔT), unit V/C, range 0..0.001. Electrical Characteristics, row \"Input Offset Voltage Drift\" (µV/°C). Type 2u for 2 µV/°C."
               },
               "rin_diff": {
                 "$ref": "#/$defs/quantity",
@@ -2658,7 +2658,7 @@
               },
               "id_pulse": {
                 "$ref": "#/$defs/quantity",
-                "description": "Pulsed drain current (I_DM), unit A, range 0.001..20000. Absolute Maximum Ratings, row \"Pulsed Drain Current\" (I_DM); the pulse width is in the footnote."
+                "description": "Pulsed drain current (I_DM), unit A, range 0.001..20000. Absolute Maximum Ratings, row \"Pulsed Drain Current\" (I_DM). The pulse width is in the footnote."
               },
               "rds_on_low": {
                 "$ref": "#/$defs/quantity",
@@ -2690,7 +2690,7 @@
               },
               "td_on": {
                 "$ref": "#/$defs/quantity",
-                "description": "Turn-on delay time (t_d(on)), unit s, range 1e-10..0.001. Switching Characteristics, row \"Turn-On Delay Time\"; the test circuit and R_G are in the conditions."
+                "description": "Turn-on delay time (t_d(on)), unit s, range 1e-10..0.001. Switching Characteristics, row \"Turn-On Delay Time\". The test circuit and R_G are in the conditions."
               },
               "tr": {
                 "$ref": "#/$defs/quantity",
@@ -2714,7 +2714,7 @@
               },
               "eas": {
                 "$ref": "#/$defs/quantity",
-                "description": "Single-pulse avalanche energy (E_AS), unit J, range 1e-06..100000. Absolute Maximum Ratings, row \"Single Pulse Avalanche Energy\" (E_AS); the starting T_J, L and I_AS are in the footnote."
+                "description": "Single-pulse avalanche energy (E_AS), unit J, range 1e-06..100000. Absolute Maximum Ratings, row \"Single Pulse Avalanche Energy\" (E_AS). The starting T_J, L and I_AS are in the footnote."
               }
             },
             "required": ["vgs_th", "rds_on"]
@@ -2828,7 +2828,7 @@
               },
               "vbe_sat": {
                 "$ref": "#/$defs/quantity",
-                "description": "Base-emitter saturation voltage (V_BE(sat)), unit V, range 0.1..5. Electrical Characteristics, row \"Base-Emitter Saturation Voltage\"; I_C and I_B (usually a ratio of 10) in the conditions."
+                "description": "Base-emitter saturation voltage (V_BE(sat)), unit V, range 0.1..5. Electrical Characteristics, row \"Base-Emitter Saturation Voltage\". I_C and I_B (usually a ratio of 10) in the conditions."
               },
               "t_on_ts": {
                 "$ref": "#/$defs/quantity",
@@ -3122,7 +3122,7 @@
               },
               "ir_hot": {
                 "$ref": "#/$defs/quantity",
-                "description": "Reverse leakage at high temperature (I_R), unit A, range 0..1. Electrical Characteristics, row \"Reverse Current\" at T_J = 100 to 125 °C; Schottky leakage grows by orders of magnitude with temperature."
+                "description": "Reverse leakage at high temperature (I_R), unit A, range 0..1. Electrical Characteristics, row \"Reverse Current\" at T_J = 100 to 125 °C. Schottky leakage grows by orders of magnitude with temperature."
               },
               "qc": {
                 "$ref": "#/$defs/quantity",

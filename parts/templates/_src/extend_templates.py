@@ -34,7 +34,7 @@ TYP = "Typical Characteristics graph"
 def mosfet():
     fields = [
         f("id_100c", "Continuous drain current at 100 °C", "I_D(100)", "A", "x", [0.001, 5000], "Absolute Maximum Ratings, row \"Continuous Drain Current\" at T_C = 100 °C (the first row is usually 25 °C)."),
-        f("id_pulse", "Pulsed drain current", "I_DM", "A", "x", [0.001, 20000], "Absolute Maximum Ratings, row \"Pulsed Drain Current\" (I_DM); the pulse width is in the footnote.", ["t"]),
+        f("id_pulse", "Pulsed drain current", "I_DM", "A", "x", [0.001, 20000], "Absolute Maximum Ratings, row \"Pulsed Drain Current\" (I_DM). The pulse width is in the footnote.", ["t"]),
         f("rds_on_low", "On-resistance at low gate drive", "R_DS(on)", "Ohm", "tx", [1e-5, 100], "Electrical Characteristics, the second R_DS(on) row (for example at V_GS = 4.5 V when the first is at 10 V). Put V_GS and I_D in the conditions.", ["vgs", "id", "tj"]),
         f("rds_on_hot", "On-resistance at high temperature", "R_DS(on)", "Ohm", "tx", [1e-5, 100], "Electrical Characteristics at T_J = 125 or 150 °C, or the normalised R_DS(on) vs temperature graph times the 25 °C value.", ["vgs", "id", "tj"]),
         f("idss", "Zero-gate-voltage drain current", "I_DSS", "A", "x", [0, 0.1], "Electrical Characteristics, row \"Zero Gate Voltage Drain Current\" (I_DSS), at V_DS = the rated voltage.", ["vds", "tj"]),
@@ -42,13 +42,13 @@ def mosfet():
         f("rg", "Gate resistance", "R_G", "Ohm", "t", [0.001, 1000], "Electrical Characteristics, row \"Gate Resistance\" (R_G) at f = 1 MHz.", ["f"]),
         f("qgs", "Gate-source charge", "Q_gs", "C", "t", [0, 1e-5], "Electrical Characteristics, row \"Gate-Source Charge\" (Q_gs).", ["vds", "id", "vgs"]),
         f("qgd", "Gate-drain (Miller) charge", "Q_gd", "C", "t", [0, 1e-5], "Electrical Characteristics, row \"Gate-Drain Charge\" (Q_gd).", ["vds", "id", "vgs"]),
-        f("td_on", "Turn-on delay time", "t_d(on)", "s", "t", [1e-10, 1e-3], "Switching Characteristics, row \"Turn-On Delay Time\"; the test circuit and R_G are in the conditions.", ["vds", "id", "vgs"]),
+        f("td_on", "Turn-on delay time", "t_d(on)", "s", "t", [1e-10, 1e-3], "Switching Characteristics, row \"Turn-On Delay Time\". The test circuit and R_G are in the conditions.", ["vds", "id", "vgs"]),
         f("tr", "Rise time", "t_r", "s", "t", [1e-10, 1e-3], "Switching Characteristics, row \"Rise Time\".", ["vds", "id", "vgs"]),
         f("td_off", "Turn-off delay time", "t_d(off)", "s", "t", [1e-10, 1e-3], "Switching Characteristics, row \"Turn-Off Delay Time\".", ["vds", "id", "vgs"]),
         f("tf", "Fall time", "t_f", "s", "t", [1e-10, 1e-3], "Switching Characteristics, row \"Fall Time\".", ["vds", "id", "vgs"]),
         f("is_body", "Body diode continuous current", "I_S", "A", "x", [0.001, 5000], "Absolute Maximum Ratings or Source-Drain Diode Characteristics, row \"Continuous Source Current (Body Diode)\"."),
         f("qrr", "Body diode reverse recovery charge", "Q_rr", "C", "t", [0, 1e-3], "Source-Drain Diode table, row \"Reverse Recovery Charge\" (Q_rr), with I_F and di/dt in the footnote.", ["if"]),
-        f("eas", "Single-pulse avalanche energy", "E_AS", "J", "x", [1e-6, 100000], "Absolute Maximum Ratings, row \"Single Pulse Avalanche Energy\" (E_AS); the starting T_J, L and I_AS are in the footnote."),
+        f("eas", "Single-pulse avalanche energy", "E_AS", "J", "x", [1e-6, 100000], "Absolute Maximum Ratings, row \"Single Pulse Avalanche Energy\" (E_AS). The starting T_J, L and I_AS are in the footnote."),
     ]
     curves = [
         c("id_vs_vds", "Output characteristic", "v", "V", "A", "Typical Characteristics, \"Output Characteristics\" (I_D vs V_DS). One line of the family (one V_GS) per curve: put V_GS in the conditions."),
@@ -71,7 +71,7 @@ def bjt():
         f("ic_peak", "Peak collector current", "I_CM", "A", "x", [0.001, 1000], "Absolute Maximum Ratings, row \"Peak Collector Current\" (I_CM), with the pulse width in the footnote.", ["t"]),
         f("icbo", "Collector cut-off current", "I_CBO", "A", "x", [0, 0.01], "Electrical Characteristics, row \"Collector Cut-Off Current\" (I_CBO).", ["vcb", "tj"]),
         f("iebo", "Emitter cut-off current", "I_EBO", "A", "x", [0, 0.01], "Electrical Characteristics, row \"Emitter Cut-Off Current\" (I_EBO).", ["veb"]),
-        f("vbe_sat", "Base-emitter saturation voltage", "V_BE(sat)", "V", "tx", [0.1, 5], "Electrical Characteristics, row \"Base-Emitter Saturation Voltage\"; I_C and I_B (usually a ratio of 10) in the conditions.", ["ic", "ib"]),
+        f("vbe_sat", "Base-emitter saturation voltage", "V_BE(sat)", "V", "tx", [0.1, 5], "Electrical Characteristics, row \"Base-Emitter Saturation Voltage\". I_C and I_B (usually a ratio of 10) in the conditions.", ["ic", "ib"]),
         f("nf", "Noise figure", "NF", "dB", "t", [0, 40], "Electrical Characteristics, row \"Noise Figure\" with source resistance and f.", ["f", "ic"], "N"),
         f("t_on_ts", "Storage time", "t_s", "s", "x", [0, 1e-3], "Switching Characteristics, row \"Storage Time\"."),
     ]
@@ -89,7 +89,7 @@ EXTRA = {
     "nmos": mosfet, "pmos": mosfet, "npn": bjt, "pnp": bjt,
 
     "opamp": lambda: ([
-        f("vos_drift", "Offset voltage drift", "ΔV_OS/ΔT", "V/C", "tx", [0, 0.001], "Electrical Characteristics, row \"Input Offset Voltage Drift\" (µV/°C); type 2u for 2 µV/°C."),
+        f("vos_drift", "Offset voltage drift", "ΔV_OS/ΔT", "V/C", "tx", [0, 0.001], "Electrical Characteristics, row \"Input Offset Voltage Drift\" (µV/°C). Type 2u for 2 µV/°C."),
         f("rin_diff", "Differential input resistance", "R_IN(dm)", "Ohm", "t", [1, 1e16], "Electrical Characteristics, row \"Input Resistance, Differential\"."),
         f("rin_cm", "Common-mode input resistance", "R_IN(cm)", "Ohm", "t", [1, 1e16], "Electrical Characteristics, row \"Input Resistance, Common-Mode\"."),
         f("cin", "Input capacitance", "C_IN", "F", "t", [1e-14, 1e-9], "Electrical Characteristics, row \"Input Capacitance\" (differential or common-mode, say which in the note)."),
@@ -138,7 +138,7 @@ EXTRA = {
 
     "schottky": lambda: ([
         f("vf_low", "Forward voltage at low current", "V_F", "V", "t", [0.05, 5], "Forward-voltage graph or table at a second, lower current (for example 1 mA).", ["if", "ta"]),
-        f("ir_hot", "Reverse leakage at high temperature", "I_R", "A", "x", [0, 1], "Electrical Characteristics, row \"Reverse Current\" at T_J = 100 to 125 °C; Schottky leakage grows by orders of magnitude with temperature.", ["vr", "tj"]),
+        f("ir_hot", "Reverse leakage at high temperature", "I_R", "A", "x", [0, 1], "Electrical Characteristics, row \"Reverse Current\" at T_J = 100 to 125 °C. Schottky leakage grows by orders of magnitude with temperature.", ["vr", "tj"]),
         f("qc", "Total capacitive charge", "Q_c", "C", "t", [0, 1e-3], "Electrical Characteristics, row \"Total Capacitive Charge\" (Q_c), the Schottky counterpart of reverse recovery charge."),
         f("ifrm", "Repetitive peak forward current", "I_FRM", "A", "x", [0.001, 10000], "Absolute Maximum Ratings, row \"Repetitive Peak Forward Current\"."),
         f("vf_tc", "Forward voltage temperature coefficient", "ΔV_F/ΔT", "V/C", "t", [-0.02, 0.02], "Typical Characteristics, \"Forward Voltage vs Temperature\" (about -1 to -2 mV/°C)."),
@@ -189,7 +189,7 @@ EXTRA = {
         f("ic_100c", "Continuous collector current at 100 °C", "I_C(100)", "A", "x", [0.1, 5000], "Absolute Maximum Ratings, row \"Collector Current\" at T_C = 100 °C."),
         f("ic_pulse", "Pulsed collector current", "I_CM", "A", "x", [0.1, 10000], "Absolute Maximum Ratings, row \"Pulsed Collector Current\" (I_CM)."),
         f("ices", "Collector cut-off current", "I_CES", "A", "x", [0, 0.1], "Electrical Characteristics, row \"Zero Gate Voltage Collector Current\" (I_CES).", ["vce", "tj"]),
-        f("td_on", "Turn-on delay time", "t_d(on)", "s", "t", [1e-9, 1e-3], "Switching Characteristics, row \"Turn-On Delay Time\"; test conditions in the footnote.", ["vce", "ic"]),
+        f("td_on", "Turn-on delay time", "t_d(on)", "s", "t", [1e-9, 1e-3], "Switching Characteristics, row \"Turn-On Delay Time\". Test conditions in the footnote.", ["vce", "ic"]),
         f("tr", "Rise time", "t_r", "s", "t", [1e-9, 1e-3], "Switching Characteristics, row \"Rise Time\".", ["vce", "ic"]),
         f("td_off", "Turn-off delay time", "t_d(off)", "s", "t", [1e-9, 1e-3], "Switching Characteristics, row \"Turn-Off Delay Time\".", ["vce", "ic"]),
         f("tf", "Fall time", "t_f", "s", "t", [1e-9, 1e-3], "Switching Characteristics, row \"Fall Time\" (the current tail may follow, see the note).", ["vce", "ic"]),
@@ -198,11 +198,11 @@ EXTRA = {
         f("qgc", "Gate-collector charge", "Q_gc", "C", "t", [0, 1e-5], "Electrical Characteristics, row \"Gate-Collector Charge\"."),
         f("coes", "Output capacitance", "C_oes", "F", "t", [0, 1e-6], "Electrical Characteristics, row \"Output Capacitance\" (C_oes) at V_CE = 25 V.", ["vce", "f"]),
         f("cres", "Reverse transfer capacitance", "C_res", "F", "t", [0, 1e-6], "Electrical Characteristics, row \"Reverse Transfer Capacitance\" (C_res).", ["vce", "f"]),
-        f("vf_diode", "Anti-parallel diode forward voltage", "V_F", "V", "tx", [0.3, 10], "Diode Characteristics, row \"Diode Forward Voltage\"; I_F in the conditions.", ["if", "tj"]),
+        f("vf_diode", "Anti-parallel diode forward voltage", "V_F", "V", "tx", [0.3, 10], "Diode Characteristics, row \"Diode Forward Voltage\". I_F in the conditions.", ["if", "tj"]),
         f("trr_diode", "Anti-parallel diode reverse recovery time", "t_rr", "s", "t", [1e-9, 1e-3], "Diode Characteristics, row \"Diode Reverse Recovery Time\".", ["if"]),
         f("t_sc", "Short-circuit withstand time", "t_SC", "s", "m", [1e-7, 1e-3], "Absolute Maximum Ratings or Electrical Characteristics, row \"Short-Circuit Withstand Time\" at the stated V_GE and V_CC.", ["vge", "vce"]),
     ], [
-        c("ic_vs_vce", "Output characteristic", "v", "V", "A", "Typical Characteristics, \"Output Characteristics\" (I_C vs V_CE); one V_GE per curve, put it in the conditions."),
+        c("ic_vs_vce", "Output characteristic", "v", "V", "A", "Typical Characteristics, \"Output Characteristics\" (I_C vs V_CE). One V_GE per curve, put it in the conditions."),
         c("ic_vs_vge", "Transfer characteristic", "v", "V", "A", "Typical Characteristics, \"Transfer Characteristic\" (I_C vs V_GE). It sets the model's threshold and transconductance."),
         c("vce_sat_vs_ic", "Saturation voltage vs collector current", "i", "A", "V", "Typical Characteristics, \"V_CE(sat) vs Collector Current\" at the stated V_GE and T_J."),
         c("vce_sat_vs_tj", "Saturation voltage vs junction temperature", "tj", "C", "V", "Typical Characteristics, \"V_CE(sat) vs Junction Temperature\"."),
@@ -217,7 +217,7 @@ EXTRA = {
         f("cgd", "Gate-drain capacitance", "C_gd", "F", "t", [0, 1e-9], "Electrical Characteristics, row \"Gate-Drain Capacitance\" (C_rss)."),
     ], [
         c("id_vs_vgs", "Transfer characteristic", "v", "V", "A", "Typical Characteristics, \"Transfer Characteristics\" (I_D vs V_GS). It sets the model's pinch-off and beta."),
-        c("id_vs_vds", "Output characteristic", "v", "V", "A", "Typical Characteristics, \"Output Characteristics\"; one V_GS per curve, put it in the conditions."),
+        c("id_vs_vds", "Output characteristic", "v", "V", "A", "Typical Characteristics, \"Output Characteristics\". One V_GS per curve, put it in the conditions."),
     ]),
 
     "ldo": lambda: ([
@@ -313,11 +313,11 @@ EXTRA = {
         f("isat_10", "Current at 10 % inductance drop", "I_sat(10)", "A", "tx", [0.001, 1000], "Electrical Specifications, row \"I_sat\" for a 10 % drop (some vendors call it I_DC1)."),
         f("delta_t", "Temperature rise at rated current", "ΔT", "C", "t", [1, 100], "Electrical Specifications, the rise the rated I_rms causes (usually 40 °C)."),
         f("q", "Quality factor", "Q", "", "t", [0.1, 1000], "Electrical Specifications, row \"Q\" at the stated frequency (RF parts).", ["f"]),
-        f("cp", "Parasitic winding capacitance", "C_p", "F", "t", [1e-14, 1e-8], "Often implied by the self-resonant frequency (C_p = 1 / ((2π·SRF)² · L)); a few pF to nF."),
+        f("cp", "Parasitic winding capacitance", "C_p", "F", "t", [1e-14, 1e-8], "Often implied by the self-resonant frequency (C_p = 1 / ((2π·SRF)² · L)). A few pF to nF."),
         f("tcl", "Inductance temperature coefficient", "TCL", "%/C", "t", [-1, 1], "Electrical Specifications or the L vs temperature graph (%/°C)."),
         f("t_op", "Operating temperature range", "T_op", "C", "mx", [-273, 400], "Features, row \"Operating Temperature Range\"."),
     ], [
-        c("l_vs_f", "Inductance vs frequency", "f", "Hz", "H", "Inductance-vs-frequency graph; it falls toward the self-resonance."),
+        c("l_vs_f", "Inductance vs frequency", "f", "Hz", "H", "Inductance-vs-frequency graph. It falls toward the self-resonance."),
         c("q_vs_f", "Quality factor vs frequency", "f", "Hz", "", "Q-vs-frequency graph (RF inductors)."),
         c("z_vs_f", "Impedance vs frequency", "f", "Hz", "Ohm", "Impedance-vs-frequency graph."),
         c("dcr_vs_t", "DC resistance vs temperature", "tj", "C", "Ohm", "DCR-vs-temperature graph, or copper's +0.39 %/°C from the 20 °C value."),
@@ -341,7 +341,7 @@ NO_TOP = {"generic", "fiducial", "mhole", "net_tie", "tp"}
 
 
 def _insert(fields, new):
-    """Adds the new fields after the last field of the same group; Thermal and Package stay at the end."""
+    """Adds the new fields after the last field of the same group. Thermal and Package stay at the end."""
     have = {x["key"] for x in fields}
     for nf in new:
         if nf["key"] in have:
@@ -393,7 +393,7 @@ def apply(T, which="top"):
             _add_cond(T["diode"]["fields"], "vf", "tj")
         # a transfer curve for the p-channel MOSFET too (the fit reads magnitudes)
         if "pmos" in T and not any(x["key"] == "id_vs_vgs" for x in T["pmos"]["curves"]):
-            T["pmos"]["curves"].append(c("id_vs_vgs", "Transfer characteristic", "v", "V", "A", "Typical Characteristics, \"Transfer Characteristics\" (I_D vs V_GS; read magnitudes for a P-channel part)."))
+            T["pmos"]["curves"].append(c("id_vs_vgs", "Transfer characteristic", "v", "V", "A", "Typical Characteristics, \"Transfer Characteristics\" (I_D vs V_GS, read magnitudes for a P-channel part)."))
         # an operating temperature range wherever the template has no junction limit
         for name, t in T.items():
             if name in NO_TOP:

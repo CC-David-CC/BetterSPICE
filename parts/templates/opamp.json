@@ -152,7 +152,7 @@
       "required": false,
       "group": "Electrical",
       "range": [0, 0.001],
-      "datasheet_hint": "Electrical Characteristics, row \"Input Offset Voltage Drift\" (µV/°C); type 2u for 2 µV/°C."
+      "datasheet_hint": "Electrical Characteristics, row \"Input Offset Voltage Drift\" (µV/°C). Type 2u for 2 µV/°C."
     },
     {
       "key": "rin_diff",

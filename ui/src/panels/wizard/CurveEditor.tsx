@@ -168,7 +168,7 @@ function Digitizer({ c, tpl, onClose }: { c: TCurve; tpl: Template; onClose: () 
     const n = Math.max(2, Math.min(200, Math.round(Number(s.max)) || 15));
     const out = resample(clean, n, xs, ys);
     setCurve(c.key, d => ({ ...d, rows: pointsToRows(out, 4), xScale: xs === defX ? '' : xs, yScale: ys === 'lin' ? '' : ys, digitized: true, unverified: true }));
-    showToast(`${out.length} points from the image are in the grid. They are marked as read by eye; check them against the graph`);
+    showToast(`${out.length} points from the image are in the grid. They are marked as read by eye. Check them against the graph`);
     onClose();
   };
 

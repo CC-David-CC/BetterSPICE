@@ -167,7 +167,7 @@
       "group": "Electrical",
       "range": [0.001, 20000],
       "conditions": ["t"],
-      "datasheet_hint": "Absolute Maximum Ratings, row \"Pulsed Drain Current\" (I_DM); the pulse width is in the footnote."
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Pulsed Drain Current\" (I_DM). The pulse width is in the footnote."
     },
     {
       "key": "rds_on_low",
@@ -263,7 +263,7 @@
       "group": "Electrical",
       "range": [1e-10, 0.001],
       "conditions": ["vds", "id", "vgs"],
-      "datasheet_hint": "Switching Characteristics, row \"Turn-On Delay Time\"; the test circuit and R_G are in the conditions."
+      "datasheet_hint": "Switching Characteristics, row \"Turn-On Delay Time\". The test circuit and R_G are in the conditions."
     },
     {
       "key": "tr",
@@ -333,7 +333,7 @@
       "required": false,
       "group": "Electrical",
       "range": [1e-06, 100000],
-      "datasheet_hint": "Absolute Maximum Ratings, row \"Single Pulse Avalanche Energy\" (E_AS); the starting T_J, L and I_AS are in the footnote."
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Single Pulse Avalanche Energy\" (E_AS). The starting T_J, L and I_AS are in the footnote."
     },
     {
       "key": "theta_ja",

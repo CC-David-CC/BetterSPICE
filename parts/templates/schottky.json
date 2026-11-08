@@ -121,7 +121,7 @@
       "group": "Electrical",
       "range": [0, 1],
       "conditions": ["vr", "tj"],
-      "datasheet_hint": "Electrical Characteristics, row \"Reverse Current\" at T_J = 100 to 125 °C; Schottky leakage grows by orders of magnitude with temperature."
+      "datasheet_hint": "Electrical Characteristics, row \"Reverse Current\" at T_J = 100 to 125 °C. Schottky leakage grows by orders of magnitude with temperature."
     },
     {
       "key": "qc",

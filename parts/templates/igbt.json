@@ -164,7 +164,7 @@
       "group": "Electrical",
       "range": [1e-09, 0.001],
       "conditions": ["vce", "ic"],
-      "datasheet_hint": "Switching Characteristics, row \"Turn-On Delay Time\"; test conditions in the footnote."
+      "datasheet_hint": "Switching Characteristics, row \"Turn-On Delay Time\". Test conditions in the footnote."
     },
     {
       "key": "tr",
@@ -270,7 +270,7 @@
       "group": "Electrical",
       "range": [0.3, 10],
       "conditions": ["if", "tj"],
-      "datasheet_hint": "Diode Characteristics, row \"Diode Forward Voltage\"; I_F in the conditions."
+      "datasheet_hint": "Diode Characteristics, row \"Diode Forward Voltage\". I_F in the conditions."
     },
     {
       "key": "trr_diode",
@@ -361,7 +361,7 @@
       "x_unit": "V",
       "y_unit": "A",
       "group": "Electrical",
-      "datasheet_hint": "Typical Characteristics, \"Output Characteristics\" (I_C vs V_CE); one V_GE per curve, put it in the conditions."
+      "datasheet_hint": "Typical Characteristics, \"Output Characteristics\" (I_C vs V_CE). One V_GE per curve, put it in the conditions."
     },
     {
       "key": "ic_vs_vge",

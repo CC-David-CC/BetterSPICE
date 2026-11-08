@@ -219,7 +219,7 @@
       "x_unit": "V",
       "y_unit": "A",
       "group": "Electrical",
-      "datasheet_hint": "Typical Characteristics, \"Output Characteristics\"; one V_GS per curve, put it in the conditions."
+      "datasheet_hint": "Typical Characteristics, \"Output Characteristics\". One V_GS per curve, put it in the conditions."
     }
   ]
 }
