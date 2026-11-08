@@ -17,6 +17,18 @@ use crate::report_run::*;
 const COLORS: [&str; 6] = ["var(--tr1)", "var(--tr2)", "var(--tr3)", "var(--tr4)", "var(--tr5)", "var(--tr6)"];
 const W: f64 = 820.0;
 
+/// A figure the solver cannot resolve (below its own tolerances) is zero: "-1.96e-16 W" is rounding, not a measurement.
+fn nz(x: f64, floor: f64) -> f64 {
+    if x.abs() < floor {
+        0.0
+    } else {
+        x
+    }
+}
+const V_FLOOR: f64 = 1e-9;
+const I_FLOOR: f64 = 1e-12;
+const P_FLOOR: f64 = 1e-12;
+
 fn col(i: usize) -> &'static str {
     COLORS[i % COLORS.len()]
 }
@@ -268,24 +280,49 @@ fn parts(cx: &Ctx) -> String {
     match &cx.op {
         Some(op) => {
             let lines = bs_engine::stress::rating_lines_op(cx.c, op);
+            let peaks = cx.tran.as_ref().map(|t| bs_engine::stress::rating_lines_waves(cx.c, &t.w)).unwrap_or_default();
+            let with_peaks = cx.tran.is_some();
             if lines.is_empty() {
                 b.push_str("<p class=\"sub\">No part has a rating set, so there is nothing to compare. Set a rating in the part's properties to get a margin here.</p>");
             } else {
                 b.push_str("<table>");
-                b.push_str(&th(&["Part", "Quantity", ">At the operating point", ">Rating", ">Margin", "Verdict"]));
+                let mut cols = vec!["Part", "Quantity", ">At the operating point", ">Rating", ">Margin"];
+                if with_peaks {
+                    cols.extend([">Peak in the transient", ">Margin at the peak"]);
+                }
+                cols.push("Verdict");
+                b.push_str(&th(&cols));
+                let margin = |v: f64, r: f64| (r - v) / r * 100.0;
                 for l in &lines {
-                    let margin = (l.rating - l.value) / l.rating * 100.0;
-                    let (cls, word) = if margin < 0.0 { ("fail", "OVER") } else if margin < 20.0 { ("warn", "LOW MARGIN") } else { ("pass", "OK") };
+                    let m_op = margin(l.value, l.rating);
+                    let pk = peaks.iter().find(|x| x.part == l.part && x.what == l.what && x.unit == l.unit);
+                    let m_pk = pk.map(|x| margin(x.value, x.rating));
+                    let worst = m_pk.map(|m| m.min(m_op)).unwrap_or(m_op);
+                    let (cls, word) = if worst < 0.0 {
+                        ("fail", "OVER")
+                    } else if worst < 20.0 {
+                        ("warn", "LOW MARGIN")
+                    } else {
+                        ("pass", "OK")
+                    };
+                    let floor = if l.unit == "V" { V_FLOOR } else { I_FLOOR };
                     b.push_str(&format!(
-                        "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td><span class=\"{cls}\">{word}</span></td></tr>",
+                        "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td>",
                         esc(&l.part),
                         l.what,
-                        q(l.value, l.unit),
+                        q(nz(l.value, floor), l.unit),
                         q(l.rating, l.unit),
-                        pct(margin)
+                        pct(m_op)
                     ));
+                    if with_peaks {
+                        match pk {
+                            Some(x) => b.push_str(&format!("<td class=\"n\">{}</td><td class=\"n\">{}</td>", q(nz(x.value, floor), l.unit), pct(margin(x.value, x.rating)))),
+                            None => b.push_str("<td class=\"n\">\u{2013}</td><td class=\"n\">\u{2013}</td>"),
+                        }
+                    }
+                    b.push_str(&format!("<td><span class=\"{cls}\">{word}</span></td></tr>"));
                 }
-                b.push_str("</table><p class=\"sub\">Margin is the rating minus the operating-point value, as a percent of the rating. Peaks during a transient are judged by the overstress warnings under Diagnostics.</p>");
+                b.push_str("</table><p class=\"sub\">Margin is the rating minus the figure, as a percent of the rating. The peak is the largest voltage or current in the transient, and for power the largest average over 1 percent of the run. The verdict follows the smaller margin.</p>");
             }
             b.push_str("<h3>Operating point of each part</h3><table class=\"tight\">");
             b.push_str(&th(&["Part", ">Voltage across", ">Current (into pin 1)", ">Power absorbed"]));
@@ -297,7 +334,7 @@ fn parts(cx: &Ctx) -> String {
                 let v = node(p.nets[0]) - node(p.nets[p.nets.len() - 1]);
                 let i0 = op.pin_i.get(i).and_then(|v| v.first()).copied().unwrap_or(0.0);
                 let pw = op.power.get(i).copied().unwrap_or(0.0);
-                b.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>", esc(&p.id), q(v, "V"), q(i0, "A"), q(pw, "W")));
+                b.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>", esc(&p.id), q(nz(v, V_FLOOR), "V"), q(nz(i0, I_FLOOR), "A"), q(nz(pw, P_FLOOR), "W")));
             }
             b.push_str("</table>");
         }
@@ -392,7 +429,7 @@ fn loop_gain(cx: &Ctx, m: &Margins) -> bool {
 fn ac(cx: &Ctx) -> String {
     let mut b = msgs(cx, "ac");
     let Some(a) = &cx.ac else {
-        return sec("ac", "AC", &b);
+        return sec("ac", "AC analysis", &b);
     };
     let r = &a.r;
     b.push_str(&format!("<p class=\"sub\">1 V small-signal stimulus on {}, {} to {}, {} points per decade.</p>", esc(&a.s.source), q(a.s.fstart, "Hz"), q(a.s.fstop, "Hz"), a.s.ppd));
@@ -501,7 +538,7 @@ fn ac(cx: &Ctx) -> String {
         }
         b.push_str("</table>");
     }
-    sec("ac", "AC", &b)
+    sec("ac", "AC analysis", &b)
 }
 
 trait IntoRow {
@@ -542,7 +579,7 @@ fn dc(cx: &Ctx) -> String {
         b.push_str("<div class=\"twocol\"><table class=\"tight\">");
         b.push_str(&th(&["Net", ">Voltage"]));
         for n in 1..cx.c.nets.len() {
-            b.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td></tr>", esc(&cx.c.nets[n].name), q(op.node_v.get(n).copied().unwrap_or(f64::NAN), "V")));
+            b.push_str(&format!("<tr><td>{}</td><td class=\"n\">{}</td></tr>", esc(&cx.c.nets[n].name), q(nz(op.node_v.get(n).copied().unwrap_or(f64::NAN), V_FLOOR), "V")));
         }
         b.push_str("</table><table class=\"tight\">");
         b.push_str(&th(&["Part", ">Current (into pin 1)", ">Power absorbed"]));
@@ -553,8 +590,8 @@ fn dc(cx: &Ctx) -> String {
             b.push_str(&format!(
                 "<tr><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
                 esc(&p.id),
-                q(op.pin_i.get(i).and_then(|v| v.first()).copied().unwrap_or(0.0), "A"),
-                q(op.power.get(i).copied().unwrap_or(0.0), "W")
+                q(nz(op.pin_i.get(i).and_then(|v| v.first()).copied().unwrap_or(0.0), I_FLOOR), "A"),
+                q(nz(op.power.get(i).copied().unwrap_or(0.0), P_FLOOR), "W")
             ));
         }
         b.push_str("</table></div>");
@@ -602,6 +639,15 @@ fn dc(cx: &Ctx) -> String {
 }
 
 // ------------------------------------------------------------------------------------------------ parameter step
+
+fn base_word(base: &str) -> &'static str {
+    match base {
+        "ac" => "AC sweep",
+        "dc" => "DC sweep",
+        "op" => "operating point",
+        _ => "transient",
+    }
+}
 
 fn step(cx: &Ctx) -> String {
     let mut b = msgs(cx, "step");
@@ -829,6 +875,7 @@ fn spectrum(cx: &Ctx) -> String {
     let Some(f) = &cx.fft else {
         return sec("spectrum", "Spectrum", &b);
     };
+    b.push_str(&format!("<h3>FFT of {}</h3>", esc(&f.signal)));
     let sp = &f.sp;
     let (unit_db, unit_lin) = if f.unit == "A" { ("dBA", "A") } else { ("dBV", "V") };
     b.push_str(&format!(
@@ -957,10 +1004,10 @@ fn diagnostics(cx: &Ctx) -> String {
         row("DC sweep", format!("{} from {} to {} step {}", d.source, sig4(d.start), sig4(d.stop), sig4(d.step)));
     }
     if let Some(s) = &cx.step {
-        row("Parameter step", format!("{}.{} over {}, repeating the {}", s.part, s.key, s.runs.iter().map(|r| sig4(r.value)).collect::<Vec<_>>().join(", "), s.base));
+        row("Parameter step", format!("{}.{} over {}, repeating the {}", s.part, s.key, s.runs.iter().map(|r| sig4(r.value)).collect::<Vec<_>>().join(", "), base_word(&s.base)));
     }
     if let Some(t) = &cx.tol {
-        row("Tolerance", format!("{} of the {}, {} runs, seed {}, up to {} runs at once", if t.rep.mode == Mode::Mc { "Monte Carlo" } else { "worst case" }, t.base, t.rep.runs.len(), t.seed, bs_engine::tolerance::MAX_JOBS));
+        row("Tolerance", format!("{} of the {}, {} runs, seed {}, up to {} runs at once", if t.rep.mode == Mode::Mc { "Monte Carlo" } else { "worst case" }, base_word(&t.base), t.rep.runs.len(), t.seed, bs_engine::tolerance::MAX_JOBS));
     }
     if let Some(f) = &cx.fft {
         row("Spectrum", format!("{}, {} window, {} points, data from {}", f.signal, spectrum::window_label(f.window), f.points, q(f.from, "s")));

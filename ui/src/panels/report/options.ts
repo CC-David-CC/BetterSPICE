@@ -13,7 +13,7 @@ export const REPORT_SECTIONS: ReportSection[] = [
   { id: 'summary', label: 'Summary', help: 'Name, date, version, every named measurement with PASS or FAIL, and the verdicts.', needs: null },
   { id: 'parts', label: 'Schematic and parts', help: 'The picture, the part list with values, tolerances, models and ratings, and the operating point against the ratings.', needs: null },
   { id: 'tran', label: 'Transient', help: 'Plots of the probed signals, statistics, measurements and the kept reference run.', needs: 'tran' },
-  { id: 'ac', label: 'AC', help: 'Bode plots with the -3 dB points, margins of a loop gain, gain at chosen frequencies.', needs: 'ac' },
+  { id: 'ac', label: 'AC analysis', help: 'Bode plots with the -3 dB points, margins of a loop gain, gain at chosen frequencies.', needs: 'ac' },
   { id: 'dc', label: 'DC sweep and operating point', help: 'The operating point tables and the DC sweep.', needs: 'dc' },
   { id: 'step', label: 'Parameter step', help: 'Overlaid curves and the measurements of each step.', needs: 'step' },
   { id: 'tol', label: 'Tolerance', help: 'Cloud of runs, histograms with limits, yield, sensitivity, seed and run count.', needs: 'tol' },

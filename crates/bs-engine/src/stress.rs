@@ -295,6 +295,98 @@ pub fn rating_lines_op(c: &Circuit, r: &OpResult) -> Vec<RatingLine> {
     out
 }
 
+/// Peak figures of one part over a recorded run: voltage peaks and current peaks as [abs, positive, negative], and the
+/// largest power averaged over a window of 1 % of the run (the same figures `run` judges).
+fn peaks(s: &Sampler, pi: usize) -> Option<([f64; 3], [f64; 3], f64)> {
+    let mut fig: Vec<(f64, f64, f64)> = Vec::with_capacity(s.n);
+    for j in 0..s.n {
+        fig.push(figures(s, pi, j)?);
+    }
+    if s.n == 0 {
+        return None;
+    }
+    let span = if s.n > 1 { s.t[s.n - 1] - s.t[0] } else { 0.0 };
+    let win = span * 0.01;
+    let (mut pv, mut pi_) = ([0.0f64; 3], [0.0f64; 3]);
+    let mut cum = Vec::with_capacity(s.n);
+    let mut acc = 0.0;
+    for (j, &(v, i, pw)) in fig.iter().enumerate() {
+        if j > 0 {
+            acc += 0.5 * (fig[j - 1].2.abs() + pw.abs()) * (s.t[j] - s.t[j - 1]);
+        }
+        cum.push(acc);
+        for m in 0..3 {
+            pv[m] = pv[m].max([v.abs(), v, -v][m]);
+            pi_[m] = pi_[m].max([i.abs(), i, -i][m]);
+        }
+    }
+    let mut pp = 0.0f64;
+    if span > 0.0 && win > 0.0 {
+        let mut j0 = 0;
+        for j in 0..s.n {
+            while s.t[j] - s.t[j0] > win {
+                j0 += 1;
+            }
+            let dt = s.t[j] - s.t[j0];
+            if dt >= 0.5 * win {
+                pp = pp.max((cum[j] - cum[j0]) / dt);
+            }
+        }
+    } else {
+        pp = fig.iter().fold(0.0f64, |m, f| m.max(f.2.abs()));
+    }
+    Some((pv, pi_, pp))
+}
+
+/// Every rating a part has with its worst figure over a recorded transient (the report's second column next to
+/// `rating_lines_op`). A part whose currents were not recorded is left out.
+pub fn rating_lines_waves(c: &Circuit, w: &Waves) -> Vec<RatingLine> {
+    let n = w.t.len();
+    if n == 0 {
+        return vec![];
+    }
+    let nn = c.nets.len();
+    let mut idx = std::collections::HashMap::new();
+    for (k, (pi, pin, _)) in current_names(c).iter().enumerate() {
+        idx.insert((*pi, *pin), nn - 1 + k);
+    }
+    let get = move |i: usize, j: usize| w.series.get(i).and_then(|s| s.values.get(j)).copied().unwrap_or(f64::NAN);
+    let s = Sampler {
+        c,
+        n,
+        t: w.t.clone(),
+        volt: Box::new(move |net, j| if net == 0 { 0.0 } else { get(net - 1, j) }),
+        cur: Box::new(move |p, k, j| {
+            if c.parts[p].pins.len() == 2 && k == 1 {
+                return idx.get(&(p, 0)).map(|&i| -get(i, j)).unwrap_or(f64::NAN);
+            }
+            idx.get(&(p, k)).map(|&i| get(i, j)).unwrap_or(f64::NAN)
+        }),
+    };
+    let mut out = vec![];
+    for (pi, p) in c.parts.iter().enumerate() {
+        let have: Vec<(Limit, f64)> = limits(&p.kind, p.variant.as_deref()).into_iter().filter_map(|l| rating(c, pi, l.key).map(|r| (l, r))).collect();
+        if have.is_empty() {
+            continue;
+        }
+        let Some((pv, pi_, pp)) = peaks(&s, pi) else { continue };
+        for (l, rt) in have {
+            let m = match l.sense {
+                Sense::Abs => 0,
+                Sense::Pos => 1,
+                Sense::Neg => 2,
+            };
+            let (value, unit) = match l.fig {
+                0 => (pv[m], "V"),
+                1 => (pi_[m], "A"),
+                _ => (pp, "W"),
+            };
+            out.push(RatingLine { part: p.id.clone(), what: what_of(l.key), value, rating: rt, unit });
+        }
+    }
+    out
+}
+
 /// Warnings for a recorded transient (series a keep mask left out make the part skipped).
 pub fn check_waves(c: &Circuit, w: &Waves) -> Vec<Diag> {
     let n = w.t.len();

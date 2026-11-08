@@ -470,4 +470,41 @@ mod tests {
         assert_eq!(u.len(), 1024);
         assert!((u[1023] - 2.0).abs() < 1e-9 && (dt * 1023.0 - 1.0).abs() < 1e-9);
     }
+
+    /// The numbers the app's TypeScript (`ui/src/panels/scope/spectrum.ts`) gives for the same samples: a 1234.5 Hz tone
+    /// with two harmonics and a little noise, unevenly spaced in time. The figures were printed by node from that file.
+    #[test]
+    fn the_port_gives_the_numbers_of_the_app() {
+        let (n, dt) = (20000usize, 1e-5f64);
+        let t: Vec<f64> = (0..n).map(|k| k as f64 * dt + 2e-7 * (k as f64 * 0.37).sin()).collect();
+        let tau = 2.0 * PI;
+        let v: Vec<f64> = (0..n)
+            .map(|k| {
+                let x = t[k];
+                0.5 + (tau * 1234.5 * x).sin() + 0.02 * (tau * 2469.0 * x + 0.3).sin() + 0.005 * (tau * 3703.5 * x).sin() + 1e-4 * ((k * k) as f64 * 0.001).sin()
+            })
+            .collect();
+        // window, f0, rms, thd, thdn, snr, sinad, sfdr, noise rms
+        let want: [(&str, f64, f64, f64, f64, f64, f64, f64, f64); 3] = [
+            ("hann", 1234.5000844021404, 0.7067411730087917, 0.02058082134812402, 0.021322965360729904, 45.07258541437491, 33.42304797203831, 33.99280885754735, 0.003941224031875371),
+            ("blackmanharris", 1234.4999975563476, 0.7067516707298637, 0.020581886963421215, 0.020583291127797214, 72.38052050699464, 33.72970366594564, 33.992344251482436, 0.0001699185598208157),
+            ("rect", 1234.9971064534857, 0.7038695723895353, 0.02082269062176318, 0.09452922075248828, 20.704692383732453, 20.48867844358434, 33.889835283114856, 0.06490192411242396),
+        ];
+        let (u, d) = uniform_grid(&t, &v, 16384, FFT_CAP);
+        for (w, f0, rms, thd, thdn, snr, sinad, sfdr, noise) in want {
+            let sp = spectrum_of(&u, d, w);
+            let x = distortion(&sp.amp, sp.df, sp.enbw, lobe_of(w), 9).expect(w);
+            let near = |a: f64, b: f64, what: &str| assert!((a - b).abs() <= 1e-6 * b.abs().max(1e-9), "{w} {what}: {a} against the app's {b}");
+            near(sp.df, 5.000102039002854, "bin spacing");
+            near(x.f0, f0, "f0");
+            near(x.rms, rms, "rms");
+            near(x.thd, thd, "thd");
+            near(x.thdn, thdn, "thd+n");
+            near(x.snr, snr, "snr");
+            near(x.sinad, sinad, "sinad");
+            near(x.sfdr, sfdr, "sfdr");
+            near(x.noise_rms, noise, "noise");
+            assert_eq!(x.harmonics.len(), 2, "{w}");
+        }
+    }
 }

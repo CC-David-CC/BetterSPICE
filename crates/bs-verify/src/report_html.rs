@@ -200,9 +200,9 @@ pub fn pct_fine(x: f64) -> String {
         return format!("{} %", sig4(x));
     }
     if x.abs() < 1e-6 {
-        return if x == 0.0 { "0 %".into() } else { "less than 0.000001 %".into() };
+        return if x == 0.0 { "0 %".into() } else { "less than 0.0000001 %".into() };
     }
-    let dec = (3.0 - x.abs().log10().floor()).clamp(3.0, 6.0) as usize;
+    let dec = (3.0 - x.abs().log10().floor()).clamp(3.0, 8.0) as usize;
     format!("{} %", trim_zeros(format!("{x:.dec$}")))
 }
 
@@ -297,7 +297,7 @@ mod tests {
         assert_eq!(pct_fine(0.0000031), "0.0000031 %");
         assert_eq!(pct_fine(0.0123), "0.0123 %");
         assert_eq!(pct_fine(12.34), "12.34 %");
-        assert_eq!(pct_fine(1e-9), "less than 0.000001 %");
+        assert_eq!(pct_fine(1e-9), "less than 0.0000001 %");
     }
 
     #[test]

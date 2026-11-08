@@ -57,7 +57,7 @@ pub const SECTIONS: &[(&str, &str)] = &[
     ("summary", "Summary"),
     ("parts", "Schematic and parts"),
     ("tran", "Transient"),
-    ("ac", "AC"),
+    ("ac", "AC analysis"),
     ("dc", "DC sweep and operating point"),
     ("step", "Parameter step"),
     ("tol", "Tolerance"),
@@ -565,6 +565,133 @@ mod tests {
         // no file yet: the fresh status as it is
         let first: Vec<super::DeviceStatus> = serde_json::from_str(&super::merge_status_json(None, fresh)).unwrap();
         assert_eq!(first.len(), 2);
+    }
+
+    use super::*;
+    use bs_engine::tolerance::{self, Base, Mode, Spec};
+
+    /// 10 V across two 1 kohm resistors, a probe on the middle, one saved measurement and ratings on R1.
+    fn divider(extra_sim: serde_json::Value, r1_extra: serde_json::Value) -> String {
+        let mut r1 = serde_json::json!({"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":1000}});
+        for (k, v) in r1_extra.as_object().cloned().unwrap_or_default() {
+            r1[k] = v;
+        }
+        serde_json::json!({"bsc":1,"name":"Divider","description":"Half of ten volts.","sim": extra_sim,"parts":[
+            {"id":"V1","type":"vdc","pins":[[0,0],[0,10]],"p":{"v":10}},
+            r1,
+            {"id":"R2","type":"res","pins":[[10,0],[10,10]],"p":{"r":1000}},
+            {"id":"G","type":"gnd","pins":[[0,10]]}],
+          "wires":[[10,10,0,10]],"labels":[{"name":"OUT","at":[10,0]}],
+          "probes":[{"label":"V out","kind":"v","at":[10,0]}],
+          "measurements":[{"name":"Out","kind":"final","signal":"V out","min":4.9,"max":5.1}]})
+        .to_string()
+    }
+
+    /// The page without its fonts and styles, for assertion messages.
+    fn body(h: &str) -> String {
+        h.split("</style></head>").nth(1).unwrap_or(h).chars().take(6000).collect()
+    }
+
+    fn opts(v: serde_json::Value) -> ReportOptions {
+        ReportOptions::from_json(&v).unwrap()
+    }
+
+    #[test]
+    fn sections_pick_what_is_written() {
+        let html = build(&divider(serde_json::json!({}), serde_json::json!({})), "d.bsc", &opts(serde_json::json!({"sections": "summary,diagnostics"}))).unwrap();
+        assert!(html.contains("id=\"summary\"") && html.contains("id=\"diagnostics\""));
+        for gone in ["parts", "tran", "ac", "dc", "step", "tol", "spectrum", "appendix"] {
+            assert!(!html.contains(&format!("id=\"{gone}\"")), "{gone} was not asked for");
+        }
+        let all = build(&divider(serde_json::json!({}), serde_json::json!({})), "d.bsc", &ReportOptions::default()).unwrap();
+        for (id, _) in SECTIONS {
+            assert!(all.contains(&format!("id=\"{id}\"")), "{id} missing from the full report");
+        }
+    }
+
+    #[test]
+    fn bad_options_are_refused_with_the_valid_ones() {
+        let e = ReportOptions::from_json(&serde_json::json!({"sections": ["tran", "bogus"]})).unwrap_err();
+        assert!(e.contains("`bogus`") && e.contains("summary, parts, tran"), "{e}");
+        assert!(ReportOptions::from_json(&serde_json::json!({"theme": "pink"})).unwrap_err().contains("dark, light or auto"));
+        let o = ReportOptions::from_json(&serde_json::json!({"sections": ["all"], "runMissing": true, "ran": ["tran"], "theme": "Light"})).unwrap();
+        assert!(o.sections.is_none() && o.run_missing && o.ran == Some(vec!["tran".to_string()]) && o.theme.as_deref() == Some("light"));
+    }
+
+    #[test]
+    fn an_analysis_with_no_setup_is_a_note_until_run_missing() {
+        // no probes, nothing saved: nothing runs by itself
+        let mut v: serde_json::Value = serde_json::from_str(&divider(serde_json::json!({}), serde_json::json!({}))).unwrap();
+        v["probes"] = serde_json::json!([]);
+        let doc = v.to_string();
+        let plain = build(&doc, "d.bsc", &opts(serde_json::json!({"sections": ["tran", "dc", "tol", "spectrum"]}))).unwrap();
+        assert!(plain.contains("The transient was not run.") && plain.contains("The tolerance analysis was not run."), "{}", body(&plain));
+        let run = build(&doc, "d.bsc", &opts(serde_json::json!({"sections": ["dc", "tol"], "runMissing": true}))).unwrap();
+        assert!(run.contains("DC sweep</h3>") && run.contains("Monte Carlo, 200 runs, seed 1"), "the defaults ran");
+        assert!(!run.contains("The tolerance analysis was not run."));
+    }
+
+    #[test]
+    fn the_session_decides_which_analyses_count_as_run() {
+        let doc = divider(serde_json::json!({"simulate": {"stop": 0.001, "maxStep": 1e-5}}), serde_json::json!({}));
+        let o = |ran: serde_json::Value| opts(serde_json::json!({"sections": ["tran"], "ran": ran}));
+        // the circuit has a transient setup, but the session did not run one
+        assert!(build(&doc, "d.bsc", &o(serde_json::json!([]))).unwrap().contains("The transient was not run."));
+        let t = build(&doc, "d.bsc", &o(serde_json::json!(["tran"]))).unwrap();
+        assert!(t.contains("<svg class=\"chart\"") && !t.contains("was not run"));
+    }
+
+    #[test]
+    fn tolerance_numbers_are_the_engines() {
+        let sim = serde_json::json!({"tol": {"base": "op", "mode": "mc", "runs": 60, "seed": 5}});
+        let doc = divider(sim, serde_json::json!({"tol": 2}));
+        let html = build(&doc, "d.bsc", &opts(serde_json::json!({"sections": ["summary", "tol"]}))).unwrap();
+        let c = bs_engine::parse(&doc).unwrap();
+        let defs: Vec<bs_engine::measure::MeasureDef> = serde_json::from_value(c.file.extra["measurements"].clone()).unwrap();
+        let rep = tolerance::run(&c, &Spec { base: Base::Op, mode: Mode::Mc, n: 60, seed: 5, metric: 0, keep: false }, &defs).unwrap();
+        let s = &rep.stats[0];
+        let q = crate::report_html::qm;
+        assert!(html.contains(&q(s.mean, &s.unit)) && html.contains(&q(s.sigma, &s.unit)) && html.contains(&q(s.min, &s.unit)) && html.contains(&q(s.max, &s.unit)), "statistics row");
+        assert!(html.contains(&format!("Yield {}", crate::report_html::pct(rep.yield_pct.unwrap()))), "yield {:?}", rep.yield_pct);
+        assert!(html.contains("seed 5") && html.contains("60 Monte Carlo runs"));
+    }
+
+    #[test]
+    fn the_summary_says_pass_or_fail_in_words() {
+        let ok = build(&divider(serde_json::json!({}), serde_json::json!({})), "d.bsc", &opts(serde_json::json!({"sections": ["summary"]}))).unwrap();
+        assert!(ok.contains("All 1 measurements pass") && ok.contains("PASS") && ok.contains("Tolerance not run"), "{}", body(&ok));
+        let bad = divider(serde_json::json!({}), serde_json::json!({})).replace("\"max\":5.1", "\"max\":4.95");
+        let r = build(&bad, "d.bsc", &opts(serde_json::json!({"sections": ["summary"]}))).unwrap();
+        assert!(r.contains("1 of 1 measurements fail") && r.contains("FAIL"), "{}", body(&r));
+    }
+
+    #[test]
+    fn ratings_give_a_margin_and_an_overstress_verdict() {
+        // R1 dissipates 25 mW: rated 100 mW leaves 75 percent, rated 10 mW is over
+        let good = build(&divider(serde_json::json!({}), serde_json::json!({"prated": 0.1})), "d.bsc", &opts(serde_json::json!({"sections": ["summary", "parts"]}))).unwrap();
+        assert!(good.contains("No overstress") && good.contains("75 %") && good.contains(">OK<") && good.contains("Peak in the transient"), "{}", body(&good));
+        let bad = build(&divider(serde_json::json!({}), serde_json::json!({"prated": 0.01})), "d.bsc", &opts(serde_json::json!({"sections": ["summary", "parts", "diagnostics"]}))).unwrap();
+        assert!(bad.contains("1 overstress warning") && bad.contains(">OVER<") && bad.contains("-150 %") && bad.contains("W_OVER_POWER"), "{}", body(&bad));
+    }
+
+    #[test]
+    fn a_report_is_one_inert_file() {
+        let html = build(&divider(serde_json::json!({"tol": {"base": "op", "runs": 20}}), serde_json::json!({})), "d.bsc", &ReportOptions::default()).unwrap();
+        assert!(!html.contains("<script") && !html.contains("src=\"http") && !html.contains("href=\"http") && !html.contains("googleapis"));
+        assert!(html.contains("@page") && html.contains("break-before:page") && html.contains("data:font/woff2"));
+        let text = html.split("</style></head>").nth(1).unwrap();
+        assert!(!text.contains("NaN") && !text.contains("inf ") && !text.contains("Infinity"), "no non-finite numbers in the page");
+        assert!(!html.contains("\u{2014}"), "no em dash");
+        assert!(html.contains("data-theme=\"auto\""));
+        assert!(build(&divider(serde_json::json!({}), serde_json::json!({})), "d.bsc", &opts(serde_json::json!({"theme": "dark"}))).unwrap().contains("data-theme=\"dark\""));
+    }
+
+    #[test]
+    fn the_reference_run_is_drawn_dashed() {
+        let doc = divider(serde_json::json!({"simulate": {"stop": 0.001, "maxStep": 1e-5}}), serde_json::json!({}));
+        let o = opts(serde_json::json!({"sections": ["tran"], "reference": {"kind": "tran", "label": "Transient 1 ms", "x": [0, 0.0005, 0.001], "series": [{"name": "V out", "values": [4, 4.5, 4]}]}}));
+        let html = build(&doc, "d.bsc", &o).unwrap();
+        assert!(html.contains("stroke-dasharray=\"5 4\"") && html.contains("kept reference run, Transient 1 ms"), "{}", body(&html));
     }
 
     #[test]
