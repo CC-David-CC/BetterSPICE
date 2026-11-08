@@ -61,11 +61,11 @@ const dbText = (r: number) => (r > 0 ? (20 * Math.log10(r)).toFixed(1) : '-inf')
 
 /** The strip of figures under the plot. */
 function Readouts({ d, r, s }: { d: Distortion | null; r: Result; s: FftSettings }) {
-  if (!d) return <div class="fft-read"><span class="fft-none">No clear tone in the spectrum, so no distortion figures. A steady periodic signal gives them.</span></div>;
+  if (!d) return <span class="fft-none">No clear tone, so no distortion figures.</span>;
   const q = r.quantity, lv = (rms: number) => fmtLevel(levelOf(rms, s.unit, s.load, q), s.unit, q);
   const cell = (k: string, v: string, tip: string) => <span class="fft-fig" title={tip}><i>{k}</i><b>{v}</b></span>;
   return (
-    <div class="fft-read" aria-label="Distortion figures">
+    <>
       {cell('Fundamental', `${eng(d.f0, 'Hz', 4)}  ${lv(d.rms)}`, 'The strongest tone, found automatically, and its level')}
       {cell('THD', `${pct(d.thd)}  ${dbText(d.thd)}`, `Harmonics 2 to ${d.harmonics.length ? d.harmonics[d.harmonics.length - 1].h : 2} against the fundamental (${d.harmonics.length} found)`)}
       {cell('THD+N', `${pct(d.thdn)}  ${dbText(d.thdn)}`, 'Harmonics and noise against the fundamental')}
@@ -73,7 +73,7 @@ function Readouts({ d, r, s }: { d: Distortion | null; r: Result; s: FftSettings
       {cell('SINAD', `${d.sinad.toFixed(1)} dB`, 'Fundamental against harmonics and noise')}
       {cell('SFDR', Number.isFinite(d.sfdr) ? `${d.sfdr.toFixed(1)} dB` : '–', d.spur ? `Largest spur at ${eng(d.spur.f, 'Hz', 4)}` : 'No spur found')}
       {cell('ENOB', `${d.enob.toFixed(1)} bits`, 'Effective number of bits from SINAD')}
-    </div>
+    </>
   );
 }
 
@@ -124,7 +124,7 @@ export function FftPanel({ stable }: { stable: (key: string, now: [number, numbe
         const info = windowInfo(s.window);
         m.out = {
           f: lv.f, y: lv.y, sp, amp, quantity, name: s0.name,
-          peaks: s.peaks || s.harmonics || s.readouts ? findPeaks(amp, sp.df, sp.enbw, info.lobe, 5) : [],
+          peaks: s.peaks ? findPeaks(amp, sp.df, sp.enbw, info.lobe, 5, 4, 1e-3) : [],
           dist: s.readouts || s.harmonics ? distortion(amp, sp.df, sp.enbw, info.lobe) : null,
           done: m.avg.done, cost: 0, span: sp.n * sp.dt,
         };
@@ -150,10 +150,11 @@ export function FftPanel({ stable }: { stable: (key: string, now: [number, numbe
   const df = r.sp.df;
   const at = (f: number) => Math.max(0, Math.min(r.y.length - 1, Math.round(f / df) - 1));
   const marks: { x: number; y: number; label: string; kind?: 'peak' | 'harm' }[] = [];
-  if (s.peaks) for (const p of r.peaks) marks.push({ x: p.f, y: r.y[at(p.f)], label: `${eng(p.f, 'Hz', 4)}  ${fmtLevel(levelOf(p.rms, s.unit, s.load, quantity), s.unit, quantity)}` });
+  const tagged = s.harmonics && r.dist ? [r.dist.f0, ...r.dist.harmonics.map(h => h.f)] : [];
+  if (s.peaks) for (const p of r.peaks) if (!tagged.some(f => Math.abs(f - p.f) < 3 * df)) marks.push({ x: p.f, y: r.y[at(p.f)], label: `${eng(p.f, 'Hz', 4)}  ${fmtLevel(levelOf(p.rms, s.unit, s.load, quantity), s.unit, quantity)}` });
   if (s.harmonics && r.dist) {
-    marks.push({ x: r.dist.f0, y: r.y[at(r.dist.f0)], label: 'F', kind: 'harm' });
-    for (const h of r.dist.harmonics) marks.push({ x: h.f, y: r.y[at(h.f)], label: `H${h.h}`, kind: 'harm' });
+    marks.push({ x: r.dist.f0, y: r.y[at(r.dist.f0)], label: `F  ${fmtLevel(levelOf(r.dist.rms, s.unit, s.load, quantity), s.unit, quantity)}`, kind: 'harm' });
+    for (const h of r.dist.harmonics) marks.push({ x: h.f, y: r.y[at(h.f)], label: `H${h.h}  ${fmtLevel(levelOf(h.rms, s.unit, s.load, quantity), s.unit, quantity)}`, kind: 'harm' });
   }
   const info = windowInfo(s.window);
   const avgText = s.avg === 'off' ? '' : s.avg === 'max' ? '  ·  max hold' : `  ·  ${s.avg === 'linear' ? 'avg' : 'exp avg'} ${s.avg === 'linear' ? `${Math.min(r.done, s.avgCount)}/${s.avgCount}` : s.avgCount}`;
@@ -196,14 +197,16 @@ export function FftPanel({ stable }: { stable: (key: string, now: [number, numbe
         {ctl('readouts', s.readouts, 'Distortion', 'Show THD, THD+N, SNR, SINAD, SFDR of the strongest tone (D)')}
         <button class={'chip' + (fz ? ' on' : '')} aria-pressed={fz} title="Freeze the picture (Space)" onClick={() => { frozen.value = !fz; }}>{fz ? 'Frozen' : 'Freeze'}</button>
         <button class="chip" title="Start the averaging and max hold again (R)" onClick={() => { restart.value++; }}>Restart</button>
-        <span class="fft-info" title={`${info.label} window, ${r.sp.n.toLocaleString('en-US')} points over ${eng(r.span, 's', 4)}. Bin spacing 1/T. The resolution bandwidth is the window's noise bandwidth times the bin spacing.`}>
-          {`${r.sp.n.toLocaleString('en-US')} pts  ·  ${eng(r.span, 's', 3)}  ·  fs ${eng(1 / r.sp.dt, 'Hz', 3)}  ·  Δf ${eng(df, 'Hz', 3)}  ·  RBW ${eng(rbw(r.sp), 'Hz', 3)}${avgText}`}
-        </span>
       </div>
       <div class="fft-plot">
-        <WaveView x={r.f} xUnit="Hz" xLog={s.log} legend panes={[{ series, yRange }]} marks={marks} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />
+        <WaveView x={r.f} xUnit="Hz" xLog={s.log} panes={[{ series, yRange }]} marks={marks} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />
       </div>
-      {s.readouts && <Readouts d={r.dist} r={r} s={s} />}
+      <div class="fft-read" aria-label="Distortion figures and record">
+        {s.readouts && <Readouts d={r.dist} r={r} s={s} />}
+        <span class="fft-info" title={`${info.label} window, ${r.sp.n.toLocaleString('en-US')} points over ${eng(r.span, 's', 4)}. Bin spacing 1/T. The resolution bandwidth is the window's noise bandwidth times the bin spacing.`}>
+          {`${r.name}  ·  ${r.sp.n.toLocaleString('en-US')} pts  ·  ${eng(r.span, 's', 3)}  ·  fs ${eng(1 / r.sp.dt, 'Hz', 3)}  ·  Δf ${eng(df, 'Hz', 3)}  ·  RBW ${eng(rbw(r.sp), 'Hz', 3)}${avgText}`}
+        </span>
+      </div>
     </div>
   );
 }

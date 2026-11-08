@@ -280,7 +280,7 @@ function localFloor(amp: ArrayLike<number>, k: number, skip: number, span = 24):
 
 /** The strongest tones, strongest first: local maxima at least `ratio` times the median bin and `2 lobe + 1` bins
  *  apart, each with its interpolated frequency and the RMS level of its whole lobe. */
-export function findPeaks(amp: ArrayLike<number>, df: number, enbw: number, lobe: number, max = 5, ratio = 4): Peak[] {
+export function findPeaks(amp: ArrayLike<number>, df: number, enbw: number, lobe: number, max = 5, ratio = 4, minRel = 0): Peak[] {
   const n = amp.length;
   if (n < 8) return [];
   const all: number[] = [];
@@ -291,8 +291,10 @@ export function findPeaks(amp: ArrayLike<number>, df: number, enbw: number, lobe
   for (let k = 1 + lobe; k < n - 1; k++) if (amp[k] > floor && amp[k] >= amp[k - 1] && amp[k] > amp[k + 1]) cand.push(k);
   cand.sort((a, b) => amp[b] - amp[a]);
   const out: Peak[] = [];
+  // minRel: leave out peaks below this fraction of the strongest (1e-3 = 60 dB down), like a peak threshold line
+  const lowest = cand.length ? amp[cand[0]] * minRel : 0;
   for (const k of cand) {
-    if (out.length >= max) break;
+    if (out.length >= max || amp[k] < lowest) break;
     if (out.some(p => Math.abs(p.k - k) <= 2 * lobe)) continue;
     const c = centroid(amp, k - lobe, k + lobe);
     out.push({ k, f: c * df, rms: Math.sqrt(bandMeanSquare(amp, k - lobe, k + lobe, enbw)) });
