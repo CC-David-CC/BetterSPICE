@@ -54,3 +54,31 @@ pub async fn model_text(json: String, part_id: String, path: Option<String>) -> 
         Err(e) => Err(Value::String(format!("The model text thread crashed: {e}."))),
     }
 }
+
+/// The `bspice` that runs the model workers: the sidecar next to the app (`bspice.exe`), else the development build's name.
+fn bspice_exe() -> Result<std::path::PathBuf, String> {
+    let me = std::env::current_exe().map_err(|e| format!("Cannot find the app's folder: {e}"))?;
+    let dir = me.parent().ok_or("Cannot find the app's folder.")?;
+    let names: &[&str] = if cfg!(windows) { &["bspice.exe", "bspice-x86_64-pc-windows-msvc.exe"] } else { &["bspice"] };
+    names.iter().map(|n| dir.join(n)).find(|p| p.is_file()).ok_or_else(|| "The bspice program that runs the model benches is not next to the app.".to_string())
+}
+
+/// `model_measure({ id }) -> { id, mpn, kind, status, m, ms, cached }`: run the bench on one catalog model now (the Key figures
+/// section asks for it when the catalog stores no result). Runs in a worker process on a worker thread, so a model that hangs
+/// ngspice cannot freeze the window; the result is kept in the app's data folder, so a model is measured once.
+#[tauri::command]
+pub async fn model_measure<R: tauri::Runtime>(app: tauri::AppHandle<R>, id: String) -> Result<Value, String> {
+    use tauri::Manager;
+    let cache = app.path().app_data_dir().ok().map(|d| d.join("model-figures"));
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let dir = bs_models::catalog::Catalog::find_default().ok_or("The model catalog is not installed with this copy of BetterSPICE.")?;
+        let cat = bs_models::catalog::Catalog::open(&dir)?;
+        let exe = bspice_exe()?;
+        bs_models::info::measure(&cat, &id, &exe, 90, cache.as_deref())
+    })
+    .await;
+    match res {
+        Ok(r) => r,
+        Err(e) => Err(format!("The bench thread crashed: {e}.")),
+    }
+}

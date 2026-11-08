@@ -15,7 +15,7 @@
         { "id": "slew", "label": "Slew rate", "unit": "V/µs", "scale": 1e-6, "m": ["slew"], "p": "slew", "ds": "slew", "cond": "unity-gain step, 10 kOhm load" },
         { "id": "a0", "label": "Open-loop gain", "unit": "dB", "m": ["a0_db"], "p": "gain", "pcalc": "db", "ds": "a0_db", "cond": "DC" },
         { "id": "vos", "label": "Input offset voltage", "unit": "V", "m": ["vos"], "p": "vos", "ds": "vos" },
-        { "id": "ib", "label": "Input bias current", "unit": "A", "m": ["input_bias"], "ds": "ib" },
+        { "id": "ib", "label": "Input bias current", "unit": "A", "ds": "ib" },
         { "id": "iq", "label": "Supply current", "unit": "A", "m": ["iq"], "p": "iq", "ds": "iq", "cond": "no load, input at mid-supply" },
         { "id": "vhi", "label": "Output high, below V+", "unit": "V", "calc": "opamp_hi", "cond": "10 kOhm load" },
         { "id": "vlo", "label": "Output low, above V-", "unit": "V", "calc": "opamp_lo", "cond": "10 kOhm load" },
@@ -86,7 +86,7 @@
         { "id": "cgd", "label": "Gate-drain capacitance Cgd, max", "unit": "F", "p": "cgdmax" },
         { "id": "cjo", "label": "Body diode Cj0", "unit": "F", "p": "cjo" }
       ],
-      "notMeasured": ["Ciss, Coss, Crss and Qg (shown from the datasheet or the model card when they are there)", "Vds max", "body diode forward voltage"]
+      "notMeasured": ["Ciss, Coss, Crss and Qg", "Vds max", "body diode forward voltage"]
     },
     "npn": { "title": "NPN transistor", "same": "bjt" },
     "pnp": { "title": "PNP transistor", "same": "bjt" },
@@ -123,9 +123,7 @@
         { "id": "vrrm", "label": "Reverse voltage rating", "unit": "V", "ds": "vrrm" },
         { "id": "ifmax", "label": "Forward current rating", "unit": "A", "ds": "if_max" },
         { "id": "cj", "label": "Junction capacitance Cj0", "unit": "F", "p": "cjo", "ds": "cj", "cond": "zero bias" },
-        { "id": "tt", "label": "Transit time Tt", "unit": "s", "p": "tt", "ds": "trr", "dsLabel": "reverse recovery time trr" },
-        { "id": "is", "label": "Saturation current Is", "unit": "A", "p": "is" },
-        { "id": "rs", "label": "Series resistance Rs", "unit": "Ohm", "p": "rs" }
+        { "id": "tt", "label": "Transit time Tt", "unit": "s", "p": "tt", "ds": "trr", "dsLabel": "reverse recovery time trr" }
       ],
       "notMeasured": ["reverse recovery time (Tt is the model's transit time)", "capacitance at a bias", "temperature behaviour"]
     },

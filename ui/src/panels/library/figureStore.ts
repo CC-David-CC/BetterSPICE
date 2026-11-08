@@ -106,7 +106,7 @@ export async function measureNow(d: Desc): Promise<void> {
   try {
     const r = await tauriInvoke<{ m?: Record<string, number | string>; status?: string; reason?: string }>('model_measure', { id });
     if (r?.m && Object.keys(r.m).length) measured.set(id, r.m);
-    else measureFailed.value = { ...measureFailed.peek(), [id]: r?.reason || 'The bench found nothing to measure on this model.' };
+    else measureFailed.value = { ...measureFailed.peek(), [id]: r?.reason || 'The bench found nothing to measure on this model (a switching regulator, a controller or a gate-level block, for example).' };
   } catch (e) {
     measureFailed.value = { ...measureFailed.peek(), [id]: e instanceof Error ? e.message : typeof e === 'string' ? e : 'The bench failed.' };
   } finally {

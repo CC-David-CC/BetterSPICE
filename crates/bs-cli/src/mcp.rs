@@ -105,6 +105,7 @@ pub fn tools() -> Vec<Value> {
         ),
         tool("parts_list", "User parts library + parts/library (.bspart and .bssym): id, kind, source (user / library), file, name, type, symbol. `query` filters, `kind`: part (default), symbol or all.", json!({"query": {"type": "string"}, "kind": {"type": "string", "enum": ["part", "symbol", "all"]}, "source": {"type": "string", "enum": ["user", "library"]}}), &[]),
         tool("parts_get", "One library item with its full .bspart / .bssym data, by id (user:<file>, lib:<file>), file name or part number.", json!({"id": {"type": "string"}}), &["id"]),
+        tool("model_info", "Key figures of a vendor SPICE model, each marked with where the number comes from (bench: measured on the model by BetterSPICE's test circuits and stored with the catalog; fit; card: a model-card parameter; datasheet: the maker's figure, shown beside the model's own). Op-amp: gain-bandwidth, slew rate, open-loop gain, offset, supply current, swing to each rail, phase margin. Regulator: output, dropout, quiescent current, regulation. MOSFET: Vth, Rds(on). BJT: hFE, Vce(sat). Diode and Zener: Vf, leakage, breakdown. Comparator, reference, JFET, timer and logic too. `id` is a catalog model id (a part's `modelId` in get_circuit) or a part number; `kind` narrows a part number. Reads the catalog, so it works without the app. Each model has `lines` (one text line per figure), `keyFigures.figures` (value in SI units, text, unit, source, condition, sheet) and `notMeasured`.", json!({"id": {"type": "string", "description": "catalog model id or part number"}, "kind": {"type": "string"}, "part": {"type": "string", "description": "app only: id of a part in the open circuit instead of `id`"}, "measure": {"type": "boolean", "description": "app only: run the bench now when the catalog stores no result (can take a minute)"}}), &[]),
         tool("symbols_list", "Custom symbols: in the open document, the user library and parts/library. `builtin: true` adds the built-in device symbols (app).", json!({"builtin": {"type": "boolean"}}), &[]),
         tool(
             "list_examples",
@@ -666,6 +667,12 @@ impl Headless {
                 }
                 Err(tool_err(format!("No part \"{id}\" in the user library, parts/library or this document. Call parts_list to see the ids.")))
             }
+            "model_info" => {
+                let q = s("id").or(s("mpn")).or(s("query")).or(s("modelId")).ok_or_else(|| tool_err("model_info needs `id`: a catalog model id (the `modelId` of a part in get_circuit) or a part number. `part` (a part id of the open circuit) needs the BetterSPICE window."))?;
+                let dir = crate::models_cmd::bs_models::catalog::Catalog::find_default().ok_or_else(|| tool_err("No model catalog found (ui/public/catalog or the installed model library). Set BETTERSPICE_CATALOG to its folder."))?;
+                let cat = crate::models_cmd::bs_models::catalog::Catalog::open(&dir).map_err(tool_err)?;
+                crate::models_cmd::bs_models::info::model_info(&cat, &q, s("kind").as_deref()).map_err(tool_err)
+            }
             "symbols_list" => {
                 let mut out: Vec<Value> = self
                     .doc
@@ -1189,7 +1196,7 @@ Never build a circuit in a file and hand it over while the app is running. If a 
 Coordinates are integer grid units, and pins follow docs/DEVICES.md order. Errors are full sentences with a fix.";
 
 /// Tools that only read the catalog or the parts library: they work the same without the window.
-pub const READ_ONLY: [&str; 5] = ["list_parts", "parts_list", "parts_get", "symbols_list", "list_examples"];
+pub const READ_ONLY: [&str; 6] = ["list_parts", "parts_list", "parts_get", "symbols_list", "list_examples", "model_info"];
 
 /// One agent's connection state and the one tool dispatch shared by `bspice mcp` and `bspice app`: forward to the
 /// window when it is reachable (mode "app"), refuse edits when the app runs but cannot be reached, else work on

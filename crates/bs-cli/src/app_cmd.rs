@@ -115,7 +115,7 @@ pub fn positionals(tool: &str) -> &'static [&'static str] {
         "simulate" | "run_analysis" | "tolerance" => &["analysis"],
         "get_waveform" => &["name"],
         "get_measurements" => &["names"],
-        "parts_get" => &["id"],
+        "parts_get" | "model_info" => &["id"],
         "place_part" => &["partRef"],
         "list_parts" | "parts_list" | "list_examples" => &["query"],
         _ => &[],

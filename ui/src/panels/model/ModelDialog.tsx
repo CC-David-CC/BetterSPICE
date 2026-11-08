@@ -274,9 +274,9 @@ function LibraryTab({ part }: { part: Part }) {
         {pick ? <>
           <h3>{pick.mpn}</h3>
           <p class="muted">{pick.desc}</p>
+          {pick.dialect !== 'BSPART' && <><h4 class="kf-h">Key figures</h4><ModelKeyFigures m={pick} /></>}
           <table class="meas spec"><tbody>{specRows(pick).map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{v}</td></tr>)}</tbody></table>
           {mismatchOfModel(pick) && <DatasheetNote rec={mismatchOfModel(pick)!} />}
-          {pick.dialect !== 'BSPART' && <><h4 class="kf-h">Key figures</h4><ModelKeyFigures m={pick} /></>}
           <button class="btn2 pri" onClick={() => { assign(part, pick); closeDialog(); }}>Assign {pick.mpn}</button>
         </> : <div class="empty">Pick a model to see its key specs.</div>}
       </div>

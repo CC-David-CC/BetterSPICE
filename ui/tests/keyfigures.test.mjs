@@ -70,8 +70,8 @@ test('datasheet-only rows are marked datasheet, bench rows keep the datasheet be
 });
 
 test('fit and card parameters are marked by the fit class', () => {
-  const e = k.buildFigures({ kind: 'diode', mpn: 'X', params: { cjo: 2e-11, tt: 7e-7, is: 5e-9 }, cls: 'exact' });
-  assert.ok(e.figures.length === 3 && e.figures.every(f => f.source === 'card'));
+  const e = k.buildFigures({ kind: 'diode', mpn: 'X', params: { cjo: 2e-11, tt: 7e-7 }, cls: 'exact' });
+  assert.ok(e.figures.length === 2 && e.figures.every(f => f.source === 'card'));
   const a = k.buildFigures({ kind: 'diode', mpn: 'X', params: { cjo: 2e-11 }, cls: 'approx' });
   assert.equal(a.figures[0].source, 'fit');
   const o = k.buildFigures({ kind: 'opamp', mpn: 'X', params: { gbw: 1e6, slew: 5e5, gain: 100000 }, cls: 'approx' });

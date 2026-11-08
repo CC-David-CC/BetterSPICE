@@ -12,7 +12,7 @@ import { eng, TS } from '@/shell/format';
 export type Source = 'bench' | 'measured' | 'fit' | 'card' | 'datasheet';
 export type Read = 'fetched' | 'audit' | 'remembered';
 
-export interface SheetValue { text: string; read: Read; doc: string; url: string; cond?: string; typ?: number; min?: number; max?: number }
+export interface SheetValue { label?: string; text: string; read: Read; doc: string; url: string; cond?: string; typ?: number; min?: number; max?: number }
 export interface KeyFigure {
   id: string; label: string;
   /** SI value (null for a word such as "Yes") and the same written with its unit */
@@ -101,7 +101,7 @@ function sheetValue(row: Row, e: SheetEntry): SheetValue | undefined {
     if (f.max !== undefined) parts.push(`max ${w(f.max)}`);
   }
   if (parts.length === 1 && f.typ !== undefined && f.min === undefined && f.max === undefined) parts[0] = w(f.typ);
-  return { text: parts.join(' · '), read: e.reads?.[row.ds!] ?? e.read, doc: e.doc, url: e.url, cond: e.note?.[row.ds!]?.replace(/Ohm/g, 'Ω'), ...f };
+  return { label: row.dsLabel, text: parts.join(' · '), read: e.reads?.[row.ds!] ?? e.read, doc: e.doc, url: e.url, cond: e.note?.[row.ds!]?.replace(/Ohm/g, 'Ω'), ...f };
 }
 
 // ---------- calculations on bench results ----------
@@ -109,6 +109,10 @@ type M = Record<string, number | string>;
 const num = (m: M | undefined, k: string): number | undefined => { const v = m?.[k]; return typeof v === 'number' && isFinite(v) ? v : undefined; };
 
 interface Calc { value?: number; text?: string; cond?: string }
+const ADJ_PIN = /^(adj|adjust|vadj|fb|feedback)$/i;
+/** LM117 / 317, LM137 / 337, LM138 / 338, LM150 / 350 and LT1083 to LT1086 name an adjustable part (their pins are often just 1, 2, 3). */
+const ADJ_NAME = /^(LM[123](17|37|38|50)|LT108[3-6])($|[^0-9])/i;
+const isAdjustable = (i: FigureInput) => i.kind === 'regulator' && ((i.pins ?? []).some(p => ADJ_PIN.test(p)) || ADJ_NAME.test(i.mpn));
 const CALCS: Record<string, (m: M, i: FigureInput) => Calc | undefined> = {
   opamp_hi: m => { const vs = num(m, 'vs'), hi = num(m, 'vout_max'); return vs !== undefined && hi !== undefined ? { value: Math.max(0, vs - hi) } : undefined; },
   opamp_lo: m => { const vs = num(m, 'vs'), lo = num(m, 'vout_min'); return vs !== undefined && lo !== undefined ? { value: Math.max(0, vs + lo) } : undefined; },
@@ -120,7 +124,9 @@ const CALCS: Record<string, (m: M, i: FigureInput) => Calc | undefined> = {
   opamp_tested: m => {
     const vs = num(m, 'vs');
     if (vs === undefined) return undefined;
-    return { text: num(m, 'single_supply') ? `${plain(2 * vs)} V single supply` : `±${plain(vs)} V supply` };
+    // `input_bias` is the input level the follower was biased at when it does not work at mid-supply (not a current)
+    const cm = num(m, 'input_bias');
+    return { text: (num(m, 'single_supply') ? `${plain(2 * vs)} V single supply` : `±${plain(vs)} V supply`) + (cm !== undefined ? `, input held at ${plain(cm)} V` : '') };
   },
   cmp_vos: m => {
     const t = num(m, 'vth');
@@ -129,16 +135,17 @@ const CALCS: Record<string, (m: M, i: FigureInput) => Calc | undefined> = {
     return { value: t - vref };
   },
   cmp_tested: m => { const vp = num(m, 'vp') ?? 5; return num(m, 'vn') !== undefined ? { text: `${plain(vp)} V and ${plain(num(m, 'vn')!)} V supply` } : { text: `${plain(vp)} V supply` }; },
-  reg_vdo: m => {
+  reg_vdo: (m, i) => {
     const d = num(m, 'vdo'), v = num(m, 'vout');
-    return d === undefined ? undefined : { value: d, cond: v !== undefined && v > 0 ? `at ${eng(v / 500, 'A')} load, Vout drops 2 %` : 'Vout drops 2 %' };
+    // an adjustable part also feeds the bench divider (240 + 720 Ohm)
+    const load = v !== undefined && v > 0 ? v / 500 + (isAdjustable(i) ? v / 960 : 0) : undefined;
+    return d === undefined ? undefined : { value: d, cond: load !== undefined ? `at ${eng(load, 'A')} load, Vout drops 2 %` : 'Vout drops 2 %' };
   },
   reg_ilim: m => (num(m, 'ilim_below_100m') ? { text: 'below 100 mA' } : undefined),
   logic_tt: m => { const t = num(m, 'tt'); return t === undefined ? undefined : { text: t >= 1 ? 'matches the gate function' : 'does not match' }; },
   logic_io: m => { const a = num(m, 'n_in'), b = num(m, 'n_out'); return a === undefined || b === undefined ? undefined : { text: `${a} in, ${b} out` }; },
 };
 
-const ADJ_PIN = /^(adj|adjust|vadj|fb|feedback)$/i;
 
 /** The key figures of a model: rows with a number from the bench, a model parameter, a calculation or the datasheet. */
 export function buildFigures(input: FigureInput): KeyFigureSet | undefined {
@@ -147,12 +154,15 @@ export function buildFigures(input: FigureInput): KeyFigureSet | undefined {
   const m: M = input.m ?? {};
   const haveBench = Object.keys(m).some(k => !k.startsWith('_'));
   const sheet = sheetOf(input.mpn);
-  const adjustable = input.kind === 'regulator' && (input.pins ?? []).some(p => ADJ_PIN.test(p));
+  const adjustable = isAdjustable(input);
+  const notMeasured = [...ks.notMeasured];
   const pspice = m._sim === 'pspice';
   const figures: KeyFigure[] = [];
   for (const row of ks.rows) {
     if (row.onlyKinds && !row.onlyKinds.includes(input.kind)) continue;
     // reverse "leakage" at 5 V of a part that breaks down below that is its breakdown current, not leakage
+    // the bench divider of an adjustable regulator carries 5 mA of the input current: its quiescent current is not read from the bench
+    if (adjustable && row.id === 'iq') { if (m.iq !== undefined) notMeasured.unshift('quiescent current (the 5 mA of the bench divider is in the bench result)'); continue; }
     if (row.id === 'ir' && (num(m, 'vbr_1m') ?? 99) <= 5.5) continue;
     let label = row.label === '@vbrLabel' ? (ks.vbrLabel ?? 'Breakdown voltage') : row.label;
     let value: number | null = null, text = '', source: Source = input.measured ? 'measured' : 'bench', cond = row.cond;
@@ -182,6 +192,7 @@ export function buildFigures(input: FigureInput): KeyFigureSet | undefined {
     if (!have && !sv && !sword) continue;
     if (!have) {
       source = 'datasheet';
+      if (row.dsLabel) label = row.dsLabel[0].toUpperCase() + row.dsLabel.slice(1);
       if (sword) { text = sword; value = null; }
       else { value = null; text = sv!.text; }
       cond = sv?.cond ?? cond;
@@ -194,7 +205,7 @@ export function buildFigures(input: FigureInput): KeyFigureSet | undefined {
   return {
     kind: input.kind, title: ks.title, mpn: input.mpn, figures,
     noModelFigures: !figures.some(f => f.source !== 'datasheet'),
-    notMeasured: ks.notMeasured,
+    notMeasured,
     ...(sheet ? { sheet: { doc: sheet.doc, url: sheet.url, read: sheet.read } } : {}),
   };
 }
@@ -210,5 +221,5 @@ export function summaryLine(set: KeyFigureSet | undefined, n = 4): string {
 /** A figure as plain text, for the agent and the tests: "Slew rate 0.223 V/µs (bench; open loop)". */
 export function figureLine(f: KeyFigure): string {
   const plainText = (s: string) => s.replace(new RegExp(TS, 'g'), ' ');
-  return `${f.label} ${plainText(f.text)} [${f.source}]${f.cond ? ` (${f.cond})` : ''}${f.sheet ? `; datasheet ${plainText(f.sheet.text)}` : ''}`;
+  return `${f.label} ${plainText(f.text)} [${f.source}]${f.cond ? ` (${f.cond})` : ''}${f.sheet ? `, datasheet ${f.sheet.label ? f.sheet.label + ' ' : ''}${plainText(f.sheet.text)}` : ''}`;
 }

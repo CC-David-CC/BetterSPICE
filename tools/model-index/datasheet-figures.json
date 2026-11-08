@@ -3256,32 +3256,29 @@
   },
   "LM7805": {
    "kind": "regulator",
-   "doc": "TI LM78xx datasheet",
+   "doc": "TI LM340 / LM78xx datasheet SNOSBT0L, LM340A 5 V table",
    "url": "https://www.ti.com/lit/ds/symlink/lm7800.pdf",
-   "read": "remembered",
+   "read": "fetched",
    "fig": {
     "vout": {
      "typ": 5.0,
-     "min": 4.8,
-     "max": 5.2
+     "min": 4.9,
+     "max": 5.1
     },
     "vdo": {
      "typ": 2.0
     },
     "iq": {
-     "typ": 0.005,
-     "max": 0.008
+     "max": 0.006
     },
     "iout_max": {
      "typ": 1.5
-    },
-    "vin_max": {
-     "max": 35
     }
    },
    "note": {
+    "vout": "TJ = 25 C, IO = 1 A, VI = 10 V",
     "vdo": "at 1 A",
-    "iq": "quiescent current"
+    "iq": "TJ = 25 C"
    }
   },
   "LM833": {
@@ -4586,9 +4583,6 @@
     "ib": {
      "typ": 5e-12
     },
-    "iq": {
-     "typ": 0.004
-    },
     "noise": {
      "typ": 8e-09
     },
@@ -4597,9 +4591,7 @@
      "max": 36
     }
    },
-   "note": {
-    "iq": "both channels, VS = +-15 V"
-   },
+   "note": {},
    "reads": {
     "gbw": "audit",
     "slew": "audit"
@@ -5039,9 +5031,9 @@
   },
   "TL072": {
    "kind": "opamp",
-   "doc": "TI TL07x datasheet",
+   "doc": "TI TL07x datasheet (TL07xH, the current TL072 die), 5 V to 40 V table",
    "url": "https://www.ti.com/lit/ds/symlink/tl072.pdf",
-   "read": "remembered",
+   "read": "fetched",
    "fig": {
     "gbw": {
      "typ": 5250000.0
@@ -5050,30 +5042,19 @@
      "typ": 20000000.0
     },
     "vos": {
-     "typ": 0.003,
-     "max": 0.01
+     "typ": 0.001,
+     "max": 0.004
     },
     "ib": {
-     "typ": 6.5e-11
-    },
-    "iq": {
-     "typ": 0.0014
-    },
-    "vsupply": {
-     "min": 9,
-     "max": 36
-    },
-    "noise": {
-     "typ": 1.8e-08
+     "typ": 1e-12,
+     "max": 3e-10
     }
    },
    "note": {
-    "iq": "per channel, no load, VCC = +-15 V"
+    "vos": "TL07xH, VS = 40 V",
+    "ib": "TL07xH, DCK and DBV packages"
    },
-   "reads": {
-    "gbw": "audit",
-    "slew": "audit"
-   }
+   "reads": {}
   },
   "TL074": {
    "kind": "opamp",
@@ -5143,9 +5124,9 @@
   },
   "TL431": {
    "kind": "reference",
-   "doc": "TI TL431 datasheet",
+   "doc": "TI TL431 datasheet, TL431C table",
    "url": "https://www.ti.com/lit/ds/symlink/tl431.pdf",
-   "read": "remembered",
+   "read": "fetched",
    "fig": {
     "vref": {
      "typ": 2.495,
@@ -5153,12 +5134,17 @@
      "max": 2.55
     },
     "zka": {
-     "typ": 0.22
+     "typ": 0.2,
+     "max": 0.5
     },
     "imin": {
      "typ": 0.0004,
      "max": 0.001
     }
+   },
+   "note": {
+    "vref": "TL431C, VKA = Vref, IKA = 10 mA",
+    "zka": "IKA = 1 mA to 100 mA, f below 1 kHz"
    }
   },
   "TLC2272": {

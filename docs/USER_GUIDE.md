@@ -256,6 +256,49 @@ models that fit the part.
 The inspector shows the assigned model. Discrete vendor models (diodes, BJTs, MOSFETs, JFETs) run in the live view
 with ngspice's equations. Subcircuit models (op-amps, regulators) run in ngspice under Simulate in the desktop app.
 
+### Key figures of a vendor model
+
+A part with a vendor model has a **Key figures** section in the inspector, under **Model**. The same list is in the
+model dialog (under the picked model's name) and on a card that opens when the pointer rests on a library row for
+about half a second. It shows the figures that matter for the kind of part, with units:
+
+- **Op-amp**: gain-bandwidth, slew rate (V/µs), open-loop gain, input offset, supply current, how far the output stays
+  from each rail, a yes or no for rail-to-rail output, phase margin, output impedance and the supply it was measured on.
+- **Comparator**: propagation delay, input offset against the reference, output high and low, supply current.
+- **Regulator**: output voltage, dropout at the load it was measured with, quiescent current, line regulation and load
+  regulation. **Reference**: voltage, dynamic resistance or line regulation, input needed.
+- **MOSFET**: gate threshold, Rds(on) at Vgs = 10 V. **BJT**: hFE at 1 mA, 10 mA and 1 A, Vbe, Vce(sat), Early voltage.
+  **Diode, Zener, Schottky, LED**: Vf at 1 mA to 1 A, leakage, breakdown or Zener voltage, Cj0 and Tt where the model
+  card has them. **JFET**: Idss and Vgs(off). **Timer** and **logic**: frequency, duty, delay and truth-table check.
+
+Each row has a mark that says where the number comes from:
+
+| Mark | Meaning |
+|---|---|
+| bench | measured on the vendor model by BetterSPICE's test circuits (`bspice models validate`) and stored with the catalog |
+| measured | the same bench, run now in the desktop app because the catalog had no stored result |
+| fit | from the fitted live-view model |
+| card | a parameter of the vendor model card, as written |
+| sheet | from the maker's datasheet |
+
+Where the datasheet table has the same quantity, it is printed under the model's own number ("datasheet typ 2 mV ·
+max 7 mV"), so you can see how far the model is from the sheet. Hover the line to see which document it is from and
+whether the number was read from the PDF or written from memory. The footer lists what the bench does not measure
+(noise, PSRR, input range, hysteresis and so on). Nothing is guessed to fill a gap.
+
+The desktop app measures a model on demand when the catalog has no result for it ("Measuring on the vendor model…").
+It runs in a separate process, so the window stays usable, and the result is kept in the app's data folder. The browser
+build shows what the catalog stores and says that measuring needs the desktop app. An encrypted model (TI models that
+need PSpice for TI) shows the datasheet figures where the table has them and says that the model is encrypted.
+
+Two things to know when comparing with a datasheet. Dropout, quiescent current and regulation are measured at the load
+and input stated in the row (10 mA at 5 V, input 3 V above the output), not at the datasheet's 1 A. An adjustable
+regulator (LM317 and similar) is measured with a divider that sets about 5 V, so its quiescent current is left out.
+
+From a script or an agent: `bspice models info LM358 --lines`, or the `model_info` MCP tool (`bspice app model-info
+LM358`), which gives the same lines and the figures with SI values. With the app open, `model_info {part: "U1"}` reads
+a placed part, and `measure: true` runs the bench when the catalog has no result.
+
 ## 6. Part Wizard and `.bspart`
 
 **Tools → Part Wizard… (Ctrl+Shift+N)** turns a datasheet into a part file in eight steps: *Part type* (132

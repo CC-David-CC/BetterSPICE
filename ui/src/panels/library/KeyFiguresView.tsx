@@ -19,7 +19,7 @@ function Row({ f }: { f: KeyFigure }) {
       {(f.cond || f.sheet) && (
         <div class="kf-c">
           {f.cond && <span class="kf-cond">{f.cond}</span>}
-          {f.sheet && <span class="kf-sheet" title={sheetTip}>datasheet {f.sheet.text}{f.sheet.cond ? ` (${f.sheet.cond})` : ''}</span>}
+          {f.sheet && <span class="kf-sheet" title={sheetTip}>datasheet {f.sheet.label ? f.sheet.label + ' ' : ''}{f.sheet.text}{f.sheet.cond && <span class="kf-sc">({f.sheet.cond})</span>}</span>}
         </div>
       )}
     </div>
@@ -27,8 +27,9 @@ function Row({ f }: { f: KeyFigure }) {
 }
 
 /** The section body for a model descriptor. `auto`: start the bench when the catalog has no stored result (desktop app). */
-export function KeyFiguresBody({ d, auto = true, hover = false }: { d: Desc | null; auto?: boolean; hover?: boolean }) {
+export function KeyFiguresBody({ d, auto = true, hover = false, limit }: { d: Desc | null; auto?: boolean; hover?: boolean; limit?: number }) {
   const st = useFigures(d);
+  const [more, setMore] = useState(false);
   useEffect(() => { if (auto && d && st.phase !== 'loading' && st.canMeasure && !st.measuring && !st.failure) void measureNow(d); }, [auto, d?.id, st.phase, st.canMeasure, st.measuring, st.failure]);
   if (!d) return <div class="insp-note kf-none">No key figures for this part.</div>;
   if (st.phase === 'loading') return <div class="insp-note kf-none" data-kf-state="loading">Loading the figures…</div>;
@@ -42,14 +43,15 @@ export function KeyFiguresBody({ d, auto = true, hover = false }: { d: Desc | nu
       {!st.stored && !st.canMeasure && !st.encrypted && !st.measuring && !isDesktop() && (!set || set.noModelFigures) && <div class="insp-note kf-web" data-kf-state="web">No stored result for this model. Measuring it needs the BetterSPICE desktop app.</div>}
       {set && set.figures.length > 0 && (
         <>
-          <div class="kf-rows">{(hover ? set.figures.slice(0, 9) : set.figures).map(f => <Row key={f.id} f={f} />)}</div>
+          <div class="kf-rows">{(hover ? set.figures.slice(0, 9) : limit && !more ? set.figures.slice(0, limit) : set.figures).map(f => <Row key={f.id} f={f} />)}</div>
+          {!hover && limit && set.figures.length > limit && <button class="linkbtn kf-more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Fewer figures' : `All ${set.figures.length} figures`}</button>}
           {!hover && <div class="kf-foot">
             {set.sheet && <span>Datasheet: {set.sheet.doc}.</span>}
-            {set.notMeasured.length > 0 && <span> Not measured: {set.notMeasured.join(', ')}.</span>}
+            {set.notMeasured.length > 0 && <span> The bench does not measure: {set.notMeasured.join(', ')}.</span>}
           </div>}
         </>
       )}
-      {(!set || set.figures.length === 0) && !st.measuring && !st.failure && !st.encrypted && st.phase === 'none' && !st.canMeasure && isDesktop() && <div class="insp-note kf-none">No stored figures for this model.</div>}
+      {(!set || set.figures.length === 0) && !st.measuring && !st.failure && !st.encrypted && st.phase === 'none' && !st.canMeasure && isDesktop() && <div class="insp-note kf-none">The catalog has no figures for this model. The key-figure bench found nothing to measure on it (a switching regulator, a controller or a gate-level block, for example).</div>}
     </div>
   );
 }
@@ -60,7 +62,7 @@ export function PartKeyFigures({ part }: { part: { type: string; variant?: strin
   const key = `${part.type}|${part.variant ?? ''}|${String(part.p?.modelId ?? '')}|${String(part.p?.model ?? '')}`;
   useEffect(() => { let live = true; setD(undefined); void descOfPart(part).then(x => { if (live) setD(x); }); return () => { live = false; }; }, [key]);
   if (d === undefined) return <div class="insp-note kf-none" data-kf-state="loading">Loading the figures…</div>;
-  return <KeyFiguresBody d={d} />;
+  return <KeyFiguresBody d={d} limit={8} />;
 }
 
 /** For a catalog model (the model dialog's preview). */

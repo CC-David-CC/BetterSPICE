@@ -1045,3 +1045,5 @@ label.btn2 { display: inline-flex; align-items: center; cursor: pointer; }
 .kf-card { position: fixed; z-index: 60; width: 320px; max-width: calc(100vw - 24px); max-height: 70vh; overflow: auto; padding: 10px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border, rgba(127,127,127,.4)); box-shadow: 0 6px 24px rgba(0,0,0,.35); border-radius: var(--radius-surface); pointer-events: none; }
 .kf-card h4 { margin: 0 0 4px; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
 .kf-h { margin: 6px 0 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.kf-more { align-self: flex-start; margin-top: 2px; }
+.kf-sc { margin-left: .3em; }

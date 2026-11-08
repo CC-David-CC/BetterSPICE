@@ -221,6 +221,34 @@ Fits use `bs-parts quick_model` (the same code as the Quick tab): op-amp (gbw, s
 
 The UI applies these records (`ui/src/panels/library/fits.ts`): placing a catalog model from the library or the command palette, and Assign model, merge `params` (and `pinmap`; the record's `type` / `variant` when placing) into the part next to `model`, `lib`, `libSource` and `modelId`, so the live view runs the vendor model's behaviour rather than the generic defaults. Values from a `.bspart` win over the record; `accurate-only` records add nothing. The fit file of a kind loads lazily (prefetched when the library lists that kind; placement waits for it otherwise). The agent's `add_part` with `p.modelId` gets the same values (given values win), and the KiCad / EasyEDA import gives typed parts that name a project model (`p.model` + `p.lib`) the record of the best-ranked catalog model of that name for the live view (an `I_MODEL_FIT` note in the import report; Simulate keeps using the project's file).
 
+## Key figures (`ui/public/catalog/model-figures/<kind>.json`, `ui/src/panels/library/key-figures.json`)
+
+The Inspector, the model dialog, the library card and `bspice models info` / the `model_info` tool show the figures that matter for a model's kind (op-amp GBW and slew rate, MOSFET Rds(on), regulator dropout...), each marked `bench`, `measured`, `fit`, `card` or `datasheet`. Parts of it:
+
+| File | What |
+|---|---|
+| `ui/src/panels/library/key-figures.json` | the table: per kind, the rows (label, unit, scale, bench key `m`, model parameter `p`, calculation `calc`, datasheet key `ds`, test condition) and what the bench does not measure. Read by `keyfigures.ts` (UI) and `crates/bs-models/src/info.rs` (CLI, MCP). `ui/tests/keyfigures.test.mjs` writes golden lines from the TypeScript reader, `info::tests` checks the Rust reader writes the same ones |
+| `ui/public/catalog/model-figures/<kind>.json` | `{kind, total, models: {id: {bench results}}}`, written by `python tools/model-index/figures.py` from `model-status` (the `m` of each record, 6 digits, `_sim` when the simulator was PSpice). 0.02 to 1.5 MB per kind, where the status shards are up to 70 MB. Generated with the catalog and not committed. Without it the section shows what it can (datasheet rows) and says there is no stored result |
+| `ui/src/panels/library/datasheet-figures.json`, `tools/model-index/datasheet-figures.json` | the maker's figures for about 350 well-known parts, built by `python tools/model-index/datasheet_figures.py` from the audit tables (op-amp GBW and slew, MOSFET Vth and Rds(on), JFET Idss and Vgs(off), comparator output type) and a hand table. `read`: `fetched` (read from the maker PDF), `audit` (re-read in the model audit), `remembered` (typical value from memory of the datasheet, not re-read) |
+
+What the stored figures mean (they are the bench results of `bspice models validate`):
+
+| Kind | Figures and how they are measured |
+|---|---|
+| op-amp | supply +-5 V (or the first supply that works), 10 kOhm load. GBW and phase margin at the open-loop gain crossing 0 dB, slew from a unity-gain step (20 % to 80 %), Vos in the follower at mid-supply, Iq at mid-supply minus the load current, swing to each rail from a DC sweep (`vout_max` / `vout_min` relative to mid-supply), Zout open loop at 100 Hz. `input_bias` is the input level the follower was held at when it does not work at mid-supply, not a current |
+| comparator | 5 V, reference at 2.5 V, 10 kOhm pull-up. Threshold from a DC sweep, delay from a 100 mV step |
+| regulator | input swept, 500 Ohm load: `vout` (median of the top tenth of the sweep), `vdo` (input minus output where the output is 98 % of nominal, at Vout/500), `iq` (input current minus Vout/500 at Vout + 3 V), `line_reg` (V/V at the top of the sweep), `rout` (0 to 100 mA). Adjustable parts use a 240 Ohm / 720 Ohm divider: its 5 mA is in `iq`, so the section leaves `iq` out for them |
+| reference | shunt: 2.2 kOhm from a swept supply, `rout` over the top third; series: 10 kOhm load, `line_reg`, `vin_min` |
+| MOSFET | `vth_250u` (Id = 250 uA, VDMOS cards and subcircuits) or `vth_10u`, `rds_on` at Vgs = 10 V, Vds = 0.1 V (the drive of the rated-voltage cells differs) |
+| BJT | hFE at Ic = 1 mA, 10 mA, 1 A (Vce = 2 V), Vbe at 1 mA, `vaf_est` from Ic at Vce = 5 V and 10 V with Ib = 100 uA, `vce_sat_1a` for power transistors |
+| diode, Zener, Schottky, LED | Vf at 1 mA, 10 mA, 100 mA, 1 A, `ir_5v`, `vbr_1m` (reverse voltage at 1 mA). A Zener below 5.5 V has no leakage row: the current at 5 V is its breakdown current |
+| JFET | `idss` at Vgs = 0, Vds = 10 V; `vgs_off` where Id is 1 % of Idss |
+| timer, logic | astable frequency and duty; delay, output levels, truth table |
+
+Share of the catalog with stored figures (2026-11-08): op-amp 98.1 % (6 238 of 6 357), comparator 97.3 %, reference 97.4 %, N-MOSFET 99.3 %, P-MOSFET 98.8 %, NPN 99.8 %, PNP 99.7 %, JFET 99.2 %, Zener 94.1 %, LED 95.6 %, Schottky 88.6 %, diode 80.9 %, logic 36.5 %, regulator 30.2 %, timer 13.2 %. The `other` kind (about 97 000 passives and unclassified models) has none. The regulators, timers and gates without a result are mostly switching regulators, controllers and gate-level blocks: the bench has nothing to read on them, so measuring them on demand finds nothing either.
+
+`bspice models info <id|part number> [--kind K] [--lines]` prints the figures from the catalog. `bspice models measure <id> [--timeout 60] [--cache DIR]` runs the bench on one model in a worker process (the same code as `validate`; about 0.1 s for a MOSFET, 1.5 s for an op-amp) and keeps the result in `--cache`. The desktop app's `model_measure` command is that, with the cache in the app's data folder.
+
 ## Live-view equivalents of vendor subcircuits (`ui/public/catalog/model-equiv/<kind>[-n].json`)
 
 A vendor `.subckt` with no model-params fit used to be a generic IC box whose pins the live view left open. The engine's `subckt` part can run **one engine part in its place**: `p.equiv = {type, variant?, p, pins?}` (`pins[k]` = the subcircuit pin that feeds pin k of the engine part; `crates/bs-engine/src/devices/subckt.rs`, `equiv_part`). `bspice models equiv` fits that part for every **two-terminal** subcircuit that runs in ngspice and has no fit (about 74 000 entries: Murata / TDK / Wurth / Kemet / Vishay / Coilcraft capacitors, inductors, ferrite beads, varistors, plus diode macros), `crates/bs-models/src/equiv.rs`:
