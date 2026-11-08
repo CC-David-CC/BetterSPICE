@@ -53,3 +53,15 @@ test('the summary line says what happens to a section with no result', () => {
   assert.equal(o.choiceSummary({ sections: [], runMissing: false }, []), 'Tick at least one section.');
   assert.equal(o.choiceSummary({ sections: ['summary'], runMissing: false }, []), '1 of 10 sections.');
 });
+
+test('a plain browser can only carry out the sections of the short report, and says so', () => {
+  assert.deepEqual(o.BROWSER_SECTIONS, ['parts', 'tran', 'diagnostics']);
+  const all = o.defaultChoice();
+  assert.deepEqual(o.choiceFor(all, true), all);
+  assert.deepEqual(o.choiceFor(all, false).sections, ['parts', 'tran', 'diagnostics']);
+  assert.deepEqual(o.choiceFor({ sections: ['summary', 'tol', 'tran'], runMissing: true }, false), { sections: ['tran'], runMissing: false });
+  assert.deepEqual(o.choiceFor({ sections: ['summary', 'tol'], runMissing: false }, false).sections, []);
+  assert.match(o.choiceSummary(all, [], false), /^3 of 3 sections\. .*browser.*desktop app/);
+  assert.equal(o.choiceSummary({ sections: ['summary'], runMissing: false }, [], false), 'Tick at least one section.');
+  assert.equal(o.choiceSummary({ sections: ['summary'], runMissing: false }, []), '1 of 10 sections.');
+});

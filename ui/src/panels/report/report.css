@@ -9,5 +9,7 @@
 .report-sec .rs-st { flex: none; white-space: nowrap; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 .report-sec .rs-st.ok { color: var(--ok); }
 .report-sec .rs-st.no { color: var(--muted); }
+.report-sec:has(input:disabled) { opacity: .55; cursor: default; }
+.report-sec:has(input:disabled):hover { background: none; }
 .report-run { display: flex; align-items: center; gap: 10px; }
 .report-note { padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--raised); font-size: 12px; }
