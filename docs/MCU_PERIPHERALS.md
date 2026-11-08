@@ -141,7 +141,7 @@ parameter `lang` (`mcu`, `rhai` or `auto`).
 than comparisons as in C, so `a & 1 == 1` is `a & (1 == 1)`: write `(a & 1) == 1`. A variable declared with `int`, `long`,
 `byte`, `unsigned` and the like keeps whole numbers (`int h = 7 / 2` is 3, and so is every later value stored in it), while
 `let` and `float` keep fractions. Inside one expression, `7 / 2` is still 3.5. `'A'` is 65, `micros()` and `millis()` are
-whole numbers of the elapsed time, and a pin cannot be called `HIGH`, `LOW`, `INPUT`, `OUTPUT`, `RISING`, `FALLING` or `CHANGE`.
+whole numbers of the elapsed time. `Serial.print` leaves the Console line open and the next `Serial.print` or `Serial.println` of the same instant goes on it (a line left open over a delay is closed by the next print). A pin cannot be called `HIGH`, `LOW`, `INPUT`, `OUTPUT`, `RISING`, `FALLING` or `CHANGE`.
 
 **Not in Arduino style yet:** arrays, strings as values, `for`, `switch`, recursion, changing a PWM frequency while
 the program runs, ADC triggered by the PWM counter and comparators (those stay on the Rhai `ctrl` block).
