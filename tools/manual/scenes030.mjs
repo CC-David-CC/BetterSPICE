@@ -61,7 +61,7 @@ export function makeScenes(h) {
       await page.evaluate(() => localStorage.removeItem('bs.partWizard.v1'));
       if (!(await page.evaluate(() => window.__bs.wizStart('transistor.nmos', 5)))) throw new Error('wizStart');
       await page.evaluate(() => window.__bs.wizFill({ skipCurves: true }));
-      await page.evaluate(() => { const s = window.__bs.wizState(); window.__bs.wizSet({ identity: { ...s.identity, mpn: 'DEMO-NMOS-60V', manufacturer: 'Example' }, values: { ...s.values, rds_on: { typ: '22m', max: '28m', cond: { vgs: '10', id: '20', tj: '25' } }, vgs_th: { min: '2', typ: '3', max: '4', cond: { id: '250u' } }, vgs_max: { max: '20' }, ciss: { typ: '1.8n' }, coss: { typ: '420p' }, crss: { typ: '30p' }, id_max: { max: '60' }, vds_max: { max: '60' } } }); });
+      await page.evaluate(() => { const s = window.__bs.wizState(); window.__bs.wizSet({ identity: { ...s.identity, mpn: 'DEMO-NMOS-60V', manufacturer: 'Example' }, values: { ...s.values, rds_on: { typ: '22m', max: '28m', cond: { vgs: '10', id: '20', tj: '25' } }, vgs_th: { min: '2', typ: '3', max: '4', cond: { id: '250u' } }, vgs_max: { max: '20' }, ciss: { typ: '1.8n' }, coss: { typ: '420p' }, crss: { typ: '30p' }, id_max: { max: '60' }, id_pulse: { max: '240' }, vds_max: { max: '60' }, pin_count: { typ: '3' } } }); });
       await sleep(600);
       const labels = await page.evaluate(d => [...document.querySelectorAll(`${d} .cv`)].map(e => e.getAttribute('aria-label')), dlg);
       console.log('  curve editors:', labels.join(' | '));
@@ -79,7 +79,7 @@ export function makeScenes(h) {
         const X = v => G.x0 + (Math.log10(v / G.vmin) / Math.log10(G.vmax / G.vmin)) * (G.x1 - G.x0), Y = c => G.y0 - (Math.log10(c / G.cmin) / Math.log10(G.cmax / G.cmin)) * (G.y0 - G.y1);
         g.strokeStyle = '#c8c8c8'; g.lineWidth = 1; g.fillStyle = '#555'; g.font = '11px sans-serif';
         for (const v of [0.1, 1, 10, 100]) { g.beginPath(); g.moveTo(X(v), G.y1); g.lineTo(X(v), G.y0); g.stroke(); g.fillText(v + ' V', X(v) - 10, G.y0 + 16); }
-        for (const c of [1e-11, 1e-10, 1e-9, 1e-8]) { g.beginPath(); g.moveTo(G.x0, Y(c)); g.lineTo(G.x1, Y(c)); g.stroke(); g.fillText((c * 1e12) + ' pF', 20, Y(c) + 4); }
+        for (const c of [1e-11, 1e-10, 1e-9, 1e-8]) { g.beginPath(); g.moveTo(G.x0, Y(c)); g.lineTo(G.x1, Y(c)); g.stroke(); g.fillText(String(Math.round(c * 1e12)) + ' pF', 20, Y(c) + 4); }
         g.strokeStyle = '#000'; g.strokeRect(G.x0, G.y1, G.x1 - G.x0, G.y0 - G.y1); g.lineWidth = 3;
         g.strokeStyle = '#d02020'; g.beginPath(); for (let i = 0; i <= 200; i++) { const v = G.vmin * Math.pow(G.vmax / G.vmin, i / 200), c = C0 / Math.pow(1 + v / VJ, M); i ? g.lineTo(X(v), Y(c)) : g.moveTo(X(v), Y(c)); } g.stroke();
         g.strokeStyle = '#2040d0'; g.beginPath(); for (let i = 0; i <= 200; i++) { const v = G.vmin * Math.pow(G.vmax / G.vmin, i / 200), c = 2.2e-9 / Math.pow(1 + v / 40, 0.1); i ? g.lineTo(X(v), Y(c)) : g.moveTo(X(v), Y(c)); } g.stroke();
