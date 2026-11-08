@@ -71,7 +71,7 @@ test('time text: wall time to the millisecond, simulated time with a unit prefix
   assert.match(M.wallTime(Date.UTC(2026, 10, 8, 12, 0, 0)), /^\d\d:\d\d:\d\d\.000$/);
   assert.equal(M.simTimeText(1.25e-3), 't = 1.25 ms');
   assert.equal(M.simTimeText(2), 't = 2 s');
-  assert.equal(M.simTimeText(3.3e-6), 't = 3.3 us');
+  assert.equal(M.simTimeText(3.3e-6), 't = 3.3 µs');
   assert.equal(M.simTimeText(0), 't = 0 s');
   assert.equal(M.simTimeText(undefined), '');
   assert.equal(M.simTimeText(NaN), '');

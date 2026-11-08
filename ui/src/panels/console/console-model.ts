@@ -72,7 +72,7 @@ export function wallTime(ms: number): string {
 export function simTimeText(t: number | undefined): string {
   if (t === undefined || !Number.isFinite(t)) return '';
   const a = Math.abs(t);
-  const [v, u] = a === 0 ? [0, 's'] : a >= 1 ? [t, 's'] : a >= 1e-3 ? [t * 1e3, 'ms'] : a >= 1e-6 ? [t * 1e6, 'us'] : [t * 1e9, 'ns'];
+  const [v, u] = a === 0 ? [0, 's'] : a >= 1 ? [t, 's'] : a >= 1e-3 ? [t * 1e3, 'ms'] : a >= 1e-6 ? [t * 1e6, 'µs'] : [t * 1e9, 'ns'];
   return `t = ${Number(v.toPrecision(4))} ${u}`;
 }
 
