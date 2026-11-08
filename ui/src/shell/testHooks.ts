@@ -1,7 +1,8 @@
 // Hooks used by tools/ui-audit (and handy in the dev console): window.__bs.
 import { runCommand, allCommands } from './commands';
 import { EDITOR_KEYS } from '@/editor/keys';
-import { currentSpeed } from '@/editor/signals';
+import { currentSpeed, energyView, energyAverage } from '@/editor/signals';
+import * as Energy from '@/state/energy';
 import { selection, applyOps, doc, sim, diags, editor } from './adapters';
 import { docDiags, openDoc as openStress, probeRequest } from '@/state/circuit';
 import * as C from '@/state/circuit';
@@ -40,6 +41,8 @@ function addTline(type = 'tline', variant = 'microstrip') {
 export function installTestHooks() {
   (window as unknown as { __bs: unknown }).__bs = {
     run: runCommand,
+    /** the Energy view's meter, ledger and switches (tools/qa/energy.mjs) */
+    energy: { ...Energy, view: energyView, average: energyAverage },
     commands: () => allCommands().map(c => ({ id: c.id, label: c.label, hotkey: c.hotkey ?? '', scope: c.scope ?? 'shell', menu: c.menuPath?.split('/')[0] ?? '' })),
     editorKeys: () => EDITOR_KEYS,
     pause: () => sim.pause(),

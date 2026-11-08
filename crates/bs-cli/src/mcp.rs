@@ -65,6 +65,12 @@ pub fn tools() -> Vec<Value> {
             &["analysis"],
         ),
         tool("get_measurements", "Min, max, mean, RMS, peak-peak and final value of each signal of the last run (or the live probes in the app).", json!({"names": {"type": "array", "items": {"type": "string"}}}), &[]),
+        tool(
+            "get_energy",
+            "Where the power of the live simulation goes (the app's Energy view): input from the sources, output in the loads, losses, rate of change of stored energy, the residual (zero when every pin current is accounted for), efficiency, and per part the power it takes (negative: it gives), its loss and its stored energy. `mode` average (default, over `windowMs`, 800 ms) or instant. Name the load resistor RL or set its parameter `load` to true to get an efficiency. App only.",
+            json!({"mode": {"type": "string", "enum": ["average", "instant"]}, "windowMs": {"type": "integer", "minimum": 0, "maximum": 5000}, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}),
+            &[],
+        ),
         tool("get_waveform", "Samples of one signal of the last run, e.g. V(OUT) or I(R1), decimated to maxPoints.", json!({"name": {"type": "string"}, "maxPoints": {"type": "integer"}, "from": {"type": "number"}, "to": {"type": "number"}}), &["name"]),
         tool("get_diags", "Diagnostics (errors and warnings) for the open circuit, each with code, message, fix and the parts/points involved.", json!({}), &[]),
         tool("screenshot", "PNG of the schematic: the user's exact pixels when the app is running, else a headless render.", json!({}), &[]),
@@ -131,7 +137,7 @@ fn check_run_analysis_args(a: &Value) -> Result<(), hub::RpcError> {
 }
 
 /// Tools that act on the user's view: they need the window and have no headless form.
-pub const APP_ONLY: &[&str] = &["select", "view_focus", "view_set", "open_panel", "set_mode", "show_trace", "annotate", "run_live", "pause", "place_part"];
+pub const APP_ONLY: &[&str] = &["select", "view_focus", "view_set", "open_panel", "set_mode", "show_trace", "annotate", "run_live", "pause", "place_part", "get_energy"];
 
 /// Tools the MCP server always computes itself (bs-verify, ngspice), on the app's engine-input document when the
 /// app is connected so the result matches what the user sees.

@@ -30,6 +30,8 @@ export type ToCore =
   /** the stored frame nearest to run time `time` (answered by a 'snap' message) */
   | { t: 'snapAt'; req: number; time: number }
   | { t: 'sampler'; sampler: SamplerSpec }
+  /** the stored frames after run time `from`, at most about `max` (answered by a 'snaps' message) */
+  | { t: 'snapRange'; req: number; from: number; max: number }
   /** another document tab comes forward: keep this engine as it is, under the tab's key */
   | { t: 'park'; key: number }
   /** back to a tab: continue its parked engine where it stopped (a plain load when it is no longer parked) */
@@ -55,6 +57,9 @@ export interface CoreInfo {
 
 /** A stored frame for the paused playhead (null data: nothing stored). */
 export interface SnapMsg { t: 'snap'; v: number; req: number; time: number; nodeV: Float64Array | null; pinI: Float64Array | null }
+
+/** Stored frames for the Energy view: n records of `rec` numbers, each [t, nv node voltages, pin currents]. */
+export interface SnapsMsg { t: 'snaps'; v: number; req: number; n: number; rec: number; nv: number; data: Float64Array | null }
 
 export interface FrameMsg {
   t: 'frame';
@@ -93,6 +98,7 @@ export interface FrameMsg {
 export type FromCore =
   | FrameMsg
   | SnapMsg
+  | SnapsMsg
   | { t: 'prefer'; id: number; ok: boolean; error?: string }
   | { t: 'loaded'; id: number; info: CoreInfo; diags: Diag[]; engineDiags: Diag[]; ms: number; /** a parked engine continued */ resumed?: boolean }
   | { t: 'edited'; id: number; info: CoreInfo; diags: Diag[]; stepDiags: Diag[]; ms: number }

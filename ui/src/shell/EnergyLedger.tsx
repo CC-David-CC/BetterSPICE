@@ -7,7 +7,7 @@ import { selection } from './adapters';
 import { eng } from './format';
 
 const ROLE: Record<string, string> = { source: 'source', load: 'load', loss: 'heat', cap: 'capacitor', ind: 'inductor', magnetic: 'magnetic', module: 'module' };
-const SHOWN = 12;
+const SHOWN = 8;
 
 function Row({ k, v, hint, cls }: { k: string; v: string; hint?: string; cls?: string }) {
   return <div class={'en-row ' + (cls ?? '')} title={hint}><span>{k}</span><b>{v}</b></div>;

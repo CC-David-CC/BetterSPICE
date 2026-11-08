@@ -15,6 +15,7 @@ import * as S from '../state/sim';
 import * as U from '../state/ui';
 import * as D from './desktop';
 import { flatten, hasSheets, withAuxLabels } from '../editor/flatten';
+import { sampleEnergy } from '../state/energy';
 import './desktop-shell'; // recent files, Explorer opens, close prompt, About versions (desktop)
 import type { Pt } from '../engine/types';
 
@@ -464,6 +465,24 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     if (idx.length && pick[pick.length - 1] !== idx[idx.length - 1]) pick.push(idx[idx.length - 1]);
     if (s.values) return { name: s.name, unit: s.unit, x: pick.map(i => x[i]), y: pick.map(i => s.values[i]) };
     return { name: s.name, f: pick.map(i => x[i]), magDb: pick.map(i => s.mag_db[i]), phaseDeg: pick.map(i => s.phase_deg[i]) };
+  },
+  async get_energy(p) {
+    // where the power goes in the live simulation: the Energy view's loss ledger (ui/src/editor/energy.ts)
+    const average = String(p.mode ?? 'average').toLowerCase() !== 'instant';
+    const ms = Math.max(0, Math.min(5000, Number(p.windowMs ?? 800)));
+    if (!S.frame.peek()) throw new RpcError(E_TOOL, 'No live frame yet: open a circuit with a ground and a source, or call run_live.');
+    const L = await sampleEnergy(average ? ms : 60, average);
+    if (!L) throw new RpcError(E_TOOL, 'The engine produced no frame in the sampling window: it is halted, or the page is hidden. Call get_diags.');
+    const limit = Math.max(1, Math.min(500, Number(p.limit ?? 40)));
+    const running = S.running.peek() && !S.halted.peek();
+    return {
+      t: L.t, mode: L.mode, running, windowMs: average && running ? ms : 0,
+      input: L.input, load: L.load, loss: L.loss, stored: L.stored, residual: L.residual, residualRel: L.residualRel, balanced: L.balanced,
+      efficiency: L.efficiency, gross: L.gross, energy: L.energy, check: L.check, unread: L.unread,
+      parts: L.rows.slice(0, limit).map(r => ({ id: r.id, type: r.type, role: r.role, p: r.p, loss: r.loss, stored: r.stored, energy: r.energy })),
+      partsTotal: L.rows.length,
+      note: L.efficiency === null && !L.rows.some(r => r.role === 'load') ? 'No load is marked, so there is no efficiency. Name the load resistor RL, or set its parameter load to true.' : undefined,
+    };
   },
   get_diags: () => ({ diags: S.diags.peek() }),
   screenshot: p => screenshot(p),

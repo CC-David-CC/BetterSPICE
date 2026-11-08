@@ -46,6 +46,25 @@ export class SnapRing {
     this.n++; this.lastT = t;
   }
 
+  /** The stored frames after run time `from`, at most about `max` of them (every k-th, the newest always), as one flat copy:
+   *  per frame [t, node voltages, pin currents]. For the Energy view, which averages over what the engine really did
+   *  between two UI frames instead of the one frame it was shown. */
+  range(from: number, max: number): { n: number; rec: number; nv: number; data: Float64Array } | null {
+    if (!this.n) return null;
+    const rec = this.rec, b = this.buf;
+    let lo = 0, hi = this.n;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (b[m * rec] <= from) lo = m + 1; else hi = m; }
+    const count = this.n - lo;
+    if (count <= 0) return null;
+    const step = Math.max(1, Math.ceil(count / Math.max(2, max)));
+    const picks: number[] = [];
+    for (let k = lo; k < this.n; k += step) picks.push(k);
+    if (picks[picks.length - 1] !== this.n - 1) picks.push(this.n - 1);
+    const data = new Float64Array(picks.length * rec);
+    picks.forEach((k, i) => data.set(b.subarray(k * rec, (k + 1) * rec), i * rec));
+    return { n: picks.length, rec, nv: this.nv, data };
+  }
+
   /** The stored frame nearest to run time t (copies, ready to transfer). */
   at(t: number): { time: number; nodeV: Float64Array; pinI: Float64Array } | null {
     if (!this.n) return null;

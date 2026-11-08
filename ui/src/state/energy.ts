@@ -1,9 +1,15 @@
-// Drives the energy meter (editor/energy.ts) from the live frame while the Energy view is on, and publishes the ledger
-// at 10 Hz for the panel. Costs nothing when the view is off: the effect only reads two signals.
-import { effect, signal, untracked } from '@preact/signals';
+// Drives the energy meter (editor/energy.ts) while the Energy view is on (or an agent asks for the ledger), and publishes the
+// ledger at 10 Hz for the panel. Costs nothing when the view is off: the effect only reads two signals.
+//
+// Two feeds. The frame the UI shows (about 60 a second) gives the wires and, when nothing better exists, the parts. The
+// engine's own stored frames (engine/live/snaps.ts, as many as the scope's sample spacing gives, a hundred or two per
+// refresh) give the parts: a switching circuit sampled once per animation frame shows the same few moments of its cycle
+// again and again, and its averages come out several percent off. Averaged over the stored frames, weighted by the time
+// between them, they come out right.
+import { computed, effect, signal, untracked } from '@preact/signals';
 import * as S from './sim';
 import * as C from './circuit';
-import { EnergyMeter, type Ledger } from '../editor/energy';
+import { AVG_TAU, EnergyMeter, type Ledger } from '../editor/energy';
 import { energyAverage, energyView } from '../editor/signals';
 
 export const meter = new EnergyMeter();
@@ -27,20 +33,47 @@ function publish() {
   if (!pubTimer) pubTimer = setTimeout(() => { pubTimer = null; lastPub = performance.now(); ledger.value = meter.ledger(energyAverage.peek()); }, 100);
 }
 
+/** run time of the newest stored frame the meter took in, and the wall time one last arrived */
+let denseT = -Infinity, denseAt = -Infinity, polling = false;
+const denseFresh = () => performance.now() - denseAt < 400;
+
+async function poll() {
+  if (polling) return;
+  polling = true;
+  try {
+    const fs = await S.energyFrames(denseT, 256);
+    const d = C.doc.peek();
+    // frames of this circuit only: an edit or a tab switch in flight has another part count
+    const ok = fs ? fs.filter(f => f.pinI.length === d.parts.length) : [];
+    if (!ok.length || !(energyView.peek() || demand.peek() > 0)) return;
+    const rate = S.simRateNow() > 0 ? S.simRateNow() : S.speed.peek();
+    const n = meter.pushDense(d, ok, AVG_TAU * rate, loadOverride.peek());
+    if (n) { denseT = ok[ok.length - 1].t; denseAt = performance.now(); publish(); }
+  } finally { polling = false; }
+}
+
+const active = computed(() => energyView.value || demand.value > 0);
+// the engine's stored frames are fetched every 100 ms while the meter runs
 effect(() => {
-  const on = energyView.value, want = demand.value > 0, over = loadOverride.value;
-  if (!on && !want) {
-    untracked(() => { meter.plan = null; meter.reset(); if (ledger.peek()) ledger.value = null; });
+  if (!active.value) return;
+  const timer = setInterval(poll, 100);
+  return () => clearInterval(timer);
+});
+// the frame the UI shows: the wires, and the parts too while no stored frames arrive (paused, just edited)
+effect(() => {
+  const on = energyView.value, over = loadOverride.value;
+  if (!active.value) {
+    untracked(() => { meter.plan = null; meter.reset(); denseT = -Infinity; denseAt = -Infinity; if (ledger.peek()) ledger.value = null; });
     return;
   }
   const f = S.frame.value;
   if (!f) return;
   untracked(() => {
     const d = C.doc.peek();
-    // a frame of another circuit (an edit or a tab switch in flight) has another part count: skip it
     if (f.pinI.length !== d.parts.length) return;
-    meter.push(d, f, performance.now(), over);
-    if (on) publish();
+    if (f.t < denseT) denseT = -Infinity; // the run restarted
+    meter.push(d, f, performance.now(), over, !denseFresh());
+    if (on && !denseFresh()) publish();
   });
 });
 effect(() => { energyAverage.value; if (energyView.peek()) untracked(() => { ledger.value = meter.ledger(energyAverage.peek()); }); });

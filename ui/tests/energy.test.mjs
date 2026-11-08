@@ -250,3 +250,44 @@ test('meter: sheet boxes count by the current into their pins', () => {
   near(mod.p, i * v);
   assert.ok(L.balanced, `residual ${L.residual}`);
 });
+
+/* ------------------------------------------------------------------------------- the engine's stored frames */
+const { SnapRing } = await import('../src/engine/live/snaps.ts');
+
+test('snap ring: the frames after a time, thinned to about max, the newest always kept', () => {
+  const r = new SnapRing();
+  for (let k = 1; k <= 10; k++) r.push(k, Float64Array.from([k, -k]), Float64Array.from([10 * k, 20 * k, 30 * k]));
+  let g = r.range(5, 100);
+  assert.equal(g.n, 5); assert.equal(g.rec, 1 + 2 + 3); assert.equal(g.nv, 2);
+  assert.deepEqual(Array.from(g.data.subarray(0, 6)), [6, 6, -6, 60, 120, 180]);
+  g = r.range(0, 3);
+  assert.ok(g.n <= 4 && g.n >= 3, `thinned: ${g.n}`);
+  assert.equal(g.data[(g.n - 1) * g.rec], 10, 'the newest frame is kept');
+  assert.equal(r.range(10, 5), null, 'nothing newer than the newest');
+  assert.equal(new SnapRing().range(0, 5), null);
+});
+
+test('meter: stored frames weighted by time give the true average of a square wave', () => {
+  // 10 V across 100 ohm, on for 40 % of each 10 us period: 1 W while on, 0.4 W on average
+  const doc = { bsc: 1, name: 'sq', sim: {}, wires: [], labels: [], probes: [], parts: [
+    { id: 'V1', type: 'vpulse', pins: [[0, 0], [0, 4]], p: {} },
+    { id: 'RL', type: 'res', pins: [[0, 0], [0, 4]], p: { r: 100 } },
+    { id: 'GND1', type: 'gnd', pins: [[0, 4]] }] };
+  const nop = new Map([['0,0', 1], ['0,4', 0]]);
+  const T = 10e-6, frames = [];
+  for (let k = 0; k < 3000; k++) {
+    const t = k * T / 100, on = (t % T) < 0.4 * T, v = on ? 10 : 0, i = v / 100;
+    frames.push({ t, nodeV: [0, v], pinI: [[-i, i], [i, -i], [0]], netOfPoint: nop });
+  }
+  const m = new E.EnergyMeter();
+  assert.equal(m.pushDense(doc, frames, 5 * T), 3000);
+  const L = m.ledger(true);
+  near(L.rows.find(r => r.id === 'RL').p, 0.4, 0.03);
+  near(L.input, 0.4, 0.03);
+  assert.ok(L.balanced && Math.abs(L.residual) < 1e-12);
+  assert.equal(m.ledger(false).input, frames[2999].nodeV[1] * frames[2999].pinI[1][0], 'instant: the last frame');
+  // frames out of order or repeated are not taken twice; going back in time starts over
+  assert.equal(m.pushDense(doc, [frames[2999]], 5 * T), 0);
+  assert.equal(m.pushDense(doc, [frames[5]], 5 * T), 1);
+  assert.equal(m.frames, 1);
+});

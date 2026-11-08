@@ -103,6 +103,32 @@ stopped.
   scope for its menu: show/hide/move/remove traces, FFT, scale (auto, max hold, fixed), time ×2 / ÷2, trigger on
   a rising or falling edge, stacked traces, stats (max, min, average, RMS, peak-to-peak, frequency, duty),
   cursors, hold, and CSV export.
+- **Energy view** (**Alt+E**, the lightning bolt in the toolbar, View → Energy view): shows where the power of the running circuit
+  comes from and where it goes. It is off when the app starts and replaces the current dots while it is on.
+  - *Flow bands*: a band lies on every wire that carries power. Its width grows with the power on a log scale (the
+    thinnest band is a thousandth of the widest) and its dashes move from the end the power comes from to the end it
+    goes to. The power on a wire is its voltage to ground times its current. With reduced motion set, an arrowhead
+    replaces the moving dashes.
+  - *Parts*: a part that gives power has an orange outline and says "gives 5.8 W". A part that takes power says "takes". Parts
+    that turn power into heat get an orange wash that deepens with the loss. A capacitor or inductor shows a level
+    that rises with the energy it holds (½CV² or ½LI²) against its own largest value of the last 30 seconds, and says
+    "holds 26 µJ".
+  - *Ledger*: the panel at the top right lists **Input** (net power of the sources), **Output** (the loads),
+    **Losses** (including the ESR of capacitors and the DCR of inductors), **Stored change** (the rate at which
+    capacitors, inductors and transformers gain energy), **Efficiency** and **Energy held**. **Residual** is input minus
+    output, losses and stored change. It is zero when every pin current is accounted for, and the panel says
+    *Does not balance* in red when it is not. Click a row to select the part. The *Check* line differentiates the
+    stored energy from frame to frame and compares it with the power into the capacitors and inductors.
+  - *Which part is the load*: LEDs, lamps, motors, speakers and buzzers are loads, and so is a resistor named RL, RLOAD or LOAD
+    (or whose label says load). The **Load** button on a resistor's row changes that for the session. A part parameter
+    `load` set to true or false is saved with the circuit. Without a load there is no efficiency.
+  - *Average or Instant*: **Average** is a moving average over about half a second of wall time (the same stretch of
+    simulated time as at the timebase in force), weighted by the time between the engine's stored frames, so a
+    switching circuit reads steadily. **Instant** shows each frame as it is, ripple included. At a slow timebase the
+    average spans only a few switching cycles, so a small ripple is still visible in it.
+  - *Limits*: the power on a wire is relative to ground. Transformers and chokes show the power they take as stored
+    change, because their stored energy is not modelled. In a circuit with module boxes the ledger covers the sheet on
+    screen and counts each box by the power at its pins. With Energy off the canvas costs what it did before.
 - **Layout**: drag any pane edge to resize it (double-click an edge to reset); View → Reset pane sizes.
 - **Diagnostics**: when the engine cannot go on it stops with a red *Halted* button on the canvas. **Alt+6** lists
   every problem with its code, a sentence naming the part and net, and the fix; click a row to highlight the parts.

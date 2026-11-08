@@ -214,6 +214,11 @@ export class LiveCore {
         this.post({ t: 'snap', v: this.v, req: m.req, time: s ? s.time : m.time, nodeV: s ? s.nodeV : null, pinI: s ? s.pinI : null }, s ? [s.nodeV.buffer, s.pinI.buffer] : []);
         return;
       }
+      case 'snapRange': {
+        const r = this.snaps.range(m.from, m.max);
+        this.post({ t: 'snaps', v: this.v, req: m.req, n: r ? r.n : 0, rec: r ? r.rec : 0, nv: r ? r.nv : 0, data: r ? r.data : null }, r ? [r.data.buffer] : []);
+        return;
+      }
       case 'sampler': this.setSampler(m.sampler); return;
       case 'park': {
         if (!this.doc) return;

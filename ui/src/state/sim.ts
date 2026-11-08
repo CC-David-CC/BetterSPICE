@@ -13,7 +13,7 @@ import { devicePinNames } from '../editor/symbols';
 import { probeValue as probeValueOf } from '../engine/probe';
 import { wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { LiveClient } from '../engine/live/client';
-import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type SamplerSpec, type SnapMsg, type ToCore } from '../engine/live/protocol';
+import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type SamplerSpec, type SnapMsg, type SnapsMsg, type ToCore } from '../engine/live/protocol';
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, activeDoc, docs, tool, setTool, type Author } from './circuit';
 import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '../editor/flatten';
 import { digitalReset, digitalRow, digitalEdges, digitalPoints, digitalTick, digital, type DigitalState } from '../logic/digital';
@@ -301,6 +301,44 @@ function onSnap(m: SnapMsg) {
   }
   fineAsk();
 }
+/** Frames the engine stored since run time `from` (every k-th of them, at most about `max`), as the readouts see them: on the
+ *  sheet being viewed. The Energy view averages over these instead of over the one frame per animation frame, which at
+ *  a switching frequency that divides the frame rate shows the same few moments of the cycle again and again. Null: none
+ *  yet (paused, just edited), or a request is still out. */
+export function energyFrames(from: number, max = 256): Promise<Frame[] | null> {
+  if (!info || !rawValid || snapsWait) return Promise.resolve(null);
+  return new Promise(res => {
+    const w = { epoch: fineEpoch, res: (f: Frame[] | null) => { clearTimeout(timer); res(f); } };
+    // a core that never answers (it is restarting) must not block the next request
+    const timer = setTimeout(() => { if (snapsWait === w) { snapsWait = null; res(null); } }, 800);
+    snapsWait = w;
+    send({ t: 'snapRange', req: fineEpoch, from, max });
+  });
+}
+let snapsWait: { epoch: number; res: (f: Frame[] | null) => void } | null = null;
+function onSnaps(m: SnapsMsg) {
+  const w = snapsWait; snapsWait = null;
+  if (!w) return;
+  if (m.req !== w.epoch || !m.data || !info || m.nv !== raw.nodeV.length || m.rec !== 1 + m.nv + raw.pinFlat.length) { w.res(null); return; }
+  const off = info.pinOff, out: Frame[] = [];
+  let net0: Map<string, number> | null = null;
+  for (let i = 0; i < m.n; i++) {
+    const o = i * m.rec, pinI: Float64Array[] = [];
+    const p0 = o + 1 + m.nv;
+    for (let k = 0; k + 1 < off.length; k++) pinI.push(m.data.subarray(p0 + off[k], p0 + off[k + 1]));
+    const rawF: Frame = { t: m.data[o], nodeV: m.data.subarray(o + 1, o + 1 + m.nv), pinI, netOfPoint: raw.netOfPoint };
+    const vf = viewFrame(rawF) as Frame & { pinCur?: Map<string, number> };
+    // one net map for the whole batch (a sheet view builds a new one per call, and the meter keys its plan on it)
+    if (net0 && vf.netOfPoint !== raw.netOfPoint) vf.netOfPoint = net0; else net0 = vf.netOfPoint;
+    const pc = sheetPinCurrents(rawF);
+    if (pc) vf.pinCur = pc;
+    out.push(vf);
+  }
+  w.res(out);
+}
+/** Simulated seconds per wall second the engine really achieves (0 until measured). */
+export const simRateNow = () => simRate;
+
 /** The copy nearest to run time t. */
 function snapAt(t: number): Frame | null {
   if (!snaps.length) return snapTail;
@@ -477,6 +515,7 @@ function onCore(m: FromCore) {
   switch (m.t) {
     case 'frame': onFrame(m); return;
     case 'snap': onSnap(m); return;
+    case 'snaps': onSnaps(m); return;
     case 'prefer': settle(m.id, m); return;
     case 'loaded': {
       const wasEdit = reqKind.get(m.id) === 'edit', wasResume = reqKind.get(m.id) === 'resume';

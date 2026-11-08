@@ -223,20 +223,27 @@ export function buildPlan(doc: BscDoc, nop: Map<string, number>, over?: LoadOver
 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
-/** Wall-clock time constant of the moving average (s), and of the peak the stored-energy fill is measured against. */
-export const AVG_TAU = 0.25;
+/** Time constant of the moving average (s of wall time; the dense path turns it into simulated time), of the peak the stored-energy
+ *  fill is measured against, and of the reference powers the band widths and the heat are scaled to. */
+export const AVG_TAU = 0.5;
 export const PEAK_TAU = 30;
+export const REF_TAU = 4;
 
 /**
- * Runs on every live frame (state/energy.ts): per part the power, its loss / stored split and the stored energy, and per
- * wire the power it carries. Keeps the instant values and a moving average of them (the average is a plain
- * exponential average over the frames, the same weights for every figure, so the ledger of the averages balances as
- * the ledger of one frame does). Allocation-free after the plan is built.
+ * Runs on the live frames (state/energy.ts): per part the power, its loss / stored split and the stored energy, and per
+ * wire the power it carries. Keeps the instant values and a moving average of them (an exponential average with the same
+ * weights for every figure, so the ledger of the averages balances as the ledger of one frame does).
+ *
+ * Two ways in. `pushDense` takes the frames the engine stored between two UI frames (a hundred or more per refresh, close
+ * enough together to follow a switching cycle) and weights them by simulated time: use it whenever they are available.
+ * `push` takes the one frame the UI shows (about 60 a second, the same few moments of a cycle when its frequency divides the
+ * frame rate), and is the fallback while paused or when the engine has stored nothing. Allocation-free after the plan is built.
  */
 export class EnergyMeter {
   plan: Plan | null = null;
-  /** frames seen since the last reset */
+  /** frames the parts have taken in since the last reset */
   frames = 0;
+  /** simulated time of the last frame the parts took in */
   t = NaN;
   private wall = NaN;
   // per part: instant (i) and averaged (a)
@@ -245,21 +252,23 @@ export class EnergyMeter {
   stI = new Float64Array(0); stA = new Float64Array(0);
   eI = new Float64Array(0); eA = new Float64Array(0);
   ePeak = new Float64Array(0);
-  /** unread parts: pin currents missing from the frame */
+  /** parts without pin currents in the frame */
   private unreadMask = new Uint8Array(0);
   // per wire
   wI = new Float64Array(0); wA = new Float64Array(0);
+  private wallW = NaN;
   // per module
   mI = new Float64Array(0); mA = new Float64Array(0);
   /** reference powers for the band scale and the heat: sticky maxima of what is on screen */
   wireRef = 0; partRef = 0; lossRef = 0;
-  // scalars for the energy check: power into capacitors + inductors, and the d/dt of their energy from frame to frame
+  // scalars for the energy check: power into capacitors + inductors (mid-point of two frames), and d/dt of their energy between the frames
   private ciI = 0; ciA = 0; deI = 0; deA = 0;
+  private ciPrev = NaN;
   private ePrevTotal = NaN; private tPrev = NaN;
   private haveCheck = false;
 
   reset() {
-    this.frames = 0; this.t = NaN; this.wall = NaN; this.ePrevTotal = NaN; this.tPrev = NaN; this.haveCheck = false;
+    this.frames = 0; this.t = NaN; this.wall = NaN; this.wallW = NaN; this.ePrevTotal = NaN; this.tPrev = NaN; this.ciPrev = NaN; this.haveCheck = false;
     this.wireRef = this.partRef = this.lossRef = 0;
     for (const a of [this.pI, this.pA, this.lossI, this.lossA, this.stI, this.stA, this.eI, this.eA, this.ePeak, this.wI, this.wA, this.mI, this.mA]) a.fill(0);
   }
@@ -281,27 +290,67 @@ export class EnergyMeter {
     this.reset();
   }
 
-  /** Feed one frame. `wallMs`: a monotonic clock in ms (performance.now()). Returns false when the frame was a repeat. */
-  push(doc: BscDoc, f: EFrame, wallMs: number, over?: LoadOverride): boolean {
-    let plan = this.plan;
-    if (!plan || plan.doc !== doc || plan.nop !== f.netOfPoint || plan.over !== over) this.fit(plan = buildPlan(doc, f.netOfPoint, over));
-    if (f.t < this.t) this.reset(); // the run restarted
-    const repeat = f.t === this.t && this.frames > 0;
-    // a repeat of the same moment (paused, a value edit) refreshes the instant figures but does not average
+  private prepare(doc: BscDoc, nop: Map<string, number>, over?: LoadOverride): Plan {
+    const plan = this.plan;
+    if (!plan || plan.doc !== doc || plan.nop !== nop || plan.over !== over) this.fit(buildPlan(doc, nop, over));
+    return this.plan!;
+  }
+
+  /** Feed the frame the UI shows. `wallMs`: a monotonic clock in ms (performance.now()). `partsToo` false: the wires only (the
+   *  parts come from pushDense). Returns false when the frame was a repeat of the last moment. */
+  push(doc: BscDoc, f: EFrame, wallMs: number, over?: LoadOverride, partsToo = true): boolean {
+    const plan = this.prepare(doc, f.netOfPoint, over);
     const dtWall = Number.isFinite(this.wall) ? Math.max(0, (wallMs - this.wall) / 1000) : Infinity;
-    const alpha = this.frames === 0 ? 1 : repeat ? 1 : 1 - Math.exp(-dtWall / AVG_TAU);
-    const peakK = this.frames === 0 || !Number.isFinite(dtWall) ? 0 : Math.exp(-Math.min(dtWall, 5) / PEAK_TAU);
+    let fresh = true;
+    if (partsToo) {
+      if (f.t < this.t) this.reset(); // the run restarted
+      const repeat = f.t === this.t && this.frames > 0;
+      // a repeat of the same moment (paused, a value edit) refreshes the instant figures and takes them as the average
+      const first = this.frames === 0 || repeat;
+      const alpha = first ? 1 : 1 - Math.exp(-dtWall / AVG_TAU);
+      const kPeak = first ? 0 : Math.exp(-Math.min(dtWall, 5) / PEAK_TAU), kRef = first ? 0 : Math.exp(-Math.min(dtWall, 5) / REF_TAU);
+      this.parts(plan, f, alpha, kPeak, kRef, repeat ? NaN : f.t - this.t);
+      this.wall = wallMs;
+      fresh = !repeat;
+    }
+    const dw = Number.isFinite(this.wallW) ? Math.max(0, (wallMs - this.wallW) / 1000) : Infinity;
+    this.wires(plan, f, Number.isFinite(dw) ? 1 - Math.exp(-dw / AVG_TAU) : 1, Number.isFinite(dw) ? Math.exp(-Math.min(dw, 5) / REF_TAU) : 0);
+    this.wallW = wallMs;
+    return fresh;
+  }
+
+  /** Feed the frames the engine stored since the last call, oldest first. `tauSim`: the moving average's time constant in simulated
+   *  seconds (AVG_TAU of wall time at the timebase in force). Returns how many frames were taken in. */
+  pushDense(doc: BscDoc, frames: EFrame[], tauSim: number, over?: LoadOverride): number {
+    let n = 0;
+    for (const f of frames) {
+      const plan = this.prepare(doc, f.netOfPoint, over);
+      if (f.t < this.t) this.reset();
+      if (this.frames > 0 && f.t === this.t) continue;
+      const dt = this.frames === 0 ? Infinity : f.t - this.t;
+      const k = (tau: number) => (Number.isFinite(dt) ? Math.exp(-dt / tau) : 0);
+      const alpha = this.frames === 0 || !(tauSim > 0) ? 1 : 1 - k(tauSim);
+      this.parts(plan, f, alpha, k(tauSim * (PEAK_TAU / AVG_TAU)), k(tauSim * (REF_TAU / AVG_TAU)), Number.isFinite(dt) ? dt : NaN);
+      n++;
+    }
+    return n;
+  }
+
+  private vb: Float64Array = new Float64Array(8);
+  private vbuf(n: number): Float64Array { if (this.vb.length < n) this.vb = new Float64Array(n); return this.vb; }
+
+  /** One frame of the parts: figures, averages, references, the energy check, the sheet boxes. `dt`: simulated time since the last frame (NaN: none). */
+  private parts(plan: Plan, f: EFrame, alpha: number, peakK: number, refK: number, dt: number) {
     const nodeV = f.nodeV, nv = nodeV.length;
-    const vbuf = this.vbuf(8);
-    let ci = 0, eTotal = 0, wref = 0, pref = 0, lref = 0;
+    let vb = this.vbuf(8);
+    let ci = 0, eTotal = 0, pref = 0, lref = 0;
     const n = plan.ids.length;
     for (let k = 0; k < n; k++) {
       const info = plan.info[k];
       if (info.role === 'skip') continue;
       const pn = plan.pinNet[k], pi = f.pinI[k];
-      if (!pi || pi.length < pn.length) { this.unreadMask[k] = 1; this.setPart(k, 0, 0, 0, 0, alpha, peakK, false); continue; }
+      if (!pi || pi.length < pn.length) { this.unreadMask[k] = 1; this.setPart(k, 0, 0, 0, NaN, alpha, peakK, false); continue; }
       this.unreadMask[k] = 0;
-      let vb = vbuf;
       if (pn.length > vb.length) vb = this.vbuf(pn.length);
       for (let j = 0; j < pn.length; j++) { const nn = pn[j]; vb[j] = nn >= 0 && nn < nv ? nodeV[nn] : 0; }
       let p = 0;
@@ -315,7 +364,6 @@ export class EnergyMeter {
       const l = Math.abs(info.role === 'cap' || info.role === 'ind' ? this.lossA[k] : info.role === 'loss' ? this.pA[k] : 0);
       if (l > lref) lref = l;
     }
-    // sheet boxes
     for (let m = 0; m < plan.modules.length; m++) {
       const mod = plan.modules[m];
       let p = 0;
@@ -325,42 +373,39 @@ export class EnergyMeter {
       }
       this.mI[m] = p; this.mA[m] += alpha * (p - this.mA[m]);
     }
-    // wires: power along a -> b through the wire, relative to ground
-    const wi = f.wireI, nw = plan.doc.wires.length;
+    // sticky references: a new maximum is taken at once, a lower one is approached slowly
+    this.partRef = Math.max(pref, this.partRef * refK);
+    this.lossRef = Math.max(lref, this.lossRef * refK);
+    // energy check: the power into the capacitors and inductors (mid-point of this frame and the last) against the change of their energy
+    const mid = Number.isFinite(this.ciPrev) && Number.isFinite(dt) ? 0.5 * (ci + this.ciPrev) : ci;
+    this.ciPrev = ci;
+    this.ciI = mid; this.ciA += alpha * (mid - this.ciA);
+    if (Number.isFinite(dt) && dt > 0 && Number.isFinite(this.ePrevTotal)) {
+      const de = (eTotal - this.ePrevTotal) / dt;
+      this.deI = de;
+      this.deA = this.haveCheck ? this.deA + alpha * (de - this.deA) : de;
+      this.haveCheck = true;
+    }
+    this.ePrevTotal = eTotal; this.tPrev = f.t;
+    this.t = f.t;
+    if (this.frames === 0 || !Number.isNaN(dt)) this.frames++; // a repeat of the last moment is not a new frame
+  }
+
+  /** The wires: power along a -> b through each, relative to ground. */
+  private wires(plan: Plan, f: EFrame, alpha: number, refK: number) {
+    const wi = f.wireI, nw = plan.doc.wires.length, nv = f.nodeV.length;
+    let wref = 0;
     if (wi) {
       for (let i = 0; i < nw; i++) {
         const nn = plan.wireA[i], c = wi[i];
-        const w = nn >= 0 && nn < nv && Number.isFinite(c) ? nodeV[nn] * c : 0;
+        const w = nn >= 0 && nn < nv && Number.isFinite(c) ? f.nodeV[nn] * c : 0;
         this.wI[i] = w; this.wA[i] += alpha * (w - this.wA[i]);
         const a = Math.abs(this.wA[i]);
         if (a > wref) wref = a;
       }
     }
-    // sticky references: a new maximum is taken at once, a lower one is approached slowly
-    const rk = repeat || this.frames === 0 ? 0 : Math.exp(-Math.min(dtWall, 5) / 4);
-    this.wireRef = Math.max(wref, this.wireRef * rk);
-    this.partRef = Math.max(pref, this.partRef * rk);
-    this.lossRef = Math.max(lref, this.lossRef * rk);
-    // energy check
-    this.ciI = ci; this.ciA += alpha * (ci - this.ciA);
-    if (!repeat) {
-      const dt = f.t - this.tPrev;
-      if (Number.isFinite(this.ePrevTotal) && dt > 0) {
-        const de = (eTotal - this.ePrevTotal) / dt;
-        this.deI = de;
-        this.deA = this.haveCheck ? this.deA + alpha * (de - this.deA) : de;
-        this.haveCheck = true;
-      }
-      this.ePrevTotal = eTotal; this.tPrev = f.t;
-    }
-    this.t = f.t; this.wall = wallMs;
-    if (!repeat) this.frames++;
-    else if (this.frames === 0) this.frames = 1;
-    return !repeat;
+    this.wireRef = Math.max(wref, this.wireRef * refK);
   }
-
-  private vb: Float64Array = new Float64Array(8);
-  private vbuf(n: number): Float64Array { if (this.vb.length < n) this.vb = new Float64Array(n); return this.vb; }
 
   private setPart(k: number, p: number, loss: number, stored: number, energy: number, alpha: number, peakK: number, read: boolean) {
     this.pI[k] = p; this.pA[k] += alpha * (p - this.pA[k]);
