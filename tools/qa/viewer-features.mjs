@@ -70,6 +70,13 @@ try {
   await (await runBtn()).click(); await sleep(1000);
   check('Run starts it again', (await st()).running && (await st()).time > t2);
 
+  // ----- the Space key
+  await page.evaluate(() => { document.activeElement?.blur?.(); });
+  await page.keyboard.press('Space'); await sleep(400);
+  check('Space pauses', !(await st()).running);
+  await page.keyboard.press('Space'); await sleep(400);
+  check('Space runs again', (await st()).running);
+
   // ----- every dock tab
   takeErrors();
   const tabs = await page.$$eval('.scope-h [role=tab]', els => els.map(e => e.textContent.trim()));
@@ -81,6 +88,16 @@ try {
   }
   const tabErrors = takeErrors();
   check('every dock tab opens without a console error', tabErrors.length === 0, tabErrors.join(' | ').slice(0, 400));
+
+  // ----- a circuit that cannot run says so
+  const loop = { bsc: 1, name: 'Two sources in parallel', sim: { dt: 1e-6, speed: 0.01, vRange: 10 }, parts: [
+    { id: 'V1', type: 'vdc', pins: [[0, 0], [0, 4]], p: { v: 5 } }, { id: 'V2', type: 'vdc', pins: [[0, 0], [0, 4]], p: { v: 6 } }, { id: 'GND1', type: 'gnd', pins: [[0, 4]] }], wires: [], labels: [], probes: [] };
+  await go('#c=' + await encodeDoc(loop));
+  await sleep(1200);
+  const halted = await page.evaluate(() => ({ s: window.__bsViewer.status(), btn: document.querySelector('.tool .run.halt')?.textContent ?? '' }));
+  check('a circuit that cannot run shows Halted and keeps the page alive', halted.s.state === 'ready' && halted.s.halted && /Halted/.test(halted.btn), JSON.stringify(halted));
+  await page.screenshot({ path: path.join(shots, 'viewer-halted.png') });
+  await go('#c=' + await encodeDoc(rc));
 
   // ----- light theme and a narrow window
   await page.evaluate(() => window.__bsState.C.selection.value = []);

@@ -38,7 +38,7 @@ function Bar() {
         {ready && <>
           <div class="tg wide">
             {haltReason.value
-              ? <button class="run halt" title="The engine stopped on an error: open the Diagnostics tab below" onClick={() => { sim.reset(); sim.toggle(); }}><Icon name="close" size={16} />Halted</button>
+              ? <button class="run halt" title="The engine stopped on an error: open the Diagnostics tab below" onClick={() => { sim.reset(); sim.play(); }}><Icon name="close" size={16} />Halted</button>
               : <button class="run" aria-label="Run or pause (Space)" title="Run or pause (Space)" onClick={() => sim.toggle()}><Icon name={running.value ? 'pause' : 'play'} size={16} />{running.value ? 'Pause' : 'Run'}</button>}
             <button class="tb" title="Step the simulation" aria-label="Step" onClick={() => sim.step()}><Icon name="step" /></button>
             <button class="tb" title="Restart the simulation from time zero" aria-label="Restart" onClick={() => { sim.reset(); }}><Icon name="reset" /></button>
@@ -89,16 +89,12 @@ export function ViewerApp() {
     void loadFromPage();
     const onHash = () => { void loadFromPage(); };
     window.addEventListener('hashchange', onHash);
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && !(t && t.closest('input, textarea, select, button, [contenteditable="true"]'))) { e.preventDefault(); sim.toggle(); }
-    };
-    window.addEventListener('keydown', onKey);
+    // Space (run / pause) and the other canvas keys are the editor's own
     const dragOk = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
     const over = (e: DragEvent) => { if (dragOk(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; } };
     const drop = (e: DragEvent) => { if (!dragOk(e)) return; e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) void loadFile(f); };
     window.addEventListener('dragover', over); window.addEventListener('drop', drop);
-    return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('keydown', onKey); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
+    return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
   }, []);
   const hideSide = hiddenPanes.value.includes('side');
   const state = loaded.value.state;

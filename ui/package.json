@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
     "build:viewer": "tsc --noEmit && vite build --mode viewer && vite build --mode single",
-    "dev:viewer": "vite --port 5174 --strictPort --open /viewer.html",
+    "dev:viewer": "vite --port 5174 --strictPort",
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
     "predev": "node ../scripts/ensure-wasm.mjs",
