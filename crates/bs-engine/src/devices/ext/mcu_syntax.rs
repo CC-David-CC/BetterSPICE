@@ -1773,18 +1773,116 @@ mod tests {
     pub const FAN: &str = "pin BTN = PB0 in pullup\npin FAN = PA8 pwm 25kHz\nlet level = 0\non(BTN, FALLING, debounce: 20ms) {\n  level = (level + 1) % 4\n  duty(FAN, level / 3)\n}\n";
 
     #[test]
-    fn show_lowered() {
-        for c in [BLINK, BUCK, FAN] {
-            println!("-----\n{}", lower(c).unwrap().text());
-        }
-    }
-
-    #[test]
     fn all_three_compile() {
         for c in [BLINK, BUCK, FAN] {
             assert!(compile(c).is_ok(), "{:?}", compile(c).err());
         }
         assert_eq!(pin_names(FAN), ["VDD", "GND", "BTN", "FAN"]);
         assert_eq!(detect(FAN, None), Lang::Mcu);
+    }
+
+    fn err_of(code: &str) -> LangErr {
+        match compile(code) {
+            Ok(_) => panic!("compiled: {code}"),
+            Err(e) => e,
+        }
+    }
+
+    #[test]
+    fn lowering_text_of_the_basic_statements() {
+        let t = lower("pin A analog\nlet n = 0\nloop {\n  if (digitalRead(B) == LOW && n < 3) n++\n  else if (n >= 3) { toggle(O) } else { n = 0 }\n  while (!digitalRead(B)) delay(2)\n  Serial.println(\"n=\", n)\n}\n").unwrap().text();
+        assert!(t.contains("pin A analog\npin B in\npin O out\n"), "{t}");
+        assert!(t.contains("if ( B == 0 and n < 3 )\nn = n + ( 1 )\nelse if ( n >= 3 )\nO toggle\nelse\nn = 0\nend"), "{t}");
+        assert!(t.contains("while ( ( not B ) )\nwait 2ms\nend"), "{t}");
+        assert!(t.contains("print \"n=\" , ( n )"), "{t}");
+    }
+
+    #[test]
+    fn allman_braces_block_comments_and_a_setup_after_the_loop() {
+        let code = "/* a sketch\n   with a block comment */\nvoid loop()\n{\n  digitalWrite(PA1, HIGH);\n  delay(1);\n}\nvoid setup()\n{\n  pinMode(PA1, OUTPUT);\n  x = 5;\n}\n";
+        let p = compile(code).unwrap();
+        assert_eq!(p.pins.len(), 1);
+        // setup runs before the loop whatever the order in the file
+        let t = lower(code).unwrap().text();
+        assert!(t.find("x = 5").unwrap() < t.find("loop").unwrap(), "{t}");
+    }
+
+    #[test]
+    fn every_statement_has_a_plain_error_at_the_source_position() {
+        let e = err_of("loop {\n  for (i = 0; i < 3; i++) { }\n}\n");
+        assert!(e.line == 2 && e.col == 3 && e.msg.contains("repeat"), "{e:?}");
+        let e = err_of("fn f(x) { return f(x) }\nloop { y = f(1) }\n");
+        assert!(e.line == 1 && e.msg.contains("calls itself"), "{e:?}");
+        let e = err_of("fn f(x) {\n  return 1\n  x = 2\n}\nloop { y = f(1) }\n");
+        assert!(e.line == 2 && e.msg.contains("last statement"), "{e:?}");
+        let e = err_of("loop {\n  digitalWrite(P, HIGH)\n  y = analogRead(P)\n}\n");
+        assert!(e.line == 3 && e.msg.contains("P is a digital output on line 2") && e.msg.contains("an analog input"), "{e:?}");
+        let e = err_of("loop {\n  pwm(F, 1kHz, 0.5)\n  pwm(F, 2kHz, 0.5)\n}\n");
+        assert!(e.line == 3 && e.msg.contains("one frequency"), "{e:?}");
+        let e = err_of("loop {\n  digitalWrite(PA1)\n}\n");
+        assert!(e.line == 2 && e.msg.contains("takes 2 values"), "{e:?}");
+        let e = err_of("loop {\n  while (g(1)) { }\n}\nfn g(x) { return x }\n");
+        assert!(e.line == 2 && e.msg.contains("while condition"), "{e:?}");
+        let e = err_of("loop {\n  x = 1 +\n}\n");
+        assert!(e.line == 2, "{e:?}");
+        let e = err_of("setup {\n  x = 1\n");
+        assert!(e.line == 1 && e.msg.contains("no matching }"), "{e:?}");
+        let e = err_of("loop { }\nloop { }\n");
+        assert!(e.line == 2 && e.msg.contains("one loop"), "{e:?}");
+        let e = err_of("on(B, SOMETIMES) { }\n");
+        assert!(e.line == 1 && e.msg.contains("RISING, FALLING or CHANGE"), "{e:?}");
+        let e = err_of("every(100) { }\n");
+        assert!(e.line == 1 && e.msg.contains("every(50us)"), "{e:?}");
+    }
+
+    #[test]
+    fn typo_gets_a_suggestion() {
+        let e = err_of("pin LED out\nloop\n  LDE toggle\nend\n");
+        assert!(e.msg.contains("Did you mean LED"), "{e:?}");
+        let e = err_of("loop {\n  delya(5)\n}\n");
+        assert!(e.msg.contains("Did you mean delay"), "{e:?}");
+        let e = err_of("pin POTENTIOMETER analog\nloop\n  x = POTENTIOMETRE\n  wait 1ms\nend\n");
+        assert!(e.msg.contains("Did you mean POTENTIOMETER"), "{e:?}");
+    }
+
+    #[test]
+    fn pins_are_found_even_when_the_program_has_an_error() {
+        let p = pin_specs_of("pin A = PA0 analog\nloop {\n  digitalWrite(B, 1 +\n}\n");
+        assert_eq!(p, [("A".to_string(), 'l', Some("PA0".to_string())), ("B".to_string(), 'r', None)]);
+    }
+
+    fn pin_specs_of(code: &str) -> Vec<(String, char, Option<String>)> {
+        scan_pins(code).into_iter().map(|p| (p.name, p.side, p.phys)).collect()
+    }
+
+    #[test]
+    fn roles_and_sides_follow_the_use() {
+        let p = pin_specs_of("loop {\n  a = analogRead(AIN)\n  digitalWrite(OUT1, a > 100)\n  if (digitalRead(BTN) == LOW) pwm(FAN, 20kHz, 0.5)\n}\nconst LED = PA5\nsetup { pinMode(LED, OUTPUT); pinMode(IN2, INPUT_PULLUP) }\n");
+        let names: Vec<&str> = p.iter().map(|x| x.0.as_str()).collect();
+        assert_eq!(names, ["AIN", "OUT1", "BTN", "FAN", "LED", "IN2"]);
+        let sides: String = p.iter().map(|x| x.1).collect();
+        assert_eq!(sides, "lrlrrl");
+        assert_eq!(p[4].2.as_deref(), Some("PA5"));
+    }
+
+    #[test]
+    fn the_old_style_is_left_alone() {
+        let code = "pin LED out\npin BTN in pullup\nloop\n  if BTN is low\n    LED on\n  else\n    LED off\n  end\n  wait 10ms\nend\n";
+        assert!(!needs_lowering(code));
+        assert!(needs_lowering("pin LED out\nloop\n  LED on\n  digitalWrite(LED, 1)\nend\n") == true);
+    }
+
+    #[test]
+    fn mixed_old_and_new_statements_run_together() {
+        // old statements (`LED on`, `wait 10ms`, `end`) inside a program that uses the new calls
+        let p = compile("pin LED out\npin BTN in pullup\nloop\n  if digitalRead(BTN) == LOW\n    LED on\n  else\n    LED off\n  end\n  wait 10ms\nend\n").unwrap();
+        assert_eq!(p.pins.len(), 2);
+    }
+
+    #[test]
+    fn inferred_pwm_frequency_comes_from_the_first_call_and_dt_from_the_rate() {
+        let t = lower("every(20kHz) { x = dt }\nloop { pwm(P, 25kHz, 0.5); pwm(P, 25000, 0.4) }\n").unwrap().text();
+        assert!(t.contains("pin P pwm 25kHz"), "{t}");
+        assert!(t.contains("x = ( 1 / 20kHz )"), "{t}");
     }
 }

@@ -818,7 +818,7 @@ export class Editor {
       const pins = src && src.id === g.part.id ? src.pins : g.part.pins;
       pinCols.length = 0;
       for (let k = 0; k < pins.length; k++) pinCols.push(this.vcol(vXY(pins[k][0], pins[k][1])));
-      if (f && g.idx < f.pinI.length) g.s.live = { i: f.pinI[g.idx]?.[0], pinI: f.pinI[g.idx], extra: f.extra?.[g.part.id] };
+      if (f && g.idx < f.pinI.length) g.s.live = { i: f.pinI[g.idx]?.[0], pinI: f.pinI[g.idx], pinV: g.s.type === 'mcu' ? pins.map((q: [number, number]) => vXY(q[0], q[1])) : undefined, extra: f.extra?.[g.part.id] };
       ctx.save();
       ctx.transform(g.m[0], g.m[1], g.m[2], g.m[3], g.m[4], g.m[5]);
       drawSymbol(this.pen, g.def, g.s);

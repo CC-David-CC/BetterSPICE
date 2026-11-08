@@ -157,17 +157,25 @@ fn is_ident(s: &str) -> bool {
 /// " Did you mean X?" for a name that is not known (edit distance of at most a third of the length, 1 to 2).
 pub fn did_you_mean(name: &str, cands: &[&str]) -> String {
     fn dist(a: &str, b: &str) -> usize {
+        // edit distance with swapped neighbours counting once (LDE for LED)
         let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
-        let mut prev: Vec<usize> = (0..=b.len()).collect();
-        for i in 1..=a.len() {
-            let mut cur = vec![i];
-            for j in 1..=b.len() {
-                let sub = prev[j - 1] + (a[i - 1] != b[j - 1]) as usize;
-                cur.push(sub.min(prev[j] + 1).min(cur[j - 1] + 1));
-            }
-            prev = cur;
+        let mut m = vec![vec![0usize; b.len() + 1]; a.len() + 1];
+        for (i, row) in m.iter_mut().enumerate() {
+            row[0] = i;
         }
-        prev[b.len()]
+        for j in 0..=b.len() {
+            m[0][j] = j;
+        }
+        for i in 1..=a.len() {
+            for j in 1..=b.len() {
+                let sub = m[i - 1][j - 1] + (a[i - 1] != b[j - 1]) as usize;
+                m[i][j] = sub.min(m[i - 1][j] + 1).min(m[i][j - 1] + 1);
+                if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                    m[i][j] = m[i][j].min(m[i - 2][j - 2] + 1);
+                }
+            }
+        }
+        m[a.len()][b.len()]
     }
     let lim = (name.chars().count() / 3).clamp(1, 2);
     let mut best: Option<(usize, &str)> = None;

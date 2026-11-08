@@ -223,3 +223,144 @@ fn errors_name_the_line_and_the_source_column() {
     assert!(m.contains("line 3") && m.contains("A is an analog input"), "{m}");
 }
 
+
+// ---- language detection
+
+/// The rule before the explicit tag: any `fn name(` anywhere in the text, comments and strings included.
+fn old_is_rhai(code: &str) -> bool {
+    let b = code.as_bytes();
+    let mut i = 0;
+    while let Some(k) = code[i..].find("fn ") {
+        let s = i + k;
+        let before_ok = s == 0 || !(b[s - 1].is_ascii_alphanumeric() || b[s - 1] == b'_');
+        let rest = code[s + 3..].trim_start();
+        let name: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        if before_ok && !name.is_empty() && rest[name.len()..].trim_start().starts_with('(') {
+            return true;
+        }
+        i = s + 3;
+    }
+    false
+}
+
+fn bsc_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            if !p.ends_with("target") && !p.ends_with("node_modules") {
+                bsc_files(&p, out);
+            }
+        } else if p.extension().is_some_and(|x| x == "bsc") {
+            out.push(p);
+        }
+    }
+}
+
+/// Every program of an `mcu` part in the repository's examples and projects keeps the language it runs in today.
+#[test]
+fn every_shipped_program_keeps_its_language() {
+    use bs_engine::devices::ext::mcu_lang::{detect, Lang};
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    for d in ["examples", "projects", "library/examples"] {
+        bsc_files(&root.join(d), &mut files);
+    }
+    let (mut seen, mut rhai) = (0, 0);
+    for f in files {
+        let Ok(txt) = std::fs::read_to_string(&f) else { continue };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&txt) else { continue };
+        let Some(parts) = v.get("parts").and_then(|p| p.as_array()) else { continue };
+        for p in parts {
+            if p.get("type").and_then(|t| t.as_str()) != Some("mcu") {
+                continue;
+            }
+            let Some(code) = p.get("p").and_then(|q| q.get("code")).and_then(|c| c.as_str()) else { continue };
+            if code.trim().is_empty() {
+                continue;
+            }
+            seen += 1;
+            let now = detect(code, None) == Lang::Rhai;
+            rhai += now as usize;
+            assert_eq!(old_is_rhai(code), now, "{} part {}: the language changed", f.display(), p.get("id").and_then(|i| i.as_str()).unwrap_or("?"));
+        }
+    }
+    println!("{seen} mcu programs checked, {rhai} in Rhai");
+}
+
+#[test]
+fn detection_ignores_comments_and_strings_and_honours_the_tag() {
+    use bs_engine::devices::ext::mcu_lang::{detect, Lang};
+    // a comment or a string with `fn foo(` no longer turns the MCU language into Rhai
+    assert_eq!(detect("// fn foo(x) is not used\npin LED out\nloop\n  LED toggle\n  wait 1ms\nend\n", None), Lang::Mcu);
+    assert_eq!(detect("pin LED out\nprint \"fn foo(\"\nloop\n  wait 1ms\nend\n", None), Lang::Mcu);
+    assert_eq!(detect("/* fn step(s, t, ain) */\npin LED out\n", None), Lang::Mcu);
+    // the legacy Rhai programs stay Rhai
+    assert_eq!(detect("fn init(s) { }\nfn step(s, t, ain) {\n  dout(0, true);\n}\n", None), Lang::Rhai);
+    assert_eq!(detect("fn helper(x) { x * 2 }\nfn step(s, t, ain) { pwm(0, 1e5, helper(0.2)); }\n", None), Lang::Rhai);
+    assert_eq!(detect("fn go(x) { x }\n", None), Lang::Rhai);
+    // a user function in the MCU language is not Rhai, whatever it is called
+    assert_eq!(detect("pin LED out\nfn blinkOnce() {\n  toggle(LED)\n}\nloop { blinkOnce(); delay(5ms) }\n", None), Lang::Mcu);
+    assert_eq!(detect("fn clamp01(x) { return clamp(x, 0, 1) }\nloop { digitalWrite(PA1, clamp01(0.3)) }\n", None), Lang::Mcu);
+    // the explicit tag wins
+    assert_eq!(detect("pin LED out\nloop\nend\n", Some("rhai")), Lang::Rhai);
+    assert_eq!(detect("fn init(s) { }\nfn step(s, t, ain) { }\n", Some("mcu")), Lang::Mcu);
+    assert_eq!(detect("fn init(s) { }\nfn step(s, t, ain) { }\n", Some("auto")), Lang::Rhai);
+}
+
+// ---- pins, aliases, board names
+
+#[test]
+fn aliases_name_the_chip_pin_and_board_names_work_on_presets() {
+    // Uno-style names on the ATmega328P: D13 is PB5 (pin 17 of the package), A0 is PC0 (pin 23)
+    let code = "pin LED = D13 out\npin POT = A0 analog\nloop {\n  digitalWrite(LED, analogRead(POT) > 2048)\n  delay(1)\n}\n";
+    let names = 32;
+    let mut pins: Vec<&str> = vec![""; names];
+    pins[3] = "v"; // VCC_4
+    pins[2] = "0"; // GND_3
+    pins[4] = "0"; // GND_5
+    pins[16] = "led"; // PB5
+    pins[22] = "pot"; // PC0
+    let c = net_var(
+        &[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &pins, prog(code)), ("R1", "res", &["led", "0"], r#"{"r":100000}"#), ("R2", "res", &["v", "pot"], r#"{"r":10000}"#), ("R3", "res", &["pot", "0"], r#"{"r":4000}"#)],
+        &[("U1", "atmega328p_tqfp32")],
+    );
+    let w = analysis::tran(&c, 5e-3, 1e-5).unwrap();
+    // pot at 3.3 * 4 / 14 = 0.94 V is below half scale: LED low; swap the divider to see it high
+    assert!(wave_at(&w, "V(led)", 4e-3) < 0.1);
+    let c = net_var(
+        &[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &pins, prog(code)), ("R1", "res", &["led", "0"], r#"{"r":100000}"#), ("R2", "res", &["v", "pot"], r#"{"r":4000}"#), ("R3", "res", &["pot", "0"], r#"{"r":10000}"#)],
+        &[("U1", "atmega328p_tqfp32")],
+    );
+    let w = analysis::tran(&c, 5e-3, 1e-5).unwrap();
+    assert!(wave_at(&w, "V(led)", 4e-3) > 3.0);
+}
+
+#[test]
+fn a_pin_that_is_not_on_the_chip_names_what_is_near() {
+    let mut pins: Vec<&str> = vec![""; 8];
+    pins[3] = "0";
+    pins[7] = "v";
+    let c = net_var(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &pins[..], prog("pin LED = PB9 out\nLED on\n"))], &[("U1", "attiny85_dip8")]);
+    let e = analysis::op(&c).unwrap_err();
+    assert!(e.iter().any(|d| d.message.contains("PB9 is not a pin of this chip")), "{e:#?}");
+}
+
+/// Every template of the Code tab (ui/src/panels/inspector/mculang.ts) compiles.
+#[test]
+fn every_code_tab_template_compiles() {
+    use bs_engine::devices::ext::mcu_lang::compile;
+    let src = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/src/panels/inspector/mculang.ts")).unwrap().replace("\r\n", "\n");
+    let mut n = 0;
+    for chunk in src.split("{ name: '").skip(1) {
+        let Some((name, rest)) = chunk.split_once("', code: `") else { continue };
+        let Some((code, _)) = rest.split_once("` }") else { continue };
+        // `${RECEIVER_UART}` is a block of comments in the TS source
+        let code: String = code.lines().filter(|l| !l.trim_start().starts_with("${")).collect::<Vec<_>>().join("\n");
+        n += 1;
+        if let Err(e) = compile(&code) {
+            panic!("template {name} line {} col {}: {}", e.line, e.col, e.msg);
+        }
+    }
+    assert!(n >= 14, "{n} templates found");
+}

@@ -10,7 +10,7 @@ export interface SymState {
   /** pin positions in local px (canonical orientation) */
   pins: Pt[];
   /** live values when simulating */
-  live?: { i?: number; pinI?: ArrayLike<number>; extra?: Record<string, number> };
+  live?: { i?: number; pinI?: ArrayLike<number>; /** voltage at each pin */ pinV?: ArrayLike<number>; extra?: Record<string, number> };
 }
 
 /** A lead from a pin into the body; drawn in the pin's voltage colour, current dots run along it. */

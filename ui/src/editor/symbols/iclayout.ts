@@ -4,7 +4,15 @@
 import type { Pt } from '../../engine/types';
 
 export type Side = 'l' | 'r' | 't' | 'b';
-export interface IcPin { name: string; side: Side }
+export interface IcPin {
+  name: string; side: Side;
+  /** second, smaller label drawn next to the lead: what the program calls this pin (`VOUT_SENSE` on PA0), or the chip pin it is wired to */
+  alias?: string;
+  /** the name the engine uses for this pin in its readouts (`<key>_duty`); the pin name by default */
+  key?: string;
+  /** what the program makes of the pin: out, in, analog, dac, pwm or bus (the pin colours and the pin map follow it) */
+  role?: string;
+}
 export interface IcSpec {
   title: string;
   pins: IcPin[];
