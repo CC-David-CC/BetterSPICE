@@ -165,6 +165,8 @@ Most imported boards draw straight away. Fewer solve a DC operating point on the
 
 Connect Claude Code through `bspice mcp`, or any tool through the WebSocket control API. The agent edits the circuit you have open: the top bar says what it is doing, its cursor marks the part, and the Activity tab logs each edit. You can see every change as it happens.
 
+From the next release (in the source now), scripts and agents without MCP use the same tools from the shell: `bspice app add-part res --at 10,0`, `bspice app simulate tran --stop 10m`, `bspice app screenshot -o shot.png`. Each command prints JSON, and `bspice app help` lists them all.
+
 ## 644 circuits to start from
 
 <img src="docs/manual/img/examples.jpg" width="100%" alt="The example browser">
@@ -175,20 +177,22 @@ Press **E**. The examples run from a voltage divider to switching converters, PL
 
 BetterSPICE is in beta and this repository is private until the beta ends. Every file below is on the [releases page](https://github.com/arwidcool/BetterSPICE/releases), with a `SHA256SUMS.txt` beside it.
 
-| System | Download | Size | Updates |
+**Full** includes the vendor model library. **App only** is the program alone, and the library can be added later.
+
+| System | Full | App only | Updates |
 |---|---|---|---|
-| **Windows** 10 and 11, x64 | [Setup 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Windows-Setup.exe), then **Help > Check for updates** brings it to 0.2.3 | 75 MB | In the app |
-| **macOS** 11 or later, Apple Silicon | [Full installer 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-macOS-arm64-Full.pkg): the app in Applications and the whole model library, in one install | 825 MB | In the app, about 55 MB. The library stays |
-| | [App only, .dmg 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-macOS-arm64.dmg) | 55 MB | In the app |
-| **Linux**, x86-64 | [AppImage Full 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-Full-x86_64.AppImage), with the model library | 449 MB | Replace the file |
-| | [AppImage, app only 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-x86_64.AppImage) | 136 MB | Replace the file |
-| **Ubuntu 24.04** | `.deb` from the installer folder, then [the 0.2.2 patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-deb-Patch) | patch 58 MB | In the app |
-| **Arch Linux** | `pacman` packages from the installer folder, then [the 0.2.2 patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Arch-Patch) | patch 55 MB | In the app |
-| **NixOS** | Flake or prebuilt closure from the installer folder, 0.2.1 | | New flake |
+| **Windows** 10 and 11, x64 | [Full setup 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Windows-Full-Setup.exe), 1,037 MB | [Setup 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Windows-Setup.exe), 75 MB. Library later: [Model Library setup](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Model-Library-Setup.exe), 898 MB | In the app, to 0.2.3 |
+| **macOS** 11 or later, Apple Silicon | [Full installer 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-macOS-arm64-Full.pkg), 825 MB: the app in Applications and the library in one install | [.dmg 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-macOS-arm64.dmg), 55 MB | In the app, about 55 MB. The library stays |
+| **Ubuntu 24.04** and other Debian-based systems | [Full .deb 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Linux-Full-amd64.deb), 821 MB | [.deb 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Linux-amd64.deb), 60 MB. Library later: [library .deb](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Model-Library-all.deb), 507 MB | In the app, to 0.2.2 |
+| **Arch Linux** and derivatives | Three packages, installed together with `sudo pacman -U ./betterspice-*.pkg.tar.zst`: [betterspice-full](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-full-0.2.1-1-x86_64.pkg.tar.zst), [betterspice](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-0.2.1-1-x86_64.pkg.tar.zst) (53 MB), [betterspice-models](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-models-0.2.1-1-x86_64.pkg.tar.zst) (607 MB) | [betterspice](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-0.2.1-1-x86_64.pkg.tar.zst) alone, 53 MB. [Arch notes](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Arch-README.md) | In the app, to 0.2.2 |
+| **NixOS** and Nix | [Prebuilt closure](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-full-closure-x86_64-linux.nar.zst), 868 MB: import it and nothing is built ([store paths](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-NixOS-STORE-PATHS.txt)) | [Flake 0.2.1](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/betterspice-flake-0.2.1.tar.gz), 41 MB, builds on your machine. The full build also needs the [library zip](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-Model-Library.zip), 897 MB. [NixOS notes](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/BetterSPICE-0.2.1-NixOS-README.md) | A new flake |
+| **Any Linux**, x86-64 | [AppImage Full 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-Full-x86_64.AppImage), 449 MB | [AppImage 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-x86_64.AppImage), 136 MB. On NixOS: [run-betterspice-nixos.sh](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/run-betterspice-nixos.sh) | Replace the file |
 
-**0.2.3 is out for Windows only so far.** Its changes are all in how AI agents connect to the window, so the 0.2.2 builds for macOS and Linux have everything else. A copy already installed on Windows can also take the [0.2.3 patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.3/BetterSPICE-0.2.3-Windows-Patch.exe) (54 MB) directly.
+**Patches for a copy that is already installed**, the same files the app downloads itself: [Windows 0.2.3](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.3/BetterSPICE-0.2.3-Windows-Patch.exe) (54 MB), [Debian 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Linux-deb-Patch) (58 MB) and [Arch 0.2.2](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.2/BetterSPICE-0.2.2-Arch-Patch) (55 MB). Checksums of the installers are in [SHA256SUMS-installers.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/SHA256SUMS-installers.txt).
 
-The setups are not code-signed yet, so Windows SmartScreen asks once, and on a Mac you allow the first start in System Settings > Privacy & Security > Open Anyway. **Full** packages include the model library, and **app-only** ones can add it later.
+**0.2.3 is out for Windows only so far.** Its changes are all in how AI agents connect to the window, so the 0.2.2 builds for macOS and Linux have everything else.
+
+The setups are not code-signed yet, so Windows SmartScreen asks once, and on a Mac you allow the first start in System Settings > Privacy & Security > Open Anyway.
 
 ### Updates
 
