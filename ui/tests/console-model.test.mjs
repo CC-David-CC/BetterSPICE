@@ -82,8 +82,8 @@ test('copy and save text: one line per group, tab separated, with the repeat cou
   assert.equal(t.length, 7);
   const c = t[0].split('\t');
   assert.equal(c.length, 5); assert.equal(c[1], 't = 1 ms'); assert.equal(c[2], 'U1'); assert.equal(c[3], 'INFO'); assert.equal(c[4], 'duty = 0.5 (x3)');
-  assert.equal(t[5].split('\t')[3], 'INFO');
-  assert.equal(t[6].split('\t')[3], 'ERROR');
+  assert.equal(t[4].split('	')[3], 'INFO'); assert.equal(t[5].split('	')[3], 'ERROR');
+  assert.equal(t[6].split('	')[3], 'WARN');
 });
 
 test('a click names the part: the part field, else a part id found in the text', () => {
