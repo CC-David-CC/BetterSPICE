@@ -1,5 +1,6 @@
 // Analysis result shapes shared by the setup dialog, the waveform viewer and the engine adapter.
-export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft';
+import type { TolResult } from './tolerance';
+export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol';
 
 export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string }
 /** x axis values in `t` (time, frequency or swept value). `series` is what the plot shows: the circuit's probes and
@@ -15,6 +16,8 @@ export type AnalysisResult = (
   | { kind: 'tran' | 'dc' | 'step' | 'fft'; waves: Waves; elapsedMs: number }
   | { kind: 'ac'; bode: BodeResult; elapsedMs: number }
   | { kind: 'op'; op: OpResult; elapsedMs: number }
+  /** (`waves` stays empty: the code that reads the waveforms of a result then sees a plot with no traces) */
+  | { kind: 'tol'; waves: Waves; tol: TolResult; elapsedMs: number }
 ) & {
   /** produced by the preview generator, not the engine */ synthetic?: boolean;
   /** an accurate-mode (ngspice, vendor models) run */ ngspice?: boolean;

@@ -17,7 +17,7 @@ import type { AnalysisKind, AnalysisResult, Params } from './types';
 
 export const analysisKind = signal<AnalysisKind>('tran');
 export const analysisParams = signal<Record<AnalysisKind, Params>>({
-  tran: defaults('tran'), ac: defaults('ac'), dc: defaults('dc'), op: defaults('op'), step: defaults('step'), fft: defaults('fft'),
+  tran: defaults('tran'), ac: defaults('ac'), dc: defaults('dc'), op: defaults('op'), step: defaults('step'), fft: defaults('fft'), tol: defaults('tol'),
 });
 /** The result the selected analysis tab shows: that tab's own last result (each tab keeps its own, see below). */
 export const analysisResult = signal<AnalysisResult | null>(null);
@@ -46,6 +46,7 @@ function setupWords(kind: AnalysisKind, p: Params): string {
   if (kind === 'ac') return `${p.source?.trim() ? `${p.source} · ` : ''}${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
   if (kind === 'dc') { const u = root.peek().parts.find(x => x.id === (p.source ?? '').trim())?.type.startsWith('i') ? 'A' : 'V'; return `${p.source} ${e(p.start, u)} to ${e(p.stop, u)}`; }
   if (kind === 'step') return `${p.param} = ${p.values}`;
+  if (kind === 'tol') return `${p.mode === 'worst' ? 'worst case' : `${p.runs} runs, seed ${p.seed}`} of ${KIND_LABEL[(p.base as AnalysisKind) in KIND_LABEL ? (p.base as AnalysisKind) : 'tran'].toLowerCase()}`;
   if (kind === 'fft') return p.signal || 'first probe';
   return '';
 }
@@ -69,9 +70,9 @@ export function setParam(kind: AnalysisKind, key: string, value: string) {
 }
 
 /** Where each analysis setup is saved in the circuit file (doc.sim.<key>), so it opens with the circuit. */
-const SIM_KEY: Record<AnalysisKind, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op', step: 'step', fft: 'fft' };
+const SIM_KEY: Record<AnalysisKind, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op', step: 'step', fft: 'fft', tol: 'tol' };
 /** Setup fields saved as numbers (the engines read sim.simulate.stop / sim.ac.fStart ... as numbers). */
-const NUMERIC = new Set(['stop', 'start', 'maxStep', 'fStart', 'fStop', 'ppd', 'step', 'points', 'from']);
+const NUMERIC = new Set(['stop', 'start', 'maxStep', 'fStart', 'fStop', 'ppd', 'step', 'points', 'from', 'runs', 'seed']);
 let ownWrite = false;
 /** Write a setup into the circuit (one undo step per burst of typing; the document shows as edited). Keys the file
  *  has that the setup does not know (sim.simulate.options ...) are kept; a value that is not a number yet is not. */
@@ -165,7 +166,7 @@ export async function runCurrentAnalysis() {
   }, 250);
   try {
     const p = analysisParams.value;
-    const r = await runAnalysis(kind, p[kind], p.tran, extraProbes.value, { all: showAllSignals.value, sweep: kind === 'step' && (p.step.base === 'ac' || p.step.base === 'dc') ? p[p.step.base] : undefined });
+    const r = await runAnalysis(kind, p[kind], p.tran, extraProbes.value, { all: showAllSignals.value, sweep: kind === 'step' && (p.step.base === 'ac' || p.step.base === 'dc') ? p[p.step.base] : undefined, tol: kind === 'tol' ? { ac: p.ac, dc: p.dc, op: p.op } : undefined });
     // the circuit changed while it ran: its waveforms belong to the previous circuit
     if (gen !== runGen) { showToast(`The circuit changed while the ${kindInText(kind)} ran; its result was discarded.`, 5000); return; }
     const run: RunInfo = { kind, desc: setupWords(kind, p[kind]), at: Date.now(), ms: r.elapsedMs, parts: root.peek().parts, wires: root.peek().wires };
@@ -445,6 +446,7 @@ function docDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number; 
   const sp = parts.find(x => x.id === p.dc.source), sv = Number(sp?.type === 'idc' ? sp.p?.i : sp?.type === 'vdc' ? sp.p?.v : NaN);
   if (isFinite(sv) && sv !== 0) { const stop = +(2 * sv).toPrecision(2); p.dc.stop = engText(stop); p.dc.step = engText(+(stop / 500).toPrecision(1)); }
   const probes: { label: string }[] = (d as any).probes ?? [];
+  p.tol = { ...defaults('tol') };
   p.fft = { ...defaults('fft') };
   if (!probes.some(x => x.label === p.fft.signal)) p.fft.signal = probes[0]?.label ?? '';
   // "Use data from" inside the run: half the transient when the default is past it

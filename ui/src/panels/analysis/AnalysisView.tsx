@@ -7,6 +7,8 @@ import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { downloadText, csvField, saveUserFile } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
+import { TolView } from './TolView';
+import { MeasurePanel } from '@/panels/measure/MeasurePanel';
 import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace } from './state';
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
@@ -197,7 +199,7 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   );
 }
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol'];
 /** the data type of a trace name dragged between the panes of the transient plot (not the live scope's, whose drop would move a probe) */
 const AN_DRAG = 'application/x-bs-an-trace';
 
@@ -533,7 +535,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
           ? <div class="an-empty" role="status"><b>Simulating…</b><span><button class="btn2 sm" onClick={cancelAnalysis}>Cancel</button></span></div>
           : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button></span></div>)}
         {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
-        {r && shown && !shown.series.length && (
+        {r?.kind === 'tol' && <TolView r={r} />}
+        {r && r.kind !== 'tol' && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
@@ -552,6 +555,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           </table>
         )}
       </div>
+      {r && <MeasurePanel r={r} />}
       {picker && canPick && <TracePicker heading="Plot: click to add, ✓ to take off" label="Add or remove traces on the plot" at={picker} doc={picker.doc} row={rowOf} onToggle={it => { void togglePick(it); }} onClose={() => setPicker(null)}
         note="Nets and parts the run did not save are added by a new run: a quick one starts at once, a long one waits for Run again." />}
       {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} only={menu.only} removed={ov.removed.length} scale={scaleMode} limits={limits} stacked={stackedEff} panes={isTran ? { n: paneCount, custom } : undefined} split={split} overlay={overlay} canOverlay={overlayable}

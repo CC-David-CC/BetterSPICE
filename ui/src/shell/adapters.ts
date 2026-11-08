@@ -18,6 +18,8 @@ import * as D from '@/agent/desktop';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
 import { flatten, hasSheets, pathPrefix, withAuxLabels } from '@/editor/flatten';
 import type { BscProbe } from '@/engine/types';
+import { runTolerance, TolError } from '@/panels/analysis/toleranceRun';
+import type { MeasureDef } from '@/panels/measure/measure';
 
 function resampleTo(t: ArrayLike<number>, v: ArrayLike<number>, to: ArrayLike<number>): Float64Array {
   const out = new Float64Array(to.length);
@@ -220,7 +222,7 @@ export function analysisDoc(): { doc: Doc; offset: (at: [number, number]) => [nu
 
 /** `all`: also keep every signal of the run for the "All signals" view (a WASM transient then runs in full instead of
  *  computing only the probed series). `sweep`: the AC / DC tab's setup, for a parameter step that repeats that sweep. */
-export interface RunOpts { all?: boolean; sweep?: Params }
+export interface RunOpts { all?: boolean; sweep?: Params; /** the AC / DC / operating point tabs' setups, for a tolerance analysis that repeats one of them */ tol?: { ac: Params; dc: Params; op: Params } }
 
 /** Run an analysis on the open circuit. The result's plotted series are the circuit's probes plus `extra` (traces
  *  cross-probed from the Analysis view), never every net at once; `waves.all` / `bode.all` keep the full set when
@@ -269,6 +271,7 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
   // a stop time of 0 or less gets its own message from the transient core ("Simulate for" must be greater than zero)
   if (kind === 'tran' && n(params.stop, 0.2) > 0 && n(params.start, 0) >= n(params.stop, 0.2)) throw new Error('"Start saving at" must be earlier than the stop time, or nothing is kept. Fix it in the setup (F6).');
   const probes = plotted(d, extra);
+  if (kind === 'tol') return engineTolerance(d, params, tran, extra, probes, opts.tol);
   // a long transient of a big plain circuit would come back from the native engine with every net and current
   // (signals x steps doubles as one JSON string): the WASM pool computes only the probed series of the same engine
   const huge = async () => {
@@ -297,6 +300,43 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
   }
   const r = await builtInAnalysis(kind, params, tran, extra, opts, d, probes, n);
   return fallback ? { ...r, note: joinNotes(fallback, r.note) } : r;
+}
+
+/** Tolerance analysis on the built-in engine (the WASM pool, like a parameter step: a circuit with vendor models runs with their
+ *  fitted models). The runs of the chosen analysis come from toleranceRun.ts; the AC, DC and operating-point runs are made here. */
+async function engineTolerance(d: Doc, p: Params, tran: Params, extra: BscProbe[], probes: BscProbe[], setups?: { ac: Params; dc: Params; op: Params }): Promise<AnalysisResult> {
+  const t0 = performance.now();
+  const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
+  const base = (['tran', 'ac', 'dc', 'op'] as const).find(b => b === p.base) ?? 'tran';
+  const sp = base === 'ac' ? setups?.ac : base === 'dc' ? setups?.dc : setups?.op;
+  const saved = ((C.root.peek().measurements as MeasureDef[] | undefined) ?? []).filter(m => m && typeof m.name === 'string' && typeof m.kind === 'string');
+  analysisProgress.value = 0;
+  try {
+    const tol = await runTolerance({
+      doc: d, extra, saved,
+      setup: { base, mode: p.mode === 'worst' ? 'worst' : 'mc', n: Math.round(n(p.runs, 200)), seed: Math.max(0, Math.round(n(p.seed, 1))), metric: (p.metric ?? '').trim() },
+      tran: { stop: n(tran.stop, 0.2), maxStep: n(tran.maxStep, 1e-6), start: n(tran.start, 0) },
+      progress: x => { analysisProgress.value = x; },
+      sweepMany: async (docs, limit, each) => {
+        const params = sp ?? {};
+        return inParallel(docs, limit, async dv => {
+          try {
+            const r = base === 'op' ? await engineOp(dv) : await wasmSweep(base as 'ac' | 'dc', params, dv, probes);
+            if (!r) return { error: 'The WASM engine is not loaded.' };
+            return base === 'op' ? r : await withProbes(r, d, probes, params);
+          } catch (e) {
+            const msg = (e as Error)?.message ?? String(e);
+            if (/cancelled/i.test(msg)) throw e;
+            return { error: msg };
+          }
+        }, k => each(k));
+      },
+    });
+    runThreads = Math.min(poolThreads(), 6);
+    return { kind: 'tol', waves: { t: new Float64Array(0), series: [] }, tol, elapsedMs: performance.now() - t0 };
+  } catch (e) {
+    throw e instanceof TolError ? new Error(e.message) : e;
+  } finally { analysisProgress.value = null; }
 }
 
 /** The built-in engine's run of an analysis (WASM pool / live engine; Cadence-encrypted parts use their fitted models). */

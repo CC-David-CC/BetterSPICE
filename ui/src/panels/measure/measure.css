@@ -1,0 +1,21 @@
+/* Named measurements table and editor (Analysis view). */
+.ms { flex: none; border-top: 1px solid var(--rule); background: var(--surface); }
+.ms-h { display: flex; align-items: center; gap: 10px; padding: 6px 14px; }
+.ms-h .grow { flex: 1; }
+.ms-t { font-weight: 600; color: var(--text); }
+.ms-b { padding: 0 14px 10px; max-height: 280px; overflow: auto; }
+.ms-empty { margin: 4px 0 8px; color: var(--muted); font-size: 12px; }
+.ms-tab { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ms-tab th { text-align: left; color: var(--muted); font-weight: 500; padding: 3px 10px 3px 0; border-bottom: 1px solid var(--rule); }
+.ms-tab td { padding: 4px 10px 4px 0; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; vertical-align: top; }
+.ms-lim { color: var(--muted); }
+.ms-note { color: var(--muted); font-size: 11px; }
+.ms-act { white-space: nowrap; text-align: right; }
+.ms-badge { display: inline-block; padding: 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; border-radius: var(--radius-surface); }
+.ms-badge.pass { color: var(--on-accent); background: var(--ok); }
+.ms-badge.fail { color: #fff; background: var(--danger); }
+.ms-ed { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 14px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.ms-ed label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); }
+.ms-ed .input { width: 100%; }
+.ms-help { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--muted); }
+.ms-btns { grid-column: 1 / -1; display: flex; gap: 8px; }
