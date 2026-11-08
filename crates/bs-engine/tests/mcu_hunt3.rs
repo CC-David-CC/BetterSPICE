@@ -151,3 +151,13 @@ fn character_constants_are_their_codes_and_the_line_style_reads_a_remainder_too(
     assert!(d.is_empty(), "{d:?}");
     assert_eq!(lg[0], "1 0.5");
 }
+
+#[test]
+fn micros_and_millis_are_whole_numbers_of_the_elapsed_time() {
+    // delay(100us) five times: 0, 100, 200, 300, 400 (the float clock must not read 99)
+    let (lg, d) = run_prog("pin O out\nloop { Serial.println(micros()); delay(100us) }\n", &["v", "0", "o"], 1e-3);
+    assert!(d.is_empty(), "{d:?}");
+    assert_eq!(lg[..6].join(" "), "0 100 200 300 400 500");
+    let (lg, _) = run_prog("pin O out\nloop { Serial.println(millis()); delay(1) }\n", &["v", "0", "o"], 12e-3);
+    assert_eq!(lg[..10].join(" "), "0 1 2 3 4 5 6 7 8 9");
+}

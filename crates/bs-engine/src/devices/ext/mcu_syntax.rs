@@ -951,7 +951,8 @@ impl Em {
                                 if !raw_args.is_empty() {
                                     return err_at(t, format!("{name}() takes nothing"));
                                 }
-                                for s in ["(", "floor", "(", "time", "*", if name == "millis" { "1000" } else { "1000000" }, ")", ")"] {
+                                // the clock is a float sum of steps: a nanosecond of slack keeps 100 us from reading 99
+                                for s in ["(", "floor", "(", "time", "*", if name == "millis" { "1000" } else { "1000000" }, "+", "0.001", ")", ")"] {
                                     out.push(syn(s, t));
                                 }
                             }
