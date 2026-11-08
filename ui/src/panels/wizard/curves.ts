@@ -86,6 +86,8 @@ export function readAxis(raw: string, unit: string, opt: { headerFactor?: number
   let s = (raw ?? '').replace(/−/g, '-').replace(/ /g, ' ').trim();
   if (!s) return {};
   s = s.replace(/^[~≈<>≤≥±]+\s*/, '').replace(/^(typ\.?|max\.?|min\.?)\s*/i, '');
+  // a footnote mark ("2.5*", "2.5†", "2.5²") or a trailing qualifier ("2.5 typ", "2.5 (max)") is not part of the number
+  s = s.replace(/[*†‡¹²³⁴⁵⁶⁷⁸⁹⁰]+$/, '').replace(/\s*\((?:typ|max|min)\.?\)$/i, '').replace(/\s+(?:typical|typ|maximum|max|minimum|min)\.?$/i, '').trim();
   const m = NUM_RE.exec(s.replace(/(\d)\s+(?=\d{3}\b)/g, '$1'));
   if (!m) return { err: `"${raw.trim()}" is not a number (examples: 4.7k, 250m, 1e-3, 2,5)` };
   const num = plainNumber(m[0], opt.decimalComma);
@@ -249,12 +251,35 @@ function headerTokens(line: string): string[] {
   return out;
 }
 
+/** CSV with quotes ("1,5";"2,5" or "1.5","2.5"): the cells are unquoted and rejoined with tabs, so a comma inside a cell survives.
+ *  Text with an odd number of quotes on a line (an inch mark) is left alone. */
+export function unquoteCsv(text: string): string {
+  if (!text.includes('"')) return text;
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  if (lines.some(l => (l.match(/"/g) ?? []).length % 2)) return text;
+  const counts: Record<string, number> = { '\t': 0, ';': 0, ',': 0 };
+  let q = false;
+  for (const c of text) { if (c === '"') q = !q; else if (!q && c in counts) counts[c]++; }
+  const delim = counts['\t'] ? '\t' : counts[';'] ? ';' : ',';
+  return lines.map(l => {
+    const cells: string[] = []; let cur = '', inq = false;
+    for (let i = 0; i < l.length; i++) {
+      const c = l[i];
+      if (c === '"') { if (inq && l[i + 1] === '"') { cur += '"'; i++; } else inq = !inq; }
+      else if (c === delim && !inq) { cells.push(cur); cur = ''; }
+      else cur += c;
+    }
+    cells.push(cur);
+    return cells.join('\t');
+  }).join('\n');
+}
+
 /** Reads a table pasted from a PDF, a web page or a spreadsheet: tab, several spaces, semicolons or commas between
  *  cells, decimal points or decimal commas, a header row with units ("Vgs (V)  Rds(on) (mΩ)"), units inside the cells,
  *  or the table turned on its side (a row of x values over a row of y values). */
 export function parseTable(text: string, xUnit: string, yUnit: string, opt: { xCol?: number; yCol?: number } = {}): ParsedTable {
   const res: ParsedTable = { rows: [], header: [], columns: 0, xCol: 0, yCol: 1, transposed: false, decimalComma: false, skipped: [], notes: [] };
-  const t = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n').replace(/[    ]/g, ' ').replace(/−/g, '-')
+  const t = unquoteCsv(text).replace(/^﻿/, '').replace(/\r\n?/g, '\n').replace(/[    ]/g, ' ').replace(/−/g, '-')
     .replace(/(^|[\s;,\t])[–—](?=\d)/g, '$1-');
   const lines = t.split('\n').map(l => l.replace(/\s+$/, '')).filter(l => l.trim());
   if (!lines.length) { res.error = 'The clipboard has no text. Copy two columns (x and y) from the datasheet or a spreadsheet'; return res; }

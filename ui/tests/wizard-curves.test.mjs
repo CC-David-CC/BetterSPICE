@@ -306,3 +306,15 @@ test('plainLeadingNumber rewrites the leading number only', () => {
   assert.equal(C.plainLeadingNumber('10 mV'), '10 mV'); assert.equal(C.plainLeadingNumber('1,234'), '1234');
   assert.equal(C.plainLeadingNumber('0,5 mA'), '0.5 mA'); assert.equal(C.plainLeadingNumber('abc,5'), 'abc,5');
 });
+
+test('a CSV with quotes reads like the plain one, a footnote mark or a "typ" after a number is ignored', () => {
+  const T = (t, x = 'V', y = 'Ohm') => C.parseTable(t, x, y);
+  assert.deepEqual(T('"1.5","2.5"\n"3.5","4.5"').rows, [[1.5, 2.5], [3.5, 4.5]]);
+  assert.deepEqual(T('"1,5";"2,5"\n"3,5";"4,5"').rows, [[1.5, 2.5], [3.5, 4.5]]);
+  assert.deepEqual(T('"Vgs (V)","Rds(on) (mΩ)"\n"2","100"\n"4","50"').rows, [[2, 0.1], [4, 0.05]]);
+  // a quote inside a cell, and an inch mark, do not turn a text into one cell
+  assert.equal(C.unquoteCsv('5" pitch\n1\t2'), '5" pitch\n1\t2');
+  assert.deepEqual(T('1.5*\t2.5\n3.5†\t4.5²').rows, [[1.5, 2.5], [3.5, 4.5]]);
+  assert.deepEqual(T('1\t2 typ\n3\t4 (max)').rows, [[1, 2], [3, 4]]);
+  near(C.readAxis('2.5 max.', 'V').v, 2.5); near(C.readAxis('0.5 mV (typ)', 'V').v, 5e-4);
+});
