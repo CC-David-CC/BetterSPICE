@@ -4,7 +4,7 @@
 // Usage: cd ui && npm run build, then node tools/qa/energy.mjs [--shots <dir>] [--base <dist of the earlier build>] [--only name,name]
 import fs from 'node:fs';
 import path from 'node:path';
-import { launch, serveDir, sleep, root, opt, writeJson } from './lib.mjs';
+import { launch, serveDir, sleep, root, opt, has, writeJson } from './lib.mjs';
 
 const SHOTS = opt('--shots', path.join(root, 'target', 'qa', 'energy'));
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -71,12 +71,13 @@ for (const [name, file] of EXAMPLES) {
   const sum = (arr) => ({
     input: mean(arr.map(x => x.input)), load: mean(arr.map(x => x.load)), loss: mean(arr.map(x => x.loss)), stored: mean(arr.map(x => x.stored)),
     maxRel: Math.max(...arr.map(x => x.rel)), eff: arr.every(x => x.eff !== null) ? mean(arr.map(x => x.eff)) : null,
+    effMin: arr.every(x => x.eff !== null) ? Math.min(...arr.map(x => x.eff)) : null, effMax: arr.every(x => x.eff !== null) ? Math.max(...arr.map(x => x.eff)) : null,
     chk: arr.every(x => x.chk !== null) ? mean(arr.map(x => x.chk)) : null, unread: Math.max(...arr.map(x => x.unread)), allBalanced: arr.every(x => x.balanced),
   });
   const A = sum(r.avg), I = sum(r.inst);
   results[name] = { file, samples: r.n, average: A, instant: I, parts: r.parts.slice(0, 8) };
   console.log(`\n${name}  (${file})  ${r.n} samples, t = ${r.avg.length ? r.avg[r.avg.length - 1].t.toExponential(3) : '-'} s`);
-  console.log(`  average: in ${fmt(A.input)} W, load ${fmt(A.load)} W, loss ${fmt(A.loss)} W, stored ${fmt(A.stored)} W, eff ${A.eff === null ? '-' : (A.eff * 100).toFixed(1) + ' %'}, worst residual ${(A.maxRel * 100).toExponential(2)} % of gross, energy check ${A.chk === null ? '-' : (A.chk * 100).toFixed(1) + ' %'}`);
+  console.log(`  average: in ${fmt(A.input)} W, load ${fmt(A.load)} W, loss ${fmt(A.loss)} W, stored ${fmt(A.stored)} W, eff ${A.eff === null ? '-' : (A.eff * 100).toFixed(1) + ' % (' + (A.effMin * 100).toFixed(1) + ' to ' + (A.effMax * 100).toFixed(1) + ')'}, worst residual ${(A.maxRel * 100).toExponential(2)} % of gross, energy check differs by ${A.chk === null ? '-' : (A.chk * 100).toFixed(2) + ' % of gross'}`);
   console.log(`  instant: in ${fmt(I.input)} W, load ${fmt(I.load)} W, loss ${fmt(I.loss)} W, stored ${fmt(I.stored)} W, worst residual ${(I.maxRel * 100).toExponential(2)} % of gross`);
   check(r.n >= 30, `${name}: ledger available on every sample`, `${r.n}/40`);
   check(A.allBalanced && I.allBalanced, `${name}: ledger balances (average and instant)`, `worst ${(Math.max(A.maxRel, I.maxRel) * 100).toExponential(2)} % of gross`);
@@ -100,11 +101,11 @@ for (const [name, file] of EXAMPLES) {
 }
 
 // draw cost: view off on the earlier build, view off and on in this one
-console.log('\ndraw cost (ms per canvas frame, smoothed)');
+if (!has('--nocost')) console.log('\ndraw cost (ms per canvas frame, smoothed)');
 const cost = {};
 const median = xs => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 const REPS = 3;
-for (const [name, file] of EXAMPLES.filter(([n]) => ['buck', 'class-ab', 'three-phase', 'rc-charge'].includes(n))) {
+for (const [name, file] of EXAMPLES.filter(([n]) => !has('--nocost') && ['buck', 'class-ab', 'three-phase', 'rc-charge'].includes(n))) {
   const rows = { baseOff: [], off: [], on: [], push: [] };
   // alternate the builds so a slow moment of the machine hits each of them
   for (let k = 0; k < REPS; k++) {
