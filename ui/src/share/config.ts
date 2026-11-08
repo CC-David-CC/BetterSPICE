@@ -4,11 +4,12 @@
 //   1. localStorage key "bs.viewerUrl" (a person's own copy of the viewer, or a test)
 //   2. VITE_VIEWER_URL at build time (e.g. VITE_VIEWER_URL=https://example.org/view npm run build)
 //   3. DEFAULT_VIEWER_URL below
+import { normalizeViewerUrl } from './codec';
 export const DEFAULT_VIEWER_URL = 'https://betterspice.app/view';
 
 export function viewerBaseUrl(): string {
   let v = '';
   try { v = (typeof localStorage !== 'undefined' && localStorage.getItem('bs.viewerUrl')) || ''; } catch { /* storage blocked */ }
   if (!v) v = (import.meta.env?.VITE_VIEWER_URL as string | undefined) || '';
-  return (v || DEFAULT_VIEWER_URL).trim();
+  return normalizeViewerUrl(v || DEFAULT_VIEWER_URL);
 }
