@@ -101,3 +101,53 @@ test('garbage never throws', () => {
     for (const k of ['arduino', 'stm32']) assert.doesNotThrow(() => exportFirmware(c, k), c);
   }
 });
+
+// Hunt 3 (2026-11-08): what the exporter wrote could not be compiled
+const ISR = `pin B = PB0 in pullup
+pin O = PA5 out
+int n = 0
+float f = 1.5
+fn count() { n++; digitalWrite(O, n % 2) }
+setup { attachInterrupt(B, count, FALLING) }
+loop {
+  if (n > 3) { n = 0 } else { f = f * 2 }
+  if (digitalRead(B) == LOW) { toggle(O) }
+}
+`;
+
+test('attachInterrupt takes the interrupt of the pin and a function that returns nothing', () => {
+  const a = exportFirmware(ISR, 'arduino', {});
+  assert.ok(a.ok);
+  assert.match(a.text, /attachInterrupt\(digitalPinToInterrupt\(B\), count, FALLING\)/);
+  assert.doesNotMatch(a.text, /attachInterrupt\s*\(digitalRead/);
+  assert.match(a.text, /static void count\(void\) \{/);
+  const h = exportFirmware(ISR, 'stm32', {});
+  assert.ok(h.ok);
+  assert.doesNotMatch(h.text, /attachInterrupt/);
+  assert.match(h.text, /EXTI line of B/);
+});
+
+test('a block on one line ends its last statement with a semicolon', () => {
+  const a = exportFirmware(ISR, 'arduino', {});
+  assert.match(a.text, /if \(n > 3\) \{ n = 0; \} else \{ f = f \* 2; \}/);
+  assert.match(a.text, /\{ digitalWrite\(O, !digitalRead\(O\)\); \}/);
+});
+
+test('int variables stay integers and the STM32 file defines HIGH and LOW', () => {
+  const a = exportFirmware(ISR, 'arduino', {});
+  assert.match(a.text, /static int32_t n = 0;/);
+  assert.match(a.text, /static float f = 0;/);
+  const h = exportFirmware(`pin O = PA5 out
+loop { digitalWrite(O, HIGH); delay(5) }
+`, 'stm32', {});
+  assert.match(h.text, /#define HIGH 1/);
+  assert.match(h.text, /#define LOW 0/);
+});
+
+test('an every block first runs one period after the start, as in the simulation', () => {
+  const a = exportFirmware(`pin O = PA5 out
+every(2ms) { toggle(O) }
+loop { }
+`, 'arduino', {});
+  assert.match(a.text, /static uint32_t next0 = 2000;/);
+});
