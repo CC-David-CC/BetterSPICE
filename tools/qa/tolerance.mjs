@@ -114,6 +114,88 @@ console.log(wc.replace(/\s+/g, ' ').slice(0, 500));
 check(/Worst case/.test(wc) && /4 runs/.test(wc), 'worst case of the two-resistor-and-capacitor circuit runs the corners');
 await shot('5-worst-case');
 
+// 6. keep as reference: a transient, keep it, change C1, run again, the old traces come back dashed
+await click('main.analysis [role=tab]', 'Transient');
+await click('main.analysis button', 'Run transient');
+check(await idle(), 'the transient runs');
+await sleep(400);
+await click('main.analysis button', 'Keep as reference');
+await sleep(200);
+check(await page.evaluate(() => !!window.__bs.A.reference.value), 'the result is kept as the reference');
+await page.evaluate(() => window.__bsState.C.applyOps({ op: 'set', id: 'C1', key: 'c', value: 3.3e-7 }, 'user', { summary: 'C1' }));
+await click('main.analysis button', 'Run transient');
+check(await idle(), 'the second transient runs');
+await sleep(500);
+const names = await page.evaluate(() => (window.__bs.A.analysisResult.value?.waves.series ?? []).map(x => x.name));
+const legend = await page.evaluate(() => [...document.querySelectorAll('main.analysis .tr-chip, main.analysis .wave-legend .lg, main.analysis .an-legend *')].map(e => e.textContent).join('|'));
+console.log('series', names.join(','), '| legend has ref:', /ref/.test(legend));
+check(/ref/.test(await page.evaluate(() => document.querySelector('main.analysis').innerText)), 'the reference traces are listed on the plot');
+check(await page.evaluate(() => !!document.querySelector('main.analysis button.on')), 'a Clear reference button shows');
+await page.mouse.move(700, 450); await sleep(300);
+const tip = await page.evaluate(() => document.querySelector('.wave-tip')?.innerText ?? '');
+console.log('tip', tip.replace(/\s+/g, ' '));
+check(/Δ/.test(tip), 'the readout shows the difference to the reference');
+await shot('6-reference');
+await click('main.analysis button', 'Clear reference');
+await sleep(200);
+check(await page.evaluate(() => !window.__bs.A.reference.value), 'Clear reference removes it');
+
+// 7. a parameter step shows the measurement for every value
+await page.evaluate(() => window.__bsState.C.applyOps({ op: 'doc', key: 'measurements', value: [{ name: 'Vout max', kind: 'max', signal: 'V out', min: 0.5, max: 1.2 }] }, 'user', { summary: 'm' }));
+await click('main.analysis [role=tab]', 'Parameter step');
+await page.evaluate(() => { const A = window.__bs.A; });
+await page.keyboard.press('F6');
+await sleep(250);
+await type('#s-param', 'R1.r');
+await type('#s-values', '100, 1k, 10k');
+await sleep(100);
+await click('.setup .dlg-f button', 'Run parameter step');
+check(await idle(), 'the parameter step runs');
+await sleep(600);
+const stepTbl = await page.evaluate(() => document.querySelector('.ms-tab')?.innerText ?? '');
+console.log(stepTbl.replace(/\s+/g, ' '));
+check((stepTbl.match(/PASS|FAIL/g) ?? []).length === 3, 'the measurement has a verdict for each of the 3 values');
+await shot('7-step-measurements');
+
+// 8. old files: open 20 examples, none gains a tolerance or measurements key, and they load without errors
+const dir = path.join(root, 'examples');
+const files = fs.readdirSync(dir).filter(d => fs.statSync(path.join(dir, d)).isDirectory() && !d.startsWith('_')).flatMap(d => fs.readdirSync(path.join(dir, d)).filter(f => f.endsWith('.bsc')).slice(0, 1).map(f => path.join(dir, d, f))).slice(0, 20);
+let same = 0;
+for (const f of files) {
+  const orig = JSON.parse(fs.readFileSync(f, 'utf8'));
+  await page.evaluate(d => window.__bs.openDocJson(d, 'x.bsc'), orig);
+  await sleep(150);
+  const out = await page.evaluate(() => JSON.parse(window.__bsState.C.serialize()));
+  const strip = d => d.parts.map(q => JSON.stringify(q.p ?? {})).join('|');
+  const keys = JSON.stringify(out).match(/"tol(Dist)?"|"measurements"/g);
+  const same1 = !keys && out.parts.length === orig.parts.length && out.parts.every((q, i) => JSON.stringify(q.p ?? {}) === JSON.stringify(orig.parts[i].p ?? {}));
+  if (same1) same++; else console.log('changed', path.basename(f), keys);
+}
+check(same === files.length, `${same} of ${files.length} examples load and save with every part parameter unchanged and no tolerance key`);
+
+// 9. the agent API in app mode: simulate, measure with limits, get_measurements named, tolerance (same seed, same result)
+await page.evaluate(d => window.__bs.openDocJson(d, 'rc-low-pass.bsc'), rc);
+await sleep(300);
+const agent = (m, p) => page.evaluate((m, p) => window.__bs.agent(m, p).then(r => ({ ok: r?.result ?? r, error: r?.error })).catch(e => ({ err: String(e?.message ?? e) })), m, p);
+const sim = await agent('simulate', { analysis: 'tran', stop: '20m', maxStep: '5u' });
+check(!!sim.ok, 'agent simulate ' + (sim.err ?? ''));
+const ms = await agent('measure', { measurements: [{ name: 'final of OUT', kind: 'final', signal: 'V(OUT)', min: -2, max: 2 }, { name: 'ripple of OUT', kind: 'ripple', signal: 'V(OUT)', from: 0.01, max: 1e-9 }, { name: 'nothing', kind: 'max', signal: 'V(NOPE)' }] });
+console.log('measure ->', JSON.stringify(ms).slice(0, 600));
+check(ms.ok?.results?.[0]?.pass === true && ms.ok?.results?.[1]?.pass === false && ms.ok?.results?.[2]?.value === null && ms.ok?.allPass === false, 'measure gives PASS, FAIL and a missing signal with a reason');
+await agent('measure', { measurements: [{ name: 'final of OUT', kind: 'final', signal: 'V(OUT)', min: -2, max: 2 }], save: true });
+const gm = await agent('get_measurements', {});
+check(Array.isArray(gm.ok?.named) && gm.ok.named[0]?.pass === true && gm.ok.allPass === true, 'get_measurements returns the saved ones as named with PASS');
+const t1 = await agent('tolerance', { analysis: 'ac', source: 'V1', fStart: 10, fStop: 1e6, ptsPerDec: 20, runs: 20, seed: 5, measurements: [{ name: 'fc', kind: 'bw3db', signal: 'V out', min: 1500, max: 1700 }] });
+const t2 = await agent('tolerance', { analysis: 'ac', source: 'V1', fStart: 10, fStop: 1e6, ptsPerDec: 20, runs: 20, seed: 5, measurements: [{ name: 'fc', kind: 'bw3db', signal: 'V out', min: 1500, max: 1700 }] });
+console.log('tolerance ->', JSON.stringify(t1).slice(0, 600));
+check(t1.ok?.runs === 20 && t1.ok?.measurements?.[0]?.name === 'fc' && t1.ok?.tolMode === 'mc', 'agent tolerance runs 20 Monte Carlo runs');
+check(t1.ok && t2.ok && t1.ok.measurements[0].mean === t2.ok.measurements[0].mean && t1.ok.measurements[0].sigma === t2.ok.measurements[0].sigma, 'the same seed gives the same result twice');
+const t3 = await agent('tolerance', { analysis: 'ac', source: 'V1', mode: 'worst', measurements: [{ name: 'fc', kind: 'bw3db', signal: 'V out' }] });
+check(t3.ok?.runs === 4 && Math.abs(t3.ok.measurements[0].max / (1591.5494 / (0.99 * 0.9)) - 1) < 0.01, 'agent worst case: 4 corners, the maximum is 1/(2 pi R C) at R and C both low');
+const bad = await agent('tolerance', { analysis: 'ac', runs: 0 });
+const badMsg = bad.err ?? bad.error?.message ?? bad.ok?.error?.message ?? JSON.stringify(bad).slice(0, 200);
+check(/runs must be between/.test(badMsg), 'a bad request is refused: ' + badMsg.slice(0, 80));
+
 // (the manual PDF is not part of the built UI folder: the Help menu probes for it)
 const errs = takeErrors().filter(e => !/Failed to load resource.*404/.test(e));
 check(!missing.some(u => !/BetterSPICE-User-Manual\.pdf/.test(u)), `no missing files${missing.length ? ': ' + missing.join(' ') : ''}`);
