@@ -8,7 +8,8 @@ import { auditSymbol, type SymbolDoc } from '@/editor/symbols/usersym';
 import { paramDefs, type ParamDef } from '@/panels/inspector/params';
 import { icBox, fitBody, guessPin } from '@/symbol-editor/model';
 import { sectionOf, templates, type Template, type TField, type Col } from './templates';
-import { normalize, type WizState, type PinRow, type FieldVal } from './state';
+import { normalize, STEP, type WizState, type PinRow, type FieldVal } from './state';
+import { checkCurve, cellText, pointsToRows, emptyCurve, unitFactor, type CurveDoc, type Scale } from './curves';
 import { findPackage, packagesFor } from './packages';
 
 /** The "Any device" template's kind (parts/templates/generic.json). */
@@ -113,9 +114,8 @@ export function fileName(st: WizState) {
   return (m || 'new-part') + '.bspart';
 }
 
-function parseCurve(text: string): [number, number][] {
-  return text.split(/[;\n]+/).map(s => s.trim()).filter(Boolean).map(p => p.split(/[\s,]+/).map(parseEng) as [number, number]).filter(p => p.length >= 2 && isFinite(p[0]) && isFinite(p[1]));
-}
+/** Curves read on a log x axis unless the file says otherwise: frequency graphs. */
+export const defaultXScale = (c: { x_unit: string; x: string }): Scale => (c.x_unit === 'Hz' || c.x === 'f' ? 'log' : 'lin');
 
 /* ------------------------------------------------------------ device and pins */
 const nf = (x: string) => String(x ?? '').toLowerCase().replace(/−/g, '-').replace(/\s+/g, '');
@@ -273,11 +273,33 @@ export function buildBspart(st: WizState, t: Template | undefined): Record<strin
   out.package = pkg;
   for (const s of ['electrical', 'noise', 'thermal'] as const) if (Object.keys(sections[s]).length) out[s] = sections[s];
   const curves: Record<string, unknown> = Object.fromEntries(Object.entries(o.curves && typeof o.curves === 'object' ? o.curves : {}).filter(([k]) => !(t?.curves ?? []).some(c => c.key === k)));
+  let newCurveKeys = false;
   for (const c of t?.curves ?? []) {
-    const pts = parseCurve(st.curves[c.key] ?? '').sort((a, b) => a[0] - b[0]).filter((p, i, a) => i === 0 || p[0] > a[i - 1][0]);
-    if (pts.length) curves[c.key] = { ...(o.curves?.[c.key] && typeof o.curves[c.key] === 'object' ? o.curves[c.key] : {}), x: c.x, x_unit: c.x_unit, y_unit: c.y_unit, points: pts };
+    const doc = st.curves[c.key];
+    if (!doc) continue;
+    const chk = checkCurve(doc, c.x_unit, c.y_unit, defaultXScale(c));
+    // points the grid cannot read are left out here (the Checks card names them); duplicates of x keep the first
+    const pts = chk.points.filter((p, i, a) => i === 0 || p[0] > a[i - 1][0]);
+    if (!pts.length) continue;
+    const prev = o.curves?.[c.key] && typeof o.curves[c.key] === 'object' ? o.curves[c.key] : {};
+    const q: Record<string, unknown> = { ...prev, x: c.x, x_unit: c.x_unit, y_unit: c.y_unit, points: pts };
+    for (const k of ['x_scale', 'y_scale', 'digitized', 'note', 'conditions', 'unverified']) delete q[k];
+    if (doc.xScale && doc.xScale !== defaultXScale(c)) { q.x_scale = doc.xScale; newCurveKeys = true; }
+    if (doc.yScale && doc.yScale !== 'lin') { q.y_scale = doc.yScale; newCurveKeys = true; }
+    if (doc.digitized) { q.digitized = true; newCurveKeys = true; }
+    if (doc.note.trim()) { q.note = doc.note.trim(); newCurveKeys = true; }
+    if (doc.unverified) q.unverified = true;
+    const conds: Record<string, number> = {};
+    for (const [k, s2] of Object.entries(doc.cond)) { const r = readNum(s2, condUnit(k)); if (r.v !== undefined && isFinite(r.v)) conds[k] = r.v; }
+    if (Object.keys(conds).length) q.conditions = conds;
+    const src: Record<string, unknown> = { ...(q.source && typeof q.source === 'object' ? q.source as Record<string, unknown> : {}) };
+    delete src.page;
+    if (/^[1-9]\d*$/.test(doc.page.trim())) src.page = Number(doc.page.trim());
+    if (Object.keys(src).length) q.source = src; else delete q.source;
+    curves[c.key] = q;
   }
   if (Object.keys(curves).length) out.curves = curves;
+  if (newCurveKeys && out.bspart === '1.0') out.bspart = '1.1';
   // model: live (device for "Any device", variant, parameters typed on the model step) and the vendor SPICE file
   const model: Record<string, unknown> = {};
   const live: Record<string, unknown> = {};
@@ -350,8 +372,19 @@ export function bspartToWiz(bs: any, templates: Template[], editing: WizState['e
   // model.live.pins (device pin -> package pin) become pin functions, which the wizard edits
   if (live.pins && typeof live.pins === 'object') for (const [dev, num] of Object.entries(live.pins)) for (const n of (Array.isArray(num) ? num : [num]).map(String)) { const r = pins.find(p => p.number === n); if (r) r.function = nf(dev); }
   const sp = bs.model?.spice && typeof bs.model.spice === 'object' ? bs.model.spice : null;
-  const curves: Record<string, string> = {};
-  for (const c of t.curves ?? []) { const pts = bs.curves?.[c.key]?.points; if (Array.isArray(pts)) curves[c.key] = pts.filter((p: any) => Array.isArray(p) && p.length >= 2).map((p: number[]) => `${numText(p[0])} ${numText(p[1])}`).join('; '); }
+  const curves: Record<string, CurveDoc> = {};
+  for (const c of t.curves ?? []) {
+    const q = bs.curves?.[c.key];
+    if (!q || typeof q !== 'object' || !Array.isArray(q.points)) continue;
+    const doc = emptyCurve();
+    doc.rows = pointsToRows(q.points.filter((p: any) => Array.isArray(p) && p.length >= 2 && isFinite(p[0]) && isFinite(p[1])).map((p: number[]) => [p[0], p[1]] as [number, number]));
+    if (q.x_scale === 'lin' || q.x_scale === 'log') doc.xScale = q.x_scale;
+    if (q.y_scale === 'lin' || q.y_scale === 'log') doc.yScale = q.y_scale;
+    doc.digitized = !!q.digitized; doc.unverified = !!q.unverified; doc.note = typeof q.note === 'string' ? q.note : '';
+    if (q.conditions && typeof q.conditions === 'object') doc.cond = Object.fromEntries(Object.entries(q.conditions).filter(([, v]) => typeof v === 'number').map(([k, v]) => [k, numText(v as number)]));
+    if (q.source && typeof q.source.page === 'number') doc.page = String(q.source.page);
+    curves[c.key] = doc;
+  }
   const ds = bs.provenance?.datasheet ?? {};
   // the stored state keeps model.live.pins out: the functions now carry the mapping
   const orig = structuredClone(bs);
@@ -395,12 +428,20 @@ export function runChecks(st: WizState, t: Template | undefined): Check[] {
         : { level: 'warn', text: `V_IN min − V_OUT = ${eng(vinMin - vout, 'V')} is below the dropout ${eng(vdo, 'V')}: the output will sag at minimum input.`, step: 2 });
     }
   }
+  // curves
+  for (const c of t.curves ?? []) {
+    const doc = st.curves[c.key];
+    if (!doc) continue;
+    for (const i of checkCurve(doc, c.x_unit, c.y_unit, defaultXScale(c)).issues) out.push({ level: i.level, text: `${c.label}: ${i.text}`, step: STEP.curves });
+    if (doc.page.trim() && !/^[1-9]\d*$/.test(doc.page.trim())) out.push({ level: 'error', text: `${c.label}: datasheet page "${doc.page}" must be a whole number from 1`, step: STEP.curves });
+    for (const [k, v] of Object.entries(doc.cond)) { const r = readNum(v, condUnit(k)); if (r.err) out.push({ level: 'error', text: `${c.label}: condition ${k}: ${r.err}`, step: STEP.curves }); }
+  }
   // model parameters typed on the model step
   const r = resolve(st, t);
   const defs = liveDefs(r);
   for (const [k, raw] of Object.entries(st.live)) {
     const lv = liveValue(defs.find(d => d.key === k || d.canon === k), raw);
-    if (lv.err) out.push({ level: 'error', text: `Model parameter ${k}: ${lv.err}`, step: isGeneric(t) ? 2 : 5 });
+    if (lv.err) out.push({ level: 'error', text: `Model parameter ${k}: ${lv.err}`, step: isGeneric(t) ? STEP.electrical : STEP.model });
   }
   // pins
   const pins = st.pkg.pins;
@@ -434,18 +475,18 @@ export function runChecks(st: WizState, t: Template | undefined): Check[] {
   }
   // SPICE model
   if (st.spice.file.trim()) {
-    if (!st.spice.subckt.trim()) out.push({ level: 'warn', text: 'SPICE model: give the .SUBCKT name (or attach the file so the wizard reads it).', step: 5 });
+    if (!st.spice.subckt.trim()) out.push({ level: 'warn', text: 'SPICE model: give the .SUBCKT name (or attach the file so the wizard reads it).', step: STEP.model });
     const nodes = st.spice.nodes.length || st.spice.pins.length;
     const mapped = st.spice.pins.filter(x => x.trim());
-    if (st.spice.nodes.length && mapped.length !== st.spice.nodes.length) out.push({ level: 'error', text: `SPICE model: ${st.spice.nodes.length - mapped.length} of ${st.spice.nodes.length} subcircuit nodes have no package pin.`, step: 5 });
+    if (st.spice.nodes.length && mapped.length !== st.spice.nodes.length) out.push({ level: 'error', text: `SPICE model: ${st.spice.nodes.length - mapped.length} of ${st.spice.nodes.length} subcircuit nodes have no package pin.`, step: STEP.model });
     const bad = mapped.filter(x => !pins.some(p => p.number.trim() === x));
-    if (bad.length) out.push({ level: 'error', text: `SPICE model: node mapped to package pin ${bad.join(', ')}, which the pin table does not have.`, step: 5 });
+    if (bad.length) out.push({ level: 'error', text: `SPICE model: node mapped to package pin ${bad.join(', ')}, which the pin table does not have.`, step: STEP.model });
     else if (nodes && mapped.length) out.push({ level: 'ok', text: `SPICE model nodes mapped to package pins (${mapped.join(', ')})` });
   }
   // the same load the library does: a part that passes here loads back
   if (st.identity.mpn.trim() && !(isGeneric(t) && !st.device)) {
     try { bspartToDraft(buildBspart(st, t)); out.push({ level: 'ok', text: 'Loads back into the library as it will be saved' }); }
-    catch (e) { out.push({ level: 'error', text: `The saved file would not load: ${e instanceof Error ? e.message : e}`, step: st.symbol ? 3 : 6 }); }
+    catch (e) { out.push({ level: 'error', text: `The saved file would not load: ${e instanceof Error ? e.message : e}`, step: st.symbol ? STEP.pins : STEP.save }); }
   }
   return out;
 }
@@ -455,3 +496,44 @@ export function stepErrors(checks: Check[]): Set<number> { return new Set(checks
 
 /** Pretty JSON for the preview. */
 export function toJson(o: unknown) { return JSON.stringify(o, null, 2); }
+
+/* ------------------------------------------------------------ which fields the model reads */
+const useCache = new Map<string, Set<string> | null>();
+const SAMPLE_UNIT: Record<string, number> = { V: 5, A: 0.01, Hz: 1000, C: 25, Ohm: 1000, F: 1e-9, s: 1e-6, W: 1, H: 1e-3 };
+/** Fields of a template whose value changes the live model (the same loader as a placed part: editor/bspart.ts). Found
+ *  by changing each field and each test condition in turn on a sample part and comparing the model parameters. The rest
+ *  are stored in the file and shown in the part's data, but nothing in the simulation reads them. null = not known. */
+export function modelUse(t: Template): Set<string> | null {
+  if (useCache.has(t.kind)) return useCache.get(t.kind)!;
+  let out: Set<string> | null = null;
+  try {
+    const val = (f: TField) => {
+      const [lo, hi] = f.range ?? [0, 1];
+      return lo > 0 && hi / lo > 100 ? Math.sqrt(lo * hi) : (lo + hi) / 2 || 1;
+    };
+    const condV = (k: string) => SAMPLE_UNIT[condUnit(k)] ?? 1;
+    const make = (over: { key: string; cond?: string } | null) => {
+      const sec: Record<string, Record<string, unknown>> = { electrical: {}, noise: {}, thermal: {}, package: {} };
+      for (const f of t.fields) {
+        const bump = over && over.key === f.key && !over.cond ? 1.37 : 1;
+        const q: Record<string, unknown> = { typ: Math.min(f.range?.[1] ?? Infinity, val(f) * bump), unit: f.unit };
+        if (bump !== 1 && (q.typ as number) === (f.range?.[1] ?? Infinity)) q.typ = val(f) / 1.37;
+        if (f.conditions?.length) q.conditions = Object.fromEntries(f.conditions.map(c => [c, condV(c) * (over && over.key === f.key && over.cond === c ? 1.37 : 1)]));
+        sec[sectionOf(f.group)][f.key] = q;
+      }
+      const pins = (t.pins ?? []).map((fn, i) => ({ number: String(i + 1), name: fn, function: fn }));
+      return { bspart: '1.0', kind: t.kind, identity: { mpn: 'probe', ...(t.kind === 'logic.gate' ? { function: 'nand' } : {}) }, package: { pins, fields: sec.package }, electrical: sec.electrical, noise: sec.noise, thermal: sec.thermal };
+    };
+    const base = JSON.stringify(liveMapping(make(null)).p);
+    const used = new Set<string>();
+    for (const f of t.fields) {
+      const tryOne = (o: { key: string; cond?: string }) => { try { return JSON.stringify(liveMapping(make(o)).p) !== base; } catch { return true; } };
+      if (tryOne({ key: f.key }) || (f.conditions ?? []).some(c => tryOne({ key: f.key, cond: c }))) used.add(f.key);
+    }
+    out = used;
+  } catch { out = null; }
+  useCache.set(t.kind, out);
+  return out;
+}
+/** Thermal keys the live view reads for the junction temperature (docs/BSPART.md section 7). */
+export const THERMAL_USED = new Set(['theta_ja', 'tj_max']);

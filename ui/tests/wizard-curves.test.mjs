@@ -257,3 +257,27 @@ test('fits refuse points they cannot use, with a sentence', () => {
   assert.match(C.runFit(f, [[1, 3], [2, 2], [3, 1]]).fail, /does not rise/);
   assert.equal(C.fitterFor('passive.resistor', 'vf_vs_if'), undefined);
 });
+
+/* ---------------------------------------------------------------- automatic trace */
+test('traceByColour follows a drawn line within a pixel and ignores a grid line of another colour', () => {
+  const W = 200, H = 120, data = new Uint8ClampedArray(W * H * 4).fill(255);
+  const put = (x, y, c) => { const i = (y * W + x) * 4; data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; };
+  for (let y = 0; y < H; y++) put(100, y, [200, 200, 200]);              // grid line
+  for (let x = 0; x < W; x++) { const y = Math.round(100 - 0.5 * x); for (const d of [-1, 0, 1]) put(x, y + d, [220, 30, 30]); }   // the curve, 3 px thick
+  const pts = C.traceByColour({ data, width: W, height: H }, [220, 30, 30], 60, { x0: 10, x1: 190, y0: 0, y1: H - 1 }, 5);
+  assert.ok(pts.length >= 30);
+  for (const [x, y] of pts) assert.ok(Math.abs(y - (100 - 0.5 * x)) <= 1, `${x} ${y}`);
+});
+
+test('R_DS(on) fit keeps a known threshold and warns when the free fit goes below zero', () => {
+  const vto = 2.2, kp = 35;
+  const pts = [3, 4, 6, 8, 10].map(v => [v, 1 / (kp * (v - vto))]);
+  const r = C.runFit(C.fitterFor('transistor.nmos', 'rds_vs_vgs'), pts, { vth: 2.2 });
+  near(r.params.vto, 2.2, 1e-12); near(r.params.kp, kp, 1e-9);
+  // a flat real-world curve: 45 / 30 / 24 / 22 mOhm
+  const flat = [[2.5, 0.045], [4.5, 0.03], [6, 0.024], [10, 0.022]];
+  const f = C.runFit(C.fitterFor('transistor.nmos', 'rds_vs_vgs'), flat, {});
+  assert.ok(f.warning && /below zero/.test(f.warning), String(f.warning));
+  const g = C.runFit(C.fitterFor('transistor.nmos', 'rds_vs_vgs'), flat, { vth: 1.8 });
+  assert.equal(g.params.vto, 1.8);
+});

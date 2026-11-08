@@ -402,6 +402,8 @@ export interface FitResult {
   error: string; errorValue: number;
   /** what the fit assumes, in a sentence */
   note: string;
+  /** something the user should look at (a threshold below zero, a poor match) */
+  warning?: string;
 }
 export interface FitCtx {
   /** p-channel: the curve is read in magnitudes and vto comes out negative */
@@ -410,6 +412,8 @@ export interface FitCtx {
   iTest?: number;
   /** current at which a Zener voltage is quoted, A */
   izTest?: number;
+  /** threshold from the datasheet field (magnitude, V): the on-resistance fit keeps it and fits only the transconductance */
+  vth?: number;
 }
 export interface Fitter {
   /** curve keys this fitter reads */
@@ -480,7 +484,8 @@ const MOS_TRANSFER: Fitter = {
     const vto = -r.icpt / r.slope, kp = 2 * r.slope * r.slope;
     const model = (v: number) => { const a = Math.abs(v) - vto; return a > 0 ? 0.5 * kp * a * a : 0; };
     const rms = relRms(use, model);
-    return { params: { vto: ctx.pch ? -vto : vto, kp }, model, error: pct(rms), errorValue: rms, note: 'Fits I_D = kp/2·(V_GS − V_TO)² above 10 % of the largest current. A real power MOSFET is closer to linear at high current, so check the error.' };
+    const warning = rms > 0.25 ? 'The square law is more than 25 % away from the points. A real power MOSFET is close to linear at high current. Use the points up to the current you need, or keep the values from the datasheet fields.' : undefined;
+    return { params: { vto: ctx.pch ? -vto : vto, kp }, model, error: pct(rms), errorValue: rms, warning, note: 'Fits I_D = kp/2·(V_GS − V_TO)² above 10 % of the largest current.' };
   },
 };
 const MOS_RDS: Fitter = {
@@ -489,13 +494,24 @@ const MOS_RDS: Fitter = {
   fit(raw, ctx) {
     const pts = raw.map(p => [Math.abs(p[0]), p[1]] as [number, number]).filter(p => p[1] > 0).sort((a, b) => a[0] - b[0]);
     if (pts.length < 3) return { fail: 'Needs at least 3 points with resistance above zero' };
-    const r = linreg(pts.map(p => p[0]), pts.map(p => 1 / p[1]));
-    if (!(r.slope > 0)) return { fail: 'The resistance does not fall with the gate voltage; check the axes' };
-    const vto = -r.icpt / r.slope, kp = r.slope;
+    let kp: number, vto: number, how: string;
+    if (ctx.vth !== undefined && ctx.vth > 0) {
+      // threshold known from the datasheet field: only kp is free (least squares on the conductance)
+      const use = pts.filter(p => p[0] > ctx.vth!);
+      if (use.length < 2) return { fail: `Needs at least 2 points above the threshold of ${ctx.vth} V` };
+      let a = 0, b = 0;
+      for (const [v, r] of use) { a += (1 / r) * (v - ctx.vth); b += (v - ctx.vth) ** 2; }
+      kp = a / b; vto = ctx.vth; how = `Keeps the threshold of ${ctx.vth} V from the datasheet field and fits kp.`;
+    } else {
+      const r = linreg(pts.map(p => p[0]), pts.map(p => 1 / p[1]));
+      if (!(r.slope > 0)) return { fail: 'The resistance does not fall with the gate voltage; check the axes' };
+      kp = r.slope; vto = -r.icpt / r.slope; how = 'Fits the threshold and kp together; enter the threshold voltage on the Electrical step to fix it.';
+    }
     const model = (v: number) => { const a = Math.abs(v) - vto; return a > 0 ? 1 / (kp * a) : Infinity; };
     const use = pts.filter(p => p[0] > vto);
     const rms = use.length ? relRms(use, model) : 1;
-    return { params: { vto: ctx.pch ? -vto : vto, kp }, model, error: pct(rms), errorValue: rms, note: 'Fits R_DS(on) = 1 / (kp·(V_GS − V_TO)), the triode form the part mapping uses.' };
+    const warning = vto < 0 ? `The fitted threshold is ${vto.toFixed(2)} V, below zero: this curve is far from the triode form. Enter the threshold voltage on the Electrical step and fit again.` : rms > 0.15 ? 'The model is more than 15 % away from the points. Check the units and the axes.' : undefined;
+    return { params: { vto: ctx.pch ? -vto : vto, kp }, model, error: pct(rms), errorValue: rms, warning, note: `Fits R_DS(on) = 1 / (kp·(V_GS − V_TO)), the triode form the part mapping uses. ${how}` };
   },
 };
 const IGBT_FIT: Fitter = {
@@ -625,6 +641,34 @@ export function sampleModel(model: (x: number) => number, x0: number, x1: number
     const x = xs === 'log' && x0 > 0 ? Math.exp(Math.log(x0) + t * (Math.log(x1) - Math.log(x0))) : x0 + t * (x1 - x0);
     const y = model(x);
     if (isFinite(y)) out.push([x, y]);
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------ automatic trace of a coloured line */
+export interface PixelImage { data: ArrayLike<number>; width: number; height: number }
+/** Follows a coloured line across an image: for every `stepPx` columns inside the box, the middle of the run of pixels
+ *  whose colour is within `tol` (sum of the three channel differences) of `rgb`. When a column holds several runs (a
+ *  grid line of the same colour, a second curve) the run nearest to the previous point wins. Pixel coordinates. */
+export function traceByColour(img: PixelImage, rgb: [number, number, number], tol: number, box: { x0: number; x1: number; y0: number; y1: number }, stepPx = 2): [number, number][] {
+  const out: [number, number][] = [];
+  const x0 = Math.max(0, Math.floor(Math.min(box.x0, box.x1))), x1 = Math.min(img.width - 1, Math.ceil(Math.max(box.x0, box.x1)));
+  const y0 = Math.max(0, Math.floor(Math.min(box.y0, box.y1))), y1 = Math.min(img.height - 1, Math.ceil(Math.max(box.y0, box.y1)));
+  let prev: number | undefined;
+  for (let x = x0; x <= x1; x += Math.max(1, stepPx)) {
+    const runs: [number, number][] = [];
+    let start = -1;
+    for (let y = y0; y <= y1 + 1; y++) {
+      let hit = false;
+      if (y <= y1) { const i = (y * img.width + x) * 4; hit = Math.abs(img.data[i] - rgb[0]) + Math.abs(img.data[i + 1] - rgb[1]) + Math.abs(img.data[i + 2] - rgb[2]) <= tol; }
+      if (hit && start < 0) start = y;
+      if (!hit && start >= 0) { runs.push([start, y - 1]); start = -1; }
+    }
+    if (!runs.length) continue;
+    const mid = (r: [number, number]) => (r[0] + r[1]) / 2;
+    const pick = prev === undefined ? runs.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a)) : runs.reduce((a, b) => (Math.abs(mid(b) - prev!) < Math.abs(mid(a) - prev!) ? b : a));
+    prev = mid(pick);
+    out.push([x, prev]);
   }
   return out;
 }
