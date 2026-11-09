@@ -91,3 +91,18 @@ test('a two-pin part (resistor) gets pins it can move off its axis', () => {
   assert.deepEqual(np.pins[0], part.pins[0]);
   assert.notDeepEqual(np.pins[1], part.pins[1]);
 });
+
+test('an op-amp\'s + and − marks become its input labels, so they move with the pins', () => {
+  const part = placed('opamp');
+  const d = partSymbolDraft(part, 'u1-own');
+  assert.equal(typeof d, 'object');
+  const byNum = Object.fromEntries(d.sym.pins.map(p => [p.number, p]));
+  // device order: in+, in-, out
+  assert.equal(byNum['1'].name, '+');
+  assert.equal(byNum['2'].name, '−');
+  assert.equal(byNum['3'].hideName, true);
+  assert.equal(d.sym.pinNames, 'inside');
+  const tiny = (d.sym.graphics || []).filter(g => g.kind === 'line' && Math.hypot(g.to[0] - g.at[0], g.to[1] - g.at[1]) <= 0.6);
+  assert.deepEqual(tiny, [], 'no loose mark strokes left in the drawing');
+  assert.deepEqual(auditSymbol(d.sym).errors, []);
+});

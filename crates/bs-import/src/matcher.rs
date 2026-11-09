@@ -1019,6 +1019,16 @@ pub fn match_comp(ctx: &MatchCtx, c: &Comp) -> Matched {
             }
         }
     }
+    // the numbers of the model card (LTspice: the .model the part names): the live view runs on them
+    if let (Some(ps), Outcome::Devices(ds)) = (field(f.s, &["Sim.CardParams"]).and_then(|x| serde_json::from_str::<BTreeMap<String, f64>>(x).ok()), &mut outcome) {
+        for d in ds.iter_mut() {
+            if d.p.get("model").and_then(|v| v.as_str()).is_some_and(|m| !m.is_empty()) {
+                for (k, v) in &ps {
+                    d.p.entry(k.clone()).or_insert(json!(v));
+                }
+            }
+        }
+    }
     // unused source pins
     let mut used: HashSet<usize> = HashSet::new();
     let devs: Vec<&Dev> = match &outcome {

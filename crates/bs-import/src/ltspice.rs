@@ -359,6 +359,50 @@ pub fn definitions(text: &str) -> BTreeMap<String, String> {
     out
 }
 
+/// Numeric parameters of a `.model` card (`.model 2N3904 NPN(IS=1E-14 VAF=100 ...)`), lower-case keys. LTspice's
+/// rating and label entries (Vceo, Icrating, mfg, ...) are left out: they are not model physics.
+pub fn card_params(card: &str) -> BTreeMap<String, f64> {
+    const SKIP: &[&str] = &["vceo", "icrating", "mfg", "vpk", "ipk", "iave", "vds", "rds", "qg", "ron", "vbr"];
+    let mut out = BTreeMap::new();
+    let flat: String = card.lines().map(|l| l.trim_start().trim_start_matches('+')).collect::<Vec<_>>().join(" ");
+    let body = flat.split_once('(').map(|x| x.1).unwrap_or_else(|| flat.splitn(4, char::is_whitespace).nth(3).unwrap_or(""));
+    let body = body.replace(['(', ')', ','], " ");
+    let mut it = body.split_whitespace().peekable();
+    while let Some(tok) = it.next() {
+        // "k=v", "k = v", "k= v", "k =v"
+        let (k, v) = if let Some((k, v)) = tok.split_once('=') {
+            if v.is_empty() { (k.to_string(), it.next().unwrap_or("").to_string()) } else { (k.to_string(), v.to_string()) }
+        } else if it.peek().is_some_and(|n| n.starts_with('=')) {
+            let n = it.next().unwrap();
+            let v = if n.len() > 1 { n[1..].to_string() } else { it.next().unwrap_or("").to_string() };
+            (tok.to_string(), v)
+        } else {
+            continue;
+        };
+        let k = k.to_ascii_lowercase();
+        if SKIP.contains(&k.as_str()) {
+            continue;
+        }
+        if let Some(x) = crate::values::parse(&v, crate::values::Kind::Other).filter(|x| x.is_finite()) {
+            out.insert(k, x);
+        }
+    }
+    out
+}
+
+/// The `.model` card named `name` in one of LTspice's standard libraries on this computer (`cmp/standard.bjt` ...).
+fn standard_card(rel: &str, name: &str) -> Option<String> {
+    for d in ltspice_sym_dirs() {
+        let Some(lib) = d.parent() else { continue };
+        if let Ok(b) = std::fs::read(lib.join(rel)) {
+            if let Some(c) = definitions(&decode(&b)).remove(&name.to_ascii_uppercase()) {
+                return Some(c);
+            }
+        }
+    }
+    None
+}
+
 /// Read an `.asc` schematic.
 pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>> {
     let text = decode(bytes);
@@ -499,6 +543,7 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
         let generic_opamp = prefix == 'X' && (base.starts_with("opamp") || base.starts_with("universalopamp"));
         let mut model: Option<String> = None;
         let mut lib: Option<String> = None;
+        let mut card: Option<String> = None;
         match prefix {
             'R' => { fields.insert("Sim.Device".into(), "R".into()); }
             'C' => { fields.insert("Sim.Device".into(), "C".into()); }
@@ -551,10 +596,20 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
                 model = None;
             } else if let Some(def) = local_defs.get(&up) {
                 fields.insert("Sim.ModelText".into(), def.clone());
+                card = Some(def.clone());
             } else if let Some(f) = include_of.get(&up) {
                 lib = Some(f.clone());
+                card = files.read(f).and_then(|b| definitions(&decode(&b)).remove(&up));
             } else if lib.is_none() {
                 lib = standard_lib(prefix).map(|s| s.to_string());
+                card = lib.as_deref().and_then(|l| standard_card(l, &up));
+            }
+        }
+        // the card's numbers go into the part too: the live view runs on them (Simulate reads the card itself)
+        if let Some(c) = card.as_deref().filter(|_| prefix != 'X') {
+            let ps = card_params(c);
+            if !ps.is_empty() {
+                fields.insert("Sim.CardParams".into(), serde_json::to_string(&ps).unwrap_or_default());
             }
         }
         if let Some(m) = &model {

@@ -160,6 +160,32 @@ export function partSymbolDraft(part: { id: string; type: string; variant?: stri
     if (lead.length >= 3 && straight) { graphics.push({ kind: 'polyline', pts: lead.slice(1).map(r) }); leads[i] = [lead[0], lead[1]]; }
     else if (!straight) { graphics.push(lead.length === 2 ? { kind: 'line', at: r(lead[0]), to: r(lead[1]) } : { kind: 'polyline', pts: lead.map(r) }); leads[i] = [lead[0], lead[0]]; }
   });
+  // the + / − marks beside an input (op-amp, comparator, instrumentation amp) belong to that pin: they become its label,
+  // so they move with it in the symbol editor instead of staying in the drawing next to whatever pin lands there
+  const marks = new Map<number, string>();
+  if (!isBox) {
+    const ends: (Pt | null)[] = local.map((_, i) => { const l = leads[i]; return l && l.length >= 2 ? l[l.length - 1] : null; });
+    const small = new Map<number, { g: number; h: boolean }[]>();
+    graphics.forEach((g, gi) => {
+      if (g.kind !== 'line') return;
+      const len = Math.hypot(g.to[0] - g.at[0], g.to[1] - g.at[1]);
+      const hz = Math.abs(g.to[1] - g.at[1]) < 0.01, vt = Math.abs(g.to[0] - g.at[0]) < 0.01;
+      if (len > 0.6 || !(hz || vt)) return;
+      const mx = (g.at[0] + g.to[0]) / 2, my = (g.at[1] + g.to[1]) / 2;
+      let best = -1, bd = 1.0;
+      ends.forEach((e, i) => { if (e) { const d = Math.hypot(mx - e[0], my - e[1]); if (d < bd) { bd = d; best = i; } } });
+      if (best >= 0) small.set(best, [...(small.get(best) || []), { g: gi, h: hz }]);
+    });
+    const drop = new Set<number>();
+    for (const [i, ls] of small) {
+      const h = ls.filter(x => x.h).length, v = ls.length - h;
+      const m = h === 1 && v === 0 ? '−' : h === 1 && v === 1 ? '+' : null;
+      if (!m) continue;
+      marks.set(i, m);
+      ls.forEach(x => drop.add(x.g));
+    }
+    if (drop.size) graphics = graphics.filter((_, gi) => !drop.has(gi));
+  }
   let body = boxOf(graphics) ?? [local[0][0] - 1, local[0][1] - 1, local[0][0] + 1, local[0][1] + 1];
   // stroke widths reach a little past the drawn lines: the box covers them (pins then pull its edges back)
   body = [body[0] - 0.15, body[1] - 0.15, body[2] + 0.15, body[3] + 0.15];
@@ -173,7 +199,8 @@ export function partSymbolDraft(part: { id: string; type: string; variant?: stri
     const side: PinSide = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'l' : 'r') : (dy >= 0 ? 't' : 'b');
     let length: number | undefined;
     if (lead.length >= 2 && end !== mid) { let L = 0; for (let k = 1; k < lead.length; k++) L += Math.hypot(lead[k][0] - lead[k - 1][0], lead[k][1] - lead[k - 1][1]); length = Math.round(L * 20) / 20; }
-    return { name: names[i] ?? String(i + 1), number: String(i + 1), at: [at[0], at[1]], side, ...(length !== undefined ? { length } : {}) };
+    const mark = marks.get(i);
+    return { name: mark ?? names[i] ?? String(i + 1), number: String(i + 1), at: [at[0], at[1]], side, ...(length !== undefined ? { length } : {}), ...(marks.size && !mark ? { hideName: true } : {}) };
   });
   // every pin outside the body on its side: pull the body edge back to a pin inside it, stretch it along a pin beside it
   let [x0, y0, x1, y1] = body;
@@ -215,7 +242,7 @@ export function partSymbolDraft(part: { id: string; type: string; variant?: stri
   }
   const sym: SymbolDoc = {
     bssym: 1, id, name: `${part.id} (own symbol)`, description: `Made from the ${info.name} symbol of ${part.id}`,
-    body: [x0, y0, x1, y1], title, pinNames: isBox ? 'inside' : 'hidden', pinNumbers: 'hidden', pins,
+    body: [x0, y0, x1, y1], title, pinNames: isBox || marks.size ? 'inside' : 'hidden', pinNumbers: 'hidden', pins,
     ...(isBox ? {} : { graphics }),
   };
   return { sym, symPins: pins.map(p => p.number), base: local };
