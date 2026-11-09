@@ -19,6 +19,7 @@ import { openModuleDialog } from '@/panels/modules/state';
 import { select } from '@/state/circuit';
 import * as C from '@/state/circuit';
 import { openSymbolEditorFor } from '@/panels/library/MyParts';
+import { editPartSymbol, resetPartSymbol } from '@/editor/partSymbolEdit';
 import { inlineAsk } from '@/editor/inline';
 import { flatten, hasSheets, withAuxLabels } from '@/editor/flatten';
 import { elementIds } from '@/editor/docops';
@@ -157,6 +158,8 @@ export function registerCoreCommands() {
     { id: 'view.modules', label: 'Modules', hotkey: 'Alt+8', menuPath: 'View/Modules', group: 2, run: () => { toDock(); dockExtra.value = 'modules'; } },
     { id: 'edit.selectAll', label: 'Select all', hotkey: 'Ctrl+A', scope: 'editor', menuPath: 'Edit/Select all', group: 2, run: () => { selection.value = elementIds(doc.value, false); } },
     { id: 'part.assignModel', label: 'Assign model…', hotkey: 'Ctrl+M', menuPath: 'Edit/Assign model', group: 4, disabledHint: 'Select a part first, then assign its model (or double-click the part).', enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'library'); } },
+    { id: 'part.movePins', label: 'Move pins (edit symbol)…', menuPath: 'Edit/Move pins', group: 4, disabledHint: 'Select one part first: its symbol opens in the symbol editor, where its pins drag to new places.', enabled: () => selection.value.length === 1 && doc.value.parts.some(p => p.id === selection.value[0] && !['gnd', 'wireseg', 'label'].includes(p.type)), run: () => { void editPartSymbol(selection.value[0]); } },
+    { id: 'part.builtinSymbol', label: 'Use the built-in symbol', menuPath: 'Edit/Use built-in symbol', group: 4, disabledHint: 'Select a part that has a symbol of its own (from Move pins).', enabled: () => selection.value.length === 1 && doc.value.parts.some(p => p.id === selection.value[0] && typeof (p as any).symbol === 'string'), run: () => { resetPartSymbol(selection.value[0]); } },
     { id: 'part.quickModel', label: 'Quick model from datasheet…', hotkey: 'Ctrl+Shift+M', menuPath: 'Edit/Quick model', group: 4, disabledHint: 'Select a part first, then fit a quick model from its datasheet.', enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'quick'); } },
     { id: 'edit.rotate', label: 'Rotate', hotkey: 'Ctrl+R', scope: 'editor', menuPath: 'Edit/Rotate', group: 3, enabled: hasSel, run: () => editor.rotate() },
     { id: 'edit.mirror', label: 'Mirror', hotkey: 'Ctrl+E', scope: 'editor', menuPath: 'Edit/Mirror', group: 3, enabled: hasSel, run: () => editor.mirror() },

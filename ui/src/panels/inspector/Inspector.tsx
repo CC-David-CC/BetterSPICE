@@ -40,6 +40,7 @@ import { mismatchOfPart, mismatchSentence, MARK_TEXT } from '@/panels/library/da
 import { DatasheetNote } from '@/panels/library/DatasheetNote';
 import { PartKeyFigures } from '@/panels/library/KeyFiguresView';
 import { PREVIEW_TYPES } from '@/engine/sourcewave';
+import { editPartSymbol, resetPartSymbol } from '@/editor/partSymbolEdit';
 import { paramRefusal } from '@/engine/wasm';
 
 /** Fields for types without a hand-written definition: numeric defaults from the editor catalog. */
@@ -290,6 +291,15 @@ export function Inspector() {
               {hasVendorModel(part) && <button class="linkbtn" data-edit-copy title={edited ? 'The edited copy of the model text' : "Copy the vendor's model text into this circuit and change values in it; the vendor file is untouched"} onClick={() => openModelDialog(part.id, 'text')}>{edited ? 'Model text…' : 'Edit a copy of this model…'}</button>}
               {model && <button class="linkbtn" title="Back to the generic part: Simulate no longer loads the vendor model; the values stay" onClick={() => removeModel(part)}>Remove model</button>}
             </div>
+          </Section>
+        )}
+        {!group && !['gnd', 'wireseg', 'label'].includes(part.type) && (
+          <Section id="symbol" title="Symbol" aside={typeof (part as any).symbol === 'string' ? 'own' : 'built-in'}>
+            <div class="insp-model">
+              <span class="mname" title="Where the pins sit. Move pins opens the symbol editor: drag the pins to new grid points and Save.">{typeof (part as any).symbol === 'string' ? <>{String((part as any).symbol)} <span class="muted">· own symbol</span></> : <>Built-in <span class="muted">· drag pins in the editor</span></>}</span>
+              <button class="insp-btn sm" data-move-pins onClick={() => { void editPartSymbol(part.id); }}>Move pins…</button>
+            </div>
+            {typeof (part as any).symbol === 'string' && <div class="insp-more"><button class="linkbtn" onClick={() => resetPartSymbol(part.id)}>Use the built-in symbol</button></div>}
           </Section>
         )}
         {!group && model && part.type !== 'gnd' && (

@@ -40,6 +40,9 @@ export type Op =
   | { op: 'busEntry'; at: Pt; to: Pt }
   | { op: 'create_symbol'; symbol: SymbolDoc; replace?: boolean }
   | { op: 'create_part'; bspart: any; replace?: boolean }
+  /** give a part a symbol of its own (pins moved to the symbol's pin points, wires stay where they are), or null: back to
+   *  the built-in drawing. `base`: the symbol's pin points that match the part's pins now (default: its current symbol). */
+  | { op: 'part_symbol'; id: string; symbol: SymbolDoc | null; symPins?: string[]; base?: Pt[] }
   | { op: 'place_part'; partRef: string; at?: Pt; rot?: number; mirror?: boolean; id?: string; p?: Record<string, any> };
 
 /** Change class, used by the live engine: params only -> setParam, otherwise edit (topology). */
@@ -1044,6 +1047,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
     case 'create_symbol': return createSymbol(doc, op.symbol, !!op.replace);
     case 'create_part': return createPart(doc, op.bspart, !!op.replace);
     case 'place_part': return placePart(doc, op);
+    case 'part_symbol': return partSymbolOp(doc, op);
     case 'add': {
       const src = op.part;
       const info = CATALOG[src.type];
@@ -2004,6 +2008,57 @@ function createPart(doc: BscDoc, bs: any, replace: boolean): OpResult {
   let nd: BscDoc = { ...doc, partDefs: { ...defs, [draft.ref]: bs } };
   if (draft.symbol) nd = { ...nd, symbols: { ...((doc.symbols as object) || {}), [draft.symbol.id]: { bssym: 1, ...draft.symbol } } };
   return { doc: nd, summary: `Part ${draft.ref} (${draft.type}${draft.variant ? ' ' + draft.variant : ''}${draft.symbol ? ', symbol ' + draft.symbol.id : ''})`, partIds: [], kind: 'meta' };
+}
+
+/** A part's own symbol (editor/symbols/fromBuiltin.ts makes one from the drawing it shows): the symbol goes into
+ *  doc.symbols, the part keeps its place and orientation and its pins move to the new pin points. */
+function partSymbolOp(doc: BscDoc, op: Extract<Op, { op: 'part_symbol' }>): OpResult {
+  const idx = doc.parts.findIndex(p => p.id === op.id);
+  if (idx < 0) throw new Error(`No part named ${op.id}.`);
+  const part = doc.parts[idx] as BscPart & { symbol?: unknown; symPins?: unknown };
+  const info = CATALOG[part.type];
+  // where the part's pins sit in the frame of the symbol it shows now
+  let base: Pt[] | null = Array.isArray(op.base) ? op.base.map(q => [q[0], q[1]] as Pt) : null;
+  if (!base) {
+    const us = partSymbol(part as any);
+    if (typeof us === 'string') throw new Error(`${part.id}: ${us}`);
+    if (us) base = us.local;
+    else if (info?.twoPin) {
+      const [a, b] = part.pins;
+      base = [[0, 0], [Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]), 0]];
+    } else if (info) base = info.pins(part.variant, { ...info.params, ...(part.p || {}) });
+  }
+  const fit = base ? fitOrient(base, part.pins) : null;
+  if (!fit) throw new Error(`${part.id}: its pins do not match its symbol, so the new pin points cannot be placed; rotate or reset the part first`);
+  const at = (q: Pt): Pt => { const t = xform(fit.o, q); return [t[0] + fit.off[0], t[1] + fit.off[1]]; };
+  const { symbol: _s, symPins: _sp, symVariant: _sv, ...plain } = part as any;
+  if (op.symbol === null) {
+    if (!part.symbol) return { doc, summary: `${part.id} already uses its built-in symbol`, partIds: [part.id], kind: 'meta' };
+    let local: Pt[];
+    if (info?.twoPin) {
+      const d = Math.max(2, Math.round(Math.hypot(base![1][0] - base![0][0], base![1][1] - base![0][1])));
+      local = [base![0], [base![0][0] + d, base![0][1]]];
+    } else if (info) local = info.pins(part.variant, { ...info.params, ...(part.p || {}) });
+    else throw new Error(`${part.id}: unknown part type ${part.type}`);
+    const np: BscPart = { ...plain, pins: local.map(at) };
+    return { doc: { ...doc, parts: doc.parts.map((p, i) => (i === idx ? np : p)) }, summary: `${part.id} uses its built-in symbol again`, partIds: [part.id], kind: 'topology' };
+  }
+  const a = auditSymbol(op.symbol);
+  if (a.errors.length) throw new Error(`${part.id}: ${a.errors.join('; ')}`);
+  const sym = { ...op.symbol, bssym: 1 } as SymbolDoc;
+  const others = doc.parts.some((p, i) => i !== idx && (p as any).symbol === sym.id);
+  if (others) throw new Error(`${part.id}: symbol "${sym.id}" is also used by other parts; give this part's symbol its own id`);
+  const symPins = Array.isArray(op.symPins) ? op.symPins.map(String) : undefined;
+  const trial = { ...plain, symbol: sym.id, ...(symPins ? { symPins } : {}) };
+  const symbols = { ...((doc.symbols as Record<string, SymbolDoc> | undefined) || {}), [sym.id]: sym };
+  const nd0: BscDoc = { ...doc, symbols };
+  useDocSymbols(nd0);
+  const us = partSymbol(trial);
+  useDocSymbols(doc);
+  if (!us || typeof us === 'string') throw new Error(`${part.id}: ${typeof us === 'string' ? us : 'the symbol could not be used'}`);
+  const np: BscPart = { ...trial, pins: us.local.map(at) };
+  const moved = np.pins.filter((q, k) => !eqPt(q, part.pins[k])).length;
+  return { doc: { ...nd0, parts: doc.parts.map((p, i) => (i === idx ? np : p)) }, summary: `${part.id}: own symbol ${sym.id}${moved ? `, ${moved} pin${moved > 1 ? 's' : ''} moved` : ''}`, partIds: [part.id], kind: 'topology' };
 }
 
 function placePart(doc: BscDoc, op: Extract<Op, { op: 'place_part' }>): OpResult {
