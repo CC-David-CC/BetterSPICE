@@ -226,6 +226,8 @@ const T: Record<string, Row[]> = {
   isolator: [['tpd', 'Propagation delay', 's', 10e-9, 'M'], ['icc', 'Supply current (per side)', 'A', 1.5e-3]],
   chip: [
     ['idd', 'Supply current', 'A', 1e-3, 'M'],
+    ['pinout', 'Pins', '', '1:l 2:l 3:r 4:r', '', { text: true, note: 'One entry per pin, name:side, side l, r, t or b, e.g. VCC:t GND:b IN:l OUT:r. The symbol redraws with these pins.' }],
+    ['title', 'Title on the symbol', '', 'IC', '', { text: true }],
     ['baud', 'Baud rate', '', 115200, '', { min: 300, max: 3e6, note: '8N1, the same on both sides: 9600, 115200, …' }],
     ['send', 'Text to send on TXD', '', '', '', { text: true, note: 'Sent once at the start time, again whenever you change it. Escapes: \\n \\r \\t \\xNN. Bytes received on RXD and text typed in the Console input go to and from the Console.' }],
     ['send_at', 'Send start time', 's', 1e-3],
@@ -244,7 +246,7 @@ const T: Record<string, Row[]> = {
     ['int_above', 'INT low at a reading of', '', 'auto', '', { unset: 'never', note: 'INT is open drain (needs a pull-up), low while the reading is at or above this.' }],
     ['size', 'Number of registers', '', 'auto', '', { unset: '256 (I2C) / 128 (SPI)', min: 1, max: 256, note: 'The register pointer wraps here.' }],
   ],
-  mcu: [['idd', 'Supply current', 'A', 10e-3, 'M'], ['rout', 'Pin output resistance', 'Ω', 25], ['r_pull', 'Internal pull-up / pull-down', 'Ω', 40e3], ['vbor', 'Brown-out threshold', 'V', 1.8], ['tr', 'Pin edge time', 's', 10e-9]],
+  mcu: [['idd', 'Supply current', 'A', 10e-3, 'M'], ['pinout', 'Pins (without a program)', '', 'VDD:t GND:b PA0:l PA1:l PB0:r PB1:r', '', { text: true, note: 'One entry per pin, name:side, side l, r, t or b, e.g. VCC:t GND:b IN:l OUT:r. The symbol redraws with these pins. A program in the MCU language sets the pins itself.' }], ['title', 'Title on the symbol', '', 'MCU', '', { text: true }], ['rout', 'Pin output resistance', 'Ω', 25], ['r_pull', 'Internal pull-up / pull-down', 'Ω', 40e3], ['vbor', 'Brown-out threshold', 'V', 1.8], ['tr', 'Pin edge time', 's', 10e-9]],
   digipot: [['code', 'Wiper code', '', 50, 'M', { min: 0, max: 255 }], ['r', 'End-to-end resistance', 'Ω', 10e3], ['steps', 'Steps', '', 100, '', { min: 2, max: 1024 }], ['r_w', 'Wiper resistance', 'Ω', 75], ['addr', 'I2C address (i2c)', '', 47, '', { min: 0, max: 127, note: '47 = 0x2F.' }]],
   antenna: [['r_rad', 'Radiation resistance', 'Ω', 50, 'M'], ['f0', 'Resonant frequency', 'Hz', 2.45e9], ['x', 'Reactance at f0', 'Ω', 0]],
   saw: [['f0', 'Centre frequency', 'Hz', 433.92e6, 'M'], ['bw', 'Bandwidth', 'Hz', 1e6], ['il_db', 'Insertion loss', 'dB', 2.5], ['z0', 'Port impedance', 'Ω', 50]],
@@ -281,15 +283,18 @@ const ONLY: Record<string, Record<string, string>> = {
   display: { vf_bl: 'hd44780', addr: 'oled_i2c', r_pull: 'oled_i2c', t_refresh: 'epaper' },
   hall: { sens: 'linear', bop: '!linear', brp: '!linear', od: '!linear' },
   mic: { sens: '!mems_pdm', sens_dbfs: 'mems_pdm', i_d: 'electret', vbias: 'mems_analog' },
+  mcu: { pinout: 'generic', title: 'generic' },
   digipot: { addr: 'i2c' },
   conn: { n: '1xN 2xN' },
   chip: {
+    pinout: 'generic', title: 'generic',
     baud: 'usb_uart', send: 'usb_uart', send_at: 'usb_uart', eol: 'usb_uart', dtr: 'usb_uart', rts: 'usb_uart', flow: 'usb_uart',
     addr: 'i2c_dev', cpol: 'spi_dev', cpha: 'spi_dev', regs: 'i2c_dev spi_dev', ro: 'i2c_dev spi_dev', value: 'i2c_dev spi_dev', value_reg: 'i2c_dev spi_dev',
     value_bytes: 'i2c_dev spi_dev', scale: 'i2c_dev spi_dev', int_above: 'i2c_dev spi_dev', size: 'i2c_dev spi_dev',
   },
 };
 const DEFAULT_VARIANT: Record<string, string> = {
+  chip: 'generic', mcu: 'generic',
   relay: 'spdt', relay_latch: 'single_coil', ssr: 'dc', sw: 'spst', encoder: '3pin', opto: 'transistor', ntc: 'sensor', ptc: 'switching', diac: 'diac', lamp: 'lamp', dcmotor: 'brushed',
   xtal: '2pin', resonator: '3pin', xo: 'xo', xfmr_multi: 'ct', loadsw: 'loadsw', inamp: 'rg', audioamp: 'btl', ldo: 'fixed3', buckic: 'async', display: 'hd44780', hall: 'switch', mic: 'electret', digipot: 'updown', conn: '1xN',
 };
@@ -314,7 +319,7 @@ const FIRST: Record<string, string[]> = {
   phototr: ['lux', 's_lux', 'link'], irrx: ['carrier', 'f0', 'link'], display: ['idd', 'vf_bl', 'addr', 't_refresh'], hall: ['b', 'sens', 'bop', 'brp'],
   asensor: ['x', 'sens', 'offset'], bridge_sensor: ['x', 'sens', 'r_bridge'], gas: ['ppm', 'r0'], mic: ['spl', 'tone_f', 'sens', 'sens_dbfs'],
   touch: ['touch'], pir: ['motion', 't_hold'], ultrasonic: ['dist'], gate: ['family', 'vcc', 'schmitt'], logic: ['family', 'tpd'], lvlshift: ['tpd'], rs485: ['vod', 'vth'], can: ['v_dom', 'vth'],
-  rs232: ['vth'], isolator: ['tpd'], chip: ['baud', 'send', 'dtr', 'addr', 'value', 'regs', 'cpol', 'cpha', 'idd'], mcu: ['idd', 'rout', 'vbor'], digipot: ['code', 'r', 'steps'], antenna: ['r_rad', 'f0'], saw: ['f0', 'bw', 'il_db'], balun: ['ratio'],
+  rs232: ['vth'], isolator: ['tpd'], chip: ['pinout', 'title', 'baud', 'send', 'dtr', 'addr', 'value', 'regs', 'cpol', 'cpha', 'idd'], mcu: ['pinout', 'title', 'idd', 'rout', 'vbor'], digipot: ['code', 'r', 'steps'], antenna: ['r_rad', 'f0'], saw: ['f0', 'bw', 'il_db'], balun: ['ratio'],
   rfamp: ['gain_db', 'f3db', 'p1db'], attenuator: ['atten_db'], conn: ['n'],
 };
 
