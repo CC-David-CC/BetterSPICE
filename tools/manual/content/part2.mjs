@@ -50,7 +50,8 @@ ${tbl(['Key', 'Element', 'What it connects'], [
 <p>Names can't contain spaces. Use an underscore instead. An empty name is refused with <i>"Type a name or press Esc."</i> Double-click a net label to rename that net.</p>
 <p>A net label is a flag that points right, left, up or down. Select one or more labels and press ${k('R')} (${k('Shift+R')} turns the other way), or right-click a label and choose <b>Rotate label</b>, or pick the side with the four arrow buttons in the inspector. A side chosen by hand stays when the label is moved or other parts are edited.</p>
 <h3>Graphics</h3>
-<p>Text (${k('T')}), lines (${k('Shift+L')}), rectangles (${k('Shift+R')}) and circles (${k('Alt+C')}) have no electrical meaning. Use them for notes, titles and boxes around blocks. Drag to draw a line, rectangle or circle. Click and type for text.</p>
+<p>Text (${k('T')}), lines (${k('Shift+L')}), rectangles (${k('Shift+R')}) and circles (${k('Alt+C')}) have no electrical meaning. Use them for notes, titles and boxes around blocks. Drag to draw a line, rectangle or circle.</p>
+<p>For text, click where the note goes and type: the note is typed right there on the schematic, in its final size and colour. Enter starts a new line. The bar above it makes the text larger or smaller, bold, or aligned left, centred or right. ${k('Ctrl+Enter')}, Done or a click elsewhere places it; ${k('Esc')} throws it away. Double-click a note to change it the same way; a note emptied this way is removed. Each edit is one undo step.</p>
 <h3>Selecting</h3>
 ${tbl(['Action', 'How'], [
   ['Select one item', 'Click it. Parts, wires, labels, flags, probes, sheets and graphics can all be selected.'],

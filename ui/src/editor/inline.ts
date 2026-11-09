@@ -36,6 +36,14 @@ const STYLE = `
 let open: { el: HTMLElement; cancel: () => void } | null = null;
 
 export function inlineOpen(): boolean { return !!open; }
+/** Another in-place editor (the text note editor) takes the one-editor slot: opening any inline editor closes it with
+ *  `close`. Returns the call that frees the slot. */
+export function registerInline(el: HTMLElement, close: () => void): () => void {
+  closeInline();
+  const me = { el, cancel: close };
+  open = me;
+  return () => { if (open === me) open = null; };
+}
 export function closeInline() { open?.cancel(); }
 
 /** Open the inline editor at host-relative CSS px (x, y = the anchor point; the box goes below-right, clamped to the host). */

@@ -7,6 +7,7 @@ import * as S from '../state/sim';
 import { uiRequest } from './signals';
 import { CATALOG } from './symbols/index';
 import { inlineAsk, inlineEdit, validName, parseValue } from './inline';
+import { openNoteEditor } from './textedit';
 import { engv, parseEng, TS } from '../engine/format';
 import { pkey, gndDomain, type BscPart, type BscProbe, type Pt } from '../engine/types';
 import { elementIds, labelId, wireId, freeDomain, renameDomainOps, isBlankSubckt } from './docops';
@@ -315,7 +316,7 @@ export function showGraphicMenu(host: HTMLElement, x: number, y: number, id: str
   if (!C.selection.peek().includes(id)) C.select([id]);
   const g = (C.doc.peek().graphics || [])[+id.slice(3)];
   showMenu(host, x, y, g?.kind === 'text' ? 'Text note' : 'Drawing', [
-    ...(g?.kind === 'text' ? [['Edit text…', 'Dbl-click', () => { editGraphicText(host, x, y, id); }] as Item] : []),
+    ...(g?.kind === 'text' ? [['Edit text…', 'Dbl-click', () => { if (!openNoteEditor({ index: +id.slice(3) })) editGraphicText(host, x, y, id); }] as Item] : []),
     ['Copy', 'Ctrl C', () => C.copySelection()],
     ['Duplicate', 'Ctrl D', () => C.duplicateSelection()],
     ['Rotate', 'Ctrl R', () => C.rotateSelection()],

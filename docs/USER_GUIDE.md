@@ -65,7 +65,9 @@ and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the insp
   against that side's own ground ("V OUT (ISO2)"); **Shift+click** reads it against the main ground. A wire or label
   that joins a domain to the main ground is warning `W_ISO_TIED`, with **Show the tie** and **Make it the main ground**
   in Diagnostics.
-- **Graphics** (no electrical meaning): **T** text, **Shift+L** line, **Shift+R** rectangle, **Alt+C** circle.
+- **Graphics** (no electrical meaning): **T** text, **Shift+L** line, **Shift+R** rectangle, **Alt+C** circle. A text note
+  is typed in place on the schematic, as it will look: Enter starts a new line, the bar above it sets size, bold and
+  alignment, **Ctrl+Enter** or a click elsewhere places it, **Esc** cancels. Double-click a note to edit it the same way.
   Buses: **Shift+W** bus, **Shift+E** bus entry.
 - **Edit**: select with a click or a drag box. Then Ctrl+R rotates, Ctrl+E mirrors, Del deletes, Ctrl+D duplicates,
   and the arrow keys nudge (Shift = 5 grid). Ctrl+C / Ctrl+X / Ctrl+V, Ctrl+Z / Ctrl+Y.

@@ -10,7 +10,7 @@ import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { openFile, saveFile, isDesktop } from './file';
 import { readText } from '../agent/desktop';
-import { previewMove, wireId, labelId, isWireId, parseWireId, elementIds, groundDomains, freeDomain, isBlankSubckt } from './docops';
+import { previewMove, wireId, labelId, isWireId, parseWireId, elementIds, groundDomains, freeDomain, isBlankSubckt, graphicId } from './docops';
 import { showToast } from '../state/ui';
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
 import { pathPrefix, viewDiags } from './flatten';
@@ -30,6 +30,7 @@ import { showProbeMenu, showPartMenu, showNetMenu, showCanvasMenu, showGraphicMe
 import { showModulePins } from '../panels/modules/state';
 import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
+import { openNoteEditor, editingNote, setTextEditView } from './textedit';
 export { hotkeysEnabled, uiRequest };
 
 interface Theme {
@@ -206,6 +207,7 @@ export class Editor {
     this.canvas.tabIndex = 0;
     this.canvas.setAttribute('aria-label', 'Schematic');
     host.appendChild(this.canvas);
+    if (!offscreen) setTextEditView(this);
     this.tip = document.createElement('div');
     this.tip.className = 'bs-tip';
     host.appendChild(this.tip);
@@ -325,6 +327,8 @@ export class Editor {
       try { this.needDraw = false; this.draw(performance.now()); } catch (e) { this.needDraw = true; console.error(e); }
     }
   }
+  /** Ink of text notes (plain / explanatory) for the in-place note editor, as drawBase draws them. */
+  textInk() { const T = this.theme; return { text: T.label, explain: T.value, font: T.font, accent: T.accent }; }
   toWorld(sx: number, sy: number): [number, number] { return [(sx - this.ox) / this.scale, (sy - this.oy) / this.scale]; }
   snap(sx: number, sy: number): Pt { const [x, y] = this.toWorld(sx, sy); return [Math.round(x / G), Math.round(y / G)]; }
   writeView() {
@@ -742,7 +746,7 @@ export class Editor {
 
     // graphics (decorations, imported frames and notes) under everything
     const xth: ExtraTheme = { line: T.label, text: T.label, value: T.value, label: T.label, bg: T.bg, accent: T.accent, sel: T.sel, font: T.font, body: T.body };
-    if (doc.graphics && doc.graphics.length) drawGraphics(ctx, doc, xth, sel);
+    if (doc.graphics && doc.graphics.length) drawGraphics(ctx, doc, xth, sel, ex || pv ? -1 : editingNote());
 
     // selection / hover marks (behind)
     const markRect = (r: Rect, solid: boolean) => {
@@ -765,7 +769,8 @@ export class Editor {
       const nl = geo.netLabels.find(n => n.id === id);
       if (nl) { markRect([nl.x - 2, nl.y - 2, nl.x + nl.w + 2, nl.y + nl.h + 2], solid); return; }
       const ex = geo.extras.find(x => x.id === id);
-      if (ex) markRect(ex.box, solid);
+      // the note under the in-place editor: the editor draws its own frame
+      if (ex && !(pv === null && id === graphicId(editingNote()))) markRect(ex.box, solid);
     };
     for (const id of sel) { mark(id, true); marked.add(id); }
     if (!ex && this.hover && !marked.has(this.hover) && !this.drag) mark(this.hover, false);
@@ -1691,8 +1696,8 @@ export class Editor {
     }
     if (t.kind === 'graphic') {
       if (t.g === 'text') {
-        const at = this.snap(sx, sy);
-        inlineEdit(this.host, sx, sy, { label: 'Text', value: '', placeholder: 'Note on the schematic', hint: 'Enter to place · Esc to cancel', onCommit: text => C.applyOps({ op: 'graphic', g: { kind: 'text', at, text, size: 0.6 } }) });
+        // type the note right where it goes, as it will look (Ctrl+Enter or a click elsewhere places it)
+        openNoteEditor({ at: this.snap(sx, sy) });
         return;
       }
       this.drag = { kind: 'gfx', g: t.g, start: this.snap(sx, sy) };
@@ -1962,7 +1967,7 @@ export class Editor {
       return;
     }
     // a text note: edit its text (the same as its context menu's Edit text)
-    if (hit && hit.startsWith('gr:')) { editGraphicText(this.host, sx, sy, hit); return; }
+    if (hit && hit.startsWith('gr:')) { if (!openNoteEditor({ index: +hit.slice(3) })) editGraphicText(this.host, sx, sy, hit); return; }
     if (hit && hit.startsWith('sh:')) { openSheetById(hit.slice(3)); return; }
     // a Subcircuit / IC without a vendor model: its inside is drawn as a sheet (with a model: the model dialog, below)
     if (hit && isBlankSubckt(C.doc.peek().parts.find(p => p.id === hit))) { editSubcircuit(hit); return; }

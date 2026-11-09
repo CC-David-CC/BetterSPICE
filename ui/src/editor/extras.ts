@@ -157,8 +157,9 @@ function circle3(p1: [number, number], p2: [number, number], p3: [number, number
 export interface ExtraTheme { line: string; text: string; value: string; label: string; bg: string; accent: string; sel: string; font: string; body: string }
 
 /** Graphics layer (drawn under the circuit). */
-export function drawGraphics(ctx: CanvasRenderingContext2D, doc: BscDoc, th: ExtraTheme, sel: Set<string>) {
+export function drawGraphics(ctx: CanvasRenderingContext2D, doc: BscDoc, th: ExtraTheme, sel: Set<string>, skip = -1) {
   (doc.graphics || []).forEach((g, i) => {
+    if (i === skip) return; // the in-place editor shows this note itself
     const selected = sel.has(graphicId(i));
     const col = selected ? th.sel : (typeof (g as any).color === 'string' ? (g as any).color : th.line);
     const P = (q: [number, number]) => [q[0] * G, q[1] * G] as [number, number];
