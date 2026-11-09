@@ -8,7 +8,7 @@ import { pickFile } from '@/shell/files';
 import * as C from '@/state/circuit';
 import { isDesktop } from '@/agent/desktop';
 /** File types bs-import reads (same list as IMPORT_ACCEPT in @/import; no LTspice reader exists). */
-const IMPORT_ACCEPT = '.kicad_sch,.kicad_pro,.epro,.epro2,.eprj,.zip';
+const IMPORT_ACCEPT = '.kicad_sch,.kicad_pro,.asc,.epro,.epro2,.eprj,.zip';
 
 const mod = import.meta.glob('../../import/index.ts');
 export const importReport = signal<{ file: string; report: Record<string, unknown> } | null>(null);

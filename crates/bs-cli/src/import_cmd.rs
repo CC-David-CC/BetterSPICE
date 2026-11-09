@@ -1,5 +1,5 @@
 //! `bspice import <file> [--out x.bsc] [--report r.json] [--no-supplies] [--quiet]`
-//! KiCad (.kicad_sch / .kicad_pro / project .zip) and EasyEDA Pro (.epro, .epro2, .eprj) -> .bsc + import report.
+//! KiCad (.kicad_sch / .kicad_pro / project .zip), EasyEDA Pro (.epro, .epro2, .eprj) and LTspice (.asc) -> .bsc + import report.
 //! Owned by AG8 (crates/bs-import); registered in main.rs with one line.
 
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> ExitC
     let opt = |names: &[&str]| opts.iter().rev().find(|(k, _)| names.contains(&k.as_str())).map(|(_, v)| v.clone());
     let flag = |n: &str| flags.iter().any(|f| f == n) || opts.iter().any(|(k, _)| k == n);
     let Some(file) = pos.first() else {
-        eprintln!("bspice import: missing file.\nUsage: bspice import <file.kicad_sch|.kicad_pro|.zip|.epro|.epro2|.eprj> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]");
+        eprintln!("bspice import: missing file.\nUsage: bspice import <file.kicad_sch|.kicad_pro|.asc|.zip|.epro|.epro2|.eprj> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]");
         return ExitCode::from(2);
     };
     let path = PathBuf::from(file);

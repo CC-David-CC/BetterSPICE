@@ -105,3 +105,52 @@ pub fn compare(theirs: &Membership, ours: &Membership) -> Compare {
     c.examples = ex.into_values().collect();
     c
 }
+
+/// Parse an LTspice netlist (`LTspice -netlist x.asc`) into membership: each element line `REF n1 n2 ... rest`, with as
+/// many nodes as the schematic's symbol has pins (pin numbers = SPICE order, as `ltspice::read` numbers them). LTspice
+/// adds the prefix letter to an instance name that does not start with it (`U1` with prefix X is `XU1`).
+pub fn parse_ltspice_netlist(text: &str, ir: &Ir) -> (Membership, Vec<String>) {
+    let mut m = Membership::new();
+    let mut names: Vec<String> = Vec::new();
+    let mut idx: HashMap<String, usize> = HashMap::new();
+    // per part: the SPICE positions its symbol has pins for (a digital A-device has 8 nodes, the unused ones tied to 0)
+    let pins_of: HashMap<String, (usize, std::collections::HashSet<String>)> = ir.syms.iter().map(|s| { let nums: std::collections::HashSet<String> = s.pins.iter().map(|p| p.number.clone()).collect(); let max = s.pins.iter().filter_map(|p| p.number.parse::<usize>().ok()).max().unwrap_or(s.pins.len()); (s.reference.to_ascii_uppercase(), (max, nums)) }).collect();
+    let mut in_sub = false;
+    for line in text.lines() {
+        let t: Vec<&str> = line.split_whitespace().collect();
+        if let Some(k) = t.first().map(|x| x.to_ascii_lowercase()) {
+            // the bodies of .subckt definitions the netlist carries have their own element names
+            if k == ".subckt" {
+                in_sub = true;
+            } else if k == ".ends" {
+                in_sub = false;
+                continue;
+            }
+        }
+        if in_sub || t.is_empty() || t[0].starts_with(['*', '.', '+']) {
+            continue;
+        }
+        // `X§U1`: LTspice marks parts with protected models with §
+        let up = t[0].to_ascii_uppercase().replace('§', "");
+        let (rf, (n, nums)) = match pins_of.get(&up) {
+            Some(x) => (up.clone(), x.clone()),
+            None => match pins_of.get(&up[1..]) {
+                Some(x) => (up[1..].to_string(), x.clone()),
+                None => continue,
+            },
+        };
+        let reference = ir.syms.iter().find(|s| s.reference.eq_ignore_ascii_case(&rf)).map(|s| s.reference.clone()).unwrap_or(rf);
+        for (k, node) in t.iter().skip(1).take(n).enumerate() {
+            if !nums.contains(&(k + 1).to_string()) {
+                continue;
+            }
+            let key = node.to_ascii_uppercase();
+            let ni = *idx.entry(key.clone()).or_insert_with(|| {
+                names.push(key.clone());
+                names.len() - 1
+            });
+            m.insert((reference.clone(), (k + 1).to_string()), ni);
+        }
+    }
+    (m, names)
+}

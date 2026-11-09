@@ -1008,7 +1008,17 @@ pub fn match_comp(ctx: &MatchCtx, c: &Comp) -> Matched {
     if !f.s.in_sim {
         notes.push("excluded from simulation in the source (kept as a box, no physics)".to_string());
     }
-    let outcome = classify(ctx, c, &f, &mut notes);
+    let mut outcome = classify(ctx, c, &f, &mut notes);
+    // a model card written on the source schematic (LTspice `.model` text): it travels in the part (p.modelText), so
+    // Simulate runs it on any computer
+    if let (Some(text), Outcome::Devices(ds)) = (field(f.s, &["Sim.ModelText"]).map(|x| x.to_string()), &mut outcome) {
+        for d in ds.iter_mut() {
+            if d.p.get("model").and_then(|v| v.as_str()).is_some_and(|m| !m.is_empty()) {
+                d.p.insert("modelText".into(), json!(text));
+                d.p.remove("lib");
+            }
+        }
+    }
     // unused source pins
     let mut used: HashSet<usize> = HashSet::new();
     let devs: Vec<&Dev> = match &outcome {

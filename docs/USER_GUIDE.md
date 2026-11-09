@@ -454,19 +454,22 @@ library tree. From there you place a part, edit its symbol, remove it (two steps
 Wizard's *Pins and package* step has an **Edit symbol…** button. An AI agent can do the same with `create_symbol`,
 `create_part` and `place_part`. The symbol format is described in [SYMBOL_FORMAT.md](SYMBOL_FORMAT.md).
 
-## 8. Import KiCad and EasyEDA Pro
+## 8. Import KiCad, EasyEDA Pro and LTspice
 
 **File → Import… (Ctrl+I)** reads:
 
 - KiCad 6–10: `.kicad_sch`, `.kicad_pro` or a `.zip` of the project.
 - EasyEDA Pro: `.epro`, `.epro2` or a local `.eprj`.
+- LTspice: `.asc`. Parts get the SPICE models LTspice would use (the `.model` lines on the schematic, files it
+  includes, LTspice's standard libraries). Symbols come from `.asy` files next to the schematic or an installed
+  LTspice.
 
 The circuit opens in a new tab. The **Import report** lists matched parts (with the rule and pin map), parts
 kept as boxes, and warnings. CLI: `bspice import <file> --out x.bsc --report r.json`.
 
 Real boards import and draw. Most of them do not solve a DC operating point yet, because ICs without a model leave
 nets undetermined (QA B-10). Boards without a supply run at 0 V. Assign models to the important ICs, or add a
-source. LTspice `.asc` files are not supported, and the picker does not list them.
+source. LTspice hierarchical blocks and digital gates come in as boxes.
 Details: [IMPORT.md](IMPORT.md).
 
 ## 9. Examples

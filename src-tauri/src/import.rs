@@ -16,7 +16,7 @@ pub async fn pick_import_file<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Re
         .dialog()
         .file()
         .set_title("Import schematic")
-        .add_filter("KiCad / EasyEDA Pro schematic", &["kicad_sch", "kicad_pro", "zip", "epro", "epro2", "eprj"])
+        .add_filter("KiCad / EasyEDA Pro / LTspice schematic", &["kicad_sch", "kicad_pro", "asc", "zip", "epro", "epro2", "eprj"])
         .add_filter("All files", &["*"]);
     let Some(fp) = d.blocking_pick_file() else { return Ok(None) };
     let p = fp.into_path().map_err(|e| format!("The chosen file is not a local path ({e}); pick a file on a local or mapped drive."))?;
@@ -39,9 +39,9 @@ fn run(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, optio
     let res = if let Some(p) = path {
         let pb = std::path::PathBuf::from(&p);
         // a path from script: only the schematic kinds the Import dialog offers, not any file on the disk (BF-07)
-        let ok = pb.extension().and_then(|e| e.to_str()).is_some_and(|e| ["kicad_sch", "kicad_pro", "zip", "epro", "epro2", "eprj", "epru"].iter().any(|k| e.eq_ignore_ascii_case(k)));
+        let ok = pb.extension().and_then(|e| e.to_str()).is_some_and(|e| ["kicad_sch", "kicad_pro", "asc", "zip", "epro", "epro2", "eprj", "epru"].iter().any(|k| e.eq_ignore_ascii_case(k)));
         if !ok {
-            return Err(err(format!("{p} is not a schematic file BetterSPICE imports (.kicad_sch, .kicad_pro, .zip, .epro, .epro2, .eprj)."), "Pick a KiCad or EasyEDA Pro schematic."));
+            return Err(err(format!("{p} is not a schematic file BetterSPICE imports (.kicad_sch, .kicad_pro, .asc, .zip, .epro, .epro2, .eprj)."), "Pick a KiCad, EasyEDA Pro or LTspice schematic."));
         }
         let data = std::fs::read(&pb).map_err(|e| err(format!("Cannot read {p}: {e}."), "Check that the file exists and is not open exclusively in another program."))?;
         let files = bs_import::DirFiles { root: pb.parent().map(|x| x.to_path_buf()).unwrap_or_default() };

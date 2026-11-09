@@ -1,0 +1,465 @@
+//! LTspice schematics (`.asc`) into the neutral [`Ir`].
+//!
+//! An `.asc` holds wires, net flags (`FLAG x y name`, `0` = ground; flags with the same name are one net everywhere),
+//! placed symbols (`SYMBOL name x y R0..R270 / M0..M270` with `SYMATTR` lines) and text (`TEXT ... !directive` or
+//! `;comment`). Pin positions come from the symbol files (`.asy`): next to the schematic first, then the installed
+//! LTspice library (`%LOCALAPPDATA%/LTspice/lib/sym`, the older `Documents/LTspiceXVII/lib/sym`, macOS
+//! `~/Library/Application Support/LTspice/lib/sym`) or `BSPICE_LTSPICE_LIB`.
+//!
+//! Every part gets KiCad-style simulation fields so the matcher maps it exactly: `Sim.Device` from the symbol's SPICE
+//! prefix (R C L D Q M J V I E G X ...), the model name, and `Sim.Library` with the file LTspice itself would read
+//! (`cmp/standard.dio`, `sub/LTC.lib`, an `.include` next to the schematic). Simulate looks those up in the installed
+//! LTspice library and the BetterSPICE model library. `.model` cards written on the schematic travel in the part
+//! (`p.modelText`), so the circuit runs on another computer as well. Coordinates: LTspice units, 16 per grid step.
+
+use crate::diag::{codes, Diag};
+use crate::ir::{Graphic, Ir, Label, LabelKind, LibPin, SheetInst, Sym, SymPin, Wire};
+use crate::Files;
+use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
+
+/// Decode an LTspice text file: UTF-16LE (LTspice 17+ may write it, with or without a BOM), UTF-8, else Latin-1 (µ as 0xB5).
+pub fn decode(bytes: &[u8]) -> String {
+    let utf16 = bytes.starts_with(&[0xFF, 0xFE]) || (bytes.len() >= 4 && bytes[1] == 0 && bytes[3] == 0 && bytes[0] != 0);
+    if utf16 {
+        let b = if bytes.starts_with(&[0xFF, 0xFE]) { &bytes[2..] } else { bytes };
+        let u: Vec<u16> = b.chunks(2).filter(|c| c.len() == 2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        return String::from_utf16_lossy(&u);
+    }
+    let b = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    match std::str::from_utf8(b) {
+        Ok(s) => s.to_string(),
+        Err(_) => b.iter().map(|&c| c as char).collect(),
+    }
+}
+
+/// A symbol file (`.asy`): its pins and attributes.
+#[derive(Clone, Debug, Default)]
+pub struct Asy {
+    pub pins: Vec<(i64, i64, String, String)>, // x, y, name, spice order
+    pub attrs: BTreeMap<String, String>,
+    pub block: bool,
+    pub lines: Vec<(i64, i64, i64, i64)>,
+}
+
+pub fn parse_asy(text: &str) -> Asy {
+    let mut a = Asy::default();
+    for raw in text.lines() {
+        let l = raw.trim_end();
+        let t: Vec<&str> = l.split_whitespace().collect();
+        match t.first().copied() {
+            Some("SymbolType") => a.block = t.get(1).is_some_and(|x| x.eq_ignore_ascii_case("BLOCK")),
+            Some("PIN") if t.len() >= 3 => {
+                let (x, y) = (t[1].parse().unwrap_or(0), t[2].parse().unwrap_or(0));
+                a.pins.push((x, y, String::new(), String::new()));
+            }
+            Some("PINATTR") if t.len() >= 2 => {
+                let val = l.splitn(3, ' ').nth(2).unwrap_or("").trim().to_string();
+                if let Some(p) = a.pins.last_mut() {
+                    if t[1].eq_ignore_ascii_case("PinName") {
+                        p.2 = val;
+                    } else if t[1].eq_ignore_ascii_case("SpiceOrder") {
+                        p.3 = val;
+                    }
+                }
+            }
+            Some("SYMATTR") if t.len() >= 2 => {
+                let val = l.splitn(3, ' ').nth(2).unwrap_or("").trim().to_string();
+                a.attrs.insert(t[1].to_string(), val);
+            }
+            Some("LINE") if t.len() >= 6 => {
+                let n: Vec<i64> = t[2..6].iter().filter_map(|x| x.parse().ok()).collect();
+                if n.len() == 4 {
+                    a.lines.push((n[0], n[1], n[2], n[3]));
+                }
+            }
+            _ => {}
+        }
+    }
+    a
+}
+
+/// Folders holding LTspice symbol files on this computer.
+pub fn ltspice_sym_dirs() -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if let Some(d) = std::env::var_os("BSPICE_LTSPICE_LIB") {
+        let p = PathBuf::from(d);
+        v.push(if p.join("sym").is_dir() { p.join("sym") } else { p });
+    }
+    if let Some(la) = std::env::var_os("LOCALAPPDATA") {
+        v.push(PathBuf::from(la).join("LTspice").join("lib").join("sym"));
+    }
+    if let Some(h) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
+        let h = PathBuf::from(h);
+        v.push(h.join("Documents").join("LTspiceXVII").join("lib").join("sym"));
+        v.push(h.join("Library").join("Application Support").join("LTspice").join("lib").join("sym"));
+        v.push(h.join(".wine").join("drive_c").join("users").join(std::env::var("USER").unwrap_or_default()).join("AppData").join("Local").join("LTspice").join("lib").join("sym"));
+    }
+    v.into_iter().filter(|p| p.is_dir()).collect()
+}
+
+/// Find `<name>.asy` (name may hold a sub-folder, `OpAmps\LT1001`): next to the schematic, then the LTspice libraries
+/// (exact path, else any sub-folder with that file name).
+fn find_asy(name: &str, files: &dyn Files, index: &mut Option<HashMap<String, PathBuf>>) -> Option<String> {
+    let rel = name.replace('\\', "/");
+    let base = rel.rsplit('/').next().unwrap_or(&rel).to_string();
+    for cand in [format!("{rel}.asy"), format!("{base}.asy")] {
+        if let Some(b) = files.read(&cand) {
+            return Some(decode(&b));
+        }
+    }
+    let dirs = ltspice_sym_dirs();
+    for d in &dirs {
+        let p = d.join(format!("{rel}.asy"));
+        if let Ok(b) = std::fs::read(&p) {
+            return Some(decode(&b));
+        }
+    }
+    let idx = index.get_or_insert_with(|| {
+        let mut m = HashMap::new();
+        fn walk(d: &std::path::Path, m: &mut HashMap<String, PathBuf>, depth: usize) {
+            let Ok(rd) = std::fs::read_dir(d) else { return };
+            for e in rd.flatten() {
+                let p = e.path();
+                if p.is_dir() && depth < 6 {
+                    walk(&p, m, depth + 1);
+                } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("asy")) {
+                    if let Some(s) = p.file_stem().and_then(|s| s.to_str()) {
+                        m.entry(s.to_ascii_lowercase()).or_insert(p);
+                    }
+                }
+            }
+        }
+        for d in &dirs {
+            walk(d, &mut m, 0);
+        }
+        m
+    });
+    idx.get(&base.to_ascii_lowercase()).and_then(|p| std::fs::read(p).ok()).map(|b| decode(&b))
+}
+
+/// LTspice orientation: R0/R90/R180/R270 rotate clockwise on screen; M* rotate the same way, then mirror left-right
+/// (checked against LTspice's own netlists: a capacitor at M90 has its pins at (y, x)).
+fn orient(x: i64, y: i64, o: &str) -> (i64, i64) {
+    let (m, r) = (o.starts_with('M'), o[1..].parse::<i32>().unwrap_or(0));
+    let (x, y) = match r.rem_euclid(360) {
+        90 => (-y, x),
+        180 => (-x, -y),
+        270 => (y, -x),
+        _ => (x, y),
+    };
+    if m { (-x, y) } else { (x, y) }
+}
+
+/// "10k", "4.7µ", "1e-3", "2.2meg": a value, not a model name ("2N3904", "1N4148", "BAT54" are names).
+fn is_plain_number(s: &str) -> bool {
+    let t = s.trim();
+    let num_end = t.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+' || c == 'e' || c == 'E')).unwrap_or(t.len());
+    if num_end == 0 || t[..num_end].parse::<f64>().is_err() {
+        return false;
+    }
+    t[num_end..].chars().all(|c| c.is_alphabetic() || c == 'µ' || c == 'Ω')
+}
+
+/// Model library LTspice reads for a primitive's `.model` (relative to its `lib` folder).
+fn standard_lib(prefix: char) -> Option<&'static str> {
+    match prefix {
+        'D' => Some("cmp/standard.dio"),
+        'Q' => Some("cmp/standard.bjt"),
+        'M' => Some("cmp/standard.mos"),
+        'J' => Some("cmp/standard.jft"),
+        _ => None,
+    }
+}
+
+/// `.model` / `.subckt` definitions in a SPICE text: upper-cased name -> the definition text (with `+` lines).
+pub fn definitions(text: &str) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let lines: Vec<&str> = text.lines().collect();
+    let mut i = 0;
+    while i < lines.len() {
+        let t = lines[i].trim();
+        let low = t.to_ascii_lowercase();
+        if low.starts_with(".model") {
+            let name = t.split_whitespace().nth(1).unwrap_or("").to_ascii_uppercase();
+            let mut s = vec![lines[i].to_string()];
+            while i + 1 < lines.len() && lines[i + 1].trim_start().starts_with('+') {
+                i += 1;
+                s.push(lines[i].to_string());
+            }
+            if !name.is_empty() {
+                out.insert(name, s.join("\n"));
+            }
+        } else if low.starts_with(".subckt") {
+            let name = t.split_whitespace().nth(1).unwrap_or("").to_ascii_uppercase();
+            let mut s = vec![lines[i].to_string()];
+            while i + 1 < lines.len() {
+                i += 1;
+                s.push(lines[i].to_string());
+                if lines[i].trim().to_ascii_lowercase().starts_with(".ends") {
+                    break;
+                }
+            }
+            if !name.is_empty() {
+                out.insert(name, s.join("\n"));
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Read an `.asc` schematic.
+pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>> {
+    let text = decode(bytes);
+    if !text.trim_start().starts_with("Version") {
+        return Err(vec![Diag::error(codes::E_IMPORT_FORMAT, format!("{name} does not start like an LTspice schematic (Version 4 ...)."), "Save the schematic again in LTspice and import the .asc file.")]);
+    }
+    let stem = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let mut ir = Ir {
+        format: "ltspice".into(),
+        file: name.to_string(),
+        title: stem.rsplit_once('.').map(|x| x.0).unwrap_or(stem).to_string(),
+        iu_per_mm: 16.0 / 2.54,
+        iu_per_grid: 16,
+        sheets: vec![SheetInst { path: "/".into(), file: name.to_string(), name: "root".into(), parent: None, bbox: None }],
+        ..Default::default()
+    };
+    let mut directives: Vec<String> = Vec::new();
+    // symbols: (name, x, y, orientation, attrs)
+    let mut placed: Vec<(String, i64, i64, String, BTreeMap<String, String>)> = Vec::new();
+    for raw in text.lines() {
+        let l = raw.trim_end();
+        let t: Vec<&str> = l.split_whitespace().collect();
+        let num = |k: usize| t.get(k).and_then(|x| x.parse::<i64>().ok()).unwrap_or(0);
+        match t.first().copied() {
+            Some("WIRE") if t.len() >= 5 => ir.wires.push(Wire { sheet: 0, a: (num(1), num(2)), b: (num(3), num(4)), net: None }),
+            Some("FLAG") if t.len() >= 4 => {
+                let n = l.splitn(4, ' ').nth(3).unwrap_or("").trim().to_string();
+                ir.labels.push(Label { sheet: 0, name: n, kind: LabelKind::Global, at: (num(1), num(2)) });
+            }
+            Some("SYMBOL") if t.len() >= 5 => placed.push((t[1].to_string(), num(2), num(3), t[4].to_string(), BTreeMap::new())),
+            Some("SYMATTR") if t.len() >= 2 => {
+                if let Some(p) = placed.last_mut() {
+                    p.4.insert(t[1].to_string(), l.splitn(3, ' ').nth(2).unwrap_or("").trim().to_string());
+                }
+            }
+            Some("TEXT") if t.len() >= 6 => {
+                // TEXT x y align size !directive | ;comment  (multi-line text uses a literal "\n")
+                let body = l.splitn(6, ' ').nth(5).unwrap_or("").to_string();
+                let body = body.replace("\\n", "\n");
+                if let Some(d) = body.strip_prefix('!') {
+                    directives.push(d.to_string());
+                } else {
+                    let txt = body.strip_prefix(';').unwrap_or(&body).to_string();
+                    ir.graphics.push((0, Graphic { kind: "text".into(), pts: vec![(num(1) as f64, num(2) as f64)], text: txt, size: 16.0 }));
+                }
+            }
+            Some("LINE") if t.len() >= 6 => {
+                let n: Vec<f64> = t[2..6].iter().filter_map(|x| x.parse().ok()).collect();
+                if n.len() == 4 {
+                    ir.graphics.push((0, Graphic { kind: "line".into(), pts: vec![(n[0], n[1]), (n[2], n[3])], text: String::new(), size: 0.0 }));
+                }
+            }
+            Some("RECTANGLE") if t.len() >= 6 => {
+                let n: Vec<f64> = t[2..6].iter().filter_map(|x| x.parse().ok()).collect();
+                if n.len() == 4 {
+                    ir.graphics.push((0, Graphic { kind: "rect".into(), pts: vec![(n[0], n[1]), (n[2], n[3])], text: String::new(), size: 0.0 }));
+                }
+            }
+            _ => {}
+        }
+    }
+    // models written on the schematic, and the definitions in files it includes (next to it)
+    let dir_text = directives.join("\n");
+    let mut local_defs = definitions(&dir_text);
+    let mut include_of: BTreeMap<String, String> = BTreeMap::new(); // model name -> include file as written
+    for d in &directives {
+        for line in d.lines() {
+            let t: Vec<&str> = line.split_whitespace().collect();
+            let Some(k) = t.first().map(|x| x.to_ascii_lowercase()) else { continue };
+            if (k == ".include" || k == ".inc" || k == ".lib") && t.len() >= 2 {
+                let f = line.split_whitespace().skip(1).collect::<Vec<_>>().join(" ").trim_matches('"').to_string();
+                if let Some(b) = files.read(&f) {
+                    for n in definitions(&decode(&b)).keys() {
+                        include_of.entry(n.clone()).or_insert(f.clone());
+                    }
+                } else {
+                    ir.notes.push(Diag::warning(codes::W_MODEL, format!("{name}: the schematic includes '{f}', which is not next to it; parts using its models fall back to the LTspice library."), "Put the file next to the schematic (or import the folder as a .zip)."));
+                }
+            }
+        }
+    }
+    local_defs.retain(|_, v| !v.trim().is_empty());
+    ir.meta.insert("spice_directives".into(), dir_text.clone());
+
+    let mut index: Option<HashMap<String, PathBuf>> = None;
+    let mut cache: HashMap<String, Option<Asy>> = HashMap::new();
+    let mut auto = 0;
+    for (sname, x, y, o, attrs) in placed {
+        let asy = cache.entry(sname.to_ascii_lowercase()).or_insert_with(|| find_asy(&sname, files, &mut index).map(|t| parse_asy(&t))).clone();
+        let reference = attrs.get("InstName").cloned().unwrap_or_else(|| {
+            auto += 1;
+            format!("U?{auto}")
+        });
+        let Some(asy) = asy else {
+            ir.notes.push(Diag::error(codes::E_IMPORT_MISSING, format!("{reference}: LTspice symbol '{sname}.asy' was not found next to the schematic or in an LTspice library on this computer; the part is left out."), "Put the .asy file next to the schematic, or install LTspice (its library has every standard symbol).").part(&reference));
+            continue;
+        };
+        if asy.block {
+            ir.notes.push(Diag::warning(codes::W_UNMATCHED, format!("{reference}: '{sname}' is a hierarchical block; its sheet is not imported yet, so it is placed as a box."), "Import the block's own .asc and connect it, or rebuild it as a module.").part(&reference));
+        }
+        // a wire jumper (Misc\jumper) is no device: it joins its two pins, so one net can carry two names
+        let lowname = sname.to_ascii_lowercase().replace('\\', "/");
+        if lowname.rsplit('/').next() == Some("jumper") && asy.pins.len() == 2 {
+            let ends: Vec<(i64, i64)> = asy.pins.iter().map(|p| { let (dx, dy) = orient(p.0, p.1, &o); (x + dx, y + dy) }).collect();
+            ir.wires.push(Wire { sheet: 0, a: ends[0], b: ends[1], net: None });
+            continue;
+        }
+        let get = |k: &str| attrs.get(k).or_else(|| asy.attrs.get(k)).cloned().unwrap_or_default();
+        let prefix_s = get("Prefix");
+        let prefix = prefix_s.chars().next().unwrap_or('X').to_ascii_uppercase();
+        let value = get("Value");
+        let value2 = get("Value2");
+        let spice_model = get("SpiceModel");
+        let model_file = get("ModelFile");
+        let low = sname.to_ascii_lowercase();
+        let base = low.rsplit(['/', '\\']).next().unwrap_or(&low).to_string();
+        let mut fields: BTreeMap<String, String> = BTreeMap::new();
+        fields.insert("LTspice.Symbol".into(), sname.clone());
+        fields.insert("LTspice.Prefix".into(), prefix_s.clone());
+        for (k, v) in &attrs {
+            fields.insert(format!("LTspice.{k}"), v.clone());
+        }
+        // the device and its model
+        let is_file = |s: &str| { let s = s.to_ascii_lowercase(); s.ends_with(".lib") || s.ends_with(".sub") || s.ends_with(".mod") || s.ends_with(".cir") || s.ends_with(".txt") };
+        let generic_opamp = prefix == 'X' && (base.starts_with("opamp") || base.starts_with("universalopamp"));
+        let mut model: Option<String> = None;
+        let mut lib: Option<String> = None;
+        match prefix {
+            'R' => { fields.insert("Sim.Device".into(), "R".into()); }
+            'C' => { fields.insert("Sim.Device".into(), "C".into()); }
+            'L' => { fields.insert("Sim.Device".into(), "L".into()); }
+            'V' | 'I' => {
+                fields.insert("Spice_Primitive".into(), prefix.to_string());
+                fields.insert("Spice_Model".into(), value.clone());
+            }
+            'D' => {
+                fields.insert("Sim.Device".into(), "D".into());
+                model = Some(value.clone());
+            }
+            'Q' => {
+                let p = prefix_s.to_ascii_uppercase().ends_with('P') || base.starts_with("pnp");
+                fields.insert("Sim.Device".into(), if p { "PNP" } else { "NPN" }.into());
+                model = Some(value.clone());
+            }
+            'M' => {
+                let p = prefix_s.to_ascii_uppercase().ends_with('P') || base.starts_with("pmos");
+                fields.insert("Sim.Device".into(), if p { "PMOS" } else { "NMOS" }.into());
+                model = Some(value.clone());
+            }
+            'J' => {
+                let p = prefix_s.to_ascii_uppercase().ends_with('P') || base.starts_with("pjf");
+                fields.insert("Sim.Device".into(), if p { "PJFET" } else { "NJFET" }.into());
+                model = Some(value.clone());
+            }
+            'E' | 'G' => {
+                fields.insert("Sim.Device".into(), prefix.to_string());
+                fields.insert("Sim.Params".into(), format!("value={value}"));
+            }
+            'S' => { fields.insert("Sim.Device".into(), "SW".into()); model = Some(value.clone()); }
+            'X' if !generic_opamp => {
+                fields.insert("Sim.Device".into(), "SUBCKT".into());
+                // the subcircuit is Value2 or Value; the file is ModelFile, or SpiceModel when it names a file
+                let sub = if !value2.is_empty() && is_file(&spice_model) { value2.clone() } else if !spice_model.is_empty() && !is_file(&spice_model) { spice_model.clone() } else { value.clone() };
+                model = Some(sub);
+                let file = if !model_file.is_empty() { model_file.clone() } else if is_file(&spice_model) { spice_model.clone() } else { String::new() };
+                if !file.is_empty() {
+                    lib = Some(if file.contains('/') || file.contains('\\') { file.replace('\\', "/") } else { format!("sub/{file}") });
+                }
+            }
+            _ => {}
+        }
+        // a model name that is a plain value, the bare default ("D", "NPN") or empty: no model card, the part runs on its defaults
+        if let Some(m) = model.clone() {
+            let up = m.trim().to_ascii_uppercase();
+            let bare = up.is_empty() || ["D", "NPN", "PNP", "NMOS", "PMOS", "NJF", "PJF", "SW"].contains(&up.as_str()) || is_plain_number(&m);
+            if bare && prefix != 'X' {
+                model = None;
+            } else if let Some(def) = local_defs.get(&up) {
+                fields.insert("Sim.ModelText".into(), def.clone());
+            } else if let Some(f) = include_of.get(&up) {
+                lib = Some(f.clone());
+            } else if lib.is_none() {
+                lib = standard_lib(prefix).map(|s| s.to_string());
+            }
+        }
+        if let Some(m) = &model {
+            if !m.is_empty() {
+                fields.insert("Sim.Name".into(), m.clone());
+            }
+        }
+        if let Some(l) = &lib {
+            fields.insert("Sim.Library".into(), l.clone());
+        }
+        // pins, in SPICE order (pin numbers are the SPICE order, so Sim.Pins "k=k" holds for subcircuits)
+        let mut pins: Vec<SymPin> = Vec::new();
+        let (mut cx, mut cy) = (0.0, 0.0);
+        let pts: Vec<(i64, i64)> = asy.pins.iter().map(|p| { let (dx, dy) = orient(p.0, p.1, &o); (x + dx, y + dy) }).collect();
+        for p in &pts {
+            cx += p.0 as f64 / pts.len().max(1) as f64;
+            cy += p.1 as f64 / pts.len().max(1) as f64;
+        }
+        // body centre from the drawing (pins alone sit on the outline)
+        if !asy.lines.is_empty() {
+            let (mut sx, mut sy, mut n) = (0.0, 0.0, 0.0);
+            for &(a, b, c, d) in &asy.lines {
+                for (u, v) in [(a, b), (c, d)] {
+                    let (dx, dy) = orient(u, v, &o);
+                    sx += (x + dx) as f64;
+                    sy += (y + dy) as f64;
+                    n += 1.0;
+                }
+            }
+            cx = sx / n;
+            cy = sy / n;
+        }
+        for (k, p) in asy.pins.iter().enumerate() {
+            let at = pts[k];
+            let (dx, dy) = (at.0 as f64 - cx, at.1 as f64 - cy);
+            let side = if dx.abs() >= dy.abs() { if dx < 0.0 { 'l' } else { 'r' } } else if dy < 0.0 { 't' } else { 'b' };
+            let number = if p.3.is_empty() { (k + 1).to_string() } else { p.3.clone() };
+            let pname = if generic_opamp { p.2.to_ascii_lowercase() } else { p.2.clone() };
+            pins.push(SymPin { number, name: pname, etype: "passive".into(), at, hidden: false, side });
+        }
+        if prefix == 'X' && !generic_opamp {
+            let map: Vec<String> = pins.iter().map(|p| format!("{0}={0}", p.number)).collect();
+            fields.insert("Sim.Pins".into(), map.join(" "));
+        }
+        let lib_pins = pins.iter().map(|p| LibPin { number: p.number.clone(), name: p.name.clone(), unit: 1, etype: p.etype.clone() }).collect();
+        let description = get("Description");
+        ir.syms.push(Sym {
+            sheet: 0,
+            reference: reference.clone(),
+            unit: 1,
+            unit_count: 1,
+            lib_id: format!("LTspice:{sname}"),
+            value: if generic_opamp { "opamp".into() } else { value.clone() },
+            footprint: String::new(),
+            description,
+            keywords: base.clone(),
+            fields,
+            at: (x, y),
+            rot: 0,
+            mirror_x: false,
+            mirror_y: false,
+            pins,
+            lib_pins,
+            power: None,
+            in_sim: true,
+            dnp: false,
+            src_id: reference,
+        });
+    }
+    Ok(ir)
+}

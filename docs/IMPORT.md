@@ -1,6 +1,6 @@
-# Importing KiCad and EasyEDA Pro schematics
+# Importing KiCad, EasyEDA Pro and LTspice schematics
 
-`crates/bs-import` turns a KiCad or EasyEDA Pro schematic into a BetterSPICE `.bsc` circuit plus an import
+`crates/bs-import` turns a KiCad, EasyEDA Pro or LTspice schematic into a BetterSPICE `.bsc` circuit plus an import
 report. The drawing is kept, so the circuit renders on our canvas with live voltage and current overlays.
 Every symbol is matched to a BetterSPICE device type with an explicit pin map, and the SPICE models the
 project references are carried over.
@@ -11,8 +11,33 @@ project references are carried over.
 | EasyEDA Pro V2 | `.epro` (zip: `project.json`, `SHEET/*/*.esch`, `SYMBOL/*.esym`) | `easyeda.rs` |
 | EasyEDA Pro local project | `.eprj` (SQLite; pages and symbols are base64+gzip JSON lines) | `easyeda.rs` + `sqlite.rs` (pure Rust, read-only) |
 | EasyEDA / JLCEDA Pro V3 | `.epro2` (zip: `project2.json`, `.epru` append-only logs) | `easyeda_v3.rs` (replays the log, then shares the V2 reader) |
+| LTspice IV, XVII, 24-26 | `.asc` (UTF-8, Latin-1 or UTF-16) | `ltspice.rs` |
 
 KiCad 5 `.sch` files are not read. Open them in KiCad 6 or newer and save once.
+
+## LTspice
+
+- **Symbols:** pin positions come from the `.asy` files next to the schematic first, then the installed LTspice
+  library (`%LOCALAPPDATA%/LTspice/lib/sym`, `Documents/LTspiceXVII/lib/sym`, macOS
+  `~/Library/Application Support/LTspice/lib/sym`, or `BSPICE_LTSPICE_LIB`). A symbol found in neither place is
+  reported and left out.
+- **Orientation:** R0, R90, R180 and R270 rotate clockwise; M0, M90, M180 and M270 rotate first and then mirror
+  left to right.
+- **Nets:** `FLAG name` joins every flag of that name, and `0` is ground. A `Misc\jumper` joins its two pins.
+- **Models:** each part gets the simulation fields its SPICE prefix implies (R C L D Q M J V I E G S X).
+  - A `.model` written on the schematic travels in the part as `p.modelText`.
+  - A model in an `.include` / `.lib` next to the schematic keeps that file as `p.lib`.
+  - Otherwise `p.lib` is the file LTspice itself reads: `cmp/standard.dio`, `.bjt`, `.mos` or `.jft`, or the
+    symbol's `ModelFile` / `SpiceModel` under `sub/`, such as `sub/LTC.lib` for an LT1001. Simulate finds it in
+    the installed LTspice library or the BetterSPICE model library.
+  - Value-only defaults (`D`, `NPN`) run on the device defaults.
+  - The generic `opamp` symbols become the built-in op-amp.
+- **Not imported yet:**
+  - Hierarchical blocks are placed as boxes.
+  - LTspice's digital A-devices (gates, flip-flops) are placed as boxes.
+- **Checked:** all 61 schematics of LTspice's `examples/Educational` give the same pin-to-net membership as
+  LTspice's own netlist (`cargo test -p bs-import --test ltspice`, with the netlists in
+  `D:/BetterSPICE-temp/ltimport/ex` or `BSPICE_LTSPICE_NETS`).
 
 ## How to run it
 

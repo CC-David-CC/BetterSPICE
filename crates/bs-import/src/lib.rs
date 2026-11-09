@@ -13,6 +13,7 @@ pub mod report;
 pub mod zip;
 pub mod ir;
 pub mod kicad;
+pub mod ltspice;
 pub mod matcher;
 pub mod netlist;
 pub mod pinouts;
@@ -150,6 +151,9 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
         let text = String::from_utf8_lossy(bytes).into_owned();
         return kicad::read(name, &text, files);
     }
+    if ext == "asc" || head.starts_with(b"Version 4") || bytes.starts_with(&[0xFF, 0xFE, b'V', 0]) {
+        return ltspice::read(name, bytes, files);
+    }
     if ext == "kicad_pro" {
         let sch = name[..name.len() - "kicad_pro".len()].to_string() + "kicad_sch";
         let b = files.read(&sch).ok_or_else(|| vec![Diag::error(diag::codes::E_IMPORT_MISSING, format!("{name}: the schematic {sch} next to the project file was not found."), "Import the .kicad_sch file, or the project folder as a .zip.")])?;
@@ -201,8 +205,8 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
     }
     Err(vec![Diag::error(
         diag::codes::E_IMPORT_FORMAT,
-        format!("{name} is not a schematic this importer reads (expected .kicad_sch, .kicad_pro, .zip, .epro, .epro2 or .eprj)."),
-        "Export the schematic from KiCad 6+ or EasyEDA Pro and import that file.",
+        format!("{name} is not a schematic this importer reads (expected .kicad_sch, .kicad_pro, .asc, .zip, .epro, .epro2 or .eprj)."),
+        "Export the schematic from KiCad 6+, EasyEDA Pro or LTspice and import that file.",
     )])
 }
 
@@ -216,7 +220,9 @@ pub fn import(name: &str, bytes: &[u8], files: &dyn Files, opts: &Options) -> Re
     for m in r.report["matched"].as_array().cloned().unwrap_or_default() {
         if let Some(lib) = m.get("lib").and_then(|l| l.as_str()) {
             let resolved = lib.replace("${KIPRJMOD}/", "").replace("${KIPRJMOD}\\", "");
-            if seen.insert(resolved.clone()) && files.read(&resolved).is_none() {
+            // LTspice's own libraries (cmp/standard.dio, sub/LTC.lib) are found in its install or the model library
+            let ltspice_lib = ir_format_is_ltspice(&r) && (resolved.starts_with("cmp/") || resolved.starts_with("sub/"));
+            if !ltspice_lib && seen.insert(resolved.clone()) && files.read(&resolved).is_none() {
                 missing.push((m["ref"].as_str().unwrap_or("").to_string(), lib.to_string()));
             }
         }
@@ -236,6 +242,11 @@ pub fn import(name: &str, bytes: &[u8], files: &dyn Files, opts: &Options) -> Re
         r.report["summary"] = serde_json::Value::String(s);
     }
     Ok(r)
+}
+
+fn ir_format_is_ltspice(r: &ImportResult) -> bool {
+    r.doc.get("meta").and_then(|m| m.get("format")).and_then(|f| f.as_str()) == Some("ltspice")
+        || r.doc.get("import").and_then(|m| m.get("format")).and_then(|f| f.as_str()) == Some("ltspice")
 }
 
 /// Everything after reading: netlist, matching, emission, check, report.
@@ -297,10 +308,17 @@ pub fn import_ir(ir: &ir::Ir, opts: &Options) -> ImportResult {
 fn sim_from_directives(d: &str) -> Option<serde_json::Value> {
     for line in d.lines() {
         let t: Vec<&str> = line.split_whitespace().collect();
-        if t.first().map(|x| x.eq_ignore_ascii_case(".tran")).unwrap_or(false) && t.len() >= 3 {
-            let step = values::parse(t[1], values::Kind::Other)?;
-            let stop = values::parse(t[2], values::Kind::Other)?;
-            return Some(serde_json::json!({ "simulate": { "stop": stop, "maxStep": step } }));
+        if t.first().map(|x| x.eq_ignore_ascii_case(".tran")).unwrap_or(false) {
+            // ".tran Tstep Tstop [Tstart [dTmax]]", or LTspice's ".tran Tstop"; keywords (startup, uic, steady) skipped
+            let nums: Vec<f64> = t[1..].iter().filter_map(|x| values::parse(x, values::Kind::Other)).collect();
+            match nums.len() {
+                0 => {}
+                1 => return Some(serde_json::json!({ "simulate": { "stop": nums[0] } })),
+                _ => {
+                    let max = nums.get(3).copied().filter(|v| *v > 0.0).unwrap_or(nums[0]);
+                    return Some(if max > 0.0 { serde_json::json!({ "simulate": { "stop": nums[1], "maxStep": max } }) } else { serde_json::json!({ "simulate": { "stop": nums[1] } }) });
+                }
+            }
         }
     }
     None
