@@ -7,7 +7,7 @@ import type { BscDoc, Diag, LiveEngine } from '../types';
 import { pkey } from '../types';
 import { JsEngine } from '../js/JsEngine';
 import { WasmEngine, wasmAvailable, loadWasmModule } from '../wasm';
-import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type SamplerSpec, type ToCore } from './protocol';
+import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type LiveQuality, type SamplerSpec, type ToCore } from './protocol';
 import { SnapRing } from './snaps';
 
 /** Longest uninterrupted advance (ms); commands wait at most this long. */
@@ -23,6 +23,12 @@ const IDLE_MS = 2;
 /** The live max step follows the timebase: at least this many engine steps per simulated second shown in one real
  *  second, so a ns / ps timebase steps in ps / fs instead of overshooting by the circuit's own (µs) dt. */
 const STEPS_PER_TIMEBASE = 200;
+/** How often the live step is re-tuned to keep the timebase (ms of wall time per measuring window). */
+const TUNE_MS = 300;
+/** Live quality Fast holds sine sources above FAST_K / timebase at their average: at 1 ms/s those above 1 MHz, at 1 s/s
+ *  those above 1 kHz. A sine needs 20 steps a cycle (Wave::max_step), so one that stays costs at most 20 000 steps a
+ *  real second. */
+const FAST_K = 1000;
 
 /** The circuit's own live max step, as each engine picks it when nothing overrides it (live.rs live_dt, JsEngine). */
 function circuitDt(doc: BscDoc, engine: string): number {
@@ -46,6 +52,16 @@ export class LiveCore {
   /** max step last given to the engine (NaN: the circuit's own, after load / edit) */
   private dtSet = NaN;
   private capped = false;
+  /** the circuit's own live max step (circuitDt), and the window over which the step is tuned to keep the timebase */
+  private dtBase = NaN;
+  private quality: LiveQuality = 'exact';
+  /** sources held at their average for Fast (ids, real frequency), the key of that set and the frequency limit */
+  private simplified: { id: string; freq: number }[] = [];
+  private simpKey = '';
+  private simplifyAbove = 0;
+  private tuneWall = 0;
+  private tuneSim = 0;
+  private tuneBusy = 0;
   private sampleDt = 1e-5;
   /** Run time between the whole-frame copies of the paused playhead, and between returns from the engine. */
   private snapDt = 1e-5;
@@ -168,7 +184,13 @@ export class LiveCore {
       }
       case 'params': {
         let bad: Diag | null = null;
-        for (const op of m.ops) { const d = this.engine.setParam(op.id, op.key, op.value); if (d) bad = d; }
+        for (const op of m.ops) {
+          this.patchDoc(op.id, op.key, op.value);
+          // a source held at its average keeps amplitude 0 in the engine until it is slow enough again (refreshSimplified)
+          if (this.simplified.some(x => x.id === op.id) && (op.key === 'amp' || op.key === 'phase' || op.key === 'freq')) continue;
+          const d = this.engine.setParam(op.id, op.key, op.value); if (d) bad = d;
+        }
+        this.refreshSimplified();
         this.halted = !this.engine.runnable();
         this.post({ t: 'params', id: m.id, bad, runnable: this.engine.runnable() }, []);
         if (!this.running) { this.record(); this.postFrame(true, m.id); }
@@ -206,7 +228,12 @@ export class LiveCore {
         this.lastLoop = performance.now();
         if (m.on) this.kick();
         return;
-      case 'speed': this.speed = m.speed; this.acc = 0; this.applyDt(false); return;
+      case 'speed':
+        this.speed = m.speed; this.acc = 0;
+        if (m.quality) this.quality = m.quality;
+        this.applyDt(false);
+        this.refreshSimplified();
+        return;
       case 'sampleDt':
         this.sampleDt = m.dt > 0 ? m.dt : 1e-5;
         this.snapDt = m.snapDt > 0 ? m.snapDt : this.sampleDt;
@@ -273,14 +300,15 @@ export class LiveCore {
   /* ------------------------------------------------------------ engine load / edit (fallback rules as before) */
   private load(doc: BscDoc, sampler: SamplerSpec): { diags: Diag[]; engineDiags: Diag[] } {
     this.doc = doc;
+    const ldoc = this.liveDoc(doc);
     if (this.preferred === 'wasm' && this.wasmMod && this.engine.name !== 'wasm') { this.engine.dispose?.(); this.engine = this.newWasm(); }
     if (this.preferred === 'js' && this.engine.name !== 'js') { this.engine.dispose?.(); this.engine = new JsEngine(); }
-    let ld = this.engine.load(doc);
+    let ld = this.engine.load(ldoc);
     let ed: Diag[] = [];
     if (this.engine.name === 'wasm' && ld.some(x => x.severity === 'error')) {
       // the WASM engine cannot run this circuit; if the JS engine can, use it and say why (never silently)
       const js = new JsEngine();
-      const jd = js.load(doc);
+      const jd = js.load(ldoc);
       if (!jd.some(x => x.severity === 'error')) {
         ed = ld.filter(x => x.severity === 'error').map(x => ({ ...x, severity: 'warning' as const, message: `WASM engine: ${x.message} Using the JS live engine for this circuit.` }));
         this.engine.dispose?.();
@@ -299,7 +327,7 @@ export class LiveCore {
     // running on the JS fallback because WASM could not run an earlier version (e.g. no ground yet): try WASM again
     if (this.preferred === 'wasm' && this.wasmMod && this.engine.name !== 'wasm') return { reloaded: true, stepDiags: [], ...this.load(doc, sampler) };
     this.doc = doc;
-    const ld = this.engine.edit(doc);
+    const ld = this.engine.edit(this.liveDoc(doc));
     // the edit made the circuit impossible for WASM: reload, which falls back to JS when JS can run it (and says why)
     if (this.engine.name === 'wasm' && ld.some(x => x.severity === 'error')) return { reloaded: true, stepDiags: [], ...this.load(doc, sampler) };
     this.afterTopology(doc, sampler);
@@ -315,15 +343,79 @@ export class LiveCore {
     return { reloaded: false, diags: ld, engineDiags: [], stepDiags };
   }
 
-  /** Max step = min(circuit dt, timebase / STEPS_PER_TIMEBASE). `reset`: a load / edit just restored the circuit's dt. */
+  /** Max step = min(circuit dt, timebase / STEPS_PER_TIMEBASE). `reset`: a load / edit just restored the circuit's dt.
+   *  tuneDt may then raise it while the engine cannot keep up with the timebase. */
   private applyDt(reset: boolean) {
     const e = this.engine;
     if (!this.doc || typeof e.setDt !== 'function') return;
     const base = circuitDt(this.doc, e.name);
+    this.dtBase = base;
     if (reset) this.dtSet = base;
     const want = Math.min(base, this.speed / STEPS_PER_TIMEBASE);
-    this.capped = want < base;
+    this.capped = want !== base;
     if (want > 0 && want !== this.dtSet) { e.setDt(want); this.dtSet = want; }
+    this.tuneWall = 0; this.tuneSim = 0; this.tuneBusy = 0;
+  }
+
+  /** The circuit the live engine runs: the document itself, except in Live quality Fast, where each sine source faster
+   *  than FAST_K / timebase is held at its average (amplitude 0, offset kept). Its step limit (20 steps a cycle) would
+   *  otherwise hold every step short. Records which sources, for the warnings. */
+  private liveDoc(doc: BscDoc): BscDoc {
+    const { list, above } = this.fastList(doc);
+    this.simplified = list; this.simpKey = list.map(x => x.id).join(',');
+    this.simplifyAbove = list.length ? above : 0;
+    if (!list.length) return doc;
+    const ids = new Set(list.map(x => x.id));
+    return { ...doc, parts: doc.parts.map(p => ids.has(p.id) ? { ...p, p: { ...(p.p ?? {}), amp: 0, freq: 0, phase: 0 } } : p) };
+  }
+
+  private fastList(doc: BscDoc): { list: { id: string; freq: number }[]; above: number } {
+    if (this.quality !== 'fast' || !(this.speed > 0)) return { list: [], above: 0 };
+    const above = FAST_K / this.speed;
+    const list: { id: string; freq: number }[] = [];
+    for (const p of doc.parts) {
+      if (p.type !== 'vsin' && p.type !== 'isin') continue;
+      const pp = (p.p ?? {}) as Record<string, unknown>;
+      const f = typeof pp.freq === 'number' ? pp.freq : 50, a = typeof pp.amp === 'number' ? pp.amp : (p.type === 'vsin' ? 5 : 1e-3);
+      if (f > above && a !== 0) list.push({ id: p.id, freq: f });
+    }
+    return { list, above };
+  }
+
+  /** Quality or timebase changed: when the set of held sources changes, give the engine the new circuit (an edit keeps
+   *  the state, as a part edit does). */
+  private refreshSimplified() {
+    if (!this.doc) return;
+    const key = this.fastList(this.doc).list.map(x => x.id).join(',');
+    if (key === this.simpKey) return;
+    this.edit(this.doc, this.spec);
+    this.dirty = true;
+  }
+
+  /** Keep the document copy current for parameter edits that go straight to the engine (no new document follows). */
+  private patchDoc(id: string, key: string, value: unknown) {
+    const d = this.doc;
+    if (!d || !d.parts.some(p => p.id === id)) return;
+    this.doc = { ...d, parts: d.parts.map(p => p.id === id ? { ...p, p: { ...(p.p ?? {}), [key]: value } } : p) };
+  }
+
+  /** Keep the timebase: when the engine covers less simulated time per real second than asked at the circuit's own
+   *  step (a 2 ns step at 1 ms/s needs 500,000 steps a second), raise the live max step, at most to
+   *  timebase / STEPS_PER_TIMEBASE; when it keeps up with time to spare, bring the step back toward the circuit's.
+   *  Measured over TUNE_MS windows of wall time. Simulate (F5) never sees this: it is the live view's step only. */
+  private tuneDt(wallMs: number, simAdv: number, busyMs: number) {
+    const e = this.engine;
+    if (this.quality === 'exact' || !this.doc || typeof e.setDt !== 'function' || !(this.dtSet > 0) || !(this.dtBase > 0)) return;
+    this.tuneWall += wallMs; this.tuneSim += simAdv; this.tuneBusy += busyMs;
+    if (this.tuneWall < TUNE_MS) return;
+    const sp = this.speed;
+    const cover = this.tuneSim / (sp * this.tuneWall / 1000), cpu = this.tuneBusy / this.tuneWall;
+    this.tuneWall = 0; this.tuneSim = 0; this.tuneBusy = 0;
+    const lo = Math.min(this.dtBase, sp / STEPS_PER_TIMEBASE), hi = Math.max(lo, sp / STEPS_PER_TIMEBASE);
+    let next = this.dtSet;
+    if (cover < 0.9 && this.dtSet < hi) next = Math.min(hi, this.dtSet * Math.min(8, Math.max(1.5, 1.2 / Math.max(cover, 1e-3))));
+    else if (cover >= 0.98 && cpu < 0.35 && this.dtSet > lo) next = Math.max(lo, this.dtSet / 1.5);
+    if (next !== this.dtSet && next > 0) { e.setDt(next); this.dtSet = next; this.capped = next !== this.dtBase; }
   }
 
   private newWasm(): LiveEngine {
@@ -574,7 +666,8 @@ export class LiveCore {
       sv: this.spec.sv, stride: this.stride, nRows: this.nRows, rows,
       dig: this.dig.t.length ? this.dig : null, logs: this.logs, diags: this.diags,
       halted: this.halted || !e.runnable(), steps: this.steps, wallMs: this.wallMs, simAdv: this.simAdv, lag: this.lag,
-      maxDt: this.capped ? this.dtSet : 0,
+      maxDt: this.capped ? this.dtSet : 0, baseDt: this.dtBase > 0 ? this.dtBase : 0,
+      simplified: this.simplified, simplifyAbove: this.simplifyAbove,
     };
     this.resetAccum();
     this.dirty = false;
@@ -617,6 +710,7 @@ export class LiveCore {
       this.acc += sp * dtw;
       const e = this.engine, edt = e.dt();
       const t0 = performance.now();
+      let covered = 0;
       while (this.acc > 0) {
         const left = SLICE_MS - (performance.now() - t0);
         if (left <= 0.25) { busy = true; break; }
@@ -628,7 +722,7 @@ export class LiveCore {
         const want = inEngine ? Math.min(this.acc, Math.max(this.snapDt, edt)) : fine ? Math.min(this.acc, Math.max(edt, this.sampleDt / 4)) : Math.min(this.acc, Math.max(this.sampleDt, edt));
         const rep = e.advance(want, left);
         this.steps += rep.steps; this.wallMs += rep.wallMs; this.simAdv += rep.simTime;
-        this.acc -= rep.simTime;
+        this.acc -= rep.simTime; covered += rep.simTime;
         if (rep.diags.length) this.diags.push(...rep.diags);
         if (rep.steps || rep.simTime > 0) { if (inEngine) this.pullSamples(); else if (fine) this.accumulate(); else this.record(); this.snapStore(rep.simTime); }
         if (rep.halted) { this.halted = true; break; }
@@ -637,6 +731,7 @@ export class LiveCore {
       this.drain();
       // more than 0.1 s of wall time behind: drop the backlog (and say so) instead of spiralling
       if (this.acc > sp * 0.1) { this.acc = 0; this.lag = true; }
+      this.tuneDt(dtw * 1000, covered, performance.now() - t0);
       this.dirty = true;
     } else if (this.running) this.drain();
     // one frame per UI animation frame (the UI acks each); if acks stop (UI busy), still deliver samples every 250 ms

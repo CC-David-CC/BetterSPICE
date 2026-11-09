@@ -25,7 +25,7 @@ export type ToCore =
   | { t: 'text'; id: number; part: string; text: string }
   | { t: 'step'; id: number; n: number }
   | { t: 'run'; on: boolean }
-  | { t: 'speed'; speed: number }
+  | { t: 'speed'; speed: number; quality?: LiveQuality }
   | { t: 'sampleDt'; dt: number; snapDt: number }
   /** the stored frame nearest to run time `time` (answered by a 'snap' message) */
   | { t: 'snapAt'; req: number; time: number }
@@ -93,9 +93,20 @@ export interface FrameMsg {
   simAdv: number;
   /** the engine could not keep up with the requested speed since the last frame */
   lag: boolean;
-  /** live max step when the timebase caps it below the circuit's dt (core.ts applyDt), else 0 */
+  /** live max step when it differs from the circuit's dt: below it for a fine timebase, above it while the engine
+   *  needs a longer step to keep the timebase (core.ts applyDt, tuneDt); else 0 */
   maxDt: number;
+  /** the circuit's own live max step (core.ts circuitDt), 0 before a circuit is loaded */
+  baseDt: number;
+  /** Live quality Fast: the sine sources held at their average in the live view (too fast for the timebase), and the
+   *  frequency above which they are; empty and 0 in Exact and Balanced */
+  simplified: { id: string; freq: number }[];
+  simplifyAbove: number;
 }
+
+/** Live view quality: exact runs the circuit as drawn at whatever speed it can; balanced raises the live step to keep
+ *  the timebase; fast also holds sine sources too fast for the timebase at their average (engine/live/core.ts). */
+export type LiveQuality = 'exact' | 'balanced' | 'fast';
 
 export type FromCore =
   | FrameMsg

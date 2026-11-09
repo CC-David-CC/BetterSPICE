@@ -4,6 +4,9 @@ import { useRef, useState } from 'preact/hooks';
 import { showToast } from '@/state/ui';
 import { parseValue } from '@/editor/inline';
 import { speed, sim } from './adapters';
+import { eng } from './format';
+import { dt as liveDt, dtBase, liveQuality, liveRate, liveSimplified, running, setLiveQuality } from '@/state/sim';
+import type { LiveQuality } from '@/engine/live/protocol';
 
 /** Timebase (simulated seconds per real second): 1 ps/s ... 10 s/s. The slider spans 1 ... 1000 of the chosen unit. */
 const TB_UNITS: [string, number][] = [['ps', 1e-12], ['ns', 1e-9], ['µs', 1e-6], ['ms', 1e-3], ['s', 1]];
@@ -71,7 +74,47 @@ export function Timebase() {
         {TB_UNITS.map(([name, m]) => <option key={name} value={String(m)}>{name}</option>)}
       </select>
       <span class="speed-unit">/s</span>
+      <QualitySelect />
+      <TimebaseNote />
     </div>
   );
 }
 
+/** Live quality (engine/live/core.ts): what the live view may give up to keep the timebase. Simulate never changes. */
+export const QUALITIES: [LiveQuality, string, string][] = [
+  ['exact', 'Exact', 'Exact (default): the circuit as drawn, at its own step. If this computer cannot run it at the timebase, the view runs slower and says so.'],
+  ['balanced', 'Balanced', 'Balanced: keeps the timebase by raising the live step above the circuit\'s own. Fast edges, ringing and MHz ripple are drawn coarser.'],
+  ['fast', 'Fast', 'Fast: as Balanced, and sine sources too fast for the timebase are held at their average (each one is marked). The fastest and the least exact.'],
+];
+export const qualityName = (q: LiveQuality) => QUALITIES.find(x => x[0] === q)?.[1] ?? 'Exact';
+
+function QualitySelect() {
+  const q = liveQuality.value;
+  return <select class={'simfield tb-quality' + (q !== 'exact' ? ' tb-reduced' : '')} aria-label="Live quality" value={q}
+    title={'Live quality: what the live view may give up to keep the timebase.\n' + QUALITIES.map(x => x[2]).join('\n') + '\nSimulate (F5) always runs the full circuit.'}
+    onChange={e => setLiveQuality((e.currentTarget as HTMLSelectElement).value as LiveQuality)}>
+    {QUALITIES.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+  </select>;
+}
+
+/** What the live view does at this timebase: falls behind it (any quality), or keeps it with reduced accuracy
+ *  (Balanced / Fast: a raised step, sources held at their average). The banner over the canvas says the same in full. */
+export function liveState() {
+  const d = liveDt.value, b = dtBase.value, sp = speed.value, rate = liveRate.value, q = liveQuality.value;
+  const raised = q !== 'exact' && b > 0 && d > b * 1.01;
+  const held = liveSimplified.value;
+  return { d, b, sp, rate, q, raised, held, behind: running.value && rate > 0 && rate < 0.8 * sp, reduced: running.value && (raised || held.list.length > 0) };
+}
+
+function TimebaseNote() {
+  if (!running.value) return null;
+  const s = liveState();
+  if (s.behind) {
+    return <span class="tb-note tb-behind" title={`The live view covers ${eng(s.rate, 's', 3)} per second, not the ${eng(s.sp, 's', 3)} set: this circuit needs more engine steps per second than this computer can run (fast sources, switching edges or ringing keep each step short).` + (s.q === 'exact' ? ' Live quality Balanced or Fast keeps the timebase with reduced accuracy.' : ' Lower the timebase, or run Simulate (F5) for the full time.')}>runs at {eng(s.rate, 's', 2)}/s</span>;
+  }
+  if (s.reduced) {
+    const parts = [s.raised ? `step ${eng(s.d, 's', 2)}` : '', s.held.list.length ? `${s.held.list.length} averaged` : ''].filter(Boolean).join(' · ');
+    return <span class="tb-note tb-behind" title={`Reduced accuracy (Live quality ${qualityName(s.q)}): see the banner over the schematic.`}>{parts}</span>;
+  }
+  return null;
+}

@@ -1346,7 +1346,7 @@ impl Engine {
         best.map(|(_, i)| self.parts[i].id.as_str())
     }
 
-    fn effective_max(&self) -> f64 {
+    pub(crate) fn effective_max(&self) -> f64 {
         self.max_step.min(self.dev_max_step)
     }
 
@@ -1381,6 +1381,14 @@ impl Engine {
     }
 
     /// Change the max step (live dt edit).
+    /// The devices' own step limits again (a sine's 20 steps a cycle, a pulse's period), after parameters changed in place:
+    /// without it a live frequency edit kept the old limit (a 50 Hz sine raised to 6 MHz stepped as if it were 50 Hz).
+    pub fn refresh_dev_max_step(&mut self) {
+        self.dev_max_step = self.devs.iter().map(|d| d.max_step()).fold(f64::INFINITY, f64::min);
+        let ms = self.max_step;
+        self.set_max_step(if ms.is_finite() { ms } else { 0.0 });
+    }
+
     pub fn set_max_step(&mut self, max_step: f64) {
         self.max_step = if max_step > 0.0 { max_step } else { f64::INFINITY };
         self.h = self.h.min(self.effective_max());

@@ -13,7 +13,7 @@ import { devicePinNames } from '../editor/symbols';
 import { probeValue as probeValueOf } from '../engine/probe';
 import { wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { LiveClient } from '../engine/live/client';
-import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type SamplerSpec, type SnapMsg, type SnapsMsg, type ToCore } from '../engine/live/protocol';
+import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type LiveQuality, type SamplerSpec, type SnapMsg, type SnapsMsg, type ToCore } from '../engine/live/protocol';
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, activeDoc, docs, tool, setTool, type Author } from './circuit';
 import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '../editor/flatten';
 import { digitalReset, digitalRow, digitalEdges, digitalPoints, digitalTick, digital, type DigitalState } from '../logic/digital';
@@ -37,6 +37,15 @@ export const running = signal(true);
 export const speed = signal(doc.peek().sim.speed || 0.01);
 export const time = signal(0);
 export const dt = signal(doc.peek().sim.dt || 20e-6);
+/** the circuit's own live max step; `dt` differs from it while the live view steps finer or coarser for the timebase */
+export const dtBase = signal(0);
+/** simulated seconds the live view covers per real second, measured every half second while it runs (0: not yet) */
+export const liveRate = signal(0);
+/** Live view quality (engine/live/core.ts): exact by default every session, never saved in a circuit. balanced raises
+ *  the live step to keep the timebase, fast also holds sine sources too fast for it at their average. */
+export const liveQuality = signal<LiveQuality>('exact');
+/** what Fast holds at its average now (ids and real frequency) and the frequency limit; empty in Exact and Balanced */
+export const liveSimplified = signal<{ list: { id: string; freq: number }[]; above: number }>({ list: [], above: 0 });
 /** latest frame, updated every animation frame while running (canvas reads it with .peek()). Its typed arrays are
  *  reused and refilled in place from frame to frame: copy values that must outlive the frame. */
 export const frame = signal<LiveFrame | null>(null);
@@ -116,7 +125,14 @@ export const stressDiags = signal<Diag[]>([]);
 // W_DC_CYCLE ("no stable DC state, use a transient analysis") describes the starting point of the run. In the live view the run
 // IS a transient, so for every astable, relaxation oscillator or switcher the badge, the tag on the part and its fix were noise
 // (about one example in twenty opened with Diagnostics 1). It stays on a DC operating point or sweep, whose notes come with the result.
-export const diags = computed<Diag[]>(() => [...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value, ...modelDiags.value, ...stressDiags.value].filter(d => d.code !== 'W_DC_CYCLE'));
+/** One warning per source Fast holds at its average: tagged on the part and listed in Diagnostics while it lasts. */
+const hz = (v: number) => { for (const [m, s] of [[1e9, 'G'], [1e6, 'M'], [1e3, 'k']] as [number, string][]) if (v >= m) return `${Number((v / m).toPrecision(3))} ${s}Hz`; return `${Number(v.toPrecision(3))} Hz`; };
+const fastDiags = computed<Diag[]>(() => liveSimplified.value.list.map(x => ({
+  severity: 'warning' as const, code: 'W_LIVE_FAST', parts: [x.id], at: [], time: null, source: 'editor',
+  message: `${x.id} (${hz(x.freq)}) is held at its average in the live view: Live quality Fast drops sine sources above ${hz(liveSimplified.value.above)} at this timebase so the view keeps up. Its waveform, and what it drives, are not shown as they are.`,
+  fix: 'Set Live quality to Exact (next to the timebase), or lower the timebase. Simulate (F5) always runs the full circuit.',
+})));
+export const diags = computed<Diag[]>(() => [...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value, ...modelDiags.value, ...stressDiags.value, ...fastDiags.value].filter(d => d.code !== 'W_DC_CYCLE'));
 
 /** Scope rows per real second, whatever the zoom or the window: what is recorded does not depend on what is shown
  *  (state/trace-record). The zoom only chooses how much of it is read back. */
@@ -623,6 +639,9 @@ function onFrame(m: FrameMsg) {
     if (iterations.peek() !== m.iters) iterations.value = m.iters;
     const sdt = m.maxDt > 0 ? m.maxDt : infoDt;
     if (dt.peek() !== sdt) dt.value = sdt;
+    if (m.baseDt > 0 && dtBase.peek() !== m.baseDt) dtBase.value = m.baseDt;
+    const ls = liveSimplified.peek();
+    if (ls.above !== m.simplifyAbove || ls.list.map(x => x.id).join() !== m.simplified.map(x => x.id).join()) liveSimplified.value = { list: m.simplified, above: m.simplifyAbove };
   });
   if (pending) recycle.push(pending.nodeV.buffer as ArrayBuffer, pending.pinI.buffer as ArrayBuffer);
   pending = m;
@@ -769,11 +788,18 @@ export function reset() { void loadEngine(root.peek()); }
 export function setSpeed(s: number) {
   // 1 ps/s ... 10 s/s; the live core shrinks the engine's max step to follow (engine/live/core.ts applyDt)
   speed.value = Math.max(1e-12, Math.min(10, s));
-  simRate = 0; ivSent = 0;
+  simRate = 0; ivSent = 0; liveRate.value = 0;
   const t = traces.peek();
   traces.value = { ...t, window: speed.peek() * 6, version: t.version + 1 };
-  send({ t: 'speed', speed: speed.peek() });
+  send({ t: 'speed', speed: speed.peek(), quality: liveQuality.peek() });
   sendSampling();
+}
+/** Live quality: Exact (the circuit as drawn, at the speed it can run), Balanced or Fast (keep the timebase with reduced
+ *  accuracy). The toolbar and the banner over the canvas say what each one changes. */
+export function setLiveQuality(q: LiveQuality) {
+  liveQuality.value = q;
+  simRate = 0; liveRate.value = 0;
+  send({ t: 'speed', speed: speed.peek(), quality: q });
 }
 export function setWindow(w: number) { const t = traces.peek(); traces.value = { ...t, window: w, version: t.version + 1 }; sendSampling(); }
 /** Rows, and the playhead's frame copies: those stay a screenful per shown width (each is a copy of the whole circuit). */
@@ -800,6 +826,7 @@ function trackSimRate(t: number) {
   if (now - rateWall < 500) return;
   simRate = (t - rateT) / ((now - rateWall) / 1000);
   rateWall = now; rateT = t;
+  liveRate.value = simRate;
   const iv = sampleIv();
   if (iv > 0 && Math.abs(iv / (ivSent || iv * 2) - 1) > 0.25) { ivSent = iv; sendSampling(); }
 }
@@ -972,7 +999,7 @@ function tick(now: number) {
 // start: engine preference first (the core loads the WASM module), then the document
 function startEngine() {
   sendRun();
-  send({ t: 'speed', speed: speed.peek() });
+  send({ t: 'speed', speed: speed.peek(), quality: liveQuality.peek() });
   sendSampling();
   const js = typeof location !== 'undefined' && /[?&]engine=js/.test(location.search);
   if (wasmAvailable() && !js && preferred !== 'js') useEngine('wasm').catch(e => {

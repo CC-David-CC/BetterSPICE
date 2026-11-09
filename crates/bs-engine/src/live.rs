@@ -598,6 +598,8 @@ impl Live {
             if ok {
                 self.eng.reset_order();
                 self.eng.refresh_part_refs(c);
+                // a changed frequency or period changes the device's own step limit
+                self.eng.refresh_dev_max_step();
                 // a new sim.dt (or speed without one) is the live max step from now on, as on the slow path
                 if live_dt(c) != live_dt(&self.circuit) {
                     self.eng.set_max_step(live_dt(c));
@@ -692,6 +694,22 @@ mod tests {
               "wires":[],"labels":[{{"name":"A","at":[0,0]}},{{"name":"A","at":[{rx},0]}},{{"name":"0","at":[{rx},4]}}]}}"#
         );
         crate::load(&json).unwrap()
+    }
+
+    /// A sine's own step limit (20 steps a cycle) follows a live frequency edit on the fast path, both ways: before, a
+    /// 50 Hz source raised to 1 MHz kept stepping at 1 ms (the new sine undersampled), and back down kept 50 ns.
+    #[test]
+    fn edit_refreshes_the_source_step_limit() {
+        let doc = |f: f64| crate::load(&format!(r#"{{"bsc":1,"sim":{{"dt":1e-3}},"parts":[
+              {{"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{{"amp":1,"freq":{f}}}}},
+              {{"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{{"r":1000}}}},
+              {{"id":"G","type":"gnd","pins":[[0,4]]}}],"wires":[],"labels":[]}}"#)).unwrap();
+        let mut l = Live::new(&doc(50.0)).unwrap();
+        assert!((l.eng.effective_max() - 1e-3).abs() < 1e-12, "{}", l.eng.effective_max());
+        l.edit(&doc(1e6)).unwrap();
+        assert!(l.eng.effective_max() <= 1.0 / 20e6 * 1.0001, "1 MHz: max step {}", l.eng.effective_max());
+        l.edit(&doc(50.0)).unwrap();
+        assert!((l.eng.effective_max() - 1e-3).abs() < 1e-12, "back to 50 Hz: max step {}", l.eng.effective_max());
     }
 
     /// A new sim.dt reaches the engine on the fast edit path (same parts and nets).

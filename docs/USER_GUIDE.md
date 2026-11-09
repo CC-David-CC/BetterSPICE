@@ -96,6 +96,20 @@ stopped.
   1000 of the unit picked next to it (ps, ns, µs, ms, s); type a number in that unit, or a value with a unit
   ("500 ps", "2u") to switch. At ns / ps timebases the live engine's step shrinks to match. The **Current** slider only changes how fast the current dots move (0.01× to 100×, `[` / `]`); **Fit**
   tunes it to the selected part's current, so a quiet branch becomes visible.
+- **Live quality** (the menu after the timebase unit): what the live view may give up to keep the timebase. Simulate
+  (F5) never changes with it.
+  - **Exact** (the default, every session): the circuit as drawn, at its own step. When this computer cannot run it at
+    the timebase, the view runs slower: the toolbar says *runs at 162 µs/s* in amber, and a banner over the schematic
+    says why, with **Balanced** and **Fast** buttons. A circuit with fast sources or a short `sim.dt` can be far
+    slower than the timebase: a 6 MHz sine needs 20 steps a cycle.
+  - **Balanced**: keeps the timebase by raising the live step above the circuit's own (at most a 200th of the
+    timebase). Edges, ringing and MHz ripple are drawn coarser.
+  - **Fast**: as Balanced, and every sine source faster than 1000 / timebase (1 MHz at 1 ms/s, 1 kHz at 1 s/s) is held
+    at its average. Each one is named in the banner, tagged *Averaged in live view* on the schematic and listed in
+    Diagnostics.
+  - While Balanced or Fast changes anything, the banner says **Reduced accuracy**, what is changed, and offers
+    **Back to Exact**. Switching circuits whose edges set the step (PWM) can still run slower than the timebase in Fast;
+    the banner then says so too.
 - **Probes**: **P** then click a net (voltage) or a part (current), or select a part → **Add to scope**. Probes
   appear in the Scope tab with their colour and live value.
 - **Several scopes**: **+ Scope** in the dock header adds another scope below. Click a scope to make it the
