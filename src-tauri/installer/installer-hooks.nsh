@@ -7,9 +7,11 @@
 ;   - prereq\vc_redist.x64.exe (tauri.prereq.json): the VC++ 2015-2022 runtime, run if it is missing;
 ;   - prereq\PSpice-For-TI_setup.exe (tauri.prereq.json, the owner's builds only): offered after the install and run
 ;     interactively (the user goes through TI's own pages and accepts TI's licence there); without it the offer opens
-;     TI's download page instead. Never in silent mode.
+;     TI's download page instead. Never in silent mode. TI's installer is skipped, with the reason, when Cadence's
+;     server it downloads from refuses the PC (BS_PSPICE_SERVER_CHECK).
 
 !include LogicLib.nsh
+!include WinMessages.nsh
 
 !define MUI_WELCOMEPAGE_TITLE "Welcome to BetterSPICE (beta)"
 !define MUI_WELCOMEPAGE_TEXT "Beta build for internal testing.$\r$\n$\r$\nThis sets up BetterSPICE, the live circuit simulator, for your Windows account. No administrator rights are needed.$\r$\n$\r$\nInstalled:$\r$\n  - BetterSPICE with its built-in engine and ngspice 47$\r$\n  - bspice, the command-line tool and AI control server$\r$\n  - examples, the parts library and the user manual$\r$\n  - the vendor model library (Full setup; else a separate setup)$\r$\n  - Start menu shortcut and the .bsc, .bspart, .bssym file types$\r$\n$\r$\nAfterwards it offers PSpice for TI, needed only for TI models encrypted by Cadence.$\r$\n$\r$\nClick Next to continue."
@@ -31,7 +33,7 @@
     nsExec::ExecToLog '"$INSTDIR\bs-unzip.exe" "$INSTDIR\models.zip" "$INSTDIR"'
     Pop $0
     Delete "$INSTDIR\models.zip"
-    Delete "$INSTDIR\bs-unzip.exe"
+    ; bs-unzip.exe stays until the PSpice for TI step is over (it unpacks the offline set too); POSTINSTALL deletes it
     ${If} ${FileExists} "$INSTDIR\models\catalog\categories.json"
       ; marks the library as part of this install: the uninstaller removes it (never one from the separate setup)
       FileOpen $1 "$INSTDIR\models\.installed-with-betterspice" w
@@ -50,6 +52,106 @@
       MessageBox MB_ICONEXCLAMATION "The vendor model library could not be unpacked (code $0). BetterSPICE works without it, but vendor parts from the library cannot run in Simulate. Check the free disk space (about 3 GB) and run the setup again."
     ${EndIf}
   ${EndIf}
+!macroend
+
+; ---- TI's PSpice for TI setup is a small web installer: it first downloads a list of addresses from Cadence's server and
+; stops with "Unable to access the URL required for installation" when that server refuses the PC (Cadence's CloudFront
+; answered 403 Forbidden from Bulgaria and Hungary on 2026-11-09). Ask the server first, with Windows' own curl.exe, and
+; skip TI's installer with a plain explanation when it can't work. $R8 = "ok" to go on. BSPICE_SETUP_PSPICE_URL replaces
+; the address (to test this step); no curl.exe (Windows before 10 1803) = go on and let TI's installer try.
+!define BS_PSPICE_LIST_URL "https://pcb.cadence.com/startPages/PSpiceTI_data/TI_URLs.txt"
+!macro BS_PSPICE_SERVER_CHECK
+  StrCpy $R8 "ok"
+  ReadEnvStr $R7 BSPICE_SETUP_PSPICE_URL
+  ${If} $R7 == ""
+    StrCpy $R7 "${BS_PSPICE_LIST_URL}"
+  ${EndIf}
+  ${If} ${FileExists} "$SYSDIR\curl.exe"
+    DetailPrint "Checking that TI's installer can reach Cadence's download server..."
+    nsExec::ExecToStack '"$SYSDIR\curl.exe" -s -o NUL -w "%{http_code}" --max-time 20 "$R7"'
+    Pop $0
+    Pop $1
+    ${If} $1 == "200"
+      DetailPrint "Cadence's download server answers"
+    ${ElseIf} $1 == "000"
+    ${OrIf} $1 == ""
+      StrCpy $R8 "offline"
+      DetailPrint "No answer from Cadence's download server (no internet connection?): TI's installer skipped"
+      MessageBox MB_ICONINFORMATION "TI's PSpice for TI installer was not started: this PC got no answer from Cadence's download server (pcb.cadence.com), and TI's installer downloads everything from there.$\r$\n$\r$\nCheck the internet connection, then run it later: $INSTDIR\prereq\PSpice-For-TI_setup.exe$\r$\n$\r$\nBetterSPICE works without it: TI parts encrypted by Cadence use fitted behavioural models (approximate)." /SD IDOK
+    ${Else}
+      StrCpy $R8 "refused"
+      DetailPrint "Cadence's download server refused this PC (HTTP $1): TI's installer skipped"
+      MessageBox MB_ICONINFORMATION "TI's PSpice for TI installer was not started: Cadence's download server (pcb.cadence.com), which it downloads everything from, refuses this PC (HTTP $1). TI's installer would stop at once with $\"Unable to access the URL required for installation$\".$\r$\n$\r$\nThe refusal comes from Cadence, not from BetterSPICE or this PC. It may depend on the country or network: try again later or on another network, from $INSTDIR\prereq\PSpice-For-TI_setup.exe, or ask TI for access at ${BS_TI_URL}$\r$\n$\r$\nBetterSPICE works without it: TI parts encrypted by Cadence use fitted behavioural models (approximate)." /SD IDOK
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+; ---- PSpice for TI with no download (Full setup, the owner's builds): Cadence's full install set (TI's
+; downloads.ti.com/pspice/esd/installer/software, the files TI's web installer fetches) lies beside the setup, as the folder
+; PSpice-for-TI or as BetterSPICE-<version>-PSpice-for-TI-Offline.zip (too big for the setup exe itself: NSIS and GitHub
+; stop at 2 GB). TI's part library (library.zip, 0.5 GB) is inside the setup (tauri.ti-offline.json). $R6 = the folder with
+; installsetup.exe, or "".
+!define BS_CDS_HOME_DEFAULT "C:\cds_spb_home"
+!macro BS_PSPICE_FIND_OFFLINE
+  StrCpy $R6 ""
+  ${If} ${FileExists} "$EXEDIR\PSpice-for-TI\installsetup.exe"
+    StrCpy $R6 "$EXEDIR\PSpice-for-TI"
+  ${Else}
+    FindFirst $R5 $R4 "$EXEDIR\BetterSPICE-*-PSpice-for-TI-Offline.zip"
+    FindClose $R5
+    ${If} $R4 != ""
+    ${AndIf} ${FileExists} "$INSTDIR\bs-unzip.exe"
+      DetailPrint "Unpacking the PSpice for TI install set ($R4, 1.9 GB)..."
+      nsExec::Exec 'cmd.exe /c rd /s /q "$TEMP\bs-pspice-ti"'
+      nsExec::ExecToLog '"$INSTDIR\bs-unzip.exe" "$EXEDIR\$R4" "$TEMP\bs-pspice-ti"'
+      Pop $0
+      ${If} ${FileExists} "$TEMP\bs-pspice-ti\PSpice-for-TI\installsetup.exe"
+        StrCpy $R6 "$TEMP\bs-pspice-ti\PSpice-for-TI"
+      ${Else}
+        DetailPrint "The PSpice for TI install set could not be unpacked (code $0): check the free disk space (about 2 GB in $TEMP)"
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+!macro BS_PSPICE_INSTALL_OFFLINE
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON1 "Install PSpice for TI now?$\r$\n$\r$\nIt is needed only for TI vendor models encrypted by Cadence (marked $\"Needs PSpice$\" in the library). Without it those parts use fitted behavioural models (approximate); everything else works.$\r$\n$\r$\nIt installs from the files that came with this setup: nothing is downloaded. It takes about 10 minutes and 6 GB, into C:\Cadence\PSpiceTI. Windows may ask for permission.$\r$\n$\r$\nCadence's licence for PSpice for TI is issued per PC: start PSpice for TI once afterwards and sign in with a free TI account (needs internet that one time). By installing you accept TI's PSpice for TI licence agreement." IDNO bs_pspice_off_done
+  ; CDS_HOME: Cadence's working folder (TI's installer sets it for the user when it is missing)
+  ReadEnvStr $R3 CDS_HOME
+  ${If} $R3 == ""
+    StrCpy $R3 "${BS_CDS_HOME_DEFAULT}"
+    WriteRegExpandStr HKCU "Environment" "CDS_HOME" "$R3"
+    System::Call 'kernel32::SetEnvironmentVariable(t "CDS_HOME", t "$R3")'
+    SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=2000
+    DetailPrint "CDS_HOME set to $R3"
+  ${EndIf}
+  CreateDirectory "$R3"
+  ; the answer file TI's web installer writes (silentinstall-TI.ini), for the same unattended Cadence install
+  FileOpen $1 "$TEMP\bs-pspice-silent.ini" w
+  FileWrite $1 "[State]$\r$\nTargetDir=C:\Cadence\PSpiceTI$\r$\nOnMaintenance=REPAIR$\r$\nALLUSERS=NO$\r$\nIKNOWBEST=NO$\r$\nSET_CDS_HOME=Y$\r$\n[Data]$\r$\nWorkingDir=$R3$\r$\n"
+  FileClose $1
+  DetailPrint "Installing PSpice for TI from $R6 (about 10 minutes, nothing is downloaded)..."
+  ; Cadence's setup may ask for administrator rights: ExecShellWait lets Windows show the UAC prompt
+  ExecShellWait "open" "$R6\installsetup.exe" '/hide_splash -Wrapper !Quiet="$TEMP\bs-pspice-silent.ini"'
+  ${If} ${FileExists} "${BS_PSPICE_EXE}"
+    DetailPrint "PSpice for TI installed at ${BS_PSPICE_EXE}"
+    ; TI's part library, as TI's installer puts it (orLibraryDownLoad -mode full_install downloads the same zip)
+    ${If} ${FileExists} "$INSTDIR\prereq\PSpice-TI-library.zip"
+    ${AndIf} ${FileExists} "$INSTDIR\bs-unzip.exe"
+      DetailPrint "Unpacking TI's PSpice part library into $R3\cdssetup\pspTILibDir..."
+      CreateDirectory "$R3\cdssetup\pspTILibDir"
+      nsExec::ExecToLog '"$INSTDIR\bs-unzip.exe" "$INSTDIR\prereq\PSpice-TI-library.zip" "$R3\cdssetup\pspTILibDir"'
+      Pop $0
+      DetailPrint "TI's part library unpacked (code $0)"
+      Delete "$INSTDIR\prereq\PSpice-TI-library.zip"
+    ${EndIf}
+    MessageBox MB_ICONINFORMATION "PSpice for TI is installed. Start it once from the Start menu (PSpice for TI) and sign in with a free TI account: Cadence then issues its licence for this PC. After that BetterSPICE uses it for Cadence-encrypted models (the status bar says $\"PSpice found$\")."
+  ${Else}
+    DetailPrint "PSpice for TI did not install (Cadence's log: $R3 and $APPDATA\Cadence): BetterSPICE uses fitted models for encrypted parts"
+    MessageBox MB_ICONEXCLAMATION "PSpice for TI did not install: ${BS_PSPICE_EXE} is missing. BetterSPICE works without it (fitted models for encrypted TI parts). Cadence's setup logs are in C:\Cadence\PSpiceTI and $R3."
+  ${EndIf}
+  bs_pspice_off_done:
+  nsExec::Exec 'cmd.exe /c rd /s /q "$TEMP\bs-pspice-ti"'
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
@@ -90,8 +192,15 @@
     DetailPrint "PSpice for TI found: BetterSPICE uses it for Cadence-encrypted models"
     Goto bs_pspice_done
   ${EndIf}
-  ${If} ${FileExists} "$INSTDIR\prereq\PSpice-For-TI_setup.exe"
+  !insertmacro BS_PSPICE_FIND_OFFLINE
+  ${If} $R6 != ""
+    !insertmacro BS_PSPICE_INSTALL_OFFLINE
+  ${ElseIf} ${FileExists} "$INSTDIR\prereq\PSpice-For-TI_setup.exe"
     MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON1 "Install PSpice for TI now?$\r$\n$\r$\nIt is needed only for TI vendor models encrypted by Cadence (marked $\"Needs PSpice$\" in the library). Without it those parts use fitted behavioural models (approximate); everything else works.$\r$\n$\r$\nTI's own installer opens next: you choose the parts and accept TI's licence agreement there. It downloads from TI and asks you to sign in with a free TI account." IDNO bs_pspice_done
+    !insertmacro BS_PSPICE_SERVER_CHECK
+    ${If} $R8 != "ok"
+      Goto bs_pspice_done
+    ${EndIf}
     DetailPrint "Running TI's PSpice for TI installer..."
     ; TI's setup asks for administrator rights: ExecShellWait lets Windows show the UAC prompt (ExecWait cannot start it)
     ExecShellWait "open" "$INSTDIR\prereq\PSpice-For-TI_setup.exe"
@@ -108,6 +217,7 @@
     ExecShell "open" "${BS_TI_URL}"
   ${EndIf}
   bs_pspice_done:
+  Delete "$INSTDIR\bs-unzip.exe"
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL

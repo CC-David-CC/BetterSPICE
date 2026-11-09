@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "../target/installer-stage/ti-lib/PSpice-TI-library.zip": "prereq/PSpice-TI-library.zip"
+    }
+  }
+}
