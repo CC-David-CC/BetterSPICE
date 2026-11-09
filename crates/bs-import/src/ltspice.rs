@@ -40,6 +40,8 @@ pub struct Asy {
     pub attrs: BTreeMap<String, String>,
     pub block: bool,
     pub lines: Vec<(i64, i64, i64, i64)>,
+    /// drawing: (kind, numbers, text) with kind LINE / RECTANGLE / CIRCLE / ARC / TEXT, in LTspice units
+    pub shapes: Vec<(String, Vec<i64>, String)>,
 }
 
 pub fn parse_asy(text: &str) -> Asy {
@@ -71,6 +73,26 @@ pub fn parse_asy(text: &str) -> Asy {
                 let n: Vec<i64> = t[2..6].iter().filter_map(|x| x.parse().ok()).collect();
                 if n.len() == 4 {
                     a.lines.push((n[0], n[1], n[2], n[3]));
+                    a.shapes.push(("LINE".into(), n, String::new()));
+                }
+            }
+            Some(k @ ("RECTANGLE" | "CIRCLE")) if t.len() >= 6 => {
+                let n: Vec<i64> = t[2..6].iter().filter_map(|x| x.parse().ok()).collect();
+                if n.len() == 4 {
+                    a.shapes.push((k.to_string(), n, String::new()));
+                }
+            }
+            Some("ARC") if t.len() >= 10 => {
+                let n: Vec<i64> = t[2..10].iter().filter_map(|x| x.parse().ok()).collect();
+                if n.len() == 8 {
+                    a.shapes.push(("ARC".into(), n, String::new()));
+                }
+            }
+            Some("TEXT") if t.len() >= 6 => {
+                let n: Vec<i64> = t[1..3].iter().filter_map(|x| x.parse().ok()).collect();
+                let txt = l.splitn(6, ' ').nth(5).unwrap_or("").trim().to_string();
+                if n.len() == 2 && !txt.is_empty() {
+                    a.shapes.push(("TEXT".into(), n, txt));
                 }
             }
             _ => {}
@@ -78,6 +100,134 @@ pub fn parse_asy(text: &str) -> Asy {
     }
     a
 }
+
+/// The LTspice drawing of a symbol as a BetterSPICE symbol (docs/SYMBOL_FORMAT.md, grid = 16 LTspice units), with its
+/// pins exactly where LTspice has them, so an imported part keeps the source wiring point for point. Pin numbers are
+/// the SPICE order. None when a pin is off the 16-unit grid or the pins cannot all sit outside one body box.
+pub fn asy_symbol(a: &Asy, id: &str, name: &str) -> Option<serde_json::Value> {
+    use serde_json::json;
+    let q = |v: i64| (v as f64 / 16.0 * 100.0).round() / 100.0;
+    let mut gs: Vec<serde_json::Value> = Vec::new();
+    let mut bb = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    let mut add = |x: f64, y: f64| {
+        bb = (bb.0.min(x), bb.1.min(y), bb.2.max(x), bb.3.max(y));
+    };
+    for (k, n, txt) in &a.shapes {
+        match k.as_str() {
+            "LINE" => {
+                add(q(n[0]), q(n[1]));
+                add(q(n[2]), q(n[3]));
+                gs.push(json!({"kind": "line", "at": [q(n[0]), q(n[1])], "to": [q(n[2]), q(n[3])]}));
+            }
+            "RECTANGLE" => {
+                add(q(n[0]), q(n[1]));
+                add(q(n[2]), q(n[3]));
+                gs.push(json!({"kind": "rect", "at": [q(n[0]), q(n[1])], "to": [q(n[2]), q(n[3])]}));
+            }
+            "CIRCLE" | "ARC" => {
+                let (cx, cy) = ((q(n[0]) + q(n[2])) / 2.0, (q(n[1]) + q(n[3])) / 2.0);
+                let r = (((q(n[2]) - q(n[0])).abs() + (q(n[3]) - q(n[1])).abs()) / 4.0).max(0.05);
+                let r = (r * 100.0).round() / 100.0;
+                add(cx - r, cy - r);
+                add(cx + r, cy + r);
+                if k == "CIRCLE" {
+                    gs.push(json!({"kind": "circle", "at": [cx, cy], "r": r}));
+                } else {
+                    // bounding box, then start and end points; LTspice sweeps counter-clockwise on screen from start
+                    // to end, the symbol format clockwise: so it starts at LTspice's end point
+                    let ang = |x: f64, y: f64| {
+                        let d = (y - cy).atan2(x - cx).to_degrees();
+                        ((d * 10.0).round() / 10.0 + 360.0) % 360.0
+                    };
+                    gs.push(json!({"kind": "arc", "at": [cx, cy], "r": r, "start": ang(q(n[6]), q(n[7])), "end": ang(q(n[4]), q(n[5]))}));
+                }
+            }
+            "TEXT" => gs.push(json!({"kind": "text", "at": [q(n[0]), q(n[1])], "text": txt, "size": 0.6})),
+            _ => {}
+        }
+    }
+    let mut pins: Vec<(i64, i64, String, String, char)> = Vec::new();
+    for (k, p) in a.pins.iter().enumerate() {
+        if p.0 % 16 != 0 || p.1 % 16 != 0 {
+            return None;
+        }
+        pins.push((p.0 / 16, p.1 / 16, p.2.clone(), if p.3.is_empty() { (k + 1).to_string() } else { p.3.clone() }, 'l'));
+    }
+    if pins.is_empty() {
+        return None;
+    }
+    let (mut x0, mut y0, mut x1, mut y1) = bb;
+    if x0 > x1 {
+        let xs: Vec<f64> = pins.iter().map(|p| p.0 as f64).collect();
+        let ys: Vec<f64> = pins.iter().map(|p| p.1 as f64).collect();
+        x0 = xs.iter().cloned().fold(f64::MAX, f64::min) + 0.5;
+        x1 = xs.iter().cloned().fold(f64::MIN, f64::max) - 0.5;
+        y0 = ys.iter().cloned().fold(f64::MAX, f64::min) + 0.5;
+        y1 = ys.iter().cloned().fold(f64::MIN, f64::max) - 0.5;
+    }
+    // each pin on the side of the body box nearest to it; the box edge is pulled back to the pin (the drawn leads stay)
+    for p in pins.iter_mut() {
+        let (x, y) = (p.0 as f64, p.1 as f64);
+        let d = [('l', (x - x0).abs()), ('r', (x1 - x).abs()), ('t', (y - y0).abs()), ('b', (y1 - y).abs())];
+        p.4 = d.iter().min_by(|a, b| a.1.partial_cmp(&b.1).unwrap()).unwrap().0;
+    }
+    let fits = |p: &(i64, i64, String, String, char), b: (f64, f64, f64, f64)| {
+        let (x, y) = (p.0 as f64, p.1 as f64);
+        match p.4 {
+            'l' => x <= b.0 && y >= b.1 && y <= b.3,
+            'r' => x >= b.2 && y >= b.1 && y <= b.3,
+            't' => y <= b.1 && x >= b.0 && x <= b.2,
+            _ => y >= b.3 && x >= b.0 && x <= b.2,
+        }
+    };
+    for _ in 0..8 {
+        if pins.iter().all(|p| fits(p, (x0, y0, x1, y1))) {
+            break;
+        }
+        for p in pins.iter() {
+            let (x, y) = (p.0 as f64, p.1 as f64);
+            match p.4 {
+                'l' => {
+                    x0 = x0.max(x);
+                    y0 = y0.min(y);
+                    y1 = y1.max(y);
+                }
+                'r' => {
+                    x1 = x1.min(x);
+                    y0 = y0.min(y);
+                    y1 = y1.max(y);
+                }
+                't' => {
+                    y0 = y0.max(y);
+                    x0 = x0.min(x);
+                    x1 = x1.max(x);
+                }
+                _ => {
+                    y1 = y1.min(y);
+                    x0 = x0.min(x);
+                    x1 = x1.max(x);
+                }
+            }
+        }
+        if x1 <= x0 {
+            x1 = x0 + 0.25;
+        }
+        if y1 <= y0 {
+            y1 = y0 + 0.25;
+        }
+    }
+    if !pins.iter().all(|p| fits(p, (x0, y0, x1, y1))) {
+        return None;
+    }
+    let r2 = |v: f64| (v * 100.0).round() / 100.0;
+    Some(json!({
+        "bssym": 1, "id": id, "name": name, "description": format!("LTspice symbol {name}"),
+        "body": [r2(x0), r2(y0), r2(x1), r2(y1)], "title": null, "pinNames": "hidden", "pinNumbers": "hidden",
+        "pins": pins.iter().map(|p| json!({"name": p.2, "number": p.3, "at": [p.0, p.1], "side": p.4.to_string(), "length": 0})).collect::<Vec<_>>(),
+        "graphics": gs,
+    }))
+}
+
 
 /// Folders holding LTspice symbol files on this computer.
 pub fn ltspice_sym_dirs() -> Vec<PathBuf> {
@@ -226,6 +376,7 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
         ..Default::default()
     };
     let mut directives: Vec<String> = Vec::new();
+    let mut gnd_k = 0;
     // symbols: (name, x, y, orientation, attrs)
     let mut placed: Vec<(String, i64, i64, String, BTreeMap<String, String>)> = Vec::new();
     for raw in text.lines() {
@@ -236,7 +387,19 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
             Some("WIRE") if t.len() >= 5 => ir.wires.push(Wire { sheet: 0, a: (num(1), num(2)), b: (num(3), num(4)), net: None }),
             Some("FLAG") if t.len() >= 4 => {
                 let n = l.splitn(4, ' ').nth(3).unwrap_or("").trim().to_string();
-                ir.labels.push(Label { sheet: 0, name: n, kind: LabelKind::Global, at: (num(1), num(2)) });
+                if n == "0" {
+                    // LTspice's ground flag: a ground symbol at the same spot (as a KiCad power symbol)
+                    gnd_k += 1;
+                    let at = (num(1), num(2));
+                    let pin = SymPin { number: "1".into(), name: "0".into(), etype: "power_in".into(), at, hidden: false, side: 't' };
+                    ir.syms.push(Sym {
+                        sheet: 0, reference: format!("#FLG{gnd_k}"), unit: 1, unit_count: 1, lib_id: "LTspice:ground".into(), value: "0".into(),
+                        at, pins: vec![pin.clone()], lib_pins: vec![LibPin { number: "1".into(), name: "0".into(), unit: 1, etype: "power_in".into() }],
+                        power: Some(crate::ir::PowerKind::Global), in_sim: true, src_id: format!("FLAG {} {}", at.0, at.1), ..Default::default()
+                    });
+                } else {
+                    ir.labels.push(Label { sheet: 0, name: n, kind: LabelKind::Global, at: (num(1), num(2)) });
+                }
             }
             Some("SYMBOL") if t.len() >= 5 => placed.push((t[1].to_string(), num(2), num(3), t[4].to_string(), BTreeMap::new())),
             Some("SYMATTR") if t.len() >= 2 => {
@@ -435,6 +598,28 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
         if prefix == 'X' && !generic_opamp {
             let map: Vec<String> = pins.iter().map(|p| format!("{0}={0}", p.number)).collect();
             fields.insert("Sim.Pins".into(), map.join(" "));
+        }
+        // primitives: which terminal each pin is, by its SPICE order (LTspice numbers C B E, D G S, A K in that order;
+        // without this the matcher would fall back to KiCad's own pin numbers and swap terminals)
+        let terms: &[&str] = match prefix {
+            'R' | 'C' | 'L' | 'V' | 'I' => &["+", "-"],
+            'D' => &["A", "K"],
+            'Q' => &["C", "B", "E", "S"],
+            'M' | 'J' => &["D", "G", "S", "B"],
+            'E' | 'G' => &["+", "-", "C+", "C-"],
+            'S' => &["no+", "no-", "ctrl+", "ctrl-"],
+            _ => &[],
+        };
+        if !terms.is_empty() {
+            let map: Vec<String> = pins.iter().filter_map(|p| p.number.parse::<usize>().ok().and_then(|k| terms.get(k.wrapping_sub(1))).map(|t| format!("{}={t}", p.number))).collect();
+            if !map.is_empty() {
+                fields.insert("Sim.Pins".into(), map.join(" "));
+            }
+        }
+        // the LTspice drawing as the part's own symbol: its pins land on the source wires exactly
+        let sym_id = format!("lt-{}", base.replace(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-'), "-"));
+        if let Some(sd) = asy_symbol(&asy, &sym_id, &sname) {
+            fields.insert("BS.SymbolDoc".into(), sd.to_string());
         }
         let lib_pins = pins.iter().map(|p| LibPin { number: p.number.clone(), name: p.name.clone(), unit: 1, etype: p.etype.clone() }).collect();
         let description = get("Description");

@@ -106,3 +106,43 @@ fn ltspice_debug_parts() {
         println!("{w:?}");
     }
 }
+
+/// Every transistor, MOSFET, JFET and diode terminal lands on the pin LTspice gives that terminal (SPICE order:
+/// C B E, D G S, A K): a terminal swap keeps the nets but breaks the circuit.
+#[test]
+fn ltspice_terminals_in_spice_order() {
+    let dir = PathBuf::from(std::env::var("BSPICE_LTSPICE_NETS").unwrap_or_else(|_| "D:/BetterSPICE-temp/ltimport/ex".into()));
+    let Ok(rd) = std::fs::read_dir(&dir) else { return };
+    let want: &[(&str, &[(&str, &str)])] = &[
+        ("npn", &[("c", "1"), ("b", "2"), ("e", "3")]),
+        ("pnp", &[("c", "1"), ("b", "2"), ("e", "3")]),
+        ("nmos", &[("d", "1"), ("g", "2"), ("s", "3")]),
+        ("pmos", &[("d", "1"), ("g", "2"), ("s", "3")]),
+        ("njf", &[("d", "1"), ("g", "2"), ("s", "3")]),
+        ("pjf", &[("d", "1"), ("g", "2"), ("s", "3")]),
+        ("diode", &[("anode", "1"), ("cathode", "2")]),
+    ];
+    let (mut checked, mut bad) = (0, Vec::new());
+    for e in rd.flatten() {
+        let p = e.path();
+        if !p.extension().is_some_and(|x| x == "asc") {
+            continue;
+        }
+        let name = p.file_name().unwrap().to_string_lossy().to_string();
+        let Ok(r) = import(&name, &std::fs::read(&p).unwrap(), &DirFiles { root: dir.clone() }, &Options { add_supplies: false, flat: true, schematic: None }) else { continue };
+        for part in r.doc["parts"].as_array().cloned().unwrap_or_default() {
+            let ty = part["type"].as_str().unwrap_or("");
+            let Some((_, terms)) = want.iter().find(|(t, _)| *t == ty) else { continue };
+            for (term, num) in *terms {
+                let got = part["src"]["pins"][*term].as_str().unwrap_or("?");
+                if got != *num {
+                    bad.push(format!("{name} {} {ty}: {term} on pin {got}, LTspice has it on {num}", part["id"]));
+                }
+            }
+            checked += 1;
+        }
+    }
+    println!("{checked} parts checked, {} wrong", bad.len());
+    assert!(checked > 100, "only {checked}");
+    assert!(bad.is_empty(), "{:?}", &bad[..bad.len().min(10)]);
+}

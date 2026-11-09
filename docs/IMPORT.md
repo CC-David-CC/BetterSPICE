@@ -24,6 +24,13 @@ KiCad 5 `.sch` files are not read. Open them in KiCad 6 or newer and save once.
 - **Orientation:** R0, R90, R180 and R270 rotate clockwise; M0, M90, M180 and M270 rotate first and then mirror
   left to right.
 - **Nets:** `FLAG name` joins every flag of that name, and `0` is ground. A `Misc\jumper` joins its two pins.
+- **Drawing:** the source wires are kept point for point.
+  - Two-pin parts use BetterSPICE's symbols, which stretch to the source pin distance.
+  - Multi-pin parts (transistors, op-amps, vendor ICs) take their LTspice drawing as a symbol of their own (`symbols` in
+    the `.bsc`, `lt-<name>`), with the pins exactly on the source points. No connecting stubs or `~` labels are needed.
+  - Every `FLAG 0` becomes a ground symbol at its own spot.
+- **Terminals:** every primitive gets `Sim.Pins` in LTspice's SPICE order (C B E, D G S, A K), so no terminal is
+  swapped. `ltspice_terminals_in_spice_order` checks 208 parts of the examples.
 - **Models:** each part gets the simulation fields its SPICE prefix implies (R C L D Q M J V I E G S X).
   - A `.model` written on the schematic travels in the part as `p.modelText`.
   - A model in an `.include` / `.lib` next to the schematic keeps that file as `p.lib`.
@@ -35,6 +42,8 @@ KiCad 5 `.sch` files are not read. Open them in KiCad 6 or newer and save once.
 - **Not imported yet:**
   - Hierarchical blocks are placed as boxes.
   - LTspice's digital A-devices (gates, flip-flops) are placed as boxes.
+- **Checked against a reference:** LTspice's own netlist of `astable.asc`, run in ngspice with the same 2N3904 card,
+  and the imported circuit exported and run the same way give the same 907.1 Hz / 886.1 Hz and 4.903 V peak to peak.
 - **Checked:** all 61 schematics of LTspice's `examples/Educational` give the same pin-to-net membership as
   LTspice's own netlist (`cargo test -p bs-import --test ltspice`, with the netlists in
   `D:/BetterSPICE-temp/ltimport/ex` or `BSPICE_LTSPICE_NETS`).

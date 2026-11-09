@@ -271,7 +271,16 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
                 })
                 .collect();
             let mut placer = Placer { occ: &mut docs[sheet].occ, wire_in: &wire_in[sheet], pins_taken: &mut pins_taken[sheet] };
-            let pins: Vec<Gp> = if layout.two {
+            // LTspice: the part takes its LTspice drawing as its own symbol, with the pins exactly on the source points
+            // (no stubs); our symbol layout stays for two-pin parts, which stretch to any pin distance
+            let lt_sym: Option<Value> = if ir.format == "ltspice" && !layout.two && g == 16 { anchor.fields.get("BS.SymbolDoc").and_then(|t| serde_json::from_str(t).ok()) } else { None };
+            let exact = lt_sym.is_some() && d.map.iter().all(|v| !v.is_empty()) && src_pt.iter().all(|q| q.is_some()) && {
+                let set: HashSet<Gp> = src_pt.iter().flatten().copied().collect();
+                set.len() == src_pt.len()
+            };
+            let pins: Vec<Gp> = if exact {
+                src_pt.iter().map(|q| q.unwrap()).collect()
+            } else if layout.two {
                 place_two(&mut placer, &src_pt, &place_nets, gp(anchor.at, g), layout.vertical)
             } else {
                 place_fixed(&mut placer, &layout.pins, &src_pt, &place_nets, gp(anchor.at, g), orient_of(anchor))
@@ -348,6 +357,14 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
             src.insert("rule".into(), json!(d.rule));
             if !matched {
                 src.insert("unmatched".into(), json!(why.cloned().unwrap_or_default()));
+            }
+            if exact {
+                // lifted out of `src` by lift_symbols: part.symbol / part.symPins and the document's symbols
+                if let Some(sd) = &lt_sym {
+                    src.insert("_symbol".into(), sd["id"].clone());
+                    src.insert("_symPins".into(), json!(d.map.iter().map(|v| m.comp.pins[v[0]].number.clone()).collect::<Vec<_>>()));
+                    src.insert("_symdoc".into(), sd.clone());
+                }
             }
             doc.parts.push(EPart { id, ty: d.ty.clone(), variant: d.variant.clone(), pins, nets, p: d.p.clone(), src });
         }
@@ -787,6 +804,23 @@ fn add_supplies(ir: &Ir, nl: &Netlist, docs: &mut [EDoc], diags: &mut Vec<Diag>)
 }
 
 /// Serialise the document tree rooted at sheet 0.
+/// Parts placed with a symbol of their own (LTspice drawings): `src._symbol`, `_symPins`, `_symdoc` become the part's
+/// `symbol` / `symPins` and the document's `symbols` entry.
+fn lift_symbols(parts: &mut [Value]) -> Map<String, Value> {
+    let mut symbols = Map::new();
+    for p in parts.iter_mut() {
+        let Some(o) = p.as_object_mut() else { continue };
+        let Some(src) = o.get_mut("src").and_then(|s| s.as_object_mut()) else { continue };
+        let (Some(id), Some(pins), Some(doc)) = (src.remove("_symbol"), src.remove("_symPins"), src.remove("_symdoc")) else { continue };
+        if let Some(k) = id.as_str() {
+            symbols.insert(k.to_string(), doc);
+        }
+        o.insert("symbol".into(), id);
+        o.insert("symPins".into(), pins);
+    }
+    symbols
+}
+
 pub fn to_json(b: &Built, name: &str, meta: &Map<String, Value>) -> Value {
     fn doc(b: &Built, i: usize, name: &str) -> Value {
         let d = &b.docs[i];
@@ -808,10 +842,15 @@ pub fn to_json(b: &Built, name: &str, meta: &Map<String, Value>) -> Value {
                 Value::Object(o)
             })
             .collect();
+        let mut parts = parts;
+        let symbols = lift_symbols(&mut parts);
         let mut o = Map::new();
         o.insert("bsc".into(), json!(1));
         o.insert("name".into(), json!(if i == 0 { name.to_string() } else { d.name.clone() }));
         o.insert("parts".into(), Value::Array(parts));
+        if !symbols.is_empty() {
+            o.insert("symbols".into(), Value::Object(symbols));
+        }
         o.insert("wires".into(), json!(d.wires));
         o.insert("labels".into(), json!(d.labels.iter().map(|(n, q)| json!({"name": n, "at": [q.0, q.1]})).collect::<Vec<_>>()));
         o.insert("probes".into(), json!([]));
@@ -930,10 +969,14 @@ pub fn to_json_flat(b: &Built, name: &str, meta: &Map<String, Value>) -> Value {
         }
     }
     walk(b, 0, "", (0, 0), &mut block, &mut parts, &mut wires, &mut labels, &mut graphics);
+    let symbols = lift_symbols(&mut parts);
     let mut o = Map::new();
     o.insert("bsc".into(), json!(1));
     o.insert("name".into(), json!(name));
     o.insert("parts".into(), Value::Array(parts));
+    if !symbols.is_empty() {
+        o.insert("symbols".into(), Value::Object(symbols));
+    }
     o.insert("wires".into(), json!(wires));
     o.insert("labels".into(), Value::Array(labels));
     o.insert("probes".into(), json!([]));
