@@ -1,11 +1,11 @@
 // Files dropped on the window (desktop and browser): circuits open in a new tab, parts and symbols go to My parts,
-// KiCad / EasyEDA Pro files are imported (the same flow as File > Import). The window keeps HTML5 drag and drop
+// KiCad / EasyEDA Pro / LTspice files are imported (the same flow as File > Import). The window keeps HTML5 drag and drop
 // (tauri.conf.json dragDropEnabled: false) so library drags onto the canvas keep working; a dropped file therefore
 // arrives without its path and opens as an unsaved copy.
 import { openDoc } from './adapters';
 import { logActivity, showToast } from '@/state/ui';
 
-const IMPORTS = /\.(kicad_sch|kicad_pro|zip|epro2?|eprj)$/i;
+const IMPORTS = /\.(kicad_sch|kicad_pro|zip|epro2?|eprj|asc)$/i;
 
 export function acceptsFiles(e: DragEvent): boolean {
   return !!e.dataTransfer?.types.includes('Files');
@@ -30,7 +30,7 @@ export async function openDroppedFiles(files: File[]) {
         importing.value = f.name;
         try { finishImport(f.name, await importFile(f), ' (dropped)'); } finally { importing.value = null; }
       } else {
-        showToast(`${f.name}: BetterSPICE opens .bsc circuits, .bspart / .bssym parts and KiCad / EasyEDA Pro files.`, 5000, { kind: 'warn' });
+        showToast(`${f.name}: BetterSPICE opens .bsc circuits, .bspart / .bssym parts and KiCad / EasyEDA Pro / LTspice (.asc) files.`, 5000, { kind: 'warn' });
       }
     } catch (e) {
       showToast(`Could not open ${f.name}: ${e instanceof Error ? e.message : String(e)}`, 6000, { kind: 'error' });
