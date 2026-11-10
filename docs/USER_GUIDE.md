@@ -1,6 +1,6 @@
 # BetterSPICE user guide
 
-This guide covers what works in the build of BetterSPICE 0.3.0 (8 November 2026). The sections were checked against the
+This guide covers what works in the build of BetterSPICE 0.3.6 (10 November 2026). The sections were checked against the
 app. When something is known to be broken, the guide says so.
 
 ## 1. The window
@@ -245,11 +245,24 @@ the most detail. *Gear* is Gear-2, a variable-step second order method that damp
 Euler* is first order and the most robust, and it damps real ringing too. The setup text says which is which. The choice
 is saved in the circuit as `method`. The convergence doctor tries Gear-2 before backward Euler.
 
-**Long runs.** Before a run, BetterSPICE estimates the time from the stop time, the maximum step and the measured cost of a
-step (a part-count guess until a step has been measured). When the estimate passes 30 seconds, a notice in the Analysis
-view gives it, with a faster choice: Gear with a maximum step four times larger and its estimated time. It also states the
-two drawbacks. **Switch to Gear** (the button names the new step) writes the setup, says so in a message and runs again. **Keep trapezoidal** changes nothing. Nothing
-switches without the click, and the estimate is a lower bound.
+**Long runs.** Before a transient starts, BetterSPICE estimates its time from the stop time, the maximum step and the cost
+of a step: the speed measured on this circuit's last Simulate run, else the live view's cost (the notice then says "Up to
+about", as a live step costs about three times a Simulate step). When the run would take more than 30 seconds, or hold more
+data than fits in memory (every signal at every step past 240 MB), a notice in the Analysis view says so before anything
+runs: the time, the number of steps, the data size and what will be kept. **Run** starts it, the Gear button (it names the
+new step) switches to Gear-2 with a maximum step four times larger and runs that, and **Cancel** runs nothing. It also states
+Gear's two drawbacks. A setup you chose **Run** for is not asked about again in the session. While the run goes, the bar
+shows the percentage and the time left.
+
+**Many signals.** Every transient keeps every net voltage and part current. A run too long for that keeps the probes at every
+step and every signal as the lowest and highest value of each short time slice (a scope's peak detect: a spike shorter than a
+slice still shows), so **All signals** works on any run, and switching between **All signals** and **Probes only** never runs
+the analysis again. **All signals** opens a list beside the plot: type in the filter (several words, all must match), pick
+**V** or **I**, click a row to plot it or take it off, Shift or Ctrl click to pick several. Each row shows the value at the
+pointer, else at the playhead, else at the end of the run, and hovering a row marks the net or part on the schematic. Drag
+rows onto a chart, or onto **New chart** to make one. **Delete**, the **x** on a trace's name or right-click > Remove takes a
+trace off, and a chart left empty goes. With more than 16 traces the hover box lists the ten nearest the pointer. The pop-out
+button puts the whole Analysis view in its own window, and the main window shows the schematic until you dock it back.
 
 ### Tolerance analysis
 

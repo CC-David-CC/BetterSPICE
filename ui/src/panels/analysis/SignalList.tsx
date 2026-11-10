@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Resizer } from '@/shell/Resizer';
 import { eng } from '@/shell/format';
 import { hoverTrace } from './state';
+import { onChange } from '@/state/circuit';
 import { interpAt } from './decimate';
 import { listHover, plotHoverX, selTraces, AN_DRAG, anDragging } from './waveLink';
 
@@ -14,6 +15,8 @@ export interface SigItem { name: string; label: string; unit: string; values: Ar
 
 /** The signals the user plotted from the list; null until the first choice (then the circuit's probes, else the first few). */
 export const allPick = signal<string[] | null>(null);
+// another circuit (opened, an example, another tab) starts with its own probes plotted, not the last circuit's choice
+onChange(e => { if (e.kind === 'load') allPick.value = null; });
 /** Most traces drawn at once (a tick on every row of a board-sized circuit would be thousands of lines). */
 export const MAX_PLOT = 150;
 /** How many signals are plotted when the run has no probes. */
