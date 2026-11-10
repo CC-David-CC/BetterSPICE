@@ -107,6 +107,10 @@ export const seriesColor = (el: Element, s: Series, i: number) => {
 export function WaveView(props: WaveViewProps) {
   theme.value; voltageColours.value; // redraw on theme change
   const { x, xUnit, xLog = false, panes, live = false, cursors = false, readout = true } = props;
+  /** A scrolling plot's finished columns, per trace: the lowest and highest value of each column, by its absolute index
+   *  (time / step). A column whose samples are all in never changes, so each frame computes only the new ones: scanning
+   *  every sample of every trace each frame cost 20 ms a frame at 270 000 samples a trace (a 2 ns live step at 89 us/s). */
+  const colCache = useRef(new Map<string, { step: number; end: number; start: number; cols: Map<number, [number, number]> }>());
   const off = xLog ? 0 : props.xOffset ?? 0;
   const host = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -280,14 +284,48 @@ export function WaveView(props: WaveViewProps) {
       g.fillStyle = g.strokeStyle; g.beginPath();
       const minH = thick ? 3 : 1.5;
       if (props.scrolling && !xLog && vx[1] > vx[0]) {
-        const { first, step, count, origin, width } = timeColumns(vx[0], vx[1], off, plotW, !!props.filling && !props.xRange && !xr);
-        for (let c = 0; c < count; c++) {
-          const xa = (first + c) * step - off;
-          const [lo, hi] = columnRange(x, s.values, xa, xa + step);
-          if (!(lo <= hi)) continue;
-          const y0 = toPy(hi), y1 = toPy(lo), h = Math.max(minH, y1 - y0);
-          g.rect(PAD_L + origin + c * width, (y0 + y1) / 2 - h / 2, width, h);
+        const tc = timeColumns(vx[0], vx[1], off, plotW, !!props.filling && !props.xRange && !xr);
+        const { count, origin, width } = tc;
+        const xs = Number(x[0]), xe = Number(x[n - 1]);
+        // the same step as last frame within rounding: keep it exactly, so the column indices (and the cache) stay
+        const key = `${s.name}|${ci}`;
+        let cc = colCache.current.get(key);
+        const step = cc && Math.abs(cc.step - tc.step) <= tc.step * 1e-9 ? cc.step : tc.step;
+        const first = Math.floor((vx[0] + off) / step);
+        // a new run, a cleared history or another column width: start again
+        if (!cc || cc.step !== step || xe + off < cc.end || xs + off < cc.start) {
+          cc = { step, end: xe + off, start: xs + off, cols: new Map() };
+          colCache.current.set(key, cc);
         }
+        cc.end = xe + off; cc.start = xs + off;
+        // the top and bottom edge of each column in pixels (NaN: no samples there)
+        const top = new Float64Array(count), bot = new Float64Array(count);
+        for (let c = 0; c < count; c++) {
+          const col = first + c, xa = col * step - off;
+          let r = cc.cols.get(col);
+          if (!r) {
+            r = columnRange(x, s.values, xa, xa + step);
+            // complete only when the samples cover it from end to end (the newest column is still filling)
+            if (xa >= xs && xa + step <= xe) cc.cols.set(col, r);
+          }
+          const [lo, hi] = r;
+          if (!(lo <= hi)) { top[c] = NaN; continue; }
+          const y0 = toPy(hi), y1 = toPy(lo), mid = (y0 + y1) / 2, hh = Math.max(minH, y1 - y0) / 2;
+          top[c] = mid - hh; bot[c] = mid + hh;
+        }
+        // one outline per run of columns, as the plot below does: thousands of separate rectangles a frame cost the
+        // rasteriser several times more than one polygon each
+        const xl = (c: number) => PAD_L + origin + c * width;
+        for (let c = 0; c < count; c++) {
+          if (!(top[c] === top[c])) continue;
+          let end = c;
+          while (end + 1 < count && top[end + 1] === top[end + 1]) end++;
+          for (let k = c; k <= end; k++) { k === c ? g.moveTo(xl(k), top[k]) : g.lineTo(xl(k), top[k]); g.lineTo(xl(k + 1), top[k]); }
+          for (let k = end; k >= c; k--) { g.lineTo(xl(k + 1), bot[k]); g.lineTo(xl(k), bot[k]); }
+          g.closePath();
+          c = end;
+        }
+        if (cc.cols.size > count * 3) for (const k of cc.cols.keys()) if (k < first) cc.cols.delete(k);
       } else {
         const q = getCols();
         bands(x, s.values, q.xe, q.idx, q.lo, q.hi, q.edge);
