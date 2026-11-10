@@ -6,7 +6,10 @@ export interface Series { name: string; unit: string; values: Float32Array | Flo
 /** x axis values in `t` (time, frequency or swept value). `series` is what the plot shows: the circuit's probes and
  *  the cross-probed traces; `all` is every signal the engine returned (the "All signals" view), absent when the run
  *  only computed the probed ones. */
-export interface Waves { t: Float32Array | Float64Array | number[]; xUnit?: string; xLog?: boolean; series: Series[]; all?: Series[] }
+export interface Waves { t: Float32Array | Float64Array | number[]; xUnit?: string; xLog?: boolean; series: Series[]; all?: Series[];
+  /** time axis of `all` when it is not `t`: a long run keeps every signal as a peak-detect copy (two points per time slice,
+   *  the lowest and highest value in it) on its own coarser axis, the probes at every step on `t` */
+  allT?: Float32Array | Float64Array | number[] }
 
 export interface BodeSeries { name: string; magDb: Float64Array; phaseDeg: Float64Array; ref?: boolean }
 export interface BodeResult { f: Float64Array; series: BodeSeries[]; all?: BodeSeries[] }

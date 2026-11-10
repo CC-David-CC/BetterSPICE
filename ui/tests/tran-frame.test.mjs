@@ -45,3 +45,12 @@ test('before the first sample and after the last it holds the ends of the run', 
   assert.equal(frameAt(src, x, -1).frame.nodeV[1], 0);
   assert.equal(frameAt(src, x, 1).frame.nodeV[1], 5);
 });
+
+test('a column of the every-signal copy is read on its own time axis', () => {
+  // net 2 kept at 3 points (0, 5, 10 ms) while the probe of net 1 has 11
+  const x2 = [0, 5e-3, 10e-3], v2 = [0, 2, 4];
+  const src = { ...base, voltage: n => (n === 1 ? v1 : n === 2 ? v2 : null), current: () => null, xOf: c => (c === v2 ? x2 : undefined) };
+  const { frame } = frameAt(src, x, 2.5e-3);
+  assert.ok(Math.abs(frame.nodeV[1] - 1.25) < 1e-12);
+  assert.ok(Math.abs(frame.nodeV[2] - 1) < 1e-12, `net 2 read ${frame.nodeV[2]}`);
+});

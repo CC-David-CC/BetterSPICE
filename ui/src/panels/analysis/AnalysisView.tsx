@@ -1,17 +1,23 @@
 // Analysis view (mode switch): analysis kind bar, run / setup, waveform viewer with panes, cursors, Bode, FFT, OP table.
 import { analysisOut, popOut, dockBack } from '@/panels/scope/popout';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { openDialog, viewMode, showToast } from '@/state/ui';
+import { openDialog, viewMode, showToast, theme } from '@/state/ui';
 import * as D from '@/agent/desktop';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { downloadText, csvField, saveUserFile } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
+import { AN_DRAG, parseDrop, selTraces, plotHot, anDragging, listHover } from './waveLink';
+import { SignalList, allPick, pickedNames, signalColour, MAX_PLOT, type SigItem } from './SignalList';
 import { TolView } from './TolView';
 import { refTraces, refBode } from './reference';
 import { MeasurePanel } from '@/panels/measure/MeasurePanel';
-import { fmtDuration } from './estimate';
-import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, reference, keepReference, clearReference, runNotice, acceptFasterRun, keepSlowRun } from './state';
+import { fmtDuration, projectFromProgress } from './estimate';
+import { ALL_BUDGET } from './tranCore';
+
+/** 2.7 GB, 240 MB */
+const fmtBytes = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);
+import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, reference, keepReference, clearReference, runNotice, acceptFasterRun, keepSlowRun, preRun, confirmPreRun, fasterPreRun, cancelPreRun } from './state';
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
 import { existingProbe } from '@/editor/menu';
@@ -163,7 +169,7 @@ function statCell(c: StatCol, s: TraceStats, unit: string): string {
 const STAT_HEAD: Record<StatCol, string> = { max: 'Max', min: 'Min', avg: 'Avg', rms: 'RMS', pp: 'P-P', freq: 'Freq', duty: 'Duty' };
 
 const OP_PAGE = 300;
-/** Most traces "All signals" draws at once. */
+/** Most traces "All signals" draws at once in a Bode plot (a transient or DC run has the signal list instead, SignalList.tsx). */
 const ALL_CAP = 120;
 /** Operating-point table: every row (probes first), filterable; a board-sized circuit (thousands of rows) renders the
  *  first rows until asked, so the table appears at once. */
@@ -202,8 +208,6 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
 }
 
 const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol'];
-/** the data type of a trace name dragged between the panes of the transient plot (not the live scope's, whose drop would move a probe) */
-const AN_DRAG = 'application/x-bs-an-trace';
 
 export function AnalysisView({ popout }: { popout?: number } = {}) {
   if (!popout && analysisOut.value) {
@@ -237,14 +241,22 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const custom = r?.kind === 'tran' && ov.panes > 0;
   const stackedEff = stacked && !custom;
   // the plot shows the probes (and cross-probed traces); "All signals" shows everything the run returned
+  const pick = allPick.value, dark = theme.value === 'dark';
+  // a transient or DC run in "All signals": the signal list beside the plot chooses what is drawn
+  const listWaves = all && (r?.kind === 'tran' || r?.kind === 'dc') && r.waves.all ? r.waves : null;
+  const listMode = !!listWaves;
   const shown = useMemo(() => {
     if (!r || r.kind === 'op') return null;
     // "All signals" on a board-sized circuit is thousands of traces (seconds per redraw, an unreadable legend):
     // the first ALL_CAP are drawn and the note says how many there are; AC leaves out nodes at the engine floor (rails)
     // the kept reference run is drawn dashed behind the plotted traces (not among "All signals")
     if (r.kind === 'ac') return { ...r.bode, series: all && r.bode.all ? r.bode.all.filter(acLive).slice(0, ALL_CAP) : [...r.bode.series, ...refBode(reference.value, r)] };
-    return { ...r.waves, series: all && r.waves.all ? r.waves.all.slice(0, ALL_CAP) : [...r.waves.series, ...refTraces(reference.value, r)] };
-  }, [r, all, reference.value]);
+    if (listWaves) {
+      const on = new Set(pickedNames(listWaves.all!, listWaves.series, pick));
+      return { ...listWaves, series: listWaves.all!.flatMap((s, i) => (on.has(s.name) ? [s.color ? s : { ...s, color: signalColour(i, dark) }] : [])).slice(0, MAX_PLOT) };
+    }
+    return { ...r.waves, series: [...r.waves.series, ...refTraces(reference.value, r)] };
+  }, [r, all, reference.value, pick, dark]);
   /** what a trace is called in the legend: its chosen name, else the pretty engine name. A Bode series keeps its |…| / ∠… wrapper. */
   const labelOf = (name: string) => {
     if (r?.kind === 'ac') {
@@ -270,8 +282,9 @@ function AnalysisBody({ popout }: { popout?: number }) {
         const c = planCustom(ser, place, { split, overlay });
         plans = c.plans; paneOf = c.paneOf;
       } else plans = planPanes(ser, { split, stacked, overlay });
-      panes = plans.map(p => ({ series: p.series, ...(p.series2 ? { series2: p.series2 } : {}), ...(p.empty ? { hint: 'Drag a trace name here' } : {}) }));
-      x = w.t; xUnit = w.xUnit ?? 's'; xLog = !!w.xLog;
+      panes = plans.map(p => ({ series: p.series, ...(p.series2 ? { series2: p.series2 } : {}), ...(p.empty ? { hint: 'Drag a trace or a signal here' } : {}) }));
+      // (a long run keeps every signal as a peak-detect copy on a coarser axis of its own, Waves.allT)
+      x = listMode && w.allT ? w.allT : w.t; xUnit = w.xUnit ?? 's'; xLog = !!w.xLog;
       cols = ser.map(s => ({ name: ov.rename[s.name] ?? prettyName(s.name), values: s.values }));
     }
     // all traces hidden: an empty plot stays, so the menu (right-click) can show them again
@@ -283,8 +296,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
     }
     return { x, xUnit, xLog, panes, cols, empty, place, paneOf };
   }, [r, shown, ov, split, stacked, overlay, scaleMode, limits, scaleMode === 'fixed' || scaleMode === 'manual' ? vis : null]);
+  const sigItems: SigItem[] | null = useMemo(() => listWaves ? listWaves.all!.map(s => ({ name: s.name, label: labelOf(s.name), unit: s.unit, values: s.values })) : null, [listWaves, ov.rename]);
   const allCount = r && r.kind !== 'op' ? (r.kind === 'ac' ? r.bode.all?.filter(acLive).length : r.waves.all?.length) : undefined;
-  const canAll = !!r && (r.kind === 'tran' || r.kind === 'dc' || (r.kind === 'ac' && !!r.bode.all));
+  // only a result that kept every signal (all runs do now; an older one may not): the switch never starts a run
+  const canAll = !!r && (((r.kind === 'tran' || r.kind === 'dc') && !!r.waves.all) || (r.kind === 'ac' && !!r.bode.all));
 
   // traces the arrangement placed by its rule (new in a run, the "+" list or a probe) keep that pane: a later move of others cannot shift them
   const fresh = view?.place?.fresh, nPanes = view?.place?.n ?? 0;
@@ -339,6 +354,44 @@ function AnalysisBody({ popout }: { popout?: number }) {
     removePane: (k: number) => setChoice(removePaneAt(choiceNow(), k)),
     moveToPane: (n: string, k: number) => setChoice(moveToPane(choiceNow(), n, k)),
   } : {};
+  /** Names dropped on chart `k` (past the last chart makes a new one): from a legend chip or the signal list. A signal that is not plotted yet is plotted. */
+  const dropNames = (data: string, k: number) => {
+    const names = parseDrop(data);
+    if (!names.length || !isTran) return;
+    const c0 = choiceNow();
+    let c = c0;
+    for (const n of names) c = moveToPane(c, n, k);
+    // a chart this drop left without a trace goes (one that was empty before stays: it was made on purpose)
+    const vis = [...new Set([...chipSeries.map(x => x.name), ...names])];
+    const used = (ch: PaneChoice) => new Set(vis.map(n => ch.pane[n]).filter(q => q !== undefined));
+    const was = used(c0), now = used(c);
+    for (let q = c.panes - 1; q >= 0; q--) if (was.has(q) && !now.has(q) && c.panes > 1) c = removePaneAt(c, q);
+    if (listWaves) {
+      const on = pickedNames(listWaves.all!, listWaves.series, pick), add = names.filter(n => !on.includes(n)), keep = new Set([...on, ...add]);
+      if (add.length) allPick.value = listWaves.all!.filter(x => keep.has(x.name)).map(x => x.name);
+    }
+    setChoice(c);
+  };
+  /** Take traces off the plot (the chip's x, Delete, Remove in the menu, a list row untick). A chart left with no trace goes too. */
+  const removeNames = (names: string[]) => {
+    const gone = new Set(names);
+    if (listWaves) {
+      const on = new Set(pickedNames(listWaves.all!, listWaves.series, pick));
+      allPick.value = listWaves.all!.map(x => x.name).filter(n => on.has(n) && !gone.has(n));
+    } else {
+      const add = names.filter(n => !dropExtraTrace(n));
+      if (add.length) setOv(ok, { removed: [...ov.removed, ...add] });
+    }
+    selTraces.value = selTraces.peek().filter(n => !gone.has(n));
+    if (custom && view?.place) {
+      const occ = new Set<number>();
+      for (const [n, k] of Object.entries(view.place.of)) if (!gone.has(n)) occ.add(k);
+      const c0 = choiceNow();
+      let c = c0;
+      for (let k = c.panes - 1; k >= 0; k--) if (!occ.has(k) && c.panes > 1) c = removePaneAt(c, k);
+      if (c.panes !== c0.panes) setChoice(c);
+    }
+  };
   const menuTraces: MenuTrace[] = shown ? shown.series.filter(s => !ov.removed.includes(s.name)).map(s => ({
     name: s.name, label: ov.rename[s.name] ?? prettyName(s.name), unit: 'unit' in s ? s.unit : 'dB', hidden: ov.hidden.includes(s.name), colour: ov.colour[s.name] ?? '', fft: canFft(s.name),
     ...(isTran ? { pane: paneIdxOf(s.name) } : {}),
@@ -351,7 +404,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
     rename: (n: string, to: string) => { const nm = to.trim(); setOv(ok, { rename: !nm || nm === prettyName(n) ? withoutKey(ov.rename, n) : { ...ov.rename, [n]: nm } }); },
     setColour: (n: string, c: string) => setOv(ok, { colour: c ? { ...ov.colour, [n]: c } : withoutKey(ov.colour, n) }),
     // (a trace added from the "+" list or by Alt+click leaves the run's next plots too; a circuit probe is only hidden here)
-    remove: (n: string) => { if (!dropExtraTrace(n)) setOv(ok, { removed: [...ov.removed, n] }); },
+    remove: (n: string) => removeNames([n]),
     toggleOnSchematic: (n: string) => {
       const pr = doc.peek().probes.find(p => p.label === n);
       if (pr) applyOps({ op: 'set', id: probeId(pr), key: 'value', value: pr.value === true ? undefined : true } as any, 'user', { summary: `${n}: value ${pr.value === true ? 'hidden' : 'shown'} on the schematic` });
@@ -387,7 +440,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
     (p.series2 ?? []).forEach((x, si) => colourOf.set(x.name, x.color ?? `var(--tr${((p.series.length + si + pi * 3) % 6) + 1})`));
   });
   const chipSeries: Series[] = chipKind && shown ? (shown as Waves).series.filter(x => !ov.removed.includes(x.name)) : [];
-  const chips = chipKind ? chipSeries.map((x, k) => {
+  // (a list with many plotted signals shows the charts without a chip per trace)
+  const bigList = listMode && chipSeries.length > 24;
+  const chipHover = useRef<string | null>(null);
+  const chips = chipKind && !bigList ? chipSeries.map((x, k) => {
     const name = labelOf(x.name), v = ph !== null && view ? interpAt(view.x, x.values, ph) : NaN;
     return [x, <TraceChip key={x.name} label={name} color={colourOf.get(x.name) ?? ov.colour[x.name] ?? `var(--tr${(k % 6) + 1})`} off={ov.hidden.includes(x.name)}
       value={isFinite(v) ? eng(v, x.unit, 4) : undefined}
@@ -395,21 +451,56 @@ function AnalysisBody({ popout }: { popout?: number }) {
       drag={isTran ? { type: AN_DRAG, data: x.name } : undefined}
       onToggle={() => menuActions.toggleHidden(x.name)} onRemove={() => menuActions.remove(x.name)}
       onMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, only: x.name })}
-      onEnter={() => hoverTrace(x.name)} onLeave={() => hoverTrace(null)} />] as const;
+      onEnter={() => { chipHover.current = x.name; hoverTrace(x.name); }} onLeave={() => { chipHover.current = null; hoverTrace(null); }} />] as const;
   }) : undefined;
   // with arranged panes the chips sit in their pane's group (a drop target, with the pane's remove button)
   const place = view?.place;
-  const legendItems = !chips ? undefined : custom && place
+  const paneN = view ? (view.place ? view.place.n : Math.max(1, view.panes.length)) : 1;
+  const dragging = anDragging.value;
+  // a drop target that makes a chart of its own (the scope has one scope per trace; a new chart is the plot's way to that)
+  const newZone = isTran ? (
+    <span key="new-chart" class={'an-pg an-new' + (dropGroup === -1 ? ' over' : '') + (dragging ? ' armed' : '')} aria-label="New chart"
+      title="Drop a trace or a signal here to plot it in a chart of its own"
+      onDragOver={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) { e.preventDefault(); setDropGroup(-1); } }}
+      onDragLeave={e => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node | null)) setDropGroup(null); }}
+      onDrop={e => { const d = e.dataTransfer?.getData(AN_DRAG); setDropGroup(null); anDragging.value = false; if (d) { e.preventDefault(); dropNames(d, paneN); } }}>
+      <Icon name="plus" size={10} />New chart
+    </span>) : null;
+  const legendItems = (!chips && !bigList) ? undefined : [...(custom && place
     ? Array.from({ length: place.n }, (_, p) => (
       <span key={'pane' + p} class={'an-pg' + (dropGroup === p ? ' over' : '')} data-pane={p} aria-label={`Pane ${p + 1}`}
         onDragOver={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) { e.preventDefault(); setDropGroup(p); } }}
         onDragLeave={e => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node | null)) setDropGroup(null); }}
-        onDrop={e => { const d = e.dataTransfer?.getData(AN_DRAG); setDropGroup(null); if (d) { e.preventDefault(); paneActions.moveToPane?.(d, p); } }}>
+        onDrop={e => { const d = e.dataTransfer?.getData(AN_DRAG); setDropGroup(null); anDragging.value = false; if (d) { e.preventDefault(); dropNames(d, p); } }}>
         <span class="an-pg-n">Pane {p + 1}</span>
-        {chips.filter(([x]) => place.of[x.name] === p).map(([, el]) => el)}
+        {chips ? chips.filter(([x]) => place.of[x.name] === p).map(([, el]) => el) : <span class="an-pg-n">{chipSeries.filter(x => place.of[x.name] === p).length} traces</span>}
         {place.n > 1 && <button class="an-pg-x" title={`Remove pane ${p + 1} (its traces join the pane ${p === 0 ? 'below' : 'above'})`} aria-label={`Remove pane ${p + 1}`} onClick={() => paneActions.removePane?.(p)}><Icon name="close" size={10} /></button>}
       </span>))
-    : chips.map(([, el]) => el);
+    : (chips ?? []).map(([, el]) => el)), ...(newZone ? [newZone] : [])];
+  // Delete takes the picked traces (or the one under the pointer: a list row, a chip, a line on the plot) off the plot
+  const plottedNames = new Set(chipSeries.map(x => x.name));
+  const delRef = useRef<(e: KeyboardEvent) => boolean>(() => false);
+  delRef.current = e => {
+    if (!chipKind || menu) return false;
+    const hovered = listHover.peek() ?? plotHot.peek() ?? chipHover.current, sel = selTraces.peek();
+    let names: string[] = [];
+    if (hovered) names = sel.includes(hovered) ? sel : [hovered];
+    else if (mainRef.current?.contains(e.target as Node)) names = sel;
+    names = names.filter(n => plottedNames.has(n));
+    if (!names.length) return false;
+    removeNames(names);
+    return true;
+  };
+  useEffect(() => {
+    const win = mainRef.current?.ownerDocument.defaultView ?? window;
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Delete' || e.defaultPrevented) return;
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (delRef.current(e)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    };
+    win.addEventListener('keydown', h, true);
+    return () => win.removeEventListener('keydown', h, true);
+  }, [popout]);
   // the "+" list: what each net / part is on this plot (shown, hidden, taken off, waiting for a run)
   const canPick = r?.kind === 'tran' && !all;
   const rowOf = (it: PickItem): PickRow => {
@@ -458,14 +549,38 @@ function AnalysisBody({ popout }: { popout?: number }) {
         // ngspice reports its own percentage; a run in the WASM pool its transient progress
         const pct = s?.percent ?? (analysisProgress.value !== null ? analysisProgress.value * 100 : null);
         const secs = s ? s.elapsedMs / 1000 : 0;
+        // time left: projected from the progress once there is some, else the estimate made before the run
+        const total = (pct != null ? projectFromProgress(secs, pct / 100) : null) ?? s?.estimate ?? null;
+        const left = total != null ? Math.max(1, total - secs) : null;
         return (
           <div class="an-run" role="status" aria-live="polite">
             <div class={'an-run-bar' + (pct == null ? ' indet' : '')}><i style={{ width: pct == null ? '30%' : `${pct}%` }} /></div>
             <span class="an-run-txt">
               Simulating{s?.pspice ? ' in PSpice (encrypted vendor models)' : s?.ngspice ? ' in ngspice (vendor models)' : ''}
-              {pct != null ? ` · ${pct.toFixed(0)} %` : ''} · {secs.toFixed(1)} s
-              {secs > 15 ? ' · long run: Cancel stops it' : ''}
+              {pct != null ? ` · ${pct.toFixed(0)} %` : ''} · {fmtDuration(secs)}
+              {left != null && secs >= 1 ? ` · about ${fmtDuration(left)} left` : ''}
+              {secs > 15 ? ' · Cancel stops it' : ''}
             </span>
+          </div>
+        );
+      })()}
+      {!analysisBusy.value && preRun.value && (() => {
+        const n = preRun.value!;
+        const o = n.offer;
+        const step = eng(n.maxStep, 's').replace(/⁠/g, '');
+        return (
+          <div class="an-notice" role="alertdialog" aria-label="Before this run" data-testid="pre-run">
+            <div><b>About {fmtDuration(n.seconds)}</b>: {Math.round(n.steps).toLocaleString('en-US')} steps of {step}{n.measured ? '' : ' (speed guessed from the part count)'}.</div>
+            <div>Data: {n.signals} signals x {Math.round(n.steps).toLocaleString('en-US')} steps = {fmtBytes(n.allBytes)}.{' '}
+              {n.slice != null
+                ? `Too much to keep. All signals keep the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))}); the probes keep every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}).`
+                : 'Every signal is kept at every step.'}</div>
+            {o && <div class="dock-meta">Faster: Gear with a {eng(o.maxStep, 's').replace(/⁠/g, '')} step, about {fmtDuration(o.seconds)}. {o.drawbacks.join(' ')}</div>}
+            <div class="an-notice-btns">
+              <button class="btn2 sm pri" onClick={confirmPreRun}>Run</button>
+              {o && <button class="btn2 sm" onClick={fasterPreRun}>Gear, {eng(o.maxStep, 's').replace(/⁠/g, '')}</button>}
+              <button class="btn2 sm" onClick={cancelPreRun}>Cancel</button>
+            </div>
           </div>
         );
       })()}
@@ -553,21 +668,29 @@ function AnalysisBody({ popout }: { popout?: number }) {
         const part = i.netsSaved === i.nets && i.partsSaved === i.parts ? 'every net and part current is in the run' : `the run saved ${i.netsSaved} of ${i.nets} nets and ${i.partsSaved} of ${i.parts} part currents; the rest read –`;
         return <div class="an-readout" role="status">Schematic, Measurements and Inspector show this run at <b>{eng(i.t, 's', 5)}</b> ({part}). <button class="linkbtn" onClick={() => { anPlayhead.value = null; }}>Back to live</button></div>;
       })()}
-      <div class="an-body">
+      <div class={'an-body' + (listMode ? ' has-siglist' : '')} onDragStart={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) anDragging.value = true; }} onDragEnd={() => { anDragging.value = false; }} onDrop={() => { anDragging.value = false; }}>
         {!r && (analysisBusy.value
           ? <div class="an-empty" role="status"><b>Simulating…</b><span><button class="btn2 sm" onClick={cancelAnalysis}>Cancel</button></span></div>
           : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button></span></div>)}
         {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
         {r?.kind === 'tol' && <TolView r={r} />}
-        {r && r.kind !== 'tol' && shown && !shown.series.length && (
+        {listMode && shown && !shown.series.length && <div class="an-empty" role="status"><b>Nothing is plotted</b><span>Click signals in the list to plot them.</span></div>}
+        {r && r.kind !== 'tol' && !listMode && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
-        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} zoomCmd={zoom} onRangeChange={setVis} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} legend legendItems={legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} dropType={isTran ? AN_DRAG : undefined} onDrop={isTran ? ((k, name) => paneActions.moveToPane?.(name, view.paneOf ? view.paneOf[k] ?? k : k)) : undefined} legendExtra={<>
+        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} zoomCmd={zoom} onRangeChange={setVis} onContextMenu={(e, hot) => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, ...(hot ? { only: hot } : {}) })} legend linked legendItems={listMode && !legendItems ? <></> : legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} dropType={isTran ? AN_DRAG : undefined} onDrop={isTran ? ((k, data) => dropNames(data, view.paneOf ? view.paneOf[k] ?? k : k)) : undefined} legendExtra={<>
           {(!all && miss.length) || r?.note ? <span class="an-missing" role="note">{!all && miss.length ? `Not in this run: ${miss.map(prettyName).join(', ')}` : ''}{!all && miss.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</span> : null}
           {!all && later.length > 0 && <span class="an-missing" role="note">{`Not saved in this run: ${later.map(prettyName).join(', ')}. `}<button class="linkbtn" disabled={analysisBusy.value} onClick={runCurrentAnalysis}>Run again</button> to plot {later.length > 1 ? 'them' : 'it'}.</span>}
-          {all && (allCount ?? 0) > ALL_CAP ? <span class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: Alt+click a net or part in Split view to plot it, or press P to probe it</span> : null}
+          {all && !listMode && (allCount ?? 0) > ALL_CAP ? <span class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: Alt+click a net or part in Split view to plot it, or press P to probe it</span> : null}
         </>} scrub={!view.xLog && view.xUnit === 's'} />}
+        {listWaves && (() => {
+          const w = listWaves, all0 = w.all!, onNames = pickedNames(all0, w.series, pick);
+          const set = (names: string[]) => { const s2 = new Set(names); allPick.value = all0.filter(s => s2.has(s.name)).map(s => s.name); };
+          return <SignalList items={sigItems!} x={w.allT ?? w.t} on={new Set(onNames)} colour={n => colourOf.get(n) ?? 'var(--accent)'} playhead={ph} cut={Math.max(0, onNames.length - MAX_PLOT)}
+            onToggle={n => (onNames.includes(n) ? removeNames([n]) : set([...onNames, n]))}
+            onSet={(names, on) => (on ? set([...onNames, ...names]) : removeNames(names))} />;
+        })()}
         {view?.empty && <div class="wave-empty" style={{ pointerEvents: 'none' }} role="status">Every trace is hidden or removed: right-click the plot, Traces, to bring them back.</div>}
         {statTable && statTable.rows.length > 0 && (
           <table class={'scope-stats an-stats' + (cursors ? ' with-read' : '')} aria-label="Statistics of the visible window">

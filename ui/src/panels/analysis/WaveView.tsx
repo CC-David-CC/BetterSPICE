@@ -16,7 +16,9 @@ const tickDigits = (t: number[]) => (t.length > 1 ? digitsFor(t[0], t[t.length -
 import { theme, voltageColours } from '@/state/ui';
 import { effect } from '@preact/signals';
 import { fitRange } from './fit';
-import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks, columnRange, timeColumns } from './decimate';
+import { lowerBound, interpAt, niceTicks, logTicks, columnRange, timeColumns } from './decimate';
+import { edgeIndex, bands } from './waveDraw';
+import { listHover, plotHoverX, plotHot } from './waveLink';
 import type { Series } from './types';
 import { REF_PREFIX } from './reference';
 import { ScrubTrack } from './ScrubTrack';
@@ -52,7 +54,7 @@ export interface WaveViewProps {
   /** force the visible x range (e.g. a scope trigger); overrides zoom while set */
   xRange?: [number, number] | null;
   /** right-click on the plot (the browser menu is suppressed) */
-  onContextMenu?: (e: MouseEvent) => void;
+  onContextMenu?: (e: MouseEvent, hot?: string | null) => void;
   /** shown x = x + xOffset (the live scope keeps its newest sample at 0 and passes the run time here) */
   xOffset?: number;
   /** time scrub bar: type a time or drag the slider; a playhead marks it, with every trace's value there */
@@ -72,10 +74,19 @@ export interface WaveViewProps {
   onDrop?: (pane: number, data: string) => void;
   /** labelled markers on the first pane (the FFT's peaks and harmonics): x, y in that pane's units, a label */
   marks?: { x: number; y: number; label: string; kind?: 'peak' | 'harm' }[];
+  /** the Analysis plot: its data never changes in place, so the drawn traces are kept between frames (a pointer move then only
+   *  draws the crosshair), the pointer's x goes to the signal list (waveLink.ts) and the list's hovered trace is drawn thick */
+  linked?: boolean;
 }
 
-/** Most rows the hover readout lists (the cursor table lists every trace). */
+/** Most rows the hover readout lists: all traces up to this many, else the ones nearest the pointer (the cursor table and the
+ *  signal list show every trace). */
 const TIP_ROWS = 16;
+/** How many of the nearest traces the readout shows when there are more than TIP_ROWS. */
+const NEAR_ROWS = 10;
+/** A trace nearer than this many pixels to the pointer is drawn thick. */
+const NEAR_PX = 28;
+let idSeq = 0;
 const PAD_L = 56, PAD_R = 14, PAD_T = 10, PAD_B = 24, GAP = 18;
 type Range = [number, number];
 
@@ -119,6 +130,14 @@ export function WaveView(props: WaveViewProps) {
   const [phText, setPhText] = useState<string | null>(null);
   const drag = useRef<{ kind: 'box' | 'pan' | 'cur' | 'ph'; which?: 0 | 1; sx: number; sy: number; xr: Range; pane: number } | null>(null);
   const barsOn = useRef(false);
+  // the fonts of a pop-out window load after its first frame: the kept picture is drawn again then
+  const [fontTick, setFontTick] = useState(0);
+  useEffect(() => { void cv.current?.ownerDocument.fonts?.ready.then(() => setFontTick(t => t + 1)); }, []);
+  const baseCv = useRef<HTMLCanvasElement | null>(null);
+  const baseKey = useRef('');
+  const ids = useRef(new WeakMap<object, number>());
+  const objId = (o: object | undefined) => { if (!o) return 0; let k = ids.current.get(o); if (!k) { k = ++idSeq; ids.current.set(o, k); } return k; };
+  const autoMemo = useRef(new WeakMap<object, { x: object; a: number; b: number; r: Range }>());
 
   const n = x.length;
   // (a sweep of one point gets an axis around that point: start = stop, or a step larger than the range)
@@ -180,9 +199,22 @@ export function WaveView(props: WaveViewProps) {
     return autoRange(p.series);
   }
   function y2RangeFor(i: number): Range { if (yr2[i]) return yr2[i]!; const p = panes[i]; return p.y2Range ?? autoRange(p.series2 ?? []); }
-  function autoRange(list: Series[]): Range { return fitRange(list, x, vx); }
+  function autoRange(list: Series[]): Range {
+    if (!props.linked) return fitRange(list, x, vx);
+    const m = autoMemo.current.get(list);
+    if (m && m.x === x && m.a === vx[0] && m.b === vx[1]) return m.r;
+    const r = fitRange(list, x, vx);
+    autoMemo.current.set(list, { x: x as object, a: vx[0], b: vx[1], r });
+    return r;
+  }
+  /** the pointer over the plot (px) or off it; a linked plot also tells the signal list the x under it */
+  const hover = (p: [number, number] | null) => { setHov(p); if (props.linked) plotHoverX.value = p ? toX(p[0]) : null; };
+  useEffect(() => () => { if (props.linked) { plotHoverX.value = null; } }, []);
 
   // ---------- draw ----------
+  // The grid, axes and traces (the costly part) are drawn once into an off-screen canvas and kept while nothing they depend
+  // on changes (`linked` plots only: their data never changes in place). A pointer move then only copies that picture and
+  // draws the crosshair, the dots and the cursors over it.
   useEffect(() => {
     const c = cv.current; if (!c) return;
     const dpr = (c.ownerDocument.defaultView ?? window).devicePixelRatio || 1;
@@ -193,184 +225,246 @@ export function WaveView(props: WaveViewProps) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const el = host.current!;
     const cRule = css(el, '--rule'), cMuted = css(el, '--muted'), cText = css(el, '--text'), cBg = css(el, '--scope-bg');
-    g.fillStyle = cBg; g.fillRect(0, 0, size.w, size.h);
-    g.font = '500 10px Barlow, sans-serif'; g.textBaseline = 'middle';
-    const [i0, i1] = visibleIdx();
-    // the axis ranges as drawn, for the headless checks
-    c.dataset.vx = `${vx[0]},${vx[1]}`; c.dataset.yr = panes.map((_, k) => yRangeFor(k).join(',')).join(';');
-    // x ticks
-    const xt = xLog ? logTicks(vx[0], vx[1]) : niceTicks(vx[0] + off, vx[1] + off, Math.max(2, Math.floor(plotW / 110))).map(t => t - off);
-    panes.forEach((p, pi) => {
+    // the geometry of every pane in this frame
+    const geo = panes.map((p, pi) => {
       const top = paneTop(pi), [y0, y1] = yRangeFor(pi);
-      const toPy = (v: number) => top + paneH - ((v - y0) / (y1 - y0)) * paneH;
-      g.strokeStyle = cRule; g.lineWidth = 1;
-      g.beginPath();
-      for (const t of xt) { const px = Math.round(toPx(t)) + 0.5; g.moveTo(px, top); g.lineTo(px, top + paneH); }
-      // at least 3 labelled ticks, also in a small pane (a split scope pane is often 40-60 px): finer steps until 3 fit
-      const inPane = (t: number) => { const py = toPy(t); return py > top + 4 && py < top + paneH - 4; };
-      let yt = niceTicks(y0, y1, Math.max(2, Math.floor(paneH / 36)));
-      for (let m = 3; yt.filter(inPane).length < 3 && m <= 12; m++) yt = niceTicks(y0, y1, m);
-      for (const t of yt) { const py = Math.round(toPy(t)) + 0.5; g.moveTo(PAD_L, py); g.lineTo(PAD_L + plotW, py); }
-      g.stroke();
-      g.strokeRect(PAD_L + 0.5, top + 0.5, plotW - 1, paneH - 1);
-      g.fillStyle = cMuted; g.textAlign = 'right';
-      // (voltages and currents on one axis: its numbers are in neither, the legend and readouts say which trace is which)
-      const unit = p.yLabel ?? (p.series.every(s => s.unit === p.series[0].unit) ? p.series[0]?.unit : '') ?? '';
-      const yd = tickDigits(yt);
-      const shownT = yt.filter(inPane);
-      const blank = !!p.hint && !p.series.length && !p.series2?.length;
-      if (blank) {
-        g.fillStyle = cMuted; g.textAlign = 'center'; g.fillText(p.hint!, PAD_L + plotW / 2, top + paneH / 2); g.textAlign = 'right';
-      } else if (shownT.length >= 3 || paneH < 30) { let last = -Infinity; for (const t of [...shownT].sort((a, b) => toPy(a) - toPy(b))) { const ty = toPy(t); if (ty - last < 12) continue; last = ty; g.fillText(eng(t, unit, yd), PAD_L - 6, ty); } } // (labels closer than a text line are left out: in a pane 20 px high they printed over each other)
-      else {
-        // too short for 3 round ticks: label the top, middle and bottom of the range
-        const ed = digitsFor(y0, y1, (y1 - y0) / 2);
-        g.textBaseline = 'top'; g.fillText(eng(y1, unit, ed), PAD_L - 6, top + 1);
-        g.textBaseline = 'middle'; g.fillText(eng((y0 + y1) / 2, unit, ed), PAD_L - 6, top + paneH / 2);
-        g.textBaseline = 'bottom'; g.fillText(eng(y0, unit, ed), PAD_L - 6, top + paneH - 1);
-        g.textBaseline = 'middle';
-      }
-      // right-hand axis (series2): its own range, labels at the right edge in its unit
       const s2 = p.series2 ?? [];
       const [z0, z1] = s2.length ? y2RangeFor(pi) : [0, 1];
+      const toPy = (v: number) => top + paneH - ((v - y0) / (y1 - y0)) * paneH;
       const toPy2 = (v: number) => top + paneH - ((v - z0) / (z1 - z0)) * paneH;
-      if (s2.length) {
-        const u2 = s2[0].unit ?? '';
-        let zt = niceTicks(z0, z1, Math.max(2, Math.floor(paneH / 36)));
-        const in2 = (t: number) => { const py = toPy2(t); return py > top + 4 && py < top + paneH - 4; };
-        for (let m = 3; zt.filter(in2).length < 3 && m <= 12; m++) zt = niceTicks(z0, z1, m);
-        const zd = tickDigits(zt);
-        g.textAlign = 'left'; g.fillStyle = seriesColor(el, s2[0], p.series.length + pi * 3);
-        { let last = -Infinity; for (const t of zt.filter(in2).sort((a, b) => toPy2(a) - toPy2(b))) { const ty = toPy2(t); if (ty - last < 12) continue; last = ty; g.fillText(eng(t, u2, zd), PAD_L + plotW + 6, ty); } }
-      }
-      // series
-      g.save(); g.beginPath(); g.rect(PAD_L, top, plotW, paneH); g.clip();
       const onAxis: [Series, number, (v: number) => number][] = [...p.series.map((s, si) => [s, si + pi * 3, toPy] as [Series, number, (v: number) => number]), ...s2.map((s, si) => [s, p.series.length + si + pi * 3, toPy2] as [Series, number, (v: number) => number])];
-      onAxis.forEach(([s, ci, toPy]) => {
-        g.strokeStyle = seriesColor(el, s, ci); g.lineWidth = 1.5; g.setLineDash(s.ref ? [6, 4] : []); g.beginPath();
-        // a log axis has no place for x <= 0 (a spectrum's DC bin): the line starts at the first positive x, else it
-        // was drawn in from minus infinity as a curve down the left edge
-        const k0 = props.xLog ? Math.max(i0, lowerBound(x, Number.MIN_VALUE)) : i0;
-        const xFloor = props.xLog && k0 < n ? Number(x[k0]) : -Infinity;
-        const count = i1 - k0;
-        // (a margin both ways: a read's size changes by a few points per frame, and a trace near the limit swapped between
-        // line and bars all the time)
-        // A scrolling scope goes to bars as soon as there is about a point per pixel: a line zig-zagging through thousands of
-        // points looks the same and rasterises many times slower (a buck's traces on a 2560 px window: 12 frames a second).
-        const limit = props.scrolling && !xLog ? 1.2 : 2.2;
-        barsOn.current = count > plotW * (barsOn.current ? limit - 0.4 : limit);
-        // (a kept reference trace is always a dashed line: bars cannot be dashed)
-        if (!barsOn.current || s.ref) {
-          for (let k = k0; k < i1; k++) { const px = toPx(Number(x[k])), py = toPy(s.values[k]); k === k0 ? g.moveTo(px, py) : g.lineTo(px, py); }
-          g.stroke(); g.setLineDash([]);
-          // a single point has no line to draw
-          if (n === 1) { g.beginPath(); g.arc(toPx(Number(x[0])), toPy(s.values[0]), 3.5, 0, 6.2832); g.fillStyle = g.strokeStyle; g.fill(); }
-        } else {
-          // one filled bar per pixel column, covering exactly what the line through the samples covers in that column
-          // (its value at both edges and every sample inside, columnRange), so neighbouring bars meet and no column
-          // shows a value the line never reaches. A single stroke zig-zagging over thousands of columns (a fast signal
-          // zoomed out) took the GPU tens of ms per frame; bars cost about as much as a plain line.
-          g.fillStyle = g.strokeStyle;
-          if (props.scrolling && !xLog && vx[1] > vx[0]) {
-            const { first, step, count, origin, width } = timeColumns(vx[0], vx[1], off, plotW, !!props.filling && !props.xRange && !xr);
-            for (let c = 0; c < count; c++) {
-              const xa = (first + c) * step - off;
-              const [lo, hi] = columnRange(x, s.values, xa, xa + step);
-              if (!(lo <= hi)) continue;
-              const y0 = toPy(hi), y1 = toPy(lo), h = Math.max(1.5, y1 - y0);
-              g.fillRect(PAD_L + origin + c * width, (y0 + y1) / 2 - h / 2, width, h);
-            }
-          } else for (let col = 0; col < plotW; col++) {
-            const xb = toX(PAD_L + col + 1);
-            if (xb <= xFloor) continue;
-            const [lo, hi] = columnRange(x, s.values, Math.max(xFloor, toX(PAD_L + col)), xb);
-            if (!(lo <= hi)) continue;
-            const y0 = toPy(hi), y1 = toPy(lo), h = Math.max(1.5, y1 - y0);
-            g.fillRect(PAD_L + col, (y0 + y1) / 2 - h / 2, 1, h);
-          }
+      return { p, top, y0, y1, z0, z1, s2, toPy, toPy2, onAxis };
+    });
+    // the axis ranges as drawn, for the headless checks
+    c.dataset.vx = `${vx[0]},${vx[1]}`; c.dataset.yr = geo.map(q => `${q.y0},${q.y1}`).join(';');
+    // x ticks
+    const xt = xLog ? logTicks(vx[0], vx[1]) : niceTicks(vx[0] + off, vx[1] + off, Math.max(2, Math.floor(plotW / 110))).map(t => t - off);
+
+    // ----- one trace
+    const [i0, i1] = visibleIdx();
+    // a log axis has no place for x <= 0 (a spectrum's DC bin): the line starts at the first positive x, else it
+    // was drawn in from minus infinity as a curve down the left edge
+    const k0 = props.xLog ? Math.max(i0, lowerBound(x, Number.MIN_VALUE)) : i0;
+    const xFloor = props.xLog && k0 < n ? Number(x[k0]) : -Infinity;
+    const count = i1 - k0;
+    // (a margin both ways: a read's size changes by a few points per frame, and a trace near the limit swapped between
+    // line and bars all the time)
+    // A scrolling scope goes to bars as soon as there is about a point per pixel: a line zig-zagging through thousands of
+    // points looks the same and rasterises many times slower (a buck's traces on a 2560 px window: 12 frames a second).
+    // Many traces do the same: 100 zig-zagging lines cost more than 100 sets of bars.
+    const limit = props.scrolling && !xLog ? 1.2 : allSeries.length > TIP_ROWS ? 0.9 : 2.2;
+    barsOn.current = count > plotW * (barsOn.current ? limit - 0.4 : limit);
+    const bars = barsOn.current;
+    let cols: { xe: Float64Array; idx: Int32Array; lo: Float64Array; hi: Float64Array; edge: Float64Array } | null = null;
+    const getCols = () => {
+      if (cols) return cols;
+      const W = Math.max(1, Math.round(plotW)), xe = new Float64Array(W + 1);
+      for (let e = 0; e <= W; e++) xe[e] = Math.max(xFloor, toX(PAD_L + e));
+      return cols = { xe, idx: edgeIndex(x, xe), lo: new Float64Array(W), hi: new Float64Array(W), edge: new Float64Array(W + 1) };
+    };
+    const paintOne = (g: CanvasRenderingContext2D, s: Series, ci: number, toPy: (v: number) => number, thick: boolean) => {
+      g.strokeStyle = seriesColor(el, s, ci); g.lineWidth = thick ? 3 : 1.5; g.setLineDash(s.ref ? [6, 4] : []);
+      // (a kept reference trace is always a dashed line: bars cannot be dashed)
+      if (!bars || s.ref) {
+        g.beginPath();
+        for (let k = k0; k < i1; k++) { const px = toPx(Number(x[k])), py = toPy(s.values[k]); k === k0 ? g.moveTo(px, py) : g.lineTo(px, py); }
+        g.stroke(); g.setLineDash([]);
+        // a single point has no line to draw
+        if (n === 1) { g.beginPath(); g.arc(toPx(Number(x[0])), toPy(s.values[0]), 3.5, 0, 6.2832); g.fillStyle = g.strokeStyle; g.fill(); }
+        return;
+      }
+      // one filled bar per pixel column, covering exactly what the line through the samples covers in that column
+      // (its value at both edges and every sample inside), so neighbouring bars meet and no column
+      // shows a value the line never reaches. A single stroke zig-zagging over thousands of columns (a fast signal
+      // zoomed out) took the GPU tens of ms per frame; bars cost about as much as a plain line.
+      g.fillStyle = g.strokeStyle; g.beginPath();
+      const minH = thick ? 3 : 1.5;
+      if (props.scrolling && !xLog && vx[1] > vx[0]) {
+        const { first, step, count, origin, width } = timeColumns(vx[0], vx[1], off, plotW, !!props.filling && !props.xRange && !xr);
+        for (let c = 0; c < count; c++) {
+          const xa = (first + c) * step - off;
+          const [lo, hi] = columnRange(x, s.values, xa, xa + step);
+          if (!(lo <= hi)) continue;
+          const y0 = toPy(hi), y1 = toPy(lo), h = Math.max(minH, y1 - y0);
+          g.rect(PAD_L + origin + c * width, (y0 + y1) / 2 - h / 2, width, h);
         }
+      } else {
+        const q = getCols();
+        bands(x, s.values, q.xe, q.idx, q.lo, q.hi, q.edge);
+        // one outline per run of columns (the top edge left to right, the bottom edge back): a thousand separate
+        // 1 px rectangles cost the rasteriser several times more than this one polygon
+        const W = q.lo.length;
+        for (let col = 0; col < W; col++) {
+          if (!(q.lo[col] <= q.hi[col])) continue;
+          let end = col;
+          while (end + 1 < W && q.lo[end + 1] <= q.hi[end + 1]) end++;
+          for (let k = col; k <= end; k++) {
+            const y0 = toPy(q.hi[k]), y1 = toPy(q.lo[k]), mid = (y0 + y1) / 2, hh = Math.max(minH, y1 - y0) / 2;
+            k === col ? g.moveTo(PAD_L + k, mid - hh) : g.lineTo(PAD_L + k, mid - hh);
+            g.lineTo(PAD_L + k + 1, mid - hh);
+          }
+          for (let k = end; k >= col; k--) {
+            const y0 = toPy(q.hi[k]), y1 = toPy(q.lo[k]), mid = (y0 + y1) / 2, hh = Math.max(minH, y1 - y0) / 2;
+            g.lineTo(PAD_L + k + 1, mid + hh); g.lineTo(PAD_L + k, mid + hh);
+          }
+          g.closePath();
+          col = end;
+        }
+      }
+      g.fill();
+    };
+
+    // ----- the part that stays while nothing changes
+    const paintBase = (g: CanvasRenderingContext2D) => {
+      g.fillStyle = cBg; g.fillRect(0, 0, size.w, size.h);
+      g.font = '500 10px Barlow, sans-serif'; g.textBaseline = 'middle';
+      geo.forEach(({ p, top, y0, y1, z0, z1, s2, toPy, toPy2, onAxis }, pi) => {
+        g.strokeStyle = cRule; g.lineWidth = 1;
+        g.beginPath();
+        for (const t of xt) { const px = Math.round(toPx(t)) + 0.5; g.moveTo(px, top); g.lineTo(px, top + paneH); }
+        // at least 3 labelled ticks, also in a small pane (a split scope pane is often 40-60 px): finer steps until 3 fit
+        const inPane = (t: number) => { const py = toPy(t); return py > top + 4 && py < top + paneH - 4; };
+        let yt = niceTicks(y0, y1, Math.max(2, Math.floor(paneH / 36)));
+        for (let m = 3; yt.filter(inPane).length < 3 && m <= 12; m++) yt = niceTicks(y0, y1, m);
+        for (const t of yt) { const py = Math.round(toPy(t)) + 0.5; g.moveTo(PAD_L, py); g.lineTo(PAD_L + plotW, py); }
+        g.stroke();
+        g.strokeRect(PAD_L + 0.5, top + 0.5, plotW - 1, paneH - 1);
+        g.fillStyle = cMuted; g.textAlign = 'right';
+        // (voltages and currents on one axis: its numbers are in neither, the legend and readouts say which trace is which)
+        const unit = p.yLabel ?? (p.series.every(s => s.unit === p.series[0].unit) ? p.series[0]?.unit : '') ?? '';
+        const yd = tickDigits(yt);
+        const shownT = yt.filter(inPane);
+        const blank = !!p.hint && !p.series.length && !p.series2?.length;
+        if (blank) {
+          g.fillStyle = cMuted; g.textAlign = 'center'; g.fillText(p.hint!, PAD_L + plotW / 2, top + paneH / 2); g.textAlign = 'right';
+        } else if (shownT.length >= 3 || paneH < 30) { let last = -Infinity; for (const t of [...shownT].sort((a, b) => toPy(a) - toPy(b))) { const ty = toPy(t); if (ty - last < 12) continue; last = ty; g.fillText(eng(t, unit, yd), PAD_L - 6, ty); } } // (labels closer than a text line are left out: in a pane 20 px high they printed over each other)
+        else {
+          // too short for 3 round ticks: label the top, middle and bottom of the range
+          const ed = digitsFor(y0, y1, (y1 - y0) / 2);
+          g.textBaseline = 'top'; g.fillText(eng(y1, unit, ed), PAD_L - 6, top + 1);
+          g.textBaseline = 'middle'; g.fillText(eng((y0 + y1) / 2, unit, ed), PAD_L - 6, top + paneH / 2);
+          g.textBaseline = 'bottom'; g.fillText(eng(y0, unit, ed), PAD_L - 6, top + paneH - 1);
+          g.textBaseline = 'middle';
+        }
+        // right-hand axis (series2): its own range, labels at the right edge in its unit
+        if (s2.length) {
+          const u2 = s2[0].unit ?? '';
+          let zt = niceTicks(z0, z1, Math.max(2, Math.floor(paneH / 36)));
+          const in2 = (t: number) => { const py = toPy2(t); return py > top + 4 && py < top + paneH - 4; };
+          for (let m = 3; zt.filter(in2).length < 3 && m <= 12; m++) zt = niceTicks(z0, z1, m);
+          const zd = tickDigits(zt);
+          g.textAlign = 'left'; g.fillStyle = seriesColor(el, s2[0], p.series.length + pi * 3);
+          { let last = -Infinity; for (const t of zt.filter(in2).sort((a, b) => toPy2(a) - toPy2(b))) { const ty = toPy2(t); if (ty - last < 12) continue; last = ty; g.fillText(eng(t, u2, zd), PAD_L + plotW + 6, ty); } }
+        }
+        // series
+        g.save(); g.beginPath(); g.rect(PAD_L, top, plotW, paneH); g.clip();
+        for (const [s, ci, tp] of onAxis) paintOne(g, s, ci, tp, false);
+        g.restore();
       });
+      // x labels
+      g.fillStyle = cMuted; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const by = size.h - PAD_B / 2;
+      let lastRight = -Infinity;
+      // live scope following the run: the right end shows how long the run has been going (the latest sample's time)
+      const xd = xLog ? 3 : tickDigits(xt.map(t => t + off));
+      const nowLabel = live && n > 0 && Math.abs(vx[1] - fullX[1]) <= (vx[1] - vx[0]) * 1e-3 ? eng(fullX[1] + off, xUnit, Math.max(4, xd + 1)) : '';
+      const nowLeft = nowLabel ? PAD_L + plotW - g.measureText(nowLabel).width : Infinity;
+      for (const t of xt) {
+        const px = toPx(t);
+        const label = eng(t + off, xUnit, xd);
+        const w = g.measureText(label).width;
+        const lx = Math.min(Math.max(px, PAD_L + w / 2), PAD_L + plotW - w / 2);
+        if (lx - w / 2 < lastRight + 8 || lx + w / 2 > nowLeft - 8) continue;
+        g.fillText(label, lx, by); lastRight = lx + w / 2;
+      }
+      if (nowLabel) { g.fillStyle = cText; g.textAlign = 'right'; g.fillText(nowLabel, PAD_L + plotW, by); g.textAlign = 'center'; g.fillStyle = cMuted; }
+      if (props.marks?.length && panes.length) {
+        const [m0, m1] = [geo[0].y0, geo[0].y1], top = paneTop(0);
+        const accent = css(el, '--accent');
+        g.font = '600 10px Barlow, sans-serif'; g.textBaseline = 'middle';
+        const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
+        for (const mk of props.marks) {
+          if (!(mk.x >= vx[0] && mk.x <= vx[1]) || !isFinite(mk.y)) continue;
+          const px = toPx(mk.x), py = Math.max(top + 14, Math.min(top + paneH - 4, top + paneH - ((mk.y - m0) / (m1 - m0)) * paneH));
+          const harm = mk.kind === 'harm';
+          g.fillStyle = harm ? cMuted : accent; g.strokeStyle = g.fillStyle;
+          g.beginPath(); g.moveTo(px - 4, py - 9); g.lineTo(px + 4, py - 9); g.lineTo(px, py - 3); g.closePath(); g.fill();
+          const w = g.measureText(mk.label).width;
+          // labels sit above their marker, each on the first row up that no label placed before it covers
+          const lx = Math.min(Math.max(px, PAD_L + w / 2 + 2), PAD_L + plotW - w / 2 - 2);
+          const box0 = { x0: lx - w / 2 - 2, x1: lx + w / 2 + 2, y0: 0, y1: 0 };
+          let ly = Math.max(top + 8, py - 16);
+          for (let k = 0; k < 12; k++) {
+            const y = Math.max(top + 8, py - 16 - k * 12);
+            ly = y;
+            if (!placed.some(r => box0.x0 < r.x1 && box0.x1 > r.x0 && y - 6 < r.y1 && y + 6 > r.y0)) break;
+            if (y <= top + 8) break;
+          }
+          placed.push({ x0: box0.x0, x1: box0.x1, y0: ly - 6, y1: ly + 6 });
+          g.fillStyle = cBg; g.globalAlpha = 0.75; g.fillRect(lx - w / 2 - 2, ly - 6, w + 4, 12); g.globalAlpha = 1;
+          g.fillStyle = harm ? cMuted : cText; g.textAlign = 'center'; g.fillText(mk.label, lx, ly);
+        }
+        g.textAlign = 'left';
+        // (test hook: where the labels stand, tools/qa/hunt2-regressions.mjs)
+        g.canvas.dataset.marks = JSON.stringify(placed.map(r => [r.x0, r.y0, r.x1, r.y1]));
+      }
+    };
+
+    // ----- what moves with the pointer
+    const paintOverlay = (g: CanvasRenderingContext2D) => {
+      const hot = listHover.value ?? near?.hot ?? null;
+      geo.forEach((q, pi) => {
+        const dots = near ? near.rows.filter(r => r.pi === pi && isFinite(r.v)) : [];
+        const thick = hot ? q.onAxis.find(([s]) => s.name === hot) : undefined;
+        if (!dots.length && !thick) return;
+        g.save(); g.beginPath(); g.rect(PAD_L, q.top, plotW, paneH); g.clip();
+        if (thick) paintOne(g, thick[0], thick[1], thick[2], true);
+        for (const r of dots) {
+          g.beginPath(); g.arc(hov![0], r.py, 3.5, 0, 6.2832);
+          g.fillStyle = seriesColor(el, r.s, r.ci); g.fill();
+          g.lineWidth = 1.5; g.setLineDash([]); g.strokeStyle = cBg; g.stroke();
+        }
+        g.restore();
+      });
+      g.lineWidth = 1; g.setLineDash([]);
       if (hov) {
-        const tx = toX(hov[0]);
-        onAxis.forEach(([s, ci, toPy]) => {
-          const v = interpAt(x, s.values, tx);
-          if (!isFinite(v)) return;
-          g.beginPath(); g.arc(hov[0], toPy(v), 3.5, 0, 6.2832);
-          g.fillStyle = seriesColor(el, s, ci); g.fill();
-          g.lineWidth = 1.5; g.strokeStyle = cBg; g.stroke();
+        const px = Math.round(hov[0]) + 0.5;
+        g.strokeStyle = cMuted; g.setLineDash([3, 3]);
+        g.beginPath(); g.moveTo(px, PAD_T); g.lineTo(px, size.h - PAD_B); g.stroke(); g.setLineDash([]);
+      }
+      // cursors
+      if (cur) {
+        g.font = '500 10px Barlow, sans-serif'; g.textBaseline = 'middle';
+        cur.forEach((cx, k) => {
+          const px = Math.round(toPx(cx)) + 0.5;
+          g.strokeStyle = cText; g.setLineDash(k ? [4, 3] : []); g.beginPath(); g.moveTo(px, PAD_T); g.lineTo(px, size.h - PAD_B); g.stroke(); g.setLineDash([]);
+          g.fillStyle = cText; g.textAlign = 'left'; g.fillText(k ? 'B' : 'A', px + 4, PAD_T + 8);
         });
       }
-      g.restore();
-    });
-    if (hov) {
-      const px = Math.round(hov[0]) + 0.5;
-      g.strokeStyle = cMuted; g.lineWidth = 1; g.setLineDash([3, 3]);
-      g.beginPath(); g.moveTo(px, PAD_T); g.lineTo(px, size.h - PAD_B); g.stroke(); g.setLineDash([]);
-    }
-    // x labels
-    g.fillStyle = cMuted; g.textAlign = 'center';
-    const by = size.h - PAD_B / 2;
-    let lastRight = -Infinity;
-    // live scope following the run: the right end shows how long the run has been going (the latest sample's time)
-    const xd = xLog ? 3 : tickDigits(xt.map(t => t + off));
-    const nowLabel = live && n > 0 && Math.abs(vx[1] - fullX[1]) <= (vx[1] - vx[0]) * 1e-3 ? eng(fullX[1] + off, xUnit, Math.max(4, xd + 1)) : '';
-    const nowLeft = nowLabel ? PAD_L + plotW - g.measureText(nowLabel).width : Infinity;
-    for (const t of xt) {
-      const px = toPx(t);
-      const label = eng(t + off, xUnit, xd);
-      const w = g.measureText(label).width;
-      const lx = Math.min(Math.max(px, PAD_L + w / 2), PAD_L + plotW - w / 2);
-      if (lx - w / 2 < lastRight + 8 || lx + w / 2 > nowLeft - 8) continue;
-      g.fillText(label, lx, by); lastRight = lx + w / 2;
-    }
-    if (nowLabel) { g.fillStyle = cText; g.textAlign = 'right'; g.fillText(nowLabel, PAD_L + plotW, by); g.textAlign = 'center'; g.fillStyle = cMuted; }
-    // cursors
-    if (cur) {
-      cur.forEach((cx, k) => {
-        const px = Math.round(toPx(cx)) + 0.5;
-        g.strokeStyle = cText; g.setLineDash(k ? [4, 3] : []); g.beginPath(); g.moveTo(px, PAD_T); g.lineTo(px, size.h - PAD_B); g.stroke(); g.setLineDash([]);
-        g.fillStyle = cText; g.textAlign = 'left'; g.fillText(k ? 'B' : 'A', px + 4, PAD_T + 8);
-      });
-    }
-    if (props.marks?.length && panes.length) {
-      const [m0, m1] = yRangeFor(0), top = paneTop(0);
-      const accent = css(el, '--accent');
-      g.font = '600 10px Barlow, sans-serif'; g.textBaseline = 'middle';
-      const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
-      for (const mk of props.marks) {
-        if (!(mk.x >= vx[0] && mk.x <= vx[1]) || !isFinite(mk.y)) continue;
-        const px = toPx(mk.x), py = Math.max(top + 14, Math.min(top + paneH - 4, top + paneH - ((mk.y - m0) / (m1 - m0)) * paneH));
-        const harm = mk.kind === 'harm';
-        g.fillStyle = harm ? cMuted : accent; g.strokeStyle = g.fillStyle;
-        g.beginPath(); g.moveTo(px - 4, py - 9); g.lineTo(px + 4, py - 9); g.lineTo(px, py - 3); g.closePath(); g.fill();
-        const w = g.measureText(mk.label).width;
-        // labels sit above their marker, each on the first row up that no label placed before it covers
-        const lx = Math.min(Math.max(px, PAD_L + w / 2 + 2), PAD_L + plotW - w / 2 - 2);
-        const box0 = { x0: lx - w / 2 - 2, x1: lx + w / 2 + 2, y0: 0, y1: 0 };
-        let ly = Math.max(top + 8, py - 16);
-        for (let k = 0; k < 12; k++) {
-          const y = Math.max(top + 8, py - 16 - k * 12);
-          ly = y;
-          if (!placed.some(r => box0.x0 < r.x1 && box0.x1 > r.x0 && y - 6 < r.y1 && y + 6 > r.y0)) break;
-          if (y <= top + 8) break;
-        }
-        placed.push({ x0: box0.x0, x1: box0.x1, y0: ly - 6, y1: ly + 6 });
-        g.fillStyle = cBg; g.globalAlpha = 0.75; g.fillRect(lx - w / 2 - 2, ly - 6, w + 4, 12); g.globalAlpha = 1;
-        g.fillStyle = harm ? cMuted : cText; g.textAlign = 'center'; g.fillText(mk.label, lx, ly);
+      if (ph !== null && ph >= vx[0] && ph <= vx[1]) {
+        const px = Math.round(toPx(ph)) + 0.5;
+        g.strokeStyle = css(el, '--accent'); g.lineWidth = 1.5; g.beginPath(); g.moveTo(px, PAD_T); g.lineTo(px, size.h - PAD_B); g.stroke(); g.lineWidth = 1;
       }
-      g.textAlign = 'left';
-      // (test hook: where the labels stand, tools/qa/hunt2-regressions.mjs)
-      g.canvas.dataset.marks = JSON.stringify(placed.map(r => [r.x0, r.y0, r.x1, r.y1]));
-    }
-    if (ph !== null && ph >= vx[0] && ph <= vx[1]) {
-      const px = Math.round(toPx(ph)) + 0.5;
-      g.strokeStyle = css(el, '--accent'); g.lineWidth = 1.5; g.beginPath(); g.moveTo(px, PAD_T); g.lineTo(px, size.h - PAD_B); g.stroke(); g.lineWidth = 1;
-    }
-    if (box) {
-      g.strokeStyle = css(el, '--accent'); g.setLineDash([3, 3]);
-      g.strokeRect(Math.min(box.x0, box.x1) + 0.5, Math.min(box.y0, box.y1) + 0.5, Math.abs(box.x1 - box.x0), Math.abs(box.y1 - box.y0));
-      g.setLineDash([]);
-    }
+      if (box) {
+        g.strokeStyle = css(el, '--accent'); g.setLineDash([3, 3]);
+        g.strokeRect(Math.min(box.x0, box.x1) + 0.5, Math.min(box.y0, box.y1) + 0.5, Math.abs(box.x1 - box.x0), Math.abs(box.y1 - box.y0));
+        g.setLineDash([]);
+      }
+    };
+
+    if (props.linked) {
+      const key = [objId(x), objId(panes), objId(props.marks), size.w, size.h, dpr, vx[0], vx[1], geo.map(q => `${q.y0},${q.y1},${q.z0},${q.z1}`).join(';'), theme.value, voltageColours.value, xLog ? 1 : 0, off, n, padR, fontTick].join('|');
+      const bc = baseCv.current ?? (baseCv.current = c.ownerDocument.createElement('canvas'));
+      if (key !== baseKey.current || bc.width !== cw || bc.height !== ch) {
+        bc.width = cw; bc.height = ch;
+        const bg = bc.getContext('2d')!;
+        bg.setTransform(dpr, 0, 0, dpr, 0, 0);
+        paintBase(bg);
+        baseKey.current = key;
+      }
+      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bc, 0, 0); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    } else paintBase(g);
+    paintOverlay(g);
   });
 
   // ---------- interaction ----------
@@ -395,9 +489,18 @@ export function WaveView(props: WaveViewProps) {
     if (na < fa) { nb += fa - na; na = fa; } if (nb > fb) { na -= nb - fb; nb = fb; }
     setXr([ifx(na), ifx(nb)]);
   }
+  // Wheel steps that arrive within one frame are applied together: a fast wheel on a plot of 100 traces would redraw it per step.
+  const zoomNow = useRef(zoomBy); zoomNow.current = zoomBy;
+  const wheel = useRef<{ f: number; px: number; raf: number } | null>(null);
+  const wheelZoom = (f: number, px: number) => {
+    if (wheel.current) { wheel.current.f *= f; wheel.current.px = px; return; }
+    const win = host.current?.ownerDocument.defaultView ?? window;
+    const w = wheel.current = { f, px, raf: 0 };
+    w.raf = win.requestAnimationFrame(() => { wheel.current = null; zoomNow.current(w.f, w.px); });
+  };
   const local = (e: MouseEvent) => { const r = host.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const onDown = (e: MouseEvent) => {
-    setHov(null);
+    hover(null);
     const [mx, my] = local(e);
     if (mx < PAD_L || mx > PAD_L + plotW) return;
     const pane = paneAt(my);
@@ -444,7 +547,31 @@ export function WaveView(props: WaveViewProps) {
     return () => { win.removeEventListener('mousemove', onMove); win.removeEventListener('mouseup', onUp); };
   });
 
-  const allSeries = panes.flatMap((p, pi) => [...p.series, ...(p.series2 ?? [])].map((s, si) => ({ s, ci: si + pi * 3 })));
+  const allSeries = panes.flatMap((p, pi) => [...p.series, ...(p.series2 ?? [])].map((s, si) => ({ s, ci: si + pi * 3, pi, sec: si >= p.series.length })));
+  // The traces the hover readout lists with their value under the pointer: all of them when there are few, else the
+  // NEAR_ROWS nearest the pointer (in pixels, within the pane it is over). One binary search per trace and pointer move.
+  listHover.value; // (the draw reads it: a hovered list row redraws the plot)
+  type Near = { rows: { s: Series; ci: number; pi: number; v: number; py: number; d: number }[]; of: number; hot: string | null };
+  const nearestAt = (at: [number, number]): Near | null => {
+    if (!(n > 0 && allSeries.length > 0)) return null;
+    const tx = toX(at[0]), few = allSeries.length <= TIP_ROWS, pIn = paneAt(at[1]);
+    const cand = few ? allSeries : allSeries.filter(e => e.pi === pIn);
+    let rows = cand.map(e => {
+      const v = interpAt(x, e.s.values, tx);
+      const [a0, a1] = e.sec ? y2RangeFor(e.pi) : yRangeFor(e.pi);
+      const py = paneTop(e.pi) + paneH - ((v - a0) / (a1 - a0)) * paneH;
+      return { s: e.s, ci: e.ci, pi: e.pi, v, py, d: isFinite(v) ? Math.abs(py - at[1]) : Infinity };
+    });
+    // (the nearest trace of a linked plot is the one a click, Delete or the right-click menu means; few traces in a plain
+    // plot are not singled out)
+    let hot: string | null = null;
+    if (!few || props.linked) { let m: typeof rows[number] | undefined; for (const r of rows) if (!m || r.d < m.d) m = r; if (m && m.d < NEAR_PX) hot = m.s.name; }
+    if (!few) rows = rows.sort((a, b) => a.d - b.d).slice(0, NEAR_ROWS);
+    return { rows, of: cand.length, hot };
+  };
+  const near: Near | null = hov ? nearestAt(hov) : null;
+  useEffect(() => { if (props.linked) plotHot.value = near?.hot ?? null; }, [near?.hot]);
+  useEffect(() => () => { if (props.linked) plotHot.value = null; }, []);
   const shown = (s: Series) => (props.nameOf ? props.nameOf(s.name) : s.name);
   // a kept reference trace's row also says how far the live trace is from it ("Δ +12.3 mV"): live minus reference
   const refDelta = (s: Series, v: number, at: number) => {
@@ -464,27 +591,27 @@ export function WaveView(props: WaveViewProps) {
         </div>
       )}
       <div class="wave-plot" ref={host}
-        onMouseDown={onDown} onContextMenu={e => { e.preventDefault(); props.onContextMenu?.(e as unknown as MouseEvent); }}
-        onWheel={e => { e.preventDefault(); const [mx] = local(e); zoomBy(e.deltaY > 0 ? 1.25 : 0.8, mx); }}
+        onMouseDown={onDown} onContextMenu={e => { e.preventDefault(); props.onContextMenu?.(e as unknown as MouseEvent, props.linked ? nearestAt(local(e as unknown as MouseEvent) as [number, number])?.hot ?? null : undefined); }}
+        onWheel={e => { e.preventDefault(); const [mx] = local(e); wheelZoom(e.deltaY > 0 ? 1.25 : 0.8, mx); }}
         onDblClick={() => { setXr(null); setYr([]); setYr2([]); }}
-        onMouseMove={e => { if (drag.current) return; const [mx, my] = local(e); setHov(n && mx >= PAD_L && mx <= PAD_L + plotW && my >= PAD_T && my <= size.h - PAD_B ? [mx, my] : null); }}
-        onMouseLeave={() => setHov(null)}
+        onMouseMove={e => { if (drag.current) return; const [mx, my] = local(e); hover(n && mx >= PAD_L && mx <= PAD_L + plotW && my >= PAD_T && my <= size.h - PAD_B ? [mx, my] : null); }}
+        onMouseLeave={() => hover(null)}
         onDragOver={props.dropType ? (e => { if (!e.dataTransfer?.types.includes(props.dropType!)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDropPane(paneAt(local(e as unknown as MouseEvent)[1])); }) : undefined}
         onDragLeave={props.dropType ? (e => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node | null)) setDropPane(null); }) : undefined}
         onDrop={props.dropType ? (e => { const d = e.dataTransfer?.getData(props.dropType!); if (!d) return; e.preventDefault(); const k = paneAt(local(e as unknown as MouseEvent)[1]); setDropPane(null); props.onDrop?.(k, d); }) : undefined}>
         <canvas ref={cv} style={{ width: `${size.w}px`, height: `${size.h}px` }} aria-label="Waveform plot" role="img" />
-        {hov && n > 0 && allSeries.length > 0 && (() => {
+        {hov && near && (() => {
           const tx = toX(hov[0]);
           const flip = hov[0] > size.w - 230;
-          const top = Math.max(4, Math.min(hov[1] + 12, size.h - 26 - 19 * (Math.min(allSeries.length, TIP_ROWS + 1) + 1)));
+          const lines = near.rows.length + 1 + (near.of > near.rows.length ? 1 : 0);
+          const top = Math.max(4, Math.min(hov[1] + 12, size.h - 26 - 19 * (lines + 1)));
           return (
             <div class={'wave-tip' + (flip ? ' flip' : '')} style={{ left: `${flip ? hov[0] - 12 : hov[0] + 12}px`, top: `${top}px` }} aria-hidden="true">
               <div class="wt-x">{eng(tx + off, xUnit, hd)}</div>
-              {allSeries.slice(0, TIP_ROWS).map(({ s, ci }) => {
-                const v = interpAt(x, s.values, tx);
-                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}{refDelta(s, v, tx)}</b></div>;
-              })}
-              {allSeries.length > TIP_ROWS && <div class="wt-row"><span>… {allSeries.length - TIP_ROWS} more (cursors list them all)</span></div>}
+              {near.rows.map(({ s, ci, v }) => (
+                <div key={s.name + ci} class={'wt-row' + (near!.hot === s.name ? ' hot' : '')}><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}{refDelta(s, v, tx)}</b></div>
+              ))}
+              {near.of > near.rows.length && <div class="wt-more">The {near.rows.length} nearest of {near.of} in this pane. The signal list has the rest.</div>}
             </div>
           );
         })()}
@@ -497,7 +624,7 @@ export function WaveView(props: WaveViewProps) {
                 const v = interpAt(x, s.values, ph);
                 return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}{refDelta(s, v, ph)}</b></div>;
               })}
-              {allSeries.length > TIP_ROWS && <div class="wt-row"><span>… {allSeries.length - TIP_ROWS} more (cursors list them all)</span></div>}
+              {allSeries.length > TIP_ROWS && <div class="wt-more">{allSeries.length - TIP_ROWS} more: the signal list and the cursor table have them.</div>}
             </div>
           );
         })()}

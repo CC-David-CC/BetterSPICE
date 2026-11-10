@@ -352,7 +352,7 @@ async function builtInAnalysis(kind: AnalysisKind, params: Params, tran: Params,
       const r = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0), extra, false, !!opts.all);
       const missing = r.series.filter(s => !s.values.some(v => isFinite(v))).map(s => s.name);
       const note = joinNotes(r.note, warningNote(r.diags));
-      return withSetupNote({ kind, waves: { t: r.t, xUnit: 's', series: r.series.filter(s => !missing.includes(s.name)), all: r.all }, elapsedMs: performance.now() - t0, ...(missing.length ? { missing } : {}), ...(note ? { note } : {}) }, kind, params);
+      return withSetupNote({ kind, waves: { t: r.t, xUnit: 's', series: r.series.filter(s => !missing.includes(s.name)), all: r.all, ...(r.allT ? { allT: r.allT } : {}) }, elapsedMs: performance.now() - t0, ...(missing.length ? { missing } : {}), ...(note ? { note } : {}) }, kind, params);
     }
     case 'op': {
       const r = await withProbes(await engineOp(d), d, extra, params);
@@ -575,7 +575,7 @@ export async function addTracesFromAll(r: AnalysisResult, extra: BscProbe[]): Pr
   const d = analysisDoc().doc;
   const map = extra.length ? await netMapOf(d) : null;
   if ((r.kind === 'tran' || r.kind === 'dc') && r.waves.all) {
-    const { out, missing } = pickProbes(r.waves.all, r.waves.t.length, extra.filter(x => !r.waves.series.some(s => s.name === x.label)), d, map);
+    const { out, missing } = pickFromAll(r.waves, extra.filter(x => !r.waves.series.some(s => s.name === x.label)), d, map);
     return { result: { ...r, waves: { ...r.waves, series: [...r.waves.series, ...out] } }, missing: missing.map(x => x.label) };
   }
   if (r.kind === 'ac' && r.bode.all) {
@@ -586,6 +586,13 @@ export async function addTracesFromAll(r: AnalysisResult, extra: BscProbe[]): Pr
   return null;
 }
 
+/** Probes read out of a run's `all` series; from a peak-detect copy (`allT`) they are put on the run's time axis `t`. */
+function pickFromAll(w: { t: ArrayLike<number>; all?: Series[]; allT?: ArrayLike<number> }, probes: BscProbe[], d: Doc, map: NetMap | null): { out: Series[]; missing: BscProbe[] } {
+  if (!w.allT) return pickProbes(w.all!, w.t.length, probes, d, map);
+  const { out, missing } = pickProbes(w.all!, w.allT.length, probes, d, map);
+  return { out: out.map(s => ({ ...s, values: resampleTo(w.allT!, s.values, w.t) })), missing };
+}
+
 /** The plotted traces again after the circuit's probes changed (a probe placed or deleted with the result on screen),
  *  read from a result that kept every signal; null when it did not (the caller runs the analysis again). */
 export async function reprobe(r: AnalysisResult, extra: BscProbe[]): Promise<AnalysisResult | null> {
@@ -593,8 +600,10 @@ export async function reprobe(r: AnalysisResult, extra: BscProbe[]): Promise<Ana
   const probes = plotted(d, extra);
   const map = probes.length ? await netMapOf(d) : null;
   if ((r.kind === 'tran' || r.kind === 'dc') && r.waves.all) {
-    const { out, missing } = pickProbes(r.waves.all, r.waves.t.length, probes, d, map);
-    return { ...r, waves: { ...r.waves, series: out }, missing: missing.map(x => x.label) };
+    // a peak-detect copy: the probes the run kept at every step stay as they are, only the others come from the copy
+    const kept = r.waves.allT ? r.waves.series.filter(s => probes.some(p => p.label === s.name)) : [];
+    const { out, missing } = pickFromAll(r.waves, probes.filter(p => !kept.some(s => s.name === p.label)), d, map);
+    return { ...r, waves: { ...r.waves, series: probes.map(p => kept.find(s => s.name === p.label) ?? out.find(s => s.name === p.label)).filter((s): s is Series => !!s) }, missing: missing.map(x => x.label) };
   }
   if (r.kind === 'ac' && r.bode.all) {
     const { out, missing } = pickBodeProbes(r.bode.all, r.bode.f, probes, d, map);

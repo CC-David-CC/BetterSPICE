@@ -61,7 +61,11 @@ export function sourceOf(r: Tran, map: NetMap | null): FrameSource {
       if (n !== undefined && !volts[n]) volts[n] = col;
     }
   }
-  return { nNets: topo.nNets, hasGround: topo.hasGround, netOf: topo.netOf, pins: d.parts.map(p => p.pins.length), silent: d.parts.map(p => p.type === 'gnd'), voltage: n => volts[n] ?? null, current: i => amps[i] ?? null };
+  // columns of a peak-detect copy are on its own time axis
+  const allT = r.waves.allT, fromAll = allT ? new Set<ArrayLike<number>>([...volts, ...amps].filter((c): c is ArrayLike<number> => !!c && !byLabelHas(c))) : null;
+  function byLabelHas(c: ArrayLike<number>) { for (const v of byLabel.values()) if (v === c) return true; return false; }
+  return { nNets: topo.nNets, hasGround: topo.hasGround, netOf: topo.netOf, pins: d.parts.map(p => p.pins.length), silent: d.parts.map(p => p.type === 'gnd'), voltage: n => volts[n] ?? null, current: i => amps[i] ?? null,
+    ...(fromAll ? { xOf: (c: ArrayLike<number>) => (fromAll.has(c) ? allT : undefined) } : {}) };
 }
 
 let cache: { r: Tran; d: unknown; topo: unknown; extra: unknown; src: FrameSource } | null = null;

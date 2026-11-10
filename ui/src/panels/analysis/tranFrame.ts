@@ -17,6 +17,8 @@ export interface FrameSource {
   /** the run's column for a net's voltage / a part's current into pin 0 (index = net / part); null = not saved */
   voltage(net: number): ArrayLike<number> | null;
   current(part: number): ArrayLike<number> | null;
+  /** the time axis of a column that is not on the run's own (a peak-detect copy of every signal) */
+  xOf?(col: ArrayLike<number>): ArrayLike<number> | undefined;
 }
 
 export interface TranFrame {
@@ -34,7 +36,7 @@ export function frameAt(src: FrameSource, x: ArrayLike<number>, t: number): Tran
     if (src.hasGround && n === 0) { nodeV[0] = 0; continue; }
     nets++;
     const c = src.voltage(n);
-    if (c) { const v = interpAt(x, c, t); nodeV[n] = v; if (isFinite(v)) netsSaved++; }
+    if (c) { const v = interpAt(src.xOf?.(c) ?? x, c, t); nodeV[n] = v; if (isFinite(v)) netsSaved++; }
   }
   const pinI: Float64Array[] = [];
   let partsSaved = 0, parts = 0;
@@ -44,7 +46,7 @@ export function frameAt(src: FrameSource, x: ArrayLike<number>, t: number): Tran
     parts++;
     const c = src.current(k);
     if (c) {
-      const i = interpAt(x, c, t);
+      const i = interpAt(src.xOf?.(c) ?? x, c, t);
       if (isFinite(i)) { a[0] = i; if (m === 2) a[1] = -i; partsSaved++; }
     }
     pinI.push(a);

@@ -219,8 +219,10 @@ await test('All signals toggle shows everything, off again shows the probes', as
   await ev(() => window.__qa.idle());
   await sleep(150);
   let r = await ev(() => window.__qa.res());
-  check(r.all && r.all.length > probes.length && r.legend.length === r.all.length, `all on: legend ${r.legend.length}, all ${r.all?.length}`);
-  check(r.legend.includes('V(IN)'), `engine names in all view: ${r.legend.slice(0, 6)}`);
+  // (a transient in All signals lists every signal in the list beside the plot and draws the probes until others are ticked)
+  const rows = await ev(() => [...document.querySelectorAll('.signal-list .sl-name')].map(e => e.textContent));
+  check(r.all && r.all.length > probes.length && rows.length === r.all.length, `all on: list ${rows.length}, all ${r.all?.length}`);
+  check(rows.includes('V(IN)'), `engine names in all view: ${rows.slice(0, 6)}`);
   await page.click('main.analysis .an-tools button[aria-pressed="true"]:not(.tb)');
   await sleep(150);
   r = await ev(() => window.__qa.res());

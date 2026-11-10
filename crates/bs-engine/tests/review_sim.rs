@@ -56,3 +56,37 @@ fn dc_sweep_keep_matches_full_sweep() {
     assert_eq!(w.series[0].name, "I(R1)");
     assert_eq!(w.series[0].values, full.series[k].values);
 }
+
+/// tran_thin: the probes are those of tran_keep, and the coarse copy of every series holds, in each time slice, the
+/// lowest and highest value the full run had there (peak detect), on its own shorter time axis.
+#[test]
+fn tran_thin_keeps_each_slice_extremes() {
+    let c = load(RC).unwrap();
+    let names = analysis::series_names(&c);
+    let full = analysis::tran(&c, 2e-3, 1e-6).unwrap();
+    let k = names.iter().position(|n| n == "V(OUT)").unwrap();
+    let mut keep = vec![false; names.len()];
+    keep[k] = true;
+    let o = analysis::SimOptions::default();
+    let (w, thin) = analysis::tran_thin(&c, 2e-3, 1e-6, &o, Some(&keep), 50).unwrap();
+    assert_eq!(w.t, full.t);
+    assert_eq!(w.series[k].values, full.series[k].values);
+    let th = thin.expect("thin copy");
+    assert!(th.t.len() <= 2 * 51 && th.t.len() >= 50, "{} points", th.t.len());
+    assert!(th.t.windows(2).all(|p| p[1] >= p[0]), "time ascends");
+    for (s, f) in th.series.iter().zip(&full.series) {
+        assert_eq!(s.name, f.name);
+        assert_eq!(s.values.len(), th.t.len());
+        // overall extremes are kept exactly
+        let mx = |v: &[f64]| v.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+        let mn = |v: &[f64]| v.iter().cloned().fold(f64::INFINITY, f64::min);
+        assert_eq!(mx(&s.values), mx(&f.values), "{}", s.name);
+        assert_eq!(mn(&s.values), mn(&f.values), "{}", s.name);
+        // every slice point is a value the full run had at a time inside that slice
+        for (i, &v) in s.values.iter().enumerate() {
+            let w0 = (th.t[i] / (2e-3 / 50.0)).floor();
+            let ok = full.t.iter().zip(&f.values).any(|(&t, &x)| (t / (2e-3 / 50.0)).floor() == w0 && x == v);
+            assert!(ok, "{} point {i} = {v} is not a value of its slice", s.name);
+        }
+    }
+}

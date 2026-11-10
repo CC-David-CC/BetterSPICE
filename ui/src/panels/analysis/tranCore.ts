@@ -7,7 +7,9 @@ import type { BscDoc, BscProbe } from '@/engine/types';
 
 /** `all`: also return every signal of the run (the "All signals" view), not only the probed ones. */
 export interface TranJob { doc: BscDoc; stop: number; maxStep: number; start: number; extra: BscProbe[]; only: boolean; all?: boolean }
-export interface TranOut { t: Float64Array; series: { name: string; unit: string; values: Float64Array }[]; all?: { name: string; unit: string; values: Float64Array }[]; note?: string; /** the engine's run-time diagnostics (warnings) */ diags?: unknown[] }
+export interface TranOut { t: Float64Array; series: { name: string; unit: string; values: Float64Array }[]; all?: { name: string; unit: string; values: Float64Array }[];
+  /** time axis of `all` when it is a peak-detect copy (a run too long to keep every signal at every step) */
+  allT?: Float64Array; note?: string; /** the engine's run-time diagnostics (warnings) */ diags?: unknown[] }
 
 /** Most values (points x signals) an "All signals" transient may hold: 30 M doubles, 240 MB. */
 export const ALL_BUDGET = 3e7;
@@ -60,8 +62,12 @@ export function probeFromSeries(p: BscProbe, d: BscDoc, map: NetMap | null, find
   return b ? a.map((v, i) => v - b[i]) : null;
 }
 
-/** Transient on the Rust engine: one netMap (probe point -> net name) and one tranPick for the probed series. */
-function rustTran(m: any, job: TranJob): TranOut {
+/** Points (two per time slice) each signal keeps in the peak-detect copy of a run too long for every signal at every step. */
+export function thinSlices(signals: number): number { return Math.max(500, Math.floor(ALL_BUDGET / (2 * Math.max(1, signals)))); }
+
+/** Transient on the Rust engine: one netMap (probe point -> net name) and one tranPick for the probed series. `tick` gets
+ *  the progress (0..1); a throw from it cancels the run. */
+function rustTran(m: any, job: TranJob, tick?: (p: number) => unknown): TranOut {
   const { stop, maxStep, start, extra, only } = job;
   const d = job.doc;
   const json = JSON.stringify(d);
@@ -69,35 +75,52 @@ function rustTran(m: any, job: TranJob): TranOut {
   let map: NetMap;
   try { map = m.netMap(json); } catch (e) { fail(e); }
   const probes = plotted(d, extra, only);
+  const progress = tick ? (p: number) => { tick(p); } : undefined;
+  // every net and part current at every step when it fits in memory; past the budget a peak-detect copy of every signal
+  // (the lowest and highest value of each time slice) and the probes at every step
+  let slices = 0;
   if (job.all) {
-    // every net and part current for the whole run must fit in memory; past the budget only the probes run
-    const est = Math.ceil(stop / maxStep) * (map!.netNames.length + d.parts.length);
-    if (est <= ALL_BUDGET) return rustTranAll(m, job, json, map!, probes);
-    const r = rustTran(m, { ...job, all: false });
-    return { ...r, note: `All signals skipped: this run would hold about ${(est / 1e6).toFixed(0)} M values (${map!.netNames.length + d.parts.length} signals x ${Math.ceil(stop / maxStep).toLocaleString('en-US')} steps). Click the nets you need, or shorten the run.` };
+    const signals = map!.netNames.length + d.parts.length;
+    if (Math.ceil(stop / maxStep) * signals <= ALL_BUDGET) return rustTranAll(m, job, json, map!, probes, progress);
+    slices = thinSlices(signals);
   }
   // a probe reads one or two series; "I(id." (multi-pin part) makes tranPick return the first series with that prefix
   const names: string[] = [];
   for (const p of probes) { const s = probeSeries(p, d, map!); for (const x of [s.a, s.b]) if (x && x !== 'gnd' && !names.includes(x)) names.push(x); }
-  let r: { t: Float64Array; series: (Float64Array | null)[]; diags?: unknown[] };
-  try { r = m.tranPick(json, stop, maxStep, names); } catch (e) { fail(e); }
+  let r: { t: Float64Array; series: (Float64Array | null)[]; diags?: unknown[]; allT?: Float64Array; all?: { name: string; unit: string; values: Float64Array }[] };
+  try { r = m.tranPick(json, stop, maxStep, names, progress, slices || undefined); } catch (e) { fail(e); }
   const t0 = start > 0 ? r!.t.findIndex(x => x + 1e-15 >= start) : 0;
   const from = t0 < 0 ? r!.t.length : t0;
   const t = r!.t.slice(from);
   const find = (name: string) => { const k = names.indexOf(name); return k < 0 ? null : r!.series[k]?.slice(from); };
+  let thin: Pick<TranOut, 'all' | 'allT' | 'note'> = {};
+  if (r!.allT && r!.all) {
+    const a0 = start > 0 ? r!.allT.findIndex(x => x + 1e-15 >= start) : 0;
+    const af = a0 < 0 ? r!.allT.length : a0;
+    const slice = stop / slices;
+    thin = { allT: r!.allT.slice(af), all: r!.all.map(s => ({ ...s, values: s.values.slice(af) })),
+      note: `All signals: ${r!.all.length} signals kept as the lowest and highest value in each ${fmtTime(slice)} (memory); the probes at every step.` };
+  }
   return {
     t,
     series: probes.map(p => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: probeFromSeries(p, d, map!, find, t.length) ?? new Float64Array(t.length).fill(NaN) })),
     diags: r!.diags,
+    ...thin,
   };
+}
+
+/** 2.2 µs, 450 ns: a short time for a note. */
+function fmtTime(s: number): string {
+  const [k, u] = s >= 1 ? [1, 's'] : s >= 1e-3 ? [1e3, 'ms'] : s >= 1e-6 ? [1e6, 'µs'] : [1e9, 'ns'];
+  return `${+(s * k).toPrecision(2)} ${u}`;
 }
 
 /** Full transient (every net voltage and part current, bs-engine `tran`) for the "All signals" view; the probes are
  *  read out of it by name. */
-function rustTranAll(m: any, job: TranJob, json: string, map: NetMap, probes: BscProbe[]): TranOut {
+function rustTranAll(m: any, job: TranJob, json: string, map: NetMap, probes: BscProbe[], progress?: (p: number) => void): TranOut {
   const fail = (e: unknown): never => { const ds = toDiags(e); const x = ds.find(q => q.severity === 'error') ?? ds[0]; throw new TranError(x ? `${x.message}${x.fix ? ' ' + x.fix : ''}` : String(e)); };
   let r: any;
-  try { r = m.tran(json, job.stop, job.maxStep); } catch (e) { fail(e); }
+  try { r = m.tran(json, job.stop, job.maxStep, progress); } catch (e) { fail(e); }
   const tt = Float64Array.from(r.t as ArrayLike<number>);
   const i0 = job.start > 0 ? tt.findIndex(x => x + 1e-15 >= job.start) : 0;
   const from = i0 < 0 ? tt.length : i0;
@@ -116,7 +139,7 @@ export async function runTran(job: TranJob, tick?: (progress: number) => void | 
   if (!(stop > 0)) throw new TranError('"Simulate for" must be greater than zero (for example 200m).');
   if (!(start < stop)) throw new TranError('"Start saving at" must be earlier than the stop time, or nothing is kept.');
   const m = await wasmAnalysis();
-  if (m) return rustTran(m, job);
+  if (m) return rustTran(m, job, tick);
   const d: BscDoc = structuredClone(job.doc);
   d.sim = { ...d.sim, dt: Math.min(d.sim.dt && d.sim.dt > 0 ? d.sim.dt : 20e-6, maxStep) };
   const { JsEngine } = await import('@/engine/js/JsEngine'); // fallback only: loaded when WASM is not there

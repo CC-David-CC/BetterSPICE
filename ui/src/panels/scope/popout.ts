@@ -6,7 +6,7 @@
 //   - scopes: one or more scope panes (scopeHome[i] = window id) in their own window; the rest stay where they were.
 // Closing a pop-out window docks its content back.
 import { signal, computed } from '@preact/signals';
-import { showToast } from '@/state/ui';
+import { showToast, viewMode, dialog } from '@/state/ui';
 
 export interface Popout {
   id: number;
@@ -27,6 +27,9 @@ export const analysisOut = computed(() => popouts.value.find(p => p.kind === 'an
 export const modulesOut = computed(() => popouts.value.find(p => p.kind === 'modules') ?? null);
 
 let nextId = 1;
+/** The Analysis pop-out was opened from the full Analysis view: the main window shows the schematic meanwhile (it would
+ *  only say "in its own window") and goes back to the Analysis view when the pop-out is docked. */
+let analysisFromFullView = false;
 /** called with each new pop-out window (the F1 help follows the pointer in every window: guide/context.ts) */
 export const popoutHooks: ((w: Window) => void)[] = [];
 
@@ -78,6 +81,8 @@ export function popOut(kind: 'dock' | 'scopes' | 'analysis' | 'modules' | 'guide
     if (t && t.closest('input, textarea, select, [contenteditable="true"]')) return;
     // the guide reads the keys it is given (space scrolls, R is a letter); only F1 goes on to the main window
     if (t && t.closest('.guide-root') && e.key !== 'F1') return;
+    // Delete in the Analysis window takes a trace off its plot; it must not reach the schematic's Delete (a selected part)
+    if (t && t.closest('.analysis') && (e.key === 'Delete' || e.key === 'Backspace')) return;
     const c = new KeyboardEvent(e.type, { key: e.key, code: e.code, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, bubbles: true, cancelable: true });
     window.dispatchEvent(c);
     if (c.defaultPrevented) e.preventDefault();
@@ -90,6 +95,7 @@ export function popOut(kind: 'dock' | 'scopes' | 'analysis' | 'modules' | 'guide
 
   for (const h of popoutHooks) h(win);
   popouts.value = [...popouts.peek(), { id, kind, win, root }];
+  if (kind === 'analysis' && viewMode.peek() === 'analysis') { analysisFromFullView = true; viewMode.value = 'schematic'; }
   if (kind === 'scopes' && scopes.length) {
     const home = { ...scopeHome.peek() };
     for (const s of scopes) home[s] = id;
@@ -99,8 +105,10 @@ export function popOut(kind: 'dock' | 'scopes' | 'analysis' | 'modules' | 'guide
 }
 
 function forget(id: number) {
-  if (!popouts.peek().some(p => p.id === id)) return;
+  const gone = popouts.peek().find(p => p.id === id);
+  if (!gone) return;
   popouts.value = popouts.peek().filter(p => p.id !== id);
+  if (gone.kind === 'analysis' && analysisFromFullView) { analysisFromFullView = false; if (viewMode.peek() === 'schematic') viewMode.value = 'analysis'; }
   const home = { ...scopeHome.peek() };
   for (const k of Object.keys(home)) if (home[+k] === id) delete home[+k];
   scopeHome.value = home;
@@ -132,3 +140,6 @@ export function shiftHomesAfterRemove(i: number) {
 
 // the main window going away (close, reload) takes its pop-outs with it
 window.addEventListener('pagehide', () => { for (const p of popouts.peek()) { try { p.win.close(); } catch { /* ignore */ } } });
+
+// a dialog opens in the main window (Setup, Examples ...): bring that window forward when it was opened from a pop-out
+dialog.subscribe(d => { if (d && popouts.peek().length) { try { window.focus(); } catch { /* not allowed */ } } });

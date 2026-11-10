@@ -763,6 +763,10 @@ function shellToEngine(analysis: string, r: any, wantAll = false): Json {
   // the probed signals, like the plot; with `all`, the probes first, then every other signal of the run
   const withAll = (shown: any[], all: any[] | undefined) => wantAll ? [...shown, ...(all ?? []).filter(a => !shown.some(s => s.name === a.name))] : shown;
   if (r?.kind === 'ac') return { analysis, f: Array.from(r.bode.f), series: withAll(r.bode.series, r.bode.all).map((s: any) => ({ name: s.name, mag_db: Array.from(s.magDb), phase_deg: Array.from(s.phaseDeg) })) };
+  // a long run's every-signal copy is on its own, coarser time axis (the lowest and highest value of each slice): apart
+  if (wantAll && r.waves.allT) return { analysis, t: Array.from(r.waves.t), series: r.waves.series.map((s: any) => ({ name: s.name, unit: s.unit, values: Array.from(s.values) })),
+    all_t: Array.from(r.waves.allT), all: (r.waves.all ?? []).map((s: any) => ({ name: s.name, unit: s.unit, values: Array.from(s.values) })),
+    all_note: 'all: every signal as the lowest and highest value of each time slice of all_t (the run was too long to keep every step); series: the probes at every step.' };
   return { analysis, t: Array.from(r.waves.t), series: withAll(r.waves.series, r.waves.all).map((s: any) => ({ name: s.name, unit: s.unit, values: Array.from(s.values) })) };
 }
 

@@ -56,6 +56,24 @@ pub mod run_state {
         true
     }
 
+    thread_local! {
+        /// Called with the progress at each tick of a run on this thread; true stops the run (cancelled). The WASM
+        /// build sets it: its worker cannot read `progress` while the run blocks it.
+        static HOOK: std::cell::RefCell<Option<Box<dyn FnMut(f64) -> bool>>> = const { std::cell::RefCell::new(None) };
+    }
+    /// Run `body` with `hook` receiving the progress of the runs it makes on this thread (see `HOOK`).
+    pub fn with_hook<T>(hook: impl FnMut(f64) -> bool + 'static, body: impl FnOnce() -> T) -> T {
+        struct Reset;
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                HOOK.with(|h| *h.borrow_mut() = None);
+            }
+        }
+        HOOK.with(|h| *h.borrow_mut() = Some(Box::new(hook)));
+        let _reset = Reset;
+        body()
+    }
+
     #[doc(hidden)]
     pub struct Run {
         epoch: u64,
@@ -78,8 +96,10 @@ pub mod run_state {
     impl Run {
         /// Report the progress; true when this run has been cancelled.
         pub fn tick(&self, frac: f64) -> bool {
-            FRAC.store(frac.clamp(0.0, 1.0).to_bits(), Ordering::SeqCst);
-            CANCEL_EPOCH.load(Ordering::SeqCst) != self.epoch
+            let frac = frac.clamp(0.0, 1.0);
+            FRAC.store(frac.to_bits(), Ordering::SeqCst);
+            let stop = HOOK.with(|h| h.try_borrow_mut().ok().and_then(|mut h| h.as_mut().map(|f| f(frac))).unwrap_or(false));
+            stop || CANCEL_EPOCH.load(Ordering::SeqCst) != self.epoch
         }
     }
     pub(crate) fn cancelled() -> Vec<crate::diag::Diag> {
@@ -304,8 +324,17 @@ pub fn series_names(c: &Circuit) -> Vec<String> {
 /// `tran_with` recording only the series with `keep[k]` set (index as in `series_names`; the others stay empty): a
 /// long run of a big circuit then holds just the signals asked for (the WASM `tranPick`).
 pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option<&[bool]>) -> Result<Waves, Vec<Diag>> {
+    tran_thin(c, stop, max_step, o, keep, 0).map(|(w, _)| w)
+}
+
+/// `tran_keep`, plus (`buckets` > 0) every series of the run at a coarse spacing: the run is cut into `buckets` equal
+/// time slices and each slice keeps two points, at its first and last time step, holding the lowest and the highest
+/// value the series had in that slice, in the order they came (peak detect, as on a scope: a spike shorter than a slice
+/// is still drawn). The second Waves is that copy, with its own time axis: "All signals" of a run too long to hold every
+/// signal at every step.
+pub fn tran_thin(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option<&[bool]>, buckets: usize) -> Result<(Waves, Option<Waves>), Vec<Diag>> {
     let secs = crate::doctor::stopwatch();
-    let first = tran_once(c, stop, max_step, o, keep);
+    let first = tran_once(c, stop, max_step, o, keep, buckets);
     let took = secs();
     // the convergence doctor runs only after a failure: a run that converges is never touched
     let Err(errs) = first else { return first };
@@ -324,10 +353,10 @@ pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Op
         if r.max_step < ms && stop / r.max_step > 2e5 {
             continue;
         }
-        match tran_once(c, stop, r.max_step, &r.opts, keep) {
-            Ok(mut w) => {
+        match tran_once(c, stop, r.max_step, &r.opts, keep, buckets) {
+            Ok((mut w, thin)) => {
                 w.diags.insert(0, crate::doctor::success(c, &errs, &r, ms));
-                return Ok(w);
+                return Ok((w, thin));
             }
             Err(e) if crate::doctor::is_convergence_failure(&e) => tried.push(r.words.to_string()),
             // another kind of failure (cancelled, a bad value) ends the ladder with the first error
@@ -341,7 +370,7 @@ pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Op
     Err(out)
 }
 
-fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option<&[bool]>) -> Result<Waves, Vec<Diag>> {
+fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option<&[bool]>, buckets: usize) -> Result<(Waves, Option<Waves>), Vec<Diag>> {
     let kept = |k: usize| keep.is_none_or(|m| m.get(k).copied().unwrap_or(false));
     if !stop.is_finite() || stop <= 0.0 {
         return Err(vec![Diag::error(codes::E_PARAM, format!("Transient stop time {stop} must be a finite number > 0."), "Set a positive, finite stop time.")]);
@@ -403,10 +432,14 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
         }
         Ok(())
     };
+    let mut thin = (buckets > 0).then(|| Thin::new(&w, stop / buckets as f64));
     // with uic (ic on a cap / inductor) there is no t = 0 solution, like ngspice: the first
     // point is the first time step
     if !needs_uic(c) {
         record(&e, &mut w, &mut pin_i)?;
+        if let Some(th) = thin.as_mut() {
+            th.add(&e, nn, &cur, &pin_i);
+        }
     }
     let tol = stop * 1e-12;
     let spacing = if o.max_points > 1 { stop / o.max_points as f64 } else { 0.0 };
@@ -451,6 +484,12 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
         if e.t >= next_rec || e.t >= stop - tol {
             record(&e, &mut w, &mut pin_i)?;
             next_rec = e.t + spacing;
+            if let Some(th) = thin.as_mut() {
+                th.add(&e, nn, &cur, &pin_i);
+            }
+        } else if let Some(th) = thin.as_mut() {
+            e.pin_currents_into(&mut pin_i);
+            th.add(&e, nn, &cur, &pin_i);
         }
         if e.diags.iter().any(|d| d.is_error()) {
             return Err(std::mem::take(&mut e.diags));
@@ -465,7 +504,90 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
             w.diags.push(trap_ringing_diag(&r));
         }
     }
-    Ok(w)
+    Ok((w, thin.map(Thin::finish)))
+}
+
+/// The peak-detect copy of every series that `tran_thin` keeps (see there).
+struct Thin {
+    w: Waves,
+    width: f64,
+    /// index of the slice being filled (t / width, rounded down)
+    idx: i64,
+    /// first and last time of the slice; per series (min, time of min, max, time of max)
+    t0: f64,
+    t1: f64,
+    acc: Vec<(f64, f64, f64, f64)>,
+    open: bool,
+}
+
+impl Thin {
+    fn new(like: &Waves, width: f64) -> Thin {
+        let series = like.series.iter().map(|s| Series { name: s.name.clone(), unit: s.unit.clone(), values: vec![] }).collect::<Vec<_>>();
+        let n = series.len();
+        Thin { w: Waves { x_name: like.x_name.clone(), series, ..Waves::default() }, width, idx: 0, t0: 0.0, t1: 0.0, acc: vec![(0.0, 0.0, 0.0, 0.0); n], open: false }
+    }
+    fn add(&mut self, e: &Engine, nn: usize, cur: &[(usize, usize, String)], pin_i: &[Vec<f64>]) {
+        // the slice that holds t, by index (a long step can skip slices; a time on a boundary goes to one slice only)
+        let idx = (e.t / self.width).floor() as i64;
+        if self.open && idx > self.idx {
+            self.flush();
+        }
+        if !self.open {
+            self.idx = idx;
+        }
+        let (t, open) = (e.t, self.open);
+        let acc = &mut self.acc;
+        let mut put = |k: usize, v: f64| {
+            let a = &mut acc[k];
+            if !open {
+                *a = (v, t, v, t);
+                return;
+            }
+            if v < a.0 {
+                a.0 = v;
+                a.1 = t;
+            }
+            if v > a.2 {
+                a.2 = v;
+                a.3 = t;
+            }
+        };
+        for n in 1..nn {
+            put(n - 1, e.x[n]);
+        }
+        for (k, (pi, pin, _)) in cur.iter().enumerate() {
+            put(nn - 1 + k, pin_i[*pi][*pin]);
+        }
+        if !open {
+            self.t0 = t;
+        }
+        self.t1 = t;
+        self.open = true;
+    }
+    fn flush(&mut self) {
+        if !self.open {
+            return;
+        }
+        let two = self.t1 > self.t0;
+        self.w.t.push(self.t0);
+        if two {
+            self.w.t.push(self.t1);
+        }
+        for (s, &(lo, tlo, hi, thi)) in self.w.series.iter_mut().zip(&self.acc) {
+            if two {
+                let (a, b) = if tlo <= thi { (lo, hi) } else { (hi, lo) };
+                s.values.push(a);
+                s.values.push(b);
+            } else {
+                s.values.push(lo);
+            }
+        }
+        self.open = false;
+    }
+    fn finish(mut self) -> Waves {
+        self.flush();
+        self.w
+    }
 }
 
 /// Where a recorded transient shows point-to-point trapezoidal oscillation (see [`trap_ringing_at`]).

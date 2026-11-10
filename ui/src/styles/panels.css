@@ -680,6 +680,9 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .wave-tip .wt-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 19px; }
 .wave-tip .wt-row i { width: 12px; height: 2px; display: block; }
 .wave-tip .wt-row span { color: var(--muted); overflow-wrap: anywhere; line-height: 1.2; }
+.wave-tip .wt-row.hot span { color: var(--text); }
+/* a note under the rows spans the whole readout (it used to land in the 12 px swatch column and wrapped one letter per line) */
+.wave-tip .wt-more { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 11px; line-height: 1.3; white-space: normal; }
 .wave-tip .wt-row b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 
 /* function generator editor (panels/inspector/FuncGen.tsx) */
@@ -1065,3 +1068,32 @@ label.btn2 { display: inline-flex; align-items: center; cursor: pointer; }
 .kf-h { margin: 6px 0 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .kf-more { align-self: flex-start; margin-top: 2px; }
 .kf-sc { margin-left: .3em; }
+
+/* the signal list beside the Analysis plot in "All signals" (panels/analysis/SignalList.tsx) */
+.an-body.has-siglist > .wave, .an-body.has-siglist > .an-empty, .an-body.has-siglist > .wave-empty { right: var(--siglist-w, 280px); }
+.an-body.has-siglist > .scope-stats.an-stats { right: calc(var(--siglist-w, 280px) + 18px); }
+.an-body.has-siglist > .scope-stats.an-stats.with-read { right: calc(var(--siglist-w, 280px) + var(--wave-read-w, 300px) + 18px); }
+.signal-list { position: absolute; top: 0; right: 0; bottom: 0; width: var(--siglist-w, 280px); display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--rule); background: var(--ground); font-size: 12px; }
+.sl-head { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 6px; border-bottom: 1px solid var(--rule); }
+.sl-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.sl-title span { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.sl-q { width: 100%; box-sizing: border-box; padding: 4px 8px; border: 1px solid var(--rule); border-radius: 4px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
+.sl-q:focus { outline: none; border-color: var(--accent); }
+.sl-bar { display: flex; align-items: center; gap: 10px; }
+.sl-bar .sp-seg { margin-right: 0; }
+.sl-bar .linkbtn { font-size: 11px; white-space: nowrap; }
+.sl-bar .linkbtn:disabled { opacity: .4; cursor: default; }
+.sl-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; position: relative; }
+.signal-list .sl-row { position: absolute; left: 0; right: 0; height: 22px; box-sizing: border-box; display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 0 10px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 500; text-align: left; cursor: pointer; }
+.signal-list .sl-row:hover, .signal-list .sl-row:focus-visible { background: var(--raised); color: var(--text); outline: none; }
+.signal-list .sl-row.on { color: var(--text); }
+.signal-list .sl-row .sl-box { width: 12px; height: 12px; box-sizing: border-box; border: 1.5px solid var(--muted); border-radius: 3px; display: block; }
+.signal-list .sl-row .sl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.signal-list .sl-row .sl-val { min-width: 0; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.signal-list .sl-row.on .sl-val { color: var(--text); font-weight: 600; }
+.sl-none { padding: 14px 12px; color: var(--muted); }
+.sl-foot { flex: none; padding: 5px 10px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 11px; }
+.signal-list .sl-row.sel { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.signal-list .sl-row[draggable="true"] { cursor: grab; }
+.wave-legend .an-pg.an-new { color: var(--muted); font-size: 11px; cursor: default; }
+.wave-legend .an-pg.an-new.armed { border-color: var(--accent); color: var(--text); }

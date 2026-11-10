@@ -1,6 +1,7 @@
 // Analysis view state: chosen kind, parameters per kind, last result, cross-probed traces.
 import { signal, effect, batch } from '@preact/signals';
-import { runAnalysis, analysisDoc, addTracesFromAll, reprobe } from '@/shell/adapters';
+import { runAnalysis, analysisDoc, addTracesFromAll, reprobe, analysisNetMap } from '@/shell/adapters';
+import { ALL_BUDGET, thinSlices } from './tranCore';
 import { showToast, logActivity, viewMode, openDialog, closeDialog } from '@/state/ui';
 import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs, doc, applyOps, sheetPath, topology } from '@/state/circuit';
 import type { BscProbe, Pt } from '@/engine/types';
@@ -134,7 +135,9 @@ function readSetups(sim: Record<string, any> | undefined, base: Record<AnalysisK
 
 /** The run in flight, for the progress bar: elapsed time always; ngspice's own percentage and status line when
  *  the run is an accurate-mode (vendor model) Simulate in the desktop app. Null when idle. */
-export interface RunStatus { startedAt: number; elapsedMs: number; percent: number | null; status: string; ngspice: boolean; pspice?: boolean }
+export interface RunStatus { startedAt: number; elapsedMs: number; percent: number | null; status: string; ngspice: boolean; pspice?: boolean;
+  /** the run time estimated before it started (s), for the time left until the progress gives a better one */
+  estimate?: number }
 export const runStatus = signal<RunStatus | null>(null);
 
 /** A transient that is going to take long, with the faster choice and what it costs. Shown without stopping the run; nothing changes
@@ -143,6 +146,53 @@ export interface RunNotice { seconds: number; early: boolean; method: string; ma
 export const runNotice = signal<RunNotice | null>(null);
 /** The user answered the notice of the run in flight (Keep): the progress projection must not raise it again. Reset when a run starts. */
 let noticeAnswered = false;
+
+/** A transient that will be long or hold a lot of data, said before it starts: Run, the faster choice, or Cancel. */
+export interface PreRun { seconds: number; measured: boolean; steps: number; maxStep: number; signals: number; probes: number;
+  /** every signal at every step (bytes) */ allBytes: number;
+  /** when that is over the budget: every signal is kept as the lowest and highest value of slices this long (s) */ slice: number | null;
+  offer: Offer | null; key: string }
+export const preRun = signal<PreRun | null>(null);
+/** Setups the user chose Run for (this session): not asked again. */
+const preRunOk = new Set<string>();
+const preRunKey = (p: Params) => JSON.stringify([p.stop, p.maxStep, p.method, root.peek().parts.length, root.peek().wires.length]);
+
+/** The pre-run notice for this transient setup, or null when the run is short and small. */
+async function preRunCheck(): Promise<PreRun | null> {
+  const p = analysisParams.peek().tran, stop = parseEng(p.stop), maxStep = parseEng(p.maxStep);
+  const key = preRunKey(p);
+  if (preRunOk.has(key)) return null;
+  const est = estimateRun(stop, maxStep, root.peek().parts.length, usPerStep.peek());
+  if (!est) return null;
+  const map = await analysisNetMap().catch(() => null);
+  const signals = (map?.netNames.length ?? 0) + analysisDoc().doc.parts.length;
+  const steps = Math.ceil(est.steps), allBytes = steps * signals * 8;
+  const over = steps * signals > ALL_BUDGET;
+  if (!(est.seconds > LONG_RUN_S) && !over) return null;
+  return { seconds: est.seconds, measured: est.basis === 'measured', steps, maxStep, signals, probes: (doc.peek().probes ?? []).length + extraProbes.peek().length,
+    allBytes, slice: over ? stop / thinSlices(signals) : null, offer: est.seconds > LONG_RUN_S && isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep, est.seconds) : null, key };
+}
+/** Run: start it, and do not ask again for this setup. */
+export function confirmPreRun() {
+  const n = preRun.peek();
+  if (!n) return;
+  preRunOk.add(n.key);
+  preRun.value = null;
+  analysisKind.value = 'tran';
+  void runCurrentAnalysis();
+}
+/** The faster choice, then run. */
+export function fasterPreRun() {
+  const n = preRun.peek();
+  if (!n?.offer) return;
+  preRun.value = null;
+  setParam('tran', 'method', n.offer.method);
+  setParam('tran', 'maxStep', engText(n.offer.maxStep));
+  preRunOk.add(preRunKey(analysisParams.peek().tran));
+  analysisKind.value = 'tran';
+  void runCurrentAnalysis();
+}
+export function cancelPreRun() { preRun.value = null; }
 
 /** Raise the notice for a transient estimated to take `seconds`, once per run. */
 function noteLongRun(seconds: number, early: boolean) {
@@ -195,15 +245,26 @@ export async function runCurrentAnalysis() {
   }
   runNotice.value = null;
   noticeAnswered = false;
+  let estimate: number | undefined;
   if (kind === 'tran') {
+    // a long run, or one that holds a lot of data, is said before it starts (time, steps, data, what is kept)
+    preRun.value = null;
+    const n = await preRunCheck();
+    if (analysisBusy.peek()) return;
+    if (n) {
+      preRun.value = n;
+      if (viewMode.peek() === 'schematic') viewMode.value = 'split';
+      return;
+    }
     const pt = analysisParams.peek().tran;
-    const est = estimateRun(parseEng(pt.stop), parseEng(pt.maxStep), root.peek().parts.length, usPerStep.peek());
-    if (est) noteLongRun(est.seconds, false);
+    estimate = estimateRun(parseEng(pt.stop), parseEng(pt.maxStep), root.peek().parts.length, usPerStep.peek())?.seconds;
+    // the user saw the estimate (or the run is short): the progress projection raises its notice only if it is long after all
+    noticeAnswered = preRunOk.has(preRunKey(pt));
   }
   analysisBusy.value = true;
   analysisError.value = null;
   const startedAt = Date.now();
-  runStatus.value = { startedAt, elapsedMs: 0, percent: null, status: '', ngspice: false };
+  runStatus.value = { startedAt, elapsedMs: 0, percent: null, status: '', ngspice: false, ...(estimate ? { estimate } : {}) };
   let polling = false;
   const timer = setInterval(async () => {
     if (polling || !runStatus.peek()) return;
@@ -228,7 +289,7 @@ export async function runCurrentAnalysis() {
   }, 250);
   try {
     const p = analysisParams.value;
-    const r = await runAnalysis(kind, p[kind], p.tran, extraProbes.value, { all: showAllSignals.value, sweep: kind === 'step' && (p.step.base === 'ac' || p.step.base === 'dc') ? p[p.step.base] : undefined, tol: kind === 'tol' ? { ac: p.ac, dc: p.dc, op: p.op } : undefined });
+    const r = await runAnalysis(kind, p[kind], p.tran, extraProbes.value, { all: true, sweep: kind === 'step' && (p.step.base === 'ac' || p.step.base === 'dc') ? p[p.step.base] : undefined, tol: kind === 'tol' ? { ac: p.ac, dc: p.dc, op: p.op } : undefined });
     // the circuit changed while it ran: its waveforms belong to the previous circuit
     if (gen !== runGen) { showToast(`The circuit changed while the ${kindInText(kind)} ran; its result was discarded.`, 5000); return; }
     const run: RunInfo = { kind, desc: setupWords(kind, p[kind]), at: Date.now(), ms: r.elapsedMs, parts: root.peek().parts, wires: root.peek().wires };
@@ -416,11 +477,10 @@ export function dropExtraTrace(label: string): boolean {
   return true;
 }
 
-/** Turn "All signals" on or off; a run that computed only the probes runs again in full. */
+/** Turn "All signals" on or off: only what the plot shows changes, never a new run (every run keeps every signal, a long
+ *  one as a peak-detect copy). */
 export function setShowAll(on: boolean) {
   showAllSignals.value = on;
-  const r = analysisResult.peek();
-  if (on && r && (r.kind === 'tran' || r.kind === 'dc') && !r.waves.all && !analysisBusy.peek()) { analysisKind.value = r.kind; runCurrentAnalysis(); }
 }
 
 /** Stops watching the pointer for a hover's end. */

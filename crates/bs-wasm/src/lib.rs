@@ -429,11 +429,28 @@ mod imp {
         let c = load(json)?;
         e::analysis::op(&c).map(|r| to_js(&r)).map_err(|d| throw(&d))
     }
-    pub fn tran(json: &str, stop: f64, max_step: f64) -> Result<JsValue, JsValue> {
-        let c = load(json)?;
-        e::analysis::tran(&c, stop, max_step).map(|r| to_js(&r)).map_err(|d| throw(&d))
+    /// Runs `body` with `progress` (a JS function taking 0..1) called at most every 100 ms while a transient runs; a
+    /// throw from it stops the run (cancelled).
+    fn reporting<T>(progress: Option<js_sys::Function>, body: impl FnOnce() -> T) -> T {
+        let Some(f) = progress else { return body() };
+        let mut last = f64::NEG_INFINITY;
+        e::analysis::run_state::with_hook(
+            move |frac| {
+                let now = js_sys::Date::now();
+                if now - last < 100.0 {
+                    return false;
+                }
+                last = now;
+                f.call1(&JsValue::NULL, &JsValue::from_f64(frac)).is_err()
+            },
+            body,
+        )
     }
-    pub fn tran_pick(json: &str, stop: f64, max_step: f64, names: &Array) -> Result<JsValue, JsValue> {
+    pub fn tran(json: &str, stop: f64, max_step: f64, progress: Option<js_sys::Function>) -> Result<JsValue, JsValue> {
+        let c = load(json)?;
+        reporting(progress, || e::analysis::tran(&c, stop, max_step)).map(|r| to_js(&r)).map_err(|d| throw(&d))
+    }
+    pub fn tran_pick(json: &str, stop: f64, max_step: f64, names: &Array, progress: Option<js_sys::Function>, thin: Option<u32>) -> Result<JsValue, JsValue> {
         let c = load(json)?;
         // only the named series are recorded (every net and pin current of a long run would not fit in memory)
         let all = e::analysis::series_names(&c);
@@ -449,9 +466,23 @@ mod imp {
         for &k in pick.iter().flatten() {
             keep[k] = true;
         }
-        let w = e::analysis::tran_keep(&c, stop, max_step, &e::analysis::SimOptions::for_circuit(&c), Some(&keep)).map_err(|d| throw(&d))?;
+        let buckets = thin.unwrap_or(0) as usize;
+        let (w, all) = reporting(progress, || e::analysis::tran_thin(&c, stop, max_step, &e::analysis::SimOptions::for_circuit(&c), Some(&keep), buckets)).map_err(|d| throw(&d))?;
         let o = Object::new();
         set(&o, "t", &Float64Array::from(&w.t[..]).into());
+        // every series at a coarse spacing (peak detect), on its own time axis
+        if let Some(a) = all {
+            set(&o, "allT", &Float64Array::from(&a.t[..]).into());
+            let list = Array::new();
+            for s in &a.series {
+                let x = Object::new();
+                set(&x, "name", &JsValue::from_str(&s.name));
+                set(&x, "unit", &JsValue::from_str(&s.unit));
+                set(&x, "values", &Float64Array::from(&s.values[..]).into());
+                list.push(&x.into());
+            }
+            set(&o, "all", &list.into());
+        }
         let out = Array::new();
         for k in &pick {
             match k {
@@ -622,10 +653,10 @@ mod imp {
     pub fn op(_j: &str) -> Result<JsValue, JsValue> {
         Err(missing())
     }
-    pub fn tran(_j: &str, _a: f64, _b: f64) -> Result<JsValue, JsValue> {
+    pub fn tran(_j: &str, _a: f64, _b: f64, _p: Option<js_sys::Function>) -> Result<JsValue, JsValue> {
         Err(missing())
     }
-    pub fn tran_pick(_j: &str, _a: f64, _b: f64, _n: &Array) -> Result<JsValue, JsValue> {
+    pub fn tran_pick(_j: &str, _a: f64, _b: f64, _n: &Array, _p: Option<js_sys::Function>, _t: Option<u32>) -> Result<JsValue, JsValue> {
         Err(missing())
     }
     pub fn net_map(_j: &str) -> Result<JsValue, JsValue> {
@@ -656,19 +687,22 @@ pub fn op(bsc_json: &str) -> Result<JsValue, JsValue> {
     imp::op(bsc_json)
 }
 
-/// Transient 0..stop (Waves). Throws EngineError.
+/// Transient 0..stop (Waves). `progress(fraction)`, when given, is called at most every 100 ms; a throw from it
+/// cancels the run. Throws EngineError.
 #[wasm_bindgen]
-pub fn tran(bsc_json: &str, stop: f64, max_step: f64) -> Result<JsValue, JsValue> {
-    imp::tran(bsc_json, stop, max_step)
+pub fn tran(bsc_json: &str, stop: f64, max_step: f64, progress: Option<js_sys::Function>) -> Result<JsValue, JsValue> {
+    imp::tran(bsc_json, stop, max_step, progress)
 }
 
 /// Transient 0..stop like `tran`, returning only the named series (`"V(OUT)"`, `"I(R1)"`) as typed
 /// arrays: `{ t: Float64Array, series: (Float64Array | null)[], diags }` (null = no such series; a name
 /// ending in "." matches the first series with that prefix, e.g. "I(U1." = pin 0 of U1). Avoids
 /// serializing every node and pin current of a large circuit. Throws EngineError.
+/// `progress` as for `tran`. `thin` (> 0): also every series of the run as a peak-detect copy in `thin` time slices
+/// (two points each, the lowest and highest value), returned as `allT` (its time axis) and `all` (`{name, unit, values}`).
 #[wasm_bindgen(js_name = tranPick)]
-pub fn tran_pick(bsc_json: &str, stop: f64, max_step: f64, names: &Array) -> Result<JsValue, JsValue> {
-    imp::tran_pick(bsc_json, stop, max_step, names)
+pub fn tran_pick(bsc_json: &str, stop: f64, max_step: f64, names: &Array, progress: Option<js_sys::Function>, thin: Option<u32>) -> Result<JsValue, JsValue> {
+    imp::tran_pick(bsc_json, stop, max_step, names, progress, thin)
 }
 
 /// `{ netOfPoint: { "x,y": netId }, netNames: string[] }` without solving: maps probe points to the
