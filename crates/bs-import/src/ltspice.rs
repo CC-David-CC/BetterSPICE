@@ -311,6 +311,40 @@ fn is_plain_number(s: &str) -> bool {
     t[num_end..].chars().all(|c| c.is_alphabetic() || c == 'µ' || c == 'Ω')
 }
 
+/// The Value of a D / Q / M / J / S / Z part: "model", or "model area" ("N  10"). The model is always a name, even
+/// when it looks like a number ("6.3V"). The area is the second word when it is a plain number.
+fn split_model_area(value: &str) -> (String, Option<f64>) {
+    let mut w = value.split_whitespace();
+    let model = w.next().unwrap_or("").to_string();
+    let area = w.next().filter(|a| is_plain_number(a)).and_then(|a| crate::values::parse(a, crate::values::Kind::Other));
+    (model, area)
+}
+
+/// Why a model file cannot be run outside LTspice, from its text: encrypted, or LTspice-only devices.
+fn file_problem(text: &str) -> Option<&'static str> {
+    let low = text.to_ascii_lowercase();
+    if low.contains("encrypted file") || low.contains("<binary file>") || low.contains("$cdnencstart") || low.contains(".protect") {
+        return Some("is encrypted, so ngspice cannot run it");
+    }
+    None
+}
+
+/// The text of a model library as LTspice would read it: next to the schematic, else in an LTspice library folder.
+fn library_text(rel: &str, files: &dyn Files) -> Option<String> {
+    if let Some(b) = files.read(rel) {
+        return Some(decode(&b));
+    }
+    for d in ltspice_sym_dirs() {
+        let Some(lib) = d.parent() else { continue };
+        for cand in [lib.join(rel), lib.join("sub").join(rel)] {
+            if let Ok(b) = std::fs::read(&cand) {
+                return Some(decode(&b));
+            }
+        }
+    }
+    None
+}
+
 /// Model library LTspice reads for a primitive's `.model` (relative to its `lib` folder).
 fn standard_lib(prefix: char) -> Option<&'static str> {
     match prefix {
@@ -527,6 +561,11 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
         let prefix_s = get("Prefix");
         let prefix = prefix_s.chars().next().unwrap_or('X').to_ascii_uppercase();
         let value = get("Value");
+        // D Q M J S Z: the Value is "model [area]", the model is a name even when it looks like a number ("6.3V")
+        let (value_model, value_area) = match prefix {
+            'D' | 'Q' | 'M' | 'J' | 'S' | 'Z' => split_model_area(&value),
+            _ => (value.clone(), None),
+        };
         let value2 = get("Value2");
         let spice_model = get("SpiceModel");
         let model_file = get("ModelFile");
@@ -540,42 +579,50 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
         }
         // the device and its model
         let is_file = |s: &str| { let s = s.to_ascii_lowercase(); s.ends_with(".lib") || s.ends_with(".sub") || s.ends_with(".mod") || s.ends_with(".cir") || s.ends_with(".txt") };
-        let generic_opamp = prefix == 'X' && (base.starts_with("opamp") || base.starts_with("universalopamp"));
+        // only the model-less symbols (opamp, opamp2) are the built-in op-amp; UniversalOpAmp names a subcircuit (level1 .. level5)
+        let generic_opamp = prefix == 'X' && base.starts_with("opamp");
         let mut model: Option<String> = None;
         let mut lib: Option<String> = None;
         let mut card: Option<String> = None;
         match prefix {
-            'R' => { fields.insert("Sim.Device".into(), "R".into()); }
-            'C' => { fields.insert("Sim.Device".into(), "C".into()); }
-            'L' => { fields.insert("Sim.Device".into(), "L".into()); }
+            'R' | 'C' | 'L' => {
+                fields.insert("Sim.Device".into(), prefix.to_string());
+                // SPICE has no EIA codes: "200" is 200 ohm, not the 20 ohm the three-digit code would give
+                let v = value.trim();
+                if v.len() == 3 && v.chars().all(|c| c.is_ascii_digit()) {
+                    fields.insert("Sim.Params".into(), format!("{}={v}.0", prefix.to_ascii_lowercase()));
+                }
+            }
             'V' | 'I' => {
                 fields.insert("Spice_Primitive".into(), prefix.to_string());
                 fields.insert("Spice_Model".into(), value.clone());
             }
             'D' => {
                 fields.insert("Sim.Device".into(), "D".into());
-                model = Some(value.clone());
+                model = Some(value_model.clone());
             }
             'Q' => {
                 let p = prefix_s.to_ascii_uppercase().ends_with('P') || base.starts_with("pnp");
                 fields.insert("Sim.Device".into(), if p { "PNP" } else { "NPN" }.into());
-                model = Some(value.clone());
+                model = Some(value_model.clone());
             }
             'M' => {
                 let p = prefix_s.to_ascii_uppercase().ends_with('P') || base.starts_with("pmos");
                 fields.insert("Sim.Device".into(), if p { "PMOS" } else { "NMOS" }.into());
-                model = Some(value.clone());
+                model = Some(value_model.clone());
             }
             'J' => {
                 let p = prefix_s.to_ascii_uppercase().ends_with('P') || base.starts_with("pjf");
                 fields.insert("Sim.Device".into(), if p { "PJFET" } else { "NJFET" }.into());
-                model = Some(value.clone());
+                model = Some(value_model.clone());
             }
             'E' | 'G' => {
                 fields.insert("Sim.Device".into(), prefix.to_string());
                 fields.insert("Sim.Params".into(), format!("value={value}"));
             }
-            'S' => { fields.insert("Sim.Device".into(), "SW".into()); model = Some(value.clone()); }
+            'S' => { fields.insert("Sim.Device".into(), "SW".into()); model = Some(value_model.clone()); }
+            // LTspice's built-in IGBT: a subcircuit part that keeps the model name and card, flagged below
+            'Z' => { fields.insert("Sim.Device".into(), "SUBCKT".into()); model = Some(value_model.clone()); }
             'X' if !generic_opamp => {
                 fields.insert("Sim.Device".into(), "SUBCKT".into());
                 // the subcircuit is Value2 or Value; the file is ModelFile, or SpiceModel when it names a file
@@ -591,7 +638,9 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
         // a model name that is a plain value, the bare default ("D", "NPN") or empty: no model card, the part runs on its defaults
         if let Some(m) = model.clone() {
             let up = m.trim().to_ascii_uppercase();
-            let bare = up.is_empty() || ["D", "NPN", "PNP", "NMOS", "PMOS", "NJF", "PJF", "SW"].contains(&up.as_str()) || is_plain_number(&m);
+            // a number-like name ("6.3V") is a model when the schematic or an include defines it; undefined, it is a value
+            let defined = local_defs.contains_key(&up) || include_of.contains_key(&up);
+            let bare = up.is_empty() || ["D", "NPN", "PNP", "NMOS", "PMOS", "NJF", "PJF", "SW"].contains(&up.as_str()) || (is_plain_number(&m) && !defined);
             if bare && prefix != 'X' {
                 model = None;
             } else if let Some(def) = local_defs.get(&up) {
@@ -606,8 +655,12 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
             }
         }
         // the card's numbers go into the part too: the live view runs on them (Simulate reads the card itself)
-        if let Some(c) = card.as_deref().filter(|_| prefix != 'X') {
-            let ps = card_params(c);
+        if prefix != 'X' && prefix != 'Z' {
+            let mut ps = card.as_deref().map(card_params).unwrap_or_default();
+            // SPICE (and LTspice) saturation current of a transistor is 1e-16 A; the live engine's own default is 1e-14 A
+            if prefix == 'Q' {
+                ps.entry("is".to_string()).or_insert(1e-16);
+            }
             if !ps.is_empty() {
                 fields.insert("Sim.CardParams".into(), serde_json::to_string(&ps).unwrap_or_default());
             }
@@ -619,6 +672,33 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
         }
         if let Some(l) = &lib {
             fields.insert("Sim.Library".into(), l.clone());
+        }
+        if let Some(a) = value_area {
+            fields.insert("Sim.Area".into(), a.to_string());
+        }
+        // what the report must say about the model of this part
+        if matches!(prefix, 'X' | 'Z') && !generic_opamp {
+            let nm = model.clone().unwrap_or_default();
+            if prefix == 'Z' {
+                ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: '{nm}' is LTspice's built-in IGBT (Z device). ngspice has no such device, so this part cannot be simulated outside LTspice. The model name and card are kept in the part."), "Replace it with an IGBT subcircuit model, or simulate this circuit in LTspice.").part(&reference));
+            } else if let Some(l) = &lib {
+                match library_text(l, files) {
+                    None => ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: the model file '{l}' of '{nm}' was not found on this computer; the part keeps the name and the file, but Simulate cannot run it until LTspice's library is installed."), "Install LTspice, or put the model file next to the schematic.").part(&reference)),
+                    Some(t) => {
+                        if let Some(why) = file_problem(&t) {
+                            ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: the model file '{l}' of '{nm}' {why}. The part keeps the name and the file."), "Pick an unencrypted model of the same part.").part(&reference));
+                        } else if let Some(def) = definitions(&t).get(&nm.to_ascii_uppercase()) {
+                            // LTspice's OTA A-device has no ngspice twin: Simulate runs a converted, approximate form
+                            let ota = def.lines().any(|l| l.trim_start().to_ascii_uppercase().starts_with('A') && l.to_ascii_uppercase().split_whitespace().any(|w| w == "OTA"));
+                            if ota {
+                                ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: '{nm}' uses LTspice's OTA device, which ngspice does not have. Simulate converts it to a behavioural source, so results are close to LTspice but approximate."), "Nothing to do; compare with LTspice when the exact figures matter.").part(&reference));
+                            }
+                        } else {
+                            ir.notes.push(Diag::warning(codes::W_MODEL, format!("{reference}: '{nm}' is not defined in '{l}'; Simulate will search the model libraries for it."), "Check the model name.").part(&reference));
+                        }
+                    }
+                }
+            }
         }
         // pins, in SPICE order (pin numbers are the SPICE order, so Sim.Pins "k=k" holds for subcircuits)
         let mut pins: Vec<SymPin> = Vec::new();
@@ -650,7 +730,7 @@ pub fn read(name: &str, bytes: &[u8], files: &dyn Files) -> Result<Ir, Vec<Diag>
             let pname = if generic_opamp { p.2.to_ascii_lowercase() } else { p.2.clone() };
             pins.push(SymPin { number, name: pname, etype: "passive".into(), at, hidden: false, side });
         }
-        if prefix == 'X' && !generic_opamp {
+        if (prefix == 'X' && !generic_opamp) || prefix == 'Z' {
             let map: Vec<String> = pins.iter().map(|p| format!("{0}={0}", p.number)).collect();
             fields.insert("Sim.Pins".into(), map.join(" "));
         }

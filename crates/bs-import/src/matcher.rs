@@ -434,8 +434,10 @@ fn looks_numeric(n: &str) -> bool {
 fn model_ref(s: &Sym) -> Option<(String, Option<String>)> {
     let lib = field(s, &["Sim.Library", "Spice_Lib_File", "SpiceLibFile", "Spice Library", "SPICE Library", "SpiceLib"]).map(|x| x.to_string());
     let name = field(s, &["Sim.Name", "Spice_Model", "Spice Model", "SPICEMODEL", "SPICE Model"]).map(|x| x.to_string());
+    // an LTspice name is always a model name ("6.3V" is one); elsewhere a number-like name is a value
+    let lt = s.fields.contains_key("LTspice.Symbol");
     match (name, lib) {
-        (Some(n), l) if !n.contains('(') && !n.contains(' ') && !looks_numeric(&n) => Some((n, l)),
+        (Some(n), l) if !n.contains('(') && !n.contains(' ') && (lt || !looks_numeric(&n)) => Some((n, l)),
         (None, Some(l)) => Some((String::new(), Some(l))),
         _ => None,
     }
@@ -1022,11 +1024,18 @@ pub fn match_comp(ctx: &MatchCtx, c: &Comp) -> Matched {
     // the numbers of the model card (LTspice: the .model the part names): the live view runs on them
     if let (Some(ps), Outcome::Devices(ds)) = (field(f.s, &["Sim.CardParams"]).and_then(|x| serde_json::from_str::<BTreeMap<String, f64>>(x).ok()), &mut outcome) {
         for d in ds.iter_mut() {
-            if d.p.get("model").and_then(|v| v.as_str()).is_some_and(|m| !m.is_empty()) {
+            // also a part on the default model (LTspice "NPN" with no card of its own): SPICE defaults differ from ours
+            if d.p.get("model").and_then(|v| v.as_str()).is_some_and(|m| !m.is_empty()) || ps.contains_key("is") {
                 for (k, v) in &ps {
                     d.p.entry(k.clone()).or_insert(json!(v));
                 }
             }
+        }
+    }
+    // LTspice "model area" on a diode, transistor or JFET: the area factor goes on as the part's own `area`
+    if let (Some(a), Outcome::Devices(ds)) = (field(f.s, &["Sim.Area"]).and_then(|x| x.parse::<f64>().ok()), &mut outcome) {
+        for d in ds.iter_mut().filter(|d| matches!(d.ty.as_str(), "diode" | "npn" | "pnp" | "njf" | "pjf")) {
+            d.p.insert("area".into(), json!(a));
         }
     }
     // unused source pins
@@ -1059,6 +1068,38 @@ pub fn match_comp(ctx: &MatchCtx, c: &Comp) -> Matched {
         unused.push(label);
     }
     Matched { comp: c.clone(), outcome, unused, notes }
+}
+
+/// A part that names a library subcircuit (`Sim.Name`, `Sim.Library`, `Sim.Pins`): a `subckt` part with the model.
+fn vendor_subckt(ir: &Ir, c: &Comp, f: &Feat, model: &Option<(String, Option<String>)>, sim_pin_map: &Option<Vec<(String, String)>>) -> Option<Outcome> {
+    let s = f.s;
+    let title = if f.value.is_empty() || f.value == "~" { s.lib_id.rsplit(':').next().unwrap_or("X").to_string() } else { f.value.clone() };
+    let (mname, lib) = model.as_ref()?;
+    let mut d = box_dev(ir, c, "subckt", &title, None);
+    if !mname.is_empty() {
+        d.p.insert("model".into(), json!(mname));
+    }
+    if let Some(l) = lib {
+        d.p.insert("lib".into(), json!(l));
+    }
+    // pinmap: our pin index -> subckt node order (Sim.Pins "symbolpin=node", else pin number order)
+    let mut order: Vec<(usize, usize)> = Vec::new();
+    if let Some(m) = sim_pin_map {
+        for (k, (sp, _)) in m.iter().enumerate() {
+            if let Some(our) = d.map.iter().position(|v| v.iter().any(|&i| &c.pins[i].number == sp)) {
+                order.push((our, k));
+            }
+        }
+    }
+    if !order.is_empty() {
+        order.sort_by_key(|x| x.1);
+        d.p.insert("pinmap".into(), json!(order.iter().map(|x| x.0).collect::<Vec<_>>()));
+        d.confidence = 0.9;
+    } else {
+        d.confidence = 0.6;
+    }
+    d.rule = "vendor subcircuit from the project's simulation fields".into();
+    Some(Outcome::Devices(vec![d]))
 }
 
 fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outcome {
@@ -1212,6 +1253,13 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                 return Outcome::Devices(vec![d]);
             }
             notes.push(format!("simulation fields say {sd} but its pins could not be matched; using library rules"));
+        }
+        // LTspice names the subcircuit exactly (X prefix, or a Z device): no guessing from the symbol's looks (an
+        // MRF901 is not an npn, a test-pulse source is not a diode)
+        if sd == "SUBCKT" && f.s.fields.contains_key("LTspice.Symbol") && model.as_ref().is_some_and(|(n, _)| !n.is_empty()) {
+            if let Some(o) = vendor_subckt(ir, c, f, &model, &sim_pin_map) {
+                return o;
+            }
         }
     }
 
@@ -1760,35 +1808,11 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
     }
 
     // vendor subcircuit model in the project: subckt with the model
-    let title = if f.value.is_empty() || f.value == "~" { s.lib_id.rsplit(':').next().unwrap_or("X").to_string() } else { f.value.clone() };
-    if let Some((mname, lib)) = &model {
-        let mut d = box_dev(ir, c, "subckt", &title, None);
-        if !mname.is_empty() {
-            d.p.insert("model".into(), json!(mname));
-        }
-        if let Some(l) = lib {
-            d.p.insert("lib".into(), json!(l));
-        }
-        // pinmap: our pin index -> subckt node order (Sim.Pins "symbolpin=node", else pin number order)
-        let mut order: Vec<(usize, usize)> = Vec::new();
-        if let Some(m) = &sim_pin_map {
-            for (k, (sp, _)) in m.iter().enumerate() {
-                if let Some(our) = d.map.iter().position(|v| v.iter().any(|&i| &c.pins[i].number == sp)) {
-                    order.push((our, k));
-                }
-            }
-        }
-        if !order.is_empty() {
-            order.sort_by_key(|x| x.1);
-            d.p.insert("pinmap".into(), json!(order.iter().map(|x| x.0).collect::<Vec<_>>()));
-            d.confidence = 0.9;
-        } else {
-            d.confidence = 0.6;
-        }
-        d.rule = "vendor subcircuit from the project's simulation fields".into();
-        return Outcome::Devices(vec![d]);
+    if let Some(o) = vendor_subckt(ir, c, f, &model, &sim_pin_map) {
+        return o;
     }
 
+    let title = if f.value.is_empty() || f.value == "~" { s.lib_id.rsplit(':').next().unwrap_or("X").to_string() } else { f.value.clone() };
     // unmatched: generic box (per unit for big multi-unit symbols, so the drawing stays where it was)
     let reason = format!("{} '{}' ({}) not recognised", c.reference, if f.value.is_empty() { s.lib_id.clone() } else { f.value.clone() }, s.lib_id);
     if c.syms.len() > 1 {

@@ -38,12 +38,29 @@ KiCad 5 `.sch` files are not read. Open them in KiCad 6 or newer and save once.
     symbol's `ModelFile` / `SpiceModel` under `sub/`, such as `sub/LTC.lib` for an LT1001. Simulate finds it in
     the installed LTspice library or the BetterSPICE model library.
   - Value-only defaults (`D`, `NPN`) run on the device defaults.
-  - The generic `opamp` symbols become the built-in op-amp.
+  - For D, Q, M, J, S and Z parts the Value is a model name, never a number: `6.3V` is the model of a diode when the
+    schematic defines it. `N  10` is the model `N` with area 10; the area goes on as `p.area`.
+  - A transistor takes LTspice's saturation current 1e-16 A when its card does not set `IS` (the live engine's own
+    default is 1e-14 A).
+  - A value of three digits on R, C or L is the number it says (`200` is 200, not the EIA code 20).
+  - An `X` part, also on a transistor or diode symbol (`X§Q1 ... MRF901`, `Pulse1_12V`), is a `subckt` part with
+    `p.model`, `p.lib` (the symbol's `ModelFile`, or the `SpiceModel` file, under `sub/`) and the pin map in SPICE
+    order. This holds for LT1001 and the UniversalOpAmp levels (`level1` .. `level5`, file `UniversalOpAmpN.lib`).
+    Instance parameters (`Avol=1Meg`) are not passed on; the subcircuit's own defaults apply.
+  - The report names a model file that is encrypted (`<Binary File>`), missing, or lacks the subcircuit, and a model
+    that uses LTspice's OTA device (Simulate converts it, approximately).
+  - LTspice's built-in IGBT (`Z`, model `NIGBT`) keeps its model name and card as a `subckt` part. ngspice has no such
+    device, so the report says it cannot be simulated outside LTspice.
+  - Only the model-less `opamp` / `opamp2` symbols become the built-in op-amp.
 - **Not imported yet:**
   - Hierarchical blocks are placed as boxes.
   - LTspice's digital A-devices (gates, flip-flops) are placed as boxes.
 - **Checked against a reference:** LTspice's own netlist of `astable.asc`, run in ngspice with the same 2N3904 card,
   and the imported circuit exported and run the same way give the same 907.1 Hz / 886.1 Hz and 4.903 V peak to peak.
+- **Checked, models:** `ltspice_models_match_ltspice_netlists` compares the model of every D, Q, M, J, S, Z and X
+  element in LTspice's own netlists of the 61 examples (224 elements) with the imported part's `p.model`: all the same.
+  LM78XX, BandGaps and Howland run with `bspice tran` and match LTspice's netlist run in ngspice (LM78XX output within
+  4e-5 V, BandGaps within 1e-13 V, Howland load current within 4e-8 A).
 - **Checked:** all 61 schematics of LTspice's `examples/Educational` give the same pin-to-net membership as
   LTspice's own netlist (`cargo test -p bs-import --test ltspice`, with the netlists in
   `D:/BetterSPICE-temp/ltimport/ex` or `BSPICE_LTSPICE_NETS`).

@@ -146,3 +146,77 @@ fn ltspice_terminals_in_spice_order() {
     assert!(checked > 100, "only {checked}");
     assert!(bad.is_empty(), "{:?}", &bad[..bad.len().min(10)]);
 }
+
+/// The model LTspice's own netlist names for each D, Q, M, J, S, Z and X element is the model of the imported part
+/// (`p.model`), whatever the symbol looks like: an LT1001 or a UniversalOpAmp level is a subcircuit part, `N  10` is
+/// the model `N` with area 10, `6.3V` is a name, an MRF901 `X` on an npn symbol is a subcircuit. LTspice's built-in
+/// IGBT (Z) keeps its model name and the report says it cannot run outside LTspice.
+#[test]
+fn ltspice_models_match_ltspice_netlists() {
+    let dir = PathBuf::from(std::env::var("BSPICE_LTSPICE_NETS").unwrap_or_else(|_| "D:/BetterSPICE-temp/ltimport/ex".into()));
+    let Ok(rd) = std::fs::read_dir(&dir) else {
+        eprintln!("no LTspice netlists: skipped");
+        return;
+    };
+    if ltspice::ltspice_sym_dirs().is_empty() {
+        eprintln!("LTspice library not installed: skipped");
+        return;
+    }
+    let (mut checked, mut bad, mut z_reported) = (0, Vec::new(), false);
+    let mut paths: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "asc")).collect();
+    paths.sort();
+    for p in paths {
+        let Ok(nb) = std::fs::read(p.with_extension("net")) else { continue };
+        let name = p.file_name().unwrap().to_string_lossy().to_string();
+        let Ok(r) = import(&name, &std::fs::read(&p).unwrap(), &DirFiles { root: dir.clone() }, &Options { add_supplies: false, flat: true, schematic: None }) else { continue };
+        let parts: std::collections::HashMap<String, &serde_json::Value> = r.doc["parts"].as_array().into_iter().flatten().map(|p| (p["id"].as_str().unwrap_or("").to_ascii_uppercase(), p)).collect();
+        let mut depth = 0;
+        for line in ltspice::decode(&nb).lines() {
+            let l = line.split(';').next().unwrap_or("").trim().replace('\u{c2}', "");
+            if l.is_empty() || l.starts_with(['*', '+', '.']) && !l.to_ascii_lowercase().starts_with(".subckt") && !l.to_ascii_lowercase().starts_with(".ends") {
+                continue;
+            }
+            let low = l.to_ascii_lowercase();
+            if low.starts_with(".subckt") {
+                depth += 1;
+                continue;
+            }
+            if low.starts_with(".ends") {
+                depth = (depth as i32 - 1).max(0) as usize;
+                continue;
+            }
+            let pre = l.chars().next().unwrap().to_ascii_uppercase();
+            if depth > 0 || !"DQMJXZS".contains(pre) {
+                continue;
+            }
+            let toks: Vec<&str> = l.split_whitespace().filter(|t| !t.contains('=')).collect();
+            let inst = toks[0].rsplit('\u{a7}').next().unwrap().to_ascii_uppercase();
+            // the model sits after the nodes (LTspice always writes the substrate of Q and M)
+            let k = match pre {
+                'X' => toks.len().saturating_sub(1),
+                'D' => 3,
+                'J' | 'Z' => 4,
+                'S' | 'M' => 5,
+                _ => if toks.len() <= 5 { 4 } else { 5 },
+            };
+            let Some(want) = toks.get(k) else { continue };
+            checked += 1;
+            match parts.get(&inst) {
+                None => bad.push(format!("{name}: {inst} ({want}) not imported")),
+                Some(part) => {
+                    let got = part["p"]["model"].as_str().unwrap_or("");
+                    if !got.eq_ignore_ascii_case(want) {
+                        bad.push(format!("{name}: {inst} LTspice {want}, ours '{got}' ({})", part["type"].as_str().unwrap_or("")));
+                    }
+                    if pre == 'Z' {
+                        z_reported |= r.diags.iter().any(|d| d.message.contains(&inst) && d.message.contains("cannot be simulated outside LTspice"));
+                    }
+                }
+            }
+        }
+    }
+    println!("{checked} model-bearing elements, {} differ: {bad:?}", bad.len());
+    assert!(checked >= 100, "only {checked} elements checked");
+    assert!(bad.is_empty(), "{:?}", &bad[..bad.len().min(10)]);
+    assert!(z_reported || !dir.join("IGBT.asc").exists(), "the Z device (IGBT.asc) is not reported as unsimulatable");
+}
