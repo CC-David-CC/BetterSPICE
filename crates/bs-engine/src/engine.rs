@@ -1470,6 +1470,15 @@ impl Engine {
         // the last step the truncation check turned down although Newton had solved it, and whether it is now taken anyway
         let mut lte_back: Option<f64> = None;
         let mut forced = false;
+        // A state that must jump (a regenerative pair of transistors without junction capacitance flipping: an astable
+        // multivibrator of generic transistors) has no solution near the old one at any small step: Newton cycled and the
+        // step fell by 8 each time to 1e-15 s, where the matrix is round-off (E_SINGULAR; ngspice runs on). Instead of
+        // failing there, one backward-Euler step of the largest size (up to 200 Newton iterations) jumps to the new state,
+        // as a long step does in ngspice; the truncation check is skipped for it, as for any forced step. Only where the
+        // step would otherwise end in an error: a tiny step that converges is taken as before.
+        let h_first = ms;
+        // a set iteration limit (Setup ITL4, a test that forces a failure) is kept: no jump then
+        let mut jumped = self.opts.itl_tran != DEFAULT_ITL_TRAN;
         loop {
             if h < self.delmin {
                 if at_min {
@@ -1493,7 +1502,9 @@ impl Engine {
                 [0.0; 3]
             };
             self.xg.copy_from_slice(&self.x);
-            match self.newton(Mode::Tran, tn, h, trap, 1.0, 0.0, self.opts.itl_tran, false) {
+            let jump_now = jumped && h == h_first;
+            let nr = self.newton(Mode::Tran, tn, h, trap, 1.0, 0.0, if jump_now { 200 } else { self.opts.itl_tran }, false);
+            match nr {
                 Err(NewtonFail::Singular(s)) => {
                     // A step the truncation check turned down but Newton had solved, cut again and again until the matrix
                     // is singular at round-off (a buzzer's 29 uF motional capacitor next to its 0.1 mH inductor: C/h is
@@ -1503,6 +1514,14 @@ impl Engine {
                         h = hb;
                         forced = true;
                         hit_bp = false;
+                        continue;
+                    }
+                    if !jumped && h < 1e-6 * h_first {
+                        jumped = true;
+                        h = h_first;
+                        forced = true;
+                        hit_bp = false;
+                        self.order1 = true;
                         continue;
                     }
                     return Err(self.singular_diag(s, Some(tn)));
@@ -1517,6 +1536,14 @@ impl Engine {
                     }
                     self.rejected += 1;
                     self.last_fail_devs = self.worst_devices();
+                    if !jumped && h / 8.0 < self.delmin && h < 1e-6 * h_first {
+                        jumped = true;
+                        h = h_first;
+                        forced = true;
+                        hit_bp = false;
+                        self.order1 = true;
+                        continue;
+                    }
                     h /= 8.0;
                     hit_bp = false;
                     self.order1 = true;
