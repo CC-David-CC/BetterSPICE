@@ -148,7 +148,7 @@ export const runNotice = signal<RunNotice | null>(null);
 let noticeAnswered = false;
 
 /** A transient that will be long or hold a lot of data, said before it starts: Run, the faster choice, or Cancel. */
-export interface PreRun { seconds: number; measured: boolean; steps: number; maxStep: number; signals: number; probes: number;
+export interface PreRun { seconds: number; /** from a Simulate run of this circuit (else the live view's speed, which is slower) */ measured: boolean; steps: number; maxStep: number; signals: number; probes: number;
   /** every signal at every step (bytes) */ allBytes: number;
   /** when that is over the budget: every signal is kept as the lowest and highest value of slices this long (s) */ slice: number | null;
   offer: Offer | null; key: string }
@@ -156,20 +156,30 @@ export const preRun = signal<PreRun | null>(null);
 /** Setups the user chose Run for (this session): not asked again. */
 const preRunOk = new Set<string>();
 const preRunKey = (p: Params) => JSON.stringify([p.stop, p.maxStep, p.method, root.peek().parts.length, root.peek().wires.length]);
+/** Microseconds per step a Simulate transient of a circuit took (measured after each run). The live view's cost per step is
+ *  about three times a Simulate step (it also draws), so estimates use the measured one when there is one. */
+const simSpeed = new Map<string, number>();
+const circuitKey = () => JSON.stringify([root.peek().name, root.peek().parts.length, root.peek().wires.length]);
+/** The run time estimate for the transient setup: from this circuit's last Simulate run, else from the live view. */
+function tranEstimate(p: Params) {
+  const sim = simSpeed.get(circuitKey());
+  const est = estimateRun(parseEng(p.stop), parseEng(p.maxStep), root.peek().parts.length, sim ?? usPerStep.peek());
+  return est ? { ...est, fromRun: sim !== undefined } : null;
+}
 
 /** The pre-run notice for this transient setup, or null when the run is short and small. */
 async function preRunCheck(): Promise<PreRun | null> {
   const p = analysisParams.peek().tran, stop = parseEng(p.stop), maxStep = parseEng(p.maxStep);
   const key = preRunKey(p);
   if (preRunOk.has(key)) return null;
-  const est = estimateRun(stop, maxStep, root.peek().parts.length, usPerStep.peek());
+  const est = tranEstimate(p);
   if (!est) return null;
   const map = await analysisNetMap().catch(() => null);
   const signals = (map?.netNames.length ?? 0) + analysisDoc().doc.parts.length;
   const steps = Math.ceil(est.steps), allBytes = steps * signals * 8;
   const over = steps * signals > ALL_BUDGET;
   if (!(est.seconds > LONG_RUN_S) && !over) return null;
-  return { seconds: est.seconds, measured: est.basis === 'measured', steps, maxStep, signals, probes: (doc.peek().probes ?? []).length + extraProbes.peek().length,
+  return { seconds: est.seconds, measured: est.fromRun, steps, maxStep, signals, probes: (doc.peek().probes ?? []).length + extraProbes.peek().length,
     allBytes, slice: over ? stop / thinSlices(signals) : null, offer: est.seconds > LONG_RUN_S && isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep, est.seconds) : null, key };
 }
 /** Run: start it, and do not ask again for this setup. */
@@ -257,7 +267,7 @@ export async function runCurrentAnalysis() {
       return;
     }
     const pt = analysisParams.peek().tran;
-    estimate = estimateRun(parseEng(pt.stop), parseEng(pt.maxStep), root.peek().parts.length, usPerStep.peek())?.seconds;
+    estimate = tranEstimate(pt)?.seconds;
     // the user saw the estimate (or the run is short): the progress projection raises its notice only if it is long after all
     noticeAnswered = preRunOk.has(preRunKey(pt));
   }
@@ -293,6 +303,8 @@ export async function runCurrentAnalysis() {
     // the circuit changed while it ran: its waveforms belong to the previous circuit
     if (gen !== runGen) { showToast(`The circuit changed while the ${kindInText(kind)} ran; its result was discarded.`, 5000); return; }
     const run: RunInfo = { kind, desc: setupWords(kind, p[kind]), at: Date.now(), ms: r.elapsedMs, parts: root.peek().parts, wires: root.peek().wires };
+    // this circuit's Simulate speed, for the next estimate (every accepted step is a point of the probes)
+    if (r.kind === 'tran' && r.waves.t.length > 2000 && r.elapsedMs > 200) simSpeed.set(circuitKey(), (r.elapsedMs * 1000) / r.waves.t.length);
     // the tab that ran it keeps it, also when another tab was picked meanwhile
     analysisResults.value = { ...analysisResults.peek(), [kind]: { result: r, run } };
     if (analysisKind.peek() === kind) batch(() => { lastRun.value = run; analysisResult.value = r; });

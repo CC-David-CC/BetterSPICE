@@ -570,7 +570,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         const step = eng(n.maxStep, 's').replace(/⁠/g, '');
         return (
           <div class="an-notice" role="alertdialog" aria-label="Before this run" data-testid="pre-run">
-            <div><b>About {fmtDuration(n.seconds)}</b>: {Math.round(n.steps).toLocaleString('en-US')} steps of {step}{n.measured ? '' : ' (speed guessed from the part count)'}.</div>
+            <div><b>{n.measured ? 'About' : 'Up to about'} {fmtDuration(n.seconds)}</b>: {Math.round(n.steps).toLocaleString('en-US')} steps of {step}{n.measured ? ', at the speed of the last run' : ''}.</div>
             <div>Data: {n.signals} signals x {Math.round(n.steps).toLocaleString('en-US')} steps = {fmtBytes(n.allBytes)}.{' '}
               {n.slice != null
                 ? `Too much to keep. All signals keep the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))}); the probes keep every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}).`
