@@ -305,6 +305,18 @@ While the repository is private, a copy needs a read-only token in `update.json`
 - Linux packages are built and tested on Ubuntu 24.04 and current Arch, on a virtual display. The 0.3.6 Debian and Arch patches were applied there to the real 0.2.0 and 0.2.1 packages, and the patched app started and found the update. The AppImage update was built the same way but not run. Other distributions, a real GPU and Wayland are not tested.
 - After a patch on Arch, installing a newer package may need `--overwrite /usr/lib/BetterSPICE/update.json`.
 
+## License
+
+BetterSPICE is source-available under the [GNU Affero General Public License v3.0 with the Commons Clause](LICENSE).
+
+- Use it freely, for any purpose, also at work and in companies. Designing and selling products with it is allowed.
+- Fork it, change it and share it, free of charge. Anything that contains or builds on BetterSPICE's code must be released with its source under the same license, also when it runs as a service.
+- Selling BetterSPICE is not allowed: not the program, not a changed version, not a paid service or paid support built on it.
+- Keep the notices, and show "Based on BetterSPICE" in the About box. A changed version must say it is changed. The name BetterSPICE may only be used to say truthfully that a work is based on it.
+- Your circuits, parts, results, reports and exports are yours, and the license does not cover them.
+
+The vendor model library is not part of this license: each model keeps its maker's terms.
+
 ## Build from source
 
 ```powershell
