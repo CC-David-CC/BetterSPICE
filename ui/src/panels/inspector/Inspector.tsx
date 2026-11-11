@@ -9,7 +9,8 @@ import { floored } from '@/state/sim';
 import { lastAuthor, rememberPref, showToast } from '@/state/ui';
 import { showModulePins, watchModule, moduleTarget } from '@/panels/modules/state';
 import { editSubcircuit, netOfPt, setProbeQuantity, setProbeTag, setProbeScope } from '@/editor/menu';
-import { eng, engNum, parseEng } from '@/shell/format';
+import { eng, engNum } from '@/shell/format';
+import { engineValue } from '@/engine/format';
 import { potSplit } from '@/engine/pot';
 import { EngInput } from '@/shell/EngInput';
 import { Sym } from '@/panels/library/symbols';
@@ -116,7 +117,7 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
       </div>
     );
   }
-  if ((d.text && ut === undefined) || (typeof raw === 'string' && raw !== '' && !isFinite(parseEng(raw)))) {
+  if ((d.text && ut === undefined) || (typeof raw === 'string' && raw !== '' && !isFinite(engineValue(raw)))) {
     // a ground's name: suggest the isolated domains in use and the next free one
     const doms = part.type === 'gnd' && d.key === 'net' ? groundNames() : null;
     return (
@@ -132,7 +133,8 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
       </div>
     );
   }
-  const v = typeof raw === 'number' ? raw : raw === '' ? NaN : parseEng(String(raw));
+  // (text from a file or an agent, "10k", is shown as the engine reads it: that is the value simulated)
+  const v = typeof raw === 'number' ? raw : raw === '' ? NaN : engineValue(String(raw));
   const canSlide = isFinite(v) && !many;
   const check = (x: number) => paramRefusal(part, d.key, x);
   const slider = canSlide && sliderShown(part, d.key, !!d.main);

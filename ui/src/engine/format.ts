@@ -26,7 +26,7 @@ export function eng(v: number, unit = '', digits = 3): string {
 export function engv(v: number | string, unit = ''): string {
   // a value written as text ("10n", "100k": an agent's edit or a hand-written file) is read as the engine reads it, so the
   // schematic shows it instead of "–"; text that is not a number is shown as it is
-  if (typeof v === 'string') { const x = parseEng(v.replace(/\s+/g, '')); if (!isFinite(x)) return v.trim() || '–'; v = x; }
+  if (typeof v === 'string') { const x = engineValue(v); if (!isFinite(x)) return v.trim() || '–'; v = x; }
   return eng(v, unit, 3).replace(/\.0+(?= )/, '').replace(/(\.\d*?)0+(?= )/, '$1');
 }
 
@@ -53,4 +53,33 @@ export function parseEng(s: string): number {
   const p = m[3] ? EXP10[/^[mM][eE][gG]$/.test(m[3]) ? 'M' : m[3]] : 0;
   // scaling by the decimal exponent (not by multiplying) keeps "4.7u" exactly 4.7e-6
   return parseFloat(`${m[1]}e${(m[2] ? Number(m[2]) : 0) + p}`);
+}
+
+const F64 = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
+const ENGINE_SCALE: Record<string, number> = { t: 1e12, g: 1e9, k: 1e3, m: 1e-3, u: 1e-6, 'µ': 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
+/**
+ * A part value stored as text in the circuit ("10n", "100k": a hand-written file or an agent's set_param), read exactly as
+ * the engine reads it (bs-engine params.rs parse_value, Part::num), so what the schematic, the Inspector and the
+ * Measurements table show is what is simulated. This is SPICE style, unlike parseEng (typed values): the letter after the
+ * number is the scale in either case ("1M" is 1 milli, "1meg" is mega, "1F" is femto) and the rest is ignored ("4k7" is
+ * 4 k, "2.2 k" is 2.2). NaN where the engine uses the part's default instead (empty text, not a number, inf, nan).
+ */
+export function engineValue(s: string): number {
+  const t = String(s ?? '').trim();
+  if (F64.test(t)) return Number(t);
+  const lower = t.replace(/[A-Z]/g, c => c.toLowerCase());
+  let end = 0;
+  while (end < lower.length && /[0-9.+\-e]/.test(lower[end])) end++;
+  const num = lower.slice(0, end), suf = lower.slice(end);
+  if (!F64.test(num)) return NaN;
+  const x = Number(num) * (suf.startsWith('meg') ? 1e6 : suf.startsWith('mil') ? 25.4e-6 : ENGINE_SCALE[suf[0]] ?? 1);
+  return isFinite(x) ? x : NaN;
+}
+
+/** A part parameter as the engine reads it (Part::num): a number, true / false as 1 / 0, text as engineValue, else `d`. */
+export function partNum(v: unknown, d: number): number {
+  if (typeof v === 'number') return isFinite(v) ? v : d;
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (typeof v === 'string') { const x = engineValue(v); return isFinite(x) ? x : d; }
+  return d;
 }

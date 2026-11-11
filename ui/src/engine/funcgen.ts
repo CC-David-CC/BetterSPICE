@@ -1,6 +1,7 @@
 // Function generator sources (vfunc / ifunc): one waveform definition shared by the JS engine, the inspector's
 // preview and the symbol, mirroring crates/bs-engine/src/devices/sources.rs `Wave::func` exactly (same defaults,
 // clamps and edge placement), so what the preview draws is what the engines simulate.
+import { partNum } from './format';
 
 export type FuncWave = 'square' | 'sine' | 'triangle' | 'sawtooth';
 export type FuncLevels = 'from0' | 'centred' | 'custom';
@@ -11,7 +12,8 @@ export const FUNC_LEVELS: { id: FuncLevels; label: string }[] = [
   { id: 'from0', label: 'From 0 (0 … Vpp)' }, { id: 'centred', label: 'Centred on 0 (± Vpp/2)' }, { id: 'custom', label: 'Custom offset' },
 ];
 
-const num = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) ? Number(v) : d);
+// (text as the engine reads it, Part::num: a file's "1k" was the default here, so the preview was not what is simulated)
+const num = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) ? v : typeof v === 'string' ? partNum(v, d) : d);
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 const remEuclid = (a: number, b: number) => ((a % b) + b) % b;
 

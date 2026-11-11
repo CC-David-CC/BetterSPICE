@@ -1,7 +1,9 @@
 // Plain wire (wireseg): resistance and self-inductance from length, size, material and temperature. Mirrors
 // crates/bs-engine/src/devices/wireseg.rs (same constants and precedence: mm2, then awg, then d).
+import { partNum } from './format';
 
-const num = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) ? Number(v) : d);
+// (text as the engine reads it, Part::num: a file's "1k" was the default here, so the preview was not what is simulated)
+const num = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) ? v : typeof v === 'string' ? partNum(v, d) : d);
 
 export const awgDiameter = (n: number) => 0.127e-3 * Math.pow(92, (36 - n) / 39);
 /** Nearest AWG gauge for a diameter (m). */

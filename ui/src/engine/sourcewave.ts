@@ -2,8 +2,10 @@
 // crates/bs-engine/src/devices/sources.rs Wave::from_part (same defaults and clamps), so a preview shows exactly
 // what the engines simulate. Function generators delegate to engine/funcgen.ts.
 import { funcShape, shapePoints, shapeValue, type FuncShape } from './funcgen';
+import { partNum } from './format';
 
-const num = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) ? Number(v) : d);
+// (text as the engine reads it, Part::num: a file's "1k" was the default here, so the preview was not what is simulated)
+const num = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) ? v : typeof v === 'string' ? partNum(v, d) : d);
 
 export type SourceWave =
   | { kind: 'dc'; v: number; unit: string }

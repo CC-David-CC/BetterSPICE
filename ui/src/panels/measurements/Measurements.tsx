@@ -7,7 +7,8 @@ import { VirtualList } from '@/panels/library/VirtualList';
 import { useMemo, useState } from 'preact/hooks';
 import { view, viewport, viewSet } from '@/state/circuit';
 import type { Pt } from '@/engine/types';
-import { eng, parseEng } from '@/shell/format';
+import { eng } from '@/shell/format';
+import { partNum } from '@/engine/format';
 import { potText } from '@/engine/pot';
 import { batteryVoc } from '@/engine/sourcewave';
 import { CATALOG } from '@/editor';
@@ -22,8 +23,8 @@ rememberPref('readoutHz', readoutHz, v => RATES.includes(v as number));
 
 function valueOf(part: { type: string; variant?: string; p?: Record<string, unknown> }): string {
   const p = { type: part.type, p: part.p ?? {}, model: typeof part.p?.model === 'string' ? part.p.model as string : undefined };
-  // a value set as text in a file ("4k7"), or not set (the part's default)
-  const n = (k: string) => { const v = p.p[k] ?? CATALOG[p.type]?.params?.[k]; return typeof v === 'string' ? parseEng(v) : Number(v); };
+  // a value set as text in a file ("10k"), read as the engine reads it, or not set (the part's default)
+  const n = (k: string) => partNum(p.p[k] ?? CATALOG[p.type]?.params?.[k], NaN);
   switch (p.type) {
     case 'res': return eng(n('r'), 'Ω');
     case 'cap': return eng(n('c'), 'F');

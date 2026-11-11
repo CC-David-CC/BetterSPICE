@@ -8,7 +8,7 @@ import { uiRequest } from './signals';
 import { CATALOG } from './symbols/index';
 import { inlineAsk, inlineEdit, validName, parseValue } from './inline';
 import { openNoteEditor } from './textedit';
-import { engv, parseEng, TS } from '../engine/format';
+import { engv, engineValue, parseEng, TS } from '../engine/format';
 import { pkey, gndDomain, type BscPart, type BscProbe, type Pt } from '../engine/types';
 import { probePin } from '../engine/probe';
 import { elementIds, labelId, wireId, freeDomain, renameDomainOps, isBlankSubckt } from './docops';
@@ -93,7 +93,10 @@ export function editPartValue(host: HTMLElement, x: number, y: number, partId: s
   const part = C.doc.peek().parts.find(p => p.id === partId);
   const key = part ? MAIN_PARAM[part.type] : undefined;
   if (!part || !key) return false;
-  const cur = part.p?.[key] ?? CATALOG[part.type]?.params[key];
+  const cur0 = part.p?.[key] ?? CATALOG[part.type]?.params[key];
+  // a value stored as text ("1M" from a file or an agent) is edited as the number the engine reads from it (1 milli), the
+  // value the label shows: the text as it is would read here as another value (M is mega when typed)
+  const cur = typeof cur0 === 'string' && isFinite(engineValue(cur0)) ? engineValue(cur0) : cur0;
   // the short form ("4.7k") only when it is the exact value: Enter on 4.753k must not round it to 4.75k
   const short = typeof cur === 'number' ? engv(cur, '').replace(TS, '') : '';
   const shown = typeof cur === 'number' ? (parseEng(short) === cur ? short : String(Number(cur.toPrecision(12)))) : String(cur ?? '');

@@ -2,7 +2,7 @@
 // collision-free label placement (id + value never overlap symbols or each other).
 import type { BscDoc, BscLabel, BscPart, Pt } from '../engine/types';
 import { pkey } from '../engine/types';
-import { engv } from '../engine/format';
+import { engv, partNum } from '../engine/format';
 import { potText } from '../engine/pot';
 import { batteryVoc } from '../engine/sourcewave';
 import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, fitOrient, partSymbol, useDocSymbols, findSymbol, type SymDef, type SymState, type SymbolDoc } from './symbols/index';
@@ -112,9 +112,9 @@ export function valueText(part: BscPart): string {
     case 'vdc': return engv(p.v ?? 5, 'V');
     case 'battery': return engv(batteryVoc(part.variant, p).v, 'V');
     case 'vsin': return engv(p.amp ?? 5, 'V') + ' · ' + engv(p.freq ?? 50, 'Hz');
-    case 'vpulse': return engv(p.v1 ?? 0, 'V') + '–' + engv(p.v2 ?? 5, 'V') + ' · ' + engv(1 / (p.period ?? 1e-5), 'Hz');
+    case 'vpulse': return engv(p.v1 ?? 0, 'V') + '–' + engv(p.v2 ?? 5, 'V') + ' · ' + engv(1 / partNum(p.period, 1e-5), 'Hz');
     case 'vpwl': return 'PWL';
-    case 'vsquare': return engv(p.vlo ?? 0, 'V') + '–' + engv(p.vhi ?? 5, 'V') + ' · ' + engv(p.freq ?? 1e3, 'Hz') + ' · ' + Math.round((p.duty ?? 0.5) * 100) + '%';
+    case 'vsquare': return engv(p.vlo ?? 0, 'V') + '–' + engv(p.vhi ?? 5, 'V') + ' · ' + engv(p.freq ?? 1e3, 'Hz') + ' · ' + Math.round(partNum(p.duty, 0.5) * 100) + '%';
     case 'vfunc': return (p.wave ?? part.variant ?? 'square').toString().replace(/^./, (c: string) => c.toUpperCase()) + ' ' + engv(p.vpp ?? 5, 'V') + 'pp · ' + engv(p.freq ?? 1e3, 'Hz');
     case 'ifunc': return (p.wave ?? part.variant ?? 'square').toString().replace(/^./, (c: string) => c.toUpperCase()) + ' ' + engv(p.ipp ?? 2e-3, 'A') + 'pp · ' + engv(p.freq ?? 1e3, 'Hz');
     case 'idc': return engv(p.i ?? 1e-3, 'A');
@@ -128,7 +128,7 @@ export function valueText(part: BscPart): string {
     case 'diode': {
       // breakdown parts show their voltage; others the catalog name of the variant (never a raw id like "tvs_bi")
       const v = part.variant || '';
-      if ((v === 'zener' || v.startsWith('tvs')) && typeof p.bv === 'number') return (v === 'zener' ? 'Vz ' : v === 'tvs_bi' ? 'TVS bi ' : 'TVS ') + engv(p.bv, 'V');
+      if ((v === 'zener' || v.startsWith('tvs')) && isFinite(partNum(p.bv, NaN))) return (v === 'zener' ? 'Vz ' : v === 'tvs_bi' ? 'TVS bi ' : 'TVS ') + engv(partNum(p.bv, NaN), 'V');
       return CATALOG.diode?.variants?.find(x => x.id === v)?.name ?? (v ? v[0].toUpperCase() + v.slice(1).replace(/_/g, ' ') : 'Diode');
     }
     case 'led': { if (part.variant === 'laser') return 'Laser'; const c = String(p.color || 'red'); return c[0].toUpperCase() + c.slice(1); }
