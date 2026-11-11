@@ -6,7 +6,7 @@ import { fitCurrentSpeed } from './currentSpeed';
 import { resetLayout } from './Resizer';
 import { registerAll, type Command } from './commands';
 import {
-  viewMode, dialog, openMenu, openDialog, closeDialog, scopeTab, theme, voltageColours, followAI, agentPresence, takeOver,
+  viewMode, dialog, openMenu, openDialog, closeDialog, scopeTab, theme, voltageColours, liveLook, followAI, agentPresence, takeOver,
   activeTool, showToast, docTitle, logActivity, activity, hiddenPanes, togglePane, showPane, consoleLog,
 } from '@/state/ui';
 import { applyOps, undo, redo, canUndo, canRedo, newDoc, openDoc, saveDocJson, selection, doc, sim, running, speed, editor, type Doc } from './adapters';
@@ -193,7 +193,9 @@ export function registerCoreCommands() {
     { id: 'view.activity', label: 'Activity', hotkey: 'Alt+7', menuPath: 'View/Activity', group: 2, run: () => { toDock(); dockExtra.value = 'activity'; } },
     { id: 'view.followAI', label: 'Follow AI', hotkey: 'Ctrl+Shift+F', menuPath: 'View/Follow AI', group: 3, run: () => { followAI.value = !followAI.value; }, checked: () => followAI.value },
     { id: 'view.theme', label: 'Light theme', hotkey: 'Ctrl+Shift+L', menuPath: 'View/Light theme', group: 3, run: () => { theme.value = theme.value === 'dark' ? 'light' : 'dark'; }, checked: () => theme.value === 'light' },
-    { id: 'view.vcolor', label: 'Orange and blue voltage colours (off: green and red)', hotkey: 'Ctrl+Shift+K', menuPath: 'View/Voltage colours', group: 3, run: () => { voltageColours.value = voltageColours.value === 'standard' ? 'design' : 'standard'; }, checked: () => voltageColours.value === 'design' },
+    { id: 'view.vcolor', label: 'Orange and blue voltage colours (off: green and red)', hotkey: 'Ctrl+Shift+K', menuPath: 'View/Voltage colours', group: 3, run: () => { voltageColours.value = voltageColours.value === 'standard' ? 'design' : 'standard'; }, checked: () => voltageColours.value === 'design', enabled: () => liveLook.value === 'classic', disabledHint: 'Voltage colours belong to the Classic live look (View > Live look).' },
+    { id: 'view.look.classic', label: 'Live look: Classic (voltage colours scaled to the circuit, even dots)', menuPath: 'View/Live look/Classic', group: 3, run: () => { liveLook.value = 'classic'; }, checked: () => liveLook.value === 'classic' },
+    { id: 'view.look.new', label: 'Live look: New (one voltage scale from 1 mV to 1 kV, dots sized by current)', menuPath: 'View/Live look/New', group: 3, run: () => { liveLook.value = 'new'; }, checked: () => liveLook.value === 'new' },
     { id: 'palette', label: 'Command palette', hotkey: 'Ctrl+K', menuPath: 'View/Command palette', group: 4, priority: true, run: () => { dialog.value === 'palette' ? closeDialog() : openDialog('palette'); } },
     { id: 'view.menuBar', label: 'Open the menu bar', hotkey: 'F10', menuPath: 'View/Menu bar', group: 4, run: () => { openMenu.value = 'File'; requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.menu .drop button:not(:disabled)')?.focus()); } },
     // Place (part and tool keys are handled by the editor first; these entries give them menus and palette rows)

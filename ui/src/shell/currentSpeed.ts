@@ -2,6 +2,8 @@
 import * as S from '@/state/sim';
 import * as C from '@/state/circuit';
 import { setCurrentSpeed } from '@/editor/signals';
+import { liveLook } from '@/state/ui';
+import { dotSpeed } from '@/editor/looks';
 
 /** dots move at sqrt(|i|) * 260 * m px/s (editor.advanceDots); aim for ~150 px/s on the focused current */
 const TARGET = 150, K = 260;
@@ -15,5 +17,6 @@ export function fitCurrentSpeed() {
   let imax = 0;
   for (const id of pool) { const r = S.partReading(id, f); if (r && isFinite(r.i)) imax = Math.max(imax, Math.abs(r.i)); }
   if (!(imax > 0)) return;
-  setCurrentSpeed(Number((TARGET / (K * Math.sqrt(imax))).toPrecision(2)));
+  // View > Live look New has its own speed law (looks.ts dotSpeed)
+  setCurrentSpeed(Number((TARGET / (liveLook.peek() === 'new' ? dotSpeed(imax) : K * Math.sqrt(imax))).toPrecision(2)));
 }

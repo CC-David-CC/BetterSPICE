@@ -39,16 +39,21 @@ export const sidePanel = signal<SidePanel>('inspector');
 // from the defaults every time so one test's choice cannot leak into the next.
 const VIEW_KEY = 'bs.view';
 const automated = typeof navigator !== 'undefined' && (navigator.webdriver || (typeof location !== 'undefined' && /[?&]e2e/.test(location.search)));
-function savedView(): { theme?: string; vcolor?: string } {
+function savedView(): { theme?: string; vcolor?: string; look?: string } {
   if (automated) return {};
   try { return JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch { return {}; }
 }
+/** no `bs.view` yet: a new install (every earlier version writes it on its first start) */
+const freshView = !automated && (() => { try { return localStorage.getItem(VIEW_KEY) === null; } catch { return false; } })();
 const view0 = savedView();
 export const theme = signal<'dark' | 'light'>(view0.theme === 'light' ? 'light' : 'dark');
 export const voltageColours = signal<'standard' | 'design'>(view0.vcolor === 'design' ? 'design' : 'standard');
+/** View > Live look: Classic (the look up to 0.3.x) or New (one absolute voltage scale, dots sized by current).
+ *  New for new installs, Classic for existing ones and automated runs, then whatever the user picks. */
+export const liveLook = signal<'classic' | 'new'>(view0.look === 'new' || view0.look === 'classic' ? view0.look : freshView ? 'new' : 'classic');
 rememberPref('viewMode', viewMode, v => v === 'schematic' || v === 'analysis' || v === 'split');
 if (!automated) effect(() => {
-  const v = JSON.stringify({ theme: theme.value, vcolor: voltageColours.value });
+  const v = JSON.stringify({ theme: theme.value, vcolor: voltageColours.value, look: liveLook.value });
   try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked: the choice lasts for this session */ }
 });
 /** Panes the user hid (View > Hide library / inspector / dock), remembered per viewer like the theme. */

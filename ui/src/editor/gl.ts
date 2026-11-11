@@ -4,7 +4,8 @@
 // (symbols, labels, current dots, overlays) is cached. Works on NVIDIA / AMD / Intel through ANGLE (D3D11 in
 // WebView2); asks for the high-performance GPU. Returns null (Canvas2D draws everything) when WebGL2 is missing.
 
-export interface GlColors { bg: number[]; grid: number[]; vneg: number[]; vzero: number[]; vpos: number[] }
+/** packed: the wire values are colours, 0xRRGGBB (View > Live look New: the editor maps the voltage, as on Canvas2D) */
+export interface GlColors { bg: number[]; grid: number[]; vneg: number[]; vzero: number[]; vpos: number[]; packed?: boolean }
 export interface GlView { scale: number; ox: number; oy: number; dpr: number }
 
 const LINE_VS = `#version 300 es
@@ -30,9 +31,16 @@ void main() {
 
 const COLOR_FN = `
 uniform vec3 vneg; uniform vec3 vzero; uniform vec3 vpos;
+uniform float pmode;
 vec3 vcolor(float v) {
-  // same quantisation as the Canvas2D renderer (129 steps from -vRange to +vRange); |v| > 1e8 = unknown (NaN)
+  // |v| > 1e8 = unknown (NaN)
   if (abs(v) > 1e8) return vzero;
+  if (pmode > 0.5) {
+    // v is the colour, 0xRRGGBB (exact in a float up to 2^24; rounded first, the varying may carry rounding noise)
+    float p = floor(v + 0.5), r = floor(p / 65536.0), g = floor((p - r * 65536.0) / 256.0);
+    return vec3(r, g, p - r * 65536.0 - g * 256.0) / 255.0;
+  }
+  // same quantisation as the Canvas2D renderer (129 steps from -vRange to +vRange)
   float q = floor((clamp(v, -1.0, 1.0) + 1.0) * 64.0 + 0.5);
   float r = q / 64.0 - 1.0;
   vec3 to = r >= 0.0 ? vpos : vneg;
@@ -229,7 +237,7 @@ export class SchematicGL {
   /** Junction centres (world px: x, y); uploaded only when `key` changes. */
   setJunctions(key: unknown, geo: () => Float32Array) { this.upload(this.juncs, key, geo); }
 
-  /** Draw a frame. vals: voltage / vRange per wire and per junction (|x| > 1e8 = unknown). grid: null = none. */
+  /** Draw a frame. vals: voltage / vRange per wire and per junction, or the packed colour (colors.packed); |x| > 1e8 = unknown. grid: null = none. */
   draw(view: GlView, wireVals: Float32Array, juncVals: Float32Array | null, grid: { pitch: number; size: number } | null) {
     if (this.lost) return;
     const gl = this.gl, c = this.colors, W = this.canvas.width, H = this.canvas.height;
@@ -255,6 +263,7 @@ export class SchematicGL {
       gl.uniform3f(this.loc(p, 'vneg'), c.vneg[0], c.vneg[1], c.vneg[2]);
       gl.uniform3f(this.loc(p, 'vzero'), c.vzero[0], c.vzero[1], c.vzero[2]);
       gl.uniform3f(this.loc(p, 'vpos'), c.vpos[0], c.vpos[1], c.vpos[2]);
+      gl.uniform1f(this.loc(p, 'pmode'), c.packed ? 1 : 0);
     };
     const w = this.wires;
     if (w.n) {

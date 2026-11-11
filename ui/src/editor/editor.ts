@@ -31,12 +31,16 @@ import { showModulePins } from '../panels/modules/state';
 import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 import { openNoteEditor, editingNote, setTextEditView } from './textedit';
+import { voltPacked, packedCss, dotStep, dotBin, binLevel, dotShape, DOT_SPACING, DOT_BINS, DOT_INK_DARK, DOT_INK_LIGHT, I_MIN, ZERO_DARK, ZERO_LIGHT } from './looks';
+import { liveLook } from '../state/ui';
 export { hotkeysEnabled, uiRequest };
 
 interface Theme {
   bg: string; grid: string; dot: string; sel: string; label: string; value: string; body: string;
   vpos: number[]; vneg: number[]; vzero: number[]; tr: string[]; surface: string; rule: string; text: string; muted: string;
   danger: string; warn: string; accent: string; ai: string; font: string; vzeroStr: string;
+  /** View > Live look is New (absolute voltage scale, dots sized by current); light: the light theme */
+  newLook: boolean; light: boolean;
 }
 
 function rgb(h: string): number[] {
@@ -59,6 +63,7 @@ function readTheme(el: Element): Theme {
     surface: g('--surface', '#1A1A1A'), rule: g('--rule', '#2A2A2A'), text: g('--text', '#FFFFFF'), muted: g('--muted', '#888888'),
     danger: g('--danger', '#EF4444'), warn: g('--warn', '#F59E0B'), accent: g('--accent', '#FF6B00'), ai: g('--ai', '#8B5CF6'),
     font: g('--font-sans', 'Barlow, sans-serif'),
+    newLook: liveLook.peek() === 'new', light: document.documentElement.dataset.ground === 'light',
   };
 }
 
@@ -155,6 +160,8 @@ export class Editor {
   fitted = false;
   aiPos: [number, number] | null = null;
   colorCache: string[] = [];
+  /** New look: packed 0xRRGGBB -> CSS colour (a pure mapping, never cleared) */
+  newColCache = new Map<number, string>();
   drawMs = 0;
   tipHtml = '';
   wireIndex = new Map<string, number>();
@@ -190,6 +197,9 @@ export class Editor {
   /** WebGL2 layer under this canvas (background, grid, voltage-coloured wires, junctions); null = Canvas2D only */
   gl: SchematicGL | null = null;
   glVals = new Float32Array(0);
+  /** New look: packed colour per net for this frame */
+  glNetVals = new Float32Array(0);
+  glNetKey: { nv: unknown; seq: number; light: boolean } = { nv: null, seq: -1, light: false };
   glJVals = new Float32Array(0);
   glNets: { wires: unknown; nop: unknown; a: Int32Array; b: Int32Array } = { wires: null, nop: null, a: new Int32Array(0), b: new Int32Array(0) };
   glJ: { key: unknown; nop: unknown; nets: Int32Array } = { key: null, nop: null, nets: new Int32Array(0) };
@@ -228,6 +238,8 @@ export class Editor {
     if (!offscreen) this.disposers.push(C.setLabelDirs(() => new Map(this.ensureGeo().netLabels.map(n => [n.id, n.dir]))));
     // react to state
     this.disposers.push(effect(() => { C.annotations.value; C.netHighlight.value; reducedMotion.value; this.markDirty(); }));
+    // View > Live look: re-read the theme (colours of the wires and the GPU layer)
+    this.disposers.push(effect(() => { if ((liveLook.value === 'new') !== this.theme.newLook) { this.theme = readTheme(host); this.applyThemeToPen(); this.colorCache = []; this.markDirty(); } }));
     // the values on the probe tags (4 Hz live, or the scope's playhead while paused)
     this.disposers.push(effect(() => { S.readoutFrame.value; this.markDirty(); }));
     // open-pin markers wait for a pause in the edits (drawDiags): redraw once it has passed
@@ -299,7 +311,7 @@ export class Editor {
   applyThemeToPen() {
     const T = this.theme;
     Object.assign(this.penTheme, { body: T.body, label: T.label, value: T.value, accent: T.accent, font: T.font });
-    this.gl?.setColors({ bg: rgb(T.bg), grid: rgb(T.grid), vneg: T.vneg, vzero: T.vzero, vpos: T.vpos });
+    this.gl?.setColors({ bg: rgb(T.bg), grid: rgb(T.grid), vneg: T.vneg, vzero: T.vzero, vpos: T.vpos, packed: T.newLook });
   }
 
   /* ------------------------------------------------------------ view */
@@ -441,7 +453,10 @@ export class Editor {
     if (this.scale <= 0.3) return;
     const geo = this.ensureGeo();
     const k = 260 * currentSpeed.peek(), cap = 11;
-    const mv = (i: number) => { if (!i || !isFinite(i)) return 0; const s = Math.sign(i) * Math.sqrt(Math.abs(i)) * k * dtw; return Math.max(-cap, Math.min(cap, s)); };
+    const m = currentSpeed.peek();
+    // New look: nearly even speed, faster from about 1 A, at most 0.4 of the dot spacing per frame (looks.ts)
+    const mv = this.theme.newLook ? (i: number) => dotStep(i, dtw, m)
+      : (i: number) => { if (!i || !isFinite(i)) return 0; const s = Math.sign(i) * Math.sqrt(Math.abs(i)) * k * dtw; return Math.max(-cap, Math.min(cap, s)); };
     const wi = f.wireI, wires = C.doc.peek().wires;
     const [gx0, gy0] = this.toWorld(0, 0), [gx1, gy1] = this.toWorld(this.w, this.h);
     const vx0 = gx0 - 40, vy0 = gy0 - 40, vx1 = gx1 + 40, vy1 = gy1 + 40;
@@ -461,6 +476,12 @@ export class Editor {
   /* ------------------------------------------------------------ colours */
   vcol(v: number): string {
     if (!isFinite(v)) return this.theme.vzeroStr;
+    if (this.theme.newLook) {
+      const p = voltPacked(v, this.theme.light, this.theme.light ? ZERO_LIGHT : ZERO_DARK);
+      let c = this.newColCache.get(p);
+      if (c === undefined) { c = packedCss(p); this.newColCache.set(p, c); }
+      return c;
+    }
     const vr = C.doc.peek().sim.vRange || 10;
     const r = Math.max(-1, Math.min(1, v / vr));
     const q = Math.round((r + 1) * 64);
@@ -532,6 +553,7 @@ export class Editor {
     ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
     if (f && !pv && energyView.peek()) this.drawEnergy(ctx, doc, geo, visible, vx0, vx1, vy0, vy1);
     else if (f && s > 0.3 && !pv && reducedMotion.peek()) this.drawArrows(ctx, doc, geo, f, visible, vx0, vx1, vy0, vy1);
+    else if (f && s > 0.3 && !pv && T.newLook) this.drawNewDots(ctx, doc, geo, f, visible, vx0, vx1, vy0, vy1);
     else if (f && s > 0.3 && !pv) {
       ctx.fillStyle = T.dot; ctx.beginPath();
       const S2 = 16;
@@ -598,15 +620,27 @@ export class Editor {
     const vals = this.glVals, vr = C.doc.peek().sim.vRange || 10;
     const UNKNOWN = 1e9;
     const nv = f ? f.nodeV : null, nop = f ? f.netOfPoint : null;
+    // New look: the value sent is the colour itself (packed 0xRRGGBB), one table look-up per net per frame
+    let pv: Float32Array | null = null;
+    if (this.theme.newLook && nv) {
+      const light = this.theme.light, zero = light ? ZERO_LIGHT : ZERO_DARK;
+      if (this.glNetVals.length < nv.length) this.glNetVals = new Float32Array(nv.length);
+      pv = this.glNetVals;
+      // the engine's node array can be refilled in place: the frame's seq tells a new frame
+      if (this.glNetKey.nv !== nv || this.glNetKey.seq !== f!.seq || this.glNetKey.light !== light) {
+        this.glNetKey = { nv, seq: f!.seq, light };
+        for (let n = 0; n < nv.length; n++) { const v = nv[n]; pv[n] = isFinite(v) ? voltPacked(v, light, zero) : UNKNOWN; }
+      }
+    }
     if (nop && (this.glNets.wires !== wires || this.glNets.nop !== nop)) {
       const a = new Int32Array(wires.length), b = new Int32Array(wires.length);
       wires.forEach((w, i) => { a[i] = netAt(nop, w[0], w[1]); b[i] = netAt(nop, w[2], w[3]); });
       this.glNets = { wires, nop, a, b };
     }
     for (let i = 0; i < wires.length; i++) {
-      let v = NaN;
-      if (nv && nop) { const na = this.glNets.a[i], nb = this.glNets.b[i]; v = na >= 0 ? nv[na] : NaN; if (!isFinite(v) && nb >= 0) v = nv[nb]; }
-      vals[i] = isFinite(v) ? v / vr : UNKNOWN;
+      let v = NaN, n = -1;
+      if (nv && nop) { const na = this.glNets.a[i], nb = this.glNets.b[i]; if (na >= 0) { v = nv[na]; n = na; } if (!isFinite(v) && nb >= 0) { v = nv[nb]; n = nb; } }
+      vals[i] = !isFinite(v) ? UNKNOWN : pv ? pv[n] : v / vr;
     }
     // junctions (skipped at the box level of detail, like drawBase)
     const px = G * this.scale;
@@ -614,7 +648,7 @@ export class Editor {
     gl.setJunctions(js, () => { const a = new Float32Array(js.length * 2); js.forEach((j, i) => { a[2 * i] = j[0] * G; a[2 * i + 1] = j[1] * G; }); return a; });
     if (this.glJVals.length < js.length) this.glJVals = new Float32Array(js.length);
     if (nop && (this.glJ.key !== js || this.glJ.nop !== nop)) this.glJ = { key: js, nop, nets: Int32Array.from(js, j => netAt(nop, j[0], j[1])) };
-    for (let i = 0; i < js.length; i++) { const n = nv && nop ? this.glJ.nets[i] : -1; const v = n >= 0 ? nv![n] : NaN; this.glJVals[i] = isFinite(v) ? v / vr : UNKNOWN; }
+    for (let i = 0; i < js.length; i++) { const n = nv && nop ? this.glJ.nets[i] : -1; const v = n >= 0 ? nv![n] : NaN; this.glJVals[i] = !isFinite(v) ? UNKNOWN : pv ? pv[n] : v / vr; }
     const step = px >= 9 ? 1 : px >= 2.5 ? 5 : 25;
     gl.draw({ scale: this.scale, ox: this.ox, oy: this.oy, dpr: this.dpr }, vals, this.glJVals, { pitch: px * step, size: px >= 9 ? 1.5 : 1.2 });
   }
@@ -659,6 +693,53 @@ export class Editor {
       this.pen.ctx = keep.ctx; this.applyThemeToPen(); this.markDirty();
     }
     return { w, h };
+  }
+
+  /** New look current dots: round dots that stretch into dashes and brighten with the current (looks.ts), constant
+   *  spacing. Batched in DOT_BINS size bins: per bin one outline stroke and one core stroke. */
+  dotBuf: number[][] = Array.from({ length: DOT_BINS }, () => []);
+  drawNewDots(ctx: CanvasRenderingContext2D, doc: BscDoc, geo: Geometry, f: any, visible: (r: Rect) => boolean, vx0: number, vx1: number, vy0: number, vy1: number) {
+    const buf = this.dotBuf, S2 = DOT_SPACING;
+    for (const b of buf) b.length = 0;
+    doc.wires.forEach((w, i) => {
+      const cur = f.wireI[i];
+      if (!(Math.abs(cur) > I_MIN)) return;
+      const ax = w[0] * G, ay = w[1] * G, bx = w[2] * G, by = w[3] * G;
+      if (Math.max(ax, bx) < vx0 || Math.min(ax, bx) > vx1 || Math.max(ay, by) < vy0 || Math.min(ay, by) > vy1) return;
+      const len = Math.hypot(bx - ax, by - ay); if (len < 1) return;
+      const ux = (bx - ax) / len, uy = (by - ay) / len, a = buf[dotBin(cur)];
+      for (let t = ((this.wirePos[i] % S2) + S2) % S2; t < len; t += S2) a.push(ax + ux * t, ay + uy * t, ux, uy);
+    });
+    for (const g of geo.parts) {
+      if (!visible(g.hit)) continue;
+      const pi = f.pinI[g.idx];
+      for (const dp of g.dots) {
+        const cur = pi ? pi[dp.pin] : 0;
+        if (!(Math.abs(cur) > I_MIN)) continue;
+        const pts = dp.pts, a = buf[dotBin(cur)];
+        let t = ((dp.pos % S2) + S2) % S2, seg = 0, segStart = 0;
+        let segLen = Math.hypot(pts[2] - pts[0], pts[3] - pts[1]);
+        for (; t < dp.len; t += S2) {
+          if (dp.skip && t > dp.skip[0] && t < dp.skip[1]) continue;
+          while (t > segStart + segLen && seg < pts.length / 2 - 2) { segStart += segLen; seg++; segLen = Math.hypot(pts[seg * 2 + 2] - pts[seg * 2], pts[seg * 2 + 3] - pts[seg * 2 + 1]); }
+          const u = segLen ? (t - segStart) / segLen : 0;
+          const dx = pts[seg * 2 + 2] - pts[seg * 2], dy = pts[seg * 2 + 3] - pts[seg * 2 + 1];
+          a.push(pts[seg * 2] + dx * u, pts[seg * 2 + 1] + dy * u, segLen ? dx / segLen : 1, segLen ? dy / segLen : 0);
+        }
+      }
+    }
+    const [core, edge] = this.theme.light ? DOT_INK_LIGHT : DOT_INK_DARK;
+    ctx.lineCap = 'round';
+    for (let b = 0; b < DOT_BINS; b++) {
+      const a = buf[b]; if (!a.length) continue;
+      const p = dotShape(binLevel(b));
+      const half = Math.max(0, (p.length - p.width) / 2) + 0.01;
+      ctx.beginPath();
+      for (let k = 0; k < a.length; k += 4) { ctx.moveTo(a[k] - a[k + 2] * half, a[k + 1] - a[k + 3] * half); ctx.lineTo(a[k] + a[k + 2] * half, a[k + 1] + a[k + 3] * half); }
+      ctx.globalAlpha = Math.min(1, p.alpha + 0.3); ctx.strokeStyle = edge; ctx.lineWidth = p.width + 1.8; ctx.stroke();
+      ctx.globalAlpha = p.alpha; ctx.strokeStyle = core; ctx.lineWidth = p.width; ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.lineCap = 'square';
   }
 
   /** Reduced motion: one static arrowhead per wire / lead pointing along the current. */
