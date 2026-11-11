@@ -2384,6 +2384,70 @@
     "file": "digital-control/mcu-i2c-rtc-clock.bsc"
   },
   {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-dac-sine",
+    "name": "MCU makes a 500 Hz sine with its DAC",
+    "description": "A 20 kHz timer interrupt (every 50 us) steps a two-term recurrence that gives the next sample of a sine, and the 12-bit DAC puts it out: a 500 Hz staircase of 40 steps per period. R1 and C1 (2.2 kHz) smooth the steps into a clean sine on OUT.",
+    "file": "digital-control/mcu-dac-sine.bsc"
+  },
+  {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-servo-pot",
+    "name": "MCU drives a hobby servo from a pot",
+    "description": "U1 reads the pot and makes the servo pulse: 1 ms (0 degrees) to 2 ms (180 degrees), repeated every 20 ms by a 50 Hz PWM. With the wiper at 75 % the pulse is 1.75 ms and the horn turns from 90 to 135 degrees.",
+    "file": "digital-control/mcu-servo-pot.bsc"
+  },
+  {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-stepper-driver",
+    "name": "MCU steps a stepper motor through a dual H-bridge",
+    "description": "U1 runs the full-step sequence (both phases on, four states) on AIN1, AIN2, BIN1 and BIN2, one step every 5 ms. U2, a DRV8833-class dual H-bridge, turns them into plus and minus 12 V across the two windings of M1, a 200-step motor: 200 steps a second is one turn a second, 60 rpm.",
+    "file": "digital-control/mcu-stepper-driver.bsc"
+  },
+  {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-ntc-thermostat",
+    "name": "MCU thermostat: NTC sensor, relay and fan with hysteresis",
+    "description": "R1 and the 10 kohm NTC TH1 make a voltage that falls as the temperature rises. U1 reads it ten times a second, turns it into degrees with a straight-line table, and switches the relay K1 (and with it the 12 V fan) on above 30 C and off below 27 C. TH1 is at 32 C, so the fan runs.",
+    "file": "digital-control/mcu-ntc-thermostat.bsc"
+  },
+  {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-button-short-long",
+    "name": "MCU debounces a button: short press and long press",
+    "description": "U1 samples BTN every 1 ms and takes a new level only after 10 equal samples in a row, so contact bounce is ignored. A press shorter than 0.8 s toggles LED1 when it is released, a press held for 0.8 s toggles LED2 at once. V2 and S1 play the finger: a short press at 0.2 s and a long one at 1.0 s, each edge bouncing for about 1 ms.",
+    "file": "digital-control/mcu-button-short-long.bsc"
+  },
+  {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-spi-595-seven-segment",
+    "name": "MCU counts on a 7-segment display through a 74HC595",
+    "description": "U1 sends one byte over SPI every 100 ms: the segment pattern of the digit 0 to 9. The 74HC595 U2 shifts it in on SCK and copies it to its outputs when CS goes high again, so the display changes in one step. Its serial output QH' goes back to MISO: what U1 reads is the byte it sent the time before.",
+    "file": "digital-control/mcu-spi-595-seven-segment.bsc"
+  },
+  {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-uart-command-pwm",
+    "name": "MCU UART command parser sets a PWM",
+    "description": "U1 sends text commands at 9600 baud, D10, D50 and D90 each followed by a newline, one every 50 ms. U2 reads them a byte at a time: D starts a command, the digits build the number, the newline sets the duty of its 1 kHz LED PWM to that many percent. Anything else is ignored.",
+    "file": "digital-control/mcu-uart-command-pwm.bsc"
+  },
+  {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-touch-rc-timing",
+    "name": "MCU touch sensor by RC timing",
+    "description": "Every 1 ms U1 empties the pad, then charges it through R1 (1 Mohm) and times how long PAD takes to read high. The bare pad (C1, 10 pF) takes 12 us, a finger (C2, 20 pF more) makes it 36 us, so above 24 us the LED goes on. V2 and S1 play the finger: on for 5 ms of every 10 ms.",
+    "file": "digital-control/mcu-touch-rc-timing.bsc"
+  },
+  {
     "category": "Sensors",
     "family": "sensors",
     "slug": "wheatstone-strain-gauge",

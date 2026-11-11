@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "MCU touch sensor by RC timing",
+  "category": "Digital control",
+  "description": "Every 1 ms U1 empties the pad, then charges it through R1 (1 Mohm) and times how long PAD takes to read high. The bare pad (C1, 10 pF) takes 12 us, a finger (C2, 20 pF more) makes it 36 us, so above 24 us the LED goes on. V2 and S1 play the finger: on for 5 ms of every 10 ms.",
+  "sim": {"dt":1e-7,"speed":0.002,"vRange":3.3,"simulate":{"stop":0.025,"maxStep":0.000001}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[2,7]]},
+    {"id":"U1","type":"mcu","pins":[[30,9],[30,19],[27,14],[33,13],[33,15]],"p":{"code":"# Touch: charge time of the pad through R1, one measurement per ms\npin PAD in\npin CHG out\npin LED out\nt0 = 0\ndt = 0\ntouched = 0\n\nevery 1ms\n  CHG off            # empty the pad through R1\n  wait 200us\n  t0 = time\n  CHG on             # start charging it\nend\n\nwhen PAD rises       # PAD crossed the input threshold, 0.7 VDD\n  dt = time - t0\n  if dt > 24us and touched == 0\n    touched = 1\n    print \"touched, charge time\" round(dt * 1e7) / 10 \"us\"\n  else if dt < 24us and touched == 1\n    touched = 0\n    print \"released, charge time\" round(dt * 1e7) / 10 \"us\"\n  end\n  LED = touched\nend\n"}},
+    {"id":"GND2","type":"gnd","pins":[[30,21]]},
+    {"id":"R1","type":"res","pins":[[4,10],[8,10]],"p":{"r":1000000}},
+    {"id":"C1","type":"cap","pins":[[10,10],[10,14]],"p":{"c":1e-11}},
+    {"id":"GND3","type":"gnd","pins":[[10,15]]},
+    {"id":"S1","type":"vswitch","pins":[[13,11],[13,15],[15,12],[15,14]]},
+    {"id":"C2","type":"cap","pins":[[13,15],[13,19]],"p":{"c":2e-11}},
+    {"id":"GND4","type":"gnd","pins":[[13,20]]},
+    {"id":"V2","type":"vpulse","pins":[[19,12],[19,16]],"p":{"v1":0,"v2":1,"delay":0.0025,"rise":0.000001,"fall":0.000001,"width":0.005,"period":0.01}},
+    {"id":"GND5","type":"gnd","pins":[[17,18]]},
+    {"id":"R2","type":"res","pins":[[42,6],[42,10]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[42,12],[42,16]],"p":{"color":"red"}},
+    {"id":"GND6","type":"gnd","pins":[[42,17]]}
+  ],
+  "wires": [
+    [2,1,2,2], [2,6,2,7], [30,7,30,9], [30,19,30,21], [25,14,27,14], [33,13,35,13],
+    [33,15,35,15], [2,10,4,10], [8,10,10,10], [10,10,13,10], [13,10,16,10], [10,14,10,15],
+    [13,10,13,11], [13,19,13,20], [15,12,19,12], [15,14,15,17], [15,17,17,17], [17,17,19,17],
+    [19,16,19,17], [17,17,17,18], [42,5,42,6], [42,10,42,12], [42,16,42,17]
+  ],
+  "labels": [
+    {"name":"3V3","at":[2,1]},
+    {"name":"3V3","at":[30,7]},
+    {"name":"PAD","at":[25,14]},
+    {"name":"CHG","at":[35,13]},
+    {"name":"LED","at":[35,15]},
+    {"name":"CHG","at":[2,10]},
+    {"name":"PAD","at":[16,10]},
+    {"name":"LED","at":[42,5]}
+  ],
+  "probes": [
+    {"label":"V PAD","kind":"v","at":[10,10]},
+    {"label":"V CHG","kind":"v","at":[2,10]},
+    {"label":"I LED","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[0,-6.5],"text":"WHAT IT DOES: a touch button with no moving parts: the MCU measures the capacitance of a metal pad by timing how long it takes to\ncharge, and a finger on the pad adds capacitance.\n\nHOW IT WORKS: every 1 ms U1 sets CHG low for 200 us to empty the pad, notes the time and sets CHG high. The pad then charges through R1\n(1 Mohm) towards 3.3 V with the time constant R x C. PAD is an input and reads high when the pad passes 0.7 x 3.3 V = 2.31 V, which\ntakes ln(1 / 0.3) = 1.2 time constants. The \"when PAD rises\" block runs at that instant and works out dt. The bare pad, C1 = 10 pF,\ntakes 1.2 x 1 Mohm x 10 pF = 12 us. A finger (C2, 20 pF, connected by S1) makes it 30 pF and 36 us. Above 24 us, midway, U1 counts a\ntouch and lights the LED. V2 and S1 stand in for the finger: they touch from 2.5 to 7.5 ms of every 10 ms.","explain":true},
+    {"kind":"text","at":[0,23],"text":"WATCH: after each rising edge of V CHG, V PAD rises as an RC curve and crosses 2.31 V after 12.0 us untouched, 36.0 us touched. V LED\ngoes high at 3.2 ms, the first measurement after the touch, and low at 8.2 ms. The Console prints \"touched, charge time 36 us\" and\n\"released, charge time 12 us\".\n\nTRY: make C2 5 pF, a light touch through a plastic cover. The time is only 18 us, below 24, and the LED stays off. Lower the 24us in\nthe code to 15us and it works again.","explain":true},
+    {"kind":"text","at":[3,12.5],"text":"R1 charges the\npad C1.","explain":true},
+    {"kind":"text","at":[15,19.5],"text":"S1 and C2 are the\nfinger.","explain":true}
+  ]
+}

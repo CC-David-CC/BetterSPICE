@@ -1,0 +1,52 @@
+{
+  "bsc": 1,
+  "name": "MCU steps a stepper motor through a dual H-bridge",
+  "category": "Digital control",
+  "description": "U1 runs the full-step sequence (both phases on, four states) on AIN1, AIN2, BIN1 and BIN2, one step every 5 ms. U2, a DRV8833-class dual H-bridge, turns them into plus and minus 12 V across the two windings of M1, a 200-step motor: 200 steps a second is one turn a second, 60 rpm.",
+  "sim": {"dt":0.00001,"speed":0.2,"vRange":12,"simulate":{"stop":0.1,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[2,7]]},
+    {"id":"V2","type":"vdc","pins":[[8,2],[8,6]],"p":{"v":12}},
+    {"id":"GND2","type":"gnd","pins":[[8,7]]},
+    {"id":"U1","type":"mcu","pins":[[16,8],[16,22],[19,12],[19,14],[19,16],[19,18]],"p":{"code":"# Full steps, both phases on: A+B+, A-B+, A-B-, A+B-\npin AIN1 out\npin AIN2 out\npin BIN1 out\npin BIN2 out\ns = 0\n\nevery 5ms           # 200 steps a second\n  AIN1 = s == 0 or s == 3\n  AIN2 = s == 1 or s == 2\n  BIN1 = s == 0 or s == 1\n  BIN2 = s == 2 or s == 3\n  s = (s + 1) % 4\nend\n"}},
+    {"id":"GND3","type":"gnd","pins":[[14,22]]},
+    {"id":"U2","type":"hbridge2","variant":"in_in","pins":[[32,12],[32,14],[32,16],[32,18],[40,13],[40,15],[40,17],[40,19],[36,8],[36,24],[32,20]]},
+    {"id":"GND4","type":"gnd","pins":[[36,26]]},
+    {"id":"M1","type":"stepper","variant":"bipolar","pins":[[49,13],[49,15],[49,17],[49,19]],"p":{"r_phase":30,"l_phase":0.03,"i_rated":0.4,"t_hold":0.26}},
+    {"id":"RA","type":"res","pins":[[41,13],[45,13]],"p":{"r":0.5}},
+    {"id":"RB","type":"res","pins":[[41,17],[45,17]],"p":{"r":0.5}}
+  ],
+  "wires": [
+    [2,1,2,2], [2,6,2,7], [8,1,8,2], [8,6,8,7], [14,8,16,8], [14,22,16,22],
+    [19,12,21,12], [19,14,21,14], [19,16,21,16], [19,18,21,18], [30,12,32,12], [30,14,32,14],
+    [30,16,32,16], [30,18,32,18], [30,20,32,20], [36,6,36,8], [36,24,36,26], [40,13,41,13],
+    [45,13,49,13], [40,15,49,15], [40,17,41,17], [45,17,49,17], [40,19,49,19]
+  ],
+  "labels": [
+    {"name":"3V3","at":[2,1]},
+    {"name":"V12","at":[8,1]},
+    {"name":"3V3","at":[14,8]},
+    {"name":"AIN1","at":[21,12]},
+    {"name":"AIN2","at":[21,14]},
+    {"name":"BIN1","at":[21,16]},
+    {"name":"BIN2","at":[21,18]},
+    {"name":"AIN1","at":[30,12]},
+    {"name":"AIN2","at":[30,14]},
+    {"name":"BIN1","at":[30,16]},
+    {"name":"BIN2","at":[30,18]},
+    {"name":"3V3","at":[30,20]},
+    {"name":"V12","at":[36,6]}
+  ],
+  "probes": [
+    {"label":"V AIN1","kind":"v","at":[21,12]},
+    {"label":"I phase A","kind":"i","part":"RA"},
+    {"label":"I phase B","kind":"i","part":"RB"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[0,-6.5],"text":"WHAT IT DOES: turns a stepper motor at one revolution a second, the way a 3D printer or a camera slider moves an axis: by switching the\ncurrent in its two windings in a fixed order.\n\nHOW IT WORKS: M1 has two windings, A and B, and 200 steps a turn. Each time the current in one winding reverses, the rotor moves one step,\n1.8 degrees. U1 runs the full-step sequence with both windings on: A+B+, A-B+, A-B-, A+B-, one state every 5 ms. U2, a dual H-bridge like\nthe DRV8833, puts 12 V across winding A one way when AIN1 is high and AIN2 low and the other way round for the opposite, and does the same\nfor B with BIN1 and BIN2. 200 steps a second at 200 steps a turn is 60 rpm. The winding current rises with the time constant L / R = 30 mH /\n31 ohm = 1 ms, so it settles well inside each 5 ms step. RA and RB (0.5 ohm) are the motor leads and carry the current probes.","explain":true},
+    {"kind":"text","at":[0,28],"text":"WATCH: V AIN1 is a 50 Hz square wave, high 10 ms and low 10 ms. I phase A and I phase B swing between plus and minus 0.38 A (12 V / 31.2\nohm), B 5 ms behind A. Each reversal passes zero 0.8 ms after the switch, and the current then wobbles between 0.36 and 0.41 A: that is the\nvoltage the moving rotor induces as it settles on the new step. Select M1: after 1.5 s it has made 300 steps and turned 540 degrees.\n\nTRY: swap the lines BIN1 = ... and BIN2 = ... in the code. Winding B now leads A and M1 turns the other way.","explain":true},
+    {"kind":"text","at":[20,21],"text":"U1 runs the\nstep sequence.","explain":true},
+    {"kind":"text","at":[42,21],"text":"U2 turns each logic pair\ninto plus or minus 12 V\non a winding.","explain":true}
+  ]
+}

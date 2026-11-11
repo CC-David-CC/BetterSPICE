@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "MCU UART command parser sets a PWM",
+  "category": "Digital control",
+  "description": "U1 sends text commands at 9600 baud, D10, D50 and D90 each followed by a newline, one every 50 ms. U2 reads them a byte at a time: D starts a command, the digits build the number, the newline sets the duty of its 1 kHz LED PWM to that many percent. Anything else is ignored.",
+  "sim": {"dt":0.000002,"speed":0.05,"vRange":3.3,"simulate":{"stop":0.2,"maxStep":0.00001}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[2,7]]},
+    {"id":"U1","type":"mcu","pins":[[16,10],[16,18],[20,14],[12,14]],"p":{"code":"# Sender: a text command every 50 ms\nbus U uart TX RX 9600\nk = 0\n\nloop\n  if k == 0\n    send U \"D10\" 10      # 10 = newline\n  else if k == 1\n    send U \"D50\" 10\n  else\n    send U \"D90\" 10\n  end\n  k = (k + 1) % 3\n  wait 50ms\nend\n"}},
+    {"id":"GND2","type":"gnd","pins":[[16,20]]},
+    {"id":"U2","type":"mcu","pins":[[40,9],[40,19],[43,13],[37,14],[43,15]],"p":{"code":"# Parser: D, then digits, then a newline\nbus U uart TX RX 9600\npin LED pwm 1kHz\nn = 0\nok = 0\n\nwhen U gets\n  c = U.byte\n  if c == 68                     # D: a new command\n    n = 0\n    ok = 1\n  else if c >= 48 and c <= 57   # a digit 0 to 9\n    n = n * 10 + c - 48\n  else if c == 10 and ok == 1   # newline: carry it out\n    LED = clamp(n, 0, 100) / 100\n    print \"duty\" n \"%\"\n    ok = 0\n  else\n    ok = 0                       # not a command: wait for the next D\n  end\nend\n"}},
+    {"id":"GND3","type":"gnd","pins":[[40,21]]},
+    {"id":"R1","type":"res","pins":[[50,8],[50,12]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[50,14],[50,18]],"p":{"color":"red"}},
+    {"id":"GND4","type":"gnd","pins":[[50,19]]}
+  ],
+  "wires": [
+    [2,1,2,2], [2,6,2,7], [16,8,16,10], [16,18,16,20], [20,14,22,14], [10,14,12,14],
+    [40,7,40,9], [40,19,40,21], [43,13,45,13], [35,14,37,14], [43,15,45,15], [50,7,50,8],
+    [50,12,50,14], [50,18,50,19]
+  ],
+  "labels": [
+    {"name":"3V3","at":[2,1]},
+    {"name":"3V3","at":[16,8]},
+    {"name":"U1TX","at":[22,14]},
+    {"name":"U2TX","at":[10,14]},
+    {"name":"3V3","at":[40,7]},
+    {"name":"U2TX","at":[45,13]},
+    {"name":"U1TX","at":[35,14]},
+    {"name":"LED","at":[45,15]},
+    {"name":"LED","at":[50,7]}
+  ],
+  "probes": [
+    {"label":"V TX","kind":"v","at":[22,14]},
+    {"label":"V LED","kind":"v","at":[50,7]},
+    {"label":"I LED","kind":"i","part":"D1"}
+  ],
+  "logic": {"decoders":[{"kind":"uart","ch":{"line":"U1.TX"},"uart":{"baud":9600,"bits":8,"parity":"none","stop":1,"invert":false,"msbFirst":false}}]},
+  "graphics": [
+    {"kind":"text","at":[0,-5.8],"text":"WHAT IT DOES: one microcontroller sets the LED brightness of another by sending it text commands over a serial line, the way a PC or a main\nboard talks to a module: \"D50\" followed by a newline means duty 50 %.\n\nHOW IT WORKS: U1 sends \"D10\", \"D50\" and \"D90\" in turn, each followed by a newline (byte 10), one every 50 ms at 9600 baud: 4 bytes of 1.04\nms each. U2 cannot read a whole word at once: its \"when U gets\" block runs once for each byte. A D (68) starts a command and clears the\nnumber. Each digit 0 to 9 (bytes 48 to 57) is added to it: n = n x 10 + digit, so 5 then 0 gives 50. The newline carries the command out:\nLED = n / 100, the duty of a 1 kHz PWM. Any other byte cancels the command, so noise or a typing mistake never sets a wrong value.","explain":true},
+    {"kind":"text","at":[0,23],"text":"WATCH: V TX shows a burst of four bytes, 4.2 ms long, every 54 ms. The first command is complete at 4.1 ms and the PWM changes at the start\nof its next period, 5 ms: V LED is high 0.1 ms in each 1 ms. After the second command (at 58 ms) it is high 0.5 ms, after the third 0.9 ms.\nI LED averages 0.43, 2.1 and 3.9 mA (the duty times 4.3 mA). The Console prints each new duty, and the Logic tab's UART decoder shows the\nbytes 0x44 0x31 0x30 0x0A (D, 1, 0, newline).\n\nTRY: change \"D90\" to \"X90\". U2 ignores it and the LED stays at 50 % for that turn.","explain":true},
+    {"kind":"text","at":[6,18],"text":"U1 sends the\ncommands.","explain":true},
+    {"kind":"text","at":[44,18],"text":"U2 parses them\nbyte by byte.","explain":true}
+  ]
+}

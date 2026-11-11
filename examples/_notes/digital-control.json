@@ -648,5 +648,277 @@
    "wrap": 26,
    "text": "R1, C1, R2 and C2 average the bit stream back into an analog voltage."
   }
+ ],
+ "mcu-dac-sine": [
+  {
+   "at": [
+    0,
+    -8.8
+   ],
+   "wrap": 103,
+   "text": "WHAT IT DOES: makes a 500 Hz sine wave out of numbers, the way a signal generator or an audio player does: a timer interrupt works out one sample at a time and the DAC turns each one into a voltage.\n\nHOW IT WORKS: \"every 50us\" is a timer interrupt that runs 20,000 times a second, so one period of 500 Hz gets 40 samples. The language has no sin(), so each new sample comes from the two before it: y = k x y1 - y2, with k = 2 cos(2 pi x 500 Hz / 20 kHz) = 1.9754. Started at y1 = 0 and y2 = sin(-2 pi / 40), this gives sin(2 pi x 500 Hz x t), one sample per call. OUT = 1.65 V + 1.5 V x y centres the sine in the 3.3 V supply. The 12-bit DAC rounds each value to one of 4096 steps of 0.8 mV and holds it until the next call, so DAC is a staircase. R1 and C1 are a low-pass filter with its corner at 1 / (2 pi x 3.4 kohm x 22 nF) = 2.1 kHz (R1 plus the DAC's own 100 ohm): it passes 500 Hz and smooths away the 20 kHz steps."
+  },
+  {
+   "at": [
+    0,
+    17
+   ],
+   "wrap": 103,
+   "text": "WATCH: V DAC is a staircase from 0.15 to 3.15 V, 40 steps in each 2 ms period. V OUT is a smooth sine of 1.46 V amplitude around 1.65 V (1.5 V times 0.97, the filter's gain at 500 Hz), 13 degrees behind. In Analysis, the FFT of V DAC shows the 500 Hz line and the sampling images at 19.5 and 20.5 kHz, 37 mV each (-32 dBV, the sine itself is 0 dBV). On V OUT the filter has cut them to 4 mV (-51 dBV).\n\nTRY: in the code, set k = 1.90211303 and y2 = -0.30901699 (the same formulas with 20 samples a period). The output is now 1 kHz, and V OUT drops to 1.36 V because the filter passes only 0.90 of it."
+  },
+  {
+   "at": [
+    22,
+    4.5
+   ],
+   "wrap": 26,
+   "text": "U1's timer interrupt computes each sample, the DAC puts it out."
+  },
+  {
+   "at": [
+    20.5,
+    12
+   ],
+   "wrap": 14,
+   "text": "R1 and C1 smooth the 20 kHz steps."
+  }
+ ],
+ "mcu-servo-pot": [
+  {
+   "at": [
+    0,
+    -6.5
+   ],
+   "wrap": 116,
+   "text": "WHAT IT DOES: sets the angle of a hobby servo from a potentiometer, as on a model plane's rudder or a pan-and-tilt camera mount.\n\nHOW IT WORKS: an RC servo reads the width of a pulse that comes every 20 ms: 1 ms means 0 degrees, 2 ms means 180 degrees and 1.5 ms the middle. U1's SERVO pin is a 50 Hz PWM, so its period is 20 ms and the duty sets the pulse width: duty = width / 20 ms. Every 20 ms U1 reads POT and sets the width to 1 ms + 1 ms x POT / 3.3 V. Inside M1 a motor turns the horn towards the angle the pulse asks for, at up to 600 degrees a second, and draws up to 0.8 A from the 5 V supply while it moves. R1 is the 0.1 ohm supply lead, so its current is the servo's."
+  },
+  {
+   "at": [
+    0,
+    23
+   ],
+   "wrap": 116,
+   "text": "WATCH: V POT is 2.47 V (RV1 at 75 %). V SERVO is a 3.3 V pulse of 1.75 ms every 20 ms, a duty of 8.7 %. The horn starts at 90 degrees and turns to 134.5: I servo jumps to 0.8 A at 22 ms, once the first pulse has been measured, stays there until 79 ms (10 degrees from the target) and then falls back to the 6 mA idle current as the horn settles. Select M1 to see its angle, 135 degrees.\n\nTRY: set RV1's position to 0.25. The pulse becomes 1.25 ms and the horn turns back to 45 degrees."
+  },
+  {
+   "at": [
+    0,
+    12
+   ],
+   "wrap": 22,
+   "text": "RV1 sets POT from 0 to 3.3 V."
+  },
+  {
+   "at": [
+    24,
+    9
+   ],
+   "wrap": 22,
+   "text": "U1 makes a 1 to 2 ms pulse every 20 ms."
+  }
+ ],
+ "mcu-stepper-driver": [
+  {
+   "at": [
+    0,
+    -6.5
+   ],
+   "wrap": 140,
+   "text": "WHAT IT DOES: turns a stepper motor at one revolution a second, the way a 3D printer or a camera slider moves an axis: by switching the current in its two windings in a fixed order.\n\nHOW IT WORKS: M1 has two windings, A and B, and 200 steps a turn. Each time the current in one winding reverses, the rotor moves one step, 1.8 degrees. U1 runs the full-step sequence with both windings on: A+B+, A-B+, A-B-, A+B-, one state every 5 ms. U2, a dual H-bridge like the DRV8833, puts 12 V across winding A one way when AIN1 is high and AIN2 low and the other way round for the opposite, and does the same for B with BIN1 and BIN2. 200 steps a second at 200 steps a turn is 60 rpm. The winding current rises with the time constant L / R = 30 mH / 31 ohm = 1 ms, so it settles well inside each 5 ms step. RA and RB (0.5 ohm) are the motor leads and carry the current probes."
+  },
+  {
+   "at": [
+    0,
+    28
+   ],
+   "wrap": 140,
+   "text": "WATCH: V AIN1 is a 50 Hz square wave, high 10 ms and low 10 ms. I phase A and I phase B swing between plus and minus 0.38 A (12 V / 31.2 ohm), B 5 ms behind A. Each reversal passes zero 0.8 ms after the switch, and the current then wobbles between 0.36 and 0.41 A: that is the voltage the moving rotor induces as it settles on the new step. Select M1: after 1.5 s it has made 300 steps and turned 540 degrees.\n\nTRY: swap the lines BIN1 = ... and BIN2 = ... in the code. Winding B now leads A and M1 turns the other way."
+  },
+  {
+   "at": [
+    20,
+    21
+   ],
+   "wrap": 14,
+   "text": "U1 runs the step sequence."
+  },
+  {
+   "at": [
+    42,
+    21
+   ],
+   "wrap": 24,
+   "text": "U2 turns each logic pair into plus or minus 12 V on a winding."
+  }
+ ],
+ "mcu-ntc-thermostat": [
+  {
+   "at": [
+    0,
+    -7.2
+   ],
+   "wrap": 140,
+   "text": "WHAT IT DOES: a thermostat that switches a 12 V fan on when it gets warm and off again when it has cooled, like the fan control in a power supply or a cabinet.\n\nHOW IT WORKS: TH1 is a 10 kohm NTC thermistor (B = 3950): its resistance falls as it warms, from 10 kohm at 25 C to 7.3 kohm at 32 C. Under R1 it gives TEMP = 3.3 V x R(TH1) / (10 kohm + R(TH1)): 1.84 V at 20 C, 1.47 V at 30 C. Ten times a second U1 reads TEMP and turns it into degrees with straight lines between table points 10 C apart, which stay within 0.3 C of the real curve. At 30 C or more it sets fan = 1, at 27 C or less fan = 0, and in between it keeps the last value. That 3 C gap is the hysteresis: it stops the fan from clicking on and off at every small change. FAN drives M1, which pulls 30 mA through the 400 ohm coil of relay K1, and K1's contact puts 12 V on the fan M2. D1 takes the coil current when M1 turns off, D2 the fan current when the contact opens. R2 keeps M1 off while U1 starts up and its pin floats."
+  },
+  {
+   "at": [
+    0,
+    28
+   ],
+   "wrap": 140,
+   "text": "WATCH: V TEMP is 1.397 V: TH1 is at 32 C, plus 0.1 C from its own heating, and the table reads 32.2 C (the Console shows it). At 0.1 s, U1's first reading, V RLY goes to 3.3 V and I coil rises to 30 mA. The contact closes 5 ms later, the relay's operate time: I fan jumps to 0.97 A as the fan starts and falls to 93 mA as it comes up to speed.\n\nTRY: lower TH1's temperature to 28 C while it runs. TH1 follows within a few seconds (its time constant is 1 s) and the fan stays on, because 28 C is above 27. At 26 C it goes off, and it comes on again only above 30 C."
+  },
+  {
+   "at": [
+    6,
+    20.5
+   ],
+   "wrap": 16,
+   "text": "R1 and TH1 turn the temperature into TEMP."
+  },
+  {
+   "at": [
+    46,
+    22.5
+   ],
+   "wrap": 18,
+   "text": "M1 switches K1's coil, D1 catches its current."
+  }
+ ],
+ "mcu-button-short-long": [
+  {
+   "at": [
+    0,
+    -7.2
+   ],
+   "wrap": 135,
+   "text": "WHAT IT DOES: gives one button two jobs, as on a bike light or a kitchen timer: a short press toggles LED1, holding it for 0.8 s toggles LED2. It also shows how firmware ignores contact bounce.\n\nHOW IT WORKS: when a button's contacts close or open they bounce for a few ms, so the pin sees several presses. U1 samples BTN once a millisecond and keeps its own debounced level, stable. Only when BTN has differed from stable for 10 samples in a row does it take the new level, and every bounce starts the count again. When stable goes low a press begins and held counts its milliseconds. If the button comes up before held reaches 800, it was a short press and LED1 toggles. If held reaches 800 while the button is still down, LED2 toggles at once, without waiting for the release, and the release then does nothing. V2 and S1 stand in for the finger: S1 closes from 0.2 to 0.35 s (short) and from 1.0 to 2.2 s (long), each edge with three 0.2 ms bounces, and the pattern repeats every 3 s."
+  },
+  {
+   "at": [
+    0,
+    25
+   ],
+   "wrap": 135,
+   "text": "WATCH: V BTN falls at 0.2 s and bounces three times in 1.2 ms. LED1 lights at 0.36 s, 9 ms after the last bounce of the release: a short press of 150 ms. The long press starts at 1.0 s and LED2 lights at 1.81 s, 0.8 s after the press was taken, while the button is still held. I LED1 is 3.4 mA (green), I LED2 4.3 mA (red). The Console prints each press. In the live view the pattern repeats, so each LED toggles once every 3 s.\n\nTRY: change both 800s in the code to 300. The 150 ms press still counts as short, and LED2 now lights at 1.31 s."
+  },
+  {
+   "at": [
+    1,
+    13
+   ],
+   "wrap": 16,
+   "text": "V2 and S1 press the button."
+  },
+  {
+   "at": [
+    29,
+    19
+   ],
+   "wrap": 20,
+   "text": "U1 debounces BTN and times each press."
+  }
+ ],
+ "mcu-spi-595-seven-segment": [
+  {
+   "at": [
+    0,
+    -8.0
+   ],
+   "wrap": 140,
+   "text": "WHAT IT DOES: counts from 0 to 9 on a 7-segment display with only three MCU pins, the way many clocks and meters drive their digits: through a shift register.\n\nHOW IT WORKS: a 7-segment digit is eight LEDs, the segments a to g and the dot. U1 looks up the pattern of the digit, for example 0x3F for 0: bits 0 to 5 set, so segments a to f light and g stays off. \"send S p\" clocks the byte out over SPI at 100 kHz, the highest bit first: MOSI sets each bit while SCK is low, and U2, a 74HC595, shifts it in at each rising edge of SCK. After 8 bits, bit 0 sits in the first stage, which drives QA, and bit 7 in QH. While LATCH (CS) is low the outputs keep the old digit. When U1 raises it after the last bit, the rising edge on RCLK copies all eight stages to QA to QH at once, so the display changes in one step. Each output lights its segment through 330 ohm. QH' is the last stage of the shift register: it goes back to MISO, so the byte U1 reads during a send is the one it sent the time before. R9 holds CS high while U1 starts."
+  },
+  {
+   "at": [
+    0,
+    32
+   ],
+   "wrap": 140,
+   "text": "WATCH: every 100 ms LATCH goes low for 90 us while SCK clocks 8 bits of 10 us. The display steps 0, 1, 2 ... 9 and starts again after 1 s. A lit segment carries 3.6 mA: QA is 3.12 V and the LED takes 1.95 V, (3.12 V - 1.95 V) / 330 ohm. The Console prints each digit with the byte sent and the byte read back (digit 2: sent 91, read back 6). The Logic tab's SPI decoder shows the same bytes on MOSI and MISO.\n\nTRY: change 0x6F (the 9) to 0xEF. QH now lights the dot after the 9."
+  },
+  {
+   "at": [
+    3,
+    24.5
+   ],
+   "wrap": 22,
+   "text": "U1 sends each digit pattern over SPI."
+  },
+  {
+   "at": [
+    44,
+    4.5
+   ],
+   "wrap": 30,
+   "text": "R1 to R8 set each segment's current."
+  }
+ ],
+ "mcu-uart-command-pwm": [
+  {
+   "at": [
+    0,
+    -5.8
+   ],
+   "wrap": 140,
+   "text": "WHAT IT DOES: one microcontroller sets the LED brightness of another by sending it text commands over a serial line, the way a PC or a main board talks to a module: \"D50\" followed by a newline means duty 50 %.\n\nHOW IT WORKS: U1 sends \"D10\", \"D50\" and \"D90\" in turn, each followed by a newline (byte 10), one every 50 ms at 9600 baud: 4 bytes of 1.04 ms each. U2 cannot read a whole word at once: its \"when U gets\" block runs once for each byte. A D (68) starts a command and clears the number. Each digit 0 to 9 (bytes 48 to 57) is added to it: n = n x 10 + digit, so 5 then 0 gives 50. The newline carries the command out: LED = n / 100, the duty of a 1 kHz PWM. Any other byte cancels the command, so noise or a typing mistake never sets a wrong value."
+  },
+  {
+   "at": [
+    0,
+    23
+   ],
+   "wrap": 140,
+   "text": "WATCH: V TX shows a burst of four bytes, 4.2 ms long, every 54 ms. The first command is complete at 4.1 ms and the PWM changes at the start of its next period, 5 ms: V LED is high 0.1 ms in each 1 ms. After the second command (at 58 ms) it is high 0.5 ms, after the third 0.9 ms. I LED averages 0.43, 2.1 and 3.9 mA (the duty times 4.3 mA). The Console prints each new duty, and the Logic tab's UART decoder shows the bytes 0x44 0x31 0x30 0x0A (D, 1, 0, newline).\n\nTRY: change \"D90\" to \"X90\". U2 ignores it and the LED stays at 50 % for that turn."
+  },
+  {
+   "at": [
+    6,
+    18
+   ],
+   "wrap": 16,
+   "text": "U1 sends the commands."
+  },
+  {
+   "at": [
+    44,
+    18
+   ],
+   "wrap": 16,
+   "text": "U2 parses them byte by byte."
+  }
+ ],
+ "mcu-touch-rc-timing": [
+  {
+   "at": [
+    0,
+    -6.5
+   ],
+   "wrap": 135,
+   "text": "WHAT IT DOES: a touch button with no moving parts: the MCU measures the capacitance of a metal pad by timing how long it takes to charge, and a finger on the pad adds capacitance.\n\nHOW IT WORKS: every 1 ms U1 sets CHG low for 200 us to empty the pad, notes the time and sets CHG high. The pad then charges through R1 (1 Mohm) towards 3.3 V with the time constant R x C. PAD is an input and reads high when the pad passes 0.7 x 3.3 V = 2.31 V, which takes ln(1 / 0.3) = 1.2 time constants. The \"when PAD rises\" block runs at that instant and works out dt. The bare pad, C1 = 10 pF, takes 1.2 x 1 Mohm x 10 pF = 12 us. A finger (C2, 20 pF, connected by S1) makes it 30 pF and 36 us. Above 24 us, midway, U1 counts a touch and lights the LED. V2 and S1 stand in for the finger: they touch from 2.5 to 7.5 ms of every 10 ms."
+  },
+  {
+   "at": [
+    0,
+    23
+   ],
+   "wrap": 135,
+   "text": "WATCH: after each rising edge of V CHG, V PAD rises as an RC curve and crosses 2.31 V after 12.0 us untouched, 36.0 us touched. V LED goes high at 3.2 ms, the first measurement after the touch, and low at 8.2 ms. The Console prints \"touched, charge time 36 us\" and \"released, charge time 12 us\".\n\nTRY: make C2 5 pF, a light touch through a plastic cover. The time is only 18 us, below 24, and the LED stays off. Lower the 24us in the code to 15us and it works again."
+  },
+  {
+   "at": [
+    3,
+    12.5
+   ],
+   "wrap": 16,
+   "text": "R1 charges the pad C1."
+  },
+  {
+   "at": [
+    15,
+    19.5
+   ],
+   "wrap": 20,
+   "text": "S1 and C2 are the finger."
+  }
  ]
 }

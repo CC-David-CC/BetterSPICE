@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "MCU debounces a button: short press and long press",
+  "category": "Digital control",
+  "description": "U1 samples BTN every 1 ms and takes a new level only after 10 equal samples in a row, so contact bounce is ignored. A press shorter than 0.8 s toggles LED1 when it is released, a press held for 0.8 s toggles LED2 at once. V2 and S1 play the finger: a short press at 0.2 s and a long one at 1.0 s, each edge bouncing for about 1 ms.",
+  "sim": {"dt":0.00001,"speed":0.5,"vRange":3.3,"simulate":{"stop":2.5,"maxStep":0.00005}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[2,7]]},
+    {"id":"V2","type":"vpwl","pins":[[8,17],[8,21]],"p":{"points":[[0,0],[0.2,0],[0.20001000000000002,1],[0.20020000000000002,1],[0.20021000000000003,0],[0.20040000000000002,0],[0.20041000000000003,1],[0.20060000000000003,1],[0.20061000000000004,0],[0.2008,0],[0.20081000000000002,1],[0.201,1],[0.20101000000000002,0],[0.20120000000000002,0],[0.20121000000000003,1],[0.35,1],[0.35001,0],[0.35019999999999996,0],[0.35020999999999997,1],[0.3504,1],[0.35041,0],[0.35059999999999997,0],[0.35061,1],[0.3508,1],[0.35081,0],[0.351,0],[0.35101,1],[0.35119999999999996,1],[0.35120999999999997,0],[1,0],[1.00001,1],[1.0002,1],[1.00021,0],[1.0004,0],[1.00041,1],[1.0006,1],[1.00061,0],[1.0008,0],[1.00081,1],[1.001,1],[1.00101,0],[1.0012,0],[1.0012100000000002,1],[2.2,1],[2.2000100000000002,0],[2.2002,0],[2.20021,1],[2.2004,1],[2.20041,0],[2.2006,0],[2.20061,1],[2.2008,1],[2.20081,0],[2.201,0],[2.20101,1],[2.2012,1],[2.20121,0],[3,0]],"r":0}},
+    {"id":"S1","type":"vswitch","pins":[[14,16],[14,20],[12,17],[12,19]]},
+    {"id":"GND2","type":"gnd","pins":[[11,23]]},
+    {"id":"U1","type":"mcu","pins":[[24,9],[24,19],[21,14],[27,13],[27,15]],"p":{"code":"# Short press toggles LED1, a press held 0.8 s toggles LED2\npin BTN in pullup\npin LED1 out\npin LED2 out\nstable = 1        # debounced level of BTN (1 = released)\ncount = 0         # equal samples in a row\nheld = 0          # ms the button has been down\n\nevery 1ms\n  if BTN != stable\n    count = count + 1\n    if count >= 10                # 10 ms without bounce: a new level\n      stable = BTN\n      count = 0\n      if stable == 0\n        held = 0                  # pressed\n      else if held < 800\n        LED1 toggle               # released before 0.8 s: short press\n        print \"short press,\" held \"ms\"\n      end\n    end\n  else\n    count = 0                     # bounce: start counting again\n  end\n  if stable == 0\n    held = held + 1\n    if held == 800\n      LED2 toggle                 # long press: acts while still held\n      print \"long press\"\n    end\n  end\nend\n"}},
+    {"id":"GND3","type":"gnd","pins":[[24,21]]},
+    {"id":"R1","type":"res","pins":[[36,6],[36,10]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[36,12],[36,16]],"p":{"color":"green"}},
+    {"id":"GND4","type":"gnd","pins":[[36,17]]},
+    {"id":"R2","type":"res","pins":[[42,6],[42,10]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[42,12],[42,16]],"p":{"color":"red"}},
+    {"id":"GND5","type":"gnd","pins":[[42,17]]}
+  ],
+  "wires": [
+    [2,1,2,2], [2,6,2,7], [8,17,12,17], [12,19,12,22], [12,22,14,22], [14,20,14,22],
+    [8,21,8,22], [8,22,11,22], [11,22,12,22], [11,22,11,23], [14,14,14,16], [24,7,24,9],
+    [24,19,24,21], [19,14,21,14], [27,13,29,13], [27,15,29,15], [36,5,36,6], [36,10,36,12],
+    [36,16,36,17], [42,5,42,6], [42,10,42,12], [42,16,42,17]
+  ],
+  "labels": [
+    {"name":"3V3","at":[2,1]},
+    {"name":"BTN","at":[14,14]},
+    {"name":"3V3","at":[24,7]},
+    {"name":"BTN","at":[19,14]},
+    {"name":"LED1","at":[29,13]},
+    {"name":"LED2","at":[29,15]},
+    {"name":"LED1","at":[36,5]},
+    {"name":"LED2","at":[42,5]}
+  ],
+  "probes": [
+    {"label":"V BTN","kind":"v","at":[14,14]},
+    {"label":"I LED1","kind":"i","part":"D1"},
+    {"label":"I LED2","kind":"i","part":"D2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[0,-7.2],"text":"WHAT IT DOES: gives one button two jobs, as on a bike light or a kitchen timer: a short press toggles LED1, holding it for 0.8 s\ntoggles LED2. It also shows how firmware ignores contact bounce.\n\nHOW IT WORKS: when a button's contacts close or open they bounce for a few ms, so the pin sees several presses. U1 samples BTN once a\nmillisecond and keeps its own debounced level, stable. Only when BTN has differed from stable for 10 samples in a row does it take the\nnew level, and every bounce starts the count again. When stable goes low a press begins and held counts its milliseconds. If the button\ncomes up before held reaches 800, it was a short press and LED1 toggles. If held reaches 800 while the button is still down, LED2\ntoggles at once, without waiting for the release, and the release then does nothing. V2 and S1 stand in for the finger: S1 closes from\n0.2 to 0.35 s (short) and from 1.0 to 2.2 s (long), each edge with three 0.2 ms bounces, and the pattern repeats every 3 s.","explain":true},
+    {"kind":"text","at":[0,25],"text":"WATCH: V BTN falls at 0.2 s and bounces three times in 1.2 ms. LED1 lights at 0.36 s, 9 ms after the last bounce of the release: a\nshort press of 150 ms. The long press starts at 1.0 s and LED2 lights at 1.81 s, 0.8 s after the press was taken, while the button is\nstill held. I LED1 is 3.4 mA (green), I LED2 4.3 mA (red). The Console prints each press. In the live view the pattern repeats, so each\nLED toggles once every 3 s.\n\nTRY: change both 800s in the code to 300. The 150 ms press still counts as short, and LED2 now lights at 1.31 s.","explain":true},
+    {"kind":"text","at":[1,13],"text":"V2 and S1 press\nthe button.","explain":true},
+    {"kind":"text","at":[29,19],"text":"U1 debounces BTN and\ntimes each press.","explain":true}
+  ]
+}

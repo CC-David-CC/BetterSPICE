@@ -1,0 +1,61 @@
+{
+  "bsc": 1,
+  "name": "MCU thermostat: NTC sensor, relay and fan with hysteresis",
+  "category": "Digital control",
+  "description": "R1 and the 10 kohm NTC TH1 make a voltage that falls as the temperature rises. U1 reads it ten times a second, turns it into degrees with a straight-line table, and switches the relay K1 (and with it the 12 V fan) on above 30 C and off below 27 C. TH1 is at 32 C, so the fan runs.",
+  "sim": {"dt":0.00001,"speed":0.5,"vRange":12,"simulate":{"stop":0.5,"maxStep":0.0001}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[2,7]]},
+    {"id":"V2","type":"vdc","pins":[[8,2],[8,6]],"p":{"v":12}},
+    {"id":"GND2","type":"gnd","pins":[[8,7]]},
+    {"id":"R1","type":"res","pins":[[4,12],[4,16]],"p":{"r":10000}},
+    {"id":"TH1","type":"ntc","pins":[[4,20],[4,24]],"p":{"r25":10000,"beta":3950,"t_amb":32,"tau":1}},
+    {"id":"GND3","type":"gnd","pins":[[4,25]]},
+    {"id":"U1","type":"mcu","pins":[[18,12],[18,20],[14,16],[22,16]],"p":{"code":"# Thermostat: fan on above 30 C, off below 27 C\n# TH1 is a 10 k NTC (B 3950) under the 10 k R1, so TEMP falls as it warms:\n# 2.206 V at 10 C, 1.836 V at 20 C, 1.470 V at 30 C, 1.143 V at 40 C\npin TEMP analog bits 12\npin FAN out\nfan = 0\n\nevery 100ms\n  v = TEMP\n  if v > 1.836V\n    t = map(v, 2.206V, 1.836V, 10, 20)\n  else if v > 1.470V\n    t = map(v, 1.836V, 1.470V, 20, 30)\n  else\n    t = map(v, 1.470V, 1.143V, 30, 40)\n  end\n  if t >= 30\n    fan = 1\n  else if t <= 27\n    fan = 0\n  end\n  FAN = fan\n  if time < 0.15\n    print \"TEMP\" v \"V, temperature\" t \"C, fan\" fan\n  end\nend\n"}},
+    {"id":"GND4","type":"gnd","pins":[[18,22]]},
+    {"id":"K1","type":"relay","variant":"spst_no","pins":[[42,11],[42,17],[46,17],[46,11]],"p":{"vcoil":12,"rcoil":400}},
+    {"id":"D1","type":"diode","pins":[[38,15],[38,11]]},
+    {"id":"M1","type":"nmos","pins":[[42,19],[39,21],[42,23]],"p":{"vto":1.2,"kp":0.5}},
+    {"id":"GND5","type":"gnd","pins":[[42,24]]},
+    {"id":"R2","type":"res","pins":[[36,21],[36,25]],"p":{"r":100000}},
+    {"id":"GND6","type":"gnd","pins":[[36,26]]},
+    {"id":"M2","type":"dcmotor","variant":"fan","pins":[[52,10],[52,14]],"p":{"v_rated":12,"rpm_noload":3000,"i_stall":1,"tau_mech":0.01}},
+    {"id":"GND7","type":"gnd","pins":[[52,15]]},
+    {"id":"D2","type":"diode","pins":[[56,14],[56,10]]},
+    {"id":"GND8","type":"gnd","pins":[[56,15]]}
+  ],
+  "wires": [
+    [2,1,2,2], [2,6,2,7], [8,1,8,2], [8,6,8,7], [4,11,4,12], [4,16,4,17],
+    [4,19,4,20], [4,24,4,25], [18,10,18,12], [18,20,18,22], [12,16,14,16], [22,16,24,16],
+    [42,9,42,11], [38,9,42,9], [42,8,42,9], [38,9,38,11], [38,15,38,19], [38,19,42,19],
+    [42,17,42,19], [42,23,42,24], [33,21,36,21], [36,21,39,21], [36,25,36,26], [46,17,48,17],
+    [46,9,46,11], [46,9,52,9], [52,9,56,9], [52,9,52,10], [52,14,52,15], [56,9,56,10],
+    [56,14,56,15]
+  ],
+  "labels": [
+    {"name":"3V3","at":[2,1]},
+    {"name":"V12","at":[8,1]},
+    {"name":"3V3","at":[4,11]},
+    {"name":"TEMP","at":[4,17]},
+    {"name":"TEMP","at":[4,19]},
+    {"name":"3V3","at":[18,10]},
+    {"name":"TEMP","at":[12,16]},
+    {"name":"RLY","at":[24,16]},
+    {"name":"V12","at":[42,8]},
+    {"name":"RLY","at":[33,21]},
+    {"name":"V12","at":[48,17]}
+  ],
+  "probes": [
+    {"label":"V TEMP","kind":"v","at":[4,16]},
+    {"label":"V RLY","kind":"v","at":[33,21]},
+    {"label":"I coil","kind":"i","part":"K1","pin":0},
+    {"label":"I fan","kind":"i","part":"M2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[0,-7.2],"text":"WHAT IT DOES: a thermostat that switches a 12 V fan on when it gets warm and off again when it has cooled, like the fan control in a power\nsupply or a cabinet.\n\nHOW IT WORKS: TH1 is a 10 kohm NTC thermistor (B = 3950): its resistance falls as it warms, from 10 kohm at 25 C to 7.3 kohm at 32 C. Under\nR1 it gives TEMP = 3.3 V x R(TH1) / (10 kohm + R(TH1)): 1.84 V at 20 C, 1.47 V at 30 C. Ten times a second U1 reads TEMP and turns it into\ndegrees with straight lines between table points 10 C apart, which stay within 0.3 C of the real curve. At 30 C or more it sets fan = 1, at\n27 C or less fan = 0, and in between it keeps the last value. That 3 C gap is the hysteresis: it stops the fan from clicking on and off at\nevery small change. FAN drives M1, which pulls 30 mA through the 400 ohm coil of relay K1, and K1's contact puts 12 V on the fan M2. D1\ntakes the coil current when M1 turns off, D2 the fan current when the contact opens. R2 keeps M1 off while U1 starts up and its pin floats.","explain":true},
+    {"kind":"text","at":[0,28],"text":"WATCH: V TEMP is 1.397 V: TH1 is at 32 C, plus 0.1 C from its own heating, and the table reads 32.2 C (the Console shows it). At 0.1 s, U1's\nfirst reading, V RLY goes to 3.3 V and I coil rises to 30 mA. The contact closes 5 ms later, the relay's operate time: I fan jumps to 0.97 A\nas the fan starts and falls to 93 mA as it comes up to speed.\n\nTRY: lower TH1's temperature to 28 C while it runs. TH1 follows within a few seconds (its time constant is 1 s) and the fan stays on,\nbecause 28 C is above 27. At 26 C it goes off, and it comes on again only above 30 C.","explain":true},
+    {"kind":"text","at":[6,20.5],"text":"R1 and TH1 turn\nthe temperature\ninto TEMP.","explain":true},
+    {"kind":"text","at":[46,22.5],"text":"M1 switches K1's\ncoil, D1 catches\nits current.","explain":true}
+  ]
+}
