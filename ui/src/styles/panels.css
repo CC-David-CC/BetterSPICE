@@ -289,6 +289,8 @@ div.diag-row { cursor: pointer; }
 .wave-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 14px 0 56px; flex: none; }
 .wave-plot { flex: 1; position: relative; overflow: hidden; min-width: 0; min-height: 0; cursor: crosshair; }
 .wave-plot canvas { position: absolute; left: 0; top: 0; display: block; }
+.wave-pane-x { position: absolute; z-index: 3; width: 22px; height: 20px; display: grid; place-items: center; padding: 0; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: var(--scope-bg); color: var(--muted); cursor: pointer; }
+.wave-pane-x:hover { color: var(--text); border-color: var(--accent); }
 .wave-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
 .wave-read { border-left: 1px solid var(--rule); overflow: auto; padding: 8px 12px; font-size: 12px; }
 .wave-read table { width: 100%; border-collapse: collapse; }

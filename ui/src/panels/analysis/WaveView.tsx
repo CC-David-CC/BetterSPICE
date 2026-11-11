@@ -1,6 +1,7 @@
 // Waveform viewer: Canvas2D, min/max decimation for millions of points, box zoom, wheel zoom, pan,
 // two cursors with Δ readouts, multiple panes, log x for Bode / FFT.
 import { Resizer } from '@/shell/Resizer';
+import { Icon } from '@/shell/icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { eng } from '@/shell/format';
 import { parseEng } from '@/engine/format';
@@ -72,6 +73,9 @@ export interface WaveViewProps {
    *  dropping calls `onDrop` with the pane's index and the dragged data (the Analysis plot's chips, moved between panes) */
   dropType?: string;
   onDrop?: (pane: number, data: string) => void;
+  /** an x at the right of a pane's top that removes it (the live scope's chart x): the title for pane `i`, or null for none */
+  paneClose?: (i: number) => string | null;
+  onPaneClose?: (i: number) => void;
   /** labelled markers on the first pane (the FFT's peaks and harmonics): x, y in that pane's units, a label */
   marks?: { x: number; y: number; label: string; kind?: 'peak' | 'harm' }[];
   /** the Analysis plot: its data never changes in place, so the drawn traces are kept between frames (a pointer move then only
@@ -671,6 +675,7 @@ export function WaveView(props: WaveViewProps) {
             </div>
           );
         })()}
+        {props.onPaneClose && panes.map((_, i) => { const t = props.paneClose?.(i); return t ? <button key={'px' + i} class="wave-pane-x" title={t} aria-label={t} style={{ left: `${PAD_L + plotW - 24}px`, top: `${paneTop(i) + 2}px` }} onMouseDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); props.onPaneClose!(i); }}><Icon name="close" size={12} /></button> : null; })}
         {dropPane !== null && <div class="wave-drop" aria-hidden="true" style={{ left: `${PAD_L}px`, top: `${paneTop(dropPane)}px`, width: `${plotW}px`, height: `${paneH}px` }} />}
         {n === 0 && <div class="wave-empty">No data yet. Run an analysis to see waveforms.</div>}
       </div>
