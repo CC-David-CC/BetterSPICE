@@ -7,6 +7,7 @@
 #![allow(clippy::result_large_err, clippy::needless_range_loop, clippy::too_many_arguments)]
 
 pub mod analysis;
+pub mod autostep;
 pub mod checks;
 pub mod circuit;
 pub mod device;

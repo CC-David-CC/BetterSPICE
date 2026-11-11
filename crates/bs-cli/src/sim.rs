@@ -325,7 +325,8 @@ mod imp {
                 let stop = num_strict(params, &["stop", "tstop"], "transient")?.or(sim.stop).ok_or_else(|| {
                     bad("stop", "transient", "Pass a stop time (for example --stop 10m) or set sim.simulate.stop in the .bsc file.")
                 })?;
-                let max_step = num_strict(params, &["maxStep", "max_step", "tstep"], "transient")?.or(sim.max_step).unwrap_or(stop / 1000.0);
+                // no step in the call or the file: the app's Auto maximum step, from the circuit (bs_engine::autostep)
+                let max_step = num_strict(params, &["maxStep", "max_step", "tstep"], "transient")?.or(sim.max_step).unwrap_or_else(|| e::autostep::default_max_step(&c, stop));
                 if !(stop > 0.0 && stop.is_finite()) || !(max_step > 0.0 && max_step.is_finite()) {
                     return Err(vec![DiagJson::error(
                         "E_PARAM",

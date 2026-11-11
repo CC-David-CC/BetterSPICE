@@ -20,6 +20,7 @@ import { sampleEnergy } from '../state/energy';
 import './desktop-shell'; // recent files, Explorer opens, close prompt, About versions (desktop)
 import type { Pt } from '../engine/types';
 import { evalAll, type MData, type MeasureDef } from '../panels/measure/measure';
+import { autoStepOf } from '../panels/analysis/autoStepDoc';
 
 type Json = any;
 export interface AgentRequest { rid: number; method: string; params: Json; author: string }
@@ -166,7 +167,9 @@ async function builtIn(analysis: string, p: Json, json: string): Promise<Json> {
       case 'tran': {
         const stop = numP(p, 'stop', d.sim.simulate?.stop as number | undefined);
         if (!stop) throw new RpcError(E_PARAMS, 'tran needs stop (seconds, e.g. "10m"), or sim.simulate.stop in the circuit.');
-        return { analysis, ...m.tran(json, stop, numP(p, 'maxStep', (d.sim.simulate?.maxStep as number) || stop / 1000)) };
+        // no step in the call or the circuit: the Auto maximum step the app's Simulate and the bspice CLI use
+        const ms = numP(p, 'maxStep', (d.sim.simulate?.maxStep as number) || undefined) ?? autoStepOf(JSON.parse(json), stop)?.value ?? stop / 1000;
+        return { analysis, ...m.tran(json, stop, ms) };
       }
       case 'ac': return { analysis, ...m.ac(json, need(p.source, 'source'), numP(p, 'fStart', 1), numP(p, 'fStop', 1e6), Math.round(numP(p, 'ptsPerDec', 20)!)) };
       case 'dc': return { analysis, ...m.dcSweep(json, need(p.source, 'source'), need(numP(p, 'start'), 'start'), need(numP(p, 'stop'), 'stop'), numP(p, 'step', 0.01)) };

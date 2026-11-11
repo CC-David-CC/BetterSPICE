@@ -1204,7 +1204,7 @@ pub fn simulate_pspice(c: &Circuit, analysis: &str, params: &serde_json::Value, 
         "tran" | "transient" => {
             let sim = c.file.sim.simulate.clone().unwrap_or_default();
             let stop = num(&["stop", "tstop"]).or(sim.stop).ok_or_else(|| bad("Transient needs a stop time."))?;
-            let step = num(&["maxStep", "max_step", "tstep"]).or(sim.max_step).unwrap_or(stop / 1000.0);
+            let step = num(&["maxStep", "max_step", "tstep"]).or(sim.max_step).unwrap_or_else(|| bs_engine::autostep::default_max_step(c, stop));
             let uic = matches!(params.get("uic"), Some(serde_json::Value::Bool(true))) || text(&["uic"]).is_some_and(|s| s.eq_ignore_ascii_case("yes") || s == "true");
             let m = text(&["method"]).unwrap_or_default().to_ascii_lowercase();
             if !m.is_empty() && m != "trap" {

@@ -843,7 +843,8 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
         "tran" | "transient" => {
             let sim = c.file.sim.simulate.clone().unwrap_or_default();
             let stop = strict(&["stop", "tstop"])?.or(sim.stop).ok_or_else(|| bad("Transient needs a stop time."))?;
-            let step = strict(&["maxStep", "max_step", "tstep"])?.or(sim.max_step).unwrap_or(stop / 1000.0);
+            // no step given: the app's Auto maximum step, from the circuit (bs_engine::autostep)
+            let step = strict(&["maxStep", "max_step", "tstep"])?.or(sim.max_step).unwrap_or_else(|| bs_engine::autostep::default_max_step(&c, stop));
             if !(stop > 0.0 && stop.is_finite()) || !(step > 0.0 && step.is_finite()) {
                 return Err(param_err(format!("Transient stop ({stop} s) and max step ({step} s) must both be positive and finite."), "Use a positive stop time and max step, for example stop 10m, max step 1u."));
             }

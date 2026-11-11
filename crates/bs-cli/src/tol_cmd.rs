@@ -100,7 +100,7 @@ pub fn tolerance(doc: &Value, path: Option<&Path>, a: &Value, accurate: bool) ->
         "op" => Base::Op,
         "tran" | "transient" => {
             let stop = num(a, &["stop", "tstop"])?.or(sim.stop).ok_or_else(|| err("The transient needs `stop` (for example 10m) or sim.simulate.stop in the circuit."))?;
-            let max_step = num(a, &["maxStep", "max_step"])?.or(sim.max_step).unwrap_or(stop / 1000.0);
+            let max_step = num(a, &["maxStep", "max_step"])?.or(sim.max_step).unwrap_or_else(|| bs_engine::autostep::default_max_step(&c, stop));
             if !(stop > 0.0 && stop.is_finite() && max_step > 0.0 && max_step.is_finite()) {
                 return Err(err("Transient stop and max step must be positive and finite."));
             }
