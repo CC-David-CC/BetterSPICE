@@ -15,7 +15,7 @@
 #![allow(clippy::missing_safety_doc)]
 
 mod pool;
-pub use pool::{remote_runs, set_parallel, set_worker_command, worker_main};
+pub use pool::{fresh_runs, remote_runs, set_parallel, set_worker_command, worker_main};
 
 use libloading::Library;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
@@ -268,6 +268,27 @@ pub fn job_cancelled() -> bool {
 /// This thread's job's group.
 pub(crate) fn job_group() -> Option<u64> {
     SCOPE.with(|s| s.get()).and_then(|(g, _)| g)
+}
+
+thread_local! {
+    /// Set by [`in_fresh_workers`] on this thread.
+    static FRESH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Run `f` with every [`run_ngspice`] it makes on this thread in a new worker process of its own, closed after the
+/// run: a clean ngspice. For a retry after a failed run: after a vendor deck failed at a fine step (the LM5116 buck at
+/// 40 ns, its raw deck, converted deck and convergence aids), this process's ngspice no longer loaded the same converted
+/// deck at 2 us ("Undefined parameter [l]"), while a fresh process ran it. Without a worker command (a library
+/// caller that set none) the runs go the usual way.
+pub fn in_fresh_workers<R>(f: impl FnOnce() -> R) -> R {
+    struct Leave(bool);
+    impl Drop for Leave {
+        fn drop(&mut self) {
+            FRESH.with(|c| c.set(self.0));
+        }
+    }
+    let _leave = Leave(FRESH.with(|c| c.replace(true)));
+    f()
 }
 
 fn cancelled_err() -> NgError {
@@ -1233,6 +1254,11 @@ pub fn tidy_model_logs(since: std::time::SystemTime) {
 pub fn run_ngspice(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgError> {
     if job_cancelled() {
         return Err(cancelled_err());
+    }
+    if FRESH.with(|c| c.get()) {
+        if let Some(r) = pool::run_fresh(netlist, analysis) {
+            return r;
+        }
     }
     if STUCK.load(Ordering::SeqCst) {
         return pool::try_remote_forced(netlist, analysis).unwrap_or_else(|| Err(stuck_err()));

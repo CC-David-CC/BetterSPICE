@@ -243,8 +243,32 @@ pub(crate) fn try_remote_forced(netlist: &str, analysis: Option<&str>) -> Option
     run_remote(netlist, analysis)
 }
 
+static FRESH_RUNS: AtomicUsize = AtomicUsize::new(0);
+
+/// Runs sent to a fresh worker so far ([`crate::in_fresh_workers`]), for tests and diagnostics.
+pub fn fresh_runs() -> usize {
+    FRESH_RUNS.load(Ordering::SeqCst)
+}
+
+/// Run in a new worker process of its own, closed once it answers (never an idle worker, never parked): a clean ngspice
+/// that nothing an earlier deck did can have changed, whatever the Threads setting says. `None` = no worker can be
+/// started.
+pub(crate) fn run_fresh(netlist: &str, analysis: Option<&str>) -> Option<Result<NgWaves, NgError>> {
+    if !has_worker() {
+        return None;
+    }
+    FRESH_RUNS.fetch_add(1, Ordering::SeqCst);
+    REMOTE.fetch_add(1, Ordering::SeqCst);
+    run_in_worker(netlist, analysis, true)
+}
+
 /// The run itself; the caller has taken its slot in [`REMOTE`].
 fn run_remote(netlist: &str, analysis: Option<&str>) -> Option<Result<NgWaves, NgError>> {
+    run_in_worker(netlist, analysis, false)
+}
+
+/// [`run_remote`]; `fresh`: in a newly started worker that is closed after the run.
+fn run_in_worker(netlist: &str, analysis: Option<&str>, fresh: bool) -> Option<Result<NgWaves, NgError>> {
     struct Slot;
     impl Drop for Slot {
         fn drop(&mut self) {
@@ -253,7 +277,7 @@ fn run_remote(netlist: &str, analysis: Option<&str>) -> Option<Result<NgWaves, N
     }
     let _slot = Slot;
     reap_idle();
-    let w = take_idle();
+    let w = if fresh { None } else { take_idle() };
     let mut w = match w.or_else(spawn) {
         Some(w) => w,
         None => return None,
@@ -265,7 +289,9 @@ fn run_remote(netlist: &str, analysis: Option<&str>) -> Option<Result<NgWaves, N
     BUSY.lock().unwrap_or_else(|e| e.into_inner()).retain(|(c, _)| !Arc::ptr_eq(c, &w.child));
     match r {
         Ok(res) => {
-            park(w);
+            if !fresh {
+                park(w);
+            }
             Some(res)
         }
         Err(why) => {

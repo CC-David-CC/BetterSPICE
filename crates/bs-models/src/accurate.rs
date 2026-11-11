@@ -841,7 +841,9 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
         return Err(first);
     }
     p["maxStep"] = serde_json::json!(old);
-    match simulate_accurate_run(json, analysis, &p, base_dir) {
+    // in a fresh ngspice: after the failed run this process's ngspice may no longer load the deck (the LM5116 buck's
+    // converted deck at 2 us: "Undefined parameter [l]" here, while a new process ran it)
+    match bs_ngspice::in_fresh_workers(|| simulate_accurate_run(json, analysis, &p, base_dir)) {
         Ok(mut v) => {
             let d = Diag::warning(
                 W_AUTO_STEP_FALLBACK,
