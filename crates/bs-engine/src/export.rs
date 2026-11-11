@@ -328,10 +328,38 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
 ", mname, p.kind.to_ascii_uppercase(), md.spice_params(), noise_params(p)));
         }
         "nmos" | "pmos" if crate::devices::semi::is_vdmos(p) => {
-            let md = crate::devices::semi::VdmosModel::from_part(p);
+            let mut md = crate::devices::semi::VdmosModel::from_part(p);
             let mname = format!("MV_{}", elem(id, 'M'));
             out.push_str(&format!("{} {} {} {} {}{}
 ", elem(id, 'M'), n(0), n(1), n(2), mname, md.spice_instance()));
+            if md.pmos && md.rb > 0.0 && md.bv.is_some() {
+                // ngspice's own VDMOS body diode fails a P-channel part with both RB and BV ("Timestep too small" at the
+                // first steps; the same values on an N-channel part, without RB or without BV, run). Its body diode is the
+                // ngspice diode (same equations, RB = the diode's RS), so it goes out as a D element from the drain to the
+                // source (P-channel: anode on the drain) and the VDMOS card keeps none of it.
+                let f = num;
+                let mut d = format!(
+                    "IS={} N={} RS={} CJO={} VJ={} M={} FC={} TT={} BV={} IBV={} NBV={} EG={} XTI={}",
+                    f(md.is), f(md.n), f(md.rb), f(md.cjo), f(md.vj), f(md.mj), f(md.fc), f(md.tt), f(md.bv.unwrap().abs()), f(md.ibv), f(md.nbv), f(md.eg), f(md.xti)
+                );
+                for (k, v) in [("TRS1", md.trb1), ("TRS2", md.trb2), ("TM1", md.tm1), ("TM2", md.tm2), ("TTT1", md.ttt1), ("TTT2", md.ttt2)] {
+                    if v != 0.0 {
+                        d.push_str(&format!(" {k}={}", f(v)));
+                    }
+                }
+                if let Some(t) = md.tnom {
+                    d.push_str(&format!(" TNOM={}", f(t - crate::devices::semi::CTOK)));
+                }
+                out.push_str(&format!("{}_BODY {} {} DB_{}{}
+", elem(id, 'D'), n(0), n(2), elem(id, 'M'), md.spice_instance()));
+                models.push_str(&format!(".model DB_{} D({})
+", elem(id, 'M'), d));
+                md.is = 1e-30;
+                md.rb = 0.0;
+                md.cjo = 0.0;
+                md.tt = 0.0;
+                md.bv = None;
+            }
             models.push_str(&format!(".model {} VDMOS({})
 ", mname, md.spice_params()));
         }
@@ -358,6 +386,29 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             if md.cgd_ext > 0.0 {
                 out.push_str(&format!("{}_GD {} {} {}
 ", elem(id, 'C'), n(1), n(0), num(md.cgd_ext)));
+            }
+        }
+        "igbt" => {
+            // the engine's IGBT (devices/semi.rs Igbt): the collector diode to an inner node, then the level-1 NMOS
+            let q = crate::devices::semi::igbt_mos_part(p);
+            let md = crate::devices::semi::MosModel::from_part(&q);
+            let dm = crate::devices::semi::igbt_diode(p);
+            let (m, mid) = (elem(id, 'M'), format!("{}_ci", elem(id, 'Q')));
+            out.push_str(&format!("{}_C {} {} DC_{}
+", elem(id, 'D'), n(0), mid, m));
+            models.push_str(&format!(".model DC_{} D({})
+", m, dm.spice_params()));
+            out.push_str(&format!("{} {} {} {} {} MM_{}{}
+", m, mid, n(1), n(2), n(2), m, md.spice_instance()));
+            models.push_str(&format!(".model MM_{} NMOS({})
+", m, md.spice_params()));
+            if md.cgs_ext > 0.0 {
+                out.push_str(&format!("{}_GS {} {} {}
+", elem(id, 'C'), n(1), n(2), num(md.cgs_ext)));
+            }
+            if md.cgd_ext > 0.0 {
+                out.push_str(&format!("{}_GD {} {} {}
+", elem(id, 'C'), n(1), mid, num(md.cgd_ext)));
             }
         }
         "njf" | "pjf" => {
@@ -643,6 +694,27 @@ mod tests {
     }
     /// The analog-pwm-loop parts (op-amp, voltage reference, PWM generator) and the dead-time block used to be
     /// comments in the deck ("approximate-class model, not exported"), so a vendor model driven from them floated.
+    #[test]
+    fn exports_the_igbt_and_a_p_channel_vdmos_with_rb_and_bv() {
+        let json = r#"{"bsc":1,"name":"t","parts":[
+          {"id":"Q1","type":"igbt","pins":[[0,0],[2,2],[0,4]],"p":{"vth":5,"kp":1,"cgs":9e-10,"cgd":2e-10}},
+          {"id":"M1","type":"pmos","variant":"power","pins":[[6,0],[4,2],[6,4]],"p":{"vdmos":1,"rb":0.01,"bv":60}},
+          {"id":"M2","type":"nmos","variant":"power","pins":[[10,0],[8,2],[10,4]],"p":{"vdmos":1,"rb":0.01,"bv":60}},
+          {"id":"G","type":"gnd","pins":[[0,4]]}],
+          "wires":[],"labels":[{"name":"C","at":[0,0]}]}"#;
+        let c = crate::parse(json).unwrap();
+        let s = crate::export::to_spice_deck(&c, &[".op"]);
+        // the IGBT as the engine builds it: collector diode to an inner node, then the level-1 NMOS and its gate caps
+        assert!(!s.contains("not exported"), "{s}");
+        assert!(s.contains("DQ1_C C Q1_ci DC_MQ1") && s.contains("MQ1 Q1_ci ") && s.contains("CQ1_GD ") && s.contains(".model MM_MQ1 NMOS(LEVEL=1 VTO=5e0 KP=1e0"), "{s}");
+        // the P-channel VDMOS with RB and BV: its body diode is a D element (anode on the drain), none left in the card
+        assert!(s.contains("DM1_BODY ") && s.contains(".model DB_M1 D(IS=1e-14") && s.contains("RS=1e-2") && s.contains("BV=6e1"), "{s}");
+        let card = s.lines().find(|l| l.starts_with(".model MV_M1 ")).unwrap();
+        assert!(card.contains("RB=0") && card.contains("CJO=0") && !card.contains(" BV="), "{card}");
+        // the N-channel one runs in ngspice as it is
+        assert!(!s.contains("DM2_BODY") && s.lines().find(|l| l.starts_with(".model MV_M2 ")).unwrap().contains("BV=6e1"), "{s}");
+    }
+
     #[test]
     fn exports_behavioural_blocks_for_ngspice() {
         let json = r#"{"bsc":1,"name":"loop","parts":[

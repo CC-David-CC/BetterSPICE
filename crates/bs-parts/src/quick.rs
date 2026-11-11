@@ -384,11 +384,27 @@ pub fn basic_defaults(device: &str, variant: Option<&str>) -> Option<Map<String,
         ("pnp", "" | "default") => obj(&[("is", json!(1.41e-15)), ("bf", json!(180)), ("br", json!(5)), ("vaf", json!(18.7)), ("cje", json!(8e-12)), ("cjc", json!(5e-12))]),
         ("npn" | "pnp", "darlington") => obj(&[("is", json!(1e-12)), ("bf", json!(1000)), ("vaf", json!(100))]),
         ("nmos", "" | "enh") => obj(&[("vto", json!(1.3)), ("kp", json!(0.2)), ("lambda", json!(0.02)), ("cgs", json!(2e-11)), ("cgd", json!(6e-12))]),
-        ("nmos", "power" | "gan" | "sic") => obj(&[("vto", json!(1.5)), ("kp", json!(11.4)), ("lambda", json!(0.01)), ("bodyDiode", json!(1)), ("cgs", json!(1.5e-9)), ("cgd", json!(1.5e-10))]),
+        // the power, GaN and SiC symbols place a VDMOS fitted to one datasheet each (ui/src/editor/symbols/catalog.ts
+        // MOS_POWER_N IRLZ44N, MOS_GAN_N EPC2045, MOS_SIC_N C3M0060065D, MOS_POWER_P IRF5305): the same values here
+        ("nmos", "power") => obj(&[
+            ("vdmos", json!(1)), ("vto", json!(1.5)), ("kp", json!(20)), ("lambda", json!(0.01)), ("rd", json!(0.007)), ("rs", json!(0.003)), ("rg", json!(1.5)),
+            ("cgs", json!(1.55e-9)), ("cgdmin", json!(4e-11)), ("cgdmax", json!(2.9e-9)), ("a", json!(0.4)), ("is", json!(1e-12)), ("cjo", json!(1.4e-9)), ("vj", json!(0.8)), ("m", json!(0.5)), ("tt", json!(8e-9)),
+        ]),
+        ("nmos", "gan") => obj(&[
+            ("vdmos", json!(1)), ("vto", json!(1.4)), ("kp", json!(32)), ("mtriode", json!(2)), ("rd", json!(0.001)), ("rs", json!(0.0003)), ("rg", json!(0.6)),
+            ("cgs", json!(7.6e-10)), ("cgdmin", json!(1e-12)), ("cgdmax", json!(2e-10)), ("a", json!(0.63)), ("is", json!(1e-28)), ("n", json!(2)), ("cjo", json!(8e-10)), ("vj", json!(5)), ("m", json!(0.38)),
+        ]),
+        ("nmos", "sic") => obj(&[
+            ("vdmos", json!(1)), ("vto", json!(2.3)), ("kp", json!(0.5)), ("mtriode", json!(4)), ("rd", json!(0.012)), ("rs", json!(0.005)), ("rg", json!(3)),
+            ("cgs", json!(1.01e-9)), ("cgdmin", json!(6e-12)), ("cgdmax", json!(1.2e-9)), ("a", json!(0.25)), ("is", json!(1e-25)), ("n", json!(3.2)), ("cjo", json!(6e-10)), ("vj", json!(3)), ("m", json!(0.4)), ("tt", json!(5e-9)),
+        ]),
         ("nmos", "dep") => obj(&[("vto", json!(-2)), ("kp", json!(0.05)), ("lambda", json!(0.02))]),
         ("nmos", "4pin") => obj(&[("vto", json!(0.7)), ("kp", json!(2e-4)), ("lambda", json!(0.02))]),
         ("pmos", "" | "enh") => obj(&[("vto", json!(-1.0)), ("kp", json!(0.1)), ("lambda", json!(0.02)), ("cgs", json!(5e-11)), ("cgd", json!(1e-11))]),
-        ("pmos", "power" | "gan" | "sic") => obj(&[("vto", json!(-2)), ("kp", json!(6)), ("lambda", json!(0.01)), ("bodyDiode", json!(1)), ("cgs", json!(1e-9)), ("cgd", json!(1e-10))]),
+        ("pmos", "power" | "gan" | "sic") => obj(&[
+            ("vdmos", json!(1)), ("vto", json!(-3)), ("kp", json!(8)), ("lambda", json!(0.01)), ("rd", json!(0.025)), ("rs", json!(0.005)), ("rg", json!(1.5)),
+            ("cgs", json!(9.5e-10)), ("cgdmin", json!(6e-11)), ("cgdmax", json!(2e-9)), ("a", json!(0.15)), ("is", json!(1e-12)), ("cjo", json!(1.5e-9)), ("vj", json!(0.8)), ("m", json!(0.5)), ("tt", json!(1e-8)),
+        ]),
         ("pmos", "dep") => obj(&[("vto", json!(2)), ("kp", json!(0.05)), ("lambda", json!(0.02))]),
         ("pmos", "4pin") => obj(&[("vto", json!(-0.7)), ("kp", json!(1e-4)), ("lambda", json!(0.02))]),
         ("njf", _) => obj(&[("vto", json!(-2)), ("beta", json!(1.5e-3)), ("lambda", json!(0.005))]),

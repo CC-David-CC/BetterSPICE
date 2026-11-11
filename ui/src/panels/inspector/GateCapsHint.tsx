@@ -1,8 +1,25 @@
-// The quiet line under a generic MOSFET's or IGBT's model (text: gateCaps.ts), with a link to the manual.
+// The quiet line under a generic MOSFET's or IGBT's model (text: gateCaps.ts), with a link to the manual, and for an
+// N-channel MOSFET a quiet "Set from rating" menu: the values of a real part of that class (mosPresets.ts), one undo step.
 import { openGuide } from '@/guide/state';
+import { applyOps } from '@/state/circuit';
 import { gateCapsHint } from './gateCaps';
+import { MOS_PRESETS, presetOps, presetsFor } from './mosPresets';
 
-type Part = { type: string; variant?: string; p?: Record<string, unknown> };
+type Part = { id?: string; type: string; variant?: string; p?: Record<string, unknown> };
+
+function SetFromRating({ part }: { part: Part & { id: string } }) {
+  return (
+    <select class="cap-preset" aria-label="Set from rating" value="" title="Fill the model with the values of a real part of this rating (its datasheet is named in each choice). Ctrl Z undoes it."
+      onChange={e => {
+        const el = e.currentTarget as HTMLSelectElement, pr = MOS_PRESETS.find(x => x.id === el.value);
+        el.value = '';
+        if (pr) applyOps(presetOps(part.id, part, pr), 'user', { summary: `${part.id}: values of the ${pr.part} (${pr.label})` });
+      }}>
+      <option value="">Set from rating</option>
+      {MOS_PRESETS.map(pr => <option key={pr.id} value={pr.id}>{pr.label} ({pr.part})</option>)}
+    </select>
+  );
+}
 
 export function GateCapsHint({ part }: { part: Part }) {
   const text = gateCapsHint(part);
@@ -11,6 +28,7 @@ export function GateCapsHint({ part }: { part: Part }) {
   return (
     <p class="insp-note cap-hint" data-cap-hint>
       {text} <button class="linkbtn" onClick={() => openGuide(topic)}>Manual</button>
+      {part.id && presetsFor(part) && <> <SetFromRating part={part as Part & { id: string }} /></>}
     </p>
   );
 }

@@ -13,3 +13,7 @@
 .cap-hint { margin: 0 0 8px; line-height: 16px; }
 .cap-hint .linkbtn { font-size: 11px; }
 .agrp .cap-hint { padding: 0 8px; }
+/* Set from rating: a quiet menu in the hint's line, read like its Manual link */
+.cap-preset { height: 18px; margin-left: 6px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: none; color: var(--accent-text); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.cap-preset:hover { color: var(--accent-hi); }
+.cap-preset option { color: var(--text); background: var(--raised); font-weight: 400; }

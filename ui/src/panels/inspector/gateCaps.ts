@@ -2,6 +2,8 @@
 // capacitances are typical of, and that a larger part has more (plus package inductance), so a real circuit needs real
 // values. Not shown for a vendor model.
 
+import { MOS_PRESETS } from './mosPresets';
+
 type Part = { type: string; variant?: string; p?: Record<string, unknown> };
 
 /** The part class the placed defaults come from (editor/symbols/catalog.ts MOS_SMALL_N ... IGBT_CAPS). */
@@ -21,6 +23,9 @@ export function gateCapsHint(part: Part): string | null {
   if (!cls || (typeof part.p?.model === 'string' && part.p.model)) return null;
   const vdmos = part.variant === 'vdmos' || num(part.p?.vdmos) !== 0;
   const leads = part.type === 'igbt' ? 'LG, LE, LC' : 'LG, LS, LD';
+  // a part set from a rating (Set from rating, mosPresets.ts) says whose values it has
+  const pr = part.type === 'nmos' ? MOS_PRESETS.find(x => Object.entries(x.p).every(([k, v]) => num(part.p?.[k]) === v)) : undefined;
+  if (pr) return `Values of the ${pr.part} (${pr.label}). Draw package inductance (${leads}) as inductors, or assign a vendor model.`;
   // a part saved before the defaults (or set to 0): its gate has no charge to move
   if (!vdmos && !(num(part.p?.cgs) > 0) && !(num(part.p?.cgd) > 0))
     return `No gate capacitance set, so the gate switches at once. New parts get the values of ${cls}. Draw package inductance (${leads}) as inductors, or assign a vendor model.`;
