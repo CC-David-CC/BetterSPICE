@@ -41,3 +41,10 @@ test('a key the catalog does not know (a vendor model parameter) is read as a nu
   assert.equal(store('npn', 'model', 'BC547B'), 'BC547B');
   assert.equal(store('npn', 'note', 'hello'), 'hello');
 });
+test('a model reference keeps its text even when it reads as a number (catalog ids such as 7072060977862815)', () => {
+  assert.equal(store('diode', 'modelId', '7072060977862815'), '7072060977862815');
+  assert.equal(store('diode', 'modelId', '0954232024e4669c'), '0954232024e4669c');
+  assert.equal(store('diode', 'model', '1000'), '1000');
+  assert.equal(store('subckt', 'lib', '123'), '123');
+  assert.equal(store('npn', 'cje', '10p'), 1e-11);
+});

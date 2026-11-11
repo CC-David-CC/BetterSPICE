@@ -381,8 +381,11 @@ fn spice_number_text(s: &str) -> bool {
 /// is one; text keys and "auto" (a gate's tpd, a winding ratio) keep their text. Same rule as the app (ui/src/engine/paramtext.ts).
 pub fn param_number(ty: &str, id: &str, key: &str, v: &Value) -> Result<Value, String> {
     let Some(s) = v.as_str() else { return Ok(v.clone()) };
-    // (a package name such as "0805" is text: the app keeps it on the part, outside p)
-    if s.trim().eq_ignore_ascii_case("auto") || key == "pkg" {
+    // (a package name such as "0805" is text: the app keeps it on the part, outside p; the keys that name a model or its
+    // file stay text whatever they look like: a catalog id such as "7072060977862815" or "0954232024e4669c" reads as a
+    // SPICE number, about 750 catalog ids do; the app's MODEL_TEXT_KEYS, ui/src/engine/paramtext.ts)
+    const MODEL_TEXT_KEYS: [&str; 8] = ["model", "modelId", "modelLine", "modelText", "lib", "libSource", "title", "pinout"];
+    if s.trim().eq_ignore_ascii_case("auto") || key == "pkg" || MODEL_TEXT_KEYS.contains(&key) {
         return Ok(v.clone());
     }
     let k = param_kinds();
@@ -901,6 +904,19 @@ mod tests {
         apply_op(&mut d, &json!({"op": "set", "id": "Q1", "key": "tpd", "value": "auto"})).unwrap();
         assert_eq!(d["parts"][2]["p"]["tpd"], json!("auto"));
         assert!(spice_number_text("4.7 kOhm") && spice_number_text("-1e-3") && !spice_number_text("2N3904") && !spice_number_text("abc") && !spice_number_text(""));
+    }
+
+    /// Catalog ids that read as SPICE numbers ("7072060977862815", "0954232024e4669c") stay text: stored as a number the
+    /// model was lost, and an exponent past the f64 range refused the whole op.
+    #[test]
+    fn a_model_reference_keeps_its_text() {
+        let mut d = json!({"bsc": 1, "parts": [], "wires": [], "labels": [], "probes": []});
+        apply_op(&mut d, &json!({"op": "add", "part": {"type": "diode", "id": "D1", "pins": [[0, 0], [0, 4]], "p": {"modelId": "7072060977862815", "lib": "123", "cjo": "10p"}}})).unwrap();
+        assert_eq!(d["parts"][0]["p"]["modelId"], json!("7072060977862815"));
+        assert_eq!(d["parts"][0]["p"]["lib"], json!("123"));
+        assert_eq!(d["parts"][0]["p"]["cjo"], json!(1e-11));
+        apply_op(&mut d, &json!({"op": "set", "id": "D1", "key": "modelId", "value": "0954232024e4669c"})).unwrap();
+        assert_eq!(d["parts"][0]["p"]["modelId"], json!("0954232024e4669c"));
     }
 
     #[test]
