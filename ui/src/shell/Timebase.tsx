@@ -62,6 +62,8 @@ function slideStart(e: PointerEvent) {
   if (e.button !== 0) return;
   e.preventDefault();
   const el = e.currentTarget as HTMLInputElement, r = el.getBoundingClientRect(), u = tbUnit.peek(), span = tbSpan(u);
+  // (preventDefault also stops the focus a click gives a slider: focus it, so the arrow keys move it after a click)
+  el.focus({ preventScroll: true });
   el.setPointerCapture(e.pointerId);
   const track = Math.max(1, r.width - THUMB), cur = Math.log10(speed.peek() / u) / span;
   const atThumb = Math.abs(e.clientX - (r.left + THUMB / 2 + cur * track)) <= THUMB / 2 + 2;
