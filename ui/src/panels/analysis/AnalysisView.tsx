@@ -5,6 +5,7 @@ import { openDialog, viewMode, showToast, theme } from '@/state/ui';
 import * as D from '@/agent/desktop';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
+import { partNum } from '@/engine/format';
 import { downloadText, csvField, saveUserFile } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
 import { AN_DRAG, parseDrop, selTraces, plotHot, anDragging, listHover } from './waveLink';
@@ -333,7 +334,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const stepOff = (name: string): string | null => {
     const m = / · ([^ .]+)\.(\S+) = (\S+)$/.exec(name);
     if (!m) return null;
-    const part = root.value.parts.find(p => p.id === m[1]), now = Number(part?.p?.[m[2]]);
+    const part = root.value.parts.find(p => p.id === m[1]), now = partNum(part?.p?.[m[2]], NaN); // (a text "10k" is 10000, as the engine reads it)
     return now === Number(m[3]) ? null : `The FFT analysis runs the circuit as it is (${m[1]}.${m[2]} = ${part?.p?.[m[2]] ?? '?'}); set ${m[1]}.${m[2]} to ${m[3]} first for the spectrum of this trace`;
   };
   const canFft = (name: string) => !!r && ((r.kind === 'tran' && r.waves.series.some(s => s.name === name)) || (r.kind === 'step' && probeNames.has(fftBase(name)) && !stepOff(name)));
@@ -573,6 +574,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         return (
           <div class="an-notice" role="alertdialog" aria-label="Before this run" data-testid="pre-run">
             <div><b>{n.measured ? 'About' : 'Up to about'} {fmtDuration(n.seconds)}</b>: {Math.round(n.steps).toLocaleString('en-US')} steps of {step}{n.measured ? ', at the speed of the last run' : ''}.</div>
+            {n.why && <div class="dock-meta" data-testid="pre-run-why">Auto step: {n.why.replace(/⁠/g, '')}.</div>}
             <div>Data: {n.signals} signals x {Math.round(n.steps).toLocaleString('en-US')} steps = {fmtBytes(n.allBytes)}.{' '}
               {n.slice != null
                 ? `Too much to keep. All signals keep the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))}); the probes keep every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}).`
