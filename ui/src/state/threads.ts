@@ -40,9 +40,27 @@ export function threadChoices(): number[] {
   return out;
 }
 
-/** Threads the last finished run used ("Simulated on 7 threads" in the status bar); null before the first run. */
+/** Threads the last finished run used; null before the first run. */
 export const lastRunThreads = signal<number | null>(null);
-export const threadsLabel = (n: number) => `Simulated on ${n} thread${n === 1 ? '' : 's'}`;
+const plural = (n: number) => `${n} thread${n === 1 ? '' : 's'}`;
+
+/** Status bar text for the last run: "Last run" + bold "1 thread" + "(a transient goes step by step)", or just
+ *  "Last run 23 threads" for a parameter step or Monte Carlo run whose values ran side by side. */
+export const threadsLabel = (n: number) => ({ lead: 'Last run', count: plural(n), note: n === 1 ? '(a transient goes step by step)' : '' });
+
+/** Threads that parameter steps, Monte Carlo runs and the analysis pool may spread over (desktop: native engines). */
+export const parallelThreads = (): number => (isDesktop() ? nativeThreads() : poolThreads());
+
+/** Status bar text for what runs in parallel, always shown: "Steps and tolerance" + bold "23 threads". */
+export const parallelLabel = () => ({ lead: 'Steps and tolerance', count: plural(parallelThreads()) });
+
+/** Tooltip: the setting, what runs in parallel and what does not. */
+export const threadsTip = (): string => {
+  const s = threadSetting.value;
+  return `Threads setting (Simulate > Threads): ${s === 'auto' ? `Auto, ${autoThreads()} of ${cores()} cores, one is left for the screen` : `${s} of ${cores()} cores`}. `
+    + `Parameter steps, Monte Carlo runs and the analysis pool run side by side on up to ${plural(parallelThreads())}. `
+    + 'One transient uses one core, because each time step needs the one before it.';
+};
 
 // the desktop app's native engines follow the setting (src-tauri set_threads); a build without the command ignores it
 if (isDesktop()) effect(() => {
