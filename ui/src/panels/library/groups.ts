@@ -5,6 +5,7 @@
 import { computed, signal } from '@preact/signals';
 import { families, shardKinds, type Family, type Subcategory } from './taxonomy';
 import { models, catalogIndex, kindLoaded, ensureKinds, isVerified, makerName, type Model } from './catalog';
+import { zenerGroup, CAP_MPN } from './kindsplit';
 
 export type GroupKey = string;
 export const groupKey = (f: Family, s: Subcategory): GroupKey => `${f.id}/${s.id}`;
@@ -15,7 +16,9 @@ const EXTRA: Record<string, string[]> = {
   'logic/buffers': ['logic'], 'logic/flipflops': ['logic'], 'logic/counters': ['logic'], 'logic/shift': ['logic'], 'logic/mux': ['logic'],
   'logic/monostable': ['logic'], 'logic/single': ['logic'],
   // BetterSPICE parts of a passive or TVS kind (no catalog shard of their own) under their groups too
-  'passives/resistor': ['other', 'resistor'], 'passives/capacitor': ['other', 'capacitor'], 'passives/inductor': ['other', 'inductor'], 'protection/tvs': ['tvs'],
+  'passives/resistor': ['other', 'resistor'], 'passives/capacitor': ['other', 'capacitor'], 'passives/inductor': ['other', 'inductor'], 'protection/tvs': ['tvs', 'zener'],
+  // TVS and ESD protection diodes are filed under the zener kind (avalanche diodes with BV / IBV): split by family below
+  'protection/esd': ['zener'],
   'passives/ferrite': ['other'], 'passives/cmc': ['other'],
   'passives/transformer': ['other'], 'protection/mov': ['other'], 'sensors/temperature': ['other'], 'diodes/thyristor': ['other'],
   'timing/crystal': ['other'], 'mcu/subckt': ['other'],
@@ -74,7 +77,7 @@ function logicGroup(m: Model): string {
 const OTHER_RULES: [string, RegExp, RegExp][] = [
   ['passives/ferrite', /bead|we-cbf|we-cba|we-tmsb|we-mpsb|we-mbf|blm\d|tdkbeads|steward|ferrite/, /ferrite|\bbead/],
   ['passives/cmc', /we-cmb|we-sl\d|we-cnsw|we-scc|we-lf\b|we-ufsi|common.?mode|choke/, /common.?mode/],
-  ['passives/capacitor', /mlcc|wcap|caps?\.lib|capacitor|ceramic_netlists|tantal|kemet|\/cap\/|_cap|caps\/|polymer|aluminum|electrolyt/, /capacitor|mlcc|\bcap\b/],
+  ['passives/capacitor', /mlcc|wcap|caps?\.lib|capacitor|ceramic_netlists|tantal|niobium|kemet|\/cap\/|_cap|caps\/|polymer|aluminum|electrolyt/, /capacitor|mlcc|\bcap\b/],
   ['passives/resistor', /wris|resistor|\/res\//, /\bresistor\b/],
   ['passives/inductor', /inductor|we-pd|we-ki|we-lq|we-dd|we-hc|we-mapi|we-xhmi|we-tpc|we-lhmi|we-gf|we-pmi|we-mk|pspice-d-ind|simid|ihlp|we-mai|we-tis|we-rfi|we-tdc|we-fi|we-pdf|we-cai|lqw|lqg|lqp|lqh|lqm|\/ind|demoind/, /\binductor\b|\bsimid\b/],
   ['passives/transformer', /we-flex|transformer|xfmr|we-ufb|we-pt\b|we-ftr|we-lan|we-ppta|we-unit|we-unic/, /\btransformer\b/],
@@ -101,6 +104,7 @@ function wurthGroup(m: Model, f: string): string | null {
 }
 function otherGroup(m: Model): string {
   const f = (m.file ?? '').toLowerCase(), d = m.desc.toLowerCase();
+  if (CAP_MPN.test(m.mpn)) return 'passives/capacitor';
   for (const [g, fr, dr] of OTHER_RULES) if (fr.test(f) || dr.test(d)) return g;
   return wurthGroup(m, f) ?? 'mcu/subckt';
 }
@@ -109,6 +113,7 @@ function otherGroup(m: Model): string {
 const SPLIT: Record<string, (m: Model) => string> = {
   diode: m => (m.variant === 'signal' || SIGNAL_MPN.test(m.mpn) || SIGNAL_DIODE.test(m.desc) ? 'diodes/signal' : 'diodes/rectifier'),
   regulator: m => (m.variant === 'buck' || m.variant === 'boost' || SWITCHER_MPN.test(m.mpn) || SWITCHER.test(m.desc) ? 'power/dcdc' : 'power/ldo'),
+  zener: zenerGroup,
   logic: m => 'logic/' + logicGroup(m),
   other: otherGroup,
 };

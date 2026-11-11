@@ -295,6 +295,80 @@ SUB_PATTERNS = [
 MOSFET_NAME = re.compile(r"^(IPP|IPB|IPD|IPA|IPW|IPI|IPT|IPZ|IPL|IPN|ISC|ISZ|BSC|BSZ|BSS|BSP|BSD|BSO|BSF|IRF|IRL|IRFB|IRFP|IRFS|IRFR|IRFU|IRLR|IRLB|SPP|SPB|SPA|SPD|SPW|SPI|STP|STB|STD|STF|STW|STL|STH|FDP|FDS|FDD|FDB|FDN|FDC|FDMS|FDMC|FQP|FQD|FQA|AO\d|AON|AOD|AOT|SI\d|SIR|SIS|SIA|SQ[JSDM]|NTD|NTB|NTMFS|NVD|NVMFS|DMN|DMP|DMG|CSD|TK\d|TPH|TPN|TPC|TPW|EPC|GS6|IGT|IGO|IGLD|SCT|C2M|C3M|UJ\d|NVH|NTH|IXF|IXT|PSMN|BUK|PMV|PMN|2N7|NX\d)", re.I)
 PCH_NAME = re.compile(r"(\dP\d|^IRF9|^IRFR9|^IRFU9|^IRLML6402|^IRLML2244|^BSS84|^BSS83P|^DMP|^AO\d\d0[1-9]$|^AO34|^FDN3\d\dP|^FDS\d+P|^NTR41|^SI\d+\w*DS?P|P-?CH|PMOS|PFET|^SQ\w+EP)", re.I)
 TVS_NAME = re.compile(r"^(SMAJ|SMBJ|SMCJ|SMDJ|P4SMA|P6SMB|P6KE|1\.5KE|1\.5SMC|BZW|BZT|SA\d|SMF\d|TPSM|ESD\d|PESD|TVS(?!OP)|5KP|15KP|SMLJ|LCE|TPD\d)", re.I)  # TVSOP = TI package parasitics
+# Zener and TVS families by part number (catalog clean-up 2026-11-11: 2-pin subcircuits of these families were filed as
+# plain diodes because a zener subcircuit holds only plain `D` models: a forward diode, a reverse diode and a series V
+# source for the knee). Zeners: Nexperia / NXP BZX, BZT, BZV, BZD, BZB, BZG, PZU, PDZ, PLVA; onsemi MMSZ, MMBZ, MM3Z / MM5Z,
+# SZ (automotive) prefixes, NZ9F, NZL, NZD; Central CMZ; Diodes Inc DDZ, Rohm UDZ / EDZ / RLZ, Vishay TZM / TZX / ZMM / ZPD,
+# 1N47xx / 1N52xx / 1N53xx / 1N59xx / 1N46xx, SMAZ / SMBZ, 1SMA59xx / 1SMB59xx. TVS (filed under zener as well: a TVS
+# is an avalanche diode with BV / IBV, the library splits it into Protection > TVS by family): SMAJ / SMBJ / SMCJ /
+# SMDJ, P4SMA, P6SMB, P6KE / P6KA, 1.5KE, 1SMA / 1SMB xxA, 1PMT, 3SMC, SA / SAC, SMF, TPSMx (Vishay), Wurth TVSP, onsemi
+# ESDxx / NUPxxxx / NZQA, Nexperia PESD, PTVS, SM6T / SM15T (ST), 5KP / 15KP, SMLJ, LCE, BZW04 / BZW06.
+ZENER_TVS_NAME = re.compile(
+    r"^(?:DI_|SZ)?(BZX|BZT|BZV|BZD|BZY|BZB|BZG|PZU\d|PDZ\d|PLVA|MMSZ|MMBZ|MM[135]Z|CMZ\d|SMAZ|SMBZ|NZ9F|NZ[HLX]\d|NZD\d|NZMM"
+    r"|DDZ|UDZ|EDZ|RLZ|TZM|TZX|ZMM|ZPD|1N4[67]\d\d|1N5[239]\d\d|1SM[AB]59\d\d"
+    r"|SMAJ|SMBJ|SMCJ|SMDJ|P4SMA|P6SMB|P6KE|P6KA|P6AFC|1\.?5KE|1P5KE|1\.?5SMC|1SM[AB]\d+(?:[._V]\d+)?C?A|1PMT|3SMC|SM6T|SM15T"
+    r"|5KP|15KP|SMLJ|LCE\d|BZW0[46]|SA\d+(?:[._V]\d+)?C?A(?![0-9])|SAC\d|SMF\d|TPSM[ABCP]|TVSP?_|TVS(?!OP)|ESD\d|ESDR\d|ESDM\d|PESD|NUP\d|NZQA|PTVS)",
+    re.I)
+# What the comment block above a definition says: the PSpice Model Editor's `*SRC=part;part;Diodes;Zener <=10V;...` and
+# `*SYM=HZEN` lines (KiCad and Micro-Cap libraries), or the words zener / TVS / transient voltage suppressor.
+ZENER_HINT = re.compile(r"SYM=HZEN\b|SRC=[^;\n]*;[^;\n]*;[^;\n]*;\s*Zener|\bzener\b|\bTVS\b|transient voltage suppress", re.I)
+# A MOSFET by its pins: drain / gate / source (or d / g / s), and besides them only Kelvin / sense source, bulk and
+# thermal pins (Infineon OptiMOS / CoolMOS / CoolSiC: `drain gate source source_k Tj Tcase`). Those vendor models call
+# their level subcircuit with X cards, so no transistor is seen inside and they used to be filed as `other`.
+MOS_PINS = ({"d", "g", "s"}, {"drain", "gate", "source"})
+MOS_EXTRA_PINS = {"source_k", "sourcek", "ks", "sk", "kelvin", "source_sense", "sense", "ss", "tj", "tc", "tcase", "ttop", "tbottom",
+                  "tamb", "ta", "tsp", "tsolder_joint", "ts", "substrate", "sub", "psub", "bulk", "b"}
+
+
+def mosfet_pins(pins):
+    """Three to seven pins that are those of one MOSFET (no second gate or drain, no IC pin)."""
+    low = [p.strip().lower() for p in pins]
+    if not 3 <= len(low) <= 7 or len(set(low)) != len(low):
+        return False
+    s = set(low)
+    if not any(x <= s for x in MOS_PINS):
+        return False
+    return all(p in MOS_EXTRA_PINS for p in low if p not in ("d", "g", "s", "drain", "gate", "source"))
+
+
+def mos_polarity_by_name(name):
+    r"""nmos / pmos of a MOSFET from its name, for models that show no transistor of their own. PCH_NAME's `\dP\d` also
+    matches Infineon CoolMOS P6 / P7 (`IPA60R180P7S`: N-channel; <voltage>R<mOhm> names are CoolMOS / CoolSiC, all
+    N-channel) and sky130 sizes (`W1p65`): those are settled first. Infineon small-signal SIPMOS ends in SP / P for
+    P-channel (BSL207SP, BSS84P), SN / N for N-channel (BSS138N)."""
+    u = name.upper()
+    if re.search(r"NFET|NMOS|N-?CH", u):
+        return "nmos"
+    if re.search(r"PFET|PMOS|P-?CH", u):
+        return "pmos"
+    if re.match(r"^A?I[A-Z]{1,4}\d{2,3}R\d", u):
+        return "nmos"
+    if re.match(r"^BS[A-Z]\d{2,3}S?P(_|$)", u):
+        return "pmos"
+    return "pmos" if PCH_NAME.search(u) else "nmos"
+
+
+def capacitor_body(el):
+    """Element counts of a two-pin subcircuit (first letter -> count) that make it a capacitor model: an RC ladder (three
+    or more C elements) with at most one diode for leakage / reverse bias, and nothing active. AVX / Kyocera tantalum
+    (TAJ, TPS, TPSW, TCJ polymer) and niobium oxide (NOJ) models are this shape; with their leakage diode inside they
+    were filed as diodes."""
+    if not el:
+        return False
+    return el.get("c", 0) >= 3 and el.get("d", 0) <= 1 and not any(el.get(k, 0) for k in "qmjzxbegfhswuao")
+
+
+def zener_evidence(name, pins, inner_kinds, hint):
+    """Why a two-pin subcircuit of plain diodes is a zener or TVS ('' when it is not one)."""
+    if len(pins) != 2 or (inner_kinds and not inner_kinds <= {"diode", "zener"}):
+        return ""
+    if ZENER_TVS_NAME.match(name):
+        return "zener / TVS family"
+    if hint and ZENER_HINT.search(hint):
+        return "zener / TVS in the comment above"
+    return ""
+
+
 SUB_BY_PINNAMES = [
     ("nmos", {"d", "g", "s"}), ("npn", {"c", "b", "e"}),
 ]
@@ -343,8 +417,12 @@ KIND_PINS = {"diode": (2, 4), "zener": (2, 4), "schottky": (2, 4), "led": (2, 4)
              "regulator": (2, 40), "reference": (2, 10), "timer": (6, 16)}
 
 
-def classify_subckt(name, pins, inner_kinds, header):
-    k = refine_kind(classify_subckt_raw(name, pins, inner_kinds, header), name, pins, inner_kinds)
+def classify_subckt(name, pins, inner_kinds, header, el=None, hint=""):
+    """The kind of a subcircuit. `el`: its element counts (first letter, lower case -> count), `hint`: the comment block
+    directly above its .subckt line (both optional: the name / pin / content rules work without them)."""
+    if len(pins) == 2 and capacitor_body(el) and (not inner_kinds or inner_kinds <= {"diode"}):
+        return "other"  # a capacitor model with a leakage diode inside (AVX tantalum, niobium oxide, TCJ polymer)
+    k = refine_kind(classify_subckt_raw(name, pins, inner_kinds, header, hint), name, pins, inner_kinds)
     lo, hi = KIND_PINS.get(k, (0, 10 ** 6))
     return k if lo <= len(pins) <= hi else "other"
 
@@ -423,7 +501,7 @@ def opamp_pins(pins):
     return True
 
 
-def classify_subckt_raw(name, pins, inner_kinds, header):
+def classify_subckt_raw(name, pins, inner_kinds, header, hint=""):
     n = name.upper()
     # Würth passive order codes start with 74 / 54 too (`744101_50u` WE-SI inductor, `742792312` ferrite,
     # `5430_74434854301040_0u04` WE-CSIM): 74 + four or more digits, or digits_digits, is no logic family
@@ -443,6 +521,13 @@ def classify_subckt_raw(name, pins, inner_kinds, header):
     # a MOSFET in a file whose header talks about regulators is still a MOSFET (FQD5N20L in an onsemi regulator zip)
     if len(pins) in (3, 4, 5) and MOSFET_NAME.search(n) and (not inner_kinds or inner_kinds & {"nmos", "pmos"}):
         return "pmos" if PCH_NAME.search(n) or "pmos" in inner_kinds and "nmos" not in inner_kinds else "nmos"
+    # Infineon OptiMOS / CoolMOS / CoolSiC and other vendor MOSFETs whose level model is called with an X card
+    if mosfet_pins(pins) and (not inner_kinds or inner_kinds & {"nmos", "pmos"} or inner_kinds <= {"diode", "zener", "schottky"}):
+        if inner_kinds & {"nmos", "pmos"} and len(inner_kinds & {"nmos", "pmos"}) == 1:
+            return next(iter(inner_kinds & {"nmos", "pmos"}))
+        return mos_polarity_by_name(name)
+    if zener_evidence(name, pins, inner_kinds, hint):
+        return "zener"
     h = header.lower()
     for word, kind in (("comparator", "comparator"), ("operational amplifier", "opamp"), ("op amp", "opamp"),
                        ("opamp", "opamp"), ("voltage reference", "reference"), ("shunt regulator", "reference"),
@@ -561,7 +646,8 @@ def scan_file(src_name, root, path, out, stats):
             else:
                 stack.append({"name": name, "pins": header_pins(rest), "line": ln, "inner": set(), "comment": last_comment,
                               "bvendor": block_vendor(cblock, vendor_file, path_vendor),
-                              "encrypted": top_protect, "li": li, "xrefs": set(), "mkinds": {}, "first_m": None, "ndev": 0, "nblk": 0})
+                              "encrypted": top_protect, "li": li, "xrefs": set(), "mkinds": {}, "first_m": None, "ndev": 0, "nblk": 0,
+                              "el": Counter(), "hint": " ".join(cblock[-6:])})
             last_comment = ""
             cblock = []
             continue
@@ -572,7 +658,7 @@ def scan_file(src_name, root, path, out, stats):
                 sc = stack.pop()
                 if not stack:
                     header = file_header(header_lines, sc)
-                    kind = main_polarity(sc, classify_subckt(sc["name"], sc["pins"], sc["inner"], header))
+                    kind = main_polarity(sc, classify_subckt(sc["name"], sc["pins"], sc["inner"], header, sc.get("el"), sc.get("hint", "")))
                     e = entry(src_name, rel, sc["line"], sc["name"], kind, sc.get("bvendor") or vendor_file, dialect,
                               file_encrypted or sc["encrypted"], sc["pins"], sc["comment"], "subckt")
                     e["_h"] = text_hash([x[1] for x in lines[sc["li"]:li + 1]])
@@ -591,6 +677,8 @@ def scan_file(src_name, root, path, out, stats):
                 stack[0]["template"] = "PLD template: needs the JEDEC fuse file of a programmed device"
             elif p in ("ram", "rom"):
                 stack[0]["template"] = f"{p.upper()} template: needs the memory contents of a programmed device"
+        if stack and st[:1].isalpha():
+            stack[-1]["el"][st[:1].lower()] += 1
         if stack and st[:1] in "qQmMjJdD":
             stack[-1]["ndev"] += 1
         elif stack and st[:1] in "xXeEgGfFhHbBuUaA":
@@ -605,7 +693,7 @@ def scan_file(src_name, root, path, out, stats):
             stack[-1]["encrypted"] = True  # hex payload = encrypted body
     for sc in stack:  # unterminated subckts (common in encrypted files)
         header = file_header(header_lines, sc)
-        kind = main_polarity(sc, classify_subckt(sc["name"], sc["pins"], sc["inner"], header))
+        kind = main_polarity(sc, classify_subckt(sc["name"], sc["pins"], sc["inner"], header, sc.get("el"), sc.get("hint", "")))
         e = entry(src_name, rel, sc["line"], sc["name"], kind, sc.get("bvendor") or vendor_file, dialect, file_encrypted or sc["encrypted"],
                   sc["pins"], sc["comment"], "subckt")
         e["_h"] = text_hash([x[1] for x in lines[sc["li"]:]][:20000])

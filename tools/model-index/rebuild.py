@@ -97,6 +97,13 @@ def main():
                 run([a.bspice, "models", "reshard"])
                 run([a.bspice, "models", "validate", "--kind", "all", "--ids", moved, "--force", "--jobs", str(a.jobs)])
                 os.remove(moved)
+            # entries index.py's zener / capacitor / MOSFET rules moved (rekind_rules.py): one the new kind's bench calls
+            # broken goes back to the kind it ran under, with a reverse override
+            run(py + [tools("rekind_rules.py"), "--settle"])
+            if os.path.isfile(moved) and os.path.getsize(moved) > 0:
+                run([a.bspice, "models", "reshard"])
+                run([a.bspice, "models", "validate", "--kind", "all", "--ids", moved, "--force", "--jobs", str(a.jobs)])
+                os.remove(moved)
         elif step == "check":
             # exit 1 = some entries are not ok, which is what the report is for
             run([a.bspice, "models", "check", "--jobs", str(a.jobs), "--out", report], ok=(0, 1))
