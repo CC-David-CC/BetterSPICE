@@ -30,6 +30,11 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
   } else if (kind === 'step') {
     const why = stepWhy?.(p.values ?? '');
     if (why) out.values = why;
+  } else if (kind === 'loop') {
+    if (!(p.at ?? '').trim()) out.at = 'Mark where the loop is opened: pick a wire, or name a pin (U1.in-) or a 0 V source.';
+    if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';
+    if (!(v('fStop') > v('fStart'))) out.fStop = 'Must be above the start frequency.';
+    if (!(v('ppd') >= 1)) out.ppd = 'A whole number of 1 or more, such as 20.';
   } else if (kind === 'noise' || kind === 'pz') {
     if (!(p.out ?? '').trim()) out.out = 'Name the output net, for example OUT.';
     if (kind === 'noise') {

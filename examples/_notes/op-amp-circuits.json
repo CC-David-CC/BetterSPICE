@@ -1927,5 +1927,15 @@
    "wrap": 88,
    "text": "WHAT IT DOES: applies a 24 V fault from 10 ms to 30 ms to the input of a 5 V op-amp follower with clamp diodes, with 10 ohm and 1 k in series.\n\nHOW IT WORKS: The source normally gives 2.5 V. The Schottky diodes to the 5 V supply and to ground are the clamps. The source is ideal, so the series resistor sets the current in the diode.\n\nWATCH: The input is held at 5.37 V with 10 ohm and 5.18 V with 1 k. The diode current is 1.863 A with 10 ohm and 18.8 mA with 1 k.\n\nTRY: Use a 100 k source resistance and the clamp current falls further. Check the supply, because the clamp current flows into it and can raise it."
   }
+ ],
+ "opamp-capacitive-load-loop-gain": [
+  {
+   "at": [
+    2,
+    -16
+   ],
+   "wrap": 90,
+   "text": "WHAT IT SHOWS: why an op-amp rings when it drives a capacitor, measured as the loop gain and its phase margin. It opens on the Loop gain analysis: press Run loop gain.\n\nHOW IT WORKS: the loop gain T is how much a signal grows on one trip around the loop: through U1, its 50 ohm output resistance, CL and back through RF and RG. Where |T| falls to 1 (the crossover) its phase must stay well away from -180 degrees, or the loop rings. That distance is the phase margin. The analysis opens the loop at U1's inverting input without changing the circuit and injects a voltage and a current there (double injection), exact even where parts load each other.\n\nDESIGN: alone, U1's 1 MHz gain-bandwidth and the divider's 1/2 would cross over near 500 kHz with 90 degrees of margin. The 50 ohm and CL = 47 nF add a pole at 68 kHz, which takes away up to 90 more.\n\nWATCH: crossover 178 kHz, phase margin 20.9 degrees. Switch to Transient: the 0.1 V step at 10 us overshoots by 50 % (0.30 V against 0.20 V) and rings at 178 kHz, the crossover, for four cycles.\n\nTRY: set CL to 4.7 nF: the crossover moves to 423 kHz and the margin rises to 58 degrees. Or set RF to 90k for a gain of 10: 70 kHz and 44 degrees. At CL = 100 nF the margin falls to 14 degrees."
+  }
  ]
 }

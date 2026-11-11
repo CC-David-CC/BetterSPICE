@@ -163,6 +163,6 @@ export function synthesize(kind: AnalysisKind, p: Params): AnalysisResult {
     // (a tolerance analysis has no preview: it needs the engine)
     case 'tol': return done({ kind: 'op', op: { rows: [] } });
     // (nor noise and pole-zero: an empty table)
-    case 'noise': case 'pz': return done({ kind: 'op', op: { rows: [] } });
+    case 'noise': case 'pz': case 'loop': return done({ kind: 'op', op: { rows: [] } });
   }
 }

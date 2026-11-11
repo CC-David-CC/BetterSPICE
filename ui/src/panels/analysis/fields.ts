@@ -5,11 +5,11 @@ import { eng } from '@/shell/format';
 export interface Field {
   key: string; label: string; unit?: string; def: string; help: string; options?: string[]; /** placeholder when empty */ ph?: string;
   /** words shown for the option codes (the codes stay the saved values) */ labels?: Record<string, string>;
-  /** suggestions from the circuit: its sources, named nets, probes, or part.key values */ pick?: 'source' | 'node' | 'probe' | 'param' | 'measure';
+  /** suggestions from the circuit: its sources, named nets, probes, or part.key values; 'break': a loop break point */ pick?: 'source' | 'node' | 'probe' | 'param' | 'measure' | 'break';
 }
 
 export const KIND_LABEL: Record<AnalysisKind, string> = {
-  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', noise: 'Noise', pz: 'Pole-zero',
+  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', noise: 'Noise', pz: 'Pole-zero', loop: 'Loop gain',
 };
 /** Label inside a sentence ("Run AC sweep", "Ran transient"): acronyms keep their case. */
 export function kindInText(k: AnalysisKind): string {
@@ -27,6 +27,7 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   tol: 'Repeats an analysis with every toleranced part value drawn at random (Monte Carlo) or set to its extremes (worst case). Shows all runs at once, how a measurement spreads and how many runs meet its limits.',
   noise: 'Finds the electrical noise at an output over frequency: thermal noise of resistors, shot and flicker noise of diodes and transistors. Shows the noise density, what each part adds, the noise referred to the input and the total over a band.',
   pz: 'Finds the poles and zeros of the transfer function from an input source to an output node at the operating point: their frequency, damping and Q, on the s-plane and in a table.',
+  loop: 'Finds the loop gain of a feedback loop (an op-amp circuit, a regulator) and how stable it is: the crossover frequency, the phase margin and the gain margin. The loop is opened at one point you mark, with no change to the circuit: two small signals are injected there and combined (double injection), which is exact even where the parts load each other.',
 };
 
 export const FIELDS: Record<AnalysisKind, Field[]> = {
@@ -73,6 +74,12 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'fStart', label: 'Start frequency', unit: 'Hz', def: '1', help: 'Lowest frequency in the sweep. The totals are integrated from here.' },
     { key: 'fStop', label: 'Stop frequency', unit: 'Hz', def: '1Meg', help: 'Highest frequency in the sweep. The totals are integrated up to here.' },
     { key: 'ppd', label: 'Points per decade', def: '20', help: 'How many frequencies are computed per factor of ten.' },
+  ],
+  loop: [
+    { key: 'at', label: 'Break point', def: '', pick: 'break', ph: 'for example U1.in- or VINJ', help: 'Where the loop is opened: a wire in the loop (pick it), a pin such as U1.in- (the pin is cut off its net), a net that joins two pins, or a 0 V source in series with the loop. Any point the whole loop signal passes through gives the same result.' },
+    { key: 'fStart', label: 'Start frequency', unit: 'Hz', def: '10', help: 'Lowest frequency in the sweep. The loop gain here is shown as the low-frequency gain.' },
+    { key: 'fStop', label: 'Stop frequency', unit: 'Hz', def: '10Meg', help: 'Highest frequency in the sweep. It should lie well above the crossover.' },
+    { key: 'ppd', label: 'Points per decade', def: '20', help: 'How many frequencies are plotted per factor of ten. The crossover and margins are solved exactly between points.' },
   ],
   pz: [
     { key: 'out', label: 'Output node', def: '', pick: 'node', ph: 'for example OUT', help: 'The output of the transfer function, e.g. OUT, or V(OUT,REF) for a difference.' },

@@ -61,7 +61,7 @@ Only 127.0.0.1 is bound. Browser pages from non-local origins are refused.
 | `set` | `id, key, value` | Parameter (SI units, plain numbers), or `variant`, `id` (rename), `pins`, `type` (sources only: switch between `vdc`, `vsin`, `vpulse`, `vpwl`, `battery`, `idc`, `isin`; values carried over). `id: "$doc"` sets document keys. |
 | `del` | `ids` | Delete elements (probes of deleted parts go too). |
 | `label` | `name, at` | Net label: same name = same net. |
-| `probe` | `probe: {label, kind: 'v'\|'i'\|'vd', at? \| part?, pin?, quantity?, scope?}` | Scope probe. A current probe (`kind: 'i'`) reads the current into a pin of `part`: pin 0 unless `pin` gives another index in the part's pin order (docs/DEVICES.md), so `{kind: 'i', part: 'Q1', pin: 1}` is an npn's base current. `quantity` `'v'`, `'i'` or `'vi'` makes a voltage probe at `at`, a current probe of `part` (with its `pin`) or both as one probe. `scope` = scope pane index (0 = first; default: the pane the user last clicked). Move one later with `{op: 'set', id: 'p:<label>', key: 'scope', value: n}`. |
+| `probe` | `probe: {label, kind: 'v'\|'i'\|'vd', at? \| part?, pin?, quantity?, scope?}` | Scope probe. A current probe (`kind: 'i'`) reads the current into a pin of `part`: pin 0 unless `pin` gives another index in the part's pin order (docs/DEVICES.md), so `{kind: 'i', part: 'Q1', pin: 1}` is an npn's base current. `quantity` `'v'`, `'i'` or `'vi'` makes a voltage probe at `at`, a current probe of `part` (with its `pin`) or both as one probe. `scope` = scope pane index (0 = first; default: the pane the user last clicked). Move one later with `{op: 'set', id: 'p:<label>', key: 'scope', value: n}`. In an accurate (ngspice) run the current into a pin of a part with three or more pins is read through a zero-volt source in series with that pin only; `bspice tran --probes "I(Q1.b)"` (pin by name or number from 1, `I(Q1.2)`) asks for one too. |
 | `doc` | `key, value` | `name`, `description`, `category`, `sim.<key>`, or `logic`: the Logic tab's protocol decoders saved with the circuit, `{decoders: [{kind: 'uart'\|'i2c'\|'spi', ch, uart?, spi?}]}` (format in docs/ARCHITECTURE.md). The Logic tab writes the same key, one undo step per change. |
 | `create_symbol` | `symbol: {id, name?, body, pins: [{name, number, at, side, role}], graphics?, variants?}, replace?` | Store a custom symbol in the document (`symbols`) and the user library (docs/SYMBOL_FORMAT.md). Validation errors name the pin and field. |
 | `create_part` | `bspart: {...}, replace?` | Store a part definition (docs/BSPART.md, optional `symbol` section) in the document (`partDefs`, by MPN) and the user library. |
@@ -99,7 +99,7 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `annotate` | `{at, text}` | `{id}`: a pinned note on the canvas |
 | `run_live` | `{speed?}` (sim seconds per wall second) | `{running, speed}` |
 | `pause` | | `{running: false, t}` |
-| `simulate` | `{analysis: op\|tran\|ac\|dc\|noise\|pz, stop?, maxStep?, source?, out?, fStart?, fStop?, ptsPerDec?, start?, step?}`; numbers may be SI strings (`"10m"`). `noise` and `pz` need `out` (the output net, `OUT` or `V(OUT,REF)`; `output` is taken too); `source` defaults to the first source | `{analysis, signals, points, measurements, diags}`; data via `get_waveform`. `noise`: `{analysis, output, source, band, onoiseTotal, inoiseTotal, inputUnit, density: [{f, onoise, inoise, gain}] (first, middle, last point), contributors: [{part, type, total, sources: [{name, total}]}] (largest first, 8), noiseless, diags}`: densities in V/√Hz, totals in V rms over the band. `pz`: `{analysis, transfer, poles, zeros, gain, dc_gain, check, diags}`: roots `{re, im, f, q?}` in rad/s (f in Hz, q for a complex pair), `gain` the k of H(s) = k·Π(s−z)/Π(s−p), `check` the relative difference between the response rebuilt from the roots and a direct AC solve |
+| `simulate` | `{analysis: op\|tran\|ac\|dc\|noise\|pz\|loopgain, stop?, maxStep?, source?, out?, at?, fStart?, fStop?, ptsPerDec?, start?, step?}`; numbers may be SI strings (`"10m"`). `noise` and `pz` need `out` (the output net, `OUT` or `V(OUT,REF)`; `output` is taken too); `source` defaults to the first source. `loopgain` needs `at`, the break point (see [Loop gain](#loop-gain)) | `{analysis, signals, points, measurements, diags}`; data via `get_waveform`. `noise`: `{analysis, output, source, band, onoiseTotal, inoiseTotal, inputUnit, density: [{f, onoise, inoise, gain}] (first, middle, last point), contributors: [{part, type, total, sources: [{name, total}]}] (largest first, 8), noiseless, diags}`: densities in V/√Hz, totals in V rms over the band. `pz`: `{analysis, transfer, poles, zeros, gain, dc_gain, check, diags}`: roots `{re, im, f, q?}` in rad/s (f in Hz, q for a complex pair), `gain` the k of H(s) = k·Π(s−z)/Π(s−p), `check` the relative difference between the response rebuilt from the roots and a direct AC solve. `loopgain`: `{analysis, at, breakDesc, source, addedSource, enters, returns, crossover, phaseMargin, gainMargin, gainMarginF, lowGainDb, crossings: [{kind: gain\|phase, f, mag_db, phase_deg, margin}], points, diags}` (headless MCP: the same keys in snake_case) |
 | `get_measurements` | `{names?}` | `{live: {t, probes}, last: {analysis, measurements: {<signal>: {min, max, mean, rms, pp, final, points}}}, missing?, note?}`; `missing` lists asked-for names the run does not have. With named measurements saved in the circuit it adds `named` (the results below) and `allPass` |
 | `tolerance` | `{analysis?: op\|tran\|ac\|dc (tran), mode?: mc\|worst (mc), runs? (200, 1 to 20000), seed? (1), measurements?, metric?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{tolMode, analysis, seed, runs, failedRuns, yieldPct, parts, measurements: [{name, unit, nominal, count, mean, sigma, min, max, minRun, maxRun, limitMin, limitMax, pass, yieldPct}], sensitivity: {<measurement>: [{id, key, corr?, effect?, share}]}, nominal}`. See Tolerance analysis below |
 | `measure` | `{measurements?, save?}`: definitions to evaluate on the last `simulate` result, default the ones saved in the circuit. `save: true` stores the given ones | `{results: [{name, kind, value, unit, pass, min, max, note}], allPass}`. See Measurements below |
@@ -145,6 +145,27 @@ subcircuits' own noise sources), with `engine: "ngspice"` in the result. CLI:
 bspice noise amp.bsc --output OUT --source V1 --fstart 1 --fstop 10meg --ppd 20 [--out noise.csv]
 bspice pz filter.bsc --output OUT --source V1
 ```
+
+## Loop gain
+
+`simulate` / `run_analysis` with `analysis: "loopgain"` and `at` measure the loop gain T(f) of a feedback loop and its
+stability margins by double injection (Tian / Middlebrook: a 1 V series and a 1 A shunt injection at the break, combined;
+exact also where the parts at the break load each other). `at` is a pin (`U1.in-`, `R2.1`: the pin is cut off its net for
+the analysis), a net joining exactly two pins, a 0 V voltage source in series with the loop (`VINJ`), or `wire:x,y` (the
+wire through that grid point). The circuit is not changed and the direction is found by itself. The result gives the
+crossover (Hz, the highest frequency where |T| falls through 1), the phase margin (180 + phase of T there, degrees), the
+gain margin (-|T| in dB at the first -180° point above the crossover, Hz in `gain_margin_f`), every crossing, and which nets
+sit on the two sides of the break (`enters`: where the injected signal enters the loop, `returns`: where it comes back).
+Defaults: `fStart` 10 Hz, `fStop` 10 MHz, `ptsPerDec` 20, or the circuit's `sim.loopgain` (`{at, fStart, fStop, ppd}`). A
+circuit with vendor models runs the two injections as two ngspice AC sweeps (`engine: "ngspice"`). CLI:
+
+```
+bspice loopgain amp.bsc --at U1.in- [--fstart 10] [--fstop 10meg] [--ppd 20] [--out loop.csv]
+bspice loopgain buck.bsc --at VINJ
+```
+
+The full JSON has `f`, `mag_db`, `phase_deg` (continuous over the sweep), `re`, `im` per frequency; `--out x.csv` writes
+frequency, T in dB, phase, real and imaginary part.
 
 ## Tolerance analysis
 

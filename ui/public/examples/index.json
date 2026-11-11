@@ -1576,6 +1576,14 @@
     "file": "op-amp-circuits/single-supply-bias-divider-needs-a-filter-capacitor.bsc"
   },
   {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "opamp-capacitive-load-loop-gain",
+    "name": "Loop gain of an op-amp driving a capacitive load",
+    "description": "A gain-of-2 amplifier whose op-amp (1 MHz gain-bandwidth, 50 Ω output resistance) drives 47 nF. The output resistance and the capacitor add a second pole at 68 kHz, below the 500 kHz where the loop would cross over on its own. The loop-gain analysis, broken at the inverting input of the op-amp, finds the crossover at 178 kHz with a phase margin of 20.9°: a 0.1 V step at the input overshoots by 50 % and rings at the same 178 kHz.",
+    "file": "op-amp-circuits/opamp-capacitive-load-loop-gain.bsc"
+  },
+  {
     "category": "Oscillators",
     "family": "timing",
     "slug": "wien-bridge",

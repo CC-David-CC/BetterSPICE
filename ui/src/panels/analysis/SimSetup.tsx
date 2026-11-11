@@ -14,18 +14,20 @@ import { analysisDoc } from '@/shell/adapters';
 import type { BscDoc } from '@/engine/types';
 import './autostep.css';
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'noise', 'pz'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'noise', 'pz', 'loop'];
 const SOURCE = /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/;
 
 /** What the circuit offers for each kind of pick field (the run uses the same flat document). */
 /** Text a part carries that can read as a number (a model named 1N4148 or 2N2222 reads as 1.4 n): not values to step. */
 const TEXT_KEYS = new Set(['model', 'modelId', 'modelLine', 'lib', 'libSource', 'title', 'code', 'pinout']);
-function picks(d: BscDoc): Record<'source' | 'node' | 'probe' | 'param' | 'measure', string[]> {
+function picks(d: BscDoc): Record<'source' | 'node' | 'probe' | 'param' | 'measure' | 'break', string[]> {
   const names = new Set<string>();
   for (const l of [...d.labels, ...(d.globals ?? [])]) if (!l.name.startsWith('~') && !/\[/.test(l.name)) names.add(l.name);
   for (const pw of d.power ?? []) names.add(pw.net);
   return {
     source: d.parts.filter(x => SOURCE.test(x.type)).map(x => x.id),
+    // loop break points: 0 V voltage sources (an injection point), then nets (a net that joins two pins)
+    break: [...d.parts.filter(x => x.type === 'vdc' && !Number((x.p as any)?.v ?? 0)).map(x => x.id), ...names],
     node: [...names],
     probe: d.probes.map(x => x.label),
     measure: ((d.measurements as { name?: string }[] | undefined) ?? []).map(m => String(m.name ?? '')).filter(Boolean),
@@ -83,11 +85,11 @@ export function SimSetup() {
                     <input id={`s-${f.key}`} class={'input' + (invalid ? ' bad' : '') + (isStep && autoOn ? ' auto' : '')} value={isStep && autoOn ? '' : v} placeholder={ph} spellcheck={false} list={f.pick ? `dl-${f.key}` : undefined} onInput={e => setParam(kind, f.key, (e.currentTarget as HTMLInputElement).value)} />
                   )}
                   {f.pick && <datalist id={`dl-${f.key}`}>{opts[f.pick].map(o => <option key={o} value={o} />)}</datalist>}
-                  {f.pick && f.pick !== 'param' && <button class="btn2 sm setup-pick" title={`Pick on the schematic: click ${f.pick === 'source' ? 'a source' : f.pick === 'node' ? 'a net' : 'a probed net or part'}`} aria-label={`Pick ${f.label} on the schematic`} onClick={() => startPick(kind, f.key, f.pick as 'source' | 'node' | 'probe')}><Icon name="probe" size={14} /></button>}
+                  {f.pick && f.pick !== 'param' && <button class="btn2 sm setup-pick" title={`Pick on the schematic: click ${f.pick === 'source' ? 'a source' : f.pick === 'node' ? 'a net' : f.pick === 'break' ? 'a wire of the loop' : 'a probed net or part'}`} aria-label={`Pick ${f.label} on the schematic`} onClick={() => startPick(kind, f.key, f.pick as 'source' | 'node' | 'probe' | 'break')}><Icon name="probe" size={14} /></button>}
                   {f.unit && <span class="unit">{unitOf(f.unit)}</span>}
                 </div>
                 <span class="setup-exp">{bad.includes(f) ? <b class="badtxt">Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg.</b> : refused[f.key] ? <b class="badtxt">{refused[f.key]}</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b>
-                  : f.pick && f.pick !== 'node' && v.trim() && !opts[f.pick].some(o => o.toLowerCase() === v.trim().toLowerCase()) ? <b class="badtxt">No {PICK_WORD[f.pick]} "{v.trim()}" in this circuit{opts[f.pick].length ? `; pick one from the list (${opts[f.pick].slice(0, 6).join(', ')}${opts[f.pick].length > 6 ? ', …' : ''})` : ''}.</b>
+                  : f.pick && f.pick !== 'node' && f.pick !== 'break' && v.trim() && !opts[f.pick].some(o => o.toLowerCase() === v.trim().toLowerCase()) ? <b class="badtxt">No {PICK_WORD[f.pick]} "{v.trim()}" in this circuit{opts[f.pick].length ? `; pick one from the list (${opts[f.pick].slice(0, 6).join(', ')}${opts[f.pick].length > 6 ? ', …' : ''})` : ''}.</b>
                   : isStep && auto ? <AutoWords on={autoOn} reason={auto.reason} value={auto.value} />
                   : f.key === 'from' && fftLate ? <b class="badtxt">Past the first half of the transient (stop {eng(tStop, 's')}): the FFT uses data from {eng(tStop / 2, 's')}.</b> : f.help}</span>
               </div>

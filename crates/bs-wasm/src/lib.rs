@@ -519,6 +519,12 @@ mod imp {
         let r = e::noise::noise(&c, output, source, f_start, f_stop, pts_per_dec, &o).map_err(|d| throw(&d))?;
         Ok(to_js(&r))
     }
+    pub fn loopgain(json: &str, at: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<JsValue, JsValue> {
+        let c = load(json)?;
+        let o = e::analysis::SimOptions::for_circuit(&c);
+        let r = e::loopgain::loopgain(&c, at, f_start, f_stop, pts_per_dec, &o).map_err(|d| throw(&d))?;
+        Ok(to_js(&r))
+    }
     pub fn pz(json: &str, output: &str, source: &str) -> Result<JsValue, JsValue> {
         let c = load(json)?;
         let o = e::analysis::SimOptions::for_circuit(&c);
@@ -698,6 +704,9 @@ mod imp {
     pub fn noise(_j: &str, _o: &str, _s: &str, _a: f64, _b: f64, _c: u32) -> Result<JsValue, JsValue> {
         Err(missing())
     }
+    pub fn loopgain(_j: &str, _a: &str, _b: f64, _c: f64, _d: u32) -> Result<JsValue, JsValue> {
+        Err(missing())
+    }
     pub fn pz(_j: &str, _o: &str, _s: &str) -> Result<JsValue, JsValue> {
         Err(missing())
     }
@@ -773,6 +782,13 @@ pub fn ac(bsc_json: &str, source: &str, f_start: f64, f_stop: f64, pts_per_dec: 
 #[wasm_bindgen]
 pub fn noise(bsc_json: &str, output: &str, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<JsValue, JsValue> {
     imp::noise(bsc_json, output, source, f_start, f_stop, pts_per_dec)
+}
+
+/// Loop-gain analysis (bs_engine::loopgain::LoopGainResult): the loop broken at `at` (a 0 V source in series, PART.PIN,
+/// a net joining two pins, wire:x,y), T(f) by double injection, crossover, phase and gain margin. Throws EngineError.
+#[wasm_bindgen]
+pub fn loopgain(bsc_json: &str, at: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<JsValue, JsValue> {
+    imp::loopgain(bsc_json, at, f_start, f_stop, pts_per_dec)
 }
 
 /// Pole-zero analysis (bs_engine::pz::PzResult) of V(output) / source. Throws EngineError.

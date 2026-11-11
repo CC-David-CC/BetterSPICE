@@ -18,6 +18,9 @@ USAGE
                                              integrated rms (V(OUT,REF) for a difference output)
   bspice pz <file.bsc> --output OUT [--source V1]
                                              poles and zeros of V(OUT) / source (rad/s, Hz, Q), gain, self check
+  bspice loopgain <file.bsc> --at VINJ|U1.in-|NET|wire:x,y [--fstart 10] [--fstop 10meg] [--ppd 20] [--out ...]
+                                             loop gain T(f) by double injection at a break point: crossover,
+                                             phase margin, gain margin
   bspice render <file.bsc> --png <out.png> [--scale 20]
   bspice export-spice <file.bsc> [-o out.cir]   ngspice netlist of the circuit
   bspice ngspice <netlist.cir> [--analysis \".tran 1u 1m\"] [--out csv|json|<path>]
@@ -98,6 +101,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "dc" => &["reltol", "rescue", "source", "src", "start", "stop", "step", "out", "o"],
         "noise" => &["reltol", "rescue", "source", "src", "output", "node", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
         "pz" => &["reltol", "rescue", "source", "src", "output", "node", "out", "o"],
+        "loopgain" => &["reltol", "rescue", "at", "break", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
         "render" => &["png", "o", "out", "scale"],
         "export-spice" => &["o", "out"],
         "ngspice" => &["analysis", "a", "out", "o"],
@@ -212,7 +216,7 @@ fn main() -> ExitCode {
     }
     // a second file (`bspice op a.bsc b.bsc`) was silently ignored
     let max_pos = match cmd.as_str() {
-        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "render" | "export-spice" | "ngspice" | "report" | "verify" => Some(1),
+        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" | "render" | "export-spice" | "ngspice" | "report" | "verify" => Some(1),
         "verify-status" | "verify-vendor" | "verify-approx" | "mcp" | "serve" | "help" | "version" | "--version" => Some(0),
         _ => None, // validate takes several targets; tline-calc takes key=value words; parts / import / models parse their own
     };
@@ -236,7 +240,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         "validate" => cmd_validate(&args),
-        "op" | "tran" | "ac" | "dc" | "noise" | "pz" => cmd_sim(&cmd, &args),
+        "op" | "tran" | "ac" | "dc" | "noise" | "pz" | "loopgain" => cmd_sim(&cmd, &args),
         "render" => cmd_render(&args),
         "export-spice" => cmd_export_spice(&args),
         "ngspice" => cmd_ngspice(&args),
@@ -377,6 +381,7 @@ fn sim_params(cmd: &str, a: &Args) -> Value {
         "op" => &[("reltol", &["reltol"]), ("rescue", &["rescue"])],
         "noise" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("output", &["output", "node"]), ("fStart", &["fstart", "f-start"]), ("fStop", &["fstop", "f-stop"]), ("ptsPerDec", &["ppd", "pts-per-dec", "points"])],
         "pz" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("output", &["output", "node"])],
+        "loopgain" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("at", &["at", "break"]), ("fStart", &["fstart", "f-start"]), ("fStop", &["fstop", "f-stop"]), ("ptsPerDec", &["ppd", "pts-per-dec", "points"])],
         _ => &[],
     };
     for (key, names) in pairs {

@@ -17,6 +17,7 @@ pub mod doctor;
 pub mod engine;
 pub mod export;
 pub mod hier;
+pub mod loopgain;
 pub mod matrix;
 pub mod measure;
 pub mod num;

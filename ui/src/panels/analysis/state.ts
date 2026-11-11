@@ -13,6 +13,7 @@ import * as D from '@/agent/desktop';
 import { cancelPool } from './pool';
 import { defaultStepParam, stepValues } from './engineRun';
 import { noiseDefaults } from './noisePz';
+import { loopDefaults, breakFromClick } from './loopGain';
 import { setupProblem } from './setup-check';
 import { referenceOf, type Reference } from './reference';
 import { LONG_RUN_S, estimateRun, projectFromProgress, fasterOffer, fmtDuration, type Offer } from './estimate';
@@ -27,7 +28,7 @@ import { afterTran, planFor, registerKickCommands, takeForced, kickNextRun, asKi
 export const analysisKind = signal<AnalysisKind>('tran');
 export const analysisParams = signal<Record<AnalysisKind, Params>>({
   tran: defaults('tran'), ac: defaults('ac'), dc: defaults('dc'), op: defaults('op'), step: defaults('step'), fft: defaults('fft'), tol: defaults('tol'),
-  noise: defaults('noise'), pz: defaults('pz'),
+  noise: defaults('noise'), pz: defaults('pz'), loop: defaults('loop'),
 });
 /** The result the selected analysis tab shows: that tab's own last result (each tab keeps its own, see below). */
 export const analysisResult = signal<AnalysisResult | null>(null);
@@ -60,6 +61,7 @@ function setupWords(kind: AnalysisKind, p: Params): string {
   if (kind === 'fft') return p.signal || 'first probe';
   if (kind === 'noise') return `${p.out} · ${p.source} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
   if (kind === 'pz') return `${p.out} / ${p.source}`;
+  if (kind === 'loop') return `at ${p.at} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
   return '';
 }
 export const analysisBusy = signal(false);
@@ -94,7 +96,7 @@ export function setParam(kind: AnalysisKind, key: string, value: string) {
 }
 
 /** Where each analysis setup is saved in the circuit file (doc.sim.<key>), so it opens with the circuit. */
-const SIM_KEY: Record<AnalysisKind, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op', step: 'step', fft: 'fft', tol: 'tol', noise: 'noise', pz: 'pz' };
+const SIM_KEY: Record<AnalysisKind, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op', step: 'step', fft: 'fft', tol: 'tol', noise: 'noise', pz: 'pz', loop: 'loopgain' };
 /** Setup fields saved as numbers (the engines read sim.simulate.stop / sim.ac.fStart ... as numbers). */
 const NUMERIC = new Set(['stop', 'start', 'maxStep', 'fStart', 'fStop', 'ppd', 'step', 'points', 'from', 'runs', 'seed']);
 let ownWrite = false;
@@ -387,12 +389,12 @@ async function stopRun(quiet: boolean) {
 // cross-probing: canvas clicks request traces while the Analysis view is visible
 /** "Pick on schematic" from the setup dialog: the next net / part click fills this field (instead of adding a trace),
  *  then the dialog comes back; Esc cancels. */
-export const pickField = signal<{ kind: AnalysisKind; key: string; pick: 'source' | 'node' | 'probe' } | null>(null);
-export function startPick(kind: AnalysisKind, key: string, pick: 'source' | 'node' | 'probe') {
+export const pickField = signal<{ kind: AnalysisKind; key: string; pick: 'source' | 'node' | 'probe' | 'break' } | null>(null);
+export function startPick(kind: AnalysisKind, key: string, pick: 'source' | 'node' | 'probe' | 'break') {
   pickField.value = { kind, key, pick };
   closeDialog();
   if (viewMode.peek() === 'analysis') viewMode.value = 'split';
-  showToast(`Click ${pick === 'source' ? 'a source' : pick === 'node' ? 'a net' : 'a probed net or part'} on the schematic (Esc cancels).`, 6000);
+  showToast(`Click ${pick === 'source' ? 'a source' : pick === 'node' ? 'a net' : pick === 'break' ? 'a wire of the loop (or a 0 V source in it)' : 'a probed net or part'} on the schematic (Esc cancels).`, 6000);
 }
 if (typeof window !== 'undefined') window.addEventListener('keydown', e => { if (e.key === 'Escape' && pickField.peek()) { pickField.value = null; openDialog('simsetup'); } });
 /** The field value a canvas click gives, or why it gives none. */
@@ -403,6 +405,8 @@ function pickedValue(pf: NonNullable<typeof pickField.value>, req: { kind: 'v' |
     return p && /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/.test(p.type) ? req.part! : { why: 'That is not a source: click the body of a voltage or current source.' };
   }
   if (pf.pick === 'node') return req.net ?? { why: 'Click a wire or a label to pick its net.' };
+  // a loop break: a voltage source, or the wire through the clicked point in the run's (flat) document
+  if (pf.pick === 'break') { const a = analysisDoc(); return breakFromClick(a.doc as any, req.part, req.at ? a.offset(req.at) : undefined); }
   const t = topology.peek(), net = req.at ? t.netOf.get(req.at[0] + ',' + req.at[1]) : undefined;
   const pr = d.probes.find(p => (req.part && p.part === req.part) || (net !== undefined && p.at && t.netOf.get(p.at[0] + ',' + p.at[1]) === net));
   return pr ? pr.label : { why: 'There is no probe there: press P and click the net first, or pick a probed one.' };
@@ -614,6 +618,8 @@ function docDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number; 
   // noise and pole-zero: the AC sweep's source, the AC output or a net named OUT / VOUT (noisePz.ts noiseDefaults)
   p.noise = noiseDefaults('noise', d as any, p.ac);
   p.pz = noiseDefaults('pz', d as any, p.ac);
+  // loop gain: a 0 V source named like an injection point (VINJ, VLOOP), else the user marks the break
+  p.loop = loopDefaults(d as any);
   p.fft = { ...defaults('fft') };
   if (!probes.some(x => x.label === p.fft.signal)) p.fft.signal = probes[0]?.label ?? '';
   // "Use data from" inside the run: half the transient when the default is past it

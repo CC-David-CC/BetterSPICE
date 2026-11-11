@@ -20,6 +20,7 @@ import { flatten, hasSheets, pathPrefix, withAuxLabels } from '@/editor/flatten'
 import type { BscProbe } from '@/engine/types';
 import { runTolerance, TolError } from '@/panels/analysis/toleranceRun';
 import { runNoisePz } from '@/panels/analysis/noisePz';
+import { runLoop } from '@/panels/analysis/loopGain';
 import type { MeasureDef } from '@/panels/measure/measure';
 import { resolveTran } from '@/panels/analysis/autoStepDoc';
 import { withKick, type KickRequest } from '@/panels/analysis/oscKickRun';
@@ -283,6 +284,7 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
   const probes = plotted(d, extra);
   if (kind === 'tol') return engineTolerance(d, params, tran, extra, probes, opts.tol);
   if (kind === 'noise' || kind === 'pz') return noisePz(kind, params, d);
+  if (kind === 'loop') return loopGain(params, d);
   // a long transient of a big plain circuit would come back from the native engine with every net and current
   // (signals x steps doubles as one JSON string): the WASM pool computes only the probed series of the same engine
   const huge = async () => {
@@ -311,6 +313,21 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
   }
   const r = await builtInAnalysis(kind, params, tran, extra, opts, d, probes, n);
   return fallback ? { ...r, note: joinNotes(fallback, r.note) } : r;
+}
+
+/** Loop gain: the desktop app's native engine (ngspice for a circuit with vendor models), else bs-engine in the WASM
+ *  pool. Errors carry the engine's message and fix. */
+async function loopGain(params: Params, d: Doc): Promise<AnalysisResult> {
+  const desk = D.isDesktop();
+  if (!desk && !wasmAvailable()) throw new Error('The loop-gain analysis needs the WASM engine (ui/src/engine/wasm/pkg); rebuild it with scripts/build-wasm.ps1.');
+  const json = JSON.stringify(d);
+  try {
+    return await runLoop(params, json, (call, args) => runCall(call, args), desk ? (k, args) => D.simulate(json, k, args) : null);
+  } catch (e) {
+    if (/cancelled/i.test((e as Error)?.message ?? '')) throw e;
+    const ds: { message: string; fix?: string }[] | null = Array.isArray(e) ? e : Array.isArray((e as { diags?: unknown })?.diags) ? (e as { diags: { message: string; fix?: string }[] }).diags : null;
+    throw ds ? Object.assign(new Error(ds[0] ? `${ds[0].message}${ds[0].fix ? ' ' + ds[0].fix : ''}` : 'The engine failed.'), { diags: ds }) : e;
+  }
 }
 
 /** Noise / pole-zero: the desktop app's native engine (ngspice for a circuit with vendor models, whose noise sources

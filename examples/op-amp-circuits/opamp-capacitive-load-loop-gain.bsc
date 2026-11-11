@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Loop gain of an op-amp driving a capacitive load",
+  "category": "Op-amp circuits",
+  "description": "A gain-of-2 amplifier whose op-amp (1 MHz gain-bandwidth, 50 Ω output resistance) drives 47 nF. The output resistance and the capacitor add a second pole at 68 kHz, below the 500 kHz where the loop would cross over on its own. The loop-gain analysis, broken at the inverting input of the op-amp, finds the crossover at 178 kHz with a phase margin of 20.9°: a 0.1 V step at the input overshoots by 50 % and rings at the same 178 kHz.",
+  "sim": {"dt":2e-8,"speed":0.00002,"vRange":0.4,"simulate":{"stop":0.00006,"maxStep":2e-8},"loopgain":{"at":"U1.in-","fStart":10,"fStop":10000000,"ppd":40},"analysis":"loop","ac":{"source":"V1","fStart":10,"fStop":10000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vpulse","pins":[[2,6],[2,10]],"p":{"v1":0,"v2":0.1,"delay":0.00001,"rise":1e-8,"fall":1e-8,"width":0.000025,"period":0.00005}},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[20,6],[20,8],[26,7],[23,9],[23,5]],"p":{"gain":100000,"gbw":1000000,"slew":500000,"rail":0.1,"rout":50}},
+    {"id":"RF","type":"res","pins":[[22,12],[26,12]],"p":{"r":10000}},
+    {"id":"RG","type":"res","pins":[[16,12],[16,16]],"p":{"r":10000}},
+    {"id":"CL","type":"cap","pins":[[32,7],[32,11]],"p":{"c":4.7e-8}},
+    {"id":"GND1","type":"gnd","pins":[[8,16]]},
+    {"id":"VP","type":"vdc","pins":[[38,4],[38,8]],"p":{"v":12}},
+    {"id":"VN","type":"vdc","pins":[[38,8],[38,12]],"p":{"v":12}},
+    {"id":"GND2","type":"gnd","pins":[[40,8]]}
+  ],
+  "wires": [
+    [2,10,2,16], [2,6,20,6], [23,9,23,10], [23,4,23,5], [20,8,20,12], [20,12,22,12],
+    [26,12,28,12], [28,7,28,12], [16,12,20,12], [26,7,28,7], [28,7,32,7], [32,11,32,16],
+    [2,16,8,16], [8,16,16,16], [16,16,32,16], [38,8,40,8]
+  ],
+  "labels": [
+    {"name":"VCC","at":[23,10]},
+    {"name":"VEE","at":[23,4]},
+    {"name":"VCC","at":[38,4]},
+    {"name":"VEE","at":[38,12]},
+    {"name":"VOUT","at":[32,7]},
+    {"name":"FB","at":[20,12]},
+    {"name":"IN","at":[2,6]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[2,6]},
+    {"label":"V out","kind":"v","at":[32,7]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-16],"text":"WHAT IT SHOWS: why an op-amp rings when it drives a capacitor, measured as the loop gain\nand its phase margin. It opens on the Loop gain analysis: press Run loop gain.\n\nHOW IT WORKS: the loop gain T is how much a signal grows on one trip around the loop:\nthrough U1, its 50 ohm output resistance, CL and back through RF and RG. Where |T| falls\nto 1 (the crossover) its phase must stay well away from -180 degrees, or the loop rings.\nThat distance is the phase margin. The analysis opens the loop at U1's inverting input\nwithout changing the circuit and injects a voltage and a current there (double injection),\nexact even where parts load each other.\n\nDESIGN: alone, U1's 1 MHz gain-bandwidth and the divider's 1/2 would cross over near 500\nkHz with 90 degrees of margin. The 50 ohm and CL = 47 nF add a pole at 68 kHz, which takes\naway up to 90 more.\n\nWATCH: crossover 178 kHz, phase margin 20.9 degrees. Switch to Transient: the 0.1 V step\nat 10 us overshoots by 50 % (0.30 V against 0.20 V) and rings at 178 kHz, the crossover,\nfor four cycles.\n\nTRY: set CL to 4.7 nF: the crossover moves to 423 kHz and the margin rises to 58 degrees.\nOr set RF to 90k for a gain of 10: 70 kHz and 44 degrees. At CL = 100 nF the margin falls\nto 14 degrees.","explain":true}
+  ]
+}

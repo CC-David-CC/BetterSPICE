@@ -442,7 +442,28 @@ mod imp {
                 let r = e::pz::pz(&c, &output, &source, &o).map_err(conv)?;
                 ser(&r, "pz")
             }
-            other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{other}`."), "Use one of: op, tran, ac, dc, noise, pz.")]),
+            "loopgain" | "loop" | "loop_gain" => {
+                // the call's values, else the file's sim.loopgain, else defaults (10 Hz to 10 MHz, 20 per decade)
+                let saved = c.file.sim.extra.get("loopgain").cloned().unwrap_or(Value::Null);
+                let pick = |keys: &[&str]| -> Value { keys.iter().find_map(|k| params.get(*k).filter(|v| !v.is_null())).or_else(|| keys.iter().find_map(|k| saved.get(*k))).cloned().unwrap_or(Value::Null) };
+                let p = serde_json::json!({
+                    "at": pick(&["at", "break", "probe"]),
+                    "fStart": pick(&["fStart", "f_start", "fstart"]), "fStop": pick(&["fStop", "f_stop", "fstop"]), "ptsPerDec": pick(&["ptsPerDec", "pts_per_dec", "points", "ppd"]),
+                });
+                let at = text(&p, &["at"]).map(|s| s.to_string()).filter(|s| !s.trim().is_empty()).ok_or_else(|| {
+                    bad("at", "loop-gain", "Name the break point in the loop: a 0 V source in series (--at VINJ), a pin (--at U1.in-), a net joining two pins, or a wire (--at wire:x,y).")
+                })?;
+                let f_start = num_strict(&p, &["fStart"], "loop-gain")?.unwrap_or(10.0);
+                let f_stop = num_strict(&p, &["fStop"], "loop-gain")?.unwrap_or(1e7);
+                let ppd = num_strict(&p, &["ptsPerDec"], "loop-gain")?.unwrap_or(20.0);
+                if !(ppd >= 1.0 && ppd.is_finite()) {
+                    return Err(vec![DiagJson::error("E_PARAM", format!("Loop-gain points per decade must be at least 1, got {ppd}."), "Use for example --ppd 20.")]);
+                }
+                let o = sim_options(&c, params)?;
+                let r = e::loopgain::loopgain(&c, &at, f_start, f_stop, ppd.min(u32::MAX as f64) as u32, &o).map_err(conv)?;
+                ser(&r, "loopgain")
+            }
+            other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{other}`."), "Use one of: op, tran, ac, dc, noise, pz, loopgain.")]),
         }
     }
 }

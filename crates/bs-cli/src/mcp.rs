@@ -64,8 +64,8 @@ pub fn tools() -> Vec<Value> {
         tool("pause", "Pause the live simulation (app only).", json!({}), &[]),
         tool(
             "simulate",
-            "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}, noise {out, source, fStart, fStop, ptsPerDec} (output noise density at the net `out`, input-referred noise, each part's share, rms totals over the sweep), pz {out, source} (poles and zeros of V(out)/source in rad/s with Hz and Q). Numbers may be SI strings ('10m'). Returns a summary; use get_waveform / get_measurements for data.",
-            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz"]}, "stop": {}, "maxStep": {}, "source": {"type": "string"}, "out": {"type": "string", "description": "noise / pz: the output net, e.g. OUT or V(OUT,REF)"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}}),
+            "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}, noise {out, source, fStart, fStop, ptsPerDec} (output noise density at the net `out`, input-referred noise, each part's share, rms totals over the sweep), pz {out, source} (poles and zeros of V(out)/source in rad/s with Hz and Q), loopgain {at, fStart, fStop, ptsPerDec} (loop gain T(f) of a feedback loop broken at `at` by double injection: crossover, phase margin, gain margin). Numbers may be SI strings ('10m'). Returns a summary; use get_waveform / get_measurements for data.",
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain"]}, "stop": {}, "maxStep": {}, "source": {"type": "string"}, "out": {"type": "string", "description": "noise / pz: the output net, e.g. OUT or V(OUT,REF)"}, "at": {"type": "string", "description": "loopgain: the break point in the loop: a 0 V source in series (VINJ), a pin (U1.in-), a net joining two pins, or wire:x,y"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}}),
             &["analysis"],
         ),
         tool(
@@ -128,8 +128,8 @@ pub fn tools() -> Vec<Value> {
         ),
         tool(
             "run_analysis",
-            "Run op / tran {stop, maxStep, start} / ac {source, fStart, fStop, ptsPerDec, out} / dc {source, start, stop, step} / noise {out, source, fStart, fStop, ptsPerDec} / pz {out, source} in the Analysis view the user sees (plots, cursors, the noise density with each part's share, the s-plane); returns measurements like simulate (noise: totals and the largest shares, pz: the roots). Headless: same as simulate.",
-            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz"]}, "stop": {}, "maxStep": {}, "start": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "step": {}, "out": {"type": "string", "description": "ac: also plot this net; noise / pz: the output net, e.g. OUT or V(OUT,REF)"}}),
+            "Run op / tran {stop, maxStep, start} / ac {source, fStart, fStop, ptsPerDec, out} / dc {source, start, stop, step} / noise {out, source, fStart, fStop, ptsPerDec} / pz {out, source} / loopgain {at, fStart, fStop, ptsPerDec} in the Analysis view the user sees (plots, cursors, the noise density with each part's share, the s-plane, the loop-gain Bode plot with its margins); returns measurements like simulate (noise: totals and the largest shares, pz: the roots, loopgain: crossover and margins). Headless: same as simulate.",
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain"]}, "stop": {}, "maxStep": {}, "start": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "step": {}, "out": {"type": "string", "description": "ac: also plot this net; noise / pz: the output net, e.g. OUT or V(OUT,REF)"}, "at": {"type": "string", "description": "loopgain: the break point (VINJ, U1.in-, a net joining two pins, wire:x,y)"}}),
             &["analysis"],
         ),
         tool(
@@ -145,13 +145,13 @@ pub fn tools() -> Vec<Value> {
 
 /// What `run_analysis` takes. Anything else is an error: the analysis is named by `analysis`, and a call that said
 /// `kind: "ac"` used to run the default analysis without a word.
-const RUN_ANALYSIS_ARGS: &[&str] = &["analysis", "all", "stop", "maxStep", "start", "step", "source", "fStart", "fStop", "ptsPerDec", "out", "output", "author"];
+const RUN_ANALYSIS_ARGS: &[&str] = &["analysis", "all", "stop", "maxStep", "start", "step", "source", "fStart", "fStop", "ptsPerDec", "out", "output", "at", "author"];
 
 fn check_run_analysis_args(a: &Value) -> Result<(), hub::RpcError> {
     let Some(o) = a.as_object() else { return Ok(()) };
     for k in o.keys() {
         if !RUN_ANALYSIS_ARGS.contains(&k.as_str()) {
-            let hint = if matches!(k.as_str(), "kind" | "type" | "mode" | "analysisType" | "sim") { " The analysis is named by `analysis` (op, tran, ac, dc, noise or pz)." } else { "" };
+            let hint = if matches!(k.as_str(), "kind" | "type" | "mode" | "analysisType" | "sim") { " The analysis is named by `analysis` (op, tran, ac, dc, noise, pz or loopgain)." } else { "" };
             return Err(tool_err(format!("run_analysis has no parameter `{k}`.{hint} It takes: {}.", RUN_ANALYSIS_ARGS.iter().filter(|x| **x != "author").cloned().collect::<Vec<_>>().join(", "))));
         }
     }
@@ -1065,6 +1065,9 @@ pub fn accurate_simulate(json: &str, analysis: &str, params: &Value, base_dir: &
     if matches!(analysis.to_ascii_lowercase().as_str(), "noise" | "pz") {
         return accurate_noise_pz(json, analysis, params, base_dir).map_err(|d| serde_json::to_value(d).unwrap_or(Value::Null));
     }
+    if matches!(analysis.to_ascii_lowercase().as_str(), "loopgain" | "loop" | "loop_gain") {
+        return accurate_loopgain(json, params, base_dir).map_err(|d| serde_json::to_value(d).unwrap_or(Value::Null));
+    }
     let r =crate::models_cmd::bs_models::accurate::simulate_accurate(json, analysis, params, base_dir).map_err(|d| diag_values(&d))?;
     let waves: crate::ngspice::NgWaves = serde_json::from_value(r.get("waves").cloned().unwrap_or(Value::Null)).map_err(|e| {
         json!([{ "severity": "Error", "code": "E_INTERNAL", "message": format!("The accurate-mode result could not be read: {e}."), "fix": "Report the circuit file; use the live engine meanwhile.", "parts": [], "at": [], "time": null }])
@@ -1096,6 +1099,24 @@ fn accurate_noise_pz(json: &str, analysis: &str, params: &Value, base_dir: &std:
         return Err(vec![DiagJson::error("E_PARAM", format!("A noise sweep needs 0 < fStart < fStop and at least 1 point per decade (got {f1} to {f2} Hz, {ppd})."), "Use for example fStart 1, fStop 1meg, ptsPerDec 20.")]);
     }
     crate::ngnoise::accurate_noise(&c, base_dir, &output, &source, f1, f2, ppd.min(1e4) as u32)
+}
+
+/// Loop gain of a vendor-model circuit: the double injection in ngspice (bs_cli::ngloop). Parameters as the engine's
+/// (`at`, `fStart`, `fStop`, `ptsPerDec`), else the file's `sim.loopgain`.
+fn accurate_loopgain(json: &str, params: &Value, base_dir: &std::path::Path) -> Result<Value, Vec<crate::diag::DiagJson>> {
+    use crate::diag::DiagJson;
+    let c = bs_engine::load(json).map_err(crate::sim::conv_diags)?;
+    let saved = c.file.sim.extra.get("loopgain").cloned().unwrap_or(Value::Null);
+    let pick = |k: &[&str]| k.iter().find_map(|x| params.get(*x).filter(|v| !v.is_null())).or_else(|| k.iter().find_map(|x| saved.get(*x))).cloned().unwrap_or(Value::Null);
+    let at = pick(&["at", "break"]).as_str().map(|s| s.to_string()).filter(|s| !s.trim().is_empty()).ok_or_else(|| {
+        vec![DiagJson::error("E_PARAM", "The loop-gain analysis needs a break point in the loop.", "Name a 0 V source in series (VINJ), a pin (U1.in-), a net joining two pins, or a wire (wire:x,y).")]
+    })?;
+    let n = |k: &[&str], d: f64| crate::sim::num(&json!({"v": pick(k)}), &["v"]).unwrap_or(d);
+    let (f1, f2, ppd) = (n(&["fStart", "fstart"], 10.0), n(&["fStop", "fstop"], 1e7), n(&["ptsPerDec", "ppd", "points"], 20.0));
+    if !(ppd >= 1.0) {
+        return Err(vec![DiagJson::error("E_PARAM", format!("Loop-gain points per decade must be at least 1, got {ppd}."), "Use for example 20.")]);
+    }
+    crate::ngloop::accurate_loopgain(&c, base_dir, &at, f1, f2, ppd.min(1e4) as u32)
 }
 
 /// ngspice vectors -> the native engine's result object.
@@ -1161,6 +1182,12 @@ fn sim_summary(r: &Value) -> Value {
         out["contributors"] = json!(r.get("contribs").and_then(|x| x.as_array()).map(|a| a.iter().take(8).map(|c| json!({"part": c["part"], "type": c["type"], "total": c["total"], "sources": c["sources"].as_array().map(|g| g.iter().map(|g| json!({"name": g["name"], "total": g["total"]})).collect::<Vec<_>>())})).collect::<Vec<_>>()));
         out["noiseless"] = r.get("noiseless").cloned().unwrap_or(json!([]));
         out["unit"] = json!("densities V/sqrt(Hz) (input in inputUnit/sqrt(Hz)); totals rms over the band");
+    }
+    if r.get("phase_margin").is_some() && r.get("crossings").is_some() {
+        for k in ["at", "break_desc", "source", "added_source", "enters", "returns", "crossover", "phase_margin", "gain_margin", "gain_margin_f", "low_gain_db", "crossings", "method"] {
+            out[k] = r.get(k).cloned().unwrap_or(Value::Null);
+        }
+        out["unit"] = json!("crossover and gain_margin_f in Hz; phase_margin in degrees; gain_margin and low_gain_db in dB");
     }
     if r.get("poles").is_some() {
         for k in ["transfer", "poles", "zeros", "gain", "dc_gain", "check"] {

@@ -277,6 +277,7 @@ models. In the browser it runs the WASM engine.
 | Tolerance | Shift+F9 | Monte Carlo or worst case on the part tolerances, see [Tolerance analysis](#tolerance-analysis) |
 | Noise | | output node, input source, start / stop frequency, points per decade. Noise density, each part's share, totals, see [Noise analysis](#noise-analysis) |
 | Pole-zero | | output node, input source. Poles and zeros on the s-plane and in a table, see [Pole-zero analysis](#pole-zero-analysis) |
+| Loop gain | | break point, start / stop frequency, points per decade. Bode plot of the loop gain with the crossover, phase margin and gain margin, see [Loop gain](#loop-gain) |
 
 The analysis keys run the analysis with the setup saved in the circuit; the first time (no setup yet) they open the
 setup, and **Run** there saves it. Every run shows its results the same way: from the Schematic view the window
@@ -383,6 +384,41 @@ table says how well they agree (round-off on a healthy result). ngspice's `.pz` 
 gives up ("iteration limit reached") on filters and amplifiers; where it finishes, BetterSPICE agrees with it to 10
 significant figures. A transmission line has no finite set of poles and zeros and is refused. Pole-zero needs at most 600
 unknowns: run it on the stage that sets the response.
+
+### Loop gain
+
+The Loop gain tab (Analysis > Loop gain) measures how stable a feedback loop is: an op-amp circuit, a linear regulator, a
+switching regulator with an averaged or vendor model. It plots the loop gain T(f), the gain a small signal picks up on one
+trip around the loop, and finds:
+
+- the **crossover**, where |T| falls through 1 (0 dB),
+- the **phase margin**, 180° plus the phase of T at the crossover (below 45° the step response rings, at 0° the loop
+  oscillates),
+- the **gain margin**, how far |T| is below 0 dB where the phase reaches -180° (none when the phase never gets there),
+- the gain at the start of the sweep, and every crossing in a table (a conditionally stable loop crosses 0 dB several
+  times: the margins in the header are at the highest crossing).
+
+**Break point.** Say where the loop is opened. Press the pick button and click a wire of the loop, or type one of:
+
+- a pin, `U1.in-` or `R2.1`: that pin is cut off its net (the usual choice is the inverting input of the error amplifier),
+- a net that joins exactly two pins, `FB`,
+- a 0 V voltage source already in series with the loop, such as `VINJ` (a circuit with one opens with it filled in),
+- `wire:x,y`, the wire through grid point x,y (what the pick writes).
+
+The circuit is not changed: the break exists only during the analysis. Any point the whole loop signal passes through gives
+the same loop gain, and it does not matter which way round the break is: the analysis finds the direction itself.
+
+**How it works.** At the break it injects a 1 V signal in series and, in a second solve, a 1 A signal into the node, and
+combines the two (the double injection of Middlebrook, in the form of Tian, Kolar and Middlebrook). Unlike a single voltage
+injection, which needs a low impedance on one side of the break and a high one on the other, this is exact for any
+loop, also where the parts at the break load each other. Between sweep points the crossover and the -180° point are solved
+exactly, so they do not depend on the points per decade. A circuit with vendor models runs both injections in ngspice
+(desktop app), with the crossings interpolated between the points.
+
+Checked: an op-amp with a capacitive load agrees with its loop gain worked out by hand to 3e-9 at every frequency and
+with Middlebrook's injections placed by hand in an ngspice netlist to 3e-10. On the four vendor regulator examples with a
+VINJ source it agrees with the AC sweep's -V(OUT)/V(N) to 0.001 %. See the example **Loop gain of an op-amp driving a
+capacitive load** (Op-amp circuits).
 
 ### Tolerance analysis
 

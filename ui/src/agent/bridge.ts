@@ -21,6 +21,7 @@ import './desktop-shell'; // recent files, Explorer opens, close prompt, About v
 import type { Pt } from '../engine/types';
 import { evalAll, type MData, type MeasureDef } from '../panels/measure/measure';
 import { autoStepOf } from '../panels/analysis/autoStepDoc';
+import { loopSummary, loopToJson } from '../panels/analysis/loopGain';
 
 type Json = any;
 export interface AgentRequest { rid: number; method: string; params: Json; author: string }
@@ -175,12 +176,13 @@ async function builtIn(analysis: string, p: Json, json: string): Promise<Json> {
       case 'dc': return { analysis, ...m.dcSweep(json, need(p.source, 'source'), need(numP(p, 'start'), 'start'), need(numP(p, 'stop'), 'stop'), numP(p, 'step', 0.01)) };
       case 'noise': return { analysis, ...m.noise(json, need(p.output ?? p.out, 'output'), String(p.source ?? firstSource(d) ?? need(undefined, 'source')), numP(p, 'fStart', 1), numP(p, 'fStop', 1e6), Math.round(numP(p, 'ptsPerDec', 20)!)) };
       case 'pz': return { analysis, ...m.pz(json, need(p.output ?? p.out, 'output'), String(p.source ?? firstSource(d) ?? need(undefined, 'source'))) };
+      case 'loopgain': return { analysis, ...m.loopgain(json, need(p.at ?? (d.sim as any)?.loopgain?.at, 'at'), numP(p, 'fStart', 10), numP(p, 'fStop', 1e7), Math.round(numP(p, 'ptsPerDec', 20)!)) };
     }
   } catch (e: any) {
     if (e instanceof RpcError) throw e;
     throw new RpcError(E_TOOL, e?.message || String(e), { diags: e?.diags });
   }
-  throw new RpcError(E_PARAMS, `Unknown analysis "${analysis}". Use op, tran, ac, dc, noise or pz.`);
+  throw new RpcError(E_PARAMS, `Unknown analysis "${analysis}". Use op, tran, ac, dc, noise, pz or loopgain.`);
 }
 
 /** The first independent source of a circuit (the default input of noise and pole-zero, as in the bspice CLI). */
@@ -199,6 +201,9 @@ function noisePzSummary(r: Json): Json | null {
       contributors: (r.contribs ?? []).slice(0, 8).map((c: Json) => ({ part: c.part, type: c.type, total: c.total, sources: (c.sources ?? []).map((g: Json) => ({ name: g.name, total: g.total })) })),
       density: at, noiseless: r.noiseless ?? [], unit: 'densities V/sqrt(Hz) (input in inputUnit/sqrt(Hz)); totals rms over the band' };
   }
+  // loop gain: the margins and crossings (panels/analysis/loopGain.ts)
+  const lg = loopSummary(r);
+  if (lg) return lg;
   if (Array.isArray(r.poles)) return { transfer: r.transfer, poles: r.poles, zeros: r.zeros, gain: r.gain, dcGain: r.dc_gain, check: r.check, unit: 're, im in rad/s; f in Hz; q of complex pairs' };
   return null;
 }
@@ -664,11 +669,11 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
   },
   async run_analysis(p, author) {
     const analysis = String(p.analysis || 'tran').toLowerCase();
-    if (!['op', 'tran', 'ac', 'dc', 'noise', 'pz'].includes(analysis)) throw new RpcError(E_PARAMS, `Unknown analysis "${analysis}". Use op, tran, ac, dc, noise or pz.`);
+    if (!['op', 'tran', 'ac', 'dc', 'noise', 'pz', 'loopgain'].includes(analysis)) throw new RpcError(E_PARAMS, `Unknown analysis "${analysis}". Use op, tran, ac, dc, noise, pz or loopgain.`);
     presence(author, `Running ${analysis} in the Analysis view`);
     const A = await import('../panels/analysis/state');
     const { runAnalysis: shellRun } = await import('../shell/adapters');
-    const kind = analysis as 'op' | 'tran' | 'ac' | 'dc' | 'noise' | 'pz';
+    const kind = (analysis === 'loopgain' ? 'loop' : analysis) as 'op' | 'tran' | 'ac' | 'dc' | 'noise' | 'pz' | 'loop';
     for (const k of ['stop', 'maxStep', 'fStart', 'fStop', 'ptsPerDec', 'start', 'step']) numP(p, k); // a typo is an error, not a default
     const cur = { ...A.analysisParams.peek()[kind] };
     // a misnamed parameter is an error (a call that said `kind: "ac"` ran the default analysis without a word)
@@ -795,6 +800,7 @@ function shellToEngine(analysis: string, r: any, wantAll = false): Json {
     return { analysis, f: a(n.f), output: n.output, source: n.source, input_unit: n.inputUnit, onoise: a(n.onoise), inoise: a(n.inoise), gain: a(n.gain), onoise_total: n.onoiseTotal, inoise_total: n.inoiseTotal,
       contribs: n.parts.map((c: any) => ({ part: c.name, type: c.type, density: a(c.density), total: c.total, total_in: c.totalIn, sources: c.sources.map((g: any) => ({ name: g.name, density: a(g.density), total: g.total })) })), noiseless: n.noiseless };
   }
+  if (r?.kind === 'loop') return { analysis, ...loopToJson(r.loop) };
   if (r?.kind === 'pz') { const z = r.pz; return { analysis, transfer: z.transfer, output: z.output, source: z.source, poles: z.poles, zeros: z.zeros, gain: z.gain, dc_gain: z.dcGain, check: z.check }; }
   // the probed signals, like the plot; with `all`, the probes first, then every other signal of the run
   const withAll = (shown: any[], all: any[] | undefined) => wantAll ? [...shown, ...(all ?? []).filter(a => !shown.some(s => s.name === a.name))] : shown;

@@ -192,6 +192,18 @@ pub fn csv_parts(v: &Value) -> Option<Vec<String>> {
         }));
         return Some(out);
     }
+    // a loop-gain result: frequency, |T| in dB, phase, real and imaginary parts
+    if let (Some(f), Some(m), Some(ph)) = (v.get("f").and_then(|x| x.as_array()), v.get("mag_db").and_then(|x| x.as_array()), v.get("phase_deg").and_then(|x| x.as_array())) {
+        let re = v.get("re").and_then(|x| x.as_array()).map(|a| a.as_slice()).unwrap_or(&[]);
+        let im = v.get("im").and_then(|x| x.as_array()).map(|a| a.as_slice()).unwrap_or(&[]);
+        let cell = |a: &[Value], i: usize| a.get(i).map(|x| x.to_string()).unwrap_or_else(|| "null".into());
+        let mut out = vec!["frequency,T dB,T phase deg,T re,T im
+".to_string()];
+        out.extend(rows_par(f.len(), 5, |o, i| {
+            let _ = writeln!(o, "{},{},{},{},{}", f[i], cell(m, i), cell(ph, i), cell(re, i), cell(im, i));
+        }));
+        return Some(out);
+    }
     let series = v.get("series")?.as_array()?;
     let mut head = String::new();
     if let Some(f) = v.get("f").and_then(|x| x.as_array()) {

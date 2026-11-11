@@ -1,6 +1,6 @@
 // Analysis result shapes shared by the setup dialog, the waveform viewer and the engine adapter.
 import type { TolResult } from './tolerance';
-export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol' | 'noise' | 'pz';
+export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol' | 'noise' | 'pz' | 'loop';
 
 export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string; /** the kept reference run's trace: drawn dashed, with a delta in the readout */ ref?: boolean }
 /** x axis values in `t` (time, frequency or swept value). `series` is what the plot shows: the circuit's probes and
@@ -39,6 +39,22 @@ export interface PzData {
   engine?: string;
 }
 
+/** One frequency where |T| = 1 ('gain': margin = the phase margin there, degrees) or T is real and negative ('phase':
+ *  margin = the gain margin, dB). */
+export interface LoopCross { kind: 'gain' | 'phase'; f: number; magDb: number; phaseDeg: number; margin: number }
+/** Loop-gain analysis (bs_engine::loopgain::LoopGainResult): T(f) of a feedback loop by double injection at a break. */
+export interface LoopData {
+  f: Float64Array; magDb: Float64Array; phaseDeg: Float64Array;
+  /** the break as asked, the series source there (added for the run when `addedSource`), in words */
+  at: string; source: string; addedSource: boolean; breakDesc: string;
+  /** the nets on the two sides: where the loop's signal leaves the break and where it comes back */
+  enters: string; returns: string;
+  crossover: number | null; phaseMargin: number | null; gainMargin: number | null; gainMarginF: number | null;
+  lowGainDb: number; crossings: LoopCross[];
+  /** ngspice ran it (a circuit with vendor models) */
+  engine?: string;
+}
+
 export type AnalysisResult = (
   | { kind: 'tran' | 'dc' | 'step' | 'fft'; waves: Waves; elapsedMs: number }
   | { kind: 'ac'; bode: BodeResult; elapsedMs: number }
@@ -48,6 +64,8 @@ export type AnalysisResult = (
   /** noise and pole-zero have their own views (NoiseView, PzView); `waves` stays empty as for 'tol' */
   | { kind: 'noise'; waves: Waves; noise: NoiseData; elapsedMs: number }
   | { kind: 'pz'; waves: Waves; pz: PzData; elapsedMs: number }
+  /** loop gain has its own view (LoopView); `waves` stays empty */
+  | { kind: 'loop'; waves: Waves; loop: LoopData; elapsedMs: number }
 ) & {
   /** produced by the preview generator, not the engine */ synthetic?: boolean;
   /** an accurate-mode (ngspice, vendor models) run */ ngspice?: boolean;
