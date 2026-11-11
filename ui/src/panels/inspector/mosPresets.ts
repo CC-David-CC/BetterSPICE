@@ -58,5 +58,11 @@ export function presetOps(id: string, part: { variant?: string; p?: Record<strin
   return ops;
 }
 
+/** The preset whose values the part has now (the menu shows it, so the arrow keys step on from it), or undefined. */
+export function presetOf(part: { p?: Record<string, unknown> }): MosPreset | undefined {
+  const num = (x: unknown) => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() !== '' ? Number(x) : 0);
+  return MOS_PRESETS.find(x => Object.entries(x.p).every(([k, v]) => num(part.p?.[k]) === v));
+}
+
 /** Whether a part gets the menu: an N-channel MOSFET without a vendor model (the presets are N-channel parts). */
 export const presetsFor = (part: { type: string; p?: Record<string, unknown> }) => part.type === 'nmos' && !(typeof part.p?.model === 'string' && part.p.model);

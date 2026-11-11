@@ -40,3 +40,10 @@ test('the hint says whose values a part set from a rating has', () => {
   assert.match(G.gateCapsHint({ type: 'nmos', variant: 'power', p: { ...pr.p } }), /^Values of the AO3400A \(30 V 5 A\)\. Draw package inductance/);
   assert.match(G.gateCapsHint({ type: 'nmos', variant: 'power', p: { ...pr.p, cgs: 1e-9 } }), /^Capacitances typical of a 55 V, 47 A part/);
 });
+test('the menu shows the preset the part has (so the arrow keys of the closed menu step on from it)', () => {
+  const pr = M.MOS_PRESETS[1];
+  assert.equal(M.presetOf({ p: { ...pr.p } })?.id, pr.id);
+  assert.equal(M.presetOf({ p: { ...pr.p, kp: 17 } }), undefined);
+  assert.equal(M.presetOf({ p: {} }), undefined);
+  assert.equal(M.presetOf({}), undefined);
+});
