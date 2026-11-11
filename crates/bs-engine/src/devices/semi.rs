@@ -111,31 +111,39 @@ pub struct Igbt {
     n: [usize; 3],
 }
 
+/// The IGBT as the engine builds it (Igbt::new) and the ngspice export writes it: a diode from the collector to an inner
+/// node, then a level-1 NMOS from that node (gate, emitter, bulk on the emitter) with the IGBT's vth, kp and gate caps.
+pub fn igbt_mos_part(p: &Part) -> Part {
+    let mut q = p.clone();
+    q.kind = "nmos".into();
+    q.variant = None;
+    // only the IGBT's own MOS parameters (its other keys are not MOSFET parameters)
+    q.p = serde_json::Map::new();
+    for k in ["cgs", "cgd"] {
+        if let Some(v) = p.p.get(k) {
+            q.p.insert(k.into(), v.clone());
+        }
+    }
+    q.p.insert("vto".into(), serde_json::json!(p.num("vth", 5.0)));
+    q.p.insert("kp".into(), serde_json::json!(p.num("kp", 1.0)));
+    q.p.insert("lambda".into(), serde_json::json!(0.001));
+    q
+}
+/// The collector diode of the IGBT (see igbt_mos_part): IS 1 pA, n from vce_sat (about 0.7 V at 1 A).
+pub fn igbt_diode(p: &Part) -> DiodeModel {
+    let vce = p.num("vce_sat", 1.5).max(0.3);
+    let n = (vce * 0.6 / (VT * (1.0f64 / 1e-12).ln())).max(0.5);
+    DiodeModel::simple(1e-12, n)
+}
+
 impl Igbt {
     pub fn new(p: &Part) -> Igbt {
-        let mut q = p.clone();
-        q.kind = "nmos".into();
-        q.variant = None;
-        // only the IGBT's own MOS parameters (its other keys are not MOSFET parameters)
-        q.p = serde_json::Map::new();
-        for k in ["cgs", "cgd"] {
-            if let Some(v) = p.p.get(k) {
-                q.p.insert(k.into(), v.clone());
-            }
-        }
-        q.p.insert("vto".into(), serde_json::json!(p.num("vth", 5.0)));
-        q.p.insert("kp".into(), serde_json::json!(p.num("kp", 1.0)));
-        q.p.insert("lambda".into(), serde_json::json!(0.001));
+        let q = igbt_mos_part(p);
         let mos = Mos::new(&q);
-        let vce = p.num("vce_sat", 1.5).max(0.3);
-        // diode drops ~0.7 V at 1 A with n chosen from vce_sat
-        let n = (vce * 0.6 / (VT * (1.0f64 / 1e-12).ln())).max(0.5);
-        let md = DiodeModel::simple(1e-12, n);
-        let dio = Diode::with_model(p.nets[0], p.nets[0], md, false);
+        let dio = Diode::with_model(p.nets[0], p.nets[0], igbt_diode(p), false);
         Igbt { mos, dio, mid: 0, n: [p.nets[0], p.nets[1], p.nets[2]] }
     }
 }
-
 impl Device for Igbt {
     fn setup(&mut self, s: &mut Setup) {
         self.mid = s.internal("collector'");
