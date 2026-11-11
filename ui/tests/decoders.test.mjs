@@ -256,3 +256,98 @@ test('auto baud ignores a start-up edge a few nanoseconds after t = 0 (the MCU T
   const a = D.decodeUart(e, D.UART_DEFAULT, 40e-3);
   assert.deepEqual(a.filter(x => x.kind === 'data').map(x => x.value), [0x7f, 0x7f]);
 });
+
+/* ---------------------------------------------------------------- the UART example (examples/interface/uart-transmit-8n1-ctrl.bsc) */
+/** The line the example's ctrl script drives: one sample per 1/fs, 30 idle highs, the frame of 0x41 at 10 samples per bit
+ *  (start 0, data LSB first, stop 1), 30 idle highs, repeated; the output takes each value at its sample time. */
+function ctrlUartLine(byte, { fs = 96000, perBit = 10, idle = 30, periods = 3 } = {}) {
+  const seq = [];
+  for (let i = 0; i < idle; i++) seq.push(1);
+  const frame = [0];
+  for (let i = 0; i < 8; i++) frame.push((byte >> i) & 1);
+  frame.push(1);
+  for (const b of frame) for (let j = 0; j < perBit; j++) seq.push(b);
+  for (let i = 0; i < idle; i++) seq.push(1);
+  const s = [];
+  for (let n = 0; n < seq.length * periods; n++) s.push([n / fs, seq[n % seq.length]]);
+  return { e: edges(s, 1), period: seq.length / fs, end: (seq.length * periods) / fs };
+}
+
+test('UART example: the ctrl line for "A" has the reference frame, bit by bit, and decodes to 0x41 in every period', () => {
+  const { e, period, end } = ctrlUartLine(0x41);
+  const T = 1 / 9600, t0 = 30 / 96000; // 312.5 us
+  // reference: start low at 312.5 us, then 1,0,0,0,0,0,1,0 (LSB first), stop high; each bit 104.17 us
+  const want = [0, 1, 0, 0, 0, 0, 0, 1, 0, 1];
+  for (let p = 0; p < 3; p++) assert.deepEqual(want.map((_, k) => D.levelAt(e, p * period + t0 + (k + 0.5) * T)), want);
+  // the edges: falls at 312.5 and 520.83 and 1145.83 us, rises at 416.67, 1041.67 and 1250 us (first period)
+  const first = Array.from(e.t).slice(0, 6).map(t => +(t * 1e6).toFixed(2));
+  assert.deepEqual(first, [312.5, 416.67, 520.83, 1041.67, 1145.83, 1250]);
+  for (const cfg of [{ ...D.UART_DEFAULT, baud: 9600 }, D.UART_DEFAULT]) { // 9600 set, and Auto
+    const a = D.decodeUart(e, cfg, end);
+    assert.equal(a.length, 3);
+    a.forEach((x, p) => {
+      assert.equal(x.kind, 'data'); assert.equal(x.value, 0x41); assert.equal(x.text, '0x41'); assert.equal(D.annText(x, 'ascii'), 'A');
+      assert.ok(Math.abs(x.t0 - (p * period + t0)) < 1e-12, `frame ${p} starts at ${x.t0}`);
+      assert.ok(Math.abs(x.t1 - (p * period + t0 + 10 * T)) < 1e-12);
+    });
+  }
+  // a frame still arriving when the record ends is left for later
+  assert.equal(D.decodeUart(e, { ...D.UART_DEFAULT, baud: 9600 }, t0 + 5 * T).length, 0);
+});
+
+test('UART: bit order matters (0x41 LSB first read MSB first is 0x82), and several bytes keep their order', () => {
+  const { e, end } = uartLine([0x41]);
+  assert.equal(D.decodeUart(e, { ...D.UART_DEFAULT, baud: 9600, msbFirst: true }, end)[0].value, 0x82);
+  const text = 'BetterSPICE\r\n', many = uartLine([...text].map(c => c.charCodeAt(0)), { gap: 0 });
+  const a = D.decodeUart(many.e, { ...D.UART_DEFAULT, baud: 9600 }, many.end);
+  assert.equal(a.map(x => String.fromCharCode(x.value)).join(''), text);
+  assert.ok(a.every(x => x.kind === 'data'));
+});
+
+test('UART parity: odd parity frames decode clean, and the wrong parity setting flags every frame', () => {
+  const bytes = [0x41, 0x42, 0x43, 0x00, 0xff];
+  const { e, end } = uartLine(bytes, { parity: 'odd' });
+  const odd = D.decodeUart(e, { ...D.UART_DEFAULT, baud: 9600, parity: 'odd' }, end);
+  assert.deepEqual(odd.map(x => [x.kind, x.value]), bytes.map(b => ['data', b]));
+  const even = D.decodeUart(e, { ...D.UART_DEFAULT, baud: 9600, parity: 'even' }, end);
+  assert.deepEqual(even.map(x => x.kind), bytes.map(() => 'error'));
+  assert.ok(even.every(x => /parity/.test(x.err) && /parity/.test(x.text)));
+});
+
+test('UART inverted idle: an idle-low line decodes only with inverted set', () => {
+  const { e, end } = uartLine([0x41, 0x5a], { invert: true });
+  assert.deepEqual(D.decodeUart(e, { ...D.UART_DEFAULT, baud: 9600, invert: true }, end).map(x => [x.kind, x.value]), [['data', 0x41], ['data', 0x5a]]);
+  const plain = D.decodeUart(e, { ...D.UART_DEFAULT, baud: 9600 }, end);
+  assert.ok(!plain.some(x => x.kind === 'data' && (x.value === 0x41 || x.value === 0x5a)));
+});
+
+test('UART baud mismatch: at half or double the rate no "A" reads clean and the frames are flagged; within 3 % they read right', () => {
+  const { e, end } = ctrlUartLine(0x41, { periods: 6 });
+  for (const baud of [4800, 19200]) {
+    const a = D.decodeUart(e, { ...D.UART_DEFAULT, baud }, end);
+    assert.ok(a.length >= 5, `${baud}: ${a.length} annotations`);
+    assert.ok(!a.some(x => x.kind === 'data' && x.value === 0x41), `${baud} read a clean 0x41`);
+    // like a hardware UART at the wrong rate it loses step (some frames are swallowed or read as other bytes), but at
+    // least half of what it reports is marked as a glitch or a framing error, the first frame included
+    assert.ok(a.filter(x => x.kind === 'error').length * 2 >= a.length, `${baud}: too few errors`);
+    assert.equal(a[0].kind, 'error'); assert.ok(Math.abs(a[0].t0 - 30 / 96000) < 1e-12);
+  }
+  // a receiver sampling mid-bit tolerates a few per cent, as a hardware UART does
+  for (const baud of [9312, 9888]) assert.deepEqual(D.decodeUart(e, { ...D.UART_DEFAULT, baud }, end).map(x => [x.kind, x.value]), Array(6).fill(['data', 0x41]));
+});
+
+test('I2C: a record that ends during the acknowledge clock gives an ACK that starts before it ends', () => {
+  // (the example i2c-master-write-byte paused between the ninth clock's rising and falling edges drew an ACK from
+  // 192.5 us to 191.9 us: timed from the last data bit instead of its own clock)
+  const { scl, sda, end } = i2cLines([0x48 << 1, 0x5A]);
+  const full = D.decodeI2c(scl, sda, end);
+  const lastAck = full.filter(x => x.kind === 'ack').at(-1);
+  const cutAt = lastAck.t0 + 2e-6;
+  const cut = e => { const t = [], v = []; for (let i = 0; i < e.t.length; i++) if (e.t[i] <= cutAt) { t.push(e.t[i]); v.push(e.v[i]); } return { t, v, base: e.base }; };
+  const a = D.decodeI2c(cut(scl), cut(sda), cutAt);
+  const ack = a.at(-1);
+  assert.equal(ack.kind, 'ack');
+  assert.ok(Math.abs(ack.t0 - lastAck.t0) < 1e-12);
+  assert.ok(ack.t1 >= ack.t0 && ack.t1 <= cutAt + 1e-12, `ACK from ${ack.t0} to ${ack.t1}`);
+  assert.ok(a.every(x => x.t1 >= x.t0));
+});

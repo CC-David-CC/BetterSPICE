@@ -192,7 +192,12 @@ export function decodeI2c(scl: Edges, sda: Edges, tEnd: number, track = 'I2C'): 
     }
   }
   // a byte whose closing clock edge is beyond the recording
-  if (inTx && (phase === 1 || phase === 3)) { const t1 = Math.min(tEnd, lastRise + (lastRise - byteT0) / 8); if (phase === 1) emitByte(t1); else emitAck(t1); }
+  // (an acknowledge runs from its own rising edge: it ended before it began when timed from the last data bit)
+  if (inTx && (phase === 1 || phase === 3)) {
+    const bit = (lastRise - byteT0) / 8, from = phase === 1 ? lastRise : ackT;
+    const t1 = Math.max(from, Math.min(tEnd, from + bit));
+    if (phase === 1) emitByte(t1); else emitAck(t1);
+  }
   return out;
 }
 
