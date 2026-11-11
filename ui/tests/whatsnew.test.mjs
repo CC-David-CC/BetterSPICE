@@ -23,6 +23,15 @@ test('shown on the first start after the version changed, once', () => {
   assert.equal(toShowAtStart('0.3.8', ''), null);                     // no version known yet
 });
 
+test('an update that skips a version with notes shows those notes (0.4.1 hunt: 0.3.8 to 0.4.1 showed nothing)', () => {
+  assert.equal(toShowAtStart('0.3.8', '0.4.1')?.version, '0.4.0');
+  assert.equal(toShowAtStart(null, '0.4.1')?.version, '0.4.0');      // a 0.3.x install (no notes seen) straight to 0.4.1
+  assert.equal(toShowAtStart('0.4.0', '0.4.2'), null);                // patches after the notes were seen
+  assert.equal(toShowAtStart('0.4.1', '0.4.0'), null);                // an older version started again
+  assert.equal(toShowAtStart('0.3.10', '0.4.0')?.version, '0.4.0');   // numbers, not text, are compared
+  assert.equal(toShowAtStart('0.4.10', '0.4.9'), null);
+});
+
 test('0.4.0 lists the new features in plain words', () => {
   const r = notesFor('0.4.0');
   assert.ok(r && r === WHATS_NEW[0], 'newest first');

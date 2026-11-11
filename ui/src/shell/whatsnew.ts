@@ -32,9 +32,18 @@ export function notesFor(version: string): Release | null {
   return WHATS_NEW.find(r => r.version === v) ?? null;
 }
 
-/** What to show at a start: the notes of `current` when the version seen last is another one, else nothing. */
+/** a.b.c order: negative when `a` is older than `b` */
+function cmpVersion(a: string, b: string): number {
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+}
+
+/** What to show at a start: the newest notes after the version seen last, up to `current`, else nothing. A patch release
+ *  without notes shows nothing after its own minor version (0.4.0 to 0.4.1), and one that skipped a version with notes
+ *  shows those (0.3.8 or an install from before the notes to 0.4.1: the 0.4.0 notes, which it never showed). */
 export function toShowAtStart(seen: string | null, current: string): Release | null {
-  const cur = plainVersion(current);
-  if (!cur || plainVersion(seen) === cur) return null;
-  return notesFor(cur);
+  const cur = plainVersion(current), was = plainVersion(seen);
+  if (!cur || was === cur) return null;
+  return WHATS_NEW.find(r => cmpVersion(r.version, cur) <= 0 && (!was || cmpVersion(r.version, was) > 0)) ?? null;
 }
