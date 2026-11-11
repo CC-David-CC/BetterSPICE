@@ -234,8 +234,8 @@ JUNK_DESC = re.compile(r"^[\s|*.:\-=+#_/]*$")
 def good_desc(d):
     return (bool(d) and not JUNK_DESC.match(d) and len(re.sub(r"[^A-Za-z]", "", d)) >= 6
             and not re.search(r"copyright|all rights reserved|\(c\)|©|remodel|modell?ed (by|using|with)|"
-                              r"\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|^subcircuit|^subckt|created|revision|"
-                              r"rev\.?\s*\d|modified|version|netlist|connections?", d, re.I))
+                              r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|^subcircuit\b|^subckt\b|\bcreated\b|\brevision\b|"
+                              r"\brev\.?\s*\d|\bmodified\b|\bversion\b|\bnetlist\b|\bconnections?\b", d, re.I))
 
 
 def named_pins(pins):

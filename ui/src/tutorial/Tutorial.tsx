@@ -88,7 +88,7 @@ function setInert(live: HTMLElement[], inerted: Set<HTMLElement>) {
     for (const c of [...node.children] as HTMLElement[]) {
       if (live.some(l => c === l || c.contains(l))) { if (!live.some(l => c === l || l.contains(c))) walk(c); }
       // dialogs the step asked for come and go by themselves: never lock their backdrop (the poll closes any other one)
-      else if (!live.some(l => l.contains(c)) && !/(backdrop|ex-back)/.test(c.className)) want.add(c);
+      else if (!live.some(l => l.contains(c)) && !/\b(backdrop|ex-back)\b/.test(c.className)) want.add(c);
     }
   };
   if (live.length) walk(app); else for (const c of [...app.children] as HTMLElement[]) want.add(c);

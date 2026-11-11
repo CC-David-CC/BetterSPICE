@@ -65,7 +65,7 @@ function unsupportedParts(doc: BscDoc, diags: Diag[]): Map<string, string> {
   const ids = new Set(doc.parts.map(p => p.id));
   for (const d of diags) {
     if (d.severity !== 'error' || !/^E_(MODEL|PARAM)$/.test(d.code) || !UNSUPPORTED.test(d.message)) continue;
-    const named = d.parts.length ? d.parts : [/^(?:WASM engine: )?([A-Za-z_][\w.]*)/.exec(d.message)?.[1] ?? ''];
+    const named = d.parts.length ? d.parts : [/^(?:WASM engine: )?([A-Za-z_][\w.]*)\b/.exec(d.message)?.[1] ?? ''];
     for (const id of named) if (ids.has(id)) out.set(id, d.message);
   }
   return out;
