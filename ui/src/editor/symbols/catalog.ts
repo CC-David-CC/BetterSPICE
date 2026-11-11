@@ -208,6 +208,10 @@ const BASE: Record<string, Base> = {
   xor: { name: 'XOR gate', prefix: 'U', family: 'digital', params: { vdd: 5 } },
   dff: { name: 'D flip-flop', prefix: 'U', family: 'digital', params: { vdd: 5 } },
   counter4: { name: '4-bit counter', prefix: 'U', family: 'digital', params: { vdd: 5 } },
+  jkff: { name: 'JK flip-flop', prefix: 'U', family: 'digital', params: { vdd: 5 } },
+  tff: { name: 'T flip-flop', prefix: 'U', family: 'digital', params: { vdd: 5 } },
+  dlatch: { name: 'D latch', prefix: 'U', family: 'digital', params: { vdd: 5 } },
+  srlatch: { name: 'SR latch', prefix: 'U', family: 'digital', params: { vdd: 5 } },
   subckt: { name: 'Subcircuit / IC', prefix: 'X', family: 'analog', params: { pinout: '1:l 2:l 3:r 4:r', title: 'X' } },
 };
 // extension types (AG7 ext-pins.ts): base info from EXT_BASE when given, else a plain default
