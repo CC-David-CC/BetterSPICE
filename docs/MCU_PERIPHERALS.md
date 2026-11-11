@@ -193,4 +193,9 @@ Rust, and a second copy would drift from them).
 ## Examples
 
 `examples/digital-control/`: `mcu-blink`, `mcu-button-led`, `mcu-pot-pwm-fan`, `mcu-uart-two-mcus`, `mcu-i2c-oled`,
-`mcu-can-two-nodes`, `mcu-i2c-rtc-clock` (sources: `examples/_src/46-mcu.mjs`). The `chip` variants `eeprom` (24C02), `spi_flash` (W25Q) and `rtc` (DS1307) answer the I2C / SPI masters, and so do the configurable register-map targets `i2c_dev` (address `addr`, write the register pointer then read or write) and `spi_dev` (command byte: bit 7 = read, bits 6..0 the register) (DEVICES_EXT.md `chip`).
+`mcu-can-two-nodes`, `mcu-i2c-rtc-clock` (sources: `examples/_src/46-mcu.mjs`), and `mcu-dac-sine` (timer interrupt
+and DAC, a 500 Hz sine with its spectrum), `mcu-servo-pot` (1 to 2 ms servo pulses at 50 Hz from a pot),
+`mcu-stepper-driver` (full steps through a dual H-bridge), `mcu-ntc-thermostat` (NTC table, hysteresis, relay and fan),
+`mcu-button-short-long` (debounce, short and long press), `mcu-spi-595-seven-segment` (SPI into a 74HC595 and a
+7-segment digit, with the SPI decoder), `mcu-uart-command-pwm` (a text command parser that sets a PWM, with the UART
+decoder) and `mcu-touch-rc-timing` (a touch pad timed by its RC charge) (sources: `examples/_src/66-mcu-more.mjs`). The `chip` variants `eeprom` (24C02), `spi_flash` (W25Q) and `rtc` (DS1307) answer the I2C / SPI masters, and so do the configurable register-map targets `i2c_dev` (address `addr`, write the register pointer then read or write) and `spi_dev` (command byte: bit 7 = read, bits 6..0 the register) (DEVICES_EXT.md `chip`).
