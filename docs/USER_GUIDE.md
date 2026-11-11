@@ -587,7 +587,7 @@ and the decoded table has **Save CSV**.
   `b10x1` where `x` is a bit that does not matter).
 - Keys with the plot focused: **+** and **-** zoom, the arrows pan, **L** live or hold, **C** clear the cursors, **T**
   table, **H** channels, **D** decoders, **M** measure, **F** next format.
-- The names, buses and decoders belong to the session. They are not saved in the circuit.
+- The decoders are saved in the circuit (Save keeps them, Undo takes a change back), so an example or a shared file opens with its decoded lanes. The channel names, colours and buses belong to the session.
 
 The **Console** (Alt+5) lists `log()` lines, MCU print lines, text from USB-UART bridges and script errors. Chips
 filter by level (information, warnings, errors) and by channel (Log, MCU, Serial). The search box takes words that must

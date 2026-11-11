@@ -1,13 +1,17 @@
-// Logic analyser set-up: channel names and colours, buses, protocol decoders, and the decoder runner. State is kept per
-// open circuit (it resets when another circuit tab is shown) and is not saved in the file.
+// Logic analyser set-up: channel names and colours, buses, protocol decoders, and the decoder runner. The decoders are
+// saved in the circuit (`logic.decoders`, see saved.ts): they load with the file, follow undo and redo, and a change to
+// them is an edit of the circuit. Channel names, colours and buses belong to the session: they reset when another
+// circuit is shown.
 import { signal, effect } from '@preact/signals';
-import { activeDoc, onChange } from '../state/circuit';
+import { activeDoc, onChange, root, applyOps } from '../state/circuit';
 import { digital, edgesOf, traceFromEdges, type DigitalTrace } from './digital';
 import { mergeBus } from './buses';
 import {
   decodeUart, decodeI2c, decodeSpi, UART_DEFAULT, SPI_DEFAULT, guessChannels,
-  type Ann, type Edges, type UartCfg, type SpiCfg,
+  type Ann, type Edges,
 } from './decoders';
+import { decodersFromDoc, logicWithDecoders, type DecoderCfg, type DecoderKind } from './saved';
+export type { DecoderCfg, DecoderKind } from './saved';
 
 export interface ChanPref { label?: string; color?: string; hidden?: boolean }
 /** Name, colour and visibility per channel (by its recorded name). */
@@ -17,8 +21,6 @@ export const setChanPref = (name: string, p: Partial<ChanPref>) => { chanPrefs.v
 export interface BusDef { id: string; name: string; /** channel names, least significant bit first */ bits: string[] }
 export const busDefs = signal<BusDef[]>([]);
 
-export type DecoderKind = 'uart' | 'i2c' | 'spi';
-export interface DecoderCfg { id: string; kind: DecoderKind; /** role -> channel name */ ch: Record<string, string>; uart: UartCfg; spi: SpiCfg }
 export const decoderCfgs = signal<DecoderCfg[]>([]);
 export type LogicFmt = 'hex' | 'dec' | 'bin' | 'ascii';
 export const logicFmt = signal<LogicFmt>('hex');
@@ -28,22 +30,52 @@ export const logicTable = signal(false);
 export const measureChan = signal('');
 
 let nextId = 1;
+const newId = () => 'd' + nextId++;
+const KIND_NAME: Record<DecoderKind, string> = { uart: 'UART', i2c: 'I2C', spi: 'SPI' };
+
+/** The circuit's `logic` value the decoders were last read from or written to: a root with another value (another
+ *  circuit, undo, redo, an agent's `doc` op) loads its decoders. */
+let docLogic: unknown = Symbol('none');
+function syncFromDoc(force = false) {
+  const l = root.peek().logic;
+  if (!force && l === docLogic) return;
+  docLogic = l;
+  decoderCfgs.value = decodersFromDoc(l, newId);
+}
+/** Set the decoders and write them into the circuit (one undo step per change; quick changes in a row merge). */
+function setDecoders(list: DecoderCfg[], summary: string) {
+  decoderCfgs.value = list;
+  const value = logicWithDecoders(root.peek().logic, list);
+  docLogic = value;
+  applyOps({ op: 'doc', key: 'logic', value }, 'user', { summary, merge: 'logic-decoders' });
+  // (an op the editor rejects leaves the circuit as it was: show what it holds)
+  if (root.peek().logic !== value) syncFromDoc(true);
+}
+
 export function addDecoder(kind: DecoderKind): DecoderCfg {
   const names = digital.peek().traces.filter(t => t.width === 1).map(t => t.name);
-  const d: DecoderCfg = { id: 'd' + nextId++, kind, ch: guessChannels(kind, names), uart: { ...UART_DEFAULT }, spi: { ...SPI_DEFAULT } };
-  decoderCfgs.value = [...decoderCfgs.peek(), d];
-  return d;
+  const d: DecoderCfg = { id: newId(), kind, ch: guessChannels(kind, names), uart: { ...UART_DEFAULT }, spi: { ...SPI_DEFAULT } };
+  setDecoders([...decoderCfgs.peek(), d], `Added a ${KIND_NAME[kind]} decoder to the logic analyzer`);
+  return decoderCfgs.peek().find(x => x.id === d.id) ?? d;
 }
-export const updateDecoder = (id: string, p: Partial<DecoderCfg>) => { decoderCfgs.value = decoderCfgs.peek().map(d => (d.id === id ? { ...d, ...p } : d)); };
-export const removeDecoder = (id: string) => { decoderCfgs.value = decoderCfgs.peek().filter(d => d.id !== id); };
+export const updateDecoder = (id: string, p: Partial<DecoderCfg>) => {
+  const list = decoderCfgs.peek(), c = list.find(d => d.id === id);
+  if (c) setDecoders(list.map(d => (d.id === id ? { ...d, ...p } : d)), `Changed the ${KIND_NAME[c.kind]} decoder`);
+};
+export const removeDecoder = (id: string) => {
+  const list = decoderCfgs.peek(), c = list.find(d => d.id === id);
+  if (c) setDecoders(list.filter(d => d.id !== id), `Removed the ${KIND_NAME[c.kind]} decoder`);
+};
 export function addBus(name: string, bits: string[]) { busDefs.value = [...busDefs.peek(), { id: 'b' + nextId++, name, bits }]; }
 export const removeBus = (id: string) => { busDefs.value = busDefs.peek().filter(b => b.id !== id); };
 
-// another circuit (a tab, open, an example): its channels are not these
-const resetSetup = () => { chanPrefs.value = {}; busDefs.value = []; decoderCfgs.value = []; measureChan.value = ''; };
+// another circuit (a tab, open, an example): its channels are not these, and its decoders are its own
+const resetSetup = () => { chanPrefs.value = {}; busDefs.value = []; measureChan.value = ''; syncFromDoc(true); };
 effect(() => { activeDoc.value; resetSetup(); });
 let lastRoot: unknown = null;
 onChange(e => { if (e.kind === 'load' && e.root !== lastRoot) { lastRoot = e.root; resetSetup(); } });
+// undo, redo and other edits of the circuit's `logic` value
+effect(() => { root.value; syncFromDoc(); });
 
 /* ------------------------------------------------------------ buses as traces */
 const busCache = new Map<string, { sig: string; tr: DigitalTrace }>();
@@ -72,14 +104,20 @@ export function allTraces(): DigitalTrace[] {
 export interface Decoded { cfg: DecoderCfg; name: string; tracks: string[]; anns: Ann[]; problem?: string }
 export const decoded = signal<Decoded[]>([]);
 let cache: { sig: string; at: number; cfgs: DecoderCfg[] | null } = { sig: '', at: 0, cfgs: null };
+/** The last call skipped decoding (too soon after the one before): the frames shown may lack the newest edges. */
+let behind = false;
+/** True while the decoded frames may lag the recording: the panel keeps redrawing until a run has caught up (a Step or
+ *  a pause right after new edges otherwise left the newest frames undecoded until something else redrew the panel). */
+export const decodersBehind = () => behind;
 
 /** Decode every decoder against the current recording. Cheap when there are none, and at most every 120 ms otherwise. */
 export function runDecoders(tEnd: number, force = false): Decoded[] {
   const cfgs = decoderCfgs.peek();
+  behind = false;
   if (!cfgs.length) { if (decoded.peek().length) { decoded.value = []; cache = { sig: '', at: 0, cfgs: null }; } return decoded.peek(); }
   const now = performance.now();
   // (the same settings and less than 120 ms since the last run: nothing to do, and no work per frame)
-  if (!force && cfgs === cache.cfgs && now - cache.at < 120 && decoded.peek().length === cfgs.length) return decoded.peek();
+  if (!force && cfgs === cache.cfgs && now - cache.at < 120 && decoded.peek().length === cfgs.length) { behind = true; return decoded.peek(); }
   const traces = allTraces();
   const get = (n: string) => traces.find(t => t.name === n);
   const used = new Set<string>();

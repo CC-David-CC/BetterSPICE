@@ -11,7 +11,7 @@ import { valueAt, forEachEdge, edgesOf, digital, type DigitalTrace } from './dig
 import { fmtBus } from './buses';
 import { annText, asciiOf, measureChannel, parsePattern, patternMatches, BAUDS, type Ann } from './decoders';
 import {
-  chanPrefs, setChanPref, busDefs, addBus, removeBus, decoderCfgs, addDecoder, updateDecoder, removeDecoder, decoded, runDecoders, allTraces,
+  chanPrefs, setChanPref, busDefs, addBus, removeBus, decoderCfgs, addDecoder, updateDecoder, removeDecoder, decoded, runDecoders, decodersBehind, allTraces,
   logicFmt, logicPanel, logicTable, measureChan, type DecoderCfg, type DecoderKind, type LogicFmt, type LogicPanel, type Decoded,
 } from './setup';
 import { eng, parseEng } from '../engine/format';
@@ -116,7 +116,8 @@ export function LogicAnalyzer(props: { class?: string }) {
     const un = effect(() => { S.digital.value; logicView.value; logicTrigger.value; S.time.value; chanPrefs.value; busDefs.value; decoderCfgs.value; decoded.value; logicFmt.value; logicCursors.value; logicFind.value; dirty = true; });
     const loop = () => {
       raf = requestAnimationFrame(loop);
-      if (!dirty) return;
+      // (decoding skipped on the last redraw: draw again until it has caught up with the recording)
+      if (!dirty && !decodersBehind()) return;
       dirty = false;
       draw();
     };
@@ -142,6 +143,9 @@ export function LogicAnalyzer(props: { class?: string }) {
           for (const tr of trs) { const ts: number[] = []; forEachEdge(tr, t => { if (t <= end) ts.push(t); }); if (ts.length > recent.length) recent.splice(0, recent.length, ...ts); }
           if (recent.length >= 2) span = Math.max(span, (end - recent[Math.max(0, recent.length - 8)]) * 1.15);
         }
+        // following the run while it is shorter than the window: all there is, from the first sample, as the scope
+        // shows it (the window reached back before t = 0 and squeezed a 75 ms run into the right quarter of the plot)
+        if (lv.end === null && isFinite(first) && end > first && end - span < first) span = end - first;
       }
       // time went back (Restart, another circuit): the last trigger belongs to the old run
       if (now < lastNow.current) { lastTrig.current = -Infinity; armedAt.current = -Infinity; }
@@ -201,12 +205,19 @@ export function LogicAnalyzer(props: { class?: string }) {
         ctx.fillText('No digital signals: add logic parts, a ctrl block, or Add to logic analyzer on a net.', W / 2, (H - AX) / 2);
         return;
       }
-      const nRows = traces.length + decs.reduce((n, dd) => n + Math.max(1, dd.tracks.length), 0);
+      const decRows = decs.reduce((n, dd) => n + Math.max(1, dd.tracks.length), 0);
+      const nRows = traces.length + decRows;
       const rowH = Math.max(18, Math.min(30, (H - AX - 16) / Math.max(1, nRows + 1)));
+      // channels that do not fit above the time axis are left out (they drew over the axis and pushed the decoder lanes
+      // out of sight): the decoder lanes keep their place and a line says how many channels are not shown
+      const room = H - AX - (decRows ? 14 + decRows * rowH : 0);
+      const fits = (n: number, extra: number) => { let yy = 4, g = ''; for (let k = 0; k < n; k++) { if (traces[k].group !== g) { g = traces[k].group; yy += 14; } yy += rowH; } return yy + extra <= room; };
+      let nShown = traces.length;
+      if (!fits(nShown, 0)) { nShown = 0; while (nShown < traces.length && fits(nShown + 1, 14)) nShown++; }
       let y = 4, group = '';
       const ca = logicCursors.peek().a, cb = logicCursors.peek().b;
       const head = (txt: string) => { ctx.fillStyle = th.muted; ctx.textAlign = 'left'; ctx.font = `600 10px ${th.font}`; ctx.fillText(txt, 8, y + 7); y += 14; };
-      for (const tr of traces) {
+      for (const tr of traces.slice(0, nShown)) {
         if (tr.group !== group) { group = tr.group; head(group === 'device' ? 'DEVICE OUTPUTS' : group === 'bus' ? 'BUSES' : 'PROBED NETS'); }
         const top = y + 3, bot = y + rowH - 3, mid = (top + bot) / 2;
         const own = colorOf(tr);
@@ -244,6 +255,10 @@ export function LogicAnalyzer(props: { class?: string }) {
         ctx.restore();
         ctx.strokeStyle = th.rule; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, y + rowH + 0.5); ctx.lineTo(W, y + rowH + 0.5); ctx.stroke();
         y += rowH;
+      }
+      if (nShown < traces.length) {
+        const n = traces.length - nShown;
+        head(`${n} MORE CHANNEL${n === 1 ? '' : 'S'} NOT SHOWN: HIDE SOME IN CHANNELS OR MAKE THE DOCK TALLER`);
       }
       // decoder rows: the decoded frames over a lane of their own
       if (decs.length) {
@@ -485,7 +500,7 @@ function DecodersPanel({ names }: { names: string[] }) {
       <div class="lg-row">
         <span class="lg-lbl">Add a decoder</span>
         {(['uart', 'i2c', 'spi'] as DecoderKind[]).map(k => <button class="btn2 sm" key={k} onClick={() => addDecoder(k)}>{k === 'uart' ? 'UART' : k === 'i2c' ? 'I2C' : 'SPI'}</button>)}
-        <span class="lg-none">Frames show over the waveforms and in the table. The settings are not saved with the circuit.</span>
+        <span class="lg-none">Frames show over the waveforms and in the table. The decoders are saved with the circuit.</span>
       </div>
       {list.map(c => <DecoderRow key={c.id} c={c} names={names} />)}
     </div>
