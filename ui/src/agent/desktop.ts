@@ -50,11 +50,12 @@ export const listExamples = () => call<ExampleInfo[]>('list_examples');
 /** Native engine on a worker thread. analysis: op | tran | ac | dc. Rejects with Diag[] (engine diagnostics). */
 /** Circuits with vendor models (p.model + p.lib / p.modelId, subckt parts) run in ngspice with the same result shape
  *  (`engine: "ngspice"`, `netlist`); `path` (default: the open file) resolves relative model files. */
-export async function simulate(json: string, analysis: string, params: Record<string, unknown> = {}, path?: string | null): Promise<any> {
+/** `typed`: the result's long number arrays come as Float64Array views of the reply (no copy), for the Analysis view. */
+export async function simulate(json: string, analysis: string, params: Record<string, unknown> = {}, path?: string | null, opts: { typed?: boolean } = {}): Promise<any> {
   try {
     const file = path === undefined ? (await import('../state/circuit')).filePath.peek() : path;
     const args = { json: await engineInputJson(json), analysis, params, path: file ?? undefined };
-    return await simulateTransfer(args);
+    return await simulateTransfer(args, !!opts.typed);
   } catch (e) {
     throw normalizeDiags(e);
   }
@@ -63,11 +64,16 @@ export async function simulate(json: string, analysis: string, params: Record<st
 /** Long results come back as one binary buffer (simulate_packed: ~8 bytes per number instead of ~19 of JSON text,
  *  no JSON.parse of tens of MB); an older desktop build without that command answers through `simulate`. */
 let packedMissing = false;
-async function simulateTransfer(args: Record<string, unknown>): Promise<any> {
+async function simulateTransfer(args: Record<string, unknown>, typed = false): Promise<any> {
   if (!packedMissing) {
     try {
       const r = await call<unknown>('simulate_packed', args);
-      if (r instanceof ArrayBuffer) return (await import('./packed')).unpackResult(r);
+      if (r instanceof ArrayBuffer) {
+        const P = await import('./packed');
+        // over 256 MB the reply is a ticket and the buffer comes in pieces
+        const whole = await P.fetchTicketed(r, (id, offset, len) => call<ArrayBuffer>('simulate_chunk', { id, offset, len }));
+        return P.unpackResult(whole ?? r, typed);
+      }
       if (r && typeof r === 'object' && !Array.isArray(r)) return r; // already an object (IPC without binary support)
       throw new Error('simulate_packed returned an unexpected value');
     } catch (e) {
@@ -78,6 +84,8 @@ async function simulateTransfer(args: Record<string, unknown>): Promise<any> {
   }
   return call<any>('simulate', args);
 }
+/** Memory the system can give the app now (bytes); null where unknown or in an older desktop build. */
+export const memoryAvailable = () => call<number | null>('memory_available').catch(() => null);
 /** Progress of the ngspice run in flight (accurate-mode Simulate). `percent` is null until ngspice reports one. */
 export interface SimProgress { busy: boolean; queued: number; status: string; percent: number | null; elapsed_ms: number }
 export const simulateProgress = () => call<SimProgress>('simulate_progress');

@@ -1163,6 +1163,7 @@ pub struct NgSeries {
     /// "V", "A" or "" (unknown).
     pub unit: String,
     /// Real part (or the value of a real vector).
+    #[serde(serialize_with = "bs_cols::ser", deserialize_with = "bs_cols::de")]
     pub values: Vec<f64>,
     /// Imaginary part, only for complex (AC) vectors.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1179,6 +1180,7 @@ pub struct NgWaves {
     /// Scale vector name: "time", "frequency", "v-sweep"..., empty for op.
     pub x_name: String,
     /// Scale values (time / frequency / swept value); empty for op.
+    #[serde(serialize_with = "bs_cols::ser", deserialize_with = "bs_cols::de")]
     pub x: Vec<f64>,
     pub series: Vec<NgSeries>,
     /// ngspice warning lines from the run (verbatim).

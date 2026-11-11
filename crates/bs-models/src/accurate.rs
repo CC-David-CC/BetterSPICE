@@ -1157,7 +1157,10 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
     let points = estimated_points(&card);
     let full = save_list(&c, &deck, ac.is_some());
     let total = full.len();
-    let (mut list, narrowed) = save_for_run(full, &probes, points);
+    // `keepAll`: the desktop app packs the result's columns (src-tauri packed.rs), so the JSON-size budget does not
+    // apply and every vector is kept unless the user asked to keep less
+    let keep_all = params.get("keepAll").and_then(|v| v.as_bool()).unwrap_or(false);
+    let (mut list, narrowed) = if keep_all { (full, false) } else { save_for_run(full, &probes, points) };
     // the taps' currents are kept even when a long run keeps only the probes
     for t in &taps {
         let i = format!("i({})", t.src.to_ascii_lowercase());

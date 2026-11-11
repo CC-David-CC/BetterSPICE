@@ -24,6 +24,7 @@ bs-import = { path = "../crates/bs-import" }
 bs-verify = { path = "../crates/bs-verify" }
 bs-engine = { path = "../crates/bs-engine" }
 bs-ngspice = { path = "../crates/bs-ngspice" }
+bs-cols = { path = "../crates/bs-cols" }
 bs-update = { path = "../crates/bs-update", features = ["net"] }
 tauri-plugin-single-instance = "2"
 

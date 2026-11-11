@@ -1,0 +1,11 @@
+[package]
+name = "bs-cols"
+version.workspace = true
+edition.workspace = true
+description = "Number columns of large results kept out of JSON values while the desktop app packs a result"
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

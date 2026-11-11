@@ -21,7 +21,7 @@ import { ALL_BUDGET } from './tranCore';
 
 /** 2.7 GB, 240 MB */
 const fmtBytes = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);
-import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, references, keepReference, toggleReference, dropReference, runNotice, acceptFasterRun, keepSlowRun, preRun, confirmPreRun, fasterPreRun, cancelPreRun } from './state';
+import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, references, keepReference, toggleReference, dropReference, runNotice, acceptFasterRun, keepSlowRun, preRun, confirmPreRun, fasterPreRun, cancelPreRun, thinPreRun, MEM_FACTOR } from './state';
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
 import { existingProbe } from '@/editor/menu';
@@ -581,12 +581,17 @@ function AnalysisBody({ popout }: { popout?: number }) {
             <div><b>{n.measured ? 'About' : 'Up to about'} {fmtDuration(n.seconds)}</b>: {Math.round(n.steps).toLocaleString('en-US')} steps of {step}{n.measured ? ', at the speed of the last run' : ''}.</div>
             {n.why && <div class="dock-meta" data-testid="pre-run-why">Auto step: {n.why.replace(/⁠/g, '')}.</div>}
             <div>Data: {n.signals} signals x {Math.round(n.steps).toLocaleString('en-US')} steps = {fmtBytes(n.allBytes)}.{' '}
-              {n.slice != null
-                ? `Too much to keep. All signals keep the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))}); the probes keep every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}).`
+              {n.slice != null && !n.desktop
+                ? `Too much for the browser engine. All signals keep the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))}); the probes keep every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}). The desktop app keeps every step.`
                 : 'Every signal is kept at every step.'}</div>
+            {n.slice != null && n.desktop && n.memFree != null && n.allBytes * MEM_FACTOR > n.memFree && (
+              <div class="dock-meta" data-testid="pre-run-memory">This needs about {fmtBytes(n.allBytes * MEM_FACTOR)} of memory while the result comes in, and about {fmtBytes(n.memFree)} is free now. Keep less needs {fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8) + n.steps * Math.max(1, n.probes) * 8)}.</div>
+            )}
             {o && <div class="dock-meta">Faster: Gear with a {eng(o.maxStep, 's').replace(/⁠/g, '')} step, about {fmtDuration(o.seconds)}. {o.drawbacks.join(' ')}</div>}
             <div class="an-notice-btns">
               <button class="btn2 sm pri" onClick={confirmPreRun}>Run</button>
+              {n.slice != null && n.desktop && <button class="btn2 sm" onClick={thinPreRun} data-testid="pre-run-thin"
+                title={`The probes at every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}), every other signal as the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))})`}>Keep less</button>}
               {o && <button class="btn2 sm" onClick={fasterPreRun}>Gear, {eng(o.maxStep, 's').replace(/⁠/g, '')}</button>}
               <button class="btn2 sm" onClick={cancelPreRun}>Cancel</button>
             </div>

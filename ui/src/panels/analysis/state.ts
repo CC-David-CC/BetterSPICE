@@ -165,7 +165,10 @@ let noticeAnswered = false;
 /** A transient that will be long or hold a lot of data, said before it starts: Run, the faster choice, or Cancel. */
 export interface PreRun { seconds: number; /** from a Simulate run of this circuit (else the live view's speed, which is slower) */ measured: boolean; steps: number; maxStep: number; signals: number; probes: number;
   /** every signal at every step (bytes) */ allBytes: number;
-  /** when that is over the budget: every signal is kept as the lowest and highest value of slices this long (s) */ slice: number | null;
+  /** when that is over the budget: Keep less keeps every other signal as the lowest and highest value of slices this
+   *  long (s); in the browser that is what Run does (the WASM engine cannot hold more), in the desktop app only on request */ slice: number | null;
+  /** the desktop app keeps every signal at every step however big (null in the browser) */ desktop: boolean;
+  /** memory the system can give the app now (bytes), when known */ memFree?: number | null;
   offer: Offer | null; key: string;
   /** asked for with Simulate with a start-up kick: Run (or the faster choice) kicks it, Cancel drops the request */
   kick?: boolean;
@@ -174,6 +177,10 @@ export interface PreRun { seconds: number; /** from a Simulate run of this circu
 export const preRun = signal<PreRun | null>(null);
 /** Setups the user chose Run for (this session): not asked again. */
 const preRunOk = new Set<string>();
+/** setups the user ran with Keep less (the probes at every step, the other signals thinned) */
+const preRunThin = new Set<string>();
+/** Bytes the desktop app holds for a moment per byte of result: the engine's columns, the packed reply, the page's copy. */
+export const MEM_FACTOR = 3;
 const preRunKey = (p: Params) => JSON.stringify([p.stop, p.maxStep, p.method, root.peek().parts.length, root.peek().wires.length]);
 /** Microseconds per step a Simulate transient of a circuit took (measured after each run). The live view's cost per step is
  *  about three times a Simulate step (it also draws), so estimates use the measured one when there is one. */
@@ -200,14 +207,29 @@ async function preRunCheck(): Promise<PreRun | null> {
   const over = steps * signals > ALL_BUDGET;
   if (!(est.seconds > LONG_RUN_S) && !over) return null;
   const why = isAutoText(p0.maxStep) ? autoStepOf(analysisDoc().doc, stop)?.reason : undefined;
+  const desktop = D.isDesktop();
+  const memFree = desktop && over ? await D.memoryAvailable() : null;
   return { seconds: est.seconds, measured: est.fromRun, steps, maxStep, signals, probes: (doc.peek().probes ?? []).length + extraProbes.peek().length,
-    allBytes, slice: over ? stop / thinSlices(signals) : null, offer: est.seconds > LONG_RUN_S && isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep, est.seconds) : null, key, why };
+    allBytes, slice: over ? stop / thinSlices(signals) : null, desktop, memFree, offer: est.seconds > LONG_RUN_S && isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep, est.seconds) : null, key, why };
 }
 /** Run: start it, and do not ask again for this setup. */
 export function confirmPreRun() {
   const n = preRun.peek();
   if (!n) return;
   preRunOk.add(n.key);
+  preRunThin.delete(n.key);
+  preRun.value = null;
+  analysisKind.value = 'tran';
+  if (n.kick) kickNextRun();
+  void runCurrentAnalysis();
+}
+/** Keep less (desktop app, a run over the budget): the probes at every step, every other signal as the lowest and
+ *  highest value of each time slice; then run. This setup is not asked about again and keeps that choice. */
+export function thinPreRun() {
+  const n = preRun.peek();
+  if (!n || n.slice == null) return;
+  preRunOk.add(n.key);
+  preRunThin.add(n.key);
   preRun.value = null;
   analysisKind.value = 'tran';
   if (n.kick) kickNextRun();
@@ -327,7 +349,7 @@ export async function runCurrentAnalysis() {
   }, 250);
   try {
     const p = analysisParams.value;
-    const opts = { all: true, sweep: kind === 'step' && (p.step.base === 'ac' || p.step.base === 'dc') ? p[p.step.base] : undefined, tol: kind === 'tol' ? { ac: p.ac, dc: p.dc, op: p.op } : undefined };
+    const opts = { all: true, thin: kind === 'tran' && preRunThin.has(preRunKey(p.tran)), sweep: kind === 'step' && (p.step.base === 'ac' || p.step.base === 'dc') ? p[p.step.base] : undefined, tol: kind === 'tol' ? { ac: p.ac, dc: p.dc, op: p.op } : undefined };
     // a transient that sat still in a circuit that could oscillate gets a start-up kick (oscKickRun.ts); Simulate with
     // a start-up kick asks for one at once
     const flat = analysisDoc().doc, rt = resolveTran(p.tran, flat), ms = parseEng(rt.maxStep), stop = parseEng(rt.stop);

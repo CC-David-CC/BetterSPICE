@@ -227,7 +227,8 @@ export function analysisDoc(): { doc: Doc; offset: (at: [number, number]) => [nu
 
 /** `all`: also keep every signal of the run for the "All signals" view (a WASM transient then runs in full instead of
  *  computing only the probed series). `sweep`: the AC / DC tab's setup, for a parameter step that repeats that sweep. */
-export interface RunOpts { all?: boolean; sweep?: Params; /** the AC / DC / operating point tabs' setups, for a tolerance analysis that repeats one of them */ tol?: { ac: Params; dc: Params; op: Params };
+export interface RunOpts { all?: boolean; /** the user chose Keep less before a big transient: the probes at every step,
+   *  every other signal thinned (else every signal is kept at every step) */ thin?: boolean; sweep?: Params; /** the AC / DC / operating point tabs' setups, for a tolerance analysis that repeats one of them */ tol?: { ac: Params; dc: Params; op: Params };
   /** a start-up kick for a balanced oscillator (panels/analysis/oscKickRun.ts) */ kick?: KickRequest }
 
 /** Run an analysis on the open circuit. The result's plotted series are the circuit's probes plus `extra` (traces
@@ -285,17 +286,18 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
   if (kind === 'tol') return engineTolerance(d, params, tran, extra, probes, opts.tol);
   if (kind === 'noise' || kind === 'pz') return noisePz(kind, params, d);
   if (kind === 'loop') return loopGain(params, d);
-  // a long transient of a big plain circuit would come back from the native engine with every net and current
-  // (signals x steps doubles as one JSON string): the WASM pool computes only the probed series of the same engine
+  // the native engine keeps every net and current at every step (packed.rs sends the columns as they are, gigabytes
+  // too). Only when the user chose Keep less before a big run does the WASM pool run it, with the probes at every step
+  // and the other signals as the lowest and highest value of each time slice
   const huge = async () => {
-    if (kind !== 'tran' || needsAccurate(d)) return false;
+    if (kind !== 'tran' || needsAccurate(d) || !opts.thin) return false;
     const map = await netMapOf(d);
     return Math.ceil(n(params.stop, 0.2) / n(params.maxStep, 1e-6)) * ((map?.netNames.length ?? 0) + d.parts.length) > ALL_BUDGET;
   };
   // PSpice not available for parts with Cadence-encrypted models: the run below uses their fitted behavioural models
   let fallback: string | undefined;
   if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc') && !(await huge())) try {
-    const r = await withProbes(await nativeAnalysis(kind, params, d, probes), d, probes, params);
+    const r = await withProbes(await nativeAnalysis(kind, params, d, probes, undefined, !opts.thin), d, probes, params);
     // a probe the native bs-engine run has no series for (a pin current of a multi-pin part) runs again in the
     // analysis pool on the same circuit; never for an ngspice (vendor model) run, whose models the pool lacks
     if (r.kind === 'tran' && !r.ngspice && r.missing?.length) {
@@ -530,9 +532,10 @@ async function sweepOnce(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[
 /** The waveforms from time `start` on. */
 function sliceFrom(w: Waves, start: number): Waves {
   const i0 = Math.max(0, Array.prototype.findIndex.call(w.t, (x: number) => x + 1e-15 >= start));
-  const cut = (v: Series['values']) => Array.prototype.slice.call(v, i0) as number[];
-  const sl = (s: Series) => ({ ...s, values: Float64Array.from(cut(s.values)) });
-  return { ...w, t: Float64Array.from(cut(w.t)), series: w.series.map(sl), all: w.all?.map(sl) };
+  // a typed array is cut as a view (no copy of a long run)
+  const cut = (v: Series['values']): Float64Array => (v instanceof Float64Array ? v.subarray(i0) : Float64Array.from(Array.prototype.slice.call(v, i0) as number[]));
+  const sl = (s: Series) => ({ ...s, values: cut(s.values) });
+  return { ...w, t: cut(w.t), series: w.series.map(sl), all: w.all?.map(sl) };
 }
 
 /** A transient on the built-in engine ignores the setup's integration method and "start from initial conditions"
@@ -726,7 +729,8 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[
 
 /** Native engine (bs-engine on a worker thread in the desktop app, AG2's `simulate` command; ngspice for circuits with
  *  vendor models). Every signal of the run except ngspice's subcircuit internals; withProbes picks the probes. */
-async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[] = [], run?: NativeRun): Promise<AnalysisResult> {
+/** `keepAll`: ngspice keeps every vector however long the run (the user did not choose Keep less). */
+async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[] = [], run?: NativeRun, keepAll = true): Promise<AnalysisResult> {
   const t0 = performance.now();
   // as the fields read them: "1M" is mega here and in the built-in sweeps, but milli to the desktop engines, which read SPICE
   // text ("1M" as a stop frequency was refused there as 1 mHz). Text that is no number goes on, for their message.
@@ -737,9 +741,11 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
     kind === 'dc' ? { source: p.source, start: n(p.start), stop: n(p.stop), step: n(p.step) } : { gmin: p.gmin, srcStep: p.srcStep };
   // ngspice keeps only these when a long run would return too much (bs_models::accurate::save_for_run)
   if (kind !== 'op' && probes.length && needsAccurate(d)) args.probes = probeVectors(probes, d, await netMapOf(d));
+  if (kind !== 'op' && keepAll) args.keepAll = true;
   if (run) args.runGroup = run.group;
   let r: any;
-  try { r = await D.simulate(JSON.stringify(d), kind, args); }
+  // typed: the long arrays are Float64Array views of the reply, not copies (a long run is gigabytes)
+  try { r = await D.simulate(JSON.stringify(d), kind, args, undefined, { typed: true }); }
   catch (e) {
     const ds = Array.isArray(e) ? (e as Diag[]) : D.normalizeDiags(e);
     // Cancel is not a finding about the circuit (the caller says it was cancelled), and after another value of a
@@ -788,8 +794,13 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
     for (const [nm, v] of Object.entries(r.currents ?? {})) if (keep({ name: nm }) && typeof v === 'number') rows.push({ name: nm, value: v, unit: 'A' });
     return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), ...(note ? { note } : {}), op: { rows } };
   }
-  return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), ...(note ? { note } : {}), limited, waves: { t: Float64Array.from(r.t ?? []), xUnit: kind === 'tran' ? 's' : (d.parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
-    series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } } as AnalysisResult;
+  return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), ...(note ? { note } : {}), limited, waves: { t: f64(r.t), xUnit: kind === 'tran' ? 's' : (d.parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
+    series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, unit: s.unit, values: f64(s.values) })) } } as AnalysisResult;
+}
+
+/** A Float64Array as it is (a view of the native reply), anything else copied into one. */
+function f64(x: ArrayLike<number> | null | undefined): Float64Array {
+  return x instanceof Float64Array ? x : Float64Array.from(x ?? []);
 }
 
 // Another circuit (open, example, tab switch): results and errors of analyses on the previous one no longer apply.

@@ -91,12 +91,14 @@ pub struct Series {
     pub name: String,
     /// "V" or "A".
     pub unit: String,
+    #[serde(serialize_with = "bs_cols::ser", deserialize_with = "bs_cols::de")]
     pub values: Vec<f64>,
 }
 
 /// Waveforms: one x axis (`t`: time for tran, swept value for dc_sweep).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Waves {
+    #[serde(serialize_with = "bs_cols::ser", deserialize_with = "bs_cols::de")]
     pub t: Vec<f64>,
     pub series: Vec<Series>,
     /// Name of the x axis: "time" or the swept source id.

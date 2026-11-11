@@ -243,38 +243,44 @@ pub async fn write_text<R: tauri::Runtime>(app: tauri::AppHandle<R>, path: Strin
 #[tauri::command]
 pub async fn simulate(json: Option<String>, doc: Option<Value>, analysis: String, params: Option<Value>, path: Option<String>) -> Result<Value, Value> {
     let params = params.unwrap_or(Value::Null);
-    let json = match (json, doc) {
-        (Some(j), _) => j,
-        (None, Some(d)) => d.to_string(),
-        (None, None) => {
-            return Err(serde_json::to_value(vec![bs_cli::diag::DiagJson::error(
-                "E_PARAM",
-                "simulate needs the circuit: pass json (the .bsc text) or doc (the document object).",
-                "Call simulate({ json, analysis, params }).",
-            )])
-            .unwrap_or(Value::Null))
-        }
-    };
-    // `params.runGroup`: the values of one parameter step, cancelled together (simulate_cancel_group)
-    let group = params.get("runGroup").and_then(|v| v.as_u64());
-    let res = tauri::async_runtime::spawn_blocking(move || {
-        let file = path.as_deref().map(std::path::Path::new);
-        if crate::accurate::needed(&json) {
-            let base = file.and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-            return bs_ngspice::scoped(group, || crate::accurate::simulate(&json, &analysis, &params, &base));
-        }
-        bs_cli::sim::simulate_in(&json, file, &analysis, &params).map_err(|d| serde_json::to_value(d).unwrap_or(Value::Null))
-    })
-    .await;
-    match res {
-        Ok(r) => r,
-        Err(e) => Err(serde_json::to_value(vec![bs_cli::diag::DiagJson::error(
-            "E_INTERNAL",
-            format!("The simulation worker thread crashed ({e}){}.", crate::desktop::last_panic_note()),
-            "Save the circuit and report it with the file attached; try a smaller stop time meanwhile.",
+    let json = simulate_input(json, doc)?;
+    let res = tauri::async_runtime::spawn_blocking(move || simulate_blocking(&json, &analysis, &params, path.as_deref())).await;
+    res.unwrap_or_else(|e| Err(worker_crashed(e)))
+}
+
+/// The circuit of a `simulate` call as .bsc text (`json`, or the `doc` object), else the rejection.
+pub(crate) fn simulate_input(json: Option<String>, doc: Option<Value>) -> Result<String, Value> {
+    match (json, doc) {
+        (Some(j), _) => Ok(j),
+        (None, Some(d)) => Ok(d.to_string()),
+        (None, None) => Err(serde_json::to_value(vec![bs_cli::diag::DiagJson::error(
+            "E_PARAM",
+            "simulate needs the circuit: pass json (the .bsc text) or doc (the document object).",
+            "Call simulate({ json, analysis, params }).",
         )])
         .unwrap_or(Value::Null)),
     }
+}
+
+/// One `simulate` run on the calling (worker) thread: ngspice for vendor models, else bs-engine.
+pub(crate) fn simulate_blocking(json: &str, analysis: &str, params: &Value, path: Option<&str>) -> Result<Value, Value> {
+    // `params.runGroup`: the values of one parameter step, cancelled together (simulate_cancel_group)
+    let group = params.get("runGroup").and_then(|v| v.as_u64());
+    let file = path.map(std::path::Path::new);
+    if crate::accurate::needed(json) {
+        let base = file.and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+        return bs_ngspice::scoped(group, || crate::accurate::simulate(json, analysis, params, &base));
+    }
+    bs_cli::sim::simulate_in(json, file, analysis, params).map_err(|d| serde_json::to_value(d).unwrap_or(Value::Null))
+}
+
+pub(crate) fn worker_crashed(e: impl std::fmt::Display) -> Value {
+    serde_json::to_value(vec![bs_cli::diag::DiagJson::error(
+        "E_INTERNAL",
+        format!("The simulation worker thread crashed ({e}){}.", crate::desktop::last_panic_note()),
+        "Save the circuit and report it with the file attached; try a smaller stop time meanwhile.",
+    )])
+    .unwrap_or(Value::Null)
 }
 
 /// Progress of the run in flight: `{busy, queued, status, percent, elapsed_ms, engine}`, `engine` "ngspice"

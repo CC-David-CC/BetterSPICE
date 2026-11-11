@@ -156,6 +156,8 @@ pub fn run() {
             commands::simulate_cancel_group,
             commands::set_threads,
             packed::simulate_packed,
+            packed::simulate_chunk,
+            packed::memory_available,
             models::simulate_accurate, models::needs_accurate, models::export_accurate_deck, models::model_text, models::model_measure,
             commands::validate,
             import::import_file, import::pick_import_file,

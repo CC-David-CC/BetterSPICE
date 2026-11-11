@@ -361,15 +361,19 @@ throughout set the method to Gear in Setup.
 **Long runs.** Before a transient starts, BetterSPICE estimates its time from the stop time, the maximum step and the cost
 of a step: the speed measured on this circuit's last Simulate run, else the live view's cost (the notice then says "Up to
 about", as a live step costs about three times a Simulate step). When the run would take more than 30 seconds, or hold more
-data than fits in memory (every signal at every step past 240 MB), a notice in the Analysis view says so before anything
-runs: the time, the number of steps, the data size and what will be kept. **Run** starts it, the Gear button (it names the
-new step) switches to Gear-2 with a maximum step four times larger and runs that, and **Cancel** runs nothing. It also states
-Gear's two drawbacks. A setup you chose **Run** for is not asked about again in the session. While the run goes, the bar
+than 240 MB of data (every signal at every step), a notice in the Analysis view says so before anything runs: the time, the
+number of steps, the data size and what will be kept. **Run** starts it and keeps every signal at every step, gigabytes too;
+when that needs more memory than is free now, the notice says how much it needs and how much is free. **Keep less** keeps the
+probes at every step and every other signal as the lowest and highest value of each short time slice (its tooltip gives the
+sizes). The Gear button (it names the new step) switches to Gear-2 with a maximum step four times larger and runs that, and
+**Cancel** runs nothing. It also states Gear's two drawbacks. A setup you ran is not asked about again in the session, and
+keeps the choice you made. While the run goes, the bar
 shows the percentage and the time left.
 
-**Many signals.** Every transient keeps every net voltage and part current. A run too long for that keeps the probes at every
-step and every signal as the lowest and highest value of each short time slice (a scope's peak detect: a spike shorter than a
-slice still shows), so **All signals** works on any run, and switching between **All signals** and **Probes only** never runs
+**Many signals.** Every transient keeps every net voltage and part current at every step. Only **Keep less**, or the browser
+version, whose engine cannot hold more than 240 MB, keeps the probes at every step and the other signals as the lowest and
+highest value of each short time slice (a scope's peak detect: a spike shorter than a slice still shows). **All signals** works
+on any run, and switching between **All signals** and **Probes only** never runs
 the analysis again. **All signals** opens a list beside the plot: type in the filter (several words, all must match), pick
 **V** or **I**, click a row to plot it or take it off, Shift or Ctrl click to pick several. Each row shows the value at the
 pointer, else at the playhead, else at the end of the run, and hovering a row marks the net or part on the schematic. Drag

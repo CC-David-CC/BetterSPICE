@@ -276,6 +276,7 @@ name = "betterspice"
 version = "0.4.1"
 dependencies = [
  "bs-cli",
+ "bs-cols",
  "bs-engine",
  "bs-import",
  "bs-ngspice",
@@ -392,9 +393,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "bs-cols"
+version = "0.4.1"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bs-engine"
 version = "0.4.1"
 dependencies = [
+ "bs-cols",
  "rhai",
  "serde",
  "serde_json",
@@ -427,6 +437,7 @@ dependencies = [
 name = "bs-ngspice"
 version = "0.4.1"
 dependencies = [
+ "bs-cols",
  "libloading 0.8.9",
  "serde",
  "serde_json",
