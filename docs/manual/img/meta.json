@@ -795,6 +795,76 @@
    "w": 1600,
    "h": 1000,
    "errors": []
+  },
+  "analysis-noise": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "analysis-pz": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "analysis-loop": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "setup-noise": {
+   "w": 760,
+   "h": 546,
+   "errors": []
+  },
+  "setup-loop": {
+   "w": 760,
+   "h": 584,
+   "errors": []
+  },
+  "logic-decoders": {
+   "w": 1000,
+   "h": 354,
+   "errors": []
+  },
+  "live-hover-wire": {
+   "w": 1000,
+   "h": 654,
+   "errors": []
+  },
+  "live-hover-pin": {
+   "w": 1000,
+   "h": 654,
+   "errors": []
+  },
+  "op-on-schematic": {
+   "w": 1000,
+   "h": 654,
+   "errors": []
+  },
+  "pin-probe": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "mosfet-hint": {
+   "w": 320,
+   "h": 700,
+   "errors": []
+  },
+  "seg7x4": {
+   "w": 1000,
+   "h": 654,
+   "errors": []
+  },
+  "model-compare": {
+   "w": 1180,
+   "h": 760,
+   "errors": []
+  },
+  "library-protection": {
+   "w": 280,
+   "h": 700,
+   "errors": []
   }
  },
  "regions": {
@@ -1323,6 +1393,20 @@
    "menu": "View"
   },
   {
+   "id": "view.vlegend",
+   "label": "Voltage legend (the colour scale of the New look, in the canvas corner)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.opOnSchematic",
+   "label": "Operating point on the schematic (net voltages and part currents of the last F9 run)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
    "id": "palette",
    "label": "Command palette",
    "hotkey": "Ctrl+K",
@@ -1837,6 +1921,27 @@
    "id": "analysis.tol",
    "label": "Tolerance (Monte Carlo, worst case)",
    "hotkey": "Shift+F9",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
+   "id": "analysis.noise",
+   "label": "Noise (.noise)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
+   "id": "analysis.pz",
+   "label": "Pole-zero (.pz)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Analysis"
+  },
+  {
+   "id": "analysis.loop",
+   "label": "Loop gain (stability)",
+   "hotkey": "",
    "scope": "shell",
    "menu": "Analysis"
   },

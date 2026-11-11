@@ -122,7 +122,7 @@ const TOOLS = [
   ['view_set', 'zoom, center', 'Sets your view (app only).'], ['open_panel', 'name', 'inspector, diagnostics, activity, scope, bode, fft, examples, palette, wizard, simsetup, about, shortcuts (app only).'],
   ['set_mode', 'mode', 'schematic, analysis or split (app only).'], ['show_trace', 'probe', 'Shows a probe\'s trace (app only).'],
   ['annotate', 'at, text', 'Pins a note on the schematic (app only).'], ['run_live', 'speed', 'Runs the live simulation (app only).'], ['pause', '', 'Pauses it (app only).'],
-  ['simulate', 'analysis, stop, maxStep, source, fStart, fStop, ptsPerDec, start, step', 'Runs op, tran, ac or dc, with ngspice or PSpice for vendor models, and returns the signals and measurements.'],
+  ['simulate', 'analysis, stop, maxStep, source, out, at, fStart, fStop, ptsPerDec, start, step', 'Runs op, tran, ac, dc, noise, pz or loopgain, with ngspice or PSpice for vendor models, and returns the signals and measurements. noise and pz need out, the output net. loopgain needs at, the break point. An engineering text value such as 10m is taken.'],
   ['run_analysis', 'as simulate, plus out, all, start', 'Runs the analysis in the Analysis view you see.'],
   ['get_measurements', 'names', 'Live probe values and min, max, mean, RMS, peak to peak and final of the last run.'],
   ['get_waveform', 'name, maxPoints, from, to', 'A signal\'s data, thinned to maxPoints (500).'], ['get_diags', '', 'The diagnostics.'],
@@ -194,7 +194,7 @@ ${tbl(['Topic', 'Rule'], [
   ['Options', '<code>--name value</code>, <code>--name=value</code> or <code>-o value</code>. Negative numbers work: <code>--start -5</code>. An option a command doesn’t know is an error that lists the ones it does know, never ignored.'],
   ['Numbers', 'SI suffixes f, p, n, u (or µ), m, k, meg, g, t and mil, case-insensitive (so <code>1M</code> is milli, <code>1meg</code> mega). Trailing units are ignored: <code>5ms</code>.'],
   ['Threads', '<code>--threads auto</code> (the default) or <code>--threads N</code> on any command. validate and verify run their files side by side on that many threads, and ngspice runs that overlap go to hidden ngspice worker processes. Auto is every core but one. <code>BSPICE_THREADS=N</code> sets the same thing, and <code>--threads 1</code> makes runs sequential. Results are the same on any thread count (' + ref('accurate#Threads') + ').'],
-  ['Engine', 'op, tran, ac and dc use the built-in engine. Vendor-model runs in ngspice need export-spice and ngspice, or the app.'],
+  ['Engine', 'op, tran, ac, dc, noise, pz and loopgain use the built-in engine. Vendor-model runs in ngspice need export-spice and ngspice, or the app.'],
 ])}
 <h3>Every command</h3>
 ${tbl(['Command', 'Options', 'What it does'], [

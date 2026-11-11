@@ -123,6 +123,9 @@ const CURATED = [
     ['logic-families/cmos-inverter-transfer.bsc', 'DC sweep: a transfer curve.'],
     ['oscillators/wien-bridge.bsc', 'FFT of an oscillator and its harmonics.'],
     ['basics/rlc-damping-comparison.bsc', 'Three damping cases side by side, the idea behind a parameter step.'],
+    ['transistor-amplifiers/common-emitter-noise.bsc', 'The Noise tab: which part adds the noise of an amplifier stage.'],
+    ['filters/sallen-key-poles-zeros.bsc', 'The Pole-zero tab: the poles of a second-order filter with their Q.'],
+    ['op-amp-circuits/opamp-capacitive-load-loop-gain.bsc', 'The Loop gain tab: the phase margin of an op-amp that drives a capacitor.'],
   ]],
   ['Power', [
     ['diode-circuits/bridge-rectifier-transformer.bsc', 'Ripple on a reservoir capacitor, measured with Show stats.'],
@@ -151,7 +154,9 @@ const CURATED = [
     ['digital-control/mcu-blink.bsc', 'The smallest MCU program: an LED toggled every 500 ms.'],
     ['digital-control/mcu-pot-pwm-fan.bsc', 'ADC to PWM: a pot sets a fan speed.'],
     ['digital-control/mcu-i2c-oled.bsc', 'An MCU writes text to an I2C OLED. Delete a pull-up to see the warning.'],
-    ['digital-control/mcu-can-two-nodes.bsc', 'Two MCUs on a CAN bus with transceivers.'],
+    ['digital-control/mcu-can-two-nodes.bsc', 'Two MCUs on a CAN bus with transceivers. The Logic tab opens with the CAN frames decoded.'],
+    ['displays/seven-segment-4-digit-multiplex.bsc', 'A four-digit display scanned digit by digit.'],
+    ['latches-and-flip-flops/jk-flip-flop.bsc', 'A JK flip-flop: hold, set, reset and toggle.'],
     ['mixed-signal/pll-lock.bsc', 'A PLL locking: watch the control voltage settle.'],
   ]],
   ['Lines, motors and interfaces', [

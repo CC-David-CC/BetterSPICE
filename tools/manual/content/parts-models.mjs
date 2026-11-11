@@ -31,6 +31,15 @@ ${tbl(['Live view line', 'Meaning'], [
 <p><b>Assign</b> is one undo step. It sets the model, changes the symbol variant if the model needs other pins, sets the live parameters and the pin map, and stores the file reference that Simulate loads. A message confirms it, with a warning when something needs attention:</p>
 ${bullets(['<i>"its N pins (…) do not match this op-amp: Simulate may wire it wrongly. Place it from the library to get its own pins."</i>', '<i>"encrypted: Simulate cannot run it"</i>, for models no engine can read.', 'For a model with a working stand-in, the stand-in is assigned and the message says so.'])}
 <p>When nothing fits, the list says <i>"No compatible model … Use the Quick model tab to build one from datasheet values."</i></p>
+<h3>Compare models before you assign one</h3>
+${fig('model-compare', 'The Library tab with three MOSFET models ticked: their curves in one colour each, and the key figures side by side.')}
+<p>Each row of the Library tab has a tick box on its left. Tick two or three models and the right side becomes <b>Compare N models</b>:</p>
+${bullets([
+  '<b>Curves</b>, one colour per model: forward current against forward voltage for diodes, Zeners, Schottkys and LEDs, drain current against gate voltage and Rds(on) against gate voltage for MOSFETs, and current gain against collector current for BJTs.',
+  '<b>Lines</b> are the live-view model of each part, drawn from its fitted parameters with the SPICE device equations. <b>Dots</b> are the catalogue’s bench results, measured on the vendor model itself in ngspice. Where the two agree, the live view behaves like the vendor model. A model with no fitted parameters shows its dots only, and a note under the chart says so. A MOSFET card above level 1 has no square-law line.',
+  '<b>Key figures</b> side by side, with the condition of each row under its name (Vf at 1 mA, hFE at 10 mA and so on).',
+  '<b>Assign</b> on a model’s line assigns it. <b>Remove</b> takes a model out of the comparison and <b>Clear</b> ends it. A fourth tick box stays greyed until you remove one.',
+])}
 <h3>Key figures of a vendor model</h3>
 <p>A part with a vendor model has a <b>Key figures</b> section in the inspector, under <b>Model</b>. The same list is in the model dialog, under the picked model\'s name, and on a card that opens when the pointer rests on a library row for about half a second. It shows the figures that matter for the kind of part, with units.</p>
 ${fig('key-figures', 'The model dialog with the LM358 picked: its key figures, each with a mark that says where the number comes from.')}

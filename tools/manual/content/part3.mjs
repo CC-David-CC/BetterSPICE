@@ -103,6 +103,8 @@ ${tbl(['Pointer over', 'The card shows'], [
   ['A pin', 'The part and pin, the voltage of the pin, the current into it and the power of the part. A pin is also where a drag draws a wire, and the card says so.'],
   ['A part', 'V, I and P of the part, and for a part with more pins the voltage and current of each pin.'],
 ], 'fields')}
+${fig('live-hover-wire', 'The card over a wire: its net, its voltage and the current in it. The legend marks the same voltage.', '', { crop: false })}
+${fig('live-hover-pin', 'The card over a pin: the voltage of the pin, the current into it and the power of the part.', '', { crop: false })}
 <p>The values are the ones the inspector shows, at its update rate (<b>Update</b> in Measurements) while the circuit runs. Paused, they are the paused moment, or the moment under the scope's playhead. The card never takes a click, and it is off while you drag, draw a wire or place a part.</p>
 <h3>Voltage colours</h3>
 ${fig('voltage-colours', 'Orange and blue voltage colours of the Classic look: orange positive, blue negative.')}
@@ -152,6 +154,8 @@ ${tbl(['Setting', 'What it does'], [
   ['Tag', 'What the tag on the canvas reads: the name, the voltage, the current or both, for example <code>OUT  4.98 V  1.21 A</code>.'],
   ['Scope', 'Which scope the probe draws in, and whether it draws the voltage, the current or both.'],
 ])}
+${fig('pin-probe', 'A probe on the base pin of a transistor, I Q1 B: the current into that pin has its own trace in the scope.', '', { crop: [280, 84, 1000, 896] })}
+<p>A pin current also works in Simulate for a part with a vendor model: the desktop app puts a 0 V source in series with that pin only for the ngspice run, so the vendor model is not changed. A PSpice run has no pin currents. Neither do a built-in op-amp or transmission line in an ngspice run, because they are written as subcircuits, and a warning names the part.</p>
 <p>A probe set to Both puts one trace of each on the scope. With <b>Current: Own chart</b> the amps get a chart of their own. With <b>On V chart</b> they share the voltage chart on a second axis at the right. The Analysis view plots the same quantities. In the file it is two ordinary probes (a voltage probe and a current probe that share a <code>pair</code>), so older builds and older files work as before. In the MCP tools the probe operation takes <code>quantity</code> with <code>"v"</code>, <code>"i"</code> or <code>"vi"</code>.</p>
 <p>Labels follow one rule everywhere: the net\'s name if it has one (<code>V OUT</code>), else the part and pin (<code>V R1 pin 2</code>), the same words the hover card uses. On an isolated side the probe, the part menu\'s <b>Add probe</b> and the net menu\'s <b>Add probe (scope)</b> measure against that side\'s ground, because a voltage against a ground the side isn't connected to would show the float of the whole side. Capacitors, transformers, optocouplers, solid-state relays, relays and isolators keep their two sides apart, so they aren't joined by a probe. Probing the same pair twice finds the existing probe.</p>
 <p>To remove a probe, right-click its name in the scope header and choose <b>Remove from scope</b> (or press Del while that menu is open), click the <b>×</b> that appears when you hold the pointer over the name, or click the probe on the canvas and press Del. Undo brings it back.</p>
@@ -268,7 +272,21 @@ ${tbl(['Control', 'What it does'], [
   ['Clear cursors', 'Removes cursors A and B.'],
   ['Mouse', 'Click sets cursor A, Shift-click cursor B (Δt and 1/Δt top right). Drag a cursor line to move it. The wheel zooms about the pointer, and a drag pans. The window cannot go before the first sample or past the live time.'],
 ])}
-<p>Buses are drawn as segments with their value, single bits as high and low lines, and unknown states as a red band. Each signal keeps its last 8192 edges.</p><p>The window always shows the recording. Zooming the running scope keeps the Logic tab live with the scope's time span. It only holds when the scope is paused or zoomed into the past. A held window that has drifted outside the recording (after a long run, a Restart or a scope zoom) goes back to Live by itself. While you haven't set a zoom of your own, the time span widens until the busiest signal shows a few edges, so a slow signal is never an empty lane. Switching to another document tab starts the Logic tab live for that circuit.</p>
+<p>Buses are drawn as segments with their value, single bits as high and low lines, and unknown states as a red band. Each signal keeps its last 8192 edges. The engine checks a net you added with <b>Add to logic analyzer…</b> against its threshold on every step, so the channel catches every edge the engine computes, however long the scope’s timebase is.</p>
+<p>When there are more channels than fit, the channel rows scroll. Turn the wheel over the channel names (over the plot the wheel still zooms in time), drag the bar at the right edge or click its track, or press the up and down arrows or Page Up and Page Down. The decoder lanes and the time axis stay where they are.</p>
+<h3>Decoders</h3>
+${fig('logic-decoders', 'The Logic tab on the two-MCU CAN example: the CAN decoder lane under the channels, and the decoded table with the start of frame, the identifier and the length.')}
+<p>The <b>Decoders</b> button adds a UART, I2C, SPI, CAN, 1-Wire, PWM or Manchester decoder. Pick its channels (a guess is made from the names) and its settings. Decoded frames are drawn over the waveforms in their own lane, and <b>Table</b> lists them with the time, kind and value. Click a row to put the cursors on that frame. Errors are marked in red. The decoders are saved in the circuit, so an example or a shared file opens with its decoded lanes. Save keeps them and Undo takes a change back. The channel names, colours and buses belong to the session.</p>
+${tbl(['Decoder', 'What it reads'], [
+  ['UART', 'Bytes, also as text. Framing and parity errors and a short byte are marked. The baud rate can be Auto.'],
+  ['I2C', 'The 7-bit address, read or write, data, ACK or NACK, start, repeated start and stop. An acknowledge cut off by the end of a recording does not end before it starts. A control block’s own outputs show only what the master drives: to see the slave’s ACK add the net itself.'],
+  ['SPI', 'Modes 0 to 3, with an optional chip select. A clock paused in the middle of a word is marked.'],
+  ['CAN', 'One logic-level line, dominant low: a controller’s RX (the bus as it reads it) or TX. It finds the start of frame on an idle bus, takes out the stuff bits and reads standard (11-bit) and extended (29-bit) identifiers, remote frames, the length, the data bytes and the CRC, which it checks. The ACK slot reads ACK when a receiver drove it, so decode RX to see it: TX shows NACK there, because the sender leaves the slot recessive. Errors are stuff error, CRC error and form error. Bit rate Auto finds the rate from the shortest pulse. Try <code>mcu-can-two-nodes</code>.'],
+  ['1-Wire', 'The one data line. A low of 480 µs or more is a reset, a low that a device starts up to 300 µs later is its presence pulse (or <i>No presence</i> when none comes), and each time slot is a bit: a low shorter than 15 µs is a 1, a longer one a 0, eight of them a byte, least significant bit first. <b>overdrive</b> uses the faster timing. Try <code>one-wire-reset-presence-pulse</code>.'],
+  ['PWM', 'The duty and the frequency of every period of a pulse train, from one rising edge to the next (the falling edge with <b>active low</b>).'],
+  ['Manchester', 'A line with a transition in the middle of every bit. A rising one is a 1 in the IEEE 802.3 convention and a falling one in the G. E. Thomas convention (pick which). It shows the bits on one lane and words of the length you set on another, and marks a missing mid-bit transition as a violation. The bit rate on Auto comes from the shortest pulse, which is half a bit. Set it when every bit alternates, because then all pulses are a whole bit long. Try <code>manchester-encoder-xor</code>.'],
+])}
+<p>Other controls of the tab: <b>Channels</b> renames a channel, picks its colour or hides it, and several 1-bit channels ticked together make a bus with <b>Group</b>, read in hex, decimal, binary or ASCII. <b>Measure</b> gives the period, frequency, high and low widths and duty of a channel over the window or between the cursors. The trigger takes a value or a pattern such as <code>5</code>, <code>0x1F</code> or <code>b10x1</code>, where <code>x</code> is a bit that does not matter. With the plot focused: <b>+</b> and <b>-</b> zoom, the left and right arrows pan, the up and down arrows scroll the channels, <b>L</b> live or hold, <b>C</b> clears the cursors, <b>T</b> the table, <b>H</b> channels, <b>D</b> decoders, <b>M</b> measure and <b>F</b> the next format.</p><p>The window always shows the recording. Zooming the running scope keeps the Logic tab live with the scope's time span. It only holds when the scope is paused or zoomed into the past. A held window that has drifted outside the recording (after a long run, a Restart or a scope zoom) goes back to Live by itself. While you haven't set a zoom of your own, the time span widens until the busiest signal shows a few edges, so a slow signal is never an empty lane. Switching to another document tab starts the Logic tab live for that circuit.</p>
 ${example('Trigger on a counter', ['Open <b>Counters and registers</b> and a binary counter example.', 'Press ' + k('Alt+4') + '. Set Trigger to <b>Normal</b>, the signal to the most significant bit and the condition to <b>Rising edge</b>.'], 'The picture locks on each rollover of the top bit. Click and Shift-click two edges to read their spacing.')}
 <h3>Console</h3>
 <p>The Console tab shows the lines that programmable control blocks print with <code>log()</code> and that microcontrollers print with <code>print</code>, and their script errors: the clock time, the simulated time, the part and the message. Error lines are red and counted on the tab. Click a line to select the part. It keeps the last 5000 lines, from every circuit you opened in the session. ${m('Tools', 'Clear console')} empties it (greyed when it's empty, and the message offers Undo). ${ref('ctrl')} and ${ref('mcu')} describe the scripting.</p>
@@ -338,13 +356,21 @@ ${tip('Command line.', 'Every <code>bspice</code> command takes <code>--threads 
 <p>Leave <b>max step</b> empty, or type <code>auto</code>, and Simulate picks the step from the circuit. The step is the smallest of these, rounded down to a short number such as 1, 2, 5 or 8 times a power of ten:</p>
 ${bullets([
   'a fiftieth of the period of each source (sine, square, pulse, function generator, or the switching frequency of a block),',
+  'a fifth of a slow edge of a source: the rise or fall of a pulse, or a ramp of a piecewise-linear source. A step that ends inside a slow ramp lets a transistor switch off too fast and lift its collector above the supply. An edge so short that it would need more than 50 000 steps is left to the solver, which crosses it from corner to corner as a sharp edge,',
+  'a fiftieth of the PWM period that the code of a microcontroller or control block sets (<code>pwm 25kHz</code>, <code>pwm(0, 20000.0, d)</code>), like a source,',
   'a twentieth of an RC time constant, for a capacitor and a resistor that share a net that can move,',
-  'a fiftieth of an LC period,',
+  'a fiftieth of an LC period, where the windings of a transformer count as inductors,',
   'a twentieth of the L/R time constant of a resistor in series with an inductor,',
+  'a 25th of the period of the ring that an inductor makes with the capacitance of the diodes and transistors on its net, which the parts put there themselves (the coil of a relay with the drain capacitance of its MOSFET). The trapezoidal rule reads a ring slow by (2π/N)² / 12 for N points per period, 0.5 % at 25 points. A ring that 50 000 steps would resolve with fewer than 10 points is left alone, because a capped step reads it no better and costs time,',
   'a thousandth of the stop time.',
 ])}
-<p>Time constants are estimates, so they never ask for more than 50 000 steps over the stop time. The Transient setup then says <i>Auto, from the circuit: 8 µs</i> with the reason, for example <i>50 points per period of V2's 100 kHz source</i>, and the toolbar field reads <b>Auto 50 µs</b>. A value you type still wins, and with one typed the setup says how to go back. Auto is not written into the circuit file, and a file that has a saved step keeps it. Every analysis uses the resolved step, and so do the pre-run estimate, the long-run notice and an AI agent's <code>run_analysis</code>.</p>
+<p>Time constants, edges and rings are estimates, so they never ask for more than 50 000 steps over the stop time. A source’s own period is what the circuit is driven at, so it goes down to a ten-millionth of the stop time. When a limit holds the step back, the reason says <i>limited to 50,000 steps over the stop time</i>, and the notice before a long run names what set an Auto step in one muted line. The Transient setup then says <i>Auto, from the circuit: 8 µs</i> with the reason, for example <i>50 points per period of V2's 100 kHz source</i>, and the toolbar field reads <b>Auto 50 µs</b>. A value you type still wins, and with one typed the setup says how to go back. Auto is not written into the circuit file, and a file that has a saved step keeps it. Every analysis uses the resolved step, and so do the pre-run estimate, the long-run notice and an AI agent's <code>run_analysis</code>.</p>
 ${fig('setup-auto', 'The Transient setup with the maximum timestep left empty: Auto, with the step and the reason.', '', { crop: false })}
+${bullets([
+  '<b>Vendor models.</b> A run that goes through ngspice counts only the limits from sources, PWM and the stop time, because ngspice chooses its own internal steps and a guessed limit made a vendor model fail that ran at 1 µs.',
+  '<b>When an Auto run fails in ngspice,</b> Simulate repeats it at 2 µs in a fresh ngspice process and a note (<code>W_AUTO_STEP_FALLBACK</code>) says so. The retry gives the same answer as typing 2 µs yourself.',
+  '<b>A ring that reads slow.</b> The inductive-load flyback example rang at 38.7 kHz at the stop time divided by 1000, where the part values give 41.1 kHz. With the ring rule the step is 800 ns and the ring reads 40.95 kHz.',
+])}
 <p>The old fixed step of 1 µs was wrong both ways. A Colpitts oscillator read 951.6 kHz where 997 kHz is right, and a 14 Hz astable took 400 000 steps. Auto reads the Colpitts at 997.7 kHz and runs the astable in about a twentieth of the time.</p>
 <h3>Start-up kick for oscillators</h3>
 <p>Some oscillators sit exactly balanced in a simulation and never start, where a real one starts from noise. When a transient of a circuit with something that has gain and something that stores energy sits still, BetterSPICE repeats it with a 5 µV pulse on one input of the part with gain. If that run oscillates, the Analysis view offers it, once per circuit:</p>
@@ -358,6 +384,7 @@ ${bullets([
 <p>A run that already starts is never changed, and a circuit where the kick dies away, such as a stable follower, shows nothing. The live view is not kicked, only Simulate runs.</p>
 <h3>Integration method and long runs</h3>
 <p>The Transient tab has an <b>Integration method</b>. <b>Trapezoidal</b> is the default and keeps the most detail. <b>Gear-2</b> is a variable-step second order method that damps ringing in stiff circuits. <b>Backward Euler</b> is first order and the most robust, and it damps real ringing too. The choice is saved in the circuit as <code>method</code>.</p>
+<p><b>Trapezoidal ringing guard.</b> The trapezoidal rule does not damp a very fast mode, such as a junction capacitance across a conducting junction or a switch node that drives an inductor: the value reverses direction at every step and only the step size hides it. The engine watches every charge and flux. When one reverses three steps in a row, the next four steps use Gear-2 and the trapezoidal rule resumes, with no restart. A signal that the steps resolve never does this, and a growing oscillation, such as an oscillator starting up, is left alone. There is nothing to set. A run set to Gear or backward Euler is not watched. When the guard acted, the run carries a note, <code>W_TRAP_GEAR</code>, tagged <i>Gear where it rang</i>, that says when it first happened, how many times and what share of the steps it took. It is a note and not a fault, and it needs nothing from you. To run Gear throughout, set the method to Gear in the setup. In the live view the note goes out once, at the first window. On an interleaved buck at a 20 ns step the guard removes a 26 mV limit cycle that the plain rule had, and the cost is a few percent more steps.</p>
 <p>Before a long or data-heavy transient starts, the Analysis view says how long it will take and how much data it holds, with <b>Run</b>, a faster <b>Gear</b> setting that names its step, or <b>Cancel</b>. The estimate comes from the stop time, the maximum step and the measured cost of a step: the speed of this circuit's last Simulate run, else a guess from the live view, which then reads <i>Up to about</i>. A run that holds more data than fits in memory (every signal at every step) keeps each signal as the lowest and highest value of short time slices, and the probes at every step. While a run goes, the bar shows the percentage and the time left. If a run turns out slower than the estimate, a notice appears during it, with the two buttons below.</p>
 <p>When the estimate passes 30 seconds, the notice gives a faster choice: Gear-2 with a maximum step four times larger and its estimated time. It also states the two drawbacks of that choice.</p>
 ${fig('long-run-notice', 'The long-run notice on a 20 s run at a 100 ns step: the estimate, the faster choice with its two drawbacks, and the two buttons.')}
@@ -412,7 +439,7 @@ const analyses = () => `
 <p>The Analysis menu runs the classic SPICE analyses. ${k('F6')} opens <b>Simulation setup</b>, with one tab per analysis, an explanation beside every field, and a Run button. The setup is saved in the circuit file.</p>
 <h3>The setup dialog</h3>
 ${bullets([
-  'Tabs: Transient, AC sweep, DC sweep, Operating point, Parameter step, FFT, Tolerance.',
+  'Tabs: Transient, AC sweep, DC sweep, Operating point, Parameter step, FFT, Tolerance, Noise, Pole-zero and Loop gain. The last three are in the Analysis menu and have no function key.',
   'Values read from the circuit show in engineering notation (<code>1G</code>, <code>1µ</code>, <code>1.59155k</code>, up to six digits so nothing is lost on save), and the fields read them back.',
   'Number fields check what you type as you type. Text that\'s not a number turns red with <i>"Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg."</i> and disables Run.',
   'The dialog puts the focus in its first field and keeps ' + k('Tab') + ' inside. ' + k('Enter') + ' anywhere runs, also from a number field. <b>Reset tab</b> restores that tab\'s defaults. <b>Close</b> (or ' + k('Esc') + ') keeps your changes without running.',
@@ -431,6 +458,9 @@ ${tbl(['Analysis', 'Key', 'Result'], [
   ['Parameter step', k('Shift+F7'), 'One curve per parameter value, overlaid'],
   ['FFT', k('Shift+F8'), 'A spectrum in dB against frequency'],
   ['Tolerance', k('Shift+F9'), 'Monte Carlo or worst case on the part tolerances'],
+  ['Noise', 'Analysis menu', 'Noise density at an output, each part’s share, and the totals'],
+  ['Pole-zero', 'Analysis menu', 'Poles and zeros of a transfer function, on the s-plane and in a table'],
+  ['Loop gain', 'Analysis menu', 'Bode plot of a feedback loop with the crossover, phase margin and gain margin'],
 ])}
 <h3>Transient</h3>
 ${fig('setup-tran', 'Setup, Transient tab.')}
@@ -476,6 +506,7 @@ ${fields([
 <p>Off only applies to ngspice runs. The BetterSPICE engine uses both when it needs them and says so. The result is a table: probes first, then <code>V(net)</code> for every net, then <code>I(part)</code> and, for runs in the BetterSPICE engine, <code>P(part)</code>. Nets are named as on the schematic: a label, else a part pin such as <code>V(C1 pin 2)</code>. Click a row to mark its net or part on the schematic. With more than 12 rows a filter box appears, and 300 rows show until <b>Show all</b>. <b>Copy as table</b> puts the table on the clipboard. Export CSV writes Quantity, Value and Unit.</p>
 ${fig('analysis-op', 'Operating point table.')}
 <p><b>Show on schematic</b> above the table (or ${m('View', 'Operating point on the schematic')}) writes the result on the circuit: every net's DC voltage (ground left out) beside its net label or along one of its wires, and the current of every two-pin part that carries DC current, with a small arrow in the direction it flows through the part. A capacitor carries none and gets no label. The text is small and muted, the numbers are those of the table, and each one is placed clear of parts, labels, probe tags and the other values. When there is no room for one, it is left out: zoom in, or read it in the table. The values go away as soon as the circuit changes and come back with the next ${k('F9')}. The switch is remembered.</p>
+${fig('op-on-schematic', 'An operating point shown on the schematic: the DC voltage of every net and the current of every two-pin part, with an arrow for its direction.', '', { crop: false })}
 <h3>Parameter step</h3>
 ${fig('setup-step', 'Setup, Parameter step tab.')}
 <p><i>Repeats the chosen analysis once per parameter value and overlays the results.</i></p>
@@ -521,6 +552,55 @@ ${fields([
 ])}
 ${fig('analysis-fft', 'FFT of a Wien-bridge oscillator.')}
 ${example('Distortion of an amplifier', ['Open a transistor amplifier example and probe its output.', 'Set the Transient stop time to <code>50m</code>, then press ' + k('Shift+F8') + '. Window <b>Blackman</b>, Use data from <code>10m</code>.'], 'The fundamental stands out with its harmonics below it. Their height in dB below the fundamental is the distortion.')}
+<h3>Noise</h3>
+${fig('setup-noise', 'Setup, Noise tab.')}
+${fig('analysis-noise', 'The Noise tab on a common-emitter amplifier: the density at the output, the share of each part, the totals and the table of parts.', '', { crop: [280, 84, 1000, 896] })}
+<p><i>Finds the electrical noise at an output over a frequency sweep.</i> It is the analysis of ngspice’s <code>.noise</code>. Every part with noise adds its sources at the operating point.</p>
+${fields([
+  ['Output node', 'a net, or <code>V(OUT,REF)</code> for two nets', '', 'Whose noise is measured. The <b>pick on schematic</b> button fills it from a click.'],
+  ['Input source', 'a source of the circuit', 'V1', 'The source the noise is referred to: input noise is the output noise divided by the gain from this source.'],
+  ['Start frequency, Stop frequency', 'Hz', '1 and 1Meg', 'The sweep. The totals are integrated over it.'],
+  ['Points per decade', 'whole number', '20', 'How many frequencies are computed per factor of ten.'],
+])}
+${tbl(['Part', 'Noise it adds'], [
+  ['Resistor', 'Thermal noise 4kT/R.'],
+  ['Diode, BJT', 'Shot noise 2qI, and flicker noise KF · I<sup>AF</sup> / f. RS, RB, RC and RE add thermal noise.'],
+  ['MOSFET, JFET', 'Channel noise 4kT · (2/3) gm and flicker noise. MOSFET levels 1 to 3 follow ngspice’s NLEV (default 2).'],
+  ['Built-in op-amp', 'The thermal noise of its 1 Ω pole node.'],
+  ['Ideal sources, capacitors, inductors without resistance', 'None. A behavioural block with no noise model is named under the table.'],
+])}
+<p>Set <b>KF</b> and <b>AF</b> on a part, or in its model card, for flicker noise. A circuit with vendor models runs in ngspice in the desktop app, so the noise sources inside the vendor subcircuits count. The result shows:</p>
+${bullets([
+  '<b>Total output noise</b> in V rms over the sweep, and the <b>input-referred</b> total (V for a voltage source, A for a current source). Type a band in <b>Integrate from … to</b> and the totals, the table and the shading follow that band. The integration takes the density as a power law between two points, as ngspice does, so 1/f and white noise integrate exactly.',
+  'The <b>density</b> in V/√Hz on log-log axes: the total and each part’s own curve. <b>Input-referred</b> switches the plot to the input. Under it, <b>Share of the noise power</b> stacks what each part adds at every frequency (the six largest, the rest as Other parts). Hold the pointer over the plot for the values at a frequency.',
+  'A table of every part: its rms output noise over the band, its share of the noise power and its noise sources (thermal, rb, ib, ic, flicker). Hold the pointer over a row to mark the part on the schematic.',
+])}
+<p>The result was checked against ngspice-47 on a divider, an RC filter, a common-emitter amplifier, an op-amp amplifier, MOSFET and JFET stages and a diode: the densities agree to 0.005 % and the output totals to 0.003 %. ngspice’s own input-referred total holds the gain of each interval’s upper point over the whole interval, which reads up to 11 % high at 10 points per decade. BetterSPICE integrates the input-referred density itself.</p>
+<h3>Pole-zero</h3>
+${fig('analysis-pz', 'The Pole-zero tab on a Sallen-Key filter: poles (×) and zeros (○) on the s-plane, and the table with frequency, Q and damping.', '', { crop: [280, 84, 1000, 896] })}
+<p><i>Finds the poles and zeros of the transfer function from an input source to an output node,</i> at the operating point, like ngspice’s <code>.pz</code>. A voltage source gives V(OUT)/V(V1), a current source V(OUT)/I(I1).</p>
+${fields([
+  ['Output node', 'a net, or <code>V(OUT,REF)</code>', '', 'The output of the transfer function.'],
+  ['Input source', 'a source of the circuit', 'V1', 'The input: a voltage source gives a voltage gain, a current source a transimpedance.'],
+])}
+<p>The result shows the roots on the s-plane (poles as ×, zeros as ○). <b>Log axes</b> spread roots that lie decades apart and <b>Linear axes</b> show them as they are. The table lists each root in rad/s, its natural frequency in Hz, and Q and damping ζ for a complex pair. A pole in the right half plane is flagged, because the circuit is unstable. The summary gives the DC gain and the constant k in H(s) = k · Π(s − z) / Π(s − p).</p>
+<p>The roots are the eigenvalues of the circuit’s small-signal matrices, each refined and checked. The result checks itself: the response rebuilt from the poles, zeros and k is compared with a direct AC solve, and the line under the table says how well they agree. ngspice’s <code>.pz</code> searches for roots one at a time and often gives up on filters and amplifiers (<i>iteration limit reached</i>). Where it finishes, BetterSPICE agrees with it to 10 significant figures. A transmission line has no finite set of poles and zeros and is refused. Pole-zero handles at most 600 unknowns, so run it on the stage that sets the response.</p>
+<h3>Loop gain</h3>
+${fig('setup-loop', 'Setup, Loop gain tab.')}
+${fig('analysis-loop', 'The Loop gain tab on an op-amp that drives a capacitive load: the loop gain T(f) as a Bode plot, with the crossover, the phase margin and the gain margin.', '', { crop: [280, 84, 1000, 896] })}
+<p><i>Measures how stable a feedback loop is:</i> an op-amp circuit, a linear regulator, a switching regulator with an averaged or vendor model. It plots the loop gain T(f), the gain a small signal picks up on one trip around the loop.</p>
+${fields([
+  ['Break point', 'a wire, a pin, a net or a 0 V source', '', 'Where the loop is opened. Press the pick button and click a wire of the loop, or type <code>U1.in-</code> (that pin is cut off its net, the usual choice is the inverting input of the error amplifier), a net that joins exactly two pins such as <code>FB</code>, a 0 V voltage source already in series with the loop such as <code>VINJ</code>, or <code>wire:x,y</code> (what the pick writes). A circuit with a 0 V source in series opens with it filled in.'],
+  ['Start frequency, Stop frequency', 'Hz', '10 and 10Meg', 'The sweep. The stop should lie well above the crossover.'],
+  ['Points per decade', 'whole number', '20', 'How many frequencies are plotted per factor of ten. The crossover and the margins are solved exactly between points, so they do not depend on it.'],
+])}
+${bullets([
+  'The <b>crossover</b> is where |T| falls through 1 (0 dB).',
+  'The <b>phase margin</b> is 180° plus the phase of T at the crossover. Below 45° the step response rings, at 0° the loop oscillates.',
+  'The <b>gain margin</b> is how far |T| is below 0 dB where the phase reaches -180°. There is none when the phase never gets there.',
+  'The gain at the start of the sweep, and a table of every crossing. A conditionally stable loop crosses 0 dB several times, and the margins in the header are at the highest crossing.',
+])}
+<p>The circuit is not changed: the break exists only during the analysis. Any point that the whole loop signal passes through gives the same loop gain, and the direction of the break does not matter, because the analysis finds it. At the break it injects a 1 V signal in series and, in a second solve, a 1 A signal into the node, and combines the two (the double injection of Middlebrook, in the form of Tian, Kolar and Middlebrook). Unlike a single voltage injection, which needs a low impedance on one side of the break and a high one on the other, this is exact for any loop, also where the parts at the break load each other. A circuit with vendor models runs both injections in ngspice in the desktop app. An op-amp with a capacitive load agrees with its loop gain worked out by hand to 3e-9 at every frequency, and on four vendor regulator examples it agrees with the AC sweep to 0.001 %. Try the example <b>Loop gain of an op-amp driving a capacitive load</b> in Op-amp circuits.</p>
 `;
 
 // ------------------------------------------------------------------ the Analysis view
@@ -530,7 +610,7 @@ ${callout('analysis-ac', pins([[1, 47.5, 2.3], [2, 72.5, 2.3], [3, 32.5, 6.4], [
 ${pair('analysis-edited', 'An AC result after a resistor was changed: the chip <b>Circuit edited since this run</b> appears.', 'analysis-notrun', 'The FFT tab of the same circuit, not run yet: it says so and offers Run.')}
 <h3>The bars</h3>
 ${tbl(['Bar', 'Contents'], [
-  [pin(1) + ' ' + pin(2) + ' Top', 'The seven analysis tabs, a line such as <code>Transient · 4 002 points · 37 ms</code>, <b>Setup F6</b> and <b>Run</b>, which becomes <b>Cancel</b> during a run.'],
+  [pin(1) + ' ' + pin(2) + ' Top', 'The analysis tabs, a line such as <code>Transient · 4 002 points · 37 ms</code>, <b>Setup F6</b> and <b>Run</b>, which becomes <b>Cancel</b> during a run.'],
   ['Progress', 'While running: a bar and <i>"Simulating in ngspice (vendor models) · 42 % · 6 s"</i>.'],
   ['Error', 'After a failure: <b>Simulation failed:</b> with the reason, and <b>Dismiss</b>.'],
   [pin(3) + ' Tools', 'Pop out, Cursors, One pane per unit, Fit, Export CSV, PNG, All signals, Remove probed traces.'],

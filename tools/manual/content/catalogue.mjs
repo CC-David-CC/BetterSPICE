@@ -1,7 +1,7 @@
 // The model catalogue: where models come from, how they are checked, the statuses, conversion, PSpice, retired models.
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { root, tbl, note, bullets, steps, example, code, ref, esc } from '../lib.mjs';
+import { root, fig, tbl, note, bullets, steps, example, code, ref, esc } from '../lib.mjs';
 
 const CAT = JSON.parse(readFileSync(path.join(root, 'ui', 'public', 'catalog', 'categories.json'), 'utf8'));
 const fmt = n => n == null ? '–' : Number(n).toLocaleString('en-US');
@@ -43,6 +43,9 @@ ${tbl(['Kind', 'Test', 'What is measured'], [
   ['Other', 'Every pin to ground through 1 MΩ, operating point', 'That it runs'],
 ])}
 <p>Runs that do not converge are retried with gentler solver settings. Discrete models (<code>.model</code> cards) are also run in BetterSPICE\'s own engine and compared point by point with ngspice.</p>
+<h3>How models are filed</h3>
+<p>The catalogue files each model under the kind of part it is. Zener and TVS diodes are filed as Zeners even when their subcircuit holds only plain diodes. In the library, the TVS families (SMAJ, SMBJ, P6KE, 1.5KE, SMF, TPSMx, Würth WE-TVS and others) are listed under <b>Protection › TVS</b>, ESD diodes (ESDxx, PESD) under <b>Protection › ESD</b>, and the rest under <b>Diodes › Zener</b>. Tantalum, polymer and niobium oxide capacitor models (AVX TAJ, TPS, TCJ, NOJ) are listed under <b>Passives › Capacitors</b> and not as diodes. Power MOSFETs whose vendor model calls an inner subcircuit (Infineon OptiMOS, CoolMOS and CoolSiC) are listed under <b>Transistors › MOSFET</b>.</p>
+${fig('library-protection', 'The Protection family of the library, with its TVS and ESD groups.', 'narrow', { crop: false })}
 <h3>Status</h3>
 ${tbl(['Status', 'Dot in the library', 'Meaning', 'Models'], [
   ['Works', 'green', 'Runs in ngspice exactly as the vendor wrote it.', fmt(S.w)],

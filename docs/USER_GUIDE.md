@@ -79,7 +79,20 @@ and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the insp
   Buses: **Shift+W** bus, **Shift+E** bus entry.
 - **Edit**: select with a click or a drag box. Then Ctrl+R rotates, Ctrl+E mirrors, Del deletes, Ctrl+D duplicates,
   and the arrow keys nudge (Shift = 5 grid). Ctrl+C / Ctrl+X / Ctrl+V, Ctrl+Z / Ctrl+Y.
-- **Edit a value**: double-click the value label ("4k7", "10u"), or type into the inspector.
+- **Edit a value**: double-click the value label ("4k7", "10u"), or type into the inspector. A value written as text in
+  a file (an agent's edit or a hand-written circuit: `"r": "4k7"`) is read the way the simulation reads it, the SPICE
+  way: `M` and `m` are milli, `meg` is mega, `4k7` reads as 4k, `2.2 k` as 2.2, and `10n` as 10 nF. The schematic label,
+  the inspector and Measurements show the value that is simulated. Text that is not a number is shown as written. An
+  edit through the agent or the command line stores a numeric parameter as a number (`10n` is saved as `1e-8`), and
+  refuses text that is no number with a message that says how to write it.
+- **Generic MOSFETs and IGBTs**: a new generic MOSFET or IGBT is placed with the gate capacitances of a real part of its
+  class, so a gate shows a Miller plateau and has a gate charge to drive. A quiet line under the model in the inspector
+  says which class they are typical of. On an N-channel MOSFET it ends in **Set from rating**, a menu of five real parts
+  (30 V 5 A, 60 V 30 A, 100 V 50 A, 650 V SiC 30 A, 100 V GaN 30 A) that fills the whole model as one undo step.
+  Package inductance is not in the part: draw it as inductors, or assign a vendor model.
+- **Flip-flops, latches and displays**: besides the D flip-flop, the digital family has JK and T flip-flops, a gated D
+  latch and a NOR SR latch (the Sequential logic tiles), and a four-digit multiplexed 7-segment display (`seg7x4`) whose
+  digit commons light one digit at a time.
 - **Move pins**: select one part, then **Edit → Move pins…** (or the **Move pins…** button in the Inspector) opens its symbol
   in the symbol editor. Drag the pins to new grid points and save. An op-amp's + and − marks move with their pins.
   **Edit → Use built-in symbol** goes back.
@@ -303,10 +316,22 @@ changes and come back with the next F9. The switch is kept for next time.
 
 **Auto max step.** With the max step empty or "auto", Simulate picks it from the circuit. It is the smallest of a
 fiftieth of a source's period, a twentieth of an RC time constant, a fiftieth of an LC period, a twentieth of a series
-L/R time constant and a thousandth of the stop time, rounded down to a short number. The setup says "Auto, from the
+L/R time constant, a fifth of a slow source edge (a pulse's rise or fall, a ramp of a piecewise-linear source), a fiftieth of
+the PWM period that a microcontroller's or control block's code sets (`pwm 25kHz`, `pwm(0, 20000.0, d)`), 25 points per
+period of the ring an inductor makes with the capacitance of the semiconductors on its node (a relay coil with a MOSFET's
+drain capacitance), and a thousandth of the stop time, rounded down to a short number. A transformer's windings count as
+inductors. The setup says "Auto, from the
 circuit: 8 us" with the reason, and the toolbar field reads "Auto 50 us". A value you type still wins, and Auto is not
 written into the file. Every analysis uses the resolved step, and so do the pre-run estimate and the agent's
 `run_analysis`.
+
+The guessed limits (time constants, edges, rings) never ask for more than 50 000 steps over the stop time, and a source's
+own period goes down to a ten-millionth of it. Then the reason says "limited to 50,000 steps over the stop time" and the
+pre-run notice says what set the step. An edge so short that it would need more than 50 000 steps is left to the solver,
+which steps from corner to corner of it. A ring that 50 000 steps would resolve with fewer than 10 points is left alone.
+In a run through ngspice (vendor models) only the source limits and the stop time count, because ngspice picks its own
+internal steps. If an Auto run fails in ngspice, Simulate repeats it at 2 µs in a fresh ngspice process and says so
+(`W_AUTO_STEP_FALLBACK`).
 
 **Start-up kick.** Some oscillators sit exactly balanced in a simulation and never start, where a real one starts from
 noise. After a transient that sat still, in a circuit with something that has gain and something that stores energy,
@@ -324,6 +349,14 @@ time step needs the one before it. **Simulate → Threads** sets the number.
 the most detail. *Gear* is Gear-2, a variable-step second order method that damps ringing in stiff circuits. *Backward
 Euler* is first order and the most robust, and it damps real ringing too. The setup text says which is which. The choice
 is saved in the circuit as `method`. The convergence doctor tries Gear-2 before backward Euler.
+
+**Trapezoidal ringing guard.** The trapezoidal rule does not damp a very fast mode (a junction capacitance across a
+conducting junction, a switch node driving an inductor): the value reverses at every step. When one charge or flux reverses
+three steps in a row, the next four steps use Gear-2 and the trapezoidal rule resumes. A signal the steps resolve never
+does this, and a growing oscillation (an oscillator starting) is left alone. It is automatic, there is nothing to set, and
+a run set to Gear or backward Euler is not watched. When it acted, the run carries the note `W_TRAP_GEAR` ("Gear where it
+rang", with how many windows and what share of the steps). It is a note, not a fault: nothing to do, and to run Gear
+throughout set the method to Gear in Setup.
 
 **Long runs.** Before a transient starts, BetterSPICE estimates its time from the stop time, the maximum step and the cost
 of a step: the speed measured on this circuit's last Simulate run, else the live view's cost (the notice then says "Up to

@@ -29,7 +29,8 @@ ${params([['Magnetic field', 'b', 'mT', '0', 'any', L, ''], ['Operate point', 'b
 export const leds = () => `
 <h3>LED assemblies and displays</h3>
 ${facts('led_rgb, led_bar, seg7, seg7x4, ledmatrix', 'LED, DS', 'led_rgb: r, g, b, com. led_bar: a1, k1, a2, k2 … seg7: a … g, dp, com. seg7x4: a … g, dp, d1 … d4. ledmatrix: r1 … r8, c1 … c8.', 'led_rgb, seg7, seg7x4: cc (common cathode), ca (common anode). led_bar: 10, 8, 4. ledmatrix: row_anode, row_cathode', 'approximate, LEDs exact')}
-<p>Arrays of LEDs, each fitted to its forward voltage at the test current, with no series resistance: add the resistors as on a real board. Each LED glows on the canvas in proportion to its current. A multiplexed display works as on hardware: drive the digit commons in turn.</p>
+<p>Arrays of LEDs, each fitted to its forward voltage at the test current, with no series resistance: add the resistors as on a real board. Each LED glows on the canvas in proportion to its current. A multiplexed display works as on hardware: drive the digit commons in turn. The four-digit display (<code>seg7x4</code>) shares its segment pins between the digits, and the digit whose common is driven lights, so a scanned display shows all four digits at once.</p>
+${fig('seg7x4', 'The four-digit multiplexed display in its example, with the shared segment lines and one select line per digit.', '', { crop: false })}
 ${params([['Forward voltage', 'vf', 'V', '2.0', '> 0', D, 'Every LED of a bar, display or matrix.'], ['Forward voltage, red / green / blue', 'vf_r, vf_g, vf_b', 'V', '2.0, 3.1, 3.1', '> 0', D, 'RGB LED.'], ['Test current', 'if_test', 'A', '10 mA (RGB 20 mA)', '> 0', D, 'Where vf is measured, and full brightness.']])}
 <h3>Lamps</h3>
 ${facts('lamp', 'LA', 'a, b', 'lamp (incandescent), neon', 'approximate, verified ±0 %')}
