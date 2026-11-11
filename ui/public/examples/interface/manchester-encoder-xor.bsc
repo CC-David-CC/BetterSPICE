@@ -27,8 +27,9 @@
   "probes": [
     {"label":"CLK","kind":"v","at":[13,14]},
     {"label":"DATA","kind":"v","at":[13,23]},
-    {"label":"MAN","kind":"v","at":[25,16]}
+    {"label":"MAN","kind":"v","at":[25,16],"logic":true,"thr":2.5}
   ],
+  "logic": {"decoders":[{"kind":"manchester","ch":{"line":"MAN"},"manchester":{"rate":10000,"convention":"thomas","bits":8,"msbFirst":true}}]},
   "graphics": [
     {"kind":"text","at":[10.9,-1.24],"text":"WHAT IT DOES: sends a clock and data on one wire so that the receiver can recover the\nclock from the data itself.\n\nHOW IT WORKS: plain data holds its level for the whole bit, so a long run of identical\nbits has no edges and the receiver cannot tell where one bit ends. Manchester coding\nfixes that with one XOR gate: its output is high when its two inputs differ. When DATA\nis 0, MAN is a copy of CLK. When DATA is 1, MAN is the opposite of CLK. The clock\nchanges in the middle of every bit, so MAN does too: a 0 gives a rising edge mid-bit and\na 1 a falling edge. Each bit lasts one clock period, 100 us, and starts on a falling\nclock edge. The receiver sees a transition at least once every bit, and locks its clock\non those.\n\nWATCH: while the data bits stay the same, MAN has an edge every 50 us. When DATA\nchanges, for example at 250 us, MAN skips an edge and stays level for a full 100 us. The\nlongest time between edges is one bit.\n\nTRY: change X1 to an XNOR gate. MAN flips: a 0 now gives a falling edge and a 1 a rising\nedge, which is the opposite convention.","explain":true},
     {"kind":"text","at":[0.5,14.6],"text":"VC is the 10 kHz\nclock. VD is the data,\nwhich changes on\nfalling clock edges.","explain":true},

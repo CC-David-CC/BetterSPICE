@@ -7,10 +7,11 @@ import { activeDoc, onChange, root, applyOps } from '../state/circuit';
 import { digital, edgesOf, traceFromEdges, type DigitalTrace } from './digital';
 import { mergeBus } from './buses';
 import {
-  decodeUart, decodeI2c, decodeSpi, UART_DEFAULT, SPI_DEFAULT, guessChannels,
+  decodeUart, decodeI2c, decodeSpi, decodeCan, decodeOneWire, decodePwm, decodeManchester,
+  UART_DEFAULT, SPI_DEFAULT, CAN_DEFAULT, ONEWIRE_DEFAULT, PWM_DEFAULT, MANCHESTER_DEFAULT, guessChannels,
   type Ann, type Edges,
 } from './decoders';
-import { decodersFromDoc, logicWithDecoders, type DecoderCfg, type DecoderKind } from './saved';
+import { decodersFromDoc, logicWithDecoders, KIND_NAME, type DecoderCfg, type DecoderKind } from './saved';
 export type { DecoderCfg, DecoderKind } from './saved';
 
 export interface ChanPref { label?: string; color?: string; hidden?: boolean }
@@ -31,7 +32,6 @@ export const measureChan = signal('');
 
 let nextId = 1;
 const newId = () => 'd' + nextId++;
-const KIND_NAME: Record<DecoderKind, string> = { uart: 'UART', i2c: 'I2C', spi: 'SPI' };
 
 /** The circuit's `logic` value the decoders were last read from or written to: a root with another value (another
  *  circuit, undo, redo, an agent's `doc` op) loads its decoders. */
@@ -55,6 +55,10 @@ function setDecoders(list: DecoderCfg[], summary: string) {
 export function addDecoder(kind: DecoderKind): DecoderCfg {
   const names = digital.peek().traces.filter(t => t.width === 1).map(t => t.name);
   const d: DecoderCfg = { id: newId(), kind, ch: guessChannels(kind, names), uart: { ...UART_DEFAULT }, spi: { ...SPI_DEFAULT } };
+  if (kind === 'can') d.can = { ...CAN_DEFAULT };
+  if (kind === 'onewire') d.onewire = { ...ONEWIRE_DEFAULT };
+  if (kind === 'pwm') d.pwm = { ...PWM_DEFAULT };
+  if (kind === 'manchester') d.manchester = { ...MANCHESTER_DEFAULT };
   setDecoders([...decoderCfgs.peek(), d], `Added a ${KIND_NAME[kind]} decoder to the logic analyzer`);
   return decoderCfgs.peek().find(x => x.id === d.id) ?? d;
 }
@@ -135,6 +139,17 @@ export function runDecoders(tEnd: number, force = false): Decoded[] {
     if (c.kind === 'i2c') {
       const scl = edge(c.ch.scl), sda = edge(c.ch.sda), name = `I2C ${label(c.ch.scl)}/${label(c.ch.sda)}`;
       return scl && sda ? { cfg: c, name, tracks: [name], anns: decodeI2c(scl, sda, tEnd, name) } : { cfg: c, name, tracks: [name], anns: [], problem: 'Pick the SCL and SDA channels.' };
+    }
+    if (c.kind !== 'spi') {
+      // one-line decoders: CAN, 1-Wire, PWM, Manchester
+      const e = edge(c.ch.line), name = `${KIND_NAME[c.kind]} ${label(c.ch.line)}`;
+      const tracks = c.kind === 'manchester' ? [name, name + ' bits'] : [name];
+      if (!e) return { cfg: c, name, tracks, anns: [], problem: `Pick the channel the ${KIND_NAME[c.kind]} signal is on.` };
+      const anns = c.kind === 'can' ? decodeCan(e, { ...CAN_DEFAULT, ...c.can }, tEnd, name)
+        : c.kind === 'onewire' ? decodeOneWire(e, { ...ONEWIRE_DEFAULT, ...c.onewire }, tEnd, name)
+        : c.kind === 'pwm' ? decodePwm(e, { ...PWM_DEFAULT, ...c.pwm }, tEnd, name)
+        : decodeManchester(e, { ...MANCHESTER_DEFAULT, ...c.manchester }, tEnd, name);
+      return { cfg: c, name, tracks, anns };
     }
     const clk = edge(c.ch.clk), mosi = edge(c.ch.mosi), miso = edge(c.ch.miso), cs = edge(c.ch.cs);
     const nm = `SPI ${label(c.ch.clk)}`, tracks = [mosi ? 'MOSI' : '', miso ? 'MISO' : ''].filter(Boolean).map(t => `${nm} ${t}`);

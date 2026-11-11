@@ -212,6 +212,9 @@ export default function (def) {
     down(c, 'R1', 'res', [66, 4], 'LED', 'A', { r: 330 });
     down(c, 'D1', 'led', [66, 12], 'A', 0, LED);
     c.v('V CANH', [40, 39]).v('V TXA', u1.TX).i('I LED', 'D1');
+    // the Logic tab decodes U1's RX (the bus as U1 reads it, with U2's acknowledge); read by ui/src/logic/saved.ts
+    const build = c.build.bind(c);
+    c.build = () => ({ ...build(), logic: { decoders: [{ kind: 'can', ch: { line: 'U1.RX' }, can: { rate: 500000, samplePoint: 0.7 } }] } });
   });
   def({ slug: 'mcu-i2c-rtc-clock', category: cat, name: 'MCU reads an I2C real-time clock',
     description: 'U1 starts the DS1307-style RTC U2 at 12:30:00 (writing the seconds register clears its clock-halt bit), then reads the BCD time registers once a second and prints the time to the Console. SDA and SCL share the 4.7 kΩ pull-ups R1 and R2.',

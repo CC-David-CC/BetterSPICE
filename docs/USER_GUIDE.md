@@ -673,21 +673,41 @@ double-click does the same. Drag the cursor lines to move them. The dock header 
 buttons on this tab. Under the plot, the history bar has a **Go to** box and a band you drag to scroll through the
 recording, running or paused. **Find** looks for a decoded value (`0x41`, `65`, `b101`, a character or text): Enter goes to
 the next match, Shift+Enter to the previous one, and the matches are outlined. **Export** saves the channel edges as CSV,
-and the decoded table has **Save CSV**.
+and the decoded table has **Save CSV**. When there are more channels than fit, the channel rows scroll: turn the wheel
+over the channel names (over the plot the wheel still zooms in time), drag the bar at the right edge or click its track,
+or press the up and down arrows or Page Up and Page Down. The decoder lanes and the time axis stay where they are.
 
-- **Decoders**: the *Decoders* button adds a UART, I2C or SPI decoder. Pick its channels (a guess from the names
+- **Decoders**: the *Decoders* button adds a UART, I2C, SPI, CAN, 1-Wire, PWM or Manchester decoder. Pick its channels (a guess from the names
   is made) and its settings. Decoded frames are drawn over the waveforms in their own lane, and *Table* lists them
   with the time, kind and value. Click a row to put the cursors on that frame. UART bytes also read as text. Errors
   (framing, parity, short byte, a clock paused mid-word) are marked in red. The UART baud rate can be set to Auto. I2C
   reads the 7-bit address, read or write, data, ACK or NACK, start, repeated start and stop. SPI decodes modes 0 to 3
   with an optional chip select. A ctrl block's own outputs show only what the master drives. To see the slave's ACK,
   add the net itself with *Add to logic analyzer*.
+  - **CAN** reads one logic-level line, dominant low: a controller's RX (the bus as it reads it) or TX. It finds the
+    start of frame on an idle bus, takes out the stuff bits, and reads standard (11-bit) and extended (29-bit)
+    identifiers, remote frames, the length, the data bytes and the CRC, which it checks. The ACK slot reads ACK when a
+    receiver drove it, so decode RX to see it: TX shows NACK there, because the sender leaves the slot recessive. Errors:
+    stuff error, CRC error, form error (a delimiter or end-of-frame bit that is not recessive). Bit rate Auto finds the
+    rate from the shortest pulse. Try `mcu-can-two-nodes`.
+  - **1-Wire** reads the one data line: a low of 480 us or more is a reset, a low a device starts up to 300 us later
+    is its presence pulse (or *No presence* when none comes), and each time slot is a bit: a low shorter than 15 us is
+    a 1, longer a 0, eight of them a byte, least significant bit first. *overdrive* uses the faster timing. Try
+    `one-wire-reset-presence-pulse`.
+  - **PWM** lists the duty and the frequency of every period of a pulse train, from one rising edge to the next
+    (falling edge with *active low*).
+  - **Manchester** reads a line with a transition in the middle of every bit: a rising one is a 1 in the IEEE 802.3
+    convention, a falling one in the G. E. Thomas convention (pick which). It shows the bits on one lane and words of the
+    length you set on another, and marks a missing mid-bit transition as a violation. The bit rate on Auto comes from
+    the shortest pulse (half a bit); set it when every bit alternates (then all pulses are a whole bit long). Try
+    `manchester-encoder-xor`.
 - **Channels**: rename a channel, pick its colour or hide it. Tick several 1-bit channels and press *Group* to make a
   bus that reads as one number in hex, decimal, binary or ASCII (the format menu).
 - **Measure**: period, frequency, high and low widths and duty of one channel, over the window or between the cursors.
 - **Trigger**: on a rising, falling or any edge, or on a value or pattern of a channel or bus (`5`, `0x1F`, or
   `b10x1` where `x` is a bit that does not matter).
-- Keys with the plot focused: **+** and **-** zoom, the arrows pan, **L** live or hold, **C** clear the cursors, **T**
+- Keys with the plot focused: **+** and **-** zoom, the left and right arrows pan, the up and down arrows scroll the
+  channels, **L** live or hold, **C** clear the cursors, **T**
   table, **H** channels, **D** decoders, **M** measure, **F** next format.
 - The decoders are saved in the circuit (Save keeps them, Undo takes a change back), so an example or a shared file opens with its decoded lanes. The channel names, colours and buses belong to the session.
 

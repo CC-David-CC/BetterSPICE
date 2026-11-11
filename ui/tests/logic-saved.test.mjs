@@ -32,7 +32,7 @@ test('decoders round-trip through the file form: ids dropped, only the settings 
 test('a hand-written or partial logic value loads with defaults, and junk is skipped', () => {
   const back = L.decodersFromDoc({ decoders: [
     { kind: 'uart', ch: { line: 'TX' }, uart: { baud: 9600 } },
-    { kind: 'can', ch: {} }, null, 7, 'uart',
+    { kind: 'jtag', ch: {} }, null, 7, 'uart', // (an unknown kind: CAN is known since 0.4.1)
     { kind: 'spi', ch: { clk: 5 }, spi: { bits: 99, cpol: 3 } },
     { kind: 'uart', uart: { bits: 12, parity: 'mark', stop: 3, baud: -1, invert: 'yes' } },
   ] }, id);

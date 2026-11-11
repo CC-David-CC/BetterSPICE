@@ -9,7 +9,8 @@ import { activeDoc, onChange } from '../state/circuit';
 import { showToast } from '../state/ui';
 import { valueAt, forEachEdge, edgesOf, digital, type DigitalTrace } from './digital';
 import { fmtBus } from './buses';
-import { annText, asciiOf, measureChannel, parsePattern, patternMatches, BAUDS, type Ann } from './decoders';
+import { annText, asciiOf, measureChannel, parsePattern, patternMatches, BAUDS, CAN_RATES, CAN_DEFAULT, ONEWIRE_DEFAULT, PWM_DEFAULT, MANCHESTER_DEFAULT, type Ann } from './decoders';
+import { DECODER_KINDS, KIND_NAME } from './saved';
 import {
   chanPrefs, setChanPref, busDefs, addBus, removeBus, decoderCfgs, addDecoder, updateDecoder, removeDecoder, decoded, runDecoders, decodersBehind, allTraces,
   logicFmt, logicPanel, logicTable, measureChan, type DecoderCfg, type DecoderKind, type LogicFmt, type LogicPanel, type Decoded,
@@ -33,6 +34,14 @@ let viewRoot: unknown = null;
 onChange(e => { if (e.kind === 'load' && e.root !== viewRoot) { viewRoot = e.root; logicView.value = { span: null, end: null }; logicCursors.value = { a: null, b: null }; } });
 /** The window the last frame drew, for the measurement panel and the table. */
 let lastView = { start: 0, end: 0, span: 0 };
+/** How far the channel rows are scrolled up (px), when there are more than fit above the decoder lanes. */
+export const logicScroll = signal(0);
+effect(() => { activeDoc.value; logicScroll.value = 0; });
+onChange(e => { if (e.kind === 'load') logicScroll.value = 0; });
+/** Where the last frame put the channel area: bottom 0 when everything fit (nothing to scroll). */
+let scrollGeom = { top: 0, bottom: 0, content: 0, max: 0, rowH: 20, NW: 0, W: 0 };
+/** Scroll the channel rows by dy px (kept inside the content). */
+const scrollBy = (dy: number) => { const g = scrollGeom; if (g.bottom <= 0) return false; const v = Math.max(0, Math.min(g.max, logicScroll.peek() + dy)); if (v !== logicScroll.peek()) logicScroll.value = v; return true; };
 
 const SWATCH_VARS = ['', '--tr1', '--tr2', '--tr3', '--tr4', '--tr5', '--tr6'];
 const fmtVal = (v: number, width: number, f: LogicFmt) => fmtBus(v, width, f);
@@ -113,7 +122,7 @@ export function LogicAnalyzer(props: { class?: string }) {
     ro.observe(pc);
     const mo = new MutationObserver(() => { th = readTheme(h); dirty = true; });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ground', 'data-vcolor', 'class', 'style'] });
-    const un = effect(() => { S.digital.value; logicView.value; logicTrigger.value; S.time.value; chanPrefs.value; busDefs.value; decoderCfgs.value; decoded.value; logicFmt.value; logicCursors.value; logicFind.value; dirty = true; });
+    const un = effect(() => { S.digital.value; logicView.value; logicTrigger.value; S.time.value; chanPrefs.value; busDefs.value; decoderCfgs.value; decoded.value; logicFmt.value; logicCursors.value; logicFind.value; logicScroll.value; dirty = true; });
     const loop = () => {
       raf = requestAnimationFrame(loop);
       // (decoding skipped on the last redraw: draw again until it has caught up with the recording)
@@ -208,16 +217,23 @@ export function LogicAnalyzer(props: { class?: string }) {
       const decRows = decs.reduce((n, dd) => n + Math.max(1, dd.tracks.length), 0);
       const nRows = traces.length + decRows;
       const rowH = Math.max(18, Math.min(30, (H - AX - 16) / Math.max(1, nRows + 1)));
-      // channels that do not fit above the time axis are left out (they drew over the axis and pushed the decoder lanes
-      // out of sight): the decoder lanes keep their place and a line says how many channels are not shown
+      // channels that do not fit above the decoder lanes and the time axis scroll (wheel over the names, or the bar at
+      // the right): the decoder lanes and the axis keep their place
       const room = H - AX - (decRows ? 14 + decRows * rowH : 0);
-      const fits = (n: number, extra: number) => { let yy = 4, g = ''; for (let k = 0; k < n; k++) { if (traces[k].group !== g) { g = traces[k].group; yy += 14; } yy += rowH; } return yy + extra <= room; };
-      let nShown = traces.length;
-      if (!fits(nShown, 0)) { nShown = 0; while (nShown < traces.length && fits(nShown + 1, 14)) nShown++; }
-      let y = 4, group = '';
+      let content = 4, g0 = '';
+      for (const tr of traces) { if (tr.group !== g0) { g0 = tr.group; content += 14; } content += rowH; }
+      const over = content > room;
+      const maxScroll = over ? content - room + 4 : 0;
+      let scroll = Math.max(0, Math.min(maxScroll, logicScroll.peek()));
+      if (scroll !== logicScroll.peek()) queueMicrotask(() => { logicScroll.value = scroll; });
+      scrollGeom = { top: 0, bottom: over ? room : 0, content: content + 4, max: maxScroll, rowH, NW, W };
+      let y = 4 - scroll, group = '';
       const ca = logicCursors.peek().a, cb = logicCursors.peek().b;
       const head = (txt: string) => { ctx.fillStyle = th.muted; ctx.textAlign = 'left'; ctx.font = `600 10px ${th.font}`; ctx.fillText(txt, 8, y + 7); y += 14; };
-      for (const tr of traces.slice(0, nShown)) {
+      if (over) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, room); ctx.clip(); }
+      for (const tr of traces) {
+        // (rows scrolled out of the area: only their place is kept)
+        if (over && (y > room || y + rowH + 14 < 0)) { if (tr.group !== group) { group = tr.group; y += 14; } y += rowH; continue; }
         if (tr.group !== group) { group = tr.group; head(group === 'device' ? 'DEVICE OUTPUTS' : group === 'bus' ? 'BUSES' : 'PROBED NETS'); }
         const top = y + 3, bot = y + rowH - 3, mid = (top + bot) / 2;
         const own = colorOf(tr);
@@ -256,9 +272,15 @@ export function LogicAnalyzer(props: { class?: string }) {
         ctx.strokeStyle = th.rule; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, y + rowH + 0.5); ctx.lineTo(W, y + rowH + 0.5); ctx.stroke();
         y += rowH;
       }
-      if (nShown < traces.length) {
-        const n = traces.length - nShown;
-        head(`${n} MORE CHANNEL${n === 1 ? '' : 'S'} NOT SHOWN: HIDE SOME IN CHANNELS OR MAKE THE DOCK TALLER`);
+      if (over) {
+        ctx.restore();
+        // the scroll bar: a track the height of the channel area, a thumb for the part shown
+        const tx = W - 6, th0 = 2, thH = room - 4, k = room / (content + 4);
+        const ty = th0 + (scroll / Math.max(1, maxScroll)) * thH * (1 - k), tl = Math.max(16, thH * k);
+        ctx.fillStyle = th.rule; ctx.fillRect(tx, th0, 4, thH);
+        ctx.fillStyle = th.muted; ctx.fillRect(tx, Math.min(th0 + thH - tl, ty), 4, tl);
+        ctx.strokeStyle = th.rule; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, room + 0.5); ctx.lineTo(W, room + 0.5); ctx.stroke();
+        y = room;
       }
       // decoder rows: the decoded frames over a lane of their own
       if (decs.length) {
@@ -301,15 +323,33 @@ export function LogicAnalyzer(props: { class?: string }) {
     // mouse: click = cursor A, shift-click = B, wheel = zoom, drag = pan (back to the live end follows it again), drag a
     // cursor line to move it, double-click = Fit
     let drag: { x: number; span: number; end: number; moved: boolean; cur: 'a' | 'b' | null } | null = null;
+    /** dragging the scroll bar's thumb: the pointer's y and the scroll at the start */
+    let sbDrag: { y: number; scroll: number } | null = null;
+    const inBar = (e: MouseEvent) => { const r = c.getBoundingClientRect(), g = scrollGeom, x = e.clientX - r.left, y = e.clientY - r.top; return g.bottom > 0 && x >= r.width - 10 && y < g.bottom; };
     const plotW = () => c.getBoundingClientRect().width - nameW.current - 8;
     const tAt = (x: number) => { const r = c.getBoundingClientRect(), { span, start } = window_(); return start + ((x - r.left - nameW.current) / (r.width - nameW.current - 8)) * span; };
     const down = (e: MouseEvent) => {
+      if (inBar(e)) {
+        // on the thumb: drag it; on the track: jump a page towards the pointer
+        const r = c.getBoundingClientRect(), g = scrollGeom, y = e.clientY - r.top;
+        const thH = g.bottom - 4, k = g.bottom / g.content, ty = 2 + (logicScroll.peek() / Math.max(1, g.max)) * thH * (1 - k), tl = Math.max(16, thH * k);
+        if (y < ty) scrollBy(-g.bottom * 0.9); else if (y > ty + tl) scrollBy(g.bottom * 0.9);
+        else sbDrag = { y: e.clientY, scroll: logicScroll.peek() };
+        e.preventDefault();
+        return;
+      }
       const w = window_(), r = c.getBoundingClientRect();
       const cur = e.clientX - r.left > nameW.current ? cursorNear(logicCursors.peek(), tAt(e.clientX), (5 / Math.max(1, plotW())) * w.span) : null;
       drag = { x: e.clientX, span: w.span, end: w.end, moved: false, cur };
     };
     const move = (e: MouseEvent) => {
-      if (!drag) { c.style.cursor = cursorNear(logicCursors.peek(), tAt(e.clientX), (5 / Math.max(1, plotW())) * window_().span) ? 'col-resize' : ''; return; }
+      if (sbDrag) {
+        const g = scrollGeom, thH = g.bottom - 4, k = g.bottom / g.content, free = Math.max(1, thH * (1 - k));
+        logicScroll.value = Math.max(0, Math.min(g.max, sbDrag.scroll + ((e.clientY - sbDrag.y) / free) * g.max));
+        return;
+      }
+      if (!drag) {
+        if (inBar(e)) { c.style.cursor = 'default'; return; } c.style.cursor = cursorNear(logicCursors.peek(), tAt(e.clientX), (5 / Math.max(1, plotW())) * window_().span) ? 'col-resize' : ''; return; }
       const dx = e.clientX - drag.x;
       if (Math.abs(dx) > 3) drag.moved = true;
       if (!drag.moved) return;
@@ -317,6 +357,7 @@ export function LogicAnalyzer(props: { class?: string }) {
       logicView.value = constrain(dragWindow(drag, dx, plotW(), S.time.peek()), firstTime(), S.time.peek());
     };
     const up = (e: MouseEvent) => {
+      if (sbDrag) { sbDrag = null; return; }
       if (drag && !drag.moved) {
         const r = c.getBoundingClientRect();
         if (e.clientX - r.left > nameW.current) { const t = tAt(e.clientX); logicCursors.value = e.shiftKey ? { ...logicCursors.peek(), b: t } : { ...logicCursors.peek(), a: t }; }
@@ -325,6 +366,12 @@ export function LogicAnalyzer(props: { class?: string }) {
     };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
+      // over the channel names or the scroll bar: scroll the channels (the plot itself zooms, as before)
+      const r = c.getBoundingClientRect(), x = e.clientX - r.left, yy = e.clientY - r.top;
+      if (scrollGeom.bottom > 0 && yy < scrollGeom.bottom && (x < nameW.current || x >= r.width - 10)) {
+        scrollBy((e.deltaMode === 1 ? e.deltaY * scrollGeom.rowH : e.deltaMode === 2 ? e.deltaY * scrollGeom.bottom : e.deltaY));
+        return;
+      }
       const { span, end } = window_();
       logicView.value = constrain(zoomAbout({ span, end }, tAt(e.clientX), Math.exp(e.deltaY * 0.0015), S.time.peek(), logicView.peek().end === null), firstTime(), S.time.peek());
     };
@@ -358,6 +405,8 @@ export function LogicAnalyzer(props: { class?: string }) {
     else if (k === '-' || k === '_') { eat(); zoomBy(2); }
     else if (k === 'ArrowLeft') { eat(); panBy(-0.25); }
     else if (k === 'ArrowRight') { eat(); panBy(0.25); }
+    else if (k === 'ArrowUp' || k === 'ArrowDown') { if (scrollBy((k === 'ArrowUp' ? -1 : 1) * scrollGeom.rowH)) eat(); }
+    else if (k === 'PageUp' || k === 'PageDown') { if (scrollBy((k === 'PageUp' ? -0.9 : 0.9) * scrollGeom.bottom)) eat(); }
     else if (k === 'l' || k === 'L') { eat(); toggleLive(); }
     else if (k === 'c' || k === 'C') { eat(); logicCursors.value = { a: null, b: null }; }
     else if (k === 't' || k === 'T') { eat(); logicTable.value = !logicTable.peek(); }
@@ -390,7 +439,7 @@ export function LogicAnalyzer(props: { class?: string }) {
         {isPat && <input class={'input sm' + (parsePattern(tg.cond.slice(1)) ? '' : ' bad')} style="width:84px" aria-label="Trigger value" title="A number (5), hex (0x1F) or a binary pattern with don't-care bits (b10x1)" value={tg.cond.slice(1)} onInput={e => { logicTrigger.value = { ...tg, cond: '=' + (e.target as HTMLInputElement).value }; }} />}
         <span class="lg-sep" />
         {chip(panel === 'channels', 'Channels', () => pickPanel('channels'), 'Names, colours, visibility and buses (H)')}
-        {chip(panel === 'decoders', <>Decoders{decoderCfgs.value.length ? <b>{decoderCfgs.value.length}</b> : null}</>, () => pickPanel('decoders'), 'UART, I2C and SPI decoders (D)')}
+        {chip(panel === 'decoders', <>Decoders{decoderCfgs.value.length ? <b>{decoderCfgs.value.length}</b> : null}</>, () => pickPanel('decoders'), 'UART, I2C, SPI, CAN, 1-Wire, PWM and Manchester decoders (D)')}
         {chip(panel === 'measure', 'Measure', () => pickPanel('measure'), 'Period, frequency, pulse widths and duty of one channel (M)')}
         {chip(table, 'Table', () => { logicTable.value = !table; }, 'List the decoded frames (T)')}
         {chip(false, 'Export', exportEdges, 'Save the channels as a CSV of their edges')}
@@ -426,7 +475,7 @@ function drawAnns(ctx: CanvasRenderingContext2D, anns: Ann[], top: number, bot: 
       continue;
     }
     const xa = Math.max(NW + 1, X(a.t0)), xb = Math.min(W - 8, X(a.t1));
-    const col = a.kind === 'error' ? th.x : a.kind === 'addr' ? th.cur : a.kind === 'nack' ? th.warn : a.kind === 'ack' ? th.ok : th.bus;
+    const col = a.kind === 'error' ? th.x : a.kind === 'addr' ? th.cur : a.kind === 'nack' ? th.warn : a.kind === 'ack' ? th.ok : a.kind === 'field' ? th.muted : th.bus;
     if (xb - xa < 1.5) { ctx.fillStyle = matchSet.has(a) ? th.cur : col; ctx.fillRect(xa, top, 1.5, bot - top); continue; }
     ctx.fillStyle = a.kind === 'error' ? th.x : th.surface; ctx.globalAlpha = a.kind === 'error' ? 0.3 : 1;
     ctx.fillRect(xa, top, xb - xa, bot - top); ctx.globalAlpha = 1;
@@ -434,7 +483,7 @@ function drawAnns(ctx: CanvasRenderingContext2D, anns: Ann[], top: number, bot: 
     ctx.strokeStyle = hit ? th.cur : col; ctx.lineWidth = hit ? 2.5 : 1.25; ctx.strokeRect(xa + 0.5, top + 0.5, xb - xa - 1, bot - top - 1);
     const lw = xb - xa - 4;
     // the full label, without the character, and a bare number when the box is narrow
-    for (const t of [annLabel(a, fmt, true), annLabel(a, fmt, false), annLabel(a, fmt, false).replace(/^0x/, '')]) {
+    for (const t of [annLabel(a, fmt, true), annLabel(a, fmt, false), annLabel(a, fmt, false).replace(/^0x/, ''), ...(a.short ? [a.short] : [])]) {
       if (ctx.measureText(t).width <= lw) { ctx.fillStyle = th.text; ctx.textAlign = 'center'; ctx.fillText(t, (xa + xb) / 2, mid); break; }
     }
   }
@@ -492,6 +541,10 @@ const ROLES: Record<DecoderKind, { id: string; label: string; optional?: boolean
   uart: [{ id: 'line', label: 'Line' }],
   i2c: [{ id: 'scl', label: 'SCL' }, { id: 'sda', label: 'SDA' }],
   spi: [{ id: 'clk', label: 'Clock' }, { id: 'mosi', label: 'MOSI', optional: true }, { id: 'miso', label: 'MISO', optional: true }, { id: 'cs', label: 'CS', optional: true }],
+  can: [{ id: 'line', label: 'Line (RX)' }],
+  onewire: [{ id: 'line', label: 'Line' }],
+  pwm: [{ id: 'line', label: 'Line' }],
+  manchester: [{ id: 'line', label: 'Line' }],
 };
 function DecodersPanel({ names }: { names: string[] }) {
   const list = decoderCfgs.value;
@@ -499,7 +552,7 @@ function DecodersPanel({ names }: { names: string[] }) {
     <div class="lg-panel col" aria-label="Decoders">
       <div class="lg-row">
         <span class="lg-lbl">Add a decoder</span>
-        {(['uart', 'i2c', 'spi'] as DecoderKind[]).map(k => <button class="btn2 sm" key={k} onClick={() => addDecoder(k)}>{k === 'uart' ? 'UART' : k === 'i2c' ? 'I2C' : 'SPI'}</button>)}
+        {DECODER_KINDS.map(k => <button class="btn2 sm" key={k} onClick={() => addDecoder(k)}>{KIND_NAME[k]}</button>)}
         <span class="lg-none">Frames show over the waveforms and in the table. The decoders are saved with the circuit.</span>
       </div>
       {list.map(c => <DecoderRow key={c.id} c={c} names={names} />)}
@@ -511,7 +564,7 @@ function DecoderRow({ c, names }: { c: DecoderCfg; names: string[] }) {
   const num = (v: string, d: number) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
   return (
     <div class="lg-row dec" aria-label={`${c.kind} decoder`}>
-      <b>{c.kind === 'uart' ? 'UART' : c.kind === 'i2c' ? 'I2C' : 'SPI'}</b>
+      <b>{KIND_NAME[c.kind]}</b>
       {ROLES[c.kind].map(r => (
         <label class="lg-f" key={r.id}><span>{r.label}</span>
           <select class="input sm" aria-label={`${c.kind} ${r.label} channel`} value={c.ch[r.id] ?? ''} onChange={e => setCh(r.id, (e.target as HTMLSelectElement).value)}>
@@ -550,6 +603,31 @@ function DecoderRow({ c, names }: { c: DecoderCfg; names: string[] }) {
             <option value="msb">MSB first</option><option value="lsb">LSB first</option></select></label>
         <label class="lg-tick"><input type="checkbox" aria-label="SPI CS active high" checked={!c.spi.csActiveLow} onChange={e => updateDecoder(c.id, { spi: { ...c.spi, csActiveLow: !(e.target as HTMLInputElement).checked } })} />CS active high</label>
       </>}
+      {c.kind === 'can' && (() => { const k = { ...CAN_DEFAULT, ...c.can }; return <>
+        <label class="lg-f"><span>Bit rate</span>
+          <select class="input sm" aria-label="CAN bit rate" value={String(k.rate)} onChange={e => updateDecoder(c.id, { can: { ...k, rate: num((e.target as HTMLSelectElement).value, 0) } })}>
+            <option value="0">Auto</option>{CAN_RATES.map(b => <option key={b} value={b}>{eng(b, 'bit/s', 3)}</option>)}
+          </select></label>
+        <label class="lg-f"><span>Sample point</span>
+          <select class="input sm" aria-label="CAN sample point" value={String(k.samplePoint)} onChange={e => updateDecoder(c.id, { can: { ...k, samplePoint: num((e.target as HTMLSelectElement).value, 0.7) } })}>
+            {[0.5, 0.6, 0.7, 0.75, 0.8, 0.875].map(v => <option key={v} value={v}>{Math.round(v * 1000) / 10} %</option>)}
+          </select></label>
+      </>; })()}
+      {c.kind === 'onewire' && <label class="lg-tick"><input type="checkbox" aria-label="1-Wire overdrive" checked={!!c.onewire?.overdrive} onChange={e => updateDecoder(c.id, { onewire: { ...ONEWIRE_DEFAULT, ...c.onewire, overdrive: (e.target as HTMLInputElement).checked } })} />overdrive</label>}
+      {c.kind === 'pwm' && <label class="lg-tick"><input type="checkbox" aria-label="PWM active low" checked={!!c.pwm?.activeLow} onChange={e => updateDecoder(c.id, { pwm: { ...PWM_DEFAULT, ...c.pwm, activeLow: (e.target as HTMLInputElement).checked } })} />active low</label>}
+      {c.kind === 'manchester' && (() => { const k = { ...MANCHESTER_DEFAULT, ...c.manchester }; return <>
+        <label class="lg-f"><span>Bit rate</span>
+          <input class="input sm" style="width:70px" aria-label="Manchester bit rate" placeholder="Auto" title="Bits per second (10k, 1M). Empty: from the shortest pulse." value={k.rate > 0 ? eng(k.rate, '', 4).replace(/[\u2009\u2060\s]/g, '') : ''}
+            onChange={e => { const v = parseEng((e.target as HTMLInputElement).value.trim()); updateDecoder(c.id, { manchester: { ...k, rate: Number.isFinite(v) && v > 0 ? v : 0 } }); }} /></label>
+        <label class="lg-f"><span>A 1 is</span>
+          <select class="input sm" aria-label="Manchester convention" value={k.convention} onChange={e => updateDecoder(c.id, { manchester: { ...k, convention: (e.target as HTMLSelectElement).value === 'thomas' ? 'thomas' : 'ieee' } })}>
+            <option value="ieee">rising mid-bit (IEEE 802.3)</option><option value="thomas">falling mid-bit (G. E. Thomas)</option></select></label>
+        <label class="lg-f"><span>Word</span>
+          <input class="input sm" style="width:46px" aria-label="Manchester bits per word" value={String(k.bits)} onChange={e => updateDecoder(c.id, { manchester: { ...k, bits: Math.max(1, Math.min(32, Math.round(num((e.target as HTMLInputElement).value, 8)))) } })} /></label>
+        <label class="lg-f"><span>Order</span>
+          <select class="input sm" aria-label="Manchester bit order" value={k.msbFirst ? 'msb' : 'lsb'} onChange={e => updateDecoder(c.id, { manchester: { ...k, msbFirst: (e.target as HTMLSelectElement).value === 'msb' } })}>
+            <option value="msb">MSB first</option><option value="lsb">LSB first</option></select></label>
+      </>; })()}
       <button class="btn2 sm" aria-label={`Remove ${c.kind} decoder`} onClick={() => removeDecoder(c.id)}>Remove</button>
     </div>
   );

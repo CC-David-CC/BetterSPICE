@@ -1,12 +1,15 @@
-// Protocol decoders for the logic analyser: UART, I2C and SPI, read from the edge recordings of 1-bit channels, plus
-// timing measurements of one channel and the trigger pattern matcher. Pure functions (no DOM, no signals).
+// Protocol decoders for the logic analyser: UART, I2C, SPI, CAN, 1-Wire, PWM and Manchester, read from the edge
+// recordings of 1-bit channels, plus timing measurements of one channel and the trigger pattern matcher. Pure functions
+// (no DOM, no signals).
 //
 // A channel is an `Edges` record: the value before its first edge and the times and new values of the edges, in order.
 // Decoders return annotations: spans of time with a label, drawn over the waveforms and listed in the decoded table.
+import { eng } from '../engine/format';
 
 export interface Edges { t: ArrayLike<number>; v: ArrayLike<number>; base: number }
 
-export type AnnKind = 'data' | 'addr' | 'start' | 'stop' | 'ack' | 'nack' | 'error' | 'cs';
+/** `field`: a labelled part of a frame (a CAN length or CRC, a PWM period, a Manchester bit), drawn in the muted colour */
+export type AnnKind = 'data' | 'addr' | 'start' | 'stop' | 'ack' | 'nack' | 'error' | 'cs' | 'field';
 export interface Ann {
   t0: number; t1: number;
   /** the row it is drawn on and listed under: 'UART', 'I2C', 'MOSI', 'MISO' */
@@ -21,6 +24,10 @@ export interface Ann {
   /** default label and, for errors, what went wrong */
   text: string;
   err?: string;
+  /** put before the formatted value ('ID ', 'DLC ', 'CRC ') */
+  prefix?: string;
+  /** a shorter label for a narrow box */
+  short?: string;
 }
 
 /* ------------------------------------------------------------ helpers */
@@ -41,10 +48,13 @@ const hex = (v: number, bits: number) => '0x' + v.toString(16).toUpperCase().pad
 /** The text of a data annotation in a display format ('hex', 'dec', 'bin', 'ascii'). */
 export function annText(a: Ann, fmt: 'hex' | 'dec' | 'bin' | 'ascii'): string {
   if (a.kind === 'error') return a.text;
-  if (a.value === undefined || (a.kind !== 'data' && a.kind !== 'addr')) return a.text;
+  if (a.value === undefined || (a.kind !== 'data' && a.kind !== 'addr' && a.kind !== 'field')) return a.text;
   const bits = a.bits ?? 8;
-  const body = fmt === 'dec' ? String(a.value) : fmt === 'bin' ? a.value.toString(2).padStart(bits, '0') : fmt === 'ascii' ? asciiOf(a.value) : hex(a.value, bits);
-  return a.kind === 'addr' ? `${body} ${a.rw ? 'R' : 'W'}` : body;
+  // (a field is a length or a check sum, never a character)
+  const f = a.kind === 'field' && fmt === 'ascii' ? 'hex' : fmt;
+  const body = (a.prefix ?? '') + (f === 'dec' ? String(a.value) : f === 'bin' ? a.value.toString(2).padStart(bits, '0') : f === 'ascii' ? asciiOf(a.value) : hex(a.value, bits));
+  // (an I2C address carries its read / write bit; a CAN identifier has none)
+  return a.kind === 'addr' && a.rw !== undefined ? `${body} ${a.rw ? 'R' : 'W'}` : body;
 }
 /** A printable form of a byte: the character, or a name for the control codes. */
 export function asciiOf(v: number): string {
@@ -63,22 +73,30 @@ export const BAUDS = [300, 600, 1200, 2400, 4800, 9600, 14400, 19200, 28800, 384
 
 /** The baud rate from the shortest interval between edges, snapped to a standard rate within 5 %. 0 when there are no edges. */
 export function estimateBaud(e: Edges): number {
+  const m = shortestPulse(e);
+  if (!(m > 0)) return 0;
+  return snapRate(1 / m, BAUDS);
+}
+/** The shortest time between edges that at least two intervals share (0 with no edges). A lone pulse far shorter than
+ *  the rest is a start-up edge or a glitch (a micro-controller pin that settles in the first nanoseconds read as a
+ *  1.8 GHz line), not a bit. With no such interval (a few edges) the plain shortest one is used. */
+export function shortestPulse(e: Edges): number {
   const ds: number[] = [];
   for (let i = 1; i < e.t.length; i++) { const d = Number(e.t[i]) - Number(e.t[i - 1]); if (d > 0) ds.push(d); }
   if (!ds.length) return 0;
   ds.sort((a, b) => a - b);
-  // A lone pulse far shorter than the rest is a start-up edge or a glitch (a micro-controller pin that settles in the
-  // first nanoseconds read as a 1.8 GHz line), not a bit: the shortest interval that at least two intervals share is the
-  // bit time. With no such interval (a few edges) the plain shortest one is used.
   let m = ds[0];
   for (let i = 0; i < ds.length; i++) {
     let n = 0;
     for (let j = i; j < ds.length && ds[j] <= ds[i] * 1.25; j++) n++;
     if (n >= 2) { m = ds[i]; break; }
   }
-  const raw = 1 / m;
-  const std = BAUDS.reduce((a, b) => (Math.abs(b - raw) < Math.abs(a - raw) ? b : a));
-  return Math.abs(std - raw) / raw < 0.05 ? std : Math.round(raw);
+  return m;
+}
+/** A measured rate snapped to the nearest standard one within 5 %, else rounded. */
+function snapRate(raw: number, std: number[]): number {
+  const s = std.reduce((a, b) => (Math.abs(b - raw) < Math.abs(a - raw) ? b : a));
+  return Math.abs(s - raw) / raw < 0.05 ? s : Math.round(raw);
 }
 
 export function decodeUart(e: Edges, cfg: UartCfg, tEnd: number, track = 'UART'): Ann[] {
@@ -262,6 +280,323 @@ export function decodeSpi(ch: SpiChannels, cfg: SpiCfg, tEnd: number): Ann[] {
   return out.sort((a, b) => a.t0 - b.t0);
 }
 
+/* ------------------------------------------------------------ CAN */
+export interface CanCfg {
+  /** bits per second, 0 = work it out from the shortest pulse */
+  rate: number;
+  /** where in the bit the level is read, as a fraction of the bit (0.5 to 0.9) */
+  samplePoint: number;
+}
+export const CAN_DEFAULT: CanCfg = { rate: 0, samplePoint: 0.7 };
+export const CAN_RATES = [10000, 20000, 50000, 83333, 100000, 125000, 250000, 500000, 800000, 1000000];
+
+/** CRC-15 of CAN (polynomial 0x4599) over bits, SOF to the end of the data. */
+export function canCrc(bits: number[]): number {
+  let crc = 0;
+  for (const b of bits) {
+    const nx = b ^ ((crc >> 14) & 1);
+    crc = (crc << 1) & 0x7fff;
+    if (nx) crc ^= 0x4599;
+  }
+  return crc;
+}
+
+/** One CAN line at logic level (RX or TX of a controller: 0 dominant, 1 recessive). A frame starts with a falling edge
+ *  on an idle line (SOF). Bits are read at the sample point and the bit clock re-aligns on every edge, as a controller
+ *  does. Stuff bits (the opposite bit after five equal ones, SOF to the CRC) are removed. Standard (11-bit) and extended
+ *  (29-bit) identifiers, data and remote frames; the CRC is checked; the ACK slot reads ACK when some node drove it
+ *  dominant (so decode RX, the bus, to see it: TX leaves it recessive). */
+export function decodeCan(e: Edges, cfg: CanCfg, tEnd: number, track = 'CAN'): Ann[] {
+  const out: Ann[] = [];
+  let rate = cfg.rate;
+  if (!(rate > 0)) { const m = shortestPulse(e); rate = m > 0 ? snapRate(1 / m, CAN_RATES) : 0; }
+  if (!(rate > 0) || !e.t.length) return out;
+  const T = 1 / rate, sp = Math.min(0.9, Math.max(0.5, cfg.samplePoint || 0.7));
+  const n = e.t.length;
+  /** start of the bit after the one starting at s: the edge near s + T when there is one (re-synchronisation) */
+  const nextStart = (s: number) => {
+    const k = lastAtOrBefore(e, s + 0.5 * T) + 1;
+    if (k < n) { const te = Number(e.t[k]); if (te < s + 1.5 * T) return te; }
+    return s + T;
+  };
+  let resume = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const tSof = Number(e.t[i]);
+    if (tSof < resume || hi(Number(e.v[i])) !== 0) continue;
+    if ((i > 0 ? hi(Number(e.v[i - 1])) : hi(e.base)) !== 1) continue;
+    // a frame starts on an idle bus: recessive for 11 bits (ACK delimiter, end of frame and intermission, or an error
+    // delimiter and intermission). A falling edge after less is inside a frame the decoder lost.
+    if (i > 0 && tSof - Number(e.t[i - 1]) < 10.5 * T && Number(e.t[i - 1]) > 1.5 * T) continue;
+    // ---- read the frame bit by bit
+    let s = tSof;
+    const bits: number[] = [], bt0: number[] = [];
+    let run = 0, last = -1, stuffing = true, done = false, bad = '';
+    let badT = 0;
+    /** next raw bit: its value and start, or null past the recording */
+    const raw = (): { b: number; t: number } | null => {
+      const ts = s + sp * T;
+      if (ts > tEnd) return null;
+      const b = levelAt(e, ts), t = s;
+      s = nextStart(s);
+      return { b, t };
+    };
+    /** next bit with stuff bits taken out: null at the end of the recording or after an error (bad set) */
+    const bit = (): number | null => {
+      for (;;) {
+        const r = raw();
+        if (!r) { done = true; return null; }
+        if (Number.isNaN(r.b)) { bad = 'unknown level'; badT = r.t; return null; }
+        if (stuffing && run === 5) {
+          if (r.b === last) { bad = 'stuff error (six equal bits)'; badT = r.t; return null; }
+          run = 1; last = r.b; continue;
+        }
+        if (stuffing) { if (r.b === last) run++; else { run = 1; last = r.b; } }
+        bits.push(r.b); bt0.push(r.t);
+        return r.b;
+      }
+    };
+    const read = (k: number): number | null => { let v = 0; for (let j = 0; j < k; j++) { const b = bit(); if (b === null) return null; v = v * 2 + b; } return v; };
+    const span = (from: number) => ({ t0: bt0[from], t1: s });
+    const anns: Ann[] = [];
+    const fail = () => {
+      if (bad) anns.push({ t0: badT, t1: badT + T, track, kind: 'error', text: bad.startsWith('stuff') ? 'Stuff error' : 'X', err: bad });
+      out.push(...anns);
+      // an error frame follows (six dominant, eight recessive bits): look for the next SOF after the line has idled
+      resume = badT + 7 * T;
+    };
+    bit(); // SOF
+    if (bad || done) { if (bad) fail(); else out.push(...anns); break; }
+    anns.push({ t0: tSof, t1: tSof, track, kind: 'start', text: 'SOF' });
+    const id0 = bits.length;
+    let id = read(11); if (id === null) { if (done) { out.push(...anns); break; } fail(); continue; }
+    const srr = bit(), ide = srr === null ? null : bit();
+    if (ide === null) { if (done) { out.push(...anns); break; } fail(); continue; }
+    let rtr = srr, ext = false;
+    if (ide === 1) {
+      const idb = read(18); if (idb === null) { if (done) { out.push(...anns); break; } fail(); continue; }
+      id = id * 262144 + idb; ext = true;
+      const r = bit(); if (r === null || bit() === null || bit() === null) { if (done) { out.push(...anns); break; } fail(); continue; }
+      rtr = r;
+    }
+    anns.push({ ...span(id0), track, kind: 'addr', value: id, bits: ext ? 29 : 11, prefix: 'ID ', text: `ID ${hex(id, ext ? 29 : 11)}`, short: hex(id, ext ? 29 : 11) });
+    const c0 = bits.length;
+    if (!ext && bit() === null) { if (done) { out.push(...anns); break; } fail(); continue; } // r0
+    const dlc = read(4); if (dlc === null) { if (done) { out.push(...anns); break; } fail(); continue; }
+    // (a length: read in decimal whatever the format, so no value to format)
+    anns.push({ ...span(c0), track, kind: 'field', text: `${rtr ? 'RTR ' : ''}DLC ${dlc}`, short: String(dlc) });
+    let ok = true;
+    for (let k = 0; k < (rtr ? 0 : Math.min(8, dlc)); k++) {
+      const b0 = bits.length, v = read(8);
+      if (v === null) { ok = false; break; }
+      anns.push({ ...span(b0), track, kind: 'data', value: v, bits: 8, text: hex(v, 8) });
+    }
+    if (!ok) { if (done) { out.push(...anns); break; } fail(); continue; }
+    const want = canCrc(bits.slice(0));
+    const k0 = bits.length, crc = read(15);
+    if (crc === null) { if (done) { out.push(...anns); break; } fail(); continue; }
+    // a CRC ending in five equal bits is followed by one more stuff bit
+    if (run === 5) {
+      const r = raw();
+      if (!r) { out.push(...anns); break; }
+      if (r.b === last) { bad = 'stuff error (six equal bits)'; badT = r.t; fail(); continue; }
+    }
+    anns.push(crc === want
+      ? { ...span(k0), track, kind: 'field', value: crc, bits: 15, prefix: 'CRC ', text: `CRC ${hex(crc, 15)}`, short: 'CRC' }
+      : { ...span(k0), track, kind: 'error', value: crc, bits: 15, text: `CRC ${hex(crc, 15)} bad`, err: `CRC error: received ${hex(crc, 15)}, computed ${hex(want, 15)}` });
+    // ---- after the CRC: no stuffing; delimiters, the ACK slot and the end of frame are fixed
+    stuffing = false;
+    const fixed = (): { b: number; t: number } | null => { const r = raw(); if (!r) done = true; return r; };
+    const dl = fixed(), ack = dl && fixed(), ad = ack && fixed();
+    if (!dl || !ack || !ad) { out.push(...anns); break; }
+    if (dl.b !== 1) anns.push({ t0: dl.t, t1: dl.t + T, track, kind: 'error', text: 'Form error', err: 'CRC delimiter not recessive' });
+    anns.push({ t0: ack.t, t1: ack.t + T, track, kind: ack.b === 0 ? 'ack' : 'nack', text: ack.b === 0 ? 'ACK' : 'NACK', short: ack.b === 0 ? 'A' : 'N' });
+    if (ad.b !== 1) anns.push({ t0: ad.t, t1: ad.t + T, track, kind: 'error', text: 'Form error', err: 'ACK delimiter not recessive' });
+    let eofT = s, eofBad = false;
+    for (let k = 0; k < 7; k++) { const r = fixed(); if (!r) break; if (r.b !== 1) { eofBad = true; anns.push({ t0: r.t, t1: r.t + T, track, kind: 'error', text: 'Form error', err: `end of frame bit ${k + 1} not recessive` }); break; } eofT = s; }
+    if (!eofBad && !done) anns.push({ t0: eofT, t1: eofT, track, kind: 'stop', text: 'EOF' });
+    out.push(...anns);
+    resume = eofBad ? s + 6 * T : s;
+    if (done) break;
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------ 1-Wire */
+export interface OneWireCfg { /** overdrive speed (about eight times faster timing) */ overdrive: boolean }
+export const ONEWIRE_DEFAULT: OneWireCfg = { overdrive: false };
+
+/** A 1-Wire line (open drain, idles high). Each low pulse is one of: a reset (480 us or longer: 360 us and up read as
+ *  one), the presence pulse a device answers with up to 300 us after a reset ends, or a time slot. A slot whose low lasts
+ *  under 15 us is a 1, else a 0 (what a master reads 15 us after the slot starts, for a write slot and a read slot
+ *  alike). Eight slots make a byte, least significant bit first. Overdrive divides the times by about eight. */
+export function decodeOneWire(e: Edges, cfg: OneWireCfg, tEnd: number, track = '1-Wire'): Ann[] {
+  const out: Ann[] = [];
+  const k = cfg.overdrive ? 1 / 7.5 : 1;
+  const RESET = 360e-6 * k, BIT = 15e-6 * k, SLOT = 60e-6 * k, SLOT_MAX = 120e-6 * k, PRES = 300e-6 * k;
+  let awaitPres: number | null = null, n = 0, val = 0, byteT0 = 0;
+  const shortByte = (t: number, why: string) => { if (n > 0) out.push({ t0: byteT0, t1: t, track, kind: 'error', text: 'Short byte', err: `${why} after ${n} of 8 bits` }); n = 0; val = 0; };
+  const noPres = (t: number) => { out.push({ t0: t, t1: t + PRES, track, kind: 'nack', text: 'No presence', short: 'None', err: 'no device answered the reset' }); awaitPres = null; };
+  let prev = hi(e.base);
+  for (let i = 0; i < e.t.length; i++) {
+    const t = Number(e.t[i]), lv = hi(Number(e.v[i])), was = prev; prev = lv;
+    if (lv !== 0 || was !== 1) continue;
+    // the low pulse from t to the next rising edge
+    let j = i + 1;
+    while (j < e.t.length && hi(Number(e.v[j])) === 0) j++;
+    if (j >= e.t.length) break; // still low at the end of the recording
+    if (Number.isNaN(hi(Number(e.v[j])))) { out.push({ t0: t, t1: Number(e.t[j]), track, kind: 'error', text: 'X', err: 'unknown level' }); continue; }
+    const r = Number(e.t[j]), w = r - t;
+    if (awaitPres !== null && t - awaitPres > PRES) noPres(awaitPres);
+    if (w >= RESET) {
+      shortByte(t, 'reset');
+      out.push({ t0: t, t1: r, track, kind: 'start', text: 'Reset' });
+      awaitPres = r;
+      continue;
+    }
+    if (awaitPres !== null) {
+      out.push({ t0: t, t1: r, track, kind: 'ack', text: 'Presence', short: 'P' });
+      awaitPres = null;
+      continue;
+    }
+    if (w > SLOT_MAX) { shortByte(t, 'a bad pulse'); out.push({ t0: t, t1: r, track, kind: 'error', text: 'Bad pulse', err: `low for ${eng(w, 's', 3)}: too long for a time slot, too short for a reset` }); continue; }
+    if (n === 0) byteT0 = t;
+    if (w < BIT) val |= 1 << n;
+    n++;
+    if (n === 8) {
+      const t1 = Math.max(r, t + SLOT);
+      out.push({ t0: byteT0, t1, track, kind: 'data', value: val, bits: 8, text: hex(val, 8) });
+      n = 0; val = 0;
+    }
+  }
+  if (awaitPres !== null && tEnd - awaitPres > PRES) noPres(awaitPres);
+  // a reset reads as a start marker over the whole low pulse: draw it as a span
+  for (const a of out) if (a.kind === 'start') a.kind = 'field';
+  return out;
+}
+
+/* ------------------------------------------------------------ PWM */
+export interface PwmCfg { /** the pulse is the low part (an active-low output) */ activeLow: boolean }
+export const PWM_DEFAULT: PwmCfg = { activeLow: false };
+/** Most periods one PWM lane lists (a fast PWM over a long run would otherwise list millions). */
+export const PWM_MAX = 100000;
+
+/** Duty and frequency of each period of a pulse train: one annotation from an active edge (rising, or falling when
+ *  active low) to the next. Duty is the active time over the period. */
+export function decodePwm(e: Edges, cfg: PwmCfg, tEnd: number, track = 'PWM'): Ann[] {
+  const out: Ann[] = [];
+  const act = cfg.activeLow ? 0 : 1;
+  let prev = hi(e.base), start = NaN, off = NaN;
+  for (let i = 0; i < e.t.length; i++) {
+    const t = Number(e.t[i]), lv = hi(Number(e.v[i])), was = prev; prev = lv;
+    if (lv === was) continue;
+    if (Number.isNaN(lv)) { if (!Number.isNaN(start)) out.push({ t0: start, t1: t, track, kind: 'error', text: 'X', err: 'unknown level' }); start = NaN; off = NaN; continue; }
+    if (lv !== act) { off = t; continue; }
+    if (!Number.isNaN(start) && !Number.isNaN(off) && off > start) {
+      const per = t - start, duty = (off - start) / per;
+      if (out.length >= PWM_MAX) { out.push({ t0: t, t1: t, track, kind: 'error', text: 'More', err: `stopped after ${PWM_MAX} periods: zoom the recording or use Measure` }); return out; }
+      out.push({ t0: start, t1: t, track, kind: 'field', text: `${(duty * 100).toFixed(1)} % ${eng(1 / per, 'Hz', 3)}`, short: `${Math.round(duty * 100)} %` });
+    }
+    start = t; off = NaN;
+  }
+  void tEnd;
+  return out;
+}
+
+/* ------------------------------------------------------------ Manchester */
+export interface ManchesterCfg {
+  /** bits per second, 0 = work it out from the shortest pulse (half a bit) */
+  rate: number;
+  /** 'ieee': a rising edge in mid-bit is a 1 (IEEE 802.3); 'thomas': a falling edge is a 1 (G. E. Thomas) */
+  convention: 'ieee' | 'thomas';
+  /** bits per word, 1 to 32 */
+  bits: number;
+  msbFirst: boolean;
+}
+export const MANCHESTER_DEFAULT: ManchesterCfg = { rate: 0, convention: 'ieee', bits: 8, msbFirst: true };
+
+/** A Manchester line: every bit has an edge in its middle, whose direction is the bit, and an edge at the bit boundary
+ *  only between equal bits. Edges half a bit apart and a bit apart are the only valid spacing. A bit-long interval marks
+ *  both its edges as mid-bit, which fixes which edges are which; a run of only short intervals takes its first edge as
+ *  mid-bit. A boundary edge followed by a bit-long interval is a missing mid-bit edge (a code violation, an error), and
+ *  three bits or more without an edge end the transmission. Bits go on `track + ' bits'`, words of `bits` on `track`. */
+export function decodeManchester(e: Edges, cfg: ManchesterCfg, tEnd: number, track = 'Manchester'): Ann[] {
+  const out: Ann[] = [];
+  const bitTrack = track + ' bits';
+  const T = cfg.rate > 0 ? 1 / cfg.rate : 2 * shortestPulse(e);
+  if (!(T > 0)) return out;
+  // the edges, without repeats; an unknown level splits the line
+  const et: number[] = [], ed: number[] = [];
+  let prev = hi(e.base);
+  const runs: [number, number][] = [];
+  let r0 = 0;
+  const cut = () => { if (et.length > r0) runs.push([r0, et.length - 1]); r0 = et.length; };
+  for (let i = 0; i < e.t.length; i++) {
+    const t = Number(e.t[i]), lv = hi(Number(e.v[i])), was = prev; prev = lv;
+    if (lv === was) continue;
+    if (Number.isNaN(lv) || Number.isNaN(was)) { cut(); if (Number.isNaN(lv)) out.push({ t0: t, t1: t, track: bitTrack, kind: 'error', text: 'X', err: 'unknown level' }); continue; }
+    // an idle gap ends a transmission
+    if (et.length > r0 && t - et[et.length - 1] >= 3 * T) cut();
+    et.push(t); ed.push(lv);
+  }
+  cut();
+  const isS = (d: number) => d < 0.75 * T, isL = (d: number) => d >= 0.75 * T && d < 1.25 * T;
+  const mids: number[] = [];
+  const err = (t0: number, t1: number, why: string) => out.push({ t0, t1, track: bitTrack, kind: 'error', text: 'Violation', err: why });
+  const decodeRun = (lo: number, hi_: number) => {
+    if (hi_ < lo) return;
+    let a = lo;
+    for (let k = lo; k < hi_; k++) if (isL(et[k + 1] - et[k])) { a = k; break; }
+    // back from the anchor
+    const back: number[] = [];
+    let cur = a;
+    while (cur > lo) {
+      const p = cur - 1, d = et[cur] - et[p];
+      if (isL(d)) { back.push(p); cur = p; continue; }
+      if (!isS(d)) { err(et[p], et[cur], 'no edge in mid-bit'); break; }
+      if (p - 1 < lo) break; // the run starts on a bit boundary
+      const d2 = et[p] - et[p - 1];
+      if (!isS(d2)) { err(et[p - 1], et[p], 'no edge in mid-bit'); break; }
+      back.push(p - 1); cur = p - 1;
+    }
+    mids.push(...back.reverse(), a);
+    // forward
+    cur = a;
+    while (cur < hi_) {
+      const nx = cur + 1, d = et[nx] - et[cur];
+      if (isL(d)) { mids.push(nx); cur = nx; continue; }
+      if (!isS(d)) { err(et[cur], et[nx], 'no edge in mid-bit'); decodeRun(nx, hi_); return; }
+      if (nx + 1 > hi_) return; // ends on a bit boundary
+      const d2 = et[nx + 1] - et[nx];
+      if (isS(d2)) { mids.push(nx + 1); cur = nx + 1; continue; }
+      err(et[nx], et[nx + 1], 'no edge in mid-bit');
+      decodeRun(nx + 1, hi_);
+      return;
+    }
+  };
+  for (const [lo, h] of runs) {
+    const before = mids.length;
+    decodeRun(lo, h);
+    const runMids = mids.slice(before).sort((x, y) => et[x] - et[y]);
+    const nb = Math.max(1, Math.min(32, Math.round(cfg.bits))), one = cfg.convention === 'ieee' ? 1 : 0;
+    let w = 0, wn = 0, w0 = 0;
+    for (const m of runMids) {
+      const t = et[m], b = ed[m] === one ? 1 : 0;
+      if (t - T / 2 < 0) continue; // the bit began before the recording did
+      const t1 = Math.min(t + T / 2, Math.max(t, tEnd));
+      out.push({ t0: t - T / 2, t1, track: bitTrack, kind: 'field', text: String(b) });
+      if (wn === 0) w0 = t - T / 2;
+      w = cfg.msbFirst ? w * 2 + b : w + b * 2 ** wn;
+      wn++;
+      if (wn === nb) { out.push({ t0: w0, t1, track, kind: 'data', value: w, bits: nb, text: hex(w, nb) }); w = 0; wn = 0; }
+    }
+    if (wn > 0 && nb > 1) {
+      const last = runMids[runMids.length - 1];
+      out.push({ t0: w0, t1: Math.min(et[last] + T / 2, Math.max(et[last], tEnd)), track, kind: 'field', text: `${hex(w, wn)} (${wn} bits)`, short: `${wn} bits` });
+    }
+  }
+  return out.sort((x, y) => x.t0 - y.t0);
+}
+
 /* ------------------------------------------------------------ timing of one channel */
 export interface Timing {
   rises: number; falls: number;
@@ -316,10 +651,14 @@ export const patternMatches = (p: Pattern, v: number) => Number.isFinite(v) && (
 
 /* ------------------------------------------------------------ choosing channels */
 /** A first guess at the channels of a decoder from their names: roles to channel names ('' when none fits). */
-export function guessChannels(kind: 'uart' | 'i2c' | 'spi', names: string[]): Record<string, string> {
+export function guessChannels(kind: 'uart' | 'i2c' | 'spi' | 'can' | 'onewire' | 'pwm' | 'manchester', names: string[]): Record<string, string> {
   const find = (re: RegExp, not: string[] = []) => names.find(n => !not.includes(n) && re.test(n.toLowerCase().replace(/^.*\./, ''))) ?? '';
   const rest = (used: string[]) => names.find(n => !used.includes(n)) ?? '';
   if (kind === 'uart') return { line: find(/tx|rx|uart|serial|txd|rxd/) || rest([]) };
+  if (kind === 'can') return { line: find(/^rx|can/) || find(/tx/) || rest([]) };
+  if (kind === 'onewire') return { line: find(/dq|1w|ow|one.?wire|bus/) || rest([]) };
+  if (kind === 'pwm') return { line: find(/pwm/) || rest([]) };
+  if (kind === 'manchester') return { line: find(/man|manch|enc/) || rest([]) };
   if (kind === 'i2c') {
     const scl = find(/scl|sclk/) || find(/clk|clock/), sda = find(/sda/, [scl]) || find(/data/, [scl]);
     const s1 = scl || rest([]);
