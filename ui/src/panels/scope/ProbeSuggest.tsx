@@ -35,6 +35,16 @@ function markDone(key = circuitKey()) {
   if (C.filePath.peek() === key) doneFiles.value = [...doneFiles.peek(), key].slice(-300);
   else doneHere.value = [...doneHere.peek(), key];
 }
+// Save (As) gives the same circuit a new key (its path): an answer given under the old key stays. Same tab and the same
+// root document means a save; opening another circuit replaces the root.
+let lastSeen = { tab: C.activeDoc.peek(), root: C.root.peek(), key: circuitKey() };
+effect(() => {
+  const key = circuitKey(), tab = C.activeDoc.value, root = C.root.value;
+  const prev = lastSeen;
+  lastSeen = { tab, root, key };
+  if (key !== prev.key && tab === prev.tab && root === prev.root && C.filePath.peek() === key
+    && (doneFiles.peek().includes(prev.key) || doneHere.peek().includes(prev.key)) && !doneFiles.peek().includes(key)) doneFiles.value = [...doneFiles.peek(), key].slice(-300);
+});
 /** the circuit the suggestion was last shown for: probes added to it any other way also count as an answer */
 let shownFor: string | null = null;
 effect(() => { if (C.doc.value.probes.length && shownFor !== null && shownFor === circuitKey()) { markDone(shownFor); shownFor = null; } });
