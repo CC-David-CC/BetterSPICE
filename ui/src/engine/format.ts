@@ -23,7 +23,10 @@ export function eng(v: number, unit = '', digits = 3): string {
 }
 
 /** Compact value for labels: trailing zeros stripped ("470 µF", "2.2 kΩ"). */
-export function engv(v: number, unit = ''): string {
+export function engv(v: number | string, unit = ''): string {
+  // a value written as text ("10n", "100k": an agent's edit or a hand-written file) is read as the engine reads it, so the
+  // schematic shows it instead of "–"; text that is not a number is shown as it is
+  if (typeof v === 'string') { const x = parseEng(v.replace(/\s+/g, '')); if (!isFinite(x)) return v.trim() || '–'; v = x; }
   return eng(v, unit, 3).replace(/\.0+(?= )/, '').replace(/(\.\d*?)0+(?= )/, '$1');
 }
 
