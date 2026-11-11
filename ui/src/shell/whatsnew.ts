@@ -7,6 +7,18 @@ export interface Release { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    version: '0.4.1',
+    items: [
+      { title: 'More accurate simulation', text: 'The Auto step resolves rings of device capacitance against an inductor, a failed vendor-model run retries in a fresh ngspice, the neon lamp converges at every step, and vendor parts return their pin currents.' },
+      { title: 'Noise, pole-zero and loop gain', text: 'Three new analyses, each checked against ngspice: noise density and its sources, poles and zeros with frequency and Q, and loop gain with crossover, phase margin and gain margin.' },
+      { title: 'Realistic MOSFETs', text: 'New MOSFETs and IGBTs get the capacitances of a real part, and Set from rating fills a part from a datasheet class. Your saved circuits keep their values.' },
+      { title: 'The live view', text: 'A voltage legend for the New look, live values when you point at a pin, and the operating point written on the schematic after F9.' },
+      { title: 'Logic and digital', text: 'CAN, 1-Wire, PWM and Manchester decoders saved in the circuit, channel rows that scroll, JK and T flip-flops and latches, and 7-segment displays that light up.' },
+      { title: 'Probing and references', text: 'Right-click a pin to probe its current, keep up to five reference runs, and compare two or three models before you assign one.' },
+      { title: 'Eight new microcontroller examples', text: 'A DAC sine, a servo, a stepper, a thermostat, a button state machine, SPI to a 7-segment, UART commands and a touch pad, in Digital control.' },
+    ],
+  },
+  {
     version: '0.4.0',
     items: [
       { title: 'A new live look', text: 'One voltage scale from 1 mV to 1 kV: pale yellow to green at 48 V, blue past 50 V, red to purple for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.' },
