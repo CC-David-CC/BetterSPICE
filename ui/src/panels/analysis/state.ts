@@ -21,6 +21,7 @@ import { summarizeEngineError, type ErrorDiag } from './engineError';
 import type { AnalysisKind, AnalysisResult, Params } from './types';
 import { isAutoText, type AutoStep } from './autoStep';
 import { autoStepOf, resolveTran } from './autoStepDoc';
+import { afterTran, planFor, registerKickCommands, takeForced, asKicked, dismissKick } from './oscKickRun';
 
 export const analysisKind = signal<AnalysisKind>('tran');
 export const analysisParams = signal<Record<AnalysisKind, Params>>({
@@ -258,6 +259,7 @@ export async function runCurrentAnalysis() {
     return;
   }
   runNotice.value = null;
+  dismissKick();
   noticeAnswered = false;
   let estimate: number | undefined;
   if (kind === 'tran') {
@@ -303,7 +305,15 @@ export async function runCurrentAnalysis() {
   }, 250);
   try {
     const p = analysisParams.value;
-    const r = await runAnalysis(kind, p[kind], p.tran, extraProbes.value, { all: true, sweep: kind === 'step' && (p.step.base === 'ac' || p.step.base === 'dc') ? p[p.step.base] : undefined, tol: kind === 'tol' ? { ac: p.ac, dc: p.dc, op: p.op } : undefined });
+    const opts = { all: true, sweep: kind === 'step' && (p.step.base === 'ac' || p.step.base === 'dc') ? p[p.step.base] : undefined, tol: kind === 'tol' ? { ac: p.ac, dc: p.dc, op: p.op } : undefined };
+    // a transient that sat still in a circuit that could oscillate gets a start-up kick (oscKickRun.ts); Simulate with
+    // a start-up kick asks for one at once
+    const flat = analysisDoc().doc, rt = resolveTran(p.tran, flat), ms = parseEng(rt.maxStep), stop = parseEng(rt.stop);
+    const want = kind === 'tran' && takeForced(), forced = want ? planFor(flat, ms) : null;
+    if (want && !forced) showToast('Found no input to kick in this circuit: it has no transistor, op amp or gate with a free node. Ran it as it is.', 6000);
+    let r = await runAnalysis(kind, p[kind], p.tran, extraProbes.value, { ...opts, ...(forced ? { kick: { plan: forced, stop } } : {}) });
+    if (forced) r = asKicked(r, forced, false, true);
+    else if (kind === 'tran' && gen === runGen) r = await afterTran(r, flat, ms, stop, kick => runAnalysis(kind, p[kind], p.tran, extraProbes.value, { ...opts, kick }));
     // the circuit changed while it ran: its waveforms belong to the previous circuit
     if (gen !== runGen) { showToast(`The circuit changed while the ${kindInText(kind)} ran; its result was discarded.`, 5000); return; }
     const run: RunInfo = { kind, desc: setupWords(kind, p[kind]), at: Date.now(), ms: r.elapsedMs, parts: root.peek().parts, wires: root.peek().wires };
@@ -672,3 +682,4 @@ export function autoStepNow(): AutoStep | null {
   root.value; // (the circuit as a dependency: analysisDoc reads it without subscribing)
   return autoStepOf(analysisDoc().doc, parseEng(analysisParams.value.tran.stop ?? ''));
 }
+registerKickCommands(() => { analysisKind.value = 'tran'; void runCurrentAnalysis(); });

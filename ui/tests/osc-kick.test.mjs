@@ -1,0 +1,90 @@
+// The start-up kick for balanced oscillators (ui/src/panels/analysis/oscKick.ts). Run: node --test ui/tests/osc-kick.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+register('./ts-hooks.mjs', import.meta.url);
+const K = await import('../src/panels/analysis/oscKick.ts');
+
+const part = (id, type, p, nets, pins) => ({ id, type, p, nets, pins: pins ?? nets.map((n, i) => [n * 10, i]) });
+// the op-amp relaxation oscillator of examples/oscillators (in+ = threshold, in- = the capacitor, out = VOUT)
+const relax = [
+  part('U1', 'opamp', {}, [3, 1, 2], [[14, 7], [14, 5], [20, 6]]),
+  part('R', 'res', { r: 1e4 }, [1, 2]), part('C1', 'cap', { c: 1e-7 }, [1, 0]),
+  part('R1', 'res', { r: 1e4 }, [3, 2]), part('R2', 'res', { r: 1e4 }, [3, 0]), part('GND1', 'gnd', {}, [0]),
+];
+
+test('a circuit with gain and storage may oscillate; a filter of passives or a plain divider does not', () => {
+  assert.equal(K.mayOscillate(relax), true);
+  assert.equal(K.mayOscillate([part('R', 'res', {}, [1, 0]), part('C', 'cap', {}, [1, 0])]), false);
+  assert.equal(K.mayOscillate([part('U1', 'opamp', {}, [1, 2, 2]), part('R', 'res', {}, [1, 0])]), false);
+  // a ring of three inverters needs no capacitor
+  assert.equal(K.mayOscillate([part('N1', 'not', {}, [1, 2]), part('N2', 'not', {}, [2, 3]), part('N3', 'not', {}, [3, 1])]), true);
+});
+
+test('the kick goes on the control input of the first part with gain, sized for a few microvolts', () => {
+  const plan = K.planKick(relax, 2e-5);
+  assert.equal(plan.part, 'U1');
+  assert.deepEqual(plan.at, [14, 7]);
+  assert.equal(plan.net, 3);
+  assert.equal(plan.width, 2e-5);
+  // 5 uV on 1 pF in 20 us, plus 5 uV across the 10 k on the node
+  assert.ok(Math.abs(plan.amp - (5e-6 * 1e-12 / 2e-5 + 5e-6 / 1e4)) < 1e-18);
+  assert.deepEqual(plan.who, ['U1']);
+});
+
+test('an input on ground or on a supply is skipped for the next one (an inverting stage: its - input)', () => {
+  const inv = [part('VP', 'vdc', { v: 12 }, [5, 0]), part('U1', 'opamp', {}, [0, 1, 2], [[0, 0], [1, 1], [2, 2]]), part('RF', 'res', { r: 3.3e5 }, [1, 2]), part('C1', 'cap', { c: 1e-8 }, [1, 4])];
+  const plan = K.planKick(inv, 5e-6);
+  assert.deepEqual(plan.at, [1, 1]);
+  // a transistor whose base sits on the supply: its collector
+  const q = [part('V1', 'vdc', {}, [1, 0]), part('Q1', 'npn', {}, [2, 1, 0], [[5, 5], [6, 6], [7, 7]]), part('C', 'cap', {}, [2, 0])];
+  assert.deepEqual(K.planKick(q, 1e-6).at, [5, 5]);
+  // nothing free to move
+  assert.equal(K.planKick([part('U1', 'opamp', {}, [0, 0, 0])], 1e-6), null);
+});
+
+test('the message names the parts', () => {
+  assert.equal(K.balancedWords(['Q1', 'Q2']), 'Q1 and Q2 sit exactly balanced');
+  assert.equal(K.balancedWords(['U1']), 'U1 sits exactly balanced');
+  assert.equal(K.balancedWords(['N1', 'N2', 'N3']), 'N1, N2 and N3 sit exactly balanced');
+});
+
+test('the kicked circuit has one current pulse from a ground of its own into the node, nothing else changes', () => {
+  const doc = { bsc: 1, name: 'x', parts: [{ id: 'U1', type: 'opamp', pins: [[14, 7], [14, 5], [20, 6]] }], wires: [[0, 0, 30, 20]], labels: [], probes: [] };
+  const plan = { at: [14, 7], net: 3, part: 'U1', amp: 1e-9, width: 2e-5, who: ['U1'] };
+  const k = K.kickedDoc(doc, plan, 0.02);
+  assert.equal(doc.parts.length, 1, 'the input is not changed');
+  assert.equal(k.parts.length, 3);
+  const src = k.parts.find(p => p.id === K.KICK_ID), g = k.parts.find(p => p.type === 'gnd');
+  assert.equal(src.type, 'ifunc');
+  assert.deepEqual(src.pins[0], [14, 7]);
+  assert.deepEqual(src.pins[1], g.pins[0]);
+  assert.ok(g.pins[0][0] > 30 && g.pins[0][1] > 20, 'its ground is away from the drawing');
+  // one pulse: the period is longer than the run, the high time one step
+  assert.ok(1 / src.p.freq >= 10 * 0.02);
+  assert.ok(Math.abs(src.p.duty / src.p.freq - (2e-5 + src.p.rise)) < 1e-15);
+  assert.equal(src.p.ipp, 1e-9);
+  assert.equal(src.p.levels, 'from0');
+  assert.equal(k.wires, doc.wires);
+});
+
+const run = (n, f) => { const t = [], v = []; for (let i = 0; i < n; i++) { t.push(i / (n - 1)); v.push(f(i / (n - 1))); } return { t, s: [{ unit: 'V', values: v }] }; };
+
+test('a run that sat still: under 100 uV of swing over its second half (currents do not count)', () => {
+  const still = run(1000, () => 2.5 + 1e-9);
+  assert.equal(K.satStill(still.t, still.s), true);
+  const settles = run(1000, x => 5 * Math.exp(-x * 40));       // a step that settles in the first half
+  assert.equal(K.satStill(settles.t, settles.s), true);
+  const moves = run(1000, x => Math.sin(2 * Math.PI * 20 * x));
+  assert.equal(K.satStill(moves.t, moves.s), false);
+  assert.equal(K.satStill(moves.t, [{ unit: 'A', values: moves.s[0].values }]), true);
+});
+
+test('after the kick: an oscillation, a slow growth, or a kick that dies away (a stable circuit)', () => {
+  const osc = run(4000, x => 13 * Math.sin(2 * Math.PI * 30 * x) * Math.min(1, x * 8));
+  assert.equal(K.leftBalance(osc.t, osc.s), 'oscillates');
+  const grow = run(4000, x => 5e-6 * Math.exp(x * 5) * Math.sin(2 * Math.PI * 30 * x));
+  assert.equal(K.leftBalance(grow.t, grow.s), 'growing');
+  const dies = run(4000, x => 5e-6 * Math.exp(-x * 30) * Math.sin(2 * Math.PI * 30 * x));
+  assert.equal(K.leftBalance(dies.t, dies.s), null);
+});

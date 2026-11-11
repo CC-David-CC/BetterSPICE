@@ -29,6 +29,7 @@ import { ScrollTabs } from '@/shell/ScrollTabs';
 import { analysisProgress } from './engineRun';
 import type { AnalysisKind, BodeResult, Series, Waves } from './types';
 import { AnalysisMenu, type MenuTrace } from './AnalysisMenu';
+import { KickNotice } from './KickNotice';
 import type { Limits } from '@/panels/scope/scale-limits';
 import { applyTraceOv, planPanes, canOverlay, scaleRanges, statCols, statRows, type PanePlan, type StatCol } from './view-options';
 import { anCursors, anSplit, anStacked, anCurrents, anStats, anScale, anFitY, anFitYNow, setFitY, anLimits, anHeld, anPlayhead, ovOf, setOv, setScaleMode } from './view-state';
@@ -585,6 +586,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           </div>
         );
       })()}
+      {!analysisBusy.value && <KickNotice />}
       {analysisBusy.value && runNotice.value && (() => {
         const n = runNotice.value!;
         const o = n.offer;

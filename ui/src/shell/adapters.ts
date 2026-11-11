@@ -21,6 +21,7 @@ import type { BscProbe } from '@/engine/types';
 import { runTolerance, TolError } from '@/panels/analysis/toleranceRun';
 import type { MeasureDef } from '@/panels/measure/measure';
 import { resolveTran } from '@/panels/analysis/autoStepDoc';
+import { withKick, type KickRequest } from '@/panels/analysis/oscKickRun';
 
 function resampleTo(t: ArrayLike<number>, v: ArrayLike<number>, to: ArrayLike<number>): Float64Array {
   const out = new Float64Array(to.length);
@@ -224,7 +225,8 @@ export function analysisDoc(): { doc: Doc; offset: (at: [number, number]) => [nu
 
 /** `all`: also keep every signal of the run for the "All signals" view (a WASM transient then runs in full instead of
  *  computing only the probed series). `sweep`: the AC / DC tab's setup, for a parameter step that repeats that sweep. */
-export interface RunOpts { all?: boolean; sweep?: Params; /** the AC / DC / operating point tabs' setups, for a tolerance analysis that repeats one of them */ tol?: { ac: Params; dc: Params; op: Params } }
+export interface RunOpts { all?: boolean; sweep?: Params; /** the AC / DC / operating point tabs' setups, for a tolerance analysis that repeats one of them */ tol?: { ac: Params; dc: Params; op: Params };
+  /** a start-up kick for a balanced oscillator (panels/analysis/oscKickRun.ts) */ kick?: KickRequest }
 
 /** Run an analysis on the open circuit. The result's plotted series are the circuit's probes plus `extra` (traces
  *  cross-probed from the Analysis view), never every net at once; `waves.all` / `bode.all` keep the full set when
@@ -272,7 +274,7 @@ let runThreads = 1;
 
 async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, extra: BscProbe[], opts: RunOpts): Promise<AnalysisResult> {
   await new Promise(r => setTimeout(r, 0));
-  const d = analysisDoc().doc;
+  const d = withKick(analysisDoc().doc, opts.kick);
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
   // a stop time of 0 or less gets its own message from the transient core ("Simulate for" must be greater than zero)
   if (kind === 'tran' && n(params.stop, 0.2) > 0 && n(params.start, 0) >= n(params.stop, 0.2)) throw new Error('"Start saving at" must be earlier than the stop time, or nothing is kept. Fix it in the setup (F6).');
