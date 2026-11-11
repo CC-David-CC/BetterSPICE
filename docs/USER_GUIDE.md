@@ -97,7 +97,9 @@ and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the insp
   **Ctrl** a tenth of a step. A value stays inside the field's limits and never crosses zero. A line under the field
   shows the keys and the default.
 - **Right-click a part**: Edit value…, Assign model…, Quick model… (not for resistors and capacitors), Copy, Duplicate,
-  Rotate, Mirror, Delete, Add probe (or Remove probe), Create module from selection, Properties. Right-click a wire
+  Rotate, Mirror, Delete, Add probe (or Remove probe), Create module from selection, Properties. On a pin of a part
+  with three or more pins it adds **Probe this pin's current** (the current into that pin, `I Q1 B`); on a point the pin
+  shares with another part (the base resistor's end), that part's menu offers **Probe the current into Q1 B**. Right-click a wire
   for Add probe, Add to logic analyzer…, Rename net… / Add net label…, Highlight net and Select connected.
 - **View**: wheel zooms at the cursor. Middle or right drag pans, and so does a two-finger scroll. **F** fits.
   The **Overview** button opens a minimap.
@@ -115,7 +117,8 @@ files start at the operating point). Each document tab keeps its own live state:
 stopped.
 
 - **Speed**: the toolbar **Timebase** sets simulated time per real second, 1 ps/s to 10 s/s. The slider spans 1 to
-  1000 of the unit picked next to it (ps, ns, µs, ms, s); type a number in that unit, or a value with a unit
+  1000 of the unit picked next to it (ps, ns, µs, ms, s), and a drag past either end rolls on into the next or the
+  previous unit (1000 ns, then 1.1 µs); type a number in that unit, or a value with a unit
   ("500 ps", "2u") to switch. At ns / ps timebases the live engine's step shrinks to match. The **Current** slider only changes how fast the current dots move (0.01× to 100×, `[` / `]`); **Fit**
   tunes it to the selected part's current, so a quiet branch becomes visible.
 - **Live look** (**View → Live look**): **New** or **Classic**. New is the default (from 0.4.1 also on a copy that
@@ -151,7 +154,8 @@ stopped.
   - While Balanced or Fast changes anything, the banner says **Reduced accuracy**, what is changed, and offers
     **Back to Exact**. Switching circuits whose edges set the step (PWM) can still run slower than the timebase in Fast;
     the banner then says so too.
-- **Probes**: **P** then click a net (voltage) or a part (current), or select a part → **Add to scope**. Probes
+- **Probes**: **P** then click a net (voltage) or a part (current), or select a part → **Add to scope**. On a part with
+  three or more pins, a click on a pin's lead (next to the pin, not on its end) probes the current into that pin. Probes
   appear in the Scope tab with their colour and live value.
 - **Probe suggestions**: in a circuit that has no probes, the first scope offers up to four key nets as chips with live
   values: an output or labelled net, the switching node, an inductor current and the input rail. Hold the pointer over a
@@ -497,8 +501,10 @@ Total harmonic distortion is not a measurement here: it is in the FFT view.
 ### Keep as reference
 
 **Keep as reference** (Analysis toolbar) keeps the transient, DC sweep or AC sweep on screen. Later runs of the same
-kind draw it dashed behind their own traces, and the hover readout shows the difference of each trace to it. **Clear
-reference** removes it. It is not saved with the circuit.
+kind draw it dashed behind their own traces, and the hover readout shows the difference of each trace to it. Up to five
+runs are kept at once, as Ref 1 to Ref 5, each in its own colour (traces named `Ref 2 · V out`). Each has a chip next
+to the button: click it to hide or show that run, its **×** deletes it. A sixth kept run takes the place of the oldest.
+Opening or starting another circuit clears them. They are not saved with the circuit. The report draws the last one shown.
 
 Agents reach all of this with the `tolerance` and `measure` tools and the `named` result of `get_measurements`
 ([AGENT_API.md](AGENT_API.md#tolerance-analysis)).

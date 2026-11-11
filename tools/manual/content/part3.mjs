@@ -24,9 +24,9 @@ ${tbl(['Circuit', 'Starts'], [
 <h3>Timebase and speed</h3>
 <p>The timebase sets how much simulated time passes per real second. A 50 Hz mains waveform is unreadable at real time on a screen, but at 10 ms per second one cycle takes two real seconds.</p>
 ${fields([
-  ['Timebase slider', '1 to 1000 of the chosen unit, per second', 'from the circuit, else 10 ms/s', 'Drags within the chosen unit and snaps to 1, 2 and 5 near each decade.'],
+  ['Timebase slider', '1 to 1000 of the chosen unit, per second', 'from the circuit, else 10 ms/s', 'Drags within the chosen unit and snaps to 1, 2 and 5 near each decade. A drag past the right end rolls on into the next unit (1000 ns, then 1.1 µs and on), past the left end into the one before.'],
   ['Timebase field', 'a number, or a number with a unit', '', '<code>20</code> means 20 of the chosen unit. <code>20n</code>, <code>20 ns</code>, <code>1e-8</code> and <code>2m</code> are absolute and switch the unit. Enter applies, Esc cancels.'],
-  ['Unit', 'ps, ns, µs, ms, s', '', 'Changing the unit keeps the number shown and rescales it.'],
+  ['Unit', 'ps, ns, µs, ms, s', '', 'A new unit lands next to the old value: a unit up starts at 1 of it, a unit down at 1000 of it.'],
   ['Range', '1 ps/s to 10 s/s', '', 'Slower than 1 ps/s or faster than 10 s/s is clamped.'],
 ])}
 ${tbl(['Key', 'Speed preset', 'Good for'], [
@@ -135,6 +135,8 @@ ${tbl(['How', 'Probe', 'Label'], [
   ['Meter probe tool ' + k('Shift+P') + ', click a wire or part', 'The same probes as the probe tool, with the live value shown in the tag on the schematic', '<code>V OUT 4.98 V</code>'],
   ['Probe tool, click near a pin', 'The voltage at that pin', '<code>V U1 pin 2</code>'],
   ['Probe tool, click the body of a two-pin part', 'The current through it', '<code>I R1</code>'],
+  ['Probe tool, click the lead of a pin of a part with three or more pins (next to the pin, not on its end)', 'The current into that pin', '<code>I Q1 B</code>'],
+  ['Right-click a pin of a part with three or more pins, <b>Probe this pin’s current</b>', 'The current into that pin. On a point the pin shares with another part, that part’s menu offers it as <b>Probe the current into Q1 B</b>', '<code>I Q1 B</code>'],
   ['Inspector, <b>Add to scope</b>', 'The voltage across a two-pin part, or at pin 1 of a one-pin part', '<code>V C1</code>'],
   ['Right-click a part, <b>Add probe</b>', 'The current through a two-pin part, otherwise the voltage at pin 1', '<code>I C1</code>'],
   ['Right-click a wire, <b>Add probe (scope)</b>', 'The net voltage', '<code>V net</code>'],
@@ -566,7 +568,7 @@ ${tbl(['Measurement', 'What it reads'], [
 ])}
 <p>Rise, fall, overshoot and settling take the first and last value of the window as the two levels when the window holds one clean step (they differ by at least half the swing). Otherwise rise and fall use the minimum and maximum, and overshoot and settling say the window holds no single step. Start the window before the edge and end it after the output has settled. A limit on a value that cannot be measured counts as a FAIL and the row says why. Total harmonic distortion is not a measurement here. It is in the FFT.</p>
 <h3>Keep as reference</h3>
-<p><b>Keep as reference</b> in the Analysis toolbar keeps the transient, DC sweep or AC sweep on screen. Later runs of the same kind draw it dashed behind their own traces, and the hover readout shows the difference of each trace to it. <b>Clear reference</b> removes it. It is not saved with the circuit.</p>
+<p><b>Keep as reference</b> in the Analysis toolbar keeps the transient, DC sweep or AC sweep on screen. Later runs of the same kind draw it dashed behind their own traces, and the hover readout shows the difference of each trace to it. Up to five runs are kept at once, as Ref 1 to Ref 5, each in its own colour: its traces are named <code>Ref 2 · V out</code>. Each kept run has a chip next to the button: click it to hide or show that run, and its <b>×</b> deletes it. A sixth kept run takes the place of the oldest. Opening or starting another circuit clears them. They are not saved with the circuit, and the report draws the last one shown.</p>
 ${fig('ref-kept', 'An RC charge after the capacitor was changed: the first run kept as the dashed reference, and the readout with the difference to it.')}
 <h3>Fit Y in the Analysis view</h3>
 <p>With <b>Fit Y</b> on, zooming in time also rescales each pane vertically, so a small part of a large signal fills the pane. The button in the plot toolbar is lit, and a flag in the corner of the plot names the scale in use.</p>

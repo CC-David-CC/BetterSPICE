@@ -316,15 +316,16 @@ T('howto-sim', 'Set a pass or fail limit on a result', ['measurement', 'pass fai
   seeAlso: `${ref('analysis-view#Measurements')}.`,
 }),
 T('howto-sim', 'Compare a run with an earlier one', ['reference', 'before and after', 'compare runs', 'keep a trace', 'difference'], {
-  goal: 'Keep one result on screen and see how a change moves the next one.',
+  goal: 'Keep results on screen and see how a change moves the next one.',
   steps: [
     'Run a transient, DC sweep or AC sweep.',
     'Click <b>Keep as reference</b> in the Analysis toolbar.',
     'Change the circuit, for example a capacitor value, and run the same analysis again.' + see('The kept traces are drawn dashed behind the new ones.'),
     'Hold the pointer over the plot.' + see('The readout shows the difference of each trace to the reference.'),
-    'Click <b>Clear reference</b> when you are done.',
+    'Keep more runs the same way (up to five, each in its own colour). Click a run’s chip to hide or show it.',
+    'Click the <b>×</b> on a chip to delete that run when you are done.',
   ],
-  result: 'The reference is not saved with the circuit. Only runs of the same kind are drawn against it.',
+  result: 'The kept runs are not saved with the circuit. Only runs of the same kind are drawn against them.',
   seeAlso: `${ref('analysis-view#Keep as reference')}.`,
 }),
 T('howto-sim', 'See where the power goes in a circuit', ['energy', 'power flow', 'losses', 'efficiency', 'heat', 'where does the power go'], {
