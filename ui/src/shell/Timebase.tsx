@@ -8,15 +8,8 @@ import { eng } from './format';
 import { dt as liveDt, dtBase, liveQuality, liveRate, liveSimplified, running, setLiveQuality } from '@/state/sim';
 import type { LiveQuality } from '@/engine/live/protocol';
 
-/** Timebase (simulated seconds per real second): 1 ps/s ... 10 s/s. The slider spans 1 ... 1000 of the chosen unit. */
-const TB_UNITS: [string, number][] = [['ps', 1e-12], ['ns', 1e-9], ['µs', 1e-6], ['ms', 1e-3], ['s', 1]];
-const TB_MIN = 1e-12, TB_MAX = 10;
-/** the unit a timebase reads best in (1 ... 999 of it) */
-function tbUnitFor(v: number): number {
-  let u = TB_UNITS[0][1];
-  for (const [, m] of TB_UNITS) if (v >= m * 0.9995) u = m;
-  return u;
-}
+import { TB_UNITS, TB_MIN, TB_MAX, tbUnitFor, snapMant, tbSpan, rollTimebase, dragLg } from './timebaseRoll';
+
 /** unit picked in the selector (or by typing a value with a prefix); kept while the timebase stays within 1 ... 1000 of it */
 const tbPick = signal<number | null>(null);
 export const tbUnit = computed(() => {
@@ -26,12 +19,6 @@ export const tbUnit = computed(() => {
 export const tbName = (u: number) => TB_UNITS.find(x => x[1] === u)?.[0] ?? 's';
 /** clean float noise: 2e-9 stays 2e-9, not 2.0000000000000003e-9 */
 const tbClean = (v: number) => Math.max(TB_MIN, Math.min(TB_MAX, Number(v.toPrecision(4))));
-/** slider position (log10 of the value in the unit, 0 ... 3) -> value in the unit, snapped to 1 / 2 / 5 near each decade */
-function snapMant(lg: number): number {
-  const v = Math.pow(10, lg), dec = Math.pow(10, Math.floor(lg + 1e-9));
-  for (const m of [1, 2, 5, 10]) if (Math.abs(v - m * dec) / (m * dec) < 0.04) return m * dec;
-  return Number(v.toPrecision(2));
-}
 /** A new unit in the selector lands next to the old timebase, not 1000 times away (200 ns to "µs" was 200 µs/s): a unit up
  *  starts at its lowest (1 µs), a unit down at its highest (1000 ns, the slider's right end). */
 export function unitStep(from: number, to: number): number {
@@ -67,13 +54,41 @@ function TimebaseInput() {
     onKeyDown={e => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); if (e.key === 'Escape') { cancelled.current = true; setEdit(null); (e.currentTarget as HTMLInputElement).blur(); } e.stopPropagation(); }} />;
 }
 
+/** The slider's drag is the timebase's own (not the browser's): a drag past either end rolls on into the next or previous
+ *  unit (timebaseRoll.ts), where the browser's slider stops at 1000 ns. A click on the track jumps there, as before. */
+const THUMB = 16;
+let drag: { lg: number; x: number; id: number } | null = null;
+function slideStart(e: PointerEvent) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  const el = e.currentTarget as HTMLInputElement, r = el.getBoundingClientRect(), u = tbUnit.peek(), span = tbSpan(u);
+  el.setPointerCapture(e.pointerId);
+  const track = Math.max(1, r.width - THUMB), cur = Math.log10(speed.peek() / u) / span;
+  const atThumb = Math.abs(e.clientX - (r.left + THUMB / 2 + cur * track)) <= THUMB / 2 + 2;
+  const frac = Math.max(0, Math.min(1, (e.clientX - r.left - THUMB / 2) / track));
+  drag = { lg: atThumb ? Math.log10(speed.peek()) : Math.log10(u) + frac * span, x: e.clientX, id: e.pointerId };
+  if (!atThumb) { const t = rollTimebase(drag.lg, u); setTimebase(t.value, t.unit); }
+}
+function slideMove(e: PointerEvent) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const el = e.currentTarget as HTMLInputElement, u = tbUnit.peek();
+  drag.lg = dragLg(drag.lg, e.clientX - drag.x, el.getBoundingClientRect().width - THUMB, u); drag.x = e.clientX;
+  const t = rollTimebase(drag.lg, u);
+  // (the unit a roll lands in is kept: 1000 ns rolls into µs and stays there while the drag goes on)
+  setTimebase(t.value, t.unit);
+}
+function slideEnd(e: PointerEvent) {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag = null; try { (e.currentTarget as HTMLInputElement).releasePointerCapture(e.pointerId); } catch { /* already released */ }
+}
+
 export function Timebase() {
-  const u = tbUnit.value, hi = Math.log10(Math.min(1000, TB_MAX / u));
+  const u = tbUnit.value, hi = tbSpan(u);
   return (
-    <div class="speedgrp" role="group" aria-label="Simulation speed" title="Timebase: simulated time per real second (drag within the unit, pick the unit, or type a value)">
+    <div class="speedgrp" role="group" aria-label="Simulation speed" title="Timebase: simulated time per real second (drag the slider, past its ends into the next unit, pick the unit, or type a value)">
       <small>Timebase</small>
       <input type="range" class="speed-range" aria-label="Timebase slider" min={0} max={hi} step={0.005}
-        value={Math.log10(speed.value / u)} onInput={e => setTimebase(snapMant(Number((e.currentTarget as HTMLInputElement).value)) * u, u)} />
+        value={Math.log10(speed.value / u)} onPointerDown={slideStart} onPointerMove={slideMove} onPointerUp={slideEnd} onPointerCancel={slideEnd} onInput={e => setTimebase(snapMant(Number((e.currentTarget as HTMLInputElement).value)) * u, u)} />
       <TimebaseInput />
       <select class="simfield speed-unitsel" aria-label="Timebase unit" value={String(u)}
         onChange={e => { const nu = Number((e.currentTarget as HTMLSelectElement).value); setTimebase(unitStep(u, nu), nu); }}>
