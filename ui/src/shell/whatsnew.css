@@ -1,0 +1,12 @@
+/* What's new: brand ground and surface, one accent, hairlines, 2 px corners, no shadows. */
+.dlg.whatsnew { width: 560px; max-width: calc(100vw - 40px); border-top: 2px solid var(--accent); }
+.whatsnew .wn-h { display: flex; align-items: center; gap: 10px; padding: 16px 22px 0; color: var(--text); }
+.whatsnew .wn-ver { font-size: 12px; font-weight: 600; color: var(--accent-text); border: 1px solid var(--rule); border-radius: var(--radius-pill); padding: 1px 8px; font-variant-numeric: tabular-nums; }
+.whatsnew .wn-h .x { margin-left: auto; color: var(--muted); font-size: 12px; }
+.whatsnew .wn-title { margin: 12px 22px 4px; font-size: 20px; font-weight: 700; }
+.whatsnew .wn-list { list-style: none; margin: 0; padding: 4px 22px 14px; overflow: auto; }
+.whatsnew .wn-list li { display: grid; grid-template-columns: 9px minmax(0, 1fr); column-gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--rule); line-height: 1.45; }
+.whatsnew .wn-list li:last-child { border-bottom: 0; }
+.whatsnew .wn-list li::before { content: ''; width: 5px; height: 5px; margin-top: 7px; background: var(--accent); border-radius: var(--radius-surface); grid-row: 1 / span 2; }
+.whatsnew .wn-list b { font-weight: 600; color: var(--text); }
+.whatsnew .wn-list span { color: var(--muted); font-size: 13px; }

@@ -1,0 +1,37 @@
+// "What's new" after an update (ui/src/shell/whatsnew.ts). Run: node --test ui/tests/whatsnew.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+register('./ts-hooks.mjs', import.meta.url);
+const { WHATS_NEW, plainVersion, notesFor, toShowAtStart } = await import('../src/shell/whatsnew.ts');
+
+test('versions are read from the forms the app writes', () => {
+  assert.equal(plainVersion('0.4.0'), '0.4.0');
+  assert.equal(plainVersion('v0.4.0'), '0.4.0');
+  assert.equal(plainVersion('0.4.0-beta.2'), '0.4.0');
+  assert.equal(plainVersion('0.4.0 (browser)'), '0.4.0');
+  assert.equal(plainVersion(''), '');
+  assert.equal(plainVersion(null), '');
+});
+
+test('shown on the first start after the version changed, once', () => {
+  assert.equal(toShowAtStart('0.3.8', '0.4.0')?.version, '0.4.0');
+  assert.equal(toShowAtStart(null, '0.4.0')?.version, '0.4.0');      // an install from before this note existed
+  assert.equal(toShowAtStart('0.4.0', '0.4.0'), null);                // seen
+  assert.equal(toShowAtStart('v0.4.0', '0.4.0-beta'), null);
+  assert.equal(toShowAtStart('0.4.0', '0.4.1'), null);                // a patch without notes shows nothing
+  assert.equal(toShowAtStart('0.3.8', ''), null);                     // no version known yet
+});
+
+test('0.4.0 lists the new features in plain words', () => {
+  const r = notesFor('0.4.0');
+  assert.ok(r && r === WHATS_NEW[0], 'newest first');
+  const titles = r.items.map(i => i.title.toLowerCase()).join(' | ');
+  for (const w of ['live look', 'library', 'inspector', 'probe', 'maximum step', 'oscillator', 'threads']) assert.match(titles, new RegExp(w), w);
+  for (const it of r.items) {
+    const text = `${it.title} ${it.text}`;
+    // the UI writing rules: no em dashes, no semicolons, no exclamation marks
+    assert.doesNotMatch(text, /[\u2014;!]/, text);
+    assert.ok(it.text.length < 240, `short: ${it.title}`);
+  }
+});
