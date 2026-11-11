@@ -2,7 +2,7 @@
 // schematic picture, part list with parameters and model sources, operating point, every probe's waveform with
 // measurements, diagnostics and engine version. Print to PDF from the browser.
 import { diags, runAnalysis, engineName } from '@/shell/adapters';
-import { analysisParams, analysisResults, reference } from '@/panels/analysis/state';
+import { analysisParams, analysisResults, references } from '@/panels/analysis/state';
 import { defaultChoice, reportOptions, sessionRan, type ReportChoice } from './options';
 import { eng, parseEng } from '@/shell/format';
 import { downloadText } from '@/shell/files';
@@ -58,7 +58,7 @@ async function nativeReport(choice: ReportChoice): Promise<string | null> {
     // the whole circuit with its unsaved sheet edits (C.serialize() leaves out the contents of sheets kept in files, so the
     // report read the old ones from disk), as get_report sends it; the CLI draws the schematic when the editor cannot
     // the sections, whether to run what is missing, what the session has run, the kept reference and the app's theme
-    const options = reportOptions(choice, sessionRan(Object.keys(analysisResults.peek())), theme.peek(), { fftWindow: analysisParams.peek().fft?.window, reference: reference.peek() });
+    const options = reportOptions(choice, sessionRan(Object.keys(analysisResults.peek())), theme.peek(), { fftWindow: analysisParams.peek().fft?.window, reference: references.peek().filter(x => x.on).slice(-1)[0] ?? null });
     return await invoke<string>('report', { json: JSON.stringify(engineDoc()), path: C.filePath.peek() ?? undefined, schematicSvg: svg || undefined, options });
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);

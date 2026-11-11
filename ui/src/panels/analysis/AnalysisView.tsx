@@ -21,7 +21,7 @@ import { ALL_BUDGET } from './tranCore';
 
 /** 2.7 GB, 240 MB */
 const fmtBytes = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);
-import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, reference, keepReference, clearReference, runNotice, acceptFasterRun, keepSlowRun, preRun, confirmPreRun, fasterPreRun, cancelPreRun } from './state';
+import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, references, keepReference, toggleReference, dropReference, runNotice, acceptFasterRun, keepSlowRun, preRun, confirmPreRun, fasterPreRun, cancelPreRun } from './state';
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
 import { existingProbe } from '@/editor/menu';
@@ -86,8 +86,8 @@ export const prettyName = (name: string) => prettyNetText(name, root.peek());
 /** `colours`: chosen trace colours by series name (the Analysis plot menu); both panes of a series share it. */
 export function bodePanes(b: BodeResult, colours?: Record<string, string>): Pane[] {
   return [
-    { series: b.series.map(s => ({ name: `|${s.name}|`, unit: 'dB', values: s.magDb, color: colours?.[s.name] ?? (s.ref ? 'var(--muted)' : undefined), ...(s.ref ? { ref: true } : {}) })), yLabel: 'dB' },
-    { series: b.series.map(s => ({ name: `∠${s.name}`, unit: '°', values: s.phaseDeg, color: colours?.[s.name] ?? (s.ref ? 'var(--muted)' : undefined), ...(s.ref ? { ref: true } : {}) })), yLabel: '°' },
+    { series: b.series.map(s => ({ name: `|${s.name}|`, unit: 'dB', values: s.magDb, color: colours?.[s.name] ?? s.color ?? (s.ref ? 'var(--muted)' : undefined), ...(s.ref ? { ref: true, ...(s.refOf ? { refOf: `|${s.refOf}|` } : {}) } : {}) })), yLabel: 'dB' },
+    { series: b.series.map(s => ({ name: `∠${s.name}`, unit: '°', values: s.phaseDeg, color: colours?.[s.name] ?? s.color ?? (s.ref ? 'var(--muted)' : undefined), ...(s.ref ? { ref: true, ...(s.refOf ? { refOf: `∠${s.refOf}` } : {}) } : {}) })), yLabel: '°' },
   ];
 }
 
@@ -257,13 +257,13 @@ function AnalysisBody({ popout }: { popout?: number }) {
     // "All signals" on a board-sized circuit is thousands of traces (seconds per redraw, an unreadable legend):
     // the first ALL_CAP are drawn and the note says how many there are; AC leaves out nodes at the engine floor (rails)
     // the kept reference run is drawn dashed behind the plotted traces (not among "All signals")
-    if (r.kind === 'ac') return { ...r.bode, series: all && r.bode.all ? r.bode.all.filter(acLive).slice(0, ALL_CAP) : [...r.bode.series, ...refBode(reference.value, r)] };
+    if (r.kind === 'ac') return { ...r.bode, series: all && r.bode.all ? r.bode.all.filter(acLive).slice(0, ALL_CAP) : [...r.bode.series, ...refBode(references.value, r)] };
     if (listWaves) {
       const on = new Set(pickedNames(listWaves.all!, listWaves.series, pick));
       return { ...listWaves, series: listWaves.all!.flatMap((s, i) => (on.has(s.name) ? [s.color ? s : { ...s, color: signalColour(i, dark) }] : [])).slice(0, MAX_PLOT) };
     }
-    return { ...r.waves, series: [...r.waves.series, ...refTraces(reference.value, r)] };
-  }, [r, all, reference.value, pick, dark]);
+    return { ...r.waves, series: [...r.waves.series, ...refTraces(references.value, r)] };
+  }, [r, all, references.value, pick, dark]);
   /** what a trace is called in the legend: its chosen name, else the pretty engine name. A Bode series keeps its |…| / ∠… wrapper. */
   const labelOf = (name: string) => {
     if (r?.kind === 'ac') {
@@ -620,8 +620,14 @@ function AnalysisBody({ popout }: { popout?: number }) {
         {isTran && <button class="tb" title={all ? 'All signals plots every net and part: turn it off (Probes only) to choose traces' : 'Add or remove traces on the plot: nets and parts'} aria-label="Add or remove traces" aria-haspopup="menu" disabled={!canPick}
           onClick={e => { const b = (e.currentTarget as HTMLElement).getBoundingClientRect(); setPicker(picker ? null : { x: b.left, y: b.bottom + 4, doc: (e.currentTarget as Node).ownerDocument ?? document }); }}><Icon name="plus" /></button>}
         {viewMode.value === 'split' && <button class="tb" title="Add a probe (probe tool, P): its trace joins the plot after a run" aria-label="Add a probe" onClick={() => setTool('probe')}><Icon name="probe" /></button>}
-        <button class="btn2 sm" title="Keep this result as the reference: later runs draw it dashed, with the difference in the readout" disabled={!r || !['tran', 'dc', 'ac'].includes(r.kind) || analysisBusy.value} onClick={keepReference}>Keep as reference</button>
-        {reference.value && <button class="btn2 sm on" title={`Reference: ${reference.value.label}. Click to remove it from the plot`} onClick={clearReference}>Clear reference</button>}
+        <button class="btn2 sm" title="Keep this result as a reference (up to 5): later runs draw it dashed, with the difference in the readout" disabled={!r || !['tran', 'dc', 'ac'].includes(r.kind) || analysisBusy.value} onClick={keepReference}>Keep as reference</button>
+        {[...references.value].sort((a, b) => a.name.localeCompare(b.name)).map(ref => (
+          <span key={ref.name} class={'an-ref' + (ref.on ? ' on' : '')}>
+            <button class="an-ref-tog" aria-pressed={ref.on} title={`${ref.name}: ${ref.label}. Click to ${ref.on ? 'hide' : 'show'} it on the plot`} onClick={() => toggleReference(ref.name)}>
+              <i style={{ borderColor: ref.color }} />{references.value.length > 2 ? ref.name.replace('Ref ', '') : ref.name}</button>
+            <button class="an-ref-x" aria-label={`Delete ${ref.name}`} title={`Delete ${ref.name}`} onClick={() => dropReference(ref.name)}>×</button>
+          </span>
+        ))}
         <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!view} onClick={() => zoomBy(1)}><Icon name="zin" /></button>
         <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!view} onClick={() => zoomBy(-1)}><Icon name="zout" /></button>
         <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => { anCursors.value = !cursors; }}><Icon name="cursor" /></button>

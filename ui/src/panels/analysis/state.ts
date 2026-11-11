@@ -15,7 +15,7 @@ import { defaultStepParam, stepValues } from './engineRun';
 import { noiseDefaults } from './noisePz';
 import { loopDefaults, breakFromClick } from './loopGain';
 import { setupProblem } from './setup-check';
-import { referenceOf, type Reference } from './reference';
+import { referenceOf, addReference, MAX_REFS, type Reference } from './reference';
 import { LONG_RUN_S, estimateRun, projectFromProgress, fasterOffer, fmtDuration, type Offer } from './estimate';
 import { usPerStep } from '@/shell/adapters';
 import { analysisProgress } from './engineRun';
@@ -65,18 +65,23 @@ function setupWords(kind: AnalysisKind, p: Params): string {
   return '';
 }
 export const analysisBusy = signal(false);
-/** The kept reference run (Keep as reference): later runs of its kind draw it dashed. Belongs to the open circuit. */
-export const reference = signal<Reference | null>(null);
+/** The kept reference runs (Keep as reference, up to MAX_REFS): later runs of their kind draw the shown ones dashed,
+ *  each in its colour. They belong to the open circuit: a new or opened circuit clears them. */
+export const references = signal<Reference[]>([]);
 export function keepReference() {
   const r = analysisResult.peek(), lr = lastRun.peek();
   const when = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const ref = referenceOf(r, `${KIND_LABEL[r?.kind ?? 'tran']}${lr?.desc ? ` ${lr.desc}` : ''}, ${when}`);
-  if (!ref) { showToast('Nothing to keep: run a transient, DC sweep or AC sweep first.', 4000); return; }
-  reference.value = ref;
-  showToast(`Kept ${ref.label} as the reference. Later runs draw it dashed.`, 4000);
+  const res = addReference(references.peek(), (name, color) => referenceOf(r, `${KIND_LABEL[r?.kind ?? 'tran']}${lr?.desc ? ` ${lr.desc}` : ''}, ${when}`, name, color));
+  if (!res.added) { showToast('Nothing to keep: run a transient, DC sweep or AC sweep first.', 4000); return; }
+  references.value = res.refs;
+  showToast(`Kept ${res.added.label} as ${res.added.name}.${res.dropped ? ` ${res.dropped.name} made room (${MAX_REFS} at most).` : ''} Later runs draw it dashed.`, 4000);
 }
-export function clearReference() { reference.value = null; }
-onChange(e => { if (e.kind === 'load' && reference.peek()) reference.value = null; });
+/** Show or hide one reference's traces. */
+export function toggleReference(name: string) { references.value = references.peek().map(x => (x.name === name ? { ...x, on: !x.on } : x)); }
+/** Delete one reference. */
+export function dropReference(name: string) { references.value = references.peek().filter(x => x.name !== name); }
+export function clearReference() { references.value = []; }
+onChange(e => { if (e.kind === 'load' && references.peek().length) references.value = []; });
 /** Message of the last failed run (null after a successful one). */
 export const analysisError = signal<string | null>(null);
 /** The Diags of the failed run behind analysisError (part, time, the convergence-aids note), when the engine gave them. */

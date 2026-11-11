@@ -2,7 +2,7 @@
 import type { TolResult } from './tolerance';
 export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol' | 'noise' | 'pz' | 'loop';
 
-export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string; /** the kept reference run's trace: drawn dashed, with a delta in the readout */ ref?: boolean }
+export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string; /** the kept reference run's trace: drawn dashed, with a delta in the readout */ ref?: boolean; /** a reference trace: the live trace it compares with */ refOf?: string }
 /** x axis values in `t` (time, frequency or swept value). `series` is what the plot shows: the circuit's probes and
  *  the cross-probed traces; `all` is every signal the engine returned (the "All signals" view), absent when the run
  *  only computed the probed ones. */
@@ -11,7 +11,7 @@ export interface Waves { t: Float32Array | Float64Array | number[]; xUnit?: stri
    *  the lowest and highest value in it) on its own coarser axis, the probes at every step on `t` */
   allT?: Float32Array | Float64Array | number[] }
 
-export interface BodeSeries { name: string; magDb: Float64Array; phaseDeg: Float64Array; ref?: boolean }
+export interface BodeSeries { name: string; magDb: Float64Array; phaseDeg: Float64Array; ref?: boolean; refOf?: string; color?: string }
 export interface BodeResult { f: Float64Array; series: BodeSeries[]; all?: BodeSeries[] }
 export interface OpResult { rows: { name: string; value: number; unit: string }[] }
 

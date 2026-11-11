@@ -623,7 +623,7 @@ export function WaveView(props: WaveViewProps) {
   // a kept reference trace's row also says how far the live trace is from it ("Δ +12.3 mV"): live minus reference
   const refDelta = (s: Series, v: number, at: number) => {
     if (!s.ref || !isFinite(v)) return '';
-    const base = allSeries.find(o => !o.s.ref && s.name.replace(REF_PREFIX, '') === o.s.name);
+    const target = s.refOf ?? s.name.replace(REF_PREFIX, ''), base = allSeries.find(o => !o.s.ref && target === o.s.name);
     const b = base ? interpAt(x, base.s.values, at) : NaN;
     return isFinite(b) ? `  Δ ${b - v >= 0 ? '+' : '−'}${eng(Math.abs(b - v), s.unit, 3)}` : '';
   };

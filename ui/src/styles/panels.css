@@ -314,6 +314,15 @@ div.diag-row { cursor: pointer; }
 .chip.an-livenote { color: var(--warn); border-color: var(--warn); flex: none; max-width: 100%; white-space: normal; }
 .an-tools { flex: none; height: 36px; display: flex; align-items: center; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--rule); min-width: 0; }
 .an-tools .tb { width: 30px; height: 28px; }
+/* kept reference runs (Keep as reference): one chip each, click shows or hides it, x deletes it */
+.an-ref { flex: none; display: inline-flex; align-items: center; height: 24px; margin-left: 4px; border: 1px solid var(--rule); border-radius: var(--radius-surface); }
+.an-ref button { height: 22px; border: 0; background: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.an-ref.on button.an-ref-tog { color: var(--text); }
+.an-ref-tog { display: inline-flex; align-items: center; gap: 5px; padding: 0 4px 0 7px; white-space: nowrap; }
+.an-ref-tog i { width: 14px; border-top: 2px dashed; opacity: .35; }
+.an-ref.on .an-ref-tog i { opacity: 1; }
+.an-ref-x { padding: 0 6px 0 2px; }
+.an-ref button:hover { color: var(--text); }
 .an-hint { margin-left: 12px; color: var(--muted); font-size: 11px; white-space: nowrap; }
 @media (max-width: 1600px) { .an-hint, .an-meta { display: none; } }
 /* run in flight: progress bar (ngspice percentage, or an indeterminate sweep) + elapsed time */
