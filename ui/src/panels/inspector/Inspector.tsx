@@ -143,9 +143,9 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
   const vp = CATALOG[part.type]?.variantParams?.[part.variant ?? ''] ?? {}, cp = CATALOG[part.type]?.params ?? {};
   const placed = [d.key, d.canon].map(k => (k ? vp[k] ?? cp[k] : undefined)).find(x => x !== undefined);
   const dflt: unknown = placed ?? (ut !== undefined ? undefined : d.def);
-  const changedOf = (p: Part) => !(ut !== undefined && isUnsetRaw(p.p?.[d.key])) && differs(p.p?.[d.key], dflt);
-  // (a vendor model's values are that part's own: no reset to the generic part's)
-  const changed = !part.p?.model && (many ?? [part]).some(changedOf);
+  // (a vendor model's values are that part's own: no reset to the generic part's, also not as one of several selected)
+  const changedOf = (p: Part) => !p.p?.model && !(ut !== undefined && isUnsetRaw(p.p?.[d.key])) && differs(p.p?.[d.key], dflt);
+  const changed = (many ?? [part]).some(changedOf);
   const dfltText = dflt === undefined ? (ut ?? '') : typeof dflt === 'number' ? (isFinite(dflt) ? engNum(dflt, d.unit ?? '', 4) : '∞') : String(dflt);
   const reset = () => applyOps((many ?? [part]).filter(changedOf).map(p => ({ op: 'set' as const, id: p.id, key: d.key, value: dflt })), 'user',
     { summary: `${d.label} of ${(many ?? [part]).map(p => p.id).join(', ')} back to the default${dfltText ? ` (${dfltText})` : ''}` });
