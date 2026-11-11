@@ -54,6 +54,15 @@ function partProbe(id: string): BscProbe | null {
   if (part.pins.length === 2 && part.type !== 'gnd') return { label: `I ${part.id}`, kind: 'i', part: part.id };
   return netProbe(part.pins[0]);
 }
+/** The current probe of pin `k` of a part with three or more pins ("I Q1 B", "I U1 pin 3"): the current into that pin
+ *  (the probe's "pin", docs/ARCHITECTURE.md). Null for a part with fewer pins (its one current is "Add probe"). */
+export function pinCurrentProbe(id: string, k: number): BscProbe | null {
+  const part = C.doc.peek().parts.find(p => p.id === id);
+  if (!part || part.type === 'gnd' || part.pins.length < 3 || !(k >= 0 && k < part.pins.length)) return null;
+  const nm = CATALOG[part.type]?.pinNames(part.variant, part.p)?.[k];
+  const name = nm && nm !== String(k + 1) && !/^\d+$/.test(nm) ? nm.toUpperCase() : `pin ${k + 1}`;
+  return { label: `I ${part.id} ${name}`, kind: 'i', part: part.id, pin: k };
+}
 /** Add a scope probe for a part (see partProbe). */
 export function probePart(id: string) { const p = partProbe(id); if (p) probeOnce(p); }
 
@@ -195,7 +204,7 @@ function groundItems(part: BscPart, x: number, y: number): Item[] {
 }
 
 /** Show the part context menu at host-relative CSS px. */
-export function showPartMenu(host: HTMLElement, x: number, y: number, partId: string) {
+export function showPartMenu(host: HTMLElement, x: number, y: number, partId: string, pins: { id: string; k: number }[] = []) {
   if (!C.selection.peek().includes(partId)) C.select([partId]);
   const part = C.doc.peek().parts.find(p => p.id === partId);
   const items: Item[] = [
@@ -216,6 +225,15 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
       const want = partProbe(partId), have = want ? existingProbe(want) : undefined;
       return have ? [[`Remove probe ${have.label}`, '', () => C.applyOps({ op: 'del', ids: ['p:' + have.label] })]] : [['Add probe', '', () => probePart(partId)]];
     })(),
+    // a right click on a pin of a part with three or more pins: the current into that pin (Ib of a transistor); on a
+    // point it shares with another part (the base resistor's end), that part's menu offers it too
+    ...pins.flatMap(({ id, k }): Item[] => {
+      const want = pinCurrentProbe(id, k), have = want ? existingProbe(want) : undefined;
+      if (!want) return [];
+      const pinName = want.label.slice(`I ${id} `.length);
+      return have ? [[`Remove probe ${have.label}`, '', () => C.applyOps({ op: 'del', ids: ['p:' + have.label] })]]
+        : [[id === partId ? "Probe this pin's current" : `Probe the current into ${id} ${pinName}`, '', () => probeOnce(want)]];
+    }),
     ['Create module from selection…', 'Ctrl G', () => { openModuleDialog(); }],
     ['Properties', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }],
   ];

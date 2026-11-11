@@ -27,7 +27,7 @@ import { latinKey, fieldOwnsKey } from './keymap';
 import { isRated, figures, overOf } from './rating';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
-import { showProbeMenu, showPartMenu, showNetMenu, showCanvasMenu, showGraphicMenu, editGraphicText, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
+import { showProbeMenu, showPartMenu, pinCurrentProbe, showNetMenu, showCanvasMenu, showGraphicMenu, editGraphicText, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
 import { showModulePins } from '../panels/modules/state';
 import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
@@ -2036,10 +2036,12 @@ export class Editor {
           const hit = this.hitTest(sx, sy);
           if (hit && isWireId(hit)) { const w = parseWireId(hit)!; showNetMenu(this.host, sx, sy, [w[0], w[1]], this.netDisplayAt([w[0], w[1]])); }
           else if (hit && /^(l|pw|g|po):/.test(hit)) { const m = /@(-?\d+),(-?\d+)$/.exec(hit)!; const at: Pt = [+m[1], +m[2]]; showNetMenu(this.host, sx, sy, at, this.netDisplayAt(at)); }
-          else if (hit && C.doc.peek().parts.some(p => p.id === hit)) showPartMenu(this.host, sx, sy, hit);
+          else if (hit && C.doc.peek().parts.some(p => p.id === hit)) showPartMenu(this.host, sx, sy, hit, this.pinsNear(sx, sy));
           else if (hit && hit.startsWith('sh:')) showSheetMenu(this.host, sx, sy, hit.slice(3));
           else if (hit && hit.startsWith('gr:')) showGraphicMenu(this.host, sx, sy, hit);
           else if (hit && hit.startsWith('p:')) showProbeMenu(this.host, sx, sy, hit.slice(2));
+          // a pin's lead (outside the part's body) of a part with three or more pins: that part, with the pin current
+          else if (!hit && this.pinsNear(sx, sy).length) { const pins = this.pinsNear(sx, sy); showPartMenu(this.host, sx, sy, pins[0].id, pins); }
           else if (!hit) showCanvasMenu(this.host, sx, sy, this.snap(sx, sy));
         }
       }
@@ -2202,6 +2204,28 @@ export class Editor {
     C.probeRequest.value = { kind: 'i', part: prefix + part.id, label: 'I ' + prefix + part.id, t: Date.now() };
   }
 
+  /** The pin whose lead world point (wx, wy) is on: the one nearest pin within 1.2 grid units of the click, when no
+   *  other pin is about as near (a click between two pins picks neither). */
+  leadNear(part: BscPart, wx: number, wy: number): number {
+    const ds = part.pins.map(q => Math.hypot(wx - q[0] * G, wy - q[1] * G));
+    const k = ds.indexOf(Math.min(...ds));
+    if (k < 0 || ds[k] > 1.2 * G) return -1;
+    return ds.every((d, j) => j === k || d > ds[k] + 0.4 * G) ? k : -1;
+  }
+  /** The pins of parts with three or more pins that a click at screen point (sx, sy) is on or next to (within 0.8 grid
+   *  unit of the pin's point; the nearest pin of each part): a transistor's base shares its point with the resistor
+   *  that drives it, so the resistor's menu offers the base current too. Nearest first. */
+  pinsNear(sx: number, sy: number): { id: string; k: number }[] {
+    const [wx, wy] = this.toWorld(sx, sy), out: { id: string; k: number; d: number }[] = [];
+    for (const part of C.doc.peek().parts) {
+      if (part.pins.length < 3 || part.type === 'gnd') continue;
+      let k = -1, bd = 0.8 * G;
+      part.pins.forEach((q, j) => { const d = Math.hypot(wx - q[0] * G, wy - q[1] * G); if (d <= bd) { bd = d; k = j; } });
+      if (k >= 0) out.push({ id: part.id, k, d: bd });
+    }
+    return out.sort((a, b) => a.d - b.d).map(({ id, k }) => ({ id, k }));
+  }
+
   /** Probe tool click; `singleEnded` (Shift) reads against GND even on an isolated side (see netProbe). */
   probeAt(sx: number, sy: number, singleEnded = false) {
     const hit = this.hitTest(sx, sy, true);
@@ -2244,6 +2268,9 @@ export class Editor {
     const near = part.pins.findIndex(q => Math.hypot(wx - q[0] * G, wy - q[1] * G) < 10);
     // a pin probes its net, named like the hover card ("V OUT", "V R1 pin 2"; "R1.b" was a notation used nowhere else)
     if (near >= 0 && part.type !== 'gnd') probeOnce(netProbe(part.pins[near], singleEnded));
+    // on a part with three or more pins, a click on a pin's lead (next to its end, not on it) probes the current into
+    // that pin; the body's middle probes a voltage as before
+    else if (part.pins.length >= 3 && part.type !== 'gnd' && this.leadNear(part, wx, wy) >= 0) probeOnce(pinCurrentProbe(part.id, this.leadNear(part, wx, wy))!);
     else if (part.pins.length === 2 && part.type !== 'gnd') probeOnce({ label: `I ${part.id}`, kind: 'i', part: part.id });
     else if (part.pins.length) probeOnce(netProbe(part.pins[part.pins.length > 1 ? 1 : 0], singleEnded));
   }
