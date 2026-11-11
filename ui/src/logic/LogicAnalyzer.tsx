@@ -3,19 +3,22 @@
 // channel names and colours, timing measurements, cursors, time axis shared with the scope window, edge / pattern trigger.
 // AG3 mounts it as the dock tab "Logic".
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { signal, effect } from '@preact/signals';
+import { signal, effect, computed } from '@preact/signals';
 import * as S from '../state/sim';
 import { activeDoc, onChange } from '../state/circuit';
 import { showToast } from '../state/ui';
-import { valueAt, forEachEdge, edgesOf, type DigitalTrace } from './digital';
+import { valueAt, forEachEdge, edgesOf, digital, type DigitalTrace } from './digital';
 import { fmtBus } from './buses';
 import { annText, asciiOf, measureChannel, parsePattern, patternMatches, BAUDS, type Ann } from './decoders';
 import {
   chanPrefs, setChanPref, busDefs, addBus, removeBus, decoderCfgs, addDecoder, updateDecoder, removeDecoder, decoded, runDecoders, allTraces,
   logicFmt, logicPanel, logicTable, measureChan, type DecoderCfg, type DecoderKind, type LogicFmt, type LogicPanel, type Decoded,
 } from './setup';
-import { eng } from '../engine/format';
+import { eng, parseEng } from '../engine/format';
 import { VirtualList } from '../panels/library/VirtualList';
+import { ScrubTrack } from '../panels/analysis/ScrubTrack';
+import { saveUserFile } from '../shell/files';
+import { constrain, zoomAbout, panWindow, dragWindow, fitView, centreOn, defaultCursors, cursorNear, searchAnns, nextMatch, annsCsv, edgesCsv } from './view';
 
 /** Time window shown: span (s) and end (s) or null = follow the live time. Shared so the scope can sync. */
 export const logicView = signal<{ span: number | null; end: number | null }>({ span: null, end: null });
@@ -46,13 +49,31 @@ function readTheme(el: Element) {
 type Theme = ReturnType<typeof readTheme>;
 
 const curSpan = () => logicView.peek().span ?? S.traces.peek().window ?? 0.06;
-const zoomBy = (f: number) => { logicView.value = { span: curSpan() * f, end: logicView.peek().end }; };
-const panBy = (frac: number) => { const span = curSpan(), end = (logicView.peek().end ?? S.time.peek()) + frac * span; logicView.value = { span, end }; };
+/** The window the view is at now, whether it is held or follows the live time. */
+const curWin = () => { const span = curSpan(), end = logicView.peek().end ?? S.time.peek(); return { span, end }; };
+const zoomBy = (f: number) => { const w = curWin(), lv = logicView.peek(); logicView.value = lv.end === null ? { span: w.span * f, end: null } : constrain({ span: w.span * f, end: w.end }, firstTime(), S.time.peek()); };
+const panBy = (frac: number) => { logicView.value = constrain(panWindow(curWin(), frac, S.time.peek()), firstTime(), S.time.peek()); };
 const toggleLive = () => { const lv = logicView.peek(); logicView.value = { span: lv.span, end: lv.end === null ? S.time.peek() : null }; };
+const firstTime = () => { let f = Infinity; for (const t of allTraces()) if (t.first < f) f = t.first; return f; };
+/** Dock header buttons (same look as the scope's): zoom in / out about the window centre, cursors on / off, Fit. */
+export const logicZoomIn = () => zoomBy(0.5);
+export const logicZoomOut = () => zoomBy(2);
+export const logicFit = () => { logicView.value = fitView(S.running.peek(), firstTime(), S.time.peek()); };
+export const logicToggleCursors = () => {
+  const c = logicCursors.peek();
+  if (c.a !== null || c.b !== null) { logicCursors.value = { a: null, b: null }; return; }
+  const w = lastView.span > 0 ? lastView : { start: S.time.peek() - curSpan(), end: S.time.peek() };
+  logicCursors.value = defaultCursors(w.start, w.end);
+};
+/** Scope dock tools need something to work on. */
+const hasData = computed(() => digital.value.traces.length > 0);
+export const logicHasData = () => hasData.value;
+/** Text typed in the Find box and the frame it last jumped to. */
+export const logicFind = signal('');
 /** Hold the window so that [t0, t1] is in it (the table and the measurements jump here). */
 function showSpan(t0: number, t1: number) {
   const span = Math.max(curSpan(), (t1 - t0) * 1.6), mid = (t0 + t1) / 2;
-  logicView.value = { span, end: mid + span / 2 };
+  logicView.value = centreOn(span, mid, firstTime(), S.time.peek());
 }
 
 /** What a data annotation reads as on the waveform and in the table: the format chosen, plus the character for UART bytes. */
@@ -92,7 +113,7 @@ export function LogicAnalyzer(props: { class?: string }) {
     ro.observe(pc);
     const mo = new MutationObserver(() => { th = readTheme(h); dirty = true; });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ground', 'data-vcolor', 'class', 'style'] });
-    const un = effect(() => { S.digital.value; logicView.value; logicTrigger.value; S.time.value; chanPrefs.value; busDefs.value; decoderCfgs.value; decoded.value; logicFmt.value; logicCursors.value; dirty = true; });
+    const un = effect(() => { S.digital.value; logicView.value; logicTrigger.value; S.time.value; chanPrefs.value; busDefs.value; decoderCfgs.value; decoded.value; logicFmt.value; logicCursors.value; logicFind.value; dirty = true; });
     const loop = () => {
       raf = requestAnimationFrame(loop);
       if (!dirty) return;
@@ -157,6 +178,7 @@ export function LogicAnalyzer(props: { class?: string }) {
       const prefs = chanPrefs.peek(), fmt = logicFmt.peek();
       const traces = allTraces().filter(t => !prefs[t.name]?.hidden);
       const decs = runDecoders(S.time.peek());
+      matchSet = new Set(logicFind.peek().trim() ? searchAnns(decs.flatMap(dd => dd.anns), logicFind.peek(), fmt) : []);
       const labelOf = (t: DigitalTrace) => prefs[t.name]?.label || t.name;
       const colorOf = (t: DigitalTrace) => { const p = prefs[t.name]?.color; if (!p) return ''; const m = /^var\((--[\w-]+)\)$/.exec(p); return m ? th.sw[SWATCH_VARS.indexOf(m[1])] || '' : p; };
       ctx.font = `500 11px ${th.font}`;
@@ -261,15 +283,23 @@ export function LogicAnalyzer(props: { class?: string }) {
         ctx.fillStyle = th.cur; ctx.beginPath(); ctx.moveTo(x - 5, 0); ctx.lineTo(x + 5, 0); ctx.lineTo(x, 7); ctx.closePath(); ctx.fill();
       }
     };
-    // mouse: click = cursor A, shift-click = B, wheel = zoom, drag = pan, double-click = follow live
-    let drag: { x: number; end: number; moved: boolean } | null = null;
+    // mouse: click = cursor A, shift-click = B, wheel = zoom, drag = pan (back to the live end follows it again), drag a
+    // cursor line to move it, double-click = Fit
+    let drag: { x: number; span: number; end: number; moved: boolean; cur: 'a' | 'b' | null } | null = null;
+    const plotW = () => c.getBoundingClientRect().width - nameW.current - 8;
     const tAt = (x: number) => { const r = c.getBoundingClientRect(), { span, start } = window_(); return start + ((x - r.left - nameW.current) / (r.width - nameW.current - 8)) * span; };
-    const down = (e: MouseEvent) => { drag = { x: e.clientX, end: window_().end, moved: false }; };
+    const down = (e: MouseEvent) => {
+      const w = window_(), r = c.getBoundingClientRect();
+      const cur = e.clientX - r.left > nameW.current ? cursorNear(logicCursors.peek(), tAt(e.clientX), (5 / Math.max(1, plotW())) * w.span) : null;
+      drag = { x: e.clientX, span: w.span, end: w.end, moved: false, cur };
+    };
     const move = (e: MouseEvent) => {
-      if (!drag) return;
+      if (!drag) { c.style.cursor = cursorNear(logicCursors.peek(), tAt(e.clientX), (5 / Math.max(1, plotW())) * window_().span) ? 'col-resize' : ''; return; }
       const dx = e.clientX - drag.x;
       if (Math.abs(dx) > 3) drag.moved = true;
-      if (drag.moved) { const r = c.getBoundingClientRect(), { span } = window_(); logicView.value = { span: logicView.peek().span ?? span, end: drag.end - (dx / (r.width - nameW.current - 8)) * span }; }
+      if (!drag.moved) return;
+      if (drag.cur) { logicCursors.value = { ...logicCursors.peek(), [drag.cur]: tAt(e.clientX) }; return; }
+      logicView.value = constrain(dragWindow(drag, dx, plotW(), S.time.peek()), firstTime(), S.time.peek());
     };
     const up = (e: MouseEvent) => {
       if (drag && !drag.moved) {
@@ -281,11 +311,9 @@ export function LogicAnalyzer(props: { class?: string }) {
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const { span, end } = window_();
-      const t = tAt(e.clientX), f = Math.exp(e.deltaY * 0.0015), ns = Math.max(1e-15, span * f);
-      const newEnd = t + (end - t) * (ns / span);
-      logicView.value = { span: ns, end: logicView.peek().end === null && f < 1 && Math.abs(newEnd - S.time.peek()) < span * 0.02 ? null : newEnd };
+      logicView.value = constrain(zoomAbout({ span, end }, tAt(e.clientX), Math.exp(e.deltaY * 0.0015), S.time.peek(), logicView.peek().end === null), firstTime(), S.time.peek());
     };
-    const dbl = () => { logicView.value = { span: null, end: null }; lastTrig.current = -Infinity; };
+    const dbl = () => { logicFit(); lastTrig.current = -Infinity; };
     c.addEventListener('mousedown', down); window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
     c.addEventListener('wheel', wheel, { passive: false }); c.addEventListener('dblclick', dbl);
     raf = requestAnimationFrame(loop);
@@ -329,8 +357,6 @@ export function LogicAnalyzer(props: { class?: string }) {
     <div ref={host} class={'bs-logic ' + (props.class || '')} tabIndex={0} onKeyDown={onKey} aria-label="Logic analyzer">
       <div class="lg-bar" role="toolbar" aria-label="Logic analyzer controls">
         <button class="chip" title="Follow the live time (L). Double-click the plot too." aria-pressed={lv.end === null} onClick={toggleLive}>{lv.end === null ? 'Live' : 'Hold'}</button>
-        <button class="chip" aria-label="Zoom in" title="Zoom in (+)" onClick={() => zoomBy(0.5)}>+</button>
-        <button class="chip" aria-label="Zoom out" title="Zoom out (-)" onClick={() => zoomBy(2)}>−</button>
         <select class="input sm" aria-label="Bus format" title="How buses and decoded values read (F)" value={fmt} onChange={e => { logicFmt.value = (e.target as HTMLSelectElement).value as LogicFmt; }}>
           <option value="hex">Hex</option><option value="dec">Dec</option><option value="bin">Bin</option><option value="ascii">ASCII</option>
         </select>
@@ -347,12 +373,13 @@ export function LogicAnalyzer(props: { class?: string }) {
           <option value="rise">Rising edge</option><option value="fall">Falling edge</option><option value="any">Any change</option><option value="=">Value / pattern</option>
         </select>
         {isPat && <input class={'input sm' + (parsePattern(tg.cond.slice(1)) ? '' : ' bad')} style="width:84px" aria-label="Trigger value" title="A number (5), hex (0x1F) or a binary pattern with don't-care bits (b10x1)" value={tg.cond.slice(1)} onInput={e => { logicTrigger.value = { ...tg, cond: '=' + (e.target as HTMLInputElement).value }; }} />}
-        <button class="chip" title="Remove both cursors (C)" onClick={() => { logicCursors.value = { a: null, b: null }; }}>Clear cursors</button>
         <span class="lg-sep" />
         {chip(panel === 'channels', 'Channels', () => pickPanel('channels'), 'Names, colours, visibility and buses (H)')}
         {chip(panel === 'decoders', <>Decoders{decoderCfgs.value.length ? <b>{decoderCfgs.value.length}</b> : null}</>, () => pickPanel('decoders'), 'UART, I2C and SPI decoders (D)')}
         {chip(panel === 'measure', 'Measure', () => pickPanel('measure'), 'Period, frequency, pulse widths and duty of one channel (M)')}
         {chip(table, 'Table', () => { logicTable.value = !table; }, 'List the decoded frames (T)')}
+        {chip(false, 'Export', exportEdges, 'Save the channels as a CSV of their edges')}
+        {decs.length > 0 && <FindBox decs={decs} fmt={fmt} />}
         <span class="lg-src">{d.source === 'engine' ? 'engine channels' : d.source === 'threshold' ? 'thresholded outputs' : ''}</span>
       </div>
       {panel === 'channels' && <ChannelsPanel traces={d.traces} />}
@@ -362,10 +389,14 @@ export function LogicAnalyzer(props: { class?: string }) {
         <div ref={plot} class="lg-plot"><canvas ref={cv} aria-label="Logic analyzer" /></div>
         {table && <DecodedTable decs={decs} fmt={fmt} />}
       </div>
+      <HistoryBar />
     </div>
   );
 }
 const logicFmts: LogicFmt[] = ['hex', 'dec', 'bin', 'ascii'];
+
+/** Frames the Find box matches: drawn with a heavier outline. */
+let matchSet = new Set<Ann>();
 
 /** Draw decoded frames in one lane. */
 function drawAnns(ctx: CanvasRenderingContext2D, anns: Ann[], top: number, bot: number, X: (t: number) => number, start: number, end: number, NW: number, W: number, th: Theme, fmt: LogicFmt) {
@@ -381,10 +412,11 @@ function drawAnns(ctx: CanvasRenderingContext2D, anns: Ann[], top: number, bot: 
     }
     const xa = Math.max(NW + 1, X(a.t0)), xb = Math.min(W - 8, X(a.t1));
     const col = a.kind === 'error' ? th.x : a.kind === 'addr' ? th.cur : a.kind === 'nack' ? th.warn : a.kind === 'ack' ? th.ok : th.bus;
-    if (xb - xa < 1.5) { ctx.fillStyle = col; ctx.fillRect(xa, top, 1.5, bot - top); continue; }
+    if (xb - xa < 1.5) { ctx.fillStyle = matchSet.has(a) ? th.cur : col; ctx.fillRect(xa, top, 1.5, bot - top); continue; }
     ctx.fillStyle = a.kind === 'error' ? th.x : th.surface; ctx.globalAlpha = a.kind === 'error' ? 0.3 : 1;
     ctx.fillRect(xa, top, xb - xa, bot - top); ctx.globalAlpha = 1;
-    ctx.strokeStyle = col; ctx.lineWidth = 1.25; ctx.strokeRect(xa + 0.5, top + 0.5, xb - xa - 1, bot - top - 1);
+    const hit = matchSet.has(a);
+    ctx.strokeStyle = hit ? th.cur : col; ctx.lineWidth = hit ? 2.5 : 1.25; ctx.strokeRect(xa + 0.5, top + 0.5, xb - xa - 1, bot - top - 1);
     const lw = xb - xa - 4;
     // the full label, without the character, and a bare number when the box is narrow
     for (const t of [annLabel(a, fmt, true), annLabel(a, fmt, false), annLabel(a, fmt, false).replace(/^0x/, '')]) {
@@ -560,6 +592,7 @@ function DecodedTable({ decs, fmt }: { decs: Decoded[]; fmt: LogicFmt }) {
       <div class="lg-thead">
         <b>Decoded</b><span class="lg-none">{rows.length} row{rows.length === 1 ? '' : 's'}. Click a row to move the cursors to it.</span>
         <button class="btn2 sm" style="margin-left:auto" disabled={!rows.length} onClick={copy}>Copy</button>
+        <button class="btn2 sm" disabled={!rows.length} title="Save the decoded frames as CSV" onClick={() => saveCsvFile('logic-decoded.csv', annsCsv(rows.map(r => r.a), fmt))}>Save CSV</button>
       </div>
       {uartText.map(u => <div class="lg-text" key={u.name} title={`Text received on ${u.name}`}><i>{u.name}</i><code>{u.s}</code></div>)}
       <div class="lg-tlist">
@@ -573,6 +606,74 @@ function DecodedTable({ decs, fmt }: { decs: Decoded[]; fmt: LogicFmt }) {
       </div>
     </div>
   );
+}
+
+/* ------------------------------------------------------------ history bar, find, export */
+/** Scrub bar over the whole recording, as under the scope when paused, but also while running: drag the band or the dot to
+ *  scroll back through the history (the view then holds), type a time to go there, drag to the right end to follow again. */
+function HistoryBar() {
+  S.time.value; S.digital.value;
+  const lv = logicView.value, cur = logicCursors.value;
+  const [text, setText] = useState<string | null>(null);
+  const first = firstTime(), now = S.time.peek();
+  if (!Number.isFinite(first) || !(now > first)) return null;
+  const span = lv.span ?? (lastView.span || curSpan()), end = lv.end ?? now;
+  const goTo = (t: number) => {
+    if (!Number.isFinite(t)) return;
+    const c = Math.max(first, Math.min(now, t));
+    logicCursors.value = { ...logicCursors.peek(), a: c };
+    logicView.value = centreOn(curSpan(), c, first, now);
+  };
+  return (
+    <div class="wave-scrub scope-scrub lg-scrub">
+      <label for="logic-goto">Go to</label>
+      <input id="logic-goto" class="ws-t" spellcheck={false} placeholder="time, e.g. 65.5m" title="Type a time and press Enter: the window centres there and cursor A goes there"
+        value={text ?? (cur.a !== null ? eng(cur.a, 's', 5).replace(/\u2060/g, '') : '')}
+        onInput={e => setText((e.target as HTMLInputElement).value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter') { const v = parseEng((e.target as HTMLInputElement).value.replace(/[\u2060\u2009\s]/g, '')); if (Number.isFinite(v)) goTo(v); setText(null); }
+          else if (e.key === 'Escape') setText(null);
+        }}
+        onBlur={() => setText(null)} />
+      <span class="ws-end">{eng(first, 's', 4)}</span>
+      <ScrubTrack lo={first} hi={now} value={cur.a} label="Scroll through the logic recording" onChange={goTo} win={[end - span, end]} span={span} />
+      <span class="ws-end">{eng(now, 's', 4)}</span>
+    </div>
+  );
+}
+
+function FindBox({ decs, fmt }: { decs: Decoded[]; fmt: LogicFmt }) {
+  const q = logicFind.value;
+  const hits = searchAnns(decs.flatMap(d => d.anns), q, fmt);
+  const go = (dir: 1 | -1) => {
+    if (!hits.length) return;
+    const ref = logicCursors.peek().a ?? lastView.start;
+    const a = hits[nextMatch(hits.map(h => h.t0), ref, dir)];
+    logicCursors.value = { a: a.t0, b: a.t1 > a.t0 ? a.t1 : null };
+    showSpan(a.t0, Math.max(a.t1, a.t0 + 1e-9));
+  };
+  return (
+    <span class="lg-find">
+      <input class="input sm" style="width:110px" aria-label="Find a decoded value" placeholder="Find 0x41, A, error" title="Find decoded frames by value (0x41, 65, b101), character or text. Enter: next, Shift+Enter: previous."
+        value={q} onInput={e => { logicFind.value = (e.target as HTMLInputElement).value; }}
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? -1 : 1); } else if (e.key === 'Escape') { logicFind.value = ''; } }} />
+      <button class="chip" aria-label="Previous match" title="Previous match" disabled={!hits.length} onClick={() => go(-1)}>‹</button>
+      <button class="chip" aria-label="Next match" title="Next match" disabled={!hits.length} onClick={() => go(1)}>›</button>
+      {q.trim() && <span class="lg-none">{hits.length} found</span>}
+    </span>
+  );
+}
+
+async function saveCsvFile(name: string, text: string) {
+  try { const p = await saveUserFile(name, text, { name: 'CSV', extensions: ['csv'] }); if (p) showToast(`Saved ${p}`); }
+  catch (e) { showToast(`Could not save ${name}: ${(e as Error).message || e}`, 6000); }
+}
+/** Every shown channel's edges (the whole recording) as CSV. */
+function exportEdges() {
+  const prefs = chanPrefs.peek();
+  const chans = allTraces().filter(t => !prefs[t.name]?.hidden).map(t => ({ name: prefs[t.name]?.label || t.name, ...edgesOf(t) }));
+  if (!chans.length) { showToast('No channels to save yet'); return; }
+  saveCsvFile('logic-channels.csv', edgesCsv(chans));
 }
 
 export type { DigitalTrace };

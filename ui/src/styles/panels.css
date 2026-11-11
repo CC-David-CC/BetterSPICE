@@ -1097,3 +1097,5 @@ label.btn2 { display: inline-flex; align-items: center; cursor: pointer; }
 .signal-list .sl-row[draggable="true"] { cursor: grab; }
 .wave-legend .an-pg.an-new { color: var(--muted); font-size: 11px; cursor: default; }
 .wave-legend .an-pg.an-new.armed { border-color: var(--accent); color: var(--text); }
+.lg-find { display: inline-flex; align-items: center; gap: 4px; }
+.lg-scrub { flex: none; padding-left: 12px; }

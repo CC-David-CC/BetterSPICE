@@ -66,6 +66,57 @@ export function periodRange(type: string, key: string, p: Record<string, any> | 
   return { min: 0, max: Number(max.toPrecision(6)) };
 }
 
+const numOf = (x: unknown) => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() !== '' ? Number(x) : NaN);
+/** the largest 1-2-5 value not above x */
+const niceDown = (x: number) => { const d = Math.pow(10, Math.floor(Math.log10(x))); return [5, 2, 1].map(m => m * d).find(m => m <= x * 1.0001) ?? d; };
+/** the smallest 1-2-5 value not below x */
+const niceUp = (x: number) => { const d = Math.pow(10, Math.floor(Math.log10(x))); return [1, 2, 5, 10].map(m => m * d).find(m => m >= x * 0.9999) ?? d * 10; };
+
+/** Sliders that are on by default for the waveform fields of the sources (the toggle beside a label still hides one). */
+const SLIDER_ON: Record<string, string[]> = {
+  vsin: ['freq', 'phase', 'offset'], isin: ['freq', 'phase', 'offset'],
+  vsquare: ['freq', 'duty', 'rise', 'fall'],
+  vpulse: ['period', 'width', 'rise', 'fall'],
+  'vfunc:square': ['freq', 'duty', 'rise', 'fall'], 'ifunc:square': ['freq', 'duty', 'rise', 'fall'],
+  'vfunc:sine': ['freq', 'phase', 'offset'], 'ifunc:sine': ['freq', 'phase', 'offset'],
+};
+export function sliderDefaultOn(type: string, variant: string | undefined, p: Record<string, any> | undefined, key: string): boolean {
+  if (type === 'vfunc' || type === 'ifunc') {
+    const w = String(p?.wave ?? variant ?? 'square');
+    return !!SLIDER_ON[`${type}:${w === 'sin' ? 'sine' : w}`]?.includes(key);
+  }
+  return !!SLIDER_ON[type]?.includes(key);
+}
+
+/** Slider range for the waveform fields of a source: frequency 1 Hz ... 1 MHz (log), duty 0 ... 100 %, rise / fall
+ *  1 ns ... just under half a period (log), phase ±180°, DC offset around the amplitude, pulse width 0 ... period.
+ *  The range always takes in the present value v. undefined for any other field (the default range applies). */
+export function sourceRange(type: string, key: string, p: Record<string, any> | undefined, v: number): { min: number; max: number; log: boolean } | undefined {
+  const isSrc = ['vsin', 'isin', 'vsquare', 'vpulse', 'vfunc', 'ifunc'].includes(type);
+  if (!isSrc) return undefined;
+  const ok = isFinite(v);
+  const per = type === 'vpulse' ? numOf(p?.period ?? 1e-5) : 1 / numOf(p?.freq ?? (type === 'vsin' || type === 'isin' ? 50 : 1e3));
+  switch (key) {
+    case 'freq': return { min: ok && v > 0 ? Math.min(1, Math.pow(10, Math.floor(Math.log10(v)))) : 1, max: ok && v > 0 ? Math.max(1e6, Math.pow(10, Math.ceil(Math.log10(v)))) : 1e6, log: true };
+    case 'period': return { min: ok && v > 0 ? Math.min(1e-8, Math.pow(10, Math.floor(Math.log10(v)))) : 1e-8, max: ok && v > 0 ? Math.max(1, Math.pow(10, Math.ceil(Math.log10(v)))) : 1, log: true };
+    case 'duty': return { min: 0, max: 1, log: false };
+    case 'width': return per > 0 && isFinite(per) ? { min: 0, max: ok && v > per ? niceUp(v) : per, log: false } : undefined;
+    case 'rise': case 'fall': {
+      if (!(per > 0) || !isFinite(per)) return undefined;
+      const max = Math.max(niceDown(per * 0.45), ok ? v : 0);
+      const min = Math.min(1e-9, ok && v > 0 ? Math.pow(10, Math.floor(Math.log10(v))) : 1e-9);
+      return min < max ? { min, max: Number(max.toPrecision(3)), log: max / min >= 100 } : undefined;
+    }
+    case 'phase': { const m = ok && Math.abs(v) > 180 ? 360 : 180; return { min: -m, max: m, log: false }; }
+    case 'offset': {
+      const base = Math.max(Math.abs(numOf(p?.amp ?? NaN)) || 0, Math.abs(numOf(p?.vpp ?? p?.ipp ?? NaN)) || 0, Math.abs(ok ? v : 0), type.startsWith('i') ? 1e-3 : 1);
+      const m = niceUp(2 * base);
+      return { min: -m, max: m, log: false };
+    }
+  }
+  return undefined;
+}
+
 /** The def with its hints filled in (own fields win). */
 export function hinted(type: string, d: ParamDef): ParamDef {
   const h = HINTS[`${type}.${d.key}`] ?? HINTS[`*.${d.key}`];

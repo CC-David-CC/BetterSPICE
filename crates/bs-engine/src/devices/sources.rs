@@ -54,12 +54,15 @@ impl Wave {
             }
             "vfunc" | "ifunc" => Wave::func(p),
             "vsquare" => {
-                // simple square: low / high, frequency, duty (high time at the 50 % level); 1 ns edges
+                // simple square: low / high, frequency, duty (high time at the 50 % level); 1 ns edges unless
+                // `rise` / `fall` are set (then at most 45 % of the period each, like the function generator)
                 let period = 1.0 / p.num("freq", 1e3).max(1e-12);
                 let duty = p.num("duty", 0.5).clamp(0.0, 1.0);
                 let edge = (1e-9f64).min(period * 1e-3);
-                let width = (duty * period - edge).clampf(0.0, (period - 2.0 * edge).max(0.0));
-                Wave::Pulse { v1: p.num("vlo", 0.0), v2: p.num("vhi", 5.0), delay: p.num("delay", 0.0).max(0.0), rise: edge, fall: edge, width, period }
+                let rise = if p.has("rise") { p.num("rise", edge).clampf(1e-12, period * 0.45) } else { edge };
+                let fall = if p.has("fall") { p.num("fall", edge).clampf(1e-12, period * 0.45) } else { edge };
+                let width = (duty * period - (rise + fall) / 2.0).clampf(0.0, (period - rise - fall).max(0.0));
+                Wave::Pulse { v1: p.num("vlo", 0.0), v2: p.num("vhi", 5.0), delay: p.num("delay", 0.0).max(0.0), rise, fall, width, period }
             }
             "vpwl" => {
                 let mut pts = Vec::new();

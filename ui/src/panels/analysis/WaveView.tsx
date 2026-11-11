@@ -77,6 +77,10 @@ export interface WaveViewProps {
   /** the Analysis plot: its data never changes in place, so the drawn traces are kept between frames (a pointer move then only
    *  draws the crosshair), the pointer's x goes to the signal list (waveLink.ts) and the list's hovered trace is drawn thick */
   linked?: boolean;
+  /** Fit Y (the Analysis plot): a change of the x window drops the vertical zoom of a box, so the axis fits the new view */
+  fitY?: boolean;
+  /** bump to drop the vertical zoom now (the Fit Y button) */
+  yResetKey?: number;
 }
 
 /** Most rows the hover readout lists: all traces up to this many, else the ones nearest the pointer (the cursor table and the
@@ -117,7 +121,7 @@ export function WaveView(props: WaveViewProps) {
   const [size, setSize] = useState({ w: 600, h: 300 });
   const [xr, setXrState] = useState<Range | null>(null);
   /** zoom / pan to r (null = full range) and tell the owner (linked scopes follow it) */
-  const setXr = (r: Range | null) => { setXrState(r); props.onRangeChange?.(r); };
+  const setXr = (r: Range | null) => { setXrState(r); props.onRangeChange?.(r); if (props.fitY) { setYr([]); setYr2([]); } };
   const [yr, setYr] = useState<(Range | null)[]>([]);
   /** the same for the right-hand axis (series2): a box zoom zooms both axes of its pane */
   const [yr2, setYr2] = useState<(Range | null)[]>([]);
@@ -173,6 +177,7 @@ export function WaveView(props: WaveViewProps) {
   }, []);
   useEffect(() => { setXrState(null); setYr([]); setYr2([]); setPhOwn(null); }, [props.resetKey]);
   useEffect(() => { if (!props.scrub) setPhOwn(null); }, [props.scrub]);
+  useEffect(() => { setYr([]); setYr2([]); }, [props.yResetKey]);
   useEffect(() => { if (cursors && !cur) { const a = fx(vx[0]), b = fx(vx[1]); setCur([ifx(a + (b - a) * 0.3), ifx(a + (b - a) * 0.7)]); } if (!cursors) setCur(null); }, [cursors]);
   // a new run over another range: a zoom window past its end would show an empty plot, and cursors or a playhead there
   // could not be reached (the live scope's x moves all the time and has its own window)

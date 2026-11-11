@@ -25,14 +25,17 @@ export function pwlLocal(t: number, pts: [number, number][], td = 0, r?: number)
 
 export const PREVIEW_TYPES = new Set(['vdc', 'battery', 'idc', 'vsin', 'isin', 'vpulse', 'vsquare', 'vpwl', 'vfunc', 'ifunc']);
 
-/** Simple square (vsquare): low / high levels, frequency, duty, start delay; 1 ns edges inside the period (Rust: same). */
+/** Simple square (vsquare): low / high levels, frequency, duty, start delay, optional rise / fall (default 1 ns edges) inside the period (Rust: same). */
 export function squareShape(p: Record<string, any> = {}): FuncShape {
   const lo = num(p.vlo, 0), hi = num(p.vhi, 5);
   const period = 1 / Math.max(1e-12, num(p.freq, 1e3));
   const duty = Math.min(1, Math.max(0, num(p.duty, 0.5)));
   const edge = Math.min(1e-9, period * 1e-3);
-  const width = Math.min(Math.max(0, duty * period - edge), Math.max(0, period - 2 * edge));
-  return { kind: 'pulse', v1: lo, v2: hi, delay: Math.max(0, num(p.delay, 0)), rise: edge, fall: edge, width, period };
+  // rise / fall are optional: unset they are the 1 ns edge, set they are at most 45 % of the period each
+  const lim = (x: unknown) => (x === undefined || x === null || x === '' ? edge : Math.min(period * 0.45, Math.max(1e-12, num(x, edge))));
+  const rise = lim(p.rise), fall = lim(p.fall);
+  const width = Math.min(Math.max(0, duty * period - (rise + fall) / 2), Math.max(0, period - rise - fall));
+  return { kind: 'pulse', v1: lo, v2: hi, delay: Math.max(0, num(p.delay, 0)), rise, fall, width, period };
 }
 
 /** Open-circuit voltage per cell at state of charge 0, 0.1 … 1 for each chemistry (variant): the table of

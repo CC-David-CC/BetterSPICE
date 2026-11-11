@@ -52,6 +52,22 @@ function withBuiltinParts(fs: Family[]): Family[] {
     if (s.id !== 'transformer' || !s.parts.some(p => p.type === 'xfmr')) continue;
     for (const v of mine) if (!has(s, v)) s.parts.push({ type: v.type, variant: v.variant });
   }
+  return oneGenericIc(fs);
+}
+
+/** One generic IC in the library: the Subcircuit / IC part (type subckt: pins and title you edit, a vendor .subckt you
+ *  Assign, Move pins). The older "Generic (pinout)" box (chip, variant generic) is replaced by it in every subcategory
+ *  that lists it, once per subcategory. Circuits that already hold a chip box keep it and open as before. */
+export function oneGenericIc(fs: Family[]): Family[] {
+  for (const f of fs) for (const s of f.subcategories) {
+    if (!s.parts.some(p => p.type === 'chip' && p.variant === 'generic')) continue;
+    const out: TaxPart[] = [];
+    for (const p of s.parts) {
+      const q: TaxPart = p.type === 'chip' && p.variant === 'generic' ? { type: 'subckt' } : p;
+      if (!out.some(o => o.type === q.type && o.variant === q.variant)) out.push(q);
+    }
+    s.parts = out;
+  }
   return fs;
 }
 

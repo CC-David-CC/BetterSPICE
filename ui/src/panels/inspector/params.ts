@@ -43,6 +43,11 @@ const TOL = (def: number): ParamDef[] => [
 ];
 
 export const PARAMS: Record<string, ParamDef[]> = {
+  // the generic IC: how many pins and where, and the title; a vendor .subckt comes with Assign model
+  subckt: [
+    { key: 'pinout', label: 'Pins', def: '1:l 2:l 3:r 4:r', text: true, note: 'One entry per pin, name:side, side l, r, t or b, e.g. VCC:t GND:b IN:l OUT:r. The symbol redraws with these pins. Assign model gives the pins of a vendor .subckt.' },
+    { key: 'title', label: 'Title on the symbol', def: 'X', text: true },
+  ],
   res: [P('r', 'Resistance', 'Ω', 1000, { main: true, min: 0.1, max: 1e7 }), ...TOL(1)],
   // ic: the value at t = 0 (set on any capacitor or inductor, the circuit starts from these instead of the operating
   // point); unset is not 0: it means "from the operating point"

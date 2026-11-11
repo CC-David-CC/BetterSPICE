@@ -31,11 +31,11 @@ import type { AnalysisKind, BodeResult, Series, Waves } from './types';
 import { AnalysisMenu, type MenuTrace } from './AnalysisMenu';
 import type { Limits } from '@/panels/scope/scale-limits';
 import { applyTraceOv, planPanes, canOverlay, scaleRanges, statCols, statRows, type PanePlan, type StatCol } from './view-options';
-import { anCursors, anSplit, anStacked, anCurrents, anStats, anScale, anLimits, anHeld, anPlayhead, ovOf, setOv, setScaleMode } from './view-state';
+import { anCursors, anSplit, anStacked, anCurrents, anStats, anScale, anFitY, anFitYNow, setFitY, anLimits, anHeld, anPlayhead, ovOf, setOv, setScaleMode } from './view-state';
 import { windowIdx, type TraceStats } from '@/panels/scope/trace-stats';
 import { rangeMinMax, interpAt } from './decimate';
 import { prettyNetText } from '@/editor/netname';
-import { root, doc, applyOps, probeId } from '@/state/circuit';
+import { root, doc, applyOps, probeId, setTool } from '@/state/circuit';
 import { summarizeEngineError } from './engineError';
 import { modelDiags } from '@/state/modelDiags';
 import { noticeSummary } from '@/panels/library/noticeText';
@@ -233,7 +233,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const [dropGroup, setDropGroup] = useState<number | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const limits = anLimits.value;
-  const cursors = anCursors.value, split = anSplit.value, stacked = anStacked.value, overlay = anCurrents.value === 'overlay', stats = anStats.value, scaleMode = anScale.value;
+  const cursors = anCursors.value, split = anSplit.value, stacked = anStacked.value, overlay = anCurrents.value === 'overlay', stats = anStats.value, scaleMode = anScale.value, fitY = anFitY.value;
   const all = showAllSignals.value;
   const ok: AnalysisKind = r?.kind ?? analysisKind.value;
   const ov = ovOf(ok);
@@ -291,11 +291,12 @@ function AnalysisBody({ popout }: { popout?: number }) {
     const empty = !plans.some(p => p.series.length || p.series2?.length);
     if (!panes.length) panes = [{ series: [] }];
     else {
-      const rg = scaleRanges(plans, x, scaleMode, vis, anHeld, r.kind + '|', rangeMinMax, limits);
+      // Fit Y off: Auto keeps the axis of the whole run (the finished-run form of the scope's Fit Y off)
+      const rg = scaleRanges(plans, x, scaleMode === 'auto' && !fitY ? 'max' : scaleMode, vis, anHeld, r.kind + '|', rangeMinMax, limits);
       panes = panes.map((p, i) => ({ ...p, ...rg[i] }));
     }
     return { x, xUnit, xLog, panes, cols, empty, place, paneOf };
-  }, [r, shown, ov, split, stacked, overlay, scaleMode, limits, scaleMode === 'fixed' || scaleMode === 'manual' ? vis : null]);
+  }, [r, shown, ov, split, stacked, overlay, scaleMode, fitY, limits, scaleMode === 'fixed' || scaleMode === 'manual' ? vis : null]);
   const sigItems: SigItem[] | null = useMemo(() => listWaves ? listWaves.all!.map(s => ({ name: s.name, label: labelOf(s.name), unit: s.unit, values: s.values })) : null, [listWaves, ov.rename]);
   const allCount = r && r.kind !== 'op' ? (r.kind === 'ac' ? r.bode.all?.filter(acLive).length : r.waves.all?.length) : undefined;
   // only a result that kept every signal (all runs do now; an older one may not): the switch never starts a run
@@ -412,7 +413,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
     restore: () => setOv(ok, { removed: [] }),
     // the spectrum of a probe: the FFT analysis with that signal, run at once
     fft: (n: string) => { setParam('fft', 'signal', fftBase(n)); analysisKind.value = 'fft'; runCurrentAnalysis(); },
-    setScale: setScaleMode,
+    setScale: setScaleMode, setFitY,
     setLimits: (l: Limits) => { anLimits.value = l; setScaleMode('manual'); },
     // (stacking is the automatic layout: it ends the user's arrangement of panes)
     setStacked: (on: boolean) => { anStacked.value = on; if (on && custom) setOv(ok, { panes: 0 }); },
@@ -609,6 +610,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           : <button class="tb" title="Pop the Analysis view out into its own window" aria-label="Pop out the Analysis view" onClick={() => popOut('analysis')}><Icon name="popout" /></button>}
         {isTran && <button class="tb" title={all ? 'All signals plots every net and part: turn it off (Probes only) to choose traces' : 'Add or remove traces on the plot: nets and parts'} aria-label="Add or remove traces" aria-haspopup="menu" disabled={!canPick}
           onClick={e => { const b = (e.currentTarget as HTMLElement).getBoundingClientRect(); setPicker(picker ? null : { x: b.left, y: b.bottom + 4, doc: (e.currentTarget as Node).ownerDocument ?? document }); }}><Icon name="plus" /></button>}
+        {viewMode.value === 'split' && <button class="tb" title="Add a probe (probe tool, P): its trace joins the plot after a run" aria-label="Add a probe" onClick={() => setTool('probe')}><Icon name="probe" /></button>}
         <button class="btn2 sm" title="Keep this result as the reference: later runs draw it dashed, with the difference in the readout" disabled={!r || !['tran', 'dc', 'ac'].includes(r.kind) || analysisBusy.value} onClick={keepReference}>Keep as reference</button>
         {reference.value && <button class="btn2 sm on" title={`Reference: ${reference.value.label}. Click to remove it from the plot`} onClick={clearReference}>Clear reference</button>}
         <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!view} onClick={() => zoomBy(1)}><Icon name="zin" /></button>
@@ -616,6 +618,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => { anCursors.value = !cursors; }}><Icon name="cursor" /></button>
         {isTran && <button class="tb wide-tb" title="Add a pane below; drag a trace name onto a pane to move it (or right-click it, Move to)" aria-label="Add a pane" disabled={!shown} onClick={() => paneActions.addPane?.()}><Icon name="plus" size={14} />Pane</button>}
         <button class={'tb' + (split ? ' on' : '')} title={custom ? 'A pane that holds volts and amps: one chart per unit' : 'One pane per unit'} aria-label="One pane per unit" aria-pressed={split} onClick={() => { anSplit.value = !split; }}><Icon name="pane" /></button>
+        <button class={'tb wide-tb keep-label' + (fitY ? ' on' : '')} title="Zoomed in time: fit the vertical axis to the traces in view, as the live scope does. Off keeps the axis of the whole run. Turning it on also drops a vertical box zoom." aria-label="Fit Y to view" aria-pressed={fitY} disabled={!view} onClick={() => setFitY(!fitY)}>Fit Y</button>
         <button class="tb" title="Fit" aria-label="Fit" onClick={resetZoom}><Icon name="fit" /></button>
         <button class="tb" title="Export CSV" aria-label="Export CSV" disabled={!view && r?.kind !== 'op'} onClick={r?.kind === 'op' ? exportOpCsv : exportCsv}><Icon name="download" /></button>
         <button class="tb wide-tb" title="Save the plot as a PNG image" aria-label="Export PNG" disabled={!view} onClick={exportPng}>PNG</button>
@@ -679,7 +682,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
-        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} zoomCmd={zoom} onRangeChange={setVis} onContextMenu={(e, hot) => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, ...(hot ? { only: hot } : {}) })} legend linked legendItems={listMode && !legendItems ? <></> : legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} dropType={isTran ? AN_DRAG : undefined} onDrop={isTran ? ((k, data) => dropNames(data, view.paneOf ? view.paneOf[k] ?? k : k)) : undefined} legendExtra={<>
+        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} zoomCmd={zoom} fitY={fitY} yResetKey={anFitYNow.value} onRangeChange={setVis} onContextMenu={(e, hot) => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, ...(hot ? { only: hot } : {}) })} legend linked legendItems={listMode && !legendItems ? <></> : legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} dropType={isTran ? AN_DRAG : undefined} onDrop={isTran ? ((k, data) => dropNames(data, view.paneOf ? view.paneOf[k] ?? k : k)) : undefined} legendExtra={<>
           {(!all && miss.length) || r?.note ? <span class="an-missing" role="note">{!all && miss.length ? `Not in this run: ${miss.map(prettyName).join(', ')}` : ''}{!all && miss.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</span> : null}
           {!all && later.length > 0 && <span class="an-missing" role="note">{`Not saved in this run: ${later.map(prettyName).join(', ')}. `}<button class="linkbtn" disabled={analysisBusy.value} onClick={runCurrentAnalysis}>Run again</button> to plot {later.length > 1 ? 'them' : 'it'}.</span>}
           {all && !listMode && (allCount ?? 0) > ALL_CAP ? <span class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: Alt+click a net or part in Split view to plot it, or press P to probe it</span> : null}
@@ -691,6 +694,9 @@ function AnalysisBody({ popout }: { popout?: number }) {
             onToggle={n => (onNames.includes(n) ? removeNames([n]) : set([...onNames, n]))}
             onSet={(names, on) => (on ? set([...onNames, ...names]) : removeNames(names))} />;
         })()}
+        {view && (scaleMode !== 'auto' || !fitY) && (
+          <div class="scope-flags an-flags">{scaleMode === 'max' && <span>Max</span>}{scaleMode === 'fixed' && <span>Fixed</span>}{scaleMode === 'manual' && <span>Manual</span>}{scaleMode === 'auto' && !fitY && <span>Fit Y off</span>}</div>
+        )}
         {view?.empty && <div class="wave-empty" style={{ pointerEvents: 'none' }} role="status">Every trace is hidden or removed: right-click the plot, Traces, to bring them back.</div>}
         {statTable && statTable.rows.length > 0 && (
           <table class={'scope-stats an-stats' + (cursors ? ' with-read' : '')} aria-label="Statistics of the visible window">
@@ -704,7 +710,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
       {r && <MeasurePanel r={r} />}
       {picker && canPick && <TracePicker heading="Plot: click to add, ✓ to take off" label="Add or remove traces on the plot" at={picker} doc={picker.doc} row={rowOf} onToggle={it => { void togglePick(it); }} onClose={() => setPicker(null)}
         note="Nets and parts the run did not save are added by a new run: a quick one starts at once, a long one waits for Run again." />}
-      {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} only={menu.only} removed={ov.removed.length} scale={scaleMode} limits={limits} stacked={stackedEff} panes={isTran ? { n: paneCount, custom } : undefined} split={split} overlay={overlay} canOverlay={overlayable}
+      {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} only={menu.only} removed={ov.removed.length} scale={scaleMode} fitY={fitY} limits={limits} stacked={stackedEff} panes={isTran ? { n: paneCount, custom } : undefined} split={split} overlay={overlay} canOverlay={overlayable}
         stats={stats} cursors={cursors} zoomed={vis !== null} hasData={!view.empty} actions={menuActions} onClose={() => setMenu(null)} />}
     </main>
   );

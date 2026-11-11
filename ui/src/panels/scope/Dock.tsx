@@ -7,7 +7,7 @@ import { createPortal } from 'preact/compat';
 import { scopeTab, consoleLog, activity } from '@/state/ui';
 import { scope, frameSlow } from '@/shell/adapters';
 import { badgeDiags } from '@/shell/CanvasSlot';
-import { LogicAnalyzer, logicView } from '@/logic';
+import { LogicAnalyzer, logicView, logicCursors, logicZoomIn, logicZoomOut, logicFit, logicToggleCursors, logicHasData } from '@/logic';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { WaveView } from '@/panels/analysis/WaveView';
@@ -398,6 +398,14 @@ export function Dock({ popout }: { popout?: number } = {}) {
             <button class="tb" title="Fit" aria-label="Fit" disabled={!hasData} onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
           <button class={'tb' + (scopeLink.value ? ' on' : '')} title={scopeLink.value ? 'Time axes linked: zoom and pan move every scope together (click to zoom each on its own)' : 'Time axes separate (click to link: zoom and pan move every scope together)'} aria-label="Link scope time axes" aria-pressed={scopeLink.value} onClick={() => { scopeLink.value = !scopeLink.value; }}><Icon name="link" /></button>
             {tab === 'scope' && <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="erase" size={14} />Clear history</button>}
+          </div>
+        )}
+        {extra === 'logic' && (
+          <div class="r">
+            <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!logicHasData()} onClick={logicZoomIn}><Icon name="zin" /></button>
+            <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!logicHasData()} onClick={logicZoomOut}><Icon name="zout" /></button>
+            <button class={'tb' + (logicCursors.value.a !== null || logicCursors.value.b !== null ? ' on' : '')} title="Cursors: A and B, drag them along the time axis" aria-label="Cursors" aria-pressed={logicCursors.value.a !== null || logicCursors.value.b !== null} disabled={!logicHasData()} onClick={logicToggleCursors}><Icon name="cursor" /></button>
+            <button class="tb" title="Fit: the whole recording (paused) or the live window (running)" aria-label="Fit" disabled={!logicHasData()} onClick={logicFit}><Icon name="fit" /></button>
           </div>
         )}
         <div class="r pop-r">

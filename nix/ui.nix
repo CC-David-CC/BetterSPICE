@@ -32,6 +32,9 @@ stdenv.mkDerivation {
     cp ${betterspice-wasm}/* src/engine/wasm/pkg/
     chmod -R u+w src/engine/wasm/pkg
     node_modules/.bin/tsc --noEmit
+    # the single-file viewer first: the main build carries it as File > Export interactive HTML's template
+    node_modules/.bin/vite build --mode viewer
+    node_modules/.bin/vite build --mode single
     node_modules/.bin/vite build
     runHook postBuild
   '';

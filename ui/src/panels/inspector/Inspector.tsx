@@ -123,7 +123,9 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
         <label class="insp-lab" for={`f-${d.key}`}>{d.label}</label>
         <input id={`f-${d.key}`} class="input insp-in" value={mixed ? '' : String(raw)} placeholder={mixed ? 'mixed' : doms ? 'main ground' : undefined} list={doms ? 'f-gnd-names' : undefined}
           onKeyDown={e => { const t = e.currentTarget as HTMLInputElement; if (e.key === 'Enter') t.blur(); else if (e.key === 'Escape') { t.value = mixed ? '' : String(raw); t.blur(); } e.stopPropagation(); }}
-          onChange={e => set((e.currentTarget as HTMLInputElement).value.trim())} />
+          // the text is kept as typed (a trailing space is the gap before the next pin of a pin list) and trimmed when the field is left
+          onChange={e => set((e.currentTarget as HTMLInputElement).value)}
+          onBlur={e => { const v = (e.currentTarget as HTMLInputElement).value; if (v.trim() !== v) set(v.trim()); }} />
         {doms && <datalist id="f-gnd-names">{doms.map(n => <option key={n} value={n} />)}</datalist>}
         {d.note && <span class="insp-note">{d.note}</span>}
       </div>

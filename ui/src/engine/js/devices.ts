@@ -359,9 +359,11 @@ class Isin extends ISrc {
   value(t: number) { return sinAt(this.p, t); }
 }
 class Vsquare extends VSrc {
-  spec: ParamSpec = { vlo: { def: 0 }, vhi: { def: 5 }, freq: { def: 1e3, gt: 0 }, duty: { def: 0.5, min: 0 }, delay: { def: 0, min: 0 } };
+  spec: ParamSpec = { vlo: { def: 0 }, vhi: { def: 5 }, freq: { def: 1e3, gt: 0 }, duty: { def: 0.5, min: 0 }, rise: { def: 1e-9, min: 0 }, fall: { def: 1e-9, min: 0 }, delay: { def: 0, min: 0 } };
   private sh: FuncShape | null = null; private shp: unknown = null;
-  value(t: number) { if (this.shp !== this.p) { this.shp = this.p; this.sh = squareShape(this.p); } return shapeValue(this.sh!, t); }
+  // rise / fall unset keep the 1 ns edge (the spec's default would otherwise count as set); init() runs again after a live edit
+  setup() { this.shp = null; }
+  value(t: number) { if (this.shp !== this.p) { this.shp = this.p; this.sh = squareShape({ ...this.p, rise: this.part.p?.rise, fall: this.part.p?.fall }); } return shapeValue(this.sh!, t); }
 }
 class Ifunc extends ISrc {
   spec = FUNC_SPEC(true);

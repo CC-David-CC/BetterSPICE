@@ -4,6 +4,7 @@
 import type { Limits } from '../scope/scale-limits';
 import { signal } from '@preact/signals';
 import { onChange } from '@/state/circuit';
+import { rememberPref } from '@/state/ui';
 import type { AnalysisKind } from './types';
 import { EMPTY_OV, type AnScale, type TraceOv } from './view-options';
 
@@ -16,6 +17,13 @@ export const anStacked = signal(false);
 export const anCurrents = signal<'own' | 'overlay'>('own');
 export const anStats = signal(false);
 export const anScale = signal<AnScale>('auto');
+/** Fit Y, as on the live scope: with Auto scale the vertical axis follows the time window you zoom to. Off keeps the axis of the
+ *  whole run. Kept per viewer. */
+export const anFitY = signal(true);
+rememberPref('anFitY', anFitY, v => typeof v === 'boolean');
+/** bump to fit the vertical axis to the view now (drops a vertical zoom made with a box) */
+export const anFitYNow = signal(0);
+export function setFitY(on: boolean) { anFitY.value = on; anFitYNow.value++; }
 /** min and max typed by hand, per unit (scale mode manual) */
 export const anLimits = signal<Limits>({});
 /** ranges frozen by "Fix current scale" ("<kind>|<pane key>") */

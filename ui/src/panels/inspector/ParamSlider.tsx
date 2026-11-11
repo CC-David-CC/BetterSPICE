@@ -5,7 +5,8 @@ import { applyOps, doc } from '@/state/circuit';
 import type { Part } from '@/shell/adapters';
 import { EngInput } from '@/shell/EngInput';
 import { eng, parseEng } from '@/shell/format';
-import { periodRange } from './paramHints';
+import { CATALOG } from '@/editor';
+import { periodRange, sourceRange } from './paramHints';
 
 export interface SliderRange { min: number; max: number; log: boolean }
 
@@ -59,7 +60,7 @@ let drag: string | null = null;
 /** range of the parameter being dragged, held until release (a default range must not move under the pointer) */
 let dragRange: { key: string; r: SliderRange } | null = null;
 let dragSeq = 0;
-let pending: { id: string; k: string; v: number } | null = null;
+let pending: { id: string; k: string; v: number; also?: Record<string, unknown> } | null = null;
 let raf = 0;
 function flush() {
   if (raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -67,10 +68,11 @@ function flush() {
   pending = null;
   if (!p) return;
   // a drag merges into one undo step however long it lasts; keyboard steps merge like typed edits (1.5 s)
-  applyOps({ op: 'set', id: p.id, key: p.k, value: p.v }, 'user', drag ? { merge: drag, mergeAny: true } : { merge: `user|${p.id}.${p.k}` });
+  const ops = [{ op: 'set' as const, id: p.id, key: p.k, value: p.v }, ...Object.entries(p.also ?? {}).map(([key, value]) => ({ op: 'set' as const, id: p.id, key, value }))];
+  applyOps(ops, 'user', drag ? { merge: drag, mergeAny: true } : { merge: `user|${p.id}.${p.k}` });
 }
-function push(id: string, k: string, v: number) {
-  pending = { id, k, v };
+function push(id: string, k: string, v: number, also?: Record<string, unknown>) {
+  pending = { id, k, v, also };
   if (!raf) raf = requestAnimationFrame(() => { raf = 0; flush(); });
 }
 function endDrag() { flush(); drag = null; dragRange = null; }
@@ -96,14 +98,18 @@ interface Props {
   scale?: number;
   /** the parameter's own range and default (inspector definitions) */
   dmin?: number; dmax?: number; def?: number;
+  /** other keys set in the same step as the value (the function generator's offset also switches Levels to Custom) */
+  also?: Record<string, unknown>;
 }
 
-export function ParamSlider({ part, k, label, v, unit = '', scale = 1, dmin, dmax, def }: Props) {
+export function ParamSlider({ part, k, label, v, unit = '', scale = 1, dmin, dmax, def, also }: Props) {
   const stored = (part.sliders as Record<string, SliderRange> | undefined)?.[k];
   const dk = `${part.id}.${k}`;
   // a source's start delay follows its period (paramHints.periodRange) unless the field has its own range
   const pr = dmin === undefined && dmax === undefined ? periodRange(part.type, k, part.p, v) : undefined;
-  const r = stored ?? (dragRange?.key === dk ? dragRange.r : defaultRange(v, unit, pr?.min ?? dmin, pr?.max ?? dmax, def));
+  // the waveform fields of the sources (frequency, duty, edges, phase, offset) have their own ranges (paramHints.sourceRange)
+  const sr = pr || (dmin !== undefined || dmax !== undefined) ? undefined : sourceRange(part.type, k, { ...(CATALOG[part.type]?.params ?? {}), ...(part.p ?? {}) }, v);
+  const r = stored ?? (dragRange?.key === dk ? dragRange.r : sr ?? defaultRange(v, unit, pr?.min ?? dmin, pr?.max ?? dmax, def));
   const canLog = logOk(r);
   const log = r.log && canLog;
   const set = (nr: Partial<SliderRange>) => saveRange(part.id, k, { ...r, ...nr }, unit, scale);
@@ -121,7 +127,7 @@ export function ParamSlider({ part, k, label, v, unit = '', scale = 1, dmin, dma
           dragRange = { key: dk, r };
           window.addEventListener('pointerup', endDrag, { once: true });
         }}
-        onInput={e => push(part.id, k, slVal({ ...r, log }, Number((e.currentTarget as HTMLInputElement).value)))}
+        onInput={e => push(part.id, k, slVal({ ...r, log }, Number((e.currentTarget as HTMLInputElement).value)), also)}
         onChange={() => { if (!drag) flush(); }}
         onKeyDown={e => e.stopPropagation()} />
       <div class="ps-lims">

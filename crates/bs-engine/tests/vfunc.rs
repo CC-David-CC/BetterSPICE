@@ -79,6 +79,26 @@ fn simple_square() {
 }
 
 #[test]
+fn simple_square_rise_and_fall_are_optional() {
+    let sq = |p: &str| {
+        let json = format!(r#"{{"bsc":1,"name":"t","parts":[{{"id":"V1","type":"vsquare","pins":[[0,0],[0,4]],"p":{p}}},{{"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{{"r":1000}}}},{{"id":"G","type":"gnd","pins":[[0,4]]}}]}}"#);
+        let c = bs_engine::parse(&json).unwrap();
+        Wave::from_part(c.parts.iter().find(|q| q.id == "V1").unwrap())
+    };
+    // not set: the same 1 ns edges as before
+    let a = sq(r#"{"vlo":0,"vhi":5,"freq":1000,"duty":0.5}"#);
+    let b = sq(r#"{"vlo":0,"vhi":5,"freq":1000,"duty":0.5,"rise":1e-9,"fall":1e-9}"#);
+    for k in 0..200 {
+        let t = k as f64 * 1e-5;
+        assert!((a.value(t) - b.value(t)).abs() < 1e-12, "t={t}");
+    }
+    // a 100 us rise: a quarter of the way up is 25 us into the edge; the duty (50 % level) stays 50 %
+    let r = sq(r#"{"vlo":0,"vhi":5,"freq":1000,"duty":0.5,"rise":1e-4,"fall":2e-4}"#);
+    assert!((r.value(2.5e-5) - 1.25).abs() < 1e-6, "{}", r.value(2.5e-5));
+    assert!((mean(&r, 1e-3) - 2.5).abs() < 2e-3, "{}", mean(&r, 1e-3));
+}
+
+#[test]
 fn sine_start_delay_holds_mid_level_like_the_other_waves() {
     // a start delay holds the mid level, then the sine rises from it (the square holds its low level)
     let d = wave(r#"{"wave":"sine","freq":1000,"vpp":4,"levels":"centred","delay":1e-3}"#, None);

@@ -85,6 +85,7 @@ export function FuncGenFields({ part }: { part: Part }) {
   const sh = funcShape(p, part.variant, current);
   const lo = sh.kind === 'sin' ? sh.offset - sh.amp : sh.v1, hi = sh.kind === 'sin' ? sh.offset + sh.amp : sh.v2;
   const mid = (lo + hi) / 2;
+  const offsetSlider = isFinite(mid) && sliderShown(part, 'offset', false);
   return (
     <div class="fg">
       <div class="fg-waves" role="radiogroup" aria-label="Waveform">
@@ -97,9 +98,13 @@ export function FuncGenFields({ part }: { part: Part }) {
       {/* the DC offset is always there (it was hidden until Levels was set to Custom): typing one switches Levels to
           Custom in the same undo step; From 0 and Centred stay as one-click presets that set it */}
       <div class="insp-field">
-        <label class="insp-lab" for="fg-offset">DC offset (mid level)</label>
+        <div class="insp-lc">
+          <label class="insp-lab" for="fg-offset">DC offset (mid level)</label>
+          <SliderToggle part={part} k="offset" label="DC offset" on={offsetSlider} />
+        </div>
         <EngInput id="fg-offset" class="input insp-in" label="DC offset" unit={unit} value={String(Number(mid.toPrecision(6)))}
           onChange={s => { const x = parseEng(s); if (isFinite(x)) C.applyOps([{ op: 'set', id: part.id, key: 'offset', value: x }, { op: 'set', id: part.id, key: 'levels', value: 'custom' }], 'user', { summary: `${part.id} DC offset ${eng(x, unit)}` }); }} />
+        {offsetSlider && <ParamSlider part={part} k="offset" label="DC offset" v={mid} unit={unit} def={0} also={{ levels: 'custom' }} />}
       </div>
       <div class="insp-field">
         <label class="insp-lab" for="fg-levels">Levels</label>
@@ -129,7 +134,7 @@ const SOURCE_DEFS: Record<string, Def[]> = {
   idc: [['i', 'Current', 'A', 1e-3]],
   vsin: [['amp', 'Amplitude (peak)', 'V', 5], ['freq', 'Frequency', 'Hz', 50], ['offset', 'DC offset', 'V', 0], ['phase', 'Phase', '°', 0], ['delay', 'Start delay', 's', 0]],
   isin: [['amp', 'Amplitude (peak)', 'A', 1e-3], ['freq', 'Frequency', 'Hz', 50], ['offset', 'DC offset', 'A', 0], ['phase', 'Phase', '°', 0], ['delay', 'Start delay', 's', 0]],
-  vsquare: [['vlo', 'Low level', 'V', 0], ['vhi', 'High level', 'V', 5], ['freq', 'Frequency', 'Hz', 1e3], ['duty', 'Duty cycle', '%', 0.5, 100], ['delay', 'Start delay', 's', 0]],
+  vsquare: [['vlo', 'Low level', 'V', 0], ['vhi', 'High level', 'V', 5], ['freq', 'Frequency', 'Hz', 1e3], ['duty', 'Duty cycle', '%', 0.5, 100], ['rise', 'Rise time', 's', 1e-9], ['fall', 'Fall time', 's', 1e-9], ['delay', 'Start delay', 's', 0]],
   vpulse: [['v1', 'Low (initial)', 'V', 0], ['v2', 'High (pulsed)', 'V', 5], ['period', 'Period', 's', 1e-5], ['width', 'Pulse width', 's', 5e-6],
     ['rise', 'Rise time', 's', 1e-9], ['fall', 'Fall time', 's', 1e-9], ['delay', 'Start delay', 's', 0]],
 };

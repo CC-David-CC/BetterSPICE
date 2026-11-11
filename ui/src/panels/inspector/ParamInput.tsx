@@ -9,7 +9,7 @@ import type { Part } from '@/shell/adapters';
 import { EngInput, stepValue } from '@/shell/EngInput';
 import { engNum, parseEng } from '@/shell/format';
 import type { ParamDef } from './params';
-import { limitReason, presetValues, unsetText } from './paramHints';
+import { limitReason, presetValues, sliderDefaultOn, unsetText } from './paramHints';
 
 interface InputProps {
   id: string; label: string; def: ParamDef;
@@ -175,7 +175,7 @@ rememberPref('inspSliders', sliderPref, v => !!v && typeof v === 'object' && !Ar
 
 /** Whether a field shows its slider: the user's choice for this type's field, else for the main field or a saved range. */
 export function sliderShown(part: Part, key: string, main: boolean): boolean {
-  return sliderPref.value[`${part.type}.${key}`] ?? (main || !!(part.sliders as Record<string, unknown> | undefined)?.[key]);
+  return sliderPref.value[`${part.type}.${key}`] ?? (main || !!(part.sliders as Record<string, unknown> | undefined)?.[key] || sliderDefaultOn(part.type, part.variant, part.p, key));
 }
 
 /** The small button beside a label that shows or hides the field's slider. */
