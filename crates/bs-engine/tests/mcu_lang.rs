@@ -530,3 +530,26 @@ fn spi_dev_command_byte_write_read_and_miso_high_z() {
     assert_eq!(ro(&l, "U2", "reg_00"), 18.0);
     assert_eq!(ro(&l, "U3", "reg_02"), 0.0);
 }
+
+#[test]
+fn spi_miso_channel_follows_the_pin_it_reads() {
+    // MISO wired to MOSI: the MCU reads back what it sends, and the logic channel U1.MISO shows the same bits as
+    // U1.MOSI (it stayed at its power-up level, a decoder on it read zeros)
+    let code = "bus S spi SCK MOSI MISO CS 100kHz\nsend S 0xA5 into r\nprint \"r\" r\n";
+    let mut l = live(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &["v", "0", "sck", "d", "d", "cs"], prog(code)), ("RC", "res", &["cs", "v"], r#"{"r":10000}"#)], &[], 1e-6);
+    let d = run(&mut l, 2e-4);
+    assert!(d.iter().all(|d| !d.code.starts_with("W_MCU")), "{d:?}");
+    assert_eq!(logs(&mut l, "U1"), ["r 165"]);
+    let ch = l.digital_channels();
+    let idx = |n: &str| ch.iter().position(|c| c.0 == n).unwrap_or_else(|| panic!("no channel {n}: {ch:?}"));
+    let (mosi, miso) = (idx("U1.MOSI"), idx("U1.MISO"));
+    let log = l.take_digital();
+    let seq = |k: usize| log.iter().filter(|e| e.1 == k).map(|e| (e.0, e.2)).collect::<Vec<_>>();
+    let (a, b) = (seq(mosi), seq(miso));
+    assert!(a.len() >= 6, "MOSI {a:?}");
+    assert_eq!(a.iter().map(|x| x.1).collect::<Vec<_>>(), b.iter().map(|x| x.1).collect::<Vec<_>>(), "MOSI {a:?} MISO {b:?}");
+    // the input follows within a step or two of the driven edge (the pin's output edge takes its rise time)
+    for (x, y) in a.iter().zip(&b) {
+        assert!(y.0 >= x.0 && y.0 - x.0 < 5e-6, "MOSI edge at {} read on MISO at {}", x.0, y.0);
+    }
+}

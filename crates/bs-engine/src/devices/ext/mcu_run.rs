@@ -1536,6 +1536,14 @@ impl Device for McuRun {
                 }
             }
         }
+        // a line only a bus peripheral reads (SPI MISO) is sampled by its transfer and raises no events, but its
+        // logic-analyzer channel is the level the pin sees: follow it on every accepted step (it stayed at its power-up
+        // value, so a decoder on U1.MISO read zeros while the net toggled)
+        for i in 0..self.pins.len() {
+            if !self.pins[i].track && matches!(self.pins[i].drv, Drv::None) && !matches!(self.pins[i].kind, PinKind::Analog { .. }) {
+                self.pins[i].lv = self.schmitt(x, i);
+            }
+        }
         let before: Vec<f64> = self.pins.iter().map(|p| p.edge.target).collect();
         self.rx_step(t);
         self.pwm_tick(t);
