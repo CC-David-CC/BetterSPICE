@@ -1,0 +1,5 @@
+/* Auto maximum step in the setup dialog and the toolbar. */
+.setup-auto { color: var(--accent-text); font-weight: 600; }
+.input.auto::placeholder { color: var(--text); opacity: 0.85; }
+.simfield.unset { width: 86px; }
+.simfield.unset::placeholder { color: var(--text); opacity: 0.85; font-weight: 500; }

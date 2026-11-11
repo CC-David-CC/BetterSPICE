@@ -16,7 +16,8 @@ import { EngInput } from './EngInput';
 import { Timebase, tbUnit, tbName } from './Timebase';
 import { haltReason } from './CanvasSlot';
 import { MenuItems } from './MenuBar';
-import { analysisParams, setParam, analysisBusy, runStatus, cancelAnalysis, analysisKind } from '@/panels/analysis/state';
+import { analysisParams, setParam, analysisBusy, runStatus, cancelAnalysis, analysisKind, autoStepNow } from '@/panels/analysis/state';
+import '@/panels/analysis/autostep.css';
 import { openDialog } from '@/state/ui';
 /** the toolbar's .ac / .step buttons show their settings: a click edits them (their keys run them) */
 const openSetup = (k: 'ac' | 'step') => { analysisKind.value = k; openDialog('simsetup'); };
@@ -124,7 +125,13 @@ function SimulateGroup({ compact = false }: { compact?: boolean }) {
       {!compact && <span class="simlab">Simulate for</span>}
       <EngInput class="simfield" label="Simulate for" unit="s" value={p.stop} validate={abovePos} onChange={v => setParam('tran', 'stop', v)} />
       {!compact && <span class="simlab">max step</span>}
-      <EngInput class="simfield" label="Maximum step" unit="s" value={p.maxStep} validate={abovePos} onChange={v => setParam('tran', 'maxStep', v)} />
+      {(() => {
+        // empty = Auto: the step the circuit asks for, shown in the field, the reason on hover
+        const ms = p.maxStep ?? '', a = autoStepNow(), auto = a && ms.trim() === '' ? `Auto ${eng(a.value, 's').replace(/⁠/g, '')}` : 'Auto';
+        return <span title={a && ms.trim() === '' ? `Maximum step: Auto, ${a.reason}. Type a value to set your own.` : 'Maximum step. Empty or auto: chosen from the circuit.'}>
+          <EngInput class="simfield" label="Maximum step" unit="s" value={ms.trim().toLowerCase() === 'auto' ? '' : ms} validate={abovePos} onChange={v => setParam('tran', 'maxStep', v)} unset={auto} onUnset={() => setParam('tran', 'maxStep', '')} />
+        </span>;
+      })()}
       {analysisBusy.value
         // one width running or idle (QL-26): the toolbar does not shift when a run starts
         ? <button class="simbtn busy" style={SIMBTN_W} title={`A simulation is running (${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s): click to cancel it`} onClick={cancelAnalysis}>

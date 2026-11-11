@@ -20,6 +20,7 @@ import { flatten, hasSheets, pathPrefix, withAuxLabels } from '@/editor/flatten'
 import type { BscProbe } from '@/engine/types';
 import { runTolerance, TolError } from '@/panels/analysis/toleranceRun';
 import type { MeasureDef } from '@/panels/measure/measure';
+import { resolveTran } from '@/panels/analysis/autoStepDoc';
 
 function resampleTo(t: ArrayLike<number>, v: ArrayLike<number>, to: ArrayLike<number>): Float64Array {
   const out = new Float64Array(to.length);
@@ -230,6 +231,10 @@ export interface RunOpts { all?: boolean; sweep?: Params; /** the AC / DC / oper
  *  the engine returned it, `missing` names probes the result has no signal for. */
 export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Params = params, extra: BscProbe[] = [], opts: RunOpts = {}): Promise<AnalysisResult> {
   runThreads = 1;
+  // an Auto maximum step (empty or "auto") becomes the circuit's own value (panels/analysis/autoStepDoc.ts)
+  const flat = analysisDoc().doc;
+  tran = resolveTran(tran, flat);
+  if (kind === 'tran') params = resolveTran(params, flat);
   const r = withProbeColours(ascendingX(await runAnalysisOn(kind, params, tran, extra, opts)));
   lastRunThreads.value = runThreads;
   return r;

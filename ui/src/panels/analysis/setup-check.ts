@@ -4,6 +4,10 @@
 import { FIELDS } from './fields';
 import { parseEng } from '../../shell/format';
 import type { AnalysisKind } from './types';
+import { isAutoText } from './autoStep';
+
+/** A field left empty on purpose: the transient's maximum step is then Auto (chosen from the circuit). */
+const autoOk = (kind: AnalysisKind, key: string, text: string | undefined) => kind === 'tran' && key === 'maxStep' && isAutoText(text);
 
 /** Field values that are numbers but that the run refuses, with the reason (field key -> text). */
 /** `stepWhy`: why a parameter step's value list is refused (engineRun's stepValues), if the caller can ask. */
@@ -11,7 +15,7 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
   const out: Record<string, string> = {}, v = (k: string) => parseEng(p[k] ?? '');
   if (kind === 'tran') {
     if (v('stop') <= 0) out.stop = 'Must be greater than zero.';
-    if (v('maxStep') <= 0) out.maxStep = 'Must be greater than zero, for example 1u.';
+    if (v('maxStep') <= 0) out.maxStep = 'Must be greater than zero, for example 1u, or empty for Auto.';
   } else if (kind === 'ac') {
     if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';
     if (v('fStop') < v('fStart')) out.fStop = 'Must not be below the start frequency.';
@@ -32,7 +36,7 @@ export function refusals(kind: AnalysisKind, p: Record<string, string>, stepWhy?
 
 /** Numeric fields whose text is no number (the field keys). */
 export function unreadable(kind: AnalysisKind, p: Record<string, string>): string[] {
-  return FIELDS[kind].filter(f => f.unit !== undefined && !f.options && !isFinite(parseEng(p[f.key] ?? ''))).map(f => f.key);
+  return FIELDS[kind].filter(f => f.unit !== undefined && !f.options && !autoOk(kind, f.key, p[f.key]) && !isFinite(parseEng(p[f.key] ?? ''))).map(f => f.key);
 }
 
 /** The first thing wrong with a setup, as a sentence, or null. */

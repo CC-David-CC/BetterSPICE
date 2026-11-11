@@ -19,6 +19,8 @@ import { usPerStep } from '@/shell/adapters';
 import { analysisProgress } from './engineRun';
 import { summarizeEngineError, type ErrorDiag } from './engineError';
 import type { AnalysisKind, AnalysisResult, Params } from './types';
+import { isAutoText, type AutoStep } from './autoStep';
+import { autoStepOf, resolveTran } from './autoStepDoc';
 
 export const analysisKind = signal<AnalysisKind>('tran');
 export const analysisParams = signal<Record<AnalysisKind, Params>>({
@@ -100,7 +102,8 @@ function saveSetup(kind: AnalysisKind) {
   for (const f of FIELDS[kind]) {
     const v = (p[f.key] ?? '').trim();
     // ppd is a whole number >= 1 for the engines (u32 in the file: "-5" made the whole circuit fail to load), as the run uses it
-    if (NUMERIC.has(f.key)) { const x = parseEng(v); if (isFinite(x)) out[f.key] = f.key === 'ppd' ? Math.min(1e6, Math.max(1, Math.round(x))) : x; else if (!v) delete out[f.key]; }
+    if (f.key === 'maxStep' && kind === 'tran' && isAutoText(v)) delete out.maxStep;
+    else if (NUMERIC.has(f.key)) { const x = parseEng(v); if (isFinite(x)) out[f.key] = f.key === 'ppd' ? Math.min(1e6, Math.max(1, Math.round(x))) : x; else if (!v) delete out[f.key]; }
     else if (f.key === 'uic') out.uic = v === 'yes';
     else if (v) out[f.key] = v; else delete out[f.key];
   }
@@ -162,6 +165,7 @@ const simSpeed = new Map<string, number>();
 const circuitKey = () => JSON.stringify([root.peek().name, root.peek().parts.length, root.peek().wires.length]);
 /** The run time estimate for the transient setup: from this circuit's last Simulate run, else from the live view. */
 function tranEstimate(p: Params) {
+  p = resolveTran(p, analysisDoc().doc);
   const sim = simSpeed.get(circuitKey());
   const est = estimateRun(parseEng(p.stop), parseEng(p.maxStep), root.peek().parts.length, sim ?? usPerStep.peek());
   return est ? { ...est, fromRun: sim !== undefined } : null;
@@ -169,8 +173,8 @@ function tranEstimate(p: Params) {
 
 /** The pre-run notice for this transient setup, or null when the run is short and small. */
 async function preRunCheck(): Promise<PreRun | null> {
-  const p = analysisParams.peek().tran, stop = parseEng(p.stop), maxStep = parseEng(p.maxStep);
-  const key = preRunKey(p);
+  const p0 = analysisParams.peek().tran, key = preRunKey(p0);
+  const p = resolveTran(p0, analysisDoc().doc), stop = parseEng(p.stop), maxStep = parseEng(p.maxStep);
   if (preRunOk.has(key)) return null;
   const est = tranEstimate(p);
   if (!est) return null;
@@ -207,7 +211,7 @@ export function cancelPreRun() { preRun.value = null; }
 /** Raise the notice for a transient estimated to take `seconds`, once per run. */
 function noteLongRun(seconds: number, early: boolean) {
   if (noticeAnswered || runNotice.peek() || !(seconds > LONG_RUN_S)) return;
-  const p = analysisParams.peek().tran, maxStep = parseEng(p.maxStep);
+  const p = resolveTran(analysisParams.peek().tran, analysisDoc().doc), maxStep = parseEng(p.maxStep);
   runNotice.value = { seconds, early, method: p.method || 'trap', maxStep, offer: isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep, seconds) : null };
 }
 
@@ -661,3 +665,10 @@ onChange(e => {
   }
 });
 applyDocDefaults(root.peek());
+
+/** The Auto maximum step of the open circuit for the transient's stop time, as the setup shows it ("Auto: 20 µs" and
+ *  why). Read inside a component, it follows the circuit and the stop time. */
+export function autoStepNow(): AutoStep | null {
+  root.value; // (the circuit as a dependency: analysisDoc reads it without subscribing)
+  return autoStepOf(analysisDoc().doc, parseEng(analysisParams.value.tran.stop ?? ''));
+}
