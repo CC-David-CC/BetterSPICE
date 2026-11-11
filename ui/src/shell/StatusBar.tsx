@@ -7,7 +7,7 @@ import { tool, probeMeter } from '@/state/circuit';
 import { CATALOG } from '@/editor/symbols/index';
 import { isDesktop } from '@/agent/desktop';
 import { appInfo, type PspiceInfo } from '@/agent/desktop-shell';
-import { lastRunThreads, threadsLabel, parallelLabel, threadsTip } from '@/state/threads';
+import { lastRunThreads, lastRunKind, threadsLabel, parallelLabel, threadsTip } from '@/state/threads';
 import { modelDiags } from '@/state/modelDiags';
 import { noticeSummary } from '@/panels/library/noticeText';
 
@@ -64,7 +64,7 @@ export function StatusBar() {
       <span class="opt">Step <b>{eng(dt.value, 's')}</b></span><span class="opt">Cost <b>{usPerStep.value && !emptySheet.value ? usPerStep.value.toFixed(1) + ' µs/step' : '–'}</b></span>
       <span class="opt">Nodes <b>{nodeCount.value}</b></span>
       <span class="opt" title={threadsTip()}>
-        {lastRunThreads.value != null && <>{threadsLabel(lastRunThreads.value).lead} <b>{threadsLabel(lastRunThreads.value).count}</b> {threadsLabel(lastRunThreads.value).note && `${threadsLabel(lastRunThreads.value).note} `}· </>}
+        {lastRunThreads.value != null && <>{threadsLabel(lastRunThreads.value, lastRunKind.value).lead} <b>{threadsLabel(lastRunThreads.value, lastRunKind.value).count}</b> {threadsLabel(lastRunThreads.value, lastRunKind.value).note && `${threadsLabel(lastRunThreads.value, lastRunKind.value).note} `}· </>}
         {parallelLabel().lead} <b>{parallelLabel().count}</b></span>
       {/* paused, the canvas only redraws on demand: a frame count then reads as "2 fps", which looks broken; an empty
           sheet said "Engine … idle" beside "Render 66 fps" and the last circuit's step cost */}

@@ -6,6 +6,7 @@
 import { signal, effect } from '@preact/signals';
 import { rememberPref } from './ui';
 import { isDesktop } from '../agent/desktop';
+import { MAX_JOBS } from '../panels/analysis/tolerance';
 
 export type ThreadSetting = 'auto' | number;
 
@@ -42,11 +43,14 @@ export function threadChoices(): number[] {
 
 /** Threads the last finished run used; null before the first run. */
 export const lastRunThreads = signal<number | null>(null);
+/** The kind of the last finished run ('tran', 'ac', 'dc', 'op', 'step', 'tol', ...); null before the first run. */
+export const lastRunKind = signal<string | null>(null);
 const plural = (n: number) => `${n} thread${n === 1 ? '' : 's'}`;
 
-/** Status bar text for the last run: "Last run" + bold "1 thread" + "(a transient goes step by step)", or just
- *  "Last run 23 threads" for a parameter step or Monte Carlo run whose values ran side by side. */
-export const threadsLabel = (n: number) => ({ lead: 'Last run', count: plural(n), note: n === 1 ? '(a transient goes step by step)' : '' });
+/** Status bar text for the last run: "Last run" + bold "1 thread" + "(a transient goes step by step)" after a
+ *  transient, just "Last run 1 thread" after an AC, DC or operating point run (no transient), and "Last run 23 threads"
+ *  for a parameter step or Monte Carlo run whose values ran side by side. */
+export const threadsLabel = (n: number, kind?: string | null) => ({ lead: 'Last run', count: plural(n), note: n === 1 && (kind ?? 'tran') === 'tran' ? '(a transient goes step by step)' : '' });
 
 /** Threads that parameter steps, Monte Carlo runs and the analysis pool may spread over (desktop: native engines). */
 export const parallelThreads = (): number => (isDesktop() ? nativeThreads() : poolThreads());
@@ -58,7 +62,7 @@ export const parallelLabel = () => ({ lead: 'Steps and tolerance', count: plural
 export const threadsTip = (): string => {
   const s = threadSetting.value;
   return `Threads setting (Simulate > Threads): ${s === 'auto' ? `Auto, ${autoThreads()} of ${cores()} cores, one is left for the screen` : `${s} of ${cores()} cores`}. `
-    + `Parameter steps, Monte Carlo runs and the analysis pool run side by side on up to ${plural(parallelThreads())}. `
+    + `Parameter steps run side by side on up to ${plural(parallelThreads())}, Monte Carlo and worst-case runs on up to ${plural(Math.min(poolThreads(), MAX_JOBS))}. `
     + 'One transient uses one core, because each time step needs the one before it.';
 };
 

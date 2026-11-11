@@ -13,7 +13,7 @@ import { plotted, probeSeries, ALL_BUDGET, type NetMap } from '@/panels/analysis
 import { runCall } from '@/panels/analysis/pool';
 import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive, probeVectors, unwrapDeg } from '@/panels/analysis/probed';
 import { parseEng } from './format';
-import { nativeThreads, poolThreads, lastRunThreads } from '@/state/threads';
+import { nativeThreads, poolThreads, lastRunThreads, lastRunKind } from '@/state/threads';
 import * as D from '@/agent/desktop';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
 import { flatten, hasSheets, pathPrefix, withAuxLabels } from '@/editor/flatten';
@@ -238,6 +238,7 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
   tran = resolveTran(tran, flat);
   if (kind === 'tran') params = resolveTran(params, flat);
   const r = withProbeColours(ascendingX(await runAnalysisOn(kind, params, tran, extra, opts)));
+  lastRunKind.value = kind;
   lastRunThreads.value = runThreads;
   return r;
 }
