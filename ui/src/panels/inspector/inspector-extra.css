@@ -9,3 +9,7 @@
 .insp-rs:focus-visible { outline: 1px solid var(--accent); }
 .pi-hint { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin-top: -1px; color: var(--muted); font-size: 11px; line-height: 16px; }
 .pi-hint kbd { min-width: 16px; padding: 0 4px; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: var(--raised); color: var(--text); font: 500 10px/14px var(--font-sans); text-align: center; }
+/* a generic MOSFET's / IGBT's note on its default capacitances (GateCapsHint): quiet, under the model or a group head */
+.cap-hint { margin: 0 0 8px; line-height: 16px; }
+.cap-hint .linkbtn { font-size: 11px; }
+.agrp .cap-hint { padding: 0 8px; }

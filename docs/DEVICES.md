@@ -41,9 +41,46 @@ Inspector sliders of the waveform sources: the square and pulse types (`vsquare`
 | `diode` | anode, cathode | `is` (1e-14), `n` (1), `rs` (0), `bv` (inf), `ibv` (1e-3), `cj0` (0), `tt` (0); plus every ngspice level-1 diode parameter (see "Full SPICE device models" below) | `rectifier`, `signal`, `schottky`, `zener`, `tvs`, `varactor` (symbol only; physics from params) |
 | `led` | anode, cathode | `color` ("red"; orange, yellow, green, blue, white, uv, ir); `is`, `n`, `rs` default by colour: red 1e-18 / 1.9 / 2, orange / yellow 1e-19 / 1.9 / 2, green 1e-20 / 2.0 / 2, blue / white / uv 1e-22 / 2.6 / 2, ir 1e-16 / 1.6 / 1; plus the diode parameters | glow ∝ current |
 | `npn`, `pnp` | c, b, e | `is` (1e-14), `bf` (100), `br` (1), `vaf` (inf), `rb` (0), `cje` (0), `cjc` (0); plus the full ngspice Gummel-Poon set | `darlington` (symbol) |
-| `nmos`, `pmos` | d, g, s [, b] | `vto` (2 / −2), `kp` (0.1), `lambda` (0.01), `bodyDiode` (1 for power), `cgs` (0), `cgd` (0), `rds_on` (derived); `level` 1/2/3 with all ngspice MOS1/2/3 parameters, or `vdmos` (variant or param) for the ngspice VDMOS | `enh` (default), `dep` (depletion: vto sign flipped), `4pin` (adds bulk pin b), `power` (3-pin, body diode drawn), `gan`, `sic` (symbols) |
+| `nmos`, `pmos` | d, g, s [, b] | `vto` (2 / −2), `kp` (0.1), `lambda` (0.01), `bodyDiode` (1 for power), `cgs` (0), `cgd` (0), `rds_on` (derived); `level` 1/2/3 with all ngspice MOS1/2/3 parameters, or `vdmos` (variant or param) for the ngspice VDMOS. A new part is placed with the capacitances of a real part of its class (see "Generic MOSFET and IGBT defaults" below) | `enh` (default), `dep` (depletion: vto sign flipped), `4pin` (adds bulk pin b), `power` (3-pin, body diode drawn), `gan`, `sic` (symbols) |
 | `njf`, `pjf` | d, g, s | `vto` (−2 / 2), `beta` (1e-3), `lambda` (0); plus every ngspice JFET (level 1) parameter | |
-| `igbt` | c, g, e | `vth` (5), `kp` (1), `vce_sat` (1.5), `cgs` (0), `cgd` (0) | |
+| `igbt` | c, g, e | `vth` (5), `kp` (1), `vce_sat` (1.5), `cgs` (0), `cgd` (0); a new part is placed with `cgs` 0.9 nF, `cgd` 0.2 nF | |
+
+### Generic MOSFET and IGBT defaults
+
+The engine default of `cgs` / `cgd` is 0, and a gate without capacitance switches at once (no Miller plateau, no gate
+charge). So the editor places a generic MOSFET or IGBT (library tile, hotkey, palette, an agent's `add` without the keys)
+with the capacitances of a real part of its class, written into `p` (`ui/src/editor/symbols/catalog.ts`). Files saved
+before keep their values and results. Each set was checked with a datasheet gate-charge test (constant gate current,
+drain current clamped at VDD) in the engine and in ngspice (the two agree within 0.1 nC):
+
+| Variant | Class (datasheet) | Values placed | Gate charge here (datasheet) |
+|---|---|---|---|
+| `nmos` enh, dep, 4pin | 60 V 0.2 A (2N7000: C_iss 20 pF, C_rss 4 pF at 25 V) | `cgs` 20 pF, `cgd` 6 pF (level 1) | 0.41 nC at 10 V, 25 V (not given) |
+| `pmos` enh, dep, 4pin | 50 V 0.13 A (BSS84: C_iss 73 pF, C_rss 5 pF) | `cgs` 50 pF, `cgd` 10 pF (level 1) | Qgs 0.20, Qgd 0.29, Qg 0.55 nC at -5 V (0.2, 0.3, 0.9) |
+| `nmos` power | 55 V 47 A logic level (IRLZ44N: C_iss 1700, C_oss 400, C_rss 150 pF at 25 V) | VDMOS: `vto` 1.5, `kp` 20, `lambda` 0.01, `rd` 7 mΩ, `rs` 3 mΩ, `rg` 1.5 Ω, `cgs` 1.55 nF, `cgdmin` 40 pF, `cgdmax` 2.9 nF, `a` 0.4, `is` 1 pA, `cjo` 1.4 nF, `vj` 0.8, `m` 0.5, `tt` 8 ns | Qgs 4.8, Qgd 18.0, Qg 31.5 nC at 5 V, 44 V, 25 A (max 8.6, 25, 48) |
+| `pmos` power (also gan, sic) | -55 V -31 A (IRF5305: C_iss 1200, C_oss 520, C_rss 250 pF) | VDMOS: `vto` -3, `kp` 8, `lambda` 0.01, `rd` 25 mΩ, `rs` 5 mΩ, `rg` 1.5 Ω, `cgs` 0.95 nF, `cgdmin` 60 pF, `cgdmax` 2 nF, `a` 0.15, `is` 1 pA, `cjo` 1.5 nF, `tt` 10 ns | Qgs 5.5, Qgd 23.8, Qg 42.7 nC at -10 V (max 13, 29, 63) |
+| `nmos` gan | 100 V 16 A (EPC2045: C_iss 767, C_oss 295, C_rss 3 pF at 50 V, RG 0.6 Ω) | VDMOS: `vto` 1.4, `kp` 32, `mtriode` 2, `rd` 1 mΩ, `rs` 0.3 mΩ, `rg` 0.6 Ω, `cgs` 0.76 nF, `cgdmin` 1 pF, `cgdmax` 0.2 nF, `a` 0.63, `cjo` 0.8 nF, `vj` 5, `m` 0.38, body diode made negligible (`is` 1e-28, `n` 2): reverse conduction through the channel | Qgs 1.84, Qgd 0.80, Qg 5.3 nC at 5 V, 50 V (1.9, 0.8, 6) |
+| `nmos` sic | 650 V 37 A (C3M0060065D: C_iss 1020, C_oss 80, C_rss 9 pF at 600 V, RG 3 Ω) | VDMOS: `vto` 2.3, `kp` 0.5, `mtriode` 4, `rd` 12 mΩ, `rs` 5 mΩ, `rg` 3 Ω, `cgs` 1.01 nF, `cgdmin` 6 pF, `cgdmax` 1.2 nF, `a` 0.25, `is` 1e-25, `n` 3.2 (V_SD about 5 V), `cjo` 0.6 nF, `vj` 3, `m` 0.4, `tt` 5 ns | Qgs 9.8, Qg 43.8 nC from 0 to 15 V at 400 V (Qgs 14, Qg 46 from -4 to 15 V) |
+| `igbt` | 600 V 20 A (IKW20N60T: C_ies 1100 pF, C_res 32 pF at 25 V) | `cgs` 0.9 nF, `cgd` 0.2 nF (the mean C_res over the collector swing) | Qg 112 nC at 15 V, 480 V, 20 A (120) |
+
+The small-signal and IGBT parts keep fixed capacitors, so their `cgd` is the mean C_rss over the drain swing, which gives
+the datasheet gate charge. The power, GaN and SiC parts run the ngspice VDMOS model (`vdmos` 1): C_rss is non-linear
+(`cgdmin` / `cgdmax` / `a`), C_oss comes from the body diode junction (`cjo`, `vj`, `m`) and `rg` is the internal gate
+resistance. On-resistance from the same values: 16 mΩ at 10 V and 25 mΩ at 5 V (IRLZ44N class), 48 mΩ at -10 V (IRF5305),
+5.7 mΩ at 5 V (EPC2045), 60 mΩ at 15 V (C3M0060065D).
+
+No breakdown (`bv`) is set: a generic part used above its class does not clamp. Set `bv` for avalanche.
+
+A vendor model's live-view fit (and a `.bspart`'s datasheet values) is the whole device: placed or assigned on a power
+symbol, a level-1 fit gets none of the VDMOS values, only what the power symbol always gave it where the fit sets nothing
+(`vto` 1.5 V, `kp` 11.4, `cgs` 1.5 nF, `cgd` 150 pF; P: -2 V, 6, 1 nF, 100 pF; `mosFitDefaults`). The same holds for a
+part added with its own level-1 values (`add` with `cgd`, `bodyDiode`, `rds_on` or `level` in `p` and no `vdmos`), so an
+agent's level-1 power MOSFET simulates as before, and for a variant change of a part that runs level 1 on a power symbol
+(`mosVariantPresets`). A Quick model on a VDMOS part clears the VDMOS values, since it is level 1.
+
+The inspector shows one quiet line under the model of a generic MOSFET or IGBT ("Capacitances typical of a 55 V, 47 A
+part. Larger parts have more. Draw package inductance (LG, LS, LD) as inductors, or assign a vendor model." with a link to
+the manual). A part without gate capacitance (saved before) says so instead. Not shown for a part with a vendor model.
 
 ## Analog ICs
 

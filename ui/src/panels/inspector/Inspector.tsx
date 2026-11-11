@@ -40,6 +40,7 @@ import { XfmrEditor, XfmrCalc } from './XfmrEditor';
 import { CmcCurves } from './CmcCurves';
 import { mismatchOfPart, mismatchSentence, MARK_TEXT } from '@/panels/library/datasheetMismatch';
 import { DatasheetNote } from '@/panels/library/DatasheetNote';
+import { GateCapsHint } from './GateCapsHint';
 import { PartKeyFigures } from '@/panels/library/KeyFiguresView';
 import { PREVIEW_TYPES } from '@/engine/sourcewave';
 import { editPartSymbol, resetPartSymbol } from '@/editor/partSymbolEdit';
@@ -303,6 +304,7 @@ export function Inspector() {
               <button class="insp-btn sm" onClick={() => openModelDialog(part.id, 'library')}>Assign model…</button>
             </div>
             {dsm && <DatasheetNote rec={dsm} />}
+            <GateCapsHint part={part} />
             <div class="insp-more">
               {/* a resistor's "quick model" only restates its value */}
               {quickKindOf(part) && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}

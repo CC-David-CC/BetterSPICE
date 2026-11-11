@@ -12,6 +12,8 @@ import { Icon } from '@/shell/icons';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
 import { CATALOG } from '@/editor';
+import { mosFitDefaults } from '@/editor/symbols/catalog';
+import { GateCapsHint } from '@/panels/inspector/GateCapsHint';
 import { makerName, models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, statusText, replacedText, replacementOf, pspiceBadge, simulateRuns, type Model } from '@/panels/library/catalog';
 import { pspiceAvailable } from '@/agent/desktop-shell';
 import { paramRefusal } from '@/engine/wasm';
@@ -85,6 +87,11 @@ export function modelParams(part: Pick<Part, 'type' | 'variant' | 'p'>, m: Model
       const own = [...typeKeys(part.type), ...Object.keys(info?.params ?? {}), ...Object.values(info?.variantParams ?? {}).flatMap(o => Object.keys(o)), ...Object.keys(part.p ?? {})];
       for (const k of own) if (!(k in params) && !INSTANCE_KEYS.has(k) && typeof part.p?.[k] !== 'string') params[k] = null;
     }
+    // a MOSFET fit (a subcircuit's too) is the whole device: the generic presets it does not set go, and a level-1 fit on
+    // the power symbol keeps that symbol's old fixed gate caps, never its VDMOS preset (catalog mosFitDefaults)
+    const fv = fit.variant === 'vdmos' ? 'power' : fit.variant ?? part.variant;
+    const more = mosFitDefaults(part.type, fv, { ...fit.params, ...(fit.variant === 'vdmos' ? { vdmos: 1 } : {}) });
+    for (const [k, v] of Object.entries(more)) if (!(k in params)) params[k] = v;
     // a VDMOS card runs the ngspice VDMOS model (engine flag `vdmos`); the symbol is the power MOSFET (placeAs)
     if (fit.variant === 'vdmos') params.vdmos = 1;
   }
@@ -307,6 +314,8 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
     const meta: { op: 'set'; id: string; key: string; value: unknown }[] = [];
     if (cur) meta.push({ op: 'set', id: part.id, key: 'model', value: `${cur} (fitted)` });
     for (const k of ['lib', 'libSource', 'modelId', 'modelLine', 'modelText']) if (part.p?.[k] !== undefined) meta.push({ op: 'set', id: part.id, key: k, value: null });
+    // a quick MOSFET model is level 1: a VDMOS part's preset values go with it (catalog mosFitDefaults)
+    if (Number(part.p?.vdmos ?? 0) !== 0) for (const [k, v] of Object.entries(mosFitDefaults(part.type, part.variant, now.params))) if (part.p?.[k] !== undefined && !(k in now.params)) meta.push({ op: 'set', id: part.id, key: k, value: v });
     applyOps([...Object.entries(now.params).map(([key, value]) => ({ op: 'set' as const, id: part.id, key, value })), ...meta], 'user', `Quick model for ${part.id} from datasheet values`);
     showToast(`Quick model applied to ${part.id}${cur ? `: ${cur} (fitted)` : ''}`);
   };
@@ -411,6 +420,7 @@ function AdvancedTab({ part }: { part: Part }) {
       {groups.map(([g, ds]) => (
         <section key={g} class="agrp">
           <h4 class="agrp-h">{g}<span>{ds.length}</span></h4>
+          {ds.some(d => d.key === 'cgs') && <GateCapsHint part={part} />}
           {ds.map(d => {
             // a key that can be unset (∞, auto, from the operating point) and is not set: an empty field with that text
             const ut = unsetText(d);

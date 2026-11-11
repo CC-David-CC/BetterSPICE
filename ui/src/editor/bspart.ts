@@ -1,7 +1,7 @@
 // .bspart (docs/BSPART.md) -> placeable part: draft device type + variant + live parameters + model name, and the
 // custom symbol (`symbol` section, docs/SYMBOL_FORMAT.md) with its device-pin mapping. Every failure throws an
 // Error with the exact reason, so AI agents (create_part / place_part) and the library show it unchanged.
-import { CATALOG } from './symbols/catalog';
+import { CATALOG, mosFitDefaults } from './symbols/catalog';
 import { auditSymbol, type SymbolDoc } from './symbols/usersym';
 
 import TEMPLATE_INDEX from '../../../parts/templates/index.json';
@@ -221,7 +221,9 @@ export function bspartToDraft(bs: any): PartDraft {
   if (variant && info.variants && !info.variants.some(x => x.id === variant)) variant = info.variants[0].id;
   if (!variant && info.variants) variant = type === 'opamp' ? '5pin' : info.variants[0].id;
   const vp = variant ? info.variantParams?.[variant] : undefined;
-  const p: Record<string, any> = { ...info.params, ...(vp || {}), ...mapped.p, ...(live.p && typeof live.p === 'object' ? live.p : {}) };
+  const own = { ...mapped.p, ...(live.p && typeof live.p === 'object' ? live.p : {}) };
+  // a MOSFET's datasheet values are its whole model: not mixed with the generic part's presets (a power symbol's VDMOS one)
+  const p: Record<string, any> = { ...info.params, ...(vp || {}), ...mosFitDefaults(type, variant, own), ...own };
   if (type === 'reg' && variant) p.kind = variant;
   p.model = mpn;
   const draft: PartDraft = { ref: mpn, type, variant, p, name: mpn, description: bs.identity?.description };

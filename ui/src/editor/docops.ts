@@ -4,7 +4,7 @@ import { sheetPinAt, gndDomain, isGroundPower, isBusName } from '../engine/types
 import type { PinDir } from '../engine/types';
 import { buildTopology } from '../engine/topology';
 import { pkey } from '../engine/types';
-import { CATALOG, defaultVariant, fitOrient, placePins, xform, type Orient } from './symbols/catalog';
+import { CATALOG, defaultVariant, fitOrient, placePins, xform, isLevel1Mos, mosFitDefaults, mosVariantPresets, type Orient } from './symbols/catalog';
 import { pinNames } from './symbols/pins';
 import { partSymbol, placePartPins, registerDocSymbols, findSymbol, useDocSymbols, auditSymbol, auxPinPoints, type SymbolDoc } from './symbols/index';
 import { bspartToDraft, draftPart } from './bspart';
@@ -1055,7 +1055,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       if (typeof src.id === 'string' && /[\s:/]/.test(src.id)) throw new Error(`Part id "${src.id}": a part id cannot hold spaces, ":" or "/".`);
       let id = typeof src.id === 'string' && src.id && !taken.has(src.id) ? src.id : nextId(doc, src.type);
       const variant = src.variant ?? defaultVariant(src.type);
-      const p = { ...(info ? info.params : {}), ...(variant && info?.variantParams?.[variant] || {}), ...(src.p || {}) };
+      // (a MOSFET given with its own level-1 values, an agent's or a fit's, stays level 1 on a power symbol: mosFitDefaults)
+      const p = { ...(info ? info.params : {}), ...(variant && info?.variantParams?.[variant] || {}), ...(isLevel1Mos(src.p) && ['power', 'gan', 'sic'].includes(variant ?? '') ? mosFitDefaults(src.type, variant, src.p!) : {}), ...(src.p || {}) };
       // null: a default the caller clears (a vendor .model card that leaves the key to the engine's default)
       for (const k of Object.keys(p)) if (p[k] === null) delete p[k];
       if (src.type === 'reg' && variant) p.kind = variant;
@@ -1162,8 +1163,11 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         const info = CATALOG[part.type];
         const vp = info?.variantParams;
         if (vp && v !== part.variant) {
-          const was: Record<string, unknown> = { ...info.params, ...(part.variant ? vp[part.variant] : {}) }, now: Record<string, unknown> = { ...info.params, ...vp[v] };
-          for (const k of new Set([...Object.keys(part.variant ? vp[part.variant] ?? {} : {}), ...Object.keys(vp[v] ?? {})])) {
+          // (a MOSFET that runs level 1 on a power symbol has that symbol's level-1 preset: mosVariantPresets)
+          const mp = mosVariantPresets(part.type, part.p, part.variant, v);
+          const wasV = mp ? mp.was : part.variant ? vp[part.variant] ?? {} : {}, nowV = mp ? mp.now : vp[v] ?? {};
+          const was: Record<string, unknown> = { ...info.params, ...wasV }, now: Record<string, unknown> = { ...info.params, ...nowV };
+          for (const k of new Set([...Object.keys(wasV), ...Object.keys(nowV)])) {
             if (p[k] !== undefined && p[k] !== was[k]) continue;
             if (now[k] === undefined) delete p[k]; else p[k] = now[k];
           }

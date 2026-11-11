@@ -34,6 +34,51 @@ const MOS_VARIANTS: VariantInfo[] = [
   { id: 'enh', name: 'Enhancement' }, { id: 'dep', name: 'Depletion' }, { id: '4pin', name: '4-pin (bulk)' },
   { id: 'power', name: 'Power + body diode' }, { id: 'gan', name: 'GaN' }, { id: 'sic', name: 'SiC' },
 ];
+// Gate and output capacitance a generic MOSFET is placed with (docs/DEVICES.md "Generic MOSFET defaults"). Written into
+// the part, so circuits saved before keep their results. Small-signal parts run level 1 with fixed caps: Crss is taken
+// at its mean over the drain swing, which gives the datasheet gate charge. Power, GaN and SiC parts run the ngspice
+// VDMOS model (non-linear Crss, Coss from the body diode's junction, RG), fitted to one datasheet each.
+/** 2N7000: Ciss 20 pF, Crss 4 pF at 25 V (Crss about 15 pF at 0 V) */
+const MOS_SMALL_N = { cgs: 2e-11, cgd: 6e-12 };
+/** BSS84: Ciss 73 pF, Crss 5 pF at 25 V, Qgs 0.2 nC, Qgd 0.3 nC */
+const MOS_SMALL_P = { cgs: 5e-11, cgd: 1e-11 };
+/** IRLZ44N (55 V, 47 A, logic level): Ciss 1700, Coss 400, Crss 150 pF at 25 V; Qg 48, Qgs 8.6, Qgd 25 nC max; 25 mΩ at 5 V */
+const MOS_POWER_N = {
+  vdmos: 1, vto: 1.5, kp: 20, lambda: 0.01, rd: 0.007, rs: 0.003, rg: 1.5,
+  cgs: 1.55e-9, cgdmin: 4e-11, cgdmax: 2.9e-9, a: 0.4, is: 1e-12, cjo: 1.4e-9, vj: 0.8, m: 0.5, tt: 8e-9,
+};
+/** IRF5305 (−55 V, −31 A): Ciss 1200, Coss 520, Crss 250 pF at 25 V; Qg 63, Qgs 13, Qgd 29 nC max; 60 mΩ at −10 V */
+const MOS_POWER_P = {
+  vdmos: 1, vto: -3, kp: 8, lambda: 0.01, rd: 0.025, rs: 0.005, rg: 1.5,
+  cgs: 9.5e-10, cgdmin: 6e-11, cgdmax: 2e-9, a: 0.15, is: 1e-12, cjo: 1.5e-9, vj: 0.8, m: 0.5, tt: 1e-8,
+};
+/** EPC2045 (100 V, 16 A GaN): Ciss 767, Coss 295, Crss 3 pF at 50 V; Qg 6, Qgs 1.9, Qgd 0.8 nC; RG 0.6 Ω; 7 mΩ at 5 V.
+ *  No body diode: it conducts backwards through the channel (VSD 1.7 V), so the VDMOS diode is made negligible. */
+const MOS_GAN_N = {
+  vdmos: 1, vto: 1.4, kp: 32, mtriode: 2, rd: 0.001, rs: 0.0003, rg: 0.6,
+  cgs: 7.6e-10, cgdmin: 1e-12, cgdmax: 2e-10, a: 0.63, is: 1e-28, n: 2, cjo: 8e-10, vj: 5, m: 0.38,
+};
+/** C3M0060065D (650 V, 37 A SiC): Ciss 1020, Coss 80, Crss 9 pF at 600 V; Qg 46, Qgs 14 nC; RG 3 Ω; 60 mΩ at 15 V;
+ *  body diode 5 V */
+const MOS_SIC_N = {
+  vdmos: 1, vto: 2.3, kp: 0.5, mtriode: 4, rd: 0.012, rs: 0.005, rg: 3,
+  cgs: 1.01e-9, cgdmin: 6e-12, cgdmax: 1.2e-9, a: 0.25, is: 1e-25, n: 3.2, cjo: 6e-10, vj: 3, m: 0.4, tt: 5e-9,
+};
+/** The level-1 preset of the power, GaN and SiC symbols before the VDMOS ones: what a level-1 model on those symbols (a
+ *  vendor subcircuit's live-view fit, a .bspart, an agent's part with level-1 keys) still gets where it sets nothing. */
+export const MOS_LEVEL1_POWER: Record<string, Record<string, number>> = { nmos: { vto: 1.5, kp: 11.4, cgs: 1.5e-9, cgd: 1.5e-10 }, pmos: { vto: -2, kp: 6, cgs: 1e-9, cgd: 1e-10 } };
+/** Keys only the level-1 MOSFET reads (a part that sets one is a level-1 part, whatever its symbol). */
+const LEVEL1_ONLY = ['cgd', 'bodyDiode', 'rds_on', 'level'];
+/** Whether a MOSFET's own values (`p` given with it) describe a level-1 part rather than a VDMOS. */
+export function isLevel1Mos(p: Record<string, unknown> | undefined): boolean {
+  if (!p) return false;
+  const v = p.vdmos;
+  if (v !== undefined && v !== null && Number(v) !== 0) return false;
+  return LEVEL1_ONLY.some(k => p[k] !== undefined && p[k] !== null);
+}
+/** IKW20N60T (600 V, 20 A): Cies 1100 pF, Cres 32 pF at 25 V, QG 120 nC at 480 V. Fixed caps, so cgd is the mean Crss
+ *  over the collector swing that gives that gate charge. */
+const IGBT_CAPS = { cgs: 9e-10, cgd: 2e-10 };
 const DIODE_VARIANTS: VariantInfo[] = [
   { id: 'rectifier', name: 'Rectifier' }, { id: 'signal', name: 'Signal' }, { id: 'schottky', name: 'Schottky' },
   { id: 'zener', name: 'Zener' }, { id: 'tvs', name: 'TVS' }, { id: 'varactor', name: 'Varactor' },
@@ -115,14 +160,16 @@ const BASE: Record<string, Base> = {
   led: { name: 'LED', prefix: 'LED', family: 'semi', params: { color: 'red' }, variants: [{ id: 'standard', name: 'LED' }, { id: 'laser', name: 'Laser diode' }] },
   npn: { name: 'NPN transistor', prefix: 'Q', family: 'semi', params: { bf: 100 }, variants: BJT_VARIANTS, variantParams: { darlington: DARLINGTON } },
   pnp: { name: 'PNP transistor', prefix: 'Q', family: 'semi', params: { bf: 100 }, variants: BJT_VARIANTS, variantParams: { darlington: DARLINGTON } },
-  // a power MOSFET conducts like one (about 10 mΩ at 10 V, bs-parts basic_defaults); a depletion part's threshold has its sign
+  // a power MOSFET conducts like one (IRLZ44N: about 25 mΩ at 5 V); a depletion part's threshold has its sign; every
+  // variant gets the capacitances of its class (MOS_SMALL_N ...)
   nmos: { name: 'N-channel MOSFET', prefix: 'M', family: 'semi', params: { vto: 2, kp: 0.1 }, variants: MOS_VARIANTS,
-    variantParams: { dep: { vto: -2, kp: 0.05 }, ...Object.fromEntries(['power', 'gan', 'sic'].map(v => [v, { vto: 1.5, kp: 11.4, cgs: 1.5e-9, cgd: 1.5e-10 }])) } },
+    variantParams: { enh: MOS_SMALL_N, '4pin': MOS_SMALL_N, dep: { vto: -2, kp: 0.05, ...MOS_SMALL_N }, power: MOS_POWER_N, gan: MOS_GAN_N, sic: MOS_SIC_N } },
+  // (no P-channel GaN or SiC parts are made: those symbols get the silicon power part)
   pmos: { name: 'P-channel MOSFET', prefix: 'M', family: 'semi', params: { vto: -2, kp: 0.1 }, variants: MOS_VARIANTS,
-    variantParams: { dep: { vto: 2, kp: 0.05 }, ...Object.fromEntries(['power', 'gan', 'sic'].map(v => [v, { vto: -2, kp: 6, cgs: 1e-9, cgd: 1e-10 }])) } },
+    variantParams: { enh: MOS_SMALL_P, '4pin': MOS_SMALL_P, dep: { vto: 2, kp: 0.05, ...MOS_SMALL_P }, power: MOS_POWER_P, gan: MOS_POWER_P, sic: MOS_POWER_P } },
   njf: { name: 'N-channel JFET', prefix: 'J', family: 'semi', params: { vto: -2, beta: 1e-3 } },
   pjf: { name: 'P-channel JFET', prefix: 'J', family: 'semi', params: { vto: 2, beta: 1e-3 } },
-  igbt: { name: 'IGBT', prefix: 'Q', family: 'semi', params: { vth: 5, kp: 1 } },
+  igbt: { name: 'IGBT', prefix: 'Q', family: 'semi', params: { vth: 5, kp: 1, ...IGBT_CAPS } },
   opamp: {
     name: 'Op-amp', prefix: 'U', family: 'analog', params: { gain: 1e5, gbw: 1e6 }, key: 'O',
     variants: [{ id: '3pin', name: 'Ideal, 3 pin' }, { id: '5pin', name: 'Supplies, 5 pin' }, { id: '8pin', name: 'Offset null, 8 pin' }, { id: 'sd', name: 'With shutdown' }],
@@ -216,6 +263,34 @@ export function placePins(type: string, variant: string | undefined, at: Pt, o: 
   const info = CATALOG[type];
   const local = info ? info.pins(variant, params) : pinOffsets(type, variant, params);
   return local.map(p => { const t = xform(o, p); return [t[0] + at[0], t[1] + at[1]] as Pt; });
+}
+
+/** The values that go with a MOSFET fit (a vendor model's live-view fit, a .bspart's datasheet values, an agent's level-1
+ *  part) placed or assigned as `variant`: the fit is the whole device, so every key of the type's variant presets it does
+ *  not set is cleared (null: the add op and a variant change drop it), as for a vendor .model card. A level-1 fit on a
+ *  power, GaN or SiC symbol keeps what that symbol always gave it (MOS_LEVEL1_POWER) where the fit has nothing, never the
+ *  VDMOS preset. */
+export function mosFitDefaults(type: string, variant: string | undefined, fit: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (type !== 'nmos' && type !== 'pmos') return out;
+  const vp = CATALOG[type]?.variantParams ?? {};
+  for (const k of new Set(Object.values(vp).flatMap(o => Object.keys(o)))) if (!(k in fit)) out[k] = null;
+  const vdmos = fit.vdmos !== undefined && fit.vdmos !== null && Number(fit.vdmos) !== 0;
+  if (!vdmos && ['power', 'gan', 'sic'].includes(variant ?? '')) for (const [k, v] of Object.entries(MOS_LEVEL1_POWER[type])) if (!(k in fit)) out[k] = v;
+  return out;
+}
+
+/** A MOSFET's presets for a variant switch (the "set variant" op): a part that runs level 1 (no `vdmos`) on a power, GaN or
+ *  SiC symbol was placed with MOS_LEVEL1_POWER, and one whose model is its own (a vendor model, or a level-1-only key set
+ *  away from that preset) stays level 1 on those symbols. Otherwise each variant's own preset. Null for other types. */
+export function mosVariantPresets(type: string, p: Record<string, unknown> | undefined, from: string | undefined, to: string): { was: Record<string, unknown>; now: Record<string, unknown> } | null {
+  if (type !== 'nmos' && type !== 'pmos') return null;
+  const vp = CATALOG[type]?.variantParams ?? {};
+  const power = (v?: string) => ['power', 'gan', 'sic'].includes(v ?? '');
+  const level1 = !(p?.vdmos !== undefined && p.vdmos !== null && Number(p.vdmos) !== 0);
+  const was: Record<string, unknown> = level1 && power(from) ? MOS_LEVEL1_POWER[type] : from ? vp[from] ?? {} : {};
+  const own = !!p?.model || LEVEL1_ONLY.some(k => p?.[k] !== undefined && p[k] !== null && p[k] !== was[k]);
+  return { was, now: level1 && own && power(to) ? MOS_LEVEL1_POWER[type] : vp[to] ?? {} };
 }
 
 export function defaultVariant(type: string): string | undefined {
