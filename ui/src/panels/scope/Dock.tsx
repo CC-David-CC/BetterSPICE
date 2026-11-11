@@ -38,6 +38,7 @@ import { TraceChip } from './TraceChip';
 import { ModulePins } from '@/panels/modules/ModulePins';
 import { GuideLazy } from '@/guide/Host';
 import { guideMode } from '@/guide/state';
+import { ProbeSuggest } from './ProbeSuggest';
 
 /** The scope header's "+" list: every net (voltage) and every two-pin part (current) of the circuit, searchable. A
  *  click adds it to this scope; an entry the scope already shows (✓) is removed by a click. */
@@ -279,7 +280,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
         {/* no probes: say how to add one, with no axes of a plot that has nothing to show */}
         {data.series.length ? <WaveView x={data.x} xOffset={data.tEnd} xUnit="s" live playhead={running.value ? null : scopePlayhead.value} onPlayhead={t => { scopePlayhead.value = t; }} panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} fullRange={fullRange} scrolling={!o.trigger.on} filling={!!fullRange && fullRange[0] > -data.window} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} />
           : <div class="sp-empty" role="status"><span>{i === 0 && n === 1 ? 'No probes yet.' : 'Empty scope.'} Select a part and press Add to scope in the Inspector, drag a trace name here, or</span>
-            <button class="btn2 sm" onClick={() => { activeScope.value = i; C.setTool('probe'); }}><Icon name="probe" size={14} />Probe tool (P)</button></div>}
+            <button class="btn2 sm" onClick={() => { activeScope.value = i; C.setTool('probe'); }}><Icon name="probe" size={14} />Probe tool (P)</button>{i === 0 && <ProbeSuggest scope={i} />}</div>}
         {(o.hold || o.trigger.on || o.scale !== 'auto') && (
           <div class="scope-flags">{o.hold && <span>Hold</span>}{o.trigger.on && <span>Trig {o.trigger.edge === 'rise' ? '↑' : '↓'}</span>}{o.scale === 'max' && <span>Max</span>}{o.scale === 'fixed' && <span>Fixed</span>}{o.scale === 'manual' && <span>Manual</span>}</div>
         )}
