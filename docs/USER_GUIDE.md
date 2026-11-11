@@ -567,6 +567,31 @@ From a script or an agent: `bspice models info LM358 --lines`, or the `model_inf
 LM358`), which gives the same lines and the figures with SI values. With the app open, `model_info {part: "U1"}` reads
 a placed part, and `measure: true` runs the bench when the catalog has no result.
 
+### Compare models before you assign one
+
+In the **Library** tab of the model dialog, each row has a tick box on its left. Tick two or three models and the
+right side becomes **Compare N models**:
+
+- **Curves**, one colour per model: forward current against forward voltage for diodes, Zeners, Schottkys and LEDs.
+  Drain current against gate voltage and Rds(on) against gate voltage for MOSFETs. Current gain against collector
+  current for BJTs.
+- **Lines** are the live-view model of each part, drawn from its fitted parameters with the SPICE device equations.
+  **Dots** are the catalog's bench results, measured on the vendor model itself in ngspice. Where the two agree, the
+  live view behaves like the vendor model. A model with no fitted parameters shows its dots only, and the note under
+  the chart says so. A MOSFET card above level 1 has no square-law line.
+- **Key figures** side by side, with the condition of each row under its name (Vf at 1 mA, hFE at 10 mA and so on).
+- **Assign** on a model's line assigns it. **Remove** takes it out of the comparison and **Clear** ends it. A fourth
+  tick box stays greyed until you remove one.
+
+### How vendor models are filed
+
+The catalog files each model under the kind of part it is. Zener and TVS diodes are filed as Zeners even when their
+subcircuit holds only plain diodes. In the library, TVS families (SMAJ, SMBJ, P6KE, 1.5KE, SMF, TPSMx, Wurth WE-TVS
+and others) are listed under **Protection > TVS**, ESD diodes (ESDxx, PESD) under **Protection > ESD**, and the rest
+under **Diodes > Zener**. Tantalum, polymer and niobium oxide capacitor models (AVX TAJ, TPS, TCJ, NOJ) are listed
+under **Passives > Capacitors**, not as diodes. Power MOSFETs whose vendor model calls an inner subcircuit (Infineon
+OptiMOS, CoolMOS and CoolSiC) are listed under **Transistors > MOSFET**.
+
 ## 6. Part Wizard and `.bspart`
 
 **Tools → Part Wizard… (Ctrl+Shift+N)** turns a datasheet into a part file in eight steps: *Part type* (132

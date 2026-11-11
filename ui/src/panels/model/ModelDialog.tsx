@@ -218,6 +218,7 @@ async function assign(part: Part, picked: Model) {
 import { mismatchOfModel, mismatchSentence, MARK_TEXT } from '@/panels/library/datasheetMismatch';
 import { ModelKeyFigures } from '@/panels/library/KeyFiguresView';
 import { DatasheetNote } from '@/panels/library/DatasheetNote';
+import { ModelCompare, COMPARE_COLORS, MAX_COMPARE } from './ModelCompare';
 
 function LibraryTab({ part }: { part: Part }) {
   const [q, setQ] = useState('');
@@ -250,6 +251,11 @@ function LibraryTab({ part }: { part: Part }) {
   // the live-view equivalents of a kind arrive on demand (specRows asks): redraw the "Live view" row when they are in
   const [, setEquivTick] = useState(0);
   useEffect(() => onEquivsLoaded(() => setEquivTick(n => n + 1)), []);
+  // models ticked for comparison (two or three: their curves and key figures side by side)
+  const [cmp, setCmp] = useState<Model[]>([]);
+  const cmpAt = (m: Model) => cmp.indexOf(m);
+  const toggleCmp = (m: Model) => setCmp(c => (c.includes(m) ? c.filter(x => x !== m) : c.length >= MAX_COMPARE ? c : [...c, m]));
+  const comparing = cmp.length >= 2;
   // the picked model's fits (and a subcircuit's equivalents) load on demand, then the "Live view" row is drawn: a generic
   // IC box's list loads its shards without fits, so that row never appeared there, and elsewhere only after another click
   useEffect(() => {
@@ -259,7 +265,7 @@ function LibraryTab({ part }: { part: Part }) {
     return () => { live = false; };
   }, [pick]);
   return (
-    <div class="md-lib">
+    <div class={'md-lib' + (comparing ? ' cmp-on' : '')}>
       <div class="md-list">
         <label class="srch"><Icon name="search" size={18} /><input placeholder={`Search ${all.length.toLocaleString('en-US')} compatible model${all.length === 1 ? '' : 's'}`} value={q} aria-label="Search compatible models" onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} /></label>
         <div class="chips">
@@ -272,18 +278,25 @@ function LibraryTab({ part }: { part: Part }) {
         </div>
         {list.length === 0 ? <div class="empty">No compatible model{q ? ` matches “${q}”` : ' in the catalog yet'}. Use the Quick model tab to build one from datasheet values.</div> :
           <VirtualList items={list} resetOn={`${part.id}|${q}|${mfr}|${dia}`} rowHeight={44} label="Compatible models" class="md-v" render={m => (
+            <div class={'mrow-c' + (cmpAt(m) >= 0 ? ' ticked' : '')}>
+            <label class="cmp-tick" title={cmpAt(m) < 0 && cmp.length >= MAX_COMPARE ? `Compare up to ${MAX_COMPARE} models` : `Compare ${m.mpn} with other models`}>
+              <input type="checkbox" checked={cmpAt(m) >= 0} disabled={cmpAt(m) < 0 && cmp.length >= MAX_COMPARE} aria-label={`Compare ${m.mpn}`} onChange={() => toggleCmp(m)} />
+              {cmpAt(m) >= 0 && <i style={{ background: COMPARE_COLORS[cmpAt(m)] }} />}
+            </label>
             <button class={'mrow' + (pick === m ? ' on' : '')} onClick={() => setSel(m)} onDblClick={() => { assign(part, m); closeDialog(); }}>
               <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}{mismatchOfModel(m) && <span class="dsm" data-ds-mark title={mismatchSentence(mismatchOfModel(m)!)}>{MARK_TEXT}</span>}</b><span class="d">{replacedText(m) ?? m.issue ?? <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>{m.pspice && !m.issue ? <em class={'tag psp' + (pspiceAvailable() === true ? '' : ' off')} title={statusText(m)}>{pspiceBadge()}</em> : <em class="tag">{m.dialect}</em>}<i class={'st ' + (m.issue ? 'bad' : m.status)} title={statusText(m)} />
             </button>
+            </div>
           )} />}
       </div>
       <div class="md-prev">
-        {pick ? <>
+        {comparing ? <ModelCompare list={cmp} onAssign={m => { assign(part, m); closeDialog(); }} onRemove={m => toggleCmp(m)} onClear={() => setCmp([])} /> : pick ? <>
           <h3>{pick.mpn}</h3>
           <p class="muted">{pick.desc}</p>
           {pick.dialect !== 'BSPART' && <><h4 class="kf-h">Key figures</h4><ModelKeyFigures m={pick} /></>}
           <table class="meas spec"><tbody>{specRows(pick).map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{v}</td></tr>)}</tbody></table>
           {mismatchOfModel(pick) && <DatasheetNote rec={mismatchOfModel(pick)!} />}
+          <p class="muted cmp-hint">{cmp.length === 1 ? `${cmp[0].mpn} is ticked. Tick one or two more models to compare their curves and key figures.` : 'Tick two or three models in the list to compare their curves and key figures.'}</p>
           <button class="btn2 pri" onClick={() => { assign(part, pick); closeDialog(); }}>Assign {pick.mpn}</button>
         </> : <div class="empty">Pick a model to see its key specs.</div>}
       </div>
