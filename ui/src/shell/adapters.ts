@@ -9,7 +9,7 @@ import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, 
 import type { AnalysisKind, AnalysisResult, Params, Series, Waves } from '@/panels/analysis/types';
 import { synthesize, fftOf, fftUnit } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft, stepPlan, withParam, chosen, analysisProgress, warningNote, joinNotes } from '@/panels/analysis/engineRun';
-import { plotted, probeSeries, ALL_BUDGET, type NetMap } from '@/panels/analysis/tranCore';
+import { plotted, requestNames, ALL_BUDGET, type NetMap } from '@/panels/analysis/tranCore';
 import { runCall } from '@/panels/analysis/pool';
 import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive, probeVectors, unwrapDeg } from '@/panels/analysis/probed';
 import { parseEng } from './format';
@@ -661,8 +661,7 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[
     const map = await netMapOf(d);
     const pts = Math.floor(Math.abs((n(p.stop, 12) - n(p.start, 0)) / n(p.step, 0.01))) + 1;
     if (map && pts * (map.netNames.length + d.parts.length) > ALL_BUDGET) {
-      names = [];
-      for (const pr of probes) { const s = probeSeries(pr, d, map); for (const x of [s.a, s.b]) if (x && x !== 'gnd' && !names.includes(x)) names.push(x); }
+      names = requestNames(probes, d, map);
       const out = (p.out || '').trim();
       if (out) names.push(out, `V(${out})`);
     }

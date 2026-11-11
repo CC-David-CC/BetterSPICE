@@ -29,11 +29,13 @@ export interface BscLabel {
 
 export interface BscProbe {
   label: string;
-  /** v: node voltage at `at`; vd: V(at) - V(ref); i: current into pin 0 of `part`. */
+  /** v: node voltage at `at`; vd: V(at) - V(ref); i: current into pin `pin` (default 0) of `part`. */
   kind: 'v' | 'vd' | 'i';
   at?: Pt;
   ref?: Pt;
   part?: string;
+  /** i: the pin of a multi-pin part whose current is read (index in the part's pin order); 0 when left out */
+  pin?: number;
   [k: string]: unknown;
 }
 

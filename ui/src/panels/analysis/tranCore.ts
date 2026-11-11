@@ -1,7 +1,8 @@
 // Offline transient (pure: runs in the analysis worker pool, or on the UI thread as a fallback). The Rust engine's
 // transient (bs-engine analysis::tran through the WASM pkg, the same code the CLI and the desktop app run) is used
 // when the pkg is there; the JS live engine only when it is missing, and then a part it has no model for is an error.
-import { probeValue } from '@/engine/probe';
+import { probeValue, probePin } from '@/engine/probe';
+import { pinNames } from '@/editor/symbols/pins';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
 import type { BscDoc, BscProbe } from '@/engine/types';
 
@@ -37,12 +38,16 @@ export interface NetMap { netOfPoint: Record<string, number>; netNames: string[]
 type SeriesRef = string | 'gnd' | null;
 
 /** The engine series a probe reads (the names bs-engine gives them): V(net) by its point ('gnd' for ground), I(part)
- *  for a two-pin part, the prefix "I(part." for a multi-pin part (its first series: the current into pin 0); a vd
- *  probe also reads `b`. Null when it cannot be resolved (no such part, point off the netlist, no net map). */
+ *  for a two-pin part, for a multi-pin part the prefix "I(part." (its first series: the current into pin 0) or, for the
+ *  probe's `pin` k > 0, the reference "I(part.#k)" (pinRef, pinSeriesNames); a vd probe also reads `b`. Null when it
+ *  cannot be resolved (no such part, a pin it does not have, point off the netlist, no net map). */
 export function probeSeries(p: BscProbe, d: BscDoc, map: NetMap | null): { a: SeriesRef; b: SeriesRef } {
   if (p.kind === 'i') {
     const part = d.parts.find(q => q.id === p.part);
-    return { a: part ? (part.pins.length === 2 ? `I(${part.id})` : `I(${part.id}.`) : null, b: null };
+    if (!part) return { a: null, b: null };
+    if (part.pins.length === 2) return { a: `I(${part.id})`, b: null };
+    const k = probePin(p);
+    return { a: k === 0 ? `I(${part.id}.` : k < part.pins.length ? `I(${part.id}.#${k})` : null, b: null };
   }
   const vAt = (at?: [number, number]): SeriesRef => {
     if (!at || !map) return null;
@@ -52,10 +57,51 @@ export function probeSeries(p: BscProbe, d: BscDoc, map: NetMap | null): { a: Se
   return { a: vAt(p.at), b: p.kind === 'vd' ? vAt(p.ref) : null };
 }
 
+/** "I(part.#k)" (the current into pin k of a multi-pin part) -> { id, k }, else null. */
+export function pinRef(r: string): { id: string; k: number } | null {
+  const m = /^I\((.+)\.#(\d+)\)$/.exec(r);
+  return m ? { id: m[1], k: Number(m[2]) } : null;
+}
+
+/** The names bs-engine may give the series of a pin reference: "I(part.name)" with the pin's name as the editor spells
+ *  it (the engine's own table may differ in case, as hbridge2 "AIN1"), then the pin number from 1 (parts whose pins come
+ *  from their parameters, as an MCU's from its code, are numbered). */
+export function pinSeriesNames(d: BscDoc, r: string): string[] {
+  const pr = pinRef(r);
+  const part = pr ? d.parts.find(q => q.id === pr.id) : undefined;
+  if (!pr || !part) return [];
+  const n = pinNames(part.type, part.variant, part.p)[pr.k];
+  const names = n && n !== String(pr.k + 1) ? [n, n.toUpperCase(), n.toLowerCase()] : [];
+  return [...new Set([...names, String(pr.k + 1)])].map(x => `I(${part.id}.${x})`);
+}
+
+/** Looks up a pin reference in a result: one of its pinSeriesNames, else, when `all` (the result's series names) holds
+ *  one "I(part.…" series per pin as a full run lists them (in pin order), the k-th of those. */
+export function findPinSeries<T>(d: BscDoc, r: string, get: (name: string) => T | null | undefined, all?: readonly string[]): T | null {
+  for (const n of pinSeriesNames(d, r)) { const x = get(n); if (x) return x; }
+  const pr = pinRef(r);
+  const part = pr && d.parts.find(q => q.id === pr.id);
+  if (!pr || !part || !all) return null;
+  const pre = `I(${pr.id}.`.toUpperCase();
+  const own = all.filter(s => s.toUpperCase().startsWith(pre));
+  return own.length === part.pins.length ? get(own[pr.k]) ?? null : null;
+}
+
+/** The series names to ask the engine for so a probe set can be read (a pin reference asks for each name it may have). */
+export function requestNames(probes: BscProbe[], d: BscDoc, map: NetMap | null): string[] {
+  const names: string[] = [];
+  const add = (x: string) => { if (!names.includes(x)) names.push(x); };
+  for (const p of probes) {
+    const s = probeSeries(p, d, map);
+    for (const x of [s.a, s.b]) if (x && x !== 'gnd') { if (pinRef(x)) pinSeriesNames(d, x).forEach(add); else add(x); }
+  }
+  return names;
+}
+
 /** A probe's waveform from engine series looked up by name (`find`, n points); null when a series it needs is missing. */
-export function probeFromSeries(p: BscProbe, d: BscDoc, map: NetMap | null, find: (name: string) => Float64Array | null | undefined, n: number): Float64Array | null {
+export function probeFromSeries(p: BscProbe, d: BscDoc, map: NetMap | null, find: (name: string) => Float64Array | null | undefined, n: number, all?: readonly string[]): Float64Array | null {
   const s = probeSeries(p, d, map);
-  const col = (r: SeriesRef) => r === 'gnd' ? new Float64Array(n) : r === null ? null : find(r) ?? null;
+  const col = (r: SeriesRef) => r === 'gnd' ? new Float64Array(n) : r === null ? null : pinRef(r) ? findPinSeries(d, r, find, all) : find(r) ?? null;
   const a = col(s.a);
   if (!a || p.kind !== 'vd') return a;
   const b = col(s.b);
@@ -84,9 +130,9 @@ function rustTran(m: any, job: TranJob, tick?: (p: number) => unknown): TranOut 
     if (Math.ceil(stop / maxStep) * signals <= ALL_BUDGET) return rustTranAll(m, job, json, map!, probes, progress);
     slices = thinSlices(signals);
   }
-  // a probe reads one or two series; "I(id." (multi-pin part) makes tranPick return the first series with that prefix
-  const names: string[] = [];
-  for (const p of probes) { const s = probeSeries(p, d, map!); for (const x of [s.a, s.b]) if (x && x !== 'gnd' && !names.includes(x)) names.push(x); }
+  // a probe reads one or two series; "I(id." (multi-pin part) makes tranPick return the first series with that prefix,
+  // a pin reference "I(id.#k)" asks for each name the pin's series may have
+  const names = requestNames(probes, d, map!);
   let r: { t: Float64Array; series: (Float64Array | null)[]; diags?: unknown[]; allT?: Float64Array; all?: { name: string; unit: string; values: Float64Array }[] };
   try { r = m.tranPick(json, stop, maxStep, names, progress, slices || undefined); } catch (e) { fail(e); }
   const t0 = start > 0 ? r!.t.findIndex(x => x + 1e-15 >= start) : 0;
@@ -128,7 +174,8 @@ function rustTranAll(m: any, job: TranJob, json: string, map: NetMap, probes: Bs
   const all = (r.series as { name: string; unit: string; values: ArrayLike<number> }[]).map(s => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values).slice(from) }));
   const byName = new Map(all.map(s => [s.name, s.values]));
   const find = (name: string) => name.endsWith('.') ? all.find(s => s.name.startsWith(name))?.values : byName.get(name);
-  return { t, all, diags: r.diags, series: probes.map(p => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: probeFromSeries(p, job.doc, map, find, t.length) ?? new Float64Array(t.length).fill(NaN) })) };
+  const allNames = all.map(s => s.name);
+  return { t, all, diags: r.diags, series: probes.map(p => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: probeFromSeries(p, job.doc, map, find, t.length, allNames) ?? new Float64Array(t.length).fill(NaN) })) };
 }
 
 /** Runs a transient on a copy of the document. `tick` is called about every 30 ms with the progress (0..1); when it

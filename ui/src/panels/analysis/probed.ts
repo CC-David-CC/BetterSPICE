@@ -3,7 +3,7 @@
 // differently (bs-engine `V(N@12,4)` / `I(R1)`, ngspice upper-cased and sanitised `V(N_12_4)` / `I(RLOAD)`), so the
 // lookup is case-insensitive and also knows the ngspice deck's net and element names (bs-engine export.rs).
 import type { BscDoc, BscProbe } from '@/engine/types';
-import { probeSeries, type NetMap } from './tranCore';
+import { probeSeries, pinRef, findPinSeries, type NetMap } from './tranCore';
 import type { BodeSeries, Series } from './types';
 import { seriesFinder, spiceElem, spiceElems, spiceNetNames, probeVectors } from './spiceNames';
 
@@ -14,10 +14,12 @@ export { seriesFinder, spiceElem, spiceElems, spiceNetNames, probeVectors };
  *  `missing` lists the probes no series resolves (a net the engine did not save, a part with no current vector). */
 export function pickProbes(series: Series[], len: number, probes: BscProbe[], d: BscDoc, map: NetMap | null): { out: Series[]; missing: BscProbe[] } {
   const find = seriesFinder(series, d, map);
+  const names = series.map(s => s.name);
   const col = (r: string | null): Float64Array | null => {
     if (r === 'gnd') return new Float64Array(len);
     if (r === null) return null;
-    const s = find(r);
+    // the current into pin k of a multi-pin part: by the names the engine may give it, else its place in the run's list
+    const s = pinRef(r) ? findPinSeries(d, r, n => find(n), names) : find(r);
     return s ? (s.values instanceof Float64Array ? s.values : Float64Array.from(s.values)) : null;
   };
   const out: Series[] = [], missing: BscProbe[] = [];
@@ -77,7 +79,8 @@ export function pickBodeProbes(series: BodeSeries[], f: ArrayLike<number>, probe
   const nf = f.length;
   const find = seriesFinder(series, d, map);
   const zero = () => ({ magDb: new Float64Array(nf).fill(-Infinity), phaseDeg: new Float64Array(nf) });
-  const col = (r: string | null) => (r === 'gnd' ? zero() : r === null ? null : find(r) ?? null);
+  const names = series.map(s => s.name);
+  const col = (r: string | null) => (r === 'gnd' ? zero() : r === null ? null : pinRef(r) ? findPinSeries(d, r, n => find(n), names) : find(r) ?? null);
   const out: BodeSeries[] = [], missing: BscProbe[] = [];
   for (const p of probes) {
     const s = probeSeries(p, d, map);

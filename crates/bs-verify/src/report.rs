@@ -331,7 +331,13 @@ fn resolve_probes(c: &Circuit) -> (Vec<Probe>, Vec<String>) {
                     problems.push(format!("Probe \"{label}\" measures part {id}, which is not in the circuit."));
                     continue;
                 };
-                let name = if part.pins.len() == 2 { format!("I({id})") } else { format!("I({}.{})", id, bs_engine::params::pin_name(&part.kind, part.variant.as_deref(), 0)) };
+                // the probe's `pin` (index in the part's pin order, 0 when left out) on a multi-pin part
+                let k = p.extra.get("pin").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                if part.pins.len() != 2 && k >= part.pins.len() {
+                    problems.push(format!("Probe \"{label}\" reads pin {k} of {id}, which has {} pins.", part.pins.len()));
+                    continue;
+                }
+                let name = if part.pins.len() == 2 { format!("I({id})") } else { format!("I({}.{})", id, bs_engine::params::pin_name_of(part, k)) };
                 out.push(Probe { label, unit: "A", plus: name, minus: None });
             }
             "vd" => {

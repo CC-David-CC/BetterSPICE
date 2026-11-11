@@ -10,6 +10,7 @@ import { inlineAsk, inlineEdit, validName, parseValue } from './inline';
 import { openNoteEditor } from './textedit';
 import { engv, parseEng, TS } from '../engine/format';
 import { pkey, gndDomain, type BscPart, type BscProbe, type Pt } from '../engine/types';
+import { probePin } from '../engine/probe';
 import { elementIds, labelId, wireId, freeDomain, renameDomainOps, isBlankSubckt } from './docops';
 import { showToast } from '../state/ui';
 import { netGroundDomain, netShortName } from './netname';
@@ -59,7 +60,7 @@ export function probePart(id: string) { const p = partProbe(id); if (p) probeOnc
 /** The probe already showing what `p` would: the same part's current, or a voltage on the same net. */
 export function existingProbe(p: BscProbe): BscProbe | undefined {
   const d = C.doc.peek(), t = C.topology.peek();
-  if (p.kind === 'i') return d.probes.find(q => q.kind === 'i' && q.part === p.part);
+  if (p.kind === 'i') return d.probes.find(q => q.kind === 'i' && q.part === p.part && probePin(q) === probePin(p));
   if ((p.kind !== 'v' && p.kind !== 'vd') || !p.at) return undefined;
   const net = (q?: Pt) => (q ? t.netOf.get(pkey(q[0], q[1])) : undefined);
   const n = net(p.at), r = p.kind === 'vd' ? net(p.ref) : undefined;

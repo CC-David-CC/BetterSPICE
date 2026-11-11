@@ -39,7 +39,7 @@
     {"label":"V drain","kind":"v","at":[19,18]},
     {"label":"V out","kind":"v","at":[33,16]},
     {"label":"I primary","kind":"i","part":"T1","pin":0},
-    {"label":"I secondary","kind":"i","part":"T1","pin":3}
+    {"label":"I secondary","kind":"i","part":"T1","pin":2}
   ],
   "graphics": [
     {"kind":"text","at":[8,-4.5],"text":"WHAT IT DOES: a flyback supply that turns 24 V into 12.1 V at 1 A (12 W) with a\ntransformer you can edit: T1's inspector shows the flux swing and how far it is from\nsaturation.\n\nHOW IT WORKS: while M1 is on (4 us of every 10 us) the 24 V supply is across the 20-turn\nprimary (35 uH), so its current ramps up 0.69 A per us to 2.8 A, and the core stores 0.5 x\n35 uH x 2.8 A squared = 137 uJ as magnetic field. The secondary is wound so that its diode\nend is negative then, so D1 blocks and C1 alone feeds the load. When M1 opens the field\nhas to go somewhere: the secondary (10 turns, half the primary) pushes current through D1,\n5.9 A at first, twice the primary's, falling to zero in about 3.5 us into C1 and the 12\nohm load. The drain is pushed up to the supply plus the output reflected through the 2:1\nturns ratio, 24 V + 2 x 12.7 V = 49 V, and the leakage inductance adds a spike to 73 V\nthat D2, R2 and C2 absorb. 137 uJ x 100 kHz = 13.7 W goes through the core; the load takes\n12.2 W. Nothing is regulated: the duty sets the power, and Vout settles where the load\ntakes it.","explain":true},

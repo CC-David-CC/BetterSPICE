@@ -224,7 +224,7 @@ export default function (def) {
     S.D('D1', 'SA', 'OUT', SK, 3.7, -0.2, 'h');
     S.R('R3', 'SA', 'SN', 22, 3.3, 0.9, 'h'); S.C('C3', 'SN', 'OUT', 1e-9, 4.2, 0.9, 'h');
     S.C('C1', 'OUT', 0, 22e-6, 4.7, 1.4, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 12, 5.4, 1.4, 'v');
-    S.v('V drain', 'DR').v('V out', 'OUT').i('I primary', 'T1', 'p1').i('I secondary', 'T1', 's2');
+    S.v('V drain', 'DR').v('V out', 'OUT').i('I primary', 'T1', 'p1').i('I secondary', 'T1', 's1');
     note(c, [2, -4], 'Dots: the primary dot (P1) is on the supply, the secondary dot (S1) on ground and the diode on S2,', 'so D1 blocks while M1 is on and conducts after it opens (flyback).');
   });
 

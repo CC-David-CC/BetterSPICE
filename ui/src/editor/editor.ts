@@ -1,6 +1,7 @@
 // Editor: Canvas2D schematic renderer + interaction. Every edit goes through circuit.applyOps (same path as AI edits).
 // Redraws only when something changed; while simulating it animates at display rate.
 import { isPrimary, tagMembers } from '../engine/probepair';
+import { probePin } from '../engine/probe';
 import { effect, signal } from '@preact/signals';
 import type { BscDoc, BscPart, BscProbe, Diag, Pt } from '../engine/types';
 import { pkey, sheetPinAt, gndDomain } from '../engine/types';
@@ -1052,7 +1053,7 @@ export class Editor {
         ctx.strokeStyle = col; ctx.lineWidth = selected ? 3 : 2; if (dashed) ctx.setLineDash([3, 2]);
         ctx.beginPath(); ctx.arc(pt[0] * G, pt[1] * G, 7, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
       };
-      if (p.kind === 'i') { const g = geo.byId.get(p.part || ''); if (g) { anchor = g.part.pins[0]; ring(anchor, true); } }
+      if (p.kind === 'i') { const g = geo.byId.get(p.part || ''); if (g) { anchor = g.part.pins[probePin(p)] ?? g.part.pins[0]; ring(anchor, true); } }
       else { anchor = p.at; ring(p.at, false); if (p.kind === 'vd') ring(p.ref, true); }
       if (!anchor) return;
       const ax = anchor[0] * G, ay = anchor[1] * G;
@@ -2107,7 +2108,7 @@ export class Editor {
     // the value tag goes where you clicked (along a wire, on a part's body); a click on the point itself keeps the
     // automatic place beside the ring
     const probeOnce = (pr: BscProbe) => {
-      const anc = pr.kind === 'i' ? doc.parts.find(q => q.id === pr.part)?.pins[0] : pr.at;
+      const anc = pr.kind === 'i' ? (q => q && (q.pins[probePin(pr)] ?? q.pins[0]))(doc.parts.find(q => q.id === pr.part)) : pr.at;
       if (!anc) return placeProbe(pr);
       const dx = wx / G - anc[0], dy = wy / G - anc[1];
       const q4 = (v: number) => Math.round(v * 4) / 4;
