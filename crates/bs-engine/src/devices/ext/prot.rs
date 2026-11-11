@@ -433,6 +433,14 @@ impl Device for Crd {
 
 // --------------------------------------------------- thyristors (scr, triac)
 
+/// gdt: the impulse spark-over takes dv/dt as the secant over this fixed window of accepted history, so the firing
+/// level does not depend on the solver step (a secant over the last step is noise at the nanosecond steps that locate
+/// the firing, and the frequency of a relaxation oscillator moved with the step).
+const GDT_DVDT_WIN: f64 = 100e-9;
+/// gdt: steps per turn-on / turn-off edge. The conductance moves over ten decades inside one edge; without this limit
+/// the solver crossed it in a few large steps and the extinction level depended on the step.
+const GDT_EDGE_STEPS: f64 = 50.0;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum ThyKind {
     Scr,
@@ -467,6 +475,8 @@ pub struct Thyristor {
     v_arc: f64,
     i_glow: f64,
     arc: bool,
+    /// gdt: accepted (t, v) points covering the last `GDT_DVDT_WIN`, oldest first.
+    hist: std::collections::VecDeque<(f64, f64)>,
 }
 
 impl Thyristor {
@@ -540,6 +550,7 @@ impl Thyristor {
             v_arc: p.num("v_arc", 15.0),
             i_glow: p.num("i_glow", 0.5),
             arc: false,
+            hist: std::collections::VecDeque::new(),
         };
         if kind == ThyKind::Gdt {
             // a fired gap starts in glow
@@ -590,11 +601,52 @@ impl Thyristor {
             }
             ThyKind::Diac => v.abs() > self.igt,
             ThyKind::Gdt => {
-                let dvdt = if t > self.t_prev { ((v - self.v_prev) / (t - self.t_prev)).abs() } else { 0.0 };
+                let dvdt = self.dvdt_window(v, t).abs();
                 let vs = self.v_spark * (1.0 + self.k_imp * (dvdt / 100.0).max(1.0).log10());
                 v.abs() > vs
             }
         }
+    }
+    /// gdt: dv/dt of the gap voltage `v` at time `t` as (v(t) - v(t - W)) / W, with v(t - W) interpolated between the
+    /// accepted points (and the point (t, v) itself). Steps longer than W give the secant over the step; a history
+    /// shorter than W gives the secant from its oldest point.
+    fn dvdt_window(&self, v: f64, t: f64) -> f64 {
+        let tw = t - GDT_DVDT_WIN;
+        let (mut tb, mut vb) = (t, v);
+        for &(ta, va) in self.hist.iter().rev() {
+            if ta >= tb {
+                return 0.0;
+            }
+            if ta <= tw {
+                let vw = va + (vb - va) * (tw - ta) / (tb - ta);
+                return (v - vw) / GDT_DVDT_WIN;
+            }
+            (tb, vb) = (ta, va);
+        }
+        if t > tb {
+            (v - vb) / (t - tb)
+        } else {
+            0.0
+        }
+    }
+    /// gdt: an accepted point joins the history; points older than the window (but the one that spans its start) go.
+    fn push_hist(&mut self, t: f64, v: f64, dc: bool) {
+        if dc || self.hist.back().is_some_and(|&(tl, _)| t < tl) {
+            self.hist.clear();
+        }
+        if self.hist.back().is_some_and(|&(tl, _)| t == tl) {
+            self.hist.pop_back();
+        }
+        self.hist.push_back((t, v));
+        while self.hist.len() > 2 && self.hist[1].0 <= t - GDT_DVDT_WIN {
+            self.hist.pop_front();
+        }
+    }
+    /// gdt: largest next step from `t` (`GDT_EDGE_STEPS` per edge while a turn-on or turn-off edge moves).
+    fn edge_step_limit(&self, t: f64) -> f64 {
+        let e = &self.main.edge;
+        let own = if e.moving(t) && t >= e.t0 { e.tr / GDT_EDGE_STEPS } else { f64::INFINITY };
+        self.third.as_ref().map_or(own, |x| own.min(x.edge_step_limit(t)))
     }
 }
 
@@ -650,6 +702,9 @@ impl Device for Thyristor {
         }
         self.v_prev = self.vmain(a.x);
         self.t_prev = a.t;
+        if self.kind == ThyKind::Gdt {
+            self.push_hist(a.t, self.v_prev, a.dc);
+        }
         if let Some(t) = self.third.as_mut() {
             ch |= t.accept(a);
         }
@@ -661,6 +716,12 @@ impl Device for Thyristor {
     fn next_breakpoint(&self, t: f64) -> f64 {
         let b = self.main.next_breakpoint(t);
         self.third.as_ref().map_or(b, |x| b.min(x.next_breakpoint(t)))
+    }
+    fn has_step_limit(&self) -> bool {
+        self.kind == ThyKind::Gdt
+    }
+    fn step_limit(&self, t: f64) -> f64 {
+        self.edge_step_limit(t)
     }
     fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
         for v in out.iter_mut() {
@@ -730,6 +791,10 @@ impl Device for Thyristor {
         self.arc = s[0] != 0.0;
         self.fired_n = s[1] as u32;
         (self.v_prev, self.t_prev, self.main.vtm) = (s[2], s[3], s[4]);
+        self.hist.clear();
+        if self.kind == ThyKind::Gdt {
+            self.hist.push_back((self.t_prev, self.v_prev));
+        }
         self.main.restore_from(s, 5);
         if let Some(t) = self.third.as_mut() {
             t.restore(&s[8..]);

@@ -135,6 +135,32 @@ fn gdt_glow_then_arc() {
     }
 }
 
+/// GDT as a neon-lamp relaxation oscillator (150 V, 10 M, 1 nF, 1 k): the frequency must not depend on the step. The
+/// model's own equations integrated with a stiff solver to 1e-10 give 249.634 Hz (fires at 104.873 V, low point
+/// 82.742 V). Before the fixed dv/dt window and the edge step limit: 242.8 Hz at 50 us, 245.9 Hz at 1 us, 249.6 Hz at 50 ns.
+#[test]
+fn gdt_relaxation_frequency_step_independent() {
+    let c = net(&[
+        ("V1", "vdc", &["s", "0"], r#"{"v":150}"#),
+        ("R1", "res", &["s", "cap"], r#"{"r":1e7}"#),
+        ("C1", "cap", &["cap", "0"], r#"{"c":1e-9}"#),
+        ("G1", "gdt", &["cap", "load"], "{}"),
+        ("RL", "res", &["load", "0"], r#"{"r":1000}"#),
+    ]);
+    let mut fs = Vec::new();
+    for h in [50e-6, 1e-6] {
+        let w = analysis::tran(&c, 0.03, h).unwrap();
+        let tc: Vec<f64> = rising_crossings(&w, "V(cap)", 95.0).into_iter().filter(|&t| t > 0.01).collect();
+        assert!(tc.len() >= 4, "{tc:?}");
+        let f = (tc.len() - 1) as f64 / (tc[tc.len() - 1] - tc[0]);
+        let vmin = wave(&w, "V(cap)").iter().zip(&w.t).filter(|(_, &t)| t > 0.01).map(|(v, _)| *v).fold(f64::MAX, f64::min);
+        assert!(close(f, 249.634, 5e-4), "step {h}: {f} Hz");
+        assert!(close(vmin, 82.742, 2e-4), "step {h}: low point {vmin}");
+        fs.push(f);
+    }
+    assert!(close(fs[0], fs[1], 1e-4), "{fs:?}");
+}
+
 /// audit-ext EXT-03: the working voltage sets the clamp (VBR 1.3 x, VC 2.4 x VRWM) unless VBR / VC are given.
 #[test]
 fn esd_clamp_follows_vrwm() {
