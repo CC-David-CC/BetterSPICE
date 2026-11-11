@@ -4168,6 +4168,14 @@
     "file": "latches-and-flip-flops/ripple-counter-decode-glitch.bsc"
   },
   {
+    "category": "Latches and flip-flops",
+    "family": "logic",
+    "slug": "jk-ripple-counter",
+    "name": "JK flip-flop ripple counter with clear",
+    "description": "Four JK flip-flops with J and K tied high toggle on every clock edge they get. Each one is clocked by the inverted output of the one before, so Q3 Q2 Q1 Q0 count up in binary from 0 to 15 and wrap to 0. A short pulse on CLR, wired to the asynchronous reset of every stage, clears the count at once without waiting for a clock edge.",
+    "file": "latches-and-flip-flops/jk-ripple-counter.bsc"
+  },
+  {
     "category": "Counters and registers",
     "family": "logic",
     "slug": "ripple-counter-4bit-up",

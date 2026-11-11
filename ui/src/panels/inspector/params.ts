@@ -25,14 +25,14 @@ export const TYPE_NAME: Record<string, string> = {
   vcvs: 'VCVS (E)', vccs: 'VCCS (G)', ccvs: 'CCVS (H)', cccs: 'CCCS (F)', gnd: 'Ground', battery: 'Battery', diode: 'Diode', led: 'LED', npn: 'NPN transistor', pnp: 'PNP transistor',
   nmos: 'N-channel MOSFET', pmos: 'P-channel MOSFET', njf: 'N-channel JFET', pjf: 'P-channel JFET', igbt: 'IGBT', opamp: 'Op-amp', comparator: 'Comparator',
   vref: 'Voltage reference', timer555: '555 timer', reg: 'Power block', not: 'Inverter', and: 'AND gate', or: 'OR gate', nand: 'NAND gate', nor: 'NOR gate',
-  wireseg: 'Wire', vsquare: 'Square wave source', vfunc: 'Function generator', ifunc: 'Function generator (current)', xor: 'XOR gate', dff: 'D flip-flop', counter4: '4-bit counter', ctrl: 'Programmable controller', pwmgen: 'PWM generator', probe: 'Probe', label: 'Net label', subckt: 'Subcircuit / IC',
+  wireseg: 'Wire', vsquare: 'Square wave source', vfunc: 'Function generator', ifunc: 'Function generator (current)', xor: 'XOR gate', dff: 'D flip-flop', counter4: '4-bit counter', jkff: 'JK flip-flop', tff: 'T flip-flop', dlatch: 'D latch', srlatch: 'SR latch', ctrl: 'Programmable controller', pwmgen: 'PWM generator', probe: 'Probe', label: 'Net label', subckt: 'Subcircuit / IC',
 };
 
 export const TYPE_SYM: Record<string, string> = {
   res: 'res', cap: 'cap', ind: 'ind', pot: 'pot', xfmr: 'xfmr', xfmr_wdg: 'xfmr', switch: 'sw', vswitch: 'vsw', fuse: 'fuse', vdc: 'vdc', vsin: 'vac', vpulse: 'vpulse', vpwl: 'vpwl',
   idc: 'idc', isin: 'idc', vfunc: 'vac', wireseg: 'fuse', vsquare: 'vsq', ifunc: 'ifn', vcvs: 'vcvs', vccs: 'vccs', ccvs: 'ccvs', cccs: 'cccs', gnd: 'gnd', battery: 'battery', diode: 'diode', led: 'led', npn: 'npn', pnp: 'pnp', nmos: 'nmos', pmos: 'pmos',
   njf: 'njf', pjf: 'pjf', igbt: 'igbt', opamp: 'op5', comparator: 'comp', vref: 'vref', timer555: 'timer', reg: 'blk_ldo', not: 'not', and: 'and', or: 'or', nand: 'nand',
-  nor: 'nor', xor: 'xor', dff: 'dff', counter4: 'counter', ctrl: 'ctrl', pwmgen: 'pwmgen', probe: 'probeV', label: 'label',
+  nor: 'nor', xor: 'xor', dff: 'dff', counter4: 'counter', jkff: 'jkff', tff: 'tff', dlatch: 'dlatch', srlatch: 'srlatch', ctrl: 'ctrl', pwmgen: 'pwmgen', probe: 'probeV', label: 'label',
 };
 
 /** Tolerance of a value, read by the Tolerance analysis only (a normal run keeps the exact value). A resistor counts as 1 %,
@@ -118,7 +118,7 @@ const BASIC: Record<string, string[]> = {
   npn: ['bf', 'vaf'], pnp: ['bf', 'vaf'], nmos: ['vto', 'kp', 'lambda'], pmos: ['vto', 'kp', 'lambda'], njf: ['vto', 'beta'], pjf: ['vto', 'beta'],
   igbt: ['vth', 'vce_sat'], opamp: ['gbw', 'slew', 'rail', 'vos'], comparator: ['hyst', 'tpd'], vref: ['v'], reg: ['kind', 'vset', 'vdo', 'ilim'],
   gnd: ['net', 'r_iso', 'c_iso'], pwmgen: ['freq', 'vramp_lo', 'vramp_hi', 'vhi'], ctrl: ['fs', 'bits', 'vref'], not: ['vdd'], and: ['vdd'], or: ['vdd'], nand: ['vdd'], nor: ['vdd'], xor: ['vdd'], dff: ['vdd'],
-  counter4: ['vdd'], 'npn:prebias': ['r1', 'r2', 'bf'], 'pnp:prebias': ['r1', 'r2', 'bf'], 'nmos:power': ['vto', 'kp', 'bodyDiode'], 'pmos:power': ['vto', 'kp', 'bodyDiode'],
+  counter4: ['vdd'], jkff: ['vdd'], tff: ['vdd'], dlatch: ['vdd'], srlatch: ['vdd'], 'npn:prebias': ['r1', 'r2', 'bf'], 'pnp:prebias': ['r1', 'r2', 'bf'], 'nmos:power': ['vto', 'kp', 'bodyDiode'], 'pmos:power': ['vto', 'kp', 'bodyDiode'],
   'reg:buck': ['kind', 'vset', 'eff', 'ilim'], 'reg:boost': ['kind', 'vset', 'eff', 'ilim'], 'reg:buckboost': ['kind', 'vset', 'eff', 'ilim'], 'reg:iso': ['kind', 'vset', 'eff', 'ilim'],
   'reg:chargepump': ['kind', 'mult', 'rout', 'ilim'], 'reg:ref': ['kind', 'vset', 'rout'],
   adc: ['bits', 'fs', 'vref'], dac: ['bits', 'vref'], sh: ['tacq', 'droop'], vco: ['f0', 'kvco'], pid: ['kp', 'ki', 'kd'], filter: ['kind', 'fs'], lut: ['interp'],

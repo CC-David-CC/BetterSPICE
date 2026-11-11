@@ -90,7 +90,9 @@ function deviceSpecs(doc: BscDoc): { name: string; width: number; part: string; 
     const half = (v: any, d: number) => () => (typeof v === 'number' ? v : d) / 2;
     const add = (sig: string, pins: number[], thr: ThrChannel['thr']) => out.push({ name: `${p.id}.${sig}`, width: pins.length, part: p.id, partIdx: i, pins, thr });
     if (GATES.has(p.type)) add('out', [p.pins.length - 1], half(P.vdd, 5));
-    else if (p.type === 'dff') { add('q', [2], half(P.vdd, 5)); add('qn', [3], half(P.vdd, 5)); }
+    else if (p.type === 'dff' || p.type === 'dlatch' || p.type === 'srlatch') { add('q', [2], half(P.vdd, 5)); add('qn', [3], half(P.vdd, 5)); }
+    else if (p.type === 'jkff') { add('q', [5], half(P.vdd, 5)); add('qn', [6], half(P.vdd, 5)); }
+    else if (p.type === 'tff') { add('q', [4], half(P.vdd, 5)); add('qn', [5], half(P.vdd, 5)); }
     else if (p.type === 'counter4') add('q', [1, 2, 3, 4], half(P.vdd, 5));
     else if (p.type === 'pwmgen') add('out', [1], half(P.vhi, 5));
     else if (p.type === 'timer555') add('out', [2], pv => (pv(7) - pv(0)) / 2 + pv(0));

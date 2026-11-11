@@ -118,6 +118,16 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
         "and" | "or" | "nand" | "nor" | "xor" => d.groups = g(&[&[2, GND]]),
         "dff" => d.groups = g(&[&[2, GND], &[3, GND]]),
         "counter4" => d.groups = g(&[&[1, GND], &[2, GND], &[3, GND], &[4, GND]]),
+        "dlatch" | "srlatch" => d.groups = g(&[&[2, GND], &[3, GND]]),
+        // set and reset are active high: an open pin reads low (inactive)
+        "jkff" => {
+            d.groups = g(&[&[5, GND], &[6, GND]]);
+            d.optional = vec![3, 4];
+        }
+        "tff" => {
+            d.groups = g(&[&[4, GND], &[5, GND]]);
+            d.optional = vec![2, 3];
+        }
         "pwmgen" => d.groups = g(&[&[1, 2]]),
         "ctrl" => d.groups = vec![(0..n).collect()],
         "probe" | "label" => d.optional = (0..n).collect(),

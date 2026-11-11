@@ -113,6 +113,11 @@ export const PINS: Record<string, PinDef> = {
   and: GATE2, or: GATE2, nand: GATE2, nor: GATE2, xor: GATE2,
   dff: ic(() => ({ title: 'D FF', pins: pt('D:l CLK:l Q:r QN:r') })),
   counter4: ic(() => ({ title: 'CTR4', pins: pt('CLK:l Q0:r Q1:r Q2:r Q3:r') })),
+  // sequential parts (DEVICES.md): S and R are the asynchronous set and reset (active high, open = inactive)
+  jkff: ic(() => ({ title: 'JK FF', pins: pt('J:l CLK:l K:l S:t R:b Q:r QN:r') })),
+  tff: ic(() => ({ title: 'T FF', pins: pt('T:l CLK:l S:t R:b Q:r QN:r') })),
+  dlatch: ic(() => ({ title: 'D LATCH', pins: pt('D:l EN:l Q:r QN:r') })),
+  srlatch: ic(() => ({ title: 'SR LATCH', pins: pt('S:l R:l Q:r QN:r') })),
   // X: generic subcircuit / IC (pins from p.pinout "name:side ...", physics from the assigned model)
   subckt: ic((_v, p) => ({ title: String(p?.title || p?.model || 'X').slice(0, 12), pins: pt(String(p?.pinout || '1:l 2:l 3:r 4:r')) }), 'pins from p.pinout ("name:side ..."), title = p.title or p.model'),
   ...(extMod.EXT_PINS || extMod.PINS || {}),

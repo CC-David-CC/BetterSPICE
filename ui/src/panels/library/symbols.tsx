@@ -78,6 +78,10 @@ export const SYM: Record<string, string> = {
   and: gate(andBody, false), nand: gate(andBody, true), or: gate(orBody, false), nor: gate(orBody, true),
   xor: gate(orBody, false) + P('M7 6 Q13 16 7 26'),
   dff: P('M12 3 L34 3 L34 29 L12 29 Z M4 9 L12 9 M4 23 L12 23 M34 9 L42 9 M34 23 L42 23 M12 20 L16 23 L12 26') + T(19, 12, 'D', 7),
+  jkff: P('M12 3 L34 3 L34 29 L12 29 Z M4 8 L12 8 M4 16 L12 16 M4 24 L12 24 M34 9 L42 9 M34 23 L42 23 M12 13 L16 16 L12 19') + T(19, 11, 'J', 6) + T(19, 27, 'K', 6),
+  tff: P('M12 3 L34 3 L34 29 L12 29 Z M4 9 L12 9 M4 23 L12 23 M34 9 L42 9 M34 23 L42 23 M12 20 L16 23 L12 26') + T(19, 12, 'T', 7),
+  dlatch: P('M12 3 L34 3 L34 29 L12 29 Z M4 9 L12 9 M4 23 L12 23 M34 9 L42 9 M34 23 L42 23') + T(18, 12, 'D', 7) + T(19, 26, 'EN', 5.5),
+  srlatch: P('M12 3 L34 3 L34 29 L12 29 Z M4 9 L12 9 M4 23 L12 23 M34 9 L42 9 M34 23 L42 23') + T(17, 12, 'S', 7) + T(17, 26, 'R', 7),
   counter: P('M12 3 L34 3 L34 29 L12 29 Z M4 16 L12 16 M34 7 L42 7 M34 13 L42 13 M34 19 L42 19 M34 25 L42 25 M12 13 L16 16 L12 19') + T(25, 19, 'CTR', 6),
   // switches
   sw: P('M2 18 L14 18 M14 18 L30 9 M32 18 L44 18'),

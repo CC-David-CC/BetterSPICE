@@ -67,6 +67,8 @@ export const CATEGORIES: Category[] = [
       { label: '555 timer', sym: 'timer', type: 'timer555' }, { label: 'NOT', sym: 'not', type: 'not' }, { label: 'AND', sym: 'and', type: 'and' },
       { label: 'NAND', sym: 'nand', type: 'nand' }, { label: 'OR', sym: 'or', type: 'or' }, { label: 'NOR', sym: 'nor', type: 'nor' },
       { label: 'XOR', sym: 'xor', type: 'xor' }, { label: 'D flip-flop', sym: 'dff', type: 'dff' }, { label: '4-bit counter', sym: 'counter', type: 'counter4' },
+      { label: 'JK flip-flop', sym: 'jkff', type: 'jkff' }, { label: 'T flip-flop', sym: 'tff', type: 'tff' }, { label: 'D latch', sym: 'dlatch', type: 'dlatch' },
+      { label: 'SR latch', sym: 'srlatch', type: 'srlatch' },
     ] },
   { id: 'digital', label: 'Digital control', sym: 'ctrl', summary: 'code drives the circuit', modelCats: ['controller', 'ctrl', 'pwm'],
     note: 'The Controller runs your Rhai code every 1/fs: it samples analog inputs and drives PWM, digital and DAC outputs. The other blocks are ready-made pieces of a digital loop.',

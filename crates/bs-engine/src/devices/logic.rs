@@ -1,4 +1,11 @@
-//! Behavioural logic: not/and/or/nand/nor/xor, dff, counter4.
+//! Behavioural logic: not/and/or/nand/nor/xor, dff, counter4, and the sequential parts jkff, tff, dlatch, srlatch.
+//!
+//! Sequential parts (DEVICES.md): `jkff` (j, clk, k, set, rst, q, qn) and `tff` (t, clk, set, rst, q, qn) change on the
+//! rising clock edge (JK: 00 hold, 10 set, 01 reset, 11 toggle; T: toggle while t is high); `set` / `rst` are
+//! asynchronous and active high (open pins read low), both active drive q and qn high (74xx behaviour) and keep the
+//! stored bit. `dlatch` (d, en, q, qn) is transparent while en is high. `srlatch` (s, r, q, qn) is a NOR pair: s sets,
+//! r resets, s = r = 1 drives both outputs low; the input released last wins, a release of both in the same instant
+//! leaves the latch reset (a real pair settles to either side).
 //!
 //! Inputs are read against vdd/2 at accepted time points (threshold
 //! crossings are located as events); outputs are ground-referenced sources
@@ -20,6 +27,10 @@ enum Kind {
     Xor,
     Dff,
     Counter4,
+    Jkff,
+    Tff,
+    Dlatch,
+    Srlatch,
 }
 
 pub struct Logic {
@@ -35,6 +46,8 @@ pub struct Logic {
     clk: bool,
     count: u8,
     t: f64,
+    /// stored bit of jkff / tff / dlatch / srlatch (their outputs can differ from it: set and reset both active)
+    mem: bool,
 }
 
 impl Logic {
@@ -47,11 +60,17 @@ impl Logic {
             "nor" => Kind::Nor,
             "xor" => Kind::Xor,
             "dff" => Kind::Dff,
+            "jkff" => Kind::Jkff,
+            "tff" => Kind::Tff,
+            "dlatch" => Kind::Dlatch,
+            "srlatch" => Kind::Srlatch,
             _ => Kind::Counter4,
         };
         let (ni, no) = match kind {
             Kind::Not => (1, 1),
-            Kind::Dff => (2, 2),
+            Kind::Dff | Kind::Dlatch | Kind::Srlatch => (2, 2),
+            Kind::Jkff => (5, 2),
+            Kind::Tff => (4, 2),
             Kind::Counter4 => (1, 4),
             _ => (2, 1),
         };
@@ -69,6 +88,7 @@ impl Logic {
             clk: false,
             count: 0,
             t: 0.0,
+            mem: false,
         }
     }
 
@@ -78,6 +98,53 @@ impl Logic {
 
     /// Desired outputs at solution x (clocked parts: given a rising edge flag).
     fn want(&self, x: &[f64], rising: bool) -> [bool; 4] {
+        self.want_mem(x, rising).0
+    }
+
+    /// Desired outputs and the stored bit (jkff, tff, dlatch, srlatch) at solution x.
+    fn want_mem(&self, x: &[f64], rising: bool) -> ([bool; 4], bool) {
+        let m = self.mem;
+        let pair = |q: bool, qn: bool| [q, qn, false, false];
+        let out = match self.kind {
+            Kind::Jkff | Kind::Tff => {
+                let (ks, kr) = if self.kind == Kind::Jkff { (3, 4) } else { (2, 3) };
+                let (s, r) = (self.bit(x, ks), self.bit(x, kr));
+                let m = if s && !r {
+                    true
+                } else if r && !s {
+                    false
+                } else if s && r || !rising {
+                    m
+                } else if self.kind == Kind::Tff {
+                    m ^ self.bit(x, 0)
+                } else {
+                    match (self.bit(x, 0), self.bit(x, 2)) {
+                        (false, false) => m,
+                        (true, false) => true,
+                        (false, true) => false,
+                        (true, true) => !m,
+                    }
+                };
+                return (if s && r { pair(true, true) } else { pair(m, !m) }, m);
+            }
+            Kind::Dlatch => {
+                let m = if self.bit(x, 1) { self.bit(x, 0) } else { m };
+                return (pair(m, !m), m);
+            }
+            Kind::Srlatch => {
+                let (s, r) = (self.bit(x, 0), self.bit(x, 1));
+                if s && r {
+                    return (pair(false, false), false);
+                }
+                let m = if s { true } else if r { false } else { m };
+                return (pair(m, !m), m);
+            }
+            _ => self.want_comb(x, rising),
+        };
+        (out, m)
+    }
+
+    fn want_comb(&self, x: &[f64], rising: bool) -> [bool; 4] {
         match self.kind {
             Kind::Not => [!self.bit(x, 0), false, false, false],
             Kind::And => [self.bit(x, 0) && self.bit(x, 1), false, false, false],
@@ -93,15 +160,16 @@ impl Logic {
                 let c = if rising { self.count.wrapping_add(1) & 15 } else { self.count };
                 [c & 1 == 1, c >> 1 & 1 == 1, c >> 2 & 1 == 1, c >> 3 & 1 == 1]
             }
+            Kind::Jkff | Kind::Tff | Kind::Dlatch | Kind::Srlatch => unreachable!(),
         }
     }
 
     fn clocked(&self) -> bool {
-        matches!(self.kind, Kind::Dff | Kind::Counter4)
+        matches!(self.kind, Kind::Dff | Kind::Counter4 | Kind::Jkff | Kind::Tff)
     }
 
     fn clk_now(&self, x: &[f64]) -> bool {
-        let k = if self.kind == Kind::Dff { 1 } else { 0 };
+        let k = if matches!(self.kind, Kind::Dff | Kind::Jkff | Kind::Tff) { 1 } else { 0 };
         self.bit(x, k)
     }
 }
@@ -121,7 +189,10 @@ impl Device for Logic {
         }
     }
     fn event(&self, a: &AcceptCtx) -> bool {
-        if self.clocked() {
+        if matches!(self.kind, Kind::Jkff | Kind::Tff) {
+            // the clock edge, or an asynchronous set / reset that changes the outputs
+            (!self.clk && self.clk_now(a.x)) || self.want(a.x, false)[..2] != self.state[..]
+        } else if self.clocked() {
             !self.clk && self.clk_now(a.x)
         } else {
             self.want(a.x, false)[..self.state.len()] != self.state[..]
@@ -130,7 +201,8 @@ impl Device for Logic {
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         self.t = a.t;
         let rising = self.clocked() && !self.clk && self.clk_now(a.x) && !a.dc;
-        let w = self.want(a.x, rising);
+        let (w, m) = self.want_mem(a.x, rising);
+        self.mem = m;
         if self.clocked() {
             self.clk = self.clk_now(a.x);
             if rising && self.kind == Kind::Counter4 {
@@ -170,7 +242,7 @@ impl Device for Logic {
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         match self.kind {
             Kind::Counter4 => out.push(DigitalValue::bus("q", 4, self.count as u64)),
-            Kind::Dff => out.push(DigitalValue::bit("q", self.state[0])),
+            Kind::Dff | Kind::Jkff | Kind::Tff | Kind::Dlatch | Kind::Srlatch => out.push(DigitalValue::bit("q", self.state[0])),
             _ => out.push(DigitalValue::bit("out", self.state[0])),
         }
     }
@@ -185,16 +257,19 @@ impl Device for Logic {
         let mut v: Vec<f64> = self.state.iter().map(|&b| b as u8 as f64).collect();
         v.push(self.count as f64);
         v.push(self.clk as u8 as f64);
+        v.push(self.mem as u8 as f64);
         v
     }
     fn restore(&mut self, s: &[f64]) {
-        if s.len() == self.state.len() + 2 {
+        // (snapshots from before the stored bit have one value less)
+        if s.len() == self.state.len() + 2 || s.len() == self.state.len() + 3 {
             for k in 0..self.state.len() {
                 self.state[k] = s[k] != 0.0;
                 self.edges[k] = Edge::new(s[k], self.tpd);
             }
             self.count = s[self.state.len()] as u8;
             self.clk = s[self.state.len() + 1] != 0.0;
+            self.mem = s.get(self.state.len() + 2).is_some_and(|&b| b != 0.0);
         }
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {

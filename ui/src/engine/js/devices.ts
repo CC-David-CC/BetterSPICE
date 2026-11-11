@@ -1035,9 +1035,9 @@ class Logic extends Dev {
   rout = 50;
   setup() {
     const t = this.part.type;
-    this.outPins = t === 'dff' ? [2, 3] : t === 'counter4' ? [1, 2, 3, 4] : [this.n.length - 1];
+    this.outPins = t === 'dff' || t === 'dlatch' || t === 'srlatch' ? [2, 3] : t === 'jkff' ? [5, 6] : t === 'tff' ? [4, 5] : t === 'counter4' ? [1, 2, 3, 4] : [this.n.length - 1];
     if (this.out.length !== this.outPins.length) this.out = this.outPins.map(() => false);
-    if (t === 'dff') this.out[1] = !this.out[0];
+    if (this.outPins.length === 2) this.out[1] = !this.out[0];
   }
   stampA(c: Ctx) { for (const k of this.outPins) stG(c, this.n[k], 0, 1 / this.rout); }
   stampZ(c: Ctx) { this.outPins.forEach((k, j) => { if (this.out[j]) stI(c, 0, this.n[k], this.p.vdd / this.rout); }); }
@@ -1053,6 +1053,23 @@ class Logic extends Dev {
       case 'nor': next = [!(hi(0) || hi(1))]; break;
       case 'xor': next = [hi(0) !== hi(1)]; break;
       case 'dff': { const clk = hi(1); if (clk && !this.lastClk) next = [hi(0), !hi(0)]; this.lastClk = clk; break; }
+      // sequential parts (logic.rs): state = stored bit; set / reset asynchronous, active high
+      case 'jkff': case 'tff': {
+        const jk = t === 'jkff', s = hi(jk ? 3 : 2), r = hi(jk ? 4 : 3), clk = hi(1), rise = clk && !this.lastClk;
+        let m = !!this.state;
+        if (s !== r) m = s;
+        else if (!s && rise) m = jk ? (hi(0) && hi(2) ? !m : hi(0) ? true : hi(2) ? false : m) : (hi(0) ? !m : m);
+        this.state = +m; this.lastClk = clk;
+        next = s && r ? [true, true] : [m, !m];
+        break;
+      }
+      case 'dlatch': { const m = hi(1) ? hi(0) : !!this.state; this.state = +m; next = [m, !m]; break; }
+      case 'srlatch': {
+        const s = hi(0), r = hi(1);
+        if (s && r) { this.state = 0; next = [false, false]; break; }
+        const m = s ? true : r ? false : !!this.state; this.state = +m; next = [m, !m];
+        break;
+      }
       case 'counter4': {
         const clk = hi(0);
         if (clk && !this.lastClk) this.state = (this.state + 1) & 15;
@@ -1076,7 +1093,7 @@ export const DEVICES: Record<string, DevCtor> = {
   vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, vfunc: Vfunc, vsquare: Vsquare, battery: Battery, idc: Idc, isin: Isin, ifunc: Ifunc, vcvs: Vcvs, vccs: Vccs, ccvs: Ccvs, cccs: Cccs,
   diode: Diode, led: Led, npn: Bjt, pnp: Bjt, nmos: Mos, pmos: Mos,
   opamp: OpAmp, comparator: Comparator, vref: Vref, timer555: Timer555, reg: Reg, pwmgen: PwmGen, ctrl: Ctrl,
-  not: Logic, and: Logic, or: Logic, nand: Logic, nor: Logic, xor: Logic, dff: Logic, counter4: Logic,
+  not: Logic, and: Logic, or: Logic, nand: Logic, nor: Logic, xor: Logic, dff: Logic, counter4: Logic, jkff: Logic, tff: Logic, dlatch: Logic, srlatch: Logic,
 };
 
 /** Types whose two pins act as an ideal voltage source (for E_VSRC_LOOP / E_VSRC_SHORT). */
@@ -1100,7 +1117,9 @@ export function dcGroups(part: BscPart): number[][] {
     case 'comparator': return [[2, -1], [3, -1], [4, -1]];
     case 'timer555': return [[0, 2, 4, 6, 7, -1]];
     case 'not': case 'and': case 'or': case 'nand': case 'nor': case 'xor': return [[n - 1, -1]];
-    case 'dff': return [[2, -1], [3, -1]];
+    case 'dff': case 'dlatch': case 'srlatch': return [[2, -1], [3, -1]];
+    case 'jkff': return [[5, -1], [6, -1]];
+    case 'tff': return [[4, -1], [5, -1]];
     case 'counter4': return [[1, 2, 3, 4, -1]];
     case 'pwmgen': return [[1, 2]];
     case 'ctrl': return [Array.from({ length: n }, (_, i) => i)];

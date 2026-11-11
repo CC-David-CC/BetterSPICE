@@ -206,7 +206,7 @@
           "minLength": 1
         },
         "type": {
-          "enum": ["res", "cap", "ind", "pot", "xfmr", "xfmr_wdg", "switch", "vswitch", "fuse", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "vcvs", "vccs", "ccvs", "cccs", "gnd", "battery", "diode", "led", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "igbt", "opamp", "comparator", "vref", "timer555", "reg", "not", "and", "or", "nand", "nor", "xor", "dff", "counter4", "pwmgen", "ctrl", "wireseg", "vfunc", "ifunc", "vsquare", "pwmctl", "gatedrv", "ledctl", "chgctl", "hbridge", "supervisor", "adc", "dac", "sh", "vco", "pfd", "divider", "pid", "filter", "fsm", "lut", "deadtime", "softstart", "uvlo", "ocp", "subckt", "relay", "relay_latch", "ssr", "sw", "encoder", "amux", "opto", "pptc", "ntc", "ptc", "rtd", "ldr", "ferrite", "mov", "diac", "crd", "strain", "photodiode", "lamp", "tcouple", "dcmotor", "solenoid", "buzzer", "speaker", "solar", "peltier", "xtal", "resonator", "xo", "stepper", "servo", "bldc", "pot_dual", "rnet", "cmc", "cap3", "xfmr_multi", "jumper", "net_tie", "bridge", "diode2", "esd", "scr", "triac", "gdt", "darr", "loadsw", "hbridge2", "stepdrv", "inamp", "csa", "isense_hall", "mult", "ota", "audioamp", "ldo", "buckic", "boostic", "charger", "batprot", "psu_module", "offline", "led_rgb", "led_bar", "seg7", "seg7x4", "ledmatrix", "ws2812", "phototr", "irrx", "display", "hall", "asensor", "bridge_sensor", "gas", "mic", "touch", "pir", "ultrasonic", "gate", "logic", "lvlshift", "rs485", "can", "rs232", "isolator", "chip", "mcu", "timer556", "digipot", "conn", "tp", "mhole", "fiducial", "antenna", "saw", "balun", "rfamp", "attenuator", "tline", "tline_diff"]
+          "enum": ["res", "cap", "ind", "pot", "xfmr", "xfmr_wdg", "switch", "vswitch", "fuse", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "vcvs", "vccs", "ccvs", "cccs", "gnd", "battery", "diode", "led", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "igbt", "opamp", "comparator", "vref", "timer555", "reg", "not", "and", "or", "nand", "nor", "xor", "dff", "jkff", "tff", "dlatch", "srlatch", "counter4", "pwmgen", "ctrl", "wireseg", "vfunc", "ifunc", "vsquare", "pwmctl", "gatedrv", "ledctl", "chgctl", "hbridge", "supervisor", "adc", "dac", "sh", "vco", "pfd", "divider", "pid", "filter", "fsm", "lut", "deadtime", "softstart", "uvlo", "ocp", "subckt", "relay", "relay_latch", "ssr", "sw", "encoder", "amux", "opto", "pptc", "ntc", "ptc", "rtd", "ldr", "ferrite", "mov", "diac", "crd", "strain", "photodiode", "lamp", "tcouple", "dcmotor", "solenoid", "buzzer", "speaker", "solar", "peltier", "xtal", "resonator", "xo", "stepper", "servo", "bldc", "pot_dual", "rnet", "cmc", "cap3", "xfmr_multi", "jumper", "net_tie", "bridge", "diode2", "esd", "scr", "triac", "gdt", "darr", "loadsw", "hbridge2", "stepdrv", "inamp", "csa", "isense_hall", "mult", "ota", "audioamp", "ldo", "buckic", "boostic", "charger", "batprot", "psu_module", "offline", "led_rgb", "led_bar", "seg7", "seg7x4", "ledmatrix", "ws2812", "phototr", "irrx", "display", "hall", "asensor", "bridge_sensor", "gas", "mic", "touch", "pir", "ultrasonic", "gate", "logic", "lvlshift", "rs485", "can", "rs232", "isolator", "chip", "mcu", "timer556", "digipot", "conn", "tp", "mhole", "fiducial", "antenna", "saw", "balun", "rfamp", "attenuator", "tline", "tline_diff"]
         },
         "variant": {
           "type": "string"
@@ -1288,6 +1288,14 @@
                   "tt": {
                     "type": "number",
                     "description": "default 0"
+                  },
+                  "kf": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "af": {
+                    "type": "number",
+                    "description": "default 1"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
@@ -1404,6 +1412,14 @@
                   "cjc": {
                     "type": "number",
                     "description": "default 0"
+                  },
+                  "kf": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "af": {
+                    "type": "number",
+                    "description": "default 1"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
@@ -1472,6 +1488,14 @@
                   "cjc": {
                     "type": "number",
                     "description": "default 0"
+                  },
+                  "kf": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "af": {
+                    "type": "number",
+                    "description": "default 1"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
@@ -1579,6 +1603,22 @@
                   "rds_on": {
                     "type": "number",
                     "description": "default none"
+                  },
+                  "kf": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "af": {
+                    "type": "number",
+                    "description": "default 1"
+                  },
+                  "nlev": {
+                    "type": "number",
+                    "description": "default 2"
+                  },
+                  "gdsnoi": {
+                    "type": "number",
+                    "description": "default 1"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
@@ -1678,6 +1718,22 @@
                   "rds_on": {
                     "type": "number",
                     "description": "default none"
+                  },
+                  "kf": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "af": {
+                    "type": "number",
+                    "description": "default 1"
+                  },
+                  "nlev": {
+                    "type": "number",
+                    "description": "default 2"
+                  },
+                  "gdsnoi": {
+                    "type": "number",
+                    "description": "default 1"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
@@ -2515,6 +2571,166 @@
               }
             },
             "description": "dff: pins d, clk, q, qn"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "jkff"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vdd": {
+                    "type": "number",
+                    "description": "default 5"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default 1e-8"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "description": "jkff has no variants"
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 7,
+                "maxItems": 7
+              }
+            },
+            "description": "jkff: pins j, clk, k, s, r, q, qn"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "tff"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vdd": {
+                    "type": "number",
+                    "description": "default 5"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default 1e-8"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "description": "tff has no variants"
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 6,
+                "maxItems": 6
+              }
+            },
+            "description": "tff: pins t, clk, s, r, q, qn"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "dlatch"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vdd": {
+                    "type": "number",
+                    "description": "default 5"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default 1e-8"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "description": "dlatch has no variants"
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            },
+            "description": "dlatch: pins d, en, q, qn"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "srlatch"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "vdd": {
+                    "type": "number",
+                    "description": "default 5"
+                  },
+                  "tpd": {
+                    "type": "number",
+                    "description": "default 1e-8"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "description": "srlatch has no variants"
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            },
+            "description": "srlatch: pins s, r, q, qn"
           }
         },
         {

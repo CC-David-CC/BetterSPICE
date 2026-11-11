@@ -506,5 +506,23 @@
    "wrap": 34,
    "text": "FF flips on each rising edge of CK: its inverted output QN feeds D. DL, the yellow lamp, shows Q."
   }
+ ],
+ "jk-ripple-counter": [
+  {
+   "at": [
+    16,
+    32
+   ],
+   "wrap": 62,
+   "text": "WHAT IT DOES: counts clock pulses in binary. Q0 is the lowest bit and Q3 the highest, so the four LEDs show 0 to 15 and then start again from 0. A pulse on CLR sets the count back to 0 at any moment.\n\nHOW IT WORKS: every flip-flop has J and K tied to VCC, and a JK flip-flop with J=K=1 toggles at each rising edge on its clock pin. F0 is clocked by CLK, so Q0 changes on every clock. F1 is clocked by QN of F0: QN rises each time Q0 falls, so Q1 changes every second clock. In the same way Q2 changes every fourth clock and Q3 every eighth. That is a binary count. The stages switch one after another (a ripple), each one propagation delay (10 ns) after the one before. CLR drives R, the asynchronous reset of all four stages, which clears Q at once without waiting for a clock edge. S, the asynchronous set, is left open. An open set or reset pin reads low.\nExample: at the edge at 3.75 ms the count is 15 (all four high). F0 toggles Q0 low, its QN rises and clocks F1, and so on down the chain, so all four fall within 40 ns and the count wraps to 0."
+  },
+  {
+   "at": [
+    42,
+    32
+   ],
+   "wrap": 46,
+   "text": "WATCH: CLK is a 4 kHz square wave with rising edges every 0.25 ms from 0. Q0 is a 2 kHz square wave, Q1 1 kHz, Q2 500 Hz and Q3 250 Hz. The count reaches 15 at 3.5 ms and wraps to 0 at 3.75 ms. At 6.03 ms the count is 9 (Q3 and Q0 high) and the CLR pulse drops all four outputs to 0 at once. The count starts again from 1 at the edge at 6.25 ms and reaches 15 at 9.75 ms.\n\nTRY: set VC freq to 2k. Each count lasts 0.5 ms, Q3 first goes high at 3.5 ms and the count is 13 when CLR clears it."
+  }
  ]
 }

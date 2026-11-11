@@ -72,6 +72,10 @@ export const DEVICES = {
   nor: { pins: ['in1', 'in2', 'out'], p: { vdd: [N, 5], tpd: [N, 1e-8] } },
   xor: { pins: ['in1', 'in2', 'out'], p: { vdd: [N, 5], tpd: [N, 1e-8] } },
   dff: { pins: ['d', 'clk', 'q', 'qn'], p: { vdd: [N, 5], tpd: [N, 1e-8] } },
+  jkff: { pins: ['j', 'clk', 'k', 'set', 'rst', 'q', 'qn'], p: { vdd: [N, 5], tpd: [N, 1e-8] } },
+  tff: { pins: ['t', 'clk', 'set', 'rst', 'q', 'qn'], p: { vdd: [N, 5], tpd: [N, 1e-8] } },
+  dlatch: { pins: ['d', 'en', 'q', 'qn'], p: { vdd: [N, 5], tpd: [N, 1e-8] } },
+  srlatch: { pins: ['s', 'r', 'q', 'qn'], p: { vdd: [N, 5], tpd: [N, 1e-8] } },
   counter4: { pins: ['clk', 'q0', 'q1', 'q2', 'q3'], p: { vdd: [N, 5] } },
 
   // ---------------------------------------------------------------- mixed-signal control

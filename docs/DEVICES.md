@@ -82,6 +82,28 @@ The inspector shows one quiet line under the model of a generic MOSFET or IGBT (
 part. Larger parts have more. Draw package inductance (LG, LS, LD) as inductors, or assign a vendor model." with a link to
 the manual). A part without gate capacitance (saved before) says so instead. Not shown for a part with a vendor model.
 
+On an N-channel MOSFET the same line ends in a quiet **Set from rating** menu: it fills the VDMOS values of a real part of
+the class chosen (one undo step; the symbol variant follows, and the keys of another class are cleared), and the line
+then names the part. Each set is fitted to its datasheet and checked with the datasheet gate-charge test in the engine
+and in ngspice (constant gate current, drain held by a clamped current source):
+
+| Menu | Datasheet | Values | Here (datasheet) |
+|---|---|---|---|
+| 30 V 5 A | AO3400A (Alpha and Omega): C_iss 630, C_oss 75, C_rss 50 pF at 15 V, RG 3 Ω, 18 mΩ at 10 V | `vto` 1, `kp` 40, `rd` 10 mΩ, `rs` 5 mΩ, `rg` 3 Ω, `cgs` 0.58 nF, `cgdmin` 20 pF, `cgdmax` 0.395 nF, `a` 0.32, `cjo` 0.111 nF, `tt` 0.5 ns | Qg 5.5, Qgd 1.8 nC at 4.5 V, 15 V, 5.7 A (typ 6, 1.8); 18 / 22 / 32 mΩ at 10 / 4.5 / 2.5 V (typ 18 / 19 / 24, max 26.5 / 32 / 48) |
+| 60 V 30 A | FQP30N06L (onsemi): C_iss 800, C_oss 270, C_rss 50 pF at 25 V, 27 mΩ at 10 V | `vto` 1.7, `kp` 16, `rd` 12 mΩ, `rs` 6 mΩ, `rg` 1.5 Ω, `cgs` 0.75 nF, `cgdmin` 20 pF, `cgdmax` 1.81 nF, `a` 0.93, `cjo` 1.25 nF, `tt` 3 ns | Qg 15.0, Qgd 9.2 nC at 5 V, 48 V, 32 A (typ 15, 8.5); 25 / 37 mΩ at 10 / 5 V (typ 27 / 35) |
+| 100 V 50 A | IRF3710 (Infineon): C_iss 3130, C_oss 410, C_rss 72 pF at 25 V, 23 mΩ max at 10 V, gfs 32 S | `vto` 3, `kp` 18, `rd` 8 mΩ, `rs` 4 mΩ, `rg` 1.5 Ω, `cgs` 3.06 nF, `cgdmin` 40 pF, `cgdmax` 6.5 nF, `a` 3.14, `cjo` 1.92 nF, `tt` 24 ns | Qg 101, Qgd 28.5 nC at 10 V, 80 V, 28 A (max 130, 43); 20 mΩ, gm 32 S at 28 A |
+| 650 V SiC 30 A | C3M0060065D (Wolfspeed), the SiC symbol's own values above | as the `nmos` sic row | as above |
+| 100 V GaN 30 A | EPC2204 (EPC): C_iss 644, C_oss 304, C_rss 2.3 pF at 50 V, RG 0.4 Ω, 4.4 mΩ at 5 V | the EPC2045 fit scaled: `kp` 41, `rd` 0.77 mΩ, `rs` 0.23 mΩ, `rg` 0.4 Ω, `cgs` 0.64 nF, `cjo` 0.84 nF, the rest as the gan row | Qg 4.7, Qgd 0.78 nC at 5 V, 50 V, 16 A (typ 5.7, 0.8) |
+
+All have `vdmos` 1, `lambda` 0.01 (not GaN or SiC), `is` 1 pA, `vj` 0.8, `m` 0.5 unless the row says otherwise.
+
+**ngspice export.** The IGBT is written as the engine builds it: a diode from the collector to an inner node (`IS` 1 pA,
+`N` from `vce_sat`), then a level-1 NMOS from that node with `vth`, `kp`, `lambda` 0.001 and the gate capacitors
+(collector voltage within 0.5 % of the engine on a 100 V, 10 Ω switching test). A P-channel VDMOS with both `rb` and `bv`
+fails in ngspice's own VDMOS code (time step too small at the first steps; the same values on an N-channel part, or
+without `rb` or `bv`, run), so its body diode is exported as an ngspice diode from the drain to the source (`RS` = `rb`,
+the same equations) and the VDMOS card keeps none of it.
+
 ## Analog ICs
 
 | type | pins | params (default) | variants |
@@ -107,6 +129,21 @@ All power-block kinds limit output current at `ilim` and report thermal power `(
 | `and`, `or`, `nand`, `nor`, `xor` | in1, in2, out | `vdd`, `tpd`, `rout` |
 | `dff` | d, clk, q, qn | `vdd`, `tpd`, `rout` |
 | `counter4` | clk, q0, q1, q2, q3 | `vdd`, `tpd`, `rout` |
+| `jkff` | j, clk, k, set, rst, q, qn | `vdd`, `tpd`, `rout` |
+| `tff` | t, clk, set, rst, q, qn | `vdd`, `tpd`, `rout` |
+| `dlatch` | d, en, q, qn | `vdd`, `tpd`, `rout` |
+| `srlatch` | s, r, q, qn | `vdd`, `tpd`, `rout` |
+
+The sequential parts use the D flip-flop's electrical model: inputs switch at vdd/2, outputs are vdd or 0 behind
+`rout`, each output edge starts tpd/2 after the input crossing and lasts tpd. `jkff` changes on the rising clock edge:
+J K = 00 holds, 10 sets, 01 resets, 11 toggles. `tff` toggles on the rising edge while t is high. Their `set` and
+`rst` are asynchronous and active high (an open pin reads low and may stay unconnected). Set and reset together drive
+q and qn both high (74xx behaviour) and keep the stored bit for when they are released. `dlatch` is transparent while
+en is high and holds while it is low. `srlatch` is the NOR pair: s sets, r resets, s = r = 1 drives q and qn both low.
+The input released last wins. A release of both in the same instant leaves the latch reset (a real pair goes
+metastable and settles either way). All power up with q low. Like the dff they are written to ngspice as comments
+(behavioural class). `crates/bs-models/tests/seq_ngspice.rs` checks them against the XSPICE d_jkff, d_tff, d_dlatch
+and a d_nor pair.
 
 ## Mixed-signal control (digital code drives the analog circuit)
 

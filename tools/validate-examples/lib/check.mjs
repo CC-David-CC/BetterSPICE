@@ -6,7 +6,7 @@ const K = (p) => p[0] + ',' + p[1];
 const fmt = (p) => `(${p[0]}, ${p[1]})`;
 
 // devices whose pins have an implicit ground reference (outputs driven against net 0)
-const IMPLICIT_GND = new Set(['not', 'and', 'or', 'nand', 'nor', 'xor', 'dff', 'counter4']);
+const IMPLICIT_GND = new Set(['not', 'and', 'or', 'nand', 'nor', 'xor', 'dff', 'counter4', 'jkff', 'tff', 'dlatch', 'srlatch']);
 
 /** Body shape of a part in world coordinates: {seg:[a,b]} for two-pin parts, {rect:[x0,y0,x1,y1]} otherwise. */
 export function bodyOf(part) {
@@ -276,7 +276,9 @@ export function checkCircuit(c) {
   for (const p of good) {
     pinNames(p).forEach((n, j) => {
       const r = dfind(find(K(p.pins[j])));
-      if (r !== d0 && !warned.has(r)) {
+      // the asynchronous set / reset of jkff and tff read low when open (the engine lists them as optional)
+      const optional = (p.type === 'jkff' || p.type === 'tff') && ['set', 'rst', 's', 'r'].includes(n);
+      if (r !== d0 && !warned.has(r) && !optional) {
         warned.add(r);
         W(`net at ${fmt(p.pins[j])} (${p.id} pin ${n}): no DC path to ground (only capacitors, current sources or high-impedance inputs); the engine may report E_FLOATING_NET`);
       }

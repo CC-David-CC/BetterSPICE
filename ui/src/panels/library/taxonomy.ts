@@ -52,7 +52,21 @@ function withBuiltinParts(fs: Family[]): Family[] {
     if (s.id !== 'transformer' || !s.parts.some(p => p.type === 'xfmr')) continue;
     for (const v of mine) if (!has(s, v)) s.parts.push({ type: v.type, variant: v.variant });
   }
-  return oneGenericIc(fs);
+  return oneGenericIc(withSequential(fs));
+}
+
+/** The engine's sequential parts (JK and T flip-flops, D and SR latches, with the D flip-flop): a "Sequential logic"
+ *  group of the Logic family, after its flip-flops group. A taxonomy file made before these parts has no such group;
+ *  one that already lists them is left alone. */
+export const SEQUENTIAL: TaxPart[] = [{ type: 'jkff' }, { type: 'tff' }, { type: 'dlatch' }, { type: 'srlatch' }, { type: 'dff' }];
+function withSequential(fs: Family[]): Family[] {
+  const f = fs.find(x => x.id === 'logic');
+  if (!f || f.subcategories.some(s => s.parts.some(p => p.type === 'jkff'))) return fs;
+  const at = f.subcategories.findIndex(s => s.id === 'flipflops');
+  f.subcategories.splice(at < 0 ? f.subcategories.length : at + 1, 0, {
+    id: 'sequential', label: 'Sequential logic', parts: SEQUENTIAL.map(p => ({ ...p })), hotkey: null, models: [], level: 'behavioural', status: 'engine',
+  });
+  return fs;
 }
 
 /** One generic IC in the library: the Subcircuit / IC part (type subckt: pins and title you edit, a vendor .subckt you

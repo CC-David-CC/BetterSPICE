@@ -173,7 +173,7 @@ const FUSE: ParamDef[] = [
 export const DEV_PARAMS: Record<string, ParamDef[]> = {
   diode: DIODE, led: LED, npn: BJT, pnp: BJT, nmos: MOS, pmos: MOS, njf: JFET, pjf: JFET, igbt: IGBT,
   opamp: OPAMP, reg: REG, fuse: FUSE,
-  not: LOGIC, and: LOGIC, or: LOGIC, nand: LOGIC, nor: LOGIC, xor: LOGIC, dff: LOGIC, counter4: LOGIC,
+  not: LOGIC, and: LOGIC, or: LOGIC, nand: LOGIC, nor: LOGIC, xor: LOGIC, dff: LOGIC, counter4: LOGIC, jkff: LOGIC, tff: LOGIC, dlatch: LOGIC, srlatch: LOGIC,
   adc: ADC, dac: DAC, sh: SH, vco: VCO, pid: PID, filter: FILTER, lut: LUT,
   pfd: io(), divider: [P('n', 'Divide by', '', 2, { main: true, min: 1, max: 1024, step: 1 }), ...io()], deadtime: [P('td', 'Dead time', 's', 1e-7, { main: true }), ...io()],
   softstart: [P('vset', 'Final voltage', 'V', 1, { main: true }), P('tss', 'Ramp time', 's', 1e-3), P('tdis', 'Discharge time', 's', 1e-5), ...io()],

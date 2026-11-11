@@ -78,6 +78,21 @@ export default function (def0) {
     probes(L, 'J', 'K', 'CLK', 'Q');
   });
 
+  def({ slug: 'jk-ripple-counter', category: cat, name: 'JK flip-flop ripple counter with clear',
+    description: 'Four JK flip-flops with J and K tied high toggle on every clock edge they get. Each one is clocked by the inverted output of the one before, so Q3 Q2 Q1 Q0 count up in binary from 0 to 15 and wrap to 0. A short pulse on CLR, wired to the asynchronous reset of every stage, clears the count at once without waiting for a clock edge.',
+    sim: sim(10e-3, 2e-3, 2e-6) }, L => {
+    L.vsq('VC', 3, 4, 'CLK', 4000);
+    L.vpl('VR', 9, 4, 'CLR', [[0, 0], [6.03e-3, 0], [6.031e-3, 5], [6.09e-3, 5], [6.091e-3, 0], [10e-3, 0]]);
+    L.supply(15, 4);
+    // pins J CLK K S R Q QN: S (asynchronous set) is left open, it reads low
+    L.sym('F0', 'jkff', [26, 18], 'r', {}, undefined, ['VCC', 'CLK', 'VCC', undefined, 'CLR', 'Q0', 'N0']);
+    L.sym('F1', 'jkff', [40, 18], 'r', {}, undefined, ['VCC', 'N0', 'VCC', undefined, 'CLR', 'Q1', 'N1']);
+    L.sym('F2', 'jkff', [54, 18], 'r', {}, undefined, ['VCC', 'N1', 'VCC', undefined, 'CLR', 'Q2', 'N2']);
+    L.sym('F3', 'jkff', [68, 18], 'r', {}, undefined, ['VCC', 'N2', 'VCC', undefined, 'CLR', 'Q3', 'N3']);
+    L.ledh('D0', 32, 30, 'Q0', 'green'); L.ledh('D1', 46, 30, 'Q1', 'green'); L.ledh('D2', 60, 30, 'Q2', 'green'); L.ledh('D3', 74, 30, 'Q3', 'green');
+    probes(L, 'CLK', 'CLR', 'Q0', 'Q1', 'Q2', 'Q3');
+  });
+
   def({ slug: 't-flip-flop-enable', category: cat, name: 'T flip-flop with enable',
     description: 'An XOR gate feeds Q back to D: while T is high the flip-flop toggles on every clock edge (a divide-by-two), while T is low it holds. T is a slow square wave so you see bursts of toggling separated by held states.',
     sim: sim(8e-3, 1e-3) }, L => {
@@ -208,6 +223,15 @@ export const checks = {
     ...R.clocked('CLK', ['D'], (b, k) => k > 0 && (ed[k] < 2.5e-3 || ed[k] > 3.4e-3) ? { Q1: b.D } : undefined, { settle: 1e-5 }),
     ...R.near('Q1', 3.0e-3, 0, 0.5, 'Q1 during nCLR'), ...R.near('Q2', 4.8e-3, 5, 1, 'Q2 during nPRE'), ...R.near('Q2', 5.9e-3, 0, 0.5, 'Q2 after the next clock')]; },
   'jk-flip-flop': R => R.clocked('CLK', ['J', 'K', 'Q'], (b, k) => k < 3 ? undefined : { Q: b.J & (1 - b.Q) | (1 - b.K) & b.Q }, { settle: 1e-5 }),
+  'jk-ripple-counter': R => {
+    const n = b => b.Q0 + 2 * b.Q1 + 4 * b.Q2 + 8 * b.Q3;
+    const bits = c => ({ Q0: c & 1, Q1: c >> 1 & 1, Q2: c >> 2 & 1, Q3: c >> 3 & 1 });
+    const ed = R.edges('CLK');
+    const msgs = R.clocked('CLK', ['Q0', 'Q1', 'Q2', 'Q3'], b => bits((n(b) + 1) % 16), { settle: 2e-5 });
+    if (ed.filter(t => t < 6e-3).length < 17) msgs.push('the count does not reach the wrap from 15 to 0 before the clear');
+    for (const q of ['Q0', 'Q1', 'Q2', 'Q3']) msgs.push(...R.near(q, 6.08e-3, 0, 0.5, q + ' during CLR'));
+    return msgs;
+  },
   't-flip-flop-enable': R => R.clocked('CLK', ['T', 'Q'], (b, k) => k < 3 ? undefined : { Q: b.Q ^ b.T }, { settle: 1e-5 }),
   'divide-by-3-counter': R => R.clocked('CLK', ['Q0', 'Q1'], (b, k) => k < 1 ? undefined : { Q0: +(!b.Q0 && !b.Q1), Q1: b.Q0 }, { settle: 5e-6 }),
   'synchronizer-two-flip-flops': R => R.clocked('CLK', ['ASYNC', 'S1'], (b, k) => k < 1 ? undefined : { S1: b.ASYNC, SYNC: b.S1 }, { settle: 1e-5 }),
