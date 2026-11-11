@@ -44,7 +44,7 @@ function savedView(): { theme?: string; vcolor?: string; look?: string } {
   try { return JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch { return {}; }
 }
 /** no `bs.view` yet: a new install (every earlier version writes it on its first start) */
-const freshView = !automated && (() => { try { return localStorage.getItem(VIEW_KEY) === null; } catch { return false; } })();
+export const freshView = !automated && (() => { try { return localStorage.getItem(VIEW_KEY) === null; } catch { return false; } })();
 const view0 = savedView();
 export const theme = signal<'dark' | 'light'>(view0.theme === 'light' ? 'light' : 'dark');
 export const voltageColours = signal<'standard' | 'design'>(view0.vcolor === 'design' ? 'design' : 'standard');
