@@ -26,8 +26,14 @@ export function setAlwaysKick(on: boolean) { alwaysKick.value = on; store.set(AL
 /** What a run needs to add the kick: where and how (the plan) and the run's stop time. */
 export interface KickRequest { plan: KickPlan; stop: number }
 
-/** The offer on screen: the circuit, the words, and the kicked run ready to show. */
-export interface KickOffer { key: string; words: string; result: AnalysisResult; growing: boolean }
+/** The offer on screen: the circuit, the words, and the kicked run ready to show (null: not run yet, the first run
+ *  was too long to repeat behind the user's back; Kick it runs it). */
+export interface KickOffer { key: string; words: string; result: AnalysisResult | null; growing: boolean }
+/** The words of an offer made without the kicked run. */
+export const NOT_RUN_WORDS = 'This circuit sat still. It may be an oscillator that needs a start-up kick.';
+/** A transient that sat still is run again with the kick only when it took less than this (ms): a longer one would make
+ *  Simulate slower than 0.3.8 (a 12 s run became 25 s). It gets the offer without the kicked run instead. */
+export const PROBE_MAX_MS = 2000;
 export const kickOffer = signal<KickOffer | null>(null);
 
 /** Circuits the offer was shown for (saved: shown once per circuit), and the ones the user kicked this session. */
@@ -85,6 +91,13 @@ export async function afterTran(r: AnalysisResult, doc: BscDoc, maxStep: number,
   if (isStable(shape)) return r;
   const plan = planFor(doc, maxStep);
   if (!plan) return r;
+  // a long run is not repeated behind the user's back: the offer comes without the kicked run (Always still kicks)
+  if (!auto && !(r.elapsedMs < PROBE_MAX_MS)) {
+    offered.add(key);
+    store.set(OFFERED_KEY, JSON.stringify([...offered].slice(-200)));
+    kickOffer.value = { key, words: NOT_RUN_WORDS, result: null, growing: false };
+    return r;
+  }
   let k: AnalysisResult;
   try { k = await rerun({ plan, stop }); } catch { return r; }
   if (k.kind !== 'tran') return r;
@@ -102,11 +115,14 @@ export async function afterTran(r: AnalysisResult, doc: BscDoc, maxStep: number,
   return r;
 }
 
-/** "Kick it": this circuit's kicked run; later runs of it are kicked when they sit still. */
+/** "Kick it": this circuit's kicked run (null when the offer came without it: the caller runs it); later runs of it are
+ *  kicked when they sit still. */
 export function acceptKick(): AnalysisResult | null {
   const o = kickOffer.peek();
   if (!o) return null;
-  accepted.add(o.key);
+  // (an offer that had not run is a one-off kick: the circuit may be one at rest, whose later long runs must not be
+  // repeated with the kick behind the user's back)
+  if (o.result) accepted.add(o.key);
   kickOffer.value = null;
   return o.result;
 }
