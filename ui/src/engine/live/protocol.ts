@@ -8,8 +8,11 @@ export interface SamplerSpec {
   sv: number;
   /** grid points, flat x0, y0, x1, y1, ... */
   pts: number[];
-  /** doc part indexes (current into pin 0) */
+  /** current probes: doc part index | pin << 24 (the current into that pin; pin 0 for most probes) */
   parts: number[];
+  /** nets on the logic analyzer: an index into `pts` and a threshold in volts each. The engine thresholds them on
+   *  every step and sends their edges (FrameMsg.ldig); without that API the UI thresholds the rows instead. */
+  logic?: { pt: number; thr: number }[];
 }
 
 /** Engines of background document tabs the core keeps running state for (QL-04); more tabs restart from t = 0. */
@@ -84,6 +87,9 @@ export interface FrameMsg {
   rows: Float64Array;
   /** digital edges since the last frame (engine digital API) */
   dig: { t: number[]; ch: number[]; value: number[] } | null;
+  /** edges of the logic-analyzer nets since the last frame, [t, index into SamplerSpec.logic, level] triples (level 1,
+   *  0 or NaN); null when the engine does not watch them (the UI then thresholds the sample rows) */
+  ldig: Float64Array | null;
   logs: { t: number; part: string; text: string }[];
   diags: Diag[];
   halted: boolean;

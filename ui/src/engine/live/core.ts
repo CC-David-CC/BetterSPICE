@@ -81,7 +81,8 @@ export class LiveCore {
   // sampling
   private spec: SamplerSpec = { sv: 0, pts: [], parts: [] };
   private nets = new Int32Array(0);
-  private partsIdx = new Int32Array(0);
+  /** current probes: doc part index | pin << 24 (SamplerSpec.parts) */
+  private partsIdx = new Uint32Array(0);
   private eparts: Uint32Array<ArrayBufferLike> = new Uint32Array(0);
   private stride = 1;
   private rows = new Float64Array(256);
@@ -92,6 +93,8 @@ export class LiveCore {
   private pk = { on: false, t0: 0, n: 0, tmp: new Float64Array(1), lo: new Float64Array(0), hi: new Float64Array(0), tlo: new Float64Array(0), thi: new Float64Array(0) };
   // accumulated since the last frame
   private dig: { t: number[]; ch: number[]; value: number[] } = { t: [], ch: [], value: [] };
+  /** the engine thresholds the logic-analyzer nets on every step (SamplerSpec.logic): frames carry their edges */
+  private logicOn = false;
   private logs: { t: number; part: string; text: string }[] = [];
   private diags: Diag[] = [];
   private steps = 0;
@@ -450,12 +453,16 @@ export class LiveCore {
     const np = s.pts.length >> 1;
     this.nets = new Int32Array(np);
     for (let k = 0; k < np; k++) { const n = nop.get(pkey(s.pts[2 * k], s.pts[2 * k + 1])); this.nets[k] = n === undefined ? -1 : n; }
-    this.partsIdx = Int32Array.from(s.parts);
+    this.partsIdx = Uint32Array.from(s.parts);
     this.eparts = this.engine instanceof WasmEngine ? this.engine.engineParts(this.partsIdx) : new Uint32Array(0);
     this.stride = 1 + np + s.parts.length;
     this.nRows = 0;
     this.pkReset();
     if (this.engine instanceof WasmEngine) this.engine.setSampler(this.nets, this.eparts, 2 * this.sampleDt);
+    // nets on the logic analyzer: every step in the engine, so no edge between two rows is lost
+    const lg = s.logic ?? [], e = this.engine;
+    this.logicOn = e instanceof WasmEngine && e.canLogic() && lg.length > 0;
+    if (e instanceof WasmEngine && e.canLogic()) e.setLogic(Int32Array.from(lg, x => (x.pt >= 0 && x.pt < np ? this.nets[x.pt] : -1)), Float64Array.from(lg, x => x.thr));
     if (this.rows.length < this.stride * 64) this.rows = new Float64Array(this.stride * 64);
   }
 
@@ -472,7 +479,7 @@ export class LiveCore {
     const f = e.frame();
     tmp[0] = f.t;
     for (let k = 0; k < this.nets.length; k++) tmp[1 + k] = this.nets[k] >= 0 ? f.nodeV[this.nets[k]] : NaN;
-    for (let k = 0; k < this.partsIdx.length; k++) { const pi = f.pinI[this.partsIdx[k]]; tmp[1 + this.nets.length + k] = pi ? pi[0] : NaN; }
+    for (let k = 0; k < this.partsIdx.length; k++) { const q = this.partsIdx[k], pi = f.pinI[q & 0xFFFFFF]; tmp[1 + this.nets.length + k] = pi ? pi[q >>> 24] ?? NaN : NaN; }
   }
   /** Peak detect: fold the current values into the open bin; a full bin (2 sample intervals) becomes two rows. */
   private accumulate() {
@@ -572,7 +579,7 @@ export class LiveCore {
       const f = e.frame();
       this.rows[off] = f.t;
       for (let k = 0; k < this.nets.length; k++) this.rows[off + 1 + k] = this.nets[k] >= 0 ? f.nodeV[this.nets[k]] : NaN;
-      for (let k = 0; k < this.partsIdx.length; k++) { const pi = f.pinI[this.partsIdx[k]]; this.rows[off + 1 + this.nets.length + k] = pi ? pi[0] : NaN; }
+      for (let k = 0; k < this.partsIdx.length; k++) { const q = this.partsIdx[k], pi = f.pinI[q & 0xFFFFFF]; this.rows[off + 1 + this.nets.length + k] = pi ? pi[q >>> 24] ?? NaN : NaN; }
     }
     this.nRows++;
     this.dirty = true;
@@ -661,10 +668,11 @@ export class LiveCore {
       extra = f.extra && Object.keys(f.extra).length ? f.extra : null;
     }
     const rows = this.rows.slice(0, this.nRows * this.stride);
+    const ldig = this.logicOn && e instanceof WasmEngine ? e.takeLogic() : null;
     const msg: FrameMsg = {
       t: 'frame', v: this.v, reply, force, time, dt, iters, nodeV, pinI, extra,
       sv: this.spec.sv, stride: this.stride, nRows: this.nRows, rows,
-      dig: this.dig.t.length ? this.dig : null, logs: this.logs, diags: this.diags,
+      dig: this.dig.t.length ? this.dig : null, ldig, logs: this.logs, diags: this.diags,
       halted: this.halted || !e.runnable(), steps: this.steps, wallMs: this.wallMs, simAdv: this.simAdv, lag: this.lag,
       maxDt: this.capped ? this.dtSet : 0, baseDt: this.dtBase > 0 ? this.dtBase : 0,
       simplified: this.simplified, simplifyAbove: this.simplifyAbove,

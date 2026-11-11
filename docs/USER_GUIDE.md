@@ -558,7 +558,8 @@ shows the classic mistake). From the command line `bspice tran` and `bspice ac` 
 ## 10. Logic analyzer and digital control
 
 **Alt+4** opens the Logic tab: digital channels and buses with their states. Right-click a net → **Add to logic
-analyzer…** adds a channel with a threshold. Programmable `ctrl` blocks (Rhai code: `init`, `step`, ADC inputs,
+analyzer…** adds a channel with a threshold. The engine checks that net against it on every step, so the channel
+catches every edge it computes, however long the scope's timebase is. Programmable `ctrl` blocks (Rhai code: `init`, `step`, ADC inputs,
 PWM / digital / DAC outputs) show their code in the inspector's **Code** tab. `log()` output goes to the
 **Console** tab, and script errors show up as `E_SCRIPT` diagnostics with the line and column. Try
 `examples/digital-control/`.

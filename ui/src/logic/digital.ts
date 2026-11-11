@@ -103,6 +103,15 @@ function deviceSpecs(doc: BscDoc): { name: string; width: number; part: string; 
 
 let thrDevices: ThrChannel[] = [];
 let netTraces: { trace: DigitalTrace; probe: BscProbe; col: number }[] = [];
+/** the engine thresholds the probed nets on every step and sends their edges (digitalNetEdges): rows are not used */
+let netsFromEngine = false;
+const isLogicProbe = (p: BscProbe) => !!(p as any).logic && p.kind === 'v' && !!p.at;
+const thrOf = (p: BscProbe) => (typeof (p as any).thr === 'number' ? (p as any).thr as number : 1.65);
+
+/** The probed nets of the logic analyzer, in the order of their channels: grid point and threshold (volts). */
+export function logicNetSpecs(doc: BscDoc): { at: Pt; thr: number }[] {
+  return doc.probes.filter(isLogicProbe).map(p => ({ at: p.at!, thr: thrOf(p) }));
+}
 let useEngine = false;
 let channelTraces: DigitalTrace[] = [];
 
@@ -131,7 +140,7 @@ export function digitalReset(chans: { name: string; width: number; part: string 
     channelTraces = [];
     thrDevices = deviceSpecs(doc).map(s => ({ trace: reuse(s.name, s.width, 'device', s.part), partIdx: s.partIdx, pins: s.pins, thr: s.thr, cols: doc.parts[s.partIdx].pins.map(col) }));
   }
-  netTraces = doc.probes.filter(p => (p as any).logic && p.kind === 'v' && p.at).map(p => ({ trace: reuse(p.label, 1, 'net'), probe: p, col: col(p.at!) }));
+  netTraces = doc.probes.filter(isLogicProbe).map(p => ({ trace: reuse(p.label, 1, 'net'), probe: p, col: col(p.at!) }));
   const traces = [...(useEngine ? channelTraces : thrDevices.map(d => d.trace)), ...netTraces.map(n => n.trace)];
   digital.value = { traces, source: traces.length ? (useEngine ? 'engine' : 'threshold') : 'none', version: digital.peek().version + 1 };
 }
@@ -142,9 +151,18 @@ export function digitalEdges(r: { t: ArrayLike<number>; ch: ArrayLike<number>; v
   for (let k = 0; k < r.t.length; k++) { const tr = channelTraces[r.ch[k]]; if (tr) push(tr, r.t[k], r.value[k]); }
 }
 
+/** Edges of the probed nets the engine found on its own steps ([t, channel, level] triples), or null when the engine
+ *  does not watch them (the sample rows are thresholded instead). `current`: the triples belong to the channel list as
+ *  it is now (an older sampler layout's are dropped). */
+export function digitalNetEdges(flat: ArrayLike<number> | null, current: boolean) {
+  netsFromEngine = !!flat;
+  if (!flat || !current) return;
+  for (let k = 0; k + 2 < flat.length; k += 3) { const n = netTraces[flat[k + 1]]; if (n) push(n.trace, flat[k], flat[k + 2]); }
+}
+
 /** Record edges from one sample row of the live engine (rows[off] = t, voltages at the columns given to digitalReset). */
 export function digitalRow(rows: ArrayLike<number>, off: number) {
-  if (!thrDevices.length && !netTraces.length) return;
+  if (!thrDevices.length && (!netTraces.length || netsFromEngine)) return;
   const t = rows[off];
   for (const d of thrDevices) {
     const pv = (k: number) => { const c = d.cols[k]; return c !== undefined && c >= 0 ? rows[off + c] : NaN; };
@@ -153,8 +171,9 @@ export function digitalRow(rows: ArrayLike<number>, off: number) {
     d.pins.forEach((pi, bit) => { const x = pv(pi); if (!isFinite(x)) unknown = true; else if (x > thr) v += 2 ** bit; });
     push(d.trace, t, unknown ? NaN : v);
   }
+  if (netsFromEngine) return;
   for (const n of netTraces) {
-    const x = n.col >= 0 ? rows[off + n.col] : NaN, thr = typeof (n.probe as any).thr === 'number' ? (n.probe as any).thr : 1.65;
+    const x = n.col >= 0 ? rows[off + n.col] : NaN, thr = thrOf(n.probe);
     push(n.trace, t, isFinite(x) ? (x > thr ? 1 : 0) : NaN);
   }
 }

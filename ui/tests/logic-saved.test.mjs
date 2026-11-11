@@ -56,8 +56,7 @@ test('logicWithDecoders keeps other keys of the logic value and drops the key wh
 
 test('the serial examples carry decoders that load, on channels of their own parts or logic probes', () => {
   const files = ['interface/uart-transmit-8n1-ctrl.bsc', 'interface/i2c-master-write-byte.bsc', 'interface/spi-master-mode0-byte.bsc',
-    'digital-control/mcu-uart-two-mcus.bsc', 'digital-control/mcu-i2c-oled.bsc'];
-  // (mcu-i2c-rtc-clock has none: at its 0.5 s/s the live view samples the nets every 8 us, too coarse for 100 kHz I2C)
+    'digital-control/mcu-uart-two-mcus.bsc', 'digital-control/mcu-i2c-oled.bsc', 'digital-control/mcu-i2c-rtc-clock.bsc'];
   for (const f of files) {
     const doc = JSON.parse(readFileSync(new URL('../../examples/' + f, import.meta.url), 'utf8'));
     const decs = L.decodersFromDoc(doc.logic, id);

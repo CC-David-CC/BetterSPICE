@@ -1684,10 +1684,16 @@ impl Engine {
     /// Pin 0 current of one part (for scope rows taken every step: pin_currents_into does every part).
     /// `buf` is scratch space, so a step allocates nothing.
     pub fn pin0_current(&self, part: usize, buf: &mut Vec<f64>) -> f64 {
+        self.pin_current(part, 0, buf)
+    }
+
+    /// The current into pin `pin` of a part (NaN when the part or the pin does not exist): a current probe on the base
+    /// or emitter of a transistor, not only pin 0.
+    pub fn pin_current(&self, part: usize, pin: usize, buf: &mut Vec<f64>) -> f64 {
         let (Some(d), Some(p)) = (self.devs.get(part), self.parts.get(part)) else { return f64::NAN };
         buf.resize(p.nets.len(), 0.0);
         d.pin_currents(&self.x, &self.st, buf);
-        buf.first().copied().unwrap_or(f64::NAN)
+        buf.get(pin).copied().unwrap_or(f64::NAN)
     }
 
     /// E_NUMERIC naming the first part whose pin current (or a net voltage) is not a finite number:

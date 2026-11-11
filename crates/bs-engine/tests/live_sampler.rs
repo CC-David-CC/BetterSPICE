@@ -73,3 +73,29 @@ fn a_part_current_column_matches_the_frame() {
     let rows = take(&mut l);
     assert_eq!(rows[rows.len() - 1], l.frame().pin_i[r1 as usize][0]);
 }
+
+#[test]
+fn a_part_entry_reads_the_pin_in_its_top_bits() {
+    // npn biased by 100 k from 5 V, 1 k collector load: Ic about 4.3 mA, Ib about 43 uA, Ie = -(Ic + Ib).
+    // Entries `index | pin << 24` read the collector (pin 0, the value as before), the base and the emitter.
+    let doc = r#"{"bsc":1,"name":"t","sim":{"dt":1e-6,"speed":1e-3,"vRange":10},
+      "parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,8]],"p":{"v":5}},
+               {"id":"RC","type":"res","pins":[[0,0],[8,0]],"p":{"r":1000}},
+               {"id":"RB","type":"res","pins":[[0,0],[0,4]],"p":{"r":100000}},
+               {"id":"Q1","type":"npn","pins":[[8,0],[0,4],[8,8]],"p":{}},
+               {"id":"G","type":"gnd","pins":[[0,8]]},{"id":"G2","type":"gnd","pins":[[8,8]]}],
+      "wires":[],"labels":[],"probes":[]}"#;
+    let c = bs_engine::load(doc).expect("loads");
+    let q = c.part_index("Q1").expect("Q1") as u32;
+    let mut l = Live::new(&c).expect("runs");
+    l.set_sampler(&[], &[q, q | 1 << 24, q | 2 << 24], 1e-12);
+    l.advance(2e-5, 1e6);
+    let rows = take(&mut l);
+    let last = &rows[rows.len() - 4..];
+    let f = l.frame().pin_i[q as usize].clone();
+    assert_eq!(last[1], f[0], "pin 0 as before");
+    assert_eq!(last[2], f[1], "base");
+    assert_eq!(last[3], f[2], "emitter");
+    assert!((last[1] - 4.3e-3).abs() < 0.1e-3 && (last[2] - 43e-6).abs() < 2e-6, "Ic {} Ib {}", last[1], last[2]);
+    assert!((last[1] + last[2] + last[3]).abs() < 1e-9, "Ic + Ib + Ie = {}", last[1] + last[2] + last[3]);
+}

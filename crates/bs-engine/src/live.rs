@@ -23,6 +23,8 @@ pub struct Live {
     explicit_budget: bool,
     ro_buf: Vec<(&'static str, f64)>,
     sampler: Option<StepSampler>,
+    /// Nets on the logic analyzer, thresholded on every step (see LogicWatch).
+    logic: Option<LogicWatch>,
     /// A topology edit just replaced the engine and no step has been taken since (its first step may start from a poor
     /// guess: see `advance`).
     fresh_edit: bool,
@@ -33,7 +35,7 @@ pub struct Live {
 }
 
 /// Scope rows taken inside the step loop, so a row costs a few reads instead of a return to the caller and a refresh of
-/// every part's frame values. A row is `[t, V(nets)..., I(pin 0 of parts)...]`. Steps shorter than `bin` are folded: per
+/// every part's frame values. A row is `[t, V(nets)..., I(pin of parts)...]` (a part entry is `index | pin << 24`). Steps shorter than `bin` are folded: per
 /// channel the lowest and highest value of the bin become two rows (in the order they came, at the bin's first and last
 /// step), so a spike between rows is kept. A step as long as a bin is a row of its own.
 #[derive(Default)]
@@ -55,14 +57,74 @@ struct StepSampler {
 /// Rows waiting to be taken, as floats, before the oldest go (nobody is reading).
 const SAMPLER_MAX_FLOATS: usize = 1 << 23;
 
+/// Nets added to the logic analyzer: each net's level against its threshold on every engine step, so a channel catches
+/// every edge the engine computes, as the device outputs do (thresholding the scope rows missed pulses shorter than a
+/// row interval and timed the rest on the row grid). A change is logged at the time the voltage crossed the threshold,
+/// on a straight line between the two steps. The log is `[t, channel, level]` triples; level 1, 0 or NaN (unknown).
+#[derive(Default)]
+struct LogicWatch {
+    nets: Vec<i32>,
+    thr: Vec<f64>,
+    level: Vec<f64>,
+    last_v: Vec<f64>,
+    last_t: f64,
+    log: Vec<f64>,
+}
+
+/// Logic edges waiting to be taken, as floats, before the oldest go (nobody is reading).
+const LOGIC_MAX_FLOATS: usize = 3 << 20;
+
+impl LogicWatch {
+    fn new(nets: &[i32], thr: &[f64], e: &Engine) -> Self {
+        let n = nets.len();
+        let mut w = LogicWatch { nets: nets.to_vec(), thr: (0..n).map(|k| thr.get(k).copied().unwrap_or(1.65)).collect(), level: vec![f64::NAN; n], last_v: vec![f64::NAN; n], last_t: e.t, log: Vec::new() };
+        // the level now, so each channel starts from a known value
+        for k in 0..n {
+            let v = w.volt(e, k);
+            let lv = w.lev(k, v);
+            w.log.extend_from_slice(&[e.t, k as f64, lv]);
+            w.level[k] = lv;
+            w.last_v[k] = v;
+        }
+        w
+    }
+    fn volt(&self, e: &Engine, k: usize) -> f64 {
+        let n = self.nets[k];
+        if n >= 0 { e.x.get(n as usize).copied().unwrap_or(f64::NAN) } else { f64::NAN }
+    }
+    fn lev(&self, k: usize, v: f64) -> f64 {
+        if v.is_finite() { if v > self.thr[k] { 1.0 } else { 0.0 } } else { f64::NAN }
+    }
+    fn on_step(&mut self, e: &Engine) {
+        let t = e.t;
+        for k in 0..self.nets.len() {
+            let v = self.volt(e, k);
+            let lv = self.lev(k, v);
+            let was = self.level[k];
+            if lv != was && !(lv.is_nan() && was.is_nan()) {
+                let (v0, t0, th) = (self.last_v[k], self.last_t, self.thr[k]);
+                let tc = if v0.is_finite() && v.is_finite() && v != v0 && t > t0 { (t0 + (th - v0) / (v - v0) * (t - t0)).clamp(t0, t) } else { t };
+                if self.log.len() > LOGIC_MAX_FLOATS {
+                    self.log.drain(..self.log.len() / 2 / 3 * 3);
+                }
+                self.log.extend_from_slice(&[tc, k as f64, lv]);
+                self.level[k] = lv;
+            }
+            self.last_v[k] = v;
+        }
+        self.last_t = t;
+    }
+}
+
 impl StepSampler {
     fn on_step(&mut self, e: &Engine) {
         let nn = self.nets.len();
         for (k, &n) in self.nets.iter().enumerate() {
             self.now[k] = if n >= 0 { e.x.get(n as usize).copied().unwrap_or(f64::NAN) } else { f64::NAN };
         }
+        // each entry is a part index and, in the top 8 bits, the pin whose current is read (0 for most probes)
         for (k, &p) in self.parts.iter().enumerate() {
-            self.now[nn + k] = e.pin0_current(p as usize, &mut self.pin);
+            self.now[nn + k] = e.pin_current((p & 0x00FF_FFFF) as usize, (p >> 24) as usize, &mut self.pin);
         }
         let t = e.t;
         if self.rows.len() > SAMPLER_MAX_FLOATS {
@@ -178,7 +240,7 @@ impl Live {
             }
         }
         eng.start_tran(live_dt(c));
-        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), sampler: None, stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new(), fresh_edit: false, rescue: o.rescue, notes };
+        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), sampler: None, logic: None, stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new(), fresh_edit: false, rescue: o.rescue, notes };
         l.init_readouts();
         // initial value of every digital channel at t = 0
         l.eng.record_digital();
@@ -268,6 +330,9 @@ impl Live {
             self.fresh_edit = false;
             if let Some(s) = self.sampler.as_mut() {
                 s.on_step(&self.eng);
+            }
+            if let Some(w) = self.logic.as_mut() {
+                w.on_step(&self.eng);
             }
             n += 1;
             if n >= budget {
@@ -437,6 +502,17 @@ impl Live {
             thi: vec![0.0; nc],
             ..StepSampler::default()
         });
+    }
+
+    /// Watch these nets for the logic analyzer from now on, each against its threshold (volts), on every step (see
+    /// LogicWatch); an empty list stops it. The current level of each is logged at once.
+    pub fn set_logic(&mut self, nets: &[i32], thr: &[f64]) {
+        self.logic = if nets.is_empty() { None } else { Some(LogicWatch::new(nets, thr, &self.eng)) };
+    }
+
+    /// The logic edges since the last call as `[t, channel, level]` triples (drains the log).
+    pub fn take_logic(&mut self) -> Vec<f64> {
+        self.logic.as_mut().map_or_else(Vec::new, |w| std::mem::take(&mut w.log))
     }
 
     pub fn set_sampler_bin(&mut self, bin: f64) {

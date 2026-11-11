@@ -248,20 +248,26 @@ export class WasmEngine implements LiveEngine {
     this.stale = false;
   }
 
-  /** Doc part indexes -> engine part indexes for sample() (0xFFFFFFFF where the engine has no such part). */
+  /** Doc part indexes -> engine part indexes for sample() (0xFFFFFFFF where the engine has no such part). Each entry
+   *  may carry a pin in its top 8 bits (`index | pin << 24`: the current into that pin), kept in the result. */
   engineParts(parts: ArrayLike<number>): Uint32Array {
     const out = new Uint32Array(parts.length);
-    for (let k = 0; k < parts.length; k++) { const e = this.map[parts[k]]; out[k] = e === undefined || e < 0 ? 0xFFFFFFFF : e; }
+    for (let k = 0; k < parts.length; k++) { const q = parts[k] >>> 0, e = this.map[q & 0xFFFFFF]; out[k] = e === undefined || e < 0 ? 0xFFFFFFFF : (e | ((q >>> 24) << 24)) >>> 0; }
     return out;
   }
   /** The engine takes scope rows itself, every step (a pkg older than Engine.setSampler does not). */
   canSample() { return !!this.eng && typeof this.eng.setSampler === 'function'; }
   setSampler(nets: Int32Array, eparts: Uint32Array, bin: number) { this.eng?.setSampler?.(nets, eparts, bin); }
   setSamplerBin(bin: number) { this.eng?.setSamplerBin?.(bin); }
+  /** The engine thresholds the logic-analyzer nets on every step (a pkg older than Engine.setLogic does not). */
+  canLogic() { return !!this.eng && typeof this.eng.setLogic === 'function' && typeof this.eng.takeLogic === 'function'; }
+  setLogic(nets: Int32Array, thr: Float64Array) { this.eng?.setLogic?.(nets, thr); }
+  /** Logic edges since the last call: [t, channel, level] triples. */
+  takeLogic(): Float64Array { const r = this.eng?.takeLogic?.(); return r instanceof Float64Array ? r : Float64Array.from(r ?? []); }
   sampledLen(): number { return this.eng?.sampledLen?.() ?? 0; }
   takeSamples(out: Float64Array): number { return this.eng?.takeSamples?.(out) ?? 0; }
   private sbuf = new Float64Array(1);
-  /** One scope sample without building the JS frame: out[off] = t, then V(nets), then I(pin 0) of `eparts`
+  /** One scope sample without building the JS frame: out[off] = t, then V(nets), then I(pin) of `eparts` (`index | pin << 24`)
    *  (from engineParts). Falls back to the full frame on a pkg without Engine.sample. */
   sample(nets: Int32Array, eparts: Uint32Array, out: Float64Array, off: number) {
     const n = 1 + nets.length + eparts.length;
@@ -275,7 +281,7 @@ export class WasmEngine implements LiveEngine {
     out[off] = f.t;
     for (let k = 0; k < nets.length; k++) out[off + 1 + k] = nets[k] >= 0 ? f.nodeV[nets[k]] : NaN;
     const back = new Map(this.map.map((e, i) => [e, i]));
-    for (let k = 0; k < eparts.length; k++) { const i = back.get(eparts[k]); const pi = i !== undefined ? f.pinI[i] : undefined; out[off + 1 + nets.length + k] = pi ? pi[0] : NaN; }
+    for (let k = 0; k < eparts.length; k++) { const q = eparts[k], i = back.get(q & 0xFFFFFF); const pi = i !== undefined ? f.pinI[i] : undefined; out[off + 1 + nets.length + k] = pi ? pi[q >>> 24] ?? NaN : NaN; }
   }
   /** Copy the latest solution in doc part order (pins[pinOff[i] + j] = current into pin j of doc part i) without
    *  building per-part arrays; nodeV comes from alloc(node count). One engine frame() call per UI frame. */

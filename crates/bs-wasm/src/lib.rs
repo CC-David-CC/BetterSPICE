@@ -290,11 +290,22 @@ mod imp {
 
         /// Scope / logic-analyzer sample without building the frame object (the live worker calls it after
         /// every advance chunk): `out[0]` = t, then the voltage of each net in `nets` (NaN for a negative id),
-        /// then the pin 0 current of each engine part in `parts` (NaN for an index out of range).
+        /// then the current into one pin of each engine part in `parts` (`index | pin << 24`; NaN when out of range).
         /// Take a scope row on every engine step from now on, without returning to JS per row (Live::set_sampler).
         #[wasm_bindgen(js_name = setSampler)]
         pub fn set_sampler(&mut self, nets: &[i32], parts: &[u32], bin: f64) {
             self.live.set_sampler(nets, parts, bin);
+        }
+        /// Nets on the logic analyzer, thresholded on every engine step (Live::set_logic): `nets` engine net ids,
+        /// `thr` volts per net. An empty list stops it.
+        #[wasm_bindgen(js_name = setLogic)]
+        pub fn set_logic(&mut self, nets: &[i32], thr: &[f64]) {
+            self.live.set_logic(nets, thr);
+        }
+        /// Logic edges since the last call: `[t, channel, level]` triples, level 1, 0 or NaN.
+        #[wasm_bindgen(js_name = takeLogic)]
+        pub fn take_logic(&mut self) -> Vec<f64> {
+            self.live.take_logic()
         }
         #[wasm_bindgen(js_name = setSamplerBin)]
         pub fn set_sampler_bin(&mut self, bin: f64) {
@@ -320,9 +331,10 @@ mod imp {
                     *o = if n >= 0 { f.node_v.get(n as usize).copied().unwrap_or(f64::NAN) } else { f64::NAN };
                 }
             }
+            // `index | pin << 24`: the current into that pin (pin 0 for most probes)
             for (k, &p) in parts.iter().enumerate() {
                 if let Some(o) = out.get_mut(1 + nets.len() + k) {
-                    *o = f.pin_i.get(p as usize).and_then(|x| x.first()).copied().unwrap_or(f64::NAN);
+                    *o = f.pin_i.get((p & 0x00FF_FFFF) as usize).and_then(|x| x.get((p >> 24) as usize)).copied().unwrap_or(f64::NAN);
                 }
             }
         }
@@ -601,6 +613,12 @@ mod imp {
         pub fn sample(&self, _nets: &[i32], _parts: &[u32], _out: &mut [f64]) {}
         #[wasm_bindgen(js_name = setSampler)]
         pub fn set_sampler(&mut self, _nets: &[i32], _parts: &[u32], _bin: f64) {}
+        #[wasm_bindgen(js_name = setLogic)]
+        pub fn set_logic(&mut self, _nets: &[i32], _thr: &[f64]) {}
+        #[wasm_bindgen(js_name = takeLogic)]
+        pub fn take_logic(&mut self) -> Vec<f64> {
+            Vec::new()
+        }
         #[wasm_bindgen(js_name = setSamplerBin)]
         pub fn set_sampler_bin(&mut self, _bin: f64) {}
         #[wasm_bindgen(js_name = sampledLen)]

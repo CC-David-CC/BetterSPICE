@@ -10,13 +10,13 @@ import type { BscDoc, BscProbe, Diag, Frame, Pt } from '../engine/types';
 import { pkey, sheetPinAt } from '../engine/types';
 import { wireCurrents, buildTopology } from '../engine/topology';
 import { devicePinNames } from '../editor/symbols';
-import { probeValue as probeValueOf } from '../engine/probe';
+import { probeValue as probeValueOf, probePin } from '../engine/probe';
 import { wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { LiveClient } from '../engine/live/client';
 import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type LiveQuality, type SamplerSpec, type SnapMsg, type SnapsMsg, type ToCore } from '../engine/live/protocol';
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, activeDoc, docs, tool, setTool, type Author } from './circuit';
 import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '../editor/flatten';
-import { digitalReset, digitalRow, digitalEdges, digitalPoints, digitalTick, digital, type DigitalState } from '../logic/digital';
+import { digitalReset, digitalRow, digitalEdges, digitalPoints, digitalTick, digital, logicNetSpecs, digitalNetEdges, type DigitalState } from '../logic/digital';
 import { pushConsole, showToast, viewMode } from './ui';
 import { modelDiags } from './modelDiags';
 
@@ -507,17 +507,20 @@ function buildSampler(d: BscDoc): SamplerSpec {
   const pr = d.probes.map(p => {
     if (p.kind === 'v') return { kind: 'v', a: pt(p.at), b: -1 };
     if (p.kind === 'vd') return { kind: 'vd', a: pt(p.at), b: pt(p.ref) };
-    if (p.kind === 'i') { const i = d.parts.findIndex(q => q.id === p.part); if (i < 0) return { kind: 'x', a: -1, b: -1 }; let j = partIdx.get(i); if (j === undefined) { j = partList.length; partIdx.set(i, j); partList.push(i); } return { kind: 'i', a: j, b: -1 }; }
+    // a current probe reads one pin of its part (`pin`, 0 by default): the entry is `part index | pin << 24`
+    if (p.kind === 'i') { const i = d.parts.findIndex(q => q.id === p.part); if (i < 0) return { kind: 'x', a: -1, b: -1 }; const key = i + Math.min(255, probePin(p)) * 0x1000000; let j = partIdx.get(key); if (j === undefined) { j = partList.length; partIdx.set(key, j); partList.push(key); } return { kind: 'i', a: j, b: -1 }; }
     return { kind: 'x', a: -1, b: -1 };
   });
   for (const at of digitalPoints(d)) pt(at);
+  // the logic analyzer's nets, thresholded by the engine on every step (in digital.ts's order of net channels)
+  const logic = logicNetSpecs(d).map(s => ({ pt: pt(s.at), thr: s.thr }));
   const nP = ptIdx.size;
   // row columns: 0 = t, 1.. = point voltages, 1 + nP.. = part currents
   const cols = pr.map(c => c.kind === 'i' ? { ...c, a: 1 + nP + c.a } : { ...c, a: c.a >= 0 ? 1 + c.a : -1, b: c.b >= 0 ? 1 + c.b : -1 });
   const ptCol = new Map<string, number>();
   for (const [k, i] of ptIdx) ptCol.set(k, 1 + i);
   layout = { sv: ++svCounter, probes: d.probes, cols, ptCol };
-  return { sv: layout.sv, pts, parts: partList };
+  return { sv: layout.sv, pts, parts: partList, logic };
 }
 const colOf = (at: Pt) => layout.ptCol.get(pkey(at[0], at[1])) ?? -1;
 
@@ -626,6 +629,8 @@ function onFrame(m: FrameMsg) {
   }
   const t0 = performance.now();
   if (running.peek() && m.steps) trackSimRate(m.time); else rateWall = 0;
+  // (before the rows: with the engine's own net edges the rows are not thresholded again)
+  digitalNetEdges(m.ldig, m.sv === layout.sv);
   ingestRows(m);
   if (m.dig) digitalEdges(m.dig);
   if (m.logs.length) logsToConsole(m.logs);
