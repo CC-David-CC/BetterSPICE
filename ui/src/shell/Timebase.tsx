@@ -45,10 +45,11 @@ function setTimebase(v: number, unit?: number) {
 /** "20" = 20 of the selected unit; "20n", "20 ns", "1e-8", "2m" are absolute and switch the unit */
 function commitTimebase(text: string) {
   const t = text.replace(/\s+/g, '').replace(/\/s$/, '');
-  if (/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(t)) { setTimebase(Number(t) * tbUnit.peek()); return; }
-  // (a typo or a value of 0 or less is said; 5x was read as 5 s/s)
-  const x = parseValue(t, 's');
-  if (x > 0) setTimebase(x, tbUnitFor(Math.max(TB_MIN, Math.min(TB_MAX, x))));
+  const plain = /^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(t);
+  // (a typo or a value of 0 or less is said, also a plain "0" or "-5"; 5x was read as 5 s/s)
+  const x = plain ? Number(t) * tbUnit.peek() : parseValue(t, 's');
+  if (plain && x > 0) setTimebase(x);
+  else if (x > 0) setTimebase(x, tbUnitFor(Math.max(TB_MIN, Math.min(TB_MAX, x))));
   else showToast(`Timebase: "${text.trim()}" is not a time above zero; try 20, 500 ps, 2 µ or 10m.`, 5000);
 }
 
