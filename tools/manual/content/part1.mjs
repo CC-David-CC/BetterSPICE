@@ -80,7 +80,7 @@ ${tbl(['Group', 'Controls'], [
   ['Timebase', 'Simulated time per real second: a slider, a field, a unit list (ps, ns, µs, ms, s) and "/s". Range 1 ps/s to 10 s/s. ' + ref('live#Timebase and speed') + ' explains it.'],
   ['Current', 'Current dot speed, 0.01x to 100x, and <b>Fit</b>. Display only, the simulation doesn\'t change.'],
   ['Timestep', 'The live engine\'s timestep, read only.'],
-  ['Simulate', '<b>Simulate for</b> and <b>max step</b> are the Transient setup\'s stop time and maximum timestep. <b>Simulate F5</b> runs it.'],
+  ['Simulate', '<b>Simulate for</b> and <b>max step</b> are the Transient setup\'s stop time and maximum timestep. <b>Simulate F5</b> runs it. An empty <b>max step</b> reads <b>Auto</b> with the step, for example <b>Auto 50 µs</b>: BetterSPICE picks it from the circuit (' + ref('accurate#Auto maximum step') + ').'],
   ['.ac', 'Shows the AC range, for example <code>1 Hz–1 MHz</code>. Click to open the AC setup.'],
   ['.step', 'Shows the stepped parameter and the number of values, for example <code>R1.r ×5</code>. Click to open the step setup.'],
 ])}
@@ -95,6 +95,7 @@ ${tbl(['Item', 'Shows'], [
   ['Cost', 'Microseconds of computer time per simulated step.'],
   ['Nodes', 'The number of nets in the circuit.'],
   ['Render', 'Frames per second while running, a dash when paused.'],
+  ['Threads', 'What may run side by side, always shown: <b>Steps and tolerance 16 threads</b> is how many threads parameter steps, Monte Carlo runs and the analysis pool may use. After a run it also says what that run used, for example <b>Last run 1 thread (a transient goes step by step)</b> or <b>Last run 5 threads</b> for a parameter step. Hold the pointer over it for the Threads setting and the reason a single transient uses one core: each time step needs the one before it (' + ref('accurate#Threads') + ').'],
   ['Diagnostics', 'A red badge with the number of errors, an amber badge with the number of warnings, or <b>none</b>. The badge is red only when there\'s an error. Warnings alone are amber. Open pins are counted once your edits have paused for 1.5 s. Click it to open Diagnostics (' + k('Alt+6') + ').'],
   ['Hint', 'What the active tool does, for example <i>"Wire: click to start, click to bend or end · double-click ends · Esc stops"</i>. With no tool active: <i>"Space run · . step · R C L D place · Ctrl K everything · E examples"</i>.'],
 ])}
@@ -131,12 +132,16 @@ ${tbl(['View', 'Key', 'Shows'], [
 ${pair('window', 'The dark theme (default).', 'window-light', 'The light theme, for printing and bright rooms.')}
 ${tbl(['Setting', 'Key', 'What changes'], [
   ['Light theme', k('Ctrl+Shift+L'), 'The whole interface switches to a light background. The layout stays the same.'],
-  ['Voltage colours', k('Ctrl+Shift+K'), 'Default: positive wires green, negative red, zero grey, current dots yellow. Design colours: positive orange, negative blue, zero grey, dots white. The colour saturates at the circuit\'s voltage range, 10 V by default.'],
+  ['Live look', 'View, Live look', '<b>New</b> (the default on a fresh install) or <b>Classic</b>, the look of version 0.3 and earlier. A copy updated from 0.3 keeps Classic until you pick New (' + ref('live#Live look') + ').'],
+  ['Voltage colours', k('Ctrl+Shift+K'), 'Classic look only. Default: positive wires green, negative red, zero grey, current dots yellow. Design colours: positive orange, negative blue, zero grey, dots white. The colour saturates at the circuit\'s voltage range, 10 V by default. In the New look the entry is greyed out, because that look has one scale for every circuit.'],
 ])}
-<p>The theme, the voltage colours, the pane sizes, hidden panes, the current dot speed, the view mode, the dock tab, the library filter chips, the open library families and its scroll position are remembered for the next start. There's no separate settings dialog. Open, Save and Export dialogs start in the open file's folder, or the last folder you used.</p>
+<p>The theme, the live look, the voltage colours, the pane sizes, hidden panes, the current dot speed, the view mode, the dock tab, the library filter chips, the open library families and its scroll position are remembered for the next start. There's no separate settings dialog. Open, Save and Export dialogs start in the open file's folder, or the last folder you used.</p>
 <h3>Messages</h3>
 <p>Short messages (toasts) appear at the top right of the canvas, up to three at a time. A coloured rule marks the kind: red for a failure. Some carry one button, such as <b>Undo</b> after Clear activity log, or <b>Place now</b> after a part is saved to My parts. Click a message to close it. It stays while the pointer is over it. Every message is also listed in Activity as a <b>notice</b>, so you can read it again later.</p>
 ${fig('t1-duplicate-toast', 'A message at the top right of the canvas: probing a net twice adds nothing.', '', { width: 120, crop: false })}
+<h3>What's new</h3>
+<p>A short panel lists what a version brings. It opens by itself once, on the first start after the app's version changed, and it waits for any open dialog to close first. Close it with <b>Close</b> or ${k('Esc')}. ${m('Help', 'What\'s new')} opens it at any time. A patch release without notes shows nothing.</p>
+${fig('whatsnew', 'The What\'s new panel for version 0.4.0.', 'narrow', { crop: false })}
 <h3>Pop-out windows</h3>
 <p>The whole dock, any scope, all scopes together and the Analysis view can each move into their own window, which you can put on a second monitor. They show the same live data, with no copying. Close the window or press <b>Dock back</b> to return it. Keys pressed in a pop-out, such as Space, reach the main window. Pop-outs close when the app closes.</p>
 <h3>Autosave and recovery</h3>
@@ -167,7 +172,7 @@ const DESC = {
   'view.hideLibrary': 'Hides or shows the library pane. Remembered.', 'view.hideInspector': 'Hides or shows the inspector and Measurements. Remembered.', 'view.hideDock': 'Hides or shows the dock. Remembered.',
   'view.resetLayout': 'Every pane back to its default size.', 'view.scope': 'Opens that dock tab.', 'view.bode': 'Opens that dock tab.', 'view.fft': 'Opens that dock tab.', 'view.logic': 'Opens the logic analyzer.',
   'view.console': 'Opens the Console tab.', 'view.diagnostics': 'Opens the Diagnostics tab.', 'view.activity': 'Opens the Activity log.', 'view.followAI': 'Your view follows an AI agent while it works.',
-  'view.theme': 'Light or dark interface.', 'view.vcolor': 'Orange and blue wires, or the default green and red scale.', palette: 'Search and run any command.', 'view.menuBar': 'Opens the File menu for keyboard use.',
+  'view.theme': 'Light or dark interface.', 'view.vcolor': 'Orange and blue wires, or the green and red scale. It belongs to the Classic live look and is greyed out in the New look.', 'view.look.classic': 'The live look of version 0.3 and earlier: wire colours stretched to the circuit, and yellow dots of one size.', 'view.look.new': 'One absolute voltage scale from 1 mV to 1 kV, and current dots whose size and brightness show the current (' + ref('live#Live look') + ').', 'view.suggestProbes': 'Ticked: the empty scope of a circuit with no probes offers a few key nets to probe (' + ref('scope#Probe suggestions') + ').', 'analysis.kickRun': 'Runs a transient with a 5 µV pulse on one input of the part with gain, so an oscillator that sits exactly balanced starts (' + ref('accurate#Start-up kick for oscillators') + ').', 'analysis.kickAlways': 'Ticked: an oscillator that sits balanced always gets the start-up kick. Saved on this computer.', 'help.whatsnew': 'Lists what this version brings. It also opens by itself once, on the first start after an update.', palette: 'Search and run any command.', 'view.menuBar': 'Opens the File menu for keyboard use.',
   'scope.addSelection': 'Probes the selected parts.', 'scope.new': 'Adds a scope pane.', 'scope.cursors': 'Cursor lines A and B on the scopes.', 'scope.link': 'Zoom and pan every scope together.', 'scope.fit': 'Every scope back to the full window.',
   'tool.select': 'Back to selecting and moving.', 'tool.wire': 'Draw wires.', 'tool.bus': 'Draw a bus.', 'tool.busEntry': 'Join a wire to a bus.', 'tool.label': 'Name a net.', 'tool.global': 'Name a net on every sheet.', 'tool.port': 'A connection out of a hierarchical sheet.',
   'tool.power': 'A named supply symbol.', 'tool.gnd': 'The 0 V reference.', 'tool.probe': 'Probe a voltage or a current.', 'tool.meter': 'The same, and the probe shows its live value in its tag on the schematic.', 'tool.text': 'A note with no electrical meaning.', 'tool.line': 'Drawing only.', 'tool.rect': 'Drawing only.', 'tool.circle': 'Drawing only.',

@@ -181,8 +181,8 @@ ${bullets([
 
 // ------------------------------------------------------------------ library
 const library = () => `
-<p>The library is the left pane. It holds every placeable part type and every model in the catalogue, sorted into families such as Passives, Sources, Diodes and thyristors, Transistors, Analog ICs and Power management. A family opens into subcategories, and each subcategory shows its symbol variants and models.</p>
-${pair('library', 'The library tree.', 'library-search', 'Searching TLV9062: the TI model, with pins and maker.')}
+<p>The library is the left pane. It holds every placeable part type and every model in the catalogue, sorted into families such as Passives, Sources, Diodes and thyristors, Transistors, Analog ICs and Power management. An open family shows chips that pick a sub-group, and each sub-group is an outlined block with its <b>Symbols</b> (the tiles you place) and its <b>Models</b> (the vendor models that belong to it).</p>
+${pair('library', 'An open family: chips at the top, then one outlined block for each sub-group, with its Symbols and its Models.', 'library-search', 'Searching TLV9062: the TI model, with pins and maker.')}
 <h3>Searching</h3>
 ${bullets([
   'Press ' + k('/') + ' to jump to the search box. ' + k('Esc') + ' clears it. ' + k('Up') + ' and ' + k('Down') + ' highlight a result and ' + k('Enter') + ' places it. ' + k('Enter') + ' with nothing highlighted places the first one.',
@@ -203,13 +203,20 @@ ${tbl(['Chip', 'Shows'], [
 ])}
 <p>Chips can be combined. They apply to the search results and to the model lists in the tree.</p>
 <h3>Families and subcategories</h3>
-<p>The tree opens with Passives and Sources expanded and remembers which families you opened, and where you scrolled to. A <b>Recent</b> family at the top lists the parts you placed last. Tiles and model rows can be dragged onto the canvas. The part drops where you release it. Each subcategory shows:</p>
+<p>The tree opens with Passives and Sources expanded and remembers which families you opened, and where you scrolled to. A <b>Recent</b> family at the top lists the parts you placed last. Tiles and model rows can be dragged onto the canvas. The part drops where you release it. Orange marks only the open family (a 2 px bar, its caret and icon), the chip you picked and the tile under the pointer. Everything else is white, grey and hairlines. An open family has a row of chips: <b>All</b>, then one chip for each sub-group, such as Op-amps or Comparators. The mouse wheel scrolls the row sideways. Each sub-group block shows:</p>
 ${tbl(['Item', 'Meaning'], [
-  ['Hotkey chip', 'The key that places this part, where there\'s one.'],
+  ['Header', 'The sub-group\'s name, the key that places its part where there\'s one, and how many symbols and models it holds.'],
   ['Level badge', 'Shown only when a group isn\'t exact, so no badge means the device equations are exact (checked against ngspice). <b>Behavioural</b>: a fitted behavioural model. <b>Pass-through</b>: the vendor model runs as it is. <b>Placeholder</b>: drawn and exported, not simulated yet. The tooltip of a badge has this legend.'],
-  ['Symbol variants', 'Tiles with each symbol style, for example a resistor as a box or a zigzag. Click one to place it. <b>symbol only</b> means the engine has no model for it, so it\'s drawn and exported but left out of the simulation. <b>planned</b> means it\'s not in the editor yet.'],
-  ['Model rows', 'Up to three example models, and <b>Show all N →</b> for the full list. <b>← back</b> returns to the tree.'],
+  ['Symbols zone', 'Tiles with each symbol style, for example a resistor as a box or a zigzag. Click one to place it. <b>symbol only</b> means the engine has no model for it, so it\'s drawn and exported but left out of the simulation. <b>planned</b> means it\'s not in the editor yet.'],
+  ['Models zone', 'The group\'s top three vendor models, and <b>Show all</b> for the full list. <b>← back</b> returns to the tree.'],
 ])}
+<h3>Every model once, and Show all</h3>
+<p>Every vendor model appears exactly once, under its own sub-group. Kinds that several groups share are split: diodes into rectifier and signal, regulators into LDO and DC/DC, and logic chips by their 74xx or 4000 function (gates, buffers, flip-flops, counters, shift registers, multiplexers, monostables). Models that the catalogue could not classify go to the group of what they are: capacitor, inductor, ferrite bead, common-mode choke, resistor, transformer, varistor, thermistor, thyristor or crystal. Within a group, verified models come first, then the most common ones.</p>
+<p><b>Show all</b> opens one group on its own. It has a search box for part numbers, makers and words, a pill for each of the top five makers with a <b>+N</b> button for the rest, source pills (Verified, Built-in parts, LTspice, PSpice) and a count such as <i>39 of 6,280</i>. The list has two sections: verified models, then models that need PSpice, are encrypted or fail. ${k('Up')}, ${k('Down')} and ${k('Enter')} work from both search boxes.</p>
+${fig('library-showall', 'Show all for op-amps: its own search, maker and source pills, the count, and the verified models first.', 'narrow')}
+<p>The unsorted vendor models, about 95 000 of them, load only when you ask: when you open a family that needs them, press <b>Show all</b> or search. Until then such a family shows how many groups it has, and a group shows a <b>Load</b> button. This keeps the app\'s memory use low at start-up.</p>
+<h3>Switch, Relay and Generic IC</h3>
+<p>There is one <b>Switch</b> tile and one <b>Relay</b> tile. A Switch has a pill for toggle, push and SPDT, and a Relay one for SPST, SPDT and latching. Click a pill to place that variant, or drag it onto the canvas. <b>Generic IC</b> is one tile, a box whose pin names, sides and title you type in the inspector. It takes a vendor subcircuit through <b>Assign model</b>, and <b>Move pins</b> changes where its pins sit.</p>
 <h3>Model rows</h3>
 <p>Each model row shows the part number, a description, the maker and the origin, a format tag (SPICE, LTspice, PSpice, HSPICE, BSPART) and a status dot.</p>
 ${tbl(['Dot', 'Tooltip', 'What Simulate does'], [
@@ -237,7 +244,7 @@ ${tbl(['Section', 'What it shows'], [
   ['Header', 'The part\u2019s symbol, its designator (a long one is cut with an ellipsis, the full id shows on hover) and its type · variant. A violet <b>AI · <i>name</i></b> badge marks a part an AI agent edited last. With several parts selected: <i>"N parts selected, showing R1."</i>'],
   ['Readouts', '<b>Voltage</b>, <b>Current</b> and <b>Power</b>, live, ten times a second. A dash when paused. A reading below a billionth of the circuit\u2019s largest voltage or current reads <b>0</b>, so an idle part doesn\'t show pV or fA. Hold the pointer over it for the exact value. A real small signal of the circuit\u2019s own scale still shows.'],
   ['Source type', 'For sources: change the kind of source in place (' + ref('dev-sources#Changing the source type') + ').'],
-  ['<b>Parameters</b> (folds)', 'The main parameters of the part, the most useful first, with its label in bold. A slider sits under the main field. Every other number has a small slider button beside its label.'],
+  ['<b>Parameters</b> (folds)', 'The main parameters of the part, the most useful first, with its label in bold. A slider sits under the main field. Every other number has a small slider button beside its label. A part with four or more fields has headings over them (below). A value that differs from the part\'s default has a reset button beside its label.'],
   ['<b>Model</b> (folds)', 'One line: the model name, or <b>Generic · no vendor model</b>, with a note at the right (<i>generic</i> or <i>vendor</i>). Then <b>Assign model…</b>, <b>Quick model</b> (for parts that have one) and <b>All N parameters</b>.'],
   ['<b>Live values</b> (folds)', 'Everything the simulation knows about the part (below), with the run time at the right.'],
   ['Buttons', '<b>Add to scope</b> probes the voltage across the part. <b>Delete</b>.'],
@@ -257,6 +264,11 @@ ${tbl(['Part', 'What is special'], [
 ])}
 <p>Select several parts of one type and variant, and the inspector edits them together: a field shows <b>mixed</b> where their values differ, and one change is one undo step. Sliders, readouts and Add to scope are hidden then.</p>
 <p>Right-click a part and choose <b>Properties</b>: the inspector unfolds Parameters and puts the cursor in the main field. For a part with no inspector fields, such as a 555, it opens <b>All parameters</b>.</p>
+<h3>Groups, reset and nudging</h3>
+${fig('insp-groups', 'A square source with its parameters in groups. Each heading has a short summary, and a changed value has a reset button beside its label.', 'narrow')}
+<p>A part with four or more fields gets headings, so a long list reads in pieces. A source has <b>Levels</b>, <b>Timing</b> and <b>Edges</b>, and each heading shows a summary at its right, such as <i>0 V to 5 V</i> or <i>82 kHz, 81.9 % duty</i>. An op-amp has <b>Speed</b> and <b>DC</b>, a regulator <b>Output</b> and <b>Limits</b>, the PWM generator <b>Ramp</b> and <b>Output</b>, a controller <b>Converter</b>, <b>Pins</b> and <b>Outputs</b>, and a transformer <b>Core</b>, <b>Saturation</b>, <b>Core loss</b>, <b>Copper</b> and <b>Readouts</b>. A heading is never empty, and a resistor, a DC source or a diode has none, so they look as before. The main field and its slider stay at the top. Every slider, switch and preset menu is where it was.</p>
+<p>A value that differs from the part\'s default has a small <b>reset</b> button beside its label. The default is the value the part is placed with. Click it and the field goes back, as one undo step. With several parts selected it resets all of them in the same step. A part with a vendor model has no reset, because its values belong to the model. <b>All N parameters</b> keeps its own reset.</p>
+<p>Click into a number field and press ${k('Up')} or ${k('Down')} to move the value to the next step: 81.9 % becomes 82 %. ${k('Shift')} moves ten steps, and ${k('Ctrl')} moves a tenth of a step. The value stays inside the field\'s limits and never crosses zero. While the field is in use, a line under it shows the keys and the default, for example <i>Up Down one step · Shift x10 · Ctrl fine · default 1 kHz</i>. The same keys work in <b>All N parameters</b>, without the line.</p>
 <h3>Typing numbers</h3>
 <p>Every number field in BetterSPICE uses one parser.</p>
 ${tbl(['You type', 'Value', 'Rule'], [
@@ -276,7 +288,7 @@ ${tbl(['Key or gesture', 'In a number field'], [
   [k('Enter'), 'Applies the value. In a text field (the ground name) too.'],
   [k('Esc'), 'Cancels and puts the old value back.'],
   [k('Tab'), 'Applies, then moves to the next field.'],
-  [k('Up') + ' / ' + k('Down'), 'Steps the second significant digit: 4.7 k becomes 4.8 k, and 1.0 goes down to 0.99. ' + k('Shift') + ' steps the third digit, ' + k('Ctrl') + ' a whole decade. Some fields step linearly (a wiper by 0.01, ADC bits by 1).'],
+  [k('Up') + ' / ' + k('Down'), 'In the inspector and in All N parameters: moves to the next step, 4.7 k to 4.8 k and 81.9 % to 82 %. ' + k('Shift') + ' moves ten steps and ' + k('Ctrl') + ' a tenth of a step. Some fields step linearly (a wiper by 0.01, ADC bits by 1). Other number fields, such as the ones in the toolbar and the setup, step the second significant digit, ' + k('Shift') + ' the third digit and ' + k('Ctrl') + ' a whole decade.'],
   [act('Alt + mouse wheel') + ' over a field', 'The same as Up and Down.'],
   [k('PageUp') + ' / ' + k('PageDown'), 'Jumps to the next or previous standard value.'],
   ['The small chevron at the right of the field', 'Opens the list of standard values with the nearest one marked. ' + k('Up') + ', ' + k('Down') + ', ' + k('Home') + ', ' + k('End') + ', ' + k('Enter') + ' and ' + k('Esc') + ' work in it.'],
@@ -302,7 +314,7 @@ ${tbl(['Refused', 'Message'], [
 ${caution('M is mega here, milli in SPICE files.', 'In BetterSPICE fields <code>1M</code> is one million. In a netlist, a vendor model file and on the <code>bspice</code> command line, <code>M</code> means milli. Type <code>1Meg</code> and you get a million everywhere.')}
 ${caution('Mils.', 'The inspector does not know mil: <code>10mil</code> reads as 10 milli, 0.01. Type 0.254 mm as <code>254u</code> instead. The circuit file and the command line do accept <code>10mil</code> as 254 µm.')}
 <h3>Sliders</h3>
-<p>The main field of a part has a slider under it, and so does any field you gave a range. For every other number, a small slider button beside its label shows the slider on demand, and BetterSPICE remembers it for that part type and field. On sources the slider sits on the field that matters: pulse and square High, sine Amplitude, generator Frequency, battery charge. Drag it and the running circuit follows, at most once per screen frame. The whole drag is one undo step. Under the slider:</p>
+<p>The main field of a part has a slider under it, and so does any field you gave a range. For every other number, a small slider button beside its label shows the slider on demand, and BetterSPICE remembers it for that part type and field. On sources the slider sits on the field that matters: pulse and square High, sine Amplitude, generator Frequency, battery charge. Square and pulse sources also show sliders for frequency, duty cycle, rise time and fall time (a pulse source for its period and width), and sine sources for frequency, phase and DC offset. The small slider button beside a label still hides one. Drag it and the running circuit follows, at most once per screen frame. The whole drag is one undo step. Under the slider:</p>
 ${fields([
   ['Min', 'number', 'see below', 'The left end of the slider. Negative values are allowed. It reads as quiet text until you hover it.'],
   ['Max', 'number', 'see below', 'The right end.'],

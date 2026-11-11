@@ -234,6 +234,9 @@ ${tbl(['Opened from', 'Title', 'Main button', 'Result'], [
   ['The Part Wizard', 'Symbol for <i>MPN</i>', 'Use in part', 'The symbol goes into the part being made; the pin table of the wizard takes its pin numbers and names, so both stay one list'],
 ])}
 <p><b>Download .bssym</b> saves the symbol as a file. Saving is disabled while the audit lists errors.</p>
+<h3>Move pins of a placed part</h3>
+<p>Select one part, then press <b>Move pins…</b> in the <b>Symbol</b> section of the inspector, or choose ${m('Edit', 'Move pins (edit symbol)…')}. The part's symbol opens in the symbol editor, as a symbol of its own. Drag the pins to new grid points, then press <b>Save</b>. The part now uses that symbol, and the inspector says <i>own symbol</i>. An op-amp's + and − marks move with their pins. ${m('Edit', 'Use the built-in symbol')}, or the <b>Use the built-in symbol</b> link in the inspector, goes back.</p>
+${fig('move-pins', 'Move pins on an op-amp: its symbol in the symbol editor, with the pins ready to drag.', '', { crop: [120, 68, 1360, 935] })}
 <h3>The layout</h3>
 <p>The header has the symbol's <b>Id</b> (lower case, cleaned as you type), its <b>Title</b> (text drawn in the body), the pin count and the audit state. The tools are on the left, the canvas in the middle on a 20 px grid, and on the right the Properties, Audit, Orientations and Pin list cards.</p>
 <h3>Start from an existing symbol</h3>

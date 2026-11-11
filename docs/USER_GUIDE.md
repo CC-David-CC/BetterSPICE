@@ -1,6 +1,6 @@
 # BetterSPICE user guide
 
-This guide covers what works in the build of BetterSPICE 0.3.6 (10 November 2026). The sections were checked against the
+This guide covers what works in the build of BetterSPICE 0.4.0 (11 November 2026). The sections were checked against the
 app. When something is known to be broken, the guide says so.
 
 ## 1. The window
@@ -8,13 +8,13 @@ app. When something is known to be broken, the guide says so.
 | Area | What it is |
 |---|---|
 | Menu bar | The BetterSPICE wordmark, then File, Edit, View, Place, Simulate, Analysis, Tools, Examples, Help. On the right: **Follow AI**, the file name and saved state, and the view switch **Schematic / Analysis / Split** (Ctrl+1 / Ctrl+2 / Ctrl+3) |
-| Toolbar | file and edit buttons, drawing tools, **Run / Pause**, step, reset, sim time, **Timebase** (simulated time per real second), the **Current** dot speed, and the accurate **Simulate** group: *Simulate for*, *max step*, **Simulate (F5)**. In a narrow window the timebase shrinks to "10 ms/s ▾" and less-used groups move into **More** |
-| Library (left) | search box (**/**), source chips (All, BSPART, LTspice, PSpice, TI, ADI, HSPICE, Verified only), then the part tree: 21 families → subcategories → symbol variants → models |
-| Canvas | the schematic. While it runs, wire colour shows voltage and moving dots show current. Hover a part for a V / I / P readout |
-| Inspector (right) | the selected part: live V / I / P, model, main parameters (editable while it runs), **Assign model…**, **Quick model from datasheet** (not for resistors and capacitors), **All N parameters**, **Add to scope**, **Delete**. Programmable `ctrl` blocks and `mcu` parts get a **Code** tab; a ground gets its **Ground name** |
+| Toolbar | file and edit buttons, drawing tools, **Run / Pause**, step, reset, sim time, **Timebase** (simulated time per real second), the **Current** dot speed, and the accurate **Simulate** group: *Simulate for*, *max step* (empty means **Auto**, shown as "Auto 50 µs"), **Simulate (F5)**. In a narrow window the timebase shrinks to "10 ms/s ▾" and less-used groups move into **More** |
+| Library (left) | search box (**/**), source chips (All, BSPART, LTspice, PSpice, TI, ADI, HSPICE, Verified only), then the part tree: families → sub-groups, each with its **Symbols** (tiles to place) and its **Models** (vendor models) |
+| Canvas | the schematic. While it runs, wire colour shows voltage and moving dots show current (see *Live look* in section 3). Hover a part for a V / I / P readout |
+| Inspector (right) | the selected part: live V / I / P, model, main parameters in groups with headings (editable while it runs, with a reset button beside a changed value), **Assign model…**, **Quick model from datasheet** (not for resistors and capacitors), **All N parameters**, **Add to scope**, **Delete**. Programmable `ctrl` blocks and `mcu` parts get a **Code** tab; a ground gets its **Ground name** |
 | Measurements (right) | every part's value, V, I and P, live |
 | Dock (bottom) | Scope, Bode, FFT, Logic, Console, Diagnostics, Activity |
-| Status bar | engine and its state (`Live MNA · WASM · running`; `· JS` is the fallback, `· paused`, `· halted`), ngspice state, step, cost per step, node count, frame rate, diagnostics count (red with errors, amber with warnings only) |
+| Status bar | engine and its state (`Live MNA · WASM · running`; `· JS` is the fallback, `· paused`, `· halted`), ngspice state, step, cost per step, node count, frame rate, how many threads parameter steps and tolerance runs may use and how many the last run used ("Steps and tolerance 16 threads", "Last run 1 thread (a transient goes step by step)"), diagnostics count (red with errors, amber with warnings only) |
 
 The app opens with a splash that shows the BetterSPICE logo, and the same wordmark stands at the left of the menu bar and
 on the welcome card.
@@ -22,7 +22,7 @@ on the welcome card.
 **Ctrl+K** opens the command palette (every command, searchable). **?** lists all shortcuts. **F10** opens the menu
 bar from the keyboard, and **Ctrl+F6** / **Ctrl+Shift+F6** move the keyboard between the library, canvas, inspector
 and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the inspector and the dock. Light theme:
-**Ctrl+Shift+L**. **F1** opens the user guide (the manual, inside the app) at the section about whatever the pointer is over; Help → User manual (PDF) opens the PDF.
+**Ctrl+Shift+L**. **F1** opens the user guide (the manual, inside the app) at the section about whatever the pointer is over; Help → User manual (PDF) opens the PDF, and Help → What's new lists what the current version brings. That list also opens by itself once, on the first start after an update, and closes with **Close** or **Esc**.
 
 ## 2. Drawing
 
@@ -47,8 +47,16 @@ and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the insp
   | Alt+T | transformers | Shift+O | optocouplers |
   | Z / Shift+Z | analog sensor / Hall sensor | Alt+M | DC motors |
 
-- **From the library**: open a family, click a variant tile (or a model row), then click on the canvas, or drag the
-  tile onto the canvas. Search with **/**: it finds parts, variants, vendor models and examples, parts named by the
+- **From the library**: open a family, click a tile (or a model row), then click on the canvas, or drag the
+  tile onto the canvas. An open family shows chips (All, Op-amps, Comparators, and so on) and each sub-group as an
+  outlined block. The block has a header (name, key letter, how many symbols and models) and two zones: **Symbols**,
+  the tiles you place, and **Models**, its top three vendor models with **Show all**. Every vendor model shows in
+  exactly one sub-group: diodes split into rectifier and signal, regulators into LDO and DC/DC, logic chips by their
+  74xx or 4000 function. Within a group, verified models come first, then the most common. **Show all** opens one group
+  with its own search, maker and source pills and a count such as "39 of 6,280". **Switch** and **Relay** are one tile
+  each, with a pill for every kind (toggle, push, SPDT, and SPST, SPDT, latching) that you click or drag. The **Generic IC**
+  tile is a box whose pins and title you edit in the Inspector, with **Assign model** and **Move pins**. Some families
+  load their many unsorted vendor models only when you open them, search or press **Show all**. Search with **/**: it finds parts, variants, vendor models and examples, parts named by the
   search first; ↑ ↓ and Enter place from the keyboard, and a value works too ("10k resistor", "100n cap"). The last
   placed parts are under **Recent**. A group marked *Behavioural*, *Pass-through* or *Placeholder* is modelled
   less exactly than the unmarked ones (its tooltip explains).
@@ -72,10 +80,22 @@ and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the insp
 - **Edit**: select with a click or a drag box. Then Ctrl+R rotates, Ctrl+E mirrors, Del deletes, Ctrl+D duplicates,
   and the arrow keys nudge (Shift = 5 grid). Ctrl+C / Ctrl+X / Ctrl+V, Ctrl+Z / Ctrl+Y.
 - **Edit a value**: double-click the value label ("4k7", "10u"), or type into the inspector.
+- **Move pins**: select one part, then **Edit → Move pins…** (or the **Move pins…** button in the Inspector) opens its symbol
+  in the symbol editor. Drag the pins to new grid points and save. An op-amp's + and − marks move with their pins.
+  **Edit → Use built-in symbol** goes back.
 - **Sliders**: every numeric parameter in the inspector (DC voltage, current, pot position, R, C, ...) has a slider
   that changes it live while the simulation runs. Set its **Min** and **Max** (negative is fine, e.g. −12 V to
   +12 V) and tick **Log** for equal steps per decade (both ends on the same side of zero). The range is saved with
-  the circuit; one drag is one undo step.
+  the circuit; one drag is one undo step. Square and pulse sources show sliders for frequency, duty cycle, rise and
+  fall time, and sine sources for frequency, phase and DC offset.
+- **Inspector groups, reset and nudging**: a part with four or more fields gets headings. A source has **Levels**,
+  **Timing** and **Edges**, each with a short summary such as "0 V to 5 V" or "82 kHz, 81.9 % duty". Op-amps, regulators,
+  the PWM generator, controllers and transformers have groups of their own. A resistor or a DC source looks as before.
+  A value that differs from the part's default has a reset button beside its label. One reset is one undo step, and it
+  covers every selected part. A part with a vendor model has none, because its values belong to the model. In a number
+  field, **Up** and **Down** move the value to the next step (81.9 % becomes 82 %), **Shift** moves ten steps and
+  **Ctrl** a tenth of a step. A value stays inside the field's limits and never crosses zero. A line under the field
+  shows the keys and the default.
 - **Right-click a part**: Edit value…, Assign model…, Quick model… (not for resistors and capacitors), Copy, Duplicate,
   Rotate, Mirror, Delete, Add probe (or Remove probe), Create module from selection, Properties. Right-click a wire
   for Add probe, Add to logic analyzer…, Rename net… / Add net label…, Highlight net and Select connected.
@@ -98,6 +118,15 @@ stopped.
   1000 of the unit picked next to it (ps, ns, µs, ms, s); type a number in that unit, or a value with a unit
   ("500 ps", "2u") to switch. At ns / ps timebases the live engine's step shrinks to match. The **Current** slider only changes how fast the current dots move (0.01× to 100×, `[` / `]`); **Fit**
   tunes it to the selected part's current, so a quiet branch becomes visible.
+- **Live look** (**View → Live look**): **New** or **Classic**. New is the default on a fresh install, and a copy
+  updated from 0.3.x keeps Classic until you pick New. In **New**, wire colour is one absolute scale, so the same
+  voltage always has the same colour and a lighter wire always means a smaller voltage. Positive goes from pale yellow
+  at 1 mV through lime to green at 48 V, then to blue at 100 V and deeper to 1 kV, so anything past the 50 V safety mark
+  stands out. Negative goes from pale rose to red at -48 V, then crimson and purple at -100 V. Current dots show the
+  amount by size and brightness: a small faint dot at 1 µA up to a long bright dash at 20 A, always 28 pixels apart.
+  Speed stays nearly even up to about 1 A and only gets clearly faster for large currents, and a dot never jumps so far
+  in one frame that it seems to run backwards. **Classic** is the look of 0.3.x: colours stretched to the circuit's
+  voltage range, with **Ctrl+Shift+K** for orange and blue, and yellow dots of one size. That key works in Classic only.
 - **Live quality** (the menu after the timebase unit): what the live view may give up to keep the timebase. Simulate
   (F5) never changes with it.
   - **Exact** (the default, every session): the circuit as drawn, at its own step. When this computer cannot run it at
@@ -114,6 +143,11 @@ stopped.
     the banner then says so too.
 - **Probes**: **P** then click a net (voltage) or a part (current), or select a part → **Add to scope**. Probes
   appear in the Scope tab with their colour and live value.
+- **Probe suggestions**: in a circuit that has no probes, the first scope offers up to four key nets as chips with live
+  values: an output or labelled net, the switching node, an inductor current and the input rail. Hold the pointer over a
+  chip to light its net on the schematic, click it to add that probe, or press **Add these N** to add them all in one undo
+  step. It shows once per circuit. **Not now**, using a suggestion or adding probes any other way hides it for good, and
+  **View → Suggest probes for circuits without any** turns it off. A scope with probes is unchanged.
 - **Several scopes**: **+ Scope** in the dock header adds another scope below. Click a scope to make it the
   target (its name turns orange): new probes and *Add to scope* go there. Drag a trace name onto another scope to
   move it, click a name to hide it, and use the probe icon on a scope's header to add a probe straight to it.
@@ -219,12 +253,12 @@ stopped.
 ## 4. Simulate and analyses
 
 **Simulate (F5)** runs an accurate transient for *Simulate for* with *max step* from the toolbar and shows it in
-the Analysis view. In the desktop app it runs natively, and in ngspice when the circuit has vendor subcircuit
+the Analysis view. An empty *max step* means **Auto**. In the desktop app it runs natively, and in ngspice when the circuit has vendor subcircuit
 models. In the browser it runs the WASM engine.
 
 | Analysis | Key | Notes |
 |---|---|---|
-| Transient | Shift+F5 | stop time, max step |
+| Transient | Shift+F5 | stop time, max step (empty or `auto` for Auto) |
 | AC sweep | F7 | source, start / stop frequency, points per decade. The Bode view shows −3 dB points and gain / phase crossovers |
 | DC sweep | F8 | source, start, stop, step |
 | Operating point | F9 | table of node voltages and currents |
@@ -236,9 +270,30 @@ The analysis keys run the analysis with the setup saved in the circuit; the firs
 setup, and **Run** there saves it. Every run shows its results the same way: from the Schematic view the window
 splits (the schematic is refitted when parts would be cut off); Split and Analysis stay as they are.
 **F6** opens Simulation setup with one tab per analysis, an explanation for each field, and **Run**. In the
-Analysis view: drag a box to zoom, use the wheel to zoom, Ctrl-drag to pan, and double-click to reset. The
+Analysis view: drag a box to zoom, use the wheel to zoom, Ctrl-drag to pan, and double-click to reset. **Fit Y**, on by
+default, fits each pane's vertical axis to the zoomed part of the run and follows zoom and pan, with the scope's **Max**,
+**Fixed** and **Manual** flags. Turn it off to keep the range of the whole run. The
 toolbar there toggles cursors and exports the data. In **Split** view (Ctrl+3), clicking a net or part on the
 schematic adds its trace. **Ctrl+F5** runs the last analysis again.
+
+**Auto max step.** With the max step empty or "auto", Simulate picks it from the circuit. It is the smallest of a
+fiftieth of a source's period, a twentieth of an RC time constant, a fiftieth of an LC period, a twentieth of a series
+L/R time constant and a thousandth of the stop time, rounded down to a short number. The setup says "Auto, from the
+circuit: 8 us" with the reason, and the toolbar field reads "Auto 50 us". A value you type still wins, and Auto is not
+written into the file. Every analysis uses the resolved step, and so do the pre-run estimate and the agent's
+`run_analysis`.
+
+**Start-up kick.** Some oscillators sit exactly balanced in a simulation and never start, where a real one starts from
+noise. After a transient that sat still, in a circuit with something that has gain and something that stores energy,
+BetterSPICE repeats the run with a 5 µV pulse on one input of the part with gain. If that run oscillates, the Analysis
+view offers it once per circuit: **Kick it**, **Always kick oscillators** (saved) or **Not now**. A run that already
+starts is never changed. **Simulate → Simulate with a start-up kick** asks for a kick directly, and **Simulate → Always
+kick oscillators** is the saved setting. The live view is not kicked.
+
+**Threads.** The status bar says what may run in parallel: "Steps and tolerance 16 threads" is what parameter steps,
+Monte Carlo runs and the analysis pool may use. After a run it also says what that run used, such as "Last run 1 thread
+(a transient goes step by step)" or "Last run 5 threads" for a parameter step. One transient uses one core, because each
+time step needs the one before it. **Simulate → Threads** sets the number.
 
 **Integration method.** The Transient tab of the setup has an *Integration method*. *Trapezoidal* is the default and keeps
 the most detail. *Gear* is Gear-2, a variable-step second order method that damps ringing in stiff circuits. *Backward
@@ -509,7 +564,14 @@ PWM / digital / DAC outputs) show their code in the inspector's **Code** tab. `l
 `examples/digital-control/`.
 
 In the Logic tab, click the plot for cursor A and shift-click for cursor B. The plot shows their time difference
-and frequency, and each channel's value at both. The wheel zooms, a drag pans, a double-click follows the run again.
+and frequency, and each channel's value at both. The tab scrolls and zooms in time like the scope. The wheel zooms at
+the pointer and a drag pans. The window cannot go before the first sample or past the live time, and panning back to the
+newest sample follows the run again (the chip reads Live or Hold). **Fit** shows the whole recording when paused, and a
+double-click does the same. Drag the cursor lines to move them. The dock header has the scope's own zoom, cursor and Fit
+buttons on this tab. Under the plot, the history bar has a **Go to** box and a band you drag to scroll through the
+recording, running or paused. **Find** looks for a decoded value (`0x41`, `65`, `b101`, a character or text): Enter goes to
+the next match, Shift+Enter to the previous one, and the matches are outlined. **Export** saves the channel edges as CSV,
+and the decoded table has **Save CSV**.
 
 - **Decoders**: the *Decoders* button adds a UART, I2C or SPI decoder. Pick its channels (a guess from the names
   is made) and its settings. Decoded frames are drawn over the waveforms in their own lane, and *Table* lists them

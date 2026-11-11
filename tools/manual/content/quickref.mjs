@@ -48,7 +48,7 @@ const card = () => {
   <p>On the command line and in netlists <code>1M</code> is milli. Write <code>1Meg</code> everywhere.</p>
   <h4>Files</h4>${tbl(['File', 'Holds'], [['<code>.bsc</code>', 'A circuit, with probes and settings'], ['<code>.bspart</code>', 'A part from a datasheet'], ['<code>.bssym</code>', 'A schematic symbol'], ['<code>.cir</code>', 'An exported ngspice netlist']])}</div>
   <div><h4>Signs on screen</h4>${tbl(['You see', 'Means'], [['<b>running</b> / <b>paused</b> (status bar)', 'Live simulation on or paused. ' + k('Space') + '.'], ['<b>idle</b>', 'Empty sheet: nothing to run'], ['Red <b>Halted</b>', 'Stopped on an error. Click it.'], ['<b>Live MNA · WASM</b>', 'Fast live engine'], ['<b>Live MNA · JS</b>', 'Slower fallback, same results'], ['<b>ngspice 47 ready</b>', 'Vendor models can run'], ['Red badge', 'An error: ' + k('Alt+6')], ['Amber badge', 'Warnings only'], ['<b>example</b> on a tab', 'Not your file: Save as']])}
-  <h4>Voltage colours</h4><p>Default: positive green, negative red, zero grey, current dots yellow. ${k('Ctrl+Shift+K')} switches to orange and blue.</p>
+  <h4>Voltage colours</h4><p>New look (the default on a fresh install): one voltage scale from 1 mV to 1 kV, pale yellow to green at 48 V and blue past 50 V, red to purple for negative, and current dots that grow with the current. Classic look: positive green, negative red, zero grey, current dots yellow, and ${k('Ctrl+Shift+K')} switches to orange and blue. ${m('View', 'Live look')} picks the look.</p>
   <h4>MCU code</h4><p><code>pin LED out</code>, <code>pin BTN in pullup</code>, <code>bus I i2c SDA SCL</code>. <code>loop</code>, <code>every 1ms</code>, <code>when BTN falls</code>, <code>wait 10ms</code>. <code>pin LO complement HI dead 200ns</code>. I²C needs pull-ups. ${ref('mcu')}.</p>
   <h4>Which result to trust</h4><p>Live shows. Simulate (${k('F5')}) measures, with vendor models in ngspice or PSpice for TI.</p></div>
   <div><h4>Codes you meet most</h4>${tbl(['Code', 'Fix'], CARD_CODES.map(c => [`<code>${c}</code>`, FIX1[c] ?? '']))}
@@ -145,7 +145,7 @@ const G = [
   ['Live engine', 'The solver behind the live simulation: Live MNA · WASM, or · JS as a fallback.', 'live'],
   ['Live simulation', 'The simulation that runs all the time while you draw, colouring wires and moving dots.', 'live'],
   ['Margins strip', 'The line above an AC result with the −3 dB points, crossovers and phase and gain margins.', 'analyses#AC sweep'],
-  ['max step', 'The largest timestep a Simulate run can take. The Transient tab calls it Maximum timestep.', 'analyses#Transient'],
+  ['max step', 'The largest timestep a Simulate run can take. The Transient tab calls it Maximum timestep. Empty means Auto, a step chosen from the circuit.', 'accurate#Auto maximum step'],
   ['MCP', 'Model Context Protocol: how AI agents connect to BetterSPICE through bspice mcp.', 'agents'],
   ['MCU program', 'The code of a microcontroller, written in a small language of pins, buses and blocks (<code>loop</code>, <code>every</code>, <code>when</code>). Edited on the Code tab.', 'mcu'],
   ['Measurement', 'A named result of a run, such as a rise time or a -3 dB frequency, with optional limits that give PASS or FAIL.', 'analysis-view#Measurements'],

@@ -29,7 +29,7 @@ nix profile install .#betterspice-full`) + see('The BetterSPICE window. The stat
 ${steps([
   'Click the pill.' + see('What changed, and how much there is to download. For a small change that is a patch: only the files that changed.'),
   'Click <b>Update</b>.' + see('The download and its check. You can keep working: the open app does not change until it starts again.'),
-  'Click <b>Restart now</b>.' + see('BetterSPICE closes, asking first about unsaved work, and starts again as the new version.'),
+  'Click <b>Restart now</b>.' + see('BetterSPICE closes, asking first about unsaved work, and starts again as the new version. A short panel lists what the version brings. It shows once, and ' + m('Help', 'What\'s new') + ' opens it again.'),
 ])}
 <p>You can also install a patch by hand, with no server and no internet. A patch is one file, <code>BetterSPICE-&lt;version&gt;-Windows-Patch.exe</code>. Double-click it: it finds the installed copy, says what will change and asks. ${m('Help', 'Install patch file')} takes the same file from inside the app. On Linux it is <code>sudo ./BetterSPICE-&lt;version&gt;-Linux-deb-Patch</code>, or <code>-Arch-Patch</code> on Arch.</p>
 <p>A patch changes the app's own files only: your circuits, settings and parts, and the model library, stay as they are. Every file is checked against the release's signature before anything changes, and if a file can't be replaced, or the PC stops half way, every file is put back. An AppImage is replaced as a whole. A Nix install can't be changed from inside the app: update it from the new flake (see the NixOS README).</p>

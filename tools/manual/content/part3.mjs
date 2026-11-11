@@ -37,6 +37,15 @@ ${tbl(['Key', 'Speed preset', 'Good for'], [
 ])}
 <p>The live engine also has a timestep, shown in the toolbar and status bar. It's set per circuit (1 µs for a new circuit) and kept small enough for the circuit's fastest events. When the computer can't keep up, simulated time runs slower than the timebase rather than becoming inaccurate.</p>
 <p>The scope shows the last 6 real seconds, so a fast timebase puts many cycles on screen. At 12 ms/s a 13 kHz oscillator fills the window with about 900 cycles, and the scope draws them as a solid band between each trace's lowest and highest value, as an oscilloscope does. Zoom in with the wheel while it runs: like shortening an oscilloscope's time per division, a zoomed view makes the scope sample faster, and each cycle keeps its real shape at any timebase. Zoomed out, the scope keeps only a few points per screen pixel, so a fast timebase doesn't load the computer. Detail is captured only while you're zoomed in: zoom in before you pause to inspect cycles, because data recorded while zoomed out stays coarse. The part of the window older than two zoomed views is dropped and fills in again when you zoom out.</p>
+<h3>Live quality</h3>
+<p>The menu after the timebase unit sets what the live view may give up to keep the timebase. <b>Simulate</b> (${k('F5')}) never changes with it.</p>
+${tbl(['Setting', 'What the live view does'], [
+  ['<b>Exact</b> (the default, every session)', 'Runs the circuit as drawn, at its own step. When this computer cannot run it at the timebase, the view runs slower. The toolbar shows the real speed in amber, for example <i>runs at 162 µs/s</i>, and a banner over the schematic says why, with <b>Balanced</b> and <b>Fast</b> buttons. A circuit with fast sources or a short <code>sim.dt</code> can be far slower than the timebase: a 6 MHz sine needs 20 steps a cycle.'],
+  ['<b>Balanced</b>', 'Keeps the timebase by raising the live step above the circuit\'s own, to at most a 200th of the timebase. Edges, ringing and MHz ripple are drawn coarser.'],
+  ['<b>Fast</b>', 'As Balanced, and every sine source faster than 1000 divided by the timebase (1 MHz at 1 ms/s, 1 kHz at 1 s/s) is held at its average. Each one is named in the banner, tagged <i>Averaged in live view</i> on the schematic and listed in Diagnostics.'],
+])}
+${fig('live-quality', 'A buck converter at a timebase of 1 s/s in Exact: the toolbar says the real speed in amber, and the banner offers Balanced and Fast.', '', { crop: false, width: 150 })}
+<p>While Balanced or Fast changes anything, the banner says <b>Reduced accuracy</b> and names what is changed, and it offers <b>Back to Exact</b>. A switching circuit whose edges set the step (PWM) can still run slower than the timebase in Fast. The banner then says so too.</p>
 <h3>Changing the circuit while it runs</h3>
 ${bullets([
   'Changing a value, by typing or with a slider, applies at once and keeps the circuit\'s state. Turn a potentiometer and watch a capacitor charge to the new level.',
@@ -48,11 +57,11 @@ ${bullets([
 <h3>Several circuits at once</h3>
 <p>Each open circuit tab keeps its own live simulation. When you switch away, BetterSPICE parks it with its traces, scope history, logic recordings, timebase, diagnostics, and its running or paused state, and picks it up when you come back: a rectifier that was paused at 150 ms is still paused at 150 ms. BetterSPICE keeps up to four background tabs. Beyond that a tab restarts from t = 0. A circuit you open fresh always runs. While the Analysis view fills the whole window, the live view redraws about four times a second instead of sixty to save work. The engine keeps running and the scope keeps every sample.</p>
 <h3>Current dots</h3>
-<p>Yellow dots move along wires and through parts in the direction of conventional current, at a speed proportional to the current. They are display only.</p>
+<p>Dots move along wires and through parts in the direction of conventional current. They are display only. How they look depends on the live look (below). In the New look the dots grow with the current, from a small faint dot at 1 µA to a long bright dash at 20 A, always 28 pixels apart. Their speed is nearly even up to about 1 A (50 pixels a second at 1 µA, 107 at 1 A) and only gets clearly faster for large currents (387 at 10 A). A dot never moves so far in one frame that it seems to run backwards. In the Classic look the dots are yellow, of one size, and their speed follows the square root of the current.</p>
 ${tbl(['Control', 'Key', 'What it does'], [
   ['Current slider', 'toolbar', 'Dot speed from 0.01x to 100x. It snaps to 1x in the middle. Double-click for 1x.'],
   ['Faster / slower', k(']') + ' / ' + k('['), 'x1.5 or /1.5 per press, beyond the slider\'s range if needed.'],
-  ['Fit', k('Shift+]') + ' or <b>Fit</b>', 'Sets the speed so the largest current in the selection, or in the whole circuit, moves about 150 pixels per second. Select a part first to study its current.'],
+  ['Fit', k('Shift+]') + ' or <b>Fit</b>', 'Sets the speed so the largest current in the selection, or in the whole circuit, moves about 150 pixels per second, by the speed rule of the live look in use. Select a part first to study its current.'],
   ['Reset', 'View menu', 'Back to 1x.'],
 ])}
 <p>If Windows is set to reduce motion, the wires show fixed arrows for the current direction instead of moving dots.</p>
@@ -73,9 +82,21 @@ ${bullets([
   'A switching circuit can have edges faster than the engine\'s steps. The moving average then cannot split the loss between the parts. The ledger tests for this, and when a test fails the panel says <i>Not measurable at this timebase</i> with the reason and shows no losses or efficiency. A slower timebase or <b>Instant</b> still works. The flyback example is such a case.',
   'The power on a wire is relative to ground. Transformers and chokes show the power they take as stored change, because their stored energy is not modelled.',
 ])}
+<h3>Live look</h3>
+<p>${m('View', 'Live look')} has two entries, <b>New</b> and <b>Classic</b>. New is the default on a fresh install. A copy updated from version 0.3 keeps Classic until you pick New. The choice is remembered.</p>
+${pair('live-look-classic', 'The Classic look: colours stretched to this circuit, yellow dots of one size.', 'live-look-new', 'The New look: one voltage scale, dots sized by current.')}
+${tbl(['', 'New', 'Classic'], [
+  ['Wire colour', 'One absolute scale, so the same voltage always has the same colour, in every circuit. A lighter wire always means a smaller voltage.', 'Stretched to the circuit\'s voltage range, 10 V unless the circuit file sets another.'],
+  ['Positive voltage', 'Pale yellow at 1 mV, through lime, to green at 48 V. Then through teal to blue at 100 V, and deeper blue up to 1 kV, so anything past the 50 V safety mark reads at once.', 'Green, or orange with the orange and blue colours.'],
+  ['Negative voltage', 'Red only: pale rose, red at -48 V, then crimson and purple at -100 V.', 'Red, or blue with the orange and blue colours.'],
+  ['Near 0 V', 'Neutral grey. Noise such as a nanovolt stays grey, and the colour blends in smoothly up to 1 mV.', 'Neutral grey.'],
+  ['Current dots', 'Size and brightness show the current (above).', 'Yellow, of one size.'],
+  ['Colour choice', k('Ctrl+Shift+K') + ' is greyed out and says that voltage colours belong to the Classic look.', k('Ctrl+Shift+K') + ' switches between green and red and orange and blue.'],
+], 'fields')}
+<p>The light theme keeps the same order of colours and keeps them readable on a light background. The New look draws as fast as Classic.</p>
 <h3>Voltage colours</h3>
-${fig('voltage-colours', 'Orange and blue voltage colours: orange positive, blue negative.')}
-<p>Wire colour goes from the zero colour at 0 V to the full positive or negative colour at the circuit's voltage range, 10 V unless the circuit file sets another. ${k('Ctrl+Shift+K')}, or ${m('View', 'Orange and blue voltage colours (off: green and red)')}, switches between the default green and red scale and the orange and blue scale.</p>
+${fig('voltage-colours', 'Orange and blue voltage colours of the Classic look: orange positive, blue negative.')}
+<p>In the Classic look, wire colour goes from the zero colour at 0 V to the full positive or negative colour at the circuit's voltage range, 10 V unless the circuit file sets another. ${k('Ctrl+Shift+K')}, or ${m('View', 'Orange and blue voltage colours (off: green and red)')}, switches between the default green and red scale and the orange and blue scale. In the New look this entry is greyed out, because that look has one scale for every circuit.</p>
 <h3>Halted</h3>
 <p>When the engine can't continue, for example because a node has no DC path to ground, it stops. The Run button turns into a red <b>Halted</b> button, the canvas shows <b>Halted · <i>code</i></b>, and the Diagnostics tab lists the reason with the part, the net and the fix (${ref('diagnostics')}). Fix the circuit and the simulation starts again.</p>
 <h3>Live MNA · JS</h3>
@@ -137,6 +158,16 @@ ${bullets([
   'The corner of a scope shows <b>Hold</b>, <b>Trig ↑</b> or <b>Trig ↓</b>, <b>Max</b> or <b>Fixed</b> while those options are on.',
 ])}
 ${fig('scope-empty', 'A new circuit’s scope before any probe: one line and a Probe tool button, no axes.', '', { crop: false, width: 150 })}
+<h3>Probe suggestions</h3>
+<p>The empty scope of a circuit that has no probes offers up to four key nets to probe. They are chips with a live value each: an output or a labelled net, the switching node, an inductor current and the input rail. The offer sits inside the scope's empty space and is never a pop-up.</p>
+${fig('scope-suggest', 'A buck converter without probes: the scope offers its output, switching node, inductor current and input rail, with live values.', '', { crop: false, width: 150 })}
+${bullets([
+  'Hold the pointer over a chip and its net lights up on the schematic. The chip\'s tooltip says why it was picked.',
+  'Click a chip to add that probe. <b>Add these N</b> adds all of them in one undo step.',
+  'The offer shows once per circuit. <b>Not now</b>, using a suggestion, or adding probes any other way hides it for good.',
+  m('View', 'Suggest probes for circuits without any') + ' turns the offer off for every circuit. Turn it on again the same way.',
+  'A scope with probes is unchanged. The offer shows on the top sheet only.',
+])}
 <h3>Several scopes</h3>
 <p>The <b>+ Scope</b> button, or <b>New scope</b> in the right-click menu, adds a scope below. Click a scope to make it the target: new probes go there. Removing a scope moves its traces to the scope above it. Which scope each probe is on is saved in the circuit, so a file with probes on scope 3 opens with three scopes. Each scope remembers its display choices (stacked, stats, scale, trigger and its edge), and Link time axes is remembered too.</p>
 <p>With <b>Link time axes</b> on (the chain button in the dock header, on by default), zooming, panning or resetting any scope moves every scope to the same time window, so related signals line up. Turn it off to zoom each scope on its own. <b>Fit</b> returns every scope to the full window.</p>
@@ -213,13 +244,17 @@ ${tbl(['Group', 'What appears'], [
   ['PROBED NETS', 'Nets you added with <b>Add to logic analyzer…</b> from a wire\'s right-click menu, labelled <code>D net</code>, read as high or low at the threshold you chose.'],
 ])}
 ${tbl(['Control', 'What it does'], [
-  ['Live / Hold', 'Follows the live time, or holds the picture. Double-clicking the plot returns to Live.'],
-  ['+ / −', 'Zooms time in or out by a factor of two.'],
+  ['Live / Hold', 'Follows the newest sample, or holds the picture. Panning or zooming back to the live end follows the run again.'],
+  ['+ / −', 'Zooms time in or out by a factor of two. The dock header has the scope\'s own zoom in, zoom out, cursors and Fit buttons on this tab.'],
+  ['Fit', 'Shows the whole recording when the run is paused, and the live window while it runs. A double-click on the plot does the same.'],
+  ['History bar', 'Under the plot: the run start and end times, a band for the window you are looking at, and a <b>Go to</b> box. Click the bar to jump, drag the band to scroll through the recording. It works while the run goes and while it is paused, and it sets cursor A.'],
+  ['Find', 'Type a decoded value, as <code>0x41</code>, <code>65</code>, <code>b101</code>, a character or some text. ' + k('Enter') + ' goes to the next match and ' + k('Shift+Enter') + ' to the previous one. The matches are outlined and counted.'],
+  ['Export', 'Saves the channel edges as a CSV file. The decoded table has its own <b>Save CSV</b>.'],
   ['Bus format', 'Hex, Dec or Bin for bus values.'],
   ['Trigger', 'Off, Normal or Single. Single waits for the next matching edge after you arm it (earlier edges don\'t count), then pauses the simulation with the window held on that edge and the trigger marker still shown.'],
   ['Signal and condition', 'The trigger signal and Rising edge, Falling edge, Any change, or Value = with a value box.'],
   ['Clear cursors', 'Removes cursors A and B.'],
-  ['Mouse', 'Click sets cursor A, Shift-click cursor B (Δt and 1/Δt top right), wheel zooms, drag pans.'],
+  ['Mouse', 'Click sets cursor A, Shift-click cursor B (Δt and 1/Δt top right). Drag a cursor line to move it. The wheel zooms about the pointer, and a drag pans. The window cannot go before the first sample or past the live time.'],
 ])}
 <p>Buses are drawn as segments with their value, single bits as high and low lines, and unknown states as a red band. Each signal keeps its last 8192 edges.</p><p>The window always shows the recording. Zooming the running scope keeps the Logic tab live with the scope's time span. It only holds when the scope is paused or zoomed into the past. A held window that has drifted outside the recording (after a long run, a Restart or a scope zoom) goes back to Live by itself. While you haven't set a zoom of your own, the time span widens until the busiest signal shows a few edges, so a slow signal is never an empty lane. Switching to another document tab starts the Logic tab live for that circuit.</p>
 ${example('Trigger on a counter', ['Open <b>Counters and registers</b> and a binary counter example.', 'Press ' + k('Alt+4') + '. Set Trigger to <b>Normal</b>, the signal to the most significant bit and the condition to <b>Rising edge</b>.'], 'The picture locks on each rollover of the top bit. Click and Shift-click two edges to read their spacing.')}
@@ -246,7 +281,7 @@ const accurate = () => `
 <p class="lead">Simulate runs a transient from t = 0 to the stop time in the toolbar and plots your probes in the Analysis view. BetterSPICE picks the engine, so you never choose one.</p>
 <h3>Running Simulate</h3>
 ${steps([
-  'Set <b>Simulate for</b> (the stop time, default 200 ms) and <b>max step</b> (the largest timestep, default 1 µs) in the toolbar.',
+  'Set <b>Simulate for</b> (the stop time, default 200 ms) and <b>max step</b> (the largest timestep, <b>Auto</b> unless you type one) in the toolbar.',
   'Place probes on the signals you want to see.',
   'Press ' + k('F5') + ' or click <b>Simulate</b>. From the Schematic view the window splits so the schematic stays visible. In Split and Analysis it stays as it is.',
   'While it runs, the Simulate button shows the percentage, the seconds so far and Cancel, and the Analysis view a progress bar. Click either to cancel.',
@@ -265,7 +300,7 @@ ${bullets([
   'Your probes, named as on the schematic. A circuit without probes shows <i>"No probes — press P and click a net, or Alt+click a net/part in Split view to add a trace"</i>, not every node at once.',
   'In Split view, ' + act('Alt+click') + ' a net (voltage) or a two-pin part (current) on the schematic to add its trace. It stays until you remove it. A plain click selects and edits as usual.',
   'A run that has warnings of its own, such as <i>F1 blew at t = 1 ms</i> for a fuse, shows them in the note under the result, unless Diagnostics already lists them.',
-  '<b>All signals</b> in the plot toolbar shows every node voltage and branch current the run returned, up to 120 traces.',
+  '<b>All signals</b> in the plot toolbar shows every node voltage and branch current the run kept, with a signal list beside the plot.',
   'Placing or deleting a probe while a result is shown updates the plot at once. It re-reads the result, or reruns when the last run took less than two seconds.',
 ])}
 <h3>Progress, cancel and errors</h3>
@@ -278,7 +313,7 @@ ${bullets([
   'Some vendor op-amp and current-sense models have no DC operating point at 0 V. If ngspice finds none, BetterSPICE runs the transient again from 0 V with every capacitor discharged, as at power-up. A warning tells you it did this. The run doesn\'t fail.',
 ])}
 <h3>Threads</h3>
-<p>${m('Simulate', 'Threads')} sets how many processor cores simulations may use: <b>Auto</b> (the default) or a fixed number. Auto uses every core but one, so the window stays responsive while a run goes on. The choice is remembered on this computer. The status bar shows it, and after a run it says how many threads that run used, for example <b>Simulated on 7 threads</b>.</p>
+<p>${m('Simulate', 'Threads')} sets how many processor cores simulations may use: <b>Auto</b> (the default) or a fixed number. Auto uses every core but one, so the window stays responsive while a run goes on. The choice is remembered on this computer. The status bar always shows what may run side by side, for example <b>Steps and tolerance 16 threads</b>, and after a run it says what that run used: <b>Last run 1 thread (a transient goes step by step)</b>, or <b>Last run 5 threads</b> after a parameter step. Hold the pointer over it for the setting and the reason.</p>
 ${tbl(['Run', 'Threads it uses'], [
   ['Simulate, a transient, AC or DC sweep, an operating point', 'One. Each time step depends on the one before, and a step of a typical circuit takes a few microseconds, less than it costs to hand work to another thread.'],
   ['Parameter step of a circuit without vendor models', 'One worker per value, up to the setting (Auto: all cores but two, because the live simulation keeps one).'],
@@ -287,9 +322,32 @@ ${tbl(['Run', 'Threads it uses'], [
 ])}
 <p>Results don't depend on the setting: a run on one thread and on many gives the same numbers, in the same order. Set Threads to <b>1</b> to keep the other cores free for something else, for example a long build.</p>
 ${tip('Command line.', 'Every <code>bspice</code> command takes <code>--threads auto</code> or <code>--threads N</code>, and the variable <code>BSPICE_THREADS</code> sets the same thing. <code>bspice verify</code> runs its circuits side by side and prints, for example, <i>"Simulated on 23 threads (144 circuits in 0.9 s)"</i> (' + ref('cli#Conventions') + ').')}
+<h3>Auto maximum step</h3>
+<p>Leave <b>max step</b> empty, or type <code>auto</code>, and Simulate picks the step from the circuit. The step is the smallest of these, rounded down to a short number such as 1, 2, 5 or 8 times a power of ten:</p>
+${bullets([
+  'a fiftieth of the period of each source (sine, square, pulse, function generator, or the switching frequency of a block),',
+  'a twentieth of an RC time constant, for a capacitor and a resistor that share a net that can move,',
+  'a fiftieth of an LC period,',
+  'a twentieth of the L/R time constant of a resistor in series with an inductor,',
+  'a thousandth of the stop time.',
+])}
+<p>Time constants are estimates, so they never ask for more than 50 000 steps over the stop time. The Transient setup then says <i>Auto, from the circuit: 8 µs</i> with the reason, for example <i>50 points per period of V2's 100 kHz source</i>, and the toolbar field reads <b>Auto 50 µs</b>. A value you type still wins, and with one typed the setup says how to go back. Auto is not written into the circuit file, and a file that has a saved step keeps it. Every analysis uses the resolved step, and so do the pre-run estimate, the long-run notice and an AI agent's <code>run_analysis</code>.</p>
+${fig('setup-auto', 'The Transient setup with the maximum timestep left empty: Auto, with the step and the reason.', '', { crop: false })}
+<p>The old fixed step of 1 µs was wrong both ways. A Colpitts oscillator read 951.6 kHz where 997 kHz is right, and a 14 Hz astable took 400 000 steps. Auto reads the Colpitts at 997.7 kHz and runs the astable in about a twentieth of the time.</p>
+<h3>Start-up kick for oscillators</h3>
+<p>Some oscillators sit exactly balanced in a simulation and never start, where a real one starts from noise. When a transient of a circuit with something that has gain and something that stores energy sits still, BetterSPICE repeats it with a 5 µV pulse on one input of the part with gain. If that run oscillates, the Analysis view offers it, once per circuit:</p>
+${fig('kick-offer', 'The offer after a run that sat balanced: Kick it, Always kick oscillators or Not now.', '', { crop: false, width: 150 })}
+${bullets([
+  '<b>Kick it</b> shows the kicked run at once. Its note says <i>Started with a 5 µV kick on U1\'s input at t = 0, because the circuit sat exactly balanced.</i> Your circuit file is never changed.',
+  '<b>Always kick oscillators</b> kicks every balanced oscillator from now on, and says so in a message. It is saved on this computer, and ' + m('Simulate', 'Always kick oscillators') + ' turns it off.',
+  '<b>Not now</b> hides the offer for this circuit.',
+  m('Simulate', 'Simulate with a start-up kick') + ' asks for a kick directly, without waiting for an offer.',
+])}
+<p>A run that already starts is never changed, and a circuit where the kick dies away, such as a stable follower, shows nothing. The live view is not kicked, only Simulate runs.</p>
 <h3>Integration method and long runs</h3>
 <p>The Transient tab has an <b>Integration method</b>. <b>Trapezoidal</b> is the default and keeps the most detail. <b>Gear-2</b> is a variable-step second order method that damps ringing in stiff circuits. <b>Backward Euler</b> is first order and the most robust, and it damps real ringing too. The choice is saved in the circuit as <code>method</code>.</p>
-<p>Before a run, BetterSPICE estimates its time from the stop time, the maximum step and the measured cost of a step (a part-count guess until a step has been measured). When the estimate passes 30 seconds, a notice in the Analysis view gives it, with a faster choice: Gear-2 with a maximum step four times larger and its estimated time. It also states the two drawbacks of that choice.</p>
+<p>Before a long or data-heavy transient starts, the Analysis view says how long it will take and how much data it holds, with <b>Run</b>, a faster <b>Gear</b> setting that names its step, or <b>Cancel</b>. The estimate comes from the stop time, the maximum step and the measured cost of a step: the speed of this circuit's last Simulate run, else a guess from the live view, which then reads <i>Up to about</i>. A run that holds more data than fits in memory (every signal at every step) keeps each signal as the lowest and highest value of short time slices, and the probes at every step. While a run goes, the bar shows the percentage and the time left. If a run turns out slower than the estimate, a notice appears during it, with the two buttons below.</p>
+<p>When the estimate passes 30 seconds, the notice gives a faster choice: Gear-2 with a maximum step four times larger and its estimated time. It also states the two drawbacks of that choice.</p>
 ${fig('long-run-notice', 'The long-run notice on a 20 s run at a 100 ns step: the estimate, the faster choice with its two drawbacks, and the two buttons.')}
 ${bullets([
   '<b>Switch to Gear and 400 ns</b> (the button names the new step) writes the setup, says so in a message, cancels the run and runs again.',
@@ -368,7 +426,7 @@ ${fig('setup-tran', 'Setup, Transient tab.')}
 ${fields([
   ['Stop time', 'seconds, above 0', '200m', 'How long the simulated capture is. Also the <b>Simulate for</b> field in the toolbar.'],
   ['Start saving at', 'seconds, 0 or more', '0', 'Results before this time are computed but not kept, to skip the start-up. It must be earlier than the stop time: otherwise the field says <i>"Must be earlier than the stop time…"</i> and Run is greyed.'],
-  ['Maximum timestep', 'seconds, above 0', '1u', 'The solver never takes a longer step. Smaller is more precise and slower. Also the <b>max step</b> field in the toolbar.'],
+  ['Maximum timestep', 'seconds, above 0, or empty or <code>auto</code>', 'Auto', 'The solver never takes a longer step. Smaller is more precise and slower. Empty means Auto: the step is chosen from the circuit (' + ref('accurate#Auto maximum step') + '). Also the <b>max step</b> field in the toolbar.'],
   ['Integration method', 'Trapezoidal (accurate), Gear-2 (damps ringing), Backward Euler (most robust)', 'Trapezoidal', 'Trapezoidal keeps the most detail. Gear-2 (second order) damps ringing in stiff circuits and allows a larger step, at some cost in accuracy. Backward Euler (first order) is the most robust and damps the most. Used by ngspice runs and by the BetterSPICE engine. Choose a damped method when the run warns <code>W_TRAP_RINGING</code> (a numerical oscillation of the trapezoidal rule, explained in the Fix chapter).'],
   ['Start from initial conditions', 'No (DC operating point), Yes (ic values)', 'No (DC operating point)', 'Yes skips the DC operating point and starts capacitors and inductors at their <code>ic</code> values. Used by ngspice runs. The BetterSPICE engine starts from <code>ic</code> values when the circuit sets them. A circuit can set this, the method and ngspice options itself (' + ref('accurate#Settings saved in the circuit') + ').'],
 ])}
@@ -472,9 +530,10 @@ ${tbl(['Tool', 'What it does'], [
   ['Cursors', 'Cursor lines A and B with a readout (' + ref('scope#Cursors') + ').'],
   ['One pane per unit', 'On by default: volts, amps and decibels on separate panes with a shared time axis. Off: all traces on one pane.'],
   ['Fit', 'Resets the zoom.'],
+  ['Fit Y', 'On by default. Each pane\'s vertical axis fits the part of the run you have zoomed to, and follows zoom and pan. The scope\'s flags <b>Max</b>, <b>Fixed</b> and <b>Manual</b> show, and <b>Fit Y off</b> when it is off. Turn it off to keep the range of the whole run. It also sits in the plot menu under Scale, as <b>Fit Y to the zoomed view</b>, and is remembered.'],
   ['Export CSV', 'Saves the data: <code>transient.csv</code>, <code>bode.csv</code> or <code>operating-point.csv</code>. Very long results are thinned to 200 000 rows. The desktop asks where to save.'],
   ['PNG', 'Saves the plot with its legend as a picture.'],
-  ['All signals / Probes only', 'Plots every node voltage and part current the engine returned, up to 120, or only the probes. Turning it on reruns a probes-only transient in full.'],
+  ['All signals / Probes only', 'Works on any run. A run too long to keep every signal at every step keeps each one as the lowest and highest value of short time slices (a spike shorter than a slice still shows), with the probes at every step. Switching between All signals and Probes only never runs the analysis again. All signals opens a signal list beside the plot: a filter (several words, all must match), <b>V</b> or <b>I</b>, a click on a row to plot it or take it off, and Shift or Ctrl click to pick several. Each row shows the value at the pointer, else at the playhead, else at the end of the run. Drag rows onto a chart, or onto <b>New chart</b>. <b>Delete</b> takes a trace off. With more than 16 traces the hover box lists the ten nearest the pointer, and a plot of 100 or more traces stays quick.'],
   ['Remove N probed traces', 'Removes the traces you added by clicking the schematic.'],
 ])}
 <h3>Measurements</h3>
@@ -498,6 +557,9 @@ ${tbl(['Measurement', 'What it reads'], [
 <h3>Keep as reference</h3>
 <p><b>Keep as reference</b> in the Analysis toolbar keeps the transient, DC sweep or AC sweep on screen. Later runs of the same kind draw it dashed behind their own traces, and the hover readout shows the difference of each trace to it. <b>Clear reference</b> removes it. It is not saved with the circuit.</p>
 ${fig('ref-kept', 'An RC charge after the capacitor was changed: the first run kept as the dashed reference, and the readout with the difference to it.')}
+<h3>Fit Y in the Analysis view</h3>
+<p>With <b>Fit Y</b> on, zooming in time also rescales each pane vertically, so a small part of a large signal fills the pane. The button in the plot toolbar is lit, and a flag in the corner of the plot names the scale in use.</p>
+${fig('analysis-fit-y', 'A transient zoomed in with the wheel: Fit Y has rescaled the vertical axis to the part of the run in view.', '', { crop: [280, 84, 1000, 890] })}
 <h3>Working with the plot</h3>
 ${tbl(['Action', 'How'], [
   ['Read values', 'Hold the pointer over the plot. A line follows the pointer and a box lists every trace at that point, up to 16.'],

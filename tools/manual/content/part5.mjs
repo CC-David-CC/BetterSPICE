@@ -6,12 +6,15 @@ import { EXAMPLES, N } from './part1.mjs';
 
 // ------------------------------------------------------------------ import
 export const importCh = () => `
-<p>${m('File', 'Import KiCad / EasyEDA Pro…')} (${k('Ctrl+I')}), or Import in the toolbar, reads a schematic from another tool and opens it as a new circuit in its own tab.</p>
+<p>${m('File', 'Import KiCad / EasyEDA / LTspice…')} (${k('Ctrl+I')}), or Import in the toolbar, reads a schematic from another tool and opens it as a new circuit in its own tab.</p>
 ${tbl(['Tool', 'Files'], [
   ['KiCad 6 to 10', '<code>.kicad_sch</code>, <code>.kicad_pro</code>, or a <code>.zip</code> of the project'],
   ['EasyEDA Pro', '<code>.epro</code>, <code>.epro2</code>, or a local <code>.eprj</code>'],
+  ['LTspice', '<code>.asc</code>'],
 ])}
-${caution('Hierarchical KiCad designs.', 'Choose the project <code>.zip</code>. A <code>.kicad_sch</code> or <code>.kicad_pro</code> chosen on its own cannot bring its sub-sheet files with it. LTspice schematics (<code>.asc</code>) cannot be imported. LTspice models can, through the library.')}
+<p>An LTspice schematic comes in with its parts, wiring, symbols and SPICE models. Each part gets the model LTspice itself would use: the <code>.model</code> lines on the schematic, the files it includes and LTspice\'s standard libraries. Symbols come from the <code>.asy</code> files next to the schematic, or from an installed LTspice. A value such as <code>200</code> is 200 ohm, as in LTspice. LTspice hierarchical blocks and digital gates come in as boxes.</p>
+${fig('ltspice-import', 'LTspice\'s astable multivibrator example after the import, with probes on the two collectors, in Split view after a Simulate run.', '', { crop: [280, 84, 1000, 890] })}
+${caution('Hierarchical KiCad designs.', 'Choose the project <code>.zip</code>. A <code>.kicad_sch</code> or <code>.kicad_pro</code> chosen on its own cannot bring its sub-sheet files with it. LTspice models are also in the library.')}
 <h3>What the importer does</h3>
 ${steps([
   'Reads every symbol, wire, label, power flag, junction and sheet.',

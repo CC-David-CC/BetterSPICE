@@ -23,7 +23,7 @@
   },
   "menu-view": {
    "w": 920,
-   "h": 452,
+   "h": 463,
    "errors": []
   },
   "menu-place": {
@@ -32,8 +32,8 @@
    "errors": []
   },
   "menu-simulate": {
-   "w": 285,
-   "h": 412,
+   "w": 620,
+   "h": 274,
    "errors": []
   },
   "menu-analysis": {
@@ -53,7 +53,7 @@
   },
   "menu-help": {
    "w": 280,
-   "h": 292,
+   "h": 322,
    "errors": []
   },
   "palette": {
@@ -735,6 +735,66 @@
    "w": 480,
    "h": 140,
    "errors": []
+  },
+  "live-look-classic": {
+   "w": 1000,
+   "h": 654,
+   "errors": []
+  },
+  "live-look-new": {
+   "w": 1000,
+   "h": 654,
+   "errors": []
+  },
+  "library-showall": {
+   "w": 280,
+   "h": 600,
+   "errors": []
+  },
+  "insp-groups": {
+   "w": 320,
+   "h": 620,
+   "errors": []
+  },
+  "scope-suggest": {
+   "w": 1000,
+   "h": 354,
+   "errors": []
+  },
+  "setup-auto": {
+   "w": 760,
+   "h": 522,
+   "errors": []
+  },
+  "kick-offer": {
+   "w": 1000,
+   "h": 257,
+   "errors": []
+  },
+  "whatsnew": {
+   "w": 560,
+   "h": 718,
+   "errors": []
+  },
+  "live-quality": {
+   "w": 1000,
+   "h": 480,
+   "errors": []
+  },
+  "move-pins": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "ltspice-import": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "analysis-fit-y": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
   }
  },
  "regions": {
@@ -757,9 +817,9 @@
    "h": 50
   },
   "simgrp": {
-   "x": 1180.03125,
+   "x": 1016.71875,
    "y": 42.5,
-   "w": 280.796875,
+   "w": 416.859375,
    "h": 32
   },
   "library": {
@@ -801,11 +861,39 @@
  },
  "commands": [
   {
+   "id": "analysis.kickRun",
+   "label": "Simulate with a start-up kick",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "analysis.kickAlways",
+   "label": "Always kick oscillators",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
+   "id": "view.suggestProbes",
+   "label": "Suggest probes for circuits without any",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
    "id": "file.importReport",
    "label": "Import report…",
    "hotkey": "",
    "scope": "shell",
    "menu": "File"
+  },
+  {
+   "id": "help.whatsnew",
+   "label": "What's new",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Help"
   },
   {
    "id": "file.new",
@@ -872,7 +960,7 @@
   },
   {
    "id": "file.import",
-   "label": "Import KiCad / EasyEDA Pro…",
+   "label": "Import KiCad / EasyEDA / LTspice…",
    "hotkey": "Ctrl+I",
    "scope": "shell",
    "menu": "File"
@@ -979,6 +1067,20 @@
    "id": "part.assignModel",
    "label": "Assign model…",
    "hotkey": "Ctrl+M",
+   "scope": "shell",
+   "menu": "Edit"
+  },
+  {
+   "id": "part.movePins",
+   "label": "Move pins (edit symbol)…",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Edit"
+  },
+  {
+   "id": "part.builtinSymbol",
+   "label": "Use the built-in symbol",
+   "hotkey": "",
    "scope": "shell",
    "menu": "Edit"
   },
@@ -1203,6 +1305,20 @@
    "id": "view.vcolor",
    "label": "Orange and blue voltage colours (off: green and red)",
    "hotkey": "Ctrl+Shift+K",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.look.classic",
+   "label": "Live look: Classic (voltage colours scaled to the circuit, even dots)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.look.new",
+   "label": "Live look: New (one voltage scale from 1 mV to 1 kV, dots sized by current)",
+   "hotkey": "",
    "scope": "shell",
    "menu": "View"
   },
