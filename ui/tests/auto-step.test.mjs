@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 register('./ts-hooks.mjs', import.meta.url);
-const { autoMaxStep, niceDown, isAutoText, sourceScale, PTS_PER_SOURCE_PERIOD, PTS_PER_TIME_CONSTANT, PTS_PER_LC_PERIOD, PTS_PER_RUN, MAX_GUESSED_STEPS } = await import('../src/panels/analysis/autoStep.ts');
+const { autoMaxStep, niceDown, isAutoText, sourceScale, sourceEdges, codeFreq, codeFreqs, PTS_PER_SOURCE_PERIOD, PTS_PER_TIME_CONSTANT, PTS_PER_LC_PERIOD, PTS_PER_RUN, PTS_PER_EDGE, MAX_GUESSED_STEPS } = await import('../src/panels/analysis/autoStep.ts');
 const { setupProblem, unreadable } = await import('../src/panels/analysis/setup-check.ts');
 
 const near = (a, b, rel = 1e-9) => Math.abs(a - b) <= Math.abs(b) * rel;
@@ -151,4 +151,53 @@ test('the setup takes an empty maximum step as Auto, a bad one is still refused'
   assert.match(setupProblem('tran', { ...tran, maxStep: '-1u' }), /greater than zero/);
   // only the transient's maximum step can be left empty
   assert.match(setupProblem('tran', { ...tran, stop: '' }), /Stop time is not a number/);
+});
+
+test('a slow edge: a few points across it (a 1 ms rise in a 2 s run of a transistor switch)', () => {
+  // examples/transistor-amplifiers/transistor-switch-led without its saved step: at stop / 1000 = 2 ms the collector
+  // rose to 19.45 V on a 12 V supply (ngspice 19.43 V at that step, 11.2 V at 10 us); at 1 ms / 5 it reads 11.18 V
+  const parts = [part('VCC', 'vdc', { v: 12 }, [1, 0]), part('RC', 'res', { r: 470 }, [1, 2]), part('D1', 'led', {}, [2, 3]), part('Q1', 'npn', {}, [3, 4, 0]),
+    part('V1', 'vpulse', { v1: 0, v2: 3.3, width: 0.5, period: 1, rise: 1e-3, fall: 1e-3 }, [5, 0]), part('RB', 'res', { r: 5600 }, [5, 4])];
+  const a = autoMaxStep(parts, 2);
+  assert.equal(a.value, 1e-3 / PTS_PER_EDGE);
+  assert.equal(a.kind, 'source');
+  assert.match(words(a), /^5 points across the 1 ms rising edge of V1$/);
+  // the same pulse with sharp (1 ns) edges: the corners are breakpoints, the stop time sets the step
+  const sharp = parts.map(q => q.id === 'V1' ? { ...q, p: { ...q.p, rise: 1e-9, fall: 1e-9 } } : q);
+  assert.equal(autoMaxStep(sharp, 2).kind, 'stop');
+  // an edge left at its default is no slow edge
+  assert.deepEqual(sourceEdges(part('V1', 'vpulse', { period: 1, width: 0.5 }, [1, 0])), []);
+});
+
+test('a PWL source: its shortest ramp (a flat stretch is no ramp)', () => {
+  const e = sourceEdges(part('V1', 'vpwl', { points: [[0, 0], [1e-3, 0], [1.1e-3, 12], [0.5, 12], [0.6, 0]] }, [1, 0]));
+  assert.equal(e.length, 1);
+  assert.ok(near(e[0].s, 1e-4));
+  const a = autoMaxStep([part('V1', 'vpwl', { points: [[0, 0], [1e-3, 0], [1.1e-3, 12]] }, [1, 0]), part('R1', 'res', { r: 1e3 }, [1, 0])], 0.04);
+  assert.ok(near(a.value, 2e-5));
+  assert.match(words(a), /shortest ramp of V1/);
+});
+
+test('the PWM a microcontroller or a control block sets in its code', () => {
+  for (const [t, f] of [['25kHz', 25e3], ['5 kHz', 5e3], ['20000.0', 2e4], ['200e3', 2e5], ['1MHz', 1e6], ['1meg', 1e6], ['x', NaN]]) assert.ok(Object.is(codeFreq(t), f) || near(codeFreq(t), f), `${t} -> ${codeFreq(t)}`);
+  const mcu = code => part('U1', 'mcu', { code }, [1, 2, 0]);
+  assert.deepEqual(codeFreqs(mcu(['pin TACH = PA0 analog 12bit', 'pin GATE = PA8 pwm 5kHz', 'every(1ms) { duty(GATE, 0.5) }'].join('\n'))), [5e3]);
+  assert.deepEqual(codeFreqs(mcu('setup() { pwm(FAN, 25kHz, 0.4) }')), [25e3]);
+  assert.deepEqual(codeFreqs(mcu('loop() { analogWrite(LED, 128) }')), [490]);
+  assert.deepEqual(codeFreqs(mcu(['// pwm 99kHz is in a comment', 'loop() { }'].join('\n'))), []);
+  assert.deepEqual(codeFreqs(part('U1', 'ctrl', { code: 'fn step(s, t, ain) { pwm(0, 20000.0, 0.5); }' }, [1, 0])), [2e4]);
+  const a = autoMaxStep([part('U1', 'ctrl', { code: 'fn step(s, t, ain) { pwm(0, 20000.0, d); pwm(1, 20000.0, -d); }' }, [1, 2, 0]), part('R1', 'res', { r: 10 }, [1, 2])], 0.1);
+  assert.equal(a.value, 1 / 2e4 / PTS_PER_SOURCE_PERIOD);
+  assert.match(words(a), /^50 points per period of U1's 20 kHz PWM$/);
+});
+
+test('a transformer winding counts as an inductor (the Joule thief)', () => {
+  // examples/oscillators/joule-thief without its saved step: at the stop time / 1000 = 2 us it did not oscillate
+  // (collector swing 2 V, base 5 mV); 3.15 kHz with a 5 V swing at 1 us, 200 ns and 50 ns
+  const parts = [part('V1', 'vdc', { v: 1.2 }, [1, 0]), part('T1', 'xfmr', { lp: 1e-3, ratio: 1, k: 0.98 }, [1, 2, 1, 3]), part('R1', 'res', { r: 1e3 }, [3, 4]),
+    part('Q1', 'npn', {}, [2, 4, 0]), part('LED1', 'led', {}, [2, 0])];
+  const a = autoMaxStep(parts, 2e-3);
+  assert.equal(a.kind, 'rl');
+  assert.equal(a.value, 5e-8);
+  assert.match(words(a), /time constant of T1 and R1 \(1 µs\)/);
 });

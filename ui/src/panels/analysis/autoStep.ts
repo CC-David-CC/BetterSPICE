@@ -6,8 +6,16 @@
 // well; stop / 1000 (the command line's default) left a relaxation oscillator sitting still and a Wien bridge 0.7 %
 // slow. The step is the smallest of:
 //   - a period of a source (sine, square, pulse, function generator, a block's switching frequency) / 50
-//   - an RC time constant / 20, an LC period / 50 (parts sharing a net that moves) and the L / R of a series pair
+//   - an RC time constant / 20, an LC period / 50 (parts sharing a net that moves) and the L / R of a series pair;
+//     a transformer's windings count as inductors (a 1 mH Joule thief winding with its 1 k base resistor did not
+//     oscillate at the stop time / 1000 = 2 us; 3.15 kHz at 1 us and finer)
 //   - the stop time / 1000 (a smooth plot when nothing in the circuit sets a time scale)
+//   - a slow edge of a source (a pulse's rise or fall, a ramp of a PWL source) / 5: a step that ends inside a 1 ms
+//     ramp let a switch-off of a transistor lift its collector to 19 V on a 12 V supply (ngspice did the same at that
+//     step). An edge so short that it would ask for more than 50 000 steps is left to the breakpoints at its corners
+//     (the solver crosses it corner to corner, as a sharp edge)
+//   - the PWM frequency a microcontroller's or a control block's code sets (pwm 25kHz, pwm(0, 20000.0, d)) / 50,
+//     like a source: a 20 kHz bridge read at 100 us steps came back with the wrong waveform
 // and it is rounded down to a short number (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 of a decade). Time constants are guesses
 // from neighbouring parts, so they never ask for more than 50 000 steps over the stop time; a source's own period is
 // what the circuit is driven at and goes down to stop / 10 000 000 (the pre-run notice then says the run is long).
@@ -32,6 +40,7 @@ export const PTS_PER_SOURCE_PERIOD = 50;
 export const PTS_PER_TIME_CONSTANT = 20;
 export const PTS_PER_LC_PERIOD = 50;
 export const PTS_PER_RUN = 1000;
+export const PTS_PER_EDGE = 5;
 export const MAX_GUESSED_STEPS = 50_000;
 export const MAX_SOURCE_STEPS = 10_000_000;
 
@@ -46,6 +55,7 @@ function num(v: unknown): number {
   return NaN;
 }
 const pos = (x: number) => isFinite(x) && x > 0;
+const has = (p: Record<string, unknown>, k: string) => p[k] !== undefined && p[k] !== null && p[k] !== '';
 
 const SOURCES = new Set(['vsin', 'isin', 'vpulse', 'vsquare', 'vfunc', 'ifunc']);
 
@@ -69,6 +79,49 @@ export function sourceScale(part: StepPart): { s: number; pulse: boolean } | nul
   }
   if (pos(short) && short < period / 4) return { s: Math.max(2 * short, period / 50), pulse: true };
   return { s: period, pulse: false };
+}
+
+/** The slow edges of a source: a pulse's or square's rise and fall (when set), a PWL source's shortest ramp. */
+export function sourceEdges(part: StepPart): { s: number; what: string }[] {
+  const p = part.p ?? {}, out: { s: number; what: string }[] = [];
+  const edges = () => { for (const k of ['rise', 'fall']) { const v = num(p[k]); if (has(p, k) && pos(v)) out.push({ s: v, what: k === 'rise' ? 'rising edge' : 'falling edge' }); } };
+  if (part.type === 'vpulse' || part.type === 'vsquare') edges();
+  else if ((part.type === 'vfunc' || part.type === 'ifunc') && /^(square|sq)?$/i.test(String(p.wave ?? ''))) edges();
+  else if (part.type === 'vpwl' && Array.isArray(p.points)) {
+    let best = Infinity;
+    const pts = (p.points as unknown[]).filter((q): q is unknown[] => Array.isArray(q)).map(q => [num(q[0]), num(q[1])]).filter(q => isFinite(q[0]) && isFinite(q[1])).sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < pts.length; i++) { const dt = pts[i][0] - pts[i - 1][0]; if (dt > 0 && pts[i][1] !== pts[i - 1][1] && dt < best) best = dt; }
+    if (pos(best)) out.push({ s: best, what: 'shortest ramp' });
+  }
+  return out;
+}
+
+/** A frequency as code writes it: 25kHz, 1.5 MHz, 20000.0, 200e3 (NaN when it is no number). */
+export function codeFreq(text: string): number {
+  const m = /^([0-9]*\.?[0-9]+(?:e[+-]?[0-9]+)?)\s*(meg|[GMkm]?)\s*(hz)?$/i.exec(text.trim());
+  if (!m) return NaN;
+  const mult: Record<string, number> = { '': 1, k: 1e3, K: 1e3, M: 1e6, G: 1e9, m: 1e-3 };
+  const u = m[2].toLowerCase() === 'meg' ? 1e6 : mult[m[2]] ?? 1;
+  return Number(m[1]) * u;
+}
+
+/** The PWM frequencies the code of a microcontroller (pin X pwm 25kHz, pwm(X, 25kHz, d); analogWrite on its own is
+ *  490 Hz) or a control block (pwm(0, 20000.0, d), timer_pwm(0, 100e3, d)) sets, in Hz. */
+export function codeFreqs(part: StepPart): number[] {
+  if (part.type !== 'mcu' && part.type !== 'ctrl') return [];
+  const code = typeof part.p?.code === 'string' ? (part.p.code as string).replace(/\/\/[^\n]*/g, '') : '';
+  const out: number[] = [];
+  for (const m of code.matchAll(/\bpwm\s+([0-9][0-9.eE+-]*\s*[a-zA-Z]*)/g)) out.push(codeFreq(m[1]));
+  for (const m of code.matchAll(/\b(?:timer_)?pwm\s*\(\s*[^,()]+,\s*([0-9][0-9.eE+-]*\s*[a-zA-Z]*)\s*[,)]/g)) out.push(codeFreq(m[1]));
+  if (part.type === 'mcu' && !out.length && /\banalogWrite\s*\(/.test(code)) out.push(490);
+  return out.filter(pos);
+}
+
+/** The windings of a transformer (xfmr: p1, p2, s1, s2) as inductors: lp, and lp times ratio squared. */
+export function windings(q: StepPart): { l: number; nets: number[] }[] {
+  if (q.type !== 'xfmr' || q.nets.length < 4) return [];
+  const lp = num(q.p?.lp), ratio = num(q.p?.ratio), L = pos(lp) ? lp : 1e-3, k = pos(ratio) ? ratio : 1;
+  return [{ l: L, nets: [q.nets[0], q.nets[1]] }, { l: L * k * k, nets: [q.nets[2], q.nets[3]] }];
 }
 
 /** Nets that never move: ground and the far side of DC supplies tied to it (repeated through stacked supplies). */
@@ -115,6 +168,19 @@ export function autoMaxStep(parts: StepPart[], stop: number): AutoStep | null {
       reason: sc.pulse ? `${PTS_PER_SOURCE_PERIOD} points per ${t(sc.s)} of ${q.id}'s narrow pulse` : `${PTS_PER_SOURCE_PERIOD} points per period of ${q.id}'s ${hz(1 / sc.s)} ${what}`,
     });
   }
+  // a slow edge of a source: a few points across it (one shorter than the step is crossed like a sharp one)
+  for (const q of parts) for (const e of sourceEdges(q)) {
+    const step = e.s / PTS_PER_EDGE;
+    if (step < stop / MAX_GUESSED_STEPS) continue;
+    cands.push({ step, kind: 'source', parts: [q.id], reason: `${PTS_PER_EDGE} points across the ${t(e.s)} ${e.what} of ${q.id}` });
+  }
+  // the PWM a microcontroller's or control block's code drives
+  for (const q of parts) {
+    const fs = codeFreqs(q);
+    if (!fs.length) continue;
+    const f = Math.max(...fs);
+    cands.push({ step: 1 / f / PTS_PER_SOURCE_PERIOD, kind: 'source', parts: [q.id], reason: `${PTS_PER_SOURCE_PERIOD} points per period of ${q.id}'s ${hz(f)} PWM` });
+  }
   // time constants of the passive parts that share a net which moves
   const fixed = fixedNets(parts);
   const onNet = new Map<number, StepPart[]>();
@@ -136,6 +202,12 @@ export function autoMaxStep(parts: StepPart[], stop: number): AutoStep | null {
       const per = 2 * Math.PI * Math.sqrt(value(l, 'l', 1e-3) * C);
       cands.push({ step: per / PTS_PER_LC_PERIOD, kind: 'lc', parts: [l.id, c.id], reason: `${PTS_PER_LC_PERIOD} points per period of ${l.id} with ${c.id} (${hz(1 / per)})` });
     }
+    // a transformer's winding is an inductor too
+    for (const x of parts) for (const w of windings(x)) {
+      if (!w.nets.some(n => !fixed.has(n) && c.nets.includes(n))) continue;
+      const per = 2 * Math.PI * Math.sqrt(w.l * C);
+      cands.push({ step: per / PTS_PER_LC_PERIOD, kind: 'lc', parts: [x.id, c.id], reason: `${PTS_PER_LC_PERIOD} points per period of ${x.id} with ${c.id} (${hz(1 / per)})` });
+    }
   }
   // L / R only for a resistor in series with the inductor (a net with just the two): a resistor that merely shares a
   // node (a bias resistor beside an RF choke) is no time constant of it
@@ -148,6 +220,16 @@ export function autoMaxStep(parts: StepPart[], stop: number): AutoStep | null {
       if (!r) continue;
       const tau = L / value(r, 'r', 1000);
       cands.push({ step: tau / PTS_PER_TIME_CONSTANT, kind: 'rl', parts: [l.id, r.id], reason: `${PTS_PER_TIME_CONSTANT} points per time constant of ${l.id} and ${r.id} (${t(tau)})` });
+    }
+  }
+  for (const x of parts) for (const w of windings(x)) {
+    for (const n of new Set(w.nets)) {
+      if (fixed.has(n)) continue;
+      const on = onNet.get(n) ?? [];
+      const r = on.length === 2 ? on.find(o => o !== x && o.type === 'res') : undefined;
+      if (!r) continue;
+      const tau = w.l / value(r, 'r', 1000);
+      cands.push({ step: tau / PTS_PER_TIME_CONSTANT, kind: 'rl', parts: [x.id, r.id], reason: `${PTS_PER_TIME_CONSTANT} points per time constant of ${x.id} and ${r.id} (${t(tau)})` });
     }
   }
   let best: Cand = { step: stop / PTS_PER_RUN, kind: 'stop', parts: [], reason: `${PTS_PER_RUN} points over the stop time: no source or time constant in the circuit is faster` };
