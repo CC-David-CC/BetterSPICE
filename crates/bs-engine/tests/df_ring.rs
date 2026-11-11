@@ -93,11 +93,17 @@ fn switch_node_ring_flagged_only_when_the_step_cannot_resolve_it() {
     let fine = tran(&ckt, 20e-6, 1e-9).unwrap();
     assert!(extrema(&fine, "V(sw)") > 100, "the switch node does not ring: {}", extrema(&fine, "V(sw)"));
     assert!(!flagged(&fine), "{:?}", fine.diags);
-    let coarse = tran(&ckt, 20e-6, 1e-8).unwrap();
+    // the plain trapezoidal rule (the ringing guard off, as before 11 November): the unresolved ring alternates
+    let plain = SimOptions { trap_guard: false, ..SimOptions::default() };
+    let coarse = bs_engine::analysis::tran_with(&ckt, 20e-6, 1e-8, &plain).unwrap();
     let d = coarse.diags.iter().find(|d| d.code == "W_TRAP_RINGING").unwrap_or_else(|| panic!("an unresolved ring is expected to alternate: {:?}", coarse.diags));
     assert!(d.message.contains("two time steps") && d.fix.contains("Gear or Backward Euler") && d.fix.contains("tenth of its period"), "{d:?}");
     // Gear is second-order Gear now, not backward Euler
     assert!(!d.fix.contains("both as backward Euler"), "{d:?}");
+    // with the guard (the default) the alternation gets Gear-2 steps: no point-to-point oscillation left, a note instead
+    let guarded = tran(&ckt, 20e-6, 1e-8).unwrap();
+    assert!(!flagged(&guarded), "{:?}", guarded.diags);
+    assert!(guarded.diags.iter().any(|d| d.code == "W_TRAP_GEAR"), "{:?}", guarded.diags);
 }
 
 /// The advice in the message works: the example flagged by CE (joule-thief) is clean with Setup's Gear or Backward Euler (Gear is second-order

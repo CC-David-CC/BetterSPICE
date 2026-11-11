@@ -164,6 +164,7 @@ const WHY: Record<string, string> = {
   W_PART_SHORTED: 'Both pins of the part are on one net, so a wire runs across it and it does nothing.',
   W_ISO_TIED: 'Two grounds meant to be isolated are joined by a net.',
   W_TRAP_RINGING: 'The trapezoidal rule rings on stiff switching nodes. Gear integration removes it.',
+  W_TRAP_GEAR: 'The trapezoidal rule rang at a stiff node, so the engine took a few Gear steps there. The result needs nothing from you.',
   W_OVER_POWER: 'The power in the part is above the rating typed for it. Real parts overheat there.',
   W_OVER_VOLTAGE: 'The voltage across the part is above the rating typed for it. Real parts break down or age fast.',
   W_OVER_CURRENT: 'The current through the part is above the rating typed for it. Real parts overheat or saturate.',

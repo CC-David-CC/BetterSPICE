@@ -9,12 +9,12 @@ const TITLE: Record<string, string> = {
   E_PARSE: 'Unreadable', E_NUMERIC: 'Numeric error',
   W_MODEL_RETIRED: 'Retired model', W_LIVE_GENERIC: 'Generic in live view', W_LIVE_FAST: 'Averaged in live view',
   W_OVER_POWER: 'Over power rating', W_OVER_VOLTAGE: 'Over voltage rating', W_OVER_CURRENT: 'Over current rating', W_DIODE_ACROSS_SOURCE: 'Diode across source',
-  W_CONVERT: 'Converted model', W_TRAP_RINGING: 'Re-run with Gear', W_CONVERGENCE_AIDS: 'Convergence aids', W_SAVE_PROBES: 'Probes only',
+  W_CONVERT: 'Converted model', W_TRAP_RINGING: 'Re-run with Gear', W_TRAP_GEAR: 'Gear where it rang', W_CONVERGENCE_AIDS: 'Convergence aids', W_SAVE_PROBES: 'Probes only',
 };
 
 /** Diagnostics that say how a part or run was handled, not that something is wrong: the canvas shows them as a small
  *  muted tag instead of a warning box (the Diagnostics panel still lists them). */
-const NOTES = new Set(['W_CONVERT', 'W_LIVE_GENERIC', 'W_TRAP_RINGING', 'W_CONVERGENCE_AIDS', 'W_SAVE_PROBES']);
+const NOTES = new Set(['W_CONVERT', 'W_LIVE_GENERIC', 'W_TRAP_RINGING', 'W_TRAP_GEAR', 'W_CONVERGENCE_AIDS', 'W_SAVE_PROBES']);
 export function isNoteCode(code: string): boolean { return NOTES.has(code); }
 
 /** WCAG contrast ratio of white text on a background given as `#rgb`, `#rrggbb` or `rgb(r, g, b)`; null for anything else. */

@@ -240,6 +240,7 @@ impl Live {
             }
         }
         eng.start_tran(live_dt(c));
+        eng.ring_note_once = true;
         let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), sampler: None, logic: None, stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new(), fresh_edit: false, rescue: o.rescue, notes };
         l.init_readouts();
         // initial value of every digital channel at t = 0
@@ -444,6 +445,7 @@ impl Live {
             ne.op().map_err(|_| ())?;
         }
         ne.start_tran(live_dt(&c));
+        ne.ring_note_once = true;
         ne.t = self.eng.t;
         ne.opts = self.eng.opts.clone();
         self.eng = ne;
@@ -743,6 +745,7 @@ impl Live {
         }
         ne.init_from(&x);
         ne.start_tran(live_dt(c));
+        ne.ring_note_once = true;
         self.eng = ne;
         self.circuit = c.clone();
         self.circuit.diags = d;

@@ -336,7 +336,51 @@ pub struct Engine {
     pub stop_bp: f64,
     /// Linear circuits: key of the matrix the LU currently holds.
     lu_key: Option<(bool, u64, u64)>,
+    /// Trapezoidal ringing guard (on unless a caller turns it off): a charge or flux whose derivative zig-zags from one
+    /// accepted trapezoidal step to the next (see `watch_ringing`) gets the next steps in Gear-2, which damps it.
+    pub ring_guard: bool,
+    /// Per state: consecutive accepted trapezoidal steps at which its derivative reversed direction.
+    ring_run: Vec<u8>,
+    /// Per state: the largest |dq/dt| of the run so far (the scale an alternation is measured against).
+    ring_peak: Vec<f64>,
+    /// Per state: dq/dt two accepted steps back.
+    ring_prev: Vec<f64>,
+    /// Per state: the size of its last zig-zag (0 when the last step had none).
+    ring_amp: Vec<f64>,
+    /// Gear-2 steps left in the window the guard opened.
+    gear_left: u32,
+    /// What the guard did in this run.
+    pub ring: RingLog,
+    /// Put the guard's note into `diags` when it first opens a window (the live view, which has no end of run).
+    pub ring_note_once: bool,
 }
+
+/// What the trapezoidal ringing guard did in a run (`Engine::ring`).
+#[derive(Clone, Debug, Default)]
+pub struct RingLog {
+    /// Windows opened (each a few Gear-2 steps).
+    pub windows: u64,
+    /// Steps taken in Gear-2 because of the guard.
+    pub gear_steps: u64,
+    /// Time of the first and of the last window (s).
+    pub first: f64,
+    pub last: f64,
+    /// Part whose charge or flux rang first.
+    pub part: Option<usize>,
+}
+
+/// Consecutive accepted trapezoidal steps at which a derivative reverses direction that open a Gear-2 window. Two would
+/// also catch a ring sampled at three points per period; a signal the steps resolve never reverses three times in a
+/// row (under Gear-2 the ringing examples never reverse more than twice in a row).
+const RING_RUN: u8 = 3;
+/// Length of a Gear-2 window: BDF2 takes a stiff mode to nothing in about two steps.
+const RING_GEAR_STEPS: u32 = 4;
+/// Smallest alternation the guard acts on: of a charge's current (A) and of a flux's voltage (V). Below them the
+/// alternation is solver noise that moves nothing.
+const RING_FLOOR_I: f64 = 1e-6;
+const RING_FLOOR_V: f64 = 1e-3;
+/// ... and against the largest |dq/dt| the state had so far in the run.
+const RING_REL: f64 = 1e-3;
 
 /// Devices `reload_at_solution` loads again: the MOSFETs, whose `limvds` / `fetlim` hold a step from 0 V to the converged solution without
 /// the iteration noticing (every other device either keeps no state from the load or limits through `noncon`).
@@ -451,6 +495,14 @@ impl Engine {
             gear_c: [0.0; 3],
             stop_bp: f64::INFINITY,
             lu_key: None,
+            ring_guard: true,
+            ring_run: Vec::new(),
+            ring_peak: Vec::new(),
+            ring_prev: Vec::new(),
+            ring_amp: Vec::new(),
+            gear_left: 0,
+            ring: RingLog::default(),
+            ring_note_once: false,
         })
     }
 
@@ -1378,6 +1430,12 @@ impl Engine {
         self.delmin = if ms.is_finite() { (1e-11 * ms).min(self.opts.hmin) } else { self.opts.hmin };
         self.order1 = true;
         self.npts = 0;
+        self.gear_left = 0;
+        self.ring = RingLog::default();
+        self.ring_run.clear();
+        self.ring_peak.clear();
+        self.ring_prev.clear();
+        self.ring_amp.clear();
     }
 
     /// Change the max step (live dt edit).
@@ -1425,7 +1483,7 @@ impl Engine {
                 let d3 = (d2a - d2b) / (ts[0] - ts[3]);
                 // trapCoeff[1] = 1/12, del = sqrt(trtol tol / max(abstol, f |dd3|))
                 // BDF2's error constant at a constant step is 2/9 against the trapezoidal rule's 1/12
-                let e = (d3.abs() / 12.0 * if self.gear2 { 8.0 / 3.0 } else { 1.0 }).max(o.abstol);
+                let e = (d3.abs() / 12.0 * if self.gear2 || self.gear_left > 0 { 8.0 / 3.0 } else { 1.0 }).max(o.abstol);
                 if !e.is_finite() {
                     continue;
                 }
@@ -1444,6 +1502,115 @@ impl Engine {
         }
         self.lte_dev = who;
         best
+    }
+
+    /// The trapezoidal ringing guard, at the acceptance of a step (`trap`: the step used the trapezoidal rule; the states
+    /// still hold its derivative in `c[0]` and the previous step's in `c[1]`).
+    ///
+    /// The trapezoidal rule is A-stable but not L-stable: a stiff mode (a junction or MOSFET capacitance across a
+    /// conducting junction, a switch node driving an inductor) multiplies by about -1 every step instead of dying out.
+    /// The truncation check does not see it, since the alternating current sets its own tolerance (reltol |dq/dt|).
+    /// That alternation is no part of the circuit: in a regulator it feeds the loop (the interleaved buck's 5 kHz limit
+    /// cycle at a 20 ns step, 31 mV where Gear-2 and ngspice settle). A state rings here when its derivative reverses
+    /// direction at every accepted trapezoidal step (a zig-zag around whatever mean it has, larger than a floor) for
+    /// `RING_RUN` steps in a row: a signal the steps resolve never does that, only an oscillation of two steps' period,
+    /// numerical or a real ring far too fast for the step. Then the next `RING_GEAR_STEPS` steps use Gear-2 (BDF2,
+    /// L-stable: it takes a stiff mode to nothing), as Simulate's ngspice path re-runs a ringing run with Gear, and the
+    /// trapezoidal rule resumes. The state history serves both rules, so the switch needs no restart.
+    fn watch_ringing(&mut self, trap: bool, t: f64) {
+        let ns = self.st.kind.len();
+        if self.ring_run.len() != ns {
+            self.ring_run = vec![0; ns];
+            self.ring_peak = vec![0.0; ns];
+            self.ring_prev = self.st.c[1].clone();
+            self.ring_amp = vec![0.0; ns];
+        }
+        if !trap {
+            self.ring_run.iter_mut().for_each(|r| *r = 0);
+            self.ring_amp.iter_mut().for_each(|r| *r = 0.0);
+            self.ring_prev.copy_from_slice(&self.st.c[1]);
+            return;
+        }
+        let mut hit = None;
+        for i in 0..ns {
+            let (c0, c1, c2) = (self.st.c[0][i], self.st.c[1][i], self.ring_prev[i]);
+            self.ring_prev[i] = c1;
+            let pk = &mut self.ring_peak[i];
+            *pk = pk.max(c0.abs());
+            let floor = match self.st.kind[i] {
+                StKind::Charge => RING_FLOOR_I,
+                StKind::Flux => RING_FLOOR_V,
+            }
+            .max(RING_REL * *pk);
+            // a zig-zag: the derivative reverses direction at this point (around whatever mean it has), by more than the
+            // floor; for c = m + a (-1)^n the zig-zag (d1 - d2) / 4 is a
+            let (d1, d2) = (c0 - c1, c1 - c2);
+            let amp = 0.25 * (d1 - d2).abs();
+            let last = std::mem::replace(&mut self.ring_amp[i], 0.0);
+            if d1 * d2 < 0.0 && amp > floor {
+                self.ring_amp[i] = amp;
+                // A zig-zag that grows is an unstable mode, not a stiff one: the trapezoidal rule turns e^(lambda t) with
+                // lambda h > 2 into a growing alternation, and it is that growth that starts an oscillator from its
+                // equilibrium (a joule thief at a 1 us step). Gear-2 would damp it (BDF2 is stable far into the right
+                // half plane) and the oscillator would never start: only a zig-zag that does not grow is counted.
+                let r = &mut self.ring_run[i];
+                *r = if *r > 0 && amp > last { 0 } else { r.saturating_add(1) };
+                if *r >= RING_RUN && hit.is_none() {
+                    hit = Some(i);
+                }
+            } else {
+                self.ring_run[i] = 0;
+            }
+        }
+        if let Some(i) = hit {
+            self.ring_run.iter_mut().for_each(|r| *r = 0);
+            self.gear_left = RING_GEAR_STEPS;
+            if self.ring.windows == 0 {
+                self.ring.first = t;
+                self.ring.part = Some(self.st.owner[i]);
+            }
+            self.ring.windows += 1;
+            self.ring.last = t;
+            if self.ring_note_once && self.ring.windows == 1 {
+                if let Some(d) = self.ring_note(self.steps) {
+                    self.diags.push(d);
+                }
+            }
+        }
+    }
+
+    /// The guard's note for a run in which it opened a window (None when it did not), `steps` the run's accepted steps.
+    pub fn ring_note(&self, steps: u64) -> Option<Diag> {
+        let r = &self.ring;
+        if r.windows == 0 {
+            return None;
+        }
+        let who = r.part.map(|p| format!(" (first in {})", self.parts[p].id)).unwrap_or_default();
+        let more = if r.windows > 1 {
+            format!(
+                " It happened {} times between {} and {}: {} Gear steps in all, {:.1} % of the {} steps.",
+                r.windows,
+                eng(r.first, "s"),
+                eng(r.last, "s"),
+                r.gear_steps,
+                100.0 * r.gear_steps as f64 / steps.max(1) as f64,
+                steps
+            )
+        } else {
+            String::new()
+        };
+        let d = Diag::warning(
+            "W_TRAP_GEAR",
+            format!(
+                "Trapezoidal ringing detected at {}{who}: switched to Gear for {RING_GEAR_STEPS} steps.{more} The trapezoidal rule leaves a stiff node (a switching transistor or diode with its capacitance) alternating from step to step instead of settling. That is numerical, not the circuit, and it can upset a control loop or shift averages. Gear integration damps it, and the trapezoidal rule resumes after it.",
+                eng(r.first, "s")
+            ),
+            "Nothing to do. To run Gear throughout, set the integration method to Gear in Setup (F6).",
+        );
+        Some(match r.part {
+            Some(p) => d.with_parts(std::iter::once(self.parts[p].id.clone())),
+            None => d,
+        })
     }
 
     /// Advance one accepted step (with internal retries), following ngspice
@@ -1491,9 +1658,10 @@ impl Engine {
             let tn = self.t + h;
             let order2 = !self.order1 && !self.force_be;
             // Gear-2 needs two accepted charges behind it; the first steps after a restart are backward Euler (as the
-            // trapezoidal rule's are)
-            let gear = order2 && self.gear2 && self.npts >= 2 && self.times[0] > self.times[1];
-            let trap = order2 && !self.gear2;
+            // trapezoidal rule's are). A window of the ringing guard runs Gear-2 too.
+            let use_gear = self.gear2 || self.gear_left > 0;
+            let gear = order2 && use_gear && self.npts >= 2 && self.times[0] > self.times[1];
+            let trap = order2 && !use_gear;
             self.gear_c = if gear {
                 let h1 = self.times[0] - self.times[1];
                 let rho = h / h1;
@@ -1586,6 +1754,18 @@ impl Engine {
                 next_order1 = true;
             }
             // accept
+            if self.ring_guard && !self.gear2 && !self.force_be {
+                if self.gear_left > 0 && !trap {
+                    // a step of the guard's window (Gear-2, or backward Euler after a restart: both damp)
+                    self.gear_left -= 1;
+                    if gear {
+                        self.ring.gear_steps += 1;
+                    }
+                    self.watch_ringing(false, tn);
+                } else {
+                    self.watch_ringing(trap, tn);
+                }
+            }
             self.st.rotate();
             std::mem::swap(&mut self.x_prev, &mut self.x);
             self.x.copy_from_slice(&self.xg);

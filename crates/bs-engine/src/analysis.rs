@@ -156,6 +156,9 @@ pub struct SimOptions {
     pub rescue: bool,
     /// Slow, fine DC solve (see `Opts::patient`); set by the doctor.
     pub patient: bool,
+    /// The trapezoidal ringing guard (`Engine::ring_guard`): a few Gear-2 steps where the trapezoidal rule rings. On by
+    /// default; off only for a comparison with the plain trapezoidal rule.
+    pub trap_guard: bool,
 }
 
 impl Default for SimOptions {
@@ -175,6 +178,7 @@ impl Default for SimOptions {
             max_points: 0,
             rescue: true,
             patient: false,
+            trap_guard: true,
         }
     }
 }
@@ -208,6 +212,7 @@ impl SimOptions {
         };
         e.force_be = self.method == Method::Euler;
         e.gear2 = self.method == Method::Gear;
+        e.ring_guard = self.trap_guard;
     }
 }
 
@@ -501,6 +506,10 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
         }
     }
     w.diags = std::mem::take(&mut e.diags);
+    // the ringing guard's note: where the trapezoidal rule rang and how many steps ran in Gear
+    if let Some(d) = e.ring_note(n_steps) {
+        w.diags.push(d);
+    }
     let st = crate::stress::check_waves(c, &w);
     w.diags.extend(st);
     // every accepted point was kept and the trapezoidal rule was in use: look for point-to-point ringing
