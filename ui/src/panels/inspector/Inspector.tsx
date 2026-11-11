@@ -9,7 +9,7 @@ import { floored } from '@/state/sim';
 import { lastAuthor, rememberPref, showToast } from '@/state/ui';
 import { showModulePins, watchModule, moduleTarget } from '@/panels/modules/state';
 import { editSubcircuit, netOfPt, setProbeQuantity, setProbeTag, setProbeScope } from '@/editor/menu';
-import { eng, parseEng } from '@/shell/format';
+import { eng, engNum, parseEng } from '@/shell/format';
 import { potSplit } from '@/engine/pot';
 import { EngInput } from '@/shell/EngInput';
 import { Sym } from '@/panels/library/symbols';
@@ -18,7 +18,8 @@ import { openModelDialog, advancedDefs, hasVendorModel } from '@/panels/model/Mo
 import { quickKindOf } from '@/panels/model/quick';
 import { TlineExtra, TlineGeo, tlineDefs } from './tline';
 import { ParamSlider, liveStart, livePush, liveEnd } from './ParamSlider';
-import { ParamInput, ScrubLabel, SliderToggle, sliderShown } from './ParamInput';
+import { ParamInput, ScrubLabel, SliderToggle, sliderShown, ResetBtn, SubHead } from './ParamInput';
+import { differs, groupFields, groupOfKey } from './groups';
 import { hinted, isUnsetRaw, unsetText, yesNo } from './paramHints';
 import { uiRequest } from '@/editor/signals';
 
@@ -137,6 +138,17 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
   const slider = canSlide && sliderShown(part, d.key, !!d.main);
   // scrubbing the label: a live edit per step, one undo step per drag (several parts: one op for all of them)
   // (the key lives outside the render: every step re-renders the inspector, and a key kept in this closure was lost)
+  // the part's default: what it is placed with (its variant's, else its type's value), else the engine's own; a field
+  // that can be unset has none of its own (reset removes the key)
+  const vp = CATALOG[part.type]?.variantParams?.[part.variant ?? ''] ?? {}, cp = CATALOG[part.type]?.params ?? {};
+  const placed = [d.key, d.canon].map(k => (k ? vp[k] ?? cp[k] : undefined)).find(x => x !== undefined);
+  const dflt: unknown = placed ?? (ut !== undefined ? undefined : d.def);
+  const changedOf = (p: Part) => !(ut !== undefined && isUnsetRaw(p.p?.[d.key])) && differs(p.p?.[d.key], dflt);
+  // (a vendor model's values are that part's own: no reset to the generic part's)
+  const changed = !part.p?.model && (many ?? [part]).some(changedOf);
+  const dfltText = dflt === undefined ? (ut ?? '') : typeof dflt === 'number' ? (isFinite(dflt) ? engNum(dflt, d.unit ?? '', 4) : '∞') : String(dflt);
+  const reset = () => applyOps((many ?? [part]).filter(changedOf).map(p => ({ op: 'set' as const, id: p.id, key: d.key, value: dflt })), 'user',
+    { summary: `${d.label} of ${(many ?? [part]).map(p => p.id).join(', ')} back to the default${dfltText ? ` (${dfltText})` : ''}` });
   const scrub = many
     ? { onStart: () => { groupScrubKey = `scrub:group:${++scrubSeq}`; }, onLive: (x: number) => applyOps(many.map(p => ({ op: 'set' as const, id: p.id, key: d.key, value: x })), 'user', { merge: groupScrubKey, mergeAny: true, summary: `${d.label} of ${many.map(p => p.id).join(', ')}` }), onEnd: () => {} }
     : { onStart: () => liveStart(`${part.id}.${d.key}`), onLive: (x: number) => livePush(part.id, d.key, x), onEnd: () => liveEnd() };
@@ -145,8 +157,9 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
       <div class="insp-lc">
         <ScrubLabel htmlFor={`f-${d.key}`} text={d.label} def={d} v={mixed ? NaN : v} check={check} {...scrub} />
         {canSlide && !d.main && <SliderToggle part={part} k={d.key} label={d.label} on={slider} />}
+        {changed && <ResetBtn label={d.label} dflt={dfltText} onReset={reset} />}
       </div>
-      <ParamInput id={`f-${d.key}`} label={d.label} def={d} value={mixed ? 'mixed' : raw === '' ? '' : isFinite(v) ? String(v) : '∞'} onChange={x => set(x)} onUnset={ut !== undefined ? () => set(undefined) : undefined} check={check} />
+      <ParamInput id={`f-${d.key}`} label={d.label} def={d} value={mixed ? 'mixed' : raw === '' ? '' : isFinite(v) ? String(v) : '∞'} onChange={x => set(x)} onUnset={ut !== undefined ? () => set(undefined) : undefined} check={check} hint={dfltText} />
       {slider && <ParamSlider part={part} k={d.key} label={d.label} v={v} unit={d.unit} dmin={d.min} dmax={d.max} def={typeof (typical?.[d.key] ?? d.def) === 'number' ? Number(typical?.[d.key] ?? d.def) : undefined} />}
       {d.note && <span class="insp-note">{d.note}</span>}
     </div>
@@ -270,7 +283,9 @@ export function Inspector() {
             )}
             <TlineGeo part={part} />
             {part.type === 'xfmr_wdg' && !group && <XfmrEditor part={part} />}
-            {part.type === 'wireseg' ? <WireFields part={part} /> : PREVIEW_TYPES.has(part.type) ? <SourceFields part={part} /> : shownDefs(tl ?? basicDefs(part.type, part.variant, defs)).map(d => <Field key={d.key} part={part} d={d} all={group ?? (domParts && d.key !== 'net' ? domParts : undefined)} />)}
+            {part.type === 'wireseg' ? <WireFields part={part} /> : PREVIEW_TYPES.has(part.type) ? <SourceFields part={part} /> : groupFields(shownDefs(tl ?? basicDefs(part.type, part.variant, defs)), d => groupOfKey(part.type, part.variant, d.canon ?? d.key, d.group)).map(g => [
+              g.group ? <SubHead key={'h:' + g.group} title={g.group} /> : null,
+              ...g.items.map(d => <Field key={d.key} part={part} d={d} all={group ?? (domParts && d.key !== 'net' ? domParts : undefined)} />)])}
             <TlineExtra part={part} />
             {part.type === 'xfmr_wdg' && !group && <XfmrCalc part={part} />}
             {part.type === 'cmc' && !group && <CmcCurves part={part} />}

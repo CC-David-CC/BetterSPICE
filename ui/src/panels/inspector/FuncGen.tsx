@@ -2,13 +2,16 @@
 // the same waveform code the engines use (engine/funcgen.ts), and the fields that apply to the chosen waveform.
 import { setParam, type Part } from '@/shell/adapters';
 import * as C from '@/state/circuit';
-import { eng, parseEng } from '@/shell/format';
+import { eng, engNum, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
 import { FUNC_WAVES, FUNC_LEVELS, funcShape, funcWaveOf, type FuncWave } from '@/engine/funcgen';
 import { sourceWave, wavePoints, batteryVoc, batCells, batR } from '@/engine/sourcewave';
 import { CATALOG } from '@/editor';
 import { ParamSlider, liveStart, livePush, liveEnd } from './ParamSlider';
-import { ParamInput, ScrubLabel, SliderToggle, sliderShown } from './ParamInput';
+import { useState } from 'preact/hooks';
+import { ParamInput, ScrubLabel, SliderToggle, sliderShown, ResetBtn, SubHead, NudgeHint } from './ParamInput';
+import { differs, groupFields, groupOfKey } from './groups';
+import { nudge } from './nudge';
 import { hinted } from './paramHints';
 import type { ParamDef } from './params';
 import { PwlEditor } from './PwlEditor';
@@ -51,22 +54,55 @@ export function WavePreview({ part }: { part: Part }) {
   );
 }
 
+/** The value a source's field goes back to: the one the part is placed with (its variant's, else its type's), else `def`. */
+function placedDefault(part: Part, k: string, def: number): unknown {
+  return CATALOG[part.type]?.variantParams?.[part.variant ?? '']?.[k] ?? CATALOG[part.type]?.params?.[k] ?? def;
+}
+
 function Num({ part, k, label, unit, def, scale = 1, main = false }: { part: Part; k: string; label: string; unit: string; def: number; scale?: number; main?: boolean }) {
-  const raw = part.p?.[k] ?? CATALOG[part.type]?.params?.[k] ?? def;
+  const dflt = placedDefault(part, k, def);
+  const raw = part.p?.[k] ?? dflt;
   const v = (typeof raw === 'number' ? raw : parseEng(String(raw))) * scale;
   // standard values and refused values are in SI units: only for an unscaled field (duty in % steps by 1 %)
   const d: ParamDef = scale === 1 ? hinted(part.type, { key: k, label, unit, def }) : { key: k, label, unit, def: def * scale, step: 1, limit: { ge: 0, le: 100 } };
   const slider = isFinite(v) && sliderShown(part, k, main);
   const check = (x: number) => paramRefusal(part, k, x / scale);
+  const dn = typeof dflt === 'number' ? dflt : parseEng(String(dflt));
+  const dfltText = isFinite(dn) ? engNum(Number((dn * scale).toPrecision(6)), unit, 4) : String(dflt);
+  const changed = differs(part.p?.[k], dflt);
   return (
     <div class={'insp-field' + (main ? ' main' : '')}>
       <div class="insp-lc">
         <ScrubLabel htmlFor={`fg-${k}`} text={label} def={d} v={v} check={check} onStart={() => liveStart(`${part.id}.${k}`)} onLive={x => livePush(part.id, k, x / scale)} onEnd={liveEnd} />
         {isFinite(v) && !main && <SliderToggle part={part} k={k} label={label} on={slider} />}
+        {changed && <ResetBtn label={label} dflt={dfltText} onReset={() => C.applyOps({ op: 'set', id: part.id, key: k, value: dflt }, 'user', { summary: `${label} of ${part.id} back to the default (${dfltText})` })} />}
       </div>
       <ParamInput id={`fg-${k}`} label={label} def={d} value={isFinite(v) ? String(Number(v.toPrecision(6))) : String(def * scale)}
-        onChange={x => { if (isFinite(x)) setParam(part.id, k, x / scale); }} check={check} />
+        onChange={x => { if (isFinite(x)) setParam(part.id, k, x / scale); }} check={check} hint={dfltText} />
       {slider && <ParamSlider part={part} k={k} label={label} v={v / scale} unit={unit} scale={scale} def={def} />}
+    </div>
+  );
+}
+
+/** The function generator's DC offset, always there (it was hidden until Levels was set to Custom): typing one switches
+ *  Levels to Custom in the same undo step; From 0 and Centred stay as one-click presets that set it. Reset puts the
+ *  part's own Levels back. */
+function OffsetField({ part, unit, mid, levels, slider }: { part: Part; unit: string; mid: number; levels: string; slider: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const dfltLevels = String(CATALOG[part.type]?.params?.levels ?? 'from0');
+  const dfltName = FUNC_LEVELS.find(l => l.id === dfltLevels)?.label ?? dfltLevels;
+  return (
+    <div class="insp-field">
+      <div class="insp-lc">
+        <label class="insp-lab" for="fg-offset">DC offset (mid level)</label>
+        <SliderToggle part={part} k="offset" label="DC offset" on={slider} />
+        {levels !== dfltLevels && <ResetBtn label="DC offset" dflt={`Levels ${dfltName}`} onReset={() => C.applyOps([{ op: 'set', id: part.id, key: 'levels', value: dfltLevels }, { op: 'set', id: part.id, key: 'offset', value: undefined }], 'user', { summary: `${part.id} levels back to ${dfltName}` })} />}
+      </div>
+      <EngInput id="fg-offset" class="input insp-in" label="DC offset" unit={unit} value={String(Number(mid.toPrecision(6)))} onEditing={setEditing}
+        nudge={(x, dir, keys) => nudge(x, dir, keys)}
+        onChange={s => { const x = parseEng(s); if (isFinite(x)) C.applyOps([{ op: 'set', id: part.id, key: 'offset', value: x }, { op: 'set', id: part.id, key: 'levels', value: 'custom' }], 'user', { summary: `${part.id} DC offset ${eng(x, unit)}` }); }} />
+      {editing && <NudgeHint dflt={`Levels ${dfltName}`} />}
+      {slider && <ParamSlider part={part} k="offset" label="DC offset" v={mid} unit={unit} def={0} also={{ levels: 'custom' }} />}
     </div>
   );
 }
@@ -93,19 +129,15 @@ export function FuncGenFields({ part }: { part: Part }) {
       </div>
       <WavePreview part={part} />
       <div class="fg-sum">{eng(lo, unit)} … {eng(hi, unit)}{wave === 'square' || wave === 'triangle' ? ` · duty ${Math.round(Number(p.duty ?? 0.5) * 1000) / 10} %` : ''}</div>
+      {/* Timing first: the frequency is the main field, its slider stays at the top */}
+      <SubHead title="Timing" aside={`${eng(Number(p.freq ?? 1e3), 'Hz')}${wave === 'square' ? `, ${Math.round(Number(p.duty ?? 0.5) * 1000) / 10} % duty` : ''}`} />
       <Num part={part} k="freq" label="Frequency" unit="Hz" def={1e3} main />
+      {(wave === 'square' || wave === 'triangle') && <Num part={part} k="duty" label={wave === 'square' ? 'Duty cycle (high time)' : 'Symmetry (rising part)'} unit="%" def={0.5} scale={100} />}
+      <Num part={part} k="phase" label="Phase" unit="°" def={0} />
+      <Num part={part} k="delay" label="Start delay" unit="s" def={0} />
+      <SubHead title="Levels" aside={`${eng(lo, unit)} to ${eng(hi, unit)}`} />
       <Num part={part} k={ppKey} label="Amplitude (peak to peak)" unit={unit} def={current ? 2e-3 : 5} />
-      {/* the DC offset is always there (it was hidden until Levels was set to Custom): typing one switches Levels to
-          Custom in the same undo step; From 0 and Centred stay as one-click presets that set it */}
-      <div class="insp-field">
-        <div class="insp-lc">
-          <label class="insp-lab" for="fg-offset">DC offset (mid level)</label>
-          <SliderToggle part={part} k="offset" label="DC offset" on={offsetSlider} />
-        </div>
-        <EngInput id="fg-offset" class="input insp-in" label="DC offset" unit={unit} value={String(Number(mid.toPrecision(6)))}
-          onChange={s => { const x = parseEng(s); if (isFinite(x)) C.applyOps([{ op: 'set', id: part.id, key: 'offset', value: x }, { op: 'set', id: part.id, key: 'levels', value: 'custom' }], 'user', { summary: `${part.id} DC offset ${eng(x, unit)}` }); }} />
-        {offsetSlider && <ParamSlider part={part} k="offset" label="DC offset" v={mid} unit={unit} def={0} also={{ levels: 'custom' }} />}
-      </div>
+      <OffsetField part={part} unit={unit} mid={mid} levels={levels} slider={offsetSlider} />
       <div class="insp-field">
         <label class="insp-lab" for="fg-levels">Levels</label>
         <select id="fg-levels" class="input" value={levels} onChange={e => {
@@ -117,11 +149,9 @@ export function FuncGenFields({ part }: { part: Part }) {
           {FUNC_LEVELS.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
         </select>
       </div>
-      {(wave === 'square' || wave === 'triangle') && <Num part={part} k="duty" label={wave === 'square' ? 'Duty cycle (high time)' : 'Symmetry (rising part)'} unit="%" def={0.5} scale={100} />}
+      {(wave === 'square' || wave === 'sawtooth') && <SubHead title="Edges" />}
       {wave === 'square' && <Num part={part} k="rise" label="Rise time" unit="s" def={1e-9} />}
       {(wave === 'square' || wave === 'sawtooth') && <Num part={part} k="fall" label="Fall time" unit="s" def={wave === 'sawtooth' ? 1 / Number(p.freq || 1e3) / 1000 : 1e-9} />}
-      <Num part={part} k="phase" label="Phase" unit="°" def={0} />
-      <Num part={part} k="delay" label="Start delay" unit="s" def={0} />
     </div>
   );
 }
@@ -196,10 +226,32 @@ export function SourceFields({ part }: { part: Part }) {
   if (part.type === 'vfunc' || part.type === 'ifunc') return <FuncGenFields part={part} />;
   if (part.type === 'battery') return <BatteryFields part={part} />;
   const defs = SOURCE_DEFS[part.type];
+  // Levels, Timing and Edges headings (groups.ts: only where there are enough fields to need them)
+  const groups = defs ? groupFields(defs, ([k]) => groupOfKey(part.type, part.variant, k)) : [];
   return (
     <div class="fg">
       <WavePreview part={part} />
-      {part.type === 'vpwl' ? <><PwlEditor part={part} /><PwlTiming part={part} /></> : defs?.map(([k, label, unit, def, scale]) => <Num key={k} part={part} k={k} label={label} unit={unit} def={def} scale={scale} main={k === (MAIN_KEY[part.type] ?? defs[0][0])} />)}
+      {part.type === 'vpwl' ? <><PwlEditor part={part} /><PwlTiming part={part} /></> : groups.map(g => [
+        g.group ? <SubHead key={'h:' + g.group} title={g.group} aside={sourceAside(part, g.group)} /> : null,
+        ...g.items.map(([k, label, unit, def, scale]) => <Num key={k} part={part} k={k} label={label} unit={unit} def={def} scale={scale} main={k === (MAIN_KEY[part.type] ?? defs[0][0])} />)])}
     </div>
   );
+}
+
+/** What a source's heading sums up at its right: Levels "0 V to 5 V", Timing "82 kHz, 81.9 % duty". */
+function sourceAside(part: Part, group: string): string | undefined {
+  const p = { ...(CATALOG[part.type]?.params ?? {}), ...(part.p ?? {}) } as Record<string, unknown>;
+  const n = (k: string, d: number) => { const x = p[k]; const v = typeof x === 'number' ? x : x === undefined || x === '' ? d : parseEng(String(x)); return isFinite(v) ? v : d; };
+  const unit = part.type.startsWith('i') ? 'A' : 'V';
+  const pct = (x: number) => `${Math.round(x * 1000) / 10} % duty`;
+  if (group === 'Levels') {
+    const [lo, hi] = part.type === 'vsquare' ? [n('vlo', 0), n('vhi', 5)] : part.type === 'vpulse' ? [n('v1', 0), n('v2', 5)]
+      : [n('offset', 0) - Math.abs(n('amp', part.type === 'isin' ? 1e-3 : 5)), n('offset', 0) + Math.abs(n('amp', part.type === 'isin' ? 1e-3 : 5))];
+    return `${eng(Math.min(lo, hi), unit)} to ${eng(Math.max(lo, hi), unit)}`;
+  }
+  if (group === 'Timing') {
+    if (part.type === 'vpulse') { const per = n('period', 1e-5); return per > 0 ? `${eng(1 / per, 'Hz')}, ${pct(n('width', 5e-6) / per)}` : undefined; }
+    return `${eng(n('freq', part.type === 'vsquare' ? 1e3 : 50), 'Hz')}${part.type === 'vsquare' ? `, ${pct(n('duty', 0.5))}` : ''}`;
+  }
+  return undefined;
 }

@@ -1,0 +1,11 @@
+/* Inspector additions (ParamInput.tsx): headings over runs of fields, the reset beside a changed value, the key hint
+   under the field in use */
+.insp-sub { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 6px; color: var(--faint); font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+.insp-sub:first-child { margin-top: 0; }
+.insp-sub-x { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0; text-transform: none; font-weight: 500; font-variant-numeric: tabular-nums; }
+.insp-rs { flex: none; width: 20px; height: 18px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-surface); background: none; color: var(--muted); cursor: pointer; }
+.insp-lab + .insp-rs { margin-left: auto; }
+.insp-rs:hover { color: var(--accent-text); }
+.insp-rs:focus-visible { outline: 1px solid var(--accent); }
+.pi-hint { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin-top: -1px; color: var(--muted); font-size: 11px; line-height: 16px; }
+.pi-hint kbd { min-width: 16px; padding: 0 4px; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: var(--raised); color: var(--text); font: 500 10px/14px var(--font-sans); text-align: center; }

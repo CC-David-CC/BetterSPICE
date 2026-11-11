@@ -24,6 +24,8 @@ interface Props {
    *  entry, ∞ / inf or "auto" calls onUnset */
   unset?: string;
   onUnset?: () => void;
+  /** Up / Down (and Alt + wheel): the next value for the keys held, in place of the default step (the Inspector's nudge) */
+  nudge?: (v: number, dir: 1 | -1, keys: { shift: boolean; ctrl: boolean }) => number;
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -86,7 +88,7 @@ export function invalidReason(text: string, unit: string, validate?: (v: number)
   return validate?.(v) ?? null;
 }
 
-export function EngInput({ value, unit = '', onChange, class: cls = 'input', label, id, width, step, presets, validate, onInvalid, onEditing, unset, onUnset }: Props) {
+export function EngInput({ value, unit = '', onChange, class: cls = 'input', label, id, width, step, presets, validate, onInvalid, onEditing, unset, onUnset, nudge }: Props) {
   const [edit, setEditState] = useState<string | null>(null);
   // the text being typed, read synchronously: the unmount commit and a blur fired by the removal must not both apply it
   const editRef = useRef<string | null>(null);
@@ -122,12 +124,12 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
     if (parseEng(out) !== parseEng(value)) onChange(out);
   };
   /** Up / Down / PageUp / PageDown / Alt+wheel: the new value is applied at once and stays selected for the next step */
-  const stepBy = (dir: 1 | -1, mods: { fine?: boolean; decade?: boolean; preset?: boolean }) => {
+  const stepBy = (dir: 1 | -1, mods: { fine?: boolean; decade?: boolean; preset?: boolean; keys?: { shift: boolean; ctrl: boolean } }) => {
     const { value, unit, validate, onChange } = props.current;
     const cur = parseValue(editRef.current ?? value, unit);
     const base = isFinite(cur) ? cur : parseEng(value);
     if (!isFinite(base)) return;
-    const nv = mods.preset && presets?.length ? nextPreset(base, dir, presets) ?? base : stepValue(base, dir, { step, fine: mods.fine, decade: mods.decade || (mods.preset && !presets?.length) });
+    const nv = mods.keys && nudge ? nudge(base, dir, mods.keys) : mods.preset && presets?.length ? nextPreset(base, dir, presets) ?? base : stepValue(base, dir, { step, fine: mods.fine, decade: mods.decade || (mods.preset && !presets?.length) });
     if (nv === base || validate?.(nv)) return;
     const t = editText(String(nv), unit);
     if (editRef.current !== null) { setEdit(t); startText.current = t; selectAll.current = true; }
@@ -140,7 +142,7 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
       onFocus={e => { cancelled.current = false; selectAll.current = true; focusClick.current = true; const t = editText(value, unit); startText.current = t; setEdit(t); props.current.onEditing?.(true); (e.currentTarget as HTMLInputElement).select(); }}
       onMouseUp={e => { if (focusClick.current) { focusClick.current = false; e.preventDefault(); } }}
       onInput={e => { focusClick.current = false; setEdit((e.currentTarget as HTMLInputElement).value); }}
-      onWheel={e => { if (!e.altKey || !isFinite(parseEng(props.current.value))) return; e.preventDefault(); stepBy(e.deltaY < 0 ? 1 : -1, { fine: e.shiftKey, decade: e.ctrlKey }); }}
+      onWheel={e => { if (!e.altKey || !isFinite(parseEng(props.current.value))) return; e.preventDefault(); stepBy(e.deltaY < 0 ? 1 : -1, { fine: e.shiftKey, decade: e.ctrlKey, keys: { shift: e.shiftKey, ctrl: e.ctrlKey } }); }}
       onBlur={() => {
         const text = editRef.current;
         setEdit(null);
@@ -153,7 +155,7 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
         focusClick.current = false;
         if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
         else if (e.key === 'Escape') { cancelled.current = true; setEdit(null); (e.currentTarget as HTMLInputElement).blur(); }
-        else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.altKey && isFinite(parseEng(props.current.value))) { e.preventDefault(); stepBy(e.key === 'ArrowUp' ? 1 : -1, { fine: e.shiftKey, decade: e.ctrlKey || e.metaKey }); }
+        else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.altKey && isFinite(parseEng(props.current.value))) { e.preventDefault(); stepBy(e.key === 'ArrowUp' ? 1 : -1, { fine: e.shiftKey, decade: e.ctrlKey || e.metaKey, keys: { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey } }); }
         else if ((e.key === 'PageUp' || e.key === 'PageDown') && isFinite(parseEng(props.current.value))) { e.preventDefault(); stepBy(e.key === 'PageUp' ? 1 : -1, { preset: true }); }
         e.stopPropagation();
       }} />

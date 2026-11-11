@@ -10,6 +10,8 @@ import { EngInput, stepValue } from '@/shell/EngInput';
 import { engNum, parseEng } from '@/shell/format';
 import type { ParamDef } from './params';
 import { limitReason, presetValues, sliderDefaultOn, unsetText } from './paramHints';
+import { nudge } from './nudge';
+import './inspector-extra.css';
 
 interface InputProps {
   id: string; label: string; def: ParamDef;
@@ -21,10 +23,13 @@ interface InputProps {
   onUnset?: () => void;
   /** why a value is refused beyond def.limit (the engine's own range for this part: paramRefusal), or null */
   check?: (v: number) => string | null;
+  /** the field's default as text ("1 kHz"): while the field is in use a short line under it says what the keys do
+   *  and what the default is (the Inspector; All parameters says it once at the top) */
+  hint?: string;
 }
 
 /** The field's input and, under the row, why the text typed cannot be used. Renders two grid items. */
-export function ParamInput({ id, label, def, value, onChange, class: cls = 'input insp-in', onUnset, check }: InputProps) {
+export function ParamInput({ id, label, def, value, onChange, class: cls = 'input insp-in', onUnset, check, hint }: InputProps) {
   const [why, setWhy] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const unit = def.unit ?? '';
@@ -36,12 +41,38 @@ export function ParamInput({ id, label, def, value, onChange, class: cls = 'inpu
       <div class={'pi' + (presets.length ? ' has-pre' : '') + (editing && unit && unit !== 'm' ? ' has-unit' : '')}>
         <EngInput id={id} class={cls} label={label} unit={unit} value={value} step={def.step} presets={presets.length ? presets : undefined}
           validate={x => limitReason(def.limit, x, unit) ?? check?.(x) ?? null} onInvalid={setWhy} onEditing={setEditing} unset={onUnset ? unsetText(def) : undefined} onUnset={onUnset}
+          nudge={(x, dir, keys) => nudge(x, dir, keys, { step: def.step, limit: def.limit })}
           onChange={s => onChange(parseEng(s))} />
         {editing && unit && unit !== 'm' && <span class="pi-unit" aria-hidden="true">{unit}</span>}
         {presets.length > 0 && <PresetMenu label={label} unit={unit} v={v} values={presets} onPick={onChange} />}
       </div>
       {why && <div class="pi-err" role="alert">{why}</div>}
+      {editing && hint !== undefined && !why && <NudgeHint dflt={hint} />}
     </>
+  );
+}
+
+/** Under the field in use: what Up / Down do and the field's default. */
+export function NudgeHint({ dflt }: { dflt: string }) {
+  return (
+    <div class="pi-hint">
+      <kbd>↑</kbd><kbd>↓</kbd> one step · <kbd>Shift</kbd> ×10 · <kbd>Ctrl</kbd> fine{dflt ? <> · default {dflt}</> : null}
+    </div>
+  );
+}
+
+/** A small heading over a run of fields (Levels, Timing, Edges), with a summary at its right. */
+export function SubHead({ title, aside }: { title: string; aside?: string }) {
+  return <div class="insp-sub" role="heading" aria-level={4}><span>{title}</span>{aside ? <span class="insp-sub-x">{aside}</span> : null}</div>;
+}
+
+/** Beside a changed value's label: puts the default back (one undo step). */
+export function ResetBtn({ label, dflt, onReset }: { label: string; dflt: string; onReset: () => void }) {
+  const what = `back to the default${dflt ? `, ${dflt}` : ''}`;
+  return (
+    <button type="button" class="insp-rs" title={what.replace(/^./, c => c.toUpperCase())} aria-label={`${label}: ${what}`} onClick={onReset}>
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5h5a3 3 0 0 1 0 6H5M4.5 2.5l-2 2 2 2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" /></svg>
+    </button>
   );
 }
 
