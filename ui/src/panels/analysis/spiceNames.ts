@@ -100,7 +100,13 @@ export function probeVectors(probes: BscProbe[], d: BscDoc, map: NetMap | null):
   const out: string[] = [];
   const elems = spiceElems(d.parts);
   for (const p of probes) {
-    if (p.kind === 'i') { const e = p.part && elems.get(p.part); if (e) out.push(`I(${e})`); continue; }
+    if (p.kind === 'i') {
+      // a pin of a multi-pin part by its number from 1: the run taps that pin (bs_models::accurate::pin_taps)
+      const part = p.part ? d.parts.find(q => q.id === p.part) : undefined;
+      const k = typeof p.pin === 'number' && Number.isInteger(p.pin) && p.pin >= 0 ? p.pin : 0;
+      if (part && part.pins.length > 2) { const n = `I(${part.id}.${k + 1})`; if (!out.includes(n)) out.push(n); continue; }
+      const e = p.part && elems.get(p.part); if (e) out.push(`I(${e})`); continue;
+    }
     for (const n of [v(p.at), p.kind === 'vd' ? v(p.ref) : null]) if (n && !out.includes(n)) out.push(n);
   }
   return out;

@@ -225,6 +225,145 @@ pub fn prepare_accurate_ac(c: &Circuit, base_dir: &Path, ac_source: Option<&str>
 /// Models whose raw text ngspice rejects (status `converted` in model-status, 36 k catalog entries: LTspice `Rser=` on
 /// inductors, PSpice `TABLE`, ...) only run this way; [`simulate_accurate`] falls back to it when the raw deck fails.
 fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converted: bool) -> Result<(String, Vec<Diag>), Vec<Diag>> {
+    prepare_tapped(c, base_dir, ac_source, converted, &[])
+}
+
+/// A probed pin of a multi-pin part in an accurate run: the current into pin `pin` of `c.parts[part]`, read through a
+/// zero-volt source `src` in series with that pin only, and returned under `names` (the result names the probes ask
+/// for, `I(Q1.b)`). ngspice saves no pin currents of three-pin devices or subcircuits otherwise.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PinTap {
+    pub part: usize,
+    pub pin: usize,
+    pub names: Vec<String>,
+    pub src: String,
+}
+
+/// The pins to tap: `I(<id>.<pin>)` in `probes` (the pin by the engine's name for it, any case, or by its number from 1)
+/// and the circuit's own current probes with a `pin`, on parts with three or more pins. Each pin once, its names in the
+/// order asked; the circuit's probes are named as the built-in engine names that pin (`I(Q1.b)`, `I(U1.Out)`).
+pub fn pin_taps(c: &Circuit, probes: &[String]) -> Vec<PinTap> {
+    let mut out: Vec<PinTap> = vec![];
+    let norm = |s: &str| s.replace('\u{2212}', "-").to_ascii_lowercase();
+    let mut add = |part: usize, pin: usize, name: String| {
+        if let Some(t) = out.iter_mut().find(|t| t.part == part && t.pin == pin) {
+            if !t.names.iter().any(|n| n == &name) {
+                t.names.push(name);
+            }
+            return;
+        }
+        let id: String = c.parts[part].id.to_ascii_uppercase().chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect();
+        out.push(PinTap { part, pin, names: vec![name], src: format!("VBSPRB_{id}_{}", pin + 1) });
+    };
+    let find = |id: &str| c.parts.iter().position(|p| p.id == id).or_else(|| c.parts.iter().position(|p| p.id.eq_ignore_ascii_case(id)));
+    for s in probes {
+        let t = s.trim();
+        let Some(inner) = t.strip_prefix("I(").or_else(|| t.strip_prefix("i(")).and_then(|x| x.strip_suffix(')')) else { continue };
+        let Some((id, pin)) = inner.rsplit_once('.') else { continue };
+        let Some(k) = find(id) else { continue };
+        let p = &c.parts[k];
+        if p.nets.len() < 3 {
+            continue;
+        }
+        let by_name = (0..p.nets.len()).find(|&i| norm(&bs_engine::params::pin_name_of(p, i)) == norm(pin));
+        let by_num = pin.parse::<usize>().ok().filter(|&n| n >= 1 && n <= p.nets.len()).map(|n| n - 1);
+        if let Some(i) = by_name.or(by_num) {
+            add(k, i, t.to_string());
+        }
+    }
+    for pr in &c.file.probes {
+        if pr.kind != "i" {
+            continue;
+        }
+        let Some(k) = pr.part.as_deref().and_then(find) else { continue };
+        let p = &c.parts[k];
+        let i = pr.extra.get("pin").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+        if p.nets.len() < 3 || i >= p.nets.len() {
+            continue;
+        }
+        add(k, i, format!("I({}.{})", p.id, bs_engine::params::pin_name_of(p, i)));
+    }
+    out
+}
+
+/// The node name of a tapped pin (the part's side of the zero-volt source).
+fn tap_node(t: &PinTap) -> String {
+    format!("{}_n", t.src.to_ascii_lowercase())
+}
+
+/// Puts the zero-volt source of each tap `taps` on a built-in part into the exporter's text `base`: every element line
+/// the part wrote (its own card names) gets the tapped pin's net replaced by the tap node in its node positions. A part
+/// whose lines are not plain R / C / L / D / Q / M / J cards (behavioural sources, subcircuits), or with another pin on
+/// the same net, is not tapped and named in a warning.
+fn tap_exported(rest: &Circuit, base: &mut String, taps: &[(&PinTap, usize)], diags: &mut Vec<Diag>) {
+    let ids = bs_engine::export::spice_ids(rest);
+    for &(t, ri) in taps {
+        let p = &rest.parts[ri];
+        let net = bs_engine::export::spice_net_name(rest, p.nets[t.pin]);
+        let mut one = rest.clone();
+        let mut q = p.clone();
+        q.id = ids[ri].clone();
+        one.parts = vec![q];
+        let own: BTreeSet<String> = bs_engine::export::card_names(&bs_engine::export::to_spice(&one)).into_iter().filter(|n| !n.starts_with('.')).collect();
+        let shared = p.nets.iter().enumerate().any(|(i, &n)| i != t.pin && n == p.nets[t.pin] && !(matches!(p.kind.as_str(), "nmos" | "pmos") && i == 3 && t.pin == 2));
+        let nodes = |name: &str| -> Option<usize> {
+            match name.as_bytes().first()?.to_ascii_lowercase() {
+                b'r' | b'c' | b'l' | b'd' => Some(2),
+                b'q' | b'j' => Some(3),
+                b'm' => Some(4),
+                _ => None,
+            }
+        };
+        let plain = !own.is_empty() && own.iter().all(|n| nodes(n).is_some());
+        if shared || !plain {
+            diags.push(warn(
+                format!("{}: the current into pin {} is not available in the accurate (ngspice) run ({}).", p.id, bs_engine::params::pin_name_of(p, t.pin), if shared { "another pin of the part is on the same net" } else { "its ngspice model is not a plain device card" }),
+                "Probe the current of a part in series with that pin instead.",
+                &p.id,
+            ));
+            continue;
+        }
+        let node = tap_node(t);
+        let mut hit = false;
+        let lines: Vec<String> = base
+            .lines()
+            .map(|l| {
+                let toks: Vec<&str> = l.split_whitespace().collect();
+                let Some(first) = toks.first() else { return l.to_string() };
+                if !own.contains(&first.to_ascii_lowercase()) {
+                    return l.to_string();
+                }
+                let nn = nodes(first).unwrap_or(0);
+                let mut changed = false;
+                let toks: Vec<String> = toks
+                    .iter()
+                    .enumerate()
+                    .map(|(k, s)| {
+                        if k >= 1 && k <= nn && s.eq_ignore_ascii_case(&net) {
+                            changed = true;
+                            node.clone()
+                        } else {
+                            s.to_string()
+                        }
+                    })
+                    .collect();
+                if changed {
+                    hit = true;
+                    toks.join(" ")
+                } else {
+                    l.to_string()
+                }
+            })
+            .collect();
+        if hit {
+            *base = lines.join("\n") + "\n";
+            base.push_str(&format!("{} {net} {node} 0\n", t.src));
+        }
+    }
+}
+
+/// [`prepare_inner`] with zero-volt sources in series with the pins `taps` ([`pin_taps`]).
+fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converted: bool, taps: &[PinTap]) -> Result<(String, Vec<Diag>), Vec<Diag>> {
     let mut diags = vec![];
     let mut errors = vec![];
     let mut cat: Option<Option<Catalog>> = None;
@@ -251,7 +390,12 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
     let mut rest = c.clone();
     let vset: BTreeSet<usize> = vendor.iter().map(|v| v.0).collect();
     rest.parts = c.parts.iter().enumerate().filter(|(i, _)| !vset.contains(i)).map(|(_, p)| p.clone()).collect();
-    let base = bs_engine::export::to_spice_ac(&rest, ac_source);
+    let mut base = bs_engine::export::to_spice_ac(&rest, ac_source);
+    // probed pins of the built-in parts (the vendor parts' pins are tapped at their instance below)
+    let rest_taps: Vec<(&PinTap, usize)> = taps.iter().filter(|t| !vset.contains(&t.part)).filter_map(|t| rest.parts.iter().position(|q| q.id == c.parts[t.part].id).map(|ri| (t, ri))).collect();
+    if !rest_taps.is_empty() {
+        tap_exported(&rest, &mut base, &rest_taps, &mut diags);
+    }
     let mut out = String::new();
     out.push_str(&base);
     for p in &rest.parts {
@@ -354,7 +498,14 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
                 defs.push('\n');
             }
         }
-        let nets: Vec<String> = p.nets.iter().map(|&n| bs_engine::export::spice_net_name(c, n)).collect();
+        let mut nets: Vec<String> = p.nets.iter().map(|&n| bs_engine::export::spice_net_name(c, n)).collect();
+        // a probed pin connects through its zero-volt source (pin_taps)
+        let npins = nets.len();
+        for t in taps.iter().filter(|t| t.part == *i && t.pin < npins) {
+            let node = tap_node(t);
+            inst.push_str(&format!("{} {} {node} 0\n", t.src, nets[t.pin]));
+            nets[t.pin] = node;
+        }
         let id_clean: String = p.id.to_ascii_uppercase().chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect();
         match def {
             DefRef::Model(mi) => {
@@ -874,6 +1025,40 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
 pub const W_AUTO_STEP_FALLBACK: &str = "W_AUTO_STEP_FALLBACK";
 
 fn simulate_accurate_run(json: &str, analysis: &str, params: &serde_json::Value, base_dir: &Path) -> Result<serde_json::Value, Vec<Diag>> {
+    let mut v = simulate_accurate_tapped(json, analysis, params, base_dir)?;
+    // the probed pins' zero-volt sources go under the probes' names (`I(VBSPRB_Q1_2)` -> `I(Q1.b)`)
+    if let Ok(c) = bs_engine::load(json) {
+        name_taps(&mut v, &pin_taps(&c, &probe_names(params)));
+    }
+    Ok(v)
+}
+
+/// `params.probes`: the probed signals as result names.
+fn probe_names(params: &serde_json::Value) -> Vec<String> {
+    params.get("probes").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default()
+}
+
+/// Renames the series of each tap's source in a run result (`waves.series`) to the tap's names (a copy per extra
+/// name), in pin order after the other series, so a pin-0 lookup by the prefix `I(Q1.` finds pin 0 first.
+fn name_taps(v: &mut serde_json::Value, taps: &[PinTap]) {
+    let Some(series) = v.get_mut("waves").and_then(|w| w.get_mut("series")).and_then(|s| s.as_array_mut()) else { return };
+    let mut sorted: Vec<&PinTap> = taps.iter().collect();
+    sorted.sort_by_key(|t| (t.part, t.pin));
+    let mut moved = vec![];
+    for t in sorted {
+        let want = format!("I({})", t.src);
+        let Some(k) = series.iter().position(|s| s.get("name").and_then(|n| n.as_str()).is_some_and(|n| n.eq_ignore_ascii_case(&want))) else { continue };
+        let s = series.remove(k);
+        for n in &t.names {
+            let mut x = s.clone();
+            x["name"] = serde_json::json!(n);
+            moved.push(x);
+        }
+    }
+    series.extend(moved);
+}
+
+fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Value, base_dir: &Path) -> Result<serde_json::Value, Vec<Diag>> {
     let c = bs_engine::load(json)?;
     // Cadence-encrypted vendor models: the whole circuit runs in PSpice (crate::pspice), one engine per run
     if crate::pspice::needs_pspice(&c, base_dir) {
@@ -964,13 +1149,22 @@ fn simulate_accurate_run(json: &str, analysis: &str, params: &serde_json::Value,
         }
         other => return Err(bad(&format!("Unknown analysis `{other}` (op, tran, ac, dc)."))),
     };
-    let (mut deck, mut diags) = prepare_accurate_ac(&c, base_dir, ac.as_deref())?;
+    // probed pins of multi-pin parts: a zero-volt source in series with each (pin_taps)
+    let taps = pin_taps(&c, &probe_names(params));
+    let (mut deck, mut diags) = prepare_tapped(&c, base_dir, ac.as_deref(), false, &taps)?;
     // a long run saves only the probed signals (params.probes, result names) so the result stays transferable
     let probes: Vec<String> = params.get("probes").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
     let points = estimated_points(&card);
     let full = save_list(&c, &deck, ac.is_some());
     let total = full.len();
-    let (list, narrowed) = save_for_run(full, &probes, points);
+    let (mut list, narrowed) = save_for_run(full, &probes, points);
+    // the taps' currents are kept even when a long run keeps only the probes
+    for t in &taps {
+        let i = format!("i({})", t.src.to_ascii_lowercase());
+        if narrowed && deck.lines().any(|l| l.split_whitespace().next().is_some_and(|f| f.eq_ignore_ascii_case(&t.src))) && !list.contains(&i) {
+            list.push(i);
+        }
+    }
     if narrowed {
         diags.push(Diag::warning(
             "W_SAVE_PROBES",
@@ -993,7 +1187,7 @@ fn simulate_accurate_run(json: &str, analysis: &str, params: &serde_json::Value,
     // PSpice digital U-devices: ngspice's own ps-mode translation ignores the IO models and the digital
     // supply (0-3.3 V outputs); the conversion (crate::digital) honours them, so it runs first
     if deck.lines().any(crate::digital::is_udevice) {
-        if let Ok((mut conv, d2)) = prepare_inner(&c, base_dir, ac.as_deref(), true) {
+        if let Ok((mut conv, d2)) = prepare_tapped(&c, base_dir, ac.as_deref(), true, &taps) {
             conv.push_str(&cards(&list));
             conv.push_str(&card);
             conv.push_str("\n.end\n");
@@ -1023,7 +1217,7 @@ fn simulate_accurate_run(json: &str, analysis: &str, params: &serde_json::Value,
         Err(e) if is_final(&e) => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())]),
         Err(e) => {
             // the raw vendor text failed: run the converter's ngspice-native text (what validation calls `converted`)
-            let (mut conv, d2) = prepare_inner(&c, base_dir, ac.as_deref(), true)?;
+            let (mut conv, d2) = prepare_tapped(&c, base_dir, ac.as_deref(), true, &taps)?;
             conv.push_str(&cards(&list));
             conv.push_str(&card);
             conv.push_str("\n.end\n");
@@ -1178,6 +1372,46 @@ mod tests {
         assert!(!deck.contains("not exported"), "{deck}");
         let plain = r#"{"bsc":1,"name":"x","sim":{},"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"G1","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[],"probes":[]}"#;
         assert!(super::export_deck_json(plain, &dir).unwrap().is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Probed pins of multi-pin parts get a zero-volt source in series with that pin only: a vendor subcircuit pin (after
+    /// its pin map), a vendor .model transistor and a built-in transistor the exporter writes; asked by name or number.
+    #[test]
+    fn probed_pins_are_tapped_in_series() {
+        let dir = std::env::temp_dir().join(format!("bs_pin_taps_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("v.lib"), "* vendor\n.subckt BUF in out vcc vee\nE1 out 0 in 0 1\nR1 vcc vee 10k\n.ends\n.model QV NPN(BF=200)\n").unwrap();
+        let json = r#"{"bsc":1,"name":"x","sim":{},"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"G1","type":"gnd","pins":[[0,4]]},
+          {"id":"U1","type":"subckt","pins":[[0,0],[8,0],[0,4],[2,4]],"p":{"model":"BUF","lib":"v.lib","pinmap":[0,1,3,2]}},
+          {"id":"Q2","type":"npn","pins":[[8,0],[0,0],[0,4]],"p":{"model":"QV","lib":"v.lib"}},
+          {"id":"Q1","type":"npn","pins":[[8,0],[0,0],[0,4]],"p":{}}],"wires":[],"labels":[],
+          "probes":[{"label":"I b","kind":"i","part":"Q1","pin":1},{"label":"I vee","kind":"i","part":"U1","pin":3}]}"#;
+        let c = bs_engine::load(json).unwrap();
+        let taps = super::pin_taps(&c, &["I(Q2.e)".into(), "I(Q1.2)".into(), "I(R9.a)".into(), "V(OUT)".into()]);
+        let got: Vec<(String, usize, Vec<String>)> = taps.iter().map(|t| (c.parts[t.part].id.clone(), t.pin, t.names.clone())).collect();
+        assert_eq!(
+            got,
+            vec![("Q2".into(), 2, vec!["I(Q2.e)".to_string()]), ("Q1".into(), 1, vec!["I(Q1.2)".to_string(), "I(Q1.b)".to_string()]), ("U1".into(), 3, vec!["I(U1.4)".to_string()])]
+        );
+        let (deck, diags) = super::prepare_tapped(&c, &dir, None, false, &taps).unwrap();
+        let low = deck.to_ascii_lowercase();
+        let line = |first: &str| low.lines().find(|l| l.split_whitespace().next() == Some(first)).unwrap_or_else(|| panic!("no {first} in {deck}")).to_string();
+        // built-in Q1: base (pin 2) through the source, collector and emitter as they were
+        assert_eq!(line("vbsprb_q1_2"), "vbsprb_q1_2 n_0_0 vbsprb_q1_2_n 0");
+        assert!(line("q1").starts_with("q1 n_8_0 vbsprb_q1_2_n 0 "), "{deck}");
+        // vendor .model Q2: emitter (ground) through the source
+        assert_eq!(line("vbsprb_q2_3"), "vbsprb_q2_3 0 vbsprb_q2_3_n 0");
+        assert!(line("qq2").starts_with("qq2 n_8_0 n_0_0 vbsprb_q2_3_n "), "{deck}");
+        // subcircuit U1: part pin 4 is subcircuit pin 3 (vcc) by the pin map; part pin 3 (vee, ground) stays as it was
+        assert_eq!(line("vbsprb_u1_4"), "vbsprb_u1_4 n_2_4 vbsprb_u1_4_n 0");
+        assert_eq!(line("xu1"), "xu1 n_0_0 n_8_0 vbsprb_u1_4_n 0 buf");
+        assert!(!diags.iter().any(|d| d.message.contains("not available")), "{diags:?}");
+        // the series of a source goes under the probes' names, in pin order after the rest
+        let mut v = serde_json::json!({"waves": {"series": [{"name": "I(VBSPRB_Q1_2)", "values": [1.0]}, {"name": "V(OUT)", "values": [2.0]}]}});
+        super::name_taps(&mut v, &taps);
+        let names: Vec<&str> = v["waves"]["series"].as_array().unwrap().iter().map(|s| s["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["V(OUT)", "I(Q1.2)", "I(Q1.b)"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

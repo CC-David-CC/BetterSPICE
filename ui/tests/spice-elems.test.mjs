@@ -38,3 +38,11 @@ test('the probed currents a long run keeps use the new name', () => {
   const d = { parts: [res('R1'), res('r1')] };
   assert.deepEqual(probeVectors([{ kind: 'i', part: 'r1', label: 'x' }], d, null), ['I(R1_2)']);
 });
+
+test('a current probe on a pin of a multi-pin part asks the accurate run for that pin by its number', () => {
+  const q = { id: 'Q1', type: 'npn', pins: [[0, 0], [1, 0], [2, 0]], p: {} };
+  const u = { id: 'U1', type: 'subckt', pins: [[0, 1], [1, 1], [2, 1], [3, 1]], p: {} };
+  const d = { parts: [q, u, { id: 'R1', type: 'res', pins: [[0, 0], [0, 1]], p: {} }] };
+  const pr = [{ kind: 'i', part: 'Q1', pin: 1, label: 'Ib' }, { kind: 'i', part: 'Q1', label: 'Ic' }, { kind: 'i', part: 'U1', pin: 3, label: 'x' }, { kind: 'i', part: 'Q1', pin: 1, label: 'again' }, { kind: 'i', part: 'R1', label: 'r' }];
+  assert.deepEqual(probeVectors(pr, d, null), ['I(Q1.2)', 'I(Q1.1)', 'I(U1.4)', 'I(R1)']);
+});
