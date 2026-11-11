@@ -8,7 +8,7 @@
 { pkgs }:
 let
   inherit (pkgs) lib callPackage;
-  version = "0.3.8";
+  version = "0.4.0";
   sources = import ./source.nix { inherit lib; };
 
   # the CLI must match the wasm-bindgen crate version Cargo.lock pins (=0.2.129, crates/bs-wasm/Cargo.toml)
