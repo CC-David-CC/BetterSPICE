@@ -1353,7 +1353,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         const extra = { ...(rest.scope !== undefined || scope !== undefined ? { scope: rest.scope ?? scope } : {}), ...(rest.value === true ? { value: true } : {}), ...(Array.isArray(rest.tag) ? { tag: rest.tag } : {}), ...(typeof rest.color === 'string' ? { color: rest.color } : {}) };
         const made: BscProbe[] = [];
         if (qty !== 'i') made.push({ label: uniq(op.probe.label || `V ${part ?? 'probe'}`, taken), kind: 'v', at, ...(pair ? { pair } : {}), ...extra });
-        if (qty !== 'v') made.push({ label: uniq(qty === 'i' && op.probe.label ? op.probe.label : `I ${part}`, taken), kind: 'i', part, ...(pair ? { pair } : {}), ...extra });
+        if (qty !== 'v') made.push({ label: uniq(qty === 'i' && op.probe.label ? op.probe.label : `I ${part}`, taken), kind: 'i', part, ...(Number.isInteger(rest.pin) && rest.pin >= 0 ? { pin: rest.pin } : {}), ...(pair ? { pair } : {}), ...extra });
         return { doc: { ...doc, probes: [...doc.probes, ...made] }, summary: `Probe ${made.map(m => m.label).join(' and ')}`, partIds: part ? [part] : [], kind: 'meta' };
       }
       return { doc: { ...doc, probes: [...doc.probes, { ...op.probe, kind: pk, label, ...(scope !== undefined ? { scope } : {}) }] }, summary: `Probe ${label}`, partIds: op.probe.part ? [op.probe.part] : [], kind: 'meta' };

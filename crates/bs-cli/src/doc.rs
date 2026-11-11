@@ -549,6 +549,10 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
                     v["scope"] = s.clone();
                     c["scope"] = s.clone();
                 }
+                // the pin of a multi-pin part whose current the probe reads (docs/ARCHITECTURE.md, 0 when left out)
+                if let Some(k) = pr.get("pin").filter(|k| k.is_u64()) {
+                    c["pin"] = k.clone();
+                }
                 if qty == "vi" {
                     v["pair"] = json!(pair);
                     c["pair"] = json!(pair);
