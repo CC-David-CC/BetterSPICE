@@ -41,6 +41,8 @@ export interface Model {
   /** a broken or encrypted entry's working copy of the same part (tools/model-index/replace.py, baked by bake.py):
    *  placing or assigning this entry uses that one */
   replacedBy?: Replacement;
+  /** identical definitions of this model across the sources (catalog `copies`): how common the part is */
+  copies?: number;
 }
 
 /** The working catalog entry that stands in for a broken / encrypted one. */
@@ -194,6 +196,7 @@ function fromCatalog(r: Raw, kind: string): Model {
   const rb = r.replacedBy as Raw | undefined;
   if (rb && typeof rb === 'object' && rb.id) m.replacedBy = { id: str(rb.id), mpn: str(rb.mpn), kind: str(rb.kind) || undefined, origin: str(rb.origin) || undefined, reason: str(rb.reason) || undefined };
   if (typeof r.line === 'number') m.line = r.line;
+  if (typeof r.copies === 'number') m.copies = r.copies;
   const src = str(r.source);
   // a part number the model audit gave a renamed entry (its `mpn` stays the definition name Simulate looks up)
   if (r.part) { m.hay = `${str(r.part).toLowerCase()} ${m.hay}`; m.desc = `${str(r.part)} · ${m.desc}`; }
@@ -296,6 +299,9 @@ export function ensureKinds(kinds: string[], prefetchFits = true): Promise<void>
     return p;
   })).then(() => {});
 }
+
+/** Whether every shard of a catalog kind is loaded (the library's sub-group counts are exact then). */
+export const kindLoaded = (k: string) => loadedKinds.has(k);
 
 /** Run `fn` when the browser is idle (at the latest after `timeout` ms). Returns a cancel function. */
 export function whenIdle(fn: () => void, timeout = 2000): () => void {

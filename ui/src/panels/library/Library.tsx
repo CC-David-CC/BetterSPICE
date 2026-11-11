@@ -1,5 +1,7 @@
-// Left library: search, vendor / dialect chips, taxonomy tree (families -> subcategories -> symbol variants -> models),
-// flat virtualized results for search and "Show all".
+// Left library: search, vendor / dialect chips, taxonomy tree (families -> sub-groups, each an outlined block with its
+// symbol tiles and the vendor models of that group), flat virtualized results for search, and "Show all": one group's
+// models with a search of their own, maker pills and verified models first.
+import './library.css';
 import { Resizer } from '@/shell/Resizer';
 import { signal, computed, effect } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
@@ -9,9 +11,10 @@ import { getCommand, commandsVersion, runCommand } from '@/shell/commands';
 import { PartSym } from './symbols';
 import { ModelHoverCard } from './KeyFiguresView';
 import { mismatchOfModel, mismatchSentence, MARK_TEXT } from './datasheetMismatch';
-import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, catalogErrors, countForKinds, whenIdle, statusText, replacedText, pspiceBadge, models, type Model } from './catalog';
+import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, catalogErrors, whenIdle, statusText, replacedText, pspiceBadge, models, passesChips, makerName, squash, type Model } from './catalog';
 import { pspiceAvailable } from '@/agent/desktop-shell';
-import { families, loadTaxonomy, shardKinds, partInfo, LEVEL_LABEL, type Family, type Subcategory, type TaxPart } from './taxonomy';
+import { families, loadTaxonomy, partInfo, tilesOf, LEVEL_LABEL, type Family, type Subcategory, type TaxPart, type Tile } from './taxonomy';
+import { groupKey, groupKinds, groupModels, groupCount, familyCount, makersOf, tierOf, unloadedShared, isBigKind, askKinds, askedKinds } from './groups';
 import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
 import { MyPartsBody, placeLibraryItem } from './MyParts';
@@ -48,7 +51,8 @@ const placingKey = computed(() => {
   return t.kind === 'place' ? (t.label ? '' : `${t.type}|${t.variant ?? ''}`) : t.kind === 'probe' || t.kind === 'label' ? `${t.kind}|` : '';
 });
 const tileKey = (p: TaxPart) => `${p.type}|${p.variant ?? defaultVariant(p.type) ?? ''}`;
-const showAll = signal<{ label: string; kinds: string[] } | null>(null);
+/** "Show all": the models of one group (`group`, a groups.ts key), or of a set of catalog kinds (a list saved before) */
+const showAll = signal<{ label: string; kinds: string[]; group?: string } | null>(null);
 rememberPref('libShowAll', showAll, v => v === null || (typeof v === 'object' && Array.isArray((v as { kinds?: unknown }).kinds)));
 /** scroll position of the tree, restored when it is shown again (search, Show all, a restart) */
 const TREE_SCROLL = 'bs.libScroll';
@@ -79,19 +83,41 @@ function activeKey(type: string): string | undefined {
   return id ? getCommand(id)?.hotkey?.split(' / ')[0] : undefined;
 }
 
-function VariantGrid({ sub }: { sub: Subcategory }) {
+/** One placeable part on a tile, or a pill of a merged tile: its title, classes and handlers. */
+function partProps(p: TaxPart, label: string) {
+  const info = partInfo(p);
+  const tool = !!TOOL_ITEMS[p.type];
+  const so = info.known && symbolOnly(p);
+  const title = so ? `${label}: symbol only. The engine has no simulation model for it yet; it is drawn and exported but left out of the live simulation.`
+    : tool ? (p.type === 'probe' ? `${label}: starts the probe tool (P). Click a net for its voltage or a two-pin part for its current.` : 'Starts the net label tool (N)')
+    : info.known ? `Place ${label}` : `${label}: planned, not in the editor yet`;
+  return { info, so, title, cls: (info.known || tool ? '' : ' planned') + (so ? ' symonly' : ''), handlers: { onClick: () => placePart(p), ...(tool ? {} : dragFrom(partItem(p))) } };
+}
+
+function VariantGrid({ tiles }: { tiles: Tile[] }) {
   const placing = placingKey.value;
   return (
     <div class="variants">
-      {sub.parts.map((p, i) => {
-        const info = partInfo(p);
-        const so = info.known && symbolOnly(p);
-        return (
-          <button key={p.type + (p.variant ?? '') + i} class={'var' + (tileKey(p) === placing ? ' on' : '') + (info.known || TOOL_ITEMS[p.type] ? '' : ' planned') + (so ? ' symonly' : '')}
-            title={so ? `${info.label}: symbol only. The engine has no simulation model for it yet; it is drawn and exported but left out of the live simulation.` : TOOL_ITEMS[p.type] ? (p.type === 'probe' ? `${info.label}: starts the probe tool (P). Click a net for its voltage or a two-pin part for its current.` : 'Starts the net label tool (N)') : info.known ? `Place ${info.label}` : `${info.label}: planned, not in the editor yet`}
-            onClick={() => placePart(p)} {...(TOOL_ITEMS[p.type] ? {} : dragFrom(partItem(p)))}>
-            <PartSym type={p.type} variant={p.variant} fallback={info.sym} /><span>{info.label}</span>{so && <em class="so">symbol only</em>}
+      {tiles.map((t, i) => {
+        const p = t.p;
+        const label = t.label ?? partInfo(p).label;
+        const pp = partProps(p, label);
+        const on = tileKey(p) === placing || !!t.alts?.some(a => tileKey(a.p) === placing);
+        const tile = (
+          <button key={p.type + (p.variant ?? '') + i} class={'var' + (on ? ' on' : '') + pp.cls} title={pp.title} {...pp.handlers}>
+            <PartSym type={p.type} variant={p.variant} fallback={pp.info.sym} /><span>{label}</span>{pp.so && <em class="so">symbol only</em>}
           </button>
+        );
+        if (!t.alts) return tile;
+        // a merged tile: the part, and its named variants as pills that place (or drag) each one
+        return (
+          <div key={'m' + p.type + i} class={'var-m' + (on ? ' on' : '')} role="group" aria-label={`${label} and its variants`}>
+            {tile}
+            <span class="alts">{t.alts.map(a => {
+              const ap = partProps(a.p, `${label}, ${a.label}`);
+              return <button key={a.label} class={'alt' + (tileKey(a.p) === placing ? ' on' : '') + ap.cls} title={ap.title} {...ap.handlers}>{a.label}</button>;
+            })}</span>
+          </div>
         );
       })}
     </div>
@@ -142,31 +168,85 @@ function ModelRow({ m, hl, more }: { m: Model; hl?: boolean; more?: number }) {
 
 /** Fidelity of a group: badged only when it is not exact (every group carried a green "Exact" badge). */
 const LEVEL_TIP = 'How closely the live view models this group. Unmarked: exact (the device equations). Behavioural: a model of the function, not the transistors. Pass-through: drawn and exported, simplified in the live view. Placeholder: drawn only.';
+/** "Op-amps" -> "op-amps", "Linear regulators (LDO)" -> "linear regulators (LDO)", "DC/DC converters" stays */
+const inText = (l: string) => /^[A-Z][a-z]/.test(l) ? l[0].toLowerCase() + l.slice(1) : l;
+const plural = (n: number, one: string) => `${fmtCount(n)} ${one}${n === 1 ? '' : 's'}`;
 
-function SubBody({ sub }: { sub: Subcategory }) {
-  const kinds = shardKinds(sub.models);
+function SubBody({ fam, sub }: { fam: Family; sub: Subcategory }) {
+  const kinds = groupKinds(fam, sub);
+  const g = groupKey(fam, sub);
+  const tiles = tilesOf(sub);
   const placing = placingKey.value;
   const v = sub.parts.find(p => tileKey(p) === placing);
-  const all = kinds.length ? filterModels('', kinds, chips.value) : [];
-  const byType = v ? all.filter(m => m.type === v.type && (!v.variant || !m.variant || m.variant === v.variant)) : all;
-  const list = byType.length ? byType : all;
+  const act = chips.value;
+  const all = kinds.length ? groupModels(g) : [];
+  const filtered = act.includes('All') ? all : all.filter(m => passesChips(m, act));
+  const byType = v ? filtered.filter(m => m.type === v.type && (!v.variant || !m.variant || m.variant === v.variant)) : filtered;
+  const list = byType.length ? byType : filtered;
+  // with every source shown, the catalog's count (known before the models load); with a filter, what passes it
+  const total = act.includes('All') ? groupCount(fam, sub) : filtered.length;
+  // kinds this group shares with others count once loaded; the big "other" kind loads when asked for (Load, below)
+  const missing = unloadedShared(fam, sub);
+  const asked = askedKinds.value;
+  const waiting = missing.some(k => isBigKind(k) && !asked.has(k));
+  const pending = missing.length > 0 || (total > 0 && !all.length);
   const key = sub.parts[0] ? activeKey(sub.parts[0].type) : undefined;
+  const hasModels = kinds.length > 0 && (total > 0 || missing.length > 0);
   return (
-    <div class="subc">
-      <h5><span>{sub.label}</span>{key && <kbd>{key}</kbd>}{sub.level !== 'exact' && <em class={'lvl ' + sub.level} title={LEVEL_TIP}>{LEVEL_LABEL[sub.level] ?? sub.level}</em>}</h5>
-      <VariantGrid sub={sub} />
-      {list.length > 0 && <>
+    <section class="subc" aria-label={sub.label}>
+      <h5>
+        <span>{sub.label}</span>{key && <kbd>{key}</kbd>}{sub.level !== 'exact' && <em class={'lvl ' + sub.level} title={LEVEL_TIP}>{LEVEL_LABEL[sub.level] ?? sub.level}</em>}
+        <small class="sn">{plural(tiles.length, 'symbol')}{total > 0 && !missing.length ? ` · ${plural(total, 'model')}` : hasModels ? ' · vendor models' : ''}</small>
+      </h5>
+      {tiles.length > 0 && <><div class="zone">Symbols</div><VariantGrid tiles={tiles} /></>}
+      {hasModels && <>
+        <div class="zone">Models</div>
         {list.slice(0, 3).map((m, i) => <ModelRow key={m.mpn + '|' + m.dialect + '|' + i} m={m} />)}
-        <button class="more" onClick={() => { showAll.value = { label: sub.label, kinds }; }}>Show all {fmtCount(chips.value.includes('All') ? Math.max(all.length, countForKinds(kinds)) : all.length)} →</button>
+        {waiting ? <button class="more sall" title="Loads the catalog's capacitors, inductors, beads and other vendor subcircuits (about 95,000 models) once" onClick={() => { void askKinds(kinds); }}>Load the vendor models of this group</button>
+          : !list.length && <div class="znote">{pending ? 'Loading the models of this group' : 'No model of this group passes the filters'}</div>}
+        {total > 0 && !missing.length && <button class="more sall" onClick={() => { showAll.value = { label: sub.label, kinds, group: g }; }}>Show all <b>{fmtCount(total)}</b> {total === 1 ? 'model' : 'models'} in {inText(sub.label)} →</button>}
       </>}
-    </div>
+    </section>
   );
 }
 
+/** Families the user opened in this session (their big catalog kinds load at once). */
+const openedNow = new Set<string>();
+/** The group picked with a family's chips ('' or absent: every group). */
+const famPick = signal<Record<string, string>>({});
+/** Chip text of a group: "Instrumentation and difference amps" -> "Instrumentation", "Thyristors (SCR, ...)" -> "Thyristors" */
+const chipName = (l: string) => l.replace(/ and .*$/, '').split(/[,(]/)[0].trim();
+/** A row of chips that does not wrap scrolls sideways with the mouse wheel too. */
+const wheelX = (e: WheelEvent) => {
+  const el = e.currentTarget as HTMLElement, max = el.scrollWidth - el.clientWidth;
+  // at either end the wheel scrolls the library again
+  if (e.deltaX || !e.deltaY || max <= 0 || (e.deltaY > 0 ? el.scrollLeft >= max - 1 : el.scrollLeft <= 0)) return;
+  el.scrollLeft += e.deltaY; e.preventDefault();
+};
+
 function FamilyBody({ fam }: { fam: Family }) {
-  // idle: the open family's catalog shards (MB of JSON) used to load in the same burst as the WASM engine at startup
-  useEffect(() => whenIdle(() => { void ensureKinds([...new Set(fam.subcategories.flatMap(s => shardKinds(s.models)))]); }, 1500), [fam.id]);
-  return <div class="sub">{fam.subcategories.map(s => <SubBody key={s.id} sub={s} />)}</div>;
+  // idle: the open family's catalog shards (MB of JSON) used to load in the same burst as the WASM engine at startup.
+  // After the catalog index, and again when the taxonomy file replaces the built-in families (a family open at startup
+  // asked before either was in, and its models never loaded). The big "other" kind (30 MB) only for a family the user
+  // opened in this session, not for one left open since the last.
+  const kinds = [...new Set(fam.subcategories.flatMap(s => groupKinds(fam, s)))].join(' ');
+  useEffect(() => whenIdle(() => {
+    if (kinds) void loadCatalog().then(() => { const ks = kinds.split(' '); return openedNow.has(fam.id) ? askKinds(ks) : ensureKinds(ks.filter(k => !isBigKind(k))); });
+  }, 1500), [kinds]);
+  const pick = famPick.value[fam.id] ?? '';
+  const subs = pick ? fam.subcategories.filter(s => s.id === pick) : fam.subcategories;
+  const setPick = (id: string) => { famPick.value = { ...famPick.peek(), [fam.id]: id }; };
+  return (
+    <>
+      {fam.subcategories.length > 1 && (
+        <div class="fchips" role="group" aria-label={`${fam.label}: show one group`} onWheel={wheelX}>
+          <button class={'fchip' + (pick ? '' : ' on')} aria-pressed={!pick} onClick={() => setPick('')}>All</button>
+          {fam.subcategories.map(s => <button key={s.id} class={'fchip' + (pick === s.id ? ' on' : '')} aria-pressed={pick === s.id} title={s.label} onClick={() => setPick(pick === s.id ? '' : s.id)}>{chipName(s.label)}</button>)}
+        </div>
+      )}
+      <div class="sub">{(subs.length ? subs : fam.subcategories).map(s => <SubBody key={s.id} fam={fam} sub={s} />)}</div>
+    </>
+  );
 }
 
 const FAMILY_SYM: Record<string, [string, string?]> = {
@@ -185,7 +265,7 @@ function Tree() {
   return (
     <div class="tree" ref={ref} onScroll={saveScroll}>
       <RecentFamily />
-      <div>
+      <div class={'fam' + (mineOpen ? ' open' : '')}>
         <button class={'cat' + (mineOpen ? ' open' : '')} aria-expanded={mineOpen} title="Parts and symbols you or an AI saved, and the shared part library" onClick={() => {
           const s = new Set(openCats.value); mineOpen ? s.delete('myparts') : s.add('myparts'); openCats.value = s;
         }}>
@@ -195,14 +275,14 @@ function Tree() {
       </div>
       {families.value.map(f => {
         const open = openCats.value.has(f.id);
-        const kinds = [...new Set(f.subcategories.flatMap(s => shardKinds(s.models)))];
-        const n = kinds.length ? countForKinds(kinds) : 0;
-        const meta = n > 0 ? fmtCount(n) : `${f.subcategories.length} groups`;
+        const n = familyCount(f);
+        const groups = plural(f.subcategories.length, 'group');
+        const meta = n ? (open ? `${groups} · ${plural(n, 'model')}` : fmtCount(n)) : groups;
         const [st, sv] = FAMILY_SYM[f.id] ?? [f.subcategories[0]?.parts[0]?.type ?? 'subckt'];
         return (
-          <div key={f.id}>
+          <div key={f.id} class={'fam' + (open ? ' open' : '')}>
             <button class={'cat' + (open ? ' open' : '')} aria-expanded={open} title={f.summary} onClick={() => {
-              const s = new Set(openCats.value); open ? s.delete(f.id) : s.add(f.id); openCats.value = s;
+              const s = new Set(openCats.value); open ? s.delete(f.id) : (s.add(f.id), openedNow.add(f.id)); openCats.value = s;
             }}>
               <span class="car">{open ? '▾' : '▸'}</span><PartSym type={st} variant={sv} fallback={partInfo({ type: st, variant: sv }).sym} w={22} h={16} /><span class="cl">{f.label}</span><em>{meta}</em>
             </button>
@@ -220,7 +300,7 @@ function RecentFamily() {
   if (!list.length) return null;
   const open = openCats.value.has('recent');
   return (
-    <div>
+    <div class={'fam' + (open ? ' open' : '')}>
       <button class={'cat' + (open ? ' open' : '')} aria-expanded={open} title="Parts and models you placed last" onClick={() => {
         const s = new Set(openCats.value); open ? s.delete('recent') : s.add('recent'); openCats.value = s;
       }}>
@@ -262,9 +342,22 @@ function emptyState(q: string, active: string[]): Row {
 
 /** Most search results grouped by part number (see results). */
 const GROUP_MAX = 50000;
+/** One row per part number (the first, best-ranked model first), the other models of it behind "+N" (expanded). */
+function pushGrouped(rows: Row[], ms: Model[]) {
+  const groups = new Map<string, Model[]>();
+  for (const m of ms) { const k = m.mpn.toLowerCase(); const g = groups.get(k); if (g) g.push(m); else groups.set(k, [m]); }
+  const open = expanded.value;
+  for (const [k, g] of groups) {
+    rows.push({ k: 'm', m: g[0], more: g.length - 1 });
+    if (open.has(k)) for (const m of g.slice(1)) rows.push({ k: 'm', m });
+  }
+  return groups.size;
+}
 const results = computed<Row[]>(() => {
   const q = query.value.trim();
   const sa = showAll.value;
+  // a group's own list (groupRows) answers Show all
+  if (!q && sa?.group) return [];
   const rows: Row[] = [];
   const ms = filterModels(q, q ? null : sa?.kinds ?? null, chips.value);
   if (q) {
@@ -273,11 +366,16 @@ const results = computed<Row[]>(() => {
     if (vi) rows.push({ k: 'h', text: 'Part with this value' }, { k: 'q', it: vi });
     const vs: Row[] = [];
     const seen = new Set<string>();
-    for (const f of families.value) for (const s of f.subcategories) for (const p of s.parts) {
-      const info = partInfo(p);
+    // the tiles' names: one Switch and one Relay, their variants as "Switch, toggle"
+    const consider = (p: TaxPart, label: string, s: Subcategory, f: Family) => {
       const k = p.type + '|' + (p.variant ?? '');
-      if (seen.has(k)) continue;
-      if (`${info.label} ${s.label} ${f.label} ${p.type}`.toLowerCase().includes(ql)) { seen.add(k); vs.push({ k: 'v', p, label: info.label, cat: s.label, sym: info.sym }); }
+      if (seen.has(k)) return;
+      if (`${label} ${s.label} ${f.label} ${p.type}`.toLowerCase().includes(ql)) { seen.add(k); vs.push({ k: 'v', p, label, cat: s.label, sym: partInfo(p).sym }); }
+    };
+    for (const f of families.value) for (const s of f.subcategories) for (const t of tilesOf(s)) {
+      const label = t.label ?? partInfo(t.p).label;
+      consider(t.p, label, s, f);
+      for (const a of t.alts ?? []) consider(a.p, `${label}, ${a.label}`, s, f);
     }
     // the part's own name first: exact, then starting with the query, then a word of it, then anywhere; a match in the group
     // name only ("isolated" in "Resistor arrays · 4 isolated") comes last
@@ -307,19 +405,58 @@ const results = computed<Row[]>(() => {
     rows.push({ k: 'h', text: `Models · ${fmtCount(ms.length)}${loading}` });
     for (const m of ms) rows.push({ k: 'm', m });
   } else {
-    const groups = new Map<string, Model[]>();
-    for (const m of ms) { const k = m.mpn.toLowerCase(); const g = groups.get(k); if (g) g.push(m); else groups.set(k, [m]); }
-    rows.push({ k: 'h', text: `Models · ${fmtCount(groups.size)}${groups.size !== ms.length ? ` parts, ${fmtCount(ms.length)} models` : ''}${loading}` });
-    const open = expanded.value;
-    for (const [k, g] of groups) {
-      rows.push({ k: 'm', m: g[0], more: g.length - 1 });
-      if (open.has(k)) for (const m of g.slice(1)) rows.push({ k: 'm', m });
-    }
+    const at = rows.length;
+    rows.push({ k: 'h', text: '' });
+    const parts = pushGrouped(rows, ms);
+    rows[at] = { k: 'h', text: `Models · ${fmtCount(parts)}${parts !== ms.length ? ` parts, ${fmtCount(ms.length)} models` : ''}${loading}` };
   }
   // no model, but a part, symbol or example matched: one quiet line, not the "nothing close either" block
   if (q && !ms.length && !ld) rows.push(rows.some(pickable) ? { k: 'h', text: `No model matches “${q}”` } : emptyState(q, chips.value));
   return rows;
 });
+
+// ---------- Show all: one group's models ----------
+/** search within the group, and the maker picked ('' all makers) */
+const gq = signal('');
+const gMaker = signal('');
+const gMakersAll = signal(false);
+const groupAll = computed(() => { const g = showAll.value?.group; return g ? groupModels(g) : []; });
+const groupMakers = computed(() => makersOf(groupAll.value));
+/** Part-number matches first (exact, then starting with the query), then the rest in group order. */
+function matchGroup(list: Model[], q: string): Model[] {
+  const ql = q.toLowerCase().trim();
+  if (!ql) return list;
+  const terms = ql.split(/\s+/).filter(Boolean), cq = squash(ql);
+  const hit = list.filter(m => terms.every(t => m.hay.includes(t)) || (cq.length >= 3 && squash(m.mpn).includes(cq)));
+  const r = (m: Model) => { const n = squash(m.mpn); return n === cq ? 0 : n.startsWith(cq) ? 1 : n.includes(cq) ? 2 : 3; };
+  return hit.map((m, i) => [r(m), i, m] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+}
+/** The open group's models after its search, the maker and the source filters. */
+const groupList = computed(() => {
+  if (!showAll.value?.group) return [];
+  const act = chips.value, mk = gMaker.value;
+  return matchGroup(groupAll.value.filter(m => passesChips(m, act) && (!mk || makerName(m.mfr) === mk)), gq.value);
+});
+const groupRows = computed<Row[]>(() => {
+  const sa = showAll.value;
+  if (!sa?.group) return [];
+  const list = groupList.value;
+  const rows: Row[] = [];
+  const good = list.filter(m => tierOf(m) <= 2), rest = list.filter(m => tierOf(m) > 2);
+  const built = good.filter(m => m.dialect === 'BSPART').length;
+  if (good.length) {
+    rows.push({ k: 'h', text: `Verified · ${built ? `${fmtCount(built)} built-in, ` : ''}${fmtCount(good.length - built)} run in ngspice` });
+    pushGrouped(rows, good);
+  }
+  if (rest.length) {
+    rows.push({ k: 'h', text: `Needs PSpice, encrypted or failing · ${fmtCount(rest.length)}` });
+    pushGrouped(rows, rest);
+  }
+  if (!list.length) rows.push({ k: 'h', text: groupAll.value.length ? `No model in ${inText(sa.label)} matches` : `Loading the models of ${inText(sa.label)}` });
+  return rows;
+});
+/** The rows on screen: search results, or the open group's list. */
+const shownRows = computed(() => (!query.value.trim() && showAll.value?.group ? groupRows.value : results.value));
 
 /** Rows the keyboard can pick (headings and the empty state are skipped). */
 const pickable = (r: Row) => r.k !== 'h' && r.k !== 'z';
@@ -328,7 +465,7 @@ const pickable = (r: Row) => r.k !== 'h' && r.k !== 'z';
 const rowKey = (r: Row): string => r.k === 'm' ? `m:${r.m.id ?? r.m.mpn + '|' + r.m.dialect + '|' + (r.m.file ?? '')}` : r.k === 'q' ? `q:${itemLabel(r.it)}`
   : r.k === 'u' ? `u:${r.u.id}` : r.k === 'v' ? `v:${r.p.type}|${r.p.variant ?? ''}` : r.k === 'e' ? `e:${r.e.path}` : '';
 const hlKey = signal<string | null>(null);
-const hl = computed(() => { const k = hlKey.value; return k ? results.value.findIndex(r => rowKey(r) === k) : -1; });
+const hl = computed(() => { const k = hlKey.value; return k ? shownRows.value.findIndex(r => rowKey(r) === k) : -1; });
 function activate(r: Row) {
   if (r.k === 'q') void placeItem(r.it);
   else if (r.k === 'm') placeModelRow(r.m);
@@ -337,18 +474,72 @@ function activate(r: Row) {
   else if (r.k === 'e') void openExample(r.e, false);
 }
 function moveHl(d: number) {
-  const rows = results.peek();
+  const rows = shownRows.peek();
   for (let i = hl.peek() + d; i >= 0 && i < rows.length; i += d) if (pickable(rows[i])) { hlKey.value = rowKey(rows[i]); return; }
+}
+/** ↑ / ↓ move the selection, Enter places the selected (or first) row: the library search and the group search. */
+function listKeys(e: KeyboardEvent): boolean {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveHl(e.key === 'ArrowDown' ? 1 : -1); return true; }
+  if (e.key === 'Enter') {
+    // the highlighted row, else the first one that can be placed ("/ lm358 Enter")
+    const rows = shownRows.peek(), r = rows[hl.peek()] ?? rows.find(pickable);
+    if (r && pickable(r)) { e.preventDefault(); activate(r); (e.currentTarget as HTMLInputElement).blur(); return true; }
+  }
+  return false;
+}
+
+/** Sources offered in a group's list: the same filters as the chips under the library search. */
+const SOURCE_PILLS: [string, string][] = [['Verified only', 'Verified'], ['BSPART', 'Built-in parts'], ['LTspice', 'LTspice'], ['PSpice', 'PSpice']];
+const MAKERS_SHOWN = 5;
+
+function GroupTools({ label }: { label: string }) {
+  const makers = groupMakers.value;
+  const pick = gMaker.value;
+  const shown = gMakersAll.value ? makers : makers.slice(0, MAKERS_SHOWN);
+  // the picked maker stays visible when the list is short
+  const extra = pick && !shown.some(([m]) => m === pick) ? makers.filter(([m]) => m === pick) : [];
+  const act = chips.value;
+  const n = groupList.value.length;
+  const all = groupAll.value.length;
+  return (
+    <div class="gtools">
+      <label class="srch gsrch">
+        <Icon name="search" size={16} />
+        <input value={gq.value} placeholder={`Search ${inText(label)}: part number, maker or words`} aria-label={`Search the models in ${inText(label)}`}
+          onInput={e => { gq.value = (e.currentTarget as HTMLInputElement).value; hlKey.value = null; }}
+          onKeyDown={e => {
+            if (e.key === 'Escape') { if (gq.value) gq.value = ''; else (e.currentTarget as HTMLInputElement).blur(); hlKey.value = null; e.stopPropagation(); return; }
+            listKeys(e);
+          }} />
+      </label>
+      {makers.length > 1 && (
+        <div class="pills" role="group" aria-label="Maker" onWheel={wheelX}>
+          <button class={'pill' + (pick ? '' : ' on')} aria-pressed={!pick} onClick={() => { gMaker.value = ''; }}>All makers</button>
+          {[...shown, ...extra].map(([m, c]) => <button key={m} class={'pill' + (pick === m ? ' on' : '')} aria-pressed={pick === m} title={`${m}: ${plural(c, 'model')}`} onClick={() => { gMaker.value = pick === m ? '' : m; hlKey.value = null; }}>{m}</button>)}
+          {makers.length > MAKERS_SHOWN && <button class="pill more-p" aria-expanded={gMakersAll.value} onClick={() => { gMakersAll.value = !gMakersAll.value; }}>{gMakersAll.value ? 'Fewer' : `+${makers.length - MAKERS_SHOWN}`}</button>}
+        </div>
+      )}
+      <div class="pills" role="group" aria-label="Source">
+        {SOURCE_PILLS.map(([c, t]) => <button key={c} class={'pill' + (act.includes(c) ? ' on' : '')} aria-pressed={act.includes(c)} onClick={() => { toggleChip(c); hlKey.value = null; }}>{t}</button>)}
+      </div>
+      <div class="gsort"><span>Sort <b>verified, then most common</b></span><span class="gn">{n === all ? plural(all, 'model') : `${fmtCount(n)} of ${fmtCount(all)}`}</span></div>
+    </div>
+  );
 }
 
 function Results() {
   const sa = showAll.value;
-  useEffect(() => { if (sa) ensureKinds(sa.kinds); }, [sa]);
+  const q = query.value.trim();
+  useEffect(() => { if (sa) void askKinds(sa.kinds); }, [sa]);
+  // a new group starts with its search and maker cleared
+  useEffect(() => { gq.value = ''; gMaker.value = ''; gMakersAll.value = false; }, [sa?.group]);
   const h = hl.value;
+  const scoped = !q && !!sa?.group;
   return (
     <div class="results">
-      {sa && !query.value && <button class="back" onClick={() => { showAll.value = null; }}>← {sa.label}</button>}
-      <VirtualList items={results.value} resetOn={sa ?? query.value} focusIndex={h} rowHeight={44} label="Search results" class="tree-v" render={(r, i) => {
+      {sa && !q && <button class="back" onClick={() => { showAll.value = null; }}>← {sa.label}</button>}
+      {scoped && <GroupTools label={sa!.label} />}
+      <VirtualList items={shownRows.value} resetOn={scoped ? `g|${sa!.group}|${gq.value}|${gMaker.value}` : sa ?? query.value} focusIndex={h} rowHeight={44} label={scoped ? `Models in ${inText(sa!.label)}` : 'Search results'} class="tree-v" render={(r, i) => {
         const on = i === h ? ' hl' : '';
         if (r.k === 'h') return <div class="rh">{r.text}</div>;
         if (r.k === 'm') return <ModelRow m={r.m} hl={!!on} more={r.more} />;
@@ -378,12 +569,7 @@ export function Library() {
             onInput={e => { query.value = (e.currentTarget as HTMLInputElement).value; hlKey.value = null; }}
             onKeyDown={e => {
               if (e.key === 'Escape') { query.value = ''; hlKey.value = null; (e.currentTarget as HTMLInputElement).blur(); e.stopPropagation(); }
-              else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (query.value.trim() || showAll.value)) { e.preventDefault(); moveHl(e.key === 'ArrowDown' ? 1 : -1); }
-              else if (e.key === 'Enter' && (query.value.trim() || showAll.value)) {
-                // the highlighted row, else the first one that can be placed ("/ lm358 Enter")
-                const rows = results.peek(), r = rows[hl.peek()] ?? rows.find(pickable);
-                if (r && pickable(r)) { e.preventDefault(); activate(r); (e.currentTarget as HTMLInputElement).blur(); }
-              }
+              else if (query.value.trim() || showAll.value) listKeys(e);
             }} />
           <kbd>/</kbd>
         </label>

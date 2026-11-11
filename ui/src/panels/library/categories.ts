@@ -91,8 +91,9 @@ export const CATEGORIES: Category[] = [
     ] },
   { id: 'switches', label: 'Switches & relays', sym: 'sw', modelCats: ['switch', 'relay'],
     variants: [
+      // one Switch and one Relay: the push button and relay entries here were a plain switch and a voltage switch under
+      // other names (the electromechanical switch and relay types, with their variants, are added below from the catalog)
       { label: 'Switch', sym: 'sw', type: 'switch' }, { label: 'Voltage switch', sym: 'vsw', type: 'vswitch' },
-      { label: 'Push button', sym: 'pushbtn', type: 'switch', variant: 'push' }, { label: 'Relay', sym: 'relay', type: 'vswitch', variant: 'relay' },
     ] },
   { id: 'xfmr', label: 'Transformers', sym: 'xfmr', modelCats: ['transformer'],
     variants: [

@@ -82,4 +82,31 @@ export function partInfo(p: TaxPart): { label: string; sym: string; known: boole
   return { label, sym: b?.sym ?? 'ic', known: !!info };
 }
 
+/** A library tile: a part, or one part that names its variants (one Switch, one Relay), each still placeable. */
+export interface Tile { p: TaxPart; label?: string; alts?: { label: string; p: TaxPart }[] }
+const same = (a: TaxPart, b: TaxPart) => a.type === b.type && (a.variant ?? '') === (b.variant ?? '');
+/** Switch and relay tiles that were listed several times under near-equal names: one tile each, its variants named
+ *  on it. A variant that is a pill is not repeated as a tile of the same group. */
+const MERGED: { p: TaxPart; label: string; alts: [string, TaxPart][] }[] = [
+  { p: { type: 'switch' }, label: 'Switch', alts: [['toggle', { type: 'sw', variant: 'toggle' }], ['push', { type: 'sw', variant: 'push_no' }], ['SPDT', { type: 'sw', variant: 'spdt' }]] },
+  { p: { type: 'relay', variant: 'spdt' }, label: 'Relay', alts: [['SPST', { type: 'relay', variant: 'spst_no' }], ['SPDT', { type: 'relay', variant: 'spdt' }], ['latching', { type: 'relay_latch', variant: 'single_coil' }]] },
+];
+const tileCache = new WeakMap<TaxPart[], Tile[]>();
+export function tilesOf(s: Subcategory): Tile[] {
+  let t = tileCache.get(s.parts);
+  if (t) return t;
+  const merged = MERGED.filter(m => s.parts.some(p => same(p, m.p)));
+  const hidden = (p: TaxPart) => merged.some(m => !same(p, m.p) && m.alts.some(([, a]) => same(a, p)));
+  t = [];
+  for (const p of s.parts) {
+    if (hidden(p)) continue;
+    const m = merged.find(x => same(x.p, p));
+    t.push(m ? { p, label: m.label, alts: m.alts.map(([label, a]) => ({ label, p: a })) } : { p });
+  }
+  // the merged tile leads its group
+  t.sort((a, b) => (b.alts ? 1 : 0) - (a.alts ? 1 : 0));
+  tileCache.set(s.parts, t);
+  return t;
+}
+
 export const LEVEL_LABEL: Record<Level, string> = { exact: 'Exact', behavioural: 'Behavioural', 'pass-through': 'Pass-through', placeholder: 'Placeholder' };
