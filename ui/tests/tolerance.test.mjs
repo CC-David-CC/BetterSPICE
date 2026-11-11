@@ -117,21 +117,21 @@ test('the agent report has the keys the headless tool returns', () => {
   assert.equal(rep.runs, 50); assert.equal(rep.parts[0].tolPct, 1); assert.ok(Array.isArray(rep.sensitivity.Vout));
 });
 
-test('keep as reference: traces of the same kind come back resampled, dashed, named ref', () => {
+test('keep as reference: traces of the same kind come back resampled, dashed, named Ref 1', () => {
   const run1 = { kind: 'tran', elapsedMs: 1, waves: { t: [0, 1, 2], series: [{ name: 'V out', unit: 'V', values: [0, 1, 2], color: '#fff' }] } };
   const ref = R.referenceOf(run1, 'Transient');
   assert.equal(ref.kind, 'tran');
   const run2 = { kind: 'tran', elapsedMs: 1, waves: { t: [0, 0.5, 1, 1.5, 2], series: [{ name: 'V out', unit: 'V', values: [0, 1, 2, 3, 4], color: '#f00' }, { name: 'V new', unit: 'V', values: [0, 0, 0, 0, 0] }] } };
   const tr = R.refTraces(ref, run2);
   assert.equal(tr.length, 1);
-  assert.equal(tr[0].name, 'ref · V out'); assert.equal(tr[0].ref, true); assert.equal(tr[0].color, '#f00');
+  assert.equal(tr[0].name, 'Ref 1 · V out'); assert.equal(tr[0].ref, true); assert.equal(tr[0].color, ref.color); // each reference has its own colour (Ref 1 grey)
   assert.deepEqual(Array.from(tr[0].values), [0, 0.5, 1, 1.5, 2]);
   // another kind draws nothing, an operating point cannot be kept
   assert.deepEqual(R.refTraces(ref, { kind: 'dc', waves: run2.waves }), []);
   assert.equal(R.referenceOf({ kind: 'op', op: { rows: [] }, elapsedMs: 0 }, 'x'), null);
   const ac = { kind: 'ac', elapsedMs: 1, bode: { f: Float64Array.from([1, 10]), series: [{ name: 'V out', magDb: Float64Array.from([0, -20]), phaseDeg: Float64Array.from([0, -90]) }] } };
   const rb = R.refBode(R.referenceOf(ac, 'AC'), ac);
-  assert.equal(rb[0].name, 'ref · V out'); assert.equal(rb[0].ref, true);
+  assert.equal(rb[0].name, 'Ref 1 · V out'); assert.equal(rb[0].ref, true);
 });
 
 test('keep as reference: runs of equal length that start and end together but step differently are resampled', () => {
