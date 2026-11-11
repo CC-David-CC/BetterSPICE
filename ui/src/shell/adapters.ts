@@ -697,7 +697,7 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   // text ("1M" as a stop frequency was refused there as 1 mHz). Text that is no number goes on, for their message.
   const n = (s: string | undefined) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : s; };
   const args: Record<string, unknown> =
-    kind === 'tran' ? { stop: n(p.stop), maxStep: n(p.maxStep), method: p.method, uic: p.uic } :
+    kind === 'tran' ? { stop: n(p.stop), maxStep: n(p.maxStep), method: p.method, uic: p.uic, ...(p.maxStepAuto === 'yes' ? { autoStep: true } : {}) } :
     kind === 'ac' ? { source: p.source, fStart: n(p.fStart), fStop: n(p.fStop), ptsPerDec: Math.max(1, Math.round(parseEng(p.ppd ?? '') || 20)) } :
     kind === 'dc' ? { source: p.source, start: n(p.start), stop: n(p.stop), step: n(p.step) } : { gmin: p.gmin, srcStep: p.srcStep };
   // ngspice keeps only these when a long run would return too much (bs_models::accurate::save_for_run)
@@ -733,7 +733,8 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   const pspice = r.engine === 'pspice';
   // a bs-engine run's own warnings (W_DC_CYCLE, W_GMIN_SHUNT, a fuse that blew) go with its result
   // an ngspice run that needed the automatic convergence-aid re-run says so under the plot too (W_CONVERGENCE_AIDS)
-  const note = accurate ? warns.find(x => x.code === 'W_CONVERGENCE_AIDS')?.message : warningNote(r.diags);
+  // (and one whose Auto step failed and ran again at 0.3.8's step, W_AUTO_STEP_FALLBACK)
+  const note = accurate ? warns.filter(x => x.code === 'W_AUTO_STEP_FALLBACK' || x.code === 'W_CONVERGENCE_AIDS').map(x => x.message).join(' ') || undefined : warningNote(r.diags);
   // accurate-mode (ngspice) runs can return every node and source inside the vendor subcircuits too
   // (V(XU9_A.21), V(A.XU9_A.XCLAWN.AG1#BRANCH_1_0), I(B.XU9_A.XCL_AMP.BGVO+), hundreds per op-amp): never kept
   // (only ngspice names them so: bs-engine nets keep their label text, which may contain a dot)

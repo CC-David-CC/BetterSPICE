@@ -27,6 +27,8 @@ pub const PTS_PER_RUN: f64 = 1000.0;
 pub const PTS_PER_EDGE: f64 = 5.0;
 pub const MAX_GUESSED_STEPS: f64 = 50_000.0;
 pub const MAX_SOURCE_STEPS: f64 = 10_000_000.0;
+/// The step the 0.3.8 app used when none was set; an ngspice run's Auto step is never coarser.
+pub const STEP_038_APP: f64 = 1e-6;
 
 /// What set the step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -373,6 +375,17 @@ struct Cand {
 
 /// The Auto maximum step of `c` for a transient to `stop` seconds, or None for a stop time that is no time.
 pub fn auto_max_step(c: &Circuit, stop: f64) -> Option<AutoStep> {
+    auto_max_step_for(c, stop, false)
+}
+
+/// The Auto maximum step for a run that goes through ngspice (vendor models): only the source-derived limits (period,
+/// edges, PWM) and the stop time count. ngspice picks its own internal steps, and a guessed RC limit (40 ns on the
+/// LM5116 buck example) made a vendor model fail there that ran at 0.3.8's 1 us.
+pub fn auto_max_step_ngspice(c: &Circuit, stop: f64) -> Option<AutoStep> {
+    auto_max_step_for(c, stop, true)
+}
+
+fn auto_max_step_for(c: &Circuit, stop: f64, ngspice: bool) -> Option<AutoStep> {
     if !pos(stop) {
         return None;
     }
@@ -500,9 +513,22 @@ pub fn auto_max_step(c: &Circuit, stop: f64) -> Option<AutoStep> {
             }
         }
     }
-    let mut best = Cand { step: stop / PTS_PER_RUN, kind: Kind::Stop, parts: vec![], reason: "1000 points over the stop time: no source or time constant in the circuit is faster".into() };
+    // an ngspice run's Auto step is never coarser than the 0.3.8 app's 1 us: a coarser maximum step made ngspice
+    // slower on a vendor-model boost converter (UC3843: 29.2 s at 10 us, 24.4 s at 1 us)
+    let cap038 = ngspice && stop / PTS_PER_RUN > STEP_038_APP;
+    let reason = if cap038 {
+        format!("{}, the step 0.3.8 used: no source in the circuit asks for a finer one, and ngspice takes smaller steps where the vendor models need them", eng(STEP_038_APP, "s"))
+    } else if ngspice {
+        "1000 points over the stop time: no source in the circuit is faster, and ngspice takes smaller steps where the vendor models need them".into()
+    } else {
+        "1000 points over the stop time: no source or time constant in the circuit is faster".into()
+    };
+    let mut best = Cand { step: if cap038 { STEP_038_APP } else { stop / PTS_PER_RUN }, kind: Kind::Stop, parts: vec![], reason };
     let mut limited = false;
     for cd in cands {
+        if ngspice && cd.kind != Kind::Source {
+            continue;
+        }
         let floor = if cd.kind == Kind::Source { stop / MAX_SOURCE_STEPS } else { stop / MAX_GUESSED_STEPS };
         let s = cd.step.max(floor);
         if s < best.step * (1.0 + 1e-9) && (s < best.step * (1.0 - 1e-9) || best.kind == Kind::Stop) {
@@ -520,6 +546,17 @@ pub fn auto_max_step(c: &Circuit, stop: f64) -> Option<AutoStep> {
 /// The maximum step a transient to `stop` uses when neither the call nor the file gives one.
 pub fn default_max_step(c: &Circuit, stop: f64) -> f64 {
     auto_max_step(c, stop).map(|a| a.value).filter(|v| pos(*v)).unwrap_or(stop / PTS_PER_RUN)
+}
+
+/// The same for a run in ngspice (vendor models): source limits and the stop time only.
+pub fn default_max_step_ngspice(c: &Circuit, stop: f64) -> f64 {
+    auto_max_step_ngspice(c, stop).map(|a| a.value).filter(|v| pos(*v)).unwrap_or(stop / PTS_PER_RUN)
+}
+
+/// The step BetterSPICE 0.3.8 used when none was given (the app's 1 us, or the stop time / 1000 when that is longer):
+/// an Auto run that fails in ngspice runs once more at it.
+pub fn step_038(stop: f64) -> f64 {
+    STEP_038_APP.max(stop / PTS_PER_RUN)
 }
 
 #[cfg(test)]
@@ -591,6 +628,26 @@ mod tests {
         let a = auto_max_step(&c, 0.002).unwrap();
         assert_eq!((a.kind, a.value), (Kind::Rl, 5e-8), "{}", a.reason);
         assert!(a.reason.contains("T1 and R1"), "{}", a.reason);
+    }
+
+    #[test]
+    fn an_ngspice_run_uses_only_source_limits() {
+        // a 10 k / 10 pF time constant (5 ns, limited to 40 ns) under a 100 kHz sine: the built-in engine takes 40 ns, an
+        // ngspice run the sine's 200 ns
+        let c = circuit(r#"{"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":1,"freq":100000}},{"id":"G","type":"gnd","pins":[[0,4]]},{"id":"R","type":"res","pins":[[0,0],[8,0]],"p":{"r":10000}},{"id":"C1","type":"cap","pins":[[8,0],[8,4]],"p":{"c":1e-11}},{"id":"G2","type":"gnd","pins":[[8,4]]}"#, 0.002);
+        assert_eq!(auto_max_step(&c, 0.002).unwrap().value, 4e-8);
+        let a = auto_max_step_ngspice(&c, 0.002).unwrap();
+        assert_eq!((a.kind, a.value), (Kind::Source, 2e-7));
+        assert_eq!(default_max_step_ngspice(&c, 0.002), 2e-7);
+        // nothing but time constants: the stop time / 1000
+        let c = circuit(r#"{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"G","type":"gnd","pins":[[0,4]]},{"id":"R","type":"res","pins":[[0,0],[8,0]],"p":{"r":10000}},{"id":"C1","type":"cap","pins":[[8,0],[8,4]],"p":{"c":1e-9}},{"id":"G2","type":"gnd","pins":[[8,4]]}"#, 0.002);
+        assert_eq!(auto_max_step_ngspice(&c, 0.002).unwrap().kind, Kind::Stop);
+        // a long run: never coarser than the 0.3.8 app's 1 us (stop / 1000 would be 2 ms)
+        let a = auto_max_step_ngspice(&c, 2.0).unwrap();
+        assert_eq!((a.kind, a.value), (Kind::Stop, 1e-6));
+        assert!(a.reason.contains("0.3.8"), "{}", a.reason);
+        assert_eq!((step_038(0.002), step_038(2.0)), (2e-6, 2e-3));
+        assert_eq!(step_038(1e-4), 1e-6);
     }
 
     #[test]

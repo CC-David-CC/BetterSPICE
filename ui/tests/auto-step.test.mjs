@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 register('./ts-hooks.mjs', import.meta.url);
-const { autoMaxStep, niceDown, isAutoText, sourceScale, sourceEdges, codeFreq, codeFreqs, PTS_PER_SOURCE_PERIOD, PTS_PER_TIME_CONSTANT, PTS_PER_LC_PERIOD, PTS_PER_RUN, PTS_PER_EDGE, MAX_GUESSED_STEPS } = await import('../src/panels/analysis/autoStep.ts');
+const { autoMaxStep, vendorModels, niceDown, isAutoText, sourceScale, sourceEdges, codeFreq, codeFreqs, PTS_PER_SOURCE_PERIOD, PTS_PER_TIME_CONSTANT, PTS_PER_LC_PERIOD, PTS_PER_RUN, PTS_PER_EDGE, MAX_GUESSED_STEPS } = await import('../src/panels/analysis/autoStep.ts');
 const { setupProblem, unreadable } = await import('../src/panels/analysis/setup-check.ts');
 
 const near = (a, b, rel = 1e-9) => Math.abs(a - b) <= Math.abs(b) * rel;
@@ -200,4 +200,25 @@ test('a transformer winding counts as an inductor (the Joule thief)', () => {
   assert.equal(a.kind, 'rl');
   assert.equal(a.value, 5e-8);
   assert.match(words(a), /time constant of T1 and R1 \(1 µs\)/);
+});
+
+test('a run in ngspice (vendor models in the desktop app): only the source limits and the stop time count', () => {
+  // a 10 k / 10 pF time constant (5 ns, limited to 40 ns) under a 100 kHz sine: the built-in engine 40 ns, ngspice the
+  // sine's 200 ns
+  const parts = [part('V1', 'vsin', { amp: 1, freq: 1e5 }, [1, 0]), part('R', 'res', { r: 1e4 }, [1, 2]), part('C1', 'cap', { c: 1e-11 }, [2, 0])];
+  assert.equal(autoMaxStep(parts, 2e-3).value, 4e-8);
+  const a = autoMaxStep(parts, 2e-3, { ngspice: true });
+  assert.equal(a.kind, 'source');
+  assert.equal(a.value, 2e-7);
+  // only time constants: the stop time / 1000, said with ngspice's own steps
+  const rc = [part('V1', 'vdc', { v: 1 }, [1, 0]), part('R', 'res', { r: 1e4 }, [1, 2]), part('C1', 'cap', { c: 1e-9 }, [2, 0])];
+  const b = autoMaxStep(rc, 2e-3, { ngspice: true });
+  assert.equal(b.kind, 'stop');
+  assert.match(b.reason, /ngspice takes smaller steps/);
+  // a long run: never coarser than the 0.3.8 app's 1 us (stop / 1000 would be 2 ms)
+  const c = autoMaxStep(rc, 2, { ngspice: true });
+  assert.equal(c.value, 1e-6);
+  assert.match(c.reason, /the step 0\.3\.8 used/);
+  assert.equal(vendorModels([{ type: 'subckt', p: { model: 'LM5116' } }]), true);
+  assert.equal(vendorModels([{ type: 'res', p: { r: 1 } }]), false);
 });

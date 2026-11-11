@@ -41,6 +41,9 @@ export const PTS_PER_TIME_CONSTANT = 20;
 export const PTS_PER_LC_PERIOD = 50;
 export const PTS_PER_RUN = 1000;
 export const PTS_PER_EDGE = 5;
+/** The step the 0.3.8 app used when none was set. An ngspice run's Auto step is never coarser: a coarser maximum step
+ *  made ngspice slower on a vendor-model boost converter (UC3843: 29.2 s at 10 us, 24.4 s at 1 us). */
+export const STEP_038_APP = 1e-6;
 export const MAX_GUESSED_STEPS = 50_000;
 export const MAX_SOURCE_STEPS = 10_000_000;
 
@@ -154,8 +157,11 @@ const hz = (f: number) => eng(f, 'Hz').replace(/[⁠]/g, '');
 
 interface Cand { step: number; kind: AutoStep['kind']; parts: string[]; reason: string }
 
-/** The Auto maximum step for a transient to `stop` seconds of these parts, or null for a stop time that is no time. */
-export function autoMaxStep(parts: StepPart[], stop: number): AutoStep | null {
+/** The Auto maximum step for a transient to `stop` seconds of these parts, or null for a stop time that is no time.
+ *  `ngspice`: the run goes through ngspice (vendor models in the desktop app). Only the source-derived limits and the
+ *  stop time count then: ngspice picks its own internal steps, and a guessed RC limit (40 ns on the LM5116 buck
+ *  example) made a vendor model fail there that ran at 0.3.8's 1 us. */
+export function autoMaxStep(parts: StepPart[], stop: number, opts: { ngspice?: boolean } = {}): AutoStep | null {
   if (!pos(stop) || !isFinite(stop)) return null;
   const cands: Cand[] = [];
   // sources and blocks that set a frequency
@@ -232,9 +238,14 @@ export function autoMaxStep(parts: StepPart[], stop: number): AutoStep | null {
       cands.push({ step: tau / PTS_PER_TIME_CONSTANT, kind: 'rl', parts: [x.id, r.id], reason: `${PTS_PER_TIME_CONSTANT} points per time constant of ${x.id} and ${r.id} (${t(tau)})` });
     }
   }
-  let best: Cand = { step: stop / PTS_PER_RUN, kind: 'stop', parts: [], reason: `${PTS_PER_RUN} points over the stop time: no source or time constant in the circuit is faster` };
+  const cap038 = !!opts.ngspice && stop / PTS_PER_RUN > STEP_038_APP;
+  let best: Cand = { step: cap038 ? STEP_038_APP : stop / PTS_PER_RUN, kind: 'stop', parts: [],
+    reason: cap038 ? `${t(STEP_038_APP)}, the step 0.3.8 used: no source in the circuit asks for a finer one, and ngspice takes smaller steps where the vendor models need them`
+      : opts.ngspice ? `${PTS_PER_RUN} points over the stop time: no source in the circuit is faster, and ngspice takes smaller steps where the vendor models need them`
+      : `${PTS_PER_RUN} points over the stop time: no source or time constant in the circuit is faster` };
   let limited = false;
   for (const c of cands) {
+    if (opts.ngspice && c.kind !== 'source') continue;
     const floor = c.kind === 'source' ? stop / MAX_SOURCE_STEPS : stop / MAX_GUESSED_STEPS;
     const s = Math.max(c.step, floor);
     // (a tie goes to the part: its reason says more than the stop time)
@@ -243,6 +254,16 @@ export function autoMaxStep(parts: StepPart[], stop: number): AutoStep | null {
   const out: AutoStep = { value: niceDown(best.step), reason: best.reason, parts: best.parts, kind: best.kind };
   if (limited) { out.limited = true; out.reason += `, limited to ${(best.kind === 'source' ? MAX_SOURCE_STEPS : MAX_GUESSED_STEPS).toLocaleString('en-US')} steps over the stop time`; }
   return out;
+}
+
+/** Parts with vendor models, which the desktop app runs in ngspice (as adapters.ts needsAccurate and Rust
+ *  bs_models::accurate::needs_accurate). */
+export function vendorModels(parts: { type: string; p?: Record<string, unknown> }[]): boolean {
+  return parts.some(q => {
+    const p = q.p ?? {};
+    const s = (k: string) => typeof p[k] === 'string' && p[k] !== '';
+    return (s('model') && ('lib' in p || 'modelId' in p)) || s('modelId') || q.type === 'subckt';
+  });
 }
 
 /** The setup text that means Auto: empty or "auto". */

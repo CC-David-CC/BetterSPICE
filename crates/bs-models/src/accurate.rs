@@ -807,6 +807,71 @@ pub fn estimated_points(card: &str) -> f64 {
 /// `ptsPerDec`, `start`, `step`; `probes`: the probed signals as result names, kept alone when a long run would
 /// otherwise return too much). Returns `{engine, analysis, netlist, waves, diags}` or Diags.
 pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value, base_dir: &Path) -> Result<serde_json::Value, Vec<Diag>> {
+    if !matches!(analysis.to_ascii_lowercase().as_str(), "tran" | "transient") {
+        return simulate_accurate_run(json, analysis, params, base_dir);
+    }
+    // the maximum step: a typed one (in the call or saved in the file) is used as it is. Auto (none given, or
+    // `autoStep: true` with the app's resolved Auto value) uses the source limits only, and a run that fails in ngspice
+    // runs once more at 0.3.8's step: the LM5116 buck example failed at 40 ns and ran at 1 us
+    let given = |k: &str| params.get(k).is_some_and(|v| !v.is_null() && v.as_str().is_none_or(|s| !s.trim().is_empty()));
+    let step_given = ["maxStep", "max_step", "tstep"].iter().any(|k| given(k));
+    let auto_flag = params.get("autoStep").and_then(|v| v.as_bool()).unwrap_or(false);
+    let Ok(c) = bs_engine::load(json) else { return simulate_accurate_run(json, analysis, params, base_dir) };
+    let sim = c.file.sim.simulate.clone().unwrap_or_default();
+    if !auto_flag && (step_given || sim.max_step.is_some()) {
+        return simulate_accurate_run(json, analysis, params, base_dir);
+    }
+    let num = |v: Option<&serde_json::Value>| v.and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(crate::text::spice_num)));
+    let stop = num(params.get("stop").or(params.get("tstop"))).or(sim.stop);
+    let step = if step_given { num(["maxStep", "max_step", "tstep"].iter().find_map(|k| params.get(*k))) } else { stop.map(|s| bs_engine::autostep::default_max_step_ngspice(&c, s)) };
+    let (Some(stop), Some(step)) = (stop.filter(|s| *s > 0.0 && s.is_finite()), step.filter(|s| *s > 0.0 && s.is_finite())) else {
+        return simulate_accurate_run(json, analysis, params, base_dir);
+    };
+    let mut p = params.clone();
+    if !p.is_object() {
+        p = serde_json::json!({});
+    }
+    p["maxStep"] = serde_json::json!(step);
+    let first = match simulate_accurate_run(json, analysis, &p, base_dir) {
+        Ok(v) => return Ok(v),
+        Err(d) => d,
+    };
+    let old = bs_engine::autostep::step_038(stop);
+    if first.iter().any(|d| d.message.contains("Simulation cancelled")) || !(old > step * (1.0 + 1e-9)) {
+        return Err(first);
+    }
+    p["maxStep"] = serde_json::json!(old);
+    match simulate_accurate_run(json, analysis, &p, base_dir) {
+        Ok(mut v) => {
+            let d = Diag::warning(
+                W_AUTO_STEP_FALLBACK,
+                format!("The Auto maximum step ({}) failed in ngspice, so the run was repeated at {}, the step BetterSPICE 0.3.8 used.", eng(step, "s"), eng(old, "s")),
+                "Nothing to do if the result looks right. A maximum step typed in Setup (F6) is used as it is.",
+            );
+            if let Some(a) = v.get_mut("diags").and_then(|x| x.as_array_mut()) {
+                a.insert(0, serde_json::to_value(&d).unwrap_or(serde_json::Value::Null));
+            } else {
+                v["diags"] = serde_json::json!([d]);
+            }
+            Ok(v)
+        }
+        Err(again) => {
+            let mut out = first;
+            let why = again.iter().find(|d| d.severity == bs_engine::Severity::Error).or(again.first()).map(|d| d.message.clone()).unwrap_or_default();
+            out.push(Diag::error(
+                W_AUTO_STEP_FALLBACK,
+                format!("The Auto maximum step ({}) failed in ngspice, and the run repeated at {}, the step BetterSPICE 0.3.8 used, failed too: {why}", eng(step, "s"), eng(old, "s")),
+                "The first error above names the cause.",
+            ));
+            Err(out)
+        }
+    }
+}
+
+/// An Auto maximum step that failed in ngspice and ran again at 0.3.8's step (simulate_accurate).
+pub const W_AUTO_STEP_FALLBACK: &str = "W_AUTO_STEP_FALLBACK";
+
+fn simulate_accurate_run(json: &str, analysis: &str, params: &serde_json::Value, base_dir: &Path) -> Result<serde_json::Value, Vec<Diag>> {
     let c = bs_engine::load(json)?;
     // Cadence-encrypted vendor models: the whole circuit runs in PSpice (crate::pspice), one engine per run
     if crate::pspice::needs_pspice(&c, base_dir) {
@@ -844,7 +909,7 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
             let sim = c.file.sim.simulate.clone().unwrap_or_default();
             let stop = strict(&["stop", "tstop"])?.or(sim.stop).ok_or_else(|| bad("Transient needs a stop time."))?;
             // no step given: the app's Auto maximum step, from the circuit (bs_engine::autostep)
-            let step = strict(&["maxStep", "max_step", "tstep"])?.or(sim.max_step).unwrap_or_else(|| bs_engine::autostep::default_max_step(&c, stop));
+            let step = strict(&["maxStep", "max_step", "tstep"])?.or(sim.max_step).unwrap_or_else(|| bs_engine::autostep::default_max_step_ngspice(&c, stop));
             if !(stop > 0.0 && stop.is_finite()) || !(step > 0.0 && step.is_finite()) {
                 return Err(param_err(format!("Transient stop ({stop} s) and max step ({step} s) must both be positive and finite."), "Use a positive stop time and max step, for example stop 10m, max step 1u."));
             }
