@@ -1213,21 +1213,34 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         const was = byName ? pinNames(part.type, part.variant, { ...info.params, ...(part.p || {}) }) : [];
         const now = byName ? pinNames(np.type, np.variant, { ...info.params, ...(np.p || {}) }) : [];
         const unique = (v: string[]) => new Set(v).size === v.length;
+        // the new index of old pin k where pins follow by name (null: gone); a current probe's `pin` follows it too
+        let pinTo: ((k: number) => number | null) | null = null;
         if (op.key === 'windings' && info && !(part as any).symbol) {
           // a transformer's windings and taps changed: a pin keeps its wires when it keeps its name (or is renamed in place in a
           // winding with the same number of terminals); wires on a pin that is gone stay where they were, unconnected
           const c = pinContinuity(windingsOf(part.p), windingsOf(np.p));
           const placed = placeWindings(doc, part, np, c.map);
           np = placed.np; nd = placed.nd; placedWindings = true; const off = placed.off;
+          pinTo = k => { const j = c.map.indexOf(k); return j >= 0 ? j : null; };
           const bits = [c.removed.length ? `removed ${c.removed.join(', ')} (wires left unconnected where they were)` : '', c.added.length ? `new ${c.added.join(', ')} (unconnected)` : ''].filter(Boolean);
           if (off[0] || off[1]) bits.push(`moved by (${off[0]}, ${off[1]}) to keep clear of other wires`);
           if (bits.length) pinNote = ' · pins ' + bits.join('; ');
         } else if (byName && unique(was) && unique(now) && was.length === part.pins.length && now.length === np.pins.length) {
           part.pins.forEach((q, k) => { const j = now.indexOf(was[k]); if (j >= 0) map.set(pkey(q[0], q[1]), np.pins[j]); });
+          pinTo = k => { const j = now.indexOf(was[k]); return j >= 0 ? j : null; };
         } else part.pins.forEach((q, k) => { if (np.pins[k]) map.set(pkey(q[0], q[1]), np.pins[k]); });
         if (!placedWindings) {
           const moved = transformSelection(doc, [part.id], q => map.get(pkey(q[0], q[1])) || q);
           nd = { ...moved, parts: moved.parts.map(p => (p.id === part.id ? np : p)) };
+        }
+        // (a probe on a pin that is gone keeps its index, as a wire on it stays where it was)
+        const to = pinTo;
+        if (to && nd.probes.some(pr => pr.kind === 'i' && pr.part === part.id)) {
+          nd = { ...nd, probes: nd.probes.map(pr => {
+            if (pr.kind !== 'i' || pr.part !== part.id) return pr;
+            const k = typeof pr.pin === 'number' && Number.isInteger(pr.pin) && pr.pin >= 0 ? pr.pin : 0, j = to(k);
+            return j === null || j === k ? pr : { ...pr, pin: j };
+          }) };
         }
       }
       if (kind === 'topology') nd.wires = normalizeWires(nd);
