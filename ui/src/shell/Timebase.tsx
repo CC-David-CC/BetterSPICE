@@ -32,6 +32,11 @@ function snapMant(lg: number): number {
   for (const m of [1, 2, 5, 10]) if (Math.abs(v - m * dec) / (m * dec) < 0.04) return m * dec;
   return Number(v.toPrecision(2));
 }
+/** A new unit in the selector lands next to the old timebase, not 1000 times away (200 ns to "µs" was 200 µs/s): a unit up
+ *  starts at its lowest (1 µs), a unit down at its highest (1000 ns, the slider's right end). */
+export function unitStep(from: number, to: number): number {
+  return to > from ? to : Math.min(1000 * to, TB_MAX);
+}
 function setTimebase(v: number, unit?: number) {
   if (!(v > 0)) return;
   if (unit !== undefined) tbPick.value = unit;
@@ -70,7 +75,7 @@ export function Timebase() {
         value={Math.log10(speed.value / u)} onInput={e => setTimebase(snapMant(Number((e.currentTarget as HTMLInputElement).value)) * u, u)} />
       <TimebaseInput />
       <select class="simfield speed-unitsel" aria-label="Timebase unit" value={String(u)}
-        onChange={e => { const nu = Number((e.currentTarget as HTMLSelectElement).value); setTimebase(Math.min(1000 * nu, Math.max(nu, (speed.peek() / u) * nu)), nu); }}>
+        onChange={e => { const nu = Number((e.currentTarget as HTMLSelectElement).value); setTimebase(unitStep(u, nu), nu); }}>
         {TB_UNITS.map(([name, m]) => <option key={name} value={String(m)}>{name}</option>)}
       </select>
       <span class="speed-unit">/s</span>
