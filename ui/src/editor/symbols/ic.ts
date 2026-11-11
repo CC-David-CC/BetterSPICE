@@ -61,6 +61,32 @@ function lcdGlass(pen: Pen, L: IcLayout, ex: Record<string, number> | undefined)
   }
 }
 
+/** 7-segment glass (seg7): a digit under the title whose segments a to g and the dot light with their pin's live
+ *  current (an anode on a common-cathode display, a cathode on a common-anode one), full at the part's if_test. */
+function seg7Glass(pen: Pen, L: IcLayout, s: SymState) {
+  // between the pin names on the left and the dot: clear of the title above and of "com" at the middle of the right side
+  const [x0, , x1, y1] = L.box;
+  const w = Math.max(14, Math.min(36, x1 - x0 - 44)), t = Math.max(3, w * 0.17), h = 2 * w;
+  const cx = (x0 + x1) / 2 - t * 0.6, top = Math.min(L.title.y + 22, y1 - h - 2 * t - 8);
+  const xl = cx - w / 2, xr = cx + w / 2, ym = top + h / 2, yb = top + h;
+  // segment rectangles in pin order a, b, c, d, e, f, g (horizontal: x, y, length; vertical: x, y, length)
+  const g = t / 2, seg: [number, number, number, number][] = [
+    [xl + g, top - g, w - t, t], [xr - g, top + g, t, h / 2 - t], [xr - g, ym + g, t, h / 2 - t], [xl + g, yb - g, w - t, t],
+    [xl - g, ym + g, t, h / 2 - t], [xl - g, top + g, t, h / 2 - t], [xl + g, ym - g, w - t, t],
+  ];
+  const full = Number(s.p?.if_test) > 0 ? Number(s.p?.if_test) : 0.01;
+  const lit = (k: number) => Math.min(1, Math.abs(Number(s.live?.pinI?.[k] ?? 0)) / full);
+  const color = typeof s.p?.color === 'string' ? s.p.color : 'red';
+  seg.forEach(([x, y, sw, sh], k) => {
+    pen.begin(); pen.rect(x, y, sw, sh);
+    const b = lit(k);
+    if (b > 0.02) pen.fill({ glow: 0.25 + 0.75 * b, color }); else pen.stroke('body', 0.8);
+  });
+  const b = lit(7);
+  pen.begin(); pen.circle(xr + t * 1.6, yb, t * 0.6);
+  if (b > 0.02) pen.fill({ glow: 0.25 + 0.75 * b, color }); else pen.stroke('body', 0.8);
+}
+
 export const icSymbol: SymDef = {
   leads: s => {
     const L = layoutFor(s);
@@ -86,6 +112,7 @@ export const icSymbol: SymDef = {
     pen.text(L.spec.title, L.title.x, L.title.y, { size: L.title.size, weight: 700, style: 'value' });
     if (L.spec.glyph === 'code') codeGlyph(pen, x1 - 14, y0 + 10);
     if (s.type === 'display' && (s.variant ?? 'hd44780') === 'hd44780') lcdGlass(pen, L, s.live?.extra);
+    if (s.type === 'seg7') seg7Glass(pen, L, s);
     // what the program calls a pin, next to the chip's own name (`VOUT_SENSE` on PA0)
     if (s.type === 'mcu') {
       L.spec.pins.forEach((p, k) => {
