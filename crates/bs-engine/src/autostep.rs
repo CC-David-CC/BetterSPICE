@@ -25,6 +25,11 @@ pub const PTS_PER_TIME_CONSTANT: f64 = 20.0;
 pub const PTS_PER_LC_PERIOD: f64 = 50.0;
 pub const PTS_PER_RUN: f64 = 1000.0;
 pub const PTS_PER_EDGE: f64 = 5.0;
+/// Points per period of an inductor's ring with the device capacitance on its node: the trapezoidal rule reads a ring
+/// (2 pi / N)^2 / 12 slow, 0.5 % at 25 points (the ring of the inductive-load example: 1.2 % slow at 16 points).
+pub const PTS_PER_RING: f64 = 25.0;
+/// A ring the step budget resolves with fewer points than this is not chased (3 % slow at 10 points).
+pub const MIN_PTS_PER_RING: f64 = 10.0;
 pub const MAX_GUESSED_STEPS: f64 = 50_000.0;
 pub const MAX_SOURCE_STEPS: f64 = 10_000_000.0;
 /// The step the 0.3.8 app used when none was set; an ngspice run's Auto step is never coarser.
@@ -37,6 +42,7 @@ pub enum Kind {
     Rc,
     Rl,
     Lc,
+    Ring,
     Stop,
 }
 
@@ -328,6 +334,30 @@ pub fn windings(q: &Part) -> Vec<(f64, [usize; 2])> {
     vec![(l, [q.nets[0], q.nets[1]]), (l * k * k, [q.nets[2], q.nets[3]])]
 }
 
+/// The capacitance a semiconductor puts on each of its pins (F), from its own parameters (docs/DEVICES.md): a diode's or
+/// LED's cj0 on both pins; a MOSFET's cgd and cbd (and a VDMOS body diode's cjo) on the drain, cgs + cgd on the gate, cgs
+/// and cbs on the source; a BJT's cjc (+ cjs) on the collector, cje + cjc on the base, cje on the emitter; an IGBT's and
+/// a JFET's cgd / cgs like a MOSFET's. Zero-bias values: the most a junction has.
+pub fn pin_caps(q: &Part) -> Vec<f64> {
+    let c = |keys: &[&str]| {
+        keys.iter().map(|k| num(q.p.get(*k))).filter(|v| pos(*v)).sum::<f64>()
+    };
+    let or = |a: f64, b: f64| if a != 0.0 { a } else { b };
+    match q.kind.as_str() {
+        "diode" | "led" => {
+            let j = or(c(&["cj0"]), c(&["cjo"]));
+            vec![j, j]
+        }
+        "nmos" | "pmos" => {
+            let body = or(c(&["cj0"]), c(&["cjo"]));
+            vec![c(&["cgd", "cbd"]) + body, c(&["cgs", "cgd"]), c(&["cgs", "cbs"]) + body, 0.0]
+        }
+        "igbt" | "njf" | "pjf" => vec![c(&["cgd"]), c(&["cgs", "cgd"]), c(&["cgs"])],
+        "npn" | "pnp" => vec![c(&["cjc", "cjs"]), c(&["cje", "cjc"]), c(&["cje"])],
+        _ => vec![],
+    }
+}
+
 /// Nets that never move: ground and the far side of DC supplies tied to it (through stacked supplies).
 pub fn fixed_nets(c: &Circuit) -> HashSet<usize> {
     let mut fixed: HashSet<usize> = HashSet::from([0]);
@@ -513,6 +543,80 @@ fn auto_max_step_for(c: &Circuit, stop: f64, ngspice: bool) -> Option<AutoStep> 
             }
         }
     }
+    // the ring of an inductor with the capacitance of the semiconductors on its node, or on the far side of a resistor in
+    // series with it: a switch that turns off leaves that node ringing at 1 / (2 pi sqrt(L C)) (two 100 mH relay coils
+    // with a MOSFET's 150 pF cgd ring at 41.1 kHz; at the stop time / 1000 = 20 us it read 38.7 kHz)
+    let mut coils: Vec<(usize, f64, f64, Vec<usize>)> = vec![];
+    for (qi, q) in c.parts.iter().enumerate() {
+        if q.kind == "ind" && q.nets.len() >= 2 {
+            let dcr = num(q.p.get("dcr"));
+            coils.push((qi, value(q, "l", 1e-3), if pos(dcr) { dcr } else { 0.0 }, q.nets[..2].to_vec()));
+        }
+        for (wl, wn) in windings(q) {
+            coils.push((qi, wl, 0.0, wn.to_vec()));
+        }
+    }
+    for (li, ind, dcr, nets) in coils {
+        let mut seen = vec![];
+        for n in nets {
+            if seen.contains(&n) || fixed.contains(&n) {
+                continue;
+            }
+            seen.push(n);
+            let mut nodes: Vec<(usize, f64)> = vec![(n, 0.0)];
+            let on = on_net.get(&n).map(|v| v.as_slice()).unwrap_or(&[]);
+            let r = if on.len() == 2 { on.iter().copied().find(|&o| o != li && c.parts[o].kind == "res") } else { None };
+            if let Some(ri) = r {
+                if let Some(&far) = c.parts[ri].nets.iter().find(|&&m| m != n) {
+                    if !fixed.contains(&far) {
+                        nodes.push((far, value(&c.parts[ri], "r", 1000.0)));
+                    }
+                }
+            }
+            for (net, rs) in nodes {
+                let (mut c_dev, mut c_all) = (0.0, 0.0);
+                let mut who: Vec<String> = vec![];
+                for &qi in on_net.get(&net).map(|v| v.as_slice()).unwrap_or(&[]) {
+                    if qi == li {
+                        continue;
+                    }
+                    let q = &c.parts[qi];
+                    if q.kind == "cap" {
+                        if q.nets.contains(&net) && !q.nets.iter().all(|&m| m == net) {
+                            c_all += value(q, "c", 1e-6);
+                        }
+                        continue;
+                    }
+                    let pc = pin_caps(q);
+                    let cq: f64 = q.nets.iter().enumerate().filter(|(_, &m)| m == net).map(|(k, _)| pc.get(k).copied().unwrap_or(0.0)).sum();
+                    if cq > 0.0 {
+                        c_dev += cq;
+                        who.push(q.id.clone());
+                    }
+                }
+                if !(c_dev > 0.0) {
+                    continue;
+                }
+                let cap = c_dev + c_all;
+                let per = 2.0 * std::f64::consts::PI * (ind * cap).sqrt();
+                // a series resistance (with the coil's own dcr) above 2 sqrt(L / C) damps the node: no ring
+                if rs + dcr >= 2.0 * (ind / cap).sqrt() {
+                    continue;
+                }
+                // a ring the step budget cannot resolve with MIN_PTS_PER_RING points is left alone, like a sharp edge: a
+                // step that still misses it costs time and reads it no better (a 318 kHz motor ring over 60 ms, 50 000
+                // steps of 1.2 us: 7.9x the run time, the same result)
+                if per / MIN_PTS_PER_RING < stop / MAX_GUESSED_STEPS {
+                    continue;
+                }
+                let lid = c.parts[li].id.clone();
+                let reason = format!("25 points per period of the ring of {lid} with the capacitance of {} ({})", who.join(", "), eng(1.0 / per, "Hz"));
+                let mut ps = vec![lid];
+                ps.extend(who);
+                cands.push(Cand { step: per / PTS_PER_RING, kind: Kind::Ring, parts: ps, reason });
+            }
+        }
+    }
     // an ngspice run's Auto step is never coarser than the 0.3.8 app's 1 us: a coarser maximum step made ngspice
     // slower on a vendor-model boost converter (UC3843: 29.2 s at 10 us, 24.4 s at 1 us)
     let cap038 = ngspice && stop / PTS_PER_RUN > STEP_038_APP;
@@ -648,6 +752,97 @@ mod tests {
         assert!(a.reason.contains("0.3.8"), "{}", a.reason);
         assert_eq!((step_038(0.002), step_038(2.0)), (2e-6, 2e-3));
         assert_eq!(step_038(1e-4), 1e-6);
+    }
+
+    #[test]
+    fn device_capacitance_per_pin() {
+        let mk = |kind: &str, p: &str| {
+            let c = circuit(&format!(r#"{{"id":"X","type":"{kind}","pins":[[0,0],[0,4],[4,4]],"p":{p}}}"#), 1.0);
+            pin_caps(&c.parts[0])
+        };
+        assert_eq!(mk("diode", r#"{"cj0":4e-12}"#)[..2], [4e-12, 4e-12]);
+        assert_eq!(mk("diode", r#"{"cjo":"5e-12"}"#)[..2], [5e-12, 5e-12]);
+        let m = mk("nmos", r#"{"cgs":1.5e-9,"cgd":1.5e-10}"#);
+        assert!((m[0] - 1.5e-10).abs() < 1e-22 && (m[1] - 1.65e-9).abs() < 1e-21 && (m[2] - 1.5e-9).abs() < 1e-21, "{m:?}");
+        let q = mk("npn", r#"{"cjc":2e-12,"cje":5e-12}"#);
+        assert!((q[0] - 2e-12).abs() < 1e-24 && (q[1] - 7e-12).abs() < 1e-24 && (q[2] - 5e-12).abs() < 1e-24, "{q:?}");
+    }
+
+    /// examples/power-and-drives/inductive-load-flyback without its saved step: a 100 mH coil, 100 R, a MOSFET with cgd
+    /// 150 pF. At the stop time / 1000 = 20 us the drain ring read 38.7 kHz; converged 41.08 kHz.
+    const COIL: &str = r#"{"id":"VCC","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":12}},{"id":"G","type":"gnd","pins":[[0,4]]},
+        {"id":"L2","type":"ind","pins":[[0,0],[4,0]],"p":{"l":0.1}},{"id":"R2","type":"res","pins":[[4,0],[8,0]],"p":{"r":100}},
+        {"id":"M2","type":"nmos","pins":[[8,0],[12,4],[0,4]],"p":{"vto":1.5,"kp":11.4,"cgs":1.5e-9,"cgd":1.5e-10}},
+        {"id":"VG","type":"vpulse","pins":[[12,4],[0,4]],"p":{"v1":0,"v2":5,"delay":0.001,"width":0.005,"period":0.01,"rise":1e-6,"fall":1e-6}}"#;
+
+    #[test]
+    fn an_inductor_rings_with_the_device_capacitance() {
+        let a = auto_max_step(&circuit(COIL, 0.02), 0.02).unwrap();
+        assert_eq!((a.kind, a.value), (Kind::Ring, 8e-7), "{}", a.reason);
+        assert_eq!(a.parts, vec!["L2".to_string(), "M2".to_string()]);
+        assert!(a.reason.starts_with("25 points per period of the ring of L2 with the capacitance of M2 (41"), "{}", a.reason);
+        // no device capacitance: the stop time / 1000
+        let bare = COIL.replace(r#","cgs":1.5e-9,"cgd":1.5e-10"#, "");
+        assert_eq!(auto_max_step(&circuit(&bare, 0.02), 0.02).unwrap().kind, Kind::Stop);
+        // 100 k in series is above 2 sqrt(L / C) = 51.6 k: overdamped, no ring
+        let damped = COIL.replace(r#""r":100}"#, r#""r":100000}"#);
+        assert_ne!(auto_max_step(&circuit(&damped, 0.02), 0.02).unwrap().kind, Kind::Ring);
+        // the coil's own dcr counts in series
+        let lossy = COIL.replace(r#""l":0.1}"#, r#""l":0.1,"dcr":100000}"#);
+        assert_ne!(auto_max_step(&circuit(&lossy, 0.02), 0.02).unwrap().kind, Kind::Ring);
+        // an ngspice run takes source limits only
+        assert_ne!(auto_max_step_ngspice(&circuit(COIL, 0.02), 0.02).unwrap().kind, Kind::Ring);
+    }
+
+    #[test]
+    fn a_ring_the_budget_cannot_resolve_is_left_alone() {
+        // a 10 uH motor winding with 25 nF of MOSFET capacitance (318 kHz) over 60 ms: 50 000 steps give it 2.6 points
+        let motor = r#"{"id":"VCC","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":12}},{"id":"G","type":"gnd","pins":[[0,4]]},
+            {"id":"M1","type":"nmos","pins":[[4,0],[8,4],[0,4]],"p":{"cgd":2.5e-8}},{"id":"LM","type":"ind","pins":[[4,0],[0,0]],"p":{"l":1e-5}},
+            {"id":"VG","type":"vpulse","pins":[[8,4],[0,4]],"p":{"width":0.01,"period":0.02}}"#;
+        assert_ne!(auto_max_step(&circuit(motor, 0.06), 0.06).unwrap().kind, Kind::Ring);
+        // a run short enough for 10 points per ring: resolved, limited to 50 000 steps
+        let per = 2.0 * std::f64::consts::PI * (1e-5f64 * 2.5e-8).sqrt();
+        let stop = per / MIN_PTS_PER_RING * MAX_GUESSED_STEPS * 0.99;
+        let short = motor.replace(r#""width":0.01,"period":0.02"#, &format!(r#""width":{},"period":{}"#, stop / 4.0, stop / 2.0));
+        let b = auto_max_step(&circuit(&short, stop), stop).unwrap();
+        assert_eq!(b.kind, Kind::Ring, "{}", b.reason);
+        assert!(b.reason.contains("limited to 50,000 steps"), "{}", b.reason);
+    }
+
+    /// The Auto step of every example, for the comparison with the app's rule (ui/src/panels/analysis/autoStep.ts):
+    /// `BSPICE_AUTOSTEP_DUMP=<out.json> cargo test -p bs-engine --lib autostep::tests::dump_examples -- --ignored`.
+    #[test]
+    #[ignore]
+    fn dump_examples() {
+        let Ok(out) = std::env::var("BSPICE_AUTOSTEP_DUMP") else { return };
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        let mut files = vec![];
+        let mut stack = vec![root.clone()];
+        while let Some(d) = stack.pop() {
+            for e in std::fs::read_dir(&d).unwrap().flatten() {
+                let p = e.path();
+                let name = e.file_name().to_string_lossy().to_string();
+                if p.is_dir() {
+                    if !name.starts_with('_') {
+                        stack.push(p);
+                    }
+                } else if name.ends_with(".bsc") {
+                    files.push(p);
+                }
+            }
+        }
+        let mut rows = serde_json::Map::new();
+        for f in files {
+            let rel = f.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+            let Ok(text) = std::fs::read_to_string(&f) else { continue };
+            let Ok(c) = crate::load(&text) else { continue };
+            let stop = c.file.sim.simulate.as_ref().and_then(|s| s.stop).unwrap_or(0.2);
+            if let Some(a) = auto_max_step(&c, stop) {
+                rows.insert(rel, serde_json::json!({ "auto": a.value, "kind": format!("{:?}", a.kind), "reason": a.reason }));
+            }
+        }
+        std::fs::write(out, serde_json::to_string_pretty(&rows).unwrap()).unwrap();
     }
 
     #[test]

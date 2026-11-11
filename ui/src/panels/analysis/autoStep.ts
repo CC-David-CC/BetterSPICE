@@ -31,7 +31,7 @@ export interface AutoStep {
   reason: string;
   /** the part (or parts) that set it, empty for the stop time */
   parts: string[];
-  kind: 'source' | 'rc' | 'rl' | 'lc' | 'stop';
+  kind: 'source' | 'rc' | 'rl' | 'lc' | 'ring' | 'stop';
   /** the time constants asked for more steps than the limit: the value is the limit */
   limited?: boolean;
 }
@@ -41,6 +41,11 @@ export const PTS_PER_TIME_CONSTANT = 20;
 export const PTS_PER_LC_PERIOD = 50;
 export const PTS_PER_RUN = 1000;
 export const PTS_PER_EDGE = 5;
+/** Points per period of an inductor's ring with the device capacitance on its node: the trapezoidal rule reads a ring
+ *  (2 pi / N)^2 / 12 slow, 0.5 % at 25 points (the ring of the inductive-load example: 1.2 % slow at 16 points). */
+export const PTS_PER_RING = 25;
+/** A ring the step budget resolves with fewer points than this is not chased (3 % slow at 10 points). */
+export const MIN_PTS_PER_RING = 10;
 /** The step the 0.3.8 app used when none was set. An ngspice run's Auto step is never coarser: a coarser maximum step
  *  made ngspice slower on a vendor-model boost converter (UC3843: 29.2 s at 10 us, 24.4 s at 1 us). */
 export const STEP_038_APP = 1e-6;
@@ -125,6 +130,25 @@ export function windings(q: StepPart): { l: number; nets: number[] }[] {
   if (q.type !== 'xfmr' || q.nets.length < 4) return [];
   const lp = num(q.p?.lp), ratio = num(q.p?.ratio), L = pos(lp) ? lp : 1e-3, k = pos(ratio) ? ratio : 1;
   return [{ l: L, nets: [q.nets[0], q.nets[1]] }, { l: L * k * k, nets: [q.nets[2], q.nets[3]] }];
+}
+
+/** The capacitance a semiconductor puts on each of its pins (F), from its own parameters (docs/DEVICES.md): a diode's
+ *  or LED's cj0 on both pins; a MOSFET's cgd and cbd (and a VDMOS body diode's cjo) on the drain, cgs + cgd on the gate,
+ *  cgs and cbs on the source; a BJT's cjc (+ cjs) on the collector, cje + cjc on the base, cje on the emitter; an IGBT's
+ *  and a JFET's cgd / cgs like a MOSFET's. Zero-bias values: the most a junction has. */
+export function pinCaps(q: StepPart): number[] {
+  const p = q.p ?? {};
+  const c = (...keys: string[]) => keys.reduce((s, k) => { const v = num(p[k]); return s + (pos(v) ? v : 0); }, 0);
+  switch (q.type) {
+    case 'diode': case 'led': { const j = c('cj0') || c('cjo'); return [j, j]; }
+    case 'nmos': case 'pmos': {
+      const body = c('cj0') || c('cjo');
+      return [c('cgd', 'cbd') + body, c('cgs', 'cgd'), c('cgs', 'cbs') + body, 0];
+    }
+    case 'igbt': case 'njf': case 'pjf': return [c('cgd'), c('cgs', 'cgd'), c('cgs')];
+    case 'npn': case 'pnp': return [c('cjc', 'cjs'), c('cje', 'cjc'), c('cje')];
+    default: return [];
+  }
 }
 
 /** Nets that never move: ground and the far side of DC supplies tied to it (repeated through stacked supplies). */
@@ -236,6 +260,46 @@ export function autoMaxStep(parts: StepPart[], stop: number, opts: { ngspice?: b
       if (!r) continue;
       const tau = w.l / value(r, 'r', 1000);
       cands.push({ step: tau / PTS_PER_TIME_CONSTANT, kind: 'rl', parts: [x.id, r.id], reason: `${PTS_PER_TIME_CONSTANT} points per time constant of ${x.id} and ${r.id} (${t(tau)})` });
+    }
+  }
+  // the ring of an inductor with the capacitance of the semiconductors on its node, or on the far side of a resistor in
+  // series with it: a switch that turns off leaves that node ringing at 1 / (2 pi sqrt(L C)) (two 100 mH relay coils
+  // with a MOSFET's 150 pF cgd ring at 41.1 kHz; at the stop time / 1000 = 20 us it read 38.7 kHz)
+  const coils: { id: string; l: number; dcr: number; nets: number[]; part: StepPart }[] = [];
+  for (const q of parts) {
+    if (q.type === 'ind' && q.nets.length >= 2) { const r = num(q.p?.dcr); coils.push({ id: q.id, l: value(q, 'l', 1e-3), dcr: pos(r) ? r : 0, nets: q.nets.slice(0, 2), part: q }); }
+    for (const w of windings(q)) coils.push({ id: q.id, l: w.l, dcr: 0, nets: w.nets, part: q });
+  }
+  for (const coil of coils) {
+    for (const n of new Set(coil.nets)) {
+      if (fixed.has(n)) continue;
+      const nodes: { net: number; r: number }[] = [{ net: n, r: 0 }];
+      const on = onNet.get(n) ?? [];
+      const r = on.length === 2 ? on.find(o => o !== coil.part && o.type === 'res') : undefined;
+      const far = r?.nets.find(m => m !== n);
+      if (r && far !== undefined && !fixed.has(far)) nodes.push({ net: far, r: value(r, 'r', 1000) });
+      for (const node of nodes) {
+        let cDev = 0, cAll = 0;
+        const who: string[] = [];
+        for (const q of onNet.get(node.net) ?? []) {
+          if (q === coil.part) continue;
+          if (q.type === 'cap') { if (q.nets.includes(node.net) && !q.nets.every(m => m === node.net)) cAll += value(q, 'c', 1e-6); continue; }
+          const pc = pinCaps(q);
+          let c = 0;
+          q.nets.forEach((m, k) => { if (m === node.net) c += pc[k] ?? 0; });
+          if (c > 0) { cDev += c; who.push(q.id); }
+        }
+        if (!(cDev > 0)) continue;
+        const C = cDev + cAll, per = 2 * Math.PI * Math.sqrt(coil.l * C);
+        // a series resistance (with the coil's own dcr) above 2 sqrt(L / C) damps the node: no ring
+        if (node.r + coil.dcr >= 2 * Math.sqrt(coil.l / C)) continue;
+        // a ring the step budget cannot resolve with MIN_PTS_PER_RING points is left alone, like a sharp edge: a step
+        // that still misses it costs time and reads it no better (a 318 kHz motor ring over 60 ms, 50 000 steps of
+        // 1.2 us: 7.9x the run time, the same result)
+        if (per / MIN_PTS_PER_RING < stop / MAX_GUESSED_STEPS) continue;
+        cands.push({ step: per / PTS_PER_RING, kind: 'ring', parts: [coil.id, ...who],
+          reason: `${PTS_PER_RING} points per period of the ring of ${coil.id} with the capacitance of ${who.join(', ')} (${hz(1 / per)})` });
+      }
     }
   }
   const cap038 = !!opts.ngspice && stop / PTS_PER_RUN > STEP_038_APP;

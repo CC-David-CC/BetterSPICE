@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 register('./ts-hooks.mjs', import.meta.url);
-const { autoMaxStep, vendorModels, niceDown, isAutoText, sourceScale, sourceEdges, codeFreq, codeFreqs, PTS_PER_SOURCE_PERIOD, PTS_PER_TIME_CONSTANT, PTS_PER_LC_PERIOD, PTS_PER_RUN, PTS_PER_EDGE, MAX_GUESSED_STEPS } = await import('../src/panels/analysis/autoStep.ts');
+const { autoMaxStep, vendorModels, niceDown, isAutoText, sourceScale, sourceEdges, codeFreq, codeFreqs, PTS_PER_SOURCE_PERIOD, PTS_PER_TIME_CONSTANT, PTS_PER_LC_PERIOD, PTS_PER_RUN, PTS_PER_EDGE, MAX_GUESSED_STEPS, PTS_PER_RING, MIN_PTS_PER_RING, pinCaps } = await import('../src/panels/analysis/autoStep.ts');
 const { setupProblem, unreadable } = await import('../src/panels/analysis/setup-check.ts');
 
 const near = (a, b, rel = 1e-9) => Math.abs(a - b) <= Math.abs(b) * rel;
@@ -221,4 +221,63 @@ test('a run in ngspice (vendor models in the desktop app): only the source limit
   assert.match(c.reason, /the step 0\.3\.8 used/);
   assert.equal(vendorModels([{ type: 'subckt', p: { model: 'LM5116' } }]), true);
   assert.equal(vendorModels([{ type: 'res', p: { r: 1 } }]), false);
+});
+
+test('device capacitance per pin: diode cj0, MOSFET cgd / cgs / cbd, BJT cjc / cje', () => {
+  assert.deepEqual(pinCaps(part('D1', 'diode', { cj0: 4e-12 }, [1, 2])), [4e-12, 4e-12]);
+  assert.deepEqual(pinCaps(part('D2', 'diode', { cjo: '5e-12' }, [1, 2])), [5e-12, 5e-12]);
+  const m = pinCaps(part('M1', 'nmos', { cgs: 1.5e-9, cgd: 1.5e-10 }, [1, 2, 0]));
+  assert.ok(near(m[0], 1.5e-10) && near(m[1], 1.65e-9) && near(m[2], 1.5e-9), String(m));
+  const q = pinCaps(part('Q1', 'npn', { cjc: 2e-12, cje: 5e-12 }, [1, 2, 0]));
+  assert.ok(near(q[0], 2e-12) && near(q[1], 7e-12) && near(q[2], 5e-12), String(q));
+  assert.deepEqual(pinCaps(part('R1', 'res', { r: 1 }, [1, 2])), []);
+  assert.deepEqual(pinCaps(part('D3', 'diode', {}, [1, 2])), [0, 0]);
+});
+
+// examples/power-and-drives/inductive-load-flyback: a 100 mH relay coil, 100 R, switched off by a MOSFET with cgd 150 pF
+// (a zener clamp from the drain). Without its saved step Auto took the stop time / 1000 = 20 us and the drain ring after
+// the clamp read 38.7 kHz; converged (200 ns, ngspice) 41.08 kHz = 1 / (2 pi sqrt(0.1 H x 150 pF))
+const coil = (extra = []) => [part('VCC', 'vdc', { v: 12 }, [1, 0]), part('L2', 'ind', { l: 0.1 }, [1, 2]), part('R2', 'res', { r: 100 }, [2, 3]),
+  part('M2', 'nmos', { vto: 1.5, kp: 11.4, cgs: 1.5e-9, cgd: 1.5e-10 }, [3, 4, 0]), part('VG', 'vpulse', { v1: 0, v2: 5, delay: 1e-3, width: 5e-3, period: 1e-2, rise: 1e-6, fall: 1e-6 }, [4, 0]), ...extra];
+
+test('an inductor rings with the device capacitance on its node: 25 points per ring period', () => {
+  const a = autoMaxStep(coil(), 0.02);
+  assert.equal(a.kind, 'ring');
+  const per = 2 * Math.PI * Math.sqrt(0.1 * 1.5e-10);
+  assert.equal(a.value, niceDown(per / PTS_PER_RING));
+  assert.equal(a.value, 8e-7);
+  assert.deepEqual(a.parts, ['L2', 'M2']);
+  assert.match(words(a), /^25 points per period of the ring of L2 with the capacitance of M2 \(41\.1 kHz\)$/);
+  // the same on the coil's own node (no resistor between), and through a transformer winding
+  const direct = [part('VCC', 'vdc', { v: 12 }, [1, 0]), part('L1', 'ind', { l: 0.1 }, [1, 3]), part('M1', 'nmos', { cgd: 1.5e-10 }, [3, 4, 0]), part('VG', 'vsquare', { freq: 100 }, [4, 0])];
+  assert.equal(autoMaxStep(direct, 0.02).kind, 'ring');
+  const xf = [part('VCC', 'vdc', { v: 12 }, [1, 0]), part('T1', 'xfmr', { lp: 0.1, ratio: 1 }, [1, 3, 5, 0]), part('M1', 'nmos', { cgd: 1.5e-10 }, [3, 4, 0]), part('VG', 'vsquare', { freq: 100 }, [4, 0])];
+  assert.equal(autoMaxStep(xf, 0.02).kind, 'ring');
+});
+
+test('no ring without device capacitance, through a damping resistor, or in an ngspice run', () => {
+  // no cgd / cj0 given: the stop time / 1000, as before
+  const bare = coil().map(q => (q.id === 'M2' ? part('M2', 'nmos', { vto: 1.5 }, q.nets) : q));
+  assert.equal(autoMaxStep(bare, 0.02).kind, 'stop');
+  // 100 k in series is above 2 sqrt(L / C) = 51.6 k: the node is overdamped
+  const damped = coil().map(q => (q.id === 'R2' ? part('R2', 'res', { r: 1e5 }, q.nets) : q));
+  assert.notEqual(autoMaxStep(damped, 0.02).kind, 'ring');
+  // the coil's own dcr counts in series
+  const lossy = coil().map(q => (q.id === 'L2' ? part('L2', 'ind', { l: 0.1, dcr: 1e5 }, q.nets) : q));
+  assert.notEqual(autoMaxStep(lossy, 0.02).kind, 'ring');
+  assert.notEqual(autoMaxStep(coil(), 0.02, { ngspice: true }).kind, 'ring');
+});
+
+test('a ring the step budget cannot resolve is left alone (a converter or motor ring over a long run)', () => {
+  // a 10 uH motor winding with 25 nF of MOSFET capacitance rings at 318 kHz: over 60 ms, 50 000 steps of 1.2 us give it
+  // 2.6 points. It was 7.9x the run time for the same result: Auto stays with the stop time / 1000
+  const motor = [part('VCC', 'vdc', { v: 12 }, [1, 0]), part('M1', 'nmos', { cgd: 2.5e-8 }, [2, 3, 0]), part('LM', 'ind', { l: 1e-5 }, [2, 1]), part('VG', 'vpulse', { width: 0.01, period: 0.02 }, [3, 0])];
+  const a = autoMaxStep(motor, 0.06);
+  assert.notEqual(a.kind, 'ring');
+  // the same ring over a run short enough to resolve it with MIN_PTS_PER_RING points is resolved (limited to 50 000 steps)
+  const per = 2 * Math.PI * Math.sqrt(1e-5 * 2.5e-8);
+  const stop = per / MIN_PTS_PER_RING * MAX_GUESSED_STEPS * 0.99;
+  const b = autoMaxStep(motor.map(q => (q.id === 'VG' ? part('VG', 'vpulse', { width: stop / 4, period: stop / 2 }, q.nets) : q)), stop);
+  assert.equal(b.kind, 'ring');
+  assert.equal(b.limited, true);
 });

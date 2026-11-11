@@ -157,7 +157,9 @@ export interface PreRun { seconds: number; /** from a Simulate run of this circu
   /** when that is over the budget: every signal is kept as the lowest and highest value of slices this long (s) */ slice: number | null;
   offer: Offer | null; key: string;
   /** asked for with Simulate with a start-up kick: Run (or the faster choice) kicks it, Cancel drops the request */
-  kick?: boolean }
+  kick?: boolean;
+  /** the maximum step is Auto: what set it (a ring that asks for 50 000 steps says so before the run) */
+  why?: string }
 export const preRun = signal<PreRun | null>(null);
 /** Setups the user chose Run for (this session): not asked again. */
 const preRunOk = new Set<string>();
@@ -186,8 +188,9 @@ async function preRunCheck(): Promise<PreRun | null> {
   const steps = Math.ceil(est.steps), allBytes = steps * signals * 8;
   const over = steps * signals > ALL_BUDGET;
   if (!(est.seconds > LONG_RUN_S) && !over) return null;
+  const why = isAutoText(p0.maxStep) ? autoStepOf(analysisDoc().doc, stop)?.reason : undefined;
   return { seconds: est.seconds, measured: est.fromRun, steps, maxStep, signals, probes: (doc.peek().probes ?? []).length + extraProbes.peek().length,
-    allBytes, slice: over ? stop / thinSlices(signals) : null, offer: est.seconds > LONG_RUN_S && isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep, est.seconds) : null, key };
+    allBytes, slice: over ? stop / thinSlices(signals) : null, offer: est.seconds > LONG_RUN_S && isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep, est.seconds) : null, key, why };
 }
 /** Run: start it, and do not ask again for this setup. */
 export function confirmPreRun() {
