@@ -127,6 +127,16 @@ stopped.
   Speed stays nearly even up to about 1 A and only gets clearly faster for large currents, and a dot never jumps so far
   in one frame that it seems to run backwards. **Classic** is the look of 0.3.x: colours stretched to the circuit's
   voltage range, with **Ctrl+Shift+K** for orange and blue, and yellow dots of one size. That key works in Classic only.
+- **Voltage legend** (New look): a slim bar in the bottom-right corner of the schematic shows the colour scale, +1 kV at
+  the top, 0 V grey in the middle and -1 kV at the bottom, log in decades and labelled at 1 mV, 1 V, 48 V, 100 V and
+  1 kV and their negatives. The wire, pin or net label under the pointer is marked on it with its value. It moves
+  left of the sheet overview when that is open, never takes a click, and **View → Voltage legend** hides it (kept for
+  next time). Classic has no legend.
+- **Hover readouts**: hold the pointer over a wire, net label, power flag or pin for a small card with the live voltage
+  there. Over a pin it also gives the current into that pin and the part's power, over a part its V, I and P. The
+  values are the ones the Inspector shows, updated at its rate (**Update** in Measurements) while the circuit runs, and
+  paused they are the paused moment (or the moment under the scope's playhead). The card never takes a click and is off
+  while you drag, draw a wire or place a part.
 - **Live quality** (the menu after the timebase unit): what the live view may give up to keep the timebase. Simulate
   (F5) never changes with it.
   - **Exact** (the default, every session): the circuit as drawn, at its own step. When this computer cannot run it at
@@ -261,7 +271,7 @@ models. In the browser it runs the WASM engine.
 | Transient | Shift+F5 | stop time, max step (empty or `auto` for Auto) |
 | AC sweep | F7 | source, start / stop frequency, points per decade. The Bode view shows −3 dB points and gain / phase crossovers |
 | DC sweep | F8 | source, start, stop, step |
-| Operating point | F9 | table of node voltages and currents |
+| Operating point | F9 | table of node voltages and currents; **Show on schematic** writes them on the circuit |
 | Parameter step | Shift+F7 | repeats another analysis for a list of values of `part.key` (e.g. `R1.r` = `100, 220, 470, 1k`). The part defaults to the first resistor of the circuit. Type a part that exists, or the run says there is no such part |
 | FFT | Shift+F8 | spectrum of a probe |
 | Tolerance | Shift+F9 | Monte Carlo or worst case on the part tolerances, see [Tolerance analysis](#tolerance-analysis) |
@@ -277,6 +287,14 @@ default, fits each pane's vertical axis to the zoomed part of the run and follow
 **Fixed** and **Manual** flags. Turn it off to keep the range of the whole run. The
 toolbar there toggles cursors and exports the data. In **Split** view (Ctrl+3), clicking a net or part on the
 schematic adds its trace. **Ctrl+F5** runs the last analysis again.
+
+**Operating point on the schematic.** After an operating point run (F9), tick **Show on schematic** above its table, or
+use **View → Operating point on the schematic**. Every net's DC voltage (ground left out) is written beside its net
+label or along one of its wires, and every two-pin part that carries DC current gets its current with a small arrow in
+the direction it flows through the part (a capacitor carries none, so it gets no label). The text is small and muted,
+the numbers are those of the table, and each one is placed clear of parts, labels, probe tags and the other values.
+When there is no room for one it is left out: zoom in, or read it in the table. The values go away as soon as the circuit
+changes and come back with the next F9. The switch is kept for next time.
 
 **Auto max step.** With the max step empty or "auto", Simulate picks it from the circuit. It is the smallest of a
 fiftieth of a source's period, a twentieth of an RC time constant, a fiftieth of an LC period, a twentieth of a series

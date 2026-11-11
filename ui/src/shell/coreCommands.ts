@@ -28,6 +28,8 @@ import { closeActiveTab, cycleTab } from './DocTabs';
 import * as D from '@/agent/desktop';
 import type { Diag } from '@/engine/types';
 import { openCats } from '@/panels/library/Library';
+import { voltLegend } from '@/editor/legend';
+import { opOnSchematic, opNow } from '@/editor/oplabels';
 import { addToScope, scopeCursors, scopeLink, scopeReset } from '@/panels/scope/scope-state';
 import { addScope } from '@/panels/scope/scopes';
 import { placeOrTurn } from '@/panels/library/place';
@@ -196,6 +198,9 @@ export function registerCoreCommands() {
     { id: 'view.vcolor', label: 'Orange and blue voltage colours (off: green and red)', hotkey: 'Ctrl+Shift+K', menuPath: 'View/Voltage colours', group: 3, run: () => { voltageColours.value = voltageColours.value === 'standard' ? 'design' : 'standard'; }, checked: () => voltageColours.value === 'design', enabled: () => liveLook.value === 'classic', disabledHint: 'Voltage colours belong to the Classic live look (View > Live look).' },
     { id: 'view.look.classic', label: 'Live look: Classic (voltage colours scaled to the circuit, even dots)', menuPath: 'View/Live look/Classic', group: 3, run: () => pickLiveLook('classic'), checked: () => liveLook.value === 'classic' },
     { id: 'view.look.new', label: 'Live look: New (one voltage scale from 1 mV to 1 kV, dots sized by current)', menuPath: 'View/Live look/New', group: 3, run: () => pickLiveLook('new'), checked: () => liveLook.value === 'new' },
+    { id: 'view.vlegend', label: 'Voltage legend (the colour scale of the New look, in the canvas corner)', menuPath: 'View/Voltage legend', group: 3, run: () => { voltLegend.value = !voltLegend.value; }, checked: () => voltLegend.value, enabled: () => liveLook.value === 'new', disabledHint: 'The voltage legend belongs to the New live look (View > Live look).' },
+    { id: 'view.opOnSchematic', label: 'Operating point on the schematic (net voltages and part currents of the last F9 run)', menuPath: 'View/Operating point on the schematic', group: 3, checked: () => opOnSchematic.value,
+      run: () => { opOnSchematic.value = !opOnSchematic.value; if (opOnSchematic.value && !opNow.peek()) showToast('Run an operating point (F9) to see its values on the schematic.', 4000); } },
     { id: 'palette', label: 'Command palette', hotkey: 'Ctrl+K', menuPath: 'View/Command palette', group: 4, priority: true, run: () => { dialog.value === 'palette' ? closeDialog() : openDialog('palette'); } },
     { id: 'view.menuBar', label: 'Open the menu bar', hotkey: 'F10', menuPath: 'View/Menu bar', group: 4, run: () => { openMenu.value = 'File'; requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.menu .drop button:not(:disabled)')?.focus()); } },
     // Place (part and tool keys are handled by the editor first; these entries give them menus and palette rows)
@@ -281,6 +286,11 @@ export function registerCoreCommands() {
       // QL-13: the key runs the analysis once the circuit has its setup (saved by the setup dialog); the first time, or with
       // no setup in the file, it opens the setup. F6 opens the setup of the current analysis at any time.
       run: () => { analysisKind.value = k; if (k === 'op' || hasSetup(k)) { runCurrentAnalysis(); revealResults(); } else openDialog('simsetup'); },
+    })),
+    // noise and pole-zero: no key of their own (the F-keys are taken); the menu and the setup tabs run them
+    ...(['noise', 'pz'] as const).map((k): Command => ({
+      id: `analysis.${k}`, label: k === 'noise' ? 'Noise (.noise)' : 'Pole-zero (.pz)', menuPath: `Analysis/${k}`, group: 0,
+      run: () => { analysisKind.value = k; if (hasSetup(k)) { runCurrentAnalysis(); revealResults(); } else openDialog('simsetup'); },
     })),
     { id: 'analysis.view', label: 'Show results (Analysis view)', hotkey: 'Ctrl+Shift+W', menuPath: 'Analysis/View', group: 1, run: () => { viewMode.value = 'analysis'; } },
     { id: 'analysis.rerun', label: 'Run last analysis again', hotkey: 'Ctrl+F5', menuPath: 'Analysis/Rerun', group: 1, run: () => { runCurrentAnalysis(); revealResults(); } },

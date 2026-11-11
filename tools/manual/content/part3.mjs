@@ -94,6 +94,16 @@ ${tbl(['', 'New', 'Classic'], [
   ['Colour choice', k('Ctrl+Shift+K') + ' is greyed out and says that voltage colours belong to the Classic look.', k('Ctrl+Shift+K') + ' switches between green and red and orange and blue.'],
 ], 'fields')}
 <p>The light theme keeps the same order of colours and keeps them readable on a light background. The New look draws as fast as Classic.</p>
+<h3>Voltage legend</h3>
+<p>In the New look a slim bar in the bottom-right corner of the schematic shows the colour scale: +1 kV at the top, 0 V grey in the middle, -1 kV at the bottom, log in decades, labelled at 1 mV, 1 V, 48 V, 100 V and 1 kV and their negatives. Hold the pointer over a wire, pin or net label and its voltage is marked on the bar with its value. The legend moves left of the sheet overview when that is open and never takes a click. ${m('View', 'Voltage legend')} hides it, and the choice is remembered. The Classic look has no legend.</p>
+<h3>Hover readouts</h3>
+${tbl(['Pointer over', 'The card shows'], [
+  ['A wire', 'The name and voltage of the net, and the current in that wire.'],
+  ['A net label, power flag or port', 'The name and voltage of the net.'],
+  ['A pin', 'The part and pin, the voltage of the pin, the current into it and the power of the part. A pin is also where a drag draws a wire, and the card says so.'],
+  ['A part', 'V, I and P of the part, and for a part with more pins the voltage and current of each pin.'],
+], 'fields')}
+<p>The values are the ones the inspector shows, at its update rate (<b>Update</b> in Measurements) while the circuit runs. Paused, they are the paused moment, or the moment under the scope's playhead. The card never takes a click, and it is off while you drag, draw a wire or place a part.</p>
 <h3>Voltage colours</h3>
 ${fig('voltage-colours', 'Orange and blue voltage colours of the Classic look: orange positive, blue negative.')}
 <p>In the Classic look, wire colour goes from the zero colour at 0 V to the full positive or negative colour at the circuit's voltage range, 10 V unless the circuit file sets another. ${k('Ctrl+Shift+K')}, or ${m('View', 'Orange and blue voltage colours (off: green and red)')}, switches between the default green and red scale and the orange and blue scale. In the New look this entry is greyed out, because that look has one scale for every circuit.</p>
@@ -463,6 +473,7 @@ ${fields([
 ])}
 <p>Off only applies to ngspice runs. The BetterSPICE engine uses both when it needs them and says so. The result is a table: probes first, then <code>V(net)</code> for every net, then <code>I(part)</code> and, for runs in the BetterSPICE engine, <code>P(part)</code>. Nets are named as on the schematic: a label, else a part pin such as <code>V(C1 pin 2)</code>. Click a row to mark its net or part on the schematic. With more than 12 rows a filter box appears, and 300 rows show until <b>Show all</b>. <b>Copy as table</b> puts the table on the clipboard. Export CSV writes Quantity, Value and Unit.</p>
 ${fig('analysis-op', 'Operating point table.')}
+<p><b>Show on schematic</b> above the table (or ${m('View', 'Operating point on the schematic')}) writes the result on the circuit: every net's DC voltage (ground left out) beside its net label or along one of its wires, and the current of every two-pin part that carries DC current, with a small arrow in the direction it flows through the part. A capacitor carries none and gets no label. The text is small and muted, the numbers are those of the table, and each one is placed clear of parts, labels, probe tags and the other values. When there is no room for one, it is left out: zoom in, or read it in the table. The values go away as soon as the circuit changes and come back with the next ${k('F9')}. The switch is remembered.</p>
 <h3>Parameter step</h3>
 ${fig('setup-step', 'Setup, Parameter step tab.')}
 <p><i>Repeats the chosen analysis once per parameter value and overlays the results.</i></p>

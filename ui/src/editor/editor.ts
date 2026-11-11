@@ -34,6 +34,9 @@ import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 import { openNoteEditor, editingNote, setTextEditView } from './textedit';
 import { voltPacked, packedCss, dotStep, dotBin, binLevel, dotShape, DOT_SPACING, DOT_BINS, DOT_INK_DARK, DOT_INK_LIGHT, I_MIN, ZERO_DARK, ZERO_LIGHT } from './looks';
 import { liveLook } from '../state/ui';
+import { VoltLegend, voltLegend } from './legend';
+import { opOnSchematic, opNow, opLabels, startOpWatch, ARROW, type OpLabel, type OpValues } from './oplabels';
+import { placeLabels } from './opPlace';
 export { hotkeysEnabled, uiRequest };
 
 interface Theme {
@@ -192,6 +195,8 @@ export class Editor {
   /** time of the last pan / zoom input (idle detection for the crisp re-render) */
   lastPan = 0;
   minimap: Minimap | null = null;
+  /** New look: the voltage colour legend in the canvas corner (editor/legend.ts) */
+  legend: VoltLegend | null = null;
   baseMs = 0;
   pressed: string | null = null;
   hoverDiag: Diag | null = null;
@@ -280,6 +285,14 @@ export class Editor {
     this.disposers.push(effect(() => { const t = C.tool.value; this.canvas.style.cursor = t.kind === 'select' ? 'default' : 'crosshair'; if (t.kind !== 'wire' && t.kind !== 'bus') this.wireStart = null; }));
     if ((document as any).fonts?.ready) (document as any).fonts.ready.then(() => { this.geoDoc = null; this.markDirty(); });
     this.minimap = new Minimap(this);
+    if (!offscreen) {
+      this.legend = new VoltLegend(this);
+      // the legend shows, hides or moves with the next frame drawn (also while paused)
+      this.disposers.push(effect(() => { liveLook.value; voltLegend.value; energyView.value; this.needDraw = true; }));
+      // operating point on the schematic: the switch, and a new run or an edit (which makes the run another circuit's)
+      startOpWatch();
+      this.disposers.push(effect(() => { opOnSchematic.value; opNow.value; this.markDirty(); }));
+    }
     this.resize();
     this.raf = requestAnimationFrame(t => this.loop(t));
   }
@@ -300,6 +313,7 @@ export class Editor {
     cancelAnimationFrame(this.raf);
     this.disposers.forEach(d => d());
     this.minimap?.destroy();
+    this.legend?.destroy();
     this.gl?.destroy();
     this.canvas.remove(); this.tip.remove();
   }
@@ -368,9 +382,11 @@ export class Editor {
     const b = geo.bounds;
     if (!b || !this.w) { this.setView(1, 20, 10); this.writeView(); return; }
     const pad = 40;
+    // the voltage legend's strip at the right edge stays clear of the fitted circuit
+    const rr = this.legend?.reserve() ?? 0;
     // capped where 11 px label text reaches about 14 px: a tiny circuit used to fill the window at 2.4x
-    const zoom = Math.max(MIN_ZOOM, Math.min(FIT_MAX_ZOOM, (this.w - pad * 2) / Math.max(40, b[2] - b[0]), (this.h - pad * 2) / Math.max(40, b[3] - b[1])));
-    const cx = (b[0] + b[2]) / 2 / G, cy = (b[1] + b[3]) / 2 / G;
+    const zoom = Math.max(MIN_ZOOM, Math.min(FIT_MAX_ZOOM, (this.w - pad * 2 - rr) / Math.max(40, b[2] - b[0]), (this.h - pad * 2) / Math.max(40, b[3] - b[1])));
+    const cx = (b[0] + b[2]) / 2 / G + rr / 2 / (G * zoom), cy = (b[1] + b[3]) / 2 / G;
     if (animate) { C.view.value = { zoom, cx, cy, animate: true }; }
     else { this.setView(zoom, cx, cy); this.writeView(); }
     this.markDirty();
@@ -608,8 +624,9 @@ export class Editor {
       ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText(text, bx + 7, by + 9.5);
     }
-    this.updateTip(doc, geo);
+    this.legend?.mark(this.updateTip(doc, geo));
     this.minimap?.draw(mainGeo);
+    this.legend?.sync();
   }
 
   /** GPU layer: background, grid, wires coloured by the voltage of their net, junction dots (same colours and LOD as drawBase). */
@@ -994,6 +1011,10 @@ export class Editor {
     // probes: ring at the probed point + a small tag in the trace colour, placed clear of symbols and labels
     this.drawProbes(doc, geo, mainGeo, sel);
 
+    // operating point values (View > Operating point on the schematic), clear of everything above
+    if (!ex && !pv && !this.offscreen && opOnSchematic.peek()) this.drawOp(doc, geo, topo, px);
+    else this.opDrawn = [];
+
     // diagnostics, highlights, flash
     // the engines name the flattened hierarchy's parts ("S1/R1"): mapped onto the sheet being viewed
     if (!ex || ex.diagnostics) this.drawDiags(viewDiags(S.diags.peek(), C.root.peek(), C.sheetPath.peek()), geo, now);
@@ -1101,6 +1122,55 @@ export class Editor {
       this.probeHits.push({ r: best, id, label: p.label, tag: { anchor: [ax, ay] } });
       this.probeHits.push({ r: [ax - 9, ay - 9, ax + 9, ay + 9], id, label: p.label });
     });
+  }
+
+  /** what the operating point overlay wrote (the checks read it): net or part, value, text and where */
+  opDrawn: { kind: 'v' | 'i'; name: string; row: string; value: number; text: string; r: Rect }[] = [];
+  opKey: unknown[] = [];
+  /** values with no free spot (left out) in the last layout */
+  opLeft: string[] = [];
+  opLayout: { lab: OpLabel; r: Rect }[] = [];
+  /** Operating point on the schematic (editor/oplabels.ts): the last F9 run's net voltages and two-pin currents in small
+   *  muted text, each clear of parts, labels, probe tags, wires where it can and the other values. Laid out once per
+   *  run, circuit, sheet and probe tag places; the layer redraws only draw it. */
+  drawOp(doc: BscDoc, geo: Geometry, topo: Topology, px: number) {
+    const o: OpValues | null = opNow.peek();
+    if (!o) { this.opDrawn = []; this.opLayout = []; this.opKey = []; return; }
+    const ctx = this.ctx, T = this.theme, FONT = `500 10px ${T.font}`, H = 13;
+    const pre = pathPrefix(C.sheetPath.peek());
+    const tagRects = this.probeHits.filter(t => t.tag).map(t => t.r);
+    const key = [o, geo, topo, doc, pre, tagRects.map(r => r.map(Math.round).join(',')).join(';'), T.font];
+    if (key.length !== this.opKey.length || key.some((k, i) => k !== this.opKey[i])) {
+      this.opKey = key;
+      ctx.font = FONT;
+      const labs = opLabels(o, doc, topo, geo, pre, C.root.peek(), t => ctx.measureText(t).width, H);
+      const fixed = obstacles(geo);
+      // another net's flag keeps a margin: a value right beside a flag reads as that net's
+      const flags = geo.netLabels.map(nl => ({ id: 'v:' + topo.netOf.get(nl.at[0] + ',' + nl.at[1]), r: [nl.x - 8, nl.y - 8, nl.x + nl.w + 8, nl.y + nl.h + 8] as Rect }));
+      const ov = (q: Rect, r: Rect) => q[0] < r[2] && q[2] > r[0] && q[1] < r[3] && q[3] > r[1];
+      const hard = (r: Rect, id: string) => fixed.hits(r) || tagRects.some(q => ov(q, r)) || flags.some(f => f.id !== id && ov(f.r, r));
+      // a wire that only touches the edge of a spot does not count (a value beside a flag ends where a wire runs by)
+      const { placed, left } = placeLabels(labs, hard, r => wiresNear(geo, doc, [r[0] + 1, r[1] + 1, r[2] - 1, r[3] - 1]).length > 0);
+      this.opLeft = left;
+      const by = new Map(labs.map(l => [l.id, l]));
+      this.opLayout = placed.map(q => ({ lab: by.get(q.id)!, r: q.r }));
+      this.opDrawn = this.opLayout.map(({ lab, r }) => ({ kind: lab.kind, name: lab.name, row: lab.row, value: lab.value, text: lab.text, r }));
+    }
+    if (px < LOD_TEXT_PX) return;
+    ctx.font = FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    for (const { lab, r } of this.opLayout) {
+      const cy = (r[1] + r[3]) / 2;
+      ctx.fillStyle = T.bg; ctx.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+      ctx.fillStyle = T.muted;
+      let x = r[0] + 2;
+      if (lab.kind === 'i' && lab.dir) {
+        // the conventional current's direction through the part
+        const [ux, uy] = lab.dir, cx = x + 3.5;
+        ctx.beginPath(); ctx.moveTo(cx + ux * 3.5, cy + uy * 3.5); ctx.lineTo(cx - ux * 3 - uy * 3, cy - uy * 3 + ux * 3); ctx.lineTo(cx - ux * 3 + uy * 3, cy - uy * 3 - ux * 3); ctx.closePath(); ctx.fill();
+        x += ARROW;
+      }
+      ctx.fillText(lab.text, x, cy + 0.5);
+    }
   }
 
   drawDiags(diags: Diag[], geo: Geometry, now: number) {
@@ -1529,62 +1599,85 @@ export class Editor {
   }
 
   /* ------------------------------------------------------------ tooltip */
-  updateTip(doc: BscDoc, geo: Geometry) {
+  /** The hover card; returns the voltage of the wire, pin or net label under the pointer (the legend marks it), else null.
+   *  Values come from the frame the readouts show (the inspector's, at its update rate; paused, the paused moment). */
+  updateTip(doc: BscDoc, geo: Geometry): number | null {
     const h = this.hover, tip = this.tip, m = this.mouse;
-    const f = S.frame.peek();
+    const f = S.readoutFrame.peek() ?? S.frame.peek();
     // names come from the document (imports, AI): never markup
     const esc = (x: string) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // the live readouts' display floor (QL-05): solver residue reads 0, as in the inspector and measurements
+    const ev = (x: number, unit: 'V' | 'A' | 'W') => eng(S.floored(x, unit), unit);
     if (this.pinHover && m && !this.drag) {
-      const html = '<span style="margin:0">Drag to draw a wire</span>';
+      // a pin: its voltage, the current into it and its part's power; a wire end: its net's voltage
+      const p = f ? this.pinNear(m[0], m[1]) : null;
+      let html = '', mv: number | null = null;
+      if (p && f) {
+        const n = f.netOfPoint.get(pkey(p[0], p[1]));
+        mv = n === undefined ? NaN : f.nodeV[n];
+        const pin = this.partPinAt(geo, p);
+        const r = pin && pin.g.part.type !== 'gnd' ? S.partReading(pin.g.part.id, f) : null;
+        if (pin && r) {
+          const part = pin.g.part, nm = CATALOG[part.type]?.pinNames(part.variant, part.p)?.[pin.k];
+          html = `<b>${esc(part.id)} pin ${pin.k + 1}${nm && nm !== String(pin.k + 1) ? ' · ' + esc(nm.toUpperCase()) : ''}</b><span>${esc(CATALOG[part.type]?.name || part.type)}</span>`
+            + `<i>V</i><em>${ev(r.pinV[pin.k], 'V')}</em><i>I IN</i><em>${ev(r.pinI[pin.k] ?? NaN, 'A')}</em><i>P ${esc(part.id)}</i><em>${ev(r.p, 'W')}</em>`;
+        } else {
+          const name = netName(C.topology.peek(), C.topology.peek().netOf.get(pkey(p[0], p[1])), pathPrefix(C.sheetPath.peek()));
+          html = `<b>${esc(name.startsWith('net at ') ? 'Net at ' + name.slice(7) : 'Net ' + name)}</b><i>V</i><em>${ev(mv, 'V')}</em>`;
+        }
+      }
+      html += `<span style="margin:${html ? '4px 0 0' : '0'}">Drag to draw a wire</span>`;
       if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }
       this.placeTip(m);
-      return;
+      return mv;
     }
     if (this.hoverDiag && m && !this.drag) {
       const d = this.hoverDiag;
       const html = `<b style="color:var(${d.severity === 'error' ? '--danger' : '--warn'})">${esc(d.code)}</b><span style="white-space:normal;max-width:320px;color:var(--text)">${esc(prettyNetText(d.message, C.root.peek()))}</span>${d.fix ? `<span style="white-space:normal;max-width:320px">${esc(prettyNetText(d.fix, C.root.peek()))}</span>` : ''}`;
       if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }
       this.placeTip(m);
-      return;
+      return null;
     }
-    if (!h || !m || this.drag || !f || this.preview) { if (tip.classList.contains('on')) tip.classList.remove('on'); return; }
-    let html = '';
-    // the live readouts' display floor (QL-05): solver residue reads 0, as in the inspector and measurements
-    const ev = (x: number, unit: 'V' | 'A' | 'W') => eng(S.floored(x, unit), unit);
+    if (!h || !m || this.drag || !f || this.preview) { if (tip.classList.contains('on')) tip.classList.remove('on'); return null; }
+    let html = '', mv: number | null = null;
     if (/^(pw|g|po):/.test(h)) {
       const m = /^(pw|g|po):(.*)@(-?\d+),(-?\d+)$/.exec(h);
       const n = m ? f.netOfPoint.get(pkey(+m[3], +m[4])) : undefined;
       const kind = m?.[1] === 'pw' ? 'Power flag' : m?.[1] === 'g' ? 'Global label' : 'Sheet port';
-      html = `<b>Net ${m ? esc(m[2]) : ''}</b><span>${kind}</span><i>V</i><em>${ev(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
+      mv = n === undefined ? NaN : f.nodeV[n];
+      html = `<b>Net ${m ? esc(m[2]) : ''}</b><span>${kind}</span><i>V</i><em>${ev(mv, 'V')}</em>`;
     } else if (h.startsWith('sh:')) {
       const sh = (doc.sheets || []).find(x => 'sh:' + x.id === h);
       // (a box that is not on this sheet: the hover is left over from before the module was opened)
-      if (!sh) { if (tip.classList.contains('on')) tip.classList.remove('on'); return; }
+      if (!sh) { if (tip.classList.contains('on')) tip.classList.remove('on'); return null; }
       html = `<b>${esc(sh ? sh.name : h.slice(3))}</b><span>Module ${esc(h.slice(3))}${sh?.file ? ' · ' + esc(sh.file) : ''} · double-click to open · double-click a pin for its pin window</span>`;
       for (const sp of sh?.pins || []) { const q = sheetPinAt(sh!, sp); const n = f.netOfPoint.get(pkey(q[0], q[1])); const mark = sp.dir === 'in' ? ' (in)' : sp.dir === 'out' ? ' (out)' : ''; html += `<i>${esc(sp.name)}${mark}</i><em>${ev(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`; }
     } else if (h.startsWith('gr:')) {
       if (tip.classList.contains('on')) tip.classList.remove('on');
-      return;
+      return null;
     } else if (h.startsWith('p:')) {
       const pr = doc.probes.find(q => 'p:' + q.label === h);
       const v = pr ? S.probeValue(pr, f, doc) : NaN;
+      if (pr?.kind === 'v') mv = v;
       html = `<b>${esc(h.slice(2))}</b><span>Probe · ${pr?.kind === 'i' ? 'current into ' + esc(String(pr.part)) : pr?.kind === 'vd' ? 'differential voltage' : 'node voltage'} · Del removes</span><i>${pr?.kind === 'i' ? 'I' : 'V'}</i><em>${ev(v, pr?.kind === 'i' ? 'A' : 'V')}</em>`;
     } else if (h.startsWith('l:')) {
       const m = /^l:(.*)@(-?\d+),(-?\d+)$/.exec(h);
       const n = m ? f.netOfPoint.get(pkey(+m[2], +m[3])) : undefined;
-      html = `<b>Net ${m ? esc(m[1]) : ''}</b><span>Net label</span><i>V</i><em>${ev(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
+      mv = n === undefined ? NaN : f.nodeV[n];
+      html = `<b>Net ${m ? esc(m[1]) : ''}</b><span>Net label</span><i>V</i><em>${ev(mv, 'V')}</em>`;
     } else if (isWireId(h)) {
       const i = this.wireIndex.get(h);
       const w = parseWireId(h)!;
       const n = f.netOfPoint.get(pkey(w[0], w[1]));
       // the name from the sheet's own topology (the frame's net ids are the engine's), same rule as probes and diagnostics
       const name = netName(C.topology.peek(), C.topology.peek().netOf.get(pkey(w[0], w[1])), pathPrefix(C.sheetPath.peek()));
-      html = `<b>${esc(name.startsWith('net at ') ? 'Net at ' + name.slice(7) : 'Net ' + name)}</b><span>Wire</span><i>V</i><em>${ev(n === undefined ? NaN : f.nodeV[n], 'V')}</em><i>I</i><em>${ev(i !== undefined ? f.wireI[i] : NaN, 'A')}</em>`;
+      mv = n === undefined ? NaN : f.nodeV[n];
+      html = `<b>${esc(name.startsWith('net at ') ? 'Net at ' + name.slice(7) : 'Net ' + name)}</b><span>Wire</span><i>V</i><em>${ev(mv, 'V')}</em><i>I</i><em>${ev(i !== undefined ? f.wireI[i] : NaN, 'A')}</em>`;
     } else {
       const g = geo.byId.get(h);
-      if (!g) { tip.classList.remove('on'); return; }
+      if (!g) { tip.classList.remove('on'); return null; }
       const r = S.partReading(h, f);
-      if (!r) { tip.classList.remove('on'); return; }
+      if (!r) { tip.classList.remove('on'); return null; }
       // a ground says which one it is: the main ground, or the isolated domain (its V is the float across the barrier)
       const dom = g.part.type === 'gnd' ? gndDomain(g.part.p) : '';
       const name = g.part.type === 'gnd' ? (dom ? `Isolated ground · ${dom}` : 'Main ground') : CATALOG[g.part.type]?.name || g.part.type;
@@ -1601,6 +1694,16 @@ export class Editor {
     if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }
     this.placeTip(m);
     void doc;
+    return mv;
+  }
+
+  /** The part pin at grid point p (the first part with a pin there), or null. */
+  partPinAt(geo: Geometry, p: Pt): { g: PartGeom; k: number } | null {
+    for (const g of partsInView(geo, [p[0] * G - 1, p[1] * G - 1, p[0] * G + 1, p[1] * G + 1])) {
+      const k = g.part.pins.findIndex(q => q[0] === p[0] && q[1] === p[1]);
+      if (k >= 0) return { g, k };
+    }
+    return null;
   }
 
   placeTip(m: [number, number]) {
