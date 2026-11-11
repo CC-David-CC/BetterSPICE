@@ -118,8 +118,8 @@ stopped.
   1000 of the unit picked next to it (ps, ns, µs, ms, s); type a number in that unit, or a value with a unit
   ("500 ps", "2u") to switch. At ns / ps timebases the live engine's step shrinks to match. The **Current** slider only changes how fast the current dots move (0.01× to 100×, `[` / `]`); **Fit**
   tunes it to the selected part's current, so a quiet branch becomes visible.
-- **Live look** (**View → Live look**): **New** or **Classic**. New is the default on a fresh install, and a copy
-  updated from 0.3.x keeps Classic until you pick New. In **New**, wire colour is one absolute scale, so the same
+- **Live look** (**View → Live look**): **New** or **Classic**. New is the default (from 0.4.1 also on a copy that
+  was updated), and the look you pick here is kept. In **New**, wire colour is one absolute scale, so the same
   voltage always has the same colour and a lighter wire always means a smaller voltage. Positive goes from pale yellow
   at 1 mV through lime to green at 48 V, then to blue at 100 V and deeper to 1 kV, so anything past the 50 V safety mark
   stands out. Negative goes from pale rose to red at -48 V, then crimson and purple at -100 V. Current dots show the

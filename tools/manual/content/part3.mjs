@@ -83,7 +83,7 @@ ${bullets([
   'The power on a wire is relative to ground. Transformers and chokes show the power they take as stored change, because their stored energy is not modelled.',
 ])}
 <h3>Live look</h3>
-<p>${m('View', 'Live look')} has two entries, <b>New</b> and <b>Classic</b>. New is the default on a fresh install. A copy updated from version 0.3 keeps Classic until you pick New. The choice is remembered.</p>
+<p>${m('View', 'Live look')} has two entries, <b>New</b> and <b>Classic</b>. New is the default, also on a copy that was updated. The look you pick here is remembered.</p>
 ${pair('live-look-classic', 'The Classic look: colours stretched to this circuit, yellow dots of one size.', 'live-look-new', 'The New look: one voltage scale, dots sized by current.')}
 ${tbl(['', 'New', 'Classic'], [
   ['Wire colour', 'One absolute scale, so the same voltage always has the same colour, in every circuit. A lighter wire always means a smaller voltage.', 'Stretched to the circuit\'s voltage range, 10 V unless the circuit file sets another.'],

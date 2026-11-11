@@ -39,7 +39,7 @@ export const sidePanel = signal<SidePanel>('inspector');
 // from the defaults every time so one test's choice cannot leak into the next.
 const VIEW_KEY = 'bs.view';
 const automated = typeof navigator !== 'undefined' && (navigator.webdriver || (typeof location !== 'undefined' && /[?&]e2e/.test(location.search)));
-function savedView(): { theme?: string; vcolor?: string; look?: string } {
+function savedView(): { theme?: string; vcolor?: string; look?: string; lookPicked?: boolean } {
   if (automated) return {};
   try { return JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch { return {}; }
 }
@@ -49,11 +49,15 @@ const view0 = savedView();
 export const theme = signal<'dark' | 'light'>(view0.theme === 'light' ? 'light' : 'dark');
 export const voltageColours = signal<'standard' | 'design'>(view0.vcolor === 'design' ? 'design' : 'standard');
 /** View > Live look: Classic (the look up to 0.3.x) or New (one absolute voltage scale, dots sized by current).
- *  New for new installs, Classic for existing ones and automated runs, then whatever the user picks. */
-export const liveLook = signal<'classic' | 'new'>(view0.look === 'new' || view0.look === 'classic' ? view0.look : freshView ? 'new' : 'classic');
+ *  New is the default for everyone (owner, 0.4.1); a look the user picked in the menu is kept. (0.4.0 saved its default
+ *  as if picked, so its "classic" without `lookPicked` is not a choice.) Automated runs keep Classic for the checks. */
+const lookPicked = signal<boolean>(view0.lookPicked === true);
+export const liveLook = signal<'classic' | 'new'>(lookPicked.peek() && (view0.look === 'new' || view0.look === 'classic') ? view0.look : automated ? 'classic' : 'new');
+/** the user's choice in View > Live look (remembered as picked) */
+export function pickLiveLook(l: 'classic' | 'new') { lookPicked.value = true; liveLook.value = l; }
 rememberPref('viewMode', viewMode, v => v === 'schematic' || v === 'analysis' || v === 'split');
 if (!automated) effect(() => {
-  const v = JSON.stringify({ theme: theme.value, vcolor: voltageColours.value, look: liveLook.value });
+  const v = JSON.stringify({ theme: theme.value, vcolor: voltageColours.value, look: liveLook.value, ...(lookPicked.value ? { lookPicked: true } : {}) });
   try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked: the choice lasts for this session */ }
 });
 /** Panes the user hid (View > Hide library / inspector / dock), remembered per viewer like the theme. */

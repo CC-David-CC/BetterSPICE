@@ -132,7 +132,7 @@ ${tbl(['View', 'Key', 'Shows'], [
 ${pair('window', 'The dark theme (default).', 'window-light', 'The light theme, for printing and bright rooms.')}
 ${tbl(['Setting', 'Key', 'What changes'], [
   ['Light theme', k('Ctrl+Shift+L'), 'The whole interface switches to a light background. The layout stays the same.'],
-  ['Live look', 'View, Live look', '<b>New</b> (the default on a fresh install) or <b>Classic</b>, the look of version 0.3 and earlier. A copy updated from 0.3 keeps Classic until you pick New (' + ref('live#Live look') + ').'],
+  ['Live look', 'View, Live look', '<b>New</b> (the default) or <b>Classic</b>, the look of version 0.3 and earlier. The look you pick is kept (' + ref('live#Live look') + ').'],
   ['Voltage colours', k('Ctrl+Shift+K'), 'Classic look only. Default: positive wires green, negative red, zero grey, current dots yellow. Design colours: positive orange, negative blue, zero grey, dots white. The colour saturates at the circuit\'s voltage range, 10 V by default. In the New look the entry is greyed out, because that look has one scale for every circuit.'],
 ])}
 <p>The theme, the live look, the voltage colours, the pane sizes, hidden panes, the current dot speed, the view mode, the dock tab, the library filter chips, the open library families and its scroll position are remembered for the next start. There's no separate settings dialog. Open, Save and Export dialogs start in the open file's folder, or the last folder you used.</p>
