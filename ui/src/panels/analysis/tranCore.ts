@@ -70,7 +70,8 @@ export function pinSeriesNames(d: BscDoc, r: string): string[] {
   const pr = pinRef(r);
   const part = pr ? d.parts.find(q => q.id === pr.id) : undefined;
   if (!pr || !part) return [];
-  const n = pinNames(part.type, part.variant, part.p)[pr.k];
+  // the symbols spell a minus sign (opamp "in−", relay "coil−"), the engine's series a hyphen ("I(U1.in-)")
+  const n = pinNames(part.type, part.variant, part.p)[pr.k]?.replace(/−/g, '-');
   const names = n && n !== String(pr.k + 1) ? [n, n.toUpperCase(), n.toLowerCase()] : [];
   return [...new Set([...names, String(pr.k + 1)])].map(x => `I(${part.id}.${x})`);
 }
