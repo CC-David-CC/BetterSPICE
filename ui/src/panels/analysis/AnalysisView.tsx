@@ -11,6 +11,8 @@ import { WaveView, type Pane } from './WaveView';
 import { AN_DRAG, parseDrop, selTraces, plotHot, anDragging, listHover } from './waveLink';
 import { SignalList, allPick, pickedNames, signalColour, MAX_PLOT, type SigItem } from './SignalList';
 import { TolView } from './TolView';
+import { NoiseView } from './NoiseView';
+import { PzView } from './PzView';
 import { refTraces, refBode } from './reference';
 import { MeasurePanel } from '@/panels/measure/MeasurePanel';
 import { fmtDuration, projectFromProgress } from './estimate';
@@ -22,6 +24,7 @@ import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, an
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
 import { existingProbe } from '@/editor/menu';
+import { OpOnSchematicToggle } from '@/editor/OpToggle';
 import { tranReadoutInfo, sameCircuit } from './tranReadout';
 import { placeTraces, planCustom, seedFromPlans, moveToPane, removePaneAt, type Placement, type PaneChoice } from './panes';
 import { NO_PROBES_HINT, acLive } from './probed';
@@ -200,6 +203,7 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
       <div class="op-tools">
         {rows.length > 12 && <input class="op-filter" type="search" placeholder={`Filter ${rows.length.toLocaleString('en-US')} values (net, part)`} aria-label="Filter the operating point" value={q} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} />}
         <button class="btn2 sm" title="Copy the rows shown (all of them, filtered) as a tab-separated table" onClick={copy}>Copy as table</button>
+        <OpOnSchematicToggle />
       </div>
       <table class="meas op"><thead><tr><th>Quantity</th><th>Value</th></tr></thead>
         <tbody>{show.map(row => <tr key={row.name} class={'op-row' + (picked === row.name ? ' on' : '')} title="Click to mark it on the schematic" onClick={() => pick(row.name)}><td class="m-id">{prettyName(row.name)}</td><td class="fig" title={eng(shown(row), row.unit, 4) !== eng(row.value, row.unit, 4) ? `${eng(row.value, row.unit, 7)} (solver residue)` : undefined}>{eng(shown(row), row.unit, 4)}</td></tr>)}</tbody></table>
@@ -209,7 +213,7 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   );
 }
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'noise', 'pz'];
 
 export function AnalysisView({ popout }: { popout?: number } = {}) {
   if (!popout && analysisOut.value) {
@@ -681,8 +685,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
           : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button></span></div>)}
         {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
         {r?.kind === 'tol' && <TolView r={r} />}
+        {r?.kind === 'noise' && <NoiseView r={r} />}
+        {r?.kind === 'pz' && <PzView r={r} />}
         {listMode && shown && !shown.series.length && <div class="an-empty" role="status"><b>Nothing is plotted</b><span>Click signals in the list to plot them.</span></div>}
-        {r && r.kind !== 'tol' && !listMode && shown && !shown.series.length && (
+        {r && r.kind !== 'tol' && r.kind !== 'noise' && r.kind !== 'pz' && !listMode && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}

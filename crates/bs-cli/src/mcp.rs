@@ -64,8 +64,8 @@ pub fn tools() -> Vec<Value> {
         tool("pause", "Pause the live simulation (app only).", json!({}), &[]),
         tool(
             "simulate",
-            "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}. Numbers may be SI strings ('10m'). Returns a summary; use get_waveform / get_measurements for data.",
-            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc"]}, "stop": {}, "maxStep": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}}),
+            "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}, noise {out, source, fStart, fStop, ptsPerDec} (output noise density at the net `out`, input-referred noise, each part's share, rms totals over the sweep), pz {out, source} (poles and zeros of V(out)/source in rad/s with Hz and Q). Numbers may be SI strings ('10m'). Returns a summary; use get_waveform / get_measurements for data.",
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz"]}, "stop": {}, "maxStep": {}, "source": {"type": "string"}, "out": {"type": "string", "description": "noise / pz: the output net, e.g. OUT or V(OUT,REF)"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}}),
             &["analysis"],
         ),
         tool(
@@ -128,8 +128,8 @@ pub fn tools() -> Vec<Value> {
         ),
         tool(
             "run_analysis",
-            "Run op / tran {stop, maxStep, start} / ac {source, fStart, fStop, ptsPerDec, out} / dc {source, start, stop, step} in the Analysis view the user sees (plots, cursors); returns measurements like simulate. Headless: same as simulate.",
-            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc"]}, "stop": {}, "maxStep": {}, "start": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "step": {}, "out": {"type": "string"}}),
+            "Run op / tran {stop, maxStep, start} / ac {source, fStart, fStop, ptsPerDec, out} / dc {source, start, stop, step} / noise {out, source, fStart, fStop, ptsPerDec} / pz {out, source} in the Analysis view the user sees (plots, cursors, the noise density with each part's share, the s-plane); returns measurements like simulate (noise: totals and the largest shares, pz: the roots). Headless: same as simulate.",
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz"]}, "stop": {}, "maxStep": {}, "start": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "step": {}, "out": {"type": "string", "description": "ac: also plot this net; noise / pz: the output net, e.g. OUT or V(OUT,REF)"}}),
             &["analysis"],
         ),
         tool(
@@ -145,13 +145,13 @@ pub fn tools() -> Vec<Value> {
 
 /// What `run_analysis` takes. Anything else is an error: the analysis is named by `analysis`, and a call that said
 /// `kind: "ac"` used to run the default analysis without a word.
-const RUN_ANALYSIS_ARGS: &[&str] = &["analysis", "all", "stop", "maxStep", "start", "step", "source", "fStart", "fStop", "ptsPerDec", "out", "author"];
+const RUN_ANALYSIS_ARGS: &[&str] = &["analysis", "all", "stop", "maxStep", "start", "step", "source", "fStart", "fStop", "ptsPerDec", "out", "output", "author"];
 
 fn check_run_analysis_args(a: &Value) -> Result<(), hub::RpcError> {
     let Some(o) = a.as_object() else { return Ok(()) };
     for k in o.keys() {
         if !RUN_ANALYSIS_ARGS.contains(&k.as_str()) {
-            let hint = if matches!(k.as_str(), "kind" | "type" | "mode" | "analysisType" | "sim") { " The analysis is named by `analysis` (op, tran, ac or dc)." } else { "" };
+            let hint = if matches!(k.as_str(), "kind" | "type" | "mode" | "analysisType" | "sim") { " The analysis is named by `analysis` (op, tran, ac, dc, noise or pz)." } else { "" };
             return Err(tool_err(format!("run_analysis has no parameter `{k}`.{hint} It takes: {}.", RUN_ANALYSIS_ARGS.iter().filter(|x| **x != "author").cloned().collect::<Vec<_>>().join(", "))));
         }
     }
@@ -1062,7 +1062,10 @@ fn first_message(d: &[bs_engine::Diag]) -> String {
 
 /// Run `analysis` on the vendor-model deck. Err = Diag[] as JSON (the shape the native path rejects with).
 pub fn accurate_simulate(json: &str, analysis: &str, params: &Value, base_dir: &std::path::Path) -> Result<Value, Value> {
-    let r = crate::models_cmd::bs_models::accurate::simulate_accurate(json, analysis, params, base_dir).map_err(|d| diag_values(&d))?;
+    if matches!(analysis.to_ascii_lowercase().as_str(), "noise" | "pz") {
+        return accurate_noise_pz(json, analysis, params, base_dir).map_err(|d| serde_json::to_value(d).unwrap_or(Value::Null));
+    }
+    let r =crate::models_cmd::bs_models::accurate::simulate_accurate(json, analysis, params, base_dir).map_err(|d| diag_values(&d))?;
     let waves: crate::ngspice::NgWaves = serde_json::from_value(r.get("waves").cloned().unwrap_or(Value::Null)).map_err(|e| {
         json!([{ "severity": "Error", "code": "E_INTERNAL", "message": format!("The accurate-mode result could not be read: {e}."), "fix": "Report the circuit file; use the live engine meanwhile.", "parts": [], "at": [], "time": null }])
     })?;
@@ -1072,6 +1075,27 @@ pub fn accurate_simulate(json: &str, analysis: &str, params: &Value, base_dir: &
         o.insert("engine".into(), json!(e));
     }
     Ok(v)
+}
+
+/// Noise / pole-zero of a vendor-model circuit: the noise generators of a vendor subcircuit exist only in ngspice
+/// (bs_cli::ngnoise). Parameters as the engine's (`output`, `source`, `fStart`, `fStop`, `ptsPerDec`).
+fn accurate_noise_pz(json: &str, analysis: &str, params: &Value, base_dir: &std::path::Path) -> Result<Value, Vec<crate::diag::DiagJson>> {
+    use crate::diag::DiagJson;
+    let c = bs_engine::load(json).map_err(crate::sim::conv_diags)?;
+    let pick = |k: &[&str]| k.iter().find_map(|x| params.get(*x)).cloned();
+    let txt = |k: &[&str]| pick(k).and_then(|v| v.as_str().map(|s| s.to_string())).filter(|s| !s.trim().is_empty());
+    let first = c.parts.iter().find(|p| matches!(p.kind.as_str(), "vsin" | "vdc" | "vpulse" | "isin" | "idc")).map(|p| p.id.clone());
+    let source = txt(&["source", "src"]).or(first).ok_or_else(|| vec![DiagJson::error("E_PARAM", "The analysis needs an input source.", "Name the input source id, for example V1.")])?;
+    let output = txt(&["output", "out", "node"]).ok_or_else(|| vec![DiagJson::error("E_PARAM", "The analysis needs an output net.", "Name the output net, for example OUT.")])?;
+    if analysis.eq_ignore_ascii_case("pz") {
+        return crate::ngnoise::accurate_pz(&c, base_dir, &output, &source);
+    }
+    let n = |k: &[&str], d: f64| crate::sim::num(params, k).unwrap_or(d);
+    let (f1, f2, ppd) = (n(&["fStart", "fstart"], 1.0), n(&["fStop", "fstop"], 1e6), n(&["ptsPerDec", "ppd", "points"], 20.0));
+    if !(f1 > 0.0 && f2 > f1 && f2.is_finite() && ppd >= 1.0) {
+        return Err(vec![DiagJson::error("E_PARAM", format!("A noise sweep needs 0 < fStart < fStop and at least 1 point per decade (got {f1} to {f2} Hz, {ppd})."), "Use for example fStart 1, fStop 1meg, ptsPerDec 20.")]);
+    }
+    crate::ngnoise::accurate_noise(&c, base_dir, &output, &source, f1, f2, ppd.min(1e4) as u32)
 }
 
 /// ngspice vectors -> the native engine's result object.
@@ -1121,6 +1145,28 @@ fn sim_summary(r: &Value) -> Value {
         let n = r.get("t").or(r.get("f")).and_then(|x| x.as_array()).map(|a| a.len()).unwrap_or(0);
         out["points"] = json!(n);
         out["measurements"] = measurements(r, None)["measurements"].clone();
+    }
+    // noise: the totals and the largest shares; pole-zero: the roots (no waveform series)
+    if let Some(on) = r.get("onoise").and_then(|x| x.as_array()) {
+        let f = r.get("f").and_then(|x| x.as_array()).cloned().unwrap_or_default();
+        let k = f.len();
+        let pick: Vec<usize> = if k == 0 { vec![] } else { let mut v = vec![0, k / 2, k - 1]; v.dedup(); v };
+        out["output"] = r["output"].clone();
+        out["source"] = r["source"].clone();
+        out["band"] = json!([f.first(), f.last()]);
+        out["onoiseTotal"] = r["onoise_total"].clone();
+        out["inoiseTotal"] = r["inoise_total"].clone();
+        out["inputUnit"] = r["input_unit"].clone();
+        out["density"] = json!(pick.iter().map(|&i| json!({"f": f[i], "onoise": on.get(i), "inoise": r["inoise"].get(i), "gain": r["gain"].get(i)})).collect::<Vec<_>>());
+        out["contributors"] = json!(r.get("contribs").and_then(|x| x.as_array()).map(|a| a.iter().take(8).map(|c| json!({"part": c["part"], "type": c["type"], "total": c["total"], "sources": c["sources"].as_array().map(|g| g.iter().map(|g| json!({"name": g["name"], "total": g["total"]})).collect::<Vec<_>>())})).collect::<Vec<_>>()));
+        out["noiseless"] = r.get("noiseless").cloned().unwrap_or(json!([]));
+        out["unit"] = json!("densities V/sqrt(Hz) (input in inputUnit/sqrt(Hz)); totals rms over the band");
+    }
+    if r.get("poles").is_some() {
+        for k in ["transfer", "poles", "zeros", "gain", "dc_gain", "check"] {
+            out[k] = r.get(k).cloned().unwrap_or(Value::Null);
+        }
+        out["unit"] = json!("re, im in rad/s; f in Hz; q of complex pairs");
     }
     if let Some(d) = r.get("diags") {
         out["diags"] = d.clone();

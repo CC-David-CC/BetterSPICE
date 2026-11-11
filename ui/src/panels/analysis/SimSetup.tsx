@@ -14,7 +14,7 @@ import { analysisDoc } from '@/shell/adapters';
 import type { BscDoc } from '@/engine/types';
 import './autostep.css';
 
-const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol'];
+const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'noise', 'pz'];
 const SOURCE = /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/;
 
 /** What the circuit offers for each kind of pick field (the run uses the same flat document). */

@@ -54,7 +54,30 @@ pub fn comment_text(s: &str) -> String {
     s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect()
 }
 
-fn elem(id: &str, prefix: char) -> String {
+/// " KF=… AF=…" for a model card when the part sets its flicker-noise parameters (crate::noise), else "".
+fn noise_params(p: &Part) -> String {
+    let (kf, af) = crate::noise::kf_af(p);
+    let mut s = String::new();
+    if kf != 0.0 {
+        s.push_str(&format!(" KF={}", num(kf)));
+    }
+    if af != 1.0 {
+        s.push_str(&format!(" AF={}", num(af)));
+    }
+    if matches!(p.kind.as_str(), "nmos" | "pmos") {
+        let [_, _, nlev, gdsnoi] = crate::noise::mos_noise_params(p);
+        if nlev != 2.0 {
+            s.push_str(&format!(" NLEV={}", num(nlev)));
+        }
+        if gdsnoi != 1.0 {
+            s.push_str(&format!(" GDSNOI={}", num(gdsnoi)));
+        }
+    }
+    s
+}
+
+/// The SPICE element name of a part: its id upper-cased with `prefix` in front unless it already starts with it.
+pub fn elem(id: &str, prefix: char) -> String {
     let up = id.to_ascii_uppercase();
     let clean: String = up.chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect();
     if clean.starts_with(prefix) {
@@ -281,8 +304,8 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             let mname = format!("DM_{}", elem(id, 'D'));
             out.push_str(&format!("{} {} {} {}{}
 ", elem(id, 'D'), n(0), n(1), mname, md.spice_instance()));
-            models.push_str(&format!(".model {} D({})
-", mname, md.spice_params()));
+            models.push_str(&format!(".model {} D({}{})
+", mname, md.spice_params(), noise_params(p)));
         }
         "npn" | "pnp" => {
             let md = crate::devices::semi::BjtModel::from_part(p);
@@ -301,8 +324,8 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             };
             out.push_str(&format!("{} {} {} {} {}{}
 ", elem(id, 'Q'), n(0), base, n(2), mname, md.spice_instance()));
-            models.push_str(&format!(".model {} {}({})
-", mname, p.kind.to_ascii_uppercase(), md.spice_params()));
+            models.push_str(&format!(".model {} {}({}{})
+", mname, p.kind.to_ascii_uppercase(), md.spice_params(), noise_params(p)));
         }
         "nmos" | "pmos" if crate::devices::semi::is_vdmos(p) => {
             let md = crate::devices::semi::VdmosModel::from_part(p);
@@ -319,8 +342,8 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             let mname = format!("MM_{}", elem(id, 'M'));
             out.push_str(&format!("{} {} {} {} {} {}{}
 ", elem(id, 'M'), n(0), n(1), n(2), b, mname, md.spice_instance()));
-            models.push_str(&format!(".model {} {}({})
-", mname, if pm { "PMOS" } else { "NMOS" }, md.spice_params()));
+            models.push_str(&format!(".model {} {}({}{})
+", mname, if pm { "PMOS" } else { "NMOS" }, md.spice_params(), noise_params(p)));
             if md.body {
                 let (a, k) = if pm { (n(0), n(2)) } else { (n(2), n(0)) };
                 out.push_str(&format!("{}_BODY {} {} DBODY_{}
@@ -342,8 +365,8 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             let mname = format!("JM_{}", elem(id, 'J'));
             out.push_str(&format!("{} {} {} {} {}{}
 ", elem(id, 'J'), n(0), n(1), n(2), mname, md.spice_instance()));
-            models.push_str(&format!(".model {} {}({})
-", mname, if md.pjf { "PJF" } else { "NJF" }, md.spice_params()));
+            models.push_str(&format!(".model {} {}({}{})
+", mname, if md.pjf { "PJF" } else { "NJF" }, md.spice_params(), noise_params(p)));
         }
         "tline" | "tline_diff" => {
             let nets: Vec<String> = (0..p.nets.len()).map(n).collect();

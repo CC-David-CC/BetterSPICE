@@ -49,6 +49,12 @@ pub fn validate_path(path: &std::path::Path) -> Vec<DiagJson> {
     }
 }
 
+/// Engine Diags in the CLI's JSON shape.
+#[cfg(feature = "engine")]
+pub fn conv_diags(d: Vec<bs_engine::Diag>) -> Vec<DiagJson> {
+    imp::conv(d)
+}
+
 /// `simulate` for an in-memory document saved at `path` (sheet files resolve next to it); falls back
 /// to `simulate` when there is no path.
 pub fn simulate_in(json: &str, path: Option<&std::path::Path>, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
@@ -392,7 +398,51 @@ mod imp {
                 let r = e::analysis::dc_sweep_with(&c, &source, start, stop, step, &o).map_err(conv)?;
                 ser(&r, "dc")
             }
-            other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{other}`."), "Use one of: op, tran, ac, dc.")]),
+            "noise" => {
+                // the call's values, else the file's sim.noise, else defaults (the first source, 1 Hz to 1 MHz, 20 per decade)
+                let saved = c.file.sim.extra.get("noise").cloned().unwrap_or(Value::Null);
+                let pick = |keys: &[&str]| -> Value { keys.iter().find_map(|k| params.get(*k).filter(|v| !v.is_null())).or_else(|| keys.iter().find_map(|k| saved.get(*k))).cloned().unwrap_or(Value::Null) };
+                let p = serde_json::json!({
+                    "source": pick(&["source", "src"]), "output": pick(&["output", "out", "node"]),
+                    "fStart": pick(&["fStart", "f_start", "fstart"]), "fStop": pick(&["fStop", "f_stop", "fstop"]), "ptsPerDec": pick(&["ptsPerDec", "pts_per_dec", "points", "ppd"]),
+                });
+                let source = text(&p, &["source"]).map(|s| s.to_string()).or_else(|| first_source(&c, &["vsin", "vdc", "vpulse", "isin", "idc"])).ok_or_else(|| {
+                    bad("source", "noise", "Name the input source id (for example --source V1); the circuit has no voltage or current source.")
+                })?;
+                let output = text(&p, &["output"]).map(|s| s.to_string()).filter(|s| !s.trim().is_empty()).ok_or_else(|| {
+                    bad("output", "noise", "Name the output net (for example --output OUT, or V(OUT,REF) for a difference).")
+                })?;
+                let f_start = num_strict(&p, &["fStart"], "noise")?.unwrap_or(1.0);
+                let f_stop = num_strict(&p, &["fStop"], "noise")?.unwrap_or(1e6);
+                let ppd = num_strict(&p, &["ptsPerDec"], "noise")?.unwrap_or(20.0);
+                if !(ppd >= 1.0 && ppd.is_finite()) {
+                    return Err(vec![DiagJson::error("E_PARAM", format!("Noise points per decade must be at least 1, got {ppd}."), "Use for example --ppd 20.")]);
+                }
+                if !(f_start > 0.0 && f_stop > f_start && f_stop.is_finite()) {
+                    return Err(vec![DiagJson::error(
+                        "E_PARAM",
+                        format!("A noise sweep needs 0 < fStart < fStop (both finite), got fStart {f_start} Hz, fStop {f_stop} Hz."),
+                        "Use for example --fstart 1 --fstop 1meg.",
+                    )]);
+                }
+                let o = sim_options(&c, params)?;
+                let r = e::noise::noise(&c, &output, &source, f_start, f_stop, ppd.min(u32::MAX as f64) as u32, &o).map_err(conv)?;
+                ser(&r, "noise")
+            }
+            "pz" | "pole_zero" | "polezero" => {
+                let saved = c.file.sim.extra.get("pz").cloned().unwrap_or(Value::Null);
+                let pick = |keys: &[&str]| -> Option<String> {
+                    keys.iter().find_map(|k| params.get(*k).and_then(|v| v.as_str())).or_else(|| keys.iter().find_map(|k| saved.get(*k).and_then(|v| v.as_str()))).map(|s| s.to_string()).filter(|s| !s.trim().is_empty())
+                };
+                let source = pick(&["source", "src"]).or_else(|| first_source(&c, &["vsin", "vdc", "vpulse", "isin", "idc"])).ok_or_else(|| {
+                    bad("source", "pole-zero", "Name the input source id (for example --source V1); the circuit has no voltage or current source.")
+                })?;
+                let output = pick(&["output", "out", "node"]).ok_or_else(|| bad("output", "pole-zero", "Name the output net (for example --output OUT)."))?;
+                let o = sim_options(&c, params)?;
+                let r = e::pz::pz(&c, &output, &source, &o).map_err(conv)?;
+                ser(&r, "pz")
+            }
+            other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{other}`."), "Use one of: op, tran, ac, dc, noise, pz.")]),
         }
     }
 }

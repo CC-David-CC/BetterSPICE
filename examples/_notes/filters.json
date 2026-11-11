@@ -1375,5 +1375,15 @@
    "wrap": 88,
    "text": "WHAT IT DOES: compares two 1 k, 100 nF RC sections in cascade with and without a buffer between them. Run the AC analysis.\n\nHOW IT WORKS: A single section has its corner at 1.59 kHz. In the direct cascade the second section draws current from the first. The buffer removes the loading.\n\nWATCH: The direct cascade has its 3 dB corner at 594 Hz and the buffered one at 1022 Hz. At 1.59 kHz they are -9.53 dB and -6.01 dB. At 10 kHz they are -32.64 dB and -32.14 dB.\n\nTRY: Make the second section 10 k and 10 nF and the loading falls, because its impedance is ten times higher. Scale each stage up in impedance by about ten for a cascade without buffers."
   }
+ ],
+ "sallen-key-poles-zeros": [
+  {
+   "at": [
+    2,
+    -14
+   ],
+   "wrap": 90,
+   "text": "WHAT IT SHOWS: the Sallen-Key low-pass of the Filters examples as its poles and zeros. It opens on the Pole-zero analysis: press Run pole-zero.\n\nHOW IT WORKS: a pole is a frequency where the circuit would ring on its own, a zero one where the input cannot reach the output. R1, R2, C1 and C2 with the follower U1 give one complex pole pair: its distance from the origin is the corner frequency and its angle sets Q. Q = 0.707 is the Butterworth shape, the flattest passband. The op-amp adds a pole of its own near its gain-bandwidth, and its finite gain and output resistance add zeros.\n\nWATCH: the table lists the pole pair at 995 Hz with Q = 0.708, the op-amp's pole at 993 kHz and three zeros near 61 kHz (two in the right half plane). Switch to the AC sweep: the response falls 40 dB per decade, stops at about -69 dB near 63 kHz and climbs back to -47 dB at 10 MHz. Above the zeros C1 carries the input straight to VOUT, which the op-amp can no longer hold.\n\nTRY: set C1 to 40 nF and run it again. The pole pair moves towards the imaginary axis: Q = 1.0 (a 1.2 dB bump in the passband) at 704 Hz."
+  }
  ]
 }

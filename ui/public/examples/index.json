@@ -408,6 +408,14 @@
     "file": "filters/cascaded-rc-filters-loading-between-stages.bsc"
   },
   {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "sallen-key-poles-zeros",
+    "name": "Poles and zeros of a Sallen-Key low-pass",
+    "description": "The 1 kHz Butterworth Sallen-Key (R1 = R2 = 11.3 kΩ, C1 = 20 nF, C2 = 10 nF) as poles and zeros: a complex pole pair at 995 Hz with Q = 0.708, a pole of the op-amp itself at 993 kHz, and three zeros near 61 kHz. Those zeros are why the attenuation stops at about −69 dB near 63 kHz and climbs back to −47 dB at 10 MHz: up there C1 carries the input straight to the output, which the op-amp no longer holds.",
+    "file": "filters/sallen-key-poles-zeros.bsc"
+  },
+  {
     "category": "Diode circuits",
     "family": "diodes",
     "slug": "half-wave-rectifier",
@@ -1724,7 +1732,7 @@
     "family": "timing",
     "slug": "neon-lamp-relaxation-oscillator",
     "name": "Gas-discharge tube relaxation oscillator",
-    "description": "A 150 V source charges C1 (1 nF) through 10 MΩ (τ = 10 ms); the gas discharge tube fires at about 105 V, pulls the capacitor down to about 82 V and extinguishes so the cycle restarts, about 245 times a second: a sawtooth, the classic neon-lamp flasher (10 ms × ln((150 − 82)/(150 − 105)) = 4.1 ms per cycle). Raise C for a slower flash.",
+    "description": "A 150 V source charges C1 (1 nF) through 10 MΩ (τ = 10 ms); the gas discharge tube fires at about 105 V, pulls the capacitor down to about 82 V and extinguishes so the cycle restarts, about 250 times a second: a sawtooth, the classic neon-lamp flasher (10 ms × ln((150 − 82.7)/(150 − 104.9)) = 4.0 ms per cycle). Raise C for a slower flash.",
     "file": "oscillators/neon-lamp-relaxation-oscillator.bsc"
   },
   {
@@ -2022,6 +2030,14 @@
     "name": "Transistor switch: a base resistor sized for the typical gain leaves a low-gain part half on",
     "description": "A 2N3904-type NPN switches a 100 ohm load on 12 V (up to 120 mA) from a 3.3 V logic output. The base resistor can be chosen for the datasheet gain, 4.7 k for 0.5 mA, or for a forced gain of 10, 220 ohm for 12 mA. With a typical part (gain 200) both work, but a part at the low end of the gain spread (60) is starved by the first: it passes 36 mA, sits at 8.4 V and dissipates 0.3 W. With 220 ohm every part saturates at 0.2 V, the collector-emitter saturation voltage of the datasheet.",
     "file": "transistor-amplifiers/bjt-switch-base-resistor-forced-beta-saturation.bsc"
+  },
+  {
+    "category": "Transistor amplifiers",
+    "family": "transistors",
+    "slug": "common-emitter-noise",
+    "name": "Noise of a common-emitter amplifier",
+    "description": "Where the noise of a 2N3904 common-emitter stage comes from. RS is the 600 Ω resistance of the signal source. Over 20 Hz to 20 kHz the output carries 64 µV rms of noise, 0.49 µV referred to the input: RS gives 83 % of the noise power, Q1 11 % (mostly the shot noise of its base current) and the bias divider 6 %. At 1 kHz the input noise is 3.5 nV/√Hz against 3.15 nV/√Hz from RS alone, a noise figure of about 1 dB.",
+    "file": "transistor-amplifiers/common-emitter-noise.bsc"
   },
   {
     "category": "Power and drives",

@@ -1342,6 +1342,8 @@ pub struct Mos {
     // stamps of the last load, for terminal currents
     sv: [f64; 22],
     rhs: [f64; 6],
+    /// noise parameters KF, AF, NLEV, GDSNOI (noise analysis, see `noise_gens` at the end of this file)
+    nz: [f64; 4],
 }
 
 impl Mos {
@@ -1388,6 +1390,7 @@ impl Mos {
             cap1: [0.0; 3],
             sv: [0.0; 22],
             rhs: [0.0; 6],
+            nz: crate::noise::mos_noise_params(p),
         }
     }
 
@@ -1611,6 +1614,9 @@ impl Device for Mos {
         }
         false
     }
+    fn noise(&self, x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        self.noise_gens(x, out)
+    }
     fn converged(&self, x: &[f64]) -> bool {
         // ngspice MOSxconvTest
         let (vgs, vds, vbs) = self.volts(x);
@@ -1691,5 +1697,61 @@ impl Device for Mos {
         self.md = md;
         self.t = t;
         Ok(true)
+    }
+}
+
+// ---- noise analysis (crate::noise): ngspice-47 mos1noi.c / mos2noi.c / mos3noi.c
+impl Mos {
+    /// RD, RS thermal; channel thermal 4kT (2/3) gm (NLEV 3: 4kT (2/3) beta vgst (1 + a + a^2) / (1 + a) GDSNOI, a = 1 -
+    /// vds / vdsat below saturation); flicker between drain' and source' by NLEV (ngspice-47's default 2):
+    /// 0: KF |Id|^AF / (f Cox Leff^2), 1: KF |Id|^AF / (f Cox W Leff), 2 and 3: KF gm^2 / (f^AF Cox W Leff), Cox per area
+    /// (a 0.1 um oxide when the model gives no TOX, as ngspice); and the body diode's shot noise. Checked against
+    /// ngspice-47 point by point (crates/bs-cli/tests/noise_pz_ngspice.rs).
+    fn noise_gens(&self, x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        use crate::noise::NoiseSrc;
+        let [d, _, s, _, dp, sp] = self.n;
+        let t = &self.t;
+        let [kf, af, nlev, gdsnoi] = self.nz;
+        let temp = t.vt / super::KOQ;
+        if d != dp && t.gdr != 0.0 {
+            out.push(NoiseSrc::thermal("rd", d, dp, t.gdr, temp));
+        }
+        if s != sp && t.gsr != 0.0 {
+            out.push(NoiseSrc::thermal("rs", s, sp, t.gsr, temp));
+        }
+        let (vgs, vds, vbs) = self.volts(x);
+        let (vbd, vgd) = (vbs - vds, vgs - vds);
+        let (cbd, _) = Mos::junction(vbd, t.dsat, t.vt, 1e-12);
+        let (mode, r) = if vds >= 0.0 { (1.0, self.md.ids(t, vgs, vds, vbs)) } else { (-1.0, self.md.ids(t, vgd, -vds, vbd)) };
+        let cd = mode * r.cdrain - cbd;
+        let g_th = if nlev >= 3.0 {
+            let (vg, vd) = if mode > 0.0 { (vgs, vds) } else { (vgd, -vds) };
+            let vgst = vg - r.von;
+            let a = if r.vdsat > 0.0 && vd < r.vdsat { 1.0 - vd / r.vdsat } else { 0.0 };
+            2.0 / 3.0 * t.beta * vgst.max(0.0) * (1.0 + a + a * a) / (1.0 + a) * gdsnoi
+        } else {
+            2.0 / 3.0 * r.gm.abs()
+        };
+        out.push(NoiseSrc::thermal("id", dp, sp, g_th, temp));
+        let cox = if t.cox != 0.0 { t.cox } else { EPSOX / 1e-7 };
+        let leff = self.md.l - 2.0 * self.md.ld;
+        let wm = self.md.w * self.md.mult;
+        let mut fl = NoiseSrc::flicker("flicker", dp, sp, kf, af, cd);
+        if nlev < 0.5 {
+            fl.flicker = if leff > 0.0 { fl.flicker / (cox * leff * leff) } else { 0.0 };
+        } else if nlev < 1.5 {
+            fl.flicker = if leff > 0.0 && wm > 0.0 { fl.flicker / (cox * wm * leff) } else { 0.0 };
+        } else {
+            fl.flicker = if leff > 0.0 && wm > 0.0 { kf * r.gm * r.gm / (cox * wm * leff) } else { 0.0 };
+            fl.fexp = af;
+        }
+        out.push(fl);
+        if let Some(bd) = self.body.as_ref() {
+            let k = out.len();
+            bd.noise(x, out);
+            for g in &mut out[k..] {
+                g.name = if g.name == "shot" { "body shot" } else { "body" };
+            }
+        }
     }
 }

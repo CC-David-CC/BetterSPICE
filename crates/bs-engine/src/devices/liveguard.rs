@@ -114,6 +114,9 @@ impl Device for LiveGuard {
     fn branch(&self) -> Option<usize> {
         self.inner.branch()
     }
+    fn noise(&self, x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        self.inner.noise(x, out)
+    }
     fn set_dc(&mut self, v: f64) -> bool {
         self.inner.set_dc(v)
     }

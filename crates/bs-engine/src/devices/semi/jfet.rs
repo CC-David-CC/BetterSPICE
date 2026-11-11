@@ -304,6 +304,9 @@ pub struct Jfet {
     gds: f64,
     ggs: f64,
     ggd: f64,
+    /// flicker noise KF, AF (noise analysis)
+    kf: f64,
+    af: f64,
 }
 
 impl Jfet {
@@ -311,7 +314,7 @@ impl Jfet {
         let md = JfetModel::from_part(p);
         let t = md.temp_update();
         let (d, g, s) = (p.nets[0], p.nets[1], p.nets[2]);
-        Jfet { n: [d, g, s, d, s], md, t, h: [0; 15], sgs: 0, sgd: 0, vgs: 0.0, vgd: 0.0, cg: 0.0, cd: 0.0, cgd: 0.0, gm: 0.0, gds: 0.0, ggs: 0.0, ggd: 0.0 }
+        Jfet { n: [d, g, s, d, s], md, t, h: [0; 15], sgs: 0, sgd: 0, vgs: 0.0, vgd: 0.0, cg: 0.0, cd: 0.0, cgd: 0.0, gm: 0.0, gds: 0.0, ggs: 0.0, ggd: 0.0, kf: crate::noise::kf_af(p).0, af: crate::noise::kf_af(p).1 }
     }
     fn volts(&self, x: &[f64]) -> (f64, f64) {
         let ty = self.md.ty();
@@ -428,6 +431,25 @@ impl Device for Jfet {
         for (k, x) in v.iter().enumerate() {
             cx.m[self.h[k]] += m * x;
         }
+    }
+    fn noise(&self, x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        // ngspice jfetnoi.c: RD, RS thermal, channel thermal 4kT (2/3) gm, flicker KF |Id|^AF / f (Id = drain current
+        // less the gate-drain diode's)
+        use crate::noise::NoiseSrc;
+        let [d, _, s, dp, sp] = self.n;
+        let temp = self.t.vt / super::KOQ;
+        if d != dp && self.md.rd != 0.0 {
+            out.push(NoiseSrc::thermal("rd", d, dp, self.md.area / self.md.rd, temp));
+        }
+        if s != sp && self.md.rs != 0.0 {
+            out.push(NoiseSrc::thermal("rs", s, sp, self.md.area / self.md.rs, temp));
+        }
+        let (vgs, vgd) = self.volts(x);
+        let csat = self.t.tsat * self.md.area;
+        let (cgd, _) = gate(vgd, csat, self.t.vt * self.md.n, 1e-12);
+        let (cdrain, gm, _) = self.md.ids(&self.t, vgs, vgd);
+        out.push(NoiseSrc::thermal("id", dp, sp, 2.0 / 3.0 * gm.abs(), temp));
+        out.push(NoiseSrc::flicker("flicker", dp, sp, self.kf, self.af, cdrain - cgd));
     }
     fn converged(&self, x: &[f64]) -> bool {
         let (vgs, vgd) = self.volts(x);

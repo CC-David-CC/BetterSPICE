@@ -79,6 +79,9 @@ impl Device for Res {
     fn load(&mut self, cx: &mut LoadCtx) {
         self.g2.conductance(cx, 1.0 / self.r);
     }
+    fn noise(&self, _x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        out.push(crate::noise::NoiseSrc::thermal("thermal", self.a, self.b, 1.0 / self.r, crate::noise::T_NOM));
+    }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let i = self.g2.v(x) / self.r;
         out[0] = i;
@@ -143,6 +146,11 @@ impl Device for Pot {
     fn setup(&mut self, s: &mut Setup) {
         self.g1 = G2::new(s, self.n[0], self.n[2]);
         self.g2 = G2::new(s, self.n[2], self.n[1]);
+    }
+    fn noise(&self, _x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        let (r1, r2) = self.rs();
+        out.push(crate::noise::NoiseSrc::thermal("thermal a", self.n[0], self.n[2], 1.0 / r1, crate::noise::T_NOM));
+        out.push(crate::noise::NoiseSrc::thermal("thermal b", self.n[2], self.n[1], 1.0 / r2, crate::noise::T_NOM));
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let (r1, r2) = self.rs();
@@ -249,6 +257,11 @@ impl Device for Cap {
             self.st = s.state_charge();
         } else {
             self.cap = Cap2::new(s, top, self.b);
+        }
+    }
+    fn noise(&self, _x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        if self.esr > 0.0 {
+            out.push(crate::noise::NoiseSrc::thermal("esr", self.resr.a, self.resr.b, 1.0 / self.esr, crate::noise::T_NOM));
         }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
@@ -364,6 +377,15 @@ impl Device for Ind {
         }
         if self.rp.is_finite() {
             self.gpar = G2::new(s, self.a, self.b);
+        }
+    }
+    fn noise(&self, _x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        // dcr sits in the branch equation: a series voltage generator 4kT dcr
+        if self.dcr > 0.0 {
+            out.push(crate::noise::NoiseSrc::thermal_v("dcr", self.br, self.dcr, crate::noise::T_NOM));
+        }
+        if self.rp.is_finite() && self.rp > 0.0 {
+            out.push(crate::noise::NoiseSrc::thermal("rp", self.a, self.b, 1.0 / self.rp, crate::noise::T_NOM));
         }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
@@ -538,6 +560,9 @@ impl Device for Switch {
     fn setup(&mut self, s: &mut Setup) {
         self.g2 = G2::new(s, self.a, self.b);
     }
+    fn noise(&self, _x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        out.push(crate::noise::NoiseSrc::thermal("thermal", self.a, self.b, self.g(), crate::noise::T_NOM));
+    }
     fn load(&mut self, cx: &mut LoadCtx) {
         self.g2.conductance(cx, self.g());
     }
@@ -646,6 +671,9 @@ impl Fuse {
 impl Device for Fuse {
     fn setup(&mut self, s: &mut Setup) {
         self.g2 = G2::new(s, self.a, self.b);
+    }
+    fn noise(&self, _x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        out.push(crate::noise::NoiseSrc::thermal("thermal", self.a, self.b, self.g(), crate::noise::T_NOM));
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         self.g2.conductance(cx, self.g());

@@ -513,6 +513,18 @@ mod imp {
         set(&o, "netNames", &to_js(&c.nets.iter().map(|n| n.name.clone()).collect::<Vec<_>>()));
         Ok(o.into())
     }
+    pub fn noise(json: &str, output: &str, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<JsValue, JsValue> {
+        let c = load(json)?;
+        let o = e::analysis::SimOptions::for_circuit(&c);
+        let r = e::noise::noise(&c, output, source, f_start, f_stop, pts_per_dec, &o).map_err(|d| throw(&d))?;
+        Ok(to_js(&r))
+    }
+    pub fn pz(json: &str, output: &str, source: &str) -> Result<JsValue, JsValue> {
+        let c = load(json)?;
+        let o = e::analysis::SimOptions::for_circuit(&c);
+        let r = e::pz::pz(&c, output, source, &o).map_err(|d| throw(&d))?;
+        Ok(to_js(&r))
+    }
     pub fn ac(json: &str, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<JsValue, JsValue> {
         let c = load(json)?;
         let r = e::analysis::ac(&c, source, f_start, f_stop, pts_per_dec).map_err(|d| throw(&d))?;
@@ -683,6 +695,12 @@ mod imp {
     pub fn ac(_j: &str, _s: &str, _a: f64, _b: f64, _c: u32) -> Result<JsValue, JsValue> {
         Err(missing())
     }
+    pub fn noise(_j: &str, _o: &str, _s: &str, _a: f64, _b: f64, _c: u32) -> Result<JsValue, JsValue> {
+        Err(missing())
+    }
+    pub fn pz(_j: &str, _o: &str, _s: &str) -> Result<JsValue, JsValue> {
+        Err(missing())
+    }
     pub fn dc_sweep(_j: &str, _s: &str, _a: f64, _b: f64, _c: f64, _n: Option<Array>) -> Result<JsValue, JsValue> {
         Err(missing())
     }
@@ -748,6 +766,19 @@ pub fn net_map(bsc_json: &str) -> Result<JsValue, JsValue> {
 #[wasm_bindgen]
 pub fn ac(bsc_json: &str, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<JsValue, JsValue> {
     imp::ac(bsc_json, source, f_start, f_stop, pts_per_dec)
+}
+
+/// Noise analysis (bs_engine::noise::NoiseResult): output noise density at `output` ("OUT", "V(OUT)", "V(OUT,REF)"),
+/// input-referred to `source`, each part's share and the totals over the sweep. Throws EngineError.
+#[wasm_bindgen]
+pub fn noise(bsc_json: &str, output: &str, source: &str, f_start: f64, f_stop: f64, pts_per_dec: u32) -> Result<JsValue, JsValue> {
+    imp::noise(bsc_json, output, source, f_start, f_stop, pts_per_dec)
+}
+
+/// Pole-zero analysis (bs_engine::pz::PzResult) of V(output) / source. Throws EngineError.
+#[wasm_bindgen]
+pub fn pz(bsc_json: &str, output: &str, source: &str) -> Result<JsValue, JsValue> {
+    imp::pz(bsc_json, output, source)
 }
 
 /// DC sweep of a source (Waves). `names` (optional): keep only these series (`"V(OUT)"`, `"I(R1)"`, a name ending in

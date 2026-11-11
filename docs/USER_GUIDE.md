@@ -265,6 +265,8 @@ models. In the browser it runs the WASM engine.
 | Parameter step | Shift+F7 | repeats another analysis for a list of values of `part.key` (e.g. `R1.r` = `100, 220, 470, 1k`). The part defaults to the first resistor of the circuit. Type a part that exists, or the run says there is no such part |
 | FFT | Shift+F8 | spectrum of a probe |
 | Tolerance | Shift+F9 | Monte Carlo or worst case on the part tolerances, see [Tolerance analysis](#tolerance-analysis) |
+| Noise | | output node, input source, start / stop frequency, points per decade. Noise density, each part's share, totals, see [Noise analysis](#noise-analysis) |
+| Pole-zero | | output node, input source. Poles and zeros on the s-plane and in a table, see [Pole-zero analysis](#pole-zero-analysis) |
 
 The analysis keys run the analysis with the setup saved in the circuit; the first time (no setup yet) they open the
 setup, and **Run** there saves it. Every run shows its results the same way: from the Schematic view the window
@@ -318,6 +320,51 @@ pointer, else at the playhead, else at the end of the run, and hovering a row ma
 rows onto a chart, or onto **New chart** to make one. **Delete**, the **x** on a trace's name or right-click > Remove takes a
 trace off, and a chart left empty goes. With more than 16 traces the hover box lists the ten nearest the pointer. The pop-out
 button puts the whole Analysis view in its own window, and the main window shows the schematic until you dock it back.
+
+### Noise analysis
+
+The Noise tab finds the electrical noise at an **Output node** over a frequency sweep, the same analysis as ngspice's
+`.noise`. Every part with noise adds its sources at the operating point: resistors their thermal noise 4kT/R, diodes and
+BJTs shot noise 2qI and flicker noise KF·I^AF/f (their RS, RB, RC, RE add thermal noise), MOSFETs and JFETs channel noise
+4kT·(2/3)gm and flicker noise (MOSFET levels 1 to 3 follow ngspice's NLEV, default 2: KF·gm²/(f^AF·Cox·W·L); NLEV 0 and 1 and
+GDSNOI are read too), the built-in op-amp the thermal noise of its 1 Ω pole node. Set **KF** and **AF** on a part (or in its
+model card) for flicker noise. Ideal sources, capacitors and inductors without resistance are noiseless; a behavioural block
+with no noise model is named under the table. A circuit with vendor models runs in ngspice in the desktop app, so the noise
+sources inside the vendor subcircuits count.
+
+The result shows:
+
+- **Total output noise** in V rms over the sweep, and the **input-referred** total (the noise divided by the gain from the
+  **Input source**, in V for a voltage source, A for a current source). Type a band in **Integrate from … to** and the totals,
+  the table and the shading follow that band. The integration takes the density as a power law between two points, as
+  ngspice does, so 1/f and white noise integrate exactly.
+- The **density** in V/√Hz on log-log axes: the total and each part's own curve; **Input-referred** switches the plot to
+  the input. Below it, **Share of the noise power** stacks what each part adds at every frequency (the six largest, the rest
+  as Other parts). Hover the plot for the values at a frequency.
+- A table of every part: its rms output noise over the band, its share of the noise power and its noise sources (thermal,
+  rb, ib, ic, flicker ...). Hovering a row marks the part on the schematic.
+
+Checked against ngspice-47 on a divider, an RC filter, a common-emitter BJT amplifier, an op-amp amplifier, MOSFET stages
+(levels 1 and 3, NLEV 0, 2 and 3, linear and saturated), a JFET stage and a diode: the densities agree to 0.005 % and the
+output totals to 0.003 %. ngspice's own *input-referred total* holds the gain of each interval's upper point over the whole
+interval, which reads up to 11 % high at 10 points per decade; BetterSPICE integrates the input-referred density itself and
+agrees with ngspice run on a 2000-points-per-decade grid to 0.15 %.
+
+### Pole-zero analysis
+
+The Pole-zero tab finds the poles and zeros of the transfer function from an **Input source** to an **Output node**
+(V(OUT)/V(V1) for a voltage source, V(OUT)/I(I1) for a current source) at the operating point, like ngspice's `.pz`. The
+result shows the roots on the s-plane (poles ×, zeros ○; **Log axes** spread roots decades apart, **Linear axes** show
+them as they are) and a table with each root in rad/s, its natural frequency in Hz, and Q and damping ζ for a complex pair.
+A pole in the right half plane is flagged: the circuit is unstable. The summary gives the DC gain and the constant k in
+H(s) = k·Π(s − z)/Π(s − p).
+
+The roots come from the eigenvalues of the circuit's small-signal matrices, each refined and checked, and the result
+checks itself: the response rebuilt from the poles, zeros and k is compared with a direct AC solve, and the line under the
+table says how well they agree (round-off on a healthy result). ngspice's `.pz` searches for roots one at a time and often
+gives up ("iteration limit reached") on filters and amplifiers; where it finishes, BetterSPICE agrees with it to 10
+significant figures. A transmission line has no finite set of poles and zeros and is refused. Pole-zero needs at most 600
+unknowns: run it on the stage that sets the response.
 
 ### Tolerance analysis
 

@@ -169,6 +169,29 @@ fn rows_par(n: usize, cells_per_row: usize, row: impl Fn(&mut String, usize) + S
 
 /// Waves (`t` + `series`) or AcResult (`f` + `series` mag/phase) as CSV pieces; None when `v` has no table.
 pub fn csv_parts(v: &Value) -> Option<Vec<String>> {
+    // a noise result: frequency, output and input noise densities, gain, then each part's output share
+    if let (Some(f), Some(on)) = (v.get("f").and_then(|x| x.as_array()), v.get("onoise").and_then(|x| x.as_array())) {
+        let inn = v.get("inoise").and_then(|x| x.as_array()).map(|a| a.as_slice()).unwrap_or(&[]);
+        let gain = v.get("gain").and_then(|x| x.as_array()).map(|a| a.as_slice()).unwrap_or(&[]);
+        let parts: Vec<&Value> = v.get("contribs").and_then(|x| x.as_array()).map(|a| a.iter().collect()).unwrap_or_default();
+        let unit = v.get("input_unit").and_then(|x| x.as_str()).unwrap_or("V");
+        let mut head = format!("frequency,onoise V/rtHz,inoise {unit}/rtHz,gain");
+        for c in &parts {
+            head.push(',');
+            head.push_str(&csv_field(&format!("{} V/rtHz", c["part"].as_str().unwrap_or("?"))));
+        }
+        head.push('\n');
+        let cell = |a: &[Value], i: usize| a.get(i).map(|x| x.to_string()).unwrap_or_else(|| "null".into());
+        let mut out = vec![head];
+        out.extend(rows_par(f.len(), 4 + parts.len(), |o, i| {
+            let _ = write!(o, "{},{},{},{}", f[i], cell(on, i), cell(inn, i), cell(gain, i));
+            for c in &parts {
+                let _ = write!(o, ",{}", cell(c["density"].as_array().map(|a| a.as_slice()).unwrap_or(&[]), i));
+            }
+            o.push('\n');
+        }));
+        return Some(out);
+    }
     let series = v.get("series")?.as_array()?;
     let mut head = String::new();
     if let Some(f) = v.get("f").and_then(|x| x.as_array()) {

@@ -903,6 +903,9 @@ pub struct Bjt {
     irci_vbcx: f64,
     sv: [f64; 35],
     rhs: [f64; 9],
+    /// flicker noise KF, AF (noise analysis)
+    kf: f64,
+    af: f64,
 }
 
 impl Bjt {
@@ -937,6 +940,8 @@ impl Bjt {
             irci_vbcx: 0.0,
             sv: [0.0; 35],
             rhs: [0.0; 9],
+            kf: crate::noise::kf_af(p).0,
+            af: crate::noise::kf_af(p).1,
         }
     }
     fn ty(&self) -> f64 {
@@ -1124,6 +1129,28 @@ impl Device for Bjt {
         self.sv = sv;
         self.rhs = rhs;
     }
+    fn noise(&self, x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        // ngspice bjtnoi.c: RC, RB (the bias-dependent gx), RE thermal; collector and base shot noise; flicker
+        // KF |Ib|^AF / f between base' and emitter'
+        use crate::noise::NoiseSrc;
+        let (vbe, vbc, vbcx, vbx, vsub) = self.volts(x);
+        let o = self.md.eval(&self.t, vbe, vbc, vbcx, vbx, vsub, 1e-12);
+        let (n, m, temp) = (&self.n, self.md.mult, self.t.vt / super::KOQ);
+        if n[TC] != n[TCX] {
+            out.push(NoiseSrc::thermal("rc", n[TC], n[TCX], self.t.gcol * m, temp));
+        }
+        if n[TB] != n[TBP] {
+            out.push(NoiseSrc::thermal("rb", n[TB], n[TBP], o.gx * m, temp));
+        }
+        if n[TE] != n[TEP] {
+            out.push(NoiseSrc::thermal("re", n[TE], n[TEP], self.t.gemit * m, temp));
+        }
+        out.push(NoiseSrc::shot("ic", n[TCP], n[TEP], o.cc * m));
+        out.push(NoiseSrc::shot("ib", n[TBP], n[TEP], o.cb * m));
+        let mut fl = NoiseSrc::flicker("flicker", n[TBP], n[TEP], self.kf, self.af, o.cb);
+        fl.flicker *= m;
+        out.push(fl);
+    }
     fn converged(&self, x: &[f64]) -> bool {
         // ngspice BJTconvTest
         let (vbe, vbc, vbcx, _, _) = self.volts(x);
@@ -1248,6 +1275,14 @@ impl Device for PreBias {
     }
     fn converged(&self, x: &[f64]) -> bool {
         self.q.converged(x)
+    }
+    fn noise(&self, x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        use crate::noise::{NoiseSrc, T_NOM};
+        out.push(NoiseSrc::thermal("r1", self.b, self.bi, self.g1, T_NOM));
+        if self.g2 > 0.0 {
+            out.push(NoiseSrc::thermal("r2", self.bi, self.e, self.g2, T_NOM));
+        }
+        self.q.noise(x, out);
     }
     fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
         let mut q = [0.0; 3];

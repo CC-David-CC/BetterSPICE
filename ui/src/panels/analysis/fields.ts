@@ -9,7 +9,7 @@ export interface Field {
 }
 
 export const KIND_LABEL: Record<AnalysisKind, string> = {
-  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance',
+  tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT', tol: 'Tolerance', noise: 'Noise', pz: 'Pole-zero',
 };
 /** Label inside a sentence ("Run AC sweep", "Ran transient"): acronyms keep their case. */
 export function kindInText(k: AnalysisKind): string {
@@ -25,6 +25,8 @@ export const KIND_HELP: Record<AnalysisKind, string> = {
   step: 'Repeats the chosen analysis once per parameter value, so you can compare, for example, five load resistors on one plot.',
   fft: 'Turns a transient result into a spectrum, showing which frequencies are present and how strong they are.',
   tol: 'Repeats an analysis with every toleranced part value drawn at random (Monte Carlo) or set to its extremes (worst case). Shows all runs at once, how a measurement spreads and how many runs meet its limits.',
+  noise: 'Finds the electrical noise at an output over frequency: thermal noise of resistors, shot and flicker noise of diodes and transistors. Shows the noise density, what each part adds, the noise referred to the input and the total over a band.',
+  pz: 'Finds the poles and zeros of the transfer function from an input source to an output node at the operating point: their frequency, damping and Q, on the s-plane and in a table.',
 };
 
 export const FIELDS: Record<AnalysisKind, Field[]> = {
@@ -64,6 +66,17 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'runs', label: 'Runs', unit: '', def: '200', help: 'Monte Carlo runs, 1 to 20000. Worst case ignores it.' },
     { key: 'seed', label: 'Seed', unit: '', def: '1', help: 'The same seed gives the same runs, here and in the bspice command line.' },
     { key: 'metric', label: 'Order corners by', def: '', pick: 'measure', ph: 'empty: the first measurement', help: 'Worst case with more than 8 toleranced parts orders its corners by how much each part moves this measurement.' },
+  ],
+  noise: [
+    { key: 'out', label: 'Output node', def: '', pick: 'node', ph: 'for example OUT', help: 'The net whose noise is measured, e.g. OUT, or V(OUT,REF) for the noise between two nets.' },
+    { key: 'source', label: 'Input source', def: 'V1', pick: 'source', help: 'The source the noise is referred to: input noise = output noise divided by the gain from this source.' },
+    { key: 'fStart', label: 'Start frequency', unit: 'Hz', def: '1', help: 'Lowest frequency in the sweep. The totals are integrated from here.' },
+    { key: 'fStop', label: 'Stop frequency', unit: 'Hz', def: '1Meg', help: 'Highest frequency in the sweep. The totals are integrated up to here.' },
+    { key: 'ppd', label: 'Points per decade', def: '20', help: 'How many frequencies are computed per factor of ten.' },
+  ],
+  pz: [
+    { key: 'out', label: 'Output node', def: '', pick: 'node', ph: 'for example OUT', help: 'The output of the transfer function, e.g. OUT, or V(OUT,REF) for a difference.' },
+    { key: 'source', label: 'Input source', def: 'V1', pick: 'source', help: 'The input of the transfer function: a voltage source gives a voltage gain, a current source a transimpedance.' },
   ],
   fft: [
     { key: 'signal', label: 'Signal', def: '', pick: 'probe', ph: 'empty: the first probe', help: 'The probe (its label) whose transient waveform is analysed.' },

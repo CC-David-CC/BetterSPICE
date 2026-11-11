@@ -637,16 +637,20 @@ pub struct Diode {
     cd: f64,
     gd: f64,
     led: bool,
+    /// flicker noise KF, AF (noise analysis)
+    kf: f64,
+    af: f64,
 }
 
 impl Diode {
     pub fn new(p: &Part, led: bool) -> Diode {
         let md = DiodeModel::from_part(p, led);
-        Diode::with_model(p.nets[0], p.nets[1], md, led)
+        let (kf, af) = crate::noise::kf_af(p);
+        Diode { kf, af, ..Diode::with_model(p.nets[0], p.nets[1], md, led) }
     }
     pub fn with_model(a: usize, k: usize, md: DiodeModel, led: bool) -> Diode {
         let t = md.temp_update(crate::num::conv_tol().0);
-        Diode { a, k, ap: a, md, t, gj: G2::default(), gs: G2::default(), st: 0, vd: 0.0, cd: 0.0, gd: 0.0, led }
+        Diode { a, k, ap: a, md, t, gj: G2::default(), gs: G2::default(), st: 0, vd: 0.0, cd: 0.0, gd: 0.0, led, kf: 0.0, af: 1.0 }
     }
     pub(crate) fn set_nodes(&mut self, a: usize, k: usize) {
         self.a = a;
@@ -716,6 +720,17 @@ impl Device for Diode {
         }
         self.gj.conductance(cx, gd);
         self.gj.current(cx, cd - gd * vd);
+    }
+    fn noise(&self, x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        // ngspice dionoi.c: RS thermal, junction shot 2q|Id| and flicker KF |Id|^AF / f (Id with its gmin share)
+        use crate::noise::NoiseSrc;
+        let temp = self.t.vt / super::KOQ;
+        if self.md.rs != 0.0 && self.ap != self.a {
+            out.push(NoiseSrc::thermal("rs", self.a, self.ap, self.t.gspr, temp));
+        }
+        let (cd, _) = self.md.dc(&self.t, x[self.ap] - x[self.k], 1e-12);
+        out.push(NoiseSrc::shot("shot", self.ap, self.k, cd));
+        out.push(NoiseSrc::flicker("flicker", self.ap, self.k, self.kf, self.af, cd));
     }
     fn converged(&self, x: &[f64]) -> bool {
         // ngspice DIOconvTest

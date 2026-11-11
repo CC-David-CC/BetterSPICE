@@ -173,12 +173,34 @@ async function builtIn(analysis: string, p: Json, json: string): Promise<Json> {
       }
       case 'ac': return { analysis, ...m.ac(json, need(p.source, 'source'), numP(p, 'fStart', 1), numP(p, 'fStop', 1e6), Math.round(numP(p, 'ptsPerDec', 20)!)) };
       case 'dc': return { analysis, ...m.dcSweep(json, need(p.source, 'source'), need(numP(p, 'start'), 'start'), need(numP(p, 'stop'), 'stop'), numP(p, 'step', 0.01)) };
+      case 'noise': return { analysis, ...m.noise(json, need(p.output ?? p.out, 'output'), String(p.source ?? firstSource(d) ?? need(undefined, 'source')), numP(p, 'fStart', 1), numP(p, 'fStop', 1e6), Math.round(numP(p, 'ptsPerDec', 20)!)) };
+      case 'pz': return { analysis, ...m.pz(json, need(p.output ?? p.out, 'output'), String(p.source ?? firstSource(d) ?? need(undefined, 'source'))) };
     }
   } catch (e: any) {
     if (e instanceof RpcError) throw e;
     throw new RpcError(E_TOOL, e?.message || String(e), { diags: e?.diags });
   }
-  throw new RpcError(E_PARAMS, `Unknown analysis "${analysis}". Use op, tran, ac or dc.`);
+  throw new RpcError(E_PARAMS, `Unknown analysis "${analysis}". Use op, tran, ac, dc, noise or pz.`);
+}
+
+/** The first independent source of a circuit (the default input of noise and pole-zero, as in the bspice CLI). */
+function firstSource(d: { parts: { id: string; type: string }[] }): string | undefined {
+  return d.parts.find(x => /^(vsin|vdc|vpulse|isin|idc)$/.test(x.type))?.id;
+}
+
+/** What an agent reads from a noise or pole-zero result (no waveform series): the totals and the largest shares, or
+ *  the roots; null for other analyses. */
+function noisePzSummary(r: Json): Json | null {
+  if (!r) return null;
+  if (Array.isArray(r.onoise)) {
+    const k = r.f.length;
+    const at = [0, Math.floor(k / 2), k - 1].filter((v, i, a) => k && a.indexOf(v) === i).map(i => ({ f: r.f[i], onoise: r.onoise[i], inoise: r.inoise[i], gain: r.gain[i] }));
+    return { output: r.output, source: r.source, band: [r.f[0], r.f[k - 1]], onoiseTotal: r.onoise_total, inoiseTotal: r.inoise_total, inputUnit: r.input_unit,
+      contributors: (r.contribs ?? []).slice(0, 8).map((c: Json) => ({ part: c.part, type: c.type, total: c.total, sources: (c.sources ?? []).map((g: Json) => ({ name: g.name, total: g.total })) })),
+      density: at, noiseless: r.noiseless ?? [], unit: 'densities V/sqrt(Hz) (input in inputUnit/sqrt(Hz)); totals rms over the band' };
+  }
+  if (Array.isArray(r.poles)) return { transfer: r.transfer, poles: r.poles, zeros: r.zeros, gain: r.gain, dcGain: r.dc_gain, check: r.check, unit: 're, im in rad/s; f in Hz; q of complex pairs' };
+  return null;
 }
 
 function stats(v: number[], t?: number[]) {
@@ -465,6 +487,8 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const result = await runAnalysis(analysis, params);
     lastSimulation.value = { analysis, result, author, time: Date.now() };
     const series = Array.isArray(result?.series) ? result.series.map((s: any) => s.name) : undefined;
+    const np = noisePzSummary(result);
+    if (np) return { analysis, ...np, diags: result?.diags || [] };
     return { analysis, signals: series, points: (result?.t || result?.f || []).length, measurements: measure(result), diags: result?.diags || [] };
   },
   get_measurements(p) {
@@ -640,21 +664,21 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
   },
   async run_analysis(p, author) {
     const analysis = String(p.analysis || 'tran').toLowerCase();
-    if (!['op', 'tran', 'ac', 'dc'].includes(analysis)) throw new RpcError(E_PARAMS, `Unknown analysis "${analysis}". Use op, tran, ac or dc.`);
+    if (!['op', 'tran', 'ac', 'dc', 'noise', 'pz'].includes(analysis)) throw new RpcError(E_PARAMS, `Unknown analysis "${analysis}". Use op, tran, ac, dc, noise or pz.`);
     presence(author, `Running ${analysis} in the Analysis view`);
     const A = await import('../panels/analysis/state');
     const { runAnalysis: shellRun } = await import('../shell/adapters');
-    const kind = analysis as 'op' | 'tran' | 'ac' | 'dc';
+    const kind = analysis as 'op' | 'tran' | 'ac' | 'dc' | 'noise' | 'pz';
     for (const k of ['stop', 'maxStep', 'fStart', 'fStop', 'ptsPerDec', 'start', 'step']) numP(p, k); // a typo is an error, not a default
     const cur = { ...A.analysisParams.peek()[kind] };
     // a misnamed parameter is an error (a call that said `kind: "ac"` ran the default analysis without a word)
-    const known = new Set(['analysis', 'all', 'stop', 'maxStep', 'start', 'step', 'source', 'fStart', 'fStop', 'ptsPerDec', 'out', ...Object.keys(cur)]);
+    const known = new Set(['analysis', 'all', 'stop', 'maxStep', 'start', 'step', 'source', 'fStart', 'fStop', 'ptsPerDec', 'out', 'output', ...Object.keys(cur)]);
     for (const k of Object.keys(withoutAuthor(p))) {
       if (!known.has(k)) throw new RpcError(E_PARAMS, `run_analysis has no parameter "${k}".${['kind', 'type', 'mode', 'analysisType', 'sim'].includes(k) ? ' The analysis is named by "analysis" (op, tran, ac or dc).' : ''} It takes: analysis, all, ${[...known].filter(x => x !== 'analysis' && x !== 'all').join(', ')}.`);
     }
     // all: every signal of the run instead of the probed ones (the plot the user sees keeps showing the probes)
     const all = p.all === true || p.all === 'true';
-    for (const [k, v] of Object.entries(withoutAuthor(p))) if (k !== 'analysis' && k !== 'all' && v !== undefined && v !== null) cur[k === 'ptsPerDec' ? 'ppd' : k] = String(v);
+    for (const [k, v] of Object.entries(withoutAuthor(p))) if (k !== 'analysis' && k !== 'all' && v !== undefined && v !== null) cur[k === 'ptsPerDec' ? 'ppd' : k === 'output' ? 'out' : k] = String(v);
     A.analysisParams.value = { ...A.analysisParams.peek(), [kind]: cur };
     A.analysisKind.value = kind;
     if (following()) (await import('../shell/reveal')).revealResults();
@@ -666,6 +690,8 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     A.analysisResult.value = r;
     const result = shellToEngine(analysis, r, all);
     lastSimulation.value = { analysis, result, author, time: Date.now() };
+    const np = noisePzSummary(result);
+    if (np) return { analysis, shown: true, elapsedMs: Math.round(r.elapsedMs ?? 0), ...np };
     const none = analysis !== 'op' && !all && !(result.series || []).length;
     return { analysis, shown: true, elapsedMs: Math.round(r.elapsedMs ?? 0), synthetic: !!r.synthetic, signals: (result.series || []).map((s: any) => s.name), points: (result.t || result.f || []).length, measurements: measure(result),
       ...(r.missing?.length ? { missing: r.missing } : {}), ...(none ? { note: 'The circuit has no probes: add some (the apply op "probe") or pass all: true for every node voltage and current.' } : {}) };
@@ -763,6 +789,13 @@ async function symbolsList(p: Json) {
 /** shell AnalysisResult -> the engine result shape (`t`/`f` + `series`) used by measure / get_waveform. */
 function shellToEngine(analysis: string, r: any, wantAll = false): Json {
   if (r?.kind === 'op') return { analysis, rows: r.op.rows };
+  // noise and pole-zero back in the engine's JSON shape (bs_engine::noise::NoiseResult, pz::PzResult)
+  if (r?.kind === 'noise') {
+    const n = r.noise, a = (x: ArrayLike<number>) => Array.from(x);
+    return { analysis, f: a(n.f), output: n.output, source: n.source, input_unit: n.inputUnit, onoise: a(n.onoise), inoise: a(n.inoise), gain: a(n.gain), onoise_total: n.onoiseTotal, inoise_total: n.inoiseTotal,
+      contribs: n.parts.map((c: any) => ({ part: c.name, type: c.type, density: a(c.density), total: c.total, total_in: c.totalIn, sources: c.sources.map((g: any) => ({ name: g.name, density: a(g.density), total: g.total })) })), noiseless: n.noiseless };
+  }
+  if (r?.kind === 'pz') { const z = r.pz; return { analysis, transfer: z.transfer, output: z.output, source: z.source, poles: z.poles, zeros: z.zeros, gain: z.gain, dc_gain: z.dcGain, check: z.check }; }
   // the probed signals, like the plot; with `all`, the probes first, then every other signal of the run
   const withAll = (shown: any[], all: any[] | undefined) => wantAll ? [...shown, ...(all ?? []).filter(a => !shown.some(s => s.name === a.name))] : shown;
   if (r?.kind === 'ac') return { analysis, f: Array.from(r.bode.f), series: withAll(r.bode.series, r.bode.all).map((s: any) => ({ name: s.name, mag_db: Array.from(s.magDb), phase_deg: Array.from(s.phaseDeg) })) };

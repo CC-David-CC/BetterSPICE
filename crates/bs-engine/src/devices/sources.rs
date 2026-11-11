@@ -301,6 +301,12 @@ impl Device for VSource {
     fn max_step(&self) -> f64 {
         self.wave.max_step()
     }
+    fn noise(&self, _x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        // a battery's internal resistance, in series with the branch
+        if self.r > 0.0 {
+            out.push(crate::noise::NoiseSrc::thermal_v("r", self.br, self.r, crate::noise::T_NOM));
+        }
+    }
     fn branch(&self) -> Option<usize> {
         Some(self.br)
     }

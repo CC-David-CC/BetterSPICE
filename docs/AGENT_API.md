@@ -99,7 +99,7 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `annotate` | `{at, text}` | `{id}`: a pinned note on the canvas |
 | `run_live` | `{speed?}` (sim seconds per wall second) | `{running, speed}` |
 | `pause` | | `{running: false, t}` |
-| `simulate` | `{analysis: op\|tran\|ac\|dc, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?}`; numbers may be SI strings (`"10m"`) | `{analysis, signals, points, measurements, diags}`; data via `get_waveform` |
+| `simulate` | `{analysis: op\|tran\|ac\|dc\|noise\|pz, stop?, maxStep?, source?, out?, fStart?, fStop?, ptsPerDec?, start?, step?}`; numbers may be SI strings (`"10m"`). `noise` and `pz` need `out` (the output net, `OUT` or `V(OUT,REF)`; `output` is taken too); `source` defaults to the first source | `{analysis, signals, points, measurements, diags}`; data via `get_waveform`. `noise`: `{analysis, output, source, band, onoiseTotal, inoiseTotal, inputUnit, density: [{f, onoise, inoise, gain}] (first, middle, last point), contributors: [{part, type, total, sources: [{name, total}]}] (largest first, 8), noiseless, diags}`: densities in V/√Hz, totals in V rms over the band. `pz`: `{analysis, transfer, poles, zeros, gain, dc_gain, check, diags}`: roots `{re, im, f, q?}` in rad/s (f in Hz, q for a complex pair), `gain` the k of H(s) = k·Π(s−z)/Π(s−p), `check` the relative difference between the response rebuilt from the roots and a direct AC solve |
 | `get_measurements` | `{names?}` | `{live: {t, probes}, last: {analysis, measurements: {<signal>: {min, max, mean, rms, pp, final, points}}}, missing?, note?}`; `missing` lists asked-for names the run does not have. With named measurements saved in the circuit it adds `named` (the results below) and `allPass` |
 | `tolerance` | `{analysis?: op\|tran\|ac\|dc (tran), mode?: mc\|worst (mc), runs? (200, 1 to 20000), seed? (1), measurements?, metric?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{tolMode, analysis, seed, runs, failedRuns, yieldPct, parts, measurements: [{name, unit, nominal, count, mean, sigma, min, max, minRun, maxRun, limitMin, limitMax, pass, yieldPct}], sensitivity: {<measurement>: [{id, key, corr?, effect?, share}]}, nominal}`. See Tolerance analysis below |
 | `measure` | `{measurements?, save?}`: definitions to evaluate on the last `simulate` result, default the ones saved in the circuit. `save: true` stores the given ones | `{results: [{name, kind, value, unit, pass, min, max, note}], allPass}`. See Measurements below |
@@ -118,7 +118,7 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `list_examples` | `{query?, category?, offset?, limit?}` (`query`: every word must appear in the name, file, category or description) | `[{path, file, name, category, description}]` |
 | `open_example` | `{path}` or `{name}` (path, file name or title), `newTab?` | as `get_circuit`; like `open_circuit` it replaces only the empty start document, otherwise it opens a new tab; the example opens as an unsaved copy (no file path), so edits and `save_circuit` never write to the shipped file (`save_circuit {path}` saves a copy) |
 | `import_file` | `{path}` or `{name, base64}`; `flat?`, `addSupplies?` (true), `open?` (true), `newTab?` (opens like `open_circuit`) | `{opened, name, report: {matched, unmatched, warnings, ...}, diags, counts}`: KiCad / EasyEDA Pro via bs-import |
-| `run_analysis` | as `simulate`, plus `out` (AC output net), `all` (true: every signal of the run) | runs in the Analysis view the user sees (switches to split view when Follow AI is on); `{analysis, shown, elapsedMs, signals, points, measurements, missing?, note?}`: the probed signals (as plotted), every node voltage and current with `all: true`; `get_waveform` reads it |
+| `run_analysis` | as `simulate`, plus `out` (AC: also plot this net), `all` (true: every signal of the run) | runs in the Analysis view the user sees (switches to split view when Follow AI is on); `{analysis, shown, elapsedMs, signals, points, measurements, missing?, note?}`: the probed signals (as plotted), every node voltage and current with `all: true`; `get_waveform` reads it |
 | `get_report` | `{out?, sections?, runMissing?, theme?, fftProbe?, fftWindow?, maxChars? (12000), html?}` | `{out, bytes, text}`: the self-contained HTML report (`bspice report`), written to `out` (MCP default: next to the circuit or the temp folder), `text` = its readable content. `sections` picks from `summary, parts, tran, ac, dc, step, tol, spectrum, diagnostics, appendix` (default all). An analysis is included when the circuit file has a setup for it, or when `runMissing` is true. `theme` is `auto`, `dark` or `light`. See USER_GUIDE.md, Write a report |
 | `verify_circuit` | | bs-verify result: `{name, devices, analyses: [{kind, pass, signals: [{name, max_abs, tol, pass, detail}]}], pass, skipped?, error?, spec}` (bs-engine vs ngspice; `.verify.json` next to the file, else automatic settings) |
 | `get_engine_input` | | `{path, doc}`: the document the engines run (root flattened, tied package pins as labels) |
@@ -131,6 +131,20 @@ When something answers on the control-API port but the MCP server cannot use it 
 Parts and symbols an agent creates land in the user library: desktop `%APPDATA%\BetterSPICE\parts\` (`.bspart` / `.bssym` files, also written by headless MCP), browser IndexedDB `betterspice-parts`.
 
 End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates a symbol and a part, places and wires it, runs it, reads measurements, takes a screenshot (saved to `target/mcp-e2e/`), builds the report and verifies. Headless it also calls every tool with no and with wrongly typed arguments (each must answer with a result or an error sentence), checks that invalid JSON and non-UTF-8 input lines do not stop the server, and keeps its user parts library under the output folder instead of `%APPDATA%`. `list_examples`, `list_parts`, `create_part` and (with `json`) `validate` / `simulate` are answered by the server itself when no window is connected.
+
+## Noise and pole-zero
+
+`simulate` / `run_analysis` with `analysis: "noise"` run the noise analysis (ngspice `.noise`): every part's thermal, shot
+and flicker noise at the operating point, carried to the net `out` by one adjoint AC solve per frequency, the input-referred noise
+for `source`, and the totals integrated over `fStart`..`fStop` with ngspice's power-law rule. `analysis: "pz"` gives the poles
+and zeros of V(output)/source. The full engine result (every frequency, each part's and each generator's density) is the
+`noise` / `pz` JSON of `bspice noise` / `bspice pz`. A circuit with vendor models runs both in ngspice (the vendor
+subcircuits' own noise sources), with `engine: "ngspice"` in the result. CLI:
+
+```
+bspice noise amp.bsc --output OUT --source V1 --fstart 1 --fstop 10meg --ppd 20 [--out noise.csv]
+bspice pz filter.bsc --output OUT --source V1
+```
 
 ## Tolerance analysis
 

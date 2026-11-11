@@ -1,6 +1,6 @@
 // Analysis result shapes shared by the setup dialog, the waveform viewer and the engine adapter.
 import type { TolResult } from './tolerance';
-export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol';
+export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol' | 'noise' | 'pz';
 
 export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string; /** the kept reference run's trace: drawn dashed, with a delta in the readout */ ref?: boolean }
 /** x axis values in `t` (time, frequency or swept value). `series` is what the plot shows: the circuit's probes and
@@ -15,12 +15,39 @@ export interface BodeSeries { name: string; magDb: Float64Array; phaseDeg: Float
 export interface BodeResult { f: Float64Array; series: BodeSeries[]; all?: BodeSeries[] }
 export interface OpResult { rows: { name: string; value: number; unit: string }[] }
 
+/** One noise generator's or part's share of the output noise: density V/√Hz per frequency, rms over the sweep. */
+export interface NoiseShare { name: string; density: Float64Array; total: number }
+/** Noise analysis (bs_engine::noise::NoiseResult): densities in V/√Hz (the input one in A/√Hz for a current source). */
+export interface NoiseData {
+  f: Float64Array; output: string; source: string; inputUnit: 'V' | 'A';
+  onoise: Float64Array; inoise: Float64Array; gain: Float64Array; onoiseTotal: number; inoiseTotal: number;
+  /** each part, largest first, with its generators (thermal, shot, flicker ...) */
+  parts: (NoiseShare & { type: string; totalIn: number; sources: NoiseShare[] })[];
+  /** parts whose model has no noise generators */
+  noiseless: string[];
+  /** ngspice ran it (a circuit with vendor models) */
+  engine?: string;
+}
+/** One pole or zero: s = re + j im (rad/s), f = |s| / 2π, Q of a complex pair. */
+export interface PzRoot { re: number; im: number; f: number; q?: number | null }
+/** Pole-zero analysis (bs_engine::pz::PzResult). */
+export interface PzData {
+  output: string; source: string; transfer: string; poles: PzRoot[]; zeros: PzRoot[];
+  /** k in H(s) = k Π(s - z) / Π(s - p); null from ngspice */ gain: number | null;
+  dcGain?: number | null;
+  /** largest relative difference between the response rebuilt from the roots and a direct AC solve; null from ngspice */ check: number | null;
+  engine?: string;
+}
+
 export type AnalysisResult = (
   | { kind: 'tran' | 'dc' | 'step' | 'fft'; waves: Waves; elapsedMs: number }
   | { kind: 'ac'; bode: BodeResult; elapsedMs: number }
   | { kind: 'op'; op: OpResult; elapsedMs: number }
   /** (`waves` stays empty: the code that reads the waveforms of a result then sees a plot with no traces) */
   | { kind: 'tol'; waves: Waves; tol: TolResult; elapsedMs: number }
+  /** noise and pole-zero have their own views (NoiseView, PzView); `waves` stays empty as for 'tol' */
+  | { kind: 'noise'; waves: Waves; noise: NoiseData; elapsedMs: number }
+  | { kind: 'pz'; waves: Waves; pz: PzData; elapsedMs: number }
 ) & {
   /** produced by the preview generator, not the engine */ synthetic?: boolean;
   /** an accurate-mode (ngspice, vendor models) run */ ngspice?: boolean;

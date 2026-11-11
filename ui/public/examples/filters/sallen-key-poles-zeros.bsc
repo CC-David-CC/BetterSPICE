@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "Poles and zeros of a Sallen-Key low-pass",
+  "category": "Filters",
+  "description": "The 1 kHz Butterworth Sallen-Key (R1 = R2 = 11.3 kΩ, C1 = 20 nF, C2 = 10 nF) as poles and zeros: a complex pole pair at 995 Hz with Q = 0.708, a pole of the op-amp itself at 993 kHz, and three zeros near 61 kHz. Those zeros are why the attenuation stops at about −69 dB near 63 kHz and climbs back to −47 dB at 10 MHz: up there C1 carries the input straight to the output, which the op-amp no longer holds.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":2,"simulate":{"stop":0.02,"maxStep":0.000002},"pz":{"out":"VOUT","source":"V1"},"analysis":"pz","ac":{"source":"V1","fStart":10,"fStop":10000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[2,6],[2,10]],"p":{"amp":1,"freq":300}},
+    {"id":"R1","type":"res","pins":[[5,6],[9,6]],"p":{"r":11300}},
+    {"id":"R2","type":"res","pins":[[11,6],[15,6]],"p":{"r":11300}},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[20,6],[20,8],[26,7],[23,9],[23,5]],"p":{"gain":100000,"gbw":1000000,"slew":500000,"rail":0.1}},
+    {"id":"C1","type":"cap","pins":[[10,6],[10,2]],"p":{"c":2e-8}},
+    {"id":"C2","type":"cap","pins":[[16,6],[16,10]],"p":{"c":1e-8}},
+    {"id":"GND1","type":"gnd","pins":[[8,16]]},
+    {"id":"VP","type":"vdc","pins":[[34,6],[34,10]],"p":{"v":12}},
+    {"id":"VN","type":"vdc","pins":[[34,10],[34,14]],"p":{"v":12}},
+    {"id":"GND2","type":"gnd","pins":[[36,10]]}
+  ],
+  "wires": [
+    [2,10,2,16], [2,6,4,6], [4,6,5,6], [9,6,10,6], [10,6,11,6], [15,6,16,6],
+    [16,6,20,6], [10,2,28,2], [28,2,28,7], [26,7,28,7], [28,7,30,7], [16,10,16,16],
+    [20,8,20,12], [20,12,26,12], [26,7,26,12], [23,9,23,10], [23,4,23,5], [2,16,8,16],
+    [8,16,16,16], [34,10,36,10]
+  ],
+  "labels": [
+    {"name":"VCC","at":[23,10]},
+    {"name":"VEE","at":[23,4]},
+    {"name":"VCC","at":[34,6]},
+    {"name":"VEE","at":[34,14]},
+    {"name":"VOUT","at":[30,7]},
+    {"name":"IN","at":[2,6]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[2,6]},
+    {"label":"V out","kind":"v","at":[30,7]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-14],"text":"WHAT IT SHOWS: the Sallen-Key low-pass of the Filters examples as its poles and zeros. It\nopens on the Pole-zero analysis: press Run pole-zero.\n\nHOW IT WORKS: a pole is a frequency where the circuit would ring on its own, a zero one\nwhere the input cannot reach the output. R1, R2, C1 and C2 with the follower U1 give one\ncomplex pole pair: its distance from the origin is the corner frequency and its angle sets\nQ. Q = 0.707 is the Butterworth shape, the flattest passband. The op-amp adds a pole of\nits own near its gain-bandwidth, and its finite gain and output resistance add zeros.\n\nWATCH: the table lists the pole pair at 995 Hz with Q = 0.708, the op-amp's pole at 993\nkHz and three zeros near 61 kHz (two in the right half plane). Switch to the AC sweep: the\nresponse falls 40 dB per decade, stops at about -69 dB near 63 kHz and climbs back to -47\ndB at 10 MHz. Above the zeros C1 carries the input straight to VOUT, which the op-amp can\nno longer hold.\n\nTRY: set C1 to 40 nF and run it again. The pole pair moves towards the imaginary axis: Q =\n1.0 (a 1.2 dB bump in the passband) at 704 Hz.","explain":true}
+  ]
+}

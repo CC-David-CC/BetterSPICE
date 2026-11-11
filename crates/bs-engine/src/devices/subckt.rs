@@ -462,6 +462,9 @@ impl Device for Equiv {
     fn converged(&self, x: &[f64]) -> bool {
         self.units.iter().all(|u| u.0.converged(x))
     }
+    fn noise(&self, x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        self.units.iter().for_each(|u| u.0.noise(x, out))
+    }
     fn event(&self, a: &AcceptCtx) -> bool {
         self.units.iter().any(|u| u.0.event(a))
     }

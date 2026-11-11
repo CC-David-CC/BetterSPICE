@@ -209,6 +209,10 @@ pub trait Device {
     /// built from `load` at the operating point; the device subtracts its own
     /// transient contribution and adds its exact complex one. Default: nothing.
     fn ac_load(&self, _w: f64, _m: &mut [crate::num::C64]) {}
+
+    /// Noise generators at the operating point `x` (noise analysis, `crate::noise`): thermal, shot and flicker sources
+    /// as ngspice's `*noi.c` of the same model lists them. Default: noiseless (ideal sources, capacitors, blocks).
+    fn noise(&self, _x: &[f64], _out: &mut Vec<crate::noise::NoiseSrc>) {}
 }
 
 /// Smooth digital transition: value goes from `from` to `target` over `tr`

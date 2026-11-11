@@ -212,6 +212,11 @@ impl SimOptions {
 }
 
 fn engine(c: &Circuit, o: &SimOptions) -> Result<Engine, Vec<Diag>> {
+    engine_for(c, o)
+}
+
+/// A checked engine for `c` with the options applied (noise and pole-zero analyses build theirs here too).
+pub(crate) fn engine_for(c: &Circuit, o: &SimOptions) -> Result<Engine, Vec<Diag>> {
     let d = crate::checks::check(c);
     if crate::diag::has_errors(&d) {
         return Err(d);

@@ -12,6 +12,7 @@ import { pickOnSchematic } from '@/editor/signals';
 import * as D from '@/agent/desktop';
 import { cancelPool } from './pool';
 import { defaultStepParam, stepValues } from './engineRun';
+import { noiseDefaults } from './noisePz';
 import { setupProblem } from './setup-check';
 import { referenceOf, type Reference } from './reference';
 import { LONG_RUN_S, estimateRun, projectFromProgress, fasterOffer, fmtDuration, type Offer } from './estimate';
@@ -26,6 +27,7 @@ import { afterTran, planFor, registerKickCommands, takeForced, kickNextRun, asKi
 export const analysisKind = signal<AnalysisKind>('tran');
 export const analysisParams = signal<Record<AnalysisKind, Params>>({
   tran: defaults('tran'), ac: defaults('ac'), dc: defaults('dc'), op: defaults('op'), step: defaults('step'), fft: defaults('fft'), tol: defaults('tol'),
+  noise: defaults('noise'), pz: defaults('pz'),
 });
 /** The result the selected analysis tab shows: that tab's own last result (each tab keeps its own, see below). */
 export const analysisResult = signal<AnalysisResult | null>(null);
@@ -56,6 +58,8 @@ function setupWords(kind: AnalysisKind, p: Params): string {
   if (kind === 'step') return `${p.param} = ${p.values}`;
   if (kind === 'tol') return `${p.mode === 'worst' ? 'worst case' : `${p.runs} runs, seed ${p.seed}`} of ${KIND_LABEL[(p.base as AnalysisKind) in KIND_LABEL ? (p.base as AnalysisKind) : 'tran'].toLowerCase()}`;
   if (kind === 'fft') return p.signal || 'first probe';
+  if (kind === 'noise') return `${p.out} · ${p.source} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
+  if (kind === 'pz') return `${p.out} / ${p.source}`;
   return '';
 }
 export const analysisBusy = signal(false);
@@ -90,7 +94,7 @@ export function setParam(kind: AnalysisKind, key: string, value: string) {
 }
 
 /** Where each analysis setup is saved in the circuit file (doc.sim.<key>), so it opens with the circuit. */
-const SIM_KEY: Record<AnalysisKind, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op', step: 'step', fft: 'fft', tol: 'tol' };
+const SIM_KEY: Record<AnalysisKind, string> = { tran: 'simulate', ac: 'ac', dc: 'dc', op: 'op', step: 'step', fft: 'fft', tol: 'tol', noise: 'noise', pz: 'pz' };
 /** Setup fields saved as numbers (the engines read sim.simulate.stop / sim.ac.fStart ... as numbers). */
 const NUMERIC = new Set(['stop', 'start', 'maxStep', 'fStart', 'fStop', 'ppd', 'step', 'points', 'from', 'runs', 'seed']);
 let ownWrite = false;
@@ -607,6 +611,9 @@ function docDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number; 
   if (isFinite(sv) && sv !== 0) { const stop = +(2 * sv).toPrecision(2); p.dc.stop = engText(stop); p.dc.step = engText(+(stop / 500).toPrecision(1)); }
   const probes: { label: string }[] = (d as any).probes ?? [];
   p.tol = { ...defaults('tol') };
+  // noise and pole-zero: the AC sweep's source, the AC output or a net named OUT / VOUT (noisePz.ts noiseDefaults)
+  p.noise = noiseDefaults('noise', d as any, p.ac);
+  p.pz = noiseDefaults('pz', d as any, p.ac);
   p.fft = { ...defaults('fft') };
   if (!probes.some(x => x.label === p.fft.signal)) p.fft.signal = probes[0]?.label ?? '';
   // "Use data from" inside the run: half the transient when the default is past it

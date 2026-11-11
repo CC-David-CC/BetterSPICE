@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "Noise of a common-emitter amplifier",
+  "category": "Transistor amplifiers",
+  "description": "Where the noise of a 2N3904 common-emitter stage comes from. RS is the 600 Ω resistance of the signal source. Over 20 Hz to 20 kHz the output carries 64 µV rms of noise, 0.49 µV referred to the input: RS gives 83 % of the noise power, Q1 11 % (mostly the shot noise of its base current) and the bias divider 6 %. At 1 kHz the input noise is 3.5 nV/√Hz against 3.15 nV/√Hz from RS alone, a noise figure of about 1 dB.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000002},"noise":{"out":"VOUT","source":"V1","fStart":1,"fStop":100000000,"ppd":20},"analysis":"noise","ac":{"source":"V1","fStart":1,"fStop":100000000,"ppd":20}},
+  "parts": [
+    {"id":"VCC","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},
+    {"id":"V1","type":"vsin","pins":[[6,12],[6,16]],"p":{"amp":0.001,"freq":1000}},
+    {"id":"RS","type":"res","pins":[[7,10],[11,10]],"p":{"r":600}},
+    {"id":"CIN","type":"cap","pins":[[13,10],[17,10]],"p":{"c":0.00001}},
+    {"id":"R1","type":"res","pins":[[18,2],[18,10]],"p":{"r":47000}},
+    {"id":"R2","type":"res","pins":[[18,10],[18,18]],"p":{"r":10000}},
+    {"id":"Q1","type":"npn","pins":[[24,8],[21,10],[24,12]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12,"rb":10,"kf":2e-16,"af":1}},
+    {"id":"RC","type":"res","pins":[[24,3],[24,7]],"p":{"r":4700}},
+    {"id":"RE","type":"res","pins":[[24,13],[24,18]],"p":{"r":1000}},
+    {"id":"CE","type":"cap","pins":[[28,13],[28,18]],"p":{"c":0.0001}},
+    {"id":"COUT","type":"cap","pins":[[27,8],[31,8]],"p":{"c":0.00001}},
+    {"id":"RL","type":"res","pins":[[32,8],[32,18]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[9,18]]}
+  ],
+  "wires": [
+    [2,2,18,2], [18,2,24,2], [2,18,6,18], [6,18,9,18], [9,18,18,18], [18,18,24,18],
+    [24,18,28,18], [28,18,32,18], [2,2,2,8], [2,12,2,18], [6,10,6,12], [6,16,6,18],
+    [6,10,7,10], [11,10,12,10], [12,10,13,10], [17,10,18,10], [18,10,21,10], [24,2,24,3],
+    [24,7,24,8], [24,12,24,13], [24,13,28,13], [24,8,26,8], [26,8,27,8], [31,8,32,8]
+  ],
+  "labels": [
+    {"name":"VOUT","at":[32,8]},
+    {"name":"IN","at":[6,10]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[6,10]},
+    {"label":"V out","kind":"v","at":[32,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-20.62,2.36],"text":"WHAT IT SHOWS: where the noise at the output of an amplifier comes from. The\ncircuit is the common-emitter stage (gain about 130 from V1 at 1 kHz) with RS,\nthe 600 ohm resistance of a microphone or sensor, in front of it. It opens on\nthe Noise analysis: press Run noise.\n\nHOW IT WORKS: every resistor makes thermal noise, 4kTR: RS alone gives 3.15\nnV/rtHz. Q1 adds the shot noise of its base and collector currents (2qI), the\nthermal noise of its base resistance rb, and flicker noise that rises at low\nfrequency (KF and AF on Q1 are typical values for a small transistor). The\nanalysis carries each of them to VOUT, adds them in power, and divides by the\ngain to refer the total to the input.\n\nWATCH: the density plot is flat at about 0.46 uV/rtHz at the output from 1 kHz\nto 100 kHz and falls below 100 Hz with the gain (CIN and CE). The share panel\nshows RS on top everywhere. Set the band to 20 Hz to 20 kHz: 64 uV rms at the\noutput, 0.49 uV rms at the input, RS 83 % of the noise power, Q1 11 %, R2 5 %.\nAt 1 kHz the input noise is 3.5 nV/rtHz, about 1 dB above RS alone.\n\nTRY: set RS to 60 ohm. The input noise at 1 kHz falls to 1.16 nV/rtHz (RS alone:\n1.0), and Q1's share of the noise power grows from 11 % to 26 %: the quieter the\nsource, the more the transistor's own noise matters.","explain":true}
+  ]
+}

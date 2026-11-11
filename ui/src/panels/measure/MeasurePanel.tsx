@@ -68,7 +68,7 @@ export function MeasurePanel({ r }: { r: AnalysisResult }) {
   // a measurement for the other kind of result is not judged here (no FAIL for a rise time on an AC sweep)
   const rows = useMemo(() => datas.map(d => ({ label: d.label, res: evalAll(defs, d.data).map((m, i) => (fits(defs[i], r) ? m : { ...m, pass: null, note: `Applies to ${KINDS.find(k => k.kind === defs[i].kind)?.data === 'ac' ? 'an AC sweep' : 'a transient, DC sweep or operating point'}.` })) })), [datas, defs, r]);
   const [edit, setEdit] = useState<{ at: number; def: MeasureDef } | null>(null);
-  if (r.kind === 'fft' || r.kind === 'tol') return null;
+  if (r.kind === 'fft' || r.kind === 'tol' || r.kind === 'noise' || r.kind === 'pz') return null;
   const sigNames = names(r);
   const allPass = rows.every(x => x.res.every(m => m.pass !== false)), anyLimit = defs.some(d => fits(d, r) && (d.min !== undefined || d.max !== undefined));
   const add = () => { const def = r.kind === 'ac' ? { name: '', kind: 'gain', signal: sigNames[0] ?? '' } : { name: '', kind: 'max', signal: sigNames[0] ?? '' }; setEdit({ at: -1, def }); open.value = true; };

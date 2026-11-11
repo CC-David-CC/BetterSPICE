@@ -1236,5 +1236,15 @@
    "wrap": 88,
    "text": "WHAT IT DOES: switches a 100 ohm load on 12 V from a 3.3 V logic signal with four transistor and base resistor combinations.\n\nHOW IT WORKS: The transistors have a current gain of 200 (typical) or 60 (low end). The base resistor is 4.7 k, chosen from the datasheet gain, or 220 ohm, which forces a gain of about 10. The load turns on at 2 ms.\n\nWATCH: With 4.7 k the collector is at 1.27 V for gain 200 and at 8.42 V for gain 60, where the load takes only 36 mA. With 220 ohm both are at 0.19 V and 0.20 V and the gain-60 transistor carries 118 mA.\n\nTRY: Raise the gain to 400 in the 4.7 k circuit and the collector voltage falls. Design for the lowest gain and the highest load current."
   }
+ ],
+ "common-emitter-noise": [
+  {
+   "at": [
+    -20.62,
+    2.36
+   ],
+   "wrap": 80,
+   "text": "WHAT IT SHOWS: where the noise at the output of an amplifier comes from. The circuit is the common-emitter stage (gain about 130 from V1 at 1 kHz) with RS, the 600 ohm resistance of a microphone or sensor, in front of it. It opens on the Noise analysis: press Run noise.\n\nHOW IT WORKS: every resistor makes thermal noise, 4kTR: RS alone gives 3.15 nV/rtHz. Q1 adds the shot noise of its base and collector currents (2qI), the thermal noise of its base resistance rb, and flicker noise that rises at low frequency (KF and AF on Q1 are typical values for a small transistor). The analysis carries each of them to VOUT, adds them in power, and divides by the gain to refer the total to the input.\n\nWATCH: the density plot is flat at about 0.46 uV/rtHz at the output from 1 kHz to 100 kHz and falls below 100 Hz with the gain (CIN and CE). The share panel shows RS on top everywhere. Set the band to 20 Hz to 20 kHz: 64 uV rms at the output, 0.49 uV rms at the input, RS 83 % of the noise power, Q1 11 %, R2 5 %. At 1 kHz the input noise is 3.5 nV/rtHz, about 1 dB above RS alone.\n\nTRY: set RS to 60 ohm. The input noise at 1 kHz falls to 1.16 nV/rtHz (RS alone: 1.0), and Q1's share of the noise power grows from 11 % to 26 %: the quieter the source, the more the transistor's own noise matters."
+  }
  ]
 }
