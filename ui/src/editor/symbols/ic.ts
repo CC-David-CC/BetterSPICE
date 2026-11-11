@@ -4,6 +4,7 @@ import { CATALOG } from './catalog';
 import { icLayout, IC_LABEL_SIZE, type IcLayout } from './iclayout';
 import type { SymDef, SymState } from './types';
 import type { Pen } from './pen';
+import { muxLedCurrents, MuxAverager } from './seg7mux';
 
 export function layoutFor(s: SymState): IcLayout | null {
   const info = CATALOG[s.type];
@@ -87,6 +88,52 @@ function seg7Glass(pen: Pen, L: IcLayout, s: SymState) {
   if (b > 0.02) pen.fill({ glow: 0.25 + 0.75 * b, color }); else pen.stroke('body', 0.8);
 }
 
+/** Persistence of each drawn seg7x4 (by its symbol state, which lives as long as the part is on the sheet). */
+const muxAvg = new WeakMap<SymState, MuxAverager>();
+/** 4-digit multiplexed glass (seg7x4): the box is tall and narrow with its title across the middle, so the digits stack
+ *  down the middle, 1 and 2 above the title and 3 and 4 below it. Segment j of digit k lights when segment pin j and common k both
+ *  carry current (seg7mux.ts), with its brightness averaged over the multiplex period as the eye sees it, full at the
+ *  part's if_test. */
+function seg7x4Glass(pen: Pen, L: IcLayout, s: SymState) {
+  const [x0, y0, x1, y1] = L.box;
+  const ty = L.title.y, gap = 12;
+  // two digits in each half (between the box edge and the title), a digit's height plus room for its top and bottom bars
+  const half = Math.max(30, Math.min(ty - y0, y1 - ty) - gap - 6);
+  const h = Math.min(44, half / 2 - 7), w = Math.max(6, Math.min(h / 2, x1 - x0 - 50)), t = Math.max(1.6, w * 0.2);
+  const ys = [ty - gap - half + h / 2 + 3, ty - gap - h / 2 - 3, ty + gap + h / 2 + 3, ty + gap + half - h / 2 - 3];
+  const full = Number(s.p?.if_test) > 0 ? Number(s.p?.if_test) : 0.01;
+  const color = typeof s.p?.color === 'string' ? s.p.color : 'red';
+  let lit: ArrayLike<number> | null = null;
+  const pinI = s.live?.pinI;
+  if (pinI && pinI.length >= 12) {
+    const now = muxLedCurrents(pinI, s.variant === 'ca');
+    const tt = s.live?.t;
+    if (typeof tt === 'number' && Number.isFinite(tt)) {
+      let a = muxAvg.get(s);
+      if (!a) { a = new MuxAverager(); muxAvg.set(s, a); }
+      lit = a.push(tt, now);
+    } else lit = now;
+  }
+  const cx = (x0 + x1) / 2 - t * 0.6;
+  for (let k = 0; k < 4; k++) {
+    const top = ys[k] - h / 2;
+    const xl = cx - w / 2, xr = cx + w / 2, ym = top + h / 2, yb = top + h, g = t / 2;
+    const seg: [number, number, number, number][] = [
+      [xl + g, top - g, w - t, t], [xr - g, top + g, t, h / 2 - t], [xr - g, ym + g, t, h / 2 - t], [xl + g, yb - g, w - t, t],
+      [xl - g, ym + g, t, h / 2 - t], [xl - g, top + g, t, h / 2 - t], [xl + g, ym - g, w - t, t],
+    ];
+    const b = (j: number) => (lit ? Math.min(1, lit[8 * k + j] / full) : 0);
+    seg.forEach(([x, y, sw, sh], j) => {
+      pen.begin(); pen.rect(x, y, sw, sh);
+      const v = b(j);
+      if (v > 0.02) pen.fill({ glow: 0.25 + 0.75 * v, color }); else pen.stroke('body', 0.7);
+    });
+    const v = b(7);
+    pen.begin(); pen.circle(xr + t * 1.5, yb, t * 0.6);
+    if (v > 0.02) pen.fill({ glow: 0.25 + 0.75 * v, color }); else pen.stroke('body', 0.7);
+  }
+}
+
 export const icSymbol: SymDef = {
   leads: s => {
     const L = layoutFor(s);
@@ -113,6 +160,7 @@ export const icSymbol: SymDef = {
     if (L.spec.glyph === 'code') codeGlyph(pen, x1 - 14, y0 + 10);
     if (s.type === 'display' && (s.variant ?? 'hd44780') === 'hd44780') lcdGlass(pen, L, s.live?.extra);
     if (s.type === 'seg7') seg7Glass(pen, L, s);
+    if (s.type === 'seg7x4') seg7x4Glass(pen, L, s);
     // what the program calls a pin, next to the chip's own name (`VOUT_SENSE` on PA0)
     if (s.type === 'mcu') {
       L.spec.pins.forEach((p, k) => {
