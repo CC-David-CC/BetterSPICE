@@ -21,7 +21,7 @@ import { summarizeEngineError, type ErrorDiag } from './engineError';
 import type { AnalysisKind, AnalysisResult, Params } from './types';
 import { isAutoText, type AutoStep } from './autoStep';
 import { autoStepOf, resolveTran } from './autoStepDoc';
-import { afterTran, planFor, registerKickCommands, takeForced, asKicked, dismissKick } from './oscKickRun';
+import { afterTran, planFor, registerKickCommands, takeForced, kickNextRun, asKicked, dismissKick } from './oscKickRun';
 
 export const analysisKind = signal<AnalysisKind>('tran');
 export const analysisParams = signal<Record<AnalysisKind, Params>>({
@@ -155,7 +155,9 @@ let noticeAnswered = false;
 export interface PreRun { seconds: number; /** from a Simulate run of this circuit (else the live view's speed, which is slower) */ measured: boolean; steps: number; maxStep: number; signals: number; probes: number;
   /** every signal at every step (bytes) */ allBytes: number;
   /** when that is over the budget: every signal is kept as the lowest and highest value of slices this long (s) */ slice: number | null;
-  offer: Offer | null; key: string }
+  offer: Offer | null; key: string;
+  /** asked for with Simulate with a start-up kick: Run (or the faster choice) kicks it, Cancel drops the request */
+  kick?: boolean }
 export const preRun = signal<PreRun | null>(null);
 /** Setups the user chose Run for (this session): not asked again. */
 const preRunOk = new Set<string>();
@@ -194,6 +196,7 @@ export function confirmPreRun() {
   preRunOk.add(n.key);
   preRun.value = null;
   analysisKind.value = 'tran';
+  if (n.kick) kickNextRun();
   void runCurrentAnalysis();
 }
 /** The faster choice, then run. */
@@ -205,6 +208,7 @@ export function fasterPreRun() {
   setParam('tran', 'maxStep', engText(n.offer.maxStep));
   preRunOk.add(preRunKey(analysisParams.peek().tran));
   analysisKind.value = 'tran';
+  if (n.kick) kickNextRun();
   void runCurrentAnalysis();
 }
 export function cancelPreRun() { preRun.value = null; }
@@ -242,6 +246,9 @@ let runGen = 0;
 export async function runCurrentAnalysis() {
   const kind = analysisKind.value;
   const gen = runGen;
+  // Simulate with a start-up kick asks for this run only: taken here, so a run that does not start (busy, a setup
+  // problem, a pre-run notice that is cancelled) leaves no kick behind for the next plain Simulate
+  const askedKick = kind === 'tran' && takeForced();
   // never start a second run silently behind the first: say what is running and how to stop it
   if (analysisBusy.peek()) {
     const s = runStatus.peek();
@@ -268,7 +275,8 @@ export async function runCurrentAnalysis() {
     const n = await preRunCheck();
     if (analysisBusy.peek()) return;
     if (n) {
-      preRun.value = n;
+      // a start-up kick asked for goes with the notice (Run kicks the run), not left set for whatever runs next
+      preRun.value = askedKick ? { ...n, kick: true } : n;
       if (viewMode.peek() === 'schematic') viewMode.value = 'split';
       return;
     }
@@ -309,7 +317,7 @@ export async function runCurrentAnalysis() {
     // a transient that sat still in a circuit that could oscillate gets a start-up kick (oscKickRun.ts); Simulate with
     // a start-up kick asks for one at once
     const flat = analysisDoc().doc, rt = resolveTran(p.tran, flat), ms = parseEng(rt.maxStep), stop = parseEng(rt.stop);
-    const want = kind === 'tran' && takeForced(), forced = want ? planFor(flat, ms) : null;
+    const want = askedKick, forced = want ? planFor(flat, ms) : null;
     if (want && !forced) showToast('Found no input to kick in this circuit: it has no transistor, op amp or gate with a free node. Ran it as it is.', 6000);
     let r = await runAnalysis(kind, p[kind], p.tran, extraProbes.value, { ...opts, ...(forced ? { kick: { plan: forced, stop } } : {}) });
     if (forced) r = asKicked(r, forced, false, true);

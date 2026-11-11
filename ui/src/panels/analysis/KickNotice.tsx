@@ -1,12 +1,13 @@
 // The start-up kick offer in the Analysis view (oscKickRun.ts): once per circuit, after a transient that sat balanced.
 import { kickOffer, acceptKick, dismissKick, setAlwaysKick } from './oscKickRun';
-import { analysisResult } from './state';
+import { analysisKind, analysisResult } from './state';
 import { showToast } from '@/state/ui';
 
 export function KickNotice() {
   const o = kickOffer.value;
   if (!o) return null;
-  const kick = () => { const r = acceptKick(); if (r) analysisResult.value = r; };
+  // the kicked run is a transient: it goes to the Transient tab (the offer stays on screen when another tab is picked)
+  const kick = () => { const r = acceptKick(); if (r) { analysisKind.value = 'tran'; analysisResult.value = r; } };
   const always = () => { setAlwaysKick(true); kick(); showToast('Oscillators that sit balanced get the kick from now on. Simulate > Always kick oscillators turns it off.', 6000); };
   return (
     <div class="an-notice" role="status" aria-live="polite" data-testid="kick-offer">

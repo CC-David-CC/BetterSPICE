@@ -33,8 +33,13 @@ export const kickOffer = signal<KickOffer | null>(null);
 /** Circuits the offer was shown for (saved: shown once per circuit), and the ones the user kicked this session. */
 const offered = new Set<string>((() => { try { return JSON.parse(store.get(OFFERED_KEY) ?? '[]') as string[]; } catch { return []; } })());
 const accepted = new Set<string>();
-/** Circuits (the flat document a run used) that stayed at rest after the kick: stable, nothing to offer. */
-const stable = new WeakSet<BscDoc>();
+/** Circuits that stayed at rest after the kick: stable, nothing to offer. Known by the root's parts, wires and sheets
+ *  (an edit makes new arrays): the flat document a run uses is a new object on every run of a circuit with sheets, and
+ *  the run itself makes a new root when it marks the analysis it was run with, so neither identifies the circuit. */
+type Shape = { parts: unknown; wires: unknown; sheets: unknown };
+const stable: Shape[] = [];
+const shapeNow = (): Shape => { const r = root.peek(); return { parts: r.parts, wires: r.wires, sheets: r.sheets }; };
+const isStable = (k: Shape) => stable.some(s => s.parts === k.parts && s.wires === k.wires && s.sheets === k.sheets);
 const circuitKey = () => JSON.stringify([root.peek().name ?? '', root.peek().parts.length, root.peek().wires.length]);
 onChange(e => { if (e.kind === 'load') kickOffer.value = null; });
 
@@ -76,7 +81,8 @@ export async function afterTran(r: AnalysisResult, doc: BscDoc, maxStep: number,
   // shown once: a circuit whose offer was passed over is left alone (Simulate with a start-up kick still kicks it)
   if (!auto && offered.has(key)) return r;
   // a circuit whose kicked run already died away (a stable circuit at rest) is not tried again until it changes
-  if (stable.has(doc)) return r;
+  const shape = shapeNow();
+  if (isStable(shape)) return r;
   const plan = planFor(doc, maxStep);
   if (!plan) return r;
   let k: AnalysisResult;
@@ -84,7 +90,7 @@ export async function afterTran(r: AnalysisResult, doc: BscDoc, maxStep: number,
   if (k.kind !== 'tran') return r;
   const kt = k.waves.all ? (k.waves.allT ?? k.waves.t) : k.waves.t;
   const how = leftBalance(kt, k.waves.all ?? k.waves.series);
-  if (!how) { stable.add(doc); return r; }
+  if (!how) { stable.push(shape); if (stable.length > 50) stable.shift(); return r; }
   const kicked = asKicked(k, plan, how === 'growing');
   if (auto) {
     showToast(`${balancedWords(plan.who)}: started it with a ${eng(KICK_DV, 'V').replace(/⁠/g, '')} kick. Simulate > Always kick oscillators turns this off.`, 7000);
