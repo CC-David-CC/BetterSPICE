@@ -9,6 +9,7 @@ import { pinNames } from './symbols/pins';
 import { partSymbol, placePartPins, registerDocSymbols, findSymbol, useDocSymbols, auditSymbol, auxPinPoints, type SymbolDoc } from './symbols/index';
 import { bspartToDraft, draftPart } from './bspart';
 import { engv } from '../engine/format';
+import { storedParam } from '../engine/paramtext';
 import { retypePart } from './retype';
 import { RATING_KEYS } from './rating';
 import { flatten, replaceAtPath, resolvePath } from './flatten';
@@ -1040,9 +1041,47 @@ function checkOp(op: Op) {
   }
 }
 
+/* ---- numbers written as text: an agent's op that writes "10n" or "100k" for a numeric parameter stores the number the
+ * engine reads (SPICE rules: engineValue, the engine's params.rs parse_value), so every part of the app reads it the same
+ * way; text that is not a number there is refused. A hand-written file keeps loading as it is (normalizeDoc). The CLI's
+ * doc ops do the same from crates/bs-cli/src/param_kinds.json (tools/param-kinds/gen.mjs, from this catalog). */
+let textKeys: Set<string> | null = null;
+/** Keys that hold text in some part (a default or a variant preset that is text): never read as numbers. */
+function textParamKeys(): Set<string> {
+  if (textKeys) return textKeys;
+  textKeys = new Set();
+  for (const info of Object.values(CATALOG)) for (const o of [info.params, ...Object.values(info.variantParams ?? {})]) for (const [k, v] of Object.entries(o ?? {})) if (typeof v === 'string') textKeys.add(k);
+  return textKeys;
+}
+/** A parameter of part type `type` whose default (or a variant's preset) is a number and never text. */
+export function isNumericParam(type: string, key: string): boolean {
+  const info = CATALOG[type];
+  if (!info || textParamKeys().has(key)) return false;
+  return [info.params, ...Object.values(info.variantParams ?? {})].some(o => typeof (o as Record<string, unknown> | undefined)?.[key] === 'number');
+}
+/** The value an op stores for parameter `key` of a `type` part (engine/paramtext.ts storedParam). */
+export function paramNumber(type: string, id: string, key: string, v: unknown): unknown {
+  return storedParam(v, isNumericParam(type, key), textParamKeys().has(key), id || type, key);
+}
+const PART_KEYS = new Set(['id', 'type', 'variant', 'pins', 'sliders', 'symbol', 'rot', 'mirror', 'at']);
+/** The op with engineering text for numeric parameters stored as numbers (set on a part, add, place_part's p). */
+function numericOp(doc: BscDoc, op: Op): Op {
+  const o = op as any;
+  if (op.op === 'set' && typeof o.value === 'string' && typeof o.key === 'string' && !PART_KEYS.has(o.key) && !RATING_KEYS.includes(o.key)) {
+    const part = doc.parts.find(p => p.id === o.id);
+    if (part) { const v = paramNumber(part.type, part.id, o.key, o.value); if (v !== o.value) return { ...o, value: v }; }
+  }
+  if (op.op === 'add' && o.part && typeof o.part === 'object' && o.part.p && typeof o.part.p === 'object') {
+    const p = o.part.p as Record<string, unknown>;
+    if (Object.values(p).some(v => typeof v === 'string')) return { ...o, part: { ...o.part, p: Object.fromEntries(Object.entries(p).map(([k, v]) => [k, paramNumber(o.part.type, o.part.id ?? '', k, v)])) } };
+  }
+  return op;
+}
+
 export function applyOp(doc: BscDoc, op: Op): OpResult {
   useDocSymbols(doc);
   checkOp(op);
+  op = numericOp(doc, op);
   switch (op.op) {
     case 'create_symbol': return createSymbol(doc, op.symbol, !!op.replace);
     case 'create_part': return createPart(doc, op.bspart, !!op.replace);

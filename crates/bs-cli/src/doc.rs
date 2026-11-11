@@ -317,6 +317,86 @@ fn need_pt(op: &Value, k: &str) -> Result<Pt, String> {
     op.get(k).and_then(pt).ok_or_else(|| format!("Op {} needs \"{k}\": an [x, y] integer grid point.", op["op"]))
 }
 
+/// Which part parameters are numbers (crates/bs-cli/src/param_kinds.json, written by tools/param-kinds/gen.mjs from the
+/// editor's part catalog) and which keys hold text in some part.
+struct ParamKinds {
+    num: HashMap<String, HashSet<String>>,
+    text: HashSet<String>,
+}
+fn param_kinds() -> &'static ParamKinds {
+    static K: std::sync::OnceLock<ParamKinds> = std::sync::OnceLock::new();
+    K.get_or_init(|| {
+        let v: Value = serde_json::from_str(include_str!("param_kinds.json")).expect("param_kinds.json");
+        let set = |a: &Value| a.as_array().into_iter().flatten().filter_map(|x| x.as_str().map(|s| s.to_string())).collect::<HashSet<_>>();
+        ParamKinds {
+            num: v["num"].as_object().into_iter().flatten().map(|(k, a)| (k.clone(), set(a))).collect(),
+            text: set(&v["str"]),
+        }
+    })
+}
+/// A whole SPICE number: digits, an exponent, a scale and a unit in letters ("10n", "4.7 kOhm", "5V"); not "2N3904".
+fn spice_number_text(s: &str) -> bool {
+    let b: Vec<char> = s.trim().chars().collect();
+    let mut i = 0;
+    if i < b.len() && (b[i] == '+' || b[i] == '-') {
+        i += 1;
+    }
+    let d0 = i;
+    while i < b.len() && b[i].is_ascii_digit() {
+        i += 1;
+    }
+    let mut digits = i > d0;
+    if i < b.len() && b[i] == '.' {
+        i += 1;
+        let f0 = i;
+        while i < b.len() && b[i].is_ascii_digit() {
+            i += 1;
+        }
+        digits |= i > f0;
+    }
+    if !digits {
+        return false;
+    }
+    if i < b.len() && (b[i] == 'e' || b[i] == 'E') {
+        let mut j = i + 1;
+        if j < b.len() && (b[j] == '+' || b[j] == '-') {
+            j += 1;
+        }
+        let e0 = j;
+        while j < b.len() && b[j].is_ascii_digit() {
+            j += 1;
+        }
+        if j > e0 {
+            i = j;
+        }
+    }
+    while i < b.len() && b[i].is_whitespace() {
+        i += 1;
+    }
+    b[i..].iter().all(|c| c.is_alphabetic() || *c == 'µ' || *c == 'Ω')
+}
+/// The value an op stores for parameter `key` of part `id` (type `ty`): engineering text ("10n", "100k") for a numeric
+/// parameter is stored as the number the engine reads (params.rs parse_value, SPICE rules), text that is not a number
+/// there is refused. A key the catalog does not know (a vendor model parameter) is read as a number only when the text
+/// is one; text keys and "auto" (a gate's tpd, a winding ratio) keep their text. Same rule as the app (ui/src/engine/paramtext.ts).
+pub fn param_number(ty: &str, id: &str, key: &str, v: &Value) -> Result<Value, String> {
+    let Some(s) = v.as_str() else { return Ok(v.clone()) };
+    // (a package name such as "0805" is text: the app keeps it on the part, outside p)
+    if s.trim().eq_ignore_ascii_case("auto") || key == "pkg" {
+        return Ok(v.clone());
+    }
+    let k = param_kinds();
+    let text = k.text.contains(key);
+    let numeric = !text && k.num.get(ty).map(|n| n.contains(key)).unwrap_or(false);
+    if !numeric && (text || !spice_number_text(s)) {
+        return Ok(v.clone());
+    }
+    match bs_engine::params::parse_value(s).filter(|x| x.is_finite()) {
+        Some(x) => Ok(json!(x)),
+        None => Err(format!("{id}.{key} is a number: \"{s}\" is not one. Write it as 10n, 100k, 4.7u, 2.2meg or 1e-9 (SPICE scale letters), or null to clear it.")),
+    }
+}
+
 /// Apply one op in place. Errors are full sentences naming the element.
 pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
     let kind = op.get("op").and_then(|v| v.as_str()).ok_or_else(|| e("Op has no \"op\" field (add, wire, move, rotate, mirror, set, del, label, probe, doc)."))?;
@@ -363,7 +443,13 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
                 part.insert("variant".into(), v.clone());
             }
             part.insert("pins".into(), pts_json(&pins));
-            part.insert("p".into(), src.get("p").cloned().unwrap_or_else(|| json!({})));
+            let mut p = src.get("p").cloned().unwrap_or_else(|| json!({}));
+            if let Some(m) = p.as_object_mut() {
+                for (k, v) in m.iter_mut() {
+                    *v = param_number(&ty, &id, k, v)?;
+                }
+            }
+            part.insert("p".into(), p);
             for (k, v) in src {
                 if !["id", "type", "variant", "pins", "p", "at", "rot", "mirror"].contains(&k.as_str()) {
                     part.insert(k.clone(), v.clone());
@@ -419,7 +505,7 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
         "set" => {
             let id = op.get("id").and_then(|v| v.as_str()).ok_or_else(|| e("Op set needs \"id\" (a part id, or \"$doc\")."))?.to_string();
             let key = op.get("key").and_then(|v| v.as_str()).ok_or_else(|| format!("Op set on {id} needs \"key\"."))?.to_string();
-            let value = op.get("value").cloned().unwrap_or(Value::Null);
+            let mut value = op.get("value").cloned().unwrap_or(Value::Null);
             if id == "$doc" || id.is_empty() {
                 return apply_op(doc, &json!({"op": "doc", "key": key, "value": value}));
             }
@@ -451,6 +537,8 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
                     normalize_wires(doc);
                 }
                 _ => {
+                    let ty = parts[idx]["type"].as_str().unwrap_or("").to_string();
+                    value = param_number(&ty, &id, &key, &value)?;
                     let p = &mut parts[idx];
                     if !p.get("p").map(|v| v.is_object()).unwrap_or(false) {
                         p["p"] = json!({});
@@ -789,6 +877,31 @@ fn sheets_summary(doc: &Value, prefix: &str) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn engineering_text_for_a_numeric_parameter_is_stored_as_its_number() {
+        let mut d = json!({"bsc": 1, "parts": [], "wires": [], "labels": [], "probes": []});
+        apply_op(&mut d, &json!({"op": "add", "part": {"type": "cap", "id": "C1", "at": [0, 0], "p": {"c": "10n"}}})).unwrap();
+        assert_eq!(d["parts"][0]["p"]["c"], json!(1e-8));
+        apply_op(&mut d, &json!({"op": "add", "part": {"type": "res", "id": "R1", "at": [4, 0]}})).unwrap();
+        apply_op(&mut d, &json!({"op": "set", "id": "R1", "key": "r", "value": "100k"})).unwrap();
+        assert_eq!(d["parts"][1]["p"]["r"], json!(1e5));
+        apply_op(&mut d, &json!({"op": "set", "id": "R1", "key": "r", "value": "2.2meg"})).unwrap();
+        assert_eq!(d["parts"][1]["p"]["r"], json!(2.2e6));
+        // text that is not a number is refused, and the part keeps its value
+        let e = apply_op(&mut d, &json!({"op": "set", "id": "R1", "key": "r", "value": "abc"})).unwrap_err();
+        assert!(e.contains("R1.r is a number") && e.contains("10n, 100k"), "{e}");
+        assert_eq!(d["parts"][1]["p"]["r"], json!(2.2e6));
+        // text keys, model names, "auto" and package names stay text; an unknown key takes a number only when it is one
+        apply_op(&mut d, &json!({"op": "add", "part": {"type": "npn", "id": "Q1", "pins": [[10, 0], [8, 2], [10, 4]], "p": {"model": "2N3904", "cje": "10p"}}})).unwrap();
+        assert_eq!(d["parts"][2]["p"]["model"], json!("2N3904"));
+        assert_eq!(d["parts"][2]["p"]["cje"], json!(1e-11));
+        apply_op(&mut d, &json!({"op": "set", "id": "Q1", "key": "pkg", "value": "0805"})).unwrap();
+        assert_eq!(d["parts"][2]["p"]["pkg"], json!("0805"));
+        apply_op(&mut d, &json!({"op": "set", "id": "Q1", "key": "tpd", "value": "auto"})).unwrap();
+        assert_eq!(d["parts"][2]["p"]["tpd"], json!("auto"));
+        assert!(spice_number_text("4.7 kOhm") && spice_number_text("-1e-3") && !spice_number_text("2N3904") && !spice_number_text("abc") && !spice_number_text(""));
+    }
 
     #[test]
     fn add_wire_move_delete() {
