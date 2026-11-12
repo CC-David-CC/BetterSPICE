@@ -25,6 +25,9 @@ export function fieldOwnsKey(t: EventTarget | null, key: string): boolean {
     if (type === 'range') return /^(Arrow|Home$|End$|Page)/.test(key);
     if (/^(checkbox|radio|button|submit|reset|color|file)$/.test(type)) return key === ' ' || key === 'Enter';
   }
+  // a focused button (or an element acting as one) presses on Space and Enter, as everywhere else; Space played or
+  // paused the live simulation instead and the button did nothing
+  if ((el.tagName === 'BUTTON' || el.tagName === 'SUMMARY' || /^(button|checkbox|radio|switch|tab|menuitem|option)$/.test(el.getAttribute?.('role') ?? '')) && (key === ' ' || key === 'Enter')) return true;
   return /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable;
 }
 
