@@ -6,7 +6,7 @@
 # release with scripts/release/release.py, so the signing key and the read token are never on Codemagic.
 #
 # One-time setup in Codemagic (codemagic.io, Apps > Add application > GitHub > this repo, "codemagic.yaml"):
-#   Teams > Global variables and secrets (or the app's Environment variables): a group named `github` with the secret
+#   Teams > Global variables and secrets (or the app's Environment variables): a group named `GithubBetterSpiceCompile` with the secret
 #   GH_TOKEN = a GitHub fine-grained token for this repo only, Contents: Read and write (it downloads the catalog and the
 #   model library from the build-inputs release and uploads the packages to mac-builds).
 # Start a build: Start new build > workflow "macOS build" > branch main. Optional variables when starting it:
@@ -19,7 +19,7 @@ workflows:
     max_build_duration: 120
     environment:
       groups:
-        - github
+        - GithubBetterSpiceCompile
       vars:
         GH_REPO: arwidcool/BetterSPICE
         RUN_TESTS: "false"
