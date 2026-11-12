@@ -249,6 +249,14 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             };
             let ic = if p.has("ic") { format!(" IC={}", num(p.num("ic", 0.0))) } else { String::new() };
             out.push_str(&format!("{} {} {} {}{}\n", elem(id, 'L'), n(0), bot, num(p.num("l", 1e-3)), ic));
+            // the engine's Z = (DCR + sL) || 1/(s Cp) || Rp (devices/passive.rs): both across the whole part, pin to pin
+            let (rp, cp) = (p.num("rp", f64::INFINITY), p.num("cp", 0.0));
+            if rp.is_finite() && rp > 0.0 {
+                out.push_str(&format!("{}_RP {} {} {}\n", elem(id, 'R'), n(0), n(1), num(rp)));
+            }
+            if cp > 0.0 {
+                out.push_str(&format!("{}_CP {} {} {}\n", elem(id, 'C'), n(0), n(1), num(cp)));
+            }
         }
         "xfmr" => {
             let lp = p.num("lp", 1e-3);
@@ -840,5 +848,34 @@ mod shifted_pulse_tests {
             }
             assert!(worst < 1e-6 * (v2 - v1).abs().max(1.0), "delay {delay}: worst difference {worst}");
         }
+    }
+}
+
+#[cfg(test)]
+mod inductor_parallel_tests {
+    use super::*;
+
+    /// An inductor's parallel R and C (Z = (DCR + sL) || 1/(s Cp) || Rp) go into the netlist across its pins; they
+    /// were missing, so ngspice and verify ran a plain L (4.5 % off on an LC ladder).
+    #[test]
+    fn rp_and_cp_are_exported_across_the_pins() {
+        let doc = serde_json::json!({"bsc": 1, "name": "t", "parts": [
+            {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": {"v": 1}},
+            {"id": "L1", "type": "ind", "pins": [[0, 0], [8, 0]], "p": {"l": 8.2e-6, "dcr": 0.1, "rp": 4544.3, "cp": 3.767e-12}},
+            {"id": "L2", "type": "ind", "pins": [[8, 0], [8, 4]], "p": {"l": 1e-6}},
+            {"id": "G", "type": "gnd", "pins": [[0, 4]]}], "wires": [[0, 4, 8, 4]], "labels": []});
+        let c = crate::load(&doc.to_string()).unwrap_or_else(|d| panic!("{d:?}"));
+        let deck = to_spice(&c);
+        let card = |name: &str| deck.lines().find(|l| l.split_whitespace().next() == Some(name)).map(|l| l.split_whitespace().collect::<Vec<_>>());
+        let l1 = card("L1").unwrap_or_else(|| panic!("{deck}"));
+        let rp = card("RL1_RP").unwrap_or_else(|| panic!("no RL1_RP:\n{deck}"));
+        let cp = card("CL1_CP").unwrap_or_else(|| panic!("no CL1_CP:\n{deck}"));
+        let dcr = card("RL1_DCR").unwrap_or_else(|| panic!("{deck}"));
+        // L1 runs from pin a to the DCR node; Rp and Cp span pin a to pin b (the DCR's far end)
+        assert_eq!((rp[1], rp[2]), (l1[1], dcr[2]), "{deck}");
+        assert_eq!((cp[1], cp[2]), (l1[1], dcr[2]), "{deck}");
+        assert_eq!(rp[3].parse::<f64>().unwrap(), 4544.3);
+        assert_eq!(cp[3].parse::<f64>().unwrap(), 3.767e-12);
+        assert!(card("RL2_RP").is_none() && card("CL2_CP").is_none(), "a plain inductor gets no extra elements:\n{deck}");
     }
 }

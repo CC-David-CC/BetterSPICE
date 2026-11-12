@@ -417,6 +417,9 @@ pub fn ng_name(c: &Circuit, ours: &str) -> Option<String> {
     let p = c.part(id)?;
     match (p.kind.as_str(), pin) {
         ("vdc" | "vsin" | "vpulse" | "vpwl", None) => Some(format!("I({})", deck_elem(c, id, 'V'))),
+        // I(L1) is the current into the part; with a parallel Rp or Cp (exported beside the L) ngspice's i(L1) is only
+        // the inductor branch, and no single ngspice vector holds the sum: the node voltages still check it
+        ("ind", None) if p.num("rp", f64::INFINITY).is_finite() || p.num("cp", 0.0) > 0.0 => None,
         ("ind", None) => Some(format!("I({})", deck_elem(c, id, 'L'))),
         ("xfmr_wdg", None) => Some(format!("I(V{}_S0)", deck_elem(c, id, 'T'))),
         ("xfmr", Some("p1")) => Some(format!("I({}_P)", deck_elem(c, id, 'L'))),
