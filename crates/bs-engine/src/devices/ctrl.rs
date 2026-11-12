@@ -307,6 +307,13 @@ fn make_rhai(cmds: &Arc<Shared<Vec<Cmd>>>, logs: &Arc<Shared<Vec<String>>>) -> R
     e
 }
 
+/// Whether a script may evaluate the `**` operator (the one operator `script_math` registers, which needs fast
+/// operators off): its text has `**` (also `**=`) or `eval` (code built at run time). Conservative: a `**` in a comment
+/// counts too.
+fn reaches_pow_operator(code: &str) -> bool {
+    code.contains("**") || code.contains("eval")
+}
+
 /// Rhai's own float functions and its float `**` call the platform's C library. Functions registered on the engine are
 /// searched before its packages, so these give scripts the engine's correctly rounded math (crate::math): the same
 /// bits on every platform. `**` is a built-in operator; with fast operators off the registered versions run first.
@@ -378,7 +385,12 @@ impl Ctrl {
         let code = p.str("code").unwrap_or("fn step(s, t, ain) { }").to_string();
         let cmds = Arc::new(Shared::new(Vec::new()));
         let logs = Arc::new(Shared::new(Vec::new()));
-        let rhai = make_rhai(&cmds, &logs);
+        let mut rhai = make_rhai(&cmds, &logs);
+        if !reaches_pow_operator(&code) {
+            // `**` is the only operator `script_math` registers: a script that cannot reach it gets the same results
+            // with fast operators on (built-in operators evaluated directly), and runs faster
+            rhai.set_fast_operators(true);
+        }
         let ast = rhai.compile(&code).map_err(|e| script_diag(&p.id, &clean_msg(&e.0.to_string()), e.1, None))?;
         let has = |n: &str, k: usize| ast.iter_functions().any(|f| f.name == n && f.params.len() == k);
         if !has("step", 3) {
@@ -1038,6 +1050,43 @@ mod tests {
             }
             assert_eq!(e.eval::<i64>("2 ** 10").unwrap(), 1024);
             assert_eq!(e.eval::<f64>("1.5 + 2.25 * 2.0").unwrap(), 6.0);
+        }
+    }
+
+    /// Fast operators are on only for scripts that cannot reach the registered `**`, and give the same bits there.
+    #[test]
+    fn fast_operators_keep_the_bits_without_pow() {
+        assert!(reaches_pow_operator("y = x ** 2;") && reaches_pow_operator("z **= 2;") && reaches_pow_operator("eval(s)"));
+        assert!(!reaches_pow_operator("let y = x * x; // square"));
+        let off = make_rhai(&Arc::new(Shared::new(vec![])), &Arc::new(Shared::new(vec![])));
+        let mut on = make_rhai(&Arc::new(Shared::new(vec![])), &Arc::new(Shared::new(vec![])));
+        on.set_fast_operators(true);
+        let srcs = [
+            "x * 1.1 + y / 3.0 - x % y",
+            "-x * y + 2",
+            "let z = x; z += y; z *= 1.7; z /= 3.0; z -= 0.1; z",
+            "clamp(x + y, 0.0, 3.3) + min(x, 2) + max(1, y)",
+            "if x < y { x - y } else { y - x }",
+            "sqrt(ax) + exp(x / 10.0) + ln(ax) * 2 + sin(x) * cos(y)",
+            "let n = 0; n += 3; n * 7 / 2 + x",
+        ];
+        let mut s = 0x2545F4914F6CDD1Du64;
+        for _ in 0..200 {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            let x = (s >> 11) as f64 / (1u64 << 53) as f64 * 20.0 - 10.0;
+            let y = ((s >> 3) & 0xffff) as f64 / 65536.0 * 4.0 + 0.01;
+            for src in srcs {
+                let ev = |e: &Rhai| -> f64 {
+                    let mut sc = Scope::new();
+                    sc.push("x", x);
+                    sc.push("y", y);
+                    sc.push("ax", x.abs() + 0.5);
+                    e.eval_with_scope::<Dynamic>(&mut sc, src).unwrap().as_float().unwrap()
+                };
+                assert_eq!(ev(&on).to_bits(), ev(&off).to_bits(), "{src} at x={x} y={y}");
+            }
         }
     }
 }

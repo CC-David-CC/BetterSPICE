@@ -51,14 +51,27 @@ impl Index<usize> for Stamps<'_> {
 }
 
 impl IndexMut<usize> for Stamps<'_> {
+    /// One compare per stamp, as a plain slice's bounds check: a worker's `base` is empty, so its stamps (and only
+    /// those, or an index out of range, which panics as a slice would) take the out-of-line path.
     #[inline]
     fn index_mut(&mut self, h: usize) -> &mut f64 {
+        if h < self.base.len() {
+            return &mut self.base[h];
+        }
+        self.log_slot(h)
+    }
+}
+
+impl Stamps<'_> {
+    #[cold]
+    #[inline(never)]
+    fn log_slot(&mut self, h: usize) -> &mut f64 {
         match &mut self.log {
-            None => &mut self.base[h],
             Some(l) => {
                 l.push((h as u32, -0.0));
                 &mut l.last_mut().expect("just pushed").1
             }
+            None => &mut self.base[h],
         }
     }
 }
@@ -561,6 +574,14 @@ mod tests {
             v[h as usize] += g;
         }
         assert_eq!(v[0].to_bits(), (-0.0f64).to_bits());
+    }
+
+    /// A direct stamp outside the matrix panics, as the plain slice did.
+    #[test]
+    #[should_panic]
+    fn direct_stamp_out_of_range_panics() {
+        let mut v = vec![0.0; 3];
+        Stamps::direct(&mut v)[3] += 1.0;
     }
 }
 
