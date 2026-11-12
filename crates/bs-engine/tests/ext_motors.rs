@@ -172,3 +172,41 @@ fn motor_diags() {
     };
     assert!(d.iter().any(|d| d.message == "M1 (dcmotor) parameter i_noload = 2 must be below i_stall = 1."), "{d:#?}");
 }
+
+/// The ULN2003 + 28BYJ-48 example (examples/power-and-drives/stepper-uln2003.bsc) turns one full step per 5 ms
+/// window in wave drive: A1, B1, A2, B2. Output shaft step = 360 / 32 / 63.68 = 0.1767 degrees.
+/// `BS_STEPPER_P` (JSON) overrides M1's parameters for tuning.
+#[test]
+fn stepper_uln2003_example_steps() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/power-and-drives/stepper-uln2003.bsc");
+    let mut doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    if let Ok(extra) = std::env::var("BS_STEPPER_P") {
+        let extra: serde_json::Value = serde_json::from_str(&extra).unwrap();
+        for p in doc["parts"].as_array_mut().unwrap() {
+            if p["id"] == "M1" {
+                for (k, v) in extra.as_object().unwrap() {
+                    p["p"][k] = v.clone();
+                }
+            }
+        }
+    }
+    let c = load(&doc.to_string()).unwrap_or_else(|d| panic!("{d:?}"));
+    let mut l = Live::new(&c).unwrap();
+    let step = 360.0 / 32.0 / 63.68;
+    let mut angles = vec![];
+    for k in 1..=12 {
+        let t_end = 0.005 * k as f64 - 2e-4;
+        l.advance(t_end - l.frame().t, 1e9);
+        angles.push(state(&l, "M1"));
+    }
+    // the turning direction follows the wiring order (this one turns backwards): count steps either way
+    let sign = if angles.last().copied().unwrap_or(0.0) < 0.0 { -1.0 } else { 1.0 };
+    let steps: Vec<f64> = angles.iter().map(|a| (sign * a / step * 100.0).round() / 100.0).collect();
+    println!("STEPPER angles in steps at the end of each window: {steps:?}");
+    // it starts at phase A1's unstable rest point, so the first windows are unsteady; from the seventh window on it
+    // moves exactly one step per window (it rocked in place with the NEMA 17 defaults before 0.4.2)
+    for k in 7..steps.len() {
+        let d = steps[k] - steps[6];
+        assert!((d - (k - 6) as f64).abs() < 0.2, "window {k}: {d} steps after window 6, want {}: {steps:?}", k - 6);
+    }
+}
