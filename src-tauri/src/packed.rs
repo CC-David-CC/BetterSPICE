@@ -238,6 +238,304 @@ pub async fn simulate_packed(
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+// ---------- the run so far (the Analysis view's plot while a long transient runs) ----------
+//
+// The page asks every second or so (`simulate_live`) for the signals it plots. The answer is what the run has so far,
+// thinned to what a plot needs: time is cut into slices of `width` seconds and each slice keeps two points, at its first
+// and last time step, holding the lowest and the highest value of each signal in the order they came (peak detect, as
+// `Thin` in bs-engine's transient). Only these slices are kept here (a few thousand points), never a copy of the run.
+//
+// - bs-engine: the run answers a `run_state::look` at its next progress tick (every 256 steps) on its own thread, with
+//   its result so far; the slices are brought up to date from the last sample read. When nobody asks, the run pays one
+//   relaxed atomic load per 256 steps.
+// - ngspice: each accepted point goes into the slices as ngspice sends it (`bs_ngspice::live`), from the moment the
+//   page arms the view (the first call, before the run starts) until it stops it.
+//
+// `width` 0 keeps every sample (the tests compare that to the final result).
+
+struct Live {
+    /// requested names, upper case (matched without regard to case)
+    want: Vec<String>,
+    width: f64,
+    /// the run the slices come from: a bs-engine run id, or u64::MAX for ngspice
+    run: Option<u64>,
+    engine: &'static str,
+    /// per kept signal: (index in the source, name, unit)
+    cols: Vec<(usize, String, String)>,
+    /// bs-engine: the next sample of the run to read
+    next: usize,
+    t: Vec<f64>,
+    v: Vec<Vec<f64>>,
+    open: bool,
+    idx: i64,
+    t0: f64,
+    t1: f64,
+    /// per kept signal (min, time of min, max, time of max) of the open slice
+    acc: Vec<(f64, f64, f64, f64)>,
+}
+
+impl Live {
+    fn new(want: Vec<String>, width: f64) -> Live {
+        Live { want, width, run: None, engine: "", cols: vec![], next: 0, t: vec![], v: vec![], open: false, idx: 0, t0: 0.0, t1: 0.0, acc: vec![] }
+    }
+    /// A new run: forget the old one's points and match the wanted names to `names` (index, name, unit).
+    fn restart<'a>(&mut self, run: u64, engine: &'static str, names: impl Iterator<Item = (usize, &'a str, &'a str)>) {
+        let mut cols: Vec<(usize, String, String)> = vec![];
+        for (i, n, u) in names {
+            let up = n.to_ascii_uppercase();
+            if self.want.contains(&up) && !cols.iter().any(|c| c.1.eq_ignore_ascii_case(n)) {
+                cols.push((i, n.to_string(), u.to_string()));
+            }
+        }
+        // in the order the page asked for them
+        cols.sort_by_key(|c| self.want.iter().position(|w| w.eq_ignore_ascii_case(&c.1)).unwrap_or(usize::MAX));
+        *self = Live { v: vec![vec![]; cols.len()], acc: vec![(0.0, 0.0, 0.0, 0.0); cols.len()], cols, run: Some(run), engine, ..Live::new(std::mem::take(&mut self.want), self.width) };
+    }
+    fn push(&mut self, t: f64, get: impl Fn(usize) -> f64) {
+        if self.width <= 0.0 {
+            self.t.push(t);
+            for (k, c) in self.cols.iter().enumerate() {
+                self.v[k].push(get(c.0));
+            }
+            return;
+        }
+        let idx = (t / self.width).floor() as i64;
+        if self.open && idx > self.idx {
+            self.flush();
+        }
+        let open = self.open;
+        if !open {
+            self.idx = idx;
+            self.t0 = t;
+        }
+        self.t1 = t;
+        for (k, c) in self.cols.iter().enumerate() {
+            let x = get(c.0);
+            let a = &mut self.acc[k];
+            if !open {
+                *a = (x, t, x, t);
+                continue;
+            }
+            // NaN (an ngspice vector that skipped a point) leaves the slice as it is
+            if x < a.0 {
+                a.0 = x;
+                a.1 = t;
+            }
+            if x > a.2 {
+                a.2 = x;
+                a.3 = t;
+            }
+        }
+        self.open = true;
+    }
+    /// The points of the open slice: (times, per signal its values).
+    fn open_points(&self) -> (Vec<f64>, Vec<Vec<f64>>) {
+        if !self.open {
+            return (vec![], vec![vec![]; self.cols.len()]);
+        }
+        let two = self.t1 > self.t0;
+        let t = if two { vec![self.t0, self.t1] } else { vec![self.t0] };
+        let v = self.acc.iter().map(|&(lo, tlo, hi, thi)| if !two { vec![lo] } else if tlo <= thi { vec![lo, hi] } else { vec![hi, lo] }).collect();
+        (t, v)
+    }
+    fn flush(&mut self) {
+        let (t, v) = self.open_points();
+        self.t.extend(t);
+        for (k, xs) in v.into_iter().enumerate() {
+            self.v[k].extend(xs);
+        }
+        self.open = false;
+    }
+    /// Bring the slices up to the bs-engine run's result so far.
+    fn from_engine(&mut self, id: u64, w: &bs_engine::types::Waves) {
+        if self.run != Some(id) || w.t.len() < self.next {
+            self.restart(id, "bs-engine", w.series.iter().enumerate().map(|(i, s)| (i, s.name.as_str(), s.unit.as_str())));
+        }
+        let n = w.t.len();
+        // a signal the run does not keep (a probes-only run) has fewer values: NaN there
+        for i in self.next..n {
+            self.push(w.t[i], |k| w.series[k].values.get(i).copied().unwrap_or(f64::NAN));
+        }
+        self.next = n;
+    }
+    fn from_ngspice(&mut self, p: &bs_ngspice::live::Point) {
+        if p.fresh {
+            if !p.tran {
+                // an operating point or a sweep before the transient: not for the plot
+                self.run = None;
+                return;
+            }
+            self.restart(u64::MAX, "ngspice", p.names.iter().enumerate().map(|(i, (n, u))| (i, n.as_str(), u.as_str())));
+        }
+        if self.run != Some(u64::MAX) {
+            return;
+        }
+        let (Some(s), true) = (p.scale, p.tran) else { return };
+        let Some(&t) = p.values.get(s) else { return };
+        self.push(t, |k| p.values.get(k).copied().unwrap_or(f64::NAN));
+    }
+    /// The run so far, shaped like a transient result (`t`, `series` of `{name, unit, values}`).
+    fn picture(&self) -> Option<Value> {
+        self.run?;
+        let (ot, ov) = self.open_points();
+        if self.t.len() + ot.len() < 2 {
+            return None;
+        }
+        let mut t = self.t.clone();
+        t.extend(ot);
+        let series: Vec<Value> = self
+            .cols
+            .iter()
+            .zip(self.v.iter().zip(ov))
+            .map(|((_, name, unit), (vs, more))| {
+                let mut values = vs.clone();
+                values.extend(more);
+                json!({ "name": name, "unit": unit, "values": values })
+            })
+            .collect();
+        Some(json!({ "t": t, "series": series, "engine": self.engine, "thinned": self.width > 0.0 }))
+    }
+}
+
+static LIVE: Mutex<Option<Live>> = Mutex::new(None);
+/// Time the bs-engine runs spent answering looks (ns), all runs together: the live view's whole cost to a run.
+static LOOK_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn live_lock() -> std::sync::MutexGuard<'static, Option<Live>> {
+    LIVE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Arm the view of the run so far for these signals (a change of names or width starts it afresh), or stop it.
+fn live_arm(names: Option<Vec<String>>, width: Option<f64>) {
+    let Some(names) = names else { return };
+    let want: Vec<String> = names.iter().map(|n| n.to_ascii_uppercase()).collect();
+    let width = width.filter(|w| w.is_finite() && *w >= 0.0).unwrap_or(0.0);
+    let mut g = live_lock();
+    if g.as_ref().is_none_or(|l| l.want != want || l.width != width) {
+        *g = Some(Live::new(want, width));
+    }
+    drop(g);
+    bs_ngspice::live::set(Some(Box::new(|p: &bs_ngspice::live::Point| {
+        if let Some(l) = live_lock().as_mut() {
+            l.from_ngspice(p);
+        }
+    })));
+}
+
+fn live_stop() {
+    bs_ngspice::live::set(None);
+    bs_engine::analysis::run_state::unlook();
+    *live_lock() = None;
+}
+
+/// The run so far: asks a bs-engine run for its newest samples (waits up to `wait`) and returns the slices.
+fn live_now(wait: std::time::Duration) -> Option<Value> {
+    if !bs_ngspice::progress().busy && bs_engine::analysis::run_state::progress().is_some() {
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        bs_engine::analysis::run_state::look(Box::new(move |id, w| {
+            let t0 = std::time::Instant::now();
+            if let Some(l) = live_lock().as_mut() {
+                l.from_engine(id, w);
+            }
+            LOOK_NS.fetch_add(t0.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+            let _ = tx.send(());
+        }));
+        if rx.recv_timeout(wait).is_err() {
+            bs_engine::analysis::run_state::unlook();
+        }
+    }
+    live_lock().as_ref().and_then(Live::picture)
+}
+
+/// The plot of the transient in flight. `names`: the signals to show (as the result names them: `V(OUT)`, `I(R1)`)
+/// and `width` the time slice (s) of the thinning (0: every sample): given, they arm the view (call it once before
+/// the run starts, so an ngspice run is seen from its first point); `stop: true` ends it. Returns the run so far in
+/// the packed format (`t`, `series`, `engine`, `thinned`), or an empty reply while there is nothing yet.
+#[tauri::command]
+pub async fn simulate_live(names: Option<Vec<String>>, width: Option<f64>, stop: Option<bool>) -> Result<tauri::ipc::Response, String> {
+    if stop == Some(true) {
+        live_stop();
+        return Ok(tauri::ipc::Response::new(Vec::new()));
+    }
+    live_arm(names, width);
+    let v = tauri::async_runtime::spawn_blocking(|| live_now(std::time::Duration::from_millis(300))).await.map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(v.map(|v| pack(&v)).unwrap_or_default()))
+}
+
+// ---------- a big CSV written in pieces ----------
+
+// The page writes a CSV of millions of rows a few megabytes at a time instead of building gigabytes of text in memory:
+// `csv_begin` shows the Save dialog and writes the first piece, `csv_append` adds the next ones. Only a file the
+// dialog returned in this session can be appended to (a script in the window cannot write to any other path).
+
+static CSV_OPEN: Mutex<Vec<std::path::PathBuf>> = Mutex::new(Vec::new());
+
+/// Save dialog for a CSV, then write `text` (the header and the first rows) to the chosen file. Resolves the path, or
+/// null on cancel. `path` skips the dialog for a .csv file in the system's temp folder only (the exe QA scripts).
+#[tauri::command]
+pub async fn csv_begin<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    text: String,
+    suggested_name: Option<String>,
+    directory: Option<String>,
+    path: Option<String>,
+) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let target = match path {
+        Some(p) => temp_csv(&p)?,
+        None => {
+            let mut d = app.dialog().file().set_title("Save CSV").add_filter("CSV", &["csv"]);
+            if let Some(p) = directory.filter(|p| std::path::Path::new(p).is_dir()) {
+                d = d.set_directory(p);
+            }
+            if let Some(n) = suggested_name {
+                d = d.set_file_name(n);
+            }
+            let Some(fp) = d.blocking_save_file() else { return Ok(None) };
+            fp.into_path().map_err(|e| format!("The chosen location is not a local path ({e}); save to a local or mapped drive."))?
+        }
+    };
+    csv_write(&target, &text, true)?;
+    CSV_OPEN.lock().unwrap_or_else(|e| e.into_inner()).push(target.clone());
+    Ok(Some(target.to_string_lossy().to_string()))
+}
+
+/// Append `text` to a CSV that `csv_begin` started; `last: true` closes it (no more pieces). Returns the file's size.
+#[tauri::command]
+pub fn csv_append(path: String, text: String, last: Option<bool>) -> Result<u64, String> {
+    let p = std::path::PathBuf::from(&path);
+    let mut open = CSV_OPEN.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(k) = open.iter().position(|x| *x == p) else { return Err(format!("{path} was not started with the Save dialog of this export.")) };
+    let r = csv_write(&p, &text, false);
+    if last == Some(true) || r.is_err() {
+        open.remove(k);
+    }
+    r
+}
+
+/// A .csv path inside the temp folder (no `..`), for `csv_begin` without the dialog.
+fn temp_csv(p: &str) -> Result<std::path::PathBuf, String> {
+    let path = std::path::PathBuf::from(p);
+    let tmp = std::env::temp_dir();
+    let ok = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv"))
+        && !path.components().any(|c| matches!(c, std::path::Component::ParentDir))
+        && path.parent().and_then(|d| d.canonicalize().ok()).zip(tmp.canonicalize().ok()).is_some_and(|(d, t)| d.starts_with(t));
+    if ok { Ok(path) } else { Err(format!("{p}: a CSV is written without the Save dialog only into the temp folder.")) }
+}
+
+fn csv_write(p: &std::path::Path, text: &str, first: bool) -> Result<u64, String> {
+    use std::io::Write;
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .append(!first)
+        .truncate(first)
+        .open(p)
+        .map_err(|e| format!("Cannot write {}: {e}", p.display()))?;
+    f.write_all(text.as_bytes()).map_err(|e| format!("Cannot write {}: {e} (is the disk full?)", p.display()))?;
+    f.metadata().map(|m| m.len()).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -448,6 +746,231 @@ R1 vcc vee 10k
         println!("BCRUST keepAll: absent -> {:?} ({} pts); keepAll -> {:?} ({} pts)", names(&thin), thin["t"].as_array().unwrap().len(), names(&all), all["t"].as_array().unwrap().len());
         assert!(names(&all).len() > names(&thin).len(), "keepAll must keep more vectors than the probes only");
         assert_eq!(names(&thin).len(), 1 + 0, "{:?}", names(&thin));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // ---- the run so far (simulate_live) ----
+
+    const RC: &str = r#"{"bsc":1,"name":"rc","parts":[{"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":1,"freq":1000}},
+        {"id":"R1","type":"res","pins":[[0,0],[8,0]],"p":{"r":1000}},{"id":"C1","type":"cap","pins":[[8,0],[8,4]],"p":{"c":1e-7}},
+        {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[[0,4,8,4]],"labels":[{"name":"OUT","at":[8,0]}],"probes":[]}"#;
+
+    fn nums(v: &Value) -> Vec<f64> {
+        v.as_array().map(|a| a.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect()).unwrap_or_default()
+    }
+    fn series_of(v: &Value, name: &str) -> Vec<f64> {
+        v["series"].as_array().and_then(|a| a.iter().find(|s| s["name"] == name)).map(|s| nums(&s["values"])).unwrap_or_default()
+    }
+
+    /// Run `go` on a thread and look at the run so far every 50 ms while it goes: (the pictures, the final result).
+    fn watch(names: &[&str], width: f64, go: impl FnOnce() -> Value + Send + 'static) -> (Vec<Value>, Value) {
+        live_arm(Some(names.iter().map(|s| s.to_string()).collect()), Some(width));
+        let h = std::thread::spawn(go);
+        let mut pics = vec![];
+        while !h.is_finished() {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            if let Some(p) = live_now(std::time::Duration::from_millis(300)) {
+                if !h.is_finished() {
+                    pics.push(p);
+                }
+            }
+        }
+        let fin = h.join().unwrap();
+        live_stop();
+        (pics, fin)
+    }
+
+    #[test]
+    fn the_run_so_far_is_a_prefix_of_the_result() {
+        let _one = crate::commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let p = json!({"stop": 0.4, "maxStep": 1e-6});
+        let (pics, fin) = watch(&["V(OUT)", "I(R1)", "V(NOPE)"], 0.0, move || crate::commands::simulate_blocking(RC, "tran", &p, None).unwrap());
+        let (t, out, ir) = (nums(&fin["t"]), series_of(&fin, "V(OUT)"), series_of(&fin, "I(R1)"));
+        assert!(t.len() > 300_000 && out.len() == t.len() && ir.len() == t.len(), "{} points", t.len());
+        assert!(pics.len() >= 2, "only {} looks while the run went", pics.len());
+        let mut grew = 0;
+        for pic in &pics {
+            let pt = nums(&pic["t"]);
+            assert_eq!(pic["engine"], "bs-engine");
+            assert_eq!(pic["series"].as_array().unwrap().len(), 2, "V(NOPE) is in no run: left out");
+            assert_eq!(pic["series"][0]["name"], "V(OUT)");
+            let n = pt.len();
+            assert!(n > 1 && n < t.len(), "a look during the run has part of it ({n} of {})", t.len());
+            assert_eq!(&pt[..], &t[..n], "time so far = the start of the result's time");
+            assert_eq!(&series_of(pic, "V(OUT)")[..], &out[..n], "V(OUT) so far = the start of the result");
+            assert_eq!(&series_of(pic, "I(R1)")[..], &ir[..n], "I(R1) so far = the start of the result");
+            grew = grew.max(n);
+        }
+        println!("LIVE engine: {} looks, the last with {grew} of {} points", pics.len(), t.len());
+        assert!(live_now(std::time::Duration::from_millis(10)).is_none(), "stopped: nothing kept");
+    }
+
+    /// Slices of `width` over the samples (t, v) up to `upto` (exclusive of the slice that holds it): first and last
+    /// time of each slice with its lowest and highest value in the order they came (written plainly, without `Live`).
+    fn slices(t: &[f64], v: &[f64], width: f64, upto: i64) -> (Vec<f64>, Vec<f64>) {
+        let (mut ot, mut ov) = (vec![], vec![]);
+        let mut i = 0;
+        while i < t.len() {
+            let k = (t[i] / width).floor() as i64;
+            if k >= upto {
+                break;
+            }
+            let mut j = i;
+            while j + 1 < t.len() && ((t[j + 1] / width).floor() as i64) == k {
+                j += 1;
+            }
+            let s = &v[i..=j];
+            let lo = (0..s.len()).fold(0, |b, q| if s[q] < s[b] { q } else { b });
+            let hi = (0..s.len()).fold(0, |b, q| if s[q] > s[b] { q } else { b });
+            if j > i {
+                ot.extend([t[i], t[j]]);
+                ov.extend(if lo <= hi { [s[lo], s[hi]] } else { [s[hi], s[lo]] });
+            } else {
+                ot.push(t[i]);
+                ov.push(s[0]);
+            }
+            i = j + 1;
+        }
+        (ot, ov)
+    }
+
+    #[test]
+    fn the_thinned_run_so_far_keeps_every_slices_extremes() {
+        let _one = crate::commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let stop = 0.4;
+        let width = stop / 2000.0;
+        let p = json!({"stop": stop, "maxStep": 1e-6});
+        let (pics, fin) = watch(&["V(OUT)"], width, move || crate::commands::simulate_blocking(RC, "tran", &p, None).unwrap());
+        let (t, out) = (nums(&fin["t"]), series_of(&fin, "V(OUT)"));
+        assert!(pics.len() >= 2, "only {} looks", pics.len());
+        for pic in &pics {
+            let (pt, pv) = (nums(&pic["t"]), series_of(pic, "V(OUT)"));
+            assert_eq!(pic["thinned"], true);
+            assert!(pt.len() <= 2 * 2001 + 2, "{} points: thinned to what the plot needs", pt.len());
+            // every slice before the one still filling equals the slices of the final result
+            let last = (pt[pt.len() - 1] / width).floor() as i64;
+            let (et, ev) = slices(&t, &out, width, last);
+            let n = et.len();
+            assert!(n > 10 && pt.len() >= n, "{n} slices done");
+            assert_eq!(&pt[..n], &et[..], "slice times");
+            assert_eq!(&pv[..n], &ev[..], "slice extremes");
+        }
+        // the whole run, thinned, is the final result's slices
+        let (et, _) = slices(&t, &out, width, i64::MAX);
+        println!("LIVE thinned: {} looks, {} points of the {} the whole run thins to ({} samples)", pics.len(), nums(&pics[pics.len() - 1]["t"]).len(), et.len(), t.len());
+    }
+
+    #[test]
+    fn the_ngspice_run_so_far_is_a_prefix_of_the_result() {
+        let _one = crate::commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        if bs_ngspice::find_library().is_none() {
+            println!("LIVE ngspice: no ngspice, skipped");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("bs-live-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("v.lib"), "* vendor\n.subckt BUF in out vcc vee\nE1 out 0 in 0 1\nR1 vcc vee 10k\n.ends\n").unwrap();
+        let doc = r#"{"bsc":1,"name":"acc","parts":[
+          {"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":1,"freq":50}},
+          {"id":"U1","type":"subckt","pins":[[0,0],[8,0],[0,4],[0,4]],"p":{"model":"BUF","lib":"v.lib","pinmap":[0,1,2,3]}},
+          {"id":"R2","type":"res","pins":[[8,0],[12,0]],"p":{"r":1000}},
+          {"id":"C2","type":"cap","pins":[[12,0],[0,4]],"p":{"c":1e-6}},
+          {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[{"name":"OUT","at":[8,0]},{"name":"F","at":[12,0]}]}"#;
+        let p = json!({"stop": 0.5, "maxStep": 1e-6, "keepAll": true});
+        let d2 = dir.clone();
+        let (pics, fin) = watch(&["V(F)", "V(OUT)"], 0.0, move || crate::accurate::simulate(doc, "tran", &p, &d2).unwrap_or_else(|e| panic!("{e}")));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (t, f) = (nums(&fin["t"]), series_of(&fin, "V(F)"));
+        assert!(t.len() > 100_000 && f.len() == t.len(), "{} points, V(F) {}", t.len(), f.len());
+        assert!(!pics.is_empty(), "no look while ngspice ran");
+        let part = pics.iter().filter(|p| nums(&p["t"]).len() < t.len()).count();
+        assert!(part > 0, "no look had part of the run ({} looks)", pics.len());
+        for pic in &pics {
+            assert_eq!(pic["engine"], "ngspice");
+            let pt = nums(&pic["t"]);
+            let n = pt.len();
+            assert!(n > 1 && n <= t.len());
+            assert_eq!(&pt[..], &t[..n], "ngspice time so far = the start of the result's time");
+            assert_eq!(&series_of(pic, "V(F)")[..], &f[..n], "V(F) so far = the start of the result");
+            assert_eq!(&series_of(pic, "V(OUT)")[..], &series_of(&fin, "V(OUT)")[..n]);
+        }
+        println!("LIVE ngspice: {} looks, {part} of them during the run, the last with {} of {} points", pics.len(), nums(&pics[pics.len() - 1]["t"]).len(), t.len());
+    }
+
+    /// The live view must not slow the run: the class-D half bridge at 20 ms / 10 ns (2 M steps), plain and with the
+    /// page's look every second, twice each, alternating. `cargo test --release -- --ignored live_view_cost --nocapture`
+    #[test]
+    #[ignore]
+    fn live_view_cost() {
+        let _one = crate::commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let path = std::path::Path::new("..").join("examples/audio/class-d-amplifier-half-bridge.bsc");
+        let text = std::fs::read_to_string(&path).unwrap();
+        let stop = std::env::var("LIVE_STOP").ok().and_then(|s| s.parse().ok()).unwrap_or(20e-3);
+        let p = json!({"stop": stop, "maxStep": 10e-9, "keepAll": true});
+        let names = ["V(AUDIO)", "V(TRI)", "V(PWM)", "V(LC)", "V(OUT)"];
+        LOOK_NS.store(0, std::sync::atomic::Ordering::Relaxed);
+        let rounds: usize = std::env::var("LIVE_ROUNDS").ok().and_then(|s| s.parse().ok()).unwrap_or(8);
+        let mut times: Vec<(bool, f64)> = vec![];
+        for round in 0..rounds {
+            // ABBA order (off, on, on, off, ...): a slow drift of the machine weighs on both alike
+            let with = matches!(round % 4, 1 | 2);
+            let (text, p, ps) = (text.clone(), p.clone(), path.to_string_lossy().to_string());
+            if with {
+                live_arm(Some(names.iter().map(|s| s.to_string()).collect()), Some(stop / 2000.0));
+            }
+            // timed inside the run's thread (the looking thread sleeps a second between looks)
+            let h = std::thread::spawn(move || {
+                let t0 = std::time::Instant::now();
+                let scope = bs_cols::Scope::open();
+                let v = crate::commands::simulate_blocking(&text, "tran", &p, Some(&ps)).unwrap();
+                let secs = t0.elapsed().as_secs_f64();
+                let cols = scope.take();
+                (v, cols.first().map(|c| c.len()).unwrap_or(0), secs)
+            });
+            let (mut looks, mut last) = (0, std::time::Instant::now());
+            while !h.is_finished() {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                if with && last.elapsed() >= std::time::Duration::from_millis(1000) {
+                    last = std::time::Instant::now();
+                    if live_now(std::time::Duration::from_millis(300)).is_some() {
+                        looks += 1;
+                    }
+                }
+            }
+            let (_, n, secs) = h.join().unwrap();
+            live_stop();
+            let spent = LOOK_NS.swap(0, std::sync::atomic::Ordering::Relaxed) as f64 * 1e-9;
+            println!("LIVE cost: round {round} live={with} {secs:.3} s, {n} points, {looks} looks, {:.2} ms of the run's thread answering them ({:.4} %)", spent * 1e3, spent / secs * 100.0);
+            times.push((with, secs));
+        }
+        let stats = |w: bool| {
+            let mut xs: Vec<f64> = times.iter().filter(|x| x.0 == w).map(|x| x.1).collect();
+            xs.sort_by(f64::total_cmp);
+            (xs.iter().sum::<f64>() / xs.len() as f64, xs[xs.len() / 2], xs[0])
+        };
+        let ((a, am, a0), (b, bm, b0)) = (stats(false), stats(true));
+        println!(
+            "LIVE cost: plain mean {a:.3} median {am:.3} best {a0:.3} s; with the live view mean {b:.3} median {bm:.3} best {b0:.3} s: mean {:+.2} %, median {:+.2} %, best {:+.2} %",
+            (b / a - 1.0) * 100.0,
+            (bm / am - 1.0) * 100.0,
+            (b0 / a0 - 1.0) * 100.0
+        );
+    }
+
+    #[test]
+    fn a_csv_goes_into_its_file_in_pieces_only_where_allowed() {
+        let dir = std::env::temp_dir().join(format!("bs-csv-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("x.csv");
+        let p = temp_csv(&f.to_string_lossy()).unwrap();
+        csv_write(&p, "time,V(OUT)\n0,1", true).unwrap();
+        CSV_OPEN.lock().unwrap().push(p.clone());
+        csv_append(p.to_string_lossy().to_string(), "\n1,2".into(), None).unwrap();
+        assert_eq!(csv_append(p.to_string_lossy().to_string(), "\n2,3".into(), Some(true)).unwrap(), 23);
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "time,V(OUT)\n0,1\n1,2\n2,3");
+        assert!(csv_append(p.to_string_lossy().to_string(), "x".into(), None).is_err(), "closed after the last piece");
+        assert!(csv_append("C:/x/other.csv".into(), "x".into(), None).is_err(), "only a file the dialog started");
+        assert!(temp_csv("C:/Windows/x.csv").is_err() && temp_csv(&dir.join("x.bsc").to_string_lossy()).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

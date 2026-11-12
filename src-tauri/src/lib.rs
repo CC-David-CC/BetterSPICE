@@ -8,6 +8,8 @@
 //! - `simulate({ json | doc, analysis, params, path? }) -> result` (bs-engine, or ngspice with vendor models via
 //!   accurate.rs, same result shape; worker thread; rejects with Diag[])
 //! - `simulate_progress()`, `simulate_cancel()`, `simulate_cancel_group({ group })` (the runs with that `params.runGroup`)
+//! - packed.rs: `simulate_live({ names?, width?, stop? })` (the transient in flight, thinned, for the plot),
+//!   `csv_begin({ text, suggestedName?, directory? })` + `csv_append({ path, text, last? })` (a big CSV in pieces)
 //! - `validate({ json }) -> Diag[]`
 //! - `list_examples() -> ExampleInfo[]`
 //! - `verify_circuit({ json, path? }) -> CircuitResult` (bs-engine vs ngspice, MCP verify_circuit)
@@ -158,6 +160,9 @@ pub fn run() {
             packed::simulate_packed,
             packed::simulate_chunk,
             packed::memory_available,
+            packed::simulate_live,
+            packed::csv_begin,
+            packed::csv_append,
             models::simulate_accurate, models::needs_accurate, models::export_accurate_deck, models::model_text, models::model_measure,
             commands::validate,
             import::import_file, import::pick_import_file,

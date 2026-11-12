@@ -18,10 +18,13 @@ import { refTraces, refBode } from './reference';
 import { MeasurePanel } from '@/panels/measure/MeasurePanel';
 import { fmtDuration, projectFromProgress } from './estimate';
 import { ALL_BUDGET } from './tranCore';
+import { liveResult } from './live';
+import './live.css';
+import { csvText, writeCsvPieces, CSV_ROWS } from './csvWrite';
 
 /** 2.7 GB, 240 MB */
 const fmtBytes = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);
-import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, references, keepReference, toggleReference, dropReference, runNotice, acceptFasterRun, keepSlowRun, preRun, confirmPreRun, fasterPreRun, cancelPreRun, thinPreRun, MEM_FACTOR } from './state';
+import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, references, keepReference, toggleReference, dropReference, runNotice, acceptFasterRun, keepSlowRun, preRun, confirmPreRun, fasterPreRun, cancelPreRun, thinPreRun, MEM_FACTOR, csvTestPath, csvLast } from './state';
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
 import { existingProbe } from '@/editor/menu';
@@ -155,12 +158,20 @@ export function exportPlotPng(host: Element | null, kind: string) {
   }, 'image/png');
 }
 
-/** CSV of the samples [i0, i1) (all by default), thinned to about 200,000 rows. */
-function toCsv(x: ArrayLike<number>, xName: string, cols: { name: string; values: ArrayLike<number> }[], i0 = 0, i1 = x.length): string {
-  const lines = [[xName, ...cols.map(c => c.name)].map(csvField).join(',')];
-  const step = Math.max(1, Math.floor((i1 - i0) / 200000));
-  for (let i = i0; i < i1; i += step) lines.push([x[i], ...cols.map(c => c.values[i])].join(','));
-  return lines.join('\n');
+/** CSV of the samples [i0, i1) (all by default), thinned to about 200,000 rows (csvWrite.ts). */
+const toCsv = csvText;
+
+/** A CSV of more rows than CSV_ROWS in the desktop app: every row, written to the file in pieces of a few megabytes
+ *  (csv_begin / csv_append), never the whole text in memory. */
+async function saveCsvPieces(name: string, x: ArrayLike<number>, xName: string, cols: { name: string; values: ArrayLike<number> }[], i0: number, i1: number, path?: string) {
+  const t0 = performance.now();
+  try {
+    if (i1 - i0 > CSV_ROWS) showToast(`Writing ${name}: ${(i1 - i0).toLocaleString('en-US')} rows`, 5000);
+    const done = await writeCsvPieces(x, xName, cols, i0, i1, text => D.csvBegin(text, name, path), (p, text, last) => D.csvAppend(p, text, last));
+    if (!done) return;
+    csvLast.value = { ...done, ms: performance.now() - t0 };
+    showToast(`Saved ${done.path} (${done.rows.toLocaleString('en-US')} rows)`);
+  } catch (e) { showToast(`Could not save ${name}: ${(e as Error).message || e}`, 6000); }
 }
 
 /** One cell of the statistics table. */
@@ -229,7 +240,9 @@ export function AnalysisView({ popout }: { popout?: number } = {}) {
 }
 
 function AnalysisBody({ popout }: { popout?: number }) {
-  const r = analysisResult.value;
+  // a Simulate transient in flight draws the run so far (live.ts) until its result comes
+  const live = analysisBusy.value && analysisKind.value === 'tran' ? liveResult.value : null;
+  const r = live ?? analysisResult.value;
   const [reset, setReset] = useState(0);
   const [zoom, setZoom] = useState<{ n: number; dir: 1 | -1 }>({ n: 0, dir: 1 });
   /** the x window the plot shows (null = the whole run), reported by the plot; statistics, the fixed scale and the CSV follow it */
@@ -322,9 +335,13 @@ function AnalysisBody({ popout }: { popout?: number }) {
 
   // exports what the plot shows: the plotted traces under their chosen names, the zoomed window
   const exportCsv = () => {
-    if (!r || !view || r.kind === 'op') return;
+    if (!r || !view || r.kind === 'op' || live) return;
     const [i0, i1] = windowIdx(view.x, vis);
-    saveCsv(r.kind === 'ac' ? 'bode.csv' : `${r.kind}.csv`, toCsv(view.x, r.kind === 'ac' ? 'f' : r.waves.xUnit ?? 'x', view.cols, i0, i1));
+    const name = r.kind === 'ac' ? 'bode.csv' : `${r.kind}.csv`, xName = r.kind === 'ac' ? 'f' : r.waves.xUnit ?? 'x';
+    // the desktop app writes a long run whole, in pieces; the browser (and a short run) as before
+    const test = csvTestPath.peek() ?? undefined;
+    if (D.isDesktop() && (i1 - i0 > CSV_ROWS || test)) { void saveCsvPieces(name, view.x, xName, view.cols, i0, i1, test); return; }
+    saveCsv(name, toCsv(view.x, xName, view.cols, i0, i1));
   };
   const exportOpCsv = () => { if (r?.kind === 'op') saveCsv('operating-point.csv', ['Quantity,Value,Unit', ...r.op.rows.map(x => [csvField(prettyName(x.name)), x.value, x.unit].join(','))].join('\n')); };
   const exportPng = () => exportPlotPng(mainRef.current, r?.kind ?? 'plot');
@@ -640,8 +657,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class={'tb' + (split ? ' on' : '')} title={custom ? 'A pane that holds volts and amps: one chart per unit' : 'One pane per unit'} aria-label="One pane per unit" aria-pressed={split} onClick={() => { anSplit.value = !split; }}><Icon name="pane" /></button>
         <button class={'tb wide-tb keep-label' + (fitY ? ' on' : '')} title="Zoomed in time: fit the vertical axis to the traces in view, as the live scope does. Off keeps the axis of the whole run. Turning it on also drops a vertical box zoom." aria-label="Fit Y to view" aria-pressed={fitY} disabled={!view} onClick={() => setFitY(!fitY)}>Fit Y</button>
         <button class="tb" title="Fit" aria-label="Fit" onClick={resetZoom}><Icon name="fit" /></button>
-        <button class="tb" title="Export CSV" aria-label="Export CSV" disabled={!view && r?.kind !== 'op'} onClick={r?.kind === 'op' ? exportOpCsv : exportCsv}><Icon name="download" /></button>
-        <button class="tb wide-tb" title="Save the plot as a PNG image" aria-label="Export PNG" disabled={!view} onClick={exportPng}>PNG</button>
+        <button class="tb" title="Export CSV" aria-label="Export CSV" disabled={(!view && r?.kind !== 'op') || !!live} onClick={r?.kind === 'op' ? exportOpCsv : exportCsv}><Icon name="download" /></button>
+        <button class="tb wide-tb" title="Save the plot as a PNG image" aria-label="Export PNG" disabled={!view || !!live} onClick={exportPng}>PNG</button>
         <button class={'btn2 sm' + (all ? ' on' : '')} aria-pressed={all} disabled={!canAll && !all} title={all ? 'Plot only the probes again' : 'Plot every node voltage and current of the run (off: only the probes)'}
           onClick={() => setShowAll(!all)}>{all ? 'Probes only' : `All signals${allCount ? ` (${allCount})` : ''}`}</button>
         {overlayable && !stackedEff && (
@@ -664,7 +681,9 @@ function AnalysisBody({ popout }: { popout?: number }) {
             {ns.retired.length > 0 && <>Retired model on {ns.retired.join(', ')}</>}
           </span>;
         })()}
-        {r && (() => {
+        {live && <span class="chip an-live" role="status" data-testid="live-run" title="The plot shows the run so far, thinned to the lowest and highest value of each slice of time. The full result replaces it when the run ends.">
+          In progress · {eng(live.live.upTo, 's').replace(/\u2060/g, '')} of {eng(live.live.stop, 's').replace(/\u2060/g, '')}</span>}
+        {r && !live && (() => {
           // which run the plot shows (this tab's own), and whether the circuit changed since
           const lr = lastRun.value, rt = root.value, edited = !!lr && !sameCircuit(lr, rt);
           const when = lr ? new Date(lr.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';

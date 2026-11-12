@@ -24,6 +24,13 @@ import type { AnalysisKind, AnalysisResult, Params } from './types';
 import { isAutoText, type AutoStep } from './autoStep';
 import { autoStepOf, resolveTran } from './autoStepDoc';
 import { afterTran, planFor, registerKickCommands, takeForced, kickNextRun, asKicked, dismissKick } from './oscKickRun';
+import { liveResult, liveView } from './live';
+/** the plot of the run in flight and its switch (live.ts), here for the exe QA scripts (window.__bs.A) */
+export { liveResult, liveView };
+/** The Analysis view's CSV export writes to this file in the temp folder instead of asking with the Save dialog (exe QA scripts). */
+export const csvTestPath = signal<string | null>(null);
+/** The last CSV the desktop app wrote in pieces: its path, rows and the time it took (ms). */
+export const csvLast = signal<{ path: string; rows: number; ms: number } | null>(null);
 
 export const analysisKind = signal<AnalysisKind>('tran');
 export const analysisParams = signal<Record<AnalysisKind, Params>>({
@@ -393,8 +400,8 @@ export async function runCurrentAnalysis() {
     }
   } finally {
     clearInterval(timer);
-    runStatus.value = null;
-    analysisBusy.value = false;
+    // the plot of the run so far gives way to the result (set above) or to the error
+    batch(() => { liveResult.value = null; runStatus.value = null; analysisBusy.value = false; });
     if (runNotice.peek()) runNotice.value = null;
   }
 }

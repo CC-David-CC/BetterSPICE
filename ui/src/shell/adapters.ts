@@ -23,6 +23,7 @@ import { runNoisePz } from '@/panels/analysis/noisePz';
 import { runLoop } from '@/panels/analysis/loopGain';
 import type { MeasureDef } from '@/panels/measure/measure';
 import { resolveTran } from '@/panels/analysis/autoStepDoc';
+import { liveResult, liveView, LIVE_SLICES, LIVE_EVERY, type LiveResult } from '@/panels/analysis/live';
 import { withKick, type KickRequest } from '@/panels/analysis/oscKickRun';
 
 function resampleTo(t: ArrayLike<number>, v: ArrayLike<number>, to: ArrayLike<number>): Float64Array {
@@ -297,7 +298,7 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
   // PSpice not available for parts with Cadence-encrypted models: the run below uses their fitted behavioural models
   let fallback: string | undefined;
   if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc') && !(await huge())) try {
-    const r = await withProbes(await nativeAnalysis(kind, params, d, probes, undefined, !opts.thin), d, probes, params);
+    const r = await withProbes(await nativeAnalysis(kind, params, d, probes, undefined, !opts.thin, kind === 'tran'), d, probes, params);
     // a probe the native bs-engine run has no series for (a pin current of a multi-pin part) runs again in the
     // analysis pool on the same circuit; never for an ngspice (vendor model) run, whose models the pool lacks
     if (r.kind === 'tran' && !r.ngspice && r.missing?.length) {
@@ -730,7 +731,8 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[
 /** Native engine (bs-engine on a worker thread in the desktop app, AG2's `simulate` command; ngspice for circuits with
  *  vendor models). Every signal of the run except ngspice's subcircuit internals; withProbes picks the probes. */
 /** `keepAll`: ngspice keeps every vector however long the run (the user did not choose Keep less). */
-async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[] = [], run?: NativeRun, keepAll = true): Promise<AnalysisResult> {
+/** `live`: the Analysis view plots the run so far while it goes (a Simulate transient; not the runs of a parameter step or FFT). */
+async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[] = [], run?: NativeRun, keepAll = true, live = false): Promise<AnalysisResult> {
   const t0 = performance.now();
   // as the fields read them: "1M" is mega here and in the built-in sweeps, but milli to the desktop engines, which read SPICE
   // text ("1M" as a stop frequency was refused there as 1 mHz). Text that is no number goes on, for their message.
@@ -744,9 +746,12 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   if (kind !== 'op' && keepAll) args.keepAll = true;
   if (run) args.runGroup = run.group;
   let r: any;
+  // the plot of the run so far (desktop simulate_live), armed before the run starts
+  const watching = live && kind === 'tran' && probes.length ? await watchRun(d, probes, p, args, t0) : null;
   // typed: the long arrays are Float64Array views of the reply, not copies (a long run is gigabytes)
-  try { r = await D.simulate(JSON.stringify(d), kind, args, undefined, { typed: true }); }
+  try { r = await D.simulate(JSON.stringify(d), kind, args, undefined, { typed: true }); watching?.(); }
   catch (e) {
+    watching?.();
     const ds = Array.isArray(e) ? (e as Diag[]) : D.normalizeDiags(e);
     // Cancel is not a finding about the circuit (the caller says it was cancelled), and after another value of a
     // parameter step failed, Diagnostics keeps that failure
@@ -796,6 +801,44 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   }
   return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), ...(note ? { note } : {}), limited, waves: { t: f64(r.t), xUnit: kind === 'tran' ? 's' : (d.parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
     series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, unit: s.unit, values: f64(s.values) })) } } as AnalysisResult;
+}
+
+/** The plot of a Simulate transient while it runs (panels/analysis/live.ts): arms the desktop's view of the run so far
+ *  for the signals of the probes, then looks every LIVE_EVERY ms and puts the run so far, through the same probe picking
+ *  as the result, in liveResult. The data so far is thinned in Rust to LIVE_SLICES slices of the run (lowest and highest
+ *  value of each), never a copy of the run. Returns the function that stops the looks (liveResult stays until the
+ *  caller puts the full result in its place). */
+let liveStopping: Promise<unknown> = Promise.resolve();
+async function watchRun(d: Doc, probes: BscProbe[], p: Params, args: Record<string, unknown>, t0: number): Promise<() => void> {
+  const stop = parseEng(p.stop ?? ''), start = parseEng(p.start ?? '');
+  if (!D.isDesktop() || !(stop > 0) || !liveView.peek()) return () => {};
+  const map = await netMapOf(d);
+  const names = needsAccurate(d) ? ((args.probes as string[] | undefined) ?? probeVectors(probes, d, map)) : requestNames(probes, d, map);
+  if (!names.length) return () => {};
+  liveResult.value = null;
+  // the previous run's stop must not land after this arm (a start-up kick runs again at once)
+  await liveStopping;
+  await D.simulateLive(names, stop / LIVE_SLICES);
+  let over = false, timer: ReturnType<typeof setTimeout> | null = null;
+  const look = async () => {
+    timer = null;
+    const pic = over ? null : await D.simulateLive();
+    if (over) return;
+    if (pic && pic.t.length > 1) {
+      try {
+        const n = pic.t.length, upTo = Number(pic.t[n - 1]);
+        // a NaN point at the stop time: the plot keeps the whole run's time axis and the traces grow along it
+        const t = new Float64Array(n + 1); t.set(pic.t); t[n] = Math.max(stop, upTo);
+        const series = pic.series.map(s => { const v = new Float64Array(n + 1); v.set(s.values); v[n] = NaN; return { name: s.name, unit: s.unit, values: v }; });
+        let r = await withProbes({ kind: 'tran', elapsedMs: performance.now() - t0, ngspice: pic.engine === 'ngspice', waves: { t, xUnit: 's', series } }, d, probes, p);
+        if (r.kind === 'tran' && start > 0) r = { ...r, waves: sliceFrom(r.waves, start) };
+        if (!over) liveResult.value = { ...withProbeColours(r), live: { upTo, stop, engine: pic.engine } } as LiveResult;
+      } catch { /* a look that cannot be drawn: the next one, or the result */ }
+    }
+    if (!over) timer = setTimeout(look, LIVE_EVERY);
+  };
+  timer = setTimeout(look, LIVE_EVERY);
+  return () => { over = true; if (timer) clearTimeout(timer); liveStopping = D.simulateLiveStop(); };
 }
 
 /** A Float64Array as it is (a view of the native reply), anything else copied into one. */

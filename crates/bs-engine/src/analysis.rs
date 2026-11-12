@@ -74,9 +74,28 @@ pub mod run_state {
         body()
     }
 
+    /// A look at the transient in flight (the desktop app's plot of the run so far): called once on the run's thread
+    /// with the run's id and its result so far, at the next progress tick. Only one run going: with several (a parameter
+    /// step) nobody answers and the request waits for the next single run, or for [`unlook`].
+    pub type Look = Box<dyn FnOnce(u64, &crate::types::Waves) + Send>;
+    static WANT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    static LOOK: Mutex<Option<Look>> = Mutex::new(None);
+    static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+    /// Ask the run in flight for a look (see [`Look`]); replaces a request nobody has answered yet.
+    pub fn look(f: Look) {
+        *LOOK.lock().unwrap_or_else(|e| e.into_inner()) = Some(f);
+        WANT.store(true, Ordering::Release);
+    }
+    /// Drop an unanswered [`look`].
+    pub fn unlook() {
+        WANT.store(false, Ordering::Release);
+        LOOK.lock().unwrap_or_else(|e| e.into_inner()).take();
+    }
+
     #[doc(hidden)]
     pub struct Run {
         epoch: u64,
+        id: u64,
     }
     impl Drop for Run {
         fn drop(&mut self) {
@@ -91,7 +110,7 @@ pub mod run_state {
                 *s = Some(Instant::now());
             }
         }
-        Run { epoch: CANCEL_EPOCH.load(Ordering::SeqCst) }
+        Run { epoch: CANCEL_EPOCH.load(Ordering::SeqCst), id: NEXT_ID.fetch_add(1, Ordering::Relaxed) }
     }
     impl Run {
         /// Report the progress; true when this run has been cancelled.
@@ -100,6 +119,24 @@ pub mod run_state {
             FRAC.store(frac.to_bits(), Ordering::SeqCst);
             let stop = HOOK.with(|h| h.try_borrow_mut().ok().and_then(|mut h| h.as_mut().map(|f| f(frac))).unwrap_or(false));
             stop || CANCEL_EPOCH.load(Ordering::SeqCst) != self.epoch
+        }
+        /// Answer a [`look`] (one relaxed load when nobody asks; called at the progress ticks of a transient).
+        #[inline]
+        pub(crate) fn serve(&self, w: &crate::types::Waves) {
+            if WANT.load(Ordering::Relaxed) {
+                self.serve_now(w);
+            }
+        }
+        #[cold]
+        fn serve_now(&self, w: &crate::types::Waves) {
+            if ACTIVE.load(Ordering::SeqCst) != 1 {
+                return;
+            }
+            let f = LOOK.lock().unwrap_or_else(|e| e.into_inner()).take();
+            WANT.store(false, Ordering::Release);
+            if let Some(f) = f {
+                f(self.id, w);
+            }
         }
     }
     pub(crate) fn cancelled() -> Vec<crate::diag::Diag> {
@@ -291,6 +328,7 @@ fn op_once(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
     if let Some(d) = e.nonfinite_diag(&pin_i) {
         return Err(vec![d]);
     }
+    leakage_note(c, &mut e);
     let mut res = OpResult {
         node_v: e.node_v(),
         net_names: c.nets.iter().map(|n| n.name.clone()).collect(),
@@ -304,6 +342,16 @@ fn op_once(c: &Circuit, o: &SimOptions) -> Result<OpResult, Vec<Diag>> {
     let st = crate::stress::check_op(c, &res);
     res.diags.extend(st);
     Ok(res)
+}
+
+/// Add `W_LEAKAGE_NODE` warnings for nodes the operating point leaves to leakage alone (see `checks::weak_nodes`).
+fn leakage_note(c: &Circuit, e: &mut Engine) {
+    let weak = crate::checks::weak_nodes(c, e, crate::checks::LEAKAGE_G);
+    if !weak.is_empty() {
+        let v = e.node_v();
+        let d = crate::checks::leakage_diags(c, &weak, &v);
+        e.diags.extend(d);
+    }
 }
 
 /// True when a capacitor or inductor has `ic`: the transient then starts like
@@ -328,7 +376,6 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
 pub fn series_names(c: &Circuit) -> Vec<String> {
     let mut v: Vec<String> = (1..c.nets.len()).map(|n| format!("V({})", c.nets[n].name)).collect();
     v.extend(current_names(c).into_iter().map(|(_, _, name)| name));
-    leakage_note(c, &mut e);
     v
 }
 
@@ -344,16 +391,6 @@ pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Op
 /// is still drawn). The second Waves is that copy, with its own time axis: "All signals" of a run too long to hold every
 /// signal at every step.
 pub fn tran_thin(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option<&[bool]>, buckets: usize) -> Result<(Waves, Option<Waves>), Vec<Diag>> {
-/// Add `W_LEAKAGE_NODE` warnings for nodes the operating point leaves to leakage alone (see `checks::weak_nodes`).
-fn leakage_note(c: &Circuit, e: &mut Engine) {
-    let weak = crate::checks::weak_nodes(c, e, crate::checks::LEAKAGE_G);
-    if !weak.is_empty() {
-        let v = e.node_v();
-        let d = crate::checks::leakage_diags(c, &weak, &v);
-        e.diags.extend(d);
-    }
-}
-
     let secs = crate::doctor::stopwatch();
     let first = tran_once(c, stop, max_step, o, keep, buckets);
     let took = secs();
@@ -422,6 +459,15 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
         e.uic_start();
     } else {
         e.op().map_err(|d| vec![d])?;
+        // the leakage check linearises the circuit, which can disturb the device state a transient starts from:
+        // it runs on a second engine's operating point
+        if let Ok(mut e2) = engine(c, o) {
+            if e2.op().is_ok() {
+                leakage_note(c, &mut e2);
+                let ds: Vec<Diag> = e2.diags.drain(..).filter(|d| d.code == crate::checks::W_LEAKAGE_NODE).collect();
+                e.diags.extend(ds);
+            }
+        }
     }
     e.stop_bp = stop;
     e.start_tran_until(ms, stop);
@@ -459,15 +505,6 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
     if !needs_uic(c) {
         record(&e, &mut w, &mut pin_i)?;
         if let Some(th) = thin.as_mut() {
-        // the leakage check linearises the circuit, which can disturb the device state a transient starts from:
-        // it runs on a second engine's operating point
-        if let Ok(mut e2) = engine(c, o) {
-            if e2.op().is_ok() {
-                leakage_note(c, &mut e2);
-                let ds: Vec<Diag> = e2.diags.drain(..).filter(|d| d.code == crate::checks::W_LEAKAGE_NODE).collect();
-                e.diags.extend(ds);
-            }
-        }
             th.add(&e, nn, &cur, &pin_i);
         }
     }
@@ -484,8 +521,11 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
             return Err(ds);
         }
         n_steps += 1;
-        if n_steps % 256 == 0 && run.tick(e.t / stop) {
-            return Err(run_state::cancelled());
+        if n_steps % 256 == 0 {
+            if run.tick(e.t / stop) {
+                return Err(run_state::cancelled());
+            }
+            run.serve(&w);
         }
         if n_steps % 1_000_000 == 0 {
             let per_step = (e.t - t_mark) / 1e6;

@@ -84,6 +84,24 @@ async function simulateTransfer(args: Record<string, unknown>, typed = false): P
   }
   return call<any>('simulate', args);
 }
+/** The transient in flight so far (packed.rs simulate_live): `{ t, series: [{name, unit, values}], engine, thinned }` with
+ *  Float64Array columns, or null while there is nothing yet (or in an older desktop build). `names` and `width` (the time
+ *  slice of the thinning, s) arm it: call once with them before the run starts, then without them to look again. */
+export async function simulateLive(names?: string[], width?: number): Promise<{ t: Float64Array; series: { name: string; unit: string; values: Float64Array }[]; engine: string; thinned: boolean } | null> {
+  try {
+    const r = await call<unknown>('simulate_live', names ? { names, width } : {});
+    if (!(r instanceof ArrayBuffer) || r.byteLength < 8) return null;
+    return (await import('./packed')).unpackResult(r, true);
+  } catch { return null; }
+}
+/** End the view of the run in flight (packed.rs keeps nothing after it). */
+export const simulateLiveStop = () => call<unknown>('simulate_live', { stop: true }).catch(() => null);
+/** A CSV written in pieces: the Save dialog and the first piece (`path`: a file in the temp folder instead of the dialog,
+ *  for the exe QA scripts). Resolves the path, or null on cancel. */
+export const csvBegin = async (text: string, suggestedName: string, path?: string) =>
+  remember(await call<string | null>('csv_begin', { text, suggestedName, directory: path ? undefined : await startDir(), ...(path ? { path } : {}) }));
+/** The next piece of a CSV that csvBegin started (`last` on the final one). */
+export const csvAppend = (path: string, text: string, last: boolean) => call<number>('csv_append', { path, text, last });
 /** Memory the system can give the app now (bytes); null where unknown or in an older desktop build. */
 export const memoryAvailable = () => call<number | null>('memory_available').catch(() => null);
 /** Progress of the ngspice run in flight (accurate-mode Simulate). `percent` is null until ngspice reports one. */

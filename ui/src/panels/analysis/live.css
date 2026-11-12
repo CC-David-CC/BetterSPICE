@@ -1,0 +1,2 @@
+/* the plot of a Simulate transient while it runs (live.ts): the chip in the tool bar that says so */
+.chip.an-live { margin-left: auto; flex: none; color: var(--accent-text); border-color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }

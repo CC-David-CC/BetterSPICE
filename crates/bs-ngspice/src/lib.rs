@@ -463,7 +463,76 @@ unsafe extern "C" fn cb_exit(status: c_int, _imm: bool, _quit: bool, _id: c_int,
     0
 }
 
+/// The points of the run in flight as they come (ngspice's SendData), for the desktop app's plot of the run so far.
+/// Off (the default) it costs one relaxed load per point.
+pub mod live {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Mutex;
+
+    /// One accepted point. `fresh`: the first point of a plot (a new run); `names` are the vectors as the result names
+    /// them (`V(OUT)`, `I(V1)`) with their unit, `values` their real parts in the same order; `scale` is the index of
+    /// the scale vector and `tran` true when that is `time`.
+    pub struct Point<'a> {
+        pub fresh: bool,
+        pub names: &'a [(String, String)],
+        pub scale: Option<usize>,
+        pub tran: bool,
+        pub values: &'a [f64],
+    }
+    pub type Sink = Box<dyn FnMut(&Point) + Send>;
+
+    pub(crate) static ON: AtomicBool = AtomicBool::new(false);
+    struct State {
+        sink: Sink,
+        names: Vec<(String, String)>,
+        scale: Option<usize>,
+        tran: bool,
+        values: Vec<f64>,
+    }
+    static SINK: Mutex<Option<State>> = Mutex::new(None);
+
+    /// Send every accepted point to `sink` from now on (None: stop). Replaces an earlier sink.
+    pub fn set(sink: Option<Sink>) {
+        let mut g = SINK.lock().unwrap_or_else(|e| e.into_inner());
+        ON.store(sink.is_some(), Ordering::Release);
+        *g = sink.map(|sink| State { sink, names: vec![], scale: None, tran: false, values: vec![] });
+    }
+
+    pub(crate) unsafe fn feed(a: &super::VecValuesAll) {
+        let mut g = SINK.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(s) = g.as_mut() else { return };
+        let n = a.veccount.max(0) as usize;
+        let fresh = a.vecindex <= 0 || s.names.len() != n;
+        if fresh {
+            s.names.clear();
+            s.scale = None;
+            s.tran = false;
+            for i in 0..n {
+                let v = *a.vecsa.add(i);
+                let raw = if v.is_null() { String::new() } else { super::cstr((*v).name) };
+                if !v.is_null() && (*v).is_scale && s.scale.is_none() {
+                    s.scale = Some(i);
+                    s.tran = raw.eq_ignore_ascii_case("time");
+                }
+                s.names.push(super::normalise_vec_name(&raw));
+            }
+        }
+        s.values.clear();
+        for i in 0..n {
+            let v = *a.vecsa.add(i);
+            s.values.push(if v.is_null() { f64::NAN } else { (*v).creal });
+        }
+        let State { sink, names, scale, tran, values } = s;
+        let p = Point { fresh, names, scale: *scale, tran: *tran, values };
+        // a panic must not cross into ngspice's C thread
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sink(&p)));
+    }
+}
+
 unsafe extern "C" fn cb_send_data(all: *mut VecValuesAll, _count: c_int, _id: c_int, _u: *mut c_void) -> c_int {
+    if live::ON.load(Ordering::Relaxed) && !all.is_null() {
+        live::feed(&*all);
+    }
     let Ok(guard) = shared().data_tx.lock() else { return 0 };
     let Some(tx) = guard.as_ref() else { return 0 };
     if all.is_null() {
