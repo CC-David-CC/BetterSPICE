@@ -489,7 +489,7 @@ async function stepNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): 
     analysisProgress.value = 0;
     const runs = await inParallel(values, lanes, async v => {
       const dv = withParam(d, id, key, v);
-      return withProbes(await nativeAnalysis('tran', tran, dv, probes, run), dv, probes, {});
+      return withProbes(await nativeAnalysis('tran', tran, dv, probes, run, false), dv, probes, {});
     }, n => { analysisProgress.value = n / values.length; }).catch(e => {
       run.over = true;
       D.simulateCancelGroup(run.group).catch(() => { /* an older desktop build: they run to their end */ });
@@ -510,7 +510,7 @@ async function stepNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): 
 async function fftNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): Promise<AnalysisResult> {
   const t0 = performance.now();
   if (!probes.length) return { kind: 'fft', waves: { t: new Float64Array(0), xUnit: 'Hz', xLog: true, series: [] }, elapsedMs: 0 };
-  const r = await withProbes(await nativeAnalysis('tran', tran, d, probes), d, probes, {});
+  const r = await withProbes(await nativeAnalysis('tran', tran, d, probes, undefined, false), d, probes, {});
   if (r.kind !== 'tran') throw new Error('The transient for the FFT returned no waveform.');
   const stop = parseEng(tran.stop ?? ''), from0 = parseEng(p.from ?? '');
   const from = Math.min(isFinite(from0) ? from0 : 0.1, (isFinite(stop) ? stop : Number(r.waves.t[r.waves.t.length - 1])) * 0.5);
@@ -526,7 +526,7 @@ async function fftNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): P
 
 /** One AC / DC sweep for a parameter step: native (ngspice) for a vendor-model circuit in the desktop app, else WASM. */
 async function sweepOnce(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[]): Promise<AnalysisResult | null> {
-  return accurateDesktop(d) ? orFitted(() => nativeAnalysis(kind, p, d, probes), async () => (await wasmSweep(kind, p, d, probes)) ?? ({ ...synthesize(kind, p), synthetic: true } as AnalysisResult)) : wasmSweep(kind, p, d, probes);
+  return accurateDesktop(d) ? orFitted(() => nativeAnalysis(kind, p, d, probes, undefined, false), async () => (await wasmSweep(kind, p, d, probes)) ?? ({ ...synthesize(kind, p), synthetic: true } as AnalysisResult)) : wasmSweep(kind, p, d, probes);
 }
 
 /** The waveforms from time `start` on. */
