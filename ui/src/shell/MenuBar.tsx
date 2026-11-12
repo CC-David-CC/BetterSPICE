@@ -24,7 +24,7 @@ function SubMenu({ label, kids, item }: { label: string; kids: Command[]; item: 
         <span class="ck" /><span>{label}</span><span class="msub-arrow">▸</span>
       </button>
       {pos && (
-        <div class="drop msub-drop" role="menu" aria-label={label} style={{ left: pos.left ? undefined : pos.x + 'px', right: pos.left ? (window.innerWidth - pos.x) + 'px' : undefined, top: Math.max(8, pos.y) + 'px' }}>
+        <div class="drop msub-drop" role="menu" aria-label={label} style={{ left: pos.left ? 'auto' : pos.x + 'px', right: pos.left ? (window.innerWidth - pos.x) + 'px' : undefined, top: Math.max(8, pos.y) + 'px' }}>
           {kids.map((k, i) => {
             const q = k.menuPath!.split('/');
             const prev = i > 0 ? kids[i - 1].menuPath!.split('/') : null;
