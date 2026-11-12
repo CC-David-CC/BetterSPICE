@@ -776,11 +776,16 @@ export function landsOnOtherNet(doc: BscDoc, ids: string[], f: PtMap): boolean {
 
 /** The rotation or mirror of the selection in place (see selectionMap). */
 function turnMap(doc: BscDoc, op: { op: 'rotate'; ids: string[]; dir?: 1 | -1 } | { op: 'mirror'; ids: string[] }): PtMap | null {
-  const pts = selectionPoints(doc, op.ids);
-  if (!pts.length) return null;
+  const all = selectionPoints(doc, op.ids);
+  if (!all.length) return null;
+  // graphics (text boxes) may sit on fractional points: the centre comes from the grid points alone, which a turn maps
+  // onto grid points, so it stays where it is and four turns are the identity (a centre rounded from the text boxes'
+  // corners moved with every turn and walked the selection 2 grid units per round)
+  const grid = all.filter(p => Number.isInteger(p[0]) && Number.isInteger(p[1]));
+  const whole = grid.length > 0;
+  const pts = whole ? grid : all;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
-  const whole = pts.every(p => Number.isInteger(p[0]) && Number.isInteger(p[1])); // graphics may sit on fractional points
   if (op.op === 'mirror') {
     // about the exact centre of the selection: x -> (x0 + x1) - x stays on the grid and mirroring twice is the identity
     const sx = whole ? x0 + x1 : 2 * Math.round((x0 + x1) / 2);
