@@ -64,6 +64,8 @@ export async function simulate(json: string, analysis: string, params: Record<st
 /** Long results come back as one binary buffer (simulate_packed: ~8 bytes per number instead of ~19 of JSON text,
  *  no JSON.parse of tens of MB); an older desktop build without that command answers through `simulate`. */
 let packedMissing = false;
+/** How the last big result came over (pieces, bytes, compressed or not, time): the exe checks read it. */
+export let lastTransfer: (import('./packed').TransferStats & { ms: number }) | null = null;
 async function simulateTransfer(args: Record<string, unknown>, typed = false): Promise<any> {
   if (!packedMissing) {
     try {
@@ -71,12 +73,17 @@ async function simulateTransfer(args: Record<string, unknown>, typed = false): P
       if (r instanceof ArrayBuffer) {
         const P = await import('./packed');
         const { runPhase } = await import('../state/runPhase');
-        // over 256 MB the reply is a ticket and the buffer comes in pieces: the Analysis view counts them
-        const whole = await P.fetchTicketed(r, async (id, offset, len) => {
+        // over 256 MB the reply is a ticket and the buffer comes in pieces: the Analysis view counts them. The pieces may
+        // come compressed when that is quicker (packed.ts); localStorage bs.xferZ = on / off forces it (the exe checks)
+        const zPref = (() => { try { return localStorage.getItem('bs.xferZ'); } catch { return null; } })();
+        const stats = {} as import('./packed').TransferStats;
+        const t0 = performance.now();
+        const whole = await P.fetchTicketed(r, async (id, offset, len, z) => {
           const total = Number(new DataView(r).getBigUint64(16, true));
           runPhase.value = { label: 'receiving the result', done: offset, total };
-          return call<ArrayBuffer>('simulate_chunk', { id, offset, len });
-        });
+          return call<ArrayBuffer>('simulate_chunk', z ? { id, offset, len, z } : { id, offset, len });
+        }, undefined, { z: zPref === 'on' ? true : zPref === 'off' ? false : undefined, stats });
+        if (whole) (globalThis as any).__bsLastTransfer = lastTransfer = { ...stats, ms: performance.now() - t0 };
         runPhase.value = { label: 'reading the result' };
         return P.unpackResult(whole ?? r, typed);
       }

@@ -23,6 +23,7 @@ import { listHover, plotHoverX, plotHot } from './waveLink';
 import type { Series } from './types';
 import { REF_PREFIX } from './reference';
 import { ScrubTrack } from './ScrubTrack';
+import { drawTraces, noteCpu, plotDrawing, plotGlStatus, plotMode, releaseSoon, type GlPane } from './plotGl';
 
 /** `series2`: traces on a second axis at the right (the live scope's currents over its voltages), own range `y2Range`. */
 export interface Pane { series: Series[]; yLabel?: string; yRange?: [number, number]; series2?: Series[]; y2Range?: [number, number];
@@ -50,6 +51,8 @@ export interface WaveViewProps {
   legend?: boolean;
   /** the visible x range changed (null = full range / following) */
   onRangeChange?: (r: [number, number] | null) => void;
+  /** tell onRangeChange only once the range has rested this many ms (a wheel zoom or a pan is many steps) */
+  rangeLag?: number;
   /** a legend entry is hovered (null when the pointer leaves) */
   onSeriesHover?: (name: string | null) => void;
   /** force the visible x range (e.g. a scope trigger); overrides zoom while set */
@@ -114,6 +117,7 @@ export const seriesColor = (el: Element, s: Series, i: number) => {
 
 export function WaveView(props: WaveViewProps) {
   theme.value; voltageColours.value; // redraw on theme change
+  const drawing = plotDrawing.value; // View > Plot drawing
   const { x, xUnit, xLog = false, panes, live = false, cursors = false, readout = true } = props;
   /** A scrolling plot's finished columns, per trace: the lowest and highest value of each column, by its absolute index
    *  (time / step). A column whose samples are all in never changes, so each frame computes only the new ones: scanning
@@ -125,7 +129,18 @@ export function WaveView(props: WaveViewProps) {
   const [size, setSize] = useState({ w: 600, h: 300 });
   const [xr, setXrState] = useState<Range | null>(null);
   /** zoom / pan to r (null = full range) and tell the owner (linked scopes follow it) */
-  const setXr = (r: Range | null) => { setXrState(r); props.onRangeChange?.(r); if (props.fitY) { setYr([]); setYr2([]); } };
+  const setXr = (r: Range | null) => { setXrState(r); tellRange(r); if (props.fitY) { setYr([]); setYr2([]); } };
+  /** the owner hears of a zoom or pan at once, or (rangeLag) once it rests for that long: the Analysis view redraws its
+   *  whole panel for a new range, which at every wheel step cost more than drawing the plot */
+  const rangeTimer = useRef<{ t: ReturnType<typeof setTimeout> | null; r: Range | null }>({ t: null, r: null });
+  const tellRange = (r: Range | null) => {
+    const lag = props.rangeLag ?? 0, q = rangeTimer.current;
+    if (q.t) { clearTimeout(q.t); q.t = null; }
+    if (!lag) { props.onRangeChange?.(r); return; }
+    q.r = r;
+    q.t = setTimeout(() => { q.t = null; props.onRangeChange?.(q.r); }, lag);
+  };
+  useEffect(() => () => { const q = rangeTimer.current; if (q.t) { clearTimeout(q.t); q.t = null; } }, []);
   const [yr, setYr] = useState<(Range | null)[]>([]);
   /** the same for the right-hand axis (series2): a box zoom zooms both axes of its pane */
   const [yr2, setYr2] = useState<(Range | null)[]>([]);
@@ -222,7 +237,7 @@ export function WaveView(props: WaveViewProps) {
   }
   /** the pointer over the plot (px) or off it; a linked plot also tells the signal list the x under it */
   const hover = (p: [number, number] | null) => { setHov(p); if (props.linked) plotHoverX.value = p ? toX(p[0]) : null; };
-  useEffect(() => () => { if (props.linked) { plotHoverX.value = null; } }, []);
+  useEffect(() => () => { if (props.linked) { plotHoverX.value = null; releaseSoon(); } }, []);
 
   // ---------- draw ----------
   // The grid, axes and traces (the costly part) are drawn once into an off-screen canvas and kept while nothing they depend
@@ -362,8 +377,30 @@ export function WaveView(props: WaveViewProps) {
     };
 
     // ----- the part that stays while nothing changes
+    // The Analysis plot's traces on the graphics card (plotGl.ts): drawn into its own canvas and copied in over the grid,
+    // or null when this frame is drawn by paintOne (no WebGL2, a reference trace, a zoom float32 cannot resolve ...)
+    const glTraces = (): HTMLCanvasElement | null => {
+      if (!props.linked || props.scrolling || n < 2) return null;
+      if (plotMode() === 'cpu') { noteCpu('the processor is chosen (View > Plot drawing)'); return null; }
+      if (geo.some(q => q.onAxis.some(([s]) => s.ref))) return null;
+      const glPanes: GlPane[] = geo.map(q => ({
+        clip: [PAD_L, q.top, plotW, paneH],
+        traces: q.onAxis.map(([s, ci], k) => {
+          const sec = k >= q.p.series.length;
+          return { values: s.values, color: seriesColor(el, s, ci), y0: sec ? q.z0 : q.y0, y1: sec ? q.z1 : q.y1, top: q.top, h: paneH };
+        }),
+      }));
+      const base = { x, n, cw, ch, dpr, panes: glPanes, lw: 1.5, minH: 1.5 };
+      if (bars) { const q = getCols(); return drawTraces({ ...base, bars: { xe: q.xe, idx: q.idx, left: PAD_L } }); }
+      const px = new Float64Array(i1 - k0);
+      for (let k = k0; k < i1; k++) px[k - k0] = toPx(Number(x[k]));
+      return drawTraces({ ...base, line: { k0, i1, px } });
+    };
     const paintBase = (g: CanvasRenderingContext2D) => {
       g.fillStyle = cBg; g.fillRect(0, 0, size.w, size.h);
+      const glc = glTraces();
+      // (how the traces were drawn and why, for the checks: plotGl.ts)
+      c.dataset.gl = glc ? '1' : '0'; c.dataset.glInfo = glc || props.linked ? plotGlStatus.peek() : '';
       g.font = '500 10px Barlow, sans-serif'; g.textBaseline = 'middle';
       geo.forEach(({ p, top, y0, y1, z0, z1, s2, toPy, toPy2, onAxis }, pi) => {
         g.strokeStyle = cRule; g.lineWidth = 1;
@@ -404,10 +441,13 @@ export function WaveView(props: WaveViewProps) {
           { let last = -Infinity; for (const t of zt.filter(in2).sort((a, b) => toPy2(a) - toPy2(b))) { const ty = toPy2(t); if (ty - last < 12) continue; last = ty; g.fillText(eng(t, u2, zd), PAD_L + plotW + 6, ty); } }
         }
         // series
+        if (glc) return;
         g.save(); g.beginPath(); g.rect(PAD_L, top, plotW, paneH); g.clip();
         for (const [s, ci, tp] of onAxis) paintOne(g, s, ci, tp, false);
         g.restore();
       });
+      // (the panes do not overlap: their traces go in over every pane's grid at once)
+      if (glc) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(glc, 0, 0); g.restore(); }
       // x labels
       g.fillStyle = cMuted; g.textAlign = 'center'; g.textBaseline = 'middle';
       const by = size.h - PAD_B / 2;
@@ -500,7 +540,7 @@ export function WaveView(props: WaveViewProps) {
     };
 
     if (props.linked) {
-      const key = [objId(x), objId(panes), objId(props.marks), size.w, size.h, dpr, vx[0], vx[1], geo.map(q => `${q.y0},${q.y1},${q.z0},${q.z1}`).join(';'), theme.value, voltageColours.value, xLog ? 1 : 0, off, n, padR, fontTick].join('|');
+      const key = [objId(x), objId(panes), objId(props.marks), size.w, size.h, dpr, vx[0], vx[1], geo.map(q => `${q.y0},${q.y1},${q.z0},${q.z1}`).join(';'), theme.value, voltageColours.value, xLog ? 1 : 0, off, n, padR, fontTick, drawing].join('|');
       const bc = baseCv.current ?? (baseCv.current = c.ownerDocument.createElement('canvas'));
       if (key !== baseKey.current || bc.width !== cw || bc.height !== ch) {
         bc.width = cw; bc.height = ch;

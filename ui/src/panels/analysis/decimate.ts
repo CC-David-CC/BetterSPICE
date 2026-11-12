@@ -2,7 +2,7 @@
 // skipped (they cannot be drawn), NaN fails every comparison and is skipped too.
 type Arr = ArrayLike<number>;
 
-interface Pyramid { levels: { block: number; min: Float32Array; max: Float32Array }[]; n: number; sig: number }
+interface Pyramid { levels: { block: number; min: Float32Array; max: Float32Array }[]; n: number; sig: number; /** a finite value float32 cannot hold (|x| > 3.4e38) */ wide: boolean }
 const cache = new WeakMap<object, Pyramid>();
 const FACTOR = 8;
 
@@ -19,6 +19,8 @@ function signature(v: Arr): number {
 function build(v: Arr): Pyramid {
   const levels: Pyramid['levels'] = [];
   let srcMin: Arr = v, srcMax: Arr = v, block = 1;
+  let wide = false;
+  for (let i = 0; i < v.length; i++) { const a = v[i]; if ((a > F32_MAX || a < -F32_MAX) && a !== Infinity && a !== -Infinity) { wide = true; break; } }
   while (srcMin.length > 64) {
     const n = Math.ceil(srcMin.length / FACTOR);
     const mn = new Float32Array(n), mx = new Float32Array(n);
@@ -32,11 +34,11 @@ function build(v: Arr): Pyramid {
     levels.push({ block, min: mn, max: mx });
     srcMin = mn; srcMax = mx;
   }
-  return { levels, n: v.length, sig: signature(v) };
+  return { levels, n: v.length, sig: signature(v), wide };
 }
 
 export function pyramid(v: Arr): Pyramid {
-  if (typeof v !== 'object') return { levels: [], n: 0, sig: 0 };
+  if (typeof v !== 'object') return { levels: [], n: 0, sig: 0, wide: false };
   let p = cache.get(v as object);
   if (!p || p.n !== v.length || p.sig !== signature(v)) { p = build(v); cache.set(v as object, p); }
   return p;
@@ -56,10 +58,53 @@ export function rangeMinMax(v: Arr, i0: number, i1: number): [number, number] {
   if (L < 0) { for (let i = i0; i < i1; i++) { const a = v[i]; if (a < lo && a !== -Infinity) lo = a; if (a > hi && a !== Infinity) hi = a; } return [lo, hi]; }
   const { block, min, max } = p.levels[L];
   const b0 = Math.ceil(i0 / block), b1 = Math.floor(i1 / block);
-  for (let i = i0; i < b0 * block; i++) { const a = v[i]; if (a < lo && a !== -Infinity) lo = a; if (a > hi && a !== Infinity) hi = a; }
-  for (let b = b0; b < b1; b++) { if (min[b] < lo) lo = min[b]; if (max[b] > hi) hi = max[b]; }
-  for (let i = b1 * block; i < i1; i++) { const a = v[i]; if (a < lo && a !== -Infinity) lo = a; if (a > hi && a !== Infinity) hi = a; }
-  return [lo, hi];
+  // The ragged ends hold up to a block of samples each. Their extremes are found exactly with the finer levels passing
+  // over blocks that cannot hold one (exactInto); a scan of every sample stays for values float32 cannot hold (the
+  // pyramid does not see them) and for an extreme of zero (of 0 and -0 the first one in the record wins).
+  const ends = (exact: boolean): [number, number] => {
+    const acc = { lo, hi };
+    if (exact) exactInto(v, p.levels, L - 1, i0, b0 * block, acc);
+    else for (let i = i0; i < b0 * block; i++) { const a = v[i]; if (a < acc.lo && a !== -Infinity) acc.lo = a; if (a > acc.hi && a !== Infinity) acc.hi = a; }
+    for (let b = b0; b < b1; b++) { if (min[b] < acc.lo) acc.lo = min[b]; if (max[b] > acc.hi) acc.hi = max[b]; }
+    if (exact) exactInto(v, p.levels, L - 1, b1 * block, i1, acc);
+    else for (let i = b1 * block; i < i1; i++) { const a = v[i]; if (a < acc.lo && a !== -Infinity) acc.lo = a; if (a > acc.hi && a !== Infinity) acc.hi = a; }
+    return [acc.lo, acc.hi];
+  };
+  if (p.wide) return ends(false);
+  const r = ends(true);
+  return r[0] === 0 || r[1] === 0 ? ends(false) : r;
+}
+
+const F32_MAX = 3.4028234663852886e38;
+/** Bound of |x - f32(x)| for a pyramid entry f32(x) (round to nearest: half an ulp; float32 has 24 bits). */
+const f32Slack = (f: number) => Math.abs(f) * 2 ** -23 + 1e-45;
+/** The finite extremes of v[a, b) into acc, as a scan of every sample finds them, using pyramid levels 0 .. k: the
+ *  blocks whose stored min or max is the best are looked into first, then every block whose stored min and max
+ *  (float32, within f32Slack of its samples' true ones) leave room for a better sample. The extremes are the same
+ *  numbers; only which of two equal zeros (0 and -0) comes first could differ, and rangeMinMax scans every sample when
+ *  an extreme is zero. */
+function exactInto(v: Arr, levels: Pyramid['levels'], k: number, a: number, b: number, acc: { lo: number; hi: number }): void {
+  if (k < 0 || b - a < 64) {
+    for (let i = a; i < b; i++) { const x = v[i]; if (x < acc.lo && x !== -Infinity) acc.lo = x; if (x > acc.hi && x !== Infinity) acc.hi = x; }
+    return;
+  }
+  const { block, min, max } = levels[k];
+  const c0 = Math.ceil(a / block), c1 = Math.floor(b / block);
+  if (c1 <= c0) { exactInto(v, levels, k - 1, a, b, acc); return; }
+  let cl = c0, ch = c0;
+  for (let c = c0 + 1; c < c1; c++) { if (min[c] < min[cl]) cl = c; if (max[c] > max[ch]) ch = c; }
+  exactInto(v, levels, k - 1, cl * block, (cl + 1) * block, acc);
+  if (ch !== cl) exactInto(v, levels, k - 1, ch * block, (ch + 1) * block, acc);
+  exactInto(v, levels, k - 1, a, c0 * block, acc);
+  for (let c = c0; c < c1; c++) {
+    if (c === cl || c === ch) continue;
+    const mn = min[c], mx = max[c];
+    // (an empty or non-finite entry proves nothing: look inside)
+    const lowerIn = !(mn - f32Slack(mn) >= acc.lo) || mn === Infinity;
+    const higherIn = !(mx + f32Slack(mx) <= acc.hi) || mx === -Infinity;
+    if (lowerIn || higherIn) exactInto(v, levels, k - 1, c * block, (c + 1) * block, acc);
+  }
+  exactInto(v, levels, k - 1, c1 * block, b, acc);
 }
 
 /** First index with x[i] >= target (x ascending). */

@@ -28,28 +28,68 @@ pub fn pack(v: &Value) -> Vec<u8> {
 
 /// The packed buffer of `v`, whose `{"$col": k}` markers stand for `cols[k]` (bs_cols). Each column is written once
 /// (a cloned marker points at the same numbers) and freed as soon as it is in the buffer.
-pub fn pack_cols(v: &Value, mut cols: Vec<Vec<f64>>) -> Vec<u8> {
-    enum Part {
-        Inline(Vec<f64>),
-        Col(usize),
+pub fn pack_cols(v: &Value, cols: Vec<Vec<f64>>) -> Vec<u8> {
+    write(plan(v, cols))
+}
+
+/// The packed buffer of a plan, each part freed once it is in.
+fn write(plan: Plan) -> Vec<u8> {
+    let mut out = Vec::with_capacity(plan.head.len() + plan.total * 8);
+    out.extend_from_slice(&plan.head);
+    for xs in plan.parts {
+        put_le(&mut out, &xs);
     }
+    out
+}
+
+/// `simulate_packed`'s reply: the packed buffer, or for one over [`CHUNK`] a ticket whose pieces are written from the
+/// columns as the page asks for them (the numbers are never copied into a second buffer of the result's size).
+fn pack_or_ticket(v: &Value, cols: Vec<Vec<f64>>) -> Vec<u8> {
+    let plan = plan(v, cols);
+    let total = plan.head.len() + plan.total * 8;
+    if total <= CHUNK { write(plan) } else { ticket_for(held(plan)) }
+}
+
+/// A plan kept for its pieces: where each part starts in the packed buffer.
+fn held(plan: Plan) -> Held {
+    let mut starts = Vec::with_capacity(plan.parts.len());
+    let mut at = plan.head.len();
+    for xs in &plan.parts {
+        starts.push(at);
+        at += xs.len() * 8;
+    }
+    Held::Plan { head: plan.head, parts: plan.parts, starts, total: at, sent: 0 }
+}
+
+/// A packed result before its numbers are written: the bytes up to the f64 block ("BSP1", header, padding) and the
+/// number arrays in the order they follow it (the result's columns moved in, never copied).
+struct Plan {
+    head: Vec<u8>,
+    parts: Vec<Vec<f64>>,
+    /// numbers in all parts
+    total: usize,
+}
+
+fn plan(v: &Value, mut cols: Vec<Vec<f64>>) -> Plan {
     struct W<'a> {
-        parts: Vec<Part>,
+        parts: Vec<Vec<f64>>,
         at: usize,
         placed: HashMap<usize, usize>,
-        cols: &'a [Vec<f64>],
+        cols: &'a mut [Vec<f64>],
+        /// the length of each column (it moves into `parts` at its first marker)
+        lens: Vec<usize>,
     }
     fn walk(v: &Value, w: &mut W) -> Value {
         match v {
             Value::Object(m) if m.len() == 1 && m.contains_key(bs_cols::KEY) => {
                 let k = m[bs_cols::KEY].as_u64().unwrap_or(u64::MAX) as usize;
-                let Some(n) = w.cols.get(k).map(|c| c.len()) else { return Value::Array(vec![]) };
+                let Some(n) = w.lens.get(k).copied() else { return Value::Array(vec![]) };
                 let first = match w.placed.get(&k) {
                     Some(f) => *f,
                     None => {
                         let f = w.at;
                         w.at += n;
-                        w.parts.push(Part::Col(k));
+                        w.parts.push(std::mem::take(&mut w.cols[k]));
                         w.placed.insert(k, f);
                         f
                     }
@@ -59,7 +99,7 @@ pub fn pack_cols(v: &Value, mut cols: Vec<Vec<f64>>) -> Vec<u8> {
             Value::Array(a) if a.len() >= MIN_PACK && a.iter().all(|x| x.is_number()) => {
                 let first = w.at;
                 w.at += a.len();
-                w.parts.push(Part::Inline(a.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect()));
+                w.parts.push(a.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect());
                 json!({ "$f64": [first, a.len()] })
             }
             Value::Array(a) => Value::Array(a.iter().map(|x| walk(x, w)).collect()),
@@ -67,35 +107,87 @@ pub fn pack_cols(v: &Value, mut cols: Vec<Vec<f64>>) -> Vec<u8> {
             other => other.clone(),
         }
     }
-    let (header, parts, total) = {
-        let mut w = W { parts: vec![], at: 0, placed: HashMap::new(), cols: &cols };
-        let h = walk(v, &mut w);
-        (serde_json::to_vec(&h).unwrap_or_else(|_| b"null".to_vec()), w.parts, w.at)
-    };
+    let lens = cols.iter().map(|c| c.len()).collect();
+    let mut w = W { parts: vec![], at: 0, placed: HashMap::new(), cols: &mut cols, lens };
+    let h = walk(v, &mut w);
+    let (parts, total) = (w.parts, w.at);
+    let header = serde_json::to_vec(&h).unwrap_or_else(|_| b"null".to_vec());
     let data = (8 + header.len()).div_ceil(8) * 8;
-    let mut out = Vec::with_capacity(data + total * 8);
-    out.extend_from_slice(b"BSP1");
-    out.extend_from_slice(&(header.len() as u32).to_le_bytes());
-    out.extend_from_slice(&header);
-    out.resize(data, 0);
-    let put = |out: &mut Vec<u8>, xs: &[f64]| {
-        for x in xs {
-            out.extend_from_slice(&x.to_le_bytes());
+    let mut head = Vec::with_capacity(data);
+    head.extend_from_slice(b"BSP1");
+    head.extend_from_slice(&(header.len() as u32).to_le_bytes());
+    head.extend_from_slice(&header);
+    head.resize(data, 0);
+    Plan { head, parts, total }
+}
+
+/// The little-endian bytes of `xs` (on a little-endian machine, the numbers' own memory).
+fn le_bytes(xs: &[f64]) -> std::borrow::Cow<'_, [u8]> {
+    #[cfg(target_endian = "little")]
+    {
+        // SAFETY: an f64 is 8 plain bytes with no padding and no invalid patterns; the slice covers exactly xs's memory
+        std::borrow::Cow::Borrowed(unsafe { std::slice::from_raw_parts(xs.as_ptr() as *const u8, std::mem::size_of_val(xs)) })
+    }
+    #[cfg(not(target_endian = "little"))]
+    {
+        std::borrow::Cow::Owned(xs.iter().flat_map(|x| x.to_le_bytes()).collect())
+    }
+}
+
+fn put_le(out: &mut Vec<u8>, xs: &[f64]) {
+    out.extend_from_slice(&le_bytes(xs));
+}
+
+/// A result too big for one reply, kept until the page has fetched it: as one buffer, or (a run's result) as the plan
+/// each piece is written from, so its numbers are never held twice (a 430 MB run used to be its columns plus the
+/// 430 MB buffer packed from them). The parts the page has received are freed piece by piece.
+enum Held {
+    /// (the tests' tickets of plain bytes)
+    #[cfg(test)]
+    Bytes(Vec<u8>),
+    Plan { head: Vec<u8>, parts: Vec<Vec<f64>>, starts: Vec<usize>, total: usize, sent: usize },
+}
+
+impl Held {
+    fn len(&self) -> usize {
+        match self {
+            #[cfg(test)]
+            Held::Bytes(b) => b.len(),
+            Held::Plan { total, .. } => *total,
         }
-    };
-    for p in parts {
-        match p {
-            Part::Inline(xs) => put(&mut out, &xs),
-            Part::Col(k) => {
-                put(&mut out, &cols[k]);
-                cols[k] = Vec::new();
+    }
+    /// Bytes [o, end) of the packed buffer.
+    fn piece(&mut self, o: usize, end: usize) -> Result<Vec<u8>, String> {
+        match self {
+            #[cfg(test)]
+            Held::Bytes(b) => Ok(b[o..end].to_vec()),
+            Held::Plan { head, parts, starts, sent, .. } => {
+                if o < *sent {
+                    return Err(format!("Bytes from {o} were already sent (the pieces come in order)."));
+                }
+                let mut out = Vec::with_capacity(end - o);
+                if o < head.len() {
+                    out.extend_from_slice(&head[o..end.min(head.len())]);
+                }
+                for (p, xs) in parts.iter_mut().enumerate() {
+                    let (a, b) = (starts[p], starts[p] + xs.len() * 8);
+                    if b <= o || a >= end || xs.is_empty() {
+                        continue;
+                    }
+                    out.extend_from_slice(&le_bytes(xs)[o.max(a) - a..end.min(b) - a]);
+                    // received whole: freed
+                    if b <= end {
+                        *xs = Vec::new();
+                    }
+                }
+                *sent = end;
+                Ok(out)
             }
         }
     }
-    out
 }
 
-static PENDING: Mutex<Option<HashMap<u64, Vec<u8>>>> = Mutex::new(None);
+static PENDING: Mutex<Option<HashMap<u64, Held>>> = Mutex::new(None);
 
 /// The wrap-up of the run in flight after the simulator is done: its result being packed for the window (the app's
 /// progress shows it as the last step instead of a spinner on a full bar). Cleared when the reply is ready.
@@ -117,9 +209,16 @@ static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1)
 const MAX_TICKETS: usize = 16;
 
 /// A buffer too big for one reply is kept here and a ticket goes back instead.
+#[cfg(test)]
 fn ticket(bytes: Vec<u8>) -> Vec<u8> {
+    ticket_for(Held::Bytes(bytes))
+}
+
+/// The ticket "BSPC" | u32 flags | u64 id | u64 length for `held`. Flags bit 0: pieces can come compressed
+/// (`simulate_chunk` with `z`).
+fn ticket_for(held: Held) -> Vec<u8> {
     let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let len = bytes.len() as u64;
+    let len = held.len() as u64;
     let mut g = PENDING.lock().unwrap_or_else(|e| e.into_inner());
     let m = g.get_or_insert_with(HashMap::new);
     // parallel runs (a parameter step) each have a ticket the page is still fetching: keep them, and only drop the
@@ -128,36 +227,94 @@ fn ticket(bytes: Vec<u8>) -> Vec<u8> {
         let Some(oldest) = m.keys().min().copied() else { break };
         m.remove(&oldest);
     }
-    m.insert(id, bytes);
+    m.insert(id, held);
     let mut t = Vec::with_capacity(24);
     t.extend_from_slice(b"BSPC");
-    t.extend_from_slice(&0u32.to_le_bytes());
+    t.extend_from_slice(&1u32.to_le_bytes());
     t.extend_from_slice(&id.to_le_bytes());
     t.extend_from_slice(&len.to_le_bytes());
     t
 }
 
 /// One piece of a ticketed buffer: up to `len` bytes (at most [`CHUNK`]) from `offset`. The buffer is freed after the
-/// piece that reaches its end, or with `last: true`.
+/// piece that reaches its end, or with `last: true`. `z: true` sends the piece compressed ([`deflate_piece`]).
 #[tauri::command]
-pub fn simulate_chunk(id: u64, offset: u64, len: u64, last: Option<bool>) -> Result<tauri::ipc::Response, String> {
-    chunk(id, offset, len, last).map(tauri::ipc::Response::new)
+pub async fn simulate_chunk(id: u64, offset: u64, len: u64, last: Option<bool>, z: Option<bool>) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let piece = chunk(id, offset, len, last)?;
+        Ok(if z == Some(true) { deflate_piece(&piece) } else { piece })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map(tauri::ipc::Response::new)
 }
 
 fn chunk(id: u64, offset: u64, len: u64, last: Option<bool>) -> Result<Vec<u8>, String> {
     let mut g = PENDING.lock().unwrap_or_else(|e| e.into_inner());
     let m = g.get_or_insert_with(HashMap::new);
-    let Some(b) = m.get(&id) else { return Err(format!("No result {id} is waiting (a newer run replaced it).")) };
+    let Some(b) = m.get_mut(&id) else { return Err(format!("No result {id} is waiting (a newer run replaced it).")) };
     let (o, n) = (offset as usize, (len as usize).min(CHUNK));
     if o > b.len() {
         return Err(format!("Offset {o} is past the end of result {id} ({} bytes).", b.len()));
     }
     let end = (o + n).min(b.len());
-    let piece = b[o..end].to_vec();
+    let piece = b.piece(o, end)?;
     if end == b.len() || last == Some(true) {
         m.remove(&id);
     }
     Ok(piece)
+}
+
+/// Bytes per independently compressed block of a piece.
+const ZBLOCK: usize = 4 << 20;
+
+/// A piece compressed for the trip to the page, its blocks on all cores but one (raw deflate, level 1):
+///   "BSZ1" | u32 block count | u32 microseconds spent compressing | per block: u32 length, u32 compressed length
+///   (0: stored as it is) | the blocks
+/// A block that would shrink by less than an eighth is stored as it is (inflating it would cost the page more than
+/// carrying it). packed.ts `inflatePiece` gives back the identical bytes.
+pub fn deflate_piece(raw: &[u8]) -> Vec<u8> {
+    let t0 = std::time::Instant::now();
+    let blocks: Vec<&[u8]> = raw.chunks(ZBLOCK).collect();
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).saturating_sub(1).clamp(1, 16).min(blocks.len().max(1));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let slots: Vec<Mutex<Option<Vec<u8>>>> = (0..blocks.len()).map(|_| Mutex::new(None)).collect();
+    std::thread::scope(|sc| {
+        for _ in 0..threads {
+            sc.spawn(|| loop {
+                let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(b) = blocks.get(k) else { break };
+                *slots[k].lock().unwrap_or_else(|e| e.into_inner()) = deflate_block(b);
+            });
+        }
+    });
+    let outs: Vec<Option<Vec<u8>>> = slots.into_iter().map(|s| s.into_inner().unwrap_or_else(|e| e.into_inner())).collect();
+    let body: usize = blocks.iter().zip(&outs).map(|(b, z)| z.as_ref().map_or(b.len(), |z| z.len())).sum();
+    let mut out = Vec::with_capacity(12 + 8 * blocks.len() + body);
+    out.extend_from_slice(b"BSZ1");
+    out.extend_from_slice(&(blocks.len() as u32).to_le_bytes());
+    // (the page weighs compressing against carrying the bytes as they are: packed.ts fetchTicketed)
+    out.extend_from_slice(&(t0.elapsed().as_micros().min(u32::MAX as u128) as u32).to_le_bytes());
+    for (b, z) in blocks.iter().zip(&outs) {
+        out.extend_from_slice(&(b.len() as u32).to_le_bytes());
+        out.extend_from_slice(&(z.as_ref().map_or(0, |z| z.len()) as u32).to_le_bytes());
+    }
+    for (b, z) in blocks.iter().zip(&outs) {
+        out.extend_from_slice(z.as_deref().unwrap_or(b));
+    }
+    out
+}
+
+/// One block as raw deflate at level 1, or None when that saves less than an eighth.
+fn deflate_block(b: &[u8]) -> Option<Vec<u8>> {
+    use flate2::{Compress, Compression, FlushCompress, Status};
+    let mut c = Compress::new(Compression::fast(), false);
+    let room = b.len() - b.len() / 8;
+    let mut out = Vec::with_capacity(room);
+    match c.compress_vec(b, &mut out, FlushCompress::Finish) {
+        Ok(Status::StreamEnd) if out.len() < room => Some(out),
+        _ => None,
+    }
 }
 
 /// Memory the system can give this process now (bytes), for the note before a big run; null where unknown.
@@ -246,9 +403,9 @@ pub async fn simulate_packed(
         wrap_set(Some("packing the result"));
         let cols = scope.take();
         drop(scope);
-        let b = pack_cols(&v, cols);
+        let out = pack_or_ticket(&v, cols);
         wrap_set(None);
-        Ok(if b.len() > CHUNK { ticket(b) } else { b })
+        Ok(out)
     })
     .await
     .unwrap_or_else(|e| Err(crate::commands::worker_crashed(e)))?;
@@ -1002,5 +1159,213 @@ R1 vcc vee 10k
         let ib = u64::from_le_bytes(b[8..16].try_into().unwrap());
         assert_eq!(chunk(ia, 0, 100, None).unwrap(), vec![1u8; 100], "the older ticket was dropped by the newer one");
         assert_eq!(chunk(ib, 0, 200, None).unwrap(), vec![2u8; 200]);
+    }
+
+    /// `deflate_piece` undone (the page does this with DecompressionStream in packed.ts `inflatePiece`).
+    fn inflate_piece(z: &[u8]) -> Vec<u8> {
+        assert_eq!(&z[..4], b"BSZ1");
+        let n = u32::from_le_bytes(z[4..8].try_into().unwrap()) as usize;
+        let mut at = 12 + 8 * n;
+        let mut out = vec![];
+        for k in 0..n {
+            let raw = u32::from_le_bytes(z[12 + 8 * k..16 + 8 * k].try_into().unwrap()) as usize;
+            let zl = u32::from_le_bytes(z[16 + 8 * k..20 + 8 * k].try_into().unwrap()) as usize;
+            if zl == 0 {
+                out.extend_from_slice(&z[at..at + raw]);
+                at += raw;
+            } else {
+                let mut d = flate2::Decompress::new(false);
+                let mut o = Vec::with_capacity(raw);
+                d.decompress_vec(&z[at..at + zl], &mut o, flate2::FlushDecompress::Finish).unwrap();
+                assert_eq!(o.len(), raw);
+                out.extend(o);
+                at += zl;
+            }
+        }
+        assert_eq!(at, z.len());
+        out
+    }
+
+    /// A run's result as a scoped Value plus its columns, and the same packed in one buffer.
+    fn scoped_rc(stop: f64) -> (Value, Vec<Vec<f64>>, Vec<u8>) {
+        let _one = crate::commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let doc = r#"{"bsc":1,"name":"rc","parts":[{"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":1,"freq":1000}},
+            {"id":"R1","type":"res","pins":[[0,0],[8,0]],"p":{"r":1000}},{"id":"C1","type":"cap","pins":[[8,0],[8,4]],"p":{"c":1e-7}},
+            {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[[0,4,8,4]],"labels":[{"name":"OUT","at":[8,0]}],"probes":[]}"#;
+        let p = json!({"stop": stop, "maxStep": 1e-6});
+        let scope = bs_cols::Scope::open();
+        let v = crate::commands::simulate_blocking(doc, "tran", &p, None).unwrap();
+        let cols = scope.take();
+        drop(scope);
+        let whole = pack_cols(&v, cols.clone());
+        (v, cols, whole)
+    }
+
+    #[test]
+    fn a_ticket_written_from_the_columns_gives_the_same_bytes_raw_and_compressed() {
+        let (v, cols, whole) = scoped_rc(2e-3);
+        assert_eq!(unpack(&whole).unwrap()["t"].as_array().unwrap().len(), cols[0].len());
+        // as a held plan (what simulate_packed keeps for a result over CHUNK), read in odd pieces
+        let p1 = plan(&v, cols.clone());
+        let total = p1.head.len() + p1.total * 8;
+        assert_eq!(total, whole.len());
+        let t = ticket_for(held(p1));
+        assert_eq!(u32::from_le_bytes(t[4..8].try_into().unwrap()), 1, "the ticket says pieces may come compressed");
+        let id = u64::from_le_bytes(t[8..16].try_into().unwrap());
+        assert_eq!(u64::from_le_bytes(t[16..24].try_into().unwrap()) as usize, total);
+        let mut got = vec![];
+        let mut k = 0;
+        while got.len() < total {
+            let o = got.len() as u64;
+            let piece = chunk(id, o, 777 + 13 * k, None).unwrap();
+            if k % 2 == 1 {
+                // the compressed form of the same piece
+                assert_eq!(inflate_piece(&deflate_piece(&piece)), piece);
+            }
+            got.extend(piece);
+            k += 1;
+        }
+        assert_eq!(got, whole, "the pieces are the packed buffer, byte for byte");
+        assert!(chunk(id, 0, 10, None).is_err(), "freed after the last piece");
+        // pieces come in order: one already sent is refused, not served from freed columns
+        let t2 = ticket_for(held(plan(&v, cols)));
+        let id2 = u64::from_le_bytes(t2[8..16].try_into().unwrap());
+        chunk(id2, 0, 5000, None).unwrap();
+        assert!(chunk(id2, 0, 10, None).is_err());
+        let _ = chunk(id2, 5000, 10, Some(true));
+    }
+
+    #[test]
+    fn compressed_pieces_round_trip_every_kind_of_block() {
+        // compressible (a time axis), incompressible (noise) and empty pieces, across block edges
+        let t: Vec<f64> = (0..1_200_000).map(|i| i as f64 * 1e-8).collect();
+        let mut x: u64 = 0x9E3779B97F4A7C15;
+        let noise: Vec<u8> = (0..(ZBLOCK + 12345))
+            .map(|_| {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                x as u8
+            })
+            .collect();
+        for raw in [le_bytes(&t).to_vec(), noise, vec![], vec![7u8; 3]] {
+            let z = deflate_piece(&raw);
+            assert_eq!(inflate_piece(&z), raw);
+        }
+        let z = deflate_piece(&le_bytes(&t));
+        assert!(z.len() < t.len() * 8, "a time axis shrinks ({} of {} bytes)", z.len(), t.len() * 8);
+    }
+
+    /// Peak private bytes and peak working set of this process (Windows), for the memory checks below.
+    #[cfg(windows)]
+    fn peak_mem() -> (u64, u64) {
+        #[repr(C)]
+        struct Pmc {
+            cb: u32,
+            faults: u32,
+            peak_ws: usize,
+            ws: usize,
+            a: usize,
+            b: usize,
+            c: usize,
+            d: usize,
+            pagefile: usize,
+            peak_pagefile: usize,
+        }
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetCurrentProcess() -> isize;
+            fn K32GetProcessMemoryInfo(p: isize, m: *mut Pmc, cb: u32) -> i32;
+        }
+        let mut m = Pmc { cb: std::mem::size_of::<Pmc>() as u32, faults: 0, peak_ws: 0, ws: 0, a: 0, b: 0, c: 0, d: 0, pagefile: 0, peak_pagefile: 0 };
+        // SAFETY: a PROCESS_MEMORY_COUNTERS of the right size for the current process's pseudo handle
+        unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut m, m.cb) };
+        (m.peak_pagefile as u64, m.peak_ws as u64)
+    }
+    #[cfg(not(windows))]
+    fn peak_mem() -> (u64, u64) {
+        (0, 0)
+    }
+
+    /// What a big result costs on its way to the page: the class-D amplifier 20 ms / 10 ns, every signal (about
+    /// 430 MB): the run, the peak memory, packing, and the compressed pieces (size, time). With BIG_OUT=<dir> it also
+    /// writes the packed buffer and its compressed pieces there (for the page-side timing of packed.ts).
+    /// `cargo test --release -p betterspice -- --ignored big_result_cost --nocapture --test-threads 1`
+    #[test]
+    #[ignore]
+    fn big_result_cost() {
+        let _one = crate::commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let path = std::path::Path::new("..").join("examples/audio/class-d-amplifier-half-bridge.bsc");
+        let text = std::fs::read_to_string(&path).unwrap();
+        let stop: f64 = std::env::var("BIG_STOP").ok().and_then(|s| s.parse().ok()).unwrap_or(20e-3);
+        let p = json!({"stop": stop, "maxStep": 10e-9, "keepAll": true});
+        let mb = |b: u64| b as f64 / 1048576.0;
+        let (pp0, _) = peak_mem();
+        let t0 = std::time::Instant::now();
+        let scope = bs_cols::Scope::open();
+        let v = crate::commands::simulate_blocking(&text, "tran", &p, Some(&path.to_string_lossy())).unwrap();
+        let run = t0.elapsed().as_secs_f64();
+        let cols = scope.take();
+        drop(scope);
+        let data: usize = cols.iter().map(|c| c.len() * 8).sum();
+        let (pp1, pw1) = peak_mem();
+        println!("BIG run {run:.2} s, {} columns x {} points = {:.1} MB; peak private {:.0} MB (before {:.0}), peak working set {:.0} MB", cols.len(), cols.first().map_or(0, |c| c.len()), mb(data as u64), mb(pp1), mb(pp0), mb(pw1));
+        // the reply as the page receives it: written from the columns in CHUNK pieces (a ticket over CHUNK)
+        let t1 = std::time::Instant::now();
+        // BIG_OLD=1: as 0.4.3 did it, one packed buffer of the whole result first, then pieces copied out of it
+        let reply = if std::env::var("BIG_OLD").is_ok() {
+            let b = pack_cols(&v, cols);
+            if b.len() > CHUNK { ticket(b) } else { b }
+        } else {
+            pack_or_ticket(&v, cols)
+        };
+        let total = if reply.len() == 24 && &reply[..4] == b"BSPC" { u64::from_le_bytes(reply[16..24].try_into().unwrap()) as usize } else { reply.len() };
+        let id = u64::from_le_bytes(reply[8..16].try_into().unwrap());
+        let plan_s = t1.elapsed().as_secs_f64();
+        let out_dir = std::env::var("BIG_OUT").ok();
+        let mut raw_file = out_dir.as_ref().map(|d| std::fs::File::create(std::path::Path::new(d).join("classd.bsp")).unwrap());
+        let mut z_file = out_dir.as_ref().map(|d| std::fs::File::create(std::path::Path::new(d).join("classd.bsz")).unwrap());
+        let (mut piece_s, mut z_s, mut zbytes, mut at, mut shuf_bytes) = (0.0, 0.0, 0usize, 0usize, 0usize);
+        while at < total {
+            let t = std::time::Instant::now();
+            let piece = chunk(id, at as u64, CHUNK as u64, None).unwrap();
+            piece_s += t.elapsed().as_secs_f64();
+            let t = std::time::Instant::now();
+            let z = deflate_piece(&piece);
+            z_s += t.elapsed().as_secs_f64();
+            zbytes += z.len();
+            // (what shuffling the bytes of each number into planes first would give: not sent, measured only)
+            for b in piece.chunks(ZBLOCK) {
+                let n = b.len() / 8;
+                let mut sh = vec![0u8; b.len()];
+                for i in 0..n {
+                    for k in 0..8 {
+                        sh[k * n + i] = b[i * 8 + k];
+                    }
+                }
+                sh[n * 8..].copy_from_slice(&b[n * 8..]);
+                shuf_bytes += deflate_block(&sh).map_or(b.len(), |z| z.len());
+            }
+            if let Some(f) = raw_file.as_mut() {
+                std::io::Write::write_all(f, &piece).unwrap();
+            }
+            if let Some(f) = z_file.as_mut() {
+                std::io::Write::write_all(f, &(z.len() as u64).to_le_bytes()).unwrap();
+                std::io::Write::write_all(f, &z).unwrap();
+            }
+            at += piece.len();
+        }
+        let (pp2, pw2) = peak_mem();
+        println!(
+            "BIG reply {:.1} MB: plan {plan_s:.3} s, pieces written {piece_s:.3} s, compressed {:.1} MB ({:.1} %) in {z_s:.3} s ({:.0} MB/s on {} threads); peak private {:.0} MB, peak working set {:.0} MB",
+            mb(total as u64),
+            mb(zbytes as u64),
+            zbytes as f64 / total as f64 * 100.0,
+            mb(total as u64) / z_s,
+            std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).saturating_sub(1).clamp(1, 16),
+            mb(pp2),
+            mb(pw2)
+        );
+        println!("BIG byte planes then deflate: {:.1} MB ({:.1} %)", mb(shuf_bytes as u64), shuf_bytes as f64 / total as f64 * 100.0);
     }
 }
