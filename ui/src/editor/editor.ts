@@ -27,12 +27,14 @@ import { latinKey, fieldOwnsKey } from './keymap';
 import { isRated, figures, overOf } from './rating';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
+import { DotLayer, fillDyn, type DotSegs } from './dotsgl';
+import { FrameDamage } from './damage';
 import { showProbeMenu, showPartMenu, pinCurrentProbe, showNetMenu, showCanvasMenu, showGraphicMenu, editGraphicText, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
 import { showModulePins } from '../panels/modules/state';
 import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 import { openNoteEditor, editingNote, setTextEditView } from './textedit';
-import { voltPacked, packedCss, dotStep, dotBin, binLevel, dotShape, DOT_SPACING, DOT_BINS, DOT_INK_DARK, DOT_INK_LIGHT, I_MIN, ZERO_DARK, ZERO_LIGHT } from './looks';
+import { voltPacked, packedCss, dotSpeed, DOT_CAP, dotBin, binLevel, dotShape, DOT_SPACING, DOT_BINS, DOT_INK_DARK, DOT_INK_LIGHT, I_MIN, ZERO_DARK, ZERO_LIGHT } from './looks';
 import { liveLook } from '../state/ui';
 import { VoltLegend, voltLegend } from './legend';
 import { opOnSchematic, opNow, opLabels, startOpWatch, ARROW, type OpLabel, type OpValues } from './oplabels';
@@ -115,6 +117,8 @@ type Drag =
 /** Static-layer overscan in css px (pan without re-rendering), lowest zoom (whole 5,000-part sheets fit),
  *  and the level-of-detail thresholds in screen px per grid unit. */
 const OVERSCAN = 256;
+/** the current dots tick every this many ms of real time (60 Hz on a 120 Hz display: every second animation frame) */
+const DOT_TICK_MS = 12;
 export const MIN_ZOOM = 0.02;
 /** largest zoom of a fit (F, opening a circuit) */
 const FIT_MAX_ZOOM = 1.3;
@@ -211,6 +215,37 @@ export class Editor {
   glJ: { key: unknown; nop: unknown; nets: Int32Array } = { key: null, nop: null, nets: new Int32Array(0) };
   /** True when the GPU layer draws background, grid, wires and junctions (not for exports). */
   get glOn() { return !!this.gl && !this.gl.lost && !this.exportOpts; }
+  /* ---- draw only what changed (u1-live-draw) ----
+   * Running, the window used to redraw everything on every animation frame (120 times a second) to move the current dots.
+   * Now: the dots tick at DOT_TICK_MS (60 Hz; the display rate when a dot is so fast that 60 Hz would hold it back at the
+   * per-frame cap), a new engine frame is drawn only when it differs visibly from the one on screen (damage.ts), a dot
+   * tick or a wire colour change redraws only the small GPU layers (dots above, wires below) and the Canvas2D layer is
+   * redrawn only when something it shows changed (the 25 Hz refresh of pin colours and symbol states, edits, hover...). */
+  /** WebGL2 layer ABOVE this canvas holding only the current dots (editor/dotsgl.ts); null = dots on Canvas2D */
+  dotsGL: DotLayer | null = null;
+  dmg = new FrameDamage();
+  /** a frame that differs visibly from the drawn one arrived and is not drawn yet */
+  liveDirty = false;
+  /** the cached layer (pin colours, symbol states) is older than the last visible frame change */
+  liveBase = false;
+  /** real time not yet applied to the dots (s) */
+  dotAcc = 0;
+  /** a dot is too fast for 60 Hz: tick at the display rate (as before) */
+  dotFast = false;
+  /** a tick moved the dots / a frame changed the wire colours: the small GPU layers need a pass */
+  dotsDue = false;
+  wiresDue = false;
+  /** the last full draw left the dots to the GPU layer, which a tick can redraw alone */
+  dotsOk = false;
+  dotSegs: DotSegs | null = null;
+  dotDyn = new Float32Array(0);
+  dotBins = new Float32Array(0);
+  dotBinSeq = -1;
+  lastDrawAt = 0;
+  /** test switch (tools/qa/live-draw-exe.mjs): redraw everything on every animation frame while running, Canvas2D dots, as before 0.5.0 */
+  legacyDraw = false;
+  /** draws by kind since the page started (tools/qa/live-draw.mjs reads them) */
+  drawStats = { full: 0, dots: 0, wires: 0 };
 
   /** offscreen: a hidden editor that only renders an export; it never writes the shared view, viewport or inline host */
   constructor(public host: HTMLElement, public offscreen = false) {
@@ -229,6 +264,8 @@ export class Editor {
     host.appendChild(this.tip);
     this.ctx = this.canvas.getContext('2d')!;
     this.gl = SchematicGL.create(host, this.canvas, () => { this.baseDirty = true; this.needDraw = true; });
+    // the dot layer only on a real GPU: a software rasteriser (SwiftShader, llvmpipe, WARP) draws the Canvas2D dots faster
+    if (this.gl && !offscreen && !/swiftshader|llvmpipe|softpipe|software|warp|basic render/i.test(this.gl.renderer)) this.dotsGL = DotLayer.create(host, this.canvas, () => { this.needDraw = true; });
     this.theme = readTheme(host);
     this.penTheme = { pin: () => '#888', body: '', label: '', value: '', accent: '', font: '', led: ledRgb };
     this.pen = new CanvasPen(this.ctx, this.penTheme);
@@ -272,6 +309,8 @@ export class Editor {
     host.appendChild(this.crumbs);
     this.disposers.push(effect(() => this.renderCrumbs(C.sheetPath.value, C.root.value.name)));
     this.disposers.push(effect(() => { C.doc.value; C.selection.value; C.highlights.value; C.tool.value; S.diags.value; C.flash.value; this.markDirty(); }));
+    // standing overstress warnings (found in the dynamic layer): a change shows with the next frame even when no dot moves
+    this.disposers.push(effect(() => { S.stressDiags.value; this.needDraw = true; }));
     this.disposers.push(effect(() => { const v = C.view.value; if (v !== this.lastView) this.onViewSignal(v); }));
     this.disposers.push(effect(() => { C.fitRequest.value; if (this.w) { this.fit(true); fitSeen = C.fitRequest.peek(); } }));
     this.disposers.push(effect(() => {
@@ -315,6 +354,7 @@ export class Editor {
     this.minimap?.destroy();
     this.legend?.destroy();
     this.gl?.destroy();
+    this.dotsGL?.destroy();
     this.canvas.remove(); this.tip.remove();
   }
 
@@ -338,6 +378,7 @@ export class Editor {
     this.canvas.width = Math.round(this.w * d); this.canvas.height = Math.round(this.h * d);
     this.canvas.style.width = this.w + 'px'; this.canvas.style.height = this.h + 'px';
     if (this.gl) { this.gl.resize(this.canvas.width, this.canvas.height); this.gl.canvas.style.width = this.w + 'px'; this.gl.canvas.style.height = this.h + 'px'; }
+    if (this.dotsGL) { this.dotsGL.resize(this.canvas.width, this.canvas.height); this.dotsGL.canvas.style.width = this.w + 'px'; this.dotsGL.canvas.style.height = this.h + 'px'; }
     if (!this.offscreen) C.viewport.value = { w: this.w, h: this.h };
     if (had) { this.ox = this.w / 2 - cx * this.scale; this.oy = this.h / 2 - cy * this.scale; }
     if (!this.fitted && r.width > 10 && r.height > 10 && !this.offscreen) {
@@ -423,8 +464,31 @@ export class Editor {
     this.last = now;
     const f = S.frame.peek();
     const running = S.running.peek();
-    if (f && f.seq !== this.lastSeq) { this.lastSeq = f.seq; this.needDraw = true; if (!running) this.baseDirty = true; }
-    if (running && f && !S.halted.peek() && !reducedMotion.peek()) { if (energyView.peek()) this.energyPhase += dtw * 46; else this.advanceDots(dtw); this.needDraw = true; }
+    const halted = S.halted.peek();
+    const live = running && !halted;
+    if (f && f.seq !== this.lastSeq) {
+      this.lastSeq = f.seq;
+      // paused (a scrub, a step) or halted: every frame is drawn, as always. Running: only a frame that differs visibly from the drawn one
+      if (!live) { this.needDraw = true; if (!running) this.baseDirty = true; }
+      else if (!this.liveDirty && this.dmg.changed(f)) { this.liveDirty = true; this.liveBase = true; }
+    }
+    if (!running && this.liveBase) { this.liveBase = false; this.baseDirty = true; this.needDraw = true; }
+    if (live && f && !reducedMotion.peek()) {
+      // the dot animation ticks at DOT_TICK_MS of real time (display rate when a dot needs it): position follows real time as before
+      this.dotAcc = Math.min(0.05, this.dotAcc + dtw);
+      if (this.dotAcc * 1000 >= DOT_TICK_MS || this.dotFast || this.legacyDraw) {
+        const dt = this.dotAcc; this.dotAcc = 0;
+        let moved: boolean;
+        if (energyView.peek()) { this.energyPhase += dt * 46; moved = true; } else moved = this.advanceDots(dt);
+        if (moved) { if (this.dotsOk && !energyView.peek()) this.dotsDue = true; else this.needDraw = true; }
+      }
+    } else this.dotAcc = 0;
+    if (live && this.legacyDraw) { this.needDraw = true; this.liveBase = true; }
+    if (live && this.liveDirty) {
+      // the wire colours (GPU) at the tick rate; the cached layer (pin colours, symbol states) at its own 25 / 10 Hz
+      if (now - this.lastDrawAt >= DOT_TICK_MS) { if (this.glOn) this.wiresDue = true; else this.needDraw = true; }
+    }
+    if (live && this.liveBase && now - this.baseAt > (this.glOn && this.baseMs > 4 ? 100 : 40)) this.needDraw = true;
     // a part over its power rating pulses, at 30 fps at most (the dynamic layer only: the cached static layer is not redrawn for it)
     if (energyView.peek() && now - this.epAt > 300) { this.epAt = now; this.placeEnergyPanel(); }
     if ((this.over.length || this.stressIdx.length) && !reducedMotion.peek() && now - this.pulseAt >= 30) { this.pulseAt = now; this.needDraw = true; }
@@ -458,22 +522,36 @@ export class Editor {
       this.draw(now);
       this.drawMs = this.drawMs * 0.9 + 0.1 * (performance.now() - t0);
       this.fpsN++;
+    } else if (this.dotsDue || this.wiresDue) {
+      const t0 = performance.now();
+      this.drawLive(now);
+      this.drawMs = this.drawMs * 0.9 + 0.1 * (performance.now() - t0);
+      this.fpsN++;
     }
     this.fpsT += dtw;
     if (this.fpsT >= 0.5) { S.reportFps(Math.round(this.fpsN / this.fpsT)); this.fpsN = 0; this.fpsT = 0; }
   }
 
-  advanceDots(dtw: number) {
+  /** Move the dots of what is in view by `dtw` s of real time. Returns true when a dot that is drawn (|I| above I_MIN) moved.
+   *  Sets dotFast when a dot is so fast that one 60 Hz tick would hit the per-frame cap (looks.ts DOT_CAP): the ticks then
+   *  follow the display rate, as they always did, so a fast current looks exactly as before. */
+  advanceDots(dtw: number): boolean {
     const f = S.frame.peek();
-    if (!f) return;
+    if (!f) return false;
     // dots are drawn above 0.3 zoom and only in view: only those move (a dot out of view needs no continuity)
-    if (this.scale <= 0.3) return;
+    if (this.scale <= 0.3) { this.dotFast = false; return false; }
     const geo = this.ensureGeo();
-    const k = 260 * currentSpeed.peek(), cap = 11;
-    const m = currentSpeed.peek();
+    const m = currentSpeed.peek(), k = 260 * m;
     // New look: nearly even speed, faster from about 1 A, at most 0.4 of the dot spacing per frame (looks.ts)
-    const mv = this.theme.newLook ? (i: number) => dotStep(i, dtw, m)
-      : (i: number) => { if (!i || !isFinite(i)) return 0; const s = Math.sign(i) * Math.sqrt(Math.abs(i)) * k * dtw; return Math.max(-cap, Math.min(cap, s)); };
+    const nl = this.theme.newLook, cap = nl ? DOT_CAP : 11;
+    let fastest = 0, moved = false;
+    const mv = (i: number) => {
+      if (!i || !isFinite(i)) return 0;
+      const a = Math.abs(i), sp = nl ? dotSpeed(i) * m : Math.sqrt(a) * k;
+      if (sp > fastest) fastest = sp;
+      if (a > I_MIN) moved = true;
+      return Math.sign(i) * Math.min(cap, sp * dtw);
+    };
     const wi = f.wireI, wires = C.doc.peek().wires;
     const [gx0, gy0] = this.toWorld(0, 0), [gx1, gy1] = this.toWorld(this.w, this.h);
     const vx0 = gx0 - 40, vy0 = gy0 - 40, vx1 = gx1 + 40, vy1 = gy1 + 40;
@@ -488,6 +566,9 @@ export class Editor {
       if (!pi) continue;
       for (const d of g.dots) d.pos += mv(pi[d.pin]);
     }
+    // a tick of up to 20 ms (60 Hz with a margin) must stay under the cap
+    this.dotFast = fastest * 0.02 > cap;
+    return moved;
   }
 
   /* ------------------------------------------------------------ colours */
@@ -532,14 +613,14 @@ export class Editor {
     // while running, the cached layer re-renders for pin colours and live symbol states: 25 Hz, or 10 Hz when the
     // GPU draws the wires and one re-render is expensive (big sheets)
     const liveEvery = this.glOn && this.baseMs > 4 ? 100 : 40;
-    if (this.baseDirty || viewMoved || blurry || (running && now - this.baseAt > liveEvery) || C.highlights.peek() || C.flash.peek()) {
+    if (this.baseDirty || viewMoved || blurry || (running && this.liveBase && now - this.baseAt > liveEvery) || C.highlights.peek() || C.flash.peek()) {
       const keep = { ctx: this.ctx, w: this.w, h: this.h, ox: this.ox, oy: this.oy };
       this.ctx = this.baseCtx; this.pen.ctx = this.baseCtx;
       this.w += 2 * M; this.h += 2 * M; this.ox += M; this.oy += M;
       const tb = performance.now();
       try { this.drawBase(now); } finally { Object.assign(this, keep); this.pen.ctx = keep.ctx; }
       this.baseMs = this.baseMs * 0.9 + 0.1 * (performance.now() - tb);
-      this.baseDirty = false; this.baseAt = now;
+      this.baseDirty = false; this.baseAt = now; this.liveBase = false;
       this.baseView = { ox: this.ox, oy: this.oy, scale: this.scale };
     }
     const ctx = this.ctx;
@@ -568,9 +649,14 @@ export class Editor {
     const visible = (r: Rect) => r[2] >= vx0 && r[0] <= vx1 && r[3] >= vy0 && r[1] <= vy1;
     ctx.setTransform(d * s, 0, 0, d * s, d * this.ox, d * this.oy);
     ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
-    if (f && !pv && energyView.peek()) this.drawEnergy(ctx, doc, geo, visible, vx0, vx1, vy0, vy1);
+    // New look current dots on the GPU layer above (dotsgl.ts) when it works; else Canvas2D, as before
+    const energy = !!f && !pv && energyView.peek();
+    const gpuDots = !!(f && !this.legacyDraw && this.dotsGL && !this.dotsGL.lost && glOn && !energy && s > 0.3 && !pv && T.newLook && !reducedMotion.peek());
+    if (gpuDots) this.drawDotsGL(f!, d); else this.dotsGL?.clear();
+    this.dotsOk = gpuDots;
+    if (energy) this.drawEnergy(ctx, doc, geo, visible, vx0, vx1, vy0, vy1);
     else if (f && s > 0.3 && !pv && reducedMotion.peek()) this.drawArrows(ctx, doc, geo, f, visible, vx0, vx1, vy0, vy1);
-    else if (f && s > 0.3 && !pv && T.newLook) this.drawNewDots(ctx, doc, geo, f, visible, vx0, vx1, vy0, vy1);
+    else if (f && s > 0.3 && !pv && T.newLook) { if (!gpuDots) this.drawNewDots(ctx, doc, geo, f, visible, vx0, vx1, vy0, vy1); }
     else if (f && s > 0.3 && !pv) {
       ctx.fillStyle = T.dot; ctx.beginPath();
       const S2 = 16;
@@ -627,6 +713,34 @@ export class Editor {
     this.legend?.mark(this.updateTip(doc, geo));
     this.minimap?.draw(mainGeo);
     this.legend?.sync();
+    // the frame on screen is this one: the next visible change is measured from it
+    if (f) this.dmg.capture(f);
+    this.liveDirty = false; this.dotsDue = false; this.wiresDue = false; this.lastDrawAt = now; this.drawStats.full++;
+  }
+
+  /** The current dots of this frame on the GPU layer above the canvas. */
+  drawDotsGL(f: S.LiveFrame, dpr: number) {
+    const L = this.dotsGL!;
+    const segs = L.setSegs(C.doc.peek(), this.ensureGeo(), G);
+    if (this.dotDyn.length < segs.n * 2) { this.dotDyn = new Float32Array(segs.n * 2); this.dotBins = new Float32Array(segs.n); this.dotBinSeq = -1; }
+    const fresh = this.dotBinSeq !== f.seq || this.dotSegs !== segs;
+    this.dotBinSeq = f.seq; this.dotSegs = segs;
+    const any = fillDyn(segs, f, this.wirePos, this.dotDyn, this.dotBins, fresh);
+    const [core, edge] = this.theme.light ? DOT_INK_LIGHT : DOT_INK_DARK;
+    L.draw({ scale: this.scale, ox: this.ox, oy: this.oy, dpr }, this.dotDyn, any, core, edge);
+  }
+
+  /** A dot tick and / or a visible change of the wire colours, with nothing else to draw: only the GPU layers are redrawn
+   *  (the dots above the canvas, the wires, grid and junctions below it). The Canvas2D layer in between is untouched. */
+  drawLive(now: number) {
+    const f = S.frame.peek();
+    if (this.wiresDue && f && this.glOn) {
+      const pv = this.preview;
+      this.drawGL(pv ? pv.doc : C.doc.peek(), pv ? pv.topo : C.topology.peek(), f);
+      this.dmg.capture(f); this.liveDirty = false; this.drawStats.wires++;
+    }
+    if (this.dotsDue && f && this.dotsOk && this.dotsGL && !this.dotsGL.lost) { this.drawDotsGL(f, this.dpr); this.drawStats.dots++; }
+    this.dotsDue = false; this.wiresDue = false; this.lastDrawAt = now;
   }
 
   /** GPU layer: background, grid, wires coloured by the voltage of their net, junction dots (same colours and LOD as drawBase). */
@@ -681,6 +795,7 @@ export class Editor {
     const x = c.getContext('2d')!;
     x.drawImage(this.gl!.canvas, 0, 0);
     x.drawImage(this.canvas, 0, 0);
+    if (this.dotsGL && !this.dotsGL.lost) x.drawImage(this.dotsGL.canvas, 0, 0);
     return c;
   }
 

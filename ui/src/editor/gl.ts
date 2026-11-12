@@ -106,14 +106,14 @@ void main() {
   o = vec4(gcolor * a, a);
 }`;
 
-function shader(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader {
+export function shader(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader {
   const s = gl.createShader(type)!;
   gl.shaderSource(s, src);
   gl.compileShader(s);
   if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('WebGL shader: ' + gl.getShaderInfoLog(s));
   return s;
 }
-function program(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
+export function program(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
   const p = gl.createProgram()!;
   gl.attachShader(p, shader(gl, gl.VERTEX_SHADER, vs));
   gl.attachShader(p, shader(gl, gl.FRAGMENT_SHADER, fs));
