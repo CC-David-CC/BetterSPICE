@@ -187,3 +187,43 @@ fn ngspice_that_stops_at_the_suite_reltol_is_compared_at_a_looser_one() {
     let tran = r.analyses.iter().find(|a| a.kind == "tran").unwrap();
     assert!(tran.note.contains("Timestep too small") && tran.note.contains("reltol"), "{:?}", tran.note);
 }
+
+/// Three LC sections whose inductors carry a parallel Rp (L40), Cp (L41) or both (L42): verify compares I(L40..42)
+/// against ngspice again, through a 0 V sense source that only verify's own deck has.
+#[test]
+fn inductor_with_rp_or_cp_verifies_its_current() {
+    if bs_ngspice::find_library().is_none() {
+        return;
+    }
+    let text = r#"{"bsc":1,"labels":[{"at":[88,0],"name":"LCOUT"}],"name":"lc rp cp","parts":[
+{"id":"VS4","p":{"fall":2e-09,"period":1e-06,"rise":2e-09,"v1":0,"v2":1,"width":5e-07},"pins":[[60,0],[60,4]],"type":"vpulse"},
+{"id":"G1","p":{},"pins":[[60,4]],"type":"gnd"},
+{"id":"R4","p":{"r":301.0},"pins":[[60,0],[64,0]],"type":"res"},
+{"id":"C40","p":{"c":9.1e-11},"pins":[[64,0],[64,4]],"type":"cap"},
+{"id":"G2","p":{},"pins":[[64,4]],"type":"gnd"},
+{"id":"L40","p":{"l":8.2e-06,"rp":4544.3},"pins":[[66,0],[70,0]],"type":"ind"},
+{"id":"C41","p":{"c":9.1e-11},"pins":[[72,0],[72,4]],"type":"cap"},
+{"id":"G3","p":{},"pins":[[72,4]],"type":"gnd"},
+{"id":"L41","p":{"l":8.2e-06,"cp":3.767e-12},"pins":[[74,0],[78,0]],"type":"ind"},
+{"id":"C42","p":{"c":9.1e-11},"pins":[[80,0],[80,4]],"type":"cap"},
+{"id":"G4","p":{},"pins":[[80,4]],"type":"gnd"},
+{"id":"L42","p":{"l":8.2e-06,"rp":4544.3,"cp":3.767e-12,"dcr":0.1},"pins":[[82,0],[86,0]],"type":"ind"},
+{"id":"R5","p":{"r":301.0},"pins":[[88,0],[88,4]],"type":"res"},
+{"id":"G5","p":{},"pins":[[88,4]],"type":"gnd"}],
+"probes":[],"wires":[[64,0,66,0],[70,0,72,0],[72,0,74,0],[78,0,80,0],[80,0,82,0],[86,0,88,0]],"power":[],"graphics":[],
+"sim":{"simulate":{"stop":4e-06,"maxStep":2e-09}}}"#;
+    let c = bs_engine::load(text).unwrap();
+    // the normal export has no sense source: only verify's deck does
+    let export = bs_engine::export::to_spice_ac(&c, None);
+    assert!(!export.contains("_SNS") && export.contains("RL40_RP") && export.contains("CL41_CP"), "{export}");
+    for id in ["L40", "L41", "L42"] {
+        assert!(bs_verify::ng_name(&c, &format!("I({id})")).is_some(), "I({id}) is not mapped to an ngspice vector");
+    }
+    let spec = bs_verify::auto_spec(&c).unwrap();
+    let r = bs_verify::verify_circuit(c, &spec, "lc_rp_cp.bsc");
+    assert!(r.error.is_none() && r.pass, "{}", bs_verify::text_table(&[r.clone()], false));
+    for id in ["I(L40)", "I(L41)", "I(L42)"] {
+        let hit = r.analyses.iter().any(|a| a.signals.iter().any(|s| s.name == id && s.max_abs.is_finite()));
+        assert!(hit, "{id} was not compared:\n{}", bs_verify::text_table(&[r.clone()], false));
+    }
+}

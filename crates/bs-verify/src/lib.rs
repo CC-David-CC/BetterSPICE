@@ -418,8 +418,8 @@ pub fn ng_name(c: &Circuit, ours: &str) -> Option<String> {
     match (p.kind.as_str(), pin) {
         ("vdc" | "vsin" | "vpulse" | "vpwl", None) => Some(format!("I({})", deck_elem(c, id, 'V'))),
         // I(L1) is the current into the part; with a parallel Rp or Cp (exported beside the L) ngspice's i(L1) is only
-        // the inductor branch, and no single ngspice vector holds the sum: the node voltages still check it
-        ("ind", None) if p.num("rp", f64::INFINITY).is_finite() || p.num("cp", 0.0) > 0.0 => None,
+        // the inductor branch: verify's own deck puts a 0 V sense source at pin a of the whole part (`sense_inductors`)
+        ("ind", None) if has_parasitic_shunt(p) => Some(format!("I({})", sense_name(c, id))),
         ("ind", None) => Some(format!("I({})", deck_elem(c, id, 'L'))),
         ("xfmr_wdg", None) => Some(format!("I(V{}_S0)", deck_elem(c, id, 'T'))),
         ("xfmr", Some("p1")) => Some(format!("I({}_P)", deck_elem(c, id, 'L'))),
@@ -433,6 +433,54 @@ pub fn ng_name(c: &Circuit, ours: &str) -> Option<String> {
 /// Default signal list: every node voltage plus currents ngspice also reports.
 fn default_signals(c: &Circuit, ours_names: &[String]) -> Vec<String> {
     ours_names.iter().filter(|n| ng_name(c, n).is_some()).cloned().collect()
+/// An inductor whose export carries a parallel Rp or Cp beside the L.
+fn has_parasitic_shunt(p: &bs_engine::circuit::Part) -> bool {
+    p.num("rp", f64::INFINITY).is_finite() && p.num("rp", f64::INFINITY) > 0.0 || p.num("cp", 0.0) > 0.0
+}
+
+/// Name of the zero-volt sense source verify's deck puts at pin a of inductor `id` (see `sense_inductors`).
+fn sense_name(c: &Circuit, id: &str) -> String {
+    format!("V{}_SNS", deck_elem(c, id, 'L'))
+}
+
+/// Verify's own deck only: for every inductor with a parallel Rp / Cp the exporter writes `L`, `R<id>_RP`, `C<id>_CP`
+/// side by side on the same pin nodes. Put a 0 V source in series at pin a, so the current through it is the current
+/// into the whole part (what the engine's I(L) is), and move the first node of those elements behind it. The normal
+/// export (export-spice, Simulate) does not get the source.
+fn sense_inductors(c: &Circuit, deck: &str) -> String {
+    let parts: Vec<_> = c.parts.iter().filter(|p| p.kind == "ind" && has_parasitic_shunt(p)).collect();
+    if parts.is_empty() {
+        return deck.to_string();
+    }
+    let mut out = String::with_capacity(deck.len() + 128);
+    let mut sensed: Vec<&str> = Vec::new();
+    for line in deck.lines() {
+        let mut done = false;
+        for p in &parts {
+            let (l, r, cc) = (deck_elem(c, &p.id, 'L'), format!("{}_RP", deck_elem(c, &p.id, 'R')), format!("{}_CP", deck_elem(c, &p.id, 'C')));
+            let mut it = line.split_whitespace();
+            let (Some(name), Some(a)) = (it.next(), it.next()) else { continue };
+            if name != l && name != r && name != cc {
+                continue;
+            }
+            let sns = format!("{}_a", sense_name(c, &p.id).to_ascii_lowercase());
+            let rest = line.trim_start()[name.len()..].trim_start()[a.len()..].to_string();
+            if name == l && !sensed.contains(&p.id.as_str()) {
+                out.push_str(&format!("{} {} {} 0\n", sense_name(c, &p.id), a, sns));
+                sensed.push(p.id.as_str());
+            }
+            out.push_str(&format!("{name} {sns}{rest}\n"));
+            done = true;
+            break;
+        }
+        if !done {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
+}
+
 }
 
 thread_local! {
@@ -444,13 +492,14 @@ thread_local! {
 /// circuit has any), analysis / option lines, `.end`.
 fn deck(c: &Circuit, ac_source: Option<&str>, lines: &[&str]) -> Result<String, String> {
     let ctx = VENDOR.with(|v| v.borrow().clone());
-    let mut d = match ctx {
+    let d = match ctx {
         Some((base, lib)) => vendor::export_with_vendor(c, base.as_deref(), lib.as_deref(), ac_source)?,
         None => bs_engine::export::to_spice_ac(c, ac_source),
     };
     for l in lines {
         d.push_str(l);
         d.push('\n');
+    let mut d = sense_inductors(c, &d);
     }
     d.push_str(".end\n");
     Ok(d)
