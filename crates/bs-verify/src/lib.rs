@@ -55,6 +55,9 @@ pub const EXACT_TYPES: &[&str] = &[
     // transmission lines: lossless = ngspice T, constant R/G = LTRA (our lumped-loss sections
     // are compared with a per-circuit `tranTol`), geometry losses = the same ladder in ngspice
     "tline", "tline_diff",
+    // logic: XSPICE primitives between adc / dac bridges with the engine's threshold, delays, edge shape and rout
+    // (bs-engine export_logic.rs)
+    "not", "and", "or", "nand", "nor", "xor", "dff", "counter4", "jkff", "tff", "dlatch", "srlatch",
 ];
 
 /// Verification class of a device type: "exact", "approximate" or "none" (ground, labels).

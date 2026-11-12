@@ -2,9 +2,14 @@
 //!
 //! Every exact-class part is written with all of its parameters explicit,
 //! so ngspice defaults never differ from ours. Parts of the approximate
-//! class (op-amps, power blocks, logic, controllers) are written as comments.
+//! class without an ngspice form (power blocks, controllers) are written as comments; op-amps, references and logic
+//! go out as behavioural sources and XSPICE digital primitives.
 
 use crate::circuit::{Circuit, Part};
+
+// the logic parts as XSPICE digital primitives
+#[path = "export_logic.rs"]
+mod logic;
 
 /// SPICE node name of a net: "0" for ground, else a sanitized net name.
 pub fn spice_net_name(c: &Circuit, n: usize) -> String {
@@ -167,6 +172,7 @@ pub fn to_spice_ac(c: &Circuit, ac_source: Option<&str>) -> String {
             part_lines(&names, &Part { id, ..p.clone() }, &mut out, &mut models, ac);
         }
     }
+    logic::open_input_ties(c, &names, &mut out);
     out.push_str(&models);
     out
 }
@@ -435,6 +441,7 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
         "vref" => export_vref(p, &n, out),
         "pwmgen" => export_pwmgen(p, &n, out),
         "deadtime" => export_deadtime(p, &n, out, models),
+        k if logic::is_logic(k) => logic::export(p, &n, out, models),
         other => {
             let nets: Vec<String> = (0..p.nets.len()).map(n).collect();
             out.push_str(&format!("* {} ({}) on {}: approximate-class model, not exported\n", id, other, nets.join(" ")));
@@ -877,5 +884,161 @@ mod inductor_parallel_tests {
         assert_eq!(rp[3].parse::<f64>().unwrap(), 4544.3);
         assert_eq!(cp[3].parse::<f64>().unwrap(), 3.767e-12);
         assert!(card("RL2_RP").is_none() && card("CL2_CP").is_none(), "a plain inductor gets no extra elements:\n{deck}");
+    }
+}
+
+#[cfg(test)]
+mod logic_tests {
+    use super::*;
+
+    /// One logic part of `kind` with its pins on nets P0, P1, ... (each held by a 1k resistor to ground, so no net is
+    /// open) and params `p`: the deck and its model lines.
+    fn deck(kind: &str, pins: usize, p: serde_json::Value) -> (String, String) {
+        let mut parts = vec![serde_json::json!({"id": "U1", "type": kind, "pins": (0..pins).map(|k| [2 * k as i64 + 2, 0]).collect::<Vec<_>>(), "p": p})];
+        for k in 0..pins {
+            parts.push(serde_json::json!({"id": format!("R{k}"), "type": "res", "pins": [[2 * k as i64 + 2, 0], [2 * k as i64 + 2, 4]]}));
+            parts.push(serde_json::json!({"id": format!("G{k}"), "type": "gnd", "pins": [[2 * k as i64 + 2, 4]]}));
+        }
+        let labels: Vec<serde_json::Value> = (0..pins).map(|k| serde_json::json!({"name": format!("P{k}"), "at": [2 * k as i64 + 2, 0]})).collect();
+        let doc = serde_json::json!({"bsc": 1, "name": "t", "parts": parts, "wires": [], "labels": labels});
+        let c = crate::load(&doc.to_string()).unwrap_or_else(|d| panic!("{d:?}"));
+        let s = to_spice(&c);
+        assert!(!s.contains("not exported") && !s.contains("R_LOGIC_OPEN"), "{s}");
+        let models = s.lines().filter(|l| l.starts_with(".model")).collect::<Vec<_>>().join("\n");
+        (s, models)
+    }
+
+    fn card<'a>(s: &'a str, name: &str) -> &'a str {
+        s.lines().find(|l| l.split_whitespace().next() == Some(name)).unwrap_or_else(|| panic!("no {name}:\n{s}"))
+    }
+
+    /// Inputs: the adc_bridge at vdd/2 and a crossing sentinel per input net. Outputs: the 0..1 dac ramp over tpd
+    /// through the engine's smoothstep to 0..vdd, behind rout to the pin.
+    fn bridges(s: &str, ni: usize, no: usize, vdd: &str, vth: &str, rout: &str) {
+        let ins: Vec<String> = (0..ni).map(|k| format!("P{k}")).collect();
+        let dins: Vec<String> = (0..ni).map(|k| format!("au1_i{k}")).collect();
+        assert_eq!(card(s, "AU1_ADC"), format!("AU1_ADC [{}] [{}] AU1_adc", ins.join(" "), dins.join(" ")));
+        let adc = s.lines().find(|l| l.starts_with(".model AU1_adc adc_bridge(")).unwrap_or_else(|| panic!("{s}"));
+        assert!(adc.contains(&format!("(in_low={vth} in_high=")) && adc.ends_with(" rise_delay=1e-12 fall_delay=1e-12)"), "{adc}");
+        // in_high one part in 1e12 above vdd/2: an input exactly at vdd/2 reads low, like the engine's
+        let hi: f64 = adc.split("in_high=").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
+        let lo: f64 = vth.parse().unwrap();
+        assert!(hi > lo && hi - lo <= 2e-12 * lo, "{adc}");
+        for k in 0..ni {
+            assert!(card(s, &format!("BU1_S{k}")).starts_with(&format!("BU1_S{k} au1_s{k} 0 V = tanh((V(P{k}) - {vth})/")), "{s}");
+            assert_eq!(card(s, &format!("CU1_S{k}")), format!("CU1_S{k} au1_s{k} 0 1e-12"));
+        }
+        let douts: Vec<String> = (0..no).map(|k| format!("au1_o{k}")).collect();
+        let us: Vec<String> = (0..no).map(|k| format!("au1_u{k}")).collect();
+        assert_eq!(card(s, "AU1_DAC"), format!("AU1_DAC [{}] [{}] AU1_dac", douts.join(" "), us.join(" ")));
+        for k in 0..no {
+            let b = card(s, &format!("BU1_O{k}"));
+            let u = format!("min(max(V(au1_u{k}), 0), 1)");
+            assert_eq!(b, format!("BU1_O{k} au1_v{k} 0 V = {vdd}*({u})*({u})*(3 - 2*({u}))"));
+            assert_eq!(card(s, &format!("RU1_O{k}")), format!("RU1_O{k} au1_v{k} P{} {rout}", ni + k));
+        }
+    }
+
+    #[test]
+    fn gates_export_as_xspice_primitives_with_the_engine_timing() {
+        for (kind, prim) in [("and", "d_and"), ("or", "d_or"), ("nand", "d_nand"), ("nor", "d_nor"), ("xor", "d_xor")] {
+            let (s, m) = deck(kind, 3, serde_json::json!({"vdd": 3.3, "tpd": 2e-9, "rout": 100}));
+            bridges(&s, 2, 1, "3.3e0", "1.65e0", "1e2");
+            // the gate delay plus the 1 ps adc delay is tpd/2, the dac ramp lasts tpd
+            assert_eq!(card(&s, "AU1_G"), "AU1_G [au1_i0 au1_i1] au1_o0 AU1_g");
+            assert!(m.contains(&format!(".model AU1_g {prim}(rise_delay=9.99e-10 fall_delay=9.99e-10)")), "{m}");
+            assert!(m.contains(".model AU1_dac dac_bridge(out_low=0 out_high=1 out_undef=0.5 t_rise=2e-9 t_fall=2e-9)"), "{m}");
+        }
+        let (s, m) = deck("not", 2, serde_json::json!({}));
+        bridges(&s, 1, 1, "5e0", "2.5e0", "5e1");
+        assert_eq!(card(&s, "AU1_G"), "AU1_G au1_i0 au1_o0 AU1_g");
+        assert!(m.contains(".model AU1_g d_inverter(rise_delay=4.999e-9 fall_delay=4.999e-9)"), "{m}");
+    }
+
+    #[test]
+    fn dff_and_dlatch_power_up_low_without_set_or_reset() {
+        let (s, m) = deck("dff", 4, serde_json::json!({}));
+        bridges(&s, 2, 2, "5e0", "2.5e0", "5e1");
+        assert_eq!(card(&s, "AU1_FF"), "AU1_FF au1_i0 au1_i1 au1_lo au1_lo au1_o0 au1_o1 AU1_ff");
+        assert_eq!(card(&s, "AU1_LO"), "AU1_LO au1_lo AU1_lo");
+        assert!(m.contains(".model AU1_ff d_dff(clk_delay=4.998e-9 set_delay=4.998e-9 reset_delay=4.998e-9 ic=0 rise_delay=1e-12 fall_delay=1e-12)"), "{m}");
+        assert!(m.contains(".model AU1_lo d_pulldown"), "{m}");
+        let (s, m) = deck("dlatch", 4, serde_json::json!({"tpd": 4e-9}));
+        bridges(&s, 2, 2, "5e0", "2.5e0", "5e1");
+        assert_eq!(card(&s, "AU1_FF"), "AU1_FF au1_i0 au1_i1 au1_lo au1_lo au1_o0 au1_o1 AU1_ff");
+        assert!(m.contains(".model AU1_ff d_dlatch(data_delay=1.998e-9 enable_delay=1.998e-9 set_delay=1.998e-9 reset_delay=1.998e-9 ic=0 "), "{m}");
+    }
+
+    #[test]
+    fn jk_and_t_flip_flops_give_the_engine_answer_for_set_and_reset_together() {
+        let (s, m) = deck("jkff", 7, serde_json::json!({}));
+        bridges(&s, 5, 2, "5e0", "2.5e0", "5e1");
+        // pins j clk k set rst: the primitive sees set = s & !r, reset = r & !s, j and k masked by !s
+        assert_eq!(card(&s, "AU1_GS"), "AU1_GS [au1_i3 ~au1_i4] au1_s AU1_and");
+        assert_eq!(card(&s, "AU1_GR"), "AU1_GR [~au1_i3 au1_i4] au1_r AU1_and");
+        assert_eq!(card(&s, "AU1_GJ"), "AU1_GJ [au1_i0 ~au1_i3] au1_j AU1_and");
+        assert_eq!(card(&s, "AU1_GK"), "AU1_GK [au1_i2 ~au1_i3] au1_k AU1_and");
+        assert_eq!(card(&s, "AU1_GC"), "AU1_GC au1_i1 au1_c AU1_buf");
+        assert_eq!(card(&s, "AU1_FF"), "AU1_FF au1_j au1_k au1_c au1_s au1_r au1_q au1_qn AU1_ff");
+        assert!(m.contains(".model AU1_ff d_jkff(clk_delay=4.996e-9 set_delay=4.996e-9 reset_delay=4.996e-9 ic=0 "), "{m}");
+        // both active: q and qn high, on the same tpd/2 as the flip-flop path
+        assert_eq!(card(&s, "AU1_GB"), "AU1_GB [au1_i3 au1_i4] au1_sr AU1_both");
+        assert!(m.contains(".model AU1_both d_and(rise_delay=4.998e-9 fall_delay=4.998e-9)"), "{m}");
+        assert_eq!(card(&s, "AU1_OQ"), "AU1_OQ [au1_q au1_sr] au1_o0 AU1_or");
+        assert_eq!(card(&s, "AU1_ON"), "AU1_ON [au1_qn au1_sr] au1_o1 AU1_or");
+        let (s, m) = deck("tff", 6, serde_json::json!({"vdd": 12}));
+        bridges(&s, 4, 2, "1.2e1", "6e0", "5e1");
+        assert_eq!(card(&s, "AU1_GJ"), "AU1_GJ [au1_i0 ~au1_i2] au1_j AU1_and");
+        assert_eq!(card(&s, "AU1_FF"), "AU1_FF au1_j au1_c au1_s au1_r au1_q au1_qn AU1_ff");
+        assert!(m.contains(".model AU1_ff d_tff(clk_delay=4.996e-9 "), "{m}");
+        assert!(!s.contains("AU1_GK"), "{s}");
+    }
+
+    #[test]
+    fn sr_latch_is_a_reset_dominant_latch_with_both_outputs_low_at_s_and_r() {
+        let (s, m) = deck("srlatch", 4, serde_json::json!({}));
+        bridges(&s, 2, 2, "5e0", "2.5e0", "5e1");
+        assert_eq!(card(&s, "AU1_GD"), "AU1_GD [au1_i0 ~au1_i1] au1_d AU1_and");
+        assert_eq!(card(&s, "AU1_GE"), "AU1_GE [au1_i0 au1_i1] au1_en AU1_or");
+        assert_eq!(card(&s, "AU1_FF"), "AU1_FF au1_d au1_en au1_lo au1_lo au1_q au1_qn AU1_ff");
+        assert!(m.contains(".model AU1_ff d_dlatch(data_delay=4.996e-9 "), "{m}");
+        assert_eq!(card(&s, "AU1_OQ"), "AU1_OQ au1_q au1_o0 AU1_buf");
+        assert_eq!(card(&s, "AU1_GB"), "AU1_GB [au1_i0 au1_i1] au1_nsr AU1_both");
+        assert!(m.contains(".model AU1_both d_nand(rise_delay=4.998e-9 "), "{m}");
+        assert_eq!(card(&s, "AU1_ON"), "AU1_ON [au1_qn au1_nsr] au1_o1 AU1_and");
+    }
+
+    #[test]
+    fn counter4_is_a_synchronous_toggle_chain() {
+        let (s, m) = deck("counter4", 5, serde_json::json!({"tpd": 1e-8, "rout": 30}));
+        bridges(&s, 1, 4, "5e0", "2.5e0", "3e1");
+        assert_eq!(card(&s, "AU1_HI"), "AU1_HI au1_hi AU1_hi");
+        assert_eq!(card(&s, "AU1_FF0"), "AU1_FF0 au1_hi au1_i0 au1_lo au1_lo au1_o0 au1_n0 AU1_ff");
+        assert_eq!(card(&s, "AU1_FF1"), "AU1_FF1 au1_o0 au1_i0 au1_lo au1_lo au1_o1 au1_n1 AU1_ff");
+        assert_eq!(card(&s, "AU1_GT2"), "AU1_GT2 [au1_o0 au1_o1] au1_t2 AU1_and");
+        assert_eq!(card(&s, "AU1_GT3"), "AU1_GT3 [au1_o0 au1_o1 au1_o2] au1_t3 AU1_and");
+        assert_eq!(card(&s, "AU1_FF3"), "AU1_FF3 au1_t3 au1_i0 au1_lo au1_lo au1_o3 au1_n3 AU1_ff");
+        assert!(m.contains(".model AU1_ff d_tff(clk_delay=4.998e-9 ") && m.contains(".model AU1_hi d_pullup"), "{m}");
+    }
+
+    /// An input that nothing else touches (an open set pin) reads low in the engine: the deck ties it to ground so
+    /// ngspice has its voltage too; a pin tied to ground or shared by two inputs of the part gets one sentinel only.
+    #[test]
+    fn open_inputs_are_tied_low_and_shared_nets_get_one_sentinel() {
+        let doc = serde_json::json!({"bsc": 1, "name": "t", "parts": [
+            {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]]},
+            {"id": "F1", "type": "jkff", "pins": [[0, 0], [2, 0], [0, 0], [6, 0], [0, 4], [10, 0], [12, 0]]},
+            {"id": "G", "type": "gnd", "pins": [[0, 4]]}], "wires": [], "labels": [{"name": "S", "at": [6, 0]}]});
+        let c = crate::load(&doc.to_string()).unwrap_or_else(|d| panic!("{d:?}"));
+        let s = to_spice(&c);
+        let names = spice_net_names(&c);
+        let (j, clk) = (&names[c.parts[1].nets[0]], &names[c.parts[1].nets[1]]);
+        assert!(s.contains("R_LOGIC_OPEN_S S 0 1e9\n"), "{s}");
+        assert!(s.contains(&format!("R_LOGIC_OPEN_{clk} {clk} 0 1e9\n")), "{s}");
+        // the outputs and the supply net are not tied
+        assert_eq!(s.matches("R_LOGIC_OPEN_").count(), 2, "{s}");
+        assert!(!s.contains(&format!("R_LOGIC_OPEN_{j} ")), "{s}");
+        // j and k share the supply net: one sentinel (S0), none for k (S2) and none for the grounded rst (S4)
+        assert!(s.contains("BF1_S0 ") && !s.contains("BF1_S2 ") && !s.contains("BF1_S4 ") && s.contains("BF1_S3 "), "{s}");
     }
 }

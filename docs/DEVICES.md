@@ -141,9 +141,10 @@ J K = 00 holds, 10 sets, 01 resets, 11 toggles. `tff` toggles on the rising edge
 q and qn both high (74xx behaviour) and keep the stored bit for when they are released. `dlatch` is transparent while
 en is high and holds while it is low. `srlatch` is the NOR pair: s sets, r resets, s = r = 1 drives q and qn both low.
 The input released last wins. A release of both in the same instant leaves the latch reset (a real pair goes
-metastable and settles either way). All power up with q low. Like the dff they are written to ngspice as comments
-(behavioural class). `crates/bs-models/tests/seq_ngspice.rs` checks them against the XSPICE d_jkff, d_tff, d_dlatch
-and a d_nor pair.
+metastable and settles either way). All power up with q low. Every logic part (gates, dff, counter4, jkff, tff,
+dlatch, srlatch) goes to ngspice as XSPICE digital primitives between adc / dac bridges with the engine's threshold
+(vdd / 2), delay, edge shape and rout (`crates/bs-engine/src/export_logic.rs`), so verify and vendor-model runs include
+them. `crates/bs-models/tests/seq_ngspice.rs` checks them against the XSPICE d_jkff, d_tff, d_dlatch and a d_nor pair.
 
 ## Mixed-signal control (digital code drives the analog circuit)
 
