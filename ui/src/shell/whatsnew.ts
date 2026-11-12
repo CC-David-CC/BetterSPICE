@@ -7,6 +7,17 @@ export interface Release { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    version: '0.4.2',
+    items: [
+      { title: 'Every step of a big run', text: 'Simulate keeps every signal at every step, gigabytes too. Keep less, before a big run, keeps the probes at every step and thins the rest only when you choose it.' },
+      { title: 'Watch a long run', text: 'A long Simulate run draws its waveform while it goes, and CSV export writes every row of a long run.' },
+      { title: 'MCU debugger', text: 'Click a line number in the Code tab to set a breakpoint. The circuit stops there, and Step, Continue, Pause and a variables panel take you through the program.' },
+      { title: 'Logic in ngspice', text: 'Gates, flip-flops, latches and the counter run in ngspice runs and verify too, and their outputs switch at the input crossing, to the picosecond.' },
+      { title: 'More accurate', text: 'A transient starts exactly at the operating point with JFETs, capacitors and inductors, the parallel R and C of an inductor reach ngspice, and a new warning marks nodes that only leakage holds.' },
+      { title: 'Fixes', text: 'Space presses a focused button, four turns of a selection put it back exactly, femto values show on the schematic, large pastes are fast, and the stepper example turns.' },
+    ],
+  },
+  {
     version: '0.4.1',
     items: [
       { title: 'More accurate simulation', text: 'The Auto step resolves rings of device capacitance against an inductor, a failed vendor-model run retries in a fresh ngspice, the neon lamp converges at every step, and vendor parts return their pin currents.' },

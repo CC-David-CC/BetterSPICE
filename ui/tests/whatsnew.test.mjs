@@ -20,28 +20,35 @@ test('shown on the first start after the version changed, once', () => {
   assert.equal(toShowAtStart('0.4.0', '0.4.0'), null);                // seen
   assert.equal(toShowAtStart('v0.4.0', '0.4.0-beta'), null);
   assert.equal(toShowAtStart('0.4.0', '0.4.1')?.version, '0.4.1');   // 0.4.1 has notes of its own
-  assert.equal(toShowAtStart('0.4.1', '0.4.2'), null);                // a patch without notes shows nothing
+  assert.equal(toShowAtStart('0.4.1', '0.4.2')?.version, '0.4.2');   // 0.4.2 has notes of its own
+  assert.equal(toShowAtStart('0.4.2', '0.4.3'), null);                // a patch without notes shows nothing
   assert.equal(toShowAtStart('0.3.8', ''), null);                     // no version known yet
 });
 
 test('an update that skips a version with notes shows those notes (0.4.1 hunt: 0.3.8 to 0.4.1 showed nothing)', () => {
-  assert.equal(toShowAtStart('0.3.8', '0.4.2')?.version, '0.4.1');   // the newest notes since the version last seen
-  assert.equal(toShowAtStart(null, '0.4.2')?.version, '0.4.1');      // a 0.3.x install (no notes seen) straight to 0.4.2
-  assert.equal(toShowAtStart('0.4.1', '0.4.2'), null);                // patches after the notes were seen
+  assert.equal(toShowAtStart('0.3.8', '0.4.3')?.version, '0.4.2');   // the newest notes since the version last seen
+  assert.equal(toShowAtStart(null, '0.4.3')?.version, '0.4.2');      // a 0.3.x install (no notes seen) straight to 0.4.3
+  assert.equal(toShowAtStart('0.4.2', '0.4.3'), null);                // patches after the notes were seen
   assert.equal(toShowAtStart('0.4.1', '0.4.0'), null);                // an older version started again
   assert.equal(toShowAtStart('0.3.10', '0.4.0')?.version, '0.4.0');   // numbers, not text, are compared
   assert.equal(toShowAtStart('0.4.10', '0.4.9'), null);
 });
 
-test('0.4.1 is listed first, in plain words', () => {
-  const n = notesFor('0.4.1');
+test('0.4.2 is listed first, in plain words', () => {
+  const n = notesFor('0.4.2');
   assert.ok(n && n === WHATS_NEW[0], 'newest first');
+  for (const it of n.items) { const text = `${it.title} ${it.text}`; assert.doesNotMatch(text, /[—;!]/, text); assert.ok(it.text.length < 240, `short: ${it.title}`); }
+});
+
+test('0.4.1 lists its features in plain words', () => {
+  const n = notesFor('0.4.1');
+  assert.ok(n && n === WHATS_NEW[1], 'second');
   for (const it of n.items) { const text = `${it.title} ${it.text}`; assert.doesNotMatch(text, /[—;!]/, text); assert.ok(it.text.length < 240, `short: ${it.title}`); }
 });
 
 test('0.4.0 lists the new features in plain words', () => {
   const r = notesFor('0.4.0');
-  assert.ok(r && r === WHATS_NEW[1], 'second, after 0.4.1');
+  assert.ok(r && r === WHATS_NEW[2], 'third, after 0.4.2 and 0.4.1');
   const titles = r.items.map(i => i.title.toLowerCase()).join(' | ');
   for (const w of ['live look', 'library', 'inspector', 'probe', 'maximum step', 'oscillator', 'threads']) assert.match(titles, new RegExp(w), w);
   for (const it of r.items) {
