@@ -22,7 +22,7 @@ test('an ngspice run goes through 6 steps, with counts and percentages where the
   assert.equal(sim.step, 5); assert.ok(sim.simulating); assert.equal(sim.frac, 0.37);
   assert.equal(ng({ wrap: 'packing the result' }, 100).step, 6);
   const rx = ng({ engineDone: true }, 100, { label: 'receiving the result', done: 300e6, total: 1200e6 });
-  assert.equal(rx.step, 6); assert.equal(rx.frac, 0.25); assert.match(rx.detail, /receiving the result \(300 of 1,200 MB\)/);
+  assert.equal(rx.step, 6); assert.equal(rx.frac, 0.25); assert.match(rx.detail, /receiving the result, 300 of 1,200 MB/);
   assert.equal(ng({ engineDone: true }, 100, { label: 'drawing the result' }).detail, 'drawing the result');
 });
 

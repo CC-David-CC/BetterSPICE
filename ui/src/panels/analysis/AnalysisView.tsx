@@ -585,7 +585,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
             <div class={'an-run-bar' + (st.frac == null ? ' indet' : '')}><i style={{ width: st.frac == null ? '30%' : `${(st.frac * 100).toFixed(1)}%` }} /></div>
             <span class="an-run-txt">
               Step {st.step} of {st.steps}: {st.label}{st.simulating && s?.pspice ? ' in PSpice' : st.simulating && s?.ngspice ? ' in ngspice' : ''}
-              {st.detail ? ` (${st.detail})` : ''}{st.simulating && pct != null ? ` · ${pct.toFixed(0)} %` : ''} · {fmtDuration(secs)}
+              {st.detail ? ` · ${st.detail}` : ''}{st.simulating && pct != null ? ` · ${pct.toFixed(0)} %` : ''} · {fmtDuration(secs)}
               {st.simulating && left != null && secs >= 1 ? ` · about ${fmtDuration(left)} left` : ''}
               {secs > 15 ? ' · Cancel stops it' : ''}
             </span>

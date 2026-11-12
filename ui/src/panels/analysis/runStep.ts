@@ -12,7 +12,7 @@ export function runStep(s: { status?: string; ngspice?: boolean; pspice?: boolea
   const n = names.length;
   const at = (k: number, frac: number | null, detail?: string): RunStep => ({ step: k, steps: n, label: names[k - 1], detail, frac, simulating: names[k - 1] === 'Simulating' });
   if (phase) return at(n, phase.total ? Math.min(1, (phase.done ?? 0) / phase.total) : null,
-    phase.label + (phase.total ? ` (${Math.round((phase.done ?? 0) / 1e6).toLocaleString('en-US')} of ${Math.round(phase.total / 1e6).toLocaleString('en-US')} MB)` : ''));
+    phase.label + (phase.total ? `, ${Math.round((phase.done ?? 0) / 1e6).toLocaleString('en-US')} of ${Math.round(phase.total / 1e6).toLocaleString('en-US')} MB` : ''));
   if (s?.wrap) return at(n, null, s.wrap);
   if (s?.engineDone || (pct != null && pct >= 99.95)) return at(n, null, 'reading the results');
   if (s?.ngspice && !s.pspice) {
