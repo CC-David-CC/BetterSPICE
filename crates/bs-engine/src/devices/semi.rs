@@ -15,6 +15,7 @@
 //! ngspice default circuit temperature) and `tnom` the model's measurement
 //! temperature.
 
+use crate::math::CrMath as _;
 use crate::circuit::Part;
 
 mod bjt;
@@ -62,7 +63,7 @@ pub(crate) const EPSMIN: f64 = 1e-28;
 
 #[inline]
 pub(crate) fn exp_c(x: f64) -> f64 {
-    x.min(MAX_EXP_ARG).exp()
+    x.min(MAX_EXP_ARG).cr_exp()
 }
 
 /// Model / instance parameters of a part by ngspice name (case-insensitive),
@@ -132,7 +133,7 @@ pub fn igbt_mos_part(p: &Part) -> Part {
 /// The collector diode of the IGBT (see igbt_mos_part): IS 1 pA, n from vce_sat (about 0.7 V at 1 A).
 pub fn igbt_diode(p: &Part) -> DiodeModel {
     let vce = p.num("vce_sat", 1.5).max(0.3);
-    let n = (vce * 0.6 / (VT * (1.0f64 / 1e-12).ln())).max(0.5);
+    let n = (vce * 0.6 / (VT * (1.0f64 / 1e-12).cr_ln())).max(0.5);
     DiodeModel::simple(1e-12, n)
 }
 

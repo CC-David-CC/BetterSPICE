@@ -2,6 +2,7 @@
 //! a small complex type and smooth (C1/C-inf) helper functions used by the
 //! behavioural models so Newton never sees a kink.
 
+use crate::math::CrMath as _;
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
 pub trait Scalar:
@@ -48,10 +49,10 @@ impl C64 {
         C64 { re, im }
     }
     pub fn norm(self) -> f64 {
-        self.re.hypot(self.im)
+        self.re.cr_hypot(self.im)
     }
     pub fn arg(self) -> f64 {
-        self.im.atan2(self.re)
+        self.im.cr_atan2(self.re)
     }
 }
 
@@ -146,9 +147,9 @@ pub fn set_conv_tol(reltol: f64, abstol: f64) {
 #[inline]
 pub fn sigmoid(x: f64) -> f64 {
     if x >= 0.0 {
-        1.0 / (1.0 + (-x).exp())
+        1.0 / (1.0 + (-x).cr_exp())
     } else {
-        let e = x.exp();
+        let e = x.cr_exp();
         e / (1.0 + e)
     }
 }
@@ -159,9 +160,9 @@ pub fn softplus(x: f64) -> f64 {
     if x > 30.0 {
         x
     } else if x < -30.0 {
-        x.exp()
+        x.cr_exp()
     } else {
-        x.exp().ln_1p()
+        x.cr_exp().cr_ln_1p()
     }
 }
 
@@ -201,10 +202,10 @@ pub fn smoothstep(x: f64) -> f64 {
 pub fn exp_lim(x: f64) -> (f64, f64) {
     const LIM: f64 = 80.0;
     if x > LIM {
-        let e = LIM.exp();
+        let e = LIM.cr_exp();
         (e * (1.0 + x - LIM), e)
     } else {
-        let e = x.exp();
+        let e = x.cr_exp();
         (e, e)
     }
 }
@@ -218,12 +219,12 @@ pub fn pnjlim(vnew: f64, vold: f64, vt: f64, vcrit: f64) -> (f64, bool) {
         if vold > 0.0 {
             let arg = 1.0 + (vnew - vold) / vt;
             if arg > 0.0 {
-                (vold + vt * arg.ln(), true)
+                (vold + vt * arg.cr_ln(), true)
             } else {
                 (vcrit, true)
             }
         } else {
-            (vt * (vnew / vt).ln(), true)
+            (vt * (vnew / vt).cr_ln(), true)
         }
     } else if vnew < 0.0 {
         // ngspice 3f5 reverse limiting

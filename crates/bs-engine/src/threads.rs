@@ -80,6 +80,16 @@ pub fn map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> 
     map_n(items, for_jobs(items.len()), f)
 }
 
+thread_local! {
+    static IN_BATCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// True on the worker threads of `map` / `map_n`: each runs one whole job of a batch, so a run there keeps its device
+/// load on its own thread (crate::par) and the batch does not oversubscribe the cores.
+pub fn in_batch() -> bool {
+    IN_BATCH.with(|b| b.get())
+}
+
 /// `map` with an explicit thread count.
 pub fn map_n<T: Sync, R: Send>(items: &[T], threads: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     let n = threads.min(items.len());
@@ -91,6 +101,7 @@ pub fn map_n<T: Sync, R: Send>(items: &[T], threads: usize, f: impl Fn(&T) -> R 
     std::thread::scope(|s| {
         for _ in 0..n {
             s.spawn(|| loop {
+                IN_BATCH.with(|b| b.set(true));
                 let k = next.fetch_add(1, Ordering::Relaxed);
                 if k >= items.len() {
                     break;

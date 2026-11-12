@@ -5,6 +5,7 @@
 //! class without an ngspice form (power blocks, controllers) are written as comments; op-amps, references and logic
 //! go out as behavioural sources and XSPICE digital primitives.
 
+use crate::math::CrMath as _;
 use crate::circuit::{Circuit, Part};
 
 // the logic parts as XSPICE digital primitives
@@ -662,7 +663,7 @@ fn source_spec(p: &Part, ac_on: bool) -> String {
         Wave::Sin { amp, freq, offset, phase, delay } => {
             // SPICE wants TD >= 0: a negative delay (a phase-shifted function generator) is a phase
             let (td, phase) = if delay < 0.0 { (0.0, (phase - 360.0 * freq * delay).rem_euclid(360.0)) } else { (delay, phase) };
-            format!("DC {}{} SIN({} {} {} {} 0 {})", num(offset + amp * (phase.to_radians()).sin()), ac, num(offset), num(amp), num(freq), num(td), num(phase))
+            format!("DC {}{} SIN({} {} {} {} 0 {})", num(offset + amp * (phase.to_radians()).cr_sin()), ac, num(offset), num(amp), num(freq), num(td), num(phase))
         }
         Wave::Pulse { v1, v2, delay, rise, fall, width, period } => {
             // SPICE wants TD >= 0, and a PULSE holds v1 until TD. A phase-shifted function generator (negative delay)

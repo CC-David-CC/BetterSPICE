@@ -18,9 +18,9 @@
 //! Every PWM edge, timer, trigger and sample instant is an engine
 //! breakpoint; comparator and edge crossings are located as events.
 
+use crate::math::CrMath as _;
 use crate::num::ClampF;
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use rhai::{Dynamic, Engine as Rhai, EvalAltResult, FuncArgs, Map, Position, Scope, AST};
 
@@ -99,6 +99,19 @@ struct Timer {
 
 pub const MAX_OPS: u64 = 100_000;
 
+/// The command and log queues a script's registered functions fill. A mutex (not `Rc<RefCell>`) so the part is `Send`
+/// and can be evaluated on a worker thread of the parallel load (crate::par); never contended.
+struct Shared<T>(std::sync::Mutex<T>);
+
+impl<T> Shared<T> {
+    fn new(v: T) -> Shared<T> {
+        Shared(std::sync::Mutex::new(v))
+    }
+    fn borrow_mut(&self) -> std::sync::MutexGuard<'_, T> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
 pub struct Ctrl {
     id: String,
     ins: Vec<usize>,
@@ -113,8 +126,8 @@ pub struct Ctrl {
     rhai: Rhai,
     ast: AST,
     state: Dynamic,
-    cmds: Rc<RefCell<Vec<Cmd>>>,
-    logs: Rc<RefCell<Vec<String>>>,
+    cmds: Arc<Shared<Vec<Cmd>>>,
+    logs: Arc<Shared<Vec<String>>>,
     inited: bool,
     next_sample: f64,
     diags: Vec<Diag>,
@@ -179,7 +192,7 @@ fn q15_sat(x: i64) -> i64 {
     x.clamp(-32768, 32767)
 }
 
-fn make_rhai(cmds: &Rc<RefCell<Vec<Cmd>>>, logs: &Rc<RefCell<Vec<String>>>) -> Rhai {
+fn make_rhai(cmds: &Arc<Shared<Vec<Cmd>>>, logs: &Arc<Shared<Vec<String>>>) -> Rhai {
     let mut e = Rhai::new();
     e.set_max_operations(MAX_OPS);
     e.set_strict_variables(true);
@@ -287,10 +300,49 @@ fn make_rhai(cmds: &Rc<RefCell<Vec<Cmd>>>, logs: &Rc<RefCell<Vec<String>>>) -> R
     e.register_fn("max", |a: i64, b: f64| (a as f64).max(b));
     e.register_fn("max", |a: f64, b: i64| a.max(b as f64));
     e.register_fn("pi", || std::f64::consts::PI);
-    for (name, f) in [("sqrt", f64::sqrt as fn(f64) -> f64), ("exp", f64::exp), ("ln", f64::ln), ("sin", f64::sin), ("cos", f64::cos)] {
+    for (name, f) in [("sqrt", f64::sqrt as fn(f64) -> f64), ("exp", crate::math::exp), ("ln", crate::math::ln), ("sin", crate::math::sin), ("cos", crate::math::cos)] {
         e.register_fn(name, move |x: i64| f(x as f64));
     }
+    script_math(&mut e);
     e
+}
+
+/// Rhai's own float functions and its float `**` call the platform's C library. Functions registered on the engine are
+/// searched before its packages, so these give scripts the engine's correctly rounded math (crate::math): the same
+/// bits on every platform. `**` is a built-in operator; with fast operators off the registered versions run first.
+fn script_math(e: &mut Rhai) {
+    use crate::math as m;
+    type F1 = fn(f64) -> f64;
+    let one: [(&str, F1); 16] = [
+        ("exp", m::exp),
+        ("ln", m::ln),
+        ("log", m::log10),
+        ("sin", m::sin),
+        ("cos", m::cos),
+        ("tan", m::tan),
+        ("sinh", m::sinh),
+        ("cosh", m::cosh),
+        ("tanh", m::tanh),
+        ("asin", m::asin),
+        ("acos", m::acos),
+        ("atan", m::atan),
+        ("asinh", m::asinh),
+        ("acosh", m::acosh),
+        ("atanh", m::atanh),
+        ("sqrt", f64::sqrt),
+    ];
+    for (name, f) in one {
+        e.register_fn(name, f);
+    }
+    // Rhai's atan(x, y) is x.atan2(y), log(x, base) is x.log(base)
+    e.register_fn("atan", |x: f64, y: f64| m::atan2(x, y));
+    e.register_fn("hypot", |x: f64, y: f64| m::hypot(x, y));
+    e.register_fn("log", |x: f64, b: f64| m::log(x, b));
+    // the built-in float `**` (fast operators) is powf for every float / integer mix
+    e.set_fast_operators(false);
+    e.register_fn("**", |x: f64, y: f64| m::powf(x, y));
+    e.register_fn("**", |x: f64, y: i64| m::powf(x, y as f64));
+    e.register_fn("**", |x: i64, y: f64| m::powf(x as f64, y));
 }
 
 impl PwmCfg {
@@ -324,8 +376,8 @@ impl Ctrl {
         let ni = p.num("inputs", 2.0).max(0.0) as usize;
         let no = p.num("outputs", 2.0).max(0.0) as usize;
         let code = p.str("code").unwrap_or("fn step(s, t, ain) { }").to_string();
-        let cmds = Rc::new(RefCell::new(Vec::new()));
-        let logs = Rc::new(RefCell::new(Vec::new()));
+        let cmds = Arc::new(Shared::new(Vec::new()));
+        let logs = Arc::new(Shared::new(Vec::new()));
         let rhai = make_rhai(&cmds, &logs);
         let ast = rhai.compile(&code).map_err(|e| script_diag(&p.id, &clean_msg(&e.0.to_string()), e.1, None))?;
         let has = |n: &str, k: usize| ast.iter_functions().any(|f| f.name == n && f.params.len() == k);
@@ -377,7 +429,7 @@ impl Ctrl {
     }
 
     fn quantize_bits(&self, v: f64, bits: u32) -> f64 {
-        let levels = (2f64.powi(bits as i32) - 1.0).max(1.0);
+        let levels = (2f64.cr_powi(bits as i32) - 1.0).max(1.0);
         let code = (v.clampf(0.0, self.vref) / self.vref * levels).round();
         code * self.vref / levels
     }
@@ -939,4 +991,53 @@ struct CtrlState {
     adcs: Vec<AdcCh>,
     comps: Vec<Comp>,
     timers: Vec<Timer>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Scripts get the engine's correctly rounded math, not the platform's (crate::math), for functions and `**`.
+    #[test]
+    fn script_math_is_the_engine_math() {
+        use crate::math as m;
+        let e = make_rhai(&Arc::new(Shared::new(vec![])), &Arc::new(Shared::new(vec![])));
+        let mut s = 0x9E3779B97F4A7C15u64;
+        for _ in 0..300 {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            let x = (s >> 11) as f64 / (1u64 << 53) as f64 * 20.0 - 10.0;
+            let y = ((s >> 3) & 0xffff) as f64 / 65536.0 * 4.0 + 0.01;
+            let ax = x.abs() + 0.5;
+            let ev = |src: &str| -> f64 {
+                let mut sc = Scope::new();
+                sc.push("x", x);
+                sc.push("y", y);
+                sc.push("ax", ax);
+                e.eval_with_scope::<f64>(&mut sc, src).unwrap()
+            };
+            let cases: [(&str, f64); 14] = [
+                ("exp(x)", m::exp(x)),
+                ("ln(ax)", m::ln(ax)),
+                ("log(ax)", m::log10(ax)),
+                ("log(ax, y + 1.0)", m::log(ax, y + 1.0)),
+                ("sin(x)", m::sin(x)),
+                ("cos(x)", m::cos(x)),
+                ("tan(x)", m::tan(x)),
+                ("tanh(x / 4.0)", m::tanh(x / 4.0)),
+                ("atan(x)", m::atan(x)),
+                ("atan(x, y)", m::atan2(x, y)),
+                ("hypot(x, y)", m::hypot(x, y)),
+                ("ax ** y", m::powf(ax, y)),
+                ("let z = ax; z **= y; z", m::powf(ax, y)),
+                ("ax ** 3", m::powf(ax, 3.0)),
+            ];
+            for (src, want) in cases {
+                assert_eq!(ev(src).to_bits(), want.to_bits(), "{src} at x={x} y={y}");
+            }
+            assert_eq!(e.eval::<i64>("2 ** 10").unwrap(), 1024);
+            assert_eq!(e.eval::<f64>("1.5 + 2.25 * 2.0").unwrap(), 6.0);
+        }
+    }
 }

@@ -17,6 +17,7 @@
 //! `plan_*` are pure and shared by the native runner (`run`) and the browser (WASM `tolPlan`), so a seed means the same runs
 //! in the app and in the CLI.
 
+use crate::math::CrMath as _;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -157,7 +158,7 @@ impl Rng {
     /// Standard normal (Box-Muller).
     pub fn normal(&mut self) -> f64 {
         let (a, b) = (self.unit(), self.unit());
-        (-2.0 * a.ln()).sqrt() * (2.0 * std::f64::consts::PI * b).cos()
+        (-2.0 * a.cr_ln()).sqrt() * (2.0 * std::f64::consts::PI * b).cr_cos()
     }
     /// A draw in [-1, 1] as a fraction of the tolerance.
     pub fn delta(&mut self, d: Dist) -> f64 {
@@ -179,7 +180,7 @@ pub fn sigma_of(d: Dist) -> f64 {
         Dist::Uniform => 1.0 / 3f64.sqrt(),
         // normal cut at +-3 sigma: variance 1 - 6 phi(3) / (2 Phi(3) - 1)
         Dist::Gauss => {
-            let phi3 = (-4.5f64).exp() / (2.0 * std::f64::consts::PI).sqrt();
+            let phi3 = (-4.5f64).cr_exp() / (2.0 * std::f64::consts::PI).sqrt();
             let mass = 0.997_300_203_936_739_8; // 2 Phi(3) - 1
             ((1.0 - 6.0 * phi3 / mass).sqrt()) / 3.0
         }
@@ -430,7 +431,7 @@ pub fn summarize(parts: Vec<TolPart>, mode: Mode, nominal: RunResult, runs: Vec<
         let vals: Vec<(usize, f64)> = runs.iter().enumerate().filter_map(|(k, r)| r.measures.get(mi).and_then(|m| m.value).map(|v| (k, v))).collect();
         let n = vals.len();
         let mean = if n > 0 { vals.iter().map(|x| x.1).sum::<f64>() / n as f64 } else { f64::NAN };
-        let sigma = if n > 1 { (vals.iter().map(|x| (x.1 - mean).powi(2)).sum::<f64>() / (n - 1) as f64).sqrt() } else { 0.0 };
+        let sigma = if n > 1 { (vals.iter().map(|x| (x.1 - mean).cr_powi(2)).sum::<f64>() / (n - 1) as f64).sqrt() } else { 0.0 };
         let (mut mn, mut mx) = (None::<(usize, f64)>, None::<(usize, f64)>);
         for &(k, v) in &vals {
             if mn.is_none_or(|b| v < b.1) {
@@ -483,15 +484,15 @@ fn sensitivity(parts: &[TolPart], mode: Mode, oat: bool, runs: &[RunResult], mi:
                 let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
                 for (x, r) in xs.iter().zip(&rows) {
                     sxy += (x - mx) * (r.1 - my);
-                    sxx += (x - mx).powi(2);
-                    syy += (r.1 - my).powi(2);
+                    sxx += (x - mx).cr_powi(2);
+                    syy += (r.1 - my).cr_powi(2);
                 }
                 let corr = if sxx > 0.0 && syy > 0.0 { Some(sxy / (sxx * syy).sqrt()) } else { None };
                 out.push(Sens { id: p.id.clone(), key: p.key.clone(), corr, effect: None, share: 0.0 });
             }
-            let tot: f64 = out.iter().map(|s| s.corr.unwrap_or(0.0).powi(2)).sum();
+            let tot: f64 = out.iter().map(|s| s.corr.unwrap_or(0.0).cr_powi(2)).sum();
             for s in &mut out {
-                s.share = if tot > 0.0 { 100.0 * s.corr.unwrap_or(0.0).powi(2) / tot } else { 0.0 };
+                s.share = if tot > 0.0 { 100.0 * s.corr.unwrap_or(0.0).cr_powi(2) / tot } else { 0.0 };
             }
         }
         Mode::Worst => {
@@ -616,7 +617,7 @@ mod tests {
             let xs: Vec<f64> = (0..200_000).map(|_| r.delta(d)).collect();
             assert!(xs.iter().all(|x| x.abs() <= 1.0));
             let mean = xs.iter().sum::<f64>() / xs.len() as f64;
-            let sd = (xs.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / xs.len() as f64).sqrt();
+            let sd = (xs.iter().map(|x| (x - mean).cr_powi(2)).sum::<f64>() / xs.len() as f64).sqrt();
             assert!(mean.abs() < 0.005, "{d:?} mean {mean}");
             assert!((sd / sigma_of(d) - 1.0).abs() < 0.01, "{d:?} sigma {sd} vs {}", sigma_of(d));
         }

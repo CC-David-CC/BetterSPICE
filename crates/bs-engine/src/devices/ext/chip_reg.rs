@@ -18,6 +18,7 @@
 //! Inputs use 0.3 / 0.7 VDD thresholds (edges located as events). Readouts: idd, vdd,
 //! ptr and reg_XX for registers 0x00..0x0F and every listed one.
 
+use crate::math::CrMath as _;
 use super::chip_mem::{Ev, I2cT};
 use super::common::{param_err, Drive};
 use super::models_b::{intern, Base};
@@ -121,7 +122,7 @@ impl RegMap {
     fn value_byte(&self, j: usize) -> u8 {
         let bits = 8 * self.vbytes as u32;
         let raw = (self.value * self.scale).round();
-        let (lo, hi) = (-(2f64.powi(bits as i32 - 1)), 2f64.powi(bits as i32) - 1.0);
+        let (lo, hi) = (-(2f64.cr_powi(bits as i32 - 1)), 2f64.cr_powi(bits as i32) - 1.0);
         let r = if raw.is_finite() { raw.clamp(lo, hi) as i64 } else { 0 };
         ((r >> (8 * (self.vbytes - 1 - j))) & 0xFF) as u8
     }

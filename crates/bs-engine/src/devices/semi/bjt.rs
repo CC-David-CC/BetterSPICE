@@ -16,6 +16,7 @@
 //! phase PTF (needs the previous step size, and its AC form is not a G + jwC
 //! linearisation), self-heating (RTH0).
 
+use crate::math::CrMath as _;
 use super::{exp_c, Pr, BOLTZ, CHARGE, CTOK, E, KOQ, REFTEMP, ROOT2};
 use crate::circuit::Part;
 use crate::device::Device;
@@ -329,7 +330,7 @@ impl BjtModel {
             Some(v) if v != 0.0 => 1.0 / (v * 1.44),
             _ => 0.0,
         };
-        let xfc = (1.0 - self.fc).ln();
+        let xfc = (1.0 - self.fc).cr_ln();
         let dt = temp - tnom;
         let inv = |v: Option<f64>, k1, k2| v.map(|v| 1.0 / (v * poly(k1, k2, dt))).unwrap_or(0.0);
         let tinv_vaf = inv(self.vaf, "tvaf1", "tvaf2");
@@ -357,32 +358,32 @@ impl BjtModel {
         let fact2 = temp / REFTEMP;
         let egfet = 1.16 - (7.02e-4 * temp * temp) / (temp + 1108.0);
         let arg = -egfet / (2.0 * BOLTZ * temp) + 1.1150877 / (BOLTZ * (REFTEMP + REFTEMP));
-        let pbfact = -2.0 * vt * (1.5 * fact2.ln() + CHARGE * arg);
+        let pbfact = -2.0 * vt * (1.5 * fact2.cr_ln() + CHARGE * arg);
         let egfet1 = 1.16 - (7.02e-4 * tnom * tnom) / (tnom + 1108.0);
         let arg1 = -egfet1 / (2.0 * BOLTZ * tnom) + 1.1150877 / (BOLTZ * (REFTEMP + REFTEMP));
-        let pbfact1 = -2.0 * vtnom * (1.5 * fact1.ln() + CHARGE * arg1);
+        let pbfact1 = -2.0 * vtnom * (1.5 * fact1.cr_ln() + CHARGE * arg1);
 
-        let ratlog = (temp / tnom).ln();
+        let ratlog = (temp / tnom).cr_ln();
         let ratio1 = temp / tnom - 1.0;
         let factlog = ratio1 * self.eg / vt + self.xti * ratlog;
         let both = self.ibe.is_some() && self.ibc.is_some();
         let (mut tsat, mut be_tsat, mut bc_tsat, mut tsub) = (0.0, 0.0, 0.0, 0.0);
         if self.tlev == 0 || self.tlev == 1 {
-            tsat = area * self.is * factlog.exp();
-            be_tsat = if both { area * self.ibe.unwrap() * (factlog / self.nf).exp() } else { tsat };
+            tsat = area * self.is * factlog.cr_exp();
+            be_tsat = if both { area * self.ibe.unwrap() * (factlog / self.nf).cr_exp() } else { tsat };
             // ngspice-47 (the verification reference) keeps the emitter area in the B-C
             // saturation current before the AREAB/AREAC factor
-            bc_tsat = if both { self.ibc.unwrap() * (factlog / self.nr).exp() } else { tsat };
+            bc_tsat = if both { self.ibc.unwrap() * (factlog / self.nr).cr_exp() } else { tsat };
             if let Some(iss) = self.iss {
-                tsub = iss * (factlog / self.ns).exp();
+                tsub = iss * (factlog / self.ns).cr_exp();
             }
         } else if self.tlev == 3 {
             let e = poly("tis1", "tis2", dt);
-            tsat = area * self.is.powf(e);
-            be_tsat = if both { area * self.ibe.unwrap().powf(e) } else { tsat };
-            bc_tsat = if both { self.ibc.unwrap().powf(e) } else { tsat };
+            tsat = area * self.is.cr_powf(e);
+            be_tsat = if both { area * self.ibe.unwrap().cr_powf(e) } else { tsat };
+            bc_tsat = if both { self.ibc.unwrap().cr_powf(e) } else { tsat };
             if let Some(iss) = self.iss {
-                tsub = iss.powf(poly("tiss1", "tiss2", dt));
+                tsub = iss.cr_powf(poly("tiss1", "tiss2", dt));
             }
         }
         bc_tsat *= if self.vertical { areab } else { areac };
@@ -400,7 +401,7 @@ impl BjtModel {
 
         let mut bfactor = 1.0;
         if self.tlev == 0 {
-            bfactor = (ratlog * self.xtb).exp();
+            bfactor = (ratlog * self.xtb).cr_exp();
         } else if self.tlev == 1 {
             bfactor = 1.0 + self.xtb * dt;
         }
@@ -408,11 +409,11 @@ impl BjtModel {
         let tbr = if self.given("tbr1") || self.given("tbr2") { self.br * poly("tbr1", "tbr2", dt) } else { self.br * bfactor };
         let (mut tbe_leak, mut tbc_leak) = (0.0, 0.0);
         if self.tlev == 0 || self.tlev == 1 {
-            tbe_leak = area * leak_be * (factlog / self.ne).exp() / bfactor;
-            tbc_leak = leak_bc * (factlog / self.nc).exp() / bfactor;
+            tbe_leak = area * leak_be * (factlog / self.ne).cr_exp() / bfactor;
+            tbc_leak = leak_bc * (factlog / self.nc).cr_exp() / bfactor;
         } else if self.tlev == 3 {
-            tbe_leak = area * leak_be.powf(poly("tise1", "tise2", dt));
-            tbc_leak = leak_bc.powf(poly("tisc1", "tisc2", dt));
+            tbe_leak = area * leak_be.cr_powf(poly("tise1", "tise2", dt));
+            tbc_leak = leak_bc.cr_powf(poly("tisc1", "tisc2", dt));
         }
         tbc_leak *= if self.vertical { areab } else { areac };
 
@@ -439,7 +440,7 @@ impl BjtModel {
         let (trci, tvo, tepi) = match self.rco {
             Some(rco) if self.quasimod == 1 => {
                 let rt = temp / tnom;
-                (rco * rt.powf(self.cn), self.vo * rt.powf(self.d), self.gamma * rt.powf(self.xti) * (-self.vg * (1.0 - rt) / vt).exp())
+                (rco * rt.cr_powf(self.cn), self.vo * rt.cr_powf(self.d), self.gamma * rt.cr_powf(self.xti) * (-self.vg * (1.0 - rt) / vt).cr_exp())
             }
             Some(rco) => (rco, self.vo, self.gamma),
             None => (0.0, 0.0, 0.0),
@@ -485,14 +486,14 @@ impl BjtModel {
             tsubcap,
             tsubpot,
             tdepcap: self.fc * tbepot,
-            tf1: tbepot * (1.0 - ((1.0 - tmje) * xfc).exp()) / (1.0 - tmje),
+            tf1: tbepot * (1.0 - ((1.0 - tmje) * xfc).cr_exp()) / (1.0 - tmje),
             tf4: self.fc * tbcpot,
-            tf5: tbcpot * (1.0 - ((1.0 - tmjc) * xfc).exp()) / (1.0 - tmjc),
-            tvcrit: vt * (vt / (ROOT2 * tsat)).ln(),
-            tsubvcrit: if self.iss.is_some() { vt * (vt / (ROOT2 * tsub)).ln() } else { VCRIT_DISABLED },
-            tf2: ((1.0 + tmje) * xfc).exp(),
+            tf5: tbcpot * (1.0 - ((1.0 - tmjc) * xfc).cr_exp()) / (1.0 - tmjc),
+            tvcrit: vt * (vt / (ROOT2 * tsat)).cr_ln(),
+            tsubvcrit: if self.iss.is_some() { vt * (vt / (ROOT2 * tsub)).cr_ln() } else { VCRIT_DISABLED },
+            tf2: ((1.0 + tmje) * xfc).cr_exp(),
             tf3: 1.0 - self.fc * (1.0 + tmje),
-            tf6: ((1.0 + tmjc) * xfc).exp(),
+            tf6: ((1.0 + tmjc) * xfc).cr_exp(),
             tf7: 1.0 - self.fc * (1.0 + tmjc),
         }
     }
@@ -639,7 +640,7 @@ impl BjtModel {
                 let rkp1 = (1.0 + kbci) / (1.0 + kbcx);
                 let rkp1_vbci = kbci_vbci / (1.0 + kbcx);
                 let rkp1_vbcx = -(1.0 + kbci) * kbcx_vbcx / ((kbcx + 1.0) * (kbcx + 1.0));
-                let xvar1 = rkp1.ln();
+                let xvar1 = rkp1.cr_ln();
                 let xvar1_vbci = rkp1_vbci / rkp1;
                 let xvar1_vbcx = rkp1_vbcx / rkp1;
                 let vcorr = vt * (kbci - kbcx - xvar1);
@@ -687,7 +688,7 @@ impl BjtModel {
                 }
                 Some(nkf) => {
                     if arg != 0.0 {
-                        sqarg = arg.powf(nkf);
+                        sqarg = arg.cr_powf(nkf);
                     }
                 }
             }
@@ -711,7 +712,7 @@ impl BjtModel {
         if t.tirb != 0.0 {
             let a1 = (cb / t.tirb).max(1e-9);
             let a2 = (-1.0 + (1.0 + 14.59025 * a1).sqrt()) / 2.4317 / a1.sqrt();
-            let a1 = a2.tan();
+            let a1 = a2.cr_tan();
             gx = t.trbm + 3.0 * rbpi * (a1 - a2) / a2 / a1 / a1;
         }
         if gx != 0.0 {
@@ -746,7 +747,7 @@ impl BjtModel {
             if xtf != 0.0 {
                 argtf = xtf;
                 if ovtf != 0.0 {
-                    argtf *= (vbc * ovtf).exp();
+                    argtf *= (vbc * ovtf).cr_exp();
                 }
                 arg2 = argtf;
                 if xjtf != 0.0 {
@@ -762,7 +763,7 @@ impl BjtModel {
         }
         let (qbe, capbe) = if vbe < fcpe {
             let arg = 1.0 - vbe / pe;
-            let sarg = (-xme * arg.ln()).exp();
+            let sarg = (-xme * arg.cr_ln()).cr_exp();
             (tf * cbe + pe * czbe * (1.0 - arg * sarg) / (1.0 - xme), tf * gbe + czbe * sarg)
         } else {
             let czbef2 = czbe / t.tf2;
@@ -772,7 +773,7 @@ impl BjtModel {
         let (f1, f2, f3) = (t.tf5, t.tf6, t.tf7);
         let (qbc, capbc) = if vbc < fcpc {
             let arg = 1.0 - vbc / pc;
-            let sarg = (-xmc * arg.ln()).exp();
+            let sarg = (-xmc * arg.cr_ln()).cr_exp();
             (tr * cbc + pc * czbc * (1.0 - arg * sarg) / (1.0 - xmc), tr * gbc + czbc * sarg)
         } else {
             let czbcf2 = czbc / f2;
@@ -780,7 +781,7 @@ impl BjtModel {
         };
         let (qbx, capbx) = if vbx < fcpc {
             let arg = 1.0 - vbx / pc;
-            let sarg = (-xmc * arg.ln()).exp();
+            let sarg = (-xmc * arg.cr_ln()).cr_exp();
             (pc * czbx * (1.0 - arg * sarg) / (1.0 - xmc), czbx * sarg)
         } else {
             let czbxf2 = czbx / f2;
@@ -788,7 +789,7 @@ impl BjtModel {
         };
         let (qsub, capsub) = if vsub < 0.0 {
             let arg = 1.0 - vsub / ps;
-            let sarg = (-xms * arg.ln()).exp();
+            let sarg = (-xms * arg.cr_ln()).cr_exp();
             (ps * czsub * (1.0 - arg * sarg) / (1.0 - xms), czsub * sarg)
         } else {
             (vsub * czsub * (1.0 + xms * vsub / (2.0 * ps)), czsub * (1.0 + xms * vsub / ps))

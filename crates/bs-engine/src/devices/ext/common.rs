@@ -2,6 +2,7 @@
 //! fixed-size transition schedule (bounce, break-before-make), R+L coils,
 //! LED junctions, parameter specs and exact diagnostics.
 
+use crate::math::CrMath as _;
 use crate::circuit::Part;
 use crate::device::{Edge, G2};
 use crate::diag::{codes, eng, Diag};
@@ -122,20 +123,20 @@ pub struct Contact {
 impl Contact {
     pub fn new(a: usize, b: usize, ron: f64, roff: f64, tsw: f64, closed: bool) -> Contact {
         let v = if closed { 1.0 } else { 0.0 };
-        Contact { a, b, g2: G2::default(), lon: -ron.ln(), loff: -roff.ln(), edge: Edge::new(v, tsw), q: [(0.0, 0.0); QN], nq: 0, t_acc: 0.0, flat: 0.0, vmid: 0.0, span: 1.0, hx: [0; 2] }
+        Contact { a, b, g2: G2::default(), lon: -ron.cr_ln(), loff: -roff.cr_ln(), edge: Edge::new(v, tsw), q: [(0.0, 0.0); QN], nq: 0, t_acc: 0.0, flat: 0.0, vmid: 0.0, span: 1.0, hx: [0; 2] }
     }
     pub fn setup(&mut self, s: &mut Setup) {
         self.g2 = G2::new(s, self.a, self.b);
         self.hx = [s.entry(self.a, self.a), s.entry(self.b, self.a)];
     }
     pub fn set_r(&mut self, ron: f64, roff: f64) {
-        self.lon = -ron.ln();
-        self.loff = -roff.ln();
+        self.lon = -ron.cr_ln();
+        self.loff = -roff.cr_ln();
     }
     #[inline]
     pub fn g_at(&self, t: f64) -> f64 {
         let s = self.edge.value(t);
-        (self.loff + s * (self.lon - self.loff)).exp()
+        (self.loff + s * (self.lon - self.loff)).cr_exp()
     }
     /// (g, dg/dv(a)) with the signal-dependent on resistance.
     #[inline]
@@ -146,9 +147,9 @@ impl Contact {
         let s = self.edge.value(t);
         let u = 2.0 * (va - self.vmid) / self.span;
         let w = 1.0 + self.flat * u * u;
-        let lon = self.lon - w.ln();
+        let lon = self.lon - w.cr_ln();
         let dlon = -(self.flat * 2.0 * u * 2.0 / self.span) / w;
-        let g = (self.loff + s * (lon - self.loff)).exp();
+        let g = (self.loff + s * (lon - self.loff)).cr_exp();
         (g, g * s * dlon)
     }
     #[inline]
@@ -333,14 +334,14 @@ pub struct Led {
 impl Led {
     pub fn new(a: usize, k: usize, vf: f64, iref: f64, n: f64) -> Led {
         let vte = n * VT;
-        let is = iref / (vf / vte).exp();
-        let vcrit = vte * (vte / (std::f64::consts::SQRT_2 * is)).ln();
+        let is = iref / (vf / vte).cr_exp();
+        let vcrit = vte * (vte / (std::f64::consts::SQRT_2 * is)).cr_ln();
         Led { a, k, is, vte, vcrit, ..Led::default() }
     }
     /// Junction with a given saturation current and emission coefficient.
     pub fn with_is(a: usize, k: usize, is: f64, n: f64) -> Led {
         let vte = n * VT;
-        let vcrit = vte * (vte / (std::f64::consts::SQRT_2 * is)).ln();
+        let vcrit = vte * (vte / (std::f64::consts::SQRT_2 * is)).cr_ln();
         Led { a, k, is, vte, vcrit, ..Led::default() }
     }
     pub fn setup(&mut self, s: &mut Setup) {
@@ -542,7 +543,7 @@ pub struct Npn {
 
 impl Npn {
     pub fn new(c: usize, b: usize, e: usize, is: f64, bf: f64, br: f64) -> Npn {
-        let vcrit = VT * (VT / (std::f64::consts::SQRT_2 * is)).ln();
+        let vcrit = VT * (VT / (std::f64::consts::SQRT_2 * is)).cr_ln();
         Npn { c, b, e, is, bf, br, vcrit, ..Npn::default() }
     }
     pub fn setup(&mut self, s: &mut Setup) {

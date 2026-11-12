@@ -13,6 +13,7 @@
 //! between accepted points (trapezoidal, exact exponential decay) and the
 //! crossing W = i2t is located as an event.
 
+use crate::math::CrMath as _;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
@@ -152,7 +153,7 @@ impl Fuse {
         };
         let irated = p.num("irated", 1.0);
         let legacy = kind == FuseKind::Legacy;
-        let r = p.num("r", if legacy { 0.01 } else { 0.1 / irated.powf(1.3) });
+        let r = p.num("r", if legacy { 0.01 } else { 0.1 / irated.cr_powf(1.3) });
         let itrip = p.num("itrip", if legacy { 1.0 } else { 1.5 * irated });
         let i2t = p.num("i2t", if kind == FuseKind::Fast { 0.7 } else { 20.0 } * irated * irated);
         let t_open = p.num("t_open", if kind == FuseKind::Thermostat { 70.0 } else { 98.0 });
@@ -193,8 +194,8 @@ impl Fuse {
     }
     fn g_at(&self, t: f64) -> f64 {
         let s = self.edge.value(t);
-        let (lon, loff) = (-self.r_now().ln(), -self.roff.ln());
-        (loff + s * (lon - loff)).exp()
+        let (lon, loff) = (-self.r_now().cr_ln(), -self.roff.cr_ln());
+        (loff + s * (lon - loff)).cr_exp()
     }
     fn i_at(&self, x: &[f64], t: f64) -> f64 {
         self.g2.v(x) * self.g_at(t)
@@ -202,7 +203,7 @@ impl Fuse {
     /// W at time t given i^2 there (trapezoidal source, exact decay).
     fn w_at(&self, t: f64, i2: f64) -> f64 {
         let h = (t - self.t_acc).max(0.0);
-        let d = (-h / self.tau).exp();
+        let d = (-h / self.tau).cr_exp();
         self.w * d + 0.5 * (self.i2_acc + i2) * self.tau * (1.0 - d)
     }
     fn blow(&mut self, t: f64, i: f64, dc: bool) {
@@ -265,7 +266,7 @@ impl Device for Fuse {
         if self.kind == FuseKind::Thermostat {
             // contact temperature: ambient + rth I^2 R, first order with tau_th
             let p = i * i * self.r_now();
-            let d = if a.dc { 0.0 } else { (-(t - self.t_acc).max(0.0) / self.tau_th).exp() };
+            let d = if a.dc { 0.0 } else { (-(t - self.t_acc).max(0.0) / self.tau_th).cr_exp() };
             self.rise = self.rise * d + self.rth * p * (1.0 - d);
             let temp = self.t_amb + self.rise;
             let open = if self.blown { temp > self.t_close } else { temp > self.t_open };
@@ -411,7 +412,7 @@ impl Law {
                 let tk = (t + K0).max(1.0);
                 if sh[1] != 0.0 {
                     // solve c y^3 + b y + a - 1/T = 0 for y = ln R (Newton from the beta guess)
-                    let mut y = (r25 * (beta * (1.0 / tk - 1.0 / (tref + K0))).exp()).ln();
+                    let mut y = (r25 * (beta * (1.0 / tk - 1.0 / (tref + K0))).cr_exp()).cr_ln();
                     for _ in 0..30 {
                         let f = sh[2] * y * y * y + sh[1] * y + sh[0] - 1.0 / tk;
                         let d = 3.0 * sh[2] * y * y + sh[1];
@@ -421,31 +422,31 @@ impl Law {
                             break;
                         }
                     }
-                    let r = y.exp();
+                    let r = y.cr_exp();
                     // d(1/T) = (3 c y^2 + b) dy  =>  dy/dT = -(1/T^2) / (3 c y^2 + b)
                     let dydt = -(1.0 / (tk * tk)) / (3.0 * sh[2] * y * y + sh[1]);
                     (r, r * dydt)
                 } else {
-                    let r = r25 * (beta * (1.0 / tk - 1.0 / (tref + K0))).exp();
+                    let r = r25 * (beta * (1.0 / tk - 1.0 / (tref + K0))).cr_exp();
                     (r, -r * beta / (tk * tk))
                 }
             }
             Law::PtcSw { r25, tc, slope, rmax } => {
                 // below tc: slight NTC; above: 2 r_min e^(slope (T - tc)); smooth max, capped
-                let rmin = r25 * (-0.01 * (tc - 25.0)).exp();
-                let lo = r25 * (-0.01 * (t - 25.0)).exp();
-                let hi = 2.0 * rmin * (slope * (t - tc)).exp();
-                let (l1, l2) = (lo.ln(), hi.ln());
+                let rmin = r25 * (-0.01 * (tc - 25.0)).cr_exp();
+                let lo = r25 * (-0.01 * (t - 25.0)).cr_exp();
+                let hi = 2.0 * rmin * (slope * (t - tc)).cr_exp();
+                let (l1, l2) = (lo.cr_ln(), hi.cr_ln());
                 // log-domain smooth max (softplus with 0.2 width) then smooth min with the ceiling
                 let w = 0.2;
                 let s = crate::num::sigmoid((l2 - l1) / w);
                 let lm = l1.max(l2) + w * crate::num::softplus(-(l2 - l1).abs() / w);
                 let dlm = (1.0 - s) * (-0.01) + s * slope;
-                let lc = rmax.ln();
+                let lc = rmax.cr_ln();
                 let s2 = crate::num::sigmoid((lm - lc) / w);
                 let l = lm.min(lc) - w * crate::num::softplus(-(lm - lc).abs() / w);
                 let dl = (1.0 - s2) * dlm;
-                let r = l.exp();
+                let r = l.cr_exp();
                 (r, r * dl)
             }
             Law::PtcLin { r25, a, b } => {
@@ -462,7 +463,7 @@ impl Law {
                 let u = (t - tsw) / 3.0;
                 let s = crate::num::sigmoid(u);
                 let k = 5.0 * std::f64::consts::LN_10;
-                let r = rref * (k * s).exp();
+                let r = rref * (k * s).cr_exp();
                 (r, r * k * s * (1.0 - s) / 3.0)
             }
         }
@@ -812,7 +813,7 @@ fn tc_emf(kind: &str, t: f64) -> f64 {
             if t < 0.0 {
                 poly(&K_NEG)
             } else {
-                poly(&K_POS) + 0.118597600000 * (-0.118343200000e-03 * (t - 126.9686) * (t - 126.9686)).exp()
+                poly(&K_POS) + 0.118597600000 * (-0.118343200000e-03 * (t - 126.9686) * (t - 126.9686)).cr_exp()
             }
         }
     }

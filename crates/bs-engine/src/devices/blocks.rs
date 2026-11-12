@@ -23,6 +23,7 @@
 //! internally (the current returns through the gnd pin, so pins balance).
 //! Sample instants, conversion ends and edges are exact breakpoints.
 
+use crate::math::CrMath as _;
 use crate::num::ClampF;
 use crate::circuit::Part;
 use crate::device::{Cap2, Device, DigitalValue, Edge, FdBlock, Vccs};
@@ -336,7 +337,7 @@ impl Dac {
         })
     }
     fn level(&self, code: u64) -> f64 {
-        code as f64 * self.vref / 2f64.powi(self.bits as i32)
+        code as f64 * self.vref / 2f64.cr_powi(self.bits as i32)
     }
 }
 
@@ -487,7 +488,7 @@ impl Device for Sh {
             let k = self.droop * CH * (1.0 - s);
             let mut fd = std::mem::take(&mut self.fd);
             fd.load(cx, |v, i| {
-                let d = k * ((v[0] - v[1]) / 0.01).tanh();
+                let d = k * ((v[0] - v[1]) / 0.01).cr_tanh();
                 i[0] = d;
                 i[1] = -d;
             });

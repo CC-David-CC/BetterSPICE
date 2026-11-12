@@ -93,7 +93,7 @@ impl DigitalValue {
     }
 }
 
-pub trait Device {
+pub trait Device: Send {
     /// Allocate unknowns, matrix entries and states.
     fn setup(&mut self, s: &mut Setup);
 

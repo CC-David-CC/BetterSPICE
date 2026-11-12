@@ -14,6 +14,7 @@
 //! Not implemented: self-heating (`thermal` with RTHJC/CTHJ), the body
 //! diode soft reverse recovery VP.
 
+use crate::math::CrMath as _;
 use super::{Pr, BOLTZ, CHARGE, CTOK, E, EPSMIN, KOQ, REFTEMP, ROOT2};
 use crate::circuit::Part;
 use crate::device::Device;
@@ -247,28 +248,28 @@ impl VdmosModel {
         let kt1 = BOLTZ * tnom;
         let egfet1 = 1.16 - (7.02e-4 * tnom * tnom) / (tnom + 1108.0);
         let arg1 = -egfet1 / (kt1 + kt1) + 1.1150877 / (BOLTZ * (REFTEMP + REFTEMP));
-        let pbfact1 = -2.0 * vtnom * (1.5 * fact1.ln() + CHARGE * arg1);
-        let xfc = (1.0 - self.fc).ln();
+        let pbfact1 = -2.0 * vtnom * (1.5 * fact1.cr_ln() + CHARGE * arg1);
+        let xfc = (1.0 - self.fc).cr_ln();
         let dt = tj - tnom;
         let ratio = tj / tnom;
         let kp = self.kp.unwrap_or(15.0 + 5.0 * ty);
         let vth0 = self.vto.unwrap_or(3.0 * ty);
-        let beta = kp * m * ratio.powf(self.mu);
+        let beta = kp * m * ratio.cr_powf(self.mu);
         let tvth = vth0 + self.tcvth * dt;
         let tksub = self.ksubthres * (1.0 + self.tksubthres1 * dt + self.tksubthres2 * dt * dt);
         let rd0 = match self.texp0 {
-            Some(e) => self.rd / m * ratio.powf(e),
+            Some(e) => self.rd / m * ratio.cr_powf(e),
             None => self.rd / m * (1.0 + self.trd1 * dt + self.trd2 * dt * dt),
         };
         let gg = if self.rg > 0.0 { m / self.rg / (1.0 + self.trg1 * dt + self.trg2 * dt * dt) } else { 0.0 };
         let gs = if self.rs > 0.0 { m / self.rs / (1.0 + self.trs1 * dt + self.trs2 * dt * dt) } else { 0.0 };
-        let rq = self.rq.map(|r| r / m * ratio.powf(self.texp1)).unwrap_or(0.0);
+        let rq = self.rq.map(|r| r / m * ratio.cr_powf(self.texp1)).unwrap_or(0.0);
         let vt = tj * KOQ;
         let fact2 = tj / REFTEMP;
         let kt = tj * BOLTZ;
         let egfet = 1.16 - (7.02e-4 * tj * tj) / (tj + 1108.0);
         let arg = -egfet / (kt + kt) + 1.1150877 / (BOLTZ * (REFTEMP + REFTEMP));
-        let pbfact = -2.0 * vt * (1.5 * fact2.ln() + CHARGE * arg);
+        let pbfact = -2.0 * vt * (1.5 * fact2.cr_ln() + CHARGE * arg);
         // body diode
         let factor = 1.0 + self.tm1 * dt + self.tm2 * dt * dt;
         let tgrad = self.mj * factor;
@@ -280,11 +281,11 @@ impl VdmosModel {
         tcj *= 1.0 + tgrad * (400e-6 * (tj - REFTEMP) - gmanew);
         let vte = self.n * vt;
         let a1 = (tj / tnom - 1.0) * self.eg / vte;
-        let a2 = self.xti / self.n * (tj / tnom).ln();
-        let tsat = m * self.is * (a1 + a2).exp();
-        let tf1 = tpot * (1.0 - ((1.0 - tgrad) * xfc).exp()) / (1.0 - tgrad);
+        let a2 = self.xti / self.n * (tj / tnom).cr_ln();
+        let tsat = m * self.is * (a1 + a2).cr_exp();
+        let tf1 = tpot * (1.0 - ((1.0 - tgrad) * xfc).cr_exp()) / (1.0 - tgrad);
         let mut tdepcap = self.fc * tpot;
-        let tvcrit = vte * (vte / (ROOT2 * tsat)).ln();
+        let tvcrit = vte * (vte / (ROOT2 * tsat)).cr_ln();
         if tdepcap > 2.5 {
             tpot = 2.5 / self.fc;
             tdepcap = self.fc * tpot;
@@ -296,10 +297,10 @@ impl VdmosModel {
                 tbv
             } else {
                 let tol = reltol * cbv;
-                let mut xbv = tbv - self.nbv * vt * (1.0 + cbv / tsat).ln();
+                let mut xbv = tbv - self.nbv * vt * (1.0 + cbv / tsat).cr_ln();
                 for _ in 0..25 {
-                    xbv = tbv - self.nbv * vt * (cbv / tsat + 1.0 - xbv / vt).ln();
-                    let xcbv = tsat * (((tbv - xbv) / (self.nbv * vt)).exp() - 1.0 + xbv / vt);
+                    xbv = tbv - self.nbv * vt * (cbv / tsat + 1.0 - xbv / vt).cr_ln();
+                    let xcbv = tsat * (((tbv - xbv) / (self.nbv * vt)).cr_exp() - 1.0 + xbv / vt);
                     if (xcbv - cbv).abs() <= tol {
                         break;
                     }
@@ -337,7 +338,7 @@ impl VdmosModel {
             tbv,
             ttt,
             gbpr,
-            tf2: ((1.0 + tgrad) * xfc).exp(),
+            tf2: ((1.0 + tgrad) * xfc).cr_exp(),
             tf3: 1.0 - self.fc * (1.0 + tgrad),
             reltol,
         }
@@ -377,7 +378,7 @@ struct VdT {
 fn devcap(vgd: f64, cgdmin: f64, cgdmax: f64, a: f64, cgs: f64) -> (f64, f64) {
     let s = (cgdmax - cgdmin) / (1.0 + std::f64::consts::PI / 2.0);
     let y = cgdmax - s;
-    let cgd = if vgd > 0.0 { 0.5 * (s * (a * vgd).tanh() + y) } else { 0.5 * (s * (a * vgd).atan() + y) };
+    let cgd = if vgd > 0.0 { 0.5 * (s * (a * vgd).cr_tanh() + y) } else { 0.5 * (s * (a * vgd).cr_atan() + y) };
     (0.5 * cgs, cgd)
 }
 
@@ -568,8 +569,8 @@ impl Device for Vdmos {
         let betap = beta * t0 / t1;
         let dbetapdvgs = -beta * md.theta * t0 / (t1 * t1);
         let dbetapdvds = beta * md.lambda / t1;
-        let t2 = ((vgst0 - md.subshift) / slope).exp();
-        let vgst = slope * (1.0 + t2).ln();
+        let t2 = ((vgst0 - md.subshift) / slope).cr_exp();
+        let vgst = slope * (1.0 + t2).cr_ln();
         let dvgstdvgs = t2 / (t2 + 1.0);
         let (cdrain, gm, gds);
         if vgst <= vdss {
@@ -613,7 +614,7 @@ impl Device for Vdmos {
         let mut ceq = [0.0; 2];
         for k in 0..2 {
             let i = self.st[k];
-            let q = if dc { vs[k] * caps[k] } else { (vs[k] - vs1[k]) * caps[k] + cx.st.q[1][i] };
+            let q = if dc { vs[k] * caps[k] } else { (vs[k] - vs1[k]) * caps[k] + cx.st.q_prev(i) };
             let (cq, a0) = cx.integrate(i, q);
             gc[k] = a0 * caps[k];
             ceq[k] = cq - gc[k] * vs[k];
@@ -624,14 +625,14 @@ impl Device for Vdmos {
         let vte = md.n * t.vt;
         let vtebrk = md.nbv * t.vt;
         let (cdb, gdb) = if vd >= -3.0 * vte {
-            let evd = (vd / vte).exp();
+            let evd = (vd / vte).cr_exp();
             (t.tsat * (evd - 1.0), t.tsat * evd / vte)
         } else if md.bv.is_none() || vd >= -t.tbv.unwrap() {
             let a = 3.0 * vte / (vd * E);
             let a3 = a * a * a;
             (-t.tsat * (1.0 + a3), t.tsat * 3.0 * a / vd)
         } else {
-            let evrev = (-(t.tbv.unwrap() + vd) / vtebrk).exp();
+            let evrev = (-(t.tbv.unwrap() + vd) / vtebrk).cr_exp();
             (-t.tsat * evrev, t.tsat * evrev / vtebrk)
         };
         let mut dcd = cdb + cx.gmin * vd;
@@ -640,7 +641,7 @@ impl Device for Vdmos {
             let czero = t.tcj;
             let (dq, dc_) = if vd < t.tdepcap {
                 let arg = 1.0 - vd / t.tpot;
-                let sarg = (-t.tgrad * arg.ln()).exp();
+                let sarg = (-t.tgrad * arg.cr_ln()).cr_exp();
                 (t.tpot * czero * (1.0 - arg * sarg) / (1.0 - t.tgrad), czero * sarg)
             } else {
                 let czof2 = czero / t.tf2;

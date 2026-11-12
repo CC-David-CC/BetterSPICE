@@ -13,6 +13,7 @@
 //! geometry (W/L, metal/poly caps), RSW (separate sidewall node), VP soft
 //! reverse recovery, self-heating (RTH0/CTH0).
 
+use crate::math::CrMath as _;
 use super::{exp_c, Pr, BOLTZ, CHARGE, E, EPSMIN, KOQ, REFTEMP, ROOT2};
 use crate::circuit::Part;
 use crate::device::{Device, G2};
@@ -280,7 +281,7 @@ impl DiodeModel {
         let vtr = self.nr * vt;
         let vtnom = KOQ * tnom;
         let dt = temp - tnom;
-        let ln_tr = (temp / tnom).ln();
+        let ln_tr = (temp / tnom).cr_ln();
 
         let factor = 1.0 + self.tm1 * dt + self.tm2 * dt * dt;
         let tgrad = self.m * factor;
@@ -293,10 +294,10 @@ impl DiodeModel {
         };
         let fact2 = temp / REFTEMP;
         let arg = -egfet / (2.0 * BOLTZ * temp) + 1.1150877 / (BOLTZ * (REFTEMP + REFTEMP));
-        let pbfact = -2.0 * vt * (1.5 * fact2.ln() + CHARGE * arg);
+        let pbfact = -2.0 * vt * (1.5 * fact2.cr_ln() + CHARGE * arg);
         let arg1 = -egfet1 / (BOLTZ * 2.0 * tnom) + 1.1150877 / (2.0 * BOLTZ * REFTEMP);
         let fact1 = tnom / REFTEMP;
-        let pbfact1 = -2.0 * vtnom * (1.5 * fact1.ln() + CHARGE * arg1);
+        let pbfact1 = -2.0 * vtnom * (1.5 * fact1.cr_ln() + CHARGE * arg1);
 
         let jcap = self.cj0 * area_m;
         let jswcap = self.cjp * pj_m;
@@ -336,29 +337,29 @@ impl DiodeModel {
         let (tsat, tsatsw, ttun, ttunsw, trec);
         if self.tlev == 0 || self.tlev == 1 {
             let tr1 = temp / tnom - 1.0;
-            tsat = is * area_m * (tr1 * eg / vte + self.xti / self.n * ln_tr).exp();
-            tsatsw = jsw * pj_m * (tr1 * eg / vts + self.xti / ns * ln_tr).exp();
+            tsat = is * area_m * (tr1 * eg / vte + self.xti / self.n * ln_tr).cr_exp();
+            tsatsw = jsw * pj_m * (tr1 * eg / vts + self.xti / ns * ln_tr).cr_exp();
             let a = tr1 * self.keg * eg / vtt + self.xtitun / self.ntun * ln_tr;
-            ttun = self.jtun.unwrap_or(0.0) * area_m * a.exp();
-            ttunsw = self.jtunsw.unwrap_or(0.0) * pj_m * a.exp();
-            trec = self.isr.unwrap_or(1e-14) * area_m * (tr1 * eg / vtr + self.xti / self.nr * ln_tr).exp();
+            ttun = self.jtun.unwrap_or(0.0) * area_m * a.cr_exp();
+            ttunsw = self.jtunsw.unwrap_or(0.0) * pj_m * a.cr_exp();
+            trec = self.isr.unwrap_or(1e-14) * area_m * (tr1 * eg / vtr + self.xti / self.nr * ln_tr).cr_exp();
         } else {
-            tsat = is * area_m * (egfet1 / (self.n * vtnom) - egfet / vte + self.xti / self.n * ln_tr).exp();
-            tsatsw = jsw * pj_m * (egfet1 / (ns * vtnom) - egfet / vts + self.xti / ns * ln_tr).exp();
+            tsat = is * area_m * (egfet1 / (self.n * vtnom) - egfet / vte + self.xti / self.n * ln_tr).cr_exp();
+            tsatsw = jsw * pj_m * (egfet1 / (ns * vtnom) - egfet / vts + self.xti / ns * ln_tr).cr_exp();
             let a = self.keg * egfet1 / (self.ntun * vtnom) - self.keg * egfet / vtt + self.xtitun / self.ntun * ln_tr;
-            ttun = self.jtun.unwrap_or(0.0) * area_m * a.exp();
-            ttunsw = self.jtunsw.unwrap_or(0.0) * pj_m * a.exp();
-            trec = self.isr.unwrap_or(1e-14) * area_m * (egfet1 / (self.nr * vtnom) - egfet / vtr + self.xti / self.nr * ln_tr).exp();
+            ttun = self.jtun.unwrap_or(0.0) * area_m * a.cr_exp();
+            ttunsw = self.jtunsw.unwrap_or(0.0) * pj_m * a.cr_exp();
+            trec = self.isr.unwrap_or(1e-14) * area_m * (egfet1 / (self.nr * vtnom) - egfet / vtr + self.xti / self.nr * ln_tr).cr_exp();
         }
 
-        let xfc = (1.0 - self.fc).ln();
-        let xfcs = (1.0 - self.fcs).ln();
-        let tf1 = tjctpot * (1.0 - ((1.0 - tgrad) * xfc).exp()) / (1.0 - tgrad);
+        let xfc = (1.0 - self.fc).cr_ln();
+        let xfcs = (1.0 - self.fcs).cr_ln();
+        let tf1 = tjctpot * (1.0 - ((1.0 - tgrad) * xfc).cr_exp()) / (1.0 - tgrad);
         let tdepcap = self.fc * tjctpot;
-        let tf1sw = tjctswpot * (1.0 - ((1.0 - tgradsw) * xfcs).exp()) / (1.0 - tgradsw);
+        let tf1sw = tjctswpot * (1.0 - ((1.0 - tgradsw) * xfcs).cr_exp()) / (1.0 - tgradsw);
         let tdepswcap = self.fcs * tjctswpot;
         let total = tsat + tsatsw;
-        let tvcrit = vte * (vte / (ROOT2 * total)).ln();
+        let tvcrit = vte * (vte / (ROOT2 * total)).cr_ln();
 
         let tbv = self.bv.map(|bv| {
             let tbv0 = if self.tlev == 0 { bv - self.tcv * dt } else { bv * (1.0 - self.tcv * dt) };
@@ -368,10 +369,10 @@ impl DiodeModel {
                 tbv0
             } else {
                 let tol = reltol * cbv;
-                let mut xbv = tbv0 - nbv * vt * (1.0 + cbv / total).ln();
+                let mut xbv = tbv0 - nbv * vt * (1.0 + cbv / total).cr_ln();
                 for _ in 0..25 {
-                    xbv = tbv0 - nbv * vt * (cbv / total + 1.0 - xbv / vt).ln();
-                    let xcbv = total * (((tbv0 - xbv) / (nbv * vt)).exp() - 1.0 + xbv / vt);
+                    xbv = tbv0 - nbv * vt * (cbv / total + 1.0 - xbv / vt).cr_ln();
+                    let xcbv = total * (((tbv0 - xbv) / (nbv * vt)).cr_exp() - 1.0 + xbv / vt);
                     if (xcbv - cbv).abs() <= tol {
                         break;
                     }
@@ -414,9 +415,9 @@ impl DiodeModel {
             tbv,
             ttt,
             gspr,
-            tf2: ((1.0 + tgrad) * xfc).exp(),
+            tf2: ((1.0 + tgrad) * xfc).cr_exp(),
             tf3: 1.0 - self.fc * (1.0 + tgrad),
-            tf2sw: ((1.0 + self.mjsw) * xfcs).exp(),
+            tf2sw: ((1.0 + self.mjsw) * xfcs).cr_exp(),
             tf3sw: 1.0 - self.fcs * (1.0 + self.mjsw),
             ikf: self.ikf.map(|v| v * area_m),
             ikr: self.ikr.map(|v| v * area_m),
@@ -503,8 +504,8 @@ impl DiodeModel {
         let sw_common = self.jsw.is_some() && self.ns.is_none();
         let gen_rec = |v: f64| -> (f64, f64) {
             // recombination generation factor and its derivative
-            let t1 = (1.0 - v / t.tjctpot).powi(2) + 0.005;
-            (t1.powf(t.tgrad / 2.0), -t.tgrad * (1.0 - v / t.tjctpot) * t1.powf(t.tgrad / 2.0 - 1.0))
+            let t1 = (1.0 - v / t.tjctpot).cr_powi(2) + 0.005;
+            (t1.cr_powf(t.tgrad / 2.0), -t.tgrad * (1.0 - v / t.tjctpot) * t1.cr_powf(t.tgrad / 2.0 - 1.0))
         };
         let (mut cdb, mut gdb);
         if vd >= -3.0 * vte {
@@ -592,7 +593,7 @@ impl DiodeModel {
         let czero = t.tjctcap;
         let (qd, cdep) = if vd < t.tdepcap {
             let arg = 1.0 - vd / t.tjctpot;
-            let sarg = (-t.tgrad * arg.ln()).exp();
+            let sarg = (-t.tgrad * arg.cr_ln()).cr_exp();
             (t.tjctpot * czero * (1.0 - arg * sarg) / (1.0 - t.tgrad), czero * sarg)
         } else {
             let czof2 = czero / t.tf2;
@@ -606,7 +607,7 @@ impl DiodeModel {
             (0.0, 0.0)
         } else if vd < t.tdepswcap {
             let arg = 1.0 - vd / t.tjctswpot;
-            let sarg = (-self.mjsw * arg.ln()).exp();
+            let sarg = (-self.mjsw * arg.cr_ln()).cr_exp();
             (t.tjctswpot * czsw * (1.0 - arg * sarg) / (1.0 - self.mjsw), czsw * sarg)
         } else {
             let czof2 = czsw / t.tf2sw;

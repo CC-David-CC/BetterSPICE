@@ -13,6 +13,7 @@
 //! `pjf` is the p-channel value (positive for a depletion PJF); ngspice's VTO
 //! is that value negated.
 
+use crate::math::CrMath as _;
 use super::{exp_c, Pr, BOLTZ, CHARGE, CTOK, E, KOQ, REFTEMP, ROOT2};
 use crate::circuit::Part;
 use crate::device::Device;
@@ -150,24 +151,24 @@ impl JfetModel {
         let kt1 = BOLTZ * tnom;
         let egfet1 = 1.16 - (7.02e-4 * tnom * tnom) / (tnom + 1108.0);
         let arg1 = -egfet1 / (kt1 + kt1) + 1.1150877 / (BOLTZ * (REFTEMP + REFTEMP));
-        let pbfact1 = -2.0 * vtnom * (1.5 * fact1.ln() + CHARGE * arg1);
+        let pbfact1 = -2.0 * vtnom * (1.5 * fact1.cr_ln() + CHARGE * arg1);
         let pbo = (self.pb - pbfact1) / fact1;
         let gmaold = (self.pb - pbo) / pbo;
         let cjfact = 1.0 / (1.0 + 0.5 * (4e-4 * (tnom - REFTEMP) - gmaold));
-        let xfc = (1.0 - self.fc).ln();
+        let xfc = (1.0 - self.fc).cr_ln();
         let bfac = (1.0 - self.b) / (self.pb - self.vto);
         let vt = temp * KOQ;
         let vtn = vt * self.n;
         let fact2 = temp / REFTEMP;
         let ratio1 = temp / tnom - 1.0;
         let tsat = match self.xti {
-            Some(x) => self.is * (ratio1 * self.eg / vtn).exp() * (ratio1 + 1.0).powf(x),
-            None => self.is * (ratio1 * self.eg / vtn).exp(),
+            Some(x) => self.is * (ratio1 * self.eg / vtn).cr_exp() * (ratio1 + 1.0).cr_powf(x),
+            None => self.is * (ratio1 * self.eg / vtn).cr_exp(),
         };
         let kt = BOLTZ * temp;
         let egfet = 1.16 - (7.02e-4 * temp * temp) / (temp + 1108.0);
         let arg = -egfet / (kt + kt) + 1.1150877 / (BOLTZ * (REFTEMP + REFTEMP));
-        let pbfact = -2.0 * vt * (1.5 * fact2.ln() + CHARGE * arg);
+        let pbfact = -2.0 * vt * (1.5 * fact2.cr_ln() + CHARGE * arg);
         let tpot = fact2 * pbo + pbfact;
         let gmanew = (tpot - pbo) / pbo;
         let cjfact1 = 1.0 + 0.5 * (4e-4 * (temp - REFTEMP) - gmanew);
@@ -176,8 +177,8 @@ impl JfetModel {
             None => self.vto - self.tcv * (temp - tnom),
         };
         let tbeta = match self.betatce {
-            Some(c) => self.beta * 1.01f64.powf(c * (temp - tnom)),
-            None => self.beta * (temp / tnom).powf(self.bex),
+            Some(c) => self.beta * 1.01f64.cr_powf(c * (temp - tnom)),
+            None => self.beta * (temp / tnom).cr_powf(self.bex),
         };
         JfT {
             vt,
@@ -186,10 +187,10 @@ impl JfetModel {
             tcgd: self.cgd * cjfact * cjfact1,
             tpot,
             cordep: self.fc * tpot,
-            f1: tpot * (1.0 - ((1.0 - 0.5) * xfc).exp()) / (1.0 - 0.5),
-            f2: ((1.0 + 0.5) * xfc).exp(),
+            f1: tpot * (1.0 - ((1.0 - 0.5) * xfc).cr_exp()) / (1.0 - 0.5),
+            f2: ((1.0 + 0.5) * xfc).cr_exp(),
             f3: 1.0 - self.fc * (1.0 + 0.5),
-            vcrit: vt * (vt / (ROOT2 * tsat)).ln(),
+            vcrit: vt * (vt / (ROOT2 * tsat)).cr_ln(),
             tthr,
             tbeta,
             bfac,

@@ -13,6 +13,7 @@
 //! the gate they drive. Unused inputs have 1 Mohm pull-downs (EN pull-ups),
 //! so a pin left open is defined.
 
+use crate::math::CrMath as _;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
@@ -170,13 +171,13 @@ fn hyst(v: f64, th: f64, hys: f64, prev: bool) -> bool {
 /// Supply current drawn smoothly (tanh at low voltage).
 fn supply(g: &G2, cx: &mut LoadCtx, i0: f64) {
     let v = g.v(cx.x);
-    let th = (v / 0.3).tanh();
+    let th = (v / 0.3).cr_tanh();
     let gg = i0 * (1.0 - th * th) / 0.3;
     g.conductance(cx, gg);
     g.current(cx, i0 * th - gg * v);
 }
 fn supply_i(g: &G2, x: &[f64], i0: f64) -> f64 {
-    i0 * (g.v(x) / 0.3).tanh()
+    i0 * (g.v(x) / 0.3).cr_tanh()
 }
 
 /// Gate / logic output: Norton drive between two supply nodes whose weight

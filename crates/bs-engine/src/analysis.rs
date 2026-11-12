@@ -1,5 +1,6 @@
 //! Batch analyses used by Simulate (native) and the WASM build.
 
+use crate::math::CrMath as _;
 use serde::{Deserialize, Serialize};
 
 use crate::circuit::Circuit;
@@ -362,6 +363,8 @@ pub fn needs_uic(c: &Circuit) -> bool {
 
 /// Most time steps one transient may need (stop time / smallest step limit); beyond it the run is refused.
 pub const MAX_TRAN_STEPS: f64 = 5e8;
+/// Most bytes a transient's recording reserves before its first step (beyond it, the columns grow as the run goes).
+const REC_RESERVE: usize = 1 << 30;
 
 /// Transient from 0 to `stop` with steps no larger than `max_step`.
 pub fn tran(c: &Circuit, stop: f64, max_step: f64) -> Result<Waves, Vec<Diag>> {
@@ -481,11 +484,41 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
         w.series.push(Series { name: name.clone(), unit: "A".into(), values: vec![] });
     }
     let mut pin_i: Vec<Vec<f64>> = Vec::new();
+    // The recording's storage, sized up front: a run keeps at least stop / step points (every step without a point
+    // limit), and columns that grow by doubling hold up to twice their numbers (a run just past a power of two points;
+    // three times for the column being moved). Past the estimate they grow together to what the run's pace so far
+    // predicts, at least an eighth. Storage only: the numbers recorded are the same.
+    let kept_cols = 1 + (0..nn - 1 + cur.len()).filter(|&k| kept(k)).count();
+    let est = {
+        // (a few per cent over: breakpoints and edges add steps shorter than the maximum; the class-D run is 2.5 % over)
+        let pts = (stop / floor).ceil() * 1.05 + 1024.0;
+        let pts = if o.max_points > 1 { pts.min(o.max_points as f64 + 2.0) } else { pts };
+        pts.min((REC_RESERVE / (8 * kept_cols)) as f64).max(16.0) as usize
+    };
+    let reserve = |w: &mut Waves, t: f64| {
+        let n = w.t.len();
+        if n < w.t.capacity() {
+            return;
+        }
+        let target = if n == 0 {
+            est
+        } else {
+            let pace = if t > 0.0 { n as f64 * (stop / t) * 1.0625 } else { 0.0 };
+            (pace.min(4.0 * n as f64) as usize).max(n + n / 8 + 1024)
+        };
+        w.t.reserve_exact(target - n);
+        for (k, s) in w.series.iter_mut().enumerate() {
+            if kept(k) {
+                s.values.reserve_exact(target - s.values.len().min(target));
+            }
+        }
+    };
     let record = |e: &Engine, w: &mut Waves, pin_i: &mut Vec<Vec<f64>>| -> Result<(), Vec<Diag>> {
         e.pin_currents_into(pin_i);
         if let Some(d) = e.nonfinite_diag(pin_i) {
             return Err(vec![d]);
         }
+        reserve(w, e.t);
         w.t.push(e.t);
         for n in 1..nn {
             if kept(n - 1) {
@@ -563,6 +596,12 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
         }
         if e.diags.iter().any(|d| d.is_error()) {
             return Err(std::mem::take(&mut e.diags));
+        }
+    }
+    // (a run that kept fewer points than reserved gives the rest back)
+    for v in std::iter::once(&mut w.t).chain(w.series.iter_mut().map(|s| &mut s.values)) {
+        if v.capacity() > v.len() + v.len() / 16 + 1024 {
+            v.shrink_to_fit();
         }
     }
     w.diags = std::mem::take(&mut e.diags);
@@ -800,7 +839,7 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
             "Set a positive, finite frequency range.",
         )]);
     }
-    let want_pts = (f_stop / f_start).log10() * pts_per_dec.max(1) as f64;
+    let want_pts = (f_stop / f_start).cr_log10() * pts_per_dec.max(1) as f64;
     if !(want_pts <= MAX_AC_POINTS as f64) {
         return Err(vec![Diag::error(
             codes::E_PARAM,
@@ -815,10 +854,10 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
     let mut lu: Lu<C64> = Lu::new(n, e.pattern());
     let ppd = pts_per_dec.max(1) as f64;
     let mut freqs = Vec::new();
-    let dec = (f_stop / f_start).log10();
+    let dec = (f_stop / f_start).cr_log10();
     let npts = (dec * ppd).round() as usize + 1;
     for k in 0..npts {
-        let f = if npts == 1 { f_start } else { f_start * 10f64.powf(k as f64 / ppd) };
+        let f = if npts == 1 { f_start } else { f_start * 10f64.cr_powf(k as f64 / ppd) };
         freqs.push(f.min(f_stop));
     }
     let nn = c.nets.len();
@@ -874,7 +913,7 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
         for net in 1..nn {
             let v = rhs[net];
             let s = &mut out.series[net - 1];
-            s.mag_db.push((20.0 * v.norm().max(1e-300).log10()).max(-300.0));
+            s.mag_db.push((20.0 * v.norm().max(1e-300).cr_log10()).max(-300.0));
             s.phase_deg.push(v.arg().to_degrees());
         }
         for (si, sign, ent) in &dev_rows {
@@ -884,7 +923,7 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
             }
             i = i * C64::new(*sign, 0.0);
             let s = &mut out.series[*si];
-            s.mag_db.push((20.0 * i.norm().max(1e-300).log10()).max(-300.0));
+            s.mag_db.push((20.0 * i.norm().max(1e-300).cr_log10()).max(-300.0));
             s.phase_deg.push(i.arg().to_degrees());
         }
     }

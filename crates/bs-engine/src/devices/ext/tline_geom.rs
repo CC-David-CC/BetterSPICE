@@ -34,6 +34,7 @@
 //! the filling-factor loss tangent tan_eff = tand (er / eps_eff) (eps_eff - 1) / (er - 1)
 //! (Pucel et al.; equals tand for homogeneous lines).
 
+use crate::math::CrMath as _;
 use crate::num::C64;
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -55,7 +56,7 @@ pub const DIFF: &[&str] = &["ideal", "microstrip", "stripline", "twisted", "wire
 
 /// Wire diameter of an AWG gauge (m).
 pub fn awg_d(n: f64) -> f64 {
-    0.127e-3 * 92f64.powf((36.0 - n) / 39.0)
+    0.127e-3 * 92f64.cr_powf((36.0 - n) / 39.0)
 }
 
 /// Arithmetic-geometric mean.
@@ -87,15 +88,15 @@ fn kr(k: f64) -> f64 {
 
 /// Hammerstad-Jensen Z0 of an air microstrip, u = w/h (eq. 2, f(u) of eq. 3).
 fn hj_z01(u: f64) -> f64 {
-    let f = 6.0 + (2.0 * PI - 6.0) * (-(30.666 / u).powf(0.7528)).exp();
-    ETA0 / (2.0 * PI) * (f / u + (1.0 + 4.0 / (u * u)).sqrt()).ln()
+    let f = 6.0 + (2.0 * PI - 6.0) * (-(30.666 / u).cr_powf(0.7528)).cr_exp();
+    ETA0 / (2.0 * PI) * (f / u + (1.0 + 4.0 / (u * u)).sqrt()).cr_ln()
 }
 
 /// Hammerstad-Jensen eps_eff (eq. 4-6).
 fn hj_eeff(u: f64, er: f64) -> f64 {
-    let a = 1.0 + ((u.powi(4) + (u / 52.0).powi(2)) / (u.powi(4) + 0.432)).ln() / 49.0 + (1.0 + (u / 18.1).powi(3)).ln() / 18.7;
-    let b = 0.564 * ((er - 0.9) / (er + 3.0)).powf(0.053);
-    0.5 * (er + 1.0) + 0.5 * (er - 1.0) * (1.0 + 10.0 / u).powf(-a * b)
+    let a = 1.0 + ((u.cr_powi(4) + (u / 52.0).cr_powi(2)) / (u.cr_powi(4) + 0.432)).cr_ln() / 49.0 + (1.0 + (u / 18.1).cr_powi(3)).cr_ln() / 18.7;
+    let b = 0.564 * ((er - 0.9) / (er + 3.0)).cr_powf(0.053);
+    0.5 * (er + 1.0) + 0.5 * (er - 1.0) * (1.0 + 10.0 / u).cr_powf(-a * b)
 }
 
 /// Strip-thickness width corrections (du1 in air, dur in the dielectric), H&J eq. 7-8.
@@ -103,9 +104,9 @@ fn hj_dw(u: f64, t_h: f64, er: f64) -> (f64, f64) {
     if t_h <= 0.0 {
         return (0.0, 0.0);
     }
-    let coth = 1.0 / (6.517 * u).sqrt().tanh();
-    let du1 = t_h / PI * (1.0 + 4.0 * std::f64::consts::E / (t_h * coth * coth)).ln();
-    let dur = 0.5 * (1.0 + 1.0 / (er - 1.0).max(0.0).sqrt().cosh()) * du1;
+    let coth = 1.0 / (6.517 * u).sqrt().cr_tanh();
+    let du1 = t_h / PI * (1.0 + 4.0 * std::f64::consts::E / (t_h * coth * coth)).cr_ln();
+    let dur = 0.5 * (1.0 + 1.0 / (er - 1.0).max(0.0).sqrt().cr_cosh()) * du1;
     (du1, dur)
 }
 
@@ -115,7 +116,7 @@ pub fn microstrip(w: f64, h: f64, t: f64, er: f64) -> (f64, f64) {
     let (du1, dur) = hj_dw(u, t / h, er);
     let (u1, ur) = (u + du1, u + dur);
     let z0 = hj_z01(ur) / hj_eeff(ur, er).sqrt();
-    let ee = hj_eeff(ur, er) * (hj_z01(u1) / hj_z01(ur)).powi(2);
+    let ee = hj_eeff(ur, er) * (hj_z01(u1) / hj_z01(ur)).cr_powi(2);
     (z0, ee)
 }
 
@@ -125,7 +126,7 @@ pub fn microstrip(w: f64, h: f64, t: f64, er: f64) -> (f64, f64) {
 pub fn stripline_cohn(w: f64, b: f64, er: f64) -> f64 {
     let x = PI * w / (2.0 * b);
     // k = sech x, k' = tanh x
-    ETA0 / (4.0 * er.sqrt()) * k_ratio(1.0 / x.cosh(), x.tanh())
+    ETA0 / (4.0 * er.sqrt()) * k_ratio(1.0 / x.cr_cosh(), x.cr_tanh())
 }
 
 /// Wheeler's stripline with thickness: trace w, t centred between planes `b` apart.
@@ -135,11 +136,11 @@ pub fn stripline(w: f64, b: f64, t: f64, er: f64) -> f64 {
     if t > 0.0 {
         let x = t / b;
         let m = 2.0 / (1.0 + 2.0 / 3.0 * x / (1.0 - x));
-        let dw = x / (PI * (1.0 - x)) * (1.0 - 0.5 * ((x / (2.0 - x)).powi(2) + (0.0796 * x / (w / b + 1.1 * x)).powf(m)).ln());
+        let dw = x / (PI * (1.0 - x)) * (1.0 - 0.5 * ((x / (2.0 - x)).cr_powi(2) + (0.0796 * x / (w / b + 1.1 * x)).cr_powf(m)).cr_ln());
         wp += dw;
     }
     let a = 8.0 / (PI * wp);
-    30.0 / er.sqrt() * (1.0 + 4.0 / (PI * wp) * (a + (a * a + 6.27).sqrt())).ln()
+    30.0 / er.sqrt() * (1.0 + 4.0 / (PI * wp) * (a + (a * a + 6.27).sqrt())).cr_ln()
 }
 
 // ---------------------------------------------------------------- CPWG
@@ -147,7 +148,7 @@ pub fn stripline(w: f64, b: f64, t: f64, er: f64) -> f64 {
 /// Conductor-backed coplanar waveguide: strip w, gaps s, substrate h -> (Z0, eps_eff).
 pub fn cpwg(w: f64, s: f64, h: f64, er: f64) -> (f64, f64) {
     let k = w / (w + 2.0 * s);
-    let k3 = (PI * w / (4.0 * h)).tanh() / (PI * (w + 2.0 * s) / (4.0 * h)).tanh();
+    let k3 = (PI * w / (4.0 * h)).cr_tanh() / (PI * (w + 2.0 * s) / (4.0 * h)).cr_tanh();
     let k1 = kr(k);
     let k3r = kr(k3);
     let q = k3r / k1;
@@ -163,7 +164,7 @@ fn sleeve(x: f64, d: f64, ins: f64, er: f64) -> f64 {
     if ins <= 0.0 || er <= 1.0 {
         return 1.0;
     }
-    let xin = ((d + 2.0 * ins) / d).ln().min(x);
+    let xin = ((d + 2.0 * ins) / d).cr_ln().min(x);
     x / (x - xin + xin / er)
 }
 
@@ -175,27 +176,27 @@ pub fn kj_coupled(u: f64, g: f64, er: f64) -> (f64, f64, f64, f64) {
     let z0 = hj_z01(u) / hj_eeff(u, er).sqrt();
     let ee0 = hj_eeff(u, er);
     // eps_eff even (eq. 3)
-    let v = u * (20.0 + g * g) / (10.0 + g * g) + g * (-g).exp();
-    let ae = 1.0 + ((v.powi(4) + (v / 52.0).powi(2)) / (v.powi(4) + 0.432)).ln() / 49.0 + (1.0 + (v / 18.1).powi(3)).ln() / 18.7;
-    let be = 0.564 * ((er - 0.9) / (er + 3.0)).powf(0.053);
-    let eee = 0.5 * (er + 1.0) + 0.5 * (er - 1.0) * (1.0 + 10.0 / v).powf(-ae * be);
+    let v = u * (20.0 + g * g) / (10.0 + g * g) + g * (-g).cr_exp();
+    let ae = 1.0 + ((v.cr_powi(4) + (v / 52.0).cr_powi(2)) / (v.cr_powi(4) + 0.432)).cr_ln() / 49.0 + (1.0 + (v / 18.1).cr_powi(3)).cr_ln() / 18.7;
+    let be = 0.564 * ((er - 0.9) / (er + 3.0)).cr_powf(0.053);
+    let eee = 0.5 * (er + 1.0) + 0.5 * (er - 1.0) * (1.0 + 10.0 / v).cr_powf(-ae * be);
     // eps_eff odd (eq. 4)
-    let ao = 0.7287 * (ee0 - 0.5 * (er + 1.0)) * (1.0 - (-0.179 * u).exp());
+    let ao = 0.7287 * (ee0 - 0.5 * (er + 1.0)) * (1.0 - (-0.179 * u).cr_exp());
     let bo = 0.747 * er / (0.15 + er);
-    let co = bo - (bo - 0.207) * (-0.414 * u).exp();
-    let dd = 0.593 + 0.694 * (-0.562 * u).exp();
-    let eeo = (0.5 * (er + 1.0) + ao - ee0) * (-co * g.powf(dd)).exp() + ee0;
+    let co = bo - (bo - 0.207) * (-0.414 * u).cr_exp();
+    let dd = 0.593 + 0.694 * (-0.562 * u).cr_exp();
+    let eeo = (0.5 * (er + 1.0) + ao - ee0) * (-co * g.cr_powf(dd)).cr_exp() + ee0;
     // impedances (eq. 5-6)
-    let q1 = 0.8695 * u.powf(0.194);
-    let q2 = 1.0 + 0.7519 * g + 0.189 * g.powf(2.31);
-    let q3 = 0.1975 + (16.6 + (8.4 / g).powi(6)).powf(-0.387) + (g.powi(10) / (1.0 + (g / 3.4).powi(10))).ln() / 241.0;
-    let q4 = 2.0 * q1 / q2 / ((-g).exp() * u.powf(q3) + (2.0 - (-g).exp()) * u.powf(-q3));
-    let q5 = 1.794 + 1.14 * (1.0 + 0.638 / (g + 0.517 * g.powf(2.43))).ln();
-    let q6 = 0.2305 + (g.powi(10) / (1.0 + (g / 5.8).powi(10))).ln() / 281.3 + (1.0 + 0.598 * g.powf(1.154)).ln() / 5.1;
-    let q7 = (10.0 + 190.0 * g * g) / (1.0 + 82.3 * g.powi(3));
-    let q8 = (-6.5 - 0.95 * g.ln() - (g / 0.15).powi(5)).exp();
-    let q9 = q7.ln() * (q8 + 1.0 / 16.5);
-    let q10 = (q2 * q4 - q5 * (u.ln() * q6 * u.powf(-q9)).exp()) / q2;
+    let q1 = 0.8695 * u.cr_powf(0.194);
+    let q2 = 1.0 + 0.7519 * g + 0.189 * g.cr_powf(2.31);
+    let q3 = 0.1975 + (16.6 + (8.4 / g).cr_powi(6)).cr_powf(-0.387) + (g.cr_powi(10) / (1.0 + (g / 3.4).cr_powi(10))).cr_ln() / 241.0;
+    let q4 = 2.0 * q1 / q2 / ((-g).cr_exp() * u.cr_powf(q3) + (2.0 - (-g).cr_exp()) * u.cr_powf(-q3));
+    let q5 = 1.794 + 1.14 * (1.0 + 0.638 / (g + 0.517 * g.cr_powf(2.43))).cr_ln();
+    let q6 = 0.2305 + (g.cr_powi(10) / (1.0 + (g / 5.8).cr_powi(10))).cr_ln() / 281.3 + (1.0 + 0.598 * g.cr_powf(1.154)).cr_ln() / 5.1;
+    let q7 = (10.0 + 190.0 * g * g) / (1.0 + 82.3 * g.cr_powi(3));
+    let q8 = (-6.5 - 0.95 * g.cr_ln() - (g / 0.15).cr_powi(5)).cr_exp();
+    let q9 = q7.cr_ln() * (q8 + 1.0 / 16.5);
+    let q10 = (q2 * q4 - q5 * (u.cr_ln() * q6 * u.cr_powf(-q9)).cr_exp()) / q2;
     let s = ee0.sqrt() * z0 / ETA0;
     let z0e = z0 * (ee0 / eee).sqrt() / (1.0 - s * q4);
     let z0o = z0 * (ee0 / eeo).sqrt() / (1.0 - s * q10);
@@ -209,11 +210,11 @@ pub fn garg_bahl(u: f64, g: f64, er: f64) -> (f64, f64) {
     let ee = hj_eeff(u, er);
     let cp = EPS0 * er * u;
     let cf = 0.5 * (ee.sqrt() / (C0 * z0) - cp);
-    let a = (-0.1 * (2.33 - 2.53 * u).exp()).exp();
-    let cf2 = cf / (1.0 + a / g * (8.0 * g).tanh()) * (er / ee).powf(0.25);
+    let a = (-0.1 * (2.33 - 2.53 * u).cr_exp()).cr_exp();
+    let cf2 = cf / (1.0 + a / g * (8.0 * g).cr_tanh()) * (er / ee).cr_powf(0.25);
     let k = g / (g + 2.0 * u);
     let cga = EPS0 * kr((1.0 - k * k).sqrt());
-    let cgd = EPS0 * er / PI * (1.0 / (PI * g / 4.0).tanh()).ln() + 0.65 * cf * (0.02 * er.sqrt() / g + 1.0 - 1.0 / (er * er));
+    let cgd = EPS0 * er / PI * (1.0 / (PI * g / 4.0).cr_tanh()).cr_ln() + 0.65 * cf * (0.02 * er.sqrt() / g + 1.0 - 1.0 / (er * er));
     (cp + cf + cf2, cp + cf + cga + cgd)
 }
 
@@ -301,8 +302,8 @@ pub fn csqrt(z: C64) -> C64 {
 }
 
 pub fn cexp(z: C64) -> C64 {
-    let m = z.re.exp();
-    C64::new(m * z.im.cos(), m * z.im.sin())
+    let m = z.re.cr_exp();
+    C64::new(m * z.im.cr_cos(), m * z.im.cr_sin())
 }
 
 /// A line resolved from parameters: one mode (`tline`) or even + odd (`tline_diff`).
@@ -502,7 +503,7 @@ pub fn resolve(diff: bool, variant: Option<&str>, pm: &Map<String, Value>) -> Re
                             return Err(format!("h = {h} m must be more than d/2 = {} m (wire centre above the plane)", d / 2.0));
                         }
                         let a = 2.0 * h / d;
-                        (a.acosh(), a / (a * a - 1.0).sqrt(), 2.0 * PI, 1.0)
+                        (a.cr_acosh(), a / (a * a - 1.0).sqrt(), 2.0 * PI, 1.0)
                     }
                     _ => {
                         let s = match p.get("s") {
@@ -517,7 +518,7 @@ pub fn resolve(diff: bool, variant: Option<&str>, pm: &Map<String, Value>) -> Re
                             warn.push("s is smaller than d + 2 ins: the insulation overlaps".into());
                         }
                         let a = s / d;
-                        (a.acosh(), a / (a * a - 1.0).sqrt(), PI, 2.0)
+                        (a.cr_acosh(), a / (a * a - 1.0).sqrt(), PI, 2.0)
                     }
                 };
                 let ee = ereff_override.unwrap_or_else(|| sleeve(x, d, ins, er));
@@ -527,8 +528,8 @@ pub fn resolve(diff: bool, variant: Option<&str>, pm: &Map<String, Value>) -> Re
                 if geom == "twisted" {
                     let s = p.get("s").unwrap_or(d + 2.0 * ins);
                     let tw = opt(&p, diff, geom, "twist", 30.0).max(0.0);
-                    let th = (PI * s * tw).atan();
-                    let k = 1.0 / th.cos();
+                    let th = (PI * s * tw).cr_atan();
+                    let k = 1.0 / th.cr_cos();
                     m.v /= k;
                     m.rdc *= k;
                     m.ks *= k;
@@ -543,7 +544,7 @@ pub fn resolve(diff: bool, variant: Option<&str>, pm: &Map<String, Value>) -> Re
                 }
                 let er = er_of(&p)?;
                 let tsh = opt(&p, diff, geom, "tsh", 0.15e-3).max(0.0);
-                let z0 = ETA0 / (2.0 * PI * er.sqrt()) * (dout / d).ln();
+                let z0 = ETA0 / (2.0 * PI * er.sqrt()) * (dout / d).cr_ln();
                 let rdc = 4.0 * rho / (PI * d * d) + if tsh > 0.0 { rho / (PI * (dout + tsh) * tsh) } else { 0.0 };
                 let ks = ksk / PI * (1.0 / d + 1.0 / dout);
                 mode(z0, er, rdc, ks, tand)
@@ -596,8 +597,8 @@ pub fn resolve(diff: bool, variant: Option<&str>, pm: &Map<String, Value>) -> Re
                 let b = 2.0 * h + t;
                 let x1 = PI * w / (2.0 * b);
                 let x2 = PI * (w + s) / (2.0 * b);
-                let ke = x1.tanh() * x2.tanh();
-                let ko = x1.tanh() / x2.tanh();
+                let ke = x1.cr_tanh() * x2.cr_tanh();
+                let ko = x1.cr_tanh() / x2.cr_tanh();
                 let zz = ETA0 / (4.0 * er.sqrt());
                 // Cohn: Z = eta0/(4 sqrt er) K(k')/K(k)
                 let mut z0e = zz / kr(ke);
@@ -629,9 +630,9 @@ pub fn resolve(diff: bool, variant: Option<&str>, pm: &Map<String, Value>) -> Re
             }
             // L11 -/+ L12 by images; the odd mode uses the exact pair term acosh(s/d) in place of
             // ln(2s/d) so it tends to the bare pair for h -> infinity even for close wires
-            let x11 = (2.0 * h / d).acosh();
-            let x12 = 0.5 * (1.0 + (2.0 * h / s).powi(2)).ln();
-            let xo = (s / d).acosh() - 0.5 * (1.0 + (s / (2.0 * h)).powi(2)).ln();
+            let x11 = (2.0 * h / d).cr_acosh();
+            let x12 = 0.5 * (1.0 + (2.0 * h / s).cr_powi(2)).cr_ln();
+            let xo = (s / d).cr_acosh() - 0.5 * (1.0 + (s / (2.0 * h)).cr_powi(2)).cr_ln();
             let xe = x11 + x12;
             let (eo, ee) = match ereff_override {
                 Some(e) => (e, e),
@@ -645,7 +646,7 @@ pub fn resolve(diff: bool, variant: Option<&str>, pm: &Map<String, Value>) -> Re
             let mut e = mode(zp * xe / ee.sqrt(), ee, rw, ksk / (PI * d), tan_eff(er, ee));
             if geom == "twisted" {
                 let tw = opt(&p, diff, geom, "twist", 30.0).max(0.0);
-                let k = 1.0 / (PI * s * tw).atan().cos();
+                let k = 1.0 / (PI * s * tw).cr_atan().cr_cos();
                 for m in [&mut o, &mut e] {
                     m.v /= k;
                     m.rdc *= k;
@@ -739,7 +740,7 @@ pub fn calc_of(ln: &Line) -> Calc {
         diff: ln.even.is_some(),
         len: ln.len,
         z0: m.z0,
-        eps_eff: (C0 / m.v).powi(2),
+        eps_eff: (C0 / m.v).cr_powi(2),
         vf: m.v / C0,
         delay_per_m: 1.0 / m.v,
         td: ln.len / m.v,
@@ -759,8 +760,8 @@ pub fn calc_of(ln: &Line) -> Calc {
         c.z0o = Some(m.z0);
         c.zdiff = Some(2.0 * m.z0);
         c.zcm = Some(e.z0 / 2.0);
-        c.eps_e = Some((C0 / e.v).powi(2));
-        c.eps_o = Some((C0 / m.v).powi(2));
+        c.eps_e = Some((C0 / e.v).cr_powi(2));
+        c.eps_o = Some((C0 / m.v).cr_powi(2));
         c.td_e = Some(ln.len / e.v);
         c.td_o = Some(ln.len / m.v);
     }
@@ -831,7 +832,7 @@ mod tests {
     fn wires_and_pairs() {
         // bare 1 mm wire 5 mm over a plane: 60 acosh(10) = 179.7 Ohm
         let ln = resolve(false, Some("wire"), &map(json!({}))).unwrap();
-        assert!((ln.m.z0 - 60.0 * 10f64.acosh() * ETA0 / (120.0 * PI)).abs() < 0.1, "{}", ln.m.z0);
+        assert!((ln.m.z0 - 60.0 * 10f64.cr_acosh() * ETA0 / (120.0 * PI)).abs() < 0.1, "{}", ln.m.z0);
         // 300 Ohm twin lead: s/d = 1/0.0... 120 acosh(s/d) = 300 -> s/d = 6.13
         let ln = resolve(false, Some("pair"), &map(json!({"d": 1e-3, "s": 6.13e-3}))).unwrap();
         assert!((ln.m.z0 - 300.0).abs() < 2.0, "{}", ln.m.z0);
@@ -841,7 +842,7 @@ mod tests {
         assert!((ln.m.v / C0 - 0.705).abs() < 0.02, "{}", ln.m.v / C0);
         // ereff = 0: sleeve estimate, between air and er
         let ln = resolve(false, Some("twisted"), &map(json!({"ereff": 0}))).unwrap();
-        let ee = (C0 / ln.m.v).powi(2);
+        let ee = (C0 / ln.m.v).cr_powi(2);
         assert!(ee > 1.2 && ee < 2.3, "{ee}");
         // insulation only lowers the velocity
         let a = resolve(false, Some("pair"), &map(json!({"ins": 0.5e-3, "er": 3.0}))).unwrap();

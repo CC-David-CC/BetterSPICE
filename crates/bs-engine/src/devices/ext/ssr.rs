@@ -11,6 +11,7 @@
 //!   with drop vtm + ron in both polarities until |i| < ih and the command
 //!   is off. A DC load therefore never turns an AC SSR off (as in reality).
 
+use crate::math::CrMath as _;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
@@ -98,14 +99,14 @@ fn srelu(x: f64) -> (f64, f64) {
 
 impl Triac {
     pub fn new(a: usize, b: usize, ron: f64, roff: f64, vtm: f64, ih: f64, vzc: Option<f64>) -> Triac {
-        Triac { na: a, nb: b, g2: G2::default(), edge: Edge::new(0.0, T_EDGE), ron, roff, vtm, ih, vzc, unidirectional: false, lratio: (ron / roff).ln(), t_acc: 0.0 }
+        Triac { na: a, nb: b, g2: G2::default(), edge: Edge::new(0.0, T_EDGE), ron, roff, vtm, ih, vzc, unidirectional: false, lratio: (ron / roff).cr_ln(), t_acc: 0.0 }
     }
     pub fn setup(&mut self, s: &mut Setup) {
         self.g2 = G2::new(s, self.na, self.nb);
     }
     fn iv(&self, v: f64, t: f64) -> (f64, f64) {
         let s = self.edge.value(t);
-        let w = ((1.0 - s) * self.lratio).exp();
+        let w = ((1.0 - s) * self.lratio).cr_exp();
         let (p, dp) = srelu(v - self.vtm);
         let (n, dn) = if self.unidirectional { (0.0, 0.0) } else { srelu(-v - self.vtm) };
         let f = (p - n) / self.ron;

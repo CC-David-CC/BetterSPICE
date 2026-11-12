@@ -9,6 +9,7 @@
 //! pole, and an output stage follows that node through rout, sourcing from
 //! the positive supply pin and sinking to the negative one (exact KCL).
 
+use crate::math::CrMath as _;
 use crate::num::ClampF;
 use super::common::*;
 use super::tables;
@@ -331,7 +332,7 @@ pub struct Resistors {
 fn taper(pos: f64, log: bool) -> f64 {
     let pos = pos.clamp(0.0, 1.0);
     if log {
-        (10f64.powf(2.0 * pos) - 1.0) / 99.0
+        (10f64.cr_powf(2.0 * pos) - 1.0) / 99.0
     } else {
         pos
     }
@@ -568,7 +569,7 @@ fn amp_target(p: &AmpP, v: &[f64], i: &mut [f64]) {
     let rail = p.rail.min(0.25 * (hi - lo).abs().max(1e-3));
     let tc = sclamp(t, lo + rail, hi - rail, 0.02);
     let e = v[0] - tc;
-    i[0] = if p.sv.is_finite() { p.sv * (e / p.sv).tanh() } else { e };
+    i[0] = if p.sv.is_finite() { p.sv * (e / p.sv).cr_tanh() } else { e };
 }
 
 /// Input buffer of the rg inamp with its input-referred error: nodes [rg, v+, v-, in, other in];
@@ -649,7 +650,7 @@ impl Amp {
             "inamp" => {
                 let var = p.variant.as_deref().unwrap_or("rg");
                 let (vp, vn) = (i("v+"), i("v-"));
-                let (vos, cm) = (p.num("vos", 50e-6), 10f64.powf(-p.num("cmrr_db", 100.0) / 20.0));
+                let (vos, cm) = (p.num("vos", 50e-6), 10f64.cr_powf(-p.num("cmrr_db", 100.0) / 20.0));
                 if var == "rg" {
                     let rf = p.num("rf", 24.7e3);
                     let rbuf = 0.01;
@@ -840,7 +841,7 @@ impl Device for Amp {
         for (g, i0, _, _) in &self.isrc {
             let i0 = i0 * kq;
             let v = g.v(cx.x);
-            let th = (v / 0.3).tanh();
+            let th = (v / 0.3).cr_tanh();
             let gg = i0 * (1.0 - th * th) / 0.3;
             g.conductance(cx, gg);
             g.current(cx, i0 * th - gg * v);
@@ -885,7 +886,7 @@ impl Device for Amp {
             out[*b] -= i;
         }
         for (g, i0, a, b) in &self.isrc {
-            let i = kq * i0 * (g.v(x) / 0.3).tanh();
+            let i = kq * i0 * (g.v(x) / 0.3).cr_tanh();
             out[*a] += i;
             out[*b] -= i;
         }

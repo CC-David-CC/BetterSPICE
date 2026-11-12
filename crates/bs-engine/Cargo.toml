@@ -7,7 +7,11 @@ edition.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 bs-cols = { path = "../bs-cols" }
-rhai = { version = "1.26", optional = true, default-features = false, features = ["std", "no_module", "no_custom_syntax", "no_time"] }
+# correctly rounded exp, ln, pow, sin, tanh ... (a pure-Rust CORE-MATH port): the same bits on every platform (src/math.rs)
+pxfm = "0.1.30"
+# the same functions with pxfm's FMA paths, chosen at run time on x86-64 (same bits, faster; crates/pxfm-fma)
+pxfm-fma = { path = "../pxfm-fma" }
+rhai = { version = "1.26", optional = true, default-features = false, features = ["std", "no_module", "no_custom_syntax", "no_time", "sync"] }
 
 [features]
 default = ["script"]

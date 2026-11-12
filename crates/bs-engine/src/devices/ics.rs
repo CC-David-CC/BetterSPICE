@@ -1,6 +1,7 @@
 //! Analog IC macromodels (approximate class): opamp, comparator, vref,
 //! reg power blocks and the 555 timer.
 
+use crate::math::CrMath as _;
 use crate::num::ClampF;
 use crate::circuit::Part;
 use crate::device::{Cap2, Device, DigitalValue, Edge, FdBlock, G2};
@@ -65,7 +66,7 @@ impl Opamp {
         // slew/gbw (gain 10, gbw 1 MHz, slew 1 V/us: 1.6 V) kept the output far below the rails, so the limit is raised
         // to what reaches them; that part then slews faster than its slew spec)
         let ilim = self.ilim.max(1.05 * vpos.abs().max(vneg.abs()));
-        let drive = ilim * (self.gain * vd / ilim).tanh();
+        let drive = ilim * (self.gain * vd / ilim).cr_tanh();
         let hi = vpos - self.rail;
         let lo = vneg + self.rail;
         // anti-windup: strong soft clamp a little beyond the output range (0.2 V out, 10 mV knee: its tail inside the
@@ -296,7 +297,7 @@ impl Vref {
         let head = sigmoid((vk - va - 1.0) / 0.1);
         let ika = pos(x, 1e-5) * head + 1e-9 * (vk - va);
         // reverse: anode above cathode conducts like a diode
-        let rev = 1e-12 * (((va - vk) / 0.0259).min(80.0).exp() - 1.0);
+        let rev = 1e-12 * (((va - vk) / 0.0259).min(80.0).cr_exp() - 1.0);
         i[0] = ika - rev;
         i[1] = -ika + rev;
         i[2] = 0.0;
@@ -408,7 +409,7 @@ impl Reg {
             rout: p.num("rout", 0.05).max(1e-6),
             iq: p.num("iq", 1e-3),
             ilim: p.num("ilim", 1.0).max(1e-9),
-            psrr: 10f64.powf(-p.num("psrr_db", 60.0) / 20.0),
+            psrr: 10f64.cr_powf(-p.num("psrr_db", 60.0) / 20.0),
             eff: p.num("eff", 0.9).clamp(0.01, 1.0),
             fsw: p.num("fsw", 5e5).max(1.0),
             ripple: p.num("ripple", 0.02),

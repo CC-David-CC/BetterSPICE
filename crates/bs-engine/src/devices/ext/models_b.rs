@@ -19,6 +19,7 @@
 //! bridge_sensor) and `modules.rs` (mic, touch, pir, ultrasonic, gas,
 //! antenna, saw, balun). None of these types loads as a placeholder.
 
+use crate::math::CrMath as _;
 use super::common::*;
 use super::{ic, tables};
 use crate::checks::DcInfo;
@@ -165,13 +166,13 @@ fn is_reset(n: &str) -> bool {
 /// Supply current exp-free: i0 tanh(v / 0.3) (zero at 0 V, i0 above a volt), into the supply pin.
 fn sup_load(g: &G2, cx: &mut LoadCtx, i0: f64) {
     let v = g.v(cx.x);
-    let th = (v / 0.3).tanh();
+    let th = (v / 0.3).cr_tanh();
     let gg = i0 * (1.0 - th * th) / 0.3;
     g.conductance(cx, gg + 1e-12);
     g.current(cx, i0 * th - gg * v);
 }
 fn sup_i(g: &G2, x: &[f64], i0: f64) -> f64 {
-    i0 * (g.v(x) / 0.3).tanh() + 1e-12 * g.v(x)
+    i0 * (g.v(x) / 0.3).cr_tanh() + 1e-12 * g.v(x)
 }
 
 /// Supply, ESD clamps, 1 GOhm leaks and pull resistors of an IC whose pins are
@@ -656,9 +657,9 @@ impl Emitter {
         if v <= 0.0 {
             return 0.0;
         }
-        let mut vj = v.min(self.vte * (1.0 / self.is).ln());
+        let mut vj = v.min(self.vte * (1.0 / self.is).cr_ln());
         for _ in 0..30 {
-            let e = (vj / self.vte).min(80.0).exp();
+            let e = (vj / self.vte).min(80.0).cr_exp();
             let i = self.is * (e - 1.0);
             let f = vj + i * self.rs - v;
             let dv = f / (1.0 + self.rs * self.is * e / self.vte);
@@ -667,7 +668,7 @@ impl Emitter {
                 break;
             }
         }
-        (self.is * ((vj / self.vte).min(80.0).exp() - 1.0)).max(0.0)
+        (self.is * ((vj / self.vte).min(80.0).cr_exp() - 1.0)).max(0.0)
     }
 }
 
@@ -899,14 +900,14 @@ fn tanh_fund(a: f64) -> f64 {
     let mut s = 0.0;
     for k in 0..n {
         let th = PI * (k as f64 + 0.5) / n as f64;
-        s += (a * th.sin()).tanh() * th.sin();
+        s += (a * th.cr_sin()).cr_tanh() * th.cr_sin();
     }
     2.0 / PI * s * PI / n as f64
 }
 
 /// Drive level a at which tanh compresses its fundamental by 1 dB.
 fn a_1db() -> f64 {
-    let target = 10f64.powf(-1.0 / 20.0);
+    let target = 10f64.cr_powf(-1.0 / 20.0);
     let (mut lo, mut hi) = (0.01, 3.0);
     for _ in 0..60 {
         let m = 0.5 * (lo + hi);
@@ -930,8 +931,8 @@ struct RfP {
 /// Nodes Y, IN, GND, VCC: Y = vsat tanh(av vin / vsat), gated by the supply.
 fn rf_target(p: &RfP, v: &[f64], i: &mut [f64]) {
     let vin = v[1] - v[2];
-    let pw = 0.5 * (1.0 + ((v[3] - v[2] - 0.8 * p.vcc_on) / (0.1 * p.vcc_on)).tanh());
-    let t = pw * p.vsat * (p.av * vin / p.vsat).tanh();
+    let pw = 0.5 * (1.0 + ((v[3] - v[2] - 0.8 * p.vcc_on) / (0.1 * p.vcc_on)).cr_tanh());
+    let t = pw * p.vsat * (p.av * vin / p.vsat).cr_tanh();
     i[0] = v[0] - (v[2] + t);
     i[1] = 0.0;
     i[2] = 0.0;
@@ -973,9 +974,9 @@ impl RfAmp {
         let p1 = p.num("p1db", 15.0);
         let z_out = p.num("z_out", 50.0);
         // load amplitude at P1dB into 50 ohm; the open-circuit fundamental is (50 + z_out) / 50 times that
-        let vl = (2.0 * 50.0 * 10f64.powf((p1 - 30.0) / 10.0)).sqrt();
+        let vl = (2.0 * 50.0 * 10f64.cr_powf((p1 - 30.0) / 10.0)).sqrt();
         let vsat = vl * (50.0 + z_out) / 50.0 / tanh_fund(a_1db());
-        let g = 10f64.powf(p.num("gain_db", 15.0) / 20.0);
+        let g = 10f64.cr_powf(p.num("gain_db", 15.0) / 20.0);
         Ok(Box::new(RfAmp {
             nets: p.nets.clone(),
             p: RfP { av: g * (50.0 + z_out) / 50.0, vsat, vcc_on: p.num("vcc_min", 2.7) },
@@ -1035,7 +1036,7 @@ mod tests {
     #[test]
     fn tanh_1db_point() {
         let a = a_1db();
-        assert!((tanh_fund(a) / a - 10f64.powf(-0.05)).abs() < 1e-6);
+        assert!((tanh_fund(a) / a - 10f64.cr_powf(-0.05)).abs() < 1e-6);
         // small signal: fundamental of tanh(a sin) ~ a
         assert!((tanh_fund(1e-3) / 1e-3 - 1.0).abs() < 1e-5);
     }

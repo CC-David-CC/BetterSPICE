@@ -10,6 +10,7 @@
 //! `i0` (A; 0 = 1 uA "noise" start). Readouts: measured oscillation
 //! frequency (zero crossings of the motional current) and drive power.
 
+use crate::math::CrMath as _;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
@@ -155,7 +156,7 @@ impl Device for Bvd {
         // start-up kick: EMF in the motional branch during the first half period
         let th = 0.5 / self.fs;
         if !cx.dc() && cx.t > 0.0 && cx.t < th {
-            cx.rhs[self.lm.br] += self.kick * (PI * cx.t / th).sin();
+            cx.rhs[self.lm.br] += self.kick * (PI * cx.t / th).cr_sin();
         }
         self.cm.load(cx, self.cmv);
         self.c0.load(cx, self.c0v);
@@ -256,7 +257,7 @@ impl Bvd {
         };
         let ppm = if xtal { p.num("ppm", 0.0) } else { 0.0 };
         let fs = freq * (1.0 + ppm * 1e-6) / (1.0 + cm / (2.0 * (c0 + cl)));
-        let lm = 1.0 / ((2.0 * PI * fs).powi(2) * cm);
+        let lm = 1.0 / ((2.0 * PI * fs).cr_powi(2) * cm);
         let (a, b) = if !xtal && var != Some("2pin") { (n[0], n[2]) } else { (n[0], n[1]) };
         let mut extra_def = Vec::new();
         if xtal && var == Some("4pin") {
@@ -406,7 +407,7 @@ impl Xo {
             ((self.rng >> 11) as f64 + 0.5) / (1u64 << 53) as f64
         };
         let (a, b) = (u(), u());
-        (-2.0 * a.ln()).sqrt() * (2.0 * PI * b).cos()
+        (-2.0 * a.cr_ln()).sqrt() * (2.0 * PI * b).cr_cos()
     }
     /// Period of the cycle starting now: 1/f plus the rms period jitter.
     fn next_period(&mut self, x: &[f64]) -> f64 {
@@ -450,7 +451,7 @@ impl Device for Xo {
         let (gout, s, off) = if self.on && self.running {
             let (s, off) = if self.kind == XoKind::Tcxo {
                 let ph = 2.0 * PI * self.freq * (cx.t - self.phase0);
-                (0.5, 0.5 * self.vpp * ph.sin())
+                (0.5, 0.5 * self.vpp * ph.cr_sin())
             } else {
                 (self.s(cx.t), 0.0)
             };
@@ -477,7 +478,7 @@ impl Device for Xo {
         // supply current, smooth at low voltage
         let vs = self.sup.v(cx.x);
         let idd = if self.on { self.idd } else { self.idd * 0.01 };
-        let th = (vs / 0.2).tanh();
+        let th = (vs / 0.2).cr_tanh();
         let gs = idd * (1.0 - th * th) / 0.2;
         self.sup.conductance(cx, gs);
         self.sup.current(cx, idd * th - gs * vs);
@@ -546,7 +547,7 @@ impl Device for Xo {
         let [_, g, o, v] = self.n;
         let (gout, s, off) = if self.on && self.running {
             if self.kind == XoKind::Tcxo {
-                (1.0 / self.rout, 0.5, 0.5 * self.vpp * (2.0 * PI * self.freq * (self.t_acc - self.phase0)).sin())
+                (1.0 / self.rout, 0.5, 0.5 * self.vpp * (2.0 * PI * self.freq * (self.t_acc - self.phase0)).cr_sin())
             } else {
                 (1.0 / self.rout, self.edge.value(self.t_acc), 0.0)
             }
@@ -554,7 +555,7 @@ impl Device for Xo {
             (1e-9, 0.5, 0.0)
         };
         let i = gout * (x[o] - s * x[v] - (1.0 - s) * x[g] - off);
-        let idd = if self.on { self.idd } else { self.idd * 0.01 } * (self.sup.v(x) / 0.2).tanh();
+        let idd = if self.on { self.idd } else { self.idd * 0.01 } * (self.sup.v(x) / 0.2).cr_tanh();
         let ip = self.pin_g.v(x) * if self.kind == XoKind::Vcxo { 1e-6 } else { 1e-5 };
         out[2] = i;
         out[3] = -s * i + idd;

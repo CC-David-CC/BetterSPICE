@@ -18,8 +18,9 @@
 //! simulator never blocks. The chip is held in reset during the DC operating
 //! point (pins released) and below `vbor`; the program starts when it runs.
 
+use crate::math::CrMath as _;
 use std::collections::VecDeque;
-use std::rc::Rc;
+use std::sync::Arc;
 
 #[path = "mcu_debug.rs"]
 mod debug;
@@ -189,7 +190,7 @@ struct BusRt {
 
 pub struct McuRun {
     id: String,
-    prog: Rc<Program>,
+    prog: Arc<Program>,
     base: Base,
     pins: Vec<Pin>,
     buses: Vec<BusRt>,
@@ -283,7 +284,7 @@ fn fmt_num(v: f64) -> String {
             let s = format!("{:.4}", v);
             let s = s.trim_end_matches('0').trim_end_matches('.');
             // 4 significant digits
-            let digits = if a >= 1000.0 { 0 } else if a >= 100.0 { 1 } else if a >= 10.0 { 2 } else if a >= 1.0 { 3 } else { 4 + (-a.log10()).floor() as usize };
+            let digits = if a >= 1000.0 { 0 } else if a >= 100.0 { 1 } else if a >= 10.0 { 2 } else if a >= 1.0 { 3 } else { 4 + (-a.cr_log10()).floor() as usize };
             let s2 = format!("{:.*}", digits.min(9), v);
             let s2 = if s2.contains('.') { s2.trim_end_matches('0').trim_end_matches('.').to_string() } else { s2 };
             if s2.len() <= s.len() {
@@ -404,7 +405,7 @@ impl McuRun {
         let seed = p.id.bytes().fold(0x9E37_79B9_7F4A_7C15u64, |a, b| a.rotate_left(5) ^ b as u64);
         Ok(Box::new(McuRun {
             id: p.id.clone(),
-            prog: Rc::new(prog),
+            prog: Arc::new(prog),
             base,
             pins,
             buses,
@@ -495,7 +496,7 @@ impl McuRun {
     fn adc(&self, x: &[f64], i: usize) -> (f64, f64) {
         let bits = if let PinKind::Analog { bits } = self.pins[i].kind { bits } else { 12 };
         let vref = self.base.vdd(x).max(1e-9);
-        let levels = (2f64.powi(bits as i32) - 1.0).max(1.0);
+        let levels = (2f64.cr_powi(bits as i32) - 1.0).max(1.0);
         let code = (self.v(x, i).clamp(0.0, vref) / vref * levels).round();
         (code * vref / levels, code)
     }
@@ -523,7 +524,7 @@ impl McuRun {
                 }
             }
             PinKind::Dac { bits } => {
-                let levels = (2f64.powi(bits as i32) - 1.0).max(1.0);
+                let levels = (2f64.cr_powi(bits as i32) - 1.0).max(1.0);
                 let code = (v / self.vdd_nom).clamp(0.0, 1.0) * levels;
                 let code = code.round();
                 self.pins[i].val = code / levels * self.vdd_nom;

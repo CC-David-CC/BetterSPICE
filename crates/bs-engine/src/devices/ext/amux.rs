@@ -12,6 +12,7 @@
 //! Below the family minimum supply every channel opens and W_SUPPLY is
 //! reported.
 
+use crate::math::CrMath as _;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
@@ -339,7 +340,7 @@ impl Amux {
     fn retune(&mut self, x: &[f64]) {
         let span = (self.v(x, self.vdd) - self.v(x, self.vee)).max(0.5);
         let vmid = 0.5 * (self.v(x, self.vdd) + self.v(x, self.vee));
-        let ron = self.ron * (self.ron_vdd / span).powf(0.8);
+        let ron = self.ron * (self.ron_vdd / span).cr_powf(0.8);
         let re = (ron / self.ron_now - 1.0).abs() > 1e-3;
         if re {
             self.ron_now = ron;
@@ -404,7 +405,7 @@ impl Device for Amux {
         }
         // icc, smooth at low supply
         let v = self.supply.v(cx.x);
-        let th = (v / 0.2).tanh();
+        let th = (v / 0.2).cr_tanh();
         let g = self.icc * (1.0 - th * th) / 0.2;
         self.supply.conductance(cx, g);
         self.supply.current(cx, self.icc * th - g * v);
@@ -487,7 +488,7 @@ impl Device for Amux {
             out[self.vdd] -= iu;
             out[self.vee] += id;
         }
-        let i = self.icc * (self.supply.v(x) / 0.2).tanh();
+        let i = self.icc * (self.supply.v(x) / 0.2).cr_tanh();
         out[self.vdd] += i;
         out[self.vss] -= i;
     }

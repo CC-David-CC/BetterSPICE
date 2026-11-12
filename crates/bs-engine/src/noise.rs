@@ -8,6 +8,7 @@
 //! integration over the sweep follows ngspice noisean.c Nintegrate (a power law between two points, per generator),
 //! so the totals compare one to one with ngspice's onoise_total / inoise_total.
 
+use crate::math::CrMath as _;
 use crate::analysis::SimOptions;
 use crate::circuit::{Circuit, Part};
 use crate::diag::{codes, Diag};
@@ -56,7 +57,7 @@ impl NoiseSrc {
     /// Density at `f` Hz.
     #[inline]
     pub fn density(&self, f: f64) -> f64 {
-        self.white + if self.flicker != 0.0 { self.flicker / f.powf(self.fexp) } else { 0.0 }
+        self.white + if self.flicker != 0.0 { self.flicker / f.cr_powf(self.fexp) } else { 0.0 }
     }
 }
 
@@ -65,7 +66,7 @@ pub fn flicker_coef(kf: f64, af: f64, i: f64) -> f64 {
     if kf == 0.0 {
         0.0
     } else {
-        kf * (af * i.abs().max(N_MINLOG).ln()).exp()
+        kf * (af * i.abs().max(N_MINLOG).cr_ln()).cr_exp()
     }
 }
 
@@ -181,9 +182,9 @@ pub fn split_output(spec: &str) -> (String, Option<String>) {
 /// The frequencies of a decade sweep, as the AC analysis makes them.
 pub fn decade_points(f_start: f64, f_stop: f64, ppd: u32) -> Vec<f64> {
     let ppd = ppd.max(1) as f64;
-    let dec = (f_stop / f_start).log10();
+    let dec = (f_stop / f_start).cr_log10();
     let npts = (dec * ppd + 1e-9).floor() as usize + 1;
-    let mut v: Vec<f64> = (0..npts).map(|k| f_start * 10f64.powf(k as f64 / ppd)).map(|f| f.min(f_stop)).collect();
+    let mut v: Vec<f64> = (0..npts).map(|k| f_start * 10f64.cr_powf(k as f64 / ppd)).map(|f| f.min(f_stop)).collect();
     // ngspice ends a sweep at the last point at or below f_stop: a stop between two points is not added
     v.dedup();
     v
@@ -194,8 +195,8 @@ pub fn decade_points(f_start: f64, f_stop: f64, ppd: u32) -> Vec<f64> {
 pub fn integrate_step(n0: f64, n1: f64, f0: f64, f1: f64) -> f64 {
     const N_INTFTHRESH: f64 = 1e-10;
     const N_INTUSELOG: f64 = 1e-10;
-    let (ln0, ln1) = (n0.max(N_MINLOG).ln(), n1.max(N_MINLOG).ln());
-    let (lf0, lf1) = (f0.ln(), f1.ln());
+    let (ln0, ln1) = (n0.max(N_MINLOG).cr_ln(), n1.max(N_MINLOG).cr_ln());
+    let (lf0, lf1) = (f0.cr_ln(), f1.cr_ln());
     let del_ln = lf1 - lf0;
     if del_ln <= 0.0 {
         return 0.0;
@@ -204,12 +205,12 @@ pub fn integrate_step(n0: f64, n1: f64, f0: f64, f1: f64) -> f64 {
     if exponent.abs() < N_INTFTHRESH {
         return n1 * (f1 - f0);
     }
-    let a = (ln1 - exponent * lf1).exp();
+    let a = (ln1 - exponent * lf1).cr_exp();
     exponent += 1.0;
     if exponent.abs() < N_INTUSELOG {
         a * (lf1 - lf0)
     } else {
-        a * ((exponent * lf1).exp() - (exponent * lf0).exp()) / exponent
+        a * ((exponent * lf1).cr_exp() - (exponent * lf0).cr_exp()) / exponent
     }
 }
 
@@ -257,7 +258,7 @@ pub fn noise(c: &Circuit, output: &str, source: &str, f_start: f64, f_stop: f64,
             "Set a positive, finite frequency range.",
         ));
     }
-    let want = (f_stop / f_start).log10() * ppd.max(1) as f64;
+    let want = (f_stop / f_start).cr_log10() * ppd.max(1) as f64;
     if !(want <= MAX_NOISE_POINTS as f64) {
         return Err(bad(
             format!("A noise sweep from {f_start} to {f_stop} Hz at {ppd} points per decade has about {want:.0} points; the limit is {MAX_NOISE_POINTS}."),
@@ -439,7 +440,7 @@ mod tests {
     fn power_law_integration_is_exact() {
         // 1/f from 10 to 1000 Hz: ln(100); flat: n * df; f^2: (f1^3 - f0^3)/3
         let i = integrate_step(1.0 / 10.0, 1.0 / 1000.0, 10.0, 1000.0);
-        assert!((i - 100f64.ln()).abs() < 1e-12, "{i}");
+        assert!((i - 100f64.cr_ln()).abs() < 1e-12, "{i}");
         assert!((integrate_step(2.0, 2.0, 1.0, 11.0) - 20.0).abs() < 1e-12);
         let i = integrate_step(1.0, 100.0, 1.0, 10.0);
         assert!((i - (1000.0 - 1.0) / 3.0).abs() < 1e-9, "{i}");

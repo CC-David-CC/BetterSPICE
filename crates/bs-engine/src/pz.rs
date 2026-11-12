@@ -11,6 +11,7 @@
 //! Unlike ngspice's Muller search (pzan.c), which needs a good start and can stop early, this finds every finite root;
 //! the result checks itself: the response rebuilt from poles, zeros and gain is compared with a direct AC solve.
 
+use crate::math::CrMath as _;
 use crate::analysis::SimOptions;
 use crate::circuit::Circuit;
 use crate::diag::{codes, Diag};
@@ -745,7 +746,7 @@ pub fn pz(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<PzR
     };
     let unit = |s: C64| rebuild(s, C64::new(1.0, 0.0));
     let npts = 41;
-    let ws: Vec<f64> = (0..npts).map(|i| wlo * (whi / wlo).powf(i as f64 / (npts - 1) as f64)).collect();
+    let ws: Vec<f64> = (0..npts).map(|i| wlo * (whi / wlo).cr_powf(i as f64 / (npts - 1) as f64)).collect();
     let hs: Vec<Option<C64>> = ws.iter().map(|&w| transfer(&poles_p, &mut lu, C64::new(0.0, w), &bvec, &cvec)).collect();
     let peak = hs.iter().flatten().map(|h| h.norm()).fold(0.0, f64::max);
     // k from the point with the largest |H| (least round-off)

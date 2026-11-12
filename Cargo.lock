@@ -279,9 +279,11 @@ dependencies = [
  "bs-cols",
  "bs-engine",
  "bs-import",
+ "bs-live",
  "bs-ngspice",
  "bs-update",
  "bs-verify",
+ "flate2",
  "notify",
  "serde",
  "serde_json",
@@ -406,6 +408,8 @@ name = "bs-engine"
 version = "0.4.3"
 dependencies = [
  "bs-cols",
+ "pxfm",
+ "pxfm-fma",
  "rhai",
  "serde",
  "serde_json",
@@ -419,6 +423,14 @@ dependencies = [
  "miniz_oxide 0.8.9",
  "regex",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "bs-live"
+version = "0.4.3"
+dependencies = [
+ "bs-engine",
  "serde_json",
 ]
 
@@ -2503,6 +2515,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
+name = "no-std-compat"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b93853da6d84c2e3c7d730d6473e8817692dd89be387eb01b94d7f108ecb5b8c"
+dependencies = [
+ "spin",
+]
+
+[[package]]
 name = "notify"
 version = "6.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3093,6 +3114,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "pxfm"
+version = "0.1.30"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
+
+[[package]]
+name = "pxfm-fma"
+version = "0.1.30"
+dependencies = [
+ "pxfm",
+]
+
+[[package]]
 name = "quick-xml"
 version = "0.42.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3292,6 +3326,7 @@ checksum = "0334639972c0ea5a3fd366aa36116754a11431b619fec3ed559b3f73bcbcebf5"
 dependencies = [
  "ahash",
  "bitflags 2.13.2",
+ "no-std-compat",
  "num-traits",
  "once_cell",
  "rhai_codegen",
@@ -3875,6 +3910,12 @@ dependencies = [
  "libc",
  "system-deps",
 ]
+
+[[package]]
+name = "spin"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e63cff320ae2c57904679ba7cb63280a3dc4613885beafb148ee7bf9aa9042d"
 
 [[package]]
 name = "spki"

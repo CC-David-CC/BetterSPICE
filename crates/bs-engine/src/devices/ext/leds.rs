@@ -3,6 +3,7 @@
 //! if_test) and `lamp` (incandescent filament with a radiative thermal node,
 //! or neon glow lamp).
 
+use crate::math::CrMath as _;
 use crate::num::ClampF;
 use super::common::*;
 use super::ssr::Triac;
@@ -225,7 +226,7 @@ impl Lamp {
         }
         let (vr, pr) = (p.num("v_rated", 12.0), p.num("p_rated", 5.0));
         let r_hot = vr * vr / pr;
-        let k_rad = pr / (T_HOT.powi(4) - T_AMB.powi(4));
+        let k_rad = pr / (T_HOT.cr_powi(4) - T_AMB.cr_powi(4));
         let tau = p.num("tau", 0.05);
         let neon = (var == "neon").then(|| {
             let vm = p.num("v_maint", 60.0);
@@ -240,9 +241,9 @@ impl Lamp {
             th: 0,
             st: 0,
             h: [0; 5],
-            r0: r_hot / (T_HOT / T_AMB).powf(1.215),
+            r0: r_hot / (T_HOT / T_AMB).cr_powf(1.215),
             k_rad,
-            cth: tau * 4.0 * k_rad * T_HOT.powi(3),
+            cth: tau * 4.0 * k_rad * T_HOT.cr_powi(3),
             t_last: T_AMB,
             neon,
             v_strike: p.num("v_strike", 90.0),
@@ -250,7 +251,7 @@ impl Lamp {
     }
     fn r(&self, t: f64) -> (f64, f64) {
         let t = t.clampf(T_AMB * 0.5, 4000.0);
-        let r = self.r0 * (t / T_AMB).powf(1.215);
+        let r = self.r0 * (t / T_AMB).cr_powf(1.215);
         (r, r * 1.215 / t)
     }
 }
@@ -291,8 +292,8 @@ impl Device for Lamp {
         self.g2.current(cx, -v * dg * u);
         // heat balance: cth dT/dt + k (T^4 - Ta^4) = v^2 g(T)
         let n = self.th;
-        let loss = self.k_rad * (t.powi(4) - T_AMB.powi(4));
-        let dloss = 4.0 * self.k_rad * t.powi(3);
+        let loss = self.k_rad * (t.cr_powi(4) - T_AMB.cr_powi(4));
+        let dloss = 4.0 * self.k_rad * t.cr_powi(3);
         let p = v * v * g;
         let dpv = 2.0 * v * g;
         let dpt = v * v * dg;

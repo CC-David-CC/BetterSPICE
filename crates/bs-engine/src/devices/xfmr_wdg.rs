@@ -23,6 +23,7 @@
 //! hard-switched loads all stay well posed: the leakage inductance sits in series with each section and may
 //! be zero, the magnetising inductance only has to be positive.
 
+use crate::math::CrMath as _;
 use std::f64::consts::PI;
 
 use serde_json::Value;
@@ -194,7 +195,7 @@ pub fn pin_names(p: &Part) -> Vec<String> {
 
 /// Diameter (m) of a round wire of American wire gauge `awg`.
 pub fn awg_diameter(awg: f64) -> f64 {
-    0.127e-3 * 92f64.powf((36.0 - awg) / 39.0)
+    0.127e-3 * 92f64.cr_powf((36.0 - awg) / 39.0)
 }
 
 /// Resistance (ohm) of `turns` turns of mean length `mlt` (m) of round copper wire of diameter `d` (m) (`par` strands
@@ -397,9 +398,9 @@ impl Model {
         }
         let x = im / self.i0;
         let n = self.knee;
-        let q = 1.0 + x.abs().powf(n);
-        let h = x / q.powf(1.0 / n);
-        let dh = q.powf(-(n + 1.0) / n);
+        let q = 1.0 + x.abs().cr_powf(n);
+        let h = x / q.cr_powf(1.0 / n);
+        let dh = q.cr_powf(-(n + 1.0) / n);
         (self.l_sat * im + self.lam_c * h, self.l_sat + (self.lm - self.l_sat) * dh)
     }
 

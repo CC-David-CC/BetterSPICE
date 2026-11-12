@@ -23,6 +23,7 @@
 //! The crossover (|T| = 1) and the phase crossover (T real and negative) are found between sweep points by bisection
 //! with further solves, so they do not depend on the points per decade.
 
+use crate::math::CrMath as _;
 use crate::analysis::SimOptions;
 use crate::circuit::{Circuit, PartDef};
 use crate::diag::{codes, Diag};
@@ -282,7 +283,7 @@ fn t_of(s: C64, flip: bool) -> C64 {
 }
 
 fn db(t: C64) -> f64 {
-    (20.0 * t.norm().max(1e-300).log10()).max(-300.0)
+    (20.0 * t.norm().max(1e-300).cr_log10()).max(-300.0)
 }
 
 /// The phase of `t` (degrees) taken within 180 degrees of `near`.
@@ -294,7 +295,7 @@ fn phase_near(t: C64, near: f64) -> f64 {
 /// Which way round the break source sits: true when the loop's signal enters on its - side. The orientation with gain
 /// has the larger mean log|T| (the other one stays near -1/2 wherever |T| is large).
 pub fn reversed(s: &[C64]) -> bool {
-    let score = |flip: bool| s.iter().map(|&x| t_of(x, flip).norm().max(1e-300).ln().min(700.0)).sum::<f64>();
+    let score = |flip: bool| s.iter().map(|&x| t_of(x, flip).norm().max(1e-300).cr_ln().min(700.0)).sum::<f64>();
     score(true) > score(false)
 }
 
@@ -321,7 +322,7 @@ pub fn from_samples(f: &[f64], s: &[C64], flip: bool, mut eval: Option<&mut dyn 
     };
     // value at a frequency between points i-1 and i: (mag dB, phase deg), solved when `eval` is there
     let mut at = |i: usize, x: f64| -> (f64, f64) {
-        let lt = ((x / f[i - 1]).ln() / (f[i] / f[i - 1]).ln()).clamp(0.0, 1.0);
+        let lt = ((x / f[i - 1]).cr_ln() / (f[i] / f[i - 1]).cr_ln()).clamp(0.0, 1.0);
         let pl = ph[i - 1] + lt * (ph[i] - ph[i - 1]);
         if let Some(ev) = eval.as_mut() {
             if let Some(sv) = ev(x) {
@@ -336,14 +337,14 @@ pub fn from_samples(f: &[f64], s: &[C64], flip: bool, mut eval: Option<&mut dyn 
         if hi - lo < 3 {
             return (mag[i - 1] + lt * (mag[i] - mag[i - 1]), pl);
         }
-        let lx = x.ln();
+        let lx = x.cr_ln();
         let lag = |y: &[f64]| -> f64 {
             let mut s = 0.0;
             for j in lo..hi {
                 let mut w = 1.0;
                 for k in lo..hi {
                     if k != j {
-                        w *= (lx - f[k].ln()) / (f[j].ln() - f[k].ln());
+                        w *= (lx - f[k].cr_ln()) / (f[j].cr_ln() - f[k].cr_ln());
                     }
                 }
                 s += w * y[j];
@@ -494,7 +495,7 @@ pub fn check_sweep(f_start: f64, f_stop: f64, ppd: u32) -> Result<(), Vec<Diag>>
     if !(f_start > 0.0 && f_stop > f_start && f_stop.is_finite()) {
         return Err(bad(format!("The loop-gain sweep needs 0 < start < stop with finite values (got {f_start} to {f_stop} Hz)."), "Set a positive, finite frequency range, for example 10 Hz to 10 MHz."));
     }
-    let want = (f_stop / f_start).log10() * ppd.max(1) as f64;
+    let want = (f_stop / f_start).cr_log10() * ppd.max(1) as f64;
     if !(want <= crate::analysis::MAX_AC_POINTS as f64) {
         return Err(bad(format!("A loop-gain sweep from {f_start} to {f_stop} Hz at {ppd} points per decade has about {want:.0} points; the limit is {}.", crate::analysis::MAX_AC_POINTS), "Narrow the frequency range or lower the points per decade."));
     }

@@ -22,6 +22,7 @@
 //! or 32 bits, then repeats DIN on DOUT, latches after a low longer than
 //! t_reset; draws idd + sum(colour) i_led / 255 from VDD.
 
+use crate::math::CrMath as _;
 use crate::num::ClampF;
 use super::common::*;
 use crate::checks::DcInfo;
@@ -562,7 +563,7 @@ impl Device for BuckIc {
             g.conductance(cx, if good { 1e-9 } else { 1.0 / 50.0 });
         }
         let v = self.sup.v(cx.x);
-        let th = (v / 0.2).tanh();
+        let th = (v / 0.2).cr_tanh();
         let gq = self.iq * (1.0 - th * th) / 0.2;
         self.sup.conductance(cx, gq);
         self.sup.current(cx, self.iq * th - gq * v);
@@ -650,7 +651,7 @@ impl Device for BuckIc {
         out[0] += i[0];
         out[1] += i[1];
         out[2] += i[2];
-        let iq = self.iq * (self.sup.v(x) / 0.2).tanh();
+        let iq = self.iq * (self.sup.v(x) / 0.2).cr_tanh();
         out[0] += iq;
         out[2] -= iq;
         if let Some(b) = &self.bst {
@@ -976,7 +977,7 @@ impl Device for Ws2812 {
         self.dout.load(cx, 1.0 / 50.0, self.lvl.value(cx.t), 0.0);
         let v = self.sup.v(cx.x);
         let i = self.i_supply();
-        let th = (v / 0.3).tanh();
+        let th = (v / 0.3).cr_tanh();
         let g = i * (1.0 - th * th) / 0.3;
         self.sup.conductance(cx, g);
         self.sup.current(cx, i * th - g * v);
@@ -1038,7 +1039,7 @@ impl Device for Ws2812 {
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let (i, ih, il) = self.dout.currents(x, 1.0 / 50.0, self.lvl.value(self.t_acc), 0.0);
-        let is = self.i_supply() * (self.sup.v(x) / 0.3).tanh();
+        let is = self.i_supply() * (self.sup.v(x) / 0.3).cr_tanh();
         out[1] = i;
         out[0] = ih + is;
         out[2] = il - is;

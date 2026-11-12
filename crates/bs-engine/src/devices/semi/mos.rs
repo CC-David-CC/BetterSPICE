@@ -20,6 +20,7 @@
 //! variants. Legacy part defaults: level 1 without a model card uses
 //! VTO = ±2 V, KP = 0.1 A/V², LAMBDA = 0.01 (always exported explicitly).
 
+use crate::math::CrMath as _;
 use super::{exp_c, Diode, DiodeModel, Pr, BOLTZ, CHARGE, CTOK, KOQ, REFTEMP, ROOT2};
 use crate::circuit::Part;
 use crate::device::{Cap2, Device};
@@ -296,7 +297,7 @@ impl MosModel {
         let kt1 = BOLTZ * tnom;
         let egfet1 = 1.16 - (7.02e-4 * tnom * tnom) / (tnom + 1108.0);
         let arg1 = -egfet1 / (kt1 + kt1) + 1.1150877 / (BOLTZ * (REFTEMP + REFTEMP));
-        let pbfact1 = -2.0 * vtnom * (1.5 * fact1.ln() + CHARGE * arg1);
+        let pbfact1 = -2.0 * vtnom * (1.5 * fact1.cr_ln() + CHARGE * arg1);
 
         let mut phi = self.phi.unwrap_or(0.6);
         let mut gamma = self.gamma.unwrap_or(0.0);
@@ -317,14 +318,14 @@ impl MosModel {
             }
             if let Some(nsub) = self.nsub {
                 let ni = if lvl == 3 {
-                    let nifact = (tnom / 300.0) * (tnom / 300.0).sqrt() * (0.5 * egfet1 * ((1.0 / 300.0) - (1.0 / tnom)) / KOQ).exp();
+                    let nifact = (tnom / 300.0) * (tnom / 300.0).sqrt() * (0.5 * egfet1 * ((1.0 / 300.0) - (1.0 / tnom)) / KOQ).cr_exp();
                     1.45e16 * nifact
                 } else {
                     1.45e16
                 };
                 if nsub * 1e6 > ni {
                     if self.phi.is_none() {
-                        phi = (2.0 * vtnom * (nsub * 1e6 / ni).ln()).max(0.1);
+                        phi = (2.0 * vtnom * (nsub * 1e6 / ni).cr_ln()).max(0.1);
                     }
                     let fermis = ty * 0.5 * phi;
                     let mut wkfng = 3.2;
@@ -368,7 +369,7 @@ impl MosModel {
         let kt = temp * BOLTZ;
         let egfet = 1.16 - (7.02e-4 * temp * temp) / (temp + 1108.0);
         let arg = -egfet / (kt + kt) + 1.1150877 / (BOLTZ * (REFTEMP + REFTEMP));
-        let pbfact = -2.0 * vt * (1.5 * fact2.ln() + CHARGE * arg);
+        let pbfact = -2.0 * vt * (1.5 * fact2.cr_ln() + CHARGE * arg);
         let ratio4 = ratio * ratio.sqrt();
         let tkp = kp / ratio4;
         let tuo = uo / ratio4;
@@ -377,8 +378,8 @@ impl MosModel {
         let delv = if lvl == 3 { self.delvto } else { 0.0 };
         let tvbi = delv + vt0 - ty * (gamma * phi.sqrt()) + 0.5 * (egfet1 - egfet) + ty * 0.5 * (tphi - phi);
         let tvto = tvbi + ty * gamma * tphi.sqrt();
-        let tsat = self.is * (-egfet / vt + egfet1 / vtnom).exp();
-        let tsatd = self.js * (-egfet / vt + egfet1 / vtnom).exp();
+        let tsat = self.is * (-egfet / vt + egfet1 / vtnom).cr_exp();
+        let tsatd = self.js * (-egfet / vt + egfet1 / vtnom).cr_exp();
         let pbo = (self.pb - pbfact1) / fact1;
         let gmaold = (self.pb - pbo) / pbo;
         let capfact = 1.0 / (1.0 + self.mj * (4e-4 * (tnom - REFTEMP) - gmaold));
@@ -398,10 +399,10 @@ impl MosModel {
         let m = self.mult;
         let use_dens = if lvl == 3 { self.js != 0.0 } else { tsatd != 0.0 };
         let (vcrit_d, vcrit_s) = if !use_dens || self.ad == 0.0 || self.as_ == 0.0 {
-            let v = vt * (vt / (ROOT2 * m * tsat)).ln();
+            let v = vt * (vt / (ROOT2 * m * tsat)).cr_ln();
             (v, v)
         } else {
-            (vt * (vt / (ROOT2 * m * tsatd * self.ad)).ln(), vt * (vt / (ROOT2 * m * tsatd * self.as_)).ln())
+            (vt * (vt / (ROOT2 * m * tsatd * self.ad)).cr_ln(), vt * (vt / (ROOT2 * m * tsatd * self.as_)).cr_ln())
         };
         let jcap = |cb: Option<f64>, tcb: f64, area: f64, perim: f64| -> (f64, f64) {
             let cz = if cb.is_some() {
@@ -417,8 +418,8 @@ impl MosModel {
         let (czbd, czbdsw) = jcap(self.cbd, tcbd, self.ad, self.pd);
         let (czbs, czbssw) = jcap(self.cbs, tcbs, self.as_, self.ps);
         let a = 1.0 - self.fc;
-        let sarg = (-self.mj * a.ln()).exp();
-        let sargsw = (-self.mjsw * a.ln()).exp();
+        let sarg = (-self.mj * a.cr_ln()).cr_exp();
+        let sargsw = (-self.mjsw * a.cr_ln()).cr_exp();
         let fs = |cz: f64, czsw: f64| -> (f64, f64, f64) {
             let f2 = cz * (1.0 - self.fc * (1.0 + self.mj)) * sarg / a + czsw * (1.0 - self.fc * (1.0 + self.mjsw)) * sargsw / a;
             let f3 = cz * self.mj * sarg / a / tbulkpot + czsw * self.mjsw * sargsw / a / tbulkpot;
@@ -706,7 +707,7 @@ impl MosModel {
             let tmp = self.ucrit * 100.0 * EPSSIL / t.cox;
             if udenom > tmp {
                 mob = true;
-                let uf = (self.uexp * (tmp / udenom).ln()).exp();
+                let uf = (self.uexp * (tmp / udenom).cr_ln()).cr_exp();
                 ufact = uf;
                 ueff = self.uo.unwrap_or(600.0) * 1e-4 * uf;
                 dudvgs = -uf * self.uexp / udenom;
@@ -775,13 +776,13 @@ impl MosModel {
             let p2 = p0.sqrt();
             let y3 = if p < 0.0 {
                 let ro = (s2 / 4.0 + p0).sqrt();
-                let ro = (ro.ln() / 3.0).exp();
-                let fi = (-2.0 * p2 / s).atan();
-                2.0 * ro * (fi / 3.0).cos() - a / 3.0
+                let ro = (ro.cr_ln() / 3.0).cr_exp();
+                let fi = (-2.0 * p2 / s).cr_atan();
+                2.0 * ro * (fi / 3.0).cr_cos() - a / 3.0
             } else {
-                let p3 = (-s / 2.0 + p2).abs().ln() / 3.0;
-                let p4 = (-s / 2.0 - p2).abs().ln() / 3.0;
-                p3.exp() + p4.exp() - a / 3.0
+                let p3 = (-s / 2.0 + p2).abs().cr_ln() / 3.0;
+                let p4 = (-s / 2.0 - p2).abs().cr_ln() / 3.0;
+                p3.cr_exp() + p4.cr_exp() - a / 3.0
             };
             let mut x4 = [0.0f64; 8];
             let mut iknt = 0usize;
@@ -930,7 +931,7 @@ impl MosModel {
                 if nfs == 0.0 || oxide_cap == 0.0 {
                     return off(0.0);
                 }
-                return off(beta1 * (von - vbin - gammad * sarg1) * (argg * (lvgs - von)).exp());
+                return off(beta1 * (von - vbin - gammad * sarg1) * (argg * (lvgs - von)).cr_exp());
             }
             return off(beta1 * (lvgs - vbin - gammad * sarg1));
         }
@@ -965,7 +966,7 @@ impl MosModel {
             if lvds > vdsat {
                 gbson += didvds * dsdvbs;
             }
-            let expg = (argg * (lvgs - von)).exp();
+            let expg = (argg * (lvgs - von)).cr_exp();
             let cdrain = cdson * expg;
             let gmw = cdrain * argg;
             let mut gm = gmw;
@@ -1095,7 +1096,7 @@ impl MosModel {
             beta *= fgate;
             let mut gds = beta * (vgsx - vth);
             if self.nfs != 0.0 && lvgs < von {
-                gds *= ((lvgs - von) / (vt * xn)).exp();
+                gds *= ((lvgs - von) / (vt * xn)).cr_exp();
             }
             return Ids { cdrain: 0.0, gm: 0.0, gds, gmbs: 0.0, von, vdsat };
         }
@@ -1192,7 +1193,7 @@ impl MosModel {
         if lvgs < von {
             let onxn = 1.0 / xn;
             let ondvt = onxn / vt;
-            let wfact = ((lvgs - von) * ondvt).exp();
+            let wfact = ((lvgs - von) * ondvt).cr_exp();
             cdrain *= wfact;
             let gms = gm * wfact;
             let gmw = cdrain * ondvt;
@@ -1268,8 +1269,8 @@ fn bulk_charge(v: f64, cz: f64, czsw: f64, t: &MosT, mj: f64, mjsw: f64, f2: f64
     }
     if v < t.tdepcap {
         let arg = 1.0 - v / t.tbulkpot;
-        let sarg = if mj == 0.5 { 1.0 / arg.sqrt() } else { (-mj * arg.ln()).exp() };
-        let sargsw = if mjsw == 0.5 { 1.0 / arg.sqrt() } else { (-mjsw * arg.ln()).exp() };
+        let sarg = if mj == 0.5 { 1.0 / arg.sqrt() } else { (-mj * arg.cr_ln()).cr_exp() };
+        let sargsw = if mjsw == 0.5 { 1.0 / arg.sqrt() } else { (-mjsw * arg.cr_ln()).cr_exp() };
         (t.tbulkpot * (cz * (1.0 - arg * sarg) / (1.0 - mj) + czsw * (1.0 - arg * sargsw) / (1.0 - mjsw)), cz * sarg + czsw * sargsw)
     } else {
         (f4 + v * (f2 + v * (f3 / 2.0)), f2 + f3 * v)
@@ -1525,7 +1526,7 @@ impl Device for Mos {
         let mut ceq = [0.0; 3];
         for k in 0..3 {
             let i = self.st[k];
-            let q = if dc { vs[k] * caps[k] } else { (vs[k] - vs1[k]) * caps[k] + cx.st.q[1][i] };
+            let q = if dc { vs[k] * caps[k] } else { (vs[k] - vs1[k]) * caps[k] + cx.st.q_prev(i) };
             let (cq, a0) = cx.integrate(i, q);
             gc[k] = a0 * caps[k];
             ceq[k] = cq - gc[k] * vs[k];

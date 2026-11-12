@@ -6,6 +6,7 @@
 //! `MeasureResult`: the value, its unit and, when the definition has a `min` or `max` limit, PASS or FAIL. A limit
 //! that cannot be checked (the value does not exist: the output never settles) counts as FAIL.
 
+use crate::math::CrMath as _;
 use serde::{Deserialize, Serialize};
 
 use crate::types::{AcResult, OpResult, Waves};
@@ -474,8 +475,8 @@ fn ac_value(m: &MeasureDef, a: &AcResult) -> Result<f64, String> {
     if f.len() < 2 || s.mag_db.len() != f.len() {
         return Err("The AC result is empty.".into());
     }
-    let lf: Vec<f64> = f.iter().map(|v| v.max(1e-30).log10()).collect();
-    let at_f = |ys: &[f64], hz: f64| interp(&lf, ys, hz.max(1e-30).log10());
+    let lf: Vec<f64> = f.iter().map(|v| v.max(1e-30).cr_log10()).collect();
+    let at_f = |ys: &[f64], hz: f64| interp(&lf, ys, hz.max(1e-30).cr_log10());
     let phase = unwrap_phase(&s.phase_deg);
     match m.kind.as_str() {
         "gain" | "phase" => {
@@ -486,9 +487,9 @@ fn ac_value(m: &MeasureDef, a: &AcResult) -> Result<f64, String> {
         "bw3db" => {
             let r = m.level.unwrap_or(s.mag_db[0]);
             let c = cross_db(&lf, &s.mag_db, r - 3.0103, false).ok_or("The gain never falls 3 dB below its reference in the sweep.")?;
-            Ok(10f64.powf(c))
+            Ok(10f64.cr_powf(c))
         }
-        "ugf" => Ok(10f64.powf(cross_db(&lf, &s.mag_db, 0.0, false).ok_or("The gain never crosses 0 dB downward in the sweep.")?)),
+        "ugf" => Ok(10f64.cr_powf(cross_db(&lf, &s.mag_db, 0.0, false).ok_or("The gain never crosses 0 dB downward in the sweep.")?)),
         "phase_margin" | "gain_margin" => {
             // A loop gain measured as an inverting transfer starts 180 degrees away from the loop's own phase (0, -90 or -180 at
             // low frequency): +-180 is an inverting loop of type 0 and +90 an inverting integrator, while -90 is an
@@ -700,7 +701,7 @@ mod tests {
     fn rc_step(tau: f64) -> Waves {
         let n = 40001;
         let t: Vec<f64> = (0..n).map(|k| k as f64 * 20.0 * tau / (n - 1) as f64).collect();
-        let v: Vec<f64> = t.iter().map(|x| 1.0 - (-x / tau).exp()).collect();
+        let v: Vec<f64> = t.iter().map(|x| 1.0 - (-x / tau).cr_exp()).collect();
         waves(t, vec![("V(OUT)", v)])
     }
 
@@ -708,12 +709,12 @@ mod tests {
     fn rise_time_of_an_rc_step_is_tau_ln9() {
         let w = rc_step(1e-3);
         let got = val(&def("rise", "V(OUT)"), &w);
-        assert!((got - 1e-3 * 9f64.ln()).abs() < 1e-6 * 1e-3 * 100.0 + 2e-8, "{got}");
+        assert!((got - 1e-3 * 9f64.cr_ln()).abs() < 1e-6 * 1e-3 * 100.0 + 2e-8, "{got}");
         // 20-80 % through the thresholds
         let mut m = def("rise", "V(OUT)");
         m.low = Some(0.2);
         m.high = Some(0.8);
-        let want = 1e-3 * ((1.0f64 - 0.2).ln() - (1.0f64 - 0.8).ln()).abs();
+        let want = 1e-3 * ((1.0f64 - 0.2).cr_ln() - (1.0f64 - 0.8).cr_ln()).abs();
         assert!((val(&m, &w) - want).abs() < 3e-8, "{} vs {want}", val(&m, &w));
     }
 
@@ -721,12 +722,12 @@ mod tests {
     fn settling_of_an_rc_step_is_tau_ln50() {
         let w = rc_step(1e-3);
         let got = val(&def("settling", "V(OUT)"), &w);
-        let want = 1e-3 * 50f64.ln();
+        let want = 1e-3 * 50f64.cr_ln();
         assert!((got - want).abs() < 2e-8 * 10.0, "{got} vs {want}");
         // the band is a fraction of the step
         let mut m = def("settling", "V(OUT)");
         m.band = Some(0.1);
-        assert!((val(&m, &w) - 1e-3 * 10f64.ln()).abs() < 2e-7);
+        assert!((val(&m, &w) - 1e-3 * 10f64.cr_ln()).abs() < 2e-7);
     }
 
     /// Second order step response with damping zeta: overshoot = exp(-pi zeta / sqrt(1 - zeta^2)).
@@ -738,10 +739,10 @@ mod tests {
         let t: Vec<f64> = (0..n).map(|k| k as f64 * 20e-3 / (n - 1) as f64).collect();
         let v: Vec<f64> = t
             .iter()
-            .map(|x| 1.0 - (-zeta * w0 * x).exp() * ((wd * x).cos() + zeta * w0 / wd * (wd * x).sin()))
+            .map(|x| 1.0 - (-zeta * w0 * x).cr_exp() * ((wd * x).cr_cos() + zeta * w0 / wd * (wd * x).cr_sin()))
             .collect();
         let w = waves(t, vec![("V(OUT)", v)]);
-        let want = 100.0 * (-std::f64::consts::PI * zeta / (1.0 - zeta * zeta).sqrt()).exp();
+        let want = 100.0 * (-std::f64::consts::PI * zeta / (1.0 - zeta * zeta).sqrt()).cr_exp();
         let got = val(&def("overshoot", "V(OUT)"), &w);
         assert!((got - want).abs() < 0.02, "{got} vs {want}");
         // the 10-90 % rise ignores the ring: it uses the first and last value
@@ -835,10 +836,10 @@ mod tests {
     /// Single pole low-pass: gain at the corner is -3.0103 dB, bw3db is the corner, no phase margin (no 0 dB crossing needed).
     fn ac_pole(fc: f64, a0_db: f64) -> AcResult {
         let ppd = 100;
-        let f: Vec<f64> = (0..=(6 * ppd)).map(|k| 10f64.powf(k as f64 / ppd as f64)).collect();
-        let a0 = 10f64.powf(a0_db / 20.0);
-        let mag: Vec<f64> = f.iter().map(|x| 20.0 * (a0 / (1.0 + (x / fc).powi(2)).sqrt()).log10()).collect();
-        let ph: Vec<f64> = f.iter().map(|x| -(x / fc).atan().to_degrees()).collect();
+        let f: Vec<f64> = (0..=(6 * ppd)).map(|k| 10f64.cr_powf(k as f64 / ppd as f64)).collect();
+        let a0 = 10f64.cr_powf(a0_db / 20.0);
+        let mag: Vec<f64> = f.iter().map(|x| 20.0 * (a0 / (1.0 + (x / fc).cr_powi(2)).sqrt()).cr_log10()).collect();
+        let ph: Vec<f64> = f.iter().map(|x| -(x / fc).cr_atan().to_degrees()).collect();
         AcResult { f, series: vec![AcSeries { name: "V(OUT)".into(), mag_db: mag, phase_deg: ph }], diags: vec![] }
     }
 
@@ -864,13 +865,13 @@ mod tests {
     fn phase_and_gain_margin_of_a_two_pole_loop() {
         let (p1, p2, a0) = (1e3f64, 1e4f64, 100.0f64);
         let ppd = 200;
-        let f: Vec<f64> = (0..=(6 * ppd)).map(|k| 10f64.powf(k as f64 / ppd as f64)).collect();
-        let mag: Vec<f64> = f.iter().map(|x| 20.0 * (a0 / ((1.0 + (x / p1).powi(2)).sqrt() * (1.0 + (x / p2).powi(2)).sqrt())).log10()).collect();
-        let ph: Vec<f64> = f.iter().map(|x| -(x / p1).atan().to_degrees() - (x / p2).atan().to_degrees()).collect();
+        let f: Vec<f64> = (0..=(6 * ppd)).map(|k| 10f64.cr_powf(k as f64 / ppd as f64)).collect();
+        let mag: Vec<f64> = f.iter().map(|x| 20.0 * (a0 / ((1.0 + (x / p1).cr_powi(2)).sqrt() * (1.0 + (x / p2).cr_powi(2)).sqrt())).cr_log10()).collect();
+        let ph: Vec<f64> = f.iter().map(|x| -(x / p1).cr_atan().to_degrees() - (x / p2).cr_atan().to_degrees()).collect();
         let a = AcResult { f: f.clone(), series: vec![AcSeries { name: "V(T)".into(), mag_db: mag, phase_deg: ph }], diags: vec![] };
         let ugf = eval(&def("ugf", "V(T)"), &Data::Ac(&a)).value.unwrap();
         // solve |A(f)| = 1 by bisection on the formula
-        let g = |x: f64| a0 / ((1.0 + (x / p1).powi(2)).sqrt() * (1.0 + (x / p2).powi(2)).sqrt());
+        let g = |x: f64| a0 / ((1.0 + (x / p1).cr_powi(2)).sqrt() * (1.0 + (x / p2).cr_powi(2)).sqrt());
         let (mut lo, mut hi) = (1e3f64, 1e6f64);
         for _ in 0..200 {
             let mid = (lo * hi).sqrt();
@@ -878,14 +879,14 @@ mod tests {
         }
         assert!((ugf / lo - 1.0).abs() < 0.01, "{ugf} vs {lo}");
         let pm = eval(&def("phase_margin", "V(T)"), &Data::Ac(&a)).value.unwrap();
-        let want = 180.0 - (lo / p1).atan().to_degrees() - (lo / p2).atan().to_degrees();
+        let want = 180.0 - (lo / p1).cr_atan().to_degrees() - (lo / p2).cr_atan().to_degrees();
         assert!((pm - want).abs() < 0.3, "{pm} vs {want}");
         // two poles never reach -180: no gain margin
         assert!(eval(&def("gain_margin", "V(T)"), &Data::Ac(&a)).value.is_none());
         // add a third pole at 20 kHz: phase reaches -180 and the margin is finite
         let p3 = 2e4f64;
-        let mag3: Vec<f64> = f.iter().map(|x| 20.0 * (g(*x) / (1.0 + (x / p3).powi(2)).sqrt()).log10()).collect();
-        let ph3: Vec<f64> = f.iter().map(|x| -(x / p1).atan().to_degrees() - (x / p2).atan().to_degrees() - (x / p3).atan().to_degrees()).collect();
+        let mag3: Vec<f64> = f.iter().map(|x| 20.0 * (g(*x) / (1.0 + (x / p3).cr_powi(2)).sqrt()).cr_log10()).collect();
+        let ph3: Vec<f64> = f.iter().map(|x| -(x / p1).cr_atan().to_degrees() - (x / p2).cr_atan().to_degrees() - (x / p3).cr_atan().to_degrees()).collect();
         let a3 = AcResult { f, series: vec![AcSeries { name: "V(T)".into(), mag_db: mag3, phase_deg: ph3 }], diags: vec![] };
         let gm = eval(&def("gain_margin", "V(T)"), &Data::Ac(&a3)).value.unwrap();
         assert!(gm.is_finite() && gm.abs() < 60.0, "{gm}");
@@ -911,18 +912,18 @@ mod tests {
     fn phase_margin_of_a_loop_with_an_integrator() {
         let (fc, p2) = (1e3f64, 2e4f64);
         let ppd = 200;
-        let f: Vec<f64> = (0..=(6 * ppd)).map(|k| 10f64.powf(k as f64 / ppd as f64)).collect();
-        let mag: Vec<f64> = f.iter().map(|x| 20.0 * ((fc / x) / (1.0 + (x / p2).powi(2)).sqrt()).log10()).collect();
-        let ph: Vec<f64> = f.iter().map(|x| -90.0 - (x / p2).atan().to_degrees()).collect();
+        let f: Vec<f64> = (0..=(6 * ppd)).map(|k| 10f64.cr_powf(k as f64 / ppd as f64)).collect();
+        let mag: Vec<f64> = f.iter().map(|x| 20.0 * ((fc / x) / (1.0 + (x / p2).cr_powi(2)).sqrt()).cr_log10()).collect();
+        let ph: Vec<f64> = f.iter().map(|x| -90.0 - (x / p2).cr_atan().to_degrees()).collect();
         let a = AcResult { f, series: vec![AcSeries { name: "V(T)".into(), mag_db: mag, phase_deg: ph }], diags: vec![] };
         // |L(f)| = 1 by bisection on the formula
-        let g = |x: f64| (fc / x) / (1.0 + (x / p2).powi(2)).sqrt();
+        let g = |x: f64| (fc / x) / (1.0 + (x / p2).cr_powi(2)).sqrt();
         let (mut lo, mut hi) = (1e2f64, 1e6f64);
         for _ in 0..200 {
             let mid = (lo * hi).sqrt();
             if g(mid) > 1.0 { lo = mid } else { hi = mid }
         }
-        let want = 180.0 - 90.0 - (lo / p2).atan().to_degrees();
+        let want = 180.0 - 90.0 - (lo / p2).cr_atan().to_degrees();
         let pm = eval(&def("phase_margin", "V(T)"), &Data::Ac(&a)).value.unwrap();
         assert!((pm - want).abs() < 0.3, "{pm} vs {want}");
         // the same loop measured inverted (phase +90 - atan at the start, wrapped into +-180) has the same margin

@@ -1,5 +1,6 @@
 //! Passive parts: res, pot, cap, ind, xfmr, switch, vswitch, fuse, gnd (and the isolated-ground barrier).
 
+use crate::math::CrMath as _;
 use crate::circuit::Part;
 use crate::device::{Cap2, Device, G2, Vccs};
 use crate::devices::ext::common::Coil;
@@ -109,7 +110,7 @@ pub struct Pot {
 /// `r_end` is added to both sides. Shared with the SPICE export.
 pub fn pot_split(variant: Option<&str>, r: f64, pos: f64, r_end: f64) -> (f64, f64) {
     let pos = pos.clamp(0.0, 1.0);
-    let log = |x: f64| (10f64.powf(2.0 * x) - 1.0) / 99.0;
+    let log = |x: f64| (10f64.cr_powf(2.0 * x) - 1.0) / 99.0;
     let f = match variant {
         Some("log") => log(pos),
         Some("rlog") => 1.0 - log(1.0 - pos),
@@ -395,7 +396,7 @@ impl Device for Ind {
         if self.rp.is_finite() {
             self.gpar.conductance(cx, 1.0 / self.rp);
         }
-        let m = &mut *cx.m;
+        let m = &mut cx.m;
         m[self.h[0]] += 1.0;
         m[self.h[1]] -= 1.0;
         let i = cx.x[self.br];
@@ -494,7 +495,7 @@ impl Device for Xfmr {
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let h = &self.h;
-        let m = &mut *cx.m;
+        let m = &mut cx.m;
         m[h[0]] += 1.0;
         m[h[1]] -= 1.0;
         m[h[2]] += 1.0;
@@ -598,8 +599,8 @@ impl VSwitch {
             n: [p.nets[0], p.nets[1], p.nets[2], p.nets[3]],
             von: p.num("von", 1.0),
             voff: p.num("voff", 0.0),
-            lgon: -ron.ln(),
-            lgoff: -roff.ln(),
+            lgon: -ron.cr_ln(),
+            lgoff: -roff.cr_ln(),
             g2: G2::default(),
             gm: Vccs::default(),
         }
@@ -612,7 +613,7 @@ impl VSwitch {
         let s = smoothstep(u);
         let ds = if (0.0..=1.0).contains(&u) { 6.0 * u * (1.0 - u) / span } else { 0.0 };
         let lg = self.lgoff + s * (self.lgon - self.lgoff);
-        let g = lg.exp();
+        let g = lg.cr_exp();
         (g, g * (self.lgon - self.lgoff) * ds)
     }
 }

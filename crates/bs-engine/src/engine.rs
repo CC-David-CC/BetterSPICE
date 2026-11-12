@@ -125,9 +125,11 @@ impl Setup<'_> {
 pub struct LoadCtx<'a> {
     /// Present guess, indexed by unknown (0 = ground = 0 V).
     pub x: &'a [f64],
-    pub m: &'a mut [f64],
-    pub rhs: &'a mut [f64],
-    pub st: &'a mut States,
+    /// Matrix values per handle (`cx.m[h] += g`): straight into the matrix, or logged on a worker (crate::par).
+    pub m: crate::par::Stamps<'a>,
+    pub rhs: crate::par::Stamps<'a>,
+    /// The integration states this load may write (`integrate`) and read (`st.q_prev`).
+    pub st: crate::par::StView<'a>,
     pub mode: Mode,
     /// Time of the point being solved.
     pub t: f64,
@@ -161,19 +163,20 @@ impl LoadCtx<'_> {
     /// Record charge/flux `q` of state `i`; returns (dq/dt, ag0).
     #[inline]
     pub fn integrate(&mut self, i: usize, q: f64) -> (f64, f64) {
-        self.st.q[0][i] = q;
+        let i = i - self.st.off;
+        self.st.q0[i] = q;
         if self.mode == Mode::Dc {
-            self.st.c[0][i] = 0.0;
+            self.st.c0[i] = 0.0;
             return (0.0, 0.0);
         }
-        let mut cq = self.ag0 * (q - self.st.q[1][i]);
+        let mut cq = self.ag0 * (q - self.st.q1[i]);
         if self.gear[0] != 0.0 {
             // BDF2: a0 q + a1 q1 + a2 q2 (the weights sum to zero, so a constant charge has no current)
-            cq = self.ag0 * q + self.gear[0] * self.st.q[1][i] + self.gear[1] * self.st.q[2][i];
+            cq = self.ag0 * q + self.gear[0] * self.st.q1[i] + self.gear[1] * self.st.q2[i];
         } else if self.trap {
-            cq -= self.st.c[1][i];
+            cq -= self.st.c1[i];
         }
-        self.st.c[0][i] = cq;
+        self.st.c0[i] = cq;
         (cq, self.ag0)
     }
     #[inline]
@@ -353,6 +356,8 @@ pub struct Engine {
     pub ring: RingLog,
     /// Put the guard's note into `diags` when it first opens a window (the live view, which has no end of run).
     pub ring_note_once: bool,
+    /// Parallel device load (big circuits, native builds): crate::par.
+    par: crate::par::Par,
 }
 
 /// What the trapezoidal ringing guard did in a run (`Engine::ring`).
@@ -505,6 +510,7 @@ impl Engine {
             gear_left: 0,
             ring: RingLog::default(),
             ring_note_once: false,
+            par: crate::par::Par::default(),
         })
     }
 
@@ -526,6 +532,42 @@ impl Engine {
 
     pub fn n_unknowns(&self) -> usize {
         self.unk.len() - 1
+    }
+
+    /// Every device's `load` at `self.xg` into `vals` / `rhs` (zeroed by the caller). Big circuits load on several
+    /// threads (crate::par) with the same bits as this serial loop. Returns `noncon`.
+    fn load_all(&mut self, args: crate::par::LoadArgs) -> bool {
+        if let crate::par::Par::On(p) = &mut self.par {
+            return p.load(&mut self.devs, &self.xg, &mut self.st, args, &mut self.vals, &mut self.rhs);
+        }
+        let probe = !matches!(self.par, crate::par::Par::Off) && {
+            let owner_ok = self.st.owner.windows(2).all(|w| w[0] <= w[1]);
+            self.par.wants_probe(self.devs.len(), owner_ok)
+        };
+        let mut cx = args.ctx(&self.xg, crate::par::Stamps::direct(&mut self.vals), crate::par::Stamps::direct(&mut self.rhs), crate::par::StView::of(&mut self.st));
+        if probe {
+            let mut times = Vec::with_capacity(self.devs.len());
+            for d in self.devs.iter_mut() {
+                let t0 = std::time::Instant::now();
+                d.load(&mut cx);
+                times.push(t0.elapsed().as_nanos() as u64);
+            }
+            let noncon = cx.noncon;
+            self.par.probe(&times, &self.st.owner);
+            return noncon;
+        }
+        for d in self.devs.iter_mut() {
+            d.load(&mut cx);
+        }
+        cx.noncon
+    }
+
+    /// Threads the device load of this engine uses (1 = serial).
+    pub fn load_threads(&self) -> usize {
+        match &self.par {
+            crate::par::Par::On(p) => p.chunks(),
+            _ => 1,
+        }
     }
 
     /// One Newton solve at the present settings. Starts from `self.xg`.
@@ -556,11 +598,7 @@ impl Engine {
             }
             self.vals.iter_mut().for_each(|v| *v = 0.0);
             self.rhs.iter_mut().for_each(|v| *v = 0.0);
-            let mut cx = LoadCtx {
-                x: &self.xg,
-                m: &mut self.vals,
-                rhs: &mut self.rhs,
-                st: &mut self.st,
+            let args = crate::par::LoadArgs {
                 mode,
                 t,
                 h,
@@ -569,16 +607,12 @@ impl Engine {
                 gear: [gear_c[1], gear_c[2]],
                 srcfact,
                 gmin: self.opts.gmin,
-                noncon: false,
                 init: init && it == 0,
                 pred: mode == Mode::Tran && it == 0,
-                uic: false,
                 max_step: self.max_step,
+                uic: false,
             };
-            for d in self.devs.iter_mut() {
-                d.load(&mut cx);
-            }
-            let noncon = cx.noncon;
+            let noncon = self.load_all(args);
             if diag != 0.0 {
                 for &hh in &self.gmin_h {
                     self.vals[hh] += diag;
@@ -715,9 +749,9 @@ impl Engine {
                 self.rhs.iter_mut().for_each(|v| *v = 0.0);
                 let mut cx = LoadCtx {
                     x: &self.xg,
-                    m: &mut self.vals,
-                    rhs: &mut self.rhs,
-                    st: &mut self.st,
+                    m: crate::par::Stamps::direct(&mut self.vals),
+                    rhs: crate::par::Stamps::direct(&mut self.rhs),
+                    st: crate::par::StView::of(&mut self.st),
                     mode,
                     t,
                     h,
@@ -1160,9 +1194,9 @@ impl Engine {
             self.rhs.iter_mut().for_each(|v| *v = 0.0);
             let mut cx = LoadCtx {
                 x: &self.xg,
-                m: &mut self.vals,
-                rhs: &mut self.rhs,
-                st: &mut self.st,
+                m: crate::par::Stamps::direct(&mut self.vals),
+                rhs: crate::par::Stamps::direct(&mut self.rhs),
+                st: crate::par::StView::of(&mut self.st),
                 mode: Mode::Dc,
                 t: 0.0,
                 h: 0.0,
@@ -1291,9 +1325,9 @@ impl Engine {
         self.rhs.iter_mut().for_each(|v| *v = 0.0);
         let mut cx = LoadCtx {
             x: &self.xg,
-            m: &mut self.vals,
-            rhs: &mut self.rhs,
-            st: &mut self.st,
+            m: crate::par::Stamps::direct(&mut self.vals),
+            rhs: crate::par::Stamps::direct(&mut self.rhs),
+            st: crate::par::StView::of(&mut self.st),
             mode: Mode::Dc,
             t: self.t,
             h: 0.0,
@@ -2042,9 +2076,9 @@ impl Engine {
         self.rhs.iter_mut().for_each(|v| *v = 0.0);
         let mut cx = LoadCtx {
             x: &self.xg,
-            m: &mut self.vals,
-            rhs: &mut self.rhs,
-            st: &mut self.st,
+            m: crate::par::Stamps::direct(&mut self.vals),
+            rhs: crate::par::Stamps::direct(&mut self.rhs),
+            st: crate::par::StView::of(&mut self.st),
             mode,
             t: self.t,
             h,

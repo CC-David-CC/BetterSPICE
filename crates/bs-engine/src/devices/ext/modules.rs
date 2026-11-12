@@ -3,6 +3,7 @@
 //! `saw`, `peltier`, `gas`, `ota`. (`irrx` and `rfamp` stay in TYPES for the
 //! capability list; their models are in models_b.rs, which is asked first.)
 
+use crate::math::CrMath as _;
 use super::common::*;
 use super::tables;
 use crate::checks::DcInfo;
@@ -57,13 +58,13 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
 
 fn supply(g: &G2, cx: &mut LoadCtx, i0: f64) {
     let v = g.v(cx.x);
-    let th = (v / 0.3).tanh();
+    let th = (v / 0.3).cr_tanh();
     let gg = i0 * (1.0 - th * th) / 0.3;
     g.conductance(cx, gg);
     g.current(cx, i0 * th - gg * v);
 }
 fn supply_i(g: &G2, x: &[f64], i0: f64) -> f64 {
-    i0 * (g.v(x) / 0.3).tanh()
+    i0 * (g.v(x) / 0.3).cr_tanh()
 }
 
 // ------------------------------------------------------- digital modules
@@ -313,8 +314,8 @@ impl Mic {
         let mems = var == "mems_analog";
         let n = &p.nets;
         let (out, gnd, vdd) = if mems { (idx(p, "OUT"), idx(p, "GND"), Some(idx(p, "VDD"))) } else { (idx(p, "out"), idx(p, "gnd"), None) };
-        let v1pa = 10f64.powf(p.num("sens", -42.0) / 20.0);
-        let amp = v1pa * 10f64.powf((p.num("spl", 94.0) - 94.0) / 20.0) * 2f64.sqrt();
+        let v1pa = 10f64.cr_powf(p.num("sens", -42.0) / 20.0);
+        let amp = v1pa * 10f64.cr_powf((p.num("spl", 94.0) - 94.0) / 20.0) * 2f64.sqrt();
         Ok(Box::new(Mic {
             nets: n.clone(),
             mems,
@@ -331,12 +332,12 @@ impl Mic {
         }))
     }
     fn vs(&self, t: f64) -> f64 {
-        self.amp * (2.0 * PI * self.f * t).sin()
+        self.amp * (2.0 * PI * self.f * t).cr_sin()
     }
     /// electret: JFET drain current i_d + v_sound / 2.2 k (the datasheet sensitivity is the output
     /// voltage into the standard 2.2 k load), saturating near 0 V.
     fn ie(&self, v: f64, t: f64) -> (f64, f64) {
-        let th = (v / 0.3).tanh();
+        let th = (v / 0.3).cr_tanh();
         let i0 = (self.i_d + self.vs(t) / 2.2e3).max(0.0);
         (i0 * th, i0 * (1.0 - th * th) / 0.3)
     }
@@ -423,7 +424,7 @@ impl Rlc {
                 }
             }
             "attenuator" => {
-                let k = 10f64.powf(p.num("atten_db", 10.0) / 20.0);
+                let k = 10f64.cr_powf(p.num("atten_db", 10.0) / 20.0);
                 let z0 = p.num("z0", 50.0);
                 let rsh = z0 * (k + 1.0) / (k - 1.0);
                 let rse = z0 * (k * k - 1.0) / (2.0 * k);
@@ -433,9 +434,9 @@ impl Rlc {
             }
             "saw" => {
                 let (f0, bw, il, z0) = (p.num("f0", 433.92e6), p.num("bw", 1e6), p.num("il_db", 2.5), p.num("z0", 50.0));
-                let r = 2.0 * z0 * (10f64.powf(il / 20.0) - 1.0);
+                let r = 2.0 * z0 * (10f64.cr_powf(il / 20.0) - 1.0);
                 let l = (f0 / bw) * (2.0 * z0 + r) / (2.0 * PI * f0);
-                let c = 1.0 / ((2.0 * PI * f0).powi(2) * l);
+                let c = 1.0 / ((2.0 * PI * f0).cr_powi(2) * l);
                 internal = 2;
                 // IN - R - C - L - OUT: the tiny motional C sits between internal nodes so the
                 // AC linearization (G + jwC from two loads) keeps its precision
@@ -649,7 +650,7 @@ impl Gas {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         let rh = p.num("r_h", 33.0);
         let (r0, ppm0, k) = gas_curve(p.variant.as_deref());
-        let rs = p.num("r0", r0) * (p.num("ppm", 100.0) / p.num("ppm0", ppm0)).powf(-p.num("k", k));
+        let rs = p.num("r0", r0) * (p.num("ppm", 100.0) / p.num("ppm0", ppm0)).cr_powf(-p.num("k", k));
         Ok(Box::new(Gas { nets: p.nets.clone(), gh: G2::default(), gs: G2::default(), rh, rs_clean: rs, tau: p.num("tau_heat", 30.0), warm: 0.0, p_ref: 25.0 / rh }))
     }
     fn rs(&self) -> f64 {
@@ -674,7 +675,7 @@ impl Device for Gas {
         let target = (p / self.p_ref).min(1.5);
         let h = (a.t - a.t_prev).max(0.0);
         let old = self.warm;
-        self.warm = if a.dc { target } else { target + (self.warm - target) * (-h / self.tau).exp() };
+        self.warm = if a.dc { target } else { target + (self.warm - target) * (-h / self.tau).cr_exp() };
         (self.warm - old).abs() > 1e-3
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
@@ -698,7 +699,7 @@ impl Device for Gas {
         }
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
-        self.rs_clean = p.num("r0", 10e3) * (p.num("ppm", 100.0) / p.num("ppm0", 1000.0)).powf(-p.num("k", 0.4));
+        self.rs_clean = p.num("r0", 10e3) * (p.num("ppm", 100.0) / p.num("ppm0", 1000.0)).cr_powf(-p.num("k", 0.4));
         Ok(true)
     }
 }
@@ -712,10 +713,10 @@ fn ota_i(rout: f64, v: &[f64], i: &mut [f64]) {
     // bias current into IABC: the pin sits at V(v-) + 1.2 V behind 100 ohm (smooth turn-on)
     let iabc = 0.05 * softplus((v[2] - v[5] - 1.2) / 0.05) / 100.0;
     // output current delivered out of OUT; positive is sourced from v+, negative sunk into v-
-    let io = iabc * (vd / (2.0 * crate::num::VT)).tanh();
+    let io = iabc * (vd / (2.0 * crate::num::VT)).cr_tanh();
     // output compliance: the current mirrors saturate within 0.8 V of either rail
     // (LM13700 VOM +-14.2 V on +-15 V), so OUT never passes the supplies
-    let room = |h: f64| 0.5 * (1.0 + ((h - 0.8) / 0.05).tanh());
+    let room = |h: f64| 0.5 * (1.0 + ((h - 0.8) / 0.05).cr_tanh());
     let src = smax(io, 0.0, 1e-12);
     let src_c = src * room(v[4] - v[3]);
     let io = src_c + (io - src) * room(v[3] - v[5]);
@@ -812,7 +813,7 @@ const PDM_LR: usize = 4;
 impl PdmMic {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         let n = &p.nets;
-        let amp = 10f64.powf((p.num("spl", 94.0) - 94.0 + p.num("sens_dbfs", -26.0)) / 20.0).min(1.0);
+        let amp = 10f64.cr_powf((p.num("spl", 94.0) - 94.0 + p.num("sens_dbfs", -26.0)) / 20.0).min(1.0);
         Ok(Box::new(PdmMic {
             nets: n.clone(),
             drv: Drive::new(n[PDM_DATA], n[PDM_VDD], n[PDM_GND]),
@@ -875,7 +876,7 @@ impl Device for PdmMic {
         // our half: CLK high for LR low, CLK low for LR high
         let ours = clk != lr;
         if ours {
-            let xin = self.amp * (2.0 * PI * self.f * a.t).sin();
+            let xin = self.amp * (2.0 * PI * self.f * a.t).cr_sin();
             let y = if self.bit { 1.0 } else { -1.0 };
             self.acc += xin - y;
             self.bit = self.acc >= 0.0;

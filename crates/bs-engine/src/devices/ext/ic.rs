@@ -15,6 +15,7 @@
 //! single pole at `bw` (internal node), output stage from VS / GND, bias
 //! current ib into IN+ and IN-.
 
+use crate::math::CrMath as _;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
@@ -260,7 +261,7 @@ impl Device for Chip {
     fn load(&mut self, cx: &mut LoadCtx) {
         for (g, _, _) in &self.sup {
             let v = g.v(cx.x);
-            let th = (v / 0.3).tanh();
+            let th = (v / 0.3).cr_tanh();
             let gg = self.idd * (1.0 - th * th) / 0.3;
             g.conductance(cx, gg);
             g.current(cx, self.idd * th - gg * v);
@@ -299,7 +300,7 @@ impl Device for Chip {
             *v = 0.0;
         }
         for (g, a, b) in &self.sup {
-            let i = self.idd * (g.v(x) / 0.3).tanh();
+            let i = self.idd * (g.v(x) / 0.3).cr_tanh();
             out[*a] += i;
             out[*b] -= i;
         }
@@ -324,7 +325,7 @@ impl Device for Chip {
     }
     fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
         // supply current drawn (sum over the supply pins) and the first supply voltage
-        let idd: f64 = self.sup.iter().map(|(g, _, _)| self.idd * (g.v(x) / 0.3).tanh()).sum();
+        let idd: f64 = self.sup.iter().map(|(g, _, _)| self.idd * (g.v(x) / 0.3).cr_tanh()).sum();
         out.push(("idd", idd));
         out.push(("vdd", self.sup.first().map_or(0.0, |(g, _, _)| g.v(x))));
     }
@@ -435,13 +436,13 @@ impl Device for Csa {
         // bridge off at the op) settles at GND instead of being pushed to kilovolts
         for b in &self.bias {
             let v = b.v(cx.x);
-            let th = (v / 0.3).tanh();
+            let th = (v / 0.3).cr_tanh();
             let g = self.ib * (1.0 - th * th) / 0.3;
             b.conductance(cx, g);
             b.current(cx, self.ib * th - g * v);
         }
         let v = self.sup.v(cx.x);
-        let th = (v / 0.3).tanh();
+        let th = (v / 0.3).cr_tanh();
         let g = 1e-4 * (1.0 - th * th) / 0.3;
         self.sup.conductance(cx, g);
         self.sup.current(cx, 1e-4 * th - g * v);
@@ -456,12 +457,12 @@ impl Device for Csa {
         out[2] += i[0];
         out[3] += i[1];
         out[4] += i[2];
-        let ib0 = self.ib * (self.bias[0].v(x) / 0.3).tanh();
-        let ib1 = self.ib * (self.bias[1].v(x) / 0.3).tanh();
+        let ib0 = self.ib * (self.bias[0].v(x) / 0.3).cr_tanh();
+        let ib1 = self.ib * (self.bias[1].v(x) / 0.3).cr_tanh();
         out[0] += ib0;
         out[1] += ib1;
         out[4] -= ib0 + ib1;
-        let is = 1e-4 * (self.sup.v(x) / 0.3).tanh();
+        let is = 1e-4 * (self.sup.v(x) / 0.3).cr_tanh();
         out[3] += is;
         out[4] -= is;
     }

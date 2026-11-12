@@ -16,6 +16,7 @@
 //! rounded down to 1, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 of a decade. Time constants are guesses from neighbouring parts and
 //! never ask for more than 50 000 steps; a source's own scale goes down to the stop time / 10 000 000.
 
+use crate::math::CrMath as _;
 use crate::circuit::{Circuit, Part};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
@@ -386,14 +387,14 @@ pub fn nice_down(x: f64) -> f64 {
     if !pos(x) {
         return x;
     }
-    let e = x.log10().floor();
-    let m = x / 10f64.powf(e);
+    let e = x.cr_log10().floor();
+    let m = x / 10f64.cr_powf(e);
     const STEPS: [f64; 10] = [1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0];
     let mut k = 0;
     while k + 1 < STEPS.len() && STEPS[k + 1] <= m * (1.0 + 1e-9) {
         k += 1;
     }
-    format!("{:.2e}", STEPS[k] * 10f64.powf(e)).parse().unwrap_or(STEPS[k] * 10f64.powf(e))
+    format!("{:.2e}", STEPS[k] * 10f64.cr_powf(e)).parse().unwrap_or(STEPS[k] * 10f64.cr_powf(e))
 }
 
 struct Cand {

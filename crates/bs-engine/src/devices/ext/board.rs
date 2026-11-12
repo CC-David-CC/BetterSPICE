@@ -7,6 +7,7 @@
 //! never raise E_UNCONNECTED_PIN. Mating connectors (`mate`) need the
 //! netlister to join pins and are not handled here.
 
+use crate::math::CrMath as _;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
@@ -257,7 +258,7 @@ impl Battery {
     fn decay(&self, h: f64) -> f64 {
         let tau = self.r1 * self.c1v;
         if h > 0.0 && tau > 0.0 {
-            (-h / tau).exp()
+            (-h / tau).cr_exp()
         } else {
             0.0
         }
@@ -628,13 +629,13 @@ impl Ferrite {
             dcr: p.num("dcr", 0.15).max(1e-6),
             l,
             rp: 1.5 * z,
-            cpv: 1.0 / ((2.0 * PI * fsrf).powi(2) * l),
+            cpv: 1.0 / ((2.0 * PI * fsrf).cr_powi(2) * l),
             irated: p.num("irated", 0.5),
             i_acc: 0.0,
         }))
     }
     fn derate(&self) -> f64 {
-        1.0 / (1.0 + (self.i_acc / self.irated).powi(2))
+        1.0 / (1.0 + (self.i_acc / self.irated).cr_powi(2))
     }
 }
 

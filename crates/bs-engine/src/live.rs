@@ -806,6 +806,7 @@ impl Live {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::math::CrMath as _;
 
     fn circuit(rx: i32) -> Circuit {
         let json = format!(
@@ -856,7 +857,7 @@ mod tests {
         assert!(l.frame().node_v[out].abs() < 1e-9, "{}", l.frame().node_v[out]);
         l.advance(1e-3, 1e9);
         let v = l.frame().node_v[out];
-        assert!((v - 5.0 * (1.0 - (-1.0f64).exp())).abs() < 0.05, "one time constant: {v}");
+        assert!((v - 5.0 * (1.0 - (-1.0f64).cr_exp())).abs() < 0.05, "one time constant: {v}");
         let op = crate::load(&json.replace(r#""start":"rest""#, r#""speed":0.001"#)).unwrap();
         assert!((Live::new(&op).unwrap().frame().node_v[out] - 5.0).abs() < 1e-6);
     }

@@ -7,6 +7,7 @@
 //! (`Clamp`); thyristor-like parts reuse the latching triac core of `ssr`
 //! (fires on its trigger condition, holds until |i| < ih).
 
+use crate::math::CrMath as _;
 use super::common::*;
 use super::ssr::Triac;
 use crate::checks::DcInfo;
@@ -378,7 +379,7 @@ impl Crd {
         if v <= 0.0 {
             return (1e-9 * v, 1e-9);
         }
-        let t = (1.3 * v / self.vk).tanh();
+        let t = (1.3 * v / self.vk).cr_tanh();
         let dt = 1.3 / self.vk * (1.0 - t * t);
         let f = 1.0 + v / 1000.0;
         (self.ip * t * f, self.ip * (dt * f + t / 1000.0))
@@ -602,7 +603,7 @@ impl Thyristor {
             ThyKind::Diac => v.abs() > self.igt,
             ThyKind::Gdt => {
                 let dvdt = self.dvdt_window(v, t).abs();
-                let vs = self.v_spark * (1.0 + self.k_imp * (dvdt / 100.0).max(1.0).log10());
+                let vs = self.v_spark * (1.0 + self.k_imp * (dvdt / 100.0).max(1.0).cr_log10());
                 v.abs() > vs
             }
         }
@@ -849,8 +850,8 @@ impl Mov {
     /// i = 1 mA sign(v) (|v|/v1)^alpha and its derivative.
     fn iv(&self, v: f64) -> (f64, f64) {
         let a = v.abs().max(1e-30);
-        let x = (self.alpha * (a / self.v1).ln()).min(80.0);
-        let i = 1e-3 * x.exp();
+        let x = (self.alpha * (a / self.v1).cr_ln()).min(80.0);
+        let i = 1e-3 * x.cr_exp();
         (i * v.signum() + 1e-12 * v, self.alpha * i / a + 1e-12)
     }
 }

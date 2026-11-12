@@ -2,6 +2,7 @@
 //! model), `charger` (CC/CV Li-ion), `batprot` (DW01A), `psu_module`,
 //! `hbridge2` and `stepdrv`.
 
+use crate::math::CrMath as _;
 use crate::num::ClampF;
 use super::common::*;
 use super::tables;
@@ -51,13 +52,13 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
 
 fn supply(g: &G2, cx: &mut LoadCtx, i0: f64) {
     let v = g.v(cx.x);
-    let th = (v / 0.3).tanh();
+    let th = (v / 0.3).cr_tanh();
     let gg = i0 * (1.0 - th * th) / 0.3;
     g.conductance(cx, gg);
     g.current(cx, i0 * th - gg * v);
 }
 fn supply_i(g: &G2, x: &[f64], i0: f64) -> f64 {
-    i0 * (g.v(x) / 0.3).tanh()
+    i0 * (g.v(x) / 0.3).cr_tanh()
 }
 
 // ----------------------------------------------------------------- boostic
@@ -832,7 +833,7 @@ impl Device for PsuModule {
         let en = self.en.is_none_or(|e| x[self.nets[e]] - x[self.n(1)] > 1.0);
         let ok = if self.acdc {
             // peak detector with 50 ms decay
-            self.peak = if a.dc { vin.abs() } else { (self.peak * (-(h.max(0.0)) / 0.05).exp()).max(vin.abs()) };
+            self.peak = if a.dc { vin.abs() } else { (self.peak * (-(h.max(0.0)) / 0.05).cr_exp()).max(vin.abs()) };
             self.peak / 2f64.sqrt() > self.vin_min
         } else {
             vin > self.vin_min
@@ -1328,7 +1329,7 @@ impl Stepdrv {
         // position counted in 1/32 steps; electrical angle = 45 deg + pos * 90 deg / 32
         let th = PI / 4.0 + self.pos as f64 * (PI / 2.0) / 32.0;
         let enabled = b >> S_EN & 1 == 0 && b >> S_SLP & 1 == 1 && b >> S_RST & 1 == 1;
-        let (ta, tb) = (self.ilim * th.cos(), self.ilim * th.sin());
+        let (ta, tb) = (self.ilim * th.cr_cos(), self.ilim * th.cr_sin());
         // the chopper moves the phase currents over about toff, not instantly
         for (e, v) in [(&mut self.ea, ta), (&mut self.eb, tb)] {
             if dc {

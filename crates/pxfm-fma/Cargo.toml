@@ -1,0 +1,22 @@
+# A copy of pxfm 0.1.30 (https://github.com/awxkee/pxfm, BSD-3-Clause OR Apache-2.0, by Radzivon Bartoshyk), changed
+# only so that its FMA code paths are compiled in (every `cfg(target_feature = "fma")` is true and every function is
+# inlined into the `#[target_feature(enable = "avx2,fma")]` wrappers of src/dispatch.rs, slow paths out of line). The
+# bs-engine math (one correctly rounded math library everywhere, crates/bs-engine/src/math.rs) calls
+# `pxfm_fma::dispatch`: on x86-64 CPUs with AVX2 and FMA it takes this copy, elsewhere the unchanged pxfm crate. Both
+# return the same bits (50 M arguments per function; tan and atanh stay on the plain path, see src/dispatch.rs); the
+# FMA paths are 1.5-6x faster.
+# The modules bessel, gamma, err and logistic were removed (unused). See README.md.
+[package]
+name = "pxfm-fma"
+version = "0.1.30"
+edition = "2024"
+rust-version = "1.86"
+license = "BSD-3-Clause OR Apache-2.0"
+publish = false
+
+[lib]
+name = "pxfm_fma"
+path = "src/lib.rs"
+
+[dependencies]
+pxfm = "0.1.30"

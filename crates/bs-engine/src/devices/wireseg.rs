@@ -11,6 +11,7 @@
 //! The model is the inductor with series resistance (`ind` + `dcr`), so it simulates, exports and verifies exactly
 //! like one. Skin effect is not included (DC resistance at all frequencies).
 
+use crate::math::CrMath as _;
 use crate::circuit::Part;
 use crate::device::Device;
 use crate::devices::passive::Ind;
@@ -22,7 +23,7 @@ const MU0_2PI: f64 = 2e-7;
 
 /// Diameter (m) of an AWG gauge (-3 = 0000 .. 60).
 pub fn awg_d(n: f64) -> f64 {
-    0.127e-3 * 92f64.powf((36.0 - n) / 39.0)
+    0.127e-3 * 92f64.cr_powf((36.0 - n) / 39.0)
 }
 
 /// Wire geometry and electrical values.
@@ -70,7 +71,7 @@ pub fn geometry(p: &Part) -> Result<WireGeom, Diag> {
     let rad = d / 2.0;
     let r = rho * len / area;
     // straight-wire formula; for a very short, fat piece keep a small positive inductance
-    let l = (MU0_2PI * len * ((2.0 * len / rad).ln() - 0.75)).max(MU0_2PI * len * 0.1);
+    let l = (MU0_2PI * len * ((2.0 * len / rad).cr_ln() - 0.75)).max(MU0_2PI * len * 0.1);
     Ok(WireGeom { len, d, area, r, l })
 }
 

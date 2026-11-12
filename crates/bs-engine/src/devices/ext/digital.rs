@@ -12,6 +12,7 @@
 //! - supply: icc between VCC and GND; below the family minimum every
 //!   output is released and W_SUPPLY is reported.
 
+use crate::math::CrMath as _;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
@@ -1597,7 +1598,7 @@ impl Device for Chip {
         }
         if self.vcc.is_some() {
             let v = self.sup.v(cx.x);
-            let th = (v / 0.2).tanh();
+            let th = (v / 0.2).cr_tanh();
             let g = self.icc * (1.0 - th * th) / 0.2;
             self.sup.conductance(cx, g);
             self.sup.current(cx, self.icc * th - g * v);
@@ -1724,7 +1725,7 @@ impl Device for Chip {
             }
         }
         if let (Some(v), Some(g)) = (vpin, gpin) {
-            let is = self.icc * (self.sup.v(x) / 0.2).tanh();
+            let is = self.icc * (self.sup.v(x) / 0.2).cr_tanh();
             out[v] += is;
             out[g] -= is;
         }
@@ -1837,7 +1838,7 @@ impl Device for Unbuf {
             fd.load(cx, |v, i| unbuf_i(g, r, v, i));
         }
         let v = self.sup.v(cx.x);
-        let th = (v / 0.3).tanh();
+        let th = (v / 0.3).cr_tanh();
         let gq = self.icc * (1.0 - th * th) / 0.3;
         self.sup.conductance(cx, gq + 1e-9);
         self.sup.current(cx, self.icc * th - gq * v);
@@ -1856,7 +1857,7 @@ impl Device for Unbuf {
             out[self.vcc] += i[2];
             out[self.gnd] += i[3];
         }
-        let iq = self.icc * (self.sup.v(x) / 0.3).tanh() + 1e-9 * self.sup.v(x);
+        let iq = self.icc * (self.sup.v(x) / 0.3).cr_tanh() + 1e-9 * self.sup.v(x);
         out[self.vcc] += iq;
         out[self.gnd] -= iq;
     }

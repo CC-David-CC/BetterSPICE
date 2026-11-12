@@ -1,5 +1,6 @@
 //! Independent and controlled sources.
 
+use crate::math::CrMath as _;
 use crate::num::ClampF;
 use std::f64::consts::PI;
 
@@ -138,7 +139,7 @@ impl Wave {
     pub fn value(&self, t: f64) -> f64 {
         match self {
             Wave::Dc(v) => *v,
-            Wave::Sin { amp, freq, offset, phase, delay } => offset + amp * (2.0 * PI * freq * (t - delay).max(0.0) + phase * PI / 180.0).sin(),
+            Wave::Sin { amp, freq, offset, phase, delay } => offset + amp * (2.0 * PI * freq * (t - delay).max(0.0) + phase * PI / 180.0).cr_sin(),
             Wave::Pulse { v1, v2, delay, rise, fall, width, period } => {
                 if t < *delay {
                     return *v1;
@@ -279,7 +280,7 @@ impl Device for VSource {
         ];
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        let m = &mut *cx.m;
+        let m = &mut cx.m;
         m[self.h[0]] += 1.0;
         m[self.h[1]] -= 1.0;
         m[self.h[2]] += 1.0;
@@ -403,7 +404,7 @@ impl Device for Vcvs {
         self.h = [s.entry(a, br), s.entry(b, br), s.entry(br, a), s.entry(br, b), s.entry(br, c), s.entry(br, d)];
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        let m = &mut *cx.m;
+        let m = &mut cx.m;
         m[self.h[0]] += 1.0;
         m[self.h[1]] -= 1.0;
         m[self.h[2]] += 1.0;
@@ -461,7 +462,7 @@ impl Device for VccsDev {
 fn sense_branch(s: &mut Setup, c: usize, d: usize, br: usize) -> [usize; 4] {
     [s.entry(c, br), s.entry(d, br), s.entry(br, c), s.entry(br, d)]
 }
-fn load_sense(m: &mut [f64], h: &[usize; 4]) {
+fn load_sense(m: &mut crate::par::Stamps, h: &[usize; 4]) {
     m[h[0]] += 1.0;
     m[h[1]] -= 1.0;
     m[h[2]] += 1.0;
@@ -493,7 +494,7 @@ impl Device for Ccvs {
         self.h = [s.entry(a, bo), s.entry(b, bo), s.entry(bo, a), s.entry(bo, b), s.entry(bo, self.bs)];
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        let m = &mut *cx.m;
+        let m = &mut cx.m;
         load_sense(m, &self.hs);
         m[self.h[0]] += 1.0;
         m[self.h[1]] -= 1.0;
@@ -538,7 +539,7 @@ impl Device for Cccs {
         self.h = [s.entry(a, self.bs), s.entry(b, self.bs)];
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        let m = &mut *cx.m;
+        let m = &mut cx.m;
         load_sense(m, &self.hs);
         m[self.h[0]] += self.gain;
         m[self.h[1]] -= self.gain;

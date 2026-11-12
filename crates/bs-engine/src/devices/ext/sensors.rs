@@ -11,6 +11,7 @@
 //! current from those node voltages and adds link_gain * I to its lux
 //! (DEVICES_EXT 0.3), with the Jacobian on the emitter nodes.
 
+use crate::math::CrMath as _;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
@@ -74,9 +75,9 @@ impl OptLink {
             return (0.0, 0.0);
         }
         // I = is (exp((v - I rs) / vte) - 1): Newton on vj from the diode-only guess
-        let mut vj = v.min(self.vte * (1.0 / self.is).ln());
+        let mut vj = v.min(self.vte * (1.0 / self.is).cr_ln());
         for _ in 0..30 {
-            let e = (vj / self.vte).min(80.0).exp();
+            let e = (vj / self.vte).min(80.0).cr_exp();
             let i = self.is * (e - 1.0);
             let f = vj + i * self.rs - v;
             let df = 1.0 + self.rs * self.is * e / self.vte;
@@ -86,7 +87,7 @@ impl OptLink {
                 break;
             }
         }
-        let e = (vj / self.vte).min(80.0).exp();
+        let e = (vj / self.vte).min(80.0).cr_exp();
         let i = self.is * (e - 1.0);
         let gj = self.is * e / self.vte;
         (i.max(0.0), gj / (1.0 + self.rs * gj))
@@ -174,7 +175,7 @@ impl Lag {
     }
     fn value(&self, t: f64) -> f64 {
         let dt = (t - self.t0).max(0.0);
-        self.to + (self.from - self.to) * (-dt / self.tau).exp()
+        self.to + (self.from - self.to) * (-dt / self.tau).cr_exp()
     }
     fn set(&mut self, t: f64, v: f64, tau: f64) {
         self.from = self.value(t);
@@ -423,12 +424,12 @@ impl Ldr {
             t_acc: 0.0,
         };
         let r = l.r_of(l.lux);
-        l.lnr = Lag::new(r.ln());
+        l.lnr = Lag::new(r.cr_ln());
         Ok(Box::new(l))
     }
     /// R(lux) = smooth min(r_dark, r10 (lux/10)^-gamma).
     pub fn r_of(&self, lux: f64) -> f64 {
-        let rl = self.r10 * (lux.max(1e-6) / 10.0).powf(-self.gamma);
+        let rl = self.r10 * (lux.max(1e-6) / 10.0).cr_powf(-self.gamma);
         1.0 / (1.0 / rl + 1.0 / self.r_dark)
     }
 }
@@ -438,13 +439,13 @@ impl Device for Ldr {
         self.g2 = G2::new(s, self.a, self.b);
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        self.g2.conductance(cx, (-self.lnr.value(cx.t)).exp());
+        self.g2.conductance(cx, (-self.lnr.value(cx.t)).cr_exp());
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         self.t_acc = a.t;
         if let Some(l) = self.want.take() {
             self.lux = l;
-            let target = self.r_of(l).ln();
+            let target = self.r_of(l).cr_ln();
             if a.dc {
                 self.lnr.settle(target);
             } else {
@@ -456,16 +457,16 @@ impl Device for Ldr {
         false
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
-        let i = self.g2.v(x) * (-self.lnr.value(self.t_acc)).exp();
+        let i = self.g2.v(x) * (-self.lnr.value(self.t_acc)).cr_exp();
         out[0] = i;
         out[1] = -i;
     }
     fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
         out.push(("lux", self.lux));
-        out.push(("r", self.lnr.value(self.t_acc).exp()));
+        out.push(("r", self.lnr.value(self.t_acc).cr_exp()));
     }
     fn ui_state(&self, _x: &[f64]) -> f64 {
-        self.lnr.value(self.t_acc).exp()
+        self.lnr.value(self.t_acc).cr_exp()
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         self.want = Some(p.num("lux", 100.0));
@@ -494,7 +495,7 @@ impl Solar {
         let n = p.num("n", 1.3);
         let isc = p.num("isc", 0.1);
         let voc = p.num("voc", 0.6);
-        let i0 = isc / ((voc / (n * VT)).exp() - 1.0);
+        let i0 = isc / ((voc / (n * VT)).cr_exp() - 1.0);
         Ok(Box::new(Solar {
             p: p.nets[0],
             m: p.nets[1],
@@ -629,7 +630,7 @@ impl Device for Hall {
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let v = self.sup.v(cx.x);
-        let th = (v / 0.2).tanh();
+        let th = (v / 0.2).cr_tanh();
         let gs = self.icc * (1.0 - th * th) / 0.2;
         self.sup.conductance(cx, gs);
         self.sup.current(cx, self.icc * th - gs * v);
@@ -682,7 +683,7 @@ impl Device for Hall {
         self.out_edge.next_breakpoint(t)
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
-        let is = self.icc * (self.sup.v(x) / 0.2).tanh();
+        let is = self.icc * (self.sup.v(x) / 0.2).cr_tanh();
         let (glo, ghi) = if self.kind == HallKind::Linear {
             (0.01 * (1.0 - self.k), 0.01 * self.k)
         } else {

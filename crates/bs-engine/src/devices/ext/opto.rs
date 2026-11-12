@@ -14,6 +14,7 @@
 //!   if_f >= if_th and en is high (internal 10 k pull-up to vcc), after tp;
 //!   vcc -> gnd draws 7 mA.
 
+use crate::math::CrMath as _;
 use super::common::*;
 use super::ssr::{LedCmd, Triac};
 use crate::checks::DcInfo;
@@ -237,7 +238,7 @@ fn iph(ctr: f64, ctr_exp: f64, if_test: f64, iceo: f64, vf: f64, k: f64, scale: 
             (ctr, 0.0)
         } else {
             let a = i.abs().max(1e-9 * if_test);
-            let r = (a / if_test).powf(ctr_exp);
+            let r = (a / if_test).cr_powf(ctr_exp);
             (ctr * r, ctr * ctr_exp * r / a * i.signum())
         };
         let ip = (g * i * k + iceo) * scale;
@@ -304,7 +305,7 @@ impl Device for Opto {
                 pull.conductance(cx, 1e-4);
                 // 7 mA supply current, smooth at low voltage
                 let v = cx.x[*vcc] - cx.x[*gnd];
-                let th = (v / 0.5).tanh();
+                let th = (v / 0.5).cr_tanh();
                 let i = 7e-3 * th;
                 let g = 7e-3 * (1.0 - th * th) / 0.5;
                 supply.conductance(cx, g);
@@ -435,7 +436,7 @@ impl Device for Opto {
             Out::Logic { sw, pull, supply, .. } => {
                 let i = sw.current(x);
                 let ip = pull.v(x) * 1e-4;
-                let is = 7e-3 * (supply.v(x) / 0.5).tanh();
+                let is = 7e-3 * (supply.v(x) / 0.5).cr_tanh();
                 out[3] = i;
                 out[4] = -i - is;
                 out[5] = ip;

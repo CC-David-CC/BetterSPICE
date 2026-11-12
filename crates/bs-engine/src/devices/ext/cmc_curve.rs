@@ -25,6 +25,7 @@
 //! give the phase directly. The cells are fitted by Levenberg-Marquardt on log |Z| and the phase, in the log of each
 //! element, one cell at a time until the error is small (at most four).
 
+use crate::math::CrMath as _;
 use std::f64::consts::PI;
 
 use serde_json::Value;
@@ -54,10 +55,10 @@ impl Cx {
         Cx(self.0 / d, -self.1 / d)
     }
     fn abs(self) -> f64 {
-        self.0.hypot(self.1)
+        self.0.cr_hypot(self.1)
     }
     fn arg(self) -> f64 {
-        self.1.atan2(self.0)
+        self.1.cr_atan2(self.0)
     }
 }
 
@@ -117,7 +118,7 @@ pub fn parse_curve(rows: &Value, name: &str) -> Result<Curve, String> {
         if vals.len() == 4 {
             let (rk, xk) = (vals[2], vals[3]);
             if rk.is_finite() && xk.is_finite() {
-                let h = rk.hypot(xk);
+                let h = rk.cr_hypot(xk);
                 if rk < 0.0 {
                     return Err(format!("{name} row {}: R = {rk} is negative; a passive choke has R >= 0", k + 1));
                 }
@@ -143,8 +144,8 @@ pub fn parse_curve(rows: &Value, name: &str) -> Result<Curve, String> {
 /// log-log between points and continued with the end slopes (clamped to +-1: a lumped passive impedance never falls or
 /// rises faster than one decade per decade over a long stretch).
 pub fn min_phase(f: &[f64], z: &[f64]) -> Vec<f64> {
-    let u: Vec<f64> = f.iter().map(|x| (2.0 * PI * x).ln()).collect();
-    let m: Vec<f64> = z.iter().map(|x| x.ln()).collect();
+    let u: Vec<f64> = f.iter().map(|x| (2.0 * PI * x).cr_ln()).collect();
+    let m: Vec<f64> = z.iter().map(|x| x.cr_ln()).collect();
     let n = u.len();
     let mut seg: Vec<(f64, f64, f64)> = (0..n - 1).map(|j| (u[j], u[j + 1], ((m[j + 1] - m[j]) / (u[j + 1] - u[j])).clamp(-1.5, 1.5))).collect();
     // continuation: 14 e-folds (6 decades) each side with the end slope
@@ -154,8 +155,8 @@ pub fn min_phase(f: &[f64], z: &[f64]) -> Vec<f64> {
     seg.push((u[n - 1], u[n - 1] + 14.0, hi));
     // integral of ln coth(|v|/2) from a to b, midpoint rule on a graded grid (integrable log singularity at 0)
     let lncoth = |v: f64| {
-        let a = (v.abs() / 2.0).tanh().max(1e-300);
-        -a.ln()
+        let a = (v.abs() / 2.0).cr_tanh().max(1e-300);
+        -a.cr_ln()
     };
     let integ = |a: f64, b: f64| -> f64 {
         // split at 0 if it lies inside, then subdivide each part geometrically towards 0
@@ -170,7 +171,7 @@ pub fn min_phase(f: &[f64], z: &[f64]) -> Vec<f64> {
             let mut prev = p;
             for k in 1..=steps {
                 // grid dense near 0 when p == 0
-                let nxt = if p == 0.0 { q * (k as f64 / steps as f64).powi(3) } else { p + (q - p) * k as f64 / steps as f64 };
+                let nxt = if p == 0.0 { q * (k as f64 / steps as f64).cr_powi(3) } else { p + (q - p) * k as f64 / steps as f64 };
                 let mid = 0.5 * (prev + nxt);
                 acc += lncoth(mid) * (nxt - prev);
                 prev = nxt;
@@ -239,8 +240,8 @@ fn clampv(x: f64, lo: f64, hi: f64) -> f64 {
 fn cells_from(p: &[f64]) -> Vec<Cell> {
     p.chunks(3)
         .map(|q| {
-            let (l, c) = (clampv(q[0], -34.0, 7.0).exp(), clampv(q[2], -42.0, -6.0).exp());
-            Cell { l, c, r: clampv(q[1], -7.0, 21.0).exp() }
+            let (l, c) = (clampv(q[0], -34.0, 7.0).cr_exp(), clampv(q[2], -42.0, -6.0).cr_exp());
+            Cell { l, c, r: clampv(q[1], -7.0, 21.0).cr_exp() }
         })
         .collect()
 }
@@ -313,7 +314,7 @@ fn lm(p: &mut Vec<f64>, resid: &dyn Fn(&[f64]) -> Vec<f64>, iters: usize) -> f64
 /// are added one at a time, each started from several places on the curve and the best kept, then all polished together.
 fn fit_cells(target: &Curve, phase: &[f64], base: &dyn Fn(f64) -> Cx, factor: f64, beta: f64, max_cells: usize, eval: (&Curve, &[f64])) -> Fit {
     let w: Vec<f64> = target.f.iter().map(|f| 2.0 * PI * f).collect();
-    let tz: Vec<f64> = (0..w.len()).map(|i| if target.r[i].is_finite() && target.x[i].is_finite() { target.r[i].hypot(target.x[i]) } else { target.z[i] }).collect();
+    let tz: Vec<f64> = (0..w.len()).map(|i| if target.r[i].is_finite() && target.x[i].is_finite() { target.r[i].cr_hypot(target.x[i]) } else { target.z[i] }).collect();
     let resid = |p: &[f64]| -> Vec<f64> {
         let cells = cells_from(p);
         let mut out = Vec::with_capacity(2 * w.len());
@@ -326,7 +327,7 @@ fn fit_cells(target: &Curve, phase: &[f64], base: &dyn Fn(f64) -> Cx, factor: f6
             while dp < -PI {
                 dp += 2.0 * PI;
             }
-            out.push(z.abs().ln() - tz[i].ln());
+            out.push(z.abs().cr_ln() - tz[i].cr_ln());
             out.push(beta * dp);
         }
         out
@@ -359,7 +360,7 @@ fn fit_cells(target: &Curve, phase: &[f64], base: &dyn Fn(f64) -> Cx, factor: f6
                 let r0 = (tz[i] * rk).max(1.0);
                 let c0 = (1.0 / (w[i] * w[i] * l0)).max(1e-18);
                 let mut q = p.clone();
-                q.extend([l0.ln(), r0.ln(), c0.ln()]);
+                q.extend([l0.cr_ln(), r0.cr_ln(), c0.cr_ln()]);
                 let c = lm(&mut q, &resid, 40);
                 if round_best.as_ref().is_none_or(|(_, bc)| c < *bc) {
                     round_best = Some((q, c));
@@ -403,7 +404,7 @@ fn fit_cells(target: &Curve, phase: &[f64], base: &dyn Fn(f64) -> Cx, factor: f6
     for i in 0..oc.f.len() {
         let wi = 2.0 * PI * oc.f[i];
         let z = net_z(base, factor, &cells, wi);
-        let tzi = if oc.r[i].is_finite() && oc.x[i].is_finite() { oc.r[i].hypot(oc.x[i]) } else { oc.z[i] };
+        let tzi = if oc.r[i].is_finite() && oc.x[i].is_finite() { oc.r[i].cr_hypot(oc.x[i]) } else { oc.z[i] };
         let mut dp = z.arg() - oph[i];
         while dp > PI {
             dp -= 2.0 * PI;
@@ -411,7 +412,7 @@ fn fit_cells(target: &Curve, phase: &[f64], base: &dyn Fn(f64) -> Cx, factor: f6
         while dp < -PI {
             dp += 2.0 * PI;
         }
-        db.push(8.685889638 * (z.abs().ln() - tzi.ln()));
+        db.push(8.685889638 * (z.abs().cr_ln() - tzi.cr_ln()));
         ph.push(dp * 180.0 / PI);
     }
     Fit {
@@ -444,7 +445,7 @@ fn dm_stats(oc: &Curve, oph: &[f64], rdc: f64, zo: &[Cell], zd: &[Cell]) -> (f64
     let (mut db, mut ph) = (vec![], vec![]);
     for i in 0..oc.f.len() {
         let z = dm_z(rdc, zo, zd, 2.0 * PI * oc.f[i]);
-        let tzi = if oc.r[i].is_finite() && oc.x[i].is_finite() { oc.r[i].hypot(oc.x[i]) } else { oc.z[i] };
+        let tzi = if oc.r[i].is_finite() && oc.x[i].is_finite() { oc.r[i].cr_hypot(oc.x[i]) } else { oc.z[i] };
         let mut dp = z.arg() - oph[i];
         while dp > PI {
             dp -= 2.0 * PI;
@@ -452,7 +453,7 @@ fn dm_stats(oc: &Curve, oph: &[f64], rdc: f64, zo: &[Cell], zd: &[Cell]) -> (f64
         while dp < -PI {
             dp += 2.0 * PI;
         }
-        db.push(8.685889638 * (z.abs().ln() - tzi.ln()));
+        db.push(8.685889638 * (z.abs().cr_ln() - tzi.cr_ln()));
         ph.push(dp * 180.0 / PI);
     }
     let n = db.len() as f64;
@@ -464,20 +465,20 @@ fn dm_stats(oc: &Curve, oph: &[f64], rdc: f64, zo: &[Cell], zd: &[Cell]) -> (f64
 fn joint_polish(target: &Curve, phase: &[f64], beta: f64, rdc: f64, zo: &[Cell], zd: &[Cell]) -> Option<(Vec<Cell>, Vec<Cell>)> {
     let nz = zo.len();
     let w: Vec<f64> = target.f.iter().map(|f| 2.0 * PI * f).collect();
-    let tz: Vec<f64> = (0..w.len()).map(|i| if target.r[i].is_finite() && target.x[i].is_finite() { target.r[i].hypot(target.x[i]) } else { target.z[i] }).collect();
+    let tz: Vec<f64> = (0..w.len()).map(|i| if target.r[i].is_finite() && target.x[i].is_finite() { target.r[i].cr_hypot(target.x[i]) } else { target.z[i] }).collect();
     // |Rdc + Zo| may not pass what it was: the common-mode fit was built on that Zo and has no room for more
     let lim: Vec<f64> = w.iter().map(|&wi| dm_z(rdc, zo, &[], wi).abs()).collect();
     // the cells of Zo lose their capacitor (R || L: no resonance of their own, so the common-mode network can follow them); Zd
     // carries the resonance. Unknowns: (ln L, ln R) per Zo cell, then (ln L, ln R, ln C) per Zd cell
     let unpack = |p: &[f64]| -> (Vec<Cell>, Vec<Cell>) {
-        let a: Vec<Cell> = p[..2 * nz].chunks(2).map(|q| Cell { l: clampv(q[0], -34.0, 7.0).exp(), r: clampv(q[1], -7.0, 21.0).exp(), c: 1e-19 }).collect();
+        let a: Vec<Cell> = p[..2 * nz].chunks(2).map(|q| Cell { l: clampv(q[0], -34.0, 7.0).cr_exp(), r: clampv(q[1], -7.0, 21.0).cr_exp(), c: 1e-19 }).collect();
         (a, cells_from(&p[2 * nz..]))
     };
     let resid = |p: &[f64]| -> Vec<f64> {
         let (a, d) = unpack(p);
         let mut out = Vec::with_capacity(3 * w.len());
         for i in 0..w.len() {
-            out.push(4.0 * (dm_z(rdc, &a, &[], w[i]).abs() / lim[i]).ln().max(0.0));
+            out.push(4.0 * (dm_z(rdc, &a, &[], w[i]).abs() / lim[i]).cr_ln().max(0.0));
             let z = dm_z(rdc, &a, &d, w[i]);
             let mut dp = z.arg() - phase[i];
             while dp > PI {
@@ -486,13 +487,13 @@ fn joint_polish(target: &Curve, phase: &[f64], beta: f64, rdc: f64, zo: &[Cell],
             while dp < -PI {
                 dp += 2.0 * PI;
             }
-            out.push(z.abs().ln() - tz[i].ln());
+            out.push(z.abs().cr_ln() - tz[i].cr_ln());
             out.push(beta * dp);
         }
         out
     };
     let cost = |r: &[f64]| r.iter().map(|x| x * x).sum::<f64>();
-    let mut p: Vec<f64> = zo.iter().flat_map(|c| [c.l.ln(), c.r.ln()]).chain(zd.iter().flat_map(|c| [c.l.ln(), c.r.ln(), c.c.ln()])).collect();
+    let mut p: Vec<f64> = zo.iter().flat_map(|c| [c.l.cr_ln(), c.r.cr_ln()]).chain(zd.iter().flat_map(|c| [c.l.cr_ln(), c.r.cr_ln(), c.c.cr_ln()])).collect();
     let c0 = cost(&resid(&p));
     let c1 = lm(&mut p, &resid, 250);
     if !(c1 < 0.97 * c0) {
@@ -511,9 +512,9 @@ fn between(c: &Curve, model: &dyn Fn(f64) -> f64) -> (f64, f64) {
     for j in 1..c.f.len() {
         for k in 1..12 {
             let t = k as f64 / 12.0;
-            let f = c.f[j - 1] * (c.f[j] / c.f[j - 1]).powf(t);
-            let target = (c.z[j - 1].ln() * (1.0 - t) + c.z[j].ln() * t).exp();
-            let d = (20.0 * (model(f) / target).log10()).abs();
+            let f = c.f[j - 1] * (c.f[j] / c.f[j - 1]).cr_powf(t);
+            let target = (c.z[j - 1].cr_ln() * (1.0 - t) + c.z[j].cr_ln() * t).cr_exp();
+            let d = (20.0 * (model(f) / target).cr_log10()).abs();
             if d > worst {
                 worst = d;
                 at = f;
@@ -527,22 +528,22 @@ fn between(c: &Curve, model: &dyn Fn(f64) -> f64) -> (f64, f64) {
 /// linearly in log f: a Foster fit that sees only a dozen points can dip between them, and a dense target does not let it.
 fn densify(c: &Curve, per_decade: f64) -> Curve {
     let (f0, f1) = (c.f[0], c.f[c.f.len() - 1]);
-    let n = ((f1 / f0).log10() * per_decade).ceil().max(1.0) as usize;
+    let n = ((f1 / f0).cr_log10() * per_decade).ceil().max(1.0) as usize;
     let mut fs: Vec<f64> = c.f.clone();
     for k in 0..=n {
-        let f = f0 * (f1 / f0).powf(k as f64 / n as f64);
+        let f = f0 * (f1 / f0).cr_powf(k as f64 / n as f64);
         if !c.f.iter().any(|x| (x / f - 1.0).abs() < 0.02) {
             fs.push(f);
         }
     }
     fs.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let has = c.has_phase();
-    let ph: Vec<f64> = if has { c.r.iter().zip(&c.x).map(|(r, x)| x.atan2(*r)).collect() } else { vec![] };
+    let ph: Vec<f64> = if has { c.r.iter().zip(&c.x).map(|(r, x)| x.cr_atan2(*r)).collect() } else { vec![] };
     let at = |v: &[f64], f: f64, log: bool| -> f64 {
         let j = c.f.partition_point(|x| *x < f).clamp(1, c.f.len() - 1);
         let (a, b) = (c.f[j - 1], c.f[j]);
-        let t = ((f / a).ln() / (b / a).ln()).clamp(0.0, 1.0);
-        if log { (v[j - 1].ln() * (1.0 - t) + v[j].ln() * t).exp() } else { v[j - 1] * (1.0 - t) + v[j] * t }
+        let t = ((f / a).cr_ln() / (b / a).cr_ln()).clamp(0.0, 1.0);
+        if log { (v[j - 1].cr_ln() * (1.0 - t) + v[j].cr_ln() * t).cr_exp() } else { v[j - 1] * (1.0 - t) + v[j] * t }
     };
     let (mut z, mut r, mut x) = (vec![], vec![], vec![]);
     for &f in &fs {
@@ -550,8 +551,8 @@ fn densify(c: &Curve, per_decade: f64) -> Curve {
         z.push(zi);
         if has {
             let p = at(&ph, f, false);
-            r.push(zi * p.cos());
-            x.push(zi * p.sin());
+            r.push(zi * p.cr_cos());
+            x.push(zi * p.cr_sin());
         } else {
             r.push(f64::NAN);
             x.push(f64::NAN);
@@ -611,13 +612,13 @@ pub struct LiCurve {
 impl LiCurve {
     pub fn l_of(&self, i: f64) -> f64 {
         let x = (i / self.i0).abs();
-        self.ls + (self.l0 - self.ls) * (1.0 + x.powf(self.n)).powf(-(self.n + 1.0) / self.n)
+        self.ls + (self.l0 - self.ls) * (1.0 + x.cr_powf(self.n)).cr_powf(-(self.n + 1.0) / self.n)
     }
     /// Flux linkage (Wb turn) of a current `i` and the incremental inductance: `lam = Ls i + (L0 - Ls) I0 x / (1 + x^n)^(1/n)`.
     pub fn lambda(&self, i: f64) -> (f64, f64) {
         let x = i / self.i0;
-        let q = 1.0 + x.abs().powf(self.n);
-        (self.ls * i + (self.l0 - self.ls) * self.i0 * x / q.powf(1.0 / self.n), self.ls + (self.l0 - self.ls) * q.powf(-(self.n + 1.0) / self.n))
+        let q = 1.0 + x.abs().cr_powf(self.n);
+        (self.ls * i + (self.l0 - self.ls) * self.i0 * x / q.cr_powf(1.0 / self.n), self.ls + (self.l0 - self.ls) * q.cr_powf(-(self.n + 1.0) / self.n))
     }
 }
 
@@ -650,12 +651,12 @@ pub fn fit_li(rows: &Value) -> Result<LiCurve, String> {
     let lmin = pts.iter().fold(f64::INFINITY, |a, p| a.min(p.1));
     // grid over (I0, n, Ls fraction), refined by shrinking steps; the error is the rms of ln(L model / L data)
     let imax = pts[pts.len() - 1].0;
-    let err = |c: &LiCurve| (pts.iter().map(|&(i, l)| (c.l_of(i) / l).ln().powi(2)).sum::<f64>() / pts.len() as f64).sqrt();
+    let err = |c: &LiCurve| (pts.iter().map(|&(i, l)| (c.l_of(i) / l).cr_ln().cr_powi(2)).sum::<f64>() / pts.len() as f64).sqrt();
     let mut best = LiCurve { l0, ls: lmin * 0.5, i0: imax / 2.0, n: 4.0, rms_pct: 0.0 };
     let mut be = f64::INFINITY;
     for &n in &[1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0] {
         for k in 0..60 {
-            let i0 = pts[0].0.max(imax * 1e-3).max(1e-6) * (imax * 20.0 / pts[0].0.max(imax * 1e-3).max(1e-6)).powf(k as f64 / 59.0);
+            let i0 = pts[0].0.max(imax * 1e-3).max(1e-6) * (imax * 20.0 / pts[0].0.max(imax * 1e-3).max(1e-6)).cr_powf(k as f64 / 59.0);
             for &lsf in &[0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.7, 0.9] {
                 let c = LiCurve { l0, ls: (l0 * lsf).min(lmin * 0.999), i0, n, rms_pct: 0.0 };
                 let e = err(&c);
@@ -674,9 +675,9 @@ pub fn fit_li(rows: &Value) -> Result<LiCurve, String> {
             for dir in [1.0f64, -1.0] {
                 let mut c = best;
                 match which {
-                    0 => c.i0 *= (dir * step).exp(),
-                    1 => c.n = (c.n * (dir * step).exp()).clamp(1.0, 20.0),
-                    _ => c.ls = (c.ls * (dir * step).exp()).min(lmin * 0.999).max(l0 * 1e-3),
+                    0 => c.i0 *= (dir * step).cr_exp(),
+                    1 => c.n = (c.n * (dir * step).cr_exp()).clamp(1.0, 20.0),
+                    _ => c.ls = (c.ls * (dir * step).cr_exp()).min(lmin * 0.999).max(l0 * 1e-3),
                 }
                 let e = err(&c);
                 if e < be {
@@ -693,7 +694,7 @@ pub fn fit_li(rows: &Value) -> Result<LiCurve, String> {
             }
         }
     }
-    best.rms_pct = 100.0 * (pts.iter().map(|&(i, l)| ((best.l_of(i) - l) / l).powi(2)).sum::<f64>() / pts.len() as f64).sqrt();
+    best.rms_pct = 100.0 * (pts.iter().map(|&(i, l)| ((best.l_of(i) - l) / l).cr_powi(2)).sum::<f64>() / pts.len() as f64).sqrt();
     Ok(best)
 }
 
@@ -740,8 +741,8 @@ pub fn model_of(p: &Part) -> Result<CmcModel, String> {
                     continue;
                 }
                 let j = cm.f.partition_point(|x| *x < f).clamp(1, cm.f.len() - 1);
-                let t = ((f / cm.f[j - 1]).ln() / (cm.f[j] / cm.f[j - 1]).ln()).clamp(0.0, 1.0);
-                let zc = (cm.z[j - 1].ln() * (1.0 - t) + cm.z[j].ln() * t).exp();
+                let t = ((f / cm.f[j - 1]).cr_ln() / (cm.f[j] / cm.f[j - 1]).cr_ln()).clamp(0.0, 1.0);
+                let zc = (cm.z[j - 1].cr_ln() * (1.0 - t) + cm.z[j].cr_ln() * t).cr_exp();
                 let lim = 0.8 * zc;
                 if c.z[i] > lim {
                     let s = lim / c.z[i];
@@ -757,8 +758,8 @@ pub fn model_of(p: &Part) -> Result<CmcModel, String> {
         let clipped = clip(&half);
         let was_clipped = clipped.z.iter().zip(&half.z).any(|(a, b)| a != b);
         let dense = densify(&clipped, 8.0);
-        let ph = if dense.has_phase() { dense.r.iter().zip(&dense.x).map(|(r, x)| x.atan2(*r)).collect() } else { min_phase(&dense.f, &dense.z) };
-        let oph: Vec<f64> = if half.has_phase() { half.r.iter().zip(&half.x).map(|(r, x)| x.atan2(*r)).collect() } else { min_phase(&half.f, &half.z) };
+        let ph = if dense.has_phase() { dense.r.iter().zip(&dense.x).map(|(r, x)| x.cr_atan2(*r)).collect() } else { min_phase(&dense.f, &dense.z) };
+        let oph: Vec<f64> = if half.has_phase() { half.r.iter().zip(&half.x).map(|(r, x)| x.cr_atan2(*r)).collect() } else { min_phase(&half.f, &half.z) };
         let base = move |_w: f64| Cx(rdc, 0.0);
         let mut f = fit_cells(&dense, &ph, &base, 1.0, if half.has_phase() { 1.0 } else { 0.3 }, 3, (&half, &oph));
         f.min_phase = !half.has_phase();
@@ -767,7 +768,7 @@ pub fn model_of(p: &Part) -> Result<CmcModel, String> {
             // The part of the differential curve above 0.8 of the common-mode impedance goes to a differential-only network `Zd` in series
             // with `Zo` in differential mode (and absent in common mode), fitted to the whole table with `Zo` as its base.
             let full = densify(&half, 8.0);
-            let fph = if full.has_phase() { full.r.iter().zip(&full.x).map(|(r, x)| x.atan2(*r)).collect() } else { min_phase(&full.f, &full.z) };
+            let fph = if full.has_phase() { full.r.iter().zip(&full.x).map(|(r, x)| x.cr_atan2(*r)).collect() } else { min_phase(&full.f, &full.z) };
             let zo_c = zo.clone();
             let base_zo = move |w: f64| {
                 let mut z = Cx(rdc, 0.0);
@@ -802,8 +803,8 @@ pub fn model_of(p: &Part) -> Result<CmcModel, String> {
         llk = (1.0 - k) / (1.0 + k) * cm.z[0] / (2.0 * PI * cm.f[0]);
     }
     let dense = densify(&cm, 8.0);
-    let ph = if dense.has_phase() { dense.r.iter().zip(&dense.x).map(|(r, x)| x.atan2(*r)).collect() } else { min_phase(&dense.f, &dense.z) };
-    let oph: Vec<f64> = if cm.has_phase() { cm.r.iter().zip(&cm.x).map(|(r, x)| x.atan2(*r)).collect() } else { min_phase(&cm.f, &cm.z) };
+    let ph = if dense.has_phase() { dense.r.iter().zip(&dense.x).map(|(r, x)| x.cr_atan2(*r)).collect() } else { min_phase(&dense.f, &dense.z) };
+    let oph: Vec<f64> = if cm.has_phase() { cm.r.iter().zip(&cm.x).map(|(r, x)| x.cr_atan2(*r)).collect() } else { min_phase(&cm.f, &cm.z) };
     let zo2 = zo.clone();
     let base = move |w: f64| {
         let mut z = Cx(rdc, w * llk);
@@ -874,7 +875,7 @@ pub fn fit_report(p: &Part) -> Value {
         Err(e) => json!({ "ok": false, "error": e }),
         Ok(m) => {
             let (f0, f1) = (m.cm.f[0] / 3.0, m.cm.f[m.cm.f.len() - 1] * 3.0);
-            let grid: Vec<f64> = (0..240).map(|k| f0 * (f1 / f0).powf(k as f64 / 239.0)).collect();
+            let grid: Vec<f64> = (0..240).map(|k| f0 * (f1 / f0).cr_powf(k as f64 / 239.0)).collect();
             let cells = |c: &[Cell]| c.iter().map(|c| json!({ "r": c.r, "l": c.l, "c": c.c })).collect::<Vec<_>>();
             let fit = |f: &Fit| json!({ "rmsDb": f.rms_db, "maxDb": f.max_db, "phaseRmsDeg": f.phase_rms_deg, "minPhase": f.min_phase, "betweenDb": f.between_db, "betweenF": f.between_f });
             json!({

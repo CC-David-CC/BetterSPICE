@@ -9,6 +9,7 @@
 //! point a dcmotor spins at its steady speed; steppers and BLDCs start at
 //! rest (their rotor is held at theta = 0 for the operating point).
 
+use crate::math::CrMath as _;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
@@ -193,7 +194,7 @@ fn coulomb(t: f64, w: f64, ws: f64) -> (f64, f64) {
     if t == 0.0 {
         return (0.0, 0.0);
     }
-    let th = (w / ws).tanh();
+    let th = (w / ws).cr_tanh();
     (t * th, t * (1.0 - th * th) / ws)
 }
 
@@ -285,7 +286,7 @@ impl Device for DcMotor {
             // commutation ripple: e_r = i ripple sin(2 seg theta)
             let th = cx.x[self.rotor.th];
             let k = 2.0 * self.seg;
-            let (sn, cs) = (k * th).sin_cos();
+            let (sn, cs) = (k * th).cr_sin_cos();
             let e0 = i * self.ripple * sn;
             let de_di = self.ripple * sn;
             let de_dt = i * self.ripple * k * cs;
@@ -444,7 +445,7 @@ impl Device for Stepper {
         self.rotor.load(cx);
         let (om, th) = (cx.x[self.rotor.w], cx.x[self.rotor.th]);
         let te = self.nr * th;
-        let (sn, cs) = te.sin_cos();
+        let (sn, cs) = te.cr_sin_cos();
         let ip = self.phase_i(cx.x);
         let locked = self.rotor.locked(cx);
         for wd in &self.windings {
@@ -471,9 +472,9 @@ impl Device for Stepper {
         }
         // T = kt (-iA sin + iB cos) - td sin(4 te): the current part is in the matrix,
         // the theta part linearized here
-        let dtt = self.nr * (self.kt * (-ip[0] * cs - ip[1] * sn) - 4.0 * self.t_detent * (4.0 * te).cos());
+        let dtt = self.nr * (self.kt * (-ip[0] * cs - ip[1] * sn) - 4.0 * self.t_detent * (4.0 * te).cr_cos());
         cx.m[self.hwt] -= dtt;
-        cx.rhs[self.rotor.w] += -self.t_detent * (4.0 * te).sin() - dtt * th;
+        cx.rhs[self.rotor.w] += -self.t_detent * (4.0 * te).cr_sin() - dtt * th;
         let (tl, dtl) = coulomb(self.t_load, om, 0.05);
         cx.m[self.rotor.hww] += dtl;
         cx.rhs[self.rotor.w] -= tl - dtl * om;
@@ -523,12 +524,12 @@ pub struct Bldc {
 fn shape(trap: bool, x: f64) -> (f64, f64) {
     if trap {
         let k = 3.0;
-        let s = x.sin();
-        let t = (k * s).tanh();
-        let n = k.tanh();
-        (t / n, k * (1.0 - t * t) * x.cos() / n)
+        let s = x.cr_sin();
+        let t = (k * s).cr_tanh();
+        let n = k.cr_tanh();
+        (t / n, k * (1.0 - t * t) * x.cr_cos() / n)
     } else {
-        (x.sin(), x.cos())
+        (x.cr_sin(), x.cr_cos())
     }
 }
 
@@ -561,7 +562,7 @@ impl Bldc {
         let te = self.pp * x[self.rotor.th];
         let mut b = 0;
         for k in 0..3 {
-            if (te - k as f64 * 2.0 * PI / 3.0).sin() > 0.0 {
+            if (te - k as f64 * 2.0 * PI / 3.0).cr_sin() > 0.0 {
                 b |= 1 << k;
             }
         }
@@ -629,7 +630,7 @@ impl Device for Bldc {
         }
         if let Some(g) = &self.hall_sup {
             let v = g.v(cx.x);
-            let tt = (v / 0.2).tanh();
+            let tt = (v / 0.2).cr_tanh();
             let gg = 5e-3 * (1.0 - tt * tt) / 0.2;
             g.conductance(cx, gg);
             g.current(cx, 5e-3 * tt - gg * v);
@@ -680,7 +681,7 @@ impl Device for Bldc {
             out[7] -= i;
         }
         if let Some(g) = &self.hall_sup {
-            let i = 5e-3 * (g.v(x) / 0.2).tanh();
+            let i = 5e-3 * (g.v(x) / 0.2).cr_tanh();
             out[6] += i;
             out[7] -= i;
         }

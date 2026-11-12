@@ -4,6 +4,7 @@
 //! V+ / V- for RS-232 drivers); logic inputs are read against the family
 //! threshold of their own side and located as events.
 
+use crate::math::CrMath as _;
 use super::common::*;
 use crate::checks::{DcInfo, GND};
 use crate::circuit::Part;
@@ -150,14 +151,14 @@ impl Out {
 
 fn supply_load(g: &G2, cx: &mut LoadCtx, icc: f64) {
     let v = g.v(cx.x);
-    let th = (v / 0.2).tanh();
+    let th = (v / 0.2).cr_tanh();
     let gg = icc * (1.0 - th * th) / 0.2;
     g.conductance(cx, gg);
     g.current(cx, icc * th - gg * v);
 }
 
 fn supply_i(g: &G2, x: &[f64], icc: f64) -> f64 {
-    icc * (g.v(x) / 0.2).tanh()
+    icc * (g.v(x) / 0.2).cr_tanh()
 }
 
 // --------------------------------------------------------------- lvlshift

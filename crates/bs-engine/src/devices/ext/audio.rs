@@ -11,6 +11,7 @@
 //!   with a 2 % ripple at f0; reverse is open.
 //! Readouts: `spl` 0..1 (from the motional power, averaged over 20 ms).
 
+use crate::math::CrMath as _;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
@@ -64,7 +65,7 @@ struct Meter {
 impl Meter {
     fn add(&mut self, t: f64, p: f64) {
         let h = (t - self.t).max(0.0);
-        let a = 1.0 - (-h / 20e-3).exp();
+        let a = 1.0 - (-h / 20e-3).cr_exp();
         self.p += a * (p - self.p);
         self.t = t;
     }
@@ -176,7 +177,7 @@ impl Transducer {
 fn active_iv(v: f64, req: f64, v_min: f64, f0: f64, t: f64) -> (f64, f64) {
     let s = crate::num::sigmoid((v - v_min) / 0.05);
     let ds = s * (1.0 - s) / 0.05;
-    let rip = 1.0 + 0.02 * (2.0 * PI * f0 * t).sin();
+    let rip = 1.0 + 0.02 * (2.0 * PI * f0 * t).cr_sin();
     let vp = v.max(0.0);
     let i = vp / req * s * rip + 1e-9 * v;
     let di = if v > 0.0 { (s + vp * ds) / req * rip } else { 0.0 } + 1e-9;
