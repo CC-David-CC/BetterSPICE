@@ -35,9 +35,11 @@ const FAST_K = 1000;
  *  us and a call to the app (a synchronous round trip) costs more than the 1.4x it saves; perf-original measured WASM
  *  1.37-1.41x slower per step on 137- and 578-part boards. */
 const NATIVE_PARTS = 100;
-/** 0.5.0: 'auto' stays on WASM. In the real app every engine call is a synchronous round trip to the native session,
- *  and that made the live view slower than WASM (ad723 0.32x, vset-iset 0.87x in tools/qa/live-native-exe.mjs), so
- *  only `bs.liveNative = on` uses it until the calls are batched. */
+/** 0.5.0: 'auto' stays on WASM. Every call to the native session is a synchronous XHR on the bslive scheme, and in the
+ *  real exe (WebView2) one costs about 4.5-5 ms however little it carries (tools/qa/live-native-exe.mjs). One call per
+ *  slice (runSlice) cut the calls per step, but ad723 still runs at 1258 us/step against WASM's 460, so only
+ *  `bs.liveNative = on` uses it. Beating WASM needs the step loop on the native side, paced by the timebase, with the
+ *  page only fetching what accumulated (see .claude/agent-reports/e4-native-live.md). */
 const AUTO_NATIVE = false;
 /** Native engine: each advance call carries at least this much engine work (ms), so the round trip stays small next
  *  to it. The scope rows are taken by the engine on every step whatever the call size; only the playhead copies come
@@ -664,7 +666,9 @@ export class LiveCore {
     const snapsOk = !!this.doc && (this.eOn || this.snapMs <= SNAP_BUDGET_MS);
     const tRows = this.stride <= 1;
     const chunk = tRows ? Math.max(this.sampleDt, edt) : Math.max(this.snapDt, edt);
-    const rep = e.runSlice({ acc: this.acc, chunk, maxMs: SLICE_MS, snapSim: this.snapSim, snapHalf: this.snapDt / 2, maxSnaps: snapsOk ? NATIVE_MAX_SNAPS : 0, frame: this.acked || now - this.lastPost > 250, tRows });
+    // the frame to show always comes with the slice: the UI's ack posts the next frame outside this loop, and a frame
+    // call of its own is a whole round trip (about 5 ms in the real exe, against 0.03 ms of engine work)
+    const rep = e.runSlice({ acc: this.acc, chunk, maxMs: SLICE_MS, snapSim: this.snapSim, snapHalf: this.snapDt / 2, maxSnaps: snapsOk ? NATIVE_MAX_SNAPS : 0, frame: true, tRows });
     this.steps += rep.steps; this.wallMs += rep.wallMs; this.simAdv += rep.simTime;
     this.acc -= rep.simTime;
     if (rep.diags.length) this.diags.push(...rep.diags);
