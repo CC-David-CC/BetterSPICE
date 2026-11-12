@@ -66,7 +66,7 @@ ${tbl(['Action', 'How'], [
   ['Rotate / mirror', k('Ctrl+R') + ' (with Shift, counter-clockwise) / ' + k('Ctrl+E')],
   ['Delete', k('Del') + ' or ' + k('Backspace')],
   ['Copy, cut, paste', k('Ctrl+C') + ', ' + k('Ctrl+X') + ', ' + k('Ctrl+V') + '. Paste lands at the mouse. Pasted parts get the next free designators, so R1 becomes R4 if R1 to R3 exist.'],
-  ['Duplicate', k('Ctrl+D') + ' pastes a copy two grid steps away and selects it.'],
+  ['Duplicate', k('Ctrl+D') + ' pastes a copy two grid steps away and selects it. Pasting or duplicating hundreds of parts takes about a second. Four quarter turns of a selection put it back exactly where it was.'],
   ['Undo / redo', k('Ctrl+Z') + ' / ' + k('Ctrl+Y') + '. Each tab keeps 300 steps. One slider drag, one typed edit or one drag is one step. Edits made by an AI agent undo the same way.'],
   ['Edit a value in place', 'Double-click the value label (4k7, 10u) and type. The hint says <i>"For example 4.7k, 10u or 2.2e-3 · Enter to apply"</i>.'],
   ['Open the model dialog', 'Double-click the part.'],

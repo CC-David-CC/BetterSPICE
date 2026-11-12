@@ -217,7 +217,7 @@ export const verify = () => `
 <h3>The verification set</h3>
 <p>${N.verify} circuits in <code>verification/circuits</code> each come with an expected result. Run the check yourself:</p>
 ${code('bspice verify verification/circuits --html verification/report.html')}
-<p>It runs every circuit in both engines, compares every signal and writes an HTML report with overlay plots: BetterSPICE solid, ngspice dashed. It exits with 1 if any circuit fails. <code>--failures</code> lists only failures, <code>--json</code> writes machine-readable results.</p>
+<p>It runs every circuit in both engines, compares every signal and writes an HTML report with overlay plots: BetterSPICE solid, ngspice dashed. The logic parts are part of those ngspice runs, and an inductor's current is compared with its parallel Rp and Cp included. It exits with 1 if any circuit fails. <code>--failures</code> lists only failures, <code>--json</code> writes machine-readable results.</p>
 <h3>The model catalogue</h3>
 <p>Every model in the library was run before it was listed. ${ref('catalogue')} explains how: each model is placed in a test circuit for its kind, run in ngspice (or PSpice for encrypted models), and checked for sensible behaviour. Models that can't run in any engine aren't in the app.</p>
 <h3>Robustness against ngspice and LTspice</h3>

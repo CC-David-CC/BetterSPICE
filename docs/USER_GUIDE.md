@@ -121,7 +121,7 @@ and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the insp
 
 ## 3. Live simulation
 
-The circuit runs as you draw. **Space** runs or pauses (the status bar says *running* or *paused*), **.** steps one
+The circuit runs as you draw. **Space** runs or pauses (the status bar says *running* or *paused*, and when a button has the focus, Space presses that button instead), **.** steps one
 timestep, and **Ctrl+Shift+Backspace** resets to t = 0. **1 / 2 / 3 / 4** set the Timebase to 1 ms/s, 10 ms/s,
 100 ms/s or 1 s/s (real time). Edits take effect immediately, with no restart; parameter edits keep the circuit's
 state. A new circuit starts at rest (every node at 0 V, capacitors empty), so an RC visibly charges; **Simulate →
@@ -269,7 +269,10 @@ stopped.
   voltage), `W_OVER_CURRENT` (an inductor's rated current, a diode's forward current, a transistor's maximum
   current) and the power of a transistor against its maximum. `W_DIODE_ACROSS_SOURCE` needs no rating: a diode or LED
   with both pins on the two pins of a DC source, carrying more than 5 A (1 A for an LED), has nothing to limit its
-  current. A part with no rating is never warned about. In a transient the power is the average over 1 % of the run, so
+  current. `W_LEAKAGE_NODE` says a net (or a group of nets) has under 100 pS of conductance to every other node at the
+  operating point, for example a hold capacitor behind an off MOSFET or the middle of two back-to-back zeners: only
+  leakage sets its voltage, so the value is not a result and another simulator may give another one. The fix is to add the
+  real leakage, such as 1 GOhm from the net to ground or the supply, if the value matters. A part with no rating is never warned about. In a transient the power is the average over 1 % of the run, so
   a spike shorter than that does not count, and voltage and current are peaks. The live view shows a warning for 2.5 s
   after the last frame that went over, so a pulsed load does not flicker. Operating points, transients and
   `get_diags` report the same codes. The notes are not read by the simulation.
@@ -281,7 +284,9 @@ stopped.
 
 **Simulate (F5)** runs an accurate transient for *Simulate for* with *max step* from the toolbar and shows it in
 the Analysis view. An empty *max step* means **Auto**. In the desktop app it runs natively, and in ngspice when the circuit has vendor subcircuit
-models. In the browser it runs the WASM engine.
+models. In the browser it runs the WASM engine. Logic parts (gates, flip-flops, latches and counters) are part of those
+ngspice runs too, and a gate or flip-flop output switches at the moment its input crosses the threshold, not up to a step later.
+A transient starts exactly at the operating point, including circuits with JFETs, capacitors and inductors.
 
 | Analysis | Key | Notes |
 |---|---|---|
@@ -369,6 +374,10 @@ sizes). The Gear button (it names the new step) switches to Gear-2 with a maximu
 **Cancel** runs nothing. It also states Gear's two drawbacks. A setup you ran is not asked about again in the session, and
 keeps the choice you made. While the run goes, the bar
 shows the percentage and the time left.
+
+**The run so far.** While a long Simulate transient goes in the desktop app, the Analysis view draws the waveform so far,
+updated about once a second, and an **In progress** chip shows how far the run is. The picture is thinned (a spike shorter
+than a slice still shows), Export CSV and PNG wait, and the full result replaces it when the run ends.
 
 **Many signals.** Every transient keeps every net voltage and part current at every step. Only **Keep less**, or the browser
 version, whose engine cannot hold more than 240 MB, keeps the probes at every step and the other signals as the lowest and
@@ -817,6 +826,14 @@ on(BTN, FALLING, debounce: 20ms) {
   and the timers are marked TODO where the chip needs a choice.
 - The MCU language needs the WASM engine. `ctrl` blocks keep their Rhai API.
 
+**Debugging.** Click a line number in the Code tab gutter to set a breakpoint (an orange dot, or a hollow dot when that line
+holds no statement, so it never stops). When the program reaches it, the simulation stops at that instant, the line is
+highlighted and the bar says where and when. **Step** runs the next statement of this MCU (across a `wait` the circuit runs
+as fast as it can until the program gets there), **Continue** runs to the next breakpoint and **Pause** stops at the next
+statement. The **Variables** panel under the editor shows variables (those changed since the last stop in orange), pins,
+buses and blocks. With several MCUs each has its own breakpoints, and if U2 holds the circuit, U1's bar says so with a
+**Show U2** link. Stopping does not change the waveform.
+
 The full reference is MCU_PERIPHERALS.md.
 
 ## 11. Working with an AI agent
@@ -842,6 +859,10 @@ edits the same document you see, with the same operations as your own clicks.
   window closes, crashes or reloads before you save, the next start reopens those circuits in their own tabs, marked
   unsaved, and says so. Saving or closing a circuit drops its copy. In a browser, leaving the page with unsaved
   edits asks first.
+- **Export CSV** from the Analysis view writes every row of a long run, in pieces, so a result of millions of rows saves
+  without filling memory (the desktop app asks where once).
+- **Editing:** four quarter turns of a selection put it back exactly where it was, values below 0.1 pF show in femto on the
+  schematic, and pasting or duplicating hundreds of parts takes about a second.
 - **Export image** (Ctrl+Shift+P): SVG or PNG, with print (light) / dark / as-on-screen themes, optional live
   values and diagnostics, and a filled or transparent background.
 - **Generate report** (Ctrl+Shift+G) writes one self-contained HTML file that prints cleanly to PDF. See
@@ -922,7 +943,8 @@ overstress verdict can only warn about parts that have a rating, so set ratings 
 Every exact-class device (R, C, L, sources, switch, diode, BJT, MOSFET level 1, JFET, controlled sources,
 transformer) is compared with ngspice-47 on the same netlist: `bspice verify verification/circuits --html
 verification/report.html`. The report has overlay plots (ours solid, ngspice dashed) and an error table. The
-current result is 153 of 153 circuits and 1,850 of 1,850 signals within tolerance. Approximate-class blocks (power
+runs the logic parts (gates, flip-flops, latches, counters) in ngspice as well, and compares an inductor's current with its
+parallel Rp and Cp included. The current result is 153 of 153 circuits and 1,850 of 1,850 signals within tolerance. Approximate-class blocks (power
 blocks, controller ICs, op-amp macromodels) are marked "approximate" in reports. Details:
 [VERIFICATION.md](VERIFICATION.md).
 
