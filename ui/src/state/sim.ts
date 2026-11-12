@@ -4,6 +4,7 @@
 // cannot start): it advances as fast as the requested speed needs (up to a whole core), samples the scope and logic
 // analyzer after every chunk and posts one frame per animation frame. This thread only renders: it copies each frame
 // into persistent arrays (no per-frame allocation), derives wire currents and publishes the signals below.
+import { isNoteCode } from '../editor/diagtag';
 import { TraceRecord } from './trace-record';
 import { signal, computed, batch, effect, untracked } from '@preact/signals';
 import type { BscDoc, BscProbe, Diag, Frame, Pt } from '../engine/types';
@@ -134,7 +135,16 @@ const fastDiags = computed<Diag[]>(() => liveSimplified.value.list.map(x => ({
   message: `${x.id} (${hz(x.freq)}) is held at its average in the live view: Live quality Fast drops sine sources above ${hz(liveSimplified.value.above)} at this timebase so the view keeps up. Its waveform, and what it drives, are not shown as they are.`,
   fix: 'Set Live quality to Exact (next to the timebase), or lower the timebase. Simulate (F5) always runs the full circuit.',
 })));
-export const diags = computed<Diag[]>(() => [...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value, ...modelDiags.value, ...stressDiags.value, ...fastDiags.value].filter(d => d.code !== 'W_DC_CYCLE'));
+/** One note per kind and part set: a note about how a part ran (W_TRAP_GEAR "Gear where it rang", a converted model,
+ *  a Gear re-run) comes from every run that saw it (Simulate, each live engine), each naming its own time, and they
+ *  piled up as tags over the part. The newest stands. */
+function onePerNote(list: Diag[]): Diag[] {
+  const key = (d: Diag) => `${d.code}|${[...d.parts].sort().join(',')}`;
+  const last = new Map<string, number>();
+  list.forEach((d, i) => { if (isNoteCode(d.code)) last.set(key(d), i); });
+  return last.size ? list.filter((d, i) => !isNoteCode(d.code) || last.get(key(d)) === i) : list;
+}
+export const diags = computed<Diag[]>(() => onePerNote([...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value, ...modelDiags.value, ...stressDiags.value, ...fastDiags.value].filter(d => d.code !== 'W_DC_CYCLE')));
 
 /** Scope rows per real second, whatever the zoom or the window: what is recorded does not depend on what is shown
  *  (state/trace-record). The zoom only chooses how much of it is read back. */
