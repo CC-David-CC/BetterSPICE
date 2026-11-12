@@ -82,8 +82,8 @@ ${bullets([
   'A switching circuit can have edges faster than the engine\'s steps. The moving average then cannot split the loss between the parts. The ledger tests for this, and when a test fails the panel says <i>Not measurable at this timebase</i> with the reason and shows no losses or efficiency. A slower timebase or <b>Instant</b> still works. The flyback example is such a case.',
   'The power on a wire is relative to ground. Transformers and chokes show the power they take as stored change, because their stored energy is not modelled.',
 ])}
-<h3>Heavy circuits and drawing</h3>
-<p>In the desktop app a circuit with 100 parts or more runs the live view natively instead of in WebAssembly, about twice as fast on a 578-part board, with the same frames bit for bit. The status bar then reads <b>Live MNA · native</b>. Smaller circuits and the browser viewer stay on WebAssembly. The schematic is drawn again only when something on it changes (a value, the view, an edit), and the current dots and wire colours draw on the graphics card where it can, with the processor as the fallback.</p>
+<h3>Drawing</h3>
+<p>The schematic is drawn again only when something on it changes (a value, the view, an edit), and the current dots and wire colours draw on the graphics card where it can, with the processor as the fallback.</p>
 <h3>Live look</h3>
 <p>${m('View', 'Live look')} has two entries, <b>New</b> and <b>Classic</b>. New is the default, also on a copy that was updated. The look you pick here is remembered.</p>
 ${pair('live-look-classic', 'The Classic look: colours stretched to this circuit, yellow dots of one size.', 'live-look-new', 'The New look: one voltage scale, dots sized by current.')}

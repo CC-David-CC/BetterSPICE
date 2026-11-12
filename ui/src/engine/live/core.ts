@@ -35,6 +35,10 @@ const FAST_K = 1000;
  *  us and a call to the app (a synchronous round trip) costs more than the 1.4x it saves; perf-original measured WASM
  *  1.37-1.41x slower per step on 137- and 578-part boards. */
 const NATIVE_PARTS = 100;
+/** 0.5.0: 'auto' stays on WASM. In the real app every engine call is a synchronous round trip to the native session,
+ *  and that made the live view slower than WASM (ad723 0.32x, vset-iset 0.87x in tools/qa/live-native-exe.mjs), so
+ *  only `bs.liveNative = on` uses it until the calls are batched. */
+const AUTO_NATIVE = false;
 /** Native engine: each advance call carries at least this much engine work (ms), so the round trip stays small next
  *  to it. The scope rows are taken by the engine on every step whatever the call size; only the playhead copies come
  *  at that spacing. Never past what the timebase allows (acc). */
@@ -478,7 +482,7 @@ export class LiveCore {
    *  circuits only, NATIVE_PARTS). Same calls, same frames (bs_live), so the choice changes speed only. */
   private useNative(doc: BscDoc): boolean {
     if (!this.nativeMod || this.nativeBroken || this.nativeMode === 'off') return false;
-    return this.nativeMode === 'on' || doc.parts.length >= NATIVE_PARTS;
+    return this.nativeMode === 'on' || (AUTO_NATIVE && doc.parts.length >= NATIVE_PARTS);
   }
 
   private afterTopology(doc: BscDoc, sampler: SamplerSpec) {

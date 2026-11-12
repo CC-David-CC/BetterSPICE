@@ -134,9 +134,6 @@ stopped.
   previous unit (1000 ns, then 1.1 µs); type a number in that unit, or a value with a unit
   ("500 ps", "2u") to switch. At ns / ps timebases the live engine's step shrinks to match. The **Current** slider only changes how fast the current dots move (0.01× to 100×, `[` / `]`); **Fit**
   tunes it to the selected part's current, so a quiet branch becomes visible.
-- **Heavy circuits** (100 parts or more) run the live view natively in the desktop app instead of in WebAssembly,
-  about twice as fast on a 578-part board, with the same frames bit for bit; the status bar then says
-  `Live MNA · native`. Smaller circuits and the browser viewer stay on WebAssembly.
 - **Drawing**: the schematic is drawn again only when something on it changes (a value, the view, an edit), and
   the current dots and wire colours draw on the graphics card where it can, with the processor as the fallback.
 - **Live look** (**View → Live look**): **New** or **Classic**. New is the default (from 0.4.1 also on a copy that

@@ -26,7 +26,8 @@ export async function connect({ onNewDoc } = {}) {
   page.on('pageerror', e => log.errors.push('pageerror: ' + e.message));
   page.on('console', m => { log.console.push(`${m.type()}: ${m.text()}`); if (m.type() === 'error') log.errors.push('console: ' + m.text()); });
   page.on('dialog', d => { log.errors.push('native dialog: ' + d.message()); d.dismiss().catch(() => {}); });
-  page.on('requestfailed', r => log.errors.push(`requestfailed: ${r.url().slice(0, 120)} ${r.failure()?.errorText}`));
+  // a request cut off by the script's own reload (page.goto) is net::ERR_ABORTED: not an error of the app
+  page.on('requestfailed', r => { const why = r.failure()?.errorText ?? ''; if (/ERR_ABORTED/.test(why)) { log.console.push(`aborted: ${r.url().slice(0, 120)}`); return; } log.errors.push(`requestfailed: ${r.url().slice(0, 120)} ${why}`); });
   await page.evaluateOnNewDocument(() => {
     window.__csp = [];
     document.addEventListener('securitypolicyviolation', e => window.__csp.push(`${e.violatedDirective} blocked ${String(e.blockedURI).slice(0, 100)} (${String(e.sourceFile || '').split('/').pop()}:${e.lineNumber})`));
