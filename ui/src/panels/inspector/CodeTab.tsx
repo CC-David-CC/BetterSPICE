@@ -16,6 +16,9 @@ import { exportFirmware, type ExportKind } from './mcuExport';
 import { downloadText } from '@/shell/files';
 import { hinted, limitReason } from './paramHints';
 import { paramRefusal } from '@/engine/wasm';
+import { McuDebugBar, McuVars, breakpointsOf, toggleBreakpoint, shiftBreakpoints } from './McuDebug';
+import { dbgHalt, dbgStates } from '@/engine/mcuDebug';
+import { enginePartId } from '@/state/sim';
 
 const QUICK: [string, string, string][] = [['fs', 'Update rate', 'Hz'], ['bits', 'ADC bits', ''], ['vref', 'ADC ref', 'V'], ['inputs', 'Inputs', ''], ['outputs', 'Outputs', '']];
 const QDEF: Record<string, number> = { fs: 1e5, bits: 12, vref: 3.3, inputs: 2, outputs: 2 };
@@ -125,10 +128,16 @@ export function CodeTab({ part }: { part: Part }) {
   // unsaved code by part id: committed once, by blur, Ctrl+S or the unmount when another part is selected
   const pending = useRef<{ id: string; text: string } | null>(null);
   pending.current = dirty ? { id: part.id, text } : null;
+  // breakpoints move with the lines they are on when lines are added or taken out above them
+  const bpRef = useRef<{ id: string; saved: string; bps: number[] }>({ id: part.id, saved, bps: breakpointsOf(part) });
+  bpRef.current = { id: part.id, saved, bps: breakpointsOf(part) };
   const commit = () => {
     const p = pending.current;
     pending.current = null;
-    if (p) applyOps([{ op: 'set', id: p.id, key: 'code', value: p.text }], 'user', `Edited ${p.id} code`);
+    if (!p) return;
+    const b = bpRef.current;
+    const moved = b.id === p.id ? shiftBreakpoints(b.saved, p.text, b.bps) : null;
+    applyOps([{ op: 'set', id: p.id, key: 'code', value: p.text }, ...(moved && moved.join() !== b.bps.join() ? [{ op: 'set' as const, id: p.id, key: 'breakpoints', value: moved }] : [])], 'user', `Edited ${p.id} code`);
   };
   useEffect(() => () => commit(), []);
   const pickTemplate = (k: number) => {
@@ -265,6 +274,26 @@ export function CodeTab({ part }: { part: Part }) {
   };
   const tip = lang === 'mcu' ? tipText() : null;
 
+  // ---------------------------------------------------------------- debugger
+  const dbg = lang === 'mcu' && isMcu;
+  const bps = dbg ? new Set(breakpointsOf(part)) : new Set<number>();
+  const eid = enginePartId(part.id);
+  const halt = dbg ? dbgHalt.value : null;
+  const curLine = halt && halt.part === eid ? halt.line : 0;
+  const stmtLines = dbg ? dbgStates.value[eid]?.lines : undefined;
+  const hasStmt = (n: number) => !stmtLines || stmtLines.includes(n);
+  // the stopped line comes into view (the caret stays where it is)
+  useEffect(() => {
+    const el = ta.current;
+    if (!curLine || !el) return;
+    const y = (curLine - 1) * LH;
+    if (y < el.scrollTop || y + LH * 2 > el.scrollTop + el.clientHeight) {
+      el.scrollTop = Math.max(0, y - el.clientHeight / 3);
+      if (hl.current) hl.current.scrollTop = el.scrollTop;
+      if (gut.current) gut.current.scrollTop = el.scrollTop;
+    }
+  }, [curLine, halt?.t]);
+
   const onInput = (e: Event) => {
     const el = e.currentTarget as HTMLTextAreaElement;
     setText(el.value);
@@ -311,9 +340,16 @@ export function CodeTab({ part }: { part: Part }) {
           <span class="code-hint">{lang === 'mcu' ? 'Pins are the names in your code. Type to complete, point at a name to see its value.' : 'Rhai program (old ctrl API, pins from pinmap).'}</span>
         </div>
       )}
-      <div class="code-ed">
+      {dbg && <McuDebugBar part={part} />}
+      <div class={'code-ed' + (dbg ? ' dbg' : '')}>
         <div class="code-gutter" ref={gut} aria-hidden="true">
-          {lines.map((_, i) => <div key={i} class={errLines.has(i + 1) ? 'err' : ''}>{i + 1}</div>)}
+          {lines.map((_, i) => {
+            const n = i + 1;
+            if (!dbg) return <div key={i} class={errLines.has(n) ? 'err' : ''}>{n}</div>;
+            const cls = [errLines.has(n) ? 'err' : '', bps.has(n) ? 'bp' : '', bps.has(n) && !hasStmt(n) ? 'none' : '', curLine === n ? 'cur' : ''].filter(Boolean).join(' ');
+            const title = bps.has(n) ? (hasStmt(n) ? `Breakpoint at line ${n}. Click to remove it.` : `Line ${n} holds no statement, so the program never stops here. Click to remove it.`) : `Click to stop the program at line ${n}`;
+            return <div key={i} class={cls} title={title} onMouseDown={e => e.preventDefault()} onClick={() => toggleBreakpoint(part, n)}>{n}</div>;
+          })}
         </div>
         <div class="code-area">
           <span class="code-meas" ref={meas} aria-hidden="true">MMMMMMMMMMMMMMMMMMMM</span>
@@ -330,7 +366,7 @@ export function CodeTab({ part }: { part: Part }) {
                 return <span key={j} class={'tk-' + t.t + (bad ? ' tk-ul' : '')}>{t.s}</span>;
               });
               if (!done) spans.push(<span key="e" class="tk-ul tk-ws">{' '}</span>);
-              return <div key={i} class={errLines.has(i + 1) ? 'err' : ''}>{spans}{'\n'}</div>;
+              return <div key={i} class={[errLines.has(i + 1) ? 'err' : '', curLine === i + 1 ? 'dbg-cur' : ''].filter(Boolean).join(' ')}>{spans}{'\n'}</div>;
             })}
           </pre>
           <textarea class="code-in" ref={ta} spellcheck={false} value={text} aria-label={`${part.id} ${lang === 'mcu' ? 'MCU' : 'Rhai'} code`} wrap="off"
@@ -392,6 +428,7 @@ export function CodeTab({ part }: { part: Part }) {
         {exportErr && <span class="bad">{exportErr}</span>}
         {warns.map((d, i) => <span key={'w' + i} class="warn">{d.message} {d.fix}</span>)}
       </div>
+      {dbg && <McuVars part={part} code={text} />}
       {lang === 'mcu' && rows.length > 0 && (
         <details class="code-pins" open>
           <summary>Pin map</summary>

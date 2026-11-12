@@ -21,6 +21,9 @@
 use std::collections::VecDeque;
 use std::rc::Rc;
 
+#[path = "mcu_debug.rs"]
+mod debug;
+
 use super::common::Drive;
 use super::mcu_lang::{self as lang, Bin, BusKind, Expr, Field, Func, Ins, Item, PinKind, Program, Trig};
 use super::models_b::{intern, Base};
@@ -210,6 +213,8 @@ pub struct McuRun {
     diags: Vec<Diag>,
     rng: u64,
     failed: bool,
+    /// the program debugger (mcu_debug.rs); None while no breakpoint, pause or step is set
+    dbg: Option<Box<debug::Dbg>>,
 }
 
 fn bits_of(bytes: &[u8]) -> Vec<bool> {
@@ -422,6 +427,7 @@ impl McuRun {
             diags: Vec::new(),
             rng: seed | 1,
             failed: false,
+            dbg: None,
         }))
     }
 
@@ -1133,6 +1139,9 @@ impl McuRun {
                 self.th[k].st = St::Idle;
                 return;
             };
+            if self.dbg.is_some() && self.dbg_check(k, pc, steps == 1, t) {
+                return;
+            }
             self.th[k].pc = pc + 1;
             match ins {
                 Ins::Set(i, e) => {
@@ -1347,6 +1356,29 @@ impl McuRun {
         }
     }
 
+    /// Run the ready threads until none is left at this instant (a program at a debugger stop leaves the rest).
+    fn run_ready(&mut self, x: &[f64], t: f64) {
+        for _round in 0..64 {
+            let mut any = false;
+            // every / when blocks first (like interrupts), then the main program
+            let n = self.th.len();
+            for k in (1..n).chain(0..1) {
+                if self.th[k].st == St::Ready && !self.failed {
+                    any = true;
+                    self.run_thread(k, x, t);
+                    if self.dbg.is_some() && self.is_halted() {
+                        return;
+                    }
+                }
+            }
+            self.bus_step(x, t);
+            self.deliver(t);
+            if !any {
+                break;
+            }
+        }
+    }
+
     fn checks(&mut self, x: &[f64], t: f64) {
         let vdd = self.base.vdd(x);
         for i in 0..self.pins.len() {
@@ -1479,6 +1511,9 @@ impl Device for McuRun {
             }
             return false;
         }
+        if self.dbg.is_some() {
+            self.dbg_release();
+        }
         let up = self.base.vdd(x) > self.vbor;
         if !up {
             let was = self.run;
@@ -1570,22 +1605,7 @@ impl Device for McuRun {
             }
         }
         self.deliver(t);
-        for _round in 0..64 {
-            let mut any = false;
-            // every / when blocks first (like interrupts), then the main program
-            let n = self.th.len();
-            for k in (1..n).chain(0..1) {
-                if self.th[k].st == St::Ready && !self.failed {
-                    any = true;
-                    self.run_thread(k, x, t);
-                }
-            }
-            self.bus_step(x, t);
-            self.deliver(t);
-            if !any {
-                break;
-            }
-        }
+        self.run_ready(x, t);
         self.pwm_tick(t);
         self.checks(x, t);
         changed | self.pins.iter().zip(before).any(|(p, b)| p.edge.target != b)
@@ -1688,5 +1708,11 @@ impl Device for McuRun {
     }
     fn take_log(&mut self) -> Vec<String> {
         std::mem::take(&mut self.logs)
+    }
+    fn debug(&mut self, cmd: &serde_json::Value, x: &[f64]) -> Option<(serde_json::Value, bool)> {
+        Some(self.dbg_command(cmd, x))
+    }
+    fn debug_halted(&self) -> bool {
+        self.is_halted()
     }
 }

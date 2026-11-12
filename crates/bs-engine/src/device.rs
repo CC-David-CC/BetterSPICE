@@ -190,6 +190,18 @@ pub trait Device {
         false
     }
 
+    /// Program debugger (the `mcu` part, `Live::debug`): a command (`{"op": "bp" | "pause" | "step" | "cont" |
+    /// "state" | "off", ...}`) at the accepted solution `x`. Returns the debugger state and whether a resumed program
+    /// changed a pin (a discrete change at the present time). None: the part has no program to debug.
+    fn debug(&mut self, _cmd: &serde_json::Value, _x: &[f64]) -> Option<(serde_json::Value, bool)> {
+        None
+    }
+
+    /// The program stopped at a breakpoint or a step (`debug`): the live view stops advancing.
+    fn debug_halted(&self) -> bool {
+        false
+    }
+
     /// Internal discrete state for `Live::edit` (latches etc.).
     fn save(&self) -> Vec<f64> {
         Vec::new()

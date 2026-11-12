@@ -1,0 +1,38 @@
+/* MCU debugger in the Code tab (McuDebug.tsx): breakpoint marks in the gutter, the stopped line, the debug bar and the
+   variables panel. Brand tokens only: one accent, hairlines, 0 / 2px radii, tabular figures. */
+
+/* gutter: room for the mark left of the number; a click sets or clears a breakpoint */
+.code-ed.dbg .code-gutter { padding-left: 16px; }
+.code-ed.dbg .code-gutter > div { position: relative; cursor: pointer; }
+.code-ed.dbg .code-gutter > div::before { content: ''; position: absolute; left: -12px; top: 5px; width: 8px; height: 8px; border-radius: var(--radius-pill, 999px); }
+.code-ed.dbg .code-gutter > div:hover::before { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.code-ed.dbg .code-gutter > div.bp::before { background: var(--accent); }
+/* a breakpoint on a line without a statement never stops: drawn hollow */
+.code-ed.dbg .code-gutter > div.bp.none::before { background: transparent; box-shadow: inset 0 0 0 1px var(--accent); }
+.code-ed.dbg .code-gutter > div.cur { color: var(--accent); font-weight: 600; }
+.code-ed.dbg .code-gutter > div.cur::after { content: ''; position: absolute; right: -8px; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+/* the line the program stopped before */
+.code-hl > div.dbg-cur { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+
+.dbg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; border: 1px solid var(--rule); border-radius: var(--radius-surface, 2px); background: var(--surface); font-size: 11px; }
+.dbg-bar.here { border-color: var(--accent); }
+.dbg-btn { height: 24px; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--radius-flat, 2px); background: var(--raised); color: var(--text); font: inherit; font-size: 11px; cursor: pointer; }
+.dbg-btn:hover:not(:disabled) { border-color: var(--muted); }
+.dbg-btn.pri { border-color: var(--accent); color: var(--accent); }
+.dbg-btn:disabled { color: var(--faint); cursor: default; }
+.dbg-btn.link { background: transparent; border-color: transparent; color: var(--accent); padding: 0 4px; }
+.dbg-status { color: var(--text); font-variant-numeric: tabular-nums; min-width: 0; flex: 1 1 140px; }
+.dbg-bar.here .dbg-status { color: var(--accent); }
+.dbg-note { flex: 1 0 100%; color: var(--warn); }
+
+.dbg-vars { font-size: 11px; color: var(--muted); }
+.dbg-vars summary { cursor: pointer; font-weight: 600; color: var(--text); }
+.dbg-vars .dbg-live { margin-left: 6px; font-weight: 400; color: var(--faint); }
+.dbg-vars table { border-collapse: collapse; width: 100%; margin-top: 6px; }
+.dbg-vars th { text-align: left; font-weight: 500; color: var(--faint); padding: 0 6px 2px 0; border-bottom: 1px solid var(--rule); }
+.dbg-vars td { padding: 2px 6px 2px 0; border-bottom: 1px solid var(--rule); color: var(--text); font-variant-numeric: tabular-nums; vertical-align: top; }
+.dbg-vars td.nm { font-family: 'JetBrains Mono', monospace; color: var(--text); }
+.dbg-vars .val { text-align: right; font-family: 'JetBrains Mono', monospace; }
+.dbg-vars tr.chg td { color: var(--accent); }
+.dbg-vars .dim { color: var(--faint); font-family: var(--font-sans); }
+.dbg-vars .dbg-empty { color: var(--faint); margin: 6px 0 0; }

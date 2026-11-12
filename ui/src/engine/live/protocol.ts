@@ -1,6 +1,7 @@
 // Messages between the UI thread (state/sim.ts, through LiveClient) and the live engine core (LiveCore), which
 // runs in a Web Worker (live.worker.ts) or, when workers are unavailable, on the UI thread behind the same protocol.
 import type { BscDoc, Diag } from '../types';
+import type { DbgCmd, DbgMsg } from '../mcuDebugTypes';
 
 /** What the core samples after every advance chunk, one row each: [t, V(point 0..), I(pin 0 of part 0..)]. */
 export interface SamplerSpec {
@@ -43,6 +44,8 @@ export type ToCore =
   | { t: 'resume'; id: number; v: number; key: number; doc: BscDoc; sampler: SamplerSpec }
   /** a closed tab: free its parked engine */
   | { t: 'drop'; key: number }
+  /** the MCU debugger: a command for one MCU (answered by a 'debug' message; engine/mcuDebugCore.ts) */
+  | { t: 'debug'; id: number; part: string; cmd: DbgCmd }
   /** the UI published the last frame: the core may post the next one; buffers come back for reuse */
   | { t: 'ack'; bufs: ArrayBuffer[] };
 
@@ -118,6 +121,7 @@ export type FromCore =
   | FrameMsg
   | SnapMsg
   | SnapsMsg
+  | DbgMsg
   | { t: 'prefer'; id: number; ok: boolean; error?: string }
   | { t: 'loaded'; id: number; info: CoreInfo; diags: Diag[]; engineDiags: Diag[]; ms: number; /** a parked engine continued */ resumed?: boolean }
   | { t: 'edited'; id: number; info: CoreInfo; diags: Diag[]; stepDiags: Diag[]; ms: number }

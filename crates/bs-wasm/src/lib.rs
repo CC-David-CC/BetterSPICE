@@ -420,6 +420,20 @@ mod imp {
             self.live.send_text(id, text).map_err(|d| throw(&[d]))
         }
 
+        /// The program debugger of an MCU part (Live::debug): `cmd_json` is `{"op": "bp", "lines": [..]}`, `{"op":
+        /// "pause"}`, `{"op": "step"}`, `{"op": "cont"}`, `{"op": "state"}` or `{"op": "off"}`. Returns the state
+        /// (halted, line, vars, pins, buses, threads). Throws EngineError for a part without a program.
+        pub fn debug(&mut self, id: &str, cmd_json: &str) -> Result<JsValue, JsValue> {
+            let cmd: serde_json::Value = serde_json::from_str(cmd_json).unwrap_or(serde_json::Value::Null);
+            self.live.debug(id, &cmd).map(|v| to_js(&v)).map_err(|d| throw(&[d]))
+        }
+
+        /// The id of the first MCU whose program is halted by its debugger, or "" (checked after each advance).
+        #[wasm_bindgen(js_name = debugHalted)]
+        pub fn debug_halted(&self) -> String {
+            self.live.debug_halted().unwrap_or("").to_string()
+        }
+
         /// Topology edit: keeps state where nets survive. Throws EngineError with the Diags.
         pub fn edit(&mut self, bsc_json: &str) -> Result<(), JsValue> {
             let c = load(bsc_json)?;
@@ -678,6 +692,13 @@ mod imp {
         #[wasm_bindgen(js_name = sendText)]
         pub fn send_text(&mut self, _id: &str, _text: &str) -> Result<(), JsValue> {
             Err(missing())
+        }
+        pub fn debug(&mut self, _id: &str, _cmd_json: &str) -> Result<JsValue, JsValue> {
+            Err(missing())
+        }
+        #[wasm_bindgen(js_name = debugHalted)]
+        pub fn debug_halted(&self) -> String {
+            String::new()
         }
         pub fn edit(&mut self, _bsc_json: &str) -> Result<(), JsValue> {
             Err(missing())

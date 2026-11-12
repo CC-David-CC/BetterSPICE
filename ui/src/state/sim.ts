@@ -19,6 +19,8 @@ import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '
 import { digitalReset, digitalRow, digitalEdges, digitalPoints, digitalTick, digital, logicNetSpecs, digitalNetEdges, type DigitalState } from '../logic/digital';
 import { pushConsole, showToast, viewMode } from './ui';
 import { modelDiags } from './modelDiags';
+import { onDebugMsg, debugReset } from '../engine/mcuDebug';
+import type { DbgCmd, DbgMsg } from '../engine/mcuDebugTypes';
 
 export interface LiveFrame extends Frame {
   /** wire currents, index = doc.wires index, positive from end a to end b */
@@ -616,6 +618,8 @@ function onCore(m: FromCore) {
       return;
     }
     case 'params': case 'press': settle(m.id, m); return;
+    // the MCU debugger: a command's answer, or a program that stopped (the live view paused there)
+    case 'debug': if (m.halt) running.value = false; onDebugMsg(m); settle(m.id, m); return;
   }
 }
 
@@ -695,6 +699,7 @@ function loadEngine(r: BscDoc): Promise<void> {
   raw.t = 0; rawValid = false;
   batch(() => { time.value = 0; frame.value = null; frameSlow.value = null; frameRead.value = null; });
   const sampler = buildSampler(d);
+  debugReset();
   const done = request({ t: 'load', id: ++reqId, v, doc: d, sampler }).then(() => {});
   sendRun();
   return done;
@@ -788,6 +793,13 @@ export function step(n = 50): Promise<void> {
   if (!runnable && !topoInflight) return Promise.resolve();
   return request({ t: 'step', id: ++reqId, n }).then(() => { bumpTraces(); digitalTick(); });
 }
+/** A command for the MCU debugger of a part (engine/mcuDebugCore.ts); `part` is the engine's id (enginePartId). */
+export function debugCmd(part: string, cmd: DbgCmd): Promise<DbgMsg> {
+  flushEdit();
+  return request<DbgMsg>({ t: 'debug', id: ++reqId, part, cmd });
+}
+/** The engine's id of a part of the sheet shown (a part in a module sheet has the sheet path in front). */
+export function enginePartId(part: string): string { return flat ? pathPrefix(sheetPath.peek()) + part : part; }
 /** Restart from t = 0 with the current document. */
 export function reset() { void loadEngine(root.peek()); }
 export function setSpeed(s: number) {

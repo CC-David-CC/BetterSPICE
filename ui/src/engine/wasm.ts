@@ -8,6 +8,7 @@
 //   setParam(id, key, number)   throws EngineError;  edit(json) throws EngineError;  diags() -> Diag[]
 // Every error becomes a Diag with the exact engine message; nothing is swallowed.
 import type { AdvanceReport, BscDoc, Diag, Frame, LiveEngine, Pt } from './types';
+import type { DbgCmd, DbgState } from './mcuDebugTypes';
 
 // import.meta.glob returns {} when the pkg folder does not exist, so the build never breaks.
 const PKG = import.meta.glob('./wasm/pkg/*.js');
@@ -385,6 +386,17 @@ export class WasmEngine implements LiveEngine {
     const r = this.eng.takeLogs();
     return Array.isArray(r) ? r.map((x: any) => ({ t: Number(x.t), part: String(x.part ?? ''), text: String(x.text ?? '') })) : [];
   }
+  /** The MCU debugger (Live::debug, engine/mcuDebugCore.ts): a command for one MCU and its state. Throws EngineError. */
+  debug(id: string, cmd: DbgCmd): DbgState {
+    if (!this.eng || typeof this.eng.debug !== 'function') throw new Error('This WASM build has no MCU debugger; rebuild it (scripts/build-wasm.sh).');
+    const r = this.eng.debug(id, JSON.stringify(cmd)) as DbgState;
+    // a resumed program may have changed a pin: the frame is refilled
+    if (cmd.op !== 'state') { if (this.lazy) this.stale = true; else this.pull(); }
+    return r;
+  }
+  /** The MCU whose program holds the circuit, or "". */
+  debugHalted(): string { return this.eng && typeof this.eng.debugHalted === 'function' ? String(this.eng.debugHalted()) : ''; }
+  hasDebug() { return !!this.eng && typeof this.eng.debug === 'function'; }
   /** True when the loaded pkg exports the digital channel API. */
   hasDigital() { return !!this.eng && typeof this.eng.digitalChannels === 'function' && typeof this.eng.takeDigital === 'function'; }
   dt() { return this._dt; }

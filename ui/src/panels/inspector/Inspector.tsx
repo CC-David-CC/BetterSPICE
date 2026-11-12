@@ -45,6 +45,7 @@ import { PartKeyFigures } from '@/panels/library/KeyFiguresView';
 import { PREVIEW_TYPES } from '@/engine/sourcewave';
 import { editPartSymbol, resetPartSymbol } from '@/editor/partSymbolEdit';
 import { paramRefusal } from '@/engine/wasm';
+import { codeTabRequest } from '@/engine/mcuDebug';
 
 /** Fields for types without a hand-written definition: numeric defaults from the editor catalog. */
 /** Display names for the stored values of the inspector's drop-downs (the stored value stays the same). */
@@ -225,6 +226,8 @@ export function Inspector() {
   const [tab, setTab] = useState<'params' | 'code'>('params');
   // right-click > Properties (a request made up to a second ago also counts: the inspector may mount because of it)
   useEffect(() => uiRequest.subscribe(r => { if (r && r.kind === 'edit' && r.id && Date.now() - r.t < 1000) focusMain(r.id); }), []);
+  // a program stopped at a breakpoint or a step: its Code tab shows where (McuDebug.tsx)
+  useEffect(() => codeTabRequest.subscribe(r => { if (r && Date.now() - r.t < 1000) setTab('code'); }), []);
   const sel = selection.value;
   const id = sel.find(i => doc.value.parts.some(p => p.id === i)) ?? sel[0];
   const part = id ? doc.value.parts.find(p => p.id === id) : undefined;

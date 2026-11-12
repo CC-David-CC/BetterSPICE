@@ -9,6 +9,7 @@ import { JsEngine } from '../js/JsEngine';
 import { WasmEngine, wasmAvailable, loadWasmModule } from '../wasm';
 import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type LiveQuality, type SamplerSpec, type ToCore } from './protocol';
 import { SnapRing } from './snaps';
+import { McuDebugCore } from '../mcuDebugCore';
 
 /** Longest uninterrupted advance (ms); commands wait at most this long. */
 const SLICE_MS = 8;
@@ -112,6 +113,8 @@ export class LiveCore {
   private chan: MessageChannel | null = null;
   /** Engines of the documents in other tabs, kept where they stopped (at most PARK_MAX, the oldest go first). */
   private parked = new Map<number, { engine: LiveEngine; at: number; snaps: SnapRing }>();
+  /** the MCU debugger: armed MCUs, the one holding the circuit, a Step running to the next statement */
+  private mdbg = new McuDebugCore();
 
   constructor(private post: Post) {
     this.lastAck = performance.now();
@@ -214,16 +217,27 @@ export class LiveCore {
         return;
       }
       case 'step': {
-        if (this.engine.runnable()) {
+        if (this.mdbg.halted) this.mdbg.resume(this.engine, x => this.post(x, []));
+        if (this.engine.runnable() && !this.mdbg.halted) {
           const rep = this.engine.advance(m.n * this.engine.dt(), 200);
           this.steps += rep.steps; this.wallMs += rep.wallMs; this.simAdv += rep.simTime;
           if (rep.diags.length) this.diags.push(...rep.diags);
           if (rep.halted) this.halted = true;
+          // the steps reached a breakpoint: say so (the toolbar step stops there like the live run)
+          if (this.mdbg.armed.size) { const dm = this.mdbg.poll(this.engine); if (dm) this.post(dm, []); }
           this.drain();
           this.record();
           this.snapStore(rep.simTime, true);
         }
         this.postFrame(true, m.id);
+        return;
+      }
+      case 'debug': {
+        const msgs = this.mdbg.command(this.engine, m.part, m.cmd, m.id);
+        // a program stopped (this MCU, or another one in the same instant): the live view holds there
+        if (this.mdbg.halted) this.running = false;
+        for (const x of msgs) this.post(x, []);
+        if (m.cmd.op !== 'state') { this.drain(); this.record(); this.postFrame(true); this.kick(); }
         return;
       }
       case 'run':
@@ -264,6 +278,7 @@ export class LiveCore {
         for (const [k, p] of this.parked) { if (this.parked.size <= PARK_MAX) break; p.engine.dispose?.(); this.parked.delete(k); }
         this.engine = this.preferred === 'wasm' && this.wasmMod ? this.newWasm() : new JsEngine();
         this.doc = null;
+        this.mdbg.clear();
         return;
       }
       case 'drop': { const p = this.parked.get(m.key); if (p && p.engine !== this.engine) p.engine.dispose?.(); this.parked.delete(m.key); return; }
@@ -337,7 +352,7 @@ export class LiveCore {
     this.applyDt(true);
     let stepDiags: Diag[] = [];
     // while paused, one timestep refreshes pin currents so readouts are not stale
-    if (!this.running && this.engine.runnable()) {
+    if (!this.running && this.engine.runnable() && !this.mdbg.halted) {
       const rr = this.engine.advance(this.engine.dt(), 50);
       stepDiags = rr.diags;
       if (rr.halted) this.halted = true;
@@ -433,6 +448,7 @@ export class LiveCore {
     this.pinOff = off;
     this.halted = !this.engine.runnable();
     this.setSampler(sampler);
+    for (const x of this.mdbg.apply(this.engine, doc)) this.post(x, []);
   }
 
   private info(): CoreInfo {
@@ -686,7 +702,7 @@ export class LiveCore {
 
   /* ------------------------------------------------------------ loop */
   private kick() {
-    if (!this.running || this.scheduled === 'now') return;
+    if ((!this.running && this.mdbg.fast === null) || this.scheduled === 'now') return;
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     this.schedule(true);
   }
@@ -713,9 +729,13 @@ export class LiveCore {
     this.lastLoop = now;
     const stale = !this.acked && now - this.lastAck > STALE_MS;
     let busy = false;
-    if (this.running && !this.halted && this.engine.runnable() && !stale) {
+    // Step across a wait runs the circuit as fast as it goes to the next statement, whatever the timebase
+    const fast = this.mdbg.fast !== null;
+    // Play while a program holds the circuit: it carries on first (unless the same instant stops one again)
+    if (this.running && this.mdbg.halted && !this.mdbg.resume(this.engine, x => this.post(x, []))) this.running = false;
+    if ((this.running || fast) && !this.halted && this.engine.runnable() && (!stale || fast)) {
       const sp = this.speed;
-      this.acc += sp * dtw;
+      if (fast) this.acc = Infinity; else this.acc += sp * dtw;
       const e = this.engine, edt = e.dt();
       const t0 = performance.now();
       let covered = 0;
@@ -734,18 +754,21 @@ export class LiveCore {
         if (rep.diags.length) this.diags.push(...rep.diags);
         if (rep.steps || rep.simTime > 0) { if (inEngine) this.pullSamples(); else if (fine) this.accumulate(); else this.record(); this.snapStore(rep.simTime); }
         if (rep.halted) { this.halted = true; break; }
+        // a program stopped at a breakpoint or a step: the live view holds at that instant
+        if (this.mdbg.armed.size) { const dm = this.mdbg.poll(e); if (dm) { this.post(dm, []); if (dm.halt) this.running = false; break; } }
         if (rep.simTime <= 0) break;
       }
       this.drain();
       // more than 0.1 s of wall time behind: drop the backlog (and say so) instead of spiralling
-      if (this.acc > sp * 0.1) { this.acc = 0; this.lag = true; }
-      this.tuneDt(dtw * 1000, covered, performance.now() - t0);
+      if (fast) this.acc = 0;
+      else if (this.acc > sp * 0.1) { this.acc = 0; this.lag = true; }
+      if (!fast) this.tuneDt(dtw * 1000, covered, performance.now() - t0);
       this.dirty = true;
     } else if (this.running) this.drain();
     // one frame per UI animation frame (the UI acks each); if acks stop (UI busy), still deliver samples every 250 ms
     if (this.dirty && (this.acked || now - this.lastPost > 250)) this.postFrame(false);
-    if (!this.running || this.halted) return;
-    if (stale) { this.schedule(false); return; }
+    if ((!this.running && this.mdbg.fast === null) || this.halted) return;
+    if (stale && this.mdbg.fast === null) { this.schedule(false); return; }
     this.schedule(busy);
   }
 }

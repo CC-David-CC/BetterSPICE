@@ -1079,7 +1079,7 @@ export function isNumericParam(type: string, key: string): boolean {
 export function paramNumber(type: string, id: string, key: string, v: unknown): unknown {
   return storedParam(v, isNumericParam(type, key), textParamKeys().has(key), id || type, key);
 }
-const PART_KEYS = new Set(['id', 'type', 'variant', 'pins', 'sliders', 'symbol', 'rot', 'mirror', 'at']);
+const PART_KEYS = new Set(['id', 'type', 'variant', 'pins', 'sliders', 'breakpoints', 'symbol', 'rot', 'mirror', 'at']);
 /** The op with engineering text for numeric parameters stored as numbers (set on a part, add, place_part's p). */
 function numericOp(doc: BscDoc, op: Op): Op {
   const o = op as any;
@@ -1245,6 +1245,12 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         np = { ...part };
         if (op.value && typeof op.value === 'object' && Object.keys(op.value).length) np.sliders = op.value; else delete np.sliders;
         kind = 'meta';
+      } else if (op.key === 'breakpoints') {
+        // MCU debugger breakpoints: code line numbers, part-level next to the code (the live core sends them to the engine)
+        np = { ...part };
+        const ls = Array.isArray(op.value) ? [...new Set((op.value as unknown[]).filter((n): n is number => Number.isInteger(n) && (n as number) > 0))].sort((a, b) => a - b) : [];
+        if (ls.length) np.breakpoints = ls; else delete np.breakpoints;
+        kind = 'meta';
       } else {
         const p = { ...(part.p || {}), [op.key]: op.value };
         if (op.value === undefined || op.value === null) delete p[op.key];
@@ -1335,7 +1341,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
     }
     case 'label': {
       const nd = { ...doc, labels: [...doc.labels, { name: op.name, at: [op.at[0], op.at[1]] as Pt, ...(op.value ? { value: true } : {}), ...(op.dirHand && op.dir ? { dir: op.dir, dirHand: true } : {}) }] };
-      nd.wires = normalizeWires(nd);
+      settle(nd);
       return { doc: nd, summary: `Label ${op.name} at (${op.at[0]}, ${op.at[1]})`, partIds: [], kind: 'topology' };
     }
     case 'power': {
@@ -1364,7 +1370,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const sh: BscSheet = { size: [8, 6], pins: [], ...op.sheet, id } as BscSheet;
       if (sh.doc !== undefined && sh.doc !== null) sh.doc = normalizeChild(sh.doc, `Sheet ${id}`, 0);
       const nd: BscDoc = { ...doc, sheets: [...(doc.sheets || []), sh] };
-      settle(nd);
+      nd.wires = normalizeWires(nd);
       return { doc: nd, summary: `Sheet ${id} (${sh.name})`, partIds: [], kind: 'topology', added: [id] };
     }
     case 'bus': {

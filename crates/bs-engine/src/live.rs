@@ -32,6 +32,9 @@ pub struct Live {
     rescue: bool,
     /// Notes the doctor left before the first `advance` (the starting point needed help): handed out with its report.
     notes: Vec<Diag>,
+    /// Parts with the program debugger armed (`debug`): `advance` stops after a step in which one of them halted. Empty
+    /// (the usual case) costs one length test per step.
+    dbg: Vec<usize>,
 }
 
 /// Scope rows taken inside the step loop, so a row costs a few reads instead of a return to the caller and a refresh of
@@ -241,7 +244,7 @@ impl Live {
         }
         eng.start_tran(live_dt(c));
         eng.ring_note_once = true;
-        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), sampler: None, logic: None, stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new(), fresh_edit: false, rescue: o.rescue, notes };
+        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), sampler: None, logic: None, stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new(), fresh_edit: false, rescue: o.rescue, notes, dbg: Vec::new() };
         l.init_readouts();
         // initial value of every digital channel at t = 0
         l.eng.record_digital();
@@ -291,6 +294,10 @@ impl Live {
             rep.diags.push(d.clone());
             return rep;
         }
+        // a program halted by its debugger holds the circuit where it is until `debug` resumes it
+        if !self.dbg.is_empty() && self.debug_halted().is_some() {
+            return rep;
+        }
         // NaN or negative wall budget: one batch of steps (never an endless loop on `now - s >= NaN`)
         let max_wall_ms = if max_wall_ms >= 0.0 { max_wall_ms } else { 0.0 };
         let t0 = self.eng.t;
@@ -336,6 +343,9 @@ impl Live {
                 w.on_step(&self.eng);
             }
             n += 1;
+            if !self.dbg.is_empty() && self.debug_halted().is_some() {
+                break;
+            }
             if n >= budget {
                 rep.budget_hit = true;
                 break;
@@ -450,6 +460,7 @@ impl Live {
         ne.opts = self.eng.opts.clone();
         self.eng = ne;
         self.stopped = None;
+        self.dbg.clear();
         self.init_readouts();
         self.eng.record_digital();
         Ok(())
@@ -574,6 +585,36 @@ impl Live {
         let (spm, eb) = (self.steps_per_ms, self.explicit_budget);
         *self = Live { clock, steps_per_ms: spm, explicit_budget: eb, ..n };
         Ok(())
+    }
+
+    /// The program debugger of a part (an `mcu` running the MCU language): `cmd` is `{"op": "bp", "lines": [..]}`,
+    /// `{"op": "pause"}`, `{"op": "step"}`, `{"op": "cont"}`, `{"op": "state"}` or `{"op": "off"}`. Returns the state
+    /// (halted, line, variables, pins, buses). A resumed program runs the rest of the present instant at once; its pin
+    /// changes restart the integration as a change in a step does. The live view stops after a step in which an armed
+    /// part halted (`debug_halted`).
+    pub fn debug(&mut self, part: &str, cmd: &serde_json::Value) -> Result<serde_json::Value, Diag> {
+        let Some(pi) = self.circuit.part_index(part) else {
+            return Err(Diag::error(codes::E_PARAM, format!("There is no part {part}."), "Pick an existing part id."));
+        };
+        let eng = &mut self.eng;
+        let Some((state, changed)) = eng.devs[pi].debug(cmd, &eng.x) else {
+            return Err(Diag::error(codes::E_PARAM, format!("{part} has no program to debug."), "Debug an MCU part that runs the MCU language.").with_parts([part.to_string()]));
+        };
+        let armed = state.get("armed").and_then(|v| v.as_bool()).unwrap_or(false);
+        self.dbg.retain(|&i| i != pi);
+        if armed {
+            self.dbg.push(pi);
+        }
+        self.eng.after_device_change(changed);
+        if changed {
+            self.refresh();
+        }
+        Ok(state)
+    }
+
+    /// The first armed part whose program is halted (at a breakpoint or after a step).
+    pub fn debug_halted(&self) -> Option<&str> {
+        self.dbg.iter().find(|&&i| self.eng.devs[i].debug_halted()).map(|&i| self.circuit.parts[i].id.as_str())
     }
 
     /// Text typed into the Console for a part that takes it (a USB-UART bridge sends it on TXD).
@@ -747,6 +788,8 @@ impl Live {
         ne.start_tran(live_dt(c));
         ne.ring_note_once = true;
         self.eng = ne;
+        // new devices: their debugger is off until the caller sets the breakpoints again
+        self.dbg.clear();
         self.circuit = c.clone();
         self.circuit.diags = d;
         self.stopped = None;

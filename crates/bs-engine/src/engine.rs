@@ -1354,6 +1354,24 @@ impl Engine {
         }
     }
 
+    /// A device changed a discrete state outside a step (the MCU debugger resumed a program at the present time): the
+    /// same restart as after `accept` reported a change, so the next step does not integrate across the new edge.
+    /// Also takes the device's diagnostics, Console lines and digital values.
+    pub fn after_device_change(&mut self, changed: bool) {
+        self.collect_dev_diags();
+        self.record_digital();
+        if changed {
+            self.order1 = true;
+            self.npts = 0;
+            let mut hn = self.h.min(self.h_last.max(EVENT_TOL));
+            let nb = self.next_breakpoint();
+            if nb.is_finite() {
+                hn = hn.min(0.1 * (nb - self.t)).max(EVENT_TOL.min(nb - self.t));
+            }
+            self.h = hn.max(self.delmin);
+        }
+    }
+
     fn next_breakpoint(&self) -> f64 {
         let t = self.t;
         let after = t + 1e-15 + t.abs() * 1e-13;
