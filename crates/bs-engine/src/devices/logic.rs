@@ -168,6 +168,26 @@ impl Logic {
         matches!(self.kind, Kind::Dff | Kind::Counter4 | Kind::Jkff | Kind::Tff)
     }
 
+    /// Time of the input crossing that changed the outputs in the step `a.t_prev`..`a.t`, linear between the two
+    /// points: the clock's on a rising edge, else the last input that crossed vdd/2 (`a.t` when none did).
+    fn crossing(&self, a: &AcceptCtx, rising: bool) -> f64 {
+        let vth = 0.5 * self.vdd;
+        let at = |k: usize| -> Option<f64> {
+            let n = self.ins[k];
+            let (p, q) = (a.x_prev.get(n).copied()?, a.x[n]);
+            if (p > vth) == (q > vth) || q == p {
+                return None;
+            }
+            Some(a.t_prev + (a.t - a.t_prev) * ((vth - p) / (q - p)).clamp(0.0, 1.0))
+        };
+        let t = if rising {
+            at(if matches!(self.kind, Kind::Dff | Kind::Jkff | Kind::Tff) { 1 } else { 0 })
+        } else {
+            (0..self.ins.len()).filter_map(at).reduce(f64::max)
+        };
+        t.unwrap_or(a.t).min(a.t)
+    }
+
     fn clk_now(&self, x: &[f64]) -> bool {
         let k = if matches!(self.kind, Kind::Dff | Kind::Jkff | Kind::Tff) { 1 } else { 0 };
         self.bit(x, k)
@@ -210,6 +230,9 @@ impl Device for Logic {
             }
         }
         let mut changed = false;
+        // the edge starts tpd/2 after the input crossing, not after the accepted point that follows it (up to a step,
+        // 1 ns at an event, later); never before the accepted point, whose solution used the old output
+        let mut delay = None;
         for k in 0..self.state.len() {
             if a.dc {
                 changed |= self.state[k] != w[k];
@@ -217,7 +240,8 @@ impl Device for Logic {
                 self.edges[k] = Edge::new(w[k] as u8 as f64, self.tpd);
             } else if w[k] != self.state[k] {
                 self.state[k] = w[k];
-                self.edges[k].go_delayed(a.t, 0.5 * self.tpd, w[k] as u8 as f64);
+                let d = *delay.get_or_insert_with(|| (self.crossing(a, rising) + 0.5 * self.tpd - a.t).max(0.0));
+                self.edges[k].go_delayed(a.t, d, w[k] as u8 as f64);
                 changed = true;
             }
         }
