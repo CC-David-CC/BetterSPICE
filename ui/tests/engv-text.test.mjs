@@ -32,3 +32,10 @@ test('partNum is Part::num: numbers, true / false, text, else the default', () =
   assert.equal(partNum('10k', 1), 1e4); assert.equal(partNum('', 3), 3); assert.equal(partNum('x', 3), 3); assert.equal(partNum(undefined, 3), 3);
   assert.equal(partNum(null, 3), 3); assert.equal(partNum([1], 3), 3);
 });
+test('a part value under 0.1 pF is femto, not zero (a 50 fF capacitor labelled "0 F")', () => {
+  assert.match(engv(5e-14, 'F'), /^50\W*fF$/u);
+  assert.match(engv(2e-15, 'F'), /^2\W*fF$/u);
+  assert.match(engv('50f', 'F'), /^50\W*fF$/u);
+  assert.match(engv(1e-13, 'F'), /^0\.1\W*pF$/u);
+  assert.match(engv(0, 'F'), /^0\W*F$/u);
+});

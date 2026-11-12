@@ -27,7 +27,11 @@ export function engv(v: number | string, unit = ''): string {
   // a value written as text ("10n", "100k": an agent's edit or a hand-written file) is read as the engine reads it, so the
   // schematic shows it instead of "–"; text that is not a number is shown as it is
   if (typeof v === 'string') { const x = engineValue(v); if (!isFinite(x)) return v.trim() || '–'; v = x; }
-  return eng(v, unit, 3).replace(/\.0+(?= )/, '').replace(/(\.\d*?)0+(?= )/, '$1');
+  // a part value below 0.1 pF is femto (a 50 fF parasitic or MEMS capacitor): eng() reads anything under 1e-13 as zero,
+  // right for a measured current or voltage but not for a value somebody typed
+  const a = Math.abs(v);
+  const out = a < 1e-13 && a >= 1e-16 ? (v / 1e-15).toPrecision(3) + TS + 'f' + unit : eng(v, unit, 3);
+  return out.replace(/\.0+(?= )/, '').replace(/(\.\d*?)0+(?= )/, '$1');
 }
 
 /** SI prefix letter -> power of ten. Case matters only for M (mega) vs m (milli); "meg" is mega in any case (SPICE style). */
