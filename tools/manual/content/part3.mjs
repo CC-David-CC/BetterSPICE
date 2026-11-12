@@ -82,6 +82,8 @@ ${bullets([
   'A switching circuit can have edges faster than the engine\'s steps. The moving average then cannot split the loss between the parts. The ledger tests for this, and when a test fails the panel says <i>Not measurable at this timebase</i> with the reason and shows no losses or efficiency. A slower timebase or <b>Instant</b> still works. The flyback example is such a case.',
   'The power on a wire is relative to ground. Transformers and chokes show the power they take as stored change, because their stored energy is not modelled.',
 ])}
+<h3>Heavy circuits and drawing</h3>
+<p>In the desktop app a circuit with 100 parts or more runs the live view natively instead of in WebAssembly, about twice as fast on a 578-part board, with the same frames bit for bit. The status bar then reads <b>Live MNA · native</b>. Smaller circuits and the browser viewer stay on WebAssembly. The schematic is drawn again only when something on it changes (a value, the view, an edit), and the current dots and wire colours draw on the graphics card where it can, with the processor as the fallback.</p>
 <h3>Live look</h3>
 <p>${m('View', 'Live look')} has two entries, <b>New</b> and <b>Classic</b>. New is the default, also on a copy that was updated. The look you pick here is remembered.</p>
 ${pair('live-look-classic', 'The Classic look: colours stretched to this circuit, yellow dots of one size.', 'live-look-new', 'The New look: one voltage scale, dots sized by current.')}
@@ -345,12 +347,12 @@ ${bullets([
 <h3>Threads</h3>
 <p>${m('Simulate', 'Threads')} sets how many processor cores simulations may use: <b>Auto</b> (the default) or a fixed number. Auto uses every core but one, so the window stays responsive while a run goes on. The choice is remembered on this computer. The status bar always shows what may run side by side, for example <b>Steps and tolerance 16 threads</b>, and after a run it says what that run used: <b>Last run 1 thread (a transient goes step by step)</b>, or <b>Last run 5 threads</b> after a parameter step. Hold the pointer over it for the setting and the reason.</p>
 ${tbl(['Run', 'Threads it uses'], [
-  ['Simulate, a transient, AC or DC sweep, an operating point', 'One. Each time step depends on the one before, and a step of a typical circuit takes a few microseconds, less than it costs to hand work to another thread.'],
+  ['Simulate, a transient, AC or DC sweep, an operating point', 'One for the steps, because each time step depends on the one before. A big circuit, whose device load takes more than about 9 µs a step, evaluates its parts on up to 4 threads and adds their contributions in the same order as one thread, so the result is the same to the last bit. A typical circuit stays on one thread: its step takes a few microseconds, less than it costs to hand work to another thread.'],
   ['Parameter step of a circuit without vendor models', 'One worker per value, up to the setting (Auto: all cores but two, because the live simulation keeps one).'],
   ['Parameter step of a circuit with vendor models (desktop app)', 'Its ngspice runs go side by side, up to the setting. Each extra run goes to a hidden ngspice worker process. Circuits that need PSpice still take turns.'],
   ['ngspice device models', 'BSIM3 and BSIM4 MOSFET models are evaluated on up to the setting’s threads inside ngspice. Other models run on one.'],
 ])}
-<p>Results don't depend on the setting: a run on one thread and on many gives the same numbers, in the same order. Set Threads to <b>1</b> to keep the other cores free for something else, for example a long build.</p>
+<p>Results don't depend on the setting: a run on one thread and on many gives the same numbers, in the same order. From 0.5.0 every exp, log, power and sine of the engine comes from one correctly rounded math library, in the desktop app, the command line and the live view alike, so a circuit also gives the same numbers on Windows, Linux and macOS. Processors with AVX2 and FMA take a faster path that gives the same bits. Set Threads to <b>1</b> to keep the other cores free for something else, for example a long build.</p>
 ${tip('Command line.', 'Every <code>bspice</code> command takes <code>--threads auto</code> or <code>--threads N</code>, and the variable <code>BSPICE_THREADS</code> sets the same thing. <code>bspice verify</code> runs its circuits side by side and prints, for example, <i>"Simulated on 23 threads (144 circuits in 0.9 s)"</i> (' + ref('cli#Conventions') + ').')}
 <h3>Auto maximum step</h3>
 <p>Leave <b>max step</b> empty, or type <code>auto</code>, and Simulate picks the step from the circuit. The step is the smallest of these, rounded down to a short number such as 1, 2, 5 or 8 times a power of ten:</p>
@@ -654,6 +656,8 @@ ${fig('ref-kept', 'An RC charge after the capacitor was changed: the first run k
 <h3>Fit Y in the Analysis view</h3>
 <p>With <b>Fit Y</b> on, zooming in time also rescales each pane vertically, so a small part of a large signal fills the pane. The button in the plot toolbar is lit, and a flag in the corner of the plot names the scale in use.</p>
 ${fig('analysis-fit-y', 'A transient zoomed in with the wheel: Fit Y has rescaled the vertical axis to the part of the run in view.', '', { crop: [280, 84, 1000, 890] })}
+<h3>Plot drawing</h3>
+<p>The Analysis plot draws its traces on the graphics card (WebGL2), up to 144 frames a second with 100 traces, from the same minimum and maximum of each pixel column as before, so the picture does not change. ${m('View', 'Plot drawing')} picks <b>Automatic</b> (the default: the graphics card where it works), <b>Graphics card</b> or <b>Processor</b>. Where the card is missing or fails, the processor draws the plot. A big run also needs about 40 % less memory on its way to the plot: its columns are sized up front, and the desktop app sends big pieces compressed when that is faster on the machine.</p>
 <h3>Working with the plot</h3>
 ${tbl(['Action', 'How'], [
   ['Read values', 'Hold the pointer over the plot. A line follows the pointer and a box lists every trace at that point, up to 16.'],

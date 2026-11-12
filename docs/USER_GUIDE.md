@@ -134,6 +134,11 @@ stopped.
   previous unit (1000 ns, then 1.1 µs); type a number in that unit, or a value with a unit
   ("500 ps", "2u") to switch. At ns / ps timebases the live engine's step shrinks to match. The **Current** slider only changes how fast the current dots move (0.01× to 100×, `[` / `]`); **Fit**
   tunes it to the selected part's current, so a quiet branch becomes visible.
+- **Heavy circuits** (100 parts or more) run the live view natively in the desktop app instead of in WebAssembly,
+  about twice as fast on a 578-part board, with the same frames bit for bit; the status bar then says
+  `Live MNA · native`. Smaller circuits and the browser viewer stay on WebAssembly.
+- **Drawing**: the schematic is drawn again only when something on it changes (a value, the view, an edit), and
+  the current dots and wire colours draw on the graphics card where it can, with the processor as the fallback.
 - **Live look** (**View → Live look**): **New** or **Classic**. New is the default (from 0.4.1 also on a copy that
   was updated), and the look you pick here is kept. In **New**, wire colour is one absolute scale, so the same
   voltage always has the same colour and a lighter wire always means a smaller voltage. Positive goes from pale yellow
@@ -311,6 +316,13 @@ default, fits each pane's vertical axis to the zoomed part of the run and follow
 toolbar there toggles cursors and exports the data. In **Split** view (Ctrl+3), clicking a net or part on the
 schematic adds its trace. **Ctrl+F5** runs the last analysis again.
 
+**Plot drawing.** The Analysis plot draws its traces on the graphics card (WebGL2), up to 144 frames a second with
+100 traces, from the same minimum and maximum of each pixel column as before, so the picture is the same.
+**View → Plot drawing** picks **Automatic** (the default: the graphics card where it works), **Graphics card** or
+**Processor**. Where the card is missing or fails, the processor draws the plot. A big run also needs about 40 % less
+memory on its way to the plot: its columns are sized up front, and the desktop app sends big pieces compressed when
+that is faster on the machine.
+
 **Operating point on the schematic.** After an operating point run (F9), tick **Show on schematic** above its table, or
 use **View → Operating point on the schematic**. Every net's DC voltage (ground left out) is written beside its net
 label or along one of its wires, and every two-pin part that carries DC current gets its current with a small arrow in
@@ -348,7 +360,13 @@ kick oscillators** is the saved setting. The live view is not kicked.
 **Threads.** The status bar says what may run in parallel: "Steps and tolerance 16 threads" is what parameter steps,
 Monte Carlo runs and the analysis pool may use. After a run it also says what that run used, such as "Last run 1 thread
 (a transient goes step by step)" or "Last run 5 threads" for a parameter step. One transient uses one core, because each
-time step needs the one before it. **Simulate → Threads** sets the number.
+time step needs the one before it, but a big circuit (one whose device load takes more than about 9 µs a step)
+evaluates its parts on up to 4 threads and adds their contributions in the same order as one thread would, so the
+result is the same to the last bit. **Simulate → Threads** sets the number.
+
+**One math library.** Every exp, log, power and sine of the engine comes from one correctly rounded math library, in
+the desktop app, the command line and the live view alike, so a circuit gives the same numbers on Windows, Linux and
+macOS (from 0.5.0). On processors with AVX2 and FMA it takes a faster path that gives the same bits.
 
 **Integration method.** The Transient tab of the setup has an *Integration method*. *Trapezoidal* is the default and keeps
 the most detail. *Gear* is Gear-2, a variable-step second order method that damps ringing in stiff circuits. *Backward

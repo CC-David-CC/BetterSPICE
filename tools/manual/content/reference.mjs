@@ -266,6 +266,8 @@ ${tbl(['Variable', 'Meaning', 'Default'], [
   ['<code>BSPICE_MODELS</code>', 'Folders, separated by semicolons, searched first for the vendor model library.', 'The repository, %APPDATA%\\BetterSPICE\\models, the working folder.'],
   ['<code>BETTERSPICE_CATALOG</code>', 'The model catalogue folder.', 'ui\\public\\catalog, searched upward.'],
   ['<code>BSPICE_THREADS</code>', 'Threads for bspice and the app’s native engines: <code>auto</code> or a number. 1 is sequential. <code>--threads</code> and the app’s Threads menu override it.', 'auto: every core but one.'],
+  ['<code>BSPICE_LOAD_THREADS</code>', 'Threads for the device load of one run: a number. Without it a run uses up to 4 when its device load takes more than about 9 µs a step, else one. The result is the same on any number.', 'automatic'],
+  ['<code>BSPICE_NO_FMA</code>', '<code>1</code> makes the math library take its plain path on processors with AVX2 and FMA too. The result is the same bits, only slower. For checks.', 'off'],
   ['<code>SPICE_LIB_DIR</code>', 'Where ngspice finds its code models.', 'Set from the ngspice folder.'],
 ])}
 <h3>For debugging</h3>

@@ -7,6 +7,16 @@ export interface Release { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    version: '0.5.0',
+    items: [
+      { title: 'Big boards run faster', text: 'Circuits with 100 or more parts run the live view natively in the desktop app, about twice as fast on a 578-part board, and big circuits load their parts on several cores. Every result stays the same, bit for bit.' },
+      { title: 'One math library everywhere', text: 'The desktop, the command line and the live view share one correctly rounded math library, so a circuit gives the same numbers on Windows, Linux and macOS.' },
+      { title: 'A smoother plot', text: 'The Analysis plot draws its traces on the graphics card, up to 144 frames a second with 100 traces. View > Plot drawing picks the graphics card or the processor, and the processor takes over where the card cannot.' },
+      { title: 'A quieter window', text: 'The schematic is drawn again only when something on it changes, and the current dots draw on the graphics card, so the app uses far less of the machine while it runs.' },
+      { title: 'Big results in less memory', text: 'A big Simulate run needs about 40 % less memory on the way to the plot, and Simulate shows every run as numbered steps, from setup to wrapping up.' },
+    ],
+  },
+  {
     version: '0.4.2',
     items: [
       { title: 'Every step of a big run', text: 'Simulate keeps every signal at every step, gigabytes too. Keep less, before a big run, keeps the probes at every step and thins the rest only when you choose it.' },
