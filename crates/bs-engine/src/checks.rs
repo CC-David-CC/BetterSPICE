@@ -9,6 +9,15 @@ use crate::params;
 /// Warning: a floating island that is normal on real boards (isolated ground, open connector).
 pub const W_FLOATING_NET: &str = "W_FLOATING_NET";
 
+/// Warning: after the operating point, a node whose total small-signal conductance to everything else is below
+/// [`LEAKAGE_G`]: only leakage (or the gmin shunts) sets its voltage, so the value is not reliable.
+pub const W_LEAKAGE_NODE: &str = "W_LEAKAGE_NODE";
+
+/// Conductance (S) under which a node counts as set by leakage only. gmin is 1e-12 S (ngspice's too), so a node held
+/// by gmin alone sits 100 times under it. 1e-10 S is a 10 GOhm resistor: any resistor a designer places (even the
+/// 1 GOhm the fix suggests) is above it, and the leakage of an off junction or an off MOSFET (pS to tens of pS) below.
+pub const LEAKAGE_G: f64 = 1e-10;
+
 /// Pin index meaning "internally tied to ground" in DC groups.
 pub const GND: usize = usize::MAX;
 
@@ -628,4 +637,136 @@ fn fix_for_floating(c: &Circuit, n: usize) -> String {
         }
     }
     format!("Add a resistor from net {} to ground.", c.net_name(n))
+}
+
+/// Nets with no DC path to ground through conductive elements (the pre-check reports those; the leakage check skips them).
+fn nets_without_dc_path(c: &Circuit) -> Vec<bool> {
+    let nn = c.nets.len();
+    let mut parent: Vec<usize> = (0..nn).collect();
+    fn find(p: &mut [usize], mut k: usize) -> usize {
+        while p[k] != k {
+            p[k] = p[p[k]];
+            k = p[k];
+        }
+        k
+    }
+    for p in &c.parts {
+        for gr in dc_info(p).groups {
+            let nets: Vec<usize> = gr.iter().map(|&k| if k == GND { 0 } else { p.nets[k] }).collect();
+            for w in nets.windows(2) {
+                let (a, b) = (find(&mut parent, w[0]), find(&mut parent, w[1]));
+                if a != b {
+                    parent[a.max(b)] = a.min(b);
+                }
+            }
+        }
+    }
+    let r0 = find(&mut parent, 0);
+    (0..nn).map(|n| find(&mut parent, n) != r0).collect()
+}
+
+/// Groups of nets (with the group's DC conductance to the rest of the circuit, in S) that the engine's accepted
+/// operating point leaves to leakage: the conductance between the group and everything else is under `thr`.
+///
+/// The linearised DC matrix is read as a graph over all unknowns (nets, internal nodes, branch currents). Entries of
+/// at least `thr` join two unknowns into one group (a MOSFET's source resistance joins the net to its internal source
+/// node, a voltage source joins its two nets). What is left connecting a group to the rest is the sum of all matrix
+/// entries in the group's rows: for a conductance network that is exactly the group's conductance to ground, and the
+/// source terms of a floating voltage source cancel. A group under `thr` is held by leakage (and gmin) only.
+/// Call after `Engine::op`.
+pub fn weak_nodes(c: &Circuit, e: &mut crate::engine::Engine, thr: f64) -> Vec<(Vec<usize>, f64)> {
+    let Ok((g, _)) = e.linearize() else { return Vec::new() };
+    let nn = c.nets.len();
+    let nu = e.n_unknowns() + 1;
+    if e.nnodes < nn || nu < nn {
+        return Vec::new();
+    }
+    let pos = &e.pattern().pos;
+    let mut parent: Vec<usize> = (0..nu).collect();
+    fn find(p: &mut [usize], mut k: usize) -> usize {
+        while p[k] != k {
+            p[k] = p[p[k]];
+            k = p[k];
+        }
+        k
+    }
+    // conductance part: node rows, node and internal-node columns. A current unknown's row is a voltage equation, so
+    // its entries at node columns count per branch (a source tied to ground gives 1, a floating one cancels to 0)
+    let mut rowsum = vec![0.0f64; nu];
+    for (h, &(r, col)) in pos.iter().enumerate().skip(1) {
+        if r >= nu || col >= nu || r == 0 || col == 0 {
+            continue;
+        }
+        if !e.unk[col].is_current {
+            rowsum[r] += g[h];
+        }
+        if r != col && g[h].abs() >= thr {
+            let (a, b) = (find(&mut parent, r), find(&mut parent, col));
+            if a != b {
+                parent[a.max(b)] = a.min(b);
+            }
+        }
+    }
+    let mut tie = vec![0.0f64; nu];
+    for k in 1..nu {
+        let r = find(&mut parent, k);
+        // a node row adds its (signed) conductance sum to the group; a branch row adds the size of its own sum
+        tie[r] += if e.unk[k].is_current { 0.0 } else { rowsum[k] };
+    }
+    let mut branch = vec![0.0f64; nu];
+    for k in 1..nu {
+        if e.unk[k].is_current {
+            let r = find(&mut parent, k);
+            branch[r] += rowsum[k].abs();
+        }
+    }
+    for k in 1..nu {
+        tie[k] = tie[k].abs() + branch[k];
+    }
+    let nodc = nets_without_dc_path(c);
+    let mut groups: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for n in 1..nn {
+        if nodc[n] || c.nets[n].pins.len() < 2 {
+            continue;
+        }
+        let r = find(&mut parent, n);
+        if tie[r] < thr {
+            groups.entry(r).or_default().push(n);
+        }
+    }
+    groups.into_iter().map(|(r, nets)| (nets, tie[r])).collect()
+}
+
+/// The `W_LEAKAGE_NODE` warnings for the groups `weak_nodes` found, with the operating-point voltages.
+pub fn leakage_diags(c: &Circuit, weak: &[(Vec<usize>, f64)], v: &[f64]) -> Vec<Diag> {
+    weak.iter()
+        .map(|(nets, _)| {
+            let first = nets[0];
+            let who = if nets.len() == 1 {
+                c.net_desc(first)
+            } else {
+                let others: Vec<String> = nets[1..].iter().map(|&n| c.net_name(n).to_string()).collect();
+                format!("{} and nets {}", c.net_desc(first), others.join(", "))
+            };
+            let msg = format!(
+                "{who} {} under {} to every other node at the operating point ({:.4} V), so {} set by leakage only.",
+                if nets.len() == 1 { "has a conductance of" } else { "have a conductance of" },
+                crate::diag::eng(LEAKAGE_G, "S"),
+                v.get(first).copied().unwrap_or(0.0),
+                if nets.len() == 1 { "its voltage is" } else { "their voltage is" }
+            );
+            let fix = format!(
+                "Its voltage is set by leakage only: add the real leakage (for example 1 GOhm from net {} to ground or to the supply) if the value matters.",
+                c.net_name(first)
+            );
+            let (mut parts, mut at) = (Vec::new(), Vec::new());
+            for &n in nets {
+                parts.extend(c.net_parts(n));
+                at.extend(c.net_points(n));
+            }
+            parts.sort();
+            parts.dedup();
+            Diag::warning(W_LEAKAGE_NODE, msg, fix).with_parts(parts).with_at(at)
+        })
+        .collect()
 }

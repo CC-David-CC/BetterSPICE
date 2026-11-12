@@ -328,6 +328,7 @@ pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Resul
 pub fn series_names(c: &Circuit) -> Vec<String> {
     let mut v: Vec<String> = (1..c.nets.len()).map(|n| format!("V({})", c.nets[n].name)).collect();
     v.extend(current_names(c).into_iter().map(|(_, _, name)| name));
+    leakage_note(c, &mut e);
     v
 }
 
@@ -343,6 +344,16 @@ pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Op
 /// is still drawn). The second Waves is that copy, with its own time axis: "All signals" of a run too long to hold every
 /// signal at every step.
 pub fn tran_thin(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option<&[bool]>, buckets: usize) -> Result<(Waves, Option<Waves>), Vec<Diag>> {
+/// Add `W_LEAKAGE_NODE` warnings for nodes the operating point leaves to leakage alone (see `checks::weak_nodes`).
+fn leakage_note(c: &Circuit, e: &mut Engine) {
+    let weak = crate::checks::weak_nodes(c, e, crate::checks::LEAKAGE_G);
+    if !weak.is_empty() {
+        let v = e.node_v();
+        let d = crate::checks::leakage_diags(c, &weak, &v);
+        e.diags.extend(d);
+    }
+}
+
     let secs = crate::doctor::stopwatch();
     let first = tran_once(c, stop, max_step, o, keep, buckets);
     let took = secs();
@@ -448,6 +459,15 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
     if !needs_uic(c) {
         record(&e, &mut w, &mut pin_i)?;
         if let Some(th) = thin.as_mut() {
+        // the leakage check linearises the circuit, which can disturb the device state a transient starts from:
+        // it runs on a second engine's operating point
+        if let Ok(mut e2) = engine(c, o) {
+            if e2.op().is_ok() {
+                leakage_note(c, &mut e2);
+                let ds: Vec<Diag> = e2.diags.drain(..).filter(|d| d.code == crate::checks::W_LEAKAGE_NODE).collect();
+                e.diags.extend(ds);
+            }
+        }
             th.add(&e, nn, &cur, &pin_i);
         }
     }
