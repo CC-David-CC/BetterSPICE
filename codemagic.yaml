@@ -1,0 +1,174 @@
+# The Mac build on Codemagic (Apple Silicon M2): the same steps as .github/workflows/macos.yml, started by hand in the
+# Codemagic web app (no triggers), so the free monthly minutes are only spent when the owner asks for a Mac build.
+# Builds the app (.app, .dmg), the Full installer (.pkg: the app in /Applications and the vendor model library in
+# /Library/Application Support/BetterSPICE/models), installs the .pkg on the build machine and simulates a vendor model
+# from it. The packages go to the private "mac-builds" pre-release; the owner's PC checks them and adds them to the real
+# release with scripts/release/release.py, so the signing key and the read token are never on Codemagic.
+#
+# One-time setup in Codemagic (codemagic.io, Apps > Add application > GitHub > this repo, "codemagic.yaml"):
+#   Teams > Global variables and secrets (or the app's Environment variables): a group named `github` with the secret
+#   GH_TOKEN = a GitHub fine-grained token for this repo only, Contents: Read and write (it downloads the catalog and the
+#   model library from the build-inputs release and uploads the packages to mac-builds).
+# Start a build: Start new build > workflow "macOS build" > branch main. Optional variables when starting it:
+#   RUN_TESTS=true    the engine tests (about 12 minutes more)
+#   UPDATE_TEST=true  install an older build and let it update itself from the newest published release (about 8 minutes)
+workflows:
+  macos-build:
+    name: macOS build
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      groups:
+        - github
+      vars:
+        GH_REPO: arwidcool/BetterSPICE
+        RUN_TESTS: "false"
+        UPDATE_TEST: "false"
+        CI: "true"
+      node: 22
+      xcode: latest
+    cache:
+      cache_paths:
+        - $HOME/.cargo/registry/index
+        - $HOME/.cargo/registry/cache
+        - $HOME/.cargo/bin
+        - $CM_BUILD_DIR/vendor/ngspice/bin
+        - $CM_BUILD_DIR/target
+    scripts:
+      - name: Tools (Rust with the WASM target, the GitHub command line)
+        script: |
+          git config --global init.defaultBranch main
+          if ! command -v rustup > /dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          . "$HOME/.cargo/env"
+          echo "PATH=$HOME/.cargo/bin:$PATH" >> "$CM_ENV"
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+          rustc -V
+          command -v gh > /dev/null || brew install gh
+          gh --version | head -1
+          node -v
+      - name: ngspice (built once, kept in the cache until its build script changes)
+        script: |
+          H=$(shasum -a 256 scripts/installer/build-ngspice-macos.sh | cut -c1-16)
+          if [ -f vendor/ngspice/bin/.built-47-$H ]; then
+            echo "ngspice from the cache"
+          else
+            rm -rf vendor/ngspice/bin
+            bash scripts/installer/build-ngspice-macos.sh vendor/ngspice/bin 3
+            touch vendor/ngspice/bin/.built-47-$H
+          fi
+      - name: The current catalog (not in git, kept on the private build-inputs release)
+        script: |
+          T=$(mktemp -d)
+          gh release download build-inputs -R "$GH_REPO" -p catalog.tar.gz -D "$T"
+          rm -rf ui/public/catalog
+          tar xzf "$T/catalog.tar.gz" -C ui/public
+          ls ui/public/catalog | wc -l
+      - name: An empty update.json (the read token never goes in a package)
+        script: |
+          mkdir -p target/update-stage
+          printf '{"repo":"arwidcool/BetterSPICE","token":""}' > target/update-stage/update.json
+      - name: Compile the command line
+        script: cargo build --release -p bs-cli
+      - name: Engine tests
+        script: |
+          if [ "$RUN_TESTS" = "true" ]; then
+            cargo test --release -p bs-update -p bs-ngspice -p bs-engine --no-fail-fast
+          else
+            echo "skipped (start the build with RUN_TESTS=true to run them)"
+          fi
+      - name: UI packages
+        script: cd ui && npm ci --no-audit --no-fund
+      - name: Build the app, .app and .dmg
+        script: cd src-tauri && ../ui/node_modules/.bin/tauri build --config tauri.bundle.json --config tauri.update.json
+      - name: Check the bundle, and start the real app
+        script: |
+          APP=$(ls -d target/release/bundle/macos/*.app)
+          du -sh "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          test -f "$APP/Contents/Resources/vendor/ngspice/bin/libngspice.dylib"
+          "$APP/Contents/MacOS/bspice" --version
+          mkdir -p shots
+          "$APP/Contents/MacOS/betterspice" > shots/app.log 2>&1 &
+          PID=$!
+          sleep 20
+          kill -0 $PID && echo "the app is still running after 20 s"
+          screencapture -x shots/app.png || echo "no screen capture on this machine"
+          kill $PID || true
+      - name: The Full installer (.pkg), with the model library
+        script: |
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          T=$(mktemp -d)
+          gh release download build-inputs -R "$GH_REPO" -p BetterSPICE-Model-Library.zip -D "$T"
+          ROOT="$T/full"
+          LIB="$ROOT/Library/Application Support/BetterSPICE"
+          mkdir -p "$ROOT/Applications" "$LIB" "$T/m"
+          cp -R target/release/bundle/macos/BetterSPICE.app "$ROOT/Applications/"
+          # Python, not ditto or unzip: ditto takes the 54 __MACOSX/._* files in some vendor archives for resource forks and
+          # drops them, and Apple's unzip cannot make the 3000 UTF-8 names
+          python3 -c "
+          import zipfile, sys
+          zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$T/BetterSPICE-Model-Library.zip" "$T/m"
+          mv "$T/m/models" "$LIB/models"
+          chmod -R a+rX "$LIB"
+          echo "model library: $(find "$LIB/models" -type f | wc -l | tr -d ' ') files, $(du -sh "$LIB/models" | cut -f1)"
+          # every file of the zip is on disk under its own name (3000 names are not ASCII, such as µ)
+          python3 -c "
+          import zipfile, os, sys, unicodedata
+          z = zipfile.ZipFile(sys.argv[1]); base = sys.argv[2]
+          names = [n for n in z.namelist() if not n.endswith('/')]
+          miss = [n for n in names if not (os.path.isfile(os.path.join(base, n[len('models/'):])) or os.path.isfile(os.path.join(base, unicodedata.normalize('NFD', n[len('models/'):]))))]
+          print(len(names), 'files in the zip,', len(miss), 'missing on disk', miss[:5])
+          sys.exit(1 if miss else 0)" "$T/BetterSPICE-Model-Library.zip" "$LIB/models"
+          pkgbuild --analyze --root "$ROOT" "$T/comp.plist"
+          # the app stays where the installer puts it, even if another copy exists elsewhere on the Mac
+          python3 -c "
+          import plistlib, sys
+          p = sys.argv[1]; c = plistlib.load(open(p, 'rb'))
+          for b in c: b['BundleIsRelocatable'] = False; print('bundle', b.get('RootRelativeBundlePath'))
+          plistlib.dump(c, open(p, 'wb'))" "$T/comp.plist"
+          mkdir -p dist
+          pkgbuild --root "$ROOT" --component-plist "$T/comp.plist" --identifier app.betterspice.full --version "$V" --install-location / "dist/BetterSPICE-$V-macOS-arm64-Full.pkg"
+          ls -la dist
+      - name: Install the Full installer here, and simulate a vendor model from its library
+        script: |
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          sudo installer -pkg "dist/BetterSPICE-$V-macOS-arm64-Full.pkg" -target /
+          ls /Applications/BetterSPICE.app/Contents/MacOS
+          echo "installed library: $(find "/Library/Application Support/BetterSPICE/models" -type f | wc -l | tr -d ' ') files"
+          node tools/qa/vendor-follower.cjs /Applications/BetterSPICE.app/Contents/MacOS/bspice | tee shots/vendor.txt
+          grep -q "RESULT V(OUT) final=1.0001127" shots/vendor.txt
+      - name: Update test, an older build updates itself from the newest release
+        script: |
+          if [ "$UPDATE_TEST" != "true" ]; then echo "skipped (start the build with UPDATE_TEST=true to run it)"; exit 0; fi
+          export BS_UPDATE_TOKEN="$GH_TOKEN"
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          OLD=0.2.1
+          sed -i '' "s/^version = \"$V\"/version = \"$OLD\"/" Cargo.toml
+          sed -i '' "s/\"version\": \"$V\"/\"version\": \"$OLD\"/" src-tauri/tauri.conf.json
+          (cd src-tauri && ../ui/node_modules/.bin/tauri build --bundles app --config tauri.bundle.json --config tauri.update.json 2>&1 | tail -3)
+          git checkout -- Cargo.toml Cargo.lock src-tauri/tauri.conf.json
+          INST="$HOME/Applications/BetterSPICE.app"
+          mkdir -p "$HOME/Applications"; rm -rf "$INST"
+          cp -R target/release/bundle/macos/BetterSPICE.app "$HOME/Applications/"
+          LOG=$PWD/shots/update-test.txt; rm -f "$LOG"
+          BS_UPDATE_AUTOTEST=$LOG "$INST/Contents/MacOS/betterspice" > shots/update-app.log 2>&1 &
+          for i in $(seq 1 60); do grep -q "restarted as" "$LOG" 2>/dev/null && break; grep -q "^failed" "$LOG" 2>/dev/null && break; sleep 5; done
+          cat "$LOG" || true
+          echo "installed now: $(defaults read "$INST/Contents/Info" CFBundleShortVersionString)"
+          codesign --verify --deep --strict "$INST" && echo "signature of the updated app holds"
+          pkill -f "$INST/Contents/MacOS/betterspice" || true
+          grep -q "restarted as" "$LOG"
+      - name: Packages to the private mac-builds pre-release
+        script: |
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          tar czf "dist/BetterSPICE-$V-macOS-arm64.app.tar.gz" -C target/release/bundle/macos BetterSPICE.app
+          cp target/release/bundle/dmg/*.dmg "dist/BetterSPICE-$V-macOS-arm64.dmg"
+          (cd dist && shasum -a 256 * | tee SHA256SUMS.txt)
+          gh release view mac-builds -R "$GH_REPO" > /dev/null 2>&1 || gh release create mac-builds -R "$GH_REPO" --prerelease --title "Mac builds (not a release)" --notes "Packages from the Mac workflow, before the owner's PC checks them and adds them to a release."
+          gh release upload mac-builds -R "$GH_REPO" dist/* --clobber
+    artifacts:
+      - dist/*
+      - shots/*
