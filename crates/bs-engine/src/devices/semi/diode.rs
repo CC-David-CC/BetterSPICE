@@ -505,7 +505,9 @@ impl DiodeModel {
         let gen_rec = |v: f64| -> (f64, f64) {
             // recombination generation factor and its derivative
             let t1 = (1.0 - v / t.tjctpot).cr_powi(2) + 0.005;
-            (t1.cr_powf(t.tgrad / 2.0), -t.tgrad * (1.0 - v / t.tjctpot) * t1.cr_powf(t.tgrad / 2.0 - 1.0))
+            // t1^(m/2) and t1^(m/2 - 1) with one logarithm of t1: the same bits as two `cr_powf` calls
+            let (p0, p1) = crate::math::powf2(t1, t.tgrad / 2.0, t.tgrad / 2.0 - 1.0);
+            (p0, -t.tgrad * (1.0 - v / t.tjctpot) * p1)
         };
         let (mut cdb, mut gdb);
         if vd >= -3.0 * vte {

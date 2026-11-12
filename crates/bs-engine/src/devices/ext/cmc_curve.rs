@@ -618,7 +618,9 @@ impl LiCurve {
     pub fn lambda(&self, i: f64) -> (f64, f64) {
         let x = i / self.i0;
         let q = 1.0 + x.abs().cr_powf(self.n);
-        (self.ls * i + (self.l0 - self.ls) * self.i0 * x / q.cr_powf(1.0 / self.n), self.ls + (self.l0 - self.ls) * q.cr_powf(-(self.n + 1.0) / self.n))
+        // q^(1/n) and q^(-(n+1)/n) with one logarithm of q: the same bits as two `cr_powf` calls
+        let (q_1n, q_dl) = crate::math::powf2(q, 1.0 / self.n, -(self.n + 1.0) / self.n);
+        (self.ls * i + (self.l0 - self.ls) * self.i0 * x / q_1n, self.ls + (self.l0 - self.ls) * q_dl)
     }
 }
 

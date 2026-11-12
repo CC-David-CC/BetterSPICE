@@ -120,7 +120,7 @@ pub use logs::{
     f_log, f_log1p, f_log1pf, f_log1pmx, f_log1pmxf, f_log2, f_log2f, f_log2p1, f_log2p1f, f_log10,
     f_log10f, f_log10p1, f_log10p1f, f_logf, f_logit, f_logitf, log, logf,
 };
-pub use pow::{f_pow, pow};
+pub use pow::{f_pow, f_pow2, pow};
 pub use powf::{dirty_powf, f_powf, powf};
 pub use rounding::{ceil, ceilf};
 pub use rounding::{floor, floorf};

@@ -399,8 +399,9 @@ impl Model {
         let x = im / self.i0;
         let n = self.knee;
         let q = 1.0 + x.abs().cr_powf(n);
-        let h = x / q.cr_powf(1.0 / n);
-        let dh = q.cr_powf(-(n + 1.0) / n);
+        // q^(1/n) and q^(-(n+1)/n) with one logarithm of q: the same bits as two `cr_powf` calls
+        let (q_1n, dh) = crate::math::powf2(q, 1.0 / n, -(n + 1.0) / n);
+        let h = x / q_1n;
         (self.l_sat * im + self.lam_c * h, self.l_sat + (self.lm - self.l_sat) * dh)
     }
 

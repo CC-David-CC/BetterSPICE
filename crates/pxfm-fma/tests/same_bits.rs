@@ -79,3 +79,27 @@ fn pow_and_hypot_agree() {
         assert!(same(d::hypot(x, y), p::f_hypot(x, y)), "hypot({x:e}, {y:e})");
     }
 }
+
+#[test]
+fn pow2_is_two_pows() {
+    // on every CPU: pow2 must give the bits of two separate pow calls on the same path (the FMA copy shares the
+    // logarithm of x; FMA against plain is pow_and_hypot_agree)
+    let mut r = R(0x5151_2026);
+    let sp = [0.0, -0.0, 1.0, -1.0, 2.0, -2.0, 0.5, -0.5, 3.0, f64::INFINITY, f64::NEG_INFINITY, f64::NAN, 1e300, -1e-300];
+    for _ in 0..N {
+        let (x, y1, y2) = match r.n() % 5 {
+            0 => (f64::from_bits(r.n()), f64::from_bits(r.n()), f64::from_bits(r.n())),
+            1 => {
+                // the transformer core: q = 1 + |x|^n, q^(1/n) and q^(-(n+1)/n)
+                let n = 0.5 + r.u() * 20.0;
+                let x = ((r.u() * 2.0 - 1.0) * 40.0).exp2();
+                (1.0 + d::pow(x, n), 1.0 / n, -(n + 1.0) / n)
+            }
+            2 => (sp[(r.n() % 14) as usize], sp[(r.n() % 14) as usize], (r.u() * 2.0 - 1.0) * 10.0),
+            3 => (-(r.u() * 100.0), ((r.n() % 41) as f64 - 20.0), ((r.n() % 41) as f64 - 20.0) * 0.5),
+            _ => (r.u() * 100.0, sp[(r.n() % 14) as usize], (r.u() * 2.0 - 1.0) * 1e3),
+        };
+        let (a, b) = d::pow2(x, y1, y2);
+        assert!(same(a, d::pow(x, y1)) && same(b, d::pow(x, y2)), "pow2({x:e}, {y1:e}, {y2:e})");
+    }
+}

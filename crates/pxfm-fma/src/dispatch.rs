@@ -107,6 +107,27 @@ one!(/// ln(1 + x)
     ln_1p, f_log1p);
 two!(/// x^y (pxfm's special cases)
     pow, f_pow);
+/// (x^y1, x^y2): the bits of `(pow(x, y1), pow(x, y2))`. The FMA copy computes the logarithm of a shared base once
+/// (`f_pow2`); the plain path makes the two calls.
+#[inline]
+pub fn pow2(x: f64, y1: f64, y2: f64) -> (f64, f64) {
+    #[cfg(target_arch = "x86_64")]
+    {
+        #[target_feature(enable = "avx2,fma")]
+        unsafe fn v3(x: f64, y1: f64, y2: f64) -> (f64, f64) {
+            crate::f_pow2(x, y1, y2)
+        }
+        if cpu::fma() {
+            // SAFETY: the CPU has AVX2 and FMA (checked once in `cpu::detect`).
+            return unsafe { v3(x, y1, y2) };
+        }
+    }
+    #[inline(never)]
+    fn plain(x: f64, y1: f64, y2: f64) -> (f64, f64) {
+        (pxfm::f_pow(x, y1), pxfm::f_pow(x, y2))
+    }
+    plain(x, y1, y2)
+}
 one!(/// sin x
     sin, f_sin);
 one!(/// cos x

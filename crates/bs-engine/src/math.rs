@@ -63,6 +63,19 @@ pub fn powf(x: f64, y: f64) -> f64 {
     D::pow(x, y)
 }
 
+/// `(powf(x, y1), powf(x, y2))`, the same bits, with one logarithm of `x` when both take pow's general path (on the
+/// FMA path; the plain path makes the two calls).
+#[inline]
+pub fn powf2(x: f64, y1: f64, y2: f64) -> (f64, f64) {
+    if x == 1.0 {
+        return (1.0, 1.0);
+    }
+    if y1 == 0.0 || y2 == 0.0 {
+        return (powf(x, y1), powf(x, y2));
+    }
+    D::pow2(x, y1, y2)
+}
+
 /// x^n, correctly rounded: `powf(x, n)`. 0, 1, 2 and -1 take the exact short cut (one rounding at most, so the same
 /// bits). `f64::powi` itself differs by platform: the Windows build calls the C library's pow, the others multiply
 /// by repeated squaring (up to several units in the last place off).

@@ -124,6 +124,54 @@ fn f_powi_hard(x: f64, y: f64) -> f64 {
 /// max found ULP 0.5
 #[inline(always)]
 pub fn f_pow(x: f64, y: f64) -> f64 {
+    let mut go = None;
+    let early = f_pow_pre(x, y, &mut go);
+    match go {
+        None => early,
+        Some((x, y, s)) => {
+            // approximate log(x)
+            let (l, cancel) = pow_log_1(x);
+            f_pow_fin(x, y, s, l, cancel)
+        }
+    }
+}
+
+/// Added for BetterSPICE: `(f_pow(x, y1), f_pow(x, y2))` with one `pow_log_1(x)` when both take the general path
+/// with the same base. `pow_log_1` depends on its argument only, so the bits are those of the two separate calls.
+#[inline(always)]
+pub fn f_pow2(x: f64, y1: f64, y2: f64) -> (f64, f64) {
+    let (mut g1, mut g2) = (None, None);
+    let e1 = f_pow_pre(x, y1, &mut g1);
+    let e2 = f_pow_pre(x, y2, &mut g2);
+    match (g1, g2) {
+        (Some((x1, y1, s1)), Some((x2, y2, s2))) if x1.to_bits() == x2.to_bits() => {
+            let (l, cancel) = pow_log_1(x1);
+            (f_pow_fin(x1, y1, s1, l, cancel), f_pow_fin(x2, y2, s2, l, cancel))
+        }
+        _ => {
+            let r1 = match g1 {
+                None => e1,
+                Some((x, y, s)) => {
+                    let (l, cancel) = pow_log_1(x);
+                    f_pow_fin(x, y, s, l, cancel)
+                }
+            };
+            let r2 = match g2 {
+                None => e2,
+                Some((x, y, s)) => {
+                    let (l, cancel) = pow_log_1(x);
+                    f_pow_fin(x, y, s, l, cancel)
+                }
+            };
+            (r1, r2)
+        }
+    }
+}
+
+/// The special cases of `f_pow` (BetterSPICE: split out of `f_pow`, unchanged): returns the result, or sets `go` to
+/// the base, exponent and sign that take the general path (`pow_log_1` then `f_pow_fin`).
+#[inline(always)]
+fn f_pow_pre(x: f64, y: f64, go: &mut Option<(f64, f64, f64)>) -> f64 {
     let mut y = y;
     let x_sign = x.is_sign_negative();
     let y_sign = y.is_sign_negative();
@@ -420,8 +468,14 @@ pub fn f_pow(x: f64, y: f64) -> f64 {
         }
     }
 
-    // approximate log(x)
-    let (mut l, cancel) = pow_log_1(x);
+    *go = Some((x, y, s));
+    0.0
+}
+
+/// The general path of `f_pow` after `pow_log_1(x)` (BetterSPICE: split out of `f_pow`, unchanged).
+#[inline(always)]
+fn f_pow_fin(x: f64, y: f64, s: f64, l: DoubleDouble, cancel: bool) -> f64 {
+    let mut l = l;
 
     /* We should avoid a spurious underflow/overflow in y*log(x).
     Underflow: for x<>1, the smallest absolute value of log(x) is obtained
