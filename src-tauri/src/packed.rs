@@ -98,13 +98,21 @@ pub fn pack_cols(v: &Value, mut cols: Vec<Vec<f64>>) -> Vec<u8> {
 static PENDING: Mutex<Option<HashMap<u64, Vec<u8>>>> = Mutex::new(None);
 static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
-/// A buffer too big for one reply is kept here and a ticket goes back instead (a newer one drops the older).
+/// Most tickets kept at once.
+const MAX_TICKETS: usize = 16;
+
+/// A buffer too big for one reply is kept here and a ticket goes back instead.
 fn ticket(bytes: Vec<u8>) -> Vec<u8> {
     let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let len = bytes.len() as u64;
     let mut g = PENDING.lock().unwrap_or_else(|e| e.into_inner());
     let m = g.get_or_insert_with(HashMap::new);
-    m.clear();
+    // parallel runs (a parameter step) each have a ticket the page is still fetching: keep them, and only drop the
+    // oldest ones when more than MAX_TICKETS wait (a page that never fetched its piece)
+    while m.len() >= MAX_TICKETS {
+        let Some(oldest) = m.keys().min().copied() else { break };
+        m.remove(&oldest);
+    }
     m.insert(id, bytes);
     let mut t = Vec::with_capacity(24);
     t.extend_from_slice(b"BSPC");
@@ -299,5 +307,158 @@ mod tests {
         let header_len = u32::from_le_bytes(b[4..8].try_into().unwrap()) as usize;
         assert!(header_len < 400, "long arrays left the header: {header_len}");
         assert!(b.len() < serde_json::to_vec(&v).unwrap().len());
+    }
+
+    // ---- bc-rust: the scoped (desktop) result against the plain one, for real examples ----
+
+    fn first_diff(a: &Value, b: &Value, at: &str) -> Option<String> {
+        match (a, b) {
+            (Value::Object(x), Value::Object(y)) => {
+                for (k, v) in x {
+                    match y.get(k) {
+                        Some(w) => { if let Some(d) = first_diff(v, w, &format!("{at}.{k}")) { return Some(d); } }
+                        None => return Some(format!("{at}.{k} missing in packed")),
+                    }
+                }
+                y.keys().find(|k| !x.contains_key(*k)).map(|k| format!("{at}.{k} only in packed"))
+            }
+            (Value::Array(x), Value::Array(y)) => {
+                if x.len() != y.len() { return Some(format!("{at} length {} vs {}", x.len(), y.len())); }
+                x.iter().zip(y).enumerate().find_map(|(i, (v, w))| first_diff(v, w, &format!("{at}[{i}]")))
+            }
+            // short arrays stay JSON text in the header, and serde_json's default parser is off by 1 ulp on some
+            // numbers (the page's JSON.parse is exact), so numbers compare to 4 ulp; columns are binary and exact
+            (Value::Number(x), Value::Number(y)) => {
+                let (x, y) = (x.as_f64().unwrap_or(f64::NAN), y.as_f64().unwrap_or(f64::NAN));
+                ((x - y).abs() > 4.0 * f64::EPSILON * x.abs().max(y.abs())).then(|| format!("{at}: plain {x} vs packed {y}"))
+            }
+            _ => (a != b).then(|| format!("{at}: plain {a} vs packed {b}")),
+        }
+    }
+
+    fn nan_cols(cols: &[Vec<f64>]) -> usize {
+        cols.iter().map(|c| c.iter().filter(|x| x.is_nan()).count()).sum()
+    }
+
+    /// (example, analysis, extra params, cap on the stop time in steps of maxStep). Paths are relative to src-tauri.
+    fn example_cases() -> Vec<(&'static str, &'static str, Value)> {
+        let ac = json!({"source": "V1", "fStart": 10, "fStop": 100000, "ppd": 10});
+        let dc = json!({"source": "V1", "start": 0, "stop": 5, "step": 0.05});
+        vec![
+            ("basics/rc-charge", "tran", json!({})),
+            ("basics/rlc-damping-comparison", "tran", json!({})),
+            ("basics/lc-tank", "tran", json!({})),
+            ("oscillators/555-astable", "tran", json!({})),
+            ("switching-converters/boost-5v-to-12v", "tran", json!({})),
+            ("diode-circuits/bridge-rectifier-filtered", "tran", json!({})),
+            ("mixed-signal/deadtime-half-bridge", "tran", json!({})),
+            ("transistor-amplifiers/bjt-bias-fixed-vs-divider", "tran", json!({})),
+            ("filters/active-high-pass", "ac", ac.clone()),
+            ("audio/speaker-crossover-lc-2way", "ac", ac),
+            ("basics/voltage-divider", "dc", dc.clone()),
+            ("diode-circuits/bridge-rectifier-filtered", "dc", dc),
+            ("basics/voltage-divider", "op", json!({})),
+            ("transistor-amplifiers/bjt-bias-fixed-vs-divider", "op", json!({})),
+            ("vendor-chip-regulators/boost-uc3843-12v-24v-current-limit", "tran", json!({"probes": ["V(OUT)", "I(U1.Out)"]})),
+            ("vendor-chip-regulators/buck-tps40195-type3-loop-measured", "tran", json!({"probes": ["I(U1.VIN)"]})),
+            // not sync-buck-lm5116: ngspice refuses it with a fatal error, after which no ngspice run works in this
+            // test process (the keepAll test then failed or passed by test order)
+        ]
+    }
+
+    #[test]
+    fn real_examples_scoped_equal_plain() {
+        let _one = crate::commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let root = std::path::Path::new("..").join("examples");
+        let mut report = vec![];
+        let mut failures = vec![];
+        for (name, analysis, extra) in example_cases() {
+            let path = root.join(format!("{name}.bsc"));
+            let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let doc: Value = serde_json::from_str(&text).unwrap();
+            let mut p = extra.clone();
+            if analysis == "tran" {
+                let sim = &doc["sim"]["simulate"];
+                let max_step = sim["maxStep"].as_f64().unwrap_or(1e-5);
+                let stop = sim["stop"].as_f64().unwrap_or(1e-3).min(300.0 * max_step);
+                p["stop"] = json!(stop);
+                p["maxStep"] = json!(max_step);
+            }
+            let ps = path.to_string_lossy().to_string();
+            let needs_ng = crate::accurate::needed(&text);
+            if needs_ng && bs_ngspice::find_library().is_none() {
+                report.push(format!("{name}: skipped (no ngspice)"));
+                continue;
+            }
+            let plain = crate::commands::simulate_blocking(&text, analysis, &p, Some(&ps));
+            let scope = bs_cols::Scope::open();
+            let scoped = crate::commands::simulate_blocking(&text, analysis, &p, Some(&ps));
+            let cols = scope.take();
+            drop(scope);
+            match (plain, scoped) {
+                (Ok(plain), Ok(v)) => {
+                    let nans = nan_cols(&cols);
+                    let ncols = cols.len();
+                    let b = pack_cols(&v, cols);
+                    let u = unpack(&b).unwrap();
+                    if first_diff(&plain, &u, "").is_some() {
+                        let again = crate::commands::simulate_blocking(&text, analysis, &p, Some(&ps)).unwrap();
+                        report.push(format!("{name} {analysis}: DIFF; a second plain run equals the first: {}", again == plain));
+                        failures.push(format!("{name} {analysis}: scoped/packed differs from plain at {:?}", first_diff(&plain, &u, "")));
+                    }
+                    report.push(format!("{name} {analysis}: equal(4ulp)={} cols={ncols} nan={nans} bytes={}", first_diff(&plain, &u, "").is_none(), b.len()));
+                }
+                (Err(a), Err(b)) => report.push(format!("{name} {analysis}: both rejected, same={} diff={:?}", a == b, first_diff(&a, &b, ""))),
+                (a, b) => failures.push(format!("{name} {analysis}: plain ok={} scoped ok={}", a.is_ok(), b.is_ok())),
+            }
+        }
+        for l in &report {
+            println!("BCRUST {l}");
+        }
+        assert!(failures.is_empty(), "{failures:?}");
+    }
+
+    #[test]
+    fn ngspice_keep_all_keeps_every_vector() {
+        let _one = crate::commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        if bs_ngspice::find_library().is_none() {
+            println!("BCRUST keepAll: no ngspice, skipped");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("bs-bcrust-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("v.lib"), "* vendor
+.subckt BUF in out vcc vee
+E1 out 0 in 0 1
+R1 vcc vee 10k
+.ends
+").unwrap();
+        let doc = r#"{"bsc":1,"name":"acc","parts":[
+          {"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":1,"freq":50}},
+          {"id":"U1","type":"subckt","pins":[[0,0],[8,0],[0,4],[0,4]],"p":{"model":"BUF","lib":"v.lib","pinmap":[0,1,2,3]}},
+          {"id":"R2","type":"res","pins":[[8,0],[0,4]],"p":{"r":1000}},
+          {"id":"R3","type":"res","pins":[[8,0],[0,4]],"p":{"r":2000}},
+          {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[{"name":"OUT","at":[8,0]}]}"#;
+        let base = json!({"stop": 1.0, "maxStep": 1e-6, "probes": ["V(OUT)"]});
+        let thin = crate::accurate::simulate(doc, "tran", &base, &dir).unwrap_or_else(|e| panic!("{e}"));
+        let mut all_p = base.clone();
+        all_p["keepAll"] = json!(true);
+        let all = crate::accurate::simulate(doc, "tran", &all_p, &dir).unwrap_or_else(|e| panic!("{e}"));
+        let names = |v: &Value| v["series"].as_array().unwrap().iter().map(|s| s["name"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        println!("BCRUST keepAll: absent -> {:?} ({} pts); keepAll -> {:?} ({} pts)", names(&thin), thin["t"].as_array().unwrap().len(), names(&all), all["t"].as_array().unwrap().len());
+        assert!(names(&all).len() > names(&thin).len(), "keepAll must keep more vectors than the probes only");
+        assert_eq!(names(&thin).len(), 1 + 0, "{:?}", names(&thin));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn parallel_runs_keep_each_others_tickets() {
+        // a parameter step runs several native transients at once: each big reply is a ticket the page still fetches
+        let a = ticket(vec![1u8; 100]);
+        let b = ticket(vec![2u8; 200]);
+        let ia = u64::from_le_bytes(a[8..16].try_into().unwrap());
+        let ib = u64::from_le_bytes(b[8..16].try_into().unwrap());
+        assert_eq!(chunk(ia, 0, 100, None).unwrap(), vec![1u8; 100], "the older ticket was dropped by the newer one");
+        assert_eq!(chunk(ib, 0, 200, None).unwrap(), vec![2u8; 200]);
     }
 }
