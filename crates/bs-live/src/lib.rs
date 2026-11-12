@@ -27,6 +27,8 @@ pub struct Session {
     last_diags: Vec<e::Diag>,
     /// `{ "x,y": netId }`, rebuilt on load / edit
     nop: Value,
+    /// wall us per accepted step in `run` (moving average; 0 = not measured yet)
+    us_step: f64,
 }
 
 /// A reply under construction: header fields and the operation's own numbers.
@@ -117,6 +119,7 @@ impl Session {
     /// Answer one call (see the module documentation for the format). Never panics on bad input: a panic inside the
     /// engine is caught by the caller (src-tauri) and reported as a failed call.
     pub fn call(&mut self, op: &str, body: &[u8]) -> Vec<u8> {
+        let t0 = std::time::Instant::now();
         let text = std::str::from_utf8(body).unwrap_or("");
         let r = match op {
             "new" => self.open(text),
@@ -130,6 +133,8 @@ impl Session {
                 }
             }
         };
+        // the time the call took in the engine (us), so the page can tell the round trip from the work
+        let r = r.set("us", json!((t0.elapsed().as_secs_f64() * 1e6).round()));
         self.encode(r)
     }
 
@@ -187,40 +192,106 @@ impl Session {
             }
             "frame" => {
                 // the same numbers as the WASM frame object: t, dt, iters, nodeV, pinIFlat + pinOffsets, extra by id
-                let f = live.frame();
-                let ids: Vec<&str> = live.circuit().parts.iter().map(|p| p.id.as_str()).collect();
-                let mut extra = Map::new();
-                for (k, names) in f.extra_names.iter().enumerate() {
-                    if names.is_empty() {
-                        continue;
+                let mut r = Reply::ok();
+                frame_into(live, &mut r);
+                r
+            }
+            "run" => {
+                // One slice of the live loop (ui/src/engine/live/core.ts loopOnce, the engine taking the rows) in one
+                // call: advance in chunks of `chunk` until `acc` simulated seconds are covered or `max_ms` of wall time
+                // is used, keeping a whole frame for the paused playhead after a chunk once `snap_half` has run since
+                // the last one (at most `max_snaps`, as the page's own budget allows); then the frame to show. The
+                // same advance calls as the page makes on WASM, so the same steps; it only saves the round trips.
+                let (acc, chunk, max_ms) = (arg_f64(a, 0), arg_f64(a, 1), arg_f64(a, 2));
+                let (mut snap_sim, snap_half, max_snaps) = (arg_f64(a, 3), arg_f64(a, 4), arg_f64(a, 5).max(0.0) as usize);
+                let want_frame = a.get(6).and_then(Value::as_bool).unwrap_or(true);
+                // no scope probes (no sampler): a time-only row after each chunk, as the page's record() keeps then
+                let t_rows = a.get(7).and_then(Value::as_bool).unwrap_or(false);
+                let mut trows: Vec<f64> = Vec::new();
+                let start = std::time::Instant::now();
+                let (mut covered, mut steps, mut rejected) = (0.0f64, 0u64, 0u64);
+                let (mut stopped, mut busy) = (false, false);
+                let mut diags: Vec<e::Diag> = Vec::new();
+                let mut snaps: Vec<f64> = Vec::new();
+                let mut nsnap = 0usize;
+                let mut tnow = live.frame().t;
+                loop {
+                    let left = acc - covered;
+                    if !(left > 0.0) {
+                        break;
                     }
-                    let (Some(id), Some(vals)) = (ids.get(k), f.extra.get(k)) else { continue };
-                    let mut o = Map::new();
-                    for (n, &v) in names.iter().zip(vals) {
-                        o.insert(n.clone(), json!(v));
+                    let rem_ms = max_ms - start.elapsed().as_secs_f64() * 1e3;
+                    if !(rem_ms > 0.25) {
+                        busy = true;
+                        break;
                     }
-                    extra.insert((*id).to_string(), Value::Object(o));
+                    let us = if self.us_step > 0.0 { self.us_step } else { 50.0 };
+                    let budget = ((rem_ms * 1000.0) / us.max(0.2)).floor().max(1.0);
+                    let tc = std::time::Instant::now();
+                    let r = live.advance(left.min(chunk), budget);
+                    if r.steps > 0 {
+                        let per = tc.elapsed().as_secs_f64() * 1e6 / r.steps as f64;
+                        self.us_step = if self.us_step > 0.0 { 0.7 * self.us_step + 0.3 * per } else { per };
+                    }
+                    let adv = r.t - tnow;
+                    tnow = r.t;
+                    steps += r.steps as u64;
+                    rejected += r.rejected as u64;
+                    covered += adv;
+                    let bad = r.stopped || r.diags.iter().any(|d| d.severity == e::Severity::Error);
+                    diags.extend(r.diags);
+                    if r.steps > 0 || adv > 0.0 {
+                        if t_rows {
+                            trows.push(live.frame().t);
+                        }
+                        snap_sim += adv;
+                        if snap_sim >= snap_half && nsnap < max_snaps {
+                            snap_sim = 0.0;
+                            nsnap += 1;
+                            let f = live.frame();
+                            snaps.push(f.t);
+                            snaps.extend_from_slice(&f.node_v);
+                            for p in &f.pin_i {
+                                snaps.extend_from_slice(p);
+                            }
+                        }
+                    }
+                    if bad {
+                        stopped = true;
+                        break;
+                    }
+                    if !(adv > 0.0) {
+                        break;
+                    }
                 }
-                let mut nums = Vec::with_capacity(f.node_v.len() + f.pin_i.len() * 3 + 1);
-                nums.extend_from_slice(&f.node_v);
-                let mut offs = Vec::with_capacity(f.pin_i.len() + 1);
-                let mut acc = 0usize;
-                for p in &f.pin_i {
-                    offs.push(acc as f64);
-                    acc += p.len();
-                    nums.extend_from_slice(p);
-                }
-                offs.push(acc as f64);
-                nums.extend_from_slice(&offs);
+                self.last_diags = diags.clone();
                 let mut r = Reply::ok()
-                    .set("t", json!(f.t))
-                    .set("dt", json!(f.dt))
-                    .set("iters", json!(f.iters))
-                    .set("nv", json!(f.node_v.len()))
-                    .set("np", json!(acc))
-                    .set("nparts", json!(f.pin_i.len()))
-                    .set("extra", Value::Object(extra));
-                r.nums = nums;
+                    .set("steps", json!(steps))
+                    .set("rejected", json!(rejected))
+                    .set("tr", json!(tnow))
+                    .set("covered", json!(covered))
+                    .set("busy", json!(busy))
+                    .set("stopped", json!(stopped))
+                    .set("snaps", json!(nsnap))
+                    .set("snap_sim", json!(snap_sim))
+                    .set("trows", json!(trows.len()))
+                    .set("diags", serde_json::to_value(&diags).unwrap_or(Value::Array(vec![])));
+                r.nums = snaps;
+                r.nums.extend_from_slice(&trows);
+                if want_frame {
+                    frame_into(live, &mut r);
+                    r.head.insert("frame".into(), Value::Bool(true));
+                } else {
+                    // the pin offsets (the snapshots are in the engine's part order)
+                    let f = live.frame();
+                    let mut acc = 0usize;
+                    for p in &f.pin_i {
+                        r.nums.push(acc as f64);
+                        acc += p.len();
+                    }
+                    r.nums.push(acc as f64);
+                    r = r.set("nv", json!(f.node_v.len())).set("np", json!(acc)).set("nparts", json!(f.pin_i.len()));
+                }
                 r
             }
             "sample" => {
@@ -328,6 +399,47 @@ impl Session {
     }
 }
 
+/// The frame's numbers appended to a reply (after what it already holds): nodeV, pinIFlat, pinOffsets; and in the
+/// header t, dt, iters, nv, np, nparts and the extra values by part id (the WASM frame object's fields).
+fn frame_into(live: &e::Live, r: &mut Reply) {
+    let f = live.frame();
+    let ids: Vec<&str> = live.circuit().parts.iter().map(|p| p.id.as_str()).collect();
+    let mut extra = Map::new();
+    for (k, names) in f.extra_names.iter().enumerate() {
+        if names.is_empty() {
+            continue;
+        }
+        let (Some(id), Some(vals)) = (ids.get(k), f.extra.get(k)) else { continue };
+        let mut o = Map::new();
+        for (n, &v) in names.iter().zip(vals) {
+            o.insert(n.clone(), json!(v));
+        }
+        extra.insert((*id).to_string(), Value::Object(o));
+    }
+    r.nums.reserve(f.node_v.len() + f.pin_i.len() * 3 + 1);
+    r.nums.extend_from_slice(&f.node_v);
+    let mut offs = Vec::with_capacity(f.pin_i.len() + 1);
+    let mut acc = 0usize;
+    for p in &f.pin_i {
+        offs.push(acc as f64);
+        acc += p.len();
+        r.nums.extend_from_slice(p);
+    }
+    offs.push(acc as f64);
+    r.nums.extend_from_slice(&offs);
+    for (k, v) in [
+        ("t", json!(f.t)),
+        ("dt", json!(f.dt)),
+        ("iters", json!(f.iters)),
+        ("nv", json!(f.node_v.len())),
+        ("np", json!(acc)),
+        ("nparts", json!(f.pin_i.len())),
+        ("extra", Value::Object(extra)),
+    ] {
+        r.head.insert(k.into(), v);
+    }
+}
+
 /// Decode a reply (tests, the QA tools): the header and the four number blocks (rows, logic, digital, own).
 /// A float of the header read exactly (the standard library's parser; serde_json's default one may be one unit off).
 pub fn head_f64(buf: &[u8], key: &str) -> f64 {
@@ -393,6 +505,65 @@ mod tests {
         let (h, _) = decode(&s.call("setParam", br#"["NOPE","r",1]"#));
         assert_eq!(h["ok"], json!(false), "{h}");
         assert!(h["msg"].as_str().unwrap().len() > 3);
+    }
+
+    /// `run` (one slice in one call) takes the same steps as the page's advance calls on WASM, in the same chunks: the
+    /// same rows, the same snapshots and the same final frame, bit for bit.
+    #[test]
+    fn a_run_slice_is_the_same_as_its_advance_calls() {
+        let hx = |x: f64| format!("\"x{:x}\"", x.to_bits());
+        let mut s = Session::new();
+        s.call("new", RC.as_bytes());
+        let (h, _) = decode(&s.call("netOfPoint", b"[]"));
+        let net = h["v"]["4,0"].as_i64().unwrap();
+        s.call("setSampler", format!("[[{net}],[],{}]", hx(2e-6)).as_bytes());
+        let c = e::load(RC).unwrap();
+        let mut l = make_live(&c).unwrap();
+        l.set_sampler(&[net as i32], &[], 2e-6);
+        let (chunk, half) = (3e-6, 1.5e-6);
+        let mut snap_sim = 0.0f64;
+        for _ in 0..10 {
+            // a slice of 40 us, no wall-time limit in practice (1 s), every snapshot allowed
+            let acc = 4e-5;
+            let body = format!("[{},{},1000,{},{},1000,true]", hx(acc), hx(chunk), hx(snap_sim), hx(half));
+            let buf = s.call("run", body.as_bytes());
+            let (h, b) = decode(&buf);
+            assert_eq!(h["ok"], json!(true), "{h}");
+            // the same calls on the engine directly
+            let (mut covered, mut snaps) = (0.0f64, Vec::new());
+            let mut tnow = l.frame().t;
+            let mut ss = snap_sim;
+            while acc - covered > 0.0 {
+                let r = l.advance((acc - covered).min(chunk), 1e9);
+                let adv = r.t - tnow;
+                tnow = r.t;
+                covered += adv;
+                ss += adv;
+                if ss >= half {
+                    ss = 0.0;
+                    let f = l.frame();
+                    snaps.push(f.t);
+                    snaps.extend_from_slice(&f.node_v);
+                    for p in &f.pin_i {
+                        snaps.extend_from_slice(p);
+                    }
+                }
+                if !(adv > 0.0) {
+                    break;
+                }
+            }
+            snap_sim = ss;
+            assert_eq!(head_f64(&buf, "snap_sim").to_bits(), ss.to_bits());
+            assert_eq!(head_f64(&buf, "tr").to_bits(), tnow.to_bits());
+            let mut rows = vec![0.0; l.sampled_len()];
+            l.take_samples(&mut rows);
+            let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+            assert_eq!(bits(&b[0]), bits(&rows));
+            assert!(!snaps.is_empty());
+            assert_eq!(bits(&b[3][..snaps.len()]), bits(&snaps));
+            let f = l.frame();
+            assert_eq!(bits(&b[3][snaps.len()..snaps.len() + f.node_v.len()]), bits(&f.node_v));
+        }
     }
 
     #[test]

@@ -43,6 +43,9 @@ const AUTO_NATIVE = false;
  *  to it. The scope rows are taken by the engine on every step whatever the call size; only the playhead copies come
  *  at that spacing. Never past what the timebase allows (acc). */
 const NATIVE_CALL_MS = 2;
+/** Native engine, one call per slice (runSlice): at most this many whole-frame copies for the paused playhead come back
+ *  with one slice (each is the whole circuit; the page's own SNAP_BUDGET_MS still applies on top). */
+const NATIVE_MAX_SNAPS = 4;
 
 /** The circuit's own live max step, as each engine picks it when nothing overrides it (live.rs live_dt, JsEngine). */
 function circuitDt(doc: BscDoc, engine: string): number {
@@ -133,6 +136,8 @@ export class LiveCore {
   private nativeMode: 'auto' | 'on' | 'off' = 'auto';
   private nativeMod: any = null;
   private nativeBroken = false;
+  /** native: a whole slice per call (runSlice); off only to compare with the call-per-step path (bs.liveNativeSlice) */
+  private nativeSliceOn = true;
 
   constructor(private post: Post) {
     this.lastAck = performance.now();
@@ -184,7 +189,7 @@ export class LiveCore {
         return;
       }
       case 'native': {
-        this.nativeBase = m.base; this.nativeMode = m.mode;
+        this.nativeBase = m.base; this.nativeMode = m.mode; this.nativeSliceOn = m.slice !== false;
         this.nativeMod = m.base && typeof XMLHttpRequest !== 'undefined' ? nativeModule(xhrTransport(m.base)) : null;
         return;
       }
@@ -618,6 +623,22 @@ export class LiveCore {
   /** One row of samples at the current engine time. */
   private record() {
     this.pullSamples();
+    this.roomForRow();
+    const off = this.nRows * this.stride;
+    const e = this.engine;
+    if (e instanceof WasmEngine) e.sample(this.nets, this.eparts, this.rows, off);
+    else {
+      const f = e.frame();
+      this.rows[off] = f.t;
+      for (let k = 0; k < this.nets.length; k++) this.rows[off + 1 + k] = this.nets[k] >= 0 ? f.nodeV[this.nets[k]] : NaN;
+      for (let k = 0; k < this.partsIdx.length; k++) { const q = this.partsIdx[k], pi = f.pinI[q & 0xFFFFFF]; this.rows[off + 1 + this.nets.length + k] = pi ? pi[q >>> 24] ?? NaN : NaN; }
+    }
+    this.nRows++;
+    this.dirty = true;
+  }
+
+  /** Room in rows for one more row (thinning when nobody reads, as for every other row). */
+  private roomForRow() {
     const st = this.stride;
     if ((this.nRows + 1) * st > this.rows.length) {
       if (this.nRows >= MAX_ROWS) {
@@ -631,17 +652,46 @@ export class LiveCore {
         this.rows = n;
       }
     }
-    const off = this.nRows * st;
-    const e = this.engine;
-    if (e instanceof WasmEngine) e.sample(this.nets, this.eparts, this.rows, off);
-    else {
-      const f = e.frame();
-      this.rows[off] = f.t;
-      for (let k = 0; k < this.nets.length; k++) this.rows[off + 1 + k] = this.nets[k] >= 0 ? f.nodeV[this.nets[k]] : NaN;
-      for (let k = 0; k < this.partsIdx.length; k++) { const q = this.partsIdx[k], pi = f.pinI[q & 0xFFFFFF]; this.rows[off + 1 + this.nets.length + k] = pi ? pi[q >>> 24] ?? NaN : NaN; }
+  }
+
+  /** The native engine: one slice of the loop below in one call to the app (runSlice), the same advance calls in the
+   *  same chunks as the WASM path, so the same steps, rows and frames; it saves the round trips (one per advance, one
+   *  per playhead copy, one per frame shown). The rows come from the engine's sampler (probes) or, with none, as one
+   *  time-only row per chunk like record(); the playhead copies within the page's budget. */
+  private nativeSlice(e: WasmEngine, edt: number): { covered: number; busy: boolean } {
+    const now = performance.now();
+    if (now - this.snapWin > 1000) { this.snapWin = now; this.snapMs = 0; }
+    const snapsOk = !!this.doc && (this.eOn || this.snapMs <= SNAP_BUDGET_MS);
+    const tRows = this.stride <= 1;
+    const chunk = tRows ? Math.max(this.sampleDt, edt) : Math.max(this.snapDt, edt);
+    const rep = e.runSlice({ acc: this.acc, chunk, maxMs: SLICE_MS, snapSim: this.snapSim, snapHalf: this.snapDt / 2, maxSnaps: snapsOk ? NATIVE_MAX_SNAPS : 0, frame: this.acked || now - this.lastPost > 250, tRows });
+    this.steps += rep.steps; this.wallMs += rep.wallMs; this.simAdv += rep.simTime;
+    this.acc -= rep.simTime;
+    if (rep.diags.length) this.diags.push(...rep.diags);
+    if (rep.steps || rep.simTime > 0) {
+      this.pullSamples();
+      for (let k = 0; k < rep.trows.length; k++) { this.roomForRow(); this.rows[this.nRows * this.stride] = rep.trows[k]; this.nRows++; this.dirty = true; }
+      this.snapSim = rep.snapSim;
+      const s = rep.snaps, rec = 1 + s.nv + s.np, nPins = this.pinOff[this.pinOff.length - 1];
+      if (s.n) {
+        const t1 = performance.now();
+        if (this.snapPins.length !== nPins) this.snapPins = new Float64Array(nPins);
+        if (this.snapNode.length !== s.nv) this.snapNode = new Float64Array(s.nv);
+        for (let k = 0; k < s.n; k++) {
+          const at = k * rec;
+          this.snapNode.set(s.data.subarray(at + 1, at + 1 + s.nv));
+          e.mapPins(s.data, s.offs, this.snapPins, this.pinOff, at + 1 + s.nv);
+          if (this.snapMs <= SNAP_BUDGET_MS) this.snaps.push(s.data[at], this.snapNode, this.snapPins);
+          if (this.eOn) this.eRing.push(s.data[at], this.snapNode, this.snapPins);
+        }
+        this.snapMs += performance.now() - t1;
+      }
     }
-    this.nRows++;
-    this.dirty = true;
+    if (rep.halted) {
+      this.halted = true;
+      if (nativeStats.ioErrors) this.nativeBroken = true;
+    }
+    return { covered: rep.simTime, busy: rep.busy };
   }
 
   /** Digital edges and console lines since the last call. */
@@ -782,7 +832,11 @@ export class LiveCore {
       const e = this.engine, edt = e.dt();
       const t0 = performance.now();
       let covered = 0;
-      while (this.acc > 0) {
+      // the native engine: the whole slice in one call (never while a debugger may stop a program, or a Step runs)
+      if (this.nativeSliceOn && !fast && !this.mdbg.armed.size && this.isNative(e) && e instanceof WasmEngine && e.canRunSlice() && (this.stride <= 1 || e.canSample())) {
+        const r = this.nativeSlice(e, edt);
+        covered = r.covered; busy = r.busy;
+      } else while (this.acc > 0) {
         const left = SLICE_MS - (performance.now() - t0);
         if (left <= 0.25) { busy = true; break; }
         // the engine takes the rows itself: it only comes back for the playhead's frame copies

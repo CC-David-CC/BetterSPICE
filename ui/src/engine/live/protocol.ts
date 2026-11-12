@@ -22,8 +22,8 @@ export const PARK_MAX = 4;
 export type ToCore =
   | { t: 'prefer'; id: number; engine: 'js' | 'wasm' }
   /** desktop app: the native live engine (native.ts) at `base`; 'auto' runs heavy circuits on it (core.ts useNative),
-   *  'on' every circuit, 'off' none (null base: not available) */
-  | { t: 'native'; base: string | null; mode: 'auto' | 'on' | 'off' }
+   *  'on' every circuit, 'off' none (null base: not available); `slice` false: one call per engine call (to compare) */
+  | { t: 'native'; base: string | null; mode: 'auto' | 'on' | 'off'; slice?: boolean }
   | { t: 'load'; id: number; v: number; doc: BscDoc; sampler: SamplerSpec }
   | { t: 'edit'; id: number; v: number; doc: BscDoc; sampler: SamplerSpec }
   | { t: 'params'; id: number; ops: { id: string; key: string; value: unknown }[] }
