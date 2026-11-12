@@ -44,6 +44,79 @@ pub struct Progress {
     pub status: String,
     pub percent: Option<f64>,
     pub elapsed_ms: u64,
+    /// The preparation step while the run has no percentage of its own yet ([`prep`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prep: Option<prep::Prep>,
+}
+
+/// The preparation of an accurate-mode run before ngspice reports a percentage: reading the circuit, finding the
+/// vendor models (a count), loading the netlist into ngspice, the operating point. The app shows it as step k of n
+/// with a bar, so a long preparation does not look stuck. One run at a time (the last one set wins).
+pub mod prep {
+    use std::sync::Mutex;
+    use std::time::Instant;
+
+    #[derive(Debug, Clone, serde::Serialize)]
+    pub struct Prep {
+        pub step: u32,
+        pub steps: u32,
+        pub label: String,
+        /// Items done of `total` in this step (0 / 0 when the step has no count).
+        pub done: u32,
+        pub total: u32,
+        /// Time in this step so far.
+        pub step_ms: u64,
+    }
+
+    /// Steps of an accurate-mode run; the last is the operating point, which ngspice reports itself ("op").
+    pub const STEPS: u32 = 4;
+
+    static CUR: Mutex<Option<(Prep, Instant)>> = Mutex::new(None);
+
+    /// Start step `step` of [`STEPS`].
+    pub fn step(step: u32, label: &str) {
+        if let Ok(mut g) = CUR.lock() {
+            *g = Some((Prep { step, steps: STEPS, label: label.into(), done: 0, total: 0, step_ms: 0 }, Instant::now()));
+        }
+    }
+
+    /// Move to `step` only while a preparation is shown (ngspice runs outside an accurate-mode Simulate show none).
+    pub fn step_if_active(step: u32, label: &str) {
+        let active = CUR.lock().map(|g| g.is_some()).unwrap_or(false);
+        if active {
+            self::step(step, label);
+        }
+    }
+
+    /// The count of the present step.
+    pub fn count(done: u32, total: u32) {
+        if let Ok(mut g) = CUR.lock() {
+            if let Some((p, _)) = g.as_mut() {
+                p.done = done;
+                p.total = total;
+            }
+        }
+    }
+
+    pub fn get() -> Option<Prep> {
+        CUR.lock().ok().and_then(|g| g.as_ref().map(|(p, t)| Prep { step_ms: t.elapsed().as_millis() as u64, ..p.clone() }))
+    }
+
+    /// Clears the preparation when dropped (the end of the run, an error, a cancel).
+    pub struct Guard(());
+    impl Guard {
+        pub fn start() -> Guard {
+            step(1, "reading the circuit");
+            Guard(())
+        }
+    }
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            if let Ok(mut g) = CUR.lock() {
+                *g = None;
+            }
+        }
+    }
 }
 
 /// Progress of the run in flight (cheap; safe to poll from any thread while another thread simulates).
@@ -96,9 +169,17 @@ pub fn progress() -> Progress {
         // only worker processes are running (a parameter step's other values)
         let status = pool::remote_status();
         let percent = status.rsplit(':').next().and_then(|t| t.trim().trim_end_matches('%').trim().parse::<f64>().ok()).filter(|p| (0.0..=100.0).contains(p));
-        return Progress { busy: true, queued: QUEUED.load(Ordering::SeqCst), status, percent, elapsed_ms };
+        return Progress { busy: true, queued: QUEUED.load(Ordering::SeqCst), status, percent, elapsed_ms, prep: None };
     }
-    Progress { busy, queued: QUEUED.load(Ordering::SeqCst), status: if busy { status } else { String::new() }, percent: if busy { percent } else { None }, elapsed_ms: if busy { elapsed_ms } else { 0 } }
+    // before ngspice reports a transient percentage: the preparation step (the operating point once ngspice says "op")
+    let pr = if percent.is_some() && tran_percent(&status).is_some() {
+        None
+    } else {
+        prep::get().map(|p| if busy && op_status(&status) && !status.trim().is_empty() { prep::Prep { step: prep::STEPS, label: "finding the operating point".into(), done: 0, total: 0, ..p } } else { p })
+    };
+    // a preparation shows as busy before ngspice itself starts (finding the vendor models, writing the netlist)
+    let busy_any = busy || pr.is_some();
+    Progress { busy: busy_any, queued: QUEUED.load(Ordering::SeqCst), status: if busy { status } else { String::new() }, percent: if busy { percent } else { None }, elapsed_ms: if busy { elapsed_ms } else { pr.as_ref().map(|p| p.step_ms).unwrap_or(0) }, prep: pr }
 }
 
 /// OpenMP threads ngspice may use for its device evaluation (`set num_threads`; BSIM3 / BSIM4 / B4SOI / HiSIM
@@ -1420,6 +1501,7 @@ pub fn run_ngspice(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgE
     if job_cancelled() {
         return Err(cancelled_err());
     }
+    prep::step_if_active(3, "loading the netlist into ngspice");
     if FRESH.with(|c| c.get()) {
         if let Some(r) = pool::run_fresh(netlist, analysis) {
             return r;

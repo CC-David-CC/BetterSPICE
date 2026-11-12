@@ -24,6 +24,7 @@ import { runLoop } from '@/panels/analysis/loopGain';
 import type { MeasureDef } from '@/panels/measure/measure';
 import { resolveTran } from '@/panels/analysis/autoStepDoc';
 import { liveResult, liveView, LIVE_SLICES, LIVE_EVERY, type LiveResult } from '@/panels/analysis/live';
+import { runPhase } from '@/state/runPhase';
 import { withKick, type KickRequest } from '@/panels/analysis/oscKickRun';
 
 function resampleTo(t: ArrayLike<number>, v: ArrayLike<number>, to: ArrayLike<number>): Float64Array {
@@ -749,7 +750,7 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   // the plot of the run so far (desktop simulate_live), armed before the run starts
   const watching = live && kind === 'tran' && probes.length ? await watchRun(d, probes, p, args, t0) : null;
   // typed: the long arrays are Float64Array views of the reply, not copies (a long run is gigabytes)
-  try { r = await D.simulate(JSON.stringify(d), kind, args, undefined, { typed: true }); watching?.(); }
+  try { r = await D.simulate(JSON.stringify(d), kind, args, undefined, { typed: true }); watching?.(); runPhase.value = { label: 'drawing the result' }; }
   catch (e) {
     watching?.();
     const ds = Array.isArray(e) ? (e as Diag[]) : D.normalizeDiags(e);

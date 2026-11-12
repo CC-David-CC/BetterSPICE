@@ -24,20 +24,10 @@ import { csvText, writeCsvPieces, CSV_ROWS } from './csvWrite';
 
 /** 2.7 GB, 240 MB */
 const fmtBytes = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);
-/** What a run that has no progress of its own yet is doing (null once it reports a percentage): ngspice is silent while
- *  BetterSPICE writes the netlist and loads the vendor models, then reports "op" for the operating point; the built-in
- *  engine stays at 0 % until its operating point is found and the transient takes its first steps. */
-function runSetupPhase(s: { status?: string; ngspice?: boolean; pspice?: boolean } | null | undefined, pct: number | null): string | null {
-  if (pct != null && pct > 0) return null;
-  const st = (s?.status ?? '').trim().toLowerCase();
-  if (st.startsWith('op')) return 'finding the operating point';
-  if (st && !st.startsWith('tran')) return (s?.status ?? '').trim();
-  if (s?.pspice) return 'starting PSpice and its models';
-  if (s?.ngspice) return 'writing the netlist and loading the vendor models';
-  return pct === 0 ? 'finding the operating point' : 'preparing the circuit';
-}
+import { runStep } from './runStep';
 import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, references, keepReference, toggleReference, dropReference, runNotice, acceptFasterRun, keepSlowRun, preRun, confirmPreRun, fasterPreRun, cancelPreRun, thinPreRun, MEM_FACTOR, csvTestPath, csvLast } from './state';
 import { TraceChip } from '@/panels/scope/TraceChip';
+import { runPhase } from '@/state/runPhase';
 import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
 import { existingProbe } from '@/editor/menu';
 import { OpOnSchematicToggle } from '@/editor/OpToggle';
@@ -589,15 +579,14 @@ function AnalysisBody({ popout }: { popout?: number }) {
         // time left: projected from the progress once there is some, else the estimate made before the run
         const total = (pct != null ? projectFromProgress(secs, pct / 100) : null) ?? s?.estimate ?? null;
         const left = total != null ? Math.max(1, total - secs) : null;
-        const setup = runSetupPhase(s, pct);
+        const st = runStep(s, pct, runPhase.value);
         return (
           <div class="an-run" role="status" aria-live="polite" data-testid="run-status">
-            <div class={'an-run-bar' + (setup ? ' indet' : '')}><i style={{ width: setup ? '30%' : `${pct}%` }} /></div>
+            <div class={'an-run-bar' + (st.frac == null ? ' indet' : '')}><i style={{ width: st.frac == null ? '30%' : `${(st.frac * 100).toFixed(1)}%` }} /></div>
             <span class="an-run-txt">
-              {setup
-                ? <>Setting up{s?.pspice ? ' in PSpice' : s?.ngspice ? ' in ngspice' : ''}: {setup} · {fmtDuration(secs)}</>
-                : <>Simulating{s?.pspice ? ' in PSpice (encrypted vendor models)' : s?.ngspice ? ' in ngspice (vendor models)' : ''} · {pct!.toFixed(0)} % · {fmtDuration(secs)}
-                  {left != null && secs >= 1 ? ` · about ${fmtDuration(left)} left` : ''}</>}
+              Step {st.step} of {st.steps}: {st.label}{st.simulating && s?.pspice ? ' in PSpice' : st.simulating && s?.ngspice ? ' in ngspice' : ''}
+              {st.detail ? ` (${st.detail})` : ''}{st.simulating && pct != null ? ` · ${pct.toFixed(0)} %` : ''} · {fmtDuration(secs)}
+              {st.simulating && left != null && secs >= 1 ? ` · about ${fmtDuration(left)} left` : ''}
               {secs > 15 ? ' · Cancel stops it' : ''}
             </span>
           </div>
@@ -729,10 +718,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
           ? (() => {
               const s = runStatus.value;
               const pct = s?.percent ?? (analysisProgress.value !== null ? analysisProgress.value * 100 : null);
-              const setup = runSetupPhase(s, pct);
-              return <div class="an-empty" role="status" data-testid="run-empty"><b>{setup ? 'Setting up the run' : `Simulating · ${pct!.toFixed(0)} %`}</b>
-                {setup && <span class="dock-meta">{setup[0].toUpperCase() + setup.slice(1)}</span>}
-                <div class={'an-run-bar big' + (setup ? ' indet' : '')}><i style={{ width: setup ? '30%' : `${pct}%` }} /></div>
+              const st = runStep(s, pct, runPhase.value);
+              return <div class="an-empty" role="status" data-testid="run-empty"><b>Step {st.step} of {st.steps}: {st.label}</b>
+                <span class="dock-meta">{st.simulating && pct != null ? `${pct.toFixed(0)} %` : st.detail ? st.detail[0].toUpperCase() + st.detail.slice(1) : 'Working on it'}</span>
+                <div class={'an-run-bar big' + (st.frac == null ? ' indet' : '')}><i style={{ width: st.frac == null ? '30%' : `${(st.frac * 100).toFixed(1)}%` }} /></div>
                 <span><button class="btn2 sm" onClick={cancelAnalysis}>Cancel</button></span></div>;
             })()
           : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button></span></div>)}

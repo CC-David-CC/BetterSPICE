@@ -368,8 +368,14 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
     let mut errors = vec![];
     let mut cat: Option<Option<Catalog>> = None;
     let mut vendor: Vec<(usize, PathBuf, String)> = vec![];
+    // the app's preparation bar: vendor models found of all of them (the catalog and big libraries can take a while)
+    let n_vendor = c.parts.iter().filter(|p| has_vendor_model(p)).count() as u32;
+    bs_ngspice::prep::step_if_active(2, "finding the vendor models");
+    let mut found = 0u32;
     for (i, p) in c.parts.iter().enumerate() {
         if has_vendor_model(p) {
+            found += 1;
+            bs_ngspice::prep::count(found - 1, n_vendor);
             match resolve(p, base_dir, &mut cat) {
                 Ok((f, m)) => {
                     if edited_text(p).is_some() {
@@ -958,6 +964,8 @@ pub fn estimated_points(card: &str) -> f64 {
 /// `ptsPerDec`, `start`, `step`; `probes`: the probed signals as result names, kept alone when a long run would
 /// otherwise return too much). Returns `{engine, analysis, netlist, waves, diags}` or Diags.
 pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value, base_dir: &Path) -> Result<serde_json::Value, Vec<Diag>> {
+    // step 1 of the preparation the app shows (bs_ngspice::prep); cleared when the run ends
+    let _prep = bs_ngspice::prep::Guard::start();
     if !matches!(analysis.to_ascii_lowercase().as_str(), "tran" | "transient") {
         return simulate_accurate_run(json, analysis, params, base_dir);
     }

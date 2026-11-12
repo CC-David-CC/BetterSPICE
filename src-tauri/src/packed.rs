@@ -96,6 +96,21 @@ pub fn pack_cols(v: &Value, mut cols: Vec<Vec<f64>>) -> Vec<u8> {
 }
 
 static PENDING: Mutex<Option<HashMap<u64, Vec<u8>>>> = Mutex::new(None);
+
+/// The wrap-up of the run in flight after the simulator is done: its result being packed for the window (the app's
+/// progress shows it as the last step instead of a spinner on a full bar). Cleared when the reply is ready.
+static WRAP: Mutex<Option<(&'static str, std::time::Instant)>> = Mutex::new(None);
+
+/// What the wrap-up is doing and for how long (ms), while it runs.
+pub fn wrap_now() -> Option<(&'static str, u64)> {
+    WRAP.lock().ok().and_then(|g| g.map(|(l, t)| (l, t.elapsed().as_millis() as u64)))
+}
+
+fn wrap_set(label: Option<&'static str>) {
+    if let Ok(mut g) = WRAP.lock() {
+        *g = label.map(|l| (l, std::time::Instant::now()));
+    }
+}
 static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 /// Most tickets kept at once.
@@ -228,9 +243,11 @@ pub async fn simulate_packed(
     let bytes = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, Value> {
         let scope = bs_cols::Scope::open();
         let v = crate::commands::simulate_blocking(&json, &analysis, &params, path.as_deref())?;
+        wrap_set(Some("packing the result"));
         let cols = scope.take();
         drop(scope);
         let b = pack_cols(&v, cols);
+        wrap_set(None);
         Ok(if b.len() > CHUNK { ticket(b) } else { b })
     })
     .await

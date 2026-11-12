@@ -25,6 +25,7 @@ import { isAutoText, type AutoStep } from './autoStep';
 import { autoStepOf, resolveTran } from './autoStepDoc';
 import { afterTran, planFor, registerKickCommands, takeForced, kickNextRun, asKicked, dismissKick } from './oscKickRun';
 import { liveResult, liveView } from './live';
+import { runPhase } from '@/state/runPhase';
 /** the plot of the run in flight and its switch (live.ts), here for the exe QA scripts (window.__bs.A) */
 export { liveResult, liveView };
 /** The Analysis view's CSV export writes to this file in the temp folder instead of asking with the Save dialog (exe QA scripts). */
@@ -158,6 +159,8 @@ function readSetups(sim: Record<string, any> | undefined, base: Record<AnalysisK
 /** The run in flight, for the progress bar: elapsed time always; ngspice's own percentage and status line when
  *  the run is an accurate-mode (vendor model) Simulate in the desktop app. Null when idle. */
 export interface RunStatus { startedAt: number; elapsedMs: number; percent: number | null; status: string; ngspice: boolean; pspice?: boolean;
+  /** ngspice's preparation step (finding the vendor models, loading the netlist, operating point) */ prep?: D.SimPrep | null;
+  /** the app packing the finished result */ wrap?: string | null; /** the engine finished at least once in this run */ engineDone?: boolean;
   /** the run time estimated before it started (s), for the time left until the progress gives a better one */
   estimate?: number }
 export const runStatus = signal<RunStatus | null>(null);
@@ -343,7 +346,9 @@ export async function runCurrentAnalysis() {
         // engine: "ngspice" (vendor models), "pspice" (Cadence-encrypted vendor models) or "bs-engine" (a plain
         // circuit's native transient / DC sweep)
         const eng = (p as { engine?: string }).engine;
-        if (p.busy) next = { ...next, ngspice: eng !== 'bs-engine', pspice: eng === 'pspice', percent: p.percent, status: p.status };
+        if (p.busy) next = { ...next, ngspice: p.wrap ? next.ngspice : eng !== 'bs-engine', pspice: p.wrap ? next.pspice : eng === 'pspice', percent: p.percent, status: p.status, prep: p.prep ?? null, wrap: p.wrap ?? null, engineDone: next.engineDone || !!p.wrap };
+        // the engine is no longer busy but the run has not come back: the window is wrapping up (receiving, reading, drawing)
+        else if (next.percent != null || next.prep || next.wrap) next = { ...next, prep: null, wrap: null, percent: 100, engineDone: true };
       } catch { /* an older desktop build without simulate_progress: elapsed time only */ }
     }
     if (kind === 'tran' && !runNotice.peek()) {
@@ -401,7 +406,7 @@ export async function runCurrentAnalysis() {
   } finally {
     clearInterval(timer);
     // the plot of the run so far gives way to the result (set above) or to the error
-    batch(() => { liveResult.value = null; runStatus.value = null; analysisBusy.value = false; });
+    batch(() => { liveResult.value = null; runStatus.value = null; analysisBusy.value = false; runPhase.value = null; });
     if (runNotice.peek()) runNotice.value = null;
   }
 }

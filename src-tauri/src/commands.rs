@@ -292,6 +292,10 @@ pub fn simulate_progress() -> Value {
     if let Some((pct, ms)) = bs_cli::models_cmd::bs_models::pspice::progress() {
         return serde_json::json!({ "busy": true, "queued": 0, "status": "PSpice", "percent": pct, "elapsed_ms": ms, "engine": "pspice" });
     }
+    // the simulator is done and the result is packed for the window (packed.rs): the last step, not a spinner
+    if let Some((label, ms)) = crate::packed::wrap_now() {
+        return serde_json::json!({ "busy": true, "queued": 0, "status": "", "percent": 100.0, "elapsed_ms": ms, "engine": "", "wrap": label });
+    }
     let ng = bs_ngspice::progress();
     if !ng.busy {
         if let Some((frac, ms)) = bs_engine::analysis::run_state::progress() {

@@ -70,8 +70,14 @@ async function simulateTransfer(args: Record<string, unknown>, typed = false): P
       const r = await call<unknown>('simulate_packed', args);
       if (r instanceof ArrayBuffer) {
         const P = await import('./packed');
-        // over 256 MB the reply is a ticket and the buffer comes in pieces
-        const whole = await P.fetchTicketed(r, (id, offset, len) => call<ArrayBuffer>('simulate_chunk', { id, offset, len }));
+        const { runPhase } = await import('../state/runPhase');
+        // over 256 MB the reply is a ticket and the buffer comes in pieces: the Analysis view counts them
+        const whole = await P.fetchTicketed(r, async (id, offset, len) => {
+          const total = Number(new DataView(r).getBigUint64(16, true));
+          runPhase.value = { label: 'receiving the result', done: offset, total };
+          return call<ArrayBuffer>('simulate_chunk', { id, offset, len });
+        });
+        runPhase.value = { label: 'reading the result' };
         return P.unpackResult(whole ?? r, typed);
       }
       if (r && typeof r === 'object' && !Array.isArray(r)) return r; // already an object (IPC without binary support)
@@ -105,7 +111,10 @@ export const csvAppend = (path: string, text: string, last: boolean) => call<num
 /** Memory the system can give the app now (bytes); null where unknown or in an older desktop build. */
 export const memoryAvailable = () => call<number | null>('memory_available').catch(() => null);
 /** Progress of the ngspice run in flight (accurate-mode Simulate). `percent` is null until ngspice reports one. */
-export interface SimProgress { busy: boolean; queued: number; status: string; percent: number | null; elapsed_ms: number }
+export interface SimPrep { step: number; steps: number; label: string; done: number; total: number; step_ms: number }
+export interface SimProgress { busy: boolean; queued: number; status: string; percent: number | null; elapsed_ms: number;
+  /** the preparation step of an ngspice run before its own percentage (bs_ngspice::prep) */ prep?: SimPrep;
+  /** the simulator is done and the result is being packed for the window */ wrap?: string }
 export const simulateProgress = () => call<SimProgress>('simulate_progress');
 /** Cancel the ngspice run in flight (its simulate() then rejects with "Simulation cancelled."). False when idle. */
 export const simulateCancel = () => call<boolean>('simulate_cancel');
