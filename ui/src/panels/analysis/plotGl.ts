@@ -260,6 +260,8 @@ const OUT_U = ['uSize', 'uDpr', 'uTBase', 'uClip', 'uH'];
 
 function init(c: Ctx) {
   const gl = c.gl;
+  // (extensions are switched on per context: a restored context has to ask again or its float targets are incomplete)
+  gl.getExtension('EXT_color_buffer_float');
   c.reduce = compile(gl, FULL_VS, REDUCE_FS, [...DATA_U, 'uEdgeI', 'uEdgeF']);
   c.bars = compile(gl, BARS_VS, BARS_FS, [...DATA_U, ...OUT_U, 'uCol', 'uW', 'uLeft', 'uMinH']);
   c.line = compile(gl, LINE_VS, LINE_FS, [...DATA_U, ...OUT_U, 'uLx', 'uSegs', 'uK0', 'uHw', 'uMiter']);
