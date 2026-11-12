@@ -3,7 +3,7 @@
 import { signal, computed, batch, effect } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
-import { applyOp, type PlanSpec, pinLabelDirs, cloneOps, freeOffset, sheetFromSubcktOps, syncSheetPins, type DroppedPin, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, probeId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
+import { applyOp, setDeferNormalize, isPlainAddBatch, normalizeWires, type PlanSpec, pinLabelDirs, cloneOps, freeOffset, sheetFromSubcktOps, syncSheetPins, type DroppedPin, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, probeId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
 import { showToast } from './ui';
 import { companion } from '../engine/probepair';
@@ -169,7 +169,9 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   let d = prev;
   let kind: ChangeKind | null = null;
   const summaries: string[] = [], partIds = new Set<string>(), added: string[] = [];
+  const deferred = isPlainAddBatch(list);
   try {
+    if (deferred) setDeferNormalize(true);
     for (const op of list) {
       const r = applyOp(d, op);
       d = r.doc;
@@ -178,7 +180,9 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
       if (r.added) added.push(...r.added);
       kind = mergeKind(kind, r.kind);
     }
+    if (deferred) { setDeferNormalize(false); d = { ...d, wires: normalizeWires(d) }; }
   } catch (e) {
+    if (deferred) setDeferNormalize(false);
     const msg = e instanceof Error ? e.message : String(e);
     pushDocDiag({ severity: 'error', code: 'E_OP', message: `Edit rejected (${author}): ${msg}`, fix: 'Check the op and try again.', parts: [], at: [], time: null, source: 'editor' });
     return null;

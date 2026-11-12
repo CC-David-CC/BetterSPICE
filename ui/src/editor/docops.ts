@@ -209,6 +209,17 @@ const onSegInside = (p: Pt, w: BscWire) => {
   return false;
 };
 
+/** While a long batch of plain additions is applied (a paste or a duplicate of hundreds of parts is one op per part,
+ *  wire and label), each op would normalize the whole document again: quadratic, 18 s for 1600 parts. The batch
+ *  turns this on, the ops skip their own normalization and the caller normalizes once at the end. */
+let deferNormalize = false;
+export function setDeferNormalize(on: boolean) { deferNormalize = on; }
+/** Ops that only add elements and need no normalized wires from the op before them (cloneOps' vocabulary). */
+export function isPlainAddBatch(list: readonly any[]): boolean {
+  return list.length > 8 && list.every(o => o && ((o.op === 'add' && o.splice === false) || (o.op === 'wire' && !o.avoid) || o.op === 'label' || o.op === 'power' || o.op === 'global' || o.op === 'port' || o.op === 'probe' || o.op === 'graphic'));
+}
+const settle = (nd: BscDoc) => { if (!deferNormalize) nd.wires = normalizeWires(nd); };
+
 /** Split wires at connection points lying strictly inside them (T-junctions), drop zero-length and duplicate wires. */
 export function normalizeWires(doc: BscDoc): BscWire[] {
   const pts = new Map<string, Pt>();
@@ -1117,7 +1128,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       if (variant) part.variant = variant;
       for (const k of Object.keys(src)) if (!['id', 'type', 'variant', 'pins', 'p', 'at', 'rot', 'mirror'].includes(k)) (part as any)[k] = (src as any)[k];
       const nd = { ...nd0, parts: [...doc.parts, part] };
-      nd.wires = normalizeWires(nd);
+      settle(nd);
       if (op.splice !== false) nd.wires = spliceParts(nd, [id], doc.wires);
       return { doc: nd, summary: `Added ${id}`, partIds: [id], kind: 'topology', added: [id] };
     }
@@ -1144,7 +1155,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         segs.push([a[0], a[1], c[0], c[1]], [c[0], c[1], b[0], b[1]]);
       }
       const nd = { ...doc, wires: [...doc.wires, ...segs], ...(tie.length ? { labels: [...doc.labels, ...tie] } : {}) };
-      nd.wires = normalizeWires(nd);
+      settle(nd);
       return { doc: nd, summary: `Wired (${a[0]}, ${a[1]}) to (${b[0]}, ${b[1]})`, partIds: [], kind: 'topology' };
     }
     case 'move': {
@@ -1325,17 +1336,17 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
     case 'power': {
       const pw: BscPower = { net: String(op.net || 'VCC'), at: [op.at[0], op.at[1]], style: op.style || (/^(gnd|0)$/i.test(op.net) ? 'gnd' : 'bar') };
       const nd: BscDoc = { ...doc, power: [...(doc.power || []), pw] };
-      nd.wires = normalizeWires(nd);
+      settle(nd);
       return { doc: nd, summary: `Power flag ${pw.net} at (${pw.at[0]}, ${pw.at[1]})`, partIds: [], kind: 'topology' };
     }
     case 'global': {
       const nd: BscDoc = { ...doc, globals: [...(doc.globals || []), { name: op.name, at: [op.at[0], op.at[1]] }] };
-      nd.wires = normalizeWires(nd);
+      settle(nd);
       return { doc: nd, summary: `Global label ${op.name}`, partIds: [], kind: 'topology' };
     }
     case 'port': {
       const nd: BscDoc = { ...doc, ports: [...(doc.ports || []), { name: op.name, at: [op.at[0], op.at[1]] }] };
-      nd.wires = normalizeWires(nd);
+      settle(nd);
       return { doc: nd, summary: `Port ${op.name}`, partIds: [], kind: 'topology' };
     }
     case 'graphic': {
@@ -1348,7 +1359,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const sh: BscSheet = { size: [8, 6], pins: [], ...op.sheet, id } as BscSheet;
       if (sh.doc !== undefined && sh.doc !== null) sh.doc = normalizeChild(sh.doc, `Sheet ${id}`, 0);
       const nd: BscDoc = { ...doc, sheets: [...(doc.sheets || []), sh] };
-      nd.wires = normalizeWires(nd);
+      settle(nd);
       return { doc: nd, summary: `Sheet ${id} (${sh.name})`, partIds: [], kind: 'topology', added: [id] };
     }
     case 'bus': {
