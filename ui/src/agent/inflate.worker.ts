@@ -13,3 +13,5 @@ self.onmessage = async (e: MessageEvent<{ id: number; buf: ArrayBuffer }>) => {
     (self as unknown as Worker).postMessage({ id, err: String((err as Error)?.message ?? err) });
   }
 };
+// up: pieces are sent only after this (packed.ts worker())
+(self as unknown as Worker).postMessage({ ready: true });

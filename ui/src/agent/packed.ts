@@ -109,24 +109,33 @@ export function zRawLength(b: ArrayBuffer): number {
 }
 
 // ---- inflating off the main thread
-let inflater: Worker | null | undefined;
+let inflaterUp: Promise<Worker | null> | undefined;
 let inflateSeq = 0;
 const waiting = new Map<number, { ok: (r: { out: ArrayBuffer; ms: number }) => void; fail: (e: Error) => void }>();
-function worker(): Worker | null {
-  if (inflater !== undefined) return inflater;
+/** The worker once it has said it is up (inflate.worker.ts), or null where there is none or it failed to start: a piece
+ *  is handed to a worker only after that, because a handed-over piece cannot be taken back to inflate it here. */
+function worker(): Promise<Worker | null> {
+  if (inflaterUp) return inflaterUp;
+  let w: Worker | null = null;
   try {
-    inflater = typeof Worker === 'function' && typeof window !== 'undefined' ? new Worker(new URL('./inflate.worker.ts', import.meta.url), { type: 'module', name: 'betterspice-inflate' }) : null;
-  } catch { inflater = null; }
-  if (inflater) {
-    inflater.onmessage = (e: MessageEvent) => { const w = waiting.get(e.data.id); if (!w) return; waiting.delete(e.data.id); if (e.data.err) w.fail(new Error(e.data.err)); else w.ok(e.data); };
-    inflater.onerror = () => { for (const w of waiting.values()) w.fail(new Error('the inflating worker stopped')); waiting.clear(); inflater = null; };
-  }
-  return inflater;
+    w = typeof Worker === 'function' && typeof window !== 'undefined' ? new Worker(new URL('./inflate.worker.ts', import.meta.url), { type: 'module', name: 'betterspice-inflate' }) : null;
+  } catch { w = null; }
+  if (!w) return (inflaterUp = Promise.resolve(null));
+  const up = w;
+  return (inflaterUp = new Promise<Worker | null>(ready => {
+    // a worker that neither says it is up nor fails within 5 s is not used (the page inflates the pieces itself)
+    const late = setTimeout(() => { ready(null); inflaterUp = Promise.resolve(null); }, 5000);
+    up.onmessage = (e: MessageEvent) => {
+      if (e.data.ready) { clearTimeout(late); ready(up); return; }
+      const j = waiting.get(e.data.id); if (!j) return; waiting.delete(e.data.id); if (e.data.err) j.fail(new Error(e.data.err)); else j.ok(e.data);
+    };
+    up.onerror = () => { clearTimeout(late); ready(null); for (const j of waiting.values()) j.fail(new Error('the inflating worker stopped')); waiting.clear(); inflaterUp = Promise.resolve(null); };
+  }));
 }
 /** Inflate piece `b` into `out` at `at` (in the worker when there is one, which takes `b`, else here); resolves with
  *  the ms it took from the call. */
 async function inflateAt(b: ArrayBuffer, out: Uint8Array, at: number): Promise<number> {
-  const w = worker();
+  const w = await worker();
   const t0 = performance.now();
   if (!w) { await inflatePiece(b, out, at); return performance.now() - t0; }
   const id = ++inflateSeq;
