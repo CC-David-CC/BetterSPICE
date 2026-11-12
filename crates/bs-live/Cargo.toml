@@ -1,0 +1,9 @@
+[package]
+name = "bs-live"
+version.workspace = true
+edition.workspace = true
+description = "The live engine of the desktop app, run natively: the same calls as the WASM Engine (crates/bs-wasm) over a small binary protocol (src-tauri/src/live_native.rs, ui/src/engine/live/native.ts)"
+
+[dependencies]
+bs-engine = { path = "../bs-engine" }
+serde_json.workspace = true

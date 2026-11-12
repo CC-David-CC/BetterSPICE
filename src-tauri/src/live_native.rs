@@ -1,0 +1,122 @@
+//! The native live engine (0.5.0 item 4): a heavy circuit's live view runs `bs_live::Session` (the same calls as the
+//! WASM engine, the same math, so the same frames bit for bit) on its own thread in this process instead of WASM in the
+//! page's live worker, about 1.4x faster per step on boards of 100+ parts.
+//!
+//! The live worker (ui/src/engine/live/native.ts) calls it synchronously over the `bslive` URI scheme:
+//! `POST bslive://localhost/<op>?s=<session>` (`http://bslive.localhost/...` on Windows), body = the document JSON for
+//! `new` / `edit`, else a JSON array of arguments; the reply is bs_live's binary buffer. `new` without `s` opens a
+//! session and answers its id in the `x-bslive-session` header. Each session is one thread that owns its engine
+//! (`bs_engine::Live` need not be Send) and answers its calls in order; `free` ends it. The page uses this only when
+//! the switch in ui/src/engine/live/core.ts picks it, and falls back to WASM when a call fails.
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{channel, Sender};
+use std::sync::{Mutex, OnceLock};
+use tauri::http::{header, Request, Response, StatusCode};
+use tauri::UriSchemeResponder;
+
+/// A call for a session's thread: operation, body, and where the reply goes.
+type Job = (String, Vec<u8>, UriSchemeResponder);
+
+fn sessions() -> &'static Mutex<HashMap<u64, Sender<Job>>> {
+    static S: OnceLock<Mutex<HashMap<u64, Sender<Job>>>> = OnceLock::new();
+    S.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Live engines open at once; the oldest is ended when a page opens more (a reloaded page never says `free`).
+const MAX_SESSIONS: usize = 8;
+
+fn reply(status: StatusCode, body: Vec<u8>, session: Option<u64>) -> Response<Vec<u8>> {
+    let mut b = Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "application/octet-stream")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(header::ACCESS_CONTROL_ALLOW_METHODS, "POST, OPTIONS")
+        .header(header::ACCESS_CONTROL_ALLOW_HEADERS, "Content-Type")
+        .header(header::ACCESS_CONTROL_EXPOSE_HEADERS, "x-bslive-session")
+        .header(header::CACHE_CONTROL, "no-store");
+    if let Some(s) = session {
+        b = b.header("x-bslive-session", s.to_string());
+    }
+    b.body(body).unwrap_or_else(|_| Response::new(Vec::new()))
+}
+
+/// A session's thread: the engine lives and dies here.
+fn spawn(id: u64) -> Option<Sender<Job>> {
+    let (tx, rx) = channel::<Job>();
+    std::thread::Builder::new()
+        .name(format!("bs-live-native-{id}"))
+        .spawn(move || {
+            let mut s = bs_live::Session::new();
+            while let Ok((op, body, responder)) = rx.recv() {
+                let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.call(&op, &body)));
+                match out {
+                    Ok(buf) => responder.respond(reply(StatusCode::OK, buf, Some(id))),
+                    Err(_) => {
+                        // a model panicked: this engine is gone; the page reloads (on WASM when it repeats)
+                        s = bs_live::Session::new();
+                        responder.respond(reply(StatusCode::INTERNAL_SERVER_ERROR, b"engine panic".to_vec(), Some(id)));
+                    }
+                }
+                if op == "free" {
+                    break;
+                }
+            }
+        })
+        .ok()?;
+    Some(tx)
+}
+
+/// The `bslive` URI scheme handler (registered in lib.rs).
+pub fn handle(request: Request<Vec<u8>>, responder: UriSchemeResponder) {
+    if request.method() == tauri::http::Method::OPTIONS {
+        responder.respond(reply(StatusCode::NO_CONTENT, Vec::new(), None));
+        return;
+    }
+    let uri = request.uri();
+    let op = uri.path().trim_start_matches('/').to_string();
+    let sid = uri.query().and_then(|q| q.split('&').find_map(|kv| kv.strip_prefix("s="))).and_then(|v| v.parse::<u64>().ok());
+    let body = request.into_body();
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let mut map = sessions().lock().unwrap_or_else(|p| p.into_inner());
+    let (id, tx) = match sid {
+        Some(id) => match map.get(&id) {
+            Some(tx) => (id, tx.clone()),
+            None => {
+                drop(map);
+                responder.respond(reply(StatusCode::GONE, b"no such session".to_vec(), None));
+                return;
+            }
+        },
+        None if op == "new" => {
+            let id = NEXT.fetch_add(1, Ordering::Relaxed);
+            if map.len() >= MAX_SESSIONS {
+                if let Some(&old) = map.keys().min() {
+                    map.remove(&old);
+                }
+            }
+            let Some(tx) = spawn(id) else {
+                drop(map);
+                responder.respond(reply(StatusCode::SERVICE_UNAVAILABLE, b"no thread".to_vec(), None));
+                return;
+            };
+            map.insert(id, tx.clone());
+            (id, tx)
+        }
+        None => {
+            drop(map);
+            responder.respond(reply(StatusCode::BAD_REQUEST, b"no session".to_vec(), None));
+            return;
+        }
+    };
+    if op == "free" {
+        map.remove(&id);
+    }
+    drop(map);
+    if let Err(e) = tx.send((op, body, responder)) {
+        // the thread ended (panic while ending): answer instead of leaving the page waiting
+        let (_, _, responder) = e.0;
+        responder.respond(reply(StatusCode::GONE, b"session ended".to_vec(), None));
+        sessions().lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
+    }
+}

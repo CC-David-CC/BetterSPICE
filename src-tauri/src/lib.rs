@@ -32,6 +32,7 @@ mod agent_api;
 mod commands;
 mod desktop;
 mod import; // AG8: import_file
+mod live_native; // 0.5.0: the live engine of heavy circuits, natively (bslive URI scheme)
 mod models;
 mod packed;
 mod report;
@@ -114,6 +115,7 @@ pub fn run() {
         .manage(watcher::WatchState::default())
         .manage(desktop::DesktopState::default())
         .manage(update::UpdateState::default())
+        .register_asynchronous_uri_scheme_protocol("bslive", |_ctx, request, responder| live_native::handle(request, responder))
         .setup(|app| {
             // Everything here runs on the main thread before the event loop starts, i.e. before the window can paint.
             // Timed into betterspice.log so a slow start can be told apart from a slow page.

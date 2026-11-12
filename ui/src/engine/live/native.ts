@@ -1,0 +1,178 @@
+// The native live engine of the desktop app (0.5.0 item 4), page side. A stand-in for the WASM package's `Engine`
+// class with the same methods, so the live worker's WasmEngine (engine/wasm.ts) and LiveCore drive it exactly as they
+// drive WASM: the same timebase, pause, edits, scope rows, probes, MCU, MCU debugger, Logic and quality code. Each
+// call goes synchronously (the live worker only) over the `bslive` URI scheme to a bs_live::Session on its own thread
+// in the app (src-tauri/src/live_native.rs, crates/bs-live). The math is the same correctly rounded library in both
+// engines, so the frames and rows are the same bits as WASM's.
+//
+// Wire format (crates/bs-live/src/lib.rs): body = document JSON for `new` / `edit`, else a JSON array of arguments with
+// every float as the hex string of its bits; reply = u32 LE header length | header JSON | padding to 8 | f64 LE:
+// scope rows (smp), logic edges (lg), digital edges (dg triples), the call's own numbers (n). Every reply drains what
+// the engine collected, kept here so sampledLen / takeSamples / takeLogic / takeDigital / takeLogs cost no call.
+
+const dv = new DataView(new ArrayBuffer(8));
+/** A float as the hex string of its bits: exact through serde_json, whose float parser can be one unit off. */
+export function f64hex(x: number): string {
+  dv.setFloat64(0, x, true);
+  return 'x' + dv.getBigUint64(0, true).toString(16);
+}
+const fx = (x: number) => (Number.isInteger(x) && Math.abs(x) < 2 ** 53 && !Object.is(x, -0) ? x : f64hex(x));
+
+export interface Decoded { head: any; smp: Float64Array; lg: Float64Array; dg: Float64Array; nums: Float64Array }
+
+/** Split a reply buffer (see the format above). */
+export function decodeReply(buf: ArrayBuffer): Decoded {
+  const u = new DataView(buf);
+  const hl = u.getUint32(0, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
+  const start = 4 + hl + ((8 - ((4 + hl) % 8)) % 8);
+  const all = new Float64Array(buf.slice(start));
+  const a = head.smp | 0, b = head.lg | 0, c = 3 * (head.dg | 0);
+  return { head, smp: all.subarray(0, a), lg: all.subarray(a, a + b), dg: all.subarray(a + b, a + b + c), nums: all.subarray(a + b + c) };
+}
+
+/** A failed call, shaped like the WASM build's EngineError (message + diags) so wasm.ts toDiags reads it the same. */
+function engineError(head: any): Error {
+  const e = new Error(String(head?.msg ?? 'The native live engine failed.'));
+  e.name = 'EngineError';
+  (e as any).diags = Array.isArray(head?.diags) ? head.diags : [];
+  return e;
+}
+
+/** The transport failed (no app, scheme blocked, engine thread gone): LiveCore goes back to WASM. */
+export class NativeIoError extends Error {
+  constructor(msg: string) { super(msg); this.name = 'NativeIoError'; }
+}
+
+/** Synchronous transport: (op, body, session) -> reply buffer and the session id the app answered with. */
+export type Transport = (op: string, body: string, sid: number) => { buf: ArrayBuffer; sid: number };
+
+/** The bslive base URL for this platform: `http://bslive.localhost/` on Windows (`https:` when the page itself is
+ *  https), `bslive://localhost/` on macOS and Linux (Tauri's custom scheme convention). */
+export function nativeBase(ua: string, protocol: string): string {
+  return /Windows/i.test(ua) ? `${protocol === 'https:' ? 'https' : 'http'}://bslive.localhost/` : 'bslive://localhost/';
+}
+
+/** Synchronous XHR (allowed in workers; the live worker is the only caller). */
+export function xhrTransport(base: string): Transport {
+  return (op, body, sid) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', base + op + (sid ? `?s=${sid}` : ''), false);
+    x.responseType = 'arraybuffer';
+    x.setRequestHeader('Content-Type', 'text/plain;charset=UTF-8');
+    try { x.send(body); } catch (e) { nativeStats.ioErrors++; throw new NativeIoError(`native live engine unreachable: ${e instanceof Error ? e.message : String(e)}`); }
+    if (x.status !== 200 || !(x.response instanceof ArrayBuffer)) { nativeStats.ioErrors++; throw new NativeIoError(`native live engine answered ${x.status}`); }
+    return { buf: x.response, sid: Number(x.getResponseHeader('x-bslive-session') || sid) };
+  };
+}
+
+/** Time spent in calls: wall ms in the transport (round trips) and in the engine's own advance (from its reports). */
+export const nativeStats = { calls: 0, rttMs: 0, advMs: 0, advRttMs: 0, steps: 0, ioErrors: 0 };
+
+/** The `Engine` class of a WASM-package look-alike over a transport (pass it to `new WasmEngine(mod)`). */
+export function nativeModule(t: Transport): { Engine: new (json: string) => any; native: true } {
+  class Engine {
+    private sid = 0;
+    private smp: Float64Array[] = [];
+    private smpLen = 0;
+    private lg: number[] = [];
+    private dg: { t: number[]; ch: number[]; value: number[] } = { t: [], ch: [], value: [] };
+    private logs: { t: number; part: string; text: string }[] = [];
+    private nop: any = null;
+    // the frame object, refilled per call like the WASM one
+    private f: any = { t: 0, dt: 0, iters: 0, nodeV: new Float64Array(0), pinI: new Float64Array(0), pinIFlat: new Float64Array(0), pinOffsets: new Uint32Array(1), extra: {} };
+
+    constructor(json: string) {
+      const r = this.call('new', json);
+      // a document the engine refuses: end the session at once (its thread) and throw like WASM
+      if (!r.head.ok) { this.free(); throw engineError(r.head); }
+    }
+
+    private call(op: string, body: string): Decoded {
+      const t0 = performance.now();
+      const { buf, sid } = t(op, body, this.sid);
+      nativeStats.calls++; nativeStats.rttMs += performance.now() - t0;
+      if (sid) this.sid = sid;
+      const r = decodeReply(buf);
+      if (r.smp.length) { this.smp.push(r.smp.slice()); this.smpLen += r.smp.length; }
+      for (let k = 0; k < r.lg.length; k++) this.lg.push(r.lg[k]);
+      for (let k = 0; k + 2 < r.dg.length; k += 3) { this.dg.t.push(r.dg[k]); this.dg.ch.push(r.dg[k + 1]); this.dg.value.push(r.dg[k + 2]); }
+      if (Array.isArray(r.head.logs)) for (const l of r.head.logs) this.logs.push({ t: Number(l.t), part: String(l.part ?? ''), text: String(l.text ?? '') });
+      return r;
+    }
+    private args(op: string, a: unknown[]): Decoded { return this.call(op, JSON.stringify(a)); }
+    private must(op: string, a: unknown[]): Decoded { const r = this.args(op, a); if (!r.head.ok) throw engineError(r.head); return r; }
+
+    advance(simSec: number, maxSteps: number) {
+      const t0 = performance.now();
+      const r = this.args('advance', [f64hex(simSec), fx(maxSteps)]);
+      const h = r.head;
+      if (h.ok) { nativeStats.advRttMs += performance.now() - t0; nativeStats.advMs += Number(h.wall_ms) || 0; nativeStats.steps += Number(h.steps) || 0; }
+      if (!h.ok) throw engineError(h);
+      return { steps: h.steps, rejected: h.rejected, t: h.t, advanced: h.advanced, budget_hit: h.budget_hit, wall_ms: h.wall_ms, stopped: h.stopped, diags: h.diags ?? [] };
+    }
+    setDt(dt: number) { this.args('setDt', [f64hex(dt)]); }
+    frame() {
+      const r = this.must('frame', []), h = r.head, f = this.f;
+      const nv = h.nv | 0, np = h.np | 0, nparts = h.nparts | 0;
+      if (f.nodeV.length !== nv) f.nodeV = new Float64Array(nv);
+      f.nodeV.set(r.nums.subarray(0, nv));
+      if (f.pinIFlat.length !== np) { f.pinIFlat = new Float64Array(np); f.pinI = f.pinIFlat; }
+      f.pinIFlat.set(r.nums.subarray(nv, nv + np));
+      if (f.pinOffsets.length !== nparts + 1) f.pinOffsets = new Uint32Array(nparts + 1);
+      for (let k = 0; k <= nparts; k++) f.pinOffsets[k] = r.nums[nv + np + k];
+      f.t = h.t; f.dt = h.dt; f.iters = h.iters; f.extra = h.extra ?? {};
+      return f;
+    }
+    sample(nets: ArrayLike<number>, parts: ArrayLike<number>, out: Float64Array) {
+      const r = this.must('sample', [Array.from(nets), Array.from(parts)]);
+      out.set(r.nums.subarray(0, Math.min(out.length, r.nums.length)));
+    }
+    setSampler(nets: ArrayLike<number>, parts: ArrayLike<number>, bin: number) {
+      // a new sampler drops the rows of the old one (Live::set_sampler): so do the ones kept here
+      this.smp = []; this.smpLen = 0;
+      this.must('setSampler', [Array.from(nets), Array.from(parts), f64hex(bin)]);
+    }
+    setSamplerBin(bin: number) { this.must('setSamplerBin', [f64hex(bin)]); }
+    setLogic(nets: ArrayLike<number>, thr: ArrayLike<number>) {
+      // a new watch starts a new log (Live::set_logic)
+      this.lg = [];
+      this.must('setLogic', [Array.from(nets), Array.from(thr, x => f64hex(x))]);
+    }
+    takeLogic(): Float64Array { const out = Float64Array.from(this.lg); this.lg = []; return out; }
+    sampledLen(): number { return this.smpLen; }
+    takeSamples(out: Float64Array): number {
+      let n = 0;
+      while (this.smp.length && n < out.length) {
+        const c = this.smp[0], k = Math.min(c.length, out.length - n);
+        out.set(c.subarray(0, k), n);
+        n += k;
+        if (k === c.length) this.smp.shift(); else this.smp[0] = c.subarray(k);
+      }
+      this.smpLen -= n;
+      return n;
+    }
+    digitalChannels() { return this.must('digitalChannels', []).head.v ?? []; }
+    takeDigital() {
+      const d = this.dg;
+      this.dg = { t: [], ch: [], value: [] };
+      return { t: Float64Array.from(d.t), ch: Uint32Array.from(d.ch), value: Float64Array.from(d.value) };
+    }
+    takeLogs() { const l = this.logs; this.logs = []; return l; }
+    netOfPoint() { if (this.nop === null) this.nop = this.must('netOfPoint', []).head.v ?? {}; return this.nop; }
+    netNames() { return this.must('netNames', []).head.v ?? []; }
+    partIds() { return this.must('partIds', []).head.v ?? []; }
+    setParam(id: string, key: string, value: number) { this.must('setParam', [id, key, f64hex(value)]); }
+    sendText(id: string, text: string) { this.must('sendText', [id, text]); }
+    debug(id: string, cmdJson: string) { return this.must('debug', [id, cmdJson]).head.v; }
+    debugHalted(): string { return String(this.must('debugHalted', []).head.v ?? ''); }
+    edit(json: string) {
+      this.nop = null;
+      const r = this.call('edit', json);
+      if (!r.head.ok) throw engineError(r.head);
+    }
+    diags() { return this.must('diags', []).head.v ?? []; }
+    free() { if (this.sid) { try { this.args('free', []); } catch { /* the app is gone */ } this.sid = 0; } }
+  }
+  return { Engine, native: true };
+}

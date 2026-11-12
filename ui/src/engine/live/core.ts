@@ -10,6 +10,7 @@ import { WasmEngine, wasmAvailable, loadWasmModule } from '../wasm';
 import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type LiveQuality, type SamplerSpec, type ToCore } from './protocol';
 import { SnapRing } from './snaps';
 import { McuDebugCore } from '../mcuDebugCore';
+import { nativeModule, xhrTransport, nativeStats } from './native';
 
 /** Longest uninterrupted advance (ms); commands wait at most this long. */
 const SLICE_MS = 8;
@@ -30,6 +31,14 @@ const TUNE_MS = 300;
  *  those above 1 kHz. A sine needs 20 steps a cycle (Wave::max_step), so one that stays costs at most 20 000 steps a
  *  real second. */
 const FAST_K = 1000;
+/** Native live engine (desktop, 'auto'): circuits with at least this many parts run on it. Below, a step costs a few
+ *  us and a call to the app (a synchronous round trip) costs more than the 1.4x it saves; perf-original measured WASM
+ *  1.37-1.41x slower per step on 137- and 578-part boards. */
+const NATIVE_PARTS = 100;
+/** Native engine: each advance call carries at least this much engine work (ms), so the round trip stays small next
+ *  to it. The scope rows are taken by the engine on every step whatever the call size; only the playhead copies come
+ *  at that spacing. Never past what the timebase allows (acc). */
+const NATIVE_CALL_MS = 2;
 
 /** The circuit's own live max step, as each engine picks it when nothing overrides it (live.rs live_dt, JsEngine). */
 function circuitDt(doc: BscDoc, engine: string): number {
@@ -115,6 +124,11 @@ export class LiveCore {
   private parked = new Map<number, { engine: LiveEngine; at: number; snaps: SnapRing }>();
   /** the MCU debugger: armed MCUs, the one holding the circuit, a Step running to the next statement */
   private mdbg = new McuDebugCore();
+  /** the native live engine (desktop): its base URL (null: none), the switch, the module, and a failed transport */
+  private nativeBase: string | null = null;
+  private nativeMode: 'auto' | 'on' | 'off' = 'auto';
+  private nativeMod: any = null;
+  private nativeBroken = false;
 
   constructor(private post: Post) {
     this.lastAck = performance.now();
@@ -163,6 +177,11 @@ export class LiveCore {
           this.preferred = 'js';
           this.post({ t: 'prefer', id: m.id, ok: false, error: e instanceof Error ? e.message : String(e) }, []);
         }
+        return;
+      }
+      case 'native': {
+        this.nativeBase = m.base; this.nativeMode = m.mode;
+        this.nativeMod = m.base && typeof XMLHttpRequest !== 'undefined' ? nativeModule(xhrTransport(m.base)) : null;
         return;
       }
       case 'load': {
@@ -276,7 +295,7 @@ export class LiveCore {
         this.parked.set(m.key, { engine: this.engine, at: performance.now(), snaps: this.snaps });
         this.snaps = new SnapRing();
         for (const [k, p] of this.parked) { if (this.parked.size <= PARK_MAX) break; p.engine.dispose?.(); this.parked.delete(k); }
-        this.engine = this.preferred === 'wasm' && this.wasmMod ? this.newWasm() : new JsEngine();
+        this.engine = this.preferred === 'wasm' && this.wasmMod ? this.newWasm(false) : new JsEngine();
         this.doc = null;
         this.mdbg.clear();
         return;
@@ -319,9 +338,19 @@ export class LiveCore {
   private load(doc: BscDoc, sampler: SamplerSpec): { diags: Diag[]; engineDiags: Diag[] } {
     this.doc = doc;
     const ldoc = this.liveDoc(doc);
-    if (this.preferred === 'wasm' && this.wasmMod && this.engine.name !== 'wasm') { this.engine.dispose?.(); this.engine = this.newWasm(); }
+    const nat = this.useNative(doc);
+    if (this.preferred === 'wasm' && this.wasmMod && (this.engine.name !== 'wasm' || this.isNative(this.engine) !== nat)) { this.engine.dispose?.(); this.engine = this.newWasm(nat); }
     if (this.preferred === 'js' && this.engine.name !== 'js') { this.engine.dispose?.(); this.engine = new JsEngine(); }
+    const io0 = nativeStats.ioErrors;
     let ld = this.engine.load(ldoc);
+    if (this.isNative(this.engine) && nativeStats.ioErrors !== io0) {
+      // the app did not answer (an older app, the scheme blocked): WASM from now on
+      console.error('native live engine unavailable; using the WASM engine:', ld.map(d => d.message).join(' '));
+      this.nativeBroken = true;
+      this.engine.dispose?.();
+      this.engine = this.newWasm(false);
+      ld = this.engine.load(ldoc);
+    }
     let ed: Diag[] = [];
     if (this.engine.name === 'wasm' && ld.some(x => x.severity === 'error')) {
       // the WASM engine cannot run this circuit; if the JS engine can, use it and say why (never silently)
@@ -343,7 +372,7 @@ export class LiveCore {
 
   private edit(doc: BscDoc, sampler: SamplerSpec): { reloaded: boolean; diags: Diag[]; engineDiags: Diag[]; stepDiags: Diag[] } {
     // running on the JS fallback because WASM could not run an earlier version (e.g. no ground yet): try WASM again
-    if (this.preferred === 'wasm' && this.wasmMod && this.engine.name !== 'wasm') return { reloaded: true, stepDiags: [], ...this.load(doc, sampler) };
+    if (this.preferred === 'wasm' && this.wasmMod && (this.engine.name !== 'wasm' || (this.isNative(this.engine) && this.nativeBroken))) return { reloaded: true, stepDiags: [], ...this.load(doc, sampler) };
     this.doc = doc;
     const ld = this.engine.edit(this.liveDoc(doc));
     // the edit made the circuit impossible for WASM: reload, which falls back to JS when JS can run it (and says why)
@@ -436,10 +465,20 @@ export class LiveCore {
     if (next !== this.dtSet && next > 0) { e.setDt(next); this.dtSet = next; this.capped = next !== this.dtBase; }
   }
 
-  private newWasm(): LiveEngine {
-    const w = new WasmEngine(this.wasmMod);
+  private newWasm(native = false): LiveEngine {
+    const w = new WasmEngine(native && this.nativeMod ? this.nativeMod : this.wasmMod);
     w.lazy = true;
+    if (native && this.nativeMod) (w as any).isNative = true;
     return w;
+  }
+
+  private isNative(e: LiveEngine): boolean { return !!(e as any).isNative; }
+
+  /** Run this circuit on the native engine: desktop app, the transport works, and the switch says so ('auto': heavy
+   *  circuits only, NATIVE_PARTS). Same calls, same frames (bs_live), so the choice changes speed only. */
+  private useNative(doc: BscDoc): boolean {
+    if (!this.nativeMod || this.nativeBroken || this.nativeMode === 'off') return false;
+    return this.nativeMode === 'on' || doc.parts.length >= NATIVE_PARTS;
   }
 
   private afterTopology(doc: BscDoc, sampler: SamplerSpec) {
@@ -457,7 +496,7 @@ export class LiveCore {
     const hasDig = typeof e.takeDigital === 'function' && (e as any).hasDigital?.() !== false;
     const ch = hasDig && typeof e.digitalChannels === 'function' ? e.digitalChannels() : [];
     return {
-      v: this.v, engine: e.name as 'js' | 'wasm', runnable: e.runnable(), dt: e.dt(), pinOff: this.pinOff,
+      v: this.v, engine: e.name as 'js' | 'wasm', native: this.isNative(e), runnable: e.runnable(), dt: e.dt(), pinOff: this.pinOff,
       netOfPoint: [...f.netOfPoint], nNodes: f.nodeV.length, channels: hasDig && ch.length ? ch : null,
     };
   }
@@ -747,13 +786,23 @@ export class LiveCore {
         // else several engine steps per sample interval: step finely and peak-detect, or one advance per sample
         const fine = !inEngine && this.sampleDt > 2 * edt && this.stride > 1;
         if (fine !== this.pk.on) { this.pk.n = 0; this.pk.on = fine; }
-        const want = inEngine ? Math.min(this.acc, Math.max(this.snapDt, edt)) : fine ? Math.min(this.acc, Math.max(edt, this.sampleDt / 4)) : Math.min(this.acc, Math.max(this.sampleDt, edt));
+        let want = inEngine ? Math.min(this.acc, Math.max(this.snapDt, edt)) : fine ? Math.min(this.acc, Math.max(edt, this.sampleDt / 4)) : Math.min(this.acc, Math.max(this.sampleDt, edt));
+        // native: bigger calls (the engine still takes every row), but never while a debugger may stop the program
+        if (inEngine && this.isNative(e) && !this.mdbg.armed.size) {
+          const usps = nativeStats.steps > 50 ? (nativeStats.advMs * 1000) / nativeStats.steps : 50;
+          want = Math.min(this.acc, Math.max(want, edt * Math.max(1, Math.floor((NATIVE_CALL_MS * 1000) / Math.max(1, usps)))));
+        }
         const rep = e.advance(want, left);
         this.steps += rep.steps; this.wallMs += rep.wallMs; this.simAdv += rep.simTime;
         this.acc -= rep.simTime; covered += rep.simTime;
         if (rep.diags.length) this.diags.push(...rep.diags);
         if (rep.steps || rep.simTime > 0) { if (inEngine) this.pullSamples(); else if (fine) this.accumulate(); else this.record(); this.snapStore(rep.simTime); }
-        if (rep.halted) { this.halted = true; break; }
+        if (rep.halted) {
+          this.halted = true;
+          // the app stopped answering: the next load or edit runs on WASM
+          if (this.isNative(e) && nativeStats.ioErrors) this.nativeBroken = true;
+          break;
+        }
         // a program stopped at a breakpoint or a step: the live view holds at that instant
         if (this.mdbg.armed.size) { const dm = this.mdbg.poll(e); if (dm) { this.post(dm, []); if (dm.halt) this.running = false; break; } }
         if (rep.simTime <= 0) break;

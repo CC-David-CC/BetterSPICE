@@ -14,6 +14,8 @@ import { devicePinNames } from '../editor/symbols';
 import { probeValue as probeValueOf, probePin } from '../engine/probe';
 import { wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { LiveClient } from '../engine/live/client';
+import { nativeBase } from '../engine/live/native';
+import { isDesktop } from '../agent/desktop';
 import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type LiveQuality, type SamplerSpec, type SnapMsg, type SnapsMsg, type ToCore } from '../engine/live/protocol';
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, activeDoc, docs, tool, setTool, type Author } from './circuit';
 import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '../editor/flatten';
@@ -66,6 +68,8 @@ export const stepsPerFrame = signal(0);
 export const usPerStep = signal(0);
 export const fps = signal(0);
 export const engineName = signal<'js' | 'wasm'>('js');
+/** the WASM engine's calls run natively in the desktop app (heavy circuits, engine/live/native.ts) */
+export const engineNative = signal(false);
 /** true when the engine cannot advance (errors in diags) */
 export const halted = signal(false);
 /** true when the engine cannot keep up with the requested speed */
@@ -585,6 +589,7 @@ function onCore(m: FromCore) {
         applyInfo(m.info);
         batch(() => {
           engineName.value = m.info.engine;
+          engineNative.value = !!m.info.native;
           // an empty sheet is not a broken circuit: no "no ground" error, no JS-engine fallback warning
           engineDiags.value = emptyDoc() ? [] : m.engineDiags.map(tagGmin);
           loadDiags.value = emptyDoc() ? [] : m.diags;
@@ -765,7 +770,17 @@ export async function useEngine(prefer?: 'js' | 'wasm') {
     return;
   }
   preferred = 'wasm';
+  sendNativeConfig();
   await loadEngine(root.peek());
+}
+
+/** Desktop app, live worker: heavy circuits run on the native live engine (engine/live/native.ts, core.ts useNative).
+ *  `localStorage['bs.liveNative']` = 'on' (every circuit) or 'off' (never) overrides 'auto', for checks. */
+function sendNativeConfig() {
+  const ok = isDesktop() && client.mode === 'worker' && typeof navigator !== 'undefined';
+  let mode: 'auto' | 'on' | 'off' = 'auto';
+  try { const v = localStorage.getItem('bs.liveNative'); if (v === 'on' || v === 'off') mode = v; } catch { /* no storage */ }
+  client.send({ t: 'native', base: ok ? nativeBase(navigator.userAgent, location.protocol) : null, mode });
 }
 
 /* ------------------------------------------------------------ traces */

@@ -21,6 +21,9 @@ export const PARK_MAX = 4;
 
 export type ToCore =
   | { t: 'prefer'; id: number; engine: 'js' | 'wasm' }
+  /** desktop app: the native live engine (native.ts) at `base`; 'auto' runs heavy circuits on it (core.ts useNative),
+   *  'on' every circuit, 'off' none (null base: not available) */
+  | { t: 'native'; base: string | null; mode: 'auto' | 'on' | 'off' }
   | { t: 'load'; id: number; v: number; doc: BscDoc; sampler: SamplerSpec }
   | { t: 'edit'; id: number; v: number; doc: BscDoc; sampler: SamplerSpec }
   | { t: 'params'; id: number; ops: { id: string; key: string; value: unknown }[] }
@@ -53,6 +56,8 @@ export type ToCore =
 export interface CoreInfo {
   v: number;
   engine: 'js' | 'wasm';
+  /** the WASM engine's calls run natively in the desktop app (native.ts) */
+  native?: boolean;
   runnable: boolean;
   dt: number;
   /** pins of doc part i are pinI[pinOff[i] .. pinOff[i + 1]) */
