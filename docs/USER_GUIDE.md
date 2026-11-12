@@ -134,6 +134,14 @@ stopped.
   previous unit (1000 ns, then 1.1 µs); type a number in that unit, or a value with a unit
   ("500 ps", "2u") to switch. At ns / ps timebases the live engine's step shrinks to match. The **Current** slider only changes how fast the current dots move (0.01× to 100×, `[` / `]`); **Fit**
   tunes it to the selected part's current, so a quiet branch becomes visible.
+- **Tolerance band** (**View → Tolerance band**, or the scope menu under Display; off by default): each scope
+  trace gets a shaded band, the range it takes with the parts at the ends of their tolerance (`p.tol`, resistors 1 %,
+  capacitors 10 %, inductors 20 % by default). Extra live engines, one per corner and each in its own worker, follow
+  every edit and the timebase, and never run ahead of the trace. Every corner runs when they fit (up to 8, or 16 with
+  **every corner**); otherwise the two extremes, and the label in the scope says which ("Band 4 of 4 corners"). The
+  corners are the same as `bspice tolerance --mode worst` picks, and the trace itself is unchanged. The band stays off,
+  with its reason shown, with Balanced or Fast quality, while the MCU debugger is used, or when the machine has too
+  few free workers or memory.
 - **Drawing**: the schematic is drawn again only when something on it changes (a value, the view, an edit), and
   the current dots and wire colours draw on the graphics card where it can, with the processor as the fallback.
 - **Live look** (**View → Live look**): **New** or **Classic**. New is the default (from 0.4.1 also on a copy that

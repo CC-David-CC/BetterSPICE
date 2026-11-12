@@ -82,6 +82,8 @@ ${bullets([
   'A switching circuit can have edges faster than the engine\'s steps. The moving average then cannot split the loss between the parts. The ledger tests for this, and when a test fails the panel says <i>Not measurable at this timebase</i> with the reason and shows no losses or efficiency. A slower timebase or <b>Instant</b> still works. The flyback example is such a case.',
   'The power on a wire is relative to ground. Transformers and chokes show the power they take as stored change, because their stored energy is not modelled.',
 ])}
+<h3>Tolerance band</h3>
+<p>${m('View', 'Tolerance band')} (also in the scope menu under Display, off by default) shades, around each scope trace, the range it takes with the parts at the ends of their tolerance: resistors 1 %, capacitors 10 % and inductors 20 % unless a part says otherwise. Extra live engines, one per corner and each in its own worker, follow every edit and the timebase and never run ahead of the trace. Every corner runs when they fit (up to 8, or 16 with <b>every corner</b>), otherwise the two extremes, and the label in the scope header says which, for example <b>Band 4 of 4 corners</b>. The corners are those <code>bspice tolerance --mode worst</code> picks, and the trace itself does not change. The band stays off, with its reason in the label, with Balanced or Fast quality, while the MCU debugger is used, or when the machine has too few free workers or memory.</p>
 <h3>Drawing</h3>
 <p>The schematic is drawn again only when something on it changes (a value, the view, an edit), and the current dots and wire colours draw on the graphics card where it can, with the processor as the fallback.</p>
 <h3>Live look</h3>

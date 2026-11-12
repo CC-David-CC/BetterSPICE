@@ -12,6 +12,7 @@ export const WHATS_NEW: Release[] = [
       { title: 'Big boards simulate faster', text: 'A big circuit evaluates its parts on several cores during Simulate, and adds them in the same order as one core, so every result stays the same, bit for bit. A 578-part board runs about 15 % faster.' },
       { title: 'One math library everywhere', text: 'The desktop, the command line and the live view share one correctly rounded math library, so a circuit gives the same numbers on Windows, Linux and macOS.' },
       { title: 'A smoother plot', text: 'The Analysis plot draws its traces on the graphics card, up to 144 frames a second with 100 traces. View > Plot drawing picks the graphics card or the processor, and the processor takes over where the card cannot.' },
+      { title: 'Live tolerance band', text: 'View > Tolerance band shades the range each scope trace can take with the parts at their tolerance, worked out by extra engines in the background. It is off until you turn it on, and the trace itself is unchanged.' },
       { title: 'A quieter window', text: 'The schematic is drawn again only when something on it changes, and the current dots draw on the graphics card, so the app uses far less of the machine while it runs.' },
       { title: 'Big results in less memory', text: 'A big Simulate run needs about 40 % less memory on the way to the plot, and Simulate shows every run as numbered steps, from setup to wrapping up.' },
     ],
