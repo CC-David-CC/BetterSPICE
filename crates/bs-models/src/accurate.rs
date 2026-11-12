@@ -1033,6 +1033,14 @@ fn simulate_accurate_run(json: &str, analysis: &str, params: &serde_json::Value,
     Ok(v)
 }
 
+/// The result object of an ngspice run: `{engine, analysis, netlist, waves, diags}`. The waves' columns move into an open
+/// `bs_cols::Scope` (NgWaves::into_value), so a run of gigabytes is not held twice.
+fn ng_result(analysis: &str, netlist: impl serde::Serialize, w: bs_ngspice::NgWaves, diags: impl serde::Serialize) -> serde_json::Value {
+    let mut v = serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": netlist, "diags": diags });
+    v["waves"] = w.into_value();
+    v
+}
+
 /// `params.probes`: the probed signals as result names.
 fn probe_names(params: &serde_json::Value) -> Vec<String> {
     params.get("probes").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default()
@@ -1210,7 +1218,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                     "PSpice digital U-devices ran as XSPICE digital primitives with their IO models (BetterSPICE conversion).".to_string(),
                     "Nothing to do; docs/MODELS.md (converter rules) lists what is rewritten.",
                 ));
-                return Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": conv, "waves": w, "diags": diags }));
+                return Ok(ng_result(analysis, conv, w, diags));
             }
         }
     }
@@ -1261,7 +1269,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                                         "ngspice found no DC operating point, so Simulate started the transient from 0 V (all capacitors discharged, like a power-up).".to_string(),
                                         "Nothing to do. To start from 0 V every time, set Start from initial conditions to yes (or sim.simulate.uic in the file).",
                                     ));
-                                    return Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": retry, "waves": w, "diags": diags }));
+                                    return Ok(ng_result(analysis, retry, w, diags));
                                 }
                                 Err(e3) if is_final(&e3) => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e3.message.clone(), e3.fix.clone())]),
                                 Err(_) => {}
@@ -1310,7 +1318,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                                 }
                                 d.time = time;
                                 diags.push(d);
-                                return Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": retry, "waves": w, "diags": diags }));
+                                return Ok(ng_result(analysis, retry, w, diags));
                             }
                             Err(e3) if is_final(&e3) => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e3.message.clone(), e3.fix.clone())]),
                             Err(e3) => {
@@ -1345,7 +1353,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                             format!("ngspice's trapezoidal integration rang at {node} (it reversed at every time step, {n} steps in a row: a numerical artefact, not the circuit), so Simulate ran it again with Gear integration. The result shown is from that run."),
                             "Nothing to do. To run this way from the start, set the integration method to Gear in Setup (F6).",
                         ));
-                        return Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": retry, "waves": w2, "diags": diags }));
+                        return Ok(ng_result(analysis, retry, w2, diags));
                     }
                     Err(e) if is_final(&e) => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())]),
                     // Gear failed where trapezoidal ran: keep the trapezoidal result and say it rings
@@ -1358,7 +1366,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
             }
         }
     }
-    Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": deck, "waves": w, "diags": diags }))
+    Ok(ng_result(analysis, deck, w, diags))
 }
 
 #[cfg(test)]

@@ -37,35 +37,73 @@ impl Owned {
     }
 }
 
-fn nums(v: Option<&Value>) -> Vec<f64> {
+/// The numbers of a stored column: a plain array (null = NaN), or a `{"$col": k}` marker whose column is moved out
+/// of `cols` (and given back by [`give_back`]) so a run of gigabytes is not copied for a measurement.
+fn nums(v: Option<&Value>, cols: &mut [Vec<f64>]) -> Vec<f64> {
+    if let Some(k) = v.and_then(bs_cols::marker_of) {
+        return cols.get_mut(k).map(std::mem::take).unwrap_or_default();
+    }
     v.and_then(|x| x.as_array()).map(|a| a.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect()).unwrap_or_default()
 }
 
-pub fn owned_from(last: &Value) -> Result<Owned, RpcError> {
+/// Puts a moved column back where [`nums`] took it from.
+fn put_back(v: Option<&Value>, col: Vec<f64>, cols: &mut [Vec<f64>]) {
+    if let Some(slot) = v.and_then(bs_cols::marker_of).and_then(|k| cols.get_mut(k)) {
+        *slot = col;
+    }
+}
+
+/// Engine data from a stored `simulate` result (`last`, whose column markers stand for `cols`, see mcp::Last).
+/// Columns are moved out of `cols`: hand the data to [`give_back`] when done.
+pub fn owned_from(last: &Value, cols: &mut [Vec<f64>]) -> Result<Owned, RpcError> {
     if let Some(f) = last.get("f") {
         let series = last["series"].as_array().cloned().unwrap_or_default();
         return Ok(Owned::Ac(AcResult {
-            f: nums(Some(f)),
-            series: series.iter().map(|s| AcSeries { name: s["name"].as_str().unwrap_or("").into(), mag_db: nums(s.get("mag_db")), phase_deg: nums(s.get("phase_deg")) }).collect(),
+            f: nums(Some(f), cols),
+            series: series.iter().map(|s| AcSeries { name: s["name"].as_str().unwrap_or("").into(), mag_db: nums(s.get("mag_db"), cols), phase_deg: nums(s.get("phase_deg"), cols) }).collect(),
             diags: vec![],
         }));
     }
     if last.get("node_v").is_some() {
         return serde_json::from_value::<OpResult>(last.clone()).map(Owned::Op).map_err(|e| err(format!("The last operating point cannot be read back: {e}.")));
     }
-    let series = last["series"].as_array().cloned().unwrap_or_default();
+    let series = last["series"].as_array().map(|a| a.as_slice()).unwrap_or_default();
     Ok(Owned::Waves(Waves {
-        t: nums(last.get("t")),
-        series: series.iter().map(|s| Series { name: s["name"].as_str().unwrap_or("").into(), unit: s["unit"].as_str().unwrap_or("").into(), values: nums(s.get("values")) }).collect(),
+        t: nums(last.get("t"), cols),
+        series: series.iter().map(|s| Series { name: s["name"].as_str().unwrap_or("").into(), unit: s["unit"].as_str().unwrap_or("").into(), values: nums(s.get("values"), cols) }).collect(),
         x_name: last["x_name"].as_str().unwrap_or("time").into(),
         diags: vec![],
     }))
 }
 
-/// `{results: [{name, kind, value, unit, pass, ...}], allPass}`.
-pub fn evaluate(defs: &[MeasureDef], last: &Value) -> Result<Value, RpcError> {
-    let o = owned_from(last)?;
-    let r = measure::eval_all(defs, &o.data());
+/// Returns the columns [`owned_from`] moved out of `cols`.
+pub fn give_back(o: Owned, last: &Value, cols: &mut [Vec<f64>]) {
+    let series = last["series"].as_array().map(|a| a.as_slice()).unwrap_or_default();
+    match o {
+        Owned::Waves(w) => {
+            put_back(last.get("t"), w.t, cols);
+            for (s, v) in series.iter().zip(w.series) {
+                put_back(s.get("values"), v.values, cols);
+            }
+        }
+        Owned::Ac(a) => {
+            put_back(last.get("f"), a.f, cols);
+            for (s, v) in series.iter().zip(a.series) {
+                put_back(s.get("mag_db"), v.mag_db, cols);
+                put_back(s.get("phase_deg"), v.phase_deg, cols);
+            }
+        }
+        Owned::Op(_) => {}
+    }
+}
+
+/// `{results: [{name, kind, value, unit, pass, ...}], allPass}` on a stored result (`cols`: its columns, see
+/// mcp::Last; given back afterwards, also when a measurement panics).
+pub fn evaluate(defs: &[MeasureDef], last: &Value, cols: &mut [Vec<f64>]) -> Result<Value, RpcError> {
+    let o = owned_from(last, cols)?;
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| measure::eval_all(defs, &o.data())));
+    give_back(o, last, cols);
+    let r = r.unwrap_or_else(|p| std::panic::resume_unwind(p));
     let all_pass = r.iter().all(|m| m.pass != Some(false));
     Ok(json!({"results": r, "allPass": all_pass}))
 }

@@ -3,6 +3,29 @@
 use crate::diag::DiagJson;
 use serde_json::Value;
 
+/// A transient or DC sweep as `serde_json::to_value` gives it. Inside a `bs_cols::Scope` (the desktop app's packed
+/// results, the CLI and MCP hub) the columns move into the scope's store instead of being copied there, so a run of
+/// gigabytes is held once, not twice; the value and its markers are the ones `to_value` gives in the scope.
+pub fn waves_value(mut w: bs_engine::Waves) -> Value {
+    if !bs_cols::active() {
+        return serde_json::to_value(&w).unwrap_or(Value::Null);
+    }
+    let t = bs_cols::put(std::mem::take(&mut w.t));
+    let cols: Vec<Result<usize, Vec<f64>>> = w.series.iter_mut().map(|s| bs_cols::put(std::mem::take(&mut s.values))).collect();
+    let mut v = serde_json::to_value(&w).unwrap_or(Value::Null);
+    let mark = |c: Result<usize, Vec<f64>>| match c {
+        Ok(k) => bs_cols::marker(k),
+        Err(short) => serde_json::to_value(short).unwrap_or(Value::Null),
+    };
+    v["t"] = mark(t);
+    if let Some(series) = v.get_mut("series").and_then(|s| s.as_array_mut()) {
+        for (s, c) in series.iter_mut().zip(cols) {
+            s["values"] = mark(c);
+        }
+    }
+    v
+}
+
 /// Validate a `.bsc` document. Returns every Diag (errors and warnings).
 pub fn validate(json: &str) -> Vec<DiagJson> {
     let json = json.strip_prefix('\u{feff}').unwrap_or(json);
@@ -284,6 +307,18 @@ mod imp {
         Ok(v)
     }
 
+    /// [`ser`] for a transient or DC sweep, its columns moved into an open `bs_cols::Scope` ([`super::waves_value`]).
+    fn ser_waves(w: e::Waves, analysis: &str) -> Result<Value, Vec<DiagJson>> {
+        if !bs_cols::active() {
+            return ser(&w, analysis);
+        }
+        let mut v = super::waves_value(w);
+        if let Value::Object(m) = &mut v {
+            m.insert("analysis".into(), Value::String(analysis.into()));
+        }
+        Ok(v)
+    }
+
     pub fn simulate(json: &str, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
         let c = e::load(json).map_err(conv)?;
         simulate_circuit(&c, analysis, params)
@@ -348,7 +383,7 @@ mod imp {
                     })?;
                 }
                 let r = e::analysis::tran_with(&c, stop, max_step, &o).map_err(conv)?;
-                ser(&r, "tran")
+                ser_waves(r, "tran")
             }
             "ac" => {
                 let source = text(params, &["source", "src"])
@@ -396,7 +431,7 @@ mod imp {
                 }
                 let o = sim_options(&c, params)?;
                 let r = e::analysis::dc_sweep_with(&c, &source, start, stop, step, &o).map_err(conv)?;
-                ser(&r, "dc")
+                ser_waves(r, "dc")
             }
             "noise" => {
                 // the call's values, else the file's sim.noise, else defaults (the first source, 1 Hz to 1 MHz, 20 per decade)

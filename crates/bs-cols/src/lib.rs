@@ -68,6 +68,46 @@ fn store(v: &[f64]) -> Option<usize> {
     })
 }
 
+/// Move a column into the open store without copying it: `Ok(k)` is its marker index (the same numbering [`ser`]
+/// uses), `Err(v)` gives it back when no scope is open or it is shorter than [`MIN_LEN`] (it stays a plain array).
+/// For results too big to hold twice (the CLI and MCP hub keep a transient of gigabytes this way).
+pub fn put(v: Vec<f64>) -> Result<usize, Vec<f64>> {
+    if v.len() < MIN_LEN {
+        return Err(v);
+    }
+    STORE.with(|s| match s.borrow_mut().as_mut() {
+        Some(c) => {
+            c.push(v);
+            Ok(c.len() - 1)
+        }
+        None => Err(v),
+    })
+}
+
+/// Column `k` of the open store, moved out (its slot is left empty). None with no scope, no such column, or one
+/// already taken.
+pub fn take(k: usize) -> Option<Vec<f64>> {
+    STORE.with(|s| s.borrow_mut().as_mut().and_then(|c| c.get_mut(k)).map(std::mem::take).filter(|c| !c.is_empty()))
+}
+
+/// A copy of column `k` of the open store (None as for [`take`]).
+pub fn get(k: usize) -> Option<Vec<f64>> {
+    STORE.with(|s| s.borrow().as_ref().and_then(|c| c.get(k)).filter(|c| !c.is_empty()).cloned())
+}
+
+/// The marker `{"$col": k}` as a JSON value.
+pub fn marker(k: usize) -> serde_json::Value {
+    serde_json::json!({ KEY: k })
+}
+
+/// The marker index of `v` when it is `{"$col": k}`.
+pub fn marker_of(v: &serde_json::Value) -> Option<usize> {
+    match v {
+        serde_json::Value::Object(m) if m.len() == 1 => m.get(KEY).and_then(|k| k.as_u64()).map(|k| k as usize),
+        _ => None,
+    }
+}
+
 /// `serialize_with` for a `Vec<f64>` column: `{"$col": k}` inside a scope, else the plain array.
 pub fn ser<S: Serializer>(v: &[f64], s: S) -> Result<S::Ok, S::Error> {
     match store(v) {

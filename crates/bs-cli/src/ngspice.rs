@@ -30,6 +30,16 @@ mod conv {
 
     /// tran / dc / op results in the engine's `Waves` shape (op: one point, `t` empty).
     /// Series names: `V(<NODE>)`, `I(<VSOURCE>)` in upper case.
+    /// [`to_waves`] that moves the columns instead of copying them (a run of gigabytes is held once).
+    pub fn into_waves(w: NgWaves) -> Waves {
+        Waves {
+            t: w.x,
+            x_name: if w.x_name == "time" { "time".into() } else { w.x_name },
+            series: w.series.into_iter().map(|s| Series { name: s.name, unit: s.unit, values: s.values }).collect(),
+            diags: vec![],
+        }
+    }
+
     pub fn to_waves(w: &NgWaves) -> Waves {
         Waves {
             t: w.x.clone(),
@@ -61,4 +71,4 @@ mod conv {
     }
 }
 #[cfg(feature = "engine")]
-pub use conv::{to_ac, to_waves};
+pub use conv::{into_waves, to_ac, to_waves};

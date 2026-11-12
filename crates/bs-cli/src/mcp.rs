@@ -302,11 +302,95 @@ impl AppConn {
 pub struct Headless {
     pub path: Option<PathBuf>,
     pub doc: Option<Value>,
-    pub last: Option<Value>,
+    pub last: Option<Last>,
     /// The document came from a shipped example: `path` is only used to resolve sheet / model files, edits are
     /// not written back to it (they used to overwrite the example in the repository). `save_circuit` with a
     /// `path` writes a copy and clears this.
     pub no_save: bool,
+}
+
+/// The last `simulate` result of a headless session: `v` is the result object with each long number column (the time
+/// axis, every signal) as a `{"$col": k}` marker (bs_cols) and `cols[k]` its numbers, 8 bytes each. As a plain
+/// `serde_json::Value` every number took about 32 and the readers copied them again: a 578-part transient (786 signals,
+/// 456 k steps) grew the process to 18 GB and failed to allocate. In `cols` NaN stands for what the plain result had
+/// as null (a non-finite number), so every reader answers as it did on the plain result.
+#[derive(Debug, Clone, Default)]
+pub struct Last {
+    pub v: Value,
+    pub cols: Vec<Vec<f64>>,
+}
+
+impl From<Value> for Last {
+    /// A plain result (number arrays, no markers).
+    fn from(v: Value) -> Last {
+        Last { v, cols: vec![] }
+    }
+}
+
+impl Last {
+    /// `v` with markers into `store` (a `bs_cols::Scope`'s columns). Keeps only the columns `v` names, each under its
+    /// own index (the ngspice path leaves the deck's first copies in the store), non-finite numbers as NaN.
+    pub fn new(mut v: Value, store: Vec<Vec<f64>>) -> Last {
+        let mut store: Vec<Option<Vec<f64>>> = store.into_iter().map(Some).collect();
+        let mut cols: Vec<Vec<f64>> = vec![];
+        fn walk(v: &mut Value, f: &mut dyn FnMut(usize) -> usize) {
+            if let Some(k) = bs_cols::marker_of(v) {
+                *v = bs_cols::marker(f(k));
+                return;
+            }
+            match v {
+                Value::Array(a) => a.iter_mut().for_each(|x| walk(x, f)),
+                Value::Object(m) => m.values_mut().for_each(|x| walk(x, f)),
+                _ => {}
+            }
+        }
+        let mut seen: std::collections::HashMap<usize, usize> = Default::default();
+        walk(&mut v, &mut |k| {
+            // a marker met twice (a copied part of the result) gets its own copy of the column
+            let c = match seen.get(&k) {
+                Some(&n) => cols[n].clone(),
+                None => store.get_mut(k).and_then(|c| c.take()).unwrap_or_default(),
+            };
+            seen.entry(k).or_insert(cols.len());
+            cols.push(c);
+            cols.len() - 1
+        });
+        for c in &mut cols {
+            for x in c.iter_mut() {
+                if !x.is_finite() {
+                    *x = f64::NAN;
+                }
+            }
+            c.shrink_to_fit();
+        }
+        Last { v, cols }
+    }
+
+    /// The numbers of a column: a marker's, or a plain array's (null = NaN).
+    fn col<'a>(&'a self, x: Option<&'a Value>) -> std::borrow::Cow<'a, [f64]> {
+        if let Some(k) = x.and_then(bs_cols::marker_of) {
+            return std::borrow::Cow::Borrowed(self.cols.get(k).map(|c| c.as_slice()).unwrap_or_default());
+        }
+        std::borrow::Cow::Owned(x.and_then(|v| v.as_array()).map(|a| a.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect()).unwrap_or_default())
+    }
+
+    /// The numbers of a column without its missing ones (null in the plain result), as the statistics read them.
+    fn present<'a>(&'a self, x: Option<&'a Value>) -> std::borrow::Cow<'a, [f64]> {
+        let c = self.col(x);
+        if c.iter().any(|v| v.is_nan()) {
+            std::borrow::Cow::Owned(c.iter().copied().filter(|v| !v.is_nan()).collect())
+        } else {
+            c
+        }
+    }
+
+    /// Points in a column (missing ones counted), None when `x` is not a column.
+    fn len(&self, x: Option<&Value>) -> Option<usize> {
+        match x.and_then(bs_cols::marker_of) {
+            Some(k) => Some(self.cols.get(k).map(|c| c.len()).unwrap_or(0)),
+            None => x.and_then(|v| v.as_array()).map(|a| a.len()),
+        }
+    }
 }
 
 fn tool_err(msg: impl Into<String>) -> hub::RpcError {
@@ -487,6 +571,8 @@ impl Headless {
             "simulate" => {
                 let analysis = s("analysis").unwrap_or_else(|| "op".into());
                 let d = self.doc_mut()?.to_string();
+                // the result's number columns go to a store, not into the Value (see Last)
+                let scope = bs_cols::Scope::open();
                 let r = if accurate_needed(&d) {
                     let base = self.path.as_ref().and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
                     match accurate_simulate(&d, &analysis, a, &base) {
@@ -516,8 +602,11 @@ impl Headless {
                 } else {
                     crate::sim::simulate_in(&d, self.path.as_deref(), &analysis, a).map_err(diags_err)?
                 };
-                let summary = sim_summary(&r);
-                self.last = Some(r);
+                let cols = scope.take();
+                drop(scope);
+                let last = Last::new(r, cols);
+                let summary = sim_summary(&last);
+                self.last = Some(last);
                 Ok(summary)
             }
             "tolerance" => {
@@ -531,8 +620,8 @@ impl Headless {
                 if defs.is_empty() {
                     return Err(tool_err("No measurements: pass `measurements` or save some first (save: true)."));
                 }
-                let last = self.last.as_ref().ok_or_else(|| tool_err("No simulation results yet: call simulate first."))?;
-                let mut out = crate::tol_cmd::evaluate(&defs, last)?;
+                let last = self.last.as_mut().ok_or_else(|| tool_err("No simulation results yet: call simulate first."))?;
+                let mut out = crate::tol_cmd::evaluate(&defs, &last.v, &mut last.cols)?;
                 if a.get("save").and_then(|v| v.as_bool()) == Some(true) {
                     let list = serde_json::to_value(&defs).unwrap_or(json!([]));
                     self.doc_mut()?["measurements"] = list;
@@ -542,7 +631,7 @@ impl Headless {
                 Ok(out)
             }
             "get_measurements" => {
-                let last = self.last.as_ref().ok_or_else(|| tool_err("No simulation results yet: call simulate first."))?;
+                let last = self.last.as_mut().ok_or_else(|| tool_err("No simulation results yet: call simulate first."))?;
                 // same shape as the app (docs/AGENT_API.md): {live, last: {analysis, measurements}}; the flat
                 // `analysis` / `measurements` keys stay for callers written against the headless-only form
                 let m = measurements(last, a.get("names"));
@@ -551,7 +640,7 @@ impl Headless {
                 if let Some(doc) = self.doc.as_ref() {
                     if let Ok(defs) = crate::tol_cmd::defs_of(&json!({}), doc) {
                         if !defs.is_empty() {
-                            if let Ok(n) = crate::tol_cmd::evaluate(&defs, last) {
+                            if let Ok(n) = crate::tol_cmd::evaluate(&defs, &last.v, &mut last.cols) {
                                 out["named"] = n["results"].clone();
                                 out["allPass"] = n["allPass"].clone();
                             }
@@ -1068,11 +1157,12 @@ pub fn accurate_simulate(json: &str, analysis: &str, params: &Value, base_dir: &
     if matches!(analysis.to_ascii_lowercase().as_str(), "loopgain" | "loop" | "loop_gain") {
         return accurate_loopgain(json, params, base_dir).map_err(|d| serde_json::to_value(d).unwrap_or(Value::Null));
     }
-    let r =crate::models_cmd::bs_models::accurate::simulate_accurate(json, analysis, params, base_dir).map_err(|d| diag_values(&d))?;
-    let waves: crate::ngspice::NgWaves = serde_json::from_value(r.get("waves").cloned().unwrap_or(Value::Null)).map_err(|e| {
+    let mut r = crate::models_cmd::bs_models::accurate::simulate_accurate(json, analysis, params, base_dir).map_err(|d| diag_values(&d))?;
+    // the columns move out of an open bs_cols scope (Headless simulate, the desktop app's packed results), not copied
+    let waves = crate::ngspice::NgWaves::from_value_moving(r.get_mut("waves").map(Value::take).unwrap_or(Value::Null)).map_err(|e| {
         json!([{ "severity": "Error", "code": "E_INTERNAL", "message": format!("The accurate-mode result could not be read: {e}."), "fix": "Report the circuit file; use the live engine meanwhile.", "parts": [], "at": [], "time": null }])
     })?;
-    let mut v = accurate_engine_shape(analysis, &waves, r.get("diags").cloned().unwrap_or(json!([])), r.get("netlist").cloned().unwrap_or(Value::Null));
+    let mut v = accurate_engine_shape_owned(analysis, waves, r.get("diags").cloned().unwrap_or(json!([])), r.get("netlist").cloned().unwrap_or(Value::Null));
     // "pspice" when the circuit has Cadence-encrypted vendor models (bs_models::pspice), else "ngspice"
     if let (Some(e), Some(o)) = (r.get("engine").and_then(|e| e.as_str()), v.as_object_mut()) {
         o.insert("engine".into(), json!(e));
@@ -1121,13 +1211,18 @@ fn accurate_loopgain(json: &str, params: &Value, base_dir: &std::path::Path) -> 
 
 /// ngspice vectors -> the native engine's result object.
 pub fn accurate_engine_shape(analysis: &str, w: &crate::ngspice::NgWaves, diags: Value, netlist: Value) -> Value {
+    accurate_engine_shape_owned(analysis, w.clone(), diags, netlist)
+}
+
+/// [`accurate_engine_shape`] that moves a transient's or DC sweep's columns (into an open bs_cols scope, if any).
+fn accurate_engine_shape_owned(analysis: &str, w: crate::ngspice::NgWaves, diags: Value, netlist: Value) -> Value {
     let a = analysis.to_ascii_lowercase();
     let mut diags = diags.as_array().cloned().unwrap_or_default();
     for line in &w.warnings {
         diags.push(json!({ "severity": "Warning", "code": "W_NGSPICE", "message": format!("ngspice: {line}"), "fix": "See the ngspice message; the result may be less accurate.", "parts": [], "at": [], "time": null }));
     }
     let mut v = match a.as_str() {
-        "ac" => serde_json::to_value(crate::ngspice::to_ac(w)).unwrap_or(Value::Null),
+        "ac" => serde_json::to_value(crate::ngspice::to_ac(&w)).unwrap_or(Value::Null),
         "op" | "dc_op" => {
             let mut names = vec![json!("0")];
             let mut vals = vec![json!(0.0)];
@@ -1143,7 +1238,7 @@ pub fn accurate_engine_shape(analysis: &str, w: &crate::ngspice::NgWaves, diags:
             }
             json!({ "net_names": names, "node_v": vals, "part_ids": [], "pin_i": [], "power": [], "currents": currents, "iters": 0, "method": "ngspice" })
         }
-        _ => serde_json::to_value(crate::ngspice::to_waves(w)).unwrap_or(Value::Null),
+        _ => crate::sim::waves_value(crate::ngspice::into_waves(w)),
     };
     if let Some(o) = v.as_object_mut() {
         o.insert("analysis".into(), json!(if a == "dc_op" { "op".to_string() } else { a.clone() }));
@@ -1154,7 +1249,8 @@ pub fn accurate_engine_shape(analysis: &str, w: &crate::ngspice::NgWaves, diags:
     v
 }
 
-fn sim_summary(r: &Value) -> Value {
+fn sim_summary(last: &Last) -> Value {
+    let r = &last.v;
     let analysis = r.get("analysis").cloned().unwrap_or(Value::Null);
     let mut out = json!({"analysis": analysis});
     if let (Some(names), Some(v)) = (r.get("net_names").and_then(|x| x.as_array()), r.get("node_v").and_then(|x| x.as_array())) {
@@ -1163,9 +1259,9 @@ fn sim_summary(r: &Value) -> Value {
     }
     if let Some(series) = r.get("series").and_then(|x| x.as_array()) {
         out["signals"] = json!(series.iter().map(|s| s["name"].clone()).collect::<Vec<_>>());
-        let n = r.get("t").or(r.get("f")).and_then(|x| x.as_array()).map(|a| a.len()).unwrap_or(0);
+        let n = last.len(r.get("t").or(r.get("f"))).unwrap_or(0);
         out["points"] = json!(n);
-        out["measurements"] = measurements(r, None)["measurements"].clone();
+        out["measurements"] = measurements(last, None)["measurements"].clone();
     }
     // noise: the totals and the largest shares; pole-zero: the roots (no waveform series)
     if let Some(on) = r.get("onoise").and_then(|x| x.as_array()) {
@@ -1201,7 +1297,8 @@ fn sim_summary(r: &Value) -> Value {
     out
 }
 
-fn measurements(r: &Value, names: Option<&Value>) -> Value {
+fn measurements(last: &Last, names: Option<&Value>) -> Value {
+    let r = &last.v;
     let want: Option<Vec<String>> = names.and_then(|n| n.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_ascii_lowercase())).collect());
     let mut m = serde_json::Map::new();
     if let Some(series) = r.get("series").and_then(|x| x.as_array()) {
@@ -1213,9 +1310,9 @@ fn measurements(r: &Value, names: Option<&Value>) -> Value {
                 }
             }
             let key = if s.get("values").is_some() { "values" } else { "mag_db" };
-            let vals: Vec<f64> = s[key].as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect()).unwrap_or_default();
+            let vals = last.present(s.get(key));
             // a transient carries its time axis ("t"); an AC or DC sweep is averaged by point as before
-            let ts: Option<Vec<f64>> = if key == "values" && r.get("analysis").and_then(|a| a.as_str()) == Some("tran") { r.get("t").and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|x| x.as_f64()).collect()) } else { None };
+            let ts = if key == "values" && r.get("analysis").and_then(|a| a.as_str()) == Some("tran") && last.len(r.get("t")).is_some() { Some(last.present(r.get("t"))) } else { None };
             m.insert(name, stats(&vals, ts.as_deref()));
         }
     } else if let (Some(names), Some(v)) = (r.get("net_names").and_then(|x| x.as_array()), r.get("node_v").and_then(|x| x.as_array())) {
@@ -1243,13 +1340,14 @@ fn signal_names(r: &Value) -> Vec<String> {
     }
 }
 
-fn waveform(r: &Value, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
+fn waveform(last: &Last, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
+    let r = &last.v;
     let series = r.get("series").and_then(|x| x.as_array()).ok_or_else(|| tool_err("The last run (operating point) has no waveforms; run tran, ac or dc."))?;
     let s = series
         .iter()
         .find(|s| s["name"].as_str().map(|n| n.eq_ignore_ascii_case(name)).unwrap_or(false))
         .ok_or_else(|| tool_err(format!("No signal `{name}` in the last run. Signals: {}.", series.iter().filter_map(|s| s["name"].as_str()).collect::<Vec<_>>().join(", "))))?;
-    let x: Vec<f64> = r.get("t").or(r.get("f")).and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_f64()).collect()).unwrap_or_default();
+    let x = last.present(r.get("t").or(r.get("f")));
     let max = a.get("maxPoints").and_then(|v| v.as_u64()).unwrap_or(500) as usize;
     let from = a.get("from").and_then(|v| v.as_f64());
     let to = a.get("to").and_then(|v| v.as_f64());
@@ -1263,7 +1361,7 @@ fn waveform(r: &Value, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
         return Err(tool_err(format!("get_waveform: the window from {} to {} lies outside the run, which spans {x0} to {x1}.", from.map_or("start".into(), |f| f.to_string()), to.map_or("end".into(), |t| t.to_string()))));
     }
     // null = NaN in the result: dropping it would slide every later sample to the wrong time
-    let num = |k: &str| -> Vec<f64> { s[k].as_array().map(|a| a.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect()).unwrap_or_default() };
+    let num = |k: &str| last.col(s.get(k));
     if s.get("values").is_some() {
         let (ox, oy) = decimate(&x, &num("values"), max, from, to);
         Ok(json!({"name": s["name"], "unit": s.get("unit"), "x": ox, "y": oy, "xName": r.get("x_name")}))
@@ -1725,9 +1823,65 @@ mod platform_tests {
     #[test]
     fn a_waveform_keeps_its_nan_points_in_place() {
         let r = json!({"t": [0.0, 1.0, 2.0, 3.0], "series": [{"name": "V(A)", "values": [1.0, null, 3.0, 4.0]}]});
-        let w = waveform(&r, "V(A)", &json!({})).unwrap();
+        let w = waveform(&r.into(), "V(A)", &json!({})).unwrap();
         assert_eq!(w["x"], json!([0.0, 1.0, 2.0, 3.0]));
         assert_eq!(w["y"], json!([1.0, null, 3.0, 4.0]));
+    }
+
+    /// A run held as columns (bs_cols markers, 8 bytes a number) answers simulate, get_waveform, get_measurements and
+    /// measure exactly as the same run held as a plain Value; measure gives the columns back.
+    #[test]
+    fn a_run_held_as_columns_answers_as_the_plain_value() {
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": {"bsc": 1, "name": "rc", "parts": [], "wires": [], "labels": [], "probes": [], "sim": {}}})).unwrap();
+        h.call("apply", &json!({"ops": [
+            {"op": "add", "part": {"type": "vsin", "id": "V1", "pins": [[0, 0], [0, 4]], "p": {"amp": 1, "freq": 1000}}},
+            {"op": "add", "part": {"type": "res", "id": "R1", "pins": [[0, 0], [8, 0]], "p": {"r": 1000}}},
+            {"op": "add", "part": {"type": "cap", "id": "C1", "pins": [[8, 0], [8, 4]], "p": {"c": 1e-7}}},
+            {"op": "add", "part": {"type": "gnd", "id": "G1", "pins": [[0, 4]]}},
+            {"op": "wire", "a": [0, 4], "b": [8, 4]},
+            {"op": "label", "name": "OUT", "at": [8, 0]}
+        ]})).unwrap();
+        let args = json!({"analysis": "tran", "stop": 0.002, "maxStep": 1e-5});
+        let summary = h.call("simulate", &args).unwrap();
+        let held = h.last.clone().unwrap();
+        assert!(held.v["t"].get(bs_cols::KEY).is_some() && !held.cols.is_empty(), "the run is held as columns");
+        assert!(held.v["series"].as_array().unwrap().iter().all(|s| s["values"].get(bs_cols::KEY).is_some()), "every signal is a column");
+        let doc = h.doc.as_ref().unwrap().to_string();
+        let mut plain: Last = crate::sim::simulate_in(&doc, None, "tran", &args).unwrap().into();
+        assert!(plain.v["t"].is_array(), "no scope, a plain result");
+        assert_eq!(summary, sim_summary(&plain));
+        for w in [json!({"name": "V(OUT)", "maxPoints": 50}), json!({"name": "I(R1)", "from": 5e-4, "to": 1.5e-3}), json!({"name": "v(out)", "maxPoints": 100000})] {
+            let mut got = h.call("get_waveform", &w).unwrap();
+            got.as_object_mut().unwrap().remove("mode");
+            assert_eq!(got, waveform(&plain, w["name"].as_str().unwrap(), &w).unwrap(), "{w}");
+        }
+        let defs = json!({"measurements": [{"name": "pp", "kind": "pp", "signal": "V(OUT)"}, {"name": "rms", "kind": "rms", "signal": "I(R1)"}, {"name": "f", "kind": "freq", "signal": "V(OUT)"}]});
+        let mut m = h.call("measure", &defs).unwrap();
+        m.as_object_mut().unwrap().remove("mode");
+        let d = crate::tol_cmd::defs_of(&defs, &json!({})).unwrap();
+        assert_eq!(m, crate::tol_cmd::evaluate(&d, &plain.v, &mut plain.cols).unwrap());
+        let g = h.call("get_measurements", &json!({"names": ["V(OUT)", "V(NOPE)"]})).unwrap();
+        assert_eq!(g["measurements"], measurements(&plain, Some(&json!(["V(OUT)", "V(NOPE)"])))["measurements"]);
+        assert_eq!(h.last.as_ref().unwrap().cols, held.cols, "measure gave every column back");
+    }
+
+    /// Only the columns the result names are kept (each once), and a NaN reads as the null of a plain result.
+    #[test]
+    fn held_columns_keep_only_what_the_result_names() {
+        let n = 70;
+        let t: Vec<f64> = (0..n).map(|i| i as f64).collect();
+        let mut y: Vec<f64> = (0..n).map(|i| (i * i) as f64).collect();
+        y[3] = f64::NAN;
+        y[9] = f64::INFINITY;
+        let held = Last::new(json!({"analysis": "tran", "t": {"$col": 2}, "series": [{"name": "V(A)", "unit": "V", "values": {"$col": 0}}]}), vec![y.clone(), vec![5.0; 99], t.clone()]);
+        assert_eq!(held.cols.len(), 2, "the stale column 1 is dropped");
+        assert_eq!(held.cols[bs_cols::marker_of(&held.v["t"]).unwrap()], t, "renumbered markers point at their own columns");
+        let plain: Last = json!({"analysis": "tran", "t": t, "series": [{"name": "V(A)", "unit": "V", "values": y}]}).into();
+        assert!(plain.v["series"][0]["values"][9].is_null(), "inf is null in a plain result");
+        assert_eq!(sim_summary(&held), sim_summary(&plain));
+        let a = json!({"maxPoints": 20});
+        assert_eq!(waveform(&held, "V(A)", &a).unwrap(), waveform(&plain, "V(A)", &a).unwrap());
     }
 
     #[test]
@@ -1949,7 +2103,7 @@ mod platform_tests {
     #[test]
     fn get_measurements_has_the_same_shape_headless_and_in_the_app() {
         let mut h = Headless::default();
-        h.last = Some(json!({"analysis": "tran", "t": [0.0, 1.0], "series": [{"name": "V(OUT)", "unit": "V", "values": [0.0, 2.0]}]}));
+        h.last = Some(json!({"analysis": "tran", "t": [0.0, 1.0], "series": [{"name": "V(OUT)", "unit": "V", "values": [0.0, 2.0]}]}).into());
         let r = h.call("get_measurements", &json!({})).unwrap();
         assert_eq!(r["last"]["analysis"], "tran");
         assert_eq!(r["last"]["measurements"]["V(OUT)"]["max"], 2.0);
@@ -1995,7 +2149,7 @@ mod platform_tests {
         assert!(std::fs::read_to_string(dir.join("a.bsc")).unwrap().contains("\"R1\""));
         // asked-for signals that do not exist are named; a window outside the run is an error
         h.call("simulate", &json!({"analysis": "op"})).ok();
-        h.last = Some(json!({"analysis": "tran", "t": [0.0, 1.0], "series": [{"name": "V(OUT)", "unit": "V", "values": [0.0, 2.0]}]}));
+        h.last = Some(json!({"analysis": "tran", "t": [0.0, 1.0], "series": [{"name": "V(OUT)", "unit": "V", "values": [0.0, 2.0]}]}).into());
         let m = h.call("get_measurements", &json!({"names": ["V(OUT)", "V(NOPE)"]})).unwrap();
         assert_eq!(m["missing"], json!(["V(NOPE)"]), "{m}");
         assert!(h.call("get_waveform", &json!({"name": "V(OUT)", "from": 0.8, "to": 0.2})).unwrap_err().message.contains("below"));

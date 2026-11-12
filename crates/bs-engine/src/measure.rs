@@ -89,10 +89,12 @@ pub enum Data<'a> {
     Op(&'a OpResult),
 }
 
-struct Sig {
+/// One signal of a run; `y` borrows the run's column (a transient of gigabytes used to be copied whole for every
+/// measurement).
+struct Sig<'a> {
     name: String,
     unit: String,
-    y: Vec<f64>,
+    y: std::borrow::Cow<'a, [f64]>,
 }
 
 /// Evaluate every definition on one run.
@@ -101,7 +103,7 @@ pub fn eval_all(defs: &[MeasureDef], d: &Data) -> Vec<MeasureResult> {
 }
 
 /// Case-insensitive series lookup. A bare net name ("OUT") also finds "V(OUT)".
-fn find<'a>(sigs: &'a [Sig], name: &str) -> Option<&'a Sig> {
+fn find<'a, 'b>(sigs: &'a [Sig<'b>], name: &str) -> Option<&'a Sig<'b>> {
     let n = name.trim();
     if n.is_empty() {
         return None;
@@ -133,7 +135,7 @@ pub fn eval(m: &MeasureDef, d: &Data) -> MeasureResult {
         (Data::Ac(_), false) => Err(format!("{} needs a transient, DC or operating-point result, not an AC sweep.", m.kind)),
         (_, true) => Err(format!("{} needs an AC sweep result.", m.kind)),
         (Data::Waves(w), false) => {
-            let sigs: Vec<Sig> = w.series.iter().map(|s| Sig { name: s.name.clone(), unit: s.unit.clone(), y: s.values.clone() }).collect();
+            let sigs: Vec<Sig> = w.series.iter().map(|s| Sig { name: s.name.clone(), unit: s.unit.clone(), y: std::borrow::Cow::Borrowed(&s.values) }).collect();
             if unit.is_empty() {
                 unit = find(&sigs, &m.signal).map(|s| s.unit.clone()).unwrap_or_default();
             }
@@ -146,12 +148,12 @@ pub fn eval(m: &MeasureDef, d: &Data) -> MeasureResult {
             let mut sigs = Vec::new();
             for (k, n) in o.net_names.iter().enumerate() {
                 if k > 0 && k < o.node_v.len() {
-                    sigs.push(Sig { name: format!("V({n})"), unit: "V".into(), y: vec![o.node_v[k]] });
+                    sigs.push(Sig { name: format!("V({n})"), unit: "V".into(), y: vec![o.node_v[k]].into() });
                 }
             }
             for (i, id) in o.part_ids.iter().enumerate() {
                 if let Some(c) = o.pin_i.get(i).and_then(|p| p.first()) {
-                    sigs.push(Sig { name: format!("I({id})"), unit: "A".into(), y: vec![*c] });
+                    sigs.push(Sig { name: format!("I({id})"), unit: "A".into(), y: vec![*c].into() });
                 }
             }
             if unit.is_empty() {
@@ -567,7 +569,7 @@ fn zip(a: V, b: V, f: impl Fn(f64, f64) -> f64) -> V {
 struct Parser<'a> {
     b: &'a [char],
     i: usize,
-    sigs: &'a [Sig],
+    sigs: &'a [Sig<'a>],
     n: usize,
     scalar: bool,
 }
@@ -672,7 +674,7 @@ impl Parser<'_> {
         if s.y.len() != self.n {
             return Err(format!("The signal \"{name}\" has a different number of points."));
         }
-        Ok(V::A(s.y.clone()))
+        Ok(V::A(s.y.to_vec()))
     }
 }
 

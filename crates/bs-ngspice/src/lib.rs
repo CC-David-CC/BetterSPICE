@@ -1261,6 +1261,100 @@ impl NgWaves {
     pub fn get(&self, name: &str) -> Option<&NgSeries> {
         self.series.iter().find(|s| s.name.eq_ignore_ascii_case(name) || s.raw.eq_ignore_ascii_case(name))
     }
+
+    /// `serde_json::to_value(&self)`, with the columns moved (not copied) into an open `bs_cols::Scope`: the same
+    /// value and markers, but a run of gigabytes is held once. With no scope it is `to_value`.
+    pub fn into_value(mut self) -> serde_json::Value {
+        if !bs_cols::active() {
+            return serde_json::to_value(&self).unwrap_or(serde_json::Value::Null);
+        }
+        let x = bs_cols::put(std::mem::take(&mut self.x));
+        let cols: Vec<Result<usize, Vec<f64>>> = self.series.iter_mut().map(|s| bs_cols::put(std::mem::take(&mut s.values))).collect();
+        let mut v = serde_json::to_value(&self).unwrap_or(serde_json::Value::Null);
+        let mark = |c: Result<usize, Vec<f64>>| match c {
+            Ok(k) => bs_cols::marker(k),
+            Err(short) => serde_json::to_value(short).unwrap_or(serde_json::Value::Null),
+        };
+        v["x"] = mark(x);
+        if let Some(series) = v.get_mut("series").and_then(|s| s.as_array_mut()) {
+            for (s, c) in series.iter_mut().zip(cols) {
+                s["values"] = mark(c);
+            }
+        }
+        v
+    }
+
+    /// `serde_json::from_value`, moving each marked column out of the open `bs_cols::Scope` instead of copying it. A
+    /// marker met more than once (a series copied under a second name) is copied for all but its last use.
+    pub fn from_value_moving(mut v: serde_json::Value) -> Result<NgWaves, serde_json::Error> {
+        use serde::de::Error;
+        // (series index or None for x, marker), the marked places emptied so the rest deserialises as usual
+        let mut slots: Vec<(Option<usize>, usize)> = vec![];
+        if let Some(k) = v.get("x").and_then(bs_cols::marker_of) {
+            slots.push((None, k));
+            v["x"] = serde_json::json!([]);
+        }
+        if let Some(series) = v.get_mut("series").and_then(|s| s.as_array_mut()) {
+            for (i, s) in series.iter_mut().enumerate() {
+                if let Some(k) = s.get("values").and_then(bs_cols::marker_of) {
+                    slots.push((Some(i), k));
+                    s["values"] = serde_json::json!([]);
+                }
+            }
+        }
+        let mut w: NgWaves = serde_json::from_value(v)?;
+        for (n, &(at, k)) in slots.iter().enumerate() {
+            let again = slots[n + 1..].iter().any(|&(_, j)| j == k);
+            let col = if again { bs_cols::get(k) } else { bs_cols::take(k) }.ok_or_else(|| serde_json::Error::custom(format!("column {k} is not in the open store")))?;
+            match at {
+                None => w.x = col,
+                Some(i) => w.series[i].values = col,
+            }
+        }
+        Ok(w)
+    }
+}
+
+#[cfg(test)]
+mod moving_tests {
+    use super::*;
+
+    fn waves() -> NgWaves {
+        let col = |a: f64| (0..80).map(|i| a * i as f64).collect::<Vec<f64>>();
+        NgWaves {
+            analysis: "tran".into(),
+            plot: "tran1".into(),
+            x_name: "time".into(),
+            x: col(1e-6),
+            series: vec![
+                NgSeries { name: "V(A)".into(), raw: "a".into(), unit: "V".into(), values: col(2.0), imag: None },
+                NgSeries { name: "V(B)".into(), raw: "b".into(), unit: "V".into(), values: vec![1.0, 2.0], imag: None },
+            ],
+            warnings: vec![],
+        }
+    }
+
+    /// into_value gives what to_value gives (markers in a scope, plain arrays without), and from_value_moving reads
+    /// it back, also with a series copied under a second name.
+    #[test]
+    fn moved_columns_read_back() {
+        assert_eq!(waves().into_value(), serde_json::to_value(waves()).unwrap());
+        let sc = bs_cols::Scope::open();
+        let copied = serde_json::to_value(waves()).unwrap();
+        let mut v = waves().into_value();
+        assert_eq!(v, serde_json::json!({"analysis": "tran", "plot": "tran1", "x_name": "time", "x": {"$col": 2}, "series": [{"name": "V(A)", "raw": "a", "unit": "V", "values": {"$col": 3}}, {"name": "V(B)", "raw": "b", "unit": "V", "values": [1.0, 2.0]}], "warnings": []}));
+        assert_eq!(copied["x"], serde_json::json!({"$col": 0}), "to_value numbers the same way");
+        let mut a2 = v["series"][0].clone();
+        a2["name"] = serde_json::json!("I(Q1.c)");
+        v["series"].as_array_mut().unwrap().push(a2);
+        let w = NgWaves::from_value_moving(v).unwrap();
+        assert_eq!(w.x, waves().x);
+        assert_eq!(w.series[0].values, waves().series[0].values);
+        assert_eq!(w.series[2].values, waves().series[0].values);
+        assert_eq!(w.series[1].values, vec![1.0, 2.0]);
+        assert!(bs_cols::take(3).is_none(), "the column was moved out");
+        drop(sc);
+    }
 }
 
 fn normalise_vec_name(raw: &str) -> (String, String) {
@@ -1541,6 +1635,9 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
             imag: if complex { Some(data.iter().map(|(_, im)| *im).collect()) } else { None },
         });
     }
+    // the vectors are copied out: free ngspice's own plot now instead of at the next deck (a long run's plot is
+    // gigabytes, and a headless session would otherwise hold the run twice)
+    let _ = s.ng.raw_command("destroy all");
     Ok(w)
 }
 

@@ -378,6 +378,7 @@ name = "bs-cli"
 version = "0.4.2"
 dependencies = [
  "base64 0.22.1",
+ "bs-cols",
  "bs-engine",
  "bs-import",
  "bs-models",
