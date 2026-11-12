@@ -430,9 +430,6 @@ pub fn ng_name(c: &Circuit, ours: &str) -> Option<String> {
     }
 }
 
-/// Default signal list: every node voltage plus currents ngspice also reports.
-fn default_signals(c: &Circuit, ours_names: &[String]) -> Vec<String> {
-    ours_names.iter().filter(|n| ng_name(c, n).is_some()).cloned().collect()
 /// An inductor whose export carries a parallel Rp or Cp beside the L.
 fn has_parasitic_shunt(p: &bs_engine::circuit::Part) -> bool {
     p.num("rp", f64::INFINITY).is_finite() && p.num("rp", f64::INFINITY) > 0.0 || p.num("cp", 0.0) > 0.0
@@ -481,6 +478,9 @@ fn sense_inductors(c: &Circuit, deck: &str) -> String {
     out
 }
 
+/// Default signal list: every node voltage plus currents ngspice also reports.
+fn default_signals(c: &Circuit, ours_names: &[String]) -> Vec<String> {
+    ours_names.iter().filter(|n| ng_name(c, n).is_some()).cloned().collect()
 }
 
 thread_local! {
@@ -496,10 +496,10 @@ fn deck(c: &Circuit, ac_source: Option<&str>, lines: &[&str]) -> Result<String, 
         Some((base, lib)) => vendor::export_with_vendor(c, base.as_deref(), lib.as_deref(), ac_source)?,
         None => bs_engine::export::to_spice_ac(c, ac_source),
     };
+    let mut d = sense_inductors(c, &d);
     for l in lines {
         d.push_str(l);
         d.push('\n');
-    let mut d = sense_inductors(c, &d);
     }
     d.push_str(".end\n");
     Ok(d)
