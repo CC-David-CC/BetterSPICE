@@ -7,7 +7,7 @@ import type { BscDoc, Diag, LiveEngine } from '../types';
 import { pkey } from '../types';
 import { JsEngine } from '../js/JsEngine';
 import { WasmEngine, wasmAvailable, loadWasmModule } from '../wasm';
-import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type LiveQuality, type SamplerSpec, type ToCore } from './protocol';
+import { PARK_MAX, TAPPED, type CoreInfo, type FrameMsg, type FromCore, type LiveQuality, type SamplerSpec, type ToCore } from './protocol';
 import { SnapRing } from './snaps';
 import { McuDebugCore } from '../mcuDebugCore';
 import { nativeModule, xhrTransport, nativeStats } from './native';
@@ -146,6 +146,8 @@ export class LiveCore {
   /** Every command is answered, also one that throws (a WASM trap, a model bug): the UI would otherwise wait for its
    *  reply forever and drop every later frame. The engine then halts with the error as a diagnostic. */
   async handle(m: ToCore) {
+    // the engine time this command takes effect at (the tolerance band repeats it there); reads only, changes nothing
+    if (TAPPED.has(m.t)) { const e = this.engine as any; this.post({ t: 'at', kind: m.t, time: typeof e.tNow === 'number' ? e.tNow : e.frame().t }, []); }
     try { await this.command(m); } catch (e) { this.failed(m, e); }
   }
 

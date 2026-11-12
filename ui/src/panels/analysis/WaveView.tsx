@@ -376,6 +376,31 @@ export function WaveView(props: WaveViewProps) {
       g.fill();
     };
 
+    // the live tolerance band: per pixel column, the lowest and highest value any corner takes there, shaded
+    const paintBand = (g: CanvasRenderingContext2D, s: Series, ci: number, toPy: (v: number) => number) => {
+      const b = s.band!, W = Math.max(1, Math.round(plotW));
+      const lo = new Float64Array(W).fill(Infinity), hi = new Float64Array(W).fill(-Infinity);
+      for (const c of b.corners) {
+        if (c.x.length < 2) continue;
+        for (let e = 0; e < W; e++) {
+          const [l, h] = columnRange(c.x, c.v, toX(PAD_L + e) + b.off, toX(PAD_L + e + 1) + b.off);
+          if (l < lo[e]) lo[e] = l;
+          if (h > hi[e]) hi[e] = h;
+        }
+      }
+      g.save(); g.globalAlpha = 0.4; g.fillStyle = seriesColor(el, s, ci); g.beginPath();
+      for (let col = 0; col < W; col++) {
+        if (!(lo[col] <= hi[col])) continue;
+        let end = col;
+        while (end + 1 < W && lo[end + 1] <= hi[end + 1]) end++;
+        for (let k = col; k <= end; k++) { const y = Math.min(toPy(hi[k]), toPy(lo[k]) - 1); k === col ? g.moveTo(PAD_L + k, y) : g.lineTo(PAD_L + k, y); g.lineTo(PAD_L + k + 1, y); }
+        for (let k = end; k >= col; k--) { const y = Math.max(toPy(lo[k]), toPy(hi[k]) + 1); g.lineTo(PAD_L + k + 1, y); g.lineTo(PAD_L + k, y); }
+        g.closePath();
+        col = end;
+      }
+      g.fill(); g.restore();
+    };
+
     // ----- the part that stays while nothing changes
     // The Analysis plot's traces on the graphics card (plotGl.ts): drawn into its own canvas and copied in over the grid,
     // or null when this frame is drawn by paintOne (no WebGL2, a reference trace, a zoom float32 cannot resolve ...)
@@ -443,6 +468,7 @@ export function WaveView(props: WaveViewProps) {
         // series
         if (glc) return;
         g.save(); g.beginPath(); g.rect(PAD_L, top, plotW, paneH); g.clip();
+        for (const [s, ci, tp] of onAxis) if (s.band) paintBand(g, s, ci, tp);
         for (const [s, ci, tp] of onAxis) paintOne(g, s, ci, tp, false);
         g.restore();
       });

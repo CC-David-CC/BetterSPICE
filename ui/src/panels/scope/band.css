@@ -1,0 +1,6 @@
+/* The live tolerance band's label in a scope's header (state/band.ts): a swatch of the shade, how many corners. */
+.sp-band { display: inline-flex; align-items: center; gap: 6px; max-width: 380px; padding: 1px 8px; font-size: 11px; color: var(--muted); border: 1px solid var(--rule); border-radius: var(--radius-pill); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; font-variant-numeric: tabular-nums; }
+.sp-band i { flex: none; width: 14px; height: 8px; background: color-mix(in srgb, var(--tr1) 35%, transparent); border-top: 1px solid var(--tr1); border-bottom: 1px solid var(--tr1); }
+.sp-band:hover { color: var(--text); border-color: var(--muted); }
+.sp-band.sp-band-off { color: var(--warn); }
+.sp-band.sp-band-off i { background: none; border-color: var(--warn); }

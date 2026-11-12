@@ -39,6 +39,8 @@ import { ModulePins } from '@/panels/modules/ModulePins';
 import { GuideLazy } from '@/guide/Host';
 import { guideMode } from '@/guide/state';
 import { ProbeSuggest } from './ProbeSuggest';
+import { bandOn, bandStatus, bandTick, bandOf, setBand } from '@/state/band';
+import './band.css';
 
 /** The scope header's "+" list: every net (voltage) and every two-pin part (current) of the circuit, searchable. A
  *  click adds it to this scope; an entry the scope already shows (✓) is removed by a click. */
@@ -173,6 +175,14 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
   if (!o.hold) held.current = null;
   const data: ScopeData = held.current ?? mine;
   const visible = data.series.filter(t => !o.hidden.includes(t.name));
+  // the live tolerance band of each trace (state/band.ts): the corners' points over what the scope holds
+  const bOn = bandOn.value, bst = bandStatus.value;
+  bandTick.value; // redraw when corner rows arrive (also while paused)
+  const bandT0 = data.x.length ? data.tEnd + Number(data.x[0]) : data.tEnd - data.window;
+  const bandFor = (name: string) => { if (!bOn || o.hold) return undefined; const c = bandOf(name, bandT0, data.tEnd); return c ? { off: data.tEnd, corners: c } : undefined; };
+  const bands = new Map(visible.map(t => [t.name, bandFor(t.name)]));
+  // the auto scale makes room for the band
+  const withBand = (g: { name: string; values: ArrayLike<number> }[]) => bOn ? [...g, ...g.flatMap(t => bands.get(t.name)?.corners.map(c => ({ values: c.v })) ?? [])] : g;
 
   // trigger: hold the newest matching edge at 25 % of the window so periodic signals stand still
   let xRange: [number, number] | null = null;
@@ -207,11 +217,11 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
     let yRange: [number, number] | undefined;
     if (o.scale === 'manual') {
       const lim = o.limits[g[0]?.unit ?? ''];
-      return limitedRange(needsAuto(lim) ? stableRange(key, rangeOf(g), !running.value) : null, lim);
+      return limitedRange(needsAuto(lim) ? stableRange(key, rangeOf(withBand(g)), !running.value) : null, lim);
     }
     // paused with the time axis zoomed: the same fit the Analysis plot makes of what is in view (not the whole record)
     if (fitView && o.scale === 'auto' && !o.hold) return g.length ? fitRange(g, data.x, vis) : undefined;
-    if (o.scale === 'auto' && !o.hold) yRange = stableRange(key, rangeOf(g), !running.value) ?? undefined;
+    if (o.scale === 'auto' && !o.hold) yRange = stableRange(key, rangeOf(withBand(g)), !running.value) ?? undefined;
     if (o.scale !== 'auto') {
       const now = rangeOf(g), prev = heldRanges.get(key);
       const r = o.scale === 'fixed' ? (prev ?? now) : (now && prev ? [Math.min(prev[0], now[0]), Math.max(prev[1], now[1])] as [number, number] : (now ?? prev));
@@ -219,7 +229,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
     }
     return yRange;
   };
-  const ser = (g: typeof visible) => g.map(t => ({ name: t.name, unit: t.unit, values: t.values as Float64Array, color: t.color }));
+  const ser = (g: typeof visible) => g.map(t => ({ name: t.name, unit: t.unit, values: t.values as Float64Array, color: t.color, band: bands.get(t.name) }));
   const panes = groups.map(g => {
     if (overlay) {
       const v = g.filter(t => t.unit === 'V'), a = g.filter(t => t.unit === 'A');
@@ -261,6 +271,12 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
               onRemove={() => removeTrace(t.name)} />
           ))}
         </div>
+        {bOn && (
+          <span class={'sp-band' + (bst.state === 'on' ? '' : ' sp-band-off')} role="status" title={bst.text + (bst.state === 'on' ? '. The shaded band is the lowest and highest value of the corners. Click to turn the band off.' : '. Click to turn the band off.')}
+            onClick={() => setBand(false)}>
+            <i />{bst.state === 'on' ? `Band ${bst.corners} of ${bst.total} corners${bst.behind > data.window * 0.05 ? ', catching up' : ''}` : bst.state === 'starting' ? 'Band starting' : `Band off: ${bst.text}`}
+          </span>
+        )}
         {units.includes('V') && units.includes('A') && !o.stacked && (
           <span class="sp-seg" role="group" aria-label={`Currents in scope ${i + 1}`}>
             <span class="sp-seg-l">Current:</span>

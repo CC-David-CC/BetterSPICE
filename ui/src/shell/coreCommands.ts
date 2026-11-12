@@ -3,6 +3,7 @@ import { checkForUpdates, installPatchFile } from './Updates';
 import { isDesktop } from '@/agent/desktop';
 import { currentSpeed, setCurrentSpeed, energyView, energyAverage, setEnergyAverage } from '@/editor/signals';
 import { fitCurrentSpeed } from './currentSpeed';
+import { bandOn, bandEvery, toggleBand, setBandEvery } from '@/state/band';
 import { resetLayout } from './Resizer';
 import { registerAll, type Command } from './commands';
 import {
@@ -177,6 +178,8 @@ export function registerCoreCommands() {
     { id: 'view.currentSlower', label: 'Current dots slower', hotkey: '[', menuPath: 'View/Current dots slower', group: 1.5, run: () => dotSpeed(currentSpeed.peek() / 1.5) },
     { id: 'view.currentFit', label: 'Fit current dot speed to selection', hotkey: 'Shift+]', menuPath: 'View/Fit current dots to selection', group: 1.5, run: () => { const before = currentSpeed.peek(); fitCurrentSpeed(); if (currentSpeed.peek() === before) showToast('Fit current dots: run the circuit first (no currents yet).'); else dotSpeed(currentSpeed.peek()); } },
     { id: 'view.energy', label: 'Energy view', hotkey: 'Alt+E', menuPath: 'View/Energy view', group: 1.6, run: () => { energyView.value = !energyView.value; }, checked: () => energyView.value },
+    { id: 'view.tolBand', label: 'Tolerance band in the scope (corner engines beside the live view)', menuPath: 'View/Tolerance band', group: 1.6, run: () => toggleBand(), checked: () => bandOn.value },
+    { id: 'view.tolBandEvery', label: 'Tolerance band: every corner, on every free engine (off: at most 8 engines)', menuPath: 'View/Tolerance band, every corner', group: 1.6, run: () => setBandEvery(!bandEvery.peek()), checked: () => bandEvery.value, enabled: () => bandOn.value, disabledHint: 'Turn on View > Tolerance band first.' },
     { id: 'view.energyAverage', label: 'Energy figures as a moving average (off: instant values)', menuPath: 'View/Energy average', group: 1.6, run: () => setEnergyAverage(!energyAverage.peek()), checked: () => energyAverage.value },
     { id: 'view.hideLibrary', label: 'Hide library', hotkey: 'Ctrl+B', menuPath: 'View/Hide library', group: 9, run: () => togglePane('lib'), checked: () => hiddenPanes.value.includes('lib') },
     { id: 'view.hideInspector', label: 'Hide inspector and measurements', hotkey: 'Ctrl+Shift+B', menuPath: 'View/Hide inspector', group: 9, run: () => togglePane('side'), checked: () => hiddenPanes.value.includes('side') },

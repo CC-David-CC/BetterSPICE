@@ -2,7 +2,10 @@
 import type { TolResult } from './tolerance';
 export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol' | 'noise' | 'pz' | 'loop';
 
-export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string; /** the kept reference run's trace: drawn dashed, with a delta in the readout */ ref?: boolean; /** a reference trace: the live trace it compares with */ refOf?: string }
+export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string; /** the kept reference run's trace: drawn dashed, with a delta in the readout */ ref?: boolean; /** a reference trace: the live trace it compares with */ refOf?: string;
+  /** the live tolerance band (state/band.ts): each corner's points, x in run time (the plot's x plus `off`), drawn as a
+   *  shaded band under the trace */
+  band?: { off: number; corners: { x: ArrayLike<number>; v: ArrayLike<number> }[] } }
 /** x axis values in `t` (time, frequency or swept value). `series` is what the plot shows: the circuit's probes and
  *  the cross-probed traces; `all` is every signal the engine returned (the "All signals" view), absent when the run
  *  only computed the probed ones. */

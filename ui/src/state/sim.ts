@@ -490,7 +490,12 @@ function publishFrame(force = false) {
 let reqId = 0;
 const waiters = new Map<number, (m: any) => void>();
 const reqKind = new Map<number, string>();
-function send(m: ToCore, transfer: Transferable[] = []) { client.send(m, transfer); }
+function send(m: ToCore, transfer: Transferable[] = []) { client.send(m, transfer); bandTap?.sent(m); }
+/** The live tolerance band (state/band.ts) sees every command and every core message; it changes neither. */
+let bandTap: { sent(m: ToCore): void; core(m: FromCore): void } | null = null;
+export function setBandTap(t: typeof bandTap) { bandTap = t; }
+/** The scope's sampler layout (row columns of each probe), for the band's corner rows. */
+export function bandLayout() { return layout; }
 function request<T = any>(m: ToCore & { id: number }, kind = m.t): Promise<T> {
   reqKind.set(m.id, kind);
   return new Promise<T>(res => { waiters.set(m.id, res); send(m); });
@@ -576,6 +581,7 @@ let infoDt = dt.peek();
 function ack() { const b = recycle; recycle = []; send({ t: 'ack', bufs: b }, b); }
 
 function onCore(m: FromCore) {
+  bandTap?.core(m);
   switch (m.t) {
     case 'frame': onFrame(m); return;
     case 'snap': onSnap(m); return;

@@ -122,7 +122,12 @@ export interface FrameMsg {
  *  the timebase; fast also holds sine sources too fast for the timebase at their average (engine/live/core.ts). */
 export type LiveQuality = 'exact' | 'balanced' | 'fast';
 
+/** Commands the core reports the engine time of before running them ('at' messages): the live tolerance band repeats
+ *  each one at the same simulated instant in its corner engines (state/band.ts). */
+export const TAPPED: ReadonlySet<ToCore['t']> = new Set(['load', 'edit', 'params', 'press', 'text', 'speed', 'resume', 'debug']);
+
 export type FromCore =
+  | { t: 'at'; kind: ToCore['t']; time: number }
   | FrameMsg
   | SnapMsg
   | SnapsMsg
