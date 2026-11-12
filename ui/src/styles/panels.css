@@ -1057,6 +1057,8 @@ label.btn2 { display: inline-flex; align-items: center; cursor: pointer; }
 .an-notice { margin: 6px 12px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 4px; background: color-mix(in srgb, var(--warn) 8%, transparent); font-size: 12px; }
 .an-drawbacks { margin: 4px 0 6px 18px; padding: 0; color: var(--muted); }
 .an-notice-btns { display: flex; gap: 8px; }
+/* the notice's grey lines (Faster: Gear ..., the memory line) wrap inside the box; .dock-meta alone never wraps */
+.an-notice .dock-meta { white-space: normal; }
 
 /* Key figures of a vendor model (library/KeyFigures.tsx): Inspector section, model dialog preview, library card */
 .kf { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; min-width: 0; }
