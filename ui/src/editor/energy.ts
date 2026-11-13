@@ -361,6 +361,17 @@ export class EnergyMeter {
     return fresh;
   }
 
+  /** Show one moment of the recording (the paused scope's playhead): the instant figures of that frame stand as the average
+   *  too, and what the meter learned about scale (the 30 s peaks, the band and heat references) is kept, so colours and
+   *  fill levels stay comparable from moment to moment. */
+  pushStill(doc: BscDoc, f: EFrame, over?: LoadOverride): void {
+    const wr = this.wireRef, pr = this.partRef, lr = this.lossRef, pk = this.ePeak.slice();
+    this.reset();
+    this.push(doc, f, 0, over, true);
+    this.wireRef = Math.max(this.wireRef, wr); this.partRef = Math.max(this.partRef, pr); this.lossRef = Math.max(this.lossRef, lr);
+    if (pk.length === this.ePeak.length) for (let i = 0; i < pk.length; i++) this.ePeak[i] = Math.max(this.ePeak[i], pk[i]);
+  }
+
   /** Feed the frames the engine stored since the last call, oldest first. `tauSim`: the moving average's time constant in simulated
    *  seconds (AVG_TAU of wall time at the timebase in force). Returns how many frames were taken in. */
   pushDense(doc: BscDoc, frames: EFrame[], tauSim: number, over?: LoadOverride): number {

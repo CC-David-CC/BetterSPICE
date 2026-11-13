@@ -346,3 +346,19 @@ test('meter: a young average is the mean of the frames so far, not the first fra
   m.pushDense(doc, frames, 50 * T);
   near(m.ledger(true).input, 0.4, 0.06);
 });
+
+test('meter: pushStill shows one recorded moment, average and instant alike, and keeps the scale it learned', () => {
+  const doc = rcDoc(), m = new E.EnergyMeter();
+  let wall = 0;
+  for (let k = 0; k <= 200; k++, wall += 16) m.push(doc, rcFrame(k * 1e-5), wall);
+  const liveRef = m.wireRef;
+  // the paused playhead on an early moment and then a later one: the figures are those moments', not a blend with the live run
+  for (const t of [2e-5, 1.2e-3]) {
+    m.pushStill(doc, rcFrame(t), undefined);
+    const f = rcFrame(t), i = f.pinI[1][0];
+    near(m.ledger(false).input, 5 * i, 1e-9);
+    near(m.ledger(true).input, 5 * i, 1e-9);
+    near(m.wirePower(true)[0], 5 * f.wireI[0], 1e-9);
+  }
+  assert.ok(m.wireRef >= liveRef, 'the band scale is not lost when the playhead moves');
+});

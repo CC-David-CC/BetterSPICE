@@ -26,6 +26,10 @@ export function toggleLoad(id: string, isLoad: boolean) {
   loadOverride.value = m;
 }
 
+/** The paused scope's playhead is on a recorded moment: the Energy view shows that moment instead of the live values. */
+const scrubbing = () => !S.running.peek() && S.scrubTime.peek() !== null;
+let wasScrub = false;
+
 let lastPub = 0, pubTimer: ReturnType<typeof setTimeout> | null = null;
 function publish() {
   const now = performance.now();
@@ -37,6 +41,8 @@ function publish() {
 let denseT = -Infinity, denseAt = -Infinity, polling = false;
 
 async function poll() {
+  // a paused scope playhead on an earlier moment: the figures are that moment's, nothing newer is taken in
+  if (scrubbing()) return;
   if (polling) return;
   polling = true;
   try {
@@ -66,6 +72,20 @@ effect(() => {
     untracked(() => { meter.plan = null; meter.reset(); denseT = -Infinity; denseAt = -Infinity; if (ledger.peek()) ledger.value = null; });
     return;
   }
+  const scrub = !S.running.value && S.scrubTime.value !== null;
+  if (scrub) {
+    // the moment under the playhead (the readouts' frame), as the Measurements table and the probe tags show it
+    const sf = S.readoutFrame.value;
+    if (sf) untracked(() => {
+      const d = C.doc.peek();
+      if (sf.pinI.length !== d.parts.length) return;
+      wasScrub = true;
+      meter.pushStill(d, sf, over);
+      if (on) { lastPub = performance.now(); ledger.value = meter.ledger(energyAverage.peek()); }
+    });
+    return;
+  }
+  if (wasScrub) { wasScrub = false; untracked(() => { meter.reset(); denseT = -Infinity; denseAt = -Infinity; }); }
   const f = S.frame.value;
   // no frame: the run restarted or the circuit is being rebuilt. Start the figures over (the stored frames run ahead of the
   // display frame, so the time going back is not a sign of it)
