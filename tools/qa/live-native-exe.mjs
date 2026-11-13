@@ -25,16 +25,16 @@ const errs = [];
 page.on('console', m => { if (m.type() === 'error' || /native/i.test(m.text())) errs.push(m.text().slice(0, 200)); });
 page.on('pageerror', e => errs.push('pageerror ' + e.message.slice(0, 200)));
 const base = page.url().split('?')[0];
-// [bs.liveNative, bs.liveNativeSlice, bs.liveNativeLoop]
-const STORE = { off: ['off', null, null], off2: ['off', null, null], on: ['on', null, null], slice: ['on', null, 'off'], calls: ['on', 'off', 'off'], auto: [null, null, null] };
+// [bs.liveNative, bs.liveNativeSlice, bs.liveNativeLoop, bs.liveNativePar]; `par`: the native loop with the parallel
+// device load allowed (one thread by default, src-tauri/src/live_native.rs)
+const STORE = { off: ['off'], off2: ['off'], on: ['on'], par: ['on', null, null, 'on'], slice: ['on', null, 'off'], calls: ['on', 'off', 'off'], auto: [] };
+const KEYS = ['bs.liveNative', 'bs.liveNativeSlice', 'bs.liveNativeLoop', 'bs.liveNativePar'];
 
 async function boot(mode) {
   await page.goto(base + '?e2e=1', { waitUntil: 'load' });
-  await page.evaluate(([n, s, l]) => {
-    if (n) localStorage.setItem('bs.liveNative', n); else localStorage.removeItem('bs.liveNative');
-    if (s) localStorage.setItem('bs.liveNativeSlice', s); else localStorage.removeItem('bs.liveNativeSlice');
-    if (l) localStorage.setItem('bs.liveNativeLoop', l); else localStorage.removeItem('bs.liveNativeLoop');
-  }, STORE[mode]);
+  await page.evaluate(([keys, vals]) => {
+    keys.forEach((k, i) => { if (vals[i]) localStorage.setItem(k, vals[i]); else localStorage.removeItem(k); });
+  }, [KEYS, STORE[mode.replace(/\d+$/, '')] ?? []]);
   await page.goto(base + '?e2e=1', { waitUntil: 'load' });
   await page.waitForFunction(() => !!window.__bs && !!window.__bsState, { timeout: 60000 });
   await sleep(1500);
@@ -125,6 +125,6 @@ for (const file of files) {
 }
 console.log('console:', JSON.stringify(errs.slice(0, 12)));
 writeFileSync('target/qa/live-native.json', JSON.stringify({ out, errs }, null, 1));
-await page.evaluate(() => { for (const k of ['bs.liveNative', 'bs.liveNativeSlice', 'bs.liveNativeLoop']) localStorage.removeItem(k); });
+await page.evaluate(keys => { for (const k of keys) localStorage.removeItem(k); }, KEYS);
 await browser.disconnect?.();
 process.exit(0);

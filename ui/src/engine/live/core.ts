@@ -228,7 +228,7 @@ export class LiveCore {
       }
       case 'native': {
         this.nativeBase = m.base; this.nativeMode = m.mode; this.nativeSliceOn = m.slice !== false; this.nativeAutoOn = m.loop !== false;
-        this.nativeMod = m.base && typeof XMLHttpRequest !== 'undefined' ? nativeModule(xhrTransport(m.base), xhrAsyncTransport(m.base)) : null;
+        this.nativeMod = m.base && typeof XMLHttpRequest !== 'undefined' ? nativeModule(xhrTransport(m.base), xhrAsyncTransport(m.base), m.par === true) : null;
         return;
       }
       case 'load': {
@@ -311,6 +311,8 @@ export class LiveCore {
         this.running = m.on;
         this.lastLoop = performance.now();
         if (m.on) this.kick();
+        // the native engine's run stopped (handle): show where it stopped (no loop comes to post it)
+        else if (this.dirty && this.acked) this.postFrame(false);
         return;
       case 'speed':
         this.speed = m.speed; this.acc = 0;

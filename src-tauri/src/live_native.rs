@@ -15,7 +15,7 @@
 //! the switch in ui/src/engine/live/core.ts picks it, and falls back to WASM when a call fails.
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{channel, RecvTimeoutError, Sender, TryRecvError};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Mutex, OnceLock};
 use tauri::http::{header, Request, Response, StatusCode};
 use tauri::UriSchemeResponder;
@@ -49,64 +49,87 @@ fn reply(status: StatusCode, body: Vec<u8>, session: Option<u64>) -> Response<Ve
 /// A session's thread: the engine lives and dies here. Between calls it runs the live loop on its own when the page
 /// said `go` (bs_live::Session::tick: paced by the timebase from this thread's clock); every call waiting is answered
 /// first, so a call waits at most one slice of stepping.
-fn spawn(id: u64) -> Option<Sender<Job>> {
+///
+/// `par` false (the default): the engine keeps its device load on this one thread, as a run inside a batch does
+/// (bs_engine::threads::in_batch, crate::par). The parallel load's workers spin between iterations; with the other
+/// cores busy (builds, other programs) they lose their time slices, and a 578-part board ran 1.8x slower than on one
+/// thread (measured with every core loaded). The live view must not fight the rest of the machine. Same bits either
+/// way. `par` true (`new?par=1`): the engine decides as in Simulate.
+fn spawn(id: u64, par: bool) -> Option<Sender<Job>> {
     let (tx, rx) = channel::<Job>();
     std::thread::Builder::new()
         .name(format!("bs-live-native-{id}"))
         .spawn(move || {
-            let mut s = bs_live::Session::new();
-            // answer one call; false: the session ends
-            let answer = |s: &mut bs_live::Session, (op, body, responder): Job| -> bool {
-                let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.call(&op, &body)));
-                match out {
-                    Ok(buf) => responder.respond(reply(StatusCode::OK, buf, Some(id))),
-                    Err(_) => {
-                        // a model panicked: this engine is gone; the page reloads (on WASM when it repeats)
-                        *s = bs_live::Session::new();
-                        responder.respond(reply(StatusCode::INTERNAL_SERVER_ERROR, b"engine panic".to_vec(), Some(id)));
+            if par {
+                serve(id, rx);
+            } else {
+                // a batch of one job on its own scoped thread: that thread is marked as a batch worker, so its engine
+                // loads serially (the second, empty job ends at once)
+                let cell = Mutex::new(Some(rx));
+                bs_engine::threads::map_n(&[true, false], 2, |&first| {
+                    let rx = if first { cell.lock().unwrap_or_else(|p| p.into_inner()).take() } else { None };
+                    if let Some(rx) = rx {
+                        serve(id, rx);
                     }
-                }
-                op != "free"
-            };
-            loop {
-                // every call that is waiting, in order
-                loop {
-                    match rx.try_recv() {
-                        Ok(job) => {
-                            if !answer(&mut s, job) {
-                                return;
-                            }
-                        }
-                        Err(TryRecvError::Empty) => break,
-                        Err(TryRecvError::Disconnected) => return,
-                    }
-                }
-                let next = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.tick())) {
-                    Ok(t) => t,
-                    Err(_) => {
-                        s.tick_panicked();
-                        bs_live::Tick::Idle
-                    }
-                };
-                let job = match next {
-                    bs_live::Tick::Worked => continue,
-                    bs_live::Tick::Wait(d) => match rx.recv_timeout(d) {
-                        Ok(job) => job,
-                        Err(RecvTimeoutError::Timeout) => continue,
-                        Err(RecvTimeoutError::Disconnected) => return,
-                    },
-                    bs_live::Tick::Idle => match rx.recv() {
-                        Ok(job) => job,
-                        Err(_) => return,
-                    },
-                };
-                if !answer(&mut s, job) {
-                    return;
-                }
+                });
             }
         })
         .ok()?;
     Some(tx)
+}
+
+/// The session's loop: the calls in order, the run between them.
+fn serve(id: u64, rx: Receiver<Job>) {
+    let mut s = bs_live::Session::new();
+    // answer one call; false: the session ends
+    let answer = |s: &mut bs_live::Session, (op, body, responder): Job| -> bool {
+        let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.call(&op, &body)));
+        match out {
+            Ok(buf) => responder.respond(reply(StatusCode::OK, buf, Some(id))),
+            Err(_) => {
+                // a model panicked: this engine is gone; the page reloads (on WASM when it repeats)
+                *s = bs_live::Session::new();
+                responder.respond(reply(StatusCode::INTERNAL_SERVER_ERROR, b"engine panic".to_vec(), Some(id)));
+            }
+        }
+        op != "free"
+    };
+    loop {
+        // every call that is waiting, in order
+        loop {
+            match rx.try_recv() {
+                Ok(job) => {
+                    if !answer(&mut s, job) {
+                        return;
+                    }
+                }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => return,
+            }
+        }
+        let next = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.tick())) {
+            Ok(t) => t,
+            Err(_) => {
+                s.tick_panicked();
+                bs_live::Tick::Idle
+            }
+        };
+        let job = match next {
+            bs_live::Tick::Worked => continue,
+            bs_live::Tick::Wait(d) => match rx.recv_timeout(d) {
+                Ok(job) => job,
+                Err(RecvTimeoutError::Timeout) => continue,
+                Err(RecvTimeoutError::Disconnected) => return,
+            },
+            bs_live::Tick::Idle => match rx.recv() {
+                Ok(job) => job,
+                Err(_) => return,
+            },
+        };
+        if !answer(&mut s, job) {
+            return;
+        }
+    }
 }
 
 /// The `bslive` URI scheme handler (registered in lib.rs).
@@ -118,6 +141,7 @@ pub fn handle(request: Request<Vec<u8>>, responder: UriSchemeResponder) {
     let uri = request.uri();
     let op = uri.path().trim_start_matches('/').to_string();
     let sid = uri.query().and_then(|q| q.split('&').find_map(|kv| kv.strip_prefix("s="))).and_then(|v| v.parse::<u64>().ok());
+    let par = uri.query().is_some_and(|q| q.split('&').any(|kv| kv == "par=1"));
     let body = request.into_body();
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let mut map = sessions().lock().unwrap_or_else(|p| p.into_inner());
@@ -137,7 +161,7 @@ pub fn handle(request: Request<Vec<u8>>, responder: UriSchemeResponder) {
                     map.remove(&old);
                 }
             }
-            let Some(tx) = spawn(id) else {
+            let Some(tx) = spawn(id, par) else {
                 drop(map);
                 responder.respond(reply(StatusCode::SERVICE_UNAVAILABLE, b"no thread".to_vec(), None));
                 return;

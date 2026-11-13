@@ -105,7 +105,7 @@ export const nativeStats = { calls: 0, rttMs: 0, advMs: 0, advRttMs: 0, steps: 0
 try { (globalThis as any).__bsNativeStats = nativeStats; } catch { /* no global */ }
 
 /** The `Engine` class of a WASM-package look-alike over a transport (pass it to `new WasmEngine(mod)`). */
-export function nativeModule(t: Transport, ta?: AsyncTransport): { Engine: new (json: string) => any; native: true } {
+export function nativeModule(t: Transport, ta?: AsyncTransport, par = false): { Engine: new (json: string) => any; native: true } {
   class Engine {
     private sid = 0;
     private smp: Float64Array[] = [];
@@ -123,7 +123,8 @@ export function nativeModule(t: Transport, ta?: AsyncTransport): { Engine: new (
     private f: any = { t: 0, dt: 0, iters: 0, nodeV: new Float64Array(0), pinI: new Float64Array(0), pinIFlat: new Float64Array(0), pinOffsets: new Uint32Array(1), extra: {} };
 
     constructor(json: string) {
-      const r = this.call('new', json);
+      // `par`: the engine may load its devices on several threads (live_native.rs spawn; one thread by default)
+      const r = this.call(par ? 'new?par=1' : 'new', json);
       // a document the engine refuses: end the session at once (its thread) and throw like WASM
       if (!r.head.ok) { this.free(); throw engineError(r.head); }
     }

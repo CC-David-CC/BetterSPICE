@@ -23,8 +23,9 @@ export type ToCore =
   | { t: 'prefer'; id: number; engine: 'js' | 'wasm' }
   /** desktop app: the native live engine (native.ts) at `base`; 'auto' runs heavy circuits on it (core.ts useNative),
    *  'on' every circuit, 'off' none (null base: not available); `slice` false: one call per engine call (to compare);
-   *  `loop` false: the page runs the loop (one call per slice) instead of the native engine's own thread (to compare) */
-  | { t: 'native'; base: string | null; mode: 'auto' | 'on' | 'off'; slice?: boolean; loop?: boolean }
+   *  `loop` false: the page runs the loop (one call per slice) instead of the native engine's own thread (to compare);
+   *  `par` true: the native engine may load its devices on several threads (one thread by default, live_native.rs) */
+  | { t: 'native'; base: string | null; mode: 'auto' | 'on' | 'off'; slice?: boolean; loop?: boolean; par?: boolean }
   | { t: 'load'; id: number; v: number; doc: BscDoc; sampler: SamplerSpec }
   | { t: 'edit'; id: number; v: number; doc: BscDoc; sampler: SamplerSpec }
   | { t: 'params'; id: number; ops: { id: string; key: string; value: unknown }[] }
