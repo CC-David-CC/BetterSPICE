@@ -31,7 +31,7 @@ function start(bin, env) {
   const c = start(process.argv[2], env);
   await c.init();
   const t = c.tool;
-  await t('open_circuit', { json: { bsc: 1, name: 'vendor-test', parts: [], wires: [], labels: [], probes: [] } });
+  await t('open_circuit', { purpose: 'scratch', json: { bsc: 1, name: 'vendor-test', parts: [], wires: [], labels: [], probes: [] } }); // a check of its own: scratch, no drawing gate
   for (const a of [{ id: 'V1', type: 'vdc', at: [10, 10], p: { v: 5 } }, { id: 'VIN', type: 'vdc', at: [10, 20], p: { v: 1 } }, { id: 'U1', type: 'opamp', at: [30, 15], p: { model: 'TLV9062', modelId: '03f50a185a153652' } }]) await t('add_part', a);
   const g = await t('get_circuit', {});
   const doc = g.circuit || g.doc || g;
