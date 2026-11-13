@@ -12,7 +12,7 @@
 <p align="center">
   <img src="docs/readme/brand/badge-engine.svg" alt="engine: Rust and WebAssembly">
   <img src="docs/readme/brand/badge-systems.svg" alt="runs on Windows, macOS and Linux">
-  <img src="docs/readme/brand/badge-status.svg" alt="status: beta 0.5.0">
+  <img src="docs/readme/brand/badge-status.svg" alt="status: beta 0.6.0">
   <br>
   <img src="docs/readme/brand/badge-ngspice.svg" alt="1,850 of 1,850 signals within tolerance of ngspice">
   <img src="docs/readme/brand/badge-models.svg" alt="169,551 vendor models">
@@ -46,7 +46,7 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 | **1,850 of 1,850** signals within tolerance of ngspice | **169,551** vendor SPICE models from more than 70 manufacturers | **702** example circuits that open and run |
 | **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
-**Version 0.5.0 beta**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and any Linux as an AppImage. The accuracy figures are from `bspice verify` on 8 November 2026; 0.5.0 was checked again on 12 November 2026 with the same result.
+**Version 0.6.0 beta**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and any Linux as an AppImage. The accuracy figures are from `bspice verify` on 8 November 2026; 0.5.0 was checked again on 12 November 2026 with the same result.
 
 ## Live, from the first wire
 
@@ -264,7 +264,7 @@ Press **E**. The examples run from a voltage divider to switching converters, PL
 
 BetterSPICE is in beta and this repository is private until the beta ends. Every file below is on the [releases page](https://github.com/arwidcool/BetterSPICE/releases), with a `SHA256SUMS.txt` beside it.
 
-**Full** includes the vendor model library. **App only** is the program alone, and the library can be added later. Every installer is 0.5.0, on every system.
+**Full** includes the vendor model library. **App only** is the program alone, and the library can be added later. Every installer is 0.5.0, on every system: install one, then **Help > Check for updates** brings it to 0.6.0 in one step.
 
 | System | Full | App only | Updates |
 |---|---|---|---|
@@ -272,22 +272,22 @@ BetterSPICE is in beta and this repository is private until the beta ends. Every
 | **macOS** 11 or later, Apple Silicon | [Full installer 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-macOS-arm64-Full.pkg), 841 MB: the app in Applications and the library in one install | [.dmg 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-macOS-arm64.dmg), 70 MB | In the app: the whole app, 70 MB. The library stays |
 | **Ubuntu 24.04** and other Debian-based systems | [Full .deb 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Linux-Full-amd64.deb), 839 MB | [.deb 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Linux-amd64.deb), 75 MB. Library later: [library .deb](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Model-Library-all.deb), 509 MB | In the app |
 | **Arch Linux** and derivatives | Three packages, installed together with `sudo pacman -U ./betterspice-*.pkg.tar.zst`: [betterspice-full](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/betterspice-full-0.5.0-1-x86_64.pkg.tar.zst), [betterspice](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/betterspice-0.5.0-1-x86_64.pkg.tar.zst) (69 MB), [betterspice-models](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/betterspice-models-0.5.0-1-x86_64.pkg.tar.zst) (609 MB) | [betterspice](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/betterspice-0.5.0-1-x86_64.pkg.tar.zst) alone, 69 MB. [Arch notes](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Arch-README.md) | In the app |
-| **NixOS** and Nix | [Prebuilt closure 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/betterspice-full-closure-x86_64-linux.nar.zst), 891 MB: import it and nothing is built ([store paths](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-NixOS-STORE-PATHS.txt)) | [Flake 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/betterspice-flake-0.5.0.tar.gz), 53 MB, builds on your machine. The full build also needs the [library zip](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Model-Library.zip), 899 MB. [NixOS notes](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-NixOS-README.md), [checksums](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/SHA256SUMS-NixOS.txt) | A new flake or closure, as here |
+| **NixOS** and Nix | [Prebuilt closure 0.6.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/betterspice-full-closure-x86_64-linux.nar.zst), 891 MB: import it and nothing is built ([store paths](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/BetterSPICE-0.6.0-NixOS-STORE-PATHS.txt)) | [Flake 0.6.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/betterspice-flake-0.6.0.tar.gz), 53 MB, builds on your machine. The full build also needs the [library zip](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Model-Library.zip), 899 MB. [NixOS notes](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/BetterSPICE-0.6.0-NixOS-README.md), [checksums](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/SHA256SUMS-NixOS.txt) | A new flake or closure, as here |
 | **Any Linux**, x86-64 | [AppImage Full 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Linux-Full-x86_64.AppImage), 467 MB | [AppImage 0.5.0](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Linux-x86_64.AppImage), 151 MB. On NixOS: [run-betterspice-nixos.sh](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.2.1/run-betterspice-nixos.sh) | The app offers the next AppImage. Or replace the file yourself |
 
-**0.5.0 updates for a copy that is already installed**, the same files the app downloads itself. Each one brings any copy from 0.2.0 on straight to 0.5.0:
+**0.6.0 updates for a copy that is already installed**, the same files the app downloads itself. Each one brings any copy from 0.2.0 on straight to 0.6.0:
 
 | System | Update | Size |
 |---|---|---|
-| Windows | [BetterSPICE-0.5.0-Windows-Patch.exe](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Windows-Patch.exe) | 70 MB |
+| Windows | [BetterSPICE-0.6.0-Windows-Patch.exe](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/BetterSPICE-0.6.0-Windows-Patch.exe) | 70 MB |
 | macOS | [BetterSPICE-0.5.0-macOS-arm64.app.tar.gz](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-macOS-arm64.app.tar.gz), the whole app | 70 MB |
-| Ubuntu and Debian | [BetterSPICE-0.5.0-Linux-deb-Patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Linux-deb-Patch) | 74 MB |
-| Arch | [BetterSPICE-0.5.0-Arch-Patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Arch-Patch) | 71 MB |
-| AppImage | [BetterSPICE-0.5.0-Linux-x86_64.AppImage](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-Linux-x86_64.AppImage), the whole app | 151 MB |
+| Ubuntu and Debian | [BetterSPICE-0.6.0-Linux-deb-Patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/BetterSPICE-0.6.0-Linux-deb-Patch) | 75 MB |
+| Arch | [BetterSPICE-0.6.0-Arch-Patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/BetterSPICE-0.6.0-Arch-Patch) | 71 MB |
+| AppImage | [BetterSPICE-0.6.0-Linux-x86_64.AppImage](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/BetterSPICE-0.6.0-Linux-x86_64.AppImage), the whole app | 152 MB |
 
-Checksums are in the [0.5.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/SHA256SUMS.txt).
+Checksums are in the [0.6.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/SHA256SUMS.txt) and, for the installers, the [0.5.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/SHA256SUMS.txt).
 
-**Every system is on 0.5.0, macOS included** (built on Codemagic). On NixOS there is no in-app update: take the 0.5.0 flake or closure from the table above.
+**Every system is on 0.6.0, macOS included** (built on Codemagic). On NixOS there is no in-app update: take the 0.6.0 flake or closure from the table above.
 
 The setups are not code-signed yet, so Windows SmartScreen asks once, and on a Mac you allow the first start in System Settings > Privacy & Security > Open Anyway.
 
@@ -298,6 +298,8 @@ The setups are not code-signed yet, so Windows SmartScreen asks once, and on a M
 While the repository is private, a copy needs a read-only token in `update.json` to check. See the `Update Access` folder beside the installers.
 
 ## What's new
+
+**0.6.0** (Windows, macOS, Ubuntu, Arch, NixOS and the AppImage). **Faster big circuits**: heavy boards run the live view on the native engine, about 1.4x as fast with the same frames bit for bit, and Simulate is about 15 % faster on a 578-part board (every result the same, bit for bit). **Start where you left off**: the tabs of the last session reopen at the next start (File > Reopen last session on start), else a blank sheet. **Everything rotates**, grounds, test points, connectors and power and rail flags included. **Calmer plots**: the notes about a result are one small chip, Energy view follows the scope when you scrub back through a paused run, and the tolerance band is easier to see and works on heavy boards. New, off by default: a **Newton predictor** for Simulate. AI agents that draw for you now use library symbols and wires, never a circuit tied together with net labels. Fixes from an extensive bug hunt: probes keep their pin when switched between voltage and current, Clear history while paused, pole-zero says when a transfer is zero, Simulate's numbered steps never go back, a pasted flag keeps its turn.
 
 **0.5.0** (Windows, macOS, Ubuntu, Arch, NixOS and the AppImage, with full installers for every system). **Big circuits simulate faster**: their parts are evaluated on several cores and added in the same order as one core, so every result is the same to the last bit (a 578-part board about 15 % faster). **One math library everywhere**: the desktop app, the command line and the live view share one correctly rounded math library, so a circuit gives the same numbers on Windows, Linux and macOS. **The Analysis plot draws on the graphics card**, up to 144 frames a second with 100 traces (View > Plot drawing picks the card or the processor). **The schematic redraws only when something changes**, and the current dots draw on the graphics card, so the app uses far less of the machine. **Big results need about 40 % less memory.** New: a **live tolerance band** (View > Tolerance band, off by default) shades the range each scope trace takes with the parts at their tolerance. Fixes: a submenu opening to the left sits beside its row, the plot returns to the graphics card after a lost graphics context, and a big compressed result survives an inflate worker that fails to start.
 
