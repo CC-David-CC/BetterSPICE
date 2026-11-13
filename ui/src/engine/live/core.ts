@@ -6,11 +6,12 @@
 import type { BscDoc, Diag, LiveEngine } from '../types';
 import { pkey } from '../types';
 import { JsEngine } from '../js/JsEngine';
-import { WasmEngine, wasmAvailable, loadWasmModule } from '../wasm';
+import { WasmEngine, wasmAvailable, loadWasmModule, toDiags } from '../wasm';
 import { PARK_MAX, TAPPED, type CoreInfo, type FrameMsg, type FromCore, type LiveQuality, type SamplerSpec, type ToCore } from './protocol';
 import { SnapRing } from './snaps';
 import { McuDebugCore } from '../mcuDebugCore';
-import { nativeModule, xhrTransport, nativeStats } from './native';
+import { nativeModule, xhrTransport, xhrAsyncTransport, nativeStats } from './native';
+import type { AutoReport } from '../wasm';
 
 /** Longest uninterrupted advance (ms); commands wait at most this long. */
 const SLICE_MS = 8;
@@ -35,14 +36,30 @@ const FAST_K = 1000;
  *  us and a call to the app (a synchronous round trip) costs more than the 1.4x it saves; perf-original measured WASM
  *  1.37-1.41x slower per step on 137- and 578-part boards. */
 const NATIVE_PARTS = 100;
-/** 0.5.0: 'auto' stays on WASM. In the real app every engine call is a synchronous round trip to the native session,
- *  and that made the live view slower than WASM (ad723 0.32x, vset-iset 0.87x in tools/qa/live-native-exe.mjs), so
- *  only `bs.liveNative = on` uses it until the calls are batched. */
-const AUTO_NATIVE = false;
+/** 0.6.0: 'auto' runs circuits of NATIVE_PARTS or more on the native engine. A call to the app costs 2-5 ms in the
+ *  real exe (WebView2) however little it carries, so the native session runs the step loop on its own thread and the
+ *  page fetches what built up once per screen frame without waiting (go / pull). Measured in the real exe
+ *  (tools/qa/live-native-exe.mjs, the same frames bit for bit): a 578-part board covers 1.34-1.36x the simulated time
+ *  per second of WASM, a 137-part board keeps its timebase at 37 us/step against 51; small circuits stay on WASM. In
+ *  0.5.0 the page called the app per slice and ran 0.37x of WASM. */
+const AUTO_NATIVE = true;
 /** Native engine: each advance call carries at least this much engine work (ms), so the round trip stays small next
  *  to it. The scope rows are taken by the engine on every step whatever the call size; only the playhead copies come
  *  at that spacing. Never past what the timebase allows (acc). */
 const NATIVE_CALL_MS = 2;
+/** Native engine, one call per slice (runSlice): at most this many whole-frame copies for the paused playhead come back
+ *  with one slice (each is the whole circuit; the page's own SNAP_BUDGET_MS still applies on top). Also per pull of
+ *  the native engine's own run. */
+const NATIVE_MAX_SNAPS = 4;
+/** Paused Step and the refresh after a paused edit: a budget of engine steps per dt asked for (at least STEP_MIN), not
+ *  of wall time, so they take the same steps on every engine and machine (a wall budget cut a slow engine short). */
+const STEP_SPAN = 20;
+const STEP_MIN = 2000;
+const stepBudget = (n: number) => Math.max(STEP_MIN, STEP_SPAN * Math.max(1, n));
+/** Commands that leave the native engine's own run going (applied between two of its slices, at the engine time it
+ *  reached): a numeric parameter, a button, Console text, and the ones that do not touch the engine. Everything else
+ *  stops the run first, so it finds the engine where the page knows it. */
+const AUTO_KEEP: ReadonlySet<ToCore['t']> = new Set(['press', 'text', 'ack', 'snapAt', 'snapRange', 'energyOn', 'drop']);
 
 /** The circuit's own live max step, as each engine picks it when nothing overrides it (live.rs live_dt, JsEngine). */
 function circuitDt(doc: BscDoc, engine: string): number {
@@ -133,6 +150,16 @@ export class LiveCore {
   private nativeMode: 'auto' | 'on' | 'off' = 'auto';
   private nativeMod: any = null;
   private nativeBroken = false;
+  /** native: a whole slice per call (runSlice); off only to compare with the call-per-step path (bs.liveNativeSlice) */
+  private nativeSliceOn = true;
+  /** native: the engine runs the loop on its own thread (go / pull); off only to compare (bs.liveNativeLoop) */
+  private nativeAutoOn = true;
+  /** the native engine's own run is on, its settings, the pull on its way (commands wait for it) */
+  private autoRun = false;
+  private autoKey = '';
+  private autoP: Promise<void> | null = null;
+  private autoHold = 0;
+  private autoLast = 0;
 
   constructor(private post: Post) {
     this.lastAck = performance.now();
@@ -147,8 +174,23 @@ export class LiveCore {
    *  reply forever and drop every later frame. The engine then halts with the error as a diagnostic. */
   async handle(m: ToCore) {
     // the engine time this command takes effect at (the tolerance band repeats it there); reads only, changes nothing
+    // the native engine's pull on its way comes first: no other call to the app overtakes it (the replies keep the
+    // engine's order), and a command that stops the run finds what the run did up to there
+    if (this.autoP && m.t !== 'ack' && m.t !== 'snapAt' && m.t !== 'snapRange') {
+      this.autoHold++;
+      try { while (this.autoP) await this.autoP; } finally { this.autoHold--; }
+    }
+    if (this.autoRun && !this.autoKeeps(m)) this.autoHalt();
     if (TAPPED.has(m.t)) { const e = this.engine as any; this.post({ t: 'at', kind: m.t, time: typeof e.tNow === 'number' ? e.tNow : e.frame().t }, []); }
     try { await this.command(m); } catch (e) { this.failed(m, e); }
+  }
+
+  /** A command the native engine's own run carries on through (AUTO_KEEP; numeric parameters in Exact and Balanced). */
+  private autoKeeps(m: ToCore): boolean {
+    if (m.t === 'press') return typeof m.value === 'number' || typeof m.value === 'boolean';
+    if (AUTO_KEEP.has(m.t)) return true;
+    // a parameter that is not a number reloads the part (an edit), and Fast may swap the held sources (an edit too)
+    return m.t === 'params' && this.quality !== 'fast' && m.ops.every(o => (typeof o.value === 'number' || typeof o.value === 'boolean') && o.key !== 'variant');
   }
 
   private failed(m: ToCore, e: unknown) {
@@ -186,8 +228,8 @@ export class LiveCore {
         return;
       }
       case 'native': {
-        this.nativeBase = m.base; this.nativeMode = m.mode;
-        this.nativeMod = m.base && typeof XMLHttpRequest !== 'undefined' ? nativeModule(xhrTransport(m.base)) : null;
+        this.nativeBase = m.base; this.nativeMode = m.mode; this.nativeSliceOn = m.slice !== false; this.nativeAutoOn = m.loop !== false;
+        this.nativeMod = m.base && typeof XMLHttpRequest !== 'undefined' ? nativeModule(xhrTransport(m.base), xhrAsyncTransport(m.base), m.par === true) : null;
         return;
       }
       case 'load': {
@@ -244,7 +286,8 @@ export class LiveCore {
       case 'step': {
         if (this.mdbg.halted) this.mdbg.resume(this.engine, x => this.post(x, []));
         if (this.engine.runnable() && !this.mdbg.halted) {
-          const rep = this.engine.advance(m.n * this.engine.dt(), 200);
+          const e = this.engine;
+          const rep = e instanceof WasmEngine ? e.advanceSteps(m.n * e.dt(), stepBudget(m.n)) : e.advance(m.n * e.dt(), 200);
           this.steps += rep.steps; this.wallMs += rep.wallMs; this.simAdv += rep.simTime;
           if (rep.diags.length) this.diags.push(...rep.diags);
           if (rep.halted) this.halted = true;
@@ -269,6 +312,8 @@ export class LiveCore {
         this.running = m.on;
         this.lastLoop = performance.now();
         if (m.on) this.kick();
+        // the native engine's run stopped (handle): show where it stopped (no loop comes to post it)
+        else if (this.dirty && this.acked) this.postFrame(false);
         return;
       case 'speed':
         this.speed = m.speed; this.acc = 0;
@@ -388,7 +433,8 @@ export class LiveCore {
     let stepDiags: Diag[] = [];
     // while paused, one timestep refreshes pin currents so readouts are not stale
     if (!this.running && this.engine.runnable() && !this.mdbg.halted) {
-      const rr = this.engine.advance(this.engine.dt(), 50);
+      const e = this.engine;
+      const rr = e instanceof WasmEngine ? e.advanceSteps(e.dt(), stepBudget(1)) : e.advance(e.dt(), 50);
       stepDiags = rr.diags;
       if (rr.halted) this.halted = true;
     }
@@ -620,6 +666,22 @@ export class LiveCore {
   /** One row of samples at the current engine time. */
   private record() {
     this.pullSamples();
+    this.roomForRow();
+    const off = this.nRows * this.stride;
+    const e = this.engine;
+    if (e instanceof WasmEngine) e.sample(this.nets, this.eparts, this.rows, off);
+    else {
+      const f = e.frame();
+      this.rows[off] = f.t;
+      for (let k = 0; k < this.nets.length; k++) this.rows[off + 1 + k] = this.nets[k] >= 0 ? f.nodeV[this.nets[k]] : NaN;
+      for (let k = 0; k < this.partsIdx.length; k++) { const q = this.partsIdx[k], pi = f.pinI[q & 0xFFFFFF]; this.rows[off + 1 + this.nets.length + k] = pi ? pi[q >>> 24] ?? NaN : NaN; }
+    }
+    this.nRows++;
+    this.dirty = true;
+  }
+
+  /** Room in rows for one more row (thinning when nobody reads, as for every other row). */
+  private roomForRow() {
     const st = this.stride;
     if ((this.nRows + 1) * st > this.rows.length) {
       if (this.nRows >= MAX_ROWS) {
@@ -633,17 +695,138 @@ export class LiveCore {
         this.rows = n;
       }
     }
-    const off = this.nRows * st;
-    const e = this.engine;
-    if (e instanceof WasmEngine) e.sample(this.nets, this.eparts, this.rows, off);
-    else {
-      const f = e.frame();
-      this.rows[off] = f.t;
-      for (let k = 0; k < this.nets.length; k++) this.rows[off + 1 + k] = this.nets[k] >= 0 ? f.nodeV[this.nets[k]] : NaN;
-      for (let k = 0; k < this.partsIdx.length; k++) { const q = this.partsIdx[k], pi = f.pinI[q & 0xFFFFFF]; this.rows[off + 1 + this.nets.length + k] = pi ? pi[q >>> 24] ?? NaN : NaN; }
+  }
+
+  /** The native engine: one slice of the loop below in one call to the app (runSlice), the same advance calls in the
+   *  same chunks as the WASM path, so the same steps, rows and frames; it saves the round trips (one per advance, one
+   *  per playhead copy, one per frame shown). The rows come from the engine's sampler (probes) or, with none, as one
+   *  time-only row per chunk like record(); the playhead copies within the page's budget. */
+  private nativeSlice(e: WasmEngine, edt: number): { covered: number; busy: boolean } {
+    const now = performance.now();
+    if (now - this.snapWin > 1000) { this.snapWin = now; this.snapMs = 0; }
+    const snapsOk = !!this.doc && (this.eOn || this.snapMs <= SNAP_BUDGET_MS);
+    const tRows = this.stride <= 1;
+    const chunk = tRows ? Math.max(this.sampleDt, edt) : Math.max(this.snapDt, edt);
+    // the frame to show always comes with the slice: the UI's ack posts the next frame outside this loop, and a frame
+    // call of its own is a whole round trip (about 5 ms in the real exe, against 0.03 ms of engine work)
+    const rep = e.runSlice({ acc: this.acc, chunk, maxMs: SLICE_MS, snapSim: this.snapSim, snapHalf: this.snapDt / 2, maxSnaps: snapsOk ? NATIVE_MAX_SNAPS : 0, frame: true, tRows });
+    this.steps += rep.steps; this.wallMs += rep.wallMs; this.simAdv += rep.simTime;
+    this.acc -= rep.simTime;
+    if (rep.diags.length) this.diags.push(...rep.diags);
+    if (rep.steps || rep.simTime > 0) {
+      this.pullSamples();
+      for (let k = 0; k < rep.trows.length; k++) { this.roomForRow(); this.rows[this.nRows * this.stride] = rep.trows[k]; this.nRows++; this.dirty = true; }
+      this.snapSim = rep.snapSim;
+      const s = rep.snaps, rec = 1 + s.nv + s.np, nPins = this.pinOff[this.pinOff.length - 1];
+      if (s.n) {
+        const t1 = performance.now();
+        if (this.snapPins.length !== nPins) this.snapPins = new Float64Array(nPins);
+        if (this.snapNode.length !== s.nv) this.snapNode = new Float64Array(s.nv);
+        for (let k = 0; k < s.n; k++) {
+          const at = k * rec;
+          this.snapNode.set(s.data.subarray(at + 1, at + 1 + s.nv));
+          e.mapPins(s.data, s.offs, this.snapPins, this.pinOff, at + 1 + s.nv);
+          if (this.snapMs <= SNAP_BUDGET_MS) this.snaps.push(s.data[at], this.snapNode, this.snapPins);
+          if (this.eOn) this.eRing.push(s.data[at], this.snapNode, this.snapPins);
+        }
+        this.snapMs += performance.now() - t1;
+      }
     }
-    this.nRows++;
+    if (rep.halted) {
+      this.halted = true;
+      if (nativeStats.ioErrors) this.nativeBroken = true;
+    }
+    return { covered: rep.simTime, busy: rep.busy };
+  }
+
+  /* ------------------------------------------------------------ the native engine's own run */
+  /** The native engine runs the loop itself: desktop, the switch on, and nothing that needs the page between two
+   *  chunks (an armed MCU debugger polls after each, a Step across a wait runs as fast as it goes). */
+  private autoFits(fast: boolean): boolean {
+    const e = this.engine;
+    return this.nativeAutoOn && !fast && !this.mdbg.armed.size && !this.mdbg.halted && this.isNative(e) && e instanceof WasmEngine && e.canAuto() && (this.stride <= 1 || e.canSample());
+  }
+
+  /** The run's settings, as the page's own loop would chunk it (loopOnce, the engine taking the rows). */
+  private autoCfg() {
+    const tRows = this.stride <= 1, now = performance.now();
+    if (now - this.snapWin > 1000) { this.snapWin = now; this.snapMs = 0; }
+    const snapsOk = !!this.doc && (this.eOn || this.snapMs <= SNAP_BUDGET_MS);
+    return { speed: this.speed, chunk: tRows ? this.sampleDt : this.snapDt, snapHalf: this.snapDt / 2, maxSnaps: snapsOk ? NATIVE_MAX_SNAPS : 0, tRows, snapSim: this.snapSim };
+  }
+
+  /** Start the run or change its settings, and fetch what it did when the last fetch has been shown. */
+  private autoStep(now: number, stale: boolean) {
+    const e = this.engine as WasmEngine;
+    const cfg = this.autoCfg();
+    const key = `${cfg.speed}|${cfg.chunk}|${cfg.snapHalf}|${cfg.maxSnaps}|${cfg.tRows}`;
+    if (!this.autoRun || key !== this.autoKey) {
+      try { e.autoGo(cfg); } catch (err) {
+        // the app did not take it: halt with the error (the next load or edit runs on WASM when the app is gone)
+        console.error('native live engine:', err);
+        this.autoRun = false; this.halted = true; this.dirty = true;
+        this.diags.push(...toDiags(err));
+        if (nativeStats.ioErrors) this.nativeBroken = true;
+        return;
+      }
+      if (!this.autoRun) this.autoLast = now;
+      this.autoRun = true; this.autoKey = key;
+    }
+    // one fetch at a time, none while a command waits for it, none while the UI is not drawing (the run then stops
+    // by itself after STALE_MS) and none before the last one was posted
+    if (this.autoP || this.autoHold || stale || this.dirty) return;
+    this.autoP = e.autoPullAsync().then(rep => {
+      this.autoP = null;
+      try { this.autoTake(e, rep); } catch (err) { console.error('native live engine:', err); this.halted = true; this.autoRun = false; }
+      this.loop();
+    });
+  }
+
+  /** Stop the run and take what it did up to there (the engine then stands where the page knows it). */
+  private autoHalt() {
+    const e = this.engine;
+    this.autoRun = false;
+    if (!(e instanceof WasmEngine) || !this.isNative(e)) return;
+    this.autoTake(e, e.autoPull(true));
+  }
+
+  /** What the run did: the same bookkeeping as the page's own loop (steps, rows, playhead copies, timebase tuning). */
+  private autoTake(e: WasmEngine, rep: AutoReport) {
+    if (e !== this.engine) return;
+    const now = performance.now();
+    const wall = Math.max(0, now - this.autoLast);
+    this.autoLast = now;
+    this.steps += rep.steps; this.wallMs += rep.wallMs; this.simAdv += rep.simTime;
+    if (rep.diags.length) this.diags.push(...rep.diags);
+    if (rep.lag) this.lag = true;
+    if (rep.steps || rep.simTime > 0) {
+      this.pullSamples();
+      for (let k = 0; k < rep.trows.length; k++) { this.roomForRow(); this.rows[this.nRows * this.stride] = rep.trows[k]; this.nRows++; }
+      this.snapSim = rep.snapSim;
+      const s = rep.snaps, rec = 1 + s.nv + s.np, nPins = this.pinOff[this.pinOff.length - 1];
+      if (s.n) {
+        const t1 = performance.now();
+        if (now - this.snapWin > 1000) { this.snapWin = now; this.snapMs = 0; }
+        if (this.snapPins.length !== nPins) this.snapPins = new Float64Array(nPins);
+        if (this.snapNode.length !== s.nv) this.snapNode = new Float64Array(s.nv);
+        for (let k = 0; k < s.n; k++) {
+          const at = k * rec;
+          this.snapNode.set(s.data.subarray(at + 1, at + 1 + s.nv));
+          e.mapPins(s.data, s.offs, this.snapPins, this.pinOff, at + 1 + s.nv);
+          if (this.snapMs <= SNAP_BUDGET_MS) this.snaps.push(s.data[at], this.snapNode, this.snapPins);
+          if (this.eOn) this.eRing.push(s.data[at], this.snapNode, this.snapPins);
+        }
+        this.snapMs += performance.now() - t1;
+      }
+    }
+    this.drain();
     this.dirty = true;
+    if (rep.halted) {
+      this.halted = true;
+      this.autoRun = false;
+      if (nativeStats.ioErrors) this.nativeBroken = true;
+    } else if (!rep.on) this.autoRun = false;
+    else this.tuneDt(wall, rep.simTime, rep.wallMs);
   }
 
   /** Digital edges and console lines since the last call. */
@@ -778,13 +961,32 @@ export class LiveCore {
     const fast = this.mdbg.fast !== null;
     // Play while a program holds the circuit: it carries on first (unless the same instant stops one again)
     if (this.running && this.mdbg.halted && !this.mdbg.resume(this.engine, x => this.post(x, []))) this.running = false;
+    // the native engine runs the loop on its own thread: the page only fetches what it did, once per screen frame;
+    // while a fetch is on its way nothing else calls the app (the replies keep the engine's order)
+    if (this.autoP) {
+      if (this.dirty && (this.acked || now - this.lastPost > 250)) this.postFrame(false);
+      this.schedule(false);
+      return;
+    }
+    const go = (this.running || fast) && !this.halted && this.engine.runnable();
+    if (go && this.autoFits(fast)) {
+      this.autoStep(now, stale);
+      if (this.dirty && (this.acked || now - this.lastPost > 250)) this.postFrame(false);
+      if (!this.halted) this.schedule(false);
+      return;
+    }
+    if (this.autoRun) this.autoHalt();
     if ((this.running || fast) && !this.halted && this.engine.runnable() && (!stale || fast)) {
       const sp = this.speed;
       if (fast) this.acc = Infinity; else this.acc += sp * dtw;
       const e = this.engine, edt = e.dt();
       const t0 = performance.now();
       let covered = 0;
-      while (this.acc > 0) {
+      // the native engine: the whole slice in one call (never while a debugger may stop a program, or a Step runs)
+      if (this.nativeSliceOn && !fast && !this.mdbg.armed.size && this.isNative(e) && e instanceof WasmEngine && e.canRunSlice() && (this.stride <= 1 || e.canSample())) {
+        const r = this.nativeSlice(e, edt);
+        covered = r.covered; busy = r.busy;
+      } else while (this.acc > 0) {
         const left = SLICE_MS - (performance.now() - t0);
         if (left <= 0.25) { busy = true; break; }
         // the engine takes the rows itself: it only comes back for the playhead's frame copies

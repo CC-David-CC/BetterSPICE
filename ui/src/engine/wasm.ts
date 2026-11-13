@@ -123,6 +123,9 @@ export async function loadWasmModule(): Promise<any> {
   return modPromise;
 }
 
+/** What the native engine's own run did since the last pull (WasmEngine.autoPull). */
+export type AutoReport = AdvanceReport & { lag: boolean; on: boolean; snapSim: number; snaps: { n: number; nv: number; np: number; data: Float64Array; offs: Float64Array }; trows: Float64Array };
+
 export class WasmEngine implements LiveEngine {
   readonly name = 'wasm';
   private eng: any = null;
@@ -292,13 +295,7 @@ export class WasmEngine implements LiveEngine {
     const nv: Float64Array | undefined = f?.nodeV;
     const nodeV = alloc(nv ? nv.length : 0);
     if (nv) nodeV.set(nv);
-    const flat: Float64Array = f?.pinIFlat, off: Uint32Array = f?.pinOffsets;
-    for (let i = 0; i < this.map.length; i++) {
-      const k = this.map[i], a = pinOff[i], b = pinOff[i + 1];
-      if (k < 0 || !flat || !off) { pins.fill(0, a, b); continue; }
-      const s = off[k], e = off[k + 1] ?? s;
-      for (let j = 0; j < b - a; j++) pins[a + j] = s + j < e ? flat[s + j] : 0;
-    }
+    this.mapPins(f?.pinIFlat, f?.pinOffsets, pins, pinOff);
     if (f && typeof f.dt === 'number' && f.dt > 0) this._dt = f.dt;
     if (f && typeof f.iters === 'number') this.iters = f.iters;
     let extra: Record<string, Record<string, number>> | null = null;
@@ -307,12 +304,80 @@ export class WasmEngine implements LiveEngine {
   }
 
 
-  advance(simSec: number, maxMs: number): AdvanceReport {
+  /** Engine-order pin currents (flat + offsets) into doc order (pins[pinOff[i] + j], 0 where the engine has none). */
+  mapPins(flat: ArrayLike<number> | undefined, off: ArrayLike<number> | undefined, pins: Float64Array, pinOff: Int32Array, base = 0) {
+    for (let i = 0; i < this.map.length; i++) {
+      const k = this.map[i], a = pinOff[i], b = pinOff[i + 1];
+      if (k < 0 || !flat || !off) { pins.fill(0, a, b); continue; }
+      const s = off[k], e = off[k + 1] ?? s;
+      for (let j = 0; j < b - a; j++) pins[a + j] = s + j < e ? flat[base + s + j] : 0;
+    }
+  }
+
+  /** The native engine (engine/live/native.ts) runs a whole slice of the live loop in one call. */
+  canRunSlice(): boolean { return !!this.eng && typeof this.eng.runSlice === 'function'; }
+  /** One slice on the native engine (see native.ts runSlice); the same bookkeeping as advance(). */
+  runSlice(o: { acc: number; chunk: number; maxMs: number; snapSim: number; snapHalf: number; maxSnaps: number; frame: boolean; tRows: boolean }): AdvanceReport & { busy: boolean; snapSim: number; snaps: { n: number; nv: number; np: number; data: Float64Array; offs: Float64Array }; trows: Float64Array } {
+    const t0 = performance.now(), t1 = this.tNow;
+    const out = { steps: 0, simTime: 0, wallMs: 0, diags: [] as Diag[], halted: false, busy: false, snapSim: o.snapSim, snaps: { n: 0, nv: 0, np: 0, data: new Float64Array(0), offs: new Float64Array(0) }, trows: new Float64Array(0) };
+    if (!this.eng || !this.ok) { out.halted = true; return out; }
+    try {
+      const r = this.eng.runSlice(o);
+      out.steps = r.steps; this.tNow = r.t; out.busy = r.busy; out.snapSim = r.snapSim; out.snaps = r.snaps; out.trows = r.trows;
+      if (Array.isArray(r.diags)) out.diags.push(...r.diags.map(asDiag));
+      if (r.stopped) out.halted = true;
+    } catch (e) {
+      out.diags.push(...toDiags(e));
+      out.halted = true;
+    }
+    this.stale = true;
+    if (!this.lazy) try { this.pull(); } catch (e) { out.diags.push(...toDiags(e)); out.halted = true; }
+    out.simTime = this.tNow - t1;
+    out.wallMs = performance.now() - t0;
+    if (out.steps > 0) this.usPerStep = 0.7 * this.usPerStep + 0.3 * ((out.wallMs * 1000) / out.steps);
+    if (out.halted || out.diags.some(d => d.severity === 'error')) { out.halted = true; this.ok = false; }
+    return out;
+  }
+
+  /** The native engine runs the live loop itself (native.ts go / pull): the session steps on its own thread, paced by
+   *  the timebase, and the page fetches what it did. */
+  canAuto(): boolean { return !!this.eng && typeof this.eng.go === 'function' && typeof this.eng.pullAsync === 'function'; }
+  autoGo(o: { speed: number; chunk: number; snapHalf: number; maxSnaps: number; tRows: boolean; snapSim: number }) { this.eng.go(o); }
+  /** What the run did since the last pull (waiting for the answer; `stop` ends the run). */
+  autoPull(stop: boolean): AutoReport {
+    const t1 = this.tNow;
+    try { return this.autoReport(this.eng.pull(stop), t1); } catch (e) { return this.autoFailed(e); }
+  }
+  /** The same without waiting. */
+  autoPullAsync(): Promise<AutoReport> {
+    const t1 = this.tNow;
+    return (this.eng.pullAsync() as Promise<any>).then(r => this.autoReport(r, t1), e => this.autoFailed(e));
+  }
+  private autoReport(r: any, t1: number): AutoReport {
+    const out: AutoReport = { steps: r.steps, simTime: 0, wallMs: r.wallMs, diags: Array.isArray(r.diags) ? r.diags.map(asDiag) : [], halted: !!r.stopped, lag: r.lag, on: r.on, snapSim: r.snapSim, snaps: r.snaps, trows: r.trows };
+    this.tNow = r.t;
+    this.stale = true;
+    if (!this.lazy) try { this.pull(); } catch (e) { out.diags.push(...toDiags(e)); out.halted = true; }
+    out.simTime = this.tNow - t1;
+    if (out.steps > 0 && out.wallMs > 0) this.usPerStep = 0.7 * this.usPerStep + 0.3 * ((out.wallMs * 1000) / out.steps);
+    if (out.halted || out.diags.some(d => d.severity === 'error')) { out.halted = true; this.ok = false; }
+    return out;
+  }
+  private autoFailed(e: unknown): AutoReport {
+    this.ok = false;
+    return { steps: 0, simTime: 0, wallMs: 0, diags: toDiags(e), halted: true, lag: false, on: false, snapSim: 0, snaps: { n: 0, nv: 0, np: 0, data: new Float64Array(0), offs: new Float64Array(0) }, trows: new Float64Array(0) };
+  }
+
+  /** Advance with a budget of engine steps, not wall time (the paused Step, the refresh after a paused edit): the same
+   *  steps on every engine and machine. */
+  advanceSteps(simSec: number, maxSteps: number): AdvanceReport { return this.advance(simSec, 0, Math.max(1, Math.floor(maxSteps))); }
+
+  advance(simSec: number, maxMs: number, steps?: number): AdvanceReport {
     const rep: AdvanceReport = { steps: 0, simTime: 0, wallMs: 0, diags: [] };
     if (!this.eng || !this.ok) { rep.halted = true; return rep; }
     const t0 = performance.now(), t1 = this.tNow;
     // the engine takes a step budget: derive it from the measured cost per step
-    const maxSteps = Math.max(1, Math.floor((maxMs * 1000) / Math.max(0.2, this.usPerStep)));
+    const maxSteps = steps ?? Math.max(1, Math.floor((maxMs * 1000) / Math.max(0.2, this.usPerStep)));
     try {
       const r = this.eng.advance(simSec, maxSteps);
       if (r && typeof r === 'object') {

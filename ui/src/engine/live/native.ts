@@ -9,6 +9,12 @@
 // every float as the hex string of its bits; reply = u32 LE header length | header JSON | padding to 8 | f64 LE:
 // scope rows (smp), logic edges (lg), digital edges (dg triples), the call's own numbers (n). Every reply drains what
 // the engine collected, kept here so sampledLen / takeSamples / takeLogic / takeDigital / takeLogs cost no call.
+//
+// Round trips: a call to the app costs about 5 ms in the real exe however little it carries (measured with
+// tools/qa/live-native-exe.mjs), so while the live view runs, the step loop runs in the app (`go`, bs_live
+// Session::tick, paced by the timebase from the app's own clock) and the page fetches what built up once per screen
+// frame with `pullAsync`, without waiting: the round trip overlaps the stepping. frame() answers from the last reply.
+// Calls with the run stopped (paused Step, edits, the MCU debugger) stay synchronous, one per engine call.
 
 const dv = new DataView(new ArrayBuffer(8));
 /** A float as the hex string of its bits: exact through serde_json, whose float parser can be one unit off. */
@@ -46,6 +52,8 @@ export class NativeIoError extends Error {
 
 /** Synchronous transport: (op, body, session) -> reply buffer and the session id the app answered with. */
 export type Transport = (op: string, body: string, sid: number) => { buf: ArrayBuffer; sid: number };
+/** The same, without waiting (the run's `pull`); rejects with a NativeIoError. */
+export type AsyncTransport = (op: string, body: string, sid: number) => Promise<{ buf: ArrayBuffer; sid: number }>;
 
 /** The bslive base URL for this platform: `http://bslive.localhost/` on Windows (`https:` when the page itself is
  *  https), `bslive://localhost/` on macOS and Linux (Tauri's custom scheme convention). */
@@ -66,11 +74,38 @@ export function xhrTransport(base: string): Transport {
   };
 }
 
-/** Time spent in calls: wall ms in the transport (round trips) and in the engine's own advance (from its reports). */
-export const nativeStats = { calls: 0, rttMs: 0, advMs: 0, advRttMs: 0, steps: 0, ioErrors: 0 };
+/** Asynchronous XHR on the same scheme (the same requests as xhrTransport, so the same headers and CORS answers). */
+export function xhrAsyncTransport(base: string): AsyncTransport {
+  return (op, body, sid) => new Promise((ok, fail) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', base + op + (sid ? `?s=${sid}` : ''), true);
+    x.responseType = 'arraybuffer';
+    x.setRequestHeader('Content-Type', 'text/plain;charset=UTF-8');
+    const bad = (why: string) => { nativeStats.ioErrors++; fail(new NativeIoError(why)); };
+    x.onload = () => {
+      if (x.status !== 200 || !(x.response instanceof ArrayBuffer)) bad(`native live engine answered ${x.status}`);
+      else ok({ buf: x.response, sid: Number(x.getResponseHeader('x-bslive-session') || sid) });
+    };
+    x.onerror = () => bad('native live engine unreachable');
+    x.onabort = () => bad('native live engine call aborted');
+    try { x.send(body); } catch (e) { bad(`native live engine unreachable: ${e instanceof Error ? e.message : String(e)}`); }
+  });
+}
+
+/** What the run in the app did since the last pull (bs_live `pull`). */
+export interface PullReply {
+  steps: number; t: number; sim: number; wallMs: number; lag: boolean; stopped: boolean; on: boolean; diags: unknown[];
+  snapSim: number; snaps: { n: number; nv: number; np: number; data: Float64Array; offs: Float64Array }; trows: Float64Array;
+}
+
+/** Time spent in calls: wall ms in the transport (round trips) and in the engine's own advance (from its reports);
+ *  per operation: calls, wall ms, ms inside the engine (the reply's `us`), kB answered. The QA tools read it from the
+ *  live worker (self.__bsNativeStats). */
+export const nativeStats = { calls: 0, rttMs: 0, advMs: 0, advRttMs: 0, steps: 0, ioErrors: 0, ops: {} as Record<string, { n: number; ms: number; engMs: number; kb: number }> };
+try { (globalThis as any).__bsNativeStats = nativeStats; } catch { /* no global */ }
 
 /** The `Engine` class of a WASM-package look-alike over a transport (pass it to `new WasmEngine(mod)`). */
-export function nativeModule(t: Transport): { Engine: new (json: string) => any; native: true } {
+export function nativeModule(t: Transport, ta?: AsyncTransport, par = false): { Engine: new (json: string) => any; native: true } {
   class Engine {
     private sid = 0;
     private smp: Float64Array[] = [];
@@ -79,21 +114,35 @@ export function nativeModule(t: Transport): { Engine: new (json: string) => any;
     private dg: { t: number[]; ch: number[]; value: number[] } = { t: [], ch: [], value: [] };
     private logs: { t: number; part: string; text: string }[] = [];
     private nop: any = null;
+    /** this.f is the engine's current frame (no call since the reply it came from changed the engine) */
+    private fresh = false;
+    /** the run is on in the app (go .. pull stop): frame() answers with the frame of the last reply, the newest known */
+    private running = false;
+    private hasFrame = false;
     // the frame object, refilled per call like the WASM one
     private f: any = { t: 0, dt: 0, iters: 0, nodeV: new Float64Array(0), pinI: new Float64Array(0), pinIFlat: new Float64Array(0), pinOffsets: new Uint32Array(1), extra: {} };
 
     constructor(json: string) {
-      const r = this.call('new', json);
+      // `par`: the engine may load its devices on several threads (live_native.rs spawn; one thread by default)
+      const r = this.call(par ? 'new?par=1' : 'new', json);
       // a document the engine refuses: end the session at once (its thread) and throw like WASM
       if (!r.head.ok) { this.free(); throw engineError(r.head); }
     }
 
     private call(op: string, body: string): Decoded {
       const t0 = performance.now();
+      this.fresh = false;
       const { buf, sid } = t(op, body, this.sid);
-      nativeStats.calls++; nativeStats.rttMs += performance.now() - t0;
+      return this.take(op, buf, sid, performance.now() - t0);
+    }
+    /** A reply: its statistics, and the rows, edges and console lines it drained, kept in arrival order. That is the
+     *  engine's order: core.ts never makes a call while a pull is on its way (it waits for it first). */
+    private take(op: string, buf: ArrayBuffer, sid: number, ms: number): Decoded {
+      nativeStats.calls++; nativeStats.rttMs += ms;
       if (sid) this.sid = sid;
       const r = decodeReply(buf);
+      const st = nativeStats.ops[op] ??= { n: 0, ms: 0, engMs: 0, kb: 0 };
+      st.n++; st.ms += ms; st.engMs += (Number(r.head.us) || 0) / 1000; st.kb += buf.byteLength / 1024;
       if (r.smp.length) { this.smp.push(r.smp.slice()); this.smpLen += r.smp.length; }
       for (let k = 0; k < r.lg.length; k++) this.lg.push(r.lg[k]);
       for (let k = 0; k + 2 < r.dg.length; k += 3) { this.dg.t.push(r.dg[k]); this.dg.ch.push(r.dg[k + 1]); this.dg.value.push(r.dg[k + 2]); }
@@ -112,17 +161,72 @@ export function nativeModule(t: Transport): { Engine: new (json: string) => any;
       return { steps: h.steps, rejected: h.rejected, t: h.t, advanced: h.advanced, budget_hit: h.budget_hit, wall_ms: h.wall_ms, stopped: h.stopped, diags: h.diags ?? [] };
     }
     setDt(dt: number) { this.args('setDt', [f64hex(dt)]); }
-    frame() {
-      const r = this.must('frame', []), h = r.head, f = this.f;
+    /** The frame numbers of a reply (from `at` in its own numbers) into this.f. */
+    private keepFrame(r: Decoded, at: number) {
+      const h = r.head, f = this.f, n = r.nums;
       const nv = h.nv | 0, np = h.np | 0, nparts = h.nparts | 0;
       if (f.nodeV.length !== nv) f.nodeV = new Float64Array(nv);
-      f.nodeV.set(r.nums.subarray(0, nv));
+      f.nodeV.set(n.subarray(at, at + nv));
       if (f.pinIFlat.length !== np) { f.pinIFlat = new Float64Array(np); f.pinI = f.pinIFlat; }
-      f.pinIFlat.set(r.nums.subarray(nv, nv + np));
+      f.pinIFlat.set(n.subarray(at + nv, at + nv + np));
       if (f.pinOffsets.length !== nparts + 1) f.pinOffsets = new Uint32Array(nparts + 1);
-      for (let k = 0; k <= nparts; k++) f.pinOffsets[k] = r.nums[nv + np + k];
+      for (let k = 0; k <= nparts; k++) f.pinOffsets[k] = n[at + nv + np + k];
       f.t = h.t; f.dt = h.dt; f.iters = h.iters; f.extra = h.extra ?? {};
-      return f;
+      this.fresh = true; this.hasFrame = true;
+    }
+    frame() {
+      if (this.fresh || (this.running && this.hasFrame)) return this.f;
+      this.keepFrame(this.must('frame', []), 0);
+      return this.f;
+    }
+    /** One slice of the live loop in one call (bs_live `run`): advance in chunks of `chunk` until `acc` is covered or
+     *  `maxMs` is used; the rows and edges come with it; `snaps` whole frames (t, nodeV, pins in engine order) for the
+     *  playhead, `offs` the engine's pin offsets; with `frame` the frame to show (frame() then costs no call). */
+    runSlice(o: { acc: number; chunk: number; maxMs: number; snapSim: number; snapHalf: number; maxSnaps: number; frame: boolean; tRows: boolean }) {
+      const t0 = performance.now();
+      const r = this.args('run', [f64hex(o.acc), f64hex(o.chunk), f64hex(o.maxMs), f64hex(o.snapSim), f64hex(o.snapHalf), fx(o.maxSnaps), !!o.frame, !!o.tRows]);
+      const h = r.head;
+      if (!h.ok) throw engineError(h);
+      nativeStats.advRttMs += performance.now() - t0; nativeStats.steps += Number(h.steps) || 0;
+      const nv = h.nv | 0, np = h.np | 0, nparts = h.nparts | 0, k = h.snaps | 0, rec = 1 + nv + np;
+      const data = r.nums.slice(0, k * rec), at = k * rec + (h.trows | 0);
+      const trows = r.nums.slice(k * rec, at);
+      let offs: Float64Array;
+      if (h.frame) { this.keepFrame(r, at); offs = r.nums.slice(at + nv + np, at + nv + np + nparts + 1); }
+      else offs = r.nums.slice(at, at + nparts + 1);
+      return { steps: Number(h.steps) || 0, t: Number(h.tr), busy: !!h.busy, stopped: !!h.stopped, diags: h.diags ?? [], snapSim: Number(h.snap_sim), snaps: { n: k, nv, np, data, offs }, trows };
+    }
+    /** Run in the app on its own (bs_live `go`): speed (timebase), chunk (sim seconds per advance while a frame copy
+     *  or a time-only row is due), snapHalf (run time between copies), maxSnaps (copies per pull), tRows (a time-only
+     *  row per chunk: no probes), snapSim (run time since the last copy). Called while running: new settings only. */
+    go(o: { speed: number; chunk: number; snapHalf: number; maxSnaps: number; tRows: boolean; snapSim: number }) {
+      this.must('go', [f64hex(o.speed), f64hex(o.chunk), f64hex(o.snapHalf), fx(o.maxSnaps), !!o.tRows, f64hex(o.snapSim)]);
+      this.running = true;
+    }
+    /** What the run did since the last pull, waiting for it; `stop` ends the run. */
+    pull(stop: boolean): PullReply {
+      const t0 = performance.now();
+      const r = this.args('pull', [!!stop, true]);
+      if (stop) this.running = false;
+      return this.pullReply(r, t0);
+    }
+    /** The same without waiting (once per screen frame while running). */
+    pullAsync(): Promise<PullReply> {
+      if (!ta) return Promise.reject(new NativeIoError('no asynchronous transport'));
+      const t0 = performance.now();
+      return ta('pull', '[false,true]', this.sid).then(({ buf, sid }) => this.pullReply(this.take('pull', buf, sid, performance.now() - t0), t0));
+    }
+    private pullReply(r: Decoded, t0: number): PullReply {
+      const h = r.head;
+      if (!h.ok) { this.running = false; throw engineError(h); }
+      if (!h.on) this.running = false;
+      nativeStats.advRttMs += performance.now() - t0; nativeStats.steps += Number(h.steps) || 0; nativeStats.advMs += Number(h.wall_ms) || 0;
+      const nv = h.nv | 0, np = h.np | 0, nparts = h.nparts | 0, k = h.snaps | 0, rec = 1 + nv + np;
+      const data = r.nums.slice(0, k * rec), at = k * rec + (h.trows | 0);
+      const trows = r.nums.slice(k * rec, at);
+      this.keepFrame(r, at);
+      const offs = r.nums.slice(at + nv + np, at + nv + np + nparts + 1);
+      return { steps: Number(h.steps) || 0, t: Number(h.tr), sim: Number(h.sim) || 0, wallMs: Number(h.wall_ms) || 0, lag: !!h.lag, stopped: !!h.stopped, on: !!h.on, diags: h.diags ?? [], snapSim: Number(h.snap_sim), snaps: { n: k, nv, np, data, offs }, trows };
     }
     sample(nets: ArrayLike<number>, parts: ArrayLike<number>, out: Float64Array) {
       const r = this.must('sample', [Array.from(nets), Array.from(parts)]);

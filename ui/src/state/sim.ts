@@ -786,7 +786,10 @@ function sendNativeConfig() {
   const ok = isDesktop() && client.mode === 'worker' && typeof navigator !== 'undefined';
   let mode: 'auto' | 'on' | 'off' = 'auto';
   try { const v = localStorage.getItem('bs.liveNative'); if (v === 'on' || v === 'off') mode = v; } catch { /* no storage */ }
-  client.send({ t: 'native', base: ok ? nativeBase(navigator.userAgent, location.protocol) : null, mode });
+  let slice = true;
+  let loop = true, par = false;
+  try { slice = localStorage.getItem('bs.liveNativeSlice') !== 'off'; loop = localStorage.getItem('bs.liveNativeLoop') !== 'off'; par = localStorage.getItem('bs.liveNativePar') === 'on'; } catch { /* no storage */ }
+  client.send({ t: 'native', base: ok ? nativeBase(navigator.userAgent, location.protocol) : null, mode, slice, loop, par });
 }
 
 /* ------------------------------------------------------------ traces */
