@@ -5,6 +5,7 @@
 pub mod app_cmd;
 pub mod diag;
 pub mod doc;
+pub mod drawing;
 pub mod examples;
 pub mod fsx;
 pub mod hub;

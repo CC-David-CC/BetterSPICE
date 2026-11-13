@@ -106,6 +106,7 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `get_energy` | `{mode?: average\|instant (average), windowMs? (800, up to 5000), limit? (40)}` | App only. The Energy view's ledger of the live simulation: `{t, mode, running, windowMs, measurable, reason?, input, load, loss, stored, residual, residualRel, balanced, efficiency, gross, energy, check: {storedPower, dEdt, diff, rel}, unread, parts: [{id, type, role, p, heat, loss, stored, energy}], partsTotal, note?}`. `measurable` is false when an average cannot be trusted at this timebase (a switching circuit whose edges the engine's steps miss): `reason` says why, `input`, `load`, `loss`, `stored` and `efficiency` are null and `parts` is empty. Try again at a slower timebase or with `mode: instant`. `heat` is `max(0, p)` for dissipating parts. Watts and joules. `p` is the power the part absorbs (negative: it gives). `role` is source, load, loss, cap, ind, magnetic or module. `efficiency` is null when no load is marked: name the load resistor RL or set its parameter `load` to true. The meter runs for `windowMs` and stops again if the view is off |
 | `get_waveform` | `{name, maxPoints? (500), from?, to?}` | tran/dc `{name, unit, x, y}`, ac `{name, f, magDb, phaseDeg}`; `from >= to` or a window outside the run is an error |
 | `get_diags` | | `{diags: Diag[]}` (code, message, fix, parts, at, time) |
+| `check_drawing` (MCP and `bspice app` only) | `{path?, json?}` (default the open circuit) | `{ok, faults, todo, hints, lines, findings, justified}`: the drawing check of [Drawing for the user](#drawing-for-the-user) |
 | `screenshot` | | `{png: <data URL or base64>, width, height, source}` |
 | `list_parts` | `{query?}` | `{parts: [{path, mpn, manufacturer, kind, description}]}` (the repo `parts/` tree) |
 | `create_symbol` | `{symbol, replace?}` | as `apply` (the `create_symbol` op) |
@@ -213,6 +214,23 @@ Efficiency expressions use `+ - * /`, brackets, numbers, `V(name)`, `I(name)` an
   {"name": "Ripple", "kind": "ripple", "signal": "V(OUT)", "from": 0.002, "max": 0.05}
 ]}
 ```
+
+## Drawing for the user
+
+Anything the user sees is drawn the way an engineer would draw it. That holds for every edit in the user's window, every file an agent saves or opens for the user, and every document not marked scratch:
+
+- **Library symbols.** Use the built-in symbol of the type (`add_part`, docs/DEVICES.md) or a library part (`place_part`, `parts_list`). `create_symbol`, `create_part` with a `symbol` section and parts drawn with a custom `symbol` are refused unless the call gives `justify` saying why no library symbol fits.
+- **Real parts.** A generic `npn`, `pnp`, `nmos`, `pmos`, JFET, diode, op-amp, comparator or 555 gets a hint naming catalog parts with their model ids (for example `2N3904`, `BC547B` for an npn). Set `p.modelId` to one of them.
+- **Wires, not label ties.** Two labels of one net close enough to wire (12 grid units, 16 when a label sits straight on a pin), or a label-only net between neighbouring parts, is refused. Labels are for long runs across the sheet, buses and supply rails or ground (VCC, VDD, +5V, GND and any net driven by a DC source to ground).
+- **No shorts, no drawing faults.** Refused: two net names on one net, a part with every pin on one net (a net tie or jumper is fine), a wire through a part body or over a pin it does not end at, a wire end on the middle of another wire (it looks joined but is not), collinear overlapping wires, overlapping part bodies, a pin inside another part, pins that fit no orientation of their symbol (drawn as a dashed box), a diagonal two-pin part, coordinates off the grid.
+- **Complete.** Dangling wire ends and pins left open that docs/DEVICES.md does not allow open are listed as `drawingTodo` on each edit (a circuit is built in steps) and refused at `save_circuit` and `open_circuit`.
+- **Layout.** Hints, never refusals: ground drawn above the part it grounds, a source with + at the bottom, part bodies that nearly touch, wires of different nets crossing. Signal flow left to right, supplies at the top, ground at the bottom.
+
+How the check runs: after each `apply`, `add_part`, `add_wire`, `set_param`, `delete`, `move`, `place_part`, `create_symbol`, `create_part`, and on `save_circuit` and `open_circuit`. Only problems the call adds count, so an existing drawing never blocks an edit; `save_circuit` compares with the file on disk. Headless, the call is checked on a copy first and a refused call changes nothing. In the window the rules that do not depend on how the editor places symbols and routes wires (label ties, named-net shorts, custom symbols) are checked before the edit; the rest on what the window drew, and a fault there is answered with an error that names it (the edit stays, fix it in the next call). A refusal is a tool error (code -32013, `bspice app` exit 1) with one line per problem: `fault LABEL_TIE: Net label OUT ties R1 pin b at (8, 2) to C1 pin a at (12, 4) (6 grid units apart) instead of a wire. Fix: Draw a wire from (8, 2) to (12, 4) and keep at most one OUT label.` Fix it, or call again with `justify: "<why>"`; the reason is stored in the circuit as `drawingJustified: [{key, rule, reason}]` and later checks list it as justified. Results of accepted edits carry `drawingTodo`, `drawingHints` and `drawingJustified` lines.
+
+Scratch: quick headless runs only the agent reads skip the check: `open_circuit {path | json, purpose: "scratch"}`, `bspice app --scratch ...`, and the plain file commands (`bspice op/tran/ac/...`), which never check. The window is always user-facing.
+
+`check_drawing {path? | json?}` (`bspice app check-drawing <file.bsc>`) runs the same check on a file, a document or the open circuit and returns `{ok, faults, todo, hints, lines, findings: [{rule, severity, key, message, fix, parts, at}], justified}`. Call it before showing or saving a circuit. Implementation: `crates/bs-cli/src/drawing.rs` (symbol body extents from docs/SYMBOLS.md, nets from the bs-engine netlister).
 
 ## Events
 

@@ -33,7 +33,7 @@ fn ids_schema() -> Value {
 }
 
 pub fn tools() -> Vec<Value> {
-    vec![
+    crate::drawing::with_gate(vec![
         tool("open_circuit", "Open a .bsc circuit file, or pass `json` with a document ({bsc:1, name, parts:[], wires:[], labels:[], probes:[]} starts a new circuit). In the app it opens in a new tab: the empty start circuit is replaced, the user's work never is (`newTab` forces either).", json!({"path": {"type": "string"}, "json": {"type": ["object", "string"]}, "newTab": {"type": "boolean"}}), &[]),
         tool("get_circuit", "The open circuit: parts with pins, wires and labels with their ids, probes, sim settings, and the modules (sheet boxes: id, place, size, every pin with its side, point and direction in/out/io, what is inside).", json!({}), &[]),
         tool("save_circuit", "Save the open circuit (to `path`, or its current file).", json!({"path": {"type": "string"}}), &[]),
@@ -140,7 +140,7 @@ pub fn tools() -> Vec<Value> {
         ),
         tool("verify_circuit", "Run the open circuit in BetterSPICE and in ngspice and compare (op, transient, AC; the .verify.json next to the file, else automatic settings). Per analysis and signal: error, tolerance, pass.", json!({}), &[]),
         tool("get_events", "Events since the last call (what the user did in the app: circuit.changed with ops, selection.changed, view.changed, sim.state, sim.diags). Empty in headless mode.", json!({}), &[]),
-    ]
+    ])
 }
 
 /// What `run_analysis` takes. Anything else is an error: the analysis is named by `analysis`, and a call that said
@@ -307,6 +307,8 @@ pub struct Headless {
     /// not written back to it (they used to overwrite the example in the repository). `save_circuit` with a
     /// `path` writes a copy and clears this.
     pub no_save: bool,
+    /// Opened with `purpose: "scratch"`: a quick run nobody sees, so the drawing gate (drawing.rs) leaves it alone.
+    pub scratch: bool,
 }
 
 /// The last `simulate` result of a headless session: `v` is the result object with each long number column (the time
@@ -934,7 +936,7 @@ fn check_symbol(sym: &Value) -> Result<String, hub::RpcError> {
 }
 
 /// .bspart / .bssym items of the user folder and parts/library (same ids as the editor: user:<file>, lib:<file>).
-fn library_items(kind: &str, query: Option<&str>, source: Option<&str>, with_data: bool) -> Vec<Value> {
+pub(crate) fn library_items(kind: &str, query: Option<&str>, source: Option<&str>, with_data: bool) -> Vec<Value> {
     let mut dirs: Vec<(&str, PathBuf)> = vec![];
     if let Ok(d) = user_parts_dir() {
         dirs.push(("user", d));
@@ -1375,7 +1377,8 @@ fn waveform(last: &Last, name: &str, a: &Value) -> Result<Value, hub::RpcError> 
 // ---------------------------------------------------------------- server loop
 
 /// What the agent is told on connecting. The user watches the window: the circuit is built there, step by step.
-pub const INSTRUCTIONS: &str = "BetterSPICE circuit simulator. When the BetterSPICE app is running, every tool works on the circuit in the user's window and the user watches each change as you make it (results say mode: app). Build the circuit there, as you go, so the user sees it grow:
+pub const INSTRUCTIONS: &str = "BetterSPICE circuit simulator. When the BetterSPICE app is running, every tool works on the circuit in the user's window and the user watches each change as you make it (results say mode: app). Build the circuit there, as you go, so the user sees it grow.
+Draw it the way an engineer would, every time the user sees it (the window, a file you save or open for them): library symbols only (no create_symbol unless no library symbol fits), real catalog parts where they fit (p.modelId, e.g. a 2N3904 rather than a generic npn), wires between neighbouring parts (net labels only for long runs across the sheet, buses and supply rails or ground), no shorts, no wire through a part or over a pin, no dangling wire ends, no open pins; signal flow left to right, supplies at the top, ground at the bottom, readable spacing. Every drawing call is checked: a call that breaks a rule is refused with the parts, points and fix; fix it, or pass justify with the reason when it really must be drawn that way. Call check_drawing before you show or save a circuit. Quick headless runs only you read may skip this: open_circuit with purpose: \"scratch\".
 1. get_circuit to see what is open. To start a new circuit call open_circuit with json {bsc:1, name, parts:[], wires:[], labels:[], probes:[]}: it opens in a new tab and never replaces the user's work.
 2. Build in small steps: a few parts with add_part or apply, then their wires, then view_focus on what you just placed so the user's view follows your work. Call screenshot after each stage to check the drawing the user sees.
 3. Read get_diags after each stage and fix what it reports before going on.
@@ -1402,6 +1405,8 @@ pub struct Session {
     force_headless: bool,
     /// Prefix of the stderr notes ("bspice mcp", "bspice app").
     who: &'static str,
+    /// `bspice app --scratch`: headless quick runs nobody sees skip the drawing gate (drawing.rs).
+    scratch: bool,
 }
 
 #[cfg(test)]
@@ -1409,7 +1414,42 @@ type Server = Session;
 
 impl Session {
     pub fn new(agent: String, port: u16) -> Session {
-        Session { agent, port, app: None, last_try: None, headless: Headless::default(), app_problem: None, force_headless: false, who: "bspice mcp" }
+        Session { agent, port, app: None, last_try: None, headless: Headless::default(), app_problem: None, force_headless: false, who: "bspice mcp", scratch: false }
+    }
+
+    /// Headless edits are scratch (no drawing gate); the window is always user-facing.
+    pub fn set_scratch(&mut self, on: bool) {
+        self.scratch = on;
+    }
+
+    /// The headless document or the session is scratch.
+    pub(crate) fn is_scratch(&self) -> bool {
+        self.scratch || self.headless.scratch
+    }
+
+    pub(crate) fn set_doc_scratch(&mut self, on: bool) {
+        self.headless.scratch = on;
+    }
+
+    /// Tools would run in the user's window.
+    pub(crate) fn window_reachable(&mut self) -> bool {
+        self.app().is_some()
+    }
+
+    /// The open circuit document: the window's when it is reachable, else the headless one.
+    pub(crate) fn doc_now(&mut self) -> Option<Value> {
+        if let Some(app) = self.app() {
+            return app.call("get_circuit", json!({}), Duration::from_secs(30)).ok().and_then(|v| v.get("doc").cloned()).filter(|d| d.is_object());
+        }
+        self.headless.doc.clone()
+    }
+
+    /// The file the open circuit saves to (headless; the window's from get_circuit).
+    pub(crate) fn doc_path(&mut self) -> Option<String> {
+        if let Some(app) = self.app() {
+            return app.call("get_circuit", json!({}), Duration::from_secs(30)).ok().and_then(|v| v.get("path").and_then(|p| p.as_str()).map(String::from));
+        }
+        self.headless.path.as_ref().filter(|_| !self.headless.no_save).map(|p| p.to_string_lossy().to_string())
     }
 
     /// Files only, never the window (as BSPICE_HEADLESS=1).
@@ -1535,8 +1575,14 @@ impl Session {
         }
     }
 
-    /// Run one tool (a name from [`tools`]). Ok: the result and where it ran ("app" or "headless").
+    /// Run one tool (a name from [`tools`]) through the drawing gate (drawing.rs: what the user sees is drawn with
+    /// library symbols, wires and no faults). Ok: the result and where it ran ("app" or "headless").
     pub fn call_tool(&mut self, name: &str, args: &Value) -> Result<(Value, &'static str), hub::RpcError> {
+        crate::drawing::gate(self, name, args)
+    }
+
+    /// [`Session::call_tool`] without the drawing gate.
+    pub(crate) fn call_tool_raw(&mut self, name: &str, args: &Value) -> Result<(Value, &'static str), hub::RpcError> {
         if name == "run_analysis" {
             check_run_analysis_args(args)?;
         }

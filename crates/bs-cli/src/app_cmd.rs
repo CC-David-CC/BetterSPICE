@@ -32,10 +32,12 @@ pub struct Global {
     pub output: Option<String>,
     pub agent: Option<String>,
     pub help: bool,
+    /// `--scratch`: a headless quick run nobody sees, no drawing check (drawing.rs).
+    pub scratch: bool,
 }
 
 /// Names of the global options (no MCP tool parameter may take one of them).
-pub const GLOBAL_NAMES: &[&str] = &["port", "headless", "file", "pretty", "output", "o", "agent", "help", "h"];
+pub const GLOBAL_NAMES: &[&str] = &["port", "headless", "file", "pretty", "output", "o", "agent", "help", "h", "scratch"];
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Cmd {
@@ -104,7 +106,7 @@ fn norm(s: &str) -> String {
 /// Parameters that may be given without a flag, in order. An array parameter takes every remaining word.
 pub fn positionals(tool: &str) -> &'static [&'static str] {
     match tool {
-        "open_circuit" | "save_circuit" | "import_file" | "open_example" => &["path"],
+        "open_circuit" | "save_circuit" | "import_file" | "open_example" | "check_drawing" => &["path"],
         "add_part" => &["type"],
         "set_param" => &["id", "key", "value"],
         "delete" | "move" | "select" | "view_focus" => &["ids"],
@@ -352,6 +354,7 @@ fn global(toks: &[String], i: usize, g: &mut Global) -> Result<Option<usize>, St
         }
         "headless" => g.headless = inline.map(parse_bool).transpose()?.unwrap_or(true),
         "pretty" => g.pretty = inline.map(parse_bool).transpose()?.unwrap_or(true),
+        "scratch" => g.scratch = inline.map(parse_bool).transpose()?.unwrap_or(true),
         "file" => g.file = Some(value("a .bsc file")?),
         "o" | "output" => g.output = Some(value("a file name")?),
         "agent" => g.agent = Some(value("a name")?),
@@ -387,7 +390,7 @@ fn simple_opts(cmd: &str, toks: &[String], g: &mut Global, own: &[&str], switche
                 continue;
             }
             let mut known: Vec<String> = own.iter().chain(switches).map(|o| format!("--{o}")).collect();
-            known.extend(["--port", "--headless", "--file", "--pretty", "-o", "--agent"].iter().map(|s| s.to_string()));
+            known.extend(["--port", "--headless", "--file", "--scratch", "--pretty", "-o", "--agent"].iter().map(|s| s.to_string()));
             return Err(format!("unknown option `{}` for `{cmd}` (known: {})", toks[i], known.join(", ")));
         }
         pos.push(toks[i].clone());
@@ -613,6 +616,7 @@ const GLOBAL_HELP: &str = "Global options (before or after the command):
   --port <n>        control-API port (default BSPICE_PORT, else 47800)
   --headless        work on files only, never the window (as BSPICE_HEADLESS=1)
   --file <f.bsc>    open this circuit headless first; implies --headless, edits are saved to it
+  --scratch         a headless quick run only you read: no drawing check (the window is always checked)
   --pretty          indented JSON
   -o, --output <f>  write the result to a file (screenshot: the PNG) and print {written, bytes}
   --agent <name>    the name the window shows for this caller (default BSPICE_AGENT_NAME, else cli)";
@@ -716,7 +720,13 @@ pub fn overview() -> String {
     for (l, r) in rows {
         s.push_str(&format!("  {l:w$}{r}\n"));
     }
-    s.push_str(&format!("\nEvery tool command takes its MCP tool's arguments as --flags (camelCase as kebab-case: --max-step), points as\n--at x,y, lists by repeating the flag or as words, objects as JSON, @file or - (stdin).\n\n{GLOBAL_HELP}\n\n{EXIT_HELP}\n\nWith the window reachable every command runs there and the user sees it (\"mode\": \"app\"); with nothing on the\nport it runs headless on files (\"mode\": \"headless\"). If BetterSPICE runs but cannot be reached (a stale token,\nno window on the relay), edits are refused with the reason (exit 4) instead of going to a file nobody sees."));
+    s.push_str(&format!("\nEvery tool command takes its MCP tool's arguments as --flags (camelCase as kebab-case: --max-step), points as\n--at x,y, lists by repeating the flag or as words, objects as JSON, @file or - (stdin).\n\n{GLOBAL_HELP}\n\n{EXIT_HELP}\n\nWith the window reachable every command runs there and the user sees it (\"mode\": \"app\"); with nothing on the\nport it runs headless on files (\"mode\": \"headless\"). If BetterSPICE runs but cannot be reached (a stale token,\nno window on the relay), edits are refused with the reason (exit 4) instead of going to a file nobody sees.
+
+Drawing for the user: everything the user sees (the window, a file saved or opened for them) is drawn with
+library symbols, real parts, wires between neighbouring parts (net labels only for long runs, buses and rails),
+no shorts, no wire through a part, no dangling ends or open pins. Each drawing command is checked and refused
+(exit 1) with the parts, points and fix; --justify \"<why>\" lets it through when it must be drawn that way.
+`bspice app check-drawing <f.bsc>` runs the same check. --scratch skips it for headless runs nobody sees."));
     s
 }
 
@@ -738,6 +748,7 @@ fn session(g: &Global) -> Session {
     let mut s = Session::new(agent, port);
     s.set_name("bspice app");
     s.set_headless(g.headless || g.file.is_some());
+    s.set_scratch(g.scratch);
     s
 }
 
