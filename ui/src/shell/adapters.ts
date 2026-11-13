@@ -14,6 +14,7 @@ import { runCall } from '@/panels/analysis/pool';
 import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive, probeVectors, unwrapDeg } from '@/panels/analysis/probed';
 import { parseEng } from './format';
 import { nativeThreads, poolThreads, lastRunThreads, lastRunKind } from '@/state/threads';
+import { predictorOn } from '@/state/predictor';
 import * as D from '@/agent/desktop';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
 import { flatten, hasSheets, pathPrefix, withAuxLabels } from '@/editor/flatten';
@@ -746,6 +747,8 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   if (kind !== 'op' && probes.length && needsAccurate(d)) args.probes = probeVectors(probes, d, await netMapOf(d));
   if (kind !== 'op' && keepAll) args.keepAll = true;
   if (run) args.runGroup = run.group;
+  // the Newton predictor (Simulate menu, off by default): the Simulate transient on the built-in engine only
+  if (kind === 'tran' && live && predictorOn.peek() && !needsAccurate(d)) args.predictor = true;
   let r: any;
   // the plot of the run so far (desktop simulate_live), armed before the run starts
   const watching = live && kind === 'tran' && probes.length ? await watchRun(d, probes, p, args, t0) : null;
@@ -800,7 +803,7 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
     for (const [nm, v] of Object.entries(r.currents ?? {})) if (keep({ name: nm }) && typeof v === 'number') rows.push({ name: nm, value: v, unit: 'A' });
     return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), ...(note ? { note } : {}), op: { rows } };
   }
-  return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), ...(note ? { note } : {}), limited, waves: { t: f64(r.t), xUnit: kind === 'tran' ? 's' : (d.parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
+  return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), ...(note ? { note } : {}), ...(args.predictor && !accurate ? { predictor: true } : {}), limited, waves: { t: f64(r.t), xUnit: kind === 'tran' ? 's' : (d.parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
     series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, unit: s.unit, values: f64(s.values) })) } } as AnalysisResult;
 }
 

@@ -245,6 +245,10 @@ const SPARSE_DC_FALLBACK: usize = 40;
 /// check asking for more than the matrix can give (a gate edge into a transformer's leakage at reltol 1e-6 asked for 8e-15 s,
 /// 1e-4 of the step, where C/h is 1e4 S beside conductances of 1e-7 S): that step is taken as it stands.
 const LTE_NEWTON_GAP: f64 = 1e-3;
+/// Newton iterations a predicted start may take before the step goes back to the exact start (Engine::predictor).
+const PRED_MAXIT: u32 = 8;
+/// Accepted steps without the predictor after its start failed.
+const PRED_HOLD: u32 = 16;
 /// Event location tolerance (s): steps that see an event are cut to this.
 pub const EVENT_TOL: f64 = 1e-9;
 
@@ -358,6 +362,20 @@ pub struct Engine {
     pub ring_note_once: bool,
     /// Parallel device load (big circuits, native builds): crate::par.
     par: crate::par::Par,
+    /// Newton predictor (off by default; Simulate menu, `--predictor`): a transient step starts Newton from the
+    /// accepted solution extrapolated along the last accepted step (ngspice MODEINITPRED) instead of from the accepted
+    /// solution itself. Fewer iterations per step, results within tolerance but not bit-identical. A predicted start
+    /// that does not converge is retried once from the exact start at the same step (`pred_fallbacks`).
+    pub predictor: bool,
+    /// Steps whose first Newton attempt started from the predicted point.
+    pub pred_steps: u64,
+    /// Steps where the predicted start did not converge and the exact start was used instead.
+    pub pred_fallbacks: u64,
+    /// The time of the first fallback.
+    pred_first_fallback: Option<f64>,
+    /// Accepted steps left before the predictor is used again after a fallback (an edge that defeated the
+    /// extrapolation usually defeats the next few steps too, and each failed attempt costs its iterations).
+    pred_hold: u32,
 }
 
 /// What the trapezoidal ringing guard did in a run (`Engine::ring`).
@@ -511,6 +529,11 @@ impl Engine {
             ring: RingLog::default(),
             ring_note_once: false,
             par: crate::par::Par::default(),
+            predictor: false,
+            pred_steps: 0,
+            pred_fallbacks: 0,
+            pred_first_fallback: None,
+            pred_hold: 0,
         })
     }
 
@@ -1700,6 +1723,8 @@ impl Engine {
         let h_first = ms;
         // a set iteration limit (Setup ITL4, a test that forces a failure) is kept: no jump then
         let mut jumped = self.opts.itl_tran != DEFAULT_ITL_TRAN;
+        // the predicted start of this step did not converge: the exact start from then on (Engine::predictor)
+        let mut pred_failed = false;
         loop {
             if h < self.delmin {
                 if at_min {
@@ -1723,9 +1748,28 @@ impl Engine {
             } else {
                 [0.0; 3]
             };
-            self.xg.copy_from_slice(&self.x);
             let jump_now = jumped && h == h_first;
-            let nr = self.newton(Mode::Tran, tn, h, trap, 1.0, 0.0, if jump_now { 200 } else { self.opts.itl_tran }, false);
+            // the Newton predictor (off unless asked for): start from the extrapolated point; a start that fails is
+            // retried once from the accepted point at the same step before anything else happens
+            let predicted = self.predictor && !pred_failed && !jump_now && self.pred_hold == 0 && self.can_predict();
+            if predicted {
+                self.predict(h);
+            } else {
+                self.xg.copy_from_slice(&self.x);
+            }
+            // a predicted start gets a short budget: one that is not near the answer goes back to the exact start soon
+            let maxit = if jump_now { 200 } else if predicted { self.opts.itl_tran.min(PRED_MAXIT) } else { self.opts.itl_tran };
+            let nr = self.newton(Mode::Tran, tn, h, trap, 1.0, 0.0, maxit, false);
+            if predicted {
+                self.pred_steps += 1;
+                if nr.is_err() {
+                    pred_failed = true;
+                    self.pred_fallbacks += 1;
+                    self.pred_hold = PRED_HOLD;
+                    self.pred_first_fallback.get_or_insert(tn);
+                    continue;
+                }
+            }
             match nr {
                 Err(NewtonFail::Singular(s)) => {
                     // A step the truncation check turned down but Newton had solved, cut again and again until the matrix
@@ -1829,6 +1873,7 @@ impl Engine {
             self.npts += 1;
             self.h_last = h;
             self.steps += 1;
+            self.pred_hold = self.pred_hold.saturating_sub(1);
             let changed = {
                 let a = AcceptCtx { x: &self.x, x_prev: &self.x_prev, st: &self.st, t: self.t, t_prev: tp, dc: false };
                 let mut ch = false;
@@ -1861,6 +1906,41 @@ impl Engine {
             self.h = hn.max(self.delmin);
             return Ok(());
         }
+    }
+
+    /// The predictor has two accepted points of one integration segment to extrapolate from. Linear circuits solve
+    /// in one step from any start, so they keep the exact start.
+    fn can_predict(&self) -> bool {
+        !self.all_linear && self.npts >= 1 && self.h_last > 0.0
+    }
+
+    /// `xg` = the accepted solution extrapolated linearly over the step `h` from the last two accepted points
+    /// (ngspice's `xfact = delta / deltaOld[1]`).
+    fn predict(&mut self, h: f64) {
+        let r = h / self.h_last;
+        self.xg[0] = 0.0;
+        for k in 1..self.xg.len() {
+            let (x, xp) = (self.x[k], self.x_prev[k]);
+            let p = x + r * (x - xp);
+            self.xg[k] = if p.is_finite() { p } else { x };
+        }
+    }
+
+    /// The predictor's note at the end of a run: only when a predicted start failed somewhere and the exact start
+    /// took over for those steps.
+    pub fn pred_note(&self) -> Option<Diag> {
+        if !self.predictor || self.pred_fallbacks == 0 {
+            return None;
+        }
+        let at = self.pred_first_fallback.map(|t| format!(" (first at {})", eng(t, "s"))).unwrap_or_default();
+        Some(Diag::warning(
+            "W_PREDICTOR",
+            format!(
+                "Newton predictor: the predicted start did not converge at {} of {} steps{at}. Those steps started again from the exact start, so the run went on as without the predictor.",
+                self.pred_fallbacks, self.pred_steps
+            ),
+            "Nothing to do. To always use the exact start, turn the Newton predictor off in the Simulate menu.",
+        ))
     }
 
     fn timestep_diag(&self, h: f64) -> Diag {

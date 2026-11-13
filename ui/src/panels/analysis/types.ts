@@ -77,6 +77,7 @@ export type AnalysisResult = (
   /** labels of probes / traces the result has no signal for (shown under the plot, never dropped silently) */ missing?: string[];
   /** the part of `missing` a new run would supply: traces asked for after the run, which it did not save (the plot offers "Run again") */ rerun?: string[];
   /** a setup choice this run could not honour, shown under the plot */ note?: string;
+  /** a Simulate transient run with the Newton predictor (state/predictor.ts): its header says so */ predictor?: boolean;
 };
 
 export type Params = Record<string, string>;

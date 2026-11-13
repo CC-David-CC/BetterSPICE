@@ -37,6 +37,7 @@ import { addScope } from '@/panels/scope/scopes';
 import { placeOrTurn } from '@/panels/library/place';
 import { revealResults } from './reveal';
 import { threadSetting, threadChoices, cores, autoThreads } from '@/state/threads';
+import { predictorOn, predictorNote } from '@/state/predictor';
 import { parkedOn } from './parked';
 
 /** File → Export SPICE netlist: the WASM engine's exportSpice on the flattened circuit; saves <name>.cir. */
@@ -277,6 +278,9 @@ export function registerCoreCommands() {
     { id: 'sim.speed1', label: 'Timebase 1 s/s (real time)', hotkey: '4', menuPath: 'Simulate/Speed', group: 1, run: timebase(1, '1 s/s (real time)'), checked: () => speed.value === 1 },
     { id: 'sim.simulate', label: 'Simulate (transient, accurate)', hotkey: 'F5', menuPath: 'Simulate/Simulate', group: 2, run: () => { analysisKind.value = 'tran'; runCurrentAnalysis(); revealResults(); } },
     { id: 'sim.setup', label: 'Simulation setup…', hotkey: 'F6', menuPath: 'Simulate/Setup', group: 2, run: () => openDialog('simsetup') },
+    // the Newton predictor (state/predictor.ts): off by default, remembered per viewer; a run made with it says so in its header
+    { id: 'sim.predictor', label: 'Newton predictor (faster, not exact)', menuPath: 'Simulate/Newton predictor', group: 2, checked: () => predictorOn.value,
+      run: () => { predictorOn.value = !predictorOn.peek(); showToast(predictorOn.peek() ? `${predictorNote()}. Simulate runs made with it say so.` : 'Newton predictor off. Simulate gives the exact results again.'); } },
     // Threads: cores a parameter step / the desktop app's native engines may use (state/threads.ts); Auto leaves one for the UI
     { id: 'sim.threads.auto', label: `Threads: Auto (${autoThreads()})`, menuPath: `Simulate/Threads/Auto (${autoThreads()})`, group: 3, checked: () => threadSetting.value === 'auto',
       run: () => { threadSetting.value = 'auto'; showToast(`Threads: Auto, ${autoThreads()} of ${cores()} cores (one is left for the UI).`); } },

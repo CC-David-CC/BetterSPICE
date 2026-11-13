@@ -128,6 +128,11 @@ pub mod run_state {
                 self.serve_now(w);
             }
         }
+        /// Whether a [`look`] waits to be answered (the recording thread of a transient brings the run up to date first).
+        #[inline]
+        pub(crate) fn wanted(&self) -> bool {
+            WANT.load(Ordering::Relaxed)
+        }
         #[cold]
         fn serve_now(&self, w: &crate::types::Waves) {
             if ACTIVE.load(Ordering::SeqCst) != 1 {
@@ -197,6 +202,9 @@ pub struct SimOptions {
     /// The trapezoidal ringing guard (`Engine::ring_guard`): a few Gear-2 steps where the trapezoidal rule rings. On by
     /// default; off only for a comparison with the plain trapezoidal rule.
     pub trap_guard: bool,
+    /// The Newton predictor (`Engine::predictor`): off by default, so results are the exact path's. `bspice verify`
+    /// never sets it.
+    pub predictor: bool,
 }
 
 impl Default for SimOptions {
@@ -217,6 +225,7 @@ impl Default for SimOptions {
             rescue: true,
             patient: false,
             trap_guard: true,
+            predictor: false,
         }
     }
 }
@@ -251,6 +260,7 @@ impl SimOptions {
         e.force_be = self.method == Method::Euler;
         e.gear2 = self.method == Method::Gear;
         e.ring_guard = self.trap_guard;
+        e.predictor = self.predictor;
     }
 }
 
@@ -513,91 +523,168 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
             }
         }
     };
-    let record = |e: &Engine, w: &mut Waves, pin_i: &mut Vec<Vec<f64>>| -> Result<(), Vec<Diag>> {
-        e.pin_currents_into(pin_i);
-        if let Some(d) = e.nonfinite_diag(pin_i) {
-            return Err(vec![d]);
-        }
-        reserve(w, e.t);
-        w.t.push(e.t);
+    // a point as the recording keeps it: t, then every kept series in order
+    let row = |e: &Engine, pin_i: &[Vec<f64>], buf: &mut Vec<f64>| {
+        buf.push(e.t);
         for n in 1..nn {
             if kept(n - 1) {
-                w.series[n - 1].values.push(e.x[n]);
+                buf.push(e.x[n]);
             }
         }
         for (k, (pi, pin, _)) in cur.iter().enumerate() {
             if kept(nn - 1 + k) {
-                w.series[nn - 1 + k].values.push(pin_i[*pi][*pin]);
+                buf.push(pin_i[*pi][*pin]);
+            }
+        }
+    };
+    let record = |e: &Engine, sink: &mut Sink, pin_i: &mut Vec<Vec<f64>>| -> Result<(), Vec<Diag>> {
+        e.pin_currents_into(pin_i);
+        if let Some(d) = e.nonfinite_diag(pin_i) {
+            return Err(vec![d]);
+        }
+        match sink {
+            Sink::Here(w) => {
+                reserve(w, e.t);
+                w.t.push(e.t);
+                for n in 1..nn {
+                    if kept(n - 1) {
+                        w.series[n - 1].values.push(e.x[n]);
+                    }
+                }
+                for (k, (pi, pin, _)) in cur.iter().enumerate() {
+                    if kept(nn - 1 + k) {
+                        w.series[nn - 1 + k].values.push(pin_i[*pi][*pin]);
+                    }
+                }
+            }
+            Sink::There(f) => {
+                row(e, pin_i, &mut f.buf);
+                if f.buf.len() + kept_cols > f.buf.capacity() {
+                    f.send();
+                }
             }
         }
         Ok(())
     };
     let mut thin = (buckets > 0).then(|| Thin::new(&w, stop / buckets as f64));
-    // with uic (ic on a cap / inductor) there is no t = 0 solution, like ngspice: the first
-    // point is the first time step
-    if !needs_uic(c) {
-        record(&e, &mut w, &mut pin_i)?;
-        if let Some(th) = thin.as_mut() {
-            th.add(&e, nn, &cur, &pin_i);
-        }
-    }
-    let tol = stop * 1e-12;
-    let spacing = if o.max_points > 1 { stop / o.max_points as f64 } else { 0.0 };
-    let mut next_rec = spacing;
-    // progress watch: every million steps, how far did time move? A part that asks for a breakpoint
-    // every few femtoseconds (or a step that small) would otherwise run for hours without an error
-    let (mut n_steps, mut t_mark) = (0u64, e.t);
-    while e.t < stop - tol {
-        if let Err(d) = e.step() {
-            let mut ds = vec![d];
-            ds.extend(std::mem::take(&mut e.diags));
-            return Err(ds);
-        }
-        n_steps += 1;
-        if n_steps % 256 == 0 {
-            if run.tick(e.t / stop) {
-                return Err(run_state::cancelled());
+    // A wide recording (a big board keeps a thousand values per point) grows its columns on a second thread: the
+    // solver only appends each point to a block, one sequential write per value, and the thread moves the blocks into
+    // the columns in the order they came. The same numbers in the same places. A look at the run in progress first
+    // waits until every block sent so far is in.
+    let threaded = !cfg!(target_arch = "wasm32") && kept_cols >= REC_THREAD_MIN && crate::threads::get() >= 2 && !crate::threads::in_batch();
+    let w_cell = std::sync::Mutex::new(std::mem::take(&mut w));
+    let recorded = std::sync::atomic::AtomicUsize::new(0);
+    let looped = std::thread::scope(|s| -> Result<u64, Vec<Diag>> {
+        let mut feed = None;
+        if threaded {
+            let (tx, rx) = std::sync::mpsc::channel::<Vec<f64>>();
+            let (free_tx, free) = std::sync::mpsc::channel::<Vec<f64>>();
+            let (cell, done) = (&w_cell, &recorded);
+            let idx: Vec<usize> = (0..nn - 1 + cur.len()).filter(|&k| kept(k)).collect();
+            let fill = move || {
+                while let Ok(mut b) = rx.recv() {
+                    {
+                        let mut w = cell.lock().unwrap_or_else(|e| e.into_inner());
+                        for r in b.chunks_exact(kept_cols) {
+                            reserve(&mut w, r[0]);
+                            w.t.push(r[0]);
+                            for (&k, &v) in idx.iter().zip(&r[1..]) {
+                                w.series[k].values.push(v);
+                            }
+                        }
+                    }
+                    done.fetch_add(1, std::sync::atomic::Ordering::Release);
+                    b.clear();
+                    let _ = free_tx.send(b);
+                }
+            };
+            // (no thread to be had: the recording stays in place)
+            if let Ok(th) = std::thread::Builder::new().name("bs-record".into()).spawn_scoped(s, fill) {
+                let block = (REC_BLOCK / kept_cols).max(1) * kept_cols;
+                feed = Some(Feed { tx: Some(tx), free, buf: Vec::with_capacity(block), block, sent: 0, done: &recorded, w: &w_cell, th });
             }
-            run.serve(&w);
         }
-        if n_steps % 1_000_000 == 0 {
-            let per_step = (e.t - t_mark) / 1e6;
-            let left = (stop - e.t) / per_step.max(f64::MIN_POSITIVE);
-            if left > MAX_TRAN_STEPS {
-                let who = e.stepping_limiter().map(str::to_string);
-                return Err(vec![Diag::error(
-                    codes::E_TIMESTEP,
-                    format!(
-                        "Time advances only {} per step at t = {} (about {left:.1e} more steps to reach {}){}.",
-                        crate::diag::eng(per_step, "s"),
-                        crate::diag::eng(e.t, "s"),
-                        crate::diag::eng(stop, "s"),
-                        who.as_ref().map(|w| format!("; {w} keeps the steps this short")).unwrap_or_default()
-                    ),
-                    match &who {
-                        Some(w) => format!("Lower the frequency or the edge rate of {w}, or shorten the stop time."),
-                        None => "Raise the maximum step or shorten the stop time.".to_string(),
-                    },
-                )
-                .with_parts(who.into_iter())
-                .at_time(e.t)]);
+        let mut here;
+        let mut sink = match feed {
+            Some(f) => Sink::There(f),
+            None => {
+                here = w_cell.lock().unwrap_or_else(|e| e.into_inner());
+                Sink::Here(&mut *here)
             }
-            t_mark = e.t;
-        }
-        if e.t >= next_rec || e.t >= stop - tol {
-            record(&e, &mut w, &mut pin_i)?;
-            next_rec = e.t + spacing;
+        };
+        // with uic (ic on a cap / inductor) there is no t = 0 solution, like ngspice: the first
+        // point is the first time step
+        if !needs_uic(c) {
+            record(&e, &mut sink, &mut pin_i)?;
             if let Some(th) = thin.as_mut() {
                 th.add(&e, nn, &cur, &pin_i);
             }
-        } else if let Some(th) = thin.as_mut() {
-            e.pin_currents_into(&mut pin_i);
-            th.add(&e, nn, &cur, &pin_i);
         }
-        if e.diags.iter().any(|d| d.is_error()) {
-            return Err(std::mem::take(&mut e.diags));
+        let tol = stop * 1e-12;
+        let spacing = if o.max_points > 1 { stop / o.max_points as f64 } else { 0.0 };
+        let mut next_rec = spacing;
+        // progress watch: every million steps, how far did time move? A part that asks for a breakpoint
+        // every few femtoseconds (or a step that small) would otherwise run for hours without an error
+        let (mut n_steps, mut t_mark) = (0u64, e.t);
+        while e.t < stop - tol {
+            if let Err(d) = e.step() {
+                let mut ds = vec![d];
+                ds.extend(std::mem::take(&mut e.diags));
+                return Err(ds);
+            }
+            n_steps += 1;
+            if n_steps % 256 == 0 {
+                if run.tick(e.t / stop) {
+                    return Err(run_state::cancelled());
+                }
+                sink.serve(&run);
+            }
+            if n_steps % 1_000_000 == 0 {
+                let per_step = (e.t - t_mark) / 1e6;
+                let left = (stop - e.t) / per_step.max(f64::MIN_POSITIVE);
+                if left > MAX_TRAN_STEPS {
+                    let who = e.stepping_limiter().map(str::to_string);
+                    return Err(vec![Diag::error(
+                        codes::E_TIMESTEP,
+                        format!(
+                            "Time advances only {} per step at t = {} (about {left:.1e} more steps to reach {}){}.",
+                            crate::diag::eng(per_step, "s"),
+                            crate::diag::eng(e.t, "s"),
+                            crate::diag::eng(stop, "s"),
+                            who.as_ref().map(|w| format!("; {w} keeps the steps this short")).unwrap_or_default()
+                        ),
+                        match &who {
+                            Some(w) => format!("Lower the frequency or the edge rate of {w}, or shorten the stop time."),
+                            None => "Raise the maximum step or shorten the stop time.".to_string(),
+                        },
+                    )
+                    .with_parts(who.into_iter())
+                    .at_time(e.t)]);
+                }
+                t_mark = e.t;
+            }
+            if e.t >= next_rec || e.t >= stop - tol {
+                record(&e, &mut sink, &mut pin_i)?;
+                next_rec = e.t + spacing;
+                if let Some(th) = thin.as_mut() {
+                    th.add(&e, nn, &cur, &pin_i);
+                }
+            } else if let Some(th) = thin.as_mut() {
+                e.pin_currents_into(&mut pin_i);
+                th.add(&e, nn, &cur, &pin_i);
+            }
+            if e.diags.iter().any(|d| d.is_error()) {
+                return Err(std::mem::take(&mut e.diags));
+            }
         }
-    }
+        if let Sink::There(f) = &mut sink {
+            f.send();
+            f.tx = None;
+        }
+        Ok(n_steps)
+    });
+    let mut w = w_cell.into_inner().unwrap_or_else(|e| e.into_inner());
+    let n_steps = looped?;
     // (a run that kept fewer points than reserved gives the rest back)
     for v in std::iter::once(&mut w.t).chain(w.series.iter_mut().map(|s| &mut s.values)) {
         if v.capacity() > v.len() + v.len() / 16 + 1024 {
@@ -609,6 +696,10 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
     if let Some(d) = e.ring_note(n_steps) {
         w.diags.push(d);
     }
+    // the Newton predictor's note: where its start failed and the exact start took over
+    if let Some(d) = e.pred_note() {
+        w.diags.push(d);
+    }
     let st = crate::stress::check_waves(c, &w);
     w.diags.extend(st);
     // every accepted point was kept and the trapezoidal rule was in use: look for point-to-point ringing
@@ -618,6 +709,65 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
         }
     }
     Ok((w, thin.map(Thin::finish)))
+}
+
+/// Kept values per recorded point (the time included) from which a transient records on a second thread.
+const REC_THREAD_MIN: usize = 64;
+/// Values per block of points handed to the recording thread.
+const REC_BLOCK: usize = 8192;
+
+/// Where a transient's recorded points go: straight into the columns, or in blocks to the recording thread.
+enum Sink<'a> {
+    Here(&'a mut Waves),
+    There(Feed<'a>),
+}
+
+/// The solver's end of the recording thread.
+struct Feed<'a> {
+    tx: Option<std::sync::mpsc::Sender<Vec<f64>>>,
+    /// emptied blocks coming back (no allocation per block)
+    free: std::sync::mpsc::Receiver<Vec<f64>>,
+    buf: Vec<f64>,
+    block: usize,
+    /// blocks sent, and blocks the thread has put into the columns
+    sent: usize,
+    done: &'a std::sync::atomic::AtomicUsize,
+    w: &'a std::sync::Mutex<Waves>,
+    th: std::thread::ScopedJoinHandle<'a, ()>,
+}
+
+impl Feed<'_> {
+    /// Hand the points gathered so far to the thread.
+    fn send(&mut self) {
+        if self.buf.is_empty() {
+            return;
+        }
+        let next = self.free.try_recv().unwrap_or_else(|_| Vec::with_capacity(self.block));
+        let b = std::mem::replace(&mut self.buf, next);
+        if let Some(tx) = &self.tx {
+            if tx.send(b).is_ok() {
+                self.sent += 1;
+            }
+        }
+    }
+}
+
+impl Sink<'_> {
+    /// Answer a look at the run in progress with every point recorded so far.
+    fn serve(&mut self, run: &run_state::Run) {
+        match self {
+            Sink::Here(w) => run.serve(w),
+            Sink::There(f) => {
+                if run.wanted() {
+                    f.send();
+                    while f.done.load(std::sync::atomic::Ordering::Acquire) < f.sent && !f.th.is_finished() {
+                        std::thread::yield_now();
+                    }
+                    run.serve(&f.w.lock().unwrap_or_else(|e| e.into_inner()));
+                }
+            }
+        }
+    }
 }
 
 /// The peak-detect copy of every series that `tran_thin` keeps (see there).

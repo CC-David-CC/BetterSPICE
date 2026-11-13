@@ -50,6 +50,7 @@ import { root, doc, applyOps, probeId, setTool } from '@/state/circuit';
 import { summarizeEngineError } from './engineError';
 import { modelDiags } from '@/state/modelDiags';
 import { NotesChip, noteLines } from './NotesChip';
+import { predictorNote, predictorDetail } from '@/state/predictor';
 import { noticeSummary } from '@/panels/library/noticeText';
 
 /** A failed run: a short plain summary first (what stopped, the likely cause, what to try, the Diagnostics entry's fix),
@@ -694,6 +695,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           const took = r.elapsedMs < 1000 ? `${r.elapsedMs.toFixed(0)} ms` : `${(r.elapsedMs / 1000).toFixed(1)} s`;
           return <>
             {edited && <span class="chip an-edited" title="Parts or wires changed after this run: Run again for the current circuit">Circuit edited since this run</span>}
+            {r.predictor && <span class="chip an-pred" data-testid="predictor-note" title={predictorDetail()}>{predictorNote()}</span>}
             <span class="an-cap" title={`${points ? `${points.toLocaleString('en-US')} points` : ''}${r.synthetic ? ' (preview data)' : ''}`}>
               {KIND_LABEL[lr?.kind ?? r.kind]}{lr?.desc ? ` · ${lr.desc}` : ''}{when ? ` · ${when}` : ''} · {took}</span>
           </>;
@@ -742,6 +744,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <NotesChip items={[
             ...(!all && miss.length ? [{ key: 'miss', text: `Not in this run: ${miss.map(prettyName).join(', ')}` }] : []),
             ...noteLines(r?.note).map((t, k) => ({ key: 'n' + k, text: t })),
+            ...(r?.predictor ? [{ key: 'pred', text: `${predictorNote()}. ${predictorDetail()}` }] : []),
             ...(!all && later.length > 0 ? [{ key: 'later', text: `Not saved in this run: ${later.map(prettyName).join(', ')}. Run again to plot ${later.length > 1 ? 'them' : 'it'}.`,
               body: <>{`Not saved in this run: ${later.map(prettyName).join(', ')}. `}<button class="linkbtn" disabled={analysisBusy.value} onClick={runCurrentAnalysis}>Run again</button> to plot {later.length > 1 ? 'them' : 'it'}.</> }] : []),
             ...(all && !listMode && (allCount ?? 0) > ALL_CAP ? [{ key: 'cap', text: `Showing ${ALL_CAP} of ${allCount!.toLocaleString('en-US')} signals: Alt+click a net or part in Split view to plot it, or press P to probe it` }] : []),

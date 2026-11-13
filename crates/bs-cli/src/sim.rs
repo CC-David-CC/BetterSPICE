@@ -350,6 +350,18 @@ mod imp {
                 _ => return Err(vec![DiagJson::error("E_PARAM", format!("rescue `{r}` is not on or off."), "Use --rescue off to switch the convergence doctor off.")]),
             };
         }
+        // `predictor` (a transient): the Newton predictor (`--predictor`, the app's Simulate menu). Off unless asked for
+        match params.get("predictor") {
+            None | Some(Value::Null) => {}
+            Some(Value::Bool(b)) => o.predictor = *b,
+            Some(v) => {
+                o.predictor = match v.as_str().map(|s| s.to_ascii_lowercase()).as_deref() {
+                    Some("on" | "true" | "1") => true,
+                    Some("off" | "false" | "0") => false,
+                    _ => return Err(vec![DiagJson::error("E_PARAM", format!("predictor `{v}` is not on or off."), "Use --predictor to switch the Newton predictor on.")]),
+                };
+            }
+        }
         Ok(o)
     }
 
@@ -585,6 +597,12 @@ mod tests {
             super::simulate(RC, "op", &json!({ "rescue": r })).unwrap_or_else(|d| panic!("rescue {r}: {d:?}"));
         }
         let e = super::simulate(RC, "op", &json!({ "rescue": "maybe" })).expect_err("rescue maybe");
+        assert_eq!(e[0].code, "E_PARAM");
+        // `predictor` (`--predictor`, the app's Simulate menu): the Newton predictor, true / false or on / off
+        for p in [json!(true), json!(false), json!("on"), json!("off")] {
+            super::simulate(RC, "tran", &json!({ "stop": "1m", "maxStep": "10u", "predictor": p })).unwrap_or_else(|d| panic!("predictor {p}: {d:?}"));
+        }
+        let e = super::simulate(RC, "tran", &json!({ "stop": "1m", "maxStep": "10u", "predictor": "maybe" })).expect_err("predictor maybe");
         assert_eq!(e[0].code, "E_PARAM");
         for bad in ["0", "1", "-1e-3", "inf", "x"] {
             let e = super::simulate(RC, "op", &json!({ "reltol": bad })).expect_err(bad);

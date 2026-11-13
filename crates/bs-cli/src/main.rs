@@ -10,7 +10,8 @@ const USAGE: &str = "bspice: BetterSPICE command line
 USAGE
   bspice validate <file.bsc|dir>            Diags as JSON lines (exit 1 if any error)
   bspice op <file.bsc>                      DC operating point (JSON)
-  bspice tran <file.bsc> [--stop 10m] [--max-step 1u] [--method trap|gear|be] [--out csv|json|<path.csv|.json>]
+  bspice tran <file.bsc> [--stop 10m] [--max-step 1u] [--method trap|gear|be] [--predictor] [--out csv|json|<path.csv|.json>]
+                                             --predictor: Newton predictor, faster, results differ slightly from the exact run
   bspice ac <file.bsc> [--source V1] [--fstart 1] [--fstop 1meg] [--ppd 20] [--out ...]
   bspice dc <file.bsc> --source V1 --start 0 --stop 5 [--step 0.05] [--out ...]
   bspice noise <file.bsc> --output OUT [--source V1] [--fstart 1] [--fstop 1meg] [--ppd 20] [--out ...]
@@ -96,7 +97,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
     Some(match cmd {
         "validate" | "verify-status" | "mcp" => &[],
         "op" => &["reltol", "rescue", "out", "o"],
-        "tran" => &["stop", "tstop", "max-step", "maxstep", "step", "method", "probes", "reltol", "rescue", "out", "o"],
+        "tran" => &["stop", "tstop", "max-step", "maxstep", "step", "method", "probes", "reltol", "rescue", "predictor", "out", "o"],
         "ac" => &["reltol", "rescue", "source", "src", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
         "dc" => &["reltol", "rescue", "source", "src", "start", "stop", "step", "out", "o"],
         "noise" => &["reltol", "rescue", "source", "src", "output", "node", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
@@ -128,7 +129,7 @@ fn unknown_option(cmd: &str, a: &Args) -> Option<String> {
 
 fn is_flag(name: &str) -> bool {
     // boolean switches: they never take the next word as their value (`bspice import --flat x.zip`)
-    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only" | "changed" | "stamp-fp" | "retry-encrypted" | "pspice-only" | "pspice-quick" | "pspice-upgrade" | "diff" | "md" | "run-missing")
+    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only" | "changed" | "stamp-fp" | "retry-encrypted" | "pspice-only" | "pspice-quick" | "pspice-upgrade" | "diff" | "md" | "run-missing" | "predictor")
 }
 
 fn usage_err(msg: &str) -> ExitCode {
@@ -388,6 +389,10 @@ fn sim_params(cmd: &str, a: &Args) -> Value {
         if let Some(v) = a.opt(names) {
             m.insert(key.to_string(), json!(v));
         }
+    }
+    // `--predictor` (tran): start each time step's Newton solve from a point extrapolated from the last two steps
+    if cmd == "tran" && a.flags.iter().any(|f| f == "predictor") {
+        m.insert("predictor".into(), json!(true));
     }
     // `--probes V(OUT),I(L1)`: the signals a long vendor-model run keeps (the app sends the probed signals the same way)
     if let Some(v) = a.opt(&["probes"]) {

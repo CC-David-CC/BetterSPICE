@@ -13,6 +13,7 @@ import { parseEng, eng } from '@/shell/format';
 import { analysisDoc } from '@/shell/adapters';
 import type { BscDoc } from '@/engine/types';
 import './autostep.css';
+import { predictorOn, predictorNote, predictorDetail } from '@/state/predictor';
 
 const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft', 'tol', 'noise', 'pz', 'loop'];
 const SOURCE = /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/;
@@ -95,6 +96,7 @@ export function SimSetup() {
               </div>
             );
           })}
+          {kind === 'tran' && <PredictorRow />}
         </div>
         <div class="dlg-f">
           <button class="btn2" onClick={() => resetSetup(kind)}>Reset tab</button>
@@ -103,6 +105,23 @@ export function SimSetup() {
           <button class="btn2 pri" disabled={blocked} onClick={run}>Run {kindInText(kind)}</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The Newton predictor (Simulate menu too): a choice of this viewer, not of the circuit, so it is not in the file. */
+function PredictorRow() {
+  const on = predictorOn.value;
+  return (
+    <div class="setup-row" data-testid="predictor-row">
+      <label for="s-predictor" class="setup-lab">Newton predictor</label>
+      <div class="setup-in">
+        <select id="s-predictor" class="input" value={on ? 'on' : 'off'} onChange={e => { predictorOn.value = (e.currentTarget as HTMLSelectElement).value === 'on'; }}>
+          <option value="off">Off (exact)</option>
+          <option value="on">On (faster, not exact)</option>
+        </select>
+      </div>
+      <span class="setup-exp" title={predictorDetail()}>{on ? `${predictorNote()}.` : 'Off: every step starts from the last solution, as always. On: a step starts from a point extrapolated from the last two, which is faster but changes the results slightly.'} Your choice for every circuit.</span>
     </div>
   );
 }

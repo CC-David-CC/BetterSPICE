@@ -311,6 +311,10 @@ div.diag-row { cursor: pointer; }
 .an-cap { margin-left: auto; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip.an-edited { margin-left: auto; color: var(--warn); border-color: var(--warn); flex: none; }
 .chip.an-edited + .an-cap { margin-left: 8px; }
+/* a run made with the Newton predictor (state/predictor.ts): one line, the detail in its title and the notes */
+.chip.an-pred { margin-left: auto; color: var(--accent); border-color: var(--accent); flex: 0 1 auto; min-width: 12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip.an-pred ~ .an-hint { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chip.an-edited + .chip.an-pred, .chip.an-pred + .an-cap { margin-left: 8px; }
 .chip.an-livenote { color: var(--warn); border-color: var(--warn); flex: none; max-width: 100%; white-space: normal; }
 .an-tools { flex: none; height: 36px; display: flex; align-items: center; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--rule); min-width: 0; }
 .an-tools .tb { width: 30px; height: 28px; }
