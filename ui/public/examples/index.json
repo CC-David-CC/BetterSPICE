@@ -3020,7 +3020,7 @@
     "family": "electromech",
     "slug": "pptc-short-circuit",
     "name": "Resettable PTC fuse tripping on a short",
-    "description": "F1 (PPTC, 0.5 A hold, 1 A trip) feeds a 47 Ω load from 12 V. At 2 s the fault switch S1 shorts the output: a peak of about 28 A flows for a few milliseconds (about 7 ms above 5 A) until the polymer heats past its switching point, then F1 jumps to a high resistance and only a trickle keeps it hot. The short is removed at 4 s, but like a real polyfuse F1 stays latched: the load current alone keeps it hot (V load about 1 V). Only when the supply is switched off (5 to 6.5 s) does it cool down and reset, and the load gets its 12 V back.",
+    "description": "F1 (PPTC, 0.5 A hold, 1 A trip) feeds a 47 Ω load from 12 V. At 2 s the fault switch S1 shorts the output: a peak of about 44 A flows for a few milliseconds (about 5 ms above 5 A) until the polymer heats past its switching point, then F1 jumps to a high resistance and only a trickle keeps it hot. The short is removed at 4 s, but like a real polyfuse F1 stays latched: the load current alone keeps it hot (V load about 1.2 V). Only when the supply is switched off (5 to 6.5 s) does it cool down and reset, and the load gets its 12 V back.",
     "file": "electromechanical/pptc-short-circuit.bsc"
   },
   {
@@ -3294,6 +3294,14 @@
     "name": "Fast fuse blowing on a short circuit",
     "description": "F1, a 1 A fast-acting fuse, carries the 0.5 A load current indefinitely. At 20 ms S1 shorts the output: about 19 A flows (12 V limited by the 0.5 Ω source resistance and the fuse and switch resistance), the fuse element reaches its melting I²t of 0.7 A²s within about 3 ms and opens for good (W_FUSE_BLOWN in the Console). Click F1 to replace it.",
     "file": "protection/fuse-blow-on-short.bsc"
+  },
+  {
+    "category": "Protection",
+    "family": "protection",
+    "slug": "fuse-families",
+    "name": "Very fast, fast and slow fuses on the same overload",
+    "description": "Three 1 A fuses of different speed, each feeding its own 4.26 ohm load from 12 V: 2.75 times their rating. The very fast fuse (FF) opens after about 27 ms, the fast one (F) after about 0.14 s, the time-lag one (T) after about 1.75 s, inside the limits of their standards (IEC 60127-2). Each blown fuse draws open and says BLOWN; click it (or Replace fuse in the Inspector) to put in a new one.",
+    "file": "protection/fuse-families.bsc"
   },
   {
     "category": "Protection",
