@@ -22,12 +22,12 @@
     [17,24,18,24], [17,24,17,25], [22,39,22,40], [26,13,32,13], [35,25,41,25], [26,15,27,15],
     [27,15,27,16], [27,16,32,16], [35,22,36,22], [36,22,36,23], [36,23,41,23], [35,28,36,28],
     [36,27,36,28], [36,27,41,27], [26,17,28,17], [28,17,28,19], [28,19,32,19], [35,19,36,19],
-    [36,19,36,21], [36,21,41,21], [35,31,36,31], [36,29,36,31], [36,29,41,29], [26,19,27,19],
-    [27,19,27,20], [27,20,28,20], [28,20,28,22], [28,22,32,22], [35,16,37,16], [37,16,37,19],
+    [36,19,36,21], [36,21,41,21], [35,31,36,31], [36,29,36,31], [36,29,41,29], [27,19,27,20],
+    [31,22,32,22], [31,22,31,20], [27,19,26,19], [27,20,31,20], [35,16,37,16], [37,16,37,19],
     [37,19,41,19], [35,34,37,34], [37,31,37,34], [37,31,41,31], [26,21,30,21], [30,21,30,25],
     [30,25,32,25], [35,13,38,13], [38,13,38,17], [38,17,41,17], [26,23,28,23], [28,23,28,28],
-    [28,28,32,28], [26,25,27,25], [27,25,27,26], [27,26,30,26], [30,26,30,31], [30,31,32,31],
-    [31,34,32,34], [26,29,28,29], [28,29,28,35], [28,35,49,35], [49,21,49,35], [47,21,49,21],
+    [28,28,32,28], [32,31,29,31], [29,31,29,25], [26,25,29,25], [27,27,26,27], [27,27,27,34],
+    [27,34,32,34], [26,29,28,29], [28,29,28,35], [28,35,49,35], [49,21,49,35], [47,21,49,21],
     [47,23,48,23], [47,25,48,25], [26,35,27,35], [27,35,27,36], [27,36,48,36], [48,27,48,36],
     [47,27,48,27]
   ],
@@ -39,7 +39,6 @@
     {"name":"Se","at":[26,21]},
     {"name":"Sf","at":[26,23]},
     {"name":"Sg","at":[26,25]},
-    {"name":"SP","at":[31,34]},
     {"name":"SP","at":[26,27]},
     {"name":"D1","at":[26,29]},
     {"name":"D2","at":[48,23]},
@@ -62,8 +61,8 @@
     {"label":"Sg","kind":"v","at":[26,25]}
   ],
   "graphics": [
-    {"kind":"text","at":[-2.71,10.86],"text":"WHAT IT DOES: shows the number 1234 on a four-digit seven-segment\ndisplay with twelve pins instead of thirty-two.\n\nHOW IT WORKS: every digit is made of seven segments, a to g, and the\nfour digits share the same seven segment lines Sa to Sg. Each digit\nhas its own select line D1 to D4 connected to its common cathode. A\nsegment lights only when its line is high and its digit's select line\nis low. U1 steps through the digits: it puts the segments for the\ndigit 1 on the shared lines, pulls D1 low and waits 250 us, then puts\nthe pattern for 2 on the same lines and pulls D2 low, and so on. After\nD4 it starts again, so the whole display refreshes 1000 times a\nsecond. Each digit is lit a quarter of the time, but the eye cannot\nfollow so fast and sees all four digits lit. The resistors R0 to R7\nlimit each segment line's current.\n\nWATCH: D1 to D4 each go low for 250 us in turn, a staircase, and are\nhigh otherwise. Sb is high in every step, because b is part of 1, 2, 3\nand 4. Sa is high only in steps 2 and 3 (the digits 2 and 3 use it). A\nlit segment carries 8.8 mA.\n\nTRY: change R0 to 1k. Segment a falls from 8.8 mA to 3.0 mA in digits\n2 and 3 at once, because the four digits share R0.","explain":true},
-    {"kind":"text","at":[26.4,36.98],"text":"U1 puts the pattern of one\ndigit on the segment lines\nand selects that digit, in\nturn.","explain":true},
+    {"kind":"text","at":[-4.71,7.859999999999999],"text":"WHAT IT DOES: shows the number 1234 on a four-digit seven-segment\ndisplay with twelve pins instead of thirty-two.\n\nHOW IT WORKS: every digit is made of seven segments, a to g, and the\nfour digits share the same seven segment lines Sa to Sg. Each digit\nhas its own select line D1 to D4 connected to its common cathode. A\nsegment lights only when its line is high and its digit's select line\nis low. U1 steps through the digits: it puts the segments for the\ndigit 1 on the shared lines, pulls D1 low and waits 250 us, then puts\nthe pattern for 2 on the same lines and pulls D2 low, and so on. After\nD4 it starts again, so the whole display refreshes 1000 times a\nsecond. Each digit is lit a quarter of the time, but the eye cannot\nfollow so fast and sees all four digits lit. The resistors R0 to R7\nlimit each segment line's current.\n\nWATCH: D1 to D4 each go low for 250 us in turn, a staircase, and are\nhigh otherwise. Sb is high in every step, because b is part of 1, 2, 3\nand 4. Sa is high only in steps 2 and 3 (the digits 2 and 3 use it). A\nlit segment carries 8.8 mA.\n\nTRY: change R0 to 1k. Segment a falls from 8.8 mA to 3.0 mA in digits\n2 and 3 at once, because the four digits share R0.","explain":true},
+    {"kind":"text","at":[26.4,38.98],"text":"U1 puts the pattern of one\ndigit on the segment lines\nand selects that digit, in\nturn.","explain":true},
     {"kind":"text","at":[33.68,36.76],"text":"One resistor per\nsegment line, shared\nby all four digits.","explain":true},
     {"kind":"text","at":[46.3,16.84],"text":"The four-digit\ndisplay:\nsegments in\ncommon, one\nselect line\nper digit.","explain":true}
   ]

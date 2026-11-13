@@ -5,52 +5,50 @@
   "description": "During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding and D3 return the magnetising energy to the 48 V input when M1 turns off, limiting the drain plateau to twice Vin (96 V; leakage-inductance spikes still reach about 166 V once settled; the start-up in the 1 ms run is worse). Vout = D · n · Vin = 0.45 × 0.5 × 48 = 10.8 V ideal, 10.4 V measured once settled (the 1 ms run is still ringing around it).",
   "sim": {"dt":5e-8,"speed":0.0001,"vRange":100,"simulate":{"stop":0.001,"maxStep":1e-7}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[8,18],[8,22]],"p":{"v":48}},
-    {"id":"T1","type":"xfmr_multi","variant":"dual","pins":[[12,18],[12,22],[16,17],[16,19],[16,21],[16,23]],"p":{"lp":0.002,"ratio":0.5,"ratio2":1,"k":0.9995}},
-    {"id":"D3","type":"diode","pins":[[12,11],[16,11]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
-    {"id":"M1","type":"nmos","variant":"power","pins":[[15,29],[12,31],[15,33]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
-    {"id":"VG","type":"vpulse","pins":[[8,29],[8,33]],"p":{"v1":0,"v2":10,"delay":0,"width":0.0000045,"period":0.00001,"rise":2e-8,"fall":2e-8}},
-    {"id":"RN","type":"res","pins":[[20,11],[24,11]],"p":{"r":47}},
-    {"id":"CN","type":"cap","pins":[[28,9],[28,13]],"p":{"c":1e-9}},
-    {"id":"D1","type":"diode","pins":[[20,20],[24,20]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
-    {"id":"D2","type":"diode","pins":[[28,26],[28,30]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
-    {"id":"L1","type":"ind","pins":[[28,20],[32,20]],"p":{"l":0.0001,"dcr":0.02}},
-    {"id":"C1","type":"cap","pins":[[32,26],[32,30]],"p":{"c":0.0001,"esr":0.03}},
-    {"id":"RL","type":"res","pins":[[36,26],[36,30]],"p":{"r":5}},
-    {"id":"GND1","type":"gnd","pins":[[8,22]]},
-    {"id":"GND2","type":"gnd","pins":[[16,19]]},
-    {"id":"GND3","type":"gnd","pins":[[16,21]]},
-    {"id":"GND4","type":"gnd","pins":[[15,33]]},
-    {"id":"GND5","type":"gnd","pins":[[8,33]]},
-    {"id":"GND6","type":"gnd","pins":[[28,13]]},
-    {"id":"GND7","type":"gnd","pins":[[28,26]]},
-    {"id":"GND8","type":"gnd","pins":[[32,30]]},
-    {"id":"GND9","type":"gnd","pins":[[36,30]]}
+    {"id":"V1","type":"vdc","pins":[[4,8],[4,12]],"p":{"v":48}},
+    {"id":"T1","type":"xfmr_multi","variant":"dual","pins":[[16,8],[16,12],[20,7],[20,9],[20,11],[20,13]],"p":{"lp":0.002,"ratio":0.5,"ratio2":1,"k":0.9995}},
+    {"id":"D3","type":"diode","pins":[[20,24],[24,24]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[14,16],[11,18],[14,20]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG","type":"vpulse","pins":[[8,18],[8,22]],"p":{"v1":0,"v2":10,"delay":0,"width":0.0000045,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"RN","type":"res","pins":[[22,10],[22,14]],"p":{"r":47}},
+    {"id":"CN","type":"cap","pins":[[22,14],[22,18]],"p":{"c":1e-9}},
+    {"id":"D1","type":"diode","pins":[[22,7],[26,7]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"D2","type":"diode","pins":[[30,14],[30,10]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"L1","type":"ind","pins":[[32,7],[36,7]],"p":{"l":0.0001,"dcr":0.02}},
+    {"id":"C1","type":"cap","pins":[[38,7],[38,11]],"p":{"c":0.0001,"esr":0.03}},
+    {"id":"RL","type":"res","pins":[[42,7],[42,11]],"p":{"r":5}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"GND2","type":"gnd","pins":[[20,9]]},
+    {"id":"GND3","type":"gnd","pins":[[20,11]]},
+    {"id":"GND4","type":"gnd","pins":[[14,20]]},
+    {"id":"GND5","type":"gnd","pins":[[8,22]]},
+    {"id":"GND6","type":"gnd","pins":[[22,18]]},
+    {"id":"GND7","type":"gnd","pins":[[30,14]]},
+    {"id":"GND8","type":"gnd","pins":[[38,11]]},
+    {"id":"GND9","type":"gnd","pins":[[42,11]]}
   ],
   "wires": [
-    [11,31,12,31], [11,29,11,31], [8,29,11,29], [24,9,24,11], [24,9,28,9], [11,22,12,22],
-    [11,22,11,24], [11,24,15,24], [15,24,15,29], [32,20,32,26], [32,26,36,26], [16,17,20,17],
-    [20,17,20,20], [20,11,20,17], [24,20,26,20], [26,20,28,20], [26,20,26,30], [26,30,28,30],
-    [8,18,11,18], [11,18,12,18], [11,15,11,18], [11,15,16,15], [16,11,16,15], [16,23,18,23],
-    [18,9,18,23], [12,9,18,9], [12,9,12,11]
+    [4,8,16,8], [16,12,14,12], [14,12,14,16], [8,18,11,18], [20,7,22,7], [22,7,22,10],
+    [26,7,30,7], [30,7,32,7], [30,10,30,7], [36,7,38,7], [38,7,42,7], [20,13,20,24],
+    [24,24,24,26], [24,26,2,26], [2,26,2,8], [2,8,4,8]
   ],
   "labels": [
-    {"name":"DRAIN","at":[12,22]},
-    {"name":"X","at":[24,20]},
-    {"name":"OUT","at":[32,20]}
+    {"name":"DRAIN","at":[16,12]},
+    {"name":"X","at":[26,7]},
+    {"name":"OUT","at":[36,7]}
   ],
   "probes": [
-    {"label":"V drain","kind":"v","at":[12,22]},
-    {"label":"V x","kind":"v","at":[24,20]},
-    {"label":"V out","kind":"v","at":[32,20]},
+    {"label":"V drain","kind":"v","at":[16,12]},
+    {"label":"V x","kind":"v","at":[26,7]},
+    {"label":"V out","kind":"v","at":[36,7]},
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[38,9],"text":"WHAT IT DOES: a forward converter that turns 48 V into\n10.4 V and passes power to the output while the switch\nis on, unlike a flyback, which waits until the switch is\noff. The extra third winding is there so the\ntransformer's core is emptied again each cycle.\n\nHOW IT WORKS: M1 is on for 4.5 us of every 10 us. The 48\nV is across T1's primary, and the secondary, with half\nthe turns, shows 24 V: D1 conducts, and L1 sees 24 V\nminus Vout (10.4 V), so its current ramps up 0.14 A per\nus, 1.8 A to 2.3 A, feeding C1 and the load directly.\nWhen M1 turns off, D1 stops and L1's current continues\nthrough D2 and ramps down. Meanwhile the core still has\nmagnetising current from the on-time (about 0.1 A) that\nmust go somewhere. The third winding and D3 return it to\nthe 48 V supply: the drain rises to 96 V (48 V + 48 V),\nthe core's field is driven back down at the same rate it\nrose, and in about 4 us the current is zero and the\ndrain falls back to 48 V. Because it takes as long to\nreset as to charge, the on-time must be under half the\nperiod. Vout = duty x 0.5 x 48 V = 10.8 V ideal, 10.4 V\nmeasured.","explain":true},
-    {"kind":"text","at":[38,26],"text":"WATCH: V drain is 0 V on, 96 V for about 4 us after\nturn-off (with spikes to 165 V from leakage), then 48 V.\nV x is a 24 V pulse. I L1 is a triangle between 1.8 A\nand 2.3 A. V out is 10.35 V; after the 1 ms default run\nit is still settling from start-up.\n\nTRY: set VG width to 5.5 us (55 % duty). The core can no\nlonger reset. Its current builds up cycle after cycle: V\ndrain spikes to 817 V and I M1 peaks at 7.6 A, though V\nout is 12.4 V.","explain":true},
-    {"kind":"text","at":[8,5],"text":"The tertiary winding and D3 give\nthe core's magnetising current a\nway back to V1 when M1 turns off.\nThis is why the drain goes to 2 x\n48 V = 96 V.","explain":true},
-    {"kind":"text","at":[16.5,25],"text":"M1 is on 45 % of the time.\nWhile it is on, the\nsecondary feeds D1 and L1\ndirectly. VG gives it its\npulse.","explain":true},
-    {"kind":"text","at":[21,5.5],"text":"RN (47 ohm) and CN (1 nF) damp\nthe ringing on the secondary. D2\ngives L1 its current while D1 is\noff.","explain":true},
-    {"kind":"text","at":[29.5,14.5],"text":"L1 and C1 smooth the\npulses into 10.4 V for RL\n(5 ohm): 2.1 A.","explain":true}
+    {"kind":"text","at":[48,6],"text":"WHAT IT DOES: a forward converter that turns 48 V into\n10.4 V and passes power to the output while the switch\nis on, unlike a flyback, which waits until the switch is\noff. The extra third winding is there so the\ntransformer's core is emptied again each cycle.\n\nHOW IT WORKS: M1 is on for 4.5 us of every 10 us. The 48\nV is across T1's primary, and the secondary, with half\nthe turns, shows 24 V: D1 conducts, and L1 sees 24 V\nminus Vout (10.4 V), so its current ramps up 0.14 A per\nus, 1.8 A to 2.3 A, feeding C1 and the load directly.\nWhen M1 turns off, D1 stops and L1's current continues\nthrough D2 and ramps down. Meanwhile the core still has\nmagnetising current from the on-time (about 0.1 A) that\nmust go somewhere. The third winding and D3 return it to\nthe 48 V supply: the drain rises to 96 V (48 V + 48 V),\nthe core's field is driven back down at the same rate it\nrose, and in about 4 us the current is zero and the\ndrain falls back to 48 V. Because it takes as long to\nreset as to charge, the on-time must be under half the\nperiod. Vout = duty x 0.5 x 48 V = 10.8 V ideal, 10.4 V\nmeasured.","explain":true},
+    {"kind":"text","at":[48,28],"text":"WATCH: V drain is 0 V on, 96 V for about 4 us after\nturn-off (with spikes to 165 V from leakage), then 48 V.\nV x is a 24 V pulse. I L1 is a triangle between 1.8 A\nand 2.3 A. V out is 10.35 V; after the 1 ms default run\nit is still settling from start-up.\n\nTRY: set VG width to 5.5 us (55 % duty). The core can no\nlonger reset. Its current builds up cycle after cycle: V\ndrain spikes to 817 V and I M1 peaks at 7.6 A, though V\nout is 12.4 V.","explain":true},
+    {"kind":"text","at":[26,28],"text":"The tertiary winding and D3 give\nthe core's magnetising current a\nway back to V1 when M1 turns off.\nThis is why the drain goes to 2 x\n48 V = 96 V.","explain":true},
+    {"kind":"text","at":[4,28],"text":"M1 is on 45 % of the time.\nWhile it is on, the\nsecondary feeds D1 and L1\ndirectly. VG gives it its\npulse.","explain":true},
+    {"kind":"text","at":[20,0],"text":"RN (47 ohm) and CN (1 nF) damp\nthe ringing on the secondary. D2\ngives L1 its current while D1 is\noff.","explain":true},
+    {"kind":"text","at":[34,14],"text":"L1 and C1 smooth the\npulses into 10.4 V for RL\n(5 ohm): 2.1 A.","explain":true}
   ]
 }

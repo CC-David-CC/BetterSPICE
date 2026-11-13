@@ -40,7 +40,6 @@
     {"name":"NEAR_OPEN","at":[10,2]},
     {"name":"FAR_OPEN","at":[21,4]},
     {"name":"NEAR_SHORT","at":[10,14]},
-    {"name":"FAR_SHORT","at":[19,16]},
     {"name":"NEAR_R25","at":[10,26]},
     {"name":"FAR_R25","at":[19,28]},
     {"name":"NEAR_R100","at":[10,38]},

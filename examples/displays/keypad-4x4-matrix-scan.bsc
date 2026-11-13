@@ -56,16 +56,18 @@
     [38,28,38,35], [38,35,39,35], [38,14,38,21], [38,14,39,14], [23,27,25,27], [25,27,25,37],
     [25,37,45,37], [45,28,45,35], [45,35,45,37], [45,28,48,28], [48,28,49,28], [45,35,49,35],
     [48,21,48,28], [48,21,49,21], [48,14,48,21], [48,14,49,14], [58,28,59,28], [58,35,59,35],
-    [58,21,59,21], [58,14,59,14], [16,33,17,33], [16,33,16,39], [16,39,34,39], [34,35,34,38],
-    [34,38,34,39], [33,35,34,35], [34,38,44,38], [44,35,44,38], [43,35,44,35], [44,38,54,38],
-    [54,35,54,37], [54,37,54,38], [53,35,54,35], [54,37,64,37], [64,35,64,37], [63,35,64,35],
-    [64,35,65,35], [65,32,65,35], [65,32,69,32], [69,32,69,33], [33,28,34,28], [43,28,44,28],
-    [53,28,54,28], [63,28,64,28], [69,25,69,26], [15,29,17,29], [15,18,15,29], [15,18,34,18],
-    [34,18,34,21], [33,21,34,21], [34,18,44,18], [44,18,44,21], [43,21,44,21], [44,18,54,18],
-    [54,18,54,21], [53,21,54,21], [54,18,64,18], [64,18,64,21], [63,21,64,21], [64,18,69,18],
-    [69,18,69,19], [16,27,17,27], [16,11,16,27], [16,11,34,11], [34,11,34,14], [33,14,34,14],
-    [34,11,44,11], [44,11,44,14], [43,14,44,14], [44,11,54,11], [54,11,54,14], [53,14,54,14],
-    [54,11,64,11], [64,11,64,14], [63,14,64,14], [64,11,69,11], [69,11,69,12]
+    [58,21,59,21], [58,14,59,14], [58,21,58,28], [58,21,58,14], [58,35,58,28], [16,33,17,33],
+    [16,33,16,39], [16,39,34,39], [34,35,34,38], [34,38,34,39], [33,35,34,35], [34,38,44,38],
+    [44,35,44,38], [43,35,44,35], [44,38,54,38], [54,35,54,37], [54,37,54,38], [53,35,54,35],
+    [54,37,64,37], [64,35,64,37], [63,35,64,35], [64,35,65,35], [65,32,65,35], [65,32,69,32],
+    [69,32,69,33], [43,29,43,28], [43,29,34,29], [34,29,34,28], [34,28,33,28], [53,28,54,28],
+    [54,28,54,29], [63,28,65,28], [63,28,63,29], [69,26,65,26], [65,28,65,26], [63,29,54,29],
+    [15,29,17,29], [15,18,15,29], [15,18,34,18], [34,18,34,21], [33,21,34,21], [34,18,44,18],
+    [44,18,44,21], [43,21,44,21], [44,18,54,18], [54,18,54,21], [53,21,54,21], [54,18,64,18],
+    [64,18,64,21], [63,21,64,21], [64,18,69,18], [69,18,69,19], [16,27,17,27], [16,11,16,27],
+    [16,11,34,11], [34,11,34,14], [33,14,34,14], [34,11,44,11], [44,11,44,14], [43,14,44,14],
+    [44,11,54,11], [54,11,54,14], [53,14,54,14], [54,11,64,11], [64,11,64,14], [63,14,64,14],
+    [64,11,69,11], [69,11,69,12]
   ],
   "labels": [
     {"name":"VCC","at":[11,10]},
@@ -80,16 +82,10 @@
     {"name":"CL0","at":[23,23]},
     {"name":"CL1","at":[23,25]},
     {"name":"CL2","at":[23,27]},
-    {"name":"CL3","at":[58,28]},
-    {"name":"CL3","at":[58,35]},
-    {"name":"CL3","at":[58,21]},
     {"name":"CL3","at":[58,14]},
     {"name":"CL3","at":[23,29]},
     {"name":"RW2","at":[34,28]},
-    {"name":"RW2","at":[44,28]},
     {"name":"RW2","at":[54,28]},
-    {"name":"RW2","at":[64,28]},
-    {"name":"RW2","at":[69,25]},
     {"name":"RW2","at":[17,31]},
     {"name":"RW1","at":[17,29]}
   ],
@@ -105,10 +101,10 @@
     {"label":"Q3","kind":"v","at":[23,37]}
   ],
   "graphics": [
-    {"kind":"text","at":[10.05,1.04],"text":"WHAT IT DOES: reads a 16-key keypad through eight pins and shows the number of the pressed\nkey in binary on four LEDs.\n\nHOW IT WORKS: the keys sit at the crossings of four column lines and four row lines, and\neach key is a switch between its column and its row. Pull-down resistors RP0 to RP3 (10 k)\nhold the rows at 0 V. U1 raises the columns CL0 to CL3 to 5 V one at a time, 50 us each,\nand after each it looks at the rows. K12 is held down, so while CL2 is high a path runs\nfrom CL2 through K12 to row 1 and pulls RW1 up to nearly 5 V. In every other step RW1\nstays low. U1 knows which column it was driving and which row went high, and works out the\nkey number as 4 x row + column = 4 x 1 + 2 = 6. It outputs that on Q0 to Q3 as binary\n0110, which lights the LEDs on Q1 and Q2.","explain":true},
+    {"kind":"text","at":[6.050000000000001,1.04],"text":"WHAT IT DOES: reads a 16-key keypad through eight pins and shows the number of the pressed\nkey in binary on four LEDs.\n\nHOW IT WORKS: the keys sit at the crossings of four column lines and four row lines, and\neach key is a switch between its column and its row. Pull-down resistors RP0 to RP3 (10 k)\nhold the rows at 0 V. U1 raises the columns CL0 to CL3 to 5 V one at a time, 50 us each,\nand after each it looks at the rows. K12 is held down, so while CL2 is high a path runs\nfrom CL2 through K12 to row 1 and pulls RW1 up to nearly 5 V. In every other step RW1\nstays low. U1 knows which column it was driving and which row went high, and works out the\nkey number as 4 x row + column = 4 x 1 + 2 = 6. It outputs that on Q0 to Q3 as binary\n0110, which lights the LEDs on Q1 and Q2.","explain":true},
     {"kind":"text","at":[35.76,1.04],"text":"WATCH: CL0 to CL3 take turns going high. RW1 pulses only along with CL2. Q1 and Q2 sit\nhigh at 4.6 V (8 mA in their LEDs) while Q0 and Q3 stay at 0 V.\n\nTRY: set K12 to open and K31 to closed (row 3, column 1). The number is 4 x 3 + 1 = 13,\nbinary 1101, so Q0, Q2 and Q3 light and Q1 goes out.","explain":true},
     {"kind":"text","at":[21.03,39.66],"text":"U1 drives the columns and\nreads the rows, then turns\nthe pair into a key number.","explain":true},
-    {"kind":"text","at":[63.1,22.36],"text":"The 10 k pull-downs\nkeep each row low\nuntil a pressed key\nconnects it to a\nhigh column.","explain":true},
+    {"kind":"text","at":[70.1,28.36],"text":"The 10 k pull-downs\nkeep each row low\nuntil a pressed key\nconnects it to a\nhigh column.","explain":true},
     {"kind":"text","at":[81.17,7.84],"text":"The four code\nLEDs, with 330\nohm resistors,\nshow the key\nnumber in\nbinary.","explain":true}
   ]
 }

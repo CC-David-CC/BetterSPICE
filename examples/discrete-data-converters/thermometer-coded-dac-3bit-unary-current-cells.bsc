@@ -16,16 +16,16 @@
     {"id":"GND4","type":"gnd","pins":[[26,16]]}
   ],
   "wires": [
-    [8,11,8,12], [11,14,12,14], [8,20,8,21], [18,11,19,11], [18,13,19,13], [18,15,19,15],
+    [12,14,8,14], [8,14,8,12], [8,12,8,11], [8,20,8,21], [18,11,19,11], [18,13,19,13], [18,15,19,15],
     [18,17,19,17], [22,10,22,12], [26,11,26,12], [38,12,40,12], [38,14,40,14], [38,16,40,16],
-    [38,18,40,18], [38,20,40,20], [52,12,54,12], [52,14,54,14], [52,16,54,16], [52,18,54,18],
-    [52,20,54,20], [38,28,40,28], [38,30,40,30], [38,32,40,32], [52,28,54,28], [52,30,54,30],
-    [38,40,40,40], [38,42,40,42], [52,40,54,40], [52,42,54,42], [38,50,40,50], [38,52,40,52],
-    [52,50,54,50], [52,52,54,52]
+    [39,18,38,18], [39,18,39,28], [39,18,40,18], [39,28,40,28], [38,20,40,20], [38,20,38,30],
+    [40,30,38,30], [52,12,54,12], [52,14,54,14], [52,16,54,16], [52,18,54,18], [52,20,54,20],
+    [38,32,40,32], [52,28,54,28], [52,30,54,30], [52,40,54,40], [54,40,54,30], [38,40,40,40],
+    [40,42,38,42], [38,42,38,49], [39,52,39,49], [39,52,40,52], [38,49,39,49], [52,42,54,42],
+    [38,50,40,50], [52,50,54,50], [52,52,54,52]
   ],
   "labels": [
     {"name":"CLK","at":[8,11]},
-    {"name":"CLK","at":[11,14]},
     {"name":"VCC","at":[8,20]},
     {"name":"Q0","at":[19,11]},
     {"name":"Q1","at":[19,13]},
@@ -43,17 +43,13 @@
     {"name":"T5","at":[54,16]},
     {"name":"T6","at":[54,18]},
     {"name":"T7","at":[54,20]},
-    {"name":"T1","at":[38,28]},
-    {"name":"T2","at":[38,30]},
     {"name":"T3","at":[38,32]},
     {"name":"OUT","at":[54,28]},
     {"name":"DUMP","at":[54,30]},
     {"name":"T4","at":[38,40]},
     {"name":"OUT","at":[38,42]},
-    {"name":"DUMP","at":[54,40]},
     {"name":"T5","at":[54,42]},
     {"name":"T6","at":[38,50]},
-    {"name":"OUT","at":[38,52]},
     {"name":"DUMP","at":[54,50]},
     {"name":"T7","at":[54,52]}
   ],
@@ -79,8 +75,8 @@
   ],
   "graphics": [
     {"kind":"text","at":[-5,29.2],"text":"WHAT IT DOES: turns a 3-bit code into a voltage, 0.1 V per count, using seven identical 1\nmA current cells instead of binary-weighted ones. Code N turns on exactly N cells, so the\noutput is N mA through 100 ohm: 0.1 V x N.\n\nHOW IT WORKS: the counter CNT gives a 3-bit code Q2 Q1 Q0, 0 to 7. The decoder sheet (a\nfew gates) turns it into a thermometer code: seven lines T1 to T7 where code N makes T1 to\nTN high and the rest low, like mercury in a thermometer. Each cell is a 1 mA current\nsource with two switches. When its T line is high the cell sends its current through RO\n(OUT); otherwise it sends it through RD (DUMP), where it is thrown away but keeps the load\non the sources constant (V dump = 0.7 V minus V out). Each step up in code adds exactly\none cell, so the output can never fall, and the big step from code 3 to 4 changes just one\ncell, where a binary DAC would flip three bits at once, so it glitches less.\n\nWATCH: V out climbs 0.1 V per ms from 0.1 V to 0.7 V (codes 1 to 7) and returns to 0 at\ncode 0, while V dump moves the other way. At code 3 only T1, T2 and T3 are high.\n\nTRY: set RO to 200 ohm. Each cell now gives 0.2 V and code 7 gives 1.4 V.","explain":true},
-    {"kind":"text","at":[-2.5,18.25],"text":"CNT counts the 1 kHz clock into a\n3-bit code Q0 (1s), Q1 (2s) and Q2\n(4s), from 0 to 7. The code goes\nto the decoder sheet.","explain":true},
-    {"kind":"text","at":[-2.8,8.75],"text":"RO and RD (100 ohm) turn current into\nvoltage. Cells sent to OUT flow\nthrough RO, so V out = 0.1 V x code;\nthe rest flows through RD.","explain":true},
+    {"kind":"text","at":[-3.5,18.25],"text":"CNT counts the 1 kHz clock into a\n3-bit code Q0 (1s), Q1 (2s) and Q2\n(4s), from 0 to 7. The code goes\nto the decoder sheet.","explain":true},
+    {"kind":"text","at":[-4.8,8.75],"text":"RO and RD (100 ohm) turn current into\nvoltage. Cells sent to OUT flow\nthrough RO, so V out = 0.1 V x code;\nthe rest flows through RD.","explain":true},
     {"kind":"text","at":[40.1,22.6],"text":"Decoder: turns Q2 Q1 Q0 into the thermometer\nlines T1 to T7.","explain":true}
   ]
 }

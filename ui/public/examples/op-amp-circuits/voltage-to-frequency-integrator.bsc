@@ -5,45 +5,44 @@
   "description": "An integrator fed from a 2 V reference ramps down at −Vin/(RC) = −2000 V/s; when it reaches about −4 V a comparator (with hysteresis) closes a reset switch that discharges C1, producing a sawtooth between roughly −4 V and −2 V whose frequency is proportional to the input voltage.",
   "sim": {"dt":0.000002,"speed":0.0008333333333333334,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.000004}},
   "parts": [
-    {"id":"VIN","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":2}},
-    {"id":"R1","type":"res","pins":[[12,22],[16,22]],"p":{"r":10000}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,23],[20,21],[26,22]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"C1","type":"cap","pins":[[21,11],[25,11]],"p":{"c":1e-7}},
-    {"id":"SW","type":"vswitch","pins":[[29,11],[33,11],[30,13],[32,13]],"p":{"von":2.5,"voff":2,"ron":20,"roff":1000000000000}},
-    {"id":"VCC","type":"vdc","pins":[[31,31],[31,35]],"p":{"v":5}},
-    {"id":"VTH","type":"vdc","pins":[[35,31],[35,35]],"p":{"v":3}},
-    {"id":"VEE","type":"vdc","pins":[[39,31],[39,35]],"p":{"v":5}},
-    {"id":"U2","type":"comparator","pins":[[32,23],[32,21],[38,22],[35,20],[35,24]],"p":{"tpd":1e-7,"hyst":2}},
-    {"id":"GND1","type":"gnd","pins":[[8,24]]},
-    {"id":"GND2","type":"gnd","pins":[[20,23]]},
-    {"id":"GND3","type":"gnd","pins":[[32,13]]},
-    {"id":"GND4","type":"gnd","pins":[[31,35]]},
-    {"id":"GND5","type":"gnd","pins":[[35,31]]},
-    {"id":"GND6","type":"gnd","pins":[[39,31]]}
+    {"id":"VIN","type":"vdc","pins":[[4,31],[4,35]],"p":{"v":2}},
+    {"id":"R1","type":"res","pins":[[8,31],[12,31]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[21,33],[21,31],[27,32]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"C1","type":"cap","pins":[[18,24],[22,24]],"p":{"c":1e-7}},
+    {"id":"SW","type":"vswitch","pins":[[18,19],[22,19],[19,21],[21,21]],"p":{"von":2.5,"voff":2,"ron":20,"roff":1000000000000}},
+    {"id":"VCC","type":"vdc","pins":[[44,40],[44,44]],"p":{"v":5}},
+    {"id":"VTH","type":"vdc","pins":[[27,37],[27,41]],"p":{"v":3}},
+    {"id":"VEE","type":"vdc","pins":[[48,40],[48,44]],"p":{"v":5}},
+    {"id":"U2","type":"comparator","pins":[[33,33],[33,31],[39,32],[36,30],[36,34]],"p":{"tpd":1e-7,"hyst":2}},
+    {"id":"GND1","type":"gnd","pins":[[4,35]]},
+    {"id":"GND2","type":"gnd","pins":[[21,33]]},
+    {"id":"GND3","type":"gnd","pins":[[21,21]]},
+    {"id":"GND4","type":"gnd","pins":[[44,44]]},
+    {"id":"GND5","type":"gnd","pins":[[27,37]]},
+    {"id":"GND6","type":"gnd","pins":[[48,40]]}
   ],
   "wires": [
-    [31,30,31,31], [35,19,35,20], [39,35,39,36], [35,24,35,25], [8,20,12,20], [12,20,12,22],
-    [35,35,37,35], [37,29,37,35], [31,29,37,29], [31,23,31,29], [31,23,32,23], [30,13,30,16],
-    [30,16,40,16], [40,16,40,22], [38,22,40,22], [26,22,27,22], [27,21,27,22], [27,21,32,21],
-    [27,9,27,11], [27,11,27,21], [27,9,34,9], [34,9,34,11], [33,11,34,11], [25,11,27,11],
-    [16,21,16,22], [16,21,19,21], [19,21,20,21], [19,11,19,13], [19,13,19,21], [19,11,21,11],
-    [19,13,28,13], [28,11,28,13], [28,11,29,11]
+    [4,31,8,31], [12,31,16,31], [16,31,21,31], [16,31,16,24], [16,24,16,19], [16,24,18,24],
+    [16,19,18,19], [22,24,30,24], [22,19,30,19], [27,32,30,32], [30,32,30,31], [30,31,30,24],
+    [30,24,30,19], [30,31,33,31], [27,41,33,41], [33,41,33,33], [36,30,36,29], [36,34,36,35],
+    [44,39,44,40], [48,44,48,45]
   ],
   "labels": [
-    {"name":"VCC","at":[31,30]},
-    {"name":"VCC","at":[35,19]},
-    {"name":"VEE","at":[39,36]},
-    {"name":"VEE","at":[35,25]},
-    {"name":"OUT","at":[26,22]},
-    {"name":"RESET","at":[30,13]}
+    {"name":"VCC","at":[36,29]},
+    {"name":"VCC","at":[44,39]},
+    {"name":"VEE","at":[36,35]},
+    {"name":"VEE","at":[48,45]},
+    {"name":"OUT","at":[27,32]},
+    {"name":"RESET","at":[19,21]},
+    {"name":"RESET","at":[39,32]}
   ],
   "probes": [
-    {"label":"V out","kind":"v","at":[26,22]},
-    {"label":"V reset","kind":"v","at":[30,13]}
+    {"label":"V out","kind":"v","at":[27,32]},
+    {"label":"V reset","kind":"v","at":[19,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[42,11],"text":"WHAT IT DOES: turns a DC voltage into a sawtooth wave whose frequency is proportional to\nthat voltage. With VIN at 2 V, OUT repeats about 970 times a second; at 4 V it repeats\nabout twice as fast.\n\nHOW IT WORKS: VIN pushes a current of VIN/R1 = 0.2 mA through R1 into the integrator (U1\nwith C1). The current charges C1, and OUT falls at a steady rate of I/C = 2 V per\nmillisecond (-2000 V/s). U2 watches OUT against a reference of -3 V with hysteresis (a\ngap between its trip points, so it does not chatter). When OUT falls to about -4 V, U2's\noutput goes high and closes SW, which discharges C1 through 20 ohm, so OUT jumps back\nup. U2 keeps SW closed until OUT has risen to about -2 V, and then opens it, and the\nramp starts again. Each cycle is therefore a 2 V fall (from -2 V to -4 V). A bigger VIN\ncharges C1 faster, so the 2 V fall takes less time and the cycles come more often:\nfrequency is proportional to VIN.\n\nWATCH: V out is a sawtooth between about -2 V and -4 V (the first ramp starts from 0 V,\nso it is longer). V reset pulses high briefly at the bottom of each ramp. The period is\nabout 1.03 ms.\n\nTRY: set VIN to 4 V. The ramp is twice as steep, the period halves to about 0.52 ms, and\nthe frequency doubles to about 1.9 kHz.","explain":true},
-    {"kind":"text","at":[10.5,15.2],"text":"R1 turns VIN into a current\nand C1 collects it: that is an\nintegrator, so OUT ramps down\nat a rate proportional to VIN.","explain":true},
-    {"kind":"text","at":[42,26],"text":"U2 closes SW at the bottom of\neach ramp to empty C1. Its\nhysteresis keeps SW closed\nuntil OUT is back near -2 V.","explain":true}
+    {"kind":"text","at":[2,1],"text":"WHAT IT DOES: turns a DC voltage into a sawtooth wave whose frequency is proportional to\nthat voltage. With VIN at 2 V, OUT repeats about 970 times a second; at 4 V it repeats\nabout twice as fast.\n\nHOW IT WORKS: VIN pushes a current of VIN/R1 = 0.2 mA through R1 into the integrator (U1\nwith C1). The current charges C1, and OUT falls at a steady rate of I/C = 2 V per\nmillisecond (-2000 V/s). U2 watches OUT against a reference of -3 V with hysteresis (a\ngap between its trip points, so it does not chatter). When OUT falls to about -4 V, U2's\noutput goes high and closes SW, which discharges C1 through 20 ohm, so OUT jumps back\nup. U2 keeps SW closed until OUT has risen to about -2 V, and then opens it, and the\nramp starts again. Each cycle is therefore a 2 V fall (from -2 V to -4 V). A bigger VIN\ncharges C1 faster, so the 2 V fall takes less time and the cycles come more often:\nfrequency is proportional to VIN.\n\nWATCH: V out is a sawtooth between about -2 V and -4 V (the first ramp starts from 0 V,\nso it is longer). V reset pulses high briefly at the bottom of each ramp. The period is\nabout 1.03 ms.\n\nTRY: set VIN to 4 V. The ramp is twice as steep, the period halves to about 0.52 ms, and\nthe frequency doubles to about 1.9 kHz.","explain":true},
+    {"kind":"text","at":[4,48],"text":"R1 turns VIN into a current\nand C1 collects it: that is an\nintegrator, so OUT ramps down\nat a rate proportional to VIN.","explain":true},
+    {"kind":"text","at":[30,48],"text":"U2 closes SW at the bottom of\neach ramp to empty C1. Its\nhysteresis keeps SW closed\nuntil OUT is back near -2 V.","explain":true}
   ]
 }

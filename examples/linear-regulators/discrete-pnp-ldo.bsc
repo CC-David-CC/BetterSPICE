@@ -5,45 +5,42 @@
   "description": "An op-amp compares half the output with a 1.65 V reference and drives a PNP pass transistor (collector to the output, not an emitter follower), giving 3.3 V with a dropout of about 50 mV at 100 mA. The input ramps between 3 V and 5.5 V: the op-amp runs from the input, so it must be rated for it (5 V CMOS op-amps stop at 5.5 V); below about 3.35 V in, the output tracks the input. The 1 Ω ESR of C1 adds the zero that keeps the loop stable (about 65° phase margin); with an ideal 0 Ω ceramic the margin is 1 to 2° and the output rings. Give U1 an op-amp model, not a comparator.",
   "sim": {"dt":0.0001,"speed":0.004,"vRange":8,"simulate":{"stop":0.04,"maxStep":0.0002}},
   "parts": [
-    {"id":"V1","type":"vfunc","pins":[[8,16],[8,20]],"p":{"wave":"triangle","freq":25,"vpp":2.5,"levels":"custom","offset":4.25}},
-    {"id":"VR","type":"vdc","pins":[[8,26],[8,30]],"p":{"v":1.65}},
-    {"id":"U1","type":"opamp","variant":"5pin","pins":[[12,19],[12,17],[18,18],[15,16],[15,20]],"p":{"gain":100000,"gbw":1000000,"slew":500000,"rail":0.05}},
-    {"id":"RD","type":"res","pins":[[13,9],[17,9]],"p":{"r":470}},
-    {"id":"Q1","type":"pnp","pins":[[25,16],[22,18],[25,20]],"p":{"is":1.41e-15,"bf":100,"br":4.977,"vaf":18.7,"cje":8.06e-12,"cjc":4.95e-12}},
-    {"id":"RF1","type":"res","pins":[[22,9],[26,9]],"p":{"r":10000}},
-    {"id":"RF2","type":"res","pins":[[24,26],[24,30]],"p":{"r":10000}},
-    {"id":"C1","type":"cap","pins":[[28,26],[28,30]],"p":{"c":0.00001,"esr":1}},
-    {"id":"RL","type":"res","pins":[[32,26],[32,30]],"p":{"r":33}},
-    {"id":"GND1","type":"gnd","pins":[[8,20]]},
-    {"id":"GND2","type":"gnd","pins":[[8,30]]},
-    {"id":"GND3","type":"gnd","pins":[[15,20]]},
-    {"id":"GND4","type":"gnd","pins":[[24,30]]},
-    {"id":"GND5","type":"gnd","pins":[[28,30]]},
-    {"id":"GND6","type":"gnd","pins":[[32,30]]}
+    {"id":"V1","type":"vfunc","pins":[[4,20],[4,24]],"p":{"wave":"triangle","freq":25,"vpp":2.5,"levels":"custom","offset":4.25}},
+    {"id":"VR","type":"vdc","pins":[[8,27],[8,31]],"p":{"v":1.65}},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[15,29],[15,27],[21,28],[18,26],[18,30]],"p":{"gain":100000,"gbw":1000000,"slew":500000,"rail":0.05}},
+    {"id":"RD","type":"res","pins":[[23,28],[27,28]],"p":{"r":470}},
+    {"id":"Q1","type":"pnp","pins":[[33,30],[30,28],[33,26]],"p":{"is":1.41e-15,"bf":100,"br":4.977,"vaf":18.7,"cje":8.06e-12,"cjc":4.95e-12}},
+    {"id":"RF1","type":"res","pins":[[37,34],[37,38]],"p":{"r":10000}},
+    {"id":"RF2","type":"res","pins":[[37,38],[37,42]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[41,34],[41,38]],"p":{"c":0.00001,"esr":1}},
+    {"id":"RL","type":"res","pins":[[45,34],[45,38]],"p":{"r":33}},
+    {"id":"GND1","type":"gnd","pins":[[4,24]]},
+    {"id":"GND2","type":"gnd","pins":[[8,31]]},
+    {"id":"GND3","type":"gnd","pins":[[18,30]]},
+    {"id":"GND4","type":"gnd","pins":[[37,42]]},
+    {"id":"GND5","type":"gnd","pins":[[41,38]]},
+    {"id":"GND6","type":"gnd","pins":[[45,38]]}
   ],
   "wires": [
-    [8,26,10,26], [10,17,10,26], [10,17,12,17], [18,18,19,18], [19,14,19,18], [13,14,19,14],
-    [13,9,13,14], [17,9,20,9], [20,9,20,18], [20,18,22,18], [8,15,8,16], [8,15,11,15],
-    [11,15,15,15], [15,15,15,16], [11,7,11,15], [11,7,28,7], [28,7,28,20], [25,20,28,20],
-    [25,15,25,16], [22,15,25,15], [22,9,22,15], [25,16,26,16], [26,16,26,26], [26,26,28,26],
-    [28,26,32,26], [11,19,12,19], [11,19,11,26], [11,26,24,26], [24,25,24,26], [24,25,27,25],
-    [27,9,27,25], [26,9,27,9]
+    [4,20,18,20], [18,20,33,20], [18,20,18,26], [33,20,33,26], [8,27,15,27], [21,28,23,28],
+    [27,28,30,28], [33,30,33,32], [33,32,37,32], [37,32,41,32], [41,32,45,32], [37,32,37,34],
+    [41,32,41,34], [45,32,45,34], [37,38,14,38], [14,38,14,29], [14,29,15,29]
   ],
   "labels": [
-    {"name":"IN","at":[8,16]},
-    {"name":"OUT","at":[25,16]},
-    {"name":"DRIVE","at":[18,18]}
+    {"name":"IN","at":[4,20]},
+    {"name":"OUT","at":[33,30]},
+    {"name":"DRIVE","at":[21,28]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,16]},
-    {"label":"V out","kind":"v","at":[25,16]},
-    {"label":"V drive","kind":"v","at":[18,18]}
+    {"label":"V in","kind":"v","at":[4,20]},
+    {"label":"V out","kind":"v","at":[33,30]},
+    {"label":"V drive","kind":"v","at":[21,28]}
   ],
   "graphics": [
-    {"kind":"text","at":[29,7],"text":"WHAT IT DOES: turns a supply that wanders between 3 V and 5.5 V\ninto a steady 3.3 V at 100 mA, and keeps regulating until IN is\nonly about 50 mV above OUT.\n\nHOW IT WORKS: RF1 and RF2 (10k each) feed half of OUT back to\nU1, which compares it with VR (1.65 V) and drives the base of\nthe PNP transistor Q1 through RD. If OUT is too high, the half\nis above 1.65 V, U1's output rises, Q1's base current falls, Q1\ncarries less and OUT drops. If OUT is too low, U1's output\nfalls, Q1 gets more base current and OUT rises. OUT settles\nwhere half of it equals 1.65 V: 3.3 V. Q1's collector is the\noutput (not its emitter), so it can saturate and the dropout is\ntens of millivolts instead of a Vbe.\n\nWATCH: once IN is above 3.4 V, V out stays at 3.30 V while V\ndrive climbs from 0.27 V (Q1 hard on) to 4.2 V at IN = 5.5 V as\nQ1 needs less base current. Below that OUT follows IN, 52 mV\nlower.\n\nTRY: set RF1 to 5k: the half becomes two thirds of OUT, so OUT =\n1.65 x 15k/10k = 2.475 V.","explain":true},
-    {"kind":"text","at":[7,32],"text":"V1 sweeps IN from 3 V to 5.5 V and back, 25\ntimes a second. U1 is powered from IN too.","explain":true},
-    {"kind":"text","at":[14,22],"text":"RF1 and RF2 (10k each) give\nU1 half of OUT to compare\nwith VR.","explain":true},
-    {"kind":"text","at":[13,27],"text":"U1 drives Q1's base through RD\n(470 ohm). Q1's collector goes to\nOUT.","explain":true},
-    {"kind":"text","at":[34,26],"text":"C1 (10 uF, 1 ohm ESR) steadies\nthe loop. RL (33 ohm) draws\n100 mA.","explain":true}
+    {"kind":"text","at":[2,1],"text":"WHAT IT DOES: turns a supply that wanders between 3 V and 5.5 V\ninto a steady 3.3 V at 100 mA, and keeps regulating until IN is\nonly about 50 mV above OUT.\n\nHOW IT WORKS: RF1 and RF2 (10k each) feed half of OUT back to\nU1, which compares it with VR (1.65 V) and drives the base of\nthe PNP transistor Q1 through RD. If OUT is too high, the half\nis above 1.65 V, U1's output rises, Q1's base current falls, Q1\ncarries less and OUT drops. If OUT is too low, U1's output\nfalls, Q1 gets more base current and OUT rises. OUT settles\nwhere half of it equals 1.65 V: 3.3 V. Q1's collector is the\noutput (not its emitter), so it can saturate and the dropout is\ntens of millivolts instead of a Vbe.\n\nWATCH: once IN is above 3.4 V, V out stays at 3.30 V while V\ndrive climbs from 0.27 V (Q1 hard on) to 4.2 V at IN = 5.5 V as\nQ1 needs less base current. Below that OUT follows IN, 52 mV\nlower.\n\nTRY: set RF1 to 5k: the half becomes two thirds of OUT, so OUT =\n1.65 x 15k/10k = 2.475 V.","explain":true},
+    {"kind":"text","at":[2,40],"text":"V1 sweeps IN from 3 V to 5.5 V and back, 25\ntimes a second. U1 is powered from IN too.","explain":true},
+    {"kind":"text","at":[18,40],"text":"RF1 and RF2 (10k each) give\nU1 half of OUT to compare\nwith VR.","explain":true},
+    {"kind":"text","at":[34,40],"text":"U1 drives Q1's base through RD\n(470 ohm). Q1's collector goes to\nOUT.","explain":true},
+    {"kind":"text","at":[50,36],"text":"C1 (10 uF, 1 ohm ESR) steadies\nthe loop. RL (33 ohm) draws\n100 mA.","explain":true}
   ]
 }

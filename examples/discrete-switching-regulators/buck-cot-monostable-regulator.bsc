@@ -40,14 +40,14 @@
     {"id":"GND15","type":"gnd","pins":[[42,49]]}
   ],
   "wires": [
-    [8,8,8,9], [16,8,16,9], [49,33,49,34], [8,17,8,18], [15,33,15,34], [25,35,26,35],
-    [25,37,26,37], [36,26,36,27], [42,17,42,18], [12,11,13,11], [52,36,53,36], [38,39,39,39],
-    [45,35,46,35], [8,45,10,45], [10,45,10,47], [10,47,12,47], [45,37,46,37], [45,37,45,45],
-    [42,45,45,45], [16,13,16,14], [16,14,16,18], [15,18,16,18], [16,14,22,14], [22,11,22,14],
-    [8,27,10,27], [10,27,10,37], [10,37,12,37], [18,36,19,36], [19,36,19,41], [12,41,19,41],
-    [12,41,12,45], [34,22,34,27], [34,22,42,22], [42,22,42,34], [32,25,32,27], [32,25,41,25],
-    [41,25,41,27], [40,27,41,27], [40,27,40,38], [40,38,42,38], [18,47,20,47], [20,33,20,47],
-    [20,33,26,33], [20,31,22,31], [20,25,20,31], [6,25,11,25], [11,25,20,25], [6,25,6,52],
+    [8,8,8,9], [16,8,16,9], [49,33,49,34], [8,17,8,18], [15,33,15,34], [25,35,26,35], [25,37,26,37],
+    [36,26,36,27], [42,17,42,18], [12,11,13,11], [52,36,53,36], [44,35,44,39], [44,35,46,35],
+    [39,39,44,39], [39,39,38,39], [8,45,10,45], [10,45,10,47], [10,47,12,47], [45,37,46,37],
+    [45,37,45,45], [42,45,45,45], [16,13,16,14], [16,14,16,18], [15,18,16,18], [16,14,22,14],
+    [22,11,22,14], [8,27,10,27], [10,27,10,37], [10,37,12,37], [18,36,19,36], [19,36,19,41],
+    [12,41,19,41], [12,41,12,45], [34,22,34,27], [34,22,42,22], [42,22,42,34], [32,25,32,27],
+    [32,25,41,25], [41,25,41,27], [40,27,41,27], [40,27,40,38], [40,38,42,38], [18,47,20,47],
+    [20,33,20,47], [20,33,26,33], [20,31,22,31], [20,25,20,31], [6,25,11,25], [11,25,20,25], [6,25,6,52],
     [6,52,24,52], [24,45,24,52], [22,45,24,45], [11,25,11,35], [11,35,12,35], [26,11,26,18],
     [24,18,26,18], [26,18,32,18], [22,18,24,18], [22,18,22,27], [12,49,12,53], [12,53,58,53],
     [58,32,58,53], [41,32,58,32], [41,32,41,33], [38,33,41,33]
@@ -65,7 +65,6 @@
     {"name":"GATE","at":[12,11]},
     {"name":"GATE","at":[53,36]},
     {"name":"QM","at":[39,39]},
-    {"name":"QM","at":[45,35]},
     {"name":"OUT","at":[26,11]},
     {"name":"SW","at":[16,13]},
     {"name":"TRIG","at":[18,47]}
@@ -80,7 +79,7 @@
   "graphics": [
     {"kind":"text","at":[59.4,8],"text":"WHAT IT DOES: turns 12 V into a\nsteady 5 V with no clock and no\nerror amplifier. Whenever the output\nhas sagged below 5 V it fires one\nswitching pulse of fixed length\n(constant on-time), which tops it up\nagain.","explain":true},
     {"kind":"text","at":[59.4,14],"text":"HOW IT WORKS: R1 and R2 halve OUT, and comparator U1 raises TRIG when that half\nfalls under 2.5 V, meaning OUT is under 5 V. TRIG starts U2, a one-shot (a timer\nthat makes one pulse of fixed length each time it is triggered, here 2.16 us set\nby RT and CT). U3 turns that pulse into a gate drive for M1, a P-channel switch,\nwhich conducts while its gate is pulled below its 12 V source. While M1 is on,\nSW sits at 12 V, the 7 V across L1 ramps its current up, the extra current\ncharges C1 and OUT rises above 5 V. When the pulse ends M1 turns off, D1 takes\nover L1's current, that current falls as it feeds the load, and OUT sags. When\nit crosses 5 V again TRIG fires and the cycle repeats. The pulse length never\nchanges; the gap between pulses is whatever the output needs. In steady state\nthe average of SW must equal 5 V, which forces the pulse to be a bit over 5/12\nof each period (43.6 % measured, the rest is lost in the parts), so the period\ncomes out at 4.96 us, 202 kHz.\n\nWATCH: V sw is high for 2.16 us of every 4.96 us. I L1 is a triangle between\n0.84 A and 1.16 A around the 1 A load. V out never goes below 4.998 V, because 5\nV is the trigger: all of its 32 mV ripple lies above that line.\n\nTRY: set CT to 940 pF. The pulse doubles to 4.3 us, the frequency halves to 102\nkHz, the I L1 swing doubles to 0.63 A peak to peak and the V out ripple to 62\nmV. Changing the load to 2.5 ohm instead leaves the frequency near 205 kHz,\nbecause the on-time and the 12 V to 5 V ratio fix it, not the load.","explain":true},
-    {"kind":"text","at":[11.5,26.5],"text":"R1 and R2 halve OUT so it\ncan be compared with the 2.5\nV reference. U1 goes high\nwhen the half is below 2.5\nV, so OUT below 5 V. This is\nthe only feedback the\nregulator has.","explain":true},
+    {"kind":"text","at":[-2.5,19.5],"text":"R1 and R2 halve OUT so it\ncan be compared with the 2.5\nV reference. U1 goes high\nwhen the half is below 2.5\nV, so OUT below 5 V. This is\nthe only feedback the\nregulator has.","explain":true},
     {"kind":"text","at":[6,54],"text":"GE only lets TRIG through once EN has\ngone high at start-up, and only while\nthe one-shot is idle (nQ high), so a\ntrigger that arrives in the middle of a\npulse cannot stretch it.","explain":true},
     {"kind":"text","at":[44,28],"text":"U2 turns each trigger into one\npulse of fixed length: 0.45xRTxCT\n= 2.1 us (2.16 us measured),\nwhatever the load.","explain":true},
     {"kind":"text","at":[37,54],"text":"M1 is a P-channel switch: it conducts only\nwhen its gate is pulled below its 12 V\nsource. U3 therefore swings GATE between 0 V\n(pulse high, M1 on) and 12 V (M1 off).","explain":true},

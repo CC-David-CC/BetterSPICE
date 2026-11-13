@@ -16,12 +16,13 @@
     {"id":"GND4","type":"gnd","pins":[[8,43]]}
   ],
   "wires": [
-    [8,20,8,21], [8,29,8,30], [8,38,8,39], [18,11,19,11], [18,13,19,13], [18,15,19,15],
-    [18,17,19,17], [8,12,10,12], [10,12,10,14], [10,14,12,14], [31,13,33,13], [31,15,33,15],
-    [31,17,33,17], [45,13,47,13], [45,15,47,15], [45,17,47,17], [54,13,56,13], [54,15,56,15],
-    [54,17,56,17], [68,13,70,13], [68,15,70,15], [68,17,70,17], [68,19,70,19], [31,27,33,27],
-    [31,29,33,29], [31,31,33,31], [31,33,33,33], [45,27,47,27], [45,29,47,29], [45,31,47,31],
-    [54,27,56,27], [54,29,56,29], [54,31,56,31], [68,27,70,27], [68,29,70,29], [68,31,70,31]
+    [8,20,8,21], [8,29,8,30], [8,38,8,39], [18,11,19,11], [18,13,19,13], [18,15,19,15], [18,17,19,17],
+    [8,12,10,12], [10,12,10,14], [10,14,12,14], [31,13,33,13], [31,15,33,15], [31,17,33,17],
+    [45,13,47,13], [45,15,47,15], [47,15,49,15], [49,27,45,27], [49,27,49,15], [45,17,47,17],
+    [54,13,56,13], [54,15,56,15], [54,17,56,17], [68,13,70,13], [68,15,70,15], [70,17,73,17],
+    [70,17,68,17], [73,17,73,29], [68,29,73,29], [70,19,72,19], [70,19,68,19], [72,19,72,31],
+    [72,31,68,31], [31,27,33,27], [31,29,33,29], [31,31,33,31], [31,33,33,33], [45,29,47,29],
+    [45,31,47,31], [56,31,47,31], [54,27,56,27], [54,29,56,29], [68,27,70,27]
   ],
   "labels": [
     {"name":"OP0","at":[8,20]},
@@ -48,15 +49,11 @@
     {"name":"K2","at":[31,29]},
     {"name":"Y2","at":[31,31]},
     {"name":"OP1","at":[31,33]},
-    {"name":"OP0","at":[47,27]},
     {"name":"VCC","at":[47,29]},
     {"name":"K3","at":[47,31]},
     {"name":"VCC","at":[54,27]},
     {"name":"B3","at":[54,29]},
-    {"name":"K3","at":[54,31]},
-    {"name":"Y3","at":[70,27]},
-    {"name":"OP1","at":[70,29]},
-    {"name":"OP0","at":[70,31]}
+    {"name":"Y3","at":[70,27]}
   ],
   "probes": [
     {"label":"B0","kind":"v","at":[19,11]},
@@ -77,7 +74,7 @@
     {"id":"S4","name":"Bit 3","at":[56,25],"size":[12,8],"pins":[{"name":"VCC","side":"l","offset":2},{"name":"B3","side":"l","offset":4},{"name":"K3","side":"l","offset":6},{"name":"Y3","side":"r","offset":2},{"name":"OP1","side":"r","offset":4},{"name":"OP0","side":"r","offset":6}],"doc":{"bsc":1,"name":"Bit 3","category":"Gate-level logic","description":"Each bit slice computes A and B, A or B, A xor B and the full-adder sum in parallel, and a 74HC151 multiplexer (eight-to-one, used as four-to-one) picks the result named by the two operation bits OP1 OP0: 00 AND, 01 OR, 10 XOR, 11 ADD. A is fixed at 1010; B counts 0 to 15 while the operation steps through all four, 64 combinations in all (16 ms per operation, 64 ms run).","sim":{},"parts":[{"id":"F3X1","type":"gate","variant":"xor2","pins":[[8,23],[8,25],[14,24]]},{"id":"F3A1","type":"gate","variant":"and2","pins":[[8,32],[8,34],[14,33]]},{"id":"F3X2","type":"gate","variant":"xor2","pins":[[18,23],[18,25],[24,24]]},{"id":"F3A2","type":"gate","variant":"and2","pins":[[18,32],[18,34],[24,33]]},{"id":"F3O","type":"gate","variant":"or2","pins":[[28,23],[28,25],[34,24]]},{"id":"OR3","type":"gate","variant":"or2","pins":[[38,23],[38,25],[44,24]]},{"id":"MX3","type":"logic","variant":"151","pins":[[48,13],[48,15],[48,17],[48,19],[54,23],[54,25],[48,21],[51,39],[48,23],[48,25],[48,27],[48,29],[48,31],[48,33],[48,35],[51,9]]},{"id":"GND1","type":"gnd","pins":[[48,21]]},{"id":"GND2","type":"gnd","pins":[[51,39]]},{"id":"GND3","type":"gnd","pins":[[48,23]]},{"id":"GND4","type":"gnd","pins":[[48,29]]},{"id":"GND5","type":"gnd","pins":[[48,31]]},{"id":"GND6","type":"gnd","pins":[[48,33]]},{"id":"GND7","type":"gnd","pins":[[48,35]]}],"wires":[[7,23,8,23],[7,32,8,32],[37,23,38,23],[51,8,51,9],[7,25,8,25],[7,34,8,34],[37,25,38,25],[17,25,18,25],[17,34,18,34],[34,24,35,24],[54,23,55,23],[54,25,55,25],[47,25,48,25],[47,27,48,27],[44,24,45,24],[45,17,45,24],[45,17,48,17],[24,33,28,33],[28,25,28,33],[24,24,25,24],[25,13,25,24],[25,13,48,13],[14,33,15,33],[15,31,15,33],[15,31,26,31],[26,23,26,31],[26,23,28,23],[28,19,28,23],[28,19,48,19],[14,24,15,24],[15,23,15,24],[15,23,18,23],[15,22,15,23],[2,22,15,22],[2,22,2,26],[2,26,18,26],[18,26,18,32],[18,15,18,23],[18,15,48,15]],"labels":[{"name":"VCC","at":[7,23]},{"name":"VCC","at":[7,32]},{"name":"VCC","at":[37,23]},{"name":"VCC","at":[51,8]},{"name":"B3","at":[7,25]},{"name":"B3","at":[7,34]},{"name":"B3","at":[37,25]},{"name":"K3","at":[17,25]},{"name":"K3","at":[17,34]},{"name":"K4","at":[35,24]},{"name":"Y3","at":[55,23]},{"name":"NW3","at":[55,25]},{"name":"OP1","at":[47,25]},{"name":"OP0","at":[47,27]}],"probes":[],"ports":[{"name":"VCC","at":[7,23]},{"name":"B3","at":[7,25]},{"name":"K3","at":[17,25]},{"name":"Y3","at":[55,23]},{"name":"OP1","at":[47,25]},{"name":"OP0","at":[47,27]}],"graphics":[{"kind":"text","at":[2,5.9],"text":"WHAT IT DOES: bit 3, the top bit of\nthe ALU. A3 is wired to 1, B3 comes\nfrom the counter, and K3 is the\ncarry arriving from bit 2. It gives\nY3. The carry out of this bit, K4,\nhas no destination.\n\nHOW IT WORKS: the same slice as the\nothers, with A tied to VCC: F3A1 (A\nand B), OR3 (A or B), F3X1 (A xor B)\nand F3X2 (the sum, adding K3) feed\nMX3, which passes one to Y3 under\nOP1 OP0. F3A2 and F3O make K4.\nExample: B = 0110 with ADD. B3=0 and\nA3=1, so A xor B = 1. K3 is 1, so\nthe sum is 1 xor 1 = 0 and Y3=0. The\ncarry K4 is 1, but it is dropped:\nthat is why 1010 + 0110 reads 0000\ninstead of 10000. Measured at 5.1\nms: Y3 0 V.","explain":true},{"kind":"text","at":[44,41],"text":"MX3 (right): picks the answer named by\nOP1 OP0. Its D4 to D7 inputs are\ngrounded and unused.","explain":true},{"kind":"text","at":[30,30],"text":"F3A1 / OR3 / F3X1 give D0 / D1 / D2.\nF3X2 gives the sum D3. F3A2 and F3O make\nthe carry K4, which is not used.","explain":true}]}}
   ],
   "graphics": [
-    {"kind":"text","at":[14,40],"text":"WHAT IT DOES: a 4-bit arithmetic-logic unit, the part of a\nprocessor that does arithmetic and logic on words. It combines\nthe word A (fixed at 1010) with B (a counter stepping through\nthe numbers) using the operation chosen by OP1 OP0: 00 AND, 01\nOR, 10 XOR, 11 ADD. The result is Y3..Y0.\n\nHOW IT WORKS: the four Bit boxes are identical slices, one per\nbit. Inside each, gates work out all four possible answers for\nthat bit at the same moment, and a multiplexer (a selector) lets\nonly the one named by OP1 OP0 through to Y. Only ADD needs the\nneighbouring bit: each slice sends its carry up to the next (K1,\nK2, K3), so the sum builds from the right. Take B = 0110 (six)\nagainst A = 1010: AND gives 0010, OR gives 1110, XOR gives 1100,\nand ADD gives 10000, of which only the low four bits, 0000, are\nkept because the carry out of bit 3 has nowhere to go.","explain":true},
+    {"kind":"text","at":[13,40],"text":"WHAT IT DOES: a 4-bit arithmetic-logic unit, the part of a\nprocessor that does arithmetic and logic on words. It combines\nthe word A (fixed at 1010) with B (a counter stepping through\nthe numbers) using the operation chosen by OP1 OP0: 00 AND, 01\nOR, 10 XOR, 11 ADD. The result is Y3..Y0.\n\nHOW IT WORKS: the four Bit boxes are identical slices, one per\nbit. Inside each, gates work out all four possible answers for\nthat bit at the same moment, and a multiplexer (a selector) lets\nonly the one named by OP1 OP0 through to Y. Only ADD needs the\nneighbouring bit: each slice sends its carry up to the next (K1,\nK2, K3), so the sum builds from the right. Take B = 0110 (six)\nagainst A = 1010: AND gives 0010, OR gives 1110, XOR gives 1100,\nand ADD gives 10000, of which only the low four bits, 0000, are\nkept because the carry out of bit 3 has nowhere to go.","explain":true},
     {"kind":"text","at":[34.48,40],"text":"WATCH: the counter makes B step every ms (B=0001 at 0.1 ms),\nwhile OP1 OP0 change every 16 ms, once per pass of B through 16\nvalues: ADD from 0 to 16 ms, XOR from 16 to 32, OR from 32 to\n48, AND from 48 to 64. When B is six (at 5.1, 21.1, 37.1 and\n53.1 ms) Y3..Y0 reads 0000, 1100, 1110, 0010, as worked out\nabove.","explain":true},
     {"kind":"text","at":[33,21],"text":"Bit 0: A0 is 0, and there is no carry coming in.\nIts carry out K1 is therefore always 0 here.","explain":true},
     {"kind":"text","at":[56,22.5],"text":"Bit 1: A1 is 1. It takes the carry K1 from bit 0\nand passes K2 on.","explain":true},

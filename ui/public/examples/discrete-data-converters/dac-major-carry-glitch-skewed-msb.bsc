@@ -26,23 +26,22 @@
     {"id":"GND4","type":"gnd","pins":[[24,31]]}
   ],
   "wires": [
-    [8,17,8,18], [11,23,12,23], [8,26,8,27], [18,20,19,20], [30,11,31,11], [18,22,19,22],
-    [30,23,31,23], [18,24,19,24], [38,11,39,11], [18,26,19,26], [12,11,13,11], [46,22,47,22],
-    [46,20,46,22], [46,20,54,20], [54,20,54,23], [53,23,54,23], [17,11,20,11], [20,11,21,11],
-    [20,11,20,18], [20,18,22,18], [35,23,35,29], [35,29,39,29], [35,29,35,34], [43,23,43,24],
-    [43,24,45,24], [45,24,47,24], [45,24,45,34], [43,34,45,34], [27,11,28,11], [28,11,28,13],
-    [28,13,39,13], [39,13,39,23], [43,11,43,14], [37,14,43,14], [37,14,37,25], [37,25,43,25],
-    [43,25,43,29], [43,29,43,31], [39,31,43,31], [39,31,39,34], [35,11,35,14], [25,14,35,14],
-    [25,14,25,24], [25,24,31,24], [31,24,31,34], [24,24,25,24], [24,24,24,27]
+    [8,17,8,18], [11,23,12,23], [11,17,11,23], [11,17,8,17], [8,26,8,27], [18,20,19,20], [30,11,31,11],
+    [18,22,19,22], [19,22,19,21], [31,23,26,23], [26,23,26,21], [19,21,26,21], [18,24,19,24],
+    [38,11,39,11], [18,26,19,26], [12,11,13,11], [46,22,47,22], [46,20,46,22], [46,20,54,20],
+    [54,20,54,23], [53,23,54,23], [17,11,20,11], [20,11,21,11], [20,11,20,18], [20,18,22,18],
+    [35,23,35,29], [35,29,39,29], [35,29,35,34], [43,23,43,24], [43,24,45,24], [45,24,47,24],
+    [45,24,45,34], [43,34,45,34], [27,11,28,11], [36,10,36,23], [36,10,28,10], [28,10,28,11],
+    [39,23,36,23], [43,11,43,14], [37,14,43,14], [37,14,37,25], [37,25,43,25], [43,25,43,29],
+    [43,29,43,31], [39,31,43,31], [39,31,39,34], [35,11,35,14], [25,14,35,14], [25,14,25,24],
+    [25,24,31,24], [31,24,31,34], [24,24,25,24], [24,24,24,27]
   ],
   "labels": [
     {"name":"CLK","at":[8,17]},
-    {"name":"CLK","at":[11,23]},
     {"name":"VCC","at":[8,26]},
     {"name":"B0","at":[19,20]},
     {"name":"B0","at":[30,11]},
     {"name":"B1","at":[19,22]},
-    {"name":"B1","at":[30,23]},
     {"name":"B2","at":[19,24]},
     {"name":"B2","at":[38,11]},
     {"name":"B3","at":[19,26]},
@@ -57,7 +56,7 @@
   ],
   "graphics": [
     {"kind":"text","at":[3,-1],"text":"WHAT IT DOES: shows a flaw of real DACs: when the code goes from 7 to 8 every bit flips at\nonce, and a late bit makes the output spike to a wrong value. The 8s bit is slowed on\npurpose.\n\nHOW IT WORKS: CNT counts 0 to 15 at 10 kHz. B0 to B2 go straight to the R-2R ladder, where\neach bit adds a share of 5 V (0.3125 V for the 1s bit, double for each next bit), so VDAC\nis a staircase. B3 detours through RD, CD and Schmitt buffer BD (snaps cleanly between 0\nand 1), arriving about 4 us late. At 7 (0111) to 8 (1000) the ladder sees 0000 for 4 us,\nso VDAC drops from 2.19 V to 0 V before reaching 2.5 V.\n\nWATCH: at 700 us VDAC falls to 0 V; B3D follows 4.1 us later and VDAC jumps to 2.5 V.\n\nTRY: set RD to 1 ohm. The delay shrinks to 17 ns and the dip to only 1.8 V.","explain":true},
-    {"kind":"text","at":[4,12.5],"text":"B3 takes a deliberate detour. RD and CD (10\nkohm and 470 pF) slow its edge, and the\nSchmitt buffer BD turns the slow slope into\na clean edge, B3D, about 4 us late. This\nimitates a DAC whose bits do not switch\ntogether.","explain":true},
+    {"kind":"text","at":[-1,11.5],"text":"B3 takes a deliberate detour. RD and CD (10\nkohm and 470 pF) slow its edge, and the\nSchmitt buffer BD turns the slow slope into\na clean edge, B3D, about 4 us late. This\nimitates a DAC whose bits do not switch\ntogether.","explain":true},
     {"kind":"text","at":[11.5,29],"text":"CNT counts clock pulses and\nshows the count as four\nbits: B0 (1s) to B3 (8s).","explain":true},
     {"kind":"text","at":[44.2,11.6],"text":"The R-2R ladder: each bit drives\na 20k leg (RL), and 10k links\n(RS) pass the result along to\nthe output. Every bit counts\nhalf as much as the next one,\nwith RT closing the end. U2\ncopies VDAC without loading the\nladder.","explain":true}
   ]

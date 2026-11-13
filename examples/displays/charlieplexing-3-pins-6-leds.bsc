@@ -26,16 +26,15 @@
   ],
   "wires": [
     [16,24,17,24], [16,24,16,25], [20,33,20,34], [23,19,24,19], [24,14,24,19], [24,14,29,14],
-    [23,21,25,21], [25,21,25,26], [25,26,29,26], [23,27,26,27], [26,23,26,27], [26,23,32,23],
-    [32,23,32,24], [23,29,32,29], [32,29,32,36], [23,23,24,23], [24,22,24,23], [24,22,27,22],
-    [27,22,27,38], [27,38,29,38], [32,11,32,12], [35,14,36,14], [36,12,36,14], [36,12,40,12],
-    [40,12,41,12], [40,12,40,13], [40,13,49,13], [49,13,49,24], [48,24,49,24], [49,13,62,13],
-    [62,12,62,13], [61,12,62,12], [62,12,67,12], [35,26,50,26], [50,24,50,26], [50,24,52,24],
-    [52,24,53,24], [53,24,54,24], [52,11,52,12], [52,12,52,24], [52,11,53,11], [53,11,53,12],
-    [53,12,54,12], [48,12,52,12], [53,24,53,25], [53,25,75,25], [75,24,75,25], [74,24,75,24],
-    [35,38,37,38], [37,24,37,38], [37,24,40,24], [40,24,41,24], [40,23,40,24], [40,23,62,23],
-    [62,23,62,24], [61,24,62,24], [62,24,66,24], [66,24,67,24], [66,23,66,24], [66,23,75,23],
-    [75,12,75,23], [74,12,75,12]
+    [23,21,25,21], [25,21,25,26], [25,26,29,26], [30,24,30,27], [30,24,32,24], [30,27,23,27],
+    [23,29,32,29], [32,29,32,36], [23,23,24,23], [24,23,24,28], [24,28,28,28], [28,38,29,38],
+    [28,38,28,28], [32,11,32,12], [36,12,36,14], [62,12,67,12], [39,16,49,16], [39,16,39,12],
+    [62,12,62,16], [62,12,61,12], [49,16,62,16], [49,16,49,24], [36,12,39,12], [39,12,41,12],
+    [36,14,35,14], [49,24,48,24], [50,24,52,24], [76,24,76,19], [76,24,74,24], [54,12,52,12],
+    [50,26,35,26], [50,26,50,24], [76,19,52,19], [52,24,52,19], [52,24,54,24], [52,12,52,19],
+    [52,12,48,12], [68,28,77,28], [68,28,68,26], [68,28,68,35], [68,26,65,26], [36,24,36,35],
+    [36,24,41,24], [77,28,77,12], [77,12,74,12], [36,35,36,38], [36,35,68,35], [65,26,65,24],
+    [65,24,67,24], [65,24,61,24], [36,38,35,38]
   ],
   "labels": [
     {"name":"E0","at":[32,11]},
@@ -58,7 +57,7 @@
   "graphics": [
     {"kind":"text","at":[37.3,26.96],"text":"WHAT IT DOES: lights six LEDs, one at a time, with only three controller lines. Direct\nwiring would take six.\n\nHOW IT WORKS: each pair of lines, L0-L1, L0-L2 and L1-L2, has two LEDs between them,\npointing in opposite directions (D01 and D10, and so on). An LED lights only when the line\nat its anode is high and the line at its cathode is low. At each step, U1 makes one line\nhigh and one line low, and tells the tri-state gate T of the third line to let go of it\n(high impedance), so that line floats and neither pulls current in nor out. Only the one\nLED that points from the high line to the low line then conducts. Each LED has its own 330\nohm resistor. U1 goes through all six LEDs at 6 kHz, 167 us each, so each is on one sixth\nof the time and the eye sees them all lit.","explain":true},
     {"kind":"text","at":[37.3,35.68],"text":"WATCH: in the first step L0 is high (3.1 V), L1 is low (0.15 V) and L2 floats\nnear 1.8 V, and I LED 01 is 3.6 mA. The next steps light 10, 02, 20, 12 and 21\nin turn, 2.9 to 3.6 mA each. The lines swing only 3.3 V, so the two LEDs in\nseries through the floating line (about 3.8 V needed) do not conduct: every\nother LED carries only microamps. From 5 V there was a ghost current of 0.5 to\n0.9 mA.\n\nTRY: set R0 to 1k. D01 falls from 3.6 mA to 1.5 mA while the other five LEDs are\nunchanged.","explain":true},
-    {"kind":"text","at":[20.7,32.06],"text":"U1 decides, for each\nstep, which line is\nhigh, which is low\nand which is\nreleased.","explain":true},
+    {"kind":"text","at":[20.7,36.06],"text":"U1 decides, for each\nstep, which line is\nhigh, which is low\nand which is\nreleased.","explain":true},
     {"kind":"text","at":[34.05,18.84],"text":"Each tri-state gate\neither passes its drive\nlevel on to its line or\ndisconnects it, so the\ncontroller can release a\nline.","explain":true},
     {"kind":"text","at":[38.52,5.76],"text":"One resistor and LED for\neach direction between a\npair of lines. R0 and D01\nlight when L0 is high and\nL1 low.","explain":true}
   ]

@@ -15,10 +15,9 @@
   ],
   "wires": [
     [7,16,7,17], [19,16,20,16], [20,14,20,16], [20,14,25,14], [31,14,32,14], [32,12,32,14],
-    [32,12,33,12], [32,14,32,15], [32,15,40,15], [40,15,40,20], [39,20,40,20], [7,11,7,12],
-    [7,11,8,11], [8,11,8,16], [8,16,12,16], [12,16,13,16], [12,16,12,26], [12,26,13,26],
-    [19,26,20,26], [20,20,20,26], [20,20,32,20], [32,20,33,20], [32,20,32,21], [32,21,41,21],
-    [41,12,41,21], [39,12,41,12]
+    [32,12,33,12], [32,14,32,15], [32,15,40,15], [40,15,40,20], [39,20,40,20], [7,11,7,12], [7,11,8,11],
+    [8,11,8,16], [8,16,12,16], [12,16,13,16], [12,16,12,26], [12,26,13,26], [20,20,20,26], [32,20,33,20],
+    [32,20,32,24], [32,20,20,20], [41,12,41,24], [41,12,39,12], [32,24,41,24], [20,26,19,26]
   ],
   "labels": [
     {"name":"P1","at":[19,16]},
@@ -35,7 +34,7 @@
   "graphics": [
     {"kind":"text","at":[4.91,-4.2],"text":"WHAT IT DOES: lights one two-lead LED in either of two colours, red or green, using just\ntwo gate outputs and one resistor.\n\nHOW IT WORKS: the package holds a red and a green LED wired in opposite directions between\nthe same two pins. An LED conducts in one direction only, so which one lights depends on\nwhich pin is higher. G1 passes the clock CLK straight through and G2 inverts it, so P1 and\nP2 are always opposite. While CLK is high, P1 is high and P2 low: current runs from P1\nthrough R1 and the red LED D1 into P2, and the green LED, pointing the other way, is\nblocked. While CLK is low, P2 is high and P1 low: the current reverses and runs through\nthe green LED D2 and R1 into P1. R1 limits the current in both directions, so one resistor\nserves both colours.\n\nWATCH: I red and I green are pulses that take turns and never overlap: 7.6 mA for red and\n6.8 mA for green (the green LED drops more voltage, so it gets less current from the same\nR1). At 200 Hz the colours alternate too fast to see, so the eye blends them.\n\nTRY: change R1 to 680. The peaks fall to 4.2 mA (red) and 3.8 mA (green), because the same\ndrive voltage now sits across a bigger resistor.","explain":true},
     {"kind":"text","at":[20.45,20.56],"text":"G1 repeats CLK and G2 inverts\nit, so whenever one output is\nhigh the other is low. That is\nwhat reverses the voltage\nacross the LED.","explain":true},
-    {"kind":"text","at":[24.87,15.16],"text":"R1 is in the path for both\ncolours and limits the\ncurrent to about 7 mA\neither way.","explain":true},
+    {"kind":"text","at":[24.87,16.16],"text":"R1 is in the path for both\ncolours and limits the\ncurrent to about 7 mA\neither way.","explain":true},
     {"kind":"text","at":[37.7,9.3],"text":"D1 (red) and D2 (green)\npoint opposite ways, so\nonly the one that matches\nthe polarity conducts.","explain":true}
   ]
 }

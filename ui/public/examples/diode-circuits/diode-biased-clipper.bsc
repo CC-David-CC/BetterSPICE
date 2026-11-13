@@ -5,34 +5,34 @@
   "description": "D1 conducts above 3.7 V (bias battery plus a diode drop) and D2 below −2.7 V, so a 10 V-peak sine is flattened asymmetrically at the two levels. Change the bias sources to move the clip points.",
   "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":12,"simulate":{"stop":0.004,"maxStep":0.000004}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":10,"freq":1000}},
+    {"id":"V1","type":"vsin","pins":[[8,21],[8,25]],"p":{"amp":10,"freq":1000}},
     {"id":"R1","type":"res","pins":[[12,21],[16,21]],"p":{"r":1000}},
-    {"id":"D1","type":"diode","pins":[[12,11],[16,11]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D1","type":"diode","pins":[[16,17],[16,13]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
     {"id":"B1","type":"vdc","pins":[[20,9],[20,13]],"p":{"v":3}},
-    {"id":"D2","type":"diode","pins":[[12,31],[16,31]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
-    {"id":"B2","type":"vdc","pins":[[20,29],[20,33]],"p":{"v":2}},
-    {"id":"RL","type":"res","pins":[[20,19],[20,23]],"p":{"r":100000}},
-    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"D2","type":"diode","pins":[[16,29],[16,25]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"B2","type":"vdc","pins":[[20,33],[20,29]],"p":{"v":2}},
+    {"id":"RL","type":"res","pins":[[24,21],[24,25]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[8,25]]},
     {"id":"GND2","type":"gnd","pins":[[20,13]]},
-    {"id":"GND3","type":"gnd","pins":[[20,29]]},
-    {"id":"GND4","type":"gnd","pins":[[20,23]]}
+    {"id":"GND3","type":"gnd","pins":[[20,33]]},
+    {"id":"GND4","type":"gnd","pins":[[24,25]]}
   ],
   "wires": [
-    [8,19,12,19], [12,19,12,21], [16,9,16,11], [16,9,20,9], [12,31,12,33], [12,33,20,33],
-    [16,19,16,21], [16,19,20,19], [16,21,16,31], [16,18,16,19], [12,18,16,18], [12,11,12,18]
+    [8,21,12,21], [20,8,16,8], [20,8,20,9], [16,8,16,13], [20,29,16,29], [16,20,16,17], [16,20,16,21],
+    [16,20,24,20], [24,20,24,21], [16,21,16,25]
   ],
   "labels": [
-    {"name":"IN","at":[8,19]},
+    {"name":"IN","at":[8,21]},
     {"name":"OUT","at":[16,21]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,19]},
+    {"label":"V in","kind":"v","at":[8,21]},
     {"label":"V out","kind":"v","at":[16,21]}
   ],
   "graphics": [
     {"kind":"text","at":[-17.91,9.11],"text":"WHAT IT DOES: flattens the top of a 10 V peak sine at +3.7 V and its bottom at -2.7 V, so\nit is cut at two different levels.\n\nHOW IT WORKS: R1 is in series with the signal and the diodes branch off to ground through\nbias batteries. D1 is connected to B1, 3 V: it stays off until OUT is above 3 V plus a\ndiode drop of 0.7 V, and then it conducts and holds OUT there, with the extra voltage\ndropping across R1. D2 is connected to B2, 2 V on the other side: it stays off until OUT\nfalls below -2 V minus a diode drop, and then holds the bottom at -2.7 V. Between the two\nlevels no diode conducts and OUT follows the input.\n\nWATCH: V in is a 10 V peak, 1 kHz sine. V out has the same shape between -2.7 V and +3.7\nV, and flat tops and bottoms outside that range.\n\nTRY: change B1 to 5 V. The top moves up with it: V out now reaches +5.65 V, and the bottom\nstays at -2.68 V.","explain":true},
-    {"kind":"text","at":[13.85,12.46],"text":"D1 and B1 set the\nupper limit: 3 V plus\na diode drop.","explain":true},
-    {"kind":"text","at":[14.23,33.66],"text":"D2 and B2 set the lower\nlimit: -2 V minus a diode\ndrop.","explain":true},
-    {"kind":"text","at":[12.49,15.28],"text":"R1 takes up the\ndifference between\nthe input and the\nclipped output.","explain":true}
+    {"kind":"text","at":[28,8.36],"text":"D1 and B1 set the\nupper limit: 3 V plus\na diode drop.","explain":true},
+    {"kind":"text","at":[37.93,8.36],"text":"D2 and B2 set the lower\nlimit: -2 V minus a diode\ndrop.","explain":true},
+    {"kind":"text","at":[49.18,8.36],"text":"R1 takes up the\ndifference between\nthe input and the\nclipped output.","explain":true}
   ]
 }

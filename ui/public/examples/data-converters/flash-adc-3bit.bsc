@@ -11,12 +11,13 @@
     {"id":"GND2","type":"gnd","pins":[[8,22]]}
   ],
   "wires": [
-    [8,8,8,9], [8,17,8,18], [20,10,22,10], [20,12,22,12], [20,14,22,14], [20,16,22,16],
-    [34,10,36,10], [34,12,36,12], [34,14,36,14], [34,16,36,16], [43,10,45,10], [43,12,45,12],
-    [43,14,45,14], [43,16,45,16], [43,18,45,18], [43,20,45,20], [43,22,45,22], [43,24,45,24],
-    [57,10,59,10], [57,12,59,12], [57,14,59,14], [57,16,59,16], [57,18,59,18], [57,20,59,20],
-    [57,22,59,22], [57,24,59,24], [20,32,22,32], [20,34,22,34], [20,36,22,36], [20,38,22,38],
-    [20,40,22,40], [34,32,36,32], [34,34,36,34], [34,36,36,36], [34,38,36,38], [34,40,36,40]
+    [8,8,8,9], [8,17,8,18], [20,10,22,10], [20,12,22,12], [20,14,22,14], [20,16,22,16], [34,10,36,10],
+    [34,12,36,12], [38,18,45,18], [38,18,38,14], [36,14,38,14], [36,14,34,14], [34,16,36,16],
+    [37,12,45,12], [37,12,37,16], [37,16,36,16], [43,10,45,10], [43,14,45,14], [43,16,45,16],
+    [43,20,45,20], [43,22,45,22], [43,24,45,24], [57,10,59,10], [57,12,59,12], [57,14,59,14],
+    [57,16,59,16], [57,18,59,18], [57,20,59,20], [57,22,59,22], [57,24,59,24], [20,32,22,32],
+    [20,34,22,34], [20,36,22,36], [20,38,22,38], [20,40,22,40], [34,32,36,32], [34,34,36,34],
+    [34,36,36,36], [34,38,36,38], [34,40,36,40]
   ],
   "labels": [
     {"name":"VIN","at":[8,8]},
@@ -30,10 +31,8 @@
     {"name":"REF2","at":[36,14]},
     {"name":"REF1","at":[36,16]},
     {"name":"VIN","at":[43,10]},
-    {"name":"REF1","at":[43,12]},
     {"name":"T1","at":[43,14]},
     {"name":"VCC","at":[43,16]},
-    {"name":"REF2","at":[43,18]},
     {"name":"REF3","at":[43,20]},
     {"name":"REF4","at":[43,22]},
     {"name":"T4","at":[43,24]},
@@ -72,7 +71,7 @@
   ],
   "graphics": [
     {"kind":"text","at":[38.5,30.4],"text":"WHAT IT DOES: converts a voltage from 0 to 5 V into a 3-bit number, 0 to 7, in one step\nwith no clock, by comparing it with every possible level at once. This is the fastest kind\nof ADC, called a flash ADC, but it needs 7 comparators for 3 bits (2^N-1). The input VIN\nramps from 0 to 5 V and B2 B1 B0 count up.\n\nHOW IT WORKS: the ladder sheet divides 5 V into seven reference levels, 0.625 V apart (one\nLSB, the smallest step 3 bits can show). On the comparators sheet each of seven\ncomparators (a circuit that outputs 1 when VIN is above its reference) checks VIN against\none level, so T1 to T7 switch on one after another as VIN rises, like mercury in a\nthermometer. The encoder sheet is a handful of logic gates that turn that thermometer code\ninto binary: B2 is T4, and B1 and B0 use AND, NOT and OR.\n\nWATCH: while VIN passes 0.3 V, 0.9 V, 1.6 V ... 4.7 V (the middle of each step), T1 to T7\nturn on one by one and B2 B1 B0 read 000, 001, 010, 011, 100, 101, 110, 111.\n\nTRY: set VS to 4 V. The ladder now spans 4 V (0.5 V per level), so VIN = 2.2 V already\nreads 100 instead of 011 and 4.1 V reads 111.","explain":true},
-    {"kind":"text","at":[22,19.2],"text":"Reference ladder: eight 1 kohm\nresistors split 5 V into the seven\nlevels the comparators test.","explain":true},
+    {"kind":"text","at":[24,19.2],"text":"Reference ladder: eight 1 kohm\nresistors split 5 V into the seven\nlevels the comparators test.","explain":true},
     {"kind":"text","at":[45,26.7],"text":"Comparators: seven of them, one\nper level, all comparing VIN with\ntheir level at once.","explain":true},
     {"kind":"text","at":[10.5,18.75],"text":"VI ramps from 0 to 5 V into VIN. VS (5\nV) powers the comparators and gates and\nis the top of the ladder.","explain":true}
   ]

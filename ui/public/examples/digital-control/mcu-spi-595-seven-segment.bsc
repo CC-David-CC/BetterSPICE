@@ -13,26 +13,26 @@
     {"id":"GND3","type":"gnd","pins":[[29,18]]},
     {"id":"GND4","type":"gnd","pins":[[36,30]]},
     {"id":"R9","type":"res","pins":[[24,6],[24,10]],"p":{"r":10000}},
-    {"id":"U3","type":"seg7","variant":"cc","pins":[[57,9],[57,11],[57,13],[57,15],[57,17],[57,19],[57,21],[57,23],[63,16]],"p":{"color":"red"}},
-    {"id":"R1","type":"res","pins":[[51,9],[55,9]],"p":{"r":330}},
-    {"id":"R2","type":"res","pins":[[51,11],[55,11]],"p":{"r":330}},
-    {"id":"R3","type":"res","pins":[[51,13],[55,13]],"p":{"r":330}},
-    {"id":"R4","type":"res","pins":[[51,15],[55,15]],"p":{"r":330}},
-    {"id":"R5","type":"res","pins":[[51,17],[55,17]],"p":{"r":330}},
-    {"id":"R6","type":"res","pins":[[51,19],[55,19]],"p":{"r":330}},
-    {"id":"R7","type":"res","pins":[[51,21],[55,21]],"p":{"r":330}},
-    {"id":"R8","type":"res","pins":[[51,23],[55,23]],"p":{"r":330}},
-    {"id":"GND5","type":"gnd","pins":[[65,16]]}
+    {"id":"U3","type":"seg7","variant":"cc","pins":[[57,6],[57,8],[57,10],[57,12],[57,14],[57,16],[57,18],[57,20],[63,13]],"p":{"color":"red"}},
+    {"id":"R1","type":"res","pins":[[51,6],[55,6]],"p":{"r":330}},
+    {"id":"R2","type":"res","pins":[[51,8],[55,8]],"p":{"r":330}},
+    {"id":"R3","type":"res","pins":[[51,10],[55,10]],"p":{"r":330}},
+    {"id":"R4","type":"res","pins":[[51,12],[55,12]],"p":{"r":330}},
+    {"id":"R5","type":"res","pins":[[51,14],[55,14]],"p":{"r":330}},
+    {"id":"R6","type":"res","pins":[[51,16],[55,16]],"p":{"r":330}},
+    {"id":"R7","type":"res","pins":[[51,18],[55,18]],"p":{"r":330}},
+    {"id":"R8","type":"res","pins":[[51,20],[55,20]],"p":{"r":330}},
+    {"id":"GND5","type":"gnd","pins":[[65,13]]}
   ],
   "wires": [
-    [2,1,2,2], [2,6,2,7], [14,8,14,10], [14,22,14,24], [18,14,21,14], [18,16,21,16],
-    [18,18,21,18], [8,16,10,16], [29,12,31,12], [29,18,31,18], [36,2,36,4], [36,28,36,30],
-    [41,24,43,24], [41,8,43,8], [41,10,43,10], [41,12,43,12], [41,14,43,14], [41,16,43,16],
-    [41,18,43,18], [41,20,43,20], [41,22,43,22], [28,14,31,14], [28,16,31,16], [28,20,31,20],
-    [24,5,24,6], [24,10,24,11], [55,9,57,9], [49,9,51,9], [55,11,57,11], [49,11,51,11],
-    [55,13,57,13], [49,13,51,13], [55,15,57,15], [49,15,51,15], [55,17,57,17], [49,17,51,17],
-    [55,19,57,19], [49,19,51,19], [55,21,57,21], [49,21,51,21], [55,23,57,23], [49,23,51,23],
-    [63,16,65,16]
+    [2,1,2,2], [2,6,2,7], [14,8,14,10], [14,22,14,24], [21,14,31,14], [21,14,18,14], [20,16,20,20],
+    [20,16,21,16], [20,16,18,16], [20,20,31,20], [24,16,31,16], [24,16,24,10], [24,16,24,18],
+    [24,18,21,18], [21,18,18,18], [8,16,10,16], [29,12,31,12], [29,18,31,18], [36,2,36,4], [36,28,36,30],
+    [41,24,43,24], [24,5,24,6], [55,6,57,6], [55,8,57,8], [55,10,57,10], [55,12,57,12], [55,14,57,14],
+    [55,16,57,16], [55,18,57,18], [55,20,57,20], [63,13,65,13], [41,8,43,8], [43,8,51,8], [41,10,43,10],
+    [43,10,51,10], [41,12,43,12], [43,12,51,12], [41,14,43,14], [43,14,51,14], [41,16,43,16],
+    [43,16,51,16], [41,18,43,18], [43,18,51,18], [41,20,43,20], [43,20,51,20], [41,22,43,22],
+    [49,6,51,6]
   ],
   "labels": [
     {"name":"3V3","at":[2,1]},
@@ -52,22 +52,11 @@
     {"name":"QG","at":[43,18]},
     {"name":"QH","at":[43,20]},
     {"name":"QH7","at":[43,22]},
-    {"name":"SCK","at":[28,14]},
-    {"name":"LATCH","at":[28,16]},
-    {"name":"MOSI","at":[28,20]},
     {"name":"3V3","at":[24,5]},
-    {"name":"LATCH","at":[24,11]},
-    {"name":"QA","at":[49,9]},
-    {"name":"QB","at":[49,11]},
-    {"name":"QC","at":[49,13]},
-    {"name":"QD","at":[49,15]},
-    {"name":"QE","at":[49,17]},
-    {"name":"QF","at":[49,19]},
-    {"name":"QG","at":[49,21]},
-    {"name":"QH","at":[49,23]}
+    {"name":"QA","at":[49,6]}
   ],
   "probes": [
-    {"label":"V QA","kind":"v","at":[49,9]},
+    {"label":"V QA","kind":"v","at":[49,6]},
     {"label":"I seg a","kind":"i","part":"R1"},
     {"label":"V MISO","kind":"v","at":[8,16],"logic":true,"thr":1.65}
   ],
@@ -76,6 +65,6 @@
     {"kind":"text","at":[0,-10.2],"text":"WHAT IT DOES: counts from 0 to 9 on a 7-segment display with only three MCU pins, the way\nmany clocks and meters drive their digits: through a shift register.\n\nHOW IT WORKS: a 7-segment digit is eight LEDs, the segments a to g and the dot. U1 looks\nup the pattern of the digit, for example 0x3F for 0: bits 0 to 5 set, so segments a to f\nlight and g stays off. \"send S p\" clocks the byte out over SPI at 100 kHz, the highest bit\nfirst: MOSI sets each bit while SCK is low, and U2, a 74HC595, shifts it in at each rising\nedge of SCK. After 8 bits, bit 0 sits in the first stage, which drives QA, and bit 7 in\nQH. While LATCH (CS) is low the outputs keep the old digit. When U1 raises it after the\nlast bit, the rising edge on RCLK copies all eight stages to QA to QH at once, so the\ndisplay changes in one step. Each output lights its segment through 330 ohm. QH' is the\nlast stage of the shift register: it goes back to MISO, so the byte U1 reads during a send\nis the one it sent the time before. R9 holds CS high while U1 starts.","explain":true},
     {"kind":"text","at":[0,32],"text":"WATCH: every 100 ms LATCH goes low for 90 us while SCK clocks 8 bits of 10 us. The display\nsteps 0, 1, 2 ... 9 and starts again after 1 s. A lit segment carries 3.6 mA: QA is 3.12 V\nand the LED takes 1.95 V, (3.12 V - 1.95 V) / 330 ohm. The Console prints each digit with\nthe byte sent and the byte read back (digit 2: sent 91, read back 6). The Logic tab's SPI\ndecoder shows the same bytes on MOSI and MISO.\n\nTRY: change 0x6F (the 9) to 0xEF. QH now lights the dot after the 9.","explain":true},
     {"kind":"text","at":[3,24.5],"text":"U1 sends each digit\npattern over SPI.","explain":true},
-    {"kind":"text","at":[44,4.5],"text":"R1 to R8 set each segment's\ncurrent.","explain":true}
+    {"kind":"text","at":[44,27],"text":"R1 to R8 set each segment's\ncurrent.","explain":true}
   ]
 }

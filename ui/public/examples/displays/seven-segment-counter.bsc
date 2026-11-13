@@ -18,23 +18,23 @@
     {"id":"RA","type":"res","pins":[[32,18],[36,18]],"p":{"r":330}},
     {"id":"RG","type":"res","pins":[[32,20],[36,20]],"p":{"r":330}},
     {"id":"RF","type":"res","pins":[[32,22],[36,22]],"p":{"r":330}},
-    {"id":"U4","type":"seg7","variant":"cc","pins":[[43,9],[43,11],[43,13],[43,15],[43,17],[43,19],[43,21],[43,23],[49,16]],"p":{"vf":2,"color":"red"}},
-    {"id":"GND4","type":"gnd","pins":[[49,18]]},
-    {"id":"VCC","type":"vdc","pins":[[54,6],[54,10]],"p":{"v":5}},
-    {"id":"GND5","type":"gnd","pins":[[54,12]]},
-    {"id":"VCLK","type":"vpulse","pins":[[54,18],[54,22]],"p":{"v1":0,"v2":5,"delay":0.005,"rise":1e-7,"fall":1e-7,"width":0.005,"period":0.01}},
-    {"id":"GND6","type":"gnd","pins":[[54,24]]},
+    {"id":"U4","type":"seg7","variant":"cc","pins":[[52,9],[52,11],[52,13],[52,15],[52,17],[52,19],[52,21],[52,23],[58,16]],"p":{"vf":2,"color":"red"}},
+    {"id":"GND4","type":"gnd","pins":[[58,18]]},
+    {"id":"VCC","type":"vdc","pins":[[63,6],[63,10]],"p":{"v":5}},
+    {"id":"GND5","type":"gnd","pins":[[63,12]]},
+    {"id":"VCLK","type":"vpulse","pins":[[63,18],[63,22]],"p":{"v1":0,"v2":5,"delay":0.005,"rise":1e-7,"fall":1e-7,"width":0.005,"period":0.01}},
+    {"id":"GND6","type":"gnd","pins":[[63,24]]},
     {"id":"GND7","type":"gnd","pins":[[23,18]]}
   ],
   "wires": [
-    [4,8,5,8], [4,10,5,10], [3,12,5,12], [3,14,5,14], [3,16,5,16], [3,18,5,18],
-    [3,12,3,14], [3,14,3,16], [3,16,3,18], [4,20,5,20], [4,22,5,22], [4,24,5,24],
-    [15,12,17,12], [15,14,17,14], [15,16,17,16], [15,18,17,18], [6,32,7,32], [6,34,7,34],
-    [13,33,15,33], [22,10,24,10], [22,12,24,12], [22,20,24,20], [22,22,24,22], [22,14,24,14],
-    [22,16,24,16], [22,14,22,16], [21,14,22,14], [23,18,24,18], [36,10,37,10], [36,12,37,12],
-    [36,14,37,14], [36,16,37,16], [36,18,37,18], [36,20,37,20], [36,22,37,22], [41,9,43,9],
-    [41,11,43,11], [41,13,43,13], [41,15,43,15], [41,17,43,17], [41,19,43,19], [41,21,43,21],
-    [49,16,49,18], [54,4,54,6], [54,10,54,12], [54,16,54,18], [54,22,54,24]
+    [4,8,5,8], [4,10,5,10], [3,12,5,12], [3,14,5,14], [3,16,5,16], [3,18,5,18], [3,12,3,14], [3,14,3,16],
+    [3,16,3,18], [4,20,5,20], [4,22,5,22], [4,24,5,24], [15,12,17,12], [19,12,19,14], [19,12,24,12],
+    [17,14,15,14], [17,14,19,14], [18,10,18,16], [18,10,24,10], [17,16,18,16], [17,16,15,16],
+    [17,18,17,22], [17,18,15,18], [24,22,17,22], [6,32,7,32], [6,34,7,34], [13,33,15,33], [22,20,24,20],
+    [22,14,24,14], [22,16,24,16], [22,14,22,16], [21,14,22,14], [23,18,24,18], [58,16,58,18],
+    [63,4,63,6], [63,10,63,12], [63,16,63,18], [63,22,63,24], [36,10,37,10], [36,12,37,12],
+    [36,14,37,14], [36,16,37,16], [36,18,37,18], [36,20,37,20], [36,22,37,22], [52,9,50,9],
+    [52,11,50,11], [52,13,50,13], [52,15,50,15], [52,17,50,17], [52,19,50,19], [52,21,50,21]
   ],
   "labels": [
     {"name":"V5","at":[4,8]},
@@ -51,12 +51,8 @@
     {"name":"QA","at":[6,32]},
     {"name":"QD","at":[6,34]},
     {"name":"NLOAD","at":[15,33]},
-    {"name":"QB","at":[22,10]},
-    {"name":"QC","at":[22,12]},
     {"name":"QD","at":[22,20]},
-    {"name":"QA","at":[22,22]},
     {"name":"V5","at":[21,14]},
-    {"name":"LE","at":[23,18]},
     {"name":"V5","at":[28,6]},
     {"name":"SE","at":[37,10]},
     {"name":"SD","at":[37,12]},
@@ -65,16 +61,16 @@
     {"name":"SA","at":[37,18]},
     {"name":"SG","at":[37,20]},
     {"name":"SF","at":[37,22]},
-    {"name":"SA","at":[41,9]},
-    {"name":"SB","at":[41,11]},
-    {"name":"SC","at":[41,13]},
-    {"name":"SD","at":[41,15]},
-    {"name":"SE","at":[41,17]},
-    {"name":"SF","at":[41,19]},
-    {"name":"SG","at":[41,21]},
-    {"name":"DP","at":[43,23]},
-    {"name":"V5","at":[54,4]},
-    {"name":"CLK","at":[54,16]}
+    {"name":"SA","at":[50,9]},
+    {"name":"DP","at":[52,23]},
+    {"name":"V5","at":[63,4]},
+    {"name":"CLK","at":[63,16]},
+    {"name":"SB","at":[50,11]},
+    {"name":"SC","at":[50,13]},
+    {"name":"SD","at":[50,15]},
+    {"name":"SE","at":[50,17]},
+    {"name":"SF","at":[50,19]},
+    {"name":"SG","at":[50,21]}
   ],
   "probes": [
     {"label":"QA","kind":"v","at":[17,18]},
@@ -82,13 +78,13 @@
     {"label":"QC","kind":"v","at":[17,14]},
     {"label":"QD","kind":"v","at":[17,12]},
     {"label":"Segment a","kind":"v","at":[37,18]},
-    {"label":"Clock","kind":"v","at":[54,16]}
+    {"label":"Clock","kind":"v","at":[63,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[28.69,25.91],"text":"WHAT IT DOES: counts from 0 to 9 on a seven-segment display, one step\nevery 10 ms, and starts again at 0.\n\nHOW IT WORKS: U1 is a 74HC161, a 4-bit counter. On each rising edge of\nthe 100 Hz clock its count goes up by one, and its outputs QA to QD\nshow the count in binary. It would count on up to 15, so U2, a NAND\ngate (output low only when both inputs are high), watches QA and QD.\nThey are both high only at 9 (binary 1001), and U2 then pulls NLOAD\nlow. At the next clock edge the counter loads its data inputs, which\nare all 0, instead of counting, so after 9 it returns to 0. U3, a\nCD4511, decodes the binary count into the seven segment lines, high\nfor the segments that make that digit. A 330 ohm resistor on each line\nlimits the current, and U4 is a common-cathode display, so a segment\nlights when its line is high.","explain":true},
-    {"kind":"text","at":[48.64,25.91],"text":"WATCH: QA toggles every 10 ms (50 Hz), QB\nevery 20 ms, QC every 40 ms and QD every 80\nms. Segment a is high for every digit except\n1, 4 and 6 (the 4511 draws a 6 without its\ntop bar). Each lit segment carries about 3.7\nmA.\n\nTRY: change the clock VCLK to a 5 ms period\n(width 2.5 ms, delay 2.5 ms). The counting\nruns twice as fast: QA toggles at 100 Hz and\nthe digit changes every 5 ms.","explain":true},
+    {"kind":"text","at":[24.69,28.91],"text":"WHAT IT DOES: counts from 0 to 9 on a seven-segment display, one step\nevery 10 ms, and starts again at 0.\n\nHOW IT WORKS: U1 is a 74HC161, a 4-bit counter. On each rising edge of\nthe 100 Hz clock its count goes up by one, and its outputs QA to QD\nshow the count in binary. It would count on up to 15, so U2, a NAND\ngate (output low only when both inputs are high), watches QA and QD.\nThey are both high only at 9 (binary 1001), and U2 then pulls NLOAD\nlow. At the next clock edge the counter loads its data inputs, which\nare all 0, instead of counting, so after 9 it returns to 0. U3, a\nCD4511, decodes the binary count into the seven segment lines, high\nfor the segments that make that digit. A 330 ohm resistor on each line\nlimits the current, and U4 is a common-cathode display, so a segment\nlights when its line is high.","explain":true},
+    {"kind":"text","at":[57.64,25.91],"text":"WATCH: QA toggles every 10 ms (50 Hz), QB\nevery 20 ms, QC every 40 ms and QD every 80\nms. Segment a is high for every digit except\n1, 4 and 6 (the 4511 draws a 6 without its\ntop bar). Each lit segment carries about 3.7\nmA.\n\nTRY: change the clock VCLK to a 5 ms period\n(width 2.5 ms, delay 2.5 ms). The counting\nruns twice as fast: QA toggles at 100 Hz and\nthe digit changes every 5 ms.","explain":true},
     {"kind":"text","at":[6.3,35.36],"text":"U1 counts. U2 notices 9 and\nloads 0 on the next clock,\nso the count wraps.","explain":true},
-    {"kind":"text","at":[20.54,24.86],"text":"U3 decodes the binary\ncount into the segments\nof a digit.","explain":true},
-    {"kind":"text","at":[48.3,11.58],"text":"The display. RA to\nRG, 330 ohm, limit\nthe segment\ncurrents.","explain":true}
+    {"kind":"text","at":[18.54,24.86],"text":"U3 decodes the binary\ncount into the segments\nof a digit.","explain":true},
+    {"kind":"text","at":[64.3,11.58],"text":"The display. RA to\nRG, 330 ohm, limit\nthe segment\ncurrents.","explain":true}
   ]
 }

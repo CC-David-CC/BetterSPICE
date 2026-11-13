@@ -28,15 +28,14 @@
     {"id":"GND7","type":"gnd","pins":[[54,39]]}
   ],
   "wires": [
-    [8,38,8,39], [34,31,34,32], [54,8,54,9], [16,38,16,39], [40,35,41,35], [40,15,41,15],
-    [24,38,24,39], [50,25,51,25], [13,34,14,34], [47,33,48,33], [47,35,48,35], [40,25,41,25],
-    [47,15,48,15], [40,23,41,23], [47,24,48,24], [50,23,51,23], [57,15,58,15], [57,17,58,17],
+    [8,38,8,39], [34,31,34,32], [54,8,54,9], [16,38,16,39], [40,35,41,35], [40,15,41,15], [24,38,24,39],
+    [50,25,51,25], [13,34,14,34], [47,33,48,33], [47,35,48,35], [40,25,41,25], [47,15,48,15],
+    [40,23,41,23], [47,24,48,24], [51,23,48,23], [48,23,48,24], [57,15,58,15], [57,17,58,17],
     [57,19,58,19], [57,21,58,21], [57,23,58,23], [57,25,58,25], [57,27,58,27], [57,31,58,31],
     [37,34,38,34], [38,33,38,34], [38,33,41,33], [18,15,20,15], [20,15,22,15], [20,15,20,23],
     [20,23,21,23], [18,23,20,23], [18,23,18,34], [27,24,28,24], [28,15,28,24], [26,15,28,15],
-    [28,24,28,35], [28,35,31,35], [20,37,20,39], [8,37,20,37], [8,15,8,37], [8,15,14,15],
-    [12,39,14,39], [14,39,14,46], [14,46,22,46], [22,36,22,46], [20,36,22,36], [20,25,20,33],
-    [20,33,20,36], [20,25,21,25], [20,33,31,33]
+    [28,24,28,35], [28,35,31,35], [20,37,20,39], [8,37,20,37], [8,15,8,37], [8,15,14,15], [21,25,21,33],
+    [12,39,12,40], [12,40,21,40], [21,33,31,33], [21,33,21,40]
   ],
   "labels": [
     {"name":"VCC","at":[8,38]},
@@ -54,7 +53,6 @@
     {"name":"NCLK","at":[48,15]},
     {"name":"NCLK","at":[40,23]},
     {"name":"CKG","at":[48,24]},
-    {"name":"CKG","at":[50,23]},
     {"name":"B5","at":[58,15]},
     {"name":"B4","at":[58,17]},
     {"name":"B6","at":[58,19]},
@@ -75,7 +73,7 @@
     {"label":"B0","kind":"v","at":[57,27]}
   ],
   "graphics": [
-    {"kind":"text","at":[-5,6],"text":"WHAT IT DOES: converts VIN (0 to 5 V) into a\nnumber by making a fast 1-bit stream (a\nsigma-delta modulator) and counting it: each\nms the 8-bit result is 256 x VIN/5.\n\nHOW IT WORKS: integrator U1 (adds up current\ninto a slow voltage INT) gets a current from\nVIN through R1 and one from the 1-bit feedback\nBIT through R2. At each 256 kHz clock tick\ncomparator U2 checks INT and flip-flop FF\nstores the answer as BIT: INT above 2.5 V\nmakes BIT 5 V, pushing INT down; below, BIT is\n0 V and INT rises. So the currents cancel and\nBIT is low for VIN/5 of the time. Counter U3\ncounts the low ticks for 256 ticks, then VRS\nclears it.\n\nWATCH: BIT is high 71 %, 45 % and 18 % of the\ntime at 1, 2.5 and 4 V.\n\nTRY: hold VIN at 2 V: the count settles at\n102.","explain":true},
+    {"kind":"text","at":[-8,6],"text":"WHAT IT DOES: converts VIN (0 to 5 V) into a\nnumber by making a fast 1-bit stream (a\nsigma-delta modulator) and counting it: each\nms the 8-bit result is 256 x VIN/5.\n\nHOW IT WORKS: integrator U1 (adds up current\ninto a slow voltage INT) gets a current from\nVIN through R1 and one from the 1-bit feedback\nBIT through R2. At each 256 kHz clock tick\ncomparator U2 checks INT and flip-flop FF\nstores the answer as BIT: INT above 2.5 V\nmakes BIT 5 V, pushing INT down; below, BIT is\n0 V and INT rises. So the currents cancel and\nBIT is low for VIN/5 of the time. Counter U3\ncounts the low ticks for 256 ticks, then VRS\nclears it.\n\nWATCH: BIT is high 71 %, 45 % and 18 % of the\ntime at 1, 2.5 and 4 V.\n\nTRY: hold VIN at 2 V: the count settles at\n102.","explain":true},
     {"kind":"text","at":[9.4,9.4],"text":"R1 turns VIN into a current into U1\nand C1; R2 does the same for the\nfeedback bit BIT. U1 is an\nintegrator around VM (2.5 V), so INT\nrises when BIT is low and falls when\nBIT is high.","explain":true},
     {"kind":"text","at":[26.5,38.5],"text":"U2 asks every clock tick whether INT is\nabove 2.5 V, and FF holds the answer for the\nnext tick as BIT. That is a 1-bit converter\nrunning at 256 kHz.","explain":true},
     {"kind":"text","at":[31.75,18.25],"text":"NK and AG pass the clock to U3 only when BIT\nis low, so U3 counts the zeros. NK inverts\nthe clock so the gating does not glitch. VRS\nclears U3 every 1 ms.","explain":true}

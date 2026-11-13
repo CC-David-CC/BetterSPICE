@@ -43,12 +43,11 @@
     [46,29,46,30], [45,33,46,33], [46,33,46,34], [45,37,46,37], [46,37,46,38], [45,41,46,41],
     [46,41,46,42], [45,45,46,45], [46,45,46,46], [9,13,9,15], [25,29,27,29], [30,13,30,15],
     [21,20,23,20], [33,21,38,21], [33,19,34,19], [34,17,34,19], [34,17,38,17], [33,23,35,23],
-    [35,23,35,25], [35,25,38,25], [33,25,34,25], [34,25,34,26], [34,26,35,26], [35,26,35,29],
-    [35,29,38,29], [21,22,23,22], [23,22,23,27], [23,27,27,27], [33,27,37,27], [37,27,37,28],
-    [36,28,37,28], [36,28,36,33], [36,33,38,33], [33,29,34,29], [34,29,34,30], [34,30,35,30],
-    [35,30,35,37], [35,37,38,37], [33,31,47,31], [47,31,47,39], [37,39,47,39], [37,39,37,41],
-    [37,41,38,41], [33,33,34,33], [34,33,34,45], [34,45,38,45], [21,24,22,24], [22,23,22,24],
-    [22,23,26,23], [26,23,27,23], [26,23,26,25], [26,25,27,25]
+    [35,23,35,25], [35,25,38,25], [34,25,34,26], [34,25,33,25], [34,26,38,26], [38,29,38,26],
+    [21,22,23,22], [23,22,23,27], [23,27,27,27], [36,33,38,33], [36,27,36,33], [36,27,33,27],
+    [35,37,38,37], [35,37,35,29], [35,29,33,29], [33,31,47,31], [47,31,47,39], [37,39,47,39],
+    [37,39,37,41], [37,41,38,41], [33,33,34,33], [34,33,34,45], [34,45,38,45], [21,24,22,24],
+    [22,23,22,24], [22,23,26,23], [26,23,27,23], [26,23,26,25], [26,25,27,25]
   ],
   "labels": [
     {"name":"VCC","at":[9,13]},
@@ -81,8 +80,8 @@
   ],
   "logic": {"decoders":[{"kind":"spi","ch":{"clk":"U1.out1","mosi":"U1.out2","cs":"U1.out0"},"spi":{"cpol":0,"cpha":0,"bits":8,"msbFirst":true,"csActiveLow":true}}]},
   "graphics": [
-    {"kind":"text","at":[4,32.9],"text":"WHAT IT DOES: sends one byte, 0xA5, over\nSPI, a clocked link where the master sets\neach bit on MOSI and a clock pulse on SCK\ntells the slave to read it.\n\nHOW IT WORKS: in mode 0, SCK idles low and\nthe data line changes only while SCK is\nlow, so it is steady when the clock rises.\nCS goes low at 3 us to say the slave is\nselected. For each of the eight bits the\ncontroller U1 puts the next bit on MOSI,\nmost significant first, and then raises\nSCK. U2, a 74HC164 shift register standing\nin for the slave, copies MOSI into its\nfirst output on each rising SCK edge and\nshifts earlier bits along by one. After\neight clocks the first bit sent has\ntravelled to the last output. CS rises\nagain at 38 us. The 74HC164 has no select\npin, so CS is only there to show the\nframing.","explain":true},
-    {"kind":"text","at":[16.5,32.9],"text":"WATCH: SCK pulses eight times from 6\nus to 36 us. After the last one the\noutputs read Q7 to Q0 = 1 0 1 0 0 1\n0 1, which is 0xA5: Q0 holds the\nlast bit sent and Q7 the first.\n\nTRY: in U1's code, change 0xA5 to\n0x3C. After eight clocks the outputs\nread Q7 to Q0 = 0 0 1 1 1 1 0 0.","explain":true},
+    {"kind":"text","at":[2,32.9],"text":"WHAT IT DOES: sends one byte, 0xA5, over\nSPI, a clocked link where the master sets\neach bit on MOSI and a clock pulse on SCK\ntells the slave to read it.\n\nHOW IT WORKS: in mode 0, SCK idles low and\nthe data line changes only while SCK is\nlow, so it is steady when the clock rises.\nCS goes low at 3 us to say the slave is\nselected. For each of the eight bits the\ncontroller U1 puts the next bit on MOSI,\nmost significant first, and then raises\nSCK. U2, a 74HC164 shift register standing\nin for the slave, copies MOSI into its\nfirst output on each rising SCK edge and\nshifts earlier bits along by one. After\neight clocks the first bit sent has\ntravelled to the last output. CS rises\nagain at 38 us. The 74HC164 has no select\npin, so CS is only there to show the\nframing.","explain":true},
+    {"kind":"text","at":[16.5,42.9],"text":"WATCH: SCK pulses eight times from 6\nus to 36 us. After the last one the\noutputs read Q7 to Q0 = 1 0 1 0 0 1\n0 1, which is 0xA5: Q0 holds the\nlast bit sent and Q7 the first.\n\nTRY: in U1's code, change 0xA5 to\n0x3C. After eight clocks the outputs\nread Q7 to Q0 = 0 0 1 1 1 1 0 0.","explain":true},
     {"kind":"text","at":[4,31],"text":"U1 is the master. It controls CS, SCK\nand MOSI.","explain":true},
     {"kind":"text","at":[21,40],"text":"U2 is a shift register standing in for\nthe slave. It reads MOSI on each rising\nSCK.","explain":true},
     {"kind":"text","at":[47.5,28],"text":"The LEDs and their 330\nohm resistors show the\neight shift register\noutputs, lit where a bit\nis 1.","explain":true}

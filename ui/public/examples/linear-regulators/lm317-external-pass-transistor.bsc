@@ -5,47 +5,44 @@
   "description": "R1 senses the regulator current: when it exceeds about 0.7 V / 10 Ω = 70 mA the PNP turns on and carries the rest of the load, so the LM317 itself only passes a fraction while the output delivers an amp. 5 V output, load stepped between 50 Ω and 5 Ω.",
   "sim": {"dt":0.00001,"speed":0.002,"vRange":16,"simulate":{"stop":0.02,"maxStep":0.00002}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[10,19],[10,23]],"p":{"v":12}},
-    {"id":"RB","type":"res","pins":[[10,9],[10,13]],"p":{"r":10}},
-    {"id":"U1","type":"ldo","variant":"adj3","pins":[[19,24],[24,21],[14,21]],"p":{"vset":5,"vdo":2,"ilim":1.5,"vref":1.25,"iadj":0.00005}},
-    {"id":"Q1","type":"pnp","pins":[[11,30],[8,32],[11,34]],"p":{"is":1e-12,"bf":50,"vaf":100}},
-    {"id":"R1","type":"res","pins":[[17,11],[21,11]],"p":{"r":240}},
-    {"id":"R2","type":"res","pins":[[19,30],[19,34]],"p":{"r":720}},
-    {"id":"C1","type":"cap","pins":[[23,30],[23,34]],"p":{"c":0.000022}},
-    {"id":"RL1","type":"res","pins":[[27,30],[27,34]],"p":{"r":50}},
-    {"id":"SW","type":"vswitch","pins":[[29,21],[33,21],[30,23],[32,23]],"p":{"von":2.5,"voff":2,"ron":0.05,"roff":1000000000}},
-    {"id":"RL2","type":"res","pins":[[31,30],[31,34]],"p":{"r":5.6}},
-    {"id":"VP","type":"vpulse","pins":[[35,30],[35,34]],"p":{"v1":0,"v2":5,"delay":0.005,"width":0.005,"period":0.01,"rise":0.000001,"fall":0.000001}},
-    {"id":"GND1","type":"gnd","pins":[[10,23]]},
-    {"id":"GND2","type":"gnd","pins":[[19,34]]},
-    {"id":"GND3","type":"gnd","pins":[[23,34]]},
-    {"id":"GND4","type":"gnd","pins":[[27,34]]},
-    {"id":"GND5","type":"gnd","pins":[[32,23]]},
-    {"id":"GND6","type":"gnd","pins":[[31,34]]},
-    {"id":"GND7","type":"gnd","pins":[[35,34]]}
+    {"id":"V1","type":"vdc","pins":[[4,18],[4,22]],"p":{"v":12}},
+    {"id":"RB","type":"res","pins":[[8,16],[8,20]],"p":{"r":10}},
+    {"id":"U1","type":"ldo","variant":"adj3","pins":[[19,23],[24,20],[14,20]],"p":{"vset":5,"vdo":2,"ilim":1.5,"vref":1.25,"iadj":0.00005}},
+    {"id":"Q1","type":"pnp","pins":[[29,20],[26,18],[29,16]],"p":{"is":1e-12,"bf":50,"vaf":100}},
+    {"id":"R1","type":"res","pins":[[24,22],[24,26]],"p":{"r":240}},
+    {"id":"R2","type":"res","pins":[[19,26],[19,30]],"p":{"r":720}},
+    {"id":"C1","type":"cap","pins":[[33,22],[33,26]],"p":{"c":0.000022}},
+    {"id":"RL1","type":"res","pins":[[37,22],[37,26]],"p":{"r":50}},
+    {"id":"SW","type":"vswitch","pins":[[41,20],[45,20],[42,22],[44,22]],"p":{"von":2.5,"voff":2,"ron":0.05,"roff":1000000000}},
+    {"id":"RL2","type":"res","pins":[[47,22],[47,26]],"p":{"r":5.6}},
+    {"id":"VP","type":"vpulse","pins":[[42,26],[42,30]],"p":{"v1":0,"v2":5,"delay":0.005,"width":0.005,"period":0.01,"rise":0.000001,"fall":0.000001}},
+    {"id":"GND1","type":"gnd","pins":[[4,22]]},
+    {"id":"GND2","type":"gnd","pins":[[19,30]]},
+    {"id":"GND3","type":"gnd","pins":[[33,26]]},
+    {"id":"GND4","type":"gnd","pins":[[37,26]]},
+    {"id":"GND5","type":"gnd","pins":[[44,22]]},
+    {"id":"GND6","type":"gnd","pins":[[47,26]]},
+    {"id":"GND7","type":"gnd","pins":[[42,30]]}
   ],
   "wires": [
-    [33,21,34,21], [34,21,34,30], [31,30,34,30], [30,23,30,24], [27,24,30,24], [27,19,27,24],
-    [27,19,35,19], [35,19,35,30], [19,24,19,25], [19,25,19,30], [19,25,26,25], [26,11,26,25],
-    [21,11,26,11], [10,13,12,13], [12,13,12,21], [12,21,14,21], [12,21,12,26], [7,26,12,26],
-    [7,26,7,32], [7,32,8,32], [8,19,10,19], [8,9,8,19], [8,9,10,9], [6,19,8,19],
-    [6,19,6,35], [6,35,11,35], [11,34,11,35], [24,21,25,21], [25,21,28,21], [28,21,29,21],
-    [28,21,28,30], [27,30,28,30], [23,30,25,30], [25,30,27,30], [25,30,25,37], [17,37,25,37],
-    [17,30,17,37], [11,30,17,30], [25,19,25,21], [17,19,25,19], [17,11,17,19]
+    [4,18,4,16], [4,16,8,16], [8,16,29,16], [10,20,10,17], [10,17,26,17], [26,17,26,18],
+    [8,20,10,20], [10,20,14,20], [24,20,24,22], [24,26,19,26], [19,23,19,26], [24,20,29,20],
+    [29,20,33,20], [33,20,37,20], [37,20,41,20], [33,20,33,22], [37,20,37,22], [42,22,42,26],
+    [45,20,47,20], [47,20,47,22]
   ],
   "labels": [
-    {"name":"OUT","at":[24,21]},
-    {"name":"IN2","at":[10,13]}
+    {"name":"OUT","at":[24,20]},
+    {"name":"IN2","at":[8,20]}
   ],
   "probes": [
-    {"label":"V out","kind":"v","at":[24,21]},
-    {"label":"V in2","kind":"v","at":[10,13]},
+    {"label":"V out","kind":"v","at":[24,20]},
+    {"label":"V in2","kind":"v","at":[8,20]},
     {"label":"I rb","kind":"i","part":"RB"}
   ],
   "graphics": [
-    {"kind":"text","at":[40,9],"text":"WHAT IT DOES: lets an LM317 deliver 5 V at up to about 1 A by sending\nmost of the current through an outside PNP transistor.\n\nHOW IT WORKS: the LM317 (U1) still holds 1.25 V across R1 and sets OUT\nto 5 V with R1 and R2, but its input current has to pass through RB\n(10 ohm). While the load is small, U1 supplies all of it and RB drops\nless than 0.6 V. As the load grows, U1 passes more, RB drops more, and\nat about 0.65 V (65 mA) the base-emitter junction of Q1 turns on. Q1\nis a second path from the 12 V supply to OUT and carries the rest. If\nOUT sags, U1 passes more, Q1 conducts harder and OUT recovers; if the\nload falls, the reverse.\n\nWATCH: at a 0.1 A load Q1 carries 42 mA and U1 64 mA. When SW closes\n(load 1.0 A), Q1 carries 0.91 A and U1 only 88 mA. OUT stays at 5.03\nV.\n\nTRY: set RB to 1 ohm: Q1 needs 0.65 A through RB before it turns on,\nso at 1 A the LM317 carries 0.68 A and OUT sags to 4.98 V.","explain":true},
-    {"kind":"text","at":[13,9.6],"text":"RB (10 ohm) in\nseries with U1's\ninput turns U1's\ncurrent into a\nvoltage for Q1's\nbase.","explain":true},
-    {"kind":"text","at":[18,17],"text":"U1 with R1 (240 ohm) and R2\n(720 ohm) sets 5 V.","explain":true},
-    {"kind":"text","at":[7,38],"text":"RL1 (50 ohm) is always on. Every 10 ms VP\ncloses SW for 5 ms and adds RL2 (5.6 ohm):\nthe load goes from 0.1 A to about 1 A.","explain":true}
+    {"kind":"text","at":[4,2],"text":"WHAT IT DOES: lets an LM317 deliver 5 V at up to about 1 A by sending\nmost of the current through an outside PNP transistor.\n\nHOW IT WORKS: the LM317 (U1) still holds 1.25 V across R1 and sets OUT\nto 5 V with R1 and R2, but its input current has to pass through RB\n(10 ohm). While the load is small, U1 supplies all of it and RB drops\nless than 0.6 V. As the load grows, U1 passes more, RB drops more, and\nat about 0.65 V (65 mA) the base-emitter junction of Q1 turns on. Q1\nis a second path from the 12 V supply to OUT and carries the rest. If\nOUT sags, U1 passes more, Q1 conducts harder and OUT recovers; if the\nload falls, the reverse.\n\nWATCH: at a 0.1 A load Q1 carries 42 mA and U1 64 mA. When SW closes\n(load 1.0 A), Q1 carries 0.91 A and U1 only 88 mA. OUT stays at 5.03\nV.\n\nTRY: set RB to 1 ohm: Q1 needs 0.65 A through RB before it turns on,\nso at 1 A the LM317 carries 0.68 A and OUT sags to 4.98 V.","explain":true},
+    {"kind":"text","at":[2,34],"text":"RB (10 ohm) in\nseries with U1's\ninput turns U1's\ncurrent into a\nvoltage for Q1's\nbase.","explain":true},
+    {"kind":"text","at":[14,34],"text":"U1 with R1 (240 ohm) and R2\n(720 ohm) sets 5 V.","explain":true},
+    {"kind":"text","at":[28,34],"text":"RL1 (50 ohm) is always on. Every 10 ms VP\ncloses SW for 5 ms and adds RL2 (5.6 ohm):\nthe load goes from 0.1 A to about 1 A.","explain":true}
   ]
 }

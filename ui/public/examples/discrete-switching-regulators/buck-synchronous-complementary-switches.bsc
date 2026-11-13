@@ -28,18 +28,17 @@
     {"id":"GND8","type":"gnd","pins":[[54,31]]}
   ],
   "wires": [
-    [8,19,8,20], [16,17,16,18], [54,26,54,27], [12,20,13,20], [12,26,13,26], [57,29,58,29],
-    [39,30,39,33], [39,30,41,30], [49,30,49,33], [49,30,51,30], [16,22,16,23], [16,23,16,24],
-    [16,23,20,23], [47,29,48,29], [48,28,48,29], [48,28,51,28], [48,24,48,28], [46,24,48,24],
-    [36,27,36,28], [36,28,36,29], [36,28,40,28], [40,28,41,28], [40,24,40,28], [40,24,42,24],
-    [24,23,28,23], [28,23,28,25], [28,25,32,25], [28,23,36,23]
+    [8,19,8,20], [16,17,16,18], [54,26,54,27], [12,20,13,20], [12,26,13,26], [12,20,12,26],
+    [57,29,58,29], [39,30,39,33], [39,30,41,30], [49,30,49,33], [49,30,51,30], [16,22,16,23],
+    [16,23,16,24], [16,23,20,23], [47,29,48,29], [48,28,48,29], [48,28,51,28], [48,24,48,28],
+    [46,24,48,24], [36,27,36,28], [36,28,36,29], [36,28,40,28], [40,28,41,28], [40,24,40,28],
+    [40,24,42,24], [24,23,28,23], [28,23,28,25], [28,25,32,25], [28,23,36,23]
   ],
   "labels": [
     {"name":"VIN","at":[8,19]},
     {"name":"VIN","at":[16,17]},
     {"name":"VIN","at":[54,26]},
     {"name":"GATE","at":[12,20]},
-    {"name":"GATE","at":[12,26]},
     {"name":"GATE","at":[58,29]},
     {"name":"OUT","at":[24,23]},
     {"name":"SW","at":[16,22]}
@@ -51,12 +50,12 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[7.1,6.2],"text":"WHAT IT DOES: steps 12 V down to 3.3\nV using no diode and only one gate\nsignal. A P-channel and an N-channel\nMOSFET share their gate, like the\ntwo halves of a CMOS inverter, and\ntake turns connecting SW to 12 V and\nto ground.","explain":true},
-    {"kind":"text","at":[17.9,6.2],"text":"HOW IT WORKS: UPWM compares COMP with a 0 to 5 V sawtooth that restarts every 10 us. While\nthe sawtooth is below COMP its output GATE is low, otherwise high. GATE low pulls the\nP-channel M1 on (its gate is below its 12 V source) and the N-channel M2 off, so SW is at\n12 V, 8.7 V sits across L1 and its current ramps up (0.63 A to 1.37 A). GATE high turns M1\noff and M2 on, which connects SW to ground; L1 cannot stop its current, so it keeps\nflowing, now from ground through M2, while it ramps down. SW therefore averages the duty\n(GATE low for 28 % of the period) times 12 V, about 3.3 V, and L1 with C1 smooth it. The\nloop that sets the duty: RFB1 and RFB2 scale OUT to 2.5 V when it is 3.3 V, UEA integrates\nthe difference from VREF into COMP (it climbs while OUT is low), so COMP rests at 1.40 V,\n28 % of 5 V. There is no dead time (no gap between the two switches), but the thresholds\nare +-6.5 V, which add up to more than the 12 V rail, so as GATE crosses the middle one\nMOSFET has turned off before the other turns on and 12 V is never shorted to ground.","explain":true},
+    {"kind":"text","at":[5.1,6.2],"text":"WHAT IT DOES: steps 12 V down to 3.3\nV using no diode and only one gate\nsignal. A P-channel and an N-channel\nMOSFET share their gate, like the\ntwo halves of a CMOS inverter, and\ntake turns connecting SW to 12 V and\nto ground.","explain":true},
+    {"kind":"text","at":[17.9,-2.8],"text":"HOW IT WORKS: UPWM compares COMP with a 0 to 5 V sawtooth that restarts every 10 us. While\nthe sawtooth is below COMP its output GATE is low, otherwise high. GATE low pulls the\nP-channel M1 on (its gate is below its 12 V source) and the N-channel M2 off, so SW is at\n12 V, 8.7 V sits across L1 and its current ramps up (0.63 A to 1.37 A). GATE high turns M1\noff and M2 on, which connects SW to ground; L1 cannot stop its current, so it keeps\nflowing, now from ground through M2, while it ramps down. SW therefore averages the duty\n(GATE low for 28 % of the period) times 12 V, about 3.3 V, and L1 with C1 smooth it. The\nloop that sets the duty: RFB1 and RFB2 scale OUT to 2.5 V when it is 3.3 V, UEA integrates\nthe difference from VREF into COMP (it climbs while OUT is low), so COMP rests at 1.40 V,\n28 % of 5 V. There is no dead time (no gap between the two switches), but the thresholds\nare +-6.5 V, which add up to more than the 12 V rail, so as GATE crosses the middle one\nMOSFET has turned off before the other turns on and 12 V is never shorted to ground.","explain":true},
     {"kind":"text","at":[43.7,6.2],"text":"WATCH: V sw is a square wave between 0 V and 12 V, high for\n2.8 us of each 10 us. I L1 is a triangle from 0.63 A to 1.37\nA. V out is 3.30 V with about 25 mV of ripple. I V1 peaks\nnear 1.6 A and averages 0.43 A, with no spikes at the edges\nof V gate.\n\nTRY: set M1 vto to -3 and M2 vto to 3 (the thresholds add up\nto less than the rail): both switches now conduct together\nwhile GATE crosses the middle and I V1 shows spikes of 23 A\nat each edge. Another change: set L1 to 66 uH. The same\nvoltage across a larger inductance gives a slower ramp, so\nthe I L1 swing halves from 0.74 A to 0.37 A and the V out\nripple from 25 mV to 10 mV. Set RL to 33 ohm (a 0.1 A load):\nI L1 now swings between -0.27 A and +0.47 A, going negative,\nbecause M2 can carry current in either direction where a\ndiode could not, and V out stays at 3.30 V.","explain":true},
     {"kind":"text","at":[9,31],"text":"M1 (P-channel) and M2 (N-channel) share\none gate. GATE low: M1 on, M2 off, SW at\n12 V. GATE high: M2 on, M1 off, SW at\nground.","explain":true},
-    {"kind":"text","at":[19,26.2],"text":"L1 and C1 average the square\nwave at SW into 3.3 V. L1\nkeeps its current flowing\nthrough whichever switch is\non.","explain":true},
-    {"kind":"text","at":[22,33],"text":"RFB1 and RFB2 scale OUT by 1/1.32 so 3.3 V\nmatches the 2.5 V VREF (which ramps up over\n3 ms). UEA and CC integrate the difference\ninto COMP.","explain":true},
+    {"kind":"text","at":[26,19.2],"text":"L1 and C1 average the square\nwave at SW into 3.3 V. L1\nkeeps its current flowing\nthrough whichever switch is\non.","explain":true},
+    {"kind":"text","at":[22,35],"text":"RFB1 and RFB2 scale OUT by 1/1.32 so 3.3 V\nmatches the 2.5 V VREF (which ramps up over\n3 ms). UEA and CC integrate the difference\ninto COMP.","explain":true},
     {"kind":"text","at":[51.5,35.5],"text":"VRAMP is a 0 to 5 V sawtooth at\n100 kHz. UPWM output is low while\nthe sawtooth is below COMP: the\nduty is COMP/5 V.","explain":true}
   ]
 }

@@ -12,35 +12,32 @@
     {"id":"F1","type":"jkff","pins":[[32,16],[32,18],[32,20],[36,12],[36,24],[40,17],[40,19]]},
     {"id":"F2","type":"jkff","pins":[[46,16],[46,18],[46,20],[50,12],[50,24],[54,17],[54,19]]},
     {"id":"F3","type":"jkff","pins":[[60,16],[60,18],[60,20],[64,12],[64,24],[68,17],[68,19]]},
-    {"id":"RD0","type":"res","pins":[[28,30],[31,30]],"p":{"r":330}},
-    {"id":"D0","type":"led","pins":[[31,30],[35,30]],"p":{"color":"green"}},
-    {"id":"RD1","type":"res","pins":[[42,30],[45,30]],"p":{"r":330}},
-    {"id":"D1","type":"led","pins":[[45,30],[49,30]],"p":{"color":"green"}},
-    {"id":"RD2","type":"res","pins":[[56,30],[59,30]],"p":{"r":330}},
-    {"id":"D2","type":"led","pins":[[59,30],[63,30]],"p":{"color":"green"}},
-    {"id":"RD3","type":"res","pins":[[70,30],[73,30]],"p":{"r":330}},
-    {"id":"D3","type":"led","pins":[[73,30],[77,30]],"p":{"color":"green"}},
+    {"id":"RD0","type":"res","pins":[[28,33],[31,33]],"p":{"r":330}},
+    {"id":"D0","type":"led","pins":[[31,33],[35,33]],"p":{"color":"green"}},
+    {"id":"RD1","type":"res","pins":[[42,33],[45,33]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[45,33],[49,33]],"p":{"color":"green"}},
+    {"id":"RD2","type":"res","pins":[[56,33],[59,33]],"p":{"r":330}},
+    {"id":"D2","type":"led","pins":[[59,33],[63,33]],"p":{"color":"green"}},
+    {"id":"RD3","type":"res","pins":[[70,33],[73,33]],"p":{"r":330}},
+    {"id":"D3","type":"led","pins":[[73,33],[77,33]],"p":{"color":"green"}},
     {"id":"GND1","type":"gnd","pins":[[12,17]]},
     {"id":"GND2","type":"gnd","pins":[[12,26]]},
     {"id":"GND3","type":"gnd","pins":[[12,35]]},
-    {"id":"GND4","type":"gnd","pins":[[36,31]]},
-    {"id":"GND5","type":"gnd","pins":[[50,31]]},
-    {"id":"GND6","type":"gnd","pins":[[64,31]]},
-    {"id":"GND7","type":"gnd","pins":[[78,31]]}
+    {"id":"GND4","type":"gnd","pins":[[36,34]]},
+    {"id":"GND5","type":"gnd","pins":[[50,34]]},
+    {"id":"GND6","type":"gnd","pins":[[64,34]]},
+    {"id":"GND7","type":"gnd","pins":[[78,34]]}
   ],
   "wires": [
-    [12,16,12,17], [12,25,12,26], [12,34,12,35], [35,30,36,30], [36,30,36,31], [49,30,50,30],
-    [50,30,50,31], [63,30,64,30], [64,30,64,31], [77,30,78,30], [78,30,78,31], [12,28,12,30],
-    [16,16,18,16], [16,20,18,20], [30,16,32,16], [30,20,32,20], [44,16,46,16], [44,20,46,20],
-    [58,16,60,16], [58,20,60,20], [22,10,22,12], [36,10,36,12], [50,10,50,12], [64,10,64,12],
-    [68,19,70,19], [26,19,27,19], [27,18,27,19], [27,18,32,18], [40,19,41,19], [41,18,41,19],
-    [41,18,46,18], [54,19,55,19], [55,18,55,19], [55,18,60,18], [12,11,12,12], [12,11,13,11],
-    [13,11,13,18], [13,18,18,18], [26,17,28,17], [28,17,28,20], [27,20,28,20], [27,20,27,30],
-    [27,30,28,30], [40,17,42,17], [42,17,42,20], [41,20,42,20], [41,20,41,30], [41,30,42,30],
-    [54,17,56,17], [56,17,56,20], [55,20,56,20], [55,20,55,30], [55,30,56,30], [68,17,71,17],
-    [71,17,71,20], [69,20,71,20], [69,20,69,30], [69,30,70,30], [12,20,12,21], [12,20,13,20],
-    [13,20,13,25], [13,25,22,25], [22,24,22,25], [22,25,36,25], [36,24,36,25], [36,25,50,25],
-    [50,24,50,25], [50,25,64,25], [64,24,64,25]
+    [12,16,12,17], [12,25,12,26], [12,34,12,35], [12,28,12,30], [16,16,18,16], [16,20,18,20],
+    [30,16,32,16], [30,20,32,20], [44,16,46,16], [44,20,46,20], [58,16,60,16], [58,20,60,20],
+    [22,10,22,12], [36,10,36,12], [50,10,50,12], [64,10,64,12], [68,19,70,19], [26,19,27,19],
+    [27,18,27,19], [27,18,32,18], [40,19,41,19], [41,18,41,19], [41,18,46,18], [54,19,55,19],
+    [55,18,55,19], [55,18,60,18], [12,11,12,12], [12,11,13,11], [13,11,13,18], [13,18,18,18],
+    [12,20,12,21], [12,20,13,20], [13,20,13,25], [13,25,22,25], [22,24,22,25], [22,25,36,25],
+    [36,24,36,25], [36,25,50,25], [50,24,50,25], [50,25,64,25], [64,24,64,25], [35,33,36,33],
+    [36,33,36,34], [49,33,50,33], [50,33,50,34], [63,33,64,33], [64,33,64,34], [77,33,78,33],
+    [78,33,78,34]
   ],
   "labels": [
     {"name":"VCC","at":[12,28]},
@@ -62,7 +59,11 @@
     {"name":"Q1","at":[40,17]},
     {"name":"Q2","at":[54,17]},
     {"name":"Q3","at":[68,17]},
-    {"name":"CLR","at":[12,21]}
+    {"name":"CLR","at":[12,21]},
+    {"name":"Q0","at":[28,33]},
+    {"name":"Q1","at":[42,33]},
+    {"name":"Q2","at":[56,33]},
+    {"name":"Q3","at":[70,33]}
   ],
   "probes": [
     {"label":"CLK","kind":"v","at":[12,12]},
@@ -73,7 +74,7 @@
     {"label":"Q3","kind":"v","at":[68,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[16,32],"text":"WHAT IT DOES: counts clock pulses in binary. Q0 is the lowest\nbit and Q3 the highest, so the four LEDs show 0 to 15 and then\nstart again from 0. A pulse on CLR sets the count back to 0 at\nany moment.\n\nHOW IT WORKS: every flip-flop has J and K tied to VCC, and a\nJK flip-flop with J=K=1 toggles at each rising edge on its\nclock pin. F0 is clocked by CLK, so Q0 changes on every clock.\nF1 is clocked by QN of F0: QN rises each time Q0 falls, so Q1\nchanges every second clock. In the same way Q2 changes every\nfourth clock and Q3 every eighth. That is a binary count. The\nstages switch one after another (a ripple), each one\npropagation delay (10 ns) after the one before. CLR drives R,\nthe asynchronous reset of all four stages, which clears Q at\nonce without waiting for a clock edge. S, the asynchronous\nset, is left open. An open set or reset pin reads low.\nExample: at the edge at 3.75 ms the count is 15 (all four\nhigh). F0 toggles Q0 low, its QN rises and clocks F1, and so\non down the chain, so all four fall within 40 ns and the count\nwraps to 0.","explain":true},
-    {"kind":"text","at":[42,32],"text":"WATCH: CLK is a 4 kHz square wave with rising\nedges every 0.25 ms from 0. Q0 is a 2 kHz\nsquare wave, Q1 1 kHz, Q2 500 Hz and Q3 250\nHz. The count reaches 15 at 3.5 ms and wraps\nto 0 at 3.75 ms. At 6.03 ms the count is 9 (Q3\nand Q0 high) and the CLR pulse drops all four\noutputs to 0 at once. The count starts again\nfrom 1 at the edge at 6.25 ms and reaches 15\nat 9.75 ms.\n\nTRY: set VC freq to 2k. Each count lasts 0.5\nms, Q3 first goes high at 3.5 ms and the count\nis 13 when CLR clears it.","explain":true}
+    {"kind":"text","at":[16,37],"text":"WHAT IT DOES: counts clock pulses in binary. Q0 is the lowest\nbit and Q3 the highest, so the four LEDs show 0 to 15 and then\nstart again from 0. A pulse on CLR sets the count back to 0 at\nany moment.\n\nHOW IT WORKS: every flip-flop has J and K tied to VCC, and a\nJK flip-flop with J=K=1 toggles at each rising edge on its\nclock pin. F0 is clocked by CLK, so Q0 changes on every clock.\nF1 is clocked by QN of F0: QN rises each time Q0 falls, so Q1\nchanges every second clock. In the same way Q2 changes every\nfourth clock and Q3 every eighth. That is a binary count. The\nstages switch one after another (a ripple), each one\npropagation delay (10 ns) after the one before. CLR drives R,\nthe asynchronous reset of all four stages, which clears Q at\nonce without waiting for a clock edge. S, the asynchronous\nset, is left open. An open set or reset pin reads low.\nExample: at the edge at 3.75 ms the count is 15 (all four\nhigh). F0 toggles Q0 low, its QN rises and clocks F1, and so\non down the chain, so all four fall within 40 ns and the count\nwraps to 0.","explain":true},
+    {"kind":"text","at":[42,37],"text":"WATCH: CLK is a 4 kHz square wave with rising\nedges every 0.25 ms from 0. Q0 is a 2 kHz\nsquare wave, Q1 1 kHz, Q2 500 Hz and Q3 250\nHz. The count reaches 15 at 3.5 ms and wraps\nto 0 at 3.75 ms. At 6.03 ms the count is 9 (Q3\nand Q0 high) and the CLR pulse drops all four\noutputs to 0 at once. The count starts again\nfrom 1 at the edge at 6.25 ms and reaches 15\nat 9.75 ms.\n\nTRY: set VC freq to 2k. Each count lasts 0.5\nms, Q3 first goes high at 3.5 ms and the count\nis 13 when CLR clears it.","explain":true}
   ]
 }

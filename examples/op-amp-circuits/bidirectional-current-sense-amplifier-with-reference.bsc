@@ -5,39 +5,37 @@
   "description": "The current of a load flows both ways through a 0.1 Ω shunt (a supply that swings from -10 V to +10 V into 10 Ω, so ±1 A with the common mode moving by ±10 V). A difference amplifier of gain 20 with its reference pin at 2.5 V turns the shunt voltage into 2.5 V ± 2 V, centred in the range of a single-supply ADC: 0.5 V at -1 A, 2.5 V at 0 A, 4.5 V at +1 A.",
   "sim": {"dt":0.00001,"speed":0.001,"vRange":6,"simulate":{"stop":0.01,"maxStep":0.00002}},
   "parts": [
-    {"id":"VS","type":"vpwl","pins":[[10,14],[10,18]],"p":{"points":[[0,-10],[0.001999,-10],[0.002,-5],[0.003999,-5],[0.004,0],[0.005999,0],[0.006,5],[0.007999000000000001,5],[0.008,10],[1,10]]}},
-    {"id":"VR","type":"vdc","pins":[[10,28],[10,32]],"p":{"v":2.5}},
-    {"id":"RSH","type":"res","pins":[[8,9],[12,9]],"p":{"r":0.1}},
-    {"id":"RL","type":"res","pins":[[14,14],[14,18]],"p":{"r":10}},
-    {"id":"R1","type":"res","pins":[[8,23],[12,23]],"p":{"r":1000}},
-    {"id":"R2","type":"res","pins":[[17,9],[21,9]],"p":{"r":20000}},
-    {"id":"R3","type":"res","pins":[[8,38],[12,38]],"p":{"r":1000}},
-    {"id":"R4","type":"res","pins":[[17,38],[21,38]],"p":{"r":20000}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[16,31],[16,29],[22,30]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"GND1","type":"gnd","pins":[[10,18]]},
-    {"id":"GND2","type":"gnd","pins":[[10,32]]},
-    {"id":"GND3","type":"gnd","pins":[[14,18]]}
+    {"id":"VS","type":"vpwl","pins":[[4,16],[4,20]],"p":{"points":[[0,-10],[0.001999,-10],[0.002,-5],[0.003999,-5],[0.004,0],[0.005999,0],[0.006,5],[0.007999000000000001,5],[0.008,10],[1,10]]}},
+    {"id":"VR","type":"vdc","pins":[[22,32],[22,36]],"p":{"v":2.5}},
+    {"id":"RSH","type":"res","pins":[[8,16],[12,16]],"p":{"r":0.1}},
+    {"id":"RL","type":"res","pins":[[16,16],[16,20]],"p":{"r":10}},
+    {"id":"R1","type":"res","pins":[[12,26],[16,26]],"p":{"r":1000}},
+    {"id":"R2","type":"res","pins":[[20,22],[24,22]],"p":{"r":20000}},
+    {"id":"R3","type":"res","pins":[[8,32],[12,32]],"p":{"r":1000}},
+    {"id":"R4","type":"res","pins":[[16,32],[20,32]],"p":{"r":20000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[21,28],[21,26],[27,27]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"GND1","type":"gnd","pins":[[4,20]]},
+    {"id":"GND2","type":"gnd","pins":[[22,36]]},
+    {"id":"GND3","type":"gnd","pins":[[16,20]]}
   ],
   "wires": [
-    [12,38,15,38], [15,38,17,38], [15,31,15,38], [15,31,16,31], [12,9,12,12], [12,12,12,14],
-    [12,14,14,14], [8,12,12,12], [8,12,8,23], [10,27,10,28], [10,27,24,27], [24,27,24,38],
-    [21,38,24,38], [21,9,23,9], [23,9,23,30], [22,30,23,30], [12,23,12,29], [12,29,16,29],
-    [12,23,17,23], [17,9,17,23], [10,11,10,14], [8,11,10,11], [8,9,8,11], [6,11,8,11],
-    [6,11,6,38], [6,38,8,38]
+    [4,16,6,16], [6,16,8,16], [12,16,16,16], [6,16,6,32], [6,32,8,32], [12,16,12,26],
+    [16,26,18,26], [18,26,21,26], [18,26,18,22], [18,22,20,22], [24,22,29,22], [29,22,29,27],
+    [27,27,29,27], [12,32,14,32], [14,32,16,32], [14,32,14,28], [14,28,21,28], [20,32,22,32]
   ],
   "labels": [
-    {"name":"OUT","at":[21,9]},
-    {"name":"SRC","at":[10,14]},
-    {"name":"LOAD","at":[12,9]}
+    {"name":"OUT","at":[27,27]},
+    {"name":"SRC","at":[4,16]},
+    {"name":"LOAD","at":[12,16]}
   ],
   "probes": [
-    {"label":"V out","kind":"v","at":[21,9]},
-    {"label":"V src","kind":"v","at":[10,14]},
-    {"label":"V load","kind":"v","at":[12,9]}
+    {"label":"V out","kind":"v","at":[27,27]},
+    {"label":"V src","kind":"v","at":[4,16]},
+    {"label":"V load","kind":"v","at":[12,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[-12.5,7],"text":"WHAT IT DOES: measures a current that can flow either way through\na 0.1 ohm shunt and reports it as a voltage between 0.5 V and 4.5\nV, with 2.5 V meaning no current. That is what a single-supply ADC\nneeds, and it works even though the shunt itself sits at up to +10\nV or -10 V.\n\nHOW IT WORKS: each amp through RSH makes only 0.1 V, a tiny signal\nriding on a level of +/-10 V. The difference amplifier (U1 with R1\nto R4) is built for this: it reacts only to the difference between\nits two inputs, here the two ends of the shunt, and ignores any\nvoltage they share. R2/R1 = 20, so 0.1 V per amp becomes 2 V per\namp. R4 returns to VR (2.5 V) instead of ground, which lifts the\nresult: OUT = 2.5 V + 20 x the shunt voltage. Current one way\npushes OUT above 2.5 V and the other way pushes it below.\n\nWATCH: VS steps -10, -5, 0, 5 and 10 V. The load current follows\n(about -0.99 A to +0.99 A through RSH plus RL), and V out reads\n0.52, 1.51, 2.50, 3.49 and 4.48 V.\n\nTRY: change VR to 1.65 V. Zero current now reads 1.65 V and -1 A\nfalls to -0.33 V, below ground, so the gain would have to be\nlowered to fit a 3.3 V ADC.","explain":true},
-    {"kind":"text","at":[-1,3],"text":"RSH is the shunt. The\ncurrent through it makes\na small voltage, 0.1 V\nper amp. VS swings the\ncurrent both ways.","explain":true},
-    {"kind":"text","at":[23.5,23.5],"text":"U1 with R1 to R4 multiplies only\nthe voltage across RSH by 20. VR\nsets where zero current lands, in\nthe middle of the 0 to 5 V range.","explain":true}
+    {"kind":"text","at":[2,0],"text":"WHAT IT DOES: measures a current that can flow either way through\na 0.1 ohm shunt and reports it as a voltage between 0.5 V and 4.5\nV, with 2.5 V meaning no current. That is what a single-supply ADC\nneeds, and it works even though the shunt itself sits at up to +10\nV or -10 V.\n\nHOW IT WORKS: each amp through RSH makes only 0.1 V, a tiny signal\nriding on a level of +/-10 V. The difference amplifier (U1 with R1\nto R4) is built for this: it reacts only to the difference between\nits two inputs, here the two ends of the shunt, and ignores any\nvoltage they share. R2/R1 = 20, so 0.1 V per amp becomes 2 V per\namp. R4 returns to VR (2.5 V) instead of ground, which lifts the\nresult: OUT = 2.5 V + 20 x the shunt voltage. Current one way\npushes OUT above 2.5 V and the other way pushes it below.\n\nWATCH: VS steps -10, -5, 0, 5 and 10 V. The load current follows\n(about -0.99 A to +0.99 A through RSH plus RL), and V out reads\n0.52, 1.51, 2.50, 3.49 and 4.48 V.\n\nTRY: change VR to 1.65 V. Zero current now reads 1.65 V and -1 A\nfalls to -0.33 V, below ground, so the gain would have to be\nlowered to fit a 3.3 V ADC.","explain":true},
+    {"kind":"text","at":[32,12],"text":"RSH is the shunt. The\ncurrent through it makes\na small voltage, 0.1 V\nper amp. VS swings the\ncurrent both ways.","explain":true},
+    {"kind":"text","at":[32,28],"text":"U1 with R1 to R4 multiplies only\nthe voltage across RSH by 20. VR\nsets where zero current lands, in\nthe middle of the 0 to 5 V range.","explain":true}
   ]
 }

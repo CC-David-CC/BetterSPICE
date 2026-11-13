@@ -15,10 +15,11 @@
     {"id":"GND4","type":"gnd","pins":[[8,40]]}
   ],
   "wires": [
-    [8,8,8,9], [8,17,8,18], [8,26,8,27], [8,35,8,36], [20,10,22,10], [20,12,22,12],
-    [34,10,36,10], [34,12,36,12], [34,14,36,14], [20,22,22,22], [20,24,22,24], [20,26,22,26],
-    [34,22,36,22], [34,24,36,24], [34,26,36,26], [20,34,22,34], [20,36,22,36], [20,38,22,38],
-    [34,34,36,34], [34,36,36,36]
+    [8,8,8,9], [8,17,8,18], [8,26,8,27], [8,35,8,36], [20,22,22,22], [21,13,20,13], [21,13,21,10],
+    [20,22,20,13], [21,10,22,10], [21,10,20,10], [20,12,22,12], [34,10,36,10], [34,12,36,12],
+    [36,14,34,14], [36,14,36,22], [36,22,34,22], [20,24,22,24], [20,26,22,26], [40,36,34,36],
+    [40,36,40,25], [40,25,36,25], [36,24,36,25], [36,24,34,24], [34,26,36,26], [20,34,22,34],
+    [20,36,22,36], [20,38,22,38], [34,34,36,34]
   ],
   "labels": [
     {"name":"A","at":[8,8]},
@@ -30,17 +31,14 @@
     {"name":"CN","at":[36,10]},
     {"name":"B","at":[36,12]},
     {"name":"CIN","at":[36,14]},
-    {"name":"A","at":[20,22]},
     {"name":"VCC","at":[20,24]},
     {"name":"B","at":[20,26]},
-    {"name":"CIN","at":[36,22]},
     {"name":"SN","at":[36,24]},
     {"name":"CN","at":[36,26]},
     {"name":"COUT","at":[20,34]},
     {"name":"CN","at":[20,36]},
     {"name":"VCC","at":[20,38]},
-    {"name":"SUM","at":[36,34]},
-    {"name":"SN","at":[36,36]}
+    {"name":"SUM","at":[36,34]}
   ],
   "probes": [
     {"label":"A","kind":"v","at":[8,8]},
@@ -57,7 +55,7 @@
   "graphics": [
     {"kind":"text","at":[40,8],"text":"WHAT IT DOES: a one-bit full adder in CMOS: it adds A, B and Cin\nand gives SUM and the carry COUT, using only 28 transistors.\n\nHOW IT WORKS: the Carry gate makes CN, the opposite of the\ncarry. It is pulled low when at least two of A, B and Cin are\nhigh, and pulled high when at least two are low. The Sum gate\nmakes SN, the opposite of the sum, and borrows CN to do it: the\nsum is 1 if all three inputs are 1, or if at least one is 1 and\nthere is no carry (CN is 1). The Output inverters turn CN and SN\nback into COUT and SUM. It is called a mirror adder because each\ngate's pull-up transistors are laid out as the exact mirror of\nits pull-down ones. Take A=1, B=1, Cin=0. In the Carry gate the\ntwo NMOS for A and B, in series, both conduct and pull CN to 0,\nso COUT=1. In the Sum gate CN is 0, so the carry path is off and\nA, B, Cin are not all 1: nothing pulls SN down, while the PMOS\nfed by CN and the PMOS fed by Cin (0) are on and pull it up.\nSN=1, so SUM=0. 1+1+0 = 10.","explain":true},
     {"kind":"text","at":[40,21.14],"text":"WATCH: A flips every 0.5 ms, B every 1 ms, Cin every 2 ms. At\n2.25 ms (the case above) CN is 0 V, SN is 5 V, COUT is 5 V and\nSUM is 0 V. At 0.25 ms (all three high) CN and SN are both 0 V,\nso COUT and SUM are 5 V: 1+1+1 = 11. At 3.75 ms (all low) CN and\nSN are 5 V, so COUT and SUM are 0 V.","explain":true},
-    {"kind":"text","at":[22,17.5],"text":"Carry gate: 10 transistors make CN = NOT(AB+Cin(A+B)),\nthe opposite of the carry.","explain":true},
+    {"kind":"text","at":[22,5.5],"text":"Carry gate: 10 transistors make CN = NOT(AB+Cin(A+B)),\nthe opposite of the carry.","explain":true},
     {"kind":"text","at":[22,29.5],"text":"Sum gate: 14 transistors make SN, the opposite of the\nsum, using CN from the box above.","explain":true},
     {"kind":"text","at":[22,41.5],"text":"Output inverters: 4 transistors turn CN and SN back\ninto COUT and SUM.","explain":true}
   ]

@@ -5,27 +5,26 @@
   "description": "Two Li-ion cells at different states of charge (50 % and 95 %) are charged in series from a current-limited supply. Each cell has a 4.1 V zener shunt: when the fuller cell reaches 4.1 V its zener diverts the charge current while the other cell continues to charge to the same level.",
   "sim": {"dt":0.002,"speed":0.25,"vRange":9,"simulate":{"stop":3,"maxStep":0.004}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[10,17],[10,21]],"p":{"v":8.6}},
-    {"id":"R1","type":"res","pins":[[8,11],[12,11]],"p":{"r":20}},
+    {"id":"V1","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":8.6}},
+    {"id":"R1","type":"res","pins":[[8,9],[12,9]],"p":{"r":20}},
     {"id":"B1","type":"battery","variant":"liion","pins":[[16,9],[16,13]],"p":{"capacity_ah":0.00002,"soc":0.95,"r":0.2}},
-    {"id":"Z1","type":"diode","variant":"zener","pins":[[20,9],[20,13]],"p":{"is":1e-14,"n":1.5,"rs":2,"bv":4.1,"ibv":0.005}},
+    {"id":"Z1","type":"diode","variant":"zener","pins":[[20,13],[20,9]],"p":{"is":1e-14,"n":1.5,"rs":2,"bv":4.1,"ibv":0.005}},
     {"id":"B2","type":"battery","variant":"liion","pins":[[16,19],[16,23]],"p":{"capacity_ah":0.00002,"soc":0.5,"r":0.2}},
-    {"id":"Z2","type":"diode","variant":"zener","pins":[[20,19],[20,23]],"p":{"is":1e-14,"n":1.5,"rs":2,"bv":4.1,"ibv":0.005}},
-    {"id":"GND1","type":"gnd","pins":[[10,21]]},
+    {"id":"Z2","type":"diode","variant":"zener","pins":[[20,23],[20,19]],"p":{"is":1e-14,"n":1.5,"rs":2,"bv":4.1,"ibv":0.005}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
     {"id":"GND2","type":"gnd","pins":[[16,23]]},
-    {"id":"GND3","type":"gnd","pins":[[20,19]]}
+    {"id":"GND3","type":"gnd","pins":[[20,23]]}
   ],
   "wires": [
-    [8,17,10,17], [8,11,8,17], [12,9,12,11], [12,9,16,9], [16,9,18,9], [18,9,18,13],
-    [18,13,20,13], [16,13,16,15], [16,15,16,19], [16,15,18,15], [18,15,22,15], [22,9,22,15],
-    [20,9,22,9], [18,15,18,23], [18,23,20,23]
+    [16,23,20,23], [16,23,8,23], [12,9,16,9], [16,9,20,9], [16,13,16,19], [16,13,20,13], [20,13,20,19],
+    [8,9,8,19]
   ],
   "labels": [
-    {"name":"TOP","at":[12,11]},
+    {"name":"TOP","at":[12,9]},
     {"name":"MID_CELL_2","at":[16,13]}
   ],
   "probes": [
-    {"label":"V top","kind":"v","at":[12,11]},
+    {"label":"V top","kind":"v","at":[12,9]},
     {"label":"V mid (cell 2)","kind":"v","at":[16,13]},
     {"label":"I charge","kind":"i","part":"R1"},
     {"label":"I cell1","kind":"i","part":"B1"},
@@ -33,7 +32,7 @@
   ],
   "graphics": [
     {"kind":"text","at":[23.5,2],"text":"WHAT IT DOES: charges two Li-ion cells in series, one nearly full and one half full, so\nthat both end at the same voltage: when a cell is full, a Zener takes the charge current\naround it.\n\nHOW IT WORKS: V1 (8.6 V behind R1, 20 ohm) pushes current through both cells in series,\nso the same current goes through each. Cell 1 is 95 % full and cell 2 is 50 % full. Each\ncell has a Zener in parallel (Z1, Z2, 4.1 V). A Zener does nothing below its voltage and\nconducts above it. Cell 1 starts at 4.14 V, above 4.1 V, so Z1 conducts at once and\ntakes 9.5 mA of the 33 mA, then 22 mA at 0.5 s: cell 1 receives almost nothing. Cell 2\nis at 3.8 V, so Z2 is off and the whole current charges it: 33 mA falling to 25 mA at\n0.5 s. As cell 2 rises it nears the Zener voltage and Z2 starts to conduct too, from\nabout 1 s. After 3 s both cells are at 4.165 V, both Zeners carry 13.5 mA and the cells\nare balanced. The price is that the Zeners keep burning 13.5 mA, 56 mW each, once the\ncells are full: there is no switch-off.\n\nWATCH: V mid (cell 2) rises from 3.80 V to 4.165 V while V top rises from 7.94 V to 8.33\nV. I cell1 falls from 23 mA to 0. I cell2 starts at 33 mA and falls to 0 at 3 s. I\ncharge falls from 33 mA to 13.5 mA.\n\nTRY: set both Zener bv to 3.9 V. The cells stop at 4.02 V each and the supply current\nrises to 28 mA, all in the Zeners: the Zener value is the full-charge voltage.","explain":true},
-    {"kind":"text","at":[1.5,12],"text":"V1 and R1 (20 ohm) are\nthe charger: 8.6 V\nbehind 20 ohm, so a\nlimited current.","explain":true},
+    {"kind":"text","at":[0.5,12],"text":"V1 and R1 (20 ohm) are\nthe charger: 8.6 V\nbehind 20 ohm, so a\nlimited current.","explain":true},
     {"kind":"text","at":[23.5,18],"text":"B1 (cell 1, 95 %) and Z1\n(4.1 V Zener): Z1 diverts\nthe charge as soon as cell\n1 reaches 4.1 V.","explain":true},
     {"kind":"text","at":[23.5,21.5],"text":"B2 (cell 2, 50 %) and Z2:\ncell 2 takes the whole\ncurrent until it also\nreaches 4.1 V.","explain":true}
   ]

@@ -5,44 +5,42 @@
   "description": "Four resistors 10 k, 20 k, 40 k and 80 k carry the four counter bits into the summing node of an inverting op-amp, so each bit adds a current half the size of the bit above it. The output is −(5 V)(b3 + b2/2 + b1/4 + b0/8): a 16-step staircase going negative. Precision resistors limit this design beyond about 8 bits, which is why R-2R ladders replace it.",
   "sim": {"dt":0.000005,"speed":0.002,"vRange":5,"simulate":{"stop":0.016,"maxStep":0.00001}},
   "parts": [
-    {"id":"VC","type":"vsquare","pins":[[7,8],[7,12]],"p":{"vlo":0,"vhi":5,"freq":1000}},
-    {"id":"UC","type":"counter4","pins":[[13,22],[19,19],[19,21],[19,23],[19,25]]},
-    {"id":"R0","type":"res","pins":[[25,14],[33,14]],"p":{"r":10000}},
-    {"id":"R1","type":"res","pins":[[25,19],[33,19]],"p":{"r":20000}},
-    {"id":"R2","type":"res","pins":[[25,24],[33,24]],"p":{"r":40000}},
-    {"id":"R3","type":"res","pins":[[25,29],[33,29]],"p":{"r":80000}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[46,25],[46,23],[52,24]]},
-    {"id":"RF","type":"res","pins":[[37,8],[51,8]],"p":{"r":10000}},
-    {"id":"GND1","type":"gnd","pins":[[7,13]]},
-    {"id":"GND2","type":"gnd","pins":[[45,26]]}
+    {"id":"VC","type":"vsquare","pins":[[4,8],[4,12]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"UC","type":"counter4","pins":[[11,11],[17,8],[17,10],[17,12],[17,14]]},
+    {"id":"R0","type":"res","pins":[[24,10],[32,10]],"p":{"r":10000}},
+    {"id":"R1","type":"res","pins":[[24,15],[32,15]],"p":{"r":20000}},
+    {"id":"R2","type":"res","pins":[[24,18],[32,18]],"p":{"r":40000}},
+    {"id":"R3","type":"res","pins":[[24,23],[32,23]],"p":{"r":80000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[39,18],[39,16],[45,17]]},
+    {"id":"RF","type":"res","pins":[[39,12],[53,12]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[4,12]]},
+    {"id":"GND2","type":"gnd","pins":[[39,18]]}
   ],
   "wires": [
-    [7,12,7,13], [45,25,46,25], [45,25,45,26], [19,21,21,21], [21,21,21,24], [21,24,25,24],
-    [19,23,23,23], [23,19,23,23], [23,19,25,19], [19,19,22,19], [22,19,22,29], [22,29,25,29],
-    [19,25,20,25], [20,25,20,28], [11,28,20,28], [11,14,11,28], [11,14,25,14], [52,24,53,24],
-    [53,8,53,24], [51,8,53,8], [7,7,7,8], [7,7,8,7], [8,7,8,22], [8,22,13,22],
-    [33,14,34,14], [34,14,34,19], [33,19,34,19], [34,19,34,23], [34,23,34,24], [33,24,34,24],
-    [34,24,34,29], [33,29,34,29], [34,8,34,14], [34,8,37,8], [34,23,46,23]
+    [7,8,7,11], [7,8,4,8], [7,11,11,11], [24,23,18,23], [17,8,18,8], [18,8,18,23], [24,18,19,18],
+    [19,10,17,10], [19,10,19,18], [17,12,24,12], [24,15,24,12], [17,24,17,14], [17,24,25,24],
+    [25,10,25,24], [25,10,24,10], [53,17,53,12], [53,17,45,17], [32,10,32,12], [32,16,32,15],
+    [32,16,32,18], [32,16,39,16], [32,18,32,23], [32,15,32,12], [39,12,32,12]
   ],
   "labels": [
-    {"name":"B1","at":[19,21]},
-    {"name":"B2","at":[19,23]},
-    {"name":"B0","at":[19,19]},
-    {"name":"B3","at":[19,25]},
-    {"name":"VOUT","at":[52,24]},
-    {"name":"CLK","at":[7,8]}
+    {"name":"B1","at":[17,10]},
+    {"name":"B2","at":[17,12]},
+    {"name":"B0","at":[17,8]},
+    {"name":"B3","at":[17,14]},
+    {"name":"VOUT","at":[45,17]},
+    {"name":"CLK","at":[4,8]}
   ],
   "probes": [
-    {"label":"CLK","kind":"v","at":[7,8]},
-    {"label":"B3","kind":"v","at":[19,25]},
-    {"label":"B2","kind":"v","at":[19,23]},
-    {"label":"B1","kind":"v","at":[19,21]},
-    {"label":"B0","kind":"v","at":[19,19]},
-    {"label":"VOUT","kind":"v","at":[52,24]}
+    {"label":"CLK","kind":"v","at":[4,8]},
+    {"label":"B3","kind":"v","at":[17,14]},
+    {"label":"B2","kind":"v","at":[17,12]},
+    {"label":"B1","kind":"v","at":[17,10]},
+    {"label":"B0","kind":"v","at":[17,8]},
+    {"label":"VOUT","kind":"v","at":[45,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[7,-4.5],"text":"WHAT IT DOES: turns the 4-bit number from the counter into a voltage, by letting each bit\npush a current into one resistor with a value chosen for that bit. The output is negative,\n0 to -9.3 V, and 0.62 V lower for each count.\n\nHOW IT WORKS: each bit is 5 V (1) or 0 V (0). R0 to R3 are 10k, 20k, 40k and 80k, each\ndoubling, so the bit B3 (8s) pushes 5 V/10k = 500 uA, B2 half of that, B1 a quarter and B0\nan eighth: each bit adds half the current of the bit above, like its binary weight. All\nfour currents flow into the summing node of the inverting amplifier U1, the - input that\nU1 holds at 0 V (a virtual ground). U1 then pulls the sum through RF (10k), so VOUT = -RF\nx total current = -5 V x (b3 + b2/2 + b1/4 + b0/8).\n\nWATCH: VOUT steps down 0.62 V every ms from 0 V at code 0 to -9.34 V at code 15, then\nreturns to 0.\n\nTRY: set RF to 20k. The gain doubles: code 8 (1000) now gives -9.95 V instead of -4.98 V.","explain":true},
-    {"kind":"text","at":[4.5,24],"text":"UC counts the 1 kHz\nclock as a 4-bit\nnumber. B3 (the 8s\nbit) down to B0\n(the 1s bit) each\ndrive one resistor.","explain":true},
-    {"kind":"text","at":[35,16.5],"text":"R0 to R3 are 10, 20, 40 and 80 kohm, so\nwith 5 V on each the currents are 500,\n250, 125 and 62.5 uA: each bit counts\nhalf as much as the one above. U1 and RF\n(10k) turn the sum of the currents into\nvoltage.","explain":true}
+    {"kind":"text","at":[4,29.36],"text":"WHAT IT DOES: turns the 4-bit number from the counter into a voltage, by letting each bit\npush a current into one resistor with a value chosen for that bit. The output is negative,\n0 to -9.3 V, and 0.62 V lower for each count.\n\nHOW IT WORKS: each bit is 5 V (1) or 0 V (0). R0 to R3 are 10k, 20k, 40k and 80k, each\ndoubling, so the bit B3 (8s) pushes 5 V/10k = 500 uA, B2 half of that, B1 a quarter and B0\nan eighth: each bit adds half the current of the bit above, like its binary weight. All\nfour currents flow into the summing node of the inverting amplifier U1, the - input that\nU1 holds at 0 V (a virtual ground). U1 then pulls the sum through RF (10k), so VOUT = -RF\nx total current = -5 V x (b3 + b2/2 + b1/4 + b0/8).\n\nWATCH: VOUT steps down 0.62 V every ms from 0 V at code 0 to -9.34 V at code 15, then\nreturns to 0.\n\nTRY: set RF to 20k. The gain doubles: code 8 (1000) now gives -9.95 V instead of -4.98 V.","explain":true},
+    {"kind":"text","at":[36.7,29.36],"text":"UC counts the 1 kHz\nclock as a 4-bit\nnumber. B3 (the 8s\nbit) down to B0\n(the 1s bit) each\ndrive one resistor.","explain":true},
+    {"kind":"text","at":[45.97,29.36],"text":"R0 to R3 are 10, 20, 40 and 80 kohm, so\nwith 5 V on each the currents are 500,\n250, 125 and 62.5 uA: each bit counts\nhalf as much as the one above. U1 and RF\n(10k) turn the sum of the currents into\nvoltage.","explain":true}
   ]
 }

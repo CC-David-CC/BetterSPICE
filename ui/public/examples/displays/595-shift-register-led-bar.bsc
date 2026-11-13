@@ -26,19 +26,17 @@
     {"id":"GND6","type":"gnd","pins":[[46,12]]}
   ],
   "wires": [
-    [5,10,7,10], [5,12,7,12], [5,14,7,14], [5,16,7,16], [5,18,7,18], [17,6,20,6],
-    [24,6,26,6], [17,8,20,8], [24,8,26,8], [17,10,20,10], [24,10,26,10], [17,12,20,12],
+    [5,10,7,10], [6,14,6,12], [6,14,7,14], [6,12,7,12], [6,12,5,12], [5,16,7,16], [5,18,7,18],
+    [17,6,20,6], [24,6,26,6], [17,8,20,8], [24,8,26,8], [17,10,20,10], [24,10,26,10], [17,12,20,12],
     [24,12,26,12], [17,14,20,14], [24,14,26,14], [17,16,20,16], [24,16,26,16], [17,18,20,18],
-    [24,18,26,18], [17,22,19,22], [19,4,21,4], [25,4,26,4], [30,4,32,4], [30,6,32,6],
-    [30,8,32,8], [30,10,32,10], [30,12,32,12], [30,14,32,14], [30,16,32,16], [30,18,32,18],
-    [32,4,32,6], [32,6,32,8], [32,8,32,10], [32,10,32,12], [32,12,32,14], [32,14,32,16],
-    [32,16,32,18], [32,18,32,20], [38,4,38,6], [38,10,38,12], [42,4,42,6], [42,10,42,12],
-    [46,4,46,6], [46,10,46,12]
+    [24,18,26,18], [17,22,19,22], [19,4,21,4], [25,4,26,4], [30,4,32,4], [30,6,32,6], [30,8,32,8],
+    [30,10,32,10], [30,12,32,12], [30,14,32,14], [30,16,32,16], [30,18,32,18], [32,4,32,6], [32,6,32,8],
+    [32,8,32,10], [32,10,32,12], [32,12,32,14], [32,14,32,16], [32,16,32,18], [32,18,32,20], [38,4,38,6],
+    [38,10,38,12], [42,4,42,6], [42,10,42,12], [46,4,46,6], [46,10,46,12]
   ],
   "labels": [
     {"name":"V5","at":[5,10]},
     {"name":"CLK","at":[5,12]},
-    {"name":"CLK","at":[5,14]},
     {"name":"SER","at":[5,18]},
     {"name":"V5","at":[12,2]},
     {"name":"QH_","at":[17,20]},
@@ -63,6 +61,6 @@
     {"kind":"text","at":[32.91,26.23],"text":"WATCH: SER is a 1 ms pulse every 8 ms and Clock ticks at 1 kHz. QA is high from\n1.5 ms to 2.5 ms, QD from 4.5 ms to 5.5 ms and QH from 8.5 ms to 9.5 ms, so the\nhigh level steps down one output per millisecond. I LED 1 is a 5.8 mA pulse\nwhile its LED is lit.\n\nTRY: set VSER's width to 2 ms. Two ones are shifted in, so two neighbouring LEDs\nare lit at a time and the pair walks down the bar.","explain":true},
     {"kind":"text","at":[16.3,23.4],"text":"U1 turns the serial data and\nclock into eight parallel\noutputs, one per LED.","explain":true},
     {"kind":"text","at":[51.55,5.42],"text":"VSER gives one\npulse, long\nenough to be\ncaught by a\nsingle clock\nedge. VCLK is\nthe clock.","explain":true},
-    {"kind":"text","at":[15.3,1.4],"text":"One 470 ohm resistor\nper LED sets its\ncurrent to about 6 mA.","explain":true}
+    {"kind":"text","at":[15.3,0.3999999999999999],"text":"One 470 ohm resistor\nper LED sets its\ncurrent to about 6 mA.","explain":true}
   ]
 }

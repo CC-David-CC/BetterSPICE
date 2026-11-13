@@ -5,39 +5,37 @@
   "description": "A 12 V hard-switched leg carrying 1 A (current source load) with 20 nH of loop inductance and a slow recovery diode: at turn-on the diode's capacitance and the loop inductance ring at about 20 MHz and the SW node overshoots to about 21 V. The RC snubber (3.3 Ω + 1 nF) damps it; open SN1 (click the switch) and the node rings violently to more than 40 V.",
   "sim": {"dt":5e-10,"speed":1e-7,"vRange":25,"simulate":{"stop":0.0000022,"maxStep":1e-9}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[10,15],[10,19]],"p":{"v":12}},
-    {"id":"LP","type":"ind","pins":[[8,9],[12,9]],"p":{"l":2e-8}},
-    {"id":"M1","type":"nmos","variant":"power","pins":[[17,15],[14,17],[17,19]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1e-9,"cgd":1e-10}},
-    {"id":"VG","type":"vpulse","pins":[[16,25],[16,29]],"p":{"v1":0,"v2":10,"delay":1e-7,"width":5e-7,"period":0.000001,"rise":2e-8,"fall":2e-8}},
-    {"id":"D1","type":"diode","pins":[[20,25],[20,29]],"p":{"is":0.000001,"n":1.1,"rs":0.03,"bv":60,"cj0":3e-10,"tt":1e-8}},
-    {"id":"IL","type":"idc","pins":[[23,15],[23,19]],"p":{"i":1}},
-    {"id":"SN1","type":"switch","pins":[[21,9],[25,9]],"p":{"closed":1,"ron":0.01}},
-    {"id":"RS","type":"res","pins":[[27,15],[27,19]],"p":{"r":3.3}},
-    {"id":"CS","type":"cap","pins":[[27,25],[27,29]],"p":{"c":1e-9}},
-    {"id":"GND1","type":"gnd","pins":[[10,19]]},
-    {"id":"GND2","type":"gnd","pins":[[20,25]]},
-    {"id":"GND3","type":"gnd","pins":[[23,15]]},
-    {"id":"GND4","type":"gnd","pins":[[27,29]]}
+    {"id":"V1","type":"vdc","pins":[[4,10],[4,14]],"p":{"v":12}},
+    {"id":"LP","type":"ind","pins":[[8,10],[12,10]],"p":{"l":2e-8}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[16,10],[13,12],[16,14]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1e-9,"cgd":1e-10}},
+    {"id":"VG","type":"vpulse","pins":[[9,12],[9,16]],"p":{"v1":0,"v2":10,"delay":1e-7,"width":5e-7,"period":0.000001,"rise":2e-8,"fall":2e-8}},
+    {"id":"D1","type":"diode","pins":[[20,20],[20,16]],"p":{"is":0.000001,"n":1.1,"rs":0.03,"bv":60,"cj0":3e-10,"tt":1e-8}},
+    {"id":"IL","type":"idc","pins":[[23,20],[23,16]],"p":{"i":1}},
+    {"id":"SN1","type":"switch","pins":[[26,16],[30,16]],"p":{"closed":1,"ron":0.01}},
+    {"id":"RS","type":"res","pins":[[30,16],[30,20]],"p":{"r":3.3}},
+    {"id":"CS","type":"cap","pins":[[30,20],[30,24]],"p":{"c":1e-9}},
+    {"id":"GND1","type":"gnd","pins":[[4,14]]},
+    {"id":"GND2","type":"gnd","pins":[[20,20]]},
+    {"id":"GND3","type":"gnd","pins":[[23,20]]},
+    {"id":"GND4","type":"gnd","pins":[[30,24]]}
   ],
   "wires": [
-    [27,19,27,25], [8,15,10,15], [8,9,8,15], [25,9,27,9], [27,9,27,15], [13,17,14,17],
-    [13,17,13,25], [13,25,16,25], [12,9,17,9], [17,9,17,15], [17,19,17,20], [17,20,21,20],
-    [21,20,22,20], [22,20,23,20], [23,19,23,20], [22,20,22,29], [20,29,22,29], [16,29,20,29],
-    [21,9,21,20]
+    [4,10,8,10], [12,10,16,10], [9,12,13,12], [9,16,16,16], [16,16,20,16], [20,16,23,16],
+    [23,16,26,16], [16,14,16,16]
   ],
   "labels": [
-    {"name":"SW","at":[17,19]},
-    {"name":"DRAIN","at":[12,9]}
+    {"name":"SW","at":[16,16]},
+    {"name":"DRAIN","at":[12,10]}
   ],
   "probes": [
-    {"label":"V sw","kind":"v","at":[17,19]},
-    {"label":"V drain","kind":"v","at":[12,9]}
+    {"label":"V sw","kind":"v","at":[16,16]},
+    {"label":"V drain","kind":"v","at":[12,10]}
   ],
   "graphics": [
-    {"kind":"text","at":[30,9],"text":"WHAT IT DOES: shows why the switching node of a power\nconverter rings, and how a small resistor and capacitor (a\nsnubber) calm it down. M1 switches 1 A taken by the current\nsource IL, and D1 catches that current whenever M1 is off.\n\nHOW IT WORKS: while M1 is off, D1 carries the 1 A from ground\nto SW. When M1 turns on (at 110 ns), the current through LP\nstarts to climb, and D1 hands its current over to M1. But D1\nis slow: it still holds charge from conducting, so for a few\nnanoseconds it keeps conducting backwards, up to -2.8 A, and\nthe current in LP, M1's current, reaches 4.2 A, four times the\nload. Then D1's stored charge is gone, it shuts off suddenly,\nand LP, which still carries 3 A more than IL needs, pushes\nthat extra current into the capacitance at SW (D1's 0.3 nF and\nM1). SW is driven to 21 V, nearly twice the 12 V supply. LP\nand that capacitance then ring back and forth, each swing\nsmaller than the last as the loss in the parts takes the\nenergy. The snubber (RS 3.3 ohm and CS 1 nF) is a second\ncapacitor on SW, three times larger than D1's, in series with\na resistor. It takes the extra current, and RS burns the\nring's energy as heat instead of letting it go back and forth.","explain":true},
-    {"kind":"text","at":[30,25],"text":"WATCH: V sw peaks at 21 V, settles near 12 V within about 60\nns, and V drain peaks at 21 V too. At turn-off, V drain\novershoots to 22.7 V.\n\nTRY: click SN1 open (or set closed to 0). Nothing damps the\nring now: V sw peaks at 60 V, with ringing every 10 ns that is\nstill strong 70 ns later, and at turn-off V drain reaches 31\nV.","explain":true},
-    {"kind":"text","at":[9,10.5],"text":"LP is the 20 nH of\nwiring to M1. A\nchange in its current\nmakes a voltage.","explain":true},
-    {"kind":"text","at":[14,21],"text":"D1 is slow to switch\noff: it holds 10 ns of\ncharge. IL always draws\n1 A out of SW.","explain":true},
-    {"kind":"text","at":[17.5,3.5],"text":"SN1 connects the snubber, RS 3.3 ohm\nin series with CS 1 nF, to SW. Open it\nto see the ringing without it.","explain":true}
+    {"kind":"text","at":[36,6],"text":"WHAT IT DOES: shows why the switching node of a power\nconverter rings, and how a small resistor and capacitor (a\nsnubber) calm it down. M1 switches 1 A taken by the current\nsource IL, and D1 catches that current whenever M1 is off.\n\nHOW IT WORKS: while M1 is off, D1 carries the 1 A from ground\nto SW. When M1 turns on (at 110 ns), the current through LP\nstarts to climb, and D1 hands its current over to M1. But D1\nis slow: it still holds charge from conducting, so for a few\nnanoseconds it keeps conducting backwards, up to -2.8 A, and\nthe current in LP, M1's current, reaches 4.2 A, four times the\nload. Then D1's stored charge is gone, it shuts off suddenly,\nand LP, which still carries 3 A more than IL needs, pushes\nthat extra current into the capacitance at SW (D1's 0.3 nF and\nM1). SW is driven to 21 V, nearly twice the 12 V supply. LP\nand that capacitance then ring back and forth, each swing\nsmaller than the last as the loss in the parts takes the\nenergy. The snubber (RS 3.3 ohm and CS 1 nF) is a second\ncapacitor on SW, three times larger than D1's, in series with\na resistor. It takes the extra current, and RS burns the\nring's energy as heat instead of letting it go back and forth.","explain":true},
+    {"kind":"text","at":[36,24],"text":"WATCH: V sw peaks at 21 V, settles near 12 V within about 60\nns, and V drain peaks at 21 V too. At turn-off, V drain\novershoots to 22.7 V.\n\nTRY: click SN1 open (or set closed to 0). Nothing damps the\nring now: V sw peaks at 60 V, with ringing every 10 ns that is\nstill strong 70 ns later, and at turn-off V drain reaches 31\nV.","explain":true},
+    {"kind":"text","at":[2,24],"text":"LP is the 20 nH of\nwiring to M1. A\nchange in its current\nmakes a voltage.","explain":true},
+    {"kind":"text","at":[12,24],"text":"D1 is slow to switch\noff: it holds 10 ns of\ncharge. IL always draws\n1 A out of SW.","explain":true},
+    {"kind":"text","at":[8,2],"text":"SN1 connects the snubber, RS 3.3 ohm\nin series with CS 1 nF, to SW. Open it\nto see the ringing without it.","explain":true}
   ]
 }

@@ -5,52 +5,50 @@
   "description": "A comparator compares a 1 kHz, 2 V-peak sine with a 200 kHz triangle to make a PWM signal that drives a P/N MOSFET half-bridge from 12 V. The 100 µH / 1 µF output filter (cut-off about 16 kHz) removes the switching and leaves the 1 kHz sine on the 8 Ω load (a coupling capacitor removes the 6 V mid-rail offset).",
   "sim": {"dt":2e-8,"speed":0.0005,"vRange":14,"simulate":{"stop":0.003,"maxStep":4e-8}},
   "parts": [
-    {"id":"VCC","type":"vdc","pins":[[8,10],[8,14]],"p":{"v":12}},
-    {"id":"V1","type":"vsin","pins":[[8,26],[8,30]],"p":{"amp":2,"freq":1000,"offset":6}},
-    {"id":"V2","type":"vfunc","pins":[[12,26],[12,30]],"p":{"wave":"triangle","freq":200000,"vpp":6,"levels":"custom","offset":6}},
-    {"id":"U1","type":"comparator","pins":[[12,13],[12,11],[18,12],[15,10],[15,14]],"p":{"tpd":5e-8}},
-    {"id":"MP","type":"pmos","pins":[[25,10],[22,12],[25,14]],"p":{"vto":-3,"kp":6,"lambda":0.02,"bodyDiode":1,"cgs":1.5e-9,"cgd":2e-10}},
-    {"id":"MN","type":"nmos","pins":[[25,26],[22,28],[25,30]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
-    {"id":"L1","type":"ind","pins":[[22,20],[26,20]],"p":{"l":0.0001}},
-    {"id":"C1","type":"cap","pins":[[29,26],[29,30]],"p":{"c":0.000001}},
-    {"id":"CB","type":"cap","pins":[[31,20],[35,20]],"p":{"c":0.0001}},
-    {"id":"RL","type":"res","pins":[[33,26],[33,30]],"p":{"r":8}},
-    {"id":"GND1","type":"gnd","pins":[[8,14]]},
-    {"id":"GND2","type":"gnd","pins":[[8,30]]},
-    {"id":"GND3","type":"gnd","pins":[[12,30]]},
-    {"id":"GND4","type":"gnd","pins":[[15,14]]},
-    {"id":"GND5","type":"gnd","pins":[[25,30]]},
-    {"id":"GND6","type":"gnd","pins":[[29,30]]},
-    {"id":"GND7","type":"gnd","pins":[[33,30]]}
+    {"id":"VCC","type":"vdc","pins":[[0,22],[0,26]],"p":{"v":12}},
+    {"id":"V1","type":"vsin","pins":[[6,11],[6,15]],"p":{"amp":2,"freq":1000,"offset":6}},
+    {"id":"V2","type":"vfunc","pins":[[2,9],[2,13]],"p":{"wave":"triangle","freq":200000,"vpp":6,"levels":"custom","offset":6}},
+    {"id":"U1","type":"comparator","pins":[[17,11],[17,9],[23,10],[20,8],[20,12]],"p":{"tpd":5e-8}},
+    {"id":"MP","type":"pmos","pins":[[29,8],[26,6],[29,4]],"p":{"vto":-3,"kp":6,"lambda":0.02,"bodyDiode":1,"cgs":1.5e-9,"cgd":2e-10}},
+    {"id":"MN","type":"nmos","pins":[[29,12],[26,14],[29,16]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"L1","type":"ind","pins":[[32,10],[36,10]],"p":{"l":0.0001}},
+    {"id":"C1","type":"cap","pins":[[38,10],[38,14]],"p":{"c":0.000001}},
+    {"id":"CB","type":"cap","pins":[[40,10],[44,10]],"p":{"c":0.0001}},
+    {"id":"RL","type":"res","pins":[[46,10],[46,14]],"p":{"r":8}},
+    {"id":"GND1","type":"gnd","pins":[[0,26]]},
+    {"id":"GND2","type":"gnd","pins":[[6,15]]},
+    {"id":"GND3","type":"gnd","pins":[[2,13]]},
+    {"id":"GND4","type":"gnd","pins":[[20,12]]},
+    {"id":"GND5","type":"gnd","pins":[[29,16]]},
+    {"id":"GND6","type":"gnd","pins":[[38,14]]},
+    {"id":"GND7","type":"gnd","pins":[[46,14]]}
   ],
   "wires": [
-    [8,9,8,10], [15,9,15,10], [25,14,25,15], [35,20,35,26], [33,26,35,26], [26,20,29,20],
-    [29,20,31,20], [29,20,29,26], [10,26,12,26], [10,11,10,26], [10,11,12,11], [8,25,8,26],
-    [8,25,11,25], [11,13,11,25], [11,13,12,13], [25,9,25,10], [20,9,25,9], [20,9,20,20],
-    [20,20,22,20], [22,20,22,22], [22,22,25,22], [25,22,25,26], [18,12,19,12], [19,12,22,12],
-    [19,12,19,28], [19,28,22,28]
+    [23,6,26,6], [23,14,26,14], [23,6,23,10], [23,10,23,14], [29,8,29,10], [29,10,29,12],
+    [29,10,32,10], [29,3,29,4], [20,8,20,7], [6,11,17,11], [2,9,17,9], [36,10,38,10],
+    [38,10,40,10], [44,10,46,10], [0,21,0,22]
   ],
   "labels": [
-    {"name":"VCC","at":[8,9]},
-    {"name":"VCC","at":[15,9]},
-    {"name":"VCC","at":[25,15]},
-    {"name":"SINE","at":[8,26]},
-    {"name":"PWM","at":[18,12]},
-    {"name":"SWITCH","at":[25,10]},
-    {"name":"OUT","at":[26,20]},
-    {"name":"LOAD","at":[35,20]}
+    {"name":"VCC","at":[29,3]},
+    {"name":"VCC","at":[20,7]},
+    {"name":"VCC","at":[0,21]},
+    {"name":"SWITCH","at":[29,10]},
+    {"name":"PWM","at":[23,10]},
+    {"name":"SINE","at":[6,11]},
+    {"name":"OUT","at":[36,10]},
+    {"name":"LOAD","at":[44,10]}
   ],
   "probes": [
-    {"label":"V sine","kind":"v","at":[8,26]},
-    {"label":"V pwm","kind":"v","at":[18,12]},
-    {"label":"V switch","kind":"v","at":[25,10]},
-    {"label":"V out","kind":"v","at":[26,20]},
-    {"label":"V load","kind":"v","at":[35,20]}
+    {"label":"V sine","kind":"v","at":[6,11]},
+    {"label":"V pwm","kind":"v","at":[23,10]},
+    {"label":"V switch","kind":"v","at":[29,10]},
+    {"label":"V out","kind":"v","at":[36,10]},
+    {"label":"V load","kind":"v","at":[44,10]}
   ],
   "graphics": [
-    {"kind":"text","at":[-17.74,8.91],"text":"WHAT IT DOES: amplifies a 1 kHz sine by switching two MOSFETs fully on and off\n200,000 times a second and filtering the result: it wastes very little heat.\n\nHOW IT WORKS: comparator U1 compares the 1 kHz signal with V2, a 200 kHz\ntriangle. Whenever the signal is above the triangle, the comparator output PWM\nis high; otherwise it is low. The width of the high pulses therefore follows the\nsignal: wide when the signal is high, narrow when it is low (pulse width\nmodulation). PWM drives MP (P-channel) and MN (N-channel), which form a\nhalf-bridge: only one of them is on at a time, so SWITCH is connected either to\nthe 12 V supply or to ground, and it is a square wave with the same pulse\nwidths. The coil L1 and the capacitor C1 form a low-pass filter that cuts off at\nabout 16 kHz: it lets the 1 kHz average through and removes the 200 kHz\nswitching. Since the transistors are either on or off, they hardly dissipate any\npower. CB removes the DC level so that RL (8 ohm) sees the signal only.\n\nWATCH: V pwm and V switch are 200 kHz pulses between 0 V and 12 V, with widths\nthat change with V sine. V out, after the filter, is a 1 kHz sine from 1.9 V to\n10.1 V around 6 V. V load, after CB, is -3.6 V to +4.8 V.\n\nTRY: set V1's amplitude to 1. The input halves, the pulse widths vary less, and\nthe output across the load halves too: from 8.4 V peak to peak to 4.4 V.","explain":true},
-    {"kind":"text","at":[12.83,30.26],"text":"U1 compares the 1 kHz\nsignal V1 with the 200 kHz\ntriangle V2 and makes the\nPWM signal.","explain":true},
-    {"kind":"text","at":[25.4,11.78],"text":"The half-bridge: MP\nconnects SWITCH to 12 V\nand MN connects it to\nground.","explain":true},
-    {"kind":"text","at":[24.76,31.86],"text":"L1 and C1 remove the\nswitching. CB blocks DC. RL\nis the 8 ohm load.","explain":true}
+    {"kind":"text","at":[50,0],"text":"WHAT IT DOES: amplifies a 1 kHz sine by switching two MOSFETs fully on and off\n200,000 times a second and filtering the result: it wastes very little heat.\n\nHOW IT WORKS: comparator U1 compares the 1 kHz signal with V2, a 200 kHz\ntriangle. Whenever the signal is above the triangle, the comparator output PWM\nis high; otherwise it is low. The width of the high pulses therefore follows the\nsignal: wide when the signal is high, narrow when it is low (pulse width\nmodulation). PWM drives MP (P-channel) and MN (N-channel), which form a\nhalf-bridge: only one of them is on at a time, so SWITCH is connected either to\nthe 12 V supply or to ground, and it is a square wave with the same pulse\nwidths. The coil L1 and the capacitor C1 form a low-pass filter that cuts off at\nabout 16 kHz: it lets the 1 kHz average through and removes the 200 kHz\nswitching. Since the transistors are either on or off, they hardly dissipate any\npower. CB removes the DC level so that RL (8 ohm) sees the signal only.\n\nWATCH: V pwm and V switch are 200 kHz pulses between 0 V and 12 V, with widths\nthat change with V sine. V out, after the filter, is a 1 kHz sine from 1.9 V to\n10.1 V around 6 V. V load, after CB, is -3.6 V to +4.8 V.\n\nTRY: set V1's amplitude to 1. The input halves, the pulse widths vary less, and\nthe output across the load halves too: from 8.4 V peak to peak to 4.4 V.","explain":true},
+    {"kind":"text","at":[2,28],"text":"U1 compares the 1 kHz\nsignal V1 with the 200 kHz\ntriangle V2 and makes the\nPWM signal.","explain":true},
+    {"kind":"text","at":[28,20],"text":"The half-bridge: MP\nconnects SWITCH to 12 V\nand MN connects it to\nground.","explain":true},
+    {"kind":"text","at":[40,24],"text":"L1 and C1 remove the\nswitching. CB blocks DC. RL\nis the 8 ohm load.","explain":true}
   ]
 }
