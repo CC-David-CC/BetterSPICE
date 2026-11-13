@@ -1,0 +1,39 @@
+// Hunt H1: making a module from any selection leaves the flattened circuit connected exactly as before.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+const here = path.dirname(fileURLToPath(import.meta.url));
+const vite = await createServer({ root: path.join(here, '..'), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
+after(() => vite.close());
+const D = await vite.ssrLoadModule('/src/editor/docops.ts');
+const F = await vite.ssrLoadModule('/src/editor/flatten.ts');
+const T = await vite.ssrLoadModule('/src/engine/topology.ts');
+await vite.ssrLoadModule('/src/editor/geometry.ts');
+const ex = path.join(here, '..', '..', 'examples');
+const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.bsc') ? [path.join(d, e.name)] : []);
+function classes(doc) {
+  const fl = F.flatten(doc).doc, t = T.buildTopology(fl), g = new Map();
+  fl.parts.forEach((p, i) => p.pins.forEach((_, j) => { const n = t.pinNets[i][j]; if (!g.has(n)) g.set(n, []); g.get(n).push(`${p.id.replace(/^(S\d+\/)+/, '')}:${j}`); }));
+  return [...g.values()].map(l => l.sort().join('|')).sort().join(';');
+}
+let seed = 7; const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; };
+const files = walk(ex).filter((_, i) => i % 6 !== 0 && i % 3 === 0);
+for (const file of files) {
+  test(path.relative(ex, file) + ': module from a selection keeps connections', () => {
+    let d; try { d = D.normalizeDoc(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch { return; }
+    if (d.sheets?.length || d.parts.length < 3 || d.parts.length > 40) return;
+    const c0 = classes(d); const bad = [];
+    for (let k = 0; k < 4; k++) {
+      const n = 1 + rnd(Math.min(5, d.parts.length - 1));
+      const ids = new Set(); while (ids.size < n) ids.add(d.parts[rnd(d.parts.length)].id);
+      let r; try { r = D.subcircuitFromSelection(d, [...ids], 'M'); } catch (e) { continue; }
+      if (!r || !r.doc) continue;
+      let c1; try { c1 = classes(r.doc); } catch (e) { bad.push([...ids].join(',') + ' flatten: ' + e.message); continue; }
+      if (c1 !== c0) bad.push([...ids].join(','));
+    }
+    assert.deepEqual(bad, []);
+  });
+}
