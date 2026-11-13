@@ -27,7 +27,7 @@ export type Op =
   | { op: 'label'; name: string; at: Pt; value?: boolean; dir?: BscLabel['dir']; dirHand?: boolean }
   | { op: 'probe'; probe: BscProbe }
   | { op: 'doc'; key: string; value: unknown }
-  | { op: 'power'; net: string; at: Pt; style?: string }
+  | { op: 'power'; net: string; at: Pt; style?: string; rot?: number; mirror?: boolean }
   | { op: 'global'; name: string; at: Pt }
   | { op: 'port'; name: string; at: Pt }
   | { op: 'graphic'; g: BscGraphic }
@@ -1403,7 +1403,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       return { doc: nd, summary: `Label ${op.name} at (${op.at[0]}, ${op.at[1]})`, partIds: [], kind: 'topology' };
     }
     case 'power': {
-      const pw: BscPower = { net: String(op.net || 'VCC'), at: [op.at[0], op.at[1]], style: op.style || (/^(gnd|0)$/i.test(op.net) ? 'gnd' : 'bar') };
+      const pw: BscPower = { net: String(op.net || 'VCC'), at: [op.at[0], op.at[1]], style: op.style || (/^(gnd|0)$/i.test(op.net) ? 'gnd' : 'bar'), ...(op.rot ? { rot: op.rot } : {}), ...(op.mirror ? { mirror: true } : {}) };
       const nd: BscDoc = { ...doc, power: [...(doc.power || []), pw] };
       settle(nd);
       return { doc: nd, summary: `Power flag ${pw.net} at (${pw.at[0]}, ${pw.at[1]})`, partIds: [], kind: 'topology' };
@@ -1591,7 +1591,7 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
   }
   for (const w of src.wires) { ops.push({ op: 'wire', a: [w[0] + dx, w[1] + dy], b: [w[2] + dx, w[3] + dy] }); ids.push(wireId([w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy])); }
   for (const l of src.labels) { ops.push({ op: 'label', name: l.name, at: [l.at[0] + dx, l.at[1] + dy], value: l.value, dir: l.dir, dirHand: l.dirHand }); ids.push(`l:${l.name}@${l.at[0] + dx},${l.at[1] + dy}`); }
-  for (const p of src.power || []) { const at: Pt = [p.at[0] + dx, p.at[1] + dy]; ops.push({ op: 'power', net: p.net, at, style: p.style }); ids.push(powerId({ ...p, at })); }
+  for (const p of src.power || []) { const at: Pt = [p.at[0] + dx, p.at[1] + dy]; ops.push({ op: 'power', net: p.net, at, style: p.style, rot: p.rot, mirror: p.mirror }); ids.push(powerId({ ...p, at })); }
   for (const g of src.globals || []) { const at: Pt = [g.at[0] + dx, g.at[1] + dy]; ops.push({ op: 'global', name: g.name, at }); ids.push(globalId({ ...g, at })); }
   for (const p of src.ports || []) { const at: Pt = [p.at[0] + dx, p.at[1] + dy]; ops.push({ op: 'port', name: p.name, at }); ids.push(portId({ ...p, at })); }
   for (const w of src.buses || []) { ops.push({ op: 'bus', a: [w[0] + dx, w[1] + dy], b: [w[2] + dx, w[3] + dy] }); ids.push(busId([w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy])); }
