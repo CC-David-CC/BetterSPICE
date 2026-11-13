@@ -280,7 +280,7 @@ BetterSPICE is in beta and this repository is private until the beta ends. Every
 | System | Update | Size |
 |---|---|---|
 | Windows | [BetterSPICE-0.6.0-Windows-Patch.exe](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/BetterSPICE-0.6.0-Windows-Patch.exe) | 70 MB |
-| macOS | [BetterSPICE-0.5.0-macOS-arm64.app.tar.gz](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/BetterSPICE-0.5.0-macOS-arm64.app.tar.gz), the whole app | 70 MB |
+| macOS | [BetterSPICE-0.6.0-macOS-arm64.app.tar.gz](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/BetterSPICE-0.6.0-macOS-arm64.app.tar.gz), the whole app | 71 MB |
 | Ubuntu and Debian | [BetterSPICE-0.6.0-Linux-deb-Patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/BetterSPICE-0.6.0-Linux-deb-Patch) | 75 MB |
 | Arch | [BetterSPICE-0.6.0-Arch-Patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/BetterSPICE-0.6.0-Arch-Patch) | 71 MB |
 | AppImage | [BetterSPICE-0.6.0-Linux-x86_64.AppImage](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/BetterSPICE-0.6.0-Linux-x86_64.AppImage), the whole app | 152 MB |
