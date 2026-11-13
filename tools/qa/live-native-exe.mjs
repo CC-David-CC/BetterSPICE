@@ -1,8 +1,9 @@
 // The native live engine (0.5.0 item 4) in the real desktop exe. For each circuit and engine mode:
 //   off    WASM                                   (localStorage bs.liveNative = off)
 //   off2   WASM again: two runs of the same engine must hash the same, else SAME below means nothing
-//   on     native, a whole slice per call         (bs.liveNative = on)
-//   calls  native, one call per engine call       (bs.liveNative = on, bs.liveNativeSlice = off: the old path)
+//   on     native, the step loop on the app's own thread, pulled once per frame (bs.liveNative = on)
+//   slice  native, the page's loop with a whole slice per call (bs.liveNativeLoop = off: 0.5.0's path)
+//   calls  native, one call per engine call       (bs.liveNativeLoop = off, bs.liveNativeSlice = off: the oldest path)
 //   auto   what 'auto' picks (core.ts AUTO_NATIVE / NATIVE_PARTS)
 // Identity: the circuit is opened, paused at once and restarted from t = 0 (paused), then stepped STEPS times by 50
 // steps; every frame (t, node voltages, pin currents, as f64 bits) is hashed. The same start, the same steps: every mode
@@ -18,19 +19,21 @@ mkdirSync('target/qa', { recursive: true });
 const files = process.argv.slice(2);
 if (!files.length) { console.log('usage: ... live-native-exe.mjs <circuit.bsc> ...'); process.exit(2); }
 const SPEED = Number(process.env.BSPICE_SPEED || 0), STEPS = Number(process.env.BSPICE_STEPS || 20), RUN_S = Number(process.env.BSPICE_RUN_S || 6);
-const MODES = (process.env.BSPICE_MODES || 'off,off2,on,calls,auto').split(',');
+const MODES = (process.env.BSPICE_MODES || 'off,off2,on,slice,auto').split(',');
 const { browser, page, ev } = await connect();
 const errs = [];
 page.on('console', m => { if (m.type() === 'error' || /native/i.test(m.text())) errs.push(m.text().slice(0, 200)); });
 page.on('pageerror', e => errs.push('pageerror ' + e.message.slice(0, 200)));
 const base = page.url().split('?')[0];
-const STORE = { off: ['off', null], off2: ['off', null], on: ['on', null], calls: ['on', 'off'], auto: [null, null] };
+// [bs.liveNative, bs.liveNativeSlice, bs.liveNativeLoop]
+const STORE = { off: ['off', null, null], off2: ['off', null, null], on: ['on', null, null], slice: ['on', null, 'off'], calls: ['on', 'off', 'off'], auto: [null, null, null] };
 
 async function boot(mode) {
   await page.goto(base + '?e2e=1', { waitUntil: 'load' });
-  await page.evaluate(([n, s]) => {
+  await page.evaluate(([n, s, l]) => {
     if (n) localStorage.setItem('bs.liveNative', n); else localStorage.removeItem('bs.liveNative');
     if (s) localStorage.setItem('bs.liveNativeSlice', s); else localStorage.removeItem('bs.liveNativeSlice');
+    if (l) localStorage.setItem('bs.liveNativeLoop', l); else localStorage.removeItem('bs.liveNativeLoop');
   }, STORE[mode]);
   await page.goto(base + '?e2e=1', { waitUntil: 'load' });
   await page.waitForFunction(() => !!window.__bs && !!window.__bsState, { timeout: 60000 });
@@ -122,6 +125,6 @@ for (const file of files) {
 }
 console.log('console:', JSON.stringify(errs.slice(0, 12)));
 writeFileSync('target/qa/live-native.json', JSON.stringify({ out, errs }, null, 1));
-await page.evaluate(() => { localStorage.removeItem('bs.liveNative'); localStorage.removeItem('bs.liveNativeSlice'); });
+await page.evaluate(() => { for (const k of ['bs.liveNative', 'bs.liveNativeSlice', 'bs.liveNativeLoop']) localStorage.removeItem(k); });
 await browser.disconnect?.();
 process.exit(0);

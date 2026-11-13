@@ -2,7 +2,12 @@
 //! WASM engine, the same math, so the same frames bit for bit) on its own thread in this process instead of WASM in the
 //! page's live worker, about 1.4x faster per step on boards of 100+ parts.
 //!
-//! The live worker (ui/src/engine/live/native.ts) calls it synchronously over the `bslive` URI scheme:
+//! While the live view runs, the session's thread runs the step loop itself (bs_live::Session::tick, paced by the
+//! timebase from this thread's clock) and the page fetches what built up with an asynchronous `pull` once per screen
+//! frame; every other call is answered between two slices of stepping. A round trip costs about 5 ms in WebView2
+//! however little it carries, so the page never waits for the engine while it runs (0.6.0).
+//!
+//! The live worker (ui/src/engine/live/native.ts) calls it over the `bslive` URI scheme:
 //! `POST bslive://localhost/<op>?s=<session>` (`http://bslive.localhost/...` on Windows), body = the document JSON for
 //! `new` / `edit`, else a JSON array of arguments; the reply is bs_live's binary buffer. `new` without `s` opens a
 //! session and answers its id in the `x-bslive-session` header. Each session is one thread that owns its engine
@@ -10,7 +15,7 @@
 //! the switch in ui/src/engine/live/core.ts picks it, and falls back to WASM when a call fails.
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{channel, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Mutex, OnceLock};
 use tauri::http::{header, Request, Response, StatusCode};
 use tauri::UriSchemeResponder;
@@ -41,25 +46,62 @@ fn reply(status: StatusCode, body: Vec<u8>, session: Option<u64>) -> Response<Ve
     b.body(body).unwrap_or_else(|_| Response::new(Vec::new()))
 }
 
-/// A session's thread: the engine lives and dies here.
+/// A session's thread: the engine lives and dies here. Between calls it runs the live loop on its own when the page
+/// said `go` (bs_live::Session::tick: paced by the timebase from this thread's clock); every call waiting is answered
+/// first, so a call waits at most one slice of stepping.
 fn spawn(id: u64) -> Option<Sender<Job>> {
     let (tx, rx) = channel::<Job>();
     std::thread::Builder::new()
         .name(format!("bs-live-native-{id}"))
         .spawn(move || {
             let mut s = bs_live::Session::new();
-            while let Ok((op, body, responder)) = rx.recv() {
+            // answer one call; false: the session ends
+            let answer = |s: &mut bs_live::Session, (op, body, responder): Job| -> bool {
                 let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.call(&op, &body)));
                 match out {
                     Ok(buf) => responder.respond(reply(StatusCode::OK, buf, Some(id))),
                     Err(_) => {
                         // a model panicked: this engine is gone; the page reloads (on WASM when it repeats)
-                        s = bs_live::Session::new();
+                        *s = bs_live::Session::new();
                         responder.respond(reply(StatusCode::INTERNAL_SERVER_ERROR, b"engine panic".to_vec(), Some(id)));
                     }
                 }
-                if op == "free" {
-                    break;
+                op != "free"
+            };
+            loop {
+                // every call that is waiting, in order
+                loop {
+                    match rx.try_recv() {
+                        Ok(job) => {
+                            if !answer(&mut s, job) {
+                                return;
+                            }
+                        }
+                        Err(TryRecvError::Empty) => break,
+                        Err(TryRecvError::Disconnected) => return,
+                    }
+                }
+                let next = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.tick())) {
+                    Ok(t) => t,
+                    Err(_) => {
+                        s.tick_panicked();
+                        bs_live::Tick::Idle
+                    }
+                };
+                let job = match next {
+                    bs_live::Tick::Worked => continue,
+                    bs_live::Tick::Wait(d) => match rx.recv_timeout(d) {
+                        Ok(job) => job,
+                        Err(RecvTimeoutError::Timeout) => continue,
+                        Err(RecvTimeoutError::Disconnected) => return,
+                    },
+                    bs_live::Tick::Idle => match rx.recv() {
+                        Ok(job) => job,
+                        Err(_) => return,
+                    },
+                };
+                if !answer(&mut s, job) {
+                    return;
                 }
             }
         })

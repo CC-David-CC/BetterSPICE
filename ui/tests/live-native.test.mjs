@@ -131,3 +131,55 @@ test('a slice in one call: snapshots, time rows and the frame to show, which the
   e.frame();
   assert.equal(ops.filter(o => o[0] === 'frame').length, 1, 'after another call the frame is asked again');
 });
+
+test('the run in the app: go, pulls with and without waiting, frames from the last pull, stop', async () => {
+  const ops = [];
+  let n = 0;
+  // 2 nodes, 3 pin currents over 2 parts; one snapshot (t, nodeV, pins), no time rows, then the frame and its offsets
+  const pullReply = (on, t) => { n++; return reply({ steps: 4, rejected: 0, tr: t, sim: 2e-6, wall_ms: 1.5, lag: false, stopped: false, on, snaps: 1, snap_sim: 1e-7, trows: 0, diags: [], frame: true, t, dt: 1e-6, iters: 2, nv: 2, np: 3, nparts: 2, extra: {} },
+    { smp: [t, n], nums: [t, 1, 2, 0.1, 0.2, 0.3, n, n + 1, 0.7, 0.8, 0.9, 0, 2, 3] }); };
+  const script = {
+    new: () => reply({}),
+    go: () => reply({ t: 0 }),
+    pull: body => pullReply(!JSON.parse(body)[0], 1e-6 * (n + 1)),
+    setParam: () => reply({}, { smp: [9e-6, 99] }),
+    frame: () => reply({ t: 5e-6, dt: 1e-6, iters: 2, nv: 2, np: 3, nparts: 2, extra: {} }, { nums: [7, 7, 0, 0, 0, 0, 2, 3] }),
+  };
+  const sync = (op, body) => { ops.push([op, body]); return { buf: script[op](body), sid: 2 }; };
+  const asyncT = (op, body) => { ops.push([op + '~', body]); return Promise.resolve({ buf: script[op](body), sid: 2 }); };
+  const { Engine } = nativeModule(sync, asyncT);
+  const e = new Engine('{}');
+  e.go({ speed: 1e-3, chunk: 1e-6, snapHalf: 5e-7, maxSnaps: 4, tRows: false, snapSim: 0 });
+  assert.deepEqual(JSON.parse(ops[1][1]), [f64hex(1e-3), f64hex(1e-6), f64hex(5e-7), 4, false, f64hex(0)]);
+  const a = await e.pullAsync();
+  assert.equal(ops[2][0], 'pull~');
+  assert.deepEqual(JSON.parse(ops[2][1]), [false, true]);
+  assert.equal(a.steps, 4); assert.equal(a.wallMs, 1.5); assert.equal(a.on, true); assert.equal(a.snaps.n, 1);
+  assert.deepEqual([...a.snaps.data], [a.t, 1, 2, 0.1, 0.2, 0.3]);
+  assert.deepEqual([...a.snaps.offs], [0, 2, 3]);
+  assert.deepEqual([...e.frame().nodeV], [1, 2]);
+  // a call while running (a slider): applied in the app between two slices; the frame stays the newest known, no call
+  e.setParam('R1', 'r', 2);
+  assert.deepEqual([...e.frame().nodeV], [1, 2]);
+  assert.equal(ops.filter(o => o[0] === 'frame').length, 0);
+  await e.pullAsync();
+  assert.deepEqual([...e.frame().nodeV], [2, 3]);
+  // rows in the engine's order: pull 1, the call, pull 2
+  const rows = new Float64Array(e.sampledLen());
+  e.takeSamples(rows);
+  assert.deepEqual([...rows].filter((_, k) => k % 2), [1, 99, 2]);
+  // stop: the last pull waits; after any call frame() asks the app again
+  const c = e.pull(true);
+  assert.equal(c.on, false);
+  assert.deepEqual(JSON.parse(ops.at(-1)[1]), [true, true]);
+  e.setParam('R1', 'r', 3);
+  assert.deepEqual([...e.frame().nodeV], [7, 7]);
+});
+
+test('a failed pull rejects like a broken transport', async () => {
+  const { Engine } = nativeModule(() => ({ buf: reply({}), sid: 1 }), () => Promise.reject(new Error('gone')));
+  const e = new Engine('{}');
+  await assert.rejects(e.pullAsync(), /gone/);
+  const { Engine: E2 } = nativeModule((op) => ({ buf: op === 'pull' ? reply({ ok: false, msg: 'no engine is loaded', diags: [] }) : reply({}), sid: 1 }));
+  assert.throws(() => new E2('{}').pull(true), err => err.name === 'EngineError');
+});

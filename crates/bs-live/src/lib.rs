@@ -16,8 +16,71 @@
 //! t, channel, value) and then the operation's own numbers (`n` floats). Every reply drains the rows, edges and console
 //! lines (`logs`) that the call produced, so the page keeps them and `sampledLen` / `takeSamples` / `takeLogic` /
 //! `takeDigital` / `takeLogs` cost no call of their own (the engine only adds to them while it steps).
+//!
+//! Running on its own (0.6.0): a call to the app costs about 5 ms in the real exe however little it carries, so the
+//! live view's run loop is here, not in the page. `go` starts it: [`Session::tick`], called by the session's thread
+//! whenever no call is waiting, adds speed x wall time from its own clock to an allowance (never more than 0.1 s of
+//! wall time per tick, the backlog dropped past 0.1 s, as ui/src/engine/live/core.ts does) and advances at most that
+//! far, in slices of a few ms so a call waits little. So it never runs ahead of real time x timebase and steps nothing
+//! speculatively. The page fetches what built up with `pull` once per screen frame without waiting for it (the round
+//! trip overlaps the stepping); `pull` with `stop` ends the run. A call in between (a parameter, a button) is applied
+//! between two slices, at the engine time the thread reached; the page stops the run before anything that changes the
+//! circuit's layout (load, edit, sampler, Step, the MCU debugger). With no `pull` for `AUTO_STALE_MS` (the page is
+//! not drawing) it stops stepping, as the page's loop does. The steps are the engine's own steps whatever the slices
+//! (advance never shortens a step to land on its target), so the frames and rows are the bits WASM gives.
 use bs_engine as e;
 use serde_json::{json, Map, Value};
+use std::time::{Duration, Instant};
+
+/// Longest advance while running on its own (ms of wall time): a call from the page waits at most this long.
+const AUTO_SLICE_MS: f64 = 4.0;
+/// No `pull` for this long: the page is not drawing (hidden window); stop stepping (LiveCore STALE_MS).
+const AUTO_STALE_MS: f64 = 600.0;
+/// Wait while keeping up (ms), as the page loop's idle poll (LiveCore IDLE_MS).
+const AUTO_IDLE_MS: f64 = 2.0;
+/// More than this much wall time behind (s): drop the backlog and say so (LiveCore's lag rule).
+const AUTO_LAG_S: f64 = 0.1;
+/// Most wall time one tick may add to the allowance (s), as LiveCore caps its loop's wall step.
+const AUTO_MAX_DTW: f64 = 0.1;
+
+/// What the session's thread does next (see [`Session::tick`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Tick {
+    /// nothing to do until a call comes
+    Idle,
+    /// keeping up: look again after this long, or at the next call
+    Wait(Duration),
+    /// stepped: look for calls, then tick again
+    Worked,
+}
+
+/// The run on the session's own thread and what it did since the last `pull`.
+#[derive(Default)]
+struct Auto {
+    on: bool,
+    speed: f64,
+    /// sim seconds per advance while whole-frame copies or time-only rows are due (at least the last step)
+    chunk: f64,
+    snap_half: f64,
+    max_snaps: usize,
+    t_rows: bool,
+    acc: f64,
+    last: Option<Instant>,
+    last_pull: Option<Instant>,
+    steps: u64,
+    rejected: u64,
+    wall_ms: f64,
+    sim: f64,
+    lag: bool,
+    stopped: bool,
+    diags: Vec<e::Diag>,
+    snaps: Vec<f64>,
+    nsnap: usize,
+    snap_sim: f64,
+    trows: Vec<f64>,
+    /// a panic in a tick: the next call answers it (the engine is gone)
+    panicked: bool,
+}
 
 /// One live engine and what it reported at load.
 #[derive(Default)]
@@ -29,6 +92,7 @@ pub struct Session {
     nop: Value,
     /// wall us per accepted step in `run` (moving average; 0 = not measured yet)
     us_step: f64,
+    auto: Auto,
 }
 
 /// A reply under construction: header fields and the operation's own numbers.
@@ -76,10 +140,13 @@ fn io_error(msg: &str) -> Reply {
 }
 
 /// The engine as the WASM build makes it: no clock, so `advance`'s second argument is an exact step budget (the
-/// `live-steps` feature of crates/bs-wasm). The same budget gives the same steps on both engines.
+/// `live-steps` feature of crates/bs-wasm). The same budget gives the same steps on both engines. Natively the engine
+/// would read the system clock and also stop after `budget` ms of wall time (checked every 16 steps), which cuts a
+/// step budget short on a machine slower than 1 ms per step: a clock that stands still keeps it a pure step count.
 fn make_live(c: &e::Circuit) -> Result<e::Live, Vec<e::Diag>> {
     let mut live = e::Live::new(c)?;
     live.set_steps_per_ms(1.0);
+    live.set_clock(Box::new(|| 0.0));
     Ok(live)
 }
 
@@ -121,9 +188,17 @@ impl Session {
     pub fn call(&mut self, op: &str, body: &[u8]) -> Vec<u8> {
         let t0 = std::time::Instant::now();
         let text = std::str::from_utf8(body).unwrap_or("");
+        if self.auto.panicked && op != "new" {
+            // the engine panicked while running on its own: it is gone (the page reloads, on WASM when it repeats)
+            return self.encode(io_error("the engine stopped while running"));
+        }
         let r = match op {
             "new" => self.open(text),
-            "edit" => self.edit(text),
+            "edit" => {
+                // a new layout: the page stopped the run first; never step the old sampler on the new circuit
+                self.auto.on = false;
+                self.edit(text)
+            }
             _ => {
                 let args: Vec<Value> = if text.trim().is_empty() { vec![] } else { serde_json::from_str(text).unwrap_or_default() };
                 if self.live.is_none() {
@@ -138,8 +213,93 @@ impl Session {
         self.encode(r)
     }
 
+    /// Running on its own (`go`): one slice of stepping when the allowance has room, else how long to wait. The
+    /// session's thread calls it whenever no call is waiting.
+    pub fn tick(&mut self) -> Tick {
+        let idle = Tick::Wait(Duration::from_secs_f64(AUTO_IDLE_MS / 1000.0));
+        let Some(live) = self.live.as_mut() else { return Tick::Idle };
+        let x = &mut self.auto;
+        if !x.on || x.stopped || x.panicked {
+            return Tick::Idle;
+        }
+        let now = Instant::now();
+        // the page stopped fetching (not drawing): stop until it fetches again, then go on from that moment
+        if x.last_pull.is_none_or(|p| now.duration_since(p).as_secs_f64() * 1e3 > AUTO_STALE_MS) {
+            x.last = None;
+            return Tick::Idle;
+        }
+        // a program holds the circuit at a breakpoint: nothing advances until the debugger resumes it
+        if live.debug_halted().is_some() {
+            x.last = None;
+            return Tick::Idle;
+        }
+        let dtw = x.last.map_or(0.0, |l| now.duration_since(l).as_secs_f64().min(AUTO_MAX_DTW));
+        x.last = Some(now);
+        x.acc += x.speed * dtw;
+        if !(x.acc > 0.0) {
+            return idle;
+        }
+        // a whole-frame copy or a time-only row is due after each chunk; else the whole allowance in one advance
+        let chunked = x.t_rows || x.nsnap < x.max_snaps;
+        let want = if chunked { x.acc.min(x.chunk.max(live.frame().dt)) } else { x.acc };
+        let us = if self.us_step > 0.0 { self.us_step } else { 50.0 };
+        let budget = ((AUTO_SLICE_MS * 1000.0) / us.max(0.2)).floor().max(1.0);
+        let tc = Instant::now();
+        let r = live.advance(want, budget);
+        let wall = tc.elapsed().as_secs_f64();
+        if r.steps > 0 {
+            let per = wall * 1e6 / r.steps as f64;
+            self.us_step = if self.us_step > 0.0 { 0.7 * self.us_step + 0.3 * per } else { per };
+        }
+        let adv = r.advanced;
+        x.acc -= adv;
+        x.sim += adv;
+        x.steps += r.steps as u64;
+        x.rejected += r.rejected as u64;
+        x.wall_ms += wall * 1e3;
+        let bad = r.stopped || r.diags.iter().any(|d| d.severity == e::Severity::Error);
+        x.diags.extend(r.diags);
+        if r.steps > 0 || adv > 0.0 {
+            if x.t_rows {
+                x.trows.push(live.frame().t);
+            }
+            x.snap_sim += adv;
+            if x.snap_sim >= x.snap_half && x.nsnap < x.max_snaps {
+                x.snap_sim = 0.0;
+                x.nsnap += 1;
+                let f = live.frame();
+                x.snaps.push(f.t);
+                x.snaps.extend_from_slice(&f.node_v);
+                for p in &f.pin_i {
+                    x.snaps.extend_from_slice(p);
+                }
+            }
+        }
+        if bad {
+            x.stopped = true;
+            x.on = false;
+            return Tick::Idle;
+        }
+        // more than AUTO_LAG_S of wall time behind: drop the backlog instead of spiralling (the page says so)
+        if x.acc > x.speed * AUTO_LAG_S {
+            x.acc = 0.0;
+            x.lag = true;
+        }
+        if !(adv > 0.0) && r.steps == 0 {
+            return idle;
+        }
+        Tick::Worked
+    }
+
+    /// The thread caught a panic in [`Session::tick`]: the engine is gone; the next call says so.
+    pub fn tick_panicked(&mut self) {
+        self.live = None;
+        self.auto = Auto { panicked: true, ..Auto::default() };
+    }
+
     fn open(&mut self, doc: &str) -> Reply {
         self.live = None;
+        self.auto = Auto::default();
         let c = match e::load(doc) {
             Ok(c) => c,
             Err(d) => return failed(&d),
@@ -294,6 +454,75 @@ impl Session {
                 }
                 r
             }
+            "go" => {
+                // run on this thread (see the module documentation): [speed, chunk, snapHalf, maxSnaps, tRows,
+                // snapSim]. Called again while running it only changes the settings (the allowance is kept).
+                let x = &mut self.auto;
+                x.speed = arg_f64(a, 0);
+                x.chunk = arg_f64(a, 1);
+                x.snap_half = arg_f64(a, 2);
+                x.max_snaps = arg_f64(a, 3).max(0.0) as usize;
+                x.t_rows = a.get(4).and_then(Value::as_bool).unwrap_or(false);
+                if !x.on {
+                    x.on = true;
+                    x.acc = 0.0;
+                    x.last = None;
+                    x.snap_sim = arg_f64(a, 5);
+                    x.stopped = false;
+                }
+                x.last_pull = Some(Instant::now());
+                Reply::ok().set("t", json!(live.frame().t))
+            }
+            "pull" => {
+                // what the run did since the last pull: [stop, frame]. Steps, engine wall ms, sim seconds covered,
+                // lag, stop, diags; the numbers: whole-frame copies (t, nodeV, pins in engine order), time-only
+                // rows, then the frame to show (or only the pin offsets)
+                let stop = a.first().and_then(Value::as_bool).unwrap_or(false);
+                let want_frame = a.get(1).and_then(Value::as_bool).unwrap_or(true);
+                let x = &mut self.auto;
+                if stop {
+                    x.on = false;
+                }
+                x.last_pull = Some(Instant::now());
+                let diags = std::mem::take(&mut x.diags);
+                self.last_diags = diags.clone();
+                let mut r = Reply::ok()
+                    .set("steps", json!(x.steps))
+                    .set("rejected", json!(x.rejected))
+                    .set("tr", json!(live.frame().t))
+                    .set("sim", json!(x.sim))
+                    .set("wall_ms", json!(x.wall_ms))
+                    .set("lag", json!(x.lag))
+                    .set("stopped", json!(x.stopped))
+                    .set("on", json!(x.on))
+                    .set("snaps", json!(x.nsnap))
+                    .set("snap_sim", json!(x.snap_sim))
+                    .set("trows", json!(x.trows.len()))
+                    .set("diags", serde_json::to_value(&diags).unwrap_or(Value::Array(vec![])));
+                r.nums = std::mem::take(&mut x.snaps);
+                r.nums.extend_from_slice(&x.trows);
+                x.trows.clear();
+                x.steps = 0;
+                x.rejected = 0;
+                x.wall_ms = 0.0;
+                x.sim = 0.0;
+                x.lag = false;
+                x.nsnap = 0;
+                if want_frame {
+                    frame_into(live, &mut r);
+                    r.head.insert("frame".into(), Value::Bool(true));
+                } else {
+                    let f = live.frame();
+                    let mut acc = 0usize;
+                    for p in &f.pin_i {
+                        r.nums.push(acc as f64);
+                        acc += p.len();
+                    }
+                    r.nums.push(acc as f64);
+                    r = r.set("nv", json!(f.node_v.len())).set("np", json!(acc)).set("nparts", json!(f.pin_i.len()));
+                }
+                r
+            }
             "sample" => {
                 let (nets, parts) = (arg_i32s(a, 0), arg_u32s(a, 1));
                 let f = live.frame();
@@ -351,6 +580,7 @@ impl Session {
             }
             "free" => {
                 self.live = None;
+                self.auto = Auto::default();
                 Reply::ok()
             }
             _ => io_error(&format!("unknown call {op}")),
@@ -564,6 +794,86 @@ mod tests {
             let f = l.frame();
             assert_eq!(bits(&b[3][snaps.len()..snaps.len() + f.node_v.len()]), bits(&f.node_v));
         }
+    }
+
+    /// Running on its own (go, tick, pull) takes the engine's own steps: the rows it took and the frame where it stopped
+    /// are the bits of the engine advanced straight to that time; it never covers more than the timebase allows.
+    #[test]
+    fn running_on_its_own_is_the_same_as_advancing() {
+        let hx = |x: f64| format!("\"x{:x}\"", x.to_bits());
+        let mut s = Session::new();
+        s.call("new", RC.as_bytes());
+        let (h, _) = decode(&s.call("netOfPoint", b"[]"));
+        let net = h["v"]["4,0"].as_i64().unwrap();
+        s.call("setSampler", format!("[[{net}],[],{}]", hx(2e-6)).as_bytes());
+        // 1 ms of circuit time per second, copies every 5 us, 4 per pull
+        let speed = 1e-3;
+        s.call("go", format!("[{},{},{},4,false,0]", hx(speed), hx(1e-5), hx(5e-6)).as_bytes());
+        let start = Instant::now();
+        let (mut steps, mut sim, mut rows, mut snaps) = (0u64, 0.0f64, Vec::new(), 0usize);
+        let mut pulls = 0;
+        while start.elapsed().as_millis() < 300 {
+            match s.tick() {
+                Tick::Worked => {}
+                Tick::Wait(d) => std::thread::sleep(d),
+                Tick::Idle => panic!("idle while running"),
+            }
+            if start.elapsed().as_millis() > 20 * (pulls + 1) {
+                pulls += 1;
+                let (h, b) = decode(&s.call("pull", b"[false,true]"));
+                assert_eq!(h["ok"], json!(true), "{h}");
+                steps += h["steps"].as_u64().unwrap();
+                sim += h["sim"].as_f64().unwrap();
+                rows.extend_from_slice(&b[0]);
+                snaps += h["snaps"].as_u64().unwrap() as usize;
+            }
+        }
+        let buf = s.call("pull", b"[true,true]");
+        let (h, b) = decode(&buf);
+        assert_eq!(h["on"], json!(false));
+        steps += h["steps"].as_u64().unwrap();
+        rows.extend_from_slice(&b[0]);
+        snaps += h["snaps"].as_u64().unwrap() as usize;
+        let t_end = head_f64(&buf, "tr");
+        let wall = start.elapsed().as_secs_f64();
+        assert!(steps > 10, "{steps} steps");
+        assert!(snaps > 0);
+        // never ahead of real time x timebase (one step of overshoot at most)
+        assert!(t_end <= speed * wall + 1e-6 + 1e-12, "t {t_end} after {wall} s");
+        assert!(sim <= t_end + 1e-12);
+        // stopped: ticks do nothing
+        assert_eq!(s.tick(), Tick::Idle);
+        // the same engine advanced straight to that time
+        let c = e::load(RC).unwrap();
+        let mut l = make_live(&c).unwrap();
+        l.set_sampler(&[net as i32], &[], 2e-6);
+        let r = l.advance(t_end, 1e9);
+        assert_eq!(r.t.to_bits(), t_end.to_bits());
+        assert_eq!(r.steps as u64, steps);
+        let mut want = vec![0.0; l.sampled_len()];
+        l.take_samples(&mut want);
+        let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        assert_eq!(bits(&rows), bits(&want));
+        let f = l.frame();
+        let g = |k: &str| h[k].as_u64().unwrap() as usize;
+        let at = g("snaps") * (1 + g("nv") + g("np")) + g("trows");
+        assert_eq!(bits(&b[3][at..at + f.node_v.len()]), bits(&f.node_v));
+    }
+
+    /// The page stops fetching (hidden window): the run stops stepping after AUTO_STALE_MS and goes on at the next pull
+    /// from that moment (no burst for the time it stood).
+    #[test]
+    fn no_pull_stops_the_run() {
+        let hx = |x: f64| format!("\"x{:x}\"", x.to_bits());
+        let mut s = Session::new();
+        s.call("new", RC.as_bytes());
+        s.call("go", format!("[{},{},{},0,true,0]", hx(1e-3), hx(1e-5), hx(5e-6)).as_bytes());
+        s.auto.last_pull = Some(Instant::now() - Duration::from_millis(AUTO_STALE_MS as u64 + 50));
+        assert_eq!(s.tick(), Tick::Idle);
+        let (h, _) = decode(&s.call("pull", b"[false,false]"));
+        assert_eq!(h["steps"], json!(0));
+        assert!(s.auto.last.is_none());
+        assert_ne!(s.tick(), Tick::Idle);
     }
 
     #[test]
