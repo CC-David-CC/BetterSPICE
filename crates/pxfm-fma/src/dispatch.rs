@@ -105,8 +105,37 @@ one!(/// log10 x
     log10, f_log10);
 one!(/// ln(1 + x)
     ln_1p, f_log1p);
-two!(/// x^y (pxfm's special cases)
-    pow, f_pow);
+/// x^y (pxfm's special cases)
+#[inline]
+pub fn pow(x: f64, y: f64) -> f64 {
+    #[cfg(target_arch = "x86_64")]
+    {
+        #[target_feature(enable = "avx2,fma")]
+        unsafe fn v3(x: f64, y: f64) -> f64 {
+            crate::f_pow(x, y)
+        }
+        if cpu::fma() {
+            // SAFETY: the CPU has AVX2 and FMA (checked once in `cpu::detect`).
+            return unsafe { v3(x, y) };
+        }
+    }
+    plain_pow(x, y)
+}
+
+/// pxfm's plain `f_pow`, with one fix. For y = -1/2 its no-FMA branch splits `x` for an exact product (Veltkamp:
+/// `x * (2^27 + 1)`), which overflows from x = 2^997 on, so it returned NaN for every x from 1.34e300 up (the FMA path
+/// returns the right value). There x^(-1/2) = (x 2^-200)^(-1/2) 2^-100: both scalings by a power of two are exact
+/// (normal numbers in, a normal result out), so this is the correctly rounded value, the bits of the FMA path.
+#[inline(never)]
+fn plain_pow(x: f64, y: f64) -> f64 {
+    const BIG: f64 = f64::from_bits((1023 + 900) << 52); // 2^900
+    const DOWN: f64 = f64::from_bits((1023 - 200) << 52); // 2^-200
+    const BACK: f64 = f64::from_bits((1023 - 100) << 52); // 2^-100
+    if y == -0.5 && x >= BIG && x < f64::INFINITY {
+        return pxfm::f_pow(x * DOWN, -0.5) * BACK;
+    }
+    pxfm::f_pow(x, y)
+}
 /// (x^y1, x^y2): the bits of `(pow(x, y1), pow(x, y2))`. The FMA copy computes the logarithm of a shared base once
 /// (`f_pow2`); the plain path makes the two calls.
 #[inline]
@@ -122,11 +151,7 @@ pub fn pow2(x: f64, y1: f64, y2: f64) -> (f64, f64) {
             return unsafe { v3(x, y1, y2) };
         }
     }
-    #[inline(never)]
-    fn plain(x: f64, y1: f64, y2: f64) -> (f64, f64) {
-        (pxfm::f_pow(x, y1), pxfm::f_pow(x, y2))
-    }
-    plain(x, y1, y2)
+    (plain_pow(x, y1), plain_pow(x, y2))
 }
 one!(/// sin x
     sin, f_sin);
@@ -207,7 +232,11 @@ pub fn atan2(y: f64, x: f64) -> f64 {
 /// The plain (no FMA) pxfm functions, for tests that compare both paths in one process.
 pub mod plain {
     pub use pxfm::{
-        f_acos, f_acosh, f_asin, f_asinh, f_atanh, f_cos, f_cosh, f_exp, f_hypot, f_log, f_log10, f_log1p, f_pow,
-        f_rsqrt, f_sin, f_sincos, f_sinh, f_tan, f_tanh,
+        f_acos, f_acosh, f_asin, f_asinh, f_atanh, f_cos, f_cosh, f_exp, f_hypot, f_log, f_log10, f_log1p, f_rsqrt,
+        f_sin, f_sincos, f_sinh, f_tan, f_tanh,
     };
+    /// pxfm's `f_pow` with the fix of the plain path (see `plain_pow`).
+    pub fn f_pow(x: f64, y: f64) -> f64 {
+        super::plain_pow(x, y)
+    }
 }

@@ -103,3 +103,29 @@ fn pow2_is_two_pows() {
         assert!(same(a, d::pow(x, y1)) && same(b, d::pow(x, y2)), "pow2({x:e}, {y1:e}, {y2:e})");
     }
 }
+
+#[test]
+fn pow_minus_half_of_huge_bases() {
+    // on every CPU: pxfm's plain path returned NaN for pow(x, -0.5) from x = 2^997 (1.34e300) on; the dispatch's
+    // plain path scales such x by 2^-200 (exact) and gives the correctly rounded 1 / sqrt(x) (values checked with
+    // mpmath at 300 bits), the bits of the FMA path
+    let known = [(1e308, 0x1ff5_73d6_8f90_3ea2u64), (1.3393857490036326e300, 0x20c6_a09e_67e9_45b3), (f64::MAX, 0x1ff0_0000_0000_0000)];
+    for (x, want) in known {
+        assert_eq!(p::f_pow(x, -0.5).to_bits(), want, "plain pow({x:e}, -0.5)");
+        assert_eq!(d::pow(x, -0.5).to_bits(), want, "pow({x:e}, -0.5)");
+        let (a, b) = d::pow2(x, -0.5, 0.5);
+        assert_eq!((a.to_bits(), b.to_bits()), (want, x.sqrt().to_bits()), "pow2({x:e}, -0.5, 0.5)");
+    }
+    let mut r = R(0x0997_2026);
+    for _ in 0..N {
+        // every base from 2^900 to the largest double, and the edge 2^997 within a few units
+        let x = if r.n() % 8 == 0 {
+            f64::from_bits(((1023 + 997) << 52) + (r.n() % 64) - 32)
+        } else {
+            f64::from_bits(((1023 + 900 + r.n() % 124) << 52) | (r.n() & ((1 << 52) - 1)))
+        };
+        let v = p::f_pow(x, -0.5);
+        assert!(v.is_finite() && v > 0.0, "plain pow({x:e}, -0.5) = {v:e}");
+        assert!(same(v, d::pow(x, -0.5)), "pow({x:e}, -0.5): {:e} vs {v:e}", d::pow(x, -0.5));
+    }
+}
