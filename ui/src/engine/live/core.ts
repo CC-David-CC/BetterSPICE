@@ -36,11 +36,12 @@ const FAST_K = 1000;
  *  us and a call to the app (a synchronous round trip) costs more than the 1.4x it saves; perf-original measured WASM
  *  1.37-1.41x slower per step on 137- and 578-part boards. */
 const NATIVE_PARTS = 100;
-/** 0.5.0: 'auto' stays on WASM. Every call to the native session is a synchronous XHR on the bslive scheme, and in the
- *  real exe (WebView2) one costs about 4.5-5 ms however little it carries (tools/qa/live-native-exe.mjs). One call per
- *  slice (runSlice) cut the calls per step, but ad723 still runs at 1258 us/step against WASM's 460, so only
- *  `bs.liveNative = on` uses it. Beating WASM needs the step loop on the native side, paced by the timebase, with the
- *  page only fetching what accumulated (see .claude/agent-reports/e4-native-live.md). */
+/** 0.6.0: 'auto' runs circuits of NATIVE_PARTS or more on the native engine. A call to the app costs 2-5 ms in the
+ *  real exe (WebView2) however little it carries, so the native session runs the step loop on its own thread and the
+ *  page fetches what built up once per screen frame without waiting (go / pull). Measured in the real exe
+ *  (tools/qa/live-native-exe.mjs, the same frames bit for bit): a 578-part board covers 1.34-1.36x the simulated time
+ *  per second of WASM, a 137-part board keeps its timebase at 37 us/step against 51; small circuits stay on WASM. In
+ *  0.5.0 the page called the app per slice and ran 0.37x of WASM. */
 const AUTO_NATIVE = true;
 /** Native engine: each advance call carries at least this much engine work (ms), so the round trip stays small next
  *  to it. The scope rows are taken by the engine on every step whatever the call size; only the playhead copies come
