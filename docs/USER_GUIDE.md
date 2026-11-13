@@ -1,6 +1,6 @@
 # BetterSPICE user guide
 
-This guide covers what works in the build of BetterSPICE 0.4.0 (11 November 2026). The sections were checked against the
+This guide covers what works in the build of BetterSPICE 0.6.0 (13 November 2026). The sections were checked against the
 app. When something is known to be broken, the guide says so.
 
 ## 1. The window
@@ -13,8 +13,8 @@ app. When something is known to be broken, the guide says so.
 | Canvas | the schematic. While it runs, wire colour shows voltage and moving dots show current (see *Live look* in section 3). Hover a part for a V / I / P readout |
 | Inspector (right) | the selected part: live V / I / P, model, main parameters in groups with headings (editable while it runs, with a reset button beside a changed value), **Assign model…**, **Quick model from datasheet** (not for resistors and capacitors), **All N parameters**, **Add to scope**, **Delete**. Programmable `ctrl` blocks and `mcu` parts get a **Code** tab; a ground gets its **Ground name** |
 | Measurements (right) | every part's value, V, I and P, live |
-| Dock (bottom) | Scope, Bode, FFT, Logic, Console, Diagnostics, Activity |
-| Status bar | engine and its state (`Live MNA · WASM · running`; `· JS` is the fallback, `· paused`, `· halted`), ngspice state, step, cost per step, node count, frame rate, how many threads parameter steps and tolerance runs may use and how many the last run used ("Steps and tolerance 16 threads", "Last run 1 thread (a transient goes step by step)"), diagnostics count (red with errors, amber with warnings only) |
+| Dock (bottom) | Scope, Bode, FFT, Logic, Console, Diagnostics, Activity, Modules (the pins of the modules on the sheet, Alt+8) |
+| Status bar | engine and its state (`Live MNA · WASM · running`; `· native` for a circuit of 100 parts or more in the desktop app, `· JS` is the fallback, `· paused`, `· halted`), ngspice state, step, cost per step, node count, frame rate, how many threads parameter steps and tolerance runs may use and how many the last run used ("Steps and tolerance 16 threads", "Last run 1 thread (a transient goes step by step)"), diagnostics count (red with errors, amber with warnings only) |
 
 The app opens with a splash that shows the BetterSPICE logo, and the same wordmark stands at the left of the menu bar and
 on the welcome card.
@@ -27,7 +27,7 @@ and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the insp
 **Start where you left off.** The tabs you had open come back at the next start, in order, with the tab you were
 on: saved files are read again from disk (a missing one is skipped with a note), examples and unsaved circuits come
 back from their kept text, still marked unsaved. With nothing to reopen the app starts with a blank sheet.
-**File → Reopen last session on start** turns this off for a blank start every time.
+**File → Reopen the last session on start** turns this off for a blank start every time.
 
 ## 2. Drawing
 
@@ -768,7 +768,7 @@ Details: [IMPORT.md](IMPORT.md).
 
 ## 9. Examples
 
-Press **E** (or use the Examples menu) to browse 702 circuits in 40 categories: basics, filters, op-amp circuits,
+Press **E** (or use the Examples menu) to browse 714 circuits in 40 categories: basics, filters, op-amp circuits,
 switching converters, regulators, oscillators, digital, digital control, sensors, batteries, transmission lines,
 logic families, data converters, PLLs, motors and more. Among them are 8 regulators built on vendor chips and 50 commonly
 botched circuits, each with a note on the usual mistake. Each opens running, with probes on the signals worth watching.
