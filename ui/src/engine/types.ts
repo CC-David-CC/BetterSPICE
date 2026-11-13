@@ -154,6 +154,9 @@ export interface LiveEngine {
   sendText?(id: string, text: string): Diag | null;
   /** Topology edit: rebuild, keep state where nets / parts survive. */
   edit(doc: BscDoc): Diag[];
+  /** A slider dragged while running: the number moves to `value` linearly over the simulated time since the drag's
+   *  previous value (firstSpan s for the first, at most maxSpan s) instead of jumping. Engines without it set it outright. */
+  rampParam?(id: string, key: string, value: number, firstSpan: number, maxSpan: number): Diag | null;
   /** Current timestep in seconds. */
   dt(): number;
   /** Change the live max step (s) without a reload; load / edit restore the circuit's own sim.dt. */

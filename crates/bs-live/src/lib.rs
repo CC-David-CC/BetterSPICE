@@ -561,6 +561,12 @@ impl Session {
                 Ok(()) => Reply::ok(),
                 Err(d) => failed(&[d]),
             },
+            // a slider dragged while running (Live::ramp_param); with the run on this thread it is applied between two
+            // slices, at the engine time reached, as setParam is
+            "rampParam" => match live.ramp_param(arg_str(a, 0), arg_str(a, 1), arg_f64(a, 2), arg_f64(a, 3), arg_f64(a, 4)) {
+                Ok(()) => Reply::ok(),
+                Err(d) => failed(&[d]),
+            },
             "sendText" => match live.send_text(arg_str(a, 0), arg_str(a, 1)) {
                 Ok(()) => Reply::ok(),
                 Err(d) => failed(&[d]),
@@ -735,6 +741,23 @@ mod tests {
         let (h, _) = decode(&s.call("setParam", br#"["NOPE","r",1]"#));
         assert_eq!(h["ok"], json!(false), "{h}");
         assert!(h["msg"].as_str().unwrap().len() > 3);
+        // a dragged slider ramps here as on WASM: the same rows and frames bit for bit
+        l.set_param("R1", "r", 2000.0).unwrap();
+        let arg = |x: f64| format!("\"x{:x}\"", x.to_bits());
+        let (h, _) = decode(&s.call("rampParam", format!("[\"R1\",\"r\",{},{},{}]", arg(500.0), arg(1e-4), arg(1e-3)).as_bytes()));
+        assert_eq!(h["ok"], json!(true), "{h}");
+        l.ramp_param("R1", "r", 500.0, 1e-4, 1e-3).unwrap();
+        for _ in 0..6 {
+            let buf = s.call("advance", format!("[\"x{:x}\", 1000]", 5e-5f64.to_bits()).as_bytes());
+            let (_, b) = decode(&buf);
+            l.advance(5e-5, 1000.0);
+            let mut rows = vec![0.0; l.sampled_len()];
+            l.take_samples(&mut rows);
+            assert_eq!(b[0].iter().map(|x| x.to_bits()).collect::<Vec<_>>(), rows.iter().map(|x| x.to_bits()).collect::<Vec<_>>());
+        }
+        assert_eq!(l.ramping(), 0);
+        let (h, _) = decode(&s.call("rampParam", br#"["R1","r",-5,1e-4,1e-3]"#));
+        assert_eq!(h["ok"], json!(false), "{h}");
     }
 
     /// `run` (one slice in one call) takes the same steps as the page's advance calls on WASM, in the same chunks: the

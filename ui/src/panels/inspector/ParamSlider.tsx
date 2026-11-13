@@ -1,7 +1,10 @@
 // Live slider for a numeric part parameter: spans Min ... Max, linear or logarithmic (Log needs both ends on the same
 // side of zero), remembered per part parameter in the document (part.sliders, ignored by the engines). Dragging edits
-// the running simulation through the live parameter path, at most once per animation frame, and is one undo step.
+// the running simulation through the live parameter path, at most once per animation frame, and is one undo step. While
+// a drag lasts the engine reaches each value linearly over the run time since the previous one (sim.applyDragged), as
+// a turned pot would, instead of jumping once per frame.
 import { applyOps, doc } from '@/state/circuit';
+import { applyDragged } from '@/state/sim';
 import type { Part } from '@/shell/adapters';
 import { EngInput } from '@/shell/EngInput';
 import { eng, parseEng } from '@/shell/format';
@@ -68,8 +71,13 @@ function flush() {
   pending = null;
   if (!p) return;
   // a drag merges into one undo step however long it lasts; keyboard steps merge like typed edits (1.5 s)
-  const ops = [{ op: 'set' as const, id: p.id, key: p.k, value: p.v }, ...Object.entries(p.also ?? {}).map(([key, value]) => ({ op: 'set' as const, id: p.id, key, value }))];
-  applyOps(ops, 'user', drag ? { merge: drag, mergeAny: true } : { merge: `user|${p.id}.${p.k}` });
+  // the other keys only when they change (the generator's Levels is Custom after the first value): an unchanged
+  // non-number in the step made every value of the drag a whole-document engine edit instead of a live parameter
+  const cur = doc.peek().parts.find(x => x.id === p.id)?.p as Record<string, unknown> | undefined;
+  const also = Object.entries(p.also ?? {}).filter(([key, value]) => cur?.[key] !== value);
+  const ops = [{ op: 'set' as const, id: p.id, key: p.k, value: p.v }, ...also.map(([key, value]) => ({ op: 'set' as const, id: p.id, key, value }))];
+  if (drag) { const d = drag; applyDragged(() => applyOps(ops, 'user', { merge: d, mergeAny: true })); }
+  else applyOps(ops, 'user', { merge: `user|${p.id}.${p.k}` });
 }
 function push(id: string, k: string, v: number, also?: Record<string, unknown>) {
   pending = { id, k, v, also };

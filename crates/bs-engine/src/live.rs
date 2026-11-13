@@ -35,6 +35,35 @@ pub struct Live {
     /// Parts with the program debugger armed (`debug`): `advance` stops after a step in which one of them halted. Empty
     /// (the usual case) costs one length test per step.
     dbg: Vec<usize>,
+    /// Parameters moving to a new value over simulated time (`ramp_param`: a slider dragged while running). Empty (the
+    /// usual case) costs one length test per step and changes nothing.
+    ramps: Vec<Ramp>,
+    /// Engine time of the last `ramp_param` call per part parameter: the spacing of a drag's values.
+    ramp_seen: Vec<(usize, String, f64)>,
+}
+
+/// One parameter on its way from `from` (at `t0`) to `to` (at `t1`), linearly in simulated time.
+#[derive(Clone, Debug)]
+struct Ramp {
+    pi: usize,
+    key: String,
+    from: f64,
+    to: f64,
+    t0: f64,
+    t1: f64,
+    /// the value given to the part last
+    last: f64,
+}
+
+impl Ramp {
+    /// The value at time `t`: exactly `to` from `t1` on.
+    fn at(&self, t: f64) -> f64 {
+        if !(t < self.t1) || !(self.t1 > self.t0) {
+            return self.to;
+        }
+        let f = ((t - self.t0) / (self.t1 - self.t0)).clamp(0.0, 1.0);
+        self.from + (self.to - self.from) * f
+    }
 }
 
 /// Scope rows taken inside the step loop, so a row costs a few reads instead of a return to the caller and a refresh of
@@ -244,7 +273,7 @@ impl Live {
         }
         eng.start_tran(live_dt(c));
         eng.ring_note_once = true;
-        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), sampler: None, logic: None, stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new(), fresh_edit: false, rescue: o.rescue, notes, dbg: Vec::new() };
+        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), sampler: None, logic: None, stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new(), fresh_edit: false, rescue: o.rescue, notes, dbg: Vec::new(), ramps: Vec::new(), ramp_seen: Vec::new() };
         l.init_readouts();
         // initial value of every digital channel at t = 0
         l.eng.record_digital();
@@ -307,6 +336,9 @@ impl Live {
         let rej0 = self.eng.rejected;
         let mut n: u64 = 0;
         while self.eng.t < target - 1e-15 * target.abs().max(1e-30) {
+            if !self.ramps.is_empty() {
+                self.apply_ramps(&mut rep.diags);
+            }
             let stepped = self.eng.step();
             // The first step after a topology edit starts from the node voltages carried over by grid point, and for parts that
             // moved into a module (new ids, new places) a guess that mixes carried and fresh values: a nonlinear part can then
@@ -634,6 +666,94 @@ impl Live {
         let Some(pi) = self.circuit.part_index(part) else {
             return Err(Diag::error(codes::E_PARAM, format!("There is no part {part}."), "Pick an existing part id."));
         };
+        // a value set outright ends a ramp of the same parameter (and the spacing of a drag starts again)
+        if !self.ramps.is_empty() || !self.ramp_seen.is_empty() {
+            self.ramps.retain(|r| !(r.pi == pi && r.key == key));
+            self.ramp_seen.retain(|r| !(r.0 == pi && r.1 == key));
+        }
+        self.apply_param(pi, part, key, value).map(|_| ())
+    }
+
+    /// A parameter turned like a real potentiometer while running (a slider being dragged): instead of jumping to
+    /// `value` at the present engine time, it moves there linearly over the simulated time that passed between the
+    /// previous value of this drag and this one (`first_span` when there was none within `max_span`), never longer
+    /// than `max_span`. The ramp ends exactly on `value`, so the part is then as if `value` had been set directly, and it
+    /// never runs ahead of the values given: it only goes towards the newest one. A newer value before the ramp ended
+    /// starts a new ramp from where the parameter is. A parameter with no number to start from, a stopped engine or a
+    /// span of 0 is set directly (`set_param`); a part that cannot change in place (it rebuilds) ends on the value at once.
+    pub fn ramp_param(&mut self, part: &str, key: &str, value: f64, first_span: f64, max_span: f64) -> Result<(), Diag> {
+        let Some(pi) = self.circuit.part_index(part) else {
+            return Err(Diag::error(codes::E_PARAM, format!("There is no part {part}."), "Pick an existing part id."));
+        };
+        let now = self.eng.t;
+        let cur = match self.ramps.iter().find(|r| r.pi == pi && r.key == key) {
+            Some(r) => Some(r.last),
+            None => self.circuit.parts[pi].p.get(key).and_then(|v| v.as_f64()),
+        };
+        let seen = self.ramp_seen.iter().find(|r| r.0 == pi && r.1 == key).map(|r| r.2);
+        let left = self.ramps.iter().find(|r| r.pi == pi && r.key == key).map(|r| r.t1 - now).unwrap_or(0.0);
+        let gap = seen.map(|t| now - t).filter(|g| *g > 0.0 && *g <= max_span);
+        let span = gap.unwrap_or(first_span).max(left).min(max_span);
+        let Some(cur) = cur.filter(|c| c.is_finite() && value.is_finite() && span > 0.0 && span.is_finite() && self.stopped.is_none()) else {
+            return self.set_param(part, key, value);
+        };
+        // the end value is checked as `set_param` checks it before anything moves (a bad value is refused, no ramp)
+        let mut np = self.circuit.parts[pi].clone();
+        np.p.insert(key.to_string(), serde_json::json!(value));
+        let mut ds = Vec::new();
+        crate::params::check_part(&np, &mut ds);
+        if let Some(d) = ds.into_iter().find(|d| d.is_error()) {
+            return Err(d);
+        }
+        self.ramps.retain(|r| !(r.pi == pi && r.key == key));
+        self.ramps.push(Ramp { pi, key: key.to_string(), from: cur, to: value, t0: now, t1: now + span, last: cur });
+        match self.ramp_seen.iter_mut().find(|r| r.0 == pi && r.1 == key) {
+            Some(r) => r.2 = now,
+            None => self.ramp_seen.push((pi, key.to_string(), now)),
+        }
+        Ok(())
+    }
+
+    /// Ramps in progress.
+    pub fn ramping(&self) -> usize {
+        self.ramps.len()
+    }
+
+    /// Before a step: each ramp's value at the time the step aims at (the engine's next step from now; exactly the end
+    /// value from the ramp's end on). A part that turned out not to change in place, or a value refused on the way,
+    /// ends its ramp on the end value at once.
+    fn apply_ramps(&mut self, diags: &mut Vec<Diag>) {
+        let h = self.eng.h.min(self.eng.max_step);
+        let t = if h > 0.0 && h.is_finite() { self.eng.t + h } else { self.eng.t };
+        let list = std::mem::take(&mut self.ramps);
+        let mut keep = Vec::with_capacity(list.len());
+        for mut r in list {
+            let v = r.at(t);
+            let done = v == r.to;
+            if v != r.last || done {
+                let id = self.circuit.parts[r.pi].id.clone();
+                match self.apply_param(r.pi, &id, &r.key, v) {
+                    Ok(true) => r.last = v,
+                    Ok(false) | Err(_) if !done => {
+                        if let Err(d) = self.apply_param(r.pi, &id, &r.key, r.to) {
+                            diags.push(d);
+                        }
+                        continue;
+                    }
+                    Ok(false) => {}
+                    Err(d) => diags.push(d),
+                }
+            }
+            if !done {
+                keep.push(r);
+            }
+        }
+        keep.append(&mut self.ramps);
+        self.ramps = keep;
+    }
+
+    /// `set_param` on a part index. Ok(true): changed in place; Ok(false): the circuit was rebuilt (`edit`).
+    fn apply_param(&mut self, pi: usize, part: &str, key: &str, value: f64) -> Result<bool, Diag> {
         if !value.is_finite() {
             // serde_json stores NaN / inf as null, which the part would read as "not given" (its default)
             return Err(Diag::error(
@@ -659,7 +779,7 @@ impl Live {
                 fp.p.insert(key.to_string(), serde_json::json!(value));
             }
             crate::circuit::remark_iso_barriers(&mut c);
-            return self.edit(&c).map_err(|mut v| v.remove(0));
+            return self.edit_keeping_ramps(&c).map(|_| false).map_err(|mut v| v.remove(0));
         }
         match self.eng.devs[pi].update(&np) {
             Ok(true) => {
@@ -669,7 +789,7 @@ impl Live {
                     fp.p.insert(key.to_string(), serde_json::json!(value));
                 }
                 self.eng.reset_order();
-                Ok(())
+                Ok(true)
             }
             Ok(false) => {
                 let mut c = self.circuit.clone();
@@ -677,10 +797,19 @@ impl Live {
                 if let Some(fp) = c.file.parts.get_mut(pi) {
                     fp.p.insert(key.to_string(), serde_json::json!(value));
                 }
-                self.edit(&c).map_err(|mut v| v.remove(0))
+                self.edit_keeping_ramps(&c).map(|_| false).map_err(|mut v| v.remove(0))
             }
             Err(d) => Err(d),
         }
+    }
+
+    /// `edit` for a parameter change (the same parts in the same order): the other parameters' ramps go on.
+    fn edit_keeping_ramps(&mut self, c: &Circuit) -> Result<(), Vec<Diag>> {
+        let (r, s) = (std::mem::take(&mut self.ramps), std::mem::take(&mut self.ramp_seen));
+        let out = self.edit(c);
+        self.ramps = r;
+        self.ramp_seen = s;
+        out
     }
 
     /// Same part ids, types and pin nets in the same order, same net count.
@@ -698,6 +827,9 @@ impl Live {
         if crate::diag::has_errors(&d) {
             return Err(d);
         }
+        // the document's own values come with the edit: a ramp towards one of them has nothing left to do
+        self.ramps.clear();
+        self.ramp_seen.clear();
         // fast path: same parts on the same nets (moves, parameter edits): update devices in place
         if self.same_topology(c) {
             let mut ok = true;

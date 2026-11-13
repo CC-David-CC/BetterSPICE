@@ -261,7 +261,12 @@ export class LiveCore {
           this.patchDoc(op.id, op.key, op.value);
           // a source held at its average keeps amplitude 0 in the engine until it is slow enough again (refreshSimplified)
           if (this.simplified.some(x => x.id === op.id) && (op.key === 'amp' || op.key === 'phase' || op.key === 'freq')) continue;
-          const d = this.engine.setParam(op.id, op.key, op.value); if (d) bad = d;
+          // a slider dragged while running turns the value like a pot (rampParam); typed values, a paused run and the
+          // JS engine set it at once
+          const d = m.ramp && this.running && typeof op.value === 'number' && this.engine.rampParam
+            ? this.engine.rampParam(op.id, op.key, op.value, m.ramp[0], m.ramp[1])
+            : this.engine.setParam(op.id, op.key, op.value);
+          if (d) bad = d;
         }
         this.refreshSimplified();
         this.halted = !this.engine.runnable();

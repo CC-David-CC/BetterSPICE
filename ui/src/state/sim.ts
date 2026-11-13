@@ -895,6 +895,19 @@ function trackSimRate(t: number) {
 }
 /** Add a probe to the document (one undo step) and to the scope. */
 export function addProbe(p: BscProbe, author: Author = 'user') { applyOps({ op: 'probe', probe: p }, author); }
+/** True while a live drag's value is being applied (ParamSlider, scrubbed labels): the engine ramps to it (rampParam). */
+let dragRamp = false;
+/** A dragged value is reached linearly over the run time since the drag's previous one, as a turned pot, instead of
+ *  jumping at one engine time (one jump per screen frame was a staircase on the scope). The first value of a drag
+ *  ramps over one 60 Hz frame of run time; values further apart than RAMP_MAX_S of wall time start afresh, and no ramp
+ *  is longer. Wall seconds, times the timebase. */
+const RAMP_FIRST_S = 1 / 60, RAMP_MAX_S = 0.1;
+/** Apply a value of a slider being dragged while running: `apply` runs applyOps; the engine then reaches the value
+ *  linearly over the run time since the drag's previous value instead of jumping (a typed value still jumps). */
+export function applyDragged<T>(apply: () => T): T {
+  dragRamp = true;
+  try { return apply(); } finally { dragRamp = false; }
+}
 /** Live parameter edit: goes through applyOps (undo + activity) and reaches the engine via setParam, no restart. */
 export function setParam(id: string, key: string, value: unknown, author: Author = 'user') {
   applyOps({ op: 'set', id, key, value }, author, { merge: `${author}|${id}.${key}` });
@@ -1020,7 +1033,7 @@ onChange(e => {
     const ops = e.ops.flatMap(op => (op.op === 'set' ? [{ id: prefix + op.id, key: op.key, value: op.value }] : []));
     // replace previous E_PARAM diags for these parts
     const ids = new Set(e.ops.map(o => (o.op === 'set' ? o.id : '')));
-    void request<{ bad: Diag | null; runnable: boolean }>({ t: 'params', id: ++reqId, ops }).then(r => {
+    void request<{ bad: Diag | null; runnable: boolean }>({ t: 'params', id: ++reqId, ops, ...(dragRamp && running.peek() ? { ramp: [speed.peek() * RAMP_FIRST_S, speed.peek() * RAMP_MAX_S] as [number, number] } : {}) }).then(r => {
       runnable = r.runnable;
       loadDiags.value = [...loadDiags.peek().filter(x => !(x.code === 'E_PARAM' && x.parts.some(p => ids.has(p)))), ...(r.bad ? [r.bad] : [])];
       halted.value = !r.runnable || loadDiags.peek().some(x => x.severity === 'error');

@@ -28,7 +28,7 @@ export function circuitDtWasm(doc: BscDoc): number {
 /** A nominal command, as the band repeats it in a corner engine. */
 export type BandEv =
   | { k: 'edit'; doc: BscDoc; sampler: SamplerSpec }
-  | { k: 'params'; ops: { id: string; key: string; value: unknown }[] }
+  | { k: 'params'; ops: { id: string; key: string; value: unknown }[]; ramp?: [number, number] }
   | { k: 'press'; part: string; key: string; value: unknown }
   | { k: 'text'; part: string; text: string }
   | { k: 'speed'; speed: number };
@@ -198,7 +198,8 @@ export class BandCore {
         this.applyDt(true);
         return;
       }
-      case 'params': for (const op of ev.ops) e.setParam(op.id, op.key, op.value); if (!e.runnable()) this.error = 'The corner circuit stopped running after a parameter change.'; return;
+      // a dragged slider ramps in the corners as in the nominal engine (the same spans, from the same engine time)
+      case 'params': for (const op of ev.ops) { if (ev.ramp && typeof op.value === 'number' && e.rampParam) e.rampParam(op.id, op.key, op.value, ev.ramp[0], ev.ramp[1]); else e.setParam(op.id, op.key, op.value); } if (!e.runnable()) this.error = 'The corner circuit stopped running after a parameter change.'; return;
       case 'press': e.setParam(ev.part, ev.key, ev.value); return;
       case 'text': e.sendText?.(ev.part, ev.text); return;
       case 'speed': this.speed = ev.speed; this.applyDt(false); return;

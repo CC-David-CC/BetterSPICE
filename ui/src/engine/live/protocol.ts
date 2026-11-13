@@ -28,7 +28,10 @@ export type ToCore =
   | { t: 'native'; base: string | null; mode: 'auto' | 'on' | 'off'; slice?: boolean; loop?: boolean; par?: boolean }
   | { t: 'load'; id: number; v: number; doc: BscDoc; sampler: SamplerSpec }
   | { t: 'edit'; id: number; v: number; doc: BscDoc; sampler: SamplerSpec }
-  | { t: 'params'; id: number; ops: { id: string; key: string; value: unknown }[] }
+  /** `ramp` [first, max] (run seconds): the values of a slider dragged while running, each reached linearly over the run
+   *  time since the drag's previous value (`first` for the first of a drag, never more than `max`) instead of at once
+   *  (LiveEngine.rampParam; the core ramps only while it runs, as the page does when it sends one) */
+  | { t: 'params'; id: number; ops: { id: string; key: string; value: unknown }[]; ramp?: [number, number] }
   | { t: 'press'; id: number; part: string; key: string; value: unknown }
   /** Console input for a part (USB-UART bridge); answered with a 'press' reply */
   | { t: 'text'; id: number; part: string; text: string }

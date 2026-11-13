@@ -413,6 +413,13 @@ mod imp {
             self.live.set_param(id, key, value).map_err(|d| throw(&[d]))
         }
 
+        /// A slider dragged while running: the parameter moves to `value` linearly over the simulated time since the
+        /// drag's previous value (`firstSpan` s for the first, at most `maxSpan` s) instead of jumping (Live::ramp_param).
+        #[wasm_bindgen(js_name = rampParam)]
+        pub fn ramp_param(&mut self, id: &str, key: &str, value: f64, first_span: f64, max_span: f64) -> Result<(), JsValue> {
+            self.live.ramp_param(id, key, value, first_span, max_span).map_err(|d| throw(&[d]))
+        }
+
         /// Text typed into the Console for a part (a USB-UART bridge sends it on TXD). Throws EngineError when the
         /// part takes no text.
         #[wasm_bindgen(js_name = sendText)]
@@ -687,6 +694,10 @@ mod imp {
         }
         #[wasm_bindgen(js_name = setParam)]
         pub fn set_param(&mut self, _id: &str, _key: &str, _value: f64) -> Result<(), JsValue> {
+            Err(missing())
+        }
+        #[wasm_bindgen(js_name = rampParam)]
+        pub fn ramp_param(&mut self, _id: &str, _key: &str, _value: f64, _first: f64, _max: f64) -> Result<(), JsValue> {
             Err(missing())
         }
         #[wasm_bindgen(js_name = sendText)]

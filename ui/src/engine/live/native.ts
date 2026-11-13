@@ -267,6 +267,7 @@ export function nativeModule(t: Transport, ta?: AsyncTransport, par = false): { 
     netNames() { return this.must('netNames', []).head.v ?? []; }
     partIds() { return this.must('partIds', []).head.v ?? []; }
     setParam(id: string, key: string, value: number) { this.must('setParam', [id, key, f64hex(value)]); }
+    rampParam(id: string, key: string, value: number, firstSpan: number, maxSpan: number) { this.must('rampParam', [id, key, f64hex(value), f64hex(firstSpan), f64hex(maxSpan)]); }
     sendText(id: string, text: string) { this.must('sendText', [id, text]); }
     debug(id: string, cmdJson: string) { return this.must('debug', [id, cmdJson]).head.v; }
     debugHalted(): string { return String(this.must('debugHalted', []).head.v ?? ''); }

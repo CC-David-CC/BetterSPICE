@@ -100,7 +100,7 @@ function onCore(m: FromCore) {
     switch (s.t) {
       case 'load': samplerNow = s.sampler; newEpoch(s.doc, s.sampler); return;
       case 'edit': samplerNow = s.sampler; if (epoch) epoch.sampler = s.sampler; addHist(m.time, { k: 'edit', doc: s.doc, sampler: s.sampler }); return;
-      case 'params': addHist(m.time, { k: 'params', ops: s.ops }); return;
+      case 'params': addHist(m.time, { k: 'params', ops: s.ops, ...(s.ramp ? { ramp: s.ramp } : {}) }); return;
       case 'press': addHist(m.time, { k: 'press', part: s.part, key: s.key, value: s.value }); return;
       case 'text': addHist(m.time, { k: 'text', part: s.part, text: s.text }); return;
       case 'speed':

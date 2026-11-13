@@ -418,6 +418,14 @@ export class WasmEngine implements LiveEngine {
     try { this.eng.setParam(id, key, num); return null; } catch (e) { return toDiags(e)[0]; }
   }
 
+  /** A slider dragged while running: the number moves there linearly over the simulated time since the drag's previous
+   *  value (Live::ramp_param) instead of jumping. An engine build without it sets the value outright. */
+  rampParam(id: string, key: string, value: number, firstSpan: number, maxSpan: number): Diag | null {
+    if (!this.eng || !this.doc || typeof this.eng.rampParam !== 'function' || this.symbolOnly.has(id) || key === 'variant') return this.setParam(id, key, value);
+    this.doc = { ...this.doc, parts: this.doc.parts.map(p => (p.id === id ? { ...p, p: { ...(p.p || {}), [key]: value } } : p)) };
+    try { this.eng.rampParam(id, key, value, firstSpan, maxSpan); return null; } catch (e) { return toDiags(e)[0]; }
+  }
+
   sendText(id: string, text: string): Diag | null {
     if (!this.eng) return engDiag('The WASM engine is not loaded.');
     if (typeof this.eng.sendText !== 'function') return engDiag('This WASM build cannot send Console text; rebuild it (scripts/build-wasm.sh).');

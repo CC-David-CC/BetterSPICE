@@ -40,5 +40,5 @@ export function cornerEv(ev: BandEv, parts: TolPart[], k: number, doc: (d: BscDo
     const p = { ...parts[i], nominal: op.value };
     ops.push({ ...op, value: ((k / 2 ** i) | 0) % 2 === 1 ? highOf(p) : lowOf(p) });
   }
-  return { k: 'params', ops };
+  return { ...ev, ops };
 }
