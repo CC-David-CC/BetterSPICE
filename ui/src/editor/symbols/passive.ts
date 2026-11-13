@@ -9,6 +9,23 @@ function zigzag(pen: Pen, x0: number, x1: number, amp = 6) {
   pen.L(x1, 0);
 }
 
+/** The mark of an open fuse / breaker / PPTC (s.pop, editor/fuseState.ts): the body outlined in the accent colour
+ *  (dashed when only a Simulate run saw it blow) and a burst of sparks for the short flash after it went. The word
+ *  (BLOWN / TRIPPED / OPEN) goes under the part's value, where it always reads upright. `hw` / `hh`: the body's half
+ *  width and half height. */
+export function popMark(pen: Pen, pop: NonNullable<SymState['pop']>, hw: number, hh: number) {
+  if (pop.flash > 0) {
+    const k = pop.flash;
+    pen.begin(); pen.circle(0, 0, 4 + 10 * (1 - k)); pen.fill({ glow: 0.55 * k, color: 'orange' });
+    pen.begin();
+    for (let j = 0; j < 8; j++) {
+      const a = (j * Math.PI) / 4 + Math.PI / 8, r0 = 4, r1 = 7 + 9 * k;
+      pen.M(r0 * Math.cos(a), r0 * Math.sin(a)); pen.L(r1 * Math.cos(a), r1 * Math.sin(a));
+    }
+    pen.stroke('accent', 1.6);
+  }
+  pen.begin(); pen.rect(-hw, -hh, 2 * hw, 2 * hh); pen.stroke('accent', pop.open ? 1.6 : 1.2, pop.open ? undefined : [3, 2]);
+}
 export const passive: Record<string, SymDef> = {
   res: {
     body: 32, half: 10,
@@ -57,9 +74,15 @@ export const passive: Record<string, SymDef> = {
   },
   fuse: {
     body: 30, half: 7,
-    draw(pen) {
+    // open (blown / tripped): no current runs through it
+    dotSkip: s => (s.pop?.open ? 'all' : null),
+    draw(pen, s) {
       pen.begin(); pen.rect(-15, -6, 30, 12); pen.stroke('body', 2);
-      pen.begin(); pen.M(-15, 0); pen.L(15, 0); pen.stroke(grad(0, 1, -15, 0, 15, 0), 2);
+      if (!s.pop) { pen.begin(); pen.M(-15, 0); pen.L(15, 0); pen.stroke(grad(0, 1, -15, 0, 15, 0), 2); return; }
+      // the element broken in the middle, its ends curled back (a melted link), each end in its pin's colour
+      pen.begin(); pen.M(-15, 0); pen.L(-5, 0); pen.L(-3, -3); pen.stroke(0, 2);
+      pen.begin(); pen.M(15, 0); pen.L(5, 0); pen.L(3, 3); pen.stroke(1, 2);
+      popMark(pen, s.pop, 15, 6);
     },
   },
   switch: {

@@ -14,6 +14,7 @@ import { parseEng } from '@/shell/format';
 import { parseValue } from '@/editor/inline';
 import type { AnalysisResult, Params, Series } from './types';
 import { fftOf, fftUnit } from './synthetic';
+import { noteRunFuses } from '@/editor/fuseState';
 
 export const analysisProgress = signal<number | null>(null);
 const num = (s: string | undefined, d: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : d; };
@@ -24,6 +25,8 @@ export class AnalysisError extends Error {}
  *  leaving out those Diagnostics already lists from the live engine; undefined when there are none. */
 export function warningNote(ds: unknown): string | undefined {
   const known = new Set(liveDiags.peek().map(d => d.code + '|' + d.message));
+  // the fuses that blew in this run draw blown on the schematic (editor/fuseState.ts)
+  noteRunFuses(Array.isArray(ds) ? ds.map(asDiag) : []);
   const list = (Array.isArray(ds) ? ds.map(asDiag) : []).filter(d => d.severity === 'warning' && !known.has(d.code + '|' + d.message));
   const msgs = [...new Set(list.map(d => d.message))];
   return msgs.length ? msgs.slice(0, 3).join(' ') + (msgs.length > 3 ? ` (and ${msgs.length - 3} more warnings)` : '') : undefined;

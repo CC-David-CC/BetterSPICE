@@ -15,6 +15,8 @@ import { elementIds, labelId, wireId, freeDomain, renameDomainOps, isBlankSubckt
 import { showToast } from '../state/ui';
 import { netGroundDomain, netShortName } from './netname';
 import { pathPrefix } from './flatten';
+import { clickFuse, replaceFuse, resetAction, isOpenLive } from './fuseState';
+import { fuseValueKey } from './geometry';
 import { quickKindOf } from '../panels/model/quick';
 import { openModuleDialog, showModulePins, watchModule, moduleTarget } from '../panels/modules/state';
 
@@ -95,12 +97,13 @@ type Item = [string, string, () => void];
 
 /** Main value of a type, edited from its label (double-click) or "Edit value…". */
 export const MAIN_PARAM: Record<string, string> = { res: 'r', cap: 'c', ind: 'l', vdc: 'v', battery: 'v', vsin: 'amp', idc: 'i', isin: 'amp', reg: 'vset', vref: 'v', pot: 'r', fuse: 'itrip', vcvs: 'gain', vccs: 'gm', ccvs: 'rt', cccs: 'gain', pwmgen: 'freq', ctrl: 'fs', opamp: 'gbw' };
-const PARAM_NAME: Record<string, string> = { r: 'resistance', c: 'capacitance', l: 'inductance', v: 'voltage', amp: 'amplitude', i: 'current', vset: 'output voltage', itrip: 'trip current', gain: 'gain', gm: 'transconductance', rt: 'transresistance', freq: 'frequency', fs: 'sample rate', gbw: 'gain-bandwidth' };
+const PARAM_NAME: Record<string, string> = { r: 'resistance', c: 'capacitance', l: 'inductance', v: 'voltage', amp: 'amplitude', i: 'current', vset: 'output voltage', itrip: 'trip current', irated: 'rated current', t_open: 'opening temperature', gain: 'gain', gm: 'transconductance', rt: 'transresistance', freq: 'frequency', fs: 'sample rate', gbw: 'gain-bandwidth' };
 
 /** Edit a part's main value in place at host px (x, y) ("4k7", "10u", ...). False when the type has none. */
 export function editPartValue(host: HTMLElement, x: number, y: number, partId: string): boolean {
   const part = C.doc.peek().parts.find(p => p.id === partId);
-  const key = part ? MAIN_PARAM[part.type] : undefined;
+  // a fuse edits the value its label shows (its rating, or the opening temperature of a thermal fuse)
+  const key = part ? (part.type === 'fuse' ? fuseValueKey(part) : MAIN_PARAM[part.type]) : undefined;
   if (!part || !key) return false;
   const cur0 = part.p?.[key] ?? CATALOG[part.type]?.params[key];
   // a value stored as text ("1M" from a file or an agent) is edited as the number the engine reads from it (1 milli), the
@@ -125,6 +128,8 @@ export function toggleSwitch(id: string, at?: Pt): boolean {
   const part = C.doc.peek().parts.find(p => p.id === id);
   if (part && part.type === 'sw' && /^dip\d+$/.test(part.variant || '') && at && part.pins.length >= 2) {
     let k = 0, best = Infinity;
+  // a blown fuse / tripped breaker: the click replaces / resets it (editor/fuseState.ts)
+  if (part && part.type === 'fuse') return clickFuse(part);
     for (let j = 0; 2 * j + 1 < part.pins.length; j++) {
       const [a, b] = [part.pins[2 * j], part.pins[2 * j + 1]];
       const d = Math.hypot(at[0] - (a[0] + b[0]) / 2, at[1] - (a[1] + b[1]) / 2);
@@ -211,6 +216,8 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
     ...(part && (part.type === 'switch' || (part.type === 'sw' && !/^(push_|dip)/.test(part.variant || '')) || clickAction(part)) ? [[part.type === 'encoder' ? 'Step one detent' : 'Toggle', 'Click', () => toggleSwitch(partId)] as Item] : []),
     ...(part && part.type === 'gnd' ? groundItems(part, x, y) : []),
     ...(part && MAIN_PARAM[part.type] ? [['Edit value…', 'Dbl-click value', () => editPartValue(host, x, y, partId)] as Item] : []),
+    // Replace fuse / Reset breaker (always offered: a fuse that is not blown is simply fitted new)
+    ...(part && resetAction(part) ? [[resetAction(part) as string, isOpenLive(part) ? 'Click' : '', () => replaceFuse(partId)] as Item] : []),
     ...(part && part.type === 'vpwl' ? [['Edit points…', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; focusPwlTable(); }] as Item] : []),
     // a Subcircuit / IC without a model: draw its inside as a sheet (it opens in its own tab)
     ...(part && isBlankSubckt(part) ? [['Edit subcircuit', 'Dbl-click', () => editSubcircuit(partId)] as Item] : []),

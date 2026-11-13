@@ -124,7 +124,7 @@ const BASE: Record<string, Base> = {
   switch: { name: 'Switch', prefix: 'SW', family: 'passive', params: { closed: 1 }, key: 'S' },
   vswitch: { name: 'Voltage-controlled switch', prefix: 'SW', family: 'passive', params: { von: 1, voff: 0 } },
   // the rating sets the cold resistance (0.1 Ω / irated^1.3), the trip current (1.5 × irated) and I²t (ext/thermal.rs)
-  fuse: { name: 'Fuse', prefix: 'F', family: 'passive', params: { irated: 1 }, variants: vn('fast slow breaker thermal thermostat', { fast: 'Fast', slow: 'Slow (time-lag)', breaker: 'Circuit breaker', thermal: 'Thermal fuse', thermostat: 'Thermostat (self-resetting)' }) },
+  fuse: { name: 'Fuse', prefix: 'F', family: 'passive', params: { irated: 1 }, variants: vn('fast slow veryfast breaker thermal thermostat', { fast: 'Fast', slow: 'Slow (time-lag)', veryfast: 'Very fast', breaker: 'Circuit breaker', thermal: 'Thermal fuse', thermostat: 'Thermostat (self-resetting)' }) },
   vdc: { name: 'DC voltage source', prefix: 'V', family: 'source', params: { v: 5 }, key: 'V' },
   vsin: { name: 'Sine voltage source', prefix: 'V', family: 'source', params: { amp: 5, freq: 50 }, key: 'A' },
   vpulse: { name: 'Pulse voltage source', prefix: 'V', family: 'source', params: { v1: 0, v2: 5, width: 5e-6, period: 1e-5 } },

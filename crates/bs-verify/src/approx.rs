@@ -884,7 +884,7 @@ pub fn fixtures() -> Vec<Fixture> {
             ],
             block: "F1",
             file: None,
-            reference: Reference::Analytic(&[0.029960177357881597], "t = -tau ln(1 - i2t / (i^2 tau)), tau = i2t / itrip^2, i = 50 V / 10.1 Ohm (cold r 0.1 Ohm)"),
+            reference: Reference::Analytic(&[0.030898960752326076], "t = -tau ln(1 - i2t / (i^2 tau)), tau = i2t / itrip^2 (itrip 1.9 A), i = 50 V / 10.1 Ohm (cold r 0.1 Ohm)"),
             analysis: ".tran 10u 60m",
             ac_source: "",
             metrics: vec![Delay { sig: "V(B)", t0: 1e-3, level: 25.0, falling: true }],

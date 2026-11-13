@@ -304,26 +304,34 @@ Quick fields: CTR (min / typ at IF and VCE), IF test current, VF at IF, VCE(sat)
 
 ## A8. `fuse` — fuses and breakers (refines the DEVICES.md entry)
 
-Pins: a, b (two-pin, stretchable). Variants: none (legacy: instantaneous above `itrip`), `fast`, `slow`, `breaker`, `thermal` (thermal cut-off, one-shot on temperature), `thermostat` (bimetal thermostat KSD301-class: opens at `t_open`, recloses at `t_close`).
+Pins: a, b (two-pin, stretchable). Variants: none (legacy: instantaneous above `itrip`), `veryfast` (FF), `fast` (F), `slow` (T, time-lag), `breaker`, `thermal` (thermal cut-off, one-shot on temperature), `thermostat` (bimetal thermostat KSD301-class: opens at `t_open`, recloses at `t_close`).
 
 | param | default | unit | tier | meaning |
 |---|---|---|---|---|
 | `irated` | 1 | A | B | rated current In |
 | `r` | 0.1 / irated^1.3 | Ω | Q | cold resistance (legacy default 0.01) |
-| `itrip` | 1.5 · irated | A | A | steady-state melting current (legacy key, legacy default 1) |
-| `i2t` | fast 0.7 · irated², slow 20 · irated² | A²s | Q | melting I²t (adiabatic) |
-| `vrated` | 250 | V | Q | voltage rating (W_RATING if exceeded after blowing) |
+| `itrip` | very fast 1.6, fast 1.9, slow 1.9, breaker 1.3 × irated | A | A | minimum fusing current: never blows below it (legacy key, legacy default 1) |
+| `i2t` | very fast 0.15, fast 0.7, slow 6.5, breaker 20 × irated² | A²s | Q | melting I²t (adiabatic; the datasheet's nominal melting I²t at 10 In) |
+| `k_body`, `tau_body` | slow 0.3, 200 s; others 0 | –, s | A | time-lag body node: share of the thermal resistance in the body, its time constant (0 = one node) |
+| `vrated` | 250 | V rms | Q | voltage rating, AC rms (W_RATING when the peak across the open fuse exceeds vrated · √2) |
+| `ibreak` | none | A | Q | breaking capacity (W_RATING when the current at the blow exceeds it) |
+| `t_arc` | 0 (1 µs) | s | A | arcing time: the conductance falls over it after melting; readout `i2t_arc` (clearing I²t = melting + arcing) |
 | `r_hot` | 4 | × | A | resistance ratio at the melting point |
 | `roff` | 1e9 | Ω | A | blown |
 | `imag` | 10 · irated | A | Q (breaker) | magnetic (instant) trip current |
 | `t_open` | 98 | °C | B (thermal) | thermal cut-off temperature (uses `T` of a linked part or `t_amb`) |
 | `t_close` | t_open − 15 | °C | B (thermostat) | reclosing temperature (normally-closed type; `no` = 1 inverts) |
 | `link` | – | part id | A (thermal) | part whose temperature the thermal cut-off senses (e.g. a transformer or resistor with a thermal node) |
-| `blown` | 0 | 0/1 | A | state (click resets) |
+| `blown` | 0 | 0/1 | A | starts blown |
+| `replaced` | 0 | count | A | Replace fuse / Reset breaker counts it up: a blown fuse closes again, cold |
 
-**Physics (behavioural).** Melting energy state W (A²s): `dW/dt = i² · r(W)/r − W/τ` with `τ = i2t / itrip²`; the fuse blows when W ≥ i2t, i.e. never below `itrip` in steady state, after t ≈ i2t / i² for large overloads (adiabatic). Resistance rises with heating: `r(W) = r · (1 + (r_hot − 1) · W / i2t)`. Blowing switches to `roff` over 1 µs and issues `W_FUSE_BLOWN`. `breaker`: the same thermal element plus instant trip at |i| ≥ imag; resettable. Legacy (no variant): opens when |i| > itrip, as in DEVICES.md. Clicking a blown fuse or breaker replaces / resets it (`blown` = 0, W = 0). Readouts: `w` (fraction of i2t), `blown`.
+**Physics (behavioural).** Element heating W (A²s): `dW/dt = i² − W/τ` with `τ = i2t / itrip²`; the fuse blows when W ≥ i2t, i.e. never below `itrip` in steady state, after t ≈ i2t / i² for large overloads (adiabatic). A time-lag fuse (`k_body` > 0) has a second node, its body: element `C1 dθ1/dt = i² − (θ1 − θ2)/(1 − k)`, body `C2 dθ2/dt = (θ1 − θ2)/(1 − k) − θ2/k`, `C1 = τ`, `C2 = tau_body / k`, W = C1 θ1, both integrated exactly between accepted points; the body is what holds a T fuse for minutes just above `itrip` while large overloads still melt it at its I²t. Resistance rises with heating: `r(W) = r · (1 + (r_hot − 1) · W / i2t)`. Blowing switches to `roff` over 1 µs (or `t_arc`) and issues `W_FUSE_BLOWN`. `breaker`: the same thermal element plus instant trip at |i| ≥ imag; resettable. Legacy (no variant): opens when |i| > itrip, as in DEVICES.md. Readouts: `w` (fraction of i2t), `blown`.
 
-Quick fields (fuse datasheet "Electrical characteristics"): rated current, rated voltage, cold resistance (or voltage drop at In), nominal melting I²t, speed (F / T) → variant, breaking capacity (info).
+**Datasheet check (0.6.1, tests/ext_fuse_datasheet.rs).** Defaults per family against the published opening-time limits: very fast vs Schurter SA 5x20 FF (1.2 In ≥ 60 min, 2 In 10 ms–2 s, 2.75 In 4–50 ms, 4 In 2–15 ms, 10 In ≤ 2 ms), fast vs IEC 60127-2 sheet 2 / Littelfuse 0217 (1.5 In ≥ 1 h, 2.1 In ≤ 30 min, 2.75 In 50 ms–2 s, 4 In 10–300 ms, 10 In ≤ 20 ms), slow vs IEC 60127-2 sheet 3 / Littelfuse 0218 (1.5 In ≥ 1 h, 2.1 In ≤ 120 s, 2.75 In 0.6–10 s, 4 In 0.15–3 s, 10 In 20–300 ms), breaker vs IEC 60898-1 (1.13 In ≥ 1 h, 1.45 In < 1 h, 2.55 In 1–60 s); and with the datasheet's melting I²t entered, the 0217 1 A and 0218 1 A average curves within a factor 1.6 and 2.5 from 2.1 In up. A UL 248-14 fuse (opens at 135 % within 1 h): set `itrip` ≈ 1.25 · irated. Before 0.6.1 every family used itrip = 1.5 In (a 1 A fast fuse blew at 1.6–1.85 A in under a second; the 0217 curve holds that for over 10⁴ s) and slow fuses i2t = 20 In² with one node (a 1 A slow fuse blew at 2.1 A after 6 s; the 0218 curve says 124 s).
+
+**On the schematic.** A blown fuse, tripped breaker or tripped PPTC draws open: the element broken, a short flash when it goes, BLOWN / TRIPPED / OPEN over it (a dashed mark with the time when only a Simulate run saw it blow). Click a blown fuse or tripped breaker, its menu item, or the Inspector's Replace fuse / Reset breaker to put it back (`replaced` + 1, one undo step). One-time fuses stay open until replaced, breakers until reset; thermostats and PPTCs close again on their own.
+
+Quick fields (fuse datasheet "Electrical characteristics"): rated current, rated voltage, cold resistance (or voltage drop at In), nominal melting I²t, speed (FF / F / T) → variant, breaking capacity → `ibreak`.
 
 ## A9. `pptc` — resettable PTC fuse (polyfuse)
 
@@ -334,17 +342,21 @@ Pins: a, b (two-pin, stretchable). Variants: none.
 | `ihold` | 0.5 | A | B | hold current at 25 °C |
 | `itrip` | 1.0 | A | B | trip current at 25 °C |
 | `r_min` | 0.15 | Ω | Q | initial resistance (min) |
+| `rmax` | 1.8 · r_min (at most r1max) | Ω | Q | initial resistance (max) |
 | `r1max` | 0.6 | Ω | Q | resistance 1 h after a trip (max) |
 | `t_trip` | 0.1 | s | Q | time to trip at `i_ttrip` |
 | `i_ttrip` | 8 · itrip | A | Q | current for `t_trip` |
 | `vmax` | 15 | V | Q | W_RATING |
 | `t_sw` | 125 | °C | A | switching temperature of the polymer |
+| `r_rise` | 2.2 | × | A | resistance rise from 25 °C to just below t_sw |
+| `pd` | – | W | Q | tripped power dissipation (typ); sets r_rise |
 | `t_amb` | 25 | °C | A | |
 
-**Physics (behavioural, thermal).** Thermal node per 0.3. Resistance: `log R(T) = log r_ref + 5 · log(10) · σ((T − t_sw)/3 K)` (a five-decade rise over ~10 K, σ = logistic), with `r_ref = (r_min + r1max)/2`. Derived thermal constants: `rth = (t_sw − 6 − t_amb) / (((ihold + itrip)/2)² · r_ref)`, `cth = i_ttrip² · r_ref · t_trip / (t_sw − t_amb)`. Tripping, the low tripped current (P = (T − t_amb)/rth ≈ 0.5–1 W) and reset after the fault is removed all follow from the thermal loop; the device resets slowly as it cools. Readouts: `T`, `r`, `tripped` (R > 100 · r_ref).
+**Physics (behavioural, thermal).** Thermal node per 0.3. Resistance: `log R(T) = log r_ref + s · (T − 25) + 5 · log(10) · σ((T − t_sw)/3 K)` (a gentle rise, `s = ln(r_rise) / (t_sw − 31)`, then a five-decade jump over ~10 K, σ = logistic), with `r_ref = (r_min + rmax)/2` until the first trip and `(rmax + r1max)/2` after it (a tripped polyfuse does not recover its initial resistance within a simulation; before 0.6.1 r_ref was `(r_min + r1max)/2` from the start, above the datasheet's initial Rmax). Derived thermal constants, from the 25 °C datasheet values (so the part derates with `t_amb`; before 0.6.1 they were taken at the part's own `t_amb`, which cancelled the derating): `rth = (t_sw − 31) / (((ihold + itrip)/2)² · r_ref · r_rise)`, `cth` such that heating from 25 °C to the switch at `i_ttrip` takes `t_trip` with the losses through `rth` included (`t_trip = cth ∫ dT / (i_ttrip² R(T) − (T − 25)/rth)`; before 0.6.1 the adiabatic value made it trip later); with `pd` given, `r_rise = pd (t_sw − 31) / ((t_sw − 25) ih² r_ref)`. Tripping, the low tripped current (P = (T − t_amb)/rth ≈ 0.5–1 W) and reset after the fault is removed all follow from the thermal loop; the device resets slowly as it cools. Readouts: `T`, `r`, `tripped` (R > 100 · r_ref).
 
-Quick fields: Ihold, Itrip, Vmax, Imax (info), Rmin, R1max, time to trip (s at A), Pd typ (info).
+**Datasheet check (Bourns MF-R050, tests/ext_fuse_datasheet.rs).** Initial R within Rmin–Rmax, holds Ihold and trips at Itrip at −40, 23, 60 and 85 °C (the derating table), time to trip on the typical curve (2.15 s at 2.5 A entered as `t_trip`; 1.93 and 3.61 A within a factor 1.4) and under the 4.0 s maximum, tripped dissipation at 30 V within 25 % of the 0.75 W typical, R after a trip and 10 min of cooling under R1max. Known deviation: far above the calibration current the model trips later than the curve (it heats its bulk, t ∝ 1/I²; the MF-R050 curve falls as about I^−2.7): 0.33 s against 0.14 s typical at 6.75 A. Enter `t_trip` / `i_ttrip` at the fault current that matters.
 
+Quick fields: Ihold, Itrip, Vmax, Imax (info), Rmin, Rmax, R1max, time to trip (s at A), Pd typ (info).
 ## A10. `ntc` — NTC thermistor
 
 Pins: a, b (two-pin). Variants: `sensor` (default), `icl` (power NTC inrush-current limiter).

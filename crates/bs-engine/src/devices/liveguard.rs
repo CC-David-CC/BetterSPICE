@@ -36,7 +36,7 @@ pub fn live_keys(kind: &str) -> Option<&'static [&'static str]> {
         "solar" => &["g"],
         "hall" => &["b"],
         "sw" => &["state", "pressed", "b_field", "b_close", "bounce", "ron", "roff"],
-        "fuse" => &["blown", "t_amb"],
+        "fuse" => &["blown", "t_amb", "replaced"],
         "ntc" | "ptc" | "rtd" | "pptc" => &["t_amb"],
         "tcouple" => &["t_hot", "t_cold", "r"],
         _ => return None,

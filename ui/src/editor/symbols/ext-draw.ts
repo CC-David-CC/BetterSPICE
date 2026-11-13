@@ -4,6 +4,7 @@
 import type { Pen, Style } from './pen';
 import { grad, type Lead, type SymDef, type SymState } from './types';
 import { TLINE_DRAW } from './tline-draw';
+import { popMark } from './passive';
 
 type Pt = [number, number];
 const L = (pin: number, ...pts: Pt[]): Lead => ({ pin, pts });
@@ -569,7 +570,8 @@ const motorLike = (glyph: string, extra?: (pen: Pen, s: SymState) => void): SymD
 });
 
 const TWO: Record<string, SymDef> = {
-  pptc: thermo('+t°'),
+  // a tripped polyfuse says so (it resets by itself once the fault is gone and it cools)
+  pptc: ((d: SymDef): SymDef => ({ ...d, draw(pen, s) { d.draw(pen, s); if (s.pop) popMark(pen, s.pop, 14, 6); } }))(thermo('+t°')),
   ptc: thermo('+t°'),
   ntc: thermo('−t°'),
   rtd: thermo('t°'),

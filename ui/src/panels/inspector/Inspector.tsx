@@ -35,6 +35,7 @@ import { BlockTable, BLOCK_TABLE_TYPES } from './BlockTables';
 import { LiveValues } from './LiveValues';
 import { PartRating } from './PartRating';
 import { kindOf } from '@/editor/rating';
+import { FuseBox } from './FuseBox';
 import { WireFields } from './WireFields';
 import { XfmrEditor, XfmrCalc } from './XfmrEditor';
 import { CmcCurves } from './CmcCurves';
@@ -289,6 +290,7 @@ export function Inspector() {
             )}
             <TlineGeo part={part} />
             {part.type === 'xfmr_wdg' && !group && <XfmrEditor part={part} />}
+            {(part.type === 'fuse' || part.type === 'pptc') && !group && <FuseBox part={part} />}
             {part.type === 'wireseg' ? <WireFields part={part} /> : PREVIEW_TYPES.has(part.type) ? <SourceFields part={part} /> : groupFields(shownDefs(tl ?? basicDefs(part.type, part.variant, defs)), d => groupOfKey(part.type, part.variant, d.canon ?? d.key, d.group)).map(g => [
               g.group ? <SubHead key={'h:' + g.group} title={g.group} /> : null,
               ...g.items.map(d => <Field key={d.key} part={part} d={d} all={group ?? (domParts && d.key !== 'net' ? domParts : undefined)} />)])}

@@ -158,15 +158,18 @@ const LUT: ParamDef[] = [{ key: 'interp', label: 'Interpolation', def: 'linear',
 
 /* ------------------------------------------------------------ fuse (devices/ext/thermal.rs Fuse) */
 const fuseLegacy = (p: Part) => !p.variant;
-const fuseBlows = variantIs('fast', 'slow', 'breaker');
+const fuseBlows = variantIs('veryfast', 'fast', 'slow', 'breaker');
 const fuseHot = variantIs('thermal', 'thermostat');
 const FUSE: ParamDef[] = [
   P('irated', 'Rated current', 'A', 1, { main: true, min: 0.05, max: 100, when: (p: Part) => !fuseLegacy(p) && !fuseHot(p) }),
-  P('itrip', 'Trip current', 'A', 1, { min: 0.01, max: 100, when: (p: Part) => !fuseHot(p), note: 'Fast / slow / breaker: the current that blows the fuse after I²t / Itrip² (default 1.5 × rated). A plain fuse opens at once above it.' }),
+  P('itrip', 'Trip current', 'A', 1, { min: 0.01, max: 100, when: (p: Part) => !fuseHot(p), note: 'Very fast / fast / slow / breaker: the least current that ever blows it (minimum fusing current; default 1.6 × rated very fast, 1.9 × fast and slow, 1.3 × breaker). A plain fuse opens at once above it.' }),
   P('i2t', 'Melting I²t', 'A²s', 0.7, { when: fuseBlows }), P('imag', 'Instant trip current', 'A', 10, { when: variantIs('breaker') }),
   P('r', 'Cold resistance', 'Ω', 0.1), P('r_hot', 'Hot / cold resistance', '', 4, { when: (p: Part) => !fuseLegacy(p) }), P('vrated', 'Rated voltage', 'V', 250, { when: (p: Part) => !fuseLegacy(p) }),
   P('t_open', 'Opening temperature', '°C', 98, { when: fuseHot }), P('t_close', 'Closing temperature', '°C', 83, { when: variantIs('thermostat') }), P('t_amb', 'Ambient temperature', '°C', 25, { when: fuseHot }),
   P('rth', 'Thermal resistance', '°C/W', 50, { when: variantIs('thermostat') }), P('tau_th', 'Thermal time constant', 's', 10, { when: variantIs('thermostat') }),
+  P('k_body', 'Body share of the heat path', '', 0, { when: fuseBlows, min: 0, max: 0.95, note: 'Time-lag fuses: the slow body (end caps, glass) the element warms. 0 = one thermal node. Default 0.3 slow, 0 otherwise.' }),
+  P('tau_body', 'Body time constant', 's', 200, { when: fuseBlows }), P('ibreak', 'Breaking capacity', 'A', Infinity, { when: fuseBlows, unset: 'no check', note: 'Datasheet interrupting rating (35 A for a glass 5x20 at 250 VAC). Warns when the fault current at the blow is higher. Empty: no check.' }),
+  P('t_arc', 'Arcing time', 's', 0, { when: fuseBlows, note: 'Time the current takes to fall once the element melts (clearing I²t = melting + arcing). 0: 1 µs.' }),
   P('roff', 'Open resistance', 'Ω', 1e9), { key: 'blown', label: 'Starts blown', def: 0, options: YES_NO },
 ];
 
@@ -206,8 +209,12 @@ export function engineDefault(part: Part, d: ParamDef): number | string {
   if (t === 'fuse' && part.variant) {
     const ir = num(part, 'irated', 1);
     if (k === 'r') return Number((0.1 / Math.pow(ir, 1.3)).toPrecision(4));
-    if (k === 'itrip') return 1.5 * ir;
-    if (k === 'i2t') return (part.variant === 'fast' ? 0.7 : 20) * ir * ir;
+    // per family, as thermal.rs fuse_family
+    const fam = part.variant === 'veryfast' ? [1.6, 0.15, 0, 0] : part.variant === 'fast' ? [1.9, 0.7, 0, 0] : part.variant === 'slow' ? [1.9, 6.5, 0.3, 200] : part.variant === 'breaker' ? [1.3, 20, 0, 0] : [1.5, 20, 0, 0];
+    if (k === 'itrip') return fam[0] * ir;
+    if (k === 'i2t') return fam[1] * ir * ir;
+    if (k === 'k_body') return fam[2];
+    if (k === 'tau_body') return fam[3];
     if (k === 'imag') return 10 * ir;
     if (k === 't_open') return part.variant === 'thermostat' ? 70 : 98;
     if (k === 't_close') return num(part, 't_open', part.variant === 'thermostat' ? 70 : 98) - 15;

@@ -28,8 +28,8 @@ fn with_step(kind: &str, variant: Option<&str>, params: &str, i: f64) -> Circuit
 
 #[test]
 fn fast_fuse_i2t_blow_times() {
-    // irated 1: i2t 0.7, itrip 1.5, tau = i2t / itrip^2; W(t) = i^2 tau (1 - e^-t/tau)
-    let tau: f64 = 0.7 / 2.25;
+    // irated 1: i2t 0.7, itrip 1.9 (0217 datasheet curve, 0.6.1; was 1.5), tau = i2t / itrip^2; W(t) = i^2 tau (1 - e^-t/tau)
+    let tau: f64 = 0.7 / (1.9 * 1.9);
     for (i, stop) in [(10.0, 0.02), (2.0, 0.5)] {
         let c = with_step("fuse", Some("fast"), "{}", i);
         let w = analysis::tran(&c, stop, stop / 200.0).unwrap();
@@ -39,16 +39,16 @@ fn fast_fuse_i2t_blow_times() {
         assert!((t - want).abs() < 2e-3 * want, "{i} A: blew at {t}, want {want}");
         assert!(d.message.starts_with(&format!("X1 blew at t = ")) && d.message.contains("I²t = 700 mA²s"), "{}", d.message);
     }
-    // 1.4 A < itrip: never blows (W -> 0.61 A^2 s)
-    let c = with_i("fuse", Some("fast"), "{}", 1.4);
+    // 1.85 A < itrip: never blows (W -> 0.66 A^2 s)
+    let c = with_i("fuse", Some("fast"), "{}", 1.85);
     let w = analysis::tran(&c, 3.0, 0.01).unwrap();
     assert!(w.diags.is_empty(), "{:?}", w.diags);
     // cold resistance 0.1 / irated^1.3 and the hot rise r (1 + 3 W / i2t)
     let op = analysis::op(&with_i("fuse", Some("fast"), "{}", 1.0)).unwrap();
     let wss = tau * 1.0;
     assert!(close(v(&op, "a"), 0.1 * (1.0 + 3.0 * wss / 0.7), 1e-6), "{}", v(&op, "a"));
-    // slow fuse: i2t = 20 irated^2 -> 10 A blows after ~0.2 s
-    let c = with_step("fuse", Some("slow"), "{}", 10.0);
+    // one-node law with the pre-0.6.1 slow values given (i2t 20, itrip 1.5, no body node): 10 A blows after ~0.2 s
+    let c = with_step("fuse", Some("slow"), r#"{"itrip":1.5,"i2t":20,"k_body":0}"#, 10.0);
     let w = analysis::tran(&c, 0.5, 2e-3).unwrap();
     let t = w.diags.iter().find(|d| d.code == "W_FUSE_BLOWN").unwrap().time.unwrap();
     let tau: f64 = 20.0 / 2.25;
@@ -196,8 +196,8 @@ fn pptc_holds_trips_and_limits() {
     let i = (15.0 - v(&op, "a")) / 10.0;
     let p = v(&op, "a") * i;
     assert!(i < 0.1 && p > 0.1 && p < 1.5, "i {i} p {p}");
-    // trip time at i_ttrip = 8 A is about t_trip = 0.1 s
-    let c = build(8.0 * (0.375 + 0.625), 0.625);
+    // trip time at i_ttrip = 8 A is about t_trip = 0.1 s (untripped r_ref = (r_min + rmax) / 2 = (0.15 + 0.27) / 2)
+    let c = build(8.0 * (0.21 + 0.625), 0.625);
     let w = analysis::tran(&c, 0.3, 1e-3).unwrap();
     let k = wave(&w, "V(a)").iter().position(|&x| x > 4.0).expect("tripped");
     let t = w.t[k];

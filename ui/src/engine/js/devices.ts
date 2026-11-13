@@ -210,31 +210,53 @@ class Switch extends Dev {
   accept(c: Ctx) { const i = (nv(c, this.n[0]) - nv(c, this.n[1])) * this.g(); this.pinI[0] = i; this.pinI[1] = -i; }
 }
 class Fuse extends Dev {
-  spec: ParamSpec = { r: { def: undefined }, itrip: { def: undefined }, irated: { def: 1, gt: 0 }, i2t: { def: undefined }, imag: { def: undefined } };
+  spec: ParamSpec = { r: { def: undefined }, itrip: { def: undefined }, irated: { def: 1, gt: 0 }, i2t: { def: undefined }, imag: { def: undefined },
+    k_body: { def: undefined }, tau_body: { def: undefined }, blown: { def: 0 }, replaced: { def: 0 } };
   blown = false;
   perStep = true;
-  // Rust thermal.rs Fuse: a fuse with a variant (every new one: fast, slow, breaker) follows its rating, irated:
-  // cold resistance 0.1 / irated^1.3, melting I²t with tau = i2t / itrip² (never blows below itrip = 1.5 irated);
-  // without a variant (older documents) a fixed 10 mΩ that blows at once above itrip (1 A).
-  legacy = true; thermal = false; w = 0; i2 = 0; tau = 1; i2t = 1; imag = Infinity;
+  // Rust thermal.rs Fuse: a fuse with a variant follows its rating, irated, and its family (fuse_family): itrip
+  // (very fast 1.6, fast 1.9, slow 1.9, breaker 1.3 x irated), melting I2t (0.15, 0.7, 6.5, 20 x irated^2), a time-lag
+  // fuse's body node (k_body 0.3, tau_body 200 s); cold resistance 0.1 / irated^1.3; one thermal node: melting energy
+  // W with tau = i2t / itrip^2 (never blows below itrip); without a variant (older documents) a fixed 10 mOhm that
+  // blows at once above itrip (1 A). Replace fuse / Reset breaker counts `replaced` up: a blown fuse closes, cold.
+  legacy = true; thermal = false; w = 0; wb = 0; i2 = 0; tau = 1; i2t = 1; imag = Infinity; k = 0; taub = 0;
+  replaced: number | null = null;
   setup() {
     const v = this.part.variant, ir = this.p.irated;
     this.legacy = !v; this.thermal = v === 'thermal' || v === 'thermostat';
     const set = (k: string) => this.p[k] !== undefined && this.p[k] !== null;
+    const fam = v === 'veryfast' ? [1.6, 0.15, 0, 0] : v === 'fast' ? [1.9, 0.7, 0, 0] : v === 'slow' ? [1.9, 6.5, 0.3, 200] : v === 'breaker' ? [1.3, 20, 0, 0] : [1.5, 20, 0, 0];
     if (!set('r')) this.p.r = this.legacy ? 0.01 : 0.1 / ir ** 1.3;
-    if (!set('itrip')) this.p.itrip = this.legacy ? 1 : 1.5 * ir;
-    this.i2t = set('i2t') ? this.p.i2t : (v === 'fast' ? 0.7 : 20) * ir * ir;
+    if (!set('itrip')) this.p.itrip = this.legacy ? 1 : fam[0] * ir;
+    this.i2t = set('i2t') ? this.p.i2t : fam[1] * ir * ir;
     this.tau = this.i2t / (this.p.itrip * this.p.itrip);
     this.imag = v === 'breaker' ? (set('imag') ? this.p.imag : 10 * ir) : Infinity;
+    this.taub = set('tau_body') ? this.p.tau_body : fam[3];
+    this.k = this.legacy || this.thermal || !(this.taub > 0) ? 0 : Math.min(0.95, Math.max(0, set('k_body') ? this.p.k_body : fam[2]));
+    const rep = Number(this.p.replaced) || 0;
+    if (this.replaced === null) this.blown = Number(this.p.blown) >= 0.5;
+    else if ((rep !== this.replaced || !(Number(this.p.blown) >= 0.5)) && this.blown) { this.blown = false; this.w = 0; this.wb = 0; this.i2 = 0; this.matrixChanged = true; }
+    this.replaced = rep;
   }
   g() { return this.blown ? 1e-9 : 1 / this.p.r; }
   stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.g()); }
+  /** element (w = C1 th1) and body (wb) after h s with the mean i^2 u as the source, exact two-node response */
+  step2(h: number, u: number) {
+    const k = this.k, f = 1 - k, c1 = this.tau, c2 = this.taub / k;
+    const a11 = -1 / (c1 * f), a12 = 1 / (c1 * f), a21 = 1 / (c2 * f), a22 = -(1 / f + 1 / k) / c2;
+    const d1 = this.w / c1 - u, d2 = this.wb - k * u, tr = a11 + a22, det = a11 * a22 - a12 * a21;
+    const disc = Math.sqrt(Math.max(0, 0.25 * tr * tr - det)), l1 = 0.5 * tr + disc, l2 = 0.5 * tr - disc, dl = l1 - l2;
+    const e1 = Math.exp(l1 * h), e2 = Math.exp(l2 * h);
+    const m11 = (e1 * (a11 - l2) - e2 * (a11 - l1)) / dl, m12 = (e1 - e2) * a12 / dl, m21 = (e1 - e2) * a21 / dl, m22 = (e1 * (a22 - l2) - e2 * (a22 - l1)) / dl;
+    this.w = c1 * (u + m11 * d1 + m12 * d2); this.wb = k * u + m21 * d1 + m22 * d2;
+  }
   accept(c: Ctx) {
     const i = (nv(c, this.n[0]) - nv(c, this.n[1])) * this.g();
     this.pinI[0] = i; this.pinI[1] = -i;
     if (this.blown || this.thermal) return;
-    const d = Math.exp(-Math.max(0, c.dt) / this.tau), i2 = i * i;
-    this.w = this.w * d + 0.5 * (this.i2 + i2) * this.tau * (1 - d);
+    const i2 = i * i, h = Math.max(0, c.dt);
+    if (this.k > 0) this.step2(h, 0.5 * (this.i2 + i2));
+    else { const d = Math.exp(-h / this.tau); this.w = this.w * d + 0.5 * (this.i2 + i2) * this.tau * (1 - d); }
     this.i2 = i2;
     const blow = this.legacy ? Math.abs(i) > this.p.itrip : Math.abs(i) >= this.imag || this.w >= this.i2t;
     if (blow) {
@@ -243,9 +265,15 @@ class Fuse extends Dev {
         : `${this.id} ${this.part.variant === 'breaker' ? 'tripped' : 'blew'} at ${Math.abs(i).toPrecision(3)} A (I²t ${this.w.toPrecision(3)} A²s).`);
     }
   }
-  save() { return [this.blown, this.w, this.i2]; }
-  restore(s: any) { if (Array.isArray(s)) { this.blown = !!s[0]; this.w = +s[1] || 0; this.i2 = +s[2] || 0; } else this.blown = !!s; }
-  extra() { return { blown: this.blown ? 1 : 0 }; }
+  save() { return [this.blown, this.w, this.i2, this.wb, this.replaced]; }
+  restore(s: any) {
+    if (Array.isArray(s)) {
+      // a rebuild after Replace fuse (`replaced` counted up since the state was kept): the new fuse, cold
+      if (s.length > 4 && s[4] !== this.replaced) return;
+      this.blown = !!s[0]; this.w = +s[1] || 0; this.i2 = +s[2] || 0; this.wb = +s[3] || 0;
+    } else this.blown = !!s;
+  }
+  extra() { return { blown: this.blown ? 1 : 0, w: Math.min(1, this.w / this.i2t) }; }
 }
 class VSwitch extends Dev {
   spec: ParamSpec = { von: { def: 1 }, voff: { def: 0 }, ron: { def: 0.01, gt: 0 }, roff: { def: 1e9, gt: 0 } };

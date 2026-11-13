@@ -32,6 +32,7 @@ import { FrameDamage } from './damage';
 import { showProbeMenu, showPartMenu, pinCurrentProbe, showNetMenu, showCanvasMenu, showGraphicMenu, editGraphicText, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
 import { showModulePins } from '../panels/modules/state';
 import { netName, netShortName, prettyNetText } from './netname';
+import { fusePop } from './fuseState';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 import { openNoteEditor, editingNote, setTextEditView } from './textedit';
 import { voltPacked, packedCss, dotSpeed, DOT_CAP, dotBin, binLevel, dotShape, DOT_SPACING, DOT_BINS, DOT_INK_DARK, DOT_INK_LIGHT, I_MIN, ZERO_DARK, ZERO_LIGHT } from './looks';
@@ -1056,6 +1057,8 @@ export class Editor {
       for (let k = 0; k < pins.length; k++) pinCols.push(this.vcol(vXY(pins[k][0], pins[k][1])));
       if (f && g.idx < f.pinI.length) g.s.live = { i: f.pinI[g.idx]?.[0], pinI: f.pinI[g.idx], pinV: g.s.type === 'mcu' ? pins.map((q: [number, number]) => vXY(q[0], q[1])) : undefined, extra: f.extra?.[g.part.id], t: f.t };
       ctx.save();
+      // a blown fuse / tripped breaker or PPTC draws open (editor/fuseState.ts)
+      if (g.part.type === 'fuse' || g.part.type === 'pptc') g.s.pop = fusePop(g.part, f && g.idx < f.pinI.length ? f.extra?.[g.part.id] as Record<string, number> | undefined : undefined);
       ctx.transform(g.m[0], g.m[1], g.m[2], g.m[3], g.m[4], g.m[5]);
       drawSymbol(this.pen, g.def, g.s);
       ctx.restore();
@@ -1092,7 +1095,14 @@ export class Editor {
             const pv = g.part.pins.map(q => vAt(pkey(q[0], q[1])));
             if (isFinite(pv[1]) && isFinite(pv[2])) text += ' · out ' + eng(pv[1] - pv[2], 'V');
           }
-          ctx.font = `600 11px ${T.font}`; ctx.fillStyle = T.value; ctx.fillText(text, tx, y + LABEL_LINE * 1.5);
+          // an open fuse / breaker / PPTC says so under its value, in the accent colour (editor/fuseState.ts)
+          const pop = g?.s.pop;
+          if (pop) text += ' · ' + (pop.open ? pop.word : `blew at ${eng(pop.runAt ?? NaN, 's')}`);
+          ctx.font = `600 11px ${T.font}`; ctx.fillStyle = pop ? T.accent : T.value; ctx.fillText(text, tx, y + LABEL_LINE * 1.5);
+        } else {
+          // a part without a value line (a PPTC) says it under its name
+          const pop = mainGeo.byId.get(id)?.s.pop;
+          if (pop) { ctx.font = `600 11px ${T.font}`; ctx.fillStyle = T.accent; ctx.fillText(pop.open ? pop.word : `blew at ${eng(pop.runAt ?? NaN, 's')}`, tx, y + LABEL_LINE * 1.5); }
         }
       }
     }

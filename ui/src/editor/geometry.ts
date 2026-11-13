@@ -97,6 +97,12 @@ export type Measure = (text: string, weight: number, size: number) => number;
 
 /* ------------------------------------------------------------ value text */
 function kindName(k?: string) { return REG_KINDS.find(r => r.id === k)?.name.replace(' module', '') || (k || 'REG').toUpperCase(); }
+/** The parameter a fuse's value label shows, which its double-click edits (editor/menu.ts editPartValue): a thermal
+ *  fuse / thermostat its opening temperature, a fuse with a rating its rated current, the plain fuse its trip current. */
+export function fuseValueKey(part: Pick<BscPart, 'variant'>): 't_open' | 'irated' | 'itrip' {
+  return part.variant === 'thermal' || part.variant === 'thermostat' ? 't_open' : part.variant ? 'irated' : 'itrip';
+}
+
 export function valueText(part: BscPart): string {
   const p = part.p || {};
   const model = p.model ?? (part as any).model;
@@ -124,7 +130,9 @@ export function valueText(part: BscPart): string {
     case 'ccvs': return engv(p.rt ?? 1000, 'Ω');
     case 'cccs': return '×' + (p.gain ?? 1);
     case 'switch': return p.closed === 0 || p.closed === false ? 'Open' : 'Closed';
-    case 'fuse': return part.variant === 'thermal' ? `${p.t_open ?? 98} °C` : part.variant === 'thermostat' ? `${p.t_open ?? 70} / ${p.t_close ?? (Number(p.t_open ?? 70) - 15)} °C` : engv(p.itrip ?? 1, 'A');
+    case 'fuse': return part.variant === 'thermal' ? `${p.t_open ?? 98} °C` : part.variant === 'thermostat' ? `${p.t_open ?? 70} / ${p.t_close ?? (Number(p.t_open ?? 70) - 15)} °C`
+      // a fuse with a rating shows it with its speed (IEC marking: FF very fast, F fast, T time-lag); the plain fuse its trip current
+      : part.variant ? engv(p.irated ?? 1, 'A') + (({ veryfast: ' FF', fast: ' F', slow: ' T' } as Record<string, string>)[part.variant] ?? '') : engv(p.itrip ?? 1, 'A');
     case 'diode': {
       // breakdown parts show their voltage; others the catalog name of the variant (never a raw id like "tvs_bi")
       const v = part.variant || '';

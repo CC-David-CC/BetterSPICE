@@ -23,7 +23,22 @@ use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 
 const P_AB: &[&str] = &["a", "b"];
 const P_PM: &[&str] = &["+", "-"];
-pub const FUSE_VARIANTS: &[&str] = &["fast", "slow", "breaker", "thermal", "thermostat"];
+pub const FUSE_VARIANTS: &[&str] = &["fast", "slow", "breaker", "thermal", "thermostat", "veryfast"];
+
+/// Per-family defaults of a melting fuse / breaker, all per irated: (itrip / irated, i2t / irated^2, k_body, tau_body s).
+/// Fitted to datasheets (DEVICES_EXT A8): very fast FF = Schurter SA 5x20 (IEC pre-arcing limits 2 / 2.75 / 4 / 10 In,
+/// melting I2t at 10 In 0.07-0.17 In^2); fast F = Littelfuse 0217 average curves (1.88 In at 10^4 s, I2t 1.0 at 10 In
+/// for 1 A); slow T = Littelfuse 0218 average curves (1.95 In at 10^4 s, 124 s at 2.1 In, 2 s at 2.57 In, I2t 6.7 at
+/// 1 A); breaker = IEC 60898-1 (1.13 In holds 1 h, 1.45 In trips within 1 h, 2.55 In 1-60 s).
+pub fn fuse_family(variant: Option<&str>) -> (f64, f64, f64, f64) {
+    match variant {
+        Some("veryfast") => (1.6, 0.15, 0.0, 0.0),
+        Some("fast") => (1.9, 0.7, 0.0, 0.0),
+        Some("slow") => (1.9, 6.5, 0.3, 200.0),
+        Some("breaker") => (1.3, 20.0, 0.0, 0.0),
+        _ => (1.5, 20.0, 0.0, 0.0),
+    }
+}
 pub const NTC_VARIANTS: &[&str] = &["sensor", "icl"];
 pub const PTC_VARIANTS: &[&str] = &["switching", "linear"];
 pub const RTD_VARIANTS: &[&str] = &["pt100", "pt1000", "ni1000"];
@@ -58,8 +73,13 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
             any("t_close"),
             ge0("rth"),
             gt0("tau_th"),
+            range("k_body", 0.0, 0.95),
+            ge0("tau_body"),
+            gt0("ibreak"),
+            range("t_arc", 0.0, 1.0),
+            ge0("replaced"),
         ],
-        "pptc" => vec![gt0("ihold"), gt0("itrip"), gt0("r_min"), gt0("r1max"), gt0("t_trip"), gt0("i_ttrip"), gt0("vmax"), any("t_sw"), any("t_amb")],
+        "pptc" => vec![gt0("ihold"), gt0("itrip"), gt0("r_min"), gt0("rmax"), gt0("r1max"), gt0("t_trip"), gt0("i_ttrip"), gt0("vmax"), any("t_sw"), any("t_amb"), range("r_rise", 1.0, 100.0), gt0("pd")],
         "ntc" => vec![gt0("r25"), gt0("beta"), range("t_amb", -273.0, 1e4), gt0("dissipation"), gt0("tau"), range("t_ref", -273.0, 1e4), any("sh_a"), any("sh_b"), any("sh_c"), gt0("pmax")],
         "ptc" => vec![gt0("r25"), range("t_amb", -273.0, 1e4), any("t_c"), gt0("slope"), gt0("r_max_ratio"), any("alpha"), any("beta2"), gt0("dissipation"), gt0("tau")],
         "rtd" => vec![gt0("r0"), range("t_amb", -273.0, 1e4), any("cvd_a"), any("cvd_b"), any("cvd_c"), gt0("dissipation"), gt0("tau")],
@@ -100,6 +120,7 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum FuseKind {
     Legacy,
+    VeryFast,
     Fast,
     Slow,
     Breaker,
@@ -138,12 +159,28 @@ pub struct Fuse {
     want_reset: bool,
     warned: bool,
     diags: Vec<Diag>,
+    /// Two-node element + body heating (time-lag fuses): share of the thermal resistance in the body, its time
+    /// constant (s) and its state `wb` (A^2, the body's share of the element's steady i^2). k_body = 0: one node.
+    k_body: f64,
+    tau_body: f64,
+    wb: f64,
+    /// Breaking capacity (A, warning when the current at the blow exceeds it) and the arcing time (s) over which the
+    /// blown element's conductance falls; I^2 t let through while it does (clearing = melting + arcing).
+    ibreak: f64,
+    t_arc: f64,
+    i2t_arc: f64,
+    arc_open: bool,
+    /// i^2 at the last accepted point, whatever the state (the arc integral's left end)
+    i2_prev: f64,
+    /// the part's `replaced` count (Replace fuse / Reset breaker counts it up)
+    replaced: f64,
 }
 
 impl Fuse {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         let kind = match p.variant.as_deref() {
             None => FuseKind::Legacy,
+            Some("veryfast") => FuseKind::VeryFast,
             Some("fast") => FuseKind::Fast,
             Some("slow") => FuseKind::Slow,
             Some("breaker") => FuseKind::Breaker,
@@ -153,12 +190,17 @@ impl Fuse {
         };
         let irated = p.num("irated", 1.0);
         let legacy = kind == FuseKind::Legacy;
+        let (fi, fw, fk, ftb) = fuse_family(p.variant.as_deref());
         let r = p.num("r", if legacy { 0.01 } else { 0.1 / irated.cr_powf(1.3) });
-        let itrip = p.num("itrip", if legacy { 1.0 } else { 1.5 * irated });
-        let i2t = p.num("i2t", if kind == FuseKind::Fast { 0.7 } else { 20.0 } * irated * irated);
+        let itrip = p.num("itrip", if legacy { 1.0 } else { fi * irated });
+        let i2t = p.num("i2t", fw * irated * irated);
         let t_open = p.num("t_open", if kind == FuseKind::Thermostat { 70.0 } else { 98.0 });
         let blown = p.num("blown", 0.0) >= 0.5 || (matches!(kind, FuseKind::Thermal | FuseKind::Thermostat) && p.num("t_amb", 25.0) >= t_open);
         let v0 = if blown { 0.0 } else { 1.0 };
+        let melting = !matches!(kind, FuseKind::Legacy | FuseKind::Thermal | FuseKind::Thermostat);
+        let k_body = if melting { p.num("k_body", fk) } else { 0.0 };
+        let tau_body = p.num("tau_body", ftb);
+        let t_arc = p.num("t_arc", 0.0);
         Ok(Box::new(Fuse {
             id: p.id.clone(),
             kind,
@@ -182,12 +224,57 @@ impl Fuse {
             w: 0.0,
             i2_acc: 0.0,
             t_acc: 0.0,
-            edge: Edge { from: v0, target: v0, t0: -1.0, tr: T_EDGE },
+            edge: Edge { from: v0, target: v0, t0: -1.0, tr: if t_arc > T_EDGE { t_arc } else { T_EDGE } },
             blown,
             want_reset: false,
             warned: false,
             diags: Vec::new(),
+            // a body with no time constant is no second node
+            k_body: if tau_body > 0.0 { k_body } else { 0.0 },
+            tau_body,
+            wb: 0.0,
+            ibreak: p.num("ibreak", f64::INFINITY),
+            t_arc,
+            i2t_arc: 0.0,
+            arc_open: false,
+            i2_prev: 0.0,
+            replaced: p.num("replaced", 0.0),
         }))
+    }
+    /// Element and body state after `h` seconds from (w, wb) with i^2 going linearly from i2_acc to `i2` (its mean
+    /// over the step as the source, exact exponential response). Element node: C1 dth1/dt = i^2 - (th1 - th2)/f,
+    /// body: C2 dth2/dt = (th1 - th2)/f - th2/k, f = 1 - k, C1 = tau (= i2t / itrip^2), C2 = tau_body / k; w = C1 th1.
+    /// k = 0 is the one-node law dW/dt = i^2 - W/tau of `w_at`.
+    fn step2(&self, h: f64, i2: f64) -> (f64, f64) {
+        let (k, f) = (self.k_body, 1.0 - self.k_body);
+        let c1 = self.tau;
+        let c2 = self.tau_body / k;
+        let u = 0.5 * (self.i2_acc + i2);
+        let (a11, a12, a21, a22) = (-1.0 / (c1 * f), 1.0 / (c1 * f), 1.0 / (c2 * f), -(1.0 / f + 1.0 / k) / c2);
+        // steady state for u: th1 = u, th2 = k u; deviation decays with e^{Ah}
+        let (d1, d2) = (self.w / c1 - u, self.wb - k * u);
+        let tr = a11 + a22;
+        let det = a11 * a22 - a12 * a21;
+        let disc = (0.25 * tr * tr - det).max(0.0).sqrt();
+        let (l1, l2) = (0.5 * tr + disc, 0.5 * tr - disc);
+        let (e1, e2) = ((l1 * h).cr_exp(), (l2 * h).cr_exp());
+        // e^{Ah} = (e1 (A - l2 I) - e2 (A - l1 I)) / (l1 - l2)
+        let dl = l1 - l2;
+        let m11 = (e1 * (a11 - l2) - e2 * (a11 - l1)) / dl;
+        let m12 = (e1 - e2) * a12 / dl;
+        let m21 = (e1 - e2) * a21 / dl;
+        let m22 = (e1 * (a22 - l2) - e2 * (a22 - l1)) / dl;
+        let th1 = u + m11 * d1 + m12 * d2;
+        let th2 = k * u + m21 * d1 + m22 * d2;
+        (c1 * th1, th2)
+    }
+    /// Melting energy at time t given i^2 there (one or two thermal nodes).
+    fn w_now(&self, t: f64, i2: f64) -> f64 {
+        if self.k_body > 0.0 {
+            self.step2((t - self.t_acc).max(0.0), i2).0
+        } else {
+            self.w_at(t, i2)
+        }
     }
     fn r_now(&self) -> f64 {
         self.r * (1.0 + (self.r_hot - 1.0) * (self.w / self.i2t).min(1.0))
@@ -213,7 +300,8 @@ impl Fuse {
         } else {
             self.edge.go(t, 0.0);
         }
-        let what = if self.kind == FuseKind::Breaker { "tripped" } else { "blew" };
+        let breaker = self.kind == FuseKind::Breaker;
+        let what = if breaker { "tripped" } else { "blew" };
         self.diags.push(
             Diag::warning(
                 wcodes::W_FUSE_BLOWN,
@@ -222,11 +310,20 @@ impl Fuse {
                 } else {
                     format!("{} {} at t = {} (I = {}, I²t = {}).", self.id, what, eng_s(t), eng(i.abs(), "A"), eng(self.w, "A²s"))
                 },
-                format!("Click {} to replace it, or raise irated.", self.id),
+                if breaker {
+                    format!("Click {} or press Reset breaker in the Inspector to close it again, or raise irated.", self.id)
+                } else {
+                    format!("Click {} or press Replace fuse in the Inspector to put in a new one, or raise irated.", self.id)
+                },
             )
             .with_parts([self.id.clone()])
             .at_time(t),
         );
+        if !dc && i.abs() > self.ibreak {
+            self.diags.push(rating(&self.id, "fault current at the blow", i.abs(), "A", "ibreak", self.ibreak, t));
+        }
+        self.arc_open = !dc;
+        self.i2t_arc = 0.0;
     }
 }
 
@@ -245,7 +342,7 @@ impl Device for Fuse {
         match self.kind {
             FuseKind::Legacy => i.abs() > self.itrip,
             FuseKind::Thermal | FuseKind::Thermostat => false,
-            k => (k == FuseKind::Breaker && i.abs() >= self.imag) || self.w_at(a.t, i * i) >= self.i2t,
+            k => (k == FuseKind::Breaker && i.abs() >= self.imag) || self.w_now(a.t, i * i) >= self.i2t,
         }
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
@@ -255,6 +352,8 @@ impl Device for Fuse {
             self.want_reset = false;
             self.blown = false;
             self.w = 0.0;
+            self.wb = 0.0;
+            self.arc_open = false;
             self.warned = false;
             self.edge = Edge { from: 1.0, target: 1.0, t0: -1.0, tr: T_EDGE };
             // the solution at hand is the blown one: judge the current from the next point on
@@ -295,12 +394,15 @@ impl Device for Fuse {
                 FuseKind::Thermal => {}
                 k => {
                     if a.dc {
-                        // steady state: W = tau i^2 (re-solve while the hot resistance moves)
+                        // steady state: W = tau i^2 (re-solve while the hot resistance moves); the body at k i^2
                         let w = self.tau * i * i;
                         if (w - self.w).abs() > 1e-9 * self.i2t {
                             ch = true;
                         }
                         self.w = w;
+                        self.wb = self.k_body * i * i;
+                    } else if self.k_body > 0.0 {
+                        (self.w, self.wb) = self.step2((t - self.t_acc).max(0.0), i * i);
                     } else {
                         self.w = self.w_at(t, i * i);
                     }
@@ -311,14 +413,28 @@ impl Device for Fuse {
                 }
             }
         } else {
-            self.w = self.w_at(t, 0.0);
+            if self.arc_open {
+                // I^2 t let through while the element's conductance falls (the arc); i2_acc is the blow point's i^2
+                self.i2t_arc += 0.5 * (self.i2_prev + i * i) * (t - self.t_acc).max(0.0);
+                if t >= self.edge.t0 + self.edge.tr {
+                    self.arc_open = false;
+                }
+            }
+            if self.k_body > 0.0 {
+                (self.w, self.wb) = self.step2((t - self.t_acc).max(0.0), 0.0);
+            } else {
+                self.w = self.w_at(t, 0.0);
+            }
+            // vrated is an AC rms rating (250 VAC on the fuse): compare the peak with its crest value, so a fuse
+            // rated 250 VAC that opens on 230 VAC mains (325 V peak) is within its rating
             let v = self.g2.v(a.x).abs();
-            if !self.warned && self.kind != FuseKind::Legacy && v > self.vrated {
+            if !self.warned && self.kind != FuseKind::Legacy && v > self.vrated * std::f64::consts::SQRT_2 {
                 self.warned = true;
-                self.diags.push(rating(&self.id, "voltage across the open fuse", v, "V", "vrated", self.vrated, t));
+                self.diags.push(rating(&self.id, "peak voltage across the open fuse", v, "V", "vrated · √2", self.vrated * std::f64::consts::SQRT_2, t));
             }
         }
         self.i2_acc = if self.blown { 0.0 } else { i * i };
+        self.i2_prev = i * i;
         self.t_acc = t;
         ch
     }
@@ -337,6 +453,9 @@ impl Device for Fuse {
         let _ = x;
         out.push(("w", (self.w / self.i2t).min(1.0)));
         out.push(("blown", self.blown as u8 as f64));
+        if self.t_arc > 0.0 {
+            out.push(("i2t_arc", self.i2t_arc));
+        }
         if self.kind == FuseKind::Thermostat {
             out.push(("temp", self.t_amb + self.rise));
         }
@@ -351,8 +470,12 @@ impl Device for Fuse {
         std::mem::take(&mut self.diags)
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
-        // clicking a blown fuse / tripped breaker replaces / resets it
-        if self.blown && p.num("blown", 1.0) < 0.5 {
+        // clicking a blown fuse / tripped breaker replaces / resets it (Replace fuse / Reset breaker counts eplaced up:
+        // an edit of the part that reaches here with blown = 0)
+        let replaced = p.num("replaced", 0.0);
+        let fresh = replaced != self.replaced;
+        self.replaced = replaced;
+        if self.blown && (fresh || p.num("blown", 1.0) < 0.5) {
             self.want_reset = true;
         }
         self.t_amb = p.num("t_amb", 25.0);
@@ -367,7 +490,7 @@ impl Device for Fuse {
         Ok(true)
     }
     fn save(&self) -> Vec<f64> {
-        vec![self.blown as u8 as f64, self.w, self.i2_acc, self.t_acc, self.rise, self.warned as u8 as f64]
+        vec![self.blown as u8 as f64, self.w, self.i2_acc, self.t_acc, self.rise, self.warned as u8 as f64, self.wb]
     }
     fn restore(&mut self, s: &[f64]) {
         if s.len() >= 2 {
@@ -382,6 +505,9 @@ impl Device for Fuse {
             self.t_acc = t;
             self.rise = rise;
             self.warned = warned != 0.0;
+        }
+        if let Some(&wb) = s.get(6) {
+            self.wb = wb;
         }
     }
 }
@@ -399,7 +525,9 @@ enum Law {
     /// Callendar-Van Dusen.
     Rtd { r0: f64, a: f64, b: f64, c: f64 },
     /// Polyfuse: log R = log r_ref + 5 log 10 sigma((T - t_sw)/3).
-    Pptc { rref: f64, tsw: f64 },
+    /// Polyfuse: log R = log r_ref + s (T - 25) + 5 log 10 sigma((T - t_sw)/3): a gentle rise below the switch
+    /// (s per K, the PTC slope of the filled polymer) and the five-decade jump at t_sw.
+    Pptc { rref: f64, tsw: f64, s: f64 },
 }
 
 const K0: f64 = 273.15;
@@ -459,12 +587,12 @@ impl Law {
                 let dr = r0 * (a + 2.0 * b * t + cc * (4.0 * t * t * t - 300.0 * t * t));
                 (r.max(1e-6), dr)
             }
-            Law::Pptc { rref, tsw } => {
+            Law::Pptc { rref, tsw, s: sl } => {
                 let u = (t - tsw) / 3.0;
                 let s = crate::num::sigmoid(u);
                 let k = 5.0 * std::f64::consts::LN_10;
-                let r = rref * (k * s).cr_exp();
-                (r, r * k * s * (1.0 - s) / 3.0)
+                let r = rref * (k * s + sl * (t - 25.0)).cr_exp();
+                (r, r * (k * s * (1.0 - s) / 3.0 + sl))
             }
         }
     }
@@ -484,6 +612,10 @@ pub struct ThermR {
     warned: bool,
     diags: Vec<Diag>,
     pptc: Option<f64>,
+    /// PPTC: the resistance at 25 C after the first trip (it does not recover within a simulation: R1max is the
+    /// datasheet's maximum 1 h after a trip) and whether it has tripped
+    r_post: f64,
+    tripped_once: bool,
 }
 
 impl ThermR {
@@ -531,17 +663,48 @@ impl ThermR {
                 (law, p.num("dissipation", 2e-3), p.num("tau", 3.0), f64::INFINITY, f64::INFINITY, None)
             }
             _ => {
-                // pptc
+                // pptc: untripped it sits between its initial Rmin and Rmax (default 1.8 Rmin, the Bourns MF-R ratio),
+                // at their mean; after a trip it rises to the mean of Rmax and R1max (0.6.1; it was (Rmin + R1max) / 2
+                // from the start, above the datasheet's initial Rmax for 5 of the 6 MF-R rows checked)
                 let (ihold, itrip) = (p.num("ihold", 0.5), p.num("itrip", 1.0));
                 let (rmin, r1) = (p.num("r_min", 0.15), p.num("r1max", 0.6));
-                let rref = 0.5 * (rmin + r1);
+                let rmax = p.num("rmax", (1.8 * rmin).min(r1));
+                let rref = 0.5 * (rmin + rmax);
                 let tsw = p.num("t_sw", 125.0);
                 let t_trip = p.num("t_trip", 0.1);
                 let iht = p.num("i_ttrip", 8.0 * itrip);
                 let ih = 0.5 * (ihold + itrip);
-                let rth = (tsw - 6.0 - t_amb) / (ih * ih * rref);
-                let cth = iht * iht * rref * t_trip / (tsw - t_amb);
-                (Law::Pptc { rref, tsw }, 1.0 / rth, cth * rth, f64::INFINITY, p.num("vmax", 15.0), Some(rref))
+                // ihold / itrip / t_trip are datasheet values at 25 C: the thermal constants come from 25 C, so a part at
+                // another t_amb derates (0.6.1; they were taken at the part's own t_amb, which cancelled the derating:
+                // MF-R050 at 60 C held its 0.64 A trip current, at -40 C it tripped at its 0.78 A hold current)
+                // below the switch the resistance rises gently (r_rise: R just below t_sw over R at 25 C, default 2.2):
+                // the tripped part then dissipates pd = (t_sw - 25) / rth = about 2.2 ih^2 r_ref, the Bourns MF-R050's
+                // 0.75 W (0.6.1; without the rise the model gave 0.36 W there). pd (tripped dissipation, W) sets it.
+                let span = tsw - 6.0 - 25.0;
+                let rise = match p.has("pd").then(|| p.num("pd", 0.0)) {
+                    Some(pd) => (pd * span / ((tsw - 25.0) * ih * ih * rref)).max(1.0),
+                    None => p.num("r_rise", 2.2).max(1.0),
+                };
+                let sl = rise.cr_ln() / span;
+                let rth = span / (ih * ih * rref * rise);
+                // heating from 25 C to the switch at i_ttrip takes t_trip, losses through rth included (0.6.1; the
+                // adiabatic C made it trip later than t_trip): C dT/dt = i^2 R(T) - (T - 25)/rth, so
+                // t_trip = C int dT / (i^2 R(T) - (T - 25)/rth) from 25 C to t_sw - 3 (R up 20 times)
+                let law = Law::Pptc { rref, tsw, s: sl };
+                let (n, t_hi) = (400, tsw - 3.0);
+                let mut integral = 0.0;
+                for k in 0..n {
+                    let t = 25.0 + (k as f64 + 0.5) * (t_hi - 25.0) / n as f64;
+                    let net = iht * iht * law.r(t).0 - (t - 25.0) / rth;
+                    if net <= 0.0 {
+                        integral = f64::NAN;
+                        break;
+                    }
+                    integral += (t_hi - 25.0) / n as f64 / net;
+                }
+                // i_ttrip at or under the hold current never trips: the adiabatic value then
+                let cth = if integral.is_finite() && integral > 0.0 { t_trip / integral } else { iht * iht * rref * t_trip / (tsw - 25.0) };
+                (Law::Pptc { rref, tsw, s: sl }, 1.0 / rth, cth * rth, f64::INFINITY, p.num("vmax", 15.0), Some(rref))
             }
         };
         let rth = 1.0 / delta;
@@ -559,6 +722,12 @@ impl ThermR {
             warned: false,
             diags: Vec::new(),
             pptc: rref,
+            r_post: {
+                let rmin = p.num("r_min", 0.15);
+                let r1 = p.num("r1max", 0.6);
+                0.5 * (p.num("rmax", (1.8 * rmin).min(r1)) + r1)
+            },
+            tripped_once: false,
         }))
     }
     fn tclamp(t: f64) -> f64 {
@@ -625,6 +794,15 @@ impl Device for ThermR {
             self.warned = true;
             self.diags.push(rating(&self.id, "voltage", v.abs(), "V", "vmax", self.vmax, a.t));
         }
+        // a PPTC's first trip: from now on its cold resistance is the post-trip one
+        if let (Some(rref), Law::Pptc { tsw, s, .. }) = (self.pptc, self.law) {
+            if !self.tripped_once && r > 100.0 * rref {
+                self.tripped_once = true;
+                self.law = Law::Pptc { rref: self.r_post, tsw, s };
+                self.pptc = Some(self.r_post);
+                return true;
+            }
+        }
         false
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
@@ -659,6 +837,18 @@ impl Device for ThermR {
         // live ambient temperature slider
         self.th.t_amb = p.num("t_amb", 25.0);
         Ok(true)
+    }
+    fn save(&self) -> Vec<f64> {
+        vec![self.tripped_once as u8 as f64]
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let (Some(&k), Law::Pptc { tsw, s: sl, .. }) = (s.first(), self.law) {
+            if k != 0.0 && !self.tripped_once {
+                self.tripped_once = true;
+                self.law = Law::Pptc { rref: self.r_post, tsw, s: sl };
+                self.pptc = Some(self.r_post);
+            }
+        }
     }
 }
 
@@ -894,7 +1084,8 @@ mod tests {
             ("ptc switching", Law::PtcSw { r25: 100.0, tc: 80.0, slope: 0.15, rmax: 1e6 }),
             ("ptc linear", Law::PtcLin { r25: 1000.0, a: 7.88e-3, b: 1.937e-5 }),
             ("rtd pt100", Law::Rtd { r0: 100.0, a: 3.9083e-3, b: -5.775e-7, c: -4.183e-12 }),
-            ("pptc", Law::Pptc { rref: 0.375, tsw: 125.0 }),
+            ("pptc", Law::Pptc { rref: 0.375, tsw: 125.0, s: 0.0 }),
+            ("pptc rise", Law::Pptc { rref: 0.21, tsw: 125.0, s: 0.0084 }),
         ];
         for (name, law) in laws {
             for t in [-40.0, -5.0, 10.0, 25.0, 60.0, 79.0, 85.0, 120.0, 126.0] {

@@ -1031,6 +1031,9 @@ onChange(e => {
     if (!e.ops.length || e.ops.some(op => op.op === 'set' && typeof op.value !== 'number' && typeof op.value !== 'boolean')) { editEngine(d); return; }
     flushEdit();
     const ops = e.ops.flatMap(op => (op.op === 'set' ? [{ id: prefix + op.id, key: op.key, value: op.value }] : []));
+    // a fuse replaced / a breaker reset (editor/fuseState.ts): its blow warning (and the tag on the part) ends; a new blow warns again
+    const mended = new Set(e.ops.flatMap(o => (o.op === 'set' && (o.key === 'replaced' || (o.key === 'blown' && !o.value)) ? [prefix + o.id] : [])));
+    if (mended.size && runDiags.peek().some(x => x.code === 'W_FUSE_BLOWN')) runDiags.value = runDiags.peek().filter(x => !(x.code === 'W_FUSE_BLOWN' && x.parts.some(p => mended.has(p))));
     // replace previous E_PARAM diags for these parts
     const ids = new Set(e.ops.map(o => (o.op === 'set' ? o.id : '')));
     void request<{ bad: Diag | null; runnable: boolean }>({ t: 'params', id: ++reqId, ops, ...(dragRamp && running.peek() ? { ramp: [speed.peek() * RAMP_FIRST_S, speed.peek() * RAMP_MAX_S] as [number, number] } : {}) }).then(r => {

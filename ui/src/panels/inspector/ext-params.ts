@@ -60,8 +60,9 @@ const T: Record<string, Row[]> = {
   ],
   pptc: [
     ['ihold', 'Hold current', 'A', 0.5, 'M'], ['itrip', 'Trip current', 'A', 1], ['t_amb', 'Ambient temperature', '°C', 25, '', { min: -40, max: 125 }],
-    ['r_min', 'Resistance (min, untripped)', 'Ω', 0.15], ['r1max', 'Resistance after a trip (max)', 'Ω', 0.6], ['t_trip', 'Time to trip', 's', 0.1],
+    ['r_min', 'Resistance (min, untripped)', 'Ω', 0.15], ['rmax', 'Resistance (max, untripped)', 'Ω', 'auto', '', auto('Default 1.8 × the minimum (at most the after-trip maximum). The part sits midway between the two until its first trip.')], ['r1max', 'Resistance after a trip (max)', 'Ω', 0.6], ['t_trip', 'Time to trip', 's', 0.1],
     ['i_ttrip', 'Current for the time to trip', 'A', 'auto', '', auto('Default 8 × trip current.')], ['vmax', 'Voltage rating', 'V', 15], ['t_sw', 'Switching temperature', '°C', 125],
+    ['pd', 'Tripped dissipation (typ)', 'W', 'auto', '', auto('Datasheet Pd: sets how much the resistance rises before the switch, so a tripped part dissipates this much. Default: a 2.2 times rise.')], ['r_rise', 'Resistance rise below the switch', '×', 2.2],
   ],
   ntc: [
     ['t_amb', 'Temperature', '°C', 25, 'M', { min: -40, max: 150 }], ['r25', 'Resistance at 25 °C', 'Ω', 10e3], ['beta', 'B constant (K)', '', 3950],
