@@ -780,12 +780,24 @@ export async function useEngine(prefer?: 'js' | 'wasm') {
   await loadEngine(root.peek());
 }
 
+/** The tolerance band runs its corner engines in WASM and compares them with the nominal one, so while the band is on
+ *  the nominal live engine stays on WASM too (a heavy board that runs natively is reloaded on WASM, from t = 0). */
+let nativeHeld = false;
+export function holdNativeForBand(hold: boolean) {
+  if (nativeHeld === hold) return;
+  nativeHeld = hold;
+  if (preferred !== 'wasm') return;
+  sendNativeConfig();
+  if (hold && engineNative.peek()) void loadEngine(root.peek());
+}
+
 /** Desktop app, live worker: heavy circuits run on the native live engine (engine/live/native.ts, core.ts useNative).
  *  `localStorage['bs.liveNative']` = 'on' (every circuit) or 'off' (never) overrides 'auto', for checks. */
 function sendNativeConfig() {
   const ok = isDesktop() && client.mode === 'worker' && typeof navigator !== 'undefined';
   let mode: 'auto' | 'on' | 'off' = 'auto';
   try { const v = localStorage.getItem('bs.liveNative'); if (v === 'on' || v === 'off') mode = v; } catch { /* no storage */ }
+  if (nativeHeld) mode = 'off';
   let slice = true;
   let loop = true, par = false;
   try { slice = localStorage.getItem('bs.liveNativeSlice') !== 'off'; loop = localStorage.getItem('bs.liveNativeLoop') !== 'off'; par = localStorage.getItem('bs.liveNativePar') === 'on'; } catch { /* no storage */ }

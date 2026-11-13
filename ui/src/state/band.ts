@@ -15,7 +15,7 @@ import { signal } from '@preact/signals';
 import type { BscDoc } from '@/engine/types';
 import { TAPPED, type FromCore, type LiveQuality, type SamplerSpec, type ToCore } from '@/engine/live/protocol';
 import type { BandEv, FromBand, ToBand } from '@/engine/live/bandCore';
-import { setBandTap, bandLayout, liveQuality, speed } from './sim';
+import { setBandTap, bandLayout, liveQuality, speed, holdNativeForBand } from './sim';
 import { bandCorners, cornerDoc, cornerEv, type TolPart } from './bandPlan';
 export type { TolPart } from './bandPlan';
 
@@ -381,6 +381,7 @@ function refresh() {
 export function setBand(on: boolean) {
   if (bandOn.peek() === on) return;
   bandOn.value = on;
+  holdNativeForBand(on);
   if (!on) { stopRun(); bandStatus.value = OFF; return; }
   void startRun();
   refresh();
