@@ -355,8 +355,14 @@ impl Device for Fuse {
             self.wb = 0.0;
             self.arc_open = false;
             self.warned = false;
-            self.edge = Edge { from: 1.0, target: 1.0, t0: -1.0, tr: T_EDGE };
-            // the solution at hand is the blown one: judge the current from the next point on
+            // the solution at hand is the blown one: the new element closes from this point on (the edge, as a blow
+            // opens it), so the current read at this point is still the open one (it read 120 A on a 12 V supply)
+            if a.dc {
+                self.edge = Edge { from: 1.0, target: 1.0, t0: -1.0, tr: self.edge.tr };
+            } else {
+                self.edge.go(t, 1.0);
+            }
+            // judge the current from the next point on
             self.i2_acc = 0.0;
             self.t_acc = t;
             return true;

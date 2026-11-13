@@ -150,6 +150,32 @@ fn replaced_counter_resets_live() {
     l.advance(0.1, 1e9);
     assert!(l.frame().node_v[a] > 4.99, "blew again: {}", l.frame().node_v[a]);
 }
+
+/// The point at which a blown fuse is replaced was solved with the fuse open: its current there is the open current,
+/// not the open fuse's voltage times the new element's conductance (0.6.1 integration: the first frame after Replace
+/// read 120 A on a 12 V, 0.5 Ohm supply, with the series resistor at 12 nA).
+#[test]
+fn replace_point_reads_the_series_current() {
+    let c = net_var(&[("V1", "vdc", &["v", "0"], r#"{"v":12}"#), ("RS", "res", &["v", "a"], r#"{"r":0.5}"#), ("X1", "fuse", &["a", "0"], r#"{"irated":1}"#)], &[("X1", "fast")]);
+    let ids: Vec<&str> = c.parts.iter().map(|p| p.id.as_str()).collect();
+    let (x, rs) = (ids.iter().position(|i| *i == "X1").unwrap(), ids.iter().position(|i| *i == "RS").unwrap());
+    let mut l = Live::new(&c).unwrap();
+    l.advance(0.01, 1e9);
+    assert_eq!(l.frame().extra.get(x).and_then(|e| e.iter().zip(&l.frame().extra_names[x]).find(|(_, n)| *n == "blown").map(|(v, _)| *v)), Some(1.0));
+    l.set_param("X1", "replaced", 1.0).unwrap();
+    for k in 0..40 {
+        l.advance(1e-9, 1e9);
+        let f = l.frame();
+        let (ix, ir) = (f.pin_i[x][0], f.pin_i[rs][0]);
+        assert!(ix.abs() <= 24.0 + 1e-6, "I(X1) = {ix} A at t = {} (at most 12 V / 0.5 Ohm)", f.t);
+        if k == 0 {
+            // the replace point itself: the series resistor's current
+            assert!((ix - ir).abs() <= 1e-6 * ir.abs().max(1.0), "series branch at the replace point: I(X1) = {ix}, I(RS) = {ir}");
+        }
+    }
+    assert!(l.frame().pin_i[x][0] > 15.0, "conducts after Replace: {}", l.frame().pin_i[x][0]);
+}
+
 /// Bourns MF-R050 against the PPTC model (the part's datasheet values entered): resistance, hold, trip time, tripped
 /// dissipation and trickle current, derating, reset. Prints the table for the report.
 #[test]
