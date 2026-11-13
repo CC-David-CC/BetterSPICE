@@ -26,6 +26,7 @@ import { autoStepOf, resolveTran } from './autoStepDoc';
 import { afterTran, planFor, registerKickCommands, takeForced, kickNextRun, asKicked, dismissKick } from './oscKickRun';
 import { liveResult, liveView } from './live';
 import { runPhase } from '@/state/runPhase';
+import { reachedStep } from './runStep';
 /** the plot of the run in flight and its switch (live.ts), here for the exe QA scripts (window.__bs.A) */
 export { liveResult, liveView };
 /** The Analysis view's CSV export writes to this file in the temp folder instead of asking with the Save dialog (exe QA scripts). */
@@ -162,7 +163,7 @@ export interface RunStatus { startedAt: number; elapsedMs: number; percent: numb
   /** ngspice's preparation step (finding the vendor models, loading the netlist, operating point) */ prep?: D.SimPrep | null;
   /** the app packing the finished result */ wrap?: string | null; /** the engine finished at least once in this run */ engineDone?: boolean;
   /** the run time estimated before it started (s), for the time left until the progress gives a better one */
-  estimate?: number }
+  estimate?: number; /** the furthest step shown so far in this run (runStep.ts reachedStep) */ reached?: number }
 export const runStatus = signal<RunStatus | null>(null);
 
 /** A transient that is going to take long, with the faster choice and what it costs. Shown without stopping the run; nothing changes
@@ -356,6 +357,9 @@ export async function runCurrentAnalysis() {
       const total = frac != null ? projectFromProgress(next.elapsedMs / 1000, frac) : null;
       if (total) noteLongRun(total, true);
     }
+    // the furthest step shown so far: a retry inside the run does not put the line back on an earlier step (runStep)
+    const ap = analysisProgress.peek();
+    next = { ...next, reached: reachedStep(next, next.percent ?? (ap !== null ? ap * 100 : null), runPhase.peek()) };
     if (runStatus.peek()) runStatus.value = next;
     polling = false;
   }, 250);

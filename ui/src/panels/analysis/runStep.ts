@@ -6,8 +6,26 @@ const STEPS_NG = ['Reading the circuit', 'Finding the vendor models', 'Loading t
 const STEPS_PS = ['Finding the vendor models', 'Starting PSpice', 'Simulating', 'Wrapping up'];
 const STEPS_BE = ['Preparing the circuit', 'Finding the operating point', 'Simulating', 'Wrapping up'];
 export interface RunStep { step: number; steps: number; label: string; detail?: string; frac: number | null; simulating: boolean }
-export function runStep(s: { status?: string; ngspice?: boolean; pspice?: boolean; prep?: { step: number; label: string; done: number; total: number } | null; wrap?: string | null; engineDone?: boolean } | null | undefined,
-  pct: number | null, phase: { label: string; done?: number; total?: number } | null): RunStep {
+type RunState = { status?: string; ngspice?: boolean; pspice?: boolean; prep?: { step: number; label: string; done: number; total: number } | null; wrap?: string | null; engineDone?: boolean; reached?: number };
+type Phase = { label: string; done?: number; total?: number } | null;
+/** `s.reached`: the furthest step this run has shown (reachedStep, kept by the window's poll). A preparation step before
+ *  it is not shown again: an accurate-mode run loads the netlist into ngspice again when the vendor text and then the
+ *  converted text find no operating point (the third time from 0 V), and ngspice's "--ready--" at the end of the
+ *  transient has no percentage, so the replies alone would step back to loading the netlist. */
+export function runStep(s: RunState | null | undefined, pct: number | null, phase: Phase): RunStep {
+  const st = stepOf(s, pct, phase);
+  const names = s?.pspice ? STEPS_PS : s?.ngspice ? STEPS_NG : STEPS_BE;
+  const sim = names.indexOf('Simulating') + 1;
+  const r = s?.reached ?? 0;
+  if (st.step >= r || st.step >= sim) return st;
+  const k = Math.min(r, sim);
+  return { step: k, steps: names.length, label: names[k - 1], frac: k === sim && pct != null && pct > 0 ? pct / 100 : null, simulating: k === sim };
+}
+/** The furthest step shown so far, with this reply (the window's poll keeps it in RunStatus.reached). */
+export function reachedStep(s: RunState | null | undefined, pct: number | null, phase: Phase): number {
+  return Math.max(s?.reached ?? 0, runStep(s, pct, phase).step);
+}
+function stepOf(s: RunState | null | undefined, pct: number | null, phase: Phase): RunStep {
   const names = s?.pspice ? STEPS_PS : s?.ngspice ? STEPS_NG : STEPS_BE;
   const n = names.length;
   const at = (k: number, frac: number | null, detail?: string): RunStep => ({ step: k, steps: n, label: names[k - 1], detail, frac, simulating: names[k - 1] === 'Simulating' });
