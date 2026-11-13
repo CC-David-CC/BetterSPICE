@@ -40,7 +40,9 @@ export interface BscProbe {
 }
 
 /** Power flag: same net name = same net, globally. style gnd (or net GND / 0) is ground. */
-export interface BscPower { net: string; at: Pt; style?: 'bar' | 'arrow' | 'gnd' | 'chassis' | string; [k: string]: unknown }
+/** A power / ground flag. `rot`: quarter turns clockwise (0-3, absent = upright: bars and arrows up, grounds down); `mirror`
+ *  flips it left-right before the turn. A part with a single pin carries the same two keys. */
+export interface BscPower { net: string; at: Pt; style?: 'bar' | 'arrow' | 'gnd' | 'chassis' | string; rot?: number; mirror?: boolean; [k: string]: unknown }
 /** Global label (joins across sheets). */
 export interface BscGlobal { name: string; at: Pt; [k: string]: unknown }
 /** Graphic decoration, no electrical meaning. Coordinates may be fractional. */

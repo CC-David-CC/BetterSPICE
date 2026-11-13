@@ -2,7 +2,8 @@
 // (text / line / rect / circle / arc / polyline, fractional coordinates allowed). Layout, drawing and hit tests.
 import type { BscDoc, BscGraphic, BscPower, BscSheet, Pt } from '../engine/types';
 import { pkey, sheetPinAt } from '../engine/types';
-import { powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, PIN_NAME_DRAWN } from './docops';
+import { powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, PIN_NAME_DRAWN, turnsOf } from './docops';
+import { xform } from './symbols/catalog';
 
 const G = 20;
 type Rect = [number, number, number, number];
@@ -73,7 +74,10 @@ export function layoutExtras(doc: BscDoc, measure: Measure): ExtraItem[] {
   for (const p of doc.power || []) {
     const x = p.at[0] * G, y = p.at[1] * G, tw = measure(p.net, 600, 11);
     const r = powerShapeBox(p, tw);
-    out.push({ id: powerId(p), kind: 'power', box: [x + r[0], y + r[1], x + r[2], y + r[3]], hard: true, at: p.at, textW: tw });
+    // a turned flag: the box of the upright flag, turned about its point
+    const k = turnsOf(p.rot), cs = [[r[0], r[1]], [r[2], r[1]], [r[0], r[3]], [r[2], r[3]]].map(q => (k || p.mirror ? xform({ r: k, m: !!p.mirror }, q as Pt) : q));
+    const b: Rect = k || p.mirror ? [Math.min(...cs.map(q => q[0])), Math.min(...cs.map(q => q[1])), Math.max(...cs.map(q => q[0])), Math.max(...cs.map(q => q[1]))] : r;
+    out.push({ id: powerId(p), kind: 'power', box: [x + b[0], y + b[1], x + b[2], y + b[3]], hard: true, at: p.at, textW: tw });
   }
   for (const g of doc.globals || []) {
     const x = g.at[0] * G, y = g.at[1] * G, tw = measure(g.name, 600, 11), l = sideAt(g.at) === 'l';
@@ -120,6 +124,13 @@ function graphicBox(g: BscGraphic, measure: Measure): Rect | null {
       const w = Math.max(...lines.map(l => measure(l, 500, h)), 4);
       const align = (g as any).align;
       const x0 = align === 'center' ? a[0] - w / 2 : align === 'right' ? a[0] - w : a[0];
+      const ang = typeof (g as any).angle === 'number' ? (g as any).angle : 0;
+      if (ang) {
+        // turned text: the box of the upright text, turned about its anchor as drawn (counter-clockwise by `angle`)
+        const th = -ang * Math.PI / 180, c = Math.cos(th), s = Math.sin(th), u0 = x0 - a[0], v0 = -h * 0.6, u1 = u0 + w, v1 = v0 + lines.length * h * 1.2;
+        const xs = [[u0, v0], [u1, v0], [u0, v1], [u1, v1]].map(([u, v]) => a[0] + u * c - v * s), ys = [[u0, v0], [u1, v0], [u0, v1], [u1, v1]].map(([u, v]) => a[1] + u * s + v * c);
+        return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      }
       return [x0, a[1] - h * 0.6, x0 + w, a[1] - h * 0.6 + lines.length * h * 1.2];
     }
     case 'line': case 'rect': {
@@ -216,15 +227,22 @@ export function drawConnectors(ctx: CanvasRenderingContext2D, doc: BscDoc, items
     const id = powerId(p), x = p.at[0] * G, y = p.at[1] * G, c = sel.has(id) ? th.sel : vcol(pkey(p.at[0], p.at[1]));
     const st = p.style || 'bar';
     ctx.strokeStyle = c; ctx.lineWidth = 2.5;
+    // a turned flag is drawn upright about (0, 0) under a turn and a mirror; its name stays upright where the turn puts it
+    const tr = turnsOf(p.rot), mir = !!p.mirror, turned = tr !== 0 || mir;
+    const ox = x, oy = y;
+    if (turned) { ctx.save(); ctx.translate(ox, oy); ctx.rotate(tr * Math.PI / 2); if (mir) ctx.scale(-1, 1); ctx.translate(-ox, -oy); }
     ctx.beginPath();
     if (st === 'gnd') { ctx.moveTo(x, y); ctx.lineTo(x, y + 12); ctx.moveTo(x - 11, y + 12); ctx.lineTo(x + 11, y + 12); ctx.moveTo(x - 6, y + 17); ctx.lineTo(x + 6, y + 17); ctx.moveTo(x - 2, y + 22); ctx.lineTo(x + 2, y + 22); }
     else if (st === 'chassis') { ctx.moveTo(x, y); ctx.lineTo(x, y + 12); ctx.moveTo(x - 11, y + 12); ctx.lineTo(x + 11, y + 12); for (const dx of [-11, -2, 7]) { ctx.moveTo(x + dx, y + 12); ctx.lineTo(x + dx - 5, y + 20); } }
     else if (st === 'arrow') { ctx.moveTo(x, y); ctx.lineTo(x, y - 9); ctx.moveTo(x - 7, y - 9); ctx.lineTo(x, y - 19); ctx.lineTo(x + 7, y - 9); ctx.closePath(); }
     else { ctx.moveTo(x, y); ctx.lineTo(x, y - 12); ctx.moveTo(x - 10, y - 12); ctx.lineTo(x + 10, y - 12); }
     ctx.stroke();
+    if (turned) ctx.restore();
     ctx.font = `600 11px ${th.font}`; ctx.fillStyle = sel.has(id) ? th.sel : th.value; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (st === 'gnd' || st === 'chassis') { if (showGndText(p)) ctx.fillText(p.net, x, y + 31); }
-    else ctx.fillText(p.net, x, st === 'arrow' ? y - 27 : y - 21);
+    // the name sits where the turn put the point it is drawn at in the upright flag
+    const at = (dx: number, dy: number): Pt => { const t = turned ? xform({ r: tr, m: mir }, [dx, dy]) : [dx, dy]; return [x + t[0], y + t[1]]; };
+    if (st === 'gnd' || st === 'chassis') { if (showGndText(p)) { const q = at(0, 31); ctx.fillText(p.net, q[0], q[1]); } }
+    else { const q = at(0, st === 'arrow' ? -27 : -21); ctx.fillText(p.net, q[0], q[1]); }
   }
   const flag = (x: number, y: number, w: number, kind: 'global' | 'port', left = false) => {
     if (left) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.translate(-x, -y); }

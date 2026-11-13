@@ -328,10 +328,44 @@ function mergeCollinear(wires: BscWire[], doc: BscDoc): BscWire[] {
 /** Orientation of a multi-pin part (or null when its pins match no orientation of the symbol). */
 export function partOrient(p: BscPart): { o: Orient; off: Pt } | null {
   const us = partSymbol(p as any);
-  if (us) return typeof us === 'string' ? null : fitOrient(us.local, p.pins);
+  if (us) return typeof us === 'string' ? null : fitTurned(us.local, p);
   const info = CATALOG[p.type];
   if (!info || info.twoPin) return null;
-  return fitOrient(info.pins(p.variant, { ...info.params, ...(p.p || {}) }), p.pins);
+  return fitTurned(info.pins(p.variant, { ...info.params, ...(p.p || {}) }), p);
+}
+
+/** Quarter turns (0-3, clockwise on screen) stored on a one-pin part or a power flag; a missing or odd value is upright. */
+export function turnsOf(rot: unknown): number {
+  const r = typeof rot === 'number' && isFinite(rot) ? Math.round(rot) : 0;
+  return ((r % 4) + 4) % 4;
+}
+/** fitOrient, except for a part with one pin: that pin cannot show which way the symbol points, so the part carries it
+ *  (`rot` quarter turns clockwise, `mirror`), as a power flag does. This is what lets grounds and test points turn. */
+function fitTurned(local: Pt[], p: BscPart): { o: Orient; off: Pt } | null {
+  if (local.length === 1 && p.pins.length === 1) {
+    const o: Orient = { r: turnsOf(p.rot), m: !!p.mirror }, t = xform(o, local[0]);
+    return { o, off: [p.pins[0][0] - t[0], p.pins[0][1] - t[1]] };
+  }
+  return fitOrient(local, p.pins);
+}
+/** The turn / mirror a point map applies to a symbol that points somewhere (a one-pin part, a power flag): its orientation
+ *  after the map. A move leaves it; a quarter turn adds one; a mirror flips it. */
+export function turnedOrient(rot: unknown, mirror: unknown, f: (q: Pt) => Pt): { rot: number; mirror: boolean } {
+  const z = f([0, 0]), L = (v: Pt): Pt => { const b = f(v); return [b[0] - z[0], b[1] - z[1]]; };
+  const cur: Orient = { r: turnsOf(rot), m: !!mirror };
+  const nx = L(xform(cur, [1, 0])), ny = L(xform(cur, [0, 1]));
+  for (const m of [false, true]) for (let r = 0; r < 4; r++) {
+    const a = xform({ r, m }, [1, 0]), b = xform({ r, m }, [0, 1]);
+    if (a[0] === nx[0] && a[1] === nx[1] && b[0] === ny[0] && b[1] === ny[1]) return { rot: r, mirror: m };
+  }
+  return { rot: cur.r, mirror: cur.m };
+}
+/** `o` with `rot` / `mirror` set from `t` (absent when upright, so files that never turned stay as they were). */
+function withTurn<T extends object>(o: T, t: { rot: number; mirror: boolean }): T {
+  const r: Record<string, unknown> = { ...(o as Record<string, unknown>) };
+  if (t.rot) r.rot = t.rot; else delete r.rot;
+  if (t.mirror) r.mirror = true; else delete r.mirror;
+  return r as T;
 }
 
 function fmtParam(type: string, key: string, v: unknown): string {
@@ -555,6 +589,27 @@ export function turnedSide(at: Pt, dir: NonNullable<BscLabel['dir']>, f: PtMap):
   return dy > 0 ? 'd' : 'u';
 }
 
+/** A text box turns with the circuit: its `angle` (degrees, counter-clockwise on screen) follows the map. A move changes
+ *  nothing; a mirror keeps the text readable (it flips the slope, not the letters). */
+function turnedText(g: BscGraphic, f: PtMap): { angle?: number } {
+  const z = f([0, 0]), a = L2(f, z, [1, 0]), b = L2(f, z, [0, 1]);
+  if (a[0] === 1 && a[1] === 0 && b[0] === 0 && b[1] === 1) return {};
+  const ang = typeof g.angle === 'number' ? g.angle : 0, th = -ang * Math.PI / 180;
+  const flip = a[0] * b[1] - a[1] * b[0] < 0;
+  let out: number;
+  if (flip) out = (360 - ang) % 360;
+  else { const v = L2(f, z, [Math.cos(th), Math.sin(th)]); out = ((Math.round(-Math.atan2(v[1], v[0]) * 180 / Math.PI) % 360) + 360) % 360; }
+  return { angle: out };
+}
+/** `g` with the turned text angle (no `angle` key when the text is upright, as files that never turned it). */
+function withAngle(g: BscGraphic, t: { angle?: number }): BscGraphic {
+  if (t.angle === undefined) return g;
+  const r: BscGraphic = { ...g };
+  if (t.angle) r.angle = t.angle; else delete r.angle;
+  return r;
+}
+const L2 = (f: PtMap, z: Pt, v: Pt): Pt => { const b = f(v); return [b[0] - z[0], b[1] - z[1]]; };
+
 function transformSelection(doc: BscDoc, ids: string[], f: PtMap, turning = false): BscDoc {
   routeBudget = ROUTE_BUDGET;
   const sel = new Set(ids);
@@ -562,7 +617,8 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap, turning = fals
   const parts = doc.parts.map(p => {
     if (!sel.has(p.id)) return p;
     const pins = p.pins.map(q => { const n = f(q); moved.set(pkey(q[0], q[1]), n); return n; });
-    return { ...p, pins };
+    // one pin cannot show a turn: the part keeps its own orientation (grounds, test points, antennas turn with the circuit)
+    return pins.length === 1 ? withTurn({ ...p, pins }, turnedOrient(p.rot, p.mirror, f)) : { ...p, pins };
   });
   const selWires = new Set<number>();
   doc.wires.forEach((w, i) => { if (sel.has(wireId(w))) selWires.add(i); });
@@ -596,12 +652,12 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap, turning = fals
     return l.dir ? { ...l, at, dir: turnedSide(l.at, l.dir, f) } : { ...l, at };
   });
   const mvAt = <T extends { at: Pt }>(o: T): T => { const at = mvPt(o.at); moved.set(pkey(o.at[0], o.at[1]), at); return { ...o, at }; };
-  const power = doc.power ? doc.power.map(p => (sel.has(powerId(p)) ? mvAt(p) : p)) : undefined;
+  const power = doc.power ? doc.power.map(p => (sel.has(powerId(p)) ? withTurn(mvAt(p), turnedOrient(p.rot, p.mirror, f)) : p)) : undefined;
   const globals = doc.globals ? doc.globals.map(g => (sel.has(globalId(g)) ? mvAt(g) : g)) : undefined;
   const ports = doc.ports ? doc.ports.map(p => (sel.has(portId(p)) ? mvAt(p) : p)) : undefined;
   const fx = (q: [number, number]) => f(q as Pt) as [number, number];
   const graphics = doc.graphics ? doc.graphics.map((g, i) => (sel.has(graphicId(i))
-    ? { ...g, at: fx(g.at), ...(g.to ? { to: fx(g.to) } : {}), ...(g.pts ? { pts: g.pts.map(fx) } : {}) } : g)) : undefined;
+    ? withAngle({ ...g, at: fx(g.at), ...(g.to ? { to: fx(g.to) } : {}), ...(g.pts ? { pts: g.pts.map(fx) } : {}) }, g.kind === 'text' ? turnedText(g, f) : {}) : g)) : undefined;
   const buses = doc.buses ? doc.buses.map(w => { if (!sel.has(busId(w))) return w; const a = f([w[0], w[1]]), b = f([w[2], w[3]]); return [a[0], a[1], b[0], b[1]] as BscWire; }) : undefined;
   const busEntries = doc.busEntries ? doc.busEntries.map(e => (sel.has(busEntryId(e)) ? { ...e, at: f(e.at), to: f(e.to) } : e)) : undefined;
   // Wires with one moved end are re-routed from their fixed end to the moved end (rubber band); so are the unselected
@@ -1132,6 +1188,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const part: BscPart = { id, type: src.type, pins: pins.map(q => [q[0], q[1]] as Pt), p };
       if (variant) part.variant = variant;
       for (const k of Object.keys(src)) if (!['id', 'type', 'variant', 'pins', 'p', 'at', 'rot', 'mirror'].includes(k)) (part as any)[k] = (src as any)[k];
+      // a part with one pin is turned by what it carries, not by where its pins are (grounds, test points)
+      if (part.pins.length === 1 && !(src as any).symbol) { const r = quarterTurns(src.rot, `Part ${id}`); if (r) part.rot = r; if (src.mirror) part.mirror = true; }
       const nd = { ...nd0, parts: [...doc.parts, part] };
       settle(nd);
       if (op.splice !== false) nd.wires = spliceParts(nd, [id], doc.wires);
