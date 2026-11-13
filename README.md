@@ -15,8 +15,8 @@
   <img src="docs/readme/brand/badge-status.svg" alt="status: beta 0.6.0">
   <br>
   <img src="docs/readme/brand/badge-ngspice.svg" alt="1,850 of 1,850 signals within tolerance of ngspice">
-  <img src="docs/readme/brand/badge-models.svg" alt="169,551 vendor models">
-  <img src="docs/readme/brand/badge-examples.svg" alt="702 examples">
+  <img src="docs/readme/brand/badge-models.svg" alt="169,574 vendor models">
+  <img src="docs/readme/brand/badge-examples.svg" alt="714 examples">
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 <p align="center">
   <a href="#live-from-the-first-wire">Live view</a> ·
   <a href="#checked-against-ngspice-signal-by-signal">Accuracy</a> ·
-  <a href="#169551-vendor-models-ready-to-assign">Vendor models</a> ·
+  <a href="#169574-vendor-models-ready-to-assign">Vendor models</a> ·
   <a href="#microcontrollers-in-the-loop">Microcontrollers</a> ·
   <a href="#get-betterspice">Get it</a>
 </p>
@@ -43,10 +43,10 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 
 | | | |
 |---|---|---|
-| **1,850 of 1,850** signals within tolerance of ngspice | **169,551** vendor SPICE models from more than 70 manufacturers | **702** example circuits that open and run |
+| **1,850 of 1,850** signals within tolerance of ngspice | **169,574** vendor SPICE models from more than 70 manufacturers | **714** example circuits that open and run |
 | **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
-**Version 0.6.0 beta**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and any Linux as an AppImage. The accuracy figures are from `bspice verify` on 8 November 2026; 0.5.0 was checked again on 12 November 2026 with the same result.
+**Version 0.6.0 beta**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and any Linux as an AppImage. The accuracy figures are from `bspice verify`, run again on 0.6.0 on 13 November 2026 with the same result as every release since 8 November.
 
 ## Live, from the first wire
 
@@ -54,9 +54,9 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 
 An active high-pass filter, running. Select any part and change its value while the simulation runs, and the waveforms follow. Keys **1** to **4** change the speed and **Space** pauses, so a 50 Hz rectifier and a 1 MHz converter can both be watched at a pace you can follow. When a circuit is too heavy for the timebase you set, the toolbar says how fast it really runs, and **Live quality** Balanced or Fast keeps the timebase at reduced accuracy, always with a banner that says what changed.
 
-Since 0.4.0 the wires use one voltage scale from 1 mV to 1 kV, so the same voltage always has the same colour: pale yellow for millivolts, through lime to green at 48 V, then teal into blue past 50 V, and red to purple for negative voltages. A lighter wire always means a smaller voltage. Current dots grow from small dots into long dashes as the current rises and only race for large currents. **View > Live look** switches back to Classic at any time. A slim legend shows the scale and marks the wire under the pointer, pointing at a pin shows its voltage, current and the part's power, and after an operating point (**F9**) the DC voltages and currents can be written on the schematic.
+The wires use one voltage scale from 1 mV to 1 kV, so the same voltage always has the same colour: pale yellow for millivolts, through lime to green at 48 V, then teal into blue past 50 V, and red to purple for negative voltages. A lighter wire always means a smaller voltage. Current dots grow from small dots into long dashes as the current rises and only race for large currents. **View > Live look** switches back to Classic at any time. A slim legend shows the scale and marks the wire under the pointer, pointing at a pin shows its voltage, current and the part's power, and after an operating point (**F9**) the DC voltages and currents can be written on the schematic.
 
-The live engine is written in Rust and compiled to WebAssembly. It solves the circuit with modified nodal analysis and Newton iteration, using ngspice's device equations, and needs no setup to start.
+The live engine is written in Rust and compiled to WebAssembly, and the desktop app also runs it natively for big boards. It solves the circuit with modified nodal analysis and Newton iteration, using ngspice's device equations, and needs no setup to start.
 
 <table>
 <tr>
@@ -72,6 +72,16 @@ The live engine is written in Rust and compiled to WebAssembly. It solves the ci
 <td width="50%"><img src="docs/manual/img/statusbar.jpg" alt="The status bar"><br><sub>The status bar: engine, step cost, render rate, and plainly what the last run used and what runs in parallel.</sub></td>
 </tr>
 </table>
+
+### Big boards and the spread of your parts
+
+<img src="docs/readme/tol-band.jpg" width="100%" alt="An RC charge and discharge running with the tolerance band on: the capacitor voltage and current each have a shaded band for the range they take with the parts at the ends of their tolerance">
+
+**View > Tolerance band** (off by default) shades the range each scope trace takes with the parts at the ends of their tolerance, while the circuit runs. Extra live engines, one for each corner and each in its own worker, follow every edit and never run ahead of the trace. Resistors default to 1 %, capacitors to 10 % and inductors to 20 %, and the label in the scope says how many corners it ran.
+
+A circuit of 100 parts or more runs its live view on the native engine in the desktop app. On a 578-part board that is about 1.4 times as fast as WebAssembly, with the same frames bit for bit, and the status bar then reads `Live MNA · native`. The schematic is drawn again only when something on it changes, and the current dots draw on the graphics card, so the app uses far less of the machine.
+
+<img src="docs/readme/statusbar-native.jpg" width="100%" alt="The status bar of a 151-part RC ladder: Live MNA native, running">
 
 ## Press F5 for the measured answer
 
@@ -102,13 +112,28 @@ The live engine is written in Rust and compiled to WebAssembly. It solves the ci
 </tr>
 </table>
 
+### Plots on the graphics card
+
+<table>
+<tr>
+<td width="50%"><img src="docs/readme/menu-view-plot.jpg" alt="The View menu with Plot drawing open: Automatic, Graphics card and Processor"><br><sub>View > Plot drawing: Automatic, the graphics card or the processor.</sub></td>
+<td width="50%"><img src="docs/readme/notes-chip.jpg" alt="The notes chip at the end of the plot legend, opened into a panel of notes about the result"><br><sub>Notes about a result sit in one chip at the end of the legend and open in a panel.</sub></td>
+</tr>
+</table>
+
+The Analysis plot draws on the graphics card (WebGL2): up to 144 frames a second with 100 traces, from the same lowest and highest value of each pixel column, so the picture does not change. **View > Plot drawing** picks Automatic, Graphics card or Processor, and the processor takes over where the card is missing or fails. Big boards also simulate faster, about 15 % in 0.5.0 and about 15 % again in 0.6.0 on a 578-part board, and every result stays the same to the last bit. A big result needs about 40 % less memory on its way to the plot.
+
+Notes about a result, such as a node held only by leakage or a switch to Gear after ringing, are one small chip at the end of the legend, for example "4 notes". Click it to read them in a panel. A note never covers the traces.
+
+The **Newton predictor** (**Simulate > Newton predictor**, off by default) starts each time step's Newton solve from a point extrapolated from the last two steps. Measured on 92 circuits, it was not faster on most of them, up to 1.55 times as fast on smooth analog circuits, and it changes results slightly. So it stays off unless a long analog run needs it. A run made with it says so in its header, and `bspice verify` always runs exact.
+
 ### Long runs and many signals
 
-<img src="docs/readme/signal-list.jpg" width="100%" alt="All signals on a class-D amplifier: a list of 25 signals beside the plot, four of them plotted, with the values at the pointer">
+<img src="docs/readme/signal-list.jpg" width="100%" alt="All signals on a class-D amplifier: a list of 25 signals beside the plot, eight of them plotted, with the values at the pointer">
 
 **All signals** opens a list of every net voltage and part current beside the plot. Type in the filter, pick voltages or currents, and click a row to plot it. Each row shows the value at the pointer, and hovering it marks the net on the schematic. Drag rows onto a chart, or onto **New chart** to make one, and **Delete** or a trace's **x** takes it off. A plot of 100 and more traces stays quick, and the hover box lists the traces nearest the pointer. The Analysis view also pops out into its own window, with the schematic in the main one.
 
-<img src="docs/readme/long-run-warning.jpg" width="100%" alt="The notice before a long run: about 22 seconds for 2,000,000 steps, 400 MB of data, what is kept, with Run and Cancel">
+<img src="docs/readme/long-run-warning.jpg" width="100%" alt="The notice before a long run: about 21 minutes for 200,000,000 steps and 30.4 GB of data, the memory it needs, with Run, Keep less, Gear and Cancel">
 
 Before a long or data-heavy transient starts, Simulate says how long it will take and how much data it holds, with **Run**, **Keep less**, a faster Gear setting or **Cancel**. After a circuit's first run the estimate uses its measured speed. Run keeps every signal at every step, gigabytes too (a 2.4 GB run of 12 million steps takes about a minute), and the notice says when that needs more memory than is free. Keep less keeps the probes at every step and the other signals as the lowest and highest value of each short time slice, only when you choose it. While a long run goes, the plot draws the waveform so far with the percentage and the time left, and Export CSV writes every row of the result.
 
@@ -137,7 +162,7 @@ When a run does not converge, the engine retries with other settings (a patient 
 
 `bspice verify` runs the same circuits through the BetterSPICE engine and ngspice and compares them point by point.
 
-| Result on 7 November 2026 | |
+| Result on 13 November 2026, 0.6.0 | |
 |---|---|
 | Circuits | **153 of 153** pass |
 | Analyses | **336 of 336** pass |
@@ -166,7 +191,7 @@ Vendor models get the same treatment across systems. A TI TLV9062 follower, with
 | Within the strict verify tolerances of ngspice | 638 of 717 | 638 of 717 | reference | 450 of 714 |
 | Median time per run, process start to exit | 0.04 s | 0.04 s | 0.05 s | 0.53 s |
 
-## 169,551 vendor models, ready to assign
+## 169,574 vendor models, ready to assign
 
 <img src="docs/manual/img/model-library.jpg" width="100%" alt="The Assign model dialog listing MOSFET models from the library">
 
@@ -231,6 +256,15 @@ Click a line number in the Code tab to set a breakpoint: the whole circuit stops
 </tr>
 </table>
 
+<table>
+<tr>
+<td width="50%"><img src="docs/readme/rotate-all.jpg" alt="Grounds, test points, power flags and connectors, each in four turns"><br><sub>Everything rotates: grounds, test points, connectors and power and rail flags, alone or in a selection.</sub></td>
+<td width="50%"><img src="docs/readme/menu-file-session.jpg" alt="The File menu with Reopen the last session on start ticked"><br><sub>The tabs of the last session open again at the next start. File > Reopen the last session on start turns it off.</sub></td>
+</tr>
+</table>
+
+Every part turns with **Ctrl+R** and mirrors with **Ctrl+E**, and keeps its turn when copied. The app starts where you left off: saved files are read again from disk, and examples and unsaved circuits come back still marked unsaved.
+
 <img src="docs/readme/ltspice-import.jpg" width="100%" alt="LTspice's astable multivibrator imported: its symbols and wiring on the schematic, two 2N3904 transistors, and a transient where the oscillation starts and settles">
 
 **LTspice schematics** (`.asc`) come in through **File > Import** or by dropping the file on the window: parts, wiring, LTspice's own symbols and the SPICE models the schematic names, from its `.model` lines, the files it includes and LTspice's standard libraries. On LTspice's 61 example schematics the imported connections match LTspice's own netlists, and every part has the model LTspice uses for it. Above, its astable multivibrator with two 2N3904s, simulated. Any part's pins can also be moved like in a symbol editor (**Inspector > Symbol > Move pins**), and text notes are typed in place on the schematic.
@@ -252,9 +286,11 @@ Most imported boards draw straight away. Fewer solve a DC operating point on the
 
 Connect Claude Code through `bspice mcp`, or any tool through the WebSocket control API. The agent edits the circuit you have open: the top bar says what it is doing, its cursor marks the part, and the Activity tab logs each edit. You can see every change as it happens.
 
-From 0.2.4 on Windows and 0.3.2 on macOS and Linux, scripts and agents without MCP use the same tools from the shell: `bspice app add-part res --at 10,0`, `bspice app simulate tran --stop 10m`, `bspice app screenshot -o shot.png`. Each command prints JSON, and `bspice app help` lists them all.
+Scripts and agents without MCP use the same tools from the shell: `bspice app add-part res --at 10,0`, `bspice app simulate tran --stop 10m`, `bspice app screenshot -o shot.png`. Each command prints JSON, and `bspice app help` lists them all.
 
-## 702 circuits to start from
+**Drawing for the user.** Whatever an agent draws where you will see it follows the rules an engineer would: library symbols instead of boxes, real part numbers for generic transistors and op-amps, wires instead of nets tied together with labels, and no shorts or wires through parts. An edit that breaks a rule is refused with the fix, and `check_drawing` runs the same check on any file. The rules are in [docs/AGENT_API.md](docs/AGENT_API.md#drawing-for-the-user).
+
+## 714 circuits to start from
 
 <img src="docs/manual/img/examples.jpg" width="100%" alt="The example browser">
 
@@ -341,11 +377,10 @@ While the repository is private, a copy needs a read-only token in `update.json`
 
 ## Known limits
 
-- The Mac build is new. It is built, installed and tested on Codemagic's Mac minis, where the Full installer puts all 207,849 library files in place and a TI vendor model simulates from them, but no one has used it on their own Mac yet. The 0.3.7 build went through the same install and vendor-model run there, but the in-app update from 0.2.2 to 0.3.7 has not yet been tried on a Mac. Its ngspice runs on one thread, and the TI follower reads 1.0001127213997085 V, 51 picovolts from the other systems.
-
+- Mac builds are made on Codemagic's Apple Silicon Macs, started by hand for each release, and every release since 0.5.0 ships for macOS too. There the Full installer puts all 207,849 library files in place and a TI vendor model simulates from them, but no one has used it on their own Mac yet, and the in-app update has not been tried on a Mac. Its ngspice runs on one thread, and the TI follower reads 1.0001127213997085 V, 51 picovolts from the other systems.
 - PSpice-encrypted TI models need PSpice for TI, on Windows or under Wine on Linux. Without it they use fitted models, and BetterSPICE says so.
-- Linux packages are built and tested on Ubuntu 24.04 and current Arch, on a virtual display. The 0.5.0 Debian and Arch patches were applied there to the real 0.2.0 and 0.2.1 packages, and the patched app started and found the update. The AppImage update was built the same way but not run. Other distributions, a real GPU and Wayland are not tested.
-- The Auto maximum step reads the circuit's sources, edges, PWM and time constants. Ringing set only by device capacitance can come out coarse (a flyback's drain ring reads 27.4 kHz against 31.6 kHz), and an oscillator timed by a threshold, such as a neon lamp, reads about 1 % slow: type a smaller step for those.
+- Linux packages are built and tested on Ubuntu 24.04 and current Arch, on a virtual display. The 0.6.0 Debian and Arch patches were applied there to the real 0.2.0 and 0.2.1 packages, and the patched app started and found the update. The AppImage update was built the same way but not run. Other distributions, a real GPU and Wayland are not tested.
+- The Auto maximum step reads the circuit's sources, edges, PWM, time constants and the rings an inductor makes with the capacitance of the semiconductors on its node. It never asks for more than 50,000 steps over the stop time, so a ring too fast for that is left alone, and an oscillator timed by a threshold, such as a neon lamp, reads about 1 % slow: type a smaller step for those.
 - After a patch on Arch, installing a newer package may need `--overwrite /usr/lib/BetterSPICE/update.json`.
 
 ## License
@@ -384,6 +419,9 @@ Full setup, including ngspice, the command line and MCP, is in [docs/GETTING_STA
 | Path | What |
 |---|---|
 | `crates/bs-engine` | Simulation engine: live transient, op, tran, ac, dc, all devices |
+| `crates/bs-live` | The live engine run natively for heavy circuits in the desktop app |
+| `crates/bs-cols` | Number columns of big results while the desktop app packs them |
+| `crates/pxfm-fma` | The correctly rounded math library every engine shares |
 | `crates/bs-wasm` | The engine compiled to WebAssembly for the UI |
 | `crates/bs-cli` | `bspice` command line, MCP server, browser relay |
 | `crates/bs-ngspice` | ngspice shared library loader |
@@ -401,7 +439,8 @@ Full setup, including ngspice, the command line and MCP, is in [docs/GETTING_STA
 | `docs` | Contracts and guides |
 | `scripts` | Installers, and `scripts/release/release.py` for releases |
 | `nix`, `flake.nix` | The NixOS package |
-| `.github/workflows` | The Mac build, started by hand |
+| `.github/workflows` | A Mac build on GitHub Actions, started by hand |
+| `codemagic.yaml` | The Mac release builds on Codemagic |
 | `tools` | End-to-end tests, UI audit, QA sweeps, model indexer |
 
 </details>

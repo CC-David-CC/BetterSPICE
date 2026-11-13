@@ -169,10 +169,10 @@ def button(text):
 BADGES = [
     ('badge-engine.svg', 'ENGINE', 'Rust + WebAssembly'),
     ('badge-systems.svg', 'RUNS ON', 'Windows · macOS · Linux'),
-    ('badge-status.svg', 'STATUS', 'Beta 0.4.3'),
+    ('badge-status.svg', 'STATUS', 'Beta 0.6.0'),
     ('badge-ngspice.svg', 'CHECKED AGAINST NGSPICE', '1,850 of 1,850 signals'),
-    ('badge-models.svg', 'VENDOR MODELS', '169,551'),
-    ('badge-examples.svg', 'EXAMPLES', '702'),
+    ('badge-models.svg', 'VENDOR MODELS', '169,574'),
+    ('badge-examples.svg', 'EXAMPLES', '714'),
 ]
 
 # ---- compact wordmark: the banner's lockup without its card (app menu bar, documents, installer) -----------------
@@ -230,7 +230,7 @@ def installer_svgs(version):
     sm, sh = mark(14, 0, 136)
     d1, _ = run(500, 'LIVE CIRCUIT SIMULATOR', 6.4, 14, 160, 0.14)
     d2, _ = run(400, 'Checked against ngspice.', 8.2, 14, 186, 0.0)
-    d3, _ = run(400, f'{169551:,} vendor models.', 8.2, 14, 202, 0.0)
+    d3, _ = run(400, f'{169574:,} vendor models.', 8.2, 14, 202, 0.0)
     d4, _ = run(600, f'VERSION {version}', 7.2, 14, 296, 0.14)
     sidebar = (f'<svg xmlns="http://www.w3.org/2000/svg" width="164" height="314" viewBox="0 0 164 314"><rect width="164" height="314" fill="{GROUND}"/>'
                f'{sm.replace("translate(14 0)", "translate(14 70)")}'
