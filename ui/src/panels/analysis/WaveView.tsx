@@ -388,17 +388,36 @@ export function WaveView(props: WaveViewProps) {
           if (h > hi[e]) hi[e] = h;
         }
       }
-      g.save(); g.globalAlpha = 0.4; g.fillStyle = seriesColor(el, s, ci); g.beginPath();
+      // per column the top and bottom edge in pixels: never closer than BAND_MIN_PX where the corners really differ (a 1 % part's band is a fraction of a pixel and would
+      // not show), so the band reads as a band at default tolerances; the trace is drawn over it
+      const BAND_MIN_PX = 5;
+      const top = new Float64Array(W), bot = new Float64Array(W);
+      for (let k = 0; k < W; k++) {
+        if (!(lo[k] <= hi[k])) { top[k] = bot[k] = NaN; continue; }
+        const a = toPy(hi[k]), z = toPy(lo[k]), t = Math.min(a, z), u = Math.max(a, z), pad = hi[k] - lo[k] > 1e-6 * Math.max(Math.abs(hi[k]), Math.abs(lo[k])) + 1e-12 ? Math.max(0, (BAND_MIN_PX - (u - t)) / 2) : 0;
+        top[k] = t - pad; bot[k] = u + pad;
+      }
+      const colour = seriesColor(el, s, ci);
+      g.save(); g.fillStyle = colour; g.strokeStyle = colour; g.lineWidth = 1; g.lineJoin = 'round';
       for (let col = 0; col < W; col++) {
-        if (!(lo[col] <= hi[col])) continue;
+        if (top[col] !== top[col]) continue;
         let end = col;
-        while (end + 1 < W && lo[end + 1] <= hi[end + 1]) end++;
-        for (let k = col; k <= end; k++) { const y = Math.min(toPy(hi[k]), toPy(lo[k]) - 1); k === col ? g.moveTo(PAD_L + k, y) : g.lineTo(PAD_L + k, y); g.lineTo(PAD_L + k + 1, y); }
-        for (let k = end; k >= col; k--) { const y = Math.max(toPy(lo[k]), toPy(hi[k]) + 1); g.lineTo(PAD_L + k + 1, y); g.lineTo(PAD_L + k, y); }
-        g.closePath();
+        while (end + 1 < W && top[end + 1] === top[end + 1]) end++;
+        // the shaded fill
+        g.globalAlpha = 0.4; g.beginPath();
+        for (let k = col; k <= end; k++) { k === col ? g.moveTo(PAD_L + k, top[k]) : g.lineTo(PAD_L + k, top[k]); g.lineTo(PAD_L + k + 1, top[k]); }
+        for (let k = end; k >= col; k--) { g.lineTo(PAD_L + k + 1, bot[k]); g.lineTo(PAD_L + k, bot[k]); }
+        g.closePath(); g.fill();
+        // the min / max envelope outline, in the trace colour
+        g.globalAlpha = 0.9;
+        g.beginPath();
+        for (let k = col; k <= end; k++) { k === col ? g.moveTo(PAD_L + k, top[k]) : g.lineTo(PAD_L + k, top[k]); g.lineTo(PAD_L + k + 1, top[k]); }
+        g.stroke(); g.beginPath();
+        for (let k = col; k <= end; k++) { k === col ? g.moveTo(PAD_L + k, bot[k]) : g.lineTo(PAD_L + k, bot[k]); g.lineTo(PAD_L + k + 1, bot[k]); }
+        g.stroke();
         col = end;
       }
-      g.fill(); g.restore();
+      g.restore();
     };
 
     // ----- the part that stays while nothing changes
