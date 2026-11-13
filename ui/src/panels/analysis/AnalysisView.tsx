@@ -49,6 +49,7 @@ import { prettyNetText } from '@/editor/netname';
 import { root, doc, applyOps, probeId, setTool } from '@/state/circuit';
 import { summarizeEngineError } from './engineError';
 import { modelDiags } from '@/state/modelDiags';
+import { NotesChip, noteLines } from './NotesChip';
 import { noticeSummary } from '@/panels/library/noticeText';
 
 /** A failed run: a short plain summary first (what stopped, the likely cause, what to try, the Diagnostics entry's fix),
@@ -738,9 +739,13 @@ function AnalysisBody({ popout }: { popout?: number }) {
         {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} zoomCmd={zoom} fitY={fitY} yResetKey={anFitYNow.value} onRangeChange={setVis} rangeLag={stats || scaleMode === 'fixed' || scaleMode === 'manual' ? 0 : 120} onContextMenu={(e, hot) => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, ...(hot ? { only: hot } : {}) })} legend linked legendItems={listMode && !legendItems ? <></> : legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} dropType={isTran ? AN_DRAG : undefined} onDrop={isTran ? ((k, data) => dropNames(data, view.paneOf ? view.paneOf[k] ?? k : k)) : undefined}
           paneClose={i => { if (!isTran || paneN < 2) return null; const k = view.paneOf ? view.paneOf[i] : i; if (k === undefined || (i > 0 && (view.paneOf ? view.paneOf[i - 1] : i - 1) === k)) return null; return `Remove pane ${k + 1} (its traces join the pane ${k === 0 ? 'below' : 'above'})`; }}
           onPaneClose={isTran ? (i => paneActions.removePane?.(view.paneOf ? view.paneOf[i] ?? i : i)) : undefined} legendExtra={<>
-          {(!all && miss.length) || r?.note ? <span class="an-missing" role="note">{!all && miss.length ? `Not in this run: ${miss.map(prettyName).join(', ')}` : ''}{!all && miss.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</span> : null}
-          {!all && later.length > 0 && <span class="an-missing" role="note">{`Not saved in this run: ${later.map(prettyName).join(', ')}. `}<button class="linkbtn" disabled={analysisBusy.value} onClick={runCurrentAnalysis}>Run again</button> to plot {later.length > 1 ? 'them' : 'it'}.</span>}
-          {all && !listMode && (allCount ?? 0) > ALL_CAP ? <span class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: Alt+click a net or part in Split view to plot it, or press P to probe it</span> : null}
+          <NotesChip items={[
+            ...(!all && miss.length ? [{ key: 'miss', text: `Not in this run: ${miss.map(prettyName).join(', ')}` }] : []),
+            ...noteLines(r?.note).map((t, k) => ({ key: 'n' + k, text: t })),
+            ...(!all && later.length > 0 ? [{ key: 'later', text: `Not saved in this run: ${later.map(prettyName).join(', ')}. Run again to plot ${later.length > 1 ? 'them' : 'it'}.`,
+              body: <>{`Not saved in this run: ${later.map(prettyName).join(', ')}. `}<button class="linkbtn" disabled={analysisBusy.value} onClick={runCurrentAnalysis}>Run again</button> to plot {later.length > 1 ? 'them' : 'it'}.</> }] : []),
+            ...(all && !listMode && (allCount ?? 0) > ALL_CAP ? [{ key: 'cap', text: `Showing ${ALL_CAP} of ${allCount!.toLocaleString('en-US')} signals: Alt+click a net or part in Split view to plot it, or press P to probe it` }] : []),
+          ]} />
         </>} scrub={!view.xLog && view.xUnit === 's'} />}
         {listWaves && (() => {
           const w = listWaves, all0 = w.all!, onNames = pickedNames(all0, w.series, pick);

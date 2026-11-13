@@ -191,7 +191,7 @@ await test('All signals on a run too big to hold falls back to the probes and sa
   await ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '5'); window.__bs.setAnalysisParam('tran', 'maxStep', '1u'); window.__bs.A.showAllSignals.value = true; });
   const t0 = Date.now();
   const r = await run('tran');
-  const n = await ev(() => document.querySelector('main.analysis .an-missing')?.textContent ?? '');
+  const n = await ev(() => (e => e?.dataset.text ?? e?.textContent ?? '')(document.querySelector('main.analysis .an-missing, main.analysis .an-notes-chip')));
   check(!r.error && r.all === null && same(r.series, probes) && /All signals skipped/.test(n), `big all: ${r.error ?? r.series} all ${r.all?.length} note "${n}"`);
   note(`${r.points.toLocaleString('en-US')} points in ${Date.now() - t0} ms`);
   await ev(() => { window.__bs.A.showAllSignals.value = false; window.__bs.setAnalysisParam('tran', 'stop', '20m'); window.__bs.setAnalysisParam('tran', 'maxStep', '10u'); });
@@ -855,7 +855,7 @@ await test('transient setup: start / method / initial conditions are honoured or
   await ev(() => { const s = window.__bs.setAnalysisParam; s('tran', 'stop', '20m'); s('tran', 'maxStep', '10u'); s('tran', 'method', 'gear'); s('tran', 'start', '5m'); });
   const b = await run('tran');
   const t0 = await ev(() => window.__bs.A.analysisResult.value.waves.t[0]);
-  const note = await ev(() => document.querySelector('main.analysis .an-missing')?.textContent ?? '');
+  const note = await ev(() => (e => e?.dataset.text ?? e?.textContent ?? '')(document.querySelector('main.analysis .an-missing, main.analysis .an-notes-chip')));
   check(t0 >= 5e-3 - 1e-12 && /Integration method "gear"/.test(note), `browser: t0 ${t0}, note "${note}"`);
   await installMock();
   try {

@@ -173,8 +173,10 @@ export class Editor {
   drawMs = 0;
   tipHtml = '';
   wireIndex = new Map<string, number>();
-  notes: { id: number; x: number; y: number; w: number; h: number; lines: string[]; ax: number; ay: number; ai: boolean }[] = [];
-  notesKey: [Geometry | null, unknown] = [null, null];
+  notes: { id: number; x: number; y: number; w: number; h: number; lines: string[]; ax: number; ay: number; ai: boolean; multi: boolean; open: boolean }[] = [];
+  notesKey: [Geometry | null, unknown, unknown] = [null, null, null];
+  /** pinned notes longer than a line show as one line until clicked open (the owner's rule: nothing longer than a line sits open over the canvas) */
+  openNotes: ReadonlySet<number> = new Set();
   diagHits: { r: Rect; d: Diag }[] = [];
   /** time of the last edit and the redraw after it that shows the open-pin markers */
   lastEdit = 0;
@@ -1372,8 +1374,8 @@ export class Editor {
 
   layoutNotes(geo: Geometry) {
     const anns = C.annotations.peek();
-    if (this.notesKey[0] === geo && this.notesKey[1] === anns) return;
-    this.notesKey = [geo, anns];
+    if (this.notesKey[0] === geo && this.notesKey[1] === anns && this.notesKey[2] === this.openNotes) return;
+    this.notesKey = [geo, anns, this.openNotes];
     const ctx = this.ctx;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.font = `500 11px ${this.theme.font}`;
@@ -1386,7 +1388,14 @@ export class Editor {
       let cur = '';
       for (const w of words) { const t = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t).width > 200) { lines.push(cur); cur = w; } else cur = t; }
       if (cur) lines.push(cur);
-      const w = Math.ceil(Math.max(...lines.map(l => ctx.measureText(l).width), 20)) + 16, h = lines.length * 14 + 10;
+      const multi = lines.length > 1, open = multi && this.openNotes.has(a.id);
+      if (multi && !open) {
+        // collapsed: the start of the first line, cut to the width of a line with an ellipsis (click opens the rest)
+        let t = a.text.replace(/\s+/g, ' ').trim();
+        if (ctx.measureText(t).width > 200) { while (t.length > 1 && ctx.measureText(t + '…').width > 200) t = t.slice(0, -1); t = t.trimEnd() + '…'; }
+        lines.splice(0, lines.length, t);
+      }
+      const w = Math.ceil(Math.max(...lines.map(l => ctx.measureText(l).width), 20)) + 16 + (open ? 14 : 0), h = lines.length * 14 + 10;
       const ax = a.at[0] * G, ay = a.at[1] * G;
       let best: Rect | null = null;
       outer: for (const k of [1, 2, 3, 4, 6]) {
@@ -1398,7 +1407,7 @@ export class Editor {
       }
       if (!best) { let y = ay - 20 - h; let r: Rect = [ax + 14, y, ax + 14 + w, y + h]; for (let i = 0; i < 40 && hits(r); i++) { y -= 12; r = [ax + 14, y, ax + 14 + w, y + h]; } best = r; }
       placed.push(best);
-      return { id: a.id, x: best[0], y: best[1], w, h, lines, ax, ay, ai: a.author.startsWith('ai:') };
+      return { id: a.id, x: best[0], y: best[1], w, h, lines, ax, ay, ai: a.author.startsWith('ai:'), multi, open };
     });
     ctx.restore();
   }
@@ -1417,6 +1426,8 @@ export class Editor {
       ctx.fillStyle = n.ai ? T.ai : T.accent; ctx.fillRect(n.x, n.y, 2, n.h);
       ctx.font = `500 11px ${T.font}`; ctx.fillStyle = T.text; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       n.lines.forEach((l, i) => ctx.fillText(l, n.x + 9, n.y + 12 + i * 14));
+      // an open long note has an x that dismisses it; clicking elsewhere on it folds it back to a line
+      if (n.open) { ctx.textAlign = 'center'; ctx.fillStyle = T.muted; ctx.fillText('×', n.x + n.w - 9, n.y + 12); }
     }
   }
 
@@ -1424,6 +1435,19 @@ export class Editor {
     const [wx, wy] = this.toWorld(sx, sy);
     for (const n of this.notes) if (wx >= n.x && wx <= n.x + n.w && wy >= n.y && wy <= n.y + n.h) return n.id;
     return null;
+  }
+  /** A click on a pinned note: a one line note is dismissed; a long one opens, and when open folds up again (its x dismisses it). */
+  clickNote(sx: number, sy: number): boolean {
+    const id = this.noteAt(sx, sy);
+    if (id === null) return false;
+    const n = this.notes.find(q => q.id === id)!;
+    if (!n.multi) { C.removeAnnotation(id); return true; }
+    const [wx] = this.toWorld(sx, sy);
+    if (n.open && wx >= n.x + n.w - 18) { C.removeAnnotation(id); return true; }
+    const o = new Set(this.openNotes);
+    if (n.open) o.delete(id); else o.add(id);
+    this.openNotes = o; this.needDraw = true;
+    return true;
   }
 
   /** Parts whose reading (the instantaneous reading of the readout frame: live, or the scope's playhead while paused) is
@@ -1645,7 +1669,7 @@ export class Editor {
       if (t.type === 'gnd' && t.variant === 'iso' && !gndDomain(t.params)) proto.p.net = [...doc.parts].reverse().map(q => (q.type === 'gnd' ? gndDomain(q.p) : '')).find(Boolean) || 'ISO1';
       let pins: Pt[] = [];
       try { pins = placePartPins(proto, at, { r: t.rot, m: t.mirror }); } catch { /* unusable symbol: the click reports the reason */ }
-      const part: BscPart = { id: '', ...proto, pins };
+      const part: BscPart = { id: '', ...proto, pins, ...(pins.length === 1 ? { ...(t.rot ? { rot: t.rot } : {}), ...(t.mirror ? { mirror: true } : {}) } : {}) };
       const g = partGeom(part, -1);
       ctx.globalAlpha = 0.65;
       this.penTheme.ghost = T.sel;
@@ -2038,8 +2062,7 @@ export class Editor {
     // select tool: clicking a diagnostic marker highlights what it names
     if (this.hoverDiag) { const d = this.hoverDiag; C.highlight(d.parts, d.at, d.code); C.select(d.parts.filter(id => C.doc.peek().parts.some(p => p.id === id))); return; }
     // clicking a pinned note dismisses it
-    const note = this.noteAt(sx, sy);
-    if (note !== null) { C.removeAnnotation(note); return; }
+    if (this.clickNote(sx, sy)) return;
     {
       // a probe's value tag: drag it anywhere (double-click puts it back in its automatic place)
       const [wx, wy] = this.toWorld(sx, sy);

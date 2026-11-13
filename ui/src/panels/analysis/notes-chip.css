@@ -1,0 +1,8 @@
+/* Notes about a result: a chip in the legend strip, the text in a panel the user opens and closes (never a block over the plot) */
+.an-notes { margin-left: auto; flex: none; }
+.an-notes-chip { padding: 1px 10px; border: 1px solid var(--warn, #FF6B00); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; }
+.an-notes-chip:hover, .an-notes-chip[aria-expanded="true"] { background: color-mix(in srgb, var(--warn, #FF6B00) 18%, transparent); }
+.an-notes-pane { position: fixed; z-index: 60; width: min(440px, calc(100vw - 16px)); max-height: min(50vh, 360px); overflow: auto; padding: 8px 10px; background: var(--surface, #1A1A1A); border: 1px solid var(--border, #2A2A2A); border-radius: 2px; color: var(--text); font-size: 12px; }
+.an-notes-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.an-notes-pane ul { margin: 0; padding-left: 16px; display: grid; gap: 4px; }
+.an-notes-pane li { line-height: 1.4; user-select: text; }
