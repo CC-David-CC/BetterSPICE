@@ -89,7 +89,7 @@ ${tbl(['Group', 'Controls'], [
 <h3>The status bar in detail</h3>
 ${fig('statusbar', 'The status bar.')}
 ${tbl(['Item', 'Shows'], [
-  ['Engine', '<b>Live MNA · WASM</b> for the fast engine, <b>Live MNA · JS</b> when a part forces the slower fallback, then <b>· running</b>, <b>· paused</b> or <b>· halted</b> (after an error). <b>Live MNA · idle</b> on an empty sheet. Hold the pointer over it for what the engine does. This is where the run state is shown: the canvas no longer has Running and Paused pills.'],
+  ['Engine', '<b>Live MNA · WASM</b> for the fast engine, <b>Live MNA · native</b> in the desktop app for a circuit of 100 parts or more (the same frames, about 1.4x as fast on a 578-part board), <b>Live MNA · JS</b> when a part forces the slower fallback, then <b>· running</b>, <b>· paused</b> or <b>· halted</b> (after an error). <b>Live MNA · idle</b> on an empty sheet. Hold the pointer over it for what the engine does. This is where the run state is shown: the canvas no longer has Running and Paused pills.'],
   ['Accurate', 'Desktop: <b>checking…</b>, then <b>ngspice 47 ready</b> or <b>ngspice not found</b>. Browser: <b>built-in engine</b>.'],
   ['Step', 'The live engine\'s timestep.'],
   ['Cost', 'Microseconds of computer time per simulated step.'],
@@ -141,9 +141,11 @@ ${tbl(['Setting', 'Key', 'What changes'], [
 ${fig('t1-duplicate-toast', 'A message at the top right of the canvas: probing a net twice adds nothing.', '', { width: 120, crop: false })}
 <h3>What's new</h3>
 <p>A short panel lists what a version brings. It opens by itself once, on the first start after the app's version changed, and it waits for any open dialog to close first. Close it with <b>Close</b> or ${k('Esc')}. ${m('Help', 'What\'s new')} opens it at any time. A patch release without notes shows nothing.</p>
-${fig('whatsnew', 'The What\'s new panel for version 0.4.1.', 'narrow', { crop: false })}
+${fig('whatsnew', 'The What\'s new panel for version 0.6.0.', 'narrow', { crop: false })}
 <h3>Pop-out windows</h3>
 <p>The whole dock, any scope, all scopes together and the Analysis view can each move into their own window, which you can put on a second monitor. They show the same live data, with no copying. Close the window or press <b>Dock back</b> to return it. Keys pressed in a pop-out, such as Space, reach the main window. Pop-outs close when the app closes.</p>
+<h3>Start where you left off</h3>
+<p>The tabs you had open come back at the next start, in the same order, with the tab you were on in front. Saved files are read again from disk, and a file that is gone is skipped with a note. Examples and unsaved circuits come back from their kept text, still marked unsaved. With nothing to reopen, the app starts with a blank sheet. ${m('File', 'Reopen the last session on start')} turns this off, for a blank start every time.</p>
 <h3>Autosave and recovery</h3>
 <p>Every circuit with unsaved changes is copied to the app's storage 1.5 seconds after each change. If the app or the computer stops, the next start reopens those circuits in their own tabs, marked unsaved, with the message <i>"Recovered N unsaved circuit(s) from &lt;date&gt;. Save to keep it."</i></p>
 <p>In the desktop app, closing the window with unsaved tabs asks <b>Save before closing BetterSPICE?</b> with <b>Save</b>, <b>Don't save</b> and <b>Cancel</b>. Save saves every unsaved tab, asking for a name where there's none.</p>
@@ -187,6 +189,12 @@ const DESC = {
   'analysis.view': 'Switches to the Analysis view (formerly called the waveform viewer).', 'analysis.rerun': 'Repeats the last analysis with its setup.',
   'tools.wizard': 'Builds a part file from a datasheet (' + ref('wizard') + ').', 'tools.symbolEditor': 'Draws a schematic symbol (' + ref('symbols') + ').', 'tools.myParts': 'Opens My parts at the top of the library.',
   'tools.search': 'Jumps to the library search box.', 'tools.clearActivity': 'Empties the Activity tab. The message offers Undo.', 'tools.clearConsole': 'Empties the Console tab, which keeps every <code>log()</code> and <code>print</code> line of every circuit opened in the session. Greyed when it\'s empty. The message offers Undo.',
+  'file.restoreSession': 'Ticked (the default): the tabs of the last session open again at the next start (' + ref('window#Start where you left off') + '). Unticked: a blank sheet every time.',
+  'view.tolBand': 'Shades the range each scope trace takes with the parts at the ends of their tolerance, from extra live engines beside the live view. Off by default (' + ref('live#Tolerance band') + ').',
+  'view.tolBandEvery': 'The tolerance band from every corner of the toleranced parts, on every free engine. Off: at most 8 engines.',
+  'view.plotDrawing.auto': 'The Analysis plot draws on the graphics card where that works, else on the processor. The default (' + ref('analysis-view#Plot drawing') + ').',
+  'view.plotDrawing.gpu': 'The Analysis plot always draws on the graphics card (WebGL2).', 'view.plotDrawing.cpu': 'The Analysis plot draws on the processor: compatible, slower with many traces.',
+  'sim.predictor': 'Starts each time step of a Simulate transient from a point extrapolated from the last two steps. Off by default: faster on some smooth analog circuits, not exact (' + ref('analysis-view#Newton predictor') + ').',
   'examples.open': 'Opens the example browser.', 'help.updates': 'Asks the releases server for a newer version. Desktop app.', 'help.patch': 'Installs a patch file, with no server needed. Desktop app.', 'help.manual': 'Opens this manual (the PDF) in your PDF viewer.', 'help.guide': 'Opens the user guide, this manual inside the app (' + ref('menus#The user guide') + '). With the pointer over something, it opens at the section that explains it.', 'help.shortcuts': 'Every shortcut, with a filter box.', 'help.about': 'Version, engines, ngspice, WebView2, the settings folder.',
 };
 const ORDER = ['File', 'Edit', 'View', 'Place', 'Simulate', 'Analysis', 'Tools', 'Examples', 'Help'];

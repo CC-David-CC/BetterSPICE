@@ -12,18 +12,18 @@
    "errors": []
   },
   "menu-file": {
-   "w": 316,
-   "h": 433,
+   "w": 329,
+   "h": 472,
    "errors": []
   },
   "menu-edit": {
    "w": 333,
-   "h": 481,
+   "h": 541,
    "errors": []
   },
   "menu-view": {
    "w": 920,
-   "h": 463,
+   "h": 542,
    "errors": []
   },
   "menu-place": {
@@ -33,12 +33,12 @@
   },
   "menu-simulate": {
    "w": 620,
-   "h": 274,
+   "h": 292,
    "errors": []
   },
   "menu-analysis": {
    "w": 345,
-   "h": 373,
+   "h": 463,
    "errors": []
   },
   "menu-tools": {
@@ -188,32 +188,32 @@
   },
   "setup-tran": {
    "w": 760,
-   "h": 505,
+   "h": 664,
    "errors": []
   },
   "setup-ac": {
    "w": 760,
-   "h": 468,
+   "h": 524,
    "errors": []
   },
   "setup-dc": {
    "w": 760,
-   "h": 411,
+   "h": 468,
    "errors": []
   },
   "setup-op": {
    "w": 760,
-   "h": 317,
+   "h": 374,
    "errors": []
   },
   "setup-step": {
    "w": 760,
-   "h": 419,
+   "h": 474,
    "errors": []
   },
   "setup-fft": {
    "w": 760,
-   "h": 489,
+   "h": 546,
    "errors": []
   },
   "analysis-tran": {
@@ -412,7 +412,7 @@
    "errors": []
   },
   "t1-empty": {
-   "w": 565,
+   "w": 566,
    "h": 211,
    "errors": []
   },
@@ -422,22 +422,22 @@
    "errors": []
   },
   "t1-parts": {
-   "w": 890,
+   "w": 847,
    "h": 524,
    "errors": []
   },
   "t1-pin": {
-   "w": 890,
+   "w": 847,
    "h": 524,
    "errors": []
   },
   "t1-wired": {
-   "w": 890,
+   "w": 847,
    "h": 524,
    "errors": []
   },
   "t1-labels": {
-   "w": 890,
+   "w": 847,
    "h": 524,
    "errors": []
   },
@@ -473,7 +473,7 @@
   },
   "t2-ac-setup": {
    "w": 760,
-   "h": 468,
+   "h": 524,
    "errors": []
   },
   "t2-ac": {
@@ -483,7 +483,7 @@
   },
   "t2-step-setup": {
    "w": 760,
-   "h": 419,
+   "h": 474,
    "errors": []
   },
   "t2-step": {
@@ -513,11 +513,11 @@
   },
   "context-net": {
    "w": 856,
-   "h": 610,
+   "h": 609,
    "errors": []
   },
   "context-canvas": {
-   "w": 936,
+   "w": 901,
    "h": 623,
    "errors": []
   },
@@ -572,8 +572,8 @@
    "errors": []
   },
   "mcu-symbol": {
-   "w": 427,
-   "h": 336,
+   "w": 425,
+   "h": 330,
    "errors": []
   },
   "mcu-blink-run": {
@@ -648,7 +648,7 @@
   },
   "setup-tol": {
    "w": 760,
-   "h": 540,
+   "h": 596,
    "errors": []
   },
   "tol-ac": {
@@ -733,7 +733,7 @@
   },
   "report-progress": {
    "w": 480,
-   "h": 140,
+   "h": 104,
    "errors": []
   },
   "live-look-classic": {
@@ -763,17 +763,17 @@
   },
   "setup-auto": {
    "w": 760,
-   "h": 522,
+   "h": 664,
    "errors": []
   },
   "kick-offer": {
    "w": 1000,
-   "h": 257,
+   "h": 560,
    "errors": []
   },
   "whatsnew": {
    "w": 560,
-   "h": 718,
+   "h": 642,
    "errors": []
   },
   "live-quality": {
@@ -865,6 +865,41 @@
    "w": 280,
    "h": 700,
    "errors": []
+  },
+  "report-summary": {
+   "w": 924,
+   "h": 603,
+   "errors": []
+  },
+  "report-tol": {
+   "w": 924,
+   "h": 1192,
+   "errors": []
+  },
+  "tol-band-scope": {
+   "w": 1000,
+   "h": 229,
+   "errors": []
+  },
+  "statusbar-native": {
+   "w": 1600,
+   "h": 30,
+   "errors": []
+  },
+  "analysis-notes-open": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "menu-view-plot": {
+   "w": 1199,
+   "h": 542,
+   "errors": []
+  },
+  "rotate-all": {
+   "w": 1000,
+   "h": 654,
+   "errors": []
   }
  },
  "regions": {
@@ -931,6 +966,27 @@
  },
  "commands": [
   {
+   "id": "view.plotDrawing.auto",
+   "label": "Plot drawing: automatic (the graphics card when it is a hardware one, else the processor)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.plotDrawing.gpu",
+   "label": "Plot drawing: graphics card (WebGL2)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.plotDrawing.cpu",
+   "label": "Plot drawing: processor (compatible, slower with many traces)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
    "id": "analysis.kickRun",
    "label": "Simulate with a start-up kick",
    "hotkey": "",
@@ -991,6 +1047,13 @@
    "label": "Save as…",
    "hotkey": "Ctrl+Shift+S",
    "scope": "editor",
+   "menu": "File"
+  },
+  {
+   "id": "file.restoreSession",
+   "label": "Reopen the last session on start",
+   "hotkey": "",
+   "scope": "shell",
    "menu": "File"
   },
   {
@@ -1249,6 +1312,20 @@
    "id": "view.energy",
    "label": "Energy view",
    "hotkey": "Alt+E",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.tolBand",
+   "label": "Tolerance band in the scope (corner engines beside the live view)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.tolBandEvery",
+   "label": "Tolerance band: every corner, on every free engine (off: at most 8 engines)",
+   "hotkey": "",
    "scope": "shell",
    "menu": "View"
   },
@@ -1827,6 +1904,13 @@
    "menu": "Simulate"
   },
   {
+   "id": "sim.predictor",
+   "label": "Newton predictor (faster, not exact)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
    "id": "sim.threads.auto",
    "label": "Threads: Auto (23)",
    "hotkey": "",
@@ -2396,10 +2480,18 @@
     "digital-pi-buck.bsc",
     "mcu-blink.bsc",
     "mcu-button-led.bsc",
+    "mcu-button-short-long.bsc",
     "mcu-can-two-nodes.bsc",
+    "mcu-dac-sine.bsc",
     "mcu-i2c-oled.bsc",
     "mcu-i2c-rtc-clock.bsc",
+    "mcu-ntc-thermostat.bsc",
     "mcu-pot-pwm-fan.bsc",
+    "mcu-servo-pot.bsc",
+    "mcu-spi-595-seven-segment.bsc",
+    "mcu-stepper-driver.bsc",
+    "mcu-touch-rc-timing.bsc",
+    "mcu-uart-command-pwm.bsc",
     "mcu-uart-two-mcus.bsc",
     "mppt-boost.bsc",
     "pwm-motor-speed-loop.bsc",
@@ -2563,6 +2655,7 @@
     "sallen-key-high-pass.bsc",
     "sallen-key-low-pass-gbw-ruins-stopband.bsc",
     "sallen-key-low-pass.bsc",
+    "sallen-key-poles-zeros.bsc",
     "scope-probe-compensation.bsc",
     "speaker-crossover-2nd-order.bsc",
     "state-variable-filter.bsc",
@@ -2648,6 +2741,7 @@
     "divide-by-3-counter.bsc",
     "gated-d-latch.bsc",
     "jk-flip-flop.bsc",
+    "jk-ripple-counter.bsc",
     "master-slave-d-flip-flop.bsc",
     "monostable-74hc123.bsc",
     "octal-latch-74hc573.bsc",
@@ -2776,6 +2870,7 @@
     "non-inverting-amplifier.bsc",
     "op-amp-input-overvoltage-series-resistor-and-clamps.bsc",
     "opamp-capacitive-load-isolation-resistor.bsc",
+    "opamp-capacitive-load-loop-gain.bsc",
     "opamp-class-ab-output-booster.bsc",
     "opamp-gbw-slew-limits.bsc",
     "opamp-with-real-supplies.bsc",
@@ -3060,6 +3155,7 @@
     "cmos-inverter-transfer-curve.bsc",
     "common-base-amplifier.bsc",
     "common-emitter-degenerated.bsc",
+    "common-emitter-noise.bsc",
     "common-emitter.bsc",
     "current-mirror.bsc",
     "darlington-emitter-follower.bsc",

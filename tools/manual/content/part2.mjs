@@ -63,7 +63,7 @@ ${tbl(['Action', 'How'], [
 <h3>Editing</h3>
 ${tbl(['Action', 'How'], [
   ['Move', 'Drag the selection. Wires stretch to stay connected. The arrow keys nudge by one grid step, with Shift by five. A burst of nudges is one undo step.'],
-  ['Rotate / mirror', k('Ctrl+R') + ' (with Shift, counter-clockwise) / ' + k('Ctrl+E')],
+  ['Rotate / mirror', k('Ctrl+R') + ' (with Shift, counter-clockwise) / ' + k('Ctrl+E') + '. Every part turns and mirrors, grounds, test points, connectors and power and rail flags included, alone or in a selection, and keeps its turn when copied. Four turns put a part back exactly.'],
   ['Delete', k('Del') + ' or ' + k('Backspace')],
   ['Copy, cut, paste', k('Ctrl+C') + ', ' + k('Ctrl+X') + ', ' + k('Ctrl+V') + '. Paste lands at the mouse. Pasted parts get the next free designators, so R1 becomes R4 if R1 to R3 exist.'],
   ['Duplicate', k('Ctrl+D') + ' pastes a copy two grid steps away and selects it. Pasting or duplicating hundreds of parts takes about a second. Four quarter turns of a selection put it back exactly where it was.'],
@@ -72,6 +72,7 @@ ${tbl(['Action', 'How'], [
   ['Open the model dialog', 'Double-click the part.'],
   ['Toggle a switch', 'Click it while the circuit runs. Push buttons are pressed only while you hold the mouse button. Rotary switches step through their positions. The same click works on a latching relay’s test lever, solder jumpers, a touch pad, a PIR motion sensor and an opto-interrupter slot (each flips its live state), and steps an encoder knob by one detent. <b>Toggle</b> and <b>Step one detent</b> are in the part’s right-click menu too.'],
 ])}
+${fig('rotate-all', 'Grounds, test points, power flags and connectors, each in its four turns.')}
 <p>Copy also puts the selection on the system clipboard as text, so it can be pasted into another BetterSPICE window. Paste also accepts a whole <code>.bsc</code> file's text from the clipboard. Dropping files on the window works too: a <code>.bsc</code> or <code>.json</code> opens in a new tab (as an unsaved copy, without its path), a <code>.bspart</code> or <code>.bssym</code> goes to My parts, and a KiCad or EasyEDA Pro file is imported.</p>
 <h3>The right-click menus</h3>
 ${fig('context-menu', 'Right-click a part.')}
