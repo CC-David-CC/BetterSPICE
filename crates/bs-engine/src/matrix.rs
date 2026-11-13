@@ -239,6 +239,10 @@ pub struct SparseLu<T: Scalar> {
     /// per stored entry of the L part (row i, column k < i): index of U entry (k, i), usize::MAX
     /// when (k, i) is not stored (the singularity reference without a search per update)
     ut: Vec<usize>,
+    /// The row updates of `numeric` as index lists: for every stored L entry (row i, column k), in storage order, and
+    /// every U entry (k, j > k) of row k, in storage order, the offset of (i, j) inside row i (the fill pattern holds
+    /// it). The factor then works on the stored row itself, with no dense work row to fill, copy back and clear.
+    upd: Vec<u32>,
     work: Vec<T>,
     pub reorders: u32,
     /// largest |l| of the first factorization after the last ordering (pivot growth reference)
@@ -264,6 +268,7 @@ impl<T: Scalar> SparseLu<T> {
             lu: vec![],
             scat: vec![],
             ut: vec![],
+            upd: vec![],
             work: vec![T::zero(); n],
             reorders: 0,
             growth0: 1.0,
@@ -471,6 +476,25 @@ impl<T: Scalar> SparseLu<T> {
                 }
             }
         }
+        // where each update of `numeric` lands in its row (column j -> offset in row i through a dense map)
+        let mut at = vec![u32::MAX; n];
+        let mut upd = Vec::new();
+        for i in 0..n {
+            let (a, b, d) = (rowptr[i], rowptr[i + 1], diag[i]);
+            for (o, &c) in cols[a..b].iter().enumerate() {
+                at[c] = u32::try_from(o).expect("row length fits in u32");
+            }
+            for &k in &cols[a..d] {
+                upd.extend(cols[diag[k] + 1..rowptr[k + 1]].iter().map(|&j| {
+                    debug_assert!(at[j] != u32::MAX, "fill pattern holds every update");
+                    at[j]
+                }));
+            }
+            for &c in &cols[a..b] {
+                at[c] = u32::MAX;
+            }
+        }
+        self.upd = upd;
         self.ut = ut;
         self.lu = vec![T::zero(); cols.len()];
         self.rperm = rperm;
@@ -490,7 +514,7 @@ impl<T: Scalar> SparseLu<T> {
         let cols = &self.cols;
         let rowptr = &self.rowptr;
         let diag = &self.diag;
-        let w = &mut self.work;
+        let upd = &self.upd;
         for x in lu.iter_mut() {
             *x = T::zero();
         }
@@ -500,36 +524,35 @@ impl<T: Scalar> SparseLu<T> {
             }
         }
         let mut growth = 0.0f64;
+        // cursor into `upd`: the updates of every L entry, in the order the loops below take them
+        let mut t = 0;
         for i in 0..n {
             let (a, b, d) = (rowptr[i], rowptr[i + 1], diag[i]);
-            for (&c, &v) in cols[a..b].iter().zip(&lu[a..b]) {
-                w[c] = v;
-            }
+            // rows 0..i are done (`done`); row i is updated in place (`row`, offsets from `a`)
+            let (done, rest) = lu.split_at_mut(a);
+            let row = &mut rest[..b - a];
             // singularity reference: |assembled pivot| + sum of |l u| subtracted from it. A pivot below
             // CANCEL_TOL of that is the round-off of a cancelled row (an island the LU cannot see). The
             // row's largest entry is no reference: a gain row [1, -1, -1e15] has a true pivot 1
-            let mut pm = w[i].mag();
+            let mut pm = row[d - a].mag();
             for p in a..d {
                 let k = cols[p];
-                let l = w[k] / lu[diag[k]];
-                w[k] = l;
+                let (ks, ke) = (diag[k] + 1, rowptr[k + 1]);
+                let l = row[p - a] / done[diag[k]];
+                row[p - a] = l;
                 if l != T::zero() {
                     growth = growth.max(l.mag());
-                    let (ks, ke) = (diag[k] + 1, rowptr[k + 1]);
-                    for (&j, &u) in cols[ks..ke].iter().zip(&lu[ks..ke]) {
-                        w[j] -= l * u;
+                    for (&o, &u) in upd[t..t + (ke - ks)].iter().zip(&done[ks..ke]) {
+                        row[o as usize] -= l * u;
                     }
                     let q = self.ut[p];
                     if q != usize::MAX {
-                        pm += l.mag() * lu[q].mag();
+                        pm += l.mag() * done[q].mag();
                     }
                 }
+                t += ke - ks;
             }
-            for (&c, x) in cols[a..b].iter().zip(lu[a..b].iter_mut()) {
-                *x = w[c];
-                w[c] = T::zero();
-            }
-            let pv = lu[d].mag();
+            let pv = row[d - a].mag();
             if pv == 0.0 || !pv.is_finite() || pv < CANCEL_TOL * pm {
                 return Err(i);
             }
@@ -685,6 +708,117 @@ mod tests {
         let (_, v3) = build(&[&[2e-9, 1.0], &[1.0, 1.0]]);
         lu.factor(&v3).unwrap();
         assert_eq!(lu.reorders(), 2);
+    }
+
+    /// The factor as it was before the index lists: the same order on a dense work row. Ok(growth) or Err(step).
+    fn numeric_work_row<T: Scalar>(s: &SparseLu<T>, vals: &[T]) -> (Vec<T>, Result<f64, usize>) {
+        let (n, cols, rowptr, diag) = (s.n, &s.cols, &s.rowptr, &s.diag);
+        let mut lu = vec![T::zero(); cols.len()];
+        let mut w = vec![T::zero(); n];
+        for (&k, &v) in s.scat.iter().zip(vals) {
+            if k != usize::MAX {
+                lu[k] += v;
+            }
+        }
+        let mut growth = 0.0f64;
+        for i in 0..n {
+            let (a, b, d) = (rowptr[i], rowptr[i + 1], diag[i]);
+            for (&c, &v) in cols[a..b].iter().zip(&lu[a..b]) {
+                w[c] = v;
+            }
+            let mut pm = w[i].mag();
+            for p in a..d {
+                let k = cols[p];
+                let l = w[k] / lu[diag[k]];
+                w[k] = l;
+                if l != T::zero() {
+                    growth = growth.max(l.mag());
+                    let (ks, ke) = (diag[k] + 1, rowptr[k + 1]);
+                    for (&j, &u) in cols[ks..ke].iter().zip(&lu[ks..ke]) {
+                        w[j] -= l * u;
+                    }
+                    let q = s.ut[p];
+                    if q != usize::MAX {
+                        pm += l.mag() * lu[q].mag();
+                    }
+                }
+            }
+            for (&c, x) in cols[a..b].iter().zip(lu[a..b].iter_mut()) {
+                *x = w[c];
+                w[c] = T::zero();
+            }
+            let pv = lu[d].mag();
+            if pv == 0.0 || !pv.is_finite() || pv < CANCEL_TOL * pm {
+                return (lu, Err(i));
+            }
+        }
+        (lu, Ok(growth))
+    }
+
+    /// The factor on index lists gives the bits of the work-row factor, with fill, cancellation, signed zeros, a
+    /// failing pivot and complex values, on many random patterns.
+    #[test]
+    fn numeric_keeps_the_bits_of_the_work_row() {
+        let mut seed = 0x2545_F491_4F6C_DD1Du64;
+        let mut rnd = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for case in 0..300 {
+            let n = 3 + (rnd() % 60) as usize;
+            let mut p = Pattern::new();
+            for i in 1..=n {
+                p.entry(i, i);
+            }
+            for _ in 0..(n * (1 + (rnd() % 4) as usize)) {
+                p.entry(1 + (rnd() % n as u64) as usize, 1 + (rnd() % n as u64) as usize);
+            }
+            let val = |r: u64| -> f64 {
+                match r % 9 {
+                    0 => 0.0,
+                    1 => -0.0,
+                    2 => 1.0,
+                    3 => -1.0,
+                    _ => ((r >> 8) % 2001) as f64 / 100.0 - 10.0 + ((r >> 20) % 7) as f64 * 1e-9,
+                }
+            };
+            let first: Vec<f64> = (0..p.len()).map(|_| val(rnd()) + 3.0).collect();
+            let mut lu: SparseLu<f64> = SparseLu::new(n, &p);
+            if lu.order(&first).is_err() {
+                continue;
+            }
+            for rep in 0..4 {
+                // diagonally heavier values factor through every row; raw ones also fail and cancel
+                let shift = if rep % 2 == 0 { 3.0 } else { 0.0 };
+                let v: Vec<f64> = (0..p.len()).map(|_| val(rnd()) + shift).collect();
+                let (want, want_r) = numeric_work_row(&lu, &v);
+                let got_r = lu.numeric(&v);
+                assert_eq!(got_r.is_ok(), want_r.is_ok(), "case {case}");
+                match (got_r, want_r) {
+                    (Ok(g), Ok(h)) => assert_eq!(g.to_bits(), h.to_bits(), "case {case}"),
+                    (Err(a), Err(b)) => assert_eq!(a, b, "case {case}"),
+                    _ => unreachable!(),
+                }
+                if want_r.is_ok() {
+                    assert!(lu.lu.iter().zip(&want).all(|(a, b)| a.to_bits() == b.to_bits()), "case {case}");
+                }
+                let cv: Vec<C64> = v.iter().zip(&first).map(|(&a, &b)| C64::new(a, 0.25 * b - 0.5)).collect();
+                let mut clu: SparseLu<C64> = SparseLu::new(n, &p);
+                if clu.order(&cv).is_ok() {
+                    let (want, want_r) = numeric_work_row(&clu, &cv);
+                    let got_r = clu.numeric(&cv);
+                    assert_eq!(got_r.is_ok(), want_r.is_ok(), "complex case {case}");
+                    if want_r.is_ok() {
+                        assert!(
+                            clu.lu.iter().zip(&want).all(|(a, b)| a.re.to_bits() == b.re.to_bits() && a.im.to_bits() == b.im.to_bits()),
+                            "complex case {case}"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]
