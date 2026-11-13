@@ -6,7 +6,7 @@
 // engine time each command took effect at ('at'), and every corner engine applies the same command at that time. The
 // corners follow the nominal engine's published time and never run ahead of it.
 //
-// Corners as `bspice tolerance --mode worst` and bs_engine::tolerance pick them: every toleranced part (p.tol, or the
+// Corners as `bspice app tolerance --mode worst` and bs_engine::tolerance pick them: every toleranced part (p.tol, or the
 // default 1 % for resistors, 10 % for capacitors, 20 % for inductors; tol_parts in the engine) at its low end
 // nominal * (1 - tol) or its high end nominal * (1 + tol). Corner k has part i high when bit i of k is set
 // (plan_corners). Every corner runs when there are engines for all 2^n of them (up to 8, or every free engine with

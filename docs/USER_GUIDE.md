@@ -139,7 +139,7 @@ stopped.
   capacitors 10 %, inductors 20 % by default). Extra live engines, one per corner and each in its own worker, follow
   every edit and the timebase, and never run ahead of the trace. Every corner runs when they fit (up to 8, or 16 with
   **every corner**); otherwise the two extremes, and the label in the scope says which ("Band 4 of 4 corners"). The
-  corners are the same as `bspice tolerance --mode worst` picks, and the trace itself is unchanged. The band stays off,
+  corners are the same as `bspice app tolerance --mode worst` picks, and the trace itself is unchanged. The band stays off,
   with its reason shown, with Balanced or Fast quality, while the MCU debugger is used, or when the machine has too
   few free workers or memory.
 - **Drawing**: the schematic is drawn again only when something on it changes (a value, the view, an edit), and
