@@ -433,7 +433,9 @@ impl Pencil {
     }
     /// Candidate finite eigenvalues and the shift used: shift and invert at s0 (the first of `shifts` where A + s0 B is
     /// regular).
-    fn candidates(&self, shifts: &[f64]) -> Option<(Vec<C64>, f64)> {
+    /// `Err("singular")`: the pencil is singular at every shift (its determinant is zero for all s); `Err("qr")`: the
+    /// eigenvalue iteration did not converge.
+    fn candidates(&self, shifts: &[f64]) -> Result<(Vec<C64>, f64), &'static str> {
         let n = self.n;
         for &s0 in shifts {
             let (mut ad, bd) = self.dense(s0);
@@ -453,14 +455,14 @@ impl Pencil {
                     m[i * n + j] = col[i];
                 }
             }
-            let mu = eigenvalues(&m, n)?;
+            let mu = eigenvalues(&m, n).ok_or("qr")?;
             let big = mu.iter().fold(0.0f64, |a, v| a.max(v.norm()));
             if big == 0.0 {
-                return Some((vec![], s0));
+                return Ok((vec![], s0));
             }
-            return Some((mu.into_iter().filter(|u| u.norm() > 1e-13 * big).map(|u| C64::new(s0, 0.0) - C64::new(1.0, 0.0) / u).collect(), s0));
+            return Ok((mu.into_iter().filter(|u| u.norm() > 1e-13 * big).map(|u| C64::new(s0, 0.0) - C64::new(1.0, 0.0) / u).collect(), s0));
         }
-        None
+        Err("singular")
     }
     fn vals(&self, s: C64) -> Vec<C64> {
         let mut v: Vec<C64> = self.a.iter().zip(&self.b).map(|(a, b)| C64::new(*a, 0.0) + s * C64::new(*b, 0.0)).collect();
@@ -534,7 +536,7 @@ impl Pencil {
     }
     /// Every finite eigenvalue: candidates from the dense step, each polished and checked.
     fn roots(&self, shifts: &[f64]) -> Result<Vec<C64>, &'static str> {
-        let (cand, s0) = self.candidates(shifts).ok_or("no regular shift or no QR convergence")?;
+        let (cand, s0) = self.candidates(shifts)?;
         let mut lu: Lu<C64> = Lu::new(self.n, &self.pat);
         let mut out = Vec::new();
         // a root at the origin (a coupling capacitor's zero) comes out of the shift as a tiny number: absolute
@@ -603,6 +605,12 @@ fn conj(z: C64) -> C64 {
 
 /// H(s) = cᵀ (G + sC)⁻¹ b by a sparse solve; None when singular there.
 fn transfer(p: &Pencil, lu: &mut Lu<C64>, s: C64, b: &[(usize, f64)], c: &[(usize, f64)]) -> Option<C64> {
+    transfer_x(p, lu, s, b, c, 0).map(|(h, _)| h)
+}
+
+/// `transfer`, and the largest magnitude among the first `nodes` unknowns of the solution (the scale of the circuit's own
+/// response to the same input: the round-off floor of H is a small fraction of it).
+fn transfer_x(p: &Pencil, lu: &mut Lu<C64>, s: C64, b: &[(usize, f64)], c: &[(usize, f64)], nodes: usize) -> Option<(C64, f64)> {
     lu.factor(&p.vals(s)).ok()?;
     let mut x = vec![C64::default(); p.n + 1];
     for &(k, v) in b {
@@ -616,7 +624,36 @@ fn transfer(p: &Pencil, lu: &mut Lu<C64>, s: C64, b: &[(usize, f64)], c: &[(usiz
             h += C64::new(v, 0.0) * x[k];
         }
     }
-    Some(h)
+    let scale = (1..=nodes.min(p.n)).map(|k| x[k].norm()).fold(0.0, f64::max);
+    Some((h, scale))
+}
+
+/// A transfer below this fraction of the circuit's own node voltages is round-off, not a response.
+const ROUND_OFF_FLOOR: f64 = 1e-8;
+
+fn out_label(c: &Circuit, out_n: usize, ref_n: usize) -> String {
+    if ref_n == 0 { c.nets[out_n].name.clone() } else { format!("{},{}", c.nets[out_n].name, c.nets[ref_n].name) }
+}
+
+/// The bordered pencil is singular at every shift: H(s) = 0 for all s. Say so, with the usual causes.
+fn zero_transfer(c: &Circuit, source: &str, out_n: usize, ref_n: usize) -> Vec<Diag> {
+    vec![Diag::error(
+        codes::E_NUMERIC,
+        format!("The transfer from {source} to {} is zero at the operating point, so it has no zeros to find.", out_label(c, out_n, ref_n)),
+        "Likely reasons: a switch that is off at the DC point (a gate at 0 V at t=0 cuts the path), a symmetric rectifier whose two halves cancel, an output node that another ideal source holds, or a node held only by leakage. Pick another output or source, or change the circuit so a signal path conducts.",
+    )
+    .with_parts([source.to_string()])]
+}
+
+/// H is a few round-off units: the roots found would be noise.
+fn round_off_transfer(c: &Circuit, source: &str, out_n: usize, ref_n: usize, peak: f64, scale: f64) -> Vec<Diag> {
+    let db = 20.0 * (peak / scale).max(1e-300).log10();
+    vec![Diag::error(
+        codes::E_NUMERIC,
+        format!("The transfer from {source} to {} is at round-off level ({db:.0} dB below the circuit's own response), so its poles and zeros would be noise and are not shown.", out_label(c, out_n, ref_n)),
+        "Likely reasons: a switch that is off at the DC point, a symmetric rectifier whose halves cancel, an output node that another ideal source holds, or a node held only by leakage. Pick another output or source.",
+    )
+    .with_parts([source.to_string()])]
 }
 
 /// Pole-zero analysis of the transfer from `source` (its value) to `output` ("OUT", "V(OUT)" or "V(OUT,REF)").
@@ -693,7 +730,17 @@ pub fn pz(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<PzR
             "Check the circuit for parts with extreme values (a huge capacitance next to a tiny one) or run the AC analysis instead.",
         )]
     };
-    let poles = poles_p.roots(&shifts).map_err(|_| qr_fail("poles"))?;
+    let poles = poles_p.roots(&shifts).map_err(|why| {
+        if why == "singular" {
+            vec![Diag::error(
+                codes::E_NUMERIC,
+                "The poles could not be computed: the small-signal matrix is singular at every frequency.".to_string(),
+                "Look for a node nothing sets (a floating node) or a loop of voltage sources.",
+            )]
+        } else {
+            qr_fail("poles")
+        }
+    })?;
     // zeros: the bordered pencil [[G + sC, b], [c^T, 0]] (one more unknown, index n + 1)
     let mut zpat = pat.clone();
     let k1 = n + 1;
@@ -724,7 +771,7 @@ pub fn pz(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<PzR
     let ps = poles.iter().map(|p| p.norm()).filter(|v| *v > 0.0).fold(f64::INFINITY, f64::min);
     let base = if ps.is_finite() { ps } else { typ };
     let zshift = [0.6180339887 * base, 2.718281828 * base, 0.1 * base, 0.0, 0.6180339887 * typ, 1.0];
-    let zeros = zeros_p.roots(&zshift).map_err(|_| qr_fail("zeros"))?;
+    let zeros = zeros_p.roots(&zshift).map_err(|why| if why == "singular" { zero_transfer(c, source, out_n, ref_n) } else { qr_fail("zeros") })?;
     // gain constant at a frequency inside the roots' range where |H| is not tiny, and the self check
     let mut lu: Lu<C64> = Lu::new(n, &pat);
     let mags: Vec<f64> = poles.iter().chain(zeros.iter()).map(|v| v.norm()).filter(|v| *v > 0.0).collect();
@@ -747,8 +794,11 @@ pub fn pz(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<PzR
     let unit = |s: C64| rebuild(s, C64::new(1.0, 0.0));
     let npts = 41;
     let ws: Vec<f64> = (0..npts).map(|i| wlo * (whi / wlo).cr_powf(i as f64 / (npts - 1) as f64)).collect();
-    let hs: Vec<Option<C64>> = ws.iter().map(|&w| transfer(&poles_p, &mut lu, C64::new(0.0, w), &bvec, &cvec)).collect();
+    let nodes = c.nets.len().saturating_sub(1);
+    let hx: Vec<Option<(C64, f64)>> = ws.iter().map(|&w| transfer_x(&poles_p, &mut lu, C64::new(0.0, w), &bvec, &cvec, nodes)).collect();
+    let hs: Vec<Option<C64>> = hx.iter().map(|v| v.map(|(h, _)| h)).collect();
     let peak = hs.iter().flatten().map(|h| h.norm()).fold(0.0, f64::max);
+    let xscale = hx.iter().flatten().map(|(_, sc)| *sc).fold(0.0, f64::max);
     // k from the point with the largest |H| (least round-off)
     let mut k = C64::default();
     let mut best = 0.0;
@@ -774,6 +824,11 @@ pub fn pz(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<PzR
                 }
             }
         }
+    }
+    // the transfer is all round-off (it is below a hundred-millionth of the circuit's own response to the same input) and the
+    // roots do not rebuild it: they are noise, so they are not shown
+    if check > 1e-3 && peak <= ROUND_OFF_FLOOR * xscale {
+        return Err(round_off_transfer(c, source, out_n, ref_n, peak, xscale));
     }
     if check > 1e-3 {
         diags.push(Diag::warning(
@@ -820,6 +875,70 @@ mod tests {
         assert!((r.poles[0].re + 1e4).abs() < 1e-6, "{:?}", r.poles);
         assert!(r.check < 1e-9, "{}", r.check);
         assert!(r.dc_gain.unwrap().abs() < 1e-12);
+    }
+
+    fn message(e: &[Diag]) -> String {
+        e.iter().map(|d| format!("{} {}", d.message, d.fix)).collect::<Vec<_>>().join(" | ")
+    }
+
+    #[test]
+    fn a_zero_transfer_is_named_not_reported_as_a_convergence_failure() {
+        // OUT hangs on its own resistor to ground: nothing couples V1 to it, so H(s) = 0 at every s
+        let c = circuit(r#"{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"G1","type":"gnd","pins":[[0,4]]},
+            {"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":1000}},{"id":"G3","type":"gnd","pins":[[4,0]]},
+            {"id":"R2","type":"res","pins":[[10,0],[10,4]],"p":{"r":1000}},{"id":"G2","type":"gnd","pins":[[10,4]]}"#);
+        let e = pz(&c, "OUT", "V1", &SimOptions::default()).unwrap_err();
+        let m = message(&e);
+        assert!(m.contains("The transfer from V1 to OUT is zero at the operating point"), "{m}");
+        assert!(m.contains("switch") && m.contains("rectifier") && m.contains("leakage"), "the likely reasons are named: {m}");
+        assert!(!m.contains("did not converge") && !m.contains("extreme values"), "{m}");
+    }
+
+    #[test]
+    fn the_full_bridge_example_says_its_transfer_is_zero() {
+        let f = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/transformers/full-bridge-center-tapped-secondary.bsc");
+        let Ok(text) = std::fs::read_to_string(&f) else { return };
+        let c = crate::load(&text).unwrap();
+        let e = pz(&c, "OUT", "V1", &SimOptions::default()).unwrap_err();
+        let m = message(&e);
+        assert!(m.contains("is zero at the operating point"), "{m}");
+        assert!(!m.contains("did not converge"), "{m}");
+    }
+
+    #[test]
+    fn a_normal_circuit_still_gives_its_poles_and_no_zero_message() {
+        // RC low-pass: one pole at -1/RC, no finite zero
+        let c = circuit(r#"{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":0}},{"id":"G1","type":"gnd","pins":[[0,4]]},
+            {"id":"R1","type":"res","pins":[[0,0],[10,0]],"p":{"r":1000}},{"id":"C1","type":"cap","pins":[[10,0],[10,4]],"p":{"c":1e-6}},{"id":"G2","type":"gnd","pins":[[10,4]]}"#);
+        let r = pz(&c, "OUT", "V1", &SimOptions::default()).unwrap();
+        assert_eq!(r.poles.len(), 1);
+        assert!((r.poles[0].re + 1e3).abs() < 1e-6, "{:?}", r.poles);
+        assert!(r.zeros.is_empty(), "{:?}", r.zeros);
+        assert!(r.check < 1e-9);
+    }
+
+    #[test]
+    fn a_round_off_transfer_is_refused_in_words() {
+        let c = circuit(r#"{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"G1","type":"gnd","pins":[[0,4]]},
+            {"id":"R1","type":"res","pins":[[10,0],[10,4]],"p":{"r":1000}},{"id":"G2","type":"gnd","pins":[[10,4]]}"#);
+        let out = crate::noise::net_index(&c, "OUT").unwrap();
+        let m = message(&round_off_transfer(&c, "V1", out, 0, 3e-12, 1.0));
+        assert!(m.contains("The transfer from V1 to OUT is at round-off level (-230 dB"), "{m}");
+        assert!(m.contains("not shown") && !m.contains("did not converge"), "{m}");
+        // the floor is far below any response worth analysing
+        assert!(ROUND_OFF_FLOOR <= 1e-7);
+    }
+
+    #[test]
+    fn a_singular_pencil_is_told_apart_from_a_failed_iteration() {
+        // [[1, 0], [0, 0]] + s [[0, 0], [0, 0]] is singular at every shift: not a QR failure
+        let mut pat = Pattern::new();
+        let hs: Vec<usize> = (1..=2).map(|i| pat.entry(i, i)).collect();
+        let mut a = vec![0.0; pat.len()];
+        a[hs[0]] = 1.0;
+        let b = vec![0.0; pat.len()];
+        let p = Pencil { n: 2, pat, a, b };
+        assert_eq!(p.roots(&[0.0, 1.0, 2.0]).unwrap_err(), "singular");
     }
 
     #[test]
