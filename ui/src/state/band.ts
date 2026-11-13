@@ -115,6 +115,7 @@ function onCore(m: FromCore) {
     return;
   }
   if (m.t === 'loaded' || m.t === 'edited') {
+    const wasOk = engineOk;
     engineOk = m.info.engine === 'wasm' && !m.info.native;
     engineWhy = m.info.engine !== 'wasm' ? 'The band runs only on the WASM live engine (this circuit runs on the JS engine).' : m.info.native ? 'The band runs only on the WASM live engine, not the native one.' : '';
     if (!engineOk) spoil(engineWhy);
@@ -124,6 +125,9 @@ function onCore(m: FromCore) {
       newEpoch(s.doc, s.sampler);
     }
     lastAt = null;
+    // the band was switched on while the board ran natively: its reload on WASM is what makes the band possible, and its
+    // load was told to the band (newEpoch) before this message said the engine is WASM now
+    if (engineOk && !wasOk && bandOn.peek() && epoch && !run) void startRun();
     refresh();
   }
 }
