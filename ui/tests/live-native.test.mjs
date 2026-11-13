@@ -102,3 +102,32 @@ test('the scheme URL follows the platform', () => {
   assert.equal(nativeBase('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'tauri:'), 'bslive://localhost/');
   assert.equal(nativeBase('Mozilla/5.0 (X11; Linux x86_64)', 'tauri:'), 'bslive://localhost/');
 });
+
+test('a slice in one call: snapshots, time rows and the frame to show, which then costs no call', () => {
+  const ops = [];
+  // 2 nodes, 3 pin currents over 2 parts; 2 snapshots (t, nodeV, pins), 1 time row, then the frame and its offsets
+  const snaps = [1e-6, 1, 2, 0.1, 0.2, 0.3, 2e-6, 3, 4, 0.4, 0.5, 0.6];
+  const script = {
+    new: () => reply({}),
+    run: () => reply({ steps: 5, rejected: 0, tr: 3e-6, covered: 3e-6, busy: true, stopped: false, snaps: 2, snap_sim: 0.5e-6, trows: 1, diags: [], frame: true, t: 3e-6, dt: 1e-6, iters: 2, nv: 2, np: 3, nparts: 2, extra: {} }, { smp: [1e-6, 9], nums: [...snaps, 2.5e-6, 5, 6, 0.7, 0.8, 0.9, 0, 2, 3] }),
+    frame: () => reply({ t: 3e-6, dt: 1e-6, iters: 2, nv: 2, np: 3, nparts: 2, extra: {} }, { nums: [5, 6, 0.7, 0.8, 0.9, 0, 2, 3] }),
+    setDt: () => reply({}),
+  };
+  const { Engine } = nativeModule((op, body) => { ops.push([op, body]); return { buf: script[op](), sid: 1 }; });
+  const e = new Engine('{}');
+  const r = e.runSlice({ acc: 1e-5, chunk: 1e-6, maxMs: 8, snapSim: 0, snapHalf: 0.5e-6, maxSnaps: 4, frame: true, tRows: true });
+  assert.deepEqual(JSON.parse(ops[1][1]), [f64hex(1e-5), f64hex(1e-6), f64hex(8), f64hex(0), f64hex(0.5e-6), 4, true, true]);
+  assert.equal(r.steps, 5); assert.equal(r.t, 3e-6); assert.equal(r.busy, true); assert.equal(r.snapSim, 0.5e-6);
+  assert.deepEqual([...r.snaps.data], snaps);
+  assert.deepEqual([...r.snaps.offs], [0, 2, 3]);
+  assert.deepEqual([...r.trows], [2.5e-6]);
+  assert.equal(e.sampledLen(), 2);
+  // the frame came with the slice: no call until something else is asked
+  const f = e.frame();
+  assert.deepEqual([...f.nodeV], [5, 6]); assert.deepEqual([...f.pinIFlat], [0.7, 0.8, 0.9]);
+  e.frame();
+  assert.equal(ops.filter(o => o[0] === 'frame').length, 0);
+  e.setDt(1e-6);
+  e.frame();
+  assert.equal(ops.filter(o => o[0] === 'frame').length, 1, 'after another call the frame is asked again');
+});

@@ -9,6 +9,10 @@
 // every float as the hex string of its bits; reply = u32 LE header length | header JSON | padding to 8 | f64 LE:
 // scope rows (smp), logic edges (lg), digital edges (dg triples), the call's own numbers (n). Every reply drains what
 // the engine collected, kept here so sampledLen / takeSamples / takeLogic / takeDigital / takeLogs cost no call.
+//
+// Round trips: a call to the app costs far more than a WASM call (measured in the real exe with
+// tools/qa/live-native-exe.mjs), so the live loop does a whole slice in one call (`runSlice`: the advances, the scope
+// rows, the playhead's frame copies and the frame to show) and frame() answers from that reply until the next call.
 
 const dv = new DataView(new ArrayBuffer(8));
 /** A float as the hex string of its bits: exact through serde_json, whose float parser can be one unit off. */
@@ -66,8 +70,11 @@ export function xhrTransport(base: string): Transport {
   };
 }
 
-/** Time spent in calls: wall ms in the transport (round trips) and in the engine's own advance (from its reports). */
-export const nativeStats = { calls: 0, rttMs: 0, advMs: 0, advRttMs: 0, steps: 0, ioErrors: 0 };
+/** Time spent in calls: wall ms in the transport (round trips) and in the engine's own advance (from its reports);
+ *  per operation: calls, wall ms, ms inside the engine (the reply's `us`), kB answered. The QA tools read it from the
+ *  live worker (self.__bsNativeStats). */
+export const nativeStats = { calls: 0, rttMs: 0, advMs: 0, advRttMs: 0, steps: 0, ioErrors: 0, ops: {} as Record<string, { n: number; ms: number; engMs: number; kb: number }> };
+try { (globalThis as any).__bsNativeStats = nativeStats; } catch { /* no global */ }
 
 /** The `Engine` class of a WASM-package look-alike over a transport (pass it to `new WasmEngine(mod)`). */
 export function nativeModule(t: Transport): { Engine: new (json: string) => any; native: true } {
@@ -79,6 +86,8 @@ export function nativeModule(t: Transport): { Engine: new (json: string) => any;
     private dg: { t: number[]; ch: number[]; value: number[] } = { t: [], ch: [], value: [] };
     private logs: { t: number; part: string; text: string }[] = [];
     private nop: any = null;
+    /** this.f is the engine's current frame (no call since the reply it came from changed the engine) */
+    private fresh = false;
     // the frame object, refilled per call like the WASM one
     private f: any = { t: 0, dt: 0, iters: 0, nodeV: new Float64Array(0), pinI: new Float64Array(0), pinIFlat: new Float64Array(0), pinOffsets: new Uint32Array(1), extra: {} };
 
@@ -90,10 +99,14 @@ export function nativeModule(t: Transport): { Engine: new (json: string) => any;
 
     private call(op: string, body: string): Decoded {
       const t0 = performance.now();
+      this.fresh = false;
       const { buf, sid } = t(op, body, this.sid);
-      nativeStats.calls++; nativeStats.rttMs += performance.now() - t0;
+      const ms = performance.now() - t0;
+      nativeStats.calls++; nativeStats.rttMs += ms;
       if (sid) this.sid = sid;
       const r = decodeReply(buf);
+      const st = nativeStats.ops[op] ??= { n: 0, ms: 0, engMs: 0, kb: 0 };
+      st.n++; st.ms += ms; st.engMs += (Number(r.head.us) || 0) / 1000; st.kb += buf.byteLength / 1024;
       if (r.smp.length) { this.smp.push(r.smp.slice()); this.smpLen += r.smp.length; }
       for (let k = 0; k < r.lg.length; k++) this.lg.push(r.lg[k]);
       for (let k = 0; k + 2 < r.dg.length; k += 3) { this.dg.t.push(r.dg[k]); this.dg.ch.push(r.dg[k + 1]); this.dg.value.push(r.dg[k + 2]); }
@@ -112,17 +125,40 @@ export function nativeModule(t: Transport): { Engine: new (json: string) => any;
       return { steps: h.steps, rejected: h.rejected, t: h.t, advanced: h.advanced, budget_hit: h.budget_hit, wall_ms: h.wall_ms, stopped: h.stopped, diags: h.diags ?? [] };
     }
     setDt(dt: number) { this.args('setDt', [f64hex(dt)]); }
-    frame() {
-      const r = this.must('frame', []), h = r.head, f = this.f;
+    /** The frame numbers of a reply (from `at` in its own numbers) into this.f. */
+    private keepFrame(r: Decoded, at: number) {
+      const h = r.head, f = this.f, n = r.nums;
       const nv = h.nv | 0, np = h.np | 0, nparts = h.nparts | 0;
       if (f.nodeV.length !== nv) f.nodeV = new Float64Array(nv);
-      f.nodeV.set(r.nums.subarray(0, nv));
+      f.nodeV.set(n.subarray(at, at + nv));
       if (f.pinIFlat.length !== np) { f.pinIFlat = new Float64Array(np); f.pinI = f.pinIFlat; }
-      f.pinIFlat.set(r.nums.subarray(nv, nv + np));
+      f.pinIFlat.set(n.subarray(at + nv, at + nv + np));
       if (f.pinOffsets.length !== nparts + 1) f.pinOffsets = new Uint32Array(nparts + 1);
-      for (let k = 0; k <= nparts; k++) f.pinOffsets[k] = r.nums[nv + np + k];
+      for (let k = 0; k <= nparts; k++) f.pinOffsets[k] = n[at + nv + np + k];
       f.t = h.t; f.dt = h.dt; f.iters = h.iters; f.extra = h.extra ?? {};
-      return f;
+      this.fresh = true;
+    }
+    frame() {
+      if (this.fresh) return this.f;
+      this.keepFrame(this.must('frame', []), 0);
+      return this.f;
+    }
+    /** One slice of the live loop in one call (bs_live `run`): advance in chunks of `chunk` until `acc` is covered or
+     *  `maxMs` is used; the rows and edges come with it; `snaps` whole frames (t, nodeV, pins in engine order) for the
+     *  playhead, `offs` the engine's pin offsets; with `frame` the frame to show (frame() then costs no call). */
+    runSlice(o: { acc: number; chunk: number; maxMs: number; snapSim: number; snapHalf: number; maxSnaps: number; frame: boolean; tRows: boolean }) {
+      const t0 = performance.now();
+      const r = this.args('run', [f64hex(o.acc), f64hex(o.chunk), f64hex(o.maxMs), f64hex(o.snapSim), f64hex(o.snapHalf), fx(o.maxSnaps), !!o.frame, !!o.tRows]);
+      const h = r.head;
+      if (!h.ok) throw engineError(h);
+      nativeStats.advRttMs += performance.now() - t0; nativeStats.steps += Number(h.steps) || 0;
+      const nv = h.nv | 0, np = h.np | 0, nparts = h.nparts | 0, k = h.snaps | 0, rec = 1 + nv + np;
+      const data = r.nums.slice(0, k * rec), at = k * rec + (h.trows | 0);
+      const trows = r.nums.slice(k * rec, at);
+      let offs: Float64Array;
+      if (h.frame) { this.keepFrame(r, at); offs = r.nums.slice(at + nv + np, at + nv + np + nparts + 1); }
+      else offs = r.nums.slice(at, at + nparts + 1);
+      return { steps: Number(h.steps) || 0, t: Number(h.tr), busy: !!h.busy, stopped: !!h.stopped, diags: h.diags ?? [], snapSim: Number(h.snap_sim), snaps: { n: k, nv, np, data, offs }, trows };
     }
     sample(nets: ArrayLike<number>, parts: ArrayLike<number>, out: Float64Array) {
       const r = this.must('sample', [Array.from(nets), Array.from(parts)]);

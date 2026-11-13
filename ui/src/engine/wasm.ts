@@ -292,13 +292,7 @@ export class WasmEngine implements LiveEngine {
     const nv: Float64Array | undefined = f?.nodeV;
     const nodeV = alloc(nv ? nv.length : 0);
     if (nv) nodeV.set(nv);
-    const flat: Float64Array = f?.pinIFlat, off: Uint32Array = f?.pinOffsets;
-    for (let i = 0; i < this.map.length; i++) {
-      const k = this.map[i], a = pinOff[i], b = pinOff[i + 1];
-      if (k < 0 || !flat || !off) { pins.fill(0, a, b); continue; }
-      const s = off[k], e = off[k + 1] ?? s;
-      for (let j = 0; j < b - a; j++) pins[a + j] = s + j < e ? flat[s + j] : 0;
-    }
+    this.mapPins(f?.pinIFlat, f?.pinOffsets, pins, pinOff);
     if (f && typeof f.dt === 'number' && f.dt > 0) this._dt = f.dt;
     if (f && typeof f.iters === 'number') this.iters = f.iters;
     let extra: Record<string, Record<string, number>> | null = null;
@@ -306,6 +300,41 @@ export class WasmEngine implements LiveEngine {
     return { t: f?.t ?? this.tNow, dt: this._dt, iters: this.iters, nodeV, extra };
   }
 
+
+  /** Engine-order pin currents (flat + offsets) into doc order (pins[pinOff[i] + j], 0 where the engine has none). */
+  mapPins(flat: ArrayLike<number> | undefined, off: ArrayLike<number> | undefined, pins: Float64Array, pinOff: Int32Array, base = 0) {
+    for (let i = 0; i < this.map.length; i++) {
+      const k = this.map[i], a = pinOff[i], b = pinOff[i + 1];
+      if (k < 0 || !flat || !off) { pins.fill(0, a, b); continue; }
+      const s = off[k], e = off[k + 1] ?? s;
+      for (let j = 0; j < b - a; j++) pins[a + j] = s + j < e ? flat[base + s + j] : 0;
+    }
+  }
+
+  /** The native engine (engine/live/native.ts) runs a whole slice of the live loop in one call. */
+  canRunSlice(): boolean { return !!this.eng && typeof this.eng.runSlice === 'function'; }
+  /** One slice on the native engine (see native.ts runSlice); the same bookkeeping as advance(). */
+  runSlice(o: { acc: number; chunk: number; maxMs: number; snapSim: number; snapHalf: number; maxSnaps: number; frame: boolean; tRows: boolean }): AdvanceReport & { busy: boolean; snapSim: number; snaps: { n: number; nv: number; np: number; data: Float64Array; offs: Float64Array }; trows: Float64Array } {
+    const t0 = performance.now(), t1 = this.tNow;
+    const out = { steps: 0, simTime: 0, wallMs: 0, diags: [] as Diag[], halted: false, busy: false, snapSim: o.snapSim, snaps: { n: 0, nv: 0, np: 0, data: new Float64Array(0), offs: new Float64Array(0) }, trows: new Float64Array(0) };
+    if (!this.eng || !this.ok) { out.halted = true; return out; }
+    try {
+      const r = this.eng.runSlice(o);
+      out.steps = r.steps; this.tNow = r.t; out.busy = r.busy; out.snapSim = r.snapSim; out.snaps = r.snaps; out.trows = r.trows;
+      if (Array.isArray(r.diags)) out.diags.push(...r.diags.map(asDiag));
+      if (r.stopped) out.halted = true;
+    } catch (e) {
+      out.diags.push(...toDiags(e));
+      out.halted = true;
+    }
+    this.stale = true;
+    if (!this.lazy) try { this.pull(); } catch (e) { out.diags.push(...toDiags(e)); out.halted = true; }
+    out.simTime = this.tNow - t1;
+    out.wallMs = performance.now() - t0;
+    if (out.steps > 0) this.usPerStep = 0.7 * this.usPerStep + 0.3 * ((out.wallMs * 1000) / out.steps);
+    if (out.halted || out.diags.some(d => d.severity === 'error')) { out.halted = true; this.ok = false; }
+    return out;
+  }
 
   advance(simSec: number, maxMs: number): AdvanceReport {
     const rep: AdvanceReport = { steps: 0, simTime: 0, wallMs: 0, diags: [] };
