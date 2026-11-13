@@ -282,9 +282,11 @@ mod imp {
     }
 
     fn bad(key: &str, analysis: &str, fix: &str) -> Vec<DiagJson> {
+        // `source`, `output` and `at` are names (a source id, a net, a break point), not numbers
+        let what = if matches!(key, "source" | "output" | "at") { "is missing" } else { "is missing or not a number" };
         vec![DiagJson::error(
             "E_PARAM",
-            format!("The {analysis} analysis needs parameter `{key}`, which is missing or not a number."),
+            format!("The {analysis} analysis needs parameter `{key}`, which {what}."),
             fix.to_string(),
         )]
     }
@@ -596,6 +598,11 @@ mod tests {
         for r in ["off", "on"] {
             super::simulate(RC, "op", &json!({ "rescue": r })).unwrap_or_else(|d| panic!("rescue {r}: {d:?}"));
         }
+        // a missing name parameter is not "not a number" (output, at); a missing number parameter still says so
+        let e = super::simulate(RC, "pz", &json!({})).expect_err("pz without output");
+        assert!(e[0].message.contains("`output`, which is missing.") && !e[0].message.contains("number"), "{}", e[0].message);
+        let e = super::simulate(RC, "dc", &json!({ "source": "V1" })).expect_err("dc without start");
+        assert!(e[0].message.contains("`start`, which is missing or not a number"), "{}", e[0].message);
         let e = super::simulate(RC, "op", &json!({ "rescue": "maybe" })).expect_err("rescue maybe");
         assert_eq!(e[0].code, "E_PARAM");
         // `predictor` (`--predictor`, the app's Simulate menu): the Newton predictor, true / false or on / off
