@@ -694,7 +694,9 @@ onChange(e => {
 // A probe placed or deleted (P / Add to scope / Delete) while a result is on screen: the plot follows at once, read
 // from the result when it kept every signal, else by running again when the last run was quick (< 2 s).
 // (compared by content: an edit may copy the document, and with it the probe list)
-const probeKey = () => JSON.stringify(root.peek().probes ?? []);
+// (what the probes read, not how they show: a probe's own name, colour, tag place or schematic value changes no trace and
+// runs nothing again: engine/probeName.ts)
+const probeKey = () => JSON.stringify((root.peek().probes ?? []).map(({ name: _n, color: _c, tag: _t, value: _v, ...p }) => p));
 let probesSeen = probeKey();
 onChange(e => {
   if (e.kind === 'load') { probesSeen = probeKey(); return; }

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { signal, effect, computed } from '@preact/signals';
 import * as S from '../state/sim';
 import { activeDoc, onChange } from '../state/circuit';
+import { shownName } from '../engine/probeName';
 import { showToast } from '../state/ui';
 import { valueAt, forEachEdge, edgesOf, digital, type DigitalTrace } from './digital';
 import { fmtBus } from './buses';
@@ -192,7 +193,8 @@ export function LogicAnalyzer(props: { class?: string }) {
       const traces = allTraces().filter(t => !prefs[t.name]?.hidden);
       const decs = runDecoders(S.time.peek());
       matchSet = new Set(logicFind.peek().trim() ? searchAnns(decs.flatMap(dd => dd.anns), logicFind.peek(), fmt) : []);
-      const labelOf = (t: DigitalTrace) => prefs[t.name]?.label || t.name;
+      // (a probed net's channel reads as its probe's own name, when it has one: engine/probeName.ts)
+      const labelOf = (t: DigitalTrace) => prefs[t.name]?.label || (t.group === 'net' ? shownName(t.name, S.traces.peek().probes) : t.name);
       const colorOf = (t: DigitalTrace) => { const p = prefs[t.name]?.color; if (!p) return ''; const m = /^var\((--[\w-]+)\)$/.exec(p); return m ? th.sw[SWATCH_VARS.indexOf(m[1])] || '' : p; };
       ctx.font = `500 11px ${th.font}`;
       const NW = nameW.current = Math.min(Math.max(110, ...traces.map(t => ctx.measureText(labelOf(t)).width + 70), ...decs.flatMap(dd => dd.tracks.map(n => ctx.measureText(n).width + 24))), Math.max(110, W * 0.4));

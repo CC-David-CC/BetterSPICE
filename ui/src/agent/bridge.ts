@@ -18,7 +18,8 @@ import * as D from './desktop';
 import { flatten, hasSheets, withAuxLabels } from '../editor/flatten';
 import { sampleEnergy } from '../state/energy';
 import './desktop-shell'; // recent files, Explorer opens, close prompt, About versions (desktop)
-import type { Pt } from '../engine/types';
+import type { Pt, BscProbe } from '../engine/types';
+import { probeName } from '../engine/probeName';
 import { evalAll, type MData, type MeasureDef } from '../panels/measure/measure';
 import { autoStepOf } from '../panels/analysis/autoStepDoc';
 import { loopSummary, loopToJson } from '../panels/analysis/loopGain';
@@ -256,10 +257,37 @@ function measureData(r: Json): MData | null {
 }
 const savedDefs = (): MeasureDef[] => { const m = C.root.peek().measurements; return Array.isArray(m) ? m.filter((x: Json) => x && typeof x.name === 'string' && typeof x.kind === 'string') : []; };
 /** `{results, allPass}` of measurement definitions on the last simulate result. */
-function evaluateNamed(defs: MeasureDef[]): Json {
+/** The last result with every probe's signal also under the probe's names (its own and the automatic one, as the views
+ *  show them: engine/probeName.ts), so get_waveform and measure take "Gate drive" or "V OUT" as well as V(OUT). A run of
+ *  the engine names its signals V(net) / I(part); the probe's series is read out of them as the plot reads it (pickProbes,
+ *  ngspice names, a difference probe as V(at) minus V(ref)). */
+async function probeAliased(result: Json): Promise<Json> {
+  const series: any[] = Array.isArray(result?.series) ? result.series : [];
+  if (!series.length) return result;
+  const AD = await import('../shell/adapters');
+  const d = AD.analysisDoc().doc;
+  if (!d.probes.length) return result;
+  const P = await import('../panels/analysis/probed');
+  const map = await AD.analysisNetMap();
+  const have = new Set(series.map(x => String(x.name).toLowerCase()));
+  const extra: any[] = [];
+  const add = (p: BscProbe, mk: (name: string) => any) => {
+    for (const n of [probeName(p), p.label]) if (!have.has(n.toLowerCase())) { have.add(n.toLowerCase()); extra.push(mk(n)); }
+  };
+  if (Array.isArray(result.f) && series[0]?.mag_db) {
+    const { out } = P.pickBodeProbes(series.map(x => ({ name: x.name, magDb: Float64Array.from(x.mag_db), phaseDeg: Float64Array.from(x.phase_deg) })), result.f, d.probes, d, map);
+    for (const o of out) { const p = d.probes.find(q => q.label === o.name); if (p) add(p, n => ({ name: n, probe: p.label, mag_db: Array.from(o.magDb), phase_deg: Array.from(o.phaseDeg) })); }
+  } else if (Array.isArray(result.t) && series[0]?.values) {
+    const { out } = P.pickProbes(series.map(x => ({ name: x.name, unit: x.unit ?? '', values: x.values })), result.t.length, d.probes, d, map);
+    for (const o of out) { const p = d.probes.find(q => q.label === o.name); if (p) add(p, n => ({ name: n, probe: p.label, unit: o.unit, values: Array.from(o.values) })); }
+  }
+  return extra.length ? { ...result, series: [...series, ...extra] } : result;
+}
+
+async function evaluateNamed(defs: MeasureDef[]): Promise<Json> {
   const last = lastSimulation.peek();
   if (!last) throw new RpcError(E_TOOL, 'No simulation results yet: call simulate first.');
-  const data = measureData(last.result);
+  const data = measureData(await probeAliased(last.result));
   if (!data) throw new RpcError(E_TOOL, `The last ${last.analysis} run has nothing to measure.`);
   const results = evalAll(defs, data);
   return { results, allPass: results.every(r => r.pass !== false) };
@@ -496,9 +524,9 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     if (np) return { analysis, ...np, diags: result?.diags || [] };
     return { analysis, signals: series, points: (result?.t || result?.f || []).length, measurements: measure(result), diags: result?.diags || [] };
   },
-  get_measurements(p) {
+  async get_measurements(p) {
     const last = lastSimulation.peek();
-    const out: Json = { live: { t: S.time.peek(), probes: liveProbes() }, last: last ? { analysis: last.analysis, measurements: measure(last.result, p.names) } : null };
+    const out: Json = { live: { t: S.time.peek(), probes: liveProbes() }, last: last ? { analysis: last.analysis, measurements: measure(Array.isArray(p.names) ? await probeAliased(last.result) : last.result, p.names) } : null };
     // names the last run does not have came back as an empty object without a word (same as headless MCP now)
     if (last && Array.isArray(p.names)) {
       const have = Object.keys(out.last.measurements).map(k => k.toLowerCase());
@@ -507,7 +535,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     }
     // the circuit's saved named measurements with PASS / FAIL, when there are any and the last run has data for them
     const defs = savedDefs();
-    if (last && defs.length) { try { const n = evaluateNamed(defs); out.named = n.results; out.allPass = n.allPass; } catch { /* the last run has nothing to measure */ } }
+    if (last && defs.length) { try { const n = await evaluateNamed(defs); out.named = n.results; out.allPass = n.allPass; } catch { /* the last run has nothing to measure */ } }
     return out;
   },
   measure(p, author) {
@@ -558,11 +586,12 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     if (!r || r.kind !== 'tol') throw new RpcError(E_TOOL, 'The tolerance analysis did not finish.');
     return { ...TOL.reportJson(r.tol), analysis: base };
   },
-  get_waveform(p) {
+  async get_waveform(p) {
     const last = lastSimulation.peek();
     if (!last) throw new RpcError(E_TOOL, 'No simulation results yet: call simulate first.');
     const name = String(need(p.name, 'name'));
-    const series: any[] = last.result?.series || [];
+    // (a probe's own name or its automatic one finds its signal too)
+    const series: any[] = (await probeAliased(last.result))?.series || [];
     const s = series.find(x => String(x.name).toLowerCase() === name.toLowerCase());
     if (!s) throw new RpcError(E_TOOL, `No signal "${name}" in the last ${last.analysis} run. Signals: ${series.map(x => x.name).join(', ')}.`);
     const x: number[] = last.result.t || last.result.f || [];

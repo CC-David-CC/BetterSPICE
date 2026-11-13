@@ -7,7 +7,7 @@ import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { partNum } from '@/engine/format';
 import { downloadText, csvField, saveUserFile } from '@/shell/files';
-import { WaveView, type Pane } from './WaveView';
+import { WaveView, cssColour, type Pane } from './WaveView';
 import { AN_DRAG, parseDrop, selTraces, plotHot, anDragging, listHover } from './waveLink';
 import { SignalList, allPick, pickedNames, signalColour, MAX_PLOT, type SigItem } from './SignalList';
 import { TolView } from './TolView';
@@ -29,7 +29,7 @@ import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, an
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { runPhase } from '@/state/runPhase';
 import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
-import { existingProbe } from '@/editor/menu';
+import { existingProbe, renameProbeInline } from '@/editor/menu';
 import { OpOnSchematicToggle } from '@/editor/OpToggle';
 import { tranReadoutInfo, sameCircuit } from './tranReadout';
 import { placeTraces, planCustom, seedFromPlans, moveToPane, removePaneAt, type Placement, type PaneChoice } from './panes';
@@ -47,6 +47,10 @@ import { windowIdx, type TraceStats } from '@/panels/scope/trace-stats';
 import { rangeMinMax, interpAt } from './decimate';
 import { prettyNetText } from '@/editor/netname';
 import { root, doc, applyOps, probeId, setTool } from '@/state/circuit';
+import { traceProbes, probeColoured } from '@/shell/adapters';
+import { shownName, probeOfTrace, customName, probeByName, wordName } from '@/engine/probeName';
+import { setSignalAlias } from '@/panels/measure/measure';
+import { renameProbe } from '@/state/probeNames';
 import { summarizeEngineError } from './engineError';
 import { modelDiags } from '@/state/modelDiags';
 import { NotesChip, noteLines } from './NotesChip';
@@ -87,8 +91,15 @@ function EngineErrorBox({ message }: { message: string }) {
   );
 }
 
-/** User-facing name of a result name: engine names of unnamed nets ("V(N@4,2)") read as the net ("V(C1 pin 2)"). */
-export const prettyName = (name: string) => prettyNetText(name, root.peek());
+/** User-facing name of a result name: a probe's trace reads as the probe's own name when it has one ("Gate drive",
+ *  engine/probeName.ts), engine names of unnamed nets ("V(N@4,2)") read as the net ("V(C1 pin 2)"). */
+export const prettyName = (name: string) => { const s = shownName(name, traceProbes.peek()); return s !== name ? s : wordName(prettyNetText(name, root.peek())); };
+
+// a measurement's signal may be a probe's own name ("Output ripple"): it reads the probe's series
+setSignalAlias(n => probeByName(traceProbes.peek(), n)?.label);
+
+/** " (automatic name V OUT)" for a probe's trace with a name of its own, else "". */
+const autoHint = (name: string) => { const p = probeOfTrace(name, traceProbes.peek()); return p && customName(p) ? ` (automatic name ${p.label})` : ''; };
 
 /** `colours`: chosen trace colours by series name (the Analysis plot menu); both panes of a series share it. */
 export function bodePanes(b: BodeResult, colours?: Record<string, string>): Pane[] {
@@ -246,7 +257,10 @@ export function AnalysisView({ popout }: { popout?: number } = {}) {
 function AnalysisBody({ popout }: { popout?: number }) {
   // a Simulate transient in flight draws the run so far (live.ts) until its result comes
   const live = analysisBusy.value && analysisKind.value === 'tran' ? liveResult.value : null;
-  const r = live ?? analysisResult.value;
+  const r0 = live ?? analysisResult.value;
+  // every probed trace in its probe's colour as it is now (engine/probeName.ts): a colour changed after the run shows at once
+  const prs = traceProbes.value;
+  const r = useMemo(() => (r0 ? probeColoured(r0, prs, true) : r0), [r0, prs]);
   const [reset, setReset] = useState(0);
   const [zoom, setZoom] = useState<{ n: number; dir: 1 | -1 }>({ n: 0, dir: 1 });
   /** the x window the plot shows (null = the whole run), reported by the plot; statistics, the fixed scale and the CSV follow it */
@@ -269,6 +283,26 @@ function AnalysisBody({ popout }: { popout?: number }) {
   // a transient or DC run in "All signals": the signal list beside the plot chooses what is drawn
   const listWaves = all && (r?.kind === 'tran' || r?.kind === 'dc') && r.waves.all ? r.waves : null;
   const listMode = !!listWaves;
+  // "All signals": an engine signal a probe reads (the same samples, V(OUT) of probe "V OUT") is that probe's trace, under
+  // the probe's name and in its colour, word for word as the scope shows it; the engine name stays its key and hint
+  const sigProbe = useMemo(() => {
+    const m = new Map<string, Series>();
+    if (!r || (r.kind !== 'tran' && r.kind !== 'dc') || !r.waves.all) return m;
+    const same = (a: ArrayLike<number>, b: ArrayLike<number>) => {
+      if (a === b) return true;
+      if (a.length !== b.length || !a.length) return false;
+      for (let i = 0; i < Math.min(64, a.length); i++) if (a[i] !== b[i] && !(Number.isNaN(a[i]) && Number.isNaN(b[i]))) return false;
+      for (let i = Math.max(0, a.length - 64); i < a.length; i++) if (a[i] !== b[i] && !(Number.isNaN(a[i]) && Number.isNaN(b[i]))) return false;
+      return true;
+    };
+    const probed = r.waves.series.flatMap(s => { const p = probeOfTrace(s.name, prs); return p && p.label === s.name ? [{ s, kind: p.kind === 'i' ? 'I' : 'V' }] : []; });
+    for (const a of r.waves.all) {
+      const q = /^([VI])\(/.exec(a.name)?.[1];
+      const hit = probed.find(x => x.s.values === a.values) ?? (q ? probed.find(x => x.kind === q && same(x.s.values, a.values)) : undefined);
+      if (hit && !m.has(a.name) && ![...m.values()].includes(hit.s)) m.set(a.name, hit.s);
+    }
+    return m;
+  }, [r, prs]);
   const shown = useMemo(() => {
     if (!r || r.kind === 'op') return null;
     // "All signals" on a board-sized circuit is thousands of traces (seconds per redraw, an unreadable legend):
@@ -277,17 +311,17 @@ function AnalysisBody({ popout }: { popout?: number }) {
     if (r.kind === 'ac') return { ...r.bode, series: all && r.bode.all ? r.bode.all.filter(acLive).slice(0, ALL_CAP) : [...r.bode.series, ...refBode(references.value, r)] };
     if (listWaves) {
       const on = new Set(pickedNames(listWaves.all!, listWaves.series, pick));
-      return { ...listWaves, series: listWaves.all!.flatMap((s, i) => (on.has(s.name) ? [s.color ? s : { ...s, color: signalColour(i, dark) }] : [])).slice(0, MAX_PLOT) };
+      return { ...listWaves, series: listWaves.all!.flatMap((s, i) => (on.has(s.name) ? [s.color ? s : { ...s, color: sigProbe.get(s.name)?.color ?? signalColour(i, dark) }] : [])).slice(0, MAX_PLOT) };
     }
     return { ...r.waves, series: [...r.waves.series, ...refTraces(references.value, r)] };
-  }, [r, all, references.value, pick, dark]);
+  }, [r, all, references.value, pick, dark, sigProbe]);
   /** what a trace is called in the legend: its chosen name, else the pretty engine name. A Bode series keeps its |…| / ∠… wrapper. */
   const labelOf = (name: string) => {
     if (r?.kind === 'ac') {
       const m = /^([|∠])(.*?)\|?$/.exec(name);
       if (m) return ov.rename[m[2]] ? (m[1] === '|' ? `|${ov.rename[m[2]]}|` : `∠${ov.rename[m[2]]}`) : prettyName(name);
     }
-    return ov.rename[name] ?? prettyName(name);
+    return ov.rename[name] ?? prettyName(sigProbe.get(name)?.name ?? name);
   };
   const view = useMemo(() => {
     if (!r || !shown || !shown.series.length) return null;
@@ -321,7 +355,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
     }
     return { x, xUnit, xLog, panes, cols, empty, place, paneOf };
   }, [r, shown, ov, split, stacked, overlay, scaleMode, fitY, limits, scaleMode === 'fixed' || scaleMode === 'manual' ? vis : null]);
-  const sigItems: SigItem[] | null = useMemo(() => listWaves ? listWaves.all!.map(s => ({ name: s.name, label: labelOf(s.name), unit: s.unit, values: s.values })) : null, [listWaves, ov.rename]);
+  const sigItems: SigItem[] | null = useMemo(() => listWaves ? listWaves.all!.map(s => ({ name: s.name, label: labelOf(s.name), unit: s.unit, values: s.values })) : null, [listWaves, ov.rename, sigProbe, prs]);
   const allCount = r && r.kind !== 'op' ? (r.kind === 'ac' ? r.bode.all?.filter(acLive).length : r.waves.all?.length) : undefined;
   // only a result that kept every signal (all runs do now; an older one may not): the switch never starts a run
   const canAll = !!r && (((r.kind === 'tran' || r.kind === 'dc') && !!r.waves.all) || (r.kind === 'ac' && !!r.bode.all));
@@ -430,7 +464,12 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const withoutKey = (m: Record<string, string>, k: string) => { const o = { ...m }; delete o[k]; return o; };
   const menuActions = {
     toggleHidden: (n: string) => setOv(ok, { hidden: ov.hidden.includes(n) ? ov.hidden.filter(h => h !== n) : [...ov.hidden, n] }),
-    rename: (n: string, to: string) => { const nm = to.trim(); setOv(ok, { rename: !nm || nm === prettyName(n) ? withoutKey(ov.rename, n) : { ...ov.rename, [n]: nm } }); },
+    // a probe's trace: the probe gets the name (every view shows it at once: engine/probeName.ts); another trace: this plot only
+    rename: (n: string, to: string) => {
+      const nm = to.trim(), pr = doc.peek().probes.find(p => p.label === n);
+      if (pr) { renameProbe(pr, nm); if (ov.rename[n]) setOv(ok, { rename: withoutKey(ov.rename, n) }); return; }
+      setOv(ok, { rename: !nm || nm === prettyName(n) ? withoutKey(ov.rename, n) : { ...ov.rename, [n]: nm } });
+    },
     setColour: (n: string, c: string) => setOv(ok, { colour: c ? { ...ov.colour, [n]: c } : withoutKey(ov.colour, n) }),
     // (a trace added from the "+" list or by Alt+click leaves the run's next plots too; a circuit probe is only hidden here)
     remove: (n: string) => removeNames([n]),
@@ -465,8 +504,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const chipKind = !!r && (r.kind === 'tran' || r.kind === 'dc' || r.kind === 'step');
   const colourOf = new Map<string, string>();
   if (view) view.panes.forEach((p, pi) => {
-    p.series.forEach((x, si) => colourOf.set(x.name, x.color ?? `var(--tr${((si + pi * 3) % 6) + 1})`));
-    (p.series2 ?? []).forEach((x, si) => colourOf.set(x.name, x.color ?? `var(--tr${((p.series.length + si + pi * 3) % 6) + 1})`));
+    p.series.forEach((x, si) => colourOf.set(x.name, cssColour(x, si + pi * 3)));
+    (p.series2 ?? []).forEach((x, si) => colourOf.set(x.name, cssColour(x, p.series.length + si + pi * 3)));
   });
   const chipSeries: Series[] = chipKind && shown ? (shown as Waves).series.filter(x => !ov.removed.includes(x.name)) : [];
   // (a list with many plotted signals shows the charts without a chip per trace)
@@ -476,9 +515,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
     const name = labelOf(x.name), v = ph !== null && view ? interpAt(view.x, x.values, ph) : NaN;
     return [x, <TraceChip key={x.name} label={name} color={colourOf.get(x.name) ?? ov.colour[x.name] ?? `var(--tr${(k % 6) + 1})`} off={ov.hidden.includes(x.name)}
       value={isFinite(v) ? eng(v, x.unit, 4) : undefined}
-      title={`${name}: click to hide or show, right-click for options (remove, colour, rename${isTran ? ', move to a pane' : ''})${isTran ? '; drag onto a pane to move it' : ''}`} removeTitle={`Take ${name} off the plot`}
+      title={`${name}${autoHint(x.name)}: click to hide or show, right-click for options (remove, colour, rename${isTran ? ', move to a pane' : ''})${isTran ? '; drag onto a pane to move it' : ''}`} removeTitle={`Take ${name} off the plot`}
       drag={isTran ? { type: AN_DRAG, data: x.name } : undefined}
       onToggle={() => menuActions.toggleHidden(x.name)} onRemove={() => menuActions.remove(x.name)}
+      onRename={doc.peek().probes.some(p => p.label === x.name) ? (e => renameProbeInline(((e.target as Node).ownerDocument ?? document).body, e.clientX, e.clientY, x.name)) : undefined}
       onMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, only: x.name })}
       onEnter={() => { chipHover.current = x.name; hoverTrace(x.name); }} onLeave={() => { chipHover.current = null; hoverTrace(null); }} />] as const;
   }) : undefined;

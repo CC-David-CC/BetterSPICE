@@ -99,11 +99,19 @@ function noSignal(name: string | undefined, names: string[]): string {
   return `There is no signal "${name.trim()}" in this result${have.length ? ` (it has ${have.join(', ')})` : ''}.`;
 }
 
-/** Case-insensitive lookup. A bare net name ("OUT") also finds "V(OUT)". */
+/** Another name of a signal: a probe's own name ("Output ripple") -> the probe's automatic one ("V OUT"), which names its
+ *  series in a result (set by the Analysis view from the circuit's probes: engine/probeName.ts). */
+let signalAlias: ((name: string) => string | undefined) | null = null;
+export function setSignalAlias(f: ((name: string) => string | undefined) | null) { signalAlias = f; }
+
+/** Case-insensitive lookup. A bare net name ("OUT") also finds "V(OUT)"; a probe's own name finds the probe's series. */
 function find<T extends { name: string }>(list: T[], name: string | undefined): T | undefined {
   const n = (name ?? '').trim().toLowerCase();
   if (!n) return undefined;
-  return list.find(s => s.name.toLowerCase() === n) ?? list.find(s => s.name.toLowerCase() === `v(${n})`);
+  const hit = list.find(s => s.name.toLowerCase() === n) ?? list.find(s => s.name.toLowerCase() === `v(${n})`);
+  if (hit || !signalAlias) return hit;
+  const a = signalAlias((name ?? '').trim());
+  return a ? list.find(s => s.name === a) ?? list.find(s => s.name.toLowerCase() === a.toLowerCase()) : undefined;
 }
 
 /** Evaluate one definition. Never throws: a missing signal or an unmeasurable shape gives value null and a note. */

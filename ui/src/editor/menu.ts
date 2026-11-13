@@ -11,12 +11,14 @@ import { openNoteEditor } from './textedit';
 import { engv, engineValue, parseEng, TS } from '../engine/format';
 import { pkey, gndDomain, type BscPart, type BscProbe, type Pt } from '../engine/types';
 import { probePin } from '../engine/probe';
+import { probeName, customName } from '../engine/probeName';
+import { renameProbe } from '../state/probeNames';
 import { elementIds, labelId, wireId, freeDomain, renameDomainOps, isBlankSubckt } from './docops';
 import { showToast } from '../state/ui';
-import { netGroundDomain, netShortName } from './netname';
-import { pathPrefix } from './flatten';
 import { clickFuse, replaceFuse, resetAction, isOpenLive } from './fuseState';
 import { fuseValueKey } from './geometry';
+import { netGroundDomain, netShortName } from './netname';
+import { pathPrefix } from './flatten';
 import { quickKindOf } from '../panels/model/quick';
 import { openModuleDialog, showModulePins, watchModule, moduleTarget } from '../panels/modules/state';
 
@@ -126,10 +128,10 @@ export function editPartValue(host: HTMLElement, x: number, y: number, partId: s
  *  `state` is a bit mask (bit k-1 = switch k on). */
 export function toggleSwitch(id: string, at?: Pt): boolean {
   const part = C.doc.peek().parts.find(p => p.id === id);
-  if (part && part.type === 'sw' && /^dip\d+$/.test(part.variant || '') && at && part.pins.length >= 2) {
-    let k = 0, best = Infinity;
   // a blown fuse / tripped breaker: the click replaces / resets it (editor/fuseState.ts)
   if (part && part.type === 'fuse') return clickFuse(part);
+  if (part && part.type === 'sw' && /^dip\d+$/.test(part.variant || '') && at && part.pins.length >= 2) {
+    let k = 0, best = Infinity;
     for (let j = 0; 2 * j + 1 < part.pins.length; j++) {
       const [a, b] = [part.pins[2 * j], part.pins[2 * j + 1]];
       const d = Math.hypot(at[0] - (a[0] + b[0]) / 2, at[1] - (a[1] + b[1]) / 2);
@@ -214,10 +216,10 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
   const part = C.doc.peek().parts.find(p => p.id === partId);
   const items: Item[] = [
     ...(part && (part.type === 'switch' || (part.type === 'sw' && !/^(push_|dip)/.test(part.variant || '')) || clickAction(part)) ? [[part.type === 'encoder' ? 'Step one detent' : 'Toggle', 'Click', () => toggleSwitch(partId)] as Item] : []),
-    ...(part && part.type === 'gnd' ? groundItems(part, x, y) : []),
-    ...(part && MAIN_PARAM[part.type] ? [['Edit value…', 'Dbl-click value', () => editPartValue(host, x, y, partId)] as Item] : []),
     // Replace fuse / Reset breaker (always offered: a fuse that is not blown is simply fitted new)
     ...(part && resetAction(part) ? [[resetAction(part) as string, isOpenLive(part) ? 'Click' : '', () => replaceFuse(partId)] as Item] : []),
+    ...(part && part.type === 'gnd' ? groundItems(part, x, y) : []),
+    ...(part && MAIN_PARAM[part.type] ? [['Edit value…', 'Dbl-click value', () => editPartValue(host, x, y, partId)] as Item] : []),
     ...(part && part.type === 'vpwl' ? [['Edit points…', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; focusPwlTable(); }] as Item] : []),
     // a Subcircuit / IC without a model: draw its inside as a sheet (it opens in its own tab)
     ...(part && isBlankSubckt(part) ? [['Edit subcircuit', 'Dbl-click', () => editSubcircuit(partId)] as Item] : []),
@@ -341,9 +343,27 @@ export function showProbeMenu(host: HTMLElement, x: number, y: number, label: st
     [`${ck(tag === 'i')}Tag: current`, '', () => setProbeTag(p, 'i')],
     [`${ck(tag === 'vi')}Tag: voltage and current`, '', () => setProbeTag(p, 'vi')],
     ...(have === 'vi' ? (['v', 'i', 'vi'] as Quantity[]).map(q => [`${ck(scopeChoice(probes, p) === q)}Scope: ${QWORD[q]}`, '', () => setProbeScope(p, q)] as Item) : []),
+    ['Name…', 'Dbl-click', () => renameProbeInline(host, x, y, p.label)],
+    ...(p.tag !== undefined ? [['Tag back beside the probe', '', () => C.applyOps({ op: 'set', id: 'p:' + p.label, key: 'tag', value: undefined } as any, 'user', { summary: `${p.label} tag back beside its probe` })] as Item] : []),
     ['Delete', 'Del', () => C.applyOps({ op: 'del', ids: ['p:' + p.label, ...(companion(probes, p) ? ['p:' + companion(probes, p)!.label] : [])] })],
   ];
-  showMenu(host, x, y, p.label, items);
+  showMenu(host, x, y, probeName(p), items);
+}
+
+/** Name a probe in place (double-click its tag, or Name… in its menu): its own name, shown everywhere it appears
+ *  (engine/probeName.ts); empty = the automatic name. A name another probe shows gets a warning, it is still allowed. */
+export function renameProbeInline(host: HTMLElement, x: number, y: number, label: string) {
+  // (a sub-sheet's probe reads "S1/V OUT" in the scope: the open sheet knows it as "V OUT")
+  const p = probeByLabel(label) ?? (label.includes('/') ? probeByLabel(label.slice(label.lastIndexOf('/') + 1)) : undefined);
+  if (!p) return;
+  const pair = typeof p.pair === 'string' && p.pair ? C.doc.peek().probes.filter(q => q.pair === p.pair).length > 1 : false;
+  const strip = (s: string) => (pair ? s.replace(/^[VI] (?=\S)/, '') : s);
+  const own = customName(p);
+  inlineEdit(host, x, y, {
+    label: 'Probe name', value: own ? strip(own) : strip(p.label), placeholder: strip(p.label),
+    hint: `Enter to name it · empty for the automatic name ${strip(p.label)} · Esc to cancel`, validate: () => null,
+    onCommit: t => renameProbe(p, t.trim() === strip(p.label) ? '' : t),
+  });
 }
 
 /** Context menu of a drawing on the schematic (text, line, rectangle, ...): it had none. */

@@ -19,6 +19,8 @@ import * as D from '@/agent/desktop';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
 import { flatten, hasSheets, pathPrefix, withAuxLabels } from '@/editor/flatten';
 import type { BscProbe } from '@/engine/types';
+import { probeColour, probeName } from '@/engine/probeName';
+import { probeColoured } from '@/panels/analysis/probeColours';
 import { runTolerance, TolError } from '@/panels/analysis/toleranceRun';
 import { runNoisePz } from '@/panels/analysis/noisePz';
 import { runLoop } from '@/panels/analysis/loopGain';
@@ -45,7 +47,7 @@ export type Doc = BscDoc;
 export type Op = C.Op;
 export type Diag = EDiag;
 export interface Reading { v: number; i: number; p: number }
-export interface Trace { name: string; unit: string; color: string; values: Float64Array; dt: number; /** which scope pane shows it (probe.scope, 0 = first) */ scope: number }
+export interface Trace { name: string; /** the probe's name to show (its own, else the automatic one: engine/probeName.ts); `name` stays the key */ shown?: string; unit: string; color: string; values: Float64Array; dt: number; /** which scope pane shows it (probe.scope, 0 = first) */ scope: number }
 
 export const doc: Signal<Doc> = C.doc;
 export const selection: Signal<string[]> = C.selection;
@@ -141,9 +143,6 @@ export function readingOf(id: string): Reading | null {
 }
 export const frameSlow = S.frameSlow;
 
-const TRV = ['var(--tr1)', 'var(--tr2)', 'var(--tr3)', 'var(--tr4)', 'var(--tr5)', 'var(--tr6)'];
-/** A probe's trace colour: its own (scope menu > Colour), else by its order in the circuit. */
-const probeColour = (p: BscProbe, j: number) => { const c = (p as { color?: unknown }).color; return typeof c === 'string' && c ? c : TRV[j % TRV.length]; };
 /** Scope traces in time order, x relative to the newest sample (0 = now). */
 // The scope follows the display: at most one update per animation frame (coalesced), so the trace
 // scrolls smoothly instead of jumping at ~12 Hz.
@@ -172,7 +171,7 @@ export const scope = computed(() => {
   const w = rec.view(pieces, tEnd);
   const dtv = w.n > 1 ? (w.x[w.n - 1] - w.x[0]) / (w.n - 1) : tr.window;
   // (a probe member marked noScope is measured, and plotted by the analyses, but the live scope leaves it out)
-  const series: Trace[] = tr.probes.map((p, j) => (p.noScope === true ? null : ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: probeColour(p, j), values: w.v[j] ?? new Float64Array(w.n).fill(NaN), dt: dtv, scope: Math.max(0, Math.floor(Number(p.scope) || 0)) }))).filter((t): t is Trace => t !== null);
+  const series: Trace[] = tr.probes.map((p, j): Trace | null => (p.noScope === true ? null : ({ name: p.label, shown: probeName(p), unit: p.kind === 'i' ? 'A' : 'V', color: probeColour(p, j), values: w.v[j] ?? new Float64Array(w.n).fill(NaN), dt: dtv, scope: Math.max(0, Math.floor(Number(p.scope) || 0)) }))).filter((t): t is Trace => t !== null);
   // x keeps the newest sample at 0 (trigger, FFT and the logic analyzer use that); tEnd is the run time to show
   return { x: w.x, series, window: tr.window, tEnd };
 });
@@ -250,19 +249,22 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
 }
 
 /** A probed trace takes its probe's colour, the one on the schematic's tag and in the scope (the probe's own, else its
- *  place in the engine's probe list). The Analysis view otherwise colours by the order of the traces in each pane, so in
- *  split panes `I R1` could be blue there and green on its tag. A colour the user set in the view still wins (the view
- *  applies it on top); signals that are no probe (`all`) keep the view's order colours. */
+ *  place in the engine's probe list): in every analysis (transient, DC, AC / Bode both panes, FFT, parameter step).
+ *  The Analysis view otherwise colours by the order of the traces in each pane, so `I R1` could be blue there and green
+ *  on its tag. A parameter step draws every value of a probe in the probe's colour, later values a shade lighter toward
+ *  the background (Series.shade). A colour the user set in the view still wins (the view applies it on top); signals
+ *  that are no probe (`all`, cross-probed traces) keep the view's order colours. */
 export function withProbeColours(r: AnalysisResult): AnalysisResult {
-  if (r.kind === 'ac' || r.kind === 'op') return r;
-  const probes = S.traces.peek().probes;
-  if (!probes.length) return r;
-  const by = new Map<string, string>();
-  probes.forEach((p, j) => { if (!by.has(p.label)) by.set(p.label, probeColour(p, j)); });
-  let changed = false;
-  const series = r.waves.series.map(s => { const c = s.color ? undefined : by.get(s.name); if (!c) return s; changed = true; return { ...s, color: c }; });
-  return changed ? { ...r, waves: { ...r.waves, series } } : r;
+  if (r.kind === 'op') return r;
+  const live = S.traces.peek().probes;
+  return probeColoured(r, live.length ? live : analysisDoc().doc.probes);
 }
+
+/** The probes as the views know them: the engine's list (the whole design, root first), else the open sheet's. Changes
+ *  only when a probe does (added, removed, named, coloured), not with every sample. */
+export const traceProbes = computed(() => { const l = S.traces.value.probes; return l.length ? l : C.root.value.probes; });
+
+export { probeColoured };
 
 /** A DC sweep with a negative step (5 V down to 0 V) comes back with x descending; the plot, its zoom, cursors and
  *  statistics search x as an ascending axis (binary search), so they drew nothing. The samples are put in ascending x

@@ -36,6 +36,10 @@ export interface BscProbe {
   part?: string;
   /** i: the pin of a multi-pin part whose current is read (index in the part's pin order); 0 when left out */
   pin?: number;
+  /** the user's own name, shown instead of `label` everywhere (engine/probeName.ts); absent = the automatic name */
+  name?: string;
+  /** the probe's trace colour, stored when it is made (engine/probeName.ts) */
+  color?: string;
   [k: string]: unknown;
 }
 
@@ -150,13 +154,13 @@ export interface LiveEngine {
   frame(): Frame;
   /** Live parameter change without restart. Returns a Diag on invalid key/value. */
   setParam(id: string, key: string, value: unknown): Diag | null;
+  /** A slider dragged while running: the number moves to `value` linearly over the simulated time since the drag's
+   *  previous value (firstSpan s for the first, at most maxSpan s) instead of jumping. Engines without it set it outright. */
+  rampParam?(id: string, key: string, value: number, firstSpan: number, maxSpan: number): Diag | null;
   /** Text typed into the Console for a part that takes it (a USB-UART bridge sends it on TXD). */
   sendText?(id: string, text: string): Diag | null;
   /** Topology edit: rebuild, keep state where nets / parts survive. */
   edit(doc: BscDoc): Diag[];
-  /** A slider dragged while running: the number moves to `value` linearly over the simulated time since the drag's
-   *  previous value (firstSpan s for the first, at most maxSpan s) instead of jumping. Engines without it set it outright. */
-  rampParam?(id: string, key: string, value: number, firstSpan: number, maxSpan: number): Diag | null;
   /** Current timestep in seconds. */
   dt(): number;
   /** Change the live max step (s) without a reload; load / edit restore the circuit's own sim.dt. */

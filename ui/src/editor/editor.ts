@@ -2,6 +2,7 @@
 // Redraws only when something changed; while simulating it animates at display rate.
 import { isPrimary, tagMembers } from '../engine/probepair';
 import { probePin } from '../engine/probe';
+import { probeName } from '../engine/probeName';
 import { effect, signal } from '@preact/signals';
 import type { BscDoc, BscPart, BscProbe, Diag, Pt } from '../engine/types';
 import { pkey, sheetPinAt, gndDomain } from '../engine/types';
@@ -29,10 +30,10 @@ import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
 import { DotLayer, fillDyn, type DotSegs } from './dotsgl';
 import { FrameDamage } from './damage';
-import { showProbeMenu, showPartMenu, pinCurrentProbe, showNetMenu, showCanvasMenu, showGraphicMenu, editGraphicText, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
+import { showProbeMenu, showPartMenu, pinCurrentProbe, showNetMenu, showCanvasMenu, showGraphicMenu, editGraphicText, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, renameProbeInline, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
 import { showModulePins } from '../panels/modules/state';
-import { netName, netShortName, prettyNetText } from './netname';
 import { fusePop } from './fuseState';
+import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 import { openNoteEditor, editingNote, setTextEditView } from './textedit';
 import { voltPacked, packedCss, dotSpeed, DOT_CAP, dotBin, binLevel, dotShape, DOT_SPACING, DOT_BINS, DOT_INK_DARK, DOT_INK_LIGHT, I_MIN, ZERO_DARK, ZERO_LIGHT } from './looks';
@@ -1056,9 +1057,9 @@ export class Editor {
       pinCols.length = 0;
       for (let k = 0; k < pins.length; k++) pinCols.push(this.vcol(vXY(pins[k][0], pins[k][1])));
       if (f && g.idx < f.pinI.length) g.s.live = { i: f.pinI[g.idx]?.[0], pinI: f.pinI[g.idx], pinV: g.s.type === 'mcu' ? pins.map((q: [number, number]) => vXY(q[0], q[1])) : undefined, extra: f.extra?.[g.part.id], t: f.t };
-      ctx.save();
       // a blown fuse / tripped breaker or PPTC draws open (editor/fuseState.ts)
       if (g.part.type === 'fuse' || g.part.type === 'pptc') g.s.pop = fusePop(g.part, f && g.idx < f.pinI.length ? f.extra?.[g.part.id] as Record<string, number> | undefined : undefined);
+      ctx.save();
       ctx.transform(g.m[0], g.m[1], g.m[2], g.m[3], g.m[4], g.m[5]);
       drawSymbol(this.pen, g.def, g.s);
       ctx.restore();
@@ -1190,7 +1191,8 @@ export class Editor {
       const showV = p.value === true && prim;
       const reads = prim ? tagMembers(doc.probes, p) : [p];
       // a voltage and current pair reads as one probe: its tag shows the shared name ("R1"), not the first member's "I R1"
-      const tagName = reads.length > 1 ? p.label.replace(/^[VI] (?=\S)/, '') : p.label;
+      // (the probe's own name when it has one: engine/probeName.ts)
+      const tagName = reads.length > 1 ? probeName(p).replace(/^[VI] (?=\S)/, '') : probeName(p);
       const valText = showV ? reads.map(m => { const u = m.kind === 'i' ? 'A' : 'V', x = rf ? S.probeValue(m, rf, doc) : NaN; return isFinite(x) ? eng(S.floored(x, u), u) : '–'; }).join('  ') : '–';
       const vw = showV ? Math.max(valW, Math.ceil(ctx.measureText(valText).width) + 10) : 0;
       const id = 'p:' + p.label;
@@ -2256,12 +2258,12 @@ export class Editor {
     if (t.kind === 'wire') { this.wireStart = null; this.markDirty(); return; }
     // placing: the double-click only dropped a part (it must not open the model dialog of the new part)
     if (t.kind === 'place') return;
-    // double-click a probe tag the user placed: back to its automatic place beside the probe
+    // double-click a probe tag: name the probe (a tag the user placed goes back beside its probe from the probe's menu)
     {
       const [wx, wy] = this.toWorld(sx, sy);
       const th = this.probeHits.find(ph => ph.tag && wx >= ph.r[0] && wx <= ph.r[2] && wy >= ph.r[1] && wy <= ph.r[3]);
       const pr = th ? C.doc.peek().probes.find(q => q.label === th.label) : undefined;
-      if (pr) { if (pr.tag !== undefined) C.applyOps({ op: 'set', id: 'p:' + pr.label, key: 'tag', value: undefined } as any, 'user', { summary: `${pr.label} tag back beside its probe` }); return; }
+      if (pr && th) { renameProbeInline(this.host, th.r[0] * this.scale + this.ox - 8, th.r[3] * this.scale + this.oy + 4, pr.label); return; }
     }
     // double-click a part's value label: edit its main value in place ("4k7", "10u", ...)
     {

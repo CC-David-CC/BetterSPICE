@@ -1,4 +1,5 @@
 // Right-click menu for one live scope pane (scope controls) plus scope management.
+import { renameProbe } from '@/state/probeNames';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { fitViewOn, setFitView, optsOf, setOpts, clearHeldRanges, fftTrace, activeScope, SWATCHES, type ScaleMode } from './scope-options';
@@ -14,7 +15,7 @@ import { windowIdx } from './scope-options';
 import { ScaleLimits } from './ScaleLimits';
 import { bandOn, bandEvery, toggleBand, setBandEvery } from '@/state/band';
 
-export interface MenuTrace { name: string; unit: string; values: ArrayLike<number> }
+export interface MenuTrace { name: string; /** the probe's name to show (engine/probeName.ts) */ shown?: string; unit: string; values: ArrayLike<number> }
 
 /** `x` in scope coordinates (newest sample 0), `tEnd` the run time there; `range` the window the plot shows (null = all);
  *  `only`: the menu of one trace (right-click on its name in the legend) */
@@ -61,7 +62,7 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
     set({ trigger: { ...o.trigger, trace: list[(i + 1) % list.length].name, level: null } });
   };
   const exportCsv = () => {
-    const rows = ['t,' + list.map(t => csvField(`${t.name} (${t.unit})`)).join(',')];
+    const rows = ['t,' + list.map(t => csvField(`${t.shown ?? t.name} (${t.unit})`)).join(',')];
     // the visible data, against run time (the scope keeps its newest sample at x = 0)
     // (the recording's own rows, up to a million, not the plot's; a held pane exports its snapshot)
     const all = traces.peek().probes, rec = o.hold ? null : traceSlice(range, 1 << 20);
@@ -73,12 +74,12 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
     saveCsv(`scope${scope + 1}.csv`, rows.join('\n'));
   };
   // rename: the probe is replaced under the new name (one undo step), keeping its point, scope and colour
+  // rename: the probe gets a name of its own (engine/probeName.ts); its automatic name, point, scope and colour stay, and
+  // every view shows the new name at once
   const renameTrace = (name: string, to: string) => {
-    const pr = C.doc.peek().probes.find(p => p.label === name), nm = to.trim();
-    if (!pr || !nm || nm === name) return;
-    const color = (pr as any).color ?? `var(--tr${(C.doc.peek().probes.indexOf(pr) % 6) + 1})`;
-    C.applyOps([{ op: 'del', ids: [C.probeId(pr)] }, { op: 'probe', probe: { ...pr, label: nm, color } }] as any, 'user', { summary: `Renamed trace ${name} to ${nm}` });
-    if (o.hidden.includes(name)) set({ hidden: [...o.hidden.filter(h => h !== name), nm] });
+    const d = C.doc.peek().probes;
+    const pr = d.find(p => p.label === name) ?? (name.includes('/') ? d.find(p => p.label === name.slice(name.lastIndexOf('/') + 1)) : undefined);
+    if (pr) renameProbe(pr, to);
   };
   const colourOf = (name: string) => (C.doc.peek().probes.find(p => p.label === name) as any)?.color as string | undefined;
   const setColour = (name: string, c: string) => {
@@ -104,14 +105,14 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
     const mixed = list.some(u => u.unit !== t.unit);
     return createPortal(
       <div ref={ref} class="drop ctx-menu" role="menu" aria-label={`${t.name} options`} style={{ left: at.x + 'px', top: at.y + 'px' }}>
-        <div class="ctx-h">{t.name}</div>
+        <div class="ctx-h">{t.shown ?? t.name}</div>
         <button role="menuitem" onClick={act(() => removeTrace(t.name))}><span />Remove from scope<kbd>Del</kbd></button>
         <button role="menuitemcheckbox" aria-checked={hidden} onClick={act(() => toggleHidden(t.name))}>{ck(hidden)}Hide (keep recording)<span /></button>
         {(() => { const pr = C.doc.peek().probes.find(p => p.label === t.name); const on = pr?.value === true; return pr && (
           <button role="menuitemcheckbox" aria-checked={on} onClick={act(() => C.applyOps({ op: 'set', id: C.probeId(pr), key: 'value', value: on ? undefined : true } as any, 'user', { summary: `${t.name}: value ${on ? 'hidden' : 'shown'} on the schematic` }))}>{ck(on)}Show value on the schematic<span /></button>
         ); })()}
         {renaming === t.name
-          ? <input class="input ctx-rename" aria-label={`New name for ${t.name}`} value={t.name} ref={el => el?.focus()}
+          ? <input class="input ctx-rename" aria-label={`New name for ${t.name}`} value={t.shown ?? t.name} ref={el => el?.focus()}
               onKeyDown={e => { if (e.key === 'Enter') { renameTrace(t.name, (e.currentTarget as HTMLInputElement).value); onClose(); } else if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }} />
           : <button onClick={() => setRenaming(t.name)}><span />Rename…<span /></button>}
         <div class="ctx-trace"><span class="ctx-note">Colour</span><span class="ctx-swatches" role="group" aria-label={`Colour of ${t.name}`}>
@@ -136,9 +137,9 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
         {list.map(t => (
           <div class="ctx-trace" key={t.name}>
             {renaming === t.name
-              ? <input class="input ctx-rename" aria-label={`New name for ${t.name}`} value={t.name} ref={el => el?.focus()}
+              ? <input class="input ctx-rename" aria-label={`New name for ${t.name}`} value={t.shown ?? t.name} ref={el => el?.focus()}
                   onKeyDown={e => { if (e.key === 'Enter') { renameTrace(t.name, (e.currentTarget as HTMLInputElement).value); onClose(); } else if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }} />
-              : <button role="menuitemcheckbox" aria-checked={!o.hidden.includes(t.name)} onClick={() => toggleHidden(t.name)}>{ck(!o.hidden.includes(t.name))}<span>{t.name}</span><span /></button>}
+              : <button role="menuitemcheckbox" aria-checked={!o.hidden.includes(t.name)} onClick={() => toggleHidden(t.name)}>{ck(!o.hidden.includes(t.name))}<span>{t.shown ?? t.name}</span><span /></button>}
             <button class="mini" title={`Rename ${t.name}`} onClick={() => setRenaming(t.name)}>Rename</button>
             <span class="ctx-swatches" role="group" aria-label={`Colour of ${t.name}`}>
               {SWATCHES.map(c => <button key={c} class={'sw' + ((colourOf(t.name) ?? '') === c ? ' on' : '')} title={c ? 'Colour' : 'Default colour (by order)'} style={{ background: c || 'transparent' }} onClick={() => setColour(t.name, c)}>{c ? '' : '×'}</button>)}

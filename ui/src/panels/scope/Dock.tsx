@@ -24,7 +24,7 @@ import { scopeCursors, scopeZoom, scopeReset, scopeLink, scopeLinkedRange, scope
 import { parseEng } from '@/engine/format';
 import { bodePanes, AnalysisView, prettyName } from '@/panels/analysis/AnalysisView';
 import { ScopeMenu, removeTrace } from './ScopeMenu';
-import { probeOnce, existingProbe } from '@/editor/menu';
+import { probeOnce, existingProbe, renameProbeInline } from '@/editor/menu';
 import { fitRange } from '@/panels/analysis/fit';
 import { fitViewOn, setFitView, scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, windowIdx, findTrigger, fftTrace, activeScope } from './scope-options';
 import { clearTraces, running, traces, floored, traceSlice } from '@/state/sim';
@@ -61,7 +61,7 @@ function ScopePicker({ scope, at, doc, onClose }: { scope: number; at: { x: numb
 
 function lastFinite(v: ArrayLike<number>) { for (let i = v.length - 1; i >= 0; i--) if (isFinite(v[i])) return v[i]; return NaN; }
 
-type ScopeData = { x: ArrayLike<number>; series: { name: string; unit: string; values: ArrayLike<number>; color?: string }[]; window: number; tEnd: number };
+type ScopeData = { x: ArrayLike<number>; series: { name: string; shown?: string; unit: string; values: ArrayLike<number>; color?: string }[]; window: number; tEnd: number };
 
 function snapshot(sc: ScopeData): ScopeData {
   return { x: Float64Array.from(sc.x), window: sc.window, tEnd: sc.tEnd, series: sc.series.map(t => ({ ...t, values: Float64Array.from(t.values) })) };
@@ -263,8 +263,9 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
         <span class="sp-name" title={active ? 'New probes go to this scope' : 'Click to send new probes to this scope'}>{paneGroup(i) ? <>Scope {i + 1} · <b>{paneGroup(i)}</b></> : <>Scope {i + 1}</>}</span>
         <div class="sp-legend">
           {data.series.map(t => (
-            <TraceChip key={t.name} label={t.name} color={t.color} off={o.hidden.includes(t.name)} value={eng(floored(lastFinite(t.values), t.unit), t.unit)}
-              title={`${t.name}: click to hide or show, right-click for options (remove, move, colour), drag onto another scope to move it`} removeTitle={`Remove ${t.name} from the scope`}
+            <TraceChip key={t.name} label={t.shown ?? t.name} color={t.color} off={o.hidden.includes(t.name)} value={eng(floored(lastFinite(t.values), t.unit), t.unit)}
+              title={`${t.shown ?? t.name}${t.shown && t.shown !== t.name ? ` (automatic name ${t.name})` : ''}: click to hide or show, double-click to name it, right-click for options (remove, move, colour), drag onto another scope to move it`} removeTitle={`Remove ${t.shown ?? t.name} from the scope`}
+              onRename={e => renameProbeInline(((e.target as Node).ownerDocument ?? document).body, e.clientX, e.clientY, t.name)}
               drag={{ type: 'application/x-bs-trace', data: t.name }}
               onMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, only: t.name })}
               onToggle={() => setOpts(i, { hidden: o.hidden.includes(t.name) ? o.hidden.filter(h => h !== t.name) : [...o.hidden, t.name] })}
@@ -294,7 +295,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
       </div>
       <div class="sp-plot scope-live">
         {/* no probes: say how to add one, with no axes of a plot that has nothing to show */}
-        {data.series.length ? <WaveView x={data.x} xOffset={data.tEnd} xUnit="s" live playhead={running.value ? null : scopePlayhead.value} onPlayhead={t => { scopePlayhead.value = t; }} panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} fullRange={fullRange} scrolling={!o.trigger.on} filling={!!fullRange && fullRange[0] > -data.window} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} />
+        {data.series.length ? <WaveView x={data.x} xOffset={data.tEnd} xUnit="s" live nameOf={n => data.series.find(q => q.name === n)?.shown ?? n} playhead={running.value ? null : scopePlayhead.value} onPlayhead={t => { scopePlayhead.value = t; }} panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} fullRange={fullRange} scrolling={!o.trigger.on} filling={!!fullRange && fullRange[0] > -data.window} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} />
           : <div class="sp-empty" role="status"><span>{i === 0 && n === 1 ? 'No probes yet.' : 'Empty scope.'} Select a part and press Add to scope in the Inspector, drag a trace name here, or</span>
             <button class="btn2 sm" onClick={() => { activeScope.value = i; C.setTool('probe'); }}><Icon name="probe" size={14} />Probe tool (P)</button>{i === 0 && <ProbeSuggest scope={i} />}</div>}
         {(o.hold || o.trigger.on || o.scale !== 'auto') && (
@@ -304,7 +305,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
           <table class="scope-stats">
             <thead><tr><th /><th>Max</th><th>Min</th><th>Avg</th><th>RMS</th><th>P-P</th><th>Freq</th><th>Duty</th></tr></thead>
             <tbody>{visible.map(t => { const s = statsOf(t); return (
-              <tr key={t.name}><td><i style={{ background: t.color }} />{t.name}</td><td>{eng(s.max, t.unit)}</td><td>{eng(s.min, t.unit)}</td><td>{eng(s.avg, t.unit)}</td><td>{eng(s.rms, t.unit)}</td><td>{eng(s.pp, t.unit)}</td><td>{isFinite(s.freq) ? eng(s.freq, 'Hz') : '–'}</td><td>{isFinite(s.duty) ? (s.duty * 100).toFixed(1) + ' %' : '–'}</td></tr>
+              <tr key={t.name}><td><i style={{ background: t.color }} />{t.shown ?? t.name}</td><td>{eng(s.max, t.unit)}</td><td>{eng(s.min, t.unit)}</td><td>{eng(s.avg, t.unit)}</td><td>{eng(s.rms, t.unit)}</td><td>{eng(s.pp, t.unit)}</td><td>{isFinite(s.freq) ? eng(s.freq, 'Hz') : '–'}</td><td>{isFinite(s.duty) ? (s.duty * 100).toFixed(1) + ' %' : '–'}</td></tr>
             ); })}</tbody>
           </table>
         )}

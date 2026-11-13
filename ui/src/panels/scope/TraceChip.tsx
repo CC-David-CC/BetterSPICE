@@ -20,6 +20,8 @@ export interface TraceChipProps {
   onLeave?(): void;
   /** the live scope's chips can be dragged onto another scope */
   drag?: { type: string; data: string };
+  /** double-click: name the trace's probe (engine/probeName.ts) */
+  onRename?(e: MouseEvent): void;
 }
 
 export function TraceChip(p: TraceChipProps) {
@@ -28,7 +30,7 @@ export function TraceChip(p: TraceChipProps) {
       onDragStart={p.drag ? (e => { e.dataTransfer!.setData(p.drag!.type, p.drag!.data); e.dataTransfer!.effectAllowed = 'move'; }) : undefined}
       onContextMenu={e => { e.preventDefault(); e.stopPropagation(); p.onMenu(e as unknown as MouseEvent); }}
       onMouseEnter={p.onEnter} onMouseLeave={p.onLeave}
-      onClick={p.onToggle}>
+      onClick={p.onToggle} onDblClick={p.onRename ? (e => { e.preventDefault(); e.stopPropagation(); p.onRename!(e as unknown as MouseEvent); }) : undefined}>
       <i style={{ background: p.color }} />{p.label}{p.value !== undefined && <b>{p.value}</b>}
       <button class="lg-x" title={p.removeTitle} aria-label={p.removeTitle} onClick={e => { e.stopPropagation(); p.onRemove(); }}><Icon name="close" size={10} /></button></span>
   );

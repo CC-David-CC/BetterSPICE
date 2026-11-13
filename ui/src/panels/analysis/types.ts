@@ -2,7 +2,8 @@
 import type { TolResult } from './tolerance';
 export type AnalysisKind = 'tran' | 'ac' | 'dc' | 'op' | 'step' | 'fft' | 'tol' | 'noise' | 'pz' | 'loop';
 
-export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string; /** the kept reference run's trace: drawn dashed, with a delta in the readout */ ref?: boolean; /** a reference trace: the live trace it compares with */ refOf?: string;
+export interface Series { name: string; unit: string; values: Float32Array | Float64Array | number[]; color?: string; /** a parameter step's later values: the probe's colour mixed this far (0..1) toward the plot background, so every step of
+   *  a probe keeps the probe's colour family (panels/analysis/WaveView.tsx seriesColor) */ shade?: number; /** the kept reference run's trace: drawn dashed, with a delta in the readout */ ref?: boolean; /** a reference trace: the live trace it compares with */ refOf?: string;
   /** the live tolerance band (state/band.ts): each corner's points, x in run time (the plot's x plus `off`), drawn as a
    *  shaded band under the trace */
   band?: { off: number; corners: { x: ArrayLike<number>; v: ArrayLike<number> }[] } }

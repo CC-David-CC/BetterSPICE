@@ -4,6 +4,7 @@ import { sheetPinAt, gndDomain, isGroundPower, isBusName } from '../engine/types
 import type { PinDir } from '../engine/types';
 import { buildTopology } from '../engine/topology';
 import { pkey } from '../engine/types';
+import { keepColours, withColours } from '../engine/probeName';
 import { CATALOG, defaultVariant, fitOrient, placePins, xform, isLevel1Mos, mosFitDefaults, mosVariantPresets, type Orient } from './symbols/catalog';
 import { pinNames } from './symbols/pins';
 import { partSymbol, placePartPins, registerDocSymbols, findSymbol, useDocSymbols, auditSymbol, auxPinPoints, type SymbolDoc } from './symbols/index';
@@ -1374,7 +1375,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const parts = doc.parts.filter(p => !sel.has(p.id));
       const wires = doc.wires.filter(w => !sel.has(wireId(w)));
       const labels = doc.labels.filter(l => !sel.has(labelId(l)));
-      let probes = doc.probes.filter(p => !sel.has(probeId(p)) && !(p.part && sel.has(p.part)));
+      // (the probes that stay keep the colour they show: engine/probeName.ts keepColours)
+      let probes = keepColours(doc.probes, doc.probes.filter(p => !sel.has(probeId(p)) && !(p.part && sel.has(p.part))));
       // half of a Both probe is gone (its part was deleted): the other half is a plain probe now and takes the tag over
       probes = probes.map(p => {
         const gone = p.pair ? doc.probes.find(q => q !== p && q.pair === p.pair && !probes.includes(q)) : undefined;
@@ -1478,9 +1480,10 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         const made: BscProbe[] = [];
         if (qty !== 'i') made.push({ label: uniq(op.probe.label || `V ${part ?? 'probe'}`, taken), kind: 'v', at, ...(pair ? { pair } : {}), ...extra });
         if (qty !== 'v') made.push({ label: uniq(qty === 'i' && op.probe.label ? op.probe.label : `I ${part}`, taken), kind: 'i', part, ...(Number.isInteger(rest.pin) && rest.pin >= 0 ? { pin: rest.pin } : {}), ...(pair ? { pair } : {}), ...extra });
-        return { doc: { ...doc, probes: [...doc.probes, ...made] }, summary: `Probe ${made.map(m => m.label).join(' and ')}`, partIds: part ? [part] : [], kind: 'meta' };
+        return { doc: { ...doc, probes: [...doc.probes, ...withColours(doc.probes, made)] }, summary: `Probe ${made.map(m => m.label).join(' and ')}`, partIds: part ? [part] : [], kind: 'meta' };
       }
-      return { doc: { ...doc, probes: [...doc.probes, { ...op.probe, kind: pk, label, ...(scope !== undefined ? { scope } : {}) }] }, summary: `Probe ${label}`, partIds: op.probe.part ? [op.probe.part] : [], kind: 'meta' };
+      // a new probe gets its colour stored once (engine/probeName.ts): adding or removing others never changes it
+      return { doc: { ...doc, probes: [...doc.probes, ...withColours(doc.probes, [{ ...op.probe, kind: pk, label, ...(scope !== undefined ? { scope } : {}) }])] }, summary: `Probe ${label}`, partIds: op.probe.part ? [op.probe.part] : [], kind: 'meta' };
     }
     case 'doc': {
       const nd: BscDoc = { ...doc };

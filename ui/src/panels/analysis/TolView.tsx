@@ -2,7 +2,9 @@
 // with its yield against limits typed here, which parts matter, and the statistics of every measurement.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { eng, parseEng } from '@/shell/format';
-import { saveCsv } from './AnalysisView';
+import { saveCsv, prettyName } from './AnalysisView';
+import { traceProbes } from '@/shell/adapters';
+import { probeOfTrace, probeColour, leadingName } from '@/engine/probeName';
 import { binsFor, histogram, toleranceCsv, yieldOf, overallWith, type TolResult } from './tolerance';
 import './tolerance.css';
 
@@ -49,8 +51,16 @@ function drawCloud(cv: HTMLCanvasElement, res: TolResult, ci: number) {
   const n = c.runs.length, alpha = Math.max(0.07, Math.min(0.55, 8 / Math.sqrt(Math.max(1, n))));
   g.lineWidth = 1; g.strokeStyle = css('--accent', '#FF6B00'); g.globalAlpha = alpha;
   c.runs.forEach(line);
-  g.globalAlpha = 1; g.lineWidth = 2; g.strokeStyle = css('--tr1', '#FFE14D');
+  // the nominal run in the colour of the probe it reads (engine/probeName.ts), as on its tag and in the scope
+  g.globalAlpha = 1; g.lineWidth = 2; g.strokeStyle = css(nominalVar(c.name), '#FFE14D');
   line(c.nominal);
+}
+
+/** The CSS variable of the colour a curve's probe has (its own when it is a trace colour), else the first trace colour. */
+function nominalVar(name: string): string {
+  const pr = traceProbes.peek(), p = probeOfTrace(name, pr);
+  const m = p ? /^var\((--[\w-]+)\)$/.exec(probeColour(p, pr.indexOf(p))) : null;
+  return m ? m[1] : '--tr1';
 }
 
 function Hist({ res, mi, min, max }: { res: TolResult; mi: number; min: number | undefined; max: number | undefined }) {
@@ -154,16 +164,16 @@ export function TolView({ r }: { r: Extract<import('./types').AnalysisResult, { 
         {res.curves.length > 0 && res.x && (
           <div class="tol-card">
             <h3>All runs
-              <select class="input" aria-label="Signal" value={Math.min(ci, res.curves.length - 1)} onChange={e => setCi(Number((e.currentTarget as HTMLSelectElement).value))}>{res.curves.map((c, k) => <option key={c.name} value={k}>{c.name}{res.base === 'ac' ? ' (gain)' : ''}</option>)}</select>
+              <select class="input" aria-label="Signal" value={Math.min(ci, res.curves.length - 1)} onChange={e => setCi(Number((e.currentTarget as HTMLSelectElement).value))}>{res.curves.map((c, k) => <option key={c.name} value={k}>{prettyName(c.name)}{res.base === 'ac' ? ' (gain)' : ''}</option>)}</select>
             </h3>
             <canvas ref={cv} class="tol-cloud" role="img" aria-label="All runs overlaid" />
-            <div class="tol-leg"><span><i style={{ background: 'var(--accent)' }} />{res.runs.length} runs</span><span><i style={{ background: 'var(--tr1)', height: '4px' }} />Nominal</span></div>
+            <div class="tol-leg"><span><i style={{ background: 'var(--accent)' }} />{res.runs.length} runs</span><span><i style={{ background: `var(${nominalVar(res.curves[Math.min(ci, res.curves.length - 1)]?.name ?? '')})`, height: '4px' }} />Nominal</span></div>
           </div>
         )}
         {s && (
           <div class="tol-card">
             <h3>Spread of
-              <select class="input" aria-label="Measurement" value={m} onChange={e => setMi(Number((e.currentTarget as HTMLSelectElement).value))}>{res.stats.map((x, k) => <option key={x.name} value={k}>{x.name}</option>)}</select>
+              <select class="input" aria-label="Measurement" value={m} onChange={e => setMi(Number((e.currentTarget as HTMLSelectElement).value))}>{res.stats.map((x, k) => <option key={x.name} value={k}>{leadingName(x.name, traceProbes.value)}</option>)}</select>
             </h3>
             <Hist res={res} mi={m} min={lo} max={hi} />
             <div class="tol-stats">
@@ -184,7 +194,7 @@ export function TolView({ r }: { r: Extract<import('./types').AnalysisResult, { 
       </div>
       {s && res.parts.length > 0 && (
         <div class="tol-card">
-          <h3>Which parts matter for {s.name}</h3>
+          <h3>Which parts matter for {leadingName(s.name, traceProbes.value)}</h3>
           <Sens res={res} mi={m} />
           <div class="tol-leg"><span><i style={{ background: 'var(--tr4)' }} />Raises the value when the part grows</span><span><i style={{ background: 'var(--tr3)' }} />Lowers it</span><span>{worst ? 'Share of the one-at-a-time effect' : 'Share of the spread (squared correlation)'}</span></div>
         </div>
@@ -199,7 +209,7 @@ export function TolView({ r }: { r: Extract<import('./types').AnalysisResult, { 
             const y = typed ? yld : x.yieldPct;
             return (
             <tr key={x.name} class={k === m ? 'on' : ''} onClick={() => setMi(k)}>
-              <td>{x.name}</td><td>{fmt(x.nominal, x.unit)}</td><td>{fmt(x.mean, x.unit)}</td><td>{fmt(x.sigma, x.unit)}</td><td>{fmt(x.min, x.unit)}</td><td>{fmt(x.max, x.unit)}</td>
+              <td>{leadingName(x.name, traceProbes.value)}</td><td>{fmt(x.nominal, x.unit)}</td><td>{fmt(x.mean, x.unit)}</td><td>{fmt(x.sigma, x.unit)}</td><td>{fmt(x.min, x.unit)}</td><td>{fmt(x.max, x.unit)}</td>
               <td>{[lmin !== undefined ? `min ${fmt(lmin, x.unit, 3)}` : '', lmax !== undefined ? `max ${fmt(lmax, x.unit, 3)}` : ''].filter(Boolean).join(', ') || '–'}{typed ? <span class="tol-typed" title="Limits typed above, not saved with the measurement"> (typed)</span> : null}</td>
               <td>{y === null ? '–' : `${y.toFixed(1)} %`}</td>
             </tr>);

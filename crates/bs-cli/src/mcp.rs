@@ -87,7 +87,7 @@ pub fn tools() -> Vec<Value> {
             json!({"mode": {"type": "string", "enum": ["average", "instant"]}, "windowMs": {"type": "integer", "minimum": 0, "maximum": 5000}, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}),
             &[],
         ),
-        tool("get_waveform", "Samples of one signal of the last run, e.g. V(OUT) or I(R1), decimated to maxPoints.", json!({"name": {"type": "string"}, "maxPoints": {"type": "integer"}, "from": {"type": "number"}, "to": {"type": "number"}}), &["name"]),
+        tool("get_waveform", "Samples of one signal of the last run, e.g. V(OUT) or I(R1), or a probe by its own name or its automatic one (\"Output ripple\", \"V OUT\"), decimated to maxPoints.", json!({"name": {"type": "string"}, "maxPoints": {"type": "integer"}, "from": {"type": "number"}, "to": {"type": "number"}}), &["name"]),
         tool("get_diags", "Diagnostics (errors and warnings) for the open circuit, each with code, message, fix and the parts/points involved. Includes the rating and stress warnings (W_OVER_POWER, W_OVER_VOLTAGE, W_OVER_CURRENT, W_DIODE_ACROSS_SOURCE) and the convergence doctor's note (W_CONVERGENCE_AIDS, with `apply`, the setup change that fixes it).", json!({}), &[]),
         tool("screenshot", "PNG of the schematic: the user's exact pixels when the app is running, else a headless render.", json!({}), &[]),
         tool("list_parts", "Parts in the library (.bspart): mpn, manufacturer, kind, description. Optional text query.", json!({"query": {"type": "string"}}), &[]),
@@ -622,8 +622,17 @@ impl Headless {
                 if defs.is_empty() {
                     return Err(tool_err("No measurements: pass `measurements` or save some first (save: true)."));
                 }
+                // a signal named by a probe's own or automatic name reads that probe's engine signal (the saved
+                // definitions keep the name as written)
+                let have = self.last.as_ref().map(|l| crate::probenames::series_names(&l.v)).unwrap_or_default();
+                let run: Vec<_> = defs.iter().map(|d| {
+                    let mut d = d.clone();
+                    if let Some(x) = crate::probenames::resolve(self.doc.as_ref(), &have, &d.signal) { d.signal = x; }
+                    if let Some(x) = crate::probenames::resolve(self.doc.as_ref(), &have, &d.signal2) { d.signal2 = x; }
+                    d
+                }).collect();
                 let last = self.last.as_mut().ok_or_else(|| tool_err("No simulation results yet: call simulate first."))?;
-                let mut out = crate::tol_cmd::evaluate(&defs, &last.v, &mut last.cols)?;
+                let mut out = crate::tol_cmd::evaluate(&run, &last.v, &mut last.cols)?;
                 if a.get("save").and_then(|v| v.as_bool()) == Some(true) {
                     let list = serde_json::to_value(&defs).unwrap_or(json!([]));
                     self.doc_mut()?["measurements"] = list;
@@ -658,7 +667,15 @@ impl Headless {
             "get_waveform" => {
                 let last = self.last.as_ref().ok_or_else(|| tool_err("No simulation results yet: call simulate first."))?;
                 let name = s("name").ok_or_else(|| tool_err("get_waveform needs `name`, e.g. V(OUT)."))?;
-                waveform(last, &name, a)
+                // a probe's own name ("Output ripple") or its automatic one ("V OUT") reads the signal that probe reads
+                match crate::probenames::resolve(self.doc.as_ref(), &crate::probenames::series_names(&last.v), &name) {
+                    Some(sig) => {
+                        let mut out = waveform(last, &sig, a)?;
+                        out["probe"] = json!(name);
+                        Ok(out)
+                    }
+                    None => waveform(last, &name, a),
+                }
             }
             "get_diags" => {
                 let d = self.doc_mut()?.to_string();
@@ -2177,6 +2194,35 @@ mod platform_tests {
         assert_eq!(s["saved"], true, "{s}");
         assert_eq!(s["path"], json!(f.to_string_lossy()));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// get_waveform and measure take a probe's own name (probe.name) or its automatic one (label) as well as the engine's
+    /// signal name: a headless run names its series V(net) / I(part).
+    #[test]
+    fn get_waveform_and_measure_by_a_probes_name() {
+        let mut h = Headless::default();
+        h.call("open_circuit", &json!({"json": {"bsc": 1, "name": "rc", "sim": {}, "parts": [
+            {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": {"v": 5.0}},
+            {"id": "R1", "type": "res", "pins": [[0, 0], [8, 0]], "p": {"r": 1000.0}},
+            {"id": "C1", "type": "cap", "pins": [[8, 0], [8, 4]], "p": {"c": 1e-6}},
+            {"id": "G1", "type": "gnd", "pins": [[0, 4]]}],
+            "wires": [[0, 4, 8, 4]], "labels": [{"name": "OUT", "at": [8, 0]}],
+            "probes": [{"label": "V OUT", "kind": "v", "at": [8, 0], "name": "Output ripple"}, {"label": "I R1", "kind": "i", "part": "R1", "name": "Charge current"}]}})).unwrap();
+        h.call("simulate", &json!({"analysis": "tran", "stop": "5m", "maxStep": "10u"})).unwrap();
+        let by_engine = h.call("get_waveform", &json!({"name": "V(OUT)", "maxPoints": 20})).unwrap();
+        for n in ["Output ripple", "V OUT", "output ripple"] {
+            let w = h.call("get_waveform", &json!({"name": n, "maxPoints": 20})).unwrap();
+            assert_eq!(w["name"], "V(OUT)", "{n}: {w}");
+            assert_eq!(w["probe"], n);
+            assert_eq!(w["y"], by_engine["y"], "{n}");
+        }
+        let i = h.call("get_waveform", &json!({"name": "Charge current", "maxPoints": 5})).unwrap();
+        assert_eq!(i["name"], "I(R1)", "{i}");
+        assert!(h.call("get_waveform", &json!({"name": "Nothing"})).is_err());
+        let m = h.call("measure", &json!({"measurements": [{"name": "a", "kind": "max", "signal": "Output ripple"}, {"name": "b", "kind": "max", "signal": "V(OUT)"}]})).unwrap();
+        let r = m["results"].as_array().unwrap();
+        assert!(r[0]["value"].as_f64().is_some_and(|v| v > 4.0), "{m}");
+        assert_eq!(r[0]["value"], r[1]["value"], "{m}");
     }
 
     /// An edit that could not be saved is reported as failed AND not kept in memory (a retry used to add the part twice).

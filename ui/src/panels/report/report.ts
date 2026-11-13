@@ -12,6 +12,7 @@ import { exportSvg } from '@/editor';
 import { flatten, hasSheets, withAuxLabels } from '@/editor/flatten';
 import { showToast, logActivity, docTitle, theme } from '@/state/ui';
 import type { Series } from '@/panels/analysis/types';
+import { shownName } from '@/engine/probeName';
 import { reportRun, trackReport, reportSaving } from './run';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -115,7 +116,9 @@ async function makeReport(choice: ReportChoice) {
     const st = waveStats(wave!.t, s.values);
     const cells = [['min', st.min], ['max', st.max], ['mean', st.mean], ['RMS', st.rms], ['p-p', st.pp], ['ripple (last 20 %)', st.ripple]].map(([k, v]) => `<td>${k}<br><b>${esc(eng(v as number, s.unit))}</b></td>`).join('')
       + `<td>frequency<br><b>${isFinite(st.freq) ? esc(eng(st.freq, 'Hz')) : '–'}</b></td><td>rise 10–90 %<br><b>${isFinite(st.rise) ? esc(eng(st.rise, 's')) : '–'}</b></td>`;
-    return `<h3>${esc(s.name)}</h3>${plotSvg(wave!.t, s, colours[i % colours.length])}<table class="m"><tr>${cells}</tr></table>`;
+    // the probe's own name and colour (engine/probeName.ts), in the report's printable shade of that trace colour
+    const tr = /^var\(--tr(\d)\)$/.exec(s.color ?? ''), col = tr ? colours[(+tr[1] - 1) % colours.length] : s.color && !s.color.startsWith('var(') ? s.color : colours[i % colours.length];
+    return `<h3>${esc(shownName(s.name, C.root.peek().probes))}</h3>${plotSvg(wave!.t, s, col)}<table class="m"><tr>${cells}</tr></table>`;
   }).join('') || '<p class="muted">No probes in this circuit: place probes (P) to include their waveforms.</p>' : '<p>No transient result.</p>';
   const dg = diags.peek();
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(d.name)} · BetterSPICE report</title>

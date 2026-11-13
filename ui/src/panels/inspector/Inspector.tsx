@@ -5,6 +5,7 @@ import type { ComponentChildren } from 'preact';
 import { selection, doc, readingOf, setParam, editor, lastAuthor as docAuthor, type Part } from '@/shell/adapters';
 import { gndDomain, type BscProbe } from '@/engine/types';
 import { quantityOf, offerFor, scopeChoice } from '@/engine/probepair';
+import { ProbeNameField } from './ProbeName';
 import { floored } from '@/state/sim';
 import { lastAuthor, rememberPref, showToast } from '@/state/ui';
 import { showModulePins, watchModule, moduleTarget } from '@/panels/modules/state';
@@ -34,8 +35,8 @@ import { SourceFields } from './FuncGen';
 import { BlockTable, BLOCK_TABLE_TYPES } from './BlockTables';
 import { LiveValues } from './LiveValues';
 import { PartRating } from './PartRating';
-import { kindOf } from '@/editor/rating';
 import { FuseBox } from './FuseBox';
+import { kindOf } from '@/editor/rating';
 import { WireFields } from './WireFields';
 import { XfmrEditor, XfmrCalc } from './XfmrEditor';
 import { CmcCurves } from './CmcCurves';
@@ -289,8 +290,8 @@ export function Inspector() {
               </div>
             )}
             <TlineGeo part={part} />
-            {part.type === 'xfmr_wdg' && !group && <XfmrEditor part={part} />}
             {(part.type === 'fuse' || part.type === 'pptc') && !group && <FuseBox part={part} />}
+            {part.type === 'xfmr_wdg' && !group && <XfmrEditor part={part} />}
             {part.type === 'wireseg' ? <WireFields part={part} /> : PREVIEW_TYPES.has(part.type) ? <SourceFields part={part} /> : groupFields(shownDefs(tl ?? basicDefs(part.type, part.variant, defs)), d => groupOfKey(part.type, part.variant, d.canon ?? d.key, d.group)).map(g => [
               g.group ? <SubHead key={'h:' + g.group} title={g.group} /> : null,
               ...g.items.map(d => <Field key={d.key} part={part} d={d} all={group ?? (domParts && d.key !== 'net' ? domParts : undefined)} />)])}
@@ -417,6 +418,7 @@ function OtherSelection({ ids }: { ids: string[] }) {
           Show value on the schematic
         </label>
       )}
+      {probe && <ProbeNameField probe={probe} />}
       {probe && <ProbeQuantity probe={probe} />}
       {netLabel && (
         <label class="insp-check">

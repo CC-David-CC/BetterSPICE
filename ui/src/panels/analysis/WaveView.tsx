@@ -112,8 +112,27 @@ function css(_el: Element, name: string) {
 const TRVARS = ['--tr1', '--tr2', '--tr3', '--tr4', '--tr5', '--tr6'];
 export const seriesColor = (el: Element, s: Series, i: number) => {
   const c = s.color ?? `var(${TRVARS[i % TRVARS.length]})`;
-  return c.startsWith('var(') ? css(el, c.slice(4, -1)) : c;
+  const base = c.startsWith('var(') ? css(el, c.slice(4, -1)) : c;
+  return s.shade ? mixColour(base, css(el, '--scope-bg'), s.shade) : base;
 };
+/** A colour for CSS (legend swatches): the series' own, a parameter step's shade of it, else the order colour. */
+export const cssColour = (s: Series, i: number) => {
+  const c = s.color ?? `var(${TRVARS[i % TRVARS.length]})`;
+  return s.shade ? `color-mix(in srgb, ${c} ${Math.round((1 - s.shade) * 100)}%, var(--scope-bg))` : c;
+};
+/** `a` mixed the fraction `f` toward `b` (#rgb, #rrggbb or rgb()), as rgb(); a colour it cannot read comes back as it is. */
+export function mixColour(a: string, b: string, f: number): string {
+  const rgb = (c: string): number[] | null => {
+    const h = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.trim());
+    if (h) { const x = h[1].length === 3 ? h[1].split('').map(d => d + d).join('') : h[1]; return [0, 2, 4].map(k => parseInt(x.slice(k, k + 2), 16)); }
+    const m = /^rgba?\(([^)]+)\)$/i.exec(c.trim());
+    if (m) { const v = m[1].split(/[ ,/]+/).filter(Boolean).slice(0, 3).map(Number); return v.length === 3 && v.every(isFinite) ? v : null; }
+    return null;
+  };
+  const p = rgb(a), q = rgb(b);
+  if (!p || !q) return a;
+  return `rgb(${p.map((v, k) => Math.round(v + (q[k] - v) * f)).join(', ')})`;
+}
 
 export function WaveView(props: WaveViewProps) {
   theme.value; voltageColours.value; // redraw on theme change
@@ -718,7 +737,7 @@ export function WaveView(props: WaveViewProps) {
       <div class="wave-main">
       {props.legend && (allSeries.length > 0 || props.legendItems) && (
         <div class="wave-legend">
-          {props.legendItems ?? allSeries.map(({ s, ci }) => <span key={s.name + ci} class="lg" onMouseEnter={() => props.onSeriesHover?.(s.name)} onMouseLeave={() => props.onSeriesHover?.(null)}><i style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{shown(s)}</span>)}
+          {props.legendItems ?? allSeries.map(({ s, ci }) => <span key={s.name + ci} class="lg" onMouseEnter={() => props.onSeriesHover?.(s.name)} onMouseLeave={() => props.onSeriesHover?.(null)}><i style={{ background: cssColour(s, ci) }} />{shown(s)}</span>)}
           {props.legendExtra}
         </div>
       )}
@@ -792,7 +811,7 @@ export function WaveView(props: WaveViewProps) {
               {xUnit === 's' && <tr><td>1/Δ</td><td /><td /><td>{eng(1 / Math.abs(cur[1] - cur[0] || 1e-30), 'Hz')}</td></tr>}
               {allSeries.map(({ s, ci }) => {
                 const a = interpAt(x, s.values, cur[0]), b = interpAt(x, s.values, cur[1]);
-                return <tr key={s.name + ci}><td><i class="sw" style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{shown(s)}</td><td>{eng(a, s.unit)}</td><td>{eng(b, s.unit)}</td><td>{eng(b - a, s.unit)}</td></tr>;
+                return <tr key={s.name + ci}><td><i class="sw" style={{ background: cssColour(s, ci) }} />{shown(s)}</td><td>{eng(a, s.unit)}</td><td>{eng(b, s.unit)}</td><td>{eng(b - a, s.unit)}</td></tr>;
               })}
             </tbody>
           </table>
