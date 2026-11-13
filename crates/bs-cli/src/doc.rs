@@ -617,7 +617,9 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
                 }
                 if at.is_none() {
                     if let Some(pid) = &part {
-                        at = doc["parts"].as_array().into_iter().flatten().find(|p| p["id"].as_str() == Some(pid.as_str())).and_then(|p| p["pins"].get(0).cloned());
+                        // the pin whose current the probe reads (0 when left out): a pair's voltage is that same pin's
+                        let k = pr.get("pin").and_then(|k| k.as_u64()).unwrap_or(0) as usize;
+                        at = doc["parts"].as_array().into_iter().flatten().find(|p| p["id"].as_str() == Some(pid.as_str())).and_then(|p| p["pins"].get(k).or_else(|| p["pins"].get(0)).cloned());
                     }
                 }
                 if qty != "v" && part.is_none() {
@@ -1063,5 +1065,18 @@ mod tests {
         let err = apply_ops(&mut d, &[json!({"op": "probe", "probe": {"label": "X", "at": [50, 50], "quantity": "vi"}})]).unwrap_err();
         assert!(err.contains("needs"), "{err}");
         assert!(apply_ops(&mut d, &[json!({"op": "probe", "probe": {"label": "Y", "at": pin, "quantity": "x"}})]).is_err());
+    }
+
+    #[test]
+    fn probe_pair_on_a_later_pin_keeps_the_pin() {
+        // a probe of both on the base of a transistor: the voltage is that pin's, as the current into it is
+        let mut d = empty_doc("t");
+        apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "npn", "at": [0, 0]}})]).unwrap();
+        let base = d["parts"][0]["pins"][1].clone();
+        let id = d["parts"][0]["id"].as_str().unwrap().to_string();
+        apply_ops(&mut d, &[json!({"op": "probe", "probe": {"label": "B", "part": id, "pin": 1, "quantity": "vi"}})]).unwrap();
+        let p = d["probes"].as_array().unwrap();
+        assert_eq!(p[0]["at"], base);
+        assert_eq!(p[1]["pin"], 1);
     }
 }

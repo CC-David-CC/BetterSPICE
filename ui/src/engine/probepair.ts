@@ -7,6 +7,7 @@
 //   tagShow  on the primary: which of the pair the tag reads, 'v' | 'i' | 'vi' (default both)
 //   noScope  on a member: it is measured (analyses use it) but not drawn on the live scope
 import type { BscDoc, BscProbe, Pt } from './types';
+import { probePin } from './probe';
 
 export type Quantity = 'v' | 'i' | 'vi';
 const isI = (p: BscProbe) => p.kind === 'i';
@@ -54,7 +55,7 @@ export function currentOffer(d: BscDoc, netOf: NetOf, at: Pt): CurrentOffer {
 /** The point a probe measures its voltage at, and the part whose current it can measure. */
 function endpoints(d: BscDoc, p: BscProbe, netOf: NetOf): { at?: Pt; part?: string; why?: string } {
   if (p.kind === 'vd') return { at: p.at, why: 'A difference probe measures voltage only.' };
-  if (isI(p)) { const part = d.parts.find(q => q.id === p.part); return { at: part?.pins[0], part: p.part }; }
+  if (isI(p)) { const part = d.parts.find(q => q.id === p.part); return { at: part?.pins[probePin(p)] ?? part?.pins[0], part: p.part }; } // (the pin the current is read at: its voltage is that pin's)
   if (!p.at) return { why: 'This probe has no point.' };
   const o = currentOffer(d, netOf, p.at);
   return 'part' in o ? { at: p.at, part: o.part } : { at: p.at, why: o.why };

@@ -163,3 +163,17 @@ test('switching a selected probe to another quantity keeps a probe selected (vol
   // nothing left
   assert.equal(P.selectionAfter([v], [], v), null);
 });
+
+test('a current probe on a later pin of a part (I Q1 B) keeps that pin when it is switched to voltage or both', () => {
+  // the probe of the current into pin 1 of a three-pin part: its voltage is the voltage of that same pin, not of pin 0
+  const d = { ...doc(), parts: [...doc().parts, { id: 'U2', type: 'npn', pins: [[30, 0], [26, 2], [30, 6]] }], probes: [{ label: 'I U2 B', kind: 'i', part: 'U2', pin: 1 }] };
+  const net = pt => ({ '30,0': 11, '26,2': 12, '30,6': 13 })[pt.join(',')];
+  const p = d.probes[0];
+  const v = P.quantityOps(d, p, 'v', net, at => `V ${at.join(',')}`, newPair);
+  assert.ok(Array.isArray(v.ops), 'voltage is offered');
+  const added = v.ops.find(o => o.op === 'probe').probe;
+  assert.deepEqual(added.at, [26, 2], 'the voltage probe sits on the probed pin (the base)');
+  const b = P.quantityOps(d, p, 'vi', net, at => `V ${at.join(',')}`, newPair);
+  const addedV = b.ops.find(o => o.op === 'probe').probe;
+  assert.deepEqual(addedV.at, [26, 2], 'Both: the voltage of the same pin as the current');
+});

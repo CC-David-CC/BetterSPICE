@@ -1467,7 +1467,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         let part: string | undefined = rest.part;
         let at: Pt | undefined = rest.at;
         if (!part && qty !== 'v' && at) part = doc.parts.find(p => two(p) && p.pins.some(q => q[0] === at![0] && q[1] === at![1]))?.id;
-        if (!at && part) at = doc.parts.find(p => p.id === part)?.pins[0];
+        // (the pin whose current the probe reads, 0 when left out: the voltage of a pair is that same pin's)
+        if (!at && part) { const pp = doc.parts.find(p => p.id === part); at = pp?.pins[Number.isInteger(rest.pin) && rest.pin >= 0 ? rest.pin : 0] ?? pp?.pins[0]; }
         if (qty !== 'v' && !part) throw new Error('A probe with quantity i or vi needs "part" (the two-pin part whose current it shows), or "at" on a pin of one.');
         if (qty !== 'i' && !at) throw new Error('A probe with quantity v or vi needs "at" (the point whose voltage it shows).');
         const pair = qty === 'vi' ? `pr${doc.probes.length + 1}${Math.random().toString(36).slice(2, 5)}` : undefined;
