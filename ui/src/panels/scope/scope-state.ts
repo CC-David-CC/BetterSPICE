@@ -113,6 +113,7 @@ export function addToScope(partId: string, added = true) {
 // paused, the readouts (Measurements, inspector, the values on the canvas's probe tags) show the moment under the
 // playhead; running, the live values
 effect(() => {
-  const ph = scopePlayhead.value, on = running.value, end = scope.value.tEnd;
-  scrubTime.value = !on && ph !== null ? end + ph : null;
+  // (nothing recorded, after Clear history: there is no moment to scrub to, the readouts keep the paused one)
+  const ph = scopePlayhead.value, on = running.value, sc = scope.value, end = sc.tEnd;
+  scrubTime.value = !on && ph !== null && sc.x.length > 0 ? end + ph : null;
 });
