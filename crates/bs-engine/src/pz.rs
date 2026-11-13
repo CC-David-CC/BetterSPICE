@@ -647,7 +647,7 @@ fn zero_transfer(c: &Circuit, source: &str, out_n: usize, ref_n: usize) -> Vec<D
 
 /// H is a few round-off units: the roots found would be noise.
 fn round_off_transfer(c: &Circuit, source: &str, out_n: usize, ref_n: usize, peak: f64, scale: f64) -> Vec<Diag> {
-    let db = 20.0 * (peak / scale).max(1e-300).log10();
+    let db = -20.0 * (peak / scale).max(1e-300).cr_log10();
     vec![Diag::error(
         codes::E_NUMERIC,
         format!("The transfer from {source} to {} is at round-off level ({db:.0} dB below the circuit's own response), so its poles and zeros would be noise and are not shown.", out_label(c, out_n, ref_n)),
@@ -923,7 +923,7 @@ mod tests {
             {"id":"R1","type":"res","pins":[[10,0],[10,4]],"p":{"r":1000}},{"id":"G2","type":"gnd","pins":[[10,4]]}"#);
         let out = crate::noise::net_index(&c, "OUT").unwrap();
         let m = message(&round_off_transfer(&c, "V1", out, 0, 3e-12, 1.0));
-        assert!(m.contains("The transfer from V1 to OUT is at round-off level (-230 dB"), "{m}");
+        assert!(m.contains("The transfer from V1 to OUT is at round-off level (230 dB"), "{m}");
         assert!(m.contains("not shown") && !m.contains("did not converge"), "{m}");
         // the floor is far below any response worth analysing
         assert!(ROUND_OFF_FLOOR <= 1e-7);
