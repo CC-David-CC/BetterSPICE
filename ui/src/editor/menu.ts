@@ -1,7 +1,7 @@
 // Part context menu (right-click) and the model dialog hand-off to the shell.
 // The model dialog belongs to the shell (AG3): `openModelDialog(partId, tab)` exported from @/shell. Until it exists
 // the request is published on `uiRequest` so the shell can still react.
-import { quantityOps, offerFor, quantityOf, scopeOps, scopeChoice, companion, type Quantity } from '../engine/probepair';
+import { quantityOps, offerFor, quantityOf, scopeOps, scopeChoice, companion, selectionAfter, type Quantity } from '../engine/probepair';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { uiRequest } from './signals';
@@ -296,7 +296,13 @@ function freeProbeLabel(base: string): string {
 export function setProbeQuantity(p: BscProbe, q: Quantity): boolean {
   const r = quantityOps(C.doc.peek(), p, q, netOfPt, (at, part) => part ? freeProbeLabel(`V ${part}`) : netProbe(at).label, () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
   if ('why' in r) { showToast(r.why, 6000); return false; }
-  if (r.ops.length) C.applyOps(r.ops, 'user', { summary: `${p.label}: measures ${QWORD[q]}` });
+  if (r.ops.length) {
+    const was = C.selection.peek().includes('p:' + p.label), before = C.doc.peek().probes;
+    C.applyOps(r.ops, 'user', { summary: `${p.label}: measures ${QWORD[q]}` });
+    // the probe the user has selected may be the member the change removes (voltage to current drops the voltage probe): the
+    // choice must stay on screen, so the selection moves to the probe that now carries the quantity
+    if (was && !C.selection.peek().length) { const id = selectionAfter(before, C.doc.peek().probes, p); if (id) C.select([id]); }
+  }
   return true;
 }
 /** What the tag of a probe reads: its name only, the voltage, the current or both (a name only tag has no value). */

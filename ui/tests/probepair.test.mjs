@@ -149,3 +149,17 @@ test('all examples: load and save keep every probe exactly as it was', () => {
   assert.ok(files >= 640, `examples found: ${files}`);
   console.log(`  ${files} examples, ${probes} probes unchanged`);
 });
+
+test('switching a selected probe to another quantity keeps a probe selected (voltage to current drops the voltage probe)', () => {
+  const v = { label: 'VR1', kind: 'v', at: [4, 0] }, other = { label: 'V in', kind: 'v', at: [0, 0] };
+  const i = { label: 'I R1', kind: 'i', part: 'R1' };
+  // voltage -> current: the selected probe is gone, the new current probe takes the selection
+  assert.equal(P.selectionAfter([other, v], [other, i], v), 'p:I R1');
+  // a probe that is still there stays selected (voltage -> both)
+  assert.equal(P.selectionAfter([other, v], [other, v, { ...i, pair: 'q1' }], v), 'p:VR1');
+  // both -> current, the selected one being the voltage member of a pair: its companion is what is left
+  const pv = { ...v, pair: 'q1' }, pi = { ...i, pair: 'q1' };
+  assert.equal(P.selectionAfter([pv, pi], [pi], pv), 'p:I R1');
+  // nothing left
+  assert.equal(P.selectionAfter([v], [], v), null);
+});

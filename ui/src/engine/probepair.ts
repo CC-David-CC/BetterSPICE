@@ -110,3 +110,14 @@ export function scopeChoice(probes: readonly BscProbe[], p: BscProbe): Quantity 
   const v = shown.some(m => !isI(m)), i = shown.some(isI);
   return v && i ? 'vi' : i ? 'i' : 'v';
 }
+
+/** The probe to keep selected after probe `p` was switched to another quantity (`before`, `after`: the probe lists around the
+ *  change): `p` itself when it is still there, else the member of its pair that is left, else the probe the change added. Null:
+ *  none (the probe was deleted). Voltage to current removes the voltage probe the user had selected; the choice must not
+ *  lose the selection with it. */
+export function selectionAfter(before: readonly BscProbe[], after: readonly BscProbe[], p: BscProbe): string | null {
+  if (after.some(q => q.label === p.label)) return 'p:' + p.label;
+  const comp = companion(before, p), had = new Set(before.map(q => q.label));
+  const now = after.find(q => (comp && q.label === comp.label) || !had.has(q.label));
+  return now ? 'p:' + now.label : null;
+}
