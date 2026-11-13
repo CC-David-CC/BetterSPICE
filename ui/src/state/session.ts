@@ -1,0 +1,109 @@
+// Start-up session restore. Every open tab (in order, with the shown one) is kept in browser storage a moment after each
+// change, next to the autosave copy (state/autosave.ts calls saveSession from autosaveNow). The next start reopens them:
+// saved files are read from disk again, examples and never-saved circuits come back from their kept text, unsaved edits
+// stay unsaved. With nothing to restore the app opens one blank sheet, not an example.
+// File > "Reopen last session on start" turns this off; the app then starts blank every time (a copy of unsaved work
+// left by a crash is still offered, as before).
+import { signal } from '@preact/signals';
+import * as C from './circuit';
+import * as D from '../agent/desktop';
+import { showToast, rememberPref } from './ui';
+import { AUTOSAVE_FAILED_KEY } from './autosave';
+import { buildSession, parseSession, planRestore, skippedNote, type SessionTab } from './sessionCore';
+
+export const SESSION_KEY = 'bspice.session.v1';
+
+/** File > Reopen last session on start (remembered with the other preferences). */
+export const restoreOnStart = signal(true);
+rememberPref('restoreSession', restoreOnStart, v => typeof v === 'boolean');
+
+let restoring = false;
+
+/** Keep the open tabs now (or forget the session when restoring is switched off). */
+export function saveSession() {
+  if (restoring) return; // a half-restored list must not replace the whole one
+  try {
+    if (!restoreOnStart.peek()) { localStorage.removeItem(SESSION_KEY); return; }
+    const list = C.sessionDocs();
+    if (!list.length) return;
+    const s = buildSession(list, Math.max(0, list.findIndex(t => t.id === C.activeDoc.peek())));
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); }
+    catch {
+      // storage full: keep the files and the unsaved work, drop the examples (they can be opened again)
+      const lean = { ...s, tabs: s.tabs.filter(t => t.kind === 'file' || t.dirty || !t.example) };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(lean));
+    }
+  } catch { /* storage unavailable: autosave already says so */ }
+}
+
+/** The start tab is still the untouched built-in example (nothing opened over it, nothing edited). */
+function startDemoUntouched(): boolean {
+  const t0 = C.docs.peek().find(t => t.id === 0);
+  return !!t0 && !!t0.example && !t0.path && !t0.dirty && (C.activeDoc.peek() !== 0 || C.activity.peek().length === 0);
+}
+
+async function reopen(plan: { tabs: SessionTab[]; active: number }, savedAt: number): Promise<number> {
+  const known = new Set(C.docs.peek().map(t => t.id));
+  const ids: (number | null)[] = [];
+  const skipped: { title: string; why: string }[] = [];
+  const failed: { title: string; path: string | null; text: string }[] = [];
+  for (const t of plan.tabs) {
+    let text = t.text ?? '';
+    if (t.kind === 'file' && !t.dirty) {
+      const open = C.docs.peek().find(x => x.path && t.path && x.path.toLowerCase() === t.path.toLowerCase());
+      if (open) { ids.push(open.id); continue; }
+      try { text = await D.readText(t.path!); } catch (e) { skipped.push({ title: t.title, why: /No such file|not found|cannot find|os error 2|os error 3/i.test(String(e)) ? 'the file is missing' : 'the file cannot be read' }); ids.push(null); continue; }
+    }
+    const id = C.openTab(text, t.path, 'file');
+    if (id === null) { skipped.push({ title: t.title, why: 'the circuit could not be opened' }); if (t.text) failed.push({ title: t.title, path: t.path, text: t.text }); ids.push(null); continue; }
+    if (t.example) C.markExample();
+    if (t.dirty) { if (Array.isArray(t.sheetFiles)) C.adoptSheetFiles(t.sheetFiles.filter(f => typeof f === 'string')); C.markUnsaved(); }
+    ids.push(id);
+  }
+  // a file the user asked for while this ran (double-clicked in Explorer) is what they want to see; otherwise the tab that
+  // was shown, or the nearest one before it that opened
+  const mine = new Set(ids);
+  const asked = C.docs.peek().filter(t => !known.has(t.id) && !mine.has(t.id)).pop();
+  if (asked) C.switchTab(asked.id);
+  else for (let k = plan.active; k >= 0; k--) { const id = ids[k]; if (id != null) { C.switchTab(id); break; } }
+  if (failed.length) { try { localStorage.setItem(AUTOSAVE_FAILED_KEY, JSON.stringify({ time: savedAt, docs: failed })); } catch { /* storage unavailable */ } }
+  const note = skippedNote(skipped);
+  const n = ids.filter(x => x != null).length;
+  if (note) showToast(note, 9000);
+  return n;
+}
+
+/**
+ * The start-up document policy, run once before autosave listens. Reopens the last session when asked to and there is
+ * one; otherwise offers what a crash left unsaved (`recover`). Then the built-in example the app starts with is closed,
+ * so the app opens on what the user had, or on one blank sheet (the canvas then shows its own "Empty sheet" hint).
+ * `discarded`: the last close was "Don't save", so unsaved edits are not brought back.
+ */
+export async function startupDocs(discarded: boolean, recover: () => number): Promise<void> {
+  restoring = true;
+  try {
+    let raw: string | null = null;
+    try { raw = localStorage.getItem(SESSION_KEY); } catch { /* storage unavailable */ }
+    const s = restoreOnStart.peek() ? parseSession(raw) : null;
+    if (s) await reopen(planRestore(s, discarded), s.time);
+    else recover();
+    if (startDemoUntouched()) C.closeTab(0); // the last tab becomes one blank, untitled sheet
+  } finally { restoring = false; }
+  saveSession();
+  watchSession();
+}
+
+let watching = false;
+/** Keep the stored tabs current: shortly after tabs open, close, switch or turn unsaved (edits are kept by autosave's
+ *  timer), and when the page is hidden or closed. */
+function watchSession() {
+  if (watching) return;
+  watching = true;
+  let t: ReturnType<typeof setTimeout> | null = null;
+  const soon = () => { if (t) clearTimeout(t); t = setTimeout(() => { t = null; saveSession(); }, 250); };
+  C.docs.subscribe(soon);
+  C.activeDoc.subscribe(soon);
+  restoreOnStart.subscribe(soon);
+  window.addEventListener('pagehide', saveSession);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveSession(); });
+}

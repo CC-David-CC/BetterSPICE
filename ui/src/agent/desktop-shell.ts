@@ -94,6 +94,8 @@ async function saveAllAndClose() {
     if (!p) { await toast(`Close cancelled: ${t.title} was not saved.`); return; } // user cancelled Save As
   }
   if (C.docs.peek().some(t => t.id === start)) C.switchTab(start);
+  // the stored tabs and unsaved copies must show what was just saved (their timers may not have run yet)
+  try { (await import('../state/autosave')).autosaveNow(); } catch { /* storage unavailable */ }
   await invoke('close_now');
 }
 

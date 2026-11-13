@@ -5,6 +5,7 @@
 // (the desktop app asks in its own close handler).
 import * as C from './circuit';
 import { showToast } from './ui';
+import { saveSession, startupDocs } from './session';
 
 export const AUTOSAVE_KEY = 'bspice.autosave.v1';
 /** Copies that did not reopen at the last start (kept for the user or support, never overwritten by autosave). */
@@ -22,6 +23,7 @@ export function autosaveNow(): number {
     if (!docs.length) localStorage.removeItem(AUTOSAVE_KEY);
     else localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({ time: Date.now(), docs } satisfies Saved));
     warned = false;
+    saveSession();
   } catch (e) {
     // never silent: a full or blocked storage means unsaved work is not protected
     if (!warned) { warned = true; showToast(`Autosave failed (${e instanceof Error ? e.message : String(e)}): save your work with Ctrl+S.`, 8000); }
@@ -61,9 +63,13 @@ export function recoverAutosave(): number {
 }
 
 /** Start autosaving (and, unless `recover` is false, reopen what an earlier session left unsaved). */
-export function installAutosave(opts: { recover?: boolean; desktop?: boolean } = {}) {
-  const start = () => {
-    if (opts.recover !== false) recoverAutosave();
+export function installAutosave(opts: { recover?: boolean; desktop?: boolean; session?: boolean } = {}) {
+  let discarded = false;
+  const start = async () => {
+    // session: reopen last time's tabs (or one blank sheet), see state/session.ts; otherwise only what a crash left unsaved
+    if (opts.session) await startupDocs(discarded, () => (opts.recover !== false ? recoverAutosave() : 0));
+    if (opts.session) autosaveNow();
+    else if (opts.recover !== false) recoverAutosave();
     C.onChange(() => schedule());
     // saving, closing or switching documents changes `dirty` / `docs` without a document change
     C.docs.subscribe(() => schedule());
@@ -72,10 +78,10 @@ export function installAutosave(opts: { recover?: boolean; desktop?: boolean } =
     // desktop: after "Don't save" on close the Rust side leaves a marker; the copy is then dropped, not recovered
     import('@tauri-apps/api/core')
       .then(({ invoke }) => invoke<boolean>('take_autosave_discarded'))
-      .then(discarded => { if (discarded) { try { localStorage.removeItem(AUTOSAVE_KEY); } catch { /* storage unavailable */ } } })
+      .then(d => { discarded = !!d; if (discarded) { try { localStorage.removeItem(AUTOSAVE_KEY); } catch { /* storage unavailable */ } } })
       .catch(e => console.warn('take_autosave_discarded failed; recovering the autosave copy', e))
-      .finally(start);
-  } else start();
+      .finally(() => { void start(); });
+  } else void start();
   if (!opts.desktop) {
     window.addEventListener('beforeunload', e => {
       autosaveNow();

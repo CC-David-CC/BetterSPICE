@@ -19,6 +19,7 @@ import { dockExtra } from '@/panels/dock-state';
 import { openModuleDialog } from '@/panels/modules/state';
 import { select } from '@/state/circuit';
 import * as C from '@/state/circuit';
+import { restoreOnStart } from '@/state/session';
 import { openSymbolEditorFor } from '@/panels/library/MyParts';
 import { editPartSymbol, resetPartSymbol } from '@/editor/partSymbolEdit';
 import { inlineAsk } from '@/editor/inline';
@@ -139,6 +140,7 @@ export function registerCoreCommands() {
     { id: 'file.open', label: 'Open…', hotkey: 'Ctrl+O', scope: 'editor', menuPath: 'File/Open', group: 0, run: () => { FILE.openFile(); } },
     { id: 'file.save', label: 'Save', hotkey: 'Ctrl+S', scope: 'editor', menuPath: 'File/Save', group: 1, run: () => { FILE.saveFile().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
     { id: 'file.saveAs', label: 'Save as…', hotkey: 'Ctrl+Shift+S', scope: 'editor', menuPath: 'File/Save as', group: 1, run: () => { FILE.saveFileAs().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
+    { id: 'file.restoreSession', label: 'Reopen the last session on start', menuPath: 'File/Reopen last session on start', group: 7, run: () => { restoreOnStart.value = !restoreOnStart.peek(); showToast(restoreOnStart.peek() ? 'The next start reopens the tabs you have open now.' : 'The next start opens a blank sheet.'); }, checked: () => restoreOnStart.value },
     { id: 'file.close', label: 'Close tab', hotkey: 'Ctrl+W', menuPath: 'File/Close tab', group: 1, run: () => closeActiveTab() },
     { id: 'tab.next', label: 'Next tab', hotkey: 'Ctrl+Tab', menuPath: 'View/Next tab', group: 4, run: () => cycleTab(1) },
     { id: 'tab.prev', label: 'Previous tab', hotkey: 'Ctrl+Shift+Tab', menuPath: 'View/Previous tab', group: 4, run: () => cycleTab(-1) },

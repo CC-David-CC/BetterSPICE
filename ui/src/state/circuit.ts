@@ -896,6 +896,24 @@ export function dirtyDocs(): { title: string; path: string | null; text: string;
   }
   return out;
 }
+const sessionText = new WeakMap<BscDoc, string>();
+/** Every open document in tab order for the start-up session (state/session.ts): title, path, unsaved, example, and the
+ *  text (embedded sheets included) unless the tab is a clean file on disk, which is read again at the next start. */
+export function sessionDocs(): { id: number; title: string; path: string | null; dirty: boolean; example?: boolean; text: string; sheetFiles?: string[] }[] {
+  const out: ReturnType<typeof sessionDocs> = [];
+  for (const t of docs.peek()) {
+    if (practiceTabs.has(t.id)) continue;
+    const active = t.id === activeDoc.peek(), st = active ? null : tabStates.get(t.id);
+    if (!active && !st) continue;
+    const r = active ? root.peek() : st!.root, path = active ? filePath.peek() : st!.file, dd = active ? dirty.peek() : st!.dirty;
+    const onDisk = !!path && /^([a-zA-Z]:[\\/]|[\\/])/.test(path) && !dd;
+    let text = '';
+    if (!onDisk) { text = sessionText.get(r) ?? JSON.stringify(r); sessionText.set(r, text); }
+    const files = dd ? sheetFilesToSave(r, active ? loadedSheetFiles : st!.sheetFiles).map(f => f.file) : [];
+    out.push({ id: t.id, title: t.title, path, dirty: dd, ...(t.example ? { example: true } : {}), text, ...(files.length ? { sheetFiles: files } : {}) });
+  }
+  return out;
+}
 /** A recovered autosave copy of the active document: its sheets named in `files` are file-backed again (Save writes them). */
 export function adoptSheetFiles(files: string[]) {
   const want = new Set(files);

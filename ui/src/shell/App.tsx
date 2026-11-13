@@ -87,7 +87,10 @@ export function App() {
     const q = new URLSearchParams(location.search);
     // automated runs (puppeteer: navigator.webdriver, ?e2e=1) reload pages with edits on purpose: no recovery or
     // leave prompt unless ?autosave=1
-    if (!(navigator.webdriver || q.has('e2e')) || q.has('autosave')) installAutosave({ desktop: isDesktop() });
+    // the start-up session (reopen last time's tabs, else one blank sheet) is for real users: automated runs keep the built-in
+    // example they were written against unless ?session=1
+    const auto = navigator.webdriver || q.has('e2e');
+    if (!auto || q.has('autosave') || q.has('session')) installAutosave({ desktop: isDesktop(), session: !auto || q.has('session') });
     const d = q.get('dialog'); if (d) dialog.value = d as typeof dialog.value;
     const m = q.get('mode'); if (m) viewMode.value = m as typeof viewMode.value;
     const mn = q.get('menu'); if (mn) openMenu.value = mn;
