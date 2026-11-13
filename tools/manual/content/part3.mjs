@@ -84,6 +84,10 @@ ${bullets([
 ])}
 <h3>Tolerance band</h3>
 <p>${m('View', 'Tolerance band')} (also in the scope menu under Display, off by default) shades, around each scope trace, the range it takes with the parts at the ends of their tolerance: resistors 1 %, capacitors 10 % and inductors 20 % unless a part says otherwise. Extra live engines, one per corner and each in its own worker, follow every edit and the timebase and never run ahead of the trace. Every corner runs when they fit (up to 8, or 16 with <b>every corner</b>), otherwise the two extremes, and the label in the scope header says which, for example <b>Band 4 of 4 corners</b>. The corners are those <code>bspice app tolerance --mode worst</code> picks, and the trace itself does not change. The band stays off, with its reason in the label, with Balanced or Fast quality, while the MCU debugger is used, or when the machine has too few free workers or memory.</p>
+<h3>Heavy circuits</h3>
+<p>In the desktop app a circuit with 100 parts or more runs the live view on the native engine, about 1.4x as fast as WebAssembly on a 578-part board, with the same frames bit for bit. The status bar then reads <b>Live MNA · native</b>. Smaller circuits, the browser viewer and a board with the tolerance band on stay on WebAssembly.</p>
+<h3>Energy view and the scope history</h3>
+<p>With the run paused, move the scope's playhead back through the history and Energy view shows that moment: its figures and colours follow the playhead, like the wires. Clear the playhead to go back to live.</p>
 <h3>Drawing</h3>
 <p>The schematic is drawn again only when something on it changes (a value, the view, an edit), and the current dots and wire colours draw on the graphics card where it can, with the processor as the fallback.</p>
 <h3>Live look</h3>
@@ -658,6 +662,10 @@ ${fig('ref-kept', 'An RC charge after the capacitor was changed: the first run k
 <h3>Fit Y in the Analysis view</h3>
 <p>With <b>Fit Y</b> on, zooming in time also rescales each pane vertically, so a small part of a large signal fills the pane. The button in the plot toolbar is lit, and a flag in the corner of the plot names the scale in use.</p>
 ${fig('analysis-fit-y', 'A transient zoomed in with the wheel: Fit Y has rescaled the vertical axis to the part of the run in view.', '', { crop: [280, 84, 1000, 890] })}
+<h3>Notes about a result</h3>
+<p>Warnings about a result, such as a node held only by leakage or a switch to Gear after ringing, are one small chip at the end of the plot's legend, for example <b>4 notes</b>. Click it to read them in a panel. Close, Esc or a click outside closes it. A note never covers the traces.</p>
+<h3>Newton predictor</h3>
+<p>${m('Simulate', 'Newton predictor')} (also in Simulation setup, Transient tab, off by default) starts each time step's Newton solve from a point extrapolated from the last two steps. Measured on 92 circuits it is not faster on most of them (up to 1.55x on smooth analog circuits, 1.14x on a 578-part board) and changes results slightly: typically under 0.001 %, up to 6 % of a signal's swing near switching edges. Leave it off unless a long analog run needs it. A run made with it says so in a chip in its header. <code>bspice tran --predictor</code> does the same, and verify always runs exact.</p>
 <h3>Plot drawing</h3>
 <p>The Analysis plot draws its traces on the graphics card (WebGL2), up to 144 frames a second with 100 traces, from the same minimum and maximum of each pixel column as before, so the picture does not change. ${m('View', 'Plot drawing')} picks <b>Automatic</b> (the default: the graphics card where it works), <b>Graphics card</b> or <b>Processor</b>. Where the card is missing or fails, the processor draws the plot. A big run also needs about 40 % less memory on its way to the plot: its columns are sized up front, and the desktop app sends big pieces compressed when that is faster on the machine.</p>
 <h3>Working with the plot</h3>

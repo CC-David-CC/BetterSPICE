@@ -24,7 +24,15 @@ bar from the keyboard, and **Ctrl+F6** / **Ctrl+Shift+F6** move the keyboard bet
 and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the inspector and the dock. Light theme:
 **Ctrl+Shift+L**. **F1** opens the user guide (the manual, inside the app) at the section about whatever the pointer is over; Help → User manual (PDF) opens the PDF, and Help → What's new lists what the current version brings. That list also opens by itself once, on the first start after an update, and closes with **Close** or **Esc**.
 
+**Start where you left off.** The tabs you had open come back at the next start, in order, with the tab you were
+on: saved files are read again from disk (a missing one is skipped with a note), examples and unsaved circuits come
+back from their kept text, still marked unsaved. With nothing to reopen the app starts with a blank sheet.
+**File → Reopen last session on start** turns this off for a blank start every time.
+
 ## 2. Drawing
+
+Every part turns with **Ctrl+R** (**Edit → Rotate**) and mirrors, grounds, test points, connectors and power and rail flags
+included, alone or in a selection, and keeps its turn when copied.
 
 - **Place a part**: press its key, move the mouse, click. The tool stays on: click again for another copy. While
   placing, the part's own key (or **Ctrl+R**) rotates it, **Ctrl+E** mirrors it, and another part's key switches to that
@@ -134,6 +142,12 @@ stopped.
   previous unit (1000 ns, then 1.1 µs); type a number in that unit, or a value with a unit
   ("500 ps", "2u") to switch. At ns / ps timebases the live engine's step shrinks to match. The **Current** slider only changes how fast the current dots move (0.01× to 100×, `[` / `]`); **Fit**
   tunes it to the selected part's current, so a quiet branch becomes visible.
+- **Heavy circuits** (100 parts or more) run the live view on the native engine in the desktop app, about 1.4x as
+  fast as WebAssembly on a 578-part board, with the same frames bit for bit; the status bar then says
+  `Live MNA · native`. Smaller circuits, the browser viewer and a board with the tolerance band on stay on
+  WebAssembly.
+- **Energy view** follows the scope: with the run paused, move the scope's playhead back through the history and the
+  energy figures and colours show that moment; clear the playhead to go back to live.
 - **Tolerance band** (**View → Tolerance band**, or the scope menu under Display; off by default): each scope
   trace gets a shaded band, the range it takes with the parts at the ends of their tolerance (`p.tol`, resistors 1 %,
   capacitors 10 %, inductors 20 % by default). Extra live engines, one per corner and each in its own worker, follow
@@ -320,6 +334,17 @@ default, fits each pane's vertical axis to the zoomed part of the run and follow
 **Fixed** and **Manual** flags. Turn it off to keep the range of the whole run. The
 toolbar there toggles cursors and exports the data. In **Split** view (Ctrl+3), clicking a net or part on the
 schematic adds its trace. **Ctrl+F5** runs the last analysis again.
+
+**Notes about a result.** Warnings about a result (a node held only by leakage, a switch to Gear after ringing and
+the like) are one small chip at the end of the plot's legend, such as "4 notes". Click it to read them in a panel
+(Close, Esc or a click outside closes it). Any note longer than one line opens this way, never over the traces.
+
+**Newton predictor** (**Simulate → Newton predictor**, also in Simulation setup, Transient tab; off by default) starts
+each time step's Newton solve from a point extrapolated from the last two steps. Measured on 92 circuits it is not
+faster on most of them (up to 1.55x on smooth analog circuits, 1.14x on a 578-part board) and changes results
+slightly (typically under 0.001 %, up to 6 % of a signal's swing near switching edges), so leave it off unless a long
+analog run needs it. A run made with it says so in a chip in its header. `bspice tran --predictor` does the same, and
+verify always runs exact.
 
 **Plot drawing.** The Analysis plot draws its traces on the graphics card (WebGL2), up to 144 frames a second with
 100 traces, from the same minimum and maximum of each pixel column as before, so the picture is the same.
@@ -882,8 +907,9 @@ edits the same document you see, with the same operations as your own clicks.
   window closes, crashes or reloads before you save, the next start reopens those circuits in their own tabs, marked
   unsaved, and says so. Saving or closing a circuit drops its copy. In a browser, leaving the page with unsaved
   edits asks first.
-- **Export CSV** from the Analysis view writes every row of a long run, in pieces, so a result of millions of rows saves
-  without filling memory (the desktop app asks where once).
+- **Export CSV** from the Analysis view writes every row of a long run in the desktop app, in pieces, so a result of
+  millions of rows saves without filling memory (the desktop app asks where once). The browser viewer saves up to
+  200,000 rows.
 - **Editing:** four quarter turns of a selection put it back exactly where it was, values below 0.1 pF show in femto on the
   schematic, and pasting or duplicating hundreds of parts takes about a second.
 - **Export image** (Ctrl+Shift+P): SVG or PNG, with print (light) / dark / as-on-screen themes, optional live

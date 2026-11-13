@@ -7,6 +7,17 @@ export interface Release { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    version: '0.6.0',
+    items: [
+      { title: 'Faster big circuits', text: 'Heavy boards run the live view on the native engine, about 1.4 times as fast as before with the same frames, and Simulate is about 15 % faster on a 578-part board. Every result stays the same, bit for bit.' },
+      { title: 'Start where you left off', text: 'The tabs you had open come back at the next start. With nothing to reopen you get a blank sheet. File > Reopen last session on start turns it off.' },
+      { title: 'Everything rotates', text: 'Grounds, test points, connectors and power and rail flags turn like every other part, and keep their turn when copied.' },
+      { title: 'Calmer plots', text: 'The notes about a result are one small chip that opens a panel, and Energy view follows the scope when you scrub back through a paused run. The tolerance band is easier to see.' },
+      { title: 'Newton predictor, off by default', text: 'Simulate > Newton predictor trades exact results for speed on smooth analog circuits. A run made with it says so and how much it can differ.' },
+      { title: 'Fixes', text: 'A probe stays selected when you switch it between voltage and current, pole-zero says when a transfer is zero, and the guides name the right tolerance command.' },
+    ],
+  },
+  {
     version: '0.5.0',
     items: [
       { title: 'Big boards simulate faster', text: 'A big circuit evaluates its parts on several cores during Simulate, and adds them in the same order as one core, so every result stays the same, bit for bit. A 578-part board runs about 15 % faster.' },
