@@ -164,8 +164,14 @@ pub fn export_spice_path(path: &std::path::Path) -> Result<String, Vec<DiagJson>
         let c = imp::load_in(&read_file(path)?, &base_of(path))?;
         if c.parts.iter().any(|p| p.kind == "subckt" && p.str("model").map(|m| !m.is_empty()).unwrap_or(false)) {
             let lib = bs_verify::vendor::default_library();
-            return bs_verify::vendor::export_with_vendor(&c, path.parent(), lib.as_deref(), None)
-                .map_err(|m| vec![DiagJson::error("E_MODEL", m, "Check the part's model / lib / pinmap, or convert the model file by hand.")]);
+            // a model the KiCad-library lookup does not know (the catalog's library/raw files, PSpice dialects): the
+            // deck Simulate runs, as File > Export SPICE netlist writes it (bs_models::accurate::export_deck_json).
+            // Every vendor-chip-regulator example failed here with E_MODEL "not found" on a full install (HJ2).
+            return bs_verify::vendor::export_with_vendor(&c, path.parent(), lib.as_deref(), None).or_else(|m| {
+                bs_models::accurate::accurate_deck(&c, &base_of(path), &[])
+                    .map(|(deck, _)| deck)
+                    .map_err(|_| vec![DiagJson::error("E_MODEL", m, "Check the part's model / lib / pinmap, or convert the model file by hand.")])
+            });
         }
         Ok(bs_engine::export::to_spice(&c))
     }
@@ -404,7 +410,7 @@ mod imp {
                     .map(|s| s.to_string())
                     .or_else(|| first_source(&c, &["vsin", "vdc", "vpulse", "isin", "idc"]))
                     .ok_or_else(|| {
-                        bad("source", "AC", "Name the input source id (for example --source V1); the circuit has no voltage or current source.")
+                        bad("source", "AC", "Name the input source id (for example --source V1). The circuit has no voltage or current source.")
                     })?;
                 let f_start = num_strict(params, &["fStart", "f_start", "fstart"], "AC")?.unwrap_or(1.0);
                 let f_stop = num_strict(params, &["fStop", "f_stop", "fstop"], "AC")?.unwrap_or(1e6);
@@ -456,7 +462,7 @@ mod imp {
                     "fStart": pick(&["fStart", "f_start", "fstart"]), "fStop": pick(&["fStop", "f_stop", "fstop"]), "ptsPerDec": pick(&["ptsPerDec", "pts_per_dec", "points", "ppd"]),
                 });
                 let source = text(&p, &["source"]).map(|s| s.to_string()).or_else(|| first_source(&c, &["vsin", "vdc", "vpulse", "isin", "idc"])).ok_or_else(|| {
-                    bad("source", "noise", "Name the input source id (for example --source V1); the circuit has no voltage or current source.")
+                    bad("source", "noise", "Name the input source id (for example --source V1). The circuit has no voltage or current source.")
                 })?;
                 let output = text(&p, &["output"]).map(|s| s.to_string()).filter(|s| !s.trim().is_empty()).ok_or_else(|| {
                     bad("output", "noise", "Name the output net (for example --output OUT, or V(OUT,REF) for a difference).")
@@ -484,7 +490,7 @@ mod imp {
                     keys.iter().find_map(|k| params.get(*k).and_then(|v| v.as_str())).or_else(|| keys.iter().find_map(|k| saved.get(*k).and_then(|v| v.as_str()))).map(|s| s.to_string()).filter(|s| !s.trim().is_empty())
                 };
                 let source = pick(&["source", "src"]).or_else(|| first_source(&c, &["vsin", "vdc", "vpulse", "isin", "idc"])).ok_or_else(|| {
-                    bad("source", "pole-zero", "Name the input source id (for example --source V1); the circuit has no voltage or current source.")
+                    bad("source", "pole-zero", "Name the input source id (for example --source V1). The circuit has no voltage or current source.")
                 })?;
                 let output = pick(&["output", "out", "node"]).ok_or_else(|| bad("output", "pole-zero", "Name the output net (for example --output OUT)."))?;
                 let o = sim_options(&c, params)?;

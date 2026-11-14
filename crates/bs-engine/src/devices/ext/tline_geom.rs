@@ -61,6 +61,11 @@ pub fn awg_d(n: f64) -> f64 {
 
 /// Arithmetic-geometric mean.
 fn agm(mut a: f64, mut b: f64) -> f64 {
+    // agm(a, 0) = 0 exactly; the loop below would stop after 60 halvings at a * 2^-60 and turn a
+    // degenerate modulus (k' = 0) into a finite, wrong K ratio
+    if b == 0.0 {
+        return 0.0;
+    }
     for _ in 0..60 {
         let an = 0.5 * (a + b);
         let bn = (a * b).sqrt();
@@ -148,9 +153,16 @@ pub fn stripline(w: f64, b: f64, t: f64, er: f64) -> f64 {
 /// Conductor-backed coplanar waveguide: strip w, gaps s, substrate h -> (Z0, eps_eff).
 pub fn cpwg(w: f64, s: f64, h: f64, er: f64) -> (f64, f64) {
     let k = w / (w + 2.0 * s);
-    let k3 = (PI * w / (4.0 * h)).cr_tanh() / (PI * (w + 2.0 * s) / (4.0 * h)).cr_tanh();
-    let k1 = kr(k);
-    let k3r = kr(k3);
+    let (a, b) = (PI * w / (4.0 * h), PI * (w + 2.0 * s) / (4.0 * h));
+    let k3 = a.cr_tanh() / b.cr_tanh();
+    // complementary moduli from the geometry, not sqrt(1 - k^2): once w/h is above about 24 (or s << w)
+    // tanh rounds to 1, k3 to exactly 1 and 1 - k3^2 to 0, which gave Z0 ~ 1e-16 ohm
+    // k' = 2 sqrt(s (w + s)) / (w + 2 s); k3' = sqrt(sech^2 a - sech^2 b) / tanh b
+    let kp = 2.0 * (s * (w + s)).sqrt() / (w + 2.0 * s);
+    let (sa, sb) = (1.0 / a.cr_cosh(), 1.0 / b.cr_cosh());
+    let k3p = ((sa - sb) * (sa + sb)).max(0.0).sqrt() / b.cr_tanh();
+    let k1 = k_ratio(k, kp);
+    let k3r = k_ratio(k3, k3p);
     let q = k3r / k1;
     let ee = (1.0 + er * q) / (1.0 + q);
     let z0 = 60.0 * PI / ee.sqrt() / (k1 + k3r);
@@ -376,7 +388,7 @@ pub fn resolve(diff: bool, variant: Option<&str>, pm: &Map<String, Value>) -> Re
     let geom = variant.unwrap_or("ideal");
     let allowed = if diff { DIFF } else { SINGLE };
     if !allowed.contains(&geom) {
-        return Err(format!("variant {geom} is unknown; allowed {}", allowed.join(", ")));
+        return Err(format!("variant {geom} is unknown. Allowed values: {}", allowed.join(", ")));
     }
     let p = P(pm);
     let len = need(&p, diff, geom, "len")?;
@@ -407,7 +419,7 @@ pub fn resolve(diff: bool, variant: Option<&str>, pm: &Map<String, Value>) -> Re
         }
         match p.get("awg") {
             Some(n) if n.is_finite() && (-3.0..=60.0).contains(&n) => Ok(awg_d(n)),
-            Some(n) => Err(format!("parameter awg = {n} is out of range; allowed -3 (0000) to 60")),
+            Some(n) => Err(format!("parameter awg = {n} is out of range. Allowed values: -3 (0000) to 60")),
             None => need(p, diff, geom, "d"),
         }
     };
@@ -859,6 +871,21 @@ mod tests {
         assert!((ee - 2.75).abs() < 0.01, "{ee}");
         let (z0, _) = cpwg(1e-3, 0.2e-3, 0.8e-3, 4.5);
         assert!(z0 > 35.0 && z0 < 65.0, "{z0}");
+        // Ghione-Naldi with exact elliptic integrals (mpmath, 400 digits): thin substrates where tanh
+        // rounds to 1 (w/h = 40 and 100) gave Z0 = 7.7e-17 ohm before
+        for &(h, z_ref, ee_ref) in &[
+            (0.8e-3, 48.50487309354293, 2.9409882821012188),
+            (50e-6, 8.040587208381748, 4.191476229565131),
+            (25e-6, 4.220374321847847, 4.335305839028106),
+            (10e-6, 1.7403755733889417, 4.431336222783782),
+        ] {
+            let (z0, ee) = cpwg(1e-3, 0.2e-3, h, 4.5);
+            assert!((z0 / z_ref - 1.0).abs() < 1e-9, "h {h}: Z0 {z0} vs {z_ref}");
+            assert!((ee / ee_ref - 1.0).abs() < 1e-9, "h {h}: eps_eff {ee} vs {ee_ref}");
+        }
+        // h at the edge of double precision: no finite line (resolve turns this into E_PARAM)
+        let (z0, ee) = cpwg(1e-3, 0.2e-3, 1e-308, 4.5);
+        assert!(!(z0.is_finite() && z0 > 0.0 && ee.is_finite()), "{z0} {ee}");
     }
 
     #[test]

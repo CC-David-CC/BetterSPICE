@@ -123,6 +123,7 @@ pub(crate) struct LoadArgs {
     pub pred: bool,
     pub max_step: f64,
     pub uic: bool,
+    pub fine_fd: bool,
 }
 
 impl LoadArgs {
@@ -145,6 +146,7 @@ impl LoadArgs {
             pred: self.pred,
             max_step: self.max_step,
             uic: self.uic,
+            fine_fd: self.fine_fd,
         }
     }
 }

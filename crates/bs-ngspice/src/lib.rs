@@ -263,10 +263,10 @@ static IN_WORKER: AtomicBool = AtomicBool::new(false);
 /// What to tell the user about a stuck ngspice: what happened, and the choice.
 fn stuck_note() -> &'static str {
     if IN_WORKER.load(Ordering::SeqCst) {
-        "ngspice could not stop this operating point; its worker process ends now, which frees the processor core it was using."
+        "ngspice could not stop this operating point. Its worker process ends now, which frees the processor core it was using."
     } else {
         if pool::has_worker() {
-            "ngspice could not stop this operating point (it never checks the stop button), so it keeps one processor core busy until you close the program. Simulate still works, in a separate process; to free the core, save your circuit and restart the program."
+            "ngspice could not stop this operating point (it never checks the stop button), so it keeps one processor core busy until you close the program. Simulate still works, in a separate process. To free the core, save your circuit and restart the program."
         } else {
             "ngspice could not stop this operating point (it never checks the stop button), so it keeps one processor core busy until you close the program, and it cannot run another simulation meanwhile. Save your circuit and restart the program."
         }
@@ -793,6 +793,46 @@ fn strip_verbatim(p: PathBuf) -> PathBuf {
     }
 }
 
+/// While alive, the process's standard output handle is its standard error handle (Windows; nothing elsewhere).
+/// Held while ngspice.dll loads and initialises (see [`NgSpice::get`]).
+struct StdoutToStderr {
+    #[cfg(windows)]
+    saved: *mut std::ffi::c_void,
+}
+
+#[cfg(windows)]
+mod stdhandle {
+    pub const STD_OUTPUT_HANDLE: u32 = -11i32 as u32;
+    pub const STD_ERROR_HANDLE: u32 = -12i32 as u32;
+    #[link(name = "kernel32")]
+    extern "system" {
+        pub fn GetStdHandle(which: u32) -> *mut std::ffi::c_void;
+        pub fn SetStdHandle(which: u32, h: *mut std::ffi::c_void) -> i32;
+    }
+}
+
+impl StdoutToStderr {
+    fn new() -> Self {
+        #[cfg(windows)]
+        unsafe {
+            let saved = stdhandle::GetStdHandle(stdhandle::STD_OUTPUT_HANDLE);
+            stdhandle::SetStdHandle(stdhandle::STD_OUTPUT_HANDLE, stdhandle::GetStdHandle(stdhandle::STD_ERROR_HANDLE));
+            StdoutToStderr { saved }
+        }
+        #[cfg(not(windows))]
+        StdoutToStderr {}
+    }
+}
+
+impl Drop for StdoutToStderr {
+    fn drop(&mut self) {
+        #[cfg(windows)]
+        unsafe {
+            stdhandle::SetStdHandle(stdhandle::STD_OUTPUT_HANDLE, self.saved);
+        }
+    }
+}
+
 impl NgSpice {
     /// Load and initialise ngspice once per process. `dll`: explicit path, else [`find_library`].
     /// Later calls return the same instance (the `dll` argument is then ignored).
@@ -815,7 +855,14 @@ impl NgSpice {
                 ))
             }
         };
-        let ng = unsafe { Self::load(path) }?;
+        let ng = {
+            // HJ3: the DLL and its XSPICE code models carry their own C runtime, whose stdout is the process's stdout
+            // handle at load time. Their printf output (XSPICE "WARNING: Convergence problems at node ...") then
+            // went into `bspice mcp`'s JSON-RPC stream and `bspice app`'s JSON. Loaded with stdout pointing at
+            // stderr, that output goes to stderr; Rust's own stdout is restored right after.
+            let _g = StdoutToStderr::new();
+            unsafe { Self::load(path) }?
+        };
         Ok(INSTANCE.get_or_init(|| ng))
     }
 
@@ -1186,7 +1233,7 @@ impl Session {
             return Err(NgError {
                 code: "NG_RUN",
                 message: format!("ngspice simulation failed: {}", errs.join(" | ")),
-                fix: "Check the device or node named in the message; try a smaller max step or .options gmin / reltol.".into(),
+                fix: "Check the device or node named in the message. Try a smaller max step or .options gmin / reltol.".into(),
                 log: full_log(&out),
             });
         }
@@ -1281,7 +1328,7 @@ impl Session {
                 return Err(err(
                     "NG_NO_VECTOR",
                     format!("ngspice has no vector `{name}` in plot {} (vectors: {}).", self.current_plot(), names.join(", ")),
-                    "Use one of the listed names; node voltages are v(<node>), source currents i(<vsource>).",
+                    "Use one of the listed names. Node voltages are v(<node>), source currents i(<vsource>).",
                 ));
             }
             let v = &*vi;
@@ -1644,7 +1691,7 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
                 return Err(NgError {
                     code: "NG_STALLED",
                     message: format!("ngspice stopped advancing: the transient stayed at {p:.1} % for {:.0} s (timestep too small to get past a switching edge)", lim.as_secs_f64()),
-                    fix: "Simulate retries with looser absolute tolerances; if it still stalls, smooth the edge (rise / fall time) or lower the maximum step.".into(),
+                    fix: "Simulate retries with looser absolute tolerances. If it still stalls, smooth the edge (rise / fall time) or lower the maximum step.".into(),
                     log: full_log(&out),
                 });
             }
@@ -1662,7 +1709,7 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
         return Err(NgError {
             code: "NG_RUN",
             message: format!("ngspice simulation failed: {}", errs.join(" | ")),
-            fix: "Check the device or node named in the ngspice message; for transients try a smaller max step or .options method=gear.".into(),
+            fix: "Check the device or node named in the ngspice message. For transients try a smaller max step or .options method=gear.".into(),
             log: full_log(&out),
         });
     }
@@ -1680,7 +1727,7 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
     if names.is_empty() {
         return Err(err(
             "NG_RUN",
-            format!("ngspice produced no result vectors (plot `{plot}`); the netlist has no analysis card."),
+            format!("ngspice produced no result vectors (plot `{plot}`). The netlist has no analysis card."),
             "Add .op, .tran, .ac or .dc to the netlist or pass the analysis argument.",
         ));
     }
@@ -1738,6 +1785,20 @@ pub fn run_netlist(netlist: &str, vectors: &[&str]) -> Result<Vec<(String, Vec<f
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// HJ3: while ngspice loads, the process stdout handle is stderr's (the DLL's own C runtime keeps it), and it is
+    /// restored afterwards for Rust's stdout (bspice mcp's JSON-RPC stream).
+    #[cfg(windows)]
+    #[test]
+    fn ngspice_loads_with_stdout_on_stderr() {
+        use stdhandle::*;
+        let (out, errh) = unsafe { (GetStdHandle(STD_OUTPUT_HANDLE), GetStdHandle(STD_ERROR_HANDLE)) };
+        {
+            let _g = StdoutToStderr::new();
+            assert_eq!(unsafe { GetStdHandle(STD_OUTPUT_HANDLE) }, errh);
+        }
+        assert_eq!(unsafe { GetStdHandle(STD_OUTPUT_HANDLE) }, out);
+    }
 
     #[test]
     fn the_operating_point_limit_skips_analyses_that_report_op_throughout() {

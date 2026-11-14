@@ -195,7 +195,7 @@ fn op_value(m: &MeasureDef, sigs: &[Sig]) -> Result<f64, String> {
             let q = expr_series(&m.signal2, &x, sigs, 2, true)?;
             ratio_pct(p[0], q[0])
         }
-        k => Err(format!("{k} needs a transient result; an operating point has no waveform.")),
+        k => Err(format!("{k} needs a transient result. An operating point has no waveform.")),
     }
 }
 
@@ -225,6 +225,49 @@ fn window(x: &[f64], y: &[f64], from: Option<f64>, to: Option<f64>) -> (Vec<f64>
         if x[i] >= lo - eps(lo) && x[i] <= hi + eps(hi) && y[i].is_finite() {
             ox.push(x[i]);
             oy.push(y[i]);
+        }
+    }
+    (ox, oy)
+}
+
+/// The samples of `[from, to]` plus the two window ends themselves, linearly interpolated, when `from` or `to` falls between
+/// two samples: the time-weighted kinds (mean, rms, efficiency) integrate over the whole window, not only between the first
+/// and last sample inside it (a window ending up to one step after the last sample lost that step). An end that lies on a
+/// sample, or outside the data, adds nothing, so a whole-run measurement is unchanged.
+fn window_ends(x: &[f64], y: &[f64], from: Option<f64>, to: Option<f64>) -> (Vec<f64>, Vec<f64>) {
+    let (mut ox, mut oy) = window(x, y, from, to);
+    let n = x.len().min(y.len());
+    if n < 2 {
+        return (ox, oy);
+    }
+    let eps = |v: f64| 1e-12 * v.abs().max(1e-30);
+    // the interpolated value at `at` when it lies strictly between two finite samples
+    let inner = |at: f64| -> Option<f64> {
+        if !at.is_finite() || at <= x[0] || at >= x[n - 1] {
+            return None;
+        }
+        let k = x[..n].partition_point(|v| *v <= at);
+        let (x0, x1) = (x[k - 1], x[k]);
+        if at - x0 <= eps(at) || x1 - at <= eps(at) || !(x1 > x0) || !y[k - 1].is_finite() || !y[k].is_finite() {
+            return None;
+        }
+        Some(y[k - 1] + (y[k] - y[k - 1]) * (at - x0) / (x1 - x0))
+    };
+    if let (Some(a), Some(b)) = (from, to) {
+        if !(a < b) {
+            return (ox, oy);
+        }
+    }
+    if let Some(a) = from {
+        if let Some(v) = inner(a) {
+            ox.insert(0, a);
+            oy.insert(0, v);
+        }
+    }
+    if let Some(b) = to {
+        if let Some(v) = inner(b) {
+            ox.push(b);
+            oy.push(v);
         }
     }
     (ox, oy)
@@ -317,8 +360,8 @@ fn time_value(m: &MeasureDef, t: &[f64], sigs: &[Sig]) -> Result<f64, String> {
         let (lo, hi) = (m.from, m.to);
         let p = expr_series(&m.signal, t, sigs, t.len(), false)?;
         let q = expr_series(&m.signal2, t, sigs, t.len(), false)?;
-        let (tx, py) = window(t, &p, lo, hi);
-        let (_, qy) = window(t, &q, lo, hi);
+        let (tx, py) = window_ends(t, &p, lo, hi);
+        let (_, qy) = window_ends(t, &q, lo, hi);
         if py.len() < 2 || py.len() != qy.len() {
             return Err("The window holds fewer than two points.".into());
         }
@@ -340,8 +383,11 @@ fn time_value(m: &MeasureDef, t: &[f64], sigs: &[Sig]) -> Result<f64, String> {
         "max" => Ok(mx),
         "pp" | "ripple" => Ok(mx - mn),
         "final" => Ok(y[y.len() - 1]),
-        "mean" => Ok(mean_rms(&x, &y).0),
-        "rms" => Ok(mean_rms(&x, &y).1),
+        "mean" | "rms" => {
+            let (xe, ye) = window_ends(t, &s.y, m.from, m.to);
+            let (mean, rms) = mean_rms(&xe, &ye);
+            Ok(if kind == "mean" { mean } else { rms })
+        }
         "freq" | "duty" => {
             let (f, dty) = freq_duty(&x, &y);
             let v = if kind == "freq" { f } else { dty * 100.0 };
@@ -786,6 +832,50 @@ mod tests {
         assert_eq!(val(&at, &w), 10.0);
         at.at = Some(0.5e-3);
         assert_eq!(val(&at, &w), 0.0);
+    }
+
+    #[test]
+    fn mean_and_rms_over_a_window_cover_the_window_ends() {
+        // y = t sampled every 1 ms over 0..10 ms; the window 0.5..9.5 ms ends between samples. Hand integral of t over
+        // [a, b]: mean (a + b) / 2 = 5 ms, rms sqrt((b^3 - a^3) / (3 (b - a))). Trapezoids of t^2 on a 1 ms grid overshoot
+        // the exact square slightly, so rms is checked against the same trapezoids written out by hand.
+        let t: Vec<f64> = (0..=10).map(|k| k as f64 * 1e-3).collect();
+        let w = waves(t.clone(), vec![("V(X)", t.clone())]);
+        let mut m = def("mean", "V(X)");
+        m.from = Some(0.5e-3);
+        m.to = Some(9.5e-3);
+        assert!((val(&m, &w) - 5e-3).abs() < 1e-15, "mean {}", val(&m, &w));
+        // samples 0.5, 1, 2, ..., 9, 9.5 ms: trapezoids of y^2
+        let mut xs = vec![0.5e-3];
+        xs.extend((1..=9).map(|k| k as f64 * 1e-3));
+        xs.push(9.5e-3);
+        let mut q = 0.0;
+        for k in 1..xs.len() {
+            q += (xs[k] - xs[k - 1]) * (xs[k] * xs[k] + xs[k - 1] * xs[k - 1]) / 2.0;
+        }
+        let want = (q / 9e-3).sqrt();
+        m.kind = "rms".into();
+        assert!((val(&m, &w) - want).abs() < 1e-15, "rms {} want {}", val(&m, &w), want);
+        // a window ending on a sample and the whole run are unchanged
+        m.kind = "mean".into();
+        m.from = Some(1e-3);
+        m.to = Some(9e-3);
+        assert!((val(&m, &w) - 5e-3).abs() < 1e-15);
+        m.from = None;
+        m.to = None;
+        assert!((val(&m, &w) - 5e-3).abs() < 1e-15);
+        // RC charge 1 - exp(-t/tau) sampled every 32 us to 12.8 ms, window 0..10 ms (no sample at 10 ms): the hand integral
+        let tau = 1e-3;
+        let t2: Vec<f64> = (0..=400).map(|k| k as f64 * 32e-6).collect();
+        let v2: Vec<f64> = t2.iter().map(|x| 1.0 - (-x / tau).cr_exp()).collect();
+        let w2 = waves(t2, vec![("V(OUT)", v2)]);
+        let mut m2 = def("mean", "V(OUT)");
+        m2.from = Some(0.0);
+        m2.to = Some(10e-3);
+        let exact = 1.0 - tau * (1.0 - (-10.0f64).cr_exp()) / 10e-3;
+        // trapezoids on a 32 us grid are within 1e-5 of the exact mean; without the window end (last sample 9.984 ms) the
+        // mean was 1.6e-4 low
+        assert!((val(&m2, &w2) - exact).abs() < 2e-5, "rc mean {} exact {}", val(&m2, &w2), exact);
     }
 
     #[test]

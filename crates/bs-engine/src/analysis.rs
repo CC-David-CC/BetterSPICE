@@ -464,7 +464,7 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
         };
         return Err(vec![Diag::error(
             codes::E_PARAM,
-            format!("A transient to {} needs at least {need:.3e} time steps ({what}); the limit is {MAX_TRAN_STEPS:.0e}.", crate::diag::eng(stop, "s")),
+            format!("A transient to {} needs at least {need:.3e} time steps ({what}). The limit is {MAX_TRAN_STEPS:.0e}.", crate::diag::eng(stop, "s")),
             fix,
         )]);
     }
@@ -626,6 +626,7 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
         // progress watch: every million steps, how far did time move? A part that asks for a breakpoint
         // every few femtoseconds (or a step that small) would otherwise run for hours without an error
         let (mut n_steps, mut t_mark) = (0u64, e.t);
+        let mut rej_mark = e.rejected;
         while e.t < stop - tol {
             if let Err(d) = e.step() {
                 let mut ds = vec![d];
@@ -643,6 +644,28 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
                 let per_step = (e.t - t_mark) / 1e6;
                 let left = (stop - e.t) / per_step.max(f64::MIN_POSITIVE);
                 if left > MAX_TRAN_STEPS {
+                    // steps that Newton keeps failing (a twentieth or more of them turned down, the last failure at a part):
+                    // that part holds the steps down, not the source with the nearest breakpoint
+                    let newton: Vec<String> = if (e.rejected - rej_mark) * 20 >= 1_000_000 {
+                        e.last_fail_devs.iter().filter_map(|&i| e.parts.get(i).map(|p| p.id.clone())).collect()
+                    } else {
+                        Vec::new()
+                    };
+                    if !newton.is_empty() {
+                        let w = newton.join(", ");
+                        return Err(vec![Diag::error(
+                            codes::E_TIMESTEP,
+                            format!(
+                                "Time advances only {} per step at t = {} (about {left:.1e} more steps to reach {}): Newton keeps failing at {w}, so the steps stay this short.",
+                                crate::diag::eng(per_step, "s"),
+                                crate::diag::eng(e.t, "s"),
+                                crate::diag::eng(stop, "s"),
+                            ),
+                            format!("Check {w}: loosen the tolerance (reltol), or give it a series resistance or slower edges at its pins."),
+                        )
+                        .with_parts(newton.into_iter())
+                        .at_time(e.t)]);
+                    }
                     let who = e.stepping_limiter().map(str::to_string);
                     return Err(vec![Diag::error(
                         codes::E_TIMESTEP,
@@ -651,7 +674,7 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
                             crate::diag::eng(per_step, "s"),
                             crate::diag::eng(e.t, "s"),
                             crate::diag::eng(stop, "s"),
-                            who.as_ref().map(|w| format!("; {w} keeps the steps this short")).unwrap_or_default()
+                            who.as_ref().map(|w| format!(", {w} keeps the steps this short")).unwrap_or_default()
                         ),
                         match &who {
                             Some(w) => format!("Lower the frequency or the edge rate of {w}, or shorten the stop time."),
@@ -662,6 +685,7 @@ fn tran_once(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Option
                     .at_time(e.t)]);
                 }
                 t_mark = e.t;
+                rej_mark = e.rejected;
             }
             if e.t >= next_rec || e.t >= stop - tol {
                 record(&e, &mut sink, &mut pin_i)?;
@@ -937,7 +961,7 @@ pub fn trap_ringing_diag(r: &TrapRing) -> Diag {
             crate::diag::eng(r.pp, "V"),
             crate::diag::eng(r.period(), "s")
         ),
-        "To remove it, set the integration method to Gear or Backward Euler in Setup (F6); Gear is second order and damps less than Backward Euler, which is first order. To tell it from real ringing, run once with Gear or Backward Euler: a numerical oscillation is gone, a real ring is still there, only damped (a damped method can also stop a real oscillator from starting, so check that the circuit still does what it did). A real ring that the steps resolve is smooth over several points per cycle and is never flagged. Lowering the maximum step changes it only when that step sets the point spacing (the solver's own error control often does). A real ring as fast as this (a stray L and C) looks the same at a coarse step: set the maximum step to a tenth of its period to see it.",
+        "To remove it, set the integration method to Gear or Backward Euler in Setup (F6). Gear is second order and damps less than Backward Euler, which is first order. To tell it from real ringing, run once with Gear or Backward Euler: a numerical oscillation is gone, a real ring is still there, only damped (a damped method can also stop a real oscillator from starting, so check that the circuit still does what it did). A real ring that the steps resolve is smooth over several points per cycle and is never flagged. Lowering the maximum step changes it only when that step sets the point spacing (the solver's own error control often does). A real ring as fast as this (a stray L and C) looks the same at a coarse step: set the maximum step to a tenth of its period to see it.",
     )
 }
 
@@ -993,7 +1017,7 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
     if !(want_pts <= MAX_AC_POINTS as f64) {
         return Err(vec![Diag::error(
             codes::E_PARAM,
-            format!("AC sweep from {f_start} to {f_stop} Hz at {pts_per_dec} points per decade has about {want_pts:.0} points; the limit is {MAX_AC_POINTS}."),
+            format!("AC sweep from {f_start} to {f_stop} Hz at {pts_per_dec} points per decade has about {want_pts:.0} points. The limit is {MAX_AC_POINTS}."),
             "Narrow the frequency range or lower the points per decade.",
         )]);
     }
@@ -1142,7 +1166,7 @@ pub fn dc_sweep_keep(c: &Circuit, source: &str, start: f64, stop: f64, step: f64
     if count > MAX_DC_POINTS {
         return refuse(
             format!(
-                "DC sweep of {source} from {start} to {stop} with step {step} would need {:.3e} points; the limit is {MAX_DC_POINTS:.0e}.",
+                "DC sweep of {source} from {start} to {stop} with step {step} would need {:.3e} points. The limit is {MAX_DC_POINTS:.0e}.",
                 count.floor() + 1.0
             ),
             &format!("Use a step of at least {} for this range.", crate::diag::eng((stop - start).abs() / MAX_DC_POINTS, "")),

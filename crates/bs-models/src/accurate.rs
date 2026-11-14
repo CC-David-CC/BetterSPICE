@@ -77,7 +77,7 @@ fn edited_file(p: &bs_engine::Part, text: &str, model: &str) -> Result<(PathBuf,
     let path = dir.join(format!("{id}-{h:016x}.lib"));
     if std::fs::read_to_string(&path).ok().as_deref() != Some(text) {
         std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, text)).map_err(|e| {
-            err(format!("{}: the edited copy of {model} could not be written to {}: {e}.", p.id, path.display()), "Free some space or check the temporary folder; or go back to the vendor model (Assign model).", &p.id)
+            err(format!("{}: the edited copy of {model} could not be written to {}: {e}.", p.id, path.display()), "Free some space or check the temporary folder. Or go back to the vendor model (Assign model).", &p.id)
         })?;
     }
     Ok((path, model.to_string()))
@@ -109,10 +109,10 @@ pub fn model_text_json(json: &str, part_id: &str, base_dir: &Path) -> Result<(St
         return Err(vec![err(format!("{part_id}: no .subckt or .model named {model} in {}.", path.display()), "Check the model name.", part_id)]);
     };
     if let Some((line, m)) = &lib.files[fid].encrypted {
-        return Err(vec![err(format!("{part_id}: {model} is encrypted ({m}, {}:{line}); there is no text to edit.", path.display()), "Pick an unencrypted model of the same part.", part_id)]);
+        return Err(vec![err(format!("{part_id}: {model} is encrypted ({m}, {}:{line}). There is no text to edit.", path.display()), "Pick an unencrypted model of the same part.", part_id)]);
     }
     let deck = crate::deck::closure_full(&mut lib, def);
-    let mut text = format!("* Copy of {model} from {}: edit the values you want to change; the vendor file is not touched.{nl}", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), nl = "\n");
+    let mut text = format!("* Copy of {model} from {}: edit the values you want to change. The vendor file is not touched.{nl}", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), nl = "\n");
     for l in &deck.lines {
         text.push_str(l);
         text.push('\n');
@@ -158,10 +158,10 @@ fn resolve_vendor(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<
                 if no_library {
                     format!("{}: model file {lib} (p.lib) comes from the BetterSPICE Model library, which is not installed on this computer. Looked in: {}.", p.id, list.join("; "))
                 } else {
-                    format!("{}: model file {lib} (p.lib) was not found. Looked in: {}.", p.id, list.join("; "))
+                    format!("{}: model file {lib} (p.lib) was not found. Looked in: {}.", p.id, list.join(", "))
                 },
                 if no_library {
-                    "Install the BetterSPICE Model library (BetterSPICE-Model-Library setup on Windows, install-model-library.sh on Linux) and restart BetterSPICE; or set p.lib to the full path of the .lib file."
+                    "Install the BetterSPICE Model library (BetterSPICE-Model-Library setup on Windows, install-model-library.sh on Linux) and restart BetterSPICE. Or set p.lib to the full path of the .lib file."
                 } else {
                     "Pick the model again from the library (Assign model), or set p.lib to the full path of the .lib file."
                 },
@@ -203,7 +203,7 @@ fn resolve_vendor(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<
         let alias = if via_alias { format!(" (modelId {id} is a duplicate of {}, which was retired)", r.id) } else { String::new() };
         return Err(err(
             format!("{}: retired: {}{alias}", p.id, r.sentence()),
-            "Pick another model in Assign model: the reason above is why this one does not run. (A source checkout lists every retired entry and what was tried in library/broken/index.csv; this install does not carry that file.)",
+            "Pick another model in Assign model: the reason above is why this one does not run. (A source checkout lists every retired entry and what was tried in library/broken/index.csv. This install does not carry that file.)",
             &p.id,
         ));
     }
@@ -379,7 +379,7 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
             match resolve(p, base_dir, &mut cat) {
                 Ok((f, m)) => {
                     if edited_text(p).is_some() {
-                        diags.push(warn(format!("{}: runs an edited copy of {m} kept in the circuit, not the vendor model; the vendor file is untouched.", p.id), "Nothing to do. Assign model > Model text > Use the vendor model again goes back to the vendor's own text.", &p.id));
+                        diags.push(warn(format!("{}: runs an edited copy of {m} kept in the circuit, not the vendor model. The vendor file is untouched.", p.id), "Nothing to do. Assign model > Model text > Use the vendor model again goes back to the vendor's own text.", &p.id));
                     }
                     vendor.push((i, f, m))
                 }
@@ -410,7 +410,7 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
         let tag = format!("* {} ({}) on ", bs_engine::export::comment_text(&p.id), p.kind);
         if base.lines().any(|l| l.starts_with(&tag) && l.ends_with("not exported")) {
             diags.push(warn(
-                format!("{} ({}) has no ngspice equivalent yet; it is left out of the accurate (ngspice) run, so the nets it drives float there.", p.id, p.kind),
+                format!("{} ({}) has no ngspice equivalent yet. It is left out of the accurate (ngspice) run, so the nets it drives float there.", p.id, p.kind),
                 "Drive those nets with ngspice-ready parts (sources, vendor models), or use the live view for this circuit.",
                 &p.id,
             ));
@@ -448,7 +448,7 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
             continue;
         };
         if let Some((line, m)) = &lib.files[fid].encrypted {
-            errors.push(err(format!("{}: {} is encrypted ({m}, {}:{line}); ngspice cannot run it.", p.id, model, path.display()), "Pick an unencrypted model of the same part (the catalog lists PSpice versions too).", &p.id));
+            errors.push(err(format!("{}: {} is encrypted ({m}, {}:{line}). ngspice cannot run it.", p.id, model, path.display()), "Pick an unencrypted model of the same part (the catalog lists PSpice versions too).", &p.id));
             continue;
         }
         // LTspice subcircuits use standard.bjt / .dio / ... models without an .include (Q2N2222, 1N4148)
@@ -457,7 +457,7 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
         if !deck.implicit.is_empty() {
             diags.push(warn(
                 format!("{}: {} uses {} from LTspice's standard library (loaded implicitly, as LTspice does).", p.id, model, deck.implicit.join(", ")),
-                "Nothing to do; add the vendor's own model file to the folder to use it instead.",
+                "Nothing to do. Add the vendor's own model file to the folder to use it instead.",
                 &p.id,
             ));
         }
@@ -465,8 +465,8 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
         if !deck.resolved.is_empty() {
             let list: Vec<String> = deck.resolved.iter().map(|r| format!("{} from {} ({})", r.name, lib.display(r.file), r.how)).collect();
             diags.push(warn(
-                format!("{}: {} uses models its file does not define; taken from: {}.", p.id, model, list.join("; ")),
-                "Nothing to do; put the vendor's own library next to the model file to use it instead.",
+                format!("{}: {} uses models its file does not define. Taken from: {}.", p.id, model, list.join(", ")),
+                "Nothing to do. Put the vendor's own library next to the model file to use it instead.",
                 &p.id,
             ));
         }
@@ -480,20 +480,26 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
         }
         // a card ngspice is known to fail on as written (crate::convert::NGSPICE_REQUIRED_RULES, AOS VDMOS ksubthres)
         // runs converted from the start: the first run no longer fails with "timestep too small" before the fallback
-        let deck = if converted {
-            crate::convert::convert(lib, &deck, lib.files[fid].features.dialect()).deck
+        // HJ6: the converted deck renames `.model` cards whose names read as numbers (13003 -> m_13003,
+        // convert::Converted::model_renames); the instance line has to use the new name with that deck, or ngspice
+        // stops with "could not find a valid modelname" (3,709 catalog .model entries start with a digit)
+        let (deck, inst_model) = if converted {
+            let conv = crate::convert::convert(lib, &deck, lib.files[fid].features.dialect());
+            let n = conv.native_name(model).to_string();
+            (conv.deck, n)
         } else {
             let conv = crate::convert::convert(lib, &deck, lib.files[fid].features.dialect());
             match conv.required() {
                 Some(rule) if conv.unsupported().is_none() => {
                     diags.push(Diag::warning(
                         "W_CONVERT",
-                        format!("{}: {} ran with the BetterSPICE conversion ({rule}); ngspice cannot run the card as written.", p.id, model),
-                        "Nothing to do; docs/MODELS.md (converter rules) lists what is rewritten.",
+                        format!("{}: {} ran with the BetterSPICE conversion ({rule}). ngspice cannot run the card as written.", p.id, model),
+                        "Nothing to do. docs/MODELS.md (converter rules) lists what is rewritten.",
                     ).with_parts([p.id.clone()]));
-                    conv.deck
+                    let n = conv.native_name(model).to_string();
+                    (conv.deck, n)
                 }
-                _ => deck,
+                _ => (deck, model.clone()),
             }
         };
         let key = format!("{}|{}", path.display(), model.to_ascii_lowercase());
@@ -534,7 +540,7 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
                     nodes.truncate(3);
                 }
                 let id_clean = free_name(&mut taken, prefix, &id_clean);
-                inst.push_str(&format!("{prefix}{id_clean} {} {model}\n", nodes.join(" ")));
+                inst.push_str(&format!("{prefix}{id_clean} {} {inst_model}\n", nodes.join(" ")));
             }
             DefRef::Subckt(si) => {
                 let id_clean = free_name(&mut taken, 'X', &id_clean);
@@ -582,7 +588,7 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
                 }
                 if !ties.is_empty() {
                     diags.push(warn(
-                        format!("{}: {} subcircuit pin(s) of {} are not connected by the pin map; tied to ground through 1 GΩ.", p.id, ties.len(), model),
+                        format!("{}: {} subcircuit pin(s) of {} are not connected by the pin map. Tied to ground through 1 GΩ.", p.id, ties.len(), model),
                         "Check the pin map if the part has enable / supply pins.",
                         &p.id,
                     ));
@@ -1232,7 +1238,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                 diags.push(Diag::warning(
                     bs_engine::codes::E_MODEL,
                     "PSpice digital U-devices ran as XSPICE digital primitives with their IO models (BetterSPICE conversion).".to_string(),
-                    "Nothing to do; docs/MODELS.md (converter rules) lists what is rewritten.",
+                    "Nothing to do. docs/MODELS.md (converter rules) lists what is rewritten.",
                 ));
                 return Ok(ng_result(analysis, conv, w, diags));
             }
@@ -1258,8 +1264,8 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                     diags.extend(kept);
                     diags.push(Diag::warning(
                         bs_engine::codes::E_MODEL,
-                        format!("The vendor model text does not run in ngspice as written ({}); Simulate ran the BetterSPICE conversion of it to ngspice syntax.", crate::parse::shorten(&fail(&e).message, 200)),
-                        "Nothing to do; docs/MODELS.md (converter rules) lists what is rewritten.",
+                        format!("The vendor model text does not run in ngspice as written ({}). Simulate ran the BetterSPICE conversion of it to ngspice syntax.", crate::parse::shorten(&fail(&e).message, 200)),
+                        "Nothing to do. docs/MODELS.md (converter rules) lists what is rewritten.",
                     ));
                     deck = conv;
                     w
@@ -1321,7 +1327,7 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                                 } else if fails.contains(&ConvFail::Stalled) {
                                     "To run this way from the start, add abstol=1e-9 vntol=1e-5 to the circuit's simulate options (sim.simulate.options).".to_string()
                                 } else {
-                                    "Check for nodes without a DC path to ground and for supplies outside the parts' ranges; the 1 TΩ shunts hide floating nodes.".to_string()
+                                    "Check for nodes without a DC path to ground and for supplies outside the parts' ranges. The 1 TΩ shunts hide floating nodes.".to_string()
                                 };
                                 let mut d = Diag::warning(
                                     W_CONVERGENCE_AIDS,
@@ -1344,8 +1350,8 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                             Err(e3) => {
                                 aid_note = Some(Diag::error(
                                     W_CONVERGENCE_AIDS,
-                                    format!("Simulate also ran it again with convergence aids ({}); ngspice stopped again: {}.", words.join(", "), failure_summary(&c, &e3).0),
-                                    "See the likely cause in the Analysis view; the full ngspice log is in the first error.",
+                                    format!("Simulate also ran it again with convergence aids ({}). ngspice stopped again: {}.", words.join(", "), failure_summary(&c, &e3).0),
+                                    "See the likely cause in the Analysis view. The full ngspice log is in the first error.",
                                 ));
                             }
                         }

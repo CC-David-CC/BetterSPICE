@@ -127,6 +127,10 @@ pub fn nominal_vout(mpn: &str) -> Option<f64> {
         let d: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
         if d.len() == 2 && (i == 0 || !b[i - 1].is_ascii_digit()) {
             let v: f64 = d.parse().ok()?;
+            // 78L33 / 78M33 / 7833 are the 3.3 V parts (TI uA78M33, ST L78L33 datasheets): no 78xx makes 33 V (HJ5)
+            if v == 33.0 {
+                return Some(3.3);
+            }
             if (2.0..=40.0).contains(&v) {
                 return Some(v);
             }
@@ -320,8 +324,8 @@ pub fn diags(p: &Part, out: &mut Vec<Diag>) {
                 "W_LIVE_GENERIC",
                 format!("{} (vendor model {m}) runs in the live view as an approximation: {how}. Simulate runs the vendor model.", p.id),
                 match e.get("type").and_then(|v| v.as_str()) {
-                    Some(NPORT) => "Press Simulate for the vendor model itself; the live view only loads the pins (supply current, input conductance) and does not compute the part's function.".to_string(),
-                    t => format!("Press Simulate for the vendor model itself; the live view's {} is a fit to it, not the model.", t.unwrap_or("equivalent")),
+                    Some(NPORT) => "Press Simulate for the vendor model itself. The live view only loads the pins (supply current, input conductance) and does not compute the part's function.".to_string(),
+                    t => format!("Press Simulate for the vendor model itself. The live view's {} is a fit to it, not the model.", t.unwrap_or("equivalent")),
                 },
             );
             out.push(d.with_parts([p.id.clone()]).with_at(p.pins.first().copied()));
@@ -333,7 +337,7 @@ pub fn diags(p: &Part, out: &mut Vec<Diag>) {
         let desc = e["desc"].as_str().unwrap_or("equivalent");
         let d = Diag::warning(
             "W_LIVE_GENERIC",
-            format!("{} (vendor model {m}) runs in the live view as a generic {desc} (default thresholds and timing); Simulate runs the vendor model.", p.id),
+            format!("{} (vendor model {m}) runs in the live view as a generic {desc} (default thresholds and timing). Simulate runs the vendor model.", p.id),
             format!("Press Simulate for the vendor model's own timing, or set {}'s equiv parameters to match its datasheet.", p.id),
         );
         out.push(d.with_parts([p.id.clone()]).with_at(p.pins.first().copied()));
@@ -341,12 +345,12 @@ pub fn diags(p: &Part, out: &mut Vec<Diag>) {
     }
     let model = p.str("model").filter(|s| !s.trim().is_empty());
     let d = match model {
-        None => Diag::warning(W_NO_MODEL, format!("{} has no model: assign one.", p.id), format!("Double-click {} and pick a model; until then its pins are open.", p.id)),
+        None => Diag::warning(W_NO_MODEL, format!("{} has no model: assign one.", p.id), format!("Double-click {} and pick a model. Until then its pins are open.", p.id)),
         Some(m) => {
             let lib = p.str("lib").map(|l| format!(" from {l}")).unwrap_or_default();
             Diag::warning(
                 codes::E_MODEL,
-                format!("{} (vendor model {m}{lib}) is accurate-only: it runs in Simulate (ngspice); the live view leaves its pins open.", p.id),
+                format!("{} (vendor model {m}{lib}) is accurate-only: it runs in Simulate (ngspice). The live view leaves its pins open.", p.id),
                 format!("Press Simulate to run {}, or give it a behavioural equivalent (equiv).", p.id),
             )
         }
@@ -610,6 +614,9 @@ mod tests {
         // a pin the family does not know (EN) keeps the part out
         assert!(auto_equiv(&ic("IN:l OUT:r GND:b EN:l", "TLV70033-3.3")).is_none());
         assert_eq!((nominal_vout("UA78M12"), nominal_vout("LP5907_3P8"), nominal_vout("LP2985-33")), (Some(12.0), Some(3.8), Some(3.3)));
+        // HJ5: the 3.3 V members of the 78xx families were taken as 33 V regulators
+        assert_eq!((nominal_vout("UA78M33"), nominal_vout("L78L33ACZ"), nominal_vout("7833")), (Some(3.3), Some(3.3), Some(3.3)));
+        assert_eq!(auto_equiv(&ic("IN:l OUT:r GND:b", "UA78M33")).unwrap()["p"]["vset"], 3.3);
         // the live view reports the generic stand-in instead of "accurate-only"
         let mut d = vec![];
         diags(&ic("HB:t HI:l HO:r HS:r LI:l LO:r VDD:t VSS:b", "UCC27211"), &mut d);

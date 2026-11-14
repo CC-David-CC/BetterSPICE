@@ -192,7 +192,8 @@ fn extension_networks_export_element_for_element() {
     assert!(d.contains("RFB1_RP xfb1_bead b 4.5e2"), "{d}");
     // a varistor: the power law with 1 mA at v1ma
     let d = deck(&[("RV1", "mov", &["a", "0"], r#"{"v1ma":470,"alpha":30}"#), ("V9", "vdc", &["a", "0"], r#"{"v":1}"#)]);
-    assert!(d.contains("1e-3*exp(min(3e1*ln(max(abs(") && d.contains("/4.7e2), 15))"), "{d}");
+    // the exponent is cut at 80 as in prot.rs Mov, written as (e^(x/8))^8: ngspice's exp() is linear above 14
+    assert!(d.contains("1e-3*(exp(min(3e1*ln(max(abs(") && d.contains("/4.7e2), 8e1)/8)**8)"), "{d}");
 }
 
 // ------------------------------------------------------------------------------------------------ gap closures

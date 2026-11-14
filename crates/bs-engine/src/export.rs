@@ -544,6 +544,26 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             let (pre, val) = if p.kind == "ccvs" { ('H', p.num("rt", 1000.0)) } else { ('F', p.num("gain", 1.0)) };
             out.push_str(&format!("{} {} {} {} {}\n", elem(id, pre), n(0), n(1), vs, num(val)));
         }
+        "diode" if p.variant.as_deref() == Some("tvs_bi") => {
+            // bidirectional TVS (devices/ext/prot.rs Clamp): breakdown at +-bv with rdyn, no forward region, cj0 across;
+            // i = (w sp((v - bv) / w) - w sp((-v - bv) / w)) / rdyn + 1e-12 v, w = 0.02 V
+            let (bv, r) = (p.num("bv", 6.8), p.num("rdyn", 0.5).max(1e-6));
+            let v = format!("({} - {})", sp_v(&n(0)), sp_v(&n(1)));
+            let side = |x: String| format!("0.02*{}", sp_softplus(&format!("({x})/0.02")));
+            out.push_str(&format!(
+                "{} {} {} I = ({} - {})/{} + 1e-12*{v}\n",
+                elem(id, 'B'),
+                n(0),
+                n(1),
+                side(format!("{v} - {}", num(bv))),
+                side(format!("-{v} - {}", num(bv))),
+                num(r)
+            ));
+            let cj = p.num("cj0", 100e-12);
+            if cj > 0.0 {
+                out.push_str(&format!("{} {} {} {}\n", elem(&format!("{id}_cj"), 'C'), n(0), n(1), num(cj)));
+            }
+        }
         "diode" | "led" => {
             let md = crate::devices::semi::DiodeModel::from_part(p, p.kind == "led");
             let mname = format!("DM_{}", elem(id, 'D'));
@@ -732,9 +752,23 @@ fn sp_v(net: &str) -> String {
     }
 }
 
-/// ln(1 + e^x) without overflow (devices/num.rs softplus).
+/// ln(1 + e^x) without overflow (devices/num.rs softplus), as max(x, 0) + ln(1 + e^-|x|): ngspice's exp() is
+/// exact only up to an argument of 14 and linear above it (exp(25) gives 1.6e7, not 7.2e10), so the exponent is
+/// kept at or below 0
 fn sp_softplus(x: &str) -> String {
-    format!("(ln(1 + exp(min({x}, 30))) + max(({x}) - 30, 0))")
+    format!("(max({x}, 0) + ln(1 + exp(-abs({x}))))")
+}
+
+/// num.rs sigmoid as a tanh (ngspice's exp() is linear above an argument of 14, so 1 / (1 + exp(-x)) is wrong
+/// below x = -14)
+fn sp_sigmoid(x: &str) -> String {
+    format!("(0.5*(1 + tanh(0.5*({x}))))")
+}
+
+/// e^min(x, cap) for cap <= 112: ngspice's exp() is linear above an argument of 14, so it is written as
+/// (e^(min(x, cap)/8))^8, exact to a few ulps
+pub(crate) fn sp_exp_capped(x: &str, cap: f64) -> String {
+    format!("(exp(min({x}, {})/8)**8)", num(cap))
 }
 
 /// Behavioural op-amp (devices/ics.rs `Opamp`): a slew-limited transconductance (tanh) into a one-ohm pole node with
@@ -785,7 +819,7 @@ fn export_opamp(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
         vd.push_str(&format!(" + ({vpos} - {vneg} - {})*{}", num(vs_nom), num(ps)));
     }
     // the input stage out of its common-mode range: the gain collapses
-    let sig = |x: String| format!("(1/(1 + exp(min(-({x})/0.05, 60))))");
+    let sig = |x: String| sp_sigmoid(&format!("({x})/0.05"));
     let mut gate = String::new();
     let vcm = format!("(0.5*({} + {}))", sp_v(&inp), sp_v(&inn));
     if p.has("icmr_hi") {
@@ -838,7 +872,7 @@ fn export_opamp(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
     let smin = format!("0.5*(({smax}) + V({hi}) - sqrt((({smax}) - V({hi}))*(({smax}) - V({hi})) + {ww}*{ww}))");
     out.push_str(&format!("{} {vt} 0 V = (V({hi}) - V({lo})) > 0 ? ({smin}) : 0.5*(V({lo}) + V({hi}))\n", elem(&format!("{id}_vt"), 'B')));
     // output stage: current into the out pin
-    let g = if sd { format!("({}*(1/(1 + exp(-({} - ({vneg} + 0.8))/0.05))) + 1e-9)", num(1.0 / rout), sp_v(&n(5))) } else { num(1.0 / rout) };
+    let g = if sd { format!("({}*{} + 1e-9)", num(1.0 / rout), sp_sigmoid(&format!("({} - ({vneg} + 0.8))/0.05", sp_v(&n(5))))) } else { num(1.0 / rout) };
     match isc {
         Some(l) => {
             let ior = node("ior");
@@ -925,18 +959,20 @@ fn export_vref(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
             out.push_str(&format!("{} {a} {p1} I = {w}\n", elem(&format!("{id}_w1"), 'B')));
             out.push_str(&format!("{} {p2} {a} 1\n", elem(&format!("{id}_p2"), 'R')));
             out.push_str(&format!("{} {p2} {a} {}\n", elem(&format!("{id}_p2"), 'C'), num(1.0 / (tp * fp2))));
-            out.push_str(&format!("{} {a} {p2} I = V({p1}) - {a}\n", elem(&format!("{id}_w2"), 'B'), a = sp_v(&a)));
+            out.push_str(&format!("{} {a} {p2} I = V({p1}) - {va}\n", elem(&format!("{id}_w2"), 'B'), va = sp_v(&a)));
             format!("{}*(V({p2}) - {a})", num(gm), a = sp_v(&a))
         } else {
             format!("{}*({w})", num(gm))
         };
-        let head = format!("(1/(1 + exp(-(V({k}) - {a} - {})/0.1)))", num(vkmin), a = sp_v(&a));
-        let rev = format!("1e-12*(exp(min(({a} - V({k}))/0.0259, 80)) - 1)", a = sp_v(&a));
+        let (vk, va) = (sp_v(&k), sp_v(&a));
+        let head = sp_sigmoid(&format!("({vk} - {va} - {})/0.1", num(vkmin)));
+        let rev = format!("1e-12*({} - 1)", sp_exp_capped(&format!("({va} - {vk})/0.0259"), 80.0));
         let mut ika = format!("{}*{head}", sp_pos(&base, p.num("ikmin", 1e-5).max(1e-12)));
         if let Some(l) = ilim {
             ika = limit(&ika, l);
         }
-        out.push_str(&format!("{} {k} {a} I = {ika} + 1e-9*(V({k}) - {a}) - {rev}\n", elem(&format!("{id}_k"), 'B'), a = sp_v(&a)));
+        // the element's nodes are the net names, the expression reads V(net) (ngspice's ground is plain 0)
+        out.push_str(&format!("{} {k} {a} I = {ika} + 1e-9*({vk} - {va}) - {rev}\n", elem(&format!("{id}_k"), 'B')));
         if iref != 0.0 {
             out.push_str(&format!("{} {r} {a} I = {}\n", elem(&format!("{id}_r"), 'B'), num(iref)));
         }
@@ -1122,6 +1158,16 @@ fn source_spec(p: &Part, ac_on: bool) -> String {
         Wave::Sin { amp, freq, offset, phase, delay, theta } => {
             // SPICE wants TD >= 0: a negative delay (a phase-shifted function generator) is a phase
             let (td, phase) = if delay < 0.0 { (0.0, (phase - 360.0 * freq * delay).rem_euclid(360.0)) } else { (delay, phase) };
+            if freq == 0.0 {
+                // ngspice reads SIN FREQ 0 as "not given" and runs 1 / TSTOP; the engine's 0 Hz sine is the constant
+                // offset + amp sin(phase), decaying towards the offset with theta (an EXP from td)
+                let v0 = offset + amp * (phase.to_radians()).cr_sin();
+                return if theta == 0.0 || v0 == offset {
+                    format!("DC {}{}", num(v0), ac)
+                } else {
+                    format!("DC {}{} EXP({} {} {} {} 1e30 1)", num(v0), ac, num(v0), num(offset), num(td), num(1.0 / theta))
+                };
+            }
             format!("DC {}{} SIN({} {} {} {} {} {})", num(offset + amp * (phase.to_radians()).cr_sin()), ac, num(offset), num(amp), num(freq), num(td), num(theta), num(phase))
         }
         Wave::Pulse { v1, v2, delay, rise, fall, width, period } => {
@@ -1175,6 +1221,37 @@ mod tests {
         // no variant: v behind r, nothing else
         let s = deck("", r#""v":3.7"#);
         assert!(s.contains("VB1 VB1_int 0 DC 3.7e0") && !s.contains("RB1_P"), "{s}");
+    }
+    /// HG-1: a 0 Hz sine is the engine's constant offset + amp sin(phase); ngspice would read SIN FREQ 0 as 1 / TSTOP.
+    #[test]
+    fn zero_hz_sine_exports_as_its_constant() {
+        let deck = |p: &str| {
+            let json = format!(r#"{{"bsc":1,"name":"t","parts":[
+              {{"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{{{p}}}}},
+              {{"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{{"r":10}}}},
+              {{"id":"G","type":"gnd","pins":[[0,4]]}}],"wires":[],"labels":[]}}"#);
+            crate::export::to_spice(&crate::parse(&json).unwrap())
+        };
+        let s = deck(r#""amp":1,"freq":0"#);
+        assert!(s.contains("V1 N_0_0 0 DC 0\n"), "{s}");
+        let s = deck(r#""amp":2,"freq":0,"phase":90,"offset":0.5"#);
+        assert!(s.contains("V1 N_0_0 0 DC 2.5e0\n"), "{s}");
+        let s = deck(r#""amp":2,"freq":0,"phase":90,"theta":1000,"delay":1e-3"#);
+        assert!(s.contains("V1 N_0_0 0 DC 2e0 EXP(2e0 0 1e-3 1e-3 1e30 1)"), "{s}");
+        // a sine with a frequency is unchanged
+        assert!(deck(r#""amp":1,"freq":1000"#).contains("V1 N_0_0 0 DC 0 SIN(0 1e0 1e3 0 0 0)"));
+    }
+    /// HG-3: a bidirectional TVS is exported as the engine's symmetric clamp (B source + cj0), not as a one-way zener.
+    #[test]
+    fn bidirectional_tvs_exports_its_symmetric_clamp() {
+        let json = r#"{"bsc":1,"name":"t","parts":[
+          {"id":"D1","type":"diode","variant":"tvs_bi","pins":[[0,0],[0,4]],"p":{"bv":6.8,"rdyn":0.5,"cj0":1e-10}},
+          {"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":10}},
+          {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[]}"#;
+        let s = crate::export::to_spice(&crate::parse(json).unwrap());
+        assert!(!s.contains(".model DM_D1"), "{s}");
+        assert!(s.contains("BD1 N_0_0 0 I = ") && s.contains("6.8e0") && s.contains("/5e-1 + 1e-12*"), "{s}");
+        assert!(s.contains("CD1_CJ N_0_0 0 1e-10"), "{s}");
     }
     #[test]
     fn exports_exact_devices() {

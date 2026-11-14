@@ -161,6 +161,9 @@ pub struct LoadCtx<'a> {
     /// Loading the initial state of `.tran ... uic`: parts with `ic` record it as their charge / flux
     /// (any other DC load records the state of the solution it sees).
     pub uic: bool,
+    /// The patient solve of the convergence doctor (`Opts::patient`): finite-difference Jacobians (`FdLim`) take a finer
+    /// perturbation. Off in every ordinary run, whose numbers stay exactly as they were.
+    pub fine_fd: bool,
 }
 
 impl LoadCtx<'_> {
@@ -669,6 +672,7 @@ impl Engine {
                 gear: [gear_c[1], gear_c[2]],
                 srcfact,
                 gmin: self.opts.gmin,
+                fine_fd: self.opts.patient,
                 init: init && it == 0,
                 pred: mode == Mode::Tran && it == 0,
                 max_step: self.max_step,
@@ -822,6 +826,7 @@ impl Engine {
                 gear: [gear_c[1], gear_c[2]],
                     srcfact,
                     gmin: self.opts.gmin,
+                    fine_fd: self.opts.patient,
                     noncon: false,
                     init: false,
             pred: false,
@@ -927,7 +932,7 @@ impl Engine {
                 format!("The circuit equations are singular at net {} ({}): its voltage is not determined.", self.net_names[net], pins.join(", ")),
                 if self.parts.iter().any(|p| p.iso) {
                     format!(
-                        "Connect net {} to ground through a resistor or a source; on an isolated ground's side, give that ground more isolation capacitance (c_iso) or less isolation resistance (r_iso).",
+                        "Connect net {} to ground through a resistor or a source. On an isolated ground's side, give that ground more isolation capacitance (c_iso) or less isolation resistance (r_iso).",
                         self.net_names[net]
                     )
                 } else {
@@ -941,7 +946,7 @@ impl Engine {
             Diag::error(
                 codes::E_VSRC_LOOP,
                 format!(
-                    "{} form a loop of voltage sources, inductors and 0 Ω links; the current of {} is not determined.",
+                    "{} form a loop of voltage sources, inductors and 0 Ω links. The current of {} is not determined.",
                     crate::checks::join_and(&ids),
                     ids[0]
                 ),
@@ -1019,7 +1024,7 @@ impl Engine {
         let msg = if desc.is_empty() {
             format!("Newton iteration did not converge{when}.")
         } else {
-            format!("Newton iteration did not converge{when}; largest update in {}.", desc.join("; "))
+            format!("Newton iteration did not converge{when}. Largest update in {}.", desc.join("; "))
         };
         let fix = if let Some(n) = names.first() {
             format!("Check the values and connections of {n}, or add a series resistor to it.")
@@ -1160,7 +1165,7 @@ impl Engine {
                     self.node_shunt = g0;
                     self.diags.push(Diag::warning(
                         "W_GMIN_SHUNT",
-                        format!("The operating point needed {} from every net to ground to converge (like ngspice rshunt); nets held only by open or no-model pins sit near 0 V.", eng(g0, "S")),
+                        format!("The operating point needed {} from every net to ground to converge (like ngspice rshunt). Nets held only by open or no-model pins sit near 0 V.", eng(g0, "S")),
                         "Give the open nets a real DC path (a resistor or a model for the ICs on them).",
                     ));
                 }
@@ -1267,6 +1272,7 @@ impl Engine {
                 gear: [0.0, 0.0],
                 srcfact: 1.0,
                 gmin: self.opts.gmin,
+                fine_fd: self.opts.patient,
                 noncon: false,
                 init: false,
                 pred: false,
@@ -1323,7 +1329,7 @@ impl Engine {
                         Diag::warning(
                             "W_DC_CYCLE",
                             format!(
-                                "{} keep switching at the DC operating point: the circuit has no stable DC state (an oscillator); the point uses the last state.",
+                                "{} keep switching at the DC operating point: the circuit has no stable DC state (an oscillator). The point uses the last state.",
                                 crate::checks::join_and(&ids)
                             ),
                             "Use a transient analysis for this circuit, or break the feedback loop for the DC analysis.",
@@ -1398,6 +1404,7 @@ impl Engine {
             gear: [0.0, 0.0],
             srcfact: 1.0,
             gmin: self.opts.gmin,
+            fine_fd: self.opts.patient,
             noncon: false,
             init: false,
             pred: false,
@@ -1991,7 +1998,7 @@ impl Engine {
         let names: Vec<String> = who.iter().map(|&i| self.parts[i].id.clone()).collect();
         let desc = who.first().map(|&i| self.describe_dev(i, &self.xg)).unwrap_or_else(|| "no single device".into());
         let msg = format!(
-            "The time step fell below {} at t = {}; Newton fails at {}.",
+            "The time step fell below {} at t = {}. Newton fails at {}.",
             eng(self.delmin.max(h), "s"),
             eng(self.t, "s"),
             desc
@@ -2206,6 +2213,7 @@ impl Engine {
             gear: [0.0, 0.0],
             srcfact: 1.0,
             gmin: self.opts.gmin,
+            fine_fd: self.opts.patient,
             noncon: false,
             init: false,
             pred: false,

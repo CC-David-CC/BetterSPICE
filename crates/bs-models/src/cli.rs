@@ -16,37 +16,37 @@ pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS
         run the device-class benches in ngspice (parallel, resumable), write
         ui/public/catalog/model-status/<kind>[-n].json and model-params/<kind>[-n].json;
         --models-only skips subcircuits; --progress FILE lists finished ids so an
-        interrupted --force run resumes where it stopped; every stored result carries `fp` (a fingerprint of the
+        interrupted --force run resumes where it stopped. Every stored result carries `fp` (a fingerprint of the
         model's file text and of the files it includes) and `bv` (the bench code version, BENCH_VERSION in
         crates/bs-models/src/cli.rs: bump it when a bench or the converter changes a verdict); --changed runs only
         the entries with no result, a different fp, or an older bv; --stamp-fp writes fp / bv on the stored results
         that have none, without running anything (use it once, on a catalog whose results are known to be current)
   bspice models check [--kind K|all] [--jobs N] [--out report.json] [--show 5]
         every catalog entry resolves: file, definition at its line, type, include closure,
-        pins, encrypted flag; counts per class, source folder and vendor/dialect bucket
+        pins, encrypted flag. Counts per class, source folder and vendor/dialect bucket
   bspice models smoke [--kind K|all] [--n 20] [--jobs 8] [--mpn X] [--out smoke.json] [--timeout 60]
         place sampled validated models like the library does and run each in a small working circuit
         through the accurate path (vendor model in ngspice, .op), checking the operating point
   bspice models reshard                   file model-status / model-params records under the catalog's
                                           current kinds, drop records of ids no longer in the catalog
   bspice models info <id|part number> [--kind K] [--lines]
-        the key figures of a model (op-amp: gain-bandwidth, slew rate...; MOSFET: Rds(on)...) from the stored bench
+        the key figures of a model (op-amp: gain-bandwidth, slew rate... and MOSFET: Rds(on)...) from the stored bench
         results, the fit and the datasheet table, each marked bench / fit / card / datasheet (docs/MODELS.md)
   bspice models measure <catalog id> [--timeout 60] [--cache DIR]
-        run the bench on one model now (a worker process, as validate) and print the results; kept in --cache
+        run the bench on one model now (a worker process, as validate) and print the results. Kept in --cache
   bspice models stats [--kind K]          counts per kind and status from the shards
   bspice models equiv [--kind K|all] [--family two|multi] [--ids FILE] [--mpn NAME] [--limit N] [--jobs 8] [--force]
                       [--timeout 120] [--catalog DIR] [--out DIR]
         live-view equivalents of the two-terminal vendor subcircuits: measure each in ngspice (AC impedance sweep,
-        DC I-V sweep) and fit one engine part (cap with ESR / ESL, ind with DCR / Cp / Rp, res, diode); writes
-        <out>/<kind>[-n].json (default <catalog>/model-equiv), _rejected.json and _stats.json; resumable.
+        DC I-V sweep) and fit one engine part (cap with ESR / ESL, ind with DCR / Cp / Rp, res, diode). Writes
+        <out>/<kind>[-n].json (default <catalog>/model-equiv), _rejected.json and _stats.json. Resumable.
         --family multi: the subcircuits of 3 or more pins instead: power MOSFETs (an engine nmos / pmos fitted to
         Id(Vgs), Id(Vds), Ciss / Crss / Coss and the body diode), 1- and 2-input logic gates (engine not / and / or /
         nand / nor / xor, truth table checked), and a generic loading model for the rest (supply current, inputs)
   bspice models parse <file>              models, subcircuits and diags of a library file (JSON)
   bspice models convert <file> <name>     ngspice-native deck of one model + rules + diags
   bspice models ngrun <deck.cir> [ltpsa]  run a deck (title line first) in ngspice, native mode unless
-                                          `ltpsa`; prints the vectors or ngspice's error (bisecting crashes)
+                                          `ltpsa`. Prints the vectors or ngspice's error (bisecting crashes)
   bspice models show <mpn|id> [--kind K]  status and live-view params of a catalog model
   bspice models worker                    (internal) validation worker on stdin/stdout";
 
@@ -103,7 +103,7 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> i32 {
 fn catalog(opts: &[(String, String)]) -> Result<Catalog, String> {
     let dir = match opt(opts, &["catalog"]) {
         Some(d) => PathBuf::from(d),
-        None => Catalog::find_default().ok_or("No ui/public/catalog/categories.json above the working directory; pass --catalog <dir>.")?,
+        None => Catalog::find_default().ok_or("No ui/public/catalog/categories.json above the working directory. Pass --catalog <dir>.")?,
     };
     Catalog::open(&dir)
 }
@@ -505,7 +505,7 @@ fn load_all_records(dir: &Path) -> Result<(BTreeMap<String, (String, Value)>, u6
             }
             bytes += e.metadata().map(|m| m.len()).unwrap_or(0);
             let v = std::fs::read_to_string(e.path()).map_err(|x| x.to_string()).and_then(|t| serde_json::from_str::<Value>(&t).map_err(|x| x.to_string()));
-            let v = v.map_err(|x| format!("{} is unreadable ({x}); restore it before resharding", e.path().display()))?;
+            let v = v.map_err(|x| format!("{} is unreadable ({x}). Restore it before resharding", e.path().display()))?;
             let kind = v.get("kind").and_then(|k| k.as_str()).unwrap_or("").to_string();
             if let Some(m) = v.get("models").and_then(|m| m.as_object()) {
                 for (k, x) in m {
@@ -889,7 +889,7 @@ fn convstat_cmd(opts: &[(String, String)]) -> i32 {
 fn ngrun_cmd(pos: &[String]) -> i32 {
     let files: Vec<&String> = pos.iter().skip(1).filter(|a| a.as_str() != "ltpsa").collect();
     if files.is_empty() {
-        eprintln!("bspice models ngrun <deck.cir> [more decks] [ltpsa]   (BSPICE_NGRUN_FULL=1 prints every point; several decks run one after another in this process and are summarised)");
+        eprintln!("bspice models ngrun <deck.cir> [more decks] [ltpsa]   (BSPICE_NGRUN_FULL=1 prints every point, several decks run one after another in this process and are summarised)");
         return 2;
     }
     let mode = if pos.iter().any(|m| m == "ltpsa") { crate::ng::Mode::Ltpsa } else { crate::ng::Mode::Native };
@@ -1048,7 +1048,7 @@ fn show(pos: &[String], opts: &[(String, String)]) -> i32 {
         let Ok(es) = cat.entries(&k) else { continue };
         let st = pool::load_status(&cat.dir.join("model-status"), &k);
         let pa = load_params(&cat.dir.join("model-params"), &k);
-        for e in es.iter().filter(|e| e.id == q || e.mpn.to_ascii_lowercase() == q || (keeper != q && e.id == keeper)) {
+        for e in es.iter().filter(|e| e.id == q || e.named(&q) || (keeper != q && e.id == keeper)) {
             if keeper != q && e.id == keeper {
                 found.push(json!({ "entry": e, "status": st.get(&e.id), "params": pa.get(&e.id), "aliasOf": q }));
                 continue;

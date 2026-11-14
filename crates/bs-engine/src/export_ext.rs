@@ -115,18 +115,18 @@ pub(crate) fn export(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
             }
         }
         _ => {
-            // varistor (ngspice limits exp() to arguments below 16, so the exponent is cut at 15, a 3.3 kA branch current): rb in series, then i = 1 mA sign(v) (|v|/v1)^alpha + 1 pS v across the core, C across the part (prot.rs Mov)
+            // varistor: rb in series, then i = 1 mA sign(v) (|v|/v1)^alpha + 1 pS v across the core, C across the part (prot.rs Mov,
+            // exponent cut at 80 as there; ngspice's exp() is linear above 14, so it goes through sp_exp_capped)
             let (v1, alpha, rb, cv) = (p.num("v1ma", 470.0), p.num("alpha", 30.0), p.num("r_bulk", 1.0), p.num("c", 100e-12));
             let m = nd("core");
             out.push_str(&format!("* {id} (varistor): bulk resistance, power-law branch, capacitance (the energy account is the engine's)\n"));
             r("rb", &n(0), &m, rb, out);
             let vv = format!("(V({m}) - {})", if n(1) == "0" { "0".to_string() } else { format!("V({})", n(1)) });
             out.push_str(&format!(
-                "{} {m} {} I = ({vv} > 0 ? 1 : -1)*1e-3*exp(min({}*ln(max(abs({vv}), 1e-30)/{}), 15)) + 1e-12*{vv}\n",
+                "{} {m} {} I = ({vv} > 0 ? 1 : -1)*1e-3*{} + 1e-12*{vv}\n",
                 elem(&format!("{id}_i"), 'B'),
                 n(1),
-                num(alpha),
-                num(v1)
+                crate::export::sp_exp_capped(&format!("{}*ln(max(abs({vv}), 1e-30)/{})", num(alpha), num(v1)), 80.0)
             ));
             c("c", &n(0), &n(1), cv, out);
         }

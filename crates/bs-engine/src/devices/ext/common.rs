@@ -61,7 +61,7 @@ pub fn variant_err(p: &Part, allowed: &[&str]) -> Diag {
     param_err(
         p,
         "variant",
-        format!("{} ({}) variant {} is unknown; allowed {}.", p.id, p.kind, v, allowed.join(", ")),
+        format!("{} ({}) variant {} is unknown. Allowed values: {}.", p.id, p.kind, v, allowed.join(", ")),
         format!("Set {} variant to one of {}.", p.id, allowed.join(", ")),
     )
 }
@@ -729,7 +729,7 @@ pub fn check_family(p: &Part, out: &mut Vec<Diag>) {
             out.push(param_err(
                 p,
                 "family",
-                format!("{} ({}) parameter family = {} is unknown; allowed {}.", p.id, p.kind, f, FAMILIES.join(", ")),
+                format!("{} ({}) parameter family = {} is unknown. Allowed values: {}.", p.id, p.kind, f, FAMILIES.join(", ")),
                 format!("Set {} family to one of {}.", p.id, FAMILIES.join(", ")),
             ));
         }
@@ -986,7 +986,9 @@ impl FdLim {
                 continue;
             }
             let vc = self.v[c];
-            let d = 1e-6 * vc.abs().max(1.0);
+            // the doctor's patient solve: a perturbation of 1e-6 V moves the current of a stiff output (a regulator's 0.05
+            // ohm) by 20 uA, across the 1 uA knee of its sink cut-off, and Newton stalls on that secant at a tight reltol
+            let d = if cx.fine_fd { 1e-9 } else { 1e-6 } * vc.abs().max(1.0);
             self.v[c] = vc + d;
             for x in self.i1.iter_mut() {
                 *x = 0.0;

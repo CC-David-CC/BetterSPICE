@@ -88,7 +88,7 @@ export abstract class Dev {
           : (s.gt !== undefined && !(v > s.gt)) || (s.min !== undefined && v < s.min) || (s.max !== undefined && v > s.max);
         if (bad || isNaN(v)) {
           const range = s.gt !== undefined ? `${k} > ${s.gt}` : [s.min !== undefined ? `${k} ≥ ${s.min}` : '', s.max !== undefined ? `${k} ≤ ${s.max}` : ''].filter(Boolean).join(' and ');
-          errs.push(`${this.id}: ${k} = ${v} is invalid; allowed range ${range}.`);
+          errs.push(`${this.id}: ${k} = ${v} is invalid. Allowed range: ${range}.`);
           v = s.def;
         }
       }
@@ -299,7 +299,16 @@ class VSwitch extends Dev {
 }
 
 /* ------------------------------------------------------------ sources */
+/** A periodic source whose frequency (or period) is edited while running goes on from where it is in its cycle: its time is
+ *  shifted so the angle (or the place in the period) stays, the same as Rust Wave::continue_from. Never edited: shift 0. */
+function retuneShift(p: Record<string, number>, shift: number, key: string, nv: number, t: number): number {
+  const old = p[key];
+  if (!(old > 0) || !(nv > 0) || old === nv || !isFinite(old + nv + t) || !(t > (p.delay || 0))) return shift;
+  return key === 'freq' ? old * (t + shift) / nv - t : nv / old * (t + shift) - t;
+}
 abstract class VSrc extends Dev {
+  tshift = 0;
+  retune(key: string, nv: number, t: number) { this.tshift = retuneShift(this.p, this.tshift, key, nv, t); }
   nBranch = 1;
   abstract value(t: number): number;
   /** series resistance `rs` of a real source (0 = ideal): v(+) - v(-) - rs i = V */
@@ -310,7 +319,7 @@ abstract class VSrc extends Dev {
     const rs = this.rs();
     if (rs) at(c, r, r, -rs);
   }
-  stampZ(c: Ctx) { c.z[this.br] += this.value(c.t); }
+  stampZ(c: Ctx) { c.z[this.br] += this.value(c.t + this.tshift); }
   accept(c: Ctx) { const i = c.x[this.br]; this.pinI[0] = i; this.pinI[1] = -i; }
 }
 class Vdc extends VSrc { spec: ParamSpec = { v: { def: 5 } }; value() { return this.p.v; } }
@@ -387,13 +396,15 @@ class Battery extends Dev {
   accept(c: Ctx) { const i = (nv(c, this.n[0]) - nv(c, this.n[1]) - this.p.v) / this.p.r; this.pinI[0] = i; this.pinI[1] = -i; }
 }
 abstract class ISrc extends Dev {
+  tshift = 0;
+  retune(key: string, nv: number, t: number) { this.tshift = retuneShift(this.p, this.tshift, key, nv, t); }
   abstract value(t: number): number;
   cur = 0;
   /** parallel (output) resistance `rp` of a real current source (0 = ideal) */
   rp() { const v = Number(this.part.p?.rp); return isFinite(v) && v > 0 ? v : 0; }
   stampA(c: Ctx) { const rp = this.rp(); if (rp) stG(c, this.n[0], this.n[1], 1 / rp); }
   // current leaves the + pin into the circuit: flows - -> + inside the source
-  stampZ(c: Ctx) { this.cur = this.value(c.t); stI(c, this.n[1], this.n[0], this.cur); }
+  stampZ(c: Ctx) { this.cur = this.value(c.t + this.tshift); stI(c, this.n[1], this.n[0], this.cur); }
   accept(c: Ctx) {
     const rp = this.rp(), ig = rp ? (nv(c, this.n[0]) - nv(c, this.n[1])) / rp : 0;
     this.pinI[0] = ig ? -this.cur + ig : -this.cur; this.pinI[1] = ig ? this.cur - ig : this.cur;
@@ -1242,7 +1253,7 @@ class Ctrl extends Dev {
       return this.outs[i];
     };
     const num = (x: any) => { if (typeof x !== 'number') throw new Error(`expected a number, got ${typeof x === 'boolean' ? 'bool' : typeof x}`); return x; };
-    const unsupported = (name: string) => () => { throw new Error(`'${name}' is not supported by the JS live engine; it runs on the WASM engine`); };
+    const unsupported = (name: string) => () => { throw new Error(`'${name}' is not supported by the JS live engine. It runs on the WASM engine`); };
     const say = (m: any) => { if (this.logs++ < 50) console.info(`[${this.id}] ${m}`); };
     return {
       pwm: (k, f, d) => { const o = ch(k); o.mode = 'pwm'; o.freq = num(f); o.duty = Math.max(0, Math.min(1, num(d))); o.inv = 0; },

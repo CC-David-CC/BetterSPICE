@@ -113,7 +113,7 @@ export class JsEngine implements LiveEngine {
           'Rebuild ui/src/engine/wasm/pkg with scripts/build-wasm.ps1, or run Simulate in the desktop app.', ids, [], 'warning'));
         continue;
       }
-      diags.push(diag('E_MODEL', `The JS live engine has no model for type "${type}" (${ids.join(', ')}); ${ids.length > 1 ? 'they are' : 'it is'} left open.`,
+      diags.push(diag('E_MODEL', `The JS live engine has no model for type "${type}" (${ids.join(', ')}), so ${ids.length > 1 ? 'they are' : 'it is'} left open.`,
         'Use the WASM engine or Simulate for this part type.', ids, [], 'warning'));
     }
     // internal nodes then branch rows
@@ -245,6 +245,7 @@ export class JsEngine implements LiveEngine {
     if ((part.type === 'vcvs' || part.type === 'vccs') && ['vmin', 'vmax', 'imin', 'imax'].includes(key)) return this.edit(this.doc).find(x => x.severity === 'error') ?? null;
     if (PASSIVE_TYPES.has(part.type) && PASSIVE_STRUCT_KEYS.has(key)) return this.edit(this.doc).find(x => x.severity === 'error') ?? null;
     if (!d) return null;
+    if ((key === 'freq' || key === 'period') && typeof value === 'number') (d as unknown as { retune?: (k: string, v: number, t: number) => void }).retune?.(key, value, this.t);
     d.part = newPart;
     const errs = d.init();
     this.linDirty = true;
@@ -330,7 +331,7 @@ export class JsEngine implements LiveEngine {
     if (d.part.type !== 'reg' && d.part.type !== 'vref' && d.part.type !== 'opamp') return;
     const ja = Number(sp.rth_ja), rth = ja > 0 ? ja : (Number(sp.rth_jc) > 0 ? Number(sp.rth_jc) : 0) + (Number(sp.rth_ca) > 0 ? Number(sp.rth_ca) : 0);
     if (!(rth > 0) || !isFinite(rth)) return;
-    const ta = sp.tamb !== undefined && sp.tamb !== '' ? Number(sp.tamb) : sp.temp !== undefined && sp.temp !== '' ? Number(sp.temp) : 27;
+    const ta = sp.tamb !== undefined && sp.tamb !== '' ? Number(sp.tamb) : sp.temp !== undefined && sp.temp !== '' ? Number(sp.temp) : 25; // these three default to temp 25 C (devices.ts)
     const cth = Number(sp.cth) > 0 ? Number(sp.cth) : 0;
     let pw = 0;
     d.n.forEach((n, k) => { pw += nv(c, n) * (d.pinI[k] ?? 0); });

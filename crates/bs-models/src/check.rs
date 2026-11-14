@@ -309,7 +309,7 @@ mod tests {
     use super::*;
 
     fn entry(mpn: &str, kind: &str, ty: &str, line: usize, pins: &[&str], enc: bool) -> Entry {
-        Entry { id: mpn.into(), mpn: mpn.into(), kind: kind.into(), manufacturer: None, dialect: "pspice".into(), encrypted: enc, pins: pins.iter().map(|s| s.to_string()).collect(), file: "t.lib".into(), line, description: String::new(), source: "s".into(), ty: ty.into(), replaced_by: None }
+        Entry { id: mpn.into(), mpn: mpn.into(), kind: kind.into(), manufacturer: None, dialect: "pspice".into(), encrypted: enc, pins: pins.iter().map(|s| s.to_string()).collect(), file: "t.lib".into(), line, description: String::new(), source: "s".into(), ty: ty.into(), replaced_by: None, part: None }
     }
 
     #[test]

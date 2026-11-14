@@ -30,6 +30,10 @@ pub struct Entry {
     /// A broken / encrypted entry's working copy of the same part (tools/model-index/replace.py, bake.py).
     #[serde(default, rename = "replacedBy", skip_serializing_if = "Option::is_none")]
     pub replaced_by: Option<Replacement>,
+    /// The part number the model audit gave a renamed entry (tools/model-index/audit_apply.py: `mpn` stays the
+    /// definition name Simulate looks up, e.g. 2N3904_Cordell for the part 2N3904). The library search matches it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<String>,
 }
 
 /// The catalog entry the library places instead of a broken or encrypted one.
@@ -52,6 +56,11 @@ impl Entry {
     /// The `.model` type (`D`, `NPN`, `VDMOS`) or "" for subcircuits.
     pub fn model_type(&self) -> &str {
         self.ty.strip_prefix("model:").unwrap_or("")
+    }
+    /// True when `q` names this entry by its part number: the definition name (`mpn`) or the part number the model
+    /// audit gave it (`part`), any case.
+    pub fn named(&self, q: &str) -> bool {
+        self.mpn.eq_ignore_ascii_case(q) || self.part.as_deref().is_some_and(|p| p.eq_ignore_ascii_case(q))
     }
 }
 
@@ -278,7 +287,7 @@ impl Catalog {
     /// All entries of one kind (`diode`, `npn`, `opamp`, ...).
     pub fn entries(&self, kind: &str) -> Result<Vec<Entry>, String> {
         let mut out = Vec::new();
-        for f in self.files.get(kind).ok_or_else(|| format!("The catalog has no kind `{kind}`; kinds: {}.", self.kinds().join(", ")))? {
+        for f in self.files.get(kind).ok_or_else(|| format!("The catalog has no kind `{kind}`. Kinds: {}.", self.kinds().join(", ")))? {
             let p = self.dir.join(f);
             let txt = std::fs::read_to_string(&p).map_err(|e| format!("Cannot read {}: {e}.", p.display()))?;
             let mut v: Vec<Entry> = serde_json::from_str(&txt).map_err(|e| format!("{} is not a catalog shard: {e}.", p.display()))?;
@@ -462,6 +471,28 @@ mod tests {
         std::fs::remove_file(t.join("aliases.json")).unwrap();
         let c = Catalog::open(&t).unwrap();
         assert!(c.aliases.is_empty() && c.find_id("dup1").is_none() && c.find_id("keep1").is_some());
+        let _ = std::fs::remove_dir_all(&t);
+    }
+
+    #[test]
+    fn renamed_entries_are_found_by_their_part_number() {
+        // HJ1: the model audit keeps 2N3904 as the definition 2N3904_Cordell with `"part": "2N3904"`; the library search
+        // matches `part` (ui/src/panels/library/catalog.ts), `models info 2N3904` / `models show` / MCP model_info said
+        // "No model `2N3904`"
+        let t = std::env::temp_dir().join(format!("bs-partname-{}", std::process::id()));
+        std::fs::create_dir_all(&t).unwrap();
+        std::fs::write(t.join("categories.json"), r#"{"sources":{"raw":{"root":"library/raw"}},"files":{"npn":["models-npn.json"]}}"#).unwrap();
+        std::fs::write(t.join("models-npn.json"), r#"[{"id":"k1","mpn":"2N3904_Cordell","part":"2N3904","kind":"npn","file":"a.lib","line":1,"source":"raw","type":"model:NPN"},{"id":"k2","mpn":"BC547","kind":"npn","file":"a.lib","line":2,"source":"raw","type":"model:NPN"}]"#).unwrap();
+        let c = Catalog::open(&t).unwrap();
+        let es = c.entries("npn").unwrap();
+        assert_eq!(es[0].part.as_deref(), Some("2N3904"));
+        assert!(es[0].named("2n3904") && es[0].named("2N3904_CORDELL") && !es[0].named("BC547"));
+        assert!(es[1].named("bc547") && es[1].part.is_none());
+        let v = crate::info::model_info(&c, "2N3904", None).unwrap();
+        assert_eq!((v["matches"].as_u64(), v["models"][0]["id"].as_str()), (Some(1), Some("k1")));
+        // the entry serialises its part number again (models show prints it)
+        assert!(serde_json::to_string(&es[0]).unwrap().contains(r#""part":"2N3904""#));
+        assert!(!serde_json::to_string(&es[1]).unwrap().contains(r#""part""#));
         let _ = std::fs::remove_dir_all(&t);
     }
 
