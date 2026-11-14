@@ -73,6 +73,14 @@ included, alone or in a selection, and keeps its turn when copied.
 - **Labels**: **N** net label (same name = same net), **Shift+N** global label, **Shift+G** power flag,
   **G** ground. **N** and renaming a label ask for the name in a small box on the canvas (Enter to place, Esc to
   cancel).
+- **Power flags as voltage sources**: a flag with a voltage is an ideal DC source from its net to the main ground, like
+  EasyEDA's power ports. Place **Rail +5V**, **+3.3V**, **+12V**, **-12V** or **-5V** from the library (Sources, group
+  *Power flags and rails*; search "power", "rail", "5V", "VCC", "supply" or "voltage source") or the **Place** menu
+  (*Power: +5V*, also in Ctrl+K), or press **Shift+G** for a plain flag and give it a voltage in the Inspector
+  (a slider like a DC source's). The name and the value are separate: the flag "VCC" can carry "+3.3V", "VEE" "-3.3V",
+  "V12" "+12V"; typing "+5V" or "-3.3V" as the name fills the value too. Every flag of one name shares the one
+  source; two voltages on one name is an error naming both flags, and another source on the net is the usual
+  parallel-source error. A flag without a voltage only names the net, as before.
 - **Isolated grounds**: *Isolated ground* in the library (Sources) places a ground with a name (ISO1). Symbols with
   the same name are one ground domain, tied to the main ground only through its isolation (1 GΩ ∥ 10 pF, set in the
   inspector). Rename it in the inspector's **Ground name** to start another domain; clear the name to make it the main

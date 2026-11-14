@@ -6,9 +6,9 @@ Pin order is fixed per type. Pin currents are reported **into** the part. Defaul
 
 | type | pins | params (default) | notes |
 |---|---|---|---|
-| `res` | a, b | `r` (1000) | |
-| `cap` | a, b | `c` (1e-6), `ic` (none), `esr` (0) | |
-| `ind` | a, b | `l` (1e-3), `ic` (none), `dcr` (0) | |
+| `res` | a, b | `r` (1000), `tol` | datasheet extras (`tc1`, `tc2`, `vc1`, `vc2`, `esl`, `cp`): see below |
+| `cap` | a, b | `c` (1e-6), `ic` (none), `esr` (0), `esl` (0) | extras (`rleak`, `cbias`, `tc1`, `tc2`): see below |
+| `ind` | a, b | `l` (1e-3), `ic` (none), `dcr` (0), `cp` (0), `rp` (∞) | extras (`srf`, `lisat`, `tc1`, `tc2`): see below |
 | `wireseg` | a, b | `len` (1 m), size: `mm2` (0.5) or `awg` or `d` (m), `material` cu / al, `temp` (20 °C) | plain wire: R = ρ(T)·len/A, L = 2e-7·len·(ln(2 len/r) − 0.75); simulates and exports as L + series R |
 | `pot` | a, b, wiper | `r` (10000), `pos` (0.5), `r_end` (0.005·r, at each end) | variant sets the taper: `log` (audio), `rlog` (reverse log), else linear (`lin`, `trimmer`, `slide`, `rheostat`) |
 | `xfmr` | p1, p2, s1, s2 | `lp` (1e-3), `ratio` (1), `k` (0.999) | coupled inductors |
@@ -33,6 +33,39 @@ Pin order is fixed per type. Pin currents are reported **into** the part. Defaul
 | `battery` | +, − | `v` (3.7), `r` (0.05), `capacity_ah` (2); with a chemistry variant also `soc` (0.8), `cells` (1; 3 for `lipo_pack`), `r1` (0.02), `c1` (2000 F) | variant `liion` \| `lifepo4` \| `nimh` \| `alkaline` \| `coin` \| `leadacid` \| `lipo_pack`: open-circuit voltage = cells × the chemistry's curve at `soc`, `soc` falls with the charge drawn (`capacity_ah`), polarisation `r1` ∥ `c1` in series with `r` (coin `r` 15 Ω). Setting `v` pins the voltage (no discharge). No variant: a fixed `v` behind `r` |
 
 Inspector sliders of the waveform sources: the square and pulse types (`vsquare`, `vpulse`, `vfunc` / `ifunc` as a square) show sliders for frequency (`period` and `width` for `vpulse`), duty cycle, rise time and fall time; the sine types (`vsin`, `isin`, `vfunc` / `ifunc` as a sine) for frequency, phase and DC offset. They edit the running simulation, one undo step per drag; a typed value works as before, and the small slider button beside a label hides one.
+
+### Power flag with a voltage (0.6.1)
+
+Not a part but a flag field: `power: [{ net, at, v }]` (volts, any sign; `style` `gnd` never). The netlister adds one
+ideal `vdc` `PWR_<net>` from the net to the main ground per net that has a flag with `v` (SYMBOLS.md rule 3b); live
+edits of `v` go through `set_param("PWR_<net>", "v", x)` in place. Exported to SPICE as an ordinary `V` source to 0.
+
+### Datasheet parameters of passives and sources (0.6.1)
+
+A part that sets none of these keys is the plain part above, with the same stamps and results as before; setting one routes the part through `crates/bs-engine/src/devices/passive_x.rs` (and the sources' own code). Every value is in the Inspector (Parameters or All parameters, with the unit and a note) and is exported to ngspice (`export.rs`); `verification/params/` holds the circuits that compare each with ngspice (`bspice verify verification/params`).
+
+| part | key (default) | meaning | ngspice |
+|---|---|---|---|
+| `res`, `cap`, `ind` | `tc1` (0, 1/°C), `tc2` (0, 1/°C²), `temp` (27 °C), `tnom` (27 °C) | value × (1 + tc1·ΔT + tc2·ΔT²), ΔT = `temp` − `tnom` | instance `tc1 tc2 temp`, model `tnom` |
+| `res` | `vc1` (0, 1/V), `vc2` (0, 1/V²) | R(v) = r (1 + vc1·v + vc2·v²), v across the resistive element; the factor is held at 0.001 or more | behavioural `R='…'` |
+| `res` | `esl` (0, H), `cp` (0, F) | series inductance, capacitance across the whole part | `L` and `C` cards |
+| `cap` | `esl` (0, H) | equivalent series inductance (engine and export as before; now in the Inspector) | `L` card |
+| `cap` | `rleak` (0 = none, Ω) | insulation resistance across the capacitor proper (after ESR) | `R` card |
+| `cap` | `cbias` ([[V, ratio]], none) | DC-bias derating curve: small-signal capacitance = `c` × ratio(abs v). The charge is q(v) = c·sgn(v)·∫₀^|v| ratio, so the same capacitance is seen by a large signal; points are linear, the ends are flat | `q='…'` expression |
+| `ind` | `cp` (0, F), `rp` (∞, Ω) | winding capacitance and parallel loss (engine and export as before; now in the Inspector) | `C`, `R` cards |
+| `ind` | `srf` (0 = none, Hz) | self-resonant frequency: `cp` = 1 / (L (2π·srf)²) when `cp` is not given | `C` card |
+| `ind` | `lisat` ([[A, ratio]], none) | saturation curve: small-signal inductance = `l` × ratio(abs i); the flux is the integral, v = L(i)·di/dt | `L='…'` expression |
+| `vdc`, `vsin`, `vpulse`, `vpwl`, `vsquare` | `rs` (0, Ω) | series resistance of a real source (a battery keeps `r`) | `R` card in the + lead |
+| `vsin`, `isin` | `theta` (0, 1/s) | damping: amplitude × exp(−theta·(t − delay)) | SIN `theta` |
+| `idc`, `isin` | `rp` (0 = none, Ω) | parallel (output) resistance of a real current source | `R` card across it |
+| `vsin`, `isin` with `wave` = `exp` | `v1` (0), `v2` (5 V / 1 mA), `td1` (0), `tau1` (1e-3), `td2` (td1 + 1e-3), `tau2` (1e-3) | EXP: v1 until td1, then towards v2 with tau1, from td2 back towards v1 with tau2 | `EXP(v1 v2 td1 tau1 td2 tau2)` |
+| `vsin`, `isin` with `wave` = `sffm` | `offset` (0), `amp`, `freq` (1e3, carrier), `mdi` (5), `fs` (100) | offset + amp · sin(2π freq t + mdi · sin(2π fs t)) | `SFFM(vo va fc mdi fs)` |
+| `vsin`, `isin` with `wave` = `am` | `amp`, `oc` (0), `fm` (100), `freq` (1e3), `delay` (0) | amp · (oc + sin(2π fm (t − delay))) · sin(2π freq (t − delay)) from `delay`, 0 before | `AM(va oc fm fc td)` |
+| every independent source | `ac_mag` (1), `ac_phase` (0, °) | the small-signal drive when this is the source an AC analysis sweeps (`bspice ac --source`); Noise, Loop gain and Pole-zero still drive 1 | `AC mag phase` |
+| `vcvs` | `vmin`, `vmax` (none) | output = limit(gain · v(c+, c−), vmin, vmax); either may be left out | `vol='limit(…)'` |
+| `vccs` | `imin`, `imax` (none) | output current = limit(gm · v(c+, c−), imin, imax) | `cur='limit(…)'` |
+
+Curves are stored on the part as an array of `[x, y]` pairs in SI units, sorted by x (a ratio is 1 for the nominal value). The Inspector draws them with the curve editor (`ui/src/panels/inspector/CurveEditor.tsx`): a table of points, add / insert / delete, a datasheet table pasted from a spreadsheet or a PDF (tab, comma or space separated, a header line is skipped, `%` and SI prefixes allowed), a live preview of the curve the engine uses, undo as one step. The engine reads a curve with `devices::curve::Curve::read` and `Curve::at`, which interpolate as the editor's preview does (piecewise linear, linear in log x or log y for a log axis, flat beyond the ends).
 
 ## Semiconductors
 
@@ -108,10 +141,82 @@ the same equations) and the VDMOS card keeps none of it.
 
 | type | pins | params (default) | variants |
 |---|---|---|---|
-| `opamp` | in+, in−, out [, v+, v− [, null1, null2 / en]] | `gain` (1e5), `gbw` (1e6), `slew` (1e6 V/s), `vos` (0), `rail` (0 for rail-to-rail, else headroom V), `iq` (1e-3), `rout` (50) | `3pin` (ideal rails ±15 V internal), `5pin` (rails from v+/v−), `8pin` (offset null, physics: null pins unloaded), `sd` (6 pins: en pin, output off when en < v− + 0.8 V) |
-| `comparator` | in+, in−, out, v+, v− | `hyst` (0), `tpd` (1e-7), `opendrain` (0) | |
-| `vref` | out, gnd | `v` (2.5), `rout` (0.1) | TL431 style uses `shunt` variant (cathode, anode, ref) |
+| `opamp` | in+, in−, out [, v+, v− [, null1, null2 / en]] | `gain` (1e5), `gbw` (1e6), `slew` (1e6 V/s), `vos` (0), `rail` (0 for rail-to-rail, else headroom V), `iq` (1e-3), `rout` (50); datasheet extras below | `3pin` (ideal rails ±15 V internal), `5pin` (rails from v+/v−), `8pin` (offset null, physics: null pins unloaded), `sd` (6 pins: en pin, output off when en < v− + 0.8 V) |
+| `comparator` | in+, in−, out, v+, v− | `hyst` (0), `tpd` (1e-7), `opendrain` (0); datasheet extras below | |
+| `vref` | out, gnd | `v` (2.5), `rout` (0.1); datasheet extras below | TL431 style uses `shunt` variant (cathode, anode, ref) |
 | `timer555` | gnd, trig, out, reset, ctrl, thr, dis, vcc | | behavioural: comparators at vcc/3, 2vcc/3, SR latch, discharge switch |
+
+### Datasheet parameters of the generic analog ICs (0.6.1)
+
+Every key below is off until the part sets it: with none of them set the model is the macromodel above, bit for bit. Each is
+a field of the Inspector (Inspector > All parameters, under the group named here), is written to the ngspice export where
+the part is exported, and moves the result the way the datasheet line it is named after says (tests
+`crates/bs-engine/tests/w2b_params.rs`, and `ui/tests/w2b-js-parity.test.mjs` for the JS fallback engine, which runs the
+scalar keys and ignores the loops, the second pole, the input capacitance, the short-circuit current, the input range,
+the noise and the curves). White noise (`en`, `inoise`) is exported as a noisy 1 kΩ resistor read by a controlled source,
+so ngspice's `.noise` finds it; a 1/f corner (`en_fc`) is not exported.
+
+**Voltage reference, series (`vref`, pins out, gnd)** and **shunt** (variant `shunt`, pins cathode, anode, ref)
+
+| key | unit | default | datasheet line | model |
+|---|---|---|---|---|
+| `tc`, `tc2` | ppm/°C, ppm/°C² | 0 | temperature coefficient, curvature | `v` × (1 + 1e-6 (tc ΔT + tc2 ΔT²)), ΔT = `temp` − `tnom` |
+| `temp`, `tnom` | °C | 25 | device and model temperature | the two ends of ΔT |
+| `tol`, `tolDist` | % | 0 | initial accuracy | read by the Tolerance analysis (it moves `v`); a normal run keeps `v` |
+| `ilim` | A | none | output current limit, cathode current limit | smooth limit x / (1 + (x / ilim)⁴)^¼ on the sourced / sunk (series) or cathode (shunt) current |
+| `en`, `en_fc` | nV/√Hz, Hz | 0 | output noise density, 1/f corner | voltage noise behind `rout` (series) in the Noise analysis |
+| `fu`, `rol`, `fp2` | Hz, Ω, Hz | none, 100, 10 fu | stability with a capacitive load | series: `fu` turns on the buffer loop: DC gain a0 = rol / rout − 1, first pole fu / a0, second pole `fp2`, output stage `rol`; the DC output stays `v` behind `rout`; with a load capacitor the loop gain is a0 / ((1 + s/ωp1)(1 + s/ωp2)(1 + s rol C)): a part with no capacitor ESR rings or oscillates, one with enough ESR is damped |
+| `zka` | Ω | 0.02 | dynamic impedance | shunt: error amplifier gain 1 / zka (A/V) |
+| `iref` | A | 0 | ref pin current | shunt: current into the ref pin, out of the anode |
+| `vkmin` | V | 1 | minimum cathode-anode voltage | shunt: where the regulation switches on (smooth over 0.1 V) |
+| `ikmin` | A | 1e-5 | minimum cathode current for regulation (1 mA TL431, 60 µA TLV431) | shunt: the knee of the error amplifier's current: pos(x, ikmin) with x = (ref − v) / zka, quadratic below `ikmin`, so at low cathode current the ref pin must rise above the set voltage and the part drops out of regulation |
+| `fgm`, `fp2` | Hz | none, 10 MHz | stability with a capacitive load | shunt: two unity-gain poles in the error amplifier path; with a cathode capacitor the part rings for some capacitor and current values |
+| `vt_curve` | points of [°C, V] | none | output voltage against temperature | the voltage is scaled by curve(temp) / curve(tnom) on top of `tc`, `tc2`; entered in the curve editor |
+
+**Op-amp (`opamp`)**
+
+| key | unit | default | datasheet line | model |
+|---|---|---|---|---|
+| `vos_tc`, `temp`, `tnom` | µV/°C, °C | 0, 25 | offset drift | `vos` + vos_tc × 1e-6 × (temp − tnom) |
+| `ib`, `ios` | A | 0 | input bias, input offset current | in+ takes ib + ios/2, in− ib − ios/2, out of the negative rail |
+| `cmrr_db` | dB | ideal | common-mode rejection | input offset + (V_cm − mid-supply) × 10^(−cmrr/20) |
+| `psrr_db`, `vs_nom` | dB, V | ideal, 5 | supply rejection | input offset + (V+ − V− − vs_nom) × 10^(−psrr/20) (5-pin parts) |
+| `rail_hi`, `rail_lo` | V | `rail` | output swing to each rail | the headroom to the + and − rail separately |
+| `isc` | A | none | output short-circuit current | smooth limit on the output current |
+| `icmr_hi`, `icmr_lo` | V | rail to rail | input common-mode range | the gain collapses smoothly (50 mV) past V+ − icmr_hi and V− + icmr_lo |
+| `cin` | F | 0 | input capacitance | from each input to the negative rail |
+| `pm` | ° | one pole | phase margin | a second pole at gbw / tan(90° − pm) |
+| `en`, `en_fc`, `inoise` | nV/√Hz, Hz, pA/√Hz | 0 | voltage noise, its corner, current noise | input-referred sources in the Noise analysis |
+
+**Comparator (`comparator`)**: `vos` (V, 0) and `vos_tc` / `temp` / `tnom` (input offset and its drift), `ib` (A, 0: bias current at
+each input), `tpd_f` (s, = `tpd`: the falling output takes this long, the rising one `tpd`), `rout` (Ω, 10) and `iq` (A, 1e-4).
+`tpd_od` (points of [overdrive V, delay s], log axes, none): the output starts to move that long after the input crosses,
+by the overdrive at that moment; entered in the curve editor. The comparator is not exported to ngspice: its hysteresis
+memory and event timing have no equivalent behavioural element that keeps the engine's edge shape.
+
+**Power block (`reg`, kinds ldo, buck, boost, buckboost, iso, ref)**: `lnr` (mV/V, 0) with `vin_nom` (V, vset + vdo + 1): line
+regulation, the set voltage moves by lnr × (V_in − vin_nom); `tc`, `tc2`, `temp`, `tnom` as for the reference; `en`, `en_fc` output
+noise; `vdo` on kind `ref` (unset: none) gives a reference a dropout; `tss` (s, 0: none) is a soft start (the target ramps up
+over that time after the input comes up); `ifold` (A, none) is a foldback current (the limit falls from `ilim` to it as the
+output falls to 0 V); `fu`, `rol`, `fp2` on kinds `ldo` and `ref` turn on the same output-capacitor loop as the reference
+(the stable ESR window then follows from the output capacitor and its ESR). `noise_vrms` (set by a .bspart import) is accepted
+and unused by the engine. The power block is not exported to ngspice.
+
+**ADC and DAC static errors** (`adc`, `dac`; keys `ofs_lsb` (LSB, 0), `gain_err` (%, 0), `inl` (LSB, 0), `inl_curve` (points of [fraction of full scale, LSB], none), `dnl` (LSB, 0)): the transfer in LSB is code (1 + gain) + offset + INL(code / full scale) + DNL(code). INL is a sine bow of peak `inl` plus the stored curve; DNL is a fixed hash of the code in the range ± `dnl` / 2, so a step between two codes is off by at most `dnl`; the errors are the same on every run. All off by default (the ideal quantizer is untouched). A converter with an error starts at the level of code 0. Not exported to ngspice (event model); not in the JS engine (it has no converters).
+
+**Logic gates and flip-flops** (`not` ... `srlatch`): `tplh`, `tphl` (s, = `tpd`: the delay and edge time of a rising and a
+falling output), `vil`, `vih` (V, half the supply: an input below `vil` reads low, above `vih` high, in between it keeps its
+last value), `voh`, `vol` (V, supply and 0: the output levels), `cin` (F, 0: from each input to ground). Exported to
+ngspice: `voh`, `vol`, `cin`; not exported: thresholds with hysteresis, separate rising and falling delays.
+
+**555 timer** (`timer555`): `rdiv` (Ω, 5000: each of the three divider resistors), `kthr` (1) and `ktrig` (0.5) (threshold and
+trigger as fractions of the control voltage), `vreset` (V, 0.7), `ithr`, `itrig` (A, 0: pin currents into the threshold and
+trigger pins), `voh_drop` (V, 1.7: high level below the supply), `vol` (V, 0.1), `rout` (Ω, 10), `rdis` (Ω, 10), `tpd` (s, 1e-7:
+the output edge time), `iq` (A, 3e-3). Not exported to ngspice (approximate-class block).
+
+Switches, relays, solid-state relays and the windings-and-taps transformer (`xfmr_wdg`) already carry their datasheet fields
+(contact resistance, bounce, coil resistance and inductance, pull-in and drop-out voltage, operate and release time,
+winding resistance and leakage, core loss, saturation); see DEVICES_EXT.md.
 
 ## Power blocks (fast behavioural, live-view friendly)
 
@@ -260,6 +365,31 @@ Parameter ranges (`E_PARAM`, `params.rs`) accept what ngspice accepts and handle
 **Deliberate differences from ngspice.** The device ports follow ngspice's source except where ngspice is wrong and that was proven against a reference independent of both simulators. There is one:
 
 * **MOSFET level 2 with `vmax`, between `vbin` and the threshold `von` (and no `nfs`).** ngspice's `mos2load.c` solves a quartic for `vdsat` (Grove-Frohman with velocity saturation). For `vbin < vgs < von` the only positive root of that quartic gives `vdsat < 0`, a saturation point below the source potential, and the current formulas turn it into a channel current that falls from a few tens of microamperes at `vgs = vbin` to zero at `von`. Physically there is no inversion charge at all below the threshold, so the current is zero (without `vmax` ngspice itself clamps `vdsat` at zero and conducts nothing there). BetterSPICE holds `vdsat` at zero in that region, and its derivatives with it. Effects: a CMOS output with its NMOS off reaches the rail (5.000 V, ngspice 4.964 V for the `mos_cmos_l2_tran` card, whose NMOS has `vto` 0.72 V but `vbin` -0.04 V); with `rs` in series the current has a fixed point, so transients that stopped with E_TIMESTEP at `reltol` 1e-4 and tighter run. Verification: `verification/circuits/semi/mos_cmos_l2_tran` lists the signals in its `knownDifferences` (`PASS!` in `bspice verify`), `crates/bs-engine/tests/circuits/semi/deliberate.json` records the operating point, and `crates/bs-engine/tests/df_mos2.rs` checks the current against a charge-sheet integration. Proof and numbers: `project notes`. A level-2 `.model` exported to ngspice is written with the same card, so a run in ngspice itself still shows its own (wrong) sub-threshold current.
+
+**More SPICE parameters in the Inspector (0.6.1).** Every key below was already read by the engine and exported to ngspice; the Inspector (Parameters, All parameters) now lists it with its unit, a note and the engine default, so a datasheet or vendor value can be typed in:
+
+* diode, LED: `kf`, `af` (flicker noise), `ikr`, `ikp`, `ns`, `php` (`vjsw`), `mjsw`, `fcs`, `pj` (`perim`), `jtun`, `jtunsw`, `ntun`, `xtitun`, `keg`, `tlev`, `tlevc`, `gap1`, `gap2`, `cta` (`ctc`), `ctp`, `tpb` (`tvj`), `tphp`, `trs2`, `tm1`, `tm2`, `ttt1`, `ttt2`, `dtemp`.
+* BJT: `ptf` (excess phase), `nkf` (`nk`), `iss`, `ns`, the quasi-saturation set `rco`, `vo`, `gamma`, `qco`, `quasimod`, `kf`, `af`, `dtemp`, the quasi-saturation temperature set `vg`, `cn`, `d`, `ibe`, `ibc`, `areab`, `areac`, `tlev`, `tlevc`, the temperature coefficients `tbf1`, `tbf2`, `tbr1`, `tbr2`, `tikf1`, `tikf2`, `tikr1`, `tikr2`, `tirb1`, `tirb2`, `tnc1`, `tnc2`, `tne1`, `tne2`, `tnf1`, `tnf2`, `tnr1`, `tnr2`, `trb1`, `trb2`, `trc1`, `trc2`, `tre1`, `tre2`, `trm1`, `trm2`, `tvaf1`, `tvaf2`, `tvar1`, `tvar2`, `titf1`, `titf2`, `ttf1`, `ttf2`, `ttr1`, `ttr2`, `tmje1`, `tmje2`, `tmjc1`, `tmjc2`, `tmjs1`, `tmjs2`, `tns1`, `tns2`, `tis1`, `tis2`, `tise1`, `tise2`, `tisc1`, `tisc2`, `tiss1`, `tiss2`, `ctc`, `cte`, `cts`, `tvjc`, `tvje`, `tvjs`. Not listed: `subs` (the substrate connection of a vertical NPN / lateral PNP).
+* MOSFET levels 1 to 3: `mjsw`, `rsh`, `js`, `tpg`, `nss`, `xl`, `wd`, `xw`, `delvto` (`delvt0`), `ad`, `as`, `pd`, `ps`, `nrd`, `nrs`, `kf`, `af`, `dtemp`.
+* VDMOS: `nbv`, `mu` (`bex`), `tcvth` (`vtotc`), `texp0` (Rds(on) × (T / Tnom)^texp0; empty uses the quadratic `trd1`, `trd2`), `texp1`, `trd1`, `trd2`, `trg1`, `trg2`, `trs1`, `trs2`, `trb1`, `trb2`, `tksubthres1`, `tksubthres2`, `tm1`, `tm2`, `ttt1`, `ttt2`, `dtemp`. Rds(on) against temperature is the VDMOS model's own law (`texp0`), not a table; gate charge follows from `cgs`, `cgdmin`, `cgdmax`, `a` (there is no gate-charge table).
+* JFET: `betatce`, `xti`, `vtotc`, `kf`, `af`, `dtemp`.
+
+**Datasheet helpers (0.6.1).** A part gives the figures its datasheet states and the model parameters it does not give are solved from them (`crates/bs-engine/src/devices/semi/datasheet.rs`); a parameter the part gives itself always wins, and a part without these keys is exactly what it was. All are in the Inspector under "Datasheet" and in the ngspice export (as the solved model parameters).
+
+| part | keys (default) | what it sets |
+|---|---|---|
+| `led` | `vf` (V, none), `if_test` (0.02 A) | IS so the diode passes `if_test` at `vf`, with N and RS as given or the colour defaults: IS = I / (exp((Vf − I RS) / (N Vt)) − 1), Vt at `tnom` |
+| `led` | `iv` ([[V, I]], none) | IS and N by a least-squares line of ln I against V − I RS through the points (N kept when given); the curve editor, log current axis; `iv` wins over `vf` |
+| `nmos`, `pmos` (levels 1 to 3 and VDMOS) | `rdson` (Ω, none), `vgs_rds` (10 V) | KP so the channel, RD and RS give Rds(on) at `vgs_rds` for a small drain voltage: KP = (1 + theta Vgst) / ((Rds(on) − RD − RS) Vgst m W/L) (no W/L for the VDMOS; theta for level 3 and the VDMOS), Vgst = Vgs − VTO; ignored when `kp` is set |
+| `nmos`, `pmos` | `rdson2` (Ω, none), `vgs_rds2` (4.5 V) | with `rdson` as well and no `vto`: VTO = (R1 V1 − R2 V2) / (R1 − R2) of the two channel resistances |
+| `igbt` | `ic_vce` (1 A), `rce` (0 Ω) | on-state slope: `vce_sat` is given at `ic_vce`, `rce` of it is a series resistance (the collector diode's RS); the knee N follows as before at that current. `ic_vce` = 1 and `rce` = 0 is the old model |
+| `igbt` | `tf` (0 = none, s), `tail_frac` (0.2) | current tail: the channel current is low-passed with `tf`; after turn-off `tail_frac` of the excess keeps flowing collector to emitter, decaying with `tf`. Export: a 0 V sense source in the drain, an RC node of 1 Ω and `tf` farad and a behavioural B source |
+| `igbt` | `fwd` (0), `fwd_vf` (1.5 V), `fwd_if` (1 A), `fwd_rs` (0.01 Ω), `fwd_n` (1.2), `fwd_tt` (0 s) | an anti-parallel (co-packed) diode, emitter to collector, IS from its Vf at `fwd_if`; `fwd_tt` is the transit time (reverse recovery) |
+| `battery` | `ocv` ([[soc, V per cell]], none) | the open-circuit voltage against the state of charge, instead of the chemistry's 11-point table (the same linear interpolation, flat beyond the ends); `v` set still pins it. The curve editor has a button that copies the chemistry table in. ngspice has no state of charge: the export is unchanged |
+| `diode` (every variant but `tvs_bi`) | `vf` (V, none), `if_test` (0.01 A) | IS from Vf at `if_test` as for the LED, with N and RS as given (1 and 0 by default); a given `is` wins |
+| `diode` | `ir` (A, none) | the reverse leakage: the model freezes its recombination term at −3 N Vt, so the reverse current is flat above a few Vt and ISR = (Ir − IS) / ((1 − exp(−3 N / NR)) g) with g = ((1 + 3 N Vt / VJ)² + 0.005)^(M/2); NR is 30 unless given (it keeps ISR·exp(Vf / (NR Vt)) small in the forward region: about 26 Ir at 0.7 V); a given `isr` wins. Exported as ISR and NR |
+| `igbt` | `cies`, `coes`, `cres` (F, none) | the datasheet capacitances at the Vce it states, used as fixed values: Cgd = Cres, Cgs = Cies − Cres, Cce = Coes − Cres (collector to emitter, new). They replace `cgs` / `cgd` (a placed IGBT carries 900 pF / 200 pF presets), which are used as given only without them. Exported as C cards (gate-emitter, gate-collector, collector-emitter) |
+| `diode` variant `tvs_bi` | `bv` (6.8 V), `rdyn` (0.5 Ω), `cj0` (100 pF) | the three keys the model reads, now in the Inspector |
 
 Verification: `crates/bs-engine/tests/circuits/semi` (generated by `gen.py` from vendor cards; `golden.py` records ngspice operating points for `tests/semi_models.rs`), run with `bspice verify crates/bs-engine/tests/circuits/semi`.
 

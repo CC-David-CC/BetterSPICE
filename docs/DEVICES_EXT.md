@@ -946,3 +946,32 @@ air); set `ereff` when the cable's velocity factor is known (εeff = 1/VF²).
 | B16 transmission lines | tline, tline_diff |
 
 \* = an existing DEVICES.md type, extended here with variants or params (its pin order is unchanged).
+
+## Datasheet parameters, P1 audit round (0.6.1)
+
+**`ldo`** (all variants; the output-capacitor loop on the fixed-output variants only): `tol` (%, Tolerance analysis, key `vset`),
+`lnr` (mV/V, 0) with `vin_nom` (V, vset + vdo + 1), `tc`, `tc2` (ppm/°C), `temp`, `tnom` (°C, 25), `psrr_db` (dB, none: the output
+follows a quick input change by this ratio until a 1 ms average of the input catches up; before this round the key was accepted
+and ignored), `en`, `en_fc` (nV/√Hz, Hz: white and 1/f output noise in the Noise analysis), `tss` (s, 0: soft start, the target
+ramps from 0 over this time after the input comes up), `ifold` (A, none: the limit falls from `ilim` to this as the output falls
+to 0), `fu`, `rol`, `fp2` (Hz, Ω, Hz: the reference loop, so the output capacitor and its ESR decide between damping and ringing;
+the closed form is the one of the `vref` loop). Dropout (`vdo` at `ilim`), quiescent current (`iq`) and the current limit already
+existed. Not exported to ngspice (the LDO never was).
+
+**`solar`**: `temp`, `tnom` (°C, 25), `tc_isc`, `tc_voc` (%/°C, 0). Isc and Voc move by their coefficients from `tnom` to `temp`, the diode's
+ideality scales with the absolute temperature (the thermal voltage), and the dark current is solved again from the shifted Isc and
+Voc, so the I-V curve, the fill factor and the maximum power move with temperature; the Pmax coefficient (about −0.4 %/°C for the usual
+−0.3 and +0.05) follows and is not a separate entry. Nothing set: the cell as before.
+
+**`timer556`**: the 12 keys of `timer555` (DEVICES.md) now have Inspector fields; both halves read them.
+
+**Controllers and drivers** (`supervisor`, `gatedrv`, `hbridge`, `pwmctl`, `ledctl`, `chgctl`): the Inspector now has a labelled field with unit,
+tooltip and the engine's default for every key `devices/ext/ctrl.rs` and `ctrl_pwm.rs` read: supervisor `vth hys vth_hi delay rout open_drain
+active_high`; gatedrv `src_a snk_a tpd vth vhys vdd_uvlo vdd_hys vb_uvlo deadtime interlock boot_diode iq`; hbridge `rds_on ilim deadtime vth vm_uvlo`;
+pwmctl `vref fsw dmax dmin ea_gm ea_gain cs_gain cs_limit slope blanking ss_time uvlo_on uvlo_off deadtime gate_drive vclamp vramp ton toff_min vhys
+fmin fmax zcd_th t_restart iq`; ledctl `vcs fsw dmax dmin blanking ss_time uvlo_on uvlo_off deadtime gate_drive vclamp iq`; chgctl `ichg vfloat iterm
+precharge vpre rsense`. No engine change.
+
+**Relays and switches**: the audit lists no P1 gap. Coil voltage and resistance, pull-in and drop-out voltage, operate and release time,
+contact resistance and bounce are all fields already (`relay`, `relay_latch`, `sw`, `ssr`). Left as P3: the coil's copper temperature coefficient and the
+contact capacitance.
