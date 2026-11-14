@@ -6,6 +6,7 @@
   "device": "fuse",
   "variants": [
     "fast",
+    "veryfast",
     "slow",
     "breaker",
     "thermal",
@@ -21,6 +22,10 @@
   ],
   "pins_by_variant": {
     "fast": [
+      "a",
+      "b"
+    ],
+    "veryfast": [
       "a",
       "b"
     ],

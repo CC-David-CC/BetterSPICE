@@ -60,12 +60,12 @@ test('a dragged value ramps over the run time and ends exactly on the value', { 
   const e = started();
   const t0 = e.frame().t;
   assert.equal(e.rampParam('V1', 'v', 4, 1e-4, 1e-3), null);
-  const rows = walk(e, t0 + 1.5e-4);
+  const rows = walk(e, t0 + 2.1e-4);
   let prev = 1, worst = 0;
   for (const [, x] of rows) { assert.ok(x >= prev - 1e-12 && x <= 4); worst = Math.max(worst, x - prev); prev = x; }
-  // 3 V over 100 us at 1 us a step: about 30 mV a step, never the 3 V jump
-  assert.ok(worst < 0.035, `largest step ${worst} V`);
-  const mid = rows.find(r => r[0] >= t0 + 5e-5);
+  // 3 V over 200 us (first span 100 us times the engine's lead of 2) at 1 us a step: about 15 mV a step, never the 3 V jump
+  assert.ok(worst < 0.02, `largest step ${worst} V`);
+  const mid = rows.find(r => r[0] >= t0 + 1e-4);
   assert.ok(Math.abs(mid[1] - 2.5) < 0.07, `half way: ${mid}`);
   assert.equal(rows[rows.length - 1][1], 4);
   // the document copy and the engine agree on the end value

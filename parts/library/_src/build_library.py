@@ -15,7 +15,7 @@ TPL = os.path.join(OUT, "..", "templates")
 
 def load_templates():
     units = {}
-    for fn in os.listdir(TPL):
+    for fn in [f for f in os.listdir(TPL)] + ["ext/" + f for f in os.listdir(os.path.join(TPL, "ext")) if f in ("pptc.json",)]:
         if fn.endswith(".json") and fn != "index.json":
             t = json.load(open(os.path.join(TPL, fn), encoding="utf-8"))
             sec = {"Thermal": "thermal", "Noise and ripple": "noise", "Package": "package"}
@@ -477,5 +477,59 @@ made.append(part("stm32g431-ctrl", "digital.mcu",
      "pwm_bits": q(typ=16), "pwm_fmax": q(mx=170e6), "t_rise": q(typ=5e-9, unv=U), "tj_max": q(mx=130, unv=U), "pin_count": q(typ=32)},
     datasheet=ds("https://www.st.com/resource/en/datasheet/stm32g431kb.pdf"),
     notes="Only three of the 32 pins are mapped (one ADC input, one PWM output, ground) for the ctrl block."))
+
+# ------------------------------------------------------------------ fuses and a resettable fuse (P4, 0.7.0)
+# Time-current points: the average curves of the Littelfuse 0217 / 0218 1 A fuses read off the datasheet graph (digitised,
+# so unverified), the IEC 60127-2 opening-time windows the Bel and Schurter datasheets quote (checked by
+# crates/bs-cli/tests/fuse_parts_datasheet.rs, which also holds the windows), and the Bourns MF-R050 typical time-to-trip
+# graph. The model must reach every point within the tolerance stated in that test.
+made.append(part("littelfuse-0217001", "protection.fuse",
+    {"mpn": "0217001.MXP", "manufacturer": "Littelfuse", "variant": "fast", "family": "0217",
+     "description": "5x20 mm fast-acting cartridge fuse, 1 A, 250 V (IEC 60127-2 sheet 2)"},
+    {"name": "5x20 mm cartridge", "mounting": "tht", "pins": pins((1, "A", "a"), (2, "B", "b"))},
+    {"i_rated": q(typ=1.0), "v_rated": q(mx=250), "i2t": q(typ=1.045, note="nominal melting I2t"), "pin_count": q(typ=2)},
+    curves={"tcc": {"x": "i", "x_unit": "A", "y_unit": "s",
+                    "points": [[2.12, 0.454], [2.34, 0.301], [2.7, 0.2], [3.09, 0.133], [3.64, 0.088], [5.36, 0.0387], [9.68, 0.0113]],
+                    "unverified": True}},
+    datasheet=ds("https://www.littelfuse.com/products/fuses/cartridge-fuses/5x20mm-fuses/217.aspx"),
+    notes="Average time-current curve of the 1 A fuse, read off the graph. Fast-acting: 150 % holds for an hour, 275 % opens in 50 ms to 2 s."))
+
+made.append(part("littelfuse-0218001", "protection.fuse",
+    {"mpn": "0218001.HXP", "manufacturer": "Littelfuse", "variant": "slow", "family": "0218",
+     "description": "5x20 mm time-lag cartridge fuse, 1 A, 250 V (IEC 60127-2 sheet 3)"},
+    {"name": "5x20 mm cartridge", "mounting": "tht", "pins": pins((1, "A", "a"), (2, "B", "b"))},
+    {"i_rated": q(typ=1.0), "v_rated": q(mx=250), "i2t": q(typ=6.73, note="nominal melting I2t"), "pin_count": q(typ=2)},
+    curves={"tcc": {"x": "i", "x_unit": "A", "y_unit": "s",
+                    "points": [[2.1, 124.0], [2.28, 11.0], [2.57, 2.0], [3.17, 0.97]],
+                    "unverified": True}},
+    datasheet=ds("https://www.littelfuse.com/products/fuses/cartridge-fuses/5x20mm-fuses/218.aspx"),
+    notes="Average time-current curve of the 1 A time-lag fuse, read off the graph."))
+
+made.append(part("bel-5hf-1-r", "protection.fuse",
+    {"mpn": "5HF-1-R", "manufacturer": "Bel Fuse", "variant": "fast", "family": "5HF",
+     "description": "5x20 mm quick-acting cartridge fuse, 1 A, 250 V (IEC 60127-2 sheet 2)"},
+    {"name": "5x20 mm cartridge", "mounting": "tht", "pins": pins((1, "A", "a"), (2, "B", "b"))},
+    {"i_rated": q(typ=1.0), "v_rated": q(mx=250), "i_break": q(mx=1500, unv=True), "pin_count": q(typ=2)},
+    datasheet=ds("https://www.mouser.com/datasheet/2/643/ds_cp_5hf_5hfp_series-1313158.pdf"),
+    notes="The IEC 60127-2 sheet 2 opening-time windows (150 % holds 1 h, 210 % within 30 min, 275 % 50 ms - 2 s, 400 % 10 - 300 ms, 1000 % within 20 ms); the Bel average-curve graph itself was not digitised."))
+
+made.append(part("schurter-sa-5x20-ff-2a", "protection.fuse",
+    {"mpn": "SA 5x20 FF 2 A", "manufacturer": "Schurter", "variant": "veryfast", "family": "SA",
+     "description": "5x20 mm super-quick-acting (FF) cartridge fuse, 2 A"},
+    {"name": "5x20 mm cartridge", "mounting": "tht", "pins": pins((1, "A", "a"), (2, "B", "b"))},
+    {"i_rated": q(typ=2.0), "pin_count": q(typ=2)},
+    datasheet=ds("https://www.schurter.com/en/datasheet/SA_5x20"),
+    notes="The super-quick-acting opening-time windows (1.2 In holds 1 h, 2 In 10 ms - 2 s, 2.75 In 4 - 50 ms, 4 In 2 - 15 ms, 10 In within 2 ms). The ordering code is the family name, not a full orderable number (unverified)."))
+
+made.append(part("bourns-mf-r050", "protection.pptc",
+    {"mpn": "MF-R050", "manufacturer": "Bourns", "description": "Resettable PPTC fuse, 0.5 A hold, 1.0 A trip, 60 V, radial"},
+    {"name": "Radial leaded", "mounting": "tht", "pins": pins((1, "A", "a"), (2, "B", "b"))},
+    {"ihold": q(typ=0.5, cond={"ta": 23}), "itrip": q(typ=1.0, cond={"ta": 23}), "r_min": q(typ=0.41), "r1max": q(mx=1.17, note="1 h after trip"),
+     "t_trip": q(typ=2.15, note="typical curve; the table's maximum is 4.0 s"), "i_ttrip": q(typ=2.5), "vmax": q(mx=60), "pin_count": q(typ=2)},
+    curves={"ttt": {"x": "i", "x_unit": "A", "y_unit": "s", "points": [[1.93, 4.39], [3.61, 0.778], [6.75, 0.142]],
+                    "conditions": {"ta": 23}, "unverified": True}},
+    live={"p": {"rmax": 0.77, "pd": 0.75}},
+    datasheet=ds("https://www.bourns.com/docs/product-datasheets/mf-r.pdf"),
+    notes="Rmax 0.77 ohm (initial) and the 0.75 W tripped dissipation are the datasheet's, entered as model parameters."))
 
 print(f"{len(made)} parts:", ", ".join(made))

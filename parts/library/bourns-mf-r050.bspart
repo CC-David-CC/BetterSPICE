@@ -1,0 +1,82 @@
+{
+  "bspart": "1.0",
+  "kind": "protection.pptc",
+  "identity": {
+    "mpn": "MF-R050",
+    "manufacturer": "Bourns",
+    "description": "Resettable PPTC fuse, 0.5 A hold, 1.0 A trip, 60 V, radial"
+  },
+  "package": {
+    "name": "Radial leaded",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "A",
+        "function": "a"
+      },
+      {
+        "number": "2",
+        "name": "B",
+        "function": "b"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 2, "unit": "" }
+    }
+  },
+  "electrical": {
+    "ihold": {
+      "typ": 0.5,
+      "unit": "A",
+      "conditions": {
+        "ta": 23
+      }
+    },
+    "itrip": {
+      "typ": 1.0,
+      "unit": "A",
+      "conditions": {
+        "ta": 23
+      }
+    },
+    "r_min": { "typ": 0.41, "unit": "Ohm" },
+    "r1max": { "max": 1.17, "unit": "Ohm", "note": "1 h after trip" },
+    "t_trip": { "typ": 2.15, "unit": "s", "note": "typical curve; the table's maximum is 4.0 s" },
+    "i_ttrip": { "typ": 2.5, "unit": "A" },
+    "vmax": { "max": 60, "unit": "V" }
+  },
+  "curves": {
+    "ttt": {
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "s",
+      "points": [
+        [1.93, 4.39],
+        [3.61, 0.778],
+        [6.75, 0.142]
+      ],
+      "conditions": {
+        "ta": 23
+      },
+      "unverified": true
+    }
+  },
+  "model": {
+    "live": {
+      "p": {
+        "rmax": 0.77,
+        "pd": 0.75
+      }
+    }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.bourns.com/docs/product-datasheets/mf-r.pdf"
+    },
+    "notes": "Rmax 0.77 ohm (initial) and the 0.75 W tripped dissipation are the datasheet's, entered as model parameters."
+  }
+}

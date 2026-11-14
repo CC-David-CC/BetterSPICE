@@ -3020,7 +3020,7 @@
     "family": "electromech",
     "slug": "pptc-short-circuit",
     "name": "Resettable PTC fuse tripping on a short",
-    "description": "F1 (PPTC, 0.5 A hold, 1 A trip) feeds a 47 Ω load from 12 V. At 2 s the fault switch S1 shorts the output: a peak of about 44 A flows for a few milliseconds (about 5 ms above 5 A) until the polymer heats past its switching point, then F1 jumps to a high resistance and only a trickle keeps it hot. The short is removed at 4 s, but like a real polyfuse F1 stays latched: the load current alone keeps it hot (V load about 1.2 V). Only when the supply is switched off (5 to 6.5 s) does it cool down and reset, and the load gets its 12 V back.",
+    "description": "F1 (PPTC, 0.5 A hold, 1 A trip) feeds a 47 Ω load from 12 V. At 2 s the fault switch S1 shorts the output: a peak of about 42 A flows for a few milliseconds (about 2 ms above 5 A) until the polymer heats past its switching point, then F1 jumps to a high resistance and only a trickle keeps it hot. The short is removed at 4 s, but like a real polyfuse F1 stays latched: the load current alone keeps it hot (V load about 1.2 V). Only when the supply is switched off (5 to 6.5 s) does it cool down and reset, and the load gets its 12 V back.",
     "file": "electromechanical/pptc-short-circuit.bsc"
   },
   {

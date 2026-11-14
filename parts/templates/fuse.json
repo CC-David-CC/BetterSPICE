@@ -4,11 +4,12 @@
   "kind": "protection.fuse",
   "label": "Protection · Fuse (fast / slow / breaker)",
   "device": "fuse",
-  "variants": ["fast", "slow", "breaker", "thermal", "thermostat"],
+  "variants": ["fast", "veryfast", "slow", "breaker", "thermal", "thermostat"],
   "groups": ["Electrical", "Package"],
   "pins": ["a", "b"],
   "pins_by_variant": {
     "fast": ["a", "b"],
+    "veryfast": ["a", "b"],
     "slow": ["a", "b"],
     "breaker": ["a", "b"],
     "thermal": ["a", "b"],

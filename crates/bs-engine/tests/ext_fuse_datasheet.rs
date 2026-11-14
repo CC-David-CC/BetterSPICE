@@ -215,9 +215,9 @@ fn pptc_against_mf_r050() {
     println!("  time to trip at 2.5 A | 2.15 s typ, <= 4.0 s max | {tt:.3} s");
     println!("  tripped at 30 V | Pd 0.75 W typ, trickle {:.1} mA | Pd {:.3} W, trickle {:.1} mA", 0.75 / 30.0 * 1e3, it * vt, it * 1e3);
     assert!(tt > 0.0 && tt <= 4.0 && (tt / 2.15).ln().abs() < 1.1f64.ln(), "time to trip {tt}");
-    // the typical time-to-trip curve (digitised): 1.93 A 4.39 s, 3.61 A 0.778 s, 6.75 A 0.142 s, within a factor 2.5:
-    // the model heats its bulk (t ~ 1/I^2 well above the hold current), the MF-R050 curve falls as about I^-2.7 there
-    // (a hot zone forms), so at 2.7 times the calibration current the model trips about 2.3 times later
+    // the typical time-to-trip curve (digitised): 1.93 A 4.39 s, 3.61 A 0.778 s, 6.75 A 0.142 s. The datasheet curve falls as
+    // about I^-2.7 (a hot zone forms), faster than the I^-2 of one heat capacity: the model scales the heating power above
+    // the calibration current (thermal.rs hot_zone), so every point is within 25 % (0.6.1: 2.3 times too slow at 6.75 A)
     let trip_at = |i: f64, stop: f64| {
         let rs = 30.0 / i - 0.59;
         let rp = format!(r#"{{"r":{rs}}}"#);
@@ -226,10 +226,10 @@ fn pptc_against_mf_r050() {
         let ia: Vec<f64> = wave(&w, "V(a)").iter().zip(wave(&w, "V(v)")).map(|(a, b)| (b - a) / rs).collect();
         ia.iter().zip(&w.t).position(|(&x, &t)| t > 2e-3 && x < 0.1 * i).map(|k| w.t[k] - 1e-3)
     };
-    for (i, typ) in [(1.93, 4.39), (3.61, 0.778), (6.75, 0.142)] {
+    for (i, typ) in [(1.93, 4.39), (2.5, 2.15), (3.61, 0.778), (6.75, 0.142)] {
         let t = trip_at(i, typ * 5.0).unwrap_or(f64::INFINITY);
         println!("  time to trip at {i} A | {typ} s typ | {t:.3} s");
-        assert!((t / typ).ln().abs() < 2.5f64.ln(), "{i} A: {t} s vs {typ} s");
+        assert!((t / typ).ln().abs() < 1.25f64.ln(), "{i} A: {t} s vs {typ} s");
     }
     // tripped dissipation within 25 % of the 0.75 W typical
     assert!((it * vt - 0.75).abs() < 0.25 * 0.75, "Pd {}", it * vt);

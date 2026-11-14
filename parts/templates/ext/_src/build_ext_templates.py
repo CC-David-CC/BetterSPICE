@@ -128,7 +128,8 @@ tpl("pptc", "Protection · Resettable fuse (PPTC)", [
     F("t_trip", "Time to trip", "t_trip", "s", "x", False, "E", [1e-3, 100], "Columns \"Max time to trip\": the time and its current (e.g. 0.1 s at 8 A); enter the current in i_ttrip.", "t_trip"),
     F("i_ttrip", "Current for time to trip", "I_t", "A", "t", False, "E", [0.01, 1000], "Same row, the current at which the time to trip is given.", "i_ttrip"),
     F("vmax", "Maximum voltage", "V_max", "V", "x", False, "E", [1, 1000], "Column \"V_max\".", "vmax"),
-    pkg()])
+    pkg()], [OrderedDict([("key", "ttt"), ("label", "Time to trip"), ("x", "i"), ("x_unit", "A"), ("y_unit", "s"), ("group", "Electrical"),
+                          ("datasheet_hint", "Typical time-to-trip graph (trip time against fault current at 23 °C); read the time at 2×, 3×, 5× I_hold.")])])
 tpl("ntc", "Sensors · NTC thermistor", [
     F("r25", "Resistance at 25 °C", "R25", "Ohm", "t", True, "E", [0.1, 1e8], "Part-number table, column \"R25\" (e.g. 103 = 10 kΩ).", "r25", "B"),
     F("beta", "B-constant", "B25/50", "K", "t", True, "E", [500, 10000], "Column \"B25/50\" or \"B25/85\" (state which pair in the notes).", "beta", "B"),
@@ -690,7 +691,7 @@ def main():
     index = []
     for name, d in T.items():
         if name == "fuse":
-            pins_by_variant = OrderedDict((v, ["a", "b"]) for v in ["fast", "slow", "breaker", "thermal", "thermostat"])
+            pins_by_variant = OrderedDict((v, ["a", "b"]) for v in ["fast", "veryfast", "slow", "breaker", "thermal", "thermostat"])
             fam, base_label = "protection", "Fuse"
         else:
             pins_by_variant = PINS[name]["variants"]

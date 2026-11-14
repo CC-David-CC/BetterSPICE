@@ -1,0 +1,44 @@
+{
+  "bspart": "1.0",
+  "kind": "protection.fuse",
+  "identity": {
+    "mpn": "5HF-1-R",
+    "manufacturer": "Bel Fuse",
+    "variant": "fast",
+    "family": "5HF",
+    "description": "5x20 mm quick-acting cartridge fuse, 1 A, 250 V (IEC 60127-2 sheet 2)"
+  },
+  "package": {
+    "name": "5x20 mm cartridge",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "A",
+        "function": "a"
+      },
+      {
+        "number": "2",
+        "name": "B",
+        "function": "b"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 2, "unit": "" }
+    }
+  },
+  "electrical": {
+    "i_rated": { "typ": 1.0, "unit": "A" },
+    "v_rated": { "max": 250, "unit": "V" },
+    "i_break": { "max": 1500, "unit": "A", "unverified": true }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.mouser.com/datasheet/2/643/ds_cp_5hf_5hfp_series-1313158.pdf"
+    },
+    "notes": "The IEC 60127-2 sheet 2 opening-time windows (150 % holds 1 h, 210 % within 30 min, 275 % 50 ms - 2 s, 400 % 10 - 300 ms, 1000 % within 20 ms); the Bel average-curve graph itself was not digitised."
+  }
+}

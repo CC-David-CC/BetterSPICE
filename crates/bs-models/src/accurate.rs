@@ -690,6 +690,14 @@ pub fn trap_ringing(w: &bs_ngspice::NgWaves) -> Option<(String, usize)> {
 
 /// A run that ended for good: the user pressed Cancel, or the operating point went past bs_ngspice's time limit
 /// (`NG_OP_STALLED`). Neither is retried: a retry would only wait out the same limit again.
+/// Two decks that differ only in the comment lines naming the vendor models ("* vendor model X from ... (converted ...)").
+/// A model whose card ngspice cannot run as written is converted from the start (`prepare_tapped`, W_CONVERT), so the raw and
+/// the converted deck are then the same text and running the second one again only repeats the failure of the first.
+fn same_deck(a: &str, b: &str) -> bool {
+    let body = |t: &str| -> Vec<String> { t.lines().filter(|l| !l.starts_with("* vendor model ")).map(|l| l.to_string()).collect() };
+    body(a) == body(b)
+}
+
 fn is_final(e: &bs_ngspice::NgError) -> bool {
     e.code == "NG_CANCELLED" || e.code == "NG_OP_STALLED"
 }
@@ -1241,7 +1249,8 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
             conv.push_str(&card);
             conv.push_str("\n.end\n");
             // a run that stalled at a switching edge stalls the converted text the same way: straight to the aided retry
-            let second = if e.code == "NG_STALLED" { Err(e.clone()) } else { bs_ngspice::run_ngspice(&conv, None) };
+            let same = same_deck(&deck, &conv);
+            let second = if e.code == "NG_STALLED" || same { Err(e.clone()) } else { bs_ngspice::run_ngspice(&conv, None) };
             match second {
                 Ok(w) => {
                     let kept: Vec<Diag> = diags.iter().filter(|d| d.code == "W_SAVE_PROBES").cloned().collect();
@@ -1263,6 +1272,9 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
                     let tail = format!("{card}\n.end\n");
                     if card.lines().last().is_some_and(|l| l.starts_with(".tran") && !l.ends_with(" uic")) && (op_failed(&e) || op_failed(&e2)) {
                         for (text, converted) in [(&deck, false), (&conv, true)] {
+                            if converted && same {
+                                continue;
+                            }
                             let Some(head) = text.strip_suffix(&tail) else { continue };
                             let retry = format!("{head}{card} uic\n.end\n");
                             match bs_ngspice::run_ngspice(&retry, None) {

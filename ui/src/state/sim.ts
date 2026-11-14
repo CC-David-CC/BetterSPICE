@@ -4,6 +4,7 @@
 // cannot start): it advances as fast as the requested speed needs (up to a whole core), samples the scope and logic
 // analyzer after every chunk and posts one frame per animation frame. This thread only renders: it copies each frame
 // into persistent arrays (no per-frame allocation), derives wire currents and publishes the signals below.
+import { dragRampSpans } from './dragRamp';
 import { isNoteCode } from '../editor/diagtag';
 import { TraceRecord } from './trace-record';
 import { signal, computed, batch, effect, untracked } from '@preact/signals';
@@ -901,7 +902,8 @@ let dragRamp = false;
  *  jumping at one engine time (one jump per screen frame was a staircase on the scope). The first value of a drag
  *  ramps over one 60 Hz frame of run time; values further apart than RAMP_MAX_S of wall time start afresh, and no ramp
  *  is longer. Wall seconds, times the timebase. */
-const RAMP_FIRST_S = 1 / 60, RAMP_MAX_S = 0.1;
+/** The wall time (ms) the page sent the previous value of the drag in progress, 0 when none (state/dragRamp.ts). */
+let lastDragSent = 0;
 /** Apply a value of a slider being dragged while running: `apply` runs applyOps; the engine then reaches the value
  *  linearly over the run time since the drag's previous value instead of jumping (a typed value still jumps). */
 export function applyDragged<T>(apply: () => T): T {
@@ -1036,7 +1038,8 @@ onChange(e => {
     if (mended.size && runDiags.peek().some(x => x.code === 'W_FUSE_BLOWN')) runDiags.value = runDiags.peek().filter(x => !(x.code === 'W_FUSE_BLOWN' && x.parts.some(p => mended.has(p))));
     // replace previous E_PARAM diags for these parts
     const ids = new Set(e.ops.map(o => (o.op === 'set' ? o.id : '')));
-    void request<{ bad: Diag | null; runnable: boolean }>({ t: 'params', id: ++reqId, ops, ...(dragRamp && running.peek() ? { ramp: [speed.peek() * RAMP_FIRST_S, speed.peek() * RAMP_MAX_S] as [number, number] } : {}) }).then(r => {
+    const rampSpans = () => { const now = performance.now(); const r = dragRampSpans(speed.peek(), now, lastDragSent); lastDragSent = now; return r; };
+    void request<{ bad: Diag | null; runnable: boolean }>({ t: 'params', id: ++reqId, ops, ...(dragRamp && running.peek() ? { ramp: rampSpans() } : {}) }).then(r => {
       runnable = r.runnable;
       loadDiags.value = [...loadDiags.peek().filter(x => !(x.code === 'E_PARAM' && x.parts.some(p => ids.has(p)))), ...(r.bad ? [r.bad] : [])];
       halted.value = !r.runnable || loadDiags.peek().some(x => x.severity === 'error');

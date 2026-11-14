@@ -1,0 +1,42 @@
+{
+  "bspart": "1.0",
+  "kind": "protection.fuse",
+  "identity": {
+    "mpn": "SA 5x20 FF 2 A",
+    "manufacturer": "Schurter",
+    "variant": "veryfast",
+    "family": "SA",
+    "description": "5x20 mm super-quick-acting (FF) cartridge fuse, 2 A"
+  },
+  "package": {
+    "name": "5x20 mm cartridge",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "A",
+        "function": "a"
+      },
+      {
+        "number": "2",
+        "name": "B",
+        "function": "b"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 2, "unit": "" }
+    }
+  },
+  "electrical": {
+    "i_rated": { "typ": 2.0, "unit": "A" }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.schurter.com/en/datasheet/SA_5x20"
+    },
+    "notes": "The super-quick-acting opening-time windows (1.2 In holds 1 h, 2 In 10 ms - 2 s, 2.75 In 4 - 50 ms, 4 In 2 - 15 ms, 10 In within 2 ms). The ordering code is the family name, not a full orderable number (unverified)."
+  }
+}

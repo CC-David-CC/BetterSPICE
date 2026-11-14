@@ -46,8 +46,8 @@ fn a_ramp_moves_step_by_step_and_ends_exactly_on_the_value() {
     let t0 = l.frame().t;
     l.ramp_param("V1", "v", 4.0, 1e-4, 1e-3).unwrap();
     assert_eq!(l.ramping(), 1);
-    let rows = walk(&mut l, t0 + 1.5e-4);
-    // never a jump: 3 V over 100 us in steps of 1 us is 30 mV a step (a little more for the step aimed at)
+    let rows = walk(&mut l, t0 + 2.1e-4);
+    // never a jump: 3 V over 200 us (first_span 100 us times the lead 2) in steps of 1 us is 15 mV a step (a little more for the step aimed at)
     let mut prev = 1.0;
     let mut worst: f64 = 0.0;
     for &(t, x) in &rows {
@@ -60,7 +60,7 @@ fn a_ramp_moves_step_by_step_and_ends_exactly_on_the_value() {
     assert!(worst <= 0.031, "largest step {worst} V");
     assert!(rows.len() >= 100, "{} steps", rows.len());
     // half way in time, half way in value (within a step)
-    let mid = rows.iter().find(|r| r.0 >= t0 + 5e-5).unwrap();
+    let mid = rows.iter().find(|r| r.0 >= t0 + 1e-4).unwrap();
     assert!((mid.1 - 2.5).abs() < 0.07, "{mid:?}");
     // the end: exactly the value, as if set directly
     assert_eq!(v(&l, "in"), 4.0);
@@ -82,24 +82,26 @@ fn the_span_is_the_run_time_between_two_values() {
     let mut l = started();
     let t0 = l.frame().t;
     l.ramp_param("V1", "v", 2.0, 1e-4, 1e-3).unwrap();
-    walk(&mut l, t0 + 1.5e-4);
+    // the span of a first value is first_span times RAMP_LEAD (2)
+    walk(&mut l, t0 + 2.1e-4);
     assert_eq!(v(&l, "in"), 2.0);
-    // the next value 150 us after the first (within max_span): it takes those 150 us to get there
+    // the next value 210 us after the first (within max_span): it takes twice that gap to get there, so a value that
+    // comes a little late still finds the parameter moving
     let t1 = l.frame().t;
     l.ramp_param("V1", "v", 5.0, 1e-4, 1e-3).unwrap();
-    let rows = walk(&mut l, t1 + 2e-4);
+    let rows = walk(&mut l, t1 + 5e-4);
     let gap = t1 - t0;
-    let half = rows.iter().find(|r| r.0 >= t1 + gap / 2.0).unwrap();
+    let half = rows.iter().find(|r| r.0 >= t1 + gap).unwrap();
     assert!((half.1 - 3.5).abs() < 0.05, "{half:?} gap {gap}");
     let end = rows.iter().find(|r| r.1 == 5.0).unwrap();
-    assert!(end.0 >= t1 + gap - 2e-6 && end.0 <= t1 + gap + 2e-6, "ended at {} for {}", end.0, t1 + gap);
+    assert!(end.0 >= t1 + 2.0 * gap - 2e-6 && end.0 <= t1 + 2.0 * gap + 2e-6, "ended at {} for {}", end.0, t1 + 2.0 * gap);
     // a value long after the previous one (past max_span) is a new drag: first_span again
     l.advance(2e-3, 1e4);
     let t2 = l.frame().t;
     l.ramp_param("V1", "v", 1.0, 1e-4, 1e-3).unwrap();
-    let rows = walk(&mut l, t2 + 1.5e-4);
+    let rows = walk(&mut l, t2 + 3e-4);
     let end = rows.iter().find(|r| r.1 == 1.0).unwrap();
-    assert!(end.0 <= t2 + 1e-4 + 2e-6, "{} > {}", end.0, t2 + 1e-4);
+    assert!(end.0 <= t2 + 2e-4 + 2e-6, "{} > {}", end.0, t2 + 2e-4);
 }
 
 #[test]
@@ -140,7 +142,7 @@ fn a_bad_end_value_is_refused_and_nothing_moves() {
     // a resistor ramps as well (the output follows a smooth change of R)
     l.ramp_param("R1", "r", 2000.0, 1e-4, 1e-3).unwrap();
     let t0 = l.frame().t;
-    walk(&mut l, t0 + 1.2e-4);
+    walk(&mut l, t0 + 2.1e-4);
     assert_eq!(param(&l, "R1", "r"), 2000.0);
 }
 

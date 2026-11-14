@@ -181,5 +181,15 @@
       "tier": "A"
     }
   ],
-  "curves": []
+  "curves": [
+    {
+      "key": "ttt",
+      "label": "Time to trip",
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "s",
+      "group": "Electrical",
+      "datasheet_hint": "Typical time-to-trip graph (trip time against fault current at 23 °C); read the time at 2×, 3×, 5× I_hold."
+    }
+  ]
 }

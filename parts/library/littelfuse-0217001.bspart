@@ -1,0 +1,61 @@
+{
+  "bspart": "1.0",
+  "kind": "protection.fuse",
+  "identity": {
+    "mpn": "0217001.MXP",
+    "manufacturer": "Littelfuse",
+    "variant": "fast",
+    "family": "0217",
+    "description": "5x20 mm fast-acting cartridge fuse, 1 A, 250 V (IEC 60127-2 sheet 2)"
+  },
+  "package": {
+    "name": "5x20 mm cartridge",
+    "mounting": "tht",
+    "pins": [
+      {
+        "number": "1",
+        "name": "A",
+        "function": "a"
+      },
+      {
+        "number": "2",
+        "name": "B",
+        "function": "b"
+      }
+    ],
+    "fields": {
+      "pin_count": { "typ": 2, "unit": "" }
+    }
+  },
+  "electrical": {
+    "i_rated": { "typ": 1.0, "unit": "A" },
+    "v_rated": { "max": 250, "unit": "V" },
+    "i2t": { "typ": 1.045, "unit": "A2s", "note": "nominal melting I2t" }
+  },
+  "curves": {
+    "tcc": {
+      "x": "i",
+      "x_unit": "A",
+      "y_unit": "s",
+      "points": [
+        [2.12, 0.454],
+        [2.34, 0.301],
+        [2.7, 0.2],
+        [3.09, 0.133],
+        [3.64, 0.088],
+        [5.36, 0.0387],
+        [9.68, 0.0113]
+      ],
+      "unverified": true
+    }
+  },
+  "provenance": {
+    "author": "BetterSPICE AG5 (from published datasheet values)",
+    "created": "2026-10-18T06:00:00Z",
+    "tool": "parts/library/_src/build_library.py",
+    "datasheet": {
+      "url": "https://www.littelfuse.com/products/fuses/cartridge-fuses/5x20mm-fuses/217.aspx"
+    },
+    "notes": "Average time-current curve of the 1 A fuse, read off the graph. Fast-acting: 150 % holds for an hour, 275 % opens in 50 ms to 2 s."
+  }
+}

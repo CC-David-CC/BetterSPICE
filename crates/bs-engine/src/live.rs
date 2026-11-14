@@ -87,6 +87,8 @@ struct StepSampler {
 }
 
 /// Rows waiting to be taken, as floats, before the oldest go (nobody is reading).
+/// A slider ramp lasts this many times the gap since the drag's previous value (`ramp_param`).
+const RAMP_LEAD: f64 = 2.0;
 const SAMPLER_MAX_FLOATS: usize = 1 << 23;
 
 /// Nets added to the logic analyzer: each net's level against its threshold on every engine step, so a channel catches
@@ -693,7 +695,10 @@ impl Live {
         let seen = self.ramp_seen.iter().find(|r| r.0 == pi && r.1 == key).map(|r| r.2);
         let left = self.ramps.iter().find(|r| r.pi == pi && r.key == key).map(|r| r.t1 - now).unwrap_or(0.0);
         let gap = seen.map(|t| now - t).filter(|g| *g > 0.0 && *g <= max_span);
-        let span = gap.unwrap_or(first_span).max(left).min(max_span);
+        // the ramp goes a little past the time the next value is expected (RAMP_LEAD times the last gap), so a value that
+        // arrives late finds the parameter still moving and the trace shows no flat row between ramps; the next value
+        // starts from where the parameter is, and the last one ends exactly on its value
+        let span = (gap.unwrap_or(first_span) * RAMP_LEAD).max(left).min(max_span);
         let Some(cur) = cur.filter(|c| c.is_finite() && value.is_finite() && span > 0.0 && span.is_finite() && self.stopped.is_none()) else {
             return self.set_param(part, key, value);
         };
@@ -782,7 +787,8 @@ impl Live {
             return self.edit_keeping_ramps(&c).map(|_| false).map_err(|mut v| v.remove(0));
         }
         let pre = self.eng.charges_of(pi);
-        match self.eng.devs[pi].update(&np) {
+        let rebuild = crate::devices::needs_rebuild(&self.circuit.parts[pi], &np);
+        match if rebuild { Ok(false) } else { self.eng.devs[pi].update(&np) } {
             Ok(true) => {
                 self.eng.keep_on_update(pi, &self.circuit.parts[pi], &np, pre);
                 self.eng.refresh_part_ref(pi, &np);
@@ -839,7 +845,7 @@ impl Live {
                 let o = &self.circuit.parts[i];
                 if o.p != p.p || o.variant != p.variant {
                     let pre = self.eng.charges_of(i);
-                    match self.eng.devs[i].update(p) {
+                    match if crate::devices::needs_rebuild(o, p) { Ok(false) } else { self.eng.devs[i].update(p) } {
                         Ok(true) => self.eng.keep_on_update(i, o, p, pre),
                         Ok(false) => {
                             ok = false;

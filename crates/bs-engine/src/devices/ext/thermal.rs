@@ -604,6 +604,18 @@ impl Law {
     }
 }
 
+/// A PPTC's time to trip falls as about I^-2.7 above its calibration current (Bourns MF-R050: 1.93 A 4.39 s, 3.61 A 0.778 s,
+/// 6.75 A 0.142 s), faster than the I^-2 of one lumped heat capacity: at high current a hot zone forms and only a part of
+/// the polymer heats. The heating power is therefore scaled by f(x) = (1 + x^8)^(q/8) with x = |I| / i_ttrip: 1 well below
+/// the calibration current (hold and trip currents unchanged), x^q well above it. Returns (f, df/dx).
+pub const PPTC_HOT_ZONE_Q: f64 = 0.85;
+fn hot_zone(x: f64) -> (f64, f64) {
+    let q = PPTC_HOT_ZONE_Q;
+    let x8 = x.cr_powi(8);
+    let f = (1.0 + x8).cr_powf(q / 8.0);
+    (f, q * x.cr_powi(7) * (1.0 + x8).cr_powf(q / 8.0 - 1.0))
+}
+
 pub struct ThermR {
     id: String,
     law: Law,
@@ -622,6 +634,8 @@ pub struct ThermR {
     /// datasheet's maximum 1 h after a trip) and whether it has tripped
     r_post: f64,
     tripped_once: bool,
+    /// PPTC: the current (A) above which the heated zone shrinks, see `hot_zone`
+    hot: Option<f64>,
 }
 
 impl ThermR {
@@ -701,7 +715,7 @@ impl ThermR {
                 let mut integral = 0.0;
                 for k in 0..n {
                     let t = 25.0 + (k as f64 + 0.5) * (t_hi - 25.0) / n as f64;
-                    let net = iht * iht * law.r(t).0 - (t - 25.0) / rth;
+                    let net = iht * iht * law.r(t).0 * hot_zone(1.0).0 - (t - 25.0) / rth;
                     if net <= 0.0 {
                         integral = f64::NAN;
                         break;
@@ -734,6 +748,7 @@ impl ThermR {
                 0.5 * (p.num("rmax", (1.8 * rmin).min(r1)) + r1)
             },
             tripped_once: false,
+            hot: (p.kind == "pptc").then(|| p.num("i_ttrip", 8.0 * p.num("itrip", 1.0))),
         }))
     }
     fn tclamp(t: f64) -> f64 {
@@ -775,9 +790,17 @@ impl Device for ThermR {
         let rise = t - self.th.t_amb;
         self.g2.current(cx, -jt * rise);
         // P = v^2 g(T) into the thermal row
-        let p = v * v * g;
-        let dpv = 2.0 * v * g;
-        let dpt = v * v * dg;
+        let (mut p, mut dpv, mut dpt) = (v * v * g, 2.0 * v * g, v * v * dg);
+        if let Some(iht) = self.hot {
+            // x = |v| g / iht: the heating power is v^2 g f(x)
+            let x = (v * g).abs() / iht;
+            let (f, df) = hot_zone(x);
+            let (dxv, dxt) = (v.signum() * g / iht, v.abs() * dg / iht);
+            let (p0, dpv0, dpt0) = (p, dpv, dpt);
+            p = p0 * f;
+            dpv = dpv0 * f + p0 * df * dxv;
+            dpt = dpt0 * f + p0 * df * dxt;
+        }
         let n = self.th.n;
         cx.m[self.h[2]] -= dpv;
         cx.m[self.h[3]] += dpv;
