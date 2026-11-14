@@ -209,7 +209,7 @@ x.bsc.
 | Clipped / overlapping text | `node tools/ui-audit/audit.mjs` | pass |
 | Hotkey conflicts | `node tools/ui-audit/hotkeys.mjs <url> --check` | 0 conflicts |
 | Examples | `bspice validate examples` | every example clean |
-| Engine vs ngspice | `bspice verify verification/circuits` | 153/153 circuits, 1850/1850 signals |
+| Engine vs ngspice | `bspice verify verification/circuits` | 177/177 circuits, 2458/2458 signals |
 | Datasheet parameters | `bspice verify verification/params` | all pass |
 
 The desktop app writes what it cannot show anywhere else (control API start failure, watcher and settings errors) to

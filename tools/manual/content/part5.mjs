@@ -228,7 +228,7 @@ ${tbl(['', 'BetterSPICE (rescue off)', 'BetterSPICE (default)', 'ngspice', 'LTsp
   ['Within the strict verify tolerances of ngspice', '638 of 717', '638 of 717', 'reference', '450 of 714'],
   ['Median time per run', '0.04 s', '0.04 s', '0.05 s', '0.53 s'],
 ])}
-<p>The agreement row uses a strict point-by-point rule, stricter than <code>bspice verify</code>, which passes 1850 of 1850 signals, so 638 of 717 is not a contradiction. LTspice differs more because its device models differ from ngspice\'s. Method, failure messages and limits are in the page.</p>
+<p>The agreement row uses a strict point-by-point rule, stricter than <code>bspice verify</code>, which passes 2458 of 2458 signals, so 638 of 717 is not a contradiction. LTspice differs more because its device models differ from ngspice\'s. Method, failure messages and limits are in the page.</p>
 <h3>The numbers</h3>
 ${tbl(['What', 'Number'], [
   ['Models in the library search', `<span class="n">${Number(N.catalog).toLocaleString('en-US').replace(/,/g, ' ')}</span>`],
