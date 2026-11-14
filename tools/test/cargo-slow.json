@@ -1,0 +1,4 @@
+{
+  "_doc": "Test binaries (integration test file names) that cost 7 s to 77 s each; the quick tier leaves them out, the prerelease tier runs the whole workspace.",
+  "slow": ["real_projects", "ext_robust", "hh_timestep_names", "suite", "review_fuzz", "generic_astable_live", "ltspice", "pspice", "cmc_real_parts", "trap_guard"]
+}

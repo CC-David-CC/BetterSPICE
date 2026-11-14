@@ -20,11 +20,17 @@ function classes(doc) {
   return [...g.values()].map(l => l.sort().join('|')).sort().join(';');
 }
 let seed = 7; const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; };
-const files = walk(ex).filter((_, i) => i % 6 !== 0 && i % 3 === 0);
+// H1_SHARD=k/n (k from 1) runs every n-th file of the list so the 170 s file splits into parallel processes (tools/test, WP5).
+// Each file seeds its own random choices from its position in the list, so a shard picks what the whole run would pick.
+const shard = /^(\d+)\/(\d+)$/.exec(process.env.H1_SHARD || '');
+const all = walk(ex).filter((_, i) => i % 6 !== 0 && i % 3 === 0);
+const files = shard ? all.filter((_, i) => i % Number(shard[2]) === Number(shard[1]) - 1) : all;
 for (const file of files) {
-  test(path.relative(ex, file) + ': module from a selection keeps connections', () => {
-    let d; try { d = D.normalizeDoc(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch { return; }
-    if (d.sheets?.length || d.parts.length < 3 || d.parts.length > 40) return;
+  const at = all.indexOf(file);
+  test(path.relative(ex, file) + ': module from a selection keeps connections', t => {
+    seed = 7 + 1013 * at;
+    let d; try { d = D.normalizeDoc(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch { return t.skip('the file does not parse as a plain circuit'); }
+    if (d.sheets?.length || d.parts.length < 3 || d.parts.length > 40) return t.skip('sheets, fewer than 3 or more than 40 parts');
     const c0 = classes(d); const bad = [];
     for (let k = 0; k < 4; k++) {
       const n = 1 + rnd(Math.min(5, d.parts.length - 1));

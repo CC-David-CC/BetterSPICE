@@ -1,0 +1,596 @@
+#!/usr/bin/env python3
+"""BetterSPICE tier runner (beta suite, WP5).
+
+    python tools/test/run_tier.py quick            # every commit, under 10 min
+    python tools/test/run_tier.py prerelease       # every release, under 2 h
+    python tools/test/run_tier.py weekly           # overnight
+    options: --jobs N (lane cap, default 4)  --only ID[,ID]  --skip ID[,ID]  --list  --dry-run
+             --allow-stale (stale binaries are a warning, not a failure)  --strict-skips (a skipped P0 entry fails the run)
+             --no-preflight  --out DIR  --quiet-wait SECONDS (perf: wait for a quiet machine)
+
+Entries come from tools/test/tiers.json merged with tools/test/tiers.d/*.json (one file per work package).
+An entry is {id, tier, cmd, cwd, timeout_s, lane, needs, env, parse, p0, est_s, uses, doc}; see tools/test/README.md.
+  tier    quick | prerelease | weekly: the lowest tier the entry runs in (tiers are cumulative). "only": [..] overrides.
+  cmd     argv list. Placeholders: {repo} {py} {node} {bspice} {target} {run} {tmp} {id} {harness_exe} {harness_dir}
+  lane    entries of one lane run one after the other, different lanes run in parallel up to --jobs
+  needs   preflight requirements: bspice, wasm, harness, ngspice, repo-examples, wsl
+  uses    resource tokens. "port1_listener" (the real app on BSPICE_PORT=1) never overlaps "port1_free" (a test that needs
+          nothing on port 1); "alone" runs after everything else, one at a time (perf)
+  parse   jsonl | cargo | node | verify | exit      how the checks are counted from the output
+Output contract of a suite: one JSON line per check {"id","ok","skip","ms","msg"} (parse jsonl) or its exit code.
+Skips are counted as skips and never as passes. A step that ran nothing is "skipped", not "pass".
+Exit codes: 0 ok, 1 a check failed or timed out, 2 preflight failed, 3 a P0 entry skipped under --strict-skips.
+"""
+import argparse, collections, concurrent.futures, ctypes, datetime, html, json, os, re, shutil, socket, subprocess
+import sys, threading, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
+TIERS = ['quick', 'prerelease', 'weekly']
+TIER_ALIAS = {'pre-release': 'prerelease', 'pre': 'prerelease', 'week': 'weekly'}
+CONFLICTS = {'port1_listener': {'port1_free'}, 'port1_free': {'port1_listener'}}
+RUNS_DIR = os.environ.get('BS_TEST_RUNS', 'D:/BetterSPICE-temp/test-runs')
+
+
+# ---------------------------------------------------------------- helpers
+def workspace_version():
+    t = open(os.path.join(REPO, 'Cargo.toml'), encoding='utf-8').read()
+    m = re.search(r'^version\s*=\s*"([^"]+)"', t, re.M)
+    return m.group(1) if m else '?'
+
+
+def git(*a):
+    try:
+        return subprocess.run(['git', '-C', REPO, *a], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL).stdout.strip()
+    except Exception:
+        return ''
+
+
+def newest_mtime(paths, exts=None):
+    best, who = 0.0, ''
+    for p in paths:
+        if os.path.isfile(p):
+            m = os.path.getmtime(p)
+            if m > best:
+                best, who = m, p
+            continue
+        for root, dirs, files in os.walk(p):
+            dirs[:] = [d for d in dirs if d not in ('target', 'node_modules', '.git', 'pkg')]
+            for f in files:
+                if exts and not f.endswith(exts):
+                    continue
+                fp = os.path.join(root, f)
+                try:
+                    m = os.path.getmtime(fp)
+                except OSError:
+                    continue
+                if m > best:
+                    best, who = m, fp
+    return best, who
+
+
+def crate_srcs(names=None):
+    base = os.path.join(REPO, 'crates')
+    out = []
+    for c in sorted(os.listdir(base)):
+        if names and c not in names:
+            continue
+        out.append(os.path.join(base, c, 'src'))
+        out.append(os.path.join(base, c, 'Cargo.toml'))
+    return [p for p in out if os.path.exists(p)]
+
+
+def target_dir():
+    return os.path.abspath(os.environ.get('CARGO_TARGET_DIR') or os.path.join(REPO, 'target'))
+
+
+def find_bspice():
+    if os.environ.get('BSPICE_BIN'):
+        return os.environ['BSPICE_BIN']
+    t = target_dir()
+    cands = [os.path.join(t, p, 'bspice.exe' if os.name == 'nt' else 'bspice') for p in ('release', 'quick')]
+    cands = [c for c in cands if os.path.exists(c)]
+    return max(cands, key=os.path.getmtime) if cands else os.path.join(t, 'release', 'bspice.exe')
+
+
+def harness_paths():
+    d = os.environ.get('BS_HARNESS_DIR', 'D:/BetterSPICE-temp/agents/wp5/harness')
+    return os.path.join(d, 'cg-app.exe'), d
+
+
+def free_ram_gb():
+    if os.name == 'nt':
+        class MS(ctypes.Structure):
+            _fields_ = [('l', ctypes.c_ulong), ('load', ctypes.c_ulong), ('tp', ctypes.c_ulonglong), ('ap', ctypes.c_ulonglong),
+                        ('tpf', ctypes.c_ulonglong), ('apf', ctypes.c_ulonglong), ('tv', ctypes.c_ulonglong), ('av', ctypes.c_ulonglong), ('ex', ctypes.c_ulonglong)]
+        s = MS(); s.l = ctypes.sizeof(MS)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s))
+        return s.ap / 2**30
+    try:
+        for ln in open('/proc/meminfo'):
+            if ln.startswith('MemAvailable'):
+                return int(ln.split()[1]) / 2**20
+    except OSError:
+        pass
+    return 0.0
+
+
+def cpu_busy_pct(secs=2.0):
+    """CPU use over `secs`, 0 to 100."""
+    def read():
+        if os.name == 'nt':
+            a, b, c = (ctypes.c_ulonglong() for _ in range(3))
+            ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(a), ctypes.byref(b), ctypes.byref(c))
+            return a.value, b.value + c.value  # idle, kernel (includes idle) + user
+        v = [int(x) for x in open('/proc/stat').readline().split()[1:]]
+        return v[3], sum(v)
+    i0, t0 = read(); time.sleep(secs); i1, t1 = read()
+    tot = t1 - t0
+    return 0.0 if tot <= 0 else max(0.0, min(100.0, 100.0 * (1 - (i1 - i0) / tot)))
+
+
+def listening(port):
+    s = socket.socket()
+    s.settimeout(0.5)
+    try:
+        s.connect(('127.0.0.1', port))
+        return True
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+
+def foreign_procs():
+    """Names of busy build or simulator processes that are not ours (quiet-machine flag)."""
+    if os.name != 'nt':
+        return []
+    try:
+        out = subprocess.run(['tasklist', '/fo', 'csv', '/nh'], capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL).stdout
+    except Exception:
+        return []
+    names = collections.Counter(l.split('","')[0].strip('"').lower() for l in out.splitlines() if l)
+    return sorted(n for n in names if n in ('cargo.exe', 'rustc.exe', 'link.exe', 'ngspice.exe', 'bspice.exe', 'betterspice.exe', 'cg-app.exe'))
+
+
+def kill_tree(p):
+    try:
+        if os.name == 'nt':
+            subprocess.run(['taskkill', '/F', '/T', '/PID', str(p.pid)], capture_output=True, timeout=20, stdin=subprocess.DEVNULL)
+        else:
+            p.kill()
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------- config
+def load_entries():
+    base = json.load(open(os.path.join(HERE, 'tiers.json'), encoding='utf-8'))
+    entries = list(base.get('entries', []))
+    d = os.path.join(HERE, 'tiers.d')
+    if os.path.isdir(d):
+        for f in sorted(os.listdir(d)):
+            if f.endswith('.json'):
+                j = json.load(open(os.path.join(d, f), encoding='utf-8'))
+                for e in (j['entries'] if isinstance(j, dict) else j):
+                    e['_src'] = f
+                    entries.append(e)
+    ids = collections.Counter(e['id'] for e in entries)
+    dup = [i for i, n in ids.items() if n > 1]
+    if dup:
+        raise SystemExit(f'run_tier: duplicate entry ids: {dup}')
+    return base, entries
+
+
+def entry_in_tier(e, tier):
+    if 'only' in e:
+        return tier in e['only']
+    return TIERS.index(tier) >= TIERS.index(e.get('tier', 'quick'))
+
+
+def subst(v, ctx):
+    if isinstance(v, str):
+        for k, x in ctx.items():
+            v = v.replace('{' + k + '}', str(x))
+        return v
+    if isinstance(v, list):
+        return [subst(x, ctx) for x in v]
+    if isinstance(v, dict):
+        return {k: subst(x, ctx) for k, x in v.items()}
+    return v
+
+
+# ---------------------------------------------------------------- parsers
+def parse_output(kind, text, rc):
+    """-> dict(pass, fail, skip, fails=[(id,msg)], skips=[(id,msg)], slow=[(ms,id)])"""
+    r = {'pass': 0, 'fail': 0, 'skip': 0, 'fails': [], 'skips': [], 'slow': []}
+    if kind == 'jsonl':
+        for ln in text.splitlines():
+            ln = ln.strip()
+            if not ln.startswith('{'):
+                continue
+            try:
+                j = json.loads(ln)
+            except ValueError:
+                continue
+            if 'id' not in j or ('ok' not in j and not j.get('skip')):
+                continue
+            if j.get('skip'):
+                r['skip'] += 1; r['skips'].append((j['id'], j.get('msg', '')))
+            elif j.get('ok'):
+                r['pass'] += 1
+            else:
+                r['fail'] += 1; r['fails'].append((j['id'], j.get('msg', '')))
+            if 'ms' in j:
+                r['slow'].append((float(j['ms']), j['id']))
+    elif kind == 'cargo':
+        for m in re.finditer(r'test result: (\w+)\. (\d+) passed; (\d+) failed; (\d+) ignored', text):
+            r['pass'] += int(m.group(2)); r['fail'] += int(m.group(3)); r['skip'] += int(m.group(4))
+        for m in re.finditer(r'^test (\S+) \.\.\. FAILED', text, re.M):
+            r['fails'].append((m.group(1), 'FAILED'))
+        # tests that return early print "<reason>: skipped" (cargo_tests.py runs with --nocapture); each such test passed
+        # with nothing run, so it moves from pass to skip (D22)
+        sk = [(m.group(1) or m.group(2)).strip() for m in re.finditer(r'^(?:([^\n]{3,200}?[:;] skipped\.?)|BS-SKIP: ([^\n]*))\s*$', text, re.M)]
+        n = min(len(sk), r['pass'])
+        r['pass'] -= n; r['skip'] += n
+        r['skips'] += [('skip', x) for x in dict.fromkeys(sk)]
+    elif kind == 'node':
+        def num(k):
+            m = re.findall(r'^[ℹ#]\s*' + k + r'\s+(\d+)', text, re.M)
+            return int(m[-1]) if m else 0
+        r['pass'], r['fail'] = num('pass'), num('fail')
+        r['skip'] = num('skipped') + num('todo') + num('cancelled')
+        for m in re.finditer(r'^\s*✖ (.+?) \(([\d.]+)ms\)', text, re.M):
+            r['fails'].append((m.group(1), 'FAILED'))
+    elif kind == 'verify':
+        m = re.findall(r'(\d+) / (\d+) circuits', text)
+        if m:
+            p, t = int(m[-1][0]), int(m[-1][1])
+            r['pass'], r['fail'] = p, t - p
+            for ln in text.splitlines():
+                if re.search(r'\bFAIL\b', ln) and not ln.startswith('verify '):
+                    r['fails'].append((ln.split()[0], ln.strip()[:160]))
+    else:  # exit
+        if rc == 0:
+            r['pass'] = 1
+        else:
+            r['fail'] = 1; r['fails'].append(('exit', f'exit code {rc}'))
+    return r
+
+
+# ---------------------------------------------------------------- preflight
+def preflight(tier, entries, ctx, args):
+    needs = set()
+    for e in entries:
+        needs.update(e.get('needs', []))
+    checks = []
+
+    def add(name, ok, msg, hard=True):
+        checks.append({'name': name, 'ok': bool(ok), 'msg': msg, 'hard': hard})
+    ver = workspace_version()
+    srcs = crate_srcs()
+    newest, who = newest_mtime(srcs, ('.rs', '.toml'))
+    # binaries fresh
+    if 'bspice' in needs:
+        b = ctx['bspice']
+        if not os.path.exists(b):
+            add('bspice', False, f'{b} does not exist: build it (cargo build --profile quick -p bs-cli --bin bspice)')
+        else:
+            try:
+                v = subprocess.run([b, '--version'], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL,
+                                   env=dict(os.environ, BSPICE_PORT='1')).stdout.strip()
+            except Exception as ex:
+                v = f'unreadable ({ex})'
+            m = re.search(r'bspice (\S+)', v)
+            vok = bool(m) and m.group(1) == ver
+            mt = os.path.getmtime(b)
+            fresh = mt >= newest
+            add('bspice', vok and fresh,
+                f'{b}: reports "{v}" (repo {ver}); built {time.strftime("%m-%d %H:%M", time.localtime(mt))}, newest source {os.path.relpath(who, REPO)} '
+                f'{time.strftime("%m-%d %H:%M", time.localtime(newest))}' + ('' if vok and fresh else ' -> STALE'))
+    if 'wasm' in needs:
+        pkg = os.path.join(REPO, 'ui', 'src', 'engine', 'wasm', 'pkg', 'bs_wasm_bg.wasm')
+        n2, w2 = newest_mtime(crate_srcs({'bs-engine', 'bs-wasm', 'bs-parts', 'bs-import'}), ('.rs', '.toml'))
+        if not os.path.exists(pkg):
+            add('wasm', False, 'ui/src/engine/wasm/pkg/bs_wasm_bg.wasm is missing: run scripts/build-wasm.ps1')
+        else:
+            mt = os.path.getmtime(pkg)
+            add('wasm', mt >= n2, f'WASM pkg built {time.strftime("%m-%d %H:%M", time.localtime(mt))}, newest engine source {os.path.relpath(w2, REPO)} '
+                f'{time.strftime("%m-%d %H:%M", time.localtime(n2))}' + ('' if mt >= n2 else ' -> STALE (the UI tests would run an old engine)'))
+    if 'harness' in needs:
+        ex, d = harness_paths()
+        if not os.path.exists(ex):
+            add('harness', False, f'{ex} does not exist: build it with tools/test/harness.sh (own identifier)')
+        else:
+            n3, w3 = newest_mtime(crate_srcs() + [os.path.join(REPO, 'src-tauri', 'src'), os.path.join(REPO, 'ui', 'src')], ('.rs', '.toml', '.ts', '.tsx', '.js', '.css'))
+            mt = os.path.getmtime(ex)
+            side = ex + '.commit'
+            sc = open(side).read().strip() if os.path.exists(side) else ''
+            head = git('rev-parse', 'HEAD')
+            ok = mt >= n3 and (not sc or sc == head)
+            add('harness', ok, f'harness exe built {time.strftime("%m-%d %H:%M", time.localtime(mt))}, newest source {os.path.relpath(w3, REPO)} '
+                f'{time.strftime("%m-%d %H:%M", time.localtime(n3))}' + (f', built at {sc[:9]} (HEAD {head[:9]})' if sc else '') + ('' if ok else ' -> STALE'))
+    if 'ngspice' in needs:
+        add('ngspice', os.path.exists(os.path.join(REPO, 'vendor', 'ngspice')) or bool(shutil.which('ngspice')),
+            'ngspice library present (vendor/ngspice)', hard=False)
+    # resources
+    need_ram = {'quick': 6, 'prerelease': 8, 'weekly': 12}[tier]
+    ram = free_ram_gb()
+    add('free-ram', ram >= need_ram, f'{ram:.1f} GB free, need {need_ram} GB')
+    tmpd = os.path.abspath(RUNS_DIR)
+    os.makedirs(tmpd, exist_ok=True)
+    need_disk = {'quick': 20, 'prerelease': 40, 'weekly': 60}[tier]
+    free = shutil.disk_usage(tmpd).free / 2**30
+    add('free-disk', free >= need_disk, f'{free:.0f} GB free on {os.path.splitdrive(tmpd)[0] or "/"}, need {need_disk} GB')
+    if any('port1_free' in e.get('uses', []) for e in entries) or True:
+        l1 = listening(1)
+        add('port-1', not l1, 'nothing listens on 127.0.0.1:1' if not l1 else 'something listens on 127.0.0.1:1 (a real-exe app or a leftover): CLI tests that expect "nothing listens" would fail')
+    add('owner-app', True, 'owner app port 47800 ' + ('is listening: the runner never uses it, children get BSPICE_PORT=1 or their own port' if listening(47800) else 'is quiet'), hard=False)
+    if 'wsl' in needs:
+        ok = bool(shutil.which('wsl'))
+        add('wsl', ok, 'wsl.exe found' if ok else 'wsl.exe missing', hard=False)
+    ok_all = True
+    for c in checks:
+        if not c['ok'] and c['hard']:
+            ok_all = False
+            if args.allow_stale and c['name'] in ('bspice', 'wasm', 'harness'):
+                c['msg'] += ' (allowed by --allow-stale)'; ok_all = ok_all
+                c['allowed'] = True
+    ok_all = all(c['ok'] or not c['hard'] or c.get('allowed') for c in checks)
+    return ok_all, checks
+
+
+# ---------------------------------------------------------------- run one entry
+def run_entry(e, ctx, run_dir, tier):
+    res = {'id': e['id'], 'lane': e.get('lane', e['id']), 'p0': e.get('p0', True), 'doc': e.get('doc', ''), 'est_s': e.get('est_s'),
+           'status': 'error', 'pass': 0, 'fail': 0, 'skip': 0, 'fails': [], 'skips': [], 'slow': [], 'ms': 0, 'rc': None, 'log': ''}
+    logp = os.path.join(run_dir, 'logs', re.sub(r'[^\w.-]', '_', e['id']) + '.log')
+    res['log'] = os.path.relpath(logp, run_dir).replace('\\', '/')
+    tmp = os.path.join(run_dir, 'tmp', re.sub(r'[^\w.-]', '_', e['id']))
+    os.makedirs(tmp, exist_ok=True)
+    skiplog = os.path.join(tmp, 'skips.txt')
+    c = dict(ctx, id=e['id'], tmp=tmp, skiplog=skiplog)
+    cmd = subst(e['cmd'], c)
+    cwd = subst(e.get('cwd', '{repo}'), c)
+    env = dict(os.environ)
+    env.update({'BSPICE_PORT': '1', 'PYTHONIOENCODING': 'utf-8', 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp, 'BS_SKIP_LOG': skiplog,
+                'BS_TEST_RUN_DIR': run_dir, 'BS_TEST_TIER': tier,
+                'BSPICE_BIN': ctx['bspice'], 'BSPICE': ctx['bspice'], 'BSPICE_EXE': ctx['bspice']})  # the fresh binary the preflight checked (D23)
+    env.update({k: subst(v, c) for k, v in e.get('env', {}).items()})
+    for k in e.get('unset_env', []):
+        env.pop(k, None)
+    res['cmd'] = cmd
+    t0 = time.time()
+    to = e.get('timeout_s', 600)
+    try:
+        with open(logp, 'w', encoding='utf-8', errors='replace') as lf:
+            lf.write('$ ' + ' '.join(cmd) + '\n')
+            lf.flush()
+            p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            out = []
+
+            def pump():
+                for b in iter(p.stdout.readline, b''):
+                    s = b.decode('utf-8', 'replace')
+                    out.append(s); lf.write(s)
+            th = threading.Thread(target=pump, daemon=True); th.start()
+            try:
+                p.wait(timeout=to)
+                res['rc'] = p.returncode
+            except subprocess.TimeoutExpired:
+                kill_tree(p); res['rc'] = None; res['status'] = 'timeout'
+                lf.write(f'\n[run_tier] TIMEOUT after {to} s, process tree killed\n')
+            th.join(timeout=10)
+        text = ''.join(out)
+    except FileNotFoundError as ex:
+        res['status'] = 'error'; res['fails'] = [('start', f'cannot start: {ex}')]; res['fail'] = 1
+        res['ms'] = int((time.time() - t0) * 1000)
+        return res
+    res['ms'] = int((time.time() - t0) * 1000)
+    parsed = parse_output(e.get('parse', 'exit'), text, res['rc'] if res['rc'] is not None else -1)
+    res.update({k: parsed[k] for k in ('pass', 'fail', 'skip', 'fails', 'skips', 'slow')})
+    if os.path.exists(skiplog):  # tests that returned early report here (D22)
+        for ln in open(skiplog, encoding='utf-8', errors='replace').read().splitlines():
+            if ln.strip():
+                res['skips'].append(('skip', ln.strip())); res['skip'] += 1
+    res['slow'] = sorted(res['slow'], reverse=True)[:10]
+    if res['status'] != 'timeout':
+        if res['rc'] != 0 and res['fail'] == 0:
+            res['fail'] = 1; res['fails'].append(('exit', f'exit code {res["rc"]}'))
+        ran = res['pass'] + res['fail']
+        if res['fail'] > 0 or res['rc'] != 0:
+            res['status'] = 'fail'
+        elif ran == 0:
+            res['status'] = 'skipped'
+            res['fails'] = []
+            res['skips'].append(('nothing-ran', 'the command exited 0 but no check ran: counted as skipped, not as passed'))
+        else:
+            res['status'] = 'pass'
+    else:
+        res['fail'] += 1; res['fails'].append(('timeout', f'no result after {to} s'))
+    res['fails'] = list(dict.fromkeys((a, b) for a, b in res['fails']))[:60]
+    res['skips'] = res['skips'][:60]
+    return res
+
+
+# ---------------------------------------------------------------- scheduler
+def schedule(entries, ctx, run_dir, tier, cap, log):
+    normal = [e for e in entries if 'alone' not in e.get('uses', [])]
+    alone = [e for e in entries if 'alone' in e.get('uses', [])]
+    results = {}
+    lanes = collections.OrderedDict()
+    for e in normal:
+        lanes.setdefault(e.get('lane', e['id']), []).append(e)
+    # long lanes first
+    order = sorted(lanes, key=lambda k: -sum(x.get('est_s', 60) for x in lanes[k]))
+    cv = threading.Condition()
+    running = {}  # lane -> entry
+
+    def worker(e):
+        log(f'start  {e["id"]}')
+        r = run_entry(e, ctx, run_dir, tier)
+        with cv:
+            results[e['id']] = r
+            running.pop(r['lane'] if r['lane'] in running else e.get('lane', e['id']), None)
+            cv.notify_all()
+        log(f'{r["status"].upper():7s}{e["id"]}  {r["pass"]} pass {r["fail"]} fail {r["skip"]} skip  {r["ms"] / 1000:.1f}s')
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, cap))
+    with cv:
+        while any(lanes.values()) or running:
+            started = False
+            for ln in order:
+                q = lanes[ln]
+                if not q or ln in running or len(running) >= cap:
+                    continue
+                e = q[0]
+                uses = set(e.get('uses', []))
+                bad = any(CONFLICTS.get(u, set()) & set(x for r in running.values() for x in r.get('uses', [])) for u in uses)
+                if bad:
+                    continue
+                q.pop(0); running[ln] = e
+                ex.submit(worker, e); started = True
+            if not started:
+                cv.wait(timeout=1.0)
+    ex.shutdown(wait=True)
+    for e in alone:  # perf and other timing-sensitive steps, one at a time, on their own
+        log(f'start  {e["id"]} (alone)')
+        r = run_entry(e, ctx, run_dir, tier)
+        results[e['id']] = r
+        log(f'{r["status"].upper():7s}{e["id"]}  {r["pass"]} pass {r["fail"]} fail {r["skip"]} skip  {r["ms"] / 1000:.1f}s')
+    return results
+
+
+# ---------------------------------------------------------------- report
+def write_report(run_dir, rep):
+    json.dump(rep, open(os.path.join(run_dir, 'report.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
+    col = {'pass': '#1b7f3b', 'fail': '#c0261d', 'timeout': '#c0261d', 'error': '#c0261d', 'skipped': '#a56a00'}
+    rows = []
+    for r in rep['entries']:
+        c = col.get(r['status'], '#444')
+        det = ''
+        if r['fails']:
+            det += '<br>'.join(f'<b>{html.escape(str(a))}</b> {html.escape(str(b))[:200]}' for a, b in r['fails'][:12])
+        if r['skips']:
+            det += ('<br>' if det else '') + '<span style="color:#a56a00">' + '<br>'.join(f'skip {html.escape(str(a))} {html.escape(str(b))[:200]}' for a, b in r['skips'][:6]) + '</span>'
+        rows.append(f'<tr><td>{html.escape(r["id"])}{"" if r["p0"] else " (P1)"}</td><td style="color:{c};font-weight:600">{r["status"].upper()}</td>'
+                    f'<td>{r["pass"]}</td><td>{r["fail"]}</td><td>{r["skip"]}</td><td>{r["ms"] / 1000:.1f}</td>'
+                    f'<td><a href="{r["log"]}">log</a></td><td>{det}</td></tr>')
+    pf = ''.join(f'<li style="color:{"#1b7f3b" if c["ok"] else ("#c0261d" if c["hard"] else "#a56a00")}">{html.escape(c["name"])}: {html.escape(c["msg"])}</li>' for c in rep['preflight']['checks'])
+    s = rep['summary']
+    page = f'''<!doctype html><meta charset="utf-8"><title>{rep["tier"]} {rep["stamp"]}</title>
+<style>body{{font:14px system-ui,sans-serif;margin:24px;color:#222}}table{{border-collapse:collapse}}td,th{{border:1px solid #ccc;padding:4px 8px;vertical-align:top;text-align:left}}
+th{{background:#f0f0f0}}h1{{font-size:20px}}</style>
+<h1>BetterSPICE {html.escape(rep["tier"])} tier: <span style="color:{"#1b7f3b" if s["verdict"] == "PASS" else "#c0261d"}">{s["verdict"]}</span></h1>
+<p>{html.escape(rep["stamp"])}, commit {html.escape(rep["commit"][:9])}{" (dirty tree)" if rep["dirty"] else ""}, version {html.escape(rep["version"])}, wall {rep["wall_s"]:.0f} s,
+{s["pass"]} pass, {s["fail"]} fail, <b>{s["skip"]} skipped</b> in {len(rep["entries"])} steps ({s["steps_skipped"]} steps skipped entirely). Quiet machine at start: {rep["quiet"]["quiet"]} ({html.escape(rep["quiet"]["why"])}).</p>
+<h3>Preflight {"passed" if rep["preflight"]["ok"] else "FAILED"}</h3><ul>{pf}</ul>
+<table><tr><th>step</th><th>result</th><th>pass</th><th>fail</th><th>skip</th><th>s</th><th>log</th><th>failing checks and skips</th></tr>{"".join(rows)}</table>'''
+    open(os.path.join(run_dir, 'report.html'), 'w', encoding='utf-8').write(page)
+
+
+def quiet_flag(sample=3.0):
+    cpu = cpu_busy_pct(sample)
+    procs = foreign_procs()
+    ram = free_ram_gb()
+    bad = []
+    if cpu >= 25:
+        bad.append(f'cpu {cpu:.0f} %')
+    if procs:
+        bad.append('processes ' + ','.join(procs))
+    if ram < 8:
+        bad.append(f'free ram {ram:.1f} GB')
+    return {'quiet': not bad, 'cpu_pct': round(cpu, 1), 'procs': procs, 'free_ram_gb': round(ram, 1), 'why': 'ok' if not bad else '; '.join(bad)}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('tier')
+    ap.add_argument('--jobs', type=int, default=4)
+    ap.add_argument('--only', default='')
+    ap.add_argument('--skip', default='')
+    ap.add_argument('--list', action='store_true')
+    ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--allow-stale', action='store_true')
+    ap.add_argument('--strict-skips', action='store_true')
+    ap.add_argument('--no-preflight', action='store_true')
+    ap.add_argument('--out', default=RUNS_DIR)
+    ap.add_argument('--preflight-only', action='store_true')
+    ap.add_argument('--quiet-wait', type=int, default=0)
+    args = ap.parse_args()
+    tier = TIER_ALIAS.get(args.tier, args.tier)
+    if tier not in TIERS:
+        raise SystemExit(f'unknown tier {args.tier}')
+    base, allv = load_entries()
+    entries = [e for e in allv if entry_in_tier(e, tier)]
+    only = [x for x in args.only.split(',') if x]
+    skip = [x for x in args.skip.split(',') if x]
+    if only:
+        entries = [e for e in entries if e['id'] in only or any(e['id'].startswith(o.rstrip('*')) for o in only if o.endswith('*'))]
+        missing = [o for o in only if not o.endswith('*') and o not in [e['id'] for e in allv]]
+        if missing:
+            raise SystemExit(f'unknown entry ids: {missing}')
+    entries = [e for e in entries if e['id'] not in skip]
+    if args.list:
+        for e in entries:
+            print(f'{e["id"]:34s} {e.get("tier", "quick"):10s} lane={e.get("lane", e["id"]):10s} est={e.get("est_s", "?"):>5} uses={e.get("uses", [])} needs={e.get("needs", [])}')
+        print(len(entries), 'entries in', tier)
+        return 0
+    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+    run_dir = os.path.join(args.out, f'{tier}-{stamp}')
+    os.makedirs(os.path.join(run_dir, 'logs'), exist_ok=True)
+    hx, hd = harness_paths()
+    ctx = {'repo': REPO.replace('\\', '/'), 'py': sys.executable, 'node': shutil.which('node') or 'node', 'bspice': find_bspice().replace('\\', '/'),
+           'target': target_dir().replace('\\', '/'), 'run': run_dir.replace('\\', '/'), 'harness_exe': hx.replace('\\', '/'), 'harness_dir': hd.replace('\\', '/'),
+           'tier': tier}
+    lf = open(os.path.join(run_dir, 'run.log'), 'w', encoding='utf-8')
+    t00 = time.time()
+
+    def log(m):
+        s = f'[{time.time() - t00:6.0f}s] {m}'
+        print(s, flush=True); lf.write(s + '\n'); lf.flush()
+    log(f'{tier} tier, {len(entries)} entries, run dir {run_dir}')
+    if args.dry_run:
+        for e in entries:
+            print(' '.join(subst(e['cmd'], dict(ctx, id=e['id'], tmp='<tmp>', skiplog='<skiplog>'))))
+        return 0
+    if args.quiet_wait and any('alone' in e.get('uses', []) for e in entries):
+        end = time.time() + args.quiet_wait
+        while time.time() < end and not quiet_flag(3)['quiet']:
+            log('waiting for a quiet machine'); time.sleep(20)
+    quiet = quiet_flag(2)
+    if args.no_preflight:
+        pf_ok, checks = True, [{'name': 'preflight', 'ok': True, 'msg': 'skipped by --no-preflight', 'hard': False}]
+    else:
+        pf_ok, checks = preflight(tier, entries, ctx, args)
+    for c in checks:
+        log(('ok     ' if c['ok'] else ('FAILED ' if c['hard'] else 'warn   ')) + f'{c["name"]}: {c["msg"]}')
+    if args.preflight_only:
+        return 0 if pf_ok else 2
+    rep = {'tier': tier, 'stamp': stamp, 'commit': git('rev-parse', 'HEAD'), 'dirty': bool(git('status', '--porcelain', '--', 'crates', 'ui/src', 'src-tauri', 'tools')),
+           'version': workspace_version(), 'quiet': quiet, 'preflight': {'ok': pf_ok, 'checks': checks}, 'entries': [], 'wall_s': 0,
+           'summary': {}, 'args': vars(args)}
+    if not pf_ok:
+        rep['summary'] = {'verdict': 'PREFLIGHT FAILED', 'pass': 0, 'fail': 0, 'skip': 0, 'steps_skipped': 0}
+        rep['wall_s'] = time.time() - t00
+        write_report(run_dir, rep)
+        log('preflight failed: no step was run. Fix the failed checks (or use --allow-stale for binaries).')
+        log(f'report: {run_dir}/report.html')
+        return 2
+    res = schedule(entries, ctx, run_dir, tier, args.jobs, log)
+    rep['entries'] = [res[e['id']] for e in entries if e['id'] in res]
+    s = {'pass': sum(r['pass'] for r in rep['entries']), 'fail': sum(r['fail'] for r in rep['entries']), 'skip': sum(r['skip'] for r in rep['entries']),
+         'steps_skipped': sum(1 for r in rep['entries'] if r['status'] == 'skipped')}
+    bad = [r for r in rep['entries'] if r['status'] in ('fail', 'timeout', 'error') and r['p0']]
+    badskip = [r for r in rep['entries'] if r['status'] == 'skipped' and r['p0']]
+    s['verdict'] = 'FAIL' if bad else ('INCOMPLETE' if (badskip and args.strict_skips) else 'PASS')
+    rep['summary'] = s
+    rep['wall_s'] = time.time() - t00
+    write_report(run_dir, rep)
+    log(f'{s["verdict"]}: {s["pass"]} pass, {s["fail"]} fail, {s["skip"]} skipped checks, {s["steps_skipped"]} steps skipped, wall {rep["wall_s"]:.0f} s')
+    log(f'report: {run_dir}/report.html and report.json')
+    shutil.rmtree(os.path.join(run_dir, 'tmp'), ignore_errors=True)
+    return 1 if bad else (3 if (badskip and args.strict_skips) else 0)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

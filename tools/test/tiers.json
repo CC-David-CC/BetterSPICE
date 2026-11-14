@@ -1,0 +1,240 @@
+{
+ "version": 1,
+ "_doc": "Merged with tiers.d/*.json by run_tier.py. See tools/test/README.md.",
+ "entries": [
+  {
+   "id": "verify-circuits",
+   "tier": "quick",
+   "cmd": [
+    "{bspice}",
+    "verify",
+    "verification/circuits",
+    "--threads",
+    "6"
+   ],
+   "timeout_s": 300,
+   "lane": "verify",
+   "needs": [
+    "bspice",
+    "ngspice"
+   ],
+   "parse": "verify",
+   "est_s": 10,
+   "doc": "bspice verify on verification/circuits: engine against ngspice, 178 circuits"
+  },
+  {
+   "id": "verify-params",
+   "tier": "quick",
+   "cmd": [
+    "{bspice}",
+    "verify",
+    "verification/params",
+    "--threads",
+    "6"
+   ],
+   "timeout_s": 300,
+   "lane": "verify",
+   "needs": [
+    "bspice",
+    "ngspice"
+   ],
+   "parse": "verify",
+   "est_s": 15,
+   "doc": "bspice verify on verification/params: 74 parameter circuits (vendor models)"
+  },
+  {
+   "id": "ui-quick",
+   "tier": "quick",
+   "cmd": [
+    "{py}",
+    "tools/test/ui_tests.py",
+    "quick"
+   ],
+   "timeout_s": 600,
+   "lane": "ui",
+   "needs": [
+    "wasm"
+   ],
+   "parse": "node",
+   "est_s": 60,
+   "doc": "UI node tests without the heavy files (calc-*, h1-fuzz, examples-text) and without h1-modules"
+  },
+  {
+   "id": "cargo-quick",
+   "only": [
+    "quick"
+   ],
+   "cmd": [
+    "{py}",
+    "tools/test/cargo_tests.py",
+    "quick"
+   ],
+   "timeout_s": 1800,
+   "lane": "cargo",
+   "parse": "cargo",
+   "est_s": 240,
+   "doc": "cargo test --profile quick on the crates touched since HEAD~1 and their dependents, without the slow test binaries"
+  },
+  {
+   "id": "ui-heavy",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/ui_tests.py",
+    "heavy"
+   ],
+   "timeout_s": 900,
+   "lane": "ui",
+   "needs": [
+    "wasm"
+   ],
+   "parse": "node",
+   "est_s": 80,
+   "doc": "the heavy UI test files (calc-*, h1-fuzz, examples-text)"
+  },
+  {
+   "id": "ui-h1-modules-1",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/ui_tests.py",
+    "shard",
+    "1/6"
+   ],
+   "timeout_s": 600,
+   "lane": "h1-1",
+   "needs": [
+    "wasm"
+   ],
+   "parse": "node",
+   "est_s": 35,
+   "doc": "h1-modules shard 1 of 6 (was one 171 s file)"
+  },
+  {
+   "id": "ui-h1-modules-2",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/ui_tests.py",
+    "shard",
+    "2/6"
+   ],
+   "timeout_s": 600,
+   "lane": "h1-2",
+   "needs": [
+    "wasm"
+   ],
+   "parse": "node",
+   "est_s": 35,
+   "doc": "h1-modules shard 2 of 6 (was one 171 s file)"
+  },
+  {
+   "id": "ui-h1-modules-3",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/ui_tests.py",
+    "shard",
+    "3/6"
+   ],
+   "timeout_s": 600,
+   "lane": "h1-3",
+   "needs": [
+    "wasm"
+   ],
+   "parse": "node",
+   "est_s": 35,
+   "doc": "h1-modules shard 3 of 6 (was one 171 s file)"
+  },
+  {
+   "id": "ui-h1-modules-4",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/ui_tests.py",
+    "shard",
+    "4/6"
+   ],
+   "timeout_s": 600,
+   "lane": "h1-4",
+   "needs": [
+    "wasm"
+   ],
+   "parse": "node",
+   "est_s": 35,
+   "doc": "h1-modules shard 4 of 6 (was one 171 s file)"
+  },
+  {
+   "id": "ui-h1-modules-5",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/ui_tests.py",
+    "shard",
+    "5/6"
+   ],
+   "timeout_s": 600,
+   "lane": "h1-5",
+   "needs": [
+    "wasm"
+   ],
+   "parse": "node",
+   "est_s": 35,
+   "doc": "h1-modules shard 5 of 6 (was one 171 s file)"
+  },
+  {
+   "id": "ui-h1-modules-6",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/ui_tests.py",
+    "shard",
+    "6/6"
+   ],
+   "timeout_s": 600,
+   "lane": "h1-6",
+   "needs": [
+    "wasm"
+   ],
+   "parse": "node",
+   "est_s": 35,
+   "doc": "h1-modules shard 6 of 6 (was one 171 s file)"
+  },
+  {
+   "id": "verify-examples",
+   "tier": "prerelease",
+   "cmd": [
+    "{bspice}",
+    "verify",
+    "examples",
+    "--all",
+    "--threads",
+    "4"
+   ],
+   "timeout_s": 1500,
+   "lane": "verify2",
+   "needs": [
+    "bspice",
+    "ngspice"
+   ],
+   "parse": "verify",
+   "p0": false,
+   "est_s": 290,
+   "doc": "every example against ngspice (184 compared, 531 approximate-class skipped). Fails today on 3 circuits: ring-oscillator, flyback, flyback-rcd-clamp (A5 6.3)"
+  },
+  {
+   "id": "cargo-workspace",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/cargo_tests.py",
+    "workspace"
+   ],
+   "timeout_s": 5400,
+   "lane": "cargo",
+   "parse": "cargo",
+   "est_s": 1500,
+   "doc": "cargo test --profile quick --workspace (every test binary, ignored tests are reported as skipped)"
+  }
+ ]
+}

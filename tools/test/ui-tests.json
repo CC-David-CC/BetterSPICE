@@ -1,0 +1,5 @@
+{
+  "_doc": "heavy: files left out of the quick tier (together about 100 s of the 632 s sum). sharded: split with H1_SHARD=k/n, one entry per shard.",
+  "heavy": ["calc-*", "h1-fuzz", "examples-text"],
+  "sharded": ["h1-modules"]
+}
