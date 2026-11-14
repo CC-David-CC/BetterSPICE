@@ -38,4 +38,6 @@ tauri = { version = "2", features = ["test"] }
 [features]
 # Turned on by `tauri build` / `tauri dev` (production custom protocol for frontendDist).
 custom-protocol = ["tauri/custom-protocol"]
+# Test builds only (the beta UI suite, tools/qa/ui-suite.mjs): an environment variable answers the native file dialogs. Never on in a release.
+test-dialogs = []
 

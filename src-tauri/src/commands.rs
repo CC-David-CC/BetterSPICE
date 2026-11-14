@@ -57,15 +57,20 @@ mod path_tests {
 /// Show the native Open dialog and read the chosen file. `null` when the user cancels.
 #[tauri::command]
 pub async fn open_file<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: Option<String>, filters: Option<Vec<Filter>>, directory: Option<String>) -> Result<Option<OpenedFile>, String> {
-    let mut d = start_in(app.dialog().file().set_title(title.unwrap_or_else(|| "Open circuit".into())), directory);
-    for f in filters.unwrap_or_else(default_filters) {
-        let ext: Vec<&str> = f.extensions.iter().map(|s| s.as_str()).collect();
-        d = d.add_filter(f.name, &ext);
-    }
-    let Some(fp) = d.blocking_pick_file() else { return Ok(None) };
-    let path = fp
-        .into_path()
-        .map_err(|e| format!("The chosen file is not a local path ({e}). Pick a file on a local or mapped drive."))?;
+    let title = title.unwrap_or_else(|| "Open circuit".into());
+    let path = if let Some(t) = crate::testdialog::take("open", &title, None) {
+        let Some(p) = t else { return Ok(None) };
+        p
+    } else {
+        let mut d = start_in(app.dialog().file().set_title(title), directory);
+        for f in filters.unwrap_or_else(default_filters) {
+            let ext: Vec<&str> = f.extensions.iter().map(|s| s.as_str()).collect();
+            d = d.add_filter(f.name, &ext);
+        }
+        let Some(fp) = d.blocking_pick_file() else { return Ok(None) };
+        fp.into_path()
+            .map_err(|e| format!("The chosen file is not a local path ({e}). Pick a file on a local or mapped drive."))?
+    };
     let text = read_text_file(&path)?;
     // (the dialog can open a file of another name by its typed name; read_text would refuse it from the recent list)
     if own_file(&norm(&path), &READABLE, "reads").is_ok() {
@@ -87,7 +92,11 @@ fn start_in<R: tauri::Runtime>(d: tauri_plugin_dialog::FileDialogBuilder<R>, dir
 /// a vendor model file for the Part Wizard's Browse buttons).
 #[tauri::command]
 pub async fn pick_file<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: Option<String>, filters: Option<Vec<Filter>>, directory: Option<String>) -> Result<Option<String>, String> {
-    let mut d = start_in(app.dialog().file().set_title(title.unwrap_or_else(|| "Choose a file".into())), directory);
+    let title = title.unwrap_or_else(|| "Choose a file".into());
+    if let Some(t) = crate::testdialog::take("pick", &title, None) {
+        return Ok(t.map(|p| norm(&p)));
+    }
+    let mut d = start_in(app.dialog().file().set_title(title), directory);
     for f in filters.unwrap_or_default() {
         let ext: Vec<&str> = f.extensions.iter().map(|s| s.as_str()).collect();
         d = d.add_filter(f.name, &ext);
@@ -114,6 +123,10 @@ pub async fn save_file<R: tauri::Runtime>(
             std::path::PathBuf::from(p)
         }
         None => {
+            if let Some(t) = crate::testdialog::take("save", "Save circuit", suggested_name.as_deref()) {
+                let Some(p) = t else { return Ok(None) };
+                return finish_save(&app, p, &text);
+            }
             let mut d = start_in(app.dialog().file().set_title("Save circuit"), directory);
             if let Some(n) = suggested_name {
                 d = d.set_file_name(n);
@@ -127,10 +140,14 @@ pub async fn save_file<R: tauri::Runtime>(
                 .map_err(|e| format!("The chosen location is not a local path ({e}). Save to a local or mapped drive."))?
         }
     };
-    crate::watcher::note_own_write(&app, &target, &text);
-    write_text_file(&target, &text)?;
+    finish_save(&app, target, &text)
+}
+
+fn finish_save<R: tauri::Runtime>(app: &tauri::AppHandle<R>, target: std::path::PathBuf, text: &str) -> Result<Option<String>, String> {
+    crate::watcher::note_own_write(app, &target, text);
+    write_text_file(&target, text)?;
     if target.extension().map(|e| e == "bsc").unwrap_or(false) {
-        crate::desktop::note_recent(&app, &target);
+        crate::desktop::note_recent(app, &target);
     }
     Ok(Some(norm(&target)))
 }
@@ -155,7 +172,13 @@ pub async fn save_bytes<R: tauri::Runtime>(
     directory: Option<String>,
 ) -> Result<Option<String>, String> {
     let bytes = decode_base64(&base64)?;
-    let mut d = start_in(app.dialog().file().set_title(title.unwrap_or_else(|| "Save file".into())), directory);
+    let title = title.unwrap_or_else(|| "Save file".into());
+    if let Some(t) = crate::testdialog::take("save_bytes", &title, suggested_name.as_deref()) {
+        let Some(p) = t else { return Ok(None) };
+        bs_cli::fsx::write_bytes(&p, &bytes)?;
+        return Ok(Some(norm(&p)));
+    }
+    let mut d = start_in(app.dialog().file().set_title(title), directory);
     if let Some(n) = suggested_name {
         d = d.set_file_name(n);
     }

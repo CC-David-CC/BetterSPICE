@@ -12,6 +12,9 @@ use tauri_plugin_dialog::DialogExt;
 
 #[tauri::command]
 pub async fn pick_import_file<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<Option<String>, String> {
+    if let Some(t) = crate::testdialog::take("import", "Import schematic", None) {
+        return Ok(t.map(|p| p.to_string_lossy().into_owned()));
+    }
     let d = app
         .dialog()
         .file()

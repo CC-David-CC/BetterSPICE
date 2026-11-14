@@ -46,6 +46,8 @@ export function installTestHooks() {
     /** the Energy view's meter, ledger and switches (tools/qa/energy.mjs) */
     energy: { ...Energy, view: energyView, average: energyAverage },
     commands: () => allCommands().map(c => ({ id: c.id, label: c.label, hotkey: c.hotkey ?? '', scope: c.scope ?? 'shell', menu: c.menuPath?.split('/')[0] ?? '' })),
+    /** the registry's own command objects, so a QA run can wrap `run` and see which command a key reached (tools/qa/ui-suite) */
+    commandObjects: allCommands,
     editorKeys: () => EDITOR_KEYS,
     pause: () => sim.pause(),
     select: (ids: string[]) => { selection.value = ids; },

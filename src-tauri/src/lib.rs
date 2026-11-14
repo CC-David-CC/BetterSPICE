@@ -38,6 +38,7 @@ mod live_native; // 0.5.0: the live engine of heavy circuits, natively (bslive U
 mod models;
 mod packed;
 mod report;
+mod testdialog; // test builds only (feature test-dialogs): a queue file answers the native file dialogs
 mod update;
 mod watcher;
 #[cfg(test)]
