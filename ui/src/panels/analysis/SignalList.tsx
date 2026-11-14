@@ -19,16 +19,8 @@ export const allPick = signal<string[] | null>(null);
 onChange(e => { if (e.kind === 'load') allPick.value = null; });
 /** Most traces drawn at once (a tick on every row of a board-sized circuit would be thousands of lines). */
 export const MAX_PLOT = 150;
-/** How many signals are plotted when the run has no probes. */
-const FIRST_N = 6;
-
-/** The names plotted now: the user's choice, else the probes the run has, else the first FIRST_N signals. */
-export function pickedNames(all: { name: string }[], probes: { name: string }[], pick: string[] | null): string[] {
-  const have = new Set(all.map(s => s.name));
-  if (pick) return pick.filter(n => have.has(n));
-  const pr = probes.map(s => s.name).filter(n => have.has(n));
-  return pr.length ? pr : all.slice(0, FIRST_N).map(s => s.name);
-}
+// what the list plots (the user's choice, else the probes, else the first few): probeSignals.ts
+export { pickedNames, pickList } from './probeSignals';
 
 /** A trace colour by its place in the run's signal list: hues a golden angle apart, so neighbours differ and a signal keeps
  *  its colour whatever else is plotted. */

@@ -10,7 +10,8 @@ import { partNum } from '@/engine/format';
 import { downloadText, csvField, saveUserFile } from '@/shell/files';
 import { WaveView, cssColour, type Pane } from './WaveView';
 import { AN_DRAG, parseDrop, selTraces, plotHot, anDragging, listHover } from './waveLink';
-import { SignalList, allPick, pickedNames, signalColour, MAX_PLOT, type SigItem } from './SignalList';
+import { SignalList, allPick, pickedNames, pickList, signalColour, MAX_PLOT, type SigItem } from './SignalList';
+import { probeSignalMap, probeSignalNames, type ProbedTrace } from './probeSignals';
 import { TolView } from './TolView';
 import { NoiseView } from './NoiseView';
 import { PzView } from './PzView';
@@ -47,7 +48,8 @@ import { anCursors, anSplit, anStacked, anCurrents, anStats, anScale, anFitY, an
 import { windowIdx, type TraceStats } from '@/panels/scope/trace-stats';
 import { rangeMinMax, interpAt } from './decimate';
 import { prettyNetText } from '@/editor/netname';
-import { root, doc, applyOps, probeId, setTool } from '@/state/circuit';
+import { root, doc, applyOps, probeId, setTool, onChange } from '@/state/circuit';
+import { clearViews } from './viewMemory';
 import { traceProbes, probeColoured } from '@/shell/adapters';
 import { shownName, probeOfTrace, customName, probeByName, wordName } from '@/engine/probeName';
 import { setSignalAlias } from '@/panels/measure/measure';
@@ -98,6 +100,8 @@ export const prettyName = (name: string) => { const s = shownName(name, tracePro
 
 // a measurement's signal may be a probe's own name ("Output ripple"): it reads the probe's series
 setSignalAlias(n => probeByName(traceProbes.peek(), n)?.label);
+// the kept zooms belong to the circuit that was open
+onChange(e => { if (e.kind === 'load') clearViews(); });
 
 /** " (automatic name V OUT)" for a probe's trace with a name of its own, else "". */
 const autoHint = (name: string) => { const p = probeOfTrace(name, traceProbes.peek()); return p && customName(p) ? ` (automatic name ${p.label})` : ''; };
@@ -287,23 +291,12 @@ function AnalysisBody({ popout }: { popout?: number }) {
   // "All signals": an engine signal a probe reads (the same samples, V(OUT) of probe "V OUT") is that probe's trace, under
   // the probe's name and in its colour, word for word as the scope shows it; the engine name stays its key and hint
   const sigProbe = useMemo(() => {
-    const m = new Map<string, Series>();
-    if (!r || (r.kind !== 'tran' && r.kind !== 'dc') || !r.waves.all) return m;
-    const same = (a: ArrayLike<number>, b: ArrayLike<number>) => {
-      if (a === b) return true;
-      if (a.length !== b.length || !a.length) return false;
-      for (let i = 0; i < Math.min(64, a.length); i++) if (a[i] !== b[i] && !(Number.isNaN(a[i]) && Number.isNaN(b[i]))) return false;
-      for (let i = Math.max(0, a.length - 64); i < a.length; i++) if (a[i] !== b[i] && !(Number.isNaN(a[i]) && Number.isNaN(b[i]))) return false;
-      return true;
-    };
-    const probed = r.waves.series.flatMap(s => { const p = probeOfTrace(s.name, prs); return p && p.label === s.name ? [{ s, kind: p.kind === 'i' ? 'I' : 'V' }] : []; });
-    for (const a of r.waves.all) {
-      const q = /^([VI])\(/.exec(a.name)?.[1];
-      const hit = probed.find(x => x.s.values === a.values) ?? (q ? probed.find(x => x.kind === q && same(x.s.values, a.values)) : undefined);
-      if (hit && !m.has(a.name) && ![...m.values()].includes(hit.s)) m.set(a.name, hit.s);
-    }
-    return m;
+    if (!r || (r.kind !== 'tran' && r.kind !== 'dc') || !r.waves.all) return new Map<string, Series>();
+    const probed = r.waves.series.flatMap((s): ProbedTrace[] => { const p = probeOfTrace(s.name, prs); return p && p.label === s.name ? [{ s, kind: p.kind === 'i' ? 'I' : 'V' }] : []; });
+    return probeSignalMap(r.waves.all, probed);
   }, [r, prs]);
+  // what the list plots before the user picks: the engine signals of the probes (V(OUT) for probe "V OUT"), in probe order
+  const probeSigs = useMemo(() => (listWaves ? probeSignalNames(listWaves.series, listWaves.all!, sigProbe) : []), [listWaves, sigProbe]);
   const shown = useMemo(() => {
     if (!r || r.kind === 'op') return null;
     // "All signals" on a board-sized circuit is thousands of traces (seconds per redraw, an unreadable legend):
@@ -311,11 +304,12 @@ function AnalysisBody({ popout }: { popout?: number }) {
     // the kept reference run is drawn dashed behind the plotted traces (not among "All signals")
     if (r.kind === 'ac') return { ...r.bode, series: all && r.bode.all ? r.bode.all.filter(acLive).slice(0, ALL_CAP) : [...r.bode.series, ...refBode(references.value, r)] };
     if (listWaves) {
-      const on = new Set(pickedNames(listWaves.all!, listWaves.series, pick));
-      return { ...listWaves, series: listWaves.all!.flatMap((s, i) => (on.has(s.name) ? [s.color ? s : { ...s, color: sigProbe.get(s.name)?.color ?? signalColour(i, dark) }] : [])).slice(0, MAX_PLOT) };
+      // in the picked order (the probes' order by default); a signal keeps the colour of its place in the run's list
+      const idx = new Map(listWaves.all!.map((s, i) => [s.name, i]));
+      return { ...listWaves, series: pickedNames(listWaves.all!, probeSigs, pick).slice(0, MAX_PLOT).map(n => { const i = idx.get(n)!, s = listWaves.all![i]; return s.color ? s : { ...s, color: sigProbe.get(n)?.color ?? signalColour(i, dark) }; }) };
     }
     return { ...r.waves, series: [...r.waves.series, ...refTraces(references.value, r)] };
-  }, [r, all, references.value, pick, dark, sigProbe]);
+  }, [r, all, references.value, pick, dark, sigProbe, probeSigs]);
   /** what a trace is called in the legend: its chosen name, else the pretty engine name. A Bode series keeps its |…| / ∠… wrapper. */
   const labelOf = (name: string) => {
     if (r?.kind === 'ac') {
@@ -369,8 +363,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
     if (o.panes > 0) setOv('tran', { pane: { ...o.pane, ...fresh }, panes: Math.max(o.panes, nPanes) });
   }, [fresh]);
 
-  // a new kind of result: the old zoom belongs to another axis
-  useEffect(() => { setVis(null); setReset(k => k + 1); }, [r?.kind]);
+  // the zoom is kept per tab and per way of showing it (viewMemory.ts): another tab, view or layout and back shows it as left
+  const viewKey = `${ok}|${popout ? 'popout' : viewMode.value}|${ok === 'ac' ? '' : custom ? 'charts' : `${split ? 'unit' : 'one'}${stackedEff ? '-trace' : ''}${overlay ? '-over' : ''}`}`;
 
   // exports what the plot shows: the plotted traces under their chosen names, the zoomed window
   const exportCsv = () => {
@@ -431,8 +425,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
     const was = used(c0), now = used(c);
     for (let q = c.panes - 1; q >= 0; q--) if (was.has(q) && !now.has(q) && c.panes > 1) c = removePaneAt(c, q);
     if (listWaves) {
-      const on = pickedNames(listWaves.all!, listWaves.series, pick), add = names.filter(n => !on.includes(n)), keep = new Set([...on, ...add]);
-      if (add.length) allPick.value = listWaves.all!.filter(x => keep.has(x.name)).map(x => x.name);
+      const on = pickedNames(listWaves.all!, probeSigs, pick), add = names.filter(n => !on.includes(n));
+      if (add.length) allPick.value = pickList(listWaves.all!, [...on, ...add]);
     }
     setChoice(c);
   };
@@ -440,8 +434,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const removeNames = (names: string[]) => {
     const gone = new Set(names);
     if (listWaves) {
-      const on = new Set(pickedNames(listWaves.all!, listWaves.series, pick));
-      allPick.value = listWaves.all!.map(x => x.name).filter(n => on.has(n) && !gone.has(n));
+      allPick.value = pickedNames(listWaves.all!, probeSigs, pick).filter(n => !gone.has(n));
     } else {
       const add = names.filter(n => !dropExtraTrace(n));
       if (add.length) setOv(ok, { removed: [...ov.removed, ...add] });
@@ -779,7 +772,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
-        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} zoomCmd={zoom} fitY={fitY} yResetKey={anFitYNow.value} onRangeChange={setVis} rangeLag={stats || scaleMode === 'fixed' || scaleMode === 'manual' ? 0 : 120} onContextMenu={(e, hot) => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, ...(hot ? { only: hot } : {}) })} legend linked legendItems={listMode && !legendItems ? <></> : legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} dropType={isTran ? AN_DRAG : undefined} onDrop={isTran ? ((k, data) => dropNames(data, view.paneOf ? view.paneOf[k] ?? k : k)) : undefined}
+        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} viewKey={viewKey} zoomCmd={zoom} fitY={fitY} yResetKey={anFitYNow.value} onRangeChange={setVis} rangeLag={stats || scaleMode === 'fixed' || scaleMode === 'manual' ? 0 : 120} onContextMenu={(e, hot) => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, ...(hot ? { only: hot } : {}) })} legend linked legendItems={listMode && !legendItems ? <></> : legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} dropType={isTran ? AN_DRAG : undefined} onDrop={isTran ? ((k, data) => dropNames(data, view.paneOf ? view.paneOf[k] ?? k : k)) : undefined}
           paneClose={i => { if (!isTran || paneN < 2) return null; const k = view.paneOf ? view.paneOf[i] : i; if (k === undefined || (i > 0 && (view.paneOf ? view.paneOf[i - 1] : i - 1) === k)) return null; return `Remove pane ${k + 1} (its traces join the pane ${k === 0 ? 'below' : 'above'})`; }}
           onPaneClose={isTran ? (i => paneActions.removePane?.(view.paneOf ? view.paneOf[i] ?? i : i)) : undefined} legendExtra={<>
           <NotesChip items={[
@@ -792,8 +785,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
           ]} />
         </>} scrub={!view.xLog && view.xUnit === 's'} />}
         {listWaves && (() => {
-          const w = listWaves, all0 = w.all!, onNames = pickedNames(all0, w.series, pick);
-          const set = (names: string[]) => { const s2 = new Set(names); allPick.value = all0.filter(s => s2.has(s.name)).map(s => s.name); };
+          const w = listWaves, all0 = w.all!, onNames = pickedNames(all0, probeSigs, pick);
+          const set = (names: string[]) => { allPick.value = pickList(all0, names); };
           return <SignalList items={sigItems!} x={w.allT ?? w.t} on={new Set(onNames)} colour={n => colourOf.get(n) ?? 'var(--accent)'} playhead={ph} cut={Math.max(0, onNames.length - MAX_PLOT)}
             onToggle={n => (onNames.includes(n) ? removeNames([n]) : set([...onNames, n]))}
             onSet={(names, on) => (on ? set([...onNames, ...names]) : removeNames(names))} />;

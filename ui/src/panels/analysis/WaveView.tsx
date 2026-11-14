@@ -25,6 +25,7 @@ import type { Series } from './types';
 import { REF_PREFIX } from './reference';
 import { ScrubTrack } from './ScrubTrack';
 import { drawTraces, noteCpu, plotDrawing, plotGlStatus, plotMode, releaseSoon, type GlPane } from './plotGl';
+import { viewOf, keepView, clipToSpan, type PlotView } from './viewMemory';
 
 /** `series2`: traces on a second axis at the right (the live scope's currents over its voltages), own range `y2Range`. */
 export interface Pane { series: Series[]; yLabel?: string; yRange?: [number, number]; series2?: Series[]; y2Range?: [number, number];
@@ -89,6 +90,9 @@ export interface WaveViewProps {
   fitY?: boolean;
   /** bump to drop the vertical zoom now (the Fit Y button) */
   yResetKey?: number;
+  /** the zoom (x window, each pane's y range) is kept under this key (viewMemory.ts): the plot mounted again, or back at a
+   *  key it showed before, shows the view it had there */
+  viewKey?: string;
 }
 
 /** Most rows the hover readout lists: all traces up to this many, else the ones nearest the pointer (the cursor table and the
@@ -147,7 +151,10 @@ export function WaveView(props: WaveViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 600, h: 300 });
-  const [xr, setXrState] = useState<Range | null>(null);
+  /** the kept view of `viewKey` when the plot mounts */
+  const kept = useRef<PlotView | null | undefined>(undefined);
+  if (kept.current === undefined) kept.current = props.viewKey ? viewOf(props.viewKey) : null;
+  const [xr, setXrState] = useState<Range | null>(() => kept.current?.x ?? null);
   /** zoom / pan to r (null = full range) and tell the owner (linked scopes follow it) */
   const setXr = (r: Range | null) => { setXrState(r); tellRange(r); if (props.fitY) { setYr([]); setYr2([]); } };
   /** the owner hears of a zoom or pan at once, or (rangeLag) once it rests for that long: the Analysis view redraws its
@@ -161,9 +168,9 @@ export function WaveView(props: WaveViewProps) {
     q.t = setTimeout(() => { q.t = null; props.onRangeChange?.(q.r); }, lag);
   };
   useEffect(() => () => { const q = rangeTimer.current; if (q.t) { clearTimeout(q.t); q.t = null; } }, []);
-  const [yr, setYr] = useState<(Range | null)[]>([]);
+  const [yr, setYr] = useState<(Range | null)[]>(() => kept.current?.y ?? []);
   /** the same for the right-hand axis (series2): a box zoom zooms both axes of its pane */
-  const [yr2, setYr2] = useState<(Range | null)[]>([]);
+  const [yr2, setYr2] = useState<(Range | null)[]>(() => kept.current?.y2 ?? []);
   const [cur, setCur] = useState<[number, number] | null>(null);
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number; pane: number } | null>(null);
   /** pointer position over the plot (px) for the hover readout; null when outside or dragging */
@@ -214,9 +221,11 @@ export function WaveView(props: WaveViewProps) {
     ro.observe(el); setSize({ w: el.clientWidth, h: el.clientHeight });
     return () => ro.disconnect();
   }, []);
-  useEffect(() => { setXrState(null); setYr([]); setYr2([]); setPhOwn(null); }, [props.resetKey]);
+  // (a bump resets; mounting does not, so a kept view stays)
+  const lastReset = useRef(props.resetKey), lastYReset = useRef(props.yResetKey);
+  useEffect(() => { if (props.resetKey === lastReset.current) return; lastReset.current = props.resetKey; setXrState(null); setYr([]); setYr2([]); setPhOwn(null); }, [props.resetKey]);
   useEffect(() => { if (!props.scrub) setPhOwn(null); }, [props.scrub]);
-  useEffect(() => { setYr([]); setYr2([]); }, [props.yResetKey]);
+  useEffect(() => { if (props.yResetKey === lastYReset.current) return; lastYReset.current = props.yResetKey; setYr([]); setYr2([]); }, [props.yResetKey]);
   useEffect(() => { if (cursors && !cur) { const a = fx(vx[0]), b = fx(vx[1]); setCur([ifx(a + (b - a) * 0.3), ifx(a + (b - a) * 0.7)]); } if (!cursors) setCur(null); }, [cursors]);
   // a new run over another range: a zoom window past its end would show an empty plot, and cursors or a playhead there
   // could not be reached (the live scope's x moves all the time and has its own window)
@@ -231,6 +240,19 @@ export function WaveView(props: WaveViewProps) {
     if (cur && (cur[0] < a || cur[0] > b || cur[1] < a || cur[1] > b)) { const fa = fx(a), fb = fx(b); setCur([ifx(fa + (fb - fa) * 0.3), ifx(fa + (fb - fa) * 0.7)]); }
     if (phOwn !== null && (phOwn < a || phOwn > b)) setPhOwn(null);
   }, [fullX[0], fullX[1]]);
+  // the kept view (viewMemory.ts): back at another key, its own view, the window cut to what this run covers; the owner
+  // hears of the window when the plot mounts or the key changes
+  const shownKey = useRef(props.viewKey);
+  useEffect(() => {
+    const k = props.viewKey;
+    if (!k) return;
+    if (k === shownKey.current) { tellRange(xr); return; }
+    shownKey.current = k;
+    const v = viewOf(k), w = live || !n ? v.x : clipToSpan(v.x, fullX);
+    setXrState(w); setYr(v.y); setYr2(v.y2); tellRange(w);
+  }, [props.viewKey]);
+  // (on the zoom's changes only: at a new key this frame still holds the last key's zoom, the effect above swaps it)
+  useEffect(() => { if (props.viewKey && props.viewKey === shownKey.current) keepView(props.viewKey, { x: xr, y: yr, y2: yr2 }); }, [xr, yr, yr2]);
   const lastZoom = useRef(props.zoomCmd?.n ?? 0);
   useEffect(() => {
     const z = props.zoomCmd;
