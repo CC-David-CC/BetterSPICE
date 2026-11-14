@@ -17,11 +17,12 @@ FORBIDDEN = {'TokU', 'TokA', 'P2U', 'P2A', 'P2N', 'P2I', 'Ubuntu-24.04'}
 TAR = os.environ.get('BS_WSL_TAR', 'D:/BetterSPICE-temp/wsl/wp5-base.tar')
 DISK = os.environ.get('BS_WSL_DIR', 'D:/BetterSPICE-temp/wsl/wp5')
 SRC = '/root/bs'
+PATHADD = '/opt/node22/bin'  # node 22 ships in the base image
 
 
 def wsl(args, **kw):
     assert DISTRO not in FORBIDDEN, 'refusing to touch ' + DISTRO
-    return subprocess.run(['wsl.exe', '-d', DISTRO, '--cd', '/root', '--', *args], stdin=subprocess.DEVNULL, **kw)
+    return subprocess.run(['wsl.exe', '-d', DISTRO, '--cd', '/root', '-e', *args], stdin=subprocess.DEVNULL, **kw)
 
 
 def registered():
@@ -51,7 +52,7 @@ def sync():
     open(lst, 'w', encoding='utf-8', newline='\n').write('\n'.join(dict.fromkeys(files)) + '\n')
     wsl(['bash', '-c', f'mkdir -p {SRC}'])
     p1 = subprocess.Popen(['tar', '-cf', '-', '-T', lst], cwd=REPO, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
-    p2 = subprocess.Popen(['wsl.exe', '-d', DISTRO, '--cd', '/root', '--', 'tar', '-xf', '-', '-C', SRC], stdin=p1.stdout)
+    p2 = subprocess.Popen(['wsl.exe', '-d', DISTRO, '--cd', '/root', '-e', 'tar', '-xf', '-', '-C', SRC], stdin=p1.stdout)
     p1.stdout.close()
     return p2.wait()
 
@@ -69,9 +70,9 @@ def main():
         print('wsl: sync failed')
         return 2
     if cmd == 'cargo':
-        return wsl(['bash', '-lc', f'cd {SRC} && export CARGO_TARGET_DIR=/root/target && cargo test --profile quick --workspace --exclude betterspice -- --nocapture 2>&1']).returncode
+        return wsl(['bash', '-lc', f'export PATH={PATHADD}:$PATH; cd {SRC} && export CARGO_TARGET_DIR=/root/target && cargo test --profile quick --workspace --exclude betterspice -- --nocapture 2>&1']).returncode
     if cmd == 'ui':
-        return wsl(['bash', '-lc', f'cd {SRC}/ui && ([ -d node_modules ] || npm ci --no-audit --no-fund >/tmp/npm.log 2>&1 || {{ tail -20 /tmp/npm.log; exit 3; }}) && '
+        return wsl(['bash', '-lc', f'export PATH={PATHADD}:$PATH; cd {SRC}/ui && ([ -d node_modules ] || cp -a /root/src/ui/node_modules . 2>/dev/null || npm ci --no-audit --no-fund >/tmp/npm.log 2>&1 || {{ tail -20 /tmp/npm.log; exit 3; }}) && '
                     f'BSPICE_BIN= node --test --test-concurrency=4 tests/*.test.mjs 2>&1']).returncode
     print('usage: wsl.py setup | cargo | ui | destroy')
     return 2

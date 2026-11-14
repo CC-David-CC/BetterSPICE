@@ -3,12 +3,17 @@ use serde_json::Value;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
+/// A port nothing listens on right now. "1" was used for this, but the real-app scripts start the app on BSPICE_PORT=1 (D40).
+fn free_port() -> String {
+    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port().to_string()
+}
+
 fn bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_bspice"))
 }
 
 fn quick(args: &[&str]) -> (Option<Value>, i32) {
-    let o = Command::new(bin()).arg("parts").arg("quick").args(args).env("BSPICE_PORT", "1").stdin(Stdio::null()).output().unwrap();
+    let o = Command::new(bin()).arg("parts").arg("quick").args(args).env("BSPICE_PORT", free_port()).stdin(Stdio::null()).output().unwrap();
     (serde_json::from_slice(&o.stdout).ok(), o.status.code().unwrap_or(-1))
 }
 

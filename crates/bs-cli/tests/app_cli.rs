@@ -15,6 +15,11 @@ use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// A port nothing listens on right now. "1" was used for this, but the real-app scripts start the app on BSPICE_PORT=1 (D40).
+fn unused_port() -> String {
+    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port().to_string()
+}
+
 const TOKEN: &str = "fake-app-token-0123456789abcdef";
 
 fn bin() -> PathBuf {
@@ -47,7 +52,7 @@ impl Env {
         if let Some(t) = token {
             std::fs::write(&token_file, t).unwrap();
         }
-        Env { dir, port: port.into(), token_file }
+        Env { dir, port: if port == "1" { unused_port() } else { port.into() }, token_file }
     }
 
     /// A fresh copy of the RC fixture.
@@ -333,7 +338,7 @@ fn every_mcp_tool_has_a_command_and_a_test() {
     let home = env.dir.join("home");
     let mut mcp = Command::new(bin())
         .arg("mcp")
-        .env("BSPICE_PORT", "1")
+        .env("BSPICE_PORT", &env.port)
         .env("BSPICE_AGENT_TOKEN", &env.token_file)
         .env("APPDATA", &home)
         .env("USERPROFILE", &home)

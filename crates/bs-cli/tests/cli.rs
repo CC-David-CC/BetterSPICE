@@ -5,6 +5,11 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+/// A port nothing listens on right now. "1" was used for this, but the real-app scripts start the app on BSPICE_PORT=1 (D40).
+fn free_port() -> String {
+    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port().to_string()
+}
+
 fn bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_bspice"))
 }
@@ -53,7 +58,7 @@ fn parts_whose_ids_clean_up_alike_verify() {
         std::fs::write(&f, doc.to_string()).unwrap();
         let spec = json!({"analyses": [{"type": "op"}, {"type": "dc", "source": v2, "start": 0, "stop": 2, "step": 1}]});
         std::fs::write(dir.join(format!("{name}.verify.json")), spec.to_string()).unwrap();
-        let out = Command::new(bin()).args(["verify", &f.to_string_lossy()]).env("BSPICE_PORT", "1").env("BSPICE_PSPICE", "off").output().unwrap();
+        let out = Command::new(bin()).args(["verify", &f.to_string_lossy()]).env("BSPICE_PORT", free_port()).env("BSPICE_PSPICE", "off").output().unwrap();
         let text = String::from_utf8_lossy(&out.stdout);
         if text.contains("ngspice") && text.contains("not found") {
             return; // no ngspice here
@@ -834,7 +839,7 @@ fn a_retired_catalog_model_says_retired_and_why() {
       {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},
       {"id":"U1","type":"subckt","pins":[[0,0],[8,0],[0,4],[0,4],[8,4]],"p":{"modelId":"olddup","model":"OPX1","pinmap":[0,1,2,3,4]}},
       {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[]}"#).unwrap();
-    let mut m = Mcp::start(&[("BSPICE_PORT", "1"), ("BETTERSPICE_CATALOG", &c)]);
+    let mut m = Mcp::start(&[("BSPICE_PORT", &free_port()), ("BETTERSPICE_CATALOG", &c)]);
     m.tool_text("open_circuit", json!({"path": bsc.to_string_lossy()}));
     let t = m.tool_text("simulate", json!({"analysis": "op"}));
     assert!(t.contains("retired:") && t.contains("OPGONE") && t.contains("never leaves the rail") && !t.contains("is not in the model catalog"), "{t}");

@@ -4,6 +4,11 @@
 use bs_engine::noise::NoiseResult;
 use std::path::PathBuf;
 
+/// A port nothing listens on right now. "1" was used for this, but the real-app scripts start the app on BSPICE_PORT=1 (D40).
+fn free_port() -> String {
+    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port().to_string()
+}
+
 fn fixture(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("noisepz").join(name)
 }
@@ -204,7 +209,7 @@ fn against_ngspice_ac(name: &str, out: &str, r: &bs_engine::pz::PzResult) -> f64
 fn cli_noise_and_pz() {
     let bin = env!("CARGO_BIN_EXE_bspice");
     let run = |args: &[&str]| {
-        let o = std::process::Command::new(bin).args(args).env("BSPICE_PORT", "1").stdin(std::process::Stdio::null()).output().unwrap();
+        let o = std::process::Command::new(bin).args(args).env("BSPICE_PORT", free_port()).stdin(std::process::Stdio::null()).output().unwrap();
         assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stdout));
         String::from_utf8(o.stdout).unwrap()
     };
@@ -220,7 +225,7 @@ fn cli_noise_and_pz() {
     let v: serde_json::Value = serde_json::from_str(&run(&["pz", &rc, "--output", "OUT"])).unwrap();
     assert_eq!(v["poles"][0]["re"].as_f64().unwrap().round(), -10000.0);
     // a missing output is a usage error with a fix, not a default
-    let o = std::process::Command::new(bin).args(["pz", &rc]).env("BSPICE_PORT", "1").stdin(std::process::Stdio::null()).output().unwrap();
+    let o = std::process::Command::new(bin).args(["pz", &rc]).env("BSPICE_PORT", free_port()).stdin(std::process::Stdio::null()).output().unwrap();
     assert!(!o.status.success());
     assert!(String::from_utf8_lossy(&o.stdout).contains("output"), "{}", String::from_utf8_lossy(&o.stdout));
 }
