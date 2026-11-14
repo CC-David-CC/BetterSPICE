@@ -7,7 +7,7 @@ const drawing = () => `
 <h3>Placing parts</h3>
 ${steps([
   'Press the part\'s key, click its symbol in the library, drag its tile from the library onto the canvas, or choose it from the Place menu.',
-  'The part follows the pointer as a ghost. While it does, press its own key again or ' + k('Ctrl+R') + ' to rotate it 90°, and ' + k('Ctrl+E') + ' to mirror it. Another part\'s key switches the ghost to that part: ' + k('V') + ', click, ' + k('R') + ' gives a resistor. So does the key of another variant of the same part, for example ' + k('Shift+D') + ' while placing a diode gives an LED.',
+  'The part follows the pointer as a ghost, hanging from the middle of its pins, in every turn and mirror. While it does, press its own key again or ' + k('Space') + ' to rotate it 90°, and ' + k('Ctrl+E') + ' to mirror it. Another part\'s key switches the ghost to that part: ' + k('V') + ', click, ' + k('R') + ' gives a resistor. So does the key of another variant of the same part, for example ' + k('Shift+D') + ' while placing a diode gives an LED.',
   'Click to drop it. The tool stays active so you can drop another. A double-click drops one part and opens nothing. One ' + k('Esc') + ' or a right-click stops placing. The next ' + k('Esc') + ' clears the selection.',
 ])}
 ${fig('placing', 'Placing a resistor: the part follows the pointer until you click.')}
@@ -31,9 +31,9 @@ ${bullets([
   '<b>Drag from a pin.</b> Move over a pin or a wire end until the pointer becomes a crosshair and the hint says <i>"Drag to draw a wire"</i>, press and drag to another pin, and release. A press on a pin always starts a wire, even where a diagnostic marker sits.',
   '<b>Wire tool.</b> Press ' + k('W') + ', click a start point, click each corner, and the chain ends by itself when it lands on a pin, a wire end or another wire. Double-click, a right-click or ' + k('Esc') + ' also ends it.',
   '<b>Bends.</b> Each click places a two-segment orthogonal wire. Whether it goes across first or down first follows the direction you moved the mouse first.',
-  '<b>No accidental shorts.</b> A drawn or dragged wire joins only the nets of its two ends. If the bend you chose would run through another pin or wire end, the wire takes the other bend or a detour. When every route is blocked, the two ends get a pair of net labels instead. The dashed preview while dragging still shows the plain bend.',
+  '<b>The wire goes where you draw it.</b> A wire drawn with the wire tool, or dragged from a pin, is exactly the straight line or the L you chose. It does not detour and it does not tie its ends with net labels. It joins every pin, wire end and flag it touches, and it splits where it crosses a pin or a wire end. Drawing across a part shorts that part, and the part shows <code>W_PART_SHORTED</code>. A wire that joins two named nets into one reports <code>W_NETS_JOINED</code>.',
   '<b>Junctions.</b> A wire that ends on the middle of another wire connects to it, and a dot is drawn where three or more wires meet. Wires that only cross don\'t connect.',
-  '<b>Stretching.</b> Moving a part drags its wires with it, each wire staying on its own net. Where every route is blocked by other pins, the two ends get a pair of net labels with the net\'s name instead of a wire through a pin. Drag a free wire end, or the end of a selected wire, to lengthen or shorten it.',
+  '<b>Stretching.</b> Moving a part drags its wires with it, each wire staying on its own net. This is the one place where a wire still routes around other pins: where every route is blocked, the two ends get a pair of net labels with the net\'s name instead of a wire through a pin. Dragging the end of an existing wire does the same. Drag a free wire end, or the end of a selected wire, to lengthen or shorten it.',
   '<b>Hitting a wire.</b> A wire can be clicked within a quarter grid of it, more at high zoom. The wire under the pointer is marked.',
   '<b>Open pins.</b> A pin with nothing on it gets a small open dot 1.5 s after your last edit, so it doesn\'t flicker while you draw. Hold the pointer over it for the message.',
 ])}
@@ -43,6 +43,7 @@ ${tbl(['Key', 'Element', 'What it connects'], [
   [k('N'), 'Net label', 'Every label with the same name on the same sheet is one net. Click a point and type the name. The tool suggests NET1, NET2 and so on.'],
   [k('Shift+N'), 'Global label', 'Every global label with the same name is one net on every sheet. The default name is SDA.'],
   [k('Shift+G'), 'Power flag', 'A named supply symbol, VCC by default. A flag connects to every flag and label with the same name. Styles: bar, arrow, ground, chassis.'],
+  ['Library, ' + k('Shift+G'), 'Power flag with a voltage', 'A flag with a voltage is an ideal DC source from its net to the main ground. Place <b>Rail +5V</b>, <b>+3.3V</b>, <b>+12V</b>, <b>-12V</b> or <b>-5V</b> from the library (Sources, group <i>Power flags and rails</i>, found by searching power, rail, 5V, VCC, supply or voltage source), from <b>Place › Power: +5V</b>, or press ' + k('Shift+G') + ' and type a voltage in the inspector (it has a slider like a DC source). The name and the value are separate: a flag named VCC can carry +3.3V, and typing +5V or -3.3V as the name fills the value too. Every flag of one name shares one source. Two voltages on one name is an error that names both flags, and another source on the net is the usual parallel-source error. A flag without a voltage only names the net.'],
   [k('G'), 'Ground', 'The 0 V reference, net 0: the main ground. Every circuit needs at least one. While the ground follows the pointer, ' + k('Tab') + ' steps through the main ground, each isolated domain already on the sheet (ISO1, ISO2…) and a new domain.'],
   ['Library', 'Isolated ground', 'The open triangle under <b>Sources</b>, or ' + k('G') + ' then ' + k('Tab') + ': a ground of its own ground domain, named ISO1, ISO2 and so on (<b>Ground name</b> in the inspector). Grounds with the same name are one net, kept apart from net 0 except through the isolation resistance (1 GΩ) and capacitance (10 pF), which belong to the domain: set them on any symbol of it and every symbol follows. A ground whose name is cleared, GND or 0 is the main ground again, and the main ground has no isolation fields. ' + ref('howto-draw#Keep sides isolated with their own grounds') + ' has the steps.'],
   [k('Alt+P'), 'Sheet port', 'Inside a hierarchical sheet, a named connection to the sheet symbol in the parent. On the top sheet a message explains that a net label does that job there.'],
@@ -63,10 +64,10 @@ ${tbl(['Action', 'How'], [
 <h3>Editing</h3>
 ${tbl(['Action', 'How'], [
   ['Move', 'Drag the selection. Wires stretch to stay connected. The arrow keys nudge by one grid step, with Shift by five. A burst of nudges is one undo step.'],
-  ['Rotate / mirror', k('Ctrl+R') + ' (with Shift, counter-clockwise) / ' + k('Ctrl+E') + '. Every part turns and mirrors, grounds, test points, connectors and power and rail flags included, alone or in a selection, and keeps its turn when copied. Four turns put a part back exactly.'],
+  ['Rotate / mirror', k('Space') + ' (with Shift, counter-clockwise) / ' + k('Ctrl+E') + '. Every part turns and mirrors, grounds, test points, connectors and power and rail flags included, alone or in a selection, and keeps its turn when copied. Four turns put a part back exactly.'],
   ['Delete', k('Del') + ' or ' + k('Backspace')],
-  ['Copy, cut, paste', k('Ctrl+C') + ', ' + k('Ctrl+X') + ', ' + k('Ctrl+V') + '. Paste lands at the mouse. Pasted parts get the next free designators, so R1 becomes R4 if R1 to R3 exist.'],
-  ['Duplicate', k('Ctrl+D') + ' pastes a copy two grid steps away and selects it. Pasting or duplicating hundreds of parts takes about a second. Four quarter turns of a selection put it back exactly where it was.'],
+  ['Copy, cut, paste', k('Ctrl+C') + ', ' + k('Ctrl+X') + ', ' + k('Ctrl+V') + '. Paste puts the middle of the copied group on the grid point under the mouse (the middle of the view when the paste comes from a menu or the toolbar). If that exact spot would put a copied pin, wire end or label on something already there, so the copy would join nets by accident, it goes to the nearest free grid point. Pasted parts get the next free designators, so R1 becomes R4 if R1 to R3 exist.'],
+  ['Duplicate', k('Ctrl+D') + ' puts the copy centred on the mouse when the pointer is on the canvas and not over the selection itself. Otherwise, and from the menu, it pastes a copy two grid steps down and right. Either way the copy is selected. Pasting or duplicating hundreds of parts takes about a second. Four quarter turns of a selection put it back exactly where it was.'],
   ['Undo / redo', k('Ctrl+Z') + ' / ' + k('Ctrl+Y') + '. Each tab keeps 300 steps. One slider drag, one typed edit or one drag is one step. Edits made by an AI agent undo the same way.'],
   ['Edit a value in place', 'Double-click the value label (4k7, 10u) and type. The hint says <i>"For example 4.7k, 10u or 2.2e-3 · Enter to apply"</i>.'],
   ['Open the model dialog', 'Double-click the part.'],
@@ -99,7 +100,7 @@ ${tbl(['Over', 'Shows'], [
 <h3>Moving around</h3>
 ${tbl(['Action', 'How'], [
   ['Zoom', 'Mouse wheel or touchpad pinch, at the cursor. Ctrl and the wheel zooms faster. ' + k('Ctrl+=') + ' and ' + k('Ctrl+-') + ' zoom at the centre. Range 2 % to 500 %.'],
-  ['Pan', 'Middle-drag, right-drag, two-finger scroll on a touchpad, or hold Space and drag. Releasing Space without dragging toggles Run / Pause.'],
+  ['Pan', 'Middle-drag, right-drag, two-finger scroll on a touchpad, or hold Space and drag. '],
   ['Fit', k('F') + ' fits the whole sheet in the window. Opening a circuit fits it too.'],
   ['Overview', 'The <b>Overview</b> button at the bottom right opens a minimap of the whole sheet with the visible area marked. Click or drag in it to move. It shows the number of parts and the zoom, and opens by itself on sheets with more than 300 parts. <b>Hide</b> closes it.'],
 ])}
@@ -265,6 +266,25 @@ ${tbl(['Part', 'What is special'], [
 ])}
 <p>Select several parts of one type and variant, and the inspector edits them together: a field shows <b>mixed</b> where their values differ, and one change is one undo step. Sliders, readouts and Add to scope are hidden then.</p>
 <p>Right-click a part and choose <b>Properties</b>: the inspector unfolds Parameters and puts the cursor in the main field. For a part with no inspector fields, such as a 555, it opens <b>All parameters</b>.</p>
+<h3>Curves from a datasheet</h3>
+<p>Some values are a curve rather than one number: a capacitor’s capacitance against DC bias, an inductor’s inductance against current, a battery’s open-circuit voltage against charge, an LED’s I-V curve, a comparator’s delay against overdrive, a reference’s voltage against temperature and a converter’s INL. The curve editor shows the points as a table with a preview plot.</p>
+${bullets([
+  'Type into a cell. SI prefixes and units work, and ' + k('Tab') + ' and ' + k('Enter') + ' move on. ' + k('Enter') + ' in the last value adds a row.',
+  'Use <b>+</b> to insert a point after a row and <b>×</b> to delete one.',
+  'Paste two columns copied from a spreadsheet or a datasheet table into any cell. The paste replaces the table. A header line is skipped, tabs, commas, semicolons and spaces all separate the columns, and a bad line refuses the whole paste and names the line.',
+  '<b>Edit as text</b> takes the whole table as lines. <b>Clear</b> removes the curve and the part goes back to its plain value.',
+  'Every change is one undo step. The curves of the main parameters are in the inspector, the others under <b>All N parameters</b>. Between points the curve is interpolated linearly (or in log x and log y where the axis is logarithmic) and is flat beyond the ends.',
+])}
+<h3>Datasheet parameters by part family</h3>
+<p>Many parts have optional datasheet fields. A part that sets none behaves exactly as before, and each field shows its unit and engine default under it.</p>
+${tbl(['Family', 'Fields'], [
+  ['Resistors, capacitors, inductors', 'Temperature coefficients (tc1, tc2, temp, tnom), voltage coefficient, parasitic series L and parallel C, capacitor leakage and a DC-bias curve, inductor self-resonance and a saturation curve.'],
+  ['Sources', 'Damping of a sine source (theta), series resistance of a voltage source, parallel resistance of a current source.'],
+  ['Diodes, LEDs, BJTs, MOSFETs, JFETs, IGBTs', 'The full SPICE parameter lists, with temperature, flicker noise, and for IGBTs and MOSFETs the gate and tail charges. An LED has a forward-current curve.'],
+  ['Op-amps, comparators, references, regulators', 'Offset drift, bias current, CMRR and PSRR, rail headroom, a comparator’s delay against overdrive, a reference’s voltage against temperature, a regulator’s soft start, foldback and the output-capacitor loop, and white noise.'],
+  ['Logic and timers', 'Propagation delays, input thresholds with hysteresis, output levels and input capacitance, and the 555’s divider, thresholds, output drop and discharge resistance.'],
+])}
+<p>Every key with its unit and default is in <code>docs/DEVICES.md</code> and <code>docs/DEVICES_EXT.md</code>, and the chapters on devices list the main ones.</p>
 <h3>Groups, reset and nudging</h3>
 ${fig('insp-groups', 'A square source with its parameters in groups. Each heading has a short summary, and a changed value has a reset button beside its label.', 'narrow')}
 <p>A part with four or more fields gets headings, so a long list reads in pieces. A source has <b>Levels</b>, <b>Timing</b> and <b>Edges</b>, and each heading shows a summary at its right, such as <i>0 V to 5 V</i> or <i>82 kHz, 81.9 % duty</i>. An op-amp has <b>Speed</b> and <b>DC</b>, a regulator <b>Output</b> and <b>Limits</b>, the PWM generator <b>Ramp</b> and <b>Output</b>, a controller <b>Converter</b>, <b>Pins</b> and <b>Outputs</b>, and a transformer <b>Core</b>, <b>Saturation</b>, <b>Core loss</b>, <b>Copper</b> and <b>Readouts</b>. A heading is never empty, and a resistor, a DC source or a diode has none, so they look as before. The main field and its slider stay at the top. Every slider, switch and preset menu is where it was.</p>
@@ -324,6 +344,7 @@ ${fields([
 ])}
 <p>The default range is the parameter\u2019s own range where it has one, logarithmic when it spans 100:1 or more. Signed quantities such as volts and amps get a range around zero (a signed value at 0 gets ±10 V), percentages 0 to 1, angles -180° to 180°, and anything else one tenth to ten times the value. A start delay (the sine, square, pulse and function generator <b>Start delay</b>, the PWL <b>Time offset</b>) is the exception: its slider spans one period of the source, 0 to 1 / frequency, so on a 100 kHz source it runs from 0 to 10 µs instead of 0 to 1 s. The range you set is saved with the part in the circuit file and is part of undo.</p>
 ${example('Tune an LED resistor with a slider', ['Open <b>Basics</b> and an LED example, or place a DC source, a resistor and an LED.', 'Select the resistor. Set Min to <code>100</code>, Max to <code>10k</code> and tick Log.', 'Drag the slider and watch the LED and the current in the readouts.'], 'The LED glows brighter as the resistance falls. The Current readout follows the slider.')}
+<p>While the circuit runs, a dragged slider, and a number scrubbed by its label, moves the value smoothly in run time. The value goes from where it is to the newest value over the time between two mouse events, instead of jumping once per screen frame, and ends exactly where you stopped. A typed value or an arrow-key step applies at once. The tolerance band follows the same ramp.</p>
 <h3>Where parameter values come from</h3>
 <p>Every value a part simulates with has a source. The inspector shows the result, and the model dialog shows the source.</p>
 ${tbl(['Source', 'When', 'Example'], [

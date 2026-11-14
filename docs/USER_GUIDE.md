@@ -1,6 +1,6 @@
 # BetterSPICE user guide
 
-This guide covers what works in the build of BetterSPICE 0.6.0 (13 November 2026). The sections were checked against the
+This guide covers what works in the build of BetterSPICE 0.7.0 (14 November 2026). The sections were checked against the
 app. When something is known to be broken, the guide says so.
 
 ## 1. The window
@@ -73,14 +73,38 @@ included, alone or in a selection, and keeps its turn when copied.
 - **Labels**: **N** net label (same name = same net), **Shift+N** global label, **Shift+G** power flag,
   **G** ground. **N** and renaming a label ask for the name in a small box on the canvas (Enter to place, Esc to
   cancel).
-- **Power flags as voltage sources**: a flag with a voltage is an ideal DC source from its net to the main ground, like
-  EasyEDA's power ports. Place **Rail +5V**, **+3.3V**, **+12V**, **-12V** or **-5V** from the library (Sources, group
-  *Power flags and rails*; search "power", "rail", "5V", "VCC", "supply" or "voltage source") or the **Place** menu
+- **Power flags as voltage sources**: a flag with a voltage is an ideal DC source from its net to the main ground. Place **Rail +5V**, **+3.3V**, **+12V**, **-12V** or **-5V** from the library (Sources, group
+  *Power flags and rails*, found by searching "power", "rail", "5V", "VCC", "supply" or "voltage source") or the **Place** menu
   (*Power: +5V*, also in Ctrl+K), or press **Shift+G** for a plain flag and give it a voltage in the Inspector
   (a slider like a DC source's). The name and the value are separate: the flag "VCC" can carry "+3.3V", "VEE" "-3.3V",
   "V12" "+12V"; typing "+5V" or "-3.3V" as the name fills the value too. Every flag of one name shares the one
   source; two voltages on one name is an error naming both flags, and another source on the net is the usual
   parallel-source error. A flag without a voltage only names the net, as before.
+- **Paste, duplicate and place on the mouse**: **Ctrl+V** and **Paste here** in the canvas menu put the middle of the
+  copied group on the grid point under the mouse. Ctrl+D with the pointer on the canvas does the same for the copy, unless
+  the pointer is over the selection itself (then the copy steps 2 grid units down and right). The menu Paste and the menu
+  Duplicate have no pointer, so Paste lands in the middle of the view and Duplicate steps down and right. A placed part
+  hangs from the middle of its pins, in every turn and mirror, and the ghost shows the same spot. If the exact spot would
+  put a copied pin, wire end or label on something that is already there (the copy would join nets by accident), the copy
+  moves to the nearest free grid point instead.
+- **Hand-drawn wires go where you draw them**: a wire drawn with the wire tool, by click and click or by a drag from a
+  pin, is exactly the straight line or the L you chose. It no longer detours around other pins or ties its ends with net
+  labels. It joins every pin, wire end and flag it touches, and a wire that crosses a pin or a wire end splits there.
+  Drawing across a part shorts it, and the part then shows `W_PART_SHORTED`. A wire that joins two named nets into one
+  gives the warning `W_NETS_JOINED` ("A wire you drew joined two named nets into one."). Dragging the end of an existing
+  wire and moving parts still route around obstacles as before.
+- **Fuses and breakers**: a fuse blows like a real one. Pick the family in the Inspector: very fast (FF), fast (F), slow
+  (T) or a breaker. Each family has the minimum fusing current, melting I²t and a time constant of its own, so a 1 A fast
+  fuse holds 1.5 A for an hour and a slow one lasts about 100 s at 2.1 times its rating, as the datasheet curves say.
+  The rating label carries the speed ("1 A T"). Extra fields: **ibreak** (breaking capacity, a warning when the current at
+  the blow is higher), **t_arc** (arcing time) and **vrated** (an AC rms rating, compared with the peak). When a fuse
+  blows it pops: the symbol shows the broken element, sparks and a glow for 0.7 s, and the word BLOWN (TRIPPED for a
+  breaker) stays under its value. It stays open until you click it, or press **Replace fuse** (**Reset breaker** for a
+  breaker) at the top of its Inspector, or use the same item in its right-click menu. That is one undo step. A fuse that
+  a Simulate run blew is marked on the schematic with a dashed outline and its time. A **PPTC** (resettable fuse) is
+  not replaced by hand: it trips, shows TRIPPED, and resets by itself when the fault is gone and it has cooled. Its
+  fields follow a datasheet (hold current, trip current, minimum and maximum resistance, trip time at a given current).
+  The ngspice export writes fuses and PPTCs as resistors.
 - **Isolated grounds**: *Isolated ground* in the library (Sources) places a ground with a name (ISO1). Symbols with
   the same name are one ground domain, tied to the main ground only through its isolation (1 GΩ ∥ 10 pF, set in the
   inspector). Rename it in the inspector's **Ground name** to start another domain; clear the name to make it the main
@@ -112,11 +136,19 @@ included, alone or in a selection, and keeps its turn when copied.
 - **Move pins**: select one part, then **Edit → Move pins…** (or the **Move pins…** button in the Inspector) opens its symbol
   in the symbol editor. Drag the pins to new grid points and save. An op-amp's + and − marks move with their pins.
   **Edit → Use built-in symbol** goes back.
+- **Live edits keep the state**: change a capacitor's value, an inductor's value, or a diode's capacitance while the
+  circuit runs, and the capacitor keeps its voltage and the inductor keeps its current. Before 0.7.0 the node voltage
+  jumped to a different value the moment the capacitance changed. Simulate always starts from the start of the run and
+  is not affected.
 - **Sliders**: every numeric parameter in the inspector (DC voltage, current, pot position, R, C, ...) has a slider
   that changes it live while the simulation runs. Set its **Min** and **Max** (negative is fine, e.g. −12 V to
   +12 V) and tick **Log** for equal steps per decade (both ends on the same side of zero). The range is saved with
   the circuit; one drag is one undo step. Square and pulse sources show sliders for frequency, duty cycle, rise and
   fall time, and sine sources for frequency, phase and DC offset.
+  While the circuit runs, a dragged slider (and a number scrubbed by its label) moves the value smoothly in run time,
+  from where it is to the newest value over the time between two mouse events, instead of one jump per screen frame. The
+  value ends exactly where you stopped, a typed value or an arrow-key step still applies at once, and the tolerance band
+  follows the same ramp.
 - **Curves from a datasheet**: some values are a curve rather than one number: a capacitor's capacitance against DC
   bias, an inductor's inductance against current, a battery's open-circuit voltage against charge, an LED's I-V curve,
   a comparator's delay against overdrive, a reference's voltage against temperature and a converter's INL. The curve
@@ -125,6 +157,15 @@ included, alone or in a selection, and keeps its turn when copied.
   datasheet table into any cell. **Edit as text** takes the whole table as lines. **Clear** removes the curve and the
   part goes back to its plain value. Every change is one undo step. Curves of the main parameters are in the
   Inspector, the others under **All N parameters**.
+- **Datasheet parameters by part family** (all optional, a part that sets none behaves as before): *Resistors, capacitors
+  and inductors*: temperature coefficients (tc1, tc2, temp, tnom), voltage coefficient, parasitic L and C, capacitor
+  leakage and DC-bias curve, inductor self-resonance and saturation curve. *Sources*: SIN damping, series resistance of a
+  voltage source, parallel resistance of a current source. *Diodes and LEDs*, *BJTs*, *MOSFETs*, *JFETs* and *IGBTs*:
+  the full SPICE parameter lists with temperature and noise parameters, gate and tail charges, and the forward curve of
+  an LED. *Op-amps, comparators, references and regulators*: offset drift, bias current, CMRR and PSRR, rail headroom,
+  delay against overdrive, soft start, foldback and the output-capacitor loop of a regulator. *Logic and timers*:
+  propagation delays, input thresholds with hysteresis, output levels, the 555's divider and thresholds. Each field
+  shows its unit and engine default under it. [DEVICES.md](DEVICES.md) lists every key with its unit and default.
 - **Inspector groups, reset and nudging**: a part with four or more fields gets headings. A source has **Levels**,
   **Timing** and **Edges**, each with a short summary such as "0 V to 5 V" or "82 kHz, 81.9 % duty". Op-amps, regulators,
   the PWM generator, controllers and transformers have groups of their own. A resistor or a DC source looks as before.
@@ -183,6 +224,8 @@ stopped.
   Speed stays nearly even up to about 1 A and only gets clearly faster for large currents, and a dot never jumps so far
   in one frame that it seems to run backwards. **Classic** is the look of 0.3.x: colours stretched to the circuit's
   voltage range, with **Ctrl+Shift+K** for orange and blue, and yellow dots of one size. That key works in Classic only.
+- **LEDs** glow from 0.5 mA: a solid lit body with a pale core, and a wide soft halo that reaches its full size at the
+  LED's rated current.
 - **Voltage legend** (New look): a slim bar in the bottom-right corner of the schematic shows the colour scale, +1 kV at
   the top, 0 V grey in the middle and -1 kV at the bottom, log in decades and labelled at 1 mV, 1 V, 48 V, 100 V and
   1 kV and their negatives. The wire, pin or net label under the pointer is marked on it with its value. It moves
@@ -210,6 +253,18 @@ stopped.
 - **Probes**: **P** then click a net (voltage) or a part (current), or select a part → **Add to scope**. On a part with
   three or more pins, a click on a pin's lead (next to the pin, not on its end) probes the current into that pin. Probes
   appear in the Scope tab with their colour and live value.
+- **Probe names and colours**: a probe has a name of its own. Type it in the **Name** field of the Inspector, double-click
+  the probe's tag on the schematic, double-click its chip in the scope or Analysis legend, or use **Name…** in the
+  probe's right-click menu. Clear the field to go back to the automatic name ("V OUT"). A pair of voltage and current
+  probes sharing one tag reads "V name" and "I name". The name shows everywhere the probe does: schematic tag, scope
+  legend, statistics table, hover card, CSV headers, the Logic channels, every Analysis (transient, AC gain and phase,
+  DC, parameter step, FFT, tolerance, All signals), kept references, exports, the report, and in measurements, where the
+  name works as a signal. Two probes with the same name get a warning in the Inspector. Every probe keeps one colour
+  that is stored with it: removing another probe never recolours it, and each analysis draws the probe's traces in that
+  colour (a parameter step draws later values as a shade toward the background). Pick the colour from the swatches in a
+  scope trace's right-click menu. To put a dragged tag back beside its probe, use **Tag back beside the probe** in the
+  probe's menu. In **All signals**, an engine signal that a probe reads shows under the probe's name and colour, and other
+  names read in the scope's words (`V(PWM)` as "V PWM", `I(R1)` as "I R1").
 - **Probe suggestions**: in a circuit that has no probes, the first scope offers up to four key nets as chips with live
   values: an output or labelled net, the switching node, an inductor current and the input rail. Hold the pointer over a
   chip to light its net on the schematic, click it to add that probe, or press **Add these N** to add them all in one undo
@@ -1086,3 +1141,49 @@ copies it to `dist/viewer/single.html`.
 
 **Privacy.** The link holds the circuit after the `#`. Browsers do not send that part to the host. The viewer loads no
 outside fonts, scripts or analytics.
+
+## 16. Calculators
+
+**Tools → Calculators…** (**Ctrl+Shift+C**, from anywhere in the app) opens a picker with a search box. Type a word
+("filter", "led", "via", "dB") and press Enter to open that calculator. The last three you used are under *Recent*, and
+**1**, **2** and **3** open them from an empty box. With parts selected, the picker lists the calculators that fit them
+first, with their values already filled in. **Tools → Calculator window** opens the window with all calculators in a
+list on the left, a search box, and the overview of every calculator. A part's right-click menu has **Calculate…**, and
+Ctrl+K lists each one as "Calculator: name".
+
+There are 17 calculators in four groups.
+
+| Group | Calculators |
+|---|---|
+| Circuit | Voltage divider, Low pass / high pass filter, LC resonance and Q, Reactance, Time constant, Attenuator pads |
+| Parts | LED resistor, Op-amp gain, 555 timer, Buck and boost stage, Crystal load capacitors, Heatsink and junction |
+| PCB | Trace current and width, Via current and parasitics, Trace impedance, Wire gauge and fusing |
+| Units | dB and unit converter |
+
+**One calculator.** The left card holds the inputs. A button beside a field marked with a calculator symbol means *Work
+this value out from the others*: press it on the value you want to find and the others stay as you typed them. A field
+that can read a selected part or a measured value of the running circuit has a small button *Use ... from the selection*
+that copies it in. Values take SI prefixes and units. **Reset to the defaults** clears the card. The right side shows the
+formulas, the result tiles, warnings in amber (a value outside the range of the method) and plain notes, then drawings
+of the circuit, the board or the curve. **Copy values** puts the inputs and results on the clipboard as text.
+
+**Buttons that act on the circuit.** The primary button places the circuit the calculator worked out, drawn with
+library symbols and wires, a source and probes, at a free spot in the view, and runs the analysis that checks it (AC,
+transient, DC or the live view). The chip *Results checked by the simulator* marks a calculator whose result is checked
+this way. The placed circuit is one undo step, and its part names and net names are changed (V1 to V2, OUT to OUT2)
+when the open circuit already uses them. **Apply to the selected ...** writes the result into the parts you have
+selected, also one undo step.
+
+**The PCB calculators.**
+
+- *Trace current and width*: IPC-2221 or IPC-2152, outer or inner layer, copper weight, temperature rise. Solves the
+  width or the current, and gives resistance, voltage drop, loss and trace temperature. It can add the trace as a
+  resistor in series with the selected wire.
+- *Via current and parasitics*: resistance, inductance, capacitance, thermal resistance, current and the number of vias
+  a current needs. It can add the via's R and L in series.
+- *Trace impedance*: microstrip, buried microstrip, stripline and the differential pairs, with the delay per length and
+  the width for a target impedance. The differential figures are the IPC-2141A estimates, not a field solver, and the
+  window says so. It can place a transmission-line test circuit, or apply Z0 and delay to a selected line part.
+- *Wire gauge and fusing*: AWG or mm², resistance, drop, ampacity tables, and the Onderdonk and Preece fusing limits.
+
+The methods and sources are named at the bottom of each calculator.

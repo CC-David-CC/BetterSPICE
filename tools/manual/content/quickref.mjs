@@ -24,8 +24,8 @@ const look = (key, label) => {
 };
 const CARD_KEYS = [
   ['Place', [['R'], ['C'], ['L'], ['D'], ['Q'], ['M'], ['U', 'Op-amp'], ['V'], ['A', 'Sine source'], ['G'], ['W'], ['N'], ['P', 'Probe'], ['Shift+P', 'Meter probe (shows its value)'], ['Esc', 'Stop placing (once), then clear the selection']]],
-  ['Edit', [['Ctrl+Z'], ['Ctrl+Y'], ['Ctrl+R', 'Rotate (also while placing; so does the part\'s own key)'], ['Ctrl+E', 'Mirror'], ['Del'], ['Ctrl+D'], ['Ctrl+C'], ['Ctrl+V'], ['Ctrl+M', 'Assign model'], ['Ctrl+G', 'Make a sheet from the selection']]],
-  ['Run the live simulation', [['Space', 'Run / Pause (on a focused button it presses the button)'], ['.', 'Step one timestep'], ['Ctrl+Shift+Backspace', 'Reset to t = 0'], ['1', '1 ms per second'], ['2', '10 ms per second'], ['3', '100 ms per second'], ['4', 'Real time']]],
+  ['Edit', [['Ctrl+Z'], ['Ctrl+Y'], ['Space', 'Rotate (also while placing and while dragging a part; Shift turns the other way; so does the part\'s own key)'], ['Ctrl+E', 'Mirror'], ['Del'], ['Ctrl+D'], ['Ctrl+C'], ['Ctrl+V'], ['Ctrl+M', 'Assign model'], ['Ctrl+G', 'Make a sheet from the selection']]],
+  ['Run the live simulation', [['Ctrl+R', 'Run / Pause'], ['.', 'Step one timestep'], ['Ctrl+Shift+Backspace', 'Reset to t = 0'], ['1', '1 ms per second'], ['2', '10 ms per second'], ['3', '100 ms per second'], ['4', 'Real time']]],
   ['Simulate and analyse', [['F5', 'Simulate (transient)'], ['F6', 'Simulation setup'], ['F7', 'AC sweep'], ['Shift+F7', 'Parameter step'], ['F8', 'DC sweep'], ['F9', 'Operating point'], ['Shift+F8', 'FFT'], ['Ctrl+F5', 'Run the last analysis again']]],
   ['View and find', [['Ctrl+1', 'Schematic'], ['Ctrl+2', 'Analysis view'], ['Ctrl+3', 'Split'], ['F', 'Zoom to fit'], ['/', 'Search the library'], ['Ctrl+K', 'Command palette'], ['E', 'Examples'], ['Alt+1', 'Scope tab'], ['Alt+6', 'Diagnostics tab'], ['Ctrl+B', 'Hide library'], ['Ctrl+J', 'Hide dock'], ['Ctrl+F6', 'Next pane'], ['?', 'Every shortcut']]],
   ['Files and tabs', [['Ctrl+N', 'New circuit'], ['Ctrl+O', 'Open'], ['Ctrl+S', 'Save'], ['Ctrl+W', 'Close tab'], ['Ctrl+Tab', 'Next tab'], ['Ctrl+I', 'Import KiCad or EasyEDA Pro'], ['Ctrl+Shift+G', 'Report']]],
@@ -47,7 +47,7 @@ const card = () => {
   <div><h4>Typing numbers</h4>${tbl(['Type', 'Means'], [['<code>4k7</code>, <code>4.7k</code>', '4 700'], ['<code>100n</code>', '100 × 10⁻⁹'], ['<code>2u2</code>, <code>2.2µ</code>', '2.2 × 10⁻⁶'], ['<code>10m</code>', '0.01 (milli)'], ['<code>1Meg</code>, <code>1M</code>', '1 000 000 in fields'], ['<code>1R5</code>', '1.5'], ['<code>10 kΩ</code>, <code>5V</code>', 'units are ignored'], [k('Up') + ' / ' + k('Down'), 'next value (Shift: finer, Ctrl: a decade)'], [k('PageUp') + ' / ' + k('PageDown'), 'next standard value (E12, E6, rails)']])}
   <p>On the command line and in netlists <code>1M</code> is milli. Write <code>1Meg</code> everywhere.</p>
   <h4>Files</h4>${tbl(['File', 'Holds'], [['<code>.bsc</code>', 'A circuit, with probes and settings'], ['<code>.bspart</code>', 'A part from a datasheet'], ['<code>.bssym</code>', 'A schematic symbol'], ['<code>.cir</code>', 'An exported ngspice netlist']])}</div>
-  <div><h4>Signs on screen</h4>${tbl(['You see', 'Means'], [['<b>running</b> / <b>paused</b> (status bar)', 'Live simulation on or paused. ' + k('Space') + '.'], ['<b>idle</b>', 'Empty sheet: nothing to run'], ['Red <b>Halted</b>', 'Stopped on an error. Click it.'], ['<b>Live MNA · WASM</b>', 'Fast live engine'], ['<b>Live MNA · JS</b>', 'Slower fallback, same results'], ['<b>ngspice 47 ready</b>', 'Vendor models can run'], ['Red badge', 'An error: ' + k('Alt+6')], ['Amber badge', 'Warnings only'], ['<b>example</b> on a tab', 'Not your file: Save as']])}
+  <div><h4>Signs on screen</h4>${tbl(['You see', 'Means'], [['<b>running</b> / <b>paused</b> (status bar)', 'Live simulation on or paused. ' + k('Ctrl+R') + '.'], ['<b>idle</b>', 'Empty sheet: nothing to run'], ['Red <b>Halted</b>', 'Stopped on an error. Click it.'], ['<b>Live MNA · WASM</b>', 'Fast live engine'], ['<b>Live MNA · JS</b>', 'Slower fallback, same results'], ['<b>ngspice 47 ready</b>', 'Vendor models can run'], ['Red badge', 'An error: ' + k('Alt+6')], ['Amber badge', 'Warnings only'], ['<b>example</b> on a tab', 'Not your file: Save as']])}
   <h4>Voltage colours</h4><p>New look (the default on a fresh install): one voltage scale from 1 mV to 1 kV, pale yellow to green at 48 V and blue past 50 V, red to purple for negative, and current dots that grow with the current. Classic look: positive green, negative red, zero grey, current dots yellow, and ${k('Ctrl+Shift+K')} switches to orange and blue. ${m('View', 'Live look')} picks the look.</p>
   <h4>MCU code</h4><p><code>pin LED out</code>, <code>pin BTN in pullup</code>, <code>bus I i2c SDA SCL</code>. <code>loop</code>, <code>every 1ms</code>, <code>when BTN falls</code>, <code>wait 10ms</code>. <code>pin LO complement HI dead 200ns</code>. I²C needs pull-ups. ${ref('mcu')}.</p>
   <h4>Which result to trust</h4><p>Live shows. Simulate (${k('F5')}) measures, with vendor models in ngspice or PSpice for TI.</p></div>
@@ -82,7 +82,7 @@ ${tbl(['Gesture', 'Result'], [
   [act('Click'), 'Select. ' + k('Shift') + ' or ' + k('Ctrl') + ' toggles in the selection.'],
   [act('Drag on empty canvas'), 'Box select. Left to right: fully inside. Right to left: touching.'],
   [act('Drag a part'), 'Move the selection.'],
-  [act('Hold Space and drag'), 'Pan. A short tap of ' + k('Space') + ' runs or pauses.'],
+  [act('Hold Space and drag'), 'Pan. Space on its own rotates.'],
   [act('Click a switch'), 'Toggle it while running.'],
 ], 'keys')}
 <h3>Mouse in plots</h3>
@@ -103,6 +103,7 @@ const G = [
   ['BetterSPICE engine', 'The built-in solver that Simulate uses for circuits without vendor model files. In the browser it runs as WebAssembly.', 'accurate#Which engine runs'],
   ['Bode plot', 'Gain in dB and phase in degrees against frequency on a log axis: the result of an AC sweep.', 'analyses#AC sweep'],
   ['Bus', 'A thick line that stands for a group of signals. The member wires carry the connections.', 'sheets#Buses'],
+  ['Calculator', 'One of 17 design calculators (filter, LED resistor, via, trace impedance, dB and more) that can place a checked circuit. ' + k('Ctrl+Shift+C') + '.', 'calculators'],
   ['Catalogue', 'The searchable set of vendor models inside the library, each run in a test circuit before it was listed.', 'catalogue'],
   ['Class', 'Exact or approximate: how closely a device type matches ngspice, shown in every device table.', 'concepts#Exact and approximate'],
   ['Command palette', 'A search box over every command, part and model. ' + k('Ctrl+K') + '.', 'menus#Command palette'],

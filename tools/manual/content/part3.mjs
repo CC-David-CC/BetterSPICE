@@ -7,7 +7,7 @@ const live = () => `
 ${fig('live-run', 'An active high-pass filter running. Wire colour is voltage, the dots are current, the scope shows the input and output.')}
 <h3>Run, pause, step and reset</h3>
 ${tbl(['Control', 'Key', 'What it does'], [
-  ['Run / Pause', k('Space'), 'Starts or pauses the live simulation. Tapping Space on the canvas toggles it, holding Space and dragging pans.'],
+  ['Run / Pause', k('Ctrl+R'), 'Starts or pauses the live simulation (the browser viewer keeps Space for this). Holding Space and dragging pans.'],
   ['Step', k('.'), 'Advances by one timestep. Pause first to see one step at a time.'],
   ['Reset', k('Ctrl+Shift+Backspace'), 'Restarts at t = 0 from the circuit\'s start state (below), with counters cleared.'],
   ['Sim time', 'toolbar', 'The simulated time since the last reset, four digits with a prefix.'],
@@ -48,10 +48,10 @@ ${fig('live-quality', 'A buck converter at a timebase of 1 s/s in Exact: the too
 <p>While Balanced or Fast changes anything, the banner says <b>Reduced accuracy</b> and names what is changed, and it offers <b>Back to Exact</b>. A switching circuit whose edges set the step (PWM) can still run slower than the timebase in Fast. The banner then says so too.</p>
 <h3>Changing the circuit while it runs</h3>
 ${bullets([
-  'Changing a value, by typing or with a slider, applies at once and keeps the circuit\'s state. Turn a potentiometer and watch a capacitor charge to the new level.',
+  'Changing a value, by typing or with a slider, applies at once and keeps the circuit\'s state. Turn a potentiometer and watch a capacitor charge to the new level. Change a capacitor\'s value and it keeps its voltage, change an inductor\'s value and it keeps its current, and a diode\'s capacitance changes the same way. Before 0.7.0 the node voltage jumped to a different value at the edit. Simulate always starts from the beginning of the run.',
   'Adding, deleting or rewiring parts also keeps the state of the parts that stay.',
   'Clicking a switch toggles it. Push buttons stay pressed while the mouse button is down.',
-  'An LED glows in proportion to its current. Relays, switches and potentiometers draw their state.',
+  'An LED glows in proportion to its current: visible from 0.5 mA, with a solid lit body, a pale core and a wide soft halo that is full size at its rated current. Relays, switches and potentiometers draw their state.',
   'Readings are cleaned of numerical noise. A voltage, current or power below a billionth of the circuit\'s own scale reads 0 in the inspector, Measurements, the scope legend and the hover card. The exact value is in the tooltip, and exported CSV and copied data keep the raw numbers.',
 ])}
 <h3>Several circuits at once</h3>
@@ -134,13 +134,18 @@ const scope = () => `
 ${tbl(['What', 'How'], [
   ['Place a tag where you want it', 'With the probe tool, click the wire or part where the reading should show: the tag lands there. A tag is a small box in the trace colour with the probe\u2019s name, and the value when the probe shows it.'],
   ['Move a tag', 'Drag it anywhere. Away from its probe, a dashed line joins them. Tags follow the probe through moves, rotation and mirroring, and keep their place at any zoom.'],
-  ['Put a tag back', 'Double-click it. Esc during a drag, or switching tab, cancels the drag and nothing moves.'],
+  ['Name the probe', 'Double-click its tag. See the next section. Esc during a drag, or switching tab, cancels the drag and nothing moves.'],
+  ['Put a tag back', 'Right-click the probe and choose <b>Tag back beside the probe</b>.'],
   ['Meter probe', k('Shift+P') + ', or the gauge button in the toolbar. The probe shows its live value in the tag. ' + k('P') + ' gives the plain probe again, and so does Esc.'],
   ['<b>Show value on the schematic</b>', 'A tick box in the inspector when the probe is selected, and an entry in the right-click menu of the trace name in the scope. A meter probe on a net that already has a probe turns that probe\u2019s value on.'],
   ['Colours', 'A tag and its ring use the trace colour chosen in the scope, also inside a sheet.'],
 ])}
 <p>Tag positions and the value switch are saved with the circuit (the probe\u2019s <code>tag</code> and <code>value</code>) and are part of undo.</p>
 ${fig('probe-tags', 'Two meter probes: V in and V out show their live values in the tags on the wires.', '', { crop: false, width: 140 })}
+<h3>Names and colours of probes</h3>
+<p>A probe has a name of its own. Type it in the <b>Name</b> field of the inspector, double-click the probe’s tag on the schematic, double-click its chip in the scope or Analysis legend, or choose <b>Name…</b> in the probe’s right-click menu. Clear the field to go back to the automatic name, such as <code>V OUT</code>. A voltage and a current probe that share one tag read <code>V name</code> and <code>I name</code>. Two probes with the same name get a warning in the inspector.</p>
+<p>The name shows everywhere the probe does: the schematic tag, the scope legend, the statistics table, the hover card, the CSV headers, the logic analyzer channels, every analysis (transient, AC gain and phase, DC, parameter step, FFT, tolerance and All signals), kept references, the exports and the report. In a measurement the name works as a signal. Renaming updates every view at once and does not run the analysis again.</p>
+<p>Each probe keeps one colour, stored with it. Removing another probe never recolours it, and every analysis draws the probe’s traces in that colour. A parameter step draws later values of the step in a shade toward the background. Pick a colour from the swatches in the right-click menu of a trace in the scope. In <b>All signals</b>, an engine signal that a probe reads shows under the probe’s name and colour, and other names read in the scope’s words (<code>V(PWM)</code> as <code>V PWM</code>, <code>I(R1)</code> as <code>I R1</code>).</p>
 <h3>Adding probes</h3>
 ${tbl(['How', 'Probe', 'Label'], [
   ['Probe tool ' + k('P') + ', click a wire', 'The net voltage to ground, named after the net (a label, or a part pin)', '<code>V OUT</code>'],
@@ -198,7 +203,7 @@ ${bullets([
 <p>The <b>+ Scope</b> button, or <b>New scope</b> in the right-click menu, adds a scope below. Click a scope to make it the target: new probes go there. Removing a scope moves its traces to the scope above it. Which scope each probe is on is saved in the circuit, so a file with probes on scope 3 opens with three scopes. Each scope remembers its display choices (stacked, stats, scale, trigger and its edge), and Link time axes is remembered too.</p>
 <p>With <b>Link time axes</b> on (the chain button in the dock header, on by default), zooming, panning or resetting any scope moves every scope to the same time window, so related signals line up. Turn it off to zoom each scope on its own. <b>Fit</b> returns every scope to the full window.</p>
 <h3>Scrubbing a paused run</h3>
-<p>Pause the simulation (${k('Space')} or <b>Pause</b>) and one <b>Go to</b> bar appears below all the scopes. Its ends are the start of the run (0 s after Restart or Clear) and the time you paused. While running, the scopes show only the last screen of time. Once paused they hold the whole run, so you can scrub or zoom out back to the start.</p>
+<p>Pause the simulation (${k('Ctrl+R')} or <b>Pause</b>) and one <b>Go to</b> bar appears below all the scopes. Its ends are the start of the run (0 s after Restart or Clear) and the time you paused. While running, the scopes show only the last screen of time. Once paused they hold the whole run, so you can scrub or zoom out back to the start.</p>
 ${fig('scope-scrub', 'A paused run: the Go to bar under the scopes and the orange playhead with the value of each trace.')}
 ${bullets([
   'The playhead starts at the end of the paused run, and Restart clears the paused window and the playhead. Type a time in the box, for example <code>65.5m</code> or <code>65.5 ms</code>, and press Enter, or drag the slider through the run.',
@@ -209,7 +214,7 @@ ${bullets([
   'A very long run keeps all of it at a coarser spacing: once it holds 262,144 points per trace it drops every other point, so short spikes from early in the run can be thinner than they were live.',
   'Drag the playhead line on any plot to move it. The × at the end of the bar removes it. Pressing Run again removes it and the scopes follow the run again.',
 ])}
-${example('Step through an overload', ['Open a circuit with a load step and press ' + k('Space') + ' a little after the step.', 'Wheel-zoom one scope until the step fills the window: all scopes follow.', 'Type the step time in <b>Go to</b> and press Enter, then drag the slider a little either side.'], 'Every scope centres on the step, and the playhead boxes show the voltages and currents at each instant.')}
+${example('Step through an overload', ['Open a circuit with a load step and press ' + k('Ctrl+R') + ' a little after the step.', 'Wheel-zoom one scope until the step fills the window: all scopes follow.', 'Type the step time in <b>Go to</b> and press Enter, then drag the slider a little either side.'], 'Every scope centres on the step, and the playhead boxes show the voltages and currents at each instant.')}
 <h3>The scope menu</h3>
 ${fig('scope-menu', 'The scope menu, opened by right-clicking the plot.')}
 <p>The menu has groups, and one group is open at a time: <b>Traces</b>, <b>Scale</b>, <b>Time (all scopes)</b>, <b>Trigger</b>, <b>Display</b>, <b>Scopes and windows</b>, then <b>Export CSV</b>. It fits the window height and scrolls when it must.</p>
@@ -259,7 +264,7 @@ ${tbl(['Control', 'What it does', 'Key'], [
   ['Peaks', 'Marks the strongest tones with frequency and level.', k('P')],
   ['Harmonics', 'Tags the fundamental and its harmonics.', k('H')],
   ['Distortion', 'THD, THD+N, SNR, SINAD, SFDR and ENOB of the strongest tone, which is found automatically.', k('D')],
-  ['Freeze', 'Holds the picture.', k('Space')],
+  ['Freeze', 'Holds the picture.', k('Ctrl+R')],
 ])}
 <p>The keys work with the plot focused. The choices are remembered. The Analysis view\'s FFT (${ref('analyses#FFT')}) reads peak amplitude in its dBV. Use it for the spectrum of an accurate transient.</p>
 <h3>Logic analyzer</h3>

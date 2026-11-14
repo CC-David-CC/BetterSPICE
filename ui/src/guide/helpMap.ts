@@ -74,6 +74,8 @@ export const RULES: Rule[] = [
   { sel: '.side', to: 'inspector', what: 'the side column' },
   { sel: '.insp-panel .insp-sec-h.insp-live-h, .insp-panel .insp-read, .insp-panel .stat', to: 'inspector#Live values', what: 'live values' },
   { sel: '.insp-panel [data-sec="model"], .insp-panel .insp-model, .insp-panel .insp-mtag', to: 'inspector#Where parameter values come from', what: 'model section' },
+  { sel: '.insp-panel .insp-fuse, .insp-panel .insp-fuse-t', to: 'dev-sensors#Fuses and circuit breakers', what: 'fuse state and Replace fuse' },
+  { sel: '.insp-panel [data-curve], .insp-panel .curve-plot', to: 'inspector#Curves from a datasheet', what: 'curve editor' },
   { sel: '.insp-panel .ps, .insp-panel .ps-range, .insp-panel .ps-lim, .insp-panel .ps-lims, .insp-panel .insp-sl, .insp-panel .ps-log', to: 'inspector#Sliders', what: 'sliders' },
   { sel: '.insp-panel input.insp-in', to: '@param', what: 'a parameter: the device entry' },
   { sel: '.insp-panel .pi, .insp-panel .pi-pre, .insp-panel .insp-lab.scrub', to: 'inspector#Typing numbers', what: 'typing numbers' },
@@ -157,6 +159,7 @@ export const RULES: Rule[] = [
   { sel: '.dlg.pal, .pal', to: 'menus#Command palette', what: 'Command palette' },
   { sel: '.dlg.rep, .dlg.report', to: 'export#Generate report', what: 'Report' },
   { sel: '.dlg.upd', to: 'install#Install the desktop app', what: 'Update' },
+  { sel: '.calc-pal, .calc-pbox, .calc-view, .calc-bar, .calc-body, .calc-side, .calc-main, .calc-rail', to: 'calculators', what: 'Calculators' },
   { sel: '.dlg', to: 'tour', what: 'a dialog' },
 
   // ---------------------------------------------------------------- symbol editor (Tools > Symbol editor; it keeps every other key)
@@ -197,7 +200,7 @@ export const CMD_EXACT: Record<string, string> = {
   'sim.toggle': 'live#Run, pause, step and reset', 'sim.step': 'live#Run, pause, step and reset', 'sim.reset': 'live#Run, pause, step and reset', 'sim.startRest': 'live#Start at rest or from the operating point', 'sim.simulate': 'accurate#Running Simulate', 'sim.setup': 'analyses#The setup dialog',
   'analysis.tran': 'analyses#Transient', 'view.energy': 'live#Energy view', 'view.energyAverage': 'live#Energy view', 'analysis.ac': 'analyses#AC sweep', 'analysis.dc': 'analyses#DC sweep', 'analysis.op': 'analyses#Operating point', 'analysis.step': 'analyses#Parameter step', 'analysis.fft': 'analyses#FFT', 'analysis.tol': 'howto-sim#Check a circuit across component tolerances',
   'analysis.view': 'analysis-view#The bars', 'analysis.rerun': 'accurate#Running Simulate',
-  'tools.wizard': 'wizard', 'tools.symbolEditor': 'symbols', 'tools.myParts': 'symbols#My parts', 'tools.search': 'library#Searching', 'tools.aiDemo': 'agents#What you see while an agent works', 'tools.clearActivity': 'scope#Activity', 'tools.clearConsole': 'scope#Console',
+  'tools.wizard': 'wizard', 'tools.calc': 'calculators', 'tools.calcWindow': 'calculators', 'tools.symbolEditor': 'symbols', 'tools.myParts': 'symbols#My parts', 'tools.search': 'library#Searching', 'tools.aiDemo': 'agents#What you see while an agent works', 'tools.clearActivity': 'scope#Activity', 'tools.clearConsole': 'scope#Console',
   'scope.addSelection': 'scope#Adding probes', 'scope.new': 'scope#Several scopes', 'scope.cursors': 'scope#Cursors', 'scope.link': 'scope#Several scopes', 'scope.fit': 'scope#The scope',
   'examples.open': 'examples#The example browser', 'help.shortcuts': 'shortcuts', 'help.about': 'menus#About', 'help.manual': 'menus#The user guide', 'help.guide': 'menus#The user guide',
   'help.tutorial': 'menus#Help',

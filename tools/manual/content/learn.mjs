@@ -56,7 +56,7 @@ ${steps([
   'Press ' + k('R') + ' (resistor).' + see('The part following the pointer turns into a resistor, lying horizontally: another part\'s key switches the part you\'re placing.'),
   'Click to the right of V1, level with its top pin.' + see('<b>R1</b> is placed.'),
   'Press ' + k('C') + ' (capacitor).' + see('A capacitor follows the pointer, lying horizontally.'),
-  'Press ' + k('C') + ' again.' + see('The capacitor stands upright. While placing, the part\'s own key (or ' + k('Ctrl+R') + ') rotates it.'),
+  'Press ' + k('C') + ' again.' + see('The capacitor stands upright. While placing, the part\'s own key (or ' + k('Space') + ') rotates it.'),
   'Click to the right of R1.' + see('<b>C1</b> stands upright, right of R1.'),
   'Press ' + k('G') + ' (ground) and click under V1. Click again under C1.',
   'Press ' + k('Esc') + '.' + see('The pointer is free again: one Esc always leaves a placing tool. The sheet holds V1, R1, C1 and two grounds. Nothing is connected yet, so a red marker such as <code>E_SINGULAR</code> can sit on a part: it clears once the circuit is wired.'),
@@ -100,7 +100,7 @@ ${note('A new circuit starts at rest.', 'A circuit made with File → New starts
 ${caution('The timebase is not time per division.', 'In BetterSPICE the timebase is how much circuit time passes per real second. The scope always shows the last 6 real seconds, so at 1 ms/s it spans 6 ms.')}
 ${recover([
   ['Grey wires, no dots, a red badge with <code>E_NO_GROUND</code>', 'Place a ground (' + k('G') + ') and wire it to the bottom of V1 and C1.'],
-  ['<b>paused</b> in the status bar (<b>Live MNA · WASM · paused</b>)', 'Press ' + k('Space') + '.'],
+  ['<b>paused</b> in the status bar (<b>Live MNA · WASM · paused</b>)', 'Press ' + k('Ctrl+R') + '.'],
   ['A trace named after a pin, like <b>V C1 pin 1</b>', 'The probe is on a net with no name. Name the net (' + k('N') + '), then probe the label again.'],
   ['A message that the net is already probed', 'Probing the same net twice adds nothing. The existing probe is selected and flashes.'],
   ['A blur on the scope', 'The timebase is too fast. Press ' + k('1') + '.'],
@@ -237,7 +237,7 @@ const concepts = () => `
 <p class="lead">BetterSPICE runs every circuit in two ways. The ${term('live simulation')} shows what it does while you draw. ${term('Simulate')} measures it, with the manufacturers' own models where a part has one. <b>Live shows. Simulate measures.</b></p>
 <h3>Two ways to run a circuit</h3>
 ${tbl(['', 'When it runs', 'Use it to'], [
-  ['<b>Live simulation</b>', 'Always, from the moment a circuit opens. ' + k('Space') + ' pauses it.', 'See the circuit work while you edit. Built-in parts and discrete vendor models (diodes, transistors) use the same equations as ngspice. Vendor chips such as op-amps use a model fitted to the vendor\'s.'],
+  ['<b>Live simulation</b>', 'Always, from the moment a circuit opens. ' + k('Ctrl+R') + ' pauses it.', 'See the circuit work while you edit. Built-in parts and discrete vendor models (diodes, transistors) use the same equations as ngspice. Vendor chips such as op-amps use a model fitted to the vendor\'s.'],
   ['<b>Simulate</b>', 'When you press ' + k('F5') + ', or run an analysis from the <b>Analysis</b> menu.', 'Measure: transient, AC sweep, DC sweep, operating point, parameter step, FFT. Circuits with vendor chips run the vendor\'s own model files in ngspice, or in PSpice for TI when Cadence encrypted the model. Both run hidden.'],
 ])}
 <p>You never choose the engine. A Simulate run of built-in parts uses the ${term('BetterSPICE engine')}. A circuit with a vendor model file goes to ${term('ngspice')}, and one with an encrypted file goes to ${term('PSpice for TI')}. ${ref('accurate#Which engine runs')} has the full rule.</p>
@@ -316,7 +316,7 @@ ${tbl(['', 'Area', 'What it\'s for'], [
 ], 'legend')}
 <h3>Signs of state</h3>
 ${tbl(['You see', 'It means'], [
-  ['<b>running</b> or <b>paused</b> after the engine name in the status bar', 'The live simulation is on, or paused (' + k('Space') + '). Nothing is drawn on the canvas for these two states.'],
+  ['<b>running</b> or <b>paused</b> after the engine name in the status bar', 'The live simulation is on, or paused (' + k('Ctrl+R') + '). Nothing is drawn on the canvas for these two states.'],
   ['A red <b>Halted · <i>code</i></b> pill on the canvas and a red <b>Halted</b> button in the toolbar', 'The live simulation stopped on an error. Click either to open Diagnostics. This is the only state that\'s also shown on the canvas.'],
   ['A number on the status bar\'s Diagnostics badge', 'Red when there\'s an error, amber when there are only warnings. Click it, or press ' + k('Alt+6') + '.'],
   ['<b>Live MNA · WASM · running</b> in the status bar', 'The fast live engine. <b>Live MNA · JS</b> is the slower fallback a few parts need. <b>idle</b> instead of running: the sheet is empty.'],
@@ -351,7 +351,7 @@ ${bullets([
   'What the tour changes in the window (the view, hidden panes, the dock tab, run or pause, the timebase, the library search) is put back when it ends.',
 ])}
 <h3>The Quick intro</h3>
-<p>Eight steps: find parts in the library, place a resistor (${k('R')}), wire it in, close the loop, add a probe (${k('P')}), run it and read the scope (${k('Space')}, ${k('1')} to ${k('4')}), change a value while it runs, and where to come back to.</p>
+<p>Eight steps: find parts in the library, place a resistor (${k('R')}), wire it in, close the loop, add a probe (${k('P')}), run it and read the scope (${k('Ctrl+R')}, ${k('1')} to ${k('4')}), change a value while it runs, and where to come back to.</p>
 <h3>The Full tour</h3>
 <p>Eleven chapters, listed when you start it. Pick any chapter; the list ticks the ones you finished and <b>Continue</b> takes you back to the step you left, even after you close the app.</p>
 ${tbl(['Chapter', 'Covers'], [

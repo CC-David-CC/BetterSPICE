@@ -7,6 +7,18 @@ export interface Release { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    version: '0.7.0',
+    items: [
+      { title: 'Calculators', text: 'Tools > Calculators (Ctrl+Shift+C) has 17: filter, divider, LED resistor, via, trace width and impedance, wire gauge, dB and more. A button places the circuit and runs the analysis that checks it.' },
+      { title: 'Power flags that supply', text: 'A power flag with a voltage, such as VCC +3.3V, is an ideal DC source on its net. The library has +5V, +3.3V, +12V, -12V and -5V rails.' },
+      { title: 'Datasheet parameters and curves', text: 'Passives, sources, semiconductors, op-amps, regulators, logic and timers have many more datasheet fields. Values that are curves, such as capacitance against bias, use a table editor you can paste into.' },
+      { title: 'Real fuses', text: 'Fuses follow datasheet time-current families (very fast, fast, slow, breaker). A blown fuse pops on the schematic and Replace fuse or Reset breaker closes it. Resettable fuses follow a datasheet too.' },
+      { title: 'Probe names and colours', text: 'Name a probe, and the name and its colour follow it into every scope, analysis, export and report.' },
+      { title: 'Smoother live editing', text: 'A dragged slider moves the value smoothly while the circuit runs, and a capacitor or an inductor keeps its voltage or current when you change its value.' },
+      { title: 'Drawing', text: 'Paste, duplicate and new parts land centred on the mouse, hand-drawn wires go exactly where you draw them and join what they cross, and LEDs glow brighter.' },
+    ],
+  },
+  {
     version: '0.6.0',
     items: [
       { title: 'Faster big circuits', text: 'Heavy boards run the live view on the native engine, about 1.4 times as fast as before with the same frames, and Simulate is about 15 % faster on a 578-part board. Every result stays the same, bit for bit.' },

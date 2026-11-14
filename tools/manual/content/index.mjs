@@ -13,11 +13,12 @@ import { live, scope, accurate, analyses, analysisView } from './part3.mjs';
 import { models, wizard, symbols, templates } from './parts-models.mjs';
 import { importCh, exportCh, examples, verify, viewerCh } from './part5.mjs';
 import { mcuCh } from './mcu.mjs';
+import { calculators } from './calculators.mjs';
 import * as D from './devices.mjs';
 import * as R from './reference.mjs';
 
-export const VERSION = '0.6.0';
-export const DATE = '13 November 2026';
+export const VERSION = '0.7.0';
+export const DATE = '14 November 2026';
 export const FRONT = FRONT_PAGES;
 
 const ref = (key, extra = {}) => ({ kind: 'reference', ...extra, key });
@@ -57,6 +58,7 @@ export const PARTS = [
     { ...ref('models'), title: 'The model dialog', body: models },
     { ...ref('wizard'), title: 'Part Wizard', body: wizard, indexHeadings: 'sub' },
     { ...ref('symbols'), title: 'Symbol editor and My parts', short: 'Symbol editor', body: symbols },
+    { ...ref('calculators'), title: 'Calculators', body: calculators },
   ] },
   { id: 'p7', roman: 'VII', reference: true, title: 'Files and integration', tab: 'Files', blurb: 'The circuit, part and symbol file formats, importing KiCad and EasyEDA Pro, exporting pictures, netlists and reports, AI agents, and the bspice command line.', chapters: [
     { ...ref('files'), title: 'Files and formats', body: R.files },

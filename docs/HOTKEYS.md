@@ -25,7 +25,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+S` | Save | editor | File |
 | `Ctrl+Shift+S` | Save as… | editor | File |
 | `Ctrl+Shift+Z` | Redo | editor | Edit |
-| `Ctrl+V` | Paste | editor | Edit |
+| `Ctrl+V` | Paste at the mouse (system clipboard fallback) | editor | Edit |
 | `Ctrl+X` | Cut | editor | Edit |
 | `Ctrl+Y` | Redo | editor | Edit |
 | `Ctrl+Z` | Undo | editor | Edit |
@@ -36,6 +36,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Double-click text note` | Edit the text in place (Enter new line, Ctrl+Enter or click away to finish, Esc cancels) | editor |  |
 | `Double-click part` | Assign model | editor |  |
 | `Double-click sheet` | Open sheet | editor |  |
+| `Double-click probe tag` | Name the probe | editor |  |
 | `Double-click value label` | Edit value | editor |  |
 | `Drag from a pin` | Draw a wire | editor |  |
 | `Esc` | Select tool | editor | Place |
@@ -127,6 +128,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+N` | New circuit | shell | File |
 | `Ctrl+Shift+B` | Hide inspector and measurements | shell | View |
 | `Ctrl+Shift+Backspace` | Reset to t = 0 | shell | Simulate |
+| `Ctrl+Shift+C` | Calculators… | shell | Tools |
 | `Ctrl+Shift+F` | Follow AI | shell | View |
 | `Ctrl+Shift+F6` | Previous pane | shell | View |
 | `Ctrl+Shift+G` | Generate report… | shell | File |

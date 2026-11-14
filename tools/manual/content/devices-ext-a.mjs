@@ -92,26 +92,30 @@ ${params([
 
 export const thermal = () => `
 <h3>Fuses and circuit breakers</h3>
-${facts('fuse', 'F', 'a, b', 'fast, slow, breaker, thermal, thermostat (none: instant trip)', 'approximate, verified ±3.3 %')}
-<p>A fuse heats with I²t and blows when the melting energy reaches i2t: dW/dt = i² - W / τ with τ = i2t / itrip². It never blows below itrip and blows after about i2t / I² on a heavy overload. Its resistance rises towards r_hot · r as it heats. A slow fuse has 20 times the i2t of a fast one. A breaker adds an instant magnetic trip at imag. A thermal cut-off opens when the ambient reaches t_open. A thermostat opens above t_open and recloses at t_close. Click a blown fuse to replace it. Placed (${k('Shift+F')}): the fast variant. The library has a tile for every variant, the self-resetting <b>Thermostat</b> among them. A thermal cut-off and a thermostat show their temperatures as the main inspector fields (<b>Opening temperature</b>, <b>Closing temperature</b>, <b>Ambient temperature</b>, and <b>Thermal resistance</b> for the thermostat), and on the canvas label in place of the current rating.</p>
+${facts('fuse', 'F', 'a, b', 'very fast (FF), fast (F), slow (T), breaker, thermal, thermostat (none: instant trip)', 'approximate, checked against datasheet curves')}
+<p>A fuse heats with I²t and blows when the melting energy reaches i2t: dW/dt = i² - W / τ with τ = i2t / itrip². It never blows below itrip and blows after about i2t / I² on a heavy overload. Its resistance rises towards r_hot · r as it heats. Each family has defaults of its own, taken from the published opening-time limits (IEC 60127-2 sheets 2 and 3, Schurter SA, Littelfuse 0217 and 0218, IEC 60898-1): a very fast fuse has itrip 1.6 and i2t 0.15, a fast fuse 1.9 and 0.7, a slow fuse 1.9 and 6.5, a breaker 1.3 and 20 (itrip times irated, i2t times irated²). A slow fuse has a second thermal node, its body, which holds it for minutes just above itrip while a large overload still melts the element at its I²t. A breaker adds an instant magnetic trip at imag. A thermal cut-off opens when the ambient reaches t_open. A thermostat opens above t_open and recloses at t_close. A UL 248-14 fuse opens at 135 % within an hour: set itrip to about 1.25 times irated. The rating label shows the speed, for example "1 A T".</p>
 ${params([
   ['Rated current', 'irated', 'A', '1', '> 0', D, 'Scales the defaults of r, itrip, i2t and imag.'],
   ['Cold resistance', 'r', 'Ω', '0.1 / irated<sup>1.3</sup> (instant type 0.01)', '> 0', D, ''],
-  ['Melting current', 'itrip', 'A', '1.5 x irated (instant type 1)', '> 0', D, 'Steady-state melting current. The instant type opens above it.'],
-  ['Melting I²t', 'i2t', 'A²s', 'fast 0.7 x irated², others 20 x irated²', '> 0', D, ''],
+  ['Minimum fusing current', 'itrip', 'A', 'very fast 1.6, fast 1.9, slow 1.9, breaker 1.3 x irated (instant type 1)', '> 0', D, 'Steady-state melting current. The instant type opens above it.'],
+  ['Melting I²t', 'i2t', 'A²s', 'very fast 0.15, fast 0.7, slow 6.5, breaker 20 x irated²', '> 0', D, 'Enter the datasheet value to follow its curve.'],
+  ['Body share, body time constant', 'k_body, tau_body', '-, s', 'slow 0.3 and 200 s, others 0', '0 to 1, > 0', F, 'The second thermal node of a slow fuse. 0 is the one-node law.'],
   ['Hot / cold resistance ratio', 'r_hot', '', '4', '1 to 1000', D, ''],
-  ['Voltage rating', 'vrated', 'V', '250', '> 0', D, 'Warns when the open fuse sees more.'],
+  ['Voltage rating', 'vrated', 'V rms', '250', '> 0', D, 'An AC rms rating: warns when the peak across the open fuse is above vrated x 1.414.'],
+  ['Breaking capacity', 'ibreak', 'A', 'none', '> 0', F, 'Warns W_RATING when the current at the blow is higher.'],
+  ['Arcing time', 't_arc', 's', '0 (1 µs)', '>= 0', F, 'The conductance falls over this time. The readout i2t_arc is the clearing I²t.'],
   ['Magnetic trip current', 'imag', 'A', '10 x irated', '> 0', D, 'Breaker only.'],
   ['Opening temperature', 't_open', '°C', '98 (thermostat 70)', 'any', D, ''], ['Reclose temperature', 't_close', '°C', 't_open - 15', 'any', D, 'Thermostat.'],
   ['Ambient temperature', 't_amb', '°C', '25', 'any', L, ''], ['Self-heating, time constant', 'rth, tau_th', 'K/W, s', '50, 10', '', F, 'Thermostat.'],
-  ['Blown resistance', 'roff', 'Ω', '1 GΩ', '> 0', F, ''], ['Blown', 'blown', '0 / 1', '0', '', 'Click it on the canvas', 'Setting 0 replaces it.'],
+  ['Blown resistance', 'roff', 'Ω', '1 GΩ', '> 0', F, ''], ['Starts blown', 'blown', '0 / 1', '0', '', 'Inspector', ''],
+  ['Replaced', 'replaced', 'count', '0', '', 'Replace fuse', 'Counts up each time you replace a fuse or reset a breaker. A blown fuse then closes again, cold.'],
 ])}
-<p>A blown fuse warns <code>W_FUSE_BLOWN</code> with the time, the current and the I²t.</p>
+<p>A blown fuse warns <code>W_FUSE_BLOWN</code> with the time, the current and the I²t. On the schematic a blown fuse or tripped breaker pops: the element is drawn broken with sparks and a glow for 0.7 s, and BLOWN (TRIPPED for a breaker) stays under its value. A fuse that only a Simulate run blew has a dashed outline and the time. Click the part, press <b>Replace fuse</b> (<b>Reset breaker</b>) at the top of its Inspector, or use the same item in its right-click menu to close it again, as one undo step. Thermostats and PPTCs reset by themselves. The ngspice export writes a fuse as the resistance it starts with, and ngspice does not blow it.</p>
 <h3>Resettable fuse (PPTC)</h3>
-${facts('pptc', 'F', 'a, b', 'none', 'approximate')}
-<p>A polymer fuse whose resistance rises five decades over about 10 K around its switching temperature, heated by its own current, and cools back to reset.</p>
-${params([['Hold current', 'ihold', 'A', '0.5', '> 0, below itrip', D, ''], ['Trip current', 'itrip', 'A', '1', '> 0', D, ''], ['Initial resistance', 'r_min', 'Ω', '0.15', '> 0', D, ''], ['Resistance 1 h after trip', 'r1max', 'Ω', '0.6', '> 0', D, ''],
-  ['Time to trip', 't_trip', 's', '0.1', '> 0', D, 'At i_ttrip.'], ['Fault current for t_trip', 'i_ttrip', 'A', '8 x itrip', '> 0', D, ''], ['Max voltage', 'vmax', 'V', '15', '> 0', D, ''], ['Switching temperature', 't_sw', '°C', '125', 'any', D, ''], ['Ambient', 't_amb', '°C', '25', 'any', L, '']])}
+${facts('pptc', 'F', 'a, b', 'none', 'approximate, checked against a datasheet')}
+<p>A polymer fuse whose resistance rises five decades over about 10 K around its switching temperature, heated by its own current, and cools back to reset. It holds ihold and trips at itrip at 25 °C, and both derate with the ambient temperature. After the first trip it does not return to its initial resistance within a simulation. The symbol shows TRIPPED while it is open. The model follows the Bourns MF-R050 datasheet at the fault current you enter in t_trip and i_ttrip, and trips later than the typical curve far above that current.</p>
+${params([['Hold current', 'ihold', 'A', '0.5', '> 0, below itrip', D, ''], ['Trip current', 'itrip', 'A', '1', '> 0', D, ''], ['Initial resistance, minimum', 'r_min', 'Ω', '0.15', '> 0', D, ''], ['Initial resistance, maximum', 'rmax', 'Ω', '1.8 x r_min', '> 0', F, 'The untripped resistance is the mean of r_min and rmax.'], ['Resistance 1 h after trip', 'r1max', 'Ω', '0.6', '> 0', D, ''],
+  ['Time to trip', 't_trip', 's', '0.1', '> 0', D, 'At i_ttrip.'], ['Fault current for t_trip', 'i_ttrip', 'A', '8 x itrip', '> 0', D, ''], ['Max voltage', 'vmax', 'V', '15', '> 0', D, ''], ['Switching temperature', 't_sw', '°C', '125', 'any', D, ''], ['Resistance rise below the switch', 'r_rise', '', '2.2', '> 1', F, 'Set by pd when pd is given.'], ['Tripped dissipation', 'pd', 'W', 'none', '> 0', F, 'The datasheet figure. It sets r_rise.'], ['Ambient', 't_amb', '°C', '25', 'any', L, '']])}
 <h3>Thermistors and RTDs</h3>
 ${facts('ntc, ptc, rtd', 'RT', 'a, b', 'ntc: sensor, icl (inrush limiter). ptc: switching (ceramic), linear (KTY). rtd: pt100, pt1000, ni1000', 'approximate, R(T) exact')}
 <p>Each has a resistance law and a single thermal node, so it heats with its own power: P = V² / R into a thermal resistance 1 / dissipation with time constant tau. The ambient <b>t_amb</b> is a live slider: drag it to heat or cool the sensor while the circuit runs.</p>

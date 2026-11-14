@@ -40,7 +40,7 @@ ${tbl(['Item', 'Meaning'], [
   ['Skipped, Added supplies, Sheets', 'What was left out, which sources were added, and the sheet structure.'],
 ])}
 ${note('Boards without supplies or models.', 'An imported board draws completely, but ICs without a model leave their nets undetermined, and a board with no source runs at 0 V. A circuit with no source raises <code>W_NO_SOURCE</code> and the message <i>"No supply in the imported circuit: add a DC source."</i> Assign models to the ICs that matter and add a source.')}
-${example('Import a KiCad project', ['Zip the KiCad project folder.', 'Press ' + k('Ctrl+I') + ' and choose the zip.', 'Read the Not recognised section. Assign a model to each IC that matters (' + k('Ctrl+M') + ').', 'Add a DC source if the report didn\'t add one, and press Space.'], 'The board runs. Hover any net to read its voltage, and probe the rails to check them.')}
+${example('Import a KiCad project', ['Zip the KiCad project folder.', 'Press ' + k('Ctrl+I') + ' and choose the zip.', 'Read the Not recognised section. Assign a model to each IC that matters (' + k('Ctrl+M') + ').', 'Add a DC source if the report didn\'t add one, and press Ctrl+R.'], 'The board runs. Hover any net to read its voltage, and probe the rails to check them.')}
 <p>Command line: <code>bspice import board.kicad_sch --out board.bsc --report report.json</code>, with <code>--flat</code> for one flat sheet and <code>--no-supplies</code> to add no sources (${ref('cli')}).</p>
 `;
 
@@ -200,7 +200,7 @@ ${bullets([
   'Open a share link (<code>…#c=&lt;circuit&gt;</code>), or an <code>.bsc</code> file with <b>Open file</b>, or drop a file on the page. A file on another site opens with <code>…#u=&lt;address of the .bsc file&gt;</code> when that site allows it (it must send <code>Access-Control-Allow-Origin</code>, or sit on the same host as the viewer).',
   'See the schematic, the live scope (the Scope, FFT, Logic, Console, Diagnostics and Modules tabs), <b>Run / Pause</b>, step, restart, the <b>Timebase</b> and the inspector.',
   'Change values with the inspector fields and their sliders, move parts and change the timebase. All of it stays in the window. <b>Revert edits</b> opens the circuit again as it arrived, and reloading the page does the same. Nothing is saved or sent anywhere.',
-  'Press ' + k('Space') + ' to run or pause.',
+  'Press ' + k('Ctrl+R') + ' to run or pause.',
 ])}
 <p>The viewer leaves out what needs the desktop app: the file system, the part library, the AI agent connection, updates, the accurate (ngspice) Simulate and the AC sweep.</p>
 <h3>Vendor models</h3>

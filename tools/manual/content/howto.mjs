@@ -13,7 +13,7 @@ T('howto-draw', 'Place, rotate and wire parts', ['add a component', 'draw a sche
   before: 'An open circuit. ' + k('Ctrl+N') + ' starts a new one.',
   steps: [
     'Press the part\'s key, for example ' + k('R') + ' for a resistor, or click its tile in the library.' + see('The part follows the pointer.'),
-    'Press the same key again, or ' + k('Ctrl+R') + ', to rotate it 90°. ' + k('Ctrl+E') + ' mirrors it. Another part\'s key switches to that part.',
+    'Press the same key again, or ' + k('Space') + ', to rotate it 90°. ' + k('Ctrl+E') + ' mirrors it. Another part\'s key switches to that part.',
     'Click to drop it. Click again to drop another of the same part.',
     'Press ' + k('Esc') + ' once to stop placing.',
     'Move the pointer onto a pin until it becomes a crosshair, drag to another pin and release.' + see('A wire joins the two pins. Each click of the Wire tool (' + k('W') + ') places a corner instead.'),
@@ -145,7 +145,7 @@ const sim = () => [
 T('howto-sim', 'Watch a circuit run, slow it down or pause it', ['run', 'pause', 'timebase', 'speed', 'real time', 'reset'], {
   goal: 'See a fast signal move at a speed you can follow.',
   steps: [
-    'Press ' + k('Space') + ' to run or pause the live simulation.',
+    'Press ' + k('Ctrl+R') + ' to run or pause the live simulation.',
     'Choose a speed: ' + k('1') + ' 1 ms/s, ' + k('2') + ' 10 ms/s, ' + k('3') + ' 100 ms/s, ' + k('4') + ' real time. Or type a timebase in the toolbar, such as <code>20u</code>.' + see('The scope always shows the last 6 real seconds, so at 1 ms/s it spans 6 ms of circuit time.'),
     'Paused, press ' + k('.') + ' to advance one timestep.',
     'Press ' + k('Ctrl+Shift+Backspace') + ' to restart at t = 0, from the circuit’s start state (a new circuit: capacitors empty).',
@@ -370,7 +370,7 @@ T('howto-sim', 'Measure voltage and current at one point', ['probe', 'voltage an
 T('howto-sim', 'Zoom a paused trace to fit the screen', ['Fit Y', 'vertical zoom', 'autoscale', 'paused scope'], {
   goal: 'Look at a small detail of a paused run with the vertical axis fitted to it.',
   steps: [
-    'Press ' + k('Space') + ' to pause.',
+    'Press ' + k('Ctrl+R') + ' to pause.',
     'Zoom the time axis on the scope with the wheel or by dragging a box.' + see('The vertical axis fits the traces in view, as in the Analysis view.'),
     'To keep the axis of the whole record instead, click <b>Fit Y</b> in the dock header, or turn off <b>Scale, Fit Y to the zoomed view when paused</b> in the scope menu.',
   ],
@@ -391,10 +391,10 @@ T('howto-sim', 'Look at digital signals on the logic analyzer', ['logic analyzer
 T('howto-sim', 'Go back in time in a paused run', ['scrub', 'playhead', 'replay', 'history', 'go to a time'], {
   goal: 'Pause the live simulation and look at any instant since the start of the run.',
   steps: [
-    'Press ' + k('Space') + ' to pause.' + see('A <b>Go to</b> bar appears under the scopes. Paused, the scopes hold the whole run.'),
+    'Press ' + k('Ctrl+R') + ' to pause.' + see('A <b>Go to</b> bar appears under the scopes. Paused, the scopes hold the whole run.'),
     'Type a time in the box, for example <code>65.5m</code>, and press ' + k('Enter') + ', or drag the slider.' + see('An orange playhead on every scope, with the value of each trace at that time.'),
     'Zoom one scope with the wheel: linked scopes follow and centre on the playhead.',
-    'Press ' + k('Space') + ' to run again. The playhead goes away.',
+    'Press ' + k('Ctrl+R') + ' to run again. The playhead goes away.',
   ],
   result: 'A very long run keeps all of it at a coarser spacing, so a short early spike can look thinner than it did live.',
   seeAlso: `${ref('scope#Scrubbing a paused run')}.`,
@@ -432,7 +432,7 @@ T('howto-parts', 'Run a program on a microcontroller', ['MCU', 'Arduino', 'firmw
   steps: [
     'Place the generic MCU (type <code>microcontroller</code> in the library search) and wire VDD and GND.',
     'Select it, click <b>Code</b> in the inspector and pick a <b>Template…</b>, for example <b>Blink</b>.' + see('The chip grows a pin for every <code>pin</code> and <code>bus</code> line.'),
-    'Wire the new pins to the circuit and press ' + k('Space') + '. Edit the program in the code box and click away to apply it.',
+    'Wire the new pins to the circuit and press ' + k('Ctrl+R') + '. Edit the program in the code box and click away to apply it.',
     'Open Diagnostics (' + k('Alt+6') + ') if the status line under the code shows a warning, and add what it says: a pull-up, a series resistor.',
   ],
   result: 'The program runs in simulated time and drives the pins like real ones. Probe a pin to see it on the scope.',
@@ -520,7 +520,7 @@ T('howto-io', 'Import a KiCad or EasyEDA Pro design', ['KiCad', 'EasyEDA', 'impo
     'Read <b>Not recognised</b> in the report: parts placed as boxes. Click a row to select and zoom to its part.',
     'Click <b>Assign model…</b> on each IC that matters. ' + m('File', 'Import report…') + ' reopens the report later.',
     'If the report added no supply, place a DC source on the supply net.',
-    'Press ' + k('Space') + ' if the circuit is paused.' + see('The board runs. Hold the pointer over a net to read its voltage.'),
+    'Press ' + k('Ctrl+R') + ' if the circuit is paused.' + see('The board runs. Hold the pointer over a net to read its voltage.'),
   ],
   result: 'Every net keeps the same pins as in the source. The report says how many it checked.',
   ifNot: [['<i>"No supply in the imported circuit: add a DC source"</i>', 'Place a DC source on the supply net.'], ['<code>E_IMPORT_FORMAT</code>', 'KiCad 5 files aren\'t read. Save the design in KiCad 6 or later.']],
