@@ -23,7 +23,7 @@
 use crate::math::CrMath as _;
 use super::{exp_c, Diode, DiodeModel, Pr, BOLTZ, CHARGE, CTOK, KOQ, REFTEMP, ROOT2};
 use crate::circuit::Part;
-use crate::device::{Cap2, Device};
+use crate::device::{Cap2, Device, Keep};
 use crate::diag::Diag;
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 use crate::num::{fetlim, limvds, pnjlim};
@@ -1416,6 +1416,22 @@ impl Mos {
     }
 }
 
+impl Mos {
+    /// The channel (drain terminal) current into the drain at the solution `x`, from the last load's linearisation: without
+    /// the external gate capacitances and the body diode (the IGBT tail follows this current).
+    pub fn drain_current(&self, x: &[f64]) -> f64 {
+        let mut it = [0.0; 6];
+        for (k, &(r, c)) in STAMPS.iter().enumerate() {
+            it[r] += self.sv[k] * x[self.n[c]];
+        }
+        for k in 0..6 {
+            it[k] -= self.rhs[k];
+        }
+        let [d, _, _, _, dp, _] = self.n;
+        it[TD] + if dp == d { it[TDP] } else { 0.0 }
+    }
+}
+
 impl Device for Mos {
     fn setup(&mut self, s: &mut Setup) {
         let [d, g, sn, _, _, _] = self.n;
@@ -1698,6 +1714,21 @@ impl Device for Mos {
         self.md = md;
         self.t = t;
         Ok(true)
+    }
+    /// The external gate capacitors (cgs, cgd) keep their voltage when edited.
+    fn keep_on_update(&self, old: &Part, new: &Part, _x: &[f64]) -> Vec<Keep> {
+        let ratio = |key: &str| {
+            let (o, n) = (old.num(key, 0.0), new.num(key, 0.0));
+            (o > 0.0 && n > 0.0 && o != n).then(|| n / o)
+        };
+        let mut v = Vec::new();
+        if self.md.cgs_ext > 0.0 {
+            v.extend(ratio("cgs").map(|r| Keep::Scale(self.c_gs.st, r)));
+        }
+        if self.md.cgd_ext > 0.0 {
+            v.extend(ratio("cgd").map(|r| Keep::Scale(self.c_gd.st, r)));
+        }
+        v
     }
 }
 

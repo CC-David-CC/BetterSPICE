@@ -2,11 +2,17 @@
 
 use crate::math::CrMath as _;
 use crate::circuit::Part;
-use crate::device::{Cap2, Device, G2, Vccs};
+use crate::device::{Cap2, Device, Keep, G2, Vccs};
 use crate::devices::ext::common::Coil;
 use crate::diag::{codes, Diag};
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 use crate::num::smoothstep;
+
+/// `(state, new / old)` for a value `key` that scales a stored charge or flux (see `Device::keep_on_update`).
+fn scale_of(old: &Part, new: &Part, key: &str, def: f64) -> Option<f64> {
+    let (o, n) = (old.num(key, def), new.num(key, def));
+    (o > 0.0 && n > 0.0 && o.is_finite() && n.is_finite() && o != n).then(|| n / o)
+}
 
 pub struct Gnd;
 impl Device for Gnd {
@@ -60,6 +66,10 @@ impl Device for IsoGnd {
         self.c = c;
         Ok(true)
     }
+    fn keep_on_update(&self, old: &Part, new: &Part, _x: &[f64]) -> Vec<Keep> {
+        let d = crate::circuit::ISO_C_DEFAULT;
+        if self.c > 0.0 { scale_of(old, new, "c_iso", d).map(|r| Keep::Scale(self.cap.st, r)).into_iter().collect() } else { Vec::new() }
+    }
 }
 
 pub struct Res {
@@ -89,6 +99,9 @@ impl Device for Res {
         out[1] = -i;
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        if super::passive_x::res_wants(p) {
+            return Ok(false); // a coefficient or parasitic was added: passive_x::ResX
+        }
         self.r = p.num("r", 1000.0).max(1e-9);
         Ok(true)
     }
@@ -314,6 +327,9 @@ impl Device for Cap {
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let esr = p.num("esr", 0.0);
         let esl = p.num("esl", 0.0);
+        if super::passive_x::cap_wants(p) {
+            return Ok(false); // a tempco, leakage or bias curve was added: passive_x::CapX
+        }
         if (esr > 0.0) != (self.esr > 0.0) || (esl > 0.0) != (self.esl > 0.0) || p.has("ic") != self.ic.is_some() {
             return Ok(false);
         }
@@ -324,6 +340,10 @@ impl Device for Cap {
             self.ic = Some(p.num("ic", 0.0));
         }
         Ok(true)
+    }
+    fn keep_on_update(&self, old: &Part, new: &Part, _x: &[f64]) -> Vec<Keep> {
+        let st = if self.ic.is_some() { self.st } else { self.cap.st };
+        scale_of(old, new, "c", 1e-6).map(|r| Keep::Scale(st, r)).into_iter().collect()
     }
 }
 
@@ -431,6 +451,9 @@ impl Device for Ind {
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let (cp, rp) = (p.num("cp", 0.0), p.num("rp", f64::INFINITY));
+        if super::passive_x::ind_wants(p) {
+            return Ok(false); // a tempco, saturation curve or SRF was added: passive_x::IndX
+        }
         // a parallel branch appearing or disappearing needs new matrix entries
         if (cp > 0.0) != (self.cp > 0.0) || rp.is_finite() != self.rp.is_finite() {
             return Ok(false);
@@ -443,6 +466,13 @@ impl Device for Ind {
             self.ic = Some(p.num("ic", 0.0));
         }
         Ok(true)
+    }
+    fn keep_on_update(&self, old: &Part, new: &Part, _x: &[f64]) -> Vec<Keep> {
+        let mut v: Vec<Keep> = scale_of(old, new, "l", 1e-3).map(|r| Keep::Scale(self.st, r)).into_iter().collect();
+        if self.cp > 0.0 {
+            v.extend(scale_of(old, new, "cp", 0.0).map(|r| Keep::Scale(self.cpar.st, r)));
+        }
+        v
     }
     fn branch(&self) -> Option<usize> {
         Some(self.br)
@@ -527,6 +557,11 @@ impl Device for Xfmr {
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         *self = Xfmr { b1: self.b1, b2: self.b2, h: std::mem::take(&mut self.h), s1: self.s1, s2: self.s2, ..Xfmr::new(p) };
         Ok(true)
+    }
+    /// Winding fluxes at the present currents: an edited lp, ratio or k keeps both currents.
+    fn charges(&self, x: &[f64]) -> Vec<(usize, f64)> {
+        let (i1, i2) = (x[self.b1], x[self.b2]);
+        vec![(self.s1, self.l1 * i1 + self.m * i2), (self.s2, self.m * i1 + self.l2 * i2)]
     }
 }
 

@@ -16,7 +16,7 @@
 use crate::math::CrMath as _;
 use super::{exp_c, Pr, BOLTZ, CHARGE, E, EPSMIN, KOQ, REFTEMP, ROOT2};
 use crate::circuit::Part;
-use crate::device::{Device, G2};
+use crate::device::{Device, Keep, G2};
 use crate::diag::Diag;
 use crate::engine::{LoadCtx, Setup, States};
 use crate::num::pnjlim;
@@ -81,6 +81,10 @@ pub struct DiodeModel {
 
 impl DiodeModel {
     /// Plain diode IS, N (ngspice defaults for everything else).
+    /// Plain diode IS, N, RS and TT (ngspice defaults for everything else).
+    pub fn simple_rs(is: f64, n: f64, rs: f64, tt: f64) -> DiodeModel {
+        DiodeModel::from_pr(&Pr { kv: vec![("is".into(), is), ("n".into(), n), ("rs".into(), rs), ("tt".into(), tt)] }, (1e-14, 1.0, 0.0))
+    }
     pub fn simple(is: f64, n: f64) -> DiodeModel {
         DiodeModel::from_pr(&Pr { kv: vec![("is".into(), is), ("n".into(), n)] }, (1e-14, 1.0, 0.0))
     }
@@ -763,5 +767,21 @@ impl Device for Diode {
         self.t = md.temp_update(crate::num::conv_tol().0);
         self.md = md;
         Ok(true)
+    }
+    /// A junction keeps its voltage when a charge parameter (cj0, tt, ...) is edited: the stored charge moves by what
+    /// the new model holds at the present voltage minus what the old one held.
+    fn keep_on_update(&self, old: &Part, _new: &Part, x: &[f64]) -> Vec<Keep> {
+        let vd = x[self.ap] - x[self.k];
+        let om = DiodeModel::from_part(old, self.led);
+        let ot = om.temp_update(crate::num::conv_tol().0);
+        let q = |md: &DiodeModel, t: &DioT| {
+            if !md.has_charge() {
+                return 0.0;
+            }
+            let (cd, gd) = md.dc(t, vd, 1e-12);
+            md.charge(t, vd, cd, gd).0
+        };
+        let d = q(&self.md, &self.t) - q(&om, &ot);
+        if d != 0.0 && d.is_finite() { vec![Keep::Shift(self.st, d)] } else { Vec::new() }
     }
 }

@@ -1,6 +1,7 @@
 // Waveform viewer: Canvas2D, min/max decimation for millions of points, box zoom, wheel zoom, pan,
 // two cursors with Î” readouts, multiple panes, log x for Bode / FFT.
 import { Resizer } from '@/shell/Resizer';
+import { fitTip } from './tipFit';
 import { Icon } from '@/shell/icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { eng } from '@/shell/format';
@@ -754,28 +755,36 @@ export function WaveView(props: WaveViewProps) {
         {hov && near && (() => {
           const tx = toX(hov[0]);
           const flip = hov[0] > size.w - 230;
-          const lines = near.rows.length + 1 + (near.of > near.rows.length ? 1 : 0);
-          const top = Math.max(4, Math.min(hov[1] + 12, size.h - 26 - 19 * (lines + 1)));
+          const hasMore = near.of > near.rows.length;
+          const fit = fitTip(near.rows.length, hasMore, size.h, hov[1]);
+          // a pane too short for every row keeps the nearest traces, in their own order
+          const keep = fit.rows < near.rows.length ? new Set([...near.rows].sort((a, b) => a.d - b.d).slice(0, fit.rows)) : null;
+          const rows = keep ? near.rows.filter(r => keep.has(r)) : near.rows;
+          const hidden = near.of - rows.length;
           return (
-            <div class={'wave-tip' + (flip ? ' flip' : '')} style={{ left: `${flip ? hov[0] - 12 : hov[0] + 12}px`, top: `${top}px` }} aria-hidden="true">
+            <div class={'wave-tip' + (flip ? ' flip' : '') + (fit.compact ? ' compact' : '')} style={{ left: `${flip ? hov[0] - 12 : hov[0] + 12}px`, top: `${fit.top}px` }} aria-hidden="true">
               <div class="wt-x">{eng(tx + off, xUnit, hd)}</div>
-              {near.rows.map(({ s, ci, v }) => (
-                <div key={s.name + ci} class={'wt-row' + (near!.hot === s.name ? ' hot' : '')}><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : 'â€“'}{refDelta(s, v, tx)}</b></div>
+              {rows.map(({ s, ci, v }) => (
+                <div key={s.name + ci} class={'wt-row' + (near!.hot === s.name ? ' hot' : '')}><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}{refDelta(s, v, tx)}</b></div>
               ))}
-              {near.of > near.rows.length && <div class="wt-more">The {near.rows.length} nearest of {near.of} in this pane. The signal list has the rest.</div>}
+              {fit.note === 'full' && <div class="wt-more">The {near.rows.length} nearest of {near.of} in this pane. The signal list has the rest.</div>}
+              {fit.note === 'short' && <div class="wt-more short">{hidden} more in the signal list</div>}
             </div>
           );
         })()}
         {ph !== null && ph >= vx[0] && ph <= vx[1] && n > 0 && allSeries.length > 0 && (() => {
           const px = toPx(ph), flip = px > size.w - 230;
+          const shownN = Math.min(allSeries.length, TIP_ROWS);
+          const fit = fitTip(shownN, allSeries.length > TIP_ROWS, size.h - PAD_T, null);
           return (
-            <div class={'wave-tip pinned' + (flip ? ' flip' : '')} style={{ left: `${flip ? px - 8 : px + 8}px`, top: `${PAD_T + 4}px` }} aria-label="Values at the playhead">
+            <div class={'wave-tip pinned' + (flip ? ' flip' : '') + (fit.compact ? ' compact' : '')} style={{ left: `${flip ? px - 8 : px + 8}px`, top: `${PAD_T + 4}px` }} aria-label="Values at the playhead">
               <div class="wt-x">{eng(ph + off, xUnit, rd)}</div>
-              {allSeries.slice(0, TIP_ROWS).map(({ s, ci }) => {
+              {allSeries.slice(0, fit.rows).map(({ s, ci }) => {
                 const v = interpAt(x, s.values, ph);
-                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : 'â€“'}{refDelta(s, v, ph)}</b></div>;
+                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}{refDelta(s, v, ph)}</b></div>;
               })}
-              {allSeries.length > TIP_ROWS && <div class="wt-more">{allSeries.length - TIP_ROWS} more: the signal list and the cursor table have them.</div>}
+              {fit.note === 'full' && <div class="wt-more">{allSeries.length - TIP_ROWS} more: the signal list and the cursor table have them.</div>}
+              {fit.note === 'short' && <div class="wt-more short">{allSeries.length - fit.rows} more in the signal list</div>}
             </div>
           );
         })()}

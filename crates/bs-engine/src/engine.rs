@@ -466,7 +466,7 @@ impl Engine {
             }
         }
         let nu = unk.len();
-        let all_linear = c.parts.iter().all(|p| crate::devices::is_linear(&p.kind));
+        let all_linear = c.parts.iter().all(crate::devices::part_is_linear);
         Ok(Engine {
             parts: c.parts.iter().map(part_ref).collect(),
             net_names: c.nets.iter().map(|n| n.name.clone()).collect(),
@@ -543,6 +543,39 @@ impl Engine {
     pub fn refresh_part_refs(&mut self, c: &Circuit) {
         if c.parts.len() == self.parts.len() {
             self.parts = c.parts.iter().map(part_ref).collect();
+        }
+    }
+
+    /// Part `i`'s stored charges and fluxes that are not proportional to one value (`Device::charges`), read before an
+    /// in-place update and handed to `keep_on_update`.
+    pub fn charges_of(&self, i: usize) -> Vec<(usize, f64)> {
+        self.devs[i].charges(&self.x)
+    }
+
+    /// Part `i` changed from `old` to `new` in place while running: its stored charges and fluxes move with the new
+    /// value (`Device::keep_on_update`, `Device::charges` against `pre`), so a capacitor keeps its voltage and an inductor
+    /// its current. The history (all saved points and their rates) moves together, so the next step sees a consistent past.
+    pub fn keep_on_update(&mut self, i: usize, old: &crate::circuit::Part, new: &crate::circuit::Part, pre: Vec<(usize, f64)>) {
+        if !pre.is_empty() {
+            let post = self.devs[i].charges(&self.x);
+            for (&(k, a), (k2, b)) in pre.iter().zip(post) {
+                let d = b - a;
+                if k == k2 && d.is_finite() && d != 0.0 && k < self.st.kind.len() {
+                    self.st.q.iter_mut().for_each(|q| q[k] += d);
+                }
+            }
+        }
+        for k in self.devs[i].keep_on_update(old, new, &self.x) {
+            match k {
+                crate::device::Keep::Scale(k, r) if r.is_finite() && k < self.st.kind.len() => {
+                    self.st.q.iter_mut().for_each(|q| q[k] *= r);
+                    self.st.c.iter_mut().for_each(|c| c[k] *= r);
+                }
+                crate::device::Keep::Shift(k, d) if d.is_finite() && k < self.st.kind.len() => {
+                    self.st.q.iter_mut().for_each(|q| q[k] += d);
+                }
+                _ => {}
+            }
         }
     }
 

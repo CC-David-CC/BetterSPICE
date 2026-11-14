@@ -42,7 +42,7 @@ function mcuPinDots(pen: Pen, L: IcLayout, s: SymState, ex: Record<string, numbe
     if (!st) return;
     const e = L.ends[k], at = s.pins[k], dir = Math.sign(at[0] - e[0]) || 1;
     pen.begin(); pen.circle(e[0], e[1], 3.6); pen.fill({ glow: st.glow, color: st.color });
-    if (st.state === 'analog') pen.text((Math.abs(pv[k]) < 10 ? pv[k].toFixed(2) : pv[k].toFixed(1)) + ' V', e[0] + dir * 3, at[1] - 9, { size: 9, weight: 600, style: 'accent', align: dir > 0 ? 'left' : 'right' });
+    if (st.state === 'analog') pen.text((Math.abs(pv[k]) < 10 ? pv[k].toFixed(2) : pv[k].toFixed(1)) + ' V', e[0] + dir * 3, at[1] - 9, { size: 9, weight: 600, style: 'accent', align: dir > 0 ? 'left' : 'right', along: true });
   });
 }
 
@@ -154,7 +154,7 @@ export const icSymbol: SymDef = {
     pen.begin(); pen.rect(x0, y0, x1 - x0, y1 - y0); pen.stroke('body', 2);
     L.spec.pins.forEach((p, k) => {
       const lb = L.labels[k];
-      pen.text(lb.text ?? p.name, lb.x, lb.y, { size: IC_LABEL_SIZE, weight: 500, align: lb.align, style: 'label' });
+      pen.text(lb.text ?? p.name, lb.x, lb.y, { size: IC_LABEL_SIZE, weight: 500, align: lb.align, style: 'label', along: true });
     });
     pen.text(L.spec.title, L.title.x, L.title.y, { size: L.title.size, weight: 700, style: 'value' });
     if (L.spec.glyph === 'code') codeGlyph(pen, x1 - 14, y0 + 10);
@@ -166,7 +166,7 @@ export const icSymbol: SymDef = {
       L.spec.pins.forEach((p, k) => {
         if (!p.alias || p.side === 't' || p.side === 'b') return;
         const e = L.ends[k], at = s.pins[k], dir = Math.sign(at[0] - e[0]) || 1;
-        pen.text(p.alias, e[0] + dir * 3, at[1] + 10, { size: 8, weight: 600, style: 'accent', align: dir > 0 ? 'left' : 'right' });
+        pen.text(p.alias, e[0] + dir * 3, at[1] + 10, { size: 8, weight: 600, style: 'accent', align: dir > 0 ? 'left' : 'right', along: true });
       });
     }
     // live duty readout next to PWM outputs (ctrl / pwmgen engines report extra.out<k>_duty)
@@ -178,7 +178,7 @@ export const icSymbol: SymDef = {
         if (typeof d === 'number' && isFinite(d)) {
           const at = s.pins[k];
           const e = L.ends[k], dir = Math.sign(at[0] - e[0]) || 1;
-          pen.text(Math.round(d * 100) + '%', e[0] + dir * 3, at[1] - 9, { size: 9, weight: 600, style: 'accent', align: dir > 0 ? 'left' : 'right' });
+          pen.text(Math.round(d * 100) + '%', e[0] + dir * 3, at[1] - 9, { size: 9, weight: 600, style: 'accent', align: dir > 0 ? 'left' : 'right', along: true });
         }
       });
     }

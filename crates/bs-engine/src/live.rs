@@ -781,8 +781,10 @@ impl Live {
             crate::circuit::remark_iso_barriers(&mut c);
             return self.edit_keeping_ramps(&c).map(|_| false).map_err(|mut v| v.remove(0));
         }
+        let pre = self.eng.charges_of(pi);
         match self.eng.devs[pi].update(&np) {
             Ok(true) => {
+                self.eng.keep_on_update(pi, &self.circuit.parts[pi], &np, pre);
                 self.eng.refresh_part_ref(pi, &np);
                 self.circuit.parts[pi] = np;
                 if let Some(fp) = self.circuit.file.parts.get_mut(pi) {
@@ -836,8 +838,9 @@ impl Live {
             for (i, p) in c.parts.iter().enumerate() {
                 let o = &self.circuit.parts[i];
                 if o.p != p.p || o.variant != p.variant {
+                    let pre = self.eng.charges_of(i);
                     match self.eng.devs[i].update(p) {
-                        Ok(true) => {}
+                        Ok(true) => self.eng.keep_on_update(i, o, p, pre),
                         Ok(false) => {
                             ok = false;
                             break;

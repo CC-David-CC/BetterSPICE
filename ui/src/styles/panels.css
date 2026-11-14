@@ -693,6 +693,11 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 /* waveform hover readout: value of every trace under the pointer */
 .wave-tip { position: absolute; z-index: 3; pointer-events: none; width: max-content; min-width: 150px; max-width: 320px; padding: 5px 9px 6px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface); font-size: 12px; }
 .wave-tip.flip { transform: translateX(-100%); }
+/* in a short pane the card never runs past the pane (WaveView asks tipFit.ts how many rows fit; this is the last guard) */
+.wave-tip { max-height: calc(100% - 8px); overflow: hidden; }
+.wave-tip.compact { display: flex; align-items: center; gap: 8px; padding-top: 2px; padding-bottom: 2px; white-space: nowrap; }
+.wave-tip.compact .wt-x { margin: 0; }
+.wave-tip .wt-more.short { white-space: nowrap; }
 .wave-tip .wt-x { font-size: 10px; font-weight: 500; letter-spacing: .1em; color: var(--muted); margin-bottom: 3px; font-variant-numeric: tabular-nums; }
 .wave-tip .wt-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 19px; }
 .wave-tip .wt-row i { width: 12px; height: 2px; display: block; }
@@ -761,7 +766,9 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .pwl-r .input { height: 24px; min-width: 0; padding: 0 6px; font-variant-numeric: tabular-nums; }
 .pwl-n { color: var(--muted); font-size: 11px; text-align: right; }
 .pwl-act { display: inline-flex; gap: 2px; }
-.pwl-act .mini { width: 22px; height: 22px; padding: 0; }
+.pwl-act .mini { width: 22px; height: 22px; padding: 0; border: 1px solid var(--rule); border-radius: var(--radius-control, 3px); background: transparent; color: var(--muted); font-size: 13px; line-height: 1; cursor: pointer; }
+.pwl-act .mini:hover { color: var(--text); border-color: var(--muted); }
+.pwl-act .mini:disabled { color: var(--faint); cursor: default; }
 .pwl-bar { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
 .fsm-tr { display: grid; gap: 2px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
 .insp-field .pwl-r select.input, .pwl-r select.input { grid-column: auto; width: 100%; min-width: 0; height: 24px; padding: 0 4px; }

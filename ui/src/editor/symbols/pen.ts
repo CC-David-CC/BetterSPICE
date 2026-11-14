@@ -9,7 +9,16 @@ export type Style =
   | { g: [number, number]; x0: number; y0: number; x1: number; y1: number }
   | { glow: number; color?: string };
 
-export interface TextOpts { size?: number; weight?: number; align?: 'left' | 'center' | 'right'; style?: Style }
+export interface TextOpts {
+  size?: number; weight?: number; align?: 'left' | 'center' | 'right'; style?: Style;
+  /** true: the text runs along its pin or edge and turns with the symbol (read left to right or bottom to top). Left out:
+   *  a glyph or short word of at most 3 characters inside a symbol (the J of a connector, + and -, TEC) stays upright at
+   *  every turn and mirror; longer text still runs along the symbol. */
+  along?: boolean;
+}
+
+/** Does this text stay upright under a turn? (`TextOpts.along`) */
+export const staysUpright = (s: string, o: TextOpts) => o.along === undefined ? [...s].length <= 3 : !o.along;
 
 export interface Pen {
   begin(): void;
@@ -91,6 +100,11 @@ export class CanvasPen implements Pen {
     const sc = Math.hypot(m.a, m.b);
     let bx = m.a / sc, by = m.b / sc;
     let align = o.align || 'center';
+    if (staysUpright(s, o)) {
+      // upright whatever the turn or mirror; left / right is the side the turned symbol puts there
+      if (bx < -1e-6) align = align === 'left' ? 'right' : align === 'right' ? 'left' : align;
+      bx = 1; by = 0;
+    } else
     // readable: baseline reads left->right, or bottom->top when vertical
     if (bx < -1e-6 || (Math.abs(bx) < 1e-6 && by > 0)) {
       bx = -bx; by = -by;

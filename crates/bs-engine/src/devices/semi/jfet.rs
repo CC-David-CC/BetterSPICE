@@ -479,4 +479,10 @@ impl Device for Jfet {
         self.md = md;
         Ok(true)
     }
+    /// The gate junction charges at the present voltages: an edited cgs or cgd keeps the node voltages.
+    fn charges(&self, x: &[f64]) -> Vec<(usize, f64)> {
+        let (vgs, vgd) = self.volts(x);
+        let t = &self.t;
+        vec![(self.sgs, self.md.charge(t, vgs, t.tcgs * self.md.area).0), (self.sgd, self.md.charge(t, vgd, t.tcgd * self.md.area).0)]
+    }
 }

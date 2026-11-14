@@ -363,8 +363,8 @@ export function userSymDef(sym: SymbolDoc, map: PinMap): SymDef {
           const [ex, ey] = pl.end, [dx, dy] = pl.dir, px = -dy, py = dx;
           pen.begin(); pen.M(ex + px * 5, ey + py * 5); pen.L(ex + dx * 7, ey + dy * 7); pen.L(ex - px * 5, ey - py * 5); pen.stroke('body', 1.5);
         }
-        if (pl.name) pen.text(pl.pin.name, pl.name.x, pl.name.y, { size: PIN_NAME_SIZE, weight: 500, align: pl.name.align, style: 'label' });
-        if (pl.num) pen.text(pl.pin.number, pl.num.x, pl.num.y, { size: PIN_NUM_SIZE, weight: 500, align: pl.num.align, style: 'label' });
+        if (pl.name) pen.text(pl.pin.name, pl.name.x, pl.name.y, { size: PIN_NAME_SIZE, weight: 500, align: pl.name.align, style: 'label', along: true });
+        if (pl.num) pen.text(pl.pin.number, pl.num.x, pl.num.y, { size: PIN_NUM_SIZE, weight: 500, align: pl.num.align, style: 'label', along: true });
       });
       if (L.title) pen.text(L.title.text, L.title.x, L.title.y, { size: TITLE_SIZE, weight: 700, style: 'value' });
     },

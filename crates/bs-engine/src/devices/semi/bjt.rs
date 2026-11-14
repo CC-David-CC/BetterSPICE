@@ -1221,6 +1221,12 @@ impl Device for Bjt {
         self.md = md;
         Ok(true)
     }
+    /// The junction charges at the present voltages: an edited cje, cjc, tf, ... keeps the node voltages.
+    fn charges(&self, x: &[f64]) -> Vec<(usize, f64)> {
+        let v = self.volts(x);
+        let o = self.md.eval(&self.t, v.0, v.1, v.2, v.3, v.4, 1e-12);
+        vec![(self.sbe, o.qbe), (self.sbc, o.qbc), (self.sbx, o.qbx), (self.ssub, o.qsub), (self.sbcx, o.qbcx)]
+    }
 }
 
 /// Pre-biased ("digital") transistor, variant `prebias` (DTC114 / MMUN2211, DEVICES_EXT.md): the BJT

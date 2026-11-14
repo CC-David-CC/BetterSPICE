@@ -155,6 +155,21 @@ pub trait Device: Send {
         Ok(false)
     }
 
+    /// A part's value changed in place (`update` returned true) while running: the integration states whose stored
+    /// charge or flux must follow it, at the accepted solution `x` (`Keep`). A capacitor keeps its voltage and an
+    /// inductor keeps its current when C or L is edited, because the stored charge q = C v or flux L i moves with the
+    /// value (the history, not the present guess, is what the next step integrates from). Default: nothing to scale.
+    fn keep_on_update(&self, _old: &Part, _new: &Part, _x: &[f64]) -> Vec<Keep> {
+        Vec::new()
+    }
+
+    /// The stored charges or fluxes that are not simply proportional to an edited value, at solution `x`, as
+    /// `(state, value)` in a fixed order. The engine reads them before and after an in-place `update` and shifts each state's
+    /// history by the difference (transformer fluxes, junction charges), so the voltages and currents stay where they were.
+    fn charges(&self, _x: &[f64]) -> Vec<(usize, f64)> {
+        Vec::new()
+    }
+
     /// Branch unknown of a voltage-like source (for AC and DC sweep).
     fn branch(&self) -> Option<usize> {
         None
@@ -348,6 +363,16 @@ impl Vccs {
         cx.m[self.bc] -= gm;
         cx.m[self.bd] += gm;
     }
+}
+
+/// How a stored charge or flux follows an edited value (`Device::keep_on_update`).
+#[derive(Clone, Copy, Debug)]
+pub enum Keep {
+    /// Linear in the value (q = C v, flux = L i): the whole history of state `.0` is multiplied by `.1` (new / old).
+    Scale(usize, f64),
+    /// Not linear in the value (a junction's depletion charge): the history of state `.0` moves by `.1`, the charge the
+    /// new value holds at the present solution minus what the old one held.
+    Shift(usize, f64),
 }
 
 /// Linear capacitor between two nodes, integrated through a state.
