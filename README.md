@@ -14,7 +14,7 @@
   <img src="docs/readme/brand/badge-systems.svg" alt="runs on Windows, macOS and Linux">
   <img src="docs/readme/brand/badge-status.svg" alt="status: beta 0.7.1">
   <br>
-  <img src="docs/readme/brand/badge-ngspice.svg" alt="1,850 of 1,850 signals within tolerance of ngspice">
+  <img src="docs/readme/brand/badge-ngspice.svg" alt="2,478 of 2,478 signals within tolerance of ngspice">
   <img src="docs/readme/brand/badge-models.svg" alt="169,574 vendor models">
   <img src="docs/readme/brand/badge-examples.svg" alt="715 examples">
 </p>
@@ -43,10 +43,10 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 
 | | | |
 |---|---|---|
-| **1,850 of 1,850** signals within tolerance of ngspice | **169,574** vendor SPICE models from more than 70 manufacturers | **715** example circuits that open and run |
+| **2,478 of 2,478** signals within tolerance of ngspice | **169,574** vendor SPICE models from more than 70 manufacturers | **715** example circuits that open and run |
 | **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
-**Version 0.7.1 beta**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and any Linux as an AppImage. The accuracy figures are from `bspice verify`, run again on 0.7.0 on 14 November 2026: every circuit of the suite passes, 24 new device circuits included.
+**Version 0.7.1 beta**, for Windows, macOS (Apple Silicon), Ubuntu, Arch, NixOS and any Linux as an AppImage. The accuracy figures are from `bspice verify`, run again on 0.7.1 on 14 November 2026: every circuit of the suite passes, 25 new device circuits included.
 
 ## Live, from the first wire
 
@@ -162,11 +162,11 @@ When a run does not converge, the engine retries with other settings (a patient 
 
 `bspice verify` runs the same circuits through the BetterSPICE engine and ngspice and compares them point by point.
 
-| Result on 14 November 2026, 0.7.0 | |
+| Result on 14 November 2026, 0.7.1 | |
 |---|---|
-| Circuits | **177 of 177** pass |
-| Analyses | **397 of 397** pass |
-| Signals | **2,458 of 2,458** pass |
+| Circuits | **178 of 178** pass |
+| Analyses | **399 of 399** pass |
+| Signals | **2,478 of 2,478** pass |
 | Part parameters (`verification/params`) | **74 of 74** circuits, **417 of 417** signals pass |
 
 | Analysis | Tolerance |
