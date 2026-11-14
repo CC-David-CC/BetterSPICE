@@ -34,14 +34,26 @@ export function current2221(wMil: number, dT: number, thMil: number, inner: bool
 /** IPC-2152 baseline (free board, no plane): dT = K I^a W^b Th^c (Brooks and Adam fit of the IPC-2152 charts).
  *  External: one fit for all weights. Internal: the fit of the nearest copper weight. W, Th in mil. */
 const FIT_EXT: [number, number, number, number] = [215.3, 2, -1.15, -1.0];
-const FIT_INT: Record<string, [number, number, number, number]> = {
-  '0.5': [120, 2, -1.10, -1.52], '1': [200, 1.9, -1.10, -1.52], '2': [300, 2, -1.15, -1.52], '3': [262.5, 1.9, -1.15, -1.52],
+/** Internal layers, Brooks and Adam, "Trace Currents and Temperatures Revisited" (2015), Appendix 6: [K by width (mil), a, b, c].
+ *  K between the listed widths is interpolated linearly in the width, outside them it stays at the end value. */
+const FIT_INT: Record<string, { k: [number, number][]; a: number; b: number; c: number }> = {
+  '0.5': { k: [[20, 130], [50, 125], [100, 110]], a: 2, b: -1.10, c: -1.52 },
+  '1': { k: [[1, 200]], a: 1.9, b: -1.10, c: -1.52 },
+  '2': { k: [[1, 300.3]], a: 2, b: -1.15, c: -1.52 },
+  '3': { k: [[5, 200], [10, 225], [15, 240], [20, 235], [50, 300]], a: 1.9, b: -1.15, c: -1.52 },
 };
-function fit2152(inner: boolean, oz: number) {
+function kOf(k: [number, number][], wMil: number): number {
+  if (wMil <= k[0][0]) return k[0][1];
+  for (let i = 1; i < k.length; i++) if (wMil <= k[i][0]) { const t = (wMil - k[i - 1][0]) / (k[i][0] - k[i - 1][0]); return k[i - 1][1] + t * (k[i][1] - k[i - 1][1]); }
+  return k[k.length - 1][1];
+}
+const ozNear = (oz: number) => [0.5, 1, 2, 3].reduce((b, k) => Math.abs(k - oz) < Math.abs(b - oz) ? k : b, 0.5);
+function fit2152(inner: boolean, oz: number, wMil: number): [number, number, number, number] {
   if (!inner) return FIT_EXT;
   const keys = [0.5, 1, 2, 3];
   const near = keys.reduce((b, k) => Math.abs(k - oz) < Math.abs(b - oz) ? k : b, keys[0]);
-  return FIT_INT[String(near)];
+  const f = FIT_INT[String(near)];
+  return [kOf(f.k, wMil), f.a, f.b, f.c];
 }
 /** IPC-2152 section 5 effects on the temperature rise, as multipliers on the baseline rise: a copper plane next to the
  *  trace lowers it, a thinner board runs hotter. These two factors are engineering estimates of the published
@@ -52,15 +64,20 @@ export function mod2152(plane: boolean, boardM: number): number {
   return fp * fb;
 }
 export function rise2152(I: number, wMil: number, thMil: number, inner: boolean, oz: number, f = 1): number {
-  const [K, a, b, c] = fit2152(inner, oz);
+  const [K, a, b, c] = fit2152(inner, oz, wMil);
   return f * K * Math.pow(I, a) * Math.pow(wMil, b) * Math.pow(thMil, c);
 }
 export function width2152(I: number, dT: number, thMil: number, inner: boolean, oz: number, f = 1): number {
-  const [K, a, b, c] = fit2152(inner, oz);
-  return Math.pow(dT / (f * K * Math.pow(I, a) * Math.pow(thMil, c)), 1 / b);
+  // K depends on the width for internal 0.5 and 3 oz copper, so the width is found on the (falling) rise by bisection
+  const ext = fit2152(inner, oz, 100)[0] === fit2152(inner, oz, 1)[0] && fit2152(inner, oz, 1e4)[0] === fit2152(inner, oz, 1)[0];
+  if (ext) { const [K, a, b, c] = fit2152(inner, oz, 100); return Math.pow(dT / (f * K * Math.pow(I, a) * Math.pow(thMil, c)), 1 / b); }
+  let lo = 1e-3, hi = 1e6;
+  if (!(dT > 0) || !(I > 0)) return NaN;
+  for (let i = 0; i < 200; i++) { const m = Math.sqrt(lo * hi); if (rise2152(I, m, thMil, inner, oz, f) > dT) lo = m; else hi = m; }
+  return Math.sqrt(lo * hi);
 }
 export function current2152(wMil: number, dT: number, thMil: number, inner: boolean, oz: number, f = 1): number {
-  const [K, a, b, c] = fit2152(inner, oz);
+  const [K, a, b, c] = fit2152(inner, oz, wMil);
   return Math.pow(dT / (f * K * Math.pow(wMil, b) * Math.pow(thMil, c)), 1 / a);
 }
 
@@ -99,6 +116,8 @@ function solve(s: CalcState): Solved {
   const drop = v.I * R, loss = v.I * v.I * R;
   const area = wMil * thMil;
   const warnings: string[] = [];
+  const notes: string[] = [];
+  if (is2152(s) && (s.c.plane === 'adj' || Math.abs((s.v.tb ?? 1.6e-3) - 1.6e-3) > 1e-9)) notes.push('Estimate: the plane and the board thickness change the rise by factors read from the IPC-2152 correction charts, which are charts without an equation. Brooks and Adam simulate a 1 oz, 200 mil trace at 15 A with a plane 10 mil away and find the rise falls to a third, so a plane can do much more than the 0.75 used here, and much less at small rises. Use it as a safe estimate.');
   if (!is2152(s)) {
     if (v.I > 35) warnings.push('IPC-2221 charts stop at 35 A. Above that the formula is an extrapolation, check with a thermal model.');
     if (wMil > 400) warnings.push('IPC-2221 charts stop at 400 mil (10.2 mm) wide. Use a polygon or several traces in parallel.');
@@ -121,7 +140,7 @@ function solve(s: CalcState): Solved {
     { label: 'Power loss', value: loss, unit: 'W', digits: 3, text: eng(loss, 'W') },
     { label: 'Trace temp', value: Ttr, unit: '°C', digits: 3, text: `${num(Ttr, 3)} °C` },
   ];
-  return { v, outputs, warnings, extra: { wMil, wMm, R, drop, loss, Ttr, area, thMil, tM, oz } };
+  return { v, outputs, warnings, notes, extra: { wMil, wMm, R, drop, loss, Ttr, area, thMil, tM, oz } };
 }
 
 /* ------------------------------------------------------------ pictures */
@@ -219,8 +238,8 @@ const def: CalcDef = {
   formulas: s => is2152(s)
     ? { title: 'IPC-2152 fit (Brooks and Adam)', items: [
       { lhs: 'ΔT', num: 'K · I^a · W^b · Th^c' },
-      { text: `K, a, b, c = ${(fit2152(isInner(s), ozOf(s))).join(', ')} (W and Th in mil)` },
-      { text: 'plane next to the trace: ΔT × 0.75. Board thinner than 1.6 mm: ΔT × (1.6 / t)^0.2' },
+      { text: `a, b, c = ${fit2152(isInner(s), ozOf(s), 50).slice(1).join(', ')}, K = ${isInner(s) ? FIT_INT[String(ozNear(ozOf(s)))].k.map(q => q[1]).filter((x, i, a) => a.indexOf(x) === i).join(' to ') : '215.3'} (W and Th in mil, K by width for internal 0.5 and 3 oz, Appendix 6)` },
+      { text: 'estimate: plane next to the trace ΔT × 0.75, board thinner than 1.6 mm ΔT × (1.6 / t)^0.2' },
       { lhs: 'R', num: 'ρ(T) · L', den: 'W · t' },
       { text: 'ρ(T) = 1.724e-8 Ω m · (1 + 0.00393 (T − 20))' },
     ] }

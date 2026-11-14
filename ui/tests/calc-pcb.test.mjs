@@ -90,7 +90,7 @@ test('solving the current from the width returns the current the width was made 
 test('IPC-2152 fit (Brooks and Adam): dT = 215.3 I^2 W^-1.15 Th^-1 outside, internal fit by weight; plane lowers the rise', () => {
   near(T.rise2152(1, 10, 1.4, false, 1), 215.3 * Math.pow(10, -1.15) / 1.4, 0.001);
   near(T.rise2152(2, 20, 1.378, true, 1), 200 * Math.pow(2, 1.9) * Math.pow(20, -1.1) * Math.pow(1.378, -1.52), 0.001);
-  near(T.rise2152(2, 20, 2.756, true, 2), 300 * 4 * Math.pow(20, -1.15) * Math.pow(2.756, -1.52), 0.001);
+  near(T.rise2152(2, 20, 2.756, true, 2), 300.3 * 4 * Math.pow(20, -1.15) * Math.pow(2.756, -1.52), 0.001);
   const free = byId('trace').solve(st('trace', { I: 5 }, { method: 'ipc2152' })).extra.wMil;
   const plane = byId('trace').solve(st('trace', { I: 5 }, { method: 'ipc2152', plane: 'adj' })).extra.wMil;
   assert.ok(plane < free, 'a plane lets the trace be narrower');

@@ -15,6 +15,7 @@ const E96 = '1.00 1.02 1.05 1.07 1.10 1.13 1.15 1.18 1.21 1.24 1.27 1.30 1.33 1.
 const SERIES: Record<string, number[]> = { E12, E24, E96 };
 /** the standard values of a series around x: [below or equal, above or equal] (the same value twice when x is one) */
 function around(x: number, series: string): [number, number] {
+  if (!(x > 0) || !isFinite(x)) return [x, x];
   const m = SERIES[series] ?? E24;
   const dec = Math.floor(Math.log10(x) + 1e-12);
   const vals: number[] = [];
@@ -52,12 +53,13 @@ function currentWith(vs: number, cnt: number, r: number, m: { v: (i: number) => 
 const RATINGS = [0.1, 0.125, 0.25, 0.5, 1, 2, 3, 5];
 
 function solve(s: CalcState): Solved {
-  const vs = s.v.vs, vf0 = s.v.vf, i0 = Math.max(s.v.ift, 1e-6), cnt = Math.max(1, Math.round(s.v.count));
+  const vs = s.v.vs, vf0 = s.v.vf, i0 = Math.max(s.v.ift, 1e-6), cnt = Math.min(50, Math.max(1, Math.round(s.v.count)));
   const series = s.c.series || 'E24';
   const m = ledModel(vf0, i0, s.c.color || 'red');
   const v: Record<string, number> = { ...s.v, count: cnt };
   let iT: number, rExact: number;
   const warnings: string[] = [];
+  if (s.v.count > 50) warnings.push('At most 50 LEDs in one string are worked out here.');
   if (s.solve === 'i') {
     rExact = Math.max(s.v.r, 1e-6);
     iT = currentWith(vs, cnt, rExact, m);

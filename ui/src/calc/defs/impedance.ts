@@ -136,8 +136,9 @@ function solve(s: CalcState): Solved {
   if (isDiff(k)) {
     const sh = k === 'dmicro' ? v.s / v.h : v.s / (2 * v.h + v.t);
     if (sh > 4) warnings.push('The pair is so far apart that it is nearly two single lines, the coupling formula is least reliable there.');
-    warnings.push('The differential value uses the IPC-2141A empirical coupling factor, good to a few percent. For a tight design check with a field solver.');
+    warnings.push('Estimate: the differential value uses the IPC-2141A empirical coupling factor (Johnson and Graham), which agrees within about 8 % with the Kirschning-Jensen coupled-line model of the engine. For a tight design check with a field solver.');
   }
+  if (k === 'emb') warnings.push('Estimate: the buried microstrip cover correction blends the surface value into the fully covered one with an exponential in the cover thickness (IPC-2141 form), it is not a closed-form solution.');
   if (k === 'emb' && v.h2 < 0.2 * v.h) warnings.push('A thin cover behaves almost like a surface trace, solder mask is not a full dielectric cover.');
   if (wt == null && s.solve !== 'w') wt = null;
   const delayMm = tpd * 1e-3 * 1e12, delayIn = tpd * IN * 1e12;

@@ -20,12 +20,14 @@ export const SERIES: Record<string, number[]> = { E12, E24, E96 };
 const clean = (v: number) => +v.toPrecision(6);
 /** The values of a series from `lo` to `hi` (inclusive), ascending. */
 export function seriesValues(name: string, lo: number, hi: number): number[] {
+  if (!(lo > 0) || !isFinite(hi) || !(hi >= lo) || Math.log10(hi) - Math.log10(lo) > 40) return []; // wild range: no list (a loop over every decade would not end)
   const m = SERIES[name] ?? E24, out: number[] = [];
   for (let d = Math.floor(Math.log10(lo)) - 1; d <= Math.ceil(Math.log10(hi)); d++) for (const k of m) { const v = clean(k * 10 ** d); if (v >= lo * (1 - 1e-9) && v <= hi * (1 + 1e-9)) out.push(v); }
   return out;
 }
 /** The standard values next to x: [largest <= x, smallest >= x]. */
 export function around(x: number, name: string): [number, number] {
+  if (!(x > 0) || !isFinite(x * 20)) return [x, x];
   const vals = seriesValues(name, x / 20, x * 20);
   let lo = vals[0], hi = vals[vals.length - 1];
   for (const v of vals) if (v <= x * (1 + 1e-9)) lo = v;

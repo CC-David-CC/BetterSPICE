@@ -214,3 +214,95 @@ test('HF the placed circuits measure signals the app can find: every measurement
   }
   assert.ok(checked > 20, `checked ${checked}`);
 });
+
+// ---------------------------------------------------------------- round 2
+const T = await vite.ssrLoadModule('/src/calc/defs/trace.ts');
+
+test('HF2 every calculator takes degenerate state without throwing: missing, empty and text values, unknown choices, NaN, infinity, 1e308, and says so in a plain warning', () => {
+  for (const d of CALCS) {
+    const base = st(d);
+    for (const bad of [undefined, null, '', 'abc', NaN, Infinity, -Infinity, 0, -1, 1e-300, 1e300, 1e308]) {
+      for (const f of d.fields) {
+        const s = { ...base, v: { ...base.v, [f.key]: bad } };
+        let r; try { r = d.solve(s); } catch (e) { assert.fail(`${d.id}.${f.key}=${String(bad)}: ${e.message}`); }
+        assert.ok(Array.isArray(r.outputs), d.id);
+        for (const o of r.outputs) assert.ok(!/NaN|Infinity/.test(o.text ?? ''), `${d.id}.${f.key}=${String(bad)}: ${o.label} shows ${o.text}`);
+        d.formulas?.(s); d.visuals?.(s, r);
+        for (const a of d.actions ?? []) { if (a.when && !a.when(s, { selection: [], placeAt: [0, 0] })) continue; a.ops(s, r, { selection: [], placeAt: [0, 0] }); }
+      }
+    }
+    for (const ch of d.choices ?? []) { const s = { ...base, c: { ...base.c, [ch.key]: 'zzz' } }; d.solve(s); d.visuals?.(s, d.solve(s)); }
+    d.solve({ v: {}, c: {}, solve: 'nonsense' });
+  }
+});
+
+test('HF2 the divider and the LED resistor at a 1e308 supply, and 1e300 LEDs in a string, answer at once (these looped or threw)', () => {
+  const t0 = Date.now();
+  const a = run('divider', {}, { vin: 1e308 }); assert.ok(Array.isArray(a.outputs));
+  const b = run('led', {}, { vs: 1e308 }); assert.ok(Array.isArray(b.outputs));
+  const c = run('led', {}, { count: 1e300 }); assert.ok(Array.isArray(c.outputs));
+  assert.ok(Date.now() - t0 < 5000, 'quick');
+});
+
+test('HF2 degenerate values that the calculators cannot work out give a plain warning, not a number that is not a number', () => {
+  const r = run('trace', { method: 'ipc2221' }, { I: -1 }, 'w');
+  assert.ok(r.warnings.length > 0 && r.outputs.every(o => !/NaN/.test(o.text ?? '')));
+  const w = run('wire', { size: 'mm2' }, { area: -1 }, 'tf');
+  assert.ok(w.warnings.length > 0);
+});
+
+test('HF2 IPC-2152 internal layers follow Brooks and Adam Appendix 6: K 110 / 125 / 130 for 0.5 oz by width, 300 for 3 oz from 50 mil, 200 to 240 for narrow 3 oz, 200 at 1.9 / -1.10 for 1 oz, 300.3 for 2 oz', () => {
+  const th = (oz) => oz * 1.378;
+  const rise = (I, w, oz) => T.rise2152(I, w, th(oz), true, oz);
+  near(rise(2, 100, 3), 300 * 2 ** 1.9 * 100 ** -1.15 * th(3) ** -1.52, 1e-12, '3 oz 100 mil');
+  near(rise(2, 5, 3), 200 * 2 ** 1.9 * 5 ** -1.15 * th(3) ** -1.52, 1e-12, '3 oz 5 mil');
+  near(rise(2, 10, 3), 225 * 2 ** 1.9 * 10 ** -1.15 * th(3) ** -1.52, 1e-12, '3 oz 10 mil');
+  near(rise(2, 150, 0.5), 110 * 2 ** 2 * 150 ** -1.10 * th(0.5) ** -1.52, 1e-12, '0.5 oz 150 mil');
+  near(rise(2, 50, 0.5), 125 * 2 ** 2 * 50 ** -1.10 * th(0.5) ** -1.52, 1e-12, '0.5 oz 50 mil');
+  near(rise(2, 10, 0.5), 130 * 2 ** 2 * 10 ** -1.10 * th(0.5) ** -1.52, 1e-12, '0.5 oz 10 mil');
+  near(rise(2, 40, 1), 200 * 2 ** 1.9 * 40 ** -1.10 * th(1) ** -1.52, 1e-12, '1 oz');
+  near(rise(2, 40, 2), 300.3 * 2 ** 2 * 40 ** -1.15 * th(2) ** -1.52, 1e-12, '2 oz');
+  for (const oz of [0.5, 3]) for (const I of [0.5, 3, 12]) {
+    const w = T.width2152(I, 20, th(oz), true, oz); near(T.rise2152(I, w, th(oz), true, oz), 20, 1e-6, `width solve ${oz} oz ${I} A`);
+    near(T.current2152(w, 20, th(oz), true, oz), I, 1e-6, `current solve ${oz} oz ${I} A`);
+  }
+});
+
+test('HF2 what is an estimate says so: the plane and board thickness factors of IPC-2152 and the differential and buried impedance', () => {
+  const t = run('trace', { method: 'ipc2152', layer: 'ext', plane: 'adj' }, {}, 'w');
+  assert.match((t.notes ?? []).join(' '), /Estimate/);
+  assert.equal((run('trace', { method: 'ipc2152', layer: 'ext', plane: 'none' }, {}, 'w').notes ?? []).length, 0);
+  for (const type of ['dmicro', 'dstrip']) assert.match(run('impedance', { type }, { zt: 100 }, 'w').warnings.join(' '), /Estimate/);
+  assert.match(run('impedance', { type: 'emb' }, {}, 'w').warnings.join(' '), /Estimate/);
+});
+
+test('HF2 differential impedance: IPC-2141A (Johnson and Graham) Zdiff = 2 Z0 (1 - 0.48 exp(-0.96 s/h)) and stripline 2 Z0 (1 - 0.347 exp(-2.9 s/b))', () => {
+  const m = run('impedance', { type: 'dmicro' }, { w: 0.15e-3, h: 0.2e-3, t: 35e-6, er: 4.3, s: 0.15e-3, zt: 100 }, null);
+  near(out(m, 'Differential'), 2 * out(m, 'Single-ended') * (1 - 0.48 * Math.exp(-0.96 * 0.15 / 0.2)), 1e-9, 'microstrip pair');
+  const s = run('impedance', { type: 'dstrip' }, { w: 0.1e-3, h: 0.2e-3, t: 35e-6, er: 4.3, s: 0.15e-3, zt: 100 }, null);
+  near(out(s, 'Differential'), 2 * out(s, 'Single-ended') * (1 - 0.347 * Math.exp(-2.9 * 0.15e-3 / (0.4e-3 + 35e-6))), 1e-9, 'stripline pair');
+});
+
+test('HF2 placing a calculator circuit again renames part ids and nets, and every measurement still finds its probe (V(OUT2) -> "V OUT2", I(L_PS2) -> "I L_PS2"), up to four copies', async () => {
+  const { applyOp, emptyDoc } = await vite.ssrLoadModule('/src/editor/docops.ts');
+  const P = await vite.ssrLoadModule('/src/calc/prep.ts');
+  const find = (labels, sig) => { const n = sig.trim().toLowerCase(), probe = n.replace(/^([vi])\((.+)\)$/, '$1 $2'); return labels.find(l => l.toLowerCase() === n) ?? labels.find(l => l.toLowerCase() === probe); };
+  let checked = 0;
+  for (const d of CALCS) {
+    const s = st(d), r = d.solve(s), ctx = { selection: [], placeAt: [0, 0], measured: {} };
+    for (const a of d.actions ?? []) {
+      if (a.when && !a.when(s, ctx)) continue;
+      let doc = emptyDoc('t');
+      for (let k = 0; k < 4; k++) {
+        const p = P.prepare(doc, d, a, s, r, ctx, [-40, -30, 40, 30]);
+        if (!p.ops.length) break;
+        const labels = p.ops.filter(o => o.op === 'probe').map(o => o.probe.label);
+        for (const m of p.open?.measurements ?? []) { checked++; assert.ok(find(labels, m.signal), `${d.id}.${a.id} copy ${k + 1}: ${m.signal} not in ${labels.join(', ')}`); }
+        const ids = new Set(doc.parts.map(x => x.id));
+        for (const id of p.added) assert.ok(!ids.has(id), `${d.id}.${a.id} copy ${k + 1}: id ${id} already there`);
+        for (const o of p.ops) doc = applyOp(doc, o).doc;
+      }
+    }
+  }
+  assert.ok(checked > 30, `checked ${checked}`);
+});

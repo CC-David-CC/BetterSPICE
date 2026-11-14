@@ -157,4 +157,50 @@ export interface CalcSuggestion { why: string; v?: Record<string, number>; c?: R
 
 /** Registry: every calculator file adds itself here (ui/src/calc/defs/index.ts imports them all). */
 export const CALCS: CalcDef[] = [];
-export function register(d: CalcDef) { if (!CALCS.some(x => x.id === d.id)) CALCS.push(d); }
+export function register(d: CalcDef) { if (!CALCS.some(x => x.id === d.id)) CALCS.push(guard(d)); }
+
+/** The edge of every calculator: whatever state arrives (a missing, empty or text value, a choice that does not exist,
+ *  zero, negative, huge, NaN) never throws or hangs the window. Values that are no numbers take the field's default, an
+ *  unknown choice the default choice; a calculator that still cannot work the values out gives no results and a plain
+ *  warning, and a result with a value that is not defined says so. The calculator files keep their formulas as they are. */
+function guard(d: CalcDef): CalcDef {
+  const clean = (s: CalcState): CalcState => {
+    const v: Record<string, number> = {}, c: Record<string, string> = {};
+    for (const f of d.fields) { const x = (s?.v as any)?.[f.key]; v[f.key] = typeof x === 'number' ? x : f.value; }
+    for (const ch of d.choices ?? []) { const x = (s?.c as any)?.[ch.key]; c[ch.key] = typeof x === 'string' && ch.options.some(o => o.value === x) ? x : ch.value; }
+    const solve = typeof s?.solve === 'string' && d.fields.some(f => f.key === s.solve) ? s.solve : undefined;
+    return { v, c, solve };
+  };
+  const none = (s: CalcState, why: string): Solved => ({ v: s.v, outputs: [], warnings: [`These values give no result (${why}). Check them: a zero, a negative or a very large value is outside what this calculator can work out.`] });
+  const solve0 = d.solve;
+  d.solve = (s0: CalcState) => {
+    const s = clean(s0);
+    let r: Solved;
+    try { r = solve0(s); } catch (e) { return none(s, e instanceof Error ? e.message : String(e)); }
+    if (!r || !Array.isArray(r.outputs)) return none(s, 'no outputs');
+    // a value that is not defined (NaN, infinity) shows a dash, whether the calculator formatted it or not
+    const undef = (o: Output) => (o.text ? /NaN|Infinity/.test(o.text) : !Number.isFinite(o.value));
+    if (r.outputs.some(undef)) {
+      r = { ...r, outputs: r.outputs.map(o => (undef(o) ? { ...o, text: '–' } : o)) };
+      if (!(r.warnings?.length)) r = { ...r, warnings: ['Some results are not defined for these values. Check zero, negative or very large inputs.'] };
+    }
+    return r;
+  };
+  const formulas0 = d.formulas;
+  if (formulas0) d.formulas = (s: CalcState) => { try { return formulas0(clean(s)); } catch { return { title: '', items: [] }; } };
+  const visuals0 = d.visuals;
+  if (visuals0) d.visuals = (s: CalcState, r: Solved) => { try { return visuals0(clean(s), r).filter(v => !('svg' in v) || !/NaN|Infinity/.test(v.svg)); } catch { return []; } }; // a drawing with a coordinate that is not a number is left out
+  const suggest0 = d.suggest;
+  if (suggest0) d.suggest = sel => { try { return suggest0(sel); } catch { return null; } };
+  d.actions = d.actions?.map(a => {
+    const ops0 = a.ops, when0 = a.when, label0 = a.label, open0 = a.open;
+    return {
+      ...a,
+      ops: (s: CalcState, r: Solved, ctx: CalcContext) => { try { return ops0(clean(s), r, ctx); } catch { return []; } },
+      when: when0 ? (s: CalcState, ctx: CalcContext) => { try { return when0(clean(s), ctx); } catch { return false; } } : undefined,
+      label: typeof label0 === 'function' ? (s: CalcState, ctx: CalcContext) => { try { return label0(clean(s), ctx); } catch { return a.id; } } : label0,
+      open: typeof open0 === 'function' ? (s: CalcState, r: Solved, ctx: CalcContext) => { try { return open0(clean(s), r, ctx); } catch { return {}; } } : open0,
+    };
+  });
+  return d;
+}
