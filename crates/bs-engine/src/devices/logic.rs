@@ -13,7 +13,7 @@
 //! and lasts tpd, so Newton never sees a step.
 
 use crate::circuit::Part;
-use crate::device::{Device, DigitalValue, Edge, G2};
+use crate::device::{Cap2, Device, DigitalValue, Edge, G2};
 use crate::diag::Diag;
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 
@@ -48,6 +48,15 @@ pub struct Logic {
     t: f64,
     /// stored bit of jkff / tff / dlatch / srlatch (their outputs can differ from it: set and reset both active)
     mem: bool,
+    /// datasheet extras, all off until set: input thresholds (vil, vih; a bit between them keeps its last value), output
+    /// levels (vol, voh; None: 0 and vdd), the low-to-high and high-to-low delays, the input capacitance
+    th: Option<(f64, f64)>,
+    inb: Vec<bool>,
+    lv: Option<(f64, f64)>,
+    tplh: f64,
+    tphl: f64,
+    cin: f64,
+    capi: Vec<Cap2>,
 }
 
 impl Logic {
@@ -75,6 +84,12 @@ impl Logic {
             _ => (2, 1),
         };
         let tpd = p.num("tpd", 1e-8).max(1e-11);
+        let vdd = p.num("vdd", 5.0);
+        let th = (p.has("vil") || p.has("vih")).then(|| {
+            let (il, ih) = (p.num("vil", 0.5 * vdd), p.num("vih", 0.5 * vdd));
+            (il.min(ih), ih.max(il))
+        });
+        let lv = (p.has("voh") || p.has("vol")).then(|| (p.num("vol", 0.0), p.num("voh", vdd)));
         Logic {
             kind,
             ins: p.nets[..ni].to_vec(),
@@ -89,11 +104,46 @@ impl Logic {
             count: 0,
             t: 0.0,
             mem: false,
+            th,
+            inb: vec![false; ni],
+            lv,
+            tplh: p.num("tplh", tpd).max(1e-11),
+            tphl: p.num("tphl", tpd).max(1e-11),
+            cin: p.num("cin", 0.0).max(0.0),
+            capi: Vec::new(),
         }
     }
 
     fn bit(&self, x: &[f64], k: usize) -> bool {
-        x[self.ins[k]] > 0.5 * self.vdd
+        match self.th {
+            None => x[self.ins[k]] > 0.5 * self.vdd,
+            Some((il, ih)) => {
+                let v = x[self.ins[k]];
+                if v > ih {
+                    true
+                } else if v < il {
+                    false
+                } else {
+                    self.inb[k]
+                }
+            }
+        }
+    }
+
+    /// the voltage the input crossing is located at
+    fn vmid(&self) -> f64 {
+        match self.th {
+            None => 0.5 * self.vdd,
+            Some((il, ih)) => 0.5 * (il + ih),
+        }
+    }
+
+    /// output pin source voltage for an edge value 0..1
+    fn level(&self, e: f64) -> f64 {
+        match self.lv {
+            None => self.vdd * e,
+            Some((lo, hi)) => lo + (hi - lo) * e,
+        }
     }
 
     /// Desired outputs at solution x (clocked parts: given a rising edge flag).
@@ -171,7 +221,7 @@ impl Logic {
     /// Time of the input crossing that changed the outputs in the step `a.t_prev`..`a.t`, linear between the two
     /// points: the clock's on a rising edge, else the last input that crossed vdd/2 (`a.t` when none did).
     fn crossing(&self, a: &AcceptCtx, rising: bool) -> f64 {
-        let vth = 0.5 * self.vdd;
+        let vth = self.vmid();
         let at = |k: usize| -> Option<f64> {
             let n = self.ins[k];
             let (p, q) = (a.x_prev.get(n).copied()?, a.x[n]);
@@ -199,13 +249,19 @@ impl Device for Logic {
         for (k, &o) in self.outs.iter().enumerate() {
             self.g[k] = G2::new(s, o, 0);
         }
+        if self.cin > 0.0 {
+            self.capi = self.ins.iter().map(|&n| Cap2::new(s, n, 0)).collect();
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let g = 1.0 / self.rout;
         for k in 0..self.outs.len() {
-            let v = self.vdd * self.edges[k].value(cx.t);
+            let v = self.level(self.edges[k].value(cx.t));
             self.g[k].conductance(cx, g);
             self.g[k].current(cx, -g * v);
+        }
+        for c in &self.capi {
+            c.load(cx, self.cin);
         }
     }
     fn event(&self, a: &AcceptCtx) -> bool {
@@ -232,17 +288,25 @@ impl Device for Logic {
         let mut changed = false;
         // the edge starts tpd/2 after the input crossing, not after the accepted point that follows it (up to a step,
         // 1 ns at an event, later); never before the accepted point, whose solution used the old output
-        let mut delay = None;
+        let mut cross = None;
         for k in 0..self.state.len() {
             if a.dc {
                 changed |= self.state[k] != w[k];
                 self.state[k] = w[k];
-                self.edges[k] = Edge::new(w[k] as u8 as f64, self.tpd);
+                self.edges[k] = Edge::new(w[k] as u8 as f64, if w[k] { self.tplh } else { self.tphl });
             } else if w[k] != self.state[k] {
                 self.state[k] = w[k];
-                let d = *delay.get_or_insert_with(|| (self.crossing(a, rising) + 0.5 * self.tpd - a.t).max(0.0));
+                let tdir = if w[k] { self.tplh } else { self.tphl };
+                let c = *cross.get_or_insert_with(|| self.crossing(a, rising));
+                let d = (c + 0.5 * tdir - a.t).max(0.0);
                 self.edges[k].go_delayed(a.t, d, w[k] as u8 as f64);
+                self.edges[k].tr = tdir;
                 changed = true;
+            }
+        }
+        if self.th.is_some() {
+            for k in 0..self.inb.len() {
+                self.inb[k] = self.bit(a.x, k);
             }
         }
         changed
@@ -253,13 +317,16 @@ impl Device for Logic {
     fn next_breakpoint(&self, t: f64) -> f64 {
         self.edges.iter().map(|e| e.next_breakpoint(t)).fold(f64::INFINITY, f64::min)
     }
-    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
         let ni = self.ins.len();
         for o in out.iter_mut() {
             *o = 0.0;
         }
+        for (k, c) in self.capi.iter().enumerate() {
+            out[k] = c.current(st);
+        }
         for k in 0..self.outs.len() {
-            let v = self.vdd * self.edges[k].value(self.t);
+            let v = self.level(self.edges[k].value(self.t));
             out[ni + k] = (x[self.outs[k]] - v) / self.rout;
         }
     }
@@ -297,13 +364,23 @@ impl Device for Logic {
         }
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
-        self.vdd = p.num("vdd", 5.0);
-        self.tpd = p.num("tpd", 1e-8).max(1e-11);
-        // the output edges last tpd: a changed tpd must reach the edges already built
-        for e in self.edges.iter_mut() {
-            e.tr = self.tpd;
+        let n = Logic::new(p);
+        // a capacitor appearing or going needs a new setup
+        if (n.cin > 0.0) != (self.cin > 0.0) {
+            return Ok(false);
         }
-        self.rout = p.num("rout", 50.0).max(1e-3);
+        self.vdd = n.vdd;
+        self.tpd = n.tpd;
+        self.tplh = n.tplh;
+        self.tphl = n.tphl;
+        self.th = n.th;
+        self.lv = n.lv;
+        self.cin = n.cin;
+        // the output edges last tpd: a changed tpd must reach the edges already built
+        for (k, e) in self.edges.iter_mut().enumerate() {
+            e.tr = if self.state[k] { self.tplh } else { self.tphl };
+        }
+        self.rout = n.rout;
         Ok(true)
     }
 }

@@ -27,7 +27,7 @@ use crate::num::ClampF;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
-use crate::device::{Device, DigitalValue, Edge, FdBlock, G2};
+use crate::device::{Cap2, Device, DigitalValue, Edge, FdBlock, G2};
 use crate::diag::Diag;
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 use crate::num::{sigmoid, smax, smin};
@@ -85,7 +85,11 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
 
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
     Some(match kind {
-        "ldo" => vec![any("vset"), ge0("vdo"), gt0("ilim"), ge0("iq"), gt0("vref"), ge0("iadj"), ge0("ven_on"), ge0("psrr_db"), gt0("rout"), gt0("gm")],
+        "ldo" => vec![
+            any("vset"), ge0("vdo"), gt0("ilim"), ge0("iq"), gt0("vref"), ge0("iadj"), ge0("ven_on"), ge0("psrr_db"), gt0("rout"), gt0("gm"),
+            any("lnr"), any("vin_nom"), any("tc"), any("tc2"), range("temp", -273.0, 1000.0), range("tnom", -273.0, 1000.0), ge0("en"), ge0("en_fc"),
+            ge0("tss"), ge0("ifold"), gt0("fu"), gt0("rol"), gt0("fp2"),
+        ],
         "buckic" => vec![gt0("vref"), gt0("fsw"), gt0("ilim"), gt0("ron_hs"), gt0("ron_ls"), ge0("ss_time"), range("dmax", 0.05, 1.0), ge0("ven_on"), ge0("iq"), range("ripple", 0.0, 1.0), gt0("kp"), ge0("deadtime"), ge0("ilim_neg")],
         "loadsw" => vec![gt0("ron"), gt0("t_rise"), gt0("ilim"), gt0("k_ilim"), ge0("von"), ge0("iq"), range("qod", 0.0, 1.0), gt0("t_flt")],
         "ws2812" => vec![ge0("i_led"), gt0("t_th"), gt0("t_reset"), ge0("idd")],
@@ -141,21 +145,65 @@ struct LdoP {
     ilim: f64,
     iq: f64,
     iadj: f64,
+    /// datasheet extras, all off until the part sets them: line regulation (V per V around `vin_nom`), the temperature
+    /// factor of the set voltage, PSRR (the output follows the input ripple by this ratio), foldback current, and the
+    /// output-capacitor loop (fixed variants only: DC gain a0, poles fp1 and fp2, open-loop output resistance rol)
+    lnr: f64,
+    vin_nom: f64,
+    tf: f64,
+    psrr: Option<f64>,
+    ifold: Option<f64>,
+    lp: Option<LdoLoop>,
 }
 
-/// Node order: IN, OUT, REF (GND or ADJ), EN, PG (missing ones are 0).
-fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64]) {
+#[derive(Clone, Copy, Debug)]
+struct LdoLoop {
+    a0: f64,
+    fp1: f64,
+    fp2: f64,
+    rol: f64,
+}
+
+/// Node order: IN, OUT, REF (GND or ADJ), EN, PG (missing ones are 0), then the two loop pole nodes when there is a loop.
+/// `lp_in` is the low-passed input (NaN: none yet), `ss` the soft-start factor 0..1.
+fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64], lp_in: f64, ss: f64) {
     let (vin, vout, vref_n, ven, vpg) = (v[0], v[1], v[2], v[3], v[4]);
     let s = if p.neg { -1.0 } else { 1.0 };
     // work in "positive" coordinates for the negative regulator
     let (vin, vout, vr) = (s * vin, s * vout, s * vref_n);
-    let target = if p.adj { p.vref } else { p.vset };
+    let mut target = if p.adj { p.vref } else { p.vset };
+    if p.tf != 1.0 {
+        target *= p.tf;
+    }
+    if p.lnr != 0.0 {
+        target += p.lnr * (vin - vr - p.vin_nom);
+    }
+    if let Some(ps) = p.psrr {
+        if lp_in.is_finite() {
+            target += ps * ((vin - vr) - lp_in);
+        }
+    }
+    if ss != 1.0 {
+        target *= ss;
+    }
+    // foldback: the limit falls to `ifold` as the output falls to 0 V
+    let ilim = match p.ifold {
+        Some(f) if target > 0.0 => f + (p.ilim - f) * ((vout - vr) / target).clamp(0.0, 1.0),
+        _ => p.ilim,
+    };
+    let lpl = if v.len() > 5 { p.lp } else { None };
     let en = if p.has_en { sigmoid((ven - vref_n - p.ven_on) / 0.05) } else { 1.0 };
-    let w = 1e-4 * p.ilim;
+    let w = 1e-4 * ilim;
     // adj5: the pass current follows the ADJ error (the external divider closes the loop, as in the datasheet)
-    let ireg = if p.gadj { p.gm * (p.vref - (vpg - vref_n)) } else { (target - (vout - vr)) / p.rout };
+    let ireg = if p.gadj {
+        p.gm * (p.vref - (vpg - vref_n))
+    } else if let Some(l) = lpl {
+        (s * (v[6] - vref_n) - (vout - vr)) / l.rol
+    } else {
+        (target - (vout - vr)) / p.rout
+    };
     let ido = (vin - vout) / p.rdo;
-    let ip = smin(smin(ireg, ido, w), p.ilim, w);
+    let ip = smin(smin(ireg, ido, w), ilim, w);
     // the pass element only sources, but the error amplifier can pull OUT down by a small
     // isink (output stage / feedback divider): with no DC load (ceramic caps only, a common
     // board case) OUT stays in regulation with slope 1/rout instead of floating up on the
@@ -203,6 +251,15 @@ fn ldo_i(p: &LdoP, v: &[f64], i: &mut [f64]) {
     } else {
         i[4] = 0.0;
     }
+    if let Some(l) = lpl {
+        // the loop's error amplifier (two poles); the drive carries 1 + 1/a0 so the unloaded output is exactly the target
+        let (u1, u2) = (s * (v[5] - vref_n), s * (v[6] - vref_n));
+        let a = u1 - l.a0 * (target * (1.0 + 1.0 / l.a0) - (vout - vr));
+        let b = u2 - u1;
+        i[5] = s * a;
+        i[6] = s * b;
+        i[2] -= s * (a + b);
+    }
 }
 
 pub struct Ldo {
@@ -215,9 +272,40 @@ pub struct Ldo {
     nc: Option<(usize, usize, G2)>,
     v: [f64; 5],
     i: [f64; 5],
+    /// output noise density (V/rtHz) and its 1/f corner, soft-start time and the state it needs, the low-passed input
+    /// for PSRR (what the last solve used and the accepted time), the loop pole nodes and capacitors
+    en: f64,
+    en_fc: f64,
+    tss: f64,
+    t_on: f64,
+    was_on: bool,
+    lp_in: f64,
+    lp_solve: f64,
+    t_acc: f64,
+    p1: usize,
+    p2: usize,
+    cap1: Cap2,
+    cap2: Cap2,
 }
 
 impl Ldo {
+    fn fd_nodes(&self) -> Vec<usize> {
+        let mut n = self.nets.to_vec();
+        if self.p.lp.is_some() {
+            n.push(self.p1);
+            n.push(self.p2);
+        }
+        n
+    }
+    /// the soft-start factor at time t
+    fn ss(&self, t: f64) -> f64 {
+        if self.tss > 0.0 {
+            ((t - self.t_on) / self.tss).clamp(0.0, 1.0)
+        } else {
+            1.0
+        }
+    }
+
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         let var = p.variant.as_deref().unwrap_or("fixed3");
         if !LDO_VARIANTS.contains(&var) {
@@ -246,9 +334,50 @@ impl Ldo {
             ilim,
             iq: p.num("iq", 50e-6),
             iadj: p.num("iadj", 50e-6),
+            lnr: p.num("lnr", 0.0) * 1e-3,
+            vin_nom: p.num("vin_nom", p.num("vset", if var == "neg3" { 5.0 } else { 3.3 }).abs() + vdo + 1.0),
+            tf: {
+                let (tc, tc2) = (p.num("tc", 0.0), p.num("tc2", 0.0));
+                let dt = p.num("temp", 25.0) - p.num("tnom", 25.0);
+                if tc == 0.0 && tc2 == 0.0 { 1.0 } else { 1.0 + 1e-6 * (tc * dt + tc2 * dt * dt) }
+            },
+            psrr: p.has("psrr_db").then(|| 10f64.cr_powf(-p.num("psrr_db", 60.0) / 20.0)),
+            ifold: p.has("ifold").then(|| p.num("ifold", 0.0).max(0.0)),
+            lp: if p.has("fu") && !adj && !gadj {
+                let rout = p.num("rout", 0.02);
+                let rol = p.num("rol", 100.0).max(rout * 1.0001);
+                let a0 = (rol / rout - 1.0).max(1e-3);
+                let fu = p.num("fu", 1e6).max(1.0);
+                Some(LdoLoop { a0, fp1: fu / a0, fp2: p.num("fp2", 10.0 * fu).max(1.0), rol })
+            } else {
+                None
+            },
         };
         let nc = idx(names, "NC").filter(|&k| k < p.nets.len()).map(|k| (k, p.nets[k], G2::default()));
-        Ok(Box::new(Ldo { p: lp, pins, nets, fd: FdLim::default(), en_g: G2::default(), nc, v: [0.0; 5], i: [0.0; 5] }))
+        let (en, en_fc) = (p.num("en", 0.0).abs() * 1e-9, p.num("en_fc", 0.0).max(0.0));
+        let tss = p.num("tss", 0.0).max(0.0);
+        Ok(Box::new(Ldo {
+            p: lp,
+            pins,
+            nets,
+            fd: FdLim::default(),
+            en_g: G2::default(),
+            nc,
+            v: [0.0; 5],
+            i: [0.0; 5],
+            en,
+            en_fc,
+            tss,
+            t_on: f64::NEG_INFINITY,
+            was_on: false,
+            lp_in: f64::NAN,
+            lp_solve: f64::NAN,
+            t_acc: 0.0,
+            p1: 0,
+            p2: 0,
+            cap1: Cap2::default(),
+            cap2: Cap2::default(),
+        }))
     }
 }
 
@@ -256,7 +385,14 @@ impl Device for Ldo {
     fn setup(&mut self, s: &mut Setup) {
         // OUT - REF is step-limited: in current limit and in sink limit the output is flat
         // (1 uS), and Newton otherwise bounces between the two (+600 kV / -1 kV)
-        self.fd = FdLim::new(s, &self.nets, &[(1, 2), (0, 2)], 1.0);
+        if self.p.lp.is_some() {
+            self.p1 = s.internal("pole1");
+            self.p2 = s.internal("pole2");
+            self.cap1 = Cap2::new(s, self.p1, self.nets[2]);
+            self.cap2 = Cap2::new(s, self.p2, self.nets[2]);
+        }
+        let nodes = self.fd_nodes();
+        self.fd = FdLim::new(s, &nodes, &[(1, 2), (0, 2)], 1.0);
         // EN input: 1 Mohm to the reference so an open EN is defined (low)
         self.en_g = G2::new(s, self.nets[3], self.nets[2]);
         if let Some((_, n, g)) = self.nc.as_mut() {
@@ -265,7 +401,13 @@ impl Device for Ldo {
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let p = self.p;
-        self.fd.load(cx, |v, i| ldo_i(&p, v, i));
+        let (lp, ss) = (self.lp_in, self.ss(cx.t));
+        self.fd.load(cx, |v, i| ldo_i(&p, v, i, lp, ss));
+        if let Some(l) = p.lp {
+            let tp = 2.0 * std::f64::consts::PI;
+            self.cap1.load(cx, 1.0 / (tp * l.fp1));
+            self.cap2.load(cx, 1.0 / (tp * l.fp2));
+        }
         if self.p.has_en {
             self.en_g.conductance(cx, 1e-6);
         }
@@ -273,13 +415,55 @@ impl Device for Ldo {
             g.conductance(cx, 1e-9);
         }
     }
-    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
-        let mut v = [0.0; 5];
-        let mut i = [0.0; 5];
-        for k in 0..5 {
-            v[k] = x[self.nets[k]];
+    fn noise(&self, _x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        if self.en > 0.0 && !self.p.gadj {
+            // the output's voltage noise as a current across the output resistance (with the loop: into pole 1)
+            let (a, k) = match self.p.lp {
+                Some(l) => (self.p1, l.a0),
+                None => (self.nets[1], 1.0 / self.p.rout),
+            };
+            let w = (self.en * k) * (self.en * k);
+            out.push(crate::noise::NoiseSrc { name: "vldo", a, b: self.nets[2], white: w, flicker: w * self.en_fc, fexp: 1.0 });
         }
-        ldo_i(&self.p, &v, &mut i);
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        let s = if self.p.neg { -1.0 } else { 1.0 };
+        let vin = s * (a.x[self.nets[0]] - a.x[self.nets[2]]);
+        self.lp_solve = self.lp_in;
+        self.t_acc = a.t;
+        if self.tss > 0.0 {
+            // a soft start counts from the moment the input first comes up
+            let up = vin >= 1.0;
+            if a.dc {
+                self.t_on = f64::NEG_INFINITY;
+            } else if up && !self.was_on {
+                self.t_on = a.t;
+            }
+            self.was_on = up;
+        }
+        if self.p.psrr.is_some() {
+            if a.dc || !self.lp_in.is_finite() {
+                self.lp_in = vin;
+            } else {
+                let k = ((a.t - a.t_prev) / 1e-3).min(1.0);
+                self.lp_in += (vin - self.lp_in) * k;
+            }
+        }
+        false
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        let nodes = self.fd_nodes();
+        let mut v = [0.0; 7];
+        let mut i = [0.0; 7];
+        for (k, &n) in nodes.iter().enumerate() {
+            v[k] = x[n];
+        }
+        ldo_i(&self.p, &v[..nodes.len()], &mut i[..nodes.len()], self.lp_solve, self.ss(self.t_acc));
+        if nodes.len() > 5 {
+            // the pole nodes' current returns through REF inside the part
+            let s = if self.p.neg { -1.0 } else { 1.0 };
+            i[2] += s * (i[5] * s + i[6] * s);
+        }
         for v in out.iter_mut() {
             *v = 0.0;
         }

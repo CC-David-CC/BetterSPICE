@@ -64,7 +64,61 @@ fn leaks(s: &mut Setup, ins: &[usize], gnd: usize) -> Vec<Leak> {
 
 // ================================================================ adc
 
+/// Static errors of a converter (`ofs_lsb`, `gain_err`, `inl`, `inl_curve`, `dnl`), all off until the part sets one: the
+/// transfer in LSB becomes code (1 + gain) + offset + INL(code / full scale) + DNL(code). INL is a sine bow of `inl` LSB peak
+/// plus the stored curve ([code / full scale, LSB] points); DNL is a fixed pseudo-random code error of at most `dnl` / 2
+/// LSB either way (so a step between two codes is off by at most `dnl`). Deterministic: the same codes give the same errors.
+#[derive(Clone, Debug)]
+pub struct StaticErr {
+    off: f64,
+    gain: f64,
+    inl: f64,
+    curve: Option<crate::devices::curve::Curve>,
+    dnl: f64,
+}
+
+impl StaticErr {
+    pub fn read(p: &Part) -> Option<StaticErr> {
+        if !["ofs_lsb", "gain_err", "inl", "inl_curve", "dnl"].iter().any(|k| p.has(k)) {
+            return None;
+        }
+        Some(StaticErr {
+            off: p.num("ofs_lsb", 0.0),
+            gain: p.num("gain_err", 0.0) * 0.01,
+            inl: p.num("inl", 0.0),
+            curve: crate::devices::curve::Curve::read(p, "inl_curve"),
+            dnl: p.num("dnl", 0.0).abs(),
+        })
+    }
+    /// INL plus the DNL error at a code and its fraction of full scale, in LSB
+    fn shape(&self, code: f64, frac: f64) -> f64 {
+        let mut e = 0.0;
+        if self.inl != 0.0 {
+            e += self.inl * (std::f64::consts::PI * frac.clamp(0.0, 1.0)).cr_sin();
+        }
+        if let Some(c) = &self.curve {
+            e += c.at(frac.clamp(0.0, 1.0));
+        }
+        if self.dnl != 0.0 {
+            // a fixed hash of the code, in -1 .. 1
+            let h = (code * 12.9898 + 78.233).cr_sin() * 43758.5453;
+            e += 0.5 * self.dnl * (2.0 * (h - h.floor()) - 1.0);
+        }
+        e
+    }
+    /// ADC: the input in LSB (`x`, ideal v / LSB) as the converter sees it, before rounding
+    fn adc(&self, x: f64, n_codes: f64) -> f64 {
+        let y = x * (1.0 + self.gain) + self.off;
+        y + self.shape(y.round(), x / n_codes)
+    }
+    /// DAC: the output in LSB for a code
+    fn dac(&self, code: f64, n_codes: f64) -> f64 {
+        code * (1.0 + self.gain) + self.off + self.shape(code, code / n_codes)
+    }
+}
+
 pub struct Adc {
+    err: Option<StaticErr>,
     ain: usize,
     clk: usize,
     gnd: usize,
@@ -107,6 +161,7 @@ impl Adc {
         let gnd = p.nets[bits as usize + 2];
         let outs = (0..bits as usize).map(|k| LvlOut::new(p.nets[2 + k], gnd, io.rout, io.tr)).collect();
         Ok(Adc {
+            err: StaticErr::read(p),
             ain: p.nets[0],
             clk: p.nets[1],
             gnd,
@@ -141,7 +196,10 @@ impl Adc {
     /// Mid-tread quantizer: LSB = vref / 2^bits, code = floor(v / LSB + 1/2).
     fn quantize(&self, v: f64) -> u64 {
         let lsb = self.vref / (self.max_code() as f64 + 1.0);
-        let c = (v / lsb + 0.5).floor();
+        let c = match &self.err {
+            Some(e) => (e.adc(v / lsb, self.max_code() as f64 + 1.0) + 0.5).floor(),
+            None => (v / lsb + 0.5).floor(),
+        };
         c.clampf(0.0, self.max_code() as f64) as u64
     }
     fn tick_period(&self) -> f64 {
@@ -167,7 +225,13 @@ impl Adc {
         self.vin = v;
         if self.sd {
             // first-order modulator, sinc1 decimation over osr ticks
-            let u = (v / self.vref).clamp(0.0, 1.0);
+            let u = match &self.err {
+                Some(e) => {
+                    let n = self.max_code() as f64 + 1.0;
+                    (e.adc(v / self.vref * n, n) / n).clamp(0.0, 1.0)
+                }
+                None => (v / self.vref).clamp(0.0, 1.0),
+            };
             self.integ += u - self.bit as u8 as f64;
             self.bit = self.integ > 0.0;
             self.ones += self.bit as u32;
@@ -301,6 +365,7 @@ impl Device for Adc {
 // ================================================================ dac
 
 pub struct Dac {
+    err: Option<StaticErr>,
     ins: Vec<usize>,
     out: LvlOut,
     gnd: usize,
@@ -324,7 +389,8 @@ impl Dac {
         }
         let io = Io::new(p);
         let gnd = p.nets[bits + 1];
-        Ok(Dac {
+        let mut d = Dac {
+            err: StaticErr::read(p),
             ins: p.nets[..bits].to_vec(),
             out: LvlOut::new(p.nets[bits], gnd, p.num("rout", 1.0), p.num("tsettle", 1e-6)),
             gnd,
@@ -334,10 +400,22 @@ impl Dac {
             lk: Vec::new(),
             code: 0,
             t: 0.0,
-        })
+        };
+        if d.err.is_some() {
+            // a converter with an offset starts at the level of code 0, not at 0 V
+            let lv = d.level(0);
+            d.out.hold(lv);
+        }
+        Ok(d)
     }
     fn level(&self, code: u64) -> f64 {
-        code as f64 * self.vref / 2f64.cr_powi(self.bits as i32)
+        match &self.err {
+            None => code as f64 * self.vref / 2f64.cr_powi(self.bits as i32),
+            Some(e) => {
+                let n = 2f64.cr_powi(self.bits as i32);
+                e.dac(code as f64, n) * self.vref / n
+            }
+        }
     }
 }
 

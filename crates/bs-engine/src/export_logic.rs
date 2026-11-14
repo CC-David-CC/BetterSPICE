@@ -191,6 +191,12 @@ pub(crate) fn export(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String, mo
             ff_model(models, "ff", "d_tff", half - 2.0 * EPS, false);
         }
     }
+    // input capacitance (the engine puts it from each input to ground)
+    if p.num("cin", 0.0) > 0.0 {
+        for k in 0..ni {
+            out.push_str(&format!("{}_CI{k} {} 0 {}\n", elem(id, 'C'), n(k), num(p.num("cin", 0.0))));
+        }
+    }
     // digital -> 0..1 ramp over tpd -> smoothstep to 0..vdd -> rout -> pin
     let douts: Vec<String> = (0..no).map(o).collect();
     let us: Vec<String> = (0..no).map(|k| d(&format!("u{k}"))).collect();
@@ -200,7 +206,13 @@ pub(crate) fn export(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String, mo
         let pin = n(ni + k);
         let v = d(&format!("v{k}"));
         let u = format!("min(max(V({}), 0), 1)", us[k]);
-        out.push_str(&format!("{}_O{k} {v} 0 V = {}*({u})*({u})*(3 - 2*({u}))\n", elem(id, 'B'), num(vdd)));
+        // output levels vol / voh (0 and vdd unless the part sets them)
+        let (vol, voh) = if p.has("voh") || p.has("vol") { (p.num("vol", 0.0), p.num("voh", vdd)) } else { (0.0, vdd) };
+        if vol == 0.0 {
+            out.push_str(&format!("{}_O{k} {v} 0 V = {}*({u})*({u})*(3 - 2*({u}))\n", elem(id, 'B'), num(voh)));
+        } else {
+            out.push_str(&format!("{}_O{k} {v} 0 V = {} + {}*({u})*({u})*(3 - 2*({u}))\n", elem(id, 'B'), num(vol), num(voh - vol)));
+        }
         out.push_str(&format!("{}_O{k} {v} {pin} {}\n", elem(id, 'R'), num(rout)));
     }
 }

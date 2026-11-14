@@ -73,7 +73,8 @@ pub fn tol_key(kind: &str) -> Option<&'static str> {
         "res" => Some("r"),
         "cap" => Some("c"),
         "ind" => Some("l"),
-        "vdc" | "battery" => Some("v"),
+        "vdc" | "battery" | "vref" => Some("v"),
+        "ldo" => Some("vset"),
         "idc" => Some("i"),
         _ => None,
     }

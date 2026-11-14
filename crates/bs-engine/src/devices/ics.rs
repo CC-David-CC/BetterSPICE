@@ -8,8 +8,31 @@ use crate::device::{Cap2, Device, DigitalValue, Edge, FdBlock, G2};
 use crate::diag::Diag;
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 use crate::num::{pos, powered, sclamp, sigmoid, smax, smin, softplus};
+use crate::devices::curve::Curve;
 
 // ---------------------------------------------------------------- opamp
+
+/// The datasheet parameters beyond the macromodel's gain, bandwidth, slew rate and swing; every one is off (and the
+/// model is the plain macromodel, bit for bit) until the part sets it.
+#[derive(Clone, Copy, Default)]
+struct OpampX {
+    /// input bias current (into each input) and offset between the two: in+ takes ib + ios / 2, in- ib - ios / 2
+    ibp: f64,
+    ibn: f64,
+    /// 10^(-CMRR/20) (offset per volt of input common mode from mid-supply) and 10^(-PSRR/20) per volt of supply from `vs_nom`
+    cm: f64,
+    ps: f64,
+    vs_nom: f64,
+    /// output short-circuit current (infinite: none)
+    isc: f64,
+    /// input common-mode range, distance from each rail (None: rail to rail)
+    icmr_hi: Option<f64>,
+    icmr_lo: Option<f64>,
+    /// noise: white voltage density (V/rtHz), its 1/f corner (Hz), current density per input (A/rtHz)
+    en: f64,
+    en_fc: f64,
+    inn: f64,
+}
 
 /// Op-amp macromodel: slew-limited transconductance into a dominant-pole
 /// node (gain, gbw, slew), anti-windup clamp, output clamped smoothly to the
@@ -18,17 +41,27 @@ use crate::num::{pos, powered, sclamp, sigmoid, smax, smin, softplus};
 pub struct Opamp {
     pins: Vec<usize>,
     ni: usize,
+    /// second pole node (the phase margin, parameter `pm`) and the capacitors on the inputs (`cin`)
+    ni2: usize,
+    two: bool,
+    fp2: f64,
+    cin: f64,
     gain: f64,
     vos: f64,
-    rail: f64,
+    rail_hi: f64,
+    rail_lo: f64,
     iq: f64,
     rout: f64,
     cpole: f64,
     ilim: f64,
     rails_internal: bool,
     sd: bool,
+    x: Option<OpampX>,
     fd: FdBlock,
     cap: Cap2,
+    cap2: Cap2,
+    cin_p: Cap2,
+    cin_n: Cap2,
 }
 
 impl Opamp {
@@ -37,38 +70,97 @@ impl Opamp {
         let gbw = p.num("gbw", 1e6);
         let slew = p.num("slew", 1e6);
         let cpole = gain / (2.0 * std::f64::consts::PI * gbw);
+        let mut vos = p.num("vos", 0.0);
+        if p.has("vos_tc") {
+            vos += p.num("vos_tc", 0.0) * 1e-6 * (p.num("temp", 25.0) - p.num("tnom", 25.0));
+        }
+        let rail = p.num("rail", 0.0);
+        let any_x = ["ib", "ios", "cmrr_db", "psrr_db", "isc", "icmr_hi", "icmr_lo", "en", "inoise"].iter().any(|k| p.has(k));
+        let x = if any_x {
+            let (ib, ios) = (p.num("ib", 0.0), p.num("ios", 0.0));
+            let db = |k: &str| if p.has(k) { 10f64.cr_powf(-p.num(k, 0.0) / 20.0) } else { 0.0 };
+            Some(OpampX {
+                ibp: ib + 0.5 * ios,
+                ibn: ib - 0.5 * ios,
+                cm: db("cmrr_db"),
+                ps: db("psrr_db"),
+                vs_nom: p.num("vs_nom", 5.0),
+                isc: if p.has("isc") { p.num("isc", f64::INFINITY).max(1e-9) } else { f64::INFINITY },
+                icmr_hi: p.has("icmr_hi").then(|| p.num("icmr_hi", 0.0)),
+                icmr_lo: p.has("icmr_lo").then(|| p.num("icmr_lo", 0.0)),
+                en: p.num("en", 0.0).abs() * 1e-9,
+                en_fc: p.num("en_fc", 0.0).max(0.0),
+                inn: p.num("inoise", 0.0).abs() * 1e-12,
+            })
+        } else {
+            None
+        };
+        // second pole from the phase margin: a unity-gain buffer pole at gbw / tan(90 - PM), so the loop of a follower
+        // has PM degrees at the unity-gain crossing (a single pole is 90)
+        let pm = p.num("pm", 90.0);
+        let two = p.has("pm") && pm > 0.0 && pm < 89.9;
+        let fp2 = if two { gbw / (90.0 - pm).to_radians().cr_tan() } else { 0.0 };
         Opamp {
             pins: p.nets.clone(),
             ni: 0,
+            ni2: 0,
+            two,
+            fp2,
+            cin: if p.has("cin") { p.num("cin", 0.0).max(0.0) } else { 0.0 },
             gain,
-            vos: p.num("vos", 0.0),
-            rail: p.num("rail", 0.0),
+            vos,
+            rail_hi: if p.has("rail_hi") { p.num("rail_hi", rail) } else { rail },
+            rail_lo: if p.has("rail_lo") { p.num("rail_lo", rail) } else { rail },
             iq: p.num("iq", 1e-3),
             rout: p.num("rout", 50.0).max(1e-3),
             cpole,
             ilim: slew * cpole,
             rails_internal: p.nets.len() < 5,
             sd: p.variant.as_deref() == Some("sd") && p.nets.len() >= 6,
+            x,
             fd: FdBlock::default(),
             cap: Cap2::default(),
+            cap2: Cap2::default(),
+            cin_p: Cap2::default(),
+            cin_n: Cap2::default(),
         }
     }
 
-    /// Currents into [in+, in-, out, v+, v-, (en), ni] for voltages v (same order).
+    /// Currents into [in+, in-, out, v+, v-, (en), ni, (ni2)] for voltages v (same order).
     fn currents(&self, v: &[f64], i: &mut [f64]) {
         let (vp, vn, vo) = (v[0], v[1], v[2]);
         let (vpos, vneg) = if self.rails_internal { (15.0, -15.0) } else { (v[3], v[4]) };
-        let k = v.len() - 1; // ni
+        let k = if self.two { v.len() - 2 } else { v.len() - 1 }; // ni
         let vni = v[k];
-        let vd = vp - vn + self.vos;
+        let mut vd = vp - vn + self.vos;
+        let mut gate = 1.0;
+        if let Some(x) = &self.x {
+            if x.cm != 0.0 {
+                vd += (0.5 * (vp + vn) - 0.5 * (vpos + vneg)) * x.cm;
+            }
+            if x.ps != 0.0 && !self.rails_internal {
+                vd += (vpos - vneg - x.vs_nom) * x.ps;
+            }
+            // input stage out of its common-mode range: the gain collapses
+            let vcm = 0.5 * (vp + vn);
+            if let Some(h) = x.icmr_hi {
+                gate *= sigmoid((vpos - h - vcm) / 0.05);
+            }
+            if let Some(l) = x.icmr_lo {
+                gate *= sigmoid((vcm - vneg - l) / 0.05);
+            }
+        }
         // input stage: slew-limited gm into the pole node (R = 1 ohm)
         // (the stage's current limit is the pole node's swing limit too, as the node has 1 ohm: a low gain beside a small
         // slew/gbw (gain 10, gbw 1 MHz, slew 1 V/us: 1.6 V) kept the output far below the rails, so the limit is raised
         // to what reaches them; that part then slews faster than its slew spec)
         let ilim = self.ilim.max(1.05 * vpos.abs().max(vneg.abs()));
-        let drive = ilim * (self.gain * vd / ilim).cr_tanh();
-        let hi = vpos - self.rail;
-        let lo = vneg + self.rail;
+        let mut drive = ilim * (self.gain * vd / ilim).cr_tanh();
+        if gate != 1.0 {
+            drive *= gate;
+        }
+        let hi = vpos - self.rail_hi;
+        let lo = vneg + self.rail_lo;
         // anti-windup: strong soft clamp a little beyond the output range (0.2 V out, 10 mV knee: its tail inside the
         // range is e^-20 of full drive; 0.1 V / 20 mV leaked ~0.5 mV of input error near the rails)
         let s = 0.01;
@@ -78,8 +170,9 @@ impl Opamp {
         // output stage
         // the output rounds into its swing limit over half the rail headroom (1 mV for a rail-to-rail part, at most
         // 2 % of the supply span): a fixed 2 % (100 mV on 5 V) kept a TLV906x buffer of 8 mV at 26 mV
-        let w = (0.5 * self.rail).clampf(1e-3, 0.02 * (hi - lo).abs().max(0.1));
-        let vt = sclamp(vni, lo, hi, w);
+        let w = (0.5 * 0.5 * (self.rail_hi + self.rail_lo)).clampf(1e-3, 0.02 * (hi - lo).abs().max(0.1));
+        let vout_stage = if self.two { v[k + 1] } else { vni };
+        let vt = sclamp(vout_stage, lo, hi, w);
         let mut g = 1.0 / self.rout;
         if self.sd {
             let ven = v[5];
@@ -87,10 +180,25 @@ impl Opamp {
             g += 1e-9;
             i[5] = 0.0;
         }
-        let iout = g * (vo - vt); // into the out pin
+        let mut iout = g * (vo - vt); // into the out pin
+        if let Some(x) = &self.x {
+            if x.isc.is_finite() {
+                let r = iout / x.isc;
+                iout /= (1.0 + r * r * r * r).sqrt().sqrt();
+            }
+        }
         i[2] = iout;
         i[0] = 0.0;
         i[1] = 0.0;
+        if self.two {
+            i[k + 1] = v[k + 1] - vni;
+        }
+        let mut ibsum = 0.0;
+        if let Some(x) = &self.x {
+            i[0] = x.ibp;
+            i[1] = x.ibn;
+            ibsum = x.ibp + x.ibn;
+        }
         if !self.rails_internal {
             let isrc = -iout;
             let wq = 1e-6;
@@ -99,6 +207,10 @@ impl Opamp {
             let up = pos(isrc, wq);
             i[3] = iq + up;
             i[4] = -(iq + up - isrc);
+            if ibsum != 0.0 {
+                // the bias currents flow in at the inputs and out of the negative rail
+                i[4] -= ibsum;
+            }
         }
     }
 
@@ -108,16 +220,38 @@ impl Opamp {
             n.push(self.pins[5]);
         }
         n.push(self.ni);
+        if self.two {
+            n.push(self.ni2);
+        }
         n
+    }
+    /// the negative-rail node the input capacitors return to (ground for a 3-pin part)
+    fn vneg_node(&self) -> usize {
+        if self.rails_internal {
+            0
+        } else {
+            self.pins[4]
+        }
     }
 }
 
 impl Device for Opamp {
     fn setup(&mut self, s: &mut Setup) {
         self.ni = s.internal("pole");
+        if self.two {
+            self.ni2 = s.internal("pole2");
+        }
         let nodes = self.block_nodes();
         self.fd = FdBlock::new(s, &nodes);
         self.cap = Cap2::new(s, self.ni, 0);
+        if self.two {
+            self.cap2 = Cap2::new(s, self.ni2, 0);
+        }
+        if self.cin > 0.0 {
+            let vn = self.vneg_node();
+            self.cin_p = Cap2::new(s, self.pins[0], vn);
+            self.cin_n = Cap2::new(s, self.pins[1], vn);
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let mut fd = std::mem::take(&mut self.fd);
@@ -126,19 +260,38 @@ impl Device for Opamp {
         self.fd = fd;
         // tiny input conductance keeps the inputs defined
         self.cap.load(cx, self.cpole);
+        if self.two {
+            self.cap2.load(cx, 1.0 / (2.0 * std::f64::consts::PI * self.fp2));
+        }
+        if self.cin > 0.0 {
+            self.cin_p.load(cx, self.cin);
+            self.cin_n.load(cx, self.cin);
+        }
     }
     fn noise(&self, _x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
         // the pole node's 1 ohm (the SPICE export's R..._pole): the model's only noisy element
         out.push(crate::noise::NoiseSrc::thermal("pole", self.ni, 0, 1.0, crate::noise::T_NOM));
+        if let Some(x) = &self.x {
+            // input-referred voltage noise: gain times it as a current into the 1 ohm pole node
+            if x.en > 0.0 {
+                let w = (self.gain * x.en) * (self.gain * x.en);
+                out.push(crate::noise::NoiseSrc { name: "en", a: self.ni, b: 0, white: w, flicker: w * x.en_fc, fexp: 1.0 });
+            }
+            if x.inn > 0.0 {
+                let w = x.inn * x.inn;
+                out.push(crate::noise::NoiseSrc { name: "inp", a: self.pins[0], b: 0, white: w, flicker: 0.0, fexp: 1.0 });
+                out.push(crate::noise::NoiseSrc { name: "inn", a: self.pins[1], b: 0, white: w, flicker: 0.0, fexp: 1.0 });
+            }
+        }
     }
-    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
         let nodes = self.block_nodes();
-        let mut vb = [0.0; 8];
+        let mut vb = [0.0; 9];
         for (k, &n) in nodes.iter().enumerate() {
             vb[k] = x[n];
         }
         let v = &vb[..nodes.len()];
-        let mut ib = [0.0; 8];
+        let mut ib = [0.0; 9];
         let i = &mut ib[..nodes.len()];
         self.currents(v, i);
         for o in out.iter_mut() {
@@ -149,15 +302,24 @@ impl Device for Opamp {
         if self.sd {
             out[5] = 0.0;
         }
+        if self.cin > 0.0 {
+            // the input capacitors' charging current flows in at the input and out of the negative rail
+            let (cp, cn) = (self.cin_p.current(st), self.cin_n.current(st));
+            out[0] += cp;
+            out[1] += cn;
+            if !self.rails_internal {
+                out[4] -= cp + cn;
+            }
+        }
         // 3-pin: the output current comes from the internal +-15 V rails;
         // Frame::internal_i reports it (pins do not sum to zero by design).
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let n = Opamp::new(p);
-        if n.rails_internal != self.rails_internal || n.sd != self.sd {
+        if n.rails_internal != self.rails_internal || n.sd != self.sd || n.two != self.two || (n.cin > 0.0) != (self.cin > 0.0) {
             return Ok(false);
         }
-        *self = Opamp { ni: self.ni, fd: std::mem::take(&mut self.fd), cap: self.cap, ..n };
+        *self = Opamp { ni: self.ni, ni2: self.ni2, fd: std::mem::take(&mut self.fd), cap: self.cap, cap2: self.cap2, cin_p: self.cin_p, cin_n: self.cin_n, ..n };
         Ok(true)
     }
 }
@@ -168,6 +330,15 @@ pub struct Comparator {
     n: [usize; 5],
     hyst: f64,
     tpd: f64,
+    /// falling-output transition time (rising uses `tpd`), input offset, output resistance, supply current, input bias
+    tpd_f: f64,
+    /// propagation delay against input overdrive (`tpd_od`, points of [V, s], log axes): the output starts to move that
+    /// long after the input crosses
+    tpd_od: Option<Curve>,
+    vos: f64,
+    rout: f64,
+    iq: f64,
+    ib: f64,
     od: bool,
     high: bool,
     edge: Edge,
@@ -183,6 +354,13 @@ impl Comparator {
             n: [p.nets[0], p.nets[1], p.nets[2], p.nets[3], p.nets[4]],
             hyst: p.num("hyst", 0.0),
             tpd,
+            tpd_f: p.num("tpd_f", tpd).max(1e-10),
+            tpd_od: Curve::read_axes(p, "tpd_od", true, true),
+            vos: p.num("vos", 0.0)
+                + if p.has("vos_tc") { p.num("vos_tc", 0.0) * 1e-6 * (p.num("temp", 25.0) - p.num("tnom", 25.0)) } else { 0.0 },
+            rout: p.num("rout", 10.0).max(1e-3),
+            iq: p.num("iq", 1e-4),
+            ib: p.num("ib", 0.0),
             od: p.num("opendrain", 0.0) != 0.0,
             high: false,
             edge: Edge::new(0.0, tpd),
@@ -191,7 +369,10 @@ impl Comparator {
         }
     }
     fn want(&self, x: &[f64]) -> bool {
-        let vd = x[self.n[0]] - x[self.n[1]];
+        let mut vd = x[self.n[0]] - x[self.n[1]];
+        if self.vos != 0.0 {
+            vd += self.vos;
+        }
         if self.high {
             vd > -0.5 * self.hyst
         } else {
@@ -200,7 +381,7 @@ impl Comparator {
     }
     fn currents(&self, s: f64, v: &[f64], i: &mut [f64]) {
         let (vo, vpos, vneg) = (v[2], v[3], v[4]);
-        let rout = 10.0;
+        let rout = self.rout;
         let iout = if self.od {
             let g = (1.0 - s) / rout + 1e-9;
             g * (vo - vneg)
@@ -212,10 +393,16 @@ impl Comparator {
         i[1] = 0.0;
         i[2] = iout;
         let isrc = -iout;
-        let iq = 1e-4 * powered(vpos - vneg, 1.5, 1.0);
+        let iq = self.iq * powered(vpos - vneg, 1.5, 1.0);
         let up = pos(isrc, 1e-6);
         i[3] = iq + up;
         i[4] = -(iq + up - isrc);
+        if self.ib != 0.0 {
+            // input bias current: in at each input, out of the negative supply
+            i[0] = self.ib;
+            i[1] = self.ib;
+            i[4] -= 2.0 * self.ib;
+        }
     }
 }
 
@@ -241,7 +428,16 @@ impl Device for Comparator {
             if a.dc {
                 self.edge = Edge::new(w as u8 as f64, self.tpd);
             } else {
-                self.edge.go(a.t, w as u8 as f64);
+                match &self.tpd_od {
+                    Some(c) => {
+                        let vd = a.x[self.n[0]] - a.x[self.n[1]] + self.vos;
+                        let ov = if w { vd - 0.5 * self.hyst } else { -0.5 * self.hyst - vd };
+                        self.edge.go_delayed(a.t, c.at(ov.max(1e-6)), w as u8 as f64);
+                    }
+                    None => self.edge.go(a.t, w as u8 as f64),
+                }
+                // the rising and the falling output may take different times
+                self.edge.tr = if w { self.tpd } else { self.tpd_f };
             }
             return true;
         }
@@ -274,70 +470,285 @@ impl Device for Comparator {
 
 // ---------------------------------------------------------------- vref
 
+/// Output-stage current limit (source and sink): the same smooth limiter as the power blocks, x / (1 + (x / lim)^4)^(1/4).
+fn soft_limit(x: f64, lim: f64) -> f64 {
+    let r = x / lim;
+    x / (1.0 + r * r * r * r).sqrt().sqrt()
+}
+
+/// The buffer loop of a series reference (parameter `fu` set): an error amplifier of DC gain `a0` with a first pole at
+/// `fp1`, a unity-gain second pole at `fp2` and an output stage of open-loop resistance `rol`. With a load capacitor on
+/// the output the loop gain is `a0 / ((1 + s/wp1) (1 + s/wp2) (1 + s rol C))`, the textbook reference that rings or
+/// oscillates for some capacitor values and an ESR that is too low.
+#[derive(Clone, Copy)]
+struct VrefLoop {
+    a0: f64,
+    fp1: f64,
+    fp2: f64,
+    rol: f64,
+}
+
 pub struct Vref {
     n: Vec<usize>,
     v: f64,
     rout: f64,
     shunt: bool,
+    /// temperature factor 1 + tc dT + tc2 dT^2 (exactly 1 when no tempco is set)
+    tf: f64,
+    /// output current limit (series output, shunt cathode), infinite when not set
+    ilim: f64,
+    /// output noise: white density (V/rtHz) and the corner where the 1/f part equals it
+    en: f64,
+    en_fc: f64,
+    lp: Option<VrefLoop>,
+    /// output voltage against temperature (`vt_curve`, points of [degC, V]): scales the voltage by curve(temp) / curve(tnom)
+    vt: Option<Curve>,
+    /// shunt: transconductance (A/V), ref-pin current, minimum cathode-anode voltage, poles of the gm stage (0: none)
+    gm: f64,
+    /// shunt: the cathode current where regulation is complete (the knee of the error amplifier's current, `ikmin`)
+    ikmin: f64,
+    iref: f64,
+    vkmin: f64,
+    fgm: f64,
+    fgm2: f64,
+    p1: usize,
+    p2: usize,
     g: G2,
     fd: FdBlock,
+    cap1: Cap2,
+    cap2: Cap2,
 }
 
 impl Vref {
     pub fn new(p: &Part) -> Vref {
-        let shunt = p.variant.as_deref() == Some("shunt");
-        Vref { n: p.nets.clone(), v: p.num("v", 2.5), rout: p.num("rout", 0.1).max(1e-6), shunt, g: G2::default(), fd: FdBlock::default() }
+        let mut r = Vref {
+            n: p.nets.clone(),
+            v: 2.5,
+            rout: 0.1,
+            shunt: p.variant.as_deref() == Some("shunt"),
+            tf: 1.0,
+            ilim: f64::INFINITY,
+            en: 0.0,
+            en_fc: 0.0,
+            lp: None,
+            vt: None,
+            gm: 50.0,
+            ikmin: 1e-5,
+            iref: 0.0,
+            vkmin: 1.0,
+            fgm: 0.0,
+            fgm2: 0.0,
+            p1: 0,
+            p2: 0,
+            g: G2::default(),
+            fd: FdBlock::default(),
+            cap1: Cap2::default(),
+            cap2: Cap2::default(),
+        };
+        r.read(p);
+        r
     }
-    /// shunt (TL431 style): cathode, anode, ref. Current cathode -> anode.
+    /// Read the parameters (new and update): every extra is off unless the part sets it.
+    fn read(&mut self, p: &Part) {
+        self.v = p.num("v", 2.5);
+        self.rout = p.num("rout", 0.1).max(1e-6);
+        let (tc, tc2) = (p.num("tc", 0.0), p.num("tc2", 0.0));
+        let dt = p.num("temp", 25.0) - p.num("tnom", 25.0);
+        self.tf = if tc == 0.0 && tc2 == 0.0 { 1.0 } else { 1.0 + 1e-6 * (tc * dt + tc2 * dt * dt) };
+        self.vt = Curve::read(p, "vt_curve");
+        if let Some(c) = &self.vt {
+            let (a, b) = (c.at(p.num("temp", 25.0)), c.at(p.num("tnom", 25.0)));
+            if b != 0.0 && a.is_finite() && b.is_finite() {
+                self.tf *= a / b;
+            }
+        }
+        self.ilim = if p.has("ilim") { p.num("ilim", f64::INFINITY).max(1e-12) } else { f64::INFINITY };
+        self.en = p.num("en", 0.0).abs() * 1e-9;
+        self.en_fc = p.num("en_fc", 0.0).max(0.0);
+        if self.shunt {
+            self.gm = if p.has("zka") { 1.0 / p.num("zka", 0.02).max(1e-9) } else { 50.0 };
+            self.ikmin = p.num("ikmin", 1e-5).max(1e-12);
+            self.iref = p.num("iref", 0.0);
+            self.vkmin = p.num("vkmin", 1.0);
+            self.fgm = if p.has("fgm") { p.num("fgm", 1e6).max(1.0) } else { 0.0 };
+            self.fgm2 = p.num("fp2", 1e7).max(1.0);
+        } else {
+            self.lp = if p.has("fu") {
+                let rol = p.num("rol", 100.0).max(self.rout * 1.0001);
+                let a0 = (rol / self.rout - 1.0).max(1e-3);
+                let fu = p.num("fu", 1e6).max(1.0);
+                Some(VrefLoop { a0, fp1: fu / a0, fp2: p.num("fp2", 10.0 * fu).max(1.0), rol })
+            } else {
+                None
+            };
+        }
+    }
+    fn veff(&self) -> f64 {
+        if self.tf == 1.0 {
+            self.v
+        } else {
+            self.v * self.tf
+        }
+    }
+    /// A series reference that is not the plain source behind `rout` (current limit or buffer loop).
+    fn series_fd(&self) -> bool {
+        !self.shunt && (self.lp.is_some() || self.ilim.is_finite())
+    }
+    fn has_poles(&self) -> bool {
+        (self.shunt && self.fgm > 0.0) || self.lp.is_some()
+    }
+    /// series: nodes [out, gnd (, pole 1, pole 2)]; `vs` is the (source-stepped) reference voltage
+    fn series_currents(&self, vs: f64, v: &[f64], i: &mut [f64]) {
+        let vd = v[0] - v[1];
+        let (raw, a, b) = match self.lp {
+            Some(l) => {
+                let (u1, u2) = (v[2] - v[1], v[3] - v[1]);
+                // the drive carries 1 + 1/a0 so the no-load output is exactly the reference
+                (((u2 - vd) / l.rol), u1 - l.a0 * (vs * (1.0 + 1.0 / l.a0) - vd), u2 - u1)
+            }
+            None => ((vs - vd) / self.rout, 0.0, 0.0),
+        };
+        let x = if self.ilim.is_finite() { soft_limit(raw, self.ilim) } else { raw };
+        i[0] = -x;
+        i[1] = x;
+        if self.lp.is_some() {
+            i[2] = a;
+            i[3] = b;
+            i[1] -= a + b;
+        }
+    }
+    /// shunt (TL431 style): cathode, anode, ref (, pole 1, pole 2). Current cathode -> anode.
     fn shunt_currents(&self, v: &[f64], i: &mut [f64]) {
         let (vk, va, vr) = (v[0], v[1], v[2]);
-        let gm = 50.0;
-        let x = gm * (vr - va - self.v);
+        let w = vr - va - self.veff();
+        let poles = v.len() > 3;
+        let x = if poles { self.gm * (v[4] - va) } else { self.gm * w };
         // needs ~2 V headroom; below that the device only leaks
-        let head = sigmoid((vk - va - 1.0) / 0.1);
-        let ika = pos(x, 1e-5) * head + 1e-9 * (vk - va);
+        let head = sigmoid((vk - va - self.vkmin) / 0.1);
+        let mut ika = pos(x, self.ikmin) * head;
+        if self.ilim.is_finite() {
+            ika = soft_limit(ika, self.ilim);
+        }
+        ika += 1e-9 * (vk - va);
         // reverse: anode above cathode conducts like a diode
         let rev = 1e-12 * (((va - vk) / 0.0259).min(80.0).cr_exp() - 1.0);
         i[0] = ika - rev;
         i[1] = -ika + rev;
         i[2] = 0.0;
+        if self.iref != 0.0 {
+            i[2] = self.iref;
+            i[1] -= self.iref;
+        }
+        if poles {
+            let (a, b) = (v[3] - va - w, v[4] - v[3]);
+            i[3] = a;
+            i[4] = b;
+            i[1] -= a + b;
+        }
+    }
+    fn nodes(&self) -> Vec<usize> {
+        let mut n = self.n.clone();
+        if self.has_poles() {
+            n.push(self.p1);
+            n.push(self.p2);
+        }
+        n
+    }
+    fn pole_caps(&self) -> Option<(f64, f64)> {
+        let tp = 2.0 * std::f64::consts::PI;
+        match self.lp {
+            Some(l) => Some((1.0 / (tp * l.fp1), 1.0 / (tp * l.fp2))),
+            None if self.shunt && self.fgm > 0.0 => Some((1.0 / (tp * self.fgm), 1.0 / (tp * self.fgm2))),
+            None => None,
+        }
     }
 }
 
 impl Device for Vref {
     fn setup(&mut self, s: &mut Setup) {
-        if self.shunt {
-            self.fd = FdBlock::new(s, &self.n);
+        if self.shunt || self.series_fd() {
+            if self.has_poles() {
+                self.p1 = s.internal("pole1");
+                self.p2 = s.internal("pole2");
+                self.cap1 = Cap2::new(s, self.p1, self.n[1]);
+                self.cap2 = Cap2::new(s, self.p2, self.n[1]);
+            }
+            let nodes = self.nodes();
+            self.fd = FdBlock::new(s, &nodes);
         } else {
             self.g = G2::new(s, self.n[0], self.n[1]);
         }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        if self.shunt {
+        if self.shunt || self.series_fd() {
+            let vs = self.veff() * cx.srcfact;
             let mut fd = std::mem::take(&mut self.fd);
             let me = &*self;
-            fd.load(cx, |v, i| me.shunt_currents(v, i));
+            if me.shunt {
+                fd.load(cx, |v, i| me.shunt_currents(v, i));
+            } else {
+                fd.load(cx, |v, i| me.series_currents(vs, v, i));
+            }
             self.fd = fd;
+            if let Some((c1, c2)) = self.pole_caps() {
+                self.cap1.load(cx, c1);
+                self.cap2.load(cx, c2);
+            }
         } else {
             let g = 1.0 / self.rout;
             self.g.conductance(cx, g);
-            self.g.current(cx, -g * self.v * cx.srcfact);
+            self.g.current(cx, -g * self.veff() * cx.srcfact);
         }
+    }
+    fn noise(&self, _x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        if self.en <= 0.0 || self.shunt {
+            return;
+        }
+        // the reference's voltage noise as a current across the output resistance (plain source) or into the error
+        // amplifier's pole node (buffer loop)
+        let (a, k) = match self.lp {
+            Some(l) => (self.p1, l.a0),
+            None => (self.n[0], 1.0 / self.rout),
+        };
+        let w = (self.en * k) * (self.en * k);
+        out.push(crate::noise::NoiseSrc { name: "vref", a, b: self.n[1], white: w, flicker: w * self.en_fc, fexp: 1.0 });
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         if self.shunt {
-            let v = [x[self.n[0]], x[self.n[1]], x[self.n[2]]];
-            self.shunt_currents(&v, out);
+            let nodes = self.nodes();
+            let mut vb = [0.0; 5];
+            let mut ib = [0.0; 5];
+            for (k, &n) in nodes.iter().enumerate() {
+                vb[k] = x[n];
+            }
+            self.shunt_currents(&vb[..nodes.len()], &mut ib[..nodes.len()]);
+            out[..3].copy_from_slice(&ib[..3]);
+            if nodes.len() > 3 {
+                // the pole nodes' current returns through the anode inside the part
+                out[1] += ib[3] + ib[4];
+            }
+        } else if self.series_fd() {
+            let nodes = self.nodes();
+            let mut vb = [0.0; 4];
+            let mut ib = [0.0; 4];
+            for (k, &n) in nodes.iter().enumerate() {
+                vb[k] = x[n];
+            }
+            self.series_currents(self.veff(), &vb[..nodes.len()], &mut ib[..nodes.len()]);
+            out[0] = ib[0];
+            out[1] = -ib[0];
         } else {
-            let i = (self.g.v(x) - self.v) / self.rout;
+            let i = (self.g.v(x) - self.veff()) / self.rout;
             out[0] = i;
             out[1] = -i;
         }
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
-        self.v = p.num("v", 2.5);
-        self.rout = p.num("rout", 0.1).max(1e-6);
-        Ok(true)
+        let shape = |s: &Vref| (s.has_poles(), s.series_fd());
+        let before = shape(self);
+        self.read(p);
+        // a change of structure (a loop or a limit appearing) needs a new setup
+        Ok(shape(self) == before)
     }
     fn set_dc(&mut self, v: f64) -> bool {
         self.v = v;
@@ -374,6 +785,24 @@ pub struct Reg {
     ripple: f64,
     tau: f64,
     mult: f64,
+    /// line regulation (V of output per V of input around `vin_nom`; 0: none), dropout of a reference (None: none),
+    /// output noise density (V/rtHz) and its 1/f corner (Hz)
+    lnr: f64,
+    vin_nom: f64,
+    ref_vdo: Option<f64>,
+    en: f64,
+    en_fc: f64,
+    /// LDO / reference output-capacitor stability (the buffer loop of the voltage reference: `fu`), soft-start time and
+    /// foldback current (the limit falls to it as the output falls to 0)
+    lp: Option<VrefLoop>,
+    p1: usize,
+    p2: usize,
+    cap1: Cap2,
+    cap2: Cap2,
+    tss: f64,
+    t_on: f64,
+    was_on: bool,
+    ifold: Option<f64>,
     /// Input voltage above which the block is fully on (below uvlo - 0.5 V: off, no current).
     uvlo: f64,
     vin_lp: f64,
@@ -400,11 +829,16 @@ impl Reg {
             _ => RegKind::Ldo,
         };
         let mult_default = if p.str("kind") == Some("doubler") { 2.0 } else { -1.0 };
+        // temperature drift of the set voltage (the same tc / tc2 / temp / tnom as the voltage reference)
+        let (tc, tc2) = (p.num("tc", 0.0), p.num("tc2", 0.0));
+        let dt = p.num("temp", 25.0) - p.num("tnom", 25.0);
+        let vset = p.num("vset", 5.0);
+        let vset = if tc == 0.0 && tc2 == 0.0 { vset } else { vset * (1.0 + 1e-6 * (tc * dt + tc2 * dt * dt)) };
         Reg {
             n: [p.nets[0], p.nets[1], p.nets[2]],
             nt: 0,
             kind,
-            vset: p.num("vset", 5.0),
+            vset,
             vdo: p.num("vdo", 0.3),
             rout: p.num("rout", 0.05).max(1e-6),
             iq: p.num("iq", 1e-3),
@@ -415,6 +849,28 @@ impl Reg {
             ripple: p.num("ripple", 0.02),
             tau: p.num("tau", 2e-5).max(1e-12),
             mult: p.num("mult", mult_default),
+            lnr: p.num("lnr", 0.0) * 1e-3,
+            vin_nom: p.num("vin_nom", vset + p.num("vdo", 0.3) + 1.0),
+            ref_vdo: if kind == RegKind::Ref && p.has("vdo") { Some(p.num("vdo", 0.3)) } else { None },
+            en: p.num("en", 0.0).abs() * 1e-9,
+            en_fc: p.num("en_fc", 0.0).max(0.0),
+            lp: if p.has("fu") && matches!(kind, RegKind::Ldo | RegKind::Ref) {
+                let rout = p.num("rout", 0.05).max(1e-6);
+                let rol = p.num("rol", 100.0).max(rout * 1.0001);
+                let a0 = (rol / rout - 1.0).max(1e-3);
+                let fu = p.num("fu", 1e6).max(1.0);
+                Some(VrefLoop { a0, fp1: fu / a0, fp2: p.num("fp2", 10.0 * fu).max(1.0), rol })
+            } else {
+                None
+            },
+            p1: 0,
+            p2: 0,
+            cap1: Cap2::default(),
+            cap2: Cap2::default(),
+            tss: if p.has("tss") { p.num("tss", 0.0).max(0.0) } else { 0.0 },
+            t_on: f64::NEG_INFINITY,
+            was_on: false,
+            ifold: if p.has("ifold") { Some(p.num("ifold", 0.0).max(0.0)) } else { None },
             uvlo: p.num("uvlo", 1.0).max(0.5),
             vin_lp: f64::NAN,
             lp_solve: f64::NAN,
@@ -434,13 +890,18 @@ impl Reg {
     fn target(&self, vin: f64) -> f64 {
         let w = 0.02;
         let on = self.pw(vin);
+        // line regulation: the set voltage moves with the input
+        let vset = if self.lnr != 0.0 { self.vset + self.lnr * (vin - self.vin_nom) } else { self.vset };
         match self.kind {
-            RegKind::Ldo => smax(smin(self.vset, vin - self.vdo, w), 0.0, w) * on,
-            RegKind::Buck => smax(smin(self.vset, 0.95 * vin, w), 0.0, w) * on,
-            RegKind::Boost => smax(self.vset, vin - 0.4, w) * on + (vin - 0.4).max(0.0) * (1.0 - on),
-            RegKind::BuckBoost | RegKind::Iso => self.vset * on,
+            RegKind::Ldo => smax(smin(vset, vin - self.vdo, w), 0.0, w) * on,
+            RegKind::Buck => smax(smin(vset, 0.95 * vin, w), 0.0, w) * on,
+            RegKind::Boost => smax(vset, vin - 0.4, w) * on + (vin - 0.4).max(0.0) * (1.0 - on),
+            RegKind::BuckBoost | RegKind::Iso => vset * on,
             RegKind::ChargePump => self.mult * vin * on,
-            RegKind::Ref => self.vset * on,
+            RegKind::Ref => match self.ref_vdo {
+                Some(d) => smax(smin(vset, vin - d, w), 0.0, w) * on,
+                None => vset * on,
+            },
         }
     }
 
@@ -455,8 +916,8 @@ impl Reg {
         let vin = vi - vg;
         let vout = vo - vg;
         let on = self.pw(vin);
-        // lag node (referenced to the gnd pin)
-        i[3] = (vt - vg) - self.target(vin);
+        // lag node (referenced to the gnd pin); a soft start ramps the target up after the input came up
+        i[3] = if self.tss > 0.0 { (vt - vg) - self.target(vin) * ((t - self.t_on) / self.tss).clamp(0.0, 1.0) } else { (vt - vg) - self.target(vin) };
         let mut tgt = vt - vg;
         if self.switcher() && self.ripple > 0.0 && max_step <= 0.1 / self.fsw {
             let ph = (t * self.fsw).fract();
@@ -466,8 +927,16 @@ impl Reg {
         if self.kind == RegKind::Ldo && lp.is_finite() {
             tgt += self.psrr * (vin - lp) * on;
         }
-        let x = (tgt - vout) / self.rout;
-        let r = x / self.ilim;
+        let lpp = if v.len() > 4 { self.lp } else { None };
+        let x = match lpp {
+            Some(l) => (v[5] - vg - vout) / l.rol,
+            None => (tgt - vout) / self.rout,
+        };
+        let ilim = match self.ifold {
+            Some(f) => f + (self.ilim - f) * (vout / self.vset).clamp(0.0, 1.0),
+            None => self.ilim,
+        };
+        let r = x / ilim;
         let xs = x / (1.0 + r * r * r * r).sqrt().sqrt();
         // an unpowered block cannot sink: the output goes high impedance
         let src = pos(xs, 1e-6);
@@ -482,13 +951,37 @@ impl Reg {
         i[0] = iin;
         i[1] = -xs;
         i[2] = -iin + xs - i[3];
+        if let Some(l) = lpp {
+            let (u1, u2) = (v[4] - vg, v[5] - vg);
+            // the drive carries 1 + 1/a0 so the unloaded output is exactly the target
+            let a = u1 - l.a0 * (tgt * (1.0 + 1.0 / l.a0) - vout);
+            let b = u2 - u1;
+            i[4] = a;
+            i[5] = b;
+            i[2] -= a + b;
+        }
+    }
+
+    fn fd_nodes(&self) -> Vec<usize> {
+        let mut n = vec![self.n[0], self.n[1], self.n[2], self.nt];
+        if self.lp.is_some() {
+            n.push(self.p1);
+            n.push(self.p2);
+        }
+        n
     }
 }
 
 impl Device for Reg {
     fn setup(&mut self, s: &mut Setup) {
         self.nt = s.internal("target");
-        let nodes = [self.n[0], self.n[1], self.n[2], self.nt];
+        if self.lp.is_some() {
+            self.p1 = s.internal("pole1");
+            self.p2 = s.internal("pole2");
+            self.cap1 = Cap2::new(s, self.p1, self.n[2]);
+            self.cap2 = Cap2::new(s, self.p2, self.n[2]);
+        }
+        let nodes = self.fd_nodes();
         self.fd = crate::devices::ext::common::FdLim::new(s, &nodes, &[(1, 2)], 1.0);
         self.cap = Cap2::new(s, self.nt, self.n[2]);
     }
@@ -500,11 +993,38 @@ impl Device for Reg {
         fd.load(cx, |v, i| me.currents(t, ms, lp, v, i));
         self.fd = fd;
         self.cap.load(cx, self.tau);
+        if let Some(l) = self.lp {
+            let tp = 2.0 * std::f64::consts::PI;
+            self.cap1.load(cx, 1.0 / (tp * l.fp1));
+            self.cap2.load(cx, 1.0 / (tp * l.fp2));
+        }
+    }
+    fn noise(&self, _x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
+        if self.en > 0.0 {
+            // the output's voltage noise as a current across the output resistance (with the loop: into the error
+            // amplifier's pole node)
+            let (a, b, k) = match self.lp {
+                Some(l) => (self.p1, self.n[2], l.a0),
+                None => (self.n[1], self.n[2], 1.0 / self.rout),
+            };
+            let w = (self.en * k) * (self.en * k);
+            out.push(crate::noise::NoiseSrc { name: "vreg", a, b, white: w, flicker: w * self.en_fc, fexp: 1.0 });
+        }
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let vin = a.x[self.n[0]] - a.x[self.n[2]];
         self.lp_solve = self.vin_lp;
         self.t_acc = a.t;
+        if self.tss > 0.0 {
+            // a soft start counts from the moment the input first brings the block on
+            let up = self.pw(vin) >= 0.5;
+            if a.dc {
+                self.t_on = f64::NEG_INFINITY;
+            } else if up && !self.was_on {
+                self.t_on = a.t;
+            }
+            self.was_on = up;
+        }
         if a.dc || !self.vin_lp.is_finite() {
             self.vin_lp = vin;
         } else {
@@ -514,9 +1034,13 @@ impl Device for Reg {
         false
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
-        let v = [x[self.n[0]], x[self.n[1]], x[self.n[2]], x[self.nt]];
-        let mut i = [0.0; 4];
-        self.currents(self.t_acc, self.ms_last, self.lp_solve, &v, &mut i);
+        let mut v = [0.0; 6];
+        let nodes = self.fd_nodes();
+        for (k, &n) in nodes.iter().enumerate() {
+            v[k] = x[n];
+        }
+        let mut i = [0.0; 6];
+        self.currents(self.t_acc, self.ms_last, self.lp_solve, &v[..nodes.len()], &mut i[..nodes.len()]);
         // the lag node (fd current + cap) nets to zero inside the part
         out[0] = i[0];
         out[1] = i[1];
@@ -527,7 +1051,10 @@ impl Device for Reg {
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let n = Reg::new(p);
-        *self = Reg { nt: self.nt, fd: std::mem::take(&mut self.fd), cap: self.cap, vin_lp: self.vin_lp, lp_solve: self.lp_solve, t_acc: self.t_acc, ms_last: self.ms_last, ..n };
+        if n.lp.is_some() != self.lp.is_some() {
+            return Ok(false);
+        }
+        *self = Reg { nt: self.nt, p1: self.p1, p2: self.p2, cap1: self.cap1, cap2: self.cap2, t_on: self.t_on, was_on: self.was_on, fd: std::mem::take(&mut self.fd), cap: self.cap, vin_lp: self.vin_lp, lp_solve: self.lp_solve, t_acc: self.t_acc, ms_last: self.ms_last, ..n };
         Ok(true)
     }
 }
@@ -546,13 +1073,53 @@ pub struct Timer555 {
     r2: G2,
     r3: G2,
     fd: FdBlock,
+    /// datasheet values (the defaults are the old fixed ones): divider resistor each, output high drop below vcc and low
+    /// level, output and discharge resistance, supply current, output edge time, reset threshold, threshold and trigger
+    /// levels as fractions of the control voltage, threshold and trigger pin currents
+    rdiv: f64,
+    voh_drop: f64,
+    vol: f64,
+    rout: f64,
+    rdis: f64,
+    iq: f64,
+    tr: f64,
+    vreset: f64,
+    kthr: f64,
+    ktrig: f64,
+    ithr: f64,
+    itrig: f64,
+    bias: Option<(G2, G2)>,
 }
 
 impl Timer555 {
     pub fn new(p: &Part) -> Timer555 {
         let mut n = [0; 8];
         n.copy_from_slice(&p.nets[..8]);
-        Timer555 { n, mid: 0, q: false, edge: Edge::new(0.0, 1e-7), t: 0.0, r1: G2::default(), r2: G2::default(), r3: G2::default(), fd: FdBlock::default() }
+        let tr = p.num("tpd", 1e-7).max(1e-12);
+        Timer555 {
+            n,
+            mid: 0,
+            q: false,
+            edge: Edge::new(0.0, tr),
+            t: 0.0,
+            r1: G2::default(),
+            r2: G2::default(),
+            r3: G2::default(),
+            fd: FdBlock::default(),
+            rdiv: p.num("rdiv", 5000.0).max(1.0),
+            voh_drop: p.num("voh_drop", 1.7),
+            vol: p.num("vol", 0.1),
+            rout: p.num("rout", 10.0).max(1e-3),
+            rdis: p.num("rdis", 10.0).max(1e-3),
+            iq: p.num("iq", 3e-3),
+            tr,
+            vreset: p.num("vreset", 0.7),
+            kthr: p.num("kthr", 1.0),
+            ktrig: p.num("ktrig", 0.5),
+            ithr: p.num("ithr", 0.0),
+            itrig: p.num("itrig", 0.0),
+            bias: None,
+        }
     }
     fn want(&self, x: &[f64]) -> bool {
         let g = x[self.n[0]];
@@ -560,13 +1127,13 @@ impl Timer555 {
         let reset = x[self.n[3]] - g;
         let ctrl = x[self.n[4]] - g;
         let thr = x[self.n[5]] - g;
-        if reset < 0.7 {
+        if reset < self.vreset {
             return false;
         }
-        if trig < 0.5 * ctrl {
+        if trig < self.ktrig * ctrl {
             return true;
         }
-        if thr > ctrl {
+        if thr > self.kthr * ctrl {
             return false;
         }
         self.q
@@ -574,13 +1141,13 @@ impl Timer555 {
     /// currents into [gnd, out, dis, vcc]
     fn currents(&self, s: f64, v: &[f64], i: &mut [f64]) {
         let (vg, vo, vd, vcc) = (v[0], v[1], v[2], v[3]);
-        let hi = vg + smax(vcc - vg - 1.7, 0.0, 0.05);
-        let lo = vg + 0.1;
+        let hi = vg + smax(vcc - vg - self.voh_drop, 0.0, 0.05);
+        let lo = vg + self.vol;
         let vt = lo + (hi - lo) * s;
-        let iout = (vo - vt) / 10.0;
-        let gdis = (1.0 - s) / 10.0 + 1e-9;
+        let iout = (vo - vt) / self.rout;
+        let gdis = (1.0 - s) / self.rdis + 1e-9;
         let idis = gdis * (vd - vg);
-        let iq = 3e-3 * powered(vcc - vg, 2.2, 1.0);
+        let iq = self.iq * powered(vcc - vg, 2.2, 1.0);
         let isrc = -iout;
         i[1] = iout;
         i[2] = idis;
@@ -600,12 +1167,20 @@ impl Device for Timer555 {
         self.r3 = G2::new(s, self.mid, self.n[0]);
         let nodes = self.fd_nodes();
         self.fd = FdBlock::new(s, &nodes);
+        if self.ithr != 0.0 || self.itrig != 0.0 {
+            self.bias = Some((G2::new(s, self.n[5], self.n[0]), G2::new(s, self.n[1], self.n[0])));
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        let g = 1.0 / 5000.0;
+        let g = 1.0 / self.rdiv;
         self.r1.conductance(cx, g);
         self.r2.conductance(cx, g);
         self.r3.conductance(cx, g);
+        if let Some((a, b)) = &self.bias {
+            // the threshold and trigger pins draw their (datasheet) bias current from the circuit
+            a.current(cx, self.ithr);
+            b.current(cx, self.itrig);
+        }
         let s = self.edge.value(cx.t);
         let mut fd = std::mem::take(&mut self.fd);
         let me = &*self;
@@ -621,7 +1196,7 @@ impl Device for Timer555 {
         if w != self.q {
             self.q = w;
             if a.dc {
-                self.edge = Edge::new(w as u8 as f64, 1e-7);
+                self.edge = Edge::new(w as u8 as f64, self.tr);
             } else {
                 self.edge.go(a.t, w as u8 as f64);
             }
@@ -643,7 +1218,7 @@ impl Device for Timer555 {
         for o in out.iter_mut() {
             *o = 0.0;
         }
-        let g = 1.0 / 5000.0;
+        let g = 1.0 / self.rdiv;
         let i1 = self.r1.v(x) * g; // vcc -> ctrl
         let i3 = self.r3.v(x) * g; // mid -> gnd
         out[0] = i[0] - i3;
@@ -651,6 +1226,11 @@ impl Device for Timer555 {
         out[6] = i[2];
         out[7] = i[3] + i1;
         out[4] = -i1 + self.r2.v(x) * g;
+        if self.bias.is_some() {
+            out[5] += self.ithr;
+            out[1] += self.itrig;
+            out[0] -= self.ithr + self.itrig;
+        }
     }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
         out.push(DigitalValue::bit("q", self.q));
@@ -663,6 +1243,6 @@ impl Device for Timer555 {
     }
     fn restore(&mut self, s: &[f64]) {
         self.q = s.first().copied().unwrap_or(0.0) != 0.0;
-        self.edge = Edge::new(self.q as u8 as f64, 1e-7);
+        self.edge = Edge::new(self.q as u8 as f64, self.tr);
     }
 }

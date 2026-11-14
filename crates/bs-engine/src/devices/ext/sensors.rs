@@ -130,7 +130,7 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
         "photodiode" => vec![gt0("s_lux"), ge0("lux"), gt0("i_dark"), ge0("cj0"), ge0("link_gain")],
         "phototr" => vec![gt0("s_lux"), ge0("lux"), gt0("bf"), ge0("i_dark"), gt0("tr"), ge0("link_gain")],
         "ldr" => vec![gt0("r10"), gt0("gamma"), gt0("r_dark"), ge0("lux"), gt0("t_rise"), gt0("t_fall")],
-        "solar" => vec![gt0("isc"), gt0("voc"), range("cells", 1.0, 1000.0), ge0("g"), ge0("rs"), gt0("rsh"), gt0("n")],
+        "solar" => vec![gt0("isc"), gt0("voc"), range("cells", 1.0, 1000.0), ge0("g"), ge0("rs"), gt0("rsh"), gt0("n"), range("temp", -273.0, 1000.0), range("tnom", -273.0, 1000.0), any("tc_isc"), any("tc_voc")],
         "hall" => vec![any("b"), any("bop"), any("brp"), any("sens"), ge0("icc"), range("od", 0.0, 1.0)],
         _ => return None,
     })
@@ -487,16 +487,31 @@ pub struct Solar {
     rsh: f64,
     isc: f64,
     g: f64,
+    /// what the temperature model was built from (cell temperature, reference, tc_isc, tc_voc), to see a change
+    tkey: [f64; 4],
+}
+
+/// Short-circuit current, open-circuit voltage (per cell) and diode emission coefficient at the cell temperature: the datasheet
+/// values hold at `tnom`; Isc and Voc move by `tc_isc` and `tc_voc` (percent per kelvin) and the junction's thermal voltage
+/// follows the absolute temperature, so the dark current (and with it the whole I-V, the fill factor and Pmax) shifts with it.
+/// Nothing set: the values as given, at the model's fixed thermal voltage.
+fn solar_at_temp(p: &Part) -> (f64, f64, f64) {
+    let (isc, voc, n) = (p.num("isc", 0.1), p.num("voc", 0.6), p.num("n", 1.3));
+    if !["temp", "tnom", "tc_isc", "tc_voc"].iter().any(|k| p.has(k)) {
+        return (isc, voc, n);
+    }
+    let (t, tn) = (p.num("temp", 25.0), p.num("tnom", 25.0));
+    let dt = t - tn;
+    (isc * (1.0 + 0.01 * p.num("tc_isc", 0.0) * dt), voc * (1.0 + 0.01 * p.num("tc_voc", 0.0) * dt), n * (t + 273.15) / (tn + 273.15))
 }
 
 impl Solar {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         let cells = p.num("cells", 1.0);
-        let n = p.num("n", 1.3);
-        let isc = p.num("isc", 0.1);
-        let voc = p.num("voc", 0.6);
-        let i0 = isc / ((voc / (n * VT)).cr_exp() - 1.0);
+        let (isc_t, voc_t, n) = solar_at_temp(p);
+        let i0 = isc_t / ((voc_t / (n * VT)).cr_exp() - 1.0);
         Ok(Box::new(Solar {
+            tkey: [p.num("temp", 25.0), p.num("tnom", 25.0), p.num("tc_isc", 0.0), p.num("tc_voc", 0.0)],
             p: p.nets[0],
             m: p.nets[1],
             j: 0,
@@ -505,7 +520,7 @@ impl Solar {
             gsh: G2::default(),
             rs: p.num("rs", 0.1),
             rsh: p.num("rsh", 1e3),
-            isc,
+            isc: isc_t,
             g: p.num("g", 1000.0),
         }))
     }
@@ -544,7 +559,9 @@ impl Device for Solar {
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         self.g = p.num("g", 1000.0);
-        Ok(true)
+        let key = [p.num("temp", 25.0), p.num("tnom", 25.0), p.num("tc_isc", 0.0), p.num("tc_voc", 0.0)];
+        // a new cell temperature changes the diode: build again
+        Ok(key == self.tkey && solar_at_temp(p).0 == self.isc)
     }
 }
 
