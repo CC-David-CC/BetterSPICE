@@ -59,6 +59,22 @@ test('frequency, duty, mean, rms, max, pp and value at', () => {
   assert.equal(val({ name: 'a', kind: 'at', signal: s, at: 0.5e-3 }, d), 0);
 });
 
+test('mean and rms over a window cover the window ends (hunt HH1)', () => {
+  // y = t every 1 ms over 0..10 ms, window 0.5..9.5 ms ends between samples: the mean is (a + b) / 2 = 5 ms
+  const t = Array.from({ length: 11 }, (_, k) => k * 1e-3);
+  const d = time(t, { 'V(X)': t });
+  near(val({ name: 'm', kind: 'mean', signal: 'V(X)', from: 0.5e-3, to: 9.5e-3 }, d), 5e-3, 1e-15);
+  const xs = [0.5e-3, ...Array.from({ length: 9 }, (_, k) => (k + 1) * 1e-3), 9.5e-3];
+  let q = 0; for (let k = 1; k < xs.length; k++) q += (xs[k] - xs[k - 1]) * (xs[k] * xs[k] + xs[k - 1] * xs[k - 1]) / 2;
+  near(val({ name: 'r', kind: 'rms', signal: 'V(X)', from: 0.5e-3, to: 9.5e-3 }, d), Math.sqrt(q / 9e-3), 1e-15);
+  near(val({ name: 'm', kind: 'mean', signal: 'V(X)', from: 1e-3, to: 9e-3 }, d), 5e-3, 1e-15);
+  // RC charge every 32 us to 12.8 ms, window 0..10 ms (no sample at 10 ms): within 2e-5 of the hand integral (1.7e-4 low before)
+  const tau = 1e-3, t2 = Array.from({ length: 401 }, (_, k) => k * 32e-6);
+  const d2 = time(t2, { 'V(OUT)': t2.map(x => 1 - Math.exp(-x / tau)) });
+  const exact = 1 - tau * (1 - Math.exp(-10)) / 10e-3;
+  near(val({ name: 'm', kind: 'mean', signal: 'V(OUT)', from: 0, to: 10e-3 }, d2), exact, 2e-5);
+});
+
 test('delay between two signals, rising and falling', () => {
   const t = Array.from({ length: 2001 }, (_, k) => k * 1e-6);
   const ramp = t0 => t.map(x => Math.min(1, Math.max(0, (x - t0) / 100e-6)));

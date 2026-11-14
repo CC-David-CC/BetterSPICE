@@ -172,6 +172,29 @@ function windowOf(x: ArrayLike<number>, y: ArrayLike<number>, from?: number, to?
   return [ox, oy];
 }
 
+/** The samples of [from, to] plus the two window ends themselves, linearly interpolated, when from or to falls between two
+ *  samples: the time-weighted kinds (mean, rms, efficiency) integrate over the whole window, not only between the first and
+ *  last sample inside it. An end on a sample, or outside the data, adds nothing, so a whole-run value is unchanged. Mirrors
+ *  `window_ends` in crates/bs-engine/src/measure.rs. */
+function windowEnds(x: ArrayLike<number>, y: ArrayLike<number>, from?: number, to?: number): [number[], number[]] {
+  const [ox, oy] = windowOf(x, y, from, to);
+  const n = Math.min(x.length, y.length);
+  if (n < 2) return [ox, oy];
+  if (from !== undefined && to !== undefined && !(from < to)) return [ox, oy];
+  const eps = (v: number) => 1e-12 * Math.max(Math.abs(v), 1e-30);
+  const inner = (at: number): number | null => {
+    if (!isFinite(at) || at <= x[0] || at >= x[n - 1]) return null;
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (x[mid] <= at) lo = mid; else hi = mid; }
+    const x0 = x[lo], x1 = x[hi];
+    if (at - x0 <= eps(at) || x1 - at <= eps(at) || !(x1 > x0) || !isFinite(y[lo]) || !isFinite(y[hi])) return null;
+    return y[lo] + (y[hi] - y[lo]) * (at - x0) / (x1 - x0);
+  };
+  if (from !== undefined) { const v = inner(from); if (v !== null) { ox.unshift(from); oy.unshift(v); } }
+  if (to !== undefined) { const v = inner(to); if (v !== null) { ox.push(to); oy.push(v); } }
+  return [ox, oy];
+}
+
 /** Throws when `at` lies outside the data `x` (ascending): `interp` holds the ends, which is right for drawing but wrong for a
  *  measurement (a gain "at 1 MHz" read from a sweep that stops at 10 kHz would be the gain at 10 kHz). */
 function within(x: ArrayLike<number>, at: number, what: string, unit: string): void {
@@ -259,7 +282,7 @@ function timeValue(m: MeasureDef, t: ArrayLike<number>, sigs: Sig[]): number {
   const kind = m.kind;
   if (kind === 'efficiency') {
     const p = exprSeries(m.signal, sigs, t.length, false), q = exprSeries(m.signal2, sigs, t.length, false);
-    const [tx, py] = windowOf(t, p, m.from, m.to), [, qy] = windowOf(t, q, m.from, m.to);
+    const [tx, py] = windowEnds(t, p, m.from, m.to), [, qy] = windowEnds(t, q, m.from, m.to);
     if (py.length < 2 || py.length !== qy.length) throw new Fail('The window holds fewer than two points.');
     return ratioPct(meanRms(tx, py)[0], meanRms(tx, qy)[0]);
   }
@@ -278,8 +301,10 @@ function timeValue(m: MeasureDef, t: ArrayLike<number>, sigs: Sig[]): number {
     case 'max': return mx;
     case 'pp': case 'ripple': return mx - mn;
     case 'final': return y[y.length - 1];
-    case 'mean': return meanRms(x, y)[0];
-    case 'rms': return meanRms(x, y)[1];
+    case 'mean': case 'rms': {
+      const [xe, ye] = windowEnds(t, s.values, m.from, m.to);
+      return meanRms(xe, ye)[kind === 'mean' ? 0 : 1];
+    }
     case 'freq': case 'duty': {
       const [f, dty] = freqDuty(x, y);
       const v = kind === 'freq' ? f : dty * 100;

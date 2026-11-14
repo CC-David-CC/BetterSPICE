@@ -13,7 +13,7 @@ export const THERMAL: ParamDef[] = [
   P('rth_jc', 'Thermal resistance, junction to case', 'K/W', Infinity, { group: 'Self-heating', unset: 'none', min: 0, note: 'With the case to ambient value below, the sum is used when the junction to ambient value is empty.' }),
   P('rth_ca', 'Thermal resistance, case to ambient', 'K/W', Infinity, { group: 'Self-heating', unset: 'none', min: 0, note: 'The heatsink and the interface in series with the junction to case value.' }),
   P('cth', 'Thermal capacitance', 'J/K', 0, { group: 'Self-heating', min: 0, note: 'Gives the junction its thermal time constant (resistance times capacitance). 0: the junction follows the power at once. The junction temperature appears in the live values.' }),
-  P('tamb', 'Ambient temperature', '°C', 27, { group: 'Self-heating', note: 'Where the junction starts and cools to. Empty: the device temperature, else 27 °C.' }),
+  P('tamb', 'Ambient temperature', '°C', 27, { group: 'Self-heating', note: 'Where the junction starts and cools to. Empty: the device temperature, else 25 °C for regulators, references and op-amps and 27 °C for diodes and transistors.' }),
 ];
 
 const pct = (key: string, label: string, note: string) => P(key, label, '%', 0, { min: 0, max: 100, group: 'Accuracy', note: `${note} Used by the Tolerance analysis. 0 or empty: exact.` });
@@ -59,7 +59,9 @@ export function addP2Params(params: Record<string, ParamDef[]>): void {
     const fresh = defs.filter(d => !have.has(d.key));
     if (fresh.length) params[type] = [...cur, ...fresh];
   };
-  for (const t of HEATED) add(t, THERMAL);
+  // the IC blocks sit at 25 °C without self-heating (their temp default), the semiconductors at 27 °C (engine selfheat::read)
+  const IC = ['reg', 'ldo', 'vref', 'opamp'];
+  for (const t of HEATED) add(t, IC.includes(t) ? THERMAL.map(d => (d.key === 'tamb' ? { ...d, def: 25 } : d)) : THERMAL);
   for (const [t, defs] of Object.entries(TOL_FIELDS)) add(t, [...defs, DIST]);
   for (const t of ['vcvs', 'vccs', 'ccvs', 'cccs']) add(t, [POLY]);
 }

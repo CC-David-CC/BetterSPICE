@@ -51,7 +51,10 @@ fn read(p: &Part) -> Option<Thermal> {
     if rth <= 0.0 || !rth.is_finite() {
         return None;
     }
-    let ta = if p.has("tamb") { p.num("tamb", 27.0) } else { p.num("temp", 27.0) };
+    // the ambient is the device temperature the part has without self-heating: 25 C for the IC blocks (their `temp` /
+    // `tnom` default, datasheet convention), 27 C for the SPICE semiconductors; a vanishing Rth then gives the cold part
+    let dflt = if matches!(p.kind.as_str(), "reg" | "ldo" | "vref" | "opamp") { 25.0 } else { 27.0 };
+    let ta = if p.has("tamb") { p.num("tamb", dflt) } else { p.num("temp", dflt) };
     Some(Thermal { rth, cth: p.num("cth", 0.0).max(0.0), ta })
 }
 

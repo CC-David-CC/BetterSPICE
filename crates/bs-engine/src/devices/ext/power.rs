@@ -421,7 +421,9 @@ impl Device for Ldo {
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let p = self.p;
-        let (lp, ss) = (self.lp_in, self.ss(cx.t));
+        // a DC solve is the steady state (input low-pass = input): no ripple term, as for `reg`
+        let lp = if cx.mode == crate::engine::Mode::Dc { f64::NAN } else { self.lp_in };
+        let ss = self.ss(cx.t);
         self.fd.load(cx, |v, i| ldo_i(&p, v, i, lp, ss));
         if let Some(l) = p.lp {
             let tp = 2.0 * std::f64::consts::PI;
@@ -449,7 +451,7 @@ impl Device for Ldo {
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let s = if self.p.neg { -1.0 } else { 1.0 };
         let vin = s * (a.x[self.nets[0]] - a.x[self.nets[2]]);
-        self.lp_solve = self.lp_in;
+        self.lp_solve = if a.dc { f64::NAN } else { self.lp_in };
         self.t_acc = a.t;
         if self.tss > 0.0 {
             // a soft start counts from the moment the input first comes up

@@ -986,7 +986,10 @@ impl Device for Reg {
         self.cap = Cap2::new(s, self.nt, self.n[2]);
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        let (t, ms, lp) = (cx.t, cx.max_step, self.vin_lp);
+        // a DC solve is the steady state, where the input low-pass equals the input: no ripple term (a DC sweep point used
+        // to see the previous point's input there, psrr x the sweep step off the operating point)
+        let lp = if cx.mode == crate::engine::Mode::Dc { f64::NAN } else { self.vin_lp };
+        let (t, ms) = (cx.t, cx.max_step);
         self.ms_last = ms;
         let mut fd = std::mem::take(&mut self.fd);
         let me = &*self;
@@ -1013,7 +1016,7 @@ impl Device for Reg {
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let vin = a.x[self.n[0]] - a.x[self.n[2]];
-        self.lp_solve = self.vin_lp;
+        self.lp_solve = if a.dc { f64::NAN } else { self.vin_lp };
         self.t_acc = a.t;
         if self.tss > 0.0 {
             // a soft start counts from the moment the input first brings the block on
