@@ -1,0 +1,13 @@
+{
+ "note": "negative LDO, -9 V in, -5 V out",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0002,
+   "maxStep": 1e-06
+  }
+ ]
+}

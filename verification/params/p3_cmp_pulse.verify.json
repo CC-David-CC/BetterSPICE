@@ -1,0 +1,13 @@
+{
+ "note": "comparator with 0.2 V hysteresis, 10 mV offset and different rising and falling edge times, fast input edges through both thresholds",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 4e-05,
+   "maxStep": 5e-10
+  }
+ ]
+}

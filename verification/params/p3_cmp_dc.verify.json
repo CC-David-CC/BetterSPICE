@@ -1,0 +1,8 @@
+{
+ "note": "comparator levels, output resistance and supply current at the operating point, input above the threshold",
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ]
+}

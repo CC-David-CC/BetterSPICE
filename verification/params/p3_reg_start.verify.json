@@ -1,0 +1,11 @@
+{
+ "note": "LDO block with a 100 us soft start after the input comes up at 50 us",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0004,
+   "maxStep": 1e-06
+  }
+ ],
+ "tranTol": 0.01
+}

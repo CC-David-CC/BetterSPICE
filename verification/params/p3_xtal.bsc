@@ -1,0 +1,158 @@
+{
+ "bsc": 1,
+ "name": "p3_xtal",
+ "category": "Verification",
+ "description": "crystal: series ESR, Lm and Cm with C0 across, swept through the series resonance",
+ "parts": [
+  {
+   "id": "X1",
+   "type": "xtal",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ]
+   ],
+   "variant": "2pin",
+   "p": {
+    "freq": 8000000.0,
+    "esr": 30,
+    "c0": 4e-12,
+    "cm": 6e-15,
+    "cl": 2e-11,
+    "ppm": 20
+   }
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "amp": 0.0,
+    "freq": 1000
+   }
+  },
+  {
+   "id": "G2",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RS",
+   "type": "res",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     24,
+     0
+    ],
+    [
+     24,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "G5",
+   "type": "gnd",
+   "pins": [
+    [
+     24,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "A",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    0,
+    4
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    16,
+    4
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    24,
+    0
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "B",
+   "kind": "v",
+   "at": [
+    0,
+    4
+   ]
+  }
+ ]
+}

@@ -70,7 +70,7 @@ test('the passives\' extra keys are read by passive_x.rs and exported', () => {
   const eng = src('devices/passive_x.rs'), exp = src('export.rs');
   for (const defs of [PP.RES_EXTRA, PP.CAP_EXTRA, PP.IND_EXTRA]) {
     for (const d of defs) {
-      assert.ok([d.key, ...(d.aliases ?? [])].some(k => reads(eng, k) || reads(src('devices/passive.rs'), k)), `${d.key} is not read by the engine`);
+      assert.ok([d.key, ...(d.aliases ?? [])].some(k => reads(eng, k) || reads(src('devices/passive.rs'), k) || (d.when && reads(src('devices/ext/board.rs'), k))), `${d.key} is not read by the engine`);
     }
   }
   for (const k of ['rleak', 'cbias', 'lisat', 'srf', 'vc1', 'vc2', 'tc1']) assert.ok(reads(eng, k) || reads(exp, k), k);

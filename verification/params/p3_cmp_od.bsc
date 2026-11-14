@@ -1,0 +1,264 @@
+{
+ "bsc": 1,
+ "name": "p3_cmp_od",
+ "category": "Verification",
+ "description": "open-drain comparator with a pull-up, input bias current into a 100 kohm source",
+ "parts": [
+  {
+   "id": "U1",
+   "type": "comparator",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     8
+    ],
+    [
+     0,
+     12
+    ],
+    [
+     0,
+     16
+    ]
+   ],
+   "p": {
+    "hyst": 0.05,
+    "tpd": 5e-07,
+    "tpd_f": 3e-06,
+    "rout": 20,
+    "iq": 0.0002,
+    "ib": 1e-06,
+    "opendrain": 1
+   }
+  },
+  {
+   "id": "G1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     16
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "v": 5
+   }
+  },
+  {
+   "id": "G3",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V2",
+   "type": "vpulse",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 2,
+    "delay": 1e-06,
+    "rise": 2e-08,
+    "fall": 2e-08,
+    "width": 8e-06,
+    "period": 2e-05
+   }
+  },
+  {
+   "id": "G5",
+   "type": "gnd",
+   "pins": [
+    [
+     16,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RS",
+   "type": "res",
+   "pins": [
+    [
+     24,
+     0
+    ],
+    [
+     24,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100000.0
+   }
+  },
+  {
+   "id": "VR",
+   "type": "vdc",
+   "pins": [
+    [
+     32,
+     0
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "v": 1.0
+   }
+  },
+  {
+   "id": "G8",
+   "type": "gnd",
+   "pins": [
+    [
+     32,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RU",
+   "type": "res",
+   "pins": [
+    [
+     40,
+     0
+    ],
+    [
+     40,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "IP",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    0,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    0,
+    8
+   ]
+  },
+  {
+   "name": "VCC",
+   "at": [
+    0,
+    12
+   ]
+  },
+  {
+   "name": "VCC",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    24,
+    0
+   ]
+  },
+  {
+   "name": "IP",
+   "at": [
+    24,
+    4
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    32,
+    0
+   ]
+  },
+  {
+   "name": "VCC",
+   "at": [
+    40,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    40,
+    4
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "OUT",
+   "kind": "v",
+   "at": [
+    0,
+    8
+   ]
+  }
+ ]
+}

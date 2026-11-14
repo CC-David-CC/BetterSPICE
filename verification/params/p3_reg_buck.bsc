@@ -1,0 +1,137 @@
+{
+ "bsc": 1,
+ "name": "p3_reg_buck",
+ "category": "Verification",
+ "description": "buck block 12 V to 3.3 V, 90 percent efficient: input current follows the output power",
+ "parts": [
+  {
+   "id": "U1",
+   "type": "reg",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     8
+    ]
+   ],
+   "p": {
+    "vset": 3.3,
+    "eff": 0.9,
+    "iq": 0.002,
+    "kind": "buck"
+   }
+  },
+  {
+   "id": "G1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "v": 12
+   }
+  },
+  {
+   "id": "G3",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "r": 6.6
+   }
+  },
+  {
+   "id": "G5",
+   "type": "gnd",
+   "pins": [
+    [
+     16,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "VIN",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    0,
+    4
+   ]
+  },
+  {
+   "name": "VIN",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    16,
+    0
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "OUT",
+   "kind": "v",
+   "at": [
+    0,
+    4
+   ]
+  }
+ ]
+}

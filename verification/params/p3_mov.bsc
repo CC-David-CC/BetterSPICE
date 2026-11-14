@@ -1,0 +1,123 @@
+{
+ "bsc": 1,
+ "name": "p3_mov",
+ "category": "Verification",
+ "description": "varistor: power-law branch behind the bulk resistance, swept from 0 to 560 V through 10 ohm",
+ "parts": [
+  {
+   "id": "RV1",
+   "type": "mov",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ]
+   ],
+   "p": {
+    "v1ma": 470,
+    "alpha": 30,
+    "c": 1e-10,
+    "r_bulk": 1.0
+   }
+  },
+  {
+   "id": "G1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "v": 0
+   }
+  },
+  {
+   "id": "G3",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "r": 10.0
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "A",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    16,
+    4
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "A",
+   "kind": "v",
+   "at": [
+    0,
+    0
+   ]
+  }
+ ]
+}

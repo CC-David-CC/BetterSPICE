@@ -1,0 +1,131 @@
+{
+ "bsc": 1,
+ "name": "p3_supercap",
+ "category": "Verification",
+ "description": "supercapacitor: main branch with ESR, slow branch with R2 and C2, leakage resistance, charged through 1 ohm and left open",
+ "parts": [
+  {
+   "id": "C1",
+   "type": "cap",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ]
+   ],
+   "variant": "supercap",
+   "p": {
+    "c": 0.5,
+    "esr": 0.2,
+    "r2": 2.0,
+    "c2": 0.1,
+    "rleak": 10000.0
+   }
+  },
+  {
+   "id": "G1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vpulse",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 5,
+    "delay": 0.1,
+    "rise": 0.001,
+    "fall": 0.001,
+    "width": 1.5,
+    "period": 10
+   }
+  },
+  {
+   "id": "G3",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1.0
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "A",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    16,
+    4
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "A",
+   "kind": "v",
+   "at": [
+    0,
+    0
+   ]
+  }
+ ]
+}

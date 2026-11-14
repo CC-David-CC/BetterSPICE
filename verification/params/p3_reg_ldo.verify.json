@@ -1,0 +1,13 @@
+{
+ "note": "LDO block 3.3 V from 5 V with a load step through 1 ohm: lag, load regulation, current limit",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0002,
+   "maxStep": 1e-06
+  }
+ ]
+}

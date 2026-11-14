@@ -1,0 +1,209 @@
+{
+ "bsc": 1,
+ "name": "p3_ldo_fixed",
+ "category": "Verification",
+ "description": "fixed 3.3 V LDO with a load step through 1 ohm",
+ "parts": [
+  {
+   "id": "U1",
+   "type": "ldo",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     8
+    ]
+   ],
+   "p": {
+    "vset": 3.3,
+    "vdo": 0.3,
+    "rout": 0.02,
+    "iq": 5e-05,
+    "ilim": 0.6
+   }
+  },
+  {
+   "id": "G1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "v": 5.0
+   }
+  },
+  {
+   "id": "G3",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "r": 33
+   }
+  },
+  {
+   "id": "G5",
+   "type": "gnd",
+   "pins": [
+    [
+     16,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V2",
+   "type": "vpulse",
+   "pins": [
+    [
+     24,
+     0
+    ],
+    [
+     24,
+     4
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 1.0,
+    "delay": 5e-05,
+    "rise": 1e-07,
+    "fall": 1e-07,
+    "width": 5e-05,
+    "period": 0.001
+   }
+  },
+  {
+   "id": "G7",
+   "type": "gnd",
+   "pins": [
+    [
+     24,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RP",
+   "type": "res",
+   "pins": [
+    [
+     32,
+     0
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1.0
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "VIN",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    0,
+    8
+   ]
+  },
+  {
+   "name": "VIN",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "P",
+   "at": [
+    24,
+    0
+   ]
+  },
+  {
+   "name": "P",
+   "at": [
+    32,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    32,
+    4
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "OUT",
+   "kind": "v",
+   "at": [
+    0,
+    8
+   ]
+  }
+ ]
+}

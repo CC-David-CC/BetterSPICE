@@ -245,6 +245,8 @@ impl Relay {
         let d = Defaults::of(p);
         let vcoil = p.num("vcoil", d.vcoil);
         let rcoil = p.num("rcoil", d.rcoil);
+        // the coil is copper: its resistance at the coil temperature (the datasheet value holds at tnom); the pick-up and drop-out currents stay those of the datasheet voltages at the datasheet resistance
+        let rcoil_hot = if p.has("tc_coil") { rcoil * (1.0 + p.num("tc_coil", 0.0) * (p.num("temp", 25.0) - p.num("tnom", 25.0))) } else { rcoil };
         let lcoil = p.num("lcoil", d.lcoil);
         let lcc = if latch { lcoil } else { p.num("lcoil_closed", 1.5 * lcoil) };
         let vpick = p.num("vpick", 0.75 * vcoil);
@@ -255,9 +257,9 @@ impl Relay {
         let t_rel = if latch { t_op } else { p.num("t_rel", d.t_rel) };
         let state0 = p.num("state", 0.0) >= 0.5;
         let a0 = if state0 { 1.0 } else { 0.0 };
-        let mut coils = vec![Coil::new(p.nets[0], p.nets[1], rcoil, lcoil)];
+        let mut coils = vec![Coil::new(p.nets[0], p.nets[1], rcoil_hot, lcoil)];
         if ncoils == 2 {
-            coils.push(Coil::new(p.nets[2], p.nets[3], rcoil, lcoil));
+            coils.push(Coil::new(p.nets[2], p.nets[3], rcoil_hot, lcoil));
         }
         let with_diode = !latch && p.num("diode", 0.0) >= 0.5;
         // suppression diode: anode coil-, cathode coil+ (is 1e-12, n 1.8)

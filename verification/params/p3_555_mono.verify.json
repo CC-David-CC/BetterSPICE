@@ -1,0 +1,11 @@
+{
+ "note": "555 one-shot, 10k and 100n: trigger low starts the pulse, the threshold ends it",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 1e-07
+  }
+ ],
+ "tranTol": 0.01
+}

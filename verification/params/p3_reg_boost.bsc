@@ -1,0 +1,136 @@
+{
+ "bsc": 1,
+ "name": "p3_reg_boost",
+ "category": "Verification",
+ "description": "boost block 5 V to 12 V",
+ "parts": [
+  {
+   "id": "U1",
+   "type": "reg",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     8
+    ]
+   ],
+   "p": {
+    "vset": 12,
+    "eff": 0.85,
+    "kind": "boost"
+   }
+  },
+  {
+   "id": "G1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "v": 5
+   }
+  },
+  {
+   "id": "G3",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "r": 24
+   }
+  },
+  {
+   "id": "G5",
+   "type": "gnd",
+   "pins": [
+    [
+     16,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "VIN",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    0,
+    4
+   ]
+  },
+  {
+   "name": "VIN",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    16,
+    0
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "OUT",
+   "kind": "v",
+   "at": [
+    0,
+    4
+   ]
+  }
+ ]
+}

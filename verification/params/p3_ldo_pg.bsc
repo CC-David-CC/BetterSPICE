@@ -1,0 +1,223 @@
+{
+ "bsc": 1,
+ "name": "p3_ldo_pg",
+ "category": "Verification",
+ "description": "LDO with an enable pin high and a power-good output with a pull-up",
+ "parts": [
+  {
+   "id": "U1",
+   "type": "ldo",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     8
+    ],
+    [
+     0,
+     12
+    ],
+    [
+     0,
+     16
+    ]
+   ],
+   "variant": "en_pg",
+   "p": {
+    "vset": 3.3,
+    "ven_on": 1.0
+   }
+  },
+  {
+   "id": "G1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     16
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "v": 5.0
+   }
+  },
+  {
+   "id": "G3",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "r": 33
+   }
+  },
+  {
+   "id": "G5",
+   "type": "gnd",
+   "pins": [
+    [
+     16,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V3",
+   "type": "vdc",
+   "pins": [
+    [
+     24,
+     0
+    ],
+    [
+     24,
+     4
+    ]
+   ],
+   "p": {
+    "v": 3
+   }
+  },
+  {
+   "id": "G7",
+   "type": "gnd",
+   "pins": [
+    [
+     24,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RPG",
+   "type": "res",
+   "pins": [
+    [
+     32,
+     0
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "r": 10000
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "VIN",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    0,
+    4
+   ]
+  },
+  {
+   "name": "EN",
+   "at": [
+    0,
+    8
+   ]
+  },
+  {
+   "name": "PG",
+   "at": [
+    0,
+    12
+   ]
+  },
+  {
+   "name": "VIN",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "EN",
+   "at": [
+    24,
+    0
+   ]
+  },
+  {
+   "name": "VIN",
+   "at": [
+    32,
+    0
+   ]
+  },
+  {
+   "name": "PG",
+   "at": [
+    32,
+    4
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "OUT",
+   "kind": "v",
+   "at": [
+    0,
+    4
+   ]
+  }
+ ]
+}

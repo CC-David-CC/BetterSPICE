@@ -1,0 +1,8 @@
+{
+ "note": "input inside the hysteresis band at power-up: the output starts low",
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ]
+}

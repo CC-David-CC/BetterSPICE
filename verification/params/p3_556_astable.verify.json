@@ -1,0 +1,11 @@
+{
+ "note": "556 dual timer: two astables with different periods",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 1e-07
+  }
+ ],
+ "tranTol": 0.01
+}

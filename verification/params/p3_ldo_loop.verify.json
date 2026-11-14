@@ -1,0 +1,15 @@
+{
+ "note": "LDO with its output-capacitor loop",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 100,
+   "fstop": 10000000.0,
+   "ppd": 8
+  }
+ ]
+}

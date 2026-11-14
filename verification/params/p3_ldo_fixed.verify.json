@@ -1,0 +1,13 @@
+{
+ "note": "fixed 3.3 V LDO with a load step through 1 ohm",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0002,
+   "maxStep": 1e-06
+  }
+ ]
+}

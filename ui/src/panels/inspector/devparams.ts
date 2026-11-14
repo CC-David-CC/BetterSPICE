@@ -5,7 +5,7 @@
 // `cj0`), and `paramDefs(part)` edits the first of them the part has.
 import type { ParamDef } from './params';
 import type { CurveSpec } from './curve';
-import { DIODE_X, BJT_X, MOS_X, VDMOS_X, JFET_X, LED_X, IGBT_X, TVS_X, RDSON_X, DIODE_DS } from './devparams-x';
+import { DIODE_X, BJT_X, MOS_X, VDMOS_X, JFET_X, LED_X, IGBT_X, TVS_X, RDSON_X, DIODE_DS, VDMOS_DS } from './devparams-x';
 
 type Part = { type: string; variant?: string; p?: Record<string, unknown> };
 const P = (key: string, label: string, unit: string, def: number, extra: Partial<ParamDef> = {}): ParamDef => ({ key, label, unit, def, ...extra });
@@ -101,7 +101,7 @@ const MOS: ParamDef[] = [
   P('fc', 'Forward-bias capacitance coefficient', '', 0.5), P('mult', 'Parallel devices', '', 1, { aliases: ['m'], when: L1 }), P('mult', 'Parallel devices', '', 1, { when: isVdmos }),
   P('tnom', 'Model temperature', '°C', 27, { aliases: ['tref'] }), P('temp', 'Device temperature', '°C', 27),
 ];
-MOS.push(...MOS_X, ...VDMOS_X, ...RDSON_X);
+MOS.push(...MOS_X, ...VDMOS_X, ...RDSON_X, ...VDMOS_DS);
 
 /* ------------------------------------------------------------ JFET (devices/semi/jfet.rs), IGBT */
 const JFET: ParamDef[] = [

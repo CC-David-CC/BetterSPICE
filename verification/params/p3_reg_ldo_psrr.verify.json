@@ -1,0 +1,13 @@
+{
+ "note": "LDO block PSRR: a 1 V step on the input leaks through by 30 dB, then the 1 ms low-pass of the input catches up",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-06
+  }
+ ]
+}

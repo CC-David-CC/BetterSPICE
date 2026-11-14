@@ -1,0 +1,201 @@
+{
+ "bsc": 1,
+ "name": "p3_resonator",
+ "category": "Verification",
+ "description": "three-pin ceramic resonator with its two load capacitors to the middle pin",
+ "parts": [
+  {
+   "id": "Y1",
+   "type": "resonator",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     8
+    ]
+   ],
+   "p": {
+    "freq": 4000000.0,
+    "rm": 15,
+    "cm": 3e-12,
+    "c0": 2.5e-11,
+    "cl_int": 3e-11
+   }
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "amp": 0.0,
+    "freq": 1000
+   }
+  },
+  {
+   "id": "G2",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RS",
+   "type": "res",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     24,
+     0
+    ],
+    [
+     24,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "G5",
+   "type": "gnd",
+   "pins": [
+    [
+     24,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RM",
+   "type": "res",
+   "pins": [
+    [
+     32,
+     0
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000.0
+   }
+  },
+  {
+   "id": "G7",
+   "type": "gnd",
+   "pins": [
+    [
+     32,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "A",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "M",
+   "at": [
+    0,
+    4
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    0,
+    8
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    16,
+    4
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    24,
+    0
+   ]
+  },
+  {
+   "name": "M",
+   "at": [
+    32,
+    0
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "B",
+   "kind": "v",
+   "at": [
+    0,
+    8
+   ]
+  }
+ ]
+}

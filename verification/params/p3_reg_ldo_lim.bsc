@@ -1,0 +1,139 @@
+{
+ "bsc": 1,
+ "name": "p3_reg_ldo_lim",
+ "category": "Verification",
+ "description": "LDO block into 2 ohm at a 0.2 A limit with foldback to 50 mA",
+ "parts": [
+  {
+   "id": "U1",
+   "type": "reg",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     8
+    ]
+   ],
+   "p": {
+    "vset": 3.3,
+    "vdo": 0.3,
+    "rout": 0.05,
+    "ilim": 0.2,
+    "ifold": 0.05,
+    "kind": "ldo"
+   }
+  },
+  {
+   "id": "G1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "v": 5.0
+   }
+  },
+  {
+   "id": "G3",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "r": 2.0
+   }
+  },
+  {
+   "id": "G5",
+   "type": "gnd",
+   "pins": [
+    [
+     16,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "VIN",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    0,
+    4
+   ]
+  },
+  {
+   "name": "VIN",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    16,
+    0
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "OUT",
+   "kind": "v",
+   "at": [
+    0,
+    4
+   ]
+  }
+ ]
+}

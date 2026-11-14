@@ -1,0 +1,11 @@
+{
+ "note": "555 astable, RA 1k, RB 10k, C 100n at 5 V: threshold and trigger comparators, latch, output edge, discharge",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.004,
+   "maxStep": 1e-07
+  }
+ ],
+ "tranTol": 0.01
+}

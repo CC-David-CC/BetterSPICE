@@ -1,0 +1,13 @@
+{
+ "note": "LDO with an enable pin turned on at 50 us",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0002,
+   "maxStep": 1e-06
+  }
+ ]
+}

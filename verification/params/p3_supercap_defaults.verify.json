@@ -1,0 +1,10 @@
+{
+ "note": "supercapacitor with the engine defaults: ESR 0.1 ohm, R2 ten times that, C2 a tenth of C",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 1.5,
+   "maxStep": 0.001
+  }
+ ]
+}

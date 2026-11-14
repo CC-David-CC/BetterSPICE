@@ -1,0 +1,13 @@
+{
+ "note": "LDO block with line regulation, temperature coefficients and a 40 dB PSRR at 6 V in",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0002,
+   "maxStep": 1e-06
+  }
+ ]
+}

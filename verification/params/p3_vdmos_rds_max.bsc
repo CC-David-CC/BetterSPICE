@@ -1,0 +1,175 @@
+{
+ "bsc": 1,
+ "name": "p3_vdmos_rds_max",
+ "category": "Verification",
+ "description": "power MOSFET with an Rds(on) against temperature curve, 5 A into the drain at 10 V gate and 150 degC: the drain voltage is 5 A times Rds(on)",
+ "parts": [
+  {
+   "id": "M1",
+   "type": "nmos",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     8
+    ]
+   ],
+   "variant": "vdmos",
+   "p": {
+    "vdmos": 1,
+    "vto": 4.0,
+    "rdson": 0.044,
+    "vgs_rds": 10.0,
+    "rds_t": [
+     [
+      -50,
+      0.65
+     ],
+     [
+      0,
+      0.82
+     ],
+     [
+      25,
+      1.0
+     ],
+     [
+      50,
+      1.22
+     ],
+     [
+      75,
+      1.46
+     ],
+     [
+      100,
+      1.72
+     ],
+     [
+      125,
+      1.99
+     ],
+     [
+      150,
+      2.27
+     ]
+    ],
+    "tnom": 25,
+    "rg": 1.0,
+    "temp": 150
+   }
+  },
+  {
+   "id": "G1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "v": 10
+   }
+  },
+  {
+   "id": "G3",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "I1",
+   "type": "idc",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "i": 5.0
+   }
+  },
+  {
+   "id": "G5",
+   "type": "gnd",
+   "pins": [
+    [
+     16,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "D",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    0,
+    4
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    16,
+    0
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "D",
+   "kind": "v",
+   "at": [
+    0,
+    0
+   ]
+  }
+ ]
+}

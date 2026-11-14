@@ -79,7 +79,16 @@ pub fn cap_nonlinear(p: &Part) -> bool {
 }
 /// Does this inductor need [`IndX`]?
 pub fn ind_wants(p: &Part) -> bool {
-    tempco(p).is_some() || Curve::read(p, "lisat").is_some() || pos(p, "srf") > 0.0
+    tempco(p).is_some() || Curve::read(p, "lisat").is_some() || pos(p, "srf") > 0.0 || p.has("dcr_tc")
+}
+/// The winding resistance: `dcr`, times 1 + dcr_tc dT when the part sets the coefficient (copper: 0.0039 per kelvin), dT = temp - tnom.
+pub fn dcr_of(p: &Part) -> f64 {
+    let dcr = p.num("dcr", 0.0);
+    if p.has("dcr_tc") {
+        dcr * (1.0 + p.num("dcr_tc", 0.0) * (p.num("temp", 27.0) - p.num("tnom", 27.0)))
+    } else {
+        dcr
+    }
 }
 pub fn ind_nonlinear(p: &Part) -> bool {
     Curve::read(p, "lisat").is_some()
@@ -410,7 +419,7 @@ impl IndX {
     }
     fn read(&mut self, p: &Part) {
         self.l = p.num("l", 1e-3) * tempco(p).unwrap_or(1.0);
-        self.dcr = p.num("dcr", 0.0);
+        self.dcr = dcr_of(p);
         self.cp = ind_cp(p);
         self.rp = p.num("rp", f64::INFINITY);
         self.sat = Curve::read(p, "lisat");

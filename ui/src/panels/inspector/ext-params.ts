@@ -22,6 +22,7 @@ const T: Record<string, Row[]> = {
     ['imax', 'Contact current rating', 'A', 10], ['vmax', 'Contact voltage rating', 'V', 250], ['diode', 'Built-in coil diode', '', 0, 'b'], ['polar', 'Polarised coil', '', 0, 'b'],
     ['lcoil', 'Coil inductance (open)', 'H', 0.05], ['lcoil_closed', 'Coil inductance (closed)', 'H', 'auto', '', auto('Default 1.5 × coil inductance (open).')],
     ['bounce', 'Contact bounce window', 's', 0], ['roff', 'Open-contact resistance', 'Ω', 1e9], ['state', 'Starts operated', '', 0, 'b'],
+    ['tc_coil', 'Coil resistance temperature coefficient', '1/°C', 0, '', { note: 'Copper is 0.0039. The coil resistance is multiplied by 1 + coefficient × ΔT, ΔT = Coil temperature − Reference temperature. 0 means none.' }], ['temp', 'Coil temperature', '°C', 25], ['tnom', 'Reference temperature of the coil resistance', '°C', 25],
   ],
   relay_latch: [
     ['vcoil', 'Set / reset voltage', 'V', 5, 'M', { min: 1.5, max: 48 }], ['rcoil', 'Coil resistance (each)', 'Ω', 125], ['t_op', 'Set / reset time', 's', 3e-3],
@@ -278,8 +279,8 @@ const T: Record<string, Row[]> = {
   touch: [['touch', 'Touched', '', 0, 'bM', { note: 'Click the sensor on the canvas to touch it.' }], ['t_resp', 'Response time', 's', 60e-3]],
   pir: [['motion', 'Motion', '', 0, 'bM', { note: 'Click the sensor on the canvas to trigger it.' }], ['t_hold', 'Output hold time', 's', 2], ['t_resp', 'Response time', 's', 60e-3], ['icc', 'Supply current', 'A', 65e-6]],
   ultrasonic: [['dist', 'Distance to the target', 'm', 0.5, 'M', { min: 0.02, max: 4 }], ['icc', 'Supply current', 'A', 2e-3], ['t_resp', 'Response time', 's', 60e-3]],
-  gate: [['family', 'Logic family', '', 'hc', 'M', { options: FAMILIES }], ['vcc', 'Supply (no supply pins)', 'V', 5], ['tpd', 'Propagation delay', 's', 'auto', '', auto('Default: the family value.')], ['schmitt', 'Schmitt-trigger inputs', '', 0, 'b'], ['od', 'Open-drain outputs', '', 0, 'b']],
-  logic: [['family', 'Logic family', '', 'hc', 'M', { options: FAMILIES }], ['tpd', 'Propagation delay', 's', 'auto', '', auto('Default: the family value.')], ['schmitt', 'Schmitt-trigger inputs', '', 0, 'b'], ['od', 'Open-drain outputs', '', 0, 'b']],
+  gate: [['family', 'Logic family', '', 'hc', 'M', { options: FAMILIES }], ['vcc', 'Supply (no supply pins)', 'V', 5], ['tpd', 'Propagation delay', 's', 'auto', '', auto('Default: the family value.')], ['schmitt', 'Schmitt-trigger inputs', '', 0, 'b'], ['od', 'Open-drain outputs', '', 0, 'b'], ['rout', 'Output resistance', 'Ω', 'auto', '', auto('Default: the family value. Set, it is the resistance of both output levels.')], ['icc', 'Supply current', 'A', 'auto', '', auto('Default: the family value.')]],
+  logic: [['family', 'Logic family', '', 'hc', 'M', { options: FAMILIES }], ['tpd', 'Propagation delay', 's', 'auto', '', auto('Default: the family value.')], ['schmitt', 'Schmitt-trigger inputs', '', 0, 'b'], ['od', 'Open-drain outputs', '', 0, 'b'], ['gain', 'Mid-supply gain (unbuffered)', 'V/V', 20, '', { note: 'The unbuffered inverter (variant u04) is one high-gain stage: its small-signal gain at half the supply.' }], ['rout', 'Output resistance', 'Ω', 'auto', '', auto('Default: the family value (300 Ω for the unbuffered inverter). Set, it is the resistance of both output levels.')], ['icc', 'Supply current', 'A', 'auto', '', auto('Default: the family value (20 µA for the unbuffered inverter).')]],
   lvlshift: [['tpd', 'Propagation delay', 's', 5e-9, 'M'], ['r_pu', 'Internal pull-ups (auto-direction)', 'Ω', 10e3]],
   rs485: [['vod', 'Differential output (54 Ω)', 'V', 2, 'M'], ['vth', 'Receiver threshold', 'V', 0.2], ['tpd', 'Propagation delay', 's', 50e-9], ['rout', 'Driver output resistance', 'Ω', 25], ['rin', 'Receiver input resistance', 'Ω', 12e3], ['failsafe', 'Fail-safe receiver', '', 0, 'b']],
   can: [['v_dom', 'Dominant differential voltage', 'V', 2, 'M'], ['vth', 'Receiver threshold', 'V', 0.7], ['tpd', 'Propagation delay', 's', 100e-9], ['rin', 'Bus input resistance', 'Ω', 25e3]],
@@ -321,6 +322,7 @@ const T: Record<string, Row[]> = {
  *  its type's default variant (DEFAULT_VARIANT). */
 const ONLY: Record<string, Record<string, string>> = {
   ssr: { vtm: 'ac', ih: 'ac', vzc: 'ac' },
+  logic: { gain: 'u04' },
   sw: { positions: 'rotary', b_field: 'reed', b_close: 'reed', t_break: 'spdt toggle slide dpdt rotary micro' },
   encoder: { push: '5pin' },
   opto: {

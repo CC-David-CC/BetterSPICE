@@ -1,0 +1,13 @@
+{
+ "note": "boost block 5 V to 12 V",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0002,
+   "maxStep": 1e-06
+  }
+ ]
+}

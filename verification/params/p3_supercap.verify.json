@@ -1,0 +1,13 @@
+{
+ "note": "supercapacitor: main branch with ESR, slow branch with R2 and C2, leakage resistance, charged through 1 ohm and left open",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 3.0,
+   "maxStep": 0.002
+  }
+ ]
+}

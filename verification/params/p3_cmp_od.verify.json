@@ -1,0 +1,13 @@
+{
+ "note": "open-drain comparator with a pull-up, input bias current into a 100 kohm source",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 4e-05,
+   "maxStep": 5e-10
+  }
+ ]
+}

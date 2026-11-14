@@ -1,0 +1,241 @@
+{
+ "bsc": 1,
+ "name": "p3_reg_loop",
+ "category": "Verification",
+ "description": "LDO block with its error-amplifier loop against a 1 uF output capacitor, small signal injected at the output",
+ "parts": [
+  {
+   "id": "U1",
+   "type": "reg",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     8
+    ]
+   ],
+   "p": {
+    "vset": 3.3,
+    "vdo": 0.3,
+    "rout": 0.05,
+    "fu": 1000000.0,
+    "rol": 100,
+    "psrr_db": 300,
+    "kind": "ldo"
+   }
+  },
+  {
+   "id": "G1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "v": 5.0
+   }
+  },
+  {
+   "id": "G3",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000000000.0
+   }
+  },
+  {
+   "id": "G5",
+   "type": "gnd",
+   "pins": [
+    [
+     16,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "C1",
+   "type": "cap",
+   "pins": [
+    [
+     24,
+     0
+    ],
+    [
+     24,
+     4
+    ]
+   ],
+   "p": {
+    "c": 1e-06,
+    "esr": 0
+   }
+  },
+  {
+   "id": "G7",
+   "type": "gnd",
+   "pins": [
+    [
+     24,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V2",
+   "type": "vsin",
+   "pins": [
+    [
+     32,
+     0
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "amp": 0.0,
+    "freq": 1000
+   }
+  },
+  {
+   "id": "G9",
+   "type": "gnd",
+   "pins": [
+    [
+     32,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RI",
+   "type": "res",
+   "pins": [
+    [
+     40,
+     0
+    ],
+    [
+     40,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "VIN",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    0,
+    4
+   ]
+  },
+  {
+   "name": "VIN",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    24,
+    0
+   ]
+  },
+  {
+   "name": "SRC",
+   "at": [
+    32,
+    0
+   ]
+  },
+  {
+   "name": "SRC",
+   "at": [
+    40,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    40,
+    4
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "OUT",
+   "kind": "v",
+   "at": [
+    0,
+    4
+   ]
+  }
+ ]
+}

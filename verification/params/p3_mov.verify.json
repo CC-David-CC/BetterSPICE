@@ -1,0 +1,15 @@
+{
+ "note": "varistor: power-law branch behind the bulk resistance, swept from 0 to 560 V through 10 ohm",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": 0,
+   "stop": 560,
+   "step": 10
+  }
+ ]
+}

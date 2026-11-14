@@ -1,0 +1,227 @@
+{
+ "bsc": 1,
+ "name": "p3_cmp_dc",
+ "category": "Verification",
+ "description": "comparator levels, output resistance and supply current at the operating point, input above the threshold",
+ "parts": [
+  {
+   "id": "U1",
+   "type": "comparator",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     8
+    ],
+    [
+     0,
+     12
+    ],
+    [
+     0,
+     16
+    ]
+   ],
+   "p": {
+    "hyst": 0.1,
+    "rout": 20,
+    "iq": 0.0005,
+    "vos": -0.02
+   }
+  },
+  {
+   "id": "G1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     16
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "v": 3.3
+   }
+  },
+  {
+   "id": "G3",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V2",
+   "type": "vdc",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "v": 1.0
+   }
+  },
+  {
+   "id": "G5",
+   "type": "gnd",
+   "pins": [
+    [
+     16,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "VR",
+   "type": "vdc",
+   "pins": [
+    [
+     24,
+     0
+    ],
+    [
+     24,
+     4
+    ]
+   ],
+   "p": {
+    "v": 0.5
+   }
+  },
+  {
+   "id": "G7",
+   "type": "gnd",
+   "pins": [
+    [
+     24,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     32,
+     0
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "r": 500
+   }
+  },
+  {
+   "id": "G9",
+   "type": "gnd",
+   "pins": [
+    [
+     32,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "IP",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    0,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    0,
+    8
+   ]
+  },
+  {
+   "name": "VCC",
+   "at": [
+    0,
+    12
+   ]
+  },
+  {
+   "name": "VCC",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "IP",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    24,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    32,
+    0
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "OUT",
+   "kind": "v",
+   "at": [
+    0,
+    8
+   ]
+  }
+ ]
+}

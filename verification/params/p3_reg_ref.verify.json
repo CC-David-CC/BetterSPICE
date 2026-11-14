@@ -1,0 +1,13 @@
+{
+ "note": "reference block with a dropout, input too low to regulate",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0002,
+   "maxStep": 1e-06
+  }
+ ]
+}

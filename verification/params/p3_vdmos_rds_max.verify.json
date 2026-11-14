@@ -1,0 +1,8 @@
+{
+ "note": "power MOSFET with an Rds(on) against temperature curve, 5 A into the drain at 10 V gate and 150 degC: the drain voltage is 5 A times Rds(on)",
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ]
+}

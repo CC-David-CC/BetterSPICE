@@ -1,0 +1,11 @@
+{
+ "note": "555 astable with the reset pin pulled low for 0.5 ms: the output goes low and the discharge pin conducts",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 1e-07
+  }
+ ],
+ "tranTol": 0.01
+}

@@ -1,0 +1,154 @@
+{
+ "bsc": 1,
+ "name": "p3_ferrite",
+ "category": "Verification",
+ "description": "ferrite bead at zero bias: DCR in series with L, Rp and Cp in parallel, 50 ohm source and load",
+ "parts": [
+  {
+   "id": "FB1",
+   "type": "ferrite",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ]
+   ],
+   "p": {
+    "z100": 300,
+    "dcr": 0.1,
+    "f_srf": 2000000000.0
+   }
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "amp": 0.0,
+    "freq": 1000
+   }
+  },
+  {
+   "id": "G2",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RS",
+   "type": "res",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "r": 50
+   }
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     24,
+     0
+    ],
+    [
+     24,
+     4
+    ]
+   ],
+   "p": {
+    "r": 50
+   }
+  },
+  {
+   "id": "G5",
+   "type": "gnd",
+   "pins": [
+    [
+     24,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "A",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    0,
+    4
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    16,
+    4
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    24,
+    0
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "B",
+   "kind": "v",
+   "at": [
+    0,
+    4
+   ]
+  }
+ ]
+}

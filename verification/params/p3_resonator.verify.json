@@ -1,0 +1,15 @@
+{
+ "note": "three-pin ceramic resonator with its two load capacitors to the middle pin",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 3900000.0,
+   "fstop": 4200000.0,
+   "ppd": 6000
+  }
+ ]
+}

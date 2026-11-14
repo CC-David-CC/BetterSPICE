@@ -1,0 +1,15 @@
+{
+ "note": "crystal: series ESR, Lm and Cm with C0 across, swept through the series resonance",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 7990000.0,
+   "fstop": 8030000.0,
+   "ppd": 40000
+  }
+ ]
+}

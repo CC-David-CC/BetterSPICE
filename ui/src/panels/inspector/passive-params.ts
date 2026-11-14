@@ -36,13 +36,17 @@ export const RES_EXTRA: ParamDef[] = [
   P('esl', 'Series inductance', 'H', 0, { group: 'Parasitics', note: 'Lead and winding inductance in series. 0 means none.' }),
   P('cp', 'Parallel capacitance', 'F', 0, { group: 'Parasitics', note: 'Capacitance across the whole part. 0 means none.' }),
 ];
+const isSupercap = (p: { variant?: string }) => p.variant === 'supercap';
 export const CAP_EXTRA: ParamDef[] = [
+  P('r2', 'Slow branch resistance', 'Ω', Infinity, { when: isSupercap, group: 'Slow branch', unset: '10 × ESR', note: 'The second, slower RC branch of a supercapacitor (charge redistribution): this resistor in series with the slow branch capacitance, across the part.' }),
+  P('c2', 'Slow branch capacitance', 'F', Infinity, { when: isSupercap, group: 'Slow branch', unset: '0.1 × capacitance', note: 'The capacitance of the slow branch, on top of the main capacitance.' }),
   P('esl', 'ESL', 'H', 0, { group: 'Parasitics', note: 'Equivalent series inductance. 0 means none.' }),
   P('rleak', 'Leakage resistance', 'Ω', 0, { group: 'Parasitics', note: 'Insulation resistance across the capacitor (a datasheet gives it as an RC time or a leakage current). 0 means none.' }),
   ...tempco('Capacitance'),
   { key: 'cbias', label: CBIAS_CURVE.title, def: '', curve: CBIAS_CURVE, group: 'DC bias', note: 'Empty: the capacitance does not change with the voltage.' },
 ];
 export const IND_EXTRA: ParamDef[] = [
+  P('dcr_tc', 'Winding resistance temperature coefficient', '1/°C', 0, { group: TEMP, note: 'Copper is 0.0039. The winding resistance is multiplied by 1 + coefficient × ΔT, ΔT = Part temperature − Model temperature. 0 means none.' }),
   P('rp', 'Parallel resistance', 'Ω', Infinity, { group: 'Parasitics', note: 'Core and winding loss at the self-resonance. Empty or ∞ means none.' }),
   P('cp', 'Parallel capacitance', 'F', 0, { group: 'Parasitics', note: 'Winding capacitance. Sets the self-resonant frequency 1 / (2π √(L Cp)). 0 means none.' }),
   P('srf', 'Self-resonant frequency', 'Hz', 0, { group: 'Parasitics', note: 'Datasheet SRF: sets the parallel capacitance when Parallel capacitance is not given. 0 means none.' }),

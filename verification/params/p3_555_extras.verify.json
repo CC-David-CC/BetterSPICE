@@ -1,0 +1,11 @@
+{
+ "note": "555 astable with other thresholds, output levels, resistances, supply current and pin currents",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.004,
+   "maxStep": 1e-07
+  }
+ ],
+ "tranTol": 0.01
+}

@@ -1,0 +1,240 @@
+{
+ "bsc": 1,
+ "name": "p3_cmp_slow",
+ "category": "Verification",
+ "description": "a slow ramp up and down through the hysteresis band: ngspice finds the crossing within its step control, so the edges are long",
+ "parts": [
+  {
+   "id": "U1",
+   "type": "comparator",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     8
+    ],
+    [
+     0,
+     12
+    ],
+    [
+     0,
+     16
+    ]
+   ],
+   "p": {
+    "hyst": 0.1,
+    "tpd": 2e-06,
+    "tpd_f": 3e-06,
+    "rout": 10
+   }
+  },
+  {
+   "id": "G1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     16
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "v": 5
+   }
+  },
+  {
+   "id": "G3",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V2",
+   "type": "vpwl",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.001,
+      2
+     ],
+     [
+      0.002,
+      -2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G5",
+   "type": "gnd",
+   "pins": [
+    [
+     16,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RN",
+   "type": "res",
+   "pins": [
+    [
+     24,
+     0
+    ],
+    [
+     24,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "G7",
+   "type": "gnd",
+   "pins": [
+    [
+     24,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     32,
+     0
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "r": 2000
+   }
+  },
+  {
+   "id": "G9",
+   "type": "gnd",
+   "pins": [
+    [
+     32,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "IP",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    0,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    0,
+    8
+   ]
+  },
+  {
+   "name": "VCC",
+   "at": [
+    0,
+    12
+   ]
+  },
+  {
+   "name": "VCC",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "IP",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    24,
+    0
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    32,
+    0
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "OUT",
+   "kind": "v",
+   "at": [
+    0,
+    8
+   ]
+  }
+ ]
+}

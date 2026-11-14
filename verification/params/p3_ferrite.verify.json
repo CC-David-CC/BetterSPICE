@@ -1,0 +1,15 @@
+{
+ "note": "ferrite bead at zero bias: DCR in series with L, Rp and Cp in parallel, 50 ohm source and load",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10000.0,
+   "fstop": 1000000000.0,
+   "ppd": 20
+  }
+ ]
+}

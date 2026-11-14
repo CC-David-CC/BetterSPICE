@@ -1,0 +1,15 @@
+{
+ "note": "feed-through capacitor: the through path R and L in halves with the capacitor at the middle, 50 ohm source and load",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1000.0,
+   "fstop": 1000000000.0,
+   "ppd": 20
+  }
+ ]
+}

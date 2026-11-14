@@ -1,0 +1,10 @@
+{
+ "note": "gate-charge test: 1 mA into the gate, a 4.9 ohm load from 80 V (about 16 A), the gate voltage against charge follows the entered curve",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 8e-05,
+   "maxStep": 5e-08
+  }
+ ]
+}

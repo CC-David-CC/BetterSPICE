@@ -1095,7 +1095,7 @@ impl Chip {
         let gnd = idx("GND").or_else(|| idx("VSS"));
         let vfix = p.num("vcc", 5.0);
         let v_nom = if vcc.is_some() { 5.0 } else { vfix };
-        let (rh, rl) = fam.rout(v_nom);
+        let (rh, rl) = if p.has("rout") { (p.num("rout", 50.0).max(1e-3), p.num("rout", 50.0).max(1e-3)) } else { fam.rout(v_nom) };
         let schmitt = p.num("schmitt", 0.0) >= 0.5 || p.variant.as_deref().is_some_and(|v| v == "14" || v == "1g14" || v.contains("_st"));
         let ins_v = ins.iter().map(|n| idx(n).expect("input pin")).map(|k| DIn { net: p.nets[k], pin: k, cin: Cap2::default(), up: None, dn: None }).collect();
         let od = p.num("od", 0.0) >= 0.5;
@@ -1118,7 +1118,7 @@ impl Chip {
             rh,
             rl,
             tpd: if p.has("tpd") { p.num("tpd", 9e-9) } else { fam.tpd(v_nom) },
-            icc: fam.icc(),
+            icc: if p.has("icc") { p.num("icc", 0.0).max(0.0) } else { fam.icc() },
             schmitt,
             lv: 0,
             st: [0; 4],

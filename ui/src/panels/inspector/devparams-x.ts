@@ -53,6 +53,7 @@ export const BJT_X: ParamDef[] = [
   ...bjtTc(),
   P('ptf', 'Excess phase at 1 / (2π TF)', '°', 0, { note: 'Excess phase of the transit-time delay at the frequency 1 / (2π TF).' }),
   P('nkf', 'High-current beta roll-off exponent', '', 0.5, { aliases: ['nk'] }),
+  P('subs', 'Substrate connection', '', Infinity, { unset: 'vertical NPN, lateral PNP', note: '1: vertical, the substrate diode is on the collector. -1: lateral, on the base. Empty: vertical for an NPN, lateral for a PNP (ngspice SUBS).' }),
   P('iss', 'Substrate saturation current', 'A', 0, { note: 'Empty: the same as IS (ngspice) when it is not given.' }), P('ns', 'Substrate emission coefficient', '', 1),
   P('rco', 'Epitaxial region resistance', 'Ω', 0, { unset: 'no quasi-saturation', note: 'Quasi-saturation model. Set RCO to turn it on (ngspice VBIC-style: VO, GAMMA, QCO, QUASIMOD).' }),
   P('vo', 'Carrier velocity saturation voltage', 'V', 10), P('gamma', 'Epitaxial doping factor', '', 1e-11), P('qco', 'Epitaxial charge factor', 'C', 0),
@@ -125,9 +126,33 @@ export const RDSON_X: ParamDef[] = [
   P('rdson2', 'Rds(on) at the second gate voltage', 'Ω', Infinity, { group: DS, unset: 'not given', note: 'A second datasheet figure (usually at 4.5 V): with Rds(on) above it also solves the threshold, when Threshold is not set.' }),
   P('vgs_rds2', 'Second gate voltage', 'V', 4.5, { group: DS }),
 ];
+/** VDMOS: Rds(on) against temperature and gate charge, fitted to the model's own parameters (devices/semi/datasheet.rs) */
+const RDS_T_CURVE: CurveSpec = {
+  title: 'Rds(on) against junction temperature',
+  hint: 'The datasheet chart of on-resistance over temperature, as ohms or as the normalised factor of the chart: only the ratio to the value at the model temperature is used. TRD1 and TRD2 (the drain resistance coefficients) are fitted to it with the gate voltage of Rds(on). When Rds(on) is set and Drain resistance is not, half of Rds(on) goes into the drain resistance. A part that sets Drain resistance, TRD1, TRD2 or TEXP0 itself keeps them.',
+  example: '-50 0.65, 25 1, 100 1.72, 150 2.27',
+  x: { label: 'Temperature', unit: '°C' },
+  y: { label: 'Rds(on)', unit: '' },
+};
+const QG_CURVE: CurveSpec = {
+  title: 'Gate-source voltage against gate charge',
+  hint: 'The datasheet gate-charge chart at the drain-source voltage and current below. CGS, CGDMIN, CGDMAX and A (the gate-drain capacitance curve) are fitted to the slope before the plateau, the plateau charge and the end point, so the plateau needs a flat run of points and a rising run after it. A part that sets any of CGS, CGDMAX or A itself keeps them.',
+  example: '0 0, 8n 3, 14n 5.2, 35n 5.4, 71n 10',
+  x: { label: 'Gate charge', unit: 'C' },
+  y: { label: 'Gate-source voltage', unit: 'V' },
+};
+export const VDMOS_DS: ParamDef[] = [
+  { key: 'rds_t', label: RDS_T_CURVE.title, def: '', curve: RDS_T_CURVE, group: DS, when: isV, note: 'Empty: the temperature parameters below.' },
+  { key: 'qg', label: QG_CURVE.title, def: '', curve: QG_CURVE, group: DS, when: isV, note: 'Empty: the capacitance parameters as set.' },
+  P('qg_vds', 'Drain-source voltage of the charge chart', 'V', 48, { group: DS, when: isV }),
+  P('qg_id', 'Drain current of the charge chart', 'A', 0, { group: DS, when: isV, note: 'With Rds(on) it sets the drain voltage after the plateau.' }),
+  P('crss', 'Reverse transfer capacitance', 'F', Infinity, { group: DS, when: isV, unset: 'minimum gate-drain capacitance', note: 'The datasheet Crss at the drain voltage above: the minimum gate-drain capacitance of the model. Empty: that parameter as set.' }),
+];
 /** generic diode: Vf at a test current, reverse leakage at a reverse voltage */
 const notTvsBi = (p: Part) => p.variant !== 'tvs_bi';
 export const DIODE_DS: ParamDef[] = [
+  P('cjv', 'Capacitance at the test voltage', 'F', Infinity, { group: DS, when: notTvsBi, unset: 'from Junction capacitance', note: 'The datasheet Cj at the reverse voltage below: Junction capacitance is solved so the model gives it there, CJO = Cj × (1 + V / VJ)^M. Ignored when Junction capacitance is set.' }),
+  P('vr_cj', 'Reverse voltage of the capacitance', 'V', 0, { group: DS, when: notTvsBi }),
   P('vf', 'Forward voltage at the test current', 'V', Infinity, { group: DS, when: notTvsBi, unset: 'from IS', note: 'The datasheet Vf: IS is solved so the diode passes the test current at this voltage (with N and RS as set). Ignored when Saturation current is set.' }),
   P('if_test', 'Test current', 'A', 0.01, { group: DS, when: notTvsBi }),
   P('ir', 'Reverse leakage', 'A', Infinity, { group: DS, when: notTvsBi, unset: 'from IS', note: 'The datasheet IR: the recombination current ISR is solved so the reverse current is this (flat for a reverse voltage above a few Vt, like the model, NR 30 unless set). Ignored when ISR is set.' }),

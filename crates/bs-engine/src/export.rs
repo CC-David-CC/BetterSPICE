@@ -11,6 +11,12 @@ use crate::circuit::{Circuit, Part};
 // the logic parts as XSPICE digital primitives
 #[path = "export_logic.rs"]
 mod logic;
+// the comparator, the 555 timers, the power blocks reg and ldo
+#[path = "export_ics.rs"]
+mod ics;
+// the extension parts that are plain networks (supercapacitor, feed-through capacitor, ferrite, crystal, varistor)
+#[path = "export_ext.rs"]
+mod ext_net;
 
 /// SPICE node name of a net: "0" for ground, else a sanitized net name.
 pub fn spice_net_name(c: &Circuit, n: usize) -> String {
@@ -289,7 +295,7 @@ fn passive_x_cap(p: &Part, id: &str, n: &dyn Fn(usize) -> String, out: &mut Stri
 }
 
 fn passive_x_ind(p: &Part, id: &str, n: &dyn Fn(usize) -> String, out: &mut String, models: &mut String) {
-    let dcr = p.num("dcr", 0.0);
+    let dcr = crate::devices::passive_x::dcr_of(p);
     let bot = if dcr > 0.0 {
         let mid = format!("{}_dcr", elem(id, 'L'));
         out.push_str(&format!("{}_DCR {} {} {}\n", elem(id, 'R'), mid, n(1), num(dcr)));
@@ -331,6 +337,7 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             }
         }
         "gnd" => {}
+        _ if ext_net::is_ext_network(p) => ext_net::export(p, &n, out),
         "res" if crate::devices::passive_x::res_wants(p) => passive_x_res(p, id, &n, out, models),
         "res" => out.push_str(&format!("{} {} {} {}\n", elem(id, 'R'), n(0), n(1), num(p.num("r", 1000.0)))),
         "pot" => {
@@ -467,6 +474,31 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
                 out.push_str(&format!("{}_RP {} {} {}\n", elem(id, 'R'), n(0), n(1), num(rp)));
             }
         }
+        // POLY(n) source: E / G with the n control pairs, F / H with a 0 V sense source per control
+        "vcvs" | "vccs" | "ccvs" | "cccs" if crate::devices::poly::wants(p) => {
+            let dim = crate::devices::poly::dim_of(p.nets.len());
+            let coef = crate::devices::poly::parse_coef(&p.p["poly"]).unwrap_or_default();
+            let pre = match p.kind.as_str() {
+                "vcvs" => 'E',
+                "vccs" => 'G',
+                "ccvs" => 'H',
+                _ => 'F',
+            };
+            let mut ctl = String::new();
+            for k in 0..dim {
+                if matches!(p.kind.as_str(), "ccvs" | "cccs") {
+                    let vs = elem(&format!("{id}_sense{}", k + 1), 'V');
+                    out.push_str(&format!("{} {} {} 0
+", vs, n(2 + 2 * k), n(3 + 2 * k)));
+                    ctl.push_str(&format!(" {vs}"));
+                } else {
+                    ctl.push_str(&format!(" {} {}", n(2 + 2 * k), n(3 + 2 * k)));
+                }
+            }
+            let cs: Vec<String> = coef.iter().map(|c| num(*c)).collect();
+            out.push_str(&format!("{} {} {} POLY({}){} {}
+", elem(id, pre), n(0), n(1), dim, ctl, cs.join(" ")));
+        }
         "vcvs" | "vccs" if crate::devices::sources::out_limits(p, if p.kind == "vcvs" { "vmin" } else { "imin" }, if p.kind == "vcvs" { "vmax" } else { "imax" }).is_some() => {
             // a limited controlled source: limit(gain v(c), lo, hi) as a behavioural expression
             let e = p.kind == "vcvs";
@@ -516,8 +548,21 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
         "nmos" | "pmos" if crate::devices::semi::is_vdmos(p) => {
             let mut md = crate::devices::semi::VdmosModel::from_part(p);
             let mname = format!("MV_{}", elem(id, 'M'));
+            if let Some((rth, cth, ta)) = crate::devices::selfheat::thermal(p) {
+                // self-heating: ngspice's VDMOS thermal network (junction and case nodes; the case node is the ambient, a
+                // source of Ta volts = Ta deg C); Rthjc / Cthj carry the part's total thermal resistance and capacitance
+                md.temp = None;
+                md.dtemp = 0.0;
+                let (tj, tc) = (format!("TJ_{}", elem(id, 'M')), format!("TC_{}", elem(id, 'M')));
+                out.push_str(&format!("{} {} {} {} {} {} {} THERMAL
+", elem(id, 'M'), n(0), n(1), n(2), tj, tc, mname));
+                out.push_str(&format!("VTA_{} {} 0 DC {}
+", elem(id, 'M'), tc, num(ta)));
+                md.rthjc = Some((rth, cth.max(1e-12)));
+            } else {
             out.push_str(&format!("{} {} {} {} {}{}
 ", elem(id, 'M'), n(0), n(1), n(2), mname, md.spice_instance()));
+            }
             if md.pmos && md.rb > 0.0 && md.bv.is_some() {
                 // ngspice's own VDMOS body diode fails a P-channel part with both RB and BV ("Timestep too small" at the
                 // first steps; the same values on an N-channel part, without RB or without BV, run). Its body diode is the
@@ -629,6 +674,11 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             crate::devices::ext::tline::spice(p, &elem(id, 'X'), &nets, out, models);
         }
         "opamp" => export_opamp(p, &n, out),
+        "comparator" => ics::export_comparator(p, &n, out, models),
+        "timer555" => ics::export_timer555(p, &n, out, models),
+        "timer556" => ics::export_timer556(p, &n, out, models),
+        "reg" => ics::export_reg(p, &n, out),
+        "ldo" => ics::export_ldo(p, &n, out),
         "vref" => export_vref(p, &n, out),
         "pwmgen" => export_pwmgen(p, &n, out),
         "deadtime" => export_deadtime(p, &n, out, models),

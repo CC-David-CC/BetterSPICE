@@ -1,0 +1,11 @@
+{
+ "note": "a slow ramp up and down through the hysteresis band: ngspice finds the crossing within its step control, so the edges are long",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.002,
+   "maxStep": 1e-06
+  }
+ ],
+ "tranTol": 0.03
+}

@@ -1,0 +1,244 @@
+{
+ "bsc": 1,
+ "name": "p3_vdmos_qg",
+ "category": "Verification",
+ "description": "gate-charge test: 1 mA into the gate, a 4.9 ohm load from 80 V (about 16 A), the gate voltage against charge follows the entered curve",
+ "parts": [
+  {
+   "id": "M1",
+   "type": "nmos",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     8
+    ]
+   ],
+   "variant": "vdmos",
+   "p": {
+    "vdmos": 1,
+    "vto": 4.0,
+    "rdson": 0.044,
+    "kp": 19.0,
+    "qg": [
+     [
+      0,
+      0
+     ],
+     [
+      8e-09,
+      3.0
+     ],
+     [
+      1.4e-08,
+      5.2
+     ],
+     [
+      3.5e-08,
+      5.4
+     ],
+     [
+      7.1e-08,
+      10.0
+     ]
+    ],
+    "qg_vds": 80.0,
+    "qg_id": 16.0,
+    "crss": 8e-11,
+    "rg": 0.0
+   }
+  },
+  {
+   "id": "G1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     8,
+     0
+    ],
+    [
+     8,
+     4
+    ]
+   ],
+   "p": {
+    "v": 80
+   }
+  },
+  {
+   "id": "G3",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RLD",
+   "type": "res",
+   "pins": [
+    [
+     16,
+     0
+    ],
+    [
+     16,
+     4
+    ]
+   ],
+   "p": {
+    "r": 4.9
+   }
+  },
+  {
+   "id": "I1",
+   "type": "ifunc",
+   "pins": [
+    [
+     24,
+     0
+    ],
+    [
+     24,
+     4
+    ]
+   ],
+   "p": {
+    "wave": "square",
+    "freq": 100.0,
+    "ipp": 0.001,
+    "levels": "from0",
+    "duty": 0.5,
+    "delay": 1e-07,
+    "rise": 1e-09,
+    "fall": 1e-09
+   }
+  },
+  {
+   "id": "G6",
+   "type": "gnd",
+   "pins": [
+    [
+     24,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RG1",
+   "type": "res",
+   "pins": [
+    [
+     32,
+     0
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000000000.0
+   }
+  },
+  {
+   "id": "G8",
+   "type": "gnd",
+   "pins": [
+    [
+     32,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "D",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    0,
+    4
+   ]
+  },
+  {
+   "name": "VD",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "VD",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "D",
+   "at": [
+    16,
+    4
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    24,
+    0
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    32,
+    0
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "G",
+   "kind": "v",
+   "at": [
+    0,
+    4
+   ]
+  },
+  {
+   "label": "D",
+   "kind": "v",
+   "at": [
+    0,
+    0
+   ]
+  }
+ ]
+}
