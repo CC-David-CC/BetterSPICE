@@ -175,7 +175,7 @@ export function eventToHotkey(e: KeyboardEvent): string {
 /** unshifted punctuation -> its shifted glyph: "Shift+]" in the registry is the "}" a keyboard reports */
 const SHIFTED = new Map(Object.values(PUNCT));
 
-function normalise(h: string): string {
+export function normalise(h: string): string {
   const p = h.split('+').map(s => s.trim());
   let key = p.pop()!;
   let mods = ['Ctrl', 'Alt', 'Shift'].filter(m => p.includes(m));

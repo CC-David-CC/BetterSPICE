@@ -24,6 +24,12 @@ bar from the keyboard, and **Ctrl+F6** / **Ctrl+Shift+F6** move the keyboard bet
 and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the inspector and the dock. Light theme:
 **Ctrl+Shift+L**. **F1** opens the user guide (the manual, inside the app) at the section about whatever the pointer is over; Help → User manual (PDF) opens the PDF, and Help → What's new lists what the current version brings. That list also opens by itself once, on the first start after an update, and closes with **Close** or **Esc**.
 
+**Keys another program takes.** A program can claim a key for the whole PC (a graphics driver's recording keys can take
+**Ctrl+Shift+C**, **Ctrl+Shift+S** and others), and Windows then gives that key to it and never to BetterSPICE. Shortly
+after start-up the desktop app on Windows checks its keys: Keyboard shortcuts marks each key taken this way, a notice
+names the commands that cannot get their key (**Don't show again** turns it off for that set of keys), and a key you pick
+there is checked at once. Pick another key, or free it in the program that holds it.
+
 **Start where you left off.** The tabs you had open come back at the next start, in order, with the tab you were
 on: saved files are read again from disk (a missing one is skipped with a note), examples and unsaved circuits come
 back from their kept text, still marked unsaved. With nothing to reopen the app starts with a blank sheet.

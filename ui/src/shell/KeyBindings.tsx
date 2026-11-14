@@ -1,7 +1,8 @@
 // Help > Keyboard shortcuts: every command with its key, grouped by menu, searchable. Each row has an Edit button (the
 // next key combination you press becomes the key, Esc cancels, Backspace clears), a Reset when the key differs from the
 // default, and "Reset all to defaults" is at the top. Your changes are saved with the other preferences (only the
-// differences from the defaults, see keyOverrides in commands.ts).
+// differences from the defaults, see keyOverrides in commands.ts). A key another program on this PC holds as a global hotkey
+// (heldKeys.ts) is marked, and a key picked here is checked at once.
 import { useEffect, useState } from 'preact/hooks';
 import { closeDialog } from '@/state/ui';
 import {
@@ -10,6 +11,7 @@ import {
 } from './commands';
 import { MENUS } from './MenuBar';
 import { EDITOR_KEYS } from '@/editor/keys';
+import { checkKey, heldKeys, isHeld, HELD_TEXT } from './heldKeys';
 
 /** A command whose key the app keeps (Esc and the like): shown, not editable */
 const fixedReason = (c: Command): string | null => {
@@ -38,6 +40,7 @@ type Pending = { id: string; key: string; clash: Command[] };
 export function Shortcuts() {
   commandsVersion.value;
   keyOverrides.value;
+  heldKeys.value;
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [note, setNote] = useState<{ id: string; text: string } | null>(null);
@@ -54,7 +57,7 @@ export function Shortcuts() {
       if (hk === 'Esc') { setEditing(null); setNote(null); return; }
       const key = hk === 'Backspace' ? '' : hk;
       const r = setBinding(id, key);
-      if (r.ok) { setEditing(null); setNote(null); return; }
+      if (r.ok) { setEditing(null); setNote(null); warnIfHeld(id, key); return; }
       if (r.conflicts) { setEditing(null); setPending({ id, key, clash: r.conflicts }); return; }
       setNote({ id, text: r.why ?? 'That key cannot be used' });
     });
@@ -72,6 +75,8 @@ export function Shortcuts() {
   const canvas = EDITOR_KEYS.filter(k => (k.when || /(wheel|drag|click|pinch|scroll|arrow)/i.test(k.keys)) && !FIXED_ROWS.some(f => f.keys === k.keys) && hit(k.action, k.keys));
   const changed = Object.keys(keyOverrides.peek()).length;
 
+  // the key just picked: another program may hold it (asked now, the answer comes in a moment)
+  const warnIfHeld = (id: string, key: string) => { if (key) void checkKey(key).then(h => { if (h) setNote({ id, text: `${key}: ${HELD_TEXT}` }); }); };
   const edit = (id: string) => { setPending(null); setNote(null); setEditing(editing === id ? null : id); };
   const row = (c: Command) => {
     const fx = fixedReason(c), keys = keysOf(c.hotkey), isEd = editing === c.id, differs = bindingChanged(c.id);
@@ -80,17 +85,18 @@ export function Shortcuts() {
         <span class="keys-l" title={c.id}>{c.label}</span>
         <span class="keys-k">
           {isEd ? <span class="keys-wait" role="status">Press the new keys · Esc cancels · Backspace clears</span>
-            : keys.length ? keys.map(k => <kbd key={k}>{k}</kbd>) : <span class="keys-none">no key</span>}
+            : keys.length ? keys.map(k => <kbd key={k} class={isHeld(k) ? 'held' : undefined} title={isHeld(k) ? HELD_TEXT : undefined}>{k}</kbd>) : <span class="keys-none">no key</span>}
           {!isEd && !fx && <button class="btn2 sm" aria-label={`Edit the key of ${c.label}`} onClick={() => edit(c.id)}>Edit</button>}
           {isEd && <button class="btn2 sm" onClick={() => edit(c.id)}>Cancel</button>}
           {!isEd && differs && <button class="btn2 sm" aria-label={`Reset the key of ${c.label} to ${c.defaultHotkey || 'no key'}`} title={`Back to ${c.defaultHotkey || 'no key'}`} onClick={() => resetBinding(c.id)}>Reset</button>}
           {fx && <span class="keys-fix" title={fx}>fixed</span>}
         </span>
         {note?.id === c.id && <div class="keys-msg warn" role="alert">{note.text}</div>}
+        {!isEd && note?.id !== c.id && keys.filter(k => isHeld(k)).map(k => <div key={'held' + k} class="keys-msg warn keys-held">{k}: {HELD_TEXT}</div>)}
         {pending?.id === c.id && (
           <div class="keys-msg" role="alert">
             <b>{pending.key || 'That key'}</b> is already {pending.clash.map(x => x.label).join(' and ')}. Replace moves it here and leaves {pending.clash.length > 1 ? 'those commands' : 'that command'} without it.
-            <span class="keys-act"><button class="btn2 sm pri" onClick={() => { setBinding(pending.id, pending.key, true); setPending(null); }}>Replace</button><button class="btn2 sm" onClick={() => setPending(null)}>Cancel</button></span>
+            <span class="keys-act"><button class="btn2 sm pri" onClick={() => { setBinding(pending.id, pending.key, true); warnIfHeld(pending.id, pending.key); setPending(null); }}>Replace</button><button class="btn2 sm" onClick={() => setPending(null)}>Cancel</button></span>
           </div>
         )}
       </div>

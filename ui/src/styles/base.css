@@ -81,6 +81,12 @@ select.input { padding-right: 4px; }
   border-left: 3px solid var(--info); border-radius: var(--radius-surface); font-weight: 500; cursor: pointer; overflow-wrap: anywhere;
 }
 .toast.ok { border-left-color: var(--ok); } .toast.warn { border-left-color: var(--warn); } .toast.error { border-left-color: var(--danger); }
+/* keys another program holds (shell/HeldKeysNotice.tsx): once per start, top centre of the window */
+.held-note { position: fixed; left: 50%; top: 96px; transform: translateX(-50%); z-index: 92; width: min(560px, calc(100vw - 32px)); display: grid; gap: 8px;
+  padding: 12px 14px; background: var(--surface); border: 1px solid var(--rule); border-left: 3px solid var(--warn); border-radius: var(--radius-surface); box-shadow: 0 6px 24px rgba(0,0,0,.35); line-height: 1.45; }
+.held-note-h { display: flex; align-items: center; gap: 10px; }
+.held-note-h b { flex: 1; color: var(--warn); }
+.held-note-a { display: flex; gap: 8px; }
 /* File > Generate report: the report being made */
 .rep-prog { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 95; width: min(440px, calc(100vw - 32px)); display: grid; gap: 8px;
   padding: 12px 14px; background: var(--surface); border: 1px solid var(--rule); border-left: 3px solid var(--accent); border-radius: var(--radius-surface); box-shadow: 0 6px 24px rgba(0,0,0,.35); }

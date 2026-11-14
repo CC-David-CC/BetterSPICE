@@ -55,6 +55,8 @@ import { registerManual } from './manual';
 import { GuideFloat } from '@/guide/Host';
 import { ReportProgress } from '@/panels/report/ReportProgress';
 import { installGuideKeys } from '@/guide/context';
+import { HeldKeysNotice } from './HeldKeysNotice';
+import { checkHeldAtStart } from './heldKeys';
 
 registerCoreCommands();
 installGuideKeys();
@@ -103,8 +105,11 @@ export function App() {
     const stopNotices = watchModelNotices();
     // vendor subcircuits that name a catalog model get its live-view equivalent (capacitor / inductor / diode fit) when opened
     const stopEquivs = watchEquivs();
+    // keys another program holds as a global hotkey (Windows): asked once the window is up, never in its way. Automated
+    // runs skip it (their screenshots stay as they were) unless ?heldkeys
+    const heldT = isDesktop() && (!auto || q.has('heldkeys')) ? setTimeout(() => void checkHeldAtStart(), 2000) : undefined;
     const stopKeys = installHotkeys(() => dialog.value !== null || openMenu.value !== null, () => !hotkeysEnabled.peek() && dialog.value === null && openMenu.value === null);
-    return () => { stopNotices(); stopEquivs(); stopKeys?.(); };
+    return () => { stopNotices(); stopEquivs(); stopKeys?.(); clearTimeout(heldT); };
   }, []);
   // requests from the editor: double-click a part -> inspector; place a power block -> library section
   // a file that cannot be opened / reloaded / saved: say so at once (the diagnostic alone was only a badge count)
@@ -161,6 +166,7 @@ export function App() {
       {dialog.value === 'calc' && <Modal key="calc"><CalcWindow /></Modal>}
       {dialog.value === 'calcpick' && <Modal key="calcpick"><CalcPicker /></Modal>}
       <ReportProgress />
+      <HeldKeysNotice />
       {toasts.value.length > 0 && (
         <div class="toasts" role="status" aria-live="polite">
           {toasts.value.map((t, i, a) => (

@@ -188,6 +188,13 @@ pub async fn clear_recent<R: Runtime>(app: tauri::AppHandle<R>) -> Result<(), St
     store_recent(&app, &st, vec![])
 }
 
+/// The keys of `keys` (the app's hotkey form, "Ctrl+Shift+C") another program on this PC holds as a global hotkey, so
+/// the window never gets them (hotkeys.rs). Empty on macOS and Linux. Off the main thread: it makes a hidden window.
+#[tauri::command]
+pub async fn held_hotkeys(keys: Vec<String>) -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(move || crate::hotkeys::held(&keys)).await.unwrap_or_default()
+}
+
 /* ------------------------------------------------------------ files from the command line */
 
 /// .bsc / .bspart / .bssym paths among process arguments, made absolute against `cwd`.
