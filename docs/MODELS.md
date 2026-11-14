@@ -1,6 +1,6 @@
 # Vendor SPICE models in BetterSPICE
 
-Code: `crates/bs-models`. Design background: docs/MODELS.md.
+Code: `crates/bs-models`.
 
 BetterSPICE uses the model catalog (`ui/public/catalog/models-*.json`, deduplicated models from KiCad-Spice-Library, `library/raw` (vendor downloads and community collections) and the local LTspice install, indexed by `tools/model-index`; see "Catalog sources and coverage") in three ways:
 
@@ -100,7 +100,7 @@ TI HSPICE netlists whose body is scrambled without a marker (`X9=pu$\/ %FdD\%8` 
 | PSpice `$G_x` / `$N_x` nodes | `dlr_x` (ngspice reads `$` as a comment), `$G_` nets get `.global` |
 | nested `{}` in values, values made of several groups, `.param` values with spaces, `.PARAM name value`, numbers with a trailing point | one brace group, `name=value`, number (behavioural lines keep their `{p}` groups) |
 | `{{P}*{S}}` (one group holding two inner groups) | `{(P)*(S)}` (the pair-by-pair `{{`->`{(` rewrite gave `{(P}*{S)}`) |
-| subcircuit header parameters (agent PARSE2) | unbraced expressions (`wo=2*pi*fo`, `d=small`) get braces; `pi`, `temper` and the physical constants become numbers; RKM values (`rpl=2k5`) numbers; a value ending in `))` keeps its parentheses (`parse_params` trimmed them); a SIMetrix group `{A=1 B=2}` is several parameters; `params: N 10 Ae 31e-6` (name, value) pairs; `{LEN=???}` (Micro-Cap "must be given") defaults to 1 (`required parameter ??? (no default)->1`); `FS={FS}` naming itself: dropped when a global `.param FS` exists, else 1 |
+| subcircuit header parameters | unbraced expressions (`wo=2*pi*fo`, `d=small`) get braces; `pi`, `temper` and the physical constants become numbers; RKM values (`rpl=2k5`) numbers; a value ending in `))` keeps its parentheses (`parse_params` trimmed them); a SIMetrix group `{A=1 B=2}` is several parameters; `params: N 10 Ae 31e-6` (name, value) pairs; `{LEN=???}` (Micro-Cap "must be given") defaults to 1 (`required parameter ??? (no default)->1`); `FS={FS}` naming itself: dropped when a global `.param FS` exists, else 1 |
 | `.PARAM MAXICC = maxICC` (TI SN74AHC / HCS logic: the template placeholder is never filled) | `MAXICC=0` when no header or global parameter has the name (the supply-current term of the model drops out, the logic function stays) |
 | SIMetrix `table[x1, y1, ...](arg)` | `table(arg, x1, y1, ...)` (then the clamped `pwl()`); parameter names inside a converter-written `pwl()` expression get braces (a bare name there fails ngspice's parse-tree check) |
 | SIMetrix / Micro-Cap `FREQ` in a B-source | `hertz`; a ternary chain without its last else gets `: 0` (Coilcraft skin-effect inductors) |
@@ -164,7 +164,7 @@ Running is not enough. An entry that runs in ngspice but does not behave like it
 | regulator | Vout 0.5–14 V, line regulation < 5 %/V, and within 10 % of the voltage in a fixed part's name (`LP5907_3P8` 3.8 V, `LT1963-1.5`, `LP2985-33` 3.3 V); switching regulators and controllers (SW / LX / BOOT / COMP pins) cannot regulate in a DC bench without their inductor and are named as such |
 | reference | 0.5–12 V and holding it: shunt dynamic resistance < 100 Ω, series line regulation < 5 %/V |
 
-**Pin and drive search before a verdict (agent KIND2).** A bench only calls a part "not of this kind" after it has looked for the kind's behaviour where a vendor could have put it:
+**Pin and drive search before a verdict.** A bench only calls a part "not of this kind" after it has looked for the kind's behaviour where a vendor could have put it:
 
 - *Op-amp / comparator pins* (`ic::role_search`): when the named and conventional pin orders do not buffer / switch at ±5 V, the pins are found electrically. Pins whose names say a role keep it (`VCC`, `-INA` / `+INA` / `OUTA`, `vout1` / `vout2`, `InPos` / `InNeg` / `GndPin`; `NC`, `NULL`, `MUTE` never take a core role; `vin11` / `vin12` are inputs of unknown polarity). The supply pair comes from the quiescent current of every pin pair (most plausible about 1 mA first), then every (output, inverting input, non-inverting input) assignment of the remaining pins runs through a three-point follower sweep (op-amp: ±5 V split, then 0-5 V; and an open-loop AC point that needs gain above 10, because a follower ties the inverting input and the output together and cannot tell them apart) or the threshold sweep (comparator). Pass 1 uses fast ngspice options (reltol 1e-3, itl 100/50) on the whole space, pass 2 the default options on the three best supply pairs; 60 s per model. A found order goes through the normal full benches at every supply. The reason of a failed part says how many probes ran and whether the search was stopped by the time limit; only a finished search is a verdict.
 - *Swing sweep that does not converge past the rails*: the first guess (and a found order) is retried with a sweep that stays 0.3 V inside the rails, then ±1.5 V around mid-supply; the output-swing numbers (`vout_max/min`, `headroom`) are then dropped and `swing_narrow` is recorded.
@@ -173,7 +173,7 @@ Running is not enough. An entry that runs in ngspice but does not behave like it
 
 An op-amp, comparator, regulator or reference subcircuit whose pins give no roles for its bench (only an operating point could run, mostly building blocks filed under an IC kind) is broken the same way. `.model` cards (ngspice's own device equations) are not sanity-checked: a card with IC-scale W/L defaults is a valid card.
 
-### Kind rules and `other` (agent KIND2)
+### Kind rules and `other`
 
 The kind is a placement promise, so `index.py` (`classify_subckt` + `refine_kind`) lets the pins overrule a name or a transistor inside: a subcircuit with IC pins (`VDD`, `VOUT`, `GND`, `EN`, `VIN`, `GATEH`, ...) is no MOSFET (Rohm BD45xx1 / BU48xx voltage detectors, gate drivers, half-bridge power stages; `C G E` is an IGBT), an op-amp / comparator candidate with switching-converter pins (`SW`, `LX`, `BOOT`, `ISEN`, ...) is a regulator, with supervisor pins (`RESET_N`, `MR_N`, `WDI`) or clock pins is `other`, a fully differential amplifier (`OUT+` / `OUT-`) is `other`. Name patterns: TI `TLV70212` / `TLV74128P` LDOs (five digits) are regulators and only the four-digit `TLV7011` / `TLV3201` are comparators; `MCP6H01` / `MCP6V06` are op-amps; `LTC665x` references; `TLC55x` timers; `pfet` names are P-channel. `tools/model-index/test_kinds.py` has a case per fix.
 
@@ -328,7 +328,7 @@ Tauri: `simulate_accurate({ json, analysis, params?, baseDir? })` and `needs_acc
 bspice models validate --kind opamp,regulator --pspice-only --retry-encrypted --pspice-jobs 2
 ```
 
-**Numbers (2026-10-24, agent PSP, PSpice for TI 23.1, measured on its worktree, `--pspice-quick`).** Of the 44,894 encrypted catalog entries (`library/encrypted/index.csv`), 5,181 went through PSpice in about 2.5 hours of one PSpice process: **4,388 now work** (`s: works`, `engine: "pspice"`), 785 fail in PSpice, 39,713 (almost all `other`) were not reached yet and stay `encrypted`. By kind: regulator 1,710 works / 399 fail of 2,110; comparator 656 / 4 of 660; nmos 352 / 3; pmos 60 / 1; reference 63 / 3; opamp 116 / 100 of 216; logic 4 / 25; zener 8 / 4; timer 8 / 2; other 1,411 / 244 of 41,375. PSpice's own reasons for the failures: circuits that did not finish in 15 s (and the other entries of their file, skipped), convergence stops, "Less than 2 connections" (fixed afterwards by a 1 TΩ second element per bench node; those entries need a rerun), undefined vendor parameters (`STEADY_STATE` of TI WEBENCH models), and 314 runs lost to two harness problems found on the way (parallel PSpice processes hand their files over; a `.csd` lost to a forced stop), which are fixed and rerun with `--retry-encrypted`. The class benches with live-view fits ran on 12 op-amp entries (3 fits); the rest got the operating-point bench only, so `--pspice-upgrade` is the next step for fits. Throughput: 1-12 entries/s depending on how many models of a batch stop PSpice; the rest of `other` needs about 6-8 more hours (`bspice models validate --kind other --pspice-only --retry-encrypted --pspice-quick`, resumable).
+**Numbers (PSpice for TI 23.1, `--pspice-quick`).** Of the 44,894 encrypted catalog entries (`library/encrypted/index.csv`), 5,181 went through PSpice in about 2.5 hours of one PSpice process: **4,388 now work** (`s: works`, `engine: "pspice"`), 785 fail in PSpice, 39,713 (almost all `other`) were not reached yet and stay `encrypted`. By kind: regulator 1,710 works / 399 fail of 2,110; comparator 656 / 4 of 660; nmos 352 / 3; pmos 60 / 1; reference 63 / 3; opamp 116 / 100 of 216; logic 4 / 25; zener 8 / 4; timer 8 / 2; other 1,411 / 244 of 41,375. PSpice's own reasons for the failures: circuits that did not finish in 15 s (and the other entries of their file, skipped), convergence stops, "Less than 2 connections" (fixed afterwards by a 1 TΩ second element per bench node; those entries need a rerun), undefined vendor parameters (`STEADY_STATE` of TI WEBENCH models), and 314 runs lost to two harness problems found on the way (parallel PSpice processes hand their files over; a `.csd` lost to a forced stop), which are fixed and rerun with `--retry-encrypted`. The class benches with live-view fits ran on 12 op-amp entries (3 fits); the rest got the operating-point bench only, so `--pspice-upgrade` is the next step for fits. Throughput: 1-12 entries/s depending on how many models of a batch stop PSpice; the rest of `other` needs about 6-8 more hours (`bspice models validate --kind other --pspice-only --retry-encrypted --pspice-quick`, resumable).
 
 **Licence.** PSpice for TI is TI's free distribution of Cadence PSpice, used under the licence the user accepted when installing it (TI account; terms on ti.com, not shipped in the install folder). This integration is for local use on the user's computer only: BetterSPICE does not ship, copy or redistribute PSpice, its libraries or any encrypted model, does not decrypt anything and never reads an encrypted block. It starts the user's installed pspice.exe with a netlist that points at the vendor's original model file and reads back the simulated waveforms (and, for the live view, numbers measured from them). The limits PSpice for TI enforces (the 4-trace limit above) are respected, not worked around. A copy of BetterSPICE without PSpice keeps those entries encrypted, with that reason.
 
@@ -347,85 +347,14 @@ bspice models validate --kind opamp,regulator --pspice-only --retry-encrypted --
 
 ### Jelly-bean coverage
 
-`tools/model-index/jellybeans.json` lists the commonly used parts per category (`core`: iconic parts, the first `headline_n[category]` of each category form the `headline` tier; `extended`: full families and second sources). `python -I tools/model-index/coverage.py` matches them against the catalog by name (exact, package/grade/vendor-prefix variant, or same family) and writes `docs/MODEL_COVERAGE.md` (per-category table, history of runs in `tools/model-index/coverage-history.json`, list of parts with no model anywhere). Names were written from memory: a part without a model that is also not a KiCad symbol name is reported as *unverified* instead of as a gap.
+`tools/model-index/jellybeans.json` lists the commonly used parts per category (`core`: iconic parts, the first `headline_n[category]` of each category form the `headline` tier; `extended`: full families and second sources). `python -I tools/model-index/coverage.py` matches them against the catalog by name (exact, package/grade/vendor-prefix variant, or same family) and writes a report (`--out`) with a per-category table and the list of parts with no model anywhere. A part without a model that is also not a KiCad symbol name is reported as *unverified* instead of as a gap.
 
 Run it after every catalog rebuild; add folders to `library/raw`, re-index, re-validate (`bspice models validate` is resumable and only runs ids without a stored result).
-
-### Numbers after the digital pass (2026-10-24, agent DIG, measured on its worktree with the old 350 k catalog)
-
-U-devices, LTspice digital A-devices, the LTspice digital-library parameter fixes and the digital benches (`digital.rs`, `dbench.rs`). Logic was re-validated whole (`--force`), timer whole, comparator and the 633 U/A-device entries of `other` as broken-only; the last runs include CAT's resolver after the merge. Before -> after:
-
-| | works | converted | encrypted | broken |
-|---|---|---|---|---|
-| logic (6,006) | 4,100 -> 4,080 | 199 -> 1,527 | 29 -> 138 | 1,678 -> 261 |
-| timer (113) | 66 -> 65 | 5 -> 13 | 10 -> 10 | 32 -> 25 |
-| comparator (1,983) | 1,076 -> 1,081 | 26 -> 37 | 660 -> 660 | 221 -> 205 |
-| other, U/A-device entries (633) | – | 0 -> 407 | – | 633 -> 226 |
-
-Broken logic by cause, before: 789 PSpice U-devices (ngspice's ps mode finds no timing model outside the subcircuit), 400 undefined parameters (LTspice 74HC_v / CD4000_v symbol parameters), 193 eSim dependencies in other folders, 79 scrambled TI bodies, 65 other missing dependencies, 14 A-devices. After: 115 undefined vendor parameters (TI `maxICC` placeholders, Bordodynov `rgout`/`rsw`..., parameters only a parent defines), 83 other (Würth inductors named 74xxxx, vendor syntax), 17 U-devices (ROM, PLD, ISX), 15 missing dependencies, 8 timeouts, 7 convergence, 7 A-devices (KiCad `ah h high` typo, MODULATOR), 5 ngspice crashes, 3 digital-bench failures. Of the 4,100 logic entries that worked before, 3 fail the new benches (SN74HCS72/74 time out in the probe, SN74AUP2G07 crashes ngspice). In `other`, 138 of the remaining 226 are PLD templates without a JEDEC file and RAM/ROM devices. `docs/replacements/digital.json`: 142 broken logic/timer entries with a working copy (60 same part number, 82 same 74xx/4000/555 function from another library), and the 370 without one, with the reason.
-
-### Numbers after the dependency / fragment / replacement pass (2026-10-24, agent CAT, measured on its worktree)
-
-Fragments: 56,684 building blocks left the shards (350,123 -> 293,439 entries; 48,978 `other`, 2,966 `regulator`, 1,498 `opamp`, 1,109 `comparator`, 1,109 `diode`, ...; 24 k of them were encrypted TI blocks). The 3,669 entries that were broken with an undefined dependency: 903 works, 30 converted, 140 encrypted (scrambled TI HSPICE bodies), 99 fragments, 1,110 replaced by a working copy of the same part (1,034 Diodes Inc zeners whose mirrored files lost every `.MODEL DR` line), 1,387 still broken (651 now reach ngspice and fail there for converter / bench reasons, 736 use a model that exists nowhere: IHP `sg13_lv_*`, NXP package models `pk14`..., KiCad `DUT` test benches). sky130 cells: 375 of 693 run (PDK parameters resolved, and the PDK's own leaf devices pre-scaled for its `.option scale=1.0u`: MOSFET l/w/pd/ps ×1e-6, ad/as ×1e-12, diode area ×1e-12, pj ×1e-6, semiconductor R/C l/w ×1e-6, so a user circuit is never rescaled); the other 278 fail because the bench's default W/L has no model bin. Vendor downloads go to `library/raw-fix/<agent>/<vendor>/` (index source `rawfix`, fetched by `tools/model-index/fetch_vendor.py` from `vendor-fetch.json`, `SOURCES.txt` per vendor). Catalog after re-validating those classes: works 214,227, converted 37,504, encrypted 20,938 (6,211 with `replacedBy`), broken 20,770 (3,528 with `replacedBy`), check issues 1,870 (`closure_incomplete` 3,669 -> 1,843). `bspice models check`: 100 s with 6 threads.
-
-### Numbers after the QA pass (2026-10-23)
-
-350,123 catalog entries (1,592 XSPICE digital models that were listed as diodes are gone, 7,000+ entries moved to the kind their pins allow). `model-status` / `model-params` hold exactly the catalog's ids (`bspice models reshard`: 113,664 stale records dropped, 145 -> 114 MB and 49 -> 39 MB). Converter fixes this round (zero `Rser`/`Rpar`, HSPICE positional resistor TCs, SIMetrix brace instance parameters, `temper`/`pi` in parameter expressions, `arctan`/`atan2`, node-voltage `.param` macros, `x^-c` guards, device/model name clashes, LTspice implicit standard libraries) moved about 1,900 entries from broken to converted (broken 26,416 -> 24,514 on the rebuilt catalog; 28,020 on the old one); the diode map fix (IKF = 0, M > 0.999) made 1,995 cards run in the live engine (exact-class engine fails 2,143 -> 575). Simulate now runs every `converted` model (fallback to the converted text). Fit sanity: 285 op-amp fits capped or demoted, 138 regulator fits that miss Vout by more than 10 % demoted to Simulate-only.
-
-| kind | total | works | converted | encrypted | broken | exact (engine pass / fail) | approx (fitted) | accurate-only |
-|---|---|---|---|---|---|---|---|---|
-| comparator | 1983 | 1076 | 26 | 660 | 221 | 0 (0 / 0) | 236 (236) | 0 |
-| diode | 24713 | 21624 | 1492 | 0 | 1597 | 9606 (9324 / 223) | 8111 (7580) | 192 |
-| jfet | 4976 | 4946 | 0 | 0 | 30 | 47 (45 / 0) | 4891 (1295) | 8 |
-| led | 1549 | 1544 | 0 | 0 | 5 | 995 (993 / 1) | 401 (380) | 5 |
-| logic | 6006 | 4100 | 199 | 29 | 1678 | 0 (0 / 0) | 0 (0) | 0 |
-| nmos | 30696 | 26814 | 787 | 355 | 2740 | 8777 (8481 / 179) | 16707 (16706) | 794 |
-| npn | 19894 | 19646 | 61 | 0 | 187 | 14161 (14111 / 15) | 3160 (1868) | 87 |
-| opamp | 12596 | 10526 | 275 | 216 | 1579 | 0 (0 / 0) | 8097 (8097) | 0 |
-| other | 201064 | 110615 | 34869 | 41367 | 14213 | 0 (0 / 0) | 3 (3) | 0 |
-| pmos | 6116 | 5680 | 27 | 61 | 348 | 1941 (1898 / 13) | 2237 (2236) | 708 |
-| pnp | 11655 | 11583 | 0 | 0 | 72 | 9150 (9134 / 7) | 1835 (922) | 54 |
-| reference | 650 | 516 | 10 | 66 | 58 | 0 (0 / 0) | 352 (352) | 0 |
-| regulator | 9060 | 5140 | 221 | 2110 | 1589 | 0 (0 / 0) | 466 (466) | 0 |
-| schottky | 5127 | 5112 | 9 | 0 | 6 | 4819 (4787 / 30) | 200 (122) | 37 |
-| timer | 113 | 66 | 5 | 10 | 32 | 0 (0 / 0) | 0 (0) | 0 |
-| zener | 13925 | 13743 | 11 | 12 | 159 | 7931 (7819 / 107) | 3905 (1883) | 129 |
-| **all** | 350123 | 242731 | 37992 | 44886 | 24514 | 57427 (56592 / 575) | 50601 (42146) | 2014 |
-
-`bspice models check`: 346,415 of 350,123 entries clean (3,669 undefined dependencies, 36 malformed headers, 3 unparsable cards). `bspice models smoke --n 200`: 3,014 of 3,071 sampled validated models run in their working circuit through Simulate (29 operating points outside the generic window, 26 convergence failures in the generic benches, 1 timeout, 1 ngspice crash); `--n 400`: 5,978 of 6,071.
-
-### Numbers after the source expansion (2026-10-18)
-
-351,718 catalog entries from 104 source folders (about 972 k identical definitions removed by deduplication; 199,768 entries before). Every entry has a validation result (`bspice models validate --kind all`, ngspice 47, 20 workers, a debug build of `bspice`). Counts per catalog entry (the `model-status` shards still hold records for about 112 k ids that are no longer in the catalog, because they were deduplicated or re-ranked, so `bspice models stats` and `model-status/index.json` count more than the table below):
-
-| kind | total | works | converted | encrypted | broken |
-|---|---|---|---|---|---|
-| other | 194226 | 104898 | 33061 | 40799 | 15468 |
-| nmos | 30364 | 26452 | 679 | 357 | 2876 |
-| diode | 26363 | 21654 | 1492 | 0 | 3217 |
-| npn | 20240 | 19954 | 72 | 0 | 214 |
-| opamp | 18208 | 15367 | 292 | 567 | 1982 |
-| zener | 14013 | 13831 | 8 | 12 | 162 |
-| pnp | 11655 | 11583 | 0 | 0 | 72 |
-| regulator | 10027 | 6022 | 226 | 2143 | 1636 |
-| logic | 6006 | 4100 | 199 | 29 | 1678 |
-| pmos | 5556 | 5142 | 20 | 61 | 333 |
-| schottky | 5128 | 5112 | 9 | 0 | 7 |
-| jfet | 5089 | 5059 | 0 | 0 | 30 |
-| comparator | 2181 | 1227 | 38 | 684 | 232 |
-| led | 1565 | 1560 | 0 | 0 | 5 |
-| reference | 678 | 544 | 7 | 66 | 61 |
-| timer | 419 | 199 | 5 | 168 | 47 |
-| **all** | 351718 | 242704 | 36108 | 44886 | 28020 |
-
-npn and nmos were re-validated on 2026-10-19 (`--force`, release build) after a short run had cut their `model-params` to 20 and 1 records (`load_params` read only `<kind>.json` and ignored the shards, so the rewrite dropped them). Live-view records per catalog entry now: npn 17,408 (14,161 exact, 3,160 approx, 87 accurate-only), nmos 25,755 (8,777 exact, 16,184 approx, 794 accurate-only); every entry with a class has its record. The engine's parameter ranges (ff2f970) at first rejected cards that ngspice accepts: MJE/MJC ≥ 1, FC ≥ 1 and VAR = 0 on the BJT; negative RD/RS/RG and KP = 0 on the VDMOS (IRLZ44N has RD = −0.0041); TOX = 0 on MOS levels 1–3. Those cards counted as engine fails. The ranges now follow ngspice's handling of these values (docs/DEVICES.md, "Full SPICE device models"): the VDMOS drops a resistor ≤ 0, TOX = 0 means TOX was not given, VAF/VAR = 0 means no Early effect, and MJE/MJC/FC are clamped to 0.999/0.999/0.9999. The 564 rejected npn/pnp/nmos/pmos catalog entries were re-run (`--force --models-only`, with a `--progress` file that lists every other id), and 559 now pass in the engine. IRLZ44N (797315cc7c05de5e) passes at 0.96 of the exact tolerance. Exact-class engine fails: npn 214 → 19, pnp 57 → 7, nmos 460 → 188, pmos 53 → 13. Five entries are still rejected because of a second parameter: TF < 0 (BFQ149), XCJC > 1 (HFA3134), and KP = 0 on two FDS6930A cards that are not VDMOS.
-
-Largest sources: `ti-pspice` (TI PSpice/TINA zips, about half encrypted), `microcap-12` (Micro-Cap 12 vendor libraries: ti, analog, linear, nation, maxim, On_Semi, irf, vishay, rohm, nxp, ...), `kicad`, `murata-lib`, `murata`, `ltspice-yahoo-group`, `wurth-pspice`, `kraus-spice-model-cd`. Community additions this round: Bordodynov's LTspice collection (`bordodynov`), the LTspice Yahoo group file archive (`ltspice-yahoo-group`, from archive.org), Gunthard Kraus' Spice Model CD (`kraus-spice-model-cd`), Cordell Audio, Micro-Cap 12, and about 100 GitHub / GitLab repositories (`gh-*`, `gl-*`: LTspice libraries, eSim, Qucs-S, tube and guitar-pedal models, KiCad library forks, Sky130 model cards). Each folder has a `SOURCE.md`.
 
 ### Not fetched (needs a login, a form, or was unreachable)
 
 - Christophe Basso's PWM-switch and SMPS models: https://pages.perso.orange.fr/cbasso/Spice.htm (host unreachable during the run; `gh-kanedahiroshi-LTspiceControlLibrary` carries the Control library).
-- Vendor sites that gate model downloads behind an account, a licence form or an interactive selector (ST ecad models and symbols, onsemi / Fairchild model search, Cadence PSpice model library): files must be saved by hand into `library/raw/<vendor>/` (folder name = vendor, add a `SOURCE.md`), then `python -I tools/model-index/index.py` picks them up. The parts still without any model are listed in `docs/MODEL_COVERAGE.md` (section "Gaps"), the ones with no vendor model at all (AMS1117, HER10x, TDA20xx, ...) are candidates for behavioural `.bspart` models.
+- Vendor sites that gate model downloads behind an account, a licence form or an interactive selector (ST ecad models and symbols, onsemi / Fairchild model search, Cadence PSpice model library): files must be saved by hand into `library/raw/<vendor>/` (folder name = vendor, add a `SOURCE.md`), then `python -I tools/model-index/index.py` picks them up. The parts still without any model are listed in the report of `coverage.py`, the ones with no vendor model at all (AMS1117, HER10x, TDA20xx, ...) are candidates for behavioural `.bspart` models.
 
 ## How to run
 
@@ -451,7 +380,7 @@ One command does all of it: `python -I tools/model-index/rebuild.py --jobs 6` ru
 into the shards), index, reshard, validate (`--kind all --retry-broken`: new / changed ids and every broken one), rekind (entries that run but show no behaviour of their kind move to `other`, below),
 check, global_deps, replace (with `docs/replacements/*.json`), bake and coverage; `--retire` adds the retire step
 (`retire.py`, project rule "whatever we can't run is removed from the app, encrypted or not": an entry stays only if
-it is works / converted in ngspice, passes in PSpice (`engine: "pspice"` in its status, agent PSP) or has a
+it is works / converted in ngspice, passes in PSpice (`engine: "pspice"` in its status) or has a
 `replacedBy` that runs; everything else moves to `ui/public/catalog/broken/<kind>.json` with id, part, maker,
 file:line, status, reason and what was tried, one row per entry in `library/broken/index.csv`, a summary in
 `library/broken/README.md`, and a copy of its model file in `library/broken/files/<source>/<path>` (git-ignored); the
@@ -468,7 +397,7 @@ python -I tools/model-index/global_deps.py                        # resolver ind
                                                                   # rebuild bspice and re-validate --ids of closure_incomplete entries
 python -I tools/model-index/replace.py                            # replacements.json (working copy of each broken / encrypted part)
 python -I tools/model-index/bake.py                               # st + issue + replacedBy into the shards
-python -I tools/model-index/coverage.py                           # docs/MODEL_COVERAGE.md
+python -I tools/model-index/coverage.py
 target/release/bspice models smoke --n 120 --jobs 14              # accurate-path smoke over every kind
 ```
 
@@ -489,7 +418,6 @@ Scans every catalog entry (350 k entries in 69 k files, 17-40 s on 16 threads, o
 
 Output: a table per class with examples, counts per vendor/dialect bucket (TI, ADI, LTspice, PSpice, HSPICE, SPICE generic, KiCad, LTspice install) and per source folder; `--out` writes every finding (JSON). `tools/model-index/check-report.json` is the current report; `bake.py` copies the user-facing classes into the shards as `issue`, and the library shows them (red dot, reason in the row, excluded from "Verified only").
 
-First run (2026-10-23): 339,332 of 351,718 entries clean. Index fixes since: XSPICE digital `.model` types (`d_flop`, `d_and`, ...) were catalogued as 1,592 diodes; spaced `k = v` and SIMetrix `{k=v}` header parameters were listed as pins; the header encryption test flagged plain definitions of TI libraries whose first subcircuit is encrypted, while subcircuits instantiating an encrypted one were not flagged; ICAP `*FAMILY` comment continuations became pins (parser); kinds now respect pin counts (6,685 4-pin "op-amps", 2-pin "NPNs", 3-pin "comparators" are `other`); op-amp pin names beat the LT1xxx regulator pattern (LT1028); MOSFET names beat file-header words; a MOSFET subcircuit takes the channel of its first transistor's model (Vishay macros define both an NMOS and a PMOS model, so P-channel parts were listed as nmos); TI `TVSOP` package models are not TVS diodes; one spelling per manufacturer (`rohm`/`Rohm`, `International_Rectifier`, `NSC`, `DiodesInc`, ...). Now: 346,372 of 350,123 clean; the rest are vendor files with undefined dependencies (3,712, mostly FOSSEE eSim subcircuits that expect models from another folder, tube libraries without their base triode), 36 malformed headers and 3 unparsable cards.
 
 ## Status in the catalog (`bake.py`)
 
@@ -515,58 +443,6 @@ Places sampled validated models (works / converted) of every kind the way the li
 - LTspice PHASEDET and PSpice RAM/ROM and PLD (JEDEC fuse file) U-devices are still E_MODEL in the converter; PSpice ADC(n) converts continuously (no CNVRT sampling, STAT low). PSpice OPTIONAL supply pins connected explicitly on an X card are dropped, so a hierarchical CD4000 part runs at the default 5 V supply.
 - LTspice's OTA / SCHMITT equations are undocumented; their conversions are approximations and are marked as such in `rules`. The digital A-devices follow the documented pins and parameters (Td, Vhigh, Vlow, Ref, Rout, Trise, Tfall, Tau, Cout).
 
-## Numbers (full catalog run, 2026-10-18, ngspice 47, 24 workers; diode/BJT/MOS kinds re-mapped by AG19 the same day)
+## Numbers
 
-Every one of the 199,768 catalog entries was located by the parser at its file:line (`examples/scan.rs`). Validation results:
-
-| kind | total | works | converted | encrypted | broken | exact (engine pass / fail) | approx (fitted) | accurate-only |
-|---|---|---|---|---|---|---|---|---|
-| comparator | 670 | 486 | 23 | 0 | 161 | 0 (0 / 0) | 230 (230) | 0 |
-| diode | 16524 | 14523 | 1222 | 0 | 779 | 6092 (6042 / 40) | 5948 (5904) | 15 |
-| jfet | 6119 | 6108 | 0 | 0 | 11 | 2 (2 / 0) | 6007 (1209) | 2 |
-| led | 1877 | 1867 | 0 | 0 | 10 | 1174 (1172 / 0) | 530 (474) | 4 |
-| logic | 5329 | 3056 | 359 | 27 | 1887 | 0 (0 / 0) | 0 (0) | 0 |
-| nmos | 33696 | 31662 | 770 | 0 | 1264 | 12284 (12125 / 11) | 18272 (18272) | 1028 |
-| npn | 14348 | 14204 | 89 | 0 | 55 | 7857 (7847 / 9) | 2535 (1543) | 37 |
-| opamp | 12977 | 11240 | 319 | 0 | 1418 | 0 (0 / 0) | 9097 (9097) | 0 |
-| other | 73505 | 52456 | 6366 | 69 | 14614 | 0 (0 / 0) | 0 (0) | 0 |
-| pmos | 5756 | 5562 | 38 | 0 | 156 | 2173 (2133 / 0) | 1921 (1921) | 993 |
-| pnp | 7487 | 7478 | 0 | 0 | 9 | 5785 (5785 / 0) | 1313 (607) | 9 |
-| reference | 403 | 366 | 10 | 0 | 27 | 0 (0 / 0) | 232 (232) | 0 |
-| regulator | 3652 | 2354 | 292 | 0 | 1006 | 0 (0 / 0) | 298 (298) | 0 |
-| schottky | 5028 | 5020 | 4 | 0 | 4 | 4910 (4881 / 29) | 53 (53) | 17 |
-| timer | 137 | 81 | 5 | 0 | 51 | 0 (0 / 0) | 0 (0) | 0 |
-| zener | 12260 | 12196 | 4 | 0 | 60 | 5365 (5361 / 3) | 4078 (2356) | 20 |
-| **all** | 199768 | 168659 | 9501 | 96 | 21512 | 45642 (45348 / 92) | 50514 (42196) | 2125 |
-
-Re-map of the discrete `.model` cards onto the full engine models (diode, Gummel-Poon, MOS 1-3, VDMOS), `.model` entries only (subcircuits unchanged):
-
-| kind | .model cards | exact before → after | exact within tolerance before → after | approx before → after |
-|---|---|---|---|---|
-| diode | 6225 | 4008 → 6092 | 3879 → 6042 | 2128 → 44 |
-| zener | 7110 | 3946 → 5365 | 3777 → 5361 | 3141 → 1725 |
-| schottky | 4927 | 1084 → 4910 | 932 → 4881 | 3826 → 0 |
-| led | 1234 | 1117 → 1174 | 1095 → 1172 | 113 → 56 |
-| npn | 8888 | 99 → 7857 | 98 → 7847 | 8753 → 994 |
-| pnp | 6500 | 81 → 5785 | 81 → 5785 | 6410 → 706 |
-| nmos | 13313 | 52 → 12284 | 51 → 12125 | 11135 → 0 |
-| pmos | 3166 | 8 → 2173 | 8 → 2133 | 1747 → 0 |
-
-(Exact cards without an engine result had no ngspice reference: the vendor card is broken in ngspice.) Accurate-only MOS cards are now only LEVEL > 3 (BSIM 49/14/7/8/4...) and expression-valued parameters: 2,021, down from 3,536.
-
-The "exact" column counts `.model` cards that map 1:1 onto engine devices; "engine pass / fail" is the measured deviation of the live engine against ngspice on the same benches, at the verification tolerances. "approx (fitted)" counts approximate live equivalents and, in parentheses, how many come from a behavioural fit to the vendor benches.
-
-Fit error (largest relative measurement error per model, our engine vs ngspice on the same benches), median / 90th percentile, measured before the AG19 re-map (most `.model` fits for diodes, BJTs and MOSFETs are now exact maps; the remaining fits are subcircuits):
-
-| kind | fits | median | p90 |
-|---|---|---|---|
-| diode / zener / schottky / led | 7803 / 5246 / 3604 / 567 | 0.17 / 0.05 / 0.30 / 0.05 % | 1.0 / 0.2 / 0.5 / 0.0 % |
-| npn / pnp | 9726 / 6348 | 13 / 11 % | 51 / 43 % (the live BJT lacks ISE/IKF, so hFE(Ic) is not flat) |
-| jfet | 1209 | 10 % | 10 % |
-| nmos / pmos | 28990 / 3529 | 0.65 / 0.75 % | 1.2 / 5.2 % |
-| opamp | 9097 | 1.9 % | 46 % (mostly slew and swing of multi-stage macromodels) |
-| comparator | 230 | 1.4 % | 3.7 % |
-| reference | 232 | 0.0 % | 0.0 % |
-| regulator | 298 | 40 % | 280 % (switching parts and guessed pin orders; needs per-part bench data) |
-
-Most `broken` entries in `other`/`logic`/`timer` are fragments: building-block subcircuits that need their parent, digital PSpice U-device libraries, and SIMetrix/Micro-Cap syntax. The `reason` of each one gives ngspice's own message, file:line and the construct.
+The shipped catalog lists 169,551 models, each one run before it was listed. A model that cannot run in any engine is not in the app: the retired ones and the reason for each are in `library/broken`. `bspice models validate`, `check` and `smoke` print the current counts for the catalog on your machine.
