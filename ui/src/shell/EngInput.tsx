@@ -117,7 +117,7 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
     if (onUnset && isUnsetText(text, unset)) { if (value.trim() !== '') onUnset(); return; }
     // text that is not a usable value is not applied: say why instead of silently putting the old value back
     const why = invalidReason(text, unit, validate);
-    if (why) { showToast(`${label}: ${why}; kept ${isFinite(n) ? engNum(n, unit, 4) : value}.`, 5000, { kind: 'warn' }); return; }
+    if (why) { showToast(`${label}: ${why}. Kept ${isFinite(n) ? engNum(n, unit, 4) : value}.`, 5000, { kind: 'warn' }); return; }
     if (text.trim() === '') return;
     const out = text.replace(/\s+/g, '').replace(new RegExp(escapeRe(unit) + '$'), '');
     // commit only a real change: focusing a field and leaving it must not add an undo step

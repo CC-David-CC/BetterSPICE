@@ -99,7 +99,9 @@ export function paramRefusal(part: { type: string; variant?: string; pins?: Pt[]
   try {
     const ds = loadedMod.validate(JSON.stringify(doc));
     const d = (Array.isArray(ds) ? ds.map(asDiag) : []).find((x: Diag) => x.code === 'E_PARAM' && x.message.includes(` parameter ${key} = `));
-    return d ? /allowed (.*?)\.?$/.exec(d.message)?.[0].replace(/\.$/, '') ?? d.message : null;
+    // "... is out of range. Allowed values: > 0." -> "allowed > 0"
+    const m = d ? /allowed(?: values:)? (.*?)\.?$/i.exec(d.message) : null;
+    return d ? (m ? `allowed ${m[1]}` : d.message) : null;
   } catch { return null; }
 }
 

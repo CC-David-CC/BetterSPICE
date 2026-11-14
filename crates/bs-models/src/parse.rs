@@ -729,7 +729,7 @@ impl Library {
         self.files.push(FileInfo { path, display: display.clone(), encoding: enc, encrypted: file_enc.clone(), features: Features::default(), cards: 0 });
         if let Some((line, m)) = &file_enc {
             self.diags.push(
-                Diag::new(Severity::Info, "E_ENCRYPTED", format!("{display} is an LTspice encrypted file; its models cannot be read or converted."), &display, *line)
+                Diag::new(Severity::Info, "E_ENCRYPTED", format!("{display} is an LTspice encrypted file. Its models cannot be read or converted."), &display, *line)
                     .construct(m),
             );
             // Encrypted LTspice files carry only hex: nothing to index. The catalog still lists the
@@ -768,7 +768,7 @@ impl Library {
             }
             let c0 = t.chars().next().unwrap_or(' ');
             if !(c0.is_ascii_alphabetic() || c0 == '.' || c0 == '_') {
-                self.diags.push(Diag::new(Severity::Warning, "E_PARSE", format!("Line is not a SPICE card (starts with `{c0}`); ignored."), &display, line).construct(&t));
+                self.diags.push(Diag::new(Severity::Warning, "E_PARSE", format!("Line is not a SPICE card (starts with `{c0}`). Ignored."), &display, line).construct(&t));
                 continue;
             }
             match w.as_str() {
@@ -777,7 +777,7 @@ impl Library {
                         if let Some(open) = stack.pop() {
                             let sd = &mut self.subckts[open];
                             sd.end_line = line;
-                            let msg = format!(".subckt {} has no .ends before the next .subckt at line {line} ({} has {n_sub} .subckt and {n_end} .ends); closed there.", sd.name, display);
+                            let msg = format!(".subckt {} has no .ends before the next .subckt at line {line} ({} has {n_sub} .subckt and {n_end} .ends). Closed there.", sd.name, display);
                             self.diags.push(Diag::new(Severity::Warning, "E_PARSE", msg, &display, sd.line).construct(&sd.header).model(&sd.name));
                             stack.clear();
                         }
@@ -819,7 +819,7 @@ impl Library {
                             self.subckts[a].body.push(Card { file: fid, line, text: t.clone() });
                         }
                     }
-                    None => self.diags.push(Diag::new(Severity::Warning, "E_PARSE", format!(".ends without an open .subckt in {display}; ignored."), &display, line).construct(&t)),
+                    None => self.diags.push(Diag::new(Severity::Warning, "E_PARSE", format!(".ends without an open .subckt in {display}. Ignored."), &display, line).construct(&t)),
                 },
                 ".model" => {
                     let parent = stack.last().copied();

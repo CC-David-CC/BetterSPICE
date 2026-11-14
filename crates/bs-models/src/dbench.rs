@@ -351,13 +351,13 @@ pub fn validate_logic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, con
                 o.reason = format!("Operating point runs, but the digital transient bench fails: {e}");
                 o.m.clear();
             } else {
-                o.reason = format!("Digital bench (pin roles from probing; not used for the status): the transient fails: {}", crate::parse::shorten(&e, 300));
+                o.reason = format!("Digital bench (pin roles from probing, not used for the status): the transient fails: {}", crate::parse::shorten(&e, 300));
             }
             return o;
         }
     };
     if outputs.is_empty() {
-        o.reason = format!("Digital bench: no driven output pin found (pins {}); the transient runs.", pins.join(" "));
+        o.reason = format!("Digital bench: no driven output pin found (pins {}). The transient runs.", pins.join(" "));
         return o;
     }
     // samples at the end of each state
@@ -415,7 +415,7 @@ pub fn validate_logic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, con
             o.status = "broken".into();
             o.reason = format!("Digital bench: the outputs sit between the logic levels ({}).", notes.join(", "));
         } else {
-            o.reason = format!("Digital bench (pin roles from probing; not used for the status): outputs between the logic levels ({}).", notes.join(", "));
+            o.reason = format!("Digital bench (pin roles from probing, not used for the status): outputs between the logic levels ({}).", notes.join(", "));
         }
         return o;
     }
@@ -569,7 +569,7 @@ pub fn validate_timer(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, con
     let f_exp = 1.44 / ((1e3 + 2.0 * 1e4) * 10e-9);
     if rises.len() < 3 {
         o.status = "broken".into();
-        o.reason = format!("555 astable bench (RA 1 kΩ, RB 10 kΩ, 10 nF, 5 V): OUT does not oscillate ({} rising edges after 0.5 ms; expected {:.2} kHz).", rises.len(), f_exp / 1e3);
+        o.reason = format!("555 astable bench (RA 1 kΩ, RB 10 kΩ, 10 nF, 5 V): OUT does not oscillate ({} rising edges after 0.5 ms, expected {:.2} kHz).", rises.len(), f_exp / 1e3);
         return Some(o);
     }
     // the last periods only: a CMOS 555 (TLC555) charges its 10 nF control-voltage capacitor through the 3 x 100 kΩ divider, so the

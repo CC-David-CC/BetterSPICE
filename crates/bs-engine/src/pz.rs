@@ -686,7 +686,7 @@ pub fn pz(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<PzR
     let n = e.n_unknowns();
     if n > MAX_PZ_UNKNOWNS {
         return Err(bad(
-            format!("The circuit has {n} unknowns; the pole-zero analysis takes at most {MAX_PZ_UNKNOWNS}."),
+            format!("The circuit has {n} unknowns. The pole-zero analysis takes at most {MAX_PZ_UNKNOWNS}."),
             "Run it on the part of the circuit that sets the response (the filter or amplifier stage).",
         ));
     }
@@ -834,7 +834,7 @@ pub fn pz(c: &Circuit, output: &str, source: &str, o: &SimOptions) -> Result<PzR
         diags.push(Diag::warning(
             codes::W_PZ,
             format!("The poles and zeros found rebuild the AC response only to {:.1} %: a root may be missing or a pole and zero cancel.", 100.0 * check),
-            "Compare with the AC analysis; poles and zeros far outside the circuit's frequency range are the least accurate.",
+            "Compare with the AC analysis. Poles and zeros far outside the circuit's frequency range are the least accurate.",
         ));
     }
     let dc_gain = transfer(&poles_p, &mut lu, C64::default(), &bvec, &cvec).filter(|h| h.re.is_finite()).map(|h| h.re);

@@ -140,7 +140,7 @@ export function proposeModule(doc: BscDoc, ids: string[], keep?: string[]): Modu
     let g = guessDir(doc, p.net, inside);
     // nothing decides (only passive parts, no source, no outside driver): the wiring comes from the left, so the net is
     // the module's input; it leaves to the right, so it is an output. Marked as a guess by its reason.
-    if (g.dir === 'io' && !/^ground/.test(g.why) && (p.side === 'l' || p.side === 'r')) g = { dir: p.side === 'l' ? 'in' : 'out', why: `nothing inside or outside drives it; guessed from where its wiring runs (${p.side === 'l' ? 'from the left: input' : 'to the right: output'})` };
+    if (g.dir === 'io' && !/^ground/.test(g.why) && (p.side === 'l' || p.side === 'r')) g = { dir: p.side === 'l' ? 'in' : 'out', why: `nothing inside or outside drives it, so it is guessed from where its wiring runs (${p.side === 'l' ? 'from the left: input' : 'to the right: output'})` };
     const side: PinSide = g.dir === 'in' ? 'l' : g.dir === 'out' ? 'r' : p.side;
     const tag = g.dir === 'in' ? 'IN' : g.dir === 'out' ? 'OUT' : 'IO';
     const name = p.label || /^(gnd|0)$/i.test(p.name) ? p.name : suggestName(doc, p.net, inside, used, taken, () => `${tag}${++count[g.dir]}`);

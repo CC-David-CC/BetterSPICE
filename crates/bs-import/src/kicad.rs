@@ -388,7 +388,7 @@ impl<'a> Reader<'a> {
             let child_uuid_path = format!("{uuid_path}/{suuid}");
             let child_v6 = format!("{v6_path}/{suuid}");
             if sfile.is_empty() {
-                self.ir.notes.push(Diag::warning(codes::W_NET, format!("Sheet '{sname}' on {path} in {file} has no file name; skipped."), "Fix the sheet's file field in KiCad."));
+                self.ir.notes.push(Diag::warning(codes::W_NET, format!("Sheet '{sname}' on {path} in {file} has no file name. Skipped."), "Fix the sheet's file field in KiCad."));
                 continue;
             }
             let child = match self.load_sheet(&sfile, child_path.clone(), child_uuid_path, child_v6, Some(sheet_idx), sname.clone()) {
@@ -467,7 +467,7 @@ impl<'a> Reader<'a> {
         let Some(lib) = lib else {
             self.ir.notes.push(Diag::warning(
                 codes::E_IMPORT_MISSING,
-                format!("{reference} ({lib_id}) on sheet {} of {file}: its library symbol is not embedded in the schematic, so its pins are unknown; skipped.", self.ir.sheets[sheet].path),
+                format!("{reference} ({lib_id}) on sheet {} of {file}: its library symbol is not embedded in the schematic, so its pins are unknown. Skipped.", self.ir.sheets[sheet].path),
                 "Open the schematic in KiCad and save it (KiCad embeds every used symbol), then import again.",
             ));
             return;

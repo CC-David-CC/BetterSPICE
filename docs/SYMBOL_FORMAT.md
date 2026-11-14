@@ -13,7 +13,7 @@ Where a symbol lives:
 
 ## 1. Units and grid
 
-All coordinates are **grid units** (1 unit = 20 px at zoom 1, the same grid as `.bsc` pins), y grows **down**, the symbol's own origin is `[0, 0]` (put it near the body centre). Pin connection points must be **whole** grid units (else `pins[3] "EN".at: [3.5, 1] is off the 20 px grid; pin positions must be whole grid units`). Graphics may use fractions (0.1 steps are plenty).
+All coordinates are **grid units** (1 unit = 20 px at zoom 1, the same grid as `.bsc` pins), y grows **down**, the symbol's own origin is `[0, 0]` (put it near the body centre). Pin connection points must be **whole** grid units (else `pins[3] "EN".at: [3.5, 1] is off the 20 px grid. Pin positions must be whole grid units`). Graphics may use fractions (0.1 steps are plenty).
 
 ## 2. Example
 
@@ -106,7 +106,7 @@ Add the symbol object as a top-level `symbol` section (see the request to docs/B
 
 1. device and variant from `kind` / `model.live` (BSPART §3), parameters from `model.live.p`, else the direct datasheet mappings of BSPART §10; `p.model` = MPN;
 2. no `symbol` section → the built-in symbol of the device;
-3. with a `symbol` → `symPins` from `model.live.pins` (device pin → package number), else from `package.pins[].function`; every device pin must reach a symbol pin, else: `symbol: device pin "gnd" of reg (ldo) is not on the symbol; give a package pin the function "gnd" or map it in model.live.pins`.
+3. with a `symbol` → `symPins` from `model.live.pins` (device pin → package number), else from `package.pins[].function`; every device pin must reach a symbol pin, else: `symbol: device pin "gnd" of reg (ldo) is not on the symbol. Give a package pin the function "gnd" or map it in model.live.pins`.
 
 ## 8. AI / MCP ops (`applyOps`, the agent bridge `apply`)
 
@@ -123,17 +123,17 @@ All ops of one call are one undo step; any error rejects the whole call with the
 
 Errors (the symbol is rejected):
 
-- `id: "LM 5116" is not a valid symbol id; use lowercase letters, digits, ".", "_" and "-" (e.g. "lm5116")`
+- `id: "LM 5116" is not a valid symbol id. Use lowercase letters, digits, ".", "_" and "-" (e.g. "lm5116")`
 - `body: expected [x0, y0, x1, y1] in grid units with x1 > x0 and y1 > y0, got [2, 0, 1, 3]`
-- `pins: missing; a symbol needs at least one pin`
+- `pins: missing. A symbol needs at least one pin`
 - `pins[2] "EN".number: duplicate pin number "2" (also pins[0])`
-- `pins[2] "EN".number: "9" is not a package pin; package pins are 1, 2, 3, 4, 5`
-- `pins[2] "EN".at: [3.5, 1] is off the 20 px grid; pin positions must be whole grid units`
+- `pins[2] "EN".number: "9" is not a package pin. Package pins are 1, 2, 3, 4, 5`
+- `pins[2] "EN".at: [3.5, 1] is off the 20 px grid. Pin positions must be whole grid units`
 - `pins[2] "EN".at: [1, 1] is already used by pins[0]; two pins cannot share a point`
 - `pins[2] "EN".at: [-2, 1] is not on the left side of the body [-3,-2,3,2]; a left pin needs x ≤ -3 and -2 ≤ y ≤ 2`
 - `pins[2] "EN".side / role / shape / length: … is not …; use one of …`
-- `graphics[0].fill: "solid" is not allowed; symbols are outline only (fill "none")`
-- `graphics[1].kind: "ellipse" is not a graphic kind; use line, polyline, rect, circle, arc or text`
+- `graphics[0].fill: "solid" is not allowed. Symbols are outline only (fill "none")`
+- `graphics[1].kind: "ellipse" is not a graphic kind. Use line, polyline, rect, circle, arc or text`
 
 Warnings (shown live by the symbol editor, reported by `create_symbol`):
 
@@ -141,6 +141,6 @@ Warnings (shown live by the symbol editor, reported by `create_symbol`):
 - `pin name "VOUT" (pins[4]) does not fit inside the body; widen the body or shorten the name`
 - `pin name "FB" (pins[1]) overlaps pin name "COMP" (pins[2]); move one of them or space the pins further apart`
 - `pin numbers "3" and "4" overlap; space the pins further apart`
-- `pins[0] "VIN": the pin sits on the body edge, so it has no lead; move it one grid unit out`
+- `pins[0] "VIN": the pin sits on the body edge, so it has no lead. Move it one grid unit out`
 
 Text widths are estimated from character classes (`textW` in `iclayout.ts`, the same deterministic estimate the IC boxes use), so the audit gives the same answer on every machine.

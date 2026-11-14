@@ -227,7 +227,7 @@ pub fn to_ir(p: &Project, file: &str, format: &str, which: Option<usize>) -> Res
     ir.notes.extend(p.notes.iter().cloned());
     if p.schematics.len() > 1 {
         let others: Vec<String> = p.schematics.iter().enumerate().filter(|(i, _)| *i != idx).map(|(_, x)| x.1.clone()).collect();
-        ir.notes.push(Diag::warning(codes::W_NET, format!("{file}: the project has {} schematics; imported '{sch_name}'. Others: {}.", p.schematics.len(), others.join(", ")), "Import again and pick another schematic if you need it (bspice import --schematic <name>)."));
+        ir.notes.push(Diag::warning(codes::W_NET, format!("{file}: the project has {} schematics. Imported '{sch_name}'. Others: {}.", p.schematics.len(), others.join(", ")), "Import again and pick another schematic if you need it (bspice import --schematic <name>)."));
     }
     // one IR sheet; pages side by side (EasyEDA net names join across pages)
     ir.sheets.push(SheetInst { path: "/".into(), file: file.into(), name: sch_name.clone(), parent: None, bbox: None });
@@ -379,7 +379,7 @@ pub fn to_ir(p: &Project, file: &str, format: &str, which: Option<usize>) -> Res
             let sym_id = cattr.get("Symbol").filter(|v| !v.is_empty()).cloned().or_else(|| dev_attrs.get("Symbol").cloned()).unwrap_or_default();
             let Some(sym) = p.symbols.get(&sym_id) else {
                 if !sym_id.is_empty() {
-                    ir.notes.push(Diag::warning(codes::E_IMPORT_MISSING, format!("{file} page '{page_name}': component {} uses symbol {sym_id}, which is not in the project; skipped.", cattr.get("Designator").cloned().unwrap_or(cid.clone())), "Save the project in EasyEDA Pro (it embeds used symbols) and export again."));
+                    ir.notes.push(Diag::warning(codes::E_IMPORT_MISSING, format!("{file} page '{page_name}': component {} uses symbol {sym_id}, which is not in the project. Skipped.", cattr.get("Designator").cloned().unwrap_or(cid.clone())), "Save the project in EasyEDA Pro (it embeds used symbols) and export again."));
                 }
                 continue;
             };
@@ -433,7 +433,7 @@ pub fn to_ir(p: &Project, file: &str, format: &str, which: Option<usize>) -> Res
                     }
                 }
                 20 => {
-                    ir.notes.push(Diag::warning(codes::W_NET, format!("{file} page '{page_name}': hierarchical sheet symbol {} is not imported (EasyEDA Pro hierarchy is not supported yet); nets through it rely on matching net names.", fields.get("Designator").cloned().unwrap_or(cid.clone())), "Use net ports with the same names on both levels."));
+                    ir.notes.push(Diag::warning(codes::W_NET, format!("{file} page '{page_name}': hierarchical sheet symbol {} is not imported (EasyEDA Pro hierarchy is not supported yet). Nets through it rely on matching net names.", fields.get("Designator").cloned().unwrap_or(cid.clone())), "Use net ports with the same names on both levels."));
                 }
                 _ => {
                     let lib_id = if !dev_title.is_empty() { dev_title.clone() } else { sym.title.clone() };

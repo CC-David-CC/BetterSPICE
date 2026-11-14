@@ -5,7 +5,7 @@ import { currentSpeed, setCurrentSpeed, energyView, energyAverage, setEnergyAver
 import { fitCurrentSpeed } from './currentSpeed';
 import { bandOn, bandEvery, toggleBand, setBandEvery } from '@/state/band';
 import { resetLayout } from './Resizer';
-import { registerAll, type Command } from './commands';
+import { registerAll, hotkeyParen, type Command } from './commands';
 import { registerCalcCommands } from '@/calc/commands';
 import {
   viewMode, dialog, openMenu, openDialog, closeDialog, scopeTab, theme, voltageColours, liveLook, pickLiveLook, followAI, agentPresence, takeOver,
@@ -210,8 +210,8 @@ export function registerCoreCommands() {
     { id: 'view.look.classic', label: 'Live look: Classic (voltage colours scaled to the circuit, even dots)', menuPath: 'View/Live look/Classic', group: 3, run: () => pickLiveLook('classic'), checked: () => liveLook.value === 'classic' },
     { id: 'view.look.new', label: 'Live look: New (one voltage scale from 1 mV to 1 kV, dots sized by current)', menuPath: 'View/Live look/New', group: 3, run: () => pickLiveLook('new'), checked: () => liveLook.value === 'new' },
     { id: 'view.vlegend', label: 'Voltage legend (the colour scale of the New look, in the canvas corner)', menuPath: 'View/Voltage legend', group: 3, run: () => { voltLegend.value = !voltLegend.value; }, checked: () => voltLegend.value, enabled: () => liveLook.value === 'new', disabledHint: 'The voltage legend belongs to the New live look (View > Live look).' },
-    { id: 'view.opOnSchematic', label: 'Operating point on the schematic (net voltages and part currents of the last F9 run)', menuPath: 'View/Operating point on the schematic', group: 3, checked: () => opOnSchematic.value,
-      run: () => { opOnSchematic.value = !opOnSchematic.value; if (opOnSchematic.value && !opNow.peek()) showToast('Run an operating point (F9) to see its values on the schematic.', 4000); } },
+    { id: 'view.opOnSchematic', label: 'Operating point on the schematic (net voltages and part currents of the last operating-point run)', menuPath: 'View/Operating point on the schematic', group: 3, checked: () => opOnSchematic.value,
+      run: () => { opOnSchematic.value = !opOnSchematic.value; if (opOnSchematic.value && !opNow.peek()) showToast(`Run an operating point${hotkeyParen('analysis.op')} to see its values on the schematic.`, 4000); } },
     { id: 'palette', label: 'Command palette', hotkey: 'Ctrl+K', menuPath: 'View/Command palette', group: 4, priority: true, run: () => { dialog.value === 'palette' ? closeDialog() : openDialog('palette'); } },
     { id: 'view.menuBar', label: 'Open the menu bar', hotkey: 'F10', menuPath: 'View/Menu bar', group: 4, run: () => { openMenu.value = 'File'; requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.menu .drop button:not(:disabled)')?.focus()); } },
     // Place (part and tool keys are handled by the editor first; these entries give them menus and palette rows)

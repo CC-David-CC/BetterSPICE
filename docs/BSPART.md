@@ -12,7 +12,7 @@ Humans and AI agents write these files the same way: with any editor, then `bspi
 
 ## 1. Versioning
 
-`"bspart": "1.1"`. The major number changes only when an existing field changes meaning or a reader would misread an old file. Readers reject an unknown major version with `bspart: version "2.0" is not supported; this reader handles 1.x`. Minor versions only add optional fields; readers accept any `1.x` and keep unknown keys (they are preserved on save and reported as warnings, never errors).
+`"bspart": "1.1"`. The major number changes only when an existing field changes meaning or a reader would misread an old file. Readers reject an unknown major version with `bspart: version "2.0" is not supported. This reader handles 1.x`. Minor versions only add optional fields; readers accept any `1.x` and keep unknown keys (they are preserved on save and reported as warnings, never errors).
 
 | version | what it added |
 |---|---|
@@ -295,8 +295,8 @@ Optional top-level `symbol`: the part's own schematic drawing, exactly the objec
 
 - Every symbol pin `number` must be a `package.pins[].number` (when the package lists pins) and appear once; pin positions are whole grid units; graphics are outline only.
 - Placing the part: device and variant come from `kind` / `model.live` (§3, §9), parameters from `model.live.p` or the §10 mappings, `p.model` = MPN; the circuit part gets `symbol` = the symbol id and `symPins` from `model.live.pins` (device pin → package number), else from `package.pins[].function`.
-- Every device pin must reach a symbol pin, else `to_bsc_part()` fails with `symbol: device pin "gnd" of reg (ldo) is not on the symbol; give a package pin the function "gnd" or map it in model.live.pins`.
-- `bs-parts` parses the section into `Symbol` / `SymPin` and validates it with the messages of SYMBOL_FORMAT.md §9, prefixed `symbol.` (e.g. `symbol.pins[2] "EN".number: duplicate pin number "2" (also pins[0])`, `symbol.pins[2] "EN".at: [3.5, 1] is off the 20 px grid; pin positions must be whole grid units`, `symbol.pins: missing; a symbol needs at least one pin`).
+- Every device pin must reach a symbol pin, else `to_bsc_part()` fails with `symbol: device pin "gnd" of reg (ldo) is not on the symbol. Give a package pin the function "gnd" or map it in model.live.pins`.
+- `bs-parts` parses the section into `Symbol` / `SymPin` and validates it with the messages of SYMBOL_FORMAT.md §9, prefixed `symbol.` (e.g. `symbol.pins[2] "EN".number: duplicate pin number "2" (also pins[0])`, `symbol.pins[2] "EN".at: [3.5, 1] is off the 20 px grid. Pin positions must be whole grid units`, `symbol.pins: missing. A symbol needs at least one pin`).
 
 ## 12. Templates
 
@@ -335,9 +335,9 @@ The templates are generated: `parts/templates/_src/build_templates.py` (top leve
 
 Every message names the JSON path, the value and what is allowed. Examples (exact text produced by `bs-parts`):
 
-- `kind: "regulator.ld0" is not a known kind; expected one of passive.resistor, passive.capacitor, …`
-- `identity.mpn: missing; every part needs its manufacturer part number`
-- `electrical.vout: missing; required by regulator.ldo for simulation (Output voltage, V_OUT)`
+- `kind: "regulator.ld0" is not a known kind. Expected one of passive.resistor, passive.capacitor, …`
+- `identity.mpn: missing. Every part needs its manufacturer part number`
+- `electrical.vout: missing. Required by regulator.ldo for simulation (Output voltage, V_OUT)`
 - `electrical.vdo.typ: 25 V is outside the allowed range 0 V to 10 V`
 - `electrical.vout: min 3.35 V is greater than typ 3.3 V; expected min ≤ typ ≤ max`
 - `electrical.vdo.unit: "mV" does not match the template unit "V"; store values in SI base units`
@@ -346,7 +346,7 @@ Every message names the JSON path, the value and what is allowed. Examples (exac
 - `curves.psrr.points[0]: x 0 Hz is not above zero, and the x axis is logarithmic`
 - warning `curves.psrr: uses x_scale, y_scale, digitized or note, which are new in bspart 1.1, and the file says 1.0 (kept)`
 - `package.pins[3].number: "4" is used twice`
-- `model.live.pins.out: package pin "6" does not exist; package pins are 1, 2, 3, 4, 5`
+- `model.live.pins.out: package pin "6" does not exist. Package pins are 1, 2, 3, 4, 5`
 - `provenance.datasheet.sha256: "abc" is not 64 lowercase hex characters`
 - warning `electrical.foo: unknown key for regulator.ldo; kept but ignored`
-- `symbol.pins[2] "EN".number: "9" is not a package pin; package pins are 1, 2, 3, 4, 5` (all symbol messages: docs/SYMBOL_FORMAT.md §9)
+- `symbol.pins[2] "EN".number: "9" is not a package pin. Package pins are 1, 2, 3, 4, 5` (all symbol messages: docs/SYMBOL_FORMAT.md §9)

@@ -2690,7 +2690,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         o.m.insert("vs".into(), vs);
                         o.m.insert("cfa_rf".into(), rf);
                         o.fit = None;
-                        o.reason = format!("Current-feedback amplifier: follows with {rf:.0} Ω in the feedback path; no voltage-feedback fit.");
+                        o.reason = format!("Current-feedback amplifier: follows with {rf:.0} Ω in the feedback path. No voltage-feedback fit.");
                         return o;
                     }
                     // full benches: open loop first for GBW, then the step sized from it
@@ -2702,7 +2702,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     if lvl == 0 {
                         if let Some((ap, an, false)) = gain::differential_pair(w, use_deck, mode, name, roles, vp, vn, cm) {
                             debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: follows, but the inputs are no differential pair (open-loop gain {ap:.3} from +in, {an:.3} from -in)"));
-                            not_diff.get_or_insert_with(|| format!("Not an op-amp: a pin pair follows (supplies {vp}/{vn} V), but the two inputs are no differential pair (open-loop gain {ap:.3} V/V from the non-inverting input, {an:.3} V/V from the inverting one; pins {}).", pins.join(" ")));
+                            not_diff.get_or_insert_with(|| format!("Not an op-amp: a pin pair follows (supplies {vp}/{vn} V), but the two inputs are no differential pair (open-loop gain {ap:.3} V/V from the non-inverting input, {an:.3} V/V from the inverting one, pins {}).", pins.join(" ")));
                             continue;
                         }
                     }
@@ -2762,7 +2762,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         continue;
                     }
                     if o.fit.is_none() {
-                        o.reason = "Runs and buffers, but the open-loop measurements were incomplete; no behavioural fit.".into();
+                        o.reason = "Runs and buffers, but the open-loop measurements were incomplete. No behavioural fit.".into();
                     }
                     return o;
                 }
@@ -2903,7 +2903,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                             if vn != 0.0 {
                                 r.m.insert("vn".into(), vn);
                             }
-                            r.reason = format!("Switches cleanly on a coarse threshold sweep at {vp}/{vn} V; the fine sweep or step bench did not converge, so no propagation delay and no live-view fit.");
+                            r.reason = format!("Switches cleanly on a coarse threshold sweep at {vp}/{vn} V. The fine sweep or step bench did not converge, so no propagation delay and no live-view fit.");
                             r.fit = None;
                             return r;
                         }
@@ -2931,13 +2931,13 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         // the live comparator is fitted on the 5 V bench, on a two-input part with a single output only
                         if comparator_kind(roles) != CompKind::Normal {
                             o.reason = match comparator_kind(roles) {
-                                CompKind::Single => format!("Single-input comparator with an internal reference (switches at {:.3} V of a {}..{} V sweep at {vp}/{vn} V); no live-view fit.", m.get("vth").copied().unwrap_or(0.0), comparator_sweep_range(vp, vn).0, comparator_sweep_range(vp, vn).1),
-                                _ => format!("Differential output pair judged on the difference (levels {:.2} / {:.2} V at {vp}/{vn} V); no live-view fit.", m.get("vol").copied().unwrap_or(0.0), m.get("voh").copied().unwrap_or(0.0)),
+                                CompKind::Single => format!("Single-input comparator with an internal reference (switches at {:.3} V of a {}..{} V sweep at {vp}/{vn} V). No live-view fit.", m.get("vth").copied().unwrap_or(0.0), comparator_sweep_range(vp, vn).0, comparator_sweep_range(vp, vn).1),
+                                _ => format!("Differential output pair judged on the difference (levels {:.2} / {:.2} V at {vp}/{vn} V). No live-view fit.", m.get("vol").copied().unwrap_or(0.0), m.get("voh").copied().unwrap_or(0.0)),
                             };
                         } else if (vp, vn) == (5.0, 0.0) {
                             o.fit = fit_comparator(&m, roles);
                         } else {
-                            o.reason = format!("Switches at {vp}/{vn} V (not on the 5 V bench); no live-view fit.");
+                            o.reason = format!("Switches at {vp}/{vn} V (not on the 5 V bench). No live-view fit.");
                         }
                         return o;
                     }
@@ -2959,7 +2959,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 Some(mut o) => {
                     let searched = if probes > 0 { format!(", plus {probes} electrical probes of supply and signal pins{}", if search_complete { "" } else { " (stopped at the time limit)" }) } else { String::new() };
                     o.reason = format!(
-                        "Runs ({}), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies{searched}; pins {}).{}",
+                        "Runs ({}), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies{searched}, pins {}).{}",
                         o.status,
                         pins.join(" "),
                         first_broken.as_ref().map(|b| format!(" Other benches failed: {}", crate::parse::shorten(&b.reason, 200))).unwrap_or_default()
@@ -3032,7 +3032,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 }
                 if o.status == "works" || o.status == "converted" {
                     let mut o = o;
-                    o.reason = "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so the DC bench cannot show it regulating; no live-view fit.".into();
+                    o.reason = "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so the DC bench cannot show it regulating. No live-view fit.".into();
                     o.fit = None;
                     return o;
                 }
@@ -3282,7 +3282,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 if vmax < 0.0 {
                     o.m.insert("negative".into(), 1.0);
                     // the live regulator is positive-only
-                    o.reason = "Negative regulator: regulates in the bench (values as magnitudes); no live-view fit.".into();
+                    o.reason = "Negative regulator: regulates in the bench (values as magnitudes). No live-view fit.".into();
                 } else {
                     o.fit = fit_regulator_at(&m, roles, vmax);
                 }
@@ -3299,7 +3299,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 Some(mut o) => {
                     // it runs, but does not regulate in any pin order: not a pass
                     let what = if switching_part(&job.mpn, name, eff_pins) {
-                        "a switching regulator or controller needs its inductor, diode and feedback parts; the DC bench cannot show it regulating"
+                        "a switching regulator or controller needs its inductor, diode and feedback parts. The DC bench cannot show it regulating"
                     } else {
                         "no pin order tried regulates"
                     };
@@ -3310,7 +3310,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     // no meaningful Vout, so none is stored (it showed in the library as the part's output voltage)
                     let switching = switching_part(&job.mpn, name, eff_pins);
                     let measured = if switching { "no meaningful Vout: the output of a switcher is its switch node".to_string() } else { o.m.get("vout").map(|v| format!("measured Vout {v:.3} V")).unwrap_or_else(|| "measured no output".into()) };
-                    o.reason = format!("Runs ({}), but {what} (500 Ω load, {sweep}{nom}; pins {}{sym}; {measured}).", o.status, pins.join(" "));
+                    o.reason = format!("Runs ({}), but {what} (500 Ω load, {sweep}{nom}, pins {}{sym}, {measured}).", o.status, pins.join(" "));
                     if switching {
                         o.m.clear();
                     }
@@ -3384,7 +3384,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         o.m = m.clone();
                         if vmax > 15.0 {
                             // the live part is benched on the 15 V sweep: its numbers are the 30 V ones
-                            o.reason = format!("Regulates from about {:.1} V up (benched on a 30 V sweep); no live-view fit.", m.get("vin_min").copied().unwrap_or(vmax * 2.0 / 3.0));
+                            o.reason = format!("Regulates from about {:.1} V up (benched on a 30 V sweep). No live-view fit.", m.get("vin_min").copied().unwrap_or(vmax * 2.0 / 3.0));
                         } else {
                             o.fit = fit_reference(&m, roles);
                         }
@@ -3404,8 +3404,8 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             }
             let mut o = first.unwrap();
             o.reason = match name_mismatch {
-                Some((v, n)) => format!("Runs ({}), but regulates at {v:.3} V in every pin order while the part name says {n} V (shunt from 2.2 kΩ, series into 10 kΩ; pins {}).", o.status, pins.join(" ")),
-                None => format!("Runs ({}), but no pin order tried gives a reference voltage of 0.3-12 V (shunt from 2.2 kΩ, series into 10 kΩ; pins {}).", o.status, pins.join(" ")),
+                Some((v, n)) => format!("Runs ({}), but regulates at {v:.3} V in every pin order while the part name says {n} V (shunt from 2.2 kΩ, series into 10 kΩ, pins {}).", o.status, pins.join(" ")),
+                None => format!("Runs ({}), but no pin order tried gives a reference voltage of 0.3-12 V (shunt from 2.2 kΩ, series into 10 kΩ, pins {}).", o.status, pins.join(" ")),
             };
             o.status = "broken".into();
             o.fit = None;
@@ -3433,7 +3433,7 @@ fn timeout_tail(reason: &str) -> String {
 fn not_a_buffer(mut o: Outcome, cands: &[Vec<&'static str>], probes: usize, complete: bool, pins: &[String], other: Option<&Outcome>) -> Outcome {
     let searched = if probes > 0 { format!(" and {probes} electrical probes of supply and signal pins{}", if complete { "" } else { " (stopped at the time limit)" }) } else { String::new() };
     o.reason = format!(
-        "Runs ({}), but no pin order tried makes a unity-gain buffer (tried {} orders{searched} at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins {}).{}",
+        "Runs ({}), but no pin order tried makes a unity-gain buffer (tried {} orders{searched} at ±5/±15/±2.5/±0.9/±40 V and 0-5 V, pins {}).{}",
         o.status,
         cands.len(),
         pins.join(" "),

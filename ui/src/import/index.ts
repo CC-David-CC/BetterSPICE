@@ -126,7 +126,7 @@ async function applyCatalogFits(doc: any, report: ImportResult['report']) {
   }
   if (notes.length) {
     const warnings = Array.isArray(report.warnings) ? report.warnings : (report.warnings = []);
-    warnings.push({ severity: 'info', code: 'I_MODEL_FIT', message: `Live view uses the values fitted from the catalog model of the same name for ${notes.join(', ')}; Simulate uses the project's model files.`, parts: todo.filter(p => notes.some(n => n.startsWith(p.id + ' '))).map(p => p.id) });
+    warnings.push({ severity: 'info', code: 'I_MODEL_FIT', message: `Live view uses the values fitted from the catalog model of the same name for ${notes.join(', ')}. Simulate uses the project's model files.`, parts: todo.filter(p => notes.some(n => n.startsWith(p.id + ' '))).map(p => p.id) });
   }
 }
 

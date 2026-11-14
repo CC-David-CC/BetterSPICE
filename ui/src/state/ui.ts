@@ -157,7 +157,7 @@ export function takeOver() {
   agentPresence.value = null;
   followAI.value = false;
   aiBlockedUntil.value = Date.now() + TAKE_OVER_MS;
-  logActivity('user', p ? `Took over from ${p.name}; AI edits are blocked for 10 s` : 'Took over. AI edits are blocked for 10 s');
+  logActivity('user', p ? `Took over from ${p.name}. AI edits are blocked for 10 s` : 'Took over. AI edits are blocked for 10 s');
 }
 
 // ---------- Console (ctrl block log() output and script errors) ----------

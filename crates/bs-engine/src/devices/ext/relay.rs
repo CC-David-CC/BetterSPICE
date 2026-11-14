@@ -481,7 +481,7 @@ impl Device for Relay {
                 self.diags.push(
                     Diag::warning(
                         wcodes::W_LATCH_BOTH,
-                        format!("Both coils of {} are energised at t = {}; the armature does not move.", self.id, eng_s(t)),
+                        format!("Both coils of {} are energised at t = {}. The armature does not move.", self.id, eng_s(t)),
                         format!("Drive only one coil of {} at a time.", self.id),
                     )
                     .with_parts([self.id.clone()])
@@ -523,7 +523,7 @@ impl Device for Relay {
                     self.diags.push(
                         Diag::warning(
                             wcodes::W_LATCH_MARGIN,
-                            format!("{} {} on a {} pulse; datasheet minimum is {}.", self.id, what, eng(w, "s"), eng(self.pulse_min, "s")),
+                            format!("{} {} on a {} pulse. Datasheet minimum is {}.", self.id, what, eng(w, "s"), eng(self.pulse_min, "s")),
                             format!("Make the {} pulse of {} at least {} long.", what, self.id, eng(self.pulse_min, "s")),
                         )
                         .with_parts([self.id.clone()])

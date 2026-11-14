@@ -1192,7 +1192,7 @@ pub fn reg_record(job: &EquivJob, rp: &RegPins, c: &RegCheck, names: &[String], 
     }
     let open: Vec<&str> = rp.open.iter().map(|&k| names[k].as_str()).collect();
     let how = format!(
-        "{what}: the vendor model reproduces the engine unit on every clock slot of a 70-slot pseudo-random run (random controls and data, outputs sampled before and after each clock pulse) in ngspice at {vdd} V, {edge} clock edge{}; live block `gate` {variant}, family {family}, delay {}.{}",
+        "{what}: the vendor model reproduces the engine unit on every clock slot of a 70-slot pseudo-random run (random controls and data, outputs sampled before and after each clock pulse) in ngspice at {vdd} V, {edge} clock edge{}. Live block `gate` {variant}, family {family}, delay {}.{}",
         if notes.is_empty() { String::new() } else { format!(", {}", notes.join(", ")) },
         match c.tpd {
             Some(d) => format!("{}s measured at 1 pF", eng(d).trim()),

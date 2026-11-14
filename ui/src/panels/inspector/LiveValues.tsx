@@ -83,7 +83,7 @@ export function LiveValues({ part }: { part: BscPart }) {
     <div class={'insp-live insp-sec' + (open ? ' open' : '')}>
       <button type="button" class="insp-sec-h insp-live-h" aria-expanded={open} onClick={() => setOpen(!open)}><svg class="insp-chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2 6.5 5 3.5 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" /></svg>Live values<span class="insp-live-t">{eng(f.t, 's')}</span></button>
       {open && <dl class="insp-live-g">
-        {rows.map((x, i) => <div key={`${i}:${x.label}`} title={x.title ?? (typeof x.value === 'number' && x.unit ? eng(x.value, x.unit, 6) : undefined)}><dt>{x.label}</dt><dd>{show(x)}</dd></div>)}
+        {rows.map((x, i) => <div key={`${i}:${x.label}`} class={x.label.length > 18 ? 'wide' : undefined} title={x.title ?? (typeof x.value === 'number' && x.unit ? eng(x.value, x.unit, 6) : undefined)}><dt>{x.label}</dt><dd>{show(x)}</dd></div>)}
       </dl>}
     </div>
   );

@@ -246,7 +246,7 @@ fn roles_dev(c: &Comp, idx: &[usize], roles: &[Role], ty: &str, variant: Option<
     let (m, conf, how) = map_roles(&c.pins, idx, roles)?;
     let names: Vec<&str> = roles.iter().map(|r| r.ours).collect();
     let anchor = c.pins.get(*idx.first()?).map(|p| p.sym).unwrap_or(c.syms[0]);
-    Some(dev(&c.reference, ty, variant, &names, m, anchor, conf, format!("{rule}; pins by {how}")))
+    Some(dev(&c.reference, ty, variant, &names, m, anchor, conf, format!("{rule}, pins by {how}")))
 }
 
 /// Names first; then the package table for this type (footprint rows); then conventional numbers.
@@ -269,7 +269,7 @@ fn roles_dev_f(f: &Feat, c: &Comp, idx: &[usize], roles: &[Role], ty: &str, vari
                 if variant.is_some() {
                     d.variant = variant.map(|s| s.to_string());
                 }
-                d.rule = format!("{rule}; {}", d.rule);
+                d.rule = format!("{rule}, {}", d.rule);
                 return Some(d);
             }
         }
@@ -481,11 +481,11 @@ fn checked_value(f: &Feat, kind: Kind, d: &mut Dev) -> Option<f64> {
                 d.p.insert("mpn".into(), Value::String(f.value.trim().to_string()));
             }
             d.warnings.push(format!(
-                "{}: Value \"{}\" is {why}; kept the default value and stored the text as mpn",
+                "{}: Value \"{}\" is {why}. Kept the default value and stored the text as mpn",
                 d.id,
                 f.value.trim()
             ));
-            d.rule.push_str("; value field read as a part number");
+            d.rule.push_str(", value field read as a part number");
             None
         }
     }
@@ -674,7 +674,7 @@ fn opamps(f: &Feat, c: &Comp, comparator: bool) -> Option<Vec<Dev>> {
             if ip.len() == 1 && inn.len() == 1 && out.len() == 1 {
                 let u = c.pins[ui[0]].unit;
                 let id = if multi { format!("{}{}", c.reference, unit_letter(u)) } else { c.reference.clone() };
-                devs.push(mk(id, ip[0], inn[0], out[0], si, format!("{ty} unit {}; pins by name", unit_letter(u))));
+                devs.push(mk(id, ip[0], inn[0], out[0], si, format!("{ty} unit {}, pins by name", unit_letter(u))));
             }
         }
         if !devs.is_empty() {
@@ -683,7 +683,7 @@ fn opamps(f: &Feat, c: &Comp, comparator: bool) -> Option<Vec<Dev>> {
     }
     if let Some(chs) = opamp_channels(c, &idx) {
         for (tag, a, b, cc) in chs {
-            devs.push(mk(format!("{}{}", c.reference, tag), a, b, cc, c.pins[a].sym, format!("{ty} channel {tag}; pins by name")));
+            devs.push(mk(format!("{}{}", c.reference, tag), a, b, cc, c.pins[a].sym, format!("{ty} channel {tag}, pins by name")));
         }
         return Some(devs);
     }
@@ -691,7 +691,7 @@ fn opamps(f: &Feat, c: &Comp, comparator: bool) -> Option<Vec<Dev>> {
     let inn = pins_named(c, &idx, IN_N);
     let out = pins_named(c, &idx, OUTS);
     if ip.len() == 1 && inn.len() == 1 && out.len() == 1 {
-        let mut d = mk(c.reference.clone(), ip[0], inn[0], out[0], c.pins[ip[0]].sym, format!("{ty}; pins by name"));
+        let mut d = mk(c.reference.clone(), ip[0], inn[0], out[0], c.pins[ip[0]].sym, format!("{ty}, pins by name"));
         // shutdown / enable pin -> sd variant
         let en = pins_named(c, &idx, &["EN", "SHDN", "SD", "~SHDN", "ENABLE", "SHUTDOWN"]);
         if !comparator && en.len() == 1 && d.names.len() == 5 {
@@ -770,7 +770,7 @@ fn gates(f: &Feat, c: &Comp) -> Option<Vec<Dev>> {
         map.push(vcc.clone());
         map.push(gnd.clone());
         let id = if n_groups > 1 && !tag.is_empty() { format!("{}{}", c.reference, tag) } else { c.reference.clone() };
-        let mut d = Dev { id, ty: "gate".into(), variant: Some(variant.clone()), p: Map::new(), map, names, anchor: si, confidence: 0.85, rule: format!("logic {fam} gate (part number); pins by name"), warnings: vec![] };
+        let mut d = Dev { id, ty: "gate".into(), variant: Some(variant.clone()), p: Map::new(), map, names, anchor: si, confidence: 0.85, rule: format!("logic {fam} gate (part number), pins by name"), warnings: vec![] };
         if let Some(fm) = logic_family(f) {
             d.p.insert("family".into(), json!(fm));
         }
@@ -970,7 +970,7 @@ fn ldo_dev(f: &Feat, c: &Comp) -> Option<Dev> {
     if let Some(v) = vset {
         d.p.insert("vset".into(), json!(v));
     } else if d.variant.as_deref() != Some("adj3") {
-        d.rule.push_str("; output voltage not found in the name: vset left at the default 3.3 V");
+        d.rule.push_str(", output voltage not found in the name: vset left at the default 3.3 V");
         d.confidence = d.confidence.min(0.6);
     }
     Some(d)
@@ -1252,7 +1252,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
             if d.map.iter().all(|m| !m.is_empty()) {
                 return Outcome::Devices(vec![d]);
             }
-            notes.push(format!("simulation fields say {sd} but its pins could not be matched; using library rules"));
+            notes.push(format!("simulation fields say {sd} but its pins could not be matched. Using library rules"));
         }
         // LTspice names the subcircuit exactly (X prefix, or a Z device): no guessing from the symbol's looks (an
         // MRF901 is not an npn, a test-pulse source is not a diode)
@@ -1379,7 +1379,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
             num_param(&mut d.p, "r", v);
             if v.is_none() {
                 d.confidence = 0.7;
-                d.rule.push_str("; value not readable, default 1 kΩ");
+                d.rule.push_str(", value not readable, default 1 kΩ");
             }
             return Outcome::Devices(vec![d]);
         }
@@ -1392,7 +1392,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
             num_param(&mut d.p, "c", v);
             if v.is_none() {
                 d.confidence = 0.7;
-                d.rule.push_str("; value not readable, default 1 µF");
+                d.rule.push_str(", value not readable, default 1 µF");
             }
             if d.variant.is_some() && !crate::symbols::known_variant("cap", "polarized") {
                 d.variant = None;
@@ -1520,7 +1520,7 @@ fn classify(ctx: &MatchCtx, c: &Comp, f: &Feat, notes: &mut Vec<String>) -> Outc
                     }
                     let ty = if pchannel(f) { "pmos" } else { "nmos" };
                     let anchor = c.pins[gi[0]].sym;
-                    devs.push(dev(&format!("{}{}", c.reference, unit_letter(k.parse().unwrap())), ty, Some("power"), &["d", "g", "s"], vec![di, gi, si], anchor, 0.85, format!("dual MOSFET half {k}; pins by name")));
+                    devs.push(dev(&format!("{}{}", c.reference, unit_letter(k.parse().unwrap())), ty, Some("power"), &["d", "g", "s"], vec![di, gi, si], anchor, 0.85, format!("dual MOSFET half {k}, pins by name")));
                 }
                 if !devs.is_empty() {
                     return Outcome::Devices(devs);
@@ -1959,7 +1959,7 @@ fn esd_dev(c: &Comp, idx: &[usize]) -> Option<Dev> {
     names.push("gnd".into());
     map.push(gnd);
     let nm: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
-    Some(dev(&c.reference, "esd", Some(variant), &nm, map, c.syms[0], 0.85, "ESD / TVS array; pins by name".into()))
+    Some(dev(&c.reference, "esd", Some(variant), &nm, map, c.syms[0], 0.85, "ESD / TVS array, pins by name".into()))
 }
 
 fn relay_dev(c: &Comp, _active: &[usize]) -> Option<Dev> {
@@ -1980,7 +1980,7 @@ fn relay_dev(c: &Comp, _active: &[usize]) -> Option<Dev> {
         (true, false) => ("spst_nc", vec!["coil+", "coil−", "com", "nc"], vec![coil_p, coil_n, com, nc]),
         _ => return None,
     };
-    Some(dev(&c.reference, "relay", Some(variant), &names, map, c.syms[0], 0.8, "relay; pins by name".into()))
+    Some(dev(&c.reference, "relay", Some(variant), &names, map, c.syms[0], 0.8, "relay, pins by name".into()))
 }
 
 fn switch_dev(ctx: &MatchCtx, f: &Feat, c: &Comp, idx: &[usize]) -> Option<Dev> {
@@ -2273,7 +2273,7 @@ fn apply_row(f: &Feat, c: &Comp, hit: &crate::pinouts::Hit, ty_hint: Option<&str
     tags.sort();
     tags.dedup();
     let conf = if row.verify { 0.7 } else { 0.9 };
-    let rule = format!("package table {} ({}); pins by number", row.id, if row.verify { "verify" } else { "high" });
+    let rule = format!("package table {} ({}), pins by number", row.id, if row.verify { "verify" } else { "high" });
     let mk = |tag: &str| -> Option<Dev> {
         let mut map = vec![Vec::new(); layout.names.len()];
         for (t, ours, i) in &assign {

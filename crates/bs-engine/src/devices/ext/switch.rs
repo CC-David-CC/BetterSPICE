@@ -117,7 +117,7 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
             p,
             "state",
             format!(
-                "{} (sw {}) parameter state = {} is out of range; allowed 0 to {} (whole numbers).",
+                "{} (sw {}) parameter state = {} is out of range. Allowed values: 0 to {} (whole numbers).",
                 p.id,
                 p.variant.as_deref().unwrap_or("spst"),
                 fmt(s),

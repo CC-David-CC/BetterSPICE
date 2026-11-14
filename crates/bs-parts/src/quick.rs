@@ -116,7 +116,7 @@ fn fit_diode(f: &Map<String, Value>, kind: &str, n_default: f64, notes: &mut Vec
             }
         }
     } else if num(f, "n").is_none() {
-        notes.push(format!("n = {} assumed; give vf2 at if2 to fit it.", n));
+        notes.push(format!("n = {} assumed. Give vf2 at if2 to fit it.", n));
     }
     let vj = vf - i1 * rs;
     if vj <= 0.0 {
@@ -313,13 +313,13 @@ pub fn quick_model(kind: &str, fields: &Map<String, Value>) -> Result<QuickModel
             device = "ind";
             put(&mut p, "l", positive(need(f, kind, "l", "inductance")?, "l", kind, "H")?);
             put(&mut p, "dcr", num(f, "dcr").unwrap_or(0.0));
-            if let Some(i) = num(f, "isat") { put(&mut p, "isat", i); notes.push("isat is kept with the part; the live inductor is linear (saturation warning only).".into()); }
+            if let Some(i) = num(f, "isat") { put(&mut p, "isat", i); notes.push("isat is kept with the part. The live inductor is linear (saturation warning only).".into()); }
         }
         "cap" | "capacitor" => {
             device = "cap";
             put(&mut p, "c", positive(need(f, kind, "c", "capacitance")?, "c", kind, "F")?);
             put(&mut p, "esr", num(f, "esr").unwrap_or(0.0));
-            if let Some(l) = num(f, "esl") { put(&mut p, "esl", l); notes.push("esl is kept with the part; add a series inductor to simulate self-resonance.".into()); }
+            if let Some(l) = num(f, "esl") { put(&mut p, "esl", l); notes.push("esl is kept with the part. Add a series inductor to simulate self-resonance.".into()); }
         }
         "switch" => {
             device = "switch";
@@ -335,7 +335,7 @@ pub fn quick_model(kind: &str, fields: &Map<String, Value>) -> Result<QuickModel
             return Err(QuickDiag {
                 code: "E_PARAM",
                 field: "kind".into(),
-                message: format!("\"{other}\" has no quick model; known kinds: {}.", QUICK_KINDS.iter().map(|k| k.0).collect::<Vec<_>>().join(", ")),
+                message: format!("\"{other}\" has no quick model. Known kinds: {}.", QUICK_KINDS.iter().map(|k| k.0).collect::<Vec<_>>().join(", ")),
                 fix: "Pick one of the listed kinds.".into(),
             })
         }

@@ -117,7 +117,7 @@ export function partSymbolDraft(part: { id: string; type: string; variant?: stri
   if (info.twoPin) {
     if (part.pins.length !== 2) return `${part.id}: a two-pin part needs two pins`;
     const [a, b] = part.pins;
-    if (a[0] !== b[0] && a[1] !== b[1]) return `${part.id} is drawn at an angle; place it horizontal or vertical first`;
+    if (a[0] !== b[0] && a[1] !== b[1]) return `${part.id} is drawn at an angle. Place it horizontal or vertical first`;
     const n = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
     if (n < 1) return `${part.id}: its pins are on one point`;
     local = [[0, 0], [n, 0]];

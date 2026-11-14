@@ -58,7 +58,7 @@ pub fn build(ir: &Ir, ms: &[Matched], b: &Built, chk: &CheckResult, diags: &[Dia
                 if matches!(pre.as_str(), "R" | "C" | "L") {
                     passives_unmatched += 1;
                 }
-                unmatched.push(json!({ "ref": m.comp.reference, "symbol": s.lib_id, "value": s.value, "sheet": sheet, "reason": format!("{why}: placed as a box ({} pins kept); assign a model", d.names.len()), "pins": d.names.len() }));
+                unmatched.push(json!({ "ref": m.comp.reference, "symbol": s.lib_id, "value": s.value, "sheet": sheet, "reason": format!("{why}: placed as a box ({} pins kept). Assign a model", d.names.len()), "pins": d.names.len() }));
             }
             Outcome::Skip(why) => {
                 n_skip += 1;
@@ -74,7 +74,7 @@ pub fn build(ir: &Ir, ms: &[Matched], b: &Built, chk: &CheckResult, diags: &[Dia
     let errors: Vec<Value> = diags.iter().filter(|d| d.is_error()).map(|d| serde_json::to_value(d).unwrap_or(Value::Null)).collect();
     let warnings: Vec<Value> = diags.iter().filter(|d| !d.is_error()).map(|d| serde_json::to_value(d).unwrap_or(Value::Null)).collect();
     let summary = format!(
-        "{}: {} components, {} matched ({pct_txt}), {} as boxes, {} skipped; {} parts; {} nets; {} sheet(s); {}{}.",
+        "{}: {} components, {} matched ({pct_txt}), {} as boxes, {} skipped. {} parts, {} nets, {} sheet(s), {}{}.",
         ir.file,
         n_match + n_un + n_skip,
         n_match,
@@ -84,7 +84,7 @@ pub fn build(ir: &Ir, ms: &[Matched], b: &Built, chk: &CheckResult, diags: &[Dia
         chk.nets_source,
         ir.sheets.len(),
         tally(warnings.len(), errors.len()),
-        if chk.repaired > 0 { format!("; {} connections joined with ~ labels", chk.repaired) } else { String::new() }
+        if chk.repaired > 0 { format!(", {} connections joined with ~ labels", chk.repaired) } else { String::new() }
     );
     json!({
         "summary": summary,

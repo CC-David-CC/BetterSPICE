@@ -109,7 +109,7 @@ impl Entry0 {
         Outcome { id: self.id.clone(), mpn: self.mpn.clone(), status: "works".into(), reason, at: self.at.clone(), sim: "pspice".into(), ..Default::default() }
     }
     fn broken(&self, err: &str) -> Outcome {
-        Outcome { id: self.id.clone(), mpn: self.mpn.clone(), status: "broken".into(), reason: format!("Cadence-encrypted; fails in PSpice: {}", crate::parse::shorten(err, 300)), at: self.at.clone(), sim: "pspice".into(), ..Default::default() }
+        Outcome { id: self.id.clone(), mpn: self.mpn.clone(), status: "broken".into(), reason: format!("Cadence-encrypted. Fails in PSpice: {}", crate::parse::shorten(err, 300)), at: self.at.clone(), sim: "pspice".into(), ..Default::default() }
     }
 }
 
@@ -122,7 +122,7 @@ fn broken(e: &Entry, err: &str) -> Outcome {
         id: e.job.id.clone(),
         mpn: e.job.mpn.clone(),
         status: "broken".into(),
-        reason: format!("Cadence-encrypted; fails in PSpice: {}", crate::parse::shorten(err, 300)),
+        reason: format!("Cadence-encrypted. Fails in PSpice: {}", crate::parse::shorten(err, 300)),
         at: e.at.clone(),
         sim: "pspice".into(),
         ..Default::default()
@@ -169,7 +169,7 @@ fn prepare(job: Job, libs: &mut HashMap<PathBuf, Library>, quick: bool) -> Resul
     let at = deck.encrypted.as_ref().map(|(f, l, _)| format!("{}:{l}", lib.display(*f))).unwrap_or_else(|| format!("{}:{}", lib.display(fid), job.line));
     match &deck.encrypted {
         Some((_, _, m)) if pspice::is_cdnenc(m) => {}
-        Some((_, _, m)) => return Err(not_run(&job, format!("{m}: encrypted for another simulator; PSpice cannot run it."), at)),
+        Some((_, _, m)) => return Err(not_run(&job, format!("{m}: encrypted for another simulator. PSpice cannot run it."), at)),
         None => return Err(not_run(&job, "Not Cadence-encrypted: validated by the ngspice benches.".into(), at)),
     }
     let (name, mtype, pins, pchan) = match def {
@@ -351,8 +351,8 @@ fn evaluate(e: &mut Entry, res: &[CircOut]) {
     let mut finish = false;
     match &mut e.stage {
         Stage::Generic { .. } => {
-            let why = e.class_err.as_ref().map(|c| format!("; its class benches did not run: {}", crate::parse::shorten(c, 200))).unwrap_or_default();
-            e.out = Some(if any_ok { wk(format!("Runs in PSpice (operating point, every pin to ground through 1 MΩ){why}; {RUNS_NOTE}.")) } else { bk(&first_error(&all)) });
+            let why = e.class_err.as_ref().map(|c| format!(", its class benches did not run: {}", crate::parse::shorten(c, 200))).unwrap_or_default();
+            e.out = Some(if any_ok { wk(format!("Runs in PSpice (operating point, every pin to ground through 1 MΩ){why}. {RUNS_NOTE}.")) } else { bk(&first_error(&all)) });
         }
         Stage::Discrete { sets, perm, .. } => {
             let mut k0 = 0;
@@ -375,18 +375,18 @@ fn evaluate(e: &mut Entry, res: &[CircOut]) {
                 if !plausible && k + 1 < sets.len() {
                     continue;
                 }
-                let mut o = wk(format!("Runs in PSpice on the {cl:?} benches; {RUNS_NOTE}."));
+                let mut o = wk(format!("Runs in PSpice on the {cl:?} benches. {RUNS_NOTE}."));
                 let ident: Vec<Option<usize>> = (0..crate::bench::engine_pins(*cl).len()).map(Some).collect();
                 o.fit = ic::fit_discrete(*cl, &e.job.kind, &m, bs, perm.as_ref().unwrap_or(&ident));
                 if !plausible {
-                    o.reason = format!("Runs in PSpice, but does not conduct like a {} with pins {pins} (no live-view fit); {RUNS_NOTE}.", e.job.kind);
+                    o.reason = format!("Runs in PSpice, but does not conduct like a {} with pins {pins} (no live-view fit). {RUNS_NOTE}.", e.job.kind);
                     o.fit = None;
                 }
                 o.m = m;
                 e.out = Some(o);
                 return;
             }
-            e.out = Some(if any_ok { wk(format!("Runs in PSpice, but the discrete benches were incomplete; {RUNS_NOTE}.")) } else { bk(&first_err.unwrap_or_else(|| first_error(&all))) });
+            e.out = Some(if any_ok { wk(format!("Runs in PSpice, but the discrete benches were incomplete. {RUNS_NOTE}.")) } else { bk(&first_err.unwrap_or_else(|| first_error(&all))) });
         }
         Stage::Opamp { cands, phase, pick, plots } => match *phase {
             0 => {
@@ -406,7 +406,7 @@ fn evaluate(e: &mut Entry, res: &[CircOut]) {
                     }
                 }
                 if !replan {
-                e.out = Some(if any_ok { wk(format!("Runs in PSpice, but no pin order tried makes a unity-gain buffer (tried {} orders at ±5/±15/±2.5 V; pins {pins}); {RUNS_NOTE}.", cands.len())) } else { bk(&first_error(&all)) });
+                e.out = Some(if any_ok { wk(format!("Runs in PSpice, but no pin order tried makes a unity-gain buffer (tried {} orders at ±5/±15/±2.5 V, pins {pins}). {RUNS_NOTE}.", cands.len())) } else { bk(&first_error(&all)) });
                 }
             }
             1 => {
@@ -440,14 +440,14 @@ fn evaluate(e: &mut Entry, res: &[CircOut]) {
                 }
                 let m = ic::comparator_measures(&ps);
                 if comparator_ok(&m) {
-                    let mut o = wk(format!("Runs in PSpice on the comparator benches; {RUNS_NOTE}."));
+                    let mut o = wk(format!("Runs in PSpice on the comparator benches. {RUNS_NOTE}."));
                     o.fit = ic::fit_comparator(&m, r);
                     o.m = m;
                     e.out = Some(o);
                     return;
                 }
             }
-            e.out = Some(if any_ok { wk(format!("Runs in PSpice, but no pin order tried switches at 2.5 V with a 10 kΩ pull-up (pins {pins}); {RUNS_NOTE}.")) } else { bk(&first_error(&all)) });
+            e.out = Some(if any_ok { wk(format!("Runs in PSpice, but no pin order tried switches at 2.5 V with a 10 kΩ pull-up (pins {pins}). {RUNS_NOTE}.")) } else { bk(&first_error(&all)) });
         }
         Stage::Regulator { cands, phase, pick, plots } => {
             if *phase == 0 {
@@ -464,7 +464,7 @@ fn evaluate(e: &mut Entry, res: &[CircOut]) {
                     }
                 }
                 if !replan {
-                e.out = Some(if any_ok { wk(format!("Runs in PSpice, but no pin order tried regulates (500 Ω load, 0-15 V input; pins {pins}); switching regulators need their external parts; {RUNS_NOTE}.")) } else { bk(&first_error(&all)) });
+                e.out = Some(if any_ok { wk(format!("Runs in PSpice, but no pin order tried regulates (500 Ω load, 0-15 V input, pins {pins}). Switching regulators need their external parts. {RUNS_NOTE}.")) } else { bk(&first_error(&all)) });
                 }
             } else {
                 if let Some(p) = res.first().and_then(|r| plot_of(r, false)) {
@@ -472,7 +472,7 @@ fn evaluate(e: &mut Entry, res: &[CircOut]) {
                 }
                 let m = ic::regulator_measures(plots);
                 let r = pick.clone().unwrap();
-                let mut o = wk(format!("Runs in PSpice on the regulator benches; {RUNS_NOTE}."));
+                let mut o = wk(format!("Runs in PSpice on the regulator benches. {RUNS_NOTE}."));
                 o.fit = ic::fit_regulator(&m, &r);
                 o.m = m;
                 e.out = Some(o);
@@ -485,14 +485,14 @@ fn evaluate(e: &mut Entry, res: &[CircOut]) {
                 let m = ic::reference_measures(std::slice::from_ref(&p), shunt);
                 let v = m.get("vref").copied().unwrap_or(0.0);
                 if v > 0.5 && v < 12.0 {
-                    let mut o = wk(format!("Runs in PSpice on the reference bench; {RUNS_NOTE}."));
+                    let mut o = wk(format!("Runs in PSpice on the reference bench. {RUNS_NOTE}."));
                     o.fit = ic::fit_reference(&m, r);
                     o.m = m;
                     e.out = Some(o);
                     return;
                 }
             }
-            e.out = Some(if any_ok { wk(format!("Runs in PSpice, but no pin order tried gives a reference voltage (pins {pins}); {RUNS_NOTE}.")) } else { bk(&first_error(&all)) });
+            e.out = Some(if any_ok { wk(format!("Runs in PSpice, but no pin order tried gives a reference voltage (pins {pins}). {RUNS_NOTE}.")) } else { bk(&first_error(&all)) });
         }
     }
     if replan {
@@ -509,10 +509,10 @@ fn finish_opamp(e: &mut Entry) {
     let m = ic::opamp_measures(plots, vs);
     let gbw = m.get("gbw").copied().unwrap_or(1e6);
     let t_step = (20.0 / gbw).clamp(2e-6, 20e-3).max(4.0 / m.get("slew").copied().unwrap_or(1e9));
-    let mut o = works(e, format!("Runs in PSpice and buffers at ±{vs} V; {RUNS_NOTE}."));
+    let mut o = works(e, format!("Runs in PSpice and buffers at ±{vs} V. {RUNS_NOTE}."));
     o.fit = ic::fit_opamp(&m, &r, vs, t_step);
     if o.fit.is_none() {
-        o.reason = format!("Runs in PSpice and buffers, but the open-loop measurements were incomplete; no behavioural fit; {RUNS_NOTE}.");
+        o.reason = format!("Runs in PSpice and buffers, but the open-loop measurements were incomplete. No behavioural fit. {RUNS_NOTE}.");
     }
     o.m = m;
     o.m.insert("vs".into(), vs);
@@ -650,7 +650,7 @@ fn run_chunk(entries: &mut [Entry], per_circ: Duration) {
                 if ok_run(r) {
                     for &i in idx {
                         let n = idx.len();
-                        let mut o = works(&entries[i], format!("Runs in PSpice (operating point, every pin to ground through 1 MΩ; checked with {n} models of its file in one circuit); {RUNS_NOTE}."));
+                        let mut o = works(&entries[i], format!("Runs in PSpice (operating point, every pin to ground through 1 MΩ, checked with {n} models of its file in one circuit). {RUNS_NOTE}."));
                         o.ms = entries[i].started.elapsed().as_millis() as u64;
                         entries[i].out = Some(o);
                     }
@@ -696,7 +696,7 @@ fn run_chunk(entries: &mut [Entry], per_circ: Duration) {
             Ok(r) => r,
             Err(m) => {
                 for &(i, _, _) in &span {
-                    let o = not_run(&entries[i].job, format!("Cadence-encrypted; PSpice could not run: {m}"), entries[i].at.clone());
+                    let o = not_run(&entries[i].job, format!("Cadence-encrypted. PSpice could not run: {m}"), entries[i].at.clone());
                     entries[i].out = Some(o);
                 }
                 break;
@@ -727,7 +727,7 @@ fn run_chunk(entries: &mut [Entry], per_circ: Duration) {
             // at all? the operating-point bench decides works / broken, the class error stays in the reason
             let fell = entries[i].out.as_ref().is_some_and(|o| o.status == "broken") && !matches!(entries[i].stage, Stage::Generic { .. }) && entries[i].class_err.is_none();
             if fell {
-                let reason = entries[i].out.take().map(|o| o.reason.trim_start_matches("Cadence-encrypted; fails in PSpice: ").to_string()).unwrap_or_default();
+                let reason = entries[i].out.take().map(|o| o.reason.trim_start_matches("Cadence-encrypted. Fails in PSpice: ").to_string()).unwrap_or_default();
                 entries[i].class_err = Some(reason);
                 entries[i].stage = Stage::Generic { npins: entries[i].pins.len().max(1) };
                 plan(&mut entries[i]);

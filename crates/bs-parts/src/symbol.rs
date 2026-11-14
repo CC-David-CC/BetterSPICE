@@ -109,14 +109,14 @@ pub fn validate_symbol(sym: &Symbol, prefix: &str, package_pins: Option<&[String
     let p = |s: &str| format!("{}{}", prefix, s);
     if let Some(v) = sym.bssym {
         if v != 1 {
-            out.push(Issue::err(p("bssym"), format!("version {} is not supported; this reader handles 1", v)));
+            out.push(Issue::err(p("bssym"), format!("version {} is not supported. This reader handles 1", v)));
         }
     }
     if let Some(id) = &sym.id {
         if !valid_id(id) {
             let sug: String = id.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')).collect();
             out.push(Issue::err(p("id"), format!(
-                "\"{}\" is not a valid symbol id; use lowercase letters, digits, \".\", \"_\" and \"-\" (e.g. \"{}\")", id,
+                "\"{}\" is not a valid symbol id. Use lowercase letters, digits, \".\", \"_\" and \"-\" (e.g. \"{}\")", id,
                 if sug.is_empty() { "lm5116".to_string() } else { sug })));
         }
     }
@@ -149,7 +149,7 @@ pub fn validate_symbol(sym: &Symbol, prefix: &str, package_pins: Option<&[String
 
 fn check_pins(out: &mut Vec<Issue>, pins: &[SymPin], body: Option<&[f64]>, prefix: &str, key: &str, package_pins: Option<&[String]>) {
     if pins.is_empty() {
-        out.push(Issue::err(format!("{}{}", prefix, key), "missing; a symbol needs at least one pin"));
+        out.push(Issue::err(format!("{}{}", prefix, key), "missing. A symbol needs at least one pin"));
         return;
     }
     let mut numbers: Vec<(String, usize)> = Vec::new();
@@ -158,7 +158,7 @@ fn check_pins(out: &mut Vec<Issue>, pins: &[SymPin], body: Option<&[f64]>, prefi
         let path = |f: &str| format!("{}{}[{}] \"{}\".{}", prefix, key, i, pin.name, f);
         // number
         if pin.number.is_empty() {
-            out.push(Issue::err(path("number"), "missing; every pin needs its package pin number"));
+            out.push(Issue::err(path("number"), "missing. Every pin needs its package pin number"));
         } else if let Some((_, j)) = numbers.iter().find(|(n, _)| *n == pin.number) {
             out.push(Issue::err(path("number"), format!("duplicate pin number \"{}\" (also {}[{}])", pin.number, key, j)));
         } else {
@@ -166,7 +166,7 @@ fn check_pins(out: &mut Vec<Issue>, pins: &[SymPin], body: Option<&[f64]>, prefi
             if let Some(pk) = package_pins {
                 if !pk.is_empty() && !pk.iter().any(|n| *n == pin.number) {
                     out.push(Issue::err(path("number"), format!(
-                        "\"{}\" is not a package pin; package pins are {}", pin.number, pk.join(", "))));
+                        "\"{}\" is not a package pin. Package pins are {}", pin.number, pk.join(", "))));
                 }
             }
         }
@@ -175,12 +175,12 @@ fn check_pins(out: &mut Vec<Issue>, pins: &[SymPin], body: Option<&[f64]>, prefi
             out.push(Issue::err(path("at"), format!("expected [x, y] in whole grid units, got {}", fmt_pt(&pin.at))));
         } else if pin.at.iter().any(|v| v.fract() != 0.0) {
             out.push(Issue::err(path("at"), format!(
-                "{} is off the 20 px grid; pin positions must be whole grid units", fmt_pt(&pin.at))));
+                "{} is off the 20 px grid. Pin positions must be whole grid units", fmt_pt(&pin.at))));
         } else {
             let pt = (pin.at[0] as i64, pin.at[1] as i64);
             if let Some((_, j)) = points.iter().find(|(q, _)| *q == pt) {
                 out.push(Issue::err(path("at"), format!(
-                    "{} is already used by {}[{}]; two pins cannot share a point", fmt_pt(&pin.at), key, j)));
+                    "{} is already used by {}[{}]. Two pins cannot share a point", fmt_pt(&pin.at), key, j)));
             } else {
                 points.push((pt, i));
             }
@@ -196,33 +196,33 @@ fn check_pins(out: &mut Vec<Issue>, pins: &[SymPin], body: Option<&[f64]>, prefi
                 if !ok {
                     let article = if word == "left" || word == "right" { word.to_string() } else { word.to_string() };
                     out.push(Issue::err(path("at"), format!(
-                        "{} is not on the {} side of the body {}; a {} pin needs {}", fmt_pt(&pin.at), article, fmt_box(b), word, need)));
+                        "{} is not on the {} side of the body {}. A {} pin needs {}", fmt_pt(&pin.at), article, fmt_box(b), word, need)));
                 } else {
                     let on_edge = match pin.side.as_str() { "l" => x == x0, "r" => x == x1, "t" => y == y0, _ => y == y1 };
                     if on_edge && pin.role.as_deref() != Some("nc") {
                         out.push(Issue::warn(format!("{}{}[{}] \"{}\"", prefix, key, i, pin.name),
-                            "the pin sits on the body edge, so it has no lead; move it one grid unit out"));
+                            "the pin sits on the body edge, so it has no lead. Move it one grid unit out"));
                     }
                 }
             }
         }
         // enums
         if !SIDES.contains(&pin.side.as_str()) {
-            out.push(Issue::err(path("side"), format!("\"{}\" is not a side; use one of l, r, t, b", pin.side)));
+            out.push(Issue::err(path("side"), format!("\"{}\" is not a side. Use one of l, r, t, b", pin.side)));
         }
         if let Some(r) = &pin.role {
             if !ROLES.contains(&r.as_str()) {
-                out.push(Issue::err(path("role"), format!("\"{}\" is not a role; use one of {}", r, ROLES.join(", "))));
+                out.push(Issue::err(path("role"), format!("\"{}\" is not a role. Use one of {}", r, ROLES.join(", "))));
             }
         }
         if let Some(s) = &pin.shape {
             if !SHAPES.contains(&s.as_str()) {
-                out.push(Issue::err(path("shape"), format!("\"{}\" is not a shape; use one of {}", s, SHAPES.join(", "))));
+                out.push(Issue::err(path("shape"), format!("\"{}\" is not a shape. Use one of {}", s, SHAPES.join(", "))));
             }
         }
         if let Some(l) = pin.length {
             if !(l >= 0.0 && l.is_finite()) {
-                out.push(Issue::err(path("length"), format!("{} is not a length; use a number ≥ 0", fmt_num(l))));
+                out.push(Issue::err(path("length"), format!("{} is not a length. Use a number ≥ 0", fmt_num(l))));
             }
         }
     }
@@ -233,13 +233,13 @@ fn check_graphics(out: &mut Vec<Issue>, gs: &[Value], prefix: &str, key: &str) {
         let kind = g.get("kind").and_then(Value::as_str).unwrap_or("");
         if !GRAPHIC_KINDS.contains(&kind) {
             out.push(Issue::err(format!("{}{}[{}].kind", prefix, key, i), format!(
-                "\"{}\" is not a graphic kind; use line, polyline, rect, circle, arc or text", kind)));
+                "\"{}\" is not a graphic kind. Use line, polyline, rect, circle, arc or text", kind)));
         }
         if let Some(f) = g.get("fill") {
             let s = f.as_str().map(str::to_string).unwrap_or_else(|| f.to_string());
             if s != "none" {
                 out.push(Issue::err(format!("{}{}[{}].fill", prefix, key, i), format!(
-                    "\"{}\" is not allowed; symbols are outline only (fill \"none\")", s)));
+                    "\"{}\" is not allowed. Symbols are outline only (fill \"none\")", s)));
             }
         }
     }

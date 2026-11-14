@@ -191,7 +191,7 @@ pub fn place_break(c: &Circuit, at: &str) -> Result<BreakPoint, Vec<Diag>> {
         if let Some(pi) = find(pid) {
             let Some(k) = pin_of(&c.parts[pi], pin) else {
                 let names: Vec<String> = (0..c.parts[pi].pins.len()).map(|k| crate::params::pin_name_of(&c.parts[pi], k)).collect();
-                return Err(bad(format!("{} has no pin {pin}; its pins are {}.", c.parts[pi].id, names.join(", ")), FIX_AT));
+                return Err(bad(format!("{} has no pin {pin}. Its pins are {}.", c.parts[pi].id, names.join(", ")), FIX_AT));
             };
             return break_at_pin(c, pi, k);
         }
@@ -416,7 +416,7 @@ pub fn from_samples(f: &[f64], s: &[C64], flip: bool, mut eval: Option<&mut dyn 
     let w = |m: String, fix: &str| Diag::warning(codes::W_LOOP, m, fix.to_string());
     if gains.len() > 1 {
         r.diags.push(w(
-            format!("|T| crosses 1 at {} frequencies: the phase margin given is at the highest falling one; every crossing is listed.", gains.len()),
+            format!("|T| crosses 1 at {} frequencies: the phase margin given is at the highest falling one. Every crossing is listed.", gains.len()),
             "Check the phase margin at each crossing (a conditionally stable loop).",
         ));
     }
@@ -497,7 +497,7 @@ pub fn check_sweep(f_start: f64, f_stop: f64, ppd: u32) -> Result<(), Vec<Diag>>
     }
     let want = (f_stop / f_start).cr_log10() * ppd.max(1) as f64;
     if !(want <= crate::analysis::MAX_AC_POINTS as f64) {
-        return Err(bad(format!("A loop-gain sweep from {f_start} to {f_stop} Hz at {ppd} points per decade has about {want:.0} points; the limit is {}.", crate::analysis::MAX_AC_POINTS), "Narrow the frequency range or lower the points per decade."));
+        return Err(bad(format!("A loop-gain sweep from {f_start} to {f_stop} Hz at {ppd} points per decade has about {want:.0} points. The limit is {}.", crate::analysis::MAX_AC_POINTS), "Narrow the frequency range or lower the points per decade."));
     }
     Ok(())
 }

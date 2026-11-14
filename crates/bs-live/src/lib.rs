@@ -134,7 +134,7 @@ fn io_error(msg: &str) -> Reply {
     let d = e::Diag::error(
         "E_ENGINE",
         format!("The native live engine: {msg}."),
-        "Restart the simulation; the live view uses the WASM engine when this repeats.",
+        "Restart the simulation. The live view uses the WASM engine when this repeats.",
     );
     failed(&[d])
 }

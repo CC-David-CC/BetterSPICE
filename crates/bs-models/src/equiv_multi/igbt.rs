@@ -251,7 +251,7 @@ pub fn igbt_record(job: &EquivJob, order: [usize; 3], f: &IgbtFit, d: &IgbtData)
     p.insert("vce_sat".into(), sig(f.vce_sat));
     let ic_at = |pts: &[(f64, f64)], x: f64| pts.iter().min_by(|a, b| (a.0 - x).abs().partial_cmp(&(b.0 - x).abs()).unwrap()).map_or(0.0, |p| p.1);
     let how = format!(
-        "IGBT: threshold {:.2} V, KP {} A/V², Vce(sat) parameter {:.2} V (engine `igbt`: n-channel MOSFET in series with a collector diode); fitted to the vendor model's Ic(Vge) at Vce 10 V and Ic(Vce) at Vge 15 V, ln(Ic) within {:.2} RMS (worst {:.2}); vendor Ic {}A at 15 V / 10 V; gate capacitances are not measured (zero in the live block), no tail current, no thermal behaviour",
+        "IGBT: threshold {:.2} V, KP {} A/V², Vce(sat) parameter {:.2} V (engine `igbt`: n-channel MOSFET in series with a collector diode). Fitted to the vendor model's Ic(Vge) at Vce 10 V and Ic(Vce) at Vge 15 V, ln(Ic) within {:.2} RMS (worst {:.2}). Vendor Ic {}A at 15 V / 10 V. Gate capacitances are not measured (zero in the live block), no tail current, no thermal behaviour",
         f.vth,
         eng(f.kp).trim(),
         f.vce_sat,

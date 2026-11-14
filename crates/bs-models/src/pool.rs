@@ -270,7 +270,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                                     q.lock().unwrap().push_front(vec![job]);
                                     continue;
                                 }
-                                let reason = format!("No verdict: the worker process could not start ({:#010X}), {START_RETRIES} times in a row; the machine was out of a resource, this says nothing about the model.", code.unwrap_or(0) as u32);
+                                let reason = format!("No verdict: the worker process could not start ({:#010X}), {START_RETRIES} times in a row. The machine was out of a resource, this says nothing about the model.", code.unwrap_or(0) as u32);
                                 let _ = tx.send(Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "broken".into(), reason, ms: t0.elapsed().as_millis() as u64, ..Default::default() });
                                 continue;
                             }
@@ -300,7 +300,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                             let _ = c.child.kill();
                             reap(&mut c.child, REAP_LIMIT);
                             cur = None;
-                            let reason = format!("No answer within {:.0} s (ngspice hung on this model{during}); the worker was killed.", o.job_timeout.as_secs_f64());
+                            let reason = format!("No answer within {:.0} s (ngspice hung on this model{during}). The worker was killed.", o.job_timeout.as_secs_f64());
                             // hung on the raw text: the converted deck alone gets its own try (as after a crash)
                             if cm != "Native" && !cb.is_empty() && job.raw_failed.is_none() {
                                 let mut j2 = job.clone();
@@ -572,7 +572,7 @@ pub fn status_record(o: &Outcome) -> Value {
 /// model-params record for the live view.
 pub fn params_record(o: &Outcome) -> Option<Value> {
     if let Some(f) = &o.fit {
-        let mut v = json!({ "type": f.ty, "params": f.params.iter().map(|(k, x)| (k.clone(), json!(sig(*x)))).collect::<Map<String, Value>>(), "class": "approx", "pinmap": f.pinmap, "fit_err": f.err.iter().map(|(k, x)| (k.clone(), json!(sig(*x)))).collect::<Map<String, Value>>(), "note": format!("Behavioural fit from the vendor subcircuit benches; largest measurement error {:.1} %.", f.max_err * 100.0) });
+        let mut v = json!({ "type": f.ty, "params": f.params.iter().map(|(k, x)| (k.clone(), json!(sig(*x)))).collect::<Map<String, Value>>(), "class": "approx", "pinmap": f.pinmap, "fit_err": f.err.iter().map(|(k, x)| (k.clone(), json!(sig(*x)))).collect::<Map<String, Value>>(), "note": format!("Behavioural fit from the vendor subcircuit benches. Largest measurement error {:.1} %.", f.max_err * 100.0) });
         if let Some(var) = &f.variant {
             v["variant"] = json!(var);
         }
@@ -585,7 +585,7 @@ pub fn params_record(o: &Outcome) -> Option<Value> {
         }
         if o.sim == "pspice" {
             v["sim"] = json!("pspice");
-            v["note"] = json!(format!("Live view: fitted from PSpice (the vendor model is Cadence-encrypted; the benches ran it as a black box), largest measurement error {:.1} %. Simulate runs the vendor model in PSpice.", f.max_err * 100.0));
+            v["note"] = json!(format!("Live view: fitted from PSpice (the vendor model is Cadence-encrypted, the benches ran it as a black box), largest measurement error {:.1} %. Simulate runs the vendor model in PSpice.", f.max_err * 100.0));
         }
         sanitize_fit(&mut v);
         return Some(v);
@@ -620,7 +620,7 @@ pub fn sanitize_fit(rec: &mut Value) -> bool {
     // view (138 regulator fits did, one by 87 %): no live view, Simulate runs the vendor model
     let vout_err = ["vout", "vref"].iter().filter_map(|k| rec.get("fit_err").and_then(|e| e.get(*k)).and_then(|x| x.as_f64())).fold(0.0f64, f64::max);
     if (ty == "reg" || ty == "vref") && vout_err > 0.1 {
-        let note = format!("No live view: the fitted {ty} misses the vendor model's output voltage by {:.0} %; Simulate runs the vendor model.", vout_err * 100.0);
+        let note = format!("No live view: the fitted {ty} misses the vendor model's output voltage by {:.0} %. Simulate runs the vendor model.", vout_err * 100.0);
         *rec = json!({ "type": "", "class": "accurate-only", "params": {}, "note": note });
         return true;
     }
@@ -629,7 +629,7 @@ pub fn sanitize_fit(rec: &mut Value) -> bool {
     let mut notes: Vec<String> = vec![];
     if ty == "opamp" {
         if let Some(g) = num(p, "gain").filter(|g| *g < 100.0) {
-            let note = format!("Not an op-amp in the live view: the vendor model's open-loop gain is {g:.3} (a fixed-gain or instrumentation amplifier); Simulate runs the vendor model.");
+            let note = format!("Not an op-amp in the live view: the vendor model's open-loop gain is {g:.3} (a fixed-gain or instrumentation amplifier). Simulate runs the vendor model.");
             *rec = json!({ "type": "", "class": "accurate-only", "params": {}, "note": note });
             return true;
         }
@@ -661,7 +661,7 @@ pub fn sanitize_fit(rec: &mut Value) -> bool {
         return false;
     }
     let old = rec.get("note").and_then(|n| n.as_str()).unwrap_or("").to_string();
-    rec["note"] = json!(format!("{old} Sanitised: {}.", notes.join("; ")).trim().to_string());
+    rec["note"] = json!(format!("{old} Sanitised: {}.", notes.join(", ")).trim().to_string());
     true
 }
 

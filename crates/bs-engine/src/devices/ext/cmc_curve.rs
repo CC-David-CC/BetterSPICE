@@ -91,7 +91,7 @@ fn num(v: &Value) -> Option<f64> {
 pub fn parse_curve(rows: &Value, name: &str) -> Result<Curve, String> {
     let Some(a) = rows.as_array() else { return Err(format!("{name} must be a list of rows [frequency Hz, |Z| ohm] or [f, |Z|, R, X]")) };
     if a.len() < 5 {
-        return Err(format!("{name} has {} points; at least 5 are needed (a datasheet curve read at 8 to 20 frequencies fits well)", a.len()));
+        return Err(format!("{name} has {} points. At least 5 are needed (a datasheet curve read at 8 to 20 frequencies fits well)", a.len()));
     }
     let (mut f, mut z, mut r, mut x) = (vec![], vec![], vec![], vec![]);
     for (k, row) in a.iter().enumerate() {
@@ -110,7 +110,7 @@ pub fn parse_curve(rows: &Value, name: &str) -> Result<Curve, String> {
         }
         if let Some(&pf) = f.last() {
             if fk <= pf {
-                return Err(format!("{name} row {}: frequency {fk} Hz does not rise above the row before ({pf} Hz); sort the table and remove duplicates", k + 1));
+                return Err(format!("{name} row {}: frequency {fk} Hz does not rise above the row before ({pf} Hz). Sort the table and remove duplicates", k + 1));
             }
         }
         f.push(fk);
@@ -120,7 +120,7 @@ pub fn parse_curve(rows: &Value, name: &str) -> Result<Curve, String> {
             if rk.is_finite() && xk.is_finite() {
                 let h = rk.cr_hypot(xk);
                 if rk < 0.0 {
-                    return Err(format!("{name} row {}: R = {rk} is negative; a passive choke has R >= 0", k + 1));
+                    return Err(format!("{name} row {}: R = {rk} is negative. A passive choke has R >= 0", k + 1));
                 }
                 if h < 0.5 * zk || h > 2.0 * zk {
                     return Err(format!("{name} row {}: R and X (|Z| = {h:.4e}) do not match |Z| = {zk:.4e}", k + 1));
@@ -134,7 +134,7 @@ pub fn parse_curve(rows: &Value, name: &str) -> Result<Curve, String> {
         }
     }
     if f[f.len() - 1] < 10.0 * f[0] {
-        return Err(format!("{name} spans {:.3e} Hz to {:.3e} Hz; it needs at least one decade", f[0], f[f.len() - 1]));
+        return Err(format!("{name} spans {:.3e} Hz to {:.3e} Hz. It needs at least one decade", f[0], f[f.len() - 1]));
     }
     Ok(Curve { f, z, r, x })
 }
@@ -633,7 +633,7 @@ fn per_branch(l: LiCurve) -> LiCurve {
 pub fn fit_li(rows: &Value) -> Result<LiCurve, String> {
     let Some(a) = rows.as_array() else { return Err("lidc must be a list of rows [current A, inductance H]".into()) };
     if a.len() < 4 {
-        return Err(format!("lidc has {} points; at least 4 are needed", a.len()));
+        return Err(format!("lidc has {} points. At least 4 are needed", a.len()));
     }
     let mut pts = vec![];
     for (k, row) in a.iter().enumerate() {

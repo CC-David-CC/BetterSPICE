@@ -178,7 +178,7 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
     if conflicts > 0 {
         diags.push(Diag::warning(
             codes::W_NET,
-            format!("{}: {conflicts} connection points of different nets fall on the same grid point even at {:.3} mm per grid unit; the import check below names any net that merged.", ir.file, g as f64 / ir.iu_per_mm),
+            format!("{}: {conflicts} connection points of different nets fall on the same grid point even at {:.3} mm per grid unit. The import check below names any net that merged.", ir.file, g as f64 / ir.iu_per_mm),
             "Move the off-grid items onto the 50 mil (1.27 mm) grid in the source schematic and import again.",
         ));
     }
@@ -220,12 +220,12 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
             let layout = match symbols::layout(&d.ty, d.variant.as_deref(), &d.p) {
                 Some(l) => l,
                 None => {
-                    diags.push(Diag::warning(codes::W_UNMATCHED, format!("{} ({}): our symbol table has no layout for type '{}' variant '{}'; the part was not placed.", d.id, anchor.lib_id, d.ty, d.variant.clone().unwrap_or_default()), "Report this to the importer maintainers; assign a model by hand meanwhile."));
+                    diags.push(Diag::warning(codes::W_UNMATCHED, format!("{} ({}): our symbol table has no layout for type '{}' variant '{}'. The part was not placed.", d.id, anchor.lib_id, d.ty, d.variant.clone().unwrap_or_default()), "Report this to the importer maintainers. Assign a model by hand meanwhile."));
                     continue;
                 }
             };
             if layout.names.len() != d.map.len() {
-                diags.push(Diag::warning(codes::W_PIN, format!("{} ({}): matched {} pins but '{}' has {} pins; the part was not placed.", d.id, anchor.lib_id, d.map.len(), d.ty, layout.names.len()), "Report this to the importer maintainers."));
+                diags.push(Diag::warning(codes::W_PIN, format!("{} ({}): matched {} pins but '{}' has {} pins. The part was not placed.", d.id, anchor.lib_id, d.map.len(), d.ty, layout.names.len()), "Report this to the importer maintainers."));
                 continue;
             }
             // source point and net per our pin (only source pins on the anchor's sheet are drawn to)
@@ -243,7 +243,7 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
                     if net == NO_NET {
                         net = n;
                     } else if n != net && !(ground_net.contains(&n) && ground_net.contains(&net)) {
-                        diags.push(Diag::warning(codes::W_PIN, format!("{}: source pins {} are on different nets ({} and {}) but are one pin ({}) of our {}; they are joined in the simulation.", d.id, srcs.iter().map(|&i| m.comp.pins[i].number.clone()).collect::<Vec<_>>().join(", "), nl.nets[net].name, nl.nets[n].name, layout.names[k], d.ty), "Check the schematic: these pins are usually tied together on the board.").part(&d.id));
+                        diags.push(Diag::warning(codes::W_PIN, format!("{}: source pins {} are on different nets ({} and {}) but are one pin ({}) of our {}. They are joined in the simulation.", d.id, srcs.iter().map(|&i| m.comp.pins[i].number.clone()).collect::<Vec<_>>().join(", "), nl.nets[net].name, nl.nets[n].name, layout.names[k], d.ty), "Check the schematic: these pins are usually tied together on the board.").part(&d.id));
                     }
                     if s.sheet == sheet {
                         let q = gp(s.pins[cp.pin].at, g);
@@ -370,7 +370,7 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
         }
     }
     if stub_labels > 0 {
-        diags.push(Diag::warning(codes::W_PIN, format!("{stub_labels} pin connections had no free route for a short wire and use a pair of local labels named '~<part>.<pin>' instead."), "Nothing to do; drag the parts apart and wire them if you prefer wires."));
+        diags.push(Diag::warning(codes::W_PIN, format!("{stub_labels} pin connections had no free route for a short wire and use a pair of local labels named '~<part>.<pin>' instead."), "Nothing to do. Drag the parts apart and wire them if you prefer wires."));
     }
 
     // ---------------------------------------------------------------- power symbols, labels, sheets

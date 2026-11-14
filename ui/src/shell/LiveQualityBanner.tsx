@@ -4,6 +4,7 @@
 import { eng } from './format';
 import { liveState, qualityName } from './Timebase';
 import { setLiveQuality } from '@/state/sim';
+import { hotkeyParen } from './commands';
 
 const hz = (v: number) => eng(v, 'Hz', 3);
 
@@ -19,7 +20,7 @@ export function LiveQualityBanner() {
     return (
       <div class="lq-banner" role="status" aria-live="polite" data-testid="live-quality-banner">
         <b>Reduced accuracy · Live quality {qualityName(s.q)}</b>
-        <span>{what.join('; ')}. Fast detail in the live view is not exact{s.behind ? `, and it still runs at ${eng(s.rate, 's', 2)}/s` : ''}. Simulate (F5) always runs the full circuit.</span>
+        <span>{what.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('. ')}. Fast detail in the live view is not exact{s.behind ? `, and it still runs at ${eng(s.rate, 's', 2)}/s` : ''}. Simulate{hotkeyParen('sim.simulate')} always runs the full circuit.</span>
         <button class="mini-btn" onClick={() => setLiveQuality('exact')}>Back to Exact</button>
       </div>
     );

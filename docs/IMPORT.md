@@ -199,7 +199,7 @@ Parts below 0.75 get a `W_IMPORT_APPROX` warning that names the rule.
 **Not recognised** parts become a `subckt` box with every pin kept:
 - Pins are ordered by side, then by position, as drawn in the source.
 - Multi-unit parts get one box per unit.
-- The importer warns: `"U7 'XYZ123' (Lib:XYZ123) not recognised: placed as a box with its N pins; assign a model."`
+- The importer warns: `"U7 'XYZ123' (Lib:XYZ123) not recognised: placed as a box with its N pins. Assign a model."`
 - Connectors with named pins become pass-through `chip` boxes.
 
 ## Output

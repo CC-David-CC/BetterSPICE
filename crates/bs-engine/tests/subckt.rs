@@ -52,7 +52,7 @@ fn behavioural_equivalent() {
     assert!((op.pin_i[k][0] + 0.05).abs() < 1e-3 && op.pin_i[k][2] > 0.05, "{:?}", op.pin_i[k]);
     // pin count must match the pinout
     let e = net_unchecked(&[("X1", "subckt", &["a", "b"], r#"{"pinout":"A:l B:r C:r"}"#), ("R", "res", &["a", "b"], "{}")]).unwrap_err();
-    assert!(e.iter().any(|d| d.message == "X1 (subckt) has 2 pins; its pinout lists 3."), "{e:#?}");
+    assert!(e.iter().any(|d| d.message == "X1 (subckt) has 2 pins, but its pinout lists 3."), "{e:#?}");
 }
 
 #[test]

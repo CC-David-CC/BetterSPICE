@@ -213,7 +213,7 @@ impl Fsm {
         if p.nets.len() != ni + no + 1 {
             return Err(perr(
                 p,
-                format!("{} (fsm) has {} pins; with inputs = {} and outputs = {} it needs {}.", p.id, p.nets.len(), ni, no, ni + no + 1),
+                format!("{} (fsm) has {} pins. With inputs = {} and outputs = {} it needs {}.", p.id, p.nets.len(), ni, no, ni + no + 1),
                 format!("Set inputs/outputs of {} to match its pins.", p.id),
             ));
         }
@@ -221,7 +221,7 @@ impl Fsm {
         let states = json_param(p, "states").unwrap_or(Value::Array(vec![]));
         let sa = states.as_array().ok_or_else(|| err("states must be a list of {name, out}".into()))?;
         if sa.is_empty() {
-            return Err(err("states is empty; give at least one {\"name\": ..., \"out\": [...]}".into()));
+            return Err(err("states is empty. Give at least one {\"name\": ..., \"out\": [...]}".into()));
         }
         let mut names = Vec::new();
         let mut outv = Vec::new();

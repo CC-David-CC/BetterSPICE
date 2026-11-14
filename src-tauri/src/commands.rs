@@ -65,7 +65,7 @@ pub async fn open_file<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: Optio
     let Some(fp) = d.blocking_pick_file() else { return Ok(None) };
     let path = fp
         .into_path()
-        .map_err(|e| format!("The chosen file is not a local path ({e}); pick a file on a local or mapped drive."))?;
+        .map_err(|e| format!("The chosen file is not a local path ({e}). Pick a file on a local or mapped drive."))?;
     let text = read_text_file(&path)?;
     // (the dialog can open a file of another name by its typed name; read_text would refuse it from the recent list)
     if own_file(&norm(&path), &READABLE, "reads").is_ok() {
@@ -93,7 +93,7 @@ pub async fn pick_file<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: Optio
         d = d.add_filter(f.name, &ext);
     }
     let Some(fp) = d.blocking_pick_file() else { return Ok(None) };
-    let p = fp.into_path().map_err(|e| format!("The chosen file is not a local path ({e}); pick a file on a local or mapped drive."))?;
+    let p = fp.into_path().map_err(|e| format!("The chosen file is not a local path ({e}). Pick a file on a local or mapped drive."))?;
     Ok(Some(norm(&p)))
 }
 
@@ -124,7 +124,7 @@ pub async fn save_file<R: tauri::Runtime>(
             }
             let Some(fp) = d.blocking_save_file() else { return Ok(None) };
             fp.into_path()
-                .map_err(|e| format!("The chosen location is not a local path ({e}); save to a local or mapped drive."))?
+                .map_err(|e| format!("The chosen location is not a local path ({e}). Save to a local or mapped drive."))?
         }
     };
     crate::watcher::note_own_write(&app, &target, &text);
@@ -164,7 +164,7 @@ pub async fn save_bytes<R: tauri::Runtime>(
         d = d.add_filter(f.name, &ext);
     }
     let Some(fp) = d.blocking_save_file() else { return Ok(None) };
-    let target = fp.into_path().map_err(|e| format!("The chosen location is not a local path ({e}); save to a local or mapped drive."))?;
+    let target = fp.into_path().map_err(|e| format!("The chosen location is not a local path ({e}). Save to a local or mapped drive."))?;
     bs_cli::fsx::write_bytes(&target, &bytes)?;
     Ok(Some(norm(&target)))
 }
@@ -278,7 +278,7 @@ pub(crate) fn worker_crashed(e: impl std::fmt::Display) -> Value {
     serde_json::to_value(vec![bs_cli::diag::DiagJson::error(
         "E_INTERNAL",
         format!("The simulation worker thread crashed ({e}){}.", crate::desktop::last_panic_note()),
-        "Save the circuit and report it with the file attached; try a smaller stop time meanwhile.",
+        "Save the circuit and report it with the file attached. Try a smaller stop time meanwhile.",
     )])
     .unwrap_or(Value::Null)
 }
@@ -420,7 +420,7 @@ pub async fn list_dir(path: String) -> Result<Vec<String>, String> {
         _ => false,
     };
     if !same {
-        return Err(format!("{path} is not the parts folder; list_dir only lists the user parts library ({}).", norm(&parts)));
+        return Err(format!("{path} is not the parts folder. list_dir only lists the user parts library ({}).", norm(&parts)));
     }
     let rd = std::fs::read_dir(&path)
         .map_err(|e| format!("Cannot list {path}: {e}. Check the folder exists and you may read it."))?;
@@ -444,10 +444,10 @@ pub async fn list_dir(path: String) -> Result<Vec<String>, String> {
 pub async fn remove_file(path: String) -> Result<(), String> {
     let p = std::path::Path::new(&path);
     if p.is_dir() {
-        return Err(format!("{path} is a folder; remove_file only deletes single files."));
+        return Err(format!("{path} is a folder. remove_file only deletes single files."));
     }
     if !p.extension().map(|e| e.eq_ignore_ascii_case("bspart") || e.eq_ignore_ascii_case("bssym")).unwrap_or(false) {
-        return Err(format!("{path} is not a .bspart / .bssym file; remove_file only deletes parts and symbols of the parts library."));
+        return Err(format!("{path} is not a .bspart / .bssym file. remove_file only deletes parts and symbols of the parts library."));
     }
     match std::fs::remove_file(p) {
         Ok(()) => Ok(()),

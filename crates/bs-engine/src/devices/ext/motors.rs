@@ -104,7 +104,7 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
                 out.push(param_err(
                     p,
                     "emf",
-                    format!("{} (bldc) parameter emf = {} is unknown; allowed trap, sine.", p.id, e),
+                    format!("{} (bldc) parameter emf = {} is unknown. Allowed values: trap, sine.", p.id, e),
                     format!("Set {} emf to trap or sine.", p.id),
                 ));
             }

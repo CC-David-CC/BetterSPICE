@@ -221,7 +221,7 @@ impl UsbUart {
                 if !self.st.warned_q {
                     self.st.warned_q = true;
                     self.diags.push(
-                        Diag::warning(W_UART, format!("{}: more than {QMAX} bytes are waiting to be sent; the rest were dropped.", self.id), format!("Send less text at a time, or raise {} baud.", self.id))
+                        Diag::warning(W_UART, format!("{}: more than {QMAX} bytes are waiting to be sent. The rest were dropped.", self.id), format!("Send less text at a time, or raise {} baud.", self.id))
                             .with_parts([self.id.clone()])
                             .at_time(self.t),
                     );
@@ -379,7 +379,7 @@ impl UsbUart {
                         Diag::warning(
                             W_UART,
                             format!("{}: framing error on RXD (the stop bit is low): the sender's baud rate differs from {} baud, or RXD is not a UART signal.", self.id, super::common::fmt(self.baud)),
-                            format!("Set {} baud to the sender's rate; RXD idles high.", self.id),
+                            format!("Set {} baud to the sender's rate. RXD idles high.", self.id),
                         )
                         .with_parts([self.id.clone()])
                         .at_time(t),

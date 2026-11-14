@@ -516,7 +516,7 @@ impl McuRun {
                     self.pins[i].warned = true;
                     let n = self.pins[i].name.clone();
                     let line = self.prog.threads[th].lines.get(pc).copied().unwrap_or(1);
-                    self.warn_once(codes::E_SCRIPT, n.clone(), format!("{} line {line}: {n} = {} is above 1; a pwm duty goes from 0 to 1 (write {n} = 0.5 or {n} = 50%).", self.id, fmt_num(v)), format!("Scale the duty of {n} to 0..1."), t);
+                    self.warn_once(codes::E_SCRIPT, n.clone(), format!("{} line {line}: {n} = {} is above 1. A pwm duty goes from 0 to 1 (write {n} = 0.5 or {n} = 50%).", self.id, fmt_num(v)), format!("Scale the duty of {n} to 0..1."), t);
                 }
                 self.pins[i].val = d;
                 if let Some(pw) = self.pins[i].pwm.as_mut() {
@@ -890,12 +890,12 @@ impl McuRun {
         let (msg, fix) = if v > VIL * vdd {
             (
                 format!("{} bus {bus}: {name} sits at {} when released (a high needs {}): the I2C line has no pull-up resistor, so the transfer fails.", self.id, eng(v, "V"), eng(VIH * vdd, "V")),
-                format!("Add a pull-up resistor (2.2 kΩ to 10 kΩ) from {name} to VDD; I2C lines are open-drain."),
+                format!("Add a pull-up resistor (2.2 kΩ to 10 kΩ) from {name} to VDD. I2C lines are open-drain."),
             )
         } else {
             (
                 format!("{} bus {bus}: {name} stays low ({}) when released: the line is held low (a target holding it, a short to ground, or a pull-up far too weak for the bus capacitance).", self.id, eng(v, "V")),
-                format!("Check what pulls {name} low; use a stronger pull-up (2.2 kΩ to 4.7 kΩ) for a fast bus."),
+                format!("Check what pulls {name} low. Use a stronger pull-up (2.2 kΩ to 4.7 kΩ) for a fast bus."),
             )
         };
         if !self.buses[b].warned.contains(&name) {
@@ -933,7 +933,7 @@ impl McuRun {
         }
         if xf.kind == XKind::I2cWrite && !xf.ok && !bus.warned.iter().any(|w| w == "nack") && bus.warned.is_empty() {
             bus.warned.push("nack".into());
-            let msg = format!("{} bus {}: no target answered (NACK) on line {}; {}.ack = 0.", self.id, bus.name, xf.line, bus.name);
+            let msg = format!("{} bus {}: no target answered (NACK) on line {}. {}.ack = 0.", self.id, bus.name, xf.line, bus.name);
             self.diags.push(Diag::warning(W_MCU_BUS, msg, "Check the target address (7-bit, e.g. 0x3C for an SSD1306), its supply and its wiring.".to_string()).with_parts([self.id.clone()]).at_time(t));
         }
         if xf.kind == XKind::Can && self.buses[b].ack == 0.0 && !self.buses[b].warned.iter().any(|w| w == "canack") {
@@ -1027,7 +1027,7 @@ impl McuRun {
                             } else {
                                 warn = Some((
                                     format!("{} bus {}: framing error (the stop bit is low): the sender's baud rate differs from {} baud, or RX is not a UART signal.", self.id, bus.name, fmt_num(bus.rate)),
-                                    format!("Use the same baud rate on both sides of {}; RX idles high.", bus.name),
+                                    format!("Use the same baud rate on both sides of {}. RX idles high.", bus.name),
                                 ));
                             }
                             Rx::Idle
@@ -1131,7 +1131,7 @@ impl McuRun {
             steps += 1;
             if steps > STEP_BUDGET {
                 let pc = self.th[k].pc;
-                self.script_err(k, pc, "the program ran 200 000 steps without letting time pass; put a wait in the loop".into(), t);
+                self.script_err(k, pc, "the program ran 200 000 steps without letting time pass. Put a wait in the loop".into(), t);
                 self.th[k].st = St::Dead;
                 return;
             }
@@ -1257,7 +1257,7 @@ impl McuRun {
                         self.logs.push(s);
                     } else if !self.log_drop {
                         self.log_drop = true;
-                        self.logs.push("printing faster than the Console shows; some lines were dropped".to_string());
+                        self.logs.push("printing faster than the Console shows. Some lines were dropped".to_string());
                     }
                 }
                 Ins::Send(b, items, into) => {
@@ -1278,7 +1278,7 @@ impl McuRun {
                             let Item::Expr(a) = &items[0] else { unreachable!() };
                             let addr = self.eval(a, x, t).round() as i64;
                             if !(0..=127).contains(&addr) {
-                                self.script_err(k, pc, format!("I2C address {addr} is not 7-bit (0 to 0x7F); write the 7-bit address, e.g. 0x3C, not 0x78"), t);
+                                self.script_err(k, pc, format!("I2C address {addr} is not 7-bit (0 to 0x7F). Write the 7-bit address, e.g. 0x3C, not 0x78"), t);
                                 self.th[k].st = St::Dead;
                                 return;
                             }
@@ -1421,7 +1421,7 @@ impl McuRun {
                         } else {
                             format!("{} pin {n} {} {} (an MCU pin is rated about {}).", self.id, if i_in < 0.0 { "sources" } else { "sinks" }, eng(i_in.abs(), "A"), eng(self.imax, "A"))
                         };
-                        self.diags.push(Diag::warning(W_MCU_PIN, m, format!("Add a series resistor on {n} (e.g. 330 Ω for an LED) or drive the load through a transistor; never tie two outputs together.")).with_parts([self.id.clone()]).at_time(t));
+                        self.diags.push(Diag::warning(W_MCU_PIN, m, format!("Add a series resistor on {n} (e.g. 330 Ω for an LED) or drive the load through a transistor. Never tie two outputs together.")).with_parts([self.id.clone()]).at_time(t));
                     }
                 }
             }

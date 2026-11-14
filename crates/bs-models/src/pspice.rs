@@ -70,7 +70,7 @@ pub fn enable_steps() -> &'static str {
     } else if cfg!(target_os = "macos") {
         "PSpice is not available on macOS: these parts always use their fitted behavioural models. For the vendor model itself, run the circuit in BetterSPICE on Windows with PSpice for TI."
     } else {
-        "Linux: install Wine (sudo apt install wine), install PSpice for TI into its prefix (wine PSpice-For-TI_setup.exe, default folder C:\\Cadence\\PSpiceTI), or set BSPICE_PSPICE to that pspice.exe and BSPICE_WINE to wine; then restart BetterSPICE. Wine runs pspice.exe only, nothing else."
+        "Linux: install Wine (sudo apt install wine), install PSpice for TI into its prefix (wine PSpice-For-TI_setup.exe, default folder C:\\Cadence\\PSpiceTI), or set BSPICE_PSPICE to that pspice.exe and BSPICE_WINE to wine. Then restart BetterSPICE. Wine runs pspice.exe only, nothing else."
     }
 }
 
@@ -997,7 +997,7 @@ pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> 
         if low.starts_with(".model") && low.contains(" vdmos(") {
             let id = line.split_whitespace().nth(1).unwrap_or("").trim_start_matches("MV_M").to_string();
             let pid = rest.parts.iter().find(|p| clean_id(&p.id) == id || format!("M{}", clean_id(&p.id)) == id).map(|p| p.id.clone()).unwrap_or(id);
-            errors.push(err(format!("{pid} uses the built-in VDMOS power-MOSFET model, which PSpice does not have; this circuit runs in PSpice because of its encrypted vendor models."), "Assign a vendor MOSFET model (a PSpice .model or subcircuit) to it, or replace the encrypted part with an unencrypted model.", vec![pid]));
+            errors.push(err(format!("{pid} uses the built-in VDMOS power-MOSFET model, which PSpice does not have. This circuit runs in PSpice because of its encrypted vendor models."), "Assign a vendor MOSFET model (a PSpice .model or subcircuit) to it, or replace the encrypted part with an unencrypted model.", vec![pid]));
             continue;
         }
         out.push_str(line);
@@ -1007,7 +1007,7 @@ pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> 
         // only parts the exporter could not express (its "not exported" comment) are left out
         let tag = format!("* {} ({}) on ", p.id, p.kind);
         if base.lines().any(|l| l.starts_with(&tag) && l.ends_with("not exported")) {
-            diags.push(Diag::warning(bs_engine::codes::E_MODEL, format!("{} ({}) has no vendor model; it is left out of the PSpice run.", p.id, p.kind), "Assign a vendor model to it, or use the live view for this circuit.").with_parts([p.id.clone()]));
+            diags.push(Diag::warning(bs_engine::codes::E_MODEL, format!("{} ({}) has no vendor model. It is left out of the PSpice run.", p.id, p.kind), "Assign a vendor model to it, or use the live view for this circuit.").with_parts([p.id.clone()]));
         }
     }
     // instances must not repeat a card name (ids `U1` and `u1`)
@@ -1026,7 +1026,7 @@ pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> 
         let fid = lib.file_index(&v.path).unwrap_or(0);
         if let Some((line, m)) = &lib.files[fid].encrypted {
             if !is_cdnenc(m) {
-                errors.push(err(format!("{}: {} is encrypted for another simulator ({m}, {}:{line}); neither PSpice nor ngspice can run it.", p.id, v.model, v.path.display()), "Pick an unencrypted model of the same part, or a PSpice version of it.", vec![p.id.clone()]));
+                errors.push(err(format!("{}: {} is encrypted for another simulator ({m}, {}:{line}). Neither PSpice nor ngspice can run it.", p.id, v.model, v.path.display()), "Pick an unencrypted model of the same part, or a PSpice version of it.", vec![p.id.clone()]));
                 continue;
             }
         }
@@ -1038,7 +1038,7 @@ pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> 
         let enc = deck.encrypted.as_ref().map(|e| e.2.clone());
         if let Some(m) = &enc {
             if !is_cdnenc(m) {
-                errors.push(err(format!("{}: {} contains a block encrypted for another simulator ({m}); PSpice cannot run it.", p.id, v.model), "Pick an unencrypted model of the same part.", vec![p.id.clone()]));
+                errors.push(err(format!("{}: {} contains a block encrypted for another simulator ({m}). PSpice cannot run it.", p.id, v.model), "Pick an unencrypted model of the same part.", vec![p.id.clone()]));
                 continue;
             }
         }
@@ -1115,7 +1115,7 @@ pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> 
                     })
                     .collect();
                 if !ties.is_empty() {
-                    diags.push(Diag::warning(bs_engine::codes::E_MODEL, format!("{}: {} subcircuit pin(s) of {} are not connected by the pin map; tied to ground through 1 GÎ©.", p.id, ties.len(), v.model), "Check the pin map if the part has enable / supply pins.").with_parts([p.id.clone()]));
+                    diags.push(Diag::warning(bs_engine::codes::E_MODEL, format!("{}: {} subcircuit pin(s) of {} are not connected by the pin map. Tied to ground through 1 GΩ.", p.id, ties.len(), v.model), "Check the pin map if the part has enable / supply pins.").with_parts([p.id.clone()]));
                 }
                 inst.push_str(&format!("X{id} {} {}\n", nodes.join(" "), v.model));
                 for t in ties {
@@ -1208,7 +1208,7 @@ pub fn simulate_pspice(c: &Circuit, analysis: &str, params: &serde_json::Value, 
             let uic = matches!(params.get("uic"), Some(serde_json::Value::Bool(true))) || text(&["uic"]).is_some_and(|s| s.eq_ignore_ascii_case("yes") || s == "true");
             let m = text(&["method"]).unwrap_or_default().to_ascii_lowercase();
             if !m.is_empty() && m != "trap" {
-                notes.push(Diag::warning("W_PSPICE", format!("Integration method \"{m}\" is not passed to PSpice (it chooses its own); the run used PSpice's default."), "Nothing to do."));
+                notes.push(Diag::warning("W_PSPICE", format!("Integration method \"{m}\" is not passed to PSpice (it chooses its own). The run used PSpice's default."), "Nothing to do."));
             }
             (vec![format!(".TRAN {} {} 0 {}{}", fmt_num(step), fmt_num(stop), fmt_num(step), if uic { " SKIPBP" } else { "" })], None)
         }
@@ -1282,7 +1282,7 @@ pub fn simulate_pspice(c: &Circuit, analysis: &str, params: &serde_json::Value, 
                 "PSpice for TI saves at most {limit} traces per run in a circuit with imported vendor models (its licence limit): kept {}, left out {dropped} other nets and currents.",
                 ordered.iter().map(|v| v.1.as_str()).collect::<Vec<_>>().join(", ")
             ),
-            "Probe the signals you want to see (at most 4); the run repeats with them. The full Cadence PSpice has no such limit (BSPICE_PSPICE).",
+            "Probe the signals you want to see (at most 4). The run repeats with them. The full Cadence PSpice has no such limit (BSPICE_PSPICE).",
         ));
     }
     let vars = ordered;
@@ -1308,12 +1308,12 @@ pub fn simulate_pspice(c: &Circuit, analysis: &str, params: &serde_json::Value, 
         return Err(vec![Diag::error(bs_engine::codes::E_MODEL, "Simulation cancelled.".to_string(), "Run it again when ready.")]);
     }
     for w in &co.warnings {
-        diags.push(Diag::warning("W_PSPICE", format!("PSpice: {w}"), "See the PSpice message; the result may be less accurate.").with_parts(parts_in(w, c)));
+        diags.push(Diag::warning("W_PSPICE", format!("PSpice: {w}"), "See the PSpice message. The result may be less accurate.").with_parts(parts_in(w, c)));
     }
     if !co.errors.is_empty() || co.data.is_empty() {
-        let mut ds: Vec<Diag> = co.errors.iter().map(|e| err(format!("PSpice: {e}"), "Fix the named part or its model; PSpice runs the vendor model as written.", parts_in(e, c))).collect();
+        let mut ds: Vec<Diag> = co.errors.iter().map(|e| err(format!("PSpice: {e}"), "Fix the named part or its model. PSpice runs the vendor model as written.", parts_in(e, c))).collect();
         if ds.is_empty() {
-            ds.push(err("PSpice produced no result for this circuit.".to_string(), "Check the circuit; run it again.", vec![]));
+            ds.push(err("PSpice produced no result for this circuit.".to_string(), "Check the circuit. Run it again.", vec![]));
         }
         return Err(ds);
     }
@@ -1338,7 +1338,7 @@ pub fn simulate_pspice(c: &Circuit, analysis: &str, params: &serde_json::Value, 
     let waves = serde_json::json!({ "analysis": an, "plot": format!("pspice-{an}"), "x_name": xname, "x": if op { vec![] } else { s.x.clone() }, "series": series, "warnings": [] });
     diags.push(Diag::warning(
         "I_PSPICE",
-        format!("Ran in PSpice ({}): {} use Cadence-encrypted vendor models, which PSpice decrypts itself; the whole circuit ran there.", find_pspice().map(|p| p.display().to_string()).unwrap_or_default(), encrypted_parts(c, base_dir).join(", ")),
+        format!("Ran in PSpice ({}): {} use Cadence-encrypted vendor models, which PSpice decrypts itself. The whole circuit ran there.", find_pspice().map(|p| p.display().to_string()).unwrap_or_default(), encrypted_parts(c, base_dir).join(", ")),
         "Nothing to do.",
     ));
     Ok(serde_json::json!({ "engine": "pspice", "analysis": analysis, "netlist": deck_text, "waves": waves, "diags": diags }))

@@ -73,7 +73,7 @@ call); while one block uses a bus, another block's transfer queues; an `every` o
 when it is due again is skipped; `every` / `when` blocks run before `loop` at the same instant (interrupts first);
 bytes are `round(value) & 0xFF`; reading a variable that is never assigned is a compile error.
 
-Errors name the line and say what to write, e.g. `U1 line 3 col 3: FAN is a pwm pin; write FAN = 0.5 for 50 % duty`,
+Errors name the line and say what to write, e.g. `U1 line 3 col 3: FAN is a pwm pin. Write FAN = 0.5 for 50 % duty`,
 `line 4: wait 10 needs a unit: write wait 10ms or wait 10s`. Circuit mistakes are warnings with the fix:
 `W_MCU_PIN` (floating input, over-current, shorted output), `W_MCU_BUS` (missing I2C pull-up, NACK, framing error,
 floating SPI CS, unacknowledged CAN frame).

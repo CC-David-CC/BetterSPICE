@@ -488,9 +488,9 @@ fn a_zip_with_two_kicad_projects_says_which_it_took_and_can_pick() {
     let o = |s: Option<&str>| Options { add_supplies: true, flat: false, schematic: s.map(String::from) };
     let r = import("two.zip", &zip, &files, &o(None)).unwrap_or_else(|d| panic!("{:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
     let w = r.diags.iter().find(|d| d.message.contains("holds 2 projects")).unwrap_or_else(|| panic!("no note: {:?}", r.diags));
-    assert!(w.message.contains("imported 'alpha'") && w.message.contains("Others: beta"), "{}", w.message);
+    assert!(w.message.contains("Imported 'alpha'") && w.message.contains("Others: beta"), "{}", w.message);
     let r = import("two.zip", &zip, &files, &o(Some("beta"))).unwrap_or_else(|d| panic!("{:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
-    assert!(r.diags.iter().any(|d| d.message.contains("imported 'beta'")), "{:?}", r.diags);
+    assert!(r.diags.iter().any(|d| d.message.contains("Imported 'beta'")), "{:?}", r.diags);
     let e = import("two.zip", &zip, &files, &o(Some("nope"))).err().expect("an unknown project is refused");
     assert!(e[0].message.contains("alpha, beta"), "{}", e[0].message);
     // one project: no note

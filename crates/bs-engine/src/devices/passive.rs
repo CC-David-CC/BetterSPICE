@@ -724,7 +724,7 @@ impl Device for Fuse {
                 Diag::warning(
                     codes::E_PARAM,
                     format!("{} blew at t = {}: current exceeded itrip = {}.", self.id, crate::diag::eng(a.t, "s"), crate::diag::eng(self.itrip, "A")),
-                    format!("Raise {} itrip or reduce the load; edit the circuit to reset it.", self.id),
+                    format!("Raise {} itrip or reduce the load. Edit the circuit to reset it.", self.id),
                 )
                 .with_parts([self.id.clone()])
                 .at_time(a.t),

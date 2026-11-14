@@ -179,6 +179,6 @@ fn sw_diags() {
         Err(d) => d,
     };
     let e = d.iter().find(|d| d.code == codes::E_PARAM).expect("state diag");
-    assert_eq!(e.message, "S1 (sw spst) parameter state = 3 is out of range; allowed 0 to 1 (whole numbers).");
+    assert_eq!(e.message, "S1 (sw spst) parameter state = 3 is out of range. Allowed values: 0 to 1 (whole numbers).");
     assert_eq!(e.parts, vec!["S1".to_string()]);
 }

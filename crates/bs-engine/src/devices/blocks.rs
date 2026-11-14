@@ -151,7 +151,7 @@ impl Adc {
         if p.nets.len() != bits as usize + 3 {
             return Err(perr(
                 p,
-                format!("{} (adc) has {} pins; with bits = {} it needs {} (ain, clk, d0..d{}, gnd).", p.id, p.nets.len(), bits, bits + 3, bits - 1),
+                format!("{} (adc) has {} pins. With bits = {} it needs {} (ain, clk, d0..d{}, gnd).", p.id, p.nets.len(), bits, bits + 3, bits - 1),
                 format!("Set bits of {} to {} or re-place it from the library.", p.id, p.nets.len().saturating_sub(3)),
             ));
         }
@@ -383,7 +383,7 @@ impl Dac {
         if p.nets.len() != bits + 2 {
             return Err(perr(
                 p,
-                format!("{} (dac) has {} pins; with bits = {} it needs {} (d0..d{}, out, gnd).", p.id, p.nets.len(), bits, bits + 2, bits - 1),
+                format!("{} (dac) has {} pins. With bits = {} it needs {} (d0..d{}, out, gnd).", p.id, p.nets.len(), bits, bits + 2, bits - 1),
                 format!("Set bits of {} to {} or re-place it from the library.", p.id, p.nets.len().saturating_sub(2)),
             ));
         }
@@ -1218,7 +1218,7 @@ impl Filter {
                 list.into_iter().map(|s| Section::new(vec![s[0], s[1], s[2]], vec![1.0, s[3], s[4]])).collect()
             }
             (k, _) => {
-                return Err(perr(p, format!("{} (filter) kind {} is unknown; allowed fir, iir, biquad.", p.id, k), format!("Set {} kind to fir, iir or biquad.", p.id)))
+                return Err(perr(p, format!("{} (filter) kind {} is unknown. Allowed values: fir, iir, biquad.", p.id, k), format!("Set {} kind to fir, iir or biquad.", p.id)))
             }
         };
         let fs = p.num("fs", 1e4);
@@ -1352,7 +1352,7 @@ impl Lut {
             "cubic" | "spline" => Interp::Cubic,
             "step" => Interp::Step,
             other => {
-                return Err(perr(p, format!("{} (lut) interp {} is unknown; allowed linear, cubic, step.", p.id, other), format!("Set {} interp to linear, cubic or step.", p.id)))
+                return Err(perr(p, format!("{} (lut) interp {} is unknown. Allowed values: linear, cubic, step.", p.id, other), format!("Set {} interp to linear, cubic or step.", p.id)))
             }
         };
         let xs: Vec<f64> = pts.iter().map(|q| q.0).collect();

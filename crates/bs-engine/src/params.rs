@@ -474,7 +474,7 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
             out.push(
                 Diag::warning(
                     "W_PARAM",
-                    format!("{}: the junction potential vj has fallen to {:.3} V at {t:.0} degC (about -2 mV per kelvin), so the depletion capacitance is undefined; ngspice returns NaN here and stops. The engine keeps it at 0.01 V.", part.id, pot),
+                    format!("{}: the junction potential vj has fallen to {:.3} V at {t:.0} degC (about -2 mV per kelvin), so the depletion capacitance is undefined. ngspice returns NaN here and stops. The engine keeps it at 0.01 V.", part.id, pot),
                     format!("Raise vj of {} (a Schottky diode at {t:.0} degC needs 0.5 V or more) or lower its temperature.", part.id),
                 )
                 .with_parts([part.id.clone()])
@@ -499,7 +499,7 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
             None => out.push(
                 Diag::error(
                     codes::E_PARAM,
-                    format!("{} parameter {} = {} is not a number; allowed {}.", part.id, s.key, v, range_txt),
+                    format!("{} parameter {} = {} is not a number. Allowed values: {}.", part.id, s.key, v, range_txt),
                     format!("Set {} {} to a number.", part.id, s.key),
                 )
                 .with_parts([part.id.clone()])
@@ -516,7 +516,7 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
                     out.push(
                         Diag::error(
                             codes::E_PARAM,
-                            format!("{} parameter {} = {} is out of range; allowed {}.", part.id, s.key, fmt_num(x), range_txt),
+                            format!("{} parameter {} = {} is out of range. Allowed values: {}.", part.id, s.key, fmt_num(x), range_txt),
                             format!("Set {} {} to a value {}.", part.id, s.key, range_txt),
                         )
                         .with_parts([part.id.clone()])
@@ -607,7 +607,7 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
                 out.push(
                     Diag::error(
                         codes::E_PARAM,
-                        format!("{} parameter kind = {} is unknown; allowed ldo, buck, boost, buckboost, chargepump, iso, ref.", part.id, k),
+                        format!("{} parameter kind = {} is unknown. Allowed values: ldo, buck, boost, buckboost, chargepump, iso, ref.", part.id, k),
                         format!("Set {} kind to one of ldo, buck, boost, buckboost, chargepump, iso, ref.", part.id),
                     )
                     .with_parts([part.id.clone()]),
@@ -671,7 +671,7 @@ fn pulse_fit(part: &Part, out: &mut Vec<Diag>) {
             Diag::warning(
                 "W_PARAM",
                 format!(
-                    "{}: rise {} + width {} + fall {} = {} is longer than the period {}; each pulse is cut off when the next period starts, so it never settles back at the low level.",
+                    "{}: rise {} + width {} + fall {} = {} is longer than the period {}. Each pulse is cut off when the next period starts, so it never settles back at the low level.",
                     part.id,
                     eng(rise, "s"),
                     eng(width, "s"),

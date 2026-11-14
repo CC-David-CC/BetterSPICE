@@ -38,7 +38,7 @@ pub fn parse(s: &str) -> Result<Option<usize>, String> {
     match t.parse::<usize>() {
         Ok(0) => Ok(None),
         Ok(n) => Ok(Some(n)),
-        Err(_) => Err(format!("--threads {t} is not a thread count; use auto or a whole number from 1 to {}", cores())),
+        Err(_) => Err(format!("--threads {t} is not a thread count. Use auto or a whole number from 1 to {}", cores())),
     }
 }
 

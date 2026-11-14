@@ -447,7 +447,7 @@ pub fn comb_record(job: &EquivJob, t: &CombTable, names: &[String], vdd: f64, fa
     }
     let nm = |v: &[usize]| v.iter().map(|&k| names[k].clone()).collect::<Vec<_>>().join(" ");
     let how = format!(
-        "combinational truth table measured in ngspice at {vdd} V: all {} input patterns of {} input pin{} ({}) against {} output{} ({}){}; live block `gate` {variant}, family {fam}, the family's default delay",
+        "combinational truth table measured in ngspice at {vdd} V: all {} input patterns of {} input pin{} ({}) against {} output{} ({}){}. Live block `gate` {variant}, family {fam}, the family's default delay",
         1u32 << ni,
         ni,
         if ni == 1 { "" } else { "s" },
@@ -455,7 +455,7 @@ pub fn comb_record(job: &EquivJob, t: &CombTable, names: &[String], vdd: f64, fa
         no,
         if no == 1 { "" } else { "s" },
         nm(&c.outputs),
-        if t.tri > 0 { format!("; {} output{} also release{} to high impedance", t.tri, if t.tri == 1 { "" } else { "s" }, if t.tri == 1 { "s" } else { "" }) } else { String::new() }
+        if t.tri > 0 { format!(", {} output{} also release{} to high impedance", t.tri, if t.tri == 1 { "" } else { "s" }, if t.tri == 1 { "s" } else { "" }) } else { String::new() }
     );
     EquivOut {
         id: job.id.clone(),

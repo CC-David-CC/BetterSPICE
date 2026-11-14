@@ -5,6 +5,7 @@ import { showToast } from '@/state/ui';
 import { parseValue } from '@/editor/inline';
 import { speed, sim } from './adapters';
 import { eng } from './format';
+import { hotkeyParen } from './commands';
 import { dt as liveDt, dtBase, liveQuality, liveRate, liveSimplified, running, setLiveQuality } from '@/state/sim';
 import type { LiveQuality } from '@/engine/live/protocol';
 
@@ -114,7 +115,7 @@ export const qualityName = (q: LiveQuality) => QUALITIES.find(x => x[0] === q)?.
 function QualitySelect() {
   const q = liveQuality.value;
   return <select class={'simfield tb-quality' + (q !== 'exact' ? ' tb-reduced' : '')} aria-label="Live quality" value={q}
-    title={'Live quality: what the live view may give up to keep the timebase.\n' + QUALITIES.map(x => x[2]).join('\n') + '\nSimulate (F5) always runs the full circuit.'}
+    title={'Live quality: what the live view may give up to keep the timebase.\n' + QUALITIES.map(x => x[2]).join('\n') + `\nSimulate${hotkeyParen('sim.simulate')} always runs the full circuit.`}
     onChange={e => setLiveQuality((e.currentTarget as HTMLSelectElement).value as LiveQuality)}>
     {QUALITIES.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
   </select>;

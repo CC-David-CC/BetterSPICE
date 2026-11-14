@@ -334,7 +334,7 @@ impl Hub {
                 self.pending.lock().unwrap().remove(&rid);
                 Err(RpcError::new(
                     E_TIMEOUT,
-                    format!("The BetterSPICE window did not answer `{method}` within {} s. It may be busy or the agent bridge (ui/src/agent/bridge.ts) is not loaded; reload the window and retry.", timeout.as_secs()),
+                    format!("The BetterSPICE window did not answer `{method}` within {} s. It may be busy or the agent bridge (ui/src/agent/bridge.ts) is not loaded. Reload the window and retry.", timeout.as_secs()),
                 ))
             }
         }
@@ -366,7 +366,7 @@ impl Hub {
             self.ui_ready.store(true, Ordering::SeqCst);
         } else if event == "bridge.closed" {
             self.ui_ready.store(false, Ordering::SeqCst);
-            self.fail_pending("the BetterSPICE window reloaded or closed before it answered; call again once it is back");
+            self.fail_pending("the BetterSPICE window reloaded or closed before it answered. Call again once it is back");
         }
         let msg = json!({"jsonrpc": "2.0", "method": event, "params": data}).to_string();
         let mut cl = self.clients.lock().unwrap();
@@ -451,7 +451,7 @@ impl Hub {
     /// Start listening on 127.0.0.1:`port` (background thread). Errors name the port and the likely cause.
     pub fn listen(self: &Arc<Self>, port: u16) -> Result<(), String> {
         let l = TcpListener::bind(("127.0.0.1", port)).map_err(|e| {
-            format!("Cannot listen on 127.0.0.1:{port}: {e}. Another BetterSPICE window or `bspice serve` probably owns the port; close it or pass --port.")
+            format!("Cannot listen on 127.0.0.1:{port}: {e}. Another BetterSPICE window or `bspice serve` probably owns the port. Close it or pass --port.")
         })?;
         let hub = self.clone();
         std::thread::Builder::new()
@@ -496,7 +496,7 @@ impl Hub {
         }
         if path.trim_end_matches('/') == "/ui" {
             if !self.accept_ui_ws {
-                let _ = ws.send(Message::text(json!({"jsonrpc":"2.0","method":"error","params":{"message":"This server is the desktop app; the UI side is the app's own window. /ui is only served by `bspice serve`."}}).to_string()));
+                let _ = ws.send(Message::text(json!({"jsonrpc":"2.0","method":"error","params":{"message":"This server is the desktop app. The UI side is the app's own window. /ui is only served by `bspice serve`."}}).to_string()));
                 let _ = ws.close(None);
                 return;
             }
@@ -543,7 +543,7 @@ impl Hub {
                             authed = true;
                         } else {
                             let path = self.token_path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| token_path().display().to_string());
-                            let _ = tx.send(json!({"jsonrpc":"2.0","id":rid,"error":{"code":E_AUTH,"message":format!("Not authenticated. Connect with ?token=<token> or call auth {{token}} first; the token is in {path}.")}}).to_string());
+                            let _ = tx.send(json!({"jsonrpc":"2.0","id":rid,"error":{"code":E_AUTH,"message":format!("Not authenticated. Connect with ?token=<token> or call auth {{token}} first. The token is in {path}.")}}).to_string());
                             continue;
                         }
                     }
@@ -627,7 +627,7 @@ impl Hub {
             *ui = None;
             self.ui_ready.store(false, Ordering::SeqCst);
             drop(ui);
-            self.fail_pending("the browser tab disconnected before it answered; call again once it is back");
+            self.fail_pending("the browser tab disconnected before it answered. Call again once it is back");
         }
         eprintln!("bspice serve: browser UI disconnected");
     }
@@ -691,7 +691,7 @@ pub fn native(method: &str, p: &Value) -> Option<Result<Value, RpcError>> {
     match method {
         "list_examples" => Some(match crate::examples::find_examples_dir() {
             Some(d) => Ok(serde_json::to_value(filter_examples(crate::examples::list_examples(&d), p)).unwrap_or(Value::Null)),
-            None => Err(RpcError::new(-32010, "No examples folder found; set BSPICE_EXAMPLES to the folder holding the .bsc examples.")),
+            None => Err(RpcError::new(-32010, "No examples folder found. Set BSPICE_EXAMPLES to the folder holding the .bsc examples.")),
         }),
         "list_parts" | "create_part" => Some(crate::mcp::Headless::default().call(method, p)),
         "validate" => {

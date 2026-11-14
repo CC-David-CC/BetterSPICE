@@ -123,7 +123,7 @@ fn lex(code: &str) -> Result<Vec<T>, LangErr> {
             i += 1;
             loop {
                 match ch.get(i) {
-                    None | Some('\n') => return err(line, col, "the text has no closing quote; end it with \""),
+                    None | Some('\n') => return err(line, col, "the text has no closing quote. End it with \""),
                     Some('"') => {
                         i += 1;
                         break;
@@ -871,7 +871,7 @@ impl Em {
     fn pin_arg(&self, a: &[T], what: &str, at: &T) -> Result<String, LangErr> {
         if a.len() == 1 && a[0].k == K::Id {
             if matches!(a[0].s.as_str(), "HIGH" | "LOW" | "INPUT" | "OUTPUT" | "INPUT_PULLUP" | "INPUT_PULLDOWN" | "RISING" | "FALLING" | "CHANGE") {
-                return err_at(&a[0], format!("{} is a level or a mode, not a pin; the pin comes first: {what}(PIN, ...)", a[0].s));
+                return err_at(&a[0], format!("{} is a level or a mode, not a pin. The pin comes first: {what}(PIN, ...)", a[0].s));
             }
             return Ok(a[0].s.clone());
         }
@@ -919,10 +919,10 @@ impl Em {
                         k = e;
                         continue;
                     }
-                    "++" | "--" | "+=" | "-=" | "*=" | "/=" => return err_at(t, format!("{} is a statement, not a value; write it on its own line", t.s)),
-                    "?" | ":" => return err_at(t, "there is no a ? b : c; use if ... else"),
-                    "[" | "]" => return err_at(t, "arrays are not part of the language yet; use one variable per value"),
-                    "^" | "~" => return err_at(t, format!("{} is not part of the language; use & | << >> for bits", t.s)),
+                    "++" | "--" | "+=" | "-=" | "*=" | "/=" => return err_at(t, format!("{} is a statement, not a value. Write it on its own line", t.s)),
+                    "?" | ":" => return err_at(t, "there is no a ? b : c. Use if ... else"),
+                    "[" | "]" => return err_at(t, "arrays are not part of the language yet. Use one variable per value"),
+                    "^" | "~" => return err_at(t, format!("{} is not part of the language. Use & | << >> for bits", t.s)),
                     _ => out.push(t.clone()),
                 },
                 K::Id => {
@@ -975,7 +975,7 @@ impl Em {
                                 out.push(syn_id(&r, t));
                             }
                             "pinMode" | "digitalWrite" | "analogWrite" | "pwm" | "dac" | "toggle" | "delay" | "delayMicroseconds" | "attachInterrupt" | "analogReadResolution" | "on" | "every" => {
-                                return err_at(t, format!("{name}(...) does something and gives no value; write it on a line of its own"));
+                                return err_at(t, format!("{name}(...) does something and gives no value. Write it on a line of its own"));
                             }
                             _ => {
                                 let mut c: Vec<&str> = BUILTINS.to_vec();
@@ -1016,7 +1016,7 @@ impl Em {
             return err_at(at, format!("{name} takes {} value{}, got {}", fd.params.len(), if fd.params.len() == 1 { "" } else { "s" }, args.len()));
         }
         if self.stack.iter().any(|s| s == name) {
-            return err_at(at, format!("{name} calls itself; a function cannot call itself, use a loop"));
+            return err_at(at, format!("{name} calls itself. A function cannot call itself, use a loop"));
         }
         if self.stack.len() >= 16 {
             return err_at(at, "functions call each other more than 16 deep");
@@ -1089,7 +1089,7 @@ impl Em {
             let from = if is_else { 2 } else { 1 };
             let (c, _) = self.cond_tokens(h, from)?;
             if !first && self.has_user_call(&c) {
-                return err_at(&h[0], "else if cannot call your own functions; compute the value in a variable before the if");
+                return err_at(&h[0], "else if cannot call your own functions. Compute the value in a variable before the if");
             }
             let c = self.rx(&c)?;
             let mut line = vec![];
@@ -1158,7 +1158,7 @@ impl Em {
             "while" if has_body || tail_stmt(h).is_some() => {
                 let (c, _) = self.cond_tokens(h, 1)?;
                 if self.has_user_call(&c) {
-                    return err_at(&h[0], "a while condition cannot call your own functions; call it inside the loop and keep the result in a variable");
+                    return err_at(&h[0], "a while condition cannot call your own functions. Call it inside the loop and keep the result in a variable");
                 }
                 let c = self.rx(&c)?;
                 let mut line = vec![h[0].clone(), syn("(", &h[0])];
@@ -1186,12 +1186,12 @@ impl Em {
                     "switch" => "use if / else if / else",
                     _ => "restructure the loop with an if",
                 };
-                return err_at(&h[0], format!("{w} is not part of the language; {hint}"));
+                return err_at(&h[0], format!("{w} is not part of the language. {hint}"));
             }
             _ => {}
         }
         if has_body {
-            return err_at(&h[0], format!("{} does not take a {{ block; blocks belong to setup, loop, every, on, if, while, repeat and fn", h[0].s));
+            return err_at(&h[0], format!("{} does not take a {{ block. Blocks belong to setup, loop, every, on, if, while, repeat and fn", h[0].s));
         }
         self.simple(h, tail, &h[0])
     }
@@ -1212,7 +1212,7 @@ impl Em {
             return err_at(&n.head[0], "loop only works at the top of the program");
         }
         if let Some(l) = self.seen_loop {
-            return err_at(&n.head[0], format!("a program has one loop (line {l}); use every(...) for other periodic work"));
+            return err_at(&n.head[0], format!("a program has one loop (line {l}). Use every(...) for other periodic work"));
         }
         self.seen_loop = Some(n.head[0].line);
         let saved = std::mem::take(&mut self.out);
@@ -1377,7 +1377,7 @@ impl Em {
                 return err_at(t0, "return only works inside a function");
             };
             if !tail {
-                return err_at(t0, "return must be the last statement of its branch; put the rest in an else");
+                return err_at(t0, "return must be the last statement of its branch. Put the rest in an else");
             }
             if h.len() > 1 {
                 let e = self.rx(&h[1..])?;
@@ -1405,7 +1405,7 @@ impl Em {
                 "begin" | "flush" | "end" => Ok(()),
                 "print" | "write" => self.print_stmt(inner, t0, true),
                 "println" => self.print_stmt(inner, t0, false),
-                _ => err_at(&h[2], format!("Serial.{m} is not available; use Serial.println(a, b) to write to the Console")),
+                _ => err_at(&h[2], format!("Serial.{m} is not available. Use Serial.println(a, b) to write to the Console")),
             };
         }
         // x++ / x-- / x += e
@@ -1540,10 +1540,10 @@ impl Em {
                     if let Some(want) = pi.freq.clone().or_else(|| declared_freq(&pi.explicit)) {
                         let same = f.len() == 1 && f[0].k == K::Num && freq_hz(&f[0].s) == freq_hz(&want);
                         if !same && f.len() == 1 && f[0].k == K::Num {
-                            return err_at(&f[0], format!("{p} already runs at {want}; a pwm pin has one frequency, set where it is first used"));
+                            return err_at(&f[0], format!("{p} already runs at {want}. A pwm pin has one frequency, set where it is first used"));
                         }
                         if !same && !(f.len() == 1 && f[0].k == K::Num) {
-                            return err_at(f.first().unwrap_or(at), format!("the frequency of {p} is fixed ({want}); it cannot be an expression. Use duty({p}, d) to change the duty"));
+                            return err_at(f.first().unwrap_or(at), format!("the frequency of {p} is fixed ({want}). It cannot be an expression. Use duty({p}, d) to change the duty"));
                         }
                     }
                 }
@@ -1598,7 +1598,7 @@ impl Em {
                 if !self.fns.contains_key(&h.s) {
                     let c: Vec<String> = self.fns.keys().cloned().collect();
                     let cs: Vec<&str> = c.iter().map(|s| s.as_str()).collect();
-                    return err_at(&h, format!("{} is not a function; write fn {}() {{ ... }} first.{}", h.s, h.s, did_you_mean(&h.s, &cs)));
+                    return err_at(&h, format!("{} is not a function. Write fn {}() {{ ... }} first.{}", h.s, h.s, did_you_mean(&h.s, &cs)));
                 }
                 let ev = Self::edge_word(&args[2][0])?;
                 let deb = self.debounce_arg(args.get(3).map(|a| a.as_slice()), at)?;
@@ -1703,7 +1703,7 @@ fn collect_fns(ns: &[Node], fns: &mut HashMap<String, FnDef>) -> Result<(), Lang
                 return err_at(&h[1], format!("{name} is defined twice"));
             }
             if BUILTINS.contains(&name.as_str()) || matches!(name.as_str(), "map" | "constrain" | "print" | "log" | "volts") {
-                return err_at(&h[1], format!("{name} is a word of the language; pick another function name"));
+                return err_at(&h[1], format!("{name} is a word of the language. Pick another function name"));
             }
             let body = n.body.clone().unwrap();
             let mut locals = HashSet::new();

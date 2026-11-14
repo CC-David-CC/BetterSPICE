@@ -385,7 +385,7 @@ fn tokenize(line: &str, ln: usize) -> Result<Vec<Tok>, LangErr> {
             i += 1;
             loop {
                 match ch.get(i) {
-                    None => return err(ln, col, "the text has no closing quote; end it with \""),
+                    None => return err(ln, col, "the text has no closing quote. End it with \""),
                     Some('"') => {
                         i += 1;
                         break;
@@ -423,7 +423,7 @@ fn tokenize(line: &str, ln: usize) -> Result<Vec<Tok>, LangErr> {
                     Err(_) => return err(ln, col, format!("{} is not a number", ch[start..i].iter().collect::<String>())),
                 };
                 if i < ch.len() && (ch[i].is_alphanumeric()) {
-                    return err(ln, col, format!("{} is not a number; hex numbers look like 0x3C", ch[start..=i].iter().collect::<String>()));
+                    return err(ln, col, format!("{} is not a number. Hex numbers look like 0x3C", ch[start..=i].iter().collect::<String>()));
                 }
                 out.push(Tok { t: Tk::Num(v, ' '), col });
                 continue;
@@ -454,7 +454,7 @@ fn tokenize(line: &str, ln: usize) -> Result<Vec<Tok>, LangErr> {
                 i += tail.chars().count();
                 let pre = if p == 'R' { String::new() } else { p.to_string() };
                 let Some((m, u)) = unit_scale(&format!("{pre}{tail}")) else {
-                    return err(ln, col, format!("{} is not a number with a unit; write e.g. 4k7, 10ms, 25kHz", ch[start..i].iter().collect::<String>()));
+                    return err(ln, col, format!("{} is not a number with a unit. Write e.g. 4k7, 10ms, 25kHz", ch[start..i].iter().collect::<String>()));
                 };
                 let Ok(x) = text.parse::<f64>() else { return err(ln, col, format!("{text} is not a number")) };
                 out.push(Tok { t: Tk::Num(x * m, u), col });
@@ -470,7 +470,7 @@ fn tokenize(line: &str, ln: usize) -> Result<Vec<Tok>, LangErr> {
             let tail: String = ch[i..e].iter().collect();
             i += tail.chars().count();
             let Some((m, u)) = unit_scale(&tail) else {
-                return err(ln, col, format!("{}{} is not a number with a unit; write e.g. 10ms, 100us, 25kHz, 3.3V, 4k7, 50%", text, tail));
+                return err(ln, col, format!("{}{} is not a number with a unit. Write e.g. 10ms, 100us, 25kHz, 3.3V, 4k7, 50%", text, tail));
             };
             v = x * m;
             out.push(Tok { t: Tk::Num(v, u), col });
@@ -736,7 +736,7 @@ impl<'a> Cur<'a> {
         if self.done() {
             Ok(())
         } else {
-            err(self.ln, self.col(), format!("unexpected {} after {after}; put one statement per line", tk_text(&self.t[self.k].t)))
+            err(self.ln, self.col(), format!("unexpected {} after {after}. Put one statement per line", tk_text(&self.t[self.k].t)))
         }
     }
 }
@@ -780,17 +780,17 @@ impl Parser {
     }
     fn check_new_name(&self, n: &str, ln: usize, col: usize) -> Result<(), LangErr> {
         if KEYWORDS.contains(&n) || func_of(n).is_some() {
-            return err(ln, col, format!("{n} is a word of the language; pick another name"));
+            return err(ln, col, format!("{n} is a word of the language. Pick another name"));
         }
         if n == "VDD" || n == "GND" {
-            return err(ln, col, format!("{n} is the supply pin; pick another name"));
+            return err(ln, col, format!("{n} is the supply pin. Pick another name"));
         }
         // the Arduino constants: a pin called HIGH would swallow the level in digitalWrite(P, HIGH)
         if matches!(n, "HIGH" | "LOW" | "INPUT" | "OUTPUT" | "INPUT_PULLUP" | "INPUT_PULLDOWN" | "RISING" | "FALLING" | "CHANGE") {
-            return err(ln, col, format!("{n} is a constant of the Arduino-style language; pick another name"));
+            return err(ln, col, format!("{n} is a constant of the Arduino-style language. Pick another name"));
         }
         if self.pin(n).is_some() || self.bus(n).is_some() {
-            return err(ln, col, format!("{n} is declared twice; give every pin and bus its own name"));
+            return err(ln, col, format!("{n} is declared twice. Give every pin and bus its own name"));
         }
         Ok(())
     }
@@ -823,7 +823,7 @@ impl Parser {
                         "opendrain" => od = true,
                         "high" => high = true,
                         "low" => high = false,
-                        _ => return err(c.ln, c.col(), format!("{w} is not an option of an output; write opendrain or high")),
+                        _ => return err(c.ln, c.col(), format!("{w} is not an option of an output. Write opendrain or high")),
                     }
                     c.next();
                 }
@@ -879,13 +879,13 @@ impl Parser {
                 let mc = c.col();
                 let main = c.word(&format!("the pwm pin {name} complements, e.g. pin {name} complement HI dead 200ns"))?;
                 let Some(m) = self.pin(&main) else {
-                    return err(c.ln, mc, format!("{main} is not declared; declare the pwm pin first: pin {main} pwm 20kHz"));
+                    return err(c.ln, mc, format!("{main} is not declared. Declare the pwm pin first: pin {main} pwm 20kHz"));
                 };
                 if !matches!(self.prog.pins[m].kind, PinKind::Pwm { .. }) {
-                    return err(c.ln, mc, format!("{main} is not a pwm pin; a complement follows a pin declared pin {main} pwm 20kHz"));
+                    return err(c.ln, mc, format!("{main} is not a pwm pin. A complement follows a pin declared pin {main} pwm 20kHz"));
                 }
                 if self.prog.pins.iter().any(|p| matches!(p.kind, PinKind::Comp { of, .. } if of == m)) {
-                    return err(c.ln, mc, format!("{main} already has a complementary pin; a pwm pin has at most one"));
+                    return err(c.ln, mc, format!("{main} already has a complementary pin. A pwm pin has at most one"));
                 }
                 let mut dead = 0.0;
                 if c.is_word("dead") {
@@ -900,7 +900,7 @@ impl Parser {
                 PinKind::Comp { of: m, dead }
             }
             "input" | "output" | "adc" => return err(c.ln, kc, format!("write {} instead of {kw}", match kw.as_str() { "input" => "in", "output" => "out", _ => "analog" })),
-            _ => return err(c.ln, kc, format!("{kw} is not a pin kind; write out, in, analog, dac, pwm or complement")),
+            _ => return err(c.ln, kc, format!("{kw} is not a pin kind. Write out, in, analog, dac, pwm or complement")),
         };
         c.end_of_line("the pin declaration")?;
         self.prog.pins.push(PinDecl { name, kind, line: c.ln, phys });
@@ -918,7 +918,7 @@ impl Parser {
             "i2c" => (BusKind::I2c, &["SDA", "SCL"], 100e3),
             "spi" => (BusKind::Spi, &["SCK", "MOSI", "MISO", "CS"], 1e6),
             "can" => (BusKind::Can, &["TX", "RX"], 500e3),
-            _ => return err(c.ln, kc, format!("{kw} is not a bus kind; write uart, i2c, spi or can")),
+            _ => return err(c.ln, kc, format!("{kw} is not a bus kind. Write uart, i2c, spi or can")),
         };
         let b = self.prog.buses.len();
         let mut pins = Vec::new();
@@ -1153,7 +1153,7 @@ impl Parser {
                         "len" => Field::Len,
                         "ack" => Field::Ack,
                         "counts" => Field::Counts,
-                        _ => return err(ln, fc, format!("{f} is not a field; use .byte, .byte(k), .id, .len, .ack or .counts")),
+                        _ => return err(ln, fc, format!("{f} is not a field. Use .byte, .byte(k), .id, .len, .ack or .counts")),
                     };
                     let arg = if field == Field::Byte && c.is_op("(") {
                         c.next();
@@ -1175,13 +1175,13 @@ impl Parser {
                             Field::Counts => false,
                         };
                         if !ok {
-                            return err(ln, fc, format!("{w} is a {} bus; it has no .{f}", k.word()));
+                            return err(ln, fc, format!("{w} is a {} bus. It has no .{f}", k.word()));
                         }
                         return Ok(Expr::Field(b, true, field, arg));
                     }
                     if let Some(p) = pin {
                         if field != Field::Counts || !matches!(self.prog.pins[p].kind, PinKind::Analog { .. }) {
-                            return err(ln, fc, format!("only analog pins have a field (.counts); {w} has no .{f}"));
+                            return err(ln, fc, format!("only analog pins have a field (.counts). {w} has no .{f}"));
                         }
                         return Ok(Expr::Field(p, false, field, None));
                     }
@@ -1189,12 +1189,12 @@ impl Parser {
                 }
                 if let Some(p) = pin {
                     if let PinKind::Bus { bus, .. } = self.prog.pins[p].kind {
-                        return err(ln, col, format!("{w} is a line of bus {}; read data with {}.byte", self.prog.buses[bus].name, self.prog.buses[bus].name));
+                        return err(ln, col, format!("{w} is a line of bus {}. Read data with {}.byte", self.prog.buses[bus].name, self.prog.buses[bus].name));
                     }
                     return Ok(Expr::Pin(p));
                 }
                 if bus.is_some() {
-                    return err(ln, col, format!("{w} is a bus; read a field like {w}.byte"));
+                    return err(ln, col, format!("{w} is a bus. Read a field like {w}.byte"));
                 }
                 if KEYWORDS.contains(&w.as_str()) {
                     return err(ln, col, format!("{w} cannot be used as a value here"));
@@ -1244,7 +1244,7 @@ impl Parser {
             let vc = c.col();
             let n = c.word("a variable name after into")?;
             if self.pin(&n).is_some() || self.bus(&n).is_some() || KEYWORDS.contains(&n.as_str()) || func_of(&n).is_some() {
-                return err(c.ln, vc, format!("{n} cannot hold a value; use a variable name like x"));
+                return err(c.ln, vc, format!("{n} cannot hold a value. Use a variable name like x"));
             }
             let v = self.var(&n);
             self.assigned[v] = true;
@@ -1299,7 +1299,7 @@ impl Parser {
         }
         if ctx != Ctx::Top {
             let ln = self.lines.last().map_or(1, |l| l.n);
-            return err(ln, 1, format!("the {opener} block has no end; close it with end"));
+            return err(ln, 1, format!("the {opener} block has no end. Close it with end"));
         }
         Ok(Term::Eof)
     }
@@ -1325,7 +1325,7 @@ impl Parser {
                 Self::patch(seg, jz, here);
                 match self.stmts(seg, Ctx::Block, "else")? {
                     Term::End => {}
-                    _ => return err(self.lines[self.li - 1].n, 1, "an if has only one else; close it with end"),
+                    _ => return err(self.lines[self.li - 1].n, 1, "an if has only one else. Close it with end"),
                 }
                 let here = seg.code.len();
                 Self::patch(seg, j, here);
@@ -1382,7 +1382,7 @@ impl Parser {
         let is_decl = matches!(w.as_str(), "pin" | "bus" | "every" | "when");
         if ctx == Ctx::Top && !is_decl {
             if let Some(l) = *after_loop {
-                return err(ln, col0, format!("this never runs: the loop on line {l} repeats forever; move it above the loop or into every / when"));
+                return err(ln, col0, format!("this never runs: the loop on line {l} repeats forever. Move it above the loop or into every / when"));
             }
         }
         match w.as_str() {
@@ -1400,7 +1400,7 @@ impl Parser {
                 c.next();
                 c.end_of_line("loop")?;
                 if after_loop.is_some() {
-                    return err(ln, col0, "a program has one loop; use every for other periodic work");
+                    return err(ln, col0, "a program has one loop. Use every for other periodic work");
                 }
                 let start = seg.code.len();
                 self.block(seg, "loop", ln)?;
@@ -1434,12 +1434,12 @@ impl Parser {
                         return err(ln, ec, format!("a bus event is gets: when {n} gets"));
                     }
                     if !matches!(self.prog.buses[b].kind, BusKind::Uart | BusKind::Can) {
-                        return err(ln, nc, format!("{n} is the {} master; only uart and can buses receive on their own", self.prog.buses[b].kind.word()));
+                        return err(ln, nc, format!("{n} is the {} master. Only uart and can buses receive on their own", self.prog.buses[b].kind.word()));
                     }
                     Trig::Gets(b)
                 } else if let Some(p) = self.pin(&n) {
                     if !matches!(self.prog.pins[p].kind, PinKind::In { .. }) {
-                        return err(ln, nc, format!("{n} is not a digital input; edge events need pin {n} in"));
+                        return err(ln, nc, format!("{n} is not a digital input. Edge events need pin {n} in"));
                     }
                     match ev.as_str() {
                         "rises" => Trig::Rise(p),
@@ -1448,7 +1448,7 @@ impl Parser {
                         _ => return err(ln, ec, format!("a pin event is rises, falls or changes: when {n} falls")),
                     }
                 } else {
-                    return err(ln, nc, format!("{n} is not declared; declare it first (pin {n} in)"));
+                    return err(ln, nc, format!("{n} is not declared. Declare it first (pin {n} in)"));
                 };
                 let mut t = Thread { trig, code: Vec::new(), lines: Vec::new() };
                 self.block(&mut t, "when", ln)?;
@@ -1520,7 +1520,7 @@ impl Parser {
                 c.next();
                 let it = self.items(&mut c)?;
                 if c.is_word("into") {
-                    return err(ln, c.col(), "print shows values; it has no into");
+                    return err(ln, c.col(), "print shows values. It has no into");
                 }
                 let nonl = c.is_word("nonl");
                 if nonl {
@@ -1534,7 +1534,7 @@ impl Parser {
                 let bc = c.col();
                 let n = c.word(&format!("a bus name after {w}"))?;
                 let Some(b) = self.bus(&n) else {
-                    return err(ln, bc, format!("{n} is not a bus; declare it, e.g. bus {n} uart TX RX 9600"));
+                    return err(ln, bc, format!("{n} is not a bus. Declare it, e.g. bus {n} uart TX RX 9600"));
                 };
                 let kind = self.prog.buses[b].kind;
                 if w == "send" {
@@ -1549,10 +1549,10 @@ impl Parser {
                                 return err(ln, bc, format!("the first value after send {n} is the {}", if kind == BusKind::I2c { "address, e.g. send OLED 0x3C 0x00 0xAF" } else { "frame id, e.g. send CAN 0x123 1 2 3" }));
                             }
                             if into.is_some() {
-                                return err(ln, bc, format!("send on {} has no into; read the answer with {}", kind.word(), if kind == BusKind::I2c { "read" } else { "when ... gets" }));
+                                return err(ln, bc, format!("send on {} has no into. Read the answer with {}", kind.word(), if kind == BusKind::I2c { "read" } else { "when ... gets" }));
                             }
                         }
-                        BusKind::Uart if into.is_some() => return err(ln, bc, "a uart send has no into; receive with read or when ... gets"),
+                        BusKind::Uart if into.is_some() => return err(ln, bc, "a uart send has no into. Receive with read or when ... gets"),
                         _ => {}
                     }
                     Self::emit(seg, Ins::Send(b, it, into), ln);
@@ -1605,10 +1605,10 @@ impl Parser {
                         return err(ln, c.col(), pin_hint(&w, kind, false));
                     }
                 } else if self.bus(&w).is_some() {
-                    return err(ln, col0, format!("{w} is a bus; use send {w} ... or read {w} ..."));
+                    return err(ln, col0, format!("{w} is a bus. Use send {w} ... or read {w} ..."));
                 } else if c.is_op("=") {
                     if KEYWORDS.contains(&w.as_str()) || func_of(&w).is_some() {
-                        return err(ln, col0, format!("{w} is a word of the language; pick another variable name"));
+                        return err(ln, col0, format!("{w} is a word of the language. Pick another variable name"));
                     }
                     c.next();
                     let e = self.expr(&mut c)?;
@@ -1619,10 +1619,10 @@ impl Parser {
                 } else if matches!(c.peek(), Some(Tk::Id(s)) if matches!(s.as_str(), "on" | "off" | "toggle" | "high" | "low")) {
                     let cands: Vec<&str> = self.prog.pins.iter().map(|x| x.name.as_str()).collect();
                     let dm = did_you_mean(&w, &cands);
-                    return err(ln, col0, format!("{w} is not declared; declare it first: pin {w} out.{dm}"));
+                    return err(ln, col0, format!("{w} is not declared. Declare it first: pin {w} out.{dm}"));
                 } else {
                     let dm = did_you_mean(&w, KEYWORDS);
-                    return err(ln, col0, format!("{w} is not a statement; see the syntax list (pin, loop, wait, if, NAME on, NAME = value ...).{dm}"));
+                    return err(ln, col0, format!("{w} is not a statement. See the syntax list (pin, loop, wait, if, NAME on, NAME = value ...).{dm}"));
                 }
             }
         }
@@ -1633,12 +1633,12 @@ impl Parser {
 fn pin_hint(n: &str, kind: PinKind, level: bool) -> String {
     match kind {
         PinKind::Out { .. } => format!("write {n} on, {n} off, {n} toggle or {n} = 1"),
-        PinKind::Pwm { .. } => format!("{n} is a pwm pin; write {n} = 0.5 for 50 % duty"),
-        PinKind::Dac { .. } => format!("{n} is a dac pin; write {n} = 1.2V"),
-        PinKind::In { .. } => format!("{n} is an input; it cannot be set{}. Declare it pin {n} out to drive it", if level { " on or off" } else { "" }),
-        PinKind::Analog { .. } => format!("{n} is an analog input; it cannot be set. Read it: x = {n}"),
-        PinKind::Bus { .. } => format!("{n} is a bus line; the bus drives it. Use send / read on the bus"),
-        PinKind::Comp { .. } => format!("{n} is a complementary pwm pin; it follows its pwm pin. Set the duty on that pin"),
+        PinKind::Pwm { .. } => format!("{n} is a pwm pin. Write {n} = 0.5 for 50 % duty"),
+        PinKind::Dac { .. } => format!("{n} is a dac pin. Write {n} = 1.2V"),
+        PinKind::In { .. } => format!("{n} is an input. It cannot be set{}. Declare it pin {n} out to drive it", if level { " on or off" } else { "" }),
+        PinKind::Analog { .. } => format!("{n} is an analog input. It cannot be set. Read it: x = {n}"),
+        PinKind::Bus { .. } => format!("{n} is a bus line. The bus drives it. Use send / read on the bus"),
+        PinKind::Comp { .. } => format!("{n} is a complementary pwm pin. It follows its pwm pin. Set the duty on that pin"),
     }
 }
 

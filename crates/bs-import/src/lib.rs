@@ -142,7 +142,7 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
     let pick = |p: &easyeda::Project| -> Result<Option<usize>, Vec<Diag>> {
         let Some(want) = schematic else { return Ok(None) };
         p.schematics.iter().position(|(u, n, _)| u == want || n.eq_ignore_ascii_case(want)).map(Some).ok_or_else(|| {
-            vec![Diag::error(diag::codes::E_IMPORT_MISSING, format!("{name}: no schematic named '{want}'; the project has: {}.", p.schematics.iter().map(|x| x.1.clone()).collect::<Vec<_>>().join(", ")), "Pass one of these names with --schematic.")]
+            vec![Diag::error(diag::codes::E_IMPORT_MISSING, format!("{name}: no schematic named '{want}'. The project has: {}.", p.schematics.iter().map(|x| x.1.clone()).collect::<Vec<_>>().join(", ")), "Pass one of these names with --schematic.")]
         })
     };
     let ext = ext_of(name);
@@ -181,7 +181,7 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
             let stem_of = |r: &str| r.rsplit('/').next().unwrap_or(r).trim_end_matches(".kicad_sch").trim_end_matches(".KICAD_SCH").to_string();
             let root = match schematic {
                 Some(want) => roots.iter().find(|r| r.eq_ignore_ascii_case(want) || stem_of(r).eq_ignore_ascii_case(want) || stem_of(r).eq_ignore_ascii_case(want.trim_end_matches(".kicad_sch"))).cloned().ok_or_else(|| {
-                    vec![Diag::error(diag::codes::E_IMPORT_MISSING, format!("{name}: no project named '{want}'; the archive has: {}.", roots.iter().map(|r| stem_of(r)).collect::<Vec<_>>().join(", ")), "Pass one of these names with --schematic.")]
+                    vec![Diag::error(diag::codes::E_IMPORT_MISSING, format!("{name}: no project named '{want}'. The archive has: {}.", roots.iter().map(|r| stem_of(r)).collect::<Vec<_>>().join(", ")), "Pass one of these names with --schematic.")]
                 })?,
                 None => roots[0].clone(),
             };
@@ -191,7 +191,7 @@ pub fn read_ir_with(name: &str, bytes: &[u8], files: &dyn Files, schematic: Opti
                 let others: Vec<String> = roots.iter().filter(|r| **r != root).map(|r| stem_of(r)).collect();
                 ir.notes.push(Diag::warning(
                     diag::codes::W_NET,
-                    format!("{name}: the archive holds {} projects; imported '{}'. Others: {}.", roots.len(), stem_of(&root), others.join(", ")),
+                    format!("{name}: the archive holds {} projects. Imported '{}'. Others: {}.", roots.len(), stem_of(&root), others.join(", ")),
                     format!("Zip the one you want on its own, or run `bspice import --schematic <name>` to read another: {}.", others.join(", ")),
                 ));
             }
@@ -266,7 +266,7 @@ pub fn import_ir(ir: &ir::Ir, opts: &Options) -> ImportResult {
         };
         if let matcher::Outcome::Unmatched(_, why) | matcher::Outcome::UnmatchedUnits(_, why) = &m.outcome {
             let n: usize = boxes.iter().map(|d| d.names.len()).sum();
-            let mut dg = Diag::warning(diag::codes::W_UNMATCHED, format!("{why}: placed as a box with its {n} pins; assign a model."), "Double-click the part and assign a model, or pick the matching BetterSPICE part.");
+            let mut dg = Diag::warning(diag::codes::W_UNMATCHED, format!("{why}: placed as a box with its {n} pins. Assign a model."), "Double-click the part and assign a model, or pick the matching BetterSPICE part.");
             for d in &boxes {
                 dg = dg.part(&d.id);
             }

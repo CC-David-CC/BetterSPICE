@@ -666,7 +666,7 @@ pub async fn csv_begin<R: tauri::Runtime>(
                 d = d.set_file_name(n);
             }
             let Some(fp) = d.blocking_save_file() else { return Ok(None) };
-            fp.into_path().map_err(|e| format!("The chosen location is not a local path ({e}); save to a local or mapped drive."))?
+            fp.into_path().map_err(|e| format!("The chosen location is not a local path ({e}). Save to a local or mapped drive."))?
         }
     };
     csv_write(&target, &text, true)?;

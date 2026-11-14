@@ -71,7 +71,7 @@ fn read_with_limits(b: &[u8], max_entry: usize, max_total: usize) -> Result<Vec<
         let bytes = match method {
             0 => data.to_vec(),
             8 => miniz_oxide::inflate::decompress_to_vec_with_limit(data, max_entry).map_err(|e| format!("ZIP entry {name}: deflate error {e:?} (an entry may not inflate to more than {} MB)", max_entry >> 20))?,
-            m => return Err(format!("ZIP entry {name} uses compression method {m}; only store and deflate are supported")),
+            m => return Err(format!("ZIP entry {name} uses compression method {m}. Only store and deflate are supported")),
         };
         let _ = usize_;
         total += bytes.len();

@@ -286,7 +286,7 @@ impl Device for Chip {
             self.diags.push(
                 Diag::warning(
                     wcodes::W_NO_MODEL,
-                    format!("{} has no functional model; it only loads its supply pins.", self.id),
+                    format!("{} has no functional model. It only loads its supply pins.", self.id),
                     format!("Assign a model to {} if its behaviour matters.", self.id),
                 )
                 .with_parts([self.id.clone()])

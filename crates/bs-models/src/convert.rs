@@ -614,7 +614,7 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
                         cx.emit(k, l);
                     }
                     cx.rule(&rule);
-                    cx.note(k, format!("{}: {rule}; LTspice documents the pins, not the equations.", line.split_whitespace().next().unwrap_or("A")), &line);
+                    cx.note(k, format!("{}: {rule}. LTspice documents the pins, not the equations.", line.split_whitespace().next().unwrap_or("A")), &line);
                 } else {
                     let ty = split_tokens(&line).into_iter().find(|t| is_ltspice_a_type(t)).unwrap_or_else(|| "?".into());
                     cx.err(k, format!("LTspice A-device `{}` ({}) has no ngspice equivalent in the converter.", line.split_whitespace().next().unwrap_or("A"), ty), &line);
@@ -3332,7 +3332,7 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
             params = np;
             mtype = if pch { "PMOS".into() } else { "NMOS".into() };
             cx.rule("VDMOS Vto=0 control FET->level-1 MOSFET (hard cut-off)");
-            cx.note(k, format!(".model {name} VDMOS(Vto=0 Kp=..): ngspice's VDMOS conducts at Vgs = 0 (ksubthres); written as a level-1 {mtype}, which has LTspice's hard cut-off."), line);
+            cx.note(k, format!(".model {name} VDMOS(Vto=0 Kp=..): ngspice's VDMOS conducts at Vgs = 0 (ksubthres). Written as a level-1 {mtype}, which has LTspice's hard cut-off."), line);
         }
     }
     // LTspice's VDMOS capacitances default to 0, ngspice's do not (Cgs and Cgd of hundreds of pF on a bare card): the LT op-amp
@@ -3356,7 +3356,7 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
             if v < VDMOS_KSUBTHRES_MIN {
                 p.value = Some(fmt_num(VDMOS_KSUBTHRES_MIN));
                 cx.rule("VDMOS ksubthres raised (ngspice exp() overflow)");
-                cx.note(k, format!(".model {name} VDMOS: ksubthres={} overflows ngspice's subthreshold exp() above Vgs = Vto + {:.2} V; raised to {}.", fmt_num(v), 690.0 * v.max(0.0), fmt_num(VDMOS_KSUBTHRES_MIN)), line);
+                cx.note(k, format!(".model {name} VDMOS: ksubthres={} overflows ngspice's subthreshold exp() above Vgs = Vto + {:.2} V. Raised to {}.", fmt_num(v), 690.0 * v.max(0.0), fmt_num(VDMOS_KSUBTHRES_MIN)), line);
             }
         }
     }
@@ -3937,7 +3937,7 @@ fn chan_core(cx: &mut Ctx, k: usize, line: &str) -> bool {
     let mu0 = "1.25663706212e-6";
     let l = format!("{{{n}**2*{mu0}*{a}/({lg}+{lm}*{hc}*{bs}*{mu0}/({br}*({bs}-{br})))}}");
     cx.rule("LTspice Chan core inductor->linear inductor (initial permeability)");
-    cx.note(k, format!("{}: LTspice's Chan core (Hc / Bs / Br / A / Lm / Lg / N) has no ngspice equivalent; the winding is the small-signal inductance N^2 mu0 A / (Lg + Lm / mu_r) with mu_r from the Chan curve at H = 0, saturation and hysteresis are not modelled.", toks[0]), line);
+    cx.note(k, format!("{}: LTspice's Chan core (Hc / Bs / Br / A / Lm / Lg / N) has no ngspice equivalent. The winding is the small-signal inductance N^2 mu0 A / (Lg + Lm / mu_r) with mu_r from the Chan curve at H = 0, saturation and hysteresis are not modelled.", toks[0]), line);
     cx.emit(k, format!("{} {} {} {}", toks[0], toks[1], toks[2], l));
     true
 }
@@ -4282,7 +4282,7 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
                 return;
             }
             Err(TableErr::Odd(n)) => {
-                cx.err(k, format!("{name}: TABLE has {n} values; it needs (x, y) pairs."), line);
+                cx.err(k, format!("{name}: TABLE has {n} values. It needs (x, y) pairs."), line);
                 cx.emit(k, format!("* unsupported: {line}"));
                 return;
             }
@@ -4650,7 +4650,7 @@ fn laplace(cx: &mut Ctx, k: usize, line: &str, name: &str, np: &str, nm: &str, i
             return;
         }
         Err(e) => {
-            cx.err(k, format!("{name}: LAPLACE transfer function `{}` is not a rational function of s ({e}); approximate it (Padé) by hand.", super::parse::shorten(h, 80)), line);
+            cx.err(k, format!("{name}: LAPLACE transfer function `{}` is not a rational function of s ({e}). Approximate it (Padé) by hand.", super::parse::shorten(h, 80)), line);
             cx.emit(k, format!("* unsupported: {line}"));
             return;
         }
@@ -4659,7 +4659,7 @@ fn laplace(cx: &mut Ctx, k: usize, line: &str, name: &str, np: &str, nm: &str, i
     let n = den.len() - 1;
     let m = num.len() - 1;
     if m > n {
-        cx.err(k, format!("{name}: LAPLACE `{}` has a numerator of higher order ({m}) than the denominator ({n}); it is not realisable.", super::parse::shorten(h, 80)), line);
+        cx.err(k, format!("{name}: LAPLACE `{}` has a numerator of higher order ({m}) than the denominator ({n}). It is not realisable.", super::parse::shorten(h, 80)), line);
         cx.emit(k, format!("* unsupported: {line}"));
         return;
     }
@@ -5353,7 +5353,7 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
     if let Some(c) = &cout {
         cx.emit(k, format!("C{name}_out {out} {gnd} {}", ota_value(c)));
     }
-    cx.note(k, format!("{name}: LTspice OTA converted to a behavioural transconductor; LTspice's exact OTA equations are undocumented, so this conversion is approximate."), line);
+    cx.note(k, format!("{name}: LTspice OTA converted to a behavioural transconductor. LTspice's exact OTA equations are undocumented, so this conversion is approximate."), line);
 }
 
 /// LTspice SCHMITT and AND/OR/XOR/BUF/INV A-devices (pins in1..in5 (SCHMITT: inp inn nc nc nc), outn,
@@ -5437,7 +5437,7 @@ fn convert_ltgate(cx: &mut Ctx, k: usize, line: &str) {
         }
     }
     cx.rule("LTspice SCHMITT/gate->switch/B-source (approximate)");
-    cx.note(k, format!("{name}: LTspice {} A-device converted to a behavioural equivalent (thresholds, levels, Rout and Trise kept; Td/Tau not modelled); approximate.", ty.to_ascii_uppercase()), line);
+    cx.note(k, format!("{name}: LTspice {} A-device converted to a behavioural equivalent (thresholds, levels, Rout and Trise kept, Td/Tau not modelled). Approximate.", ty.to_ascii_uppercase()), line);
 }
 
 /// Whether any line of the source reads the current of element `name` as `I(name)`.

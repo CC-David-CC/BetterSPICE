@@ -604,7 +604,7 @@ impl Worker {
                         return o;
                     }
                     // keep why the converted deck failed too (only the raw failure was reported)
-                    Err((b, f, _)) => conv_fail = format!("; converted deck, {b} bench: {}", f.message),
+                    Err((b, f, _)) => conv_fail = format!(", converted deck, {b} bench: {}", f.message),
                 }
             }
             o.status = "broken".into();
@@ -710,7 +710,7 @@ impl Worker {
                             o.at = format!("{}:{}", lib.display(*mf), ml);
                             return o;
                         }
-                        o.reason = if f2.message == f.message { raw_reason } else { format!("{raw_reason}; converted deck, {b2} bench: {}", f2.message) };
+                        o.reason = if f2.message == f.message { raw_reason } else { format!("{raw_reason}. Converted deck, {b2} bench: {}", f2.message) };
                         o.at = if at.is_empty() { at2 } else { at };
                         o.construct = crate::parse::shorten(if text.is_empty() { &text2 } else { &text }, 160);
                         if f.kind == "timeout" {
@@ -1388,7 +1388,7 @@ impl Worker {
                 }
                 o.fit = crate::ic::fit_discrete(cl, &job.kind, &o.m, &benches, &perm);
                 if o.fit.is_none() {
-                    o.reason = format!("Runs; the {cl:?} bench measurements were not enough for a live-view fit (pins {}).", pins.join(" "));
+                    o.reason = format!("Runs. The {cl:?} bench measurements were not enough for a live-view fit (pins {}).", pins.join(" "));
                 }
                 if di > 0 || pi > 0 {
                     // how it passed, for the status record (pinmap in the fit carries the pin order)

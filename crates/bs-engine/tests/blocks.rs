@@ -336,6 +336,6 @@ fn block_diags_are_exact() {
     assert!(d[0].message.contains("input in3 does not exist (the block has 1 inputs)"), "{}", d[0].message);
     let e = net_unchecked(&[("U1", "adc", &["a", "c", "d0", "0"], r#"{"bits":4}"#), ("R", "res", &["a", "0"], "{}")]);
     let d = e.unwrap_err();
-    assert!(d.iter().any(|x| x.message == "U1 (adc) has 4 pins; with bits = 4 it needs 7."), "{d:#?}");
+    assert!(d.iter().any(|x| x.message == "U1 (adc) has 4 pins, but with bits = 4 it needs 7."), "{d:#?}");
 }
 

@@ -255,7 +255,7 @@ pub fn check_and_repair(b: &mut Built, nl: &Netlist) -> (CheckResult, Vec<Diag>)
                         .take(6)
                         .map(|&(si, pi, k)| part_label(&b.docs[si].parts[pi], k))
                         .collect();
-                    diags.push(Diag::error(codes::E_IMPORT_CHECK, format!("Import check: source nets {} became one net in the .bsc (pins {}).", names.join(", "), sample.join(", ")), "Report this file to the importer maintainers; check these parts by hand before simulating."));
+                    diags.push(Diag::error(codes::E_IMPORT_CHECK, format!("Import check: source nets {} became one net in the .bsc (pins {}).", names.join(", "), sample.join(", ")), "Report this file to the importer maintainers. Check these parts by hand before simulating."));
                 }
             }
             for (r, &(si, pi, k)) in &open_roots {

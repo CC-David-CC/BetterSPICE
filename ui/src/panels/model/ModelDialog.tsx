@@ -27,6 +27,9 @@ import { hinted, isUnsetRaw, unsetText, yesNo } from '@/panels/inspector/paramHi
 import { ParamInput, ScrubLabel } from '@/panels/inspector/ParamInput';
 import { liveStart, livePush, liveEnd } from '@/panels/inspector/ParamSlider';
 import { QUICK, kindOf, quickKindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, bspartKind, type QuickKind } from './quick';
+import { hotkeyParen } from '@/shell/commands';
+/** a sentence that starts with a fragment ("in the browser Simulate ...") */
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export type ModelTab = 'library' | 'quick' | 'advanced' | 'text';
 export const modelTarget = signal<{ partId: string; tab: ModelTab } | null>(null);
@@ -61,13 +64,13 @@ function specRows(m: Model): [string, string][] {
     if (j.package?.name) rows.push(['Package', `${j.package.name}${j.package.pins ? ` · ${j.package.pins.length} pins` : ''}`]);
   } else if (m.file) rows.push(['File', m.file]);
   const fit = fitOf(m);
-  if (fit) rows.push(['Live view', fit.class === 'exact' ? 'Vendor model card, exact' : (fit as { sim?: string }).sim === 'pspice' || m.pspice ? `Fitted from PSpice (approximate); ${simulateRuns({ pspice: true })}` : 'Fitted from the vendor model']);
-  else if (m.pspice) rows.push(['Live view', `No live-view fit; ${simulateRuns(m, false)}`]);
-  else if (m.dialect !== 'BSPART' && m.card === 'subckt' && m.id && equivOf(m)) rows.push(['Live view', `Approximation: ${equivOf(m)!.how ?? 'a fitted equivalent'}; ${simulateRuns(m)}`]);
+  if (fit) rows.push(['Live view', fit.class === 'exact' ? 'Vendor model card, exact' : (fit as { sim?: string }).sim === 'pspice' || m.pspice ? `Fitted from PSpice (approximate). ${cap(simulateRuns({ pspice: true }))}` : 'Fitted from the vendor model']);
+  else if (m.pspice) rows.push(['Live view', `No live-view fit. ${cap(simulateRuns(m, false))}`]);
+  else if (m.dialect !== 'BSPART' && m.card === 'subckt' && m.id && equivOf(m)) rows.push(['Live view', `Approximation: ${equivOf(m)!.how ?? 'a fitted equivalent'}. ${cap(simulateRuns(m))}`]);
   else if (m.dialect !== 'BSPART' && fitsReady(m.kind)) {
     // the equivalents of a two-terminal subcircuit (bspice models equiv) load on demand: ask, and the dialog redraws when they are in
     if (m.card === 'subckt' && m.id && !equivsReady(m.kind)) void ensureEquivs(m.kind);
-    else rows.push(['Live view', m.card === 'subckt' ? `No fit: left out of the live view; ${simulateRuns(m, false)}` : `No mapping: generic values in the live view; ${simulateRuns(m)}`]);
+    else rows.push(['Live view', m.card === 'subckt' ? `No fit: left out of the live view. ${cap(simulateRuns(m, false))}` : `No mapping: generic values in the live view. ${cap(simulateRuns(m))}`]);
   }
   return rows;
 }
@@ -145,7 +148,7 @@ export async function placementOf(m: Model): Promise<{ type: string; variant?: s
     type = 'subckt'; variant = undefined;
     params = { ...modelParams({ type, p: {} }, m), ...equivPlacement(m, icPinout(pins), eq) };
     delete params.pinmap;
-    notes.push(`${m.mpn} runs in the live view as an approximation (${eq.how ?? 'a fitted equivalent'}); ${simulateRuns(m)}`);
+    notes.push(`${m.mpn} runs in the live view as an approximation (${eq.how ?? 'a fitted equivalent'}). ${cap(simulateRuns(m))}`);
   } else if (isSub && !fitted) {
     // no fitted record: the device's pin order is unknown, so map pins by name or draw the subcircuit's own pins
     const map = CATALOG[type] && type !== 'subckt' ? rolePinmap(type, variant, pins) : null;
@@ -155,9 +158,9 @@ export async function placementOf(m: Model): Promise<{ type: string; variant?: s
       params = { ...modelParams({ type, p: {} }, m), pinout: icPinout(pins), title: m.mpn };
       delete params.pinmap;
     }
-    notes.push(`${m.mpn} has no live-view model${map ? '' : `, so it is placed with its own ${pins.length} pins`}; the live view leaves it out and ${simulateRuns(m, false)}`);
+    notes.push(`${m.mpn} has no live-view model${map ? '' : `, so it is placed with its own ${pins.length} pins`}. The live view leaves it out and ${simulateRuns(m, false)}`);
   } else if (!isSub && m.dialect !== 'BSPART' && !fit && m.id) {
-    notes.push(`${m.mpn} has no live-view parameters, so the live view uses generic ${CATALOG[type]?.name ?? type} values; ${simulateRuns(m)}`);
+    notes.push(`${m.mpn} has no live-view parameters, so the live view uses generic ${CATALOG[type]?.name ?? type} values. ${cap(simulateRuns(m))}`);
   }
   if (m.status === 'enc') notes.push('it is encrypted and runs only in the vendor\'s simulator, so Simulate will refuse it');
   else if (m.issue) notes.push(`it cannot be simulated as listed: ${m.issue}`);
@@ -504,7 +507,7 @@ function ModelTextTab({ part }: { part: Part }) {
   const apply = () => {
     if (draft == null || !draft.trim()) return;
     applyOps([{ op: 'set', id: part.id, key: 'modelText', value: draft }, { op: 'set', id: part.id, key: 'modelLine', value: null }], 'user', `Edited copy of ${name} for ${part.id}`);
-    showToast(`${part.id} now runs its own copy of ${name}; the vendor file is untouched`);
+    showToast(`${part.id} now runs its own copy of ${name}. The vendor file is untouched`);
   };
   const back = () => {
     applyOps([{ op: 'set', id: part.id, key: 'modelText', value: null }], 'user', `${part.id} back to the vendor model ${name}`);
@@ -514,8 +517,8 @@ function ModelTextTab({ part }: { part: Part }) {
   return (
     <div class="md-text" data-model-text>
       <p class="md-adv-hint">{saved
-        ? <>This part runs <b>an edited copy</b> of {name}, kept in the circuit file. Simulate (F5) uses the copy; the vendor's file is untouched, and Undo (Ctrl+Z) takes an applied edit back. The live view keeps the values it fitted to the vendor model, so it does not follow edits to this text.</>
-        : <>The vendor's text for {name}. Make a copy to change values in it: the copy is stored with the circuit and Simulate (F5) runs it, marked as edited. The vendor's file is never changed.</>}</p>
+        ? <>This part runs <b>an edited copy</b> of {name}, kept in the circuit file. Simulate{hotkeyParen('sim.simulate')} uses the copy. The vendor's file is untouched, and Undo{hotkeyParen('edit.undo')} takes an applied edit back. The live view keeps the values it fitted to the vendor model, so it does not follow edits to this text.</>
+        : <>The vendor's text for {name}. Make a copy to change values in it: the copy is stored with the circuit and Simulate{hotkeyParen('sim.simulate')} runs it, marked as edited. The vendor's file is never changed.</>}</p>
       {draft == null
         ? <div class="md-text-start"><button class="btn2 pri" disabled={busy} onClick={load}>{busy ? 'Reading…' : 'Edit a copy of this model'}</button>{err && <p class="insp-note bad" role="alert">{err}</p>}</div>
         : <>

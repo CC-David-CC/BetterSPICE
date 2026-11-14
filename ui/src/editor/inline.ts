@@ -119,7 +119,7 @@ export function inlineEdit(host: HTMLElement, x: number, y: number, a: InlineAsk
 /** Validator for net / label names: no spaces, not empty. */
 export function validName(t: string): string | null {
   if (!t) return 'Type a name or press Esc.';
-  if (/\s/.test(t)) return 'Names cannot contain spaces; use _ instead.';
+  if (/\s/.test(t)) return 'Names cannot contain spaces. Use _ instead.';
   return null;
 }
 

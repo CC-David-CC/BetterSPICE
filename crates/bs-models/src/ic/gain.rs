@@ -484,7 +484,7 @@ pub(super) fn gain_outcome(mut o: Outcome, h: &GainHit, pins: &[String]) -> Outc
     o.m.insert("gain_amp".into(), 1.0);
     let role_of = |r: &str| h.roles.iter().position(|x| *x == r).map(|i| pins[i].clone()).unwrap_or_default();
     o.reason = format!(
-        "Gain amplifier, not a unity-gain follower: differential gain {g:.3} V/V ({:.1} dB) on {}/{} V (+in {}, -in {}, out {}, +V {}, -V {}); no voltage-feedback fit.",
+        "Gain amplifier, not a unity-gain follower: differential gain {g:.3} V/V ({:.1} dB) on {}/{} V (+in {}, -in {}, out {}, +V {}, -V {}). No voltage-feedback fit.",
         20.0 * g.max(1e-12).log10(),
         h.vp,
         h.vn,
@@ -652,7 +652,7 @@ pub(super) fn buffer_try(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, 
         }
         let role_of = |r: &str| roles.iter().position(|x| *x == r).map(|i| pins[i].clone()).unwrap_or_default();
         o.fit = None;
-        o.reason = format!("Closed-loop buffer, no inverting input: gain {g:.3} V/V on {vp}/{vn} V (in {}, out {}); no voltage-feedback fit.", role_of("inp"), role_of("out"));
+        o.reason = format!("Closed-loop buffer, no inverting input: gain {g:.3} V/V on {vp}/{vn} V (in {}, out {}). No voltage-feedback fit.", role_of("inp"), role_of("out"));
         return Some(o);
     }
     None
@@ -813,7 +813,7 @@ pub(super) fn fda_try(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, con
             o.m.insert("f3db".into(), f);
         }
         o.fit = None;
-        o.reason = format!("Fully differential amplifier: output difference {g:.3} x input {} on {vp}/{vn} V; no voltage-feedback fit.", if internal { "(its own gain-setting resistors)" } else { "with 1 k input and feedback resistors" });
+        o.reason = format!("Fully differential amplifier: output difference {g:.3} x input {} on {vp}/{vn} V. No voltage-feedback fit.", if internal { "(its own gain-setting resistors)" } else { "with 1 k input and feedback resistors" });
         return Some(o);
     }
     None

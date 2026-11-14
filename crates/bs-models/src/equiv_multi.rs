@@ -536,7 +536,7 @@ pub fn mos_record(job: &EquivJob, d: &MosData, f: &MosFit, pins: [usize; 3]) -> 
     }
     let rds = f.rds_vendor;
     let how = format!(
-        "{}-channel power MOSFET: VTO {:.2} V, KP {} A/V², RD {}Ω, lambda {:.4}, Cgs {}F, Cgd {}F, Cds {}F at {:.0} V; {}; level-1 curves within {:.0} % of the vendor Id(Vgs) and Id(Vds) (RMS), Rds(on) {}Ω vs vendor {}Ω at Vgs {:.1} V",
+        "{}-channel power MOSFET: VTO {:.2} V, KP {} A/V², RD {}Ω, lambda {:.4}, Cgs {}F, Cgd {}F, Cds {}F at {:.0} V. {}. Level-1 curves within {:.0} % of the vendor Id(Vgs) and Id(Vds) (RMS), Rds(on) {}Ω vs vendor {}Ω at Vgs {:.1} V",
         if d.pchannel { "p" } else { "n" },
         sign * f.vto,
         eng(f.kp).trim(),
@@ -781,7 +781,7 @@ pub fn gate_record(job: &EquivJob, g: &Gate, pins: &[usize], tpd: Option<f64>) -
         p.insert("tpd".into(), sig(d));
     }
     let how = format!(
-        "{}{} gate from the part name, truth table checked against the vendor model at {} V; the live block has its own supply value and a threshold at half of it, delay {}",
+        "{}{} gate from the part name, truth table checked against the vendor model at {} V. The live block has its own supply value and a threshold at half of it, delay {}",
         if g.buffer { "buffer as " } else { "" },
         g.kind.to_ascii_uppercase(),
         g.vdd,
@@ -1125,7 +1125,7 @@ pub fn wide_record(job: &EquivJob, w: &WidePins, kind: &'static str, vdd: f64, f
         p.insert("tpd".into(), json!(sig(d)));
     }
     let how = format!(
-        "{}-input {} gate{}: the vendor model's truth table ({} input combinations) was measured in ngspice at {} V and matches; live block `gate` {variant}, family {family}{}, delay {}",
+        "{}-input {} gate{}: the vendor model's truth table ({} input combinations) was measured in ngspice at {} V and matches. Live block `gate` {variant}, family {family}{}, delay {}",
         n,
         kind.to_ascii_uppercase(),
         if od { " with an open-collector output (the truth table shows with a pull-up)" } else { "" },
@@ -1356,7 +1356,7 @@ pub fn dff_record(job: &EquivJob, f: &FfPins, c: &FfCheck, names: &[String], vdd
     }
     let held: Vec<String> = c.held.iter().map(|&(k, l)| format!("{} {}", names[k], if l { "high" } else { "low" })).collect();
     let how = format!(
-        "D flip-flop: the vendor model captures D on the rising clock edge and holds it (8 clock edges with the data inverted after each edge, Q and QN complementary) in ngspice at {} V{}; live block `dff`, clock-to-output delay {}. {}",
+        "D flip-flop: the vendor model captures D on the rising clock edge and holds it (8 clock edges with the data inverted after each edge, Q and QN complementary) in ngspice at {} V{}. Live block `dff`, clock-to-output delay {}. {}",
         vdd,
         if held.is_empty() { String::new() } else { format!(" with {} held", held.join(", ")) },
         match c.tpd {
@@ -1559,7 +1559,7 @@ pub fn counter_record(job: &EquivJob, c: &CntPins, ck: &CntCheck, names: &[Strin
     let held: Vec<String> = c.ctl.iter().zip(&ck.held).map(|(x, &l)| format!("{} {}", names[x.0], if l { "high" } else { "low" })).collect();
     let skipped: Vec<&str> = c.ctl.iter().map(|x| names[x.0].as_str()).chain(c.carry.iter().map(|&k| names[k].as_str())).collect();
     let how = format!(
-        "4-bit binary counter: the vendor model counts 0 to 15 on the rising clock edge (20 clocks, count unchanged at the falling edge) in ngspice at {} V{}; live block `counter4`, clock-to-Q0 delay {}. {}",
+        "4-bit binary counter: the vendor model counts 0 to 15 on the rising clock edge (20 clocks, count unchanged at the falling edge) in ngspice at {} V{}. Live block `counter4`, clock-to-Q0 delay {}. {}",
         vdd,
         if held.is_empty() { String::new() } else { format!(" with {} held", held.join(", ")) },
         match ck.tpd {
@@ -1675,7 +1675,7 @@ pub fn tri_record(job: &EquivJob, t: &TriPins, inverting: bool, vdd: f64, family
         p.insert("vcc".into(), json!(vdd));
     }
     let how = format!(
-        "tri-state {}: the vendor model drives the output as {} when the enable pin is low and leaves it high-impedance when it is high (measured in ngspice at {} V with a 10 kOhm load to mid-supply); live block `gate` {variant}, family {family}, the family's default delay",
+        "tri-state {}: the vendor model drives the output as {} when the enable pin is low and leaves it high-impedance when it is high (measured in ngspice at {} V with a 10 kOhm load to mid-supply). Live block `gate` {variant}, family {family}, the family's default delay",
         if inverting { "inverter" } else { "buffer" },
         if inverting { "the inverse of the input" } else { "the input" },
         vdd
@@ -1793,7 +1793,7 @@ pub fn measure_nport(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Resu
     }
     let p: BTreeMap<String, f64> = branches.into_iter().map(|(k, v)| (k, sig(v))).collect();
     let how = format!(
-        "generic loading model measured at {} V with the inputs at half supply: supply current {}A{}, {} high-impedance input{} loaded, {} pin{} left open; it does not compute the part's function",
+        "generic loading model measured at {} V with the inputs at half supply: supply current {}A{}, {} high-impedance input{} loaded, {} pin{} left open. It does not compute the part's function",
         vs,
         eng(iq_total),
         if supplies.len() > 1 { format!(" over {} supply pins", supplies.len()) } else { String::new() },
@@ -2055,7 +2055,7 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
             Ok(Ok(t)) => return Ok(comb::comb_record(job, &t, names, vdd, fam)),
             Ok(Err(m)) => {
                 why = Some(match why {
-                    Some(w) => format!("{w}; {m}"),
+                    Some(w) => format!("{w}. {m}"),
                     None => m,
                 })
             }
@@ -2065,7 +2065,7 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
                 }
                 let m = format!("comb-run: {}", e.message.chars().take(160).collect::<String>());
                 why = Some(match why {
-                    Some(w) => format!("{w}; {m}"),
+                    Some(w) => format!("{w}. {m}"),
                     None => m,
                 });
             }
@@ -2075,7 +2075,7 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
     rig.nodes = vec!["0".into(); names.len()];
     let mut o = measure_nport(job, rig, names)?;
     if let Some(w) = why {
-        o.how = format!("{}; no specific model ({w})", o.how);
+        o.how = format!("{}, no specific model ({w})", o.how);
     }
     Ok(o)
 }

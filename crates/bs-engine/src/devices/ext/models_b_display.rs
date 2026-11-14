@@ -866,7 +866,7 @@ impl Display {
                     self.diags.push(
                         Diag::warning(
                             W_TIMING,
-                            format!("{} (HD44780) got a {} while busy; the LCD ignores it (37 us per instruction, 1.52 ms for clear / home).", self.id, if rs { "data write" } else { "command" }),
+                            format!("{} (HD44780) got a {} while busy. The LCD ignores it (37 us per instruction, 1.52 ms for clear / home).", self.id, if rs { "data write" } else { "command" }),
                             format!("Wait for the busy flag or delay longer between writes to {}.", self.id),
                         )
                         .with_parts([self.id.clone()])

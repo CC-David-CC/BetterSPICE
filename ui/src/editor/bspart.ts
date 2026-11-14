@@ -206,14 +206,14 @@ const FN_ALIAS: Record<string, Record<string, string>> = { ctrl: { ain: 'ain0', 
 /** Validate a .bspart object for placing and turn it into a part draft. Throws with the exact problem. */
 export function bspartToDraft(bs: any): PartDraft {
   if (!bs || typeof bs !== 'object' || Array.isArray(bs)) throw new Error('bspart: expected a JSON object (docs/BSPART.md)');
-  if (typeof bs.bspart !== 'string' || !/^1\./.test(bs.bspart)) throw new Error(`bspart: version ${JSON.stringify(bs.bspart)} is not supported; this reader handles 1.x`);
+  if (typeof bs.bspart !== 'string' || !/^1\./.test(bs.bspart)) throw new Error(`bspart: version ${JSON.stringify(bs.bspart)} is not supported. This reader handles 1.x`);
   const mpn = bs.identity?.mpn;
-  if (typeof mpn !== 'string' || !mpn.trim()) throw new Error('identity.mpn: missing; every part needs its manufacturer part number');
+  if (typeof mpn !== 'string' || !mpn.trim()) throw new Error('identity.mpn: missing. Every part needs its manufacturer part number');
   const kd = KIND_DEVICE[bs.kind];
-  if (!kd) throw new Error(`kind: ${JSON.stringify(bs.kind)} is not a known kind; expected one of ${Object.keys(KIND_DEVICE).join(', ')}`);
+  if (!kd) throw new Error(`kind: ${JSON.stringify(bs.kind)} is not a known kind. Expected one of ${Object.keys(KIND_DEVICE).join(', ')}`);
   const live = bs.model?.live || {};
   const mapped = liveMapping(bs);
-  if (bs.kind === 'generic.device' && !(typeof live.device === 'string' && live.device)) throw new Error('model.live.device: missing; a generic.device part names the device type it simulates as (docs/BSPART.md §3)');
+  if (bs.kind === 'generic.device' && !(typeof live.device === 'string' && live.device)) throw new Error('model.live.device: missing. A generic.device part names the device type it simulates as (docs/BSPART.md §3)');
   const type: string = typeof live.device === 'string' && live.device ? live.device : mapped.type ?? kd[0];
   const info = CATALOG[type];
   if (!info) throw new Error(`model.live.device: "${type}" is not a device type of this build`);
@@ -249,7 +249,7 @@ export function bspartToDraft(bs: any): PartDraft {
       const byName = sym.pins.find(x => norm(x.name) === norm(dn));
       if (byName) nums = [byName.number];
     }
-    if (!nums.length) throw new Error(`symbol: device pin "${dn}" of ${type}${variant ? ' (' + variant + ')' : ''} is not on the symbol; give a package pin the function "${dn.replace(/−/g, '-').toLowerCase()}" or map it in model.live.pins`);
+    if (!nums.length) throw new Error(`symbol: device pin "${dn}" of ${type}${variant ? ' (' + variant + ')' : ''} is not on the symbol. Give a package pin the function "${dn.replace(/−/g, '-').toLowerCase()}" or map it in model.live.pins`);
     symPins.push(nums.length === 1 ? nums[0] : nums);
   }
   draft.symPins = symPins;

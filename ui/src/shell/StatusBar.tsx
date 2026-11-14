@@ -2,7 +2,7 @@ import { computed } from '@preact/signals';
 import { badgeDiags, emptySheet } from './CanvasSlot';
 import { dt, usPerStep, nodeCount, fps, engineName, halted, running } from './adapters';
 import { eng } from './format';
-import { runCommand, hotkeyOf } from './commands';
+import { runCommand, hotkeyOf, hotkeyParen } from './commands';
 
 /** a command key and what it does, as the user has the key now; nothing when the command has no key */
 const keyed = (id: string, what: string) => { const k = hotkeyOf(id); return k ? `${k} ${what}` : ''; };
@@ -18,7 +18,7 @@ import { noticeSummary } from '@/panels/library/noticeText';
 
 /** The accurate engine as the backend reports it (desktop: ngspice found or not, from app_info). */
 const accurate = computed(() => {
-  if (!isDesktop()) return { text: 'built-in engine', ok: true, tip: 'In the browser Simulate (F5) runs the built-in engine, ngspice comes with the desktop app' };
+  if (!isDesktop()) return { text: 'built-in engine', ok: true, tip: `In the browser Simulate${hotkeyParen('sim.simulate')} runs the built-in engine, ngspice comes with the desktop app` };
   const i = appInfo.value as { mode?: string; ngspiceFound?: boolean; ngspice?: string; pspice?: PspiceInfo };
   // PSpice: Cadence-encrypted vendor models only (under Wine on Linux); without it those parts use fitted models
   const ps = i.pspice;
@@ -28,7 +28,7 @@ const accurate = computed(() => {
     : ` PSpice not found: parts with Cadence-encrypted vendor models (badge "Needs PSpice") use their fitted behavioural models (approximate). ${ps.steps ?? ''}`.trimEnd();
   if (i.mode !== 'desktop') return { text: 'checking…', ok: true, tip: 'Asking the desktop app whether ngspice is installed' };
   if (i.ngspiceFound === false) return { text: 'ngspice not found', ok: false, tip: `${i.ngspice ?? 'ngspice is missing'}. Circuits with vendor subcircuit models cannot run in Simulate until ngspice.dll is next to betterspice.exe (vendor\\ngspice\\bin) or BSPICE_NGSPICE points to its folder. The installer ships it.` };
-  return { text: `${i.ngspice?.replace(/^ngspice-?/i, 'ngspice ') ?? 'ngspice'} ready${psText}`, ok: true, tip: `Simulate (F5) runs ngspice for circuits with vendor models.${psTip}` };
+  return { text: `${i.ngspice?.replace(/^ngspice-?/i, 'ngspice ') ?? 'ngspice'} ready${psText}`, ok: true, tip: `Simulate${hotkeyParen('sim.simulate')} runs ngspice for circuits with vendor models.${psTip}` };
 });
 
 /** What the active placing / drawing tool does and how to leave it (null for the select tool). */

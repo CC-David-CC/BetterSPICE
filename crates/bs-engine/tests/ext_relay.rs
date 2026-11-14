@@ -294,7 +294,7 @@ fn latch_short_pulse_falls_back_long_enough_finishes() {
     assert_eq!(rising_crossings(&w, "V(no)", 2.5).len(), 1);
     assert!(wave_at(&w, "V(no)", 0.039) > 4.99);
     let d = w.diags.iter().find(|d| d.code == "W_LATCH_MARGIN").expect("margin warning");
-    assert!(d.message.starts_with("K1 set on a 2.") && d.message.ends_with("pulse; datasheet minimum is 10 ms."), "{}", d.message);
+    assert!(d.message.starts_with("K1 set on a 2.") && d.message.ends_with("pulse. Datasheet minimum is 10 ms."), "{}", d.message);
 }
 
 #[test]
@@ -355,7 +355,7 @@ fn relay_diags() {
         ("R3", "res", &["nc", "0"], "{}"),
     ]);
     let d = errs(r);
-    assert!(d.iter().any(|d| d.code == codes::E_PARAM && d.message == "K1 parameter rcoil = -1 is out of range; allowed > 0."), "{d:#?}");
+    assert!(d.iter().any(|d| d.code == codes::E_PARAM && d.message == "K1 parameter rcoil = -1 is out of range. Allowed values: > 0."), "{d:#?}");
     // wrong pin count for the variant
     let r = net_unchecked(&[
         ("VC", "vdc", &["c", "0"], r#"{"v":5}"#),
@@ -364,7 +364,7 @@ fn relay_diags() {
         ("R2", "res", &["no", "0"], "{}"),
     ]);
     let d = errs(r);
-    assert!(d.iter().any(|d| d.code == codes::E_MODEL && d.message.contains("K1 (relay) has 4 pins; this type needs 5")), "{d:#?}");
+    assert!(d.iter().any(|d| d.code == codes::E_MODEL && d.message.contains("K1 (relay) has 4 pins. This type needs 5")), "{d:#?}");
 }
 
 #[test]
@@ -380,7 +380,7 @@ fn relay_unknown_variant_and_ratings() {
     c.parts[2].variant = Some("triple".into());
     let d = validate(&c);
     let e = d.iter().find(|d| d.code == codes::E_PARAM).expect("variant diag");
-    assert_eq!(e.message, "K1 (relay) variant triple is unknown; allowed spdt, spst_no, spst_nc, dpst_no, dpdt, 4pdt, reed.");
+    assert_eq!(e.message, "K1 (relay) variant triple is unknown. Allowed values: spdt, spst_no, spst_nc, dpst_no, dpdt, 4pdt, reed.");
     // 12 V on a 5 V coil and 12 A through the contact: W_RATING, still simulates
     let c = net(&[
         ("VC", "vdc", &["c", "0"], r#"{"v":12}"#),

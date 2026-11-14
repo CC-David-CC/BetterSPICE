@@ -54,7 +54,7 @@ test('the generic-fallback notice names the device and the vendor model', () => 
   const part = { id: 'U2', type: 'opamp', p: { modelId: 'abc', model: 'LM358' } };
   const d = genericNotice(part, nounOf('opamp', 'Op-amp'));
   assert.equal(d.code, W_LIVE_GENERIC);
-  assert.equal(d.message, 'U2: the live view uses a generic op-amp; Simulate uses the vendor model LM358.');
+  assert.equal(d.message, 'U2: the live view uses a generic op-amp. Simulate uses the vendor model LM358.');
   assert.equal(nounOf('npn', 'NPN transistor'), 'NPN transistor');
   assert.equal(nounOf('diode', 'Diode'), 'diode');
   const s = noticeSummary([d, retiredNotice(part, 'x', retired.gone, false)]);

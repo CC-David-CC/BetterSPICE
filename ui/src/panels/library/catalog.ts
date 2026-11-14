@@ -235,9 +235,9 @@ export function simulateRuns(m: { pspice?: boolean }, fitted = true): string {
   const same = fitted ? 'uses the fitted model too' : 'leaves it out too';
   if (m.pspice) {
     const a = pspiceAvailable();
-    return a === true ? 'Simulate runs the vendor model in PSpice' : a === false ? `Simulate ${same} (PSpice is not available here)` : `in the browser Simulate ${same}; the desktop app runs the vendor model in PSpice`;
+    return a === true ? 'Simulate runs the vendor model in PSpice' : a === false ? `Simulate ${same} (PSpice is not available here)` : `in the browser Simulate ${same}, and the desktop app runs the vendor model in PSpice`;
   }
-  return isDesktop() ? 'Simulate runs the vendor model in ngspice' : `in the browser Simulate ${same}; the desktop app runs the vendor model in ngspice`;
+  return isDesktop() ? 'Simulate runs the vendor model in ngspice' : `in the browser Simulate ${same}, and the desktop app runs the vendor model in ngspice`;
 }
 /** The Needs-PSpice badge text: says when PSpice is missing here. */
 export function pspiceBadge(): string { return pspiceAvailable() === true ? 'Needs PSpice' : 'Needs PSpice · not found'; }

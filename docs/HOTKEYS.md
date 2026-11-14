@@ -25,23 +25,24 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+S` | Save | editor | File |
 | `Ctrl+Shift+S` | Save as… | editor | File |
 | `Ctrl+Shift+Z` | Redo | editor | Edit |
-| `Ctrl+V` | Paste at the mouse (system clipboard fallback) | editor | Edit |
+| `Ctrl+V` | Paste | editor | Edit |
 | `Ctrl+X` | Cut | editor | Edit |
 | `Ctrl+Y` | Redo | editor | Edit |
 | `Ctrl+Z` | Undo | editor | Edit |
 | `D` | Diode | editor | Place |
 | `Del` | Delete | editor | Edit |
 | `Double-click net label` | Rename net | editor |  |
-| `Double-click power flag, global label or sheet port` | Rename it | editor |  |
-| `Double-click text note` | Edit the text in place (Enter new line, Ctrl+Enter or click away to finish, Esc cancels) | editor |  |
 | `Double-click part` | Assign model | editor |  |
-| `Double-click sheet` | Open sheet | editor |  |
+| `Double-click power flag, global label or sheet port` | Rename it | editor |  |
 | `Double-click probe tag` | Name the probe | editor |  |
+| `Double-click sheet` | Open sheet | editor |  |
+| `Double-click text note` | Edit the text in place (Enter new line, Ctrl+Enter or click away to finish, Esc cancels) | editor |  |
 | `Double-click value label` | Edit value | editor |  |
 | `Drag from a pin` | Draw a wire | editor |  |
 | `Esc` | Select tool | editor | Place |
 | `F` | Zoom to fit | editor | View |
 | `G` | Ground | editor | Place |
+| `Hold Space + drag` | Pan (a tap that panned does not rotate) | editor |  |
 | `I` | Current source | editor | Place |
 | `J` | JFET | editor | Place |
 | `K` | Relay | editor | Place |
@@ -58,19 +59,18 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `S` | Switch | editor | Place |
 | `Shift+D` | LED | editor | Place |
 | `Shift+E` | Bus entry | editor | Place |
-| `Shift+F` | Place fuse | editor |  |
+| `Shift+F` | Fuse | editor | Place |
 | `Shift+G` | Power flag | editor | Place |
-| `Shift+K` | Place latching relay | editor |  |
+| `Shift+K` | Latching relay | editor | Place |
 | `Shift+L` | Line | editor | Place |
 | `Shift+M` | P-channel MOSFET | editor | Place |
 | `Shift+N` | Global label | editor | Place |
 | `Shift+P` | Meter probe (shows its value on the schematic) | editor | Place |
 | `Shift+Q` | PNP transistor | editor | Place |
 | `Shift+R` | Rectangle | editor | Place |
+| `Shift+Space` | Rotate counter-clockwise | editor | Edit |
 | `Shift+W` | Bus | editor | Place |
 | `Space` | Rotate | editor | Edit |
-| `Shift+Space` | Rotate counter-clockwise | editor | Edit |
-| `Hold Space + drag` | Pan (a tap that panned does not rotate) | editor |  |
 | `T` | Text | editor | Place |
 | `U` | Op-amp | editor | Place |
 | `V` | DC voltage source | editor | Place |
@@ -78,8 +78,8 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Wheel` | Zoom at cursor | editor |  |
 | `X` | Subcircuit / IC | editor | Place |
 | `Ctrl+E` | Rotate / mirror the part being placed (Shift+Space: counter-clockwise) | editor · placing |  |
-| `Space` | Rotate / mirror the part being placed (Shift+Space: counter-clockwise) | editor · placing |  |
 | `Same part key` | Rotate the part being placed (another part key switches to that part) | editor · placing |  |
+| `Space` | Rotate / mirror the part being placed (Shift+Space: counter-clockwise) | editor · placing |  |
 | `Tab` | Next ground domain: main, ISO1, …, a new one | editor · placing a ground |  |
 | `Shift+click` | Probe against GND (on an isolated side the probe reads against its own ground) | editor · probe tool |  |
 | `Arrow keys` | Nudge selection 1 grid (Shift: 5) | editor · selection |  |
@@ -101,8 +101,8 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Alt+7` | Activity | shell | View |
 | `Alt+8` | Modules | shell | View |
 | `Alt+A` | Pulse source | shell | Place |
-| `Alt+E` | Energy view | shell | View |
 | `Alt+C` | Circle | shell | Place |
+| `Alt+E` | Energy view | shell | View |
 | `Alt+G` | Gates and inverters | shell | Place |
 | `Alt+L` | Classic 74xx / 4000 packages | shell | Place |
 | `Alt+M` | DC motors, fans, vibration motors | shell | Place |
@@ -115,7 +115,6 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+3` | Split view | shell | View |
 | `Ctrl+Alt+B` | Symbol editor… | shell | Tools |
 | `Ctrl+Alt+H` | About BetterSPICE | shell | Help |
-| `Ctrl+Alt+I` | Simulate an AI agent session (demo) | shell | Tools |
 | `Ctrl+Alt+L` | Clear activity log | shell | Tools |
 | `Ctrl+Alt+M` | My parts (library) | shell | Tools |
 | `Ctrl+Alt+N` | Export SPICE netlist… | shell | File |
@@ -123,7 +122,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+F5` | Run last analysis again | shell | Analysis |
 | `Ctrl+F6` | Next pane (library, canvas, inspector, dock) | shell | View |
 | `Ctrl+G` | Create module from selection… | shell | Edit |
-| `Ctrl+I` | Import KiCad / EasyEDA Pro… | shell | File |
+| `Ctrl+I` | Import KiCad / EasyEDA / LTspice… | shell | File |
 | `Ctrl+J` | Hide dock (scope and panels) | shell | View |
 | `Ctrl+K` | Command palette | shell | View |
 | `Ctrl+M` | Assign model… | shell | Edit |
@@ -156,6 +155,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Shift+F5` | Transient (.tran) | shell | Analysis |
 | `Shift+F7` | Parameter step (.step) | shell | Analysis |
 | `Shift+F8` | FFT | shell | Analysis |
+| `Shift+F9` | Tolerance (Monte Carlo, worst case) | shell | Analysis |
 | `Shift+H` | Test points | shell | Place |
 | `Shift+O` | Optocouplers | shell | Place |
 | `Shift+Y` | Oscillator modules (XO, TCXO, VCXO, MEMS) | shell | Place |

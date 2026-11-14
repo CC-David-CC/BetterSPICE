@@ -92,7 +92,7 @@ fn isrc_open() {
 fn param_out_of_range() {
     let d = err(net_unchecked(&[("V1", "vdc", &["a", "0"], "{}"), ("R1", "res", &["a", "0"], r#"{"r":-5}"#)]));
     let x = find(&d, codes::E_PARAM);
-    assert_eq!(x.message, "R1 parameter r = -5 is out of range; allowed > 0.");
+    assert_eq!(x.message, "R1 parameter r = -5 is out of range. Allowed values: > 0.");
     assert_eq!(x.parts, vec!["R1"]);
 }
 
@@ -110,7 +110,7 @@ fn model_unknown_type_and_pin_count() {
     assert!(x.message.contains("X1") && x.message.contains("flux_capacitor"));
     let d = err(net_unchecked(&[("V1", "vdc", &["a", "0"], "{}"), ("R1", "res", &["a", "0", "b"], "{}")]));
     let x = find(&d, codes::E_MODEL);
-    assert_eq!(x.message, "R1 (res) has 3 pins; this type needs 2.");
+    assert_eq!(x.message, "R1 (res) has 3 pins. This type needs 2.");
 }
 
 #[test]

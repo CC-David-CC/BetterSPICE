@@ -196,29 +196,29 @@ const core = (o: Record<string, any>) => ({ k: 0.99, ae: 25e-6, le: 0.035, mur: 
 export const TEMPLATES: Template[] = [
   { id: 'two', name: 'Two windings 1:1', note: 'the default: a primary and a secondary of 20 turns',
     windings: clone(DEFAULT_WINDINGS), params: core({ lp: 1e-3, k: 0.999 }) },
-  { id: 'flyback', name: 'Flyback', note: 'primary 24 turns, 6-turn output and a 5-turn bias winding; a gapped core stores the energy (Lp 100 uH)',
+  { id: 'flyback', name: 'Flyback', note: 'primary 24 turns, 6-turn output and a 5-turn bias winding. A gapped core stores the energy (Lp 100 uH)',
     windings: [
       { name: 'Pri', pins: ['P1', 'P2'], turns: [24], side: 'l', llk: 1e-6, r: 0.05 },
       { name: 'Sec', pins: ['S1', 'S2'], turns: [6], side: 'r', r: 0.01 },
       { name: 'Aux', pins: ['A1', 'A2'], turns: [5], side: 'r', r: 0.1 },
     ], params: core({ lp: 100e-6, k: 0.985, lg: 0.3e-3, bsat: 0.32 }) },
-  { id: 'forward', name: 'Forward with reset winding', note: 'primary and reset winding of 20 turns each (bifilar), 10-turn output; magnetising inductance 2 mH',
+  { id: 'forward', name: 'Forward with reset winding', note: 'primary and reset winding of 20 turns each (bifilar), 10-turn output, magnetising inductance 2 mH',
     windings: [
       { name: 'Pri', pins: ['P1', 'P2'], turns: [20], side: 'l', llk: 0.5e-6, r: 0.04 },
       { name: 'Reset', pins: ['R1', 'R2'], turns: [20], side: 'l', r: 0.04 },
       { name: 'Sec', pins: ['S1', 'S2'], turns: [10], side: 'r', r: 0.02 },
     ], params: core({ lp: 2e-3, k: 0.995, cw: 0 }) },
-  { id: 'pushpull', name: 'Push-pull, centre-tapped', note: 'centre-tapped primary 10 + 10 turns, centre-tapped secondary 20 + 20 turns; Lp 400 uH',
+  { id: 'pushpull', name: 'Push-pull, centre-tapped', note: 'centre-tapped primary 10 + 10 turns, centre-tapped secondary 20 + 20 turns, Lp 400 uH',
     windings: [
       { name: 'Pri', pins: ['PA', 'PC', 'PB'], turns: [10, 10], side: 'l', r: 0.02 },
       { name: 'Sec', pins: ['SA', 'SC', 'SB'], turns: [20, 20], side: 'r', r: 0.08 },
     ], params: core({ lp: 400e-6, k: 0.995, ae: 60e-6, le: 0.05 }) },
-  { id: 'halfbridge', name: 'Half bridge', note: 'single 24-turn primary, centre-tapped secondary 6 + 6 turns; Lp 600 uH',
+  { id: 'halfbridge', name: 'Half bridge', note: 'single 24-turn primary, centre-tapped secondary 6 + 6 turns, Lp 600 uH',
     windings: [
       { name: 'Pri', pins: ['P1', 'P2'], turns: [24], side: 'l', r: 0.05 },
       { name: 'Sec', pins: ['SA', 'SC', 'SB'], turns: [6, 6], side: 'r', r: 0.01 },
     ], params: core({ lp: 600e-6, k: 0.995, ae: 50e-6, le: 0.045 }) },
-  { id: 'fullbridge', name: 'Full bridge', note: 'single 20-turn primary, centre-tapped secondary 5 + 5 turns; Lp 500 uH',
+  { id: 'fullbridge', name: 'Full bridge', note: 'single 20-turn primary, centre-tapped secondary 5 + 5 turns, Lp 500 uH',
     windings: [
       { name: 'Pri', pins: ['P1', 'P2'], turns: [20], side: 'l', r: 0.04 },
       { name: 'Sec', pins: ['SA', 'SC', 'SB'], turns: [5, 5], side: 'r', r: 0.01 },

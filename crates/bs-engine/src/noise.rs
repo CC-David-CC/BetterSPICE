@@ -261,7 +261,7 @@ pub fn noise(c: &Circuit, output: &str, source: &str, f_start: f64, f_stop: f64,
     let want = (f_stop / f_start).cr_log10() * ppd.max(1) as f64;
     if !(want <= MAX_NOISE_POINTS as f64) {
         return Err(bad(
-            format!("A noise sweep from {f_start} to {f_stop} Hz at {ppd} points per decade has about {want:.0} points; the limit is {MAX_NOISE_POINTS}."),
+            format!("A noise sweep from {f_start} to {f_stop} Hz at {ppd} points per decade has about {want:.0} points. The limit is {MAX_NOISE_POINTS}."),
             "Narrow the frequency range or lower the points per decade.",
         ));
     }

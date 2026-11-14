@@ -749,6 +749,8 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .insp-live-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 14px; margin: 0; padding: 0 12px 8px; }
 .insp-live-g div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; font-size: 12px; }
 .insp-live-g dt { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a long name ("Junction temperature (°C)") takes the whole row, so it is not cut off */
+.insp-live-g div.wide { grid-column: 1 / -1; }
 .insp-live-g dd { margin: 0; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Measurements header: how often the readouts change */
 .meas-h-r { display: inline-flex; align-items: center; gap: 10px; }

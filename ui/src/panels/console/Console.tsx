@@ -44,7 +44,7 @@ function SendBar({ ids }: { ids: string[] }) {
       {ids.length > 1
         ? <select class="input" aria-label="Send to" value={to} onChange={e => { target.value = (e.currentTarget as HTMLSelectElement).value; }}>{ids.map(id => <option key={id} value={id}>{id}</option>)}</select>
         : <span class="con-to">{to}</span>}
-      <input class="input" aria-label={`Text to send through ${to}`} placeholder={`Type text for ${to} to send on TXD; Enter sends it with its line ending`} spellcheck={false}
+      <input class="input" aria-label={`Text to send through ${to}`} placeholder={`Type text for ${to} to send on TXD. Enter sends it with its line ending`} spellcheck={false}
         value={draft.value} onInput={e => { draft.value = (e.currentTarget as HTMLInputElement).value; }} />
       <button class="btn2" type="submit" disabled={!draft.value}>Send</button>
     </form>

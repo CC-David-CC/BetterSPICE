@@ -45,7 +45,7 @@ export class Minimap {
     this.el.setAttribute('aria-label', 'Sheet overview');
     this.canvas = document.createElement('canvas');
     this.canvas.setAttribute('role', 'img');
-    this.canvas.setAttribute('aria-label', 'Overview of the whole sheet; click to move the view');
+    this.canvas.setAttribute('aria-label', 'Overview of the whole sheet, click to move the view');
     const bar = document.createElement('div'); bar.className = 'bar';
     this.info = document.createElement('span');
     const hide = document.createElement('button'); hide.textContent = 'Hide'; hide.title = 'Hide the overview';

@@ -107,6 +107,11 @@ export function valueText(part: BscPart): string {
   const p = part.p || {};
   const model = p.model ?? (part as any).model;
   if (typeof model === 'string' && model) return model;
+  // a POLY controlled source (engine devices/poly.rs) runs its coefficients, not the plain gain: show that, not the unused gain
+  if (/^(vcvs|vccs|ccvs|cccs)$/.test(part.type) && String(p.poly ?? '').trim()) {
+    const n = /^poly(\d)$/.exec(part.variant ?? '');
+    return n ? `POLY(${n[1]})` : 'POLY';
+  }
   switch (part.type) {
     case 'res': return engv(p.r ?? 1000, 'Ω');
     case 'cap': return engv(p.c ?? 1e-6, 'F');

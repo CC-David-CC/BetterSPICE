@@ -474,7 +474,7 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
     let mk = |msg: String, fix: &str| Diag::error(codes::E_PARAM, format!("{} {}.", p.id, msg), fix.to_string()).with_parts([p.id.clone()]).with_at(at);
     if let Some(c) = p.str("core") {
         if !matches!(c.trim().to_ascii_lowercase().as_str(), "" | "lp" | "al" | "geom") {
-            out.push(mk(format!("parameter core = {c} is unknown; allowed lp, al, geom"), &format!("Set {} core to lp (enter Lp), al (inductance factor) or geom (core geometry and gap).", p.id)));
+            out.push(mk(format!("parameter core = {c} is unknown. Allowed values: lp, al, geom"), &format!("Set {} core to lp (enter Lp), al (inductance factor) or geom (core geometry and gap).", p.id)));
         }
     }
     match Model::from_part(p) {
@@ -518,7 +518,7 @@ pub struct XfmrWdg {
 impl XfmrWdg {
     pub fn new(p: &Part) -> Result<XfmrWdg, Diag> {
         let m = Model::from_part(p).map_err(|e| {
-            Diag::error(codes::E_PARAM, format!("{} {}.", p.id, e.join("; ")), format!("Fix the windings or the core settings of {}.", p.id)).with_parts([p.id.clone()]).with_at(p.pins.first().copied())
+            Diag::error(codes::E_PARAM, format!("{} {}.", p.id, e.join(", ")), format!("Fix the windings or the core settings of {}.", p.id)).with_parts([p.id.clone()]).with_at(p.pins.first().copied())
         })?;
         if m.npins != p.nets.len() {
             return Err(Diag::error(

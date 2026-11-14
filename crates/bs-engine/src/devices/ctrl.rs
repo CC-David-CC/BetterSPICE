@@ -492,7 +492,7 @@ impl Ctrl {
         self.diags.push(
             Diag::warning(
                 codes::E_SCRIPT,
-                format!("{}: {} {} does not exist; the block has {}.", self.id, what, ch, n),
+                format!("{}: {} {} does not exist. The block has {}.", self.id, what, ch, n),
                 format!("Use {} 0 to {} or raise the count of {}.", what, n.saturating_sub(1), self.id),
             )
             .with_parts([self.id.clone()])
@@ -588,7 +588,7 @@ impl Ctrl {
                                 self.diags.push(
                                     Diag::warning(
                                         codes::E_SCRIPT,
-                                        format!("{}: adc_config trigger \"{tr}\" is unknown; use \"pwmN_start\", \"pwmN_mid\" or \"pwmN_end\".", self.id),
+                                        format!("{}: adc_config trigger \"{tr}\" is unknown. Use \"pwmN_start\", \"pwmN_mid\" or \"pwmN_end\".", self.id),
                                         format!("Fix the trigger of adc_config in {}.", self.id),
                                     )
                                     .with_parts([self.id.clone()])

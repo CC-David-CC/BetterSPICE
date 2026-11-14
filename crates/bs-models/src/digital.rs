@@ -1522,7 +1522,7 @@ fn finish_scope(sc: Scope, analog: &BTreeSet<String>, first_u: Option<usize>, ou
         if !analog.contains(&r) && supply_default(&r).is_none() {
             // read but driven by nothing: PSpice treats it as X; hold it low
             lines.push((format!("rbsi{stage} {r} 0 1e6"), k0));
-            out.notes.push((k0, format!("Digital node `{r}` is read but driven by nothing; held low."), r.clone()));
+            out.notes.push((k0, format!("Digital node `{r}` is read but driven by nothing. Held low."), r.clone()));
         }
         resolve.insert(r.clone(), net);
     }

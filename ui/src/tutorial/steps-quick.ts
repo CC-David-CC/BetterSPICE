@@ -21,7 +21,7 @@ let wiresAtEnter = 0;
 export const QUICK: Step[] = [
   {
     id: 'q-library', title: 'Find parts in the library',
-    body: 'Every part starts here. Open a category and click a tile, or type in the search box to look through <b>{models}</b> models. Press <kbd>/</kbd> to jump to the search from anywhere.',
+    body: 'Every part starts here. Open a category and click a tile, or type in the search box to look through <b>{models}</b> models. Press {key:tools.search} to jump to the search from anywhere.',
     targets: [{ sel: 'aside.lib', pad: 0 }], anchor: { sel: '#lib-search' }, side: 'r',
     enter: () => openPane('lib'),
   },
@@ -32,7 +32,7 @@ export const QUICK: Step[] = [
     enter: () => { C.tool.value = { kind: 'select' }; },
     tryIt: {
       wait: 'Press {key:place.res}, then click the dashed spot on the sheet.',
-      done: '<b>R1</b> is on the sheet, 1 k&#937; by default. Placing stays on until you press <kbd>Esc</kbd>; the tour has put the tool away for you.',
+      done: '<b>R1</b> is on the sheet, 1 k&#937; by default. Placing stays on until you press <kbd>Esc</kbd>. The tour has put the tool away for you.',
       check: () => { const ok = !!partOf('res'); if (ok && C.tool.peek().kind === 'place') C.tool.value = { kind: 'select' }; return ok; },
       doIt: () => { C.applyOps({ op: 'add', part: { type: 'res', at: R_AT } }, 'user', { summary: 'Placed a resistor (tour)' }); },
       cues: () => [{ type: 'spot', grid: R_BOX, label: 'Click here' }],
@@ -82,12 +82,12 @@ export const QUICK: Step[] = [
   },
   {
     id: 'q-run', title: 'Run it and read the scope',
-    body: '<b>Run</b> starts and pauses the live simulation ({key:sim.toggle}). <b>Timebase</b> sets how fast simulated time passes; <kbd>1</kbd> to <kbd>4</kbd> pick a speed. The scope draws what your probes see, as it happens.',
+    body: '<b>Run</b> starts and pauses the live simulation ({key:sim.toggle}). <b>Timebase</b> sets how fast simulated time passes, and {key:sim.speed1000} to {key:sim.speed1} pick a speed. The scope draws what your probes see, as it happens.',
     targets: [{ sel: 'button.run', up: 1, pad: 3, live: true }, { sel: '.speedgrp[aria-label="Simulation speed"]', pad: 3, live: true }, { sel: '.dock-body', up: 1, pad: 0 }], side: 'b', anchor: { sel: 'button.run' },
     enter: () => { ensureProbes(); openPane('dock'); S.pause(); },
     tryIt: {
       wait: 'Press <b>Run</b> in the toolbar, or {key:sim.toggle}.',
-      done: 'It is running. Press <kbd>3</kbd> to make circuit time pass faster or <kbd>1</kbd> to make it slower, and watch the scope change.',
+      done: 'It is running. Press {key:sim.speed10} to make circuit time pass faster or {key:sim.speed1000} to make it slower, and watch the scope change.',
       check: () => S.running.value,
       doIt: () => S.play(),
     },
@@ -106,7 +106,7 @@ export const QUICK: Step[] = [
   },
   {
     id: 'q-help', title: 'Come back any time',
-    body: 'Both tours live under <b>Help</b>. <b>Quick intro</b> is this two-minute one; <b>Full tour</b> goes through every part of the app and remembers the chapter you reached. The command palette finds them too: {key:palette}, then type <b>tour</b>.',
+    body: 'Both tours live under <b>Help</b>. <b>Quick intro</b> is this two-minute one. <b>Full tour</b> goes through every part of the app and remembers the chapter you reached. The command palette finds them too: {key:palette}, then type <b>tour</b>.',
     targets: [{ sel: '.drop[aria-label="Help"]', pad: 4 }, { sel: '.mbtn[data-menu="Help"]', pad: 2 }], side: 'b', anchor: { sel: '.mbtn[data-menu="Help"]' },
     allow: { menu: 'Help' },
     enter: () => { openMenu.value = 'Help'; },

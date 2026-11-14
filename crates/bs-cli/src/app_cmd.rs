@@ -433,7 +433,7 @@ pub fn parse_tool_args(tool: &str, toks: &[String], g: &mut Global, ctx: &mut Ct
                     let mut known: Vec<String> = props.keys().map(|k| format!("--{}", flag_name(k))).collect();
                     known.sort();
                     let list = if known.is_empty() { "it takes no options".to_string() } else { format!("options: {}", known.join(", ")) };
-                    return Err(format!("unknown option `{t}` for `{cmd}` ({list}); `bspice app {cmd} --help` lists them"));
+                    return Err(format!("unknown option `{t}` for `{cmd}` ({list}). `bspice app {cmd} --help` lists them"));
                 };
                 let kind = kind_of(&props[&key]);
                 let flag = format!("--{}", flag_name(&key));
@@ -465,7 +465,7 @@ pub fn parse_tool_args(tool: &str, toks: &[String], g: &mut Global, ctx: &mut Ct
         }
         let Some(key) = pos_spec.get(pos_i).map(|k| k.to_string()) else {
             let what = if pos_spec.is_empty() { "no words without an option".to_string() } else { format!("at most {} word(s) without an option ({})", pos_spec.len(), pos_spec.join(", ")) };
-            return Err(format!("`{cmd}` takes {what}; got `{t}`"));
+            return Err(format!("`{cmd}` takes {what}. Got `{t}`"));
         };
         let kind = kind_of(&props[&key]);
         let prev = args.remove(&key);
@@ -480,7 +480,7 @@ pub fn parse_tool_args(tool: &str, toks: &[String], g: &mut Global, ctx: &mut Ct
         for r in &required {
             if !args.contains_key(r) {
                 let as_pos = if pos_spec.contains(&r.as_str()) { format!(" (or as the word <{r}>)") } else { String::new() };
-                return Err(format!("`{cmd}` needs --{}{as_pos}; `bspice app {cmd} --help` shows the usage", flag_name(r)));
+                return Err(format!("`{cmd}` needs --{}{as_pos}. `bspice app {cmd} --help` shows the usage", flag_name(r)));
             }
         }
     }
@@ -493,7 +493,7 @@ pub fn parse(argv: &[String], g: &mut Global, ctx: &mut Ctx) -> Result<Cmd, Stri
     while i < argv.len() && split_flag(&argv[i]).is_some() {
         match global(argv, i, g)? {
             Some(n) => i = n,
-            None => return Err(format!("unknown option `{}` before the command; options of a command go after its name", argv[i])),
+            None => return Err(format!("unknown option `{}` before the command. Options of a command go after its name", argv[i])),
         }
     }
     let Some(cmd) = argv.get(i).cloned() else {
@@ -506,14 +506,14 @@ pub fn parse(argv: &[String], g: &mut Global, ctx: &mut Ctx) -> Result<Cmd, Stri
         "status" | "tools" => {
             let (_, pos) = simple_opts(&cmd, rest, g, &[], &[])?;
             if let Some(p) = pos.first() {
-                return Err(format!("`{cmd}` takes no words; got `{p}`"));
+                return Err(format!("`{cmd}` takes no words. Got `{p}`"));
             }
             Ok(if g.help { Cmd::Help(cmd) } else if cmd == "status" { Cmd::Status } else { Cmd::Tools })
         }
         "watch" => {
             let (m, pos) = simple_opts(&cmd, rest, g, &["interval", "count", "seconds"], &[])?;
             if let Some(p) = pos.first() {
-                return Err(format!("`watch` takes no words; got `{p}`"));
+                return Err(format!("`watch` takes no words. Got `{p}`"));
             }
             if g.help {
                 return Ok(Cmd::Help(cmd));
@@ -531,7 +531,7 @@ pub fn parse(argv: &[String], g: &mut Global, ctx: &mut Ctx) -> Result<Cmd, Stri
                 return Ok(Cmd::Help(cmd));
             }
             if pos.len() > 1 {
-                return Err(format!("`batch` takes one file (or - for stdin); got {}", pos.join(" ")));
+                return Err(format!("`batch` takes one file (or - for stdin). Got {}", pos.join(" ")));
             }
             Ok(Cmd::Batch { src: pos.first().cloned().unwrap_or_else(|| "-".into()), keep_going: m.get("keep-going").and_then(|v| v.as_bool()).unwrap_or(false) })
         }
@@ -543,9 +543,9 @@ pub fn parse(argv: &[String], g: &mut Global, ctx: &mut Ctx) -> Result<Cmd, Stri
             let (m, pos) = simple_opts(&cmd, rest, g, &["json"], &[])?;
             let Some(name) = pos.first() else { return Err("`call` needs a tool name: bspice app call <tool> --json '{...}'".into()) };
             if pos.len() > 1 {
-                return Err(format!("`call` takes one tool name; got {}", pos.join(" ")));
+                return Err(format!("`call` takes one tool name. Got {}", pos.join(" ")));
             }
-            let tool = resolve(name).ok_or_else(|| format!("unknown tool `{name}`; `bspice app tools` lists them"))?;
+            let tool = resolve(name).ok_or_else(|| format!("unknown tool `{name}`. `bspice app tools` lists them"))?;
             let args = match m.get("json").and_then(|v| v.as_str()) {
                 None => json!({}),
                 Some(raw) => {
@@ -560,7 +560,7 @@ pub fn parse(argv: &[String], g: &mut Global, ctx: &mut Ctx) -> Result<Cmd, Stri
         }
         other => {
             let Some(tool) = resolve(other) else {
-                return Err(format!("unknown command `{other}`; `bspice app help` lists the commands"));
+                return Err(format!("unknown command `{other}`. `bspice app help` lists the commands"));
             };
             if wants_help {
                 g.help = true;
@@ -615,7 +615,7 @@ pub fn split_words(line: &str) -> Result<Vec<String>, String> {
 const GLOBAL_HELP: &str = "Global options (before or after the command):
   --port <n>        control-API port (default BSPICE_PORT, else 47800)
   --headless        work on files only, never the window (as BSPICE_HEADLESS=1)
-  --file <f.bsc>    open this circuit headless first; implies --headless, edits are saved to it
+  --file <f.bsc>    open this circuit headless first (implies --headless), edits are saved to it
   --scratch         a headless quick run only you read: no drawing check (the window is always checked)
   --pretty          indented JSON
   -o, --output <f>  write the result to a file (screenshot: the PNG) and print {written, bytes}
@@ -686,7 +686,7 @@ pub fn command_help(tool: &str) -> String {
             }
         }
     }
-    s.push_str(&format!("\nThe arguments are those of the MCP tool `{tool}`; `bspice app call {tool} --json '{{...}}'` takes them as one JSON object.\n\n{GLOBAL_HELP}\n\n{EXIT_HELP}"));
+    s.push_str(&format!("\nThe arguments are those of the MCP tool `{tool}`. `bspice app call {tool} --json '{{...}}'` takes them as one JSON object.\n\n{GLOBAL_HELP}\n\n{EXIT_HELP}"));
     s
 }
 
@@ -706,7 +706,7 @@ fn builtin_help(cmd: &str) -> Option<String> {
 pub fn overview() -> String {
     let mut s = String::from("bspice app: drive the running BetterSPICE window from the command line (or work on .bsc files headless)\n\nUSAGE\n  bspice app <command> [words] [options]\n  bspice app <command> --help\n\nCommands:\n");
     let mut rows: Vec<(String, String)> = vec![
-        ("status".into(), "Is the window reachable; mode, app version, open circuit.".into()),
+        ("status".into(), "Whether the window is reachable, with mode, app version and open circuit.".into()),
         ("tools".into(), "Every tool with its argument schema (JSON).".into()),
         ("call <tool> --json {...}".into(), "Call any tool with JSON arguments.".into()),
         ("watch".into(), "Stream the window's events as JSON lines.".into()),
@@ -720,7 +720,7 @@ pub fn overview() -> String {
     for (l, r) in rows {
         s.push_str(&format!("  {l:w$}{r}\n"));
     }
-    s.push_str(&format!("\nEvery tool command takes its MCP tool's arguments as --flags (camelCase as kebab-case: --max-step), points as\n--at x,y, lists by repeating the flag or as words, objects as JSON, @file or - (stdin).\n\n{GLOBAL_HELP}\n\n{EXIT_HELP}\n\nWith the window reachable every command runs there and the user sees it (\"mode\": \"app\"); with nothing on the\nport it runs headless on files (\"mode\": \"headless\"). If BetterSPICE runs but cannot be reached (a stale token,\nno window on the relay), edits are refused with the reason (exit 4) instead of going to a file nobody sees.
+    s.push_str(&format!("\nEvery tool command takes its MCP tool's arguments as --flags (camelCase as kebab-case: --max-step), points as\n--at x,y, lists by repeating the flag or as words, objects as JSON, @file or - (stdin).\n\n{GLOBAL_HELP}\n\n{EXIT_HELP}\n\nWith the window reachable every command runs there and the user sees it (\"mode\": \"app\"). With nothing on the\nport it runs headless on files (\"mode\": \"headless\"). If BetterSPICE runs but cannot be reached (a stale token,\nno window on the relay), edits are refused with the reason (exit 4) instead of going to a file nobody sees.
 
 Drawing for the user: everything the user sees (the window, a file saved or opened for them) is drawn with
 library symbols, real parts, wires between neighbouring parts (net labels only for long runs, buses and rails),
@@ -843,7 +843,7 @@ pub fn run(argv: &[String]) -> ExitCode {
                     println!("{t}");
                     ExitCode::SUCCESS
                 }
-                None => usage_err(&format!("unknown command `{c}`; `bspice app help` lists the commands")),
+                None => usage_err(&format!("unknown command `{c}`. `bspice app help` lists the commands")),
             }
         }
         Cmd::Tools => {

@@ -108,27 +108,27 @@ fn out_of_range_names_field_and_range() {
 #[test]
 fn min_greater_than_typ() {
     let e = errors(&with(LDO, r#""min": 3.25, "typ": 3.3"#, r#""min": 3.35, "typ": 3.3"#));
-    assert_eq!(e, vec!["electrical.vout: min 3.35 V is greater than typ 3.3 V; expected min ≤ typ ≤ max"]);
+    assert_eq!(e, vec!["electrical.vout: min 3.35 V is greater than typ 3.3 V. Expected min ≤ typ ≤ max"]);
 }
 
 #[test]
 fn wrong_unit() {
     let e = errors(&with(LDO, r#""vdo": { "typ": 0.25, "unit": "V" }"#, r#""vdo": { "typ": 0.25, "unit": "mV" }"#));
-    assert_eq!(e, vec![r#"electrical.vdo.unit: "mV" does not match the template unit "V"; store values in SI base units"#]);
+    assert_eq!(e, vec![r#"electrical.vdo.unit: "mV" does not match the template unit "V". Store values in SI base units"#]);
 }
 
 #[test]
 fn missing_required() {
     let e = errors(&with(LDO, r#""vdo": { "typ": 0.25, "unit": "V" },"#, ""));
-    assert_eq!(e, vec!["electrical.vdo: missing; required by regulator.ldo for simulation (Dropout voltage, V_DO)"]);
+    assert_eq!(e, vec!["electrical.vdo: missing. Required by regulator.ldo for simulation (Dropout voltage, V_DO)"]);
 }
 
 #[test]
 fn unknown_kind_and_version() {
     let e = errors(&with(LDO, "regulator.ldo", "regulator.ld0"));
-    assert!(e[0].starts_with(r#"kind: "regulator.ld0" is not a known kind; expected one of "#), "{:?}", e);
+    assert!(e[0].starts_with(r#"kind: "regulator.ld0" is not a known kind. Expected one of "#), "{:?}", e);
     let e = errors(&with(LDO, r#""bspart": "1.0""#, r#""bspart": "2.0""#));
-    assert_eq!(e, vec![r#"bspart: version "2.0" is not supported; this reader handles 1.x"#]);
+    assert_eq!(e, vec![r#"bspart: version "2.0" is not supported. This reader handles 1.x"#]);
 }
 
 #[test]
@@ -136,14 +136,14 @@ fn duplicate_pin_and_bad_live_pin() {
     let e = errors(&with(LDO, r#"{"number":"3","name":"OUT""#, r#"{"number":"2","name":"OUT""#));
     assert_eq!(e, vec![r#"package.pins[2].number: "2" is used twice"#]);
     let src = with(LDO, r#""noise": { "psrr": 65 }"#, r#""noise": { "psrr": 65 }, "model": { "live": { "device": "reg", "pins": { "out": "6" } } }"#);
-    assert_eq!(errors(&src), vec![r#"model.live.pins.out: package pin "6" does not exist; package pins are 1, 2, 3"#]);
+    assert_eq!(errors(&src), vec![r#"model.live.pins.out: package pin "6" does not exist. Package pins are 1, 2, 3"#]);
 }
 
 #[test]
 fn unsorted_curve() {
     let src = with(LDO, r#""noise": { "psrr": 65 }"#,
         r#""noise": { "psrr": 65 }, "curves": { "psrr": { "x_unit": "Hz", "y_unit": "dB", "points": [[100, 70], [1000, 65], [1000, 60]] } }"#);
-    assert_eq!(errors(&src), vec!["curves.psrr.points[2]: x 1000 Hz is not greater than the previous x 1000 Hz; points must be sorted by strictly increasing x"]);
+    assert_eq!(errors(&src), vec!["curves.psrr.points[2]: x 1000 Hz is not greater than the previous x 1000 Hz. Points must be sorted by strictly increasing x"]);
 }
 
 #[test]
@@ -151,7 +151,7 @@ fn unknown_key_is_warning_and_preserved() {
     let src = with(LDO, r#""noise": { "psrr": 65 }"#, r#""noise": { "psrr": 65 }, "x_custom": 1"#);
     let (p, w) = load_with_warnings(&src).unwrap();
     assert_eq!(w.len(), 1);
-    assert_eq!(w[0].message, "x_custom: unknown top-level key; kept but ignored");
+    assert_eq!(w[0].message, "x_custom: unknown top-level key. Kept but ignored");
     let back = serde_json::to_string(&p).unwrap();
     assert!(back.contains("x_custom"));
 }
@@ -239,7 +239,7 @@ fn symbol_valid_and_maps() {
 #[test]
 fn symbol_missing_pins() {
     let e = errors(&ldo_sym(r#""symbol": { "body": [-3, -2, 3, 2] }, "noise": { "psrr": 65 }"#));
-    assert_eq!(e, vec!["symbol.pins: missing; a symbol needs at least one pin"]);
+    assert_eq!(e, vec!["symbol.pins: missing. A symbol needs at least one pin"]);
 }
 
 #[test]
@@ -247,7 +247,7 @@ fn symbol_duplicate_number_and_off_grid() {
     let src = ldo_sym(&SYM.replace(r#""number": "2", "at": [0, 4]"#, r#""number": "1", "at": [0.5, 4]"#));
     let e = errors(&src);
     assert!(e.contains(&"symbol.pins[1] \"GND\".number: duplicate pin number \"1\" (also pins[0])".to_string()), "{:?}", e);
-    assert!(e.contains(&"symbol.pins[1] \"GND\".at: [0.5, 4] is off the 20 px grid; pin positions must be whole grid units".to_string()), "{:?}", e);
+    assert!(e.contains(&"symbol.pins[1] \"GND\".at: [0.5, 4] is off the 20 px grid. Pin positions must be whole grid units".to_string()), "{:?}", e);
 }
 
 #[test]
@@ -257,12 +257,12 @@ fn symbol_exact_messages() {
         .replace(r#""body": [-3, -2, 3, 2]"#, r#""id": "LM 5116", "body": [-3, -2, 3, 2], "graphics": [{ "kind": "rect", "at": [0, 0], "to": [1, 1], "fill": "solid" }, { "kind": "ellipse" }]"#));
     let e = errors(&src);
     for want in [
-        "symbol.id: \"LM 5116\" is not a valid symbol id; use lowercase letters, digits, \".\", \"_\" and \"-\" (e.g. \"lm5116\")",
-        "symbol.pins[2] \"OUT\".number: \"9\" is not a package pin; package pins are 1, 2, 3",
-        "symbol.pins[2] \"OUT\".at: [-5, -1] is already used by pins[0]; two pins cannot share a point",
-        "symbol.pins[2] \"OUT\".at: [-5, -1] is not on the right side of the body [-3,-2,3,2]; a right pin needs x ≥ 3 and -2 ≤ y ≤ 2",
-        "symbol.graphics[0].fill: \"solid\" is not allowed; symbols are outline only (fill \"none\")",
-        "symbol.graphics[1].kind: \"ellipse\" is not a graphic kind; use line, polyline, rect, circle, arc or text",
+        "symbol.id: \"LM 5116\" is not a valid symbol id. Use lowercase letters, digits, \".\", \"_\" and \"-\" (e.g. \"lm5116\")",
+        "symbol.pins[2] \"OUT\".number: \"9\" is not a package pin. Package pins are 1, 2, 3",
+        "symbol.pins[2] \"OUT\".at: [-5, -1] is already used by pins[0]. Two pins cannot share a point",
+        "symbol.pins[2] \"OUT\".at: [-5, -1] is not on the right side of the body [-3,-2,3,2]. A right pin needs x ≥ 3 and -2 ≤ y ≤ 2",
+        "symbol.graphics[0].fill: \"solid\" is not allowed. Symbols are outline only (fill \"none\")",
+        "symbol.graphics[1].kind: \"ellipse\" is not a graphic kind. Use line, polyline, rect, circle, arc or text",
     ] {
         assert!(e.contains(&want.to_string()), "missing {want}\n got {:?}", e);
     }
@@ -278,7 +278,7 @@ fn symbol_device_pin_not_on_symbol() {
     let p = load(&src).unwrap();
     let e = to_bsc_part(&p).unwrap_err().to_string();
     assert!(e.starts_with("symbol: device pin \"gnd\" of reg"), "{e}");
-    assert!(e.ends_with("is not on the symbol; give a package pin the function \"gnd\" or map it in model.live.pins"), "{e}");
+    assert!(e.ends_with("is not on the symbol. Give a package pin the function \"gnd\" or map it in model.live.pins"), "{e}");
 }
 
 /// Quick models with absurd datasheet numbers (0, negative, huge, tiny, text) must answer with a

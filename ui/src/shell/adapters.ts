@@ -692,7 +692,7 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[
   const want = (p.source ?? '').trim();
   // a source named in the setup must exist (it used to fall back to another source silently)
   const named = want ? d.parts.find(x => x.id === want) ?? d.parts.find(x => x.id.toLowerCase() === want.toLowerCase()) : undefined;
-  if (want && !named) throw new Error(`There is no part ${want} in this circuit to ${kind === 'ac' ? 'drive the AC sweep' : 'sweep'}; sources: ${sources.map(x => x.id).join(', ') || 'none'}. Fix the source in the setup (F6).`);
+  if (want && !named) throw new Error(`There is no part ${want} in this circuit to ${kind === 'ac' ? 'drive the AC sweep' : 'sweep'}. Sources: ${sources.map(x => x.id).join(', ') || 'none'}. Fix the source in the setup (F6).`);
   // the engine sweeps independent sources only (a battery model has no settable DC value)
   const sweepable = sources.filter(x => x.type !== 'battery');
   if (kind === 'dc' && named?.type === 'battery') throw new Error(`${named.id} is a battery, which the DC sweep cannot step. Sweep a DC voltage or current source (vdc, idc) instead${sweepable.length ? ` (${sweepable.map(x => x.id).join(', ')})` : ''}.`);

@@ -141,7 +141,7 @@ fn bad_tables_are_refused_with_a_message() {
             Ok(c) => model(&c).err().unwrap_or_default(),
         }
     };
-    assert!(err(json!(good[..4])).contains("at least 5"), "too few");
+    assert!(err(json!(good[..4])).contains("At least 5"), "too few");
     let mut v = good.clone();
     v[5] = json!([fs[3], 200.0]);
     assert!(err(json!(v)).contains("does not rise"), "non-monotonic frequency");
@@ -164,7 +164,7 @@ fn bad_tables_are_refused_with_a_message() {
     assert!(err(json!(v)).contains("do not match"), "R and X inconsistent with |Z|");
     assert!(err(json!("a table")).contains("list of rows"));
     // the engine's own check says the same, as E_PARAM
-    assert!(err(json!([[1e4, 10.0]])).contains("at least 5"));
+    assert!(err(json!([[1e4, 10.0]])).contains("At least 5"));
 }
 
 #[test]

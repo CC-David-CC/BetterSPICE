@@ -12,7 +12,7 @@ pub const MAX_TEXT_BYTES: u64 = 64 * 1024 * 1024;
 pub fn read_text(path: &Path) -> Result<String, String> {
     let shown = path.display();
     let meta = std::fs::metadata(path).map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound => format!("Cannot read {shown}: the file does not exist. Check the path; it may have been moved or deleted."),
+        std::io::ErrorKind::NotFound => format!("Cannot read {shown}: the file does not exist. Check the path. It may have been moved or deleted."),
         std::io::ErrorKind::PermissionDenied => format!("Cannot read {shown}: access denied. Check that you may read the file."),
         _ => format!("Cannot read {shown}: {e}. Check the path is correct and the file is not locked."),
     })?;
@@ -36,11 +36,11 @@ pub fn decode(bytes: &[u8]) -> Result<String, String> {
     match std::str::from_utf8(bytes) {
         Ok(t) => Ok(t.to_string()),
         Err(e) => Err(if bytes.starts_with(&[0xFF, 0xFE]) || bytes.starts_with(&[0xFE, 0xFF]) {
-            "it is saved as UTF-16; save it as UTF-8".to_string()
+            "it is saved as UTF-16. Save it as UTF-8".to_string()
         } else if bytes.iter().take(8192).any(|&b| b == 0) {
             "it is a binary file, not text".to_string()
         } else {
-            format!("it is not UTF-8 text (invalid byte at offset {}); save it as UTF-8", e.valid_up_to())
+            format!("it is not UTF-8 text (invalid byte at offset {}). Save it as UTF-8", e.valid_up_to())
         }),
     }
 }

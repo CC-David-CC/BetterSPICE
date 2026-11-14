@@ -46,7 +46,7 @@ export const QUICK: Record<QuickKind, QField[]> = {
     { key: 'gbw', label: 'Gain-bandwidth', unit: 'Hz', def: 1e6, help: '"Gain Bandwidth Product".' },
     { key: 'slew', label: 'Slew rate', unit: 'V/s', def: 0.5e6, help: '"Slew Rate"; datasheets give V/µs: 0.5 V/µs = 500k.' },
     { key: 'vos', label: 'Offset voltage', unit: 'V', def: 2e-3, help: '"Input Offset Voltage" (typ).' },
-    { key: 'vout_swing_headroom', label: 'Output headroom to rails', unit: 'V', def: 1.5, help: 'Supply minus maximum output swing; 0 for rail-to-rail.' },
+    { key: 'vout_swing_headroom', label: 'Output headroom to rails', unit: 'V', def: 1.5, help: 'Supply minus maximum output swing, 0 for rail-to-rail.' },
     { key: 'iq', label: 'Supply current', unit: 'A', def: 0.5e-3, help: '"Supply Current" per amplifier.' },
   ],
   comparator: [

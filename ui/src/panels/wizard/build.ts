@@ -48,7 +48,7 @@ export function readNum(raw: string | undefined, unit: string): { v?: number; er
       const typed = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?(.*)$/.exec(t)?.[1] || rest;
       if (k) v = Number((v / k).toPrecision(12));
       else if (!unit) return { err: `"${typed}": this value has no unit. Type the number only` };
-      else return { err: `"${typed}" is not ${dispUnit(unit)}; type the value in ${dispUnit(unit)} (prefixes like m, µ, k are fine)` };
+      else return { err: `"${typed}" is not ${dispUnit(unit)}. Type the value in ${dispUnit(unit)} (prefixes like m, µ, k are fine)` };
     }
   }
   return { v };
@@ -556,11 +556,11 @@ export function runChecks(st: WizState, t: Template | undefined): Check[] {
     if (missing.length) out.push({ level: st.symbol ? 'error' : 'warn', text: `No package pin is mapped to the device pin${missing.length > 1 ? 's' : ''} ${missing.join(', ')}${st.symbol ? ' (the custom symbol needs every one)' : ''}.`, step: 3 });
     else if (devPins.length) out.push({ level: 'ok', text: `Every device pin (${devPins.join(', ')}) has a package pin` });
     const tied = devPins.filter(dp => pins.filter(p => nf(p.function) === dp).length > 1);
-    if (tied.length) out.push({ level: 'warn', text: `Several package pins share ${tied.join(', ')}: they are tied together in the model (fine for four source pins; for a dual part map one unit and mark the other unit's pins nc).`, step: 3 });
+    if (tied.length) out.push({ level: 'warn', text: `Several package pins share ${tied.join(', ')}: they are tied together in the model (fine for four source pins, but for a dual part map one unit and mark the other unit's pins nc).`, step: 3 });
     const extra = [...new Set(pins.map(p => nf(p.function)).filter(f => f && f !== 'nc' && f !== 'other' && devPins.length && !devPins.includes(f)))];
     if (extra.length) out.push({ level: 'warn', text: `${extra.join(', ')} ${extra.length > 1 ? 'are not pins' : 'is not a pin'} of the ${r.type ?? 'device'} model: kept in the file, left open in the simulation.`, step: 3 });
     const pre = findPackage(st.pkg.name);
-    if (pre && pre.pins !== pins.length) out.push({ level: 'warn', text: `${pre.name} has ${pre.pins} pins${pre.note ? ` (${pre.note})` : ''}; the pin table lists ${pins.length}.`, step: 3 });
+    if (pre && pre.pins !== pins.length) out.push({ level: 'warn', text: `${pre.name} has ${pre.pins} pins${pre.note ? ` (${pre.note})` : ''}, but the pin table lists ${pins.length}.`, step: 3 });
     if (pre && !packagesFor(t.kind, r.type ?? st.device, templates.value).some(p => p.name === pre.name)) out.push({ level: 'warn', text: `${pre.name} is not a usual package for ${/^[aeiou]/i.test(t.label) ? 'an' : 'a'} ${t.label.split('·').pop()!.trim()}: check the datasheet.`, step: 3 });
   } else out.push({ level: 'warn', text: 'No package pins yet: add them on step 4 (or pick a package).', step: 3 });
   // symbol

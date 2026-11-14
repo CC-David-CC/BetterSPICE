@@ -186,7 +186,7 @@ fn amux_diags() {
     let mut c = mux8_circuit();
     c.parts.iter_mut().find(|p| p.id == "U1").unwrap().p.insert("family".into(), serde_json::json!("ttl"));
     let d = validate(&c);
-    assert!(d.iter().any(|d| d.message == "U1 (amux) parameter family = \"ttl\" is unknown; allowed hc, hct, ahc, lvc, cd4000, ls."), "{d:#?}");
+    assert!(d.iter().any(|d| d.message == "U1 (amux) parameter family = \"ttl\" is unknown. Allowed values: hc, hct, ahc, lvc, cd4000, ls."), "{d:#?}");
 }
 
 fn mux8_circuit() -> Circuit {

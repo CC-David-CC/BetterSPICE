@@ -406,7 +406,7 @@ fn model_card_with_stray_equals_and_placeholder_word() {
 }
 
 /// Bordodynov MCP65xx: a TABLE with a stray / missing parenthesis (`((-1,-1n)(0,0)(2.00,1n))(2.2,1))`): "TABLE has 7
-/// values; it needs (x, y) pairs".
+/// values. It needs (x, y) pairs".
 #[test]
 fn table_with_unbalanced_parentheses() {
     let c = conv(

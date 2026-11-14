@@ -139,7 +139,7 @@ pub fn validate_text(text: &str) -> Vec<DiagJson> {
     let text = checked.as_str();
     let mut out: Vec<DiagJson> = todos
         .iter()
-        .map(|(path, what)| DiagJson::error("E_PART_TODO", format!("{path}: still TODO; fill in {what}"), format!("Replace \"TODO\" at `{path}` with the datasheet value (docs/BSPART.md).")))
+        .map(|(path, what)| DiagJson::error("E_PART_TODO", format!("{path}: still TODO. Fill in {what}"), format!("Replace \"TODO\" at `{path}` with the datasheet value (docs/BSPART.md).")))
         .collect();
     let covered = |p: &str| todos.iter().any(|(t, _)| p == t || p.starts_with(&format!("{t}.")));
     let rest: Vec<DiagJson> = match bs_parts::load_with_warnings(text) {
@@ -252,7 +252,7 @@ pub fn run(pos: &[String], opts: &[(String, String)]) -> ExitCode {
         Some("list") => {
             let dir = pos.get(1).map(PathBuf::from).or_else(find_parts_dir);
             let Some(dir) = dir else {
-                eprintln!("bspice parts list: no parts/ folder found above the working directory; pass a folder or set BSPICE_PARTS.");
+                eprintln!("bspice parts list: no parts/ folder found above the working directory. Pass a folder or set BSPICE_PARTS.");
                 return ExitCode::from(1);
             };
             if !dir.is_dir() {
@@ -399,9 +399,9 @@ pub fn template(kind: &str) -> Result<Value, String> {
         sections.entry(sec.to_string()).or_insert_with(|| json!({}))[&f.key] = entry;
     }
     let pins: Vec<Value> = t.pins.iter().enumerate().map(|(i, p)| json!({ "number": (i + 1).to_string(), "name": p, "function": p })).collect();
-    let mut note = format!("Created by `bspice parts new --template {}`; replace every \"TODO\" with the datasheet value (hints in each field's note), then run `bspice parts validate`.", t.name);
+    let mut note = format!("Created by `bspice parts new --template {}`. Replace every \"TODO\" with the datasheet value (hints in each field's note), then run `bspice parts validate`.", t.name);
     if !optional.is_empty() {
-        note.push_str(&format!(" Optional fields you may add: {}.", optional.join("; ")));
+        note.push_str(&format!(" Optional fields you may add: {}.", optional.join(", ")));
     }
     let mut v = json!({
         "bspart": "1.0",

@@ -232,7 +232,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
       if (!list.length) { setStatus(`${f.name} has no symbol with pins of its own.`); return; }
       setKicad(list);
       startFrom(list[0].sym, `KiCad symbol ${list[0].name}`);
-      if (list.length > 1) setStatus(`Read ${list.length} symbols from ${f.name}; started from ${list[0].name}. Pick another under "Start from" (they read "kicad: …").`);
+      if (list.length > 1) setStatus(`Read ${list.length} symbols from ${f.name} and started from ${list[0].name}. Pick another under "Start from" (they read "kicad: …").`);
     } catch (e) { setStatus(`Cannot read ${f.name}: ${e instanceof Error ? e.message : e}`); }
   };
   const placeFromList = () => {

@@ -213,10 +213,10 @@ impl AppConn {
         let _ = tcp.set_nodelay(true);
         let url = agent_url(port, &token, agent);
         let (ws, _) = tungstenite::client(url.as_str(), MaybeTlsStream::Plain(tcp))
-            .map_err(|e| ConnectFail::Problem(format!("127.0.0.1:{port} is not a BetterSPICE control API ({e}); another program may own the port, set BSPICE_PORT")))?;
+            .map_err(|e| ConnectFail::Problem(format!("127.0.0.1:{port} is not a BetterSPICE control API ({e}). Another program may own the port, set BSPICE_PORT")))?;
         let mut c = AppConn { ws, next: 1, events: vec![], hello: Value::Null };
         let hello = c.call("hello", json!({"agent": agent}), Duration::from_secs(3)).map_err(|e| {
-            ConnectFail::Problem(format!("BetterSPICE on 127.0.0.1:{port} refused the connection: {} (the token in {} may be stale; restart the app)", e.message, hub::token_path().display()))
+            ConnectFail::Problem(format!("BetterSPICE on 127.0.0.1:{port} refused the connection: {} (the token in {} may be stale, restart the app)", e.message, hub::token_path().display()))
         })?;
         c.hello = hello.clone();
         if !hello.get("ui").and_then(|v| v.as_bool()).unwrap_or(false) {
@@ -529,7 +529,7 @@ impl Headless {
                     self.no_save = false;
                 }
                 if self.path.is_none() || self.no_save {
-                    return Err(tool_err("save_circuit needs `path`: this circuit has never been saved (an opened example is an unsaved copy; pass `path` to save it)."));
+                    return Err(tool_err("save_circuit needs `path`: this circuit has never been saved (an opened example is an unsaved copy, pass `path` to save it)."));
                 }
                 self.doc_mut()?;
                 match self.persist() {
@@ -691,7 +691,7 @@ impl Headless {
                 if diags.iter().any(|d| d.is_error()) {
                     return Err(diags_err(diags));
                 }
-                let mpn = bs.pointer("/identity/mpn").and_then(|v| v.as_str()).ok_or_else(|| tool_err("create_part: bspart.identity.mpn is missing; every part needs its part number."))?.to_string();
+                let mpn = bs.pointer("/identity/mpn").and_then(|v| v.as_str()).ok_or_else(|| tool_err("create_part: bspart.identity.mpn is missing. Every part needs its part number."))?.to_string();
                 let replace = a.get("replace").and_then(|v| v.as_bool()).unwrap_or(false);
                 let d = self.doc_mut()?;
                 if !d["partDefs"].is_object() {
@@ -699,7 +699,7 @@ impl Headless {
                 }
                 if let Some(cur) = d["partDefs"].get(&mpn) {
                     if !replace && cur != &bs {
-                        return Err(tool_err(format!("create_part: part \"{mpn}\" already exists in this document with different data; pass \"replace\": true to overwrite it.")));
+                        return Err(tool_err(format!("create_part: part \"{mpn}\" already exists in this document with different data. Pass \"replace\": true to overwrite it.")));
                     }
                 }
                 d["partDefs"][&mpn] = bs.clone();
@@ -718,14 +718,14 @@ impl Headless {
                 Ok(json!({"applied": true, "summary": format!("Part {mpn}"), "userLibrary": file, "savedTo": saved, "diags": diags}))
             }
             "list_parts" => {
-                let dir = crate::parts_cmd::find_parts_dir().ok_or_else(|| tool_err("No parts/ folder found above the working directory; set BSPICE_PARTS."))?;
+                let dir = crate::parts_cmd::find_parts_dir().ok_or_else(|| tool_err("No parts/ folder found above the working directory. Set BSPICE_PARTS."))?;
                 Ok(json!({"parts": crate::parts_cmd::list(&dir, s("query").as_deref())}))
             }
             "create_part" => {
                 let p = s("path").ok_or_else(|| tool_err("create_part needs `path` (where to write the .bspart file)."))?;
                 // a part file only, written atomically like every other save (it could overwrite any file in place)
                 if !p.to_ascii_lowercase().ends_with(".bspart") {
-                    return Err(tool_err(format!("create_part writes .bspart files only; `path` {p} does not end in .bspart.")));
+                    return Err(tool_err(format!("create_part writes .bspart files only. `path` {p} does not end in .bspart.")));
                 }
                 let part = a.get("part").cloned().ok_or_else(|| tool_err("create_part needs `part` (the .bspart object)."))?;
                 let text = serde_json::to_string_pretty(&part).unwrap_or_default();
@@ -748,7 +748,7 @@ impl Headless {
                 }
                 if let Some(cur) = d["symbols"].get(&id) {
                     if !replace && cur != &sv {
-                        return Err(tool_err(format!("create_symbol: symbol \"{id}\" already exists in this document with a different drawing; pass \"replace\": true to overwrite it.")));
+                        return Err(tool_err(format!("create_symbol: symbol \"{id}\" already exists in this document with a different drawing. Pass \"replace\": true to overwrite it.")));
                     }
                 }
                 d["symbols"][&id] = sv.clone();
@@ -806,7 +806,7 @@ impl Headless {
             }
             "open_example" => {
                 let want = s("path").or(s("name")).ok_or_else(|| tool_err("open_example needs `path` (from list_examples) or `name`."))?;
-                let dir = crate::examples::find_examples_dir().ok_or_else(|| tool_err("No examples folder found; set BSPICE_EXAMPLES to the folder holding the .bsc examples."))?;
+                let dir = crate::examples::find_examples_dir().ok_or_else(|| tool_err("No examples folder found. Set BSPICE_EXAMPLES to the folder holding the .bsc examples."))?;
                 let list = crate::examples::list_examples(&dir);
                 let w = want.replace('\\', "/").to_ascii_lowercase();
                 let norm = |p: &str| p.replace('\\', "/").to_ascii_lowercase();
@@ -867,7 +867,7 @@ impl Headless {
             "get_events" => Ok(json!({"events": [], "mode": "headless"})),
             n if APP_ONLY.contains(&n) => Err(hub::RpcError::new(
                 E_APP_ONLY,
-                format!("`{n}` acts on the user's view, which needs the BetterSPICE app (or `bspice serve` with a browser tab) running; none is reachable on 127.0.0.1:{DEFAULT_PORT}. Start the app and call it again."),
+                format!("`{n}` acts on the user's view, which needs the BetterSPICE app (or `bspice serve` with a browser tab) running. None is reachable on 127.0.0.1:{DEFAULT_PORT}. Start the app and call it again."),
             )),
             other => Err(hub::RpcError::new(hub::E_METHOD, format!("Unknown tool `{other}`."))),
         }
@@ -916,12 +916,12 @@ fn check_symbol(sym: &Value) -> Result<String, hub::RpcError> {
         .get("id")
         .and_then(|v| v.as_str())
         .filter(|s| !s.trim().is_empty())
-        .ok_or_else(|| tool_err("create_symbol: `symbol.id` is missing; give the symbol a unique id such as \"ap2112\"."))?;
+        .ok_or_else(|| tool_err("create_symbol: `symbol.id` is missing. Give the symbol a unique id such as \"ap2112\"."))?;
     let pins = sym
         .get("pins")
         .and_then(|v| v.as_array())
         .filter(|p| !p.is_empty())
-        .ok_or_else(|| tool_err(format!("create_symbol: symbol \"{id}\" has no pins; add pins [{{name, number, at: [x, y], side, role}}].")))?;
+        .ok_or_else(|| tool_err(format!("create_symbol: symbol \"{id}\" has no pins. Add pins [{{name, number, at: [x, y], side, role}}].")))?;
     let mut seen = std::collections::HashSet::new();
     for (i, p) in pins.iter().enumerate() {
         let nm = p.get("name").and_then(|v| v.as_str()).unwrap_or("?");
@@ -932,13 +932,13 @@ fn check_symbol(sym: &Value) -> Result<String, hub::RpcError> {
             .ok_or_else(|| tool_err(format!("create_symbol: pins[{i}] \"{nm}\" needs `at`: [x, y] in whole grid units.")))?;
         let atv = Value::Array(at.clone());
         if at.iter().any(|v| v.as_f64().map(|x| x.fract() != 0.0).unwrap_or(true)) {
-            return Err(tool_err(format!("create_symbol: pins[{i}] \"{nm}\".at {atv} is off the 20 px grid; pin positions must be whole grid units.")));
+            return Err(tool_err(format!("create_symbol: pins[{i}] \"{nm}\".at {atv} is off the 20 px grid. Pin positions must be whole grid units.")));
         }
         if p.get("number").map(|v| v.is_null()).unwrap_or(true) {
             return Err(tool_err(format!("create_symbol: pins[{i}] \"{nm}\" needs `number` (the package pin number, e.g. \"1\").")));
         }
         if p.get("role").and_then(|v| v.as_str()) != Some("nc") && !seen.insert(atv.to_string()) {
-            return Err(tool_err(format!("create_symbol: pins[{i}] \"{nm}\" shares point {atv} with another pin; two pins may not share a point.")));
+            return Err(tool_err(format!("create_symbol: pins[{i}] \"{nm}\" shares point {atv} with another pin. Two pins may not share a point.")));
         }
     }
     Ok(id.to_string())
@@ -1057,7 +1057,7 @@ pub fn html_text(html: &str, max: usize) -> String {
             cut -= 1;
         }
         t.truncate(cut);
-        t.push_str(" ...(truncated; open the HTML file for the rest)");
+        t.push_str(" ...(truncated, open the HTML file for the rest)");
     }
     t
 }
@@ -1171,7 +1171,7 @@ pub fn accurate_simulate(json: &str, analysis: &str, params: &Value, base_dir: &
     let mut r = crate::models_cmd::bs_models::accurate::simulate_accurate(json, analysis, params, base_dir).map_err(|d| diag_values(&d))?;
     // the columns move out of an open bs_cols scope (Headless simulate, the desktop app's packed results), not copied
     let waves = crate::ngspice::NgWaves::from_value_moving(r.get_mut("waves").map(Value::take).unwrap_or(Value::Null)).map_err(|e| {
-        json!([{ "severity": "Error", "code": "E_INTERNAL", "message": format!("The accurate-mode result could not be read: {e}."), "fix": "Report the circuit file; use the live engine meanwhile.", "parts": [], "at": [], "time": null }])
+        json!([{ "severity": "Error", "code": "E_INTERNAL", "message": format!("The accurate-mode result could not be read: {e}."), "fix": "Report the circuit file. Use the live engine meanwhile.", "parts": [], "at": [], "time": null }])
     })?;
     let mut v = accurate_engine_shape_owned(analysis, waves, r.get("diags").cloned().unwrap_or(json!([])), r.get("netlist").cloned().unwrap_or(Value::Null));
     // "pspice" when the circuit has Cadence-encrypted vendor models (bs_models::pspice), else "ngspice"
@@ -1230,7 +1230,7 @@ fn accurate_engine_shape_owned(analysis: &str, w: crate::ngspice::NgWaves, diags
     let a = analysis.to_ascii_lowercase();
     let mut diags = diags.as_array().cloned().unwrap_or_default();
     for line in &w.warnings {
-        diags.push(json!({ "severity": "Warning", "code": "W_NGSPICE", "message": format!("ngspice: {line}"), "fix": "See the ngspice message; the result may be less accurate.", "parts": [], "at": [], "time": null }));
+        diags.push(json!({ "severity": "Warning", "code": "W_NGSPICE", "message": format!("ngspice: {line}"), "fix": "See the ngspice message. The result may be less accurate.", "parts": [], "at": [], "time": null }));
     }
     let mut v = match a.as_str() {
         "ac" => serde_json::to_value(crate::ngspice::to_ac(&w)).unwrap_or(Value::Null),
@@ -1288,19 +1288,19 @@ fn sim_summary(last: &Last) -> Value {
         out["density"] = json!(pick.iter().map(|&i| json!({"f": f[i], "onoise": on.get(i), "inoise": r["inoise"].get(i), "gain": r["gain"].get(i)})).collect::<Vec<_>>());
         out["contributors"] = json!(r.get("contribs").and_then(|x| x.as_array()).map(|a| a.iter().take(8).map(|c| json!({"part": c["part"], "type": c["type"], "total": c["total"], "sources": c["sources"].as_array().map(|g| g.iter().map(|g| json!({"name": g["name"], "total": g["total"]})).collect::<Vec<_>>())})).collect::<Vec<_>>()));
         out["noiseless"] = r.get("noiseless").cloned().unwrap_or(json!([]));
-        out["unit"] = json!("densities V/sqrt(Hz) (input in inputUnit/sqrt(Hz)); totals rms over the band");
+        out["unit"] = json!("densities V/sqrt(Hz) (input in inputUnit/sqrt(Hz)), totals rms over the band");
     }
     if r.get("phase_margin").is_some() && r.get("crossings").is_some() {
         for k in ["at", "break_desc", "source", "added_source", "enters", "returns", "crossover", "phase_margin", "gain_margin", "gain_margin_f", "low_gain_db", "crossings", "method"] {
             out[k] = r.get(k).cloned().unwrap_or(Value::Null);
         }
-        out["unit"] = json!("crossover and gain_margin_f in Hz; phase_margin in degrees; gain_margin and low_gain_db in dB");
+        out["unit"] = json!("crossover and gain_margin_f in Hz, phase_margin in degrees, gain_margin and low_gain_db in dB");
     }
     if r.get("poles").is_some() {
         for k in ["transfer", "poles", "zeros", "gain", "dc_gain", "check"] {
             out[k] = r.get(k).cloned().unwrap_or(Value::Null);
         }
-        out["unit"] = json!("re, im in rad/s; f in Hz; q of complex pairs");
+        out["unit"] = json!("re, im in rad/s, f in Hz, q of complex pairs");
     }
     if let Some(d) = r.get("diags") {
         out["diags"] = d.clone();
@@ -1338,7 +1338,7 @@ fn measurements(last: &Last, names: Option<&Value>) -> Value {
         let missing: Vec<&String> = asked.iter().filter(|n| !m.keys().any(|k| k.eq_ignore_ascii_case(n))).collect();
         if !missing.is_empty() {
             out["missing"] = json!(missing);
-            out["note"] = json!(format!("No signal named {} in the last run; signals: {}.", missing.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "), signal_names(r).join(", ")));
+            out["note"] = json!(format!("No signal named {} in the last run. Signals: {}.", missing.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "), signal_names(r).join(", ")));
         }
     }
     out
@@ -1353,7 +1353,7 @@ fn signal_names(r: &Value) -> Vec<String> {
 
 fn waveform(last: &Last, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
     let r = &last.v;
-    let series = r.get("series").and_then(|x| x.as_array()).ok_or_else(|| tool_err("The last run (operating point) has no waveforms; run tran, ac or dc."))?;
+    let series = r.get("series").and_then(|x| x.as_array()).ok_or_else(|| tool_err("The last run (operating point) has no waveforms. Run tran, ac or dc."))?;
     let s = series
         .iter()
         .find(|s| s["name"].as_str().map(|n| n.eq_ignore_ascii_case(name)).unwrap_or(false))
@@ -1563,7 +1563,7 @@ impl Session {
             None if self.headless_forced() => "this run is headless (--headless, --file or BSPICE_HEADLESS=1), so the window is not used".to_string(),
             None => format!("none is running on 127.0.0.1:{}", self.port),
         };
-        hub::RpcError::new(E_APP_ONLY, format!("`{name}` acts on the user's view, which needs the BetterSPICE app (or `bspice serve` with a browser tab); {why}. Start the app and call it again."))
+        hub::RpcError::new(E_APP_ONLY, format!("`{name}` acts on the user's view, which needs the BetterSPICE app (or `bspice serve` with a browser tab). {why}. Start the app and call it again."))
     }
 
     /// The app runs but cannot be reached: an edit made headless would go to a file the user does not see, so it is
@@ -1573,7 +1573,7 @@ impl Session {
             Some(p) if !READ_ONLY.contains(&name) && !self.headless_forced() => Err(hub::RpcError::new(
                 E_REFUSED,
                 format!(
-                    "BetterSPICE is running, but {} cannot reach its window: {p}. Nothing was done, because the user would not see it. Tell the user; restarting the BetterSPICE app usually fixes it (the agent token is {}). Then call `{name}` again. To work on files the user does not see, start {} with BSPICE_HEADLESS=1{}.",
+                    "BetterSPICE is running, but {} cannot reach its window: {p}. Nothing was done, because the user would not see it. Tell the user. Restarting the BetterSPICE app usually fixes it (the agent token is {}). Then call `{name}` again. To work on files the user does not see, start {} with BSPICE_HEADLESS=1{}.",
                     if self.who == "bspice mcp" { "this MCP server" } else { self.who },
                     hub::token_path().display(),
                     self.who,
@@ -1618,7 +1618,7 @@ impl Session {
                     Ok(v) => {
                         let doc = v.get("doc").cloned().unwrap_or(Value::Null);
                         if !doc.is_object() {
-                            return Err(tool_err("The app returned no circuit document; open a circuit first."));
+                            return Err(tool_err("The app returned no circuit document. Open a circuit first."));
                         }
                         let path = v.get("path").and_then(|p| p.as_str()).map(PathBuf::from);
                         let text = doc.to_string();
@@ -1714,7 +1714,7 @@ fn content_for(name: &str, v: &Value, mode: &str) -> Value {
     let wrapped = json!({
         "truncated": true,
         "bytes": size,
-        "note": format!("The {name} result is {size} bytes, more than one result holds; `partial` is its first {cut} bytes of JSON text. Use get_waveform with maxPoints / from / to, or narrower arguments."),
+        "note": format!("The {name} result is {size} bytes, more than one result holds. `partial` is its first {cut} bytes of JSON text. Use get_waveform with maxPoints / from / to, or narrower arguments."),
         "partial": text,
     });
     json!({"content": [{"type": "text", "text": wrapped.to_string()}]})
@@ -1732,7 +1732,7 @@ fn guarded(msg: &Value, f: impl FnOnce() -> Option<Value>) -> Option<Value> {
         Err(p) => {
             let what = p.downcast_ref::<String>().map(|s| s.as_str()).or_else(|| p.downcast_ref::<&str>().copied()).unwrap_or("no message");
             let name = msg.pointer("/params/name").and_then(|v| v.as_str()).or_else(|| msg.get("method").and_then(|v| v.as_str())).unwrap_or("?");
-            let text = format!("Internal error in bspice mcp while handling `{name}`: {what}. The server is still running; report this with the arguments of the call.");
+            let text = format!("Internal error in bspice mcp while handling `{name}`: {what}. The server is still running. Report this with the arguments of the call.");
             eprintln!("bspice mcp: {text}");
             msg.get("id").map(|id| hub::rpc_response(id, Err(hub::RpcError::new(-32603, text))))
         }

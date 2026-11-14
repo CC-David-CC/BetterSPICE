@@ -792,10 +792,10 @@ pub fn seq_record(job: &EquivJob, sp: &SeqPins, c: &SeqCheck, names: &[String], 
         .map(|x| names[x.pin].clone())
         .collect();
     let how = format!(
-        "{}{}: the vendor model is a {kind_txt}, {edge} (16 clocks with pseudo-random data{} in ngspice at {} V{}); live block `gate` {variant}{}, family {family}, delay {}.{}{}{}",
+        "{}{}: the vendor model is a {kind_txt}, {edge} (16 clocks with pseudo-random data{} in ngspice at {} V{}). Live block `gate` {variant}{}, family {family}, delay {}.{}{}{}",
         if nu > 1 { format!("{nu}-unit package of one {kind_txt} each") } else { kind_txt.clone() },
         if mixed { " (set and reset of opposite polarity)" } else { "" },
-        if use_set || use_rst { "; the set / reset pins were pulsed and force the outputs" } else { "" },
+        if use_set || use_rst { ", the set / reset pins were pulsed and force the outputs" } else { "" },
         vdd,
         if held.is_empty() { String::new() } else { format!(" with {} held", held.join(", ")) },
         if nu > 1 { format!(" per unit (`multi` record, {nu} units)") } else { String::new() },

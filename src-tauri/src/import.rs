@@ -19,13 +19,13 @@ pub async fn pick_import_file<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Re
         .add_filter("KiCad / EasyEDA Pro / LTspice schematic", &["kicad_sch", "kicad_pro", "asc", "zip", "epro", "epro2", "eprj"])
         .add_filter("All files", &["*"]);
     let Some(fp) = d.blocking_pick_file() else { return Ok(None) };
-    let p = fp.into_path().map_err(|e| format!("The chosen file is not a local path ({e}); pick a file on a local or mapped drive."))?;
+    let p = fp.into_path().map_err(|e| format!("The chosen file is not a local path ({e}). Pick a file on a local or mapped drive."))?;
     Ok(Some(p.to_string_lossy().into_owned()))
 }
 
 #[tauri::command]
 pub async fn import_file(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, options: Option<Value>) -> Result<Value, Value> {
-    tauri::async_runtime::spawn_blocking(move || run(path, name, bytes, options)).await.map_err(|e| json!([{ "severity": "Error", "code": "E_IMPORT_FORMAT", "message": format!("The import worker stopped unexpectedly ({e}){}.", crate::desktop::last_panic_note()), "fix": "Try again; if it repeats, import from the command line with bspice import.", "parts": [], "at": [], "time": null }]))?
+    tauri::async_runtime::spawn_blocking(move || run(path, name, bytes, options)).await.map_err(|e| json!([{ "severity": "Error", "code": "E_IMPORT_FORMAT", "message": format!("The import worker stopped unexpectedly ({e}){}.", crate::desktop::last_panic_note()), "fix": "Try again. If it repeats, import from the command line with bspice import.", "parts": [], "at": [], "time": null }]))?
 }
 
 fn run(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, options: Option<Value>) -> Result<Value, Value> {

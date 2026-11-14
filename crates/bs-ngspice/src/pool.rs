@@ -300,7 +300,7 @@ fn run_in_worker(netlist: &str, analysis: Option<&str>, fresh: bool) -> Option<R
             if CANCEL_EPOCH.load(Ordering::SeqCst) != epoch || crate::job_cancelled() {
                 return Some(Err(crate::cancelled_err()));
             }
-            Some(Err(err("NG_RUN", format!("The ngspice worker process stopped: {why}{note}."), "Run it again; with Threads set to 1 it runs inside the app instead (a crash in a model would then close the app: save first).")))
+            Some(Err(err("NG_RUN", format!("The ngspice worker process stopped: {why}{note}."), "Run it again. With Threads set to 1 it runs inside the app instead (a crash in a model would then close the app: save first).")))
         }
     }
 }

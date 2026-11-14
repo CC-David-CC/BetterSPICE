@@ -5,7 +5,7 @@ import { analysisKind, analysisParams, setParam, runCurrentAnalysis, startPick, 
 import { refusals, unreadable } from './setup-check';
 import { isAutoText } from './autoStep';
 import { stepValues } from './engineRun';
-import { getCommand } from '@/shell/commands';
+import { getCommand, hotkeyOf } from '@/shell/commands';
 import { Icon } from '@/shell/icons';
 import { FIELDS, KIND_HELP, KIND_LABEL, kindInText } from './fields';
 import type { AnalysisKind } from './types';
@@ -62,7 +62,7 @@ export function SimSetup() {
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
       <div class="dlg setup" role="dialog" aria-label="Simulation setup"
         onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON' && !blocked) { e.preventDefault(); run(); } }}>
-        <div class="dlg-h"><h2>Simulation setup</h2><span class="x">{key && kind !== 'op' ? `${key} runs it from now on · F6 opens this setup · ` : ''}Esc to close · Enter runs</span></div>
+        <div class="dlg-h"><h2>Simulation setup</h2><span class="x">{key && kind !== 'op' ? `${key} runs it from now on · ${hotkeyOf('sim.setup') ? `${hotkeyOf('sim.setup')} opens this setup · ` : ''}` : ''}Esc to close · Enter runs</span></div>
         <div class="tabs" role="tablist">
           {KINDS.map(k => <button key={k} role="tab" aria-selected={k === kind} class={k === kind ? 'on' : ''} onClick={() => { analysisKind.value = k; }}>{KIND_LABEL[k]}</button>)}
         </div>

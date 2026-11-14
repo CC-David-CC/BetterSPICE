@@ -36,13 +36,13 @@ const T: Record<string, Row[]> = {
     ['imax', 'Load current rating', 'A', 2], ['vtm', 'On-state voltage (AC)', 'V', 1], ['ih', 'Holding current (AC)', 'A', 0.05], ['vzc', 'Zero-cross window (AC)', 'V', 15], ['roff', 'Off-state resistance', 'Ω', 1e7],
   ],
   sw: [
-    ['state', 'Position', '', 0, 'M', { note: 'Click the switch on the canvas: toggles, steps a rotary, holds a push button. DIP switches: click the switch under the pointer; here a bit mask (bit k = switch k + 1 on).' }],
+    ['state', 'Position', '', 0, 'M', { note: 'Click the switch on the canvas: toggles, steps a rotary, holds a push button. DIP switches: click the switch under the pointer. Here it is a bit mask (bit k = switch k + 1 on).' }],
     ['ron', 'Contact resistance', 'Ω', 0.02], ['positions', 'Positions (rotary)', '', 8, '', { min: 2, max: 8 }], ['bounce', 'Bounce window on closing', 's', 0],
     ['b_field', 'Applied magnetic field (reed)', 'T', 0, '', { min: 0, max: 5e-3 }], ['b_close', 'Closing field (reed)', 'T', 1e-3],
     ['imax', 'Contact current rating', 'A', 3], ['t_break', 'Break-before-make gap', 's', 1e-3], ['roff', 'Open-contact resistance', 'Ω', 1e9],
   ],
   encoder: [
-    ['pos', 'Detent position', '', 0, 'M', { min: 0, max: 40, note: 'Click the knob on the canvas to step it.' }], ['rpm', 'Turning speed (rpm)', '', 0, '', { min: -120, max: 120, note: 'Turns the knob continuously; negative = counter-clockwise.' }],
+    ['pos', 'Detent position', '', 0, 'M', { min: 0, max: 40, note: 'Click the knob on the canvas to step it.' }], ['rpm', 'Turning speed (rpm)', '', 0, '', { min: -120, max: 120, note: 'Turns the knob continuously. Negative = counter-clockwise.' }],
     ['ppr', 'Pulses per revolution', '', 20, '', { min: 1, max: 1000 }], ['detents', 'Detents per revolution', '', 20, '', { min: 1, max: 1000 }],
     ['push', 'Push switch pressed', '', 0, 'b'], ['bounce', 'Contact bounce window', 's', 0], ['ron', 'Contact resistance', 'Ω', 2], ['roff', 'Open-contact resistance', 'Ω', 1e9],
   ],
@@ -102,7 +102,7 @@ const T: Record<string, Row[]> = {
   ],
   dcmotor: [
     ['t_load', 'Load torque', 'N·m', 0, 'M', { min: 0, max: 0.05 }], ['v_rated', 'Rated voltage', 'V', 12], ['rpm_noload', 'No-load speed (rpm)', '', 3000, '', { note: 'Of the motor shaft, before any gear. The output turns this / Gear ratio (Live values: rpm is the output).' }], ['i_stall', 'Stall current', 'A', 1],
-    ['i_noload', 'No-load current', 'A', 0.05], ['l', 'Winding inductance', 'H', 1e-3], ['tau_mech', 'Mechanical time constant', 's', 0.05], ['gear', 'Gear ratio', '', 1, '', { note: 'Output speed = motor speed / gear ratio; the load torque is at the output shaft.' }],
+    ['i_noload', 'No-load current', 'A', 0.05], ['l', 'Winding inductance', 'H', 1e-3], ['tau_mech', 'Mechanical time constant', 's', 0.05], ['gear', 'Gear ratio', '', 1, '', { note: 'Output speed = motor speed / gear ratio. The load torque is at the output shaft.' }],
     ['i_max', 'Current rating', 'A', 2], ['ripple', 'Commutation ripple', '', 0, '', { min: 0, max: 0.3 }], ['segments', 'Commutator segments', '', 3, '', { min: 1, max: 64 }],
   ],
   solenoid: [
@@ -237,7 +237,7 @@ const T: Record<string, Row[]> = {
   buckic: [
     ['vref', 'Feedback voltage', 'V', 0.8, 'M'], ['fsw', 'Switching frequency', 'Hz', 5e5], ['ilim', 'Switch current limit', 'A', 3], ['ron_hs', 'High-side on resistance', 'Ω', 0.1], ['ron_ls', 'Low-side on resistance (sync)', 'Ω', 0.08],
     ['ss_time', 'Soft-start time', 's', 1e-3], ['dmax', 'Maximum duty', '', 0.95, '', { min: 0.05, max: 1 }], ['ven_on', 'EN threshold', 'V', 1.2], ['iq', 'Quiescent current', 'A', 0.5e-3],
-    ['ilim_neg', 'Reverse current limit', 'A', 0, '', { note: '0 = no reverse inductor current (PFM / diode emulation); > 0 = forced PWM.' }], ['deadtime', 'Dead time (sync)', 's', 2e-8], ['kp', 'Current-loop gain', '', 2], ['ripple', 'Ripple (averaged)', '', 0, '', { min: 0, max: 1 }],
+    ['ilim_neg', 'Reverse current limit', 'A', 0, '', { note: '0 = no reverse inductor current (PFM / diode emulation), > 0 = forced PWM.' }], ['deadtime', 'Dead time (sync)', 's', 2e-8], ['kp', 'Current-loop gain', '', 2], ['ripple', 'Ripple (averaged)', '', 0, '', { min: 0, max: 1 }],
   ],
   boostic: [['vref', 'Feedback voltage', 'V', 0.6, 'M'], ['fsw', 'Switching frequency', 'Hz', 1.2e6], ['ilim', 'Switch current limit', 'A', 4], ['ron', 'Switch on resistance', 'Ω', 0.08], ['ss_time', 'Soft-start time', 's', 1e-3], ['dmax', 'Maximum duty', '', 0.9, '', { min: 0.05, max: 0.98 }], ['slope', 'Slope compensation', 'A/s', 1.44e6]],
   charger: [
@@ -296,7 +296,7 @@ const T: Record<string, Row[]> = {
     ['eol', 'Console line ending', '', 'lf', '', { options: ['lf', 'cr', 'crlf', 'none'], note: 'Added to text typed in the Console input.' }],
     ['dtr', 'DTR asserted (pin low)', '', 0, 'b', { note: 'As a terminal opening the port: through 100 nF it resets an Arduino.' }], ['rts', 'RTS asserted (pin low)', '', 0, 'b'],
     ['flow', 'Hardware flow control (wait for CTS low)', '', 0, 'b'],
-    ['addr', 'I2C address (7 bit)', '', 72, '', { min: 0, max: 127, note: '72 = 0x48. It ACKs this address and NACKs every other; ADDR high answers at address + 1.' }],
+    ['addr', 'I2C address (7 bit)', '', 72, '', { min: 0, max: 127, note: '72 = 0x48. It ACKs this address and NACKs every other. ADDR high answers at address + 1.' }],
     ['value', 'Live reading', '', 0, '', { note: 'Drag it while running: value × counts per unit, rounded, is read from the reading register (big-endian, two’s complement when negative).' }],
     ['regs', 'Initial register values', '', '', '', { text: true, note: 'register=value pairs, hex or decimal: 0x00=0x12 0x01=0x34. Unlisted registers start at 0. Live values show 0x00–0x0F and every listed register.' }],
     ['cpol', 'Clock idles high (CPOL)', '', 0, 'b', { note: 'Mode 0 = CPOL 0, CPHA 0. The first byte after CS falls is the command: bit 7 = 1 reads, 0 writes, bits 6–0 the first register.' }],

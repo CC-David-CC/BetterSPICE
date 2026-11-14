@@ -393,7 +393,7 @@ mod imp {
                 CloseHandle(pi.hProcess);
             }
             free_slot(slot);
-            return Err(std::io::Error::other("could not create the private desktop for PSpice; PSpice was not started (it would open windows on the screen)"));
+            return Err(std::io::Error::other("could not create the private desktop for PSpice. PSpice was not started (it would open windows on the screen)"));
         }
         let job: HANDLE = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
         if !job.is_null() {

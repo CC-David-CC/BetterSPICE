@@ -211,31 +211,31 @@ export function auditSymbol(raw: any, packagePins?: string[]): SymAudit {
   const errors: string[] = [], warnings: string[] = [];
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['symbol: expected a JSON object'], warnings };
   const sym = raw as SymbolDoc;
-  if (typeof sym.id !== 'string' || !/^[a-z0-9][a-z0-9._-]*$/.test(sym.id)) errors.push(`id: ${JSON.stringify(sym.id)} is not a valid symbol id; use lowercase letters, digits, ".", "_" and "-" (e.g. "lm5116")`);
-  if (sym.bssym !== undefined && sym.bssym !== 1) errors.push(`bssym: version ${JSON.stringify(sym.bssym)} is not supported; this reader handles 1`);
+  if (typeof sym.id !== 'string' || !/^[a-z0-9][a-z0-9._-]*$/.test(sym.id)) errors.push(`id: ${JSON.stringify(sym.id)} is not a valid symbol id. Use lowercase letters, digits, ".", "_" and "-" (e.g. "lm5116")`);
+  if (sym.bssym !== undefined && sym.bssym !== 1) errors.push(`bssym: version ${JSON.stringify(sym.bssym)} is not supported. This reader handles 1`);
   const b = sym.body;
   const bodyOk = Array.isArray(b) && b.length === 4 && b.every(isNum) && b[2] > b[0] && b[3] > b[1];
   if (!bodyOk) errors.push(`body: expected [x0, y0, x1, y1] in grid units with x1 > x0 and y1 > y0, got ${JSON.stringify(b)}`);
-  if (!Array.isArray(sym.pins) || !sym.pins.length) { errors.push('pins: missing; a symbol needs at least one pin'); return { errors, warnings }; }
+  if (!Array.isArray(sym.pins) || !sym.pins.length) { errors.push('pins: missing. A symbol needs at least one pin'); return { errors, warnings }; }
   const nums = new Map<string, number>(), spots = new Map<string, number>();
   sym.pins.forEach((p, i) => {
     const at = `pins[${i}]${p && typeof p.name === 'string' && p.name ? ` "${p.name}"` : ''}`;
     if (!p || typeof p !== 'object') { errors.push(`pins[${i}]: expected an object`); return; }
-    if (typeof p.name !== 'string') errors.push(`${at}.name: missing; every pin needs a name (use "" only for unnamed passive pins)`);
-    if (typeof p.number !== 'string' || !p.number) errors.push(`${at}.number: missing; every pin needs its package pin number as a string ("1", "A1")`);
+    if (typeof p.name !== 'string') errors.push(`${at}.name: missing. Every pin needs a name (use "" only for unnamed passive pins)`);
+    if (typeof p.number !== 'string' || !p.number) errors.push(`${at}.number: missing. Every pin needs its package pin number as a string ("1", "A1")`);
     else {
       if (nums.has(p.number)) errors.push(`${at}.number: duplicate pin number "${p.number}" (also pins[${nums.get(p.number)}])`);
       nums.set(p.number, i);
-      if (packagePins && packagePins.length && !packagePins.includes(p.number)) errors.push(`${at}.number: "${p.number}" is not a package pin; package pins are ${packagePins.join(', ')}`);
+      if (packagePins && packagePins.length && !packagePins.includes(p.number)) errors.push(`${at}.number: "${p.number}" is not a package pin. Package pins are ${packagePins.join(', ')}`);
     }
     if (!isPair(p.at)) { errors.push(`${at}.at: expected [x, y] in grid units, got ${JSON.stringify(p.at)}`); return; }
-    if (!Number.isInteger(p.at[0]) || !Number.isInteger(p.at[1])) errors.push(`${at}.at: [${p.at[0]}, ${p.at[1]}] is off the 20 px grid; pin positions must be whole grid units`);
+    if (!Number.isInteger(p.at[0]) || !Number.isInteger(p.at[1])) errors.push(`${at}.at: [${p.at[0]}, ${p.at[1]}] is off the 20 px grid. Pin positions must be whole grid units`);
     const k = p.at[0] + ',' + p.at[1];
-    if (spots.has(k)) errors.push(`${at}.at: [${p.at[0]}, ${p.at[1]}] is already used by pins[${spots.get(k)}]; two pins cannot share a point`);
+    if (spots.has(k)) errors.push(`${at}.at: [${p.at[0]}, ${p.at[1]}] is already used by pins[${spots.get(k)}]. Two pins cannot share a point`);
     spots.set(k, i);
-    if (!['l', 'r', 't', 'b'].includes(p.side)) errors.push(`${at}.side: ${JSON.stringify(p.side)} is not a side; use "l", "r", "t" or "b"`);
-    if (p.role !== undefined && !(PIN_ROLES as readonly string[]).includes(p.role)) errors.push(`${at}.role: ${JSON.stringify(p.role)} is not a pin role; use one of ${PIN_ROLES.join(', ')}`);
-    if (p.shape !== undefined && !(PIN_SHAPES as readonly string[]).includes(p.shape)) errors.push(`${at}.shape: ${JSON.stringify(p.shape)} is not a pin shape; use one of ${PIN_SHAPES.join(', ')}`);
+    if (!['l', 'r', 't', 'b'].includes(p.side)) errors.push(`${at}.side: ${JSON.stringify(p.side)} is not a side. Use "l", "r", "t" or "b"`);
+    if (p.role !== undefined && !(PIN_ROLES as readonly string[]).includes(p.role)) errors.push(`${at}.role: ${JSON.stringify(p.role)} is not a pin role. Use one of ${PIN_ROLES.join(', ')}`);
+    if (p.shape !== undefined && !(PIN_SHAPES as readonly string[]).includes(p.shape)) errors.push(`${at}.shape: ${JSON.stringify(p.shape)} is not a pin shape. Use one of ${PIN_SHAPES.join(', ')}`);
     if (p.length !== undefined && (!isNum(p.length) || p.length < 0)) errors.push(`${at}.length: expected a number of grid units ≥ 0, got ${JSON.stringify(p.length)}`);
     if (bodyOk && ['l', 'r', 't', 'b'].includes(p.side)) {
       const [x0, y0, x1, y1] = b;
@@ -243,8 +243,8 @@ export function auditSymbol(raw: any, packagePins?: string[]): SymAudit {
       const outside = p.side === 'l' ? x <= x0 : p.side === 'r' ? x >= x1 : p.side === 't' ? y <= y0 : y >= y1;
       const along = p.side === 'l' || p.side === 'r' ? y >= y0 && y <= y1 : x >= x0 && x <= x1;
       const sideName = { l: 'left', r: 'right', t: 'top', b: 'bottom' }[p.side];
-      if (!outside || !along) errors.push(`${at}.at: [${x}, ${y}] is not on the ${sideName} side of the body ${JSON.stringify(b)}; a ${sideName} pin needs ${p.side === 'l' ? `x ≤ ${x0} and ${y0} ≤ y ≤ ${y1}` : p.side === 'r' ? `x ≥ ${x1} and ${y0} ≤ y ≤ ${y1}` : p.side === 't' ? `y ≤ ${y0} and ${x0} ≤ x ≤ ${x1}` : `y ≥ ${y1} and ${x0} ≤ x ≤ ${x1}`}`);
-      else if (p.length === undefined && (p.side === 'l' ? x === x0 : p.side === 'r' ? x === x1 : p.side === 't' ? y === y0 : y === y1)) warnings.push(`${at}: the pin sits on the body edge, so it has no lead; move it one grid unit out`);
+      if (!outside || !along) errors.push(`${at}.at: [${x}, ${y}] is not on the ${sideName} side of the body ${JSON.stringify(b)}. A ${sideName} pin needs ${p.side === 'l' ? `x ≤ ${x0} and ${y0} ≤ y ≤ ${y1}` : p.side === 'r' ? `x ≥ ${x1} and ${y0} ≤ y ≤ ${y1}` : p.side === 't' ? `y ≤ ${y0} and ${x0} ≤ x ≤ ${x1}` : `y ≥ ${y1} and ${x0} ≤ x ≤ ${x1}`}`);
+      else if (p.length === undefined && (p.side === 'l' ? x === x0 : p.side === 'r' ? x === x1 : p.side === 't' ? y === y0 : y === y1)) warnings.push(`${at}: the pin sits on the body edge, so it has no lead. Move it one grid unit out`);
     }
   });
   if (errors.length || !bodyOk) return { errors, warnings };
@@ -253,7 +253,7 @@ export function auditSymbol(raw: any, packagePins?: string[]): SymAudit {
   (gs || []).forEach((g: any, i) => {
     const at = `graphics[${i}]`;
     if (!g || typeof g !== 'object') { errors.push(`${at}: expected an object`); return; }
-    if (g.fill !== undefined && g.fill !== 'none' && g.fill !== false) errors.push(`${at}.fill: ${JSON.stringify(g.fill)} is not allowed; symbols are outline only (fill "none")`);
+    if (g.fill !== undefined && g.fill !== 'none' && g.fill !== false) errors.push(`${at}.fill: ${JSON.stringify(g.fill)} is not allowed. Symbols are outline only (fill "none")`);
     const need = (k: string, ok: boolean, what: string) => { if (!ok) errors.push(`${at}.${k}: expected ${what}, got ${JSON.stringify(g[k])}`); };
     switch (g.kind) {
       case 'line': case 'rect': need('at', isPair(g.at), '[x, y]'); need('to', isPair(g.to), '[x, y]'); break;
@@ -261,7 +261,7 @@ export function auditSymbol(raw: any, packagePins?: string[]): SymAudit {
       case 'circle': need('at', isPair(g.at), '[x, y]'); need('r', isNum(g.r) && g.r > 0, 'a radius > 0 in grid units'); break;
       case 'arc': need('at', isPair(g.at), '[x, y]'); need('r', isNum(g.r) && g.r > 0, 'a radius > 0'); need('start', isNum(g.start), 'an angle in degrees'); need('end', isNum(g.end), 'an angle in degrees'); break;
       case 'text': need('at', isPair(g.at), '[x, y]'); need('text', typeof g.text === 'string' && g.text.length > 0, 'a non-empty string'); break;
-      default: errors.push(`${at}.kind: ${JSON.stringify(g.kind)} is not a graphic kind; use line, polyline, rect, circle, arc or text`);
+      default: errors.push(`${at}.kind: ${JSON.stringify(g.kind)} is not a graphic kind. Use line, polyline, rect, circle, arc or text`);
     }
     if (g.width !== undefined && !(isNum(g.width) && g.width > 0 && g.width <= 4)) errors.push(`${at}.width: stroke width ${JSON.stringify(g.width)} px is outside 0 to 4`);
     if (g.kind === 'text') {
@@ -278,22 +278,22 @@ export function auditSymbol(raw: any, packagePins?: string[]): SymAudit {
   const bodyPx = L.body;
   (gs || []).forEach((g, i) => {
     const r = graphicBox(g);
-    if (r && !inside(r, bodyPx, 1.25)) warnings.push(`graphics[${i}] (${g.kind}) is drawn outside the body box ${JSON.stringify(sym.body)}; grow the body or move the drawing`);
+    if (r && !inside(r, bodyPx, 1.25)) warnings.push(`graphics[${i}] (${g.kind}) is drawn outside the body box ${JSON.stringify(sym.body)}. Grow the body or move the drawing`);
   });
   const named: { what: string; box: Rect }[] = [];
   L.pins.forEach((pl, i) => {
     if (!pl.name) return;
     const what = `pin name "${pl.pin.name}" (pins[${i}])`;
-    if (!inside(pl.name.box, bodyPx)) warnings.push(`${what} does not fit inside the body; widen the body or shorten the name`);
+    if (!inside(pl.name.box, bodyPx)) warnings.push(`${what} does not fit inside the body. Widen the body or shorten the name`);
     named.push({ what, box: pl.name.box });
   });
   if (L.title) { if (!inside(L.title.box, bodyPx)) warnings.push(`title "${L.title.text}" does not fit inside the body`); named.push({ what: `title "${L.title.text}"`, box: L.title.box }); }
   (gs || []).forEach((g, i) => { if (g.kind === 'text') named.push({ what: `text "${g.text}" (graphics[${i}])`, box: graphicBox(g)! }); });
   for (let i = 0; i < named.length; i++) for (let j = i + 1; j < named.length; j++)
-    if (overlap(named[i].box, named[j].box)) warnings.push(`${named[i].what} overlaps ${named[j].what}; move one of them or space the pins further apart`);
+    if (overlap(named[i].box, named[j].box)) warnings.push(`${named[i].what} overlaps ${named[j].what}. Move one of them or space the pins further apart`);
   const numbers = L.pins.filter(p => p.num);
   for (let i = 0; i < numbers.length; i++) for (let j = i + 1; j < numbers.length; j++)
-    if (overlap(numbers[i].num!.box, numbers[j].num!.box)) warnings.push(`pin numbers "${numbers[i].pin.number}" and "${numbers[j].pin.number}" overlap; space the pins further apart`);
+    if (overlap(numbers[i].num!.box, numbers[j].num!.box)) warnings.push(`pin numbers "${numbers[i].pin.number}" and "${numbers[j].pin.number}" overlap. Space the pins further apart`);
   return { errors, warnings };
 }
 
@@ -395,7 +395,7 @@ export function pinMapFor(sym: SymbolDoc, devNames: string[], symPins?: unknown)
     const main: number[] = [], aux: [number, number][] = [];
     for (let k = 0; k < symPins.length; k++) {
       const list = (Array.isArray(symPins[k]) ? symPins[k] : [symPins[k]]).map(String);
-      if (!list.length) return `symPins[${k}] (${devNames[k]}) is empty; give at least one symbol pin number`;
+      if (!list.length) return `symPins[${k}] (${devNames[k]}) is empty. Give at least one symbol pin number`;
       for (let j = 0; j < list.length; j++) {
         const i = byNum.get(list[j]);
         if (i === undefined) return `symPins[${k}] (${devNames[k]}): symbol "${sym.id}" has no pin number "${list[j]}"; its pins are ${sym.pins.map(p => p.number).join(', ')}`;
@@ -419,7 +419,7 @@ const defCache = new WeakMap<SymbolDoc, Map<string, Resolved | string>>();
 export function resolvePartSymbol(part: { symbol?: unknown; symVariant?: unknown; symPins?: unknown }, devNames: string[]): Resolved | string | null {
   if (typeof part.symbol !== 'string' || !part.symbol) return null;
   const base = findSymbol(part.symbol);
-  if (!base) return `symbol "${part.symbol}" is not defined; add it with {"op": "create_symbol"} or embed it under "symbols"`;
+  if (!base) return `symbol "${part.symbol}" is not defined. Add it with {"op": "create_symbol"} or embed it under "symbols"`;
   let m = defCache.get(base);
   if (!m) defCache.set(base, m = new Map());
   const key = String(part.symVariant ?? '') + '|' + JSON.stringify(part.symPins ?? null) + '|' + devNames.join(',');

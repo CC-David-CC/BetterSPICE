@@ -493,7 +493,7 @@ pub fn check(doc: &Value) -> Vec<Finding> {
     for (i, p) in parts.iter().enumerate() {
         if let Some(sym) = p.v["symbol"].as_str() {
             if !libsym.contains(sym) {
-                out.push(f("CUSTOM_SYMBOL", Sev::Fault, format!("custom:{}", p.id), format!("{} is drawn with the custom symbol \"{sym}\" instead of the library symbol for type {}.", p.id, p.ty), format!("Use the built-in symbol (add_part type {} without `symbol`) or a library part (place_part from parts_list); keep the custom symbol only with justify saying why no library symbol fits.", p.ty), vec![p.id.clone()], p.pins.first().copied().into_iter().collect()));
+                out.push(f("CUSTOM_SYMBOL", Sev::Fault, format!("custom:{}", p.id), format!("{} is drawn with the custom symbol \"{sym}\" instead of the library symbol for type {}.", p.id, p.ty), format!("Use the built-in symbol (add_part type {} without `symbol`) or a library part (place_part from parts_list). Keep the custom symbol only with justify saying why no library symbol fits.", p.ty), vec![p.id.clone()], p.pins.first().copied().into_iter().collect()));
             }
             if let Some(b) = inner_box(&p.pins) {
                 bodies.push((i, b));
@@ -770,7 +770,7 @@ pub fn check(doc: &Value) -> Vec<Finding> {
                     Some(id) => format!("{m} (modelId {id})"),
                     None => m.clone(),
                 }).collect();
-                out.push(f("GENERIC_PART", Sev::Hint, format!("generic:{}", p.id), format!("{} is a generic {} with no part number.", p.id, p.ty), format!("Use a real part: {}; set_param {} modelId <id>, or add it with p.modelId (the library gives its fitted values).", list.join(", "), p.id), vec![p.id.clone()], vec![]));
+                out.push(f("GENERIC_PART", Sev::Hint, format!("generic:{}", p.id), format!("{} is a generic {} with no part number.", p.id, p.ty), format!("Use a real part: {}. set_param {} modelId <id>, or add it with p.modelId (the library gives its fitted values).", list.join(", "), p.id), vec![p.id.clone()], vec![]));
             }
         }
         if p.ty == "gnd" {
@@ -824,7 +824,7 @@ pub fn report(doc: &Value) -> Value {
 // ---------------------------------------------------------------- the gate
 
 /// The line every drawing tool's description starts with.
-pub const TOOL_RULE: &str = "Drawing for the user: library symbols, real parts (p.modelId), wires between neighbouring parts (net labels only for long runs, buses and supply rails), no shorts, no wire through a part. A call that breaks this is refused with the parts, points and fix; pass `justify` only when it must be drawn that way.";
+pub const TOOL_RULE: &str = "Drawing for the user: library symbols, real parts (p.modelId), wires between neighbouring parts (net labels only for long runs, buses and supply rails), no shorts, no wire through a part. A call that breaks this is refused with the parts, points and fix. Pass `justify` only when it must be drawn that way.";
 
 /// The tool table with the gate's arguments: `justify` on every tool that draws, `purpose` on open_circuit, and the
 /// `check_drawing` tool.
@@ -842,7 +842,7 @@ pub fn with_gate(mut tools: Vec<Value>) -> Vec<Value> {
         }
         if name == "create_symbol" || name == "create_part" {
             let d = t["description"].as_str().unwrap_or("").to_string();
-            t["description"] = json!(format!("Last resort: use a library symbol or part (symbols_list, parts_list, add_part with the built-in type) first; a custom symbol is refused without `justify`. {d}"));
+            t["description"] = json!(format!("Last resort: use a library symbol or part (symbols_list, parts_list, add_part with the built-in type) first. A custom symbol is refused without `justify`. {d}"));
         }
     }
     let at = tools.iter().position(|t| t["name"] == "get_diags").map(|i| i + 1).unwrap_or(tools.len());
@@ -883,7 +883,7 @@ fn ops_for(name: &str, a: &Value) -> Option<Vec<Value>> {
 /// Custom symbols the call itself creates or uses (decidable from its arguments).
 fn custom_in_args(name: &str, a: &Value) -> Vec<Finding> {
     let mut out = vec![];
-    let mk = |what: String, key: String| f("CUSTOM_SYMBOL", Sev::Fault, key, what, "Use a library symbol: add_part with the built-in type (docs/DEVICES.md), or place_part with a part from parts_list; a custom symbol needs justify saying why no library symbol fits.".into(), vec![], vec![]);
+    let mk = |what: String, key: String| f("CUSTOM_SYMBOL", Sev::Fault, key, what, "Use a library symbol: add_part with the built-in type (docs/DEVICES.md), or place_part with a part from parts_list. A custom symbol needs justify saying why no library symbol fits.".into(), vec![], vec![]);
     match name {
         "create_symbol" => {
             let id = a.pointer("/symbol/id").and_then(|v| v.as_str()).unwrap_or("?");

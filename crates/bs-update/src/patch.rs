@@ -397,7 +397,7 @@ pub fn recover(root: &Path) -> Recovered {
             if problems.is_empty() {
                 out.rolled_back = Some(j.version);
             } else {
-                out.rolled_back = Some(format!("{} (some files could not be put back: {})", j.version, problems.join("; ")));
+                out.rolled_back = Some(format!("{} (some files could not be put back: {})", j.version, problems.join(", ")));
             }
         }
     }
@@ -582,7 +582,7 @@ fn apply_checked(path: &Path, m: &Manifest, root: &Path, installed: &str, progre
     for (n, op) in ops.iter().enumerate() {
         if let Err(e) = step(n, op) {
             let problems = roll_back(&root, &work, &ops);
-            let tail = if problems.is_empty() { "Everything was put back".to_string() } else { format!("Some files could not be put back: {}", problems.join("; ")) };
+            let tail = if problems.is_empty() { "Everything was put back".to_string() } else { format!("Some files could not be put back: {}", problems.join(", ")) };
             if problems.is_empty() {
                 clean_work(&work);
             }
@@ -596,7 +596,7 @@ fn apply_checked(path: &Path, m: &Manifest, root: &Path, installed: &str, progre
         let p = under(&root, &f.path).map_err(&fail_clean)?;
         if sha256_file(&p).ok().as_deref() != Some(&f.sha256) {
             let problems = roll_back(&root, &work, &ops);
-            let tail = if problems.is_empty() { "Everything was put back".to_string() } else { format!("Some files could not be put back: {}", problems.join("; ")) };
+            let tail = if problems.is_empty() { "Everything was put back".to_string() } else { format!("Some files could not be put back: {}", problems.join(", ")) };
             return Err(format!("{} did not read back as it was written. {tail}", f.path));
         }
     }

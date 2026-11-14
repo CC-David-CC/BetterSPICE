@@ -301,7 +301,7 @@ fn map_bjt(list: &[(String, f64)], m: &BTreeMap<String, f64>, mtype: &str) -> Ma
     let ty = if mtype == "NPN" { "npn" } else { "pnp" };
     let level = m.get("level").copied().unwrap_or(1.0);
     if level != 1.0 {
-        return Mapped::accurate_only(format!("BJT LEVEL={level} (not Gummel-Poon) is not in the live engine; Simulate runs it in ngspice."));
+        return Mapped::accurate_only(format!("BJT LEVEL={level} (not Gummel-Poon) is not in the live engine. Simulate runs it in ngspice."));
     }
     let mut pass = pass_through(list, "NPN", canon_bjt, BJT_LIVE);
     for (k, d) in [("is", 1e-16), ("bf", 100.0), ("br", 1.0)] {
@@ -344,7 +344,7 @@ fn map_jfet(list: &[(String, f64)], m: &BTreeMap<String, f64>, mtype: &str) -> M
     // LEVEL 2 is the Parker-Skellern JFET (ngspice jfet2): not in the live engine
     if let Some(l) = m.get("level") {
         if *l == 2.0 {
-            return Mapped::accurate_only("JFET LEVEL=2 (Parker-Skellern) is not in the live engine; Simulate runs it in ngspice.");
+            return Mapped::accurate_only("JFET LEVEL=2 (Parker-Skellern) is not in the live engine. Simulate runs it in ngspice.");
         }
     }
     let mut pass = pass_through(list, "NJF", canon_jfet, JFET_LIVE);
@@ -395,7 +395,7 @@ const MOS_LIVE: &[&str] = &[
 fn map_mos(list: &[(String, f64)], m: &BTreeMap<String, f64>, mtype: &str) -> Mapped {
     let level = m.get("level").copied().unwrap_or(1.0);
     if !matches!(level as i64, 1..=3) || level.fract() != 0.0 {
-        return Mapped::accurate_only(format!("MOSFET LEVEL={} is not in the live engine (levels 1-3); Simulate runs it in ngspice.", level));
+        return Mapped::accurate_only(format!("MOSFET LEVEL={} is not in the live engine (levels 1-3). Simulate runs it in ngspice.", level));
     }
     let pm = mtype == "PMOS";
     let ty = if pm { "pmos" } else { "nmos" };

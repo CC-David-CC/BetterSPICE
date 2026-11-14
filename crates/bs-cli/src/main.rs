@@ -40,7 +40,7 @@ USAGE
   bspice parts list [dir] | show <file.bspart|name> | validate <file.bspart|dir>... | new --template <kind> [-o file]
   bspice mcp                                 MCP server on stdio (for AI agents)
   bspice app <command> [options]             drive the running BetterSPICE window from the shell, one command per
-                                             MCP tool (bspice app help lists them; JSON out, exit 3 / 4 when the
+                                             MCP tool (bspice app help lists them, JSON out, exit 3 / 4 when the
                                              window cannot be reached)
   bspice serve [--port 47800]                control-API relay for the browser UI (dev mode)
   bspice tline-calc <variant> [--diff] [key=value ...] | <file.bsc> --part T1
@@ -49,7 +49,7 @@ USAGE
   bspice help
 
 Every command takes --threads auto|N: threads for independent runs (verify circuits, folders) and ngspice's
-OpenMP device evaluation; auto (default, also BSPICE_THREADS=auto|N) = logical cores - 1.
+OpenMP device evaluation: auto (default, also BSPICE_THREADS=auto|N) = logical cores - 1.
 
 Numbers accept SI suffixes: 10m, 1u, 4.7k, 1meg. Exit codes: 0 ok, 1 diagnostics with errors, 2 usage error.";
 
@@ -139,7 +139,7 @@ fn usage_err(msg: &str) -> ExitCode {
 
 fn read(path: &str) -> Result<String, ExitCode> {
     bs_cli::fsx::read_text(Path::new(path)).map_err(|m| {
-        print_diags(Some(path), &[DiagJson::error("E_FILE", m, "Check the path; run from the repository root or pass an absolute path.")]);
+        print_diags(Some(path), &[DiagJson::error("E_FILE", m, "Check the path. Run from the repository root or pass an absolute path.")]);
         ExitCode::from(1)
     })
 }
@@ -637,7 +637,7 @@ fn cmd_verify(args: &Args) -> ExitCode {
     let all = args.flags.iter().any(|f| f == "all");
     if let Some(g) = args.opt(&["grid"]) {
         if !matches!(g, "union" | "ngspice") {
-            return usage_err(&format!("--grid {g} is not a grid; use --grid union or --grid ngspice"));
+            return usage_err(&format!("--grid {g} is not a grid. Use --grid union or --grid ngspice"));
         }
         bs_verify::set_grid_ngspice(g == "ngspice");
     }
@@ -665,7 +665,7 @@ fn cmd_verify(args: &Args) -> ExitCode {
         sm.circuits_pass, sm.circuits, sm.analyses_pass, sm.analyses, sm.signals_pass, sm.signals
     );
     if results.iter().flat_map(|r| r.analyses.iter()).flat_map(|a| a.signals.iter()).any(|s| s.reference == "converged") {
-        println!("PASS* = within tolerance of ngspice run at reltol 1e-10; ngspice at the suite reltol had not converged that far itself.");
+        println!("PASS* = within tolerance of ngspice run at reltol 1e-10. ngspice at the suite reltol had not converged that far itself.");
     }
     if results.iter().flat_map(|r| r.analyses.iter()).flat_map(|a| a.signals.iter()).any(|s| s.reference == "edge") {
         println!("PASS~ = pointwise error is interpolation at fast edges: window integrals between source corners and settled values agree (edge-aware check).");
@@ -674,10 +674,10 @@ fn cmd_verify(args: &Args) -> ExitCode {
         println!("PASS^ = pointwise error is the sampling error of the example's max step: against ngspice run at a 5-20x finer step, ours is within the tolerance (or both are).");
     }
     if results.iter().flat_map(|r| r.analyses.iter()).flat_map(|a| a.signals.iter()).any(|s| s.reference == "periodic") {
-        println!("PASS# = periodic steady state (periodicFrom in the .verify.json): the phase of a start-up set by round-off, or of numerical chatter, does not reproduce between simulators; period, mean, rms and 2 % / 98 % levels over whole periods agree.");
+        println!("PASS# = periodic steady state (periodicFrom in the .verify.json): the phase of a start-up set by round-off, or of numerical chatter, does not reproduce between simulators. Period, mean, rms and 2 % / 98 % levels over whole periods agree.");
     }
     if results.iter().flat_map(|r| r.analyses.iter()).flat_map(|a| a.signals.iter()).any(|s| s.reference == "known") {
-        println!("PASS! = a known difference (knownDifferences in the .verify.json): ngspice is wrong on this signal, proved against an independent reference; ours is within the listed bound of ngspice. The reason is in the signal's diagnosis.");
+        println!("PASS! = a known difference (knownDifferences in the .verify.json): ngspice is wrong on this signal, proved against an independent reference. Ours is within the listed bound of ngspice. The reason is in the signal's diagnosis.");
     }
     for r in &results {
         for a in &r.analyses {
@@ -704,7 +704,7 @@ fn cmd_verify(args: &Args) -> ExitCode {
             match std::fs::write(&st, bs_verify::report::merge_status_json(old.as_deref(), &fresh)) {
                 Ok(()) => eprintln!("wrote {}", st.display()),
                 Err(e) => {
-                    print_diags(Some(&st.to_string_lossy()), &[DiagJson::error("E_FILE", format!("Cannot write {}: {e}.", st.display()), "The device status the inspector and reports show is now out of date; check the folder is writable and run again.")]);
+                    print_diags(Some(&st.to_string_lossy()), &[DiagJson::error("E_FILE", format!("Cannot write {}: {e}.", st.display()), "The device status the inspector and reports show is now out of date. Check the folder is writable and run again.")]);
                     return ExitCode::from(1);
                 }
             }

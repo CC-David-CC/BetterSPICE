@@ -97,7 +97,7 @@ pub fn render_png(doc: &Value, opt: &RenderOptions) -> Result<Vec<u8>, String> {
     let w_px = (((x1 - x0) + 2.0 * m) * s).ceil().max(64.0) as u32;
     let h_px = (((y1 - y0) + 2.0 * m) * s).ceil().max(64.0) as u32;
     if (w_px as u64) * (h_px as u64) > 80_000_000 {
-        return Err(format!("The schematic spans {:.0} x {:.0} grid units, too large to render at {s} px per unit; pass a smaller --scale.", x1 - x0, y1 - y0));
+        return Err(format!("The schematic spans {:.0} x {:.0} grid units, too large to render at {s} px per unit. Pass a smaller --scale.", x1 - x0, y1 - y0));
     }
     let mut pm = Pixmap::new(w_px, h_px).ok_or("Could not allocate the image buffer.")?;
     pm.fill(Color::from_rgba8(pl.bg.0, pl.bg.1, pl.bg.2, 255));

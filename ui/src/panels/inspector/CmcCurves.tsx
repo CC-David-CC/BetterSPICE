@@ -40,7 +40,7 @@ function TableBox({ part, keyName, title, hint, kind }: { part: Part; keyName: '
     if (r.error) { setMsg({ ok: false, t: r.error }); return; }
     setKey(part, keyName, r.rows, `${title}: ${r.rows.length} points`);
     setText(tableText(r.rows));
-    setMsg({ ok: true, t: `${r.rows.length} points read as ${r.columns}; stored in SI units (Hz, Ω, A, H)` });
+    setMsg({ ok: true, t: `${r.rows.length} points read as ${r.columns}, stored in SI units (Hz, Ω, A, H)` });
   };
   const load = (file: File | undefined) => { if (file) file.text().then(t => { setText(t); apply(t); }); };
   return (

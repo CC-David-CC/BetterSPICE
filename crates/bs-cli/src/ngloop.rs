@@ -100,7 +100,7 @@ pub fn accurate_loopgain(c: &bs_engine::Circuit, base: &std::path::Path, at: &st
     let series = |r: &Value, name: &str| -> Result<Vec<C64>, Vec<DiagJson>> {
         let s = r["series"].as_array().and_then(|a| a.iter().find(|s| s["name"].as_str().is_some_and(|x| x.eq_ignore_ascii_case(name)))).ok_or_else(|| {
             let have: Vec<&str> = r["series"].as_array().map(|a| a.iter().filter_map(|s| s["name"].as_str()).collect()).unwrap_or_default();
-            vec![DiagJson::error("E_INTERNAL", format!("The loop-gain run has no {name} (it has {}).", have.join(", ")), "Report the circuit file; break the loop at a 0 V source in series meanwhile.")]
+            vec![DiagJson::error("E_INTERNAL", format!("The loop-gain run has no {name} (it has {}).", have.join(", ")), "Report the circuit file. Break the loop at a 0 V source in series meanwhile.")]
         })?;
         let m: Vec<f64> = serde_json::from_value(s["mag_db"].clone()).unwrap_or_default();
         let p: Vec<f64> = serde_json::from_value(s["phase_deg"].clone()).unwrap_or_default();

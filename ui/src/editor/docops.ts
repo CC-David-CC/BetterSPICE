@@ -2126,7 +2126,7 @@ function embedSymbol(doc: BscDoc, symId: unknown, partId: string): BscDoc {
   const own = (doc.symbols as Record<string, SymbolDoc> | undefined)?.[symId];
   if (own) return doc;
   const sym = findSymbol(symId);
-  if (!sym) throw new Error(`Part ${partId}: symbol "${symId}" is not defined; create it first with {"op": "create_symbol", "symbol": {...}}`);
+  if (!sym) throw new Error(`Part ${partId}: symbol "${symId}" is not defined. Create it first with {"op": "create_symbol", "symbol": {...}}`);
   return { ...doc, symbols: { ...((doc.symbols as object) || {}), [symId]: sym } };
 }
 
@@ -2135,7 +2135,7 @@ function createSymbol(doc: BscDoc, raw: any, replace: boolean): OpResult {
   if (a.errors.length) throw new Error(`create_symbol: ${a.errors.join('; ')}`);
   const sym = { bssym: 1, ...raw } as SymbolDoc;
   const cur = (doc.symbols as Record<string, SymbolDoc> | undefined) || {};
-  if (cur[sym.id] && !replace && JSON.stringify(cur[sym.id]) !== JSON.stringify(sym)) throw new Error(`create_symbol: symbol "${sym.id}" already exists in this document with a different drawing; pass "replace": true to overwrite it`);
+  if (cur[sym.id] && !replace && JSON.stringify(cur[sym.id]) !== JSON.stringify(sym)) throw new Error(`create_symbol: symbol "${sym.id}" already exists in this document with a different drawing. Pass "replace": true to overwrite it`);
   const nd: BscDoc = { ...doc, symbols: { ...cur, [sym.id]: sym } };
   // parts already using this symbol keep their pins: the new drawing must keep the same pin positions
   const summary = `Symbol ${sym.id} (${sym.pins.length} pins)${a.warnings.length ? ` · ${a.warnings.length} layout warning${a.warnings.length > 1 ? 's' : ''}: ${a.warnings[0]}` : ''}`;
@@ -2155,7 +2155,7 @@ function docPartDef(doc: BscDoc, ref: string): any | undefined {
 function createPart(doc: BscDoc, bs: any, replace: boolean): OpResult {
   const draft = bspartToDraft(bs); // throws with the exact problem
   const defs = (doc.partDefs as Record<string, any> | undefined) || {};
-  if (defs[draft.ref] && !replace && JSON.stringify(defs[draft.ref]) !== JSON.stringify(bs)) throw new Error(`create_part: part "${draft.ref}" already exists in this document with different data; pass "replace": true to overwrite it`);
+  if (defs[draft.ref] && !replace && JSON.stringify(defs[draft.ref]) !== JSON.stringify(bs)) throw new Error(`create_part: part "${draft.ref}" already exists in this document with different data. Pass "replace": true to overwrite it`);
   let nd: BscDoc = { ...doc, partDefs: { ...defs, [draft.ref]: bs } };
   if (draft.symbol) nd = { ...nd, symbols: { ...((doc.symbols as object) || {}), [draft.symbol.id]: { bssym: 1, ...draft.symbol } } };
   return { doc: nd, summary: `Part ${draft.ref} (${draft.type}${draft.variant ? ' ' + draft.variant : ''}${draft.symbol ? ', symbol ' + draft.symbol.id : ''})`, partIds: [], kind: 'meta' };
@@ -2180,7 +2180,7 @@ function partSymbolOp(doc: BscDoc, op: Extract<Op, { op: 'part_symbol' }>): OpRe
     } else if (info) base = info.pins(part.variant, { ...info.params, ...(part.p || {}) });
   }
   const fit = base ? fitOrient(base, part.pins) : null;
-  if (!fit) throw new Error(`${part.id}: its pins do not match its symbol, so the new pin points cannot be placed; rotate or reset the part first`);
+  if (!fit) throw new Error(`${part.id}: its pins do not match its symbol, so the new pin points cannot be placed. Rotate or reset the part first`);
   const at = (q: Pt): Pt => { const t = xform(fit.o, q); return [t[0] + fit.off[0], t[1] + fit.off[1]]; };
   const { symbol: _s, symPins: _sp, symVariant: _sv, ...plain } = part as any;
   if (op.symbol === null) {
@@ -2198,7 +2198,7 @@ function partSymbolOp(doc: BscDoc, op: Extract<Op, { op: 'part_symbol' }>): OpRe
   if (a.errors.length) throw new Error(`${part.id}: ${a.errors.join('; ')}`);
   const sym = { ...op.symbol, bssym: 1 } as SymbolDoc;
   const others = doc.parts.some((p, i) => i !== idx && (p as any).symbol === sym.id);
-  if (others) throw new Error(`${part.id}: symbol "${sym.id}" is also used by other parts; give this part's symbol its own id`);
+  if (others) throw new Error(`${part.id}: symbol "${sym.id}" is also used by other parts. Give this part's symbol its own id`);
   const symPins = Array.isArray(op.symPins) ? op.symPins.map(String) : undefined;
   const trial = { ...plain, symbol: sym.id, ...(symPins ? { symPins } : {}) };
   const symbols = { ...((doc.symbols as Record<string, SymbolDoc> | undefined) || {}), [sym.id]: sym };
@@ -2215,7 +2215,7 @@ function partSymbolOp(doc: BscDoc, op: Extract<Op, { op: 'part_symbol' }>): OpRe
 function placePart(doc: BscDoc, op: Extract<Op, { op: 'place_part' }>): OpResult {
   if (typeof op.partRef !== 'string' || !op.partRef.trim()) throw new Error('place_part: "partRef" must be the part number (identity.mpn) or library file name of a part');
   const bs = docPartDef(doc, op.partRef) ?? libraryLookup(op.partRef);
-  if (!bs) { const have = Object.keys((doc.partDefs as object) || {}); throw new Error(`place_part: no part "${op.partRef}" in this document or the parts library${have.length ? ` (this document defines ${have.slice(0, 8).join(", ")}${have.length > 8 ? ", …" : ""})` : ""}; create it with {"op": "create_part", "bspart": {...}} first`); }
+  if (!bs) { const have = Object.keys((doc.partDefs as object) || {}); throw new Error(`place_part: no part "${op.partRef}" in this document or the parts library${have.length ? ` (this document defines ${have.slice(0, 8).join(", ")}${have.length > 8 ? ", …" : ""})` : ""}. Create it with {"op": "create_part", "bspart": {...}} first`); }
   const draft = bspartToDraft(bs);
   let d = doc;
   // the definition and its symbol travel with the document
@@ -2253,7 +2253,7 @@ export function pinTextWidth(left: string[], right: string[]): number {
 export const isGroundName = (raw: string): boolean => /^(gnd|0)$/i.test(String(raw ?? '').trim());
 /** Why a ground name cannot go on a pin whose net is not the ground: that label would tie the net to the main ground and
  *  change the circuit. (A pin on the ground net itself may be called GND: it only exposes the ground.) */
-export const groundPinProblem = (raw: string): string => `"${String(raw ?? '').trim()}" is a ground name: a pin called that ties its net to the main ground, so the circuit would change. Name the pin something else; only a pin on the ground net itself may be called GND.`;
+export const groundPinProblem = (raw: string): string => `"${String(raw ?? '').trim()}" is a ground name: a pin called that ties its net to the main ground, so the circuit would change. Name the pin something else. Only a pin on the ground net itself may be called GND.`;
 /** Why a pin name cannot be used (null: fine). The engine joins nets by these names, so they must stay plain. */
 export function pinNameProblem(raw: string): string | null {
   const n = String(raw ?? '').trim();

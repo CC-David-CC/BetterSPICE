@@ -177,7 +177,7 @@ pub async fn recent_files<R: Runtime>(app: tauri::AppHandle<R>) -> Result<Vec<Re
 #[tauri::command]
 pub async fn add_recent<R: Runtime>(app: tauri::AppHandle<R>, path: String) -> Result<(), String> {
     if !Path::new(&path).is_file() {
-        return Err(format!("{path} is not a file; only existing files go on the recent list."));
+        return Err(format!("{path} is not a file. Only existing files go on the recent list."));
     }
     try_note_recent(&app, Path::new(&path))
 }
@@ -428,7 +428,7 @@ pub fn on_window_event<R: Runtime>(w: &tauri::Window<R>, ev: &tauri::WindowEvent
 fn save_and_close<R: Runtime>(app: &tauri::AppHandle<R>) {
     if let Err(e) = app.emit("app://save-and-close", ()) {
         app.dialog()
-            .message(format!("BetterSPICE could not ask the window to save ({e}). Your changes were NOT saved; close again and choose Don't save to quit anyway."))
+            .message(format!("BetterSPICE could not ask the window to save ({e}). Your changes were NOT saved. Close again and choose Don't save to quit anyway."))
             .title("Save failed")
             .kind(MessageDialogKind::Error)
             .show(|_| {});

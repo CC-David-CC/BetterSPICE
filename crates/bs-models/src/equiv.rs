@@ -1123,7 +1123,7 @@ fn measure(job: &EquivJob, rig: &mut Rig) -> Result<EquivOut, NgFail> {
                 if z.z.iter().all(|c| c.re.is_finite() && c.im.is_finite() && c.abs() > 0.0) && low_frequency_c(&z).is_some_and(|c| c >= BIG_C) {
                     if let (Some(mut f), _) = fit_passive(&z) {
                         if f.ty == "cap" {
-                            f.how += "; its nonlinear DC leakage is not modelled";
+                            f.how += ", its nonlinear DC leakage is not modelled";
                             return Ok(EquivOut::fitted(job, f));
                         }
                     }
@@ -1146,7 +1146,7 @@ fn measure(job: &EquivJob, rig: &mut Rig) -> Result<EquivOut, NgFail> {
                                 EquivOut::fitted(job, f)
                             }
                             Some(f) => {
-                                let mut o = EquivOut::rejected(job, "bidirectional", format!("a symmetric clamp (1 mA at +{a:.1} V and -{b:.1} V); the best varistor is off by {:.0} % in voltage between 0.1 mA and 50 mA", f.err * 100.0));
+                                let mut o = EquivOut::rejected(job, "bidirectional", format!("a symmetric clamp (1 mA at +{a:.1} V and -{b:.1} V). The best varistor is off by {:.0} % in voltage between 0.1 mA and 50 mA", f.err * 100.0));
                                 o.family = "mov".into();
                                 o.err = sig(f.err);
                                 o
@@ -1485,7 +1485,7 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
     let multi = matches!(opt(&["family"]).as_deref(), Some("multi") | Some("mos") | Some("logic") | Some("nport"));
     if let Some(f) = opt(&["family"]) {
         if !multi && f != "two" {
-            eprintln!("bspice models equiv: unknown --family `{f}`; use `two` (the two-terminal parts, the default) or `multi`.");
+            eprintln!("bspice models equiv: unknown --family `{f}`. Use `two` (the two-terminal parts, the default) or `multi`.");
             return 2;
         }
     }
@@ -1644,7 +1644,7 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
                             let _ = c.child.kill();
                             let _ = c.child.wait();
                             cur = None;
-                            let o = EquivOut::rejected(&job, "hang", format!("no answer within {} s; the worker was killed", job_timeout.as_secs()));
+                            let o = EquivOut::rejected(&job, "hang", format!("no answer within {} s. The worker was killed", job_timeout.as_secs()));
                             if let Some(j2) = retry_as_nport(&job, &o) {
                                 q.lock().unwrap().push_back(vec![j2]);
                             } else {

@@ -371,10 +371,10 @@ pub fn load_with_warnings(json: &str) -> Result<(Part, Vec<Issue>), Vec<Issue>> 
     let mut pre = Vec::new();
     if let Some(obj) = raw.as_object() {
         if !obj.contains_key("bspart") {
-            pre.push(Issue::err("bspart", "missing; the first key must be \"bspart\": \"1.0\""));
+            pre.push(Issue::err("bspart", "missing. The first key must be \"bspart\": \"1.0\""));
         }
         if !obj.contains_key("kind") {
-            pre.push(Issue::err("kind", format!("missing; expected one of {}", known_kinds().join(", "))));
+            pre.push(Issue::err("kind", format!("missing. Expected one of {}", known_kinds().join(", "))));
         }
     } else {
         pre.push(Issue::err("(file)", "the top level must be a JSON object"));
@@ -405,17 +405,17 @@ pub fn validate(part: &Part) -> Vec<Issue> {
     let major_ok = part.bspart.split('.').next() == Some("1") && part.bspart.split('.').count() == 2
         && part.bspart.split('.').all(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit()));
     if !major_ok {
-        out.push(Issue::err("bspart", format!("version \"{}\" is not supported; this reader handles 1.x", part.bspart)));
+        out.push(Issue::err("bspart", format!("version \"{}\" is not supported. This reader handles 1.x", part.bspart)));
     }
     let tpl = match template_for_kind(&part.kind) {
         Some(t) => t,
         None => {
-            out.push(Issue::err("kind", format!("\"{}\" is not a known kind; expected one of {}", part.kind, known_kinds().join(", "))));
+            out.push(Issue::err("kind", format!("\"{}\" is not a known kind. Expected one of {}", part.kind, known_kinds().join(", "))));
             return out;
         }
     };
     if part.identity.mpn.trim().is_empty() {
-        out.push(Issue::err("identity.mpn", "missing; every part needs its manufacturer part number"));
+        out.push(Issue::err("identity.mpn", "missing. Every part needs its manufacturer part number"));
     }
     check_enum(&mut out, "identity.polarity", part.identity.polarity.as_deref(), &["n", "p"]);
     check_enum(&mut out, "identity.topology", part.identity.topology.as_deref(), &["series", "shunt"]);
@@ -434,7 +434,7 @@ pub fn validate(part: &Part) -> Vec<Issue> {
         for (key, q) in map.iter() {
             let path = format!("{}.{}", sec, key);
             match tpl.field(key) {
-                None => out.push(Issue::warn(&path, format!("unknown key for {}; kept but ignored", tpl.kind))),
+                None => out.push(Issue::warn(&path, format!("unknown key for {}. Kept but ignored", tpl.kind))),
                 Some(f) => {
                     if f.section() != *sec {
                         out.push(Issue::err(&path, format!(
@@ -448,7 +448,7 @@ pub fn validate(part: &Part) -> Vec<Issue> {
     for f in tpl.fields.iter().filter(|f| f.required) {
         if part.get(&f.key).is_none() {
             out.push(Issue::err(format!("{}.{}", f.section(), f.key), format!(
-                "missing; required by {} for simulation ({}, {})", tpl.kind, f.label, f.symbol)));
+                "missing. Required by {} for simulation ({}, {})", tpl.kind, f.label, f.symbol)));
         }
     }
 
@@ -456,7 +456,7 @@ pub fn validate(part: &Part) -> Vec<Issue> {
     for (key, c) in part.curves.iter() {
         let path = format!("curves.{}", key);
         match tpl.curves.iter().find(|tc| tc.key == *key) {
-            None => out.push(Issue::warn(&path, format!("unknown curve for {}; kept but ignored", tpl.kind))),
+            None => out.push(Issue::warn(&path, format!("unknown curve for {}. Kept but ignored", tpl.kind))),
             Some(tc) => {
                 if c.x_unit != tc.x_unit {
                     out.push(Issue::err(format!("{}.x_unit", path), format!("\"{}\" does not match the template unit \"{}\"", c.x_unit, tc.x_unit)));
@@ -467,7 +467,7 @@ pub fn validate(part: &Part) -> Vec<Issue> {
             }
         }
         if c.points.is_empty() {
-            out.push(Issue::err(format!("{}.points", path), "empty; a curve needs at least one [x, y] point"));
+            out.push(Issue::err(format!("{}.points", path), "empty. A curve needs at least one [x, y] point"));
         }
         let scale_ok = |v: &Option<String>| v.as_deref().map_or(true, |s| s == "lin" || s == "log");
         if !scale_ok(&c.x_scale) {
@@ -490,7 +490,7 @@ pub fn validate(part: &Part) -> Vec<Issue> {
         for (i, w) in c.points.windows(2).enumerate() {
             if !(w[1][0] > w[0][0]) {
                 out.push(Issue::err(format!("{}.points[{}]", path, i + 1), format!(
-                    "x {} is not greater than the previous x {}; points must be sorted by strictly increasing x",
+                    "x {} is not greater than the previous x {}. Points must be sorted by strictly increasing x",
                     fmt_val(w[1][0], &c.x_unit), fmt_val(w[0][0], &c.x_unit))));
             }
         }
@@ -505,7 +505,7 @@ pub fn validate(part: &Part) -> Vec<Issue> {
     let mut seen: Vec<&str> = Vec::new();
     for (i, pin) in part.package.pins.iter().enumerate() {
         if pin.number.trim().is_empty() {
-            out.push(Issue::err(format!("package.pins[{}].number", i), "empty; give the pin number as printed in the pinout"));
+            out.push(Issue::err(format!("package.pins[{}].number", i), "empty. Give the pin number as printed in the pinout"));
         } else if seen.contains(&pin.number.as_str()) {
             out.push(Issue::err(format!("package.pins[{}].number", i), format!("\"{}\" is used twice", pin.number)));
         }
@@ -519,7 +519,7 @@ pub fn validate(part: &Part) -> Vec<Issue> {
                 let allowed = tpl.allowed_devices();
                 if !allowed.iter().any(|d| d == dev) {
                     out.push(Issue::err("model.live.device", format!(
-                        "\"{}\" is not allowed for {}; expected {}", dev, tpl.kind, allowed.join(" or "))));
+                        "\"{}\" is not allowed for {}. Expected {}", dev, tpl.kind, allowed.join(" or "))));
                 }
             }
             for (k, v) in live.p.iter() {
@@ -536,14 +536,14 @@ pub fn validate(part: &Part) -> Vec<Issue> {
                 for (dev_pin, num) in live.pins.iter() {
                     if !nums.contains(&num.as_str()) {
                         out.push(Issue::err(format!("model.live.pins.{}", dev_pin), format!(
-                            "package pin \"{}\" does not exist; package pins are {}", num, nums.join(", "))));
+                            "package pin \"{}\" does not exist. Package pins are {}", num, nums.join(", "))));
                     }
                 }
             }
         }
         if let Some(sp) = &m.spice {
             if sp.file.trim().is_empty() {
-                out.push(Issue::err("model.spice.file", "empty; give the model file path relative to the .bspart file"));
+                out.push(Issue::err("model.spice.file", "empty. Give the model file path relative to the .bspart file"));
             }
             if let Some(h) = &sp.sha256 {
                 if !is_sha256(h) {
@@ -566,7 +566,7 @@ pub fn validate(part: &Part) -> Vec<Issue> {
         out.extend(validate_symbol(sym, "symbol.", if pk.is_empty() { None } else { Some(&pk) }));
     }
     for (k, _) in part.extra.iter() {
-        out.push(Issue::warn(k.as_str(), "unknown top-level key; kept but ignored"));
+        out.push(Issue::warn(k.as_str(), "unknown top-level key. Kept but ignored"));
     }
     out
 }
@@ -574,19 +574,19 @@ pub fn validate(part: &Part) -> Vec<Issue> {
 fn check_enum(out: &mut Vec<Issue>, path: &str, v: Option<&str>, allowed: &[&str]) {
     if let Some(v) = v {
         if !allowed.contains(&v) {
-            out.push(Issue::err(path, format!("\"{}\" is not allowed; expected one of {}", v, allowed.join(", "))));
+            out.push(Issue::err(path, format!("\"{}\" is not allowed. Expected one of {}", v, allowed.join(", "))));
         }
     }
 }
 
 fn check_quantity(out: &mut Vec<Issue>, path: &str, q: &Quantity, f: &Field) {
     if q.min.is_none() && q.typ.is_none() && q.max.is_none() {
-        out.push(Issue::err(path, "has none of min, typ, max; give at least one"));
+        out.push(Issue::err(path, "has none of min, typ, max. Give at least one"));
     }
     if let Some(u) = &q.unit {
         if *u != f.unit {
             out.push(Issue::err(format!("{}.unit", path), format!(
-                "\"{}\" does not match the template unit \"{}\"; store values in SI base units", u, f.unit)));
+                "\"{}\" does not match the template unit \"{}\". Store values in SI base units", u, f.unit)));
         }
     }
     let (lo, hi) = (f.range[0], f.range[1]);
@@ -605,14 +605,14 @@ fn check_quantity(out: &mut Vec<Issue>, path: &str, q: &Quantity, f: &Field) {
         if let (Some(a), Some(b)) = (a, b) {
             if a > b {
                 out.push(Issue::err(path, format!(
-                    "{} {} is greater than {} {}; expected min ≤ typ ≤ max", an, fmt_val(a, &f.unit), bn, fmt_val(b, &f.unit))));
+                    "{} {} is greater than {} {}. Expected min ≤ typ ≤ max", an, fmt_val(a, &f.unit), bn, fmt_val(b, &f.unit))));
                 break;
             }
         }
     }
     if let Some(p) = q.source.as_ref().and_then(|s| s.page) {
         if p < 1 {
-            out.push(Issue::err(format!("{}.source.page", path), format!("{} is not a page number; pages start at 1", p)));
+            out.push(Issue::err(format!("{}.source.page", path), format!("{} is not a page number. Pages start at 1", p)));
         }
     }
 }
@@ -650,12 +650,12 @@ impl fmt::Display for MapError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             MapError::NoLiveDevice { kind } => write!(f,
-                "{} has no live-view device yet; place it with a vendor SPICE model (model.spice) and use Simulate", kind),
+                "{} has no live-view device yet. Place it with a vendor SPICE model (model.spice) and use Simulate", kind),
             MapError::Missing { path, why } => write!(f, "{}: missing; {}", path, why),
             MapError::Symbol(m) => write!(f, "{}", m),
             MapError::Invalid(v) => {
                 let msgs: Vec<String> = v.iter().filter(|i| i.is_error()).map(|i| i.message.clone()).collect();
-                write!(f, "part is invalid: {}", msgs.join("; "))
+                write!(f, "part is invalid: {}", msgs.join(", "))
             }
         }
     }
@@ -1085,7 +1085,7 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             let on_sym = pin_map.get(name).is_some_and(|num| sym.pins.iter().any(|sp| sp.number == *num && sp.role.as_deref() != Some("nc")));
             if !on_sym {
                 return Err(MapError::Symbol(format!(
-                    "symbol: device pin \"{}\" of {}{} is not on the symbol; give a package pin the function \"{}\" or map it in model.live.pins",
+                    "symbol: device pin \"{}\" of {}{} is not on the symbol. Give a package pin the function \"{}\" or map it in model.live.pins",
                     name, device, variant.as_deref().map(|v| format!(" ({})", v)).unwrap_or_default(), name)));
             }
         }

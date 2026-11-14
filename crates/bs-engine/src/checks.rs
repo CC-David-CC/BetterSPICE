@@ -204,7 +204,7 @@ pub fn check(c: &Circuit) -> Vec<Diag> {
             Diag::error(
                 codes::E_NO_GROUND,
                 format!("The circuit has only isolated grounds ({}) and no main ground.", names.join(", ")),
-                "Place a ground symbol with no name on the main 0 V net; isolated grounds are referenced to it.",
+                "Place a ground symbol with no name on the main 0 V net. Isolated grounds are referenced to it.",
             )
         };
         // highlight the minus pin of the first source, a natural place for ground
@@ -262,7 +262,7 @@ fn check_structure(c: &Circuit, out: &mut Vec<Diag>) {
                     _ => format!("Make the pinout of {} list one name per pin.", p.id),
                 };
                 out.push(
-                    Diag::error(codes::E_MODEL, format!("{} ({}) has {} pins; {}.", p.id, p.kind, p.pins.len(), how), fix)
+                    Diag::error(codes::E_MODEL, format!("{} ({}) has {} pins, but {}.", p.id, p.kind, p.pins.len(), how), fix)
                         .with_parts([p.id.clone()])
                         .with_at(p.pins.iter().copied()),
                 );
@@ -287,7 +287,7 @@ fn check_structure(c: &Circuit, out: &mut Vec<Diag>) {
             out.push(
                 Diag::error(
                     codes::E_MODEL,
-                    format!("{} ({}) has {} pins; this type needs {}.", p.id, p.kind, p.pins.len(), want.join(" or ")),
+                    format!("{} ({}) has {} pins. This type needs {}.", p.id, p.kind, p.pins.len(), want.join(" or ")),
                     format!("Re-place {} from the library.", p.id),
                 )
                 .with_parts([p.id.clone()])
@@ -443,7 +443,7 @@ fn check_vsrc(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
                 k == "ind" || k == "xfmr"
             });
             let msg = format!(
-                "{} form a loop of {}; the current around it is undefined.",
+                "{} form a loop of {}. The current around it is undefined.",
                 join_and(&ids),
                 if all_ind { "ideal inductors" } else { "voltage sources and inductors" }
             );

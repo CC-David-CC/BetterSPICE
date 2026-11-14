@@ -207,7 +207,7 @@ function groundItems(part: BscPart, x: number, y: number): Item[] {
   if (!dom) return items;
   items.push([`Rename domain ${dom}…`, '', () => inlineAsk({
     label: `Rename ground domain ${dom}`, value: dom, hint: 'Every ground symbol, flag and label of this name · Enter to apply',
-    validate: t => validName(t) ?? (/^(gnd|0)$/i.test(t) ? 'GND and 0 are the main ground; use "Make it the main ground".' : null),
+    validate: t => validName(t) ?? (/^(gnd|0)$/i.test(t) ? 'GND and 0 are the main ground. Use "Make it the main ground".' : null),
     onCommit: name => { if (name !== dom) C.applyOps(renameDomainOps(C.doc.peek(), dom, name), 'user', { summary: `Renamed ground domain ${dom} to ${name}` }); },
   }, [x, y])]);
   items.push(['Make it the main ground', '', () => C.applyOps({ op: 'set', id: part.id, key: 'net', value: null }, 'user', { summary: `${part.id} is the main ground` })]);
@@ -286,7 +286,7 @@ export function editGraphicText(host: HTMLElement, x: number, y: number, id: str
   const g = (C.doc.peek().graphics || [])[+id.slice(3)];
   if (g?.kind !== 'text') return false;
   const was = String(g.text ?? '');
-  inlineEdit(host, x, y, { label: 'Text', value: was, placeholder: 'Note on the schematic', hint: 'Enter to apply · Esc to cancel', validate: t => (t.trim() ? null : 'Type a text or press Esc; Del removes the note.'),
+  inlineEdit(host, x, y, { label: 'Text', value: was, placeholder: 'Note on the schematic', hint: 'Enter to apply · Esc to cancel', validate: t => (t.trim() ? null : 'Type a text or press Esc. Del removes the note.'),
     onCommit: text => { if (text !== was) C.applyOps({ op: 'set', id, key: 'text', value: text }, 'user', { summary: 'Edited a text note' }); } });
   return true;
 }
