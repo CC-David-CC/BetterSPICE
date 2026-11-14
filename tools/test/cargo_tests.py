@@ -37,7 +37,7 @@ def main():
         return run(base + ['--workspace', '--', '--nocapture']).returncode
     m = meta()
     pk = {p['name']: p for p in m['packages']}
-    dirs = {os.path.relpath(os.path.dirname(p['manifest_path']), REPO).replace('\', '/'): n for n, p in pk.items()}
+    dirs = {os.path.relpath(os.path.dirname(p['manifest_path']), REPO).replace(os.sep, '/'): n for n, p in pk.items()}
     if mode == 'crate':
         names = sys.argv[2:]
         return run(base + sum((['-p', n] for n in names), []) + ['--', '--nocapture']).returncode

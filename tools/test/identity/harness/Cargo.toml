@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["hcore", "hnative"]
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+[profile.prof]
+inherits = "release"
+debug = "line-tables-only"

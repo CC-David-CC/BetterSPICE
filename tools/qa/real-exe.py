@@ -42,6 +42,7 @@ def main():
             e['BS_CDP'] = app.cdp
             e['BS_SCRATCH'] = os.path.abspath(a.scratch)
             e['BS_PID'] = str(app.pid)
+            e['BS_T0'] = str(getattr(app, 't0_ms', 0) or '')
             e['BS_DESKTOP'] = app.desk_name
             try:
                 rc = subprocess.run(cmd, env=e, timeout=a.timeout, shell=(os.name == 'nt' and cmd[0] in ('node', 'npm', 'npx'))).returncode

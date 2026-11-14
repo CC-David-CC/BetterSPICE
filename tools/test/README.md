@@ -21,3 +21,24 @@ folder or tool is missing must print `<reason>: skipped` (or `BS-SKIP: <reason>`
 Failing checks that stay failing because of a real bug carry the bug id (D01...) in their message.
 
 Exit codes: 0 ok, 1 a P0 step failed, 2 preflight failed, 3 a P0 step skipped under --strict-skips.
+
+## Parts
+
+| file | what |
+|---|---|
+| run_tier.py, tiers.json, tiers.d/*.json | the runner, the base entries, one entry file per work package (wp5.json is this one) |
+| selftest.py | proves the counting rules of the runner with fake entries (`python tools/test/selftest.py`) |
+| cargo_tests.py, cargo-slow.json | cargo tests with the quick profile: crates touched since HEAD~1 and their dependents, slow binaries left out, or the whole workspace |
+| ui_tests.py, ui-tests.json | the UI node tests in lists (quick, heavy, all, shard k/n); h1-modules is split with `H1_SHARD=k/6` |
+| identity.py, identity/ | the 331-run identity check: harness crates (hcore, hnative), quick.tsv (every row has an explicit stop), full-long.tsv |
+| realexe.py, realexe-list.json, harness.sh | real-app scripts in parallel apps (patched identifier and port per copy), the private harness build |
+| perf.py, perf-thresholds.json | performance tests P1 to P15, repeats, min or median, quiet-machine flag, baseline compare |
+| wsl.py | Linux cargo and UI tests in the throwaway distro wp5lin |
+
+## Rules that came from bugs
+
+* D22: a test that returns early prints `<reason>: skipped`; the runner moves it from pass to skip. `#[ignore]` counts as skip. A step that ran no check is "skipped".
+* D23: the preflight compares bspice (version and mtime), the WASM package and the harness exe with the sources, and exports the fresh binary to
+  every child as BSPICE_BIN, BSPICE and BSPICE_EXE, so no test falls back to an old target/release.
+* D40: CLI tests that need "nothing listens" use a free port of their own; real-app scripts get their own BSPICE_PORT, never 1.
+* D41: every identity row has an explicit stop; the two tline circuits run 30 ns at 20 ps in quick.tsv and at the long stop in full-long.tsv.

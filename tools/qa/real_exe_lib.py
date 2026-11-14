@@ -134,6 +134,7 @@ class RealExe:
         e = self.env_block()
         if self.seed:
             shutil.copytree(self.seed, os.path.join(self.paths['APPDATA'], 'BetterSPICE'), dirs_exist_ok=True)
+        self.t0_ms = int(time.time() * 1000)  # for start-time tests (BS_T0)
         try:
             self._launch(e)
         except BaseException:

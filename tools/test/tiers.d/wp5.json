@@ -1,0 +1,132 @@
+{
+ "entries": [
+  {
+   "id": "identity-quick",
+   "tier": "quick",
+   "cmd": [
+    "{py}",
+    "tools/test/identity.py",
+    "--list",
+    "quick"
+   ],
+   "timeout_s": 3600,
+   "lane": "identity",
+   "parse": "jsonl",
+   "est_s": 120,
+   "doc": "331-run identity of the engine against the last release (betterspice-v0.7.1, override BS_IDENTITY_REF), FMA and no-FMA, every row with an explicit stop (D41). Builds of both commits are cached by sha."
+  },
+  {
+   "id": "identity-long",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/identity.py",
+    "--list",
+    "long"
+   ],
+   "timeout_s": 3600,
+   "lane": "identity-long",
+   "parse": "jsonl",
+   "est_s": 75,
+   "doc": "the two tline circuits at the long stop (68 s and 19 s), run beside the rest"
+  },
+  {
+   "id": "perf-quick",
+   "only": [
+    "quick"
+   ],
+   "cmd": [
+    "{py}",
+    "tools/test/perf.py",
+    "--quick"
+   ],
+   "timeout_s": 900,
+   "lane": "perf",
+   "uses": [
+    "alone"
+   ],
+   "parse": "jsonl",
+   "p0": false,
+   "est_s": 120,
+   "doc": "quick performance gate: P1 P2 P3q P4 P5 P6 P15, repeats and median or min, thresholds in perf-thresholds.json"
+  },
+  {
+   "id": "perf-full",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/perf.py"
+   ],
+   "timeout_s": 3600,
+   "lane": "perf",
+   "uses": [
+    "alone"
+   ],
+   "needs": [
+    "harness"
+   ],
+   "parse": "jsonl",
+   "p0": false,
+   "est_s": 1200,
+   "doc": "performance tests P1 to P15, run alone after every other step"
+  },
+  {
+   "id": "realexe-smoke",
+   "only": [
+    "quick"
+   ],
+   "cmd": [
+    "{py}",
+    "tools/test/realexe.py",
+    "smoke",
+    "--jobs",
+    "3"
+   ],
+   "timeout_s": 1200,
+   "lane": "realexe",
+   "needs": [
+    "harness"
+   ],
+   "parse": "jsonl",
+   "est_s": 150,
+   "doc": "six short real-app scripts in 3 parallel apps (private identifier, own BSPICE_PORT each)"
+  },
+  {
+   "id": "realexe-all",
+   "tier": "prerelease",
+   "cmd": [
+    "{py}",
+    "tools/test/realexe.py",
+    "all",
+    "--jobs",
+    "4"
+   ],
+   "timeout_s": 5400,
+   "lane": "realexe",
+   "needs": [
+    "harness"
+   ],
+   "parse": "jsonl",
+   "est_s": 1000,
+   "doc": "every real-app script: the functional ones in 4 parallel apps, the time-sensitive ones serial afterwards"
+  },
+  {
+   "id": "verify-approx",
+   "tier": "prerelease",
+   "cmd": [
+    "{bspice}",
+    "verify-approx"
+   ],
+   "timeout_s": 600,
+   "lane": "verify2",
+   "needs": [
+    "bspice",
+    "ngspice"
+   ],
+   "parse": "exit",
+   "p0": false,
+   "est_s": 10,
+   "doc": "verify-approx: approximate-class parts (some fixtures print not measured)"
+  }
+ ]
+}

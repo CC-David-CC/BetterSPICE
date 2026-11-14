@@ -164,7 +164,10 @@ def kill_tree(p):
 
 
 # ---------------------------------------------------------------- config
-def load_entries():
+def load_entries(only_file=None):
+    if only_file:
+        j = json.load(open(only_file, encoding='utf-8'))
+        return {}, j['entries'] if isinstance(j, dict) else j
     base = json.load(open(os.path.join(HERE, 'tiers.json'), encoding='utf-8'))
     entries = list(base.get('entries', []))
     d = os.path.join(HERE, 'tiers.d')
@@ -361,6 +364,7 @@ def run_entry(e, ctx, run_dir, tier):
         env.pop(k, None)
     res['cmd'] = cmd
     t0 = time.time()
+    res['t_start'] = round(t0, 3)
     to = e.get('timeout_s', 600)
     try:
         with open(logp, 'w', encoding='utf-8', errors='replace') as lf:
@@ -407,7 +411,7 @@ def run_entry(e, ctx, run_dir, tier):
         else:
             res['status'] = 'pass'
     else:
-        res['fail'] += 1; res['fails'].append(('timeout', f'no result after {to} s'))
+        res['fail'] = max(1, res['fail']); res['fails'] = [('timeout', f'no result after {to} s')] + [f for f in res['fails'] if f[0] != 'exit']
     res['fails'] = list(dict.fromkeys((a, b) for a, b in res['fails']))[:60]
     res['skips'] = res['skips'][:60]
     return res
@@ -433,7 +437,7 @@ def schedule(entries, ctx, run_dir, tier, cap, log):
             results[e['id']] = r
             running.pop(r['lane'] if r['lane'] in running else e.get('lane', e['id']), None)
             cv.notify_all()
-        log(f'{r["status"].upper():7s}{e["id"]}  {r["pass"]} pass {r["fail"]} fail {r["skip"]} skip  {r["ms"] / 1000:.1f}s')
+        log(f'{r["status"].upper():8s}{e["id"]}  {r["pass"]} pass {r["fail"]} fail {r["skip"]} skip  {r["ms"] / 1000:.1f}s')
     ex = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, cap))
     with cv:
         while any(lanes.values()) or running:
@@ -456,7 +460,7 @@ def schedule(entries, ctx, run_dir, tier, cap, log):
         log(f'start  {e["id"]} (alone)')
         r = run_entry(e, ctx, run_dir, tier)
         results[e['id']] = r
-        log(f'{r["status"].upper():7s}{e["id"]}  {r["pass"]} pass {r["fail"]} fail {r["skip"]} skip  {r["ms"] / 1000:.1f}s')
+        log(f'{r["status"].upper():8s}{e["id"]}  {r["pass"]} pass {r["fail"]} fail {r["skip"]} skip  {r["ms"] / 1000:.1f}s')
     return results
 
 
@@ -514,13 +518,14 @@ def main():
     ap.add_argument('--strict-skips', action='store_true')
     ap.add_argument('--no-preflight', action='store_true')
     ap.add_argument('--out', default=RUNS_DIR)
+    ap.add_argument('--entries', default='', help='use only the entries of this JSON file (the selftest does)')
     ap.add_argument('--preflight-only', action='store_true')
     ap.add_argument('--quiet-wait', type=int, default=0)
     args = ap.parse_args()
     tier = TIER_ALIAS.get(args.tier, args.tier)
     if tier not in TIERS:
         raise SystemExit(f'unknown tier {args.tier}')
-    base, allv = load_entries()
+    base, allv = load_entries(a_entries) if (a_entries := next((sys.argv[i + 1] for i, x in enumerate(sys.argv) if x == '--entries' and i + 1 < len(sys.argv)), '')) else load_entries()
     entries = [e for e in allv if entry_in_tier(e, tier)]
     only = [x for x in args.only.split(',') if x]
     skip = [x for x in args.skip.split(',') if x]

@@ -1,0 +1,167 @@
+{
+ "_doc": "serial: waits on real time (live runs, streams, frame rates), run alone on the original exe. smoke: the quick-tier set.",
+ "scripts": [
+  {
+   "name": "calculators-exe",
+   "smoke": true
+  },
+  {
+   "name": "space-rotate"
+  },
+  {
+   "name": "key-bindings"
+  },
+  {
+   "name": "paste-wire-exe",
+   "smoke": true
+  },
+  {
+   "name": "slider-smooth-exe",
+   "serial": true
+  },
+  {
+   "name": "fuse-pop-exe",
+   "smoke": true
+  },
+  {
+   "name": "power-source-flag-exe",
+   "smoke": true
+  },
+  {
+   "name": "live-edit-keep-v-exe"
+  },
+  {
+   "name": "scope-tip-fit"
+  },
+  {
+   "name": "probes-everywhere-exe"
+  },
+  {
+   "name": "inspector-curves-exe"
+  },
+  {
+   "name": "analysis-tip-fit"
+  },
+  {
+   "name": "rotate-text"
+  },
+  {
+   "name": "live-edit-keep-v-exe",
+   "args": "--native on"
+  },
+  {
+   "name": "power-source-flag-exe",
+   "args": "--native on"
+  },
+  {
+   "name": "plot-gl-exe",
+   "serial": true
+  },
+  {
+   "name": "live-draw-exe",
+   "serial": true
+  },
+  {
+   "name": "every-step-exe"
+  },
+  {
+   "name": "long-run-exe",
+   "serial": true
+  },
+  {
+   "name": "mcu-debug-exe"
+  },
+  {
+   "name": "an-signals-exe"
+  },
+  {
+   "name": "popout-dock-exe"
+  },
+  {
+   "name": "popout-count-exe"
+  },
+  {
+   "name": "popout-repeat-exe"
+  },
+  {
+   "name": "logic-tab-exe"
+  },
+  {
+   "name": "analysis-scope-parity-exe"
+  },
+  {
+   "name": "start-state-exe",
+   "smoke": true
+  },
+  {
+   "name": "tol-band-exe"
+  },
+  {
+   "name": "run-steps-exe",
+   "serial": true
+  },
+  {
+   "name": "run-stream-exe",
+   "serial": true
+  },
+  {
+   "name": "ui060-b1-exe"
+  },
+  {
+   "name": "live-native-exe",
+   "args": "examples/digital-control/mppt-boost.bsc examples/transformers/flyback-custom-transformer.bsc examples/electromechanical/pptc-short-circuit.bsc examples/basics/rc-charge.bsc",
+   "serial": true
+  },
+  {
+   "name": "ha-select-view"
+  },
+  {
+   "name": "ha-space-focus"
+  },
+  {
+   "name": "ha-undo-fuzz"
+  },
+  {
+   "name": "vcvs-place-exe",
+   "smoke": true
+  },
+  {
+   "name": "analysis-default-probes-exe"
+  },
+  {
+   "name": "analysis-zoom-memory-exe"
+  },
+  {
+   "name": "export-html-exe"
+  },
+  {
+   "name": "held-keys-exe"
+  },
+  {
+   "name": "live-heavy-exe",
+   "serial": true
+  },
+  {
+   "name": "mod-exe"
+  },
+  {
+   "name": "mod-place-exe"
+  },
+  {
+   "name": "power-flag-rename-exe"
+  },
+  {
+   "name": "real-keys-exe"
+  },
+  {
+   "name": "restore-exe"
+  },
+  {
+   "name": "sliders-generic-ic-exe"
+  },
+  {
+   "name": "tol-band-heavy-exe",
+   "serial": true
+  }
+ ]
+}
