@@ -209,12 +209,23 @@ pub struct Battery {
 
 impl Battery {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        Ok(Box::new(Self::make(p)?))
+    }
+    /// The open-circuit voltage the netlist export writes: the pack voltage at the part's own `soc` (the chemistry
+    /// table or its `ocv` curve times `cells`), or None when `v` pins it (the plain `v` source is written then).
+    pub fn export_ocv(p: &Part) -> Option<f64> {
+        if p.has("v") {
+            return None;
+        }
+        Self::make(p).ok().map(|b| b.ocv(b.soc))
+    }
+    fn make(p: &Part) -> Result<Battery, Diag> {
         let v = p.variant.as_deref().unwrap_or("liion");
         if !BAT_VARIANTS.contains(&v) {
             return Err(variant_err(p, BAT_VARIANTS));
         }
         let cells = p.num("cells", if v == "lipo_pack" { 3.0 } else { 1.0 });
-        Ok(Box::new(Battery {
+        Ok(Battery {
             id: p.id.clone(),
             a: p.nets[0],
             b: p.nets[1],
@@ -236,7 +247,7 @@ impl Battery {
             i_acc: 0.0,
             warned: false,
             diags: Vec::new(),
-        }))
+        })
     }
     fn rest(p: &Part) -> (Option<String>, serde_json::Map<String, serde_json::Value>) {
         let mut m = p.p.clone();

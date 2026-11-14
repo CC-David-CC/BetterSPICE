@@ -450,12 +450,39 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             }
         }
         "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "battery" => {
-            let spec = source_spec(p, ac);
+            // a battery with a chemistry variant (the engine's Battery) writes its open-circuit voltage at its own state of
+            // charge (the chemistry table or `ocv` curve times `cells`; it used to write the default `v` of 3.7 V for
+            // every chemistry) behind `r` and the polarisation network `r1` || `c1`; a plain battery is `v` behind `r`
+            let chem = p.kind == "battery" && p.variant.is_some();
+            let spec = match crate::devices::ext::board::Battery::export_ocv(p).filter(|_| chem) {
+                Some(v) => {
+                    let mut q = p.clone();
+                    q.p.insert("v".into(), serde_json::json!(v));
+                    source_spec(&q, ac)
+                }
+                None => source_spec(p, ac),
+            };
             let name = elem(id, 'V');
-            if p.kind == "battery" && p.num("r", 0.05) > 0.0 {
+            // a CR2032 coin cell has 15 ohm inside unless `r` says otherwise (the engine's default)
+            let r_bat = p.num("r", if chem && p.variant.as_deref() == Some("coin") { 15.0 } else { 0.05 });
+            if p.kind == "battery" && r_bat > 0.0 {
                 let mid = format!("{}_int", name);
-                out.push_str(&format!("{} {} {} {}\n", name, mid, n(1), spec));
-                out.push_str(&format!("{}_R {} {} {}\n", elem(id, 'R'), n(0), mid, num(p.num("r", 0.05))));
+                out.push_str(&format!("{} {} {} {}
+", name, mid, n(1), spec));
+                let (r1, c1) = (p.num("r1", 0.02).max(0.0), p.num("c1", 2000.0).max(0.0));
+                let mut top = n(0);
+                if chem && r1 > 0.0 {
+                    let pol = format!("{}_pol", name);
+                    out.push_str(&format!("{}_P {} {} {}
+", elem(id, 'R'), top, pol, num(r1)));
+                    if c1 > 0.0 {
+                        out.push_str(&format!("{}_P {} {} {}
+", elem(id, 'C'), top, pol, num(c1)));
+                    }
+                    top = pol;
+                }
+                out.push_str(&format!("{}_R {} {} {}
+", elem(id, 'R'), top, mid, num(r_bat)));
             } else if p.num("rs", 0.0) > 0.0 {
                 // a real source: the series resistance `rs` in the + lead
                 let mid = format!("{}_int", name);
@@ -1123,6 +1150,32 @@ fn source_spec(p: &Part, ac_on: bool) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// Hunt HC (0.7.0): a chemistry battery was exported as the default 3.7 V behind `r` for every chemistry. It is the
+    /// open-circuit voltage at its own state of charge (lifepo4 at 80 %: 3.33 V, three lipo cells at 50 %: 3 x 3.79 V), behind
+    /// `r` and the `r1` || `c1` network; a plain battery stays `v` behind `r`.
+    #[test]
+    fn exports_a_chemistry_battery_at_its_own_voltage() {
+        let deck = |v: &str, p: &str| {
+            let json = format!(r#"{{"bsc":1,"name":"t","parts":[
+              {{"id":"B1","type":"battery"{v},"pins":[[0,0],[0,4]],"p":{{{p}}}}},
+              {{"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{{"r":10}}}},
+              {{"id":"G","type":"gnd","pins":[[0,4]]}},{{"id":"G2","type":"gnd","pins":[[4,0]]}}],
+              "wires":[],"labels":[]}}"#);
+            crate::export::to_spice(&crate::parse(&json).unwrap())
+        };
+        let s = deck(r#","variant":"lifepo4""#, "");
+        assert!(s.contains("VB1 VB1_int 0 DC 3.33e0"), "{s}");
+        assert!(s.contains("RB1_P ") && s.contains("CB1_P ") && s.contains("RB1_R VB1_pol VB1_int 5e-2"), "{s}");
+        let s = deck(r#","variant":"lipo_pack""#, r#""soc":0.5"#);
+        assert!(s.contains("DC 1.137"), "{s}"); // 3 cells x 3.79 V at 50 %
+        // a coin cell has 15 ohm inside by default (engine: `r` 15)
+        assert!(deck(r#","variant":"coin""#, "").contains("RB1_R VB1_pol VB1_int 1.5e1"), "coin r");
+        // `v` set pins the voltage, as in the engine
+        assert!(deck(r#","variant":"nimh""#, r#""v":1.5"#).contains("DC 1.5e0"));
+        // no variant: v behind r, nothing else
+        let s = deck("", r#""v":3.7"#);
+        assert!(s.contains("VB1 VB1_int 0 DC 3.7e0") && !s.contains("RB1_P"), "{s}");
+    }
     #[test]
     fn exports_exact_devices() {
         let json = r#"{"bsc":1,"name":"t","parts":[
