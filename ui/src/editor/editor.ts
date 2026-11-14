@@ -1694,7 +1694,7 @@ export class Editor {
       const at = this.snap(m[0], m[1]);
       ctx.globalAlpha = 0.65;
       const xth: ExtraTheme = { line: T.sel, text: T.sel, value: T.sel, label: T.sel, bg: T.bg, accent: T.sel, sel: T.sel, font: T.font, body: T.sel };
-      drawConnectors(ctx, { ...C.doc.peek(), power: [{ net: t.net, at, style: t.style }], globals: [], ports: [], sheets: [] }, [], xth, () => T.sel, new Set(), lw);
+      drawConnectors(ctx, { ...C.doc.peek(), power: [{ net: t.net, at, style: t.style, ...(t.v !== undefined ? { v: t.v } : {}) }], globals: [], ports: [], sheets: [] }, [], xth, () => T.sel, new Set(), lw);
       ctx.globalAlpha = 1;
     } else if (m && t.kind !== 'select' && !this.drag) {
       const p = this.snap(m[0], m[1]);
@@ -2008,7 +2008,7 @@ export class Editor {
     }
     if (t.kind === 'probe') { this.probeAt(sx, sy, e.shiftKey); return; }
     if (t.kind === 'pick') { if (e.detail > 1) return; const p = this.snap(sx, sy); let done = false; try { done = t.onPick(p); } finally { if (done) C.setTool('select'); } return; }
-    if (t.kind === 'power') { C.applyOps({ op: 'power', net: t.net, at: this.snap(sx, sy), style: t.style }); return; }
+    if (t.kind === 'power') { C.applyOps({ op: 'power', net: t.net, at: this.snap(sx, sy), style: t.style, ...(t.v !== undefined ? { v: t.v } : {}) }); return; }
     if (t.kind === 'busEntry') {
       const at = this.snap(sx, sy), dx = t.dir.includes('e') ? 1 : -1, dy = t.dir.includes('n') ? -1 : 1;
       C.applyOps({ op: 'busEntry', at, to: [at[0] + dx, at[1] + dy] });

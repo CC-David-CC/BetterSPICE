@@ -23,7 +23,7 @@ import { placeItem, recentItems, valueItem, itemLabel, DRAG_MIME, type PlaceItem
 import { onEngineCaps, probeSimulates } from '@/engine/wasm';
 import { placePartPins, CATALOG } from '@/editor/symbols/index';
 import { defaultVariant } from '@/editor/symbols/catalog';
-import { tool } from '@/state/circuit';
+import { tool, startPower } from '@/state/circuit';
 import { userParts, userPartSvg, type UserPart } from '@/editor/userlib';
 
 const query = signal('');
@@ -58,8 +58,19 @@ rememberPref('libShowAll', showAll, v => v === null || (typeof v === 'object' &&
 const TREE_SCROLL = 'bs.libScroll';
 
 /** Schematic-only items start their tool (same as the P / N hotkeys) instead of placing a part. */
-const TOOL_ITEMS: Record<string, string> = { probe: 'tool.probe', label: 'tool.label' };
+const TOOL_ITEMS: Record<string, string> = { probe: 'tool.probe', label: 'tool.label', power: 'tool.power' };
+/** The power flag tiles: the name the flag starts with and its voltage (none: only a net name, as Shift+G). */
+export const POWER_TILES: Record<string, { net: string; v?: number }> = {
+  name: { net: 'VCC' }, v5: { net: '+5V', v: 5 }, v3v3: { net: '+3.3V', v: 3.3 }, v12: { net: '+12V', v: 12 }, vm12: { net: '-12V', v: -12 }, vm5: { net: '-5V', v: -5 },
+};
+/** Words a part is also found by in the library search (the tile's own name and its group's are searched too). */
+const SEARCH_WORDS: Record<string, string> = {
+  power: 'power rail supply voltage source vcc vdd vss vee 5v 3.3v 12v flag',
+  gnd: 'ground gnd 0v reference return common',
+  vdc: 'voltage source supply dc battery',
+};
 function placePart(p: TaxPart) {
+  if (p.type === 'power') { const t = POWER_TILES[p.variant ?? 'name'] ?? POWER_TILES.name; startPower(t.net, 'bar', t.v); return; }
   const cmd = TOOL_ITEMS[p.type];
   if (cmd) { runCommand(cmd); return; }
   void placeItem(partItem(p));
@@ -89,7 +100,7 @@ function partProps(p: TaxPart, label: string) {
   const tool = !!TOOL_ITEMS[p.type];
   const so = info.known && symbolOnly(p);
   const title = so ? `${label}: symbol only. The engine has no simulation model for it yet; it is drawn and exported but left out of the live simulation.`
-    : tool ? (p.type === 'probe' ? `${label}: starts the probe tool (P). Click a net for its voltage or a two-pin part for its current.` : 'Starts the net label tool (N)')
+    : tool ? (p.type === 'probe' ? `${label}: starts the probe tool (P). Click a net for its voltage or a two-pin part for its current.` : p.type === 'power' ? (p.variant && p.variant !== 'name' ? `${label}: a power flag that is a voltage source to the main ground. Click to place, then type a name.` : 'Power flag (Shift+G): names a net. Give it a voltage in the Inspector to make it a source.') : 'Starts the net label tool (N)')
     : info.known ? `Place ${label}` : `${label}: planned, not in the editor yet`;
   return { info, so, title, cls: (info.known || tool ? '' : ' planned') + (so ? ' symonly' : ''), handlers: { onClick: () => placePart(p), ...(tool ? {} : dragFrom(partItem(p))) } };
 }
@@ -370,7 +381,7 @@ const results = computed<Row[]>(() => {
     const consider = (p: TaxPart, label: string, s: Subcategory, f: Family) => {
       const k = p.type + '|' + (p.variant ?? '');
       if (seen.has(k)) return;
-      if (`${label} ${s.label} ${f.label} ${p.type}`.toLowerCase().includes(ql)) { seen.add(k); vs.push({ k: 'v', p, label, cat: s.label, sym: partInfo(p).sym }); }
+      if (`${label} ${s.label} ${f.label} ${p.type} ${SEARCH_WORDS[p.type] ?? ''}`.toLowerCase().includes(ql)) { seen.add(k); vs.push({ k: 'v', p, label, cat: s.label, sym: partInfo(p).sym }); }
     };
     for (const f of families.value) for (const s of f.subcategories) for (const t of tilesOf(s)) {
       const label = t.label ?? partInfo(t.p).label;

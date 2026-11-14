@@ -52,7 +52,21 @@ function withBuiltinParts(fs: Family[]): Family[] {
     if (s.id !== 'transformer' || !s.parts.some(p => p.type === 'xfmr')) continue;
     for (const v of mine) if (!has(s, v)) s.parts.push({ type: v.type, variant: v.variant });
   }
-  return oneGenericIc(withSequential(fs));
+  return oneGenericIc(withSequential(withPowerFlags(fs)));
+}
+
+/** Power flags with a voltage (type `power`, tools in the library): next to the voltage sources, in a group of their own with
+ *  the ground. A taxonomy file made before them has none; one that lists them is left alone. */
+export const POWER_FLAGS: TaxPart[] = ['name', 'v5', 'v3v3', 'v12', 'vm12', 'vm5'].map(variant => ({ type: 'power', variant }));
+function withPowerFlags(fs: Family[]): Family[] {
+  const f = fs.find(x => x.id === 'sources');
+  if (!f || f.subcategories.some(s => s.parts.some(p => p.type === 'power'))) return fs;
+  const at = f.subcategories.findIndex(s => s.parts.some(p => p.type === 'gnd'));
+  f.subcategories.splice(at < 0 ? f.subcategories.length : at, 0, {
+    id: 'powerflags', label: 'Power flags and rails (VCC, VDD, supply)', parts: POWER_FLAGS.map(p => ({ ...p })), hotkey: null, models: [], level: 'exact', status: 'engine',
+    note: 'A flag names a net (Shift+G). A flag with a voltage is an ideal DC source from its net to the main ground: place Rail +5V, or give any flag a voltage in the Inspector.',
+  });
+  return fs;
 }
 
 /** The engine's sequential parts (JK and T flip-flops, D and SR latches, with the D flip-flop): a "Sequential logic"

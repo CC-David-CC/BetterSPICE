@@ -88,7 +88,7 @@ export type Tool =
   | { kind: 'probe' }
   | { kind: 'label'; name: string }
   | { kind: 'place'; type: string; variant?: string; params?: Record<string, any>; rot: number; mirror: boolean; /** extra part fields (custom symbol: symbol, symPins) */ extra?: Record<string, any>; /** placing a library part: its name for the status line */ label?: string }
-  | { kind: 'power'; net: string; style: string }
+  | { kind: 'power'; net: string; style: string; /** volts: a flag that is a source to the main ground */ v?: number }
   | { kind: 'global'; name: string }
   | { kind: 'port'; name: string }
   | { kind: 'graphic'; g: 'text' | 'line' | 'rect' | 'circle' }
@@ -460,7 +460,7 @@ export function startPlacing(type: string, variant?: string, params?: Record<str
   tool.value = { kind: 'place', type, variant: variant ?? defaultVariant(type), params, rot: 0, mirror: false, ...(extra ? { extra } : {}), ...(label ? { label } : {}) };
 }
 /** Place power flags (style bar | arrow | gnd | chassis). */
-export function startPower(net = 'VCC', style = 'bar') { tool.value = { kind: 'power', net, style }; }
+export function startPower(net = 'VCC', style = 'bar', v?: number) { tool.value = { kind: 'power', net, style, ...(v !== undefined ? { v } : {}) }; }
 /** Place global labels (name '' = ask on click). */
 export function startGlobal(name = '') { tool.value = { kind: 'global', name }; }
 /** Place sheet ports (inside a child sheet; name '' = ask on click). */

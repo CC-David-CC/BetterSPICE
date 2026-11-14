@@ -29,7 +29,11 @@ export const CATEGORIES: Category[] = [
       { label: 'Function generator', sym: 'vac', type: 'vfunc', variant: 'square' }, { label: 'Pulse / PWM', sym: 'vpulse', type: 'vpulse' },
       { label: 'Function gen. (current)', sym: 'ifn', type: 'ifunc', variant: 'square' },
       { label: 'Piecewise linear', sym: 'vpwl', type: 'vpwl' }, { label: 'DC current', sym: 'idc', type: 'idc' }, { label: 'Battery', sym: 'battery', type: 'battery' },
-      { label: 'VCVS (E)', sym: 'vcvs', type: 'vcvs' }, { label: 'VCCS (G)', sym: 'vccs', type: 'vccs' }, { label: 'CCVS (H)', sym: 'ccvs', type: 'ccvs' }, { label: 'CCCS (F)', sym: 'cccs', type: 'cccs' }, { label: 'Ground', sym: 'gnd', type: 'gnd' }, { label: 'Isolated ground', sym: 'gndIso', type: 'gnd', variant: 'iso' },
+      { label: 'VCVS (E)', sym: 'vcvs', type: 'vcvs' }, { label: 'VCCS (G)', sym: 'vccs', type: 'vccs' }, { label: 'CCVS (H)', sym: 'ccvs', type: 'ccvs' }, { label: 'CCCS (F)', sym: 'cccs', type: 'cccs' }, { label: 'Ground', sym: 'gnd', type: 'gnd' },
+      // power flags: a net name (Shift+G), or with a voltage an ideal source from the net to the main ground (engine/powerSource.ts)
+      { label: 'Power flag', sym: 'pwrflag', type: 'power', variant: 'name' }, { label: 'Rail +5V', sym: 'pwr5', type: 'power', variant: 'v5' },
+      { label: 'Rail +3.3V', sym: 'pwr3v3', type: 'power', variant: 'v3v3' }, { label: 'Rail +12V', sym: 'pwr12', type: 'power', variant: 'v12' },
+      { label: 'Rail -12V', sym: 'pwrm12', type: 'power', variant: 'vm12' }, { label: 'Rail -5V', sym: 'pwrm5', type: 'power', variant: 'vm5' }, { label: 'Isolated ground', sym: 'gndIso', type: 'gnd', variant: 'iso' },
     ] },
   { id: 'diodes', label: 'Diodes', sym: 'diode', modelCats: ['diode', 'zener', 'schottky', 'led', 'tvs'],
     variants: [

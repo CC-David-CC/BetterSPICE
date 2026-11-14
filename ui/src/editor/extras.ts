@@ -2,6 +2,7 @@
 // (text / line / rect / circle / arc / polyline, fractional coordinates allowed). Layout, drawing and hit tests.
 import type { BscDoc, BscGraphic, BscPower, BscSheet, Pt } from '../engine/types';
 import { pkey, sheetPinAt } from '../engine/types';
+import { powerFlagVoltage, formatFlagVoltage } from '../engine/powerSource';
 import { powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, PIN_NAME_DRAWN, turnsOf } from './docops';
 import { xform } from './symbols/catalog';
 
@@ -240,9 +241,13 @@ export function drawConnectors(ctx: CanvasRenderingContext2D, doc: BscDoc, items
     if (turned) ctx.restore();
     ctx.font = `600 11px ${th.font}`; ctx.fillStyle = sel.has(id) ? th.sel : th.value; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // the name sits where the turn put the point it is drawn at in the upright flag
-    const at = (dx: number, dy: number): Pt => { const t = turned ? xform({ r: tr, m: mir }, [dx, dy]) : [dx, dy]; return [x + t[0], y + t[1]]; };
-    if (st === 'gnd' || st === 'chassis') { if (showGndText(p)) { const q = at(0, 31); ctx.fillText(p.net, q[0], q[1]); } }
-    else { const q = at(0, st === 'arrow' ? -27 : -21); ctx.fillText(p.net, q[0], q[1]); }
+    const volts = powerFlagVoltage(p);
+    const spot = flagNameSpot(st, tr, mir, volts !== null);
+    if (!(st === 'gnd' || st === 'chassis') || showGndText(p)) {
+      ctx.textAlign = spot.align; ctx.fillText(p.net, x + spot.dx, y + spot.dy);
+      // a flag with a voltage is a source: its value (with its sign) goes beside the name, upright at every turn
+      if (volts !== null) { ctx.font = `500 10px ${th.font}`; ctx.fillStyle = sel.has(id) ? th.sel : th.accent; ctx.fillText(formatFlagVoltage(volts), x + spot.dx, y + spot.dy + spot.vdy); }
+    }
   }
   const flag = (x: number, y: number, w: number, kind: 'global' | 'port', left = false) => {
     if (left) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.translate(-x, -y); }
@@ -395,4 +400,21 @@ function nearGraphic(g: BscGraphic, wx: number, wy: number, tol: number): boolea
   const pts = (g.pts || []).map(P);
   for (let k = 1; k < pts.length; k++) if (seg(pts[k - 1], pts[k])) return true;
   return false;
+}
+
+/** Where a rail / ground flag's name goes, relative to the flag's pin, after a turn (quarter turns, clockwise) and a mirror:
+ *  beyond the far end of the symbol, upright. Facing up or down it is centred above or below the symbol; turned to the side
+ *  it sits clear of the far end with its near edge `GAP` px off it (a centred name used to cover the stem at 90 / 270). */
+export function flagNameSpot(st: string, tr: number, mir: boolean, withValue = false): { dx: number; dy: number; align: CanvasTextAlign; vdy: number } {
+  const far = st === 'gnd' || st === 'chassis' ? 22 : st === 'arrow' ? 19 : 12; // how far the drawing reaches from the pin
+  const off = st === 'gnd' || st === 'chassis' ? 31 : st === 'arrow' ? -27 : -21; // where the upright name is centred
+  const t = xform({ r: tr, m: mir }, [0, off]);
+  if (Math.abs(t[0]) > Math.abs(t[1])) {
+    // to the side: the name and, under it, the value, both clear of the line
+    const sgn = t[0] > 0 ? 1 : -1;
+    return { dx: sgn * (far + 5), dy: withValue ? -5.5 : 0.5, align: sgn > 0 ? 'left' : 'right', vdy: 13 };
+  }
+  // above or below: the value goes on the far side of the name, away from the symbol
+  const dir = t[1] > 0 ? 1 : -1;
+  return { dx: t[0], dy: t[1] + (withValue ? dir * 6 : 0), align: 'center', vdy: dir * 13 };
 }
