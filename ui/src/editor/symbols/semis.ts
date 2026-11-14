@@ -38,11 +38,15 @@ export const semis: Record<string, SymDef> = {
     box: s => [-8, -22, s.variant === 'laser' ? 11.5 : 9.5, 22],
     draw(pen, s: SymState) {
       const i = s.live?.i ?? 0;
-      const k = Math.max(0, Math.min(1, i / 0.015));
-      if (k > 0.02) {
+      // the eye sees light roughly as its square root: a dim LED (1 mA) still shows, full current (15 mA or more) is a solid
+      // body with a strong halo; the halo is stacked discs, so it is brightest at the LED and fades outwards
+      const lin = Math.max(0, Math.min(1, i / 0.015)), k = Math.sqrt(lin);
+      if (lin > 0.003) {
+        for (let j = 10; j >= 1; j--) { pen.begin(); pen.circle(0, 0, 9 + j * 2.2 * (0.5 + 0.5 * k)); pen.fill({ glow: 0.065 * k, color: s.p.color }); }
         triangle(pen, -8, 8);
-        pen.fill({ glow: 0.15 + 0.75 * k, color: s.p.color });
-        pen.begin(); pen.circle(0, 0, 14 + 6 * k); pen.fill({ glow: 0.12 * k, color: s.p.color });
+        pen.fill({ glow: 0.45 + 0.55 * k, color: s.p.color });
+        // a lit LED's die looks white-hot in the middle: a pale core that grows towards full current
+        if (k > 0.5) { triangle(pen, -5.5, 2.5, 4); pen.fill({ glow: 0.6 * (k - 0.5) / 0.5, color: 'white' }); }
       }
       triangle(pen, -8, 8); pen.stroke(grad(0, 1, -8, 0, 8, 0));
       pen.begin(); pen.M(8, -8); pen.L(8, 8); pen.stroke(1);
