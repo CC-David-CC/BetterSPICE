@@ -1,0 +1,195 @@
+// Scenes for capture-exe.mjs: DS = the 0.4.x docs-shots scenes (they replace capture.mjs scenes of the same name), NEW = 0.5.0 / 0.6.0.
+import { readFileSync } from 'node:fs';
+
+export function helpers(h) {
+  const { ev: e, wait, sleep, run } = h;
+  const look = l => run('view.look.' + l);
+  const box = (x, y, width, height) => () => ({ x, y, width, height });
+  const openOnly = name => async p => {
+    await p.evaluate(() => { const b = [...document.querySelectorAll('aside.lib button, aside.lib a, aside.lib .back')].find(x => /^←/.test(x.innerText.trim())); if (b) b.click(); });
+    await sleep(600);
+    for (let i = 0; i < 6; i++) {
+      const n = await p.evaluate(name => {
+        const cats = [...document.querySelectorAll('aside.lib .cat')];
+        const want = c => c.innerText.includes(name);
+        const bad = cats.find(c => (c.classList.contains('open') && !want(c) && !/My parts/.test(c.innerText)) || (!c.classList.contains('open') && want(c)));
+        if (bad) bad.click();
+        return !!bad;
+      }, name);
+      if (!n) break;
+      await sleep(500);
+    }
+  };
+  const idle = async p => { for (let i = 0; i < 900; i++) { if (!(await p.evaluate(() => window.__bs.A?.analysisBusy.value))) return; await sleep(100); } };
+  const A_ = (k, params = {}) => [...Object.entries(params).map(([pp, v]) => e((k, pp, v) => window.__bs.A.setParam(k, pp, v), k, pp, v)), e(k => window.__bs.runAnalysis(k), k), wait(1800)];
+  const dsDockClip = p => p.evaluate(() => ({ x: 280, y: Math.round(innerHeight * 0.62), width: 1000, height: Math.round(innerHeight * 0.38) - 26 }));
+  const noProbes = f => [...h.ex(f), e(() => { const d = JSON.parse(JSON.stringify(window.__bsState.C.doc.peek())); d.probes = []; window.__bs.openDocJson(d, 'no-probes.bsc'); }), wait(900)];
+  const typeLib = text => async p => { await p.click('aside.lib input'); await p.keyboard.type(text); await sleep(1500); };
+  const g2s = (gx, gy) => p => p.evaluate((gx, gy) => { const ed = window.__bsEditor, r = ed.canvas.getBoundingClientRect(); return [r.left + ed.ox + gx * 20 * ed.scale, r.top + ed.oy + gy * 20 * ed.scale]; }, gx, gy);
+  return { look, box, openOnly, idle, A_, dsDockClip, noProbes, typeLib, g2s };
+}
+
+export function DS(h) {
+  const { ev: e, wait, sleep, ex, pause, run, dock, warm, select, clipSel, menu, clickText, view } = h;
+  const { look, box, openOnly, idle, A_, dsDockClip, noProbes, typeLib, g2s } = helpers(h);
+  const HP = 'filters/active-high-pass.bsc';
+  const hoverWire = async p => {
+    const w = await p.evaluate(() => { const d = window.__bsState.C.doc.peek(); const w = [...d.wires].sort((a, b) => (Math.abs(b[0] - b[2]) + Math.abs(b[1] - b[3])) - (Math.abs(a[0] - a[2]) + Math.abs(a[1] - a[3])))[0]; return [(w[0] + w[2]) / 2, (w[1] + w[3]) / 2]; });
+    const [x, y] = await g2s(w[0], w[1])(p); await p.mouse.move(x, y); await sleep(700);
+  };
+  const hoverPin = type => async p => {
+    const pin = await p.evaluate(type => window.__bsState.C.doc.peek().parts.find(q => q.type === type).pins[1], type);
+    const [x, y] = await g2s(pin[0], pin[1])(p); await p.mouse.move(x, y); await sleep(700);
+  };
+  const BJT = 'transistor-amplifiers/bjt-bias-fixed-vs-divider.bsc';
+  const CANVAS = box(280, 84, 1000, 654);
+  const menuClip = clipSel('nav.menu .drop, nav.menu .mbtn[aria-expanded=true]', 10);
+  return [
+    // 0.4.0 docs-shots
+    { name: 'live-run', steps: [openOnly('Passives'), ...ex(HP), look('new'), warm(0.02), wait(1500)] },
+    { name: 'live-look-classic', steps: [...ex('power-and-drives/push-pull-inverter-12v-to-120v.bsc'), look('classic'), warm(0.004), wait(1200)], clip: CANVAS },
+    { name: 'live-look-new', steps: [...ex('power-and-drives/push-pull-inverter-12v-to-120v.bsc'), look('new'), warm(0.004), wait(1200)], clip: CANVAS },
+    { name: 'library', steps: [pause, openOnly('Analog ICs'), wait(1200), e(() => { const c = document.querySelector('aside.lib .cat.open'); if (c) c.scrollIntoView({ block: 'start' }); }), wait(700)], clip: clipSel('aside.lib', 0, 600) },
+    { name: 'library-showall', steps: [pause, openOnly('Analog ICs'), wait(700), clickText('^Show all', '.sall'), wait(1500)], clip: clipSel('aside.lib', 0, 600) },
+    { name: 'insp-groups', steps: [...ex('basics/rc-integrator-differentiator-square-wave.bsc'), pause, e(() => { const d = window.__bsState.C.doc.peek(); const p = d.parts.find(p => p.type === 'vsquare'); window.__bs.select([p.id]); window.__bsState.C.applyOps({ op: 'set', id: p.id, key: 'freq', value: 82000 }, 'user', { summary: 'Changed the frequency' }); }), wait(1200)], clip: clipSel('aside.side', 0, 620) },
+    { name: 'scope-suggest', steps: [...noProbes('switching-converters/buck-12v-to-5v.bsc'), dock('scope'), run('view.scope'), wait(2500)], clip: dsDockClip },
+    { name: 'setup-auto', steps: [...ex('oscillators/opamp-relaxation.bsc'), pause, e(() => { window.__bs.A.setParam('tran', 'maxStep', ''); window.__bs.A.setParam('tran', 'stop', '20m'); window.__bs.setup('tran'); }), wait(1000)], clip: clipSel('.dlg', 0) },
+    { name: 'statusbar', steps: [...ex('filters/rc-low-pass.bsc'), warm(0.05), e(() => window.__bs.runAnalysis('tran')), idle, wait(1500)], clip: p => p.evaluate(() => ({ x: 0, y: innerHeight - 30, width: innerWidth, height: 30 })) },
+    { name: 'whatsnew', steps: [pause, run('help.whatsnew'), wait(900)], clip: clipSel('[role=dialog], .whatsnew, .wn', 0) },
+    { name: 'logic', steps: [openOnly('Passives'), ...ex('digital-and-mixed/binary-counter-leds.bsc'), warm(0.02), dock('logic'), wait(2000), p => p.mouse.move(1000, 300)] },
+    { name: 'kick-offer', steps: [...ex('oscillators/opamp-relaxation.bsc'), pause, e(() => { window.__bs.A.setParam('tran', 'maxStep', ''); window.__bs.A.setParam('tran', 'stop', '20m'); window.__bs.run('view.analysis'); }), wait(500), e(() => window.__bs.runAnalysis('tran')), idle, wait(2500)], clip: box(280, 84, 1000, 560) },
+    { name: 'window', regions: true, steps: [openOnly('Passives'), e(() => { document.querySelectorAll('aside.lib *').forEach(el => { if (el.scrollTop) el.scrollTop = 0; }); }), dock('scope'), warm(0.12), select(['U1']), wait(1500)] },
+    { name: 'window-light', steps: [openOnly('Passives'), e(() => { document.querySelectorAll('aside.lib *').forEach(el => { if (el.scrollTop) el.scrollTop = 0; }); }), dock('scope'), run('view.theme'), warm(0.12), select(['C1']), wait(1500)] },
+    { name: 'library-search', steps: [pause, typeLib('TLV9062')], clip: clipSel('aside.lib', 0, 600) },
+    { name: 'library-search-mosfet', steps: [pause, typeLib('IRLZ44')], clip: clipSel('aside.lib', 0, 600) },
+    { name: 'live-quality', steps: [...ex('switching-converters/buck-12v-to-5v.bsc'), e(() => window.__bsState.S.setSpeed(1)), wait(5000)], clip: box(280, 44, 1000, 480) },
+    { name: 'move-pins', steps: [...ex(HP), pause, select(['U1']), wait(500), run('part.movePins'), wait(2500)] },
+    { name: 'analysis-tran', steps: [...ex(HP), warm(0.01), ...A_('tran', { stop: '20m' }), idle, wait(800)] },
+    { name: 'analysis-ac', steps: [...ex(HP), ...A_('ac'), idle, wait(500)] },
+    { name: 'analysis-dc', steps: [...ex('basics/voltage-divider.bsc'), ...A_('dc'), idle, wait(500)] },
+    { name: 'analysis-op', steps: [...ex(HP), ...A_('op'), idle, wait(500)] },
+    { name: 'analysis-step', steps: [...ex('basics/rc-charge.bsc'), e(() => { const r = window.__bs.firstPartOfType(['res']); window.__bs.A.setParam('step', 'param', r + '.r'); window.__bs.A.setParam('step', 'values', '1k, 2.2k, 4.7k, 10k'); }), ...A_('step'), idle, wait(500)] },
+    { name: 'analysis-fft', steps: [...ex('oscillators/wien-bridge-diode-limited.bsc'), ...A_('fft'), idle, wait(500)] },
+    { name: 'simulate-f5', steps: [...ex(HP), pause, async p => { await p.keyboard.press('F5'); await sleep(4500); }] },
+    { name: 'split-crossprobe', steps: [...ex(HP), warm(0.01), ...A_('tran', { stop: '20m' }), idle, view('split'), wait(600), e(() => window.__bs.crossProbe()), wait(1800)] },
+    { name: 'analysis-cursors', steps: [...ex(HP), warm(0.01), ...A_('tran', { stop: '5m' }), idle, clickText('^Cursors$', 'button'), wait(1200)] },
+    { name: 'analysis-goto', steps: [...ex(HP), warm(0.01), ...A_('tran', { stop: '5m' }), idle, async p => { await p.click('#ws-time', { clickCount: 3 }); await p.type('#ws-time', '2.5m'); await p.keyboard.press('Enter'); await sleep(800); }] },
+    { name: 'analysis-step-ac', steps: [...ex(HP), e(() => { const c = window.__bs.firstPartOfType(['cap']); window.__bs.A.setParam('step', 'param', c + '.c'); window.__bs.A.setParam('step', 'values', '10n, 22n, 47n, 100n'); window.__bs.A.setParam('step', 'base', 'ac'); }), ...A_('step'), idle, wait(500)] },
+    { name: 'analysis-edited', steps: [...ex(HP), warm(0.01), ...A_('ac'), idle, e(() => { const r = window.__bs.firstPartOfType(['res']); window.__bsState.C.applyOps({ op: 'set', id: r, key: 'r', value: 2200 }, 'user', { summary: 'Changed a resistor' }); }), wait(1200)] },
+    { name: 'analysis-notrun', steps: [...ex(HP), warm(0.01), ...A_('ac'), idle, run('analysis.show.fft'), wait(1200)] },
+    { name: 'analysis-fit-y', steps: [...ex(HP), warm(0.01), ...A_('tran', { stop: '20m' }), idle, async p => { const b = await p.$('canvas[aria-label="Waveform plot"]'); const r = await b.boundingBox(); for (let i = 0; i < 3; i++) { await p.mouse.move(r.x + r.width * 0.6, r.y + r.height * 0.5); await p.mouse.wheel({ deltaY: -300 }); await sleep(400); } await sleep(800); }] },
+    { name: 'ltspice-import', steps: [e(j => { window.__bs.openDocJson(j, 'astable (LTspice import)'); }, JSON.parse(readFileSync('D:/BetterSPICE-temp/agents/docs/ltspice-astable.bsc', 'utf8'))), wait(1500), e(() => { const C = window.__bsState.C, d = C.doc.peek(); const ops = ['Q1', 'Q2'].map(id => d.parts.find(p => p.id === id)).filter(Boolean).map(q => ({ op: 'probe', probe: { label: q.id + ' collector', kind: 'v', at: q.pins[0] } })); C.applyOps(ops, 'user'); }), e(() => { window.__bs.A.setParam('tran', 'stop', '25m'); window.__bs.A.setParam('tran', 'maxStep', '2u'); }), e(() => window.__bs.runAnalysis('tran')), wait(1500), idle, view('split'), wait(1200), e(() => window.__bsEditor.fit(false)), wait(1500)] },
+    // 0.4.1 docs-shots
+    { name: 'analysis-noise', steps: [...ex('transistor-amplifiers/common-emitter-noise.bsc'), pause, ...A_('noise'), idle, wait(1500)] },
+    { name: 'analysis-pz', steps: [...ex('filters/sallen-key-poles-zeros.bsc'), pause, ...A_('pz'), idle, wait(1500)] },
+    { name: 'analysis-loop', steps: [...ex('op-amp-circuits/opamp-capacitive-load-loop-gain.bsc'), pause, ...A_('loop'), idle, wait(2000)] },
+    { name: 'setup-noise', steps: [...ex('transistor-amplifiers/common-emitter-noise.bsc'), pause, e(() => window.__bs.setup('noise')), wait(1000)], clip: clipSel('.dlg', 0) },
+    { name: 'setup-loop', steps: [...ex('op-amp-circuits/opamp-capacitive-load-loop-gain.bsc'), pause, e(() => window.__bs.setup('loop')), wait(1000)], clip: clipSel('.dlg', 0) },
+    { name: 'logic-decoders', clip: dsDockClip, steps: [openOnly('Passives'), ...ex('digital-control/mcu-can-two-nodes.bsc'), e(() => window.__bsState.S.setSpeed(1)), warm(0.02), pause, dock('logic'), wait(2500), clickText('^Table$', 'button'), wait(1500), p => p.mouse.move(1000, 300)] },
+    { name: 'live-hover-wire', steps: [...ex(BJT), look('new'), warm(0.02), hoverWire], clip: CANVAS },
+    { name: 'live-hover-pin', steps: [...ex(BJT), look('new'), warm(0.02), hoverPin('npn')], clip: CANVAS },
+    { name: 'op-on-schematic', steps: [...ex(BJT), pause, ...A_('op'), idle, wait(800), view('schematic'), run('view.opOnSchematic'), wait(1500), p => p.mouse.move(5, 500), wait(500)], clip: CANVAS },
+    { name: 'pin-probe', steps: [...ex(BJT), e(() => { const d = window.__bsState.C.doc.peek(); const q = d.parts.find(q => q.type === 'npn'); window.__bsState.C.applyOps([{ op: 'probe', probe: { label: 'I ' + q.id + ' B', kind: 'i', part: q.id, pin: 1 } }], 'user'); }), warm(0.02), dock('scope'), wait(2500)] },
+    { name: 'mosfet-hint', steps: [...ex('power-and-drives/inductive-load-flyback.bsc'), pause, e(() => { const m = window.__bs.firstPartOfType(['nmos']); window.__bs.select([m]); }), wait(1200), clickText('^PARAMETERS$', 'aside.side *'), wait(800), e(() => { const el = [...document.querySelectorAll('aside.side *')].find(x => x.children.length === 0 && /Set from rating/.test(x.textContent || '')); if (el) el.scrollIntoView({ block: 'center' }); else [...document.querySelectorAll('aside.side *')].forEach(x => { if (x.scrollHeight > x.clientHeight + 20) x.scrollTop = 99999; }); }), wait(600)], clip: clipSel('aside.side', 0, 700) },
+    { name: 'seg7x4', steps: [...ex('displays/seven-segment-4-digit-multiplex.bsc'), look('new'), warm(0.0015), wait(800)], clip: CANVAS },
+    { name: 'model-compare', steps: [...ex('power-and-drives/inductive-load-flyback.bsc'), pause, e(() => { const m = window.__bs.firstPartOfType(['nmos']); window.__bs.model(m, 'library'); }), wait(2500), async p => { await p.click('.dlg.mdl input[aria-label="Search compatible models"]'); await p.keyboard.type('BSS'); await sleep(1500); for (const n of [0, 1, 2]) { await p.evaluate(n => { const c = [...document.querySelectorAll('.dlg.mdl input[type=checkbox]')][n]; if (c) c.click(); }, n); await sleep(600); } await sleep(2000); }], clip: clipSel('.dlg.mdl', 0) },
+    { name: 'library-protection', steps: [pause, openOnly('Protection'), wait(1200), clickText('^TVS diodes$', 'aside.lib *'), wait(1200), e(() => { const hh = [...document.querySelectorAll('aside.lib *')].find(x => x.children.length === 0 && /^TVS/i.test((x.textContent || '').trim())); if (hh) hh.scrollIntoView({ block: 'start' }); }), wait(700)], clip: clipSel('aside.lib', 0, 700) },
+  ];
+}
+
+export function NEW(h) {
+  const { ev: e, wait, sleep, ex, pause, run, dock, warm, select, clipSel, menu, clickText, view } = h;
+  const { look, box, openOnly, idle, A_, dsDockClip } = helpers(h);
+  const HP = 'filters/active-high-pass.bsc';
+  const CANVAS = box(280, 84, 1000, 654);
+  const menuClip = clipSel('nav.menu .drop, nav.menu .mbtn[aria-expanded=true]', 10);
+  // hover a menu row so its submenu opens
+  const hoverRow = text => async p => {
+    const xy = await p.evaluate(t => { const el = [...document.querySelectorAll('nav.menu .drop *')].find(x => x.children.length <= 2 && (x.innerText || '').trim().startsWith(t)); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, text);
+    if (!xy) throw new Error('no menu row ' + text);
+    await p.mouse.move(xy[0], xy[1], { steps: 3 }); await sleep(800);
+  };
+  const subClip = p => p.evaluate(() => {
+    const els = [...document.querySelectorAll('nav.menu .drop, nav.menu .mbtn[aria-expanded=true], nav.menu .sub, nav.menu [role=menu]')].filter(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+    const rs = els.map(x => x.getBoundingClientRect());
+    const x = Math.max(0, Math.min(...rs.map(r => r.left)) - 10), y = Math.max(0, Math.min(...rs.map(r => r.top)) - 10);
+    return { x, y, width: Math.min(innerWidth - x, Math.max(...rs.map(r => r.right)) - x + 10), height: Math.min(innerHeight - y, Math.max(...rs.map(r => r.bottom)) - y + 10) };
+  });
+  const bandOn = e(() => window.__bs.run('view.tolBand'));
+  return [
+    // the live tolerance band on the scope (0.5.0)
+    { name: 'tol-band', steps: [openOnly('Passives'), ...ex(process.env.TB_EX ?? 'filters/rc-low-pass.bsc'), bandOn, warm(0.03), dock('scope'), run('view.scope'), wait(4000)] },
+    { name: 'tol-band-scope', steps: [openOnly('Passives'), ...ex('filters/rc-low-pass.bsc'), bandOn, warm(0.03), dock('scope'), run('view.scope'), wait(4000)], clip: dsDockClip },
+    // the notes chip at the end of the legend, and its panel (0.6.0)
+    { name: 'analysis-notes', steps: [...ex(process.env.NOTES_EX ?? 'switching-converters/buck-12v-to-5v.bsc'), pause, ...A_('tran', JSON.parse(process.env.NOTES_P ?? '{}')), idle, wait(1500)] },
+    { name: 'analysis-notes-open', steps: [...ex(process.env.NOTES_EX ?? 'switching-converters/buck-12v-to-5v.bsc'), pause, ...A_('tran', JSON.parse(process.env.NOTES_P ?? '{}')), idle, wait(1500), e(() => document.querySelector('.an-notes-chip')?.click()), wait(900)] },
+    // menus with their 0.5.0 / 0.6.0 rows open
+    { name: 'menu-view-plot', steps: [pause, menu('View')[0], hoverRow('Plot drawing')], clip: subClip },
+    { name: 'menu-file-session', steps: [pause, menu('File')[0]], clip: menuClip },
+    // a heavy board on the native live engine: its status bar
+    { name: 'statusbar-native', steps: [e(d => window.__bs.openDocJson(d, 'rc-ladder-150.bsc'), LADDER), wait(1500), warm(0.0005), wait(4000)], clip: p => p.evaluate(() => ({ x: 0, y: innerHeight - 30, width: innerWidth, height: 30 })) },
+    { name: 'ladder-native', steps: [e(d => window.__bs.openDocJson(d, 'rc-ladder-150.bsc'), LADDER), wait(1500), warm(0.0005), wait(4000)] },
+    // everything rotates: grounds, flags, test points turned
+    { name: 'rotate-all', steps: [e(d => window.__bs.openDocJson(d, 'rotate.bsc'), ROT), wait(900), e(() => {
+      const C = window.__bsState.C, ops = [];
+      for (let r = 0; r < 4; r++) {
+        const x = 6 + r * 8;
+        ops.push({ op: 'add', part: { type: 'gnd', at: [x, 4], rot: r } });
+        ops.push({ op: 'add', part: { type: 'tp', at: [x, 10], rot: r } });
+        ops.push({ op: 'power', net: 'VCC', at: [x, 16], style: 'bar', rot: r });
+        ops.push({ op: 'add', part: { type: 'conn', at: [x, 22], rot: r } });
+      }
+      C.applyOps(ops, 'user', { summary: 'Turned parts' });
+    }), wait(600), e(() => window.__bsEditor.fit(false)), wait(800), pause, p => p.mouse.move(5, 500), wait(400)], clip: CANVAS },
+    // Classic look with orange and blue voltage colours (runs after capture.mjs's own scene of this name and replaces it)
+    { name: 'voltage-colours', steps: [look('classic'), wait(300), run('view.vcolor'), warm(0.12), wait(1200)] },
+    // All signals on a class-D amplifier, a few plotted, values at the pointer
+    { name: 'signal-list', steps: [...ex('audio/class-d-amplifier-half-bridge.bsc'), pause, ...A_('tran'), idle, wait(800), clickText('^All signals', 'button'), wait(1500),
+      async p => { for (const n of [2, 4]) { await p.evaluate(n => { const r = [...document.querySelectorAll('.sl-row')].filter(x => x.getAttribute('aria-checked') === 'false')[n]; r?.click(); }, n); await sleep(700); } },
+      async p => { const b = await p.$('canvas[aria-label="Waveform plot"], .wave-plot'); const r = await b.boundingBox(); await p.mouse.move(r.x + r.width * 0.55, r.y + r.height * 0.4); await sleep(1200); }] },
+    // README: an MCU running, its pins coloured by state, its code beside it (the description text kept out of view)
+    { name: 'mcu-pins', steps: [...ex('digital-control/mcu-pot-pwm-fan.bsc'), warm(0.4), select(['U1']), wait(600), e(() => { [...document.querySelectorAll('.insp-tabs button')].find(x => x.textContent === 'Code')?.click(); const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(800),
+      e((z, mx) => { const p = window.__bsState.C.doc.peek().parts.find(x => x.id === 'U1'); const xs = p.pins.map(q => q[0]), ys = p.pins.map(q => q[1]); const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2; window.__bsState.C.view.value = { zoom: z, cx: cx + mx, cy }; }, Number(process.env.MCU_ZOOM ?? 2.2), Number(process.env.MX ?? 0)), run('view.vlegend'), wait(1500), e(sy => { const el = [...document.querySelectorAll('aside.side *')].find(x => x.scrollHeight > x.clientHeight + 20 && getComputedStyle(x).overflowY !== 'visible'); if (el) el.scrollTop = sy; }, Number(process.env.SY ?? 0)), wait(600), p => p.mouse.move(5, 500), wait(800)] },
+    // the Newton predictor in the Transient setup
+    { name: 'setup-tran', steps: [...ex(HP), pause, e(() => window.__bs.setup('tran')), wait(1000)], clip: clipSel('.dlg', 0) },
+  ];
+}
+// an RC ladder of 150 parts: a heavy board, so the desktop app runs its live view on the native engine
+const LADDER = (() => {
+  const parts = [{ id: 'V1', type: 'vsin', pins: [[0, 0], [0, 4]], p: { amp: 1, freq: 1000 } }, { id: 'G0', type: 'gnd', pins: [[0, 4]] }];
+  const wires = [];
+  for (let i = 0; i < 75; i++) {
+    const x = i * 4;
+    parts.push({ id: 'R' + (i + 1), type: 'res', pins: [[x, 0], [x + 4, 0]], p: { r: 100 } });
+    parts.push({ id: 'C' + (i + 1), type: 'cap', pins: [[x + 4, 0], [x + 4, 4]], p: { c: 1e-8 } });
+    wires.push([x, 4, x + 4, 4]);
+  }
+  return { bsc: 1, name: 'rc-ladder-150', sim: { dt: 1e-6, speed: 0.001, vRange: 2 }, parts, wires, labels: [{ name: 'OUT', at: [300, 0] }], probes: [{ label: 'V IN', kind: 'v', at: [0, 0] }, { label: 'V OUT', kind: 'v', at: [300, 0] }] };
+})();
+const ROT = { bsc: 1, name: 'rotate', sim: { dt: 1e-6, speed: 0.01, vRange: 10 }, parts: [], wires: [], labels: [], probes: [] };
+
+// ---- 0.7.0: pictures of the new features (calculators, curve editor, fuses, probe names, power flags, editable shortcuts)
+export function NEW070(h) {
+  const { ev: e, wait, sleep, run, select, clickText, clipSel, warm, pause, key, ex, HP } = h;
+  const PF = { bsc: 1, name: 'power-flag', sim: { dt: 1e-6, speed: 0.001, vRange: 4 }, parts: [
+    { id: 'R1', type: 'res', pins: [[12, 6], [12, 12]], p: { r: 330 } }, { id: 'D1', type: 'led', pins: [[12, 12], [12, 18]], p: {} }, { id: 'GND1', type: 'gnd', pins: [[12, 18]] }],
+    wires: [], labels: [], probes: [{ label: 'V R1', kind: 'v', at: [12, 6] }], power: [{ net: 'VCC', at: [12, 6], style: 'bar', v: 3.3 }] };
+  const CAPB = { bsc: 1, name: 'cap-bias', sim: { dt: 1e-6, speed: 0.001, vRange: 10 }, parts: [
+    { id: 'X1', type: 'cap', pins: [[10, 6], [10, 14]], p: { c: 1e-6, cbias: [[0, 1], [5, 0.8], [10, 0.45], [16, 0.25]] } },
+    { id: 'R1', type: 'res', pins: [[16, 6], [16, 14]], p: { r: 1000 } }, { id: 'GND', type: 'gnd', pins: [[10, 14]] }],
+    wires: [[10, 6, 16, 6], [10, 14, 16, 14]], labels: [], probes: [] };
+  const calcItem = name => clickText('^' + name, '.calc-item, .calc-cc');
+  const FULL = null;
+  return [
+    { name: 'calc-picker', steps: [...ex(HP), pause, async p => { await p.keyboard.down('Control'); await p.keyboard.down('Shift'); await p.keyboard.press('c'); await p.keyboard.up('Shift'); await p.keyboard.up('Control'); await sleep(500); }, wait(300), async p => { await p.keyboard.type('fil'); await sleep(500); }], clip: clipSel('.calc-pbox', 14) },
+    { name: 'calc-window', steps: [...ex('filters/rc-low-pass.bsc'), pause, run('tools.calcWindow'), wait(700), calcItem('Low pass'), wait(1000)] },
+    { name: 'calc-overview', steps: [pause, run('tools.calcWindow'), wait(700), calcItem('All calculators'), wait(900)] },
+    { name: 'calc-pcb', steps: [pause, run('tools.calcWindow'), wait(700), calcItem('Trace current'), wait(1200)] },
+    { name: 'insp-curve', steps: [e(d => window.__bs.openDocJson(d, 'cap-bias.bsc'), CAPB), wait(900), pause, select(['X1']), wait(1200), e(() => { document.querySelector('.insp-panel [data-curve]')?.scrollIntoView({ block: 'center' }); }), wait(600)], clip: clipSel('aside.side', 0, 800) },
+    { name: 'fuse-pop', steps: [...ex('protection/fuse-blow-on-short.bsc'), warm(0.05), wait(500), select(['F1']), wait(1000)] },
+    { name: 'fuse-inspector', steps: [...ex('protection/fuse-blow-on-short.bsc'), warm(0.06), wait(1500), pause, select(['F1']), wait(1000)], clip: clipSel('aside.side', 0, 560) },
+    { name: 'probe-name', steps: [...ex(HP), warm(0.01), pause, e(() => { const C = window.__bsState.C, p = C.doc.peek().probes[0]; C.applyOps({ op: 'set', id: C.probeId(p), key: 'name', value: 'Filter output' }, 'user', { summary: 'Named a probe' }); window.__bs.select([C.probeId(p)]); }), wait(1200)] },
+    { name: 'power-flag', steps: [e(d => window.__bs.openDocJson(d, 'power-flag.bsc'), PF), wait(900), warm(0.003), select(['pw:VCC@12,6']), wait(1200)] },
+    { name: 'keys-edit', steps: [pause, key('?'), wait(700), e(() => { const b = [...document.querySelectorAll('.dlg button')].find(x => /^Edit$/.test(x.textContent.trim())); b?.click(); }), wait(600)] },
+  ];
+}

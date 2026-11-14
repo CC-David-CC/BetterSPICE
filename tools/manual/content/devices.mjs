@@ -42,20 +42,34 @@ ${tbl(['Column', 'Meaning'], [
 // ------------------------------------------------------------------ passives
 export const passive = () => howToRead() + `
 ${dev({ name: 'Resistor', type: 'res', key: 'R', pins: '1, 2', prefix: 'R' }, '<p>An ideal resistor: current = (V1 - V2) / r.</p>',
-  [['Resistance', 'r', 'Ω', '1 kΩ', '> 0. Slider 0.1 Ω to 10 MΩ.', SRC.all, 'Values below 1 nΩ are raised to 1 nΩ.']],
+  [['Resistance', 'r', 'Ω', '1 kΩ', '> 0. Slider 0.1 Ω to 10 MΩ.', SRC.all, 'Values below 1 nΩ are raised to 1 nΩ.'],
+   ['Temperature coefficients', 'tc1, tc2', '1/°C, 1/°C²', '0', 'any', SRC.insp, 'The value is multiplied by 1 + tc1·ΔT + tc2·ΔT², ΔT = temp - tnom. Used by the operating point, every analysis and the ngspice export.'],
+   ['Temperature, reference', 'temp, tnom', '°C', '27, 27', 'any', SRC.insp, ''],
+   ['Voltage coefficients', 'vc1, vc2', '1/V, 1/V²', '0', 'any', SRC.insp, 'R(v) = r (1 + vc1·v + vc2·v²), v across the resistor. The factor is held at 0.001 or more.'],
+   ['Series inductance, parallel capacitance', 'esl, cp', 'H, F', '0', '≥ 0', SRC.insp, 'Parasitics of the whole part.']],
   note('No 0 Ω resistor.', 'r = 0 is refused. For a link use a wire, a net label or a very small resistance such as 1 µΩ.'))}
 ${dev({ name: 'Capacitor', type: 'cap', key: 'C', pins: '1, 2', prefix: 'C', variants: 'ideal, ceramic, polarized (electrolytic), tantalum, polymer, film, trimmer, safety X, safety Y. Supercap is a separate model (' + ref('dev-board#Batteries and supercapacitors') + ').' },
   '<p>An ideal capacitor, i = C dV/dt, with an optional series resistance. Open in a DC operating point. A part placed from the library starts at 10 µF.</p>',
   [['Capacitance', 'c', 'F', '1 µF', '> 0. Slider 1 pF to 1 F.', SRC.all, ''],
    ['ESR', 'esr', 'Ω', '0', '≥ 0', SRC.q, 'Equivalent series resistance. Above 0 it adds an internal node.'],
+   ['Series inductance', 'esl', 'H', '0', '≥ 0', SRC.insp, 'Equivalent series inductance. It makes the capacitor self-resonate.'],
+   ['Leakage resistance', 'rleak', 'Ω', 'none', '> 0', SRC.insp, 'Insulation resistance across the capacitor itself, after the ESR.'],
+   ['Capacitance against DC bias', 'cbias', 'curve', 'none', 'points', SRC.insp, 'Curve editor. Small-signal capacitance = c × ratio at the bias. The charge follows the curve, so a large signal sees the same capacitance. Flat beyond the ends.'],
+   ['Temperature coefficients', 'tc1, tc2', '1/°C, 1/°C²', '0', 'any', SRC.insp, 'The value is multiplied by 1 + tc1·ΔT + tc2·ΔT², ΔT = temp - tnom. Used by the operating point, every analysis and the ngspice export.'],
+   ['Temperature, reference', 'temp, tnom', '°C', '27, 27', 'any', SRC.insp, ''],
    ['Initial voltage', 'ic', 'V', 'none', 'any', SRC.file, 'Voltage at t = 0. When any capacitor or inductor sets ic, a transient skips the operating point and starts from these values, like ngspice <code>uic</code>. The live simulation does the same. Shown as Initial voltage under All N parameters. It reads 0 while unset.']],
-  '<p>Quick model also takes ESL. It’s kept with the part but not simulated: add a series inductor to see self-resonance.</p>')}
+  '<p>Quick model also takes ESL, which the engine now simulates. The DC-bias curve and the temperature coefficients are in the inspector, with the curve editor for the bias curve.</p>')}
 ${dev({ name: 'Inductor', type: 'ind', key: 'L', pins: '1, 2', prefix: 'L', variants: 'ideal, power, rf, adjustable' },
   '<p>An inductor with winding resistance: V = dcr · i + L di/dt. A short in DC. A part placed from the library starts at 10 mH.</p>',
   [['Inductance', 'l', 'H', '1 mH', '> 0. Slider 1 nH to 10 H.', SRC.all, ''],
    ['Winding resistance', 'dcr', 'Ω', '0', '≥ 0', SRC.q, 'Series resistance in the same branch.'],
+   ['Winding capacitance, parallel resistance', 'cp, rp', 'F, Ω', '0, none', '≥ 0', SRC.insp, ''],
+   ['Self-resonant frequency', 'srf', 'Hz', 'none', '> 0', SRC.insp, 'Sets cp = 1 / (L (2π·srf)²) when cp is not given.'],
+   ['Inductance against current', 'lisat', 'curve', 'none', 'points', SRC.insp, 'Curve editor. Small-signal inductance = l × ratio at the current. The flux follows the curve.'],
+   ['Temperature coefficients', 'tc1, tc2', '1/°C, 1/°C²', '0', 'any', SRC.insp, 'The value is multiplied by 1 + tc1·ΔT + tc2·ΔT², ΔT = temp - tnom. Used by the operating point, every analysis and the ngspice export.'],
+   ['Temperature, reference', 'temp, tnom', '°C', '27, 27', 'any', SRC.insp, ''],
    ['Initial current', 'ic', 'A', 'none', 'any', SRC.file, 'Current at t = 0, used as for the capacitor.']],
-  '<p>The saturation current from Quick model is stored with the part but the inductor stays linear. An inductor with dcr = 0 in parallel with a voltage source is a loop (<code>E_VSRC_LOOP</code>): give it a small dcr.</p>')}
+  '<p>The saturation current from Quick model is stored with the part, and the inductor stays linear until you enter a saturation curve (<b>lisat</b>). An inductor with dcr = 0 in parallel with a voltage source is a loop (<code>E_VSRC_LOOP</code>): give it a small dcr.</p>')}
 ${dev({ name: 'Potentiometer', type: 'pot', pins: '1 (A), 2 (B), wiper', prefix: 'RV', variants: 'lin, log (audio A), rlog (reverse log C), trimmer, slide, rheostat' },
   '<p>Two resistors, A to wiper and wiper to B, set by the wiper position. The <b>log</b> and <b>rlog</b> variants change the taper: log gives f = (10<sup>2·pos</sup> - 1) / 99. The other variants are linear. The inspector shows <b>A → wiper</b> and <b>Wiper → B</b> live.</p>',
   [['Total resistance', 'r', 'Ω', '10 kΩ', '> 0. Slider 10 Ω to 10 MΩ.', SRC.insp, 'Track resistance.'],
@@ -93,11 +107,14 @@ ${tbl(['Analysis', 'Behaviour'], [
   ['DC sweep', 'The swept source becomes a DC value. For a sine, the offset is swept. A battery cannot be swept.'],
 ])}
 ${dev({ name: 'DC voltage source', type: 'vdc', key: 'V', pins: '+, -', prefix: 'V' }, '',
-  [['Voltage', 'v', 'V', '5', 'any. Slider -50 to 50 V.', SRC.imp, 'V(+) - V(-).']],
+  [['Voltage', 'v', 'V', '5', 'any. Slider -50 to 50 V.', SRC.imp, 'V(+) - V(-).'],
+   ['Series resistance', 'rs', 'Ω', '0', '≥ 0', SRC.insp, 'A real source: a resistor in the + lead. A battery keeps its own r.'],
+   ['AC magnitude, phase', 'ac_mag, ac_phase', 'V, °', '1, 0', 'any', SRC.insp, 'The drive when this is the source an AC analysis sweeps. Noise, loop gain and pole-zero ignore them, as ngspice does.']],
   '<p>Two voltage sources in parallel, or one shorted, are refused before the run (<code>E_VSRC_LOOP</code>, <code>E_VSRC_SHORT</code>).</p>')}
 ${dev({ name: 'Sine source', type: 'vsin', key: 'A', pins: '+, -', prefix: 'V' }, '<p>v(t) = offset + amp · sin(2π · freq · t + phase).</p>',
   [['Amplitude (peak)', 'amp', 'V', '5', 'any. Slider 0 to 400 V.', SRC.insp, 'Peak, not peak to peak or RMS. 230 V RMS mains is 325 V peak.'],
    ['Frequency', 'freq', 'Hz', '50', '0 to 10<sup>15</sup>. Slider 0.1 Hz to 10 MHz.', SRC.insp, ''],
+   ['Damping', 'theta', '1/s', '0', 'any', SRC.insp, 'Amplitude × exp(-theta (t - delay)), as the SPICE SIN source.'],
    ['DC offset', 'offset', 'V', '0', 'any', SRC.insp, ''],
    ['Phase', 'phase', '°', '0', 'any', SRC.insp, ''],
    ['Start delay', 'delay', 's', '0', '≥ 0', SRC.insp, 'The source holds its starting value (offset + amp · sin(phase)) until then, with no jump. Like SIN TD in SPICE.']])}
@@ -142,20 +159,25 @@ ${dev({ name: 'Piecewise-linear source', type: 'vpwl', pins: '+, -', prefix: 'V'
    ['Repeat from', 'r', 's', 'none (plays once)', '≥ 0, before the last point', SRC.insp, 'A time in the list. After the last point, the section from r to the last point repeats forever. 0 repeats the whole list. Unticking <b>Repeat the points</b> removes it. Exported as <code>r=</code> and <code>td=</code>.']],
   fig('insp-pwl', 'A PWL source set to repeat: the preview shows the passes, and under the points table are the Time offset, Repeat the points and Repeat from.', 'narrow'))}
 ${dev({ name: 'DC current source', type: 'idc', key: 'I', pins: '+, -', prefix: 'I' }, '',
-  [['Current', 'i', 'A', '1 mA', 'any. Slider -10 to 10 A.', SRC.insp, 'Leaves the + pin into the circuit.']],
+  [['Current', 'i', 'A', '1 mA', 'any. Slider -10 to 10 A.', SRC.insp, 'Leaves the + pin into the circuit.'],
+   ['Parallel resistance', 'rp', 'Ω', 'none', '> 0', SRC.insp, 'A real source: a resistor across its output.']],
   '<p>A current source with nowhere to send its current is refused (<code>E_ISRC_OPEN</code>).</p>')}
 ${dev({ name: 'Sine current source', type: 'isin', pins: '+, -', prefix: 'I' }, '',
   [['Amplitude', 'amp', 'A', '1 mA', 'any', SRC.insp, 'Peak.'], ['Frequency', 'freq', 'Hz', '50', '0 to 10<sup>15</sup>', SRC.insp, ''], ['Offset', 'offset', 'A', '0', 'any', SRC.insp, ''], ['Phase', 'phase', '°', '0', 'any', SRC.insp, ''], ['Start delay', 'delay', 's', '0', '≥ 0', SRC.insp, 'As for the sine voltage source.']])}
 ${dev({ name: 'Voltage-controlled voltage source (E)', type: 'vcvs', pins: '+, -, c+, c-', prefix: 'E' }, '<p>V(+) - V(-) = gain · (V(c+) - V(c-)). The control pins draw no current.</p>',
-  [['Gain', 'gain', 'V/V', '1', 'any. Slider -1000 to 1000.', SRC.insp, '']])}
+  [['Gain', 'gain', 'V/V', '1', 'any. Slider -1000 to 1000.', SRC.insp, '',
+   ['POLY coefficients', 'poly', 'list', 'none', 'p0 p1 p2 ...', SRC.insp, 'A SPICE POLY source: the output is a polynomial of the control quantities. One control uses these four pins. Two to four controls use the variants poly2 to poly4, with the terms in ngspice order.']]])}
 ${dev({ name: 'Voltage-controlled current source (G)', type: 'vccs', pins: '+, -, c+, c-', prefix: 'G' }, '<p>A current gm · (V(c+) - V(c-)) flows from + through the part to -. The control pins draw no current.</p>',
-  [['Transconductance', 'gm', 'S', '1 mS', 'any', SRC.insp, '']],
+  [['Transconductance', 'gm', 'S', '1 mS', 'any', SRC.insp, '',
+   ['POLY coefficients', 'poly', 'list', 'none', 'p0 p1 p2 ...', SRC.insp, 'A SPICE POLY source: the output is a polynomial of the control quantities. One control uses these four pins. Two to four controls use the variants poly2 to poly4, with the terms in ngspice order.']]],
   '<p>For a source controlled by a current, use the CCVS or CCCS below.</p>')}
 ${dev({ name: 'Current-controlled voltage source (H)', type: 'ccvs', pins: '+, -, s+, s-', prefix: 'H' }, '<p>V(+) - V(-) = rt · I(sense), where I(sense) is the current that flows into <b>s+</b> and out of <b>s-</b>. The sense port is a 0 V branch, an ideal ammeter: wire it <b>in series with the branch whose current you want to sense</b>, the way you put a meter in a line. A positive current goes into s+. Swap the two pins to reverse the sign. The port needs no extra 0 V source in the schematic.</p>',
-  [['Transresistance', 'rt', 'Ω', '1 kΩ', 'any. Slider -1 MΩ to 1 MΩ.', SRC.insp, 'Volts out per amp sensed. A sensed 5 mA with rt = 200 Ω gives 1.000 V.']],
+  [['Transresistance', 'rt', 'Ω', '1 kΩ', 'any. Slider -1 MΩ to 1 MΩ.', SRC.insp, 'Volts out per amp sensed. A sensed 5 mA with rt = 200 Ω gives 1.000 V.',
+   ['POLY coefficients', 'poly', 'list', 'none', 'p0 p1 p2 ...', SRC.insp, 'A SPICE POLY source: the output is a polynomial of the control quantities. One control uses these four pins. Two to four controls use the variants poly2 to poly4, with the terms in ngspice order.']]],
   '<p>Live value: <b>Sensed current</b> (<code>i_sense</code>), and every pin shows its current. The exported SPICE netlist has an H element with a 0 V source for the sense port.</p>')}
 ${dev({ name: 'Current-controlled current source (F)', type: 'cccs', pins: '+, -, s+, s-', prefix: 'F' }, '<p>A current gain · I(sense) flows into + and out of - through the source, as for the VCCS. I(sense) is the current into s+ and out of s-, through the same 0 V sense port as the CCVS. A source may sense the branch it feeds: a gain of 0.5 on its own load current is allowed, and settles at the current the equations give.</p>',
-  [['Current gain', 'gain', 'A/A', '1', 'any. Slider -1000 to 1000.', SRC.insp, 'Amps out per amp sensed. A sensed 5 mA with a gain of 3 gives 15 mA.']],
+  [['Current gain', 'gain', 'A/A', '1', 'any. Slider -1000 to 1000.', SRC.insp, 'Amps out per amp sensed. A sensed 5 mA with a gain of 3 gives 15 mA.',
+   ['POLY coefficients', 'poly', 'list', 'none', 'p0 p1 p2 ...', SRC.insp, 'A SPICE POLY source: the output is a polynomial of the control quantities. One control uses these four pins. Two to four controls use the variants poly2 to poly4, with the terms in ngspice order.']]],
   '<p>Live value: <b>Sensed current</b> (<code>i_sense</code>). Both are linear and exact, like the VCVS and VCCS, and a change of the field applies while the circuit runs.</p>')}
 <p>Start delay sliders (the <b>delay</b> of the sine, square, pulse and function generator sources, and the PWL <b>Time offset</b>) span one period of the source, from 0 to 1 / frequency, so a slider on a 100 kHz source runs from 0 to 10 µs instead of 0 to 1 s. A source with a delay that is already longer than one period gets a slider that spans two or more periods. A range you typed yourself wins.</p>
 <h3>Battery</h3>

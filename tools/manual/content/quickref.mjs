@@ -3,7 +3,7 @@
 // HOTKEYS.md no longer has is reported by the build and left off the card.
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { root, tbl, k, act, m, ref, pref, idx, esc } from '../lib.mjs';
+import { root, fig, tbl, k, act, m, ref, pref, idx, esc } from '../lib.mjs';
 import { DIAG } from './fix.mjs';
 
 function hotkeys() {
@@ -73,7 +73,8 @@ const shortcuts = () => {
   const used = new Set();
   const groups = TASK_GROUPS.map(([g, test]) => [g, keys.filter(h => !used.has(h) && test(h) && used.add(h))]);
   return `
-<p class="lead">Every key the app knows, grouped by what you’re doing. The list is read from <code>docs/HOTKEYS.md</code>, which the app generates. ${k('?')} shows the same list in the app.</p>
+<p class="lead">Every key the app knows, grouped by what you’re doing. The list is read from <code>docs/HOTKEYS.md</code>, which the app generates. ${k('?')} shows the same list in the app, and there every key can be changed: press <b>Edit</b> on a row, then press the new keys. ${k('Esc')} cancels, ${k('Backspace')} clears the key, and a <b>Reset</b> button on a changed row (and <b>Reset all to defaults</b> at the bottom) puts the defaults back. A key that another command already holds is named, and you choose <b>Replace</b> or <b>Cancel</b>. ${k('Esc')}, ${k('F1')} and ${k('Ctrl+Shift+R')} cannot be taken. Menus, the palette, the toolbar tips and the hints in the status bar show your keys. The tables below list the defaults.</p>
+${fig('keys-edit', 'The shortcuts list with a row waiting for its new key.')}
 <p>Editor keys act on the schematic canvas. Shell keys work everywhere outside text fields. While you type in a field, only Ctrl combinations, F-keys and ${k('Esc')} reach the app. While a dialog or menu is open, only ${k('Esc')} and ${k('Ctrl+K')} do. Keys are matched by letter, so they work on any keyboard layout. In the browser version on a Mac, ${k('Cmd')} works wherever this manual says ${k('Ctrl')}.</p>
 ${groups.filter(([, l]) => l.length).map(([g, list]) => `<h3>${g}</h3>${tbl(['Key', 'Action', 'Where it works'], list.map(h => [keyCell(h.key), esc(h.action), `<span class="small dim">${esc(h.scope)}</span>`]), 'keys')}`).join('')}
 <h3>Mouse on the canvas</h3>

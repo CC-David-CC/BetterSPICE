@@ -75,8 +75,8 @@ included, alone or in a selection, and keeps its turn when copied.
   cancel).
 - **Power flags as voltage sources**: a flag with a voltage is an ideal DC source from its net to the main ground. Place **Rail +5V**, **+3.3V**, **+12V**, **-12V** or **-5V** from the library (Sources, group
   *Power flags and rails*, found by searching "power", "rail", "5V", "VCC", "supply" or "voltage source") or the **Place** menu
-  (*Power: +5V*, also in Ctrl+K), or press **Shift+G** for a plain flag and give it a voltage in the Inspector
-  (a slider like a DC source's). The name and the value are separate: the flag "VCC" can carry "+3.3V", "VEE" "-3.3V",
+  (*Power: +5V*, also in Ctrl+K), or press **Shift+G** for a plain flag, tick **Drives the net with a voltage** in the Inspector and give it a
+  voltage (a slider like a DC source's). The name and the value are separate: the flag "VCC" can carry "+3.3V", "VEE" "-3.3V",
   "V12" "+12V"; typing "+5V" or "-3.3V" as the name fills the value too. Every flag of one name shares the one
   source; two voltages on one name is an error naming both flags, and another source on the net is the usual
   parallel-source error. A flag without a voltage only names the net, as before.
@@ -104,7 +104,10 @@ included, alone or in a selection, and keeps its turn when copied.
   a Simulate run blew is marked on the schematic with a dashed outline and its time. A **PPTC** (resettable fuse) is
   not replaced by hand: it trips, shows TRIPPED, and resets by itself when the fault is gone and it has cooled. Its
   fields follow a datasheet (hold current, trip current, minimum and maximum resistance, trip time at a given current).
-  The ngspice export writes fuses and PPTCs as resistors.
+  The ngspice export writes fuses and PPTCs as resistors. The library has fuse parts to start from: Littelfuse 0217 (fast)
+  and 0218 (time-lag), Bel 5HF, Schurter SA 5x20 (very fast) and the Bourns MF-R050 resettable fuse, each with its
+  datasheet values and time-current points. The PPTC follows its datasheet curve at the fault current you enter in its
+  trip time fields, and trips later than the typical curve far above that current.
 - **Isolated grounds**: *Isolated ground* in the library (Sources) places a ground with a name (ISO1). Symbols with
   the same name are one ground domain, tied to the main ground only through its isolation (1 GΩ ∥ 10 pF, set in the
   inspector). Rename it in the inspector's **Ground name** to start another domain; clear the name to make it the main
@@ -166,6 +169,21 @@ included, alone or in a selection, and keeps its turn when copied.
   delay against overdrive, soft start, foldback and the output-capacitor loop of a regulator. *Logic and timers*:
   propagation delays, input thresholds with hysteresis, output levels, the 555's divider and thresholds. Each field
   shows its unit and engine default under it. [DEVICES.md](DEVICES.md) lists every key with its unit and default.
+- **Junction self-heating**: give a diode, LED, BJT, MOSFET, JFET, IGBT, regulator, op-amp or reference a thermal
+  resistance (`rth_ja`, or `rth_jc` plus `rth_ca`, in K/W) under **Self-heating** in the Inspector, and the part heats
+  with its own power. The operating point and a transient without `cth` find the temperature where the part's heat and its
+  temperature agree. With a thermal capacitance `cth` (J/K) the temperature follows the power with that time constant.
+  `tamb` is the ambient. The Inspector shows the live **Junction temperature**. A part without a thermal resistance is not
+  changed at all. The ngspice export writes the thermal network for MOSFETs that use the VDMOS model only.
+- **POLY sources**: a voltage-controlled or current-controlled source (E, G, H, F) can take a `poly` list of
+  coefficients, as in a SPICE POLY source. One control uses the usual four pins. Two to four controls use the variants
+  *poly2* to *poly4*, with the control pairs down the left edge of the symbol and the terms in ngspice order. The export
+  writes `POLY(n)` lines, and the results match ngspice.
+- **AC magnitude and phase of a source**: every independent source has `ac_mag` (1) and `ac_phase` (0 degrees), the
+  drive when that source is the one an AC analysis sweeps. Noise, Loop gain and Pole-zero ignore them on purpose, as
+  ngspice does, because their results are per unit of the source.
+- **VDMOS curves**: a power MOSFET, GaN or SiC part can take Rds(on) against temperature and gate charge as curves in the
+  curve editor. The model fits its own parameters (the temperature coefficients and the capacitances) to the points.
 - **Inspector groups, reset and nudging**: a part with four or more fields gets headings. A source has **Levels**,
   **Timing** and **Edges**, each with a short summary such as "0 V to 5 V" or "82 kHz, 81.9 % duty". Op-amps, regulators,
   the PWM generator, controllers and transformers have groups of their own. A resistor or a DC source looks as before.
@@ -996,6 +1014,10 @@ edits the same document you see, with the same operations as your own clicks.
   [Write a report](#write-a-report) below.
 - **Export SPICE netlist** (Ctrl+Alt+N) saves <name>.cir (parts without a SPICE equivalent are listed in a
   comment). CLI: `bspice export-spice f.bsc -o out.cir`.
+  From 0.7.0 the export also writes comparators, the 555 and 556 timers, regulators of every kind, LDOs, supercapacitors,
+  three-terminal capacitors, ferrite beads, crystals, resonators and varistors, with the datasheet fields they carry.
+  Each one is checked against ngspice. Relays, switches, motors, self-heating thermal parts, memories and
+  microcontrollers have no netlist equivalent and are still listed in the comment.
 - **Share link** (File > Share link…) puts the open circuit into a web address and copies it. The circuit travels
   inside the address, after the `#`, compressed: nothing is uploaded and no server is involved. Whoever opens the
   link in a browser sees the circuit running in the [viewer](#15-the-browser-viewer-share-links-and-interactive-html),
@@ -1167,10 +1189,11 @@ There are 17 calculators in four groups.
 | PCB | Trace current and width, Via current and parasitics, Trace impedance, Wire gauge and fusing |
 | Units | dB and unit converter |
 
-**One calculator.** The left card holds the inputs. A button beside a field marked with a calculator symbol means *Work
-this value out from the others*: press it on the value you want to find and the others stay as you typed them. A field
-that can read a selected part or a measured value of the running circuit has a small button *Use ... from the selection*
-that copies it in. Values take SI prefixes and units. **Reset to the defaults** clears the card. The right side shows the
+**One calculator.** The left card holds the inputs. A field that can be worked out has a small **SOLVE** label above its
+box (a tooltip says *Work this value out from the others*). Press it on the value you want to find, the label then reads
+**SOLVED** and the others stay as you typed them. A field that can read a selected part or a measured value of the running
+circuit has a second small label beside it that says what it reads (for example a selected resistor's value), and a click
+copies that value in. Values take SI prefixes and units. **Reset to the defaults** clears the card. The right side shows the
 formulas, the result tiles, warnings in amber (a value outside the range of the method) and plain notes, then drawings
 of the circuit, the board or the curve. **Copy values** puts the inputs and results on the clipboard as text.
 
@@ -1193,4 +1216,4 @@ selected, also one undo step.
   window says so. It can place a transmission-line test circuit, or apply Z0 and delay to a selected line part.
 - *Wire gauge and fusing*: AWG or mm², resistance, drop, ampacity tables, and the Onderdonk and Preece fusing limits.
 
-The methods and sources are named at the bottom of each calculator.
+The methods and sources are named at the bottom of each calculator. The Overview page of the window shows every calculator as a card with a one-line description, the list on the left filters as you type, and a *Related* column on the right links to the calculators that go with the one you are in.

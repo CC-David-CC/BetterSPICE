@@ -97,7 +97,7 @@ ${tbl(['Item', 'Shows'], [
   ['Render', 'Frames per second while running, a dash when paused.'],
   ['Threads', 'What may run side by side, always shown: <b>Steps and tolerance 16 threads</b> is how many threads parameter steps, Monte Carlo runs and the analysis pool may use. After a run it also says what that run used, for example <b>Last run 1 thread (a transient goes step by step)</b> or <b>Last run 5 threads</b> for a parameter step. Hold the pointer over it for the Threads setting and the reason a single transient uses one core: each time step needs the one before it (' + ref('accurate#Threads') + ').'],
   ['Diagnostics', 'A red badge with the number of errors, an amber badge with the number of warnings, or <b>none</b>. The badge is red only when there\'s an error. Warnings alone are amber. Open pins are counted once your edits have paused for 1.5 s. Click it to open Diagnostics (' + k('Alt+6') + ').'],
-  ['Hint', 'What the active tool does, for example <i>"Wire: click to start, click to bend or end · double-click ends · Esc stops"</i>. With no tool active: <i>"Ctrl R run · . step · R C L D place · Ctrl K everything · E examples"</i>.'],
+  ['Hint', 'What the active tool does, for example <i>"Wire: click to start, click to bend or end · double-click ends · Esc stops"</i>. With no tool active: <i>"Ctrl+R run · . step · R C L D place · Ctrl+K everything · E examples"</i>.'],
 ])}
 <h3>Canvas overlays</h3>
 <p>The canvas shows only what needs your attention. The one state pill is the red <b>Halted · <i>code</i></b> pill at the bottom left, which opens Diagnostics. Running and paused aren't drawn on the canvas: they are in the status bar and on the toolbar's <b>Run</b> / <b>Pause</b> button. The engine's description (MNA, Newton iteration, companion models, explained in ${ref('live#How the live engine works')}) is the tooltip of the status bar's engine item. An AI agent at work adds the presence bar (${ref('agents')}). Inside a hierarchical sheet a breadcrumb sits at the top left (${ref('sheets')}). The <b>Overview</b> button at the bottom right opens the minimap (${ref('drawing#Moving around')}).</p>
@@ -141,7 +141,7 @@ ${tbl(['Setting', 'Key', 'What changes'], [
 ${fig('t1-duplicate-toast', 'A message at the top right of the canvas: probing a net twice adds nothing.', '', { width: 120, crop: false })}
 <h3>What's new</h3>
 <p>A short panel lists what a version brings. It opens by itself once, on the first start after the app's version changed, and it waits for any open dialog to close first. Close it with <b>Close</b> or ${k('Esc')}. ${m('Help', 'What\'s new')} opens it at any time. A patch release without notes shows nothing.</p>
-${fig('whatsnew', 'The What\'s new panel for version 0.6.0.', 'narrow', { crop: false })}
+${fig('whatsnew', 'The What\'s new panel for version 0.7.0.', 'narrow', { crop: false })}
 <h3>Pop-out windows</h3>
 <p>The whole dock, any scope, all scopes together and the Analysis view can each move into their own window, which you can put on a second monitor. They show the same live data, with no copying. Close the window or press <b>Dock back</b> to return it. Keys pressed in a pop-out, such as Ctrl+R, reach the main window. Pop-outs close when the app closes.</p>
 <h3>Start where you left off</h3>

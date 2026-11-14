@@ -12,13 +12,13 @@
    "errors": []
   },
   "menu-file": {
-   "w": 329,
+   "w": 330,
    "h": 472,
    "errors": []
   },
   "menu-edit": {
    "w": 333,
-   "h": 541,
+   "h": 571,
    "errors": []
   },
   "menu-view": {
@@ -28,7 +28,7 @@
   },
   "menu-place": {
    "w": 920,
-   "h": 554,
+   "h": 622,
    "errors": []
   },
   "menu-simulate": {
@@ -43,7 +43,7 @@
   },
   "menu-tools": {
    "w": 280,
-   "h": 244,
+   "h": 304,
    "errors": []
   },
   "menu-examples": {
@@ -198,22 +198,22 @@
   },
   "setup-dc": {
    "w": 760,
-   "h": 468,
+   "h": 467,
    "errors": []
   },
   "setup-op": {
    "w": 760,
-   "h": 374,
+   "h": 373,
    "errors": []
   },
   "setup-step": {
    "w": 760,
-   "h": 474,
+   "h": 475,
    "errors": []
   },
   "setup-fft": {
    "w": 760,
-   "h": 546,
+   "h": 545,
    "errors": []
   },
   "analysis-tran": {
@@ -412,7 +412,7 @@
    "errors": []
   },
   "t1-empty": {
-   "w": 566,
+   "w": 565,
    "h": 211,
    "errors": []
   },
@@ -483,7 +483,7 @@
   },
   "t2-step-setup": {
    "w": 760,
-   "h": 474,
+   "h": 475,
    "errors": []
   },
   "t2-step": {
@@ -513,7 +513,7 @@
   },
   "context-net": {
    "w": 856,
-   "h": 609,
+   "h": 610,
    "errors": []
   },
   "context-canvas": {
@@ -533,7 +533,7 @@
   },
   "iso-menu": {
    "w": 341,
-   "h": 433,
+   "h": 463,
    "errors": []
   },
   "tabs-list": {
@@ -598,7 +598,7 @@
   },
   "subckt-menu": {
    "w": 381,
-   "h": 447,
+   "h": 477,
    "errors": []
   },
   "insp-presets": {
@@ -773,7 +773,7 @@
   },
   "whatsnew": {
    "w": 560,
-   "h": 642,
+   "h": 812,
    "errors": []
   },
   "live-quality": {
@@ -818,7 +818,7 @@
   },
   "setup-loop": {
    "w": 760,
-   "h": 584,
+   "h": 583,
    "errors": []
   },
   "logic-decoders": {
@@ -878,7 +878,7 @@
   },
   "tol-band-scope": {
    "w": 1000,
-   "h": 229,
+   "h": 354,
    "errors": []
   },
   "statusbar-native": {
@@ -899,6 +899,91 @@
   "rotate-all": {
    "w": 1000,
    "h": 654,
+   "errors": []
+  },
+  "wizard-7": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "tol-band": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "analysis-notes": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "menu-file-session": {
+   "w": 330,
+   "h": 472,
+   "errors": []
+  },
+  "ladder-native": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "signal-list": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "mcu-pins": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "calc-picker": {
+   "w": 668,
+   "h": 200,
+   "errors": []
+  },
+  "calc-window": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "calc-overview": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "calc-pcb": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "insp-curve": {
+   "w": 320,
+   "h": 800,
+   "errors": []
+  },
+  "fuse-pop": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "fuse-inspector": {
+   "w": 320,
+   "h": 560,
+   "errors": []
+  },
+  "probe-name": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "power-flag": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "keys-edit": {
+   "w": 1600,
+   "h": 1000,
    "errors": []
   }
  },
@@ -1009,7 +1094,7 @@
   },
   {
    "id": "file.importReport",
-   "label": "Import report…",
+   "label": "Import report\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "File"
@@ -1030,7 +1115,7 @@
   },
   {
    "id": "file.open",
-   "label": "Open…",
+   "label": "Open\u2026",
    "hotkey": "Ctrl+O",
    "scope": "editor",
    "menu": "File"
@@ -1044,7 +1129,7 @@
   },
   {
    "id": "file.saveAs",
-   "label": "Save as…",
+   "label": "Save as\u2026",
    "hotkey": "Ctrl+Shift+S",
    "scope": "editor",
    "menu": "File"
@@ -1079,7 +1164,7 @@
   },
   {
    "id": "file.report",
-   "label": "Generate report…",
+   "label": "Generate report\u2026",
    "hotkey": "Ctrl+Shift+G",
    "scope": "shell",
    "menu": "File"
@@ -1093,35 +1178,35 @@
   },
   {
    "id": "file.import",
-   "label": "Import KiCad / EasyEDA / LTspice…",
+   "label": "Import KiCad / EasyEDA / LTspice\u2026",
    "hotkey": "Ctrl+I",
    "scope": "shell",
    "menu": "File"
   },
   {
    "id": "file.exportNetlist",
-   "label": "Export SPICE netlist…",
+   "label": "Export SPICE netlist\u2026",
    "hotkey": "Ctrl+Alt+N",
    "scope": "shell",
    "menu": "File"
   },
   {
    "id": "file.share",
-   "label": "Share link…",
+   "label": "Share link\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "File"
   },
   {
    "id": "file.exportHtml",
-   "label": "Export interactive HTML…",
+   "label": "Export interactive HTML\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "File"
   },
   {
    "id": "file.exportPng",
-   "label": "Export image (SVG / PNG)…",
+   "label": "Export image (SVG / PNG)\u2026",
    "hotkey": "Ctrl+Shift+P",
    "scope": "shell",
    "menu": "File"
@@ -1177,7 +1262,7 @@
   },
   {
    "id": "edit.subcircuit",
-   "label": "Create module from selection…",
+   "label": "Create module from selection\u2026",
    "hotkey": "Ctrl+G",
    "scope": "shell",
    "menu": "Edit"
@@ -1198,14 +1283,14 @@
   },
   {
    "id": "part.assignModel",
-   "label": "Assign model…",
+   "label": "Assign model\u2026",
    "hotkey": "Ctrl+M",
    "scope": "shell",
    "menu": "Edit"
   },
   {
    "id": "part.movePins",
-   "label": "Move pins (edit symbol)…",
+   "label": "Move pins (edit symbol)\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "Edit"
@@ -1219,7 +1304,7 @@
   },
   {
    "id": "part.quickModel",
-   "label": "Quick model from datasheet…",
+   "label": "Quick model from datasheet\u2026",
    "hotkey": "Ctrl+Shift+M",
    "scope": "shell",
    "menu": "Edit"
@@ -1227,7 +1312,14 @@
   {
    "id": "edit.rotate",
    "label": "Rotate",
-   "hotkey": "Ctrl+R",
+   "hotkey": "Space",
+   "scope": "editor",
+   "menu": "Edit"
+  },
+  {
+   "id": "edit.rotateCcw",
+   "label": "Rotate counter-clockwise",
+   "hotkey": "Shift+Space",
    "scope": "editor",
    "menu": "Edit"
   },
@@ -1554,6 +1646,41 @@
    "menu": "Place"
   },
   {
+   "id": "tool.power5",
+   "label": "Power: +5V (rail flag, voltage source)",
+   "hotkey": "",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.power3v3",
+   "label": "Power: +3.3V (rail flag, voltage source)",
+   "hotkey": "",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.power12",
+   "label": "Power: +12V (rail flag, voltage source)",
+   "hotkey": "",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.powerm12",
+   "label": "Power: -12V (rail flag, voltage source)",
+   "hotkey": "",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "tool.powerm5",
+   "label": "Power: -5V (rail flag, voltage source)",
+   "hotkey": "",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
    "id": "tool.gnd",
    "label": "Ground",
    "hotkey": "G",
@@ -1827,6 +1954,20 @@
    "menu": "Place"
   },
   {
+   "id": "place.relayLatch",
+   "label": "Latching relay",
+   "hotkey": "Shift+K",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
+   "id": "place.fuse",
+   "label": "Fuse",
+   "hotkey": "Shift+F",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
    "id": "place.idc",
    "label": "Current source",
    "hotkey": "I",
@@ -1836,7 +1977,7 @@
   {
    "id": "sim.toggle",
    "label": "Run / pause live simulation",
-   "hotkey": "Space",
+   "hotkey": "Ctrl+R",
    "scope": "editor",
    "menu": "Simulate"
   },
@@ -1898,7 +2039,7 @@
   },
   {
    "id": "sim.setup",
-   "label": "Simulation setup…",
+   "label": "Simulation setup\u2026",
    "hotkey": "F6",
    "scope": "shell",
    "menu": "Simulate"
@@ -2045,14 +2186,14 @@
   },
   {
    "id": "tools.wizard",
-   "label": "Part Wizard…",
+   "label": "Part Wizard\u2026",
    "hotkey": "Ctrl+Shift+N",
    "scope": "shell",
    "menu": "Tools"
   },
   {
    "id": "tools.symbolEditor",
-   "label": "Symbol editor…",
+   "label": "Symbol editor\u2026",
    "hotkey": "Ctrl+Alt+B",
    "scope": "shell",
    "menu": "Tools"
@@ -2164,7 +2305,7 @@
   },
   {
    "id": "examples.open",
-   "label": "Browse examples…",
+   "label": "Browse examples\u2026",
    "hotkey": "E",
    "scope": "shell",
    "menu": "Examples"
@@ -2178,14 +2319,14 @@
   },
   {
    "id": "help.updates",
-   "label": "Check for updates…",
+   "label": "Check for updates\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "Help"
   },
   {
    "id": "help.patch",
-   "label": "Install patch file…",
+   "label": "Install patch file\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "Help"
@@ -2196,6 +2337,139 @@
    "hotkey": "Ctrl+Alt+H",
    "scope": "shell",
    "menu": "Help"
+  },
+  {
+   "id": "tools.calc",
+   "label": "Calculators\u2026",
+   "hotkey": "Ctrl+Shift+C",
+   "scope": "shell",
+   "menu": "Tools"
+  },
+  {
+   "id": "tools.calcWindow",
+   "label": "Calculator window",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Tools"
+  },
+  {
+   "id": "calc.atten",
+   "label": "Calculator: Attenuator pads",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.buck",
+   "label": "Calculator: Buck and boost stage",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.crystal",
+   "label": "Calculator: Crystal load capacitors",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.db",
+   "label": "Calculator: dB and unit converter",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.divider",
+   "label": "Calculator: Voltage divider",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.filter",
+   "label": "Calculator: Low pass / high pass filter",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.trace",
+   "label": "Calculator: Trace current and width",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.impedance",
+   "label": "Calculator: Trace impedance",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.lc",
+   "label": "Calculator: LC resonance and Q",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.led",
+   "label": "Calculator: LED resistor",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.opamp",
+   "label": "Calculator: Op-amp gain",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.reactance",
+   "label": "Calculator: Reactance",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.tau",
+   "label": "Calculator: Time constant",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.thermal",
+   "label": "Calculator: Heatsink and junction",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.timer555",
+   "label": "Calculator: 555 timer",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.via",
+   "label": "Calculator: Via current and parasitics",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
+  },
+  {
+   "id": "calc.wire",
+   "label": "Calculator: Wire gauge and fusing",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": ""
   },
   {
    "id": "help.guide",
@@ -2999,6 +3273,7 @@
     "efuse-current-limit-and-shutdown.bsc",
     "esd-array-surge-clamp.bsc",
     "fuse-blow-on-short.bsc",
+    "fuse-families.bsc",
     "hot-swap-current-limit-sense-resistor-transistor.bsc",
     "inductive-kickback-clamp-comparison.bsc",
     "mosfet-soft-start-inrush-limiter.bsc",
