@@ -169,6 +169,11 @@ fn walk(d: &BscFile, prefix: &str, off: [i32; 2], pin_names: &BTreeSet<String>, 
     }
     for pw in &d.power {
         named(&pw.net, pw.at, pw.is_ground(), 3, out);
+        // a flag with a voltage in any sheet drives its (global) net: kept, moved, in the flat file's `power` for
+        // `circuit::netlist`, which turns them into sources and then drops them (names are already labels here)
+        if crate::circuit::power_flag_voltage(pw).is_some() {
+            out.power.push(crate::circuit::PowerDef { at: mv(pw.at), ..pw.clone() });
+        }
     }
     if !prefix.is_empty() {
         for po in &d.ports {

@@ -508,9 +508,69 @@ pub fn remark_iso_barriers(c: &mut Circuit) {
     mark_iso_barriers(&mut c.parts);
 }
 
+/// A power flag's own voltage (`v`, a number or "5V" text): the net it names is then an ideal DC source from the net to the
+/// main ground. `None` for a plain flag (a pure net name) and for ground flags.
+pub fn power_flag_voltage(pw: &PowerDef) -> Option<f64> {
+    if pw.is_ground() {
+        return None;
+    }
+    let v = match pw.extra.get("v")? {
+        Value::Number(n) => n.as_f64()?,
+        Value::String(t) => crate::params::parse_value(t.trim().trim_end_matches(['V', 'v']))?,
+        _ => return None,
+    };
+    v.is_finite().then_some(v)
+}
+
+/// One implicit source per net named by power flags that carry a voltage: (net, where its source plugs in, volts, how many
+/// flags). Flags of one net share the source; two flags of one net with different voltages are an error naming both.
+fn power_sources(file: &BscFile) -> (Vec<(String, [i32; 2], f64)>, Vec<Diag>) {
+    let mut out: Vec<(String, [i32; 2], f64)> = Vec::new();
+    let mut diags = Vec::new();
+    for pw in &file.power {
+        let Some(v) = power_flag_voltage(pw) else { continue };
+        let net = pw.net.trim().to_string();
+        match out.iter().find(|o| o.0 == net) {
+            None => out.push((net, pw.at, v)),
+            Some(o) if (o.2 - v).abs() > 1e-12 * o.2.abs().max(v.abs()).max(1.0) => {
+                let (f1, f2) = (crate::diag::eng(o.2, "V"), crate::diag::eng(v, "V"));
+                diags.push(
+                    Diag::error(
+                        codes::E_PARAM,
+                        format!("The power flags of net {net} give it two voltages: {f1} at ({}, {}) and {f2} at ({}, {}).", o.1[0], o.1[1], pw.at[0], pw.at[1]),
+                        format!("Give every flag of {net} the same voltage, or rename one of them."),
+                    )
+                    .with_at([o.1, pw.at]),
+                );
+            }
+            Some(_) => {}
+        }
+    }
+    (out, diags)
+}
+
 /// Build nets from geometry. Never fails; problems become diags later.
 pub fn netlist(file: BscFile) -> Circuit {
-    let (mut file, flat_diags, blocks) = if crate::hier::is_hier(&file) { crate::hier::flatten(&file) } else { (file, Vec::new(), vec![String::new()]) };
+    let hier = crate::hier::is_hier(&file);
+    let (mut file, mut flat_diags, blocks) = if hier { crate::hier::flatten(&file) } else { (file, Vec::new(), vec![String::new()]) };
+    // flags with voltages of every sheet (the flattened file carries them in `power`; their names are labels by now)
+    let (pw_src, pw_diags) = power_sources(&file);
+    if hier {
+        file.power.clear();
+    }
+    flat_diags.extend(pw_diags);
+    // a power flag with a voltage is an ideal DC source from its net to the main ground: a `vdc` part whose second pin
+    // sits on a private point joined to ground by a label (nothing changes for a file without voltages on its flags)
+    for (k, (net, at, v)) in pw_src.iter().enumerate() {
+        let gp = [-1_000_000 - k as i32, -1_000_000];
+        let mut pp = Map::new();
+        pp.insert("v".into(), Value::from(*v));
+        file.parts.push(PartDef { id: format!("PWR_{}", net.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' }).collect::<String>()), kind: "vdc".into(), variant: None, pins: vec![*at, gp], p: pp, extra: Map::new() });
+        let mut extra = Map::new();
+        extra.insert("keys".into(), serde_json::json!(["GROUND"]));
+        extra.insert("rank".into(), Value::from(-1));
+        file.labels.push(LabelDef { name: "0".into(), at: gp, extra });
+    }
     // isolated grounds (rule 3a): a gnd part with a domain name is a named point of that global net, like a
     // power flag, so its symbols, power flags and the sheet's labels of the same name join; it names the net
     let iso_labels: Vec<LabelDef> = file
