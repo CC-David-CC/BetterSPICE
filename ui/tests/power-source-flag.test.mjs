@@ -99,3 +99,19 @@ test('the label sits clear of its line at all four turns, mirrored, with and wit
   }
 });
 
+
+test('HA: the power op takes voltage text, and a voltage that is none is refused instead of dropped', () => {
+  const e = () => D.normalizeDoc({ bsc: 1, name: 't', parts: [], wires: [], labels: [], probes: [] });
+  const put = (v) => D.applyOp(e(), { op: 'power', net: 'RAIL', at: [2, 2], v }).doc.power[0];
+  assert.equal(put('3.3V').v, 3.3);
+  assert.equal(put('-12V').v, -12);
+  assert.equal(put('5').v, 5);
+  assert.equal(put(5).v, 5);
+  assert.equal(put(null).v, undefined);
+  for (const bad of ['abc', '', NaN, Infinity, {}, true]) assert.throws(() => put(bad), /power\.v must be a voltage/, String(bad));
+  // set on an existing flag: the same rule, undefined clears
+  const d = D.applyOp(e(), { op: 'power', net: 'RAIL', at: [2, 2], v: 5 }).doc;
+  assert.throws(() => D.applyOp(d, { op: 'set', id: 'pw:RAIL@2,2', key: 'v', value: 'lots' }), /v must be a voltage/);
+  assert.equal(D.applyOp(d, { op: 'set', id: 'pw:RAIL@2,2', key: 'v', value: '3V3' }).doc.power[0].v, '3V3');
+  assert.equal(D.applyOp(d, { op: 'set', id: 'pw:RAIL@2,2', key: 'v', value: undefined }).doc.power[0].v, undefined);
+});

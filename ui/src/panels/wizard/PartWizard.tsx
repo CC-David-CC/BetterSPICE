@@ -1,4 +1,4 @@
-// Part Wizard: steps from the approved design (the design mockup). Fields come from the
+// Part Wizard: steps. Fields come from the
 // template JSON with min / typ / max / unit, test conditions and a datasheet hint per field; every field is checked
 // as you type (messages next to it); pins map package pins to the device's pins with a picture of the symbol; the symbol
 // is the built-in one, a library or KiCad symbol, or drawn in the symbol editor; the model step shows the fitted
@@ -451,7 +451,7 @@ function StepIdentity({ t }: { t: Template }) {
   return <>
     <div class="fgrp"><h4>Identity</h4>
       <TextField label="Part number (MPN)" req value={id.mpn} onInput={set('mpn')} ph="AP2112K-3.3TRG1" err={id.mpn.trim() ? undefined : 'Required: the part is saved and placed under this number.'}
-        hint={mine ? `My parts already has ${mine.name} (${mine.file}); saving asks before replacing it.` : 'Full orderable part number from the ordering information table, including the voltage option and package suffix.'} />
+        hint={mine ? `My parts already has ${mine.name} (${mine.file}). Saving asks before replacing it.` : 'Full orderable part number from the ordering information table, including the voltage option and package suffix.'} />
       <TextField label="Manufacturer" value={id.manufacturer} onInput={set('manufacturer')} ph="Diodes Incorporated" hint="Company name as printed on the datasheet cover." />
       <TextField label="Family" value={id.family} onInput={set('family')} ph="AP2112" hint="Series name shared by all voltage and package options." />
       <TextField label="Description" value={id.description} onInput={set('description')} ph="600 mA CMOS LDO, 3.3 V, SOT-23-5" hint="One line: what it is, the key ratings and the package. Library search finds it." />
@@ -463,7 +463,7 @@ function StepIdentity({ t }: { t: Template }) {
           // desktop: the path, so the PDF can be found again; the webview's file input only knows the name
           ? <span class="wiz-pick"><input class="input" value={id.datasheetFile} placeholder="AP2112.pdf" aria-label="Datasheet file" onInput={e => set('datasheetFile')((e.currentTarget as HTMLInputElement).value)} /><button class="btn2 sm" onClick={async e => { e.preventDefault(); const p = await D.pickFile('Datasheet', [{ name: 'PDF', extensions: ['pdf'] }]); if (p) set('datasheetFile')(p); }}>Browse…</button></span>
           : <input class="input" type="file" accept=".pdf" aria-label="Attach datasheet PDF" onChange={e => { const f = (e.currentTarget as HTMLInputElement).files?.[0]; if (f) set('datasheetFile')(f.name); }} />}
-        <span class="hint"><span>{id.datasheetFile ? `Attached: ${id.datasheetFile}` : 'Optional. The file name is recorded; keep the PDF next to the .bspart.'}</span></span>
+        <span class="hint"><span>{id.datasheetFile ? `Attached: ${id.datasheetFile}` : 'Optional. The file name is recorded. Keep the PDF next to the .bspart.'}</span></span>
       </label>
     </div>
     <TypeOptions t={t} />
@@ -478,7 +478,7 @@ function SymbolCard({ t, r }: { t: Template; r: Resolved }) {
   const svg = useMemo(() => {
     try { return sym ? symbolDocSvg(sym, { width: 160, height: 112 }) : r.type ? symbolSvg(r.type, r.variant, { width: 160, height: 112, params: r.draft?.p }) : ''; } catch { return ''; }
   }, [sym, r.type, r.variant]);
-  const sync = symbolSync(sym, st.pkg.pins);
+  const sync = symbolSync(sym, st.pkg.pins, r.pins);
   const lib = useMemo(() => registeredSymbols().filter(s => s.pins?.length).sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id))), [userParts.value]);
   return (
     <div class="fgrp"><h4>Symbol</h4>
@@ -500,7 +500,7 @@ function SymbolCard({ t, r }: { t: Template; r: Resolved }) {
             {kicad && <select class="input sm" aria-label="Symbol from the KiCad library" onChange={e => { try { importKicadSymbolText(kicad.text, (e.currentTarget as HTMLSelectElement).value); } catch (x) { showToast(errMsg(x)); } }}>
               {kicad.names.map(n => <option key={n} value={n}>{n}</option>)}
             </select>}
-            {sym && !sync.inSync && <button class="btn2 sm pri" onClick={() => { patch({ symbol: syncSymbol(sym, wiz.value.pkg.pins, wiz.value.identity.family || wiz.value.identity.mpn) }); showToast('Symbol pins now match the pin table'); }}>Sync symbol</button>}
+            {sym && !sync.inSync && <button class="btn2 sm pri" onClick={() => { patch({ symbol: syncSymbol(sym, wiz.value.pkg.pins, wiz.value.identity.family || wiz.value.identity.mpn, r.pins) }); showToast('Symbol pins now match the pin table'); }}>Sync symbol</button>}
             {sym && <button class="btn2 sm" onClick={() => patch({ symbol: null })}>Use built-in</button>}
           </div>
           {sym && !sync.inSync && <p class="fmsg err">{[
@@ -520,7 +520,8 @@ function StepPins({ t, r }: { t: Template; r: Resolved }) {
   const [armReset, setArmReset] = useState(false);
   const setPins = (pins: PinRow[]) => patch({ pkg: { ...wiz.value.pkg, pins } });
   const dev = r.pins;
-  const funcs = [...dev, 'nc', 'other'];
+  // a device with a pin called nc (a relay's normally-closed contact) has it once: there it is the contact, not "not connected"
+  const funcs = [...dev, ...(dev.includes('nc') ? [] : ['nc']), 'other'];
   const nums = pk.pins.map(p => p.number.trim());
   const pre = findPackage(pk.name);
   const offered = packagesFor(t.kind, r.type ?? wiz.value.device, templates.value);
@@ -563,7 +564,7 @@ function StepPins({ t, r }: { t: Template; r: Resolved }) {
               <input class="input" value={p.name} aria-label={`Pin ${i + 1} name`} onInput={e => setPins(pk.pins.map((x, j) => j === i ? { ...x, name: (e.currentTarget as HTMLInputElement).value } : x))} />
               <select class={'input' + (!p.function ? ' warnb' : '')} value={funcs.includes(fl) ? fl : p.function} aria-label={`Pin ${i + 1} function`} onChange={e => setPins(pk.pins.map((x, j) => j === i ? { ...x, function: (e.currentTarget as HTMLSelectElement).value } : x))}>
                 <option value="">Unassigned</option>
-                {funcs.map(f => <option key={f} value={f}>{f === 'nc' ? 'nc (not connected)' : f === 'other' ? 'other (not in the model)' : f}</option>)}
+                {funcs.map(f => <option key={f} value={f}>{f === 'nc' && !dev.includes('nc') ? 'nc (not connected)' : f === 'other' ? 'other (not in the model)' : f}</option>)}
                 {p.function && !funcs.includes(fl) && <option value={p.function}>{p.function} (not a model pin)</option>}
               </select>
               <button class="btn2 sm" aria-label={`Remove pin ${p.number || i + 1}`} onClick={() => setPins(pk.pins.filter((_, j) => j !== i))}>Remove</button>
@@ -614,7 +615,7 @@ function StepModel({ t, r }: { t: Template; r: Resolved }) {
     <div class="fgrp"><h4>Live model</h4>
       <p class="wiz-p">The live view and Simulate use the <b>{deviceLabel(r.type ?? t.device)}</b> model{r.variant ? <> (variant <b>{r.variant}</b>)</> : null}, fitted from your datasheet fields. {r.error ? <span class="badtxt">{r.error}</span> : null}</p>
     </div>
-    {!isGeneric(t) && <ParamTable r={r} fitted={fitted} title="Model parameters" intro="What the simulation uses, from your datasheet fields (or the model default). Type a value to override one, for example to match a curve; it is saved in model.live.p. The inspector shows the same parameters." />}
+    {!isGeneric(t) && <ParamTable r={r} fitted={fitted} title="Model parameters" intro="What the simulation uses, from your datasheet fields (or the model default). Type a value to override one, for example to match a curve. It is saved in model.live.p. The inspector shows the same parameters." />}
     <VerifyCard t={t} />
     <div class="fgrp"><h4>Vendor SPICE model (optional, used by Simulate)</h4>
       <label class="idrow"><span class="nm">Model file</span>
@@ -832,7 +833,7 @@ export function PartWizard() {
             {st.step === 0 && <StepType />}
             {st.step === 1 && t && <StepIdentity t={t} />}
             {st.step === 2 && t && (isGeneric(t)
-              ? <ParamTable r={r} fitted={fittedGeneric} title={`${deviceLabel(st.device)} parameters`} intro="An Any-device part keeps the device's own parameters (the inspector's fields). Type the values from the datasheet; empty fields keep the model default." />
+              ? <ParamTable r={r} fitted={fittedGeneric} title={`${deviceLabel(st.device)} parameters`} intro="An Any-device part keeps the device's own parameters (the inspector's fields). Type the values from the datasheet. Empty fields keep the model default." />
               : <FieldTable t={t} fields={elec} />)}
             {st.step === 3 && t && <StepPins t={t} r={r} />}
             {st.step === 4 && <FieldTable t={t} fields={therm} />}

@@ -4,7 +4,7 @@ import { halted, diags, doc } from './adapters';
 import { AgentPresence } from './AgentPresence';
 import { EditorCanvas } from './editor-slot';
 import { EnergyLedger } from './EnergyLedger';
-import { runCommand } from './commands';
+import { runCommand, hotkeyOf } from './commands';
 import { placeItem, DRAG_MIME } from '@/panels/library/place';
 import { tool } from '@/state/circuit';
 import { sheetIsBlank } from './sheetBlank';
@@ -42,6 +42,9 @@ async function onDrop(e: DragEvent) {
 
 export function CanvasSlot() {
   const why = haltReason.value;
+  // the keys as the user has them now (Help > Keyboard shortcuts rebinds them)
+  const placeKeys = ['place.res', 'place.cap', 'place.ind', 'place.vdc', 'tool.gnd'].map(hotkeyOf).filter(Boolean);
+  const wireKey = hotkeyOf('tool.wire'), paletteKey = hotkeyOf('palette'), exKey = hotkeyOf('examples.open');
   return (
     <main class="canvas" aria-label="Schematic" onDragOver={onDragOver} onDrop={onDrop}>
       <EditorCanvas />
@@ -50,9 +53,9 @@ export function CanvasSlot() {
       {emptySheet.value && sheetIsBlank(doc.value) && tool.value.kind === 'select' && (
         <div class="empty-hint" role="note">
           <b>Empty sheet</b>
-          <span>Press <kbd>R</kbd> <kbd>C</kbd> <kbd>L</kbd> <kbd>V</kbd> <kbd>G</kbd> to place a part, <kbd>W</kbd> to wire, or click a part in the library.</span>
-          <span><kbd>Ctrl</kbd> <kbd>K</kbd> finds every command.</span>
-          <span class="empty-acts"><button class="btn2 sm" onClick={() => runCommand('examples.open')}>Open an example <kbd>E</kbd></button><button class="btn2 sm" onClick={() => runCommand('file.import')}>Import KiCad / EasyEDA…</button></span>
+          <span>{placeKeys.length > 0 && <>Press {placeKeys.map(k => <><kbd>{k}</kbd>{' '}</>)}to place a part, </>}{wireKey && <><kbd>{wireKey}</kbd> to wire, </>}{placeKeys.length || wireKey ? 'or click' : 'Click'} a part in the library.</span>
+          {paletteKey && <span>{paletteKey.split('+').map(k => <><kbd>{k}</kbd>{' '}</>)}finds every command.</span>}
+          <span class="empty-acts"><button class="btn2 sm" onClick={() => runCommand('examples.open')}>Open an example{exKey && <> <kbd>{exKey}</kbd></>}</button><button class="btn2 sm" onClick={() => runCommand('file.import')}>Import KiCad / EasyEDA…</button></span>
         </div>
       )}
       <AgentPresence />

@@ -29,7 +29,7 @@ export type Op =
   | { op: 'label'; name: string; at: Pt; value?: boolean; dir?: BscLabel['dir']; dirHand?: boolean }
   | { op: 'probe'; probe: BscProbe }
   | { op: 'doc'; key: string; value: unknown }
-  | { op: 'power'; net: string; at: Pt; style?: string; rot?: number; mirror?: boolean; /** volts: the flag is then an ideal source from its net to the main ground (a name such as "+5V" gives it when absent) */ v?: number }
+  | { op: 'power'; net: string; at: Pt; style?: string; rot?: number; mirror?: boolean; /** volts: the flag is then an ideal source from its net to the main ground (a name such as "+5V" gives it when absent) */ v?: number | string }
   | { op: 'global'; name: string; at: Pt }
   | { op: 'port'; name: string; at: Pt }
   | { op: 'graphic'; g: BscGraphic }
@@ -1082,6 +1082,10 @@ const needPt = (q: unknown, what: string) => need(isGridPt(q), `${what} must be 
 
 /** Shape checks of an op before it is applied: a fractional coordinate gave a document that does not open again,
  *  a missing name or point crashed every redraw. Graphics may sit on fractional points. */
+/** A power flag's voltage: a finite number of volts or voltage text ("5V", "-3.3V", "3V3"); anything else made a flag that silently drove nothing. */
+function needVolts(v: unknown, what: string) {
+  need(typeof v === 'number' ? Number.isFinite(v) : typeof v === 'string' && parseVoltageText(v) !== null, `${what} must be a voltage: a number of volts or text such as "5V" or "-3.3V"`, v);
+}
 function checkOp(op: Op) {
   const o = op as any;
   switch (op.op) {
@@ -1096,7 +1100,7 @@ function checkOp(op: Op) {
       else if (typeof o.key === 'string' && o.key !== 'pkg' && RATING_KEYS.includes(o.key)) need(o.value === undefined || o.value === null || (typeof o.value === 'number' && o.value > 0 && isFinite(o.value)), `${o.key} is a rating: a number above 0`, o.value);
       break;
     case 'label': need(isName(o.name), 'label needs a name', o.name); needPt(o.at, 'label.at'); break;
-    case 'power': if (o.net !== undefined) need(isName(o.net), 'power.net must be a net name', o.net); needPt(o.at, 'power.at'); break;
+    case 'power': if (o.net !== undefined) need(isName(o.net), 'power.net must be a net name', o.net); needPt(o.at, 'power.at'); if (o.v !== undefined && o.v !== null) needVolts(o.v, 'power.v'); break;
     case 'global': case 'port': need(isName(o.name), `${op.op} needs a name`, o.name); needPt(o.at, `${op.op}.at`); break;
     case 'sheet': need(!!o.sheet && isName(o.sheet.name), 'sheet needs a name', o.sheet); needPt(o.sheet.at, 'sheet.at'); if (o.sheet.size !== undefined) needPt(o.sheet.size, 'sheet.size'); break;
     case 'busEntry': needPt(o.at, 'busEntry.at'); needPt(o.to, 'busEntry.to'); break;
@@ -1408,7 +1412,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
     case 'power': {
       const style = op.style || (/^(gnd|0)$/i.test(op.net) ? 'gnd' : 'bar');
       // "+5V", "-3.3V", "12V" as the name also give the voltage; a ground flag has none
-      const volts = style === 'gnd' ? null : op.v !== undefined ? op.v : parseVoltageText(String(op.net || ''), false);
+      const volts = style === 'gnd' ? null : op.v !== undefined && op.v !== null ? (typeof op.v === 'string' ? parseVoltageText(op.v) : op.v) : parseVoltageText(String(op.net || ''), false);
       const pw: BscPower = { net: String(op.net || 'VCC'), at: [op.at[0], op.at[1]], style, ...(op.rot ? { rot: op.rot } : {}), ...(op.mirror ? { mirror: true } : {}), ...(volts !== null && Number.isFinite(volts) ? { v: volts } : {}) };
       const nd: BscDoc = { ...doc, power: [...(doc.power || []), pw] };
       settle(nd);
@@ -1508,6 +1512,7 @@ function setExtra(doc: BscDoc, id: string, key: string, value: unknown): OpResul
   // what normalizeDoc asks of a file: an empty name or a fractional point here gave a circuit that saved but did not open
   if (/^(pw|g|po):/.test(id) && (key === 'net' || key === 'name')) need(isName(value), `${key} must be a name`, value);
   if (/^(pw|g|po|sh):/.test(id) && key === 'at') needPt(value, 'at');
+  if (id.startsWith('pw:') && key === 'v' && value !== undefined && value !== null) needVolts(value, 'v');
   if (id.startsWith('sh:') && key === 'size') needPt(value, 'size');
   if (id.startsWith('gr:') && key === 'at') need(isNumPt(value), 'at must be an [x, y] point', value);
   const upd = <T>(list: T[] | undefined, idOf: (t: T, i: number) => string): T[] | null => {

@@ -173,7 +173,7 @@ export function registerCoreCommands() {
     // Space turns the selection, the part being placed and the part being dragged (a tap: hold Space and drag pans, the editor tells them apart)
     { id: 'edit.rotate', label: 'Rotate', hotkey: 'Space', scope: 'editor', menuPath: 'Edit/Rotate', group: 3, enabled: canTurn, run: () => editor.rotate() },
     { id: 'edit.rotateCcw', label: 'Rotate counter-clockwise', hotkey: 'Shift+Space', scope: 'editor', menuPath: 'Edit/Rotate counter-clockwise', group: 3, enabled: canTurn, run: () => editor.rotate(-1) },
-    { id: 'edit.mirror', label: 'Mirror', hotkey: 'Ctrl+E', scope: 'editor', menuPath: 'Edit/Mirror', group: 3, enabled: hasSel, run: () => editor.mirror() },
+    { id: 'edit.mirror', label: 'Mirror', hotkey: 'Ctrl+E', scope: 'editor', menuPath: 'Edit/Mirror', group: 3, enabled: () => hasSel() || C.tool.value.kind === 'place', run: () => editor.mirror() },
     { id: 'escape', label: 'Close dialog / menu, take over from the AI', hotkey: 'Esc', scope: 'dialog', run: escape, priority: () => !!(dialog.value || openMenu.value || agentPresence.value) },
     // View
     { id: 'view.schematic', label: 'Schematic view', hotkey: 'Ctrl+1', menuPath: 'View/Schematic', group: 0, run: () => { viewMode.value = 'schematic'; }, checked: () => viewMode.value === 'schematic' },

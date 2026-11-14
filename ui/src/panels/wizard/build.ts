@@ -47,7 +47,7 @@ export function readNum(raw: string | undefined, unit: string): { v?: number; er
       // the unit as typed, with its prefix ("mA", not "A")
       const typed = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?(.*)$/.exec(t)?.[1] || rest;
       if (k) v = Number((v / k).toPrecision(12));
-      else if (!unit) return { err: `"${typed}": this value has no unit; type the number only` };
+      else if (!unit) return { err: `"${typed}": this value has no unit. Type the number only` };
       else return { err: `"${typed}" is not ${dispUnit(unit)}; type the value in ${dispUnit(unit)} (prefixes like m, µ, k are fine)` };
     }
   }
@@ -103,7 +103,7 @@ export function fieldIssues(f: TField, st: WizState): FieldIssue[] {
     const r = readNum(raw[c], f.unit);
     if (r.err) out.push({ col: c, level: 'error', text: `${c}: ${r.err}` });
     else if (r.v !== undefined && f.range && (r.v < f.range[0] || r.v > f.range[1]))
-      out.push({ col: c, level: 'error', text: `${c} ${eng(r.v, dispUnit(f.unit, f))} is outside ${eng(f.range[0], dispUnit(f.unit, f))} to ${eng(f.range[1], dispUnit(f.unit, f))} (the sanity range of the part standard; check the sign and the prefix)` });
+      out.push({ col: c, level: 'error', text: `${c} ${eng(r.v, dispUnit(f.unit, f))} is outside ${eng(f.range[0], dispUnit(f.unit, f))} to ${eng(f.range[1], dispUnit(f.unit, f))} (the sanity range of the part standard, check the sign and the prefix)` });
   }
   if ((n.min !== undefined && n.typ !== undefined && n.min > n.typ) || (n.typ !== undefined && n.max !== undefined && n.typ > n.max) || (n.min !== undefined && n.max !== undefined && n.min > n.max))
     out.push({ col: 'field', level: 'error', text: 'min, typ and max must be in increasing order (min ≤ typ ≤ max)' });
@@ -245,24 +245,26 @@ export function autoAssign(pins: PinRow[], device: string[]): PinRow[] {
 
 /* ------------------------------------------------------------ symbol and pin table */
 export interface SymSync { missingInTable: string[]; missingOnSymbol: string[]; renamed: string[]; inSync: boolean }
-export function symbolSync(sym: SymbolDoc | null | undefined, pins: PinRow[]): SymSync {
+/** `devPins`: the device's own pins. A device with a pin called nc (a relay's normally-closed contact) has a real pin there: only
+ *  then is the function "nc" a contact and not "not connected". */
+export function symbolSync(sym: SymbolDoc | null | undefined, pins: PinRow[], devPins: string[] = []): SymSync {
   if (!sym) return { missingInTable: [], missingOnSymbol: [], renamed: [], inSync: true };
   const nums = new Set(pins.map(p => p.number.trim()).filter(Boolean));
   const symNums = new Set(sym.pins.map(p => p.number));
   const missingInTable = sym.pins.map(p => p.number).filter(n => !nums.has(n));
-  const missingOnSymbol = pins.filter(p => p.number.trim() && nf(p.function) !== 'nc' && !symNums.has(p.number.trim())).map(p => p.number.trim());
+  const missingOnSymbol = pins.filter(p => p.number.trim() && (nf(p.function) !== 'nc' || devPins.includes('nc')) && !symNums.has(p.number.trim())).map(p => p.number.trim());
   const renamed = sym.pins.filter(sp => { const r = pins.find(p => p.number.trim() === sp.number); return r && r.name.trim() && r.name.trim() !== sp.name; }).map(sp => sp.number);
   return { missingInTable, missingOnSymbol, renamed, inSync: !missingInTable.length && !missingOnSymbol.length && !renamed.length };
 }
 
 /** The symbol with the pin table's numbers and names: pins the table lacks are removed, renamed pins take the table
  *  name, table pins it lacks are added (a plain box is laid out again, a drawn body gets them along its sides). */
-export function syncSymbol(sym: SymbolDoc, pins: PinRow[], title?: string): SymbolDoc {
+export function syncSymbol(sym: SymbolDoc, pins: PinRow[], title?: string, devPins: string[] = []): SymbolDoc {
   const rows = pins.filter(p => p.number.trim());
   const byNum = new Map(rows.map(p => [p.number.trim(), p]));
   const kept = sym.pins.filter(p => byNum.has(p.number)).map(p => ({ ...p, name: byNum.get(p.number)!.name.trim() || p.name }));
   const have = new Set(kept.map(p => p.number));
-  const add = rows.filter(p => !have.has(p.number.trim()) && nf(p.function) !== 'nc');
+  const add = rows.filter(p => !have.has(p.number.trim()) && (nf(p.function) !== 'nc' || devPins.includes('nc')));
   if (!sym.graphics?.length) {
     // plain box: lay every pin out again, keeping the sides already chosen
     const specs = [...kept.map(p => ({ number: p.number, name: p.name, function: byNum.get(p.number)?.function, role: p.role, side: p.side })),
@@ -438,7 +440,7 @@ export function buildBspart(st: WizState, t: Template | undefined): Record<strin
  *  with the reason when the file is not a part the wizard can open. */
 export function bspartToWiz(bs: any, templates: Template[], editing: WizState['editing'] = null): WizState {
   if (!bs || typeof bs !== 'object' || Array.isArray(bs)) throw new Error('not a .bspart: expected a JSON object');
-  if (typeof bs.bspart !== 'string' || !/^1\./.test(bs.bspart)) throw new Error(`bspart: version ${JSON.stringify(bs.bspart)} is not supported; the wizard reads 1.x`);
+  if (typeof bs.bspart !== 'string' || !/^1\./.test(bs.bspart)) throw new Error(`bspart: version ${JSON.stringify(bs.bspart)} is not supported. The wizard reads 1.x`);
   const t = templates.find(x => x.kind === bs.kind);
   if (!t) throw new Error(`kind: ${JSON.stringify(bs.kind)} is not a part type this build knows`);
   const id = bs.identity && typeof bs.identity === 'object' ? bs.identity : {};
@@ -547,7 +549,7 @@ export function runChecks(st: WizState, t: Template | undefined): Check[] {
     if (empty >= 0) out.push({ level: 'error', text: `Pin row ${empty + 1} has no pin number.`, step: 3 });
     const nums = pins.map(p => p.number.trim());
     const dups = [...new Set(nums.filter((n, i) => n && nums.indexOf(n) !== i))];
-    for (const d of dups) out.push({ level: 'error', text: `Pin number "${d}" is used twice; every package pin needs its own number.`, step: 3 });
+    for (const d of dups) out.push({ level: 'error', text: `Pin number "${d}" is used twice. Every package pin needs its own number.`, step: 3 });
     const unassigned = pins.filter(p => !p.function);
     if (unassigned.length) out.push({ level: 'warn', text: `Pin ${unassigned.map(p => p.number || '?').join(', ')} has no function: pick its device pin, or "nc" when it is not connected.`, step: 3 });
     const missing = devPins.filter(dp => !pins.some(p => nf(p.function) === dp));
@@ -565,7 +567,7 @@ export function runChecks(st: WizState, t: Template | undefined): Check[] {
   if (st.symbol) {
     const a = auditSymbol(st.symbol, pins.map(p => p.number.trim()).filter(Boolean));
     for (const e of a.errors.slice(0, 3)) out.push({ level: 'error', text: `Symbol: ${e}`, step: 3 });
-    const s = symbolSync(st.symbol, pins);
+    const s = symbolSync(st.symbol, pins, devPins);
     if (s.missingOnSymbol.length) out.push({ level: 'warn', text: `Pin ${s.missingOnSymbol.join(', ')} is in the pin table but not on the symbol: press "Sync symbol".`, step: 3 });
     if (s.renamed.length) out.push({ level: 'warn', text: `Symbol pin ${s.renamed.join(', ')} has another name than the pin table: press "Sync symbol".`, step: 3 });
   }

@@ -29,3 +29,8 @@ test('parts, wires, labels and graphics each make the sheet not blank', () => {
   assert.equal(sheetIsBlank({ ...blank(), labels: [{ name: 'A', at: [0, 0] }] }), false);
   assert.equal(sheetIsBlank({ ...blank(), graphics: [{ kind: 'text', at: [0, 0], text: 'note' }] }), false);
 });
+
+test('a sheet holding only a bus entry is not blank (HA: the hint was drawn over it)', () => {
+  assert.equal(sheetIsBlank({ ...blank(), busEntries: [{ at: [2, 2], to: [3, 1] }] }), false);
+  assert.equal(sheetIsBlank({ ...blank(), busEntries: [] }), true);
+});

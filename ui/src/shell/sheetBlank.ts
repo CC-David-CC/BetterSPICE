@@ -6,5 +6,5 @@ import type { BscDoc } from '@/engine/types';
 export function sheetIsBlank(doc: BscDoc): boolean {
   const none = (a: unknown[] | undefined) => !a || a.length === 0;
   return none(doc.parts) && none(doc.sheets) && none(doc.power) && none(doc.labels) && none(doc.wires) && none(doc.globals)
-    && none(doc.ports) && none(doc.buses) && none(doc.graphics);
+    && none(doc.ports) && none(doc.buses) && none(doc.busEntries) && none(doc.graphics);
 }
