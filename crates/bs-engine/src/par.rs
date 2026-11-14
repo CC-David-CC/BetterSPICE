@@ -2,15 +2,22 @@
 //!
 //! The serial load adds every device's stamps into the matrix and the right-hand side in device order:
 //! `vals[h] = ((0 + a1) + a2) + ...`. Floating-point addition is not associative, so a parallel load must reproduce that
-//! exact sequence of additions for every entry. Here the devices are cut into contiguous chunks (device order). The
-//! first chunk loads on the calling thread straight into the matrix, as today. Every other chunk loads on a worker into
-//! a log of single additions: `cx.m[h] += g` appends `(h, g)` (the slot starts at -0.0, and -0.0 + g is g exactly, for
-//! g = ±0 too; `-=` logs -g, and v + (-g) is v - g exactly). The logs are then added into the matrix chunk by chunk in
-//! device order, so every entry sees the serial sequence of additions: identical bits at any thread count.
+//! exact sequence of additions for every entry. Here the devices are cut into contiguous blocks (device order), several
+//! per thread, of about equal measured cost. A block loads either straight into the matrix or into a log of single
+//! additions: `cx.m[h] += g` appends `(h, g)` (the slot starts at -0.0, and -0.0 + g is g exactly, for g = ±0 too;
+//! `-=` logs -g, and v + (-g) is v - g exactly). The calling thread adds the logs into the matrix block by block in
+//! device order; a block goes straight into the matrix only when the calling thread loads it right after adding every
+//! block before it. So every entry sees the serial sequence of additions, whichever thread loaded which block:
+//! identical bits at any thread count and any block bounds.
 //!
-//! Integration states belong to one device each and are allocated in device order, so a chunk owns one contiguous
-//! range: a worker gets a copy of its range and the calling thread copies the new values back. The convergence
-//! tolerances of `crate::num::conv_tol` (read by some models in `load`) are passed to the worker.
+//! Who loads which block is decided at run time: the workers and the calling thread take the next block in turn as they
+//! become free (work sharing through one counter), and the calling thread adds the finished blocks in order between its
+//! own. A thread that is late (busy machine, a slow block) only delays the blocks it took, not a fixed share.
+//!
+//! Integration states belong to one device each and are allocated in device order, so a block owns one contiguous
+//! range: it gets a copy of the range it writes (`q[0]`, `c[0]`, copied back when the block is added) and reads the
+//! states of the last accepted points (`q[1]`, `q[2]`, `c[1]`, moved into a shared read-only input for the load) in
+//! place. The convergence tolerances of `crate::num::conv_tol` (read by some models in `load`) are passed along.
 //!
 //! Workers are persistent threads of the engine that spin between iterations (a hand-off costs about 0.1-0.5 us,
 //! a thread spawn about 100 us) and park after a while without work. The parallel load is used only for circuits whose
@@ -20,8 +27,8 @@
 use crate::device::Device;
 use crate::engine::{Mode, States};
 use std::ops::{Index, IndexMut};
-use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
 
 /// The matrix values or the right-hand side as a device's `load` sees them: `cx.m[h] += g`.
 pub struct Stamps<'a> {
@@ -142,112 +149,159 @@ impl LoadArgs {
     }
 }
 
-/// One worker chunk: its devices (moved in for the load, moved back after), copies of the guess and of its states,
-/// and the logs it fills.
-struct Job {
-    devs: Vec<Box<dyn Device>>,
+/// What every block of one load reads: the guess, the states of the last accepted points (moved in from `States`
+/// for the load, moved back after), the load's arguments and the convergence tolerances.
+struct Input {
     x: Vec<f64>,
-    q0: Vec<f64>,
-    c0: Vec<f64>,
     q1: Vec<f64>,
     q2: Vec<f64>,
     c1: Vec<f64>,
-    off: usize,
     args: Option<LoadArgs>,
     tol: (f64, f64),
+}
+
+/// One block of devices (contiguous, device order): the devices (moved in for the load, moved back after), copies of
+/// the states they write, and the logs their stamps go to when the block does not load straight into the matrix.
+struct Block {
+    devs: Vec<Box<dyn Device>>,
+    /// States `s0..s1` belong to these devices.
+    s0: usize,
+    s1: usize,
+    q0: Vec<f64>,
+    c0: Vec<f64>,
     mlog: Vec<(u32, f64)>,
     rlog: Vec<(u32, f64)>,
     noncon: bool,
-    /// Time the devices took (ns), for balancing the chunks.
+    /// Loaded straight into the matrix (by the calling thread, after every earlier block was added): no logs.
+    direct: bool,
+    /// Time the devices took (ns), for balancing the blocks.
     ns: u64,
 }
 
-impl Job {
-    fn new() -> Job {
-        Job { devs: vec![], x: vec![], q0: vec![], c0: vec![], q1: vec![], q2: vec![], c1: vec![], off: 0, args: None, tol: (0.0, 0.0), mlog: vec![], rlog: vec![], noncon: false, ns: 0 }
+impl Block {
+    fn new() -> Block {
+        Block { devs: vec![], s0: 0, s1: 0, q0: vec![], c0: vec![], mlog: vec![], rlog: vec![], noncon: false, direct: false, ns: 0 }
     }
-    fn run(&mut self) {
-        crate::num::set_conv_tol(self.tol.0, self.tol.1);
-        self.mlog.clear();
-        self.rlog.clear();
-        let Some(a) = self.args else { return };
+
+    /// Load the block's devices: into `direct` (the matrix values and the right-hand side) or into the logs.
+    fn run(&mut self, inp: &Input, direct: Option<(&mut [f64], &mut [f64])>) {
+        let Block { devs, s0, s1, q0, c0, mlog, rlog, noncon, direct: was_direct, ns } = self;
+        mlog.clear();
+        rlog.clear();
+        *was_direct = direct.is_some();
+        let Some(a) = inp.args else { return };
+        crate::num::set_conv_tol(inp.tol.0, inp.tol.1);
         let t0 = std::time::Instant::now();
-        let st = StView { q0: &mut self.q0, c0: &mut self.c0, q1: &self.q1, q2: &self.q2, c1: &self.c1, off: self.off };
-        let mut cx = a.ctx(&self.x, Stamps::logged(&mut self.mlog), Stamps::logged(&mut self.rlog), st);
-        for d in self.devs.iter_mut() {
+        let (s0, s1) = (*s0, *s1);
+        let st = StView { q0, c0, q1: &inp.q1[s0..s1], q2: &inp.q2[s0..s1], c1: &inp.c1[s0..s1], off: s0 };
+        let (m, r) = match direct {
+            Some((v, r)) => (Stamps::direct(v), Stamps::direct(r)),
+            None => (Stamps::logged(mlog), Stamps::logged(rlog)),
+        };
+        let mut cx = a.ctx(&inp.x, m, r, st);
+        for d in devs.iter_mut() {
             d.load(&mut cx);
         }
-        self.noncon = cx.noncon;
-        self.ns = t0.elapsed().as_nanos() as u64;
+        *noncon = cx.noncon;
+        *ns = t0.elapsed().as_nanos() as u64;
     }
 }
 
-const IDLE: u32 = 0;
-const GO: u32 = 1;
-const DONE: u32 = 2;
-const QUIT: u32 = 3;
-const PANICKED: u32 = 4;
-
-struct Slot {
-    job: Mutex<Option<Box<Job>>>,
-    state: AtomicU32,
+/// What the threads of one engine share.
+struct Shared {
+    input: RwLock<Input>,
+    blocks: Vec<Mutex<Block>>,
+    /// The next block to take: (load tag << 32) | (blocks handed out << 16) | next block. Block 0 is always the calling
+    /// thread's; the others can be taken as soon as they are handed out.
+    next: AtomicU64,
+    /// Per block, the tag of the last load that finished it (`PANICKED` added when a device panicked in it).
+    done: Vec<AtomicU64>,
     panic: Mutex<Option<Box<dyn std::any::Any + Send>>>,
+    quit: AtomicBool,
 }
 
-struct Worker {
-    slot: Arc<Slot>,
-    th: Option<std::thread::JoinHandle<()>>,
+const IDX: u64 = 0xffff;
+const READY: u64 = 1 << 16;
+const TAG: u64 = 0x7fff_ffff;
+const PANICKED: u64 = 1 << 40;
+
+impl Shared {
+    /// Take the next block of the present load, if any is left: (tag, block).
+    #[inline]
+    fn claim(&self) -> Option<(u64, usize)> {
+        let mut v = self.next.load(Ordering::Acquire);
+        loop {
+            let b = v & IDX;
+            if b >= (v >> 16) & IDX {
+                return None;
+            }
+            match self.next.compare_exchange_weak(v, v + 1, Ordering::AcqRel, Ordering::Acquire) {
+                Ok(_) => return Some((v >> 32, b as usize)),
+                Err(w) => v = w,
+            }
+        }
+    }
+
+    /// Load block `b` into its logs (any thread) and mark it done for load `tag`.
+    fn run_logged(&self, tag: u64, b: usize) {
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let inp = self.input.read().unwrap_or_else(|e| e.into_inner());
+            let mut blk = self.blocks[b].lock().unwrap_or_else(|e| e.into_inner());
+            blk.run(&inp, None);
+        }));
+        match r {
+            Ok(()) => self.done[b].store(tag, Ordering::Release),
+            Err(p) => {
+                *self.panic.lock().unwrap_or_else(|e| e.into_inner()) = Some(p);
+                self.done[b].store(tag | PANICKED, Ordering::Release);
+            }
+        }
+    }
 }
 
-/// Spin this long after the last job before parking (an iteration of a big board comes every 10-500 us).
+/// Spin this long after the last block before parking (an iteration of a big board comes every 10-500 us).
 const SPIN_NS: u128 = 2_000_000;
 
-fn worker_loop(slot: Arc<Slot>) {
+fn worker_loop(sh: Arc<Shared>) {
     let mut last = std::time::Instant::now();
     let mut spins = 0u32;
     loop {
-        match slot.state.load(Ordering::Acquire) {
-            GO => {
-                let mut g = slot.job.lock().unwrap_or_else(|e| e.into_inner());
-                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    if let Some(j) = g.as_mut() {
-                        j.run();
-                    }
-                }));
-                drop(g);
-                match r {
-                    Ok(()) => slot.state.store(DONE, Ordering::Release),
-                    Err(p) => {
-                        *slot.panic.lock().unwrap_or_else(|e| e.into_inner()) = Some(p);
-                        slot.state.store(PANICKED, Ordering::Release);
-                    }
-                }
-                last = std::time::Instant::now();
-                spins = 0;
-            }
-            QUIT => return,
-            _ => {
-                spins = spins.wrapping_add(1);
-                if spins % 1024 == 0 && last.elapsed().as_nanos() > SPIN_NS {
-                    std::thread::park_timeout(std::time::Duration::from_millis(20));
-                } else {
-                    std::hint::spin_loop();
-                }
-            }
+        if sh.quit.load(Ordering::Acquire) {
+            return;
+        }
+        if let Some((tag, b)) = sh.claim() {
+            sh.run_logged(tag, b);
+            last = std::time::Instant::now();
+            spins = 0;
+            continue;
+        }
+        spins = spins.wrapping_add(1);
+        if spins % 1024 == 0 && last.elapsed().as_nanos() > SPIN_NS {
+            std::thread::park_timeout(std::time::Duration::from_millis(20));
+        } else {
+            std::hint::spin_loop();
         }
     }
 }
 
 /// Load cost per iteration (ns, measured) from which the parallel load is used.
 static GATE_NS: AtomicU64 = AtomicU64::new(9_000);
-/// Most chunks (calling thread included) unless the thread setting asks for fewer.
+/// Most threads (calling thread included) unless the thread setting asks for fewer.
 static MAX_CHUNKS: AtomicUsize = AtomicUsize::new(4);
-/// Fewest devices per chunk.
+/// Fewest devices per thread.
 static MIN_DEVS_PER_CHUNK: AtomicUsize = AtomicUsize::new(16);
+/// Blocks per thread: a thread that is ahead takes the next block, and the calling thread adds the finished blocks
+/// in between, so no thread waits long for one slow share.
+static BLOCKS_PER_THREAD: AtomicUsize = AtomicUsize::new(4);
+/// Fewest devices per block (unless `BSPICE_LOAD_THREADS` forces more threads than that allows).
+const MIN_DEVS_PER_BLOCK: usize = 4;
+/// Least measured work per block (ns): handing a block out and adding it costs about 0.3-0.6 us, so a board whose
+/// whole load is short gets fewer blocks (at least one per thread).
+static MIN_BLOCK_NS: AtomicU64 = AtomicU64::new(2_500);
 
 /// Tune the gate (tests and measurements): `gate_ns` = measured load cost per iteration from which the parallel load
 /// is used (0 = always, also for a few devices), `max_chunks` = most threads one run uses (calling thread included),
-/// `min_devs` = fewest devices per chunk. The thread setting (`threads::get`) still caps the chunks. Changes speed
+/// `min_devs` = fewest devices per thread. The thread setting (`threads::get`) still caps the threads. Changes speed
 /// only, never results.
 pub fn configure(gate_ns: u64, max_chunks: usize, min_devs: usize) {
     GATE_NS.store(gate_ns, Ordering::Relaxed);
@@ -255,11 +309,24 @@ pub fn configure(gate_ns: u64, max_chunks: usize, min_devs: usize) {
     MIN_DEVS_PER_CHUNK.store(min_devs.max(1), Ordering::Relaxed);
 }
 
+/// Blocks of the parallel loads started from now on (tests and measurements): at most `per_thread` per thread (at
+/// least 1), each with at least `min_block_ns` of measured work (0 = no minimum). Changes speed only, never results.
+pub fn configure_blocks(per_thread: usize, min_block_ns: u64) {
+    BLOCKS_PER_THREAD.store(per_thread.max(1), Ordering::Relaxed);
+    MIN_BLOCK_NS.store(min_block_ns, Ordering::Relaxed);
+}
+
 /// `BSPICE_LOAD_THREADS=n` (tests, measurements): every engine of this process with at least n devices loads on n
 /// threads from its first iteration, whatever its size and the thread setting.
 fn forced() -> Option<usize> {
     static F: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
     *F.get_or_init(|| std::env::var("BSPICE_LOAD_THREADS").ok().and_then(|v| v.trim().parse::<usize>().ok()).filter(|&n| n >= 1))
+}
+
+/// `BSPICE_LOAD_BLOCKS=k` (measurements): k blocks per thread instead of `BLOCKS_PER_THREAD`, whatever the work.
+fn blocks_forced() -> Option<usize> {
+    static F: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+    *F.get_or_init(|| std::env::var("BSPICE_LOAD_BLOCKS").ok().and_then(|v| v.trim().parse::<usize>().ok()).filter(|&n| n >= 1))
 }
 
 static PAR_LOADS: AtomicU64 = AtomicU64::new(0);
@@ -320,12 +387,27 @@ impl Par {
     }
 }
 
+/// Threads for a load of `ndev` devices.
 fn chunk_budget(ndev: usize) -> usize {
     if let Some(n) = forced() {
         return n.min(ndev).max(1);
     }
     let t = crate::threads::get().min(MAX_CHUNKS.load(Ordering::Relaxed));
     t.min(ndev / MIN_DEVS_PER_CHUNK.load(Ordering::Relaxed)).max(1)
+}
+
+/// Blocks for a load of `ndev` devices on `threads` threads whose serial load was measured at `load_ns` per load:
+/// `BLOCKS_PER_THREAD` per thread, fewer when the load is short (`MIN_BLOCK_NS`; not with `BSPICE_LOAD_THREADS`,
+/// so the tests split even small circuits into many blocks).
+fn block_budget(ndev: usize, threads: usize, load_ns: Option<f64>) -> usize {
+    let mut b = threads * blocks_forced().unwrap_or_else(|| BLOCKS_PER_THREAD.load(Ordering::Relaxed));
+    if let (Some(ns), None, None) = (load_ns, forced(), blocks_forced()) {
+        let min = MIN_BLOCK_NS.load(Ordering::Relaxed);
+        if min > 0 {
+            b = b.min((ns / min as f64).round() as usize);
+        }
+    }
+    b.min(ndev / MIN_DEVS_PER_BLOCK).max(threads).min(ndev).min(IDX as usize / 2)
 }
 
 /// Cut devices of estimated cost `cost` into `chunks` contiguous chunks of about equal cost: the device index where
@@ -346,61 +428,151 @@ fn cut(cost: &[f64], chunks: usize) -> Vec<usize> {
     at
 }
 
-/// Loads between two re-balancings of the chunk bounds.
+/// Loads between two re-balancings of the block bounds.
 const REBALANCE: u32 = 64;
 
-/// A running parallel load: the chunk bounds and one worker per chunk after the first.
+/// A running parallel load: the block bounds, the shared blocks and the worker threads.
+///
+/// One load: the calling thread moves the devices and copies of their written states into the blocks, then lets the
+/// workers take blocks 1, 2, ... in turn (whoever is free takes the next one). It loads block 0 itself straight into
+/// the matrix, then adds the finished blocks' logs in block order, and between those takes blocks too: a block it
+/// takes right after adding every block before it goes straight into the matrix as well. So every matrix and
+/// right-hand-side entry sees the serial sequence of additions whichever thread loaded which block: the same bits at
+/// any thread and block count.
 pub(crate) struct ParLoad {
-    /// Device index where chunk k starts (k = 0..chunks), then the device count.
+    /// Device index where block k starts (k = 0..blocks), then the device count.
     dev_at: Vec<usize>,
-    /// State index where chunk k starts, then the state count.
+    /// State index where block k starts, then the state count.
     st_at: Vec<usize>,
-    workers: Vec<Worker>,
-    jobs: Vec<Option<Box<Job>>>,
-    /// Estimated cost per device (ns per load), refined from the measured time of each chunk.
+    threads: usize,
+    sh: Arc<Shared>,
+    workers: Vec<std::thread::JoinHandle<()>>,
+    /// Tag of the present load (31 bits, never 0).
+    tag: u64,
+    /// Estimated cost per device (ns per load), refined from the measured time of each block.
     cost: Vec<f64>,
-    /// Measured time per chunk (ns) since the last re-balancing.
+    /// Measured time per block (ns) since the last re-balancing.
     took: Vec<u64>,
+    /// Parallel loads so far.
     loads: u32,
+    /// Serial or parallel, chosen per window of loads by measured time.
+    choice: Choice,
+}
+
+/// Loads per window of the serial / parallel choice.
+const WINDOW: u32 = 64;
+/// At first every this many windows one runs the other way, to see whether it has become the faster one (a busy
+/// machine can make the parallel load slower than the serial one: a thread that is not running holds up the
+/// load). The gap doubles while the choice stays the same, up to `EXPLORE_MAX`.
+const EXPLORE_MIN: u32 = 16;
+const EXPLORE_MAX: u32 = 64;
+
+/// Measured time per load of the serial and the parallel load (changes the speed only: both give the same bits).
+struct Choice {
+    /// Mean time per load (ns), smoothed over the windows; 0 = not measured yet.
+    ser_ns: f64,
+    par_ns: f64,
+    /// The present window runs serial.
+    serial: bool,
+    /// Time and loads in the present window.
+    acc: u64,
+    n: u32,
+    /// Windows since the last one run the other way, and the gap.
+    since: u32,
+    every: u32,
+    /// The faster one at the last window.
+    best: bool,
+    /// The present window runs the other way to look (its time replaces the old estimate).
+    exploring: bool,
+}
+
+impl Choice {
+    fn new() -> Choice {
+        Choice { ser_ns: 0.0, par_ns: 0.0, serial: false, acc: 0, n: 0, since: 0, every: EXPLORE_MIN, best: false, exploring: false }
+    }
+
+    /// One load of `ns` took place; at the end of a window, choose the next one. A window that has already taken longer
+    /// than a whole window the other way (after at least 4 loads) ends early, so a look at a much slower way (a busy
+    /// machine can make the parallel load ten times slower) costs little.
+    fn took(&mut self, ns: u64) {
+        self.acc += ns;
+        self.n += 1;
+        let other = if self.serial { self.par_ns } else { self.ser_ns };
+        if self.n < WINDOW && !(self.n >= 4 && other > 0.0 && self.acc as f64 > other * WINDOW as f64) {
+            return;
+        }
+        let mean = self.acc as f64 / self.n as f64;
+        self.acc = 0;
+        self.n = 0;
+        let was = self.serial;
+        let est = if was { &mut self.ser_ns } else { &mut self.par_ns };
+        // a look replaces the old (stale) estimate; the running choice is smoothed
+        *est = if *est == 0.0 || self.exploring { mean } else { 0.5 * *est + 0.5 * mean };
+        // the serial load is measured in the second window, then one window in `every` runs the other way
+        let best = self.ser_ns != 0.0 && self.ser_ns < self.par_ns;
+        let explore = self.ser_ns == 0.0 || (best == self.best && self.since + 1 >= self.every);
+        if best != self.best {
+            // the choice changed: look again soon
+            self.every = EXPLORE_MIN;
+        } else if explore {
+            self.every = (self.every * 2).min(EXPLORE_MAX);
+        }
+        self.best = best;
+        self.serial = if explore { !best } else { best };
+        self.since = if explore || best != was { 0 } else { self.since + 1 };
+        self.exploring = explore;
+    }
 }
 
 impl ParLoad {
-    /// Cut `cost.len()` devices into chunks of about equal measured cost, in device order.
+    /// Cut `cost.len()` devices into blocks of about equal measured cost, in device order.
     fn new(cost: &[u64], owner: &[usize]) -> Option<ParLoad> {
         let ndev = cost.len();
-        let chunks = chunk_budget(ndev);
-        if chunks < 2 {
+        let threads = chunk_budget(ndev);
+        if threads < 2 {
             return None;
         }
+        let load_ns = cost.iter().sum::<u64>() as f64 / PROBE_LOADS as f64;
         // + 1 ns: devices too quick for the clock still count
         let cost: Vec<f64> = cost.iter().map(|&c| c as f64 + 1.0).collect();
-        let dev_at = cut(&cost, chunks);
+        let dev_at = cut(&cost, block_budget(ndev, threads, Some(load_ns)));
         let n = dev_at.len() - 1;
         if n < 2 {
             return None;
         }
         let st_at = dev_at.iter().map(|&d| owner.partition_point(|&o| o < d)).collect();
-        let jobs = (1..n).map(|_| Some(Box::new(Job::new()))).collect();
-        let mut p = ParLoad { dev_at, st_at, workers: Vec::with_capacity(n - 1), jobs, cost, took: vec![0; n], loads: 0 };
-        for k in 1..n {
-            let slot = Arc::new(Slot { job: Mutex::new(None), state: AtomicU32::new(IDLE), panic: Mutex::new(None) });
-            let s2 = slot.clone();
+        let sh = Arc::new(Shared {
+            input: RwLock::new(Input { x: vec![], q1: vec![], q2: vec![], c1: vec![], args: None, tol: (0.0, 0.0) }),
+            blocks: (0..n).map(|_| Mutex::new(Block::new())).collect(),
+            // nothing to take until the first load
+            next: AtomicU64::new(0),
+            done: (0..n).map(|_| AtomicU64::new(0)).collect(),
+            panic: Mutex::new(None),
+            quit: AtomicBool::new(false),
+        });
+        let mut p = ParLoad { dev_at, st_at, threads: threads.min(n), sh, workers: vec![], tag: 0, cost, took: vec![0; n], loads: 0, choice: Choice::new() };
+        for k in 1..p.threads {
+            let s2 = p.sh.clone();
             // no thread for a worker: no parallel load (dropping `p` stops the workers already started)
             let th = std::thread::Builder::new().name(format!("bs-load-{k}")).spawn(move || worker_loop(s2)).ok()?;
-            p.workers.push(Worker { slot, th: Some(th) });
+            p.workers.push(th);
         }
         Some(p)
     }
 
-    /// Chunks (threads) this load uses.
+    /// Threads this load uses (calling thread included).
     pub(crate) fn chunks(&self) -> usize {
+        self.threads
+    }
+
+    fn blocks(&self) -> usize {
         self.dev_at.len() - 1
     }
 
-    /// Move the chunk bounds so every thread takes about as long (changes the speed only: any bounds give the same
+    /// Move the block bounds so every block takes about as long (changes the speed only: any bounds give the same
     /// bits).
     fn rebalance(&mut self, owner: &[usize]) {
-        let n = self.chunks();
+        let n = self.blocks();
         for k in 0..n {
             let (a, b) = (self.dev_at[k], self.dev_at[k + 1]);
             let est: f64 = self.cost[a..b].iter().sum();
@@ -419,79 +591,125 @@ impl ParLoad {
         self.took.iter_mut().for_each(|t| *t = 0);
     }
 
-    /// One load of every device into `vals` / `rhs` (zeroed by the caller), bit-identical to the serial loop.
-    /// Returns `noncon`.
+    /// One load of every device into `vals` / `rhs` (zeroed by the caller), bit-identical to the serial loop: the
+    /// serial loop itself or the parallel load, whichever was measured faster lately. Returns `noncon`.
     pub(crate) fn load(&mut self, devs: &mut Vec<Box<dyn Device>>, x: &[f64], st: &mut States, a: LoadArgs, vals: &mut [f64], rhs: &mut [f64]) -> bool {
-        let n = self.chunks();
-        if devs.len() != *self.dev_at.last().unwrap() || st.q[0].len() != *self.st_at.last().unwrap() || self.jobs.iter().any(|j| j.is_none()) {
-            // the circuit changed under us (never expected): serial
-            let mut cx = a.ctx(x, Stamps::direct(vals), Stamps::direct(rhs), StView::of(st));
-            for d in devs.iter_mut() {
-                d.load(&mut cx);
-            }
-            return cx.noncon;
-        }
-        PAR_LOADS.fetch_add(1, Ordering::Relaxed);
-        let tol = crate::num::conv_tol();
-        // hand out the chunks from the last (each drain takes the tail of `devs`)
-        for k in (1..n).rev() {
-            let mut job = self.jobs[k - 1].take().expect("checked above");
-            job.devs.extend(devs.drain(self.dev_at[k]..));
-            let (s0, s1) = (self.st_at[k], self.st_at[k + 1]);
-            job.x.clear();
-            job.x.extend_from_slice(x);
-            for (dst, src) in [(&mut job.q0, &st.q[0]), (&mut job.q1, &st.q[1]), (&mut job.q2, &st.q[2]), (&mut job.c0, &st.c[0]), (&mut job.c1, &st.c[1])] {
-                dst.clear();
-                dst.extend_from_slice(&src[s0..s1]);
-            }
-            job.off = s0;
-            job.args = Some(a);
-            job.tol = tol;
-            let w = &self.workers[k - 1];
-            *w.slot.job.lock().unwrap_or_else(|e| e.into_inner()) = Some(job);
-            w.slot.state.store(GO, Ordering::Release);
-            if let Some(th) = &w.th {
-                th.thread().unpark();
-            }
-        }
-        // the first chunk on this thread, straight into the matrix
         let t0 = std::time::Instant::now();
-        let mut noncon = {
+        let serial = self.choice.serial && forced().is_none();
+        let noncon = if serial || devs.len() != *self.dev_at.last().unwrap() || st.q[0].len() != *self.st_at.last().unwrap() {
+            // (a changed circuit is never expected: serial)
             let mut cx = a.ctx(x, Stamps::direct(vals), Stamps::direct(rhs), StView::of(st));
             for d in devs.iter_mut() {
                 d.load(&mut cx);
             }
             cx.noncon
+        } else {
+            self.load_par(devs, x, st, a, vals, rhs)
         };
-        self.took[0] += t0.elapsed().as_nanos() as u64;
-        // collect in device order: states back, logs added, devices back
-        for k in 1..n {
-            let w = &self.workers[k - 1];
-            loop {
-                match w.slot.state.load(Ordering::Acquire) {
-                    DONE => break,
-                    PANICKED => {
-                        let p = w.slot.panic.lock().unwrap_or_else(|e| e.into_inner()).take();
-                        std::panic::resume_unwind(p.unwrap_or_else(|| Box::new("a part's load panicked on a worker thread")));
-                    }
-                    _ => std::hint::spin_loop(),
+        self.choice.took(t0.elapsed().as_nanos() as u64);
+        noncon
+    }
+
+    /// The parallel load.
+    fn load_par(&mut self, devs: &mut Vec<Box<dyn Device>>, x: &[f64], st: &mut States, a: LoadArgs, vals: &mut [f64], rhs: &mut [f64]) -> bool {
+        let n = self.blocks();
+        PAR_LOADS.fetch_add(1, Ordering::Relaxed);
+        let sh = self.sh.clone();
+        self.tag = (self.tag % TAG) + 1;
+        let tag = self.tag;
+        // what every block reads
+        {
+            let mut inp = sh.input.write().unwrap_or_else(|e| e.into_inner());
+            let Input { x: ix, q1, q2, c1, args, tol } = &mut *inp;
+            ix.clear();
+            ix.extend_from_slice(x);
+            std::mem::swap(q1, &mut st.q[1]);
+            std::mem::swap(q2, &mut st.q[2]);
+            std::mem::swap(c1, &mut st.c[1]);
+            *args = Some(a);
+            *tol = crate::num::conv_tol();
+        }
+        // the blocks in order; each can be taken as soon as it is handed out (block 0 stays this thread's)
+        sh.next.store(tag << 32 | READY | 1, Ordering::Release);
+        let mut all = devs.drain(..);
+        for k in 0..n {
+            let mut blk = sh.blocks[k].lock().unwrap_or_else(|e| e.into_inner());
+            blk.devs.extend(all.by_ref().take(self.dev_at[k + 1] - self.dev_at[k]));
+            let (s0, s1) = (self.st_at[k], self.st_at[k + 1]);
+            blk.s0 = s0;
+            blk.s1 = s1;
+            blk.q0.clear();
+            blk.q0.extend_from_slice(&st.q[0][s0..s1]);
+            blk.c0.clear();
+            blk.c0.extend_from_slice(&st.c[0][s0..s1]);
+            drop(blk);
+            if k > 0 {
+                sh.next.fetch_add(READY, Ordering::AcqRel);
+            }
+            if k == 1 {
+                for w in &self.workers {
+                    w.thread().unpark();
                 }
             }
-            w.slot.state.store(IDLE, Ordering::Relaxed);
-            let mut job = w.slot.job.lock().unwrap_or_else(|e| e.into_inner()).take().expect("the worker hands its job back");
-            let (s0, s1) = (self.st_at[k], self.st_at[k + 1]);
-            st.q[0][s0..s1].copy_from_slice(&job.q0);
-            st.c[0][s0..s1].copy_from_slice(&job.c0);
-            for &(h, g) in &job.mlog {
-                vals[h as usize] += g;
+        }
+        drop(all);
+        let mut noncon = false;
+        // block k is added next; block 0 goes straight into the matrix
+        let mut k = 0;
+        let mut direct = true;
+        loop {
+            if direct {
+                let inp = sh.input.read().unwrap_or_else(|e| e.into_inner());
+                let mut blk = sh.blocks[k].lock().unwrap_or_else(|e| e.into_inner());
+                blk.run(&inp, Some((&mut *vals, &mut *rhs)));
+            } else {
+                let d = sh.done[k].load(Ordering::Acquire);
+                if d != tag {
+                    if d == tag | PANICKED {
+                        let p = sh.panic.lock().unwrap_or_else(|e| e.into_inner()).take();
+                        std::panic::resume_unwind(p.unwrap_or_else(|| Box::new("a part's load panicked on a worker thread")));
+                    }
+                    // not finished yet: take a block meanwhile, or wait
+                    match sh.claim() {
+                        Some((_, b)) if b == k => direct = true,
+                        Some((t, b)) => sh.run_logged(t, b),
+                        None => std::hint::spin_loop(),
+                    }
+                    continue;
+                }
             }
-            for &(r, g) in &job.rlog {
-                rhs[r as usize] += g;
+            // add block k: states back, logs into the matrix, devices back
+            {
+                let mut blk = sh.blocks[k].lock().unwrap_or_else(|e| e.into_inner());
+                let blk = &mut *blk;
+                if !blk.direct {
+                    for &(h, g) in &blk.mlog {
+                        vals[h as usize] += g;
+                    }
+                    for &(r, g) in &blk.rlog {
+                        rhs[r as usize] += g;
+                    }
+                }
+                st.q[0][blk.s0..blk.s1].copy_from_slice(&blk.q0);
+                st.c[0][blk.s0..blk.s1].copy_from_slice(&blk.c0);
+                noncon |= blk.noncon;
+                self.took[k] += blk.ns;
+                devs.append(&mut blk.devs);
             }
-            noncon |= job.noncon;
-            self.took[k] += job.ns;
-            devs.append(&mut job.devs);
-            self.jobs[k - 1] = Some(job);
+            k += 1;
+            direct = false;
+            if k == n {
+                break;
+            }
+        }
+        // every block is in (so no thread reads the input any more): the states back
+        {
+            let mut inp = sh.input.write().unwrap_or_else(|e| e.into_inner());
+            let Input { q1, q2, c1, args, .. } = &mut *inp;
+            std::mem::swap(q1, &mut st.q[1]);
+            std::mem::swap(q2, &mut st.q[2]);
+            std::mem::swap(c1, &mut st.c[1]);
+            *args = None;
         }
         self.loads += 1;
         if self.loads % REBALANCE == 0 {
@@ -503,16 +721,12 @@ impl ParLoad {
 
 impl Drop for ParLoad {
     fn drop(&mut self) {
+        self.sh.quit.store(true, Ordering::Release);
         for w in &self.workers {
-            w.slot.state.store(QUIT, Ordering::Release);
-            if let Some(th) = &w.th {
-                th.thread().unpark();
-            }
+            w.thread().unpark();
         }
-        for w in &mut self.workers {
-            if let Some(th) = w.th.take() {
-                let _ = th.join();
-            }
+        for w in self.workers.drain(..) {
+            let _ = w.join();
         }
     }
 }
@@ -574,6 +788,55 @@ mod tests {
             v[h as usize] += g;
         }
         assert_eq!(v[0].to_bits(), (-0.0f64).to_bits());
+    }
+
+    /// The serial / parallel choice measures both, keeps the faster one and follows a change.
+    #[test]
+    fn choice_keeps_the_faster_load() {
+        let mut c = Choice::new();
+        // `n` loads, each at `par` or `ser` ns as the choice runs it; returns which ran serial
+        let loads = |c: &mut Choice, n: usize, par: u64, ser: u64| -> Vec<bool> {
+            (0..n)
+                .map(|_| {
+                    let s = c.serial;
+                    c.took(if s { ser } else { par });
+                    s
+                })
+                .collect()
+        };
+        let w = WINDOW as usize;
+        let serial = |r: &[bool]| r.iter().filter(|&&s| s).count();
+        // first window parallel, second serial (measured once), then the faster one: parallel
+        let r = loads(&mut c, 2 * w, 100, 200);
+        assert!(!r[0] && r[w], "{r:?}");
+        let r = loads(&mut c, 200 * w, 100, 200);
+        assert!(serial(&r) <= 12 * w, "{} serial loads of {}", serial(&r), r.len());
+        // the parallel load becomes slow (busy machine): serial at once, a short look now and then
+        let r = loads(&mut c, 100 * w, 500, 200);
+        assert!(serial(&r[w..2 * w]) == w, "{r:?}");
+        assert!(serial(&r[20 * w..]) >= 80 * w - 4 * w / 2, "{} serial loads of {}", serial(&r[20 * w..]), 80 * w);
+        // a look at the slow way ends early: well under a whole window each
+        let looks = r[20 * w..].windows(2).filter(|p| p[0] && !p[1]).count();
+        assert!(looks >= 1 && 80 * w - serial(&r[20 * w..]) <= looks * w / 2, "{looks} looks");
+        // and back to parallel when it is fast again, at the next look
+        let r = loads(&mut c, 100 * w, 100, 200);
+        assert!(serial(&r[..20 * w]) < 20 * w, "{r:?}");
+        assert!(serial(&r[40 * w..]) <= 4 * w, "{} serial loads", serial(&r[40 * w..]));
+    }
+
+    /// Blocks: at least one per thread, at most one per device, `BLOCKS_PER_THREAD` per thread when there are
+    /// enough devices and enough work.
+    #[test]
+    fn block_budget_bounds() {
+        assert_eq!(block_budget(578, 4, None), 16);
+        assert_eq!(block_budget(3, 3, None), 3);
+        assert_eq!(block_budget(20, 4, None), 5);
+        assert_eq!(block_budget(10, 4, None), 4);
+        if forced().is_none() && blocks_forced().is_none() {
+            assert_eq!(block_budget(578, 4, Some(1e6)), 16);
+            assert_eq!(block_budget(578, 4, Some(25_000.0)), 10);
+            assert_eq!(block_budget(578, 4, Some(9_000.0)), 4);
+        }
     }
 
     /// A direct stamp outside the matrix panics, as the plain slice did.
