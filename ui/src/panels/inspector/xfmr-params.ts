@@ -14,7 +14,7 @@ export const XFMR_PARAMS: ParamDef[] = [
   P('fringe', 'Gap fringing factor', '', 1, { when: p => core(p) === 'geom', note: 'Multiplies the gap area; 1 = no fringing.' }),
   P('ae', 'Core area Ae', 'm²', 25e-6, { note: 'Needed for saturation (Bsat·Ae) and the flux density readouts.' }),
   P('k', 'Coupling k', '', 0.999, { note: 'Leakage of a winding without its own value: Lm·(1−k)/k, referred to that winding.' }),
-  P('sat', 'Saturation', '', 1, { options: ['0', '1'], note: 'Needs Bsat and Ae. The core flux cannot pass Bsat·Ae; beyond it the inductance drops and the magnetising current spikes.' }),
+  P('sat', 'Saturation', '', 1, { options: ['0', '1'], note: 'Needs Bsat and Ae. The core flux cannot pass Bsat·Ae. Beyond it the inductance drops and the magnetising current spikes.' }),
   P('bsat', 'Saturation flux density Bsat', 'T', 0.3),
   P('lsat', 'Saturated inductance', '', 0.02, { note: 'Fraction of the unsaturated inductance that is left when the core is saturated.' }),
   P('knee', 'Knee sharpness', '', 4, { note: '1 = soft, 40 = hard corner.' }),

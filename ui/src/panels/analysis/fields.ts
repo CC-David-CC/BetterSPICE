@@ -39,7 +39,7 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'uic', label: 'Start from initial conditions', def: 'no', options: ['no', 'yes'], labels: { no: 'No (DC operating point)', yes: 'Yes (ic values)' }, help: 'Yes skips the DC operating point and starts capacitors and inductors at their ic values.' },
   ],
   ac: [
-    { key: 'source', label: 'Input source', def: 'V1', pick: 'source', help: 'The source that gets the 1 V small-signal stimulus; the plot is relative to it.' },
+    { key: 'source', label: 'Input source', def: 'V1', pick: 'source', help: 'The source that gets the 1 V small-signal stimulus. The plot is relative to it.' },
     { key: 'fStart', label: 'Start frequency', unit: 'Hz', def: '1', help: 'Lowest frequency in the sweep.' },
     { key: 'fStop', label: 'Stop frequency', unit: 'Hz', def: '1Meg', help: 'Highest frequency in the sweep.' },
     { key: 'ppd', label: 'Points per decade', def: '50', help: 'How many frequencies are computed per factor of ten. More points give smoother curves.' },
@@ -87,8 +87,8 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
   ],
   fft: [
     { key: 'signal', label: 'Signal', def: '', pick: 'probe', ph: 'empty: the first probe', help: 'The probe (its label) whose transient waveform is analysed.' },
-    { key: 'window', label: 'Window', def: 'hann', options: ['hann', 'blackman', 'rect'], labels: { hann: 'Hann', blackman: 'Blackman', rect: 'Rectangular (none)' }, help: 'Tapers the capture edges to reduce leakage. Hann is a good default; rect keeps exact amplitudes for periodic signals.' },
-    { key: 'points', label: 'Points', def: '65536', options: ['4096', '16384', '65536', '262144'], labels: { 4096: '4,096', 16384: '16,384', 65536: '65,536', 262144: '262,144' }, help: 'Least number of points taken from the waveform (the FFT takes at least one per simulated sample, so nothing folds down). More points show higher frequencies; the frequency resolution is set by the length of the data: stop time minus "Use data from".' },
+    { key: 'window', label: 'Window', def: 'hann', options: ['hann', 'blackman', 'rect'], labels: { hann: 'Hann', blackman: 'Blackman', rect: 'Rectangular (none)' }, help: 'Tapers the capture edges to reduce leakage. Hann is a good default. Rect keeps exact amplitudes for periodic signals.' },
+    { key: 'points', label: 'Points', def: '65536', options: ['4096', '16384', '65536', '262144'], labels: { 4096: '4,096', 16384: '16,384', 65536: '65,536', 262144: '262,144' }, help: 'Least number of points taken from the waveform (the FFT takes at least one per simulated sample, so nothing folds down). More points show higher frequencies. The frequency resolution is set by the length of the data: stop time minus "Use data from".' },
     { key: 'from', label: 'Use data from', unit: 's', def: '100m', help: 'Skips start-up transients: only data after this time is analysed.' },
   ],
 };

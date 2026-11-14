@@ -399,7 +399,7 @@ function Chapters() {
         <div class="tut-side">
           <div class="blk" style={{ paddingTop: 44 }}><h4 class="eyebrow" style={{ margin: 0 }}>What it covers</h4>
             <p>Every area of the app, in the order you meet it: drawing, parts and models, live simulation, the scope, every analysis, sheets and modules, reports and import.</p>
-            <ul>{['Short chapters; pick any one from the list', 'Hands-on: most steps ask you to do the thing', 'Runs on a practice circuit; your circuits are never touched', 'Leave at any step and come back to the same place'].map(b => <li key={b}><span style={{ color: 'var(--accent)' }}>{IC.checkSm}</span><span>{b}</span></li>)}</ul></div>
+            <ul>{['Short chapters. Pick any one from the list', 'Hands-on: most steps ask you to do the thing', 'Runs on a practice circuit. Your circuits are never touched', 'Leave at any step and come back to the same place'].map(b => <li key={b}><span style={{ color: 'var(--accent)' }}>{IC.checkSm}</span><span>{b}</span></li>)}</ul></div>
           <div class="blk"><h4 class="eyebrow" style={{ margin: 0 }}>Your progress</h4>
             <div class="tut-stat"><div><b>{done.size} / {list.length}</b>chapters</div><div><b>{doneSteps} / {all}</b>steps</div><div><b>{left}</b>left</div></div></div>
           <div class="tut-f"><div class="tut-prog" role="progressbar" aria-label="Full tour progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100 * doneSteps / all)}><i style={{ width: Math.round(100 * doneSteps / all) + '%' }} /></div>

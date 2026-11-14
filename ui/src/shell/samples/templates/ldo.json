@@ -108,7 +108,7 @@
       "group": "Noise and ripple",
       "range": [0, 140],
       "conditions": ["f", "iout"],
-      "datasheet_hint": "Graph \"PSRR vs Frequency\" (or row \"Ripple Rejection\") at 1 kHz; add more points as a curve for accuracy."
+      "datasheet_hint": "Graph \"PSRR vs Frequency\" (or row \"Ripple Rejection\") at 1 kHz. Add more points as a curve for accuracy."
     },
     {
       "key": "noise",
@@ -120,7 +120,7 @@
       "group": "Noise and ripple",
       "range": [0, 0.01],
       "conditions": ["bw"],
-      "datasheet_hint": "Electrical Characteristics, row \"Output Noise Voltage\" (e_n or V_N, µVrms); note the bandwidth it is quoted over."
+      "datasheet_hint": "Electrical Characteristics, row \"Output Noise Voltage\" (e_n or V_N, µVrms). Note the bandwidth it is quoted over."
     },
     {
       "key": "cout_min",
@@ -142,7 +142,7 @@
       "required": false,
       "group": "Stability",
       "range": [0, 100],
-      "datasheet_hint": "Graph \"Stability Region vs ESR\", if present; leave empty for ceramic-stable parts."
+      "datasheet_hint": "Graph \"Stability Region vs ESR\", if present. Leave empty for ceramic-stable parts."
     },
     {
       "key": "esr_max",
@@ -164,7 +164,7 @@
       "required": false,
       "group": "Thermal",
       "range": [0.1, 2000],
-      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA). Note the PCB it is quoted on (JEDEC 1s or 2s2p)."
     },
     {
       "key": "theta_jc",
@@ -209,7 +209,7 @@
       "required": false,
       "group": "Package",
       "range": [1, 2000],
-      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2. Count every terminal including the exposed pad."
     }
   ],
   "curves": [

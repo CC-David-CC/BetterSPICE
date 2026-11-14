@@ -22,7 +22,7 @@ export function WireFields({ part }: { part: Part }) {
       <EngInput id={`w-${k}`} class="input insp-in" label={label} unit={unit} value={String(v)} onChange={s => {
         // a length or size must be positive; a temperature only above absolute zero (−40 °C and 0 °C were refused)
         const x = parseEng(s), ok = isFinite(x) && (k === 'temp' ? x > -273.15 : x > 0);
-        if (!ok) { showToast(`${label}: ${s} is out of range (${k === 'temp' ? 'above −273.15 °C' : 'above 0'}); kept the old value.`, 5000, { kind: 'warn' }); return; }
+        if (!ok) { showToast(`${label}: ${s} is out of range (${k === 'temp' ? 'above −273.15 °C' : 'above 0'}). Kept the old value.`, 5000, { kind: 'warn' }); return; }
         if (k === 'mm2') setSize(x); else setParam(part.id, k, x);
       }} />
     </div>

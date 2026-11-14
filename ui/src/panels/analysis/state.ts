@@ -375,7 +375,7 @@ export async function runCurrentAnalysis() {
     if (forced) r = asKicked(r, forced, false, true);
     else if (kind === 'tran' && gen === runGen) r = await afterTran(r, flat, ms, stop, kick => runAnalysis(kind, p[kind], p.tran, extraProbes.value, { ...opts, kick }));
     // the circuit changed while it ran: its waveforms belong to the previous circuit
-    if (gen !== runGen) { showToast(`The circuit changed while the ${kindInText(kind)} ran; its result was discarded.`, 5000); return; }
+    if (gen !== runGen) { showToast(`The circuit changed while the ${kindInText(kind)} ran. Its result was discarded.`, 5000); return; }
     const run: RunInfo = { kind, desc: setupWords(kind, p[kind]), at: Date.now(), ms: r.elapsedMs, parts: root.peek().parts, wires: root.peek().wires };
     // this circuit's Simulate speed, for the next estimate (every accepted step is a point of the probes)
     if (r.kind === 'tran' && r.waves.t.length > 2000 && r.elapsedMs > 200) simSpeed.set(circuitKey(), (r.elapsedMs * 1000) / r.waves.t.length);
@@ -426,7 +426,7 @@ async function stopRun(quiet: boolean) {
   }
   // analyses in the worker pool (WASM engine) stop by terminating their workers
   if (cancelPool()) { if (!quiet) showToast('Cancelling the simulation…', 3000); return; }
-  if (!quiet) showToast('This run uses the built-in engine and cannot be cancelled; it stops by itself when it reaches the stop time.', 6000);
+  if (!quiet) showToast('This run uses the built-in engine and cannot be cancelled. It stops by itself when it reaches the stop time.', 6000);
 }
 
 // cross-probing: canvas clicks request traces while the Analysis view is visible
@@ -493,18 +493,18 @@ async function addTrace(probe: BscProbe) {
   const r = analysisResult.peek();
   if (r && !analysisBusy.peek()) {
     // a failed read is said (with its reason) and the run repeats with the trace instead of dropping it silently
-    const got = await addTracesFromAll(r, [probe]).catch(e => { showToast(`${probe.label}: could not read it from the last run (${(e as Error)?.message || e}); running again`, 6000); return null; });
+    const got = await addTracesFromAll(r, [probe]).catch(e => { showToast(`${probe.label}: could not read it from the last run (${(e as Error)?.message || e}). Running again`, 6000); return null; });
     // a long accurate-mode run kept only the probes: a new trace needs another run (below)
     if (got && analysisResult.peek() === r && !(got.missing.length && r.limited)) {
       if (got.missing.length) showToast(`${probe.label}: this run has no signal for it`, 5000);
       else analysisResult.value = { ...got.result, missing: r.missing };
       return;
     }
-    if (r.limited) showToast(`${probe.label}: the last run kept only the probed signals; running it again with this trace`, 5000);
+    if (r.limited) showToast(`${probe.label}: the last run kept only the probed signals. Running it again with this trace`, 5000);
   }
   const k = analysisKind.peek();
   if (k === 'tran' || k === 'ac' || k === 'dc' || r?.kind === 'tran') { if (k !== 'ac' && k !== 'dc') analysisKind.value = 'tran'; runCurrentAnalysis(); }
-  else showToast(`${probe.label} added; it appears in the next run`);
+  else showToast(`${probe.label} added. It appears in the next run`);
 }
 
 /** Longest run (ms) that is repeated at once for a trace added after it; a longer one asks first (see flagRerun). */

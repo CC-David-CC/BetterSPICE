@@ -236,7 +236,7 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   if (droppedPins.length && !opts.silent) {
     // deleting a port inside a module takes its pin off the box: say what that disconnects (undo puts both back)
     const one = droppedPins.map(x => `pin ${x.pin} left ${x.sheet}` + (x.joined ? `, disconnected from ${x.joined}` : '')).join('; ');
-    showToast(`${one.charAt(0).toUpperCase()}${one.slice(1)} (the port went; Undo restores it)`, 6000, { kind: 'info', action: { label: 'Undo', run: () => { undo(author); } } });
+    showToast(`${one.charAt(0).toUpperCase()}${one.slice(1)} (the port went, Undo restores it)`, 6000, { kind: 'info', action: { label: 'Undo', run: () => { undo(author); } } });
   }
   return summary;
 }
@@ -380,7 +380,7 @@ export function newTab(): number | null {
 export function reloadDoc(json: string | object, author: Author = 'file'): string[] | null {
   let d: BscDoc;
   try { d = parse(json); } catch (e) {
-    pushDocDiag({ severity: 'error', code: 'E_FILE', message: `Reload failed: ${e instanceof Error ? e.message : e}`, fix: 'The file on disk is invalid; fix it and save again.', parts: [], at: [], time: null, source: 'editor' });
+    pushDocDiag({ severity: 'error', code: 'E_FILE', message: `Reload failed: ${e instanceof Error ? e.message : e}`, fix: 'The file on disk is invalid. Fix it and save again.', parts: [], at: [], time: null, source: 'editor' });
     return null;
   }
   const prev = root.peek();

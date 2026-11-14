@@ -243,7 +243,7 @@ function PwlTiming({ part }: { part: Part }) {
         Repeat the points
       </label>
       {on && <Num part={part} k="r" label="Repeat from (a time in the list)" unit="s" def={0} />}
-      {on && <div class="fg-sum">{bad ? `Repeat from must be a time before the last point (${eng(times[times.length - 1], 's')}); the points play once.` : `After the last point the points from ${eng(r as number, 's')} on repeat, every ${eng(times[times.length - 1] - (r as number), 's')}.`}</div>}
+      {on && <div class="fg-sum">{bad ? `Repeat from must be a time before the last point (${eng(times[times.length - 1], 's')}). The points play once.` : `After the last point the points from ${eng(r as number, 's')} on repeat, every ${eng(times[times.length - 1] - (r as number), 's')}.`}</div>}
     </>
   );
 }

@@ -77,7 +77,7 @@ export async function engineOp(src: BscDoc): Promise<AnalysisResult> {
     const errs = ld.filter(x => x.severity === 'error');
     if (errs.length) throw new AnalysisError(errs[0].message);
     const open = ld.find(x => x.code === 'E_MODEL' && /has no model/.test(x.message));
-    if (open) throw new AnalysisError(`${open.message} The WASM engine is not loaded (ui/src/engine/wasm/pkg missing or out of date), so this operating point would be wrong; rebuild it with scripts/build-wasm.ps1.`);
+    if (open) throw new AnalysisError(`${open.message} The WASM engine is not loaded (ui/src/engine/wasm/pkg missing or out of date), so this operating point would be wrong. Rebuild it with scripts/build-wasm.ps1.`);
     f = eng.frame();
   }
   // the table lists everything (it is not a plot): the probes first, then every net voltage, then part currents
@@ -155,7 +155,7 @@ export function chosen<T extends { name: string }>(series: T[], signal: string |
   const want = (signal || '').trim().toLowerCase();
   if (!want) return series;
   const hit = series.filter(s => s.name.toLowerCase() === want);
-  if (!hit.length) throw new AnalysisError(`There is no probe "${signal}" in this circuit; probes: ${series.map(s => s.name).join(', ') || 'none'}.`);
+  if (!hit.length) throw new AnalysisError(`There is no probe "${signal}" in this circuit. Probes: ${series.map(s => s.name).join(', ') || 'none'}.`);
   return hit;
 }
 
@@ -200,7 +200,7 @@ export async function engineFft(src: BscDoc, p: Params, tran: Params, extra: Bsc
   const r = await engineTran(src, stop, num(tran.maxStep, 1e-6), from, extra);
   const want = (p.signal || '').trim().toLowerCase();
   const s = (want && r.series.find(x => x.name.toLowerCase() === want)) || (want ? null : r.series[0]);
-  if (!s) throw new AnalysisError(`There is no probe "${p.signal}" in this circuit; probes: ${r.series.map(x => x.name).join(', ')}.`);
+  if (!s) throw new AnalysisError(`There is no probe "${p.signal}" in this circuit. Probes: ${r.series.map(x => x.name).join(', ')}.`);
   if (r.t.length < 16) throw new AnalysisError('Not enough data for an FFT: use a longer stop time or an earlier "Use data from".');
   const w = fftOf(r.t, s.values, p.window || 'hann', num(p.points, 65536));
   w.series[0].name = `|${s.name}|`;

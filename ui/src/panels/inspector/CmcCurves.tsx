@@ -102,7 +102,7 @@ export function CmcCurves({ part }: { part: Part }) {
   return (
     <div class="cmc">
       <div class="insp-note">Optional: enter the datasheet curves and the choke runs as a network fitted to them (Simulate and the live view). With no table the choke is the simple model above (L, k, DCR) and nothing changes.</div>
-      <TableBox part={part} keyName="zcm" kind="z" title="Common-mode impedance" hint={'Paste f, |Z| (or f, R, X) rows; a header line is skipped.\ne.g.  100k  520\n      1M    2.1k\n      10M   2.4k'} />
+      <TableBox part={part} keyName="zcm" kind="z" title="Common-mode impedance" hint={'Paste f, |Z| (or f, R, X) rows. A header line is skipped.\ne.g.  100k  520\n      1M    2.1k\n      10M   2.4k'} />
       <TableBox part={part} keyName="zdm" kind="z" title="Differential-mode impedance (optional)" hint="Same columns. Without it the leakage is (1 − k)/(1 + k) of the low-frequency common-mode inductance." />
       <TableBox part={part} keyName="lidc" kind="li" title="Inductance against DC current (optional)" hint={'DC current per winding, inductance.\ne.g.  0  1mH\n      1  0.9mH\n      2  0.5mH'} />
       {has('zcm') && !rep && !m && <div class="insp-note">The fit loads with the engine.</div>}
@@ -110,7 +110,7 @@ export function CmcCurves({ part }: { part: Part }) {
       {rep && rep.ok && (
         <div class="cmc-res" aria-label="Fit result">
           <Plot part={part} rep={rep} />
-          <div class="cmc-leg"><span class="cm">● common mode (entered) — fitted</span>{has('zdm') && <span class="dm">○ differential</span>}</div>
+          <div class="cmc-leg"><span class="cm">● common mode (entered, fitted)</span>{has('zdm') && <span class="dm">○ differential</span>}</div>
           <table class="xf-tab"><tbody>
             <tr><td>Common-mode fit error</td><td>{rep.cmFit.rmsDb.toFixed(2)} dB rms, {rep.cmFit.maxDb.toFixed(2)} dB worst</td></tr>
             {rep.dmFit && <tr><td>Differential fit error</td><td>{rep.dmFit.rmsDb.toFixed(2)} dB rms, {rep.dmFit.maxDb.toFixed(2)} dB worst</td></tr>}

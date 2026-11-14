@@ -172,7 +172,7 @@ export function ScrubLabel({ htmlFor, text, def, v, onStart, onLive, onEnd, chec
     return x;
   };
   return (
-    <label class={'insp-lab' + (ok ? ' scrub' : '')} for={htmlFor} title={ok ? `${text}: drag sideways to change (Shift: finer); Up / Down in the field step it` : undefined}
+    <label class={'insp-lab' + (ok ? ' scrub' : '')} for={htmlFor} title={ok ? `${text}: drag sideways to change (Shift: finer). Up / Down in the field step it` : undefined}
       onPointerDown={e => {
         if (!ok || e.button !== 0) return;
         st.current = { x: e.clientX, v0: v, last: v, moved: false, id: e.pointerId };

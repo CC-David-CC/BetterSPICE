@@ -243,7 +243,7 @@ await test('no probes: nothing plotted, the hint says how to add one', async che
     const r = await run(k);
     check(!r.error, `${k}: error ${r.error}`);
     check(r.series.length === 0 && r.legend.length === 0, `${k}: plotted ${r.series}`);
-    check(r.hint && r.hint.includes('No probes — press P and click a net, or Alt+click a net/part'), `${k}: hint ${r.hint}`);
+    check(r.hint && r.hint.includes('No probes: press P and click a net, or Alt+click a net/part'), `${k}: hint ${r.hint}`);
   }
   const op = await run('op');
   check(op.rows.length > 2 && op.rows.includes('V(IN)'), `op table still lists values: ${op.rows}`);

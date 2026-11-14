@@ -16,7 +16,7 @@ import { FftPanel } from './FftPanel';
 import { analysisResult, analysisResults } from '@/panels/analysis/state';
 import { NO_PROBES_HINT } from '@/panels/analysis/probed';
 import { dockExtra } from '@/panels/dock-state';
-import { runCommand } from '@/shell/commands';
+import { runCommand, hotkeyParen } from '@/shell/commands';
 import { Diagnostics } from '@/panels/diagnostics/Diagnostics';
 import { Activity } from '@/panels/activity/Activity';
 import { Console } from '@/panels/console/Console';
@@ -320,7 +320,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
 const bodeResult = () => { const cur = analysisResult.value; return cur?.kind === 'ac' ? cur : analysisResults.value.ac?.result ?? null; };
 function BodeBody() {
   const r = bodeResult();
-  if (r?.kind !== 'ac') return <div class="empty pad">No AC result yet. <button class="linkbtn" onClick={() => runCommand('analysis.ac')}>Set up an AC sweep (F7)</button> to see gain and phase here.</div>;
+  if (r?.kind !== 'ac') return <div class="empty pad">No AC result yet. <button class="linkbtn" onClick={() => runCommand('analysis.ac')}>{`Set up an AC sweep${hotkeyParen('analysis.ac')}`}</button> to see gain and phase here.</div>;
   // the Bode plot shows the probes, like the Analysis view
   if (!r.bode.series.length) return <div class="empty pad">{NO_PROBES_HINT}{r.missing?.length ? ` (the AC run has no signal for ${r.missing.join(', ')})` : ''}.</div>;
   return <WaveView x={r.bode.f} xUnit="Hz" xLog panes={bodePanes(r.bode)} nameOf={prettyName} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;

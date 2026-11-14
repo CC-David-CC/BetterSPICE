@@ -29,6 +29,9 @@ const FIXED_ROWS: { keys: string; action: string; why: string }[] = [
   { keys: 'Ctrl+Shift+R', action: 'Reload (blocked, it would throw the circuit away)', why: 'blocked' },
 ];
 
+/** the `when` of a canvas key row as the page says it */
+const WHEN: Record<string, string> = { placing: 'while placing', selection: 'while something is selected', 'placing a ground': 'while placing a ground', 'Split view': 'in the Split view', 'probe tool': 'with the probe tool' };
+
 type Pending = { id: string; key: string; clash: Command[] };
 
 /** Every shortcut grouped by menu, with a filter (label or key: "zoom", "ctrl+shift") and the editing controls. */
@@ -104,7 +107,7 @@ export function Shortcuts() {
                 <button class="btn2 sm pri" onClick={() => { resetAllBindings(); setConfirmAll(false); setPending(null); setNote(null); }}>Yes, reset all</button>
                 <button class="btn2 sm" onClick={() => setConfirmAll(false)}>Cancel</button></span>
             : <button class="btn2 sm" disabled={!changed} title={changed ? `${changed} changed` : 'Every key is at its default'} onClick={() => setConfirmAll(true)}>Reset all to defaults</button>}
-          <span class="x">Edit changes a key · Esc closes · Ctrl K searches every command</span></div>
+          <span class="x">Edit changes a key · Esc closes{hotkeyOf('palette') ? ` · ${hotkeyOf('palette').replace(/\+/g, ' ')} searches every command` : ''}</span></div>
         <div class="keys-b">
           {groups.map(g => (
             <div key={g.m} class="keys-g">
@@ -117,7 +120,7 @@ export function Shortcuts() {
             <h4>Canvas</h4>
             {canvas.map(k => {
               const live = k.cmds ? k.cmds.map(hotkeyOf).filter(Boolean).join(' / ') : '';
-              return <div key={k.keys + k.action} class="keys-r"><span class="keys-l">{k.action}{k.when ? ` (while ${k.when === 'placing' ? 'placing' : 'something is selected'})` : ''}</span><span class="keys-k"><kbd>{live || k.keys}</kbd></span></div>;
+              return <div key={k.keys + k.action} class="keys-r"><span class="keys-l">{k.action}{k.when ? ` (${WHEN[k.when] ?? `while ${k.when}`})` : ''}</span><span class="keys-k"><kbd>{live || k.keys}</kbd></span></div>;
             })}
           </div>}
           {fixed.length > 0 && <div class="keys-g">

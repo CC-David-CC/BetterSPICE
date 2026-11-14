@@ -40,6 +40,8 @@ export { parseEng } from '../engine/format';
 /** eng() for parameter fields and readouts: a value with no unit between 0.001 and 1000 is written plainly ("0.75",
  *  "12.5"), not with a prefix ("750 m"); larger and smaller ones, and every value with a unit, as eng() writes them. */
 export function engNum(v: number, unit = '', digits = 3): string {
+  // a field shows the stored number: 2e-18 A is not "0 A" (eng() floors below 1e-15 for readouts)
+  if (typeof v === 'number' && isFinite(v) && v !== 0 && Math.abs(v) < 1e-15) return Number(v.toPrecision(digits)).toExponential() + (unit ? TS + unit : '');
   if (!unit && typeof v === 'number' && (v === 0 || (Math.abs(v) >= 1e-3 && Math.abs(v) < 1e3))) return String(Number(v.toPrecision(digits)));
   return eng(v, unit, digits);
 }

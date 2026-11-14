@@ -4,7 +4,7 @@ import { computed } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { activeTool, openMenu } from '@/state/ui';
-import { getCommand, runCommand, commandsVersion, hotkeyParen, type Command } from './commands';
+import { getCommand, runCommand, commandsVersion, hotkeyParen, hotkeyOf, type Command } from './commands';
 import { stepValues } from '@/panels/analysis/engineRun';
 import { Icon } from './icons';
 import { running, speed, simTime, dt, sim } from './adapters';
@@ -102,7 +102,7 @@ const GROUPS: Group[] = [
   { id: 'speed', prio: 9.5, cls: 'wide', cmds: ['sim.speed1000', 'sim.speed100', 'sim.speed10', 'sim.speed1'], render: () => <Timebase />, compact: { render: () => <CompactTimebase />, est: 120 } },
   // the current-dot speed slider stays with the timebase: it folds only after File and the bus / ground / power tools
   { id: 'dots', prio: 9.4, cls: 'wide', cmds: ['view.currentFaster', 'view.currentSlower', 'view.currentFit', 'view.currentReset'], render: () => (
-    <div class="speedgrp" role="group" aria-label="Current dot speed" title="How fast the current dots move (display only; the simulation is unchanged)">
+    <div class="speedgrp" role="group" aria-label="Current dot speed" title="How fast the current dots move (display only, the simulation is unchanged)">
       <small>Current</small>
       <input type="range" class="speed-range short" aria-label="Current dot speed slider" min={-2} max={2} step={0.02}
         value={Math.log10(currentSpeed.value)} onInput={e => { const lg = Number((e.currentTarget as HTMLInputElement).value); setCurrentSpeed(Math.abs(lg) < 0.04 ? 1 : Number(Math.pow(10, lg).toPrecision(2))); }}
@@ -113,8 +113,8 @@ const GROUPS: Group[] = [
   { id: 'energy', prio: 9.3, cmds: ['view.energy'], render: () => <TB cmd="view.energy" icon="energy" on={energyView.value} /> },
   { id: 'dt', prio: 2, cmds: [], render: () => <div class="read" style={{ minWidth: '76px' }}><small>Timestep</small><span class="figure">{dtText}</span></div> },
   { id: 'simulate', prio: 10, cmds: ['sim.simulate', 'sim.setup'], render: () => <SimulateGroup />, compact: { render: () => <SimulateGroup compact />, est: 280 } },
-  { id: 'ac', prio: 1, cmds: ['analysis.ac'], render: () => <button class="anbtn" title="AC sweep setup (F7 runs it)" onClick={() => openSetup('ac')}><code>.ac</code>{acLabel()}</button> },
-  { id: 'step', prio: 0, cls: 'last', cmds: ['analysis.step'], render: () => <button class="anbtn" title="Parameter step setup (Shift+F7 runs it)" onClick={() => openSetup('step')}><code>.step</code>{stepLabel()}</button> },
+  { id: 'ac', prio: 1, cmds: ['analysis.ac'], render: () => <button class="anbtn" title={`AC sweep setup${hotkeyOf('analysis.ac') ? ` (${hotkeyOf('analysis.ac')} runs it)` : ''}`} onClick={() => openSetup('ac')}><code>.ac</code>{acLabel()}</button> },
+  { id: 'step', prio: 0, cls: 'last', cmds: ['analysis.step'], render: () => <button class="anbtn" title={`Parameter step setup${hotkeyOf('analysis.step') ? ` (${hotkeyOf('analysis.step')} runs it)` : ''}`} onClick={() => openSetup('step')}><code>.step</code>{stepLabel()}</button> },
 ];
 
 const abovePos = (x: number) => (x > 0 ? null : 'must be above zero');
@@ -137,7 +137,7 @@ function SimulateGroup({ compact = false }: { compact?: boolean }) {
         ? <button class="simbtn busy" style={SIMBTN_W} title={`A simulation is running (${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s): click to cancel it`} onClick={cancelAnalysis}>
             <span class="simspin" />{runStatus.value?.percent != null ? `${runStatus.value.percent.toFixed(0)} %` : `${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s`} · Cancel
           </button>
-        : <button class="simbtn" style={SIMBTN_W} title="Simulate: an accurate transient run for the Analysis view (F5)" onClick={() => runCommand('sim.simulate')}><Icon name="simgo" size={16} />Simulate <kbd>F5</kbd></button>}
+        : <button class="simbtn" style={SIMBTN_W} title={`Simulate: an accurate transient run for the Analysis view${hotkeyParen('sim.simulate')}`} onClick={() => runCommand('sim.simulate')}><Icon name="simgo" size={16} />Simulate{hotkeyOf('sim.simulate') && <> <kbd>{hotkeyOf('sim.simulate')}</kbd></>}</button>}
     </div>;
 }
 

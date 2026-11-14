@@ -181,7 +181,7 @@ export function NoiseView({ r }: { r: NoiseRes }) {
           <thead><tr><th>Part</th><th>Type</th><th>Output noise rms</th><th>Share of the noise power</th><th>Sources</th></tr></thead>
           <tbody>
             {tot?.parts.map(({ p, rms }) => (
-              <tr key={p.name} class={open === p.name ? 'on' : ''} title="Click for its noise sources; hover marks the part on the schematic"
+              <tr key={p.name} class={open === p.name ? 'on' : ''} title="Click for its noise sources. Hover marks the part on the schematic"
                 onMouseEnter={() => hoverTrace(`I(${p.name})`)} onMouseLeave={() => hoverTrace(null)} onClick={() => setOpen(open === p.name ? null : p.name)}>
                 <td>{p.name}</td><td>{p.type}</td><td>{eng(rms, 'V', 4)}</td>
                 <td><span class="nz-bar"><i style={{ width: `${totalPow > 0 ? Math.min(100, (100 * rms * rms) / totalPow) : 0}%` }} /></span>{totalPow > 0 ? `${((100 * rms * rms) / totalPow).toFixed(1)} %` : '–'}</td>

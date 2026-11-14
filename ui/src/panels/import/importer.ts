@@ -40,7 +40,7 @@ export function noSourceHint(d: any) {
 export function finishImport(file: string, r: any, how = '') {
   const d = r?.doc ?? r?.bsc ?? r;
   // no path: the circuit is not on disk yet (Save asks where; the tab is named after the document)
-  if (!openDoc(d, undefined, { newTab: true })) throw new Error('the converted circuit did not open; see Diagnostics');
+  if (!openDoc(d, undefined, { newTab: true })) throw new Error('the converted circuit did not open. See Diagnostics');
   importReport.value = { file, report: r?.report ?? {} };
   reports.set(C.activeDoc.peek(), importReport.value);
   noSourceHint(d);

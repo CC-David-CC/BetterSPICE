@@ -97,6 +97,6 @@ export function loopSummary(r: any): Record<string, unknown> | null {
   return {
     at: r.at, breakDesc: r.break_desc, source: r.source, addedSource: r.added_source, enters: r.enters, returns: r.returns,
     crossover: r.crossover, phaseMargin: r.phase_margin, gainMargin: r.gain_margin, gainMarginF: r.gain_margin_f, lowGainDb: r.low_gain_db,
-    crossings: r.crossings, points: at, unit: 'crossover and gainMarginF in Hz; phaseMargin in degrees; gainMargin and lowGainDb in dB',
+    crossings: r.crossings, points: at, unit: 'crossover and gainMarginF in Hz. PhaseMargin in degrees. GainMargin and lowGainDb in dB',
   };
 }

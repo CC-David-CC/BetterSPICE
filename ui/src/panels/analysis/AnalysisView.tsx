@@ -1,4 +1,5 @@
 // Analysis view (mode switch): analysis kind bar, run / setup, waveform viewer with panes, cursors, Bode, FFT, OP table.
+import { hotkeyOf } from '@/shell/commands';
 import { analysisOut, popOut, dockBack } from '@/panels/scope/popout';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { openDialog, viewMode, showToast, theme } from '@/state/ui';
@@ -395,7 +396,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
     const m = / · ([^ .]+)\.(\S+) = (\S+)$/.exec(name);
     if (!m) return null;
     const part = root.value.parts.find(p => p.id === m[1]), now = partNum(part?.p?.[m[2]], NaN); // (a text "10k" is 10000, as the engine reads it)
-    return now === Number(m[3]) ? null : `The FFT analysis runs the circuit as it is (${m[1]}.${m[2]} = ${part?.p?.[m[2]] ?? '?'}); set ${m[1]}.${m[2]} to ${m[3]} first for the spectrum of this trace`;
+    return now === Number(m[3]) ? null : `The FFT analysis runs the circuit as it is (${m[1]}.${m[2]} = ${part?.p?.[m[2]] ?? '?'}). Set ${m[1]}.${m[2]} to ${m[3]} first for the spectrum of this trace`;
   };
   const canFft = (name: string) => !!r && ((r.kind === 'tran' && r.waves.series.some(s => s.name === name)) || (r.kind === 'step' && probeNames.has(fftBase(name)) && !stepOff(name)));
   // the panes of the transient plot: which pane each trace is in, and the arrangement as it is now (the automatic layout's
@@ -608,7 +609,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         </ScrollTabs>
         <span class="grow" />
         {analysisProgress.value !== null && <span class="an-meta">Running · {(analysisProgress.value * 100).toFixed(0)} %</span>}
-        <button class="btn2 sm" onClick={() => openDialog('simsetup')}><Icon name="setup" size={16} />Setup <kbd>F6</kbd></button>
+        <button class="btn2 sm" onClick={() => openDialog('simsetup')}><Icon name="setup" size={16} />Setup{hotkeyOf('sim.setup') && <> <kbd>{hotkeyOf('sim.setup')}</kbd></>}</button>
         {analysisBusy.value
           ? <button class="btn2 sm" onClick={cancelAnalysis} title="Stop the running simulation">Cancel</button>
           : <button class="btn2 sm pri" onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button>}
@@ -644,7 +645,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
             {n.why && <div class="dock-meta" data-testid="pre-run-why">Auto step: {n.why.replace(/⁠/g, '')}.</div>}
             <div>Data: {n.signals} signals x {Math.round(n.steps).toLocaleString('en-US')} steps = {fmtBytes(n.allBytes)}.{' '}
               {n.slice != null && !n.desktop
-                ? `Too much for the browser engine. All signals keep the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))}); the probes keep every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}). The desktop app keeps every step.`
+                ? `Too much for the browser engine. All signals keep the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))}). The probes keep every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}). The desktop app keeps every step.`
                 : 'Every signal is kept at every step.'}</div>
             {n.slice != null && n.desktop && n.memFree != null && n.allBytes * MEM_FACTOR > n.memFree && (
               <div class="dock-meta" data-testid="pre-run-memory">This needs about {fmtBytes(n.allBytes * MEM_FACTOR)} of memory while the result comes in, and about {fmtBytes(n.memFree)} is free now. Keep less needs {fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8) + n.steps * Math.max(1, n.probes) * 8)}.</div>
@@ -698,7 +699,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!view} onClick={() => zoomBy(1)}><Icon name="zin" /></button>
         <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!view} onClick={() => zoomBy(-1)}><Icon name="zout" /></button>
         <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => { anCursors.value = !cursors; }}><Icon name="cursor" /></button>
-        {isTran && <button class="tb wide-tb" title="Add a pane below; drag a trace name onto a pane to move it (or right-click it, Move to)" aria-label="Add a pane" disabled={!shown} onClick={() => paneActions.addPane?.()}><Icon name="plus" size={14} />Pane</button>}
+        {isTran && <button class="tb wide-tb" title="Add a pane below. Drag a trace name onto a pane to move it (or right-click it, Move to)" aria-label="Add a pane" disabled={!shown} onClick={() => paneActions.addPane?.()}><Icon name="plus" size={14} />Pane</button>}
         <button class={'tb' + (split ? ' on' : '')} title={custom ? 'A pane that holds volts and amps: one chart per unit' : 'One pane per unit'} aria-label="One pane per unit" aria-pressed={split} onClick={() => { anSplit.value = !split; }}><Icon name="pane" /></button>
         <button class={'tb wide-tb keep-label' + (fitY ? ' on' : '')} title="Zoomed in time: fit the vertical axis to the traces in view, as the live scope does. Off keeps the axis of the whole run. Turning it on also drops a vertical box zoom." aria-label="Fit Y to view" aria-pressed={fitY} disabled={!view} onClick={() => setFitY(!fitY)}>Fit Y</button>
         <button class="tb" title="Fit" aria-label="Fit" onClick={resetZoom}><Icon name="fit" /></button>
@@ -720,7 +721,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           if (!ns.generic.length && !ns.retired.length) return null;
           // (the browser's Simulate is the built-in engine: this plot then has the generic device too)
           const desk = D.isDesktop();
-          return <span class="chip an-livenote" role="note" title={`${ns.generic.length ? `There are no fitted values for the vendor model of ${ns.generic.join(', ')}: the live view runs a generic device there, ${desk ? 'while Simulate runs the vendor model' : 'and so does Simulate in the browser; the desktop app runs the vendor model'}. ` : ''}${ns.retired.length ? `${ns.retired.join(', ')}: the catalog model was retired, see Diagnostics for the reason.` : ''}`}>
+          return <span class="chip an-livenote" role="note" title={`${ns.generic.length ? `There are no fitted values for the vendor model of ${ns.generic.join(', ')}: the live view runs a generic device there, ${desk ? 'while Simulate runs the vendor model' : 'and so does Simulate in the browser. The desktop app runs the vendor model'}. ` : ''}${ns.retired.length ? `${ns.retired.join(', ')}: the catalog model was retired, see Diagnostics for the reason.` : ''}`}>
             {ns.generic.length > 0 && (desk ? <>Simulate uses the vendor model of {ns.generic.join(', ')}; the live view uses a generic one</> : <>Generic device for {ns.generic.join(', ')}: the vendor model runs in the desktop app</>)}
             {ns.generic.length > 0 && ns.retired.length > 0 && ' · '}
             {ns.retired.length > 0 && <>Retired model on {ns.retired.join(', ')}</>}
@@ -753,7 +754,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         </div>); })()}
       {tranReadoutInfo.value && (() => {
         const i = tranReadoutInfo.value;
-        const part = i.netsSaved === i.nets && i.partsSaved === i.parts ? 'every net and part current is in the run' : `the run saved ${i.netsSaved} of ${i.nets} nets and ${i.partsSaved} of ${i.parts} part currents; the rest read –`;
+        const part = i.netsSaved === i.nets && i.partsSaved === i.parts ? 'every net and part current is in the run' : `the run saved ${i.netsSaved} of ${i.nets} nets and ${i.partsSaved} of ${i.parts} part currents. The rest read –`;
         return <div class="an-readout" role="status">Schematic, Measurements and Inspector show this run at <b>{eng(i.t, 's', 5)}</b> ({part}). <button class="linkbtn" onClick={() => { anPlayhead.value = null; }}>Back to live</button></div>;
       })()}
       <div class={'an-body' + (listMode ? ' has-siglist' : '')} onDragStart={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) anDragging.value = true; }} onDragEnd={() => { anDragging.value = false; }} onDrop={() => { anDragging.value = false; }}>

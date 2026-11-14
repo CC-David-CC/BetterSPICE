@@ -69,7 +69,7 @@ export const NGSPICE_FAILURES: Rule[] = [
       return { summary: `ngspice stopped at ${isFinite(t) ? eng(t, 's', 4) : 'an early time'}: timestep too small${w.text}`, parts: d?.parts?.length ? d.parts : w.parts };
     },
     cause: 'Something there changes faster than the solver can follow: an op-amp coming out of saturation, a diode or transistor switching hard, a supply outside a part\'s rating, or a vendor model with an abrupt switch or clamp.',
-    tryThis: 'In Setup (F6) lower the maximum step about ten times and set Integration method to Gear; check that every supply stays inside the parts\' ratings and that the model fits the part (an op-amp, not a comparator).',
+    tryThis: 'In Setup (F6) lower the maximum step about ten times and set Integration method to Gear. Check that every supply stays inside the parts\' ratings and that the model fits the part (an op-amp, not a comparator).',
   },
   {
     test: /singular matrix:?\s*check nodes?\s+([^\s|]+)(?:\s+and\s+([^\s|]+))?/i,
@@ -78,13 +78,13 @@ export const NGSPICE_FAILURES: Rule[] = [
       return { summary: `ngspice could not solve the circuit: singular matrix${w.text.replace(' near ', ' at ')}`, parts: w.parts };
     },
     cause: 'A node has no DC path to ground (only capacitors, a current source, an open switch or an unconnected pin on it), or voltage sources and inductors form a loop.',
-    tryThis: 'Connect the node, or add a large resistor (1 GΩ) from it to ground; check the pins of vendor-model parts (an unmapped pin floats).',
+    tryThis: 'Connect the node, or add a large resistor (1 GΩ) from it to ground. Check the pins of vendor-model parts (an unmapped pin floats).',
   },
   {
     test: /(no convergence in [^|]*|iteration limit reached|operating point could not be simulated|transient op failed|gmin stepping failed[^]*source stepping failed)/i,
     make: () => ({ summary: 'ngspice found no DC operating point', parts: [] }),
     cause: 'The circuit has no DC solution ngspice can reach from 0 V: positive feedback or a latch, a supply outside a model\'s range, a part with an enormous gain, or a pin left open.',
-    tryThis: 'For a transient set Start from initial conditions to yes (Setup, F6); check the supplies and the pin map of vendor models; turn gmin / source stepping back on if Setup turned them off.',
+    tryThis: 'For a transient set Start from initial conditions to yes (Setup, F6). Check the supplies and the pin map of vendor models. Turn gmin / source stepping back on if Setup turned them off.',
   },
   {
     test: /(unable to find definition of model|could not find a valid modelname|unknown subckt|unknown model|subcircuit\s+\S+\s+not found|no such subcircuit|cannot find model)\s*:?\s*([^|]*)/i,
@@ -125,8 +125,8 @@ export function summarizeEngineError(message: string, partIds: string[], diags: 
   const head = (lines[0] ?? message).replace(/^ngspice \(accurate mode\) failed:\s*/i, '');
   return {
     summary: ng ? `ngspice failed: ${head.slice(0, 160)}${head.length > 160 ? '…' : ''}` : head.slice(0, 200) + (head.length > 200 ? '…' : ''),
-    cause: ng ? 'ngspice stopped with a message BetterSPICE does not recognise; the full log says what it was doing.' : '',
-    tryThis: ng ? 'Check the parts the log names; Setup (F6) has the maximum step, integration method and start-from-initial-conditions settings.' : '',
+    cause: ng ? 'ngspice stopped with a message BetterSPICE does not recognise. The full log says what it was doing.' : '',
+    tryThis: ng ? 'Check the parts the log names. Setup (F6) has the maximum step, integration method and start-from-initial-conditions settings.' : '',
     parts: first?.parts ?? [],
     log: lines.length > 1 || message.length > 300 ? lines : null,
     fix: first?.fix && !/^See the message/.test(first.fix) ? first.fix : undefined,

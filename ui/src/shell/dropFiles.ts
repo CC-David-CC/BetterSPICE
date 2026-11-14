@@ -15,7 +15,7 @@ export async function openDroppedFiles(files: File[]) {
   for (const f of files) {
     try {
       if (/\.(bsc|json)$/i.test(f.name)) {
-        if (!openDoc(JSON.parse(await f.text()), f.name, { newTab: true })) throw new Error('not a BetterSPICE circuit; see Diagnostics');
+        if (!openDoc(JSON.parse(await f.text()), f.name, { newTab: true })) throw new Error('not a BetterSPICE circuit. See Diagnostics');
         logActivity('user', `Opened ${f.name} (dropped)`);
       } else if (/\.(bspart|bssym)$/i.test(f.name)) {
         const L = await import('@/editor/userlib');

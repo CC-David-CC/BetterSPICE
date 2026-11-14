@@ -118,7 +118,7 @@ const ch2: Step[] = [
     enter: () => { ensureLoop(); C.tool.value = { kind: 'select' }; },
     tryIt: {
       wait: 'Press {key:tool.label}, click the wire between <b>R1</b> and <b>C1</b>, type a name and press <kbd>Enter</kbd>.',
-      done: 'The net has a name. <kbd>Esc</kbd> leaves the label tool; labels with one name join their nets even without a wire.',
+      done: 'The net has a name. <kbd>Esc</kbd> leaves the label tool. Labels with one name join their nets even without a wire.',
       check: () => { const ok = C.doc.value.labels.length > 0; if (ok && C.tool.peek().kind === 'label') C.tool.value = { kind: 'select' }; return ok; },
       doIt: () => { const r = partOf('res'); if (r) C.applyOps({ op: 'label', name: 'OUT', at: [(r.pins[1][0] + 34) >> 1, 8] }, 'user', { summary: 'Named a net (tour)' }); },
       cues: () => { const r = partOf('res'); return r ? [{ type: 'pin', at: [(r.pins[1][0] + 34) >> 1, 8], label: 'Click this wire' }] : []; },
@@ -158,7 +158,7 @@ const ch3: Step[] = [
     body: '<b>My parts</b> holds the parts and symbols you made or added. <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>N</kbd> opens the <b>Part Wizard</b>, which walks you through building a part from a datasheet; <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>B</kbd> opens the symbol editor.',
     targets: [{ sel: 'aside.lib', pad: 0 }], anchor: { sel: '.lib-h' }, side: 'r' },
   { id: 'p-families', title: 'Keys that open a family',
-    body: 'Some keys pick up the usual part of a whole family: <kbd>Alt</kbd> <kbd>G</kbd> a logic gate, <kbd>H</kbd> a header, <kbd>Y</kbd> a crystal, <kbd>Shift</kbd> <kbd>O</kbd> an optocoupler. The <b>Place</b> menu lists every family with its key; the library has the other variants.',
+    body: 'Some keys pick up the usual part of a whole family: <kbd>Alt</kbd> <kbd>G</kbd> a logic gate, <kbd>H</kbd> a header, <kbd>Y</kbd> a crystal, <kbd>Shift</kbd> <kbd>O</kbd> an optocoupler. The <b>Place</b> menu lists every family with its key. The library has the other variants.',
     ...menuStep('Place', undefined, ['Gates and inverters', 'Crystals', 'Headers, terminals', 'Optocouplers']) },
 ];
 
@@ -233,7 +233,7 @@ const ch4: Step[] = [
       doIt: () => { const b = bat(); if (b) openModelDialog(b.id, 'library'); else void ensureBat().then(() => { const x = bat(); if (x) openModelDialog(x.id, 'library'); }); },
     } },
   { id: 'm-copy', title: 'Edit a copy of a model',
-    body: 'The <b>Model text</b> tab shows the maker\'s own model. <b>Edit a copy of this model</b> reads it into an editor; the copy is kept in your circuit, Simulate (<kbd>F5</kbd>) runs it, and the maker\'s file is never changed.',
+    body: 'The <b>Model text</b> tab shows the maker\'s own model. <b>Edit a copy of this model</b> reads it into an editor. The copy is kept in your circuit, Simulate (<kbd>F5</kbd>) runs it, and the maker\'s file is never changed.',
     allow: { dialog: 'model', keys: true }, targets: [{ sel: '.mdl [role="tab"]', text: 'Model text', pad: 4 }, { sel: '.mdl .md-text-start button', pad: 4 }], anchor: { sel: '.mdl .md-text-start button' }, side: 'b', primary: 1,
     enter: async () => { await ensureBat(); const b = bat(); if (b) openModelDialog(b.id, 'text'); }, leave: closeDialog('model') },
   { id: 'm-quick', title: 'A model from the datasheet',
@@ -263,7 +263,7 @@ const ch5: Step[] = [
     targets: [canvas, { sel: '.insp-panel', pad: 0, live: true }], primary: 1, anchor: { sel: '.insp-panel' }, side: 'b',
     tryIt: { wait: 'Click <b>R1</b>, then type a new <b>Resistance</b> in the inspector or drag its slider.', done: 'R1 changed and the circuit kept running. Watch the scope: the output changes size and arrives later.', check: () => { const r = partOf('res'); return !!r && Math.abs((r.p?.r as number) - 1000) > 1; }, doIt: () => { const r = partOf('res'); if (r) C.applyOps({ op: 'set', id: r.id, key: 'r', value: 2200 }, 'user', { summary: 'Changed R1 (tour)' }); } } },
   { id: 'l-dots', title: 'Colours and current dots',
-    body: 'On the sheet, wire colour is voltage (by default green above ground and red below) and the moving dots are current. <kbd>[</kbd> and <kbd>]</kbd> slow the dots down and speed them up; the speed is for display only and does not change the simulation. <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>K</kbd> swaps to orange and blue.',
+    body: 'On the sheet, wire colour is voltage (by default green above ground and red below) and the moving dots are current. <kbd>[</kbd> and <kbd>]</kbd> slow the dots down and speed them up. The speed is for display only and does not change the simulation. <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>K</kbd> swaps to orange and blue.',
     targets: [{ sel: 'main.canvas', pad: 0 }, { sel: '.speedgrp[aria-label="Current dot speed"]', pad: 3 }], primary: 1, anchor: { sel: '.speedgrp[aria-label="Current dot speed"]' }, side: 'b',
     enter: () => { ensureProbes(); S.play(); } },
 ];
@@ -275,7 +275,7 @@ const ch6: Step[] = [
     targets: [canvas], anchor: { sel: 'main.canvas' }, side: 'r',
     tryIt: {
       wait: 'Press {key:tool.probe}, then click the wire after <b>R1</b>.',
-      done: 'The probe and its trace are there; a probe is saved with the circuit.',
+      done: 'The probe and its trace are there. A probe is saved with the circuit.',
       check: () => { const ok = C.doc.value.probes.length > 0; if (ok && C.tool.peek().kind === 'probe') C.tool.value = { kind: 'select' }; return ok; },
       doIt: () => { const r = partOf('res'); if (r) C.applyOps({ op: 'probe', probe: { label: 'V OUT', kind: 'v', at: [(r.pins[1][0] + 34) >> 1, 8] } }, 'user', { summary: 'Added a probe (tour)' }); },
       cues: () => { const r = partOf('res'); return r ? [{ type: 'pin', at: [(r.pins[1][0] + 34) >> 1, 8], label: 'Click this wire' }] : []; },
@@ -391,9 +391,9 @@ const ch10: Step[] = [
   { id: 'e-image', title: 'Export an image', enter: () => { ensureLoop(); },
     body: 'The schematic goes out as SVG for documents or PNG for slides, in dark or light print colours.',
     allow: { dialog: 'export', keys: true }, targets: [{ sel: '.expimg .dlg-h', pad: 2 }], anchor: { sel: '.expimg .dlg-h' }, side: 'b', leave: closeDialog('export'),
-    tryIt: { wait: 'Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd>.', done: 'The export window. Nothing is written until you press its button; the tour closes it when you go on.', check: () => dialog.value === 'export', doIt: () => { dialog.value = 'export'; } } },
+    tryIt: { wait: 'Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd>.', done: 'The export window. Nothing is written until you press its button. The tour closes it when you go on.', check: () => dialog.value === 'export', doIt: () => { dialog.value = 'export'; } } },
   { id: 'e-import', title: 'Bring in a design',
-    body: '<kbd>Ctrl</kbd> <kbd>I</kbd> imports a KiCad schematic or project, or an EasyEDA Pro file; dropping the file on the window does the same. It opens in a new tab with an <b>Import report</b> that says what was matched to a model and what was not.',
+    body: '<kbd>Ctrl</kbd> <kbd>I</kbd> imports a KiCad schematic or project, or an EasyEDA Pro file. Dropping the file on the window does the same. It opens in a new tab with an <b>Import report</b> that says what was matched to a model and what was not.',
     ...menuStep('File') },
 ];
 

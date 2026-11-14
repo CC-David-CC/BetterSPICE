@@ -25,7 +25,7 @@ export function poolSize(): number {
 
 function spawn(): Worker | null {
   try { return new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module', name: 'betterspice-analysis' }); }
-  catch (e) { console.error('analysis worker could not start; running analyses on the UI thread:', e); broken = true; return null; }
+  catch (e) { console.error('analysis worker could not start. Running analyses on the UI thread:', e); broken = true; return null; }
 }
 
 /** Rejecters of the jobs in flight (cancelPool rejects them). */

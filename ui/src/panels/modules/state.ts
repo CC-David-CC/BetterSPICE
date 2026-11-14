@@ -155,7 +155,7 @@ export const watchedPins = (parent: BscDoc, sheetId: string): BscProbe[] => pare
  *  Returns a sentence for the user. */
 export function watchModule(t: ModuleTarget): string {
   const sh = t.sheet, pins = (sh.pins || []).filter(p => p.dir === 'in' || p.dir === 'out');
-  if (!pins.length) return `${sh.name} has no pin marked input or output yet. Mark them in the pin window first (direction is a label; it does not change the circuit).`;
+  if (!pins.length) return `${sh.name} has no pin marked input or output yet. Mark them in the pin window first (direction is a label, it does not change the circuit).`;
   const todo = pins.filter(p => !probeOfPin(t.parent, sh.id, p.name));
   if (!todo.length) return `Every input and output of ${sh.id} is on the scope already.`;
   // one pane per group: the one that holds the group's probes already, else a new one

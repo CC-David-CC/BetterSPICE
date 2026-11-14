@@ -99,7 +99,7 @@ function partProps(p: TaxPart, label: string) {
   const info = partInfo(p);
   const tool = !!TOOL_ITEMS[p.type];
   const so = info.known && symbolOnly(p);
-  const title = so ? `${label}: symbol only. The engine has no simulation model for it yet; it is drawn and exported but left out of the live simulation.`
+  const title = so ? `${label}: symbol only. The engine has no simulation model for it yet. It is drawn and exported but left out of the live simulation.`
     : tool ? (p.type === 'probe' ? `${label}: starts the probe tool (P). Click a net for its voltage or a two-pin part for its current.` : p.type === 'power' ? (p.variant && p.variant !== 'name' ? `${label}: a power flag that is a voltage source to the main ground. Click to place, then type a name.` : 'Power flag (Shift+G): names a net. Give it a voltage in the Inspector to make it a source.') : 'Starts the net label tool (N)')
     : info.known ? `Place ${label}` : `${label}: planned, not in the editor yet`;
   return { info, so, title, cls: (info.known || tool ? '' : ' planned') + (so ? ' symonly' : ''), handlers: { onClick: () => placePart(p), ...(tool ? {} : dragFrom(partItem(p))) } };

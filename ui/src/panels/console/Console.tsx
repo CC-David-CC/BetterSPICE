@@ -146,7 +146,7 @@ export function Console() {
       </div>
       <div class="con-body">
         {!lines.length
-          ? <div class="empty pad">{ids.length ? 'Console is empty. Text the MCU sends to a USB-UART bridge appears here; type below to send text to it.' : 'Console is empty. log("…") calls in ctrl block code, MCU print lines, text received by a USB-UART bridge and script errors appear here.'}</div>
+          ? <div class="empty pad">{ids.length ? 'Console is empty. Text the MCU sends to a USB-UART bridge appears here. Type below to send text to it.' : 'Console is empty. log("…") calls in ctrl block code, MCU print lines, text received by a USB-UART bridge and script errors appear here.'}</div>
           : !shown.length
             ? <div class="empty pad">No lines match. <button class="linkbtn" onClick={() => { conFilter.value = FILTER_ALL; }}>Show everything</button></div>
             : <VirtualList items={shown} rowHeight={22} class="console" label="Console" stickToEnd={conFollow.value} endTick={conEndTick.value} focusIndex={conSel.value}

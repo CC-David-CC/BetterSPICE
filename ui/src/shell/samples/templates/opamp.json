@@ -29,7 +29,7 @@
       "group": "Electrical",
       "range": [20, 200],
       "conditions": ["rl", "vs"],
-      "datasheet_hint": "Electrical Characteristics, row \"Large-Signal Voltage Gain\" (A_VD or A_OL); convert V/mV to dB: 20·log10(V/mV × 1000)."
+      "datasheet_hint": "Electrical Characteristics, row \"Large-Signal Voltage Gain\" (A_VD or A_OL). Convert V/mV to dB: 20·log10(V/mV × 1000)."
     },
     {
       "key": "gbw",
@@ -96,7 +96,7 @@
       "required": false,
       "group": "Electrical",
       "range": [0, 0.1],
-      "datasheet_hint": "Electrical Characteristics, row \"Supply Current\" (no load); divide by the number of amplifiers if the row says \"all amplifiers\"."
+      "datasheet_hint": "Electrical Characteristics, row \"Supply Current\" (no load). Divide by the number of amplifiers if the row says \"all amplifiers\"."
     },
     {
       "key": "vout_swing_headroom",
@@ -130,7 +130,7 @@
       "required": false,
       "group": "Electrical",
       "range": [0, 10000],
-      "datasheet_hint": "Row \"Open-Loop Output Impedance\" or the Z_O vs frequency graph at low frequency; often absent (use 50 to 100 Ω)."
+      "datasheet_hint": "Row \"Open-Loop Output Impedance\" or the Z_O vs frequency graph at low frequency. Often absent (use 50 to 100 Ω)."
     },
     {
       "key": "isc",
@@ -209,7 +209,7 @@
       "required": false,
       "group": "Thermal",
       "range": [0.1, 2000],
-      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA). Note the PCB it is quoted on (JEDEC 1s or 2s2p)."
     },
     {
       "key": "theta_jc",
@@ -254,7 +254,7 @@
       "required": false,
       "group": "Package",
       "range": [1, 2000],
-      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2. Count every terminal including the exposed pad."
     }
   ],
   "curves": [

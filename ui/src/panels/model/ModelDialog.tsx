@@ -138,7 +138,7 @@ export async function placementOf(m: Model): Promise<{ type: string; variant?: s
     type = 'subckt'; variant = undefined;
     params = { ...modelParams({ type, p: {} }, m), pinout: icPinout(pins), title: m.mpn };
     delete params.pinmap;
-    notes.push(`The live-view ${fit!.type} has no pin for ${dropped.join(', ')}, so ${m.mpn} is placed with its own ${pins.length} pins; the live view leaves it out and ${simulateRuns(m, false)}`);
+    notes.push(`The live-view ${fit!.type} has no pin for ${dropped.join(', ')}, so ${m.mpn} is placed with its own ${pins.length} pins. The live view leaves it out and ${simulateRuns(m, false)}`);
   } else if (isSub && !fitted && eq) {
     // a stored equivalent (capacitor / inductor / resistor / diode fitted to the vendor model, bspice models equiv): the
     // box keeps the subcircuit's own pins and runs as that engine part in the live view; Simulate runs the vendor model
@@ -565,7 +565,7 @@ export function ModelDialog() {
           {curTab === 'advanced' && <AdvancedTab part={part} />}
           {curTab === 'text' && <ModelTextTab part={part} />}
         </div>
-        <div class="dlg-f"><span>{curTab === 'advanced' ? 'The inspector shows the main fields; every value here is the same one, so switching never loses anything.' : 'Basic fields stay in the inspector; every tier maps onto the same model, so switching never loses values.'}</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Done</button></div>
+        <div class="dlg-f"><span>{curTab === 'advanced' ? 'The inspector shows the main fields. Every value here is the same one, so switching never loses anything.' : 'Basic fields stay in the inspector. Every tier maps onto the same model, so switching never loses values.'}</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Done</button></div>
       </div>
     </div>
   );

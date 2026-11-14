@@ -39,7 +39,7 @@
       "required": true,
       "group": "Electrical",
       "range": [0.0001, 1000],
-      "datasheet_hint": "Product table \"Output Current\" (continuous; module ratings often need airflow, read the derating curve)."
+      "datasheet_hint": "Product table \"Output Current\" (continuous, module ratings often need airflow, read the derating curve)."
     },
     {
       "key": "eff",
@@ -51,7 +51,7 @@
       "group": "Electrical",
       "range": [0.05, 1],
       "conditions": ["vin", "iout"],
-      "datasheet_hint": "Graph \"Efficiency vs Output Current\" at your V_IN / V_OUT, read at your load; store 0.9 for 90 %."
+      "datasheet_hint": "Graph \"Efficiency vs Output Current\" at your V_IN / V_OUT, read at your load. Store 0.9 for 90 %."
     },
     {
       "key": "fsw",
@@ -74,7 +74,7 @@
       "group": "Noise and ripple",
       "range": [0, 100],
       "conditions": ["iout"],
-      "datasheet_hint": "Module: specification \"Output Ripple\" (mVpp, 20 MHz bandwidth); IC: the steady-state switching waveform in Typical Characteristics."
+      "datasheet_hint": "Module: specification \"Output Ripple\" (mVpp, 20 MHz bandwidth). IC: the steady-state switching waveform in Typical Characteristics."
     },
     {
       "key": "ilim",
@@ -129,7 +129,7 @@
       "required": false,
       "group": "Electrical",
       "range": [0, 1],
-      "datasheet_hint": "Module: BOM or schematic; IC: Application Information \"Inductor Selection\" table."
+      "datasheet_hint": "Module: BOM or schematic. IC: Application Information \"Inductor Selection\" table."
     },
     {
       "key": "theta_ja",
@@ -140,7 +140,7 @@
       "required": false,
       "group": "Thermal",
       "range": [0.1, 2000],
-      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA). Note the PCB it is quoted on (JEDEC 1s or 2s2p)."
     },
     {
       "key": "theta_jc",
@@ -185,7 +185,7 @@
       "required": false,
       "group": "Package",
       "range": [1, 2000],
-      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2. Count every terminal including the exposed pad."
     }
   ],
   "curves": [

@@ -91,7 +91,7 @@ export async function importFile(src: File | ImportSource, options: ImportOption
   } else {
     if (!wasmAvailable()) throw fail(name, 'the importer needs the WebAssembly engine, which is not built in this page. Run scripts/build-wasm (or npm run dev, which builds it).');
     const m = await loadWasmModule();
-    if (typeof m.importFile !== 'function') throw fail(name, 'this WebAssembly build has no importFile; rebuild it with scripts/build-wasm.');
+    if (typeof m.importFile !== 'function') throw fail(name, 'this WebAssembly build has no importFile. Rebuild it with scripts/build-wasm.');
     const bytes = await bytesOf(src);
     try {
       raw = m.importFile(bytes, name, JSON.stringify(options));

@@ -74,10 +74,7 @@ export function parseCurveText(text: string, spec: CurveSpec): { pts: Pts; bad: 
   const pts: Pts = [];
   let bad: string | null = null;
   let firstData = true;
-  text.split(/\r?\n/).forEach((line, i) => {
-    // a tab separates the columns of a spreadsheet or datasheet paste (a cell may hold "5 V"); else commas, semicolons or spaces
-    const f = line.trim().split(line.includes('\t') ? /\s*[\t;,]\s*/ : /[;,\s]+/).filter(Boolean);
-    if (!f.length) return;
+  const row = (f: string[], i: number, line: string) => {
     const x = readCell(f[0], spec.x), y = f.length === 2 ? readCell(f[1], spec.y) : NaN;
     if (isFinite(x) && isFinite(y)) {
       const why = pointProblem([x, y], spec);
@@ -88,6 +85,17 @@ export function parseCurveText(text: string, spec: CurveSpec): { pts: Pts; bad: 
       // a header such as "Vdc  C/C0": skipped (once, before the first number)
       firstData = false;
     } else bad ??= `Line ${i + 1}: "${line.trim()}" is not two numbers (${spec.x.label.toLowerCase()} and ${spec.y.label.toLowerCase()}). Nothing was changed.`;
+  };
+  text.split(/\r?\n/).forEach((line, i) => {
+    // a line of "x y, x y, x y" (the examples under the editor) is several points; "x, y" is one
+    if (!line.includes('\t') && line.includes(',')) {
+      const chunks = line.split(',').map(c => c.trim().split(/\s+/).filter(Boolean)).filter(c => c.length);
+      if (chunks.length > 1 && chunks.every(c => c.length === 2)) { chunks.forEach(c => row(c, i, line)); return; }
+    }
+    // a tab separates the columns of a spreadsheet or datasheet paste (a cell may hold "5 V"); else commas, semicolons or spaces
+    const f = line.trim().split(line.includes('\t') ? /\s*[\t;,]\s*/ : /[;,\s]+/).filter(Boolean);
+    if (!f.length) return;
+    row(f, i, line);
   });
   return { pts: bad ? [] : sortPts(pts), bad };
 }

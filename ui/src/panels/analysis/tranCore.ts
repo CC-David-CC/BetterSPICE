@@ -146,7 +146,7 @@ function rustTran(m: any, job: TranJob, tick?: (p: number) => unknown): TranOut 
     const af = a0 < 0 ? r!.allT.length : a0;
     const slice = stop / slices;
     thin = { allT: r!.allT.slice(af), all: r!.all.map(s => ({ ...s, values: s.values.slice(af) })),
-      note: `All signals: ${r!.all.length} signals kept as the lowest and highest value in each ${fmtTime(slice)} (memory); the probes at every step.` };
+      note: `All signals: ${r!.all.length} signals kept as the lowest and highest value in each ${fmtTime(slice)} (memory). The probes at every step.` };
   }
   return {
     t,
@@ -194,10 +194,10 @@ export async function runTran(job: TranJob, tick?: (progress: number) => void | 
   const eng = new JsEngine();
   const ld = eng.load(d);
   const errs = ld.filter(x => x.severity === 'error');
-  if (errs.length || !eng.runnable()) throw new TranError(errs[0]?.message ?? 'The circuit cannot be simulated; see Diagnostics.');
+  if (errs.length || !eng.runnable()) throw new TranError(errs[0]?.message ?? 'The circuit cannot be simulated. See Diagnostics.');
   // a part the JS engine has no model for is left open: the waveforms would be silently wrong
   const open = ld.find(x => x.code === 'E_MODEL' && /has no model/.test(x.message));
-  if (open) throw new TranError(`${open.message.replace(/; (it is|they are) left open\.?$/, '')}, so this transient would be wrong. The WASM engine is not loaded (ui/src/engine/wasm/pkg missing or out of date); rebuild it with scripts/build-wasm.ps1.`);
+  if (open) throw new TranError(`${open.message.replace(/, (it is|they are) left open\.?$/, '')}, so this transient would be wrong. The WASM engine is not loaded (ui/src/engine/wasm/pkg missing or out of date). Rebuild it with scripts/build-wasm.ps1.`);
   const probes = plotted(d, extra, only);
   const steps = Math.ceil((stop - start) / eng.dt()) + 2;
   // the sample buffers hold at most 4 M points; running on past that would only burn time with nothing recorded
@@ -213,7 +213,7 @@ export async function runTran(job: TranJob, tick?: (progress: number) => void | 
     const rep = eng.advance(eng.dt(), 50);
     const bad = rep.diags.find(x => x.severity === 'error');
     if (bad) throw new TranError(bad.message);
-    if (rep.halted) throw new TranError('The engine halted; see Diagnostics.');
+    if (rep.halted) throw new TranError('The engine halted. See Diagnostics.');
     rec();
     if (tick && performance.now() - last > 30) { const w = tick(eng.frame().t / stop); if (w) await w; last = performance.now(); }
   }

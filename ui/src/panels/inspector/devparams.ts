@@ -271,7 +271,7 @@ const fuseBlows = variantIs('veryfast', 'fast', 'slow', 'breaker');
 const fuseHot = variantIs('thermal', 'thermostat');
 const FUSE: ParamDef[] = [
   P('irated', 'Rated current', 'A', 1, { main: true, min: 0.05, max: 100, when: (p: Part) => !fuseLegacy(p) && !fuseHot(p) }),
-  P('itrip', 'Trip current', 'A', 1, { min: 0.01, max: 100, when: (p: Part) => !fuseHot(p), note: 'Very fast / fast / slow / breaker: the least current that ever blows it (minimum fusing current; default 1.6 × rated very fast, 1.9 × fast and slow, 1.3 × breaker). A plain fuse opens at once above it.' }),
+  P('itrip', 'Trip current', 'A', 1, { min: 0.01, max: 100, when: (p: Part) => !fuseHot(p), note: 'Very fast / fast / slow / breaker: the least current that ever blows it (minimum fusing current, default 1.6 × rated very fast, 1.9 × fast and slow, 1.3 × breaker). A plain fuse opens at once above it.' }),
   P('i2t', 'Melting I²t', 'A²s', 0.7, { when: fuseBlows }), P('imag', 'Instant trip current', 'A', 10, { when: variantIs('breaker') }),
   P('r', 'Cold resistance', 'Ω', 0.1), P('r_hot', 'Hot / cold resistance', '', 4, { when: (p: Part) => !fuseLegacy(p) }), P('vrated', 'Rated voltage', 'V', 250, { when: (p: Part) => !fuseLegacy(p) }),
   P('t_open', 'Opening temperature', '°C', 98, { when: fuseHot }), P('t_close', 'Closing temperature', '°C', 83, { when: variantIs('thermostat') }), P('t_amb', 'Ambient temperature', '°C', 25, { when: fuseHot }),

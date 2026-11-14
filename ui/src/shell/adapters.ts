@@ -326,7 +326,7 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
  *  pool. Errors carry the engine's message and fix. */
 async function loopGain(params: Params, d: Doc): Promise<AnalysisResult> {
   const desk = D.isDesktop();
-  if (!desk && !wasmAvailable()) throw new Error('The loop-gain analysis needs the WASM engine (ui/src/engine/wasm/pkg); rebuild it with scripts/build-wasm.ps1.');
+  if (!desk && !wasmAvailable()) throw new Error('The loop-gain analysis needs the WASM engine (ui/src/engine/wasm/pkg). Rebuild it with scripts/build-wasm.ps1.');
   const json = JSON.stringify(d);
   try {
     return await runLoop(params, json, (call, args) => runCall(call, args), desk ? (k, args) => D.simulate(json, k, args) : null);
@@ -341,7 +341,7 @@ async function loopGain(params: Params, d: Doc): Promise<AnalysisResult> {
  *  live in the vendor subcircuits), else bs-engine in the WASM pool. Errors carry the engine's message and fix. */
 async function noisePz(kind: 'noise' | 'pz', params: Params, d: Doc): Promise<AnalysisResult> {
   const desk = D.isDesktop();
-  if (!desk && !wasmAvailable()) throw new Error('The noise and pole-zero analyses need the WASM engine (ui/src/engine/wasm/pkg); rebuild it with scripts/build-wasm.ps1.');
+  if (!desk && !wasmAvailable()) throw new Error('The noise and pole-zero analyses need the WASM engine (ui/src/engine/wasm/pkg). Rebuild it with scripts/build-wasm.ps1.');
   const json = JSON.stringify(d);
   const words = (ds: { message: string; fix?: string }[]) => ds[0] ? `${ds[0].message}${ds[0].fix ? ' ' + ds[0].fix : ''}` : 'The engine failed.';
   try {
@@ -409,7 +409,7 @@ async function builtInAnalysis(kind: AnalysisKind, params: Params, tran: Params,
       const r = await withProbes(await engineOp(d), d, extra, params);
       // bs-engine always uses its own convergence aids
       const off = [params.gmin === 'off' ? 'gmin stepping' : '', params.srcStep === 'off' ? 'source stepping' : ''].filter(Boolean);
-      return off.length ? { ...r, note: `Turning ${off.join(' and ')} off applies to accurate-mode (ngspice) runs only; the built-in engine uses them when it needs to.` } : r;
+      return off.length ? { ...r, note: `Turning ${off.join(' and ')} off applies to accurate-mode (ngspice) runs only. The built-in engine uses them when it needs to.` } : r;
     }
     case 'step':
       if (params.base === 'ac' || params.base === 'dc') return stepSweep(params.base, d, params, probes, opts.sweep ?? {});
@@ -549,7 +549,7 @@ function withSetupNote(r: AnalysisResult, kind: AnalysisKind, p: Params): Analys
   if (kind !== 'tran' || r.ngspice) return r;
   const m = (p.method || 'trap').toLowerCase(), uic = (p.uic || 'no').toLowerCase() === 'yes';
   if (m === 'trap' && !uic) return r;
-  return { ...r, note: (r.note ? r.note + ' ' : '') + `${m !== 'trap' ? `Integration method "${m}"` : ''}${m !== 'trap' && uic ? ' and ' : ''}${uic ? '"Start from initial conditions"' : ''} ${m !== 'trap' && uic ? 'apply' : 'applies'} to accurate-mode (ngspice) runs only; the built-in engine uses trapezoidal with backward-Euler restarts and starts from capacitor / inductor ic values when the circuit sets them.` };
+  return { ...r, note: (r.note ? r.note + ' ' : '') + `${m !== 'trap' ? `Integration method "${m}"` : ''}${m !== 'trap' && uic ? ' and ' : ''}${uic ? '"Start from initial conditions"' : ''} ${m !== 'trap' && uic ? 'apply' : 'applies'} to accurate-mode (ngspice) runs only. The built-in engine uses trapezoidal with backward-Euler restarts and starts from capacitor / inductor ic values when the circuit sets them.` };
 }
 
 /** Parameter step over an AC or DC sweep (the sweep's own setup): every probe once per value. */
@@ -562,7 +562,7 @@ async function stepSweep(base: 'ac' | 'dc', d: Doc, p: Params, probes: BscProbe[
       analysisProgress.value = k / values.length;
       const dv = withParam(d, id, key, values[k]);
       const r = await sweepOnce(base, sweep, dv, probes);
-      if (!r) throw new Error('A parameter step over an AC / DC sweep needs the WASM engine (ui/src/engine/wasm/pkg); rebuild it with scripts/build-wasm.ps1.');
+      if (!r) throw new Error('A parameter step over an AC / DC sweep needs the WASM engine (ui/src/engine/wasm/pkg). Rebuild it with scripts/build-wasm.ps1.');
       runs.push(await withProbes(r, dv, probes, sweep));
     }
   } finally { analysisProgress.value = null; }
@@ -673,7 +673,7 @@ async function netMapOf(d: Doc): Promise<NetMap | null> {
   if (netMaps.has(d)) return netMaps.get(d)!;
   let map: NetMap | null = null;
   try { const m = await loadWasmModule(); map = typeof m.netMap === 'function' ? m.netMap(JSON.stringify(d)) : null; }
-  catch (e) { map = null; showToast(`The engine could not map the circuit's nets (${(e as Error)?.message || e}); probes on nets show as not in this run.`, 6000); }
+  catch (e) { map = null; showToast(`The engine could not map the circuit's nets (${(e as Error)?.message || e}). Probes on nets show as not in this run.`, 6000); }
   netMaps.set(d, map);
   return map;
 }
@@ -695,9 +695,9 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[
   if (want && !named) throw new Error(`There is no part ${want} in this circuit to ${kind === 'ac' ? 'drive the AC sweep' : 'sweep'}; sources: ${sources.map(x => x.id).join(', ') || 'none'}. Fix the source in the setup (F6).`);
   // the engine sweeps independent sources only (a battery model has no settable DC value)
   const sweepable = sources.filter(x => x.type !== 'battery');
-  if (kind === 'dc' && named?.type === 'battery') throw new Error(`${named.id} is a battery, which the DC sweep cannot step; sweep a DC voltage or current source (vdc, idc) instead${sweepable.length ? ` (${sweepable.map(x => x.id).join(', ')})` : ''}.`);
+  if (kind === 'dc' && named?.type === 'battery') throw new Error(`${named.id} is a battery, which the DC sweep cannot step. Sweep a DC voltage or current source (vdc, idc) instead${sweepable.length ? ` (${sweepable.map(x => x.id).join(', ')})` : ''}.`);
   const src = named?.id ?? (kind === 'dc' ? sweepable.find(x => x.type === 'vdc' || x.type === 'idc') ?? sweepable[0] : sources[0])?.id;
-  if (!src) throw new Error(`The circuit has no source to ${kind === 'ac' ? 'drive the AC sweep' : 'sweep'}${kind === 'dc' && sources.length ? ' (a battery cannot be stepped; use a vdc / idc source)' : ''}; add one or name it in the setup.`);
+  if (!src) throw new Error(`The circuit has no source to ${kind === 'ac' ? 'drive the AC sweep' : 'sweep'}${kind === 'dc' && sources.length ? ' (a battery cannot be stepped, use a vdc / idc source)' : ''}. Add one or name it in the setup.`);
   const json = JSON.stringify(d);
   // points x signals past the budget: the engine keeps only the probed series (and the Output node)
   let names: string[] | undefined;
@@ -728,7 +728,7 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[
   const warn = warningNote(r.diags);
   if (kind === 'ac') return { kind, elapsedMs: ms, ...(warn ? { note: warn } : {}), bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? s.magDb ?? []), phaseDeg: unwrapDeg(Float64Array.from(s.phase_deg ?? s.phaseDeg ?? [])) })) } };
   const unit = d.parts.find(x => x.id === src)?.type.startsWith('i') ? 'A' : 'V';
-  const note = joinNotes(names ? `All signals skipped: this sweep would hold every net and current at ${Math.round(Math.abs((n(p.stop, 12) - n(p.start, 0)) / n(p.step, 0.01)) + 1).toLocaleString('en-US')} points; only the probes were kept.` : undefined, warn);
+  const note = joinNotes(names ? `All signals skipped: this sweep would hold every net and current at ${Math.round(Math.abs((n(p.stop, 12) - n(p.start, 0)) / n(p.step, 0.01)) + 1).toLocaleString('en-US')} points. Only the probes were kept.` : undefined, warn);
   return { kind, elapsedMs: ms, ...(note ? { note } : {}), waves: { t: Float64Array.from(r.t ?? []), xUnit: unit, series: (r.series ?? []).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } };
 }
 

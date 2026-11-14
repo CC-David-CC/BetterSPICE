@@ -154,7 +154,7 @@ function opValue(m: MeasureDef, sigs: Sig[]): number {
       const p = exprSeries(m.signal, sigs, 2, true), q = exprSeries(m.signal2, sigs, 2, true);
       return ratioPct(p[0], q[0]);
     }
-    default: throw new Fail(`${m.kind} needs a transient result; an operating point has no waveform.`);
+    default: throw new Fail(`${m.kind} needs a transient result. An operating point has no waveform.`);
   }
 }
 

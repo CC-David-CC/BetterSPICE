@@ -61,7 +61,7 @@ async function exportNetlist() {
     }
     const { text, left } = deck !== null ? { text: deck, left: [] as string[] } : await exportSpiceNetlist(d);
     const skipped = notExported(text);
-    const out = skipped.length ? ` · not in the netlist: ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? ` and ${skipped.length - 6} more` : ''} (${D.isDesktop() ? 'no ngspice form' : 'the desktop app writes vendor models; this browser cannot read them'})` : '';
+    const out = skipped.length ? ` · not in the netlist: ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? ` and ${skipped.length - 6} more` : ''} (${D.isDesktop() ? 'no ngspice form' : 'the desktop app writes vendor models, this browser cannot read them'})` : '';
     const long = gone || out ? 9000 : undefined;
     if (D.isDesktop()) {
       const path = await D.saveFile(text, null, name, [{ name: 'SPICE netlist', extensions: ['cir', 'sp', 'net'] }]);
@@ -227,6 +227,7 @@ export function registerCoreCommands() {
     { id: 'tool.power3v3', label: 'Power: +3.3V (rail flag, voltage source)', scope: 'editor', menuPath: 'Place/Power: +3.3V', group: 0, run: () => C.startPower('+3.3V', 'bar', 3.3) },
     { id: 'tool.power12', label: 'Power: +12V (rail flag, voltage source)', scope: 'editor', menuPath: 'Place/Power: +12V', group: 0, run: () => C.startPower('+12V', 'bar', 12) },
     { id: 'tool.powerm12', label: 'Power: -12V (rail flag, voltage source)', scope: 'editor', menuPath: 'Place/Power: -12V', group: 0, run: () => C.startPower('-12V', 'bar', -12) },
+    { id: 'tool.powerm5', label: 'Power: -5V (rail flag, voltage source)', scope: 'editor', menuPath: 'Place/Power: -5V', group: 0, run: () => C.startPower('-5V', 'bar', -5) },
     { id: 'tool.gnd', label: 'Ground', hotkey: 'G', scope: 'editor', menuPath: 'Place/Ground', group: 0, run: place('gnd') },
     { id: 'tool.probe', label: 'Probe', hotkey: 'P', scope: 'editor', menuPath: 'Place/Probe', group: 0, run: () => { C.probeMeter.value = false; tool('probe')(); }, checked: () => activeTool.value === 'probe' && !C.probeMeter.value },
     { id: 'tool.meter', label: 'Meter probe (shows its value on the schematic)', hotkey: 'Shift+P', scope: 'editor', menuPath: 'Place/Meter probe', group: 0, run: () => { C.probeMeter.value = true; tool('probe')(); }, checked: () => activeTool.value === 'probe' && C.probeMeter.value },

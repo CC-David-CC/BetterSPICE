@@ -98,7 +98,7 @@ export function LutTable({ part }: { part: Part }) {
   const t = jsonOf(part, 'table');
   const rows = (Array.isArray(t) ? t : []).map(q => (Array.isArray(q) ? [Number(q[0]), Number(q[1])] : [NaN, NaN])).filter(q => isFinite(q[0]) && isFinite(q[1]));
   return <NumTable title="Table" cols={['In (V)', 'Out (V)']} rows={rows.length ? rows : [[0, 0], [1, 1]]} min={2} aria={`${part.id} lookup table`}
-    onChange={r => setParam(part.id, 'table', [...r].sort((a, b) => a[0] - b[0]))} hint="Inputs sort themselves; outside the table the end values hold." />;
+    onChange={r => setParam(part.id, 'table', [...r].sort((a, b) => a[0] - b[0]))} hint="Inputs sort themselves. Outside the table the end values hold." />;
 }
 
 /* ------------------------------------------------------------ fsm */

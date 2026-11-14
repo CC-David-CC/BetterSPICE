@@ -120,7 +120,7 @@
       "required": false,
       "group": "Thermal",
       "range": [0.1, 2000],
-      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA); note the PCB it is quoted on (JEDEC 1s or 2s2p)."
+      "datasheet_hint": "Thermal Characteristics / Thermal Information table, row \"Junction-to-Ambient\" (R_θJA). Note the PCB it is quoted on (JEDEC 1s or 2s2p)."
     },
     {
       "key": "theta_jc",
@@ -165,7 +165,7 @@
       "required": false,
       "group": "Package",
       "range": [1, 2000],
-      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2. Count every terminal including the exposed pad."
     }
   ],
   "curves": [

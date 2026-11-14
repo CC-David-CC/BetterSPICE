@@ -49,6 +49,6 @@ export function figureText(f: Figure): string {
 /** Short sentence for a tooltip: the first figure, and how many more. */
 export function mismatchSentence(r: Mismatch): string {
   const more = r.figures.length - 1;
-  return `Differs from the ${r.datasheet.vendor} datasheet: ${figureText(r.figures[0])}${more > 0 ? ` (and ${more} more point${more > 1 ? 's' : ''})` : ''}. The model is the vendor's; the sheet is ${r.datasheet.document}, ${r.datasheet.rev}.`;
+  return `Differs from the ${r.datasheet.vendor} datasheet: ${figureText(r.figures[0])}${more > 0 ? ` (and ${more} more point${more > 1 ? 's' : ''})` : ''}. The model is the vendor's. The sheet is ${r.datasheet.document}, ${r.datasheet.rev}.`;
 }
 export const MARK_TEXT = '≠ datasheet';

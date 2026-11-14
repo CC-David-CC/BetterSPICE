@@ -97,7 +97,7 @@ export async function runNoisePz(kind: 'noise' | 'pz', p: Params, d: { parts: { 
   const sources = d.parts.filter(x => /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/.test(x.type));
   const want = (p.source ?? '').trim();
   const named = want ? d.parts.find(x => x.id === want) ?? d.parts.find(x => x.id.toLowerCase() === want.toLowerCase()) : sources[0];
-  if (!named) throw new Error(want ? `There is no part ${want} in this circuit for the input source; sources: ${sources.map(x => x.id).join(', ') || 'none'}. Fix it in the setup (F6).` : 'The circuit has no voltage or current source for the input; add one or name it in the setup (F6).');
+  if (!named) throw new Error(want ? `There is no part ${want} in this circuit for the input source. Sources: ${sources.map(x => x.id).join(', ') || 'none'}. Fix it in the setup (F6).` : 'The circuit has no voltage or current source for the input. Add one or name it in the setup (F6).');
   const f1 = n(p.fStart, 1), f2 = n(p.fStop, 1e6), ppd = Math.max(1, Math.round(n(p.ppd, 20)));
   const r = native
     ? await native(kind, kind === 'noise' ? { output: out, source: named.id, fStart: f1, fStop: f2, ptsPerDec: ppd } : { output: out, source: named.id })

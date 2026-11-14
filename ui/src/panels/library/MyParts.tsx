@@ -19,7 +19,7 @@ export async function openSymbolEditorFor(it?: UserPart) {
 export function placeLibraryItem(it: UserPart) {
   if (it.error) { showToast(it.error); return; }
   activeTool.value = 'place';
-  if (!placeUserPart(it.id)) { activeTool.value = 'select'; showToast(`${it.name} cannot be placed; see Diagnostics`); }
+  if (!placeUserPart(it.id)) { activeTool.value = 'select'; showToast(`${it.name} cannot be placed. See Diagnostics`); }
 }
 
 function ItemRow({ it }: { it: UserPart }) {

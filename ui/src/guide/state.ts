@@ -75,7 +75,7 @@ export function setGuidePlace(p: GuidePlace) {
     if (out) { out.win.focus(); return; }
     guideFloat.value = false;
     if (dockExtra.peek() === 'guide') dockExtra.value = 'none';
-    if (popOut('guide', [], 'BetterSPICE · User guide') === null) { guideFloat.value = true; showToast('The guide window could not be opened; it stays in the main window.'); }
+    if (popOut('guide', [], 'BetterSPICE · User guide') === null) { guideFloat.value = true; showToast('The guide window could not be opened. It stays in the main window.'); }
     return;
   }
   if (out) dockBack(out.id);

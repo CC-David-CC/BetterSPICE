@@ -61,7 +61,7 @@ installGuideKeys();
 // theme attributes change synchronously, before any canvas redraws
 effect(() => { document.documentElement.dataset.ground = theme.value; document.documentElement.dataset.vcolor = voltageColours.value; });
 // window / taskbar title: the open file and an unsaved-changes dot (the desktop window follows document.title)
-effect(() => { document.title = `${docTitle.value}${docSaved.value ? '' : ' •'} — BetterSPICE`; });
+effect(() => { document.title = `${docTitle.value}${docSaved.value ? '' : ' •'} - BetterSPICE`; });
 installTestHooks();
 registerTaxonomyHotkeys();
 registerManual().catch(e => console.warn('Help > User manual not offered', e));

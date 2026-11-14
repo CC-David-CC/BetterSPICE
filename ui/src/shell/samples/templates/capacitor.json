@@ -39,7 +39,7 @@
       "required": false,
       "group": "Electrical",
       "range": [0.5, 100000],
-      "datasheet_hint": "Ratings table, column \"Rated Voltage\" (WV or V_R); do not use the surge voltage."
+      "datasheet_hint": "Ratings table, column \"Rated Voltage\" (WV or V_R). Do not use the surge voltage."
     },
     {
       "key": "esr",
@@ -63,7 +63,7 @@
       "group": "Electrical",
       "range": [0, 1000],
       "conditions": ["f", "ta"],
-      "datasheet_hint": "Standard Ratings table, column \"Rated Ripple Current\" (mA rms) at 105 °C, 100 kHz; apply the frequency multiplier table for other frequencies."
+      "datasheet_hint": "Standard Ratings table, column \"Rated Ripple Current\" (mA rms) at 105 °C, 100 kHz. Apply the frequency multiplier table for other frequencies."
     },
     {
       "key": "leakage",
@@ -118,7 +118,7 @@
       "required": false,
       "group": "Package",
       "range": [1, 2000],
-      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2; count every terminal including the exposed pad."
+      "datasheet_hint": "Package / Pin Configuration drawing on page 1 or 2. Count every terminal including the exposed pad."
     }
   ],
   "curves": []

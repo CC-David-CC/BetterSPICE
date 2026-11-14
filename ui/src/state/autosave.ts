@@ -55,7 +55,7 @@ export function recoverAutosave(): number {
     n++;
   }
   if (failed.length) { try { localStorage.setItem(AUTOSAVE_FAILED_KEY, JSON.stringify({ time: saved.time, docs: failed } satisfies Saved)); } catch { /* storage unavailable */ } }
-  const lost = failed.length ? ` ${failed.map(d => d.title).join(', ')} could not be reopened; the copy is kept in browser storage under "${AUTOSAVE_FAILED_KEY}".` : '';
+  const lost = failed.length ? ` ${failed.map(d => d.title).join(', ')} could not be reopened. The copy is kept in browser storage under "${AUTOSAVE_FAILED_KEY}".` : '';
   if (n) showToast(`Recovered ${n} unsaved circuit${n > 1 ? 's' : ''} from ${when}. Save to keep ${n > 1 ? 'them' : 'it'}.${lost}`, 9000);
   else if (lost) showToast(`An autosaved circuit from ${when} could not be reopened:${lost}`, 10000);
   autosaveNow();
@@ -79,7 +79,7 @@ export function installAutosave(opts: { recover?: boolean; desktop?: boolean; se
     import('@tauri-apps/api/core')
       .then(({ invoke }) => invoke<boolean>('take_autosave_discarded'))
       .then(d => { discarded = !!d; if (discarded) { try { localStorage.removeItem(AUTOSAVE_KEY); } catch { /* storage unavailable */ } } })
-      .catch(e => console.warn('take_autosave_discarded failed; recovering the autosave copy', e))
+      .catch(e => console.warn('take_autosave_discarded failed. Recovering the autosave copy', e))
       .finally(() => { void start(); });
   } else void start();
   if (!opts.desktop) {

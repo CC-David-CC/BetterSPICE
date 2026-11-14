@@ -265,7 +265,7 @@ export function Inspector() {
           <div class="insp-title"><span class="insp-id" title={group ? group.map(p => p.id).join(', ') : part.id}>{group ? `${group.length} × ${typeName}` : part.id}</span>{!group && who && who.startsWith('ai:') && <span class="ai-badge" title={`Last edited by ${who.slice(3)}`}>AI · {who.slice(3)}</span>}</div>
           <div class="insp-type">{part.type === 'gnd' ? (gndDomain(part.p) ? `Isolated ground · ${gndDomain(part.p)}` : 'Main ground') : <>{typeName}{part.variant && part.type !== 'xfmr_wdg' ? ` · ${part.variant}` : ''}</>}</div>
           {!group && model && <div class="insp-mtag" title={`Model: ${model}`}>{model}</div>}
-          {!group && edited && <span class="dsm edited" data-edited-mark title="This part runs an edited copy of the vendor model, kept in the circuit. Simulate uses the copy; the vendor file is untouched.">edited copy</span>}
+          {!group && edited && <span class="dsm edited" data-edited-mark title="This part runs an edited copy of the vendor model, kept in the circuit. Simulate uses the copy. The vendor file is untouched.">edited copy</span>}
           {!group && dsm && <span class="dsm" data-ds-mark title={mismatchSentence(dsm)}>{MARK_TEXT}</span>}
         </div>
       </div>
@@ -317,8 +317,8 @@ export function Inspector() {
               {/* a resistor's "quick model" only restates its value */}
               {quickKindOf(part) && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}
               <button class="linkbtn" onClick={() => openModelDialog(part.id, 'advanced')}>{`All ${nAll} parameter${nAll === 1 ? '' : 's'}`}</button>
-              {hasVendorModel(part) && <button class="linkbtn" data-edit-copy title={edited ? 'The edited copy of the model text' : "Copy the vendor's model text into this circuit and change values in it; the vendor file is untouched"} onClick={() => openModelDialog(part.id, 'text')}>{edited ? 'Model text…' : 'Edit a copy of this model…'}</button>}
-              {model && <button class="linkbtn" title="Back to the generic part: Simulate no longer loads the vendor model; the values stay" onClick={() => removeModel(part)}>Remove model</button>}
+              {hasVendorModel(part) && <button class="linkbtn" data-edit-copy title={edited ? 'The edited copy of the model text' : "Copy the vendor's model text into this circuit and change values in it. The vendor file is untouched"} onClick={() => openModelDialog(part.id, 'text')}>{edited ? 'Model text…' : 'Edit a copy of this model…'}</button>}
+              {model && <button class="linkbtn" title="Back to the generic part: Simulate no longer loads the vendor model. The values stay" onClick={() => removeModel(part)}>Remove model</button>}
             </div>
           </Section>
         )}

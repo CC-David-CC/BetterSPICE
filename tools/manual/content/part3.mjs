@@ -342,7 +342,7 @@ ${tbl(['The circuit contains', 'Desktop app', 'Browser'], [
 <p>You never choose the engine. A circuit is sent to ngspice when it has a part with a vendor model file, and to PSpice when one of those files is Cadence-encrypted. Everything else stays in the BetterSPICE engine, which is faster. Logic parts (gates, flip-flops, latches and the counter) are written into those ngspice runs as well, so a circuit that mixes them with vendor models runs whole, and a gate or flip-flop output switches at the moment its input crosses the threshold, not up to a step later. A transient starts exactly at the operating point, also with JFETs, capacitors and inductors.</p>
 <h3>What the plot shows</h3>
 ${bullets([
-  'Your probes, named as on the schematic. A circuit without probes shows <i>"No probes — press P and click a net, or Alt+click a net/part in Split view to add a trace"</i>, not every node at once.',
+  'Your probes, named as on the schematic. A circuit without probes shows <i>"No probes: press P and click a net, or Alt+click a net/part in Split view to add a trace"</i>, not every node at once.',
   'In Split view, ' + act('Alt+click') + ' a net (voltage) or a two-pin part (current) on the schematic to add its trace. It stays until you remove it. A plain click selects and edits as usual.',
   'A run that has warnings of its own, such as <i>F1 blew at t = 1 ms</i> for a fuse, shows them in the note under the result, unless Diagnostics already lists them.',
   '<b>All signals</b> in the plot toolbar shows every node voltage and branch current the run kept, with a signal list beside the plot.',

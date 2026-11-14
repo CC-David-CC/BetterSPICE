@@ -37,7 +37,7 @@ function commitTimebase(text: string) {
   const x = plain ? Number(t) * tbUnit.peek() : parseValue(t, 's');
   if (plain && x > 0) setTimebase(x);
   else if (x > 0) setTimebase(x, tbUnitFor(Math.max(TB_MIN, Math.min(TB_MAX, x))));
-  else showToast(`Timebase: "${text.trim()}" is not a time above zero; try 20, 500 ps, 2 µ or 10m.`, 5000);
+  else showToast(`Timebase: "${text.trim()}" is not a time above zero. Try 20, 500 ps, 2 µ or 10m.`, 5000);
 }
 
 function TimebaseInput() {

@@ -107,7 +107,7 @@ async function reportStale(r: BscDoc, tab: number) {
   const bits = [changed.length ? `${list(changed)} ${changed.length === 1 ? 'has' : 'have'} a live-view equivalent that the catalog has since refitted` : '', gone.length ? `${list(gone)} ${gone.length === 1 ? 'has' : 'have'} one the catalog no longer lists (the fit was rejected)` : ''].filter(Boolean);
   pushDocDiag({
     severity: 'warning', code: 'W_EQUIV_STALE', message: `${bits.join('; ')}. The live view still runs the stored one.`,
-    fix: "Simulate is not affected (it runs the vendor model). To take the catalog's current equivalent, open the part's Assign model dialog and assign the same model again; to keep the stored one, ignore this.",
+    fix: "Simulate is not affected (it runs the vendor model). To take the catalog's current equivalent, open the part's Assign model dialog and assign the same model again. To keep the stored one, ignore this.",
     parts: stale.map(s => s.id), at: [], time: null, source: 'editor',
   });
 }

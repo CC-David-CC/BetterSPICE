@@ -528,7 +528,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
           </div>
         </div>
         <div class="dlg-f">
-          <span class="se-hint">{tool === 'pin' ? 'Click a grid point outside the body to add a pin; its side follows the body.' : tool === 'polyline' ? 'Click points; double-click or Enter finishes.' : tool === 'select' ? 'Click to select, drag to move (Alt: fine steps). Pins snap to whole grid units.' : 'Drag to draw (Alt: fine steps). Symbols are outline only.'}</span>
+          <span class="se-hint">{tool === 'pin' ? 'Click a grid point outside the body to add a pin. Its side follows the body.' : tool === 'polyline' ? 'Click points. Double-click or Enter finishes.' : tool === 'select' ? 'Click to select, drag to move (Alt: fine steps). Pins snap to whole grid units.' : 'Drag to draw (Alt: fine steps). Symbols are outline only.'}</span>
           <span class="grow" />
           <button class="btn2" onClick={onClose}>Cancel</button>
           <button class="btn2" onClick={() => doSave('download')} disabled={!canSave}>Download .bssym</button>
