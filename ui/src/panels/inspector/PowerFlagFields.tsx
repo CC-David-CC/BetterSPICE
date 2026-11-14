@@ -42,7 +42,7 @@ export function PowerFlagFields({ id }: { id: string }) {
               <div class="insp-field">
                 <label class="insp-lab" for="pf-v">Voltage</label>
                 <EngInput id="pf-v" class="input insp-in" label="Power flag voltage" unit="V" value={String(v)}
-                  onChange={s => { const x = parseEng(s); if (isFinite(x)) setV(x); else showToast(`Voltage: ${s} is not a number; kept ${eng(v, 'V')}.`, 4000, { kind: 'warn' }); }} />
+                  onChange={s => { const x = parseEng(s); if (isFinite(x)) setV(x); else showToast(`Voltage: ${s} is not a number, kept ${eng(v, 'V')}.`, 4000, { kind: 'warn' }); }} />
               </div>
               <input class="ps-range" type="range" min={-span} max={span} step={0.1} value={v} aria-label="Voltage slider"
                 onInput={e => setV(Number((e.currentTarget as HTMLInputElement).value), true)} />

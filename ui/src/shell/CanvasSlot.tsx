@@ -7,6 +7,7 @@ import { EnergyLedger } from './EnergyLedger';
 import { runCommand } from './commands';
 import { placeItem, DRAG_MIME } from '@/panels/library/place';
 import { tool } from '@/state/circuit';
+import { sheetIsBlank } from './sheetBlank';
 
 /** A sheet with no parts yet (and no module box, whose circuit is inside): nothing to diagnose. "No ground" and the JS-engine fallback it triggers made the first
  *  screen of a new circuit look broken. */
@@ -45,7 +46,8 @@ export function CanvasSlot() {
     <main class="canvas" aria-label="Schematic" onDragOver={onDragOver} onDrop={onDrop}>
       <EditorCanvas />
       {/* not while placing or drawing: its buttons sit at the centre, where the first part is usually dropped */}
-      {emptySheet.value && tool.value.kind === 'select' && (
+      {/* and only while nothing at all is drawn: a sheet of power flags or wires is no longer empty to look at */}
+      {emptySheet.value && sheetIsBlank(doc.value) && tool.value.kind === 'select' && (
         <div class="empty-hint" role="note">
           <b>Empty sheet</b>
           <span>Press <kbd>R</kbd> <kbd>C</kbd> <kbd>L</kbd> <kbd>V</kbd> <kbd>G</kbd> to place a part, <kbd>W</kbd> to wire, or click a part in the library.</span>
