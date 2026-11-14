@@ -8,6 +8,11 @@ import { showToast } from '@/state/ui';
 import { powerFlagVoltage, parseVoltageText, formatFlagVoltage } from '@/engine/powerSource';
 import { powerId } from '@/editor/docops';
 
+/** the slider's range while it is dragged, held until release (like ParamSlider's): worked out again from the value under
+ *  the pointer it grew with every step, and a drag from 5 V to where 9 V was ended at 112.5 V */
+let dragSpan: number | null = null;
+const endDrag = () => { dragSpan = null; };
+
 export function PowerFlagFields({ id }: { id: string }) {
   const pw = (doc.value.power || []).find(p => powerId(p) === id);
   if (!pw) return null;
@@ -22,8 +27,24 @@ export function PowerFlagFields({ id }: { id: string }) {
     // "+5V", "-3.3V", "12V": the name also gives the voltage when the flag has none yet
     if (volts !== null && v === null) applyOps({ op: 'set', id: `pw:${name}@${pw.at[0]},${pw.at[1]}`, key: 'v', value: volts } as any, 'user', { summary: `Power flag ${name}: ${formatFlagVoltage(volts)}` });
   };
-  const setV = (x: number, merge = false) => set('v', x, `Power flag ${pw.net}: ${formatFlagVoltage(x)}`, merge ? `pw v ${id}` : undefined);
-  const span = Math.max(12, Math.ceil(Math.abs(v ?? 0) * 2 / 6) * 6);
+  // a flag named after its voltage ("+5V", "3V3") is renamed with it: set to 10 V it is "+10V", one name, never "+5V"
+  // with 10 V beside it. Every flag of that net follows, so they stay one net with one source. Other names (VCC) stay.
+  const setV = (x: number, merge = false) => {
+    const summary = `Power flag ${pw.net}: ${formatFlagVoltage(x)}`;
+    const mergeKey = merge ? `pw v @${pw.at[0]},${pw.at[1]}` : undefined;
+    const name = formatFlagVoltage(x);
+    if (parseVoltageText(pw.net, false) === null || name === pw.net) { set('v', x, summary, mergeKey); return; }
+    if ((doc.value.power || []).some(q => q.net === name && powerFlagVoltage(q) !== null && powerFlagVoltage(q) !== x)) { set('v', x, summary, mergeKey); return; }
+    const ops: any[] = [];
+    for (const q of doc.value.power || []) {
+      if (q.net !== pw.net) continue;
+      const qid = powerId(q);
+      if (qid === id || powerFlagVoltage(q) !== null) ops.push({ op: 'set', id: qid, key: 'v', value: x });
+      ops.push({ op: 'set', id: qid, key: 'net', value: name });
+    }
+    applyOps(ops, 'user', { summary: `Power flag ${pw.net} is now ${name}`, ...(mergeKey ? { merge: mergeKey } : {}) });
+  };
+  const span = dragSpan ?? Math.max(12, Math.ceil(Math.abs(v ?? 0) * 2 / 6) * 6);
   return (
     <div class="fg">
       <div class="insp-field">
@@ -45,6 +66,7 @@ export function PowerFlagFields({ id }: { id: string }) {
                   onChange={s => { const x = parseEng(s); if (isFinite(x)) setV(x); else showToast(`Voltage: ${s} is not a number, kept ${eng(v, 'V')}.`, 4000, { kind: 'warn' }); }} />
               </div>
               <input class="ps-range" type="range" min={-span} max={span} step={0.1} value={v} aria-label="Voltage slider"
+                onPointerDown={() => { dragSpan = span; window.addEventListener('pointerup', endDrag, { once: true }); }}
                 onInput={e => setV(Number((e.currentTarget as HTMLInputElement).value), true)} />
             </>
           )}

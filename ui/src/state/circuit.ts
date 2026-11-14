@@ -215,6 +215,9 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
     // a renamed part stays selected; entries that no longer exist are dropped
     const renamed = list.filter((o): o is Extract<Op, { op: 'set' }> => o.op === 'set' && o.key === 'id' && typeof o.value === 'string');
     if (renamed.length) { const m = new Map(renamed.map(o => [o.id, String(o.value)])); selection.value = selection.peek().map(x => m.get(x) ?? x); }
+    // a power flag is known by its net name and point: a flag given a new name stays selected under its new id
+    const flagRenamed = list.filter((o): o is Extract<Op, { op: 'set' }> => o.op === 'set' && o.key === 'net' && typeof o.value === 'string' && o.id.startsWith('pw:') && o.id.includes('@'));
+    if (flagRenamed.length) { const m = new Map(flagRenamed.map(o => [o.id, `pw:${String(o.value)}@${o.id.slice(o.id.lastIndexOf('@') + 1)}`])); selection.value = selection.peek().map(x => m.get(x) ?? x); }
     pruneSelection(shown, shownPrev);
     if (partIds.size) { const la = { ...lastAuthor.peek() }; partIds.forEach(id => { la[id] = author; }); lastAuthor.value = la; }
     syncHist();

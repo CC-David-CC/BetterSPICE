@@ -385,8 +385,11 @@ function OtherSelection({ ids }: { ids: string[] }) {
   const f = readoutFrame.value;
   const v = probe ? (f ? probeValue(probe, f, doc.value) : NaN) : pt ? pointV(pt, f) : NaN;
   const unit = probe?.kind === 'i' ? 'A' : 'V', what = probe?.kind === 'i' ? 'Current' : probe?.kind === 'vd' ? 'Difference' : 'Voltage';
+  // one power flag is keyed by its point: its voltage slider renames "+5V" to "+5.1V" while it is dragged, and a new key
+  // per name remounted the panel and ended the drag after the first step
+  const key = ids.length === 1 && first.startsWith('pw:') ? 'pw@' + first.slice(first.lastIndexOf('@') + 1) : ids.join(' ');
   return (
-    <div class="insp" key={ids.join(' ')}>
+    <div class="insp" key={key}>
       <div class="insp-head"><div class="insp-t"><div class="insp-title">{kind}</div><div class="insp-type">{title}</div></div></div>
       {module ? (
         <div class="insp-read">

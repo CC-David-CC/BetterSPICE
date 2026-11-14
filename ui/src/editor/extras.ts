@@ -2,7 +2,7 @@
 // (text / line / rect / circle / arc / polyline, fractional coordinates allowed). Layout, drawing and hit tests.
 import type { BscDoc, BscGraphic, BscPower, BscSheet, Pt } from '../engine/types';
 import { pkey, sheetPinAt } from '../engine/types';
-import { powerFlagVoltage, formatFlagVoltage } from '../engine/powerSource';
+import { powerFlagVoltage, formatFlagVoltage, parseVoltageText } from '../engine/powerSource';
 import { powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, PIN_NAME_DRAWN, turnsOf } from './docops';
 import { xform } from './symbols/catalog';
 
@@ -241,12 +241,14 @@ export function drawConnectors(ctx: CanvasRenderingContext2D, doc: BscDoc, items
     if (turned) ctx.restore();
     ctx.font = `600 11px ${th.font}`; ctx.fillStyle = sel.has(id) ? th.sel : th.value; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // the name sits where the turn put the point it is drawn at in the upright flag
+    // a flag with a voltage is a source: its value (with its sign) goes beside the name, upright at every turn
+    // (not when the name already says that voltage: "+10V" once, not "+10V" twice, and the name keeps its own place)
     const volts = powerFlagVoltage(p);
-    const spot = flagNameSpot(st, tr, mir, volts !== null);
+    const showV = volts !== null && parseVoltageText(p.net, false) !== volts;
+    const spot = flagNameSpot(st, tr, mir, showV);
     if (!(st === 'gnd' || st === 'chassis') || showGndText(p)) {
       ctx.textAlign = spot.align; ctx.fillText(p.net, x + spot.dx, y + spot.dy);
-      // a flag with a voltage is a source: its value (with its sign) goes beside the name, upright at every turn
-      if (volts !== null) { ctx.font = `500 10px ${th.font}`; ctx.fillStyle = sel.has(id) ? th.sel : th.accent; ctx.fillText(formatFlagVoltage(volts), x + spot.dx, y + spot.dy + spot.vdy); }
+      if (showV) { ctx.font = `500 10px ${th.font}`; ctx.fillStyle = sel.has(id) ? th.sel : th.accent; ctx.fillText(formatFlagVoltage(volts), x + spot.dx, y + spot.dy + spot.vdy); }
     }
   }
   const flag = (x: number, y: number, w: number, kind: 'global' | 'port', left = false) => {
