@@ -1,0 +1,13 @@
+{
+ "note": "Sine sources at 0 Hz: the constant offset + amp sin(phase), with theta decaying (HG1).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.005,
+   "maxStep": 5e-06
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "note": "Potentiometer (linear, log), wire segment and transformer at their defaults.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  }
+ ]
+}

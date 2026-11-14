@@ -1,0 +1,15 @@
+{
+ "note": "IGBT at its defaults, gate swept 0..15 V.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VG",
+   "start": 0,
+   "stop": 15,
+   "step": 0.1
+  }
+ ]
+}

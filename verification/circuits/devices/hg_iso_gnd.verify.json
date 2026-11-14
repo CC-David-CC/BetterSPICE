@@ -1,0 +1,20 @@
+{
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0005,
+   "maxStep": 1e-06
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 10000000.0,
+   "ppd": 10
+  }
+ ],
+ "note": "Isolated ground domain (gnd net ISO1 with r_iso and c_iso) next to the main ground."
+}

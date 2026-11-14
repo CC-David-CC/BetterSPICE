@@ -1,0 +1,10 @@
+{
+ "note": "Capacitor and inductor initial conditions (ic).",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.005,
+   "maxStep": 5e-06
+  }
+ ]
+}

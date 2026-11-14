@@ -1,0 +1,20 @@
+{
+ "note": "NJF switch and amplifier with gate caps: transient and AC.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 3e-06,
+   "maxStep": 2e-09
+  },
+  {
+   "type": "ac",
+   "source": "VG2",
+   "fstart": 1000.0,
+   "fstop": 10000000000.0,
+   "ppd": 10
+  }
+ ]
+}

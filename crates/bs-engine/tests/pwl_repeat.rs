@@ -45,6 +45,24 @@ fn repeat_from_a_point_folds_time_back() {
     assert!((s.next_breakpoint(4.2e-3) - 5e-3).abs() < 1e-15);
 }
 
+/// HG-2: at the exact end of every pass the value is the last point's (the value before the jump back to `r`), as at the
+/// end of the first pass and in ngspice; from the second pass on it was the value at `r`.
+#[test]
+fn every_pass_ends_on_the_last_point() {
+    let pts = [(0.0, 0.0), (1e-4, 1.0), (2e-4, -0.5), (3e-4, 0.2)];
+    let p = w(&pts, 5e-5, Some(1e-4));
+    // ends of the passes: 0.35, 0.55, 0.75, 0.95, 1.15 ms
+    for k in 0..5 {
+        let t = 3.5e-4 + k as f64 * 2e-4;
+        let v = p.value(t);
+        assert!((v - 0.2).abs() < 1e-9, "end of pass {k} at {t}: {v}");
+        assert!((p.value(t + 1e-10) - 1.0).abs() < 1e-5, "just after the end of pass {k}");
+    }
+    // repeat from 0 (a sawtooth): 1 V before each fall, 0 at the start of the next pass
+    let q = w(&[(0.0, 0.0), (0.9e-3, 1.0), (1e-3, 0.0)], 0.0, Some(0.0));
+    assert_eq!(q.value(2e-3), 0.0);
+}
+
 #[test]
 fn repeating_source_in_transient_and_check() {
     // a 1 kHz sawtooth from three points, repeated from 0: 0 V at 0, 1 V at 0.9 ms, 0 V at 1 ms

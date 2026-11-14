@@ -1,0 +1,27 @@
+{
+ "note": "NPN and PNP at their defaults, and an NPN with Early, charge, rb, ikf at 85 C: op, tran, ac, dc.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "ac",
+   "source": "VB",
+   "fstart": 10,
+   "fstop": 1000000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "dc",
+   "source": "VB",
+   "start": 0,
+   "stop": 0.9,
+   "step": 0.01
+  }
+ ]
+}

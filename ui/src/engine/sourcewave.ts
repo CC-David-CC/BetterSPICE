@@ -22,7 +22,9 @@ export function pwlRepeat(pts: [number, number][], r: unknown): number | undefin
 export function pwlLocal(t: number, pts: [number, number][], td = 0, r?: number): number {
   const u = t - td, last = pts[pts.length - 1][0];
   if (r === undefined || u <= last) return u;
-  return r + ((u - last) % (last - r));
+  // the exact end of every pass is the last point (before the jump back to r), as at the first end and in ngspice
+  const m = (u - last) % (last - r);
+  return m <= 1e-12 * (last - r) ? last : r + m;
 }
 
 export const PREVIEW_TYPES = new Set(['vdc', 'battery', 'idc', 'vsin', 'isin', 'vpulse', 'vsquare', 'vpwl', 'vfunc', 'ifunc']);

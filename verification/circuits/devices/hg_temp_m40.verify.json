@@ -1,0 +1,15 @@
+{
+ "note": "MOS L2 / L3, LED, zener with tbv1, IGBT, VDMOS, BJT with tnom 50 at -40 C.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VG",
+   "start": 0,
+   "stop": 3.3,
+   "step": 0.05
+  }
+ ]
+}

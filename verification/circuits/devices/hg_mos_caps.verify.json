@@ -1,0 +1,13 @@
+{
+ "note": "MOS levels 1, 2, 3 with tox (Meyer caps), overlap and junction caps switching a load.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 3e-07,
+   "maxStep": 5e-10
+  }
+ ]
+}

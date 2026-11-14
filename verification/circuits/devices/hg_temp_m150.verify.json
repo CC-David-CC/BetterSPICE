@@ -1,0 +1,15 @@
+{
+ "note": "Diode, BJT, MOS level 1, JFET, VDMOS and a blue LED at -150 C: op and a supply sweep.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": 0,
+   "stop": 5,
+   "step": 0.05
+  }
+ ]
+}

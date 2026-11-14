@@ -1,0 +1,20 @@
+{
+ "note": "Diode and blue LED small signal with depletion and diffusion charge, transient and AC to 1 GHz.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 3e-05,
+   "maxStep": 2e-08
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1000.0,
+   "fstop": 1000000000.0,
+   "ppd": 10
+  }
+ ]
+}

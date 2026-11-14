@@ -1,0 +1,15 @@
+{
+ "note": "MOS levels 1, 2, 3 and a PMOS with tox: AC to 10 GHz.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "VG",
+   "fstart": 1000.0,
+   "fstop": 10000000000.0,
+   "ppd": 10
+  }
+ ]
+}

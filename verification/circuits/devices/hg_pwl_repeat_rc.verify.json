@@ -1,0 +1,10 @@
+{
+ "note": "A repeating PWL (r and td) into an RC: every pass ends on its last point (HG2).",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0015,
+   "maxStep": 1e-06
+  }
+ ]
+}

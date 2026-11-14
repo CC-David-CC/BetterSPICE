@@ -1,0 +1,15 @@
+{
+ "note": "Diode default, the eight LED colours, a zener (bv 3.3) and a diode with rs, cj0, tt at 125 C, swept -5..6 V.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": -5,
+   "stop": 6,
+   "step": 0.05
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "note": "The auto spec (op, the transient of sim.simulate, abstol 1 nA as for every switching inductor circuit) plus known differences on the gate-drive currents. ngspice's trapezoidal rule rings on the gate capacitors, which sit straight across ideal voltage sources: from the Miller plateau to the end of each 1 us gate ramp its I(VG1) alternates +56 / -30 mA from step to step and I(VG2), I(VG3) +-64 / +-32 mA while those two gates do not move at all. By hand the ramp current is (Cgs + Cgd) dV/dt = 1.1 nF x 12 V / 1 us = 13.2 mA (M1, M3) and 1.65 nF x 12 V / 1 us = 19.8 mA (M2, M4), and 0 on a gate that holds still. bs-engine gives 13.200 / 19.800 mA and about 0 (its trapezoidal ringing guard switches 4 steps to Gear); ngspice with method=gear gives exactly 13.200 / 19.800 mA and under 20 nA, and ngspice trapezoidal with a 10x finer step (0.2 us) still rings (+54 / -28 mA). So ngspice trapezoidal is the wrong side here; I(VCC) carries the same ringing through the Cgs of M1 and M3. The bounds sit just above the measured differences (at 100.44 us, the first edge), every other signal is compared as always.",
+ "options": {
+  "abstol": 1e-9
+ },
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.06,
+   "maxStep": 2e-06
+  }
+ ],
+ "knownDifferences": [
+  {"analysis": "tran", "signal": "I(VG1)", "bound": 0.0445, "why": "ngspice trapezoidal ringing on Cgs/Cgd of M1 driven by an ideal source (+56 / -30 mA alternating); hand calc, ngspice method=gear and bs-engine all give 13.2 mA on the ramp"},
+  {"analysis": "tran", "signal": "I(VG2)", "bound": 0.0665, "why": "ngspice trapezoidal ringing on the gate capacitors of M2 (+-64 mA alternating while VG2 holds still); hand calc, ngspice method=gear and bs-engine all give about 0"},
+  {"analysis": "tran", "signal": "I(VG3)", "bound": 0.0333, "why": "ngspice trapezoidal ringing on the gate capacitors of M3 (+-32 mA alternating while VG3 holds still); hand calc, ngspice method=gear and bs-engine all give about 0"},
+  {"analysis": "tran", "signal": "I(VG4)", "bound": 0.0498, "why": "ngspice trapezoidal ringing on Cgs/Cgd of M4 driven by an ideal source (+28 / -68 mA alternating); hand calc, ngspice method=gear and bs-engine all give -19.8 mA on the ramp"},
+  {"analysis": "tran", "signal": "I(VCC)", "bound": 0.111, "why": "the same ngspice trapezoidal ringing through the Cgs of M1 and M3, which return to VCC; ngspice method=gear gives -23.15 mA at 101 us, bs-engine -23.08 mA, ngspice trapezoidal +84 mA"}
+ ]
+}

@@ -281,7 +281,13 @@ impl Wave {
         let u = t - td;
         let last = p[p.len() - 1].0;
         match rep {
-            Some(r) if u > last => r + (u - last).rem_euclid(last - r),
+            // the end of each repeat is the last point (the value just before the jump back to `r`), as at the first
+            // end and in ngspice; a remainder of 0 (or round-off of the breakpoint time above it) used to give the
+            // value at `r` there from the second repeat on
+            Some(r) if u > last => match (u - last).rem_euclid(last - r) {
+                m if m <= 1e-12 * (last - r) => last,
+                m => r + m,
+            },
             _ => u,
         }
     }

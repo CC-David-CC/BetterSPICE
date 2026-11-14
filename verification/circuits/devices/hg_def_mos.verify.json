@@ -1,0 +1,15 @@
+{
+ "note": "NMOS / PMOS level 1 defaults, level 2 and 3 defaults, VDMOS default, level 1 with tox at 100 C, gate swept.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VG",
+   "start": 0,
+   "stop": 5,
+   "step": 0.05
+  }
+ ]
+}

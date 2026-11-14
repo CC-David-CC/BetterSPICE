@@ -1,0 +1,20 @@
+{
+ "note": "RLC with every default value: sine 5 V 50 Hz, 1 kohm, 1 uF, 1 mH.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.06,
+   "maxStep": 2e-05
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1,
+   "fstop": 100000.0,
+   "ppd": 10
+  }
+ ]
+}

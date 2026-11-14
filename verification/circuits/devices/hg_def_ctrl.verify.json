@@ -1,0 +1,27 @@
+{
+ "note": "Controlled sources E, G, H, F at their defaults, POLY (one control, poly2) and a limited E.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 10
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": -2,
+   "stop": 2,
+   "step": 0.05
+  }
+ ]
+}

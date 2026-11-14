@@ -1,0 +1,15 @@
+{
+ "note": "NJF / PJF defaults and an NJF with caps, rd, rs, b at -20 C, gate swept.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VG",
+   "start": -3,
+   "stop": 0.5,
+   "step": 0.02
+  }
+ ]
+}

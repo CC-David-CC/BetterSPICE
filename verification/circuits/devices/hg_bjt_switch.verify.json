@@ -1,0 +1,13 @@
+{
+ "note": "NPN and PNP switches with charge storage (tf, tr, cje, cjc).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 3e-06,
+   "maxStep": 2e-09
+  }
+ ]
+}
