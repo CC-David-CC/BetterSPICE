@@ -53,6 +53,8 @@ struct Ramp {
     t1: f64,
     /// the value given to the part last
     last: f64,
+    /// the run time from which the next value is given (a ramp moves a part 1024 times at most, see `apply_ramps`)
+    next: f64,
 }
 
 impl Ramp {
@@ -711,7 +713,7 @@ impl Live {
             return Err(d);
         }
         self.ramps.retain(|r| !(r.pi == pi && r.key == key));
-        self.ramps.push(Ramp { pi, key: key.to_string(), from: cur, to: value, t0: now, t1: now + span, last: cur });
+        self.ramps.push(Ramp { pi, key: key.to_string(), from: cur, to: value, t0: now, t1: now + span, last: cur, next: now });
         match self.ramp_seen.iter_mut().find(|r| r.0 == pi && r.1 == key) {
             Some(r) => r.2 = now,
             None => self.ramp_seen.push((pi, key.to_string(), now)),
@@ -735,10 +737,20 @@ impl Live {
         for mut r in list {
             let v = r.at(t);
             let done = v == r.to;
+            // A value given at every step is chased by whatever depends on it: a duty ramp moves the next edge of a pulse a little
+            // ahead after each step that lands on it, so the engine took steps of picoseconds and never passed the edge. Values
+            // are given at most 1024 times over a ramp (a ramp of a few steps still gets every step), and the last one exactly.
+            if !done && self.eng.t < r.next {
+                keep.push(r);
+                continue;
+            }
             if v != r.last || done {
                 let id = self.circuit.parts[r.pi].id.clone();
                 match self.apply_param(r.pi, &id, &r.key, v) {
-                    Ok(true) => r.last = v,
+                    Ok(true) => {
+                        r.last = v;
+                        r.next = self.eng.t + (r.t1 - r.t0) / 1024.0;
+                    }
                     Ok(false) | Err(_) if !done => {
                         if let Err(d) = self.apply_param(r.pi, &id, &r.key, r.to) {
                             diags.push(d);

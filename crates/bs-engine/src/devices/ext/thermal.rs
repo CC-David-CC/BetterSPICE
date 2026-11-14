@@ -174,6 +174,8 @@ pub struct Fuse {
     i2_prev: f64,
     /// the part's `replaced` count (Replace fuse / Reset breaker counts it up)
     replaced: f64,
+    /// the part's `blown` ("Starts blown") at the last read: taking it off closes a blown fuse, no other edit does
+    starts_blown: bool,
 }
 
 impl Fuse {
@@ -239,6 +241,7 @@ impl Fuse {
             arc_open: false,
             i2_prev: 0.0,
             replaced: p.num("replaced", 0.0),
+            starts_blown: p.num("blown", 0.0) >= 0.5,
         }))
     }
     /// Element and body state after `h` seconds from (w, wb) with i^2 going linearly from i2_acc to `i2` (its mean
@@ -481,9 +484,11 @@ impl Device for Fuse {
         let replaced = p.num("replaced", 0.0);
         let fresh = replaced != self.replaced;
         self.replaced = replaced;
-        if self.blown && (fresh || p.num("blown", 1.0) < 0.5) {
+        let starts_blown = p.num("blown", 0.0) >= 0.5;
+        if self.blown && (fresh || (self.starts_blown && !starts_blown)) {
             self.want_reset = true;
         }
+        self.starts_blown = starts_blown;
         self.t_amb = p.num("t_amb", 25.0);
         if self.kind == FuseKind::Thermostat {
             // the contact follows the temperature in accept (both ways)
