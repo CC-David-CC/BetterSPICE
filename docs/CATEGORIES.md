@@ -336,5 +336,5 @@ Probes and net labels (no physics).
 
 ## Importer and LCSC mapping
 
-Every LCSC category that appears on schematics maps to exactly one subcategory id above; the full list is in `docs/PART_COVERAGE.md` and in `taxonomy.json` (`lcsc` object: LCSC path → category id). Importers (AG8) use it to pick a draft type for a part from its LCSC / EasyEDA category, then refine with `docs/PINOUTS.md` (pin-name based detection).
+Every LCSC category that appears on schematics maps to exactly one subcategory id above; the full list is in `docs/PART_COVERAGE.md` and in `taxonomy.json` (`lcsc` object: LCSC path → category id). Importers use it to pick a draft type for a part from its LCSC / EasyEDA category, then refine with `docs/PINOUTS.md` (pin-name based detection).
 

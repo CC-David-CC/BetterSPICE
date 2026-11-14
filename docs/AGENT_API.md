@@ -146,7 +146,7 @@ End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates
 | `verify`, `verify-vendor`, `verify-approx`, `verify-status` | engine against ngspice; see docs/VERIFICATION.md |
 | `report <file>` | the HTML report (`--html --fft --window --svg --sections --run-missing --theme`) |
 | `import <file>` | KiCad, EasyEDA Pro or LTspice (`.asc`) import (docs/IMPORT.md) |
-| `parts list\|show\|validate\|new`, `models ...` | part library and model catalog |
+| `parts list\|show\|validate\|new\|quick`, `models ...` | part library and model catalog |
 | `tline-calc <variant> [key=value ...]` | transmission-line calculator |
 | `mcp`, `serve [--port 47800]` | MCP server on stdio, browser relay |
 | `app <command>` | one command per MCP tool (`add-part`, `get-waveform`, `simulate`, ...), `status`, `tools`, `watch`, `batch`. Flags are the tool's arguments in kebab-case (`--max-step`); points are `--at x,y`; objects are JSON, `@file` or `-` (stdin). Global options: `--port`, `--headless`, `--file`, `--pretty`, `--output`, `--agent`, `--scratch`; a drawing command also takes `--justify "<why>"` |

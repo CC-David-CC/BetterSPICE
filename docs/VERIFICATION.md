@@ -108,7 +108,7 @@ a wire stub ending in a net label or a ground symbol.
 | current_sources | idc, isin (sign convention): op, tran, ac |
 | rc_ladder50 | 50-node RC ladder: op, ac |
 | hier/hier_flags | hierarchical sheets, power flags, globals (net-name mapping): op, dc |
-| semi/ (110, AG18) | full ngspice diode, Gummel-Poon BJT, MOSFET level 1 / 2 / 3, VDMOS and JFET cards: 1N4007, 1N4148, 1N5819, zeners, 2N3904, 2N3906, BC547B, 2N3055, MJE3055, TIP31C, 2SA1576A, full card, temperature -40 / 100 °C: op, dc, ac, tran |
+| semi/ (110) | full ngspice diode, Gummel-Poon BJT, MOSFET level 1 / 2 / 3, VDMOS and JFET cards: 1N4007, 1N4148, 1N5819, zeners, 2N3904, 2N3906, BC547B, 2N3055, MJE3055, TIP31C, 2SA1576A, full card, temperature -40 / 100 °C: op, dc, ac, tran |
 | tline_step | lossless line (ngspice `T`): 50 Ohm step into open, short, 25 Ohm and 100 Ohm loads: op, tran |
 | tline_lossy | constant R line against ngspice LTRA (exact convolution) with the engine's lumped-loss sections: op, tran (`tranTol` 2 %; 32 sections agree with LTRA to 0.3 %) |
 | tline_stub_ac | open and shorted quarter-wave stubs, exact two-port in AC: op, ac |
@@ -121,9 +121,9 @@ parts are listed as SKIP with the parts named.
 
 ## Current results
 
-Latest (0.7.0): `bspice verify verification/circuits` runs 153 circuits, 336 analyses and 1850 signals, and all pass. `verification/params` (one small circuit per datasheet parameter added since 0.6.0: resistor and capacitor temperature coefficient, voltage coefficient and leakage, inductor saturation and self-resonance, diode and LED forward voltage and reverse current, IGBT on-state, tail and capacitances, source shapes `sffm`, `am`, `exp`, source resistance, limited controlled sources, MOSFET Rds(on) and more) is compared with ngspice or a hand calculation the same way, `bspice verify verification/params`, and all of them pass. Old circuits give the same numbers as before: a new parameter left out runs the old arithmetic bit for bit.
+Latest (0.7.0): `bspice verify verification/circuits` runs 153 circuits, 336 analyses and 1850 signals, and all pass. `verification/params` holds 72 small circuits, 113 analyses and 395 signals, and all pass (`bspice verify verification/params`). 30 of them (`px_*`) check one datasheet parameter each against ngspice or a hand calculation: resistor and capacitor temperature coefficient, voltage coefficient and leakage, inductor saturation and self-resonance, diode and LED forward voltage and reverse current, IGBT on-state, tail and capacitances, source shapes `sffm`, `am` and `exp`, source resistance, limited controlled sources, MOSFET Rds(on). 42 (`p3_*`) check the ngspice export of parts that had none: comparator, 555 and 556, the `reg` power block, the `ldo` family, supercapacitor, three-terminal capacitor, ferrite bead, crystal and resonator, varistor. Old circuits give the same numbers as before: a new parameter left out runs the old arithmetic bit for bit.
 
-Before that (transmission lines added): suite 144 / 144 circuits pass (28 + 6 transmission-line + 110 AG18 semi circuits: diode, BJT incl. Kull quasi-saturation, MOSFET level 1-3, VDMOS, JFET; lc_highq included); transmission-line examples (`bspice verify examples/transmission-lines --all`) 10 / 10 circuits, edges as PASS~ (ngspice's `T` does not land arriving edges); examples 43 / 44 exact-class circuits pass (12 signals as PASS~, the one FAIL is ngspice stopping on h-bridge-motor); vendor 12 / 12.
+Before that (transmission lines added): suite 144 / 144 circuits pass (28 + 6 transmission-line + 110 semi circuits: diode, BJT incl. Kull quasi-saturation, MOSFET level 1-3, VDMOS, JFET; lc_highq included); transmission-line examples (`bspice verify examples/transmission-lines --all`) 10 / 10 circuits, edges as PASS~ (ngspice's `T` does not land arriving edges); examples 43 / 44 exact-class circuits pass (12 signals as PASS~, the one FAIL is ngspice stopping on h-bridge-motor); vendor 12 / 12.
 
 ### First run (2026-10-18, main with the merged engine, before the fixes)
 

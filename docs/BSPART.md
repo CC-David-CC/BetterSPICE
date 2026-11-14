@@ -50,7 +50,7 @@ Required: `bspart`, `kind`, `identity.mpn`, and every field the template marks `
 | `passive.inductor` | `inductor.json` | `ind` (with `dcr`) |
 | `timing.xtal` | `crystal.json` (= `ext/xtal.json`) | `xtal` (Butterworth–Van Dyke, DEVICES_EXT.md A14) |
 | `passive.transformer` | `transformer.json` | `xfmr` |
-| `protection.fuse` | `fuse.json` (= `ext/fuse.json`) | `fuse` (fast / slow / breaker, DEVICES_EXT.md A8) |
+| `protection.fuse` | `fuse.json` (= `ext/fuse.json`) | `fuse` (very fast / fast / slow / breaker, DEVICES_EXT.md A8; the library holds five catalog fuse parts, one of them a PPTC with a `ttt` time-to-trip curve) |
 | `electromech.relay` | `relay.json` (= `ext/relay.json`) | `relay` (coil + contacts, DEVICES_EXT.md A1) |
 | `diode.rectifier` | `diode.json` | `diode` variant `rectifier` / `signal` |
 | `diode.schottky` | `schottky.json` | `diode` variant `schottky` |
@@ -253,7 +253,7 @@ Rules used when `model.live.p` does not set a key (typ value used; if only min/m
 | buck / boost | `reg`, `kind` `buck` / `boost`: `vset` = `vout`, `eff`, `fsw`, `ilim` = `iout_max`, `ripple` = `vripple` / `vout` |
 | chargepump | `reg`, `kind` `chargepump`: `rout`, `iq`, `ilim` |
 | transformer | `lp`, `ratio` = `turns_ratio`, `k` = `coupling` |
-| fuse, relay, crystal | the extended templates' generic mapping (§9): `fuse` `irated` = `i_rated`, `r` = `r_cold`, ...; `relay` `vcoil` = `v_coil`, `rcoil` = `r_coil`, `vpick` = `v_pickup`, ... |
+| fuse, relay, crystal | the extended templates' generic mapping (§9): `fuse` field `i_rated` fills the device parameter `irated`, `r_cold` fills `r`, ...; `relay` `v_coil` fills `vcoil`, `r_coil` fills `rcoil`, `v_pickup` fills `vpick`, ... |
 | logic | gate from `identity.function`, `vdd` = `vcc`, `tpd` |
 | mcu | `ctrl` with 1 input / 1 output: `bits` = `adc_bits`, `fs` = `adc_rate`, `vref`, `vhi` = `vdd`, `rout` = `io_rout`, `tr` = `t_rise`, empty `code` |
 | pwm controller | `pwmctl`: `vref`, `fsw`, `dmax`, `dmin`, `ea_gain` = 10^(dB/20), `ea_gm`, `ea_gbw`, `cs_limit`, `cs_gain`, `slope`, `ss_time`, `uvlo_on`, `uvlo_off` (default `uvlo_on` − 0.5 V when only `uvlo_on` is given), `deadtime`, `gate_drive` = `gate_source`, `ton`, `blanking` |

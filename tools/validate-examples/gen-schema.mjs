@@ -50,6 +50,14 @@ for (const [t, d] of Object.entries(DEVICES)) {
   } else if (t === 'vref') {
     allOf.push({ if: { properties: { type: { const: t }, variant: { const: 'shunt' } }, required: ['type', 'variant'] }, then: { properties: { pins: pinsOf(3) } },
       else: { if: { properties: { type: { const: t } }, required: ['type'] }, then: { properties: { pins: pinsOf(2) } } } });
+  } else if (['vcvs', 'vccs', 'ccvs', 'cccs'].includes(t)) {
+    // POLY sources: variant poly2 to poly4 has n control pairs (2 + 2n pins), the plain part one pair; `poly` holds the coefficients
+    then.properties.variant = { enum: ['poly2', 'poly3', 'poly4'] };
+    then.properties.p.properties.poly = { description: 'POLY coefficients p0 p1 p2 ... (list or text), docs/DEVICES.md' };
+    for (const n of [2, 3, 4]) {
+      allOf.push({ if: { properties: { type: { const: t }, variant: { const: 'poly' + n } }, required: ['type', 'variant'] }, then: { properties: { pins: pinsOf(2 + 2 * n) } } });
+    }
+    allOf.push({ if: { properties: { type: { const: t } }, required: ['type'], not: { required: ['variant'] } }, then: { properties: { pins: pinsOf(4) } } });
   } else if (t === 'ctrl') {
     then.properties.pins = { type: 'array', items: { $ref: '#/$defs/point' }, minItems: 2, description: 'inputs + outputs + 1 points: ain0.., out0.., gnd' };
     then.properties.p.required = ['code'];

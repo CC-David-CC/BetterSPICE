@@ -1192,6 +1192,106 @@
             "properties": {
               "type": {
                 "const": "vcvs"
+              },
+              "variant": {
+                "const": "poly2"
+              }
+            },
+            "required": ["type", "variant"]
+          },
+          "then": {
+            "properties": {
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 6,
+                "maxItems": 6
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "vcvs"
+              },
+              "variant": {
+                "const": "poly3"
+              }
+            },
+            "required": ["type", "variant"]
+          },
+          "then": {
+            "properties": {
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 8,
+                "maxItems": 8
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "vcvs"
+              },
+              "variant": {
+                "const": "poly4"
+              }
+            },
+            "required": ["type", "variant"]
+          },
+          "then": {
+            "properties": {
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 10,
+                "maxItems": 10
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "vcvs"
+              }
+            },
+            "required": ["type"],
+            "not": {
+              "required": ["variant"]
+            }
+          },
+          "then": {
+            "properties": {
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "vcvs"
               }
             },
             "required": ["type"]
@@ -1204,13 +1304,109 @@
                   "gain": {
                     "type": "number",
                     "description": "default 1"
+                  },
+                  "poly": {
+                    "description": "POLY coefficients p0 p1 p2 ... (list or text), docs/DEVICES.md"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "variant": {
-                "description": "vcvs has no variants"
+                "enum": ["poly2", "poly3", "poly4"]
+              }
+            },
+            "description": "vcvs: pins +, -, c+, c-"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "vccs"
               },
+              "variant": {
+                "const": "poly2"
+              }
+            },
+            "required": ["type", "variant"]
+          },
+          "then": {
+            "properties": {
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 6,
+                "maxItems": 6
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "vccs"
+              },
+              "variant": {
+                "const": "poly3"
+              }
+            },
+            "required": ["type", "variant"]
+          },
+          "then": {
+            "properties": {
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 8,
+                "maxItems": 8
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "vccs"
+              },
+              "variant": {
+                "const": "poly4"
+              }
+            },
+            "required": ["type", "variant"]
+          },
+          "then": {
+            "properties": {
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 10,
+                "maxItems": 10
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "vccs"
+              }
+            },
+            "required": ["type"],
+            "not": {
+              "required": ["variant"]
+            }
+          },
+          "then": {
+            "properties": {
               "pins": {
                 "type": "array",
                 "items": {
@@ -1219,8 +1415,7 @@
                 "minItems": 4,
                 "maxItems": 4
               }
-            },
-            "description": "vcvs: pins +, -, c+, c-"
+            }
           }
         },
         {
@@ -1240,13 +1435,109 @@
                   "gm": {
                     "type": "number",
                     "description": "default 0.001"
+                  },
+                  "poly": {
+                    "description": "POLY coefficients p0 p1 p2 ... (list or text), docs/DEVICES.md"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "variant": {
-                "description": "vccs has no variants"
+                "enum": ["poly2", "poly3", "poly4"]
+              }
+            },
+            "description": "vccs: pins +, -, c+, c-"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ccvs"
               },
+              "variant": {
+                "const": "poly2"
+              }
+            },
+            "required": ["type", "variant"]
+          },
+          "then": {
+            "properties": {
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 6,
+                "maxItems": 6
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ccvs"
+              },
+              "variant": {
+                "const": "poly3"
+              }
+            },
+            "required": ["type", "variant"]
+          },
+          "then": {
+            "properties": {
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 8,
+                "maxItems": 8
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ccvs"
+              },
+              "variant": {
+                "const": "poly4"
+              }
+            },
+            "required": ["type", "variant"]
+          },
+          "then": {
+            "properties": {
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 10,
+                "maxItems": 10
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ccvs"
+              }
+            },
+            "required": ["type"],
+            "not": {
+              "required": ["variant"]
+            }
+          },
+          "then": {
+            "properties": {
               "pins": {
                 "type": "array",
                 "items": {
@@ -1255,8 +1546,7 @@
                 "minItems": 4,
                 "maxItems": 4
               }
-            },
-            "description": "vccs: pins +, -, c+, c-"
+            }
           }
         },
         {
@@ -1276,13 +1566,109 @@
                   "rt": {
                     "type": "number",
                     "description": "default 1000"
+                  },
+                  "poly": {
+                    "description": "POLY coefficients p0 p1 p2 ... (list or text), docs/DEVICES.md"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "variant": {
-                "description": "ccvs has no variants"
+                "enum": ["poly2", "poly3", "poly4"]
+              }
+            },
+            "description": "ccvs: pins +, -, s+, s-"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "cccs"
               },
+              "variant": {
+                "const": "poly2"
+              }
+            },
+            "required": ["type", "variant"]
+          },
+          "then": {
+            "properties": {
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 6,
+                "maxItems": 6
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "cccs"
+              },
+              "variant": {
+                "const": "poly3"
+              }
+            },
+            "required": ["type", "variant"]
+          },
+          "then": {
+            "properties": {
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 8,
+                "maxItems": 8
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "cccs"
+              },
+              "variant": {
+                "const": "poly4"
+              }
+            },
+            "required": ["type", "variant"]
+          },
+          "then": {
+            "properties": {
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 10,
+                "maxItems": 10
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "cccs"
+              }
+            },
+            "required": ["type"],
+            "not": {
+              "required": ["variant"]
+            }
+          },
+          "then": {
+            "properties": {
               "pins": {
                 "type": "array",
                 "items": {
@@ -1291,8 +1677,7 @@
                 "minItems": 4,
                 "maxItems": 4
               }
-            },
-            "description": "ccvs: pins +, -, s+, s-"
+            }
           }
         },
         {
@@ -1312,20 +1697,15 @@
                   "gain": {
                     "type": "number",
                     "description": "default 1"
+                  },
+                  "poly": {
+                    "description": "POLY coefficients p0 p1 p2 ... (list or text), docs/DEVICES.md"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
               },
               "variant": {
-                "description": "cccs has no variants"
-              },
-              "pins": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/point"
-                },
-                "minItems": 4,
-                "maxItems": 4
+                "enum": ["poly2", "poly3", "poly4"]
               }
             },
             "description": "cccs: pins +, -, s+, s-"
