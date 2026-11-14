@@ -10,6 +10,8 @@ const mos = (dep: boolean, pch: boolean, diode: boolean, four: boolean) =>
   (pch ? P('M20 13 L25 16 L20 19 Z') : P('M24 13 L19 16 L24 19 Z')) +
   (diode ? P('M38 8.5 L29 8.5 M38 23.5 L29 23.5 M38 8.5 L38 23.5 M34.5 ' + (pch ? '12 L41.5 12 L38 18 Z M34.5 19 L41.5 19' : '19 L41.5 19 L38 13 Z M34.5 12.5 L41.5 12.5')) : '');
 const blk = (t: string) => P('M9 5 L37 5 L37 25 L9 25 Z M2 12 L9 12 M37 12 L44 12 M23 25 L23 31') + T(23, 19, t, t.length > 4 ? 6.5 : 8);
+/** the isolated DC/DC: IN, GND1 on the left, OUT, GND2 on the right (pins.ts reg kind iso) */
+const blkIso = P('M9 5 L37 5 L37 27 L9 27 Z M2 10 L9 10 M2 22 L9 22 M37 10 L44 10 M37 22 L44 22') + T(23, 19, 'ISO', 8);
 const tri = 'M9 3 L37 16 L9 29 Z M2 10 L9 10 M2 22 L9 22 M37 16 L44 16 M12 10 L16 10 M12 22 L16 22 M14 20 L14 24';
 const sup = ' M23 9.5 L23 1 M23 22.5 L23 31';
 const diodeBase = 'M2 16 L15 16 M15 9 L29 16 L15 23 Z M29 16 L44 16';
@@ -75,7 +77,7 @@ export const SYM: Record<string, string> = {
   opfd: P('M9 3 L37 16 L9 29 Z M2 10 L9 10 M2 22 L9 22 M33 14 L44 10 M33 18 L44 22 M12 10 L16 10 M12 22 L16 22 M14 20 L14 24'),
   // regulators and blocks
   reg: P('M12 6 L34 6 L34 26 L12 26 Z M2 12 L12 12 M34 12 L44 12 M23 26 L23 31'),
-  blk_ldo: blk('LDO'), blk_buck: blk('BUCK'), blk_boost: blk('BOOST'), blk_bb: blk('BU-BO'), blk_qp: blk('Q-PUMP'), blk_iso: blk('ISO'), blk_ref: blk('REF'),
+  blk_ldo: blk('LDO'), blk_buck: blk('BUCK'), blk_boost: blk('BOOST'), blk_bb: blk('BU-BO'), blk_qp: blk('Q-PUMP'), blk_iso: blkIso, blk_ref: blk('REF'),
   vref: P('M2 16 L12 16 M12 16 A11 11 0 1 0 34 16 A11 11 0 1 0 12 16 M34 16 L44 16') + T(23, 19, 'REF', 7),
   shunt: P('M23 2 L23 9 M16 9 L30 9 L23 21 Z M16 21 L30 21 M16 21 L14 19 M23 21 L23 30 M30 15 L42 15'),
   // timers and logic

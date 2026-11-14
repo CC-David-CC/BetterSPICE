@@ -17,7 +17,7 @@ use crate::math::CrMath as _;
 use super::common::*;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
-use crate::device::{Device, DigitalValue, Edge, G2};
+use crate::device::{Cap2, Device, DigitalValue, Edge, G2};
 use crate::diag::{codes, Diag};
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 
@@ -36,6 +36,8 @@ pub fn owns(kind: &str) -> bool {
 const P_GD_LOW: &[&str] = &["IN", "VDD", "GND", "OUT"];
 const P_GD_HB: &[&str] = &["IN", "VDD", "GND", "HO", "HS", "VB"];
 const P_GD_HALF: &[&str] = &["HIN", "LIN", "VDD", "GND", "HO", "HS", "LO", "VB"];
+/// the isolated driver's names, in the `high_boot` order (HO = OUT, HS = GND2, VB = VDD2)
+const P_GD_ISO: &[&str] = &["IN", "VDD1", "GND1", "OUT", "GND2", "VDD2"];
 const P_HB: &[&str] = &["VM", "GND", "IN1", "IN2", "OUT1", "OUT2"];
 const P_SUP: &[&str] = &["VIN", "GND", "OUT"];
 const P_PWM: &[&str] = &["VIN", "GND", "FB", "COMP", "CS", "GATE", "SS", "EN", "RT", "SW", "BOOT", "HO", "LO"];
@@ -47,6 +49,7 @@ pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static
         "gatedrv" => match variant {
             Some("high_boot") => P_GD_HB,
             Some("half_bridge") => P_GD_HALF,
+            Some("isolated") => P_GD_ISO,
             _ => P_GD_LOW,
         },
         "hbridge" => P_HB,
@@ -74,7 +77,7 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
 
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
     Some(match kind {
-        "gatedrv" => vec![gt0("vdd_uvlo"), ge0("vdd_hys"), gt0("vb_uvlo"), gt0("src_a"), gt0("snk_a"), ge0("tpd"), ge0("deadtime"), gt0("vth"), ge0("vhys"), range("interlock", 0.0, 1.0), range("boot_diode", 0.0, 1.0)],
+        "gatedrv" => vec![gt0("vdd_uvlo"), ge0("vdd_hys"), gt0("vb_uvlo"), gt0("src_a"), gt0("snk_a"), ge0("tpd"), ge0("deadtime"), gt0("vth"), ge0("vhys"), range("interlock", 0.0, 1.0), range("boot_diode", 0.0, 1.0), gt0("r_iso"), ge0("c_iso")],
         "hbridge" => vec![gt0("rds_on"), ge0("deadtime"), gt0("ilim"), gt0("vth"), gt0("vm_uvlo")],
         "supervisor" => vec![gt0("vth"), ge0("hys"), ge0("delay"), gt0("vth_hi"), gt0("rout"), range("open_drain", 0.0, 1.0), range("active_high", 0.0, 1.0)],
         "pwmctl" => vec![
@@ -272,9 +275,11 @@ impl Pull {
 /// `gatedrv`: `low` (one low-side output OUT between VDD and GND),
 /// `high_boot` (HO between VB and HS, bootstrap diode VDD -> VB),
 /// `half_bridge` (HO from HIN, LO from LIN; optional interlock and dead
-/// time), `isolated` (4 pins like `low`, or 6 pins like `high_boot` with a
-/// floating VB-HS supply and no bootstrap diode). UVLO on VDD (and VB-HS)
-/// holds the outputs low. Inputs are referenced to GND with hysteresis.
+/// time), `isolated` (6 pins IN, VDD1, GND1, OUT, GND2, VDD2 in the `high_boot`
+/// order: the output side OUT between VDD2 and GND2 has its own supply, no
+/// bootstrap diode, and GND2 is tied to GND1 only by the barrier `r_iso`
+/// in parallel with `c_iso`; the older 4-pin form is `low` with one ground).
+/// UVLO on VDD (and VB-HS) holds the outputs low. Inputs are referenced to GND with hysteresis.
 pub struct GateDrv {
     nets: Vec<usize>,
     gnd: usize,
@@ -300,6 +305,10 @@ pub struct GateDrv {
     interlock: bool,
     iq: f64,
     t_acc: f64,
+    /// the isolation barrier of the 6-pin isolated form: (GND1 pin, GND2 pin, r_iso, c_iso)
+    bar: Option<(usize, usize, f64, f64)>,
+    bar_g: G2,
+    bar_c: Cap2,
 }
 
 impl GateDrv {
@@ -309,7 +318,8 @@ impl GateDrv {
             return Err(variant_err(p, GATEDRV_VARIANTS));
         }
         let six_iso = var == "isolated" && p.nets.len() == 6;
-        let names: &[&str] = if six_iso { P_GD_HB } else { pin_names("gatedrv", Some(var)).unwrap() };
+        // the isolated driver runs on the high_boot pin roles (6 pins) or the low ones (the older 4-pin form)
+        let names: &[&str] = if six_iso { P_GD_HB } else if var == "isolated" { P_GD_LOW } else { pin_names("gatedrv", Some(var)).unwrap() };
         if p.nets.len() != names.len() {
             return Err(Diag::error(codes::E_PARAM, format!("{} (gatedrv {var}) needs {} pins, has {}.", p.id, names.len(), p.nets.len()), format!("Wire {} with pins {}.", p.id, names.join(", "))).with_parts([p.id.clone()]));
         }
@@ -370,6 +380,10 @@ impl GateDrv {
             interlock: p.num("interlock", 0.0) > 0.5,
             iq: p.num("iq", 0.1e-3),
             t_acc: 0.0,
+            // datasheet class of isolated gate drivers (UCC5350, Si823x, ADuM4135): R_IO above 1e12 ohm, C_IO about 1 pF
+            bar: six_iso.then(|| (gnd, i("HS"), p.num("r_iso", 1e12).max(1e-3), p.num("c_iso", 1e-12).max(0.0))),
+            bar_g: G2::default(),
+            bar_c: Cap2::default(),
         }))
     }
     fn v(&self, x: &[f64], a: usize, b: usize) -> f64 {
@@ -409,6 +423,12 @@ impl Device for GateDrv {
         if let Some((vb, hs)) = self.vbhs {
             self.sup_b = Some(G2::new(s, self.nets[vb], self.nets[hs]));
         }
+        if let Some((a, b, _, c)) = self.bar {
+            self.bar_g = G2::new(s, self.nets[a], self.nets[b]);
+            if c > 0.0 {
+                self.bar_c = Cap2::new(s, self.nets[a], self.nets[b]);
+            }
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         for o in &self.outs {
@@ -423,6 +443,12 @@ impl Device for GateDrv {
         supply(&self.sup, cx, self.iq);
         if let Some(g) = &self.sup_b {
             supply(g, cx, 0.5 * self.iq);
+        }
+        if let Some((_, _, r, c)) = self.bar {
+            self.bar_g.conductance(cx, 1.0 / r);
+            if c > 0.0 {
+                self.bar_c.load(cx, c);
+            }
         }
     }
     fn converged(&self, x: &[f64]) -> bool {
@@ -460,7 +486,7 @@ impl Device for GateDrv {
     fn next_breakpoint(&self, t: f64) -> f64 {
         self.outs.iter().map(|o| o.0.e.next_breakpoint(t)).fold(f64::INFINITY, f64::min)
     }
-    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
         for v in out.iter_mut() {
             *v = 0.0;
         }
@@ -469,6 +495,11 @@ impl Device for GateDrv {
         }
         for p in &self.pulls {
             p.currents(x, out);
+        }
+        if let Some((a, b, r, c)) = self.bar {
+            let i = self.bar_g.v(x) / r + if c > 0.0 { self.bar_c.current(st) } else { 0.0 };
+            out[a] += i;
+            out[b] -= i;
         }
         if let (Some(b), Some((vb, _))) = (&self.boot, self.vbhs) {
             let i = b.current(x);

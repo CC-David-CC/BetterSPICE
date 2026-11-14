@@ -132,6 +132,8 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
             }
         }
         "timer555" => d.groups = g(&[&[0, 4, 6, 7, GND], &[2, GND]]),
+        // the isolated form: gnd2 is tied to gnd through the barrier (r_iso), so all four pins are one DC group
+        "reg" if part.pins.len() == 4 => d.groups = g(&[&[0, 1, 2, 3]]),
         "reg" => d.groups = g(&[&[0, 1, 2]]),
         "not" => d.groups = g(&[&[1, GND]]),
         "and" | "or" | "nand" | "nor" | "xor" => d.groups = g(&[&[2, GND]]),

@@ -13,6 +13,8 @@ const FAMILIES = ['hc', 'hct', 'ahc', 'lvc', 'cd4000', 'ls'];
 const COLORS = ['red', 'green', 'blue', 'yellow', 'white'];
 // (a numeric field left unset: empty with a muted "auto" placeholder; empty or "auto" typed puts it back, paramHints.unsetText)
 const auto = (note: string): Partial<ParamDef> => ({ note });
+/** the 6-pin isolated gate driver (a 4-pin isolated in an older file has one ground and no barrier) */
+const isoDrv = (part: { variant?: string; pins?: unknown[] }) => part.variant === 'isolated' && part.pins?.length !== 4;
 
 const T: Record<string, Row[]> = {
   relay: [
@@ -205,6 +207,8 @@ const T: Record<string, Row[]> = {
     ['vb_uvlo', 'VB undervoltage lockout', 'V', 4.2, '', { note: 'High-side variants: the high output is held low while the bootstrap supply is below this.' }],
     ['deadtime', 'Dead time', 's', 0, '', { note: 'Half-bridge variants: both outputs stay low this long at each change.' }], ['interlock', 'Shoot-through interlock', '', 0, 'b'],
     ['boot_diode', 'Built-in bootstrap diode', '', 1, 'b'], ['iq', 'Quiescent current', 'A', 0.1e-3],
+    ['r_iso', 'Isolation resistance', 'Ω', 1e12, '', { when: isoDrv, note: 'Isolated variant: between GND1 and GND2, the leakage of the isolation barrier.' }],
+    ['c_iso', 'Isolation capacitance', 'F', 1e-12, '', { when: isoDrv, note: 'Isolated variant: between GND1 and GND2, the barrier capacitance that couples the output side steps back. 0: none.' }],
   ],
   hbridge: [
     ['rds_on', 'On resistance (per switch)', 'Ω', 0.5, 'M'], ['ilim', 'Current limit', 'A', 3.6], ['deadtime', 'Dead time', 's', 200e-9], ['vth', 'Input threshold', 'V', 1.5], ['vm_uvlo', 'VM undervoltage lockout', 'V', 4],

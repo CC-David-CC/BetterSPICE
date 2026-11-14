@@ -53,8 +53,8 @@ function deviceRows(part: BscPart, V: number[], I: number[]): Row[] {
     return rows;
   }
   if (t === 'reg') {
-    // in, out, gnd: efficiency from the power in and out (Iq included)
-    const vin = V[0] - V[2], vout = V[1] - V[2], iout = -I[1], pin = vin * I[0], pout = vout * iout;
+    // in, out, gnd (, gnd2 on the isolated DC/DC: the output's return): efficiency from the power in and out (Iq included)
+    const vin = V[0] - V[2], vout = V[1] - V[V.length > 3 ? 3 : 2], iout = -I[1], pin = vin * I[0], pout = vout * iout;
     return [{ label: 'Vin', value: vin, unit: 'V' }, { label: 'Vout', value: vout, unit: 'V' }, { label: 'Iout', value: iout, unit: 'A' }, { label: 'Iin', value: I[0], unit: 'A' },
       { label: 'Efficiency', value: pin > 1e-12 && pout > 0 ? `${(100 * pout / pin).toFixed(1)} %` : '–' }, { label: 'Dissipation', value: pin - pout, unit: 'W', title: 'Power in minus power out' }];
   }

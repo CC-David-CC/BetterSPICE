@@ -245,7 +245,8 @@ noise; `vdo` on kind `ref` (unset: none) gives a reference a dropout; `tss` (s, 
 over that time after the input comes up); `ifold` (A, none) is a foldback current (the limit falls from `ilim` to it as the
 output falls to 0 V); `fu`, `rol`, `fp2` on kinds `ldo` and `ref` turn on the same output-capacitor loop as the reference
 (the stable ESR window then follows from the output capacitor and its ESR). `noise_vrms` (set by a .bspart import) is accepted
-and unused by the engine. The power block is exported to ngspice (0.7.0) as the same expressions as `Reg::currents` in B sources: the lag node
+and unused by the engine. The isolated kind (`iso`, 4 pins) exports its barrier as a resistor and a capacitor between gnd and gnd2, with
+the output side's B sources referenced to gnd2. The power block is exported to ngspice (0.7.0) as the same expressions as `Reg::currents` in B sources: the lag node
 (`tau`) and the 1 ms input low-pass of the PSRR are RCs, the soft start is a timer node, the loop poles are RCs. Not exported: the ripple of the
 switching kinds (the engine adds it only when the run's maximum step is below a tenth of the switching period, so it is not a property of
 the circuit) and the 1/f part of the noise. The extension type `ldo` is exported the same way for its fixed variants (fixed3, en5, en_pg,
@@ -276,7 +277,7 @@ winding resistance and leakage, core loss, saturation); see DEVICES_EXT.md.
 
 | type | pins | params (default) | physics |
 |---|---|---|---|
-| `reg` | in, out, gnd | `kind` ("ldo"), `vset` (5), `vdo` (0.3), `rout` (0.05), `iq` (1e-3), `ilim` (1), `psrr_db` (60), `eff` (0.9), `fsw` (5e5), `ripple` (0.02), `tau` (2e-5), `uvlo` (1, input voltage where the block turns on), `mult` (−1; charge pump out / in: −1 inverter, 2 doubler) | `ldo`: out = min(vset, vin − vdo) + PSRR-scaled input ripple; `buck`/`boost`/`buckboost`: averaged out with first-order response `tau`, triangle ripple at fsw, input current = Pout / (eff · vin); `chargepump`: out = −vin or 2·vin with rout; `iso`: isolated (gnd = output return); `ref`: precision source |
+| `reg` | in, out, gnd (kind `iso`: in, out, gnd, gnd2) | `kind` ("ldo"), `vset` (5), `vdo` (0.3), `rout` (0.05), `iq` (1e-3), `ilim` (1), `psrr_db` (60), `eff` (0.9), `fsw` (5e5), `ripple` (0.02), `tau` (2e-5), `uvlo` (1, input voltage where the block turns on), `mult` (−1; charge pump out / in: −1 inverter, 2 doubler), `r_iso` (1e9) and `c_iso` (1e-11, kind `iso`: the barrier between gnd and gnd2) | `ldo`: out = min(vset, vin − vdo) + PSRR-scaled input ripple; `buck`/`boost`/`buckboost`: averaged out with first-order response `tau`, triangle ripple at fsw, input current = Pout / (eff · vin); `chargepump`: out = −vin or 2·vin with rout; `iso`: isolated DC/DC with two grounds, gnd (GND1) is the input return and gnd2 (GND2) the output return, the output, its lag and its current are referenced to gnd2, the input current returns through gnd, and the two grounds are joined only by `r_iso` ∥ `c_iso` (1 GΩ ∥ 10 pF, an isolated module's isolation resistance and capacitance), so the output side can sit on an isolated ground (SYMBOLS.md rule 3a) at any common-mode voltage; a 3-pin `iso` (files from before 0.7.1) keeps one ground for both sides and simulates as before; `ref`: precision source |
 
 All power-block kinds limit output current at `ilim` and report thermal power `(vin − vout)·i` (LDO) or `Pout·(1/eff − 1)` (switchers).
 
@@ -346,7 +347,7 @@ One engine model per control architecture; real parts are `.bspart` presets that
 | type | variants (`variant`) | pins | key params |
 |---|---|---|---|
 | `pwmctl` | `vmode` (voltage mode, error amp + ramp), `cmode` (peak current mode + slope compensation), `hyst` (hysteretic), `cot` (constant on-time), `pfc_tm` (transition-mode PFC), `llc` (resonant, 50 % duty, frequency control), `qr` (quasi-resonant flyback) | VIN, GND, FB, COMP, CS, GATE, SS, EN, RT (sync variants add SW, BOOT, HO, LO) | `vref` (0.8), `fsw` (2e5), `ea_gm` (1e-3) or `ea_gain` (1e4), `ea_gbw` (1e6), `dmax` (0.9), `dmin` (0), `slope` (V/s), `cs_gain`, `cs_limit` (1.0 V), `ss_time` (1e-3), `uvlo_on` / `uvlo_off`, `deadtime` (5e-8), `gate_drive` (source/sink A), `ton` (for cot), `blanking` (1e-7) |
-| `gatedrv` | `low`, `high_boot` (bootstrap), `half_bridge` (HO/LO with dead time), `isolated` | IN (or HIN, LIN), VDD, GND, OUT (or HO, HS, LO, VB) | `vdd_uvlo`, `src_a` / `snk_a` (peak currents), `tpd`, `deadtime` |
+| `gatedrv` | `low`, `high_boot` (bootstrap), `half_bridge` (HO/LO with dead time), `isolated` | IN (or HIN, LIN), VDD, GND, OUT (or HO, HS, LO, VB); `isolated`: IN, VDD1, GND1, OUT, GND2, VDD2 (input side referenced to GND1, OUT driven between VDD2 and GND2 with its own UVLO `vb_uvlo` and no bootstrap diode, GND2 tied to GND1 only by `r_iso` ∥ `c_iso`; a 4-pin `isolated` from before 0.7.1 keeps the `low` pins and one ground) | `vdd_uvlo`, `src_a` / `snk_a` (peak currents), `tpd`, `deadtime`; `isolated`: `r_iso` (1e12), `c_iso` (1e-12: the barrier of an isolated driver, UCC5350 / Si823x class) |
 | `ledctl` | `buck_cc`, `boost_cc` | VIN, GND, CS, GATE, DIM | `vcs` (0.2), `fsw`, PWM/analog dimming |
 | `chgctl` | `cccv` (Li-ion), `float` (lead-acid) | VIN, BAT, GND, CS, GATE | `ichg`, `vfloat`, `iterm`, `precharge` |
 | `hbridge` | `pwm_dir`, `in1_in2` | VM, GND, IN1, IN2, OUT1, OUT2 | `rds_on`, `deadtime`, `ilim` |

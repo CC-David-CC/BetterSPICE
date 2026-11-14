@@ -6,6 +6,7 @@ import { engv, partNum } from '../engine/format';
 import { potText } from '../engine/pot';
 import { batteryVoc } from '../engine/sourcewave';
 import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, fitOrient, partSymbol, useDocSymbols, findSymbol, type SymDef, type SymState, type SymbolDoc } from './symbols/index';
+import { partLayoutVariant } from './symbols/pins';
 import { partOrient, labelId } from './docops';
 import { setBodyBox } from './modplace';
 import { layoutExtras, type ExtraItem } from './extras';
@@ -207,8 +208,10 @@ export function partGeom(part: BscPart, idx: number): PartGeom {
     if (fit && info) {
       const ex = xform(fit.o, [1, 0]), ey = xform(fit.o, [0, 1]);
       m = [ex[0], ex[1], ey[0], ey[1], fit.off[0] * G, fit.off[1] * G];
-      const local = info.pins(part.variant, p).map(q => [q[0] * G, q[1] * G] as Pt);
-      s = { type: part.type, variant: part.variant, p, len: 0, pins: local };
+      // a part in its older form (a 3-pin isolated DC/DC) draws with its old symbol
+      const lv = partLayoutVariant(part);
+      const local = info.pins(lv, p).map(q => [q[0] * G, q[1] * G] as Pt);
+      s = { type: part.type, variant: lv, p, len: 0, pins: local };
     } else {
       fallback = true;
       m = [1, 0, 0, 1, 0, 0];

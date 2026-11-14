@@ -169,6 +169,8 @@ const COMPARATOR: ParamDef[] = [
 const regKind = (part: Part) => String(part.p?.kind ?? 'ldo');
 const kindIn = (...k: string[]) => (part: Part) => k.includes(regKind(part));
 const SWITCHER = ['buck', 'boost', 'buckboost', 'iso'];
+/** the 4-pin isolated DC/DC (a 3-pin iso in an older file has one ground and no barrier) */
+const isoReg = (part: Part) => regKind(part) === 'iso' && (part as { pins?: unknown[] }).pins?.length !== 3;
 const REG: ParamDef[] = [
   { key: 'kind', label: 'Kind', def: 'ldo', options: ['ldo', 'buck', 'boost', 'buckboost', 'chargepump', 'iso', 'ref'] },
   P('vset', 'Output voltage', 'V', 5, { main: true, min: 0.5, max: 48, when: (p: Part) => !kindIn('chargepump', 'inverter', 'doubler')(p) }),
@@ -190,6 +192,9 @@ const REG: ParamDef[] = [
   P('fu', 'Loop unity-gain frequency', 'Hz', Infinity, { when: kindIn('ldo', 'ref'), group: 'Stability', unset: 'ideal output', note: 'Turns on the regulator loop for the output capacitor: an error amplifier driving a pass device. With it set, the output capacitor and its ESR decide whether the output rings or oscillates, as the datasheet stable-ESR window says. Empty: the output is a plain source behind the output resistance.' }),
   P('rol', 'Open-loop output resistance', 'Ω', 100, { when: kindIn('ldo', 'ref'), group: 'Stability', note: 'The pass device resistance before the loop reduces it to the output resistance.' }),
   P('fp2', 'Second pole', 'Hz', 1e7, { when: (p: Part) => kindIn('ldo', 'ref')(p) && p.p?.fu !== undefined, group: 'Stability', note: 'The second pole of the loop. Default 10 times the unity-gain frequency.' }),
+  // the isolated DC/DC: GND1 (input return) and GND2 (output return) are joined only by this barrier (devices/ics.rs Reg)
+  P('r_iso', 'Isolation resistance', 'Ω', 1e9, { when: isoReg, group: 'Isolation', note: 'Between GND1 and GND2, the leakage of the isolation barrier.' }),
+  P('c_iso', 'Isolation capacitance', 'F', 1e-11, { when: isoReg, group: 'Isolation', note: 'Between GND1 and GND2, the barrier capacitance that couples common-mode steps across. 0: none.' }),
 ];
 
 const INL_CURVE: CurveSpec = {

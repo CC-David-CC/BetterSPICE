@@ -46,7 +46,8 @@ pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static
             }
         }
         "timer555" => &["gnd", "trig", "out", "reset", "ctrl", "thr", "dis", "vcc"],
-        "reg" => &["in", "out", "gnd"],
+        // the isolated form (kind iso) has a fourth pin, the output return gnd2 (devices/ics.rs Reg)
+        "reg" => &["in", "out", "gnd", "gnd2"],
         "not" => &["in", "out"],
         "and" | "or" | "nand" | "nor" | "xor" => &["in1", "in2", "out"],
         "dff" => &["d", "clk", "q", "qn"],
@@ -95,6 +96,7 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> &'static [usize] {
         }
         "pwmctl" => &[9, 13],
         "gatedrv" if variant == Some("isolated") => &[4, 6],
+        "reg" => &[3, 4],
         _ => match pin_names(kind, variant) {
             Some(n) => match n.len() {
                 1 => &[1],
@@ -385,6 +387,8 @@ fn specs_raw(kind: &str) -> Vec<Spec> {
         "vref" => vec![any("v"), gt0("rout"), any("tc"), any("tc2"), range("temp", -273.0, 1000.0), range("tnom", -273.0, 1000.0), gt0("ilim"), ge0("en"), ge0("en_fc"), gt0("fu"), gt0("fp2"), gt0("rol"), gt0("zka"), any("iref"), any("vkmin"), gt0("ikmin"), gt0("fgm")],
         "reg" => vec![
             any("vset"),
+            gt0("r_iso"),
+            ge0("c_iso"),
             ge0("vdo"),
             gt0("rout"),
             ge0("iq"),

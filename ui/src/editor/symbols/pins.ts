@@ -56,6 +56,18 @@ function xfmrTable(p?: Record<string, any>): [string, number, number][] {
 
 export const REG_TITLE: Record<string, string> = { ldo: 'LDO', buck: 'BUCK', boost: 'BOOST', buckboost: 'BUCK-BOOST', chargepump: 'Q-PUMP', iso: 'ISO', ref: 'REF' };
 
+/** The layout a placed part is drawn with. Parts that gained pins keep their older form when a file holds it: a 3-pin
+ *  isolated DC/DC (`reg` kind iso: one ground for both sides) draws as `iso_1g`, a 4-pin isolated gate driver as
+ *  `isolated_1g` (the `low` pins). New parts get the form with two grounds (DEVICES.md, docs/SYMBOLS.md). */
+export function layoutVariant(type: string, variant: string | undefined, p: Record<string, any> | undefined, nPins: number): string | undefined {
+  if (type === 'reg' && nPins === 3 && (variant || p?.kind) === 'iso') return 'iso_1g';
+  if (type === 'gatedrv' && nPins === 4 && variant === 'isolated') return 'isolated_1g';
+  return variant;
+}
+/** layoutVariant of a part. */
+export const partLayoutVariant = (part: { type: string; variant?: string; p?: Record<string, any>; pins?: unknown[] }) =>
+  layoutVariant(part.type, part.variant, part.p, Array.isArray(part.pins) ? part.pins.length : 0);
+
 /** Optional extension table written by AG7 (ui/src/editor/symbols/ext-pins.ts, same format). Missing file = empty. */
 const EXT = import.meta.glob('./ext-pins.ts', { eager: true }) as Record<string, any>;
 const extMod: any = Object.values(EXT)[0] || {};
@@ -94,11 +106,21 @@ export const PINS: Record<string, PinDef> = {
   comparator: fixed({ '*': OP5 }),
   vref: fixed({ '*': [['out', 0, -2], ['gnd', 0, 2]], shunt: [['cathode', 0, -2], ['anode', 0, 2], ['ref', -2, 0]] }),
   timer555: ic(() => ({ title: '555', pins: pt('GND:b TRIG:l OUT:r RESET:t CTRL:b THR:l DIS:l VCC:t') })),
-  reg: ic(v => ({ title: REG_TITLE[v || 'ldo'] || 'REG', pins: pt('IN:l OUT:r GND:b'), minW: 6 }), 'title = variant (LDO, BUCK, BOOST, BUCK-BOOST, Q-PUMP, ISO, REF); BUCK-BOOST widens the box to 8'),
+  // the isolated DC/DC (kind iso) has two grounds: input side IN, GND1 on the left, output side OUT, GND2 on the right
+  // (GND2 is tied to GND1 only through r_iso in parallel with c_iso); iso_1g is the older 3-pin form (layoutVariant)
+  reg: ic((v, p) => ((v || p?.kind) === 'iso'
+    ? { title: 'ISO', pins: pt('IN:l OUT:r GND1:l GND2:r'), minW: 6 }
+    : { title: v === 'iso_1g' ? 'ISO' : REG_TITLE[v || 'ldo'] || 'REG', pins: pt('IN:l OUT:r GND:b'), minW: 6 }),
+  'title = variant (LDO, BUCK, BOOST, BUCK-BOOST, Q-PUMP, ISO, REF); BUCK-BOOST widens the box to 8, iso has IN, GND1 on the left and OUT, GND2 on the right (a 3-pin iso in a file keeps IN OUT GND)'),
   pwmgen: ic(() => ({ title: 'PWM', pins: pt('ctrl:l out:r gnd:b') })),
   ctrl: ic((_v, p) => ({ title: 'CTRL', glyph: 'code', pins: [...nPins(intP(p, 'inputs', 2), 'ain', 'l'), ...nPins(intP(p, 'outputs', 2), 'out', 'r'), { name: 'gnd', side: 'b' }] }), 'N = p.inputs, M = p.outputs'),
   pwmctl: ic((v, p) => ({ title: (v || 'vmode').toUpperCase().replace('_', ' '), pins: pt('VIN:l GND:b FB:l COMP:l CS:r GATE:r SS:l EN:l RT:l' + (p?.sync ? ' SW:r BOOT:r HO:r LO:r' : '')) }), 'p.sync = 1 appends SW, BOOT, HO, LO on the right'),
-  gatedrv: ic(v => ({ title: 'DRV', pins: pt(v === 'half_bridge' ? 'HIN:l LIN:l VDD:t GND:b HO:r HS:r LO:r VB:t' : v === 'high_boot' ? 'IN:l VDD:t GND:b HO:r HS:r VB:t' : 'IN:l VDD:t GND:b OUT:r') }), 'pins depend on the variant: low / isolated, high_boot, half_bridge'),
+  // isolated: input side IN, VDD1, GND1, output side OUT between VDD2 and GND2 (GND2 tied to GND1 only through r_iso
+  // in parallel with c_iso); isolated_1g is the older 4-pin form with one ground (layoutVariant)
+  gatedrv: ic(v => (v === 'isolated'
+    ? { title: 'ISO DRV', pins: pt('IN:l VDD1:t GND1:b OUT:r GND2:b VDD2:t') }
+    : { title: 'DRV', pins: pt(v === 'half_bridge' ? 'HIN:l LIN:l VDD:t GND:b HO:r HS:r LO:r VB:t' : v === 'high_boot' ? 'IN:l VDD:t GND:b HO:r HS:r VB:t' : 'IN:l VDD:t GND:b OUT:r') }),
+  'pins depend on the variant: low, high_boot, half_bridge, isolated (two grounds, a 4-pin isolated in a file keeps the low layout)'),
   ledctl: ic(() => ({ title: 'LED', pins: pt('VIN:l GND:b CS:r GATE:r DIM:l') })),
   chgctl: ic(() => ({ title: 'CHG', pins: pt('VIN:l BAT:r GND:b CS:r GATE:r') })),
   hbridge: ic(() => ({ title: 'H-BRIDGE', pins: pt('VM:t GND:b IN1:l IN2:l OUT1:r OUT2:r') })),

@@ -1109,7 +1109,7 @@ export function partReading(id: string, f: Frame | null = frame.peek()): { v: nu
   const pinV = part.pins.map(q => pointV(q, f));
   const pinI = Array.from(f.pinI[k] || part.pins.map(() => 0));
   let v: number, i: number, p: number;
-  if (part.type === 'reg') { v = pinV[1] - pinV[2]; i = -pinI[1]; p = pinI.reduce((s, c, j) => s + c * pinV[j], 0); }
+  if (part.type === 'reg') { v = pinV[1] - pinV[pinV.length > 3 ? 3 : 2]; i = -pinI[1]; p = pinI.reduce((s, c, j) => s + c * pinV[j], 0); }
   else if (part.pins.length === 1) { v = pinV[0]; i = pinI[0]; p = 0; }
   else if (part.pins.length === 2) { v = pinV[0] - pinV[1]; i = pinI[0]; p = v * i; }
   else { v = pinV[0] - pinV[pinV.length - 1]; i = pinI[0]; p = pinI.reduce((s, c, j) => s + c * (pinV[j] || 0), 0); }

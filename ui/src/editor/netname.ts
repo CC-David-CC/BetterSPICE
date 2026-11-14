@@ -63,6 +63,9 @@ function conductGroups(p: BscPart): number[][] {
     const local = info.pins(p.variant, p.p);
     if (local.length === p.pins.length) return [local.flatMap((q, i) => (q[0] < 0 ? [i] : [])), local.flatMap((q, i) => (q[0] >= 0 ? [i] : []))];
   }
+  // the isolated DC/DC (4 pins) and isolated gate driver (6 pins): input side and output side
+  if (p.type === 'reg' && p.pins.length === 4 && !(p as any).symbol) return [[0, 2], [1, 3]];
+  if (p.type === 'gatedrv' && p.variant === 'isolated' && p.pins.length === 6 && !(p as any).symbol) return [[0, 1, 2], [3, 4, 5]];
   if (info && p.type === 'isolator') {
     const side2 = info.pinNames(p.variant, p.p).map(n => /2$|^OUT/i.test(n));
     if (side2.length === p.pins.length) return [side2.flatMap((b, i) => (b ? [] : [i])), side2.flatMap((b, i) => (b ? [i] : []))];

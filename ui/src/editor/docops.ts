@@ -7,7 +7,7 @@ import { pkey } from '../engine/types';
 import { parseVoltageText } from '../engine/powerSource';
 import { keepColours, withColours } from '../engine/probeName';
 import { CATALOG, defaultVariant, fitOrient, placePins, xform, isLevel1Mos, mosFitDefaults, mosVariantPresets, type Orient } from './symbols/catalog';
-import { pinNames } from './symbols/pins';
+import { pinNames, partLayoutVariant } from './symbols/pins';
 import { partSymbol, placePartPins, registerDocSymbols, findSymbol, useDocSymbols, auditSymbol, auxPinPoints, type SymbolDoc } from './symbols/index';
 import { bspartToDraft, draftPart } from './bspart';
 import { engv } from '../engine/format';
@@ -333,7 +333,7 @@ export function partOrient(p: BscPart): { o: Orient; off: Pt } | null {
   if (us) return typeof us === 'string' ? null : fitTurned(us.local, p);
   const info = CATALOG[p.type];
   if (!info || info.twoPin) return null;
-  return fitTurned(info.pins(p.variant, { ...info.params, ...(p.p || {}) }), p);
+  return fitTurned(info.pins(partLayoutVariant(p), { ...info.params, ...(p.p || {}) }), p);
 }
 
 /** Quarter turns (0-3, clockwise on screen) stored on a one-pin part or a power flag; a missing or odd value is upright. */
@@ -998,7 +998,7 @@ export function liveIds(d: BscDoc, want: string[]): string[] {
 function relayout(p: BscPart, variant: string | undefined, params: Record<string, any>): Pt[] | null {
   const info = CATALOG[p.type];
   if (!info || info.twoPin || (p as any).symbol) return null; // custom symbols keep their pins
-  const fit = fitOrient(info.pins(p.variant, { ...info.params, ...(p.p || {}) }), p.pins);
+  const fit = fitOrient(info.pins(partLayoutVariant(p), { ...info.params, ...(p.p || {}) }), p.pins);
   const o = fit ? fit.o : { r: 0, m: false };
   const off = fit ? fit.off : center(p.pins);
   return placePins(p.type, variant, off, o, { ...info.params, ...params });
@@ -1324,7 +1324,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         // is laid out again, as for a variant change
         const info = CATALOG[part.type];
         if (info && !info.twoPin && !(part as any).symbol) {
-          const was = info.pins(part.variant, { ...info.params, ...(part.p || {}) }), now = info.pins(np.variant, { ...info.params, ...p });
+          // a part in its older form (layoutVariant) keeps it when a value changes, and takes the new form when its kind does
+          const was = info.pins(partLayoutVariant(part), { ...info.params, ...(part.p || {}) }), now = info.pins(op.key === 'kind' ? np.variant : partLayoutVariant(np), { ...info.params, ...p });
           if (was.length !== now.length || now.some((q, k) => !eqPt(q, was[k]))) {
             const pins = relayout(part, np.variant, p);
             if (pins) { np.pins = pins; kind = 'topology'; }
@@ -2177,7 +2178,7 @@ function partSymbolOp(doc: BscDoc, op: Extract<Op, { op: 'part_symbol' }>): OpRe
     else if (info?.twoPin) {
       const [a, b] = part.pins;
       base = [[0, 0], [Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]), 0]];
-    } else if (info) base = info.pins(part.variant, { ...info.params, ...(part.p || {}) });
+    } else if (info) base = info.pins(partLayoutVariant(part), { ...info.params, ...(part.p || {}) });
   }
   const fit = base ? fitOrient(base, part.pins) : null;
   if (!fit) throw new Error(`${part.id}: its pins do not match its symbol, so the new pin points cannot be placed. Rotate or reset the part first`);
@@ -2189,7 +2190,7 @@ function partSymbolOp(doc: BscDoc, op: Extract<Op, { op: 'part_symbol' }>): OpRe
     if (info?.twoPin) {
       const d = Math.max(2, Math.round(Math.hypot(base![1][0] - base![0][0], base![1][1] - base![0][1])));
       local = [base![0], [base![0][0] + d, base![0][1]]];
-    } else if (info) local = info.pins(part.variant, { ...info.params, ...(part.p || {}) });
+    } else if (info) local = info.pins(partLayoutVariant(part), { ...info.params, ...(part.p || {}) });
     else throw new Error(`${part.id}: unknown part type ${part.type}`);
     const np: BscPart = { ...plain, pins: local.map(at) };
     return { doc: { ...doc, parts: doc.parts.map((p, i) => (i === idx ? np : p)) }, summary: `${part.id} uses its built-in symbol again`, partIds: [part.id], kind: 'topology' };

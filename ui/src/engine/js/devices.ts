@@ -1108,9 +1108,16 @@ class Reg extends Dev {
     ripple: { def: 0.02, min: 0 }, tau: { def: 2e-5, gt: 0 },
     // datasheet extras (ics.rs Reg): line regulation, tempco. The output-capacitor loop, soft start, foldback and noise are not in this engine.
     lnr: { def: 0 }, vin_nom: { def: undefined }, tc: { def: 0 }, tc2: { def: 0 }, temp: { def: 25 }, tnom: { def: 25 },
+    // the isolated form (kind iso, 4 pins in, out, gnd, gnd2): the barrier between the two grounds
+    r_iso: { def: 1e9, gt: 0 }, c_iso: { def: 1e-11, min: 0 },
   };
   iter = true;
   kind = 'ldo';
+  /** barrier capacitor voltage gnd - gnd2 at the last accepted step (4-pin form) */
+  vbar = 0;
+  /** the output return: gnd2 on the 4-pin isolated form, else gnd (the output, its target and current are referenced to it) */
+  get og() { return this.n.length > 3 ? this.n[3] : this.n[2]; }
+  bar(c: Ctx) { return 1 / this.p.r_iso + this.p.c_iso / c.dt; }
   T = 0; Tl = 0;     // output target (this iteration / last iteration)
   Tf = 0;            // filtered target state (switchers)
   vinLp = NaN;       // low-passed input for PSRR
@@ -1143,16 +1150,20 @@ class Reg extends Dev {
       if (vin > 1) T += p.ripple * (2 * Math.abs(((c.t * p.fsw) % 1) * 2 - 1) - 1);
     }
     // current limit: lower the Norton target so that the output current stays at ilim
-    const vout = nv(c, this.n[1]) - nv(c, this.n[2]);
+    const vout = nv(c, this.n[1]) - nv(c, this.og);
     if ((T - vout) / p.rout > p.ilim) T = vout + p.ilim * p.rout;
     return T;
   }
-  stampA(c: Ctx) { stG(c, this.n[1], this.n[2], 1 / this.p.rout); }
+  stampA(c: Ctx) {
+    stG(c, this.n[1], this.og, 1 / this.p.rout);
+    if (this.n.length > 3) stG(c, this.n[2], this.n[3], this.bar(c));
+  }
   stampZ(c: Ctx) {
     const T = this.target(c), p = this.p;
     this.T = T;
-    stI(c, this.n[2], this.n[1], T / p.rout);
-    const vin = this.vin(c), vout = nv(c, this.n[1]) - nv(c, this.n[2]);
+    stI(c, this.og, this.n[1], T / p.rout);
+    if (this.n.length > 3) stI(c, this.n[2], this.n[3], -(p.c_iso / c.dt) * this.vbar);
+    const vin = this.vin(c), vout = nv(c, this.n[1]) - nv(c, this.og);
     const iout = (T - vout) / p.rout;
     let iin: number;
     if (this.kind === 'ldo' || this.kind === 'ref') iin = Math.max(0, iout) + p.iq;
@@ -1169,7 +1180,7 @@ class Reg extends Dev {
     return d > 1e-6 ? d : 0;
   }
   accept(c: Ctx) {
-    const vout = nv(c, this.n[1]) - nv(c, this.n[2]);
+    const vout = nv(c, this.n[1]) - nv(c, this.og);
     this.iout = (this.T - vout) / this.p.rout;
     this.iin = this.iinN;
     if (this.kind !== 'ldo' && this.kind !== 'ref' && this.kind !== 'chargepump') {
@@ -1180,10 +1191,16 @@ class Reg extends Dev {
     const vin = this.vin(c);
     const k = Math.min(1, c.dt / 0.01);
     this.vinLp = isNaN(this.vinLp) ? vin : this.vinLp + (vin - this.vinLp) * k;
-    this.pinI = [this.iin, -this.iout, this.iout - this.iin];
+    if (this.n.length > 3) {
+      // isolated: the input current returns through gnd, the output current through gnd2, the barrier current flows gnd to gnd2
+      const vb = nv(c, this.n[2]) - nv(c, this.n[3]);
+      const ib = vb / this.p.r_iso + (this.p.c_iso / c.dt) * (vb - this.vbar);
+      this.vbar = vb;
+      this.pinI = [this.iin, -this.iout, ib - this.iin, this.iout - ib];
+    } else this.pinI = [this.iin, -this.iout, this.iout - this.iin];
   }
-  save() { return { T: this.T, Tf: this.Tf, vinLp: this.vinLp, iin: this.iin }; }
-  restore(s: any) { if (s) { this.T = s.T; this.Tl = s.T; this.Tf = s.Tf; this.vinLp = s.vinLp; this.iin = s.iin; } }
+  save() { return { T: this.T, Tf: this.Tf, vinLp: this.vinLp, iin: this.iin, vbar: this.vbar }; }
+  restore(s: any) { if (s) { this.T = s.T; this.Tl = s.T; this.Tf = s.Tf; this.vinLp = s.vinLp; this.iin = s.iin; this.vbar = s.vbar ?? 0; } }
   extra() {
     const vout = this.T - this.iout * this.p.rout;
     return { target: this.T, out: vout, iout: this.iout, iin: this.iin };

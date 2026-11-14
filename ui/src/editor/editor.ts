@@ -1109,7 +1109,9 @@ export class Editor {
           const g = mainGeo.byId.get(id);
           if (g && g.part.type === 'reg' && f) {
             const pv = g.part.pins.map(q => vAt(pkey(q[0], q[1])));
-            if (isFinite(pv[1]) && isFinite(pv[2])) text += ' · out ' + eng(pv[1] - pv[2], 'V');
+            // the output against its own return (GND2 on the isolated DC/DC)
+            const r = pv.length > 3 ? pv[3] : pv[2];
+            if (isFinite(pv[1]) && isFinite(r)) text += ' · out ' + eng(pv[1] - r, 'V');
           }
           // an open fuse / breaker / PPTC says so under its value, in the accent colour (editor/fuseState.ts)
           const pop = g?.s.pop;

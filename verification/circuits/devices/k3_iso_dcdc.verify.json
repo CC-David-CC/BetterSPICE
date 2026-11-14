@@ -1,0 +1,13 @@
+{
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-06
+  }
+ ],
+ "note": "Isolated DC/DC (reg kind iso, 4 pins) with each output side on its own isolated ground (ISO1, ISO2) held at a high common-mode voltage above GND by a sine source. Vout against GND2: U1 5 V behind 0.05 ohm into 10 ohm = 4.97512 V, U2 12 V behind 0.1 ohm into 20 ohm = 11.9403 V. Barrier current (I of VCM): U1 1000 V / 1 GOhm = 1 uA at the op, 100 V at 1 kHz on 10 pF = 6.283 uA peak; U2 500 V / 200 MOhm = 2.5 uA, 50 V at 2 kHz on 22 pF = 13.82 uA peak. The ISO flags carry 1e15 ohm and no capacitance so the converter barrier is the whole path."
+}

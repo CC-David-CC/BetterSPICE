@@ -261,7 +261,8 @@ pub(crate) fn export_timer556(p: &Part, n: &dyn Fn(usize) -> String, out: &mut S
 
 // ------------------------------------------------------------------------------------------------ reg
 
-/// The power block `reg` (devices/ics.rs `Reg`): pins in, out, gnd.
+/// The power block `reg` (devices/ics.rs `Reg`): pins in, out, gnd, and on the isolated form gnd2 (the output return,
+/// tied to gnd only by the barrier r_iso in parallel with c_iso).
 pub(crate) fn export_reg(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
     let id = comment_text(&p.id);
     if p.nets.len() < 3 {
@@ -269,6 +270,8 @@ pub(crate) fn export_reg(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String
         return;
     }
     let (pin, pout, pg) = (n(0), n(1), n(2));
+    // the output side's return: gnd2 on the four-pin isolated form, else gnd
+    let po = if p.nets.len() > 3 { n(3) } else { pg.clone() };
     let pre = elem(&id, 'X').to_ascii_lowercase();
     let nd = |s: &str| format!("{pre}_{s}");
     let bx = |t: &str| elem(&format!("{id}_{t}"), 'B');
@@ -314,9 +317,18 @@ pub(crate) fn export_reg(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String
         if switcher && p.num("ripple", 0.02) > 0.0 { "; the switching ripple is not exported" } else { "" }
     ));
     let vg = sp_v(&pg);
+    let vr = sp_v(&po);
+    if p.nets.len() > 3 {
+        // the isolation barrier between the two grounds
+        out.push_str(&format!("{} {pg} {po} {}\n", elem(&format!("{id}_ISO"), 'R'), num(p.num("r_iso", crate::circuit::ISO_R_DEFAULT).max(1e-3))));
+        let c = p.num("c_iso", crate::circuit::ISO_C_DEFAULT);
+        if c > 0.0 {
+            out.push_str(&format!("{} {pg} {po} {}\n", elem(&format!("{id}_ISO"), 'C'), num(c)));
+        }
+    }
     let (vi, vo, on, tg, nt, tgt, x0, xs, iin) = (nd("vi"), nd("vo"), nd("on"), nd("tg"), nd("nt"), nd("tgt"), nd("x0"), nd("xs"), nd("iin"));
     out.push_str(&format!("{} {vi} 0 V = {} - {vg}\n", bx("vi"), sp_v(&pin)));
-    out.push_str(&format!("{} {vo} 0 V = {} - {vg}\n", bx("vo"), sp_v(&pout)));
+    out.push_str(&format!("{} {vo} 0 V = {} - {vr}\n", bx("vo"), sp_v(&pout)));
     out.push_str(&format!("{} {on} 0 V = {}\n", bx("on"), ss(&format!("(V({vi}) - {})/0.5", q(uvlo - 0.5)))));
     // regulation target
     let w = 0.02;
@@ -349,11 +361,11 @@ pub(crate) fn export_reg(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String
     };
     out.push_str(&format!("{} {tg} 0 V = {target}{sf}\n", bx("tg")));
     // lag node
-    out.push_str(&format!("{} {nt} {pg} 1\n", elem(&format!("{id}_nt"), 'R')));
-    out.push_str(&format!("{} {nt} {pg} {}\n", elem(&format!("{id}_nt"), 'C'), num(tau)));
-    out.push_str(&format!("{} {pg} {nt} I = V({tg})\n", bx("nt")));
+    out.push_str(&format!("{} {nt} {po} 1\n", elem(&format!("{id}_nt"), 'R')));
+    out.push_str(&format!("{} {nt} {po} {}\n", elem(&format!("{id}_nt"), 'C'), num(tau)));
+    out.push_str(&format!("{} {po} {nt} I = V({tg})\n", bx("nt")));
     // the input low-pass of the PSRR (a 1 ms RC)
-    let mut tg_e = format!("V({nt}) - {vg}");
+    let mut tg_e = format!("V({nt}) - {vr}");
     if kind == "ldo" {
         let lp = nd("lp");
         out.push_str(&format!("{} {lp} 0 1\n", elem(&format!("{id}_lp"), 'R')));
@@ -369,21 +381,21 @@ pub(crate) fn export_reg(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String
         let fu = p.num("fu", 1e6).max(1.0);
         let (fp1, fp2) = (fu / a0, p.num("fp2", 10.0 * fu).max(1.0));
         let (p1, p2) = (nd("p1"), nd("p2"));
-        out.push_str(&format!("{} {p1} {pg} 1\n", elem(&format!("{id}_p1"), 'R')));
-        out.push_str(&format!("{} {p1} {pg} {}\n", elem(&format!("{id}_p1"), 'C'), num(1.0 / (tp * fp1))));
-        out.push_str(&format!("{} {pg} {p1} I = {a0}*(V({tgt})*(1 + 1/{a0}) - V({vo}))\n", bx("w1"), a0 = num(a0)));
+        out.push_str(&format!("{} {p1} {po} 1\n", elem(&format!("{id}_p1"), 'R')));
+        out.push_str(&format!("{} {p1} {po} {}\n", elem(&format!("{id}_p1"), 'C'), num(1.0 / (tp * fp1))));
+        out.push_str(&format!("{} {po} {p1} I = {a0}*(V({tgt})*(1 + 1/{a0}) - V({vo}))\n", bx("w1"), a0 = num(a0)));
         if en > 0.0 && p.num("en_fc", 0.0) <= 0.0 {
             let (nz, k) = super::sp_noise_gen(&id, "e", en * a0, out);
-            out.push_str(&format!("{} {pg} {p1} {nz} 0 {}\n", elem(&format!("{id}_en"), 'G'), num(k)));
+            out.push_str(&format!("{} {po} {p1} {nz} 0 {}\n", elem(&format!("{id}_en"), 'G'), num(k)));
         }
-        out.push_str(&format!("{} {p2} {pg} 1\n", elem(&format!("{id}_p2"), 'R')));
-        out.push_str(&format!("{} {p2} {pg} {}\n", elem(&format!("{id}_p2"), 'C'), num(1.0 / (tp * fp2))));
-        out.push_str(&format!("{} {pg} {p2} I = V({p1}) - {vg}\n", bx("w2")));
-        format!("(V({p2}) - {vg} - V({vo}))/{}", num(rol))
+        out.push_str(&format!("{} {p2} {po} 1\n", elem(&format!("{id}_p2"), 'R')));
+        out.push_str(&format!("{} {p2} {po} {}\n", elem(&format!("{id}_p2"), 'C'), num(1.0 / (tp * fp2))));
+        out.push_str(&format!("{} {po} {p2} I = V({p1}) - {vr}\n", bx("w2")));
+        format!("(V({p2}) - {vr} - V({vo}))/{}", num(rol))
     } else {
         if en > 0.0 && p.num("en_fc", 0.0) <= 0.0 {
             let (nz, k) = super::sp_noise_gen(&id, "e", en / rout, out);
-            out.push_str(&format!("{} {pg} {} {nz} 0 {}\n", elem(&format!("{id}_en"), 'G'), pout, num(k)));
+            out.push_str(&format!("{} {po} {} {nz} 0 {}\n", elem(&format!("{id}_en"), 'G'), pout, num(k)));
         }
         format!("(V({tgt}) - V({vo}))/{}", num(rout))
     };
@@ -403,7 +415,7 @@ pub(crate) fn export_reg(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String
     };
     out.push_str(&format!("{} {iin} 0 V = {iinx}\n", bx("iin")));
     out.push_str(&format!("{} {pin} {pg} I = V({iin})\n", bx("in")));
-    out.push_str(&format!("{} {pg} {pout} I = V({xs})\n", bx("out")));
+    out.push_str(&format!("{} {po} {pout} I = V({xs})\n", bx("out")));
 }
 
 // ------------------------------------------------------------------------------------------------ ldo (ext)

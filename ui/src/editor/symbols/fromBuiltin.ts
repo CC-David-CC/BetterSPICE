@@ -6,7 +6,7 @@ import type { Pen, Style, TextOpts } from './pen';
 import type { SymState } from './types';
 import type { Pt } from '../../engine/types';
 import { CATALOG, fitOrient } from './catalog';
-import { PINS } from './pins';
+import { PINS, partLayoutVariant } from './pins';
 import { symbolDef, devicePinNames, partSymbol } from './index';
 import type { SymbolDoc, SymGraphic, SymPin, PinSide } from './usersym';
 
@@ -123,8 +123,9 @@ export function partSymbolDraft(part: { id: string; type: string; variant?: stri
     local = [[0, 0], [n, 0]];
     s = { type: part.type, variant: part.variant, p, len: n * G, pins: [[-n * G / 2, 0], [n * G / 2, 0]] };
   } else {
-    local = info.pins(part.variant, p).map(q => [q[0], q[1]] as Pt);
-    s = { type: part.type, variant: part.variant, p, len: 0, pins: local.map(q => [q[0] * G, q[1] * G] as Pt) };
+    const lv = partLayoutVariant(part);
+    local = info.pins(lv, p).map(q => [q[0], q[1]] as Pt);
+    s = { type: part.type, variant: lv, p, len: 0, pins: local.map(q => [q[0] * G, q[1] * G] as Pt) };
   }
   if (!fitOrient(local, part.pins)) return `${part.id}: its pins do not match its symbol (move it or reset it first)`;
   // body drawing; a two-pin body is drawn around 0: shift it so pin 1 sits at (0, 0)

@@ -772,6 +772,14 @@ enum RegKind {
 /// Behavioural power block (fast averaged model with ripple).
 pub struct Reg {
     n: [usize; 3],
+    /// the fourth pin of the isolated form (kind `iso`, pins in, out, gnd, gnd2): the output return. The output, the lag
+    /// node and the loop are referenced to it, the input current returns through gnd, and the two grounds are coupled
+    /// only by the barrier `r_iso` in parallel with `c_iso`. None: the three-pin form, whose gnd is both returns.
+    g2: Option<usize>,
+    r_iso: f64,
+    c_iso: f64,
+    bar_g: G2,
+    bar_c: Cap2,
     nt: usize,
     kind: RegKind,
     vset: f64,
@@ -836,6 +844,11 @@ impl Reg {
         let vset = if tc == 0.0 && tc2 == 0.0 { vset } else { vset * (1.0 + 1e-6 * (tc * dt + tc2 * dt * dt)) };
         Reg {
             n: [p.nets[0], p.nets[1], p.nets[2]],
+            g2: p.nets.get(3).copied(),
+            r_iso: p.num("r_iso", crate::circuit::ISO_R_DEFAULT).max(1e-3),
+            c_iso: p.num("c_iso", crate::circuit::ISO_C_DEFAULT).max(0.0),
+            bar_g: G2::default(),
+            bar_c: Cap2::default(),
             nt: 0,
             kind,
             vset,
@@ -909,16 +922,28 @@ impl Reg {
         matches!(self.kind, RegKind::Buck | RegKind::Boost | RegKind::BuckBoost | RegKind::Iso)
     }
 
-    /// Currents into [in, out, gnd, nt]. The lag node current returns
-    /// through the gnd pin (KCL holds at the part's own pins).
+    /// Index of the output return in the fd node list: gnd (2), or the gnd2 pin of the isolated form (last).
+    fn og(&self) -> usize {
+        match (self.g2.is_some(), self.lp.is_some()) {
+            (false, _) => 2,
+            (true, false) => 4,
+            (true, true) => 6,
+        }
+    }
+
+    /// Currents into [in, out, gnd, nt (, p1, p2) (, gnd2)]. The lag node current returns
+    /// through the output return (KCL holds at the part's own pins).
     fn currents(&self, t: f64, max_step: f64, lp: f64, v: &[f64], i: &mut [f64]) {
+        let og = self.og();
         let (vi, vo, vg, vt) = (v[0], v[1], v[2], v[3]);
+        // the output side's reference: gnd, or gnd2 on the isolated form
+        let vr = v[og];
         let vin = vi - vg;
-        let vout = vo - vg;
+        let vout = vo - vr;
         let on = self.pw(vin);
-        // lag node (referenced to the gnd pin); a soft start ramps the target up after the input came up
-        i[3] = if self.tss > 0.0 { (vt - vg) - self.target(vin) * ((t - self.t_on) / self.tss).clamp(0.0, 1.0) } else { (vt - vg) - self.target(vin) };
-        let mut tgt = vt - vg;
+        // lag node (referenced to the output return); a soft start ramps the target up after the input came up
+        i[3] = if self.tss > 0.0 { (vt - vr) - self.target(vin) * ((t - self.t_on) / self.tss).clamp(0.0, 1.0) } else { (vt - vr) - self.target(vin) };
+        let mut tgt = vt - vr;
         if self.switcher() && self.ripple > 0.0 && max_step <= 0.1 / self.fsw {
             let ph = (t * self.fsw).fract();
             let tri = 2.0 * (2.0 * ph - 1.0).abs() - 1.0;
@@ -927,9 +952,9 @@ impl Reg {
         if self.kind == RegKind::Ldo && lp.is_finite() {
             tgt += self.psrr * (vin - lp) * on;
         }
-        let lpp = if v.len() > 4 { self.lp } else { None };
+        let lpp = if v.len() > 4 + self.g2.is_some() as usize { self.lp } else { None };
         let x = match lpp {
-            Some(l) => (v[5] - vg - vout) / l.rol,
+            Some(l) => (v[5] - vr - vout) / l.rol,
             None => (tgt - vout) / self.rout,
         };
         let ilim = match self.ifold {
@@ -950,15 +975,21 @@ impl Reg {
         };
         i[0] = iin;
         i[1] = -xs;
-        i[2] = -iin + xs - i[3];
+        if og == 2 {
+            i[2] = -iin + xs - i[3];
+        } else {
+            // isolated: the input current returns through gnd, the output current and the lag node through gnd2
+            i[2] = -iin;
+            i[og] = xs - i[3];
+        }
         if let Some(l) = lpp {
-            let (u1, u2) = (v[4] - vg, v[5] - vg);
+            let (u1, u2) = (v[4] - vr, v[5] - vr);
             // the drive carries 1 + 1/a0 so the unloaded output is exactly the target
             let a = u1 - l.a0 * (tgt * (1.0 + 1.0 / l.a0) - vout);
             let b = u2 - u1;
             i[4] = a;
             i[5] = b;
-            i[2] -= a + b;
+            i[og] -= a + b;
         }
     }
 
@@ -968,22 +999,38 @@ impl Reg {
             n.push(self.p1);
             n.push(self.p2);
         }
+        if let Some(g2) = self.g2 {
+            n.push(g2);
+        }
         n
+    }
+
+    /// The output return's net (gnd2 on the isolated form, else gnd).
+    fn ret(&self) -> usize {
+        self.g2.unwrap_or(self.n[2])
     }
 }
 
 impl Device for Reg {
     fn setup(&mut self, s: &mut Setup) {
         self.nt = s.internal("target");
+        let r = self.ret();
         if self.lp.is_some() {
             self.p1 = s.internal("pole1");
             self.p2 = s.internal("pole2");
-            self.cap1 = Cap2::new(s, self.p1, self.n[2]);
-            self.cap2 = Cap2::new(s, self.p2, self.n[2]);
+            self.cap1 = Cap2::new(s, self.p1, r);
+            self.cap2 = Cap2::new(s, self.p2, r);
         }
         let nodes = self.fd_nodes();
-        self.fd = crate::devices::ext::common::FdLim::new(s, &nodes, &[(1, 2)], 1.0);
-        self.cap = Cap2::new(s, self.nt, self.n[2]);
+        self.fd = crate::devices::ext::common::FdLim::new(s, &nodes, &[(1, self.og())], 1.0);
+        self.cap = Cap2::new(s, self.nt, r);
+        if let Some(g2) = self.g2 {
+            // the isolation barrier between the two grounds
+            self.bar_g = G2::new(s, self.n[2], g2);
+            if self.c_iso > 0.0 {
+                self.bar_c = Cap2::new(s, self.n[2], g2);
+            }
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         // a DC solve is the steady state, where the input low-pass equals the input: no ripple term (a DC sweep point used
@@ -1001,14 +1048,20 @@ impl Device for Reg {
             self.cap1.load(cx, 1.0 / (tp * l.fp1));
             self.cap2.load(cx, 1.0 / (tp * l.fp2));
         }
+        if self.g2.is_some() {
+            self.bar_g.conductance(cx, 1.0 / self.r_iso);
+            if self.c_iso > 0.0 {
+                self.bar_c.load(cx, self.c_iso);
+            }
+        }
     }
     fn noise(&self, _x: &[f64], out: &mut Vec<crate::noise::NoiseSrc>) {
         if self.en > 0.0 {
             // the output's voltage noise as a current across the output resistance (with the loop: into the error
             // amplifier's pole node)
             let (a, b, k) = match self.lp {
-                Some(l) => (self.p1, self.n[2], l.a0),
-                None => (self.n[1], self.n[2], 1.0 / self.rout),
+                Some(l) => (self.p1, self.ret(), l.a0),
+                None => (self.n[1], self.ret(), 1.0 / self.rout),
             };
             let w = (self.en * k) * (self.en * k);
             out.push(crate::noise::NoiseSrc { name: "vreg", a, b, white: w, flicker: w * self.en_fc, fexp: 1.0 });
@@ -1036,28 +1089,37 @@ impl Device for Reg {
         }
         false
     }
-    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
-        let mut v = [0.0; 6];
+    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
+        let mut v = [0.0; 7];
         let nodes = self.fd_nodes();
         for (k, &n) in nodes.iter().enumerate() {
             v[k] = x[n];
         }
-        let mut i = [0.0; 6];
+        let mut i = [0.0; 7];
         self.currents(self.t_acc, self.ms_last, self.lp_solve, &v[..nodes.len()], &mut i[..nodes.len()]);
         // the lag node (fd current + cap) nets to zero inside the part
         out[0] = i[0];
         out[1] = i[1];
-        out[2] = -(i[0] + i[1]);
+        match self.g2 {
+            None => out[2] = -(i[0] + i[1]),
+            Some(_) => {
+                // the input current returns through gnd, the output current through gnd2; the barrier current flows
+                // from gnd to gnd2
+                let ib = self.bar_g.v(x) / self.r_iso + if self.c_iso > 0.0 { self.bar_c.current(st) } else { 0.0 };
+                out[2] = -i[0] + ib;
+                out[3] = -i[1] - ib;
+            }
+        }
     }
     fn ui_state(&self, x: &[f64]) -> f64 {
-        x[self.nt] - x[self.n[2]]
+        x[self.nt] - x[self.ret()]
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let n = Reg::new(p);
-        if n.lp.is_some() != self.lp.is_some() {
+        if n.lp.is_some() != self.lp.is_some() || n.g2 != self.g2 || (n.g2.is_some() && (n.c_iso > 0.0) != (self.c_iso > 0.0)) {
             return Ok(false);
         }
-        *self = Reg { nt: self.nt, p1: self.p1, p2: self.p2, cap1: self.cap1, cap2: self.cap2, t_on: self.t_on, was_on: self.was_on, fd: std::mem::take(&mut self.fd), cap: self.cap, vin_lp: self.vin_lp, lp_solve: self.lp_solve, t_acc: self.t_acc, ms_last: self.ms_last, ..n };
+        *self = Reg { nt: self.nt, p1: self.p1, p2: self.p2, cap1: self.cap1, cap2: self.cap2, bar_g: self.bar_g, bar_c: self.bar_c, t_on: self.t_on, was_on: self.was_on, fd: std::mem::take(&mut self.fd), cap: self.cap, vin_lp: self.vin_lp, lp_solve: self.lp_solve, t_acc: self.t_acc, ms_last: self.ms_last, ..n };
         Ok(true)
     }
 }
