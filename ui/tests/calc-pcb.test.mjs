@@ -5,6 +5,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
@@ -28,10 +29,13 @@ function st(id, v = {}, c = {}, solve) {
 const out = (r, label) => r.outputs.find(o => o.label === label);
 const near = (a, b, tolPct, msg) => assert.ok(Math.abs(a / b - 1) * 100 <= tolPct, `${msg || ''} ${a} vs ${b} (${(Math.abs(a / b - 1) * 100).toFixed(2)} % off, allowed ${tolPct} %)`);
 
-const EXE = process.env.BSPICE || 'D:/BetterSPICETest/bspice.exe';
-const TMP = 'D:/BetterSPICE-temp/agents/c3';
-fs.mkdirSync(TMP, { recursive: true });
-const haveExe = fs.existsSync(EXE);
+// the simulator: BSPICE=<path>, else the tree's own build (target/release); the first one that
+// has the drawing check (an old build has no `app --file`). None: the simulation tests are skipped with a message.
+const exeCandidates = [process.env.BSPICE, path.join(here, '..', '..', 'target', 'release', 'bspice.exe'), path.join(here, '..', '..', 'target', 'release', 'bspice')].filter(Boolean);
+const EXE = exeCandidates.find(p => { try { return fs.existsSync(p) && /check-drawing/.test(execFileSync(p, ['app', 'help'], { env: { ...process.env, BSPICE_PORT: '1' }, encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'] })); } catch { return false; } });
+const TMP = fs.mkdtempSync(path.join(process.env.CALC_TEST_TMP || (fs.existsSync('D:/BetterSPICE-temp') ? 'D:/BetterSPICE-temp' : os.tmpdir()), 'calc-pcb-'));
+after(() => fs.rmSync(TMP, { recursive: true, force: true }));
+const noExe = EXE ? false : 'no bspice built from this tree (set BSPICE, or cargo build --release -p bs-cli)';
 const env = { ...process.env, BSPICE_PORT: '1' };
 const run = (args, timeout = 60000) => execFileSync(EXE, args, { env, timeout, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26 });
 
@@ -157,7 +161,7 @@ test('microstrip: 50 ohm on 1.6 mm FR-4 (er 4.5) is about 3 mm wide', () => {
   // IPC-2141 closed form agrees within 4 % there
   near(Z.ipc2141Micro(r.v.w, 1.6e-3, 35e-6, 4.5), 50, 4);
 });
-test('microstrip against the engine calculator (bspice tline-calc, its own Rust code): within 0.1 %', { skip: !haveExe }, () => {
+test('microstrip against the engine calculator (bspice tline-calc, its own Rust code): within 0.1 %', { skip: noExe }, () => {
   for (const [w, h, t, er] of [[3e-3, 1.6e-3, 35e-6, 4.5], [0.35e-3, 0.2e-3, 35e-6, 4.3], [0.15e-3, 0.1e-3, 17.5e-6, 3.66]]) {
     const j = JSON.parse(run(['tline-calc', 'microstrip', `w=${w}`, `h=${h}`, `t=${t}`, `er=${er}`]));
     const m = Z.microstrip(w, h, t, er);
@@ -179,7 +183,7 @@ test('stripline: Cohn elliptic form (zero thickness) agrees with the thick-strip
   near(Z.stripline(w, h, t, er).z0, 60 / Math.sqrt(er) * Math.log(4 * bb / (0.67 * Math.PI * (0.8 * w + t))), 4);
   assert.equal(Z.stripline(w, h, t, er).eeff, er);
 });
-test('stripline against the engine calculator (bspice tline-calc), 3 %', { skip: !haveExe }, () => {
+test('stripline against the engine calculator (bspice tline-calc), 3 %', { skip: noExe }, () => {
   for (const [w, h, t, er] of [[0.15e-3, 0.2e-3, 35e-6, 4.2], [0.3e-3, 0.2e-3, 35e-6, 4.2]]) {
     const j = JSON.parse(run(['tline-calc', 'stripline', `w=${w}`, `h=${h}`, `t=${t}`, `er=${er}`]));
     near(Z.stripline(w, h, t, er).z0, j.z0, 3, `w ${w}`);
@@ -212,7 +216,7 @@ test('differential pair: IPC-2141A coupling, wider spacing tends to 2 Z0, solve 
   const b = 0.4e-3 + 35e-6;
   near(out(sl, 'Differential Zdiff').value, 2 * out(sl, 'Single-ended Z0').value * (1 - 0.347 * Math.exp(-2.9 * 0.15e-3 / b)), 0.01);
 });
-test('differential microstrip against the engine calculator (Kirschning-Jansen), within 8 %', { skip: !haveExe }, () => {
+test('differential microstrip against the engine calculator (Kirschning-Jansen), within 8 %', { skip: noExe }, () => {
   for (const [w, s, h, er] of [[0.15e-3, 0.15e-3, 0.1e-3, 4.2], [0.2e-3, 0.2e-3, 0.15e-3, 4.3]]) {
     const j = JSON.parse(run(['tline-calc', 'microstrip', '--diff', `w=${w}`, `s=${s}`, `h=${h}`, `t=35e-6`, `er=${er}`]));
     const zd = byId('impedance').solve(st('impedance', { w, s, h, er, t: 35e-6 }, { type: 'dmicro' })).extra.zd;
@@ -331,7 +335,7 @@ function drawing(name, doc) {
 function opv(file) { const j = JSON.parse(run(['op', file])); return Object.fromEntries(j.net_names.map((n, i) => [n, j.node_v[i]])); }
 const act = (id, aid) => byId(id).actions.find(a => a.id === aid);
 
-test('trace action: R_TRACE in series with the wire: check-drawing clean, the simulated drop equals I x R of the calculator', { skip: !haveExe }, () => {
+test('trace action: R_TRACE in series with the wire: check-drawing clean, the simulated drop equals I x R of the calculator', { skip: noExe }, () => {
   const wire = [4, 4, 20, 4];
   const base = baseDoc(4);
   const s = st('trace', { I: 3, dT: 10, L: 0.1, Ta: 25 }), r = byId('trace').solve(s);
@@ -364,7 +368,7 @@ test('trace action: a wire shorter than the resistor is not offered, a slanted o
   assert.equal(a.when(s, { selection: [], placeAt: [0, 0] }), false);
   assert.equal(a.when(s, ctxFor([4, 4, 12, 4])), true);
 });
-test('trace action on a vertical wire: drawing clean, drop equal', { skip: !haveExe }, () => {
+test('trace action on a vertical wire: drawing clean, drop equal', { skip: noExe }, () => {
   // rotate the proof: source on the left, long vertical wire from the source + up to a horizontal run
   const ops = [
     { op: 'add', part: { type: 'vdc', id: 'V1', pins: [[4, 16], [4, 20]], p: { v: 12 } } },
@@ -382,7 +386,7 @@ test('trace action on a vertical wire: drawing clean, drop equal', { skip: !have
   near(v.SRC - v.LOAD, I * R, 1);
 });
 
-test('via action: R_VIA and L_VIA in series: drawing clean, DC drop equals I x R (the inductor is a short at DC)', { skip: !haveExe }, () => {
+test('via action: R_VIA and L_VIA in series: drawing clean, DC drop equals I x R (the inductor is a short at DC)', { skip: noExe }, () => {
   const wire = [4, 4, 20, 4], base = baseDoc(4);
   const s = st('via', { I: 3, n: 1 }), r = byId('via').solve(s), ctx = ctxFor(wire);
   assert.ok(act('via', 'add-via').when(s, ctx));
@@ -395,7 +399,7 @@ test('via action: R_VIA and L_VIA in series: drawing clean, DC drop equals I x R
   assert.equal(act('via', 'add-via').when(s, ctxFor([4, 4, 10, 4])), false, 'needs 8 grid units');
 });
 
-test('wire action: R_WIRE in series: drawing clean, simulated drop equals the calculator drop', { skip: !haveExe }, () => {
+test('wire action: R_WIRE in series: drawing clean, simulated drop equals the calculator drop', { skip: noExe }, () => {
   const wire = [4, 4, 20, 4], base = baseDoc(4);
   const s = st('wire', { awg: 22, L: 3, T: 20, I: 3 }), r = byId('wire').solve(s), ctx = ctxFor(wire);
   const doc = applyAll(base, act('wire', 'add-wire').ops(s, r, ctx));
@@ -415,7 +419,7 @@ function tran(file, stop, maxStep) {
 }
 const cross = (t, y, level) => { for (let i = 1; i < t.length; i++) if (y[i - 1] < level && y[i] >= level) return t[i - 1] + (level - y[i - 1]) / (y[i] - y[i - 1]) * (t[i] - t[i - 1]); return NaN; };
 
-test('impedance action: the line test circuit is drawn clean and the pulse arrives after the calculated delay at half amplitude', { skip: !haveExe }, () => {
+test('impedance action: the line test circuit is drawn clean and the pulse arrives after the calculated delay at half amplitude', { skip: noExe }, () => {
   const s = st('impedance', { h: 1.6e-3, er: 4.5, w: 3e-3, len: 0.3 }, { type: 'micro' }), r = byId('impedance').solve(s);
   const ops = act('impedance', 'place-line').ops(s, r, { selection: [], placeAt: [4, 4] });
   const doc = applyAll({ bsc: 1, name: 'line test', ...empty() }, ops);
@@ -429,7 +433,7 @@ test('impedance action: the line test circuit is drawn clean and the pulse arriv
   near(d, td, 3, 'delay');
   console.log(`# impedance line test: Z0 ${r.extra.z0.toFixed(2)} Ohm, td calculated ${(td * 1e9).toFixed(3)} ns, simulated ${(d * 1e9).toFixed(3)} ns, V out ${fin.toFixed(3)} V`);
 });
-test('impedance action: the line in series with a wire and apply to a selected tline part', { skip: !haveExe }, () => {
+test('impedance action: the line in series with a wire and apply to a selected tline part', { skip: noExe }, () => {
   const wire = [4, 4, 20, 4], base = baseDoc(50);
   const s = st('impedance', { h: 1.6e-3, er: 4.5, w: 3e-3, len: 0.3 }, { type: 'micro' }), r = byId('impedance').solve(s), ctx = ctxFor(wire);
   assert.ok(act('impedance', 'series-line').when(s, ctx));

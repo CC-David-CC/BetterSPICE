@@ -4,7 +4,7 @@
 // References: NE555 datasheet (TI SLFS022) equations, TI SLVA477 (buck power stage) and SLVA372 (boost), crystal
 // makers' application notes for CL, textbook op-amp gain, LED resistor law of every LED datasheet.
 // Run: node --test ui/tests/calc-parts.test.mjs
-// The simulator is bspice.exe: BSPICE=<path>, else target/release or the BetterSPICETest copy. The LED proof needs an
+// The simulator is bspice.exe: BSPICE=<path>, else the tree's own target/release (an installed older copy fails the newer checks). The LED proof needs an
 // engine with the LED `vf` at `if_test` parameters (0.7.0 and newer): with an older bspice it is skipped.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,14 +30,14 @@ const xtal = await vite.ssrLoadModule('/src/calc/defs/crystal.ts');
 const therm = await vite.ssrLoadModule('/src/calc/defs/thermal.ts');
 
 /* ---------- the simulator ---------- */
-const exeCandidates = [process.env.BSPICE, 'D:/BetterSPICE-temp/agents/c2/target/release/bspice.exe', path.join(here, '..', '..', 'target', 'release', 'bspice.exe'), path.join(here, '..', '..', 'target', 'release', 'bspice'), 'D:/BetterSPICETest/bspice.exe'].filter(Boolean);
+const exeCandidates = [process.env.BSPICE, path.join(here, '..', '..', 'target', 'release', 'bspice.exe'), path.join(here, '..', '..', 'target', 'release', 'bspice')].filter(Boolean);
 // the first one that has the drawing check (an old build has no `app --file`)
 const EXE = exeCandidates.find(p => { try { return fs.existsSync(p) && /check-drawing/.test(execFileSync(p, ['app', 'help'], { env: { ...process.env, BSPICE_PORT: '1' }, encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'] })); } catch { return false; } });
 const work = fs.mkdtempSync(path.join(process.env.CALC_TEST_TMP || (fs.existsSync('D:/BetterSPICE-temp') ? 'D:/BetterSPICE-temp' : os.tmpdir()), 'calc-parts-'));
 after(() => fs.rmSync(work, { recursive: true, force: true }));
 const run = args => { try { return execFileSync(EXE, args, { env: { ...process.env, BSPICE_PORT: '1' }, encoding: 'utf8', timeout: 170000, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 }); } catch (e) { return (e.stdout || '') + (e.stderr || ''); } };
 const json = txt => JSON.parse(txt.slice(txt.indexOf('{\n')));
-const sim = { skip: EXE ? false : 'no bspice.exe found (set BSPICE)' };
+const sim = { skip: EXE ? false : 'no bspice built from this tree (set BSPICE, or cargo build --release -p bs-cli)' };
 
 /* ---------- helpers ---------- */
 function state(def, over = {}, choices = {}, solve) {
