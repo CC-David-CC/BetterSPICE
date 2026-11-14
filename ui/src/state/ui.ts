@@ -2,7 +2,7 @@
 import { signal, computed, effect } from '@preact/signals';
 
 export type ViewMode = 'schematic' | 'analysis' | 'split';
-export type DialogId = 'examples' | 'palette' | 'wizard' | 'simsetup' | 'about' | 'shortcuts' | 'model' | 'import' | 'export' | 'module' | 'update' | 'share' | 'report' | 'whatsnew' | null;
+export type DialogId = 'examples' | 'palette' | 'wizard' | 'simsetup' | 'about' | 'shortcuts' | 'model' | 'import' | 'export' | 'module' | 'update' | 'share' | 'report' | 'whatsnew' | 'calc' | 'calcpick' | null;
 export type ScopeTab = 'scope' | 'bode' | 'fft';
 export type SidePanel = 'inspector' | 'diagnostics' | 'activity';
 export type Author = 'user' | `ai:${string}`;
@@ -49,7 +49,7 @@ const view0 = savedView();
 export const theme = signal<'dark' | 'light'>(view0.theme === 'light' ? 'light' : 'dark');
 export const voltageColours = signal<'standard' | 'design'>(view0.vcolor === 'design' ? 'design' : 'standard');
 /** View > Live look: Classic (the look up to 0.3.x) or New (one absolute voltage scale, dots sized by current).
- *  New is the default for everyone (owner, 0.4.1); a look the user picked in the menu is kept. (0.4.0 saved its default
+ *  New is the default for everyone (0.4.1); a look the user picked in the menu is kept. (0.4.0 saved its default
  *  as if picked, so its "classic" without `lookPicked` is not a choice.) Automated runs keep Classic for the checks. */
 const lookPicked = signal<boolean>(view0.lookPicked === true);
 export const liveLook = signal<'classic' | 'new'>(lookPicked.peek() && (view0.look === 'new' || view0.look === 'classic') ? view0.look : automated ? 'classic' : 'new');

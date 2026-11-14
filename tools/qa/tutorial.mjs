@@ -399,9 +399,9 @@ async function scKeys() {
   const has = (rx, key) => reg.cmds.some(c => rx.test(c.label) && c.hotkey.split(' / ').includes(key)) || reg.ekeys.some(e => rx.test(e.action) && e.keys.split(' / ').includes(key));
   const table = [
     [/^Resistor$/, 'R'], [/^Capacitor$/, 'C'], [/^Inductor$/, 'L'], [/^Diode$/, 'D'], [/^DC voltage source/, 'V'], [/^Ground$/, 'G'], [/^Probe$/, 'P'], [/^Net label$/, 'N'], [/^Wire$/, 'W'],
-    [/Run \/ pause live/, 'Space'], [/Step one timestep/, '.'], [/Timebase 10 ms/, '2'], [/Timebase 100 ms/, '3'], [/Timebase 1 ms/, '1'], [/real time/, '4'],
+    [/Run \/ pause live/, 'Ctrl+R'], [/Step one timestep/, '.'], [/Timebase 10 ms/, '2'], [/Timebase 100 ms/, '3'], [/Timebase 1 ms/, '1'], [/real time/, '4'],
     [/Current dots slower/, '['], [/Current dots faster/, ']'], [/Orange and blue/, 'Ctrl+Shift+K'], [/Reset to t = 0/, 'Ctrl+Shift+Backspace'],
-    [/^Rotate$/, 'Ctrl+R'], [/^Mirror$/, 'Ctrl+E'], [/^Undo$/, 'Ctrl+Z'], [/^Redo$/, 'Ctrl+Y'], [/^Delete$/, 'Del'], [/^Duplicate$/, 'Ctrl+D'], [/^Copy$/, 'Ctrl+C'], [/^Paste$/, 'Ctrl+V'], [/Zoom to fit/, 'F'],
+    [/^Rotate$/, 'Space'], [/^Mirror$/, 'Ctrl+E'], [/^Undo$/, 'Ctrl+Z'], [/^Redo$/, 'Ctrl+Y'], [/^Delete$/, 'Del'], [/^Duplicate$/, 'Ctrl+D'], [/^Copy$/, 'Ctrl+C'], [/^Paste$/, 'Ctrl+V'], [/Zoom to fit/, 'F'],
     [/Command palette/, 'Ctrl+K'], [/Search models and parts/, '/'], [/Assign model/, 'Ctrl+M'], [/Quick model from datasheet/, 'Ctrl+Shift+M'], [/Part Wizard/, 'Ctrl+Shift+N'], [/Symbol editor/, 'Ctrl+Alt+B'],
     [/^Scope$/, 'Alt+1'], [/^Bode plot$/, 'Alt+2'], [/^FFT$/, 'Alt+3'], [/Logic analyzer/, 'Alt+4'], [/^Console$/, 'Alt+5'], [/^Diagnostics$/, 'Alt+6'], [/^Activity$/, 'Alt+7'], [/^Modules$/, 'Alt+8'],
     [/Schematic view/, 'Ctrl+1'], [/Analysis view/, 'Ctrl+2'], [/Split view/, 'Ctrl+3'],
@@ -445,8 +445,8 @@ async function scKeys() {
   await h.page.keyboard.press('ArrowRight'); await sleep(250);
   ok((await h.doc()).parts.find(p => p.id === 'R1').pins[0][0] === x0 + 1, 'an arrow key nudges the selection one grid square');
   await h.key('Control+z'); await sleep(250);
-  await h.key('Control+r'); await sleep(250);
-  const rp = (await h.doc()).parts.find(p => p.id === 'R1').pins; ok(rp[0][0] === rp[1][0], 'Ctrl+R rotates the selection');
+  await h.page.keyboard.press('Space'); await sleep(250);
+  const rp = (await h.doc()).parts.find(p => p.id === 'R1').pins; ok(rp[0][0] === rp[1][0], 'Space rotates the selection');
   await h.key('Control+z'); await sleep(250);
   r = await press('Control+Shift+N'); ok(r.dlg.some(x => /Part wizard/i.test(x)), `Ctrl+Shift+N opens the Part Wizard (${r.dlg})`); await h.page.keyboard.press('Escape'); await sleep(300);
   await h.click(26, 8); await sleep(200);

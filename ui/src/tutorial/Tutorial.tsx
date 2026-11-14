@@ -6,6 +6,7 @@ import * as C from '@/state/circuit';
 import { dialog, openMenu } from '@/state/ui';
 import { totalModels } from '@/panels/library/catalog';
 import { examples } from '@/panels/examples/data';
+import { hotkeyOf } from '@/shell/commands';
 import type { Cue, Sel, Step } from './types';
 import { place, type Place, type R } from './layout';
 import { askLeave, back, chaptersOf, chooser, ctx, curStep, dismissWelcome, exit, hintText, last, next, nudge, openChapters, pos, saved, startFull, startQuick, stepsOf, tryState, totalSteps } from './store';
@@ -14,7 +15,9 @@ import { Wordmark } from '@/shell/icons';
 
 const nf = new Intl.NumberFormat('en-US');
 /** {models} and {examples} come from the app, so a count is never typed into a step */
-const fill = (t: string) => t.replace(/\{models\}/g, nf.format(totalModels.value)).replace(/\{examples\}/g, nf.format(examples.value.length));
+/** {key:command.id} is that command's key as the user has it now (Keyboard shortcuts), drawn as keycaps */
+const keycaps = (id: string) => { const k = hotkeyOf(id); return k ? k.split('+').map(p => `<kbd>${p}</kbd>`).join(' ') : 'its menu entry'; };
+const fill = (t: string) => t.replace(/\{models\}/g, nf.format(totalModels.value)).replace(/\{examples\}/g, nf.format(examples.value.length)).replace(/\{key:([\w.]+)\}/g, (_, id: string) => keycaps(id));
 
 const IC = {
   check: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>,
@@ -250,7 +253,7 @@ function Tour() {
             <div aria-live="polite">
               {s.tryIt && (done
                 ? <div class="tut-st done"><span style={{ color: 'var(--ok)' }}>{IC.check}</span><div><b class="h">Done</b><span class="s" dangerouslySetInnerHTML={{ __html: fill(s.tryIt.done) }} /></div></div>
-                : <div class={'tut-st' + (hint ? ' hint' : '')}><i class="tut-dot" /><div><b class="h">{hint ? 'Not quite' : 'Waiting for you'}</b><span class="s" dangerouslySetInnerHTML={{ __html: hint ?? fill(s.tryIt.wait) }} />
+                : <div class={'tut-st' + (hint ? ' hint' : '')}><i class="tut-dot" /><div><b class="h">{hint ? 'Not quite' : 'Waiting for you'}</b><span class="s" dangerouslySetInnerHTML={{ __html: fill(hint ?? s.tryIt.wait) }} />
                   <div class="acts">{s.tryIt.doIt && <button class="btn2 sm" onClick={() => { try { s.tryIt!.doIt!(ctx); } catch (e) { console.error('tutorial: do it failed', e); } }}>Do it for me</button>}<button class="tut-quiet" onClick={() => void next()}>Skip step</button></div></div></div>)}
             </div>
             <div class="tut-f">

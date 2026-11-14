@@ -1,0 +1,132 @@
+// Help > Keyboard shortcuts: every command with its key, grouped by menu, searchable. Each row has an Edit button (the
+// next key combination you press becomes the key, Esc cancels, Backspace clears), a Reset when the key differs from the
+// default, and "Reset all to defaults" is at the top. Your changes are saved with the other preferences (only the
+// differences from the defaults, see keyOverrides in commands.ts).
+import { useEffect, useState } from 'preact/hooks';
+import { closeDialog } from '@/state/ui';
+import {
+  allCommands, bindingChanged, captureNextKey, commandsVersion, eventToHotkey, hotkeyOf, keyOverrides, keysOf, menuCommands,
+  reservedReason, resetAllBindings, resetBinding, setBinding, type Command,
+} from './commands';
+import { MENUS } from './MenuBar';
+import { EDITOR_KEYS } from '@/editor/keys';
+
+/** A command whose key the app keeps (Esc and the like): shown, not editable */
+const fixedReason = (c: Command): string | null => {
+  if (c.scope === 'dialog') return 'Esc always cancels and closes';
+  for (const k of keysOf(c.defaultHotkey)) { const r = reservedReason(k); if (r) return r; }
+  return null;
+};
+
+/** keys the canvas reads itself and nothing else can take: listed so the page says everything */
+const FIXED_ROWS: { keys: string; action: string; why: string }[] = [
+  { keys: 'Esc', action: 'Cancel, back to the select tool, clear the selection, close a dialog', why: 'always cancels' },
+  { keys: 'F1', action: 'Open the user guide at the thing under the mouse', why: 'help key' },
+  { keys: 'Hold Space + drag', action: 'Pan the sheet (a tap that panned does not rotate)', why: 'tied to Space' },
+  { keys: 'Arrow keys', action: 'Nudge the selection 1 grid (Shift: 5)', why: 'canvas navigation' },
+  { keys: 'Tab', action: 'While placing a ground: next ground domain', why: 'canvas navigation' },
+  { keys: 'Backspace', action: 'Leave the open child sheet when nothing is selected', why: 'tied to Delete' },
+  { keys: 'Ctrl+Shift+R', action: 'Reload (blocked, it would throw the circuit away)', why: 'blocked' },
+];
+
+type Pending = { id: string; key: string; clash: Command[] };
+
+/** Every shortcut grouped by menu, with a filter (label or key: "zoom", "ctrl+shift") and the editing controls. */
+export function Shortcuts() {
+  commandsVersion.value;
+  keyOverrides.value;
+  const [q, setQ] = useState('');
+  const [editing, setEditing] = useState<string | null>(null);
+  const [note, setNote] = useState<{ id: string; text: string } | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [confirmAll, setConfirmAll] = useState(false);
+
+  // while a row waits for its key, the next key press comes here instead of running a command (commands.ts)
+  useEffect(() => {
+    if (!editing) return;
+    const id = editing;
+    captureNextKey(e => {
+      const hk = eventToHotkey(e);
+      if (!hk) return;
+      if (hk === 'Esc') { setEditing(null); setNote(null); return; }
+      const key = hk === 'Backspace' ? '' : hk;
+      const r = setBinding(id, key);
+      if (r.ok) { setEditing(null); setNote(null); return; }
+      if (r.conflicts) { setEditing(null); setPending({ id, key, clash: r.conflicts }); return; }
+      setNote({ id, text: r.why ?? 'That key cannot be used' });
+    });
+    return () => captureNextKey(null);
+  }, [editing]);
+  // the page is closed or the list redrawn without an open capture
+  useEffect(() => () => captureNextKey(null), []);
+
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = (...s: string[]) => { const t = s.join(' ').toLowerCase(); return words.every(w => t.includes(w)); };
+  const cmds = allCommands().filter(c => hit(c.label, c.hotkey ?? '', c.defaultHotkey ?? '', c.menuPath ?? ''));
+  // each menu's rows in its menu order (registration order put Next tab first under View, Create subcircuit before Select all)
+  const groups = [...MENUS.map(m => ({ m: m as string, list: menuCommands(m).filter(c => cmds.includes(c)) })), { m: 'Other', list: cmds.filter(c => !c.menuPath && c.scope !== 'dialog') }].filter(g => g.list.length);
+  const fixed = FIXED_ROWS.filter(k => hit(k.action, k.keys, 'fixed'));
+  const canvas = EDITOR_KEYS.filter(k => (k.when || /(wheel|drag|click|pinch|scroll|arrow)/i.test(k.keys)) && !FIXED_ROWS.some(f => f.keys === k.keys) && hit(k.action, k.keys));
+  const changed = Object.keys(keyOverrides.peek()).length;
+
+  const edit = (id: string) => { setPending(null); setNote(null); setEditing(editing === id ? null : id); };
+  const row = (c: Command) => {
+    const fx = fixedReason(c), keys = keysOf(c.hotkey), isEd = editing === c.id, differs = bindingChanged(c.id);
+    return (
+      <div key={c.id} class={'keys-r' + (isEd ? ' editing' : '')}>
+        <span class="keys-l" title={c.id}>{c.label}</span>
+        <span class="keys-k">
+          {isEd ? <span class="keys-wait" role="status">Press the new keys · Esc cancels · Backspace clears</span>
+            : keys.length ? keys.map(k => <kbd key={k}>{k}</kbd>) : <span class="keys-none">no key</span>}
+          {!isEd && !fx && <button class="btn2 sm" aria-label={`Edit the key of ${c.label}`} onClick={() => edit(c.id)}>Edit</button>}
+          {isEd && <button class="btn2 sm" onClick={() => edit(c.id)}>Cancel</button>}
+          {!isEd && differs && <button class="btn2 sm" aria-label={`Reset the key of ${c.label} to ${c.defaultHotkey || 'no key'}`} title={`Back to ${c.defaultHotkey || 'no key'}`} onClick={() => resetBinding(c.id)}>Reset</button>}
+          {fx && <span class="keys-fix" title={fx}>fixed</span>}
+        </span>
+        {note?.id === c.id && <div class="keys-msg warn" role="alert">{note.text}</div>}
+        {pending?.id === c.id && (
+          <div class="keys-msg" role="alert">
+            <b>{pending.key || 'That key'}</b> is already {pending.clash.map(x => x.label).join(' and ')}. Replace moves it here and leaves {pending.clash.length > 1 ? 'those commands' : 'that command'} without it.
+            <span class="keys-act"><button class="btn2 sm pri" onClick={() => { setBinding(pending.id, pending.key, true); setPending(null); }}>Replace</button><button class="btn2 sm" onClick={() => setPending(null)}>Cancel</button></span>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
+      <div class="dlg keys" role="dialog" aria-label="Keyboard shortcuts">
+        <div class="dlg-h"><h2>Keyboard shortcuts</h2>
+          <label class="srch keys-q"><input placeholder="Filter: zoom, scope, ctrl+shift…" aria-label="Filter shortcuts" value={q} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} /></label>
+          {confirmAll
+            ? <span class="keys-confirm" role="alert">Put all {changed} changed keys back to their defaults?
+                <button class="btn2 sm pri" onClick={() => { resetAllBindings(); setConfirmAll(false); setPending(null); setNote(null); }}>Yes, reset all</button>
+                <button class="btn2 sm" onClick={() => setConfirmAll(false)}>Cancel</button></span>
+            : <button class="btn2 sm" disabled={!changed} title={changed ? `${changed} changed` : 'Every key is at its default'} onClick={() => setConfirmAll(true)}>Reset all to defaults</button>}
+          <span class="x">Edit changes a key · Esc closes · Ctrl K searches every command</span></div>
+        <div class="keys-b">
+          {groups.map(g => (
+            <div key={g.m} class="keys-g">
+              <h4>{g.m}</h4>
+              {g.list.map(row)}
+            </div>
+          ))}
+          {!groups.length && !canvas.length && !fixed.length && <div class="empty">No shortcut matches “{q}”.</div>}
+          {canvas.length > 0 && <div class="keys-g">
+            <h4>Canvas</h4>
+            {canvas.map(k => {
+              const live = k.cmds ? k.cmds.map(hotkeyOf).filter(Boolean).join(' / ') : '';
+              return <div key={k.keys + k.action} class="keys-r"><span class="keys-l">{k.action}{k.when ? ` (while ${k.when === 'placing' ? 'placing' : 'something is selected'})` : ''}</span><span class="keys-k"><kbd>{live || k.keys}</kbd></span></div>;
+            })}
+          </div>}
+          {fixed.length > 0 && <div class="keys-g">
+            <h4>Fixed keys</h4>
+            {fixed.map(k => <div key={k.keys} class="keys-r"><span class="keys-l">{k.action}</span><span class="keys-k"><kbd>{k.keys}</kbd><span class="keys-fix" title={k.why}>fixed</span></span></div>)}
+          </div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+

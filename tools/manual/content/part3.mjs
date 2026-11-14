@@ -264,7 +264,7 @@ ${tbl(['Control', 'What it does', 'Key'], [
   ['Peaks', 'Marks the strongest tones with frequency and level.', k('P')],
   ['Harmonics', 'Tags the fundamental and its harmonics.', k('H')],
   ['Distortion', 'THD, THD+N, SNR, SINAD, SFDR and ENOB of the strongest tone, which is found automatically.', k('D')],
-  ['Freeze', 'Holds the picture.', k('Ctrl+R')],
+  ['Freeze', 'Holds the picture.', k('Space')],
 ])}
 <p>The keys work with the plot focused. The choices are remembered. The Analysis view\'s FFT (${ref('analyses#FFT')}) reads peak amplitude in its dBV. Use it for the spectrum of an accurate transient.</p>
 <h3>Logic analyzer</h3>

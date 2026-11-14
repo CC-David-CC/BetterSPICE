@@ -27,6 +27,7 @@ import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic
 import { meter as energyMeter } from '../state/energy';
 import { bandWidth } from './energy';
 import { latinKey, fieldOwnsKey } from './keymap';
+import { eventToHotkey, findCommand, runCommand, allCommands } from '../shell/commands';
 import { isRated, figures, overOf } from './rating';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
@@ -159,7 +160,7 @@ export class Editor {
   drag: Drag | null = null;
   wireStart: Pt | null = null;
   wireVia: 'hv' | 'vh' | null = null;
-  spaceDown = false; spaceUsed = false;
+  spaceDown = false; spaceUsed = false; spaceShift = false;
   needDraw = true;
   raf = 0;
   last = performance.now();
@@ -1985,7 +1986,9 @@ export class Editor {
     on(document, 'keyup', e => {
       if (e.key === ' ' && this.spaceDown) {
         this.spaceDown = false;
-        if (!this.spaceUsed && !isTyping(e) && hotkeysEnabled.peek()) S.toggle();
+        // a tap (no pan) runs what Space is bound to: Rotate (Shift: counter-clockwise) in the editor, run / pause in the
+        // read-only viewer, which has no commands of its own
+        if (!this.spaceUsed && !isTyping(e) && hotkeysEnabled.peek()) this.tapSpace(this.spaceShift);
       }
     });
   }
@@ -2443,102 +2446,105 @@ export class Editor {
     else if (part.pins.length) probeOnce(netProbe(part.pins[part.pins.length > 1 ? 1 : 0], singleEnded));
   }
 
+  /** A tap of Space (pressed and released without a pan): the command bound to Space or Shift+Space. */
+  tapSpace(shift: boolean) {
+    const c = findCommand(shift ? 'Shift+Space' : 'Space');
+    if (c) {
+      if (c.id === 'edit.rotate' || c.id === 'edit.rotateCcw') { if (!c.enabled || c.enabled()) this.turn(c.id === 'edit.rotateCcw' ? -1 : 1); }
+      else runCommand(c.id);
+    } else if (!allCommands().length && !shift) S.toggle();   // the viewer registers no commands: Space runs / pauses
+    this.markDirty();
+  }
+
+  /** Turn the part being placed (the ghost), or the selection, a quarter turn. While a part is being dragged it turns in
+   *  place under the mouse: the drag goes on with the turned parts (their wires and labels may take new ids). */
+  turn(dir: 1 | -1) {
+    const t = C.tool.peek();
+    if (t.kind === 'place') { C.tool.value = { ...t, rot: (t.rot + (dir < 0 ? 3 : 1)) & 3 }; return; }
+    C.rotateSelection('user', dir);
+    const dr = this.drag;
+    if (dr && dr.kind === 'move') {
+      dr.ids = C.selection.peek();
+      if (dr.moved && (dr.dx || dr.dy)) this.pendingPreview = { ids: dr.ids, dx: dr.dx, dy: dr.dy };
+    }
+  }
+
   onKey(e: KeyboardEvent) {
     if (isTyping(e) || !hotkeysEnabled.peek() || e.defaultPrevented) return;
     const lk = latinKey(e), k = lk.length === 1 ? lk.toLowerCase() : lk;
     const mod = e.ctrlKey || e.metaKey;
     const t = C.tool.peek();
     const handled = () => { e.preventDefault(); this.markDirty(); };
-    if (mod) {
-      if (k === 'z' && !e.shiftKey) { C.undo(); return handled(); }
-      if ((k === 'z' && e.shiftKey) || k === 'y') { C.redo(); return handled(); }
-      if (k === 'c') { C.copySelection(); return handled(); }
-      if (k === 'x') { C.cutSelection(); return handled(); }
-      if (k === 'v') {
+    // Space: a tap runs its command on release, held with a mouse drag it pans (keyup, onDown)
+    if (k === ' ' && !mod && !e.altKey) { if (!this.spaceDown) { this.spaceDown = true; this.spaceUsed = false; this.spaceShift = e.shiftKey; } return handled(); }
+    // keys the app keeps fixed (listed so in Keyboard shortcuts): Esc, Backspace closing a sheet, the arrows, Tab on a ground
+    if (!mod && !e.altKey) {
+      if (k === 'Escape') {
+        if (this.drag) { this.drag = null; this.tagDrag = null; this.preview = null; }
+        else if (this.wireStart) this.wireStart = null;
+        else if (t.kind !== 'select') C.setTool('select');
+        else { C.select([]); C.highlight([]); }
+        return handled();
+      }
+      if (k === 'Backspace' && !C.selection.peek().length && C.sheetPath.peek().length) { C.closeSheet(); return handled(); }
+      // placing a ground: Tab steps main ground → each isolated domain of the sheet → a new domain (starting ISO2 meant
+      // typing its name in the inspector)
+      if (k === 'Tab' && !e.shiftKey && t.kind === 'place' && t.type === 'gnd') {
+        const d = C.doc.peek(), doms = groundDomains(d), order = ['', ...doms, freeDomain(d)];
+        const next = order[(order.indexOf(gndDomain(t.params)) + 1) % order.length];
+        C.tool.value = { ...t, variant: next ? 'iso' : undefined, params: { ...(t.params || {}), net: next || undefined } };
+        showToast(!next ? 'Main ground · Tab: isolated ground' : `Isolated ground ${next}${doms.includes(next) ? '' : ' (new domain)'} · Tab: next`, 2500);
+        return handled();
+      }
+      if ((k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') && C.selection.peek().length && t.kind === 'select') {
+        const step = e.shiftKey ? 5 : 1;
+        const dx = k === 'ArrowLeft' ? -step : k === 'ArrowRight' ? step : 0, dy = k === 'ArrowUp' ? -step : k === 'ArrowDown' ? step : 0;
+        C.nudgeSelection(dx, dy);
+        return handled();
+      }
+    }
+    // every other key is whatever command the user's bindings (Keyboard shortcuts) give it: the ones below need the canvas
+    // (the mouse position, the tool being used, a drag), the rest are run by the shell from the same registry
+    const hk = eventToHotkey(e);
+    const c = hk ? findCommand(hk) : undefined;
+    if (!c) return;
+    switch (c.id) {
+      case 'edit.undo': C.undo(); return handled();
+      case 'edit.redo': C.redo(); return handled();
+      case 'edit.copy': C.copySelection(); return handled();
+      case 'edit.cut': C.cutSelection(); return handled();
+      case 'edit.paste': {
         const at = this.mouse ? this.snap(this.mouse[0], this.mouse[1]) : undefined;
         if (!C.paste(at).length) C.pasteFromSystem(at);
         return handled();
       }
-      if (k === 'd') { C.duplicateSelection('user', this.mouse ? this.snap(this.mouse[0], this.mouse[1]) : undefined); return handled(); }
-      if (k === 's') { saveFile(e.shiftKey); return handled(); }
-      if (k === 'o') { openFile(); return handled(); }
-      if (k === 'r') {
-        if (t.kind === 'place') C.tool.value = { ...t, rot: (t.rot + (e.shiftKey ? 3 : 1)) & 3 };
-        else C.rotateSelection('user', e.shiftKey ? -1 : 1);
-        return handled();
-      }
-      if (k === 'e') {
+      case 'edit.duplicate': C.duplicateSelection('user', this.mouse ? this.snap(this.mouse[0], this.mouse[1]) : undefined); return handled();
+      case 'file.save': saveFile(false); return handled();
+      case 'file.saveAs': saveFile(true); return handled();
+      case 'file.open': openFile(); return handled();
+      case 'edit.selectAll': C.select(elementIds(C.doc.peek(), false)); return handled();
+      case 'edit.rotate': case 'edit.rotateCcw': this.turn(c.id === 'edit.rotateCcw' ? -1 : 1); return handled();
+      case 'edit.mirror':
         if (t.kind === 'place') C.tool.value = { ...t, mirror: !t.mirror };
         else C.mirrorSelection();
         return handled();
+      case 'edit.delete': C.deleteSelection(); return handled();
+      case 'view.fit': this.fit(true); return handled();
+      // one timestep, like Simulate > Step (adapters sim.step) and docs/HOTKEYS.md; S.step() defaults to 50
+      case 'sim.step': S.step(1); return handled();
+      case 'place.res': {
+        // net labels alone selected: the resistor key turns them (with nothing selected it starts a resistor), and in the bus entry tool it turns the entry
+        if (t.kind === 'select') { const s = C.selection.peek(); if (s.length && s.every(id => id.startsWith('l:'))) { C.rotateLabels(s, 'user', 1); return handled(); } }
+        if (t.kind === 'busEntry') { const order = ['ne', 'se', 'sw', 'nw'] as const; C.tool.value = { kind: 'busEntry', dir: order[(order.indexOf(t.dir) + 1) % 4] }; return handled(); }
+        return;
       }
-      if (k === 'a') {
-        C.select(elementIds(C.doc.peek(), false));
+      case 'place.reg':
+        // the power block opens its chooser; the key of the block being placed turns it
+        if (t.kind === 'place' && t.type === 'reg' && (t.label || t.variant === defaultVariant('reg'))) { C.tool.value = { ...t, rot: (t.rot + 1) & 3 }; return handled(); }
+        if (!CATALOG.reg) { console.warn('No part type "reg" in the catalog yet.'); return handled(); }
+        C.startPlacing('reg');
+        uiRequest.value = { kind: 'power-blocks', t: Date.now() };
         return handled();
-      }
-      return;
-    }
-    if (e.altKey) return;
-    if (k === 'Escape') {
-      if (this.drag) { this.drag = null; this.tagDrag = null; this.preview = null; }
-      else if (this.wireStart) this.wireStart = null;
-      else if (t.kind !== 'select') C.setTool('select');
-      else { C.select([]); C.highlight([]); }
-      return handled();
-    }
-    if (k === 'Backspace' && !C.selection.peek().length && C.sheetPath.peek().length) { C.closeSheet(); return handled(); }
-    if (k === 'Delete' || k === 'Backspace') { C.deleteSelection(); return handled(); }
-    if (k === ' ') { if (!this.spaceDown) { this.spaceDown = true; this.spaceUsed = false; } return handled(); }
-    // placing a ground: Tab steps main ground → each isolated domain of the sheet → a new domain (starting ISO2 meant
-    // typing its name in the inspector)
-    if (k === 'Tab' && !e.shiftKey && t.kind === 'place' && t.type === 'gnd') {
-      const d = C.doc.peek(), doms = groundDomains(d), order = ['', ...doms, freeDomain(d)];
-      const next = order[(order.indexOf(gndDomain(t.params)) + 1) % order.length];
-      C.tool.value = { ...t, variant: next ? 'iso' : undefined, params: { ...(t.params || {}), net: next || undefined } };
-      showToast(!next ? 'Main ground · Tab: isolated ground' : `Isolated ground ${next}${doms.includes(next) ? '' : ' (new domain)'} · Tab: next`, 2500);
-      return handled();
-    }
-    // while placing (the tool stays after a drop), the key of the part being placed turns it; another part's key
-    // switches the ghost to that part below (V, click, R gives a resistor). Ctrl+R / Ctrl+E rotate and mirror any part.
-    if (t.kind === 'place') {
-      const kt = KEY_TYPES[k];
-      // (Shift + a key with no shifted part is its own command: Shift+G power flag, Shift+L line, Shift+R rectangle)
-      // (a library model keeps turning; another variant of the type, an isolated ground under G, switches to the plain part)
-      if (kt && (e.shiftKey ? kt[1] : kt[0]) === t.type && (t.label || t.variant === defaultVariant(t.type))) { C.tool.value = { ...t, rot: (t.rot + 1) & 3 }; return handled(); }
-    }
-    if (k === 'f' && !e.shiftKey) { this.fit(true); return handled(); }
-    if ((k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') && C.selection.peek().length && t.kind === 'select') {
-      const step = e.shiftKey ? 5 : 1;
-      const dx = k === 'ArrowLeft' ? -step : k === 'ArrowRight' ? step : 0, dy = k === 'ArrowUp' ? -step : k === 'ArrowDown' ? step : 0;
-      C.nudgeSelection(dx, dy);
-      return handled();
-    }
-    // one timestep, like Simulate > Step (adapters sim.step) and docs/HOTKEYS.md; S.step() defaults to 50
-    if (k === '.') { S.step(1); return handled(); }
-    // Shift+F turns a fuse being placed like every other part key (it restarted placing, losing the rotation)
-    if (e.shiftKey && k === 'f') { if (t.kind === 'place' && t.type === 'fuse' && (t.label || t.variant === defaultVariant('fuse'))) C.tool.value = { ...t, rot: (t.rot + 1) & 3 }; else C.startPlacing('fuse'); return handled(); }
-    if (e.shiftKey && k === 'w') { C.startBus(); return handled(); }
-    if (e.shiftKey && k === 'e') { C.startBusEntry('ne'); return handled(); }
-    // net labels alone selected: R turns them (with nothing selected it starts a resistor)
-    if (k === 'r' && t.kind === 'select') { const s = C.selection.peek(); if (s.length && s.every(id => id.startsWith('l:'))) { C.rotateLabels(s, 'user', e.shiftKey ? -1 : 1); return handled(); } }
-    if (t.kind === 'busEntry' && k === 'r') { const order = ['ne', 'se', 'sw', 'nw'] as const; C.tool.value = { kind: 'busEntry', dir: order[(order.indexOf(t.dir) + 1) % 4] }; return handled(); }
-    if (e.shiftKey && k === 'g') { C.startPower('VCC', 'bar'); return handled(); }
-    if (e.shiftKey && k === 'n') { C.startGlobal(''); return handled(); }
-    if (e.shiftKey && k === 'l') { C.startGraphic('line'); return handled(); }
-    if (e.shiftKey && k === 'r') { C.startGraphic('rect'); return handled(); }
-    if (!e.shiftKey && k === 't') { C.startGraphic('text'); return handled(); }
-    if (k === 'w') { C.setTool('wire'); return handled(); }
-    // P is the Probe, Shift+P the Meter probe (its value on the schematic): this handler runs before the shell's
-    // commands and takes both, so it sets the meter flag itself
-    if (k === 'p') { C.probeMeter.value = e.shiftKey; C.setTool('probe'); return handled(); }
-    if (k === 'n') { C.setTool('label', ''); return handled(); }
-    const kt = KEY_TYPES[k];
-    const type = kt ? (e.shiftKey && kt[1] ? kt[1] : kt[0]) : undefined;
-    if (type) {
-      if (!CATALOG[type]) { console.warn(`No part type "${type}" in the catalog yet.`); return handled(); }
-      C.startPlacing(type);
-      if (type === 'reg') uiRequest.value = { kind: 'power-blocks', t: Date.now() };
-      return handled();
     }
   }
 }

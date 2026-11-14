@@ -1,5 +1,4 @@
-/* Guided tours: the dimmed window with the target cut out, the step card, the chooser cards. Approved look: the
- * tutorial mockups of 7 November (project notes). Tokens only; flat; no shadows. */
+/* Guided tours: the dimmed window with the target cut out, the step card, the chooser cards. Tokens only; flat; no shadows. */
 .tut-root { position: fixed; inset: 0; z-index: 500; font-family: var(--font-sans); color: var(--text); pointer-events: none; -webkit-font-smoothing: antialiased; }
 .tut-dim { position: absolute; inset: 0; pointer-events: auto; background: rgba(6, 6, 6, .5); backdrop-filter: grayscale(1) brightness(.5) contrast(.9); }
 :root[data-ground="light"] .tut-dim { background: rgba(12, 12, 12, .46); backdrop-filter: grayscale(1) brightness(.6) contrast(.92); }

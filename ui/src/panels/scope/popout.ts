@@ -75,7 +75,8 @@ export function popOut(kind: 'dock' | 'scopes' | 'analysis' | 'modules' | 'guide
   mo.observe(document.head, { childList: true, subtree: true, characterData: true });
   const mo2 = new MutationObserver(() => copyRootAttrs(document.documentElement, d.documentElement));
   mo2.observe(document.documentElement, { attributes: true });
-  // hotkeys typed in the pop-out (Space = run / pause, ...) act on the main window
+  // hotkeys typed in the pop-out (Ctrl+R = run / pause, ...) act on the main window; Space is a tap there (rotate), so its key
+  // release goes along too
   const fwd = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null;
     if (t && t.closest('input, textarea, select, [contenteditable="true"]')) return;
@@ -88,6 +89,7 @@ export function popOut(kind: 'dock' | 'scopes' | 'analysis' | 'modules' | 'guide
     if (c.defaultPrevented) e.preventDefault();
   };
   win.addEventListener('keydown', fwd);
+  win.addEventListener('keyup', e => { if (e.key === ' ') fwd(e); });
   win.addEventListener('contextmenu', e => { const t = e.target as HTMLElement | null; if (!t?.closest('input, textarea')) e.preventDefault(); }, true);
   const gone = () => { mo.disconnect(); mo2.disconnect(); forget(id); };
   win.addEventListener('pagehide', gone);

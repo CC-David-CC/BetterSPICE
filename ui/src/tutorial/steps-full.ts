@@ -38,14 +38,14 @@ const ch1: Step[] = [
     body: 'Undo and redo, the drawing tools (select, wire, probe), <b>Run</b> and <b>Pause</b>, step, reset to zero, the circuit time, the <b>Timebase</b> and the speed of the current dots. At the right, <b>Simulate</b> runs an accurate transient (<kbd>F5</kbd>).',
     targets: [{ sel: '.tool', pad: 0 }], side: 'b' },
   { id: 'w-lib', title: 'The library', enter: () => openPane('lib'),
-    body: 'Parts and models live here. Click a tile to pick that part up, then click the sheet to place it. The key beside a category heading (<kbd>R</kbd> for resistors) picks up its main part. The chips filter by vendor or model format, and <b>My parts</b> holds your own.',
+    body: 'Parts and models live here. Click a tile to pick that part up, then click the sheet to place it. The key beside a category heading ({key:place.res} for resistors) picks up its main part. The chips filter by vendor or model format, and <b>My parts</b> holds your own.',
     targets: [{ sel: 'aside.lib', pad: 0 }], anchor: { sel: '#lib-search' }, side: 'r' },
   { id: 'w-canvas', title: 'Zoom the sheet', enter: () => { ensureLoop(); C.fitRequest.value++; z0 = 0; zT = performance.now(); }, leave: () => { C.fitRequest.value++; },
     body: 'The sheet is the schematic. While it runs, wire colour is voltage and moving dots are current. Hold the pointer over anything for its readings.',
     targets: [canvas], anchor: { sel: 'main.canvas' }, side: 'r',
     tryIt: {
-      wait: 'Turn the mouse wheel over the sheet to zoom at the pointer. Pan with the middle or right button; <kbd>F</kbd> fits everything.',
-      done: 'The sheet zooms where the pointer is. <kbd>F</kbd> fits the whole circuit in the window again.',
+      wait: 'Turn the mouse wheel over the sheet to zoom at the pointer. Pan with the middle or right button; {key:view.fit} fits everything.',
+      done: 'The sheet zooms where the pointer is. {key:view.fit} fits the whole circuit in the window again.',
       // the view settles after the fit (about half a second); the zoom the user starts from is the one after it
       check: () => { const z = C.view.value.zoom; if (performance.now() - zT < 700) { z0 = z; return false; } return Math.abs(z - z0) > 0.01; },
       doIt: () => { const v = C.view.peek(); C.view.value = { ...v, zoom: v.zoom * 1.25, animate: true }; },
@@ -64,7 +64,7 @@ const ch1: Step[] = [
     allow: { dialog: 'palette', keys: true }, targets: [dialogOf('Command palette')], anchor: { sel: '.pal' }, side: 'l',
     leave: closeDialog('palette'),
     tryIt: {
-      wait: 'Press <kbd>Ctrl</kbd> <kbd>K</kbd>.',
+      wait: 'Press {key:palette}.',
       done: 'Type a few letters, press <kbd>Enter</kbd> to run the top match, or <kbd>Esc</kbd> to close it. The tour closes it for you when you go on.',
       check: () => dialog.value === 'palette',
       doIt: () => { dialog.value = 'palette'; },
@@ -77,14 +77,14 @@ const ensureInductor = () => { ensureLoop(); if (!hasPart('ind')) C.applyOps({ o
 const L_BOX: [number, number, number, number] = [24, 14, 5, 4];
 const ch2: Step[] = [
   { id: 'd-keys', title: 'Every part has a key',
-    body: 'Press a letter to pick a part up: <kbd>R</kbd> resistor, <kbd>C</kbd> capacitor, <kbd>L</kbd> inductor, <kbd>D</kbd> diode, <kbd>V</kbd> voltage source, <kbd>G</kbd> ground. The <b>Place</b> menu lists every part with its key. <kbd>Esc</kbd> puts the part down.',
+    body: 'Press a letter to pick a part up: {key:place.res} resistor, {key:place.cap} capacitor, {key:place.ind} inductor, {key:place.diode} diode, {key:place.vdc} voltage source, <kbd>G</kbd> ground. The <b>Place</b> menu lists every part with its key. <kbd>Esc</kbd> puts the part down.',
     ...menuStep('Place', freshLoop, ['Resistor', 'Capacitor', 'Inductor', 'Diode', 'DC voltage source', 'Ground']) },
   { id: 'd-place', title: 'Place an inductor',
     body: 'Parts snap to the grid. Pick one up with its key, then click.',
     targets: [canvas], anchor: { sel: 'main.canvas' }, side: 'r',
     enter: () => { ensureLoop(); C.tool.value = { kind: 'select' }; },
     tryIt: {
-      wait: 'Press <kbd>L</kbd>, then click the dashed spot below the resistor.',
+      wait: 'Press {key:place.ind}, then click the dashed spot below the resistor.',
       done: '<b>L1</b> is on the sheet. It is not wired to anything yet, so it does nothing. Placing stays on until <kbd>Esc</kbd>; the tour has put the tool away.',
       check: () => { const ok = hasPart('ind'); if (ok && C.tool.peek().kind === 'place') C.tool.value = { kind: 'select' }; return ok; },
       doIt: () => { C.applyOps({ op: 'add', part: { type: 'ind', at: [26, 16] } }, 'user', { summary: 'Placed an inductor (tour)' }); },
@@ -96,7 +96,7 @@ const ch2: Step[] = [
     enter: () => { ensureInductor(); lAt = partOf('ind')!.pins[0][0]; },
     tryIt: {
       wait: 'Drag <b>L1</b> to a new place.',
-      done: 'L1 moved. Undo (<kbd>Ctrl</kbd> <kbd>Z</kbd>) takes any edit back, one at a time.',
+      done: 'L1 moved. Undo ({key:edit.undo}) takes any edit back, one at a time.',
       check: () => { const l = partOf('ind'); return !!l && (l.pins[0][0] !== lAt || l.pins[0][1] !== 16); },
       doIt: () => { const l = partOf('ind'); if (l) C.applyOps({ op: 'move', ids: [l.id], dx: 6, dy: 0 }, 'user', { summary: 'Moved L1 (tour)' }); },
       cues: () => { const l = partOf('ind'); return l ? [{ type: 'pin', at: [(l.pins[0][0] + l.pins[1][0]) / 2, l.pins[0][1]], label: 'Drag this part' }] : []; },
@@ -106,8 +106,8 @@ const ch2: Step[] = [
     targets: [canvas], anchor: { sel: 'main.canvas' }, side: 'r',
     enter: () => { ensureInductor(); },
     tryIt: {
-      wait: 'Click <b>L1</b>, then press <kbd>Ctrl</kbd> <kbd>R</kbd>.',
-      done: 'L1 turned a quarter. <kbd>Ctrl</kbd> <kbd>E</kbd> mirrors a part.',
+      wait: 'Click <b>L1</b>, then press {key:edit.rotate}.',
+      done: 'L1 turned a quarter. {key:edit.mirror} mirrors a part.',
       check: () => { const l = partOf('ind'); return !!l && l.pins[0][0] === l.pins[1][0]; },
       doIt: () => { const l = partOf('ind'); if (l) C.applyOps({ op: 'rotate', ids: [l.id] }, 'user', { summary: 'Rotated L1 (tour)' }); },
       cues: () => { const l = partOf('ind'); return l ? [{ type: 'pin', at: [(l.pins[0][0] + l.pins[1][0]) / 2, (l.pins[0][1] + l.pins[1][1]) / 2], label: 'Select this part' }] : []; },
@@ -117,7 +117,7 @@ const ch2: Step[] = [
     targets: [canvas], anchor: { sel: 'main.canvas' }, side: 'r',
     enter: () => { ensureLoop(); C.tool.value = { kind: 'select' }; },
     tryIt: {
-      wait: 'Press <kbd>N</kbd>, click the wire between <b>R1</b> and <b>C1</b>, type a name and press <kbd>Enter</kbd>.',
+      wait: 'Press {key:tool.label}, click the wire between <b>R1</b> and <b>C1</b>, type a name and press <kbd>Enter</kbd>.',
       done: 'The net has a name. <kbd>Esc</kbd> leaves the label tool; labels with one name join their nets even without a wire.',
       check: () => { const ok = C.doc.value.labels.length > 0; if (ok && C.tool.peek().kind === 'label') C.tool.value = { kind: 'select' }; return ok; },
       doIt: () => { const r = partOf('res'); if (r) C.applyOps({ op: 'label', name: 'OUT', at: [(r.pins[1][0] + 34) >> 1, 8] }, 'user', { summary: 'Named a net (tour)' }); },
@@ -128,7 +128,7 @@ const ch2: Step[] = [
     targets: [canvas], anchor: { sel: 'main.canvas' }, side: 'r',
     enter: () => { ensureLoop(); },
     tryIt: {
-      wait: 'Press <kbd>Ctrl</kbd> <kbd>Z</kbd>. <kbd>Ctrl</kbd> <kbd>Y</kbd> puts the step back.',
+      wait: 'Press {key:edit.undo}. {key:edit.redo} puts the step back.',
       done: 'The last edit is undone and waits under <b>Redo</b>. Each tab keeps its own undo history, so your own circuits are not mixed in.',
       check: () => C.canRedo.value,
       hint: () => (C.canUndo.value ? null : 'Nothing to undo yet. Press <b>Do it for me</b>, or go Back and make an edit first.'),
@@ -249,7 +249,7 @@ const ch5: Step[] = [
   { id: 'l-pause', title: 'Pause and run', enter: () => { freshLoop(); ensureProbes(); openPane('dock'); S.play(); },
     body: 'The circuit runs the moment it is complete and stays live while you edit it.',
     targets: [{ sel: 'button.run', up: 1, pad: 3, live: true }, { sel: 'main.canvas', pad: 0 }], anchor: { sel: 'button.run' }, side: 'b', allow: { keys: true },
-    tryIt: { wait: 'Press <kbd>Space</kbd> to pause.', done: 'Paused: time stands still and the scope keeps what it drew. <kbd>Space</kbd> runs it again.', check: () => !S.running.value, doIt: () => S.pause() } },
+    tryIt: { wait: 'Press {key:sim.toggle} to pause.', done: 'Paused: time stands still and the scope keeps what it drew. {key:sim.toggle} runs it again.', check: () => !S.running.value, doIt: () => S.pause() } },
   { id: 'l-step', title: 'Step by hand', enter: () => { ensureProbes(); S.pause(); step0 = S.time.peek(); },
     body: 'While it is paused you can move one time step at a time, and go back to zero.',
     targets: [{ sel: 'button.run', up: 1, pad: 3, live: true }], anchor: { sel: 'button.run' }, side: 'b', allow: { keys: true },
@@ -274,7 +274,7 @@ const ch6: Step[] = [
     body: 'A probe sends one wire\'s voltage to the scope. Click a part instead of a wire and you get its current.',
     targets: [canvas], anchor: { sel: 'main.canvas' }, side: 'r',
     tryIt: {
-      wait: 'Press <kbd>P</kbd>, then click the wire after <b>R1</b>.',
+      wait: 'Press {key:tool.probe}, then click the wire after <b>R1</b>.',
       done: 'The probe and its trace are there; a probe is saved with the circuit.',
       check: () => { const ok = C.doc.value.probes.length > 0; if (ok && C.tool.peek().kind === 'probe') C.tool.value = { kind: 'select' }; return ok; },
       doIt: () => { const r = partOf('res'); if (r) C.applyOps({ op: 'probe', probe: { label: 'V OUT', kind: 'v', at: [(r.pins[1][0] + 34) >> 1, 8] } }, 'user', { summary: 'Added a probe (tour)' }); },
@@ -402,7 +402,7 @@ const ch11: Step[] = [
   { id: 'x-examples', title: 'Examples', enter: () => { freshLoop(); },
     body: '{examples} ready-made circuits, from an RC filter to power supplies, amplifiers and controllers. Each opens in its own tab, marked <b>example</b>, ready to run and change; <b>Save as</b> keeps a copy.',
     allow: { dialog: 'examples', keys: true }, targets: [{ sel: '.ex input[aria-label="Search examples"]', pad: 6 }], anchor: { sel: '.ex input[aria-label="Search examples"]' }, side: 'b', leave: closeDialog('examples'),
-    tryIt: { wait: 'Press <kbd>E</kbd>.', done: 'Pick a category, search, and open one. The tour closes this window when you go on.', check: () => dialog.value === 'examples', doIt: () => { dialog.value = 'examples'; } } },
+    tryIt: { wait: 'Press {key:examples.open}.', done: 'Pick a category, search, and open one. The tour closes this window when you go on.', check: () => dialog.value === 'examples', doIt: () => { dialog.value = 'examples'; } } },
   { id: 'x-agent', title: 'Working with an AI agent',
     body: 'An AI agent, such as Claude Code, can work in the same circuit you see. You watch its edits happen on the sheet, and every one is logged under <b>Activity</b> (<kbd>Alt</kbd> <kbd>7</kbd>) with its name. <b>Follow AI</b> (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>F</kbd>) makes your view follow what it touches, and <kbd>Esc</kbd> takes over.',
     targets: [{ sel: 'section.scope', pad: 0 }], anchor: { sel: '.stabs' }, side: 't', enter: () => { openPane('dock'); } },

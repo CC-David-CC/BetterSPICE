@@ -6,6 +6,7 @@ import { fitCurrentSpeed } from './currentSpeed';
 import { bandOn, bandEvery, toggleBand, setBandEvery } from '@/state/band';
 import { resetLayout } from './Resizer';
 import { registerAll, type Command } from './commands';
+import { registerCalcCommands } from '@/calc/commands';
 import {
   viewMode, dialog, openMenu, openDialog, closeDialog, scopeTab, theme, voltageColours, liveLook, pickLiveLook, followAI, agentPresence, takeOver,
   activeTool, showToast, docTitle, logActivity, activity, hiddenPanes, togglePane, showPane, consoleLog,
@@ -96,6 +97,8 @@ const tool = (t: string) => () => { activeTool.value = t; editor.setTool(t); };
 const toDock = () => { showPane('dock'); if (viewMode.value === 'analysis') viewMode.value = 'schematic'; };
 const setDock = (t: typeof scopeTab.value) => () => { toDock(); scopeTab.value = t; dockExtra.value = 'none'; };
 const hasSel = () => selection.value.length > 0;
+/** Rotate works on a selection or on the part being placed, not in the Analysis view (where the schematic is hidden) */
+const canTurn = () => viewMode.value !== 'analysis' && (hasSel() || C.tool.value.kind === 'place');
 const timebase = (v: number, text: string) => () => { sim.setSpeed(v); showToast(`Timebase ${text}`, 1500); };
 /** set the current-dot speed and say it: paused, the dots do not move, so the change was invisible */
 const dotSpeed = (v: number) => { setCurrentSpeed(v); showToast(`Current dots ${+currentSpeed.peek().toPrecision(2)}×`, 1500); };
@@ -167,7 +170,9 @@ export function registerCoreCommands() {
     { id: 'part.movePins', label: 'Move pins (edit symbol)…', menuPath: 'Edit/Move pins', group: 4, disabledHint: 'Select one part first: its symbol opens in the symbol editor, where its pins drag to new places.', enabled: () => selection.value.length === 1 && doc.value.parts.some(p => p.id === selection.value[0] && !['gnd', 'wireseg', 'label'].includes(p.type)), run: () => { void editPartSymbol(selection.value[0]); } },
     { id: 'part.builtinSymbol', label: 'Use the built-in symbol', menuPath: 'Edit/Use built-in symbol', group: 4, disabledHint: 'Select a part that has a symbol of its own (from Move pins).', enabled: () => selection.value.length === 1 && doc.value.parts.some(p => p.id === selection.value[0] && typeof (p as any).symbol === 'string'), run: () => { resetPartSymbol(selection.value[0]); } },
     { id: 'part.quickModel', label: 'Quick model from datasheet…', hotkey: 'Ctrl+Shift+M', menuPath: 'Edit/Quick model', group: 4, disabledHint: 'Select a part first, then fit a quick model from its datasheet.', enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), run: () => { const id = selection.value.find(i => doc.value.parts.some(p => p.id === i)); if (id) openModelDialog(id, 'quick'); } },
-    { id: 'edit.rotate', label: 'Rotate', hotkey: 'Ctrl+R', scope: 'editor', menuPath: 'Edit/Rotate', group: 3, enabled: hasSel, run: () => editor.rotate() },
+    // Space turns the selection, the part being placed and the part being dragged (a tap: hold Space and drag pans, the editor tells them apart)
+    { id: 'edit.rotate', label: 'Rotate', hotkey: 'Space', scope: 'editor', menuPath: 'Edit/Rotate', group: 3, enabled: canTurn, run: () => editor.rotate() },
+    { id: 'edit.rotateCcw', label: 'Rotate counter-clockwise', hotkey: 'Shift+Space', scope: 'editor', menuPath: 'Edit/Rotate counter-clockwise', group: 3, enabled: canTurn, run: () => editor.rotate(-1) },
     { id: 'edit.mirror', label: 'Mirror', hotkey: 'Ctrl+E', scope: 'editor', menuPath: 'Edit/Mirror', group: 3, enabled: hasSel, run: () => editor.mirror() },
     { id: 'escape', label: 'Close dialog / menu, take over from the AI', hotkey: 'Esc', scope: 'dialog', run: escape, priority: () => !!(dialog.value || openMenu.value || agentPresence.value) },
     // View
@@ -261,9 +266,11 @@ export function registerCoreCommands() {
     { id: 'place.tline_diff.twisted', label: 'Differential pair: Twisted pair', menuPath: 'Place/Transmission line/Differential pair/Twisted pair', group: 0, run: place('tline_diff', 'twisted') },
     { id: 'place.tline_diff.wires', label: 'Differential pair: Wires over ground', menuPath: 'Place/Transmission line/Differential pair/Wires over ground', group: 0, run: place('tline_diff', 'wires') },
     { id: 'place.tline_diff.ideal', label: 'Differential pair: Ideal pair', menuPath: 'Place/Transmission line/Differential pair/Ideal pair', group: 0, run: place('tline_diff', 'ideal') },
+    { id: 'place.relayLatch', label: 'Latching relay', hotkey: 'Shift+K', scope: 'editor', menuPath: 'Place/Latching relay', group: 4, run: place('relay_latch') },
+    { id: 'place.fuse', label: 'Fuse', hotkey: 'Shift+F', scope: 'editor', menuPath: 'Place/Fuse', group: 4, run: place('fuse') },
     { id: 'place.idc', label: 'Current source', hotkey: 'I', scope: 'editor', menuPath: 'Place/Current source', group: 4, run: place('idc') },
     // Simulate
-    { id: 'sim.toggle', label: 'Run / pause live simulation', hotkey: 'Space', scope: 'editor', menuPath: 'Simulate/Run', group: 0, run: () => { sim.toggle(); }, checked: () => running.value },
+    { id: 'sim.toggle', label: 'Run / pause live simulation', hotkey: 'Ctrl+R', scope: 'editor', menuPath: 'Simulate/Run', group: 0, run: () => { sim.toggle(); }, checked: () => running.value },
     { id: 'sim.step', label: 'Step one timestep', hotkey: '.', scope: 'editor', menuPath: 'Simulate/Step', group: 0, run: () => sim.step() },
     { id: 'sim.reset', label: 'Reset to t = 0', hotkey: 'Ctrl+Shift+Backspace', menuPath: 'Simulate/Reset', group: 0, run: () => sim.reset() },
     // the live view starts with everything at rest (power-on: capacitors empty, a first RC charges) or from the DC
@@ -347,6 +354,7 @@ export function registerCoreCommands() {
     { id: 'help.about', label: 'About BetterSPICE', hotkey: 'Ctrl+Alt+H', menuPath: 'Help/About', group: 2, run: () => openDialog('about') },
   ];
   registerAll(cmds);
+  registerCalcCommands();
 }
 
 

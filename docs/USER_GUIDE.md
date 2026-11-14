@@ -19,7 +19,7 @@ app. When something is known to be broken, the guide says so.
 The app opens with a splash that shows the BetterSPICE logo, and the same wordmark stands at the left of the menu bar and
 on the welcome card.
 
-**Ctrl+K** opens the command palette (every command, searchable). **?** lists all shortcuts. **F10** opens the menu
+**Ctrl+K** opens the command palette (every command, searchable). **?** lists all shortcuts, and there every key can be changed: **Edit** on a row, then press the new keys (**Esc** cancels, **Backspace** clears). A key another command already has asks before it moves, **Reset** puts one key back and **Reset all to defaults** all of them. Your keys are remembered, and the status bar, menus, tooltips and the tours show them. **F10** opens the menu
 bar from the keyboard, and **Ctrl+F6** / **Ctrl+Shift+F6** move the keyboard between the library, canvas, inspector
 and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the inspector and the dock. Light theme:
 **Ctrl+Shift+L**. **F1** opens the user guide (the manual, inside the app) at the section about whatever the pointer is over; Help → User manual (PDF) opens the PDF, and Help → What's new lists what the current version brings. That list also opens by itself once, on the first start after an update, and closes with **Close** or **Esc**.
@@ -31,11 +31,11 @@ back from their kept text, still marked unsaved. With nothing to reopen the app 
 
 ## 2. Drawing
 
-Every part turns with **Ctrl+R** (**Edit → Rotate**) and mirrors, grounds, test points, connectors and power and rail flags
+Every part turns with **Space** (**Edit → Rotate**, **Shift+Space** turns back) and mirrors, grounds, test points, connectors and power and rail flags
 included, alone or in a selection, and keeps its turn when copied.
 
 - **Place a part**: press its key, move the mouse, click. The tool stays on: click again for another copy. While
-  placing, the part's own key (or **Ctrl+R**) rotates it, **Ctrl+E** mirrors it, and another part's key switches to that
+  placing, the part's own key (or **Space**) rotates it, **Ctrl+E** mirrors it, and another part's key switches to that
   part (V, click, R gives a resistor). Picking another variant of the same part (Place → Transmission line → Coax after
   Microstrip, or **G** while placing an isolated ground) switches to it.
   **Esc** returns to the select tool.
@@ -117,7 +117,7 @@ included, alone or in a selection, and keeps its turn when copied.
   is typed in place on the schematic, as it will look: Enter starts a new line, the bar above it sets size, bold and
   alignment, **Ctrl+Enter** or a click elsewhere places it, **Esc** cancels. Double-click a note to edit it the same way.
   Buses: **Shift+W** bus, **Shift+E** bus entry.
-- **Edit**: select with a click or a drag box. Then Ctrl+R rotates, Ctrl+E mirrors, Del deletes, Ctrl+D duplicates,
+- **Edit**: select with a click or a drag box. Then Space rotates, Ctrl+E mirrors, Del deletes, Ctrl+D duplicates,
   and the arrow keys nudge (Shift = 5 grid). Ctrl+C / Ctrl+X / Ctrl+V, Ctrl+Z / Ctrl+Y.
 - **Edit a value**: double-click the value label ("4k7", "10u"), or type into the inspector. A value written as text in
   a file (an agent's edit or a hand-written circuit: `"r": "4k7"`) is read the way the simulation reads it, the SPICE
@@ -186,7 +186,7 @@ included, alone or in a selection, and keeps its turn when copied.
 
 ## 3. Live simulation
 
-The circuit runs as you draw. **Space** runs or pauses (the status bar says *running* or *paused*, and when a button has the focus, Space presses that button instead), **.** steps one
+The circuit runs as you draw. **Ctrl+R** runs or pauses (the status bar says *running* or *paused*; Space rotates the selection, and when a button has the focus, Space presses that button instead), **.** steps one
 timestep, and **Ctrl+Shift+Backspace** resets to t = 0. **1 / 2 / 3 / 4** set the Timebase to 1 ms/s, 10 ms/s,
 100 ms/s or 1 s/s (real time). Edits take effect immediately, with no restart; parameter edits keep the circuit's
 state. A new circuit starts at rest (every node at 0 V, capacitors empty), so an RC visibly charges; **Simulate →
@@ -1121,7 +1121,7 @@ AC sweep.
 - Change values with the Inspector fields and their sliders, move parts, change the timebase. All of it stays in
   the window. **Revert edits** opens the circuit again as it arrived, and reloading the page does the same. Nothing is
   saved or sent anywhere.
-- Press **Space** to run or pause.
+- Press **Space** or **Ctrl+R** to run or pause.
 
 **Vendor models.** The viewer does not carry the vendor model library (the `catalog` folder is not shipped with it). A
 part with a vendor model runs in the viewer only when its live-view equivalent is stored in the circuit (BetterSPICE

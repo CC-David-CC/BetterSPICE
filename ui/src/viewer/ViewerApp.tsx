@@ -39,7 +39,7 @@ function Bar() {
           <div class="tg wide">
             {haltReason.value
               ? <button class="run halt" title="The engine stopped on an error: open the Diagnostics tab below" onClick={() => { sim.reset(); sim.play(); }}><Icon name="close" size={16} />Halted</button>
-              : <button class="run" aria-label="Run or pause (Space)" title="Run or pause (Space)" onClick={() => sim.toggle()}><Icon name={running.value ? 'pause' : 'play'} size={16} />{running.value ? 'Pause' : 'Run'}</button>}
+              : <button class="run" aria-label="Run or pause (Space or Ctrl+R)" title="Run or pause (Space or Ctrl+R)" onClick={() => sim.toggle()}><Icon name={running.value ? 'pause' : 'play'} size={16} />{running.value ? 'Pause' : 'Run'}</button>}
             <button class="tb" title="Step the simulation" aria-label="Step" onClick={() => sim.step()}><Icon name="step" /></button>
             <button class="tb" title="Restart the simulation from time zero" aria-label="Restart" onClick={() => { sim.reset(); }}><Icon name="reset" /></button>
             <div class="read"><small>Sim time</small><span class="figure">{simTimeText()}</span></div>
@@ -89,12 +89,19 @@ export function ViewerApp() {
     void loadFromPage();
     const onHash = () => { void loadFromPage(); };
     window.addEventListener('hashchange', onHash);
-    // Space (run / pause) and the other canvas keys are the editor's own
+    // Space (run / pause) and the other canvas keys are the editor's own (the viewer has nothing to rotate); Ctrl+R runs / pauses
+    // too, as in the editor, and never reloads the page
+    const ctrlR = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'r') return;
+      e.preventDefault();
+      if (!e.repeat && !(e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')) sim.toggle();
+    };
+    window.addEventListener('keydown', ctrlR);
     const dragOk = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
     const over = (e: DragEvent) => { if (dragOk(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; } };
     const drop = (e: DragEvent) => { if (!dragOk(e)) return; e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) void loadFile(f); };
     window.addEventListener('dragover', over); window.addEventListener('drop', drop);
-    return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
+    return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('keydown', ctrlR); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
   }, []);
   const hideSide = hiddenPanes.value.includes('side');
   const state = loaded.value.state;
@@ -114,7 +121,7 @@ export function ViewerApp() {
       <footer class="status">
         {state === 'ready' && <span>Engine <b>{running.value ? 'running' : 'paused'}</b></span>}
         <span class="grow" />
-        <span class="hint-keys">Space run / pause · drag to move, wheel to zoom · click a part for its values</span>
+        <span class="hint-keys">Space or Ctrl+R run / pause · drag to move, wheel to zoom · click a part for its values</span>
       </footer>
       {toasts.value.length > 0 && (
         <div class="toasts" role="status" aria-live="polite">

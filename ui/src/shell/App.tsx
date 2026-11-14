@@ -1,4 +1,4 @@
-// App frame: the approved grid (the design mockup): menu, toolbar, library, canvas, side, dock, status.
+// App frame: menu, toolbar, library, canvas, side, dock, status.
 import { Popouts } from '@/panels/scope/Dock';
 import { dockOut, analysisOut } from '@/panels/scope/popout';
 import { Resizer } from '@/shell/Resizer';
@@ -44,6 +44,8 @@ import { ModelDialog, openModelDialog } from '@/panels/model/ModelDialog';
 const ImportReport = lazyComponent(() => import('@/panels/import/ImportReport').then(m => m.ImportReport));
 const ExportImage = lazyComponent(() => import('@/panels/export/ExportImage').then(m => m.ExportImage));
 const ReportDialog = lazyComponent(() => import('@/panels/report/ReportDialog').then(m => m.ReportDialog));
+const CalcWindow = lazyComponent(() => import('@/calc/CalcWindow').then(m => m.CalcWindow));
+const CalcPicker = lazyComponent(() => import('@/calc/Picker').then(m => m.Picker));
 const ShareDialog = lazyComponent(() => import('@/panels/share/ShareDialog').then(m => m.ShareDialog));
 import { loadExamples } from '@/panels/examples/data';
 import { installTestHooks, loadStressDoc } from './testHooks';
@@ -120,6 +122,8 @@ export function App() {
     if (r.kind === 'edit') showPane('side');
     if (r.kind === 'edit') requestAnimationFrame(() => document.querySelector<HTMLElement>('.insp-fields input, .insp-fields select')?.focus());
     if (r.kind === 'model' && r.id) openModelDialog(r.id, (r.tab as 'library' | 'quick' | 'advanced') ?? 'library');
+    // right-click a part > Calculate: the picker with that part selected (its suggestions first)
+    if (r.kind === 'calc') import('@/calc/state').then(m => m.openPicker());
     if (r.kind === 'power-blocks') { showPane('lib'); const s = new Set(openCats.value); s.add('power'); openCats.value = s; }
   }), []);
   useEffect(() => { hotkeysEnabled.value = dialog.value === null && openMenu.value === null; }, [dialog.value, openMenu.value]);
@@ -154,6 +158,8 @@ export function App() {
       {(dialog.value === 'about' || dialog.value === 'shortcuts') && <Modal key={dialog.value}><HelpDialogs /></Modal>}
       {dialog.value === 'update' && <Modal key="update"><UpdateDialog /></Modal>}
       {dialog.value === 'whatsnew' && <Modal key="whatsnew"><WhatsNew /></Modal>}
+      {dialog.value === 'calc' && <Modal key="calc"><CalcWindow /></Modal>}
+      {dialog.value === 'calcpick' && <Modal key="calcpick"><CalcPicker /></Modal>}
       <ReportProgress />
       {toasts.value.length > 0 && (
         <div class="toasts" role="status" aria-live="polite">

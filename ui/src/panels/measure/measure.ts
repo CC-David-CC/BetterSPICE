@@ -108,7 +108,9 @@ export function setSignalAlias(f: ((name: string) => string | undefined) | null)
 function find<T extends { name: string }>(list: T[], name: string | undefined): T | undefined {
   const n = (name ?? '').trim().toLowerCase();
   if (!n) return undefined;
-  const hit = list.find(s => s.name.toLowerCase() === n) ?? list.find(s => s.name.toLowerCase() === `v(${n})`);
+  // V(OUT) as the CLI and the files write it is the probe "V OUT" the window plots (I(R1): "I R1")
+  const probe = n.replace(/^([vi])\((.+)\)$/, '$1 $2');
+  const hit = list.find(s => s.name.toLowerCase() === n) ?? list.find(s => s.name.toLowerCase() === `v(${n})`) ?? (probe !== n ? list.find(s => s.name.toLowerCase() === probe) : undefined);
   if (hit || !signalAlias) return hit;
   const a = signalAlias((name ?? '').trim());
   return a ? list.find(s => s.name === a) ?? list.find(s => s.name.toLowerCase() === a.toLowerCase()) : undefined;

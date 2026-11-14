@@ -10,7 +10,7 @@ const [x, y] = await ev(() => { const r = window.__bsEditor.canvas.getBoundingCl
 await page.mouse.click(x, y); await press('Escape');
 const n0 = (await uiState(page)).parts;
 const run0 = await ev(() => window.__bsState.S.running.peek());
-await press('Space'); check('Space toggles run/pause', (await ev(() => window.__bsState.S.running.peek())) !== run0);
+await press('Control+r'); check('Ctrl+R toggles run/pause', (await ev(() => window.__bsState.S.running.peek())) !== run0);
 for (const [k, type] of [['r', 'res'], ['c', 'cap'], ['d', 'diode'], ['q', 'npn'], ['u', 'opamp'], ['v', 'vdc'], ['g', 'gnd']]) {
   await press(k); await page.mouse.move(x + 3, y); await page.mouse.move(x, y); await page.mouse.click(x, y); await sleep(150); await press('Escape');
   const last = await ev(n => { const d = window.__bsState.C.doc.peek(); return d.parts.length > n ? d.parts[d.parts.length - 1]?.type : 'nothing placed'; }, n0);

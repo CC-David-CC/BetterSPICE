@@ -1,0 +1,122 @@
+// Shared math of the Circuit calculators: complex numbers, standard (E) series, the ladder response worked out the way
+// an AC analysis does it (ABCD matrices of series and shunt elements between a source resistance and a load), the
+// Butterworth and Chebyshev prototype values (g values), and the -3 dB point found on a response.
+// Pure: the node tests load it without a browser.
+
+export type Cx = [number, number];
+export const cx = (re: number, im = 0): Cx => [re, im];
+export const cadd = (a: Cx, b: Cx): Cx => [a[0] + b[0], a[1] + b[1]];
+export const cmul = (a: Cx, b: Cx): Cx => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+export const cdiv = (a: Cx, b: Cx): Cx => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
+export const cabs = (a: Cx) => Math.hypot(a[0], a[1]);
+export const cdb = (a: Cx) => 20 * Math.log10(cabs(a));
+export const cdeg = (a: Cx) => Math.atan2(a[1], a[0]) * 180 / Math.PI;
+
+/* ------------------------------------------------------------ standard values (IEC 60063) */
+export const E12 = [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2];
+export const E24 = [1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1];
+export const E96 = '1.00 1.02 1.05 1.07 1.10 1.13 1.15 1.18 1.21 1.24 1.27 1.30 1.33 1.37 1.40 1.43 1.47 1.50 1.54 1.58 1.62 1.65 1.69 1.74 1.78 1.82 1.87 1.91 1.96 2.00 2.05 2.10 2.15 2.21 2.26 2.32 2.37 2.43 2.49 2.55 2.61 2.67 2.74 2.80 2.87 2.94 3.01 3.09 3.16 3.24 3.32 3.40 3.48 3.57 3.65 3.74 3.83 3.92 4.02 4.12 4.22 4.32 4.42 4.53 4.64 4.75 4.87 4.99 5.11 5.23 5.36 5.49 5.62 5.76 5.90 6.04 6.19 6.34 6.49 6.65 6.81 6.98 7.15 7.32 7.50 7.68 7.87 8.06 8.25 8.45 8.66 8.87 9.09 9.31 9.53 9.76'.split(' ').map(Number);
+export const SERIES: Record<string, number[]> = { E12, E24, E96 };
+const clean = (v: number) => +v.toPrecision(6);
+/** The values of a series from `lo` to `hi` (inclusive), ascending. */
+export function seriesValues(name: string, lo: number, hi: number): number[] {
+  const m = SERIES[name] ?? E24, out: number[] = [];
+  for (let d = Math.floor(Math.log10(lo)) - 1; d <= Math.ceil(Math.log10(hi)); d++) for (const k of m) { const v = clean(k * 10 ** d); if (v >= lo * (1 - 1e-9) && v <= hi * (1 + 1e-9)) out.push(v); }
+  return out;
+}
+/** The standard values next to x: [largest <= x, smallest >= x]. */
+export function around(x: number, name: string): [number, number] {
+  const vals = seriesValues(name, x / 20, x * 20);
+  let lo = vals[0], hi = vals[vals.length - 1];
+  for (const v of vals) if (v <= x * (1 + 1e-9)) lo = v;
+  for (let i = vals.length - 1; i >= 0; i--) if (vals[i] >= x * (1 - 1e-9)) hi = vals[i];
+  return [lo, hi];
+}
+/** The nearest standard value (nearest on a log scale, as the series are spaced). 'exact' or an unknown name: x itself. */
+export function nearest(x: number, name: string): number {
+  if (!SERIES[name] || !(x > 0) || !isFinite(x)) return x;
+  const [lo, hi] = around(x, name);
+  return Math.abs(Math.log(x / lo)) <= Math.abs(Math.log(hi / x)) ? lo : hi;
+}
+
+/* ------------------------------------------------------------ ladders */
+export type Kind = 'R' | 'L' | 'C';
+/** One element of a ladder from the source to the load: in series with the signal path, or across it to ground. */
+export interface El { at: 'series' | 'shunt'; t: Kind; v: number; id?: string }
+
+export function zOf(e: { t: Kind; v: number }, w: number): Cx {
+  return e.t === 'R' ? [e.v, 0] : e.t === 'L' ? [0, w * e.v] : [0, -1 / (w * e.v)];
+}
+/** Vout / Vs of the ladder at f: source Vs with resistance rs (0 = ideal), load rl (Infinity = open). Not normalised. */
+export function ladderH(els: El[], rs: number, rl: number, f: number): Cx {
+  const w = 2 * Math.PI * f;
+  let A: Cx = [1, 0], B: Cx = [0, 0], C: Cx = [0, 0], D: Cx = [1, 0];
+  for (const e of els) {
+    const z = zOf(e, w);
+    if (e.at === 'series') { B = cadd(cmul(A, z), B); D = cadd(cmul(C, z), D); }
+    else { const y = cdiv([1, 0], z); A = cadd(A, cmul(B, y)); C = cadd(C, cmul(D, y)); }
+  }
+  if (!isFinite(rl)) return cdiv([1, 0], cadd(A, cmul([rs, 0], C)));
+  const den = cadd(cadd(cmul(A, [rl, 0]), B), cmul([rs, 0], cadd(cmul(C, [rl, 0]), D)));
+  return cdiv([rl, 0], den);
+}
+/** Input impedance of the ladder loaded with rl. */
+export function ladderZin(els: El[], rl: number, f: number): Cx {
+  const w = 2 * Math.PI * f;
+  let z: Cx = isFinite(rl) ? [rl, 0] : [1e300, 0];
+  for (let i = els.length - 1; i >= 0; i--) {
+    const ze = zOf(els[i], w);
+    z = els[i].at === 'series' ? cadd(z, ze) : cdiv(cmul(z, ze), cadd(z, ze));
+  }
+  return z;
+}
+
+/** Frequency where the gain is 3.0103 dB below its value at fRef, searched from f0 towards fRef's far side.
+ *  falling: the gain falls with frequency there (a low pass). Bisection on a log scale. */
+export function find3db(h: (f: number) => Cx, fRef: number, lo: number, hi: number, falling: boolean): number {
+  const g0 = cdb(h(fRef));
+  const d = (f: number) => cdb(h(f)) - g0 + 3.0103;
+  for (let i = 0; i < 80; i++) { const m = Math.sqrt(lo * hi); if ((d(m) > 0) === falling) lo = m; else hi = m; }
+  return Math.sqrt(lo * hi);
+}
+
+/* ------------------------------------------------------------ filter prototypes (Matthaei, Young, Jones 1964; Pozar) */
+/** g0 ... g(n+1) of the low-pass prototype: Butterworth, or Chebyshev with `ripple` dB. g0 = 1. */
+export function gValues(n: number, kind: 'butter' | 'cheb', ripple = 0.5): number[] {
+  const g = [1];
+  if (kind === 'butter') { for (let k = 1; k <= n; k++) g.push(2 * Math.sin((2 * k - 1) * Math.PI / (2 * n))); g.push(1); return g; }
+  const beta = Math.log(1 / Math.tanh(ripple * Math.LN10 / 40)), gam = Math.sinh(beta / (2 * n));
+  const a = (k: number) => Math.sin((2 * k - 1) * Math.PI / (2 * n)), b = (k: number) => gam * gam + Math.sin(k * Math.PI / n) ** 2;
+  g.push(2 * a(1) / gam);
+  for (let k = 2; k <= n; k++) g.push(4 * a(k - 1) * a(k) / (b(k - 1) * g[k - 1]));
+  g.push(n % 2 ? 1 : 1 / Math.tanh(beta / 4) ** 2);
+  return g;
+}
+
+/** A doubly terminated LC ladder from the prototype: Pi starts with a shunt element, T with a series one.
+ *  Low pass: shunt C = g / (w Z), series L = g Z / w. High pass (the low-pass to high-pass transform): shunt L = Z / (w g),
+ *  series C = 1 / (w Z g). The load is Z g(n+1) after a shunt element, Z / g(n+1) after a series one. */
+export function lcLadder(n: number, kind: 'butter' | 'cheb', pi: boolean, low: boolean, fc: number, z: number, series = 'exact') {
+  const g = gValues(n, kind), w = 2 * Math.PI * fc, els: El[] = [];
+  let nl = 0, nc = 0;
+  for (let k = 1; k <= n; k++) {
+    const shunt = pi ? k % 2 === 1 : k % 2 === 0;
+    let t: Kind, v: number;
+    if (low) { if (shunt) { t = 'C'; v = g[k] / (w * z); } else { t = 'L'; v = g[k] * z / w; } }
+    else { if (shunt) { t = 'L'; v = z / (w * g[k]); } else { t = 'C'; v = 1 / (w * z * g[k]); } }
+    v = nearest(v, series);
+    els.push({ at: shunt ? 'shunt' : 'series', t, v, id: t === 'L' ? `L${++nl}` : `C${++nc}` });
+  }
+  const lastShunt = els[els.length - 1].at === 'shunt';
+  const rl = z * (lastShunt ? g[n + 1] : 1 / g[n + 1]);
+  return { els, rs: z, rl, g };
+}
+
+/** Name the elements R1, C1, L1 ... in order (ids already given are kept). */
+export function nameEls(els: El[]): El[] {
+  const cnt: Record<string, number> = {};
+  return els.map(e => { cnt[e.t] = (cnt[e.t] ?? 0) + 1; return { ...e, id: e.id ?? `${e.t}${cnt[e.t]}` }; });
+}
+
+/** SI unit of an element's value. */
+export const unitOf = (t: Kind) => (t === 'R' ? 'Ω' : t === 'L' ? 'H' : 'F');

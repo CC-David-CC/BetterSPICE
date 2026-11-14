@@ -1,0 +1,255 @@
+// The calculator window (Tools > Calculators): the list on the left grouped
+// Circuit / Parts / PCB / Units with a search, the calculator in the middle (title, blurb, tabs and pill choices,
+// fields with unit menus and SOLVE / SOLVED chips, the formulas with real fractions, the headline results, the visuals,
+// the buttons and notes) and related calculators on the right. It renders any CalcDef the same way.
+import { Fragment } from 'preact';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { closeDialog, showToast } from '@/state/ui';
+import { hotkeyOf } from '@/shell/commands';
+import * as C from '@/state/circuit';
+import { eng, parseEng } from '@/shell/format';
+import { CALCS } from './defs/index';
+import type { CalcDef, CalcState, Field, Formula, Output, Solved, Visual } from './types';
+import { calcId, calcVersion, byId, stateOf, setState, resetState, unitOf, setUnit, visible, openPicker, openCalc } from './state';
+import { currentContext, fromValue, measuredVersion, runAction, watchMeasured } from './run';
+import { labelOf, openOf } from './prep';
+import { VisualView } from './Visuals';
+import './calc.css';
+
+export const GROUPS = ['Circuit', 'Parts', 'PCB', 'Units'] as const;
+export function CalcIcon({ def, size = 18, calc }: { def?: CalcDef; size?: number; calc?: boolean }) {
+  const inner = calc || !def ? '<rect x="6" y="3" width="18" height="24"/><path d="M9 7h12v5H9zM10 16h2M14 16h2M18 16h2M10 20h2M14 20h2M18 20h2M10 24h2M14 24h2M18 24h2"/>' : def.icon;
+  return <svg class="calc-ico" width={size} height={size} viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true" dangerouslySetInnerHTML={{ __html: inner }} />;
+}
+const Html = ({ s }: { s: string }) => <span dangerouslySetInnerHTML={{ __html: s }} />;
+/** what a calculator search finds: every word in the title, blurb or keywords */
+export function matches(d: CalcDef, q: string): boolean {
+  const t = `${d.title} ${d.blurb} ${d.keywords.join(' ')} ${d.group}`.toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every(w => t.includes(w));
+}
+const fmtIn = (x: number) => (isFinite(x) ? String(+x.toPrecision(4)) : '');
+export function fmtOut(o: Output): string {
+  if (o.text) return o.text;
+  if (!isFinite(o.value)) return '–';
+  if (!o.unit) return String(+o.value.toPrecision(o.digits ?? 3));
+  return eng(o.value, o.unit, o.digits ?? 3);
+}
+
+/* ---------------------------------------------------------------- one field */
+function FieldRow({ def, f, s, solved, ctxVer }: { def: CalcDef; f: Field; s: CalcState; solved: Solved; ctxVer: number }) {
+  const isSolved = s.solve === f.key && !!f.solvable;
+  const v = isSolved ? solved.v[f.key] : s.v[f.key];
+  const mult = unitOf(def, f, v);
+  const [draft, setDraft] = useState<string | null>(null);
+  const from = useMemo(() => fromValue(f, currentContext()), [f, ctxVer]);
+  const bad = isFinite(v) && ((f.min !== undefined && v < f.min) || (f.max !== undefined && v > f.max));
+  const commit = (text: string) => {
+    const t = text.trim();
+    if (!t) return;
+    // "4.7k" carries its own prefix: it is the value in the base unit whatever the menu says
+    const b0 = t.replace(/\s+/g, '').replace(/ohms?$/i, ''), body = f.unit && b0.endsWith(f.unit) ? b0.slice(0, -f.unit.length) : b0;
+    const own = /([kKMGTmuµnpf]|meg)$/i.test(body) && !/e$/i.test(body);
+    const x = parseEng(body);
+    if (!isFinite(x)) return;
+    const si = own && f.units?.length ? x : x * mult;
+    setState(def, { ...s, v: { ...s.v, [f.key]: si } });
+    if (own && f.units?.length) { const u = [...f.units].sort((a, b) => a[1] - b[1]).filter(q => Math.abs(si) >= q[1] * 0.9995).pop(); if (u) setUnit(def, f.key, u[1]); }
+  };
+  const id = `calc-f-${def.id}-${f.key}`;
+  return (
+    <div class={'calc-field' + (isSolved ? ' solved' : '') + (bad ? ' bad' : '')}>
+      <div class="calc-fh">
+        <label class="calc-lbl" for={id}>{f.label}</label>
+        {from && !isSolved && <button class="calc-from" title={`Use ${eng(from.v, f.unit)} ${from.why}`} onClick={() => { setState(def, { ...s, v: { ...s.v, [f.key]: from.v } }); setUnit(def, f.key, 0); }}>{from.why}</button>}
+        {f.solvable && <button class="calc-solve" aria-pressed={isSolved} title={isSolved ? 'This value is worked out from the others' : 'Work this value out from the others'} onClick={() => setState(def, { ...s, v: isSolved ? s.v : { ...s.v, [s.solve ?? '']: solved.v[s.solve ?? ''] ?? s.v[s.solve ?? ''] }, solve: f.key })}>{isSolved ? 'SOLVED' : 'SOLVE'}</button>}
+      </div>
+      <div class="calc-in">
+        <input id={id} class="input" inputMode="decimal" spellcheck={false} readOnly={isSolved} aria-invalid={bad || undefined}
+          value={draft ?? fmtIn(v / mult)}
+          onFocus={e => { if (!isSolved) { setDraft(fmtIn(v / mult)); (e.currentTarget as HTMLInputElement).select(); } }}
+          onInput={e => { const t = (e.currentTarget as HTMLInputElement).value; setDraft(t); const x = parseEng(t); if (isFinite(x) && !/[a-zA-Zµ]$/.test(t.trim())) setState(def, { ...s, v: { ...s.v, [f.key]: x * mult } }); }}
+          onBlur={e => { commit((e.currentTarget as HTMLInputElement).value); setDraft(null); }}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit((e.currentTarget as HTMLInputElement).value); setDraft(null); (e.currentTarget as HTMLInputElement).blur(); } }} />
+        {f.units?.length ? (
+          <select class="calc-unit" aria-label={`${f.label} unit`} value={String(mult)} onChange={e => setUnit(def, f.key, +(e.currentTarget as HTMLSelectElement).value)}>
+            {f.units.map(([l, m]) => <option key={l} value={String(m)}>{l}</option>)}
+          </select>
+        ) : <span class="calc-unit fixed">{f.unit || ' '}</span>}
+      </div>
+      {f.note && <div class="calc-fnote">{f.note}</div>}
+    </div>
+  );
+}
+
+function Pills({ def, s, ch }: { def: CalcDef; s: CalcState; ch: NonNullable<CalcDef['choices']>[number] }) {
+  const pick = (val: string) => {
+    if ((s.c[ch.key] ?? ch.value) === val) return;
+    const c = { ...s.c, [ch.key]: val }, dv = ch.defaults?.(c) ?? {};
+    const v = { ...s.v };
+    for (const [k, x] of Object.entries(dv)) if (typeof x === 'number' && isFinite(x)) { v[k] = x; setUnit(def, k, 0); }
+    setState(def, { ...s, c, v });
+  };
+  return (
+    <div class="calc-choice">
+      <div class="calc-lbl">{ch.label}</div>
+      <div class="calc-pills" role="radiogroup" aria-label={ch.label}>
+        {ch.options.map(o => <button key={o.value} role="radio" aria-checked={(s.c[ch.key] ?? ch.value) === o.value} class={(s.c[ch.key] ?? ch.value) === o.value ? 'on' : ''} onClick={() => pick(o.value)}>{o.label}</button>)}
+      </div>
+    </div>
+  );
+}
+
+function FormulaBox({ f }: { f: { title: string; items: Formula[] } }) {
+  return (
+    <div class="calc-card">
+      <div class="calc-lbl calc-ftitle" dangerouslySetInnerHTML={{ __html: f.title }} />
+      <div class="calc-formula">
+        {f.items.map((x, i) => 'text' in x ? <Html key={i} s={x.text} /> : (
+          <span key={i}><Html s={x.lhs} /> = {x.den ? <span class="frac"><Html s={x.num} /><Html s={x.den} /></span> : <Html s={x.num} />}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** schematic-like cells first, plots beside them; a table right after a drawing goes into its card when a plot is there.
+ *  A drawing pairs with the plot or table after it (side by side); every other cell takes the whole row, so two plots
+ *  never share a row (their text would shrink). */
+function layout(vs: Visual[]): { cell: Visual[]; wide: boolean }[] {
+  const cells: Visual[][] = [];
+  const hasPlot = vs.some(v => v.kind === 'bode' || v.kind === 'xy');
+  for (const v of vs) {
+    const last = cells[cells.length - 1];
+    if (v.kind === 'table' && hasPlot && last && ['schematic', 'pcb', 'svg'].includes(last[0].kind) && last.length === 1) last.push(v);
+    else cells.push([v]);
+  }
+  const rank = (c: Visual[]) => (c[0].kind === 'table' ? 2 : c[0].kind === 'bode' || c[0].kind === 'xy' ? 1 : 0);
+  const sorted = cells.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map(x => x.c);
+  const out: { cell: Visual[]; wide: boolean }[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const c = sorted[i], n = sorted[i + 1];
+    if (rank(c) === 0 && n && rank(n) > 0) { out.push({ cell: c, wide: false }, { cell: n, wide: false }); i++; }
+    else out.push({ cell: c, wide: true });
+  }
+  return out;
+}
+
+/* ---------------------------------------------------------------- one calculator */
+function CalcView({ def }: { def: CalcDef }) {
+  calcVersion.value;
+  const ver = measuredVersion.value;
+  const s = stateOf(def);
+  const solved = useMemo(() => { try { return def.solve(s); } catch (e) { return { v: s.v, outputs: [], warnings: [`Cannot work this out: ${e instanceof Error ? e.message : String(e)}`] } as Solved; } }, [def, JSON.stringify(s)]);
+  const ctx = useMemo(() => currentContext(), [ver, C.selection.value]);
+  const visuals = useMemo(() => { try { return def.visuals?.(s, solved) ?? []; } catch (e) { console.error(e); return []; } }, [solved]);
+  const formulas = def.formulas?.(s);
+  const tabs = def.choices?.find(c => c.key === 'tab' && visible(c, s));
+  const [busy, setBusy] = useState(false);
+  const acts = (def.actions ?? []).filter(a => { try { return !a.when || a.when(s, ctx); } catch { return false; } });
+  const checked = acts.some(a => { try { const o = openOf(a, s, solved, ctx); return !!(o?.analysis || o?.live); } catch { return false; } });
+  const copy = () => {
+    const lines = [def.title, ...def.fields.filter(f => visible(f, s)).map(f => `${f.label}: ${eng(solved.v[f.key] ?? s.v[f.key], f.unit, 5).replace(/⁠/g, '')}${s.solve === f.key ? ' (solved)' : ''}`), ...solved.outputs.map(o => `${o.label}: ${fmtOut(o).replace(/⁠/g, '')}`)];
+    navigator.clipboard?.writeText(lines.join('\n')).then(() => showToast('Copied the values.', 2500), () => showToast('Could not copy to the clipboard.', 4000));
+  };
+  const run = async (a: NonNullable<CalcDef['actions']>[number]) => { if (busy) return; setBusy(true); try { await runAction(def, a, s, solved); } finally { setBusy(false); } };
+  const cells = layout(visuals);
+  return (
+    <section class="calc-view" aria-label={def.title}>
+      <div class="calc-head">
+        <div class="calc-bigico"><CalcIcon def={def} size={30} /></div>
+        <h2>{def.title}</h2>
+        {checked && <span class="calc-chip"><i />Results checked by the simulator</span>}
+      </div>
+      <p class="calc-sub">{def.blurb}</p>
+      {tabs && <div class="calc-tabs" role="tablist">{tabs.options.map(o => <button key={o.value} role="tab" aria-selected={(s.c.tab ?? tabs.value) === o.value} class={(s.c.tab ?? tabs.value) === o.value ? 'on' : ''} onClick={() => { if ((s.c.tab ?? tabs.value) === o.value) return; const c = { ...s.c, tab: o.value }, dv = tabs.defaults?.(c) ?? {}, v = { ...s.v }; for (const [k, x] of Object.entries(dv)) if (typeof x === 'number' && isFinite(x)) { v[k] = x; setUnit(def, k, 0); } setState(def, { ...s, c, v }); }}>{o.label}</button>)}</div>}
+      <div class="calc-grid">
+        <div class="calc-card calc-inputs">
+          {(def.choices ?? []).filter(c => c.key !== 'tab' && visible(c, s)).map(c => <Pills key={c.key} def={def} s={s} ch={c} />)}
+          {def.fields.filter(f => visible(f, s)).map(f => <FieldRow key={f.key} def={def} f={f} s={s} solved={solved} ctxVer={ver + C.selection.value.length} />)}
+          <button class="calc-reset" onClick={() => resetState(def)}>Reset to the defaults</button>
+        </div>
+        <div class="calc-out">
+          {formulas && <FormulaBox f={formulas} />}
+          {solved.outputs.length > 0 && <div class="calc-res">{solved.outputs.map((o, i) => <div key={i}><div class="k">{o.label}</div><div class={'v' + (o.accent ? ' a' : '')}>{fmtOut(o)}</div></div>)}{Array.from({ length: (4 - solved.outputs.length % 4) % 4 }, (_, i) => <div key={'f' + i} aria-hidden="true" />)}</div>}
+          {(solved.warnings ?? []).map((w, i) => <p key={'w' + i} class="calc-warn">{w}</p>)}
+          {(solved.notes ?? []).map((w, i) => <p key={'n' + i} class="calc-note">{w}</p>)}
+        </div>
+      </div>
+      <div class="calc-below">
+      {cells.length > 0 && (
+        <div class="calc-vis">
+          {cells.map(({ cell, wide }, i) => (
+            <div key={i} class={'calc-card' + (wide ? ' wide' : '') + (cell[0].kind === 'bode' || cell[0].kind === 'xy' ? ' plot' : '')}>
+              {cell.map((v, k) => <Fragment key={k}><div class="calc-lbl">{v.title ?? ''}</div><VisualView v={v} wide={wide} /></Fragment>)}
+            </div>
+          ))}
+        </div>
+      )}
+      <div class="calc-actions">
+        {acts.map(a => <button key={a.id} class={'btn2' + (a.primary ? ' pri' : '')} disabled={busy} onClick={() => run(a)}>{labelOf(a, s, ctx)}</button>)}
+        <button class="btn2" onClick={copy}>Copy values</button>
+      </div>
+      {acts.length > 0 && <p class="calc-note">The buttons place the circuit at a free spot in view, drawn with library symbols and wires, with a source and probes, as one step you can undo. Apply writes the values into the parts you selected.</p>}
+      {def.source && <p class="calc-src">{def.source}</p>}
+      </div>
+    </section>
+  );
+}
+
+function Overview() {
+  return (
+    <section class="calc-view" aria-label="All calculators">
+      <div class="calc-head"><div class="calc-bigico"><CalcIcon calc size={30} /></div><h2>All calculators</h2></div>
+      <p class="calc-sub">Each one is built for the simulator: values come in from the selected part or a measured signal, and results go back as part values or a placed circuit with the analysis that checks it.</p>
+      {GROUPS.map(g => CALCS.some(d => d.group === g) && (
+        <Fragment key={g}>
+          <div class="calc-grp">{g}</div>
+          <div class="calc-cards">{CALCS.filter(d => d.group === g).map(d => <button key={d.id} class="calc-cc" onClick={() => openCalc(d.id)}><span class="t"><CalcIcon def={d} size={26} />{d.title}</span><span class="p">{d.blurb}</span></button>)}</div>
+        </Fragment>
+      ))}
+    </section>
+  );
+}
+
+export function CalcWindow() {
+  const id = calcId.value;
+  const def = byId(id);
+  const [q, setQ] = useState('');
+  const main = useRef<HTMLDivElement>(null);
+  useEffect(() => watchMeasured(), []);
+  useEffect(() => { main.current?.scrollTo?.({ top: 0 }); }, [id]);
+  const list = CALCS.filter(d => !q.trim() || matches(d, q));
+  const related = def ? (def.related ?? []).map(byId).filter((d): d is CalcDef => !!d) : [];
+  return (
+    <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
+      <div class="dlg calc-win" role="dialog" aria-label="Calculators">
+        <div class="calc-bar">
+          <span class="calc-crumbs">Tools › Calculators › <b>{def?.title ?? 'All'}</b></span>
+          <button class="calc-hk" title={`Find a calculator${hotkeyOf('tools.calc') ? ` (${hotkeyOf('tools.calc')})` : ''}`} onClick={() => openPicker('calc')}>Find a calculator{hotkeyOf('tools.calc').split('+').filter(Boolean).map(k => <kbd key={k}>{k}</kbd>)}</button>
+          <button class="btn2 sm" onClick={closeDialog}>Close</button>
+        </div>
+        <div class="calc-body">
+          <nav class="calc-side" aria-label="Calculators">
+            <input class="input calc-search" type="search" placeholder="Search calculators" aria-label="Search calculators" value={q} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)}
+              onKeyDown={e => { if (e.key === 'Enter' && list[0]) { e.preventDefault(); openCalc(list[0].id); } }} />
+            {GROUPS.map(g => list.some(d => d.group === g) && (
+              <Fragment key={g}>
+                <div class="calc-grp">{g}</div>
+                {list.filter(d => d.group === g).map(d => <button key={d.id} class={'calc-item' + (d.id === id ? ' on' : '')} aria-current={d.id === id || undefined} title={d.blurb} onClick={() => openCalc(d.id)}><CalcIcon def={d} /><span>{d.title}</span></button>)}
+              </Fragment>
+            ))}
+            {!q.trim() && <button class={'calc-item' + (id === 'all' ? ' on' : '')} onClick={() => openCalc('all')}><CalcIcon calc /><span>All calculators</span></button>}
+            {!list.length && <p class="calc-none">No calculator matches. Try filter, LED, via or dB.</p>}
+          </nav>
+          <div class="calc-main" ref={main}>{def ? <CalcView key={def.id} def={def} /> : <Overview />}</div>
+          <aside class="calc-rail">
+            <div class="calc-lbl">Related</div>
+            {related.map(d => <button key={d.id} class="calc-rel" onClick={() => openCalc(d.id)}><CalcIcon def={d} size={30} /><span>{d.title}</span></button>)}
+            <button class="calc-rel" onClick={() => openCalc('all')}><CalcIcon calc size={30} /><span>See all calculators</span></button>
+            <p class="calc-note">Open with {hotkeyOf('tools.calc').replace(/\+/g, ' ') || 'the Tools menu'}, Tools › Calculators, Ctrl K then "calculator", or right-click a part › Calculate.</p>
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}

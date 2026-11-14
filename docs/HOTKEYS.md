@@ -21,7 +21,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+D` | Duplicate | editor | Edit |
 | `Ctrl+E` | Mirror | editor | Edit |
 | `Ctrl+O` | Open… | editor | File |
-| `Ctrl+R` | Rotate | editor | Edit |
+| `Ctrl+R` | Run / pause live simulation | editor | Simulate |
 | `Ctrl+S` | Save | editor | File |
 | `Ctrl+Shift+S` | Save as… | editor | File |
 | `Ctrl+Shift+Z` | Redo | editor | Edit |
@@ -68,15 +68,17 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Shift+Q` | PNP transistor | editor | Place |
 | `Shift+R` | Rectangle | editor | Place |
 | `Shift+W` | Bus | editor | Place |
-| `Space` | Run / pause live simulation | editor | Simulate |
+| `Space` | Rotate | editor | Edit |
+| `Shift+Space` | Rotate counter-clockwise | editor | Edit |
+| `Hold Space + drag` | Pan (a tap that panned does not rotate) | editor |  |
 | `T` | Text | editor | Place |
 | `U` | Op-amp | editor | Place |
 | `V` | DC voltage source | editor | Place |
 | `W` | Wire | editor | Place |
 | `Wheel` | Zoom at cursor | editor |  |
 | `X` | Subcircuit / IC | editor | Place |
-| `Ctrl+E` | Rotate / mirror the part being placed | editor · placing |  |
-| `Ctrl+R` | Rotate / mirror the part being placed | editor · placing |  |
+| `Ctrl+E` | Rotate / mirror the part being placed (Shift+Space: counter-clockwise) | editor · placing |  |
+| `Space` | Rotate / mirror the part being placed (Shift+Space: counter-clockwise) | editor · placing |  |
 | `Same part key` | Rotate the part being placed (another part key switches to that part) | editor · placing |  |
 | `Tab` | Next ground domain: main, ISO1, …, a new one | editor · placing a ground |  |
 | `Shift+click` | Probe against GND (on an isolated side the probe reads against its own ground) | editor · probe tool |  |

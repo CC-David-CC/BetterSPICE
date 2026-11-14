@@ -16,6 +16,7 @@ export const WHATS_NEW: Release[] = [
       { title: 'Probe names and colours', text: 'Name a probe, and the name and its colour follow it into every scope, analysis, export and report.' },
       { title: 'Smoother live editing', text: 'A dragged slider moves the value smoothly while the circuit runs, and a capacitor or an inductor keeps its voltage or current when you change its value.' },
       { title: 'Drawing', text: 'Paste, duplicate and new parts land centred on the mouse, hand-drawn wires go exactly where you draw them and join what they cross, and LEDs glow brighter.' },
+      { title: 'Keys', text: 'Space rotates, Ctrl+R runs and pauses, and every shortcut can be changed in Keyboard shortcuts.' },
     ],
   },
   {

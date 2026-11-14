@@ -4,7 +4,7 @@ import { computed } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { activeTool, openMenu } from '@/state/ui';
-import { getCommand, runCommand, commandsVersion, type Command } from './commands';
+import { getCommand, runCommand, commandsVersion, hotkeyParen, type Command } from './commands';
 import { stepValues } from '@/panels/analysis/engineRun';
 import { Icon } from './icons';
 import { running, speed, simTime, dt, sim } from './adapters';
@@ -95,7 +95,7 @@ const GROUPS: Group[] = [
     {haltReason.value
       ? <button class="run halt" aria-label={`Halted on ${haltReason.value}: open Diagnostics`} title={`The engine stopped on ${haltReason.value}: open Diagnostics`} onClick={() => runCommand('view.diagnostics')}>
           <Icon name="close" size={16} />Halted</button>
-      : <button class="run" aria-label="Run or pause the live simulation (Space)" title="Live simulation: runs as you edit. Run or pause (Space)" onClick={() => runCommand('sim.toggle')}>
+      : <button class="run" aria-label={`Run or pause the live simulation${hotkeyParen('sim.toggle')}`} title={`Live simulation: runs as you edit. Run or pause${hotkeyParen('sim.toggle')}`} onClick={() => runCommand('sim.toggle')}>
           <Icon name={running.value ? 'pause' : 'play'} size={16} />{running.value ? 'Pause' : 'Run'}</button>}
     <TB cmd="sim.step" icon="step" /><TB cmd="sim.reset" icon="reset" />
     <div class="read"><small>Sim time</small><span class="figure">{simTimeText}</span></div></> },

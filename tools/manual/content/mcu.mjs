@@ -1,5 +1,5 @@
 // Chapter: Programming the MCU. The MCU language (engine: mcu_lang.rs, mcu_run.rs), its peripherals, the templates and examples.
-// Source of truth: docs/MCU_PERIPHERALS.md, project notes, ui/src/panels/inspector/mculang.ts.
+// Source of truth: docs/MCU_PERIPHERALS.md, ui/src/panels/inspector/mculang.ts.
 import { fig, tbl, k, m, act, note, tip, caution, steps, bullets, see, ifsee, example, ref, code, params, recover } from '../lib.mjs';
 
 const P = 'Default, Code tab, part file';

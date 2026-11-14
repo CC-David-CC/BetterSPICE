@@ -5,6 +5,10 @@ import { quantityOps, offerFor, quantityOf, scopeOps, scopeChoice, companion, se
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { uiRequest } from './signals';
+import { hotkeyOf } from '../shell/commands';
+
+/** a context-menu key hint in the menu's own form ("Ctrl C"), following the user's bindings */
+const keyHint = (id: string) => hotkeyOf(id).replace(/\+/g, ' ');
 import { CATALOG } from './symbols/index';
 import { inlineAsk, inlineEdit, validName, parseValue } from './inline';
 import { openNoteEditor } from './textedit';
@@ -224,11 +228,11 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
     // a Subcircuit / IC without a model: draw its inside as a sheet (it opens in its own tab)
     ...(part && isBlankSubckt(part) ? [['Edit subcircuit', 'Dbl-click', () => editSubcircuit(partId)] as Item] : []),
     ...(part && !NO_MODEL.test(part.type) ? [['Assign model…', isBlankSubckt(part) ? '' : 'Dbl-click', () => openModelDialog(partId, 'library')], ...(quickKindOf(part) ? [['Quick model…', '', () => openModelDialog(partId, 'quick')]] : [])] as Item[] : []),
-    ['Copy', 'Ctrl C', () => C.copySelection()],
-    ['Duplicate', 'Ctrl D', () => C.duplicateSelection()],
-    ['Rotate', 'Ctrl R', () => C.rotateSelection()],
-    ['Mirror', 'Ctrl E', () => C.mirrorSelection()],
-    ['Delete', 'Del', () => C.deleteSelection()],
+    ['Copy', keyHint('edit.copy'), () => C.copySelection()],
+    ['Duplicate', keyHint('edit.duplicate'), () => C.duplicateSelection()],
+    ['Rotate', keyHint('edit.rotate'), () => C.rotateSelection()],
+    ['Mirror', keyHint('edit.mirror'), () => C.mirrorSelection()],
+    ['Delete', keyHint('edit.delete'), () => C.deleteSelection()],
     ...((): Item[] => {
       // a part already probed offers to remove that probe instead of adding a second one
       const want = partProbe(partId), have = want ? existingProbe(want) : undefined;
@@ -243,7 +247,8 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
       return have ? [[`Remove probe ${have.label}`, '', () => C.applyOps({ op: 'del', ids: ['p:' + have.label] })]]
         : [[id === partId ? "Probe this pin's current" : `Probe the current into ${id} ${pinName}`, '', () => probeOnce(want)]];
     }),
-    ['Create module from selection…', 'Ctrl G', () => { openModuleDialog(); }],
+    ['Calculate…', 'Ctrl Shift C', () => { uiRequest.value = { kind: 'calc', id: partId, t: Date.now() }; }],
+    ['Create module from selection…', keyHint('edit.subcircuit'), () => { openModuleDialog(); }],
     ['Properties', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }],
   ];
   showMenu(host, x, y, partId, items);
@@ -268,11 +273,11 @@ export function showSheetMenu(host: HTMLElement, x: number, y: number, sheetId: 
       const was = (C.doc.peek().sheets || []).find(sh => sh.id === sheetId)?.name ?? sheetId;
       inlineAsk({ label: `Rename sheet ${was}`, value: was, validate: t => (t.trim() ? null : 'Type a name or press Esc.'), onCommit: name => { if (name !== was) C.applyOps({ op: 'set', id, key: 'name', value: name }, 'user', { summary: `Renamed sheet ${was} to ${name}` }); } }, [x, y]);
     }],
-    ...(C.selection.peek().filter(s => s.startsWith('sh:') || C.doc.peek().parts.some(p => p.id === s)).length > 1 ? [['Create module from selection…', 'Ctrl G', () => openModuleDialog()] as Item] : []),
-    ['Copy', 'Ctrl C', () => C.copySelection()],
-    ['Duplicate', 'Ctrl D', () => C.duplicateSelection()],
+    ...(C.selection.peek().filter(s => s.startsWith('sh:') || C.doc.peek().parts.some(p => p.id === s)).length > 1 ? [['Create module from selection…', keyHint('edit.subcircuit'), () => openModuleDialog()] as Item] : []),
+    ['Copy', keyHint('edit.copy'), () => C.copySelection()],
+    ['Duplicate', keyHint('edit.duplicate'), () => C.duplicateSelection()],
     // no Rotate: a sheet's box stays upright (rotating one on its own only moved it)
-    ['Delete', 'Del', () => C.deleteSelection()],
+    ['Delete', keyHint('edit.delete'), () => C.deleteSelection()],
   ]);
 }
 
@@ -372,10 +377,10 @@ export function showGraphicMenu(host: HTMLElement, x: number, y: number, id: str
   const g = (C.doc.peek().graphics || [])[+id.slice(3)];
   showMenu(host, x, y, g?.kind === 'text' ? 'Text note' : 'Drawing', [
     ...(g?.kind === 'text' ? [['Edit text…', 'Dbl-click', () => { if (!openNoteEditor({ index: +id.slice(3) })) editGraphicText(host, x, y, id); }] as Item] : []),
-    ['Copy', 'Ctrl C', () => C.copySelection()],
-    ['Duplicate', 'Ctrl D', () => C.duplicateSelection()],
-    ['Rotate', 'Ctrl R', () => C.rotateSelection()],
-    ['Delete', 'Del', () => C.deleteSelection()],
+    ['Copy', keyHint('edit.copy'), () => C.copySelection()],
+    ['Duplicate', keyHint('edit.duplicate'), () => C.duplicateSelection()],
+    ['Rotate', keyHint('edit.rotate'), () => C.rotateSelection()],
+    ['Delete', keyHint('edit.delete'), () => C.deleteSelection()],
   ]);
 }
 
@@ -416,12 +421,12 @@ export function showNetMenu(host: HTMLElement, x: number, y: number, at: [number
 export function showCanvasMenu(host: HTMLElement, x: number, y: number, at: [number, number]) {
   const place = (type: string, name: string, key: string): Item => [`Place ${name}`, key, () => C.startPlacing(type)];
   showMenu(host, x, y, 'Schematic', [
-    ...(C.hasClipboard() ? [['Paste here', 'Ctrl V', () => C.paste(at)] as Item] : []),
+    ...(C.hasClipboard() ? [['Paste here', keyHint('edit.paste'), () => C.paste(at)] as Item] : []),
     place('res', 'resistor', 'R'), place('cap', 'capacitor', 'C'), place('vdc', 'DC source', 'V'), place('gnd', 'ground', 'G'),
     ['Wire', 'W', () => C.setTool('wire')],
     ['Net label', 'N', () => C.setTool('label', '')],
     ['Fit view', 'F', () => C.viewFit()],
-    ['Select all', 'Ctrl A', () => C.select(elementIds(C.doc.peek(), false))],
+    ['Select all', keyHint('edit.selectAll'), () => C.select(elementIds(C.doc.peek(), false))],
   ]);
 }
 

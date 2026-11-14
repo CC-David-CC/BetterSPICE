@@ -2,7 +2,11 @@ import { computed } from '@preact/signals';
 import { badgeDiags, emptySheet } from './CanvasSlot';
 import { dt, usPerStep, nodeCount, fps, engineName, halted, running } from './adapters';
 import { eng } from './format';
-import { runCommand } from './commands';
+import { runCommand, hotkeyOf } from './commands';
+
+/** a command key and what it does, as the user has the key now; nothing when the command has no key */
+const keyed = (id: string, what: string) => { const k = hotkeyOf(id); return k ? `${k} ${what}` : ''; };
+const joinHints = (parts: string[]) => parts.filter(Boolean).join(' · ');
 import { tool, probeMeter } from '@/state/circuit';
 import { CATALOG } from '@/editor/symbols/index';
 import { isDesktop } from '@/agent/desktop';
@@ -32,7 +36,7 @@ const toolHint = computed<string | null>(() => {
   const t = tool.value;
   switch (t.kind) {
     case 'select': return null;
-    case 'place': return `Placing ${t.label || CATALOG[t.type]?.name || t.type}: click to drop · its key or Ctrl+R rotate · Ctrl+E mirror · another part's key switches · Esc stops`;
+    case 'place': return `Placing ${t.label || CATALOG[t.type]?.name || t.type}: ${joinHints(['click to drop', hotkeyOf('edit.rotate') ? `its key or ${hotkeyOf('edit.rotate')} rotate` : 'its key rotates', keyed('edit.mirror', 'mirror'), "another part's key switches", 'Esc stops'])}`;
     case 'wire': return 'Wire: click to start, click to bend or end · double-click ends · Esc stops';
     case 'pick': return `${t.prompt} · Esc cancels`;
     case 'bus': return 'Bus: click to start, click to bend or end · Esc stops';
@@ -78,7 +82,7 @@ export function StatusBar() {
       </button>
       <span class="grow" />
       {toolHint.value ? <span class="hint-keys tool-on" role="status">{toolHint.value}</span>
-        : <span class="hint-keys">Space run · . step · R C L D place · Ctrl K everything · E examples</span>}
+        : <span class="hint-keys">{joinHints([keyed('sim.toggle', 'run'), keyed('sim.step', 'step'), ['place.res', 'place.cap', 'place.ind', 'place.diode'].map(i => hotkeyOf(i)).filter(Boolean).join(' ') + ' place', keyed('palette', 'everything'), keyed('examples.open', 'examples')])}</span>}
       <button class="f1-hint" title="Hover anything and press F1: the user guide opens at the section that explains it" onClick={() => runCommand('help.guide')}><kbd>F1</kbd> help</button>
     </footer>
   );
