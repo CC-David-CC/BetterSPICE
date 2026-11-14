@@ -348,7 +348,8 @@ pub fn run(pos: &[String], opts: &[(String, String)]) -> ExitCode {
                     eprintln!("bspice parts quick: `{kv}` is not key=value (for example vf=0.7).");
                     return ExitCode::from(2);
                 };
-                fields.insert(k.to_string(), v.parse::<f64>().map(Value::from).unwrap_or_else(|_| Value::from(v)));
+                // SI suffixes like every other command (`if=10m`, `cj=4p`); a word (a LED colour) stays text
+                fields.insert(k.to_string(), crate::sim::parse_si(v).map(Value::from).unwrap_or_else(|| Value::from(v)));
             }
             match bs_parts::quick_model(kind, &fields) {
                 Ok(q) => { println!("{}", serde_json::to_string_pretty(&q).unwrap_or_default()); ExitCode::SUCCESS }

@@ -530,6 +530,30 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
                     }
                     return Ok(out(format!("Renamed {id} to {nid}"), vec![nid]));
                 }
+                "type" => {
+                    // switch a source in place, values carried over (ui/src/editor/retype.ts retypePart)
+                    let to = value.as_str().map(|t| t.to_string()).unwrap_or_else(|| value.to_string());
+                    let from = parts[idx]["type"].as_str().unwrap_or("").to_string();
+                    if from == to {
+                        return Ok(out(format!("{id} is already {to}"), vec![id]));
+                    }
+                    let p_old = parts[idx].get("p").cloned().unwrap_or_else(|| json!({}));
+                    let np = retype_params(&from, &to, &p_old).ok_or_else(|| {
+                        if matches!(from.as_str(), "vfunc" | "ifunc" | "vsquare") || matches!(to.as_str(), "vfunc" | "ifunc" | "vsquare") {
+                            format!("Cannot change {id} from {from} to {to} headless: the function generator and square sources switch in the BetterSPICE app. Headless: DC, sine, pulse, PWL, battery, DC current and sine current sources.")
+                        } else {
+                            format!("Cannot change {id} from {from} to {to}: only sources can switch type in place (DC, sine, pulse, PWL, battery, DC/sine current).")
+                        }
+                    })?;
+                    parts[idx]["type"] = json!(to);
+                    parts[idx]["p"] = np;
+                    if to == "battery" {
+                        parts[idx]["variant"] = json!("liion");
+                    } else if let Some(o) = parts[idx].as_object_mut() {
+                        o.remove("variant");
+                    }
+                    return Ok(out(format!("Changed {id} from {from} to {to}"), vec![id]));
+                }
                 "variant" => parts[idx]["variant"] = value.clone(),
                 "pins" => {
                     let ok = value.as_array().map(|a| a.iter().all(|q| pt(q).is_some())).unwrap_or(false);
@@ -565,11 +589,21 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
                 let (Some(n), Some(a)) = (l["name"].as_str(), l.get("at").and_then(pt)) else { return true };
                 !ids.contains(&label_id(n, a))
             });
+            // a probe without its own colour shows the colour of its place: removing one keeps the others' colours (keepColours)
+            let before: Vec<Value> = doc["probes"].as_array().cloned().unwrap_or_default();
             doc["probes"].as_array_mut().unwrap().retain(|p| {
                 let lab = format!("p:{}", p["label"].as_str().unwrap_or(""));
                 let part = p.get("part").and_then(|v| v.as_str()).unwrap_or("");
                 !ids.contains(&lab) && !ids.contains(part)
             });
+            let was: std::collections::HashMap<String, String> = before.iter().enumerate().filter(|(_, p)| probe_own_colour(p).is_none()).map(|(j, p)| (p["label"].as_str().unwrap_or("").to_string(), probe_colour(p, j))).collect();
+            for (j, p) in doc["probes"].as_array_mut().unwrap().iter_mut().enumerate() {
+                if let Some(c) = was.get(p["label"].as_str().unwrap_or("")) {
+                    if *c != probe_colour(p, j) {
+                        p["color"] = json!(c);
+                    }
+                }
+            }
             Ok(out(format!("Deleted {}", describe(&ids)), ids.into_iter().filter(|i| !i.contains(':')).collect()))
         }
         "label" => {
@@ -587,7 +621,20 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
         }
         "probe" => {
             let mut pr = op.get("probe").cloned().filter(|v| v.is_object()).ok_or_else(|| e("Op probe needs \"probe\": {label, kind: v|i|vd, at? | part?}."))?;
-            let mut label = pr.get("label").and_then(|v| v.as_str()).unwrap_or("probe").to_string();
+            // the editor's checks (docops.ts): a point is an integer grid point; an empty label is "probe"; a probe without a
+            // valid kind gets one as a file's does (without it the probe read null for good)
+            for k in ["at", "ref"] {
+                if let Some(v) = pr.get(k) {
+                    if pt(v).is_none() {
+                        return Err(format!("probe.{k} must be an [x, y] integer grid point, got {v}."));
+                    }
+                }
+            }
+            if !matches!(pr.get("kind").and_then(|k| k.as_str()), Some("v" | "vd" | "i")) {
+                let (has_at, has_ref, has_part) = (pr.get("at").is_some_and(|v| !v.is_null()), pr.get("ref").is_some_and(|v| !v.is_null()), pr.get("part").is_some_and(|v| !v.is_null() && v != ""));
+                pr["kind"] = json!(if has_part && !has_at { "i" } else if has_at && has_ref { "vd" } else { "v" });
+            }
+            let mut label = pr.get("label").and_then(|v| v.as_str()).filter(|s| !s.is_empty()).unwrap_or("probe").to_string();
             let used: HashSet<String> = doc["probes"].as_array().into_iter().flatten().filter_map(|p| p["label"].as_str().map(|s| s.to_string())).collect();
             if used.contains(&label) {
                 let mut k = 2;
@@ -636,6 +683,7 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
                 for extra in ["value", "tag", "color"] {
                     if let Some(x) = pr.get(extra) {
                         v[extra] = x.clone();
+                        c[extra] = x.clone();
                     }
                 }
                 if let Some(s) = &scope {
@@ -671,13 +719,13 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
                     }
                     p["label"] = json!(l);
                     made.push(l);
-                    doc["probes"].as_array_mut().unwrap().push(p);
+                    push_probe(doc, p);
                 }
                 let ids = part.into_iter().collect();
                 return Ok(out(format!("Probe {}", made.join(" and ")), ids));
             }
             let ids = pr.get("part").and_then(|v| v.as_str()).map(|s| vec![s.to_string()]).unwrap_or_default();
-            doc["probes"].as_array_mut().unwrap().push(pr);
+            push_probe(doc, pr);
             Ok(out(format!("Probe {label}"), ids))
         }
         "doc" => {
@@ -801,7 +849,123 @@ fn describe(ids: &HashSet<String>) -> String {
     }
 }
 
+/// Parameters of source type `to` that reproduce what `from` did (ui/src/editor/retype.ts retypeParams), for the
+/// types a headless run can switch; `None` for any other pair.
+fn retype_params(from: &str, to: &str, p: &Value) -> Option<Value> {
+    const T: [&str; 7] = ["vdc", "vsin", "vpulse", "vpwl", "battery", "idc", "isin"];
+    if !T.contains(&from) || !T.contains(&to) {
+        return None;
+    }
+    let num = |k: &str, d: f64| -> f64 {
+        match p.get(k) {
+            Some(Value::Number(n)) => n.as_f64().filter(|x| x.is_finite()).unwrap_or(d),
+            Some(Value::String(s)) => {
+                let t = s.trim();
+                if t.is_empty() { 0.0 } else { t.parse::<f64>().ok().filter(|x| x.is_finite()).unwrap_or(d) }
+            }
+            _ => d,
+        }
+    };
+    let (lo, hi, dc, freq) = match from {
+        "vdc" | "battery" => { let v = num("v", if from == "battery" { 3.7 } else { 5.0 }); (v, v, v, num("freq", f64::NAN)) }
+        "idc" => { let i = num("i", 1e-3); (i, i, i, f64::NAN) }
+        "vsin" | "isin" => { let a = num("amp", if from == "vsin" { 5.0 } else { 1e-3 }); let o = num("offset", 0.0); (o - a, o + a, a, num("freq", 50.0)) }
+        "vpulse" => { let v1 = num("v1", 0.0); let v2 = num("v2", 5.0); let per = num("period", 1e-5); (v1, v2, v2, if per > 0.0 { 1.0 / per } else { f64::NAN }) }
+        _ => {
+            let vs: Vec<f64> = p.get("points").and_then(|v| v.as_array()).map(|a| a.iter().map(|q| match q.get(1) {
+                Some(Value::Number(n)) => n.as_f64().filter(|x| x.is_finite()).unwrap_or(0.0),
+                Some(Value::String(s)) => s.trim().parse::<f64>().ok().filter(|x| x.is_finite()).unwrap_or(0.0),
+                _ => 0.0,
+            }).collect()).unwrap_or_default();
+            let hi = if vs.is_empty() { 5.0 } else { vs.iter().cloned().fold(f64::NEG_INFINITY, f64::max) };
+            let lo = if vs.is_empty() { 0.0 } else { vs.iter().cloned().fold(f64::INFINITY, f64::min) };
+            (lo, hi, hi, f64::NAN)
+        }
+    };
+    let cur = |t: &str| matches!(t, "idc" | "isin");
+    let same = cur(to) == cur(from);
+    let f = if freq.is_finite() && freq > 0.0 { freq } else { 50.0 };
+    let prec6 = |x: f64| format!("{:.5e}", x).parse::<f64>().unwrap_or(x);
+    let mut out = serde_json::Map::new();
+    for k in ["ac", "acmag", "acphase", "label", "note"] {
+        if let Some(v) = p.get(k) {
+            out.insert(k.into(), v.clone());
+        }
+    }
+    match to {
+        "vdc" => { out.insert("v".into(), json!(if same { dc } else { 5.0 })); }
+        "battery" => {
+            if same { out.insert("v".into(), json!(dc)); }
+            out.insert("r".into(), json!(num("r", 0.05)));
+            if let Some(c) = p.get("capacity_ah") { out.insert("capacity_ah".into(), c.clone()); }
+        }
+        "idc" => { out.insert("i".into(), json!(if same { dc } else { 1e-3 })); }
+        "vsin" | "isin" => {
+            let swing = if same { (hi - lo) / 2.0 } else { 0.0 };
+            let amp = if same { if swing > 0.0 { swing } else { dc.abs() } } else if to == "vsin" { 5.0 } else { 1e-3 };
+            out.insert("amp".into(), json!(amp));
+            out.insert("freq".into(), json!(if matches!(from, "vsin" | "isin" | "vpulse") { f } else { num("freq", 50.0) }));
+            out.insert("offset".into(), json!(if same && swing > 0.0 { (hi + lo) / 2.0 } else { 0.0 }));
+            if let Some(ph) = p.get("phase") {
+                if matches!(from, "vsin" | "isin") { out.insert("phase".into(), ph.clone()); }
+            }
+        }
+        "vpulse" => {
+            let per = 1.0 / f;
+            out.insert("v1".into(), json!(if same && hi != lo { lo } else { 0.0 }));
+            out.insert("v2".into(), json!(if same { hi } else { 5.0 }));
+            out.insert("period".into(), json!(prec6(per)));
+            out.insert("width".into(), json!(prec6(per / 2.0)));
+            for k in ["delay", "rise", "fall"] {
+                if let Some(v) = p.get(k) { out.insert(k.into(), v.clone()); }
+            }
+        }
+        _ => {
+            if from == "vpwl" {
+                out.insert("points".into(), p.get("points").cloned().unwrap_or(Value::Null));
+            } else {
+                let (l, h) = if same { (lo, hi) } else { (0.0, 5.0) };
+                let per = 1.0 / f;
+                out.insert("points".into(), if l == h { json!([[0, h]]) } else { json!([[0, l], [per / 4.0, h], [per / 2.0, h], [3.0 * per / 4.0, l]]) });
+            }
+        }
+    }
+    Some(Value::Object(out))
+}
+
 /// Apply a batch atomically: on any error the document is unchanged and the error names the op index.
+/// The trace colours, in the order new probes take them (ui/src/engine/probeName.ts PROBE_COLOURS).
+const PROBE_COLOURS: [&str; 6] = ["var(--tr1)", "var(--tr2)", "var(--tr3)", "var(--tr4)", "var(--tr5)", "var(--tr6)"];
+
+fn probe_own_colour(p: &Value) -> Option<String> {
+    p["color"].as_str().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+/// A probe's colour: its own, else the one of its place `j` in the list (probeColour).
+fn probe_colour(p: &Value, j: usize) -> String {
+    probe_own_colour(p).unwrap_or_else(|| PROBE_COLOURS[j % PROBE_COLOURS.len()].to_string())
+}
+
+/// The colour a new probe takes: that of its place at the end of the list unless another probe shows it, then the first
+/// trace colour nobody shows (nextProbeColour).
+fn next_probe_colour(probes: &[Value]) -> String {
+    let used: HashSet<String> = probes.iter().enumerate().map(|(j, p)| probe_colour(p, j)).collect();
+    let by_place = PROBE_COLOURS[probes.len() % PROBE_COLOURS.len()];
+    if !used.contains(by_place) {
+        return by_place.to_string();
+    }
+    PROBE_COLOURS.iter().find(|c| !used.contains(**c)).unwrap_or(&by_place).to_string()
+}
+
+/// Add a probe with its colour stored once, as the app does (withColours).
+fn push_probe(doc: &mut Value, mut p: Value) {
+    if probe_own_colour(&p).is_none() {
+        let c = next_probe_colour(doc["probes"].as_array().map(|a| a.as_slice()).unwrap_or(&[]));
+        p["color"] = json!(c);
+    }
+    doc["probes"].as_array_mut().unwrap().push(p);
+}
+
 pub fn apply_ops(doc: &mut Value, ops: &[Value]) -> Result<Vec<OpOutcome>, String> {
     let mut work = doc.clone();
     normalize(&mut work)?;
@@ -982,6 +1146,46 @@ mod tests {
         }
         apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "res", "id": format!("R{}", u64::MAX), "at": [8, 0]}})]).unwrap();
         apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "res", "at": [12, 0]}})]).unwrap();
+    }
+
+    /// HD-2: `set` with key `type` switches a source in place like the editor's retypePart (docs/AGENT_API.md), not a
+    /// stray `p.type` parameter.
+    #[test]
+    fn set_type_switches_a_source_like_the_editor() {
+        let mut d = empty_doc("t");
+        apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "vsin", "id": "V1", "pins": [[0, 0], [0, 4]], "p": {"amp": 2, "offset": 1, "freq": 1000, "ac": 1}}}), json!({"op": "add", "part": {"type": "res", "id": "R1", "pins": [[4, 0], [4, 4]]}})]).unwrap();
+        apply_ops(&mut d, &[json!({"op": "set", "id": "V1", "key": "type", "value": "vpulse"})]).unwrap();
+        let v = &d["parts"][0];
+        assert_eq!(v["type"], "vpulse");
+        assert!(v["p"].get("type").is_none());
+        assert_eq!((v["p"]["v1"].as_f64(), v["p"]["v2"].as_f64(), v["p"]["period"].as_f64(), v["p"]["width"].as_f64()), (Some(-1.0), Some(3.0), Some(0.001), Some(0.0005)));
+        assert_eq!(v["p"]["ac"], 1);
+        apply_ops(&mut d, &[json!({"op": "set", "id": "V1", "key": "type", "value": "vdc"})]).unwrap();
+        assert_eq!((d["parts"][0]["type"].as_str(), d["parts"][0]["p"]["v"].as_f64()), (Some("vdc"), Some(3.0)));
+        apply_ops(&mut d, &[json!({"op": "set", "id": "V1", "key": "type", "value": "idc"})]).unwrap();
+        assert_eq!(d["parts"][0]["p"]["i"].as_f64(), Some(1e-3));
+        let e = apply_ops(&mut d, &[json!({"op": "set", "id": "R1", "key": "type", "value": "vdc"})]).unwrap_err();
+        assert!(e.contains("only sources can switch"), "{e}");
+    }
+
+    /// HD-6: the probe op checks what the editor's does (docops.ts): an integer `at`, a kind and a label always set.
+    #[test]
+    fn probe_op_checks_like_the_editor() {
+        let mut d = empty_doc("t");
+        apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "res", "id": "R1", "pins": [[0, 0], [8, 0]]}})]).unwrap();
+        let e = apply_ops(&mut d, &[json!({"op": "probe", "probe": {"label": "A", "kind": "v", "at": [8.5, 0]}})]).unwrap_err();
+        assert!(e.contains("probe.at must be an [x, y] integer grid point"), "{e}");
+        assert!(d["probes"].as_array().unwrap().is_empty());
+        apply_ops(&mut d, &[
+            json!({"op": "probe", "probe": {"label": "A", "kind": "x", "at": [8, 0]}}),
+            json!({"op": "probe", "probe": {"label": "B", "part": "R1"}}),
+            json!({"op": "probe", "probe": {"label": "C", "at": [0, 0], "ref": [8, 0]}}),
+            json!({"op": "probe", "probe": {"label": "", "at": [8, 0], "kind": "v"}}),
+            json!({"op": "probe", "probe": {"at": [0, 0]}}),
+        ]).unwrap();
+        let p = d["probes"].as_array().unwrap();
+        let got: Vec<(&str, &str)> = p.iter().map(|q| (q["label"].as_str().unwrap(), q["kind"].as_str().unwrap())).collect();
+        assert_eq!(got, vec![("A", "v"), ("B", "i"), ("C", "vd"), ("probe", "v"), ("probe 2", "v")]);
     }
 
     /// BF-08: a label op keeps a hand-set direction like the editor's, and ignores a direction that is not one.

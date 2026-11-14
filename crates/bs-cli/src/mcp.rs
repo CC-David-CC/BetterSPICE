@@ -119,23 +119,23 @@ pub fn tools() -> Vec<Value> {
             json!({"query": {"type": "string"}, "category": {"type": "string"}, "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1}}),
             &[],
         ),
-        tool("open_example", "Open an example circuit by `path` (from list_examples), file name (rc_lowpass.bsc) or name.", json!({"path": {"type": "string"}, "name": {"type": "string"}}), &[]),
+        tool("open_example", "Open an example circuit by `path` (from list_examples), file name (rc_lowpass.bsc) or name.", json!({"path": {"type": "string"}, "name": {"type": "string"}, "newTab": {"type": "boolean"}}), &[]),
         tool(
             "import_file",
-            "Import a KiCad (.kicad_sch / .kicad_pro / .zip) or EasyEDA Pro (.epro) schematic and open it. `path` on disk (or `name` + `base64`). Returns the import report (matched / unmatched parts, warnings) and diags.",
-            json!({"path": {"type": "string"}, "name": {"type": "string"}, "base64": {"type": "string"}, "flat": {"type": "boolean"}, "addSupplies": {"type": "boolean"}, "open": {"type": "boolean"}}),
+            "Import a KiCad (.kicad_sch / .kicad_pro / .zip), EasyEDA Pro (.epro / .epro2 / .eprj) or LTspice (.asc) schematic and open it. `path` on disk (or `name` + `base64`). Returns the import report (matched / unmatched parts, warnings) and diags.",
+            json!({"path": {"type": "string"}, "name": {"type": "string"}, "base64": {"type": "string"}, "flat": {"type": "boolean"}, "addSupplies": {"type": "boolean"}, "open": {"type": "boolean"}, "newTab": {"type": "boolean"}}),
             &[],
         ),
         tool(
             "run_analysis",
             "Run op / tran {stop, maxStep, start} / ac {source, fStart, fStop, ptsPerDec, out} / dc {source, start, stop, step} / noise {out, source, fStart, fStop, ptsPerDec} / pz {out, source} / loopgain {at, fStart, fStop, ptsPerDec} in the Analysis view the user sees (plots, cursors, the noise density with each part's share, the s-plane, the loop-gain Bode plot with its margins); returns measurements like simulate (noise: totals and the largest shares, pz: the roots, loopgain: crossover and margins). Headless: same as simulate.",
-            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain"]}, "stop": {}, "maxStep": {}, "start": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "step": {}, "out": {"type": "string", "description": "ac: also plot this net; noise / pz: the output net, e.g. OUT or V(OUT,REF)"}, "at": {"type": "string", "description": "loopgain: the break point (VINJ, U1.in-, a net joining two pins, wire:x,y)"}}),
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain"]}, "stop": {}, "maxStep": {}, "start": {}, "source": {"type": "string"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "step": {}, "out": {"type": "string", "description": "ac: also plot this net; noise / pz: the output net, e.g. OUT or V(OUT,REF)"}, "at": {"type": "string", "description": "loopgain: the break point (VINJ, U1.in-, a net joining two pins, wire:x,y)"}, "all": {"type": "boolean", "description": "true: return every signal of the run, not only the probed ones"}}),
             &["analysis"],
         ),
         tool(
             "get_report",
             "Build the circuit report as one self-contained HTML file that prints cleanly to PDF, written to `out` (default: next to the circuit, or the temp folder). Sections, in page order: summary (named measurements with PASS or FAIL, verdicts for measurements, tolerance yield, overstress and convergence), parts (schematic, part list with values, tolerances, models and ratings, operating point against ratings), tran (plots, statistics, named measurements), ac (Bode with -3 dB points, phase and gain margin of a loop gain, gain at chosen frequencies), dc (operating point tables, DC sweep), step (overlaid curves, measurements per step), tol (cloud, histograms, yield, sensitivity, statistics, seed), spectrum (FFT with window, harmonics, THD, SNR, SINAD, SFDR), diagnostics (every warning with its fix, the convergence doctor's notes, integration method and settings) and appendix (SPICE netlist, simulation settings, verification status of the models). `sections` picks some of them. An analysis is included when the circuit file has a setup for it (sim.simulate, sim.ac, sim.dc, sim.step, sim.tol, sim.fft) or when `runMissing` is true, which runs it with defaults. Returns its path and the report as text.",
-            json!({"out": {"type": "string"}, "sections": {"type": "array", "items": {"type": "string", "enum": ["summary", "parts", "tran", "ac", "dc", "step", "tol", "spectrum", "diagnostics", "appendix"]}, "description": "sections to include, default all"}, "runMissing": {"type": "boolean", "description": "also run the analyses the circuit has no setup for, with default settings"}, "theme": {"type": "string", "enum": ["auto", "dark", "light"], "description": "screen colours, default auto (the viewer's own); print is always on paper"}, "fftProbe": {"type": "string"}, "fftWindow": {"type": "string", "enum": ["hann", "hamming", "blackman", "blackmanharris", "flattop", "rect"]}, "maxChars": {"type": "integer"}}),
+            json!({"out": {"type": "string"}, "sections": {"type": "array", "items": {"type": "string", "enum": ["summary", "parts", "tran", "ac", "dc", "step", "tol", "spectrum", "diagnostics", "appendix"]}, "description": "sections to include, default all"}, "runMissing": {"type": "boolean", "description": "also run the analyses the circuit has no setup for, with default settings"}, "theme": {"type": "string", "enum": ["auto", "dark", "light"], "description": "screen colours, default auto (the viewer's own); print is always on paper"}, "fftProbe": {"type": "string"}, "fftWindow": {"type": "string", "enum": ["hann", "hamming", "blackman", "blackmanharris", "flattop", "rect"]}, "maxChars": {"type": "integer"}, "html": {"type": "boolean", "description": "true: the result also holds the whole HTML"}}),
             &[],
         ),
         tool("verify_circuit", "Run the open circuit in BetterSPICE and in ngspice and compare (op, transient, AC; the .verify.json next to the file, else automatic settings). Per analysis and signal: error, tolerance, pass.", json!({}), &[]),
@@ -440,23 +440,15 @@ fn stats(values: &[f64], times: Option<&[f64]>) -> Value {
 
 fn decimate(x: &[f64], y: &[f64], max: usize, from: Option<f64>, to: Option<f64>) -> (Vec<f64>, Vec<f64>) {
     let idx: Vec<usize> = (0..y.len()).filter(|&i| x.get(i).map(|t| from.map(|f| *t >= f).unwrap_or(true) && to.map(|e| *t <= e).unwrap_or(true)).unwrap_or(true)).collect();
-    let step = (idx.len() as f64 / max.max(2) as f64).max(1.0);
-    let mut ox = vec![];
-    let mut oy = vec![];
-    let mut k = 0.0;
-    while (k as usize) < idx.len() {
-        let i = idx[k as usize];
-        ox.push(x.get(i).copied().unwrap_or(i as f64));
-        oy.push(y[i]);
-        k += step;
-    }
-    if let Some(&last) = idx.last() {
-        if ox.last().copied() != x.get(last).copied() {
-            ox.push(x.get(last).copied().unwrap_or(last as f64));
-            oy.push(y[last]);
-        }
-    }
-    (ox, oy)
+    // at most `max` samples, the first and the last of the window always among them
+    let max = max.max(2);
+    let picks: Vec<usize> = if idx.len() <= max {
+        idx
+    } else {
+        let last = idx.len() - 1;
+        (0..max).map(|j| idx[j * last / (max - 1)]).collect()
+    };
+    (picks.iter().map(|&i| x.get(i).copied().unwrap_or(i as f64)).collect(), picks.iter().map(|&i| y[i]).collect())
 }
 
 impl Headless {
@@ -2277,5 +2269,21 @@ mod platform_tests {
         assert!(again.unwrap_err().message.contains("already exists"));
         let _ = std::fs::remove_file(user_parts_dir().unwrap().join("platform-test-sym.bssym"));
         assert!(h.call("place_part", &json!({"partRef": "X"})).unwrap_err().message.contains("needs the BetterSPICE app"));
+    }
+
+    /// HD-4: get_waveform returns at most maxPoints samples (it returned maxPoints + 1), first and last included.
+    #[test]
+    fn decimate_keeps_to_max_points() {
+        let x: Vec<f64> = (0..1011).map(|i| i as f64).collect();
+        for max in [1usize, 2, 3, 5, 10, 100, 500, 1010, 1011, 1012, 5000] {
+            let (ox, oy) = decimate(&x, &x, max, None, None);
+            assert!(ox.len() <= max.max(2), "max {max}: {} points", ox.len());
+            assert_eq!(ox.len(), oy.len());
+            assert_eq!((ox[0], *ox.last().unwrap()), (0.0, 1010.0), "max {max}");
+            assert!(ox.windows(2).all(|w| w[0] < w[1]), "max {max}: strictly increasing");
+        }
+        assert_eq!(decimate(&x, &x, 500, None, None).0.len(), 500);
+        let (wx, _) = decimate(&x, &x, 7, Some(100.0), Some(200.0));
+        assert_eq!((wx.len(), wx[0], *wx.last().unwrap()), (7, 100.0, 200.0));
     }
 }

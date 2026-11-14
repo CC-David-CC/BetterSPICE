@@ -595,14 +595,12 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const s = series.find(x => String(x.name).toLowerCase() === name.toLowerCase());
     if (!s) throw new RpcError(E_TOOL, `No signal "${name}" in the last ${last.analysis} run. Signals: ${series.map(x => x.name).join(', ')}.`);
     const x: number[] = last.result.t || last.result.f || [];
-    const max = Math.max(2, p.maxPoints || 500);
+    const max = Math.max(2, Math.floor(Number(p.maxPoints) || 500));
     if (p.from !== undefined && p.to !== undefined && !(p.from < p.to)) throw new RpcError(E_PARAMS, `get_waveform: \`from\` (${p.from}) must be below \`to\` (${p.to}).`);
     if (x.length && ((p.from !== undefined && p.from > x[x.length - 1]) || (p.to !== undefined && p.to < x[0]))) throw new RpcError(E_PARAMS, `get_waveform: the window lies outside the run, which spans ${x[0]} to ${x[x.length - 1]}.`);
     const idx = x.map((_, i) => i).filter(i => (p.from === undefined || x[i] >= p.from) && (p.to === undefined || x[i] <= p.to));
-    const step = Math.max(1, idx.length / max);
-    const pick: number[] = [];
-    for (let k = 0; k < idx.length; k += step) pick.push(idx[Math.floor(k)]);
-    if (idx.length && pick[pick.length - 1] !== idx[idx.length - 1]) pick.push(idx[idx.length - 1]);
+    // at most `max` samples, the first and the last of the window always among them
+    const pick: number[] = idx.length <= max ? idx : Array.from({ length: max }, (_, j) => idx[Math.min(idx.length - 1, Math.floor((j * (idx.length - 1)) / (max - 1)))]);
     if (s.values) return { name: s.name, unit: s.unit, x: pick.map(i => x[i]), y: pick.map(i => s.values[i]) };
     return { name: s.name, f: pick.map(i => x[i]), magDb: pick.map(i => s.mag_db[i]), phaseDeg: pick.map(i => s.phase_deg[i]) };
   },
@@ -708,7 +706,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     // a misnamed parameter is an error (a call that said `kind: "ac"` ran the default analysis without a word)
     const known = new Set(['analysis', 'all', 'stop', 'maxStep', 'start', 'step', 'source', 'fStart', 'fStop', 'ptsPerDec', 'out', 'output', ...Object.keys(cur)]);
     for (const k of Object.keys(withoutAuthor(p))) {
-      if (!known.has(k)) throw new RpcError(E_PARAMS, `run_analysis has no parameter "${k}".${['kind', 'type', 'mode', 'analysisType', 'sim'].includes(k) ? ' The analysis is named by "analysis" (op, tran, ac or dc).' : ''} It takes: analysis, all, ${[...known].filter(x => x !== 'analysis' && x !== 'all').join(', ')}.`);
+      if (!known.has(k)) throw new RpcError(E_PARAMS, `run_analysis has no parameter "${k}".${['kind', 'type', 'mode', 'analysisType', 'sim'].includes(k) ? ' The analysis is named by "analysis" (op, tran, ac, dc, noise, pz or loopgain).' : ''} It takes: analysis, all, ${[...known].filter(x => x !== 'analysis' && x !== 'all').join(', ')}.`);
     }
     // all: every signal of the run instead of the probed ones (the plot the user sees keeps showing the probes)
     const all = p.all === true || p.all === 'true';

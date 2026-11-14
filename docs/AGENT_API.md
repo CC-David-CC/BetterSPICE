@@ -35,7 +35,7 @@ The agent name (shown to the user as `ai:<name>` in the presence bar, activity l
 
 ### Raw WebSocket
 
-1. Read the token from `%APPDATA%\BetterSPICE\agent-token` (created by the app or `bspice serve` on first run; `~/.config/BetterSPICE/agent-token` elsewhere).
+1. Read the token from `%USERPROFILE%\.bspice\agent-token` on Windows (outside AppData on purpose: a packaged app such as the Claude desktop app gets a private copy of AppData), `~/.config/BetterSPICE/agent-token` elsewhere. The app or `bspice serve` creates it on first run; `BSPICE_AGENT_TOKEN` names another file. Older bspice (before 0.2.3) read the copy in `%APPDATA%\BetterSPICE\`, which the app keeps up to date.
 2. Connect to `ws://127.0.0.1:47800/?token=<token>&agent=<name>` (or send `{"jsonrpc":"2.0","id":1,"method":"auth","params":{"token":"…","agent":"…"}}` first, or pass `Authorization: Bearer <token>`).
 3. Call `hello`, then `subscribe` to receive events.
 
@@ -118,7 +118,7 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `symbols.list` (MCP `symbols_list`) | `{builtin?}` | `{symbols: [{id, name, source, file?}], builtin?: [{type, variant, name}]}` |
 | `list_examples` | `{query?, category?, offset?, limit?}` (`query`: every word must appear in the name, file, category or description) | `[{path, file, name, category, description}]` |
 | `open_example` | `{path}` or `{name}` (path, file name or title), `newTab?` | as `get_circuit`; like `open_circuit` it replaces only the empty start document, otherwise it opens a new tab; the example opens as an unsaved copy (no file path), so edits and `save_circuit` never write to the shipped file (`save_circuit {path}` saves a copy) |
-| `import_file` | `{path}` or `{name, base64}`; `flat?`, `addSupplies?` (true), `open?` (true), `newTab?` (opens like `open_circuit`) | `{opened, name, report: {matched, unmatched, warnings, ...}, diags, counts}`: KiCad / EasyEDA Pro via bs-import |
+| `import_file` | `{path}` or `{name, base64}`; `flat?`, `addSupplies?` (true), `open?` (true), `newTab?` (opens like `open_circuit`) | `{opened, name, report: {matched, unmatched, warnings, ...}, diags, counts}`: KiCad, EasyEDA Pro and LTspice (`.asc`) via bs-import |
 | `run_analysis` | as `simulate`, plus `out` (AC: also plot this net), `all` (true: every signal of the run) | runs in the Analysis view the user sees (switches to split view when Follow AI is on); `{analysis, shown, elapsedMs, signals, points, measurements, missing?, note?}`: the probed signals (as plotted), every node voltage and current with `all: true`; `get_waveform` reads it |
 | `get_report` | `{out?, sections?, runMissing?, theme?, fftProbe?, fftWindow?, maxChars? (12000), html?}` | `{out, bytes, text}`: the self-contained HTML report (`bspice report`), written to `out` (MCP default: next to the circuit or the temp folder), `text` = its readable content. `sections` picks from `summary, parts, tran, ac, dc, step, tol, spectrum, diagnostics, appendix` (default all). An analysis is included when the circuit file has a setup for it, or when `runMissing` is true. `theme` is `auto`, `dark` or `light`. See USER_GUIDE.md, Write a report |
 | `verify_circuit` | | bs-verify result: `{name, devices, analyses: [{kind, pass, signals: [{name, max_abs, tol, pass, detail}]}], pass, skipped?, error?, spec}` (bs-engine vs ngspice; `.verify.json` next to the file, else automatic settings) |
@@ -145,7 +145,7 @@ End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates
 | `export-spice <file> [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice |
 | `verify`, `verify-vendor`, `verify-approx`, `verify-status` | engine against ngspice; see docs/VERIFICATION.md |
 | `report <file>` | the HTML report (`--html --fft --window --svg --sections --run-missing --theme`) |
-| `import <file>` | KiCad or EasyEDA Pro import (docs/IMPORT.md) |
+| `import <file>` | KiCad, EasyEDA Pro or LTspice (`.asc`) import (docs/IMPORT.md) |
 | `parts list\|show\|validate\|new`, `models ...` | part library and model catalog |
 | `tline-calc <variant> [key=value ...]` | transmission-line calculator |
 | `mcp`, `serve [--port 47800]` | MCP server on stdio, browser relay |
@@ -192,7 +192,7 @@ frequency, T in dB, phase, real and imaginary part.
 
 `tolerance` repeats an analysis with part values varied inside their tolerances. It runs on the built-in engine, like a parameter step. In the app it runs in the window and the user sees the result in the Analysis view. Headless it runs on the file, at most 6 runs at the same time.
 
-A part has a tolerance in `p.tol` (percent, a number or text such as `"5 %"`) and a distribution in `p.tolDist`: `gauss` (the default, `tol` is the 3-sigma limit and draws are cut at plus and minus 3 sigma) or `uniform`. A resistor with no `tol` counts as 1 %, a capacitor 10 % and an inductor 20 % in this analysis. Voltage and current sources and batteries are exact unless they set `tol`. `tol` 0 makes a part exact. Outside this analysis a part with no `tol` keeps its exact value. Write them with `set_param`, for example `set_param V1 tol 2`.
+A part has a tolerance in `p.tol` (percent, a number or text such as `"5 %"`) and a distribution in `p.tolDist`: `gauss` (the default, `tol` is the 3-sigma limit and draws are cut at plus and minus 3 sigma) or `uniform`. A resistor with no `tol` counts as 1 %, a capacitor 10 % and an inductor 20 % in this analysis. Voltage and current sources and batteries are exact unless they set `tol`. `tol` 0 makes a part exact. Outside this analysis a part with no `tol` keeps its exact value. Write them with `set_param`, for example `set_param V1 tol 2`. More parts have a tolerance of their own key (op-amp `vos_max`, LED `vf_tol`, zener `bv_tol`, crystal `ppm_tol`, transformer `ratio_tol`, regulator `tol`, NTC `tol` and `beta_tol`, 555 `kthr_tol`, ...): the list is in docs/DEVICES.md, Tolerance analysis keys. The `parts` array of a result has `abs` (the tolerance is an amount in the unit of `key`, not a fraction) for those.
 
 `mode: "mc"` draws `runs` runs. The same `seed` gives the same runs. `mode: "worst"` puts every toleranced part at its low or high end. Up to 8 parts all 2^n corners run. With more parts the corners are ordered by how much each part moves the measurement named in `metric` (default the first), which needs 4n runs. A run that fails (no convergence) is counted in `failedRuns` and fails every limit. If the nominal run fails, the call fails.
 
@@ -269,7 +269,7 @@ Notifications `{"jsonrpc":"2.0","method":"<event>","params":{…}}` after `subsc
 
 ## Errors
 
-JSON-RPC errors carry a full sentence naming the element and what to do. Codes: `-32700` not JSON, `-32600` invalid request (no string `method`, or a batch: send one request per message), `-32601` unknown method, `-32602` bad params, `-32001` not authenticated (message gives the token path), `-32002` no window connected (also sent at once to every waiting request when the window reloads or closes, or the relay's browser tab disconnects), `-32003` the window did not answer within 30 s (600 s for `simulate` / `run_analysis`), `-32010` the tool ran and failed (`data.diags` holds the Diags). MCP returns tool failures as results with `isError: true` and the same text.
+JSON-RPC errors carry a full sentence naming the element and what to do. Codes: `-32700` not JSON, `-32600` invalid request (no string `method`, or a batch: send one request per message), `-32601` unknown method, `-32602` bad params, `-32001` not authenticated (message gives the token path), `-32002` no window connected (also sent at once to every waiting request when the window reloads or closes, or the relay's browser tab disconnects), `-32003` the window did not answer within 30 s (600 s for `simulate` / `run_analysis`), `-32010` the tool ran and failed (`data.diags` holds the Diags), `-32011` an edit refused because the app runs but its window cannot be reached (`bspice app` exit 4), `-32012` a tool that acts on the user's view called with no window to act on (headless; `bspice app` exit 3), `-32013` a drawing refused by the drawing check (see [Drawing for the user](#drawing-for-the-user); `bspice app` exit 1). MCP returns tool failures as results with `isError: true` and the same text.
 
 ## The user's side
 
