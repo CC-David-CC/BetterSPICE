@@ -163,6 +163,11 @@ pub trait Device: Send {
         Vec::new()
     }
 
+    /// A part's value changed in place while running (after `keep_on_update`), at accepted time `t`: a periodic source whose
+    /// frequency (or period) was edited goes on from where it is in its cycle instead of jumping to the phase the new
+    /// frequency has at this time. Default: nothing.
+    fn keep_phase(&mut self, _old: &Part, _new: &Part, _t: f64) {}
+
     /// The stored charges or fluxes that are not simply proportional to an edited value, at solution `x`, as
     /// `(state, value)` in a fixed order. The engine reads them before and after an in-place `update` and shifts each state's
     /// history by the difference (transformer fluxes, junction charges), so the voltages and currents stay where they were.

@@ -13,6 +13,8 @@ export interface SymState {
   live?: { i?: number; pinI?: ArrayLike<number>; /** voltage at each pin */ pinV?: ArrayLike<number>; extra?: Record<string, number>; /** run time of the frame (s) */ t?: number };
   /** a fuse / PPTC that is open (editor/fuseState.ts): live, with the flash of the moment it went, or blown in a run */
   pop?: { open: boolean; flash: number; word: string; runAt?: number };
+  /** an LED's rated forward current (the part's `ifmax`, A): its glow is full there (15 mA when none is given) */
+  rated?: number;
 }
 
 /** A lead from a pin into the body; drawn in the pin's voltage colour, current dots run along it. */

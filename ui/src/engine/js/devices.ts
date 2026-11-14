@@ -224,7 +224,7 @@ class Fuse extends Dev {
   // W with tau = i2t / itrip^2 (never blows below itrip); without a variant (older documents) a fixed 10 mOhm that
   // blows at once above itrip (1 A). Replace fuse / Reset breaker counts `replaced` up: a blown fuse closes, cold.
   legacy = true; thermal = false; w = 0; wb = 0; i2 = 0; tau = 1; i2t = 1; imag = Infinity; k = 0; taub = 0;
-  replaced: number | null = null;
+  replaced: number | null = null; startsBlown = false;
   setup() {
     const v = this.part.variant, ir = this.p.irated;
     this.legacy = !v; this.thermal = v === 'thermal' || v === 'thermostat';
@@ -237,10 +237,11 @@ class Fuse extends Dev {
     this.imag = v === 'breaker' ? (set('imag') ? this.p.imag : 10 * ir) : Infinity;
     this.taub = set('tau_body') ? this.p.tau_body : fam[3];
     this.k = this.legacy || this.thermal || !(this.taub > 0) ? 0 : Math.min(0.95, Math.max(0, set('k_body') ? this.p.k_body : fam[2]));
-    const rep = Number(this.p.replaced) || 0;
-    if (this.replaced === null) this.blown = Number(this.p.blown) >= 0.5;
-    else if ((rep !== this.replaced || !(Number(this.p.blown) >= 0.5)) && this.blown) { this.blown = false; this.w = 0; this.wb = 0; this.i2 = 0; this.matrixChanged = true; }
-    this.replaced = rep;
+    const rep = Number(this.p.replaced) || 0, sb = Number(this.p.blown) >= 0.5;
+    if (this.replaced === null) this.blown = sb;
+    // a blown fuse is closed by Replace fuse (`replaced` counted up) or by taking "Starts blown" off, not by any other edit of the part
+    else if ((rep !== this.replaced || (this.startsBlown && !sb)) && this.blown) { this.blown = false; this.w = 0; this.wb = 0; this.i2 = 0; this.matrixChanged = true; }
+    this.replaced = rep; this.startsBlown = sb;
   }
   g() { return this.blown ? 1e-9 : 1 / this.p.r; }
   stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.g()); }

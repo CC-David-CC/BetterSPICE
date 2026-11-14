@@ -210,6 +210,7 @@ export function partGeom(part: BscPart, idx: number): PartGeom {
       s = { type: part.type, variant: part.variant, p, len: 0, pins: part.pins.map(q => [q[0] * G, q[1] * G] as Pt) };
     }
   }
+  if (part.type === 'led') { const r = Number((part as { ifmax?: unknown }).ifmax); if (r > 0 && isFinite(r)) s.rated = r; }
   const useDef = fallback ? symbolDefFallback() : def;
   const box = rectOf(m, symbolBBox(useDef, s));
   const hit: Rect = [box[0], box[1], box[2], box[3]];

@@ -297,12 +297,80 @@ impl Wave {
         }
     }
 
+    /// The frequency (a sine) or the period (a pulse train) was edited while the circuit runs: this wave, already built from
+    /// the new values, goes on from the point of its cycle `old` was at time `t`. A sine keeps its angle (its `phase` moves
+    /// by the difference), a pulse train its place in the period (its `delay` moves). Without it sin(2 pi f t) at t of
+    /// seconds jumps by whole turns for a small edit of f, and a dragged frequency slider tears the waveform to pieces.
+    /// Edits of anything but the frequency (phase, delay, amplitude, duty) and every other wave are left as they are.
+    pub fn continue_from(&mut self, old: &Wave, t: f64) {
+        match (self, old) {
+            (Wave::Sin { freq, phase, delay, .. }, Wave::Sin { freq: f1, phase: ph1, delay: d1, .. }) if freq != f1 && freq.is_finite() && f1.is_finite() && t.is_finite() => {
+                let a1 = 2.0 * PI * f1 * (t - d1).max(0.0) + ph1 * PI / 180.0;
+                let a2 = 2.0 * PI * *freq * (t - *delay).max(0.0);
+                *phase = (a1 - a2).rem_euclid(2.0 * PI) * 180.0 / PI;
+            }
+            (Wave::Pulse { delay, period, .. }, Wave::Pulse { delay: d1, period: p1, .. })
+                if period != p1 && *period > 0.0 && *p1 > 0.0 && period.is_finite() && p1.is_finite() && t.is_finite() && t > *d1 =>
+            {
+                let frac = ((t - d1) % p1) / p1;
+                *delay = t - frac * *period;
+            }
+            _ => {}
+        }
+    }
+
     /// Change the DC value (dc_sweep, set_param of v).
     pub fn set_dc(&mut self, v: f64) {
         match self {
             Wave::Dc(x) => *x = v,
             Wave::Sin { offset, .. } => *offset = v,
             _ => *self = Wave::Dc(v),
+        }
+    }
+}
+
+impl Wave {
+    /// Move a sine's phase (degrees) or a pulse train's start (s) by `off` (the shift of earlier frequency edits).
+    fn shifted(&mut self, off: f64) {
+        match self {
+            Wave::Sin { phase, .. } => *phase += off,
+            Wave::Pulse { delay, .. } => *delay += off,
+            _ => {}
+        }
+    }
+    /// How far this wave's phase or start is from `base`'s (what `shifted` would take back).
+    fn shift_from(&self, base: &Wave) -> f64 {
+        match (self, base) {
+            (Wave::Sin { phase, .. }, Wave::Sin { phase: p0, .. }) => phase - p0,
+            (Wave::Pulse { delay, .. }, Wave::Pulse { delay: d0, .. }) => delay - d0,
+            _ => 0.0,
+        }
+    }
+}
+
+/// A source whose frequency was edited while running goes on in its cycle (`Wave::continue_from`): the shift that took
+/// it there stays on the wave through every later edit of the part, so an amplitude or offset edit does not move the phase.
+/// Nothing is stored for a source that was never edited (the wave is the part's, bit for bit).
+#[derive(Clone, Debug, Default)]
+struct Cont {
+    off: f64,
+    prev: Option<Wave>,
+}
+
+impl Cont {
+    /// The part was edited: `wave` becomes `new` with the shift so far; the wave it replaced waits for `keep`.
+    fn replace(&mut self, wave: &mut Wave, new: Wave) {
+        let old = std::mem::replace(wave, new);
+        if self.off != 0.0 {
+            wave.shifted(self.off);
+        }
+        self.prev = Some(old);
+    }
+    /// At accepted time `t`, after `replace`: a changed frequency or period continues the old wave's cycle.
+    fn keep(&mut self, wave: &mut Wave, new: &Part, t: f64) {
+        if let Some(old) = self.prev.take() {
+            wave.continue_from(&old, t);
+            self.off = wave.shift_from(&Wave::from_part(new));
         }
     }
 }
@@ -315,13 +383,14 @@ pub struct VSource {
     r: f64,
     br: usize,
     h: [usize; 5],
+    cont: Cont,
 }
 
 impl VSource {
     pub fn new(p: &Part) -> VSource {
         // a battery's internal resistance `r`; any other source: the series resistance `rs` of a real source (0 = ideal)
         let r = if p.kind == "battery" { p.num("r", 0.05) } else { p.num("rs", 0.0).max(0.0) };
-        VSource { a: p.nets[0], b: p.nets[1], wave: Wave::from_part(p), r, br: 0, h: [0; 5] }
+        VSource { a: p.nets[0], b: p.nets[1], wave: Wave::from_part(p), r, br: 0, h: [0; 5], cont: Cont::default() }
     }
 }
 
@@ -373,9 +442,12 @@ impl Device for VSource {
         true
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
-        self.wave = Wave::from_part(p);
+        self.cont.replace(&mut self.wave, Wave::from_part(p));
         self.r = if p.kind == "battery" { p.num("r", 0.05) } else { p.num("rs", 0.0).max(0.0) };
         Ok(true)
+    }
+    fn keep_phase(&mut self, _old: &Part, new: &Part, t: f64) {
+        self.cont.keep(&mut self.wave, new, t);
     }
 }
 
@@ -388,11 +460,12 @@ pub struct ISource {
     /// parallel (output) resistance `rp` of a real current source; 0 = ideal
     rp: f64,
     g2: G2,
+    cont: Cont,
 }
 
 impl ISource {
     pub fn new(p: &Part) -> ISource {
-        ISource { a: p.nets[0], b: p.nets[1], wave: Wave::from_part(p), t: 0.0, rp: Self::rp_of(p), g2: G2::default() }
+        ISource { a: p.nets[0], b: p.nets[1], wave: Wave::from_part(p), t: 0.0, rp: Self::rp_of(p), g2: G2::default(), cont: Cont::default() }
     }
     fn rp_of(p: &Part) -> f64 {
         let r = p.num("rp", 0.0);
@@ -454,8 +527,11 @@ impl Device for ISource {
             return Ok(false);
         }
         self.rp = rp;
-        self.wave = Wave::from_part(p);
+        self.cont.replace(&mut self.wave, Wave::from_part(p));
         Ok(true)
+    }
+    fn keep_phase(&mut self, _old: &Part, new: &Part, t: f64) {
+        self.cont.keep(&mut self.wave, new, t);
     }
 }
 

@@ -569,6 +569,8 @@ impl Engine {
                 }
             }
         }
+        let t = self.t;
+        self.devs[i].keep_phase(old, new, t);
         for k in self.devs[i].keep_on_update(old, new, &self.x) {
             match k {
                 crate::device::Keep::Scale(k, r) if r.is_finite() && k < self.st.kind.len() => {

@@ -11,7 +11,7 @@ after(() => vite.close());
 const { semis } = await vite.ssrLoadModule('/src/editor/symbols/semis.ts');
 
 /** Record the glow fills the LED draws at current i: [{glow, color, r?}] (circles carry their radius). */
-function glows(i, color = 'red') {
+function glows(i, color = 'red', rated) {
   const out = []; let r = null;
   const pen = new Proxy({}, {
     get: (_, k) => k === 'circle' ? (_x, _y, rad) => { r = rad; }
@@ -19,7 +19,7 @@ function glows(i, color = 'red') {
         : k === 'fill' ? s => { if (s && typeof s === 'object' && 'glow' in s) out.push({ ...s, r }); }
           : () => {},
   });
-  semis.led.draw(pen, { type: 'led', p: { color }, len: 40, pins: [[-20, 0], [20, 0]], live: { i } });
+  semis.led.draw(pen, { type: 'led', p: { color }, len: 40, pins: [[-20, 0], [20, 0]], live: { i }, ...(rated ? { rated } : {}) });
   return out;
 }
 const body = g => g.filter(x => x.r === null && x.color !== 'white');
@@ -49,4 +49,17 @@ test('brightness rises with current and is full at 15 mA and above', () => {
 test('a bright LED gets a pale core, a dim one does not', () => {
   assert.ok(glows(0.015).some(x => x.color === 'white' && x.glow > 0.5));
   assert.ok(!glows(0.002).some(x => x.color === 'white'));
+});
+
+test('the halo and the body reach full at the own rated current of the LED, not at 15 mA (HB)', () => {
+  // a 350 mA power LED at 15 mA is dim, at its rating it is full; an indicator LED rated 20 mA is full at 20 mA
+  const at = (i, r) => body(glows(i, 'red', r))[0].glow;
+  assert.ok(at(0.015, 0.35) < 0.6, `body ${at(0.015, 0.35)}`);
+  assert.equal(at(0.35, 0.35), 1);
+  assert.equal(at(0.02, 0.02), 1);
+  assert.ok(at(0.015, 0.02) < 1);
+  const reach = (i, r) => Math.max(...halo(glows(i, 'red', r)).map(x => x.r));
+  assert.ok(reach(0.015, 0.35) < reach(0.35, 0.35));
+  // no rating: the old 15 mA
+  assert.deepEqual(glows(0.01, 'red', undefined), glows(0.01, 'red', 0.015));
 });

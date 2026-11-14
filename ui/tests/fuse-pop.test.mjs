@@ -123,3 +123,22 @@ test('JS engine: the family defaults follow thermal.rs fuse_family (fast 1 A hol
   e2.advance(2, 5000);
   assert.equal(e2.frame().extra?.F1?.blown, 1);
 });
+
+test('JS engine: a blown fuse stays open through an edit of its other values (HB), closes on Replace or when Starts blown is taken off', () => {
+  const e = new JsEngine();
+  e.load(docWith(fuse('fast')));
+  e.advance(0.2, 5000);
+  assert.equal(e.frame().extra?.F1?.blown, 1);
+  // the same as the Rust engine (thermal.rs Fuse::update): raising the rating of a blown fuse does not close it
+  assert.equal(e.setParam('F1', 'irated', 1.1), null);
+  e.advance(1e-4, 100);
+  assert.equal(e.frame().extra?.F1?.blown, 1);
+  // Starts blown ticked then taken off closes it
+  const e2 = new JsEngine();
+  e2.load(docWith(fuse('fast', { blown: 1 })));
+  e2.advance(1e-3, 100);
+  assert.equal(e2.frame().extra?.F1?.blown, 1);
+  assert.equal(e2.setParam('F1', 'blown', 0), null);
+  e2.advance(1e-4, 100);
+  assert.equal(e2.frame().extra?.F1?.blown, 0);
+});

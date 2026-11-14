@@ -886,14 +886,15 @@ impl Live {
             }
         }
         let _ = point_key;
-        // internal unknowns and branch currents by owner part id and order
-        let mut old_by: std::collections::HashMap<(String, usize), f64> = std::collections::HashMap::new();
-        let mut cnt: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        // internal unknowns and branch currents by owner part id and order, nodes and branch currents counted apart (a part
+        // that gets a new internal node, an ESR, must not have its branch current read as that node's voltage)
+        let mut old_by: std::collections::HashMap<(String, bool, usize), f64> = std::collections::HashMap::new();
+        let mut cnt: std::collections::HashMap<(String, bool), usize> = std::collections::HashMap::new();
         for (k, u) in old.unk.iter().enumerate() {
             if let Some(p) = u.part {
                 let id = old.parts[p].id.clone();
-                let c = cnt.entry(id.clone()).or_insert(0);
-                old_by.insert((id, *c), old.x[k]);
+                let c = cnt.entry((id.clone(), u.is_current)).or_insert(0);
+                old_by.insert((id, u.is_current, *c), old.x[k]);
                 *c += 1;
             }
         }
@@ -901,9 +902,14 @@ impl Live {
         for k in 0..ne.unk.len() {
             if let Some(p) = ne.unk[k].part {
                 let id = ne.parts[p].id.clone();
-                let c = cnt.entry(id.clone()).or_insert(0);
-                if let Some(v) = old_by.get(&(id, *c)) {
+                let is_current = ne.unk[k].is_current;
+                let c = cnt.entry((id.clone(), is_current)).or_insert(0);
+                if let Some(v) = old_by.get(&(id, is_current, *c)) {
                     x[k] = *v;
+                } else if !ne.unk[k].is_current && (ne.unk[k].name.ends_with("internal node esr") || ne.unk[k].name.ends_with("internal node esl")) {
+                    // a capacitor that got an ESR or ESL: the new node between the pin and the plate starts at the pin's voltage
+                    // (at 0 V the plate would see 0 V across it and the capacitor would be empty)
+                    x[k] = x[ne.parts[p].nets[0]];
                 }
                 *c += 1;
             }
