@@ -110,6 +110,10 @@ impl Setup<'_> {
         self.unk.push(UnkInfo { name, is_current: true, part: Some(self.part) });
         self.unk.len() - 1
     }
+    /// How many integration states exist so far (devices that need a zeroed copy of them).
+    pub fn state_count(&self) -> usize {
+        self.st.q[0].len()
+    }
     pub fn state_charge(&mut self) -> usize {
         self.st.alloc(StKind::Charge, self.part)
     }

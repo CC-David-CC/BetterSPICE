@@ -8,7 +8,7 @@ const GENERIC: Record<string, R> = {
   state: { label: 'State' }, on: { label: 'On (1) / off (0)' }, a: { label: 'Armature position (0–1)' }, i_coil: { label: 'Coil current', unit: 'A' },
   rpm: { label: 'Speed (rpm)' }, torque: { label: 'Torque', unit: 'N·m' }, p_mech: { label: 'Mechanical power', unit: 'W' }, eff: { label: 'Efficiency (0–1)' },
   angle: { label: 'Angle (°)' }, target: { label: 'Target angle (°)' }, step: { label: 'Step' }, pos: { label: 'Detent position' }, x: { label: 'Plunger travel', unit: 'm' },
-  T: { label: 'Body temperature (°C)' }, temp: { label: 'Temperature (°C)' }, dT: { label: 'Temperature rise (K)' }, r: { label: 'Resistance', unit: 'Ω' },
+  tj: { label: 'Junction temperature (°C)' }, T: { label: 'Body temperature (°C)' }, temp: { label: 'Temperature (°C)' }, dT: { label: 'Temperature rise (K)' }, r: { label: 'Resistance', unit: 'Ω' },
   tripped: { label: 'Tripped' }, blown: { label: 'Blown' }, w: { label: 'Melting I²t used (0–1)' },
   lux: { label: 'Illuminance (lx)' }, i_ph: { label: 'Photocurrent', unit: 'A' }, ic: { label: 'Collector current', unit: 'A' }, if: { label: 'LED current', unit: 'A' },
   i: { label: 'Current (model)', unit: 'A' }, v: { label: 'Voltage (model)', unit: 'V' }, p: { label: 'Power (model)', unit: 'W' }, energy: { label: 'Energy', unit: 'J' },

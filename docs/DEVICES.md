@@ -50,6 +50,7 @@ A part that sets none of these keys is the plain part above, with the same stamp
 | `res` | `vc1` (0, 1/V), `vc2` (0, 1/V²) | R(v) = r (1 + vc1·v + vc2·v²), v across the resistive element; the factor is held at 0.001 or more | behavioural `R='…'` |
 | `res` | `esl` (0, H), `cp` (0, F) | series inductance, capacitance across the whole part | `L` and `C` cards |
 | `cap` | `esl` (0, H) | equivalent series inductance (engine and export as before; now in the Inspector) | `L` card |
+| `cap` variant `supercap` | `r2` (10 × `esr`, Ω), `c2` (0.1 × `c`, F) | the slow branch: `r2` in series with `c2`, across the part (charge redistribution); read by devices/ext/board.rs | `R` and `C` cards |
 | `cap` | `rleak` (0 = none, Ω) | insulation resistance across the capacitor proper (after ESR) | `R` card |
 | `cap` | `cbias` ([[V, ratio]], none) | DC-bias derating curve: small-signal capacitance = `c` × ratio(abs v). The charge is q(v) = c·sgn(v)·∫₀^|v| ratio, so the same capacitance is seen by a large signal; points are linear, the ends are flat | `q='…'` expression |
 | `ind` | `cp` (0, F), `rp` (∞, Ω) | winding capacitance and parallel loss (engine and export as before; now in the Inspector) | `C`, `R` cards |
@@ -61,11 +62,50 @@ A part that sets none of these keys is the plain part above, with the same stamp
 | `vsin`, `isin` with `wave` = `exp` | `v1` (0), `v2` (5 V / 1 mA), `td1` (0), `tau1` (1e-3), `td2` (td1 + 1e-3), `tau2` (1e-3) | EXP: v1 until td1, then towards v2 with tau1, from td2 back towards v1 with tau2 | `EXP(v1 v2 td1 tau1 td2 tau2)` |
 | `vsin`, `isin` with `wave` = `sffm` | `offset` (0), `amp`, `freq` (1e3, carrier), `mdi` (5), `fs` (100) | offset + amp · sin(2π freq t + mdi · sin(2π fs t)) | `SFFM(vo va fc mdi fs)` |
 | `vsin`, `isin` with `wave` = `am` | `amp`, `oc` (0), `fm` (100), `freq` (1e3), `delay` (0) | amp · (oc + sin(2π fm (t − delay))) · sin(2π freq (t − delay)) from `delay`, 0 before | `AM(va oc fm fc td)` |
-| every independent source | `ac_mag` (1), `ac_phase` (0, °) | the small-signal drive when this is the source an AC analysis sweeps (`bspice ac --source`); Noise, Loop gain and Pole-zero still drive 1 | `AC mag phase` |
+| every independent source | `ac_mag` (1), `ac_phase` (0, °) | the small-signal drive when this is the source an AC analysis sweeps (`bspice ac --source`). Noise, Loop gain and Pole-zero do not use it, by design: input-referred noise and the poles and zeros are per unit of the source (ngspice `.noise` and `.pz` ignore `AC mag phase` too, checked in `crates/bs-cli/tests/p2_ngspice.rs`) and loop gain is a ratio of two responses to one injected test source | `AC mag phase` |
+| `vcvs`, `vccs`, `ccvs`, `cccs` | `poly` (none): coefficients `p0 p1 p2 ...` as a list or text | SPICE POLY source: the output is a polynomial of the control quantities (voltages for E / G, sense currents for H / F). One control uses the four pins: `p0 + p1 x + p2 x^2 + ...`. n controls (2 to 4) use variant `poly<n>` with pins `+ - c1+ c1- c2+ c2- ...` (`s1+ s1- ...` for H / F) and the terms in ngspice order: constant, then each degree with the exponent of x1 running from high to low (n = 2: `p0 + p1 x1 + p2 x2 + p3 x1^2 + p4 x1 x2 + p5 x2^2 + p6 x1^3 + ...`). Missing trailing coefficients are 0. Gain keys and limits are ignored. AC uses the gradient at the operating point. The editor draws the variants as a box with the output pins above and below, the control pairs down the left edge labelled 1+ 1- 2+ 2- ... (s1 s2 ... with an ammeter bar for H / F), and POLY with the letter E, G, H or F in the box. The JS fallback engine runs them too (`ui/tests/p2-js-poly.test.mjs`) | `E / G / F / H ... POLY(n) ...` |
 | `vcvs` | `vmin`, `vmax` (none) | output = limit(gain · v(c+, c−), vmin, vmax); either may be left out | `vol='limit(…)'` |
 | `vccs` | `imin`, `imax` (none) | output current = limit(gm · v(c+, c−), imin, imax) | `cur='limit(…)'` |
 
 Curves are stored on the part as an array of `[x, y]` pairs in SI units, sorted by x (a ratio is 1 for the nominal value). The Inspector draws them with the curve editor (`ui/src/panels/inspector/CurveEditor.tsx`): a table of points, add / insert / delete, a datasheet table pasted from a spreadsheet or a PDF (tab, comma or space separated, a header line is skipped, `%` and SI prefixes allowed), a live preview of the curve the engine uses, undo as one step. The engine reads a curve with `devices::curve::Curve::read` and `Curve::at`, which interpolate as the editor's preview does (piecewise linear, linear in log x or log y for a log axis, flat beyond the ends).
+
+## Junction self-heating
+
+A diode, LED, BJT, MOSFET (level 1 to 3 and VDMOS), JFET, IGBT (channel and diodes), generic regulator (`reg`), `ldo` (its `tc` / `tc2` output drift follows Tj), voltage reference (`vref`) or op-amp with a thermal resistance heats itself: Tj = Ta + P Rth, and the temperature-dependent parameters of its model follow Tj. Off by default: a part with none of the keys below is not wrapped at all and every result is bit-identical to a run without this feature (`crates/bs-engine/src/devices/selfheat.rs`).
+
+| keys | unit | meaning |
+|---|---|---|
+| `rth_ja` | K/W | junction to ambient. When absent, `rth_jc` + `rth_ca` is used. Without a resistance there is no self-heating |
+| `rth_jc`, `rth_ca` | K/W | junction to case, case (heatsink) to ambient |
+| `cth` | J/K | thermal capacitance of the junction (0 = none: Tj follows the power at once). The time constant is Rth Cth |
+| `tamb` | °C | ambient. Default: the part's `temp`, else 27 |
+
+P is the sum of V times I over the pins. The operating point (and a transient without `cth`) finds the fixed point Tj = Ta + P(Tj) Rth inside the Newton iteration, which counts as converged only when Tj moves by less than 2 mK (the temperature moves, at most 10 K at a time, only between Newton solutions that already agree on the voltages, so a stiff model is not thrown around by the power of a wild iterate). A transient with `cth` takes the thermal equation C dT/dt = P - (T - Ta)/Rth with the trapezoid rule, implicit in the power of the iterate. The model sees `temp` = Tj, so the per-model temperature keys (`tnom`, `xti`, `eg`, `tcvth`, ...) apply as for a part with that `temp`. Tj is clamped at 400 °C. The live value `tj` (junction temperature) is in the Inspector live values and in the frame readouts. The ngspice export writes the VDMOS thermal network (`thermal` instance, `RTHJC`, `CTHJ`, an ambient source on the case node) for VDMOS parts only, other models export at their ambient `temp` without self-heating. The browser's JS fallback engine heats `reg`, `vref` and `opamp` (the parts it gives a temperature) with the same keys, once per accepted step and so one step behind the power, and shows `tj`; its diodes, transistors and MOSFETs have no temperature model there, so they do not heat, and it has no `ldo`. Checked in `crates/bs-engine/tests/p2_selfheat.rs` against the hand calculation (steady state `Tj = Ta + P Rth` and the model at that temperature, the 63.2 % rise at one time constant) and in `crates/bs-cli/tests/p2_ngspice.rs` against ngspice's VDMOS thermal model (operating points to 0.2 %, a heating transient to 0.03 %).
+
+## Tolerance analysis keys
+
+The Tolerance analysis (Monte Carlo and worst case, `crates/bs-engine/src/tolerance.rs`) varies resistors (`r`), capacitors (`c`), inductors (`l`), DC sources, batteries and references (`v`), `ldo` (`vset`) and DC current sources (`i`) through `tol` as before. It now also varies the parts below when they set the tolerance key (a part without it is exact). `tolDist` is `gauss` (the tolerance is the 3-sigma limit, draws cut at ±3 sigma) or `uniform`, for every kind. Relative keys are percent of the value, absolute keys are in the unit of the varied key.
+
+| part | tolerance key | varies | kind |
+|---|---|---|---|
+| `reg` | `tol` (%) | `vset` | relative |
+| `buckic`, `boostic` | `tol` (%) | `vref` (default 0.8 V / 0.6 V) | relative |
+| `opamp`, `comparator`, `inamp`, `csa` | `vos_max` (V) | `vos` | absolute |
+| `led`, `diode` | `vf_tol` (V) | `vf_dev`, the shift of the forward voltage at fixed current (the saturation current scales by exp(-vf_dev / (n Vt))) | absolute |
+| `diode` (zener) | `bv_tol` (%) | `bv` | relative |
+| `xtal`, `osc` | `ppm_tol` (ppm) | `ppm` | absolute |
+| `resonator` | `tol` (%) | `freq` | relative |
+| `xfmr`, `xfmr_multi` | `ratio_tol` (%) | `ratio` | relative |
+| `timer555`, `timer556` | `kthr_tol`, `ktrig_tol` (%) | `kthr`, `ktrig` | relative |
+| `ntc` | `tol`, `beta_tol` (%) | `r25`, `beta` | relative |
+| `ptc` | `tol` (%) | `r25` | relative |
+| `rtd` | `tol` (%) | `r0` | relative |
+| `asensor` | `sens_tol` (%), `offset_tol` | `sens`, `offset` | relative, absolute |
+| `hall` | `sens_tol` (%) | `sens` | relative |
+| `solar` | `tol` (%) | `isc` | relative |
+| `adc`, `dac` | `ofs_max` (LSB), `gain_max` (%) | `ofs_lsb`, `gain_err` | absolute |
+
+Draws: the kinds of the first release (R, C, L, sources, batteries, references, `ldo`) draw exactly the numbers they always did from the stream of the seed. The kinds above draw from a second stream of their own, so adding such a part never changes the value of any other part and an old circuit and seed give the same runs. Checked in `crates/bs-engine/tests/p2_tolerance.rs`: the stream of the old kinds against a copy of the first release's algorithm, the spread of a 1 % divider (4000 runs) and of an op-amp offset, a regulator and an LED against the closed-form sigma (gauss: tol / 3 corrected for the cut at ±3 sigma, uniform: tol / sqrt 3) within 4 to 6 %.
 
 ## Semiconductors
 
@@ -191,8 +231,13 @@ so ngspice's `.noise` finds it; a 1/f corner (`en_fc`) is not exported.
 **Comparator (`comparator`)**: `vos` (V, 0) and `vos_tc` / `temp` / `tnom` (input offset and its drift), `ib` (A, 0: bias current at
 each input), `tpd_f` (s, = `tpd`: the falling output takes this long, the rising one `tpd`), `rout` (Ω, 10) and `iq` (A, 1e-4).
 `tpd_od` (points of [overdrive V, delay s], log axes, none): the output starts to move that long after the input crosses,
-by the overdrive at that moment; entered in the curve editor. The comparator is not exported to ngspice: its hysteresis
-memory and event timing have no equivalent behavioural element that keeps the engine's edge shape.
+by the overdrive at that moment; entered in the curve editor. The comparator is exported to ngspice (0.7.0): the difference plus the offset goes into two adc_bridge blocks (set above +hyst/2, reset at or
+below -hyst/2), a d_dlatch with ic = 0 is the memory, a dac_bridge ramps the edge over `tpd` (rising) or `tpd_f` (falling) and a B source maps
+the ramp through the engine's smoothstep, behind `rout`, with the supply current, the bias currents and the open-drain conductance as B
+sources. A sentinel (a 1 pF capacitor charged to tanh of the difference) makes ngspice's step control land on the crossings. ngspice puts an edge
+at one of its own time points, so on a slow input the edge is late by about the step the sentinel resolves (tens of nanoseconds at 1 V per
+millisecond): the verification circuits use fast input edges or edges of microseconds. The `tpd_od` curve is not exported (the engine looks the
+delay up at the overdrive of the accepted step, which a netlist has no equivalent of), the export uses no delay.
 
 **Power block (`reg`, kinds ldo, buck, boost, buckboost, iso, ref)**: `lnr` (mV/V, 0) with `vin_nom` (V, vset + vdo + 1): line
 regulation, the set voltage moves by lnr × (V_in − vin_nom); `tc`, `tc2`, `temp`, `tnom` as for the reference; `en`, `en_fc` output
@@ -200,7 +245,11 @@ noise; `vdo` on kind `ref` (unset: none) gives a reference a dropout; `tss` (s, 
 over that time after the input comes up); `ifold` (A, none) is a foldback current (the limit falls from `ilim` to it as the
 output falls to 0 V); `fu`, `rol`, `fp2` on kinds `ldo` and `ref` turn on the same output-capacitor loop as the reference
 (the stable ESR window then follows from the output capacitor and its ESR). `noise_vrms` (set by a .bspart import) is accepted
-and unused by the engine. The power block is not exported to ngspice.
+and unused by the engine. The power block is exported to ngspice (0.7.0) as the same expressions as `Reg::currents` in B sources: the lag node
+(`tau`) and the 1 ms input low-pass of the PSRR are RCs, the soft start is a timer node, the loop poles are RCs. Not exported: the ripple of the
+switching kinds (the engine adds it only when the run's maximum step is below a tenth of the switching period, so it is not a property of
+the circuit) and the 1/f part of the noise. The extension type `ldo` is exported the same way for its fixed variants (fixed3, en5, en_pg,
+neg3, ams1117), not for adj3 and adj5.
 
 **ADC and DAC static errors** (`adc`, `dac`; keys `ofs_lsb` (LSB, 0), `gain_err` (%, 0), `inl` (LSB, 0), `inl_curve` (points of [fraction of full scale, LSB], none), `dnl` (LSB, 0)): the transfer in LSB is code (1 + gain) + offset + INL(code / full scale) + DNL(code). INL is a sine bow of peak `inl` plus the stored curve; DNL is a fixed hash of the code in the range ± `dnl` / 2, so a step between two codes is off by at most `dnl`; the errors are the same on every run. All off by default (the ideal quantizer is untouched). A converter with an error starts at the level of code 0. Not exported to ngspice (event model); not in the JS engine (it has no converters).
 
@@ -212,7 +261,12 @@ ngspice: `voh`, `vol`, `cin`; not exported: thresholds with hysteresis, separate
 **555 timer** (`timer555`): `rdiv` (Ω, 5000: each of the three divider resistors), `kthr` (1) and `ktrig` (0.5) (threshold and
 trigger as fractions of the control voltage), `vreset` (V, 0.7), `ithr`, `itrig` (A, 0: pin currents into the threshold and
 trigger pins), `voh_drop` (V, 1.7: high level below the supply), `vol` (V, 0.1), `rout` (Ω, 10), `rdis` (Ω, 10), `tpd` (s, 1e-7:
-the output edge time), `iq` (A, 3e-3). Not exported to ngspice (approximate-class block).
+the output edge time), `iq` (A, 3e-3). Exported to ngspice (0.7.0), the 555 and the 556 (both halves): the three comparisons (reset below
+`vreset`, trigger below `ktrig` x control, threshold above `kthr` x control) go through adc_bridge blocks into a d_dlatch (transparent while any
+is active, data = trigger and not reset, so reset beats trigger beats threshold), the output edge is a dac_bridge ramp through the smoothstep,
+the divider, the discharge conductance, the pin currents and the supply current are B sources and resistors. Crossings of slow RC waveforms
+are found by ngspice within its step control (about 0.1 us on a millisecond timer), so the verification circuits give the 555 edges of tens of
+microseconds.
 
 Switches, relays, solid-state relays and the windings-and-taps transformer (`xfmr_wdg`) already carry their datasheet fields
 (contact resistance, bounce, coil resistance and inductance, pull-in and drop-out voltage, operate and release time,
@@ -382,6 +436,12 @@ Parameter ranges (`E_PARAM`, `params.rs`) accept what ngspice accepts and handle
 | `led` | `iv` ([[V, I]], none) | IS and N by a least-squares line of ln I against V − I RS through the points (N kept when given); the curve editor, log current axis; `iv` wins over `vf` |
 | `nmos`, `pmos` (levels 1 to 3 and VDMOS) | `rdson` (Ω, none), `vgs_rds` (10 V) | KP so the channel, RD and RS give Rds(on) at `vgs_rds` for a small drain voltage: KP = (1 + theta Vgst) / ((Rds(on) − RD − RS) Vgst m W/L) (no W/L for the VDMOS; theta for level 3 and the VDMOS), Vgst = Vgs − VTO; ignored when `kp` is set |
 | `nmos`, `pmos` | `rdson2` (Ω, none), `vgs_rds2` (4.5 V) | with `rdson` as well and no `vto`: VTO = (R1 V1 − R2 V2) / (R1 − R2) of the two channel resistances |
+| `nmos`, `pmos` VDMOS | `rds_t` (points [°C, Rds(on)], any unit), `vgs_rds` (10 V) | Rds(on) against junction temperature as a chart: TRD1 and TRD2 are the least-squares solution of Rch(T) + Rs(T) + RD (1 + TRD1 dT + TRD2 dT²) = R(tnom) ratio(T) at every point, Rch and Rs from the model's own laws (MU, TCVTH, THETA, TRS1, TRS2) at `vgs_rds`. With `rdson` and no `rd`, half of the datasheet Rds(on) goes into RD first. A part that gives `rd`, `trd1`, `trd2` or `texp0` keeps them. Exact in ngspice (the card carries TRD1 and TRD2). Stated error: within 5 % of the chart at every point for a smooth curve (tests/p3_exports.rs: 4 % at the cold end of a typical chart) |
+| `nmos`, `pmos` VDMOS | `qg` (points [Qg C, Vgs V]), `qg_vds` (V, 48), `qg_id` (A, 0), `crss` (F, none) | gate-charge chart: the slope before the plateau is Cgs + Cgdmin (`crss`, else `cgdmin`, else 20 pF, is Cgdmin), the plateau charge and the end point fix CGDMAX and A through the closed-form integral of the gate-drain capacitance (atan below 0, tanh above), solved by two nested bisections. The plateau is the run of segments whose capacitance is more than 4 times the first one. A part that gives CGS, CGDMAX or A keeps them; a chart with no plateau or no rising run after it leaves the model alone. Exact in ngspice. Stated error: Vgs within 0.6 V (6 % of the end point) at every entered point of a typical chart, the plateau within 0.15 V |
+| `diode` (every variant but `tvs_bi`) | `cjv` (F, none), `vr_cj` (V, 0) | the datasheet capacitance at a reverse voltage: CJO = cjv (1 + vr_cj / VJ)^M, so the model gives `cjv` at `vr_cj`; a given `cjo` wins (0.7.0) |
+| `ind` | `dcr_tc` (1/°C, none) | winding resistance × (1 + dcr_tc (temp − tnom)), copper 0.0039; the part uses the extended inductor path, the export writes the same resistance (0.7.0) |
+| `relay`, `relay_latch` | `tc_coil` (1/°C, none), `temp`, `tnom` (25 °C) | coil resistance × (1 + tc_coil (temp − tnom)); the must-operate and must-release currents stay those of the datasheet voltages at the datasheet resistance, so a hot coil needs more voltage (0.7.0) |
+| `logic`, `gate` | `rout` (Ω, family), `icc` (A, family) | output resistance of both levels and the supply current, replacing the family values; the unbuffered inverter (`u04`) always had them (0.7.0) |
 | `igbt` | `ic_vce` (1 A), `rce` (0 Ω) | on-state slope: `vce_sat` is given at `ic_vce`, `rce` of it is a series resistance (the collector diode's RS); the knee N follows as before at that current. `ic_vce` = 1 and `rce` = 0 is the old model |
 | `igbt` | `tf` (0 = none, s), `tail_frac` (0.2) | current tail: the channel current is low-passed with `tf`; after turn-off `tail_frac` of the excess keeps flowing collector to emitter, decaying with `tf`. Export: a 0 V sense source in the drain, an RC node of 1 Ω and `tf` farad and a behavioural B source |
 | `igbt` | `fwd` (0), `fwd_vf` (1.5 V), `fwd_if` (1 A), `fwd_rs` (0.01 Ω), `fwd_n` (1.2), `fwd_tt` (0 s) | an anti-parallel (co-packed) diode, emitter to collector, IS from its Vf at `fwd_if`; `fwd_tt` is the transit time (reverse recovery) |

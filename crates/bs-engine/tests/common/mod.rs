@@ -38,7 +38,7 @@ pub fn net(parts: &[(&str, &str, &[&str], &str)]) -> Circuit {
                 ps.push(format!("{{\"id\":\"GND\",\"type\":\"gnd\",\"pins\":[[{},{}]]}}", pt[0], pt[1]));
             }
         }
-        ps.push(format!("{{\"id\":\"{}\",\"type\":\"{}\",\"pins\":[{}],\"p\":{}}}", id, ty, pp.join(","), if p.is_empty() { "{}" } else { p }));
+        ps.push(format!("{{\"id\":\"{}\",\"type\":\"{}\"{},\"pins\":[{}],\"p\":{}}}", id, ty.split(':').next().unwrap(), ty.split_once(':').map(|(_, v)| format!(",\"variant\":\"{v}\"")).unwrap_or_default(), pp.join(","), if p.is_empty() { "{}" } else { p }));
     }
     let json = format!("{{\"bsc\":1,\"name\":\"t\",\"parts\":[{}],\"wires\":[],\"labels\":[{}]}}", ps.join(","), labels.join(","));
     match load(&json) {

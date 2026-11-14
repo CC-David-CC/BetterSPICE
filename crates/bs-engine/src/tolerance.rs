@@ -63,9 +63,71 @@ pub struct TolPart {
     /// Tolerance as a fraction (0.01 = 1 %).
     pub tol: f64,
     pub dist: Dist,
-    /// The part sets `p.tol` itself (false: the default of its kind).
+    /// The part sets its tolerance itself (false: the default of its kind).
     pub explicit: bool,
+    /// `tol` is an absolute amount in the unit of `key` (op-amp offset in volts, crystal offset in ppm), not a fraction:
+    /// the value is `nominal + tol * d` instead of `nominal * (1 + tol * d)`.
+    #[serde(default)]
+    pub abs: bool,
+    /// A kind added after the first release of this analysis (`EXTRA_TOLS`): it draws from its own random stream, so the
+    /// draws of the older kinds in the same circuit do not move.
+    #[serde(default)]
+    pub fresh: bool,
 }
+
+impl TolPart {
+    /// The value at `d` (a draw in [-1, 1] as a fraction of the tolerance).
+    pub fn at(&self, d: f64) -> f64 {
+        if self.abs {
+            self.nominal + self.tol * d
+        } else {
+            self.nominal * (1.0 + self.tol * d)
+        }
+    }
+}
+
+/// One toleranced key of a part kind added after the first release.
+pub struct ExtraTol {
+    pub kinds: &'static [&'static str],
+    /// The key that varies.
+    pub key: &'static str,
+    /// The key that holds the tolerance.
+    pub tol_key: &'static str,
+    /// Absolute (the tolerance is in the unit of `key`) or relative (percent).
+    pub abs: bool,
+    /// The value of `key` when the part does not set it (None: the part must set it).
+    pub default: Option<f64>,
+    /// Multiplier from the tolerance key's unit to the unit of `key` (relative: 0.01 for percent).
+    pub scale: f64,
+    /// What the key is, for the documentation and the UI.
+    pub what: &'static str,
+}
+
+/// Part kinds beyond `tol_key` that the Tolerance analysis varies, each with its distribution (`tolDist`, default gauss with
+/// the tolerance as the 3-sigma limit) and the key it moves. A part is toleranced here only when it sets the tolerance key
+/// itself (above zero), unlike resistors, capacitors and inductors, which have a default. docs/DEVICES.md lists them.
+pub const EXTRA_TOLS: &[ExtraTol] = &[
+    ExtraTol { kinds: &["reg"], key: "vset", tol_key: "tol", abs: false, default: None, scale: 0.01, what: "regulator output accuracy (%)" },
+    ExtraTol { kinds: &["buckic"], key: "vref", tol_key: "tol", abs: false, default: Some(0.8), scale: 0.01, what: "feedback reference accuracy (%)" },
+    ExtraTol { kinds: &["boostic"], key: "vref", tol_key: "tol", abs: false, default: Some(0.6), scale: 0.01, what: "feedback reference accuracy (%)" },
+    ExtraTol { kinds: &["opamp", "comparator", "inamp", "csa"], key: "vos", tol_key: "vos_max", abs: true, default: Some(0.0), scale: 1.0, what: "input offset limit (V)" },
+    ExtraTol { kinds: &["led", "diode"], key: "vf_dev", tol_key: "vf_tol", abs: true, default: Some(0.0), scale: 1.0, what: "forward-voltage spread (V)" },
+    ExtraTol { kinds: &["diode"], key: "bv", tol_key: "bv_tol", abs: false, default: None, scale: 0.01, what: "zener / breakdown voltage (%)" },
+    ExtraTol { kinds: &["xtal", "osc"], key: "ppm", tol_key: "ppm_tol", abs: true, default: Some(0.0), scale: 1.0, what: "frequency tolerance (ppm)" },
+    ExtraTol { kinds: &["resonator"], key: "freq", tol_key: "tol", abs: false, default: None, scale: 0.01, what: "frequency tolerance (%)" },
+    ExtraTol { kinds: &["xfmr", "xfmr_multi"], key: "ratio", tol_key: "ratio_tol", abs: false, default: None, scale: 0.01, what: "turns ratio (%)" },
+    ExtraTol { kinds: &["timer555", "timer556"], key: "kthr", tol_key: "kthr_tol", abs: false, default: Some(1.0), scale: 0.01, what: "threshold level (%)" },
+    ExtraTol { kinds: &["timer555", "timer556"], key: "ktrig", tol_key: "ktrig_tol", abs: false, default: Some(0.5), scale: 0.01, what: "trigger level (%)" },
+    ExtraTol { kinds: &["ntc", "ptc"], key: "r25", tol_key: "tol", abs: false, default: None, scale: 0.01, what: "resistance at 25 C (%)" },
+    ExtraTol { kinds: &["ntc"], key: "beta", tol_key: "beta_tol", abs: false, default: None, scale: 0.01, what: "B value (%)" },
+    ExtraTol { kinds: &["rtd"], key: "r0", tol_key: "tol", abs: false, default: None, scale: 0.01, what: "resistance at 0 C (%)" },
+    ExtraTol { kinds: &["asensor"], key: "sens", tol_key: "sens_tol", abs: false, default: None, scale: 0.01, what: "sensitivity (%)" },
+    ExtraTol { kinds: &["asensor"], key: "offset", tol_key: "offset_tol", abs: true, default: Some(0.0), scale: 1.0, what: "offset (output units)" },
+    ExtraTol { kinds: &["hall"], key: "sens", tol_key: "sens_tol", abs: false, default: Some(14.0), scale: 0.01, what: "sensitivity (%)" },
+    ExtraTol { kinds: &["solar"], key: "isc", tol_key: "tol", abs: false, default: None, scale: 0.01, what: "short-circuit current (%)" },
+    ExtraTol { kinds: &["adc", "dac"], key: "ofs_lsb", tol_key: "ofs_max", abs: true, default: Some(0.0), scale: 1.0, what: "offset error limit (LSB)" },
+    ExtraTol { kinds: &["adc", "dac"], key: "gain_err", tol_key: "gain_max", abs: true, default: Some(0.0), scale: 1.0, what: "gain error limit (%)" },
+];
 
 /// The parameter a tolerance applies to, by part kind.
 pub fn tol_key(kind: &str) -> Option<&'static str> {
@@ -127,7 +189,18 @@ pub fn tol_parts(c: &Circuit) -> Vec<TolPart> {
             (None, false) => (default_tol_pct(&p.kind).unwrap_or(0.0), false),
         };
         if pct > 0.0 {
-            out.push(TolPart { id: p.id.clone(), key: key.into(), nominal, tol: pct / 100.0, dist: parse_dist(p), explicit });
+            out.push(TolPart { id: p.id.clone(), key: key.into(), nominal, tol: pct / 100.0, dist: parse_dist(p), explicit, abs: false, fresh: false });
+        }
+    }
+    // the kinds added later: after the older ones, so that the order of the older parts (and their draws) stays
+    for p in &c.parts {
+        for e in EXTRA_TOLS.iter().filter(|e| e.kinds.contains(&p.kind.as_str())) {
+            let Some(t) = p.p.get(e.tol_key).and_then(parse_pct).filter(|t| *t > 0.0) else { continue };
+            let nominal = if p.has(e.key) { p.num(e.key, f64::NAN) } else { e.default.unwrap_or(f64::NAN) };
+            if !nominal.is_finite() || (!e.abs && nominal == 0.0) {
+                continue;
+            }
+            out.push(TolPart { id: p.id.clone(), key: e.key.into(), nominal, tol: t * e.scale, dist: parse_dist(p), explicit: true, abs: e.abs, fresh: true });
         }
     }
     out
@@ -191,16 +264,21 @@ pub fn sigma_of(d: Dist) -> f64 {
 // ------------------------------------------------------------------------------------------------ plans
 
 /// `n` Monte Carlo runs: the value of every part in each.
+///
+/// The older kinds draw from the stream of `seed` (one draw per part and run, in part order: the same numbers as before
+/// the later kinds existed), the later ones (`fresh`) from a second stream of their own, so adding a part of a later
+/// kind never moves the value of any other part.
 pub fn plan_mc(parts: &[TolPart], n: usize, seed: u64) -> Vec<Vec<f64>> {
     let mut rng = Rng::new(seed);
-    (0..n).map(|_| parts.iter().map(|p| p.nominal * (1.0 + p.tol * rng.delta(p.dist))).collect()).collect()
+    let mut rng2 = Rng::new(seed ^ 0xA5A5_5A5A_C3C3_3C3C);
+    (0..n).map(|_| parts.iter().map(|p| p.at(if p.fresh { rng2.delta(p.dist) } else { rng.delta(p.dist) })).collect()).collect()
 }
 
 fn lo(p: &TolPart) -> f64 {
-    p.nominal * (1.0 - p.tol)
+    p.at(-1.0)
 }
 fn hi(p: &TolPart) -> f64 {
-    p.nominal * (1.0 + p.tol)
+    p.at(1.0)
 }
 
 /// Every corner (each part low or high), `2^n` runs. Part 0 is the fastest-changing bit.
@@ -533,7 +611,7 @@ fn sensitivity(parts: &[TolPart], mode: Mode, oat: bool, runs: &[RunResult], mi:
 
 /// A compact JSON form of a report for the CLI and the MCP tool (no waveforms).
 pub fn report_json(r: &Report) -> Value {
-    let part = |p: &TolPart| serde_json::json!({"id": p.id, "key": p.key, "nominal": p.nominal, "tolPct": p.tol * 100.0, "dist": p.dist, "explicit": p.explicit});
+    let part = |p: &TolPart| serde_json::json!({"id": p.id, "key": p.key, "nominal": p.nominal, "tolPct": if p.abs { if p.nominal != 0.0 { p.tol / p.nominal.abs() * 100.0 } else { f64::NAN } } else { p.tol * 100.0 }, "tolAbs": if p.abs { Some(p.tol) } else { None }, "abs": p.abs, "dist": p.dist, "explicit": p.explicit});
     let num = |x: f64| if x.is_finite() { serde_json::json!(x) } else { Value::Null };
     let stats: Vec<Value> = r
         .stats

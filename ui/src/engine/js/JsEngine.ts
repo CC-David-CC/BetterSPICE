@@ -1,10 +1,10 @@
-// JsEngine: TypeScript live engine (port and extension of the design mockup Sim).
+// JsEngine: TypeScript live engine.
 // Dense MNA, backward Euler, Newton with junction limiting, step halving, exact diagnostics.
 import { withPowerSources, powerConflicts, formatFlagVoltage } from '../powerSource';
 import type { AdvanceReport, BscDoc, Diag, Frame, LiveEngine, Pt } from '../types';
 import { pkey, gndDomain } from '../types';
 import { buildTopology, describeNet, type Topology } from '../topology';
-import { DEVICES, IsoGnd, VSRC_TYPES, ISRC_TYPES, dcGroups, type Ctx, type Dev, PASSIVE_STRUCT_KEYS, PASSIVE_TYPES } from './devices';
+import { DEVICES, IsoGnd, nv, VSRC_TYPES, ISRC_TYPES, dcGroups, type Ctx, type Dev, PASSIVE_STRUCT_KEYS, PASSIVE_TYPES } from './devices';
 import { Lu } from './solver';
 
 // as bs-engine's gmin: 1 nS from every node to ground leaked as much as an isolated ground's 1 GΩ barrier, once per
@@ -315,10 +315,31 @@ export class JsEngine implements LiveEngine {
     this.t = t;
     for (const d of this.devs) {
       d.accept(c);
+      this.heat(d, c);
       if (d.matrixChanged) { d.matrixChanged = false; if (!d.perStep) this.linDirty = true; this.factorValid = false; }
     }
     for (let i = 1; i < this.N; i++) this.v[i] = this.x[i - 1];
     return null;
+  }
+
+  /** Junction self-heating of the parts this engine gives a temperature (reg, vref, op-amp): Tj = Ta + P Rth, with the time
+   *  constant Rth Cth, moved once per accepted step (one step behind the power, where the Rust engine iterates it inside the
+   *  step). The semiconductors have no temperature model here, so they do not heat (docs/DEVICES.md, Junction self-heating). */
+  private heat(d: Dev, c: Ctx) {
+    const sp = d.part.p ?? {};
+    if (d.part.type !== 'reg' && d.part.type !== 'vref' && d.part.type !== 'opamp') return;
+    const ja = Number(sp.rth_ja), rth = ja > 0 ? ja : (Number(sp.rth_jc) > 0 ? Number(sp.rth_jc) : 0) + (Number(sp.rth_ca) > 0 ? Number(sp.rth_ca) : 0);
+    if (!(rth > 0) || !isFinite(rth)) return;
+    const ta = sp.tamb !== undefined && sp.tamb !== '' ? Number(sp.tamb) : sp.temp !== undefined && sp.temp !== '' ? Number(sp.temp) : 27;
+    const cth = Number(sp.cth) > 0 ? Number(sp.cth) : 0;
+    let pw = 0;
+    d.n.forEach((n, k) => { pw += nv(c, n) * (d.pinI[k] ?? 0); });
+    const tinf = Math.min(400, ta + Math.max(0, pw) * rth);
+    const h = d as Dev & { tj?: number };
+    const prev = h.tj ?? ta;
+    const tj = cth > 0 ? tinf + (prev - tinf) * Math.exp(-this._dt / (rth * cth)) : tinf;
+    h.tj = tj;
+    if (Math.abs(tj - (d.p.temp ?? 25)) > 1e-9) { d.p.temp = tj; d.matrixChanged = true; }
   }
 
   advance(simSec: number, maxMs: number): AdvanceReport {
@@ -395,7 +416,7 @@ export class JsEngine implements LiveEngine {
   frame(): Frame {
     const pinI = this.devOfPart.map((d, i) => (d ? d.pinI : this.pinZero[i]));
     const extra: Record<string, Record<string, number>> = {};
-    for (const d of this.devs) { const e = d.extra(); if (e) extra[d.id] = e; }
+    for (const d of this.devs) { const e = d.extra(), tj = (d as { tj?: number }).tj; if (e || tj !== undefined) extra[d.id] = { ...(e ?? {}), ...(tj !== undefined ? { tj } : {}) }; }
     return { t: this.t, nodeV: this.v, pinI, netOfPoint: this.topo ? this.topo.netOf : new Map(), extra };
   }
 }

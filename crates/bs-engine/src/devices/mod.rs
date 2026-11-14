@@ -17,6 +17,8 @@ pub mod logic;
 pub mod mixed;
 pub mod passive;
 pub mod passive_x;
+pub mod poly;
+pub mod selfheat;
 pub mod semi;
 pub mod sources;
 pub mod subckt;
@@ -31,8 +33,9 @@ pub fn part_is_linear(p: &Part) -> bool {
             "res" => !passive_x::res_nonlinear(p),
             "cap" => !passive_x::cap_nonlinear(p),
             "ind" => !passive_x::ind_nonlinear(p),
-            "vcvs" => sources::out_limits(p, "vmin", "vmax").is_none(),
-            "vccs" => sources::out_limits(p, "imin", "imax").is_none(),
+            "vcvs" => sources::out_limits(p, "vmin", "vmax").is_none() && poly::part_is_linear(p),
+            "vccs" => sources::out_limits(p, "imin", "imax").is_none() && poly::part_is_linear(p),
+            "ccvs" | "cccs" => poly::part_is_linear(p),
             _ => true,
         }
 }
@@ -69,10 +72,10 @@ pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
         ("vpwl", none()),
         ("idc", none()),
         ("isin", none()),
-        ("vcvs", none()),
-        ("vccs", none()),
-        ("ccvs", none()),
-        ("cccs", none()),
+        ("vcvs", vec!["poly2", "poly3", "poly4"]),
+        ("vccs", vec!["poly2", "poly3", "poly4"]),
+        ("ccvs", vec!["poly2", "poly3", "poly4"]),
+        ("cccs", vec!["poly2", "poly3", "poly4"]),
         ("gnd", none()),
         ("battery", none()),
         // every diode variant is the same level-1 model (the variant is the symbol, DEVICES.md)
@@ -148,8 +151,21 @@ pub fn is_passthrough(kind: &str) -> bool {
     matches!(kind, "probe" | "label" | "conn" | "sw" | "switch" | "net_tie" | "jumper" | "testpoint" | "tp" | "mount" | "subckt" | "fuse" | "relay" | "relay_latch")
 }
 
-/// Build the model for a part.
+/// A live edit that turns self-heating or a POLY source on or off changes which device the part is: it needs a rebuild,
+/// the in-place `update` of the plain device would not notice.
+pub fn needs_rebuild(old: &Part, new: &Part) -> bool {
+    selfheat::wants(old) != selfheat::wants(new) || poly::wants(old) != poly::wants(new)
+}
+
+/// Build the model for a part (a part with a thermal resistance heats itself: `selfheat`).
 pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+    if selfheat::wants(p) {
+        return selfheat::wrap(p, build_plain);
+    }
+    build_plain(p)
+}
+
+fn build_plain(p: &Part) -> Result<Box<dyn Device>, Diag> {
     if let Some(d) = ext::build(p) {
         return d.map(|b| liveguard::guard(b, p));
     }
@@ -171,6 +187,12 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "fuse" => Box::new(passive::Fuse::new(p)),
         "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "battery" => Box::new(sources::VSource::new(p)),
         "idc" | "isin" | "ifunc" => Box::new(sources::ISource::new(p)),
+        "vcvs" | "vccs" | "ccvs" | "cccs" if poly::wants(p) => match poly::PolySrc::new(p) {
+            Some(d) => Box::new(d),
+            None => {
+                return Err(Diag::error(codes::E_PARAM, format!("{}: the poly coefficients do not read as numbers.", p.id), "Write them as a list of numbers, for example \"0 1 0.5\" (p0 p1 p2 ...).").with_parts([p.id.clone()]));
+            }
+        },
         "vcvs" => Box::new(sources::Vcvs::new(p)),
         "vccs" => Box::new(sources::VccsDev::new(p)),
         "ccvs" => Box::new(sources::Ccvs::new(p)),

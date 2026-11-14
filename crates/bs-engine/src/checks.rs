@@ -37,6 +37,14 @@ fn g(groups: &[&[usize]]) -> Vec<Vec<usize>> {
     groups.iter().map(|s| s.to_vec()).collect()
 }
 
+/// POLY sources with several current controls: every sense port after the first is a 0 V branch too.
+fn poly_senses(d: &mut DcInfo, pins: usize) {
+    for k in 2..pins / 2 {
+        d.groups.push(vec![2 * k, 2 * k + 1]);
+        d.vbranches.push((2 * k, 2 * k + 1));
+    }
+}
+
 pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
     if let Some(d) = crate::devices::ext::dc_info(part) {
         return d;
@@ -81,11 +89,13 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
             d.groups = g(&[&[0, 1], &[2, 3]]);
             d.vbranches.push((0, 1));
             d.vbranches.push((2, 3));
+            poly_senses(&mut d, n);
         }
         "cccs" => {
             d.groups = g(&[&[2, 3]]);
             d.ibranches.push((0, 1));
             d.vbranches.push((2, 3));
+            poly_senses(&mut d, n);
         }
         "gnd" => d.groups = g(&[&[0, GND]]),
         "npn" | "pnp" | "igbt" => d.groups = g(&[&[0, 1, 2]]),

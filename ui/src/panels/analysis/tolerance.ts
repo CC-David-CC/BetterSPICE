@@ -8,7 +8,7 @@ export type TolBase = 'tran' | 'ac' | 'dc' | 'op';
 export type TolMode = 'mc' | 'worst';
 
 /** A toleranced part value (WASM tolParts): `tol` a fraction. */
-export interface TolPart { id: string; key: string; nominal: number; tol: number; dist: 'gauss' | 'uniform'; explicit: boolean }
+export interface TolPart { id: string; key: string; nominal: number; tol: number; dist: 'gauss' | 'uniform'; explicit: boolean; abs?: boolean; fresh?: boolean }
 
 export interface TolRun {
   /** the part values of this run, in `TolResult.parts` order */
@@ -229,7 +229,7 @@ export function reportJson(res: TolResult) {
   res.stats.forEach((s, mi) => { sensitivity[s.name] = [...res.sens[mi]].sort((a, b) => b.share - a.share); });
   return {
     tolMode: res.mode, seed: res.seed, runs: res.runs.length, failedRuns: res.failed, yieldPct: res.yieldPct,
-    parts: res.parts.map(p => ({ id: p.id, key: p.key, nominal: p.nominal, tolPct: p.tol * 100, dist: p.dist, explicit: p.explicit })),
+    parts: res.parts.map(p => ({ id: p.id, key: p.key, nominal: p.nominal, tolPct: p.abs ? (p.nominal !== 0 ? p.tol / Math.abs(p.nominal) * 100 : null) : p.tol * 100, ...(p.abs ? { tolAbs: p.tol, abs: true } : {}), dist: p.dist, explicit: p.explicit })),
     measurements: res.stats.map(s => ({
       name: s.name, unit: s.unit, nominal: s.nominal, count: s.count, mean: fin(s.mean), sigma: fin(s.sigma), min: fin(s.min), max: fin(s.max), minRun: s.minRun, maxRun: s.maxRun,
       limitMin: s.limitMin ?? null, limitMax: s.limitMax ?? null, pass: s.pass, yieldPct: s.yieldPct,

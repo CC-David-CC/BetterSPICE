@@ -102,7 +102,14 @@ impl DiodeModel {
         } else {
             (1e-14, 1.0, 0.0)
         };
-        DiodeModel::from_pr(&Pr::new(p), d)
+        let mut m = DiodeModel::from_pr(&Pr::new(p), d);
+        // `vf_dev` (V): the forward voltage of this part sits that much above the nominal (the datasheet spread; the
+        // Tolerance analysis draws it from `vf_tol`): the saturation current scales by exp(-vf_dev / (n Vt)) at 27 C
+        let dv = p.num("vf_dev", 0.0);
+        if dv != 0.0 && dv.is_finite() {
+            m.is *= (-dv / (m.n * crate::num::VT)).cr_exp();
+        }
+        m
     }
 
     fn from_pr(r: &Pr, (is0, n0, rs0): (f64, f64, f64)) -> DiodeModel {
@@ -658,6 +665,11 @@ impl Diode {
     pub fn with_model(a: usize, k: usize, md: DiodeModel, led: bool) -> Diode {
         let t = md.temp_update(crate::num::conv_tol().0);
         Diode { a, k, ap: a, md, t, gj: G2::default(), gs: G2::default(), st: 0, vd: 0.0, cd: 0.0, gd: 0.0, led, kf: 0.0, af: 1.0 }
+    }
+    /// The junction temperature in deg C (self-heating): the model's `temp`, with the temperature-adjusted values redone.
+    pub(crate) fn set_temp_c(&mut self, tc: f64) {
+        self.md.temp = Some(tc + super::CTOK);
+        self.t = self.md.temp_update(crate::num::conv_tol().0);
     }
     pub(crate) fn set_nodes(&mut self, a: usize, k: usize) {
         self.a = a;

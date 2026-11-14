@@ -601,6 +601,13 @@ and minus 3 sigma. *Uniform* means every value inside the tolerance is equally l
 analysis. Sources and batteries are exact unless they get one, and a tolerance of 0 makes any part exact. Every
 other analysis keeps the exact value of every part, so an old circuit loads, runs and saves as before.
 
+More parts have a tolerance of their own, set in the Inspector under Accuracy: an op-amp or comparator input offset limit
+(`vos_max`), the forward voltage spread of an LED or diode (`vf_tol`), a zener voltage (`bv_tol`), a regulator output
+(`tol`), a crystal frequency (`ppm_tol`), a transformer ratio (`ratio_tol`), the 555 threshold and trigger levels, NTC, PTC
+and RTD resistance, sensor sensitivity and offset, and the offset and gain error of an ADC or DAC. A part is only varied
+when it sets the value, and an old circuit gives the same runs for its resistors, capacitors and inductors. The full list
+is in docs/DEVICES.md under Tolerance analysis keys.
+
 **Setup (F6, Tolerance tab).**
 
 | Field | Meaning |

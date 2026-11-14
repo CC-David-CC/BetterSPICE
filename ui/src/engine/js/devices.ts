@@ -488,6 +488,113 @@ class Cccs extends Dev {
   }
   accept(c: Ctx) { const is = c.x[this.br], i = this.p.gain * is; this.pinI = [i, -i, is, -is]; }
 }
+/* ------------------------------------------------------------ POLY sources (bs-engine devices/poly.rs) */
+const SI: Record<string, number> = { f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, m: 1e-3, k: 1e3, meg: 1e6, g: 1e9, t: 1e12 };
+/** The coefficients of a `poly` value: a list of numbers or text separated by spaces and commas (SI suffixes allowed). */
+export function polyCoef(raw: unknown): number[] | null {
+  const items = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[\s,;]+/).filter(Boolean) : typeof raw === 'number' ? [raw] : null;
+  if (!items) return null;
+  const out: number[] = [];
+  for (const it of items) {
+    let v = typeof it === 'number' ? it : NaN;
+    if (typeof it === 'string') { const m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(meg|[fpnuµmkgt])?$/i.exec(it.trim()); if (m) v = parseFloat(m[1]) * (m[2] ? SI[m[2].toLowerCase()] : 1); }
+    if (!isFinite(v)) return null;
+    out.push(v);
+  }
+  return out;
+}
+/** Exponents of the first `count` monomials of `dim` variables in ngspice's order. */
+function polyTerms(dim: number, count: number): number[][] {
+  const exps = (n: number, d: number): number[][] => {
+    if (n === 1) return [[d]];
+    const out: number[][] = [];
+    for (let e = d; e >= 0; e--) for (const r of exps(n - 1, d - e)) out.push([e, ...r]);
+    return out;
+  };
+  const out: number[][] = [];
+  for (let d = 0; out.length < count; d++) out.push(...exps(dim, d));
+  return out.slice(0, count);
+}
+const polyWants = (sp: Record<string, any>) => sp.poly !== undefined && sp.poly !== null && String(sp.poly).trim() !== '';
+/** E, G, F, H with `poly` coefficients of one to four controls (the extra controls are the extra pin pairs): the output is the
+ *  polynomial of the control voltages (E, G) or sense currents (F, H), linearised at the last iterate. */
+class PolySrc extends Dev {
+  spec: ParamSpec = {};
+  nl = true; iter = true;
+  coef: number[] = [];
+  terms: number[][] = [];
+  dim = 1;
+  xl: number[] = [];
+  g: number[] = [];
+  c0 = 0;
+  setup() {
+    const t = this.part.type;
+    this.dim = Math.max(1, Math.min(4, Math.floor((this.n.length - 2) / 2)));
+    this.coef = polyCoef(this.part.p?.poly) ?? [];
+    this.terms = polyTerms(this.dim, this.coef.length);
+    this.xl = new Array(this.dim).fill(0);
+    this.g = new Array(this.dim).fill(0);
+    this.nBranch = (t === 'vcvs' ? 1 : t === 'vccs' ? 0 : t === 'cccs' ? this.dim : this.dim + 1);
+  }
+  private sensed() { return this.part.type === 'ccvs' || this.part.type === 'cccs'; }
+  private volt() { return this.part.type === 'vcvs' || this.part.type === 'ccvs'; }
+  private ctl(c: Ctx, k: number) { return this.sensed() ? c.x[this.br + k] : nv(c, this.n[2 + 2 * k]) - nv(c, this.n[3 + 2 * k]); }
+  private eval(x: number[]) {
+    let f = 0; this.g.fill(0);
+    this.coef.forEach((cf, i) => {
+      const e = this.terms[i];
+      let t = cf; for (let k = 0; k < this.dim; k++) t *= Math.pow(x[k], e[k]);
+      f += t;
+      for (let k = 0; k < this.dim; k++) {
+        if (!e[k]) continue;
+        let d = cf * e[k] * Math.pow(x[k], e[k] - 1);
+        for (let j = 0; j < this.dim; j++) if (j !== k) d *= Math.pow(x[j], e[j]);
+        this.g[k] += d;
+      }
+    });
+    return f;
+  }
+  stampA(c: Ctx) {
+    const [p, m] = this.n.map(row);
+    const ro = this.sensed() ? this.br + this.dim : this.br;
+    if (this.volt()) { at(c, p, ro, 1); at(c, m, ro, -1); at(c, ro, p, 1); at(c, ro, m, -1); }
+    if (this.sensed()) for (let k = 0; k < this.dim; k++) {
+      const sp = row(this.n[2 + 2 * k]), sm = row(this.n[3 + 2 * k]), rs = this.br + k;
+      at(c, sp, rs, 1); at(c, sm, rs, -1); at(c, rs, sp, 1); at(c, rs, sm, -1);
+    }
+  }
+  stampNL(c: Ctx) {
+    const f = this.eval(this.xl);
+    const c0 = f - this.g.reduce((s, gk, k) => s + gk * this.xl[k], 0);
+    const [p, m] = this.n.map(row);
+    const ro = this.sensed() ? this.br + this.dim : this.br;
+    if (this.volt()) c.z[ro] += c0; else stI(c, this.n[0], this.n[1], c0);
+    for (let k = 0; k < this.dim; k++) {
+      const gk = this.g[k];
+      if (this.sensed()) {
+        const rs = this.br + k;
+        if (this.volt()) at(c, ro, rs, -gk); else { at(c, p, rs, gk); at(c, m, rs, -gk); }
+      } else {
+        const cp = row(this.n[2 + 2 * k]), cn = row(this.n[3 + 2 * k]);
+        if (this.volt()) { at(c, ro, cp, -gk); at(c, ro, cn, gk); } else { at(c, p, cp, gk); at(c, p, cn, -gk); at(c, m, cp, -gk); at(c, m, cn, gk); }
+      }
+    }
+  }
+  update(c: Ctx) {
+    let d = 0;
+    for (let k = 0; k < this.dim; k++) { const x = this.ctl(c, k); d = Math.max(d, Math.abs(x - this.xl[k]) - 1e-9 - 1e-6 * Math.abs(x)); this.xl[k] = x; }
+    return d > 0 ? d : 0;
+  }
+  accept(c: Ctx) {
+    const x = Array.from({ length: this.dim }, (_, k) => this.ctl(c, k));
+    const f = this.eval(x);
+    const i = this.volt() ? c.x[this.br + (this.sensed() ? this.dim : 0)] : f;
+    this.pinI = this.n.map(() => 0);
+    this.pinI[0] = i; this.pinI[1] = -i;
+    if (this.sensed()) for (let k = 0; k < this.dim; k++) { this.pinI[2 + 2 * k] = x[k]; this.pinI[3 + 2 * k] = -x[k]; }
+  }
+}
+
 /** y of a stored curve (array of [x, y], any order) at x: linear, flat beyond the ends (Rust devices/curve.rs `Curve::at`) */
 function curveAt(raw: unknown, x: number): number {
   const pts = (Array.isArray(raw) ? raw : []).filter((q: any) => Array.isArray(q) && isFinite(+q[0]) && isFinite(+q[1])).map((q: any) => [+q[0], +q[1]] as [number, number]).sort((a, b) => a[0] - b[0]);
@@ -1529,7 +1636,7 @@ export const PASSIVE_TYPES = new Set(['res', 'cap', 'ind']);
 type DevCtor = new (part: BscPart, n: number[]) => Dev;
 export const DEVICES: Record<string, DevCtor> = {
   res: pickModel(Res, ResX, resWants), pot: Pot, cap: pickModel(Cap, CapX, capWants), ind: pickModel(Ind, IndX, indWants), wireseg: Wireseg, xfmr: Xfmr, switch: Switch, fuse: Fuse, vswitch: VSwitch,
-  vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, vfunc: Vfunc, vsquare: Vsquare, battery: Battery, idc: Idc, isin: Isin, ifunc: Ifunc, vcvs: Vcvs, vccs: Vccs, ccvs: Ccvs, cccs: Cccs,
+  vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, vfunc: Vfunc, vsquare: Vsquare, battery: Battery, idc: Idc, isin: Isin, ifunc: Ifunc, vcvs: pickModel(Vcvs, PolySrc, polyWants), vccs: pickModel(Vccs, PolySrc, polyWants), ccvs: pickModel(Ccvs, PolySrc, polyWants), cccs: pickModel(Cccs, PolySrc, polyWants),
   diode: Diode, led: Led, npn: Bjt, pnp: Bjt, nmos: Mos, pmos: Mos,
   opamp: OpAmp, comparator: Comparator, vref: Vref, timer555: Timer555, reg: Reg, pwmgen: PwmGen, ctrl: Ctrl,
   not: Logic, and: Logic, or: Logic, nand: Logic, nor: Logic, xor: Logic, dff: Logic, counter4: Logic, jkff: Logic, tff: Logic, dlatch: Logic, srlatch: Logic,
@@ -1546,7 +1653,7 @@ export function dcGroups(part: BscPart): number[][] {
     case 'gnd': return gndDomain(part.p) ? [[0, -1]] : [];
     case 'cap': case 'idc': case 'isin': case 'ifunc': return [];
     case 'vccs': case 'vcvs': return [[0, 1]];
-    case 'ccvs': case 'cccs': return [[0, 1], [2, 3]];
+    case 'ccvs': case 'cccs': return Array.from({ length: Math.max(1, Math.floor(n / 2)) }, (_, k) => [2 * k, 2 * k + 1]);
     case 'xfmr': return [[0, 1], [2, 3]];
     case 'vswitch': return [[0, 1]];
     case 'nmos': case 'pmos': return n > 3 ? [[0, 2, 3]] : [[0, 2]];

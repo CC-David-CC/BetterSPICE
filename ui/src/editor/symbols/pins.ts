@@ -62,6 +62,14 @@ const extMod: any = Object.values(EXT)[0] || {};
 /** Base info (name, prefix, family, params, variants) for extension types, if the extension provides it. */
 export const EXT_BASE: Record<string, any> = extMod.EXT_BASE || extMod.BASE || {};
 
+const POLYV = (ctl: string): Record<string, [string, number, number][]> => {
+  const v: Record<string, [string, number, number][]> = {};
+  for (const n of [2, 3, 4]) {
+    const ys = [...Array.from({ length: n }, (_, k) => k - n), ...Array.from({ length: n }, (_, k) => k + 1)];
+    v[`poly${n}`] = [['+', 0, -(n + 1)], ['−', 0, n + 1], ...ys.flatMap((y, k): [string, number, number][] => [[`${ctl}${(k >> 1) + 1}${k % 2 ? '−' : '+'}`, -2, y]])];
+  }
+  return v;
+};
 export const PINS: Record<string, PinDef> = {
   res: two('a', 'b'), cap: two('a', 'b'), ind: two('a', 'b'), wireseg: two('a', 'b'), switch: two('a', 'b'), fuse: two('a', 'b'),
   pot: fixed({ '*': [['a', -2, 0], ['b', 2, 0], ['wiper', 0, -2]] }),
@@ -71,10 +79,10 @@ export const PINS: Record<string, PinDef> = {
   vdc: two('+', '−', true), vsin: two('+', '−', true), vpulse: two('+', '−', true), vpwl: two('+', '−', true),
   idc: two('+', '−', true), isin: two('+', '−', true), battery: two('+', '−', true),
   vfunc: two('+', '−', true), ifunc: two('+', '−', true), vsquare: two('+', '−', true),
-  vcvs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['c+', -2, -1], ['c−', -2, 1]] }),
-  vccs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['c+', -2, -1], ['c−', -2, 1]] }),
-  ccvs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['s+', -2, -1], ['s−', -2, 1]] }),
-  cccs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['s+', -2, -1], ['s−', -2, 1]] }),
+  vcvs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['c+', -2, -1], ['c−', -2, 1]], ...POLYV('c') }),
+  vccs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['c+', -2, -1], ['c−', -2, 1]], ...POLYV('c') }),
+  ccvs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['s+', -2, -1], ['s−', -2, 1]], ...POLYV('s') }),
+  cccs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['s+', -2, -1], ['s−', -2, 1]], ...POLYV('s') }),
   gnd: fixed({ '*': [['a', 0, 0]] }),
   diode: two('anode', 'cathode'), led: two('anode', 'cathode'),
   npn: fixed({ '*': CBE('c', 'b', 'e') }), pnp: fixed({ '*': CBE('c', 'b', 'e') }),

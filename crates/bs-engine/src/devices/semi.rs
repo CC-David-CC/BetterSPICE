@@ -120,6 +120,15 @@ pub struct Igbt {
     tail: Option<Tail>,
     /// collector-emitter capacitance from the datasheet Coes (F) and its integration state
     cce: Option<(crate::device::Cap2, f64)>,
+    /// every key but the temperature and the thermal ones, as built: a self-heating part takes a new `temp` in place only
+    sig: String,
+}
+
+/// The part's keys without `temp` and the self-heating ones, as text (what an in-place temperature update must not change).
+fn igbt_sig(p: &Part) -> String {
+    let mut k: Vec<(&String, &serde_json::Value)> = p.p.iter().filter(|(k, _)| !matches!(k.as_str(), "temp" | "rth_ja" | "rth_jc" | "rth_ca" | "cth" | "tamb")).collect();
+    k.sort_by(|a, b| a.0.cmp(b.0));
+    format!("{:?}{:?}", p.variant, k)
 }
 
 /// The tail of an IGBT: the channel current low-passed with time constant `tf` (the minority charge of the wide base);
@@ -172,6 +181,10 @@ pub fn igbt_mos_part(p: &Part) -> Part {
     // (the datasheet figures replace cgs / cgd: a placed IGBT carries preset cgs / cgd, which made Cies and Cres do nothing)
     let (cgs, cgd, _) = igbt_caps(p);
     let ds = p.num("cies", 0.0) > 0.0 || p.num("cres", 0.0) > 0.0;
+    // a self-heating IGBT: the channel follows the junction temperature (other IGBTs ignore `temp`, as before)
+    if super::selfheat::wants(p) && p.has("temp") {
+        q.p.insert("temp".into(), p.p["temp"].clone());
+    }
     for (k, v) in [("cgs", cgs), ("cgd", cgd)] {
         if !p.has(k) || ds {
             if v > 0.0 {
@@ -217,12 +230,19 @@ impl Igbt {
     pub fn new(p: &Part) -> Igbt {
         let q = igbt_mos_part(p);
         let mos = Mos::new(&q);
-        let dio = Diode::with_model(p.nets[0], p.nets[0], igbt_diode(p), false);
-        let dfwd = igbt_fwd_diode(p).map(|m| Diode::with_model(p.nets[2], p.nets[0], m, false));
+        let mut dio = Diode::with_model(p.nets[0], p.nets[0], igbt_diode(p), false);
+        let mut dfwd = igbt_fwd_diode(p).map(|m| Diode::with_model(p.nets[2], p.nets[0], m, false));
+        if super::selfheat::wants(p) && p.has("temp") {
+            let t = p.num("temp", 27.0);
+            dio.set_temp_c(t);
+            if let Some(d) = dfwd.as_mut() {
+                d.set_temp_c(t);
+            }
+        }
         let tf = p.num("tf", 0.0);
         let tail = (tf > 0.0).then(|| Tail { tf, frac: p.num("tail_frac", 0.2).clamp(0.0, 1.0), s: 0.0, i_prev: 0.0, t_prev: 0.0, g: Default::default(), last: 0.0 });
         let cce = Some(igbt_caps(p).2).filter(|c| *c > 0.0).map(|c| (Default::default(), c));
-        Igbt { mos, dio, mid: 0, n: [p.nets[0], p.nets[1], p.nets[2]], dfwd, tail, cce }
+        Igbt { mos, dio, mid: 0, n: [p.nets[0], p.nets[1], p.nets[2]], dfwd, tail, cce, sig: igbt_sig(p) }
     }
 }
 impl Device for Igbt {
@@ -258,6 +278,21 @@ impl Device for Igbt {
                 t.g.current(cx, t.last);
             }
         }
+    }
+    /// Only a new junction temperature (self-heating) is taken in place: any other edit rebuilds, as it always did.
+    fn update(&mut self, p: &Part) -> Result<bool, crate::diag::Diag> {
+        if !super::selfheat::wants(p) || igbt_sig(p) != self.sig || !p.has("temp") {
+            return Ok(false);
+        }
+        if !self.mos.update(&igbt_mos_part(p))? {
+            return Ok(false);
+        }
+        let t = p.num("temp", 27.0);
+        self.dio.set_temp_c(t);
+        if let Some(d) = self.dfwd.as_mut() {
+            d.set_temp_c(t);
+        }
+        Ok(true)
     }
     fn converged(&self, x: &[f64]) -> bool {
         self.dio.converged(x) && self.mos.converged(x) && self.dfwd.as_ref().is_none_or(|d| d.converged(x))

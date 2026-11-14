@@ -286,6 +286,21 @@ pub struct Ldo {
     p2: usize,
     cap1: Cap2,
     cap2: Cap2,
+    /// every key but the temperature and the self-heating ones, as built (see `update`)
+    sig: String,
+}
+
+/// The temperature factor of the output voltage (`tc`, `tc2` around `tnom`) at the part's `temp`.
+fn ldo_tf(p: &Part) -> f64 {
+    let (tc, tc2) = (p.num("tc", 0.0), p.num("tc2", 0.0));
+    let dt = p.num("temp", 25.0) - p.num("tnom", 25.0);
+    if tc == 0.0 && tc2 == 0.0 { 1.0 } else { 1.0 + 1e-6 * (tc * dt + tc2 * dt * dt) }
+}
+
+fn ldo_sig(p: &Part) -> String {
+    let mut k: Vec<(&String, &serde_json::Value)> = p.p.iter().filter(|(k, _)| !matches!(k.as_str(), "temp" | "rth_ja" | "rth_jc" | "rth_ca" | "cth" | "tamb")).collect();
+    k.sort_by(|a, b| a.0.cmp(b.0));
+    format!("{:?}{:?}", p.variant, k)
 }
 
 impl Ldo {
@@ -336,11 +351,7 @@ impl Ldo {
             iadj: p.num("iadj", 50e-6),
             lnr: p.num("lnr", 0.0) * 1e-3,
             vin_nom: p.num("vin_nom", p.num("vset", if var == "neg3" { 5.0 } else { 3.3 }).abs() + vdo + 1.0),
-            tf: {
-                let (tc, tc2) = (p.num("tc", 0.0), p.num("tc2", 0.0));
-                let dt = p.num("temp", 25.0) - p.num("tnom", 25.0);
-                if tc == 0.0 && tc2 == 0.0 { 1.0 } else { 1.0 + 1e-6 * (tc * dt + tc2 * dt * dt) }
-            },
+            tf: ldo_tf(p),
             psrr: p.has("psrr_db").then(|| 10f64.cr_powf(-p.num("psrr_db", 60.0) / 20.0)),
             ifold: p.has("ifold").then(|| p.num("ifold", 0.0).max(0.0)),
             lp: if p.has("fu") && !adj && !gadj {
@@ -377,11 +388,20 @@ impl Ldo {
             p2: 0,
             cap1: Cap2::default(),
             cap2: Cap2::default(),
+            sig: ldo_sig(p),
         }))
     }
 }
 
 impl Device for Ldo {
+    /// Only a new junction temperature (self-heating) is taken in place: any other edit rebuilds, as it always did.
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        if !crate::devices::selfheat::wants(p) || ldo_sig(p) != self.sig {
+            return Ok(false);
+        }
+        self.p.tf = ldo_tf(p);
+        Ok(true)
+    }
     fn setup(&mut self, s: &mut Setup) {
         // OUT - REF is step-limited: in current limit and in sink limit the output is flat
         // (1 uS), and Newton otherwise bounces between the two (+600 kV / -1 kV)

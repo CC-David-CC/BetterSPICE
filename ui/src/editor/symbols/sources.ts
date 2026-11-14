@@ -1,6 +1,6 @@
 // Sources: vdc, vsin, vpulse, vpwl, idc, isin, battery, vcvs, vccs, ccvs, cccs, gnd.
 import type { Pen } from './pen';
-import { grad, type SymDef, type SymState } from './types';
+import { grad, G, type Lead, type SymDef, type SymState } from './types';
 import { gndDomain } from '../../engine/types';
 import { funcShape, shapePoints, type FuncShape } from '../../engine/funcgen';
 import { squareShape } from '../../engine/sourcewave';
@@ -108,6 +108,39 @@ export const sources: Record<string, SymDef> = {
   },
 };
 
+/** POLY sources with n controls (variant poly2 to poly4, engine devices/poly.rs): a box with the output pins above and below
+ *  and the control pairs down the left edge, each pair labelled (1+ 1- 2+ 2- ...). Grid rows of the control pins: -n..-1, 1..n. */
+export const polyN = (v?: string): number => { const m = /^poly(\d)$/.exec(v ?? ''); return m ? Math.min(4, Math.max(2, +m[1])) : 0; };
+export const polyRows = (n: number): number[] => [...Array.from({ length: n }, (_, k) => k - n), ...Array.from({ length: n }, (_, k) => k + 1)];
+const polySym = (sense: boolean, kind: string): SymDef => ({
+  leads: s => {
+    const n = polyN(s.variant), H = n * G + 10, ys = polyRows(n);
+    const out: Lead[] = [{ pin: 0, pts: [s.pins[0], [0, -H]] }, { pin: 1, pts: [s.pins[1], [0, H]] }];
+    ys.forEach((y, k) => out.push({ pin: 2 + k, pts: [s.pins[2 + k], [sense ? -26 : -16, y * G]] }));
+    return out;
+  },
+  bbox: s => { const H = polyN(s.variant) * G + 10; return [-34, -H - 1, 17, H + 1]; },
+  draw(pen, s) {
+    const n = polyN(s.variant), H = n * G + 10, ys = polyRows(n);
+    pen.begin(); pen.M(-16, -H); pen.L(16, -H); pen.L(16, H); pen.L(-16, H); pen.Z(); pen.stroke(grad(0, 1, 0, -H, 0, H), 2.5);
+    pen.text('POLY', 0, -4, { size: 8, weight: 600 });
+    pen.text(kind, 0, 8, { size: 8, weight: 600 });
+    for (let k = 0; k < n; k++) {
+      const y1 = ys[2 * k] * G, y2 = ys[2 * k + 1] * G;
+      if (sense) {
+        pen.begin(); pen.M(-26, y1); pen.L(-26, y2); pen.stroke(grad(2 + 2 * k, 3 + 2 * k, 0, y1, 0, y2), 2.5);
+        pen.begin(); pen.M(-26, (y1 + y2) / 2 + 5); pen.L(-30, (y1 + y2) / 2 - 3); pen.L(-22, (y1 + y2) / 2 - 3); pen.Z(); pen.fill('body');
+        pen.text(`s${k + 1}`, -12, (y1 + y2) / 2 + 3, { size: 8, weight: 600 });
+      } else {
+        pen.text(`${k + 1}+`, -8, y1 + 3, { size: 8, weight: 600 });
+        pen.text(`${k + 1}−`, -8, y2 + 3, { size: 8, weight: 600 });
+      }
+    }
+    pen.text('+', 8, -H + 10, { size: 9, weight: 600 });
+    pen.text('−', 8, H - 4, { size: 9, weight: 600 });
+  },
+});
+
 const controlled = (glyph: (pen: Pen) => void): SymDef => ({
   leads: s => [
     { pin: 0, pts: [s.pins[0], [0, -16]] }, { pin: 1, pts: [s.pins[1], [0, 16]] },
@@ -121,7 +154,7 @@ const controlled = (glyph: (pen: Pen) => void): SymDef => ({
     pen.text('−', -22, 11, { size: 10, weight: 600 });
   },
 });
-sources.vcvs = controlled(pen => {
+const vcvsD = controlled(pen => {
   pen.begin(); pen.M(-3, -7); pen.L(3, -7); pen.M(0, -10); pen.L(0, -4); pen.M(-3, 7); pen.L(3, 7); pen.stroke('body', 1.6);
 });
 /** Current-controlled: the sense port is a wire from s+ to s− (a 0 V ammeter branch) with an arrow for the sensed current. */
@@ -139,14 +172,25 @@ const sensed = (glyph: (pen: Pen) => void): SymDef => ({
     pen.text('I', -33, -8, { size: 9, weight: 600 });
   },
 });
-sources.ccvs = sensed(pen => {
+const ccvsD = sensed(pen => {
   pen.begin(); pen.M(-3, -7); pen.L(3, -7); pen.M(0, -10); pen.L(0, -4); pen.M(-3, 7); pen.L(3, 7); pen.stroke('body', 1.6);
 });
-sources.cccs = sensed(pen => {
+const cccsD = sensed(pen => {
   pen.begin(); pen.M(0, -8); pen.L(0, 6); pen.stroke('body', 1.8);
   pen.begin(); pen.M(0, 9); pen.L(-4, 2); pen.L(4, 2); pen.Z(); pen.fill('body');
 });
-sources.vccs = controlled(pen => {
+const vccsD = controlled(pen => {
   pen.begin(); pen.M(0, -8); pen.L(0, 6); pen.stroke('body', 1.8);
   pen.begin(); pen.M(0, 9); pen.L(-4, 2); pen.L(4, 2); pen.Z(); pen.fill('body');
 });
+
+/** The plain symbol, or the POLY box for variants poly2 to poly4. */
+const pick = (plain: SymDef, poly: SymDef): SymDef => ({
+  leads: s => (polyN(s.variant) ? poly : plain).leads!(s),
+  bbox: s => (polyN(s.variant) ? poly : plain).bbox!(s),
+  draw: (pen, s) => (polyN(s.variant) ? poly : plain).draw(pen, s),
+});
+sources.vcvs = pick(vcvsD, polySym(false, 'E'));
+sources.vccs = pick(vccsD, polySym(false, 'G'));
+sources.ccvs = pick(ccvsD, polySym(true, 'H'));
+sources.cccs = pick(cccsD, polySym(true, 'F'));

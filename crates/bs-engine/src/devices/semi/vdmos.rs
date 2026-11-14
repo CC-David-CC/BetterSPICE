@@ -11,8 +11,8 @@
 //! VJ, M, FC, TT, BV/IBV/NBV, EG, XTI, TM1/TM2, TTT1/TTT2, TRB1/TRB2), the
 //! temperature model (MU/BEX, TCVTH/VTOTC, TEXP0/TEXP1, TRD1/2, TRS1/2, TRG1/2,
 //! TKSUBTHRES1/2), instance `mult` and TEMP/DTEMP, TNOM.
-//! Not implemented: self-heating (`thermal` with RTHJC/CTHJ), the body
-//! diode soft reverse recovery VP.
+//! Self-heating is not in this model but wraps it (devices/selfheat.rs); the export writes ngspice's `thermal` network
+//! (RTHJC/CTHJ). Not implemented: the body diode soft reverse recovery VP.
 
 use crate::math::CrMath as _;
 use super::{Pr, BOLTZ, CHARGE, CTOK, E, EPSMIN, KOQ, REFTEMP, ROOT2};
@@ -80,6 +80,8 @@ pub struct VdmosModel {
     pub tnom: Option<f64>,
     pub temp: Option<f64>,
     pub dtemp: f64,
+    /// Export only: (RTHJC, CTHJ) for ngspice's thermal network (the engine's own self-heating is devices/selfheat.rs).
+    pub rthjc: Option<(f64, f64)>,
 }
 
 impl VdmosModel {
@@ -141,6 +143,7 @@ impl VdmosModel {
             tnom: r.get(&["tnom", "tref"]).map(|t| t + CTOK),
             temp: r.get(&["temp"]).map(|t| t + CTOK),
             dtemp: r.or(&["dtemp"], 0.0),
+            rthjc: None,
         }
     }
 
@@ -164,6 +167,9 @@ impl VdmosModel {
             s.push_str("pchan ");
         }
         let ty = self.ty();
+        if let Some((r, c)) = self.rthjc {
+            s.push_str(&format!("RTHJC={} CTHJ={} ", f(r), f(c)));
+        }
         s.push_str(&format!("VTO={} KP={}", f(self.vto.unwrap_or(3.0 * ty)), f(self.kp.unwrap_or(15.0 + 5.0 * ty))));
         let mut add = |k: &str, v: f64| s.push_str(&format!(" {k}={}", f(v)));
         for (k, v) in [

@@ -3,10 +3,10 @@ import type { BscDoc } from '@/engine/types';
 import type { BandEv } from '@/engine/live/bandCore';
 
 /** bs_engine::tolerance::TolPart, as the WASM tolParts gives it (tol as a fraction). */
-export interface TolPart { id: string; key: string; nominal: number; tol: number; dist: string; explicit: boolean }
+export interface TolPart { id: string; key: string; nominal: number; tol: number; dist: string; explicit: boolean; /** tol is an amount in the unit of key, not a fraction (op-amp offset, crystal ppm) */ abs?: boolean; /** drawn from the second random stream (engine EXTRA_TOLS) */ fresh?: boolean }
 
-export const lowOf = (p: TolPart) => p.nominal * (1 - p.tol);
-export const highOf = (p: TolPart) => p.nominal * (1 + p.tol);
+export const lowOf = (p: TolPart) => (p.abs ? p.nominal - p.tol : p.nominal * (1 - p.tol));
+export const highOf = (p: TolPart) => (p.abs ? p.nominal + p.tol : p.nominal * (1 + p.tol));
 /** Corner k of plan_corners: part i high when bit i of k is set. */
 export const cornerValues = (parts: TolPart[], k: number) => parts.map((p, i) => ((k / 2 ** i) | 0) % 2 === 1 ? highOf(p) : lowOf(p));
 /** Corner engines the band uses by default (more only with "every corner"). */

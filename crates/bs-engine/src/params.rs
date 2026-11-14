@@ -8,6 +8,9 @@ pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static
     if let Some(n) = crate::devices::ext::pin_names(kind, variant) {
         return Some(n);
     }
+    if let Some(n) = crate::devices::poly::variant_pins(kind, variant) {
+        return Some(n);
+    }
     Some(match kind {
         "res" | "cap" | "ind" | "switch" | "fuse" | "wireseg" => &["1", "2"],
         "pot" => &["1", "2", "wiper"],
@@ -102,6 +105,8 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> &'static [usize] {
                 6 => &[6],
                 7 => &[7],
                 8 => &[8],
+                9 => &[9],
+                10 => &[10],
                 _ => &[],
             },
             None => &[],
