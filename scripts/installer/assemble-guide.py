@@ -1,11 +1,14 @@
 """Builds the self-contained install guide (one HTML file, images embedded) for the installer folder:
     python scripts/installer/assemble-guide.py <installer folder> <screenshots folder> [tests.html]
 Writes <folder>/README.html and <folder>/Manual/BetterSPICE-Install-Guide.html from scripts/installer/guide/README.html:
-the folder tree with sizes (<!--TREE-->), the installer screenshots (<!--SHOTS:app|pspice|models-->, PNGs named
+the version markers ({{V}} the version being released, {{I}} the version of the full installers, read from the folder or
+BS_GUIDE_INSTALLER_VERSION, <!--IF-OLDER-->...<!--/IF-OLDER--> kept only when I is older than V), the folder tree with sizes
+(<!--TREE-->), the installer screenshots (<!--SHOTS:app|pspice|models-->, PNGs named
 app-*.png, pspice-*.png, models-*.png), the test table (<!--TESTS-->), the Wine result (<!--WINE-->) and the build line."""
 import base64
 import html
 import os
+import re
 import subprocess
 import sys
 import time
@@ -15,6 +18,32 @@ dest, shots = sys.argv[1], sys.argv[2]
 tests = open(sys.argv[3], encoding='utf8').read() if len(sys.argv) > 3 else '<p>See the report.</p>'
 wine = open(sys.argv[4], encoding='utf8').read() if len(sys.argv) > 4 else ''
 tpl = open(os.path.join(root, 'scripts', 'installer', 'guide', 'README.html'), encoding='utf8').read()
+
+def cargo_version():
+    t = open(os.path.join(root, 'Cargo.toml'), encoding='utf8').read()
+    return re.search(r'\[workspace\.package\][^\[]*?version = "([^"]+)"', t, re.S).group(1)
+
+
+def installer_version(v):
+    """The version of the full installers lying in the folder (they are not rebuilt for every patch release)."""
+    if os.environ.get('BS_GUIDE_INSTALLER_VERSION'):
+        return os.environ['BS_GUIDE_INSTALLER_VERSION']
+    for base, _, files in os.walk(dest):
+        for f in files:
+            m = re.match(r'BetterSPICE-(\d+\.\d+\.\d+)-(Windows-Full-Setup\.exe|Linux-Full-amd64\.deb|macOS-arm64-Full\.pkg)$', f)
+            if m:
+                return m.group(1)
+    return v
+
+
+V = os.environ.get('BS_GUIDE_VERSION') or cargo_version()
+IV = installer_version(V)
+if IV == V:
+    tpl = re.sub(r'<!--IF-OLDER-->.*?<!--/IF-OLDER-->', '', tpl, flags=re.S)
+else:
+    tpl = tpl.replace('<!--IF-OLDER-->', '').replace('<!--/IF-OLDER-->', '')
+tpl = tpl.replace('{{V}}', V).replace('{{I}}', IV)
+
 
 logo = open(os.path.join(root, 'ui', 'public', 'favicon.svg'), 'rb').read()
 logo_uri = 'data:image/svg+xml;base64,' + base64.b64encode(logo).decode()
@@ -60,16 +89,18 @@ NOTES = {
     'BetterSPICE-User-Manual.pdf': 'user manual, reading copy (also inside the app: F1)', 'BetterSPICE-Install-Guide.html': 'this guide',
     'MicrosoftEdgeWebView2RuntimeInstallerX64.exe': 'WebView2 offline installer (only if missing)', 'vc_redist.x64.exe': 'VC++ runtime (not required)',
     'PSpice-For-TI_setup.exe': "TI's installer (Cadence-encrypted models only)",
-    'betterspice-flake-0.2.1.tar.gz': 'NixOS: the flake (source + nix/), build with nix', 'closure-x86_64-linux.nar.zst': 'NixOS: prebuilt betterspice-full (nix-store --import)',
+    'betterspice-flake-0.0.0.tar.gz': 'NixOS: the flake (source + nix/), build with nix', 'closure-x86_64-linux.nar.zst': 'NixOS: prebuilt betterspice-full (nix-store --import)',
     'STORE-PATHS.txt': 'NixOS: the store paths in the closure', 'run-betterspice-nixos.sh': 'NixOS: run the Full AppImage with appimage-run',
-    'betterspice-0.2.1-1-x86_64.pkg.tar.zst': 'Arch: the app (pacman -U)', 'betterspice-models-0.2.1-1-x86_64.pkg.tar.zst': 'Arch: the vendor model library',
-    'betterspice-full-0.2.1-1-x86_64.pkg.tar.zst': 'Arch: meta package, installs the other two', 'PKGBUILD': 'Arch: rebuild the three packages (makepkg -s)',
-    'BetterSPICE-0.2.1-Windows-Patch.exe': 'patch for an installed copy (0.2.0 or newer): double-click', 'BetterSPICE-0.2.1-Linux-deb-Patch': 'patch for an installed .deb: sudo ./BetterSPICE-0.2.1-Linux-deb-Patch', 'BetterSPICE-0.2.1-Arch-Patch': 'patch for the installed Arch package: sudo ./BetterSPICE-0.2.1-Arch-Patch',
-    'BetterSPICE-0.2.1-src.tar.gz': 'Arch: the source the PKGBUILD builds', 'README.md': 'steps for this system',
+    'betterspice-0.0.0-1-x86_64.pkg.tar.zst': 'Arch: the app (pacman -U)', 'betterspice-models-0.0.0-1-x86_64.pkg.tar.zst': 'Arch: the vendor model library',
+    'betterspice-full-0.0.0-1-x86_64.pkg.tar.zst': 'Arch: meta package, installs the other two', 'PKGBUILD': 'Arch: rebuild the three packages (makepkg -s)',
+    'BetterSPICE-0.0.0-Windows-Patch.exe': 'patch for an installed copy (0.2.0 or newer): double-click', 'BetterSPICE-0.0.0-Linux-deb-Patch': 'patch for an installed .deb: run it with sudo', 'BetterSPICE-0.0.0-Arch-Patch': 'patch for the installed Arch package: run it with sudo',
+    'macOS-arm64-Full.pkg': 'macOS: app and model library in one installer', 'macOS-arm64.dmg': 'macOS: app only (Apple Silicon)', 'macOS-arm64.app.tar.gz': 'macOS: the whole app, the update file the app downloads', 'NixOS-README.md': 'NixOS: every step', 'SHA256SUMS.txt': 'SHA-256 of the files of this release',
+    'BetterSPICE-0.0.0-src.tar.gz': 'Arch: the source the PKGBUILD builds', 'README.md': 'steps for this system',
 }
 
 
 def note(name):
+    name = re.sub(r'\d+\.\d+\.\d+', '0.0.0', name)  # the notes are written without a version
     for k, v in NOTES.items():
         if name.endswith(k):
             return v
@@ -101,7 +132,7 @@ for target in (os.path.join(dest, 'README.html'), os.path.join(dest, 'Manual', '
     open(target, 'w', encoding='utf8').write('')
 t = '\n'.join(['<b>BetterSpice Installer/</b>'] + tree(dest))
 page = tpl.replace('<!--TREE-->', t).replace('<!--TESTS-->', tests).replace('<!--BUILD-->', html.escape(build)).replace('<!--WINE-->', wine)
-page = page.replace('<span data-v>0.2.1</span>', '<span data-v>0.2.1 beta</span>')
+page = page.replace(f'<span data-v>{V}</span>', f'<span data-v>{V} beta</span>')
 for target in (os.path.join(dest, 'README.html'), os.path.join(dest, 'Manual', 'BetterSPICE-Install-Guide.html')):
     open(target, 'w', encoding='utf8', newline='\n').write(page)
 print('guide written', len(page) // 1024, 'KB')
