@@ -95,3 +95,29 @@ fn ina240a1_ic_box_has_gain_20() {
     let v = w.get("V(OUT)").unwrap().values[0];
     assert!((v - 2.7).abs() < 0.005, "INA240A1 out {v}, want 2.5 V + 20 x 10 mV");
 }
+
+/// HJ6: a `.model` whose name reads as a number (13003, 1109a: 3,709 catalog entries start with a digit) fails raw in
+/// ngspice ("could not find a valid modelname"); the conversion renames the card to m_<name>, but the instance line kept
+/// the old name, so the converted run failed the same way and Simulate gave up. Hand check: BF 100, Ib = (5 V - Vbe) /
+/// 430 kohm, Ic = 100 Ib through 1 kohm.
+#[test]
+fn a_model_named_like_a_number_runs_converted() {
+    if bs_ngspice::find_library().is_none() {
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("bs-acc-num-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("q.lib"), "* numeric name\n.model 13003 NPN(IS=1e-14 BF=100)\n").unwrap();
+    let json = r#"{"bsc":1,"name":"num","parts":[
+      {"id":"V1","type":"vdc","pins":[[0,0],[0,20]],"p":{"v":5}},
+      {"id":"RC","type":"res","pins":[[0,0],[10,0]],"p":{"r":1000}},
+      {"id":"RB","type":"res","pins":[[0,0],[0,10]],"p":{"r":430000}},
+      {"id":"Q1","type":"npn","pins":[[10,0],[0,10],[0,20]],"p":{"model":"13003","lib":"q.lib"}},
+      {"id":"G","type":"gnd","pins":[[0,20]]}],"wires":[],"labels":[{"name":"C","at":[10,0]},{"name":"B","at":[0,10]}]}"#;
+    let r = bs_models::accurate::simulate_accurate(json, "op", &serde_json::json!({}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+    let w: bs_ngspice::NgWaves = serde_json::from_value(r["waves"].clone()).unwrap();
+    let (vc, vb) = (w.get("V(C)").unwrap_or_else(|| panic!("{r}")).values[0], w.get("V(B)").unwrap().values[0]);
+    let (ic, ib) = ((5.0 - vc) / 1000.0, (5.0 - vb) / 430e3);
+    assert!((ic / ib / 100.0 - 1.0).abs() < 1e-3 && (0.6..0.75).contains(&vb), "vc {vc} vb {vb} ic/ib {}", ic / ib);
+    let _ = std::fs::remove_dir_all(&dir);
+}

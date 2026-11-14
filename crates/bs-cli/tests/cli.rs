@@ -841,3 +841,24 @@ fn a_retired_catalog_model_says_retired_and_why() {
     drop(m);
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// HJ2: `bspice export-spice` refused vendor models that Simulate (and File > Export SPICE netlist) run: an LTspice
+/// ideal-diode card ("ngspice does not implement" it, yet ngspice-47 runs it: 5 V - 0.6 V across 1 kohm + 0.1 ohm =
+/// 4.39956 V) and every model the catalog finds in its library/raw roots (the vendor-chip-regulator examples). It now
+/// falls back to the deck Simulate runs.
+#[test]
+fn export_spice_writes_the_simulate_deck_for_vendor_models_the_kicad_lookup_refuses() {
+    let d = scratch("exportvendor");
+    std::fs::write(d.join("idrect.lib"), "* ideal-diode macro (LTspice dialect)\n.subckt IDRECT A K\nD1 A K DI\n.model DI D(Ron=0.1 Roff=1meg Vfwd=0.6)\n.ends IDRECT\n").unwrap();
+    let doc = json!({"bsc": 1, "name": "idrect", "parts": [
+        {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": {"v": 5}},
+        {"id": "U1", "type": "subckt", "pins": [[0, 0], [8, 0]], "p": {"model": "IDRECT", "lib": "idrect.lib", "pinmap": [0, 1]}},
+        {"id": "R1", "type": "res", "pins": [[8, 0], [0, 4]], "p": {"r": 1000}},
+        {"id": "G", "type": "gnd", "pins": [[0, 4]]}], "wires": [], "labels": [{"name": "OUT", "at": [8, 0]}]});
+    let f = d.join("c.bsc");
+    std::fs::write(&f, doc.to_string()).unwrap();
+    let (code, out, err) = run(&["export-spice", &f.to_string_lossy()]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(out.contains("XU1 ") && out.contains(".subckt IDRECT") && out.contains("Vfwd=0.6") && out.trim_end().ends_with(".end"), "{out}");
+    let _ = std::fs::remove_dir_all(&d);
+}

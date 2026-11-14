@@ -404,7 +404,7 @@ pub fn model_info(cat: &Catalog, q: &str, kind: Option<&str>) -> Result<Value, S
             continue;
         }
         let es = cat.entries(&k)?;
-        let hits: Vec<_> = es.iter().filter(|e| e.id == ql || e.id == keeper || e.mpn.eq_ignore_ascii_case(q)).collect();
+        let hits: Vec<_> = es.iter().filter(|e| e.id == ql || e.id == keeper || e.named(q)).collect();
         if hits.is_empty() {
             continue;
         }

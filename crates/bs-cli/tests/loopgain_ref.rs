@@ -315,7 +315,16 @@ fn vendor_regulator_examples_against_their_notes() {
         let json = std::fs::read_to_string(&path).unwrap();
         let ac = serde_json::from_str::<serde_json::Value>(&json).unwrap()["sim"]["ac"].clone();
         let params = serde_json::json!({"at": "VINJ", "fStart": ac["fStart"], "fStop": ac["fStop"], "ptsPerDec": ac["ppd"]});
-        let r = bs_cli::mcp::accurate_simulate(&json, "loopgain", &params, &dir).unwrap_or_else(|e| panic!("{file}: {e}"));
+        let r = match bs_cli::mcp::accurate_simulate(&json, "loopgain", &params, &dir) {
+            Ok(r) => r,
+            // HJ: the TI model files come with the model library, not the repository; without them this part is skipped
+            // like the ngspice one (BSPICE_MODELS=<models folder> points at an installed library)
+            Err(e) if e.to_string().contains("not found") && e.to_string().contains("E_MODEL") => {
+                eprintln!("skipping {file}: its vendor model file is not installed here (set BSPICE_MODELS to the model library): {e}");
+                continue;
+            }
+            Err(e) => panic!("{file}: {e}"),
+        };
         let (rfc, rpm, rgm) = (r["crossover"].as_f64().unwrap(), r["phase_margin"].as_f64().unwrap(), r["gain_margin"].as_f64().unwrap_or(f64::NAN));
         println!(
             "  {file:<46} crossover {rfc:>9.1} Hz (notes {fc:>7.0}, {:+.2} %)  phase margin {rpm:>6.2} (notes {pm}, {:+.2})  gain margin {rgm:>6.2} dB (notes {gm}, {:+.2})",

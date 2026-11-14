@@ -77,7 +77,17 @@ fn benches_fit_the_part() {
     // op-amp that only works on a single supply (input stage referred to ground)
     let o = w.validate(&job("ic.lib", "OPGND", "opamp"));
     assert!(o.status == "works" || o.status == "converted", "{o:?}");
-    assert_eq!(o.m.get("single_supply"), Some(&5.0), "{:?}", o.m);
+    // since the input-range scan (483ec167d) the split +-5 V supply passes first, with the input biased inside the
+    // ground-referred range; either way the swing is the fixture's by hand: Bclamp holds the gain node at 0.05 V to
+    // V(VCC) - 0.05 V (above ground, whatever VEE is), Ro 50 ohm into the bench's 10 kohm load
+    if o.m.get("single_supply").is_none() {
+        let ib = o.m.get("input_bias").copied().unwrap_or(f64::NAN);
+        assert!(ib > 0.05 && ib < 4.95, "{:?}", o.m);
+        let k = 10e3 / (10e3 + 50.0);
+        assert!((o.m["vout_min"] - 0.05 * k).abs() < 2e-3 && (o.m["vout_max"] - 4.95 * k).abs() < 2e-3, "{:?}", o.m);
+    } else {
+        assert_eq!(o.m.get("single_supply"), Some(&5.0), "{:?}", o.m);
+    }
 
     // nested subcircuit definitions are emitted with their cards (TI RNOISE_FREE inside the op-amp)
     let o = w.validate(&job("ic.lib", "OPNEST", "opamp"));
