@@ -7,6 +7,16 @@ export interface Release { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    version: '0.7.1',
+    items: [
+      { title: 'Power flags follow their voltage', text: 'A flag named after its voltage takes the new name when you change the voltage: +5V set to 10 V is +10V, and every flag of that rail changes with it.' },
+      { title: 'Two grounds on isolating parts', text: 'The isolated DC/DC and the isolated gate driver have an input ground and an output ground, so each side can sit on its own ground.' },
+      { title: 'The Analysis shows your probes', text: 'After Simulate the plot shows exactly the probes of the live view, with their names and colours. Add more signals as you like.' },
+      { title: 'Zoom kept', text: 'Each analysis tab and view keeps its zoom and position when you switch away and back, and a new run keeps the window it still covers.' },
+      { title: 'Keys taken by other programs', text: 'On Windows the app finds shortcut keys another program holds for the whole PC, such as a graphics driver recording keys, and Keyboard shortcuts marks them.' },
+    ],
+  },
+  {
     version: '0.7.0',
     items: [
       { title: 'Calculators', text: 'Tools > Calculators (Ctrl+Shift+C) has 17: filter, divider, LED resistor, via, trace width and impedance, wire gauge, dB and more. A button places the circuit and runs the analysis that checks it.' },
