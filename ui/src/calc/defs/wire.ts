@@ -35,6 +35,7 @@ const AMP: [number, number][] = [
 ];
 /** AWG n (−3 ... 40, fractions interpolated on the log of the current) -> [chassis, transmission] */
 export function ampacity(n: number): [number, number] {
+  if (Number.isNaN(n)) return [NaN, NaN]; // a zero or negative size has no AWG
   const x = Math.min(40, Math.max(-3, n)) + 3, i = Math.min(AMP.length - 2, Math.floor(x)), f = x - i;
   const g = (k: 0 | 1) => Math.exp(Math.log(AMP[i][k]) * (1 - f) + Math.log(AMP[i + 1][k]) * f);
   return [g(0), g(1)];
@@ -134,8 +135,8 @@ const def: CalcDef = {
     const x = r.extra;
     const n0 = Math.round(x.awgEq);
     const rows: (string | number)[][] = [];
-    for (let n = n0 - 3; n <= n0 + 3; n++) {
-      if (n < -3 || n > 40) continue;
+    // n0 can be huge or not finite for a wild input: n++ would then never move (a hang), so only the sizes of the table are walked
+    for (let n = Math.max(-3, n0 - 3); n <= Math.min(40, n0 + 3); n++) {
       const a = awgAreaMm2(n), am = ampacity(n);
       rows.push([n < 1 ? ['0', '00', '000', '0000'][-n] : String(n), num(a, 3), num(RHO20 * (1 + TC * (r.v.T - 20)) / (a * 1e-6) * 1e3, 4), num(am[0], 3), num(am[1], 3)]);
     }

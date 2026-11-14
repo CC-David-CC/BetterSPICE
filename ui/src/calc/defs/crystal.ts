@@ -8,7 +8,7 @@ import { register, type CalcDef, type CalcState, type Solved, type Visual } from
 import type { Op } from '../../editor/docops';
 
 const E12 = [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2];
-const stdNear = (x: number) => { const d0 = Math.floor(Math.log10(x)); let best = x, e = Infinity; for (let d = d0 - 1; d <= d0 + 1; d++) for (const k of E12) { const v = +(k * 10 ** d).toPrecision(3); const q = Math.abs(Math.log(v / x)); if (q < e) { e = q; best = v; } } return best; };
+const stdNear = (x: number) => { if (!(x > 0) || !isFinite(x)) return x; const d0 = Math.floor(Math.log10(x)); let best = x, e = Infinity; for (let d = d0 - 1; d <= d0 + 1; d++) for (const k of E12) { const v = +(k * 10 ** d).toPrecision(3); const q = Math.abs(Math.log(v / x)); if (q < e) { e = q; best = v; } } return best; };
 const PREFIX: [number, string][] = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'u'], [1e-9, 'n'], [1e-12, 'p']];
 function fmt(v: number, unit = ''): string {
   if (!isFinite(v)) return '-';
@@ -38,11 +38,12 @@ function solve(s: CalcState): Solved {
   const c1s = c1 > 0 ? stdNear(c1) : 0;
   const clAct = c1s > 0 ? loadCap(c1s, c1s, cstray) : NaN;
   const pull = pullability(cm, c0, cl);
-  const errPpm = (clAct - cl) * 1e12 * pull;
+  // a larger load capacitance pulls the crystal below its marked frequency (f = fs (1 + C1 / (2 (C0 + CL)))), so the error is minus
+  const errPpm = -(clAct - cl) * 1e12 * pull;
   const df = freq * ppm * 1e-6;
   const gm = gmCrit(esr, freq, c0, cl);
   if (c1 > 0 && c1 < 5e-12) warnings.push('Load capacitors under about 5 pF are dominated by the pin and trace capacitance. Treat the result as a starting point and measure the stray capacitance.');
-  if (Math.abs(errPpm) > 10) warnings.push(`The standard E12 capacitor puts the crystal ${+errPpm.toFixed(1)} ppm off its marked frequency. Use two capacitors in parallel or tune on the board.`);
+  if (Math.abs(errPpm) > 10) warnings.push(`The standard E12 capacitor puts the crystal ${+Math.abs(errPpm).toFixed(1)} ppm ${errPpm < 0 ? 'below' : 'above'} its marked frequency. Use two capacitors in parallel or tune on the board.`);
   if (cl > 0 && cl < 6e-12) warnings.push('Crystals with a CL under 6 pF are very sensitive to stray capacitance.');
   if (cl > 32e-12) warnings.push('A CL above 32 pF is unusual and makes start-up harder because the amplifier needs more gain.');
   const outputs: Solved['outputs'] = [

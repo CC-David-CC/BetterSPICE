@@ -13,8 +13,8 @@ import type { Op } from '../../editor/docops';
 type Pt = [number, number];
 const E12 = [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2];
 const stdValues = (x: number) => { const out: number[] = []; const d0 = Math.floor(Math.log10(x)) - 1; for (let d = d0; d <= d0 + 3; d++) for (const k of E12) out.push(+(k * 10 ** d).toPrecision(3)); return out; };
-const nearestStd = (x: number) => stdValues(x).reduce((b, v) => Math.abs(Math.log(v / x)) < Math.abs(Math.log(b / x)) ? v : b);
-const stdAtLeast = (x: number) => stdValues(x).find(v => v >= x * (1 - 1e-9)) ?? x;
+const nearestStd = (x: number) => !(x > 0) || !isFinite(x) ? x : stdValues(x).reduce((b, v) => Math.abs(Math.log(v / x)) < Math.abs(Math.log(b / x)) ? v : b);
+const stdAtLeast = (x: number) => !(x > 0) || !isFinite(x) ? x : stdValues(x).find(v => v >= x * (1 - 1e-9)) ?? x;
 const PREFIX: [number, string][] = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'u'], [1e-9, 'n'], [1e-12, 'p']];
 function fmt(v: number, unit = ''): string {
   if (!isFinite(v)) return '-';
@@ -182,7 +182,7 @@ function placeOps(s: CalcState, r: Solved, ctx: CalcContext): Op[] {
   w(P(outX, 2), P(outX + 4, 2));
   add('R_LOAD_PS', 'res', P(outX + 4, 5), 1, { r: rload }); w(P(outX + 4, 2), P(outX + 4, 3)); gnd(P(outX + 4, 7));
   ops.push({ op: 'probe', probe: { label: 'V out', kind: 'v', at: P(outX, 2) } });
-  ops.push({ op: 'probe', probe: { label: 'I L', kind: 'i', part: 'L_PS' } });
+  ops.push({ op: 'probe', probe: { label: 'I L_PS', kind: 'i', part: 'L_PS' } });
   ops.push({ op: 'probe', probe: { label: 'V sw', kind: 'v', at: boost ? P(12, 2) : P(22, 2) } });
   return ops;
 }

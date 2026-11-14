@@ -21,6 +21,8 @@ export function CalcIcon({ def, size = 18, calc }: { def?: CalcDef; size?: numbe
   const inner = calc || !def ? '<rect x="6" y="3" width="18" height="24"/><path d="M9 7h12v5H9zM10 16h2M14 16h2M18 16h2M10 20h2M14 20h2M18 20h2M10 24h2M14 24h2M18 24h2"/>' : def.icon;
   return <svg class="calc-ico" width={size} height={size} viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true" dangerouslySetInnerHTML={{ __html: inner }} />;
 }
+/** a label shown in capitals: the micro sign must stay one (capitalised it becomes a Greek capital mu, an M, and "dBµV" reads "DBMV") */
+const Caps = ({ s }: { s: string }) => <>{s.split('µ').map((t, i) => <Fragment key={i}>{i > 0 && <span class="mu">µ</span>}{t}</Fragment>)}</>;
 const Html = ({ s }: { s: string }) => <span dangerouslySetInnerHTML={{ __html: s }} />;
 /** what a calculator search finds: every word in the title, blurb or keywords */
 export function matches(d: CalcDef, q: string): boolean {
@@ -39,13 +41,18 @@ export function fmtOut(o: Output): string {
 function FieldRow({ def, f, s, solved, ctxVer }: { def: CalcDef; f: Field; s: CalcState; solved: Solved; ctxVer: number }) {
   const isSolved = s.solve === f.key && !!f.solvable;
   const v = isSolved ? solved.v[f.key] : s.v[f.key];
-  const mult = unitOf(def, f, v);
   const [draft, setDraft] = useState<string | null>(null);
+  /** the unit the field had when editing began: the automatic unit follows the value, so without this "2000" typed in a kHz
+   *  field turns into MHz after the fourth digit and the number is read in the new unit */
+  const locked = useRef(0);
+  const mult = draft !== null && locked.current ? locked.current : unitOf(def, f, v);
+  /** the text the field showed when it got focus: a field left as it was keeps its exact value (the text is rounded to 4 digits) */
+  const shown = useRef('');
   const from = useMemo(() => fromValue(f, currentContext()), [f, ctxVer]);
   const bad = isFinite(v) && ((f.min !== undefined && v < f.min) || (f.max !== undefined && v > f.max));
   const commit = (text: string) => {
     const t = text.trim();
-    if (!t) return;
+    if (!t || t === shown.current) return;
     // "4.7k" carries its own prefix: it is the value in the base unit whatever the menu says
     const b0 = t.replace(/\s+/g, '').replace(/ohms?$/i, ''), body = f.unit && b0.endsWith(f.unit) ? b0.slice(0, -f.unit.length) : b0;
     const own = /([kKMGTmuµnpf]|meg)$/i.test(body) && !/e$/i.test(body);
@@ -59,17 +66,17 @@ function FieldRow({ def, f, s, solved, ctxVer }: { def: CalcDef; f: Field; s: Ca
   return (
     <div class={'calc-field' + (isSolved ? ' solved' : '') + (bad ? ' bad' : '')}>
       <div class="calc-fh">
-        <label class="calc-lbl" for={id}>{f.label}</label>
+        <label class="calc-lbl" for={id}><Caps s={f.label} /></label>
         {from && !isSolved && <button class="calc-from" title={`Use ${eng(from.v, f.unit)} ${from.why}`} onClick={() => { setState(def, { ...s, v: { ...s.v, [f.key]: from.v } }); setUnit(def, f.key, 0); }}>{from.why}</button>}
         {f.solvable && <button class="calc-solve" aria-pressed={isSolved} title={isSolved ? 'This value is worked out from the others' : 'Work this value out from the others'} onClick={() => setState(def, { ...s, v: isSolved ? s.v : { ...s.v, [s.solve ?? '']: solved.v[s.solve ?? ''] ?? s.v[s.solve ?? ''] }, solve: f.key })}>{isSolved ? 'SOLVED' : 'SOLVE'}</button>}
       </div>
       <div class="calc-in">
         <input id={id} class="input" inputMode="decimal" spellcheck={false} readOnly={isSolved} aria-invalid={bad || undefined}
           value={draft ?? fmtIn(v / mult)}
-          onFocus={e => { if (!isSolved) { setDraft(fmtIn(v / mult)); (e.currentTarget as HTMLInputElement).select(); } }}
+          onFocus={e => { if (!isSolved) { locked.current = unitOf(def, f, v); shown.current = fmtIn(v / mult); setDraft(shown.current); (e.currentTarget as HTMLInputElement).select(); } }}
           onInput={e => { const t = (e.currentTarget as HTMLInputElement).value; setDraft(t); const x = parseEng(t); if (isFinite(x) && !/[a-zA-Zµ]$/.test(t.trim())) setState(def, { ...s, v: { ...s.v, [f.key]: x * mult } }); }}
-          onBlur={e => { commit((e.currentTarget as HTMLInputElement).value); setDraft(null); }}
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit((e.currentTarget as HTMLInputElement).value); setDraft(null); (e.currentTarget as HTMLInputElement).blur(); } }} />
+          onBlur={e => { commit((e.currentTarget as HTMLInputElement).value); setDraft(null); locked.current = 0; }}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit((e.currentTarget as HTMLInputElement).value); setDraft(null); locked.current = 0; (e.currentTarget as HTMLInputElement).blur(); } }} />
         {f.units?.length ? (
           <select class="calc-unit" aria-label={`${f.label} unit`} value={String(mult)} onChange={e => setUnit(def, f.key, +(e.currentTarget as HTMLSelectElement).value)}>
             {f.units.map(([l, m]) => <option key={l} value={String(m)}>{l}</option>)}
@@ -170,7 +177,7 @@ function CalcView({ def }: { def: CalcDef }) {
         </div>
         <div class="calc-out">
           {formulas && <FormulaBox f={formulas} />}
-          {solved.outputs.length > 0 && <div class="calc-res">{solved.outputs.map((o, i) => <div key={i}><div class="k">{o.label}</div><div class={'v' + (o.accent ? ' a' : '')}>{fmtOut(o)}</div></div>)}{Array.from({ length: (4 - solved.outputs.length % 4) % 4 }, (_, i) => <div key={'f' + i} aria-hidden="true" />)}</div>}
+          {solved.outputs.length > 0 && <div class="calc-res">{solved.outputs.map((o, i) => <div key={i}><div class="k" title={o.label}><Caps s={o.label} /></div><div class={'v' + (o.accent ? ' a' : '')}>{fmtOut(o)}</div></div>)}{Array.from({ length: (4 - solved.outputs.length % 4) % 4 }, (_, i) => <div key={'f' + i} aria-hidden="true" />)}</div>}
           {(solved.warnings ?? []).map((w, i) => <p key={'w' + i} class="calc-warn">{w}</p>)}
           {(solved.notes ?? []).map((w, i) => <p key={'n' + i} class="calc-note">{w}</p>)}
         </div>

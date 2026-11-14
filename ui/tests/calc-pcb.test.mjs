@@ -28,7 +28,7 @@ function st(id, v = {}, c = {}, solve) {
 const out = (r, label) => r.outputs.find(o => o.label === label);
 const near = (a, b, tolPct, msg) => assert.ok(Math.abs(a / b - 1) * 100 <= tolPct, `${msg || ''} ${a} vs ${b} (${(Math.abs(a / b - 1) * 100).toFixed(2)} % off, allowed ${tolPct} %)`);
 
-const EXE = 'D:/BetterSPICETest/bspice.exe';
+const EXE = process.env.BSPICE || 'D:/BetterSPICETest/bspice.exe';
 const TMP = 'D:/BetterSPICE-temp/agents/c3';
 fs.mkdirSync(TMP, { recursive: true });
 const haveExe = fs.existsSync(EXE);

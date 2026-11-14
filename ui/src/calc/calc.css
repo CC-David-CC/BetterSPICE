@@ -142,3 +142,24 @@
 .calc-plist mark { background: none; color: var(--accent-text); }
 .calc-pfoot { display: flex; gap: 16px; padding: 9px 14px; border-top: 1px solid var(--rule); color: var(--faint); font-size: 12px; }
 .calc-pfoot .r { margin-left: auto; }
+
+/* narrow windows: the dialog follows the window (max-width), so the right rail goes first, then the input column stacks
+ * over the results, then the list; the result tiles keep a readable width */
+@media (max-width: 1400px) {
+  .calc-body { grid-template-columns: 220px 1fr; }
+  .calc-rail { display: none; }
+}
+@media (max-width: 1100px) {
+  .calc-grid { grid-template-columns: minmax(0, 1fr); }
+  .calc-res { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .calc-res > div[aria-hidden] { display: none; }
+}
+@media (max-width: 820px) {
+  .calc-body { grid-template-columns: minmax(0, 1fr); }
+  .calc-side { display: none; }
+  .calc-main { padding: 16px 14px 28px; }
+  .calc-head { flex-wrap: wrap; }
+  .calc-chip { margin-left: 0; }
+  .calc-head h2 { font-size: 19px; }
+}
+.calc-res .k .mu, .calc-lbl .mu { text-transform: none; }
