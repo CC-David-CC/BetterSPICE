@@ -1,0 +1,80 @@
+{
+ "bsc": 1,
+ "name": "IGBT on state with rce",
+ "category": "Verification",
+ "description": "gate 15 V, 10 A into the collector, rce 0.05 ohm, Vce(sat) 1.8 V at 5 A.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     18,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "v": 15
+   }
+  },
+  {
+   "id": "I1",
+   "type": "idc",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "i": -10.0
+   }
+  },
+  {
+   "id": "Q1",
+   "type": "igbt",
+   "pins": [
+    [
+     12,
+     0
+    ],
+    [
+     18,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "vth": 5,
+    "kp": 1,
+    "rce": 0.05,
+    "vce_sat": 1.8,
+    "ic_vce": 5
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

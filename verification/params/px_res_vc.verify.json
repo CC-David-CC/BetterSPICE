@@ -1,0 +1,15 @@
+{
+ "note": "R(v) = r (1 + vc1 v + vc2 v^2) as a behavioural resistor",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": -10,
+   "stop": 10,
+   "step": 1
+  }
+ ]
+}

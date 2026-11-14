@@ -1,0 +1,12 @@
+{
+ "note": "cp = 1 / (L (2 pi srf)^2)",
+ "analyses": [
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 100000.0,
+   "fstop": 200000000.0,
+   "ppd": 50
+  }
+ ]
+}

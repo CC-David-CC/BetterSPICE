@@ -1,0 +1,13 @@
+{
+ "note": "parallel R across the capacitor",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 5,
+   "maxStep": 0.001
+  }
+ ]
+}

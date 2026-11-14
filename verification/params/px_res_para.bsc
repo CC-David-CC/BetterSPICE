@@ -1,0 +1,92 @@
+{
+ "bsc": 1,
+ "name": "Resistor parasitics",
+ "category": "Verification",
+ "description": "R1 100 ohm with 100 nH series and 2 pF across, driven through 50 ohm into 50 ohm.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "amp": 1,
+    "freq": 1000000.0
+   }
+  },
+  {
+   "id": "R0",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "r": 50
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     12,
+     0
+    ],
+    [
+     18,
+     0
+    ]
+   ],
+   "p": {
+    "r": 100,
+    "esl": 1e-07,
+    "cp": 2e-12
+   }
+  },
+  {
+   "id": "R2",
+   "type": "res",
+   "pins": [
+    [
+     18,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "r": 50
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

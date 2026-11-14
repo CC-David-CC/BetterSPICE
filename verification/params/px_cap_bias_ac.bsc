@@ -1,0 +1,90 @@
+{
+ "bsc": 1,
+ "name": "Capacitor DC bias small signal",
+ "category": "Verification",
+ "description": "5 V DC plus AC through 1 k into 10 uF with bias curve: the AC sees the capacitance at 5 V.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "v": 5
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "C1",
+   "type": "cap",
+   "pins": [
+    [
+     12,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "c": 1e-05,
+    "cbias": [
+     [
+      0,
+      1.0
+     ],
+     [
+      4,
+      0.85
+     ],
+     [
+      8,
+      0.55
+     ],
+     [
+      12,
+      0.35
+     ]
+    ]
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

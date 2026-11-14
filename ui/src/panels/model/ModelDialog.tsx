@@ -7,6 +7,7 @@ import { assignModel } from '@/state/circuit';
 import { eng, engNum, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
 import { PwlEditor } from '@/panels/inspector/PwlEditor';
+import { CurveEditor } from '@/panels/inspector/CurveEditor';
 import { tlineDefs } from '@/panels/inspector/tline';
 import { Icon } from '@/shell/icons';
 import { downloadText } from '@/shell/files';
@@ -441,6 +442,7 @@ function AdvancedTab({ part }: { part: Part }) {
             const id = `adv-${d.key}`;
             const nm = <span class="nm"><b>{d.label}</b><code class="key">{d.key}{d.canon ? ` (= ${d.canon})` : ''}</code></span>;
             // PWL points: the points table, not one long comma-separated line
+            if (d.curve) return <div key={d.key} class="arow pwl-row">{nm}<CurveEditor part={part} keyName={d.key} spec={d.curve} compact /></div>;
             if (d.key === 'points' && (part.type === 'vpwl' || Array.isArray(raw))) return <div key={d.key} class="arow pwl-row">{nm}<PwlEditor part={part} compact /></div>;
             const df = dfltOf(d);
             const isNum = !d.options && !((d.text && ut === undefined) || typeof raw === 'string' && raw !== '' && !isFinite(parseEng(raw)));

@@ -1,0 +1,77 @@
+{
+ "bsc": 1,
+ "name": "LED IV curve",
+ "category": "Verification",
+ "description": "an LED fitted to an IV table.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "I1",
+   "type": "idc",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "i": 0.02
+   }
+  },
+  {
+   "id": "D1",
+   "type": "led",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "rs": 2,
+    "iv": [
+     [
+      2.4478,
+      0.001
+     ],
+     [
+      2.5385,
+      0.003
+     ],
+     [
+      2.6212,
+      0.01
+     ],
+     [
+      2.7253,
+      0.03
+     ],
+     [
+      2.8095,
+      0.06
+     ]
+    ]
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

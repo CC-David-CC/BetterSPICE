@@ -1,0 +1,61 @@
+{
+ "bsc": 1,
+ "name": "EXP source",
+ "category": "Verification",
+ "description": "EXP(0 5 1m 1m 4m 2m) into 1 k.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "wave": "exp",
+    "v1": 0,
+    "v2": 5,
+    "td1": 0.001,
+    "tau1": 0.001,
+    "td2": 0.004,
+    "tau2": 0.002
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

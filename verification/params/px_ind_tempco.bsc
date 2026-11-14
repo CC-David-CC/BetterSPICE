@@ -1,0 +1,81 @@
+{
+ "bsc": 1,
+ "name": "Inductor tempco",
+ "category": "Verification",
+ "description": "L1 1 mH tc1 5e-4 at 100 C with 10 ohm DCR.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vpulse",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 5,
+    "rise": 1e-09,
+    "fall": 1e-09,
+    "width": 0.005,
+    "period": 0.01
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "L1",
+   "type": "ind",
+   "pins": [
+    [
+     12,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "l": 0.001,
+    "tc1": 0.0005,
+    "tc2": 1e-07,
+    "temp": 100,
+    "dcr": 1
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

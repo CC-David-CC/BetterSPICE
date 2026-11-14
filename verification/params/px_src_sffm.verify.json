@@ -1,0 +1,13 @@
+{
+ "note": "SFFM(vo va fc mdi fs)",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-07,
+   "signals": [
+    "V(N@6,0)"
+   ]
+  }
+ ]
+}

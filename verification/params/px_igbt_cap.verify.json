@@ -1,0 +1,13 @@
+{
+ "note": "C cards for Cgs, Cgd and Cce",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 1.5e-05,
+   "maxStep": 2e-08,
+   "signals": [
+    "V(N@6,0)"
+   ]
+  }
+ ]
+}

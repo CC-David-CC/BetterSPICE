@@ -1,0 +1,60 @@
+{
+ "bsc": 1,
+ "name": "AM source",
+ "category": "Verification",
+ "description": "AM(2 1.5 500 5k 200u) into 1 k.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "wave": "am",
+    "amp": 2,
+    "oc": 1.5,
+    "fm": 500,
+    "freq": 5000,
+    "delay": 0.0002
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

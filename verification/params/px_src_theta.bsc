@@ -1,0 +1,60 @@
+{
+ "bsc": 1,
+ "name": "Damped sine",
+ "category": "Verification",
+ "description": "2 V sine, 1 kHz, offset 1 V, 1 ms delay, damping 800 per second, into 1 k.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "amp": 2,
+    "freq": 1000,
+    "offset": 1,
+    "delay": 0.001,
+    "theta": 800,
+    "phase": 30
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

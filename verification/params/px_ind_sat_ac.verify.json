@@ -1,0 +1,22 @@
+{
+ "note": "small-signal L at the bias",
+ "analyses": [
+  {
+   "type": "op",
+   "signals": [
+    "V(N@12,0)",
+    "I(V1)"
+   ]
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 100000.0,
+   "ppd": 20,
+   "signals": [
+    "V(N@12,0)"
+   ]
+  }
+ ]
+}

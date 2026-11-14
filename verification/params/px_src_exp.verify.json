@@ -1,0 +1,10 @@
+{
+ "note": "EXP(v1 v2 td1 tau1 td2 tau2)",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.012,
+   "maxStep": 5e-06
+  }
+ ]
+}

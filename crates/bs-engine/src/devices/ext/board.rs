@@ -192,6 +192,8 @@ pub struct Battery {
     r1: f64,
     c1v: f64,
     table: [f64; 11],
+    /// the part's own open-circuit voltage curve (`ocv`: [[soc, volts per cell]]), used instead of the chemistry table
+    curve: Option<crate::devices::curve::Curve>,
     cells: f64,
     cap_as: f64,
     soc: f64,
@@ -224,6 +226,7 @@ impl Battery {
             r1: p.num("r1", 0.02).max(0.0),
             c1v: p.num("c1", 2000.0).max(0.0),
             table: ocv_table(v),
+            curve: crate::devices::curve::Curve::read(p, "ocv"),
             cells,
             cap_as: p.num("capacity_ah", 2.0) * 3600.0,
             soc: p.num("soc", 0.8).clamp(0.0, 1.0),
@@ -244,6 +247,9 @@ impl Battery {
     pub fn ocv(&self, s: f64) -> f64 {
         if let Some(v) = self.v_fixed {
             return v;
+        }
+        if let Some(c) = &self.curve {
+            return self.cells * c.at(s.clamp(0.0, 1.0));
         }
         let x = s.clamp(0.0, 1.0) * 10.0;
         let k = (x.floor() as usize).min(9);
@@ -293,7 +299,7 @@ impl Device for Battery {
         self.i_acc = i_now;
         if !self.warned && self.v_fixed.is_none() {
             let v = a.x[self.a] - a.x[self.b];
-            let cut = self.cells * self.table[0];
+            let cut = self.cells * self.curve.as_ref().map_or(self.table[0], |c| c.at(0.0));
             if v < cut {
                 self.warned = true;
                 self.diags.push(

@@ -1,0 +1,20 @@
+{
+ "note": "series L and parallel C of a resistor",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1000.0,
+   "fstop": 1000000000.0,
+   "ppd": 20
+  },
+  {
+   "type": "tran",
+   "stop": 5e-06,
+   "maxStep": 1e-08
+  }
+ ]
+}

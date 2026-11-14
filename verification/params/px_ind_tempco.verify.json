@@ -1,0 +1,17 @@
+{
+ "note": "L TC1 TC2 TEMP",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 2e-05,
+   "maxStep": 1e-08
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 100,
+   "fstop": 1000000.0,
+   "ppd": 20
+  }
+ ]
+}

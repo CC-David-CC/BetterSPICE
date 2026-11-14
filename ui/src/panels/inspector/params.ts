@@ -2,6 +2,8 @@
 import { DEV_PARAMS, engineDefault } from './devparams';
 import { EXT_PARAMS } from './ext-params';
 import { XFMR_PARAMS } from './xfmr-params';
+import type { CurveSpec } from './curve';
+import { RES_EXTRA, CAP_EXTRA, IND_EXTRA } from './passive-params';
 export interface ParamDef {
   key: string; label: string; unit?: string; def: number | string; main?: boolean; min?: number; max?: number; options?: string[]; note?: string; text?: boolean;
   /** optional presentation hints (inspector/paramHints.ts fills them for the common types when absent): the heading in
@@ -13,6 +15,8 @@ export interface ParamDef {
   /** only for parts whose model reads it (a variant, a regulator kind, a MOSFET level); other names the engine accepts
    *  for the key (`cj0` for `cjo`); `canon`: the documented key when paramDefs shows the alias a part carries */
   when?: (part: { type: string; variant?: string; p?: Record<string, unknown> }) => boolean; aliases?: string[]; canon?: string;
+  /** a curve parameter (an array of [x, y] pairs in SI units): the shared curve editor (CurveEditor.tsx) draws it in place of a number field */
+  curve?: CurveSpec;
 }
 export interface ParamLimit { gt?: number; ge?: number; le?: number; int?: boolean }
 
@@ -48,11 +52,11 @@ export const PARAMS: Record<string, ParamDef[]> = {
     { key: 'pinout', label: 'Pins', def: '1:l 2:l 3:r 4:r', text: true, note: 'One entry per pin, name:side, side l, r, t or b, e.g. VCC:t GND:b IN:l OUT:r. The symbol redraws with these pins. Assign model gives the pins of a vendor .subckt.' },
     { key: 'title', label: 'Title on the symbol', def: 'X', text: true },
   ],
-  res: [P('r', 'Resistance', 'Ω', 1000, { main: true, min: 0.1, max: 1e7 }), ...TOL(1)],
+  res: [P('r', 'Resistance', 'Ω', 1000, { main: true, min: 0.1, max: 1e7 }), ...TOL(1), ...RES_EXTRA],
   // ic: the value at t = 0 (set on any capacitor or inductor, the circuit starts from these instead of the operating
   // point); unset is not 0: it means "from the operating point"
-  cap: [P('c', 'Capacitance', 'F', 1e-6, { main: true, min: 1e-12, max: 1 }), P('esr', 'ESR', 'Ω', 0), P('ic', 'Initial voltage', 'V', 0, IC_UNSET), ...TOL(10)],
-  ind: [P('l', 'Inductance', 'H', 1e-3, { main: true, min: 1e-9, max: 10 }), P('dcr', 'Winding resistance', 'Ω', 0), P('ic', 'Initial current', 'A', 0, IC_UNSET), ...TOL(20)],
+  cap: [P('c', 'Capacitance', 'F', 1e-6, { main: true, min: 1e-12, max: 1 }), P('esr', 'ESR', 'Ω', 0), P('ic', 'Initial voltage', 'V', 0, IC_UNSET), ...TOL(10), ...CAP_EXTRA],
+  ind: [P('l', 'Inductance', 'H', 1e-3, { main: true, min: 1e-9, max: 10 }), P('dcr', 'Winding resistance', 'Ω', 0), P('ic', 'Initial current', 'A', 0, IC_UNSET), ...TOL(20), ...IND_EXTRA],
   pot: [P('r', 'Total resistance', 'Ω', 10000, { min: 10, max: 1e7 }), P('pos', 'Wiper position', '', 0.5, { main: true, min: 0, max: 1 }), P('r_end', 'End resistance', 'Ω', 50, { note: 'Left at each end of the track (default 0.5 % of the total).' })],
   xfmr: [P('lp', 'Primary inductance', 'H', 1e-3), P('ratio', 'Turns ratio', '', 1, { main: true, min: 0.01, max: 100 }), P('k', 'Coupling', '', 0.999)],
   switch: [P('closed', 'Closed', '', 1, { options: ['0', '1'], note: 'Click the switch on the canvas to toggle it.' }), P('ron', 'On resistance', 'Ω', 0.01), P('roff', 'Off resistance', 'Ω', 1e9)],
@@ -112,7 +116,7 @@ export function typeKeys(type: string): Set<string> {
 
 /** Basic tier: the 2-4 most important fields per type (and variant), shown in the inspector. */
 const BASIC: Record<string, string[]> = {
-  res: ['r', 'tol'], cap: ['c', 'esr', 'tol'], ind: ['l', 'dcr', 'tol'], pot: ['r', 'pos'], xfmr: ['ratio', 'lp'], xfmr_wdg: XFMR_PARAMS.map(d => d.key), switch: ['closed', 'ron'], vswitch: ['von', 'voff', 'ron'],
+  res: ['r', 'tol'], cap: ['c', 'esr', 'tol', 'cbias'], ind: ['l', 'dcr', 'tol', 'lisat'], pot: ['r', 'pos'], xfmr: ['ratio', 'lp'], xfmr_wdg: XFMR_PARAMS.map(d => d.key), switch: ['closed', 'ron'], vswitch: ['von', 'voff', 'ron'],
   fuse: ['irated', 'itrip', 'r'], 'fuse:thermal': ['t_open', 't_amb', 'r'], 'fuse:thermostat': ['t_open', 't_close', 't_amb', 'rth'], vdc: ['v'], vsin: ['amp', 'freq', 'offset'], vpulse: ['v1', 'v2', 'period', 'width'], idc: ['i'], battery: ['v', 'r', 'capacity_ah'],
   diode: ['n', 'bv', 'rs', 'cj0'], 'diode:zener': ['bv', 'rs', 'ibv'], 'diode:schottky': ['is', 'n', 'bv'], led: ['color', 'rs'],
   npn: ['bf', 'vaf'], pnp: ['bf', 'vaf'], nmos: ['vto', 'kp', 'lambda'], pmos: ['vto', 'kp', 'lambda'], njf: ['vto', 'beta'], pjf: ['vto', 'beta'],

@@ -9,6 +9,7 @@ const BY_KEY: Record<string, string> = {
   freq: 'Timing', period: 'Timing', width: 'Timing', duty: 'Timing', phase: 'Timing', delay: 'Timing', td: 'Timing', fs: 'Timing',
   rise: 'Edges', fall: 'Edges', tr: 'Edges', tf: 'Edges',
   tol: 'Tolerance', tolDist: 'Tolerance',
+  theta: 'Timing', rs: 'Output', rp: 'Output', ac_mag: 'Small signal', ac_phase: 'Small signal',
 };
 
 /** Per type (and "type:variant"): key -> heading. A key mapped to '' has no heading of its own (it joins the one above). */

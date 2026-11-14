@@ -58,18 +58,55 @@ export const batR = (variant?: string) => (variant === 'coin' ? 15 : 0.05);
  *  `v` (default 3.7 V); with one, `v` (when set) pins it, else cells x the chemistry curve at `soc`. */
 export function batteryVoc(variant: string | undefined, p: Record<string, any> = {}): { v: number; curve: boolean } {
   if (variant === undefined || p.v !== undefined && p.v !== null && p.v !== '') return { v: num(p.v, 3.7), curve: false };
+  // the part's own open-circuit curve [[soc, volts per cell]] replaces the chemistry table (board.rs Battery `ocv`)
+  const own: [number, number][] = Array.isArray(p.ocv) ? p.ocv.filter((q: any) => Array.isArray(q) && isFinite(Number(q[0])) && isFinite(Number(q[1]))).map((q: any) => [Number(q[0]), Number(q[1])] as [number, number]).sort((a: [number, number], b: [number, number]) => a[0] - b[0]) : [];
+  if (own.length) {
+    const s = Math.min(1, Math.max(0, num(p.soc, 0.8)));
+    let y = own[0][1];
+    if (s >= own[own.length - 1][0]) y = own[own.length - 1][1];
+    else if (s > own[0][0]) { let k = 1; while (own[k][0] < s) k++; y = own[k - 1][1] + (s - own[k - 1][0]) / (own[k][0] - own[k - 1][0]) * (own[k][1] - own[k - 1][1]); }
+    return { v: num(p.cells, batCells(variant)) * y, curve: true };
+  }
   const t = BAT_OCV[variant] ?? BAT_OCV.liion;
   const x = Math.min(1, Math.max(0, num(p.soc, 0.8))) * 10, k = Math.min(9, Math.floor(x)), f = x - k;
   return { v: num(p.cells, batCells(variant)) * (t[k] + f * (t[k + 1] - t[k])), curve: true };
 }
 
+/** SPICE EXP / SFFM / AM of a sine source (`wave` key; crates/bs-engine/src/devices/sources.rs Wave::Exp, Sffm, Am) */
+export function otherWaveAt(wave: string, p: Record<string, any>, t: number, current = false): number {
+  if (wave === 'exp') {
+    const v1 = num(p.v1, 0), v2 = num(p.v2, current ? 1e-3 : 5), td1 = Math.max(0, num(p.td1, 0)), tau1 = Math.max(1e-15, num(p.tau1, 1e-3));
+    const td2 = Math.max(td1, num(p.td2, td1 + 1e-3)), tau2 = Math.max(1e-15, num(p.tau2, 1e-3));
+    if (t <= td1) return v1;
+    const up = (v2 - v1) * (1 - Math.exp(-(t - td1) / tau1));
+    return t <= td2 ? v1 + up : v1 + up + (v1 - v2) * (1 - Math.exp(-(t - td2) / tau2));
+  }
+  if (wave === 'sffm') {
+    return num(p.offset, 0) + num(p.amp, current ? 1e-3 : 5) * Math.sin(2 * Math.PI * num(p.freq, 1e3) * t + num(p.mdi, 5) * Math.sin(2 * Math.PI * num(p.fs, 100) * t));
+  }
+  const td = Math.max(0, num(p.delay, 0));
+  if (t <= td) return 0;
+  const u = t - td;
+  return num(p.amp, current ? 1e-3 : 5) * (num(p.oc, 0) + Math.sin(2 * Math.PI * num(p.fm, 100) * u)) * Math.sin(2 * Math.PI * num(p.freq, 1e3) * u);
+}
+function otherWave(wave: string, unit: string, p: Record<string, any>): SourceWave {
+  const cur = unit === 'A';
+  const fmax = Math.max(num(p.freq, 1e3), num(wave === 'sffm' ? p.fs : p.fm, 100));
+  const span = wave === 'exp' ? Math.max(num(p.td2, num(p.td1, 0) + 1e-3), 0) + 4 * Math.max(num(p.tau2, 1e-3), num(p.tau1, 1e-3)) : 2 / Math.max(wave === 'sffm' ? num(p.fs, 100) : num(p.fm, 100), 1e-9);
+  const n = Math.min(4000, Math.max(400, Math.ceil(span * fmax * 20)));
+  const pts: [number, number][] = [];
+  for (let k = 0; k <= n; k++) { const t = (span * k) / n; pts.push([t, otherWaveAt(wave, p, t, cur)]); }
+  return { kind: 'pwl', unit, pts, td: 0 };
+}
+
 export function sourceWave(type: string, variant: string | undefined, p: Record<string, any> = {}): SourceWave | null {
+  if ((type === 'vsin' || type === 'isin') && (p.wave === 'exp' || p.wave === 'sffm' || p.wave === 'am')) return otherWave(p.wave, type === 'vsin' ? 'V' : 'A', p);
   switch (type) {
     case 'vdc': return { kind: 'dc', v: num(p.v, 5), unit: 'V' };
     case 'battery': return { kind: 'dc', v: batteryVoc(variant, p).v, unit: 'V' };
     case 'idc': return { kind: 'dc', v: num(p.i, 1e-3), unit: 'A' };
-    case 'vsin': return { kind: 'shape', unit: 'V', sh: { kind: 'sin', amp: num(p.amp, 5), freq: num(p.freq, 50), offset: num(p.offset, 0), phase: num(p.phase, 0), delay: Math.max(0, num(p.delay, 0)) } };
-    case 'isin': return { kind: 'shape', unit: 'A', sh: { kind: 'sin', amp: num(p.amp, 1e-3), freq: num(p.freq, 50), offset: num(p.offset, 0), phase: num(p.phase, 0), delay: Math.max(0, num(p.delay, 0)) } };
+    case 'vsin': return { kind: 'shape', unit: 'V', sh: { kind: 'sin', amp: num(p.amp, 5), freq: num(p.freq, 50), offset: num(p.offset, 0), phase: num(p.phase, 0), delay: Math.max(0, num(p.delay, 0)), theta: num(p.theta, 0) } };
+    case 'isin': return { kind: 'shape', unit: 'A', sh: { kind: 'sin', amp: num(p.amp, 1e-3), freq: num(p.freq, 50), offset: num(p.offset, 0), phase: num(p.phase, 0), delay: Math.max(0, num(p.delay, 0)), theta: num(p.theta, 0) } };
     case 'vpulse': {
       const period = Math.max(1e-15, num(p.period, 1e-5));
       return { kind: 'shape', unit: 'V', sh: { kind: 'pulse', v1: num(p.v1, 0), v2: num(p.v2, 5), delay: Math.max(0, num(p.delay, 0)), rise: Math.max(1e-12, num(p.rise, 1e-9)), fall: Math.max(1e-12, num(p.fall, 1e-9)), width: Math.max(0, num(p.width, 5e-6)), period } };

@@ -1,0 +1,15 @@
+{
+ "note": "ISR with NR 50",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": -20,
+   "stop": 0.5,
+   "step": 0.5
+  }
+ ]
+}

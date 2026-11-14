@@ -1,0 +1,15 @@
+{
+ "note": "small-signal C at the bias",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1,
+   "fstop": 10000.0,
+   "ppd": 20
+  }
+ ]
+}

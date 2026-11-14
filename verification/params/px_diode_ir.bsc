@@ -1,0 +1,73 @@
+{
+ "bsc": 1,
+ "name": "Diode reverse leakage",
+ "category": "Verification",
+ "description": "10 V reverse through 1 k into a diode with Ir 1 uA at 10 V.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "v": -10
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "D1",
+   "type": "diode",
+   "pins": [
+    [
+     12,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "ir": 1e-06,
+    "vf": 0.7
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

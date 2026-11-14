@@ -1,0 +1,76 @@
+{
+ "bsc": 1,
+ "name": "Inductor self-resonance",
+ "category": "Verification",
+ "description": "L1 10 uH with SRF 20 MHz and 5 k parallel resistance, driven through 50 ohm.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "amp": 1,
+    "freq": 1000000.0
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "r": 50
+   }
+  },
+  {
+   "id": "L1",
+   "type": "ind",
+   "pins": [
+    [
+     12,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "l": 1e-05,
+    "srf": 20000000.0,
+    "rp": 5000,
+    "dcr": 0.2
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

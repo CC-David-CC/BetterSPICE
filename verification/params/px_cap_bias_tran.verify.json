@@ -1,0 +1,10 @@
+{
+ "note": "charge q(v) = c * integral of the ratio",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.06,
+   "maxStep": 1e-05
+  }
+ ]
+}

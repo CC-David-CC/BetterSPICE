@@ -5,6 +5,7 @@ use crate::device::Device;
 use crate::diag::{codes, Diag};
 
 pub mod blocks;
+pub mod curve;
 #[cfg(feature = "script")]
 pub mod ctrl;
 pub mod ext;
@@ -15,11 +16,26 @@ pub mod liveguard;
 pub mod logic;
 pub mod mixed;
 pub mod passive;
+pub mod passive_x;
 pub mod semi;
 pub mod sources;
 pub mod subckt;
 pub mod wireseg;
 pub mod xfmr_wdg;
+
+/// True for parts whose stamps never depend on the solution: the kind is linear and the part sets none of the
+/// nonlinear extras of passive_x.rs (a resistor's voltage coefficient, a capacitor's bias curve, an inductor's saturation).
+pub fn part_is_linear(p: &Part) -> bool {
+    is_linear(&p.kind)
+        && match p.kind.as_str() {
+            "res" => !passive_x::res_nonlinear(p),
+            "cap" => !passive_x::cap_nonlinear(p),
+            "ind" => !passive_x::ind_nonlinear(p),
+            "vcvs" => sources::out_limits(p, "vmin", "vmax").is_none(),
+            "vccs" => sources::out_limits(p, "imin", "imax").is_none(),
+            _ => true,
+        }
+}
 
 /// True for parts whose stamps never depend on the solution.
 pub fn is_linear(kind: &str) -> bool {
@@ -140,9 +156,12 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
     Ok(match p.kind.as_str() {
         "gnd" if p.has("_iso") => Box::new(passive::IsoGnd::new(p)),
         "gnd" => Box::new(passive::Gnd),
+        "res" if passive_x::res_wants(p) => Box::new(passive_x::ResX::new(p)),
         "res" => Box::new(passive::Res::new(p)),
         "pot" => Box::new(passive::Pot::new(p)),
+        "cap" if passive_x::cap_wants(p) => Box::new(passive_x::CapX::new(p)),
         "cap" => Box::new(passive::Cap::new(p)),
+        "ind" if passive_x::ind_wants(p) => Box::new(passive_x::IndX::new(p)),
         "ind" => Box::new(passive::Ind::new(p)),
         "wireseg" => Box::new(wireseg::WireSeg::new(p)?),
         "xfmr" => Box::new(passive::Xfmr::new(p)),

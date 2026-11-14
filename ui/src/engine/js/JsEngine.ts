@@ -1,9 +1,10 @@
 // JsEngine: TypeScript live engine (port and extension of the design mockup Sim).
 // Dense MNA, backward Euler, Newton with junction limiting, step halving, exact diagnostics.
+import { withPowerSources, powerConflicts, formatFlagVoltage } from '../powerSource';
 import type { AdvanceReport, BscDoc, Diag, Frame, LiveEngine, Pt } from '../types';
 import { pkey, gndDomain } from '../types';
 import { buildTopology, describeNet, type Topology } from '../topology';
-import { DEVICES, IsoGnd, VSRC_TYPES, ISRC_TYPES, dcGroups, type Ctx, type Dev } from './devices';
+import { DEVICES, IsoGnd, VSRC_TYPES, ISRC_TYPES, dcGroups, type Ctx, type Dev, PASSIVE_STRUCT_KEYS, PASSIVE_TYPES } from './devices';
 import { Lu } from './solver';
 
 // as bs-engine's gmin: 1 nS from every node to ground leaked as much as an isolated ground's 1 GΩ barrier, once per
@@ -66,13 +67,19 @@ export class JsEngine implements LiveEngine {
   setDt(dt: number) { if (dt > 0) this._dt = dt; }
   runnable() { return this.ok; }
 
-  private build(doc: BscDoc, prev: { pointV: Map<string, number>; state: Map<string, any> } | null): Diag[] {
+  private build(doc0: BscDoc, prev: { pointV: Map<string, number>; state: Map<string, any> } | null): Diag[] {
+    // a power flag with a voltage is a source to ground (powerSource.ts): this engine builds from the document with them added
+    const doc = withPowerSources(doc0);
     this.doc = doc;
     this._dt = doc.sim && doc.sim.dt && doc.sim.dt > 0 ? doc.sim.dt : 20e-6;
     this.trap = (doc.sim as any)?.method !== 'be';
     const topo = this.topo = buildTopology(doc);
     const diags: Diag[] = [];
     const parts = doc.parts;
+    for (const c of powerConflicts(doc0)) {
+      diags.push(diag('E_PARAM', `The power flags of net ${c.net} give it two voltages: ${formatFlagVoltage(c.a.v)} at (${c.a.at[0]}, ${c.a.at[1]}) and ${formatFlagVoltage(c.b.v)} at (${c.b.at[0]}, ${c.b.at[1]}).`,
+        `Give every flag of ${c.net} the same voltage, or rename one of them.`, [], [c.a.at, c.b.at]));
+    }
 
     // devices
     this.devs = [];
@@ -234,6 +241,9 @@ export class JsEngine implements LiveEngine {
     this.doc = { ...this.doc, parts: this.doc.parts.map((p, i) => (i === idx ? newPart : p)) };
     // an isolated ground's r_iso / c_iso are its domain's, carried by the domain's first symbol: rebuild (state kept)
     if (part.type === 'gnd') return this.edit(this.doc).find(x => x.severity === 'error') ?? null;
+    // a datasheet key of a resistor, capacitor or inductor can switch its model or add nodes and branches: rebuild too
+    if ((part.type === 'vcvs' || part.type === 'vccs') && ['vmin', 'vmax', 'imin', 'imax'].includes(key)) return this.edit(this.doc).find(x => x.severity === 'error') ?? null;
+    if (PASSIVE_TYPES.has(part.type) && PASSIVE_STRUCT_KEYS.has(key)) return this.edit(this.doc).find(x => x.severity === 'error') ?? null;
     if (!d) return null;
     d.part = newPart;
     const errs = d.init();

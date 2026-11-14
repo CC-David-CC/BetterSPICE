@@ -1,0 +1,58 @@
+{
+ "bsc": 1,
+ "name": "LED Vf at test current",
+ "category": "Verification",
+ "description": "20 mA into a green LED given by Vf 2.1 V at 20 mA with N 2.2 and RS 3.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "I1",
+   "type": "idc",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "i": 0.02
+   }
+  },
+  {
+   "id": "D1",
+   "type": "led",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "vf": 2.1,
+    "n": 2.2,
+    "rs": 3,
+    "color": "green"
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

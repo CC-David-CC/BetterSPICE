@@ -19,6 +19,7 @@ use crate::math::CrMath as _;
 use crate::circuit::Part;
 
 mod bjt;
+mod datasheet;
 mod diode;
 mod jfet;
 mod mos;
@@ -45,7 +46,7 @@ pub fn mosfet(p: &Part) -> Box<dyn Device> {
 }
 
 use crate::device::Device;
-use crate::engine::{LoadCtx, Setup, States};
+use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 use crate::num::VT;
 
 pub(crate) const E: f64 = std::f64::consts::E;
@@ -85,7 +86,10 @@ impl Pr {
             }
             kv.push((k.to_ascii_lowercase(), v));
         }
-        Pr { kv }
+        let mut pr = Pr { kv };
+        // datasheet figures (an LED's Vf at a test current, a MOSFET's Rds(on)) that set parameters not given
+        datasheet::solve(p, &mut pr);
+        pr
     }
     /// First of `keys` that is given (ngspice aliases share one parameter).
     pub fn get(&self, keys: &[&str]) -> Option<f64> {
@@ -110,6 +114,45 @@ pub struct Igbt {
     dio: Diode,
     mid: usize,
     n: [usize; 3],
+    /// co-packed freewheel diode, emitter to collector (`fwd` = 1)
+    dfwd: Option<Diode>,
+    /// current tail at turn-off (`tf` > 0)
+    tail: Option<Tail>,
+    /// collector-emitter capacitance from the datasheet Coes (F) and its integration state
+    cce: Option<(crate::device::Cap2, f64)>,
+}
+
+/// The tail of an IGBT: the channel current low-passed with time constant `tf` (the minority charge of the wide base);
+/// when the channel turns off the filtered current is still there and `frac` of what is left over the channel current keeps
+/// flowing collector to emitter. Explicit in the accepted history (one step late), so `load` stays a pure function.
+struct Tail {
+    tf: f64,
+    frac: f64,
+    s: f64,
+    i_prev: f64,
+    t_prev: f64,
+    g: crate::device::G2,
+    last: f64,
+}
+impl Tail {
+    /// the tail current at time t when the channel carries `i` at the end of the step (`s` is the filtered current of the
+    /// last accepted point, which decays towards `i` with `tf`)
+    fn now(&self, t: f64, i: f64) -> f64 {
+        let dt = (t - self.t_prev).max(0.0);
+        self.frac * ((self.s - i) * (-dt / self.tf).cr_exp()).max(0.0)
+    }
+}
+
+/// The co-packed diode of an IGBT (`fwd` = 1): IS from its Vf at If (`fwd_vf` 1.5 V, `fwd_if` 1 A) with N 1.2 (`fwd_n`),
+/// series `fwd_rs` (0.01 ohm) and transit time `fwd_tt` (0, the reverse recovery).
+pub fn igbt_fwd_diode(p: &Part) -> Option<DiodeModel> {
+    if p.num("fwd", 0.0) == 0.0 {
+        return None;
+    }
+    let (vf, it, rs, n) = (p.num("fwd_vf", 1.5), p.num("fwd_if", 1.0), p.num("fwd_rs", 0.01), p.num("fwd_n", 1.2));
+    let vj = (vf - it * rs).max(0.05);
+    let is = it / ((vj / (n * KOQ * REFTEMP)).cr_exp() - 1.0);
+    Some(DiodeModel::simple_rs(is, n, rs, p.num("fwd_tt", 0.0)))
 }
 
 /// The IGBT as the engine builds it (Igbt::new) and the ngspice export writes it: a diode from the collector to an inner
@@ -125,16 +168,49 @@ pub fn igbt_mos_part(p: &Part) -> Part {
             q.p.insert(k.into(), v.clone());
         }
     }
+    // datasheet capacitances at the stated Vce, as fixed values: Cres = Cgd, Cies = Cgs + Cgd, Coes = Cce + Cgd
+    // (the datasheet figures replace cgs / cgd: a placed IGBT carries preset cgs / cgd, which made Cies and Cres do nothing)
+    let (cgs, cgd, _) = igbt_caps(p);
+    let ds = p.num("cies", 0.0) > 0.0 || p.num("cres", 0.0) > 0.0;
+    for (k, v) in [("cgs", cgs), ("cgd", cgd)] {
+        if !p.has(k) || ds {
+            if v > 0.0 {
+                q.p.insert(k.into(), serde_json::json!(v));
+            } else {
+                q.p.remove(k);
+            }
+        }
+    }
     q.p.insert("vto".into(), serde_json::json!(p.num("vth", 5.0)));
     q.p.insert("kp".into(), serde_json::json!(p.num("kp", 1.0)));
     q.p.insert("lambda".into(), serde_json::json!(0.001));
     q
 }
+/// `(cgs, cgd, cce)` of an IGBT: from the datasheet `cies`, `coes`, `cres` when they are given (Cres = Cgd,
+/// Cies = Cgs + Cgd, Coes = Cce + Cgd), else the given `cgs`, `cgd`; `cce` (collector to emitter) is only ever from
+/// `coes`. The datasheet figures win because every placed IGBT carries preset `cgs` / `cgd` (900 pF / 200 pF): with
+/// those winning, Cies 1 nF and Cres 20 pF entered from a datasheet gave Ciss 1.1 nF, Crss 200 pF and no Coss at all.
+pub fn igbt_caps(p: &Part) -> (f64, f64, f64) {
+    let (cres, cies) = (p.num("cres", 0.0), p.num("cies", 0.0));
+    let cgd = if cres > 0.0 { cres } else if p.has("cgd") { p.num("cgd", 0.0) } else { 0.0 };
+    let cgs = if cies > 0.0 { (cies - cgd).max(0.0) } else if p.has("cgs") { p.num("cgs", 0.0) } else { 0.0 };
+    let cce = (p.num("coes", 0.0) - cgd).max(0.0);
+    (cgs, cgd, cce)
+}
+
 /// The collector diode of the IGBT (see igbt_mos_part): IS 1 pA, n from vce_sat (about 0.7 V at 1 A).
 pub fn igbt_diode(p: &Part) -> DiodeModel {
     let vce = p.num("vce_sat", 1.5).max(0.3);
-    let n = (vce * 0.6 / (VT * (1.0f64 / 1e-12).cr_ln())).max(0.5);
-    DiodeModel::simple(1e-12, n)
+    let (rce, ic) = (p.num("rce", 0.0), p.num("ic_vce", 1.0));
+    if rce == 0.0 && ic == 1.0 {
+        let n = (vce * 0.6 / (VT * (1.0f64 / 1e-12).cr_ln())).max(0.5);
+        return DiodeModel::simple(1e-12, n);
+    }
+    // on-state slope: Vce(sat) is given at the collector current `ic_vce`, `rce` of it is a series resistance, and the
+    // rest sets the knee at that current as before (0.6 of it across the diode)
+    let ic = ic.max(1e-9);
+    let n = ((vce - ic * rce).max(0.2) * 0.6 / (VT * (ic / 1e-12).cr_ln())).max(0.5);
+    DiodeModel::simple_rs(1e-12, n, rce.max(0.0), 0.0)
 }
 
 impl Igbt {
@@ -142,7 +218,11 @@ impl Igbt {
         let q = igbt_mos_part(p);
         let mos = Mos::new(&q);
         let dio = Diode::with_model(p.nets[0], p.nets[0], igbt_diode(p), false);
-        Igbt { mos, dio, mid: 0, n: [p.nets[0], p.nets[1], p.nets[2]] }
+        let dfwd = igbt_fwd_diode(p).map(|m| Diode::with_model(p.nets[2], p.nets[0], m, false));
+        let tf = p.num("tf", 0.0);
+        let tail = (tf > 0.0).then(|| Tail { tf, frac: p.num("tail_frac", 0.2).clamp(0.0, 1.0), s: 0.0, i_prev: 0.0, t_prev: 0.0, g: Default::default(), last: 0.0 });
+        let cce = Some(igbt_caps(p).2).filter(|c| *c > 0.0).map(|c| (Default::default(), c));
+        Igbt { mos, dio, mid: 0, n: [p.nets[0], p.nets[1], p.nets[2]], dfwd, tail, cce }
     }
 }
 impl Device for Igbt {
@@ -152,13 +232,45 @@ impl Device for Igbt {
         self.dio.setup(s);
         self.mos.set_nodes([self.mid, self.n[1], self.n[2], self.n[2]]);
         self.mos.setup(s);
+        if let Some(d) = self.dfwd.as_mut() {
+            d.set_nodes(self.n[2], self.n[0]);
+            d.setup(s);
+        }
+        if let Some(t) = self.tail.as_mut() {
+            t.g = crate::device::G2::new(s, self.n[0], self.n[2]);
+        }
+        if let Some((c, _)) = self.cce.as_mut() {
+            *c = crate::device::Cap2::new(s, self.n[0], self.n[2]);
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         self.dio.load(cx);
         self.mos.load(cx);
+        if let Some(d) = self.dfwd.as_mut() {
+            d.load(cx);
+        }
+        if let Some((c, v)) = self.cce.as_ref() {
+            c.load(cx, *v);
+        }
+        if let Some(t) = self.tail.as_mut() {
+            t.last = if cx.dc() { 0.0 } else { t.now(cx.t, self.mos.drain_current(cx.x)) };
+            if t.last != 0.0 {
+                t.g.current(cx, t.last);
+            }
+        }
     }
     fn converged(&self, x: &[f64]) -> bool {
-        self.dio.converged(x) && self.mos.converged(x)
+        self.dio.converged(x) && self.mos.converged(x) && self.dfwd.as_ref().is_none_or(|d| d.converged(x))
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        if let Some(t) = self.tail.as_mut() {
+            let i = self.mos.drain_current(a.x);
+            let dt = a.t - t.t_prev;
+            t.s = if a.dc || dt <= 0.0 { i } else { i + (t.s - i) * (-dt / t.tf).cr_exp() };
+            t.i_prev = i;
+            t.t_prev = a.t;
+        }
+        false
     }
     fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
         let mut o = [0.0; 4];
@@ -168,5 +280,20 @@ impl Device for Igbt {
         out[0] = od[0];
         out[1] = o[1];
         out[2] = o[2];
+        if let Some(d) = self.dfwd.as_ref() {
+            let mut of = [0.0; 2];
+            d.pin_currents(x, st, &mut of);
+            out[2] += of[0];
+            out[0] += of[1];
+        }
+        if let Some(t) = self.tail.as_ref() {
+            out[0] += t.last;
+            out[2] -= t.last;
+        }
+        if let Some((c, _)) = self.cce.as_ref() {
+            let i = c.current(st);
+            out[0] += i;
+            out[2] -= i;
+        }
     }
 }

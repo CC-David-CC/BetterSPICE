@@ -15,8 +15,15 @@ pub enum Wave {
     Dc(f64),
     /// `offset + amp sin(2π freq (t - delay) + phase)` from `delay` on; before it the value at `delay` (no jump; a
     /// negative delay is a plain time shift)
-    Sin { amp: f64, freq: f64, offset: f64, phase: f64, delay: f64 },
+    /// `theta` (1/s): damping, the SPICE SIN `theta`: the amplitude is multiplied by exp(-theta (t - delay)); 0 = none
+    Sin { amp: f64, freq: f64, offset: f64, phase: f64, delay: f64, theta: f64 },
     Pulse { v1: f64, v2: f64, delay: f64, rise: f64, fall: f64, width: f64, period: f64 },
+    /// SPICE EXP(v1 v2 td1 tau1 td2 tau2): v1 until td1, then rises towards v2 with tau1, from td2 falls back towards v1 with tau2
+    Exp { v1: f64, v2: f64, td1: f64, tau1: f64, td2: f64, tau2: f64 },
+    /// SPICE SFFM(vo va fc mdi fs): vo + va sin(2 pi fc t + mdi sin(2 pi fs t)), from t = 0 (SPICE has no delay here)
+    Sffm { vo: f64, va: f64, fc: f64, mdi: f64, fs: f64 },
+    /// SPICE AM(va oc fm fc td): va (oc + sin(2 pi fm (t - td))) sin(2 pi fc (t - td)) from td, 0 before
+    Am { va: f64, oc: f64, fm: f64, fc: f64, td: f64 },
     /// points (time order), time offset `td` (the list starts td later) and the repeat time `rep` (SPICE `r=`:
     /// after the last point the section from `rep` to the last point repeats forever; None = play once)
     Pwl { pts: Vec<(f64, f64)>, td: f64, rep: Option<f64> },
@@ -34,12 +41,32 @@ impl Wave {
         match p.kind.as_str() {
             "vdc" | "battery" => Wave::Dc(p.num("v", if p.kind == "battery" { 3.7 } else { 5.0 })),
             "idc" => Wave::Dc(p.num("i", 1e-3)),
+            "vsin" | "isin" if matches!(p.str("wave"), Some("exp" | "sffm" | "am")) => {
+                let cur = p.kind == "isin";
+                let amp = p.num("amp", if cur { 1e-3 } else { 5.0 });
+                match p.str("wave") {
+                    Some("exp") => {
+                        let td1 = p.num("td1", 0.0).max(0.0);
+                        Wave::Exp {
+                            v1: p.num("v1", 0.0),
+                            v2: p.num("v2", if cur { 1e-3 } else { 5.0 }),
+                            td1,
+                            tau1: p.num("tau1", 1e-3).max(1e-15),
+                            td2: p.num("td2", td1 + 1e-3).max(td1),
+                            tau2: p.num("tau2", 1e-3).max(1e-15),
+                        }
+                    }
+                    Some("sffm") => Wave::Sffm { vo: p.num("offset", 0.0), va: amp, fc: p.num("freq", 1e3), mdi: p.num("mdi", 5.0), fs: p.num("fs", 100.0) },
+                    _ => Wave::Am { va: amp, oc: p.num("oc", 0.0), fm: p.num("fm", 100.0), fc: p.num("freq", 1e3), td: p.num("delay", 0.0).max(0.0) },
+                }
+            }
             "vsin" | "isin" => Wave::Sin {
                 amp: p.num("amp", if p.kind == "vsin" { 5.0 } else { 1e-3 }),
                 freq: p.num("freq", 50.0),
                 offset: p.num("offset", 0.0),
                 phase: p.num("phase", 0.0),
                 delay: p.num("delay", 0.0).max(0.0),
+                theta: p.num("theta", 0.0),
             },
             "vpulse" => {
                 let period = p.num("period", 1e-5).max(1e-15);
@@ -117,7 +144,7 @@ impl Wave {
         match wave.as_str() {
             // starts at the beginning of its period (the mid level, rising) at `shift`, like the other waves: a start
             // delay holds the mid level until then
-            "sine" | "sin" => Wave::Sin { amp: pp / 2.0, freq, offset: mid, phase: 0.0, delay: shift },
+            "sine" | "sin" => Wave::Sin { amp: pp / 2.0, freq, offset: mid, phase: 0.0, delay: shift, theta: 0.0 },
             "triangle" | "tri" => {
                 let rise = (duty * period).clampf(period * 1e-6, period * (1.0 - 1e-6));
                 Wave::Pulse { v1: lo, v2: hi, delay: shift, rise, fall: period - rise, width: 0.0, period }
@@ -139,7 +166,33 @@ impl Wave {
     pub fn value(&self, t: f64) -> f64 {
         match self {
             Wave::Dc(v) => *v,
-            Wave::Sin { amp, freq, offset, phase, delay } => offset + amp * (2.0 * PI * freq * (t - delay).max(0.0) + phase * PI / 180.0).cr_sin(),
+            Wave::Sin { amp, freq, offset, phase, delay, theta } => {
+                let s = (2.0 * PI * freq * (t - delay).max(0.0) + phase * PI / 180.0).cr_sin();
+                if *theta == 0.0 {
+                    offset + amp * s
+                } else {
+                    offset + amp * (-theta * (t - delay).max(0.0)).cr_exp() * s
+                }
+            }
+            Wave::Exp { v1, v2, td1, tau1, td2, tau2 } => {
+                if t <= *td1 {
+                    return *v1;
+                }
+                let up = (v2 - v1) * (1.0 - (-(t - td1) / tau1).cr_exp());
+                if t <= *td2 {
+                    v1 + up
+                } else {
+                    v1 + up + (v1 - v2) * (1.0 - (-(t - td2) / tau2).cr_exp())
+                }
+            }
+            Wave::Sffm { vo, va, fc, mdi, fs } => vo + va * (2.0 * PI * fc * t + mdi * (2.0 * PI * fs * t).cr_sin()).cr_sin(),
+            Wave::Am { va, oc, fm, fc, td } => {
+                if t <= *td {
+                    return 0.0;
+                }
+                let u = t - td;
+                va * (oc + (2.0 * PI * fm * u).cr_sin()) * (2.0 * PI * fc * u).cr_sin()
+            }
             Wave::Pulse { v1, v2, delay, rise, fall, width, period } => {
                 if t < *delay {
                     return *v1;
@@ -176,7 +229,7 @@ impl Wave {
     }
 
     pub fn has_breakpoints(&self) -> bool {
-        matches!(self, Wave::Pulse { .. } | Wave::Pwl { .. }) || matches!(self, Wave::Sin { delay, .. } if *delay > 0.0)
+        matches!(self, Wave::Pulse { .. } | Wave::Pwl { .. } | Wave::Exp { .. }) || matches!(self, Wave::Sin { delay, .. } if *delay > 0.0)
     }
 
     pub fn next_breakpoint(&self, t: f64) -> f64 {
@@ -217,6 +270,7 @@ impl Wave {
                 }
             }
             Wave::Sin { delay, .. } if t < *delay => *delay,
+            Wave::Exp { td1, td2, .. } => [*td1, *td2].into_iter().find(|&b| b > t).unwrap_or(f64::INFINITY),
             _ => f64::INFINITY,
         }
     }
@@ -235,6 +289,8 @@ impl Wave {
     pub fn max_step(&self) -> f64 {
         match self {
             Wave::Sin { freq, .. } if *freq > 0.0 => 1.0 / (20.0 * freq),
+            Wave::Sffm { fc, fs, .. } if *fc > 0.0 => 1.0 / (20.0 * fc.max(*fs)),
+            Wave::Am { fc, fm, .. } if *fc > 0.0 => 1.0 / (20.0 * fc.max(*fm)),
             // a period already ends a step at its edges; saying so lets a transient refuse a period of 1e-15 s at once
             Wave::Pulse { period, .. } if *period > 0.0 => *period,
             _ => f64::INFINITY,
@@ -263,7 +319,8 @@ pub struct VSource {
 
 impl VSource {
     pub fn new(p: &Part) -> VSource {
-        let r = if p.kind == "battery" { p.num("r", 0.05) } else { 0.0 };
+        // a battery's internal resistance `r`; any other source: the series resistance `rs` of a real source (0 = ideal)
+        let r = if p.kind == "battery" { p.num("r", 0.05) } else { p.num("rs", 0.0).max(0.0) };
         VSource { a: p.nets[0], b: p.nets[1], wave: Wave::from_part(p), r, br: 0, h: [0; 5] }
     }
 }
@@ -317,9 +374,7 @@ impl Device for VSource {
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         self.wave = Wave::from_part(p);
-        if p.kind == "battery" {
-            self.r = p.num("r", 0.05);
-        }
+        self.r = if p.kind == "battery" { p.num("r", 0.05) } else { p.num("rs", 0.0).max(0.0) };
         Ok(true)
     }
 }
@@ -330,11 +385,18 @@ pub struct ISource {
     b: usize,
     pub wave: Wave,
     t: f64,
+    /// parallel (output) resistance `rp` of a real current source; 0 = ideal
+    rp: f64,
+    g2: G2,
 }
 
 impl ISource {
     pub fn new(p: &Part) -> ISource {
-        ISource { a: p.nets[0], b: p.nets[1], wave: Wave::from_part(p), t: 0.0 }
+        ISource { a: p.nets[0], b: p.nets[1], wave: Wave::from_part(p), t: 0.0, rp: Self::rp_of(p), g2: G2::default() }
+    }
+    fn rp_of(p: &Part) -> f64 {
+        let r = p.num("rp", 0.0);
+        if r.is_finite() && r > 0.0 { r } else { 0.0 }
     }
     fn i(&self, t: f64, f: f64) -> f64 {
         self.wave.value(t) * f
@@ -342,18 +404,32 @@ impl ISource {
 }
 
 impl Device for ISource {
-    fn setup(&mut self, _s: &mut Setup) {}
+    fn setup(&mut self, s: &mut Setup) {
+        if self.rp > 0.0 {
+            self.g2 = G2::new(s, self.a, self.b);
+        }
+    }
     fn load(&mut self, cx: &mut LoadCtx) {
+        if self.rp > 0.0 {
+            self.g2.conductance(cx, 1.0 / self.rp);
+        }
         let i = self.i(cx.t, cx.srcfact);
         // flows out of + into the circuit: injected at a, drawn from b
         cx.rhs[self.a] += i;
         cx.rhs[self.b] -= i;
     }
-    fn pin_currents(&self, _x: &[f64], _st: &States, out: &mut [f64]) {
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         // reported at the last solved time is not known here; use DC value
         let i = self.wave.value(self.t_last());
-        out[0] = -i;
-        out[1] = i;
+        if self.rp > 0.0 {
+            let ig = self.g2.v(x) / self.rp;
+            out[0] = -i + ig;
+            out[1] = i - ig;
+        } else {
+            // (an ideal source: exactly what it always reported, including the sign of a zero)
+            out[0] = -i;
+            out[1] = i;
+        }
     }
     fn has_breakpoints(&self) -> bool {
         self.wave.has_breakpoints()
@@ -373,6 +449,11 @@ impl Device for ISource {
         false
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        let rp = Self::rp_of(p);
+        if (rp > 0.0) != (self.rp > 0.0) {
+            return Ok(false);
+        }
+        self.rp = rp;
         self.wave = Wave::from_part(p);
         Ok(true)
     }
@@ -388,12 +469,22 @@ impl ISource {
 pub struct Vcvs {
     n: [usize; 4],
     gain: f64,
+    /// output limits (`vmin`, `vmax`; ±infinity when not given): the output is limit(gain v(c), vmin, vmax)
+    lim: Option<(f64, f64)>,
     br: usize,
     h: [usize; 6],
 }
+/// `(lo, hi)` of a controlled source's output limit keys, or None when it sets neither.
+pub fn out_limits(p: &Part, lo_key: &str, hi_key: &str) -> Option<(f64, f64)> {
+    if !p.has(lo_key) && !p.has(hi_key) {
+        return None;
+    }
+    let (a, b) = (p.num(lo_key, f64::NEG_INFINITY), p.num(hi_key, f64::INFINITY));
+    Some((a.min(b), a.max(b)))
+}
 impl Vcvs {
     pub fn new(p: &Part) -> Vcvs {
-        Vcvs { n: [p.nets[0], p.nets[1], p.nets[2], p.nets[3]], gain: p.num("gain", 1.0), br: 0, h: [0; 6] }
+        Vcvs { n: [p.nets[0], p.nets[1], p.nets[2], p.nets[3]], gain: p.num("gain", 1.0), lim: out_limits(p, "vmin", "vmax"), br: 0, h: [0; 6] }
     }
 }
 impl Device for Vcvs {
@@ -409,8 +500,16 @@ impl Device for Vcvs {
         m[self.h[1]] -= 1.0;
         m[self.h[2]] += 1.0;
         m[self.h[3]] -= 1.0;
-        m[self.h[4]] -= self.gain;
-        m[self.h[5]] += self.gain;
+        if let Some((lo, hi)) = self.lim {
+            // saturated: the output sits at the limit and no longer follows the control voltage
+            let lin = self.gain * (cx.x[self.n[2]] - cx.x[self.n[3]]);
+            if lin > hi || lin < lo {
+                cx.rhs[self.br] += if lin > hi { hi } else { lo };
+                return;
+            }
+        }
+        cx.m[self.h[4]] -= self.gain;
+        cx.m[self.h[5]] += self.gain;
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         out[0] = x[self.br];
@@ -420,6 +519,7 @@ impl Device for Vcvs {
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         self.gain = p.num("gain", 1.0);
+        self.lim = out_limits(p, "vmin", "vmax");
         Ok(true)
     }
 }
@@ -428,30 +528,51 @@ impl Device for Vcvs {
 pub struct VccsDev {
     n: [usize; 4],
     gm: f64,
+    /// output current limits (`imin`, `imax`)
+    lim: Option<(f64, f64)>,
     v: crate::device::Vccs,
     _g: G2,
 }
 impl VccsDev {
     pub fn new(p: &Part) -> VccsDev {
-        VccsDev { n: [p.nets[0], p.nets[1], p.nets[2], p.nets[3]], gm: p.num("gm", 1e-3), v: Default::default(), _g: G2::default() }
+        VccsDev { n: [p.nets[0], p.nets[1], p.nets[2], p.nets[3]], gm: p.num("gm", 1e-3), lim: out_limits(p, "imin", "imax"), v: Default::default(), _g: G2::default() }
     }
 }
 impl Device for VccsDev {
     fn setup(&mut self, s: &mut Setup) {
         let [a, b, c, d] = self.n;
         self.v = crate::device::Vccs::new(s, a, b, c, d);
+        if self.lim.is_some() {
+            self._g = G2::new(s, a, b);
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
+        if let Some((lo, hi)) = self.lim {
+            let lin = self.gm * (cx.x[self.n[2]] - cx.x[self.n[3]]);
+            if lin > hi || lin < lo {
+                // saturated: a fixed current from + through the part to -
+                self._g.current(cx, if lin > hi { hi } else { lo });
+                return;
+            }
+        }
         self.v.stamp(cx, self.gm);
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
-        let i = self.gm * (x[self.n[2]] - x[self.n[3]]);
+        let mut i = self.gm * (x[self.n[2]] - x[self.n[3]]);
+        if let Some((lo, hi)) = self.lim {
+            i = i.clamp(lo, hi);
+        }
         out[0] = i;
         out[1] = -i;
         out[2] = 0.0;
         out[3] = 0.0;
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        let lim = out_limits(p, "imin", "imax");
+        if lim.is_some() != self.lim.is_some() {
+            return Ok(false);
+        }
+        self.lim = lim;
         self.gm = p.num("gm", 1e-3);
         Ok(true)
     }

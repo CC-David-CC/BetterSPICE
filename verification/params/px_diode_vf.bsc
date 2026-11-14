@@ -1,0 +1,57 @@
+{
+ "bsc": 1,
+ "name": "Diode Vf at test current",
+ "category": "Verification",
+ "description": "10 mA into a diode given by Vf 0.7 V at 10 mA, N 1.1, RS 0.5.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "I1",
+   "type": "idc",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "i": 0.01
+   }
+  },
+  {
+   "id": "D1",
+   "type": "diode",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "vf": 0.7,
+    "n": 1.1,
+    "rs": 0.5
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

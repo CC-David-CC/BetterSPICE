@@ -25,7 +25,7 @@ export function funcWaveOf(p: Record<string, any> | undefined, variant?: string)
 /** Resolved waveform: either a sine or an exact piecewise-linear pulse (like SPICE PULSE). */
 export type FuncShape =
   // a sine runs from `delay` on and holds its starting value before (a negative delay is a plain time shift)
-  | { kind: 'sin'; amp: number; freq: number; offset: number; phase: number; delay: number }
+  | { kind: 'sin'; amp: number; freq: number; offset: number; phase: number; delay: number; theta?: number }
   | { kind: 'pulse'; v1: number; v2: number; delay: number; rise: number; fall: number; width: number; period: number };
 
 export function funcShape(p: Record<string, any> = {}, variant?: string, current = false): FuncShape {
@@ -57,7 +57,8 @@ export function funcShape(p: Record<string, any> = {}, variant?: string, current
 }
 
 export function shapeValue(s: FuncShape, t: number): number {
-  if (s.kind === 'sin') return s.offset + s.amp * Math.sin(2 * Math.PI * s.freq * Math.max(0, t - s.delay) + (s.phase * Math.PI) / 180);
+  // theta: the SPICE SIN damping, amplitude x exp(-theta (t - delay))
+  if (s.kind === 'sin') return s.offset + s.amp * (s.theta ? Math.exp(-s.theta * Math.max(0, t - s.delay)) : 1) * Math.sin(2 * Math.PI * s.freq * Math.max(0, t - s.delay) + (s.phase * Math.PI) / 180);
   if (t < s.delay) return s.v1;
   const u = (t - s.delay) % s.period;
   if (u < s.rise) return s.v1 + ((s.v2 - s.v1) * u) / s.rise;

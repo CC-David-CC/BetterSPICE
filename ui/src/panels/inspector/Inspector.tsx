@@ -38,8 +38,10 @@ import { PartRating } from './PartRating';
 import { FuseBox } from './FuseBox';
 import { kindOf } from '@/editor/rating';
 import { WireFields } from './WireFields';
+import { PowerFlagFields } from './PowerFlagFields';
 import { XfmrEditor, XfmrCalc } from './XfmrEditor';
 import { CmcCurves } from './CmcCurves';
+import { CurveEditor } from './CurveEditor';
 import { mismatchOfPart, mismatchSentence, MARK_TEXT } from '@/panels/library/datasheetMismatch';
 import { DatasheetNote } from '@/panels/library/DatasheetNote';
 import { GateCapsHint } from './GateCapsHint';
@@ -294,7 +296,7 @@ export function Inspector() {
             {part.type === 'xfmr_wdg' && !group && <XfmrEditor part={part} />}
             {part.type === 'wireseg' ? <WireFields part={part} /> : PREVIEW_TYPES.has(part.type) ? <SourceFields part={part} /> : groupFields(shownDefs(tl ?? basicDefs(part.type, part.variant, defs)), d => groupOfKey(part.type, part.variant, d.canon ?? d.key, d.group)).map(g => [
               g.group ? <SubHead key={'h:' + g.group} title={g.group} /> : null,
-              ...g.items.map(d => <Field key={d.key} part={part} d={d} all={group ?? (domParts && d.key !== 'net' ? domParts : undefined)} />)])}
+              ...g.items.map(d => d.curve ? (group ? null : <CurveEditor key={d.key} part={part} keyName={d.key} spec={d.curve} />) : <Field key={d.key} part={part} d={d} all={group ?? (domParts && d.key !== 'net' ? domParts : undefined)} />)])}
             <TlineExtra part={part} />
             {part.type === 'xfmr_wdg' && !group && <XfmrCalc part={part} />}
             {part.type === 'cmc' && !group && <CmcCurves part={part} />}
@@ -372,6 +374,7 @@ function OtherSelection({ ids }: { ids: string[] }) {
   let pt: [number, number] | undefined, title = describeIds(ids), kind = 'Selection';
   const w = parseWireId(first);
   if (w) { pt = [w[0], w[1]]; kind = 'Wire'; }
+  else if (first.startsWith('pw:')) { const m = /@(-?\d+),(-?\d+)$/.exec(first); if (m) pt = [+m[1], +m[2]]; kind = 'Power flag'; }
   else if (first.startsWith('l:')) { const m = /@(-?\d+),(-?\d+)$/.exec(first); if (m) pt = [+m[1], +m[2]]; kind = 'Net label'; }
   const probe = first.startsWith('p:') ? doc.value.probes.find(p => 'p:' + p.label === first) : undefined;
   if (probe) { pt = probe.at; kind = 'Probe'; }
@@ -398,6 +401,7 @@ function OtherSelection({ ids }: { ids: string[] }) {
         <div class="stat"><div class="stat-lab">Grid point</div><div class="stat-fig">{pt ? `${pt[0]}, ${pt[1]}` : '–'}</div></div>
       </div>
       )}
+      {first.startsWith('pw:') && ids.length === 1 && <PowerFlagFields id={first} />}
       {module && (
         <div class="insp-note">
           <b>{module.name}</b> · {(module.pins || []).length} pin{(module.pins || []).length === 1 ? '' : 's'}: {(module.pins || []).filter(p => p.dir === 'in').length} in, {(module.pins || []).filter(p => p.dir === 'out').length} out.

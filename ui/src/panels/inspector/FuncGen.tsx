@@ -5,7 +5,7 @@ import * as C from '@/state/circuit';
 import { eng, engNum, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
 import { FUNC_WAVES, FUNC_LEVELS, funcShape, funcWaveOf, type FuncWave } from '@/engine/funcgen';
-import { sourceWave, wavePoints, batteryVoc, batCells, batR } from '@/engine/sourcewave';
+import { sourceWave, wavePoints, batteryVoc, batCells, batR, BAT_OCV } from '@/engine/sourcewave';
 import { CATALOG } from '@/editor';
 import { ParamSlider, liveStart, livePush, liveEnd } from './ParamSlider';
 import { useState } from 'preact/hooks';
@@ -15,6 +15,8 @@ import { nudge } from './nudge';
 import { hinted } from './paramHints';
 import type { ParamDef } from './params';
 import { PwlEditor } from './PwlEditor';
+import { CurveEditor } from './CurveEditor';
+import type { CurveSpec } from './curve';
 import { paramRefusal } from '@/engine/wasm';
 
 const W = 300, H = 120, PL = 46, PR = 8, PT = 10, PB = 20;
@@ -159,14 +161,30 @@ export function FuncGenFields({ part }: { part: Part }) {
 type Def = [key: string, label: string, unit: string, def: number, scale?: number];
 /** the field that gets a slider by default (otherwise the first) */
 const MAIN_KEY: Record<string, string> = { vpulse: 'v2', vsquare: 'vhi' };
+/** Fields of the other SPICE waveforms of a sine source (`wave` exp | sffm | am): crates/bs-engine/src/devices/sources.rs */
+const WAVE_DEFS: Record<string, (cur: boolean) => Def[]> = {
+  exp: cur => { const u = cur ? 'A' : 'V'; return [['v1', 'Initial value', u, 0], ['v2', 'Pulsed value', u, cur ? 1e-3 : 5], ['td1', 'Rise delay', 's', 0], ['tau1', 'Rise time constant', 's', 1e-3], ['td2', 'Fall delay', 's', 1e-3], ['tau2', 'Fall time constant', 's', 1e-3]]; },
+  sffm: cur => { const u = cur ? 'A' : 'V'; return [['offset', 'DC offset', u, 0], ['amp', 'Amplitude (peak)', u, cur ? 1e-3 : 5], ['freq', 'Carrier frequency', 'Hz', 1e3], ['mdi', 'Modulation index', '', 5], ['fs', 'Signal frequency', 'Hz', 100]]; },
+  am: cur => [['amp', 'Amplitude (peak)', cur ? 'A' : 'V', cur ? 1e-3 : 5], ['oc', 'Offset coefficient', '', 0], ['fm', 'Modulating frequency', 'Hz', 100], ['freq', 'Carrier frequency', 'Hz', 1e3], ['delay', 'Start delay', 's', 0]],
+};
+/** Small-signal drive of the source when it is the one swept in an AC analysis (SPICE AC mag phase) */
+const AC_DEFS = (type: string): Def[] => (type === 'vpwl' ? [] : [['ac_mag', 'AC magnitude', type.startsWith('i') ? 'A' : 'V', 1], ['ac_phase', 'AC phase', '°', 0]]);
+/** The open-circuit voltage of one cell against the state of charge (board.rs Battery `ocv`); empty: the chemistry's table */
+const OCV_CURVE: CurveSpec = {
+  title: 'Open-circuit voltage against charge',
+  hint: 'Volts per cell at each state of charge (the discharge curve of the datasheet). Empty: the chemistry table above, as before.',
+  example: '0  3.0, 50  3.8, 100  4.2',
+  x: { label: 'State of charge', unit: '%', scale: 100 },
+  y: { label: 'Voltage per cell', unit: 'V' },
+};
 const SOURCE_DEFS: Record<string, Def[]> = {
-  vdc: [['v', 'Voltage', 'V', 5]],
-  idc: [['i', 'Current', 'A', 1e-3]],
-  vsin: [['amp', 'Amplitude (peak)', 'V', 5], ['freq', 'Frequency', 'Hz', 50], ['offset', 'DC offset', 'V', 0], ['phase', 'Phase', '°', 0], ['delay', 'Start delay', 's', 0]],
-  isin: [['amp', 'Amplitude (peak)', 'A', 1e-3], ['freq', 'Frequency', 'Hz', 50], ['offset', 'DC offset', 'A', 0], ['phase', 'Phase', '°', 0], ['delay', 'Start delay', 's', 0]],
-  vsquare: [['vlo', 'Low level', 'V', 0], ['vhi', 'High level', 'V', 5], ['freq', 'Frequency', 'Hz', 1e3], ['duty', 'Duty cycle', '%', 0.5, 100], ['rise', 'Rise time', 's', 1e-9], ['fall', 'Fall time', 's', 1e-9], ['delay', 'Start delay', 's', 0]],
+  vdc: [['v', 'Voltage', 'V', 5], ['rs', 'Series resistance', 'Ω', 0]],
+  idc: [['i', 'Current', 'A', 1e-3], ['rp', 'Parallel resistance', 'Ω', 0]],
+  vsin: [['amp', 'Amplitude (peak)', 'V', 5], ['freq', 'Frequency', 'Hz', 50], ['offset', 'DC offset', 'V', 0], ['phase', 'Phase', '°', 0], ['delay', 'Start delay', 's', 0], ['theta', 'Damping', '1/s', 0], ['rs', 'Series resistance', 'Ω', 0]],
+  isin: [['amp', 'Amplitude (peak)', 'A', 1e-3], ['freq', 'Frequency', 'Hz', 50], ['offset', 'DC offset', 'A', 0], ['phase', 'Phase', '°', 0], ['delay', 'Start delay', 's', 0], ['theta', 'Damping', '1/s', 0], ['rp', 'Parallel resistance', 'Ω', 0]],
+  vsquare: [['vlo', 'Low level', 'V', 0], ['vhi', 'High level', 'V', 5], ['freq', 'Frequency', 'Hz', 1e3], ['duty', 'Duty cycle', '%', 0.5, 100], ['rise', 'Rise time', 's', 1e-9], ['fall', 'Fall time', 's', 1e-9], ['delay', 'Start delay', 's', 0], ['rs', 'Series resistance', 'Ω', 0]],
   vpulse: [['v1', 'Low (initial)', 'V', 0], ['v2', 'High (pulsed)', 'V', 5], ['period', 'Period', 's', 1e-5], ['width', 'Pulse width', 's', 5e-6],
-    ['rise', 'Rise time', 's', 1e-9], ['fall', 'Fall time', 's', 1e-9], ['delay', 'Start delay', 's', 0]],
+    ['rise', 'Rise time', 's', 1e-9], ['fall', 'Fall time', 's', 1e-9], ['delay', 'Start delay', 's', 0], ['rs', 'Series resistance', 'Ω', 0]],
 };
 
 /** Battery: the chemistry (variant) sets the open-circuit curve over the state of charge; without one, or with `v`
@@ -188,11 +206,19 @@ function BatteryFields({ part }: { part: Part }) {
       </div>
       <WavePreview part={part} />
       <div class="fg-sum">{voc.curve
-        ? `Open circuit ${eng(voc.v, 'V')}: ${chemName} curve at ${Math.round(Math.min(1, Math.max(0, Number(p.soc ?? 0.8))) * 100)} % charge; it falls as the battery discharges (Live values: soc)`
+        ? `Open circuit ${eng(voc.v, 'V')}: ${Array.isArray(p.ocv) && p.ocv.length ? 'the curve below' : `${chemName} curve`} at ${Math.round(Math.min(1, Math.max(0, Number(p.soc ?? 0.8))) * 100)} % charge. It falls as the battery discharges (Live values: soc)`
         : `Fixed ${eng(voc.v, 'V')}${chem ? ': the charge does not change it' : ''}`}</div>
       {(!chem || !voc.curve) && <Num part={part} k="v" label={chem ? 'Fixed voltage' : 'Voltage'} unit="V" def={3.7} main />}
       {chem && !voc.curve && <button class="linkbtn" onClick={() => setParam(part.id, 'v', undefined)}>Use the {chemName} curve instead</button>}
       {chem && voc.curve && <Num part={part} k="soc" label="Charge at start" unit="%" def={0.8} scale={100} main />}
+      {chem && voc.curve && (
+        <>
+          <CurveEditor part={part} keyName="ocv" spec={OCV_CURVE} />
+          {!Array.isArray(part.p?.ocv) && BAT_OCV[chem ?? 'liion'] && (
+            <button class="linkbtn" title="Copy the chemistry's table into the editor to change it point by point" onClick={() => setParam(part.id, 'ocv', BAT_OCV[chem ?? 'liion'].map((v, k) => [k / 10, v]))}>Start from the {chemName} curve</button>
+          )}
+        </>
+      )}
       {chem && <Num part={part} k="cells" label="Cells in series" unit="" def={batCells(chem)} />}
       {chem && <Num part={part} k="capacity_ah" label="Capacity" unit="Ah" def={2} />}
       <Num part={part} k="r" label="Internal resistance" unit="Ω" def={batR(chem)} />
@@ -210,6 +236,7 @@ function PwlTiming({ part }: { part: Part }) {
   return (
     <>
       <Num part={part} k="td" label="Time offset" unit="s" def={0} />
+      <Num part={part} k="rs" label="Series resistance" unit="Ω" def={0} />
       <label class="insp-check">
         <input type="checkbox" checked={on} disabled={times.length < 2}
           onChange={e => setParam(part.id, 'r', (e.currentTarget as HTMLInputElement).checked ? (times[0] ?? 0) : undefined)} />
@@ -225,12 +252,21 @@ function PwlTiming({ part }: { part: Part }) {
 export function SourceFields({ part }: { part: Part }) {
   if (part.type === 'vfunc' || part.type === 'ifunc') return <FuncGenFields part={part} />;
   if (part.type === 'battery') return <BatteryFields part={part} />;
-  const defs = SOURCE_DEFS[part.type];
+  const wave = part.type === 'vsin' || part.type === 'isin' ? String(part.p?.wave ?? 'sin') : 'sin';
+  const defs = (WAVE_DEFS[wave]?.(part.type === 'isin') ?? SOURCE_DEFS[part.type])?.concat(AC_DEFS(part.type));
   // Levels, Timing and Edges headings (groups.ts: only where there are enough fields to need them)
   const groups = defs ? groupFields(defs, ([k]) => groupOfKey(part.type, part.variant, k)) : [];
   return (
     <div class="fg">
       <WavePreview part={part} />
+      {(part.type === 'vsin' || part.type === 'isin') && (
+        <div class="insp-field wide">
+          <label class="insp-lab" for="f-wave">Waveform</label>
+          <select id="f-wave" class="input" value={wave} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value; setParam(part.id, 'wave', v === 'sin' ? undefined : v); }}>
+            <option value="sin">Sine (SIN)</option><option value="exp">Exponential (EXP)</option><option value="sffm">Frequency modulated (SFFM)</option><option value="am">Amplitude modulated (AM)</option>
+          </select>
+        </div>
+      )}
       {part.type === 'vpwl' ? <><PwlEditor part={part} /><PwlTiming part={part} /></> : groups.map(g => [
         g.group ? <SubHead key={'h:' + g.group} title={g.group} aside={sourceAside(part, g.group)} /> : null,
         ...g.items.map(([k, label, unit, def, scale]) => <Num key={k} part={part} k={k} label={label} unit={unit} def={def} scale={scale} main={k === (MAIN_KEY[part.type] ?? defs[0][0])} />)])}

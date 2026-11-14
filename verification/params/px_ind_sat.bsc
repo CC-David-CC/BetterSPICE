@@ -1,0 +1,95 @@
+{
+ "bsc": 1,
+ "name": "Inductor saturation",
+ "category": "Verification",
+ "description": "5 V pulse through 2 ohm into L1 100 uH that saturates from 1 A.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vpulse",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 5,
+    "rise": 1e-09,
+    "fall": 1e-09,
+    "width": 0.002,
+    "period": 0.004
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "r": 2
+   }
+  },
+  {
+   "id": "L1",
+   "type": "ind",
+   "pins": [
+    [
+     12,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "l": 0.0001,
+    "lisat": [
+     [
+      0,
+      1.0
+     ],
+     [
+      1,
+      0.9
+     ],
+     [
+      2,
+      0.5
+     ],
+     [
+      3,
+      0.15
+     ]
+    ]
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

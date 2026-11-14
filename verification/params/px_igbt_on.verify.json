@@ -1,0 +1,8 @@
+{
+ "note": "series resistance and knee at Ic",
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ]
+}

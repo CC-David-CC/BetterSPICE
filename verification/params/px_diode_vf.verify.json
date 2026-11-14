@@ -1,0 +1,15 @@
+{
+ "note": "IS from Vf at If",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "I1",
+   "start": 0.0005,
+   "stop": 0.05,
+   "step": 0.0005
+  }
+ ]
+}

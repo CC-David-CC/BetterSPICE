@@ -64,10 +64,10 @@ fn source_waveforms() {
     assert!((p.value(0.5e-3) - 1.0).abs() < 1e-12);
     assert_eq!(p.value(5e-3), 2.0);
     assert_eq!(p.next_breakpoint(0.2e-3), 1e-3);
-    let s = Wave::Sin { amp: 2.0, freq: 50.0, offset: 1.0, phase: 90.0, delay: 0.0 };
+    let s = Wave::Sin { amp: 2.0, freq: 50.0, offset: 1.0, phase: 90.0, delay: 0.0, theta: 0.0 };
     assert!((s.value(0.0) - 3.0).abs() < 1e-12);
     // a start delay holds the starting value, then the sine runs from its phase
-    let d = Wave::Sin { amp: 2.0, freq: 50.0, offset: 1.0, phase: 0.0, delay: 5e-3 };
+    let d = Wave::Sin { amp: 2.0, freq: 50.0, offset: 1.0, phase: 0.0, delay: 5e-3, theta: 0.0 };
     assert_eq!(d.value(1e-3), 1.0);
     assert!((d.value(10e-3) - 3.0).abs() < 1e-9);
     assert!(d.has_breakpoints() && d.next_breakpoint(0.0) == 5e-3);

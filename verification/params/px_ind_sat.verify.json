@@ -1,0 +1,14 @@
+{
+ "note": "flux = l * integral of the ratio",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0005,
+   "maxStep": 1e-07,
+   "signals": [
+    "V(N@12,0)",
+    "I(V1)"
+   ]
+  }
+ ]
+}

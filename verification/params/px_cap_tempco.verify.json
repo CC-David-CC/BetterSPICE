@@ -1,0 +1,17 @@
+{
+ "note": "C TC1 TC2 TEMP TNOM",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.005,
+   "maxStep": 1e-06
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 1000000.0,
+   "ppd": 20
+  }
+ ]
+}

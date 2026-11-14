@@ -1,0 +1,75 @@
+{
+ "bsc": 1,
+ "name": "Resistor tempco tnom",
+ "category": "Verification",
+ "description": "R1 1k tc1 -2e-3 at 0 C with tnom 25.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "v": 5
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     12,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000,
+    "tc1": -0.002,
+    "temp": 0,
+    "tnom": 25
+   }
+  },
+  {
+   "id": "R2",
+   "type": "res",
+   "pins": [
+    [
+     12,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

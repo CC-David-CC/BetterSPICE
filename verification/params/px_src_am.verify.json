@@ -1,0 +1,13 @@
+{
+ "note": "AM(va oc fm fc td)",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-07,
+   "signals": [
+    "V(N@6,0)"
+   ]
+  }
+ ]
+}

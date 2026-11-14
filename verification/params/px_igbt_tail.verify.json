@@ -1,0 +1,13 @@
+{
+ "note": "tail through a sense source and an RC node",
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 2.5e-05,
+   "maxStep": 2e-08,
+   "signals": [
+    "V(N@12,0)"
+   ]
+  }
+ ]
+}

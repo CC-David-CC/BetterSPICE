@@ -1,0 +1,15 @@
+{
+ "note": "AC mag phase",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 100000.0,
+   "ppd": 20
+  }
+ ]
+}

@@ -1034,6 +1034,15 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
         dev_rows.push((out.series.len() - 1, sign, ent));
     }
     let br = e.devs[si].branch();
+    // the swept source's small-signal drive: 1 (0 deg) unless the part sets `ac_mag` (and `ac_phase`, degrees), as SPICE `AC mag phase`
+    let ac_drive = {
+        let (m, ph) = (c.parts[si].num("ac_mag", 1.0), c.parts[si].num("ac_phase", 0.0));
+        if m == 1.0 && ph == 0.0 {
+            C64::new(1.0, 0.0)
+        } else {
+            C64::new(m * ph.to_radians().cr_cos(), m * ph.to_radians().cr_sin())
+        }
+    };
     let (pa, pb) = (c.parts[si].nets[0], c.parts[si].nets[1]);
     let mut vals = vec![C64::default(); g.len()];
     let mut rhs = vec![C64::default(); n + 1];
@@ -1051,11 +1060,11 @@ pub fn ac_with(c: &Circuit, source: &str, f_start: f64, f_stop: f64, pts_per_dec
         })?;
         rhs.iter_mut().for_each(|v| *v = C64::default());
         match br {
-            Some(b) => rhs[b] = C64::new(1.0, 0.0),
+            Some(b) => rhs[b] = ac_drive,
             None => {
-                // current source: 1 A leaving + into the circuit
-                rhs[pa] += C64::new(1.0, 0.0);
-                rhs[pb] -= C64::new(1.0, 0.0);
+                // current source: 1 A (or its `ac_mag`) leaving + into the circuit
+                rhs[pa] += ac_drive;
+                rhs[pb] -= ac_drive;
             }
         }
         rhs[0] = C64::default();

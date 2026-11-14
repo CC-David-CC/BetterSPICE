@@ -1,0 +1,8 @@
+{
+ "note": "TC1 TC2 TEMP against TNOM 27 (ngspice resistor)",
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ]
+}

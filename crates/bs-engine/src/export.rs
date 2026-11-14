@@ -194,6 +194,130 @@ pub fn to_spice_deck(c: &Circuit, analyses: &[&str]) -> String {
     s
 }
 
+/// `y0 * min(x, x0) + the straight pieces + y_last * max(x - x_last, 0)`: the integral from 0 to `x` of the
+/// piecewise-linear curve through `pts` (flat before the first and after the last point), as an expression in `x`.
+fn pwl_integral_expr(pts: &[(f64, f64)], x: &str) -> String {
+    let f = |v: f64| format!("{v:e}");
+    let mut s = format!("{}*min({x},{})", f(pts[0].1), f(pts[0].0));
+    for w in pts.windows(2) {
+        let ((x0, y0), (x1, y1)) = (w[0], w[1]);
+        let t = format!("min(max({x}-{},0),{})", f(x0), f(x1 - x0));
+        s.push_str(&format!("+{}*{t}+{}*{t}*{t}", f(y0), f((y1 - y0) / (x1 - x0) / 2.0)));
+    }
+    let l = pts[pts.len() - 1];
+    s.push_str(&format!("+{}*max({x}-{},0)", f(l.1), f(l.0)));
+    s
+}
+
+/// The piecewise-linear curve through `pts` as an expression in `x` (flat before the first and after the last point).
+fn pwl_expr(pts: &[(f64, f64)], x: &str) -> String {
+    let f = |v: f64| format!("{v:e}");
+    let mut s = f(pts[0].1);
+    for w in pts.windows(2) {
+        let ((x0, y0), (x1, y1)) = (w[0], w[1]);
+        s.push_str(&format!("+{}*min(max({x}-{},0),{})", f((y1 - y0) / (x1 - x0)), f(x0), f(x1 - x0)));
+    }
+    s
+}
+
+/// The temperature coefficient of R, C or L as card parameters, and a model carrying `tnom` (ngspice has `tnom` on
+/// the model only): the card text after the value, and the model name to place after the value.
+fn tc_card(p: &Part, id: &str, kind: char, models: &mut String) -> (String, String) {
+    if crate::devices::passive_x::tempco(p).is_none() {
+        return (String::new(), String::new());
+    }
+    let (tnom, temp) = (p.num("tnom", 27.0), p.num("temp", 27.0));
+    let m = format!("{}_M", elem(id, kind));
+    models.push_str(&format!(".model {m} {kind}(tnom={})\n", num(tnom)));
+    (format!(" tc1={} tc2={} temp={}", num(p.num("tc1", 0.0)), num(p.num("tc2", 0.0)), num(temp)), format!(" {m}"))
+}
+
+fn passive_x_res(p: &Part, id: &str, n: &dyn Fn(usize) -> String, out: &mut String, models: &mut String) {
+    let (esl, cp) = (p.num("esl", 0.0), p.num("cp", 0.0));
+    let mut top = n(0);
+    if esl > 0.0 {
+        let mid = format!("{}_esl", elem(id, 'R'));
+        out.push_str(&format!("{}_ESL {} {} {}\n", elem(id, 'L'), top, mid, num(esl)));
+        top = mid;
+    }
+    let r = p.num("r", 1000.0);
+    let (vc1, vc2) = (p.num("vc1", 0.0), p.num("vc2", 0.0));
+    if vc1 != 0.0 || vc2 != 0.0 {
+        // a behavioural resistor; the temperature factor is folded into the value
+        let r = r * crate::devices::passive_x::tempco(p).unwrap_or(1.0);
+        let v = format!("v({top},{})", n(1));
+        out.push_str(&format!("{} {} {} r='{}*(1+{}*{v}+{}*{v}*{v})'\n", elem(id, 'R'), top, n(1), num(r), num(vc1), num(vc2)));
+    } else {
+        let (tc, m) = tc_card(p, id, 'R', models);
+        out.push_str(&format!("{} {} {} {}{}{}\n", elem(id, 'R'), top, n(1), num(r), m, tc));
+    }
+    if cp > 0.0 {
+        out.push_str(&format!("{}_CP {} {} {}\n", elem(id, 'C'), n(0), n(1), num(cp)));
+    }
+}
+
+fn passive_x_cap(p: &Part, id: &str, n: &dyn Fn(usize) -> String, out: &mut String, models: &mut String) {
+    let (esr, esl) = (p.num("esr", 0.0), p.num("esl", 0.0));
+    let mut top = n(0);
+    if esl > 0.0 {
+        let mid = format!("{}_esl", elem(id, 'C'));
+        out.push_str(&format!("{}_ESL {} {} {}\n", elem(id, 'L'), top, mid, num(esl)));
+        top = mid;
+    }
+    if esr > 0.0 {
+        let mid = format!("{}_esr", elem(id, 'C'));
+        out.push_str(&format!("{}_ESR {} {} {}\n", elem(id, 'R'), top, mid, num(esr)));
+        top = mid;
+    }
+    let rleak = p.num("rleak", 0.0);
+    if rleak > 0.0 {
+        out.push_str(&format!("{}_LEAK {} {} {}\n", elem(id, 'R'), top, n(1), num(rleak)));
+    }
+    let ic = if p.has("ic") { format!(" IC={}", num(p.num("ic", 0.0))) } else { String::new() };
+    let c = p.num("c", 1e-6);
+    let bias = crate::devices::curve::points(p, "cbias");
+    if !bias.is_empty() {
+        // charge q(v) = c sgn(v) integral of the ratio over |v| (the curve is the small-signal ratio at a DC bias)
+        let c = c * crate::devices::passive_x::tempco(p).unwrap_or(1.0);
+        let v = format!("v({top},{})", n(1));
+        out.push_str(&format!("{} {} {} q='{}*sgn({v})*({})'{}\n", elem(id, 'C'), top, n(1), num(c), pwl_integral_expr(&bias, &format!("abs({v})")), ic));
+    } else {
+        let (tc, m) = tc_card(p, id, 'C', models);
+        // (ngspice reads the model name of a capacitor before its value)
+        out.push_str(&format!("{} {} {}{} {}{}{}\n", elem(id, 'C'), top, n(1), m, num(c), tc, ic));
+    }
+}
+
+fn passive_x_ind(p: &Part, id: &str, n: &dyn Fn(usize) -> String, out: &mut String, models: &mut String) {
+    let dcr = p.num("dcr", 0.0);
+    let bot = if dcr > 0.0 {
+        let mid = format!("{}_dcr", elem(id, 'L'));
+        out.push_str(&format!("{}_DCR {} {} {}\n", elem(id, 'R'), mid, n(1), num(dcr)));
+        mid
+    } else {
+        n(1)
+    };
+    let ic = if p.has("ic") { format!(" IC={}", num(p.num("ic", 0.0))) } else { String::new() };
+    let l = p.num("l", 1e-3);
+    let sat = crate::devices::curve::points(p, "lisat");
+    if !sat.is_empty() {
+        // v = L(i) di/dt with L(i) = l ratio(|i|): the flux of the engine is the integral of this
+        let l = l * crate::devices::passive_x::tempco(p).unwrap_or(1.0);
+        let i = format!("i({})", elem(id, 'L'));
+        out.push_str(&format!("{} {} {} L='{}*({})'{}\n", elem(id, 'L'), n(0), bot, num(l), pwl_expr(&sat, &format!("abs({i})")), ic));
+    } else {
+        let (tc, m) = tc_card(p, id, 'L', models);
+        out.push_str(&format!("{} {} {}{} {}{}{}\n", elem(id, 'L'), n(0), bot, m, num(l), tc, ic));
+    }
+    let (rp, cp) = (p.num("rp", f64::INFINITY), crate::devices::passive_x::ind_cp(p));
+    if rp.is_finite() && rp > 0.0 {
+        out.push_str(&format!("{}_RP {} {} {}\n", elem(id, 'R'), n(0), n(1), num(rp)));
+    }
+    if cp > 0.0 {
+        out.push_str(&format!("{}_CP {} {} {}\n", elem(id, 'C'), n(0), n(1), num(cp)));
+    }
+}
+
 fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String, ac: bool) {
     let n = |k: usize| names[p.nets[k]].clone();
     let id = &comment_text(&p.id);
@@ -207,12 +331,14 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             }
         }
         "gnd" => {}
+        "res" if crate::devices::passive_x::res_wants(p) => passive_x_res(p, id, &n, out, models),
         "res" => out.push_str(&format!("{} {} {} {}\n", elem(id, 'R'), n(0), n(1), num(p.num("r", 1000.0)))),
         "pot" => {
             let (ra, rb) = crate::devices::passive::pot_split(p.variant.as_deref(), p.num("r", 1e4), p.num("pos", 0.5), p.num("r_end", 0.005 * p.num("r", 1e4)).max(0.0));
             out.push_str(&format!("{}A {} {} {}\n", elem(id, 'R'), n(0), n(2), num(ra)));
             out.push_str(&format!("{}B {} {} {}\n", elem(id, 'R'), n(2), n(1), num(rb)));
         }
+        "cap" if crate::devices::passive_x::cap_wants(p) => passive_x_cap(p, id, &n, out, models),
         "cap" => {
             // pin a - ESL - ESR - C - pin b
             let (esr, esl) = (p.num("esr", 0.0), p.num("esl", 0.0));
@@ -245,6 +371,7 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             Err(d) => out.push_str(&format!("* {} (wireseg): {}
 ", id, d.message)),
         },
+        "ind" if crate::devices::passive_x::ind_wants(p) => passive_x_ind(p, id, &n, out, models),
         "ind" => {
             let dcr = p.num("dcr", 0.0);
             let bot = if dcr > 0.0 {
@@ -305,6 +432,16 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             out.push_str(&format!("* {} (pptc): exported at its untripped resistance; ngspice does not trip it\n", id));
             out.push_str(&format!("{} {} {} {}\n", elem(id, 'R'), n(0), n(1), num(r)));
         }
+        "vsin" | "isin" if behavioural_wave(p).is_some() => {
+            // SFFM and AM as the SPICE formulas in a behavioural B source (ngspice's own SFFM starts from 0 at t = 0 and its AM
+            // does not follow its manual); `time` is the simulation time
+            let e = behavioural_wave(p).unwrap();
+            if p.kind == "vsin" {
+                out.push_str(&format!("{} {} {} V='{}'\n", elem(id, 'B'), n(0), n(1), e));
+            } else {
+                out.push_str(&format!("{} {} {} I='{}'\n", elem(id, 'B'), n(1), n(0), e));
+            }
+        }
         "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "battery" => {
             let spec = source_spec(p, ac);
             let name = elem(id, 'V');
@@ -312,6 +449,11 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
                 let mid = format!("{}_int", name);
                 out.push_str(&format!("{} {} {} {}\n", name, mid, n(1), spec));
                 out.push_str(&format!("{}_R {} {} {}\n", elem(id, 'R'), n(0), mid, num(p.num("r", 0.05))));
+            } else if p.num("rs", 0.0) > 0.0 {
+                // a real source: the series resistance `rs` in the + lead
+                let mid = format!("{}_int", name);
+                out.push_str(&format!("{} {} {} {}\n", name, mid, n(1), spec));
+                out.push_str(&format!("{}_RS {} {} {}\n", elem(id, 'R'), n(0), mid, num(p.num("rs", 0.0))));
             } else {
                 out.push_str(&format!("{} {} {} {}\n", name, n(0), n(1), spec));
             }
@@ -319,6 +461,20 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
         "idc" | "isin" | "ifunc" => {
             // ours: current leaves + into the circuit; SPICE: it leaves n-
             out.push_str(&format!("{} {} {} {}\n", elem(id, 'I'), n(1), n(0), source_spec(p, ac)));
+            // a real source: the parallel resistance `rp` across it
+            let rp = p.num("rp", 0.0);
+            if rp.is_finite() && rp > 0.0 {
+                out.push_str(&format!("{}_RP {} {} {}\n", elem(id, 'R'), n(0), n(1), num(rp)));
+            }
+        }
+        "vcvs" | "vccs" if crate::devices::sources::out_limits(p, if p.kind == "vcvs" { "vmin" } else { "imin" }, if p.kind == "vcvs" { "vmax" } else { "imax" }).is_some() => {
+            // a limited controlled source: limit(gain v(c), lo, hi) as a behavioural expression
+            let e = p.kind == "vcvs";
+            let (lo, hi) = crate::devices::sources::out_limits(p, if e { "vmin" } else { "imin" }, if e { "vmax" } else { "imax" }).unwrap();
+            let big = |x: f64| if x.is_finite() { num(x) } else if x > 0.0 { "1e30".to_string() } else { "-1e30".to_string() };
+            let v = format!("v({},{})", n(2), n(3));
+            let gain = num(p.num(if e { "gain" } else { "gm" }, if e { 1.0 } else { 1e-3 }));
+            out.push_str(&format!("{} {} {} {}='limit({}*{}, {}, {})'\n", elem(id, if e { 'E' } else { 'G' }), n(0), n(1), if e { "vol" } else { "cur" }, gain, v, big(lo), big(hi)));
         }
         "vcvs" => out.push_str(&format!("{} {} {} {} {} {}\n", elem(id, 'E'), n(0), n(1), n(2), n(3), num(p.num("gain", 1.0)))),
         "vccs" => out.push_str(&format!("{} {} {} {} {} {}\n", elem(id, 'G'), n(0), n(1), n(2), n(3), num(p.num("gm", 1e-3)))),
@@ -424,21 +580,40 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             let md = crate::devices::semi::MosModel::from_part(&q);
             let dm = crate::devices::semi::igbt_diode(p);
             let (m, mid) = (elem(id, 'M'), format!("{}_ci", elem(id, 'Q')));
-            out.push_str(&format!("{}_C {} {} DC_{}
-", elem(id, 'D'), n(0), mid, m));
-            models.push_str(&format!(".model DC_{} D({})
-", m, dm.spice_params()));
-            out.push_str(&format!("{} {} {} {} {} MM_{}{}
-", m, mid, n(1), n(2), n(2), m, md.spice_instance()));
-            models.push_str(&format!(".model MM_{} NMOS({})
-", m, md.spice_params()));
+            out.push_str(&format!("{}_C {} {} DC_{}\n", elem(id, 'D'), n(0), mid, m));
+            models.push_str(&format!(".model DC_{} D({})\n", m, dm.spice_params()));
+            // the tail needs the channel current: a 0 V sense source in the drain lead
+            let tf = p.num("tf", 0.0);
+            let drain = if tf > 0.0 { format!("{}_dr", elem(id, 'Q')) } else { mid.clone() };
+            if tf > 0.0 {
+                out.push_str(&format!("{}_SNS {} {} 0\n", elem(id, 'V'), mid, drain));
+            }
+            out.push_str(&format!("{} {} {} {} {} MM_{}{}\n", m, drain, n(1), n(2), n(2), m, md.spice_instance()));
+            models.push_str(&format!(".model MM_{} NMOS({})\n", m, md.spice_params()));
             if md.cgs_ext > 0.0 {
-                out.push_str(&format!("{}_GS {} {} {}
-", elem(id, 'C'), n(1), n(2), num(md.cgs_ext)));
+                out.push_str(&format!("{}_GS {} {} {}\n", elem(id, 'C'), n(1), n(2), num(md.cgs_ext)));
             }
             if md.cgd_ext > 0.0 {
-                out.push_str(&format!("{}_GD {} {} {}
-", elem(id, 'C'), n(1), mid, num(md.cgd_ext)));
+                out.push_str(&format!("{}_GD {} {} {}\n", elem(id, 'C'), n(1), mid, num(md.cgd_ext)));
+            }
+            // Coes less Cres between collector and emitter
+            let cce = crate::devices::semi::igbt_caps(p).2;
+            if cce > 0.0 {
+                out.push_str(&format!("{}_CE {} {} {}\n", elem(id, 'C'), n(0), n(2), num(cce)));
+            }
+            // co-packed freewheel diode, emitter to collector
+            if let Some(df) = crate::devices::semi::igbt_fwd_diode(p) {
+                out.push_str(&format!("{}_FWD {} {} DF_{}\n", elem(id, 'D'), n(2), n(0), m));
+                models.push_str(&format!(".model DF_{} D({})\n", m, df.spice_params()));
+            }
+            // tail: s' = (i - s) / tf (a 1 ohm and tf farad node), tail current frac max(s - i, 0) collector to emitter
+            if tf > 0.0 {
+                let tl = format!("{}_tl", elem(id, 'Q'));
+                let sns = format!("i({}_SNS)", elem(id, 'V'));
+                out.push_str(&format!("{}_INJ 0 {} I='{}'\n", elem(id, 'B'), tl, sns));
+                out.push_str(&format!("{}_T {} 0 1\n", elem(id, 'R'), tl));
+                out.push_str(&format!("{}_T {} 0 {}\n", elem(id, 'C'), tl, num(tf)));
+                out.push_str(&format!("{}_TAIL {} {} I='{}*max(v({})-{},0)'\n", elem(id, 'B'), n(0), n(2), num(p.num("tail_frac", 0.2).clamp(0.0, 1.0)), tl, sns));
             }
         }
         "njf" | "pjf" => {
@@ -497,7 +672,22 @@ fn export_opamp(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
     let slew = p.num("slew", 1e6);
     let cpole = gain / (two_pi * gbw);
     let ilim = slew * cpole;
-    let (vos, rail, iq) = (p.num("vos", 0.0), p.num("rail", 0.0), p.num("iq", 1e-3));
+    let mut vos = p.num("vos", 0.0);
+    if p.has("vos_tc") {
+        vos += p.num("vos_tc", 0.0) * 1e-6 * (p.num("temp", 25.0) - p.num("tnom", 25.0));
+    }
+    let (rail, iq) = (p.num("rail", 0.0), p.num("iq", 1e-3));
+    let (rail_hi, rail_lo) = (if p.has("rail_hi") { p.num("rail_hi", rail) } else { rail }, if p.has("rail_lo") { p.num("rail_lo", rail) } else { rail });
+    let rail_mid = 0.5 * (rail_hi + rail_lo);
+    // datasheet extras (devices/ics.rs OpampX): bias currents, CMRR / PSRR offsets, input range, short-circuit current
+    let (ib, ios) = (p.num("ib", 0.0), p.num("ios", 0.0));
+    let (ibp, ibn) = (ib + 0.5 * ios, ib - 0.5 * ios);
+    let db = |k: &str| if p.has(k) { 10f64.cr_powf(-p.num(k, 0.0) / 20.0) } else { 0.0 };
+    let (cm, ps, vs_nom) = (db("cmrr_db"), db("psrr_db"), p.num("vs_nom", 5.0));
+    let isc = if p.has("isc") { Some(p.num("isc", f64::INFINITY).max(1e-9)) } else { None };
+    let pm = p.num("pm", 90.0);
+    let two = p.has("pm") && pm > 0.0 && pm < 89.9;
+    let fp2 = if two { gbw / (90.0 - pm).to_radians().cr_tan() } else { 0.0 };
     let rout = p.num("rout", 50.0).max(1e-3);
     let rails_internal = p.nets.len() < 5;
     let sd = p.variant.as_deref() == Some("sd") && p.nets.len() >= 6;
@@ -510,12 +700,44 @@ fn export_opamp(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
     // the stage's current limit is also the pole node's swing limit (R = 1 ohm): like devices/ics.rs it is raised to
     // 1.05 times the larger supply, so a low gain beside a small slew / gbw still reaches the rails
     let il = format!("max({}, 1.05*max(abs({vpos}), abs({vneg})))", num(ilim));
-    out.push_str(&format!("{} 0 {pole} I = ({il})*tanh({g}*({vp} - {vn} + {vos})/({il}))\n", elem(&format!("{id}_drv"), 'B'), g = num(gain), vos = num(vos), vp = sp_v(&inp), vn = sp_v(&inn)));
+    let mut vd = format!("{vp} - {vn} + {vos}", vos = num(vos), vp = sp_v(&inp), vn = sp_v(&inn));
+    if cm != 0.0 {
+        vd.push_str(&format!(" + (0.5*({} + {}) - 0.5*({vpos} + {vneg}))*{}", sp_v(&inp), sp_v(&inn), num(cm)));
+    }
+    if ps != 0.0 && !rails_internal {
+        vd.push_str(&format!(" + ({vpos} - {vneg} - {})*{}", num(vs_nom), num(ps)));
+    }
+    // the input stage out of its common-mode range: the gain collapses
+    let sig = |x: String| format!("(1/(1 + exp(min(-({x})/0.05, 60))))");
+    let mut gate = String::new();
+    let vcm = format!("(0.5*({} + {}))", sp_v(&inp), sp_v(&inn));
+    if p.has("icmr_hi") {
+        gate.push_str(&format!("*{}", sig(format!("{vpos} - {} - {vcm}", num(p.num("icmr_hi", 0.0))))));
+    }
+    if p.has("icmr_lo") {
+        gate.push_str(&format!("*{}", sig(format!("{vcm} - {vneg} - {}", num(p.num("icmr_lo", 0.0))))));
+    }
+    out.push_str(&format!("{} 0 {pole} I = (({il})*tanh({g}*({vd})/({il}))){gate}\n", elem(&format!("{id}_drv"), 'B'), g = num(gain)));
+    let en = p.num("en", 0.0).abs() * 1e-9;
+    if en > 0.0 && p.num("en_fc", 0.0) <= 0.0 {
+        // gain times the input noise, as a current into the one-ohm pole node (the engine's noise source)
+        let (nz, k) = sp_noise_gen(id, "e", gain * en, out);
+        out.push_str(&format!("{} 0 {pole} {nz} 0 {}\n", elem(&format!("{id}_en"), 'G'), num(k)));
+    }
+    let inn_d = p.num("inoise", 0.0).abs() * 1e-12;
+    if inn_d > 0.0 {
+        for (tag, pin) in [("p", &inp), ("n", &inn)] {
+            if pin != "0" {
+                let (nz, k) = sp_noise_gen(id, &format!("i{tag}"), inn_d, out);
+                out.push_str(&format!("{} {pin} 0 {nz} 0 {}\n", elem(&format!("{id}_i{tag}"), 'G'), num(k)));
+            }
+        }
+    }
     out.push_str(&format!("{} {pole} 0 1\n", elem(&format!("{id}_pole"), 'R')));
     out.push_str(&format!("{} {pole} 0 {}\n", elem(&format!("{id}_pole"), 'C'), num(cpole)));
     // output range and its soft clamp
-    out.push_str(&format!("{} {hi} 0 V = {vpos} - {r}\n", elem(&format!("{id}_hi"), 'B'), r = num(rail)));
-    out.push_str(&format!("{} {lo} 0 V = {vneg} + {r}\n", elem(&format!("{id}_lo"), 'B'), r = num(rail)));
+    out.push_str(&format!("{} {hi} 0 V = {vpos} - {r}\n", elem(&format!("{id}_hi"), 'B'), r = num(rail_hi)));
+    out.push_str(&format!("{} {lo} 0 V = {vneg} + {r}\n", elem(&format!("{id}_lo"), 'B'), r = num(rail_lo)));
     // anti-windup: strong soft clamp 0.2 V beyond the output range, 10 mV knee
     let s = 0.01;
     let over = format!(
@@ -525,15 +747,43 @@ fn export_opamp(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
         b = sp_softplus(&format!("((V({lo}) - 0.2) - V({pole}))/{}", num(s)))
     );
     out.push_str(&format!("{} {pole} 0 I = ({il})/{}*({over})\n", elem(&format!("{id}_wnd"), 'B'), num(s)));
-    out.push_str(&format!("{} {w} 0 V = min(max(0.5*{r}, 1e-3), 0.02*max(abs(V({hi}) - V({lo})), 0.1))\n", elem(&format!("{id}_w"), 'B'), r = num(rail)));
+    out.push_str(&format!("{} {w} 0 V = min(max(0.5*{r}, 1e-3), 0.02*max(abs(V({hi}) - V({lo})), 0.1))\n", elem(&format!("{id}_w"), 'B'), r = num(rail_mid)));
+    // the second pole of the phase margin: a unity-gain buffer of 1 ohm and a capacitor, the output stage follows it
+    let pole_o = if two { format!("{}_pole2", elem(id, 'X').to_ascii_lowercase()) } else { pole.clone() };
+    if two {
+        out.push_str(&format!("{} {pole_o} 0 1\n", elem(&format!("{id}_pole2"), 'R')));
+        out.push_str(&format!("{} {pole_o} 0 {}\n", elem(&format!("{id}_pole2"), 'C'), num(1.0 / (2.0 * std::f64::consts::PI * fp2))));
+        out.push_str(&format!("{} 0 {pole_o} I = V({pole})\n", elem(&format!("{id}_buf2"), 'B')));
+    }
     // sclamp(pole, lo, hi, w): smooth max with lo, smooth min with hi, corner width w limited to a quarter of the span
     let ww = format!("min(V({w}), 0.25*(V({hi}) - V({lo})))");
-    let smax = format!("0.5*(V({pole}) + V({lo}) + sqrt((V({pole}) - V({lo}))*(V({pole}) - V({lo})) + {ww}*{ww}))");
+    let smax = format!("0.5*(V({pole_o}) + V({lo}) + sqrt((V({pole_o}) - V({lo}))*(V({pole_o}) - V({lo})) + {ww}*{ww}))");
     let smin = format!("0.5*(({smax}) + V({hi}) - sqrt((({smax}) - V({hi}))*(({smax}) - V({hi})) + {ww}*{ww}))");
     out.push_str(&format!("{} {vt} 0 V = (V({hi}) - V({lo})) > 0 ? ({smin}) : 0.5*(V({lo}) + V({hi}))\n", elem(&format!("{id}_vt"), 'B')));
     // output stage: current into the out pin
     let g = if sd { format!("({}*(1/(1 + exp(-({} - ({vneg} + 0.8))/0.05))) + 1e-9)", num(1.0 / rout), sp_v(&n(5))) } else { num(1.0 / rout) };
-    out.push_str(&format!("{} {io} 0 V = {g}*({vo} - V({vt}))\n", elem(&format!("{id}_io"), 'B'), vo = sp_v(&outp)));
+    match isc {
+        Some(l) => {
+            let ior = node("ior");
+            out.push_str(&format!("{} {ior} 0 V = {g}*({vo} - V({vt}))\n", elem(&format!("{id}_ior"), 'B'), vo = sp_v(&outp)));
+            let x = format!("V({ior})");
+            let l = num(l);
+            out.push_str(&format!("{} {io} 0 V = ({x})/sqrt(sqrt(1 + (({x})/{l})*(({x})/{l})*(({x})/{l})*(({x})/{l})))\n", elem(&format!("{id}_io"), 'B')));
+        }
+        None => out.push_str(&format!("{} {io} 0 V = {g}*({vo} - V({vt}))\n", elem(&format!("{id}_io"), 'B'), vo = sp_v(&outp))),
+    }
+    // input bias currents (into each input pin) and input capacitors to the negative rail
+    if ibp != 0.0 && inp != "0" {
+        out.push_str(&format!("{} {inp} 0 I = {}\n", elem(&format!("{id}_ibp"), 'B'), num(ibp)));
+    }
+    if ibn != 0.0 && inn != "0" {
+        out.push_str(&format!("{} {inn} 0 I = {}\n", elem(&format!("{id}_ibn"), 'B'), num(ibn)));
+    }
+    if p.has("cin") && p.num("cin", 0.0) > 0.0 {
+        let neg = if rails_internal { "0".to_string() } else { n(4) };
+        out.push_str(&format!("{} {inp} {neg} {}\n", elem(&format!("{id}_cip"), 'C'), num(p.num("cin", 0.0))));
+        out.push_str(&format!("{} {inn} {neg} {}\n", elem(&format!("{id}_cin"), 'C'), num(p.num("cin", 0.0))));
+    }
     if outp != "0" {
         out.push_str(&format!("{} {outp} 0 I = V({io})\n", elem(&format!("{id}_out"), 'B')));
     }
@@ -547,25 +797,125 @@ fn export_opamp(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
             out.push_str(&format!("{} {} 0 I = {}*{pw} + {up}\n", elem(&format!("{id}_vp"), 'B'), n(3), num(iq)));
         }
         if n(4) != "0" {
-            out.push_str(&format!("{} {} 0 I = -({}*{pw} + {up} + V({io}))\n", elem(&format!("{id}_vn"), 'B'), n(4), num(iq)));
+            let ibx = if ibp + ibn != 0.0 { format!(" - {}", num(ibp + ibn)) } else { String::new() };
+            out.push_str(&format!("{} {} 0 I = -({}*{pw} + {up} + V({io})){ibx}\n", elem(&format!("{id}_vn"), 'B'), n(4), num(iq)));
         }
     }
 }
 
-/// Voltage reference (devices/ics.rs `Vref`): a source `v` behind `rout` between out and gnd; the shunt variant
-/// (TL431 style: cathode, anode, ref) is the same transconductance curve the live engine uses.
+/// A white noise generator for ngspice's noise analysis: a 1 kohm resistor on a node of its own (its thermal noise is the
+/// only noise ngspice finds in a behavioural netlist); the returned gain turns that node's voltage into `density` (V or A
+/// per rtHz) when a controlled source reads it. Returns the node name and the gain (units per volt of the node).
+fn sp_noise_gen(id: &str, tag: &str, density: f64, out: &mut String) -> (String, f64) {
+    let node = format!("{}_nz{tag}", elem(id, 'X').to_ascii_lowercase());
+    out.push_str(&format!("{} {node} 0 1000\n", elem(&format!("{id}_nz{tag}"), 'R')));
+    (node, density / (4.0 * crate::noise::K_BOLTZ * crate::noise::T_NOM * 1000.0).sqrt())
+}
+
+/// Voltage reference (devices/ics.rs `Vref`): a source `v` (times the temperature factor) behind `rout` between out and
+/// gnd, with an output current limit and the buffer loop of a capacitive-load-stable part when the part sets them; the
+/// shunt variant (TL431 style: cathode, anode, ref) is the same transconductance curve the live engine uses, with its
+/// ref-pin current, headroom, limit and loop poles. Noise (`en`) is not exported: ngspice B sources are noiseless.
 fn export_vref(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
     let id = &p.id;
+    let tp = 2.0 * std::f64::consts::PI;
     let v = p.num("v", 2.5);
+    let (tc, tc2) = (p.num("tc", 0.0), p.num("tc2", 0.0));
+    let dt = p.num("temp", 25.0) - p.num("tnom", 25.0);
+    let veff = if tc == 0.0 && tc2 == 0.0 { v } else { v * (1.0 + 1e-6 * (tc * dt + tc2 * dt * dt)) };
+    // the voltage-against-temperature curve scales it by curve(temp) / curve(tnom) (devices/ics.rs Vref::read)
+    let veff = match crate::devices::curve::Curve::read(p, "vt_curve") {
+        Some(c) => {
+            let (a, b) = (c.at(p.num("temp", 25.0)), c.at(p.num("tnom", 25.0)));
+            if b != 0.0 && a.is_finite() && b.is_finite() { veff * (a / b) } else { veff }
+        }
+        None => veff,
+    };
+    let ilim = if p.has("ilim") { Some(p.num("ilim", f64::INFINITY).max(1e-12)) } else { None };
+    let limit = |x: &str, l: f64| format!("({x})/sqrt(sqrt(1 + (({x})/{l})*(({x})/{l})*(({x})/{l})*(({x})/{l})))", l = num(l));
     if p.variant.as_deref() == Some("shunt") {
         let (k, a, r) = (n(0), n(1), n(2));
-        let x = format!("50*(V({r}) - V({a}) - {})", num(v));
-        let head = format!("(1/(1 + exp(-(V({k}) - V({a}) - 1)/0.1)))");
-        let rev = format!("1e-12*(exp(min((V({a}) - V({k}))/0.0259, 80)) - 1)");
-        out.push_str(&format!("{} {k} {a} I = {}*{head} + 1e-9*(V({k}) - V({a})) - {rev}\n", elem(&format!("{id}_k"), 'B'), sp_pos(&x, 1e-5)));
+        let gm = if p.has("zka") { 1.0 / p.num("zka", 0.02).max(1e-9) } else { 50.0 };
+        let vkmin = p.num("vkmin", 1.0);
+        let iref = p.num("iref", 0.0);
+        let w = format!("V({r}) - {a} - {}", num(veff), a = sp_v(&a));
+        let base = if p.has("fgm") {
+            // the gain stage's two poles: unity-gain buffers of 1 ohm and a capacitor each, referred to the anode
+            let (fgm, fp2) = (p.num("fgm", 1e6).max(1.0), p.num("fp2", 1e7).max(1.0));
+            let (p1, p2) = (format!("{}_p1", elem(id, 'X').to_ascii_lowercase()), format!("{}_p2", elem(id, 'X').to_ascii_lowercase()));
+            out.push_str(&format!("{} {p1} {a} 1\n", elem(&format!("{id}_p1"), 'R')));
+            out.push_str(&format!("{} {p1} {a} {}\n", elem(&format!("{id}_p1"), 'C'), num(1.0 / (tp * fgm))));
+            out.push_str(&format!("{} {a} {p1} I = {w}\n", elem(&format!("{id}_w1"), 'B')));
+            out.push_str(&format!("{} {p2} {a} 1\n", elem(&format!("{id}_p2"), 'R')));
+            out.push_str(&format!("{} {p2} {a} {}\n", elem(&format!("{id}_p2"), 'C'), num(1.0 / (tp * fp2))));
+            out.push_str(&format!("{} {a} {p2} I = V({p1}) - {a}\n", elem(&format!("{id}_w2"), 'B'), a = sp_v(&a)));
+            format!("{}*(V({p2}) - {a})", num(gm), a = sp_v(&a))
+        } else {
+            format!("{}*({w})", num(gm))
+        };
+        let head = format!("(1/(1 + exp(-(V({k}) - {a} - {})/0.1)))", num(vkmin), a = sp_v(&a));
+        let rev = format!("1e-12*(exp(min(({a} - V({k}))/0.0259, 80)) - 1)", a = sp_v(&a));
+        let mut ika = format!("{}*{head}", sp_pos(&base, p.num("ikmin", 1e-5).max(1e-12)));
+        if let Some(l) = ilim {
+            ika = limit(&ika, l);
+        }
+        out.push_str(&format!("{} {k} {a} I = {ika} + 1e-9*(V({k}) - {a}) - {rev}\n", elem(&format!("{id}_k"), 'B'), a = sp_v(&a)));
+        if iref != 0.0 {
+            out.push_str(&format!("{} {r} {a} I = {}\n", elem(&format!("{id}_r"), 'B'), num(iref)));
+        }
+    } else if p.has("fu") {
+        let rout = p.num("rout", 0.1).max(1e-6);
+        let rol = p.num("rol", 100.0).max(rout * 1.0001);
+        let a0 = (rol / rout - 1.0).max(1e-3);
+        let fu = p.num("fu", 1e6).max(1.0);
+        let (fp1, fp2) = (fu / a0, p.num("fp2", 10.0 * fu).max(1.0));
+        let (o, g) = (n(0), n(1));
+        let base = elem(id, 'X').to_ascii_lowercase();
+        let (p1, p2, raw) = (format!("{base}_p1"), format!("{base}_p2"), format!("{base}_raw"));
+        out.push_str(&format!("* {id} (vref): series reference with its buffer loop, a0 {} fu {} Hz second pole {} Hz open-loop output {} ohm\n", num(a0), num(fu), num(fp2), num(rol)));
+        out.push_str(&format!("{} {p1} {g} 1\n", elem(&format!("{id}_p1"), 'R')));
+        out.push_str(&format!("{} {p1} {g} {}\n", elem(&format!("{id}_p1"), 'C'), num(1.0 / (tp * fp1))));
+        out.push_str(&format!("{} {g} {p1} I = {a0}*({vs}*(1 + 1/{a0}) - ({vo} - {vg}))\n", elem(&format!("{id}_w1"), 'B'), a0 = num(a0), vs = num(veff), vo = sp_v(&o), vg = sp_v(&g)));
+        let en = p.num("en", 0.0).abs() * 1e-9;
+        if en > 0.0 && p.num("en_fc", 0.0) <= 0.0 {
+            // the error amplifier's input noise as a current into pole 1 (the engine's noise source)
+            let (nz, k) = sp_noise_gen(id, "e", en * a0, out);
+            out.push_str(&format!("{} {g} {p1} {nz} 0 {}\n", elem(&format!("{id}_en"), 'G'), num(k)));
+        }
+        out.push_str(&format!("{} {p2} {g} 1\n", elem(&format!("{id}_p2"), 'R')));
+        out.push_str(&format!("{} {p2} {g} {}\n", elem(&format!("{id}_p2"), 'C'), num(1.0 / (tp * fp2))));
+        out.push_str(&format!("{} {g} {p2} I = V({p1}) - {vg}\n", elem(&format!("{id}_w2"), 'B'), vg = sp_v(&g)));
+        let x = format!("(V({p2}) - {vo})/{rol}", vo = sp_v(&o), rol = num(rol));
+        let x = match ilim {
+            Some(l) => {
+                out.push_str(&format!("{} {raw} 0 V = {x}\n", elem(&format!("{id}_raw"), 'B')));
+                limit(&format!("V({raw})"), l)
+            }
+            None => x,
+        };
+        out.push_str(&format!("{} {g} {o} I = {x}\n", elem(&format!("{id}_out"), 'B')));
+    } else if let Some(l) = ilim {
+        let (o, g) = (n(0), n(1));
+        let raw = format!("{}_raw", elem(id, 'X').to_ascii_lowercase());
+        out.push_str(&format!("{} {raw} 0 V = ({} - ({} - {}))/{}\n", elem(&format!("{id}_raw"), 'B'), num(veff), sp_v(&o), sp_v(&g), num(p.num("rout", 0.1).max(1e-6))));
+        out.push_str(&format!("{} {g} {o} I = {}\n", elem(&format!("{id}_out"), 'B'), limit(&format!("V({raw})"), l)));
+        let en = p.num("en", 0.0).abs() * 1e-9;
+        if en > 0.0 && p.num("en_fc", 0.0) <= 0.0 {
+            let (nz, k) = sp_noise_gen(id, "e", en / p.num("rout", 0.1).max(1e-6), out);
+            out.push_str(&format!("{} {g} {o} {nz} 0 {}\n", elem(&format!("{id}_en"), 'G'), num(k)));
+        }
     } else {
         let mid = format!("{}_int", elem(id, 'X').to_ascii_lowercase());
-        out.push_str(&format!("{} {mid} {} DC {}\n", elem(&format!("{id}_ref"), 'V'), n(1), num(v)));
+        let en = p.num("en", 0.0).abs() * 1e-9;
+        if en > 0.0 && p.num("en_fc", 0.0) <= 0.0 {
+            // white output noise: a controlled source in series with the reference, driven by a noisy resistor
+            let mid0 = format!("{}_int0", elem(id, 'X').to_ascii_lowercase());
+            out.push_str(&format!("{} {mid0} {} DC {}\n", elem(&format!("{id}_ref"), 'V'), n(1), num(veff)));
+            let (nz, k) = sp_noise_gen(id, "e", en, out);
+            out.push_str(&format!("{} {mid} {mid0} {nz} 0 {}\n", elem(&format!("{id}_en"), 'E'), num(k)));
+        } else {
+            out.push_str(&format!("{} {mid} {} DC {}\n", elem(&format!("{id}_ref"), 'V'), n(1), num(veff)));
+        }
         out.push_str(&format!("{} {} {mid} {}\n", elem(&format!("{id}_out"), 'R'), n(0), num(p.num("rout", 0.1).max(1e-6))));
     }
 }
@@ -670,15 +1020,32 @@ pub(crate) fn shifted_pulse_pwl(v1: f64, v2: f64, delay: f64, rise: f64, fall: f
     (pts, r)
 }
 
+/// The expression in `time` of an SFFM or AM source, None for every other waveform.
+fn behavioural_wave(p: &Part) -> Option<String> {
+    use crate::devices::sources::Wave;
+    match Wave::from_part(p) {
+        Wave::Sffm { vo, va, fc, mdi, fs } => Some(format!("{}+{}*sin(2*pi*{}*time+{}*sin(2*pi*{}*time))", num(vo), num(va), num(fc), num(mdi), num(fs))),
+        Wave::Am { va, oc, fm, fc, td } => Some(format!("u(time-{td})*{va}*({oc}+sin(2*pi*{fm}*(time-{td})))*sin(2*pi*{fc}*(time-{td}))", td = num(td), va = num(va), oc = num(oc), fm = num(fm), fc = num(fc))),
+        _ => None,
+    }
+}
+
 fn source_spec(p: &Part, ac_on: bool) -> String {
     use crate::devices::sources::Wave;
-    let ac = if ac_on { " AC 1" } else { "" };
+    let ac = if !ac_on {
+        String::new()
+    } else if p.num("ac_mag", 1.0) == 1.0 && p.num("ac_phase", 0.0) == 0.0 {
+        " AC 1".to_string()
+    } else {
+        format!(" AC {} {}", num(p.num("ac_mag", 1.0)), num(p.num("ac_phase", 0.0)))
+    };
+    let ac = ac.as_str();
     match Wave::from_part(p) {
         Wave::Dc(v) => format!("DC {}{}", num(v), ac),
-        Wave::Sin { amp, freq, offset, phase, delay } => {
+        Wave::Sin { amp, freq, offset, phase, delay, theta } => {
             // SPICE wants TD >= 0: a negative delay (a phase-shifted function generator) is a phase
             let (td, phase) = if delay < 0.0 { (0.0, (phase - 360.0 * freq * delay).rem_euclid(360.0)) } else { (delay, phase) };
-            format!("DC {}{} SIN({} {} {} {} 0 {})", num(offset + amp * (phase.to_radians()).cr_sin()), ac, num(offset), num(amp), num(freq), num(td), num(phase))
+            format!("DC {}{} SIN({} {} {} {} {} {})", num(offset + amp * (phase.to_radians()).cr_sin()), ac, num(offset), num(amp), num(freq), num(td), num(theta), num(phase))
         }
         Wave::Pulse { v1, v2, delay, rise, fall, width, period } => {
             // SPICE wants TD >= 0, and a PULSE holds v1 until TD. A phase-shifted function generator (negative delay)
@@ -692,6 +1059,9 @@ fn source_spec(p: &Part, ac_on: bool) -> String {
             let delay = if delay < 0.0 { delay.rem_euclid(period) } else { delay };
             format!("DC {}{} PULSE({} {} {} {} {} {} {})", num(v1), ac, num(v1), num(v2), num(delay), num(rise), num(fall), num(width), num(period))
         }
+        Wave::Exp { v1, v2, td1, tau1, td2, tau2 } => format!("DC {}{} EXP({} {} {} {} {} {})", num(v1), ac, num(v1), num(v2), num(td1), num(tau1), num(td2), num(tau2)),
+        Wave::Sffm { vo, va, fc, mdi, fs } => format!("DC {}{} SFFM({} {} {} {} {})", num(vo), ac, num(vo), num(va), num(fc), num(mdi), num(fs)),
+        Wave::Am { va, oc, fm, fc, td } => format!("DC 0{} AM({} {} {} {} {})", ac, num(va), num(oc), num(fm), num(fc), num(td)),
         Wave::Pwl { pts, td, rep } => {
             let s: Vec<String> = pts.iter().map(|(t, v)| format!("{} {}", num(*t), num(*v))).collect();
             let r = rep.map_or(String::new(), |r| format!(" r={}", num(r)));

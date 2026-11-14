@@ -1,0 +1,60 @@
+{
+ "bsc": 1,
+ "name": "SFFM source",
+ "category": "Verification",
+ "description": "SFFM(1 2 5k 3 500) into 1 k.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "wave": "sffm",
+    "offset": 1,
+    "amp": 2,
+    "freq": 5000,
+    "mdi": 3,
+    "fs": 500
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [],
+ "probes": []
+}

@@ -200,7 +200,7 @@ export const KINDS: Kind[] = [
   capKind('cap-film', ['film'], groupsOf(FILM_PKGS), FILM_PKGS, 'Typical DC working voltages of film capacitors.'),
   capKind('cap-safety', ['safety_x', 'safety_y'], groupsOf(SAFETY_PKGS), SAFETY_PKGS, 'The peak of the AC rating, since the reading is instantaneous.'),
   capKind('cap-trim', ['trimmer'], groupsOf(TRIM_PKGS), TRIM_PKGS, 'Typical working voltages of trimmer capacitors.'),
-  capKind('cap-mlcc', null, groupsOf(MLCC_PKGS), MLCC_PKGS, 'Typical X7R figures for the size; a ceramic loses capacitance under DC bias, which this does not model.'),
+  capKind('cap-mlcc', null, groupsOf(MLCC_PKGS), MLCC_PKGS, 'Typical X7R figures for the size. A ceramic loses capacitance under DC bias, which only the capacitance curve above models.'),
 ];
 
 /** The package of a rating typed by hand. */
