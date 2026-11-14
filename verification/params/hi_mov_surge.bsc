@@ -1,0 +1,123 @@
+{
+ "bsc": 1,
+ "name": "hi_mov_surge",
+ "category": "Verification",
+ "description": "varistor at surge currents: 0 to 1000 V through 0.1 ohm, up to about 2.7 kA (the power-law exponent passes 14, where ngspice's exp() turns linear)",
+ "parts": [
+  {
+   "id": "G_RV1_1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RV1",
+   "type": "mov",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ]
+   ],
+   "p": {
+    "v1ma": 430,
+    "alpha": 30,
+    "c": 1e-10,
+    "r_bulk": 0.01
+   }
+  },
+  {
+   "id": "G_V1_1",
+   "type": "gnd",
+   "pins": [
+    [
+     12,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     12,
+     0
+    ],
+    [
+     12,
+     4
+    ]
+   ],
+   "p": {
+    "v": 0
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     24,
+     0
+    ],
+    [
+     24,
+     4
+    ]
+   ],
+   "p": {
+    "r": 0.1
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "A",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    24,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    24,
+    4
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "A",
+   "kind": "v",
+   "at": [
+    0,
+    0
+   ]
+  }
+ ]
+}

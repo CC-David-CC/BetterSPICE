@@ -1,0 +1,15 @@
+{
+ "note": "shunt references whose anode is not ground: U1 forward biased (anode above cathode, its reverse diode conducts), U2 regulating on a 1 V anode",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": 0,
+   "stop": 5,
+   "step": 0.05
+  }
+ ]
+}

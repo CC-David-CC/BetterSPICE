@@ -105,3 +105,19 @@ fn the_same_net_on_two_sheets_shares_one_source_or_conflicts() {
     let m = d.iter().find(|x| x.message.contains("two voltages")).map(|x| x.message.clone()).unwrap_or_else(|| panic!("{d:#?}"));
     assert!(m.contains("5 V") && m.contains("3.3 V"), "{m}");
 }
+
+#[test]
+fn voltage_text_follows_the_editor_rule() {
+    // the editor and the JS engine (ui/src/engine/powerSource.ts parseVoltageText) read "3V3" as 3.3 V and "+5V",
+    // "-12 V", "1.8v", "12" as numbers; the engine read "3V3" as 3 V (SI-prefix parser) before
+    for (text, want) in [("3V3", 3.3), ("+5V", 5.0), ("-12 V", -12.0), ("1.8v", 1.8), ("12", 12.0), ("-0V5", -0.5)] {
+        let c = load(&doc(&format!(r#"{{"net":"VX","at":[0,0],"v":"{text}"}}"#), "")).unwrap_or_else(|d| panic!("{text}: {d:#?}"));
+        let op = analysis::op(&c).unwrap();
+        assert!(close(v(&op, "VX"), want, 1e-12), "{text}: {}", v(&op, "VX"));
+    }
+    // not voltage text in the editor (no source there): no source here either, the flag only names the net
+    for text in ["5m", "500mV", "VCC5V", "1e3", "3V3V"] {
+        let c = load(&doc(&format!(r#"{{"net":"VX","at":[0,0],"v":"{text}"}}"#), "")).unwrap_or_else(|d| panic!("{text}: {d:#?}"));
+        assert!(c.part_index("PWR_VX").is_none(), "{text} made a source");
+    }
+}

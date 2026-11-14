@@ -1,0 +1,282 @@
+{
+ "bsc": 1,
+ "name": "hi_vref_shunt_float",
+ "category": "Verification",
+ "description": "shunt references whose anode is not ground: U1 forward biased (anode above cathode, its reverse diode conducts), U2 regulating on a 1 V anode",
+ "parts": [
+  {
+   "id": "G_V1_1",
+   "type": "gnd",
+   "pins": [
+    [
+     0,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     4
+    ]
+   ],
+   "p": {
+    "v": 0
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     12,
+     0
+    ],
+    [
+     12,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "G_U1_0",
+   "type": "gnd",
+   "pins": [
+    [
+     24,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "U1",
+   "type": "vref",
+   "pins": [
+    [
+     24,
+     0
+    ],
+    [
+     24,
+     4
+    ],
+    [
+     28,
+     2
+    ]
+   ],
+   "p": {
+    "v": 2.495
+   },
+   "variant": "shunt"
+  },
+  {
+   "id": "G_V2_1",
+   "type": "gnd",
+   "pins": [
+    [
+     36,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V2",
+   "type": "vdc",
+   "pins": [
+    [
+     36,
+     0
+    ],
+    [
+     36,
+     4
+    ]
+   ],
+   "p": {
+    "v": 12
+   }
+  },
+  {
+   "id": "R2",
+   "type": "res",
+   "pins": [
+    [
+     48,
+     0
+    ],
+    [
+     48,
+     4
+    ]
+   ],
+   "p": {
+    "r": 330
+   }
+  },
+  {
+   "id": "U2",
+   "type": "vref",
+   "pins": [
+    [
+     60,
+     0
+    ],
+    [
+     60,
+     4
+    ],
+    [
+     64,
+     2
+    ]
+   ],
+   "p": {
+    "v": 2.495
+   },
+   "variant": "shunt"
+  },
+  {
+   "id": "G_V3_1",
+   "type": "gnd",
+   "pins": [
+    [
+     72,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V3",
+   "type": "vdc",
+   "pins": [
+    [
+     72,
+     0
+    ],
+    [
+     72,
+     4
+    ]
+   ],
+   "p": {
+    "v": 1
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "S",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    24,
+    4
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    28,
+    2
+   ]
+  },
+  {
+   "name": "S2",
+   "at": [
+    36,
+    0
+   ]
+  },
+  {
+   "name": "S2",
+   "at": [
+    48,
+    0
+   ]
+  },
+  {
+   "name": "K2",
+   "at": [
+    48,
+    4
+   ]
+  },
+  {
+   "name": "K2",
+   "at": [
+    60,
+    0
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    60,
+    4
+   ]
+  },
+  {
+   "name": "K2",
+   "at": [
+    64,
+    2
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    72,
+    0
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "A",
+   "kind": "v",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "label": "K2",
+   "kind": "v",
+   "at": [
+    48,
+    4
+   ]
+  }
+ ]
+}

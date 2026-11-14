@@ -29,6 +29,10 @@ test('voltage text: 5V, +3.3V, -12V, 3V3, a bare number only when asked', () => 
   assert.equal(P.parseVoltageText('12', false), null);
   assert.equal(P.parseVoltageText('VCC'), null);
   assert.equal(P.parseVoltageText('VCC5V'), null);
+  // the same table as the engine's (crates/bs-engine/tests/power_flag_source.rs voltage_text_follows_the_editor_rule)
+  assert.equal(P.parseVoltageText('1.8v'), 1.8);
+  assert.equal(P.parseVoltageText('-0V5'), -0.5);
+  for (const t of ['5m', '500mV', '1e3', '3V3V']) assert.equal(P.parseVoltageText(t), null, t);
 });
 
 test('the value shows with its sign', () => {

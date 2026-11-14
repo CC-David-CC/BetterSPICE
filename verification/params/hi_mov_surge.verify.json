@@ -1,0 +1,15 @@
+{
+ "note": "varistor at surge currents: 0 to 1000 V through 0.1 ohm, up to about 2.7 kA (the power-law exponent passes 14, where ngspice's exp() turns linear)",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": 0,
+   "stop": 1000,
+   "step": 10
+  }
+ ]
+}

@@ -516,10 +516,36 @@ pub fn power_flag_voltage(pw: &PowerDef) -> Option<f64> {
     }
     let v = match pw.extra.get("v")? {
         Value::Number(n) => n.as_f64()?,
-        Value::String(t) => crate::params::parse_value(t.trim().trim_end_matches(['V', 'v']))?,
+        Value::String(t) => flag_volts_text(t)?,
         _ => return None,
     };
     v.is_finite().then_some(v)
+}
+
+/// Voltage text of a power flag, the editor's rule (ui/src/engine/powerSource.ts parseVoltageText): "5V", "+3.3V",
+/// "-12 V", "3V3" (3.3 V, the RKM style of IEC 60062) or a bare number; anything else ("5m", "VCC5V") is no voltage.
+/// The SI-prefix parser read "3V3" as 3 V and "5m" as 5 mV where the editor and the JS engine saw 3.3 V and no source.
+fn flag_volts_text(text: &str) -> Option<f64> {
+    let t: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    let (sign, body) = match t.strip_prefix(['+', '-']) {
+        Some(rest) => (if t.starts_with('-') { "-" } else { "" }, rest),
+        None => ("", t.as_str()),
+    };
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let dec = |s: &str| match s.split_once('.') {
+        Some((a, b)) => digits(a) && digits(b),
+        None => digits(s),
+    };
+    let num = if let Some(n) = body.strip_suffix(['V', 'v']).filter(|n| dec(n)) {
+        n.to_string()
+    } else if let Some((a, b)) = body.split_once(['V', 'v']).filter(|(a, b)| digits(a) && digits(b)) {
+        format!("{a}.{b}")
+    } else if dec(body) {
+        body.to_string()
+    } else {
+        return None;
+    };
+    format!("{sign}{num}").parse().ok()
 }
 
 /// One implicit source per net named by power flags that carry a voltage: (net, where its source plugs in, volts, how many
