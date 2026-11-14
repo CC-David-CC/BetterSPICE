@@ -34,13 +34,13 @@ Pin order is fixed per type. Pin currents are reported **into** the part. Defaul
 
 Inspector sliders of the waveform sources: the square and pulse types (`vsquare`, `vpulse`, `vfunc` / `ifunc` as a square) show sliders for frequency (`period` and `width` for `vpulse`), duty cycle, rise time and fall time; the sine types (`vsin`, `isin`, `vfunc` / `ifunc` as a sine) for frequency, phase and DC offset. They edit the running simulation, one undo step per drag; a typed value works as before, and the small slider button beside a label hides one.
 
-### Power flag with a voltage (0.6.1)
+### Power flag with a voltage (0.7.0)
 
 Not a part but a flag field: `power: [{ net, at, v }]` (volts, any sign; `style` `gnd` never). The netlister adds one
 ideal `vdc` `PWR_<net>` from the net to the main ground per net that has a flag with `v` (SYMBOLS.md rule 3b); live
 edits of `v` go through `set_param("PWR_<net>", "v", x)` in place. Exported to SPICE as an ordinary `V` source to 0.
 
-### Datasheet parameters of passives and sources (0.6.1)
+### Datasheet parameters of passives and sources (0.7.0)
 
 A part that sets none of these keys is the plain part above, with the same stamps and results as before; setting one routes the part through `crates/bs-engine/src/devices/passive_x.rs` (and the sources' own code). Every value is in the Inspector (Parameters or All parameters, with the unit and a note) and is exported to ngspice (`export.rs`); `verification/params/` holds the circuits that compare each with ngspice (`bspice verify verification/params`).
 
@@ -146,7 +146,7 @@ the same equations) and the VDMOS card keeps none of it.
 | `vref` | out, gnd | `v` (2.5), `rout` (0.1); datasheet extras below | TL431 style uses `shunt` variant (cathode, anode, ref) |
 | `timer555` | gnd, trig, out, reset, ctrl, thr, dis, vcc | | behavioural: comparators at vcc/3, 2vcc/3, SR latch, discharge switch |
 
-### Datasheet parameters of the generic analog ICs (0.6.1)
+### Datasheet parameters of the generic analog ICs (0.7.0)
 
 Every key below is off until the part sets it: with none of them set the model is the macromodel above, bit for bit. Each is
 a field of the Inspector (Inspector > All parameters, under the group named here), is written to the ngspice export where
@@ -310,7 +310,7 @@ One engine model per control architecture; real parts are `.bspart` presets that
 | `divider` | in, out, gnd | `n` | frequency divider |
 | `pid` | in, sp, out, gnd | `kp`, `ki`, `kd`, `fs`, `out_min`, `out_max` | no-code discrete PID |
 | `filter` | in, out, gnd | `kind` (fir / iir / biquad), `coeffs`, `fs` | digital filter block; the inspector edits `coeffs` as tables: FIR taps, IIR b and a, biquad sections b0 b1 b2 a1 a2 |
-| `fsm` | inputs…, outputs…, gnd | `states`, `transitions` (JSON), `clk` | state machine, like LTspice `.machine`; the inspector edits states (name, output bits), the initial state and transitions (from, to, after, when) as tables, renaming a state renames it in the transitions |
+| `fsm` | inputs…, outputs…, gnd | `states`, `transitions` (JSON), `clk` | state machine; the inspector edits states (name, output bits), the initial state and transitions (from, to, after, when) as tables, renaming a state renames it in the transitions |
 | `lut` | in, out, gnd | `table` ([[x, y]…]), `interp` | lookup table / nonlinear map; the inspector edits `table` as an In / Out table (inputs sort themselves) |
 | `deadtime` | in, outA, outB, gnd | `td` | complementary PWM with dead time |
 | `softstart`, `uvlo`, `ocp` | per block | softstart `vset` (1), `tss` (1e-3), `tdis` (1e-5); uvlo `von` (4.5), `voff` (von − 0.5), `tpd` (1e-7); ocp `vth` (0.1), `tdelay` (1e-6), `latch` (1), `tretry` (1e-3), `invert` (0); all with the digital I/O keys | protection building blocks |
@@ -366,7 +366,7 @@ Parameter ranges (`E_PARAM`, `params.rs`) accept what ngspice accepts and handle
 
 * **MOSFET level 2 with `vmax`, between `vbin` and the threshold `von` (and no `nfs`).** ngspice's `mos2load.c` solves a quartic for `vdsat` (Grove-Frohman with velocity saturation). For `vbin < vgs < von` the only positive root of that quartic gives `vdsat < 0`, a saturation point below the source potential, and the current formulas turn it into a channel current that falls from a few tens of microamperes at `vgs = vbin` to zero at `von`. Physically there is no inversion charge at all below the threshold, so the current is zero (without `vmax` ngspice itself clamps `vdsat` at zero and conducts nothing there). BetterSPICE holds `vdsat` at zero in that region, and its derivatives with it. Effects: a CMOS output with its NMOS off reaches the rail (5.000 V, ngspice 4.964 V for the `mos_cmos_l2_tran` card, whose NMOS has `vto` 0.72 V but `vbin` -0.04 V); with `rs` in series the current has a fixed point, so transients that stopped with E_TIMESTEP at `reltol` 1e-4 and tighter run. Verification: `verification/circuits/semi/mos_cmos_l2_tran` lists the signals in its `knownDifferences` (`PASS!` in `bspice verify`), `crates/bs-engine/tests/circuits/semi/deliberate.json` records the operating point, and `crates/bs-engine/tests/df_mos2.rs` checks the current against a charge-sheet integration. Proof and numbers: `project notes`. A level-2 `.model` exported to ngspice is written with the same card, so a run in ngspice itself still shows its own (wrong) sub-threshold current.
 
-**More SPICE parameters in the Inspector (0.6.1).** Every key below was already read by the engine and exported to ngspice; the Inspector (Parameters, All parameters) now lists it with its unit, a note and the engine default, so a datasheet or vendor value can be typed in:
+**More SPICE parameters in the Inspector (0.7.0).** Every key below was already read by the engine and exported to ngspice; the Inspector (Parameters, All parameters) now lists it with its unit, a note and the engine default, so a datasheet or vendor value can be typed in:
 
 * diode, LED: `kf`, `af` (flicker noise), `ikr`, `ikp`, `ns`, `php` (`vjsw`), `mjsw`, `fcs`, `pj` (`perim`), `jtun`, `jtunsw`, `ntun`, `xtitun`, `keg`, `tlev`, `tlevc`, `gap1`, `gap2`, `cta` (`ctc`), `ctp`, `tpb` (`tvj`), `tphp`, `trs2`, `tm1`, `tm2`, `ttt1`, `ttt2`, `dtemp`.
 * BJT: `ptf` (excess phase), `nkf` (`nk`), `iss`, `ns`, the quasi-saturation set `rco`, `vo`, `gamma`, `qco`, `quasimod`, `kf`, `af`, `dtemp`, the quasi-saturation temperature set `vg`, `cn`, `d`, `ibe`, `ibc`, `areab`, `areac`, `tlev`, `tlevc`, the temperature coefficients `tbf1`, `tbf2`, `tbr1`, `tbr2`, `tikf1`, `tikf2`, `tikr1`, `tikr2`, `tirb1`, `tirb2`, `tnc1`, `tnc2`, `tne1`, `tne2`, `tnf1`, `tnf2`, `tnr1`, `tnr2`, `trb1`, `trb2`, `trc1`, `trc2`, `tre1`, `tre2`, `trm1`, `trm2`, `tvaf1`, `tvaf2`, `tvar1`, `tvar2`, `titf1`, `titf2`, `ttf1`, `ttf2`, `ttr1`, `ttr2`, `tmje1`, `tmje2`, `tmjc1`, `tmjc2`, `tmjs1`, `tmjs2`, `tns1`, `tns2`, `tis1`, `tis2`, `tise1`, `tise2`, `tisc1`, `tisc2`, `tiss1`, `tiss2`, `ctc`, `cte`, `cts`, `tvjc`, `tvje`, `tvjs`. Not listed: `subs` (the substrate connection of a vertical NPN / lateral PNP).
@@ -374,7 +374,7 @@ Parameter ranges (`E_PARAM`, `params.rs`) accept what ngspice accepts and handle
 * VDMOS: `nbv`, `mu` (`bex`), `tcvth` (`vtotc`), `texp0` (Rds(on) × (T / Tnom)^texp0; empty uses the quadratic `trd1`, `trd2`), `texp1`, `trd1`, `trd2`, `trg1`, `trg2`, `trs1`, `trs2`, `trb1`, `trb2`, `tksubthres1`, `tksubthres2`, `tm1`, `tm2`, `ttt1`, `ttt2`, `dtemp`. Rds(on) against temperature is the VDMOS model's own law (`texp0`), not a table; gate charge follows from `cgs`, `cgdmin`, `cgdmax`, `a` (there is no gate-charge table).
 * JFET: `betatce`, `xti`, `vtotc`, `kf`, `af`, `dtemp`.
 
-**Datasheet helpers (0.6.1).** A part gives the figures its datasheet states and the model parameters it does not give are solved from them (`crates/bs-engine/src/devices/semi/datasheet.rs`); a parameter the part gives itself always wins, and a part without these keys is exactly what it was. All are in the Inspector under "Datasheet" and in the ngspice export (as the solved model parameters).
+**Datasheet helpers (0.7.0).** A part gives the figures its datasheet states and the model parameters it does not give are solved from them (`crates/bs-engine/src/devices/semi/datasheet.rs`); a parameter the part gives itself always wins, and a part without these keys is exactly what it was. All are in the Inspector under "Datasheet" and in the ngspice export (as the solved model parameters).
 
 | part | keys (default) | what it sets |
 |---|---|---|

@@ -69,7 +69,7 @@ KiCad 5 `.sch` files are not read. Open them in KiCad 6 or newer and save once.
 
 | Where | Call |
 |---|---|
-| CLI | `bspice import <file> [--out x.bsc] [--report r.json] [--no-supplies] [--flat]` prints the summary, unmatched parts and errors, then writes the `.bsc`. Exit code is 1 when the import check found an error. |
+| CLI | `bspice import <file.kicad_sch\|.kicad_pro\|.asc\|.zip\|.epro\|.epro2\|.eprj> [--out x.bsc] [--report r.json] [--no-supplies] [--flat] [--schematic <name>]` (`--schematic` picks one schematic of an EasyEDA project that holds several, by name or id) prints the summary, unmatched parts and errors, then writes the `.bsc`. Exit code is 1 when the import check found an error. |
 | Desktop app | Tauri command `import_file({ path })` or `import_file({ name, bytes })`, with optional `options: { flat, addSupplies }`. It resolves to `{ doc, report, diags }` (`src-tauri/src/import.rs`). |
 | Browser / WASM | `importFile(bytes, name, optionsJson?)` from `crates/bs-wasm`. It returns `{ doc, report, diags }` and throws `ImportError` with `.diags`. For multi-sheet KiCad projects, pass a `.zip` of the folder. |
 | UI | `ui/src/import/index.ts`: `importFile(file \| {name, bytes, path?}, options?)` returns `{ doc, name, report, diags }`. It calls the Tauri command in the desktop app and WASM in a plain browser. File → Import (AG3) calls it. |

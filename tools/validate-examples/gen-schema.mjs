@@ -87,6 +87,14 @@ const schema = {
     parts: { type: 'array', items: { $ref: '#/$defs/part' } },
     wires: { type: 'array', items: { type: 'array', items: { type: 'integer' }, minItems: 4, maxItems: 4, description: '[x1, y1, x2, y2]' } },
     labels: { type: 'array', items: { type: 'object', required: ['name', 'at'], properties: { name: { type: 'string', minLength: 1 }, at: { $ref: '#/$defs/point' } } } },
+    power: { type: 'array', description: 'power flags: same net name = same net. A flag with v (a number or text such as "-3.3V") also drives its net as an ideal DC source to ground',
+      items: { type: 'object', required: ['net', 'at'], properties: { net: { type: 'string' }, at: { $ref: '#/$defs/point' }, style: { type: 'string', description: 'bar, arrow, gnd or chassis' }, rot: { type: 'integer', minimum: 0, maximum: 3 }, mirror: { type: 'boolean' }, v: { type: ['number', 'string'] } } } },
+    globals: { type: 'array', description: 'global labels (join across sheets)', items: { type: 'object', required: ['name', 'at'], properties: { name: { type: 'string' }, at: { $ref: '#/$defs/point' } } } },
+    graphics: { type: 'array', description: 'notes and frames with no electrical meaning', items: { type: 'object', required: ['kind', 'at'], properties: { kind: { enum: ['text', 'line', 'rect', 'circle', 'arc', 'polyline'] }, at: { type: 'array', items: { type: 'number' } }, to: { type: 'array', items: { type: 'number' } }, pts: { type: 'array', items: { type: 'array', items: { type: 'number' } } }, text: { type: 'string' }, size: { type: 'number' } } } },
+    sheets: { type: 'array', description: 'hierarchical sheets: a file or an embedded doc, with pins on the sheet box', items: { type: 'object', required: ['id'], properties: { id: { type: 'string' }, name: { type: 'string' }, file: { type: 'string' }, doc: { type: 'object' }, at: { type: 'array', items: { type: 'number' } }, size: { type: 'array', items: { type: 'number' } }, pins: { type: 'array', items: { type: 'object' } } } } },
+    logic: { type: 'object', description: 'Logic tab protocol decoders (UI only)' },
+    sliders: { type: 'object', description: 'Inspector slider range per parameter key (UI only)' },
+    measurements: { type: 'array', description: 'named measurements (docs/AGENT_API.md, Measurements)', items: { type: 'object', required: ['name', 'kind'], properties: { name: { type: 'string' }, kind: { type: 'string' }, signal: { type: 'string' }, min: { type: 'number' }, max: { type: 'number' } } } },
     probes: {
       type: 'array',
       items: {
@@ -95,6 +103,11 @@ const schema = {
           label: { type: 'string' }, kind: { enum: ['v', 'i', 'vd'] },
           at: { $ref: '#/$defs/point' }, ref: { $ref: '#/$defs/point', description: 'negative point for kind vd' },
           part: { type: 'string', description: 'part id for kind i' }, pin: { type: 'integer', minimum: 0, description: 'pin index for kind i (default 0)' },
+          name: { type: 'string', description: 'the own name of the probe, shown instead of the label in every view (absent: the automatic name)' },
+          color: { type: 'string', description: 'the trace colour of the probe, stored when the probe is made' },
+          tag: { type: 'array', items: { type: 'number' }, description: 'dragged position of the probe tag on the schematic' },
+          scope: { type: 'integer', minimum: 0, description: 'scope pane index (0 = first)' },
+          pair: { type: 'string', description: 'a voltage and a current probe with the same pair value share one tag' },
         },
         allOf: [
           { if: { properties: { kind: { const: 'i' } } }, then: { required: ['part'] } },

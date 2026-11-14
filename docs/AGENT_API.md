@@ -6,7 +6,7 @@ AI agents are first-class users: they read and edit the same document, drive the
 |---|---|---|
 | **MCP** (`bspice mcp`) | stdio, newline-delimited JSON-RPC 2.0 | Claude Code / any MCP client. Forwards to the running app when it is reachable, else edits `.bsc` files headlessly. |
 | **Control API** | WebSocket JSON-RPC 2.0 on `ws://127.0.0.1:47800` | Custom agents and scripts talking to the desktop app (or to `bspice serve` + a browser tab). |
-| **Files + CLI** | `.bsc` / `.bspart` JSON, `bspice validate/op/tran/ac/dc/render` | Batch work, CI. The app reloads an open file in place when it changes on disk. |
+| **Files + CLI** | `.bsc` / `.bspart` JSON, `bspice validate/op/tran/ac/dc/noise/pz/loopgain/render/report` and `bspice app` (see [The shell commands](#the-shell-commands)) | Batch work, CI. The app reloads an open file in place when it changes on disk. |
 
 ## Setup
 
@@ -61,7 +61,7 @@ Only 127.0.0.1 is bound. Browser pages from non-local origins are refused.
 | `set` | `id, key, value` | Parameter (SI units, plain numbers; engineering text such as `"10n"` or `"100k"` for a numeric parameter is stored as the number the engine reads, by the SPICE rules: `M` is milli, `meg` mega; text that is not a number there is refused with `<id>.<key> is a number`; the same holds for `p` in `add` and `place_part`, in the app and in the CLI's doc ops), or `variant`, `id` (rename), `pins`, `type` (sources only: switch between `vdc`, `vsin`, `vpulse`, `vpwl`, `battery`, `idc`, `isin`; values carried over). `id: "$doc"` sets document keys. |
 | `del` | `ids` | Delete elements (probes of deleted parts go too). |
 | `label` | `name, at` | Net label: same name = same net. |
-| `probe` | `probe: {label, kind: 'v'\|'i'\|'vd', at? \| part?, pin?, quantity?, scope?}` | Scope probe. A current probe (`kind: 'i'`) reads the current into a pin of `part`: pin 0 unless `pin` gives another index in the part's pin order (docs/DEVICES.md), so `{kind: 'i', part: 'Q1', pin: 1}` is an npn's base current. `quantity` `'v'`, `'i'` or `'vi'` makes a voltage probe at `at`, a current probe of `part` (with its `pin`) or both as one probe. `scope` = scope pane index (0 = first; default: the pane the user last clicked). Move one later with `{op: 'set', id: 'p:<label>', key: 'scope', value: n}`. In an accurate (ngspice) run the current into a pin of a part with three or more pins is read through a zero-volt source in series with that pin only; `bspice tran --probes "I(Q1.b)"` (pin by name or number from 1, `I(Q1.2)`) asks for one too. |
+| `probe` | `probe: {label, kind: 'v'\|'i'\|'vd', at? \| part?, pin?, quantity?, scope?, name?, color?}` | Scope probe. `label` is the probe's id. `name` is its own name, shown instead of the automatic one in every view (schematic tag, scope, Analysis, Logic, report); `color` is its trace colour (a probe made without one gets the colour of its place, stored once, and removing other probes never recolours it). In the window, change them later with `{op: 'set', id: 'p:<label>', key: 'name' \| 'color', value}`. Headless, give them in the `probe` op or edit the file. A current probe (`kind: 'i'`) reads the current into a pin of `part`: pin 0 unless `pin` gives another index in the part's pin order (docs/DEVICES.md), so `{kind: 'i', part: 'Q1', pin: 1}` is an npn's base current. `quantity` `'v'`, `'i'` or `'vi'` makes a voltage probe at `at`, a current probe of `part` (with its `pin`) or both as one probe. `scope` = scope pane index (0 = first; default: the pane the user last clicked). Move one later with `{op: 'set', id: 'p:<label>', key: 'scope', value: n}`. In an accurate (ngspice) run the current into a pin of a part with three or more pins is read through a zero-volt source in series with that pin only; `bspice tran --probes "I(Q1.b)"` (pin by name or number from 1, `I(Q1.2)`) asks for one too. |
 | `doc` | `key, value` | `name`, `description`, `category`, `sim.<key>`, or `logic`: the Logic tab's protocol decoders saved with the circuit, `{decoders: [{kind: 'uart'\|'i2c'\|'spi', ch, uart?, spi?}]}` (format in docs/ARCHITECTURE.md). The Logic tab writes the same key, one undo step per change. |
 | `create_symbol` | `symbol: {id, name?, body, pins: [{name, number, at, side, role}], graphics?, variants?}, replace?` | Store a custom symbol in the document (`symbols`) and the user library (docs/SYMBOL_FORMAT.md). Validation errors name the pin and field. |
 | `create_part` | `bspart: {...}, replace?` | Store a part definition (docs/BSPART.md, optional `symbol` section) in the document (`partDefs`, by MPN) and the user library. |
@@ -93,7 +93,7 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `select` | `{ids}` | `{selection}` |
 | `view_focus` | `{ids}` or `{points}` | `{applied}` (false when the user turned off Follow AI) |
 | `view_set` | `{zoom, center: [x,y]}` | `{applied}` |
-| `open_panel` | `{name}`: inspector, diagnostics, activity, console, logic, scope, bode, fft (dock tabs leave the Analysis view), examples, palette, wizard, simsetup | `{opened}` |
+| `open_panel` | `{name}`: inspector, library, diagnostics, activity, console, logic, scope, bode, fft (dock tabs leave the Analysis view), and the dialogs examples, palette, wizard, simsetup, about, shortcuts | `{opened}` |
 | `set_mode` | `{mode}`: schematic, analysis, split | `{mode}` |
 | `show_trace` | `{probe}` (probe label) | `{shown}` |
 | `annotate` | `{at, text}` | `{id}`: a pinned note on the canvas |
@@ -104,7 +104,7 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `tolerance` | `{analysis?: op\|tran\|ac\|dc (tran), mode?: mc\|worst (mc), runs? (200, 1 to 20000), seed? (1), measurements?, metric?, stop?, maxStep?, source?, fStart?, fStop?, ptsPerDec?, start?, step?}` | `{tolMode, analysis, seed, runs, failedRuns, yieldPct, parts, measurements: [{name, unit, nominal, count, mean, sigma, min, max, minRun, maxRun, limitMin, limitMax, pass, yieldPct}], sensitivity: {<measurement>: [{id, key, corr?, effect?, share}]}, nominal}`. See Tolerance analysis below |
 | `measure` | `{measurements?, save?}`: definitions to evaluate on the last `simulate` result, default the ones saved in the circuit. `save: true` stores the given ones | `{results: [{name, kind, value, unit, pass, min, max, note}], allPass}`. See Measurements below |
 | `get_energy` | `{mode?: average\|instant (average), windowMs? (800, up to 5000), limit? (40)}` | App only. The Energy view's ledger of the live simulation: `{t, mode, running, windowMs, measurable, reason?, input, load, loss, stored, residual, residualRel, balanced, efficiency, gross, energy, check: {storedPower, dEdt, diff, rel}, unread, parts: [{id, type, role, p, heat, loss, stored, energy}], partsTotal, note?}`. `measurable` is false when an average cannot be trusted at this timebase (a switching circuit whose edges the engine's steps miss): `reason` says why, `input`, `load`, `loss`, `stored` and `efficiency` are null and `parts` is empty. Try again at a slower timebase or with `mode: instant`. `heat` is `max(0, p)` for dissipating parts. Watts and joules. `p` is the power the part absorbs (negative: it gives). `role` is source, load, loss, cap, ind, magnetic or module. `efficiency` is null when no load is marked: name the load resistor RL or set its parameter `load` to true. The meter runs for `windowMs` and stops again if the view is off |
-| `get_waveform` | `{name, maxPoints? (500), from?, to?}` | tran/dc `{name, unit, x, y}`, ac `{name, f, magDb, phaseDeg}`; `from >= to` or a window outside the run is an error |
+| `get_waveform` | `{name, maxPoints? (500), from?, to?}`; `name` is an engine signal (`V(OUT)`, `I(R1)`) or a probe by its own name or automatic one (`"Output ripple"`, `"V OUT"`). In `measure`, a `signal` may be written the same way | tran/dc `{name, unit, x, y}`, ac `{name, f, magDb, phaseDeg}`; `from >= to` or a window outside the run is an error |
 | `get_diags` | | `{diags: Diag[]}` (code, message, fix, parts, at, time) |
 | `check_drawing` (MCP and `bspice app` only) | `{path?, json?}` (default the open circuit) | `{ok, faults, todo, hints, lines, findings, justified}`: the drawing check of [Drawing for the user](#drawing-for-the-user) |
 | `screenshot` | | `{png: <data URL or base64>, width, height, source}` |
@@ -132,6 +132,26 @@ When something answers on the control-API port but the MCP server cannot use it 
 Parts and symbols an agent creates land in the user library: desktop `%APPDATA%\BetterSPICE\parts\` (`.bspart` / `.bssym` files, also written by headless MCP), browser IndexedDB `betterspice-parts`.
 
 End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates a symbol and a part, places and wires it, runs it, reads measurements, takes a screenshot (saved to `target/mcp-e2e/`), builds the report and verifies. Headless it also calls every tool with no and with wrongly typed arguments (each must answer with a result or an error sentence), checks that invalid JSON and non-UTF-8 input lines do not stop the server, and keeps its user parts library under the output folder instead of `%APPDATA%`. `list_examples`, `list_parts`, `create_part` and (with `json`) `validate` / `simulate` are answered by the server itself when no window is connected.
+
+## The shell commands
+
+`bspice --help` lists them. Numbers take SI suffixes (`10m`, `1u`, `4.7k`, `1meg`). Every command takes `--threads auto|N` (also `BSPICE_THREADS`), default logical cores minus one.
+
+| Command | What it does |
+|---|---|
+| `validate <file\|dir>` | diagnostics as JSON lines |
+| `op`, `tran`, `ac`, `dc`, `noise`, `pz`, `loopgain` `<file.bsc>` | one analysis, JSON or CSV with `--out csv\|json\|<path>`. `tran` takes `--stop`, `--max-step`, `--method trap\|gear\|be`, `--probes`, `--predictor` (a Newton predictor: faster, the results differ slightly from the exact run). `ac`: `--source --fstart --fstop --ppd`. `dc`: `--source --start --stop --step` |
+| `render <file> --png out.png [--scale 20]` | schematic picture |
+| `export-spice <file> [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice |
+| `verify`, `verify-vendor`, `verify-approx`, `verify-status` | engine against ngspice; see docs/VERIFICATION.md |
+| `report <file>` | the HTML report (`--html --fft --window --svg --sections --run-missing --theme`) |
+| `import <file>` | KiCad or EasyEDA Pro import (docs/IMPORT.md) |
+| `parts list\|show\|validate\|new`, `models ...` | part library and model catalog |
+| `tline-calc <variant> [key=value ...]` | transmission-line calculator |
+| `mcp`, `serve [--port 47800]` | MCP server on stdio, browser relay |
+| `app <command>` | one command per MCP tool (`add-part`, `get-waveform`, `simulate`, ...), `status`, `tools`, `watch`, `batch`. Flags are the tool's arguments in kebab-case (`--max-step`); points are `--at x,y`; objects are JSON, `@file` or `-` (stdin). Global options: `--port`, `--headless`, `--file`, `--pretty`, `--output`, `--agent`, `--scratch`; a drawing command also takes `--justify "<why>"` |
+
+Exit codes of the plain commands: 0 ok, 1 diagnostics with errors (or any `verify` FAIL), 2 usage error. `bspice app`: 0 ok, 1 the tool failed (a refused drawing too), 2 bad arguments, 3 the window is needed but cannot be reached, 4 an edit refused because the app runs but its window cannot be reached.
 
 ## Noise and pole-zero
 

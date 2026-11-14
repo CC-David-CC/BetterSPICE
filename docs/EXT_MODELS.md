@@ -1,6 +1,6 @@
 # Extended device models: class, validation and known approximations
 
-This covers every type implemented in `crates/bs-engine/src/devices/ext` (the DEVICES_EXT.md set). It is written for verification (AG6). For each type it gives:
+This covers every type implemented in `crates/bs-engine/src/devices/ext` (the DEVICES_EXT.md set). It is written for verification. For each type it gives:
 
 - **class**: exact (ngspice-equivalent R/L/C/diode networks), behavioural, averaged, or placeholder;
 - the test file whose hand calculations it already passes;
@@ -18,7 +18,7 @@ All ext devices obey KCL at their pins (`tests/ext_kcl.rs`, live). Every editor 
 | ssr | behavioural (LED exact) | ext_ssr | LED V–I; zero-cross turn-on; turn-off at the current zero | triac on-state is a smooth knee (vtm) + ron |
 | opto | exact LED + Ebers–Moll NPN, filtered photocurrent | ext_opto | CTR vs IF, Vce(sat), rise time τ = tr/2.2 | NPN without Early effect or charge storage; triac/logic outputs behavioural |
 | amux | behavioural switches, exact caps and clamps | ext_amux | Ron(V, VDD), ton, charge injection | ron(v) uses V(common); one qinj event per change |
-| fuse | behavioural I²t; `thermostat`: bimetal contact on a first-order contact temperature (t_amb + rth·I²R, tau_th) | ext_thermal | blow time −τ ln(1 − i2t/(i²τ)); thermostat open > t_open, reclose < t_close | heating term is i² (the hot resistance changes R only) |
+| fuse | behavioural I²t with datasheet families (very fast, fast, slow with a second thermal node, breaker), breaking capacity `ibreak`, arcing time `t_arc`, reset by `replaced` (DEVICES_EXT.md A8); `thermostat`: bimetal contact on a first-order contact temperature (t_amb + rth·I²R, tau_th) | ext_thermal, ext_fuse_datasheet | blow time −τ ln(1 − i2t/(i²τ)) and the published time-current limits of each family; thermostat open > t_open, reclose < t_close | heating term is i² (the hot resistance changes R only) |
 | pptc, ntc, ptc, rtd | exact R(T) + thermal node | ext_thermal | R(T) tables; self-heating steady state | single-node thermal model |
 | tcouple | exact (NIST ITS-90 polynomials, every range of K, J, T, E, N) | ext_thermal | NIST tables | — |
 | xtal, resonator | exact BVD | ext_osc | AC series resonance; fs formula | start-up kick 1 µA unless i0 is set; 4-pin case pins leak 1 nS to the crystal pins |

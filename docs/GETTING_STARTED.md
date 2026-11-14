@@ -27,7 +27,7 @@ Open `BetterSPICE.code-workspace` (File → Open Workspace from File…). It has
 |---|---|
 | **UI: dev server (browser)** | `npm run dev` in `ui/` → http://localhost:5173 |
 | **App: run desktop (tauri dev)** | the desktop app with hot reload |
-| App: build desktop installer (tauri build) | release installer (`target/release/bundle/nsis/BetterSPICE_0.2.1_x64-setup.exe`) |
+| App: build desktop installer (tauri build) | release installer (`target/release/bundle/nsis/BetterSPICE_<version>_x64-setup.exe`) |
 | App: build desktop debug exe | debug exe without an installer |
 | Rust: build bspice CLI / (debug) | `cargo build -p bs-cli [--release]` |
 | Engine: build WASM | `scripts/build-wasm.ps1` |
@@ -86,7 +86,7 @@ found automatically from the repo, or set `BSPICE_NGSPICE` to the DLL or its fol
 ### Installer
 
 `node ui/node_modules/@tauri-apps/cli/tauri.js build --config src-tauri/tauri.bundle.json` (from the repository
-root) builds `target/release/bundle/nsis/BetterSPICE_0.2.1_x64-setup.exe` with ngspice (`vendor/ngspice/bin`, run
+root) builds `target/release/bundle/nsis/BetterSPICE_<version>_x64-setup.exe` with ngspice (`vendor/ngspice/bin`, run
 `scripts/fetch-ngspice.ps1` first) and `bspice.exe` next to `betterspice.exe`; `scripts/prepare-bundle.mjs` builds
 bspice and stops when ngspice is missing. Vendor model files (`library/raw`) are not bundled: catalog models whose
 file is not installed say so when simulated.
@@ -195,26 +195,27 @@ x.bsc.
 
 ## 8. Tests
 
-| What | Command | Result on 2026-10-18 |
+| What | Command | Expected |
 |---|---|---|
-| Rust unit + integration tests | `cargo test --workspace --no-fail-fast` | 386 pass, 3 fail (see QA report) |
-| Desktop commands (Tauri mock runtime, no window) | `cargo test -p betterspice` | 25 pass (2026-10-23) |
-| CLI + MCP end to end | `cargo test -p bs-cli` | pass (2026-10-23) |
-| Startup time (cold, headless Chrome) | `node tools/qa/startup.mjs --url <served ui> [--runs 5] [--list] [--profile]` | app ready ~0.6 s (2026-10-23) |
-| Desktop glue on a mocked Tauri IPC | `node tools/qa/desktop-shell.mjs --url <served ui>` | 11/11 (2026-10-23) |
-| JS heap over repeated loads (leak check) | `node tools/qa/dk-leak.mjs --url <served ui>` | +0.1 MB over 5 rounds (2026-10-23) |
+| Rust unit + integration tests | `cargo test --workspace --no-fail-fast` | all pass |
+| Desktop commands (Tauri mock runtime, no window) | `cargo test -p betterspice` | all pass |
+| CLI + MCP end to end | `cargo test -p bs-cli` | all pass |
+| UI unit tests | `cd ui; node --test tests/*.test.mjs` | all pass |
+| UI typecheck | `cd ui; npx tsc --noEmit -p .` | clean |
+| Startup time (cold, headless Chrome) | `node tools/qa/startup.mjs --url <served ui> [--runs 5] [--list] [--profile]` | app ready in about 0.6 s |
+| Desktop glue on a mocked Tauri IPC | `node tools/qa/desktop-shell.mjs --url <served ui>` | all checks pass |
+| JS heap over repeated loads (leak check) | `node tools/qa/dk-leak.mjs --url <served ui>` | no growth over 5 rounds |
+| Browser end-to-end | `node tools/e2e/run.mjs` (builds and serves the UI itself) | all pass |
+| Clipped / overlapping text | `node tools/ui-audit/audit.mjs` | pass |
+| Hotkey conflicts | `node tools/ui-audit/hotkeys.mjs <url> --check` | 0 conflicts |
+| Examples | `bspice validate examples` | every example clean |
+| Engine vs ngspice | `bspice verify verification/circuits` | 153/153 circuits, 1850/1850 signals |
+| Datasheet parameters | `bspice verify verification/params` | all pass |
 
 The desktop app writes what it cannot show anywhere else (control API start failure, watcher and settings errors) to
 `%APPDATA%\BetterSPICE\betterspice.log`.
-| UI typecheck | `cd ui; npm run typecheck` | pass |
-| Browser end-to-end | `node tools/e2e/run.mjs` (builds and serves the UI itself) | 31/31 |
-| Clipped / overlapping text | `node tools/ui-audit/audit.mjs` | pass |
-| Hotkey conflicts | `node tools/ui-audit/hotkeys.mjs <url> --check` | 0 conflicts |
-| Examples | `bspice validate examples` | 150/150 clean |
-| Engine vs ngspice | `bspice verify verification/circuits` | 27/27 circuits |
-| QA sweeps (menus, parts, examples, features, AI) | `tools/qa/*.mjs` | the script's output |
 
-The QA scripts need a served build:
+The QA scripts in `tools/qa/` (menus, parts, examples, features, AI) need a served build:
 
 ```powershell
 cd ui; npx vite build; npx vite preview --port 4390

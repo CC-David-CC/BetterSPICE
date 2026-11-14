@@ -78,7 +78,7 @@ Required: `bspart`, `kind`, `identity.mpn`, and every field the template marks `
 | `converter.adc` | `adc.json` | `adc` |
 | `converter.dac` | `dac.json` | `dac` |
 | `timing.pll` | `pll.json` | `vco` (the PFD and divider are separate blocks) |
-| every other extended kind | `ext/<type>.json` (AG7, one per DEVICES_EXT.md type) | the template's `device`; each field's `param` names the device parameter it fills; variant from `identity.variant` |
+| every other extended kind | `ext/<type>.json` (one per DEVICES_EXT.md type) | the template's `device`; each field's `param` names the device parameter it fills; variant from `identity.variant` |
 | `generic.device` | `generic.json` (hand-written) | any device type the engine simulates, named by `model.live.device` (the template's `devices` list); its parameters are `model.live.p`, its variant `identity.variant` |
 
 `parts/templates/index.json` lists every template (top level and `ext/`) with its `file`, and for the extended kinds `params` (field key → device parameter) and `percent` (fields stored in percent), so the editor's loader maps a part without reading every template. The relay, fuse and crystal templates at the top level are copies of their extended versions (`parts/templates/_src/build_templates.py` copies them), so the old stand-in kinds `passive.crystal` / `passive.fuse` and the `vswitch` relay mapping are gone. Extended templates also use the groups *Mechanical* and *Optical* (both stored in `electrical`).

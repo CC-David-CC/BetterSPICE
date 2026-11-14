@@ -4,7 +4,7 @@ One taxonomy for the library tree, examples, `.bspart` templates, the LCSC mappi
 
 - **Order** follows what a designer reaches for: passives and sources first, then semiconductors, ICs by function, electromechanical, then board items.
 - Every subcategory names the device **type** and **variant** (`type:variant`, see `docs/DEVICES.md` / `docs/DEVICES_EXT.md`) its parts use. The first entry is the subcategory's **draft part**: the one placed by the hotkey or by clicking the subcategory, simulating with Basic-tier defaults.
-- **Hotkey**: draft-part keys already in `docs/HOTKEYS.md` are shown plain; *italic* keys are only suggestions (AG3 owns the global key map and assigns the final keys).
+- **Hotkey**: draft-part keys already in `docs/HOTKEYS.md` are shown plain; *italic* keys are only suggestions.
 - **Models** lists the model-catalog kinds (`ui/public/catalog/categories.json`) shown under the subcategory; **Templates** the `parts/templates` wizard templates.
 - Families with ids: `passives`, `sources`, `diodes`, `transistors`, `analog`, `power`, `electromech`, `protection`, `opto`, `sensors`, `logic`, `interface`, `timing`, `mixed`, `mcu`, `connectors`, `rf`, `tlines`, `audio`, `motors`, `displays`, `measure`. The `family` field of `EXT_BASE` in `ui/src/editor/symbols/ext-pins.ts` uses these ids.
 

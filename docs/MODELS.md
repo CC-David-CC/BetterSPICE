@@ -1,6 +1,6 @@
 # Vendor SPICE models in BetterSPICE
 
-Owner: AG11, `crates/bs-models`. Design background: docs/MODELS.md.
+Code: `crates/bs-models`. Design background: docs/MODELS.md.
 
 BetterSPICE uses the model catalog (`ui/public/catalog/models-*.json`, deduplicated models from KiCad-Spice-Library, `library/raw` (vendor downloads and community collections) and the local LTspice install, indexed by `tools/model-index`; see "Catalog sources and coverage") in three ways:
 
@@ -30,7 +30,7 @@ file -> decode -> logical cards -> Library (models, subckts, globals, diags)
 | Benches | `bench.rs`, `ic.rs` | One description produces both the ngspice deck and the equivalent `.bsc` for our engine. |
 | Harness | `validate.rs`, `pool.rs`, `cli.rs` | Worker processes (ngspice is one global simulator per process), kill-and-restart on hangs or ngspice's "cannot recover", resumable shards. |
 | Accurate | `accurate.rs` | `prepare_accurate(circuit) -> netlist` for Simulate. |
-| PSpice | `pspice.rs`, `pspice_proc.rs`, `pspice_validate.rs` | Cadence-encrypted models: the whole circuit in the owner's PSpice (invisible batch runs), validation and live-view fits through PSpice benches (below). |
+| PSpice | `pspice.rs`, `pspice_proc.rs`, `pspice_validate.rs` | Cadence-encrypted models: the whole circuit in the user's own PSpice install (invisible batch runs), validation and live-view fits through PSpice benches (below). |
 
 ### Dependency resolution (`resolve.rs`)
 
@@ -304,7 +304,7 @@ Tauri: `simulate_accurate({ json, analysis, params?, baseDir? })` and `needs_acc
 
 ## Cadence-encrypted models through PSpice (`pspice.rs`, `pspice_proc.rs`, `pspice_validate.rs`)
 
-44,894 catalog entries are encrypted; 9,020 of their files are Cadence PSpice (`$CDNENCSTART`), most of them TI. BetterSPICE never decrypts them and never reads an encrypted block (the parser keeps one marker card per block). Instead, on the desktop, it hands them to the owner's own **PSpice** installation, which decrypts its models internally as it is meant to.
+44,894 catalog entries are encrypted; 9,020 of their files are Cadence PSpice (`$CDNENCSTART`), most of them TI. BetterSPICE never decrypts them and never reads an encrypted block (the parser keeps one marker card per block). Instead, on the desktop, it hands them to the user's own **PSpice** installation, which decrypts its models internally as it is meant to.
 
 **Finding PSpice.** `BSPICE_PSPICE` (pspice.exe or its install folder; `0` / `off` disables), then the registry's App Paths entry for pspice.exe, then `C:\Cadence\PSpiceTI\tools\bin\pspice.exe` (PSpice for TI) and `C:\Cadence\*\tools\bin\pspice.exe`.
 
@@ -330,7 +330,7 @@ bspice models validate --kind opamp,regulator --pspice-only --retry-encrypted --
 
 **Numbers (2026-10-24, agent PSP, PSpice for TI 23.1, measured on its worktree, `--pspice-quick`).** Of the 44,894 encrypted catalog entries (`library/encrypted/index.csv`), 5,181 went through PSpice in about 2.5 hours of one PSpice process: **4,388 now work** (`s: works`, `engine: "pspice"`), 785 fail in PSpice, 39,713 (almost all `other`) were not reached yet and stay `encrypted`. By kind: regulator 1,710 works / 399 fail of 2,110; comparator 656 / 4 of 660; nmos 352 / 3; pmos 60 / 1; reference 63 / 3; opamp 116 / 100 of 216; logic 4 / 25; zener 8 / 4; timer 8 / 2; other 1,411 / 244 of 41,375. PSpice's own reasons for the failures: circuits that did not finish in 15 s (and the other entries of their file, skipped), convergence stops, "Less than 2 connections" (fixed afterwards by a 1 TΩ second element per bench node; those entries need a rerun), undefined vendor parameters (`STEADY_STATE` of TI WEBENCH models), and 314 runs lost to two harness problems found on the way (parallel PSpice processes hand their files over; a `.csd` lost to a forced stop), which are fixed and rerun with `--retry-encrypted`. The class benches with live-view fits ran on 12 op-amp entries (3 fits); the rest got the operating-point bench only, so `--pspice-upgrade` is the next step for fits. Throughput: 1-12 entries/s depending on how many models of a batch stop PSpice; the rest of `other` needs about 6-8 more hours (`bspice models validate --kind other --pspice-only --retry-encrypted --pspice-quick`, resumable).
 
-**Licence.** PSpice for TI is TI's free distribution of Cadence PSpice, used under the licence the owner accepted when installing it (TI account; terms on ti.com, not shipped in the install folder). This integration is for local use on the owner's computer only: BetterSPICE does not ship, copy or redistribute PSpice, its libraries or any encrypted model, does not decrypt anything and never reads an encrypted block. It starts the owner's installed pspice.exe with a netlist that points at the vendor's original model file and reads back the simulated waveforms (and, for the live view, numbers measured from them). The limits PSpice for TI enforces (the 4-trace limit above) are respected, not worked around. A copy of BetterSPICE without PSpice keeps those entries encrypted, with that reason.
+**Licence.** PSpice for TI is TI's free distribution of Cadence PSpice, used under the licence the user accepted when installing it (TI account; terms on ti.com, not shipped in the install folder). This integration is for local use on the user's computer only: BetterSPICE does not ship, copy or redistribute PSpice, its libraries or any encrypted model, does not decrypt anything and never reads an encrypted block. It starts the user's installed pspice.exe with a netlist that points at the vendor's original model file and reads back the simulated waveforms (and, for the live view, numbers measured from them). The limits PSpice for TI enforces (the 4-trace limit above) are respected, not worked around. A copy of BetterSPICE without PSpice keeps those entries encrypted, with that reason.
 
 ## Catalog sources and coverage
 
@@ -450,7 +450,7 @@ BSPICE_MODELS_DEBUG=<dir> bspice models validate ...        # keep every failing
 One command does all of it: `python -I tools/model-index/rebuild.py --jobs 6` runs restore (retired entries back
 into the shards), index, reshard, validate (`--kind all --retry-broken`: new / changed ids and every broken one), rekind (entries that run but show no behaviour of their kind move to `other`, below),
 check, global_deps, replace (with `docs/replacements/*.json`), bake and coverage; `--retire` adds the retire step
-(`retire.py`, owner's rule "whatever we can't run is removed from the app, encrypted or not": an entry stays only if
+(`retire.py`, project rule "whatever we can't run is removed from the app, encrypted or not": an entry stays only if
 it is works / converted in ngspice, passes in PSpice (`engine: "pspice"` in its status, agent PSP) or has a
 `replacedBy` that runs; everything else moves to `ui/public/catalog/broken/<kind>.json` with id, part, maker,
 file:line, status, reason and what was tried, one row per entry in `library/broken/index.csv`, a summary in
