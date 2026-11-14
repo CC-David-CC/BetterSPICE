@@ -3,6 +3,8 @@
 import { signal, computed, batch, effect } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
+import { joinedNames } from '../editor/wireJoin';
+import { pasteOffset, insideBox, clipPoints } from '../editor/centring';
 import { applyOp, setDeferNormalize, isPlainAddBatch, normalizeWires, type PlanSpec, pinLabelDirs, cloneOps, freeOffset, sheetFromSubcktOps, syncSheetPins, type DroppedPin, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, probeId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
 import { showToast } from './ui';
@@ -284,6 +286,13 @@ function pruneSelection(d: BscDoc, before?: BscDoc) {
 
 export function pushDocDiag(d: Diag) {
   docDiags.value = [...docDiags.peek().filter(x => x.code !== d.code || x.message !== d.message), d].slice(-20);
+}
+/** After a hand-drawn wire: say which named nets it made one (it is allowed, the user meant it, but it is worth a line). */
+export function noteJoinedNames(before: BscDoc, after: BscDoc) {
+  if (before === after) return;
+  let groups: string[][] = [];
+  try { groups = joinedNames(before, after); } catch { return; }
+  for (const g of groups) pushDocDiag({ severity: 'warning', code: 'W_NETS_JOINED', message: `The wire joined the nets ${g.join(' and ')} into one net.`, fix: 'Undo the wire if the nets should stay apart.', parts: [], at: [], time: null, source: 'editor' });
 }
 export function clearDocDiags(code?: string) { docDiags.value = code ? docDiags.peek().filter(d => d.code !== code) : []; }
 
@@ -606,11 +615,14 @@ export function copySelection(): boolean {
   return true;
 }
 export function cutSelection(author: Author = 'user') { if (copySelection()) deleteSelection(author); }
-/** Paste the clipboard with its top-left corner at `at` (grid), or offset by 2 from the original. */
+/** Paste the clipboard with its middle (bounding box of its parts and wires) on `at` (grid), or on the middle of the view
+ *  when there is no pointer (the menu). When that spot would put a pin or wire end on something already there (it would
+ *  join nets it only overlaps) the nearest free spot around it is used, as the copy used to be nudged. */
 export function paste(at?: Pt, author: Author = 'user'): string[] {
   if (!clip) return [];
-  // the copy goes where it touches nothing (at the mouse, or nudged from there): one landing on a wire was joined to it
-  const [dx, dy] = freeOffset(doc.peek(), clip, at ? copyTries(at[0] - clip.origin[0], at[1] - clip.origin[1], 1) : copyTries(0, 0, 2));
+  const v = view.peek();
+  const target: Pt = at ?? [Math.round(v.cx), Math.round(v.cy)];
+  const { dx, dy } = pasteOffset(doc.peek(), clip, target);
   const { ops, ids } = cloneOps(doc.peek(), clip, dx, dy);
   if (applyOps(ops, author, { summary: `Pasted ${clip.parts.map(p => p.id).join(', ') || 'wires'}` })) {
     selection.value = liveIds(doc.peek(), ids);
@@ -618,10 +630,10 @@ export function paste(at?: Pt, author: Author = 'user'): string[] {
   return ids;
 }
 export function hasClipboard() { return clipFilled.value && !!clip; }
-/** Offsets a copy tries (freeOffset): (x0, y0) itself when `step` is 1 (paste at the mouse), then down-right in steps. */
-function copyTries(x0: number, y0: number, step: number): Pt[] {
-  const out: Pt[] = step === 1 ? [[x0, y0]] : [];
-  for (let k = 1; k <= 10; k++) out.push([x0 + k * step, y0 + k * step]);
+/** Offsets a duplicate tries (freeOffset): down-right in steps of 2 from the original. */
+function copyTries(): Pt[] {
+  const out: Pt[] = [];
+  for (let k = 1; k <= 10; k++) out.push([k * 2, k * 2]);
   return out;
 }
 /** Paste from the system clipboard: an editor copy ({ bscClip: 1, ... }) or a whole .bsc document (its parts are added). */
@@ -644,10 +656,14 @@ export async function pasteFromSystem(at?: Pt, author: Author = 'user'): Promise
   clipFilled.value = true;
   return paste(at, author);
 }
-export function duplicateSelection(author: Author = 'user'): string[] {
+/** Duplicate the selection. With `at` (Ctrl+D with the pointer on the canvas) the copy's middle goes there, unless the
+ *  pointer is over the selection itself, where the copy would sit on its original: then it steps down-right as before. */
+export function duplicateSelection(author: Author = 'user', at?: Pt): string[] {
   const c = gather(selection.peek());
   if (!c) return [];
-  const [dx, dy] = freeOffset(doc.peek(), c, copyTries(0, 0, 2));
+  let dx: number, dy: number;
+  if (at && !insideBox(clipPoints(c), at)) ({ dx, dy } = pasteOffset(doc.peek(), c, at));
+  else [dx, dy] = freeOffset(doc.peek(), c, copyTries());
   const { ops, ids } = cloneOps(doc.peek(), c, dx, dy);
   if (applyOps(ops, author, { summary: `Duplicated ${c.parts.map(p => p.id).join(', ') || 'wires'}` })) selection.value = liveIds(doc.peek(), ids);
   return ids;

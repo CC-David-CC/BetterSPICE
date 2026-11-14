@@ -18,6 +18,8 @@ import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type 
 import { pathPrefix, viewDiags } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
 import { defaultVariant } from './symbols/catalog';
+import { partAnchor } from './centring';
+import { drawnWireOp } from './wireJoin';
 import { diagTag, isNoteCode, noteTagFill } from './diagtag';
 import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
@@ -402,7 +404,19 @@ export class Editor {
   /** Ink of text notes (plain / explanatory) for the in-place note editor, as drawBase draws them. */
   textInk() { const T = this.theme; return { text: T.label, explain: T.value, font: T.font, accent: T.accent }; }
   toWorld(sx: number, sy: number): [number, number] { return [(sx - this.ox) / this.scale, (sy - this.oy) / this.scale]; }
-  snap(sx: number, sy: number): Pt { const [x, y] = this.toWorld(sx, sy); return [Math.round(x / G), Math.round(y / G)]; }
+/** A wire the user drew by hand: exactly where drawn (straight or the L they chose), joined to every pin and wire it
+   *  lies on. Shorting a part or joining two named nets is allowed (the engine reports a shorted part, joined names are
+   *  reported here). Re-routes of moved parts and dragged wire ends keep avoiding other pins. */
+  drawWire(a: Pt, b: Pt) {
+    const before = C.doc.peek();
+    C.applyOps(drawnWireOp(a, b, this.wireVia));
+    C.noteJoinedNames(before, C.doc.peek());
+  }
+  /** Anchor of a part being placed so that the middle of its pins lands on the pointer's grid point `mouse`. */
+  placeAnchor(t: { rot: number; mirror: boolean }, proto: any, mouse: Pt): Pt {
+    try { return partAnchor(placePartPins(proto, [0, 0], { r: t.rot, m: t.mirror }), mouse); } catch { return mouse; }
+  }
+    snap(sx: number, sy: number): Pt { const [x, y] = this.toWorld(sx, sy); return [Math.round(x / G), Math.round(y / G)]; }
   writeView() {
     const v = { zoom: this.scale, cx: (this.w / 2 - this.ox) / this.scale / G, cy: (this.h / 2 - this.oy) / this.scale / G };
     this.lastView = v;
@@ -1674,11 +1688,13 @@ export class Editor {
     const t = C.tool.peek();
     const m = this.mouse;
     if (m && t.kind === 'place' && !this.drag) {
-      const at = this.snap(m[0], m[1]);
+      const mouseAt = this.snap(m[0], m[1]);
       const cat = CATALOG[t.type];
       const proto = { type: t.type, variant: t.variant, p: { ...(cat?.params || {}), ...(t.variant && cat?.variantParams?.[t.variant] || {}), ...(t.params || {}) }, ...(t.extra || {}) };
       // a new isolated ground joins the domain placed last (docops add): the ghost names that domain, not the ISO1 default
       if (t.type === 'gnd' && t.variant === 'iso' && !gndDomain(t.params)) proto.p.net = [...doc.parts].reverse().map(q => (q.type === 'gnd' ? gndDomain(q.p) : '')).find(Boolean) || 'ISO1';
+      // the part's body is centred on the pointer (the same anchor the click places it at)
+      const at = this.placeAnchor(t, proto, mouseAt);
       let pins: Pt[] = [];
       try { pins = placePartPins(proto, at, { r: t.rot, m: t.mirror }); } catch { /* unusable symbol: the click reports the reason */ }
       const part: BscPart = { id: '', ...proto, pins, ...(pins.length === 1 ? { ...(t.rot ? { rot: t.rot } : {}), ...(t.mirror ? { mirror: true } : {}) } : {}) };
@@ -1988,7 +2004,9 @@ export class Editor {
     if (t.kind === 'place') {
       // a double-click drops one part, not two
       if (e.detail > 1) return;
-      const at = this.snap(sx, sy);
+      const cat = CATALOG[t.type];
+      const proto = { type: t.type, variant: t.variant, p: { ...(cat?.params || {}), ...(t.variant && cat?.variantParams?.[t.variant] || {}), ...(t.params || {}) }, ...(t.extra || {}) };
+      const at = this.placeAnchor(t, proto, this.snap(sx, sy));
       const before = new Set(C.doc.peek().parts.map(p => p.id));
       C.applyOps({ op: 'add', part: { type: t.type, variant: t.variant, p: { ...(t.params || {}) }, ...(t.extra || {}), at, rot: t.rot, mirror: t.mirror } }); // the add op merges the catalog and variant defaults
       const added = C.doc.peek().parts.filter(p => !before.has(p.id)).map(p => p.id);
@@ -2001,7 +2019,7 @@ export class Editor {
       const a = this.wireStart;
       if (a[0] === p[0] && a[1] === p[1]) { this.wireStart = null; this.markDirty(); return; }
       const endsOnConnection = this.isConnection(p);
-      C.applyOps({ op: 'wire', a, b: p, via: this.wireVia || 'hv', avoid: true });
+      this.drawWire(a, p);
       this.wireStart = endsOnConnection ? null : p;
       this.wireVia = null;
       return;
@@ -2225,7 +2243,7 @@ export class Editor {
       } else { const hit = this.hitTest(sx, sy); C.select(hit ? [hit] : []); }
     } else if (dr.kind === 'wire') {
       const b = this.snap(sx, sy), a = dr.start;
-      if (dr.moved && (a[0] !== b[0] || a[1] !== b[1])) C.applyOps({ op: 'wire', a, b, via: this.wireVia || 'hv', avoid: true });
+      if (dr.moved && (a[0] !== b[0] || a[1] !== b[1])) this.drawWire(a, b);
       else { const hit = this.hitTest(sx, sy); C.select(hit ? [hit] : []); }
       this.wireVia = null;
     } else if (dr.kind === 'box') {
@@ -2441,7 +2459,7 @@ export class Editor {
         if (!C.paste(at).length) C.pasteFromSystem(at);
         return handled();
       }
-      if (k === 'd') { C.duplicateSelection(); return handled(); }
+      if (k === 'd') { C.duplicateSelection('user', this.mouse ? this.snap(this.mouse[0], this.mouse[1]) : undefined); return handled(); }
       if (k === 's') { saveFile(e.shiftKey); return handled(); }
       if (k === 'o') { openFile(); return handled(); }
       if (k === 'r') {

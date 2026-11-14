@@ -162,6 +162,7 @@ const WHY: Record<string, string> = {
   W_CONVERGENCE_AIDS: 'The first run did not converge and a retry with other settings did. The note says which settings worked.',
   W_GMIN_SHUNT: 'A net had no DC path, so a tiny conductance holds it near 0 V. Give it a real path.',
   W_PART_SHORTED: 'Both pins of the part are on one net, so a wire runs across it and it does nothing.',
+  W_NETS_JOINED: 'A wire you drew joined two named nets into one.',
   W_ISO_TIED: 'Two grounds meant to be isolated are joined by a net.',
   W_TRAP_RINGING: 'The trapezoidal rule rings on stiff switching nodes. Gear integration removes it.',
   W_TRAP_GEAR: 'The trapezoidal rule rang at a stiff node, so the engine took a few Gear steps there. The result needs nothing from you.',

@@ -1553,7 +1553,7 @@ export interface ClipSrc { parts: BscPart[]; wires: BscWire[]; labels: BscLabel[
  *  on a connection point or inside a wire, no copied wire over a connection point), else one past the right edge of
  *  the copy. A duplicate that landed on a wire was joined to it (both pins on the wire's net) and dragged wires along
  *  when it was moved away. */
-export function freeOffset(doc: BscDoc, src: ClipSrc, tries: Pt[]): Pt {
+export function freeOffset(doc: BscDoc, src: ClipSrc, tries: Pt[], stay = false): Pt {
   const occ = topologyOf(doc).degree;
   const occX = new Map<number, number[]>(), occY = new Map<number, number[]>();
   for (const k of occ.keys()) { const [x, y] = k.split(',').map(Number); let a = occX.get(x); if (!a) occX.set(x, a = []); a.push(y); let b = occY.get(y); if (!b) occY.set(y, b = []); b.push(x); }
@@ -1579,6 +1579,8 @@ export function freeOffset(doc: BscDoc, src: ClipSrc, tries: Pt[]): Pt {
     return false;
   };
   for (const t of tries) if (!clash(t[0], t[1])) return t;
+  // a paste at the mouse in a crowded sheet: exactly where the user pointed (the copy's own join is theirs to see)
+  if (stay && tries.length) return tries[0];
   // none of the tries is free: further along the row of the last one, a copy's width plus 4 at a time, to the first
   // free spot (the same spot every time stacked the 11th and later pastes on one another)
   const xs = pts.map(q => q[0]), last = tries[tries.length - 1] || [0, 0];
