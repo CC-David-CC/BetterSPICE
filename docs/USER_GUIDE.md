@@ -117,6 +117,14 @@ included, alone or in a selection, and keeps its turn when copied.
   +12 V) and tick **Log** for equal steps per decade (both ends on the same side of zero). The range is saved with
   the circuit; one drag is one undo step. Square and pulse sources show sliders for frequency, duty cycle, rise and
   fall time, and sine sources for frequency, phase and DC offset.
+- **Curves from a datasheet**: some values are a curve rather than one number: a capacitor's capacitance against DC
+  bias, an inductor's inductance against current, a battery's open-circuit voltage against charge, an LED's I-V curve,
+  a comparator's delay against overdrive, a reference's voltage against temperature and a converter's INL. The curve
+  editor shows the points as a table with a preview plot. Type into a cell (SI prefixes and units work, Tab and Enter
+  move on), use **+** and **×** to insert or delete a point, or paste two columns copied from a spreadsheet or a
+  datasheet table into any cell. **Edit as text** takes the whole table as lines. **Clear** removes the curve and the
+  part goes back to its plain value. Every change is one undo step. Curves of the main parameters are in the
+  Inspector, the others under **All N parameters**.
 - **Inspector groups, reset and nudging**: a part with four or more fields gets headings. A source has **Levels**,
   **Timing** and **Edges**, each with a short summary such as "0 V to 5 V" or "82 kHz, 81.9 % duty". Op-amps, regulators,
   the PWM generator, controllers and transformers have groups of their own. A resistor or a DC source looks as before.
