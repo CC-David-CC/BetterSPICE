@@ -297,10 +297,13 @@ export function mosVariantPresets(type: string, p: Record<string, unknown> | und
   return { was, now: level1 && own && power(to) ? MOS_LEVEL1_POWER[type] : vp[to] ?? {} };
 }
 
+/** Controlled sources: with no variant they are the plain one-control source; poly2-poly4 are their POLY variants. */
+const POLY_KINDS = new Set(['vcvs', 'vccs', 'ccvs', 'cccs']);
 export function defaultVariant(type: string): string | undefined {
   const v = CATALOG[type]?.variants;
   if (!v) return undefined;
   if (type === 'opamp') return '3pin';
   if (type === 'gnd') return undefined; // the main ground; isolated grounds are placed from the library
+  if (POLY_KINDS.has(type)) return undefined; // the plain one-control source; the POLY variants are chosen on purpose
   return v[0].id;
 }
