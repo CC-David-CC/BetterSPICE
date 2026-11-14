@@ -80,7 +80,7 @@ export function installTestHooks() {
       dialog.value = 'import';
     },
     crossProbe: () => { probeRequest.value = { kind: 'v', at: [57, 4], label: 'V(R3 top)', t: Date.now() }; },
-    // morning screenshot helpers (tools/ui-audit/morning.mjs)
+    // screenshot helpers
     openExamplePath: async (file: string) => { await openExample({ path: 'examples/' + file, name: file, category: '', description: '' }, true); },
     openDocJson: (json: unknown, name: string) => openDoc(json as object, name, { newTab: false }),
     warm: (seconds: number, run = true) => {

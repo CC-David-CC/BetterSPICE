@@ -1,6 +1,6 @@
 // Switching supplies built around the transformer with windings and taps (xfmr_wdg, docs/TRANSFORMER.md): a flyback, a forward
 // converter with a reset winding, a push-pull converter with centre-tapped primary and secondary, and a half bridge. Every value
-// is worked out in the description of its example; project notes has the measured numbers.
+// is worked out in the description of its example.
 import { sch, NM, eng } from './_k.mjs';
 
 export default function (def) {

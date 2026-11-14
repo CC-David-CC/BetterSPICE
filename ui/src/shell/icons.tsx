@@ -1,5 +1,5 @@
 import { WORDMARK } from './wordmark';
-// Toolbar / UI icons, 20x20 line drawings from the approved design (the design mockup).
+// Toolbar / UI icons, 20x20 line drawings.
 const ICONS: Record<string, string> = {
   popout: 'M11 3 L17 3 L17 9 M17 3 L9 11 M14 12 L14 17 L3 17 L3 6 L8 6',
   dockin: 'M3 3 L17 3 L17 17 L3 17 Z M14 6 L7 13 M7 8 L7 13 L12 13',

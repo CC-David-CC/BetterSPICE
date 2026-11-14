@@ -1,7 +1,7 @@
 // Shared helpers for the user manual (tools/manual/build.mjs and tools/manual/content/*.mjs).
 // Layout: A4, dark cover and part openers, white body pages, Barlow
 // only, one orange accent used as a shape (bars, rules, pins), hairline tables, no shadows, radii 0 or 2 px, every
-// colour a token on :root. The page spec is project notes, section 3.
+// colour a token on :root.
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';

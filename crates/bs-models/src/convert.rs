@@ -1,7 +1,7 @@
 //! Dialect converter: PSpice / TINA / TI, LTspice and HSPICE constructs -> ngspice-native syntax
 //! (runs with `ngbehavior` unset, so results do not depend on ngspice's compat modes).
 //!
-//! Rules (ids appear in [`Converted::rules`]; docs/MODELS.md):
+//! Rules (ids appear in [`Converted::rules`]; docs/MODELS.md, converter rules):
 //! - lexical: HSPICE `'expr'` -> `{expr}`, `{{x}}` -> `{(x)}`, PSpice `&`/`|` -> `&&`/`||`, RKM values
 //!   (`4k7`), `TC=a,b` -> `TC1=a TC2=b`, `TEMP` -> `temper` in behavioural expressions
 //! - functions: `IF()` -> `?:`, `LIMIT`, `PWR`, `PWRS`, `STP`, LTspice `uplim`/`dnlim`/`buf`/`inv`/

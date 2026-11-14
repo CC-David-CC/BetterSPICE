@@ -1,4 +1,4 @@
-/* App frame: menu bar, toolbar, library, canvas, side, scope, status. Grid from the design mockup */
+/* App frame: menu bar, toolbar, library, canvas, side, scope, status. */
 .app {
   display: grid; height: 100vh; width: 100vw;
   grid-template-columns: var(--lib-w, 312px) minmax(0, 1fr) var(--side-w, 340px);

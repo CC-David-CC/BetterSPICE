@@ -1,4 +1,4 @@
-// Default document: bridge rectifier + LDO (bridgeLdoCircuit from the design mockup, converted to .bsc).
+// Default document: bridge rectifier + LDO.
 import type { BscDoc } from '../engine/types';
 
 export function bridgeLdoDoc(): BscDoc {

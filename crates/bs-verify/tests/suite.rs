@@ -149,7 +149,7 @@ fn behavioural_blocks_run_in_ngspice() {
     assert!((hin_up - lin_dn - 200e-9).abs() < 30e-9, "LIN falls {lin_dn:e}, HIN rises {hin_up:e}");
 }
 
-/// The twelve examples that failed `verify --all` after the cuk fix, and why each passes now (project notes).
+/// The twelve examples that failed `verify --all` after the cuk fix, and why each passes now.
 #[test]
 fn free_running_oscillators_agree_in_steady_state() {
     if bs_ngspice::find_library().is_none() {

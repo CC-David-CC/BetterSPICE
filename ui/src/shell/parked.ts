@@ -5,7 +5,6 @@
 //   - in a browser build or the desktop app's console:  localStorage.setItem('bspice.parked', 'aiDemo')   (then reload)
 //     several at once: 'aiDemo,otherName';  everything: 'all'.  Off again: localStorage.removeItem('bspice.parked')
 //   - in a build:  VITE_BSPICE_PARKED=aiDemo npx vite build   (same list syntax)
-// project notes lists every parked item and why it is parked.
 
 /** The names of parked features. */
 export type ParkedName = 'aiDemo';

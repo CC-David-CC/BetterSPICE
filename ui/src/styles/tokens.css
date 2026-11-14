@@ -1,4 +1,4 @@
-/* BetterSPICE design tokens. Approved look: the design mockup (Bench layout, Studio colours).
+/* BetterSPICE design tokens (Bench layout, Studio colours).
  * Every colour in the UI comes from here. Radii 0 / 2px / pill. Barlow only. No shadows. */
 :root {
   --ground: #0D0D0D; --surface: #1A1A1A; --raised: #222222; --rule: #2A2A2A;

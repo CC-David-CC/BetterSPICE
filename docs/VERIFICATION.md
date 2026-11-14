@@ -145,10 +145,9 @@ Suite: 22 / 26 circuits, 53 / 57 analyses, 381 / 388 signals pass. Worst error p
 | switch | 2 / 2 | 1e-13 V | | | 1e-13 V |
 | vpulse, vpwl, vsin, idc, isin, vdc | all pass except the circuits above | | | | |
 
-Open failures and their causes are in `verification/FINDINGS.md` (F2 no LTE check after breakpoints,
+Open failures and their causes: F2 no LTE check after breakpoints,
 F3 first transient step, F4 BJT substrate gmin, F7 timestep collapse in switching converters at tight
-reltol). Examples (`bspice verify examples --all`): 17 / 43 exact-class examples pass; the rest are
-listed in FINDINGS.md.
+reltol. Examples (`bspice verify examples --all`): 17 / 43 exact-class examples pass; the run lists the rest.
 
 Vendor models (`bspice verify-vendor`): 12 / 12 KiCad-Spice-Library models (1N4148, 1N4007, 1N5819,
 1N4733A subckt, 2N2222, 2N3906, BC547B, 2N7002 and BSS84 VDMOS, AO3400 subckt, LM358/NS and TL072
@@ -186,8 +185,8 @@ output voltage, dropout, ripple, delay, frequency or duty. The worst error per d
 vref ±0.0 %, timer555 ±1.2 %. EXT_MODELS.md reference checks (closed forms or ngspice reference circuits): within 0.1 %: ntc, rtd,
 tcouple, xtal, bridge, mov, inamp, mult, dcmotor, relay (coil current and contact time), solar,
 photodiode, led_rgb, lamp, digipot, charger; opto 0.33 %; timer556 1.2 %; audioamp 2.5 %; fuse 3.3 %
-(hot-resistance effect); boostic:async 8.8 %; darr:uln2003 14 % (F14); ota 78 % (F15). The full list with
-values is in verification/FINDINGS.md ("Approximate class"). Controllers: pwmctl:vmode (fsw, dmax; TL494 / TPS40200 examples within 0.04 % of their design Vout), pwmctl:cmode 0.42 % (UC3843 example), pwmctl:pfc_tm 7.1 % (on-time), pwmctl:llc 7.9 % (load amplitude vs ideal first harmonic), supervisor:reset 0.00 %, gatedrv:low 6.3 % (tpd plus the output edge).
+(hot-resistance effect); boostic:async 8.8 %; darr:uln2003 14 % (F14); ota 78 % (F15). `bspice verify-approx`
+prints the full list with values. Controllers: pwmctl:vmode (fsw, dmax; TL494 / TPS40200 examples within 0.04 % of their design Vout), pwmctl:cmode 0.42 % (UC3843 example), pwmctl:pfc_tm 7.1 % (on-time), pwmctl:llc 7.9 % (load amplitude vs ideal first harmonic), supervisor:reset 0.00 %, gatedrv:low 6.3 % (tpd plus the output edge).
 
 ## Reports
 

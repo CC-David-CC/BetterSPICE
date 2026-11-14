@@ -3,7 +3,7 @@
 //! started the run stays responsive; `n` is exactly n threads (1 = serial). `BSPICE_THREADS=n|auto` sets it for a
 //! process that never calls `set` (scripts, child processes). A single transient stays on one thread: its steps
 //! depend on each other and one step of a typical circuit costs a few microseconds, less than handing work to a
-//! thread (project notes). On wasm32 everything runs on the calling thread.
+//! thread. On wasm32 everything runs on the calling thread.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;

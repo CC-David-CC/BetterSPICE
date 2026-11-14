@@ -1572,7 +1572,7 @@ fn refine_tran(c: &Circuit, stop: f64, max_step: f64, reltol: f64, ar: &mut Anal
 }
 
 /// ` uic` when a capacitor or inductor has an initial condition: without it ngspice ignores `IC=`.
-/// (bs-engine's own `ic` semantics are reported in verification/FINDINGS.md, F9.)
+/// (bs-engine's own `ic` semantics: verification finding F9.)
 fn uic(c: &Circuit) -> &'static str {
     if c.parts.iter().any(|p| matches!(p.kind.as_str(), "cap" | "ind") && p.has("ic")) {
         " uic"

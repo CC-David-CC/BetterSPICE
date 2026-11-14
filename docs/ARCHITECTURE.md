@@ -74,7 +74,7 @@ pub mod analysis {                                                // used by Sim
 ```
 
 `Frame` = `{ t, node_v: Vec<f64> (index = net id), pin_i: Vec<Vec<f64>> (per part, per pin, current INTO the part), net_of_point: map grid point -> net }`.
-The UI computes wire currents from pin currents with the tree method in `the design mockup` (`wireCurrents`).
+The UI computes wire currents from pin currents with the tree method (`wireCurrents`).
 
 ## Diagnostics: no vague errors, ever
 
@@ -122,7 +122,7 @@ An AI agent must be able to read and write circuits, parts and symbols, run simu
 | Plain files | `.bsc` circuits and `.bspart` parts are readable JSON with stable ids and JSON Schemas (`docs/schema/bsc.schema.json`, `docs/schema/bspart.schema.json`). An agent can write them with any tool. | `docs/schema/` |
 | `bspice` CLI | `bspice validate f.bsc` (prints Diags as JSON), `bspice op f.bsc`, `bspice tran f.bsc --stop 10m --max-step 1u --out waves.csv\|json`, `bspice ac …`, `bspice render f.bsc --png out.png` (schematic picture), `bspice parts list\|show\|new --template ldo`, and also `noise`, `pz`, `loopgain`, `report`, `import`, `verify` and `app` (the full list: docs/AGENT_API.md, The shell commands). Exit code 0 = OK, 1 = Diags with errors, 2 = usage error. | `crates/bs-cli/` |
 | MCP server | `bspice mcp` speaks Model Context Protocol over stdio: more than 40 tools, among them `open_circuit`, `get_circuit`, `add_part`, `add_wire`, `set_param`, `delete`, `run_live`, `simulate`, `tolerance`, `measure`, `get_measurements`, `get_waveform`, `screenshot`, `list_parts`, `create_part`, `list_examples` (each one with its arguments: docs/AGENT_API.md). When the desktop app is running, the MCP server forwards to it so the user sees every change live; otherwise it works on files headlessly. | `crates/bs-cli/src/mcp.rs` |
-| Control API | the desktop app listens on `127.0.0.1:47800` (WebSocket, JSON-RPC 2.0, token in `%APPDATA%/BetterSPICE/agent-token`), same method names as the MCP tools. | `src-tauri/src/agent_api.rs` |
+| Control API | the desktop app listens on `127.0.0.1:47800` (WebSocket, JSON-RPC 2.0, token in `%USERPROFILE%/.bspice/agent-token` on Windows, `~/.config/BetterSPICE/agent-token` elsewhere), same method names as the MCP tools. | `src-tauri/src/agent_api.rs` |
 | Live reload | the app watches open files; an external write reloads the circuit in place and shows what changed. | `src-tauri`, `ui/src/shell/` |
 | Shared view | the AI drives the **same view the user sees**: `view_focus(parts\|points)`, `view_set(zoom, center)`, `select(ids)`, `open_panel(name)`, `set_mode(schematic\|analysis\|split)`, `show_trace(probe)`, `annotate(at, text)` (a pinned note on the canvas), `screenshot()` (returns exactly the user's pixels). While an AI is acting, a top bar reads "Following AI: <name> · <current action>" with a **Take over** button (Esc); the AI's pointer is drawn on the canvas as a labelled cursor moving to whatever it touches, so the user sees each step as it happens. The user can turn off "Follow AI" to keep their own view while edits still appear. | `ui/src/shell/agent-presence`, `src-tauri/src/agent_api.rs` |
 | Two-way sync | one document model, one edit API: user edits and AI edits are the same operations (`add_part`, `move`, `set_param`, …). The control API pushes events to subscribed agents (`circuit.changed` with the op list, `selection.changed`, `view.changed`, `sim.state`, `sim.diags`, throttled `sim.frame`), so the AI always sees what the user just did, and the user's view updates on every AI op. Efficient: ops are small JSON patches, not whole files; batched ops (`apply([...ops])`) land as one undo step. | `ui/src/state/circuit.ts`, `src-tauri/src/agent_api.rs` |
@@ -159,7 +159,7 @@ Tools: `bspice export-spice f.bsc` (ngspice netlist), `bspice verify <dir>` (run
 
 ## UI rules
 
-- Tokens and look: `the design mockup` and `screenshots/5-new-ui.png` are the approved design. Colours from `ui/src/styles/tokens.css` only, Barlow only, radii 0 / 2px / pill, hairlines, no shadows, tabular figures.
+- Tokens and look: colours from `ui/src/styles/tokens.css` only, Barlow only, radii 0 / 2px / pill, hairlines, no shadows, tabular figures.
 - Code (the `ctrl` block editor, Console) is the one place a monospace face is allowed: JetBrains Mono.
 - **No clipped or overlapping text anywhere.** Every panel must pass `tools/ui-audit` (detects overflow, ellipsis, overlap) at 1920×1080 and 1440×900.
 - Every action has a hotkey, a menu entry and a command-palette entry.

@@ -1,4 +1,4 @@
-// Library symbol drawings, 46x32 viewBox, matching the design mockup
+// Library symbol drawings, 46x32 viewBox.
 const P = (d: string) => `<path d="${d}"/>`;
 const T = (x: number, y: number, s: string, size = 8) =>
   `<text x="${x}" y="${y}" text-anchor="middle" font-family="Barlow" font-weight="700" font-size="${size}" fill="currentColor" stroke="none">${s}</text>`;
