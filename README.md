@@ -353,7 +353,7 @@ BetterSPICE is in beta and this repository is private until the beta ends. Every
 | Arch | [BetterSPICE-0.6.0-Arch-Patch](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/BetterSPICE-0.6.0-Arch-Patch) | 71 MB |
 | AppImage | [BetterSPICE-0.6.0-Linux-x86_64.AppImage](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/BetterSPICE-0.6.0-Linux-x86_64.AppImage), the whole app | 152 MB |
 
-Checksums are in the [0.7.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.6.0/SHA256SUMS.txt) and, for the installers, the [0.5.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/SHA256SUMS.txt).
+Checksums are in the [0.7.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.7.0/SHA256SUMS.txt) and, for the installers, the [0.5.0 SHA256SUMS.txt](https://github.com/arwidcool/BetterSPICE/releases/download/betterspice-v0.5.0/SHA256SUMS.txt).
 
 **Every system is on 0.7.0, macOS included** (built on Codemagic). On NixOS there is no in-app update: take the 0.7.0 flake or closure from the table above.
 
