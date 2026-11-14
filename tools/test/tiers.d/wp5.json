@@ -127,6 +127,43 @@
    "p0": false,
    "est_s": 10,
    "doc": "verify-approx: approximate-class parts (some fixtures print not measured)"
+  },
+  {
+   "id": "wsl-ui",
+   "tier": "weekly",
+   "cmd": [
+    "{py}",
+    "tools/test/wsl.py",
+    "ui"
+   ],
+   "timeout_s": 1800,
+   "lane": "wsl",
+   "needs": [
+    "wsl",
+    "wasm"
+   ],
+   "parse": "node",
+   "p0": false,
+   "est_s": 300,
+   "doc": "P03: the UI node tests under Linux (node 22) in the throwaway distro wp5lin"
+  },
+  {
+   "id": "wsl-cargo",
+   "tier": "weekly",
+   "cmd": [
+    "{py}",
+    "tools/test/wsl.py",
+    "cargo"
+   ],
+   "timeout_s": 5400,
+   "lane": "wsl",
+   "needs": [
+    "wsl"
+   ],
+   "parse": "cargo",
+   "p0": false,
+   "est_s": 2400,
+   "doc": "P01: cargo test --profile quick under Linux in wp5lin (src-tauri crate excluded)"
   }
  ]
 }

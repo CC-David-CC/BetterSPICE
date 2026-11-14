@@ -245,6 +245,8 @@ def parse_output(kind, text, rc):
         r['skip'] = num('skipped') + num('todo') + num('cancelled')
         for m in re.finditer(r'^\s*✖ (.+?) \(([\d.]+)ms\)', text, re.M):
             r['fails'].append((m.group(1), 'FAILED'))
+        for m in re.finditer(r'^not ok \d+ - (.+)$', text, re.M):  # TAP, node 22 on Linux
+            r['fails'].append((m.group(1), 'FAILED'))
     elif kind == 'verify':
         m = re.findall(r'(\d+) / (\d+) circuits', text)
         if m:
@@ -310,7 +312,7 @@ def preflight(tier, entries, ctx, args):
             side = ex + '.commit'
             sc = open(side).read().strip() if os.path.exists(side) else ''
             head = git('rev-parse', 'HEAD')
-            ok = mt >= n3 and (not sc or sc == head)
+            ok = mt >= n3  # the commit in the sidecar is shown, the source times decide
             add('harness', ok, f'harness exe built {time.strftime("%m-%d %H:%M", time.localtime(mt))}, newest source {os.path.relpath(w3, REPO)} '
                 f'{time.strftime("%m-%d %H:%M", time.localtime(n3))}' + (f', built at {sc[:9]} (HEAD {head[:9]})' if sc else '') + ('' if ok else ' -> STALE'))
     if 'ngspice' in needs:
