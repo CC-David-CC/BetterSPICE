@@ -1,0 +1,32 @@
+{
+ "note": "Zener (is 1e-14, n 1.5, rs 0) with bv 5.1 V at ibv 5 mA, driven 5 mA in reverse: V(K) = bv (SPICE defines ibv as the current at bv)",
+ "priority": "P1",
+ "group": "diode",
+ "covers": [
+  {
+   "type": "diode",
+   "variant": [
+    "zener"
+   ],
+   "keys": [
+    "bv",
+    "ibv"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(K)",
+   "value": 5.1,
+   "formula": "bv at ibv",
+   "rel": 0.005
+  }
+ ]
+}

@@ -1,0 +1,688 @@
+[
+ {
+  "id": "gen_rf_antennas_baluns",
+  "group": "rf",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "antenna",
+    "variant": [
+     "dipole",
+     "chip"
+    ]
+   },
+   {
+    "type": "balun",
+    "variant": [
+     "1:1",
+     "1:2"
+    ]
+   }
+  ],
+  "note": "Dipole (preset r_rad 73 ohm) and chip antenna (r_rad 50 ohm) at f0 behind 50 ohm; 1:1 and 1:2 baluns (turns 1 and sqrt 2) into 50 and 100 ohm at 1 GHz (lp 200 nH is 1.26 k there): the balanced side carries 0.5 and 0.707 of the 1 V source",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 1000000000.0
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "S",
+     "AD"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "AN1",
+    "type": "antenna",
+    "variant": "dipole",
+    "nets": [
+     "AD",
+     "0"
+    ]
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "S",
+     "AC"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "AN2",
+    "type": "antenna",
+    "variant": "chip",
+    "nets": [
+     "AC",
+     "0"
+    ]
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "S",
+     "U1"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "B1",
+    "type": "balun",
+    "variant": "1:1",
+    "nets": [
+     "U1",
+     "0",
+     "P1",
+     "M1"
+    ]
+   },
+   {
+    "id": "RB1",
+    "type": "res",
+    "nets": [
+     "P1",
+     "M1"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "RM1",
+    "type": "res",
+    "nets": [
+     "M1",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "R4",
+    "type": "res",
+    "nets": [
+     "S",
+     "U2"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "B2",
+    "type": "balun",
+    "variant": "1:2",
+    "nets": [
+     "U2",
+     "0",
+     "P2",
+     "M2"
+    ]
+   },
+   {
+    "id": "RB2",
+    "type": "res",
+    "nets": [
+     "P2",
+     "M2"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RM2",
+    "type": "res",
+    "nets": [
+     "M2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "E1",
+    "type": "vcvs",
+    "nets": [
+     "D1",
+     "0",
+     "P1",
+     "M1"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "RD1",
+    "type": "res",
+    "nets": [
+     "D1",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "E2",
+    "type": "vcvs",
+    "nets": [
+     "D2",
+     "0",
+     "P2",
+     "M2"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "RD2",
+    "type": "res",
+    "nets": [
+     "D2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100000000.0,
+    "fstop": 10000000000.0,
+    "ppd": 50
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "ac",
+    "signal": "V(AD)",
+    "value": "20*log10(73/123)",
+    "tol": "0.05",
+    "formula": "dipole 73 ohm",
+    "at": 2450000000.0
+   },
+   {
+    "analysis": "ac",
+    "signal": "V(AC)",
+    "value": "20*log10(0.5)",
+    "tol": "0.05",
+    "formula": "chip antenna 50 ohm",
+    "at": 2450000000.0
+   },
+   {
+    "analysis": "ac",
+    "signal": "V(D1)",
+    "value": "20*log10(0.5)",
+    "tol": "0.1",
+    "formula": "1:1",
+    "at": 1000000000.0
+   },
+   {
+    "analysis": "ac",
+    "signal": "V(D2)",
+    "value": "20*log10(0.5*sqrt(2))",
+    "tol": "0.1",
+    "formula": "1:2: turns sqrt 2",
+    "at": 1000000000.0
+   }
+  ]
+ },
+ {
+  "id": "gen_rfamp_f3db",
+  "group": "rf",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "rfamp",
+    "keys": [
+     "gain_db",
+     "f3db"
+    ]
+   }
+  ],
+  "note": "RF gain block (15 dB, single pole at f3db 3 GHz) in 50 ohm: |S21| = 15 dB at 10 MHz and 12 dB at 3 GHz",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "amp": 0.01,
+     "freq": 100000000.0
+    }
+   },
+   {
+    "id": "VCC",
+    "type": "vdc",
+    "nets": [
+     "VCC",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "S",
+     "AI"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "A1",
+    "type": "rfamp",
+    "nets": [
+     "AI",
+     "AO",
+     "VCC",
+     "0"
+    ]
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "AO",
+     "0"
+    ],
+    "p": {
+     "r": 50
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 1000000.0,
+    "fstop": 10000000000.0,
+    "ppd": 50
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "ac",
+    "signal": "V(AO)",
+    "value": "15 + 20*log10(0.5)",
+    "tol": "0.05",
+    "formula": "gain at low frequency",
+    "at": 10000000.0
+   },
+   {
+    "analysis": "ac",
+    "signal": "V(AO)",
+    "value": "15 - 10*log10(2) + 20*log10(0.5)",
+    "tol": "0.1",
+    "formula": "single pole: -3 dB at f3db",
+    "at": 3000000000.0
+   }
+  ]
+ },
+ {
+  "id": "gen_buzzer_piezo",
+  "group": "audio",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "buzzer",
+    "variant": [
+     "piezo"
+    ],
+    "keys": [
+     "c",
+     "f0",
+     "q"
+    ]
+   }
+  ],
+  "note": "Piezo buzzer (C0 20 nF, resonance 4 kHz, Q 8) behind 1 k from an AC source: far below resonance it is the 20 nF capacitor, so at 100 Hz |V| = |Zc / (Zc + 1 k)|",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 1000
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "S",
+     "B"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "BZ1",
+    "type": "buzzer",
+    "variant": "piezo",
+    "nets": [
+     "B",
+     "0"
+    ]
+   }
+  ],
+  "analyses": [
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 10,
+    "fstop": 100000,
+    "ppd": 50
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "ac",
+    "signal": "V(B)",
+    "value": "20*log10(abs(1/(1 + 1j*2*pi*100*1000*20e-9)))",
+    "tol": "0.2",
+    "formula": "C0 dominates at 100 Hz",
+    "at": 100
+   }
+  ]
+ },
+ {
+  "id": "gen_chip_idd",
+  "group": "interface",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "chip",
+    "variant": [
+     "eeprom",
+     "generic"
+    ],
+    "keys": [
+     "idd"
+    ]
+   }
+  ],
+  "note": "Chips as supply loads: a 24Cxx EEPROM and a generic chip (idd 1 mA) draw idd from their supply pins at 3.3 V",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "V1",
+     "0"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "id": "U1",
+    "type": "chip",
+    "variant": "eeprom",
+    "nets": [
+     "0",
+     "0",
+     "0",
+     "0",
+     "V1",
+     "V1",
+     "0",
+     "V1"
+    ],
+    "p": {
+     "idd": 0.001
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "I(V1)",
+    "value": "-1e-3",
+    "tol": "5%",
+    "formula": "idd"
+   }
+  ]
+ },
+ {
+  "id": "gen_isolator_i2c",
+  "group": "interface",
+  "priority": "P2",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "isolator",
+    "variant": [
+     "i2c"
+    ]
+   }
+  ],
+  "note": "I2C isolator (ISO1540 class) with 4.7 k pull-ups on both sides (5 V and 3.3 V): SDA1 held low through 100 ohm pulls SDA2 low; SCL idles high on both sides",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "V1",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vdc",
+    "nets": [
+     "V2",
+     "G2"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "id": "RG2",
+    "type": "res",
+    "nets": [
+     "G2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "U1",
+    "type": "isolator",
+    "variant": "i2c",
+    "nets": [
+     "V1",
+     "SDA1",
+     "SCL1",
+     "0",
+     "G2",
+     "SCL2",
+     "SDA2",
+     "V2"
+    ]
+   },
+   {
+    "id": "RP1",
+    "type": "res",
+    "nets": [
+     "V1",
+     "SDA1"
+    ],
+    "p": {
+     "r": 4700
+    }
+   },
+   {
+    "id": "RL1",
+    "type": "res",
+    "nets": [
+     "SDA1",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RP2",
+    "type": "res",
+    "nets": [
+     "V1",
+     "SCL1"
+    ],
+    "p": {
+     "r": 4700
+    }
+   },
+   {
+    "id": "RP3",
+    "type": "res",
+    "nets": [
+     "V2",
+     "SDA2"
+    ],
+    "p": {
+     "r": 4700
+    }
+   },
+   {
+    "id": "RP4",
+    "type": "res",
+    "nets": [
+     "V2",
+     "SCL2"
+    ],
+    "p": {
+     "r": 4700
+    }
+   },
+   {
+    "id": "E1",
+    "type": "vcvs",
+    "nets": [
+     "SD2",
+     "0",
+     "SDA2",
+     "G2"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "RE1",
+    "type": "res",
+    "nets": [
+     "SD2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "E2",
+    "type": "vcvs",
+    "nets": [
+     "SC2",
+     "0",
+     "SCL2",
+     "G2"
+    ],
+    "p": {
+     "gain": 1
+    }
+   },
+   {
+    "id": "RE2",
+    "type": "res",
+    "nets": [
+     "SC2",
+     "0"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 1e-05,
+    "maxStep": 1e-09
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(SD2)",
+    "min": "-0.05",
+    "max": "0.6",
+    "formula": "SDA2 low (ISO1540 VOL2 at most 0.4 V typ)",
+    "at": 9e-06
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(SC2)",
+    "min": "3.2",
+    "max": "3.31",
+    "formula": "SCL2 high",
+    "at": 9e-06
+   }
+  ]
+ }
+]

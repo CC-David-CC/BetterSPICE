@@ -1,0 +1,110 @@
+{
+ "bsc": 1,
+ "name": "gen_ds_zener_bv",
+ "category": "Verification",
+ "description": "Zener (is 1e-14, n 1.5, rs 0) with bv 5.1 V at ibv 5 mA, driven 5 mA in reverse: V(K) = bv (SPICE defines ibv as the current at bv)",
+ "parts": [
+  {
+   "id": "I1",
+   "type": "idc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "i": 0.005
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "D1",
+   "type": "diode",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "is": 1e-14,
+    "n": 1.5,
+    "rs": 0,
+    "bv": 5.1,
+    "ibv": 0.005
+   },
+   "variant": "zener"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     12,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "K",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "K",
+   "at": [
+    20,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

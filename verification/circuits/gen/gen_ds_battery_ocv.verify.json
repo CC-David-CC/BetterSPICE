@@ -1,0 +1,40 @@
+{
+ "note": "Li-ion with its own ocv curve [[0, 3.0], [1, 4.2]] V per cell (DEVICES.md datasheet helpers: linear, flat beyond the ends) at soc 0.5 and 2 cells at soc 0.25, into 10 k: V = cells ocv(soc) behind r + r1",
+ "priority": "P1",
+ "group": "battery",
+ "covers": [
+  {
+   "type": "battery",
+   "variant": [
+    "liion"
+   ],
+   "keys": [
+    "ocv",
+    "soc",
+    "cells"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(P1)",
+   "value": 3.599974800176399,
+   "formula": "ocv(0.5)",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P2)",
+   "value": 6.599953800323398,
+   "formula": "2 cells, ocv(0.25)",
+   "rel": 0.0001
+  }
+ ]
+}

@@ -1,0 +1,206 @@
+{
+ "bsc": 1,
+ "name": "gen_ds_diode_vf_ir",
+ "category": "Verification",
+ "description": "Diode from its datasheet lines (DEVICES.md datasheet helpers): vf 0.7 V at if_test 10 mA (n 1, rs 0: IS solved so the diode passes 10 mA at 0.7 V) and ir 1 uA reverse leakage, read at 10 mA forward and at -5 V",
+ "parts": [
+  {
+   "id": "I1",
+   "type": "idc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "i": 0.01
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "D1",
+   "type": "diode",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "vf": 0.7,
+    "if_test": 0.01,
+    "n": 1,
+    "rs": 0
+   },
+   "variant": "signal"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     20,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V2",
+   "type": "vdc",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     28,
+     8
+    ]
+   ],
+   "p": {
+    "v": 5
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     28,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "D2",
+   "type": "diode",
+   "pins": [
+    [
+     38,
+     4
+    ],
+    [
+     42,
+     4
+    ]
+   ],
+   "p": {
+    "vf": 0.7,
+    "if_test": 0.01,
+    "n": 1,
+    "rs": 0,
+    "ir": 1e-06
+   },
+   "variant": "signal"
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     36,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   28,
+   2
+  ],
+  [
+   28,
+   8,
+   28,
+   10
+  ],
+  [
+   38,
+   4,
+   36,
+   4
+  ],
+  [
+   42,
+   4,
+   44,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "A",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "K",
+   "at": [
+    28,
+    2
+   ]
+  },
+  {
+   "name": "K",
+   "at": [
+    44,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

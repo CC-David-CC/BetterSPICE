@@ -1,0 +1,864 @@
+[
+ {
+  "id": "gen_ds_diode_vf_ir",
+  "group": "diode",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "diode",
+    "keys": [
+     "vf",
+     "if_test",
+     "ir"
+    ]
+   }
+  ],
+  "note": "Diode from its datasheet lines (DEVICES.md datasheet helpers): vf 0.7 V at if_test 10 mA (n 1, rs 0: IS solved so the diode passes 10 mA at 0.7 V) and ir 1 uA reverse leakage, read at 10 mA forward and at -5 V",
+  "parts": [
+   {
+    "id": "I1",
+    "type": "idc",
+    "nets": [
+     "A",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "D1",
+    "type": "diode",
+    "variant": "signal",
+    "noDefaults": true,
+    "nets": [
+     "A",
+     "0"
+    ],
+    "p": {
+     "vf": 0.7,
+     "if_test": 0.01,
+     "n": 1,
+     "rs": 0
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vdc",
+    "nets": [
+     "K",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "D2",
+    "type": "diode",
+    "variant": "signal",
+    "noDefaults": true,
+    "nets": [
+     "0",
+     "K"
+    ],
+    "p": {
+     "vf": 0.7,
+     "if_test": 0.01,
+     "n": 1,
+     "rs": 0,
+     "ir": 1e-06
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(A)",
+    "value": "0.7",
+    "tol": "0.05%",
+    "formula": "vf at if_test"
+   },
+   {
+    "analysis": "op",
+    "signal": "I(V2)",
+    "value": "-1e-6",
+    "tol": "3%",
+    "formula": "ir at -5 V (flat above a few Vt)"
+   }
+  ]
+ },
+ {
+  "id": "gen_ds_led_vf_iv",
+  "group": "led",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "led",
+    "keys": [
+     "vf",
+     "if_test",
+     "iv"
+    ]
+   }
+  ],
+  "note": "LEDs from datasheet lines: vf 2.1 V at if_test 20 mA (red: n 1.9, rs 2 by colour), and an iv curve [[1.8 V, 1 mA], [2.0 V, 10 mA]] (IS and N by the least-squares line through ln I against V - I RS, exact through two points): each passes its points",
+  "parts": [
+   {
+    "id": "I1",
+    "type": "idc",
+    "nets": [
+     "A1",
+     "0"
+    ],
+    "p": {
+     "i": 0.02
+    }
+   },
+   {
+    "id": "D1",
+    "type": "led",
+    "variant": "standard",
+    "nets": [
+     "A1",
+     "0"
+    ],
+    "p": {
+     "color": "red",
+     "vf": 2.1,
+     "if_test": 0.02
+    }
+   },
+   {
+    "id": "I2",
+    "type": "idc",
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "i": 0.001
+    }
+   },
+   {
+    "id": "D2",
+    "type": "led",
+    "variant": "standard",
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "color": "red",
+     "iv": [
+      [
+       1.8,
+       0.001
+      ],
+      [
+       2.0,
+       0.01
+      ]
+     ]
+    }
+   },
+   {
+    "id": "I3",
+    "type": "idc",
+    "nets": [
+     "A3",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "D3",
+    "type": "led",
+    "variant": "standard",
+    "nets": [
+     "A3",
+     "0"
+    ],
+    "p": {
+     "color": "red",
+     "iv": [
+      [
+       1.8,
+       0.001
+      ],
+      [
+       2.0,
+       0.01
+      ]
+     ]
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(A1)",
+    "value": "2.1",
+    "tol": "0.05%",
+    "formula": "vf at if_test"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(A2)",
+    "value": "1.8",
+    "tol": "0.1%",
+    "formula": "first iv point"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(A3)",
+    "value": "2.0",
+    "tol": "0.1%",
+    "formula": "second iv point"
+   }
+  ]
+ },
+ {
+  "id": "gen_ds_zener_bv",
+  "group": "diode",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "diode",
+    "variant": [
+     "zener"
+    ],
+    "keys": [
+     "bv",
+     "ibv"
+    ]
+   }
+  ],
+  "note": "Zener (is 1e-14, n 1.5, rs 0) with bv 5.1 V at ibv 5 mA, driven 5 mA in reverse: V(K) = bv (SPICE defines ibv as the current at bv)",
+  "parts": [
+   {
+    "id": "I1",
+    "type": "idc",
+    "nets": [
+     "K",
+     "0"
+    ],
+    "p": {
+     "i": 0.005
+    }
+   },
+   {
+    "id": "D1",
+    "type": "diode",
+    "variant": "zener",
+    "noDefaults": true,
+    "nets": [
+     "0",
+     "K"
+    ],
+    "p": {
+     "is": 1e-14,
+     "n": 1.5,
+     "rs": 0,
+     "bv": 5.1,
+     "ibv": 0.005
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(K)",
+    "value": "5.1",
+    "tol": "0.5%",
+    "formula": "bv at ibv"
+   }
+  ]
+ },
+ {
+  "id": "gen_ds_res_cap_ind",
+  "group": "passive",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "res",
+    "keys": [
+     "tc1",
+     "tc2",
+     "temp",
+     "tnom"
+    ]
+   },
+   {
+    "type": "cap",
+    "keys": [
+     "rleak"
+    ]
+   },
+   {
+    "type": "ind",
+    "keys": [
+     "srf",
+     "rp"
+    ]
+   }
+  ],
+  "note": "Passive datasheet keys: a 1 k resistor with tc1 4000 ppm/C and tc2 10 ppm/C^2 at 85 C (tnom 27): R (1 + tc1 dT + tc2 dT^2); a capacitor with rleak 1 M behind 1 M from 5 V: 2.5 V; a 1 mH inductor with srf 1 MHz (cp = 1 / (L (2 pi srf)^2)) and rp 10 k: |Z| = rp exactly at srf",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "VS",
+     "M"
+    ],
+    "p": {
+     "r": 1000,
+     "tc1": 0.004,
+     "tc2": 1e-05,
+     "temp": 85,
+     "tnom": 27
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "M",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "R3",
+    "type": "res",
+    "nets": [
+     "VS",
+     "C"
+    ],
+    "p": {
+     "r": 1000000.0
+    }
+   },
+   {
+    "id": "C1",
+    "type": "cap",
+    "nets": [
+     "C",
+     "0"
+    ],
+    "p": {
+     "c": 1e-06,
+     "rleak": 1000000.0
+    }
+   },
+   {
+    "id": "I1",
+    "type": "idc",
+    "nets": [
+     "L",
+     "0"
+    ],
+    "p": {
+     "i": 0
+    }
+   },
+   {
+    "id": "L1",
+    "type": "ind",
+    "nets": [
+     "L",
+     "0"
+    ],
+    "p": {
+     "l": 0.001,
+     "srf": 1000000.0,
+     "rp": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "ac",
+    "source": "I1",
+    "fstart": 100000.0,
+    "fstop": 10000000.0,
+    "ppd": 2000
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(M)",
+    "value": "5*1000/(1000 + 1000*(1 + 0.004*58 + 1e-5*58**2))",
+    "tol": "1e-5",
+    "formula": "R(85 C)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(C)",
+    "value": "2.5",
+    "tol": "1e-5",
+    "formula": "rleak divider"
+   },
+   {
+    "analysis": "ac",
+    "signal": "V(L)",
+    "value": "20*log10(1e4)",
+    "tol": "0.01",
+    "formula": "L and cp cancel at srf, leaving rp",
+    "at": 1000000.0
+   }
+  ]
+ },
+ {
+  "id": "gen_ds_battery_ocv",
+  "group": "battery",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "battery",
+    "variant": [
+     "liion"
+    ],
+    "keys": [
+     "ocv",
+     "soc",
+     "cells"
+    ]
+   }
+  ],
+  "note": "Li-ion with its own ocv curve [[0, 3.0], [1, 4.2]] V per cell (DEVICES.md datasheet helpers: linear, flat beyond the ends) at soc 0.5 and 2 cells at soc 0.25, into 10 k: V = cells ocv(soc) behind r + r1",
+  "parts": [
+   {
+    "id": "B1",
+    "type": "battery",
+    "variant": "liion",
+    "nets": [
+     "P1",
+     "0"
+    ],
+    "p": {
+     "ocv": [
+      [
+       0,
+       3.0
+      ],
+      [
+       1,
+       4.2
+      ]
+     ],
+     "soc": 0.5
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "P1",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "B2",
+    "type": "battery",
+    "variant": "liion",
+    "nets": [
+     "P2",
+     "0"
+    ],
+    "p": {
+     "ocv": [
+      [
+       0,
+       3.0
+      ],
+      [
+       1,
+       4.2
+      ]
+     ],
+     "soc": 0.25,
+     "cells": 2
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "P2",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(P1)",
+    "value": "3.6*10000/(10000 + 0.07)",
+    "tol": "0.01%",
+    "formula": "ocv(0.5)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(P2)",
+    "value": "2*3.3*10000/(10000 + 0.07)",
+    "tol": "0.01%",
+    "formula": "2 cells, ocv(0.25)"
+   }
+  ]
+ },
+ {
+  "id": "gen_ds_igbt",
+  "group": "igbt",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "igbt",
+    "keys": [
+     "cies",
+     "coes",
+     "cres",
+     "vce_sat",
+     "ic_vce"
+    ]
+   }
+  ],
+  "note": "IGBT datasheet keys: cies 1 nF (with cres 100 pF, coes 300 pF) driven through 1 k with the collector held at 20 V: the gate corner is 1 / (2 pi 1 k Cies) = 159 kHz; vce_sat 1.8 V at ic_vce 10 A with the gate at 15 V. Fails W1-20: the solved knee leaves out the channel drop (2.13 V at 10 A) and W1-21: an off IGBT shows 0.9 nF, Cres is missing from its input capacitance",
+  "parts": [
+   {
+    "id": "VG",
+    "type": "vsin",
+    "nets": [
+     "G",
+     "0"
+    ],
+    "p": {
+     "amp": 0,
+     "freq": 1000
+    }
+   },
+   {
+    "id": "RG",
+    "type": "res",
+    "nets": [
+     "G",
+     "GG"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "VC",
+    "type": "vdc",
+    "nets": [
+     "C",
+     "0"
+    ],
+    "p": {
+     "v": 20
+    }
+   },
+   {
+    "id": "Q1",
+    "type": "igbt",
+    "nets": [
+     "C",
+     "GG",
+     "0"
+    ],
+    "p": {
+     "cies": 1e-09,
+     "cres": 1e-10,
+     "coes": 3e-10
+    }
+   },
+   {
+    "id": "VG2",
+    "type": "vdc",
+    "nets": [
+     "G2",
+     "0"
+    ],
+    "p": {
+     "v": 15
+    }
+   },
+   {
+    "id": "IC",
+    "type": "idc",
+    "nets": [
+     "C2",
+     "0"
+    ],
+    "p": {
+     "i": 10
+    }
+   },
+   {
+    "id": "Q2",
+    "type": "igbt",
+    "nets": [
+     "C2",
+     "G2",
+     "0"
+    ],
+    "p": {
+     "vce_sat": 1.8,
+     "ic_vce": 10
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "ac",
+    "source": "VG",
+    "fstart": 1000,
+    "fstop": 100000000.0,
+    "ppd": 50
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "ac",
+    "signal": "V(GG)",
+    "value": "-10*log10(2)",
+    "tol": "0.02",
+    "formula": "Cin = Cgs + Cgd = Cies (datasheet Cies: collector AC-shorted to the emitter)",
+    "at": 159154.94309189534,
+    "bug": "W1-21"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(C2)",
+    "value": "1.8",
+    "tol": "1%",
+    "formula": "VCE(sat) at ic_vce, the datasheet line",
+    "bug": "W1-20"
+   }
+  ]
+ },
+ {
+  "id": "gen_ds_vdmos_rds",
+  "group": "mos",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "nmos",
+    "variant": [
+     "power"
+    ],
+    "keys": [
+     "rdson",
+     "vgs_rds",
+     "rds_t",
+     "temp"
+    ]
+   }
+  ],
+  "note": "VDMOS (power preset) from datasheet lines: rdson 50 mohm at vgs_rds 10 V, and an Rds(on)-against-temperature chart (normalised 1 + 0.006 dT + 2e-5 dT^2) read at 100 C (temp): Rds = rdson chart(100) / chart(25); 10 mA into the drain, gate 10 V. Fails W1-19: on a part placed from the catalog the preset's kp wins (DEVICES.md: rdson is ignored when kp is set), so a typed datasheet Rds(on) has no effect (15.9 mohm instead of 50)",
+  "parts": [
+   {
+    "id": "VG",
+    "type": "vdc",
+    "nets": [
+     "G",
+     "0"
+    ],
+    "p": {
+     "v": 10
+    }
+   },
+   {
+    "id": "I1",
+    "type": "idc",
+    "nets": [
+     "D1",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "I2",
+    "type": "idc",
+    "nets": [
+     "D2",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "I3",
+    "type": "idc",
+    "nets": [
+     "D3",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "M1",
+    "type": "nmos",
+    "variant": "power",
+    "nets": [
+     "D1",
+     "G",
+     "0"
+    ],
+    "p": {
+     "rdson": 0.05,
+     "vgs_rds": 10
+    }
+   },
+   {
+    "id": "M3",
+    "type": "nmos",
+    "variant": "power",
+    "noDefaults": true,
+    "nets": [
+     "D3",
+     "G",
+     "0"
+    ],
+    "p": {
+     "vdmos": 1,
+     "vto": 2,
+     "rdson": 0.05,
+     "vgs_rds": 10
+    }
+   },
+   {
+    "id": "M2",
+    "type": "nmos",
+    "variant": "power",
+    "noDefaults": true,
+    "nets": [
+     "D2",
+     "G",
+     "0"
+    ],
+    "p": {
+     "vdmos": 1,
+     "vto": 2,
+     "rdson": 0.05,
+     "vgs_rds": 10,
+     "temp": 100,
+     "tnom": 25,
+     "rds_t": [
+      [
+       -25,
+       0.75
+      ],
+      [
+       25,
+       1.0
+      ],
+      [
+       75,
+       1.35
+      ],
+      [
+       125,
+       1.8
+      ],
+      [
+       150,
+       2.0625
+      ]
+     ]
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(D1)",
+    "value": "0.05*0.01",
+    "tol": "1%",
+    "formula": "rdson typed on a placed power MOSFET (catalog preset)",
+    "bug": "W1-19"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(D3)",
+    "value": "0.05*0.01",
+    "tol": "1%",
+    "formula": "rdson at 25 C (no kp given)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(D2)",
+    "value": "0.05*0.01*(1 + 0.006*75 + 2e-5*75**2)",
+    "tol": "2%",
+    "formula": "chart at 100 C"
+   }
+  ]
+ }
+]

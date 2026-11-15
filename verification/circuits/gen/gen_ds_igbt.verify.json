@@ -1,0 +1,49 @@
+{
+ "note": "IGBT datasheet keys: cies 1 nF (with cres 100 pF, coes 300 pF) driven through 1 k with the collector held at 20 V: the gate corner is 1 / (2 pi 1 k Cies) = 159 kHz; vce_sat 1.8 V at ic_vce 10 A with the gate at 15 V. Fails W1-20: the solved knee leaves out the channel drop (2.13 V at 10 A) and W1-21: an off IGBT shows 0.9 nF, Cres is missing from its input capacitance",
+ "priority": "P1",
+ "group": "igbt",
+ "covers": [
+  {
+   "type": "igbt",
+   "keys": [
+    "cies",
+    "coes",
+    "cres",
+    "vce_sat",
+    "ic_vce"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "VG",
+   "fstart": 1000,
+   "fstop": 100000000.0,
+   "ppd": 50
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "ac",
+   "signal": "V(GG)",
+   "value": -3.010299956639812,
+   "formula": "Cin = Cgs + Cgd = Cies (datasheet Cies: collector AC-shorted to the emitter)",
+   "at": 159154.94309189534,
+   "bug": "W1-21",
+   "abs": 0.02
+  },
+  {
+   "analysis": "op",
+   "signal": "V(C2)",
+   "value": 1.8,
+   "formula": "VCE(sat) at ic_vce, the datasheet line",
+   "bug": "W1-20",
+   "rel": 0.01
+  }
+ ]
+}

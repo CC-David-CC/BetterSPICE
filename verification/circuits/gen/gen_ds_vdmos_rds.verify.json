@@ -1,0 +1,49 @@
+{
+ "note": "VDMOS (power preset) from datasheet lines: rdson 50 mohm at vgs_rds 10 V, and an Rds(on)-against-temperature chart (normalised 1 + 0.006 dT + 2e-5 dT^2) read at 100 C (temp): Rds = rdson chart(100) / chart(25); 10 mA into the drain, gate 10 V. Fails W1-19: on a part placed from the catalog the preset's kp wins (DEVICES.md: rdson is ignored when kp is set), so a typed datasheet Rds(on) has no effect (15.9 mohm instead of 50)",
+ "priority": "P1",
+ "group": "mos",
+ "covers": [
+  {
+   "type": "nmos",
+   "variant": [
+    "power"
+   ],
+   "keys": [
+    "rdson",
+    "vgs_rds",
+    "rds_t",
+    "temp"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(D1)",
+   "value": 0.0005,
+   "formula": "rdson typed on a placed power MOSFET (catalog preset)",
+   "bug": "W1-19",
+   "rel": 0.01
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D3)",
+   "value": 0.0005,
+   "formula": "rdson at 25 C (no kp given)",
+   "rel": 0.01
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D2)",
+   "value": 0.00078125,
+   "formula": "chart at 100 C",
+   "rel": 0.02
+  }
+ ]
+}

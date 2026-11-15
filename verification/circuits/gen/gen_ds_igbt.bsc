@@ -1,0 +1,378 @@
+{
+ "bsc": 1,
+ "name": "gen_ds_igbt",
+ "category": "Verification",
+ "description": "IGBT datasheet keys: cies 1 nF (with cres 100 pF, coes 300 pF) driven through 1 k with the collector held at 20 V: the gate corner is 1 / (2 pi 1 k Cies) = 159 kHz; vce_sat 1.8 V at ic_vce 10 A with the gate at 15 V. Fails W1-20: the solved knee leaves out the channel drop (2.13 V at 10 A) and W1-21: an off IGBT shows 0.9 nF, Cres is missing from its input capacitance",
+ "parts": [
+  {
+   "id": "VG",
+   "type": "vsin",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "amp": 0,
+    "freq": 1000
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RG",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "VC",
+   "type": "vdc",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     28,
+     8
+    ]
+   ],
+   "p": {
+    "v": 20
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     28,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "Q1",
+   "type": "igbt",
+   "pins": [
+    [
+     41,
+     4
+    ],
+    [
+     38,
+     6
+    ],
+    [
+     41,
+     8
+    ]
+   ],
+   "p": {
+    "vth": 5,
+    "kp": 1,
+    "cgs": 9e-10,
+    "cgd": 2e-10,
+    "cies": 1e-09,
+    "cres": 1e-10,
+    "coes": 3e-10
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     41,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "VG2",
+   "type": "vdc",
+   "pins": [
+    [
+     51,
+     4
+    ],
+    [
+     51,
+     8
+    ]
+   ],
+   "p": {
+    "v": 15
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     51,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "IC",
+   "type": "idc",
+   "pins": [
+    [
+     61,
+     4
+    ],
+    [
+     61,
+     8
+    ]
+   ],
+   "p": {
+    "i": 10
+   }
+  },
+  {
+   "id": "GND5",
+   "type": "gnd",
+   "pins": [
+    [
+     61,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "Q2",
+   "type": "igbt",
+   "pins": [
+    [
+     7,
+     18
+    ],
+    [
+     4,
+     20
+    ],
+    [
+     7,
+     22
+    ]
+   ],
+   "p": {
+    "vth": 5,
+    "kp": 1,
+    "cgs": 9e-10,
+    "cgd": 2e-10,
+    "vce_sat": 1.8,
+    "ic_vce": 10
+   }
+  },
+  {
+   "id": "GND6",
+   "type": "gnd",
+   "pins": [
+    [
+     7,
+     24
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   28,
+   2
+  ],
+  [
+   28,
+   8,
+   28,
+   10
+  ],
+  [
+   41,
+   4,
+   41,
+   2
+  ],
+  [
+   38,
+   6,
+   36,
+   6
+  ],
+  [
+   41,
+   8,
+   41,
+   10
+  ],
+  [
+   51,
+   4,
+   51,
+   2
+  ],
+  [
+   51,
+   8,
+   51,
+   10
+  ],
+  [
+   61,
+   4,
+   61,
+   2
+  ],
+  [
+   61,
+   8,
+   61,
+   10
+  ],
+  [
+   7,
+   18,
+   7,
+   16
+  ],
+  [
+   4,
+   20,
+   2,
+   20
+  ],
+  [
+   7,
+   22,
+   7,
+   24
+  ]
+ ],
+ "labels": [
+  {
+   "name": "G",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "G",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "GG",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "C",
+   "at": [
+    28,
+    2
+   ]
+  },
+  {
+   "name": "C",
+   "at": [
+    41,
+    2
+   ]
+  },
+  {
+   "name": "GG",
+   "at": [
+    36,
+    6
+   ]
+  },
+  {
+   "name": "G2",
+   "at": [
+    51,
+    2
+   ]
+  },
+  {
+   "name": "C2",
+   "at": [
+    61,
+    2
+   ]
+  },
+  {
+   "name": "C2",
+   "at": [
+    7,
+    16
+   ]
+  },
+  {
+   "name": "G2",
+   "at": [
+    2,
+    20
+   ]
+  }
+ ],
+ "probes": []
+}

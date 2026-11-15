@@ -1,0 +1,152 @@
+{
+ "bsc": 1,
+ "name": "gen_buzzer_piezo",
+ "category": "Verification",
+ "description": "Piezo buzzer (C0 20 nF, resonance 4 kHz, Q 8) behind 1 k from an AC source: far below resonance it is the 20 nF capacitor, so at 100 Hz |V| = |Zc / (Zc + 1 k)|",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "amp": 1,
+    "freq": 1000
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "BZ1",
+   "type": "buzzer",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     28,
+     8
+    ]
+   ],
+   "p": {
+    "f0": 4000,
+    "v_rated": 5,
+    "i_rated": 0.03
+   },
+   "variant": "piezo"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     28,
+     10
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   28,
+   2
+  ],
+  [
+   28,
+   8,
+   28,
+   10
+  ]
+ ],
+ "labels": [
+  {
+   "name": "S",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    28,
+    2
+   ]
+  }
+ ],
+ "probes": []
+}

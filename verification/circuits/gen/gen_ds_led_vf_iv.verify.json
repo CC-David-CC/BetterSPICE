@@ -1,0 +1,44 @@
+{
+ "note": "LEDs from datasheet lines: vf 2.1 V at if_test 20 mA (red: n 1.9, rs 2 by colour), and an iv curve [[1.8 V, 1 mA], [2.0 V, 10 mA]] (IS and N by the least-squares line through ln I against V - I RS, exact through two points): each passes its points",
+ "priority": "P1",
+ "group": "led",
+ "covers": [
+  {
+   "type": "led",
+   "keys": [
+    "vf",
+    "if_test",
+    "iv"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(A1)",
+   "value": 2.1,
+   "formula": "vf at if_test",
+   "rel": 0.0005
+  },
+  {
+   "analysis": "op",
+   "signal": "V(A2)",
+   "value": 1.8,
+   "formula": "first iv point",
+   "rel": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(A3)",
+   "value": 2.0,
+   "formula": "second iv point",
+   "rel": 0.001
+  }
+ ]
+}

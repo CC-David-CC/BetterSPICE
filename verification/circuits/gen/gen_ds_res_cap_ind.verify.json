@@ -1,0 +1,66 @@
+{
+ "note": "Passive datasheet keys: a 1 k resistor with tc1 4000 ppm/C and tc2 10 ppm/C^2 at 85 C (tnom 27): R (1 + tc1 dT + tc2 dT^2); a capacitor with rleak 1 M behind 1 M from 5 V: 2.5 V; a 1 mH inductor with srf 1 MHz (cp = 1 / (L (2 pi srf)^2)) and rp 10 k: |Z| = rp exactly at srf",
+ "priority": "P1",
+ "group": "passive",
+ "covers": [
+  {
+   "type": "res",
+   "keys": [
+    "tc1",
+    "tc2",
+    "temp",
+    "tnom"
+   ]
+  },
+  {
+   "type": "cap",
+   "keys": [
+    "rleak"
+   ]
+  },
+  {
+   "type": "ind",
+   "keys": [
+    "srf",
+    "rp"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "I1",
+   "fstart": 100000.0,
+   "fstop": 10000000.0,
+   "ppd": 2000
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(M)",
+   "value": 2.2068819406437035,
+   "formula": "R(85 C)",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "op",
+   "signal": "V(C)",
+   "value": 2.5,
+   "formula": "rleak divider",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "ac",
+   "signal": "V(L)",
+   "value": 80.0,
+   "formula": "L and cp cancel at srf, leaving rp",
+   "at": 1000000.0,
+   "abs": 0.01
+  }
+ ]
+}

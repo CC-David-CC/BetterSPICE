@@ -1,0 +1,38 @@
+{
+ "note": "Piezo buzzer (C0 20 nF, resonance 4 kHz, Q 8) behind 1 k from an AC source: far below resonance it is the 20 nF capacitor, so at 100 Hz |V| = |Zc / (Zc + 1 k)|",
+ "priority": "P2",
+ "group": "audio",
+ "covers": [
+  {
+   "type": "buzzer",
+   "variant": [
+    "piezo"
+   ],
+   "keys": [
+    "c",
+    "f0",
+    "q"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 100000,
+   "ppd": 50
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "ac",
+   "signal": "V(B)",
+   "value": -0.0006857562130790549,
+   "formula": "C0 dominates at 100 Hz",
+   "at": 100,
+   "abs": 0.2
+  }
+ ]
+}

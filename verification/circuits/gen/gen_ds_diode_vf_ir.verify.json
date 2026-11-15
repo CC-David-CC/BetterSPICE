@@ -1,0 +1,37 @@
+{
+ "note": "Diode from its datasheet lines (DEVICES.md datasheet helpers): vf 0.7 V at if_test 10 mA (n 1, rs 0: IS solved so the diode passes 10 mA at 0.7 V) and ir 1 uA reverse leakage, read at 10 mA forward and at -5 V",
+ "priority": "P1",
+ "group": "diode",
+ "covers": [
+  {
+   "type": "diode",
+   "keys": [
+    "vf",
+    "if_test",
+    "ir"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(A)",
+   "value": 0.7,
+   "formula": "vf at if_test",
+   "rel": 0.0005
+  },
+  {
+   "analysis": "op",
+   "signal": "I(V2)",
+   "value": -1e-06,
+   "formula": "ir at -5 V (flat above a few Vt)",
+   "rel": 0.03
+  }
+ ]
+}

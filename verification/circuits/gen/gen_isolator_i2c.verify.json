@@ -1,0 +1,39 @@
+{
+ "note": "I2C isolator (ISO1540 class) with 4.7 k pull-ups on both sides (5 V and 3.3 V): SDA1 held low through 100 ohm pulls SDA2 low; SCL idles high on both sides",
+ "priority": "P2",
+ "group": "interface",
+ "covers": [
+  {
+   "type": "isolator",
+   "variant": [
+    "i2c"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 1e-05,
+   "maxStep": 1e-09
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(SD2)",
+   "min": -0.05,
+   "max": 0.6,
+   "formula": "SDA2 low (ISO1540 VOL2 at most 0.4 V typ)",
+   "at": 9e-06
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(SC2)",
+   "min": 3.2,
+   "max": 3.31,
+   "formula": "SCL2 high",
+   "at": 9e-06
+  }
+ ]
+}

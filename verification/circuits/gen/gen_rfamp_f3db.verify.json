@@ -1,0 +1,42 @@
+{
+ "note": "RF gain block (15 dB, single pole at f3db 3 GHz) in 50 ohm: |S21| = 15 dB at 10 MHz and 12 dB at 3 GHz",
+ "priority": "P2",
+ "group": "rf",
+ "covers": [
+  {
+   "type": "rfamp",
+   "keys": [
+    "gain_db",
+    "f3db"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1000000.0,
+   "fstop": 10000000000.0,
+   "ppd": 50
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "ac",
+   "signal": "V(AO)",
+   "value": 8.979400086720375,
+   "formula": "gain at low frequency",
+   "at": 10000000.0,
+   "abs": 0.05
+  },
+  {
+   "analysis": "ac",
+   "signal": "V(AO)",
+   "value": 5.969100130080563,
+   "formula": "single pole: -3 dB at f3db",
+   "at": 3000000000.0,
+   "abs": 0.1
+  }
+ ]
+}

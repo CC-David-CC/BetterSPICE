@@ -1,0 +1,32 @@
+{
+ "note": "Chips as supply loads: a 24Cxx EEPROM and a generic chip (idd 1 mA) draw idd from their supply pins at 3.3 V",
+ "priority": "P2",
+ "group": "interface",
+ "covers": [
+  {
+   "type": "chip",
+   "variant": [
+    "eeprom",
+    "generic"
+   ],
+   "keys": [
+    "idd"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "I(V1)",
+   "value": -0.001,
+   "formula": "idd",
+   "rel": 0.05
+  }
+ ]
+}
