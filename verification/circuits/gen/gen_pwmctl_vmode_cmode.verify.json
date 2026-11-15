@@ -1,0 +1,93 @@
+{
+ "note": "PWM controllers vmode and cmode on 12 V, open loop: FB at 0.2 V (below vref 0.8 V: the error amp saturates) and at 1.6 V (above), gate into 1 nF, soft start 10 nF",
+ "priority": "P1",
+ "group": "controllers",
+ "covers": [
+  {
+   "type": "pwmctl",
+   "variant": [
+    "vmode",
+    "cmode"
+   ],
+   "keys": [
+    "vref",
+    "fsw",
+    "dmax"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0025,
+   "maxStep": 5e-09
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(G_VMODE_0)",
+   "measure": "freq",
+   "level": 6,
+   "from": 0.002,
+   "to": 0.0025,
+   "value": 200000.0,
+   "formula": "vmode: switching at fsw",
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(G_VMODE_0)",
+   "measure": "duty",
+   "level": 6,
+   "from": 0.002,
+   "to": 0.0025,
+   "value": 0.9,
+   "formula": "vmode: FB low, duty at dmax",
+   "rel": 0.03
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(G_VMODE_1)",
+   "measure": "max",
+   "from": 0.002,
+   "to": 0.0025,
+   "min": -0.1,
+   "max": 1.0,
+   "formula": "vmode: FB above vref, no gate pulses"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(G_CMODE_0)",
+   "measure": "freq",
+   "level": 6,
+   "from": 0.002,
+   "to": 0.0025,
+   "value": 200000.0,
+   "formula": "cmode: switching at fsw",
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(G_CMODE_0)",
+   "measure": "duty",
+   "level": 6,
+   "from": 0.002,
+   "to": 0.0025,
+   "value": 0.9,
+   "formula": "cmode: FB low, duty at dmax",
+   "rel": 0.03
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(G_CMODE_1)",
+   "measure": "max",
+   "from": 0.002,
+   "to": 0.0025,
+   "min": -0.1,
+   "max": 1.0,
+   "formula": "cmode: FB above vref, no gate pulses"
+  }
+ ]
+}

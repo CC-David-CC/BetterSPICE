@@ -1,0 +1,38 @@
+{
+ "note": "Buck converter IC (module) 12 V to the divider set point vref (1 + R1 / R2) = 0.8 x (1 + 52.3 k / 10 k) = 4.98 V into 5 ohm, 10 uH / 22 uF (soft start 1 ms): mean output over 4 to 5 ms within 1 %",
+ "priority": "P1",
+ "group": "power",
+ "covers": [
+  {
+   "type": "buckic",
+   "variant": [
+    "module"
+   ],
+   "keys": [
+    "vref",
+    "fsw",
+    "ss_time"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.005,
+   "maxStep": 1e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "measure": "mean",
+   "from": 0.004,
+   "to": 0.005,
+   "value": 4.984000000000001,
+   "formula": "FB regulated at vref",
+   "rel": 0.01
+  }
+ ]
+}

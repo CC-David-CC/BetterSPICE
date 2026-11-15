@@ -1,0 +1,389 @@
+{
+ "bsc": 1,
+ "name": "gen_supervisors",
+ "category": "Verification",
+ "description": "Voltage supervisors (vth 2.93 V, hysteresis 1 % of vth) on a 0 to 5 V ramp over 10 ms: uvlo releases its output as VIN passes vth (5.86 ms), reset 0.2 ms later, window only between vth and vth_hi = 3.22 V (5.86 to 6.45 ms)",
+ "parts": [
+  {
+   "id": "VR",
+   "type": "vpulse",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 5,
+    "width": 0.005,
+    "period": 1,
+    "delay": 0,
+    "rise": 0.01,
+    "fall": 0.001
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "U_uvlo",
+   "type": "supervisor",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     7
+    ],
+    [
+     22,
+     4
+    ]
+   ],
+   "p": {},
+   "variant": "uvlo"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     18,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "R_uvlo",
+   "type": "res",
+   "pins": [
+    [
+     32,
+     4
+    ],
+    [
+     36,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000000
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     38,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "U_reset",
+   "type": "supervisor",
+   "pins": [
+    [
+     46,
+     4
+    ],
+    [
+     50,
+     7
+    ],
+    [
+     54,
+     4
+    ]
+   ],
+   "p": {},
+   "variant": "reset"
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     50,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "R_reset",
+   "type": "res",
+   "pins": [
+    [
+     64,
+     4
+    ],
+    [
+     68,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000000
+   }
+  },
+  {
+   "id": "GND5",
+   "type": "gnd",
+   "pins": [
+    [
+     70,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "U_window",
+   "type": "supervisor",
+   "pins": [
+    [
+     78,
+     4
+    ],
+    [
+     82,
+     7
+    ],
+    [
+     86,
+     4
+    ]
+   ],
+   "p": {},
+   "variant": "window"
+  },
+  {
+   "id": "GND6",
+   "type": "gnd",
+   "pins": [
+    [
+     82,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "R_window",
+   "type": "res",
+   "pins": [
+    [
+     4,
+     18
+    ],
+    [
+     8,
+     18
+    ]
+   ],
+   "p": {
+    "r": 1000000
+   }
+  },
+  {
+   "id": "GND7",
+   "type": "gnd",
+   "pins": [
+    [
+     10,
+     18
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   7,
+   18,
+   9
+  ],
+  [
+   22,
+   4,
+   24,
+   4
+  ],
+  [
+   32,
+   4,
+   30,
+   4
+  ],
+  [
+   36,
+   4,
+   38,
+   4
+  ],
+  [
+   46,
+   4,
+   44,
+   4
+  ],
+  [
+   50,
+   7,
+   50,
+   9
+  ],
+  [
+   54,
+   4,
+   56,
+   4
+  ],
+  [
+   64,
+   4,
+   62,
+   4
+  ],
+  [
+   68,
+   4,
+   70,
+   4
+  ],
+  [
+   78,
+   4,
+   76,
+   4
+  ],
+  [
+   82,
+   7,
+   82,
+   9
+  ],
+  [
+   86,
+   4,
+   88,
+   4
+  ],
+  [
+   4,
+   18,
+   2,
+   18
+  ],
+  [
+   8,
+   18,
+   10,
+   18
+  ]
+ ],
+ "labels": [
+  {
+   "name": "VIN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "VIN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "O_UVLO",
+   "at": [
+    24,
+    4
+   ]
+  },
+  {
+   "name": "O_UVLO",
+   "at": [
+    30,
+    4
+   ]
+  },
+  {
+   "name": "VIN",
+   "at": [
+    44,
+    4
+   ]
+  },
+  {
+   "name": "O_RESET",
+   "at": [
+    56,
+    4
+   ]
+  },
+  {
+   "name": "O_RESET",
+   "at": [
+    62,
+    4
+   ]
+  },
+  {
+   "name": "VIN",
+   "at": [
+    76,
+    4
+   ]
+  },
+  {
+   "name": "O_WINDOW",
+   "at": [
+    88,
+    4
+   ]
+  },
+  {
+   "name": "O_WINDOW",
+   "at": [
+    2,
+    18
+   ]
+  }
+ ],
+ "probes": []
+}

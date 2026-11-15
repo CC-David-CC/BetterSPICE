@@ -1,0 +1,51 @@
+{
+ "note": "DW01A on a cell falling from 3.7 V to 2.0 V between 10 and 20 ms: it crosses v_od 2.4 V at 17.65 ms and OD (discharge FET gate) goes low t_od 40 ms later; OC stays high",
+ "priority": "P1",
+ "group": "power",
+ "covers": [
+  {
+   "type": "batprot",
+   "keys": [
+    "v_od",
+    "t_od",
+    "v_oc"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.1,
+   "maxStep": 2e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OD)",
+   "at": 0.005,
+   "min": 3.6,
+   "max": 3.75,
+   "formula": "OD high (at VCC) while the cell is fine"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OD)",
+   "measure": "cross",
+   "level": 1.0,
+   "edge": "fall",
+   "value": 0.05764705882352941,
+   "formula": "crossing of v_od + t_od",
+   "abs": 0.001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OC)",
+   "at": 0.09,
+   "min": 1.9,
+   "max": 2.05,
+   "formula": "OC still high (at VCC)"
+  }
+ ]
+}

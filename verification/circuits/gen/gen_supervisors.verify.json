@@ -1,0 +1,71 @@
+{
+ "note": "Voltage supervisors (vth 2.93 V, hysteresis 1 % of vth) on a 0 to 5 V ramp over 10 ms: uvlo releases its output as VIN passes vth (5.86 ms), reset 0.2 ms later, window only between vth and vth_hi = 3.22 V (5.86 to 6.45 ms)",
+ "priority": "P1",
+ "group": "controllers",
+ "covers": [
+  {
+   "type": "supervisor",
+   "variant": [
+    "uvlo",
+    "reset",
+    "window"
+   ],
+   "keys": [
+    "vth",
+    "hys",
+    "delay",
+    "vth_hi"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.012,
+   "maxStep": 1e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(O_UVLO)",
+   "measure": "cross",
+   "level": 1.0,
+   "edge": "rise",
+   "value": 0.005860000000000001,
+   "formula": "VIN crosses vth (within the 1 % hysteresis)",
+   "abs": 0.0001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O_RESET)",
+   "measure": "cross",
+   "level": 1.0,
+   "edge": "rise",
+   "value": 0.00606,
+   "formula": "plus the 0.2 ms reset delay",
+   "abs": 0.0001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O_WINDOW)",
+   "measure": "cross",
+   "level": 1.0,
+   "edge": "rise",
+   "value": 0.005860000000000001,
+   "formula": "window: enters at vth",
+   "abs": 0.0001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O_WINDOW)",
+   "measure": "cross",
+   "level": 1.0,
+   "edge": "fall",
+   "value": 0.006446,
+   "formula": "window: leaves at vth_hi",
+   "abs": 0.0001
+  }
+ ]
+}

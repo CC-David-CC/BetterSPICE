@@ -1,0 +1,69 @@
+{
+ "note": "Linear Li-ion chargers on 5 V: TP4056 with R_PROG 2.4 k (Ichg = 1200 / R = 0.5 A) and MCP73831 with 2 k (1000 / R = 0.5 A, here limited by its thermal regulation: rth 230 K/W, t_reg 120 C) charging 3.7 V cells, CHRG / STAT low while charging; a TP4056 on a 4.2 V (full) cell ends up below the termination current",
+ "priority": "P1",
+ "group": "power",
+ "covers": [
+  {
+   "type": "charger",
+   "variant": [
+    "tp4056",
+    "mcp73831"
+   ],
+   "keys": [
+    "k_prog",
+    "vfloat",
+    "i_term"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.01,
+   "maxStep": 1e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "I(VB)",
+   "at": 0.009,
+   "value": 0.5,
+   "formula": "CC: k_prog / R_PROG into the cell",
+   "rel": 0.02
+  },
+  {
+   "analysis": "tran",
+   "signal": "I(VB2)",
+   "at": 0.009,
+   "value": 0.3217063279484411,
+   "formula": "MCP73831 k_prog 1000 / 2 k = 0.5 A, folded back by the thermal regulation (VCC - BAT) I = (t_reg - t_amb) / rth = 95 / 230 W with BAT = 3.7 V + 50 mohm I",
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(CHRG)",
+   "at": 0.009,
+   "min": -0.05,
+   "max": 0.5,
+   "formula": "CHRG open drain low while charging"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(STAT)",
+   "at": 0.009,
+   "min": -0.05,
+   "max": 0.5,
+   "formula": "STAT low while charging"
+  },
+  {
+   "analysis": "tran",
+   "signal": "I(VB3)",
+   "at": 0.009,
+   "min": -0.001,
+   "max": 0.06,
+   "formula": "full cell: at or below i_term 0.1 x Ichg"
+  }
+ ]
+}

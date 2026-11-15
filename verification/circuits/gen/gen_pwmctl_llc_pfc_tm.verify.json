@@ -1,0 +1,51 @@
+{
+ "note": "PWM controllers llc and pfc_tm on 12 V, open loop: FB at 0.2 V (below vref 0.8 V: the error amp saturates) and at 1.6 V (above), gate into 1 nF, soft start 10 nF",
+ "priority": "P1",
+ "group": "controllers",
+ "covers": [
+  {
+   "type": "pwmctl",
+   "variant": [
+    "llc",
+    "pfc_tm"
+   ],
+   "keys": [
+    "vref",
+    "fsw",
+    "dmax"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0025,
+   "maxStep": 5e-09
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(G_LLC_0)",
+   "measure": "duty",
+   "level": 6,
+   "from": 0.002,
+   "to": 0.0025,
+   "value": 0.5,
+   "formula": "llc: 50 % duty (frequency control)",
+   "rel": 0.03
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(G_PFC_TM_0)",
+   "measure": "count",
+   "level": 6,
+   "from": 0.002,
+   "to": 0.0025,
+   "min": 1.0,
+   "max": 1000000.0,
+   "formula": "pfc_tm: switching with FB low"
+  }
+ ]
+}

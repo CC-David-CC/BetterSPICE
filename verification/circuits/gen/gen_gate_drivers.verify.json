@@ -1,0 +1,94 @@
+{
+ "note": "Gate drivers on 12 V into 100 pF from a 5 V pulse (high 1 to 3 us, every 5 us): low side, bootstrapped high side (HS at ground, so HO swings to VB = 12 V less the bootstrap diode), half bridge with 200 ns dead time (HIN = IN, LIN its complement), isolated (OUT between its own 15 V and GND2)",
+ "priority": "P1",
+ "group": "drivers",
+ "covers": [
+  {
+   "type": "gatedrv",
+   "variant": [
+    "low",
+    "high_boot",
+    "half_bridge",
+    "isolated"
+   ],
+   "keys": [
+    "tpd",
+    "deadtime",
+    "src_a",
+    "snk_a"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 2e-05,
+   "maxStep": 5e-09
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(O1)",
+   "at": 2e-06,
+   "min": 11.8,
+   "max": 12.05,
+   "formula": "low side: OUT at VDD while IN is high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O1)",
+   "at": 4e-06,
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "and at GND while low"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O1)",
+   "measure": "cross",
+   "level": 6,
+   "edge": "rise",
+   "from": 5e-06,
+   "min": 6e-06,
+   "max": 6.1e-06,
+   "formula": "within tpd 20 ns plus the edge after IN rises at 6 us"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(HO2)",
+   "at": 1.2e-05,
+   "min": 9.5,
+   "max": 12.05,
+   "formula": "bootstrapped high side at VB"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(LO3)",
+   "at": 1.4e-05,
+   "min": 11.8,
+   "max": 12.05,
+   "formula": "half bridge LO while LIN is high"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(HO3)",
+   "measure": "cross",
+   "level": 6,
+   "edge": "rise",
+   "from": 1e-05,
+   "min": 1.115e-05,
+   "max": 1.13e-05,
+   "formula": "HO waits the 200 ns dead time after LO falls (IN rises at 11 us)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O4)",
+   "at": 1.2e-05,
+   "min": 14.8,
+   "max": 15.05,
+   "formula": "isolated OUT at VDD2 - GND2 = 15 V"
+  }
+ ]
+}

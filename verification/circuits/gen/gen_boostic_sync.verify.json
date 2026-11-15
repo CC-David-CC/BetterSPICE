@@ -1,0 +1,48 @@
+{
+ "note": "Boost converter IC (sync) 3.3 V to vref (1 + R1 / R2) = 0.6 x (1 + 73.3 k / 10 k) = 5.0 V into 50 ohm, 4.7 uH / 22 uF: mean output over 3 to 4 ms within 1 %. Fails W1-15: the rectifier switch never conducts, SW rings to 4 kV and the output stays at 0.1 V",
+ "priority": "P1",
+ "group": "power",
+ "covers": [
+  {
+   "type": "boostic",
+   "variant": [
+    "sync"
+   ],
+   "keys": [
+    "vref",
+    "fsw"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.004,
+   "maxStep": 4e-08
+  }
+ ],
+ "bug": "W1-15",
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "measure": "mean",
+   "from": 0.003,
+   "to": 0.004,
+   "value": 4.998,
+   "formula": "FB regulated at vref",
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(SW)",
+   "measure": "max",
+   "from": 0.003,
+   "to": 0.004,
+   "min": 4.5,
+   "max": 6.0,
+   "formula": "SW clamped at VOUT by the rectifier switch"
+  }
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "note": "Boost converter IC (async) 3.3 V to vref (1 + R1 / R2) = 0.6 x (1 + 73.3 k / 10 k) = 5.0 V into 50 ohm, 4.7 uH / 22 uF: mean output over 3 to 4 ms within 1 %",
+ "priority": "P1",
+ "group": "power",
+ "covers": [
+  {
+   "type": "boostic",
+   "variant": [
+    "async"
+   ],
+   "keys": [
+    "vref",
+    "fsw"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.004,
+   "maxStep": 4e-08
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "measure": "mean",
+   "from": 0.003,
+   "to": 0.004,
+   "value": 4.998,
+   "formula": "FB regulated at vref",
+   "rel": 0.01
+  }
+ ]
+}

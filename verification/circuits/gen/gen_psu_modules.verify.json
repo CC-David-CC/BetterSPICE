@@ -1,0 +1,60 @@
+{
+ "note": "Board power modules (averaged): a non-isolated 3.3 V module from 5 V into 10 ohm, an isolated 5 V DC/DC into 50 ohm (output referred to its own minus) and a 5 V AC/DC module on 230 V 50 Hz into 25 ohm: out = vout - rout I",
+ "priority": "P1",
+ "group": "power",
+ "covers": [
+  {
+   "type": "psu_module",
+   "variant": [
+    "dcdc",
+    "dcdc_iso",
+    "acdc"
+   ],
+   "keys": [
+    "vout",
+    "rout",
+    "eff"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.1,
+   "maxStep": 2e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(O1)",
+   "measure": "mean",
+   "from": 0.06,
+   "to": 0.1,
+   "value": 3.2834999999999996,
+   "formula": "vout - rout I",
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O2)",
+   "measure": "mean",
+   "from": 0.06,
+   "to": 0.1,
+   "value": 4.995,
+   "formula": "isolated output, its minus floats near 0 through 1 M",
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O3)",
+   "measure": "mean",
+   "from": 0.06,
+   "to": 0.1,
+   "value": 4.99,
+   "formula": "AC/DC output",
+   "rel": 0.02
+  }
+ ]
+}
