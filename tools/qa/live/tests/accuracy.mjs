@@ -93,7 +93,8 @@ async function ex1(m, it) {
       }
     }
     const bad = worstOf(cmp);
-    res.push(check(`${id}:${name}`, !bad, bad || `${it.fam}: ${summary(cmp)} within ${id === 'LV-EX1' ? 'Exact' : 'Balanced'} limits (dt ${dt.toExponential(2)}, stop ${stop.toExponential(2)})${noWorse.length ? '; no worse than Simulate: ' + noWorse.join(', ') : ''}`, performance.now() - t0));
+    const tag = !bad ? '' : id === 'LV-EX1' ? `NEW-L7 (Exact further from the converged run than Simulate at its default step; live dt ${dt.toExponential(2)}, Simulate max step ${T.maxStep.toExponential(2)}): ` : `NEW-L8 (Balanced over the catalogue limits; dt ${dt.toExponential(2)} = timebase / 200): `;
+    res.push(check(`${id}:${name}`, !bad, bad ? tag + bad : `${it.fam}: ${summary(cmp)} within ${id === 'LV-EX1' ? 'Exact' : 'Balanced'} limits (dt ${dt.toExponential(2)}, stop ${stop.toExponential(2)})${noWorse.length ? '; no worse than Simulate: ' + noWorse.join(', ') : ''}`, performance.now() - t0));
     noWorse.length = 0;
   }
   if (it.js) res.push(await js2(m, it, json, doc, T, stop, names));
@@ -124,12 +125,12 @@ async function js2(m, it, json, doc, T, stop, names) {
   const jl = runJs(js, doc, stop, T.dtExact, names);
   // start state: the t = 0 values of each compared signal
   let startDiff = 0; for (const n of Object.keys(jl.s)) if (wl.s[n]) startDiff = Math.max(startDiff, Math.abs(jl.s[n][0] - wl.s[n][0]));
-  if (jl.stopped) { const tag = jsBug(doc, jl.stopped, startDiff); return check(id, false, `${tag || 'untriaged'}: JS stopped (${jl.stopped}) at t = ${jl.t[jl.t.length - 1]}, WASM runs it`, performance.now() - t0); }
+  if (jl.stopped) { const tag = jsBug(doc, jl.stopped, startDiff); return check(id, false, `${tag || 'NEW-L6 (JS fallback)'}: JS stopped (${jl.stopped}) at t = ${jl.t[jl.t.length - 1]}, WASM runs it`, performance.now() - t0); }
   const cmp = Object.keys(jl.s).filter(n => wl.s[n]).map(n => compareSignal(n, wl, jl, stop, T.dtExact, TOL.js, doc, T.dtExact));
   const bad = worstOf(cmp);
   if (!bad) return check(id, true, `${summary(cmp)} within the JS limits (start states within ${startDiff.toExponential(1)} V)`, performance.now() - t0);
   const tag = jsBug(doc, null, startDiff);
-  return check(id, false, `${tag || 'untriaged'}: ${bad} (start ${startDiff.toFixed(4)} apart)`, performance.now() - t0);
+  return check(id, false, `${tag || 'NEW-L6 (JS fallback beyond its limits against WASM)'}: ${bad} (start ${startDiff.toFixed(4)} apart)`, performance.now() - t0);
 }
 
 /** LV-JS1: every example the JS engine loads runs to its stop time (at most 20,000 steps of its own) without halting;
@@ -151,7 +152,7 @@ async function js1(it) {
     if (r.stopped === 'TIMEOUT') { res.push(check(id, true, `not finished in 30 s (t = ${r.t[r.t.length - 1]} of ${stop})`, performance.now() - t0, true)); continue; }
     if (r.stopped) {
       let startDiff = 0;
-      res.push(check(id, false, `${jsBug(doc, r.stopped, startDiff) || 'untriaged'}: halted (${r.stopped}) at t = ${r.t[r.t.length - 1]} of ${stop}`, performance.now() - t0));
+      res.push(check(id, false, `${jsBug(doc, r.stopped, startDiff) || 'NEW-L6 (JS fallback halts)'}: halted (${r.stopped}) at t = ${r.t[r.t.length - 1]} of ${stop}`, performance.now() - t0));
       continue;
     }
     res.push(check(id, true, `ran to ${stop.toExponential(2)} s in ${r.steps} steps`, performance.now() - t0));

@@ -92,7 +92,7 @@ export function knownDifference(doc) {
 
 /** The identity schedule (e2's with a step budget of BUDGET instead of 1e9, extended for LV-ED6 with `ext`): the same calls as the native driver, every answer
  *  hashed. `m` is the WASM module or native.ts's nativeModule. Returns the hash, or 'LOADERR'. */
-export const BUDGET = 1e6;
+export const BUDGET = 1e5;
 /** Set by liveSchedule: a chunk used the whole BUDGET (the step collapsed: the session made almost no progress). */
 export const scheduleInfo = { stalled: false };
 export function liveSchedule(m, json, editJson, total, chunks, ext = false) {

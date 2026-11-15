@@ -9,14 +9,17 @@ import { execFileSync } from 'node:child_process';
 import { root, TMP, PKG, NATIVE, check } from './lib.mjs';
 
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 60000 });
-const key = crypto.createHash('sha1').update(git('rev-parse', 'HEAD')).update(git('status', '--porcelain', '--', 'crates', 'Cargo.toml', 'Cargo.lock'))
-  .update(git('diff', 'HEAD', '--', 'crates', 'Cargo.toml', 'Cargo.lock')).digest('hex').slice(0, 16);
+// the key: HEAD and the working tree of the engine crates (the WASM key leaves the native driver's example out)
+const keyOf = (...spec) => crypto.createHash('sha1').update(git('rev-parse', 'HEAD')).update(git('status', '--porcelain', '--', ...spec))
+  .update(git('diff', 'HEAD', '--', ...spec)).digest('hex').slice(0, 16);
+const keyNative = keyOf('crates', 'Cargo.toml', 'Cargo.lock');
+const keyWasm = keyOf('crates', 'Cargo.toml', 'Cargo.lock', ':(exclude)crates/bs-live/examples');
 const want = /\[workspace\.package\][^[]*?version\s*=\s*"([^"]+)"/s.exec(fs.readFileSync(path.join(root, 'Cargo.toml'), 'utf8'))?.[1];
 const env = { ...process.env, CARGO_TARGET_DIR: path.join(TMP, 'target'), CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? '3' };
 const force = process.argv.includes('--force');
 fs.mkdirSync(TMP, { recursive: true });
 
-function step(name, stampFile, ok, buildFn) {
+function step(name, key, stampFile, ok, buildFn) {
   const t0 = performance.now();
   const stamp = fs.existsSync(stampFile) ? fs.readFileSync(stampFile, 'utf8') : '';
   if (!force && stamp === key && ok()) { console.log(JSON.stringify(check(`LV-BUILD:${name}`, true, `cached for ${key}`))); return; }
@@ -26,9 +29,9 @@ function step(name, stampFile, ok, buildFn) {
   console.log(JSON.stringify(check(`LV-BUILD:${name}`, true, `built for ${key}`, performance.now() - t0)));
 }
 
-step('wasm', path.join(TMP, 'pkg.stamp'), () => fs.existsSync(path.join(PKG, 'bs_wasm_bg.wasm')),
+step('wasm', keyWasm, path.join(TMP, 'pkg.stamp'), () => fs.existsSync(path.join(PKG, 'bs_wasm_bg.wasm')),
   () => execFileSync('bash', ['scripts/build-wasm.sh', '--out', PKG], { cwd: root, env, stdio: ['ignore', 'ignore', 'pipe'], timeout: 1800000 }));
-step('native', path.join(TMP, 'native.stamp'), () => fs.existsSync(NATIVE),
+step('native', keyNative, path.join(TMP, 'native.stamp'), () => fs.existsSync(NATIVE),
   () => execFileSync('cargo', ['build', '--profile', 'quick', '-p', 'bs-live', '--example', 'live_identity'], { cwd: root, env, stdio: ['ignore', 'ignore', 'pipe'], timeout: 1800000 }));
 
 // the package must report the workspace version (a stale pkg tests the wrong engine: D23)

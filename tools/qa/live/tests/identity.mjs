@@ -87,12 +87,12 @@ export async function run(it) {
       const nh = f[2] ?? 'MISSING', nh2 = f[5] ?? 'MISSING';
       const id = it.hb ? 'LV-HB1' : it.ext ? 'LV-ED6' : 'LV-ID1';
       const parts = it.hb ? ` (${JSON.parse(json).parts.length} parts${s.local ? ', local' : ''})` : '';
-      const mcu = JSON.parse(json).parts.some(p => p.type === 'mcu');
-      const tag = h1 === nh ? '' : mcu ? 'NEW-L2 (native live leaves WASM live on MCU circuits): ' : 'untriaged: ';
+      const mcu = JSON.parse(json).parts.some(p => p.type === 'mcu' || p.type === 'ctrl');
+      const tag = h1 === nh ? '' : mcu ? 'NEW-L2 (native live leaves WASM live on circuits with a script part, mcu / ctrl): ' : 'untriaged: ';
       res.push(check(`${id}:${name}`, h1 === nh, `${tag}wasm ${h1} native ${nh}${parts}${h1 === 'LOADERR' ? ' (both refuse it)' : ''}`, ms));
       // a chunk that used the whole step budget: the live step collapsed after the schedule's edits (Simulate and a
       // fresh live run of the edited circuit go on); the identity still holds, this is its own finding
-      if (stalled) res.push(check(`LV-ID1:progress:${name}`, false, `NEW-L5: a chunk used the whole budget of ${1e6} steps (the step collapsed after the schedule's setParam / edit)`));
+      if (stalled) res.push(check(`LV-ID1:progress:${name}`, false, `NEW-L5: a chunk used the whole budget of ${1e5} steps (the step collapsed after the schedule's setParam / edit)`));
       if (!it.ext && !it.hb) {
         res.push(check(`LV-ID6:wasm:${name}`, h1 === h2, `${h1} then ${h2}`));
         res.push(check(`LV-ID6:native:${name}`, nh === nh2, `${nh} then ${nh2}`));

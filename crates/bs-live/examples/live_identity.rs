@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 /// The step budget of an advance call that is not cut short on purpose: a session whose step collapses still ends
 /// (both drivers use the same number, so the hashes stay comparable).
-const BUDGET: f64 = 1e6;
+const BUDGET: f64 = 1e5;
 
 struct H(u32);
 impl H {
