@@ -732,11 +732,25 @@ fn cmd_verify(args: &Args) -> ExitCode {
     }
     print!("{}", bs_verify::text_table(&results, args.flags.iter().any(|f| f == "failures")));
     let sm = bs_verify::summarize(&results);
-    println!(
-        "
-{} / {} circuits, {} / {} analyses, {} / {} signals pass",
-        sm.circuits_pass, sm.circuits, sm.analyses_pass, sm.analyses, sm.signals_pass, sm.signals
-    );
+    // nothing compared (every circuit skipped, as one file without a sidecar whose parts are not exported): a SKIP that
+    // says why and exit 1, never "0 / 0 circuits pass" with exit 0 (the D20 rule of verify-approx)
+    let approx_n = results.iter().filter(|r| r.approximate.is_some()).count();
+    let nothing = sm.circuits == 0 && approx_n == 0;
+    if nothing {
+        let skipped: Vec<&bs_verify::CircuitResult> = results.iter().filter(|r| r.skipped.is_some()).collect();
+        println!("\nSKIP: nothing was compared with ngspice ({} of {} circuit(s) skipped)", skipped.len(), results.len());
+        for r in skipped {
+            let stem = Path::new(&r.file).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            println!("  {stem}: {}", r.skipped.as_deref().unwrap_or_default());
+        }
+    } else if sm.circuits == 0 {
+        println!("\n0 circuits compared point by point, {approx_n} measured as approximate (vendor model in ngspice against the behavioural equivalent)");
+    } else {
+        println!(
+            "\n{} / {} circuits, {} / {} analyses, {} / {} signals pass",
+            sm.circuits_pass, sm.circuits, sm.analyses_pass, sm.analyses, sm.signals_pass, sm.signals
+        );
+    }
     if results.iter().flat_map(|r| r.analyses.iter()).flat_map(|a| a.signals.iter()).any(|s| s.reference == "converged") {
         println!("PASS* = within tolerance of ngspice run at reltol 1e-10. ngspice at the suite reltol had not converged that far itself.");
     }
@@ -791,7 +805,7 @@ fn cmd_verify(args: &Args) -> ExitCode {
         }
         eprintln!("wrote {j}");
     }
-    if sm.circuits_pass == sm.circuits {
+    if sm.circuits_pass == sm.circuits && !nothing {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)

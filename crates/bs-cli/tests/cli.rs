@@ -69,6 +69,28 @@ fn parts_whose_ids_clean_up_alike_verify() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `verify <file> --all` on one circuit without a sidecar whose parts are not exported: nothing is compared, so the
+/// output is a SKIP with the reason and the exit code is 1, never "0 / 0 circuits ... pass" with exit 0.
+#[test]
+fn verify_of_one_file_that_compares_nothing_is_a_skip_not_a_pass() {
+    let dir = std::env::temp_dir().join(format!("bs-cli-verify-skip-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let doc = json!({"bsc": 1, "name": "relay-only", "sim": {"simulate": {"stop": 1e-2, "maxStep": 1e-4}}, "parts": [
+        {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": {"v": 5}},
+        {"id": "K1", "type": "relay", "variant": "spst_no", "pins": [[0, 0], [0, 8], [0, 0], [4, 0]], "p": {}},
+        {"id": "R1", "type": "res", "pins": [[4, 0], [0, 8]], "p": {"r": 1000}},
+        {"id": "G", "type": "gnd", "pins": [[0, 8]]}], "wires": [], "labels": [{"name": "OUT", "at": [4, 0]}]});
+    let f = dir.join("relay-only.bsc");
+    std::fs::write(&f, doc.to_string()).unwrap();
+    let out = Command::new(bin()).args(["verify", &f.to_string_lossy(), "--all"]).env("BSPICE_PORT", free_port()).env("BSPICE_PSPICE", "off").stdin(std::process::Stdio::null()).output().unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("SKIP: nothing was compared with ngspice (1 of 1 circuit(s) skipped)"), "{text}");
+    assert!(text.contains("relay-only: approximate-class parts are not compared point by point: K1 (relay)"), "{text}");
+    assert!(!text.contains("0 / 0 circuits"), "{text}");
+    assert_eq!(out.status.code(), Some(1), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The reader of a pipe goes away (`bspice ... | head -1`): no Rust panic, no exit code 101.
 #[test]
 fn a_closed_stdout_is_not_a_panic() {
