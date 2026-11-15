@@ -2,7 +2,7 @@
 // live), LV-JS1 (the JS fallback runs or refuses every example), LV-ST1 (live start = Simulate's operating point, or 0 V
 // at rest), LV-SET1 (the Setup method / gmin: live uses Trap and the default gmin, and says so).
 // Tolerances: lib.mjs TOL / WINDOW (from the catalogue, .claude/agent-reports/b2-live-vs-sim.md section 6).
-import { examples, readText, short, docTimes, check, loadWasm, viteLoad, runRows, runJs, tranRun, compareSignal, TOL, hasDrive, oscMetrics, driveOf, drivenFigures, scaleOf, loadMcuLang } from '../lib.mjs';
+import { examples, readText, short, docTimes, check, loadWasm, viteLoad, runRows, runJs, tranRun, compareSignal, TOL, hasDrive, oscMetrics, driveOf, drivenFigures, scaleOf, loadMcuLang, clockDrives, calibRef, keepCalib, jsEngineHash } from '../lib.mjs';
 import { liveEqualsSimulate } from './identity.mjs';
 
 /** The 15 families of LV-EX1 and their example folders (the sources family picks examples by source part type). */
@@ -36,11 +36,13 @@ export function items(tier) {
   const st = q ? ex.filter((_, k) => k % 10 === 3) : ex;
   for (let k = 0; k < st.length; k += 40) out.push({ kind: 'st1', files: st.slice(k, k + 40), rest: k === 0 });
   out.push({ kind: 'set1', files: ex.filter(f => { const s = JSON.parse(readText(f)).sim?.simulate ?? {}; return (s.method && s.method !== 'trap') || s.gmin !== undefined; }) });
-  if (!q) for (let k = 0; k < ex.length; k += 25) out.push({ kind: 'js1', files: ex.slice(k, k + 25), cost: 3 });
+  if (!q) for (let k = 0; k < ex.length; k += 25) out.push({ kind: 'js1', files: ex.slice(k, k + 25).filter(f => !JS1_HEAVY.includes(f)), cost: 3 });
+  // the heaviest runs alone, after every other item (suite.mjs serial lane), timed against calibration slices
+  if (!q) out.push({ kind: 'js1', files: JS1_HEAVY.filter(f => ex.includes(f)), serial: true, calibrated: true, cost: 3, timeoutS: 900 });
   else out.push({ kind: 'js1', files: ['examples/op-amp-circuits/comparator-with-hysteresis.bsc', 'examples/oscillators/bjt-astable-multivibrator.bsc', 'examples/transistor-amplifiers/bjt-schmitt-trigger.bsc', 'examples/transistor-amplifiers/cascode-amplifier.bsc', 'examples/basics/rc-charge.bsc'], cost: 3 });
-  // every example with an mcu goes through LV-JS2 (the JS engine's port of the MCU and its displays, beta J2 / J3), the ones
-  // LV-EX1 does not pick on their own
-  if (!q) { const picked = new Set(out.filter(x => x.kind === 'ex1').map(x => x.f)); for (const f of ex) if (!picked.has(f) && JSON.parse(readText(f)).parts.some(p => p.type === 'mcu')) out.push({ kind: 'ex1', f, fam: 'mcu', ba: false, js: true, jsOnly: true, cost: 3 }); }
+  // every example with an mcu or a controller with an internal clock goes through LV-JS2 (the JS engine's ports of the MCU,
+  // its displays and the switching controllers, beta J1 / J2 / J3), the ones LV-EX1 does not pick on their own
+  if (!q) { const picked = new Set(out.filter(x => x.kind === 'ex1').map(x => x.f)); for (const f of ex) { const d = JSON.parse(readText(f)); if (!picked.has(f) && (d.parts.some(p => p.type === 'mcu') || clockDrives(d).length)) out.push({ kind: 'ex1', f, fam: 'mcu', ba: false, js: true, jsOnly: true, cost: 3 }); } }
   // the JS bug circuits always go through LV-JS2 (they stay failing until D12-D14 are fixed)
   if (q) for (const f of ['examples/op-amp-circuits/comparator-with-hysteresis.bsc', 'examples/transistor-amplifiers/cascode-amplifier.bsc', 'examples/oscillators/bjt-astable-multivibrator.bsc']) out.push({ kind: 'ex1', f, fam: 'js-bugs', ba: false, js: true, jsOnly: true, cost: 3 });
   return out;
@@ -260,8 +262,21 @@ export function drivenCompare(x, y, why, wl, jl, tw, stop, dt, drive) {
   return over ? { ok: false, note: `${pre}; figures beyond the JS limits: ${body}` } : { ok: true, note: `${n} by its figures: ${body}` };
 }
 
+/** LV-JS1's heaviest runs (about 25 and 22 s of the 30 s on a quiet PC, F18 / J2): they run in suite.mjs's serial lane
+ *  (alone, after every other item) and their time is measured against calibration slices (js1Calibrated). */
+export const JS1_HEAVY = ['examples/discrete-switching-regulators/full-bridge-voltage-mode-regulator.bsc', 'examples/discrete-switching-regulators/push-pull-voltage-mode-regulator.bsc'];
+/** LV-JS1 timing: the run's limit (ms of a quiet PC), a calibration slice every sliceEveryMs of the run, the slice's share
+ *  of the stop time, the band of slowdowns taken as a quiet PC (noise), and the wall time after which the run is given up. */
+export const JS1_TIMING = { limitMs: 30000, sliceEveryMs: 1000, sliceShare: 0.005, quietBand: 1.1, capMs: 240000 };
+
 /** LV-JS1: every example the JS engine loads runs to its stop time (at most 20,000 steps of its own) without halting;
- *  one it refuses names a code and a message. */
+ *  one it refuses names a code and a message. A run must finish within 30 s; a run over that limit is a skip (the
+ *  engine was slow, not wrong). The heavy runs (calibrated items) are timed fairly on a busy PC: the same circuit's first
+ *  0.5 % run from a fresh load is a calibration slice, measured before the run, after every second of it and after it.
+ *  The PC's slowdown at that time is the median slice against the least median of earlier runs of the same circuit,
+ *  engine sources and machine (lib.mjs calibRef, the reference of a quiet PC); a slowdown within the quiet band counts
+ *  as 1. The run's own wall time (slices left out) divided by the slowdown must be within 30 s. On a quiet PC the
+ *  slowdown is 1 and the bar is the plain 30 s of wall time: it never gets easier than that. */
 async function js1(it) {
   const { JsEngine } = await viteLoad('/src/engine/js/JsEngine.ts');
   const res = [];
@@ -275,7 +290,8 @@ async function js1(it) {
     const dt = Math.min(doc.sim?.dt > 0 ? doc.sim.dt : 20e-6, T.speed / 200);
     js.setDt(dt);
     const stop = Math.min(T.stop, 20000 * dt);
-    const r = runJs(js, doc, stop, dt, [], { wallMs: 30000, maxFrames: 2000 });
+    if (it.calibrated) { res.push(await js1Calibrated(id, f, doc, js, stop, dt, t0)); continue; }
+    const r = runJs(js, doc, stop, dt, [], { wallMs: JS1_TIMING.limitMs, maxFrames: 2000 });
     if (r.stopped === 'TIMEOUT') { res.push(check(id, true, `not finished in 30 s (t = ${r.t[r.t.length - 1]} of ${stop})`, performance.now() - t0, true)); continue; }
     if (r.stopped) {
       let startDiff = 0;
@@ -285,6 +301,25 @@ async function js1(it) {
     res.push(check(id, true, `ran to ${stop.toExponential(2)} s in ${r.steps} steps`, performance.now() - t0));
   }
   return res;
+}
+
+/** An LV-JS1 run timed against calibration slices (see js1). */
+async function js1Calibrated(id, f, doc, js, stop, dt, t0) {
+  const { JsEngine } = await viteLoad('/src/engine/js/JsEngine.ts');
+  const T = JS1_TIMING, input = await engineInput(structuredClone(doc));
+  const slice = () => { const e = new JsEngine(); e.load(structuredClone(input)); e.setDt(dt); const s0 = performance.now(); runJs(e, doc, T.sliceShare * stop, dt, [], { wallMs: 60000, maxFrames: 2000 }); return performance.now() - s0; };
+  const what = `LV-JS1 slice ${T.sliceShare} ${short(f)} ${jsEngineHash()}`, ref0 = calibRef(what);
+  const sl = [slice()];
+  const median = () => { const v = [...sl].sort((a, b) => a - b), n = v.length; return n % 2 ? v[(n - 1) >> 1] : 0.5 * (v[n / 2 - 1] + v[n / 2]); };
+  const slow = () => { const r = median() / (ref0 ?? median()); return r < T.quietBand ? 1 : r; };
+  const r = runJs(js, doc, stop, dt, [], { wallMs: T.capMs, maxFrames: 2000, pause: { everyMs: T.sliceEveryMs, fn: runMs => { sl.push(slice()); return runMs / slow() > T.limitMs ? 'stop' : undefined; } } });
+  sl.push(slice());
+  const k = slow(), quiet = r.wallMs / k, med = median();
+  keepCalib(what, med);
+  const how = `${(r.wallMs / 1000).toFixed(2)} s wall, ${sl.length} calibration slices median ${med.toFixed(1)} ms against the quiet-PC reference ${(ref0 ?? med).toFixed(1)} ms${ref0 === null ? ' (the first: kept as the reference)' : ''}, slowdown ${k.toFixed(2)} (1 within ${T.quietBand}), ${(quiet / 1000).toFixed(2)} s of a quiet PC`;
+  if (r.stopped === 'TIMEOUT' || quiet > T.limitMs) return check(id, true, `not finished in 30 s of a quiet PC (t = ${r.t[r.t.length - 1]} of ${stop}): ${how}`, performance.now() - t0, true);
+  if (r.stopped) return check(id, false, `${jsBug(doc, r.stopped, 0) || 'D49 (JS fallback halts)'}: halted (${r.stopped}) at t = ${r.t[r.t.length - 1]} of ${stop}`, performance.now() - t0);
+  return check(id, true, `ran to ${stop.toExponential(2)} s in ${r.steps} steps: ${how}, within 30 s`, performance.now() - t0);
 }
 
 /** LV-ST1: the live engine's t = 0 frame = Simulate's operating point (WASM op, the same engine as bspice op: LV-ID3),

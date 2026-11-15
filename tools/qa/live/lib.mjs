@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import crypto from 'node:crypto';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const root = path.resolve(here, '../../..');
@@ -188,7 +189,7 @@ export function runRows(eng, stop, names, { chunks = 200, wallMs = 120000 } = {}
 
 /** The JS fallback run to `stop` with frames every `dt` (it takes whole fixed steps; the caller carries the remainder,
  *  as core.ts does). Signals by label name: V(LABEL) only. */
-export function runJs(js, doc, stop, dt, names, { wallMs = 60000, maxFrames = 200000 } = {}) {
+export function runJs(js, doc, stop, dt, names, { wallMs = 60000, maxFrames = 200000, pause = null } = {}) {
   const fr0 = js.frame();
   const at = new Map(); for (const l of doc.labels ?? []) if (!at.has(l.name)) at.set(l.name, l.at.join(','));
   const ids = doc.parts.map(p => p.id);
@@ -212,18 +213,53 @@ export function runJs(js, doc, stop, dt, names, { wallMs = 60000, maxFrames = 20
   if ('onStep' in js) js.onStep = () => grab(js.frame());
   const frames = Math.min(maxFrames, Math.ceil(stop / dt));
   const chunk = stop / frames;
-  let acc = 0, zero = 0, stopped = null, steps = 0; const w0 = performance.now();
+  // pause: { everyMs, fn } runs fn (a calibration slice) every everyMs of the run's wall time; its time is not the run's.
+  // fn may answer 'stop' (the run is over its budget). wallMs is the run's own time.
+  let acc = 0, zero = 0, stopped = null, steps = 0, paused = 0; const w0 = performance.now(); let lastPause = w0;
   while (t[t.length - 1] < stop * (1 - 1e-9)) {
     acc += chunk;
     const a = js.advance(acc, 1e6); acc -= a.simTime; steps += a.steps ?? 0;
     if (a.halted) { stopped = (a.diags ?? []).map(d => d.code).join(',') || 'HALTED'; break; }
     zero = a.steps ? 0 : zero + 1; if (zero > 1000) { stopped = 'NO_PROGRESS'; break; }
     if (a.steps && !js.onStep) grab(js.frame());
-    if (performance.now() - w0 > wallMs) { stopped = 'TIMEOUT'; break; }
+    const now = performance.now();
+    if (now - w0 - paused > wallMs) { stopped = 'TIMEOUT'; break; }
+    if (pause && now - lastPause >= pause.everyMs) {
+      const r = pause.fn(now - w0 - paused);
+      const after = performance.now(); paused += after - now; lastPause = after;
+      if (r === 'stop') { stopped = 'TIMEOUT'; break; }
+    }
   }
   if ('onStep' in js) js.onStep = null;
   for (const n of Object.keys(s)) s[n] = Float64Array.from(s[n]);
-  return { t: Float64Array.from(t), s, steps, stopped };
+  return { t: Float64Array.from(t), s, steps, stopped, wallMs: performance.now() - w0 - paused };
+}
+
+/** The idle reference of a calibration slice (LV-JS1's timing under load, tests/accuracy.mjs js1): the least median of a
+ *  run's slices so far for the same `what` (the slice's circuit and the hash of the JS engine's sources, jsEngineHash) on
+ *  this machine (CPU model, Node version), kept in the live build cache (calib.json). null when there is none yet. */
+const calibFile = () => path.join(process.env.BS_LIVE_CACHE || (fs.existsSync('D:/BetterSPICE-temp') ? 'D:/BetterSPICE-temp/live-cache' : path.join(os.tmpdir(), 'bspice-live-cache')), 'calib.json');
+const calibKey = what => `${what} | ${os.cpus()[0]?.model ?? 'cpu'} | node ${process.version}`;
+export function calibRef(what) {
+  try { const v = JSON.parse(fs.readFileSync(calibFile(), 'utf8'))[calibKey(what)]; return v > 0 ? v : null; } catch { return null; }
+}
+/** Keep this run's median slice time (ms) as the reference of `what` when it is less than the one kept. */
+export function keepCalib(what, median) {
+  if (!(median > 0)) return;
+  const file = calibFile(), key = calibKey(what);
+  let all = {};
+  try { all = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
+  if (all[key] > 0 && all[key] <= median) return;
+  all[key] = median;
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); const tmp = `${file}.${process.pid}`; fs.writeFileSync(tmp, JSON.stringify(all, null, 1)); fs.renameSync(tmp, file); } catch { /* a read-only cache: the next run measures again */ }
+}
+
+/** Hash of the JS engine's sources (ui/src/engine/js and the modules it reads): a calibration reference is kept per version. */
+export function jsEngineHash() {
+  const h = crypto.createHash('sha1');
+  const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) { const q = path.join(d, f.name); if (f.isDirectory()) walk(q); else if (/\.ts$/.test(f.name)) h.update(f.name).update(fs.readFileSync(q)); } };
+  walk(path.join(root, 'ui', 'src', 'engine', 'js'));
+  return h.digest('hex').slice(0, 12);
 }
 
 /** WASM Simulate as { t, s: {name: values} }. */
@@ -293,14 +329,38 @@ export function oscMetrics(t, v, stop, skip = WINDOW.skipPeriods, minPeriods = W
 }
 
 /** Independent periodic sources of a document (any part with a frequency or a period, and a microcontroller's periodic
- *  outputs: mcuDrives): a periodic signal in a circuit without one is free running (an oscillator), else it is driven
+ *  outputs: mcuDrives, the internal clocks of controller parts: clockDrives): a periodic signal in a circuit without one is free running (an oscillator), else it is driven
  *  (switching). */
 export function hasDrive(doc) {
   return (doc.parts || []).some(p => {
     const q = p.p || {};
     return /^(vsin|isin|vpulse|ipulse|vpwl|ipwl|vsquare|vfunc|ifunc|clock|vclock|pwm|vam|vfm|funcgen|vsffm|vnoise)$/.test(p.type)
       || ['freq', 'period', 'per', 'f'].some(k => typeof q[k] === 'number' && q[k] > 0);
-  }) || mcuDrives(doc).length > 0;
+  }) || clockDrives(doc).length > 0 || mcuDrives(doc).length > 0;
+}
+
+const num = (q, k, d) => (typeof q?.[k] === 'number' && Number.isFinite(q[k]) ? q[k] : d);
+/** The internal clocks of a document's controller parts, as their Rust models run them: the fixed-frequency modes of
+ *  pwmctl (vmode, cmode: ctrl_pwm.rs, a tick every 1 / fsw; hyst, cot, pfc_tm, qr and llc take their timing from the
+ *  circuit and are not clocks), ledctl, buckic, boostic and offline at fsw, a switching reg block's ripple at fsw
+ *  (ics.rs Reg, ripple > 0), the ctrl block's sample clock fs (ctrl.rs) and an fsm with clk > 0 (fsm.rs). Each switches
+ *  at its own period whatever the circuit does, as a pulse source does. [{ part, what, period }] */
+export function clockDrives(doc) {
+  const out = [];
+  for (const p of doc.parts || []) {
+    const q = p.p || {}, at = (what, f) => { if (f > 0) out.push({ part: p.id, what, period: 1 / f }); };
+    switch (p.type) {
+      case 'pwmctl': if (['vmode', 'cmode'].includes(p.variant ?? 'vmode')) at(`${p.variant ?? 'vmode'} clock`, num(q, 'fsw', 2e5)); break;
+      case 'ledctl': at('clock', num(q, 'fsw', 1e5)); break;
+      case 'buckic': at('clock', num(q, 'fsw', 5e5)); break;
+      case 'boostic': at('clock', num(q, 'fsw', 1.2e6)); break;
+      case 'offline': at('clock', num(q, 'fsw', 65e3)); break;
+      case 'reg': { const k = typeof q.kind === 'string' && q.kind.trim() ? q.kind.trim() : p.variant ?? 'ldo'; if (['buck', 'boost', 'buckboost', 'iso'].includes(k) && num(q, 'ripple', 0.02) > 0) at('ripple clock', Math.max(num(q, 'fsw', 5e5), 1)); break; }
+      case 'ctrl': at('sample clock', Math.max(num(q, 'fs', 1e5), 1e-3)); break;
+      case 'fsm': if (num(q, 'clk', 0) > 0) at('clock', num(q, 'clk', 0)); break;
+    }
+  }
+  return out;
 }
 
 let mcuLang = null;
@@ -316,10 +376,20 @@ export async function loadMcuLang() {
 export function mcuDrives(doc) {
   const out = [];
   for (const p of doc.parts || []) {
-    const code = p.type === 'mcu' ? p.p?.code : null;
-    if (typeof code !== 'string' || !code.trim()) continue;
+    if (p.type !== 'mcu') continue;
+    const code = p.p?.code;
+    // without a program in the MCU language: the gpio pwm modes (models_b.rs Gpio), and a Rhai program on a pinmap runs
+    // on the ctrl block's sample clock (mcu.rs Mcu)
+    const gp = p.p?.gpio, modes = gp && typeof gp === 'object' ? Object.values(gp).map(String) : typeof gp === 'string' ? gp.split(/\s+/).map(t => t.replace(/^[^=:]*[=:]/, '')) : [];
+    const gpio = () => { for (const m of modes) { const w = m.trim().toLowerCase().split(/[: ,/@]/).filter(Boolean); if (w[0] === 'pwm') { const f = /^[0-9.eE+-]+$/.test(w[1] ?? '') ? Number(w[1]) : 1e3, d = /^[0-9.eE+-]+$/.test(w[2] ?? '') ? Number(w[2]) : 0.5; if (f > 0 && d > 0 && d < 1) out.push({ part: p.id, what: 'gpio pwm', period: 1 / f }); } } };
+    if (typeof code !== 'string' || !code.trim()) { gpio(); continue; }
     if (!mcuLang) throw new Error('lib.mjs mcuDrives: await loadMcuLang() before classifying a circuit with an mcu');
-    if (mcuLang.detect(code, p.p?.lang) !== 'mcu') continue;
+    if (mcuLang.detect(code, p.p?.lang) !== 'mcu') {
+      gpio();
+      const pm = p.p?.pinmap;
+      if (pm && typeof pm === 'object' && Object.keys(pm).length) out.push({ part: p.id, what: 'ctrl sample clock', period: 1 / Math.max(num(p.p, 'fs', 1e5), 1e-3) });
+      continue;
+    }
     let prog; try { prog = mcuLang.compile(code); } catch { continue; }
     for (const d of prog.pins) if (d.kind.k === 'pwm' && d.kind.freq > 0) out.push({ part: p.id, what: `pwm ${d.name}`, period: 1 / d.kind.freq });
     for (const th of prog.threads) {

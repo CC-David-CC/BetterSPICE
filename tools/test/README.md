@@ -53,3 +53,24 @@ Exit codes: 0 ok, 1 a P0 step failed, 2 preflight failed, 3 a P0 step skipped un
   the working tree of the engine crates: unchanged sources 0.4 s, an engine edit about 2 min, cold about 8 min (each run built cold before).
 * U08 and U09 (bs-update, the app crate) run in lane cargo-app with CARGO_TARGET_DIR {target}/app-tests, beside the cargo lane instead
   of after it. The first run fills that target (about 1.8 GB, 8 min), warm they take 15 s and 1 s.
+
+## Timed checks under load (LV-JS1)
+
+LV-JS1 requires the JS fallback engine to finish each example within 30 s. On a busy PC that wall time measured the other
+processes as well: the two heaviest runs (full-bridge-voltage-mode-regulator, about 25 s on a quiet PC, push-pull-voltage-
+mode-regulator, about 22 s) skipped whenever other agents ran, a flaky check. They are now timed fairly
+(tools/qa/live/tests/accuracy.mjs JS1_HEAVY, JS1_TIMING, js1Calibrated):
+
+* A serial lane. suite.mjs runs every item marked `serial` after all other items, one at a time on a worker of its own, so
+  none of the suite's own workers runs beside them.
+* Calibration slices at the same moment. A slice is the same circuit's first 0.5 % of its run from a fresh load (a fixed
+  amount of the same engine work), timed before the run, after every second of it and after it. The PC's slowdown is the
+  median slice against the reference: the least median of earlier runs of the same circuit with the same JS engine sources
+  (lib.mjs jsEngineHash) on the same CPU model and Node version, kept in BS_LIVE_CACHE/calib.json (calibRef, keepCalib).
+  A slowdown below 1.1 counts as 1 (noise). The run's own wall time, slices left out, divided by the slowdown must be
+  within 30 s; a run beyond that is a skip, as before, and its message gives the wall time, the slices, the reference and
+  the slowdown.
+* The bar never gets easier on a quiet PC: there the slowdown is 1 and the run must finish in 30 s of wall time. The first
+  run of a new engine version has no reference yet: it keeps its own median and is held to the plain 30 s; the reference
+  only ever goes down (a quieter run replaces it), so a busy first run makes later checks stricter, never looser.
+* Every other LV-JS1 run keeps the plain 30 s wall-time limit.
