@@ -2,7 +2,7 @@
 // Builds examples/<category>/<slug>.bsc and examples/index.json from examples/_src/*.mjs,
 // validates every circuit, and mirrors the result to ui/public/examples/.
 // Usage: node tools/validate-examples/build-examples.mjs
-import { readdirSync, writeFileSync, mkdirSync, rmSync, existsSync, cpSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, cpSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Circuit, dumpBsc, slugify } from './lib/build.mjs';
@@ -42,8 +42,8 @@ CATEGORY_ORDER.push('Combinational logic', 'Latches and flip-flops', 'Counters a
 Object.assign(FAMILY, { 'Combinational logic': 'logic', 'Latches and flip-flops': 'logic', 'Counters and registers': 'logic',
   'State machines': 'logic', 'Logic families': 'logic', 'Data converters': 'mixed', 'PLL and clocking': 'mixed',
   'Control systems': 'mcu', 'Motors': 'motors', 'LED drivers': 'displays', 'Hobby circuits': 'timing' });
-CATEGORY_ORDER.push('Discrete switching regulators', 'Gate-level logic', 'Discrete data converters', 'Vendor-chip regulators');
-Object.assign(FAMILY, { 'Discrete switching regulators': 'power', 'Gate-level logic': 'logic', 'Discrete data converters': 'mixed', 'Vendor-chip regulators': 'power' });
+CATEGORY_ORDER.push('Discrete switching regulators', 'Gate-level logic', 'Discrete data converters', 'Transformers', 'Vendor-chip regulators');
+Object.assign(FAMILY, { 'Discrete switching regulators': 'power', 'Gate-level logic': 'logic', 'Discrete data converters': 'mixed', 'Transformers': 'power', 'Vendor-chip regulators': 'power' });
 const all = [];
 let genErrors = 0;
 const define = (meta, fn) => {
@@ -52,17 +52,25 @@ const define = (meta, fn) => {
   const c = new Circuit(meta);
   try { fn(c); all.push(c); } catch (e) { console.log(`${meta.slug}: BUILD ERROR: ${e.message.replace(/^.*?: layout: /, 'layout: ')}`); genErrors++; }
 };
+// a module without a default export is a standalone generator (examples/_src/tps54202-buck-adjustable.mjs): it writes its
+// own file only when run itself, and that file is kept as it is (it may have been redrawn since). Its `example` export
+// gives the index entry.
+const standalone = [];
 for (const f of readdirSync(src).filter(n => n.endsWith('.mjs') && !n.startsWith('_')).sort()) {
   const mod = await import(pathToFileURL(join(src, f)).href);
-  mod.default(define);
+  if (typeof mod.default === 'function') mod.default(define);
+  else if (mod.example?.file) standalone.push({ ...mod.example, text: readFileSync(join(root, 'examples', mod.example.file), 'utf8') });
+  else { console.log(`${f}: BUILD ERROR: no default export and no \`example\` export`); genErrors++; }
 }
-// wipe generated category folders only (keep _src, _drafts and hand-written folders such as agent-demos)
+// the committed examples: every one the generators do not write (no generator, a standalone one, a layout that fails
+// now) keeps its file and its index entry, and so do the files beside them (*.verify.json). The generated folders used
+// to be wiped first, which deleted those (examples/protection/fuse-families.bsc, 9 verify sidecars).
+const committed = (() => {
+  try { return JSON.parse(readFileSync(join(root, 'examples/index.json'), 'utf8')); } catch { return []; }
+})();
 const generatedDirs = new Set(CATEGORY_ORDER.map(slugify));
-for (const n of readdirSync(join(root, 'examples'))) {
-  const p = join(root, 'examples', n);
-  if (generatedDirs.has(n)) rmSync(p, { recursive: true, force: true });
-}
 const index = [];
+const failed = new Set();
 let bad = 0;
 const slugs = new Set();
 for (const c of all) {
@@ -70,7 +78,16 @@ for (const c of all) {
   if (!CATEGORY_ORDER.includes(m.category)) throw new Error(`${m.slug}: unknown category ${m.category}`);
   if (slugs.has(m.slug)) throw new Error(`duplicate slug ${m.slug}`);
   slugs.add(m.slug);
-  const doc = c.build();
+  // a layout that fails is that example's error, not the end of the build (as a BUILD ERROR in define above)
+  let doc;
+  try { doc = c.build(); } catch (e) {
+    // the committed file stays (with its index entry, below)
+    console.log(`${m.slug}: LAYOUT ERROR: ${e.message.replace(/^.*?: /, '')}${committed.some(x => x.slug === m.slug) ? ' (kept the committed file)' : ''}`);
+    bad++;
+    slugs.delete(m.slug);
+    failed.add(m.slug);
+    continue;
+  }
   const r = checkCircuit(doc);
   r.errors.push(...(c.throughPins || []));
   // net-driven layouts (examples/_src/3x-*.mjs) must never short two named nets together
@@ -83,7 +100,23 @@ for (const c of all) {
   writeFileSync(join(root, 'examples', file), dumpBsc(doc));
   index.push({ category: m.category, family: FAMILY[m.category], slug: m.slug, name: m.name, description: m.description, ...(m.tags ? { tags: m.tags } : {}), file });
 }
-index.sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category));
+for (const e of standalone) {
+  const r = checkCircuit(JSON.parse(e.text));
+  for (const x of r.errors) console.log(`${e.slug}: error: ${x}`);
+  if (r.errors.length) bad++;
+  if (slugs.has(e.slug)) throw new Error(`duplicate slug ${e.slug}`);
+  slugs.add(e.slug);
+  index.push({ category: e.category, family: FAMILY[e.category], slug: e.slug, name: e.name, description: e.description, ...(e.tags ? { tags: e.tags } : {}), file: e.file });
+}
+for (const e of committed) {
+  if (slugs.has(e.slug) || !existsSync(join(root, 'examples', e.file))) continue;
+  slugs.add(e.slug);
+  if (!failed.has(e.slug)) console.log(`${e.slug}: kept as committed (no generator writes it)`);
+  index.push(e);
+}
+// by category, and within one in the committed order (new examples last)
+const pos = new Map(committed.map((e, i) => [e.slug, i]));
+index.sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) || (pos.get(a.slug) ?? Infinity) - (pos.get(b.slug) ?? Infinity));
 writeFileSync(join(root, 'examples/index.json'), JSON.stringify(index, null, 2) + '\n');
 // mirror for the UI (served as /examples/...)
 const ui = join(root, 'ui/public/examples');
@@ -91,7 +124,8 @@ if (existsSync(ui)) rmSync(ui, { recursive: true, force: true });
 mkdirSync(ui, { recursive: true });
 for (const n of readdirSync(join(root, 'examples'))) {
   if (n.startsWith('_') || n.endsWith('.mjs') || (!n.includes('.') && !generatedDirs.has(n))) continue;
-  cpSync(join(root, 'examples', n), join(ui, n), { recursive: true });
+  // the verify sidecars (*.verify.json) are not served
+  cpSync(join(root, 'examples', n), join(ui, n), { recursive: true, filter: f => !f.endsWith('.verify.json') });
 }
 // net names -> pin points for the layout-generated circuits (tools/validate-examples/behave.mjs reads unlabelled nets from it)
 {

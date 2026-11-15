@@ -24,7 +24,7 @@ const define = (meta, fn) => {
   fns.set(meta.slug, { meta, fn });
   try { fn(c); all.push(c); } catch (e) { console.log(`${meta.slug}: BUILD ERROR: ${e.message}`); bad++; }
 };
-for (const f of files) { const mod = await import(pathToFileURL(join(src, f)).href); mod.default(define); }
+for (const f of files) { const mod = await import(pathToFileURL(join(src, f)).href); if (typeof mod.default === 'function') mod.default(define); }
 const idxPath = join(root, 'examples/index.json');
 let index = JSON.parse(readFileSync(idxPath, 'utf8'));
 // category order / family ids as in build-examples.mjs (that file runs a full build on import, so it cannot be imported)

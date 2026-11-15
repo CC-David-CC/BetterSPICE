@@ -91,6 +91,8 @@ const doc = {
   sim: { dt: 2e-8, speed: 0.0001, vRange: 12, simulate: { stop: 6e-3, maxStep: 2e-8 } },
   parts, wires, labels, probes, graphics,
 };
+// the index entry (tools/validate-examples/build-examples.mjs keeps the committed file, which may have been redrawn since)
+export const example = { category: doc.category, slug: 'tps54202-buck-adjustable', name: doc.name, description: doc.description, file: 'switching-converters/tps54202-buck-adjustable.bsc' };
 // the file is written only when this generator is run itself (node examples/_src/tps54202-buck-adjustable.mjs), never on
 // import: tools/validate-examples/behave.mjs imports every examples/_src module for its checks
 const isMain = !!process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
