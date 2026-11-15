@@ -5,12 +5,13 @@ export class Lu {
   S = 0;
   M = new Float64Array(0);
   perm = new Int32Array(0);
+  idx = new Int32Array(0);
   /** Column index where factoring failed (singular), or -1. */
   failCol = -1;
 
   /** Factor a copy of A (S x S). Returns false when singular. */
   factor(A: Float64Array, S: number): boolean {
-    if (this.S !== S) { this.S = S; this.M = new Float64Array(S * S); this.perm = new Int32Array(S); }
+    if (this.S !== S) { this.S = S; this.M = new Float64Array(S * S); this.perm = new Int32Array(S); this.idx = new Int32Array(S); }
     const M = this.M, perm = this.perm;
     M.set(A.subarray(0, S * S));
     for (let i = 0; i < S; i++) perm[i] = i;
@@ -25,13 +26,18 @@ export class Lu {
         const tp = perm[c]; perm[c] = perm[piv]; perm[piv] = tp;
       }
       const oc = c * S, d = M[oc + c];
+      // the nonzero columns of the pivot row once, then only those in every row below (the same operations in the same
+      // order as the full loop that skipped the zeros, so the same bits)
+      const idx = this.idx;
+      let nk = 0;
+      for (let k = c + 1; k < S; k++) if (M[oc + k] !== 0) idx[nk++] = k;
       for (let r = c + 1; r < S; r++) {
         const or = r * S;
         const f = M[or + c];
         if (f === 0) continue;
         const m = f / d;
         M[or + c] = m;
-        for (let k = c + 1; k < S; k++) { const v = M[oc + k]; if (v !== 0) M[or + k] -= m * v; }
+        for (let j = 0; j < nk; j++) { const k = idx[j]; M[or + k] -= m * M[oc + k]; }
       }
     }
     return true;

@@ -4,7 +4,7 @@ import { withPowerSources, powerConflicts, formatFlagVoltage } from '../powerSou
 import type { AdvanceReport, BscDoc, Diag, Frame, LiveEngine, Pt } from '../types';
 import { pkey, gndDomain } from '../types';
 import { buildTopology, describeNet, type Topology } from '../topology';
-import { DEVICES, IsoGnd, nv, VSRC_TYPES, ISRC_TYPES, dcGroups, type Ctx, type Dev, PASSIVE_STRUCT_KEYS, PASSIVE_TYPES } from './devices';
+import { DEVICES, IsoGnd, nv, VSRC_TYPES, ISRC_TYPES, dcGroups, type Ctx, type Dev, type LteRec, PASSIVE_STRUCT_KEYS, PASSIVE_TYPES } from './devices';
 import { Lu } from './solver';
 
 // as bs-engine's gmin: 1 nS from every node to ground leaked as much as an isolated ground's 1 GΩ barrier, once per
@@ -13,10 +13,38 @@ const GMIN = 1e-12;
 /** The gmin a circuit starts again with when its first step is too near singular for 1 pS (a node held only by off
  *  transistors: the CMOS Schmitt trigger example halted with E_SINGULAR in the JS engine at 1 pS, ran at this). */
 const GMIN_SAFE = 1e-9;
-const MAX_ITER = 60;
-/** Shortest piece of a step that did not converge, relative to the step: a regenerative switch (BJT astable) resolves only
- *  at the junction capacitances' time scale, nanoseconds under a 50 us live step. */
-const HALVE_MIN = 1e-7;
+/** engine.rs DEFAULT_ITL_TRAN: Newton iterations of a transient step, lifted one at a time up to 5 times as many while
+ *  the update still walks one way (engine.rs newton) */
+const MAX_ITER = 20;
+/** engine.rs Opts::default, the truncation-error control of the live view (SimOptions::default): reltol, abstol, chgtol,
+ *  trtol, hmin */
+export const LTE_OPTS = { reltol: 1e-3, abstol: 1e-12, chgtol: 1e-14, trtol: 7, hmin: 1e-15 };
+/** engine.rs LTE_NEWTON_GAP: a Newton failure at a step this much shorter than the last step the truncation check turned
+ *  down (but Newton solved) takes that step as it stands. */
+const LTE_NEWTON_GAP = 1e-3;
+/** engine.rs jump: the Newton iterations of the one backward-Euler step of the full size that jumps a state no small step
+ *  can reach (a regenerative pair flipping) */
+const JUMP_ITER = 200;
+/** engine.rs ringing guard: consecutive accepted trapezoidal steps at which a derivative reverses direction that open a
+ *  Gear-2 window (RING_RUN), the window's length (RING_GEAR_STEPS), the smallest alternation it acts on for a charge's
+ *  current (A) and a flux's voltage (V), and relative to the largest |dq/dt| the state had so far (RING_REL). */
+const RING_RUN = 3;
+const RING_GEAR_STEPS = 4;
+const RING_FLOOR_I = 1e-6;
+const RING_FLOOR_V = 1e-3;
+const RING_REL = 1e-3;
+/** diag.rs eng(v, "s"): three decimals in the engineering prefix, trailing zeros dropped */
+const fmtS = (v: number) => {
+  const a = Math.abs(v);
+  if (!isFinite(v)) return `${v} s`;
+  if (a === 0) return '0 s';
+  if (a < 1e-15) return `${v.toExponential(2)} s`;
+  if (a >= 1e15) return `${v.toExponential(3)} s`;
+  for (const [m, p] of [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f']] as [number, string][]) {
+    if (a >= m * 0.9995) return `${(v / m).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')} ${p}s`;
+  }
+  return `${v} s`;
+};
 /** The operating point at load (D13): backward-Euler steps at t = 0 from the live step up to OP_DT, where a capacitor is
  *  open (C / OP_DT) and an inductor a short (OP_DT / L), until nothing moves any more. */
 const OP_DT = 1e6;
@@ -65,18 +93,54 @@ export class JsEngine implements LiveEngine {
   private pinZero: number[][] = [];
   iters = 0;
   private gmin = GMIN;
-  /** the next step (engine.rs h), the step before a breakpoint cut it (save_delta), backward-Euler steps left after a
-   *  restart (order 1), and whether the next step keeps its size (the first point after a restart, npts = 0) */
+  /** the restart of a first step too near singular puts GMIN_SAFE on every node, not only on the weak nets */
+  private gminAll = false;
+  /** the nets without a DC path to ground (engine.rs weak_nets), which get gmin */
+  private weak: number[] = [];
+  /** the next step (engine.rs h), the step before a breakpoint cut it (save_delta), the integration order (order1:
+   *  backward Euler, else the trapezoidal rule), accepted points since the last restart (npts) and the smallest step
+   *  (delmin) */
   private hNext = 0;
   private saveDelta = Infinity;
-  private beLeft = 0;
-  private keepH = false;
+  private order1 = true;
+  private npts = 0;
+  private delmin = 1e-15;
+  /** the integration states (engine.rs States): q of the three accepted points before the step (q[1..3]), the derivative
+   *  at the last one (c[1]), and the times of the last four accepted points; rec holds q[0] and c[0] of the step solved */
+  private stQ: Float64Array[] = [new Float64Array(0), new Float64Array(0), new Float64Array(0)];
+  private stC1 = new Float64Array(0);
+  private times = [0, 0, 0, 0];
+  private rec: LteRec = { q: [], c: [], flux: [] };
+  /** the trapezoidal ringing guard (engine.rs watch_ringing): per state the run of reversals, the largest |dq/dt| so far,
+   *  dq/dt two accepted steps back and the size of the last zig-zag; Gear-2 steps left in the window; what it did */
+  private ringRun = new Uint8Array(0);
+  private ringPeak = new Float64Array(0);
+  private ringPrev = new Float64Array(0);
+  private ringAmp = new Float64Array(0);
+  private gearLeft = 0;
+  private ring = { windows: 0, gearSteps: 0, first: 0, last: 0, part: null as string | null };
+  /** the guard's note, given once (live.rs ring_note_once), for the next advance */
+  private notes: Diag[] = [];
+  /** the live convergence doctor's settings (live.rs rescue_step), kept once a rung worked: Newton iterations of a
+   *  transient step, Gear-2 throughout, a cap on the max step */
+  private itl = MAX_ITER;
+  private gear2 = false;
+  private msCap = Infinity;
+  /** accepted transient steps and steps the truncation check or an event turned down */
+  steps = 0;
+  rejected = 0;
+  /** the part whose state set the last truncation-limited step (engine.rs lte_dev) */
+  private recOwner: Dev[] = [];
+  lteDev: string | null = null;
   /** Called after every accepted step (a test samples every step of this engine, as the WASM sampler does). */
   onStep: (() => void) | null = null;
 
   load(doc: BscDoc): Diag[] {
     this.t = 0;
+    this.steps = 0;
+    this.rejected = 0;
     this.gmin = GMIN;
+    this.itl = MAX_ITER; this.gear2 = false; this.msCap = Infinity; this.gminAll = false;
     const diags = this.build(doc, null);
     // the WASM engine starts at the DC operating point unless the circuit starts at rest or gives a capacitor or
     // inductor an initial value (live.rs Live::new, analysis.rs needs_uic): so does this one
@@ -96,13 +160,137 @@ export class JsEngine implements LiveEngine {
     const gap = this.nextBp() - this.t;
     this.saveDelta = ms;
     this.hNext = Math.max(Math.min(ms / 10, 0.1 * Math.min(ms, gap)) / 10, 1e-18);
-    this.beLeft = 2;
-    this.keepH = true;
+    this.delmin = isFinite(ms) ? Math.min(1e-11 * ms, LTE_OPTS.hmin) : LTE_OPTS.hmin;
+    this.order1 = true;
+    this.npts = 0;
+    this.gearLeft = 0;
+    this.ring = { windows: 0, gearSteps: 0, first: 0, last: 0, part: null };
+    this.ringRun = new Uint8Array(0);
+    this.freezeStates();
+  }
+
+  /** The parts' integration states at the present solution (engine.rs: the states the last load recorded). */
+  private collect(c: Ctx): number {
+    const r = this.rec;
+    r.q.length = 0; r.c.length = 0; r.flux.length = 0; this.recOwner.length = 0;
+    for (const d of this.devs) {
+      const n0 = r.q.length;
+      d.lte(c, r);
+      for (let k = n0; k < r.q.length; k++) this.recOwner.push(d);
+    }
+    return r.q.length;
+  }
+
+  /** engine.rs States::freeze after the DC point or an edit: the present charges are the whole history, the derivatives 0,
+   *  and every past time the present one. */
+  private freezeStates() {
+    const c: Ctx = { S: this.S, A: this.A, z: this.z, x: this.x, t: this.t, dt: OP_DT, trap: false, dc: true, ms: this._dt };
+    const n = this.S ? this.collect(c) : 0;
+    const q = Float64Array.from(this.rec.q.slice(0, n));
+    this.stQ = [q, q.slice(), q.slice()];
+    this.stC1 = new Float64Array(n);
+    this.times = [this.t, this.t, this.t, this.t];
+  }
+
+  /** engine.rs lte_step: the step the truncation error of the step just solved (h, its states in rec) allows, from the
+   *  divided differences of the charges (ngspice CKTterr). Order 1 needs two past points, order 2 three; INFINITY when
+   *  there is not enough history. */
+  private lteStep(h: number, trap: boolean): number {
+    const q0 = this.rec.q, c0 = this.rec.c, ns = q0.length;
+    const need = trap ? 2 : 1;
+    if (ns === 0 || this.npts < need || ns !== this.stC1.length) { this.lteDev = null; return Infinity; }
+    const o = LTE_OPTS, [q1, q2, q3] = this.stQ, c1 = this.stC1;
+    const t0 = this.t + h, [t1, t2, t3] = this.times;
+    let best = Infinity, who: Dev | null = null;
+    for (let i = 0; i < ns; i++) {
+      const a = q0[i], b = q1[i], cc = q2[i], d = q3[i];
+      // cktterr.c: volttol = abstol + reltol max(|ccap0|, |ccap1|) for charges and fluxes alike
+      const tol = this.solveNoise * Math.max(o.abstol + o.reltol * Math.max(Math.abs(c0[i]), Math.abs(c1[i])), o.reltol * Math.max(Math.abs(a), Math.abs(b), o.chgtol) / h);
+      const d10 = (a - b) / (t0 - t1), d11 = (b - cc) / (t1 - t2);
+      const d2a = (d10 - d11) / (t0 - t2);
+      let hn: number;
+      if (trap) {
+        const d12 = (cc - d) / (t2 - t3), d2b = (d11 - d12) / (t1 - t3), d3 = (d2a - d2b) / (t0 - t3);
+        // trapCoeff[1] = 1/12, del = sqrt(trtol tol / max(abstol, |dd3| / 12)); BDF2's error constant at a constant step is
+        // 2/9 against the trapezoidal rule's 1/12
+        const e = Math.max(Math.abs(d3) / 12 * (this.gear2 || this.gearLeft > 0 ? 8 / 3 : 1), o.abstol);
+        if (!isFinite(e)) continue;
+        hn = Math.sqrt(o.trtol * tol / e);
+      } else {
+        const e = Math.max(0.5 * Math.abs(d2a), o.abstol);
+        if (!isFinite(e)) continue;
+        hn = o.trtol * tol / e;
+      }
+      if (hn < best) { best = hn; who = this.recOwner[i] ?? null; }
+    }
+    this.lteDev = who ? who.id : null;
+    return best;
+  }
+
+  /** engine.rs watch_ringing at the acceptance of a step (`trap`: the step used the trapezoidal rule; rec.c holds its
+   *  derivatives, stC1 the previous step's). A state rings when its derivative reverses direction at every accepted
+   *  trapezoidal step (a zig-zag larger than a floor) for RING_RUN steps in a row without growing: the next RING_GEAR_STEPS
+   *  steps then use Gear-2, which damps a stiff mode, and the trapezoidal rule resumes. */
+  private watchRinging(trap: boolean, t: number) {
+    const c0 = this.rec.c, ns = c0.length;
+    if (ns !== this.stC1.length) return;
+    if (this.ringRun.length !== ns) {
+      this.ringRun = new Uint8Array(ns); this.ringPeak = new Float64Array(ns); this.ringPrev = this.stC1.slice(); this.ringAmp = new Float64Array(ns);
+    }
+    if (!trap) { this.ringRun.fill(0); this.ringAmp.fill(0); this.ringPrev.set(this.stC1); return; }
+    let hit = -1;
+    for (let i = 0; i < ns; i++) {
+      const a = c0[i], b = this.stC1[i], cc = this.ringPrev[i];
+      this.ringPrev[i] = b;
+      this.ringPeak[i] = Math.max(this.ringPeak[i], Math.abs(a));
+      const floor = Math.max(this.rec.flux[i] ? RING_FLOOR_V : RING_FLOOR_I, RING_REL * this.ringPeak[i]);
+      // a zig-zag: the derivative reverses direction at this point, by more than the floor; for c = m + a (-1)^n the
+      // zig-zag (d1 - d2) / 4 is a
+      const d1 = a - b, d2 = b - cc, amp = 0.25 * Math.abs(d1 - d2), last = this.ringAmp[i];
+      this.ringAmp[i] = 0;
+      if (d1 * d2 < 0 && amp > floor) {
+        this.ringAmp[i] = amp;
+        // a zig-zag that grows is an unstable mode (an oscillator starting), not a stiff one: only one that does not grow counts
+        const r = this.ringRun[i];
+        this.ringRun[i] = r > 0 && amp > last ? 0 : Math.min(255, r + 1);
+        if (this.ringRun[i] >= RING_RUN && hit < 0) hit = i;
+      } else this.ringRun[i] = 0;
+    }
+    if (hit >= 0) {
+      this.ringRun.fill(0);
+      this.gearLeft = RING_GEAR_STEPS;
+      if (this.ring.windows === 0) { this.ring.first = t; this.ring.part = this.recOwner[hit]?.id ?? null; }
+      this.ring.windows++;
+      this.ring.last = t;
+      if (this.ring.windows === 1) {
+        const who = this.ring.part ? ` (first in ${this.ring.part})` : '';
+        this.notes.push(diag('W_TRAP_GEAR', `Trapezoidal ringing detected at ${fmtS(t)}${who}: switched to Gear for ${RING_GEAR_STEPS} steps. The trapezoidal rule leaves a stiff node (a switching transistor or diode with its capacitance) alternating from step to step instead of settling. That is numerical, not the circuit, and it can upset a control loop or shift averages. Gear integration damps it, and the trapezoidal rule resumes after it.`,
+          'Nothing to do. To run Gear throughout, set the integration method to Gear in Setup (F6).', this.ring.part ? [this.ring.part] : [], [], 'warning', t));
+      }
+    }
+  }
+
+  /** engine.rs States::rotate at an accepted step: q[0] becomes the last accepted charge, c[0] its derivative. */
+  private rotateStates() {
+    const q0 = this.rec.q, n = q0.length;
+    if (n !== this.stC1.length) {
+      // the set of states changed (a part rebuilt in place): the present charges are the whole history
+      const q = Float64Array.from(q0);
+      this.stQ = [q, q.slice(), q.slice()];
+      this.stC1 = new Float64Array(n);
+      this.npts = 0;
+      return;
+    }
+    // q[3] <- q[2] <- q[1] <- q[0], the oldest buffer taking the new charges
+    const [q1, q2, q3] = this.stQ;
+    for (let k = 0; k < n; k++) q3[k] = q0[k];
+    this.stQ = [q3, q1, q2];
+    for (let k = 0; k < n; k++) this.stC1[k] = this.rec.c[k];
   }
 
   /** The live max step: the circuit step and the parts' own limits (engine.rs effective_max). */
   private maxStepNow(): number {
-    let m = this._dt;
+    let m = Math.min(this._dt, this.msCap);
     for (const d of this.devs) { const x = d.maxStep(); if (x > 0 && x < m) m = x; }
     return m;
   }
@@ -195,7 +383,16 @@ export class JsEngine implements LiveEngine {
 
   dt() { return this._dt; }
   /** Fixed step of this engine (the linear matrix is rebuilt for the new step on the next advance). */
-  setDt(dt: number) { if (dt > 0) { this._dt = dt; this.hNext = Math.min(this.hNext || dt, this.maxStepNow()); } }
+  setDt(dt: number) {
+    if (!(dt > 0)) return;
+    this._dt = dt;
+    // live.rs set_dt: before the first step the first step is taken from this max step (start_tran), after that only the
+    // limit changes (set_max_step)
+    if (this.steps === 0) { this.startTran(); return; }
+    const ms = this.maxStepNow();
+    this.hNext = Math.min(this.hNext || dt, ms);
+    this.delmin = isFinite(ms) ? Math.min(1e-11 * ms, LTE_OPTS.hmin) : LTE_OPTS.hmin;
+  }
   runnable() { return this.ok; }
 
   private build(doc0: BscDoc, prev: { pointV: Map<string, number>; state: Map<string, any> } | null): Diag[] {
@@ -330,6 +527,21 @@ export class JsEngine implements LiveEngine {
         for (let k = 1; k < nets.length; k++) fu(nets[0], nets[k]);
       }
     });
+    // engine.rs weak_nets: the nets with no DC path to ground through the parts' conducting groups get gmin to ground (so the
+    // matrix stays regular), the others none. A part this engine leaves open (no model) joins nothing here: its nets get
+    // gmin as every node did before
+    const wp = new Map<number, number>();
+    const wf = (a: number): number => { while ((wp.get(a) ?? a) !== a) a = wp.get(a)!; return a; };
+    parts.forEach((p, i) => {
+      const d = this.devOfPart[i];
+      if (p.type !== 'gnd' && (!d || d.open)) return;
+      for (const g of dcGroups(p)) {
+        const nets = g.map(k => (k < 0 ? 0 : topo.pinNets[i][k])).filter(n => n !== undefined);
+        for (let k = 1; k < nets.length; k++) { const ra = wf(nets[0]), rb = wf(nets[k]); if (ra !== rb) wp.set(ra, rb); }
+      }
+    });
+    this.weak = [];
+    for (let n = 1; n < topo.nNets; n++) if (wf(n) !== wf(0)) this.weak.push(n);
     if (topo.hasGround) {
       const reported = new Set<number>();
       const g0 = ff(0);
@@ -380,9 +592,19 @@ export class JsEngine implements LiveEngine {
     if (!d) return null;
     if ((key === 'freq' || key === 'period') && typeof value === 'number') (d as unknown as { retune?: (k: string, v: number, t: number) => void }).retune?.(key, value, this.t);
     d.part = newPart;
+    const same = part.p?.[key] === value;
     const errs = d.init();
     this.linDirty = true;
     this.factorValid = false;
+    // live.rs set_param: a value set outright is a new circuit from here, the integration starts again with a short step
+    // (engine.rs restart_step: order 1, no truncation check on the first point, min(max step / 10, a tenth of the gap to the
+    // next breakpoint) / 10)
+    if (!same) {
+      this.order1 = true; this.npts = 0;
+      const ms = this.maxStepNow(), nb = this.nextBp(), gap = isFinite(nb) ? nb - this.t : Infinity;
+      const delta = Math.min((isFinite(ms) ? ms : 1e-6) / 10, 0.1 * gap) / 10;
+      this.hNext = Math.max(Math.min(this.hNext, delta), this.delmin);
+    }
     if (errs.length) return diag('E_PARAM', errs[0], `Set a valid value for ${id}.${key}.`, [id], part.pins.slice(0, 1));
     if (d.loadDiags.length) { const e = d.loadDiags[0]; return diag(e.code, e.message, e.fix, [id], [], e.severity || 'error'); }
     return null;
@@ -390,29 +612,58 @@ export class JsEngine implements LiveEngine {
 
   private ctx(): Ctx { return { S: this.S, A: this.A, z: this.z, x: this.x, t: this.t, dt: this._dt, trap: this.trap }; }
 
+  /** One step of iterative refinement of the solve in x (engine.rs newton): r = z - A x, x += A^-1 r. Returns the noise,
+   *  the largest correction against its tolerance (reltol |x| + vntol for a voltage, abstol for a current), at most 1e3. */
+  private refine(): number {
+    const S = this.S, A = this.A, x = this.x, z = this.z, r = this.rbuf.length === S ? this.rbuf : (this.rbuf = new Float64Array(S)), d = this.dbuf.length === S ? this.dbuf : (this.dbuf = new Float64Array(S));
+    for (let i = 0; i < S; i++) { const o = i * S; let s = z[i]; for (let k = 0; k < S; k++) { const a = A[o + k]; if (a !== 0) s -= a * x[k]; } r[i] = s; }
+    this.lu.solve(r, d);
+    const nodes = this.N - 1, o = LTE_OPTS;
+    let nz = 1;
+    for (let k = 0; k < S; k++) {
+      x[k] += d[k];
+      const tk = o.reltol * Math.abs(x[k]) + (k >= nodes ? o.abstol : 1e-6);
+      const q = Math.abs(d[k]) / tk;
+      if (q > nz) nz = q;
+    }
+    return Math.min(nz, 1e3);
+  }
+  private rbuf = new Float64Array(0);
+  /** work buffers of stepOnce (the matrix without the nonlinear stamps, the two iterates before the solve) */
+  private baseBuf = new Float64Array(0);
+  private xgBuf = new Float64Array(0);
+  private xoldBuf = new Float64Array(0);
+  private dbuf = new Float64Array(0);
+  /** the noise of the last solve (engine.rs solve_noise): it widens the truncation tolerance */
+  private solveNoise = 1;
+
   private buildLinear(c: Ctx, dt: number) {
     const S = this.S, A = this.Alin;
     A.fill(0);
     const cc: Ctx = { ...c, A, dt };
-    for (let r = 0; r < this.N - 1; r++) A[r * S + r] += this.gmin;
+    // gmin on the weak nets only (engine.rs weak_h); the rescue gmin of a first step too near singular on every node
+    if (this.gminAll) for (let r = 0; r < this.N - 1; r++) A[r * S + r] += this.gmin;
+    else for (const n of this.weak) A[(n - 1) * S + n - 1] += this.gmin;
     for (const d of this.devs) if (!d.perStep) d.stampA(cc);
     this.linDirty = false;
   }
 
   /** One step of size dt. Returns null on success or the worst device on Newton failure. `op`: a step of the operating
    *  point (operatingPoint): backward Euler at the present time, which does not move, held parts not accepted. */
-  private stepOnce(dt: number, op = false, be = false, locate = false): { dev: Dev | null; singular: number; event?: boolean } | null {
+  private stepOnce(dt: number, op = false, be = false, locate = false, judge: ((c: Ctx, ev: boolean) => boolean) | null = null, iterMax = 0, gear?: [number, number, number]): { dev: Dev | null; singular: number; event?: boolean; lte?: boolean } | null {
     const S = this.S;
     if (S === 0) { if (!op) this.t += dt; return null; }
     const t = op ? this.t : this.t + dt;
-    const trap = op || be ? false : this.trap;
-    const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t, dt, trap, dc: op, ms: this._dt, xp: this.xPrev, tp: this.t };
-    if (this.linDirty || dt !== (this as any)._linDt || trap !== (this as any)._linTrap) { this.buildLinear(c, dt); (this as any)._linDt = dt; (this as any)._linTrap = trap; this.factorValid = false; }
+    const g = op ? undefined : gear;
+    const trap = op || be || g ? false : this.trap;
+    const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t, dt, trap, gear: g, dc: op, ms: this._dt, xp: this.xPrev, tp: this.t };
+    const ga = g ? g[0] : 0;
+    if (this.linDirty || dt !== (this as any)._linDt || trap !== (this as any)._linTrap || ga !== (this as any)._linGear) { this.buildLinear(c, dt); (this as any)._linDt = dt; (this as any)._linTrap = trap; (this as any)._linGear = ga; this.factorValid = false; }
     this.xPrev.set(this.x);
     // the iteration state of the nonlinear parts (junction voltages): a step that fails starts the next try from where the
     // last accepted step left them, not from the failed iteration's last guess (D14)
-    const held = this.hasIter ? this.devs.map(d => (d.iter || d.nl ? d.save() : undefined)) : null;
-    const back = () => { this.x.set(this.xPrev); if (held) this.devs.forEach((d, k) => { if (held[k] !== undefined) d.restore(held[k]); }); };
+    const held = this.hasIter ? this.devs.map(d => (d.iter || d.nl ? d.snap() : undefined)) : null;
+    const back = () => { this.x.set(this.xPrev); if (held) this.devs.forEach((d, k) => { if (held[k] !== undefined) d.unsnap(held[k]); }); };
     const buildA = () => {
       this.A.set(this.Alin);
       if (this.hasPerStep) for (const d of this.devs) if (d.perStep) d.stampA(c);
@@ -426,24 +677,38 @@ export class JsEngine implements LiveEngine {
       }
     } else {
       buildA();
-      baseA = this.A.slice();
+      if (this.baseBuf.length !== this.A.length) this.baseBuf = new Float64Array(this.A.length);
+      baseA = this.baseBuf; baseA.set(this.A);
     }
     let iter = 0, conv = false, worst: Dev | null = null;
-    const maxIter = op ? OP_ITER : MAX_ITER;
+    const maxIter = iterMax > 0 ? iterMax : op ? OP_ITER : this.itl;
+    // engine.rs newton: a transient solve at the default limit gets more iterations while it is still walking one way, up
+    // to 5 times as many (a limit the doctor raised is kept as it is)
+    let limit = maxIter;
+    const hard = !op && iterMax === 0 && maxIter === MAX_ITER ? 5 * MAX_ITER : maxIter;
     // the two iterates before this solve (engine.rs newton: the damping of a 2-cycle)
-    const xg = new Float64Array(S), xold = new Float64Array(S);
+    if (this.xgBuf.length !== S) { this.xgBuf = new Float64Array(S); this.xoldBuf = new Float64Array(S); }
+    const xg = this.xgBuf, xold = this.xoldBuf;
     xg.set(this.x);
-    for (; iter < maxIter; iter++) {
+    // engine.rs newton: tiny steps make capacitor conductances (C/h) dwarf the rest, so from the third iteration on (or when
+    // ag0 times the live step exceeds 1e4) one step of iterative refinement keeps the solve exact; the size of its
+    // correction against the tolerance is the solve's noise, which widens the truncation tolerance (solve_noise)
+    const ag = g ? g[0] : trap ? 2 / dt : 1 / dt;
+    const refineAlways = !op && isFinite(this._dt) && ag * this._dt > 1e4;
+    this.solveNoise = 1;
+    for (; iter < hard; iter++) {
+      if (iter >= limit) break;
       xold.set(xg); xg.set(this.x);
       this.z.fill(0);
       if (baseA) {
         this.A.set(baseA);
         for (const d of this.devs) if (d.nl) d.stampNL(c);
-        if (!this.lu.factor(this.A, S)) return { dev: null, singular: this.lu.failCol };
+        if (!this.lu.factor(this.A, S)) { back(); return { dev: null, singular: this.lu.failCol }; }
       }
       for (const d of this.devs) d.stampZ(c);
-      if (baseA) { /* stampNL may add to z before stampZ; both accumulate */ }
       this.lu.solve(this.z, this.x);
+      if (!op && (iter >= 2 || refineAlways)) this.solveNoise = this.refine();
+      else this.solveNoise = 1;
       if (!this.hasIter) { conv = true; break; }
       let maxd = 0;
       conv = true;
@@ -455,21 +720,29 @@ export class JsEngine implements LiveEngine {
       if (conv) break;
       // engine.rs newton: a transient solve not converged after 8 iterations that reverses direction is caught in a 2-cycle
       // between two linearisations: take half of the update, which breaks the cycle (the parts take the halved point)
-      if (iter >= 8) {
-        let rev = 0;
-        for (let k = 0; k < S; k++) rev += (this.x[k] - xg[k]) * (xg[k] - xold[k]);
-        if (rev < 0) {
-          for (let k = 0; k < S; k++) this.x[k] = 0.5 * (this.x[k] + xg[k]);
-          for (const d of this.devs) if (d.iter || d.nl) d.update(c);
-        }
+      let rev = false;
+      if (iter >= 8 || iter + 1 >= limit) {
+        let r = 0;
+        for (let k = 0; k < S; k++) r += (this.x[k] - xg[k]) * (xg[k] - xold[k]);
+        rev = r < 0;
       }
+      if (iter >= 8 && rev) {
+        for (let k = 0; k < S; k++) this.x[k] = 0.5 * (this.x[k] + xg[k]);
+        for (const d of this.devs) if (d.iter || d.nl) d.update(c);
+      }
+      // the limit is lifted one iteration at a time while the update still goes the same way (two saturated transistors
+      // cut off at once come down their junctions' exponential about one thermal voltage per iteration)
+      if (!op && iter + 1 >= limit && limit < hard && !rev) limit++;
     }
     this.iters = iter + 1;
     if (!conv) { back(); return { dev: worst, singular: -1 }; }
     for (let k = 0; k < S; k++) if (!isFinite(this.x[k])) { back(); return { dev: worst, singular: -1 }; }
     // engine.rs step: a part whose discrete state this solution changes cuts the step (to EVENT_TOL), so the change
     // happens at the crossing, not up to a whole step after it
-    if (locate && dt > EVENT_TOL && this.devs.some(d => d.event(c))) { back(); return { dev: null, singular: -1, event: true }; }
+    const ev = locate && this.devs.some(d => d.event(c));
+    if (ev && dt > EVENT_TOL) { back(); return { dev: null, singular: -1, event: true }; }
+    // engine.rs step: the truncation check of the solved step (the states before accept), which may turn it down
+    if (judge && judge(c, ev)) { back(); return { dev: null, singular: -1, lte: true }; }
     this.t = t;
     for (const d of this.devs) {
       if (op && (OP_HOLD.has(d.part.type) || DISCRETE.has(d.part.type))) continue;
@@ -508,6 +781,7 @@ export class JsEngine implements LiveEngine {
     const t0 = performance.now();
     const rep: AdvanceReport = { steps: 0, simTime: 0, wallMs: 0, diags: [] };
     if (!this.ok) { rep.halted = true; return rep; }
+    const flushNotes = () => { if (this.notes.length) { rep.diags.push(...this.notes); this.notes.length = 0; } };
     const dt = this._dt;
     // whole live steps, as before (the caller carries the remainder); the last step may end past them, as live.rs advance
     // steps while t is short of the target (after an event the steps are shorter and do not land on the live step grid)
@@ -515,8 +789,13 @@ export class JsEngine implements LiveEngine {
     const tStart = this.t, target = tStart + n * dt;
     let k = 0;
     while (target - this.t > 1e-9 * dt) {
-      const r = this.step();
+      let r = this.step();
       if (r === 'restart') continue;
+      // the convergence doctor: a step that did not converge is tried again with other settings, kept once one works
+      if (r) {
+        const first = this.failDiag(r.f, r.h), note = this.rescue(first);
+        if (note) { rep.diags.push(note); r = null; }
+      }
       if (r) {
         rep.diags.push(this.failDiag(r.f, r.h));
         this.ok = false;
@@ -537,17 +816,20 @@ export class JsEngine implements LiveEngine {
       }
       if ((++k & 15) === 15 && performance.now() - t0 > maxMs) break;
     }
+    flushNotes();
     rep.simTime = this.t - tStart;
     rep.wallMs = performance.now() - t0;
     return rep;
   }
 
-  /** One accepted step, as engine.rs step: land exactly on the next breakpoint (or split the gap before it in two), cut a
-   *  step that sees a discrete state change to EVENT_TOL, and halve one that does not converge (backward Euler) down to
-   *  HALVE_MIN of the live step. After a state change the integration restarts: two backward-Euler steps from
-   *  max(h, EVENT_TOL) (at most a tenth of the way to the next breakpoint), the first of them keeping its size; after a
-   *  breakpoint one backward-Euler step of at most a tenth of min(step before it, gap to the next); else the step doubles
-   *  up to the max step (this engine has no truncation check, the max step is its accuracy). */
+  /** One accepted step, as engine.rs step (ngspice DCtran): land exactly on the next breakpoint (or split the gap before
+   *  it in two), cut a step that sees a discrete state change to EVENT_TOL, divide one that does not converge by 8 (order
+   *  1) down to delmin, and check every step but the first after a restart for its truncation error (lte_step): a step
+   *  whose estimate allows at most 0.9 of it is solved again at that estimate. The next step is the estimate, at most
+   *  twice this one; the order goes to 2 (trapezoidal) when the order-2 estimate allows more than 1.05 of the step.
+   *  After a breakpoint order 1 and at most a tenth of min(step before it, gap to the next); after a state change the
+   *  integration restarts (order 1, no truncation check on its first point) from max(h, EVENT_TOL), at most a tenth of
+   *  the way to the next breakpoint. */
   private step(): { f: { dev: Dev | null; singular: number }; h: number } | 'restart' | null {
     const ms = this.maxStepNow();
     let h = Math.min(this.hNext > 0 ? this.hNext : ms, ms);
@@ -555,39 +837,124 @@ export class JsEngine implements LiveEngine {
     let hitBp = false;
     if (isFinite(bp) && this.t + h >= bp - 1e-15 * (1 + Math.abs(bp))) { this.saveDelta = h; h = bp - this.t; hitBp = true; }
     else if (isFinite(bp) && this.t + 2 * h > bp) h = 0.5 * (bp - this.t);
-    const hMin = Math.max(1e-15, this._dt * HALVE_MIN);
-    let be = this.beLeft > 0, last: { dev: Dev | null; singular: number } | null = null;
+    let atMin = false, lteBack: number | null = null, forced = false, jumped = false;
+    const hFirst = ms, t0 = this.t;
+    let last: { dev: Dev | null; singular: number } | null = null;
+    // the truncation estimates of the step being solved (engine.rs hl and the order-2 h2)
+    let hl = Infinity, h2 = Infinity, trap = false, gear: [number, number, number] | undefined;
+    const judge = (c: Ctx, ev: boolean): boolean => {
+      this.collect(c);
+      hl = forced ? Infinity : this.lteStep(h, trap || !!gear);
+      h2 = Infinity;
+      if (hl <= 0.9 * h && !ev && !atMin) return true;
+      if (this.order1 && this.trap && !forced) h2 = this.lteStep(h, true);
+      return false;
+    };
+    const fail = (f: { dev: Dev | null; singular: number }) => {
+      // too near singular for 1 pS on the very first step: start again with 1 nS (fresh devices: the failed tries left theirs)
+      if (f.singular >= 0 && !this.gminAll && t0 === 0) { this.load(this.doc); this.gmin = GMIN_SAFE; this.gminAll = true; this.linDirty = true; return 'restart' as const; }
+      return { f, h };
+    };
     for (;;) {
-      const r = this.stepOnce(h, false, be, true);
-      if (!r) break;
-      if (r.event) { h = Math.max(h * 0.3, EVENT_TOL * 0.5); hitBp = false; continue; }
-      last = r;
-      h /= 2; hitBp = false; be = true;
-      if (h < hMin) {
-        // too near singular for 1 pS on the very first step: start again with 1 nS (fresh devices: the failed tries left theirs)
-        if (r.singular >= 0 && this.gmin < GMIN_SAFE && this.t === 0) { this.load(this.doc); this.gmin = GMIN_SAFE; this.linDirty = true; return 'restart'; }
-        return { f: last, h: this._dt };
+      if (h < this.delmin) {
+        if (atMin) return fail(last ?? { dev: null, singular: -1 });
+        atMin = true; h = this.delmin; hitBp = false;
       }
+      // Gear-2 needs two accepted charges behind it (the first steps after a restart are backward Euler); a window of the
+      // ringing guard runs it, the trapezoidal rule otherwise
+      const order2 = !this.order1 && this.trap, useGear = this.gear2 || this.gearLeft > 0;
+      trap = order2 && !useGear;
+      gear = undefined;
+      if (order2 && useGear && this.npts >= 2 && this.times[0] > this.times[1]) {
+        const h1 = this.times[0] - this.times[1], rho = h / h1;
+        gear = [(1 + 2 * rho) / ((1 + rho) * h), -(1 + rho) / h, rho * rho / ((1 + rho) * h)];
+      }
+      const jumpNow = jumped && h === hFirst;
+      const r = this.stepOnce(h, false, !trap, true, judge, jumpNow ? JUMP_ITER : 0, gear);
+      if (!r) break;
+      if (r.event) { this.rejected++; h = Math.max(h * 0.3, EVENT_TOL * 0.5); hitBp = false; continue; }
+      if (r.lte) { this.rejected++; lteBack = h; h = hl; hitBp = false; continue; }
+      last = r;
+      if (r.singular >= 0) {
+        // a step the truncation check turned down but Newton had solved, cut until the matrix is singular at round-off:
+        // the step the check turned down is taken as it stands
+        if (lteBack !== null) { h = lteBack; lteBack = null; forced = true; hitBp = false; continue; }
+        if (!jumped && h < 1e-6 * hFirst) { jumped = true; h = hFirst; forced = true; hitBp = false; this.order1 = true; continue; }
+        return fail(r);
+      }
+      if (lteBack !== null && h < LTE_NEWTON_GAP * lteBack) { h = lteBack; forced = true; lteBack = null; hitBp = false; continue; }
+      this.rejected++;
+      // a state that must jump (a regenerative pair flipping) has no solution near the old one at any small step: one
+      // backward-Euler step of the largest size (up to 200 Newton iterations) jumps to it, as a long step does in ngspice
+      if (!jumped && h / 8 < this.delmin && h < 1e-6 * hFirst) { jumped = true; h = hFirst; forced = true; hitBp = false; this.order1 = true; continue; }
+      h /= 8; hitBp = false; this.order1 = true;
+    }
+    // order for the next step (ngspice: try order 2, keep 1 unless it allows > 1.05 h)
+    let hn = forced ? h : Math.min(hl, 2 * h);
+    let nextOrder1 = this.order1;
+    if (this.order1 && this.trap && !forced && isFinite(h2) && h2 > 1.05 * h) { nextOrder1 = false; hn = Math.min(h2, 2 * h); }
+    if (this.npts === 0) {
+      // first point after the DC point / a restart: no truncation check, keep delta (dctran.c "firsttime")
+      hn = h; nextOrder1 = true;
+    }
+    if (this.trap && !this.gear2) {
+      if (this.gearLeft > 0 && !trap) {
+        // a step of the guard's window (Gear-2, or backward Euler after a restart: both damp)
+        this.gearLeft--;
+        if (gear) this.ring.gearSteps++;
+        this.watchRinging(false, this.t);
+      } else this.watchRinging(trap, this.t);
     }
     if (hitBp) this.t = bp;
+    this.rotateStates();
+    this.times = [this.t, this.times[0], this.times[1], this.times[2]];
+    this.npts++;
+    this.steps++;
     let changed = false;
     for (const d of this.devs) if (d.changed) { d.changed = false; changed = true; }
-    let hn = this.keepH ? h : 2 * h;
-    this.keepH = false;
-    if (this.beLeft > 0) this.beLeft--;
+    this.order1 = nextOrder1;
     if (hitBp) {
+      // first point after a breakpoint: order 1, delta limited (dctran.c 580)
+      this.order1 = true;
       const nb = this.nextBp(), gap = isFinite(nb) ? nb - this.t : Infinity;
       hn = Math.min(hn, 0.1 * Math.min(this.saveDelta, gap));
-      this.beLeft = Math.max(this.beLeft, 1);
     }
     if (changed) {
-      const nb = this.nextBp();
+      // a part changed a discrete state: restart integration without history across it, from max(h, EVENT_TOL), at most a
+      // tenth of the way to the next breakpoint, at least EVENT_TOL (or the gap)
+      this.order1 = true;
+      this.npts = 0;
       hn = Math.min(hn, Math.max(h, EVENT_TOL));
+      const nb = this.nextBp();
       hn = Math.max(Math.min(hn, 0.1 * (nb - this.t)), Math.min(EVENT_TOL, nb - this.t));
-      this.beLeft = 2;
-      this.keepH = true;
     }
-    this.hNext = Math.max(Math.min(hn, ms), 1e-18);
+    hn = Math.min(hn, ms);
+    this.hNext = Math.max(hn, this.delmin);
+    return null;
+  }
+
+  /** live.rs rescue_step: the failed step again with more Newton iterations, then a gmin of 1 nS and 100 nS on the nets
+   *  without a DC path (the gmin of this engine), Gear integration, a tenth of the max step, each adding to the ones before
+   *  and kept once a step goes through. Returns the note (W_CONVERGENCE_AIDS) or null after restoring the settings. */
+  private rescue(first: Diag): Diag | null {
+    const saved = { itl: this.itl, gmin: this.gmin, gear2: this.gear2, cap: this.msCap };
+    const rungs: [string, () => void][] = [['a slower, finer DC solve and more Newton iterations', () => { this.itl = Math.max(this.itl, 100); }]];
+    for (const g of [1e-9, 1e-7]) if (this.gmin < g) rungs.push([`a gmin of ${g === 1e-9 ? '1 nS' : '100 nS'} (the conductance that holds a net with no DC path to ground)`, () => { this.gmin = Math.max(this.gmin, g); this.linDirty = true; this.factorValid = false; }]);
+    if (this.trap && !this.gear2) rungs.push(['Gear integration (second order, damps ringing)', () => { this.gear2 = true; }]);
+    const ms = Math.min(this._dt, this.msCap);
+    if (isFinite(ms)) rungs.push([`a maximum step of ${fmtS(ms / 10)}`, () => { this.msCap = ms / 10; this.hNext = Math.min(this.hNext, ms / 10); }]);
+    for (const [words, apply] of rungs) {
+      apply();
+      const r = this.step();
+      if (r === null) {
+        const why = first.message.replace(/\.$/, '');
+        const auto = this.gmin === saved.gmin && this.gear2 === saved.gear2 && this.msCap === saved.cap;
+        return diag('W_CONVERGENCE_AIDS', `The first run stopped (${why}). Simulate ran it again with ${words} and that converged. The result shown is from that second run.`,
+          auto ? 'These settings are automatic and are not saved in the circuit.' : 'To run this way from the start, press Fix convergence in the WASM engine or Simulate.', first.parts, first.at, 'warning', this.t);
+      }
+      if (r === 'restart') return null;
+    }
+    this.itl = saved.itl; this.gmin = saved.gmin; this.gear2 = saved.gear2; this.msCap = saved.cap; this.linDirty = true; this.factorValid = false;
     return null;
   }
 
@@ -609,7 +976,7 @@ export class JsEngine implements LiveEngine {
     const d = f.dev;
     const c = this.ctx();
     const fmt = (s: number) => (s >= 1e-3 ? (s * 1e3).toPrecision(3) + ' ms' : s >= 1e-6 ? (s * 1e6).toPrecision(3) + ' µs' : (s * 1e9).toPrecision(3) + ' ns');
-    return diag('E_NEWTON', `Newton did not converge at t = ${fmt(tt)} (step ${fmt(dt)}, halved to ${fmt(Math.max(1e-15, dt * HALVE_MIN))}): ${d ? d.id + ' changed most (' + d.nlDesc(c) + ')' : 'no device settled'}.`,
+    return diag('E_NEWTON', `Newton did not converge at t = ${fmt(tt)} (step ${fmt(dt)}, divided down to ${fmt(this.delmin)}): ${d ? d.id + ' changed most (' + d.nlDesc(c) + ')' : 'no device settled'}.`,
       d ? `Add series resistance to ${d.id}, check its parameters, or reduce the timestep.` : 'Reduce the timestep.', d ? [d.id] : [], d ? d.part.pins.slice() : [], 'error', tt);
   }
 

@@ -100,7 +100,10 @@ test('regulator: the output follows a target step with the lag node tau (ics.rs 
   const d = doc([['V1', 'vpwl', { points: [[0, 0], [1e-3, 0], [1e-3 + 1e-9, 6]] }, ['IN', '0']], ['U1', 'reg', { vset: 3.3, rout: 1e-3, uvlo: 1 }, ['IN', 'OUT', '0']], ['RL', 'res', { r: 100 }, ['OUT', '0']]], { dt: 1e-6 });
   const m = make(d);
   m.e.advance(1e-3 + 1e-9 + 2e-5, 60000);
-  const want = 3.3 * (1 - Math.exp(-1)) * 100 / (100 + 1e-3);
+  // the closed form at the time the engine reached (its last step may end past the target, as live.rs advance does: with
+  // the truncation control the step there is not on the 1 us grid)
+  const tau = (m.e.frame().t - (1e-3 + 1e-9)) / 2e-5;
+  const want = 3.3 * (1 - Math.exp(-tau)) * 100 / (100 + 1e-3);
   assert.ok(Math.abs(m.v('OUT') - want) < 0.01 * 3.3, `V(OUT) one tau after the step ${m.v('OUT')} vs ${want}`);
 });
 
