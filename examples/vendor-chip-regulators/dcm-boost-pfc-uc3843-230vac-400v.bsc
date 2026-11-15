@@ -3,7 +3,7 @@
   "name": "Fixed on-time boost PFC, 230 V AC to 420 V 120 W, UC3843 as a fixed on-time controller",
   "category": "Vendor-chip regulators",
   "description": "A single-switch boost PFC with the simplest control that gives a good power factor: the on-time is constant over the line cycle and the inductor runs in discontinuous conduction, so the input current follows the input voltage by itself. The UC3843 (vendor model) is used without current feedback: CS sees only a ramp from the oscillator, so COMP sets the on-time (voltage mode). The slow voltage loop (CCP, 4.7 uF) aims at 400 V, but at this light load the shortest pulse that the CS ramp allows already gives 424 V (the notes show why). The bulk capacitor starts charged (ic) so that a few line cycles are enough to measure the power factor and the harmonics.",
-  "sim": {"dt":5e-8,"speed":0.003,"vRange":450,"simulate":{"stop":0.06,"maxStep":2e-7,"uic":true,"options":"reltol=3e-3 abstol=1e-9 vntol=1e-4"}},
+  "sim": {"dt":5e-8,"speed":0.003,"vRange":450,"simulate":{"stop":0.06,"maxStep":2e-7,"method":"gear","uic":true,"options":"reltol=3e-3 abstol=1e-9 vntol=1e-4"}},
   "parts": [
     {"id":"VAC","type":"vsin","pins":[[8,15],[8,19]],"p":{"amp":325.3,"freq":50}},
     {"id":"RIN","type":"res","pins":[[10,11],[14,11]],"p":{"r":2.2}},

@@ -194,7 +194,7 @@ export default function (def) {
   // 1. Offline flyback, 230 V AC to 12 V / 2 A, UC3843 + TL431 + optocoupler
   def({ slug: 'offline-flyback-uc3843-230vac-12v', category: CAT, tags: TAGS, name: 'Isolated offline flyback, 230 V AC to 12 V 2 A (UC3843, TL431, optocoupler)',
     description: 'A complete mains flyback: bridge and bulk capacitor, a UC3843 current-mode controller (vendor model) at about 100 kHz, an 8:1 transformer with a bias winding, a 650 V MOSFET with an RCD clamp, a Schottky output stage with an LC filter, and TL431 plus optocoupler feedback with a type 2 compensation. The secondary ground is joined to the primary ground only through a Y capacitor.',
-    sim: { ...CONV(450, 18e-3, 2e-7), simulate: { stop: 18e-3, maxStep: 2e-7, options: 'reltol=3e-3 abstol=1e-9 vntol=1e-4' } } }, c => {
+    sim: { ...CONV(450, 18e-3, 2e-7), simulate: { stop: 18e-3, maxStep: 2e-7, method: 'gear', options: 'reltol=3e-3 abstol=1e-9 vntol=1e-4' } } }, c => {
     const S = sch(c, { W: 14, H: 12, names: ['DR', 'OUT', 'SGND', 'VCC', 'HV', 'COMP', 'GATE', 'CS', 'VREF', 'KN', 'FB2', 'FBP'], labels: ['KN', 'FB2', 'FBP', 'VREF', 'COMP', 'GATE', 'CS', 'RTCT', 'VCC', 'SGND', 'OUT'], gap: 5 });
     S.V('VAC', 'vsin', 'ACL', 'ACN', { amp: 325.3, freq: 50 }, 0, 1);
     S.R('RIN', 'ACL', 'AC1', 4.7, 1.2, 0, 'h');
@@ -352,7 +352,7 @@ export default function (def) {
   // 8. Discontinuous-conduction boost PFC, 230 V AC to 400 V, UC3843 used as a fixed on-time voltage-mode controller
   def({ slug: 'dcm-boost-pfc-uc3843-230vac-400v', category: CAT, tags: TAGS, name: 'Fixed on-time boost PFC, 230 V AC to 420 V 120 W, UC3843 as a fixed on-time controller',
     description: 'A single-switch boost PFC with the simplest control that gives a good power factor: the on-time is constant over the line cycle and the inductor runs in discontinuous conduction, so the input current follows the input voltage by itself. The UC3843 (vendor model) is used without current feedback: CS sees only a ramp from the oscillator, so COMP sets the on-time (voltage mode). The slow voltage loop (CCP, 4.7 uF) aims at 400 V, but at this light load the shortest pulse that the CS ramp allows already gives 424 V (the notes show why). The bulk capacitor starts charged (ic) so that a few line cycles are enough to measure the power factor and the harmonics.',
-    sim: { ...CONV(450, 60e-3, 2e-7), simulate: { stop: 60e-3, maxStep: 2e-7, uic: true, options: 'reltol=3e-3 abstol=1e-9 vntol=1e-4' } } }, c => {
+    sim: { ...CONV(450, 60e-3, 2e-7), simulate: { stop: 60e-3, maxStep: 2e-7, method: 'gear', uic: true, options: 'reltol=3e-3 abstol=1e-9 vntol=1e-4' } } }, c => {
     const S = sch(c, { W: 14, H: 12, names: ['SW', 'OUT', 'COMP', 'GATE', 'REC'], labels: ['FB', 'VREF', 'COMP', 'GATE', 'CS', 'RTCT', 'VCC', 'REC'], gap: 4, gapY: 2 });
     S.V('VAC', 'vsin', 'ACL', 'ACN', { amp: 325.3, freq: 50 }, 0, 1);
     S.R('RIN', 'ACL', 'AC1', 2.2, 1.2, 0, 'h'); S.C('CX', 'AC1', 'ACN', 100e-9, 1.2, 2, 'v');

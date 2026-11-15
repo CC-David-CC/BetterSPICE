@@ -3,7 +3,7 @@
   "name": "Isolated offline flyback, 230 V AC to 12 V 2 A (UC3843, TL431, optocoupler)",
   "category": "Vendor-chip regulators",
   "description": "A complete mains flyback: bridge and bulk capacitor, a UC3843 current-mode controller (vendor model) at about 100 kHz, an 8:1 transformer with a bias winding, a 650 V MOSFET with an RCD clamp, a Schottky output stage with an LC filter, and TL431 plus optocoupler feedback with a type 2 compensation. The secondary ground is joined to the primary ground only through a Y capacitor.",
-  "sim": {"dt":5e-8,"speed":0.0009,"vRange":450,"simulate":{"stop":0.018,"maxStep":2e-7,"options":"reltol=3e-3 abstol=1e-9 vntol=1e-4"}},
+  "sim": {"dt":5e-8,"speed":0.0009,"vRange":450,"simulate":{"stop":0.018,"maxStep":2e-7,"method":"gear","options":"reltol=3e-3 abstol=1e-9 vntol=1e-4"}},
   "parts": [
     {"id":"VAC","type":"vsin","pins":[[2,18],[2,22]],"p":{"amp":325.3,"freq":50}},
     {"id":"RIN","type":"res","pins":[[8,18],[12,18]],"p":{"r":4.7}},
