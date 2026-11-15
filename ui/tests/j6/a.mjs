@@ -187,6 +187,22 @@ test('JsEngine: the boost-uc3843 example\'s operating point by gmin stepping is 
   w.free();
 });
 
+test('JsEngine: gmin stepping also finds the DC point of the chgctl charger with a high-beta PNP pass element (W_OP before at beta 1000 and 5000), as WASM', { skip: noWasm }, () => {
+  for (const bf of [1000, 5000]) {
+    // VIN 5 V, a 3.7 V cell through 50 mOhm, the PNP pass element with 0.1 ohm sense (pins in a column per part)
+    const list = [['V1', 'vdc', ['VIN', '0'], { v: 5 }], ['VB', 'vdc', ['CELL', '0'], { v: 3.7 }], ['RB', 'res', ['BAT', 'CELL'], { r: 0.05 }],
+      ['Q1', 'pnp', ['CS', 'GATE', 'VIN'], { bf }], ['RS', 'res', ['CS', 'BAT'], { r: 0.1 }], ['U1', 'chgctl', ['VIN', 'BAT', '0', 'CS', 'GATE'], { ichg: 0.08 }, { variant: 'cccv' }]];
+    const parts = [], labels = [];
+    list.forEach(([id, type, nets, p, extra = {}], i) => { const pins = nets.map((_, k) => [7 * i, 3 * k]); parts.push(P(id, type, pins, p, extra)); nets.forEach((nn, k) => { if (nn === '0') parts.push(P(`G_${id}_${k}`, 'gnd', [pins[k]])); else labels.push([nn, pins[k]]); }); });
+    const d = doc('chg', 1e-5, parts, [], labels);
+    const e = new JsEngine(), ld = e.load(structuredClone(d));
+    assert.deepEqual(ld.filter(x => x.code === 'W_OP' || x.severity === 'error').map(x => x.code), [], `beta ${bf}`);
+    const w = new wasm.Engine(JSON.stringify(d)), nn = w.netNames(), fw = w.frame(), fj = e.frame();
+    for (const n of ['BAT', 'CS', 'GATE']) { const vj = fj.nodeV[fj.netOfPoint.get(d.labels.find(l => l.name === n).at.join(','))], vw = fw.nodeV[nn.indexOf(n)]; assert.ok(Math.abs(vj - vw) < 1e-9, `beta ${bf} ${n}: JS ${vj} V, WASM ${vw} V`); }
+    w.free();
+  }
+});
+
 test('JsEngine: a voltage source reports its current at the solution, as WASM (the multiplier tremolo example\'s supplies)', { skip: noWasm }, () => {
   const d = example('audio/tremolo-lfo-multiplier');
   const ids = d.parts.filter(p => p.type === 'vdc').map(p => [p.id, 0]);

@@ -343,7 +343,9 @@ const num = (q, k, d) => (typeof q?.[k] === 'number' && Number.isFinite(q[k]) ? 
 /** The internal clocks of a document's controller parts, as their Rust models run them: the fixed-frequency modes of
  *  pwmctl (vmode, cmode: ctrl_pwm.rs, a tick every 1 / fsw; hyst, cot, pfc_tm, qr and llc take their timing from the
  *  circuit and are not clocks), ledctl, buckic, boostic and offline at fsw, a switching reg block's ripple at fsw
- *  (ics.rs Reg, ripple > 0), the ctrl block's sample clock fs (ctrl.rs) and an fsm with clk > 0 (fsm.rs). Each switches
+ *  (ics.rs Reg, ripple > 0), the ctrl block's sample clock fs (ctrl.rs), an fsm with clk > 0 (fsm.rs), a uc384x's RT/CT
+ *  oscillator (ctrl_uc.rs, its period set by the circuit's RT and CT: NaN here) and the clocks of a subcircuit's equivalent
+ *  parts. Each switches
  *  at its own period whatever the circuit does, as a pulse source does. [{ part, what, period }] */
 export function clockDrives(doc) {
   const out = [];
@@ -358,6 +360,16 @@ export function clockDrives(doc) {
       case 'reg': { const k = typeof q.kind === 'string' && q.kind.trim() ? q.kind.trim() : p.variant ?? 'ldo'; if (['buck', 'boost', 'buckboost', 'iso'].includes(k) && num(q, 'ripple', 0.02) > 0) at('ripple clock', Math.max(num(q, 'fsw', 5e5), 1)); break; }
       case 'ctrl': at('sample clock', Math.max(num(q, 'fs', 1e5), 1e-3)); break;
       case 'fsm': if (num(q, 'clk', 0) > 0) at('clock', num(q, 'clk', 0)); break;
+      // ctrl_uc.rs Uc384x: the RT/CT oscillator runs from VREF through the circuit's RT and CT whatever the power stage
+      // does (its period is set by those two parts, not by a parameter of the controller)
+      case 'uc384x': out.push({ part: p.id, what: 'RT/CT oscillator', period: NaN }); break;
+      // a subcircuit runs as its equivalent's parts in the live engines (subckt.rs Equiv): their clocks are its clocks
+      case 'subckt': {
+        let e = q.equiv; if (typeof e === 'string') { try { e = JSON.parse(e); } catch { e = null; } }
+        const units = e && typeof e === 'object' ? (e.type === 'multi' && Array.isArray(e.units) ? e.units : [e]) : [];
+        for (const u of units) if (u && typeof u.type === 'string' && u.type !== 'subckt') out.push(...clockDrives({ parts: [{ id: p.id, type: u.type, variant: u.variant, p: u.p ?? {} }] }));
+        break;
+      }
     }
   }
   return out;
@@ -506,10 +518,11 @@ export function classify(name, t, v, stop, step, doc) {
 
 /** Compare one signal of a run with the reference. Returns { cls, ok, worst metric, details }. `step` is the larger of
  *  the two max steps (tube and edge limits), `tol` one of TOL. */
-export function compareSignal(name, ref, got, stop, step, tol, doc, liveStep) {
+export function compareSignal(name, ref, got, stop, step, tol, doc, liveStep, as = null) {
   const rv = ref.s[name], gv = got.s[name];
   const sc = scaleOf(name, rv); const scale = sc.scale;
-  const cls = classify(name, ref.t, rv, stop, step, doc);
+  // `as`: the class to compare in instead of the reference's own (LV-JS2's signals whose swing is within the limit)
+  const cls = as ?? classify(name, ref.t, rv, stop, step, doc);
   const out = { name, cls, scale: +scale.toPrecision(4) };
   const fails = [];
   let ratio = 0; const lim = (v, l) => { const r = Number.isFinite(v) ? v / l : Infinity; if (r > ratio) ratio = r; return v > l || !Number.isFinite(v); };

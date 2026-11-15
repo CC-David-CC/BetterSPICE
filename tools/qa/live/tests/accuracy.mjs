@@ -2,7 +2,7 @@
 // live), LV-JS1 (the JS fallback runs or refuses every example), LV-ST1 (live start = Simulate's operating point, or 0 V
 // at rest), LV-SET1 (the Setup method / gmin: live uses Trap and the default gmin, and says so).
 // Tolerances: lib.mjs TOL / WINDOW (from the catalogue, .claude/agent-reports/b2-live-vs-sim.md section 6).
-import { examples, readText, short, docTimes, check, loadWasm, viteLoad, runRows, runJs, tranRun, compareSignal, TOL, hasDrive, oscMetrics, driveOf, drivenFigures, scaleOf, loadMcuLang, clockDrives, calibRef, keepCalib, jsEngineHash } from '../lib.mjs';
+import { examples, readText, short, docTimes, check, loadWasm, viteLoad, runRows, runJs, tranRun, compareSignal, TOL, WINDOW, interp, hasDrive, oscMetrics, driveOf, drivenFigures, scaleOf, loadMcuLang, clockDrives, calibRef, keepCalib, jsEngineHash } from '../lib.mjs';
 import { liveEqualsSimulate } from './identity.mjs';
 
 /** The 15 families of LV-EX1 and their example folders (the sources family picks examples by source part type). */
@@ -139,81 +139,231 @@ async function js2(m, it, json0, doc0, T, stop, names) {
   const id = `LV-JS2:${short(it.f)}`; const t0 = performance.now();
   const { JsEngine } = await viteLoad('/src/engine/js/JsEngine.ts');
   const doc = await engineInput(structuredClone(doc0)), json = JSON.stringify(doc);
+  // it.jsMutate (negative controls only): the JS engine runs the circuit with this change, WASM runs it as it is
+  const jdoc = it.jsMutate ? it.jsMutate(structuredClone(doc)) : doc;
   const js = new JsEngine();
-  const all = js.load(structuredClone(doc));
+  const all = js.load(structuredClone(jdoc));
   const ld = all.filter(x => x.severity === 'error');
   if (ld.length) return check(id, true, `JS refuses it: ${ld.map(x => x.code).join(',')} (LV-JS1 checks the message)`, 0, true);
   // a part type the JS engine has no model for is left open and named (E_MODEL warning): not comparable, as a part
   // ngspice cannot simulate is in the verify suite (owner rule of 15 Nov). Its accuracy is the WASM engine's (LV-EX1).
-  const open = all.filter(x => x.code === 'E_MODEL');
+  // An E_MODEL the WASM engine gives for the same parts is the engines' shared answer, not a model the JS engine lacks (J6):
+  // a vendor subcircuit with no live stand-in is accurate-only in both, its pins left open the same way (subckt.rs OpenPins)
+  let wdiags = [];
+  try { const e0 = new m.Engine(json); wdiags = e0.diags() ?? []; e0.free(); } catch { /* WASM refuses it: below */ }
+  const wOpen = new Set(wdiags.filter(x => x.code === 'E_MODEL').flatMap(x => x.parts || []));
+  const open = all.filter(x => x.code === 'E_MODEL' && !((x.parts || []).length && (x.parts || []).every(pid => wOpen.has(pid))));
   if (open.length) return check(id, true, `not comparable: the JS engine has no model for ${[...new Set(open.flatMap(x => (x.parts || []).map(pid => doc.parts.find(q => q.id === pid)?.type ?? pid)))].join(', ')} and says so (E_MODEL, parts left open: ${open.flatMap(x => x.parts || []).join(" ")})`, 0, true);
   js.setDt(T.dtExact);
   let e; try { e = new m.Engine(json); } catch { return check(id, true, 'WASM refuses it', 0, true); }
   e.setDt(T.dtExact);
   const wl = runRows(e, stop, names); e.free();
-  const jl = runJs(js, doc, stop, T.dtExact, names);
+  const jl = runJs(js, jdoc, stop, T.dtExact, names);
   // start state: the t = 0 values of each compared signal
   let startDiff = 0; for (const n of Object.keys(jl.s)) if (wl.s[n]) startDiff = Math.max(startDiff, Math.abs(jl.s[n][0] - wl.s[n][0]));
   if (jl.stopped) { const tag = jsBug(doc, jl.stopped, startDiff); return check(id, false, `${tag || 'D49 (JS fallback)'}: JS stopped (${jl.stopped}) at t = ${jl.t[jl.t.length - 1]}, WASM runs it`, performance.now() - t0); }
-  const cmp = Object.keys(jl.s).filter(n => wl.s[n]).map(n => compareSignal(n, wl, jl, stop, T.dtExact, TOL.js, doc, T.dtExact));
-  if (!cmp.length) return check(id, false, `no signal of ${names.join(', ')} found in both runs: nothing compared`, performance.now() - t0);
-  let bad = worstOf(cmp);
-  if (!bad) return check(id, true, `${summary(cmp)} within the JS limits (start states within ${startDiff.toExponential(1)} V)`, performance.now() - t0);
-  // The reference's own reproducibility: WASM again with a max step 1e-12 longer, a change with no meaning for the circuit
-  // that only moves the numbers at round-off. Where that run is itself beyond the JS limits from the first, the waveform's
-  // detail is not set by the circuit (F17: a free-running oscillator's every regenerative switch amplifies the numerical
-  // noise, opamp-relaxation's fourth edge moves 6 us = 12 steps under a 1e-13 change of the step; the DC point's residual,
-  // within the Newton tolerance, seeds its start; F18: a driven converter's dead-time ring, half-bridge-converter's swings
-  // 21 to 48 V in WASM and 32 to 38 V at the 1e-12 longer step). Such a signal is compared by the figures the circuit does
-  // set, at the JS limits, and the second WASM run must meet the same figures: a free-running oscillator (no periodic
-  // source) by its phase-independent ones (period, duty, amplitude), a driven circuit by its mean and rms over each drive
-  // period, its settled value and its edge times after the drive's edges (driveOf, drivenFigures, drivenCompare). The
-  // signals of one circuit share its rings (forward-tapped: I(D3)'s edge comes at a phase of V(X)'s ring, which the second
-  // run does not reproduce), so one signal the reference does not reproduce makes every failing switching signal of the
-  // circuit compared by its figures, and every failing smooth signal the second run does not reproduce either. Every
-  // circuit whose reference reproduces (every compared signal within the JS limits in the second run) keeps the pointwise
-  // comparison.
-  const e2 = new m.Engine(json); e2.setDt(T.dtExact * (1 + 1e-12));
-  const tw = runRows(e2, stop, names); e2.free();
-  const notes = [];
-  const failing = cmp.filter(c => !c.ok && !tw.stopped && tw.s[c.name]);
-  const twin = new Map(failing.map(x => [x.name, compareSignal(x.name, wl, tw, stop, T.dtExact, TOL.js, doc, T.dtExact)]));
-  // the phase of an oscillator is one for all its signals: one not reproducible by the reference makes them all compared by
-  // their figures (each against the reference's own second run as well)
-  const phaseFree = !hasDrive(doc) && [...twin.values()].some(y => !y.ok);
-  // a driven circuit's reference is reproducible when the second run is within the JS limits on every compared signal
-  const loose = hasDrive(doc) && !tw.stopped ? cmp.filter(c => tw.s[c.name]).map(c => twin.get(c.name) ?? compareSignal(c.name, wl, tw, stop, T.dtExact, TOL.js, doc, T.dtExact)).filter(y => !y.ok) : [];
-  const drive = loose.length ? driveOf(doc, stop, await viteLoad('/src/engine/funcgen.ts')) : null;
-  const why = loose.map(y => `${y.name} ${y.ratio.toFixed(2)}x`).join(', ');
-  for (const x of failing) {
-    const y = twin.get(x.name);
-    if (hasDrive(doc)) {
-      // a smooth signal the second run reproduces keeps its pointwise comparison (no edge of its own to take a ring's
-      // phase from)
-      if (!loose.length || (y.ok && x.cls !== 'switching')) continue;
-      const r = drivenCompare(x, y, why, wl, jl, tw, stop, T.dtExact, drive);
-      if (r.ok) { x.ok = true; notes.push(r.note); } else x.fails = [r.note];
-      continue;
+  // the comparison of the JS run against a reference run `ref` of the circuit `src` (the WASM run; below, the run off a DC
+  // tie): { ok, msg }
+  const judge = (ref, src, refNote = '', pointwiseOnly = false) => {
+    const wl = ref;
+    const cmp = Object.keys(jl.s).filter(n => wl.s[n]).map(n => compareSignal(n, wl, jl, stop, T.dtExact, TOL.js, doc, T.dtExact));
+    if (!cmp.length) return { ok: false, msg: `no signal of ${names.join(', ')} found in both runs: nothing compared` };
+    let bad = worstOf(cmp);
+    if (!bad) return { ok: true, msg: `${summary(cmp)} within the JS limits${refNote} (start states within ${startDiff.toExponential(1)} V)` };
+    if (pointwiseOnly) return { ok: false, msg: bad };
+    // The reference's own reproducibility: WASM again with a max step 1e-12 longer, a change with no meaning for the circuit
+    // that only moves the numbers at round-off. Where that run is itself beyond the JS limits from the first, the waveform's
+    // detail is not set by the circuit (F17: a free-running oscillator's every regenerative switch amplifies the numerical
+    // noise, opamp-relaxation's fourth edge moves 6 us = 12 steps under a 1e-13 change of the step; the DC point's residual,
+    // within the Newton tolerance, seeds its start; F18: a driven converter's dead-time ring, half-bridge-converter's swings
+    // 21 to 48 V in WASM and 32 to 38 V at the 1e-12 longer step). Such a signal is compared by the figures the circuit does
+    // set, at the JS limits, and the second WASM run must meet the same figures: a free-running oscillator (no periodic
+    // source) by its phase-independent ones (period, duty, amplitude), a driven circuit by its mean and rms over each drive
+    // period, its settled value and its edge times after the drive's edges (driveOf, drivenFigures, drivenCompare). The
+    // signals of one circuit share its rings (forward-tapped: I(D3)'s edge comes at a phase of V(X)'s ring, which the second
+    // run does not reproduce), so one signal the reference does not reproduce makes every failing switching signal of the
+    // circuit compared by its figures, and every failing smooth signal the second run does not reproduce either. Every
+    // circuit whose reference reproduces (every compared signal within the JS limits in the second run) keeps the pointwise
+    // comparison.
+    // J6: a failing signal of a driven circuit that the 1e-12 longer run reproduces gets the other probes, as meaningless
+    // for the circuit: 1e-12 shorter, 1e-9 longer, 1e-9 shorter; the first that does not reproduce it is its second run. stepper-uln2003's phase
+    // turn-off at 15.002 ms moves the supply current's edge by 145 ns in WASM itself under these changes (I(VCC) 1.33x and
+    // 1.32x at 1e-9 longer and shorter): the 1e-12 probe had passed by chance (0.27x). A signal JS meets, and every signal
+    // the 1e-12 longer run already does not reproduce, keep the 1e-12 run, as before.
+    const runs = new Map();
+    const probe = eps => { if (!runs.has(eps)) { const e2 = new m.Engine(src); e2.setDt(T.dtExact * (1 + eps)); runs.set(eps, runRows(e2, stop, names)); e2.free(); } return runs.get(eps); };
+    const PROBES = [[1e-12, '1e-12 longer'], [-1e-12, '1e-12 shorter'], [1e-9, '1e-9 longer'], [-1e-9, '1e-9 shorter']];
+    const seconds = new Map();
+    /** a signal's second run: { r, y (its comparison with the reference, null when the run stopped or lacks it), name } */
+    const second = (n, more) => {
+      const k = `${n}|${more}`;
+      if (seconds.has(k)) return seconds.get(k);
+      const at = (eps, what) => { const r = probe(eps); return { r, y: !r.stopped && r.s[n] ? compareSignal(n, wl, r, stop, T.dtExact, TOL.js, doc, T.dtExact) : null, name: `WASM at a ${what} max step`, what }; };
+      let o = at(...PROBES[0]);
+      if (more && o.y?.ok) for (const p of PROBES.slice(1)) { const q = at(...p); if (q.y && !q.y.ok) { o = q; break; } }
+      seconds.set(k, o);
+      return o;
+    };
+    const jsRuns = new Map();
+    const jsProbe = eps => { if (!jsRuns.has(eps)) { const e = new JsEngine(); e.load(structuredClone(jdoc)); e.setDt(T.dtExact * (1 + eps)); jsRuns.set(eps, runJs(e, jdoc, stop, T.dtExact, names)); } return jsRuns.get(eps); };
+    /** the probe at which the JS run is furthest from itself on signal n, when that is beyond the JS limits and at least as
+     *  far as the JS run is from the reference (its own spread then covers its distance to WASM): { z, what }, else null */
+    const jsSelf = (n, ratio) => {
+      let best = null;
+      for (const [eps, what] of PROBES) { const r = jsProbe(eps); if (r.stopped || !r.s[n]) continue; const z = compareSignal(n, jl, r, stop, T.dtExact, TOL.js, doc, T.dtExact); if (!best || z.ratio > best.z.ratio) best = { z, what }; }
+      return best && !best.z.ok && best.z.ratio >= ratio ? best : null;
+    };
+    const notes = [];
+    // A signal whose whole swing in the reference is within the pointwise limit of its scale (J6: an input capacitor's
+    // current across an ideal source, 1.8 nA of round-off under the 1 uA floor of the scale, which WASM itself does not
+    // reproduce: 17x to 50x as an 'oscillator' at a 1e-12 longer step) has no shape the classes can judge: it is compared
+    // pointwise at the same limit as a smooth signal, its second run as well, and it does not make the rest of the circuit
+    // compared by its figures.
+    const swingOf = n => { const sc = scaleOf(n, wl.s[n]); return sc.mx - sc.mn; };
+    const subLimit = c => swingOf(c.name) <= (c.name.startsWith('I(') ? TOL.js.smoothI : TOL.js.smoothV) * scaleOf(c.name, wl.s[c.name]).scale;
+    for (const x of cmp.filter(c => !c.ok && c.cls !== 'smooth' && subLimit(c))) {
+      const s2 = second(x.name, true);
+      const a = compareSignal(x.name, wl, jl, stop, T.dtExact, TOL.js, doc, T.dtExact, 'smooth');
+      const b = s2.y ? compareSignal(x.name, wl, s2.r, stop, T.dtExact, TOL.js, doc, T.dtExact, 'smooth') : null;
+      if (a.ok && b?.ok) { x.ok = true; x.subLimit = true; notes.push(`${x.name} pointwise (its swing ${swingOf(x.name).toExponential(1)} is within the limit of its scale ${x.scale}: ${a.ratio.toFixed(2)}x, ${s2.name} ${b.ratio.toFixed(2)}x)`); }
+      else x.fails = [`swing within the limit of its scale, pointwise ${a.ratio.toFixed(2)}x${b ? `, ${s2.name} ${b.ratio.toFixed(2)}x` : ''}`];
     }
-    if (!phaseFree) continue;
-    // over at least two periods from the first rising crossing in the window (2 % of the stop time on: the start-up's first
-    // half period is before it; the run may hold only a few periods of a slow oscillator)
-    const fig = r => oscMetrics(r.t, r.s[x.name], stop, 0, 2);
-    const a = fig(wl), b = fig(jl), c = fig(tw);
-    if (!a || !b || !c) { x.fails.push(`WASM at a 1e-12 longer max step is ${y.ratio.toFixed(2)}x from WASM, too few periods for the phase-independent figures`); continue; }
-    const sc = Math.max(a.amp, 1e-12), L = TOL.js;
-    const off = (u, v) => [Math.abs(u.period - v.period) / v.period / L.oscPeriod, Math.abs(u.duty - v.duty) / L.oscDuty, Math.abs(u.amp - v.amp) / sc / L.oscAmp];
-    const rj = off(b, a), rw = off(c, a);
-    const fmt = r => `period ${(r[0] * L.oscPeriod).toExponential(1)}, duty ${(r[1] * L.oscDuty).toFixed(4)}, amplitude ${(r[2] * L.oscAmp).toFixed(4)}`;
-    if (rw.some(r => r > 1)) { x.fails.push(`not reproducible pointwise (WASM at a 1e-12 longer max step ${y.ratio.toFixed(2)}x) nor by its figures (${fmt(rw)})`); continue; }
-    if (rj.some(r => r > 1)) { x.fails = [`phase set by round-off (WASM at a 1e-12 longer max step ${y.ratio.toFixed(2)}x from WASM); figures beyond the JS limits: ${fmt(rj)}`]; continue; }
-    x.ok = true;
-    notes.push(`${x.name} by its figures (${fmt(rj)} over ${a.n} periods; pointwise ${x.ratio.toFixed(2)}x, WASM itself ${y.ratio.toFixed(2)}x at a 1e-12 longer step)`);
+    const failing = cmp.filter(c => !c.ok && second(c.name, hasDrive(doc)).y);
+    // the phase of an oscillator is one for all its signals: one not reproducible by the reference makes them all compared
+    // by their figures (each against the reference's own second run as well)
+    const phaseFree = !hasDrive(doc) && failing.some(x => !second(x.name, false).y.ok);
+    // a driven circuit's reference is reproducible when the second run is within the JS limits on every compared signal
+    const loose = hasDrive(doc) ? cmp.filter(c => !c.subLimit).map(c => second(c.name, failing.includes(c)).y).filter(y => y && !y.ok) : [];
+    const drive = loose.length ? driveOf(doc, stop, FG) : null;
+    const why = loose.map(y => `${y.name} ${y.ratio.toFixed(2)}x`).join(', ');
+    for (const x of failing) {
+      // the more probes for a driven circuit's signal; a free-running one keeps the 1e-12 longer run (F17's figures)
+      const { r: tw, y, name: twName, what: twWhat } = second(x.name, hasDrive(doc));
+      if (hasDrive(doc)) {
+        // a smooth signal the second run reproduces keeps its pointwise comparison (no edge of its own to take a ring's
+        // phase from)
+        if (!loose.length) continue;
+        let whyX = why;
+        if (y.ok && x.cls !== 'switching') {
+          // J6: unless the JS engine does not reproduce it itself (the same probes on the JS run), by at least as much as it
+          // is from WASM: then its detail is not set by the circuit there either, and it is compared by its figures like the
+          // rest. dcm-boost-pfc-uc3843's input current I(RIN) is 1.31x from WASM, within the limits in every WASM probe
+          // (0.15x to 0.71x), and 1.55x from the JS run itself at a 1e-12 shorter step: the DCM switching's every on-time
+          // moves it, and V(GATE) is 14x in WASM.
+          const js = jsSelf(x.name, x.ratio);
+          if (!js) continue;
+          whyX = `${why}; JS at a ${js.what} max step ${js.z.ratio.toFixed(2)}x from the JS run on ${x.name}`;
+        }
+        const r = drivenCompare(x, y, whyX, wl, jl, tw, stop, T.dtExact, drive, twName);
+        if (r.ok) { x.ok = true; notes.push(r.note); } else x.fails = [r.note];
+        continue;
+      }
+      if (!phaseFree) continue;
+      // over at least two periods from the first rising crossing in the window (2 % of the stop time on: the start-up's
+      // first half period is before it; the run may hold only a few periods of a slow oscillator)
+      const fig = r => oscMetrics(r.t, r.s[x.name], stop, 0, 2);
+      const a = fig(wl), b = fig(jl), c = fig(tw);
+      if (!a || !b || !c) { x.fails.push(`${twName} is ${y.ratio.toFixed(2)}x from WASM, too few periods for the phase-independent figures`); continue; }
+      const sc = Math.max(a.amp, 1e-12), L = TOL.js;
+      const off = (u, v) => [Math.abs(u.period - v.period) / v.period / L.oscPeriod, Math.abs(u.duty - v.duty) / L.oscDuty, Math.abs(u.amp - v.amp) / sc / L.oscAmp];
+      const rj = off(b, a), rw = off(c, a);
+      const fmt = r => `period ${(r[0] * L.oscPeriod).toExponential(1)}, duty ${(r[1] * L.oscDuty).toFixed(4)}, amplitude ${(r[2] * L.oscAmp).toFixed(4)}`;
+      if (rw.some(r => r > 1)) { x.fails.push(`not reproducible pointwise (${twName} ${y.ratio.toFixed(2)}x) nor by its figures (${fmt(rw)})`); continue; }
+      if (rj.some(r => r > 1)) { x.fails = [`phase set by round-off (${twName} ${y.ratio.toFixed(2)}x from WASM); figures beyond the JS limits: ${fmt(rj)}`]; continue; }
+      x.ok = true;
+      notes.push(`${x.name} by its figures (${fmt(rj)} over ${a.n} periods; pointwise ${x.ratio.toFixed(2)}x, WASM itself ${y.ratio.toFixed(2)}x at a ${twWhat} step)`);
+    }
+    bad = worstOf(cmp);
+    if (!bad) return { ok: true, msg: `${summary(cmp)} within the JS limits${refNote} (start states within ${startDiff.toExponential(1)} V); ${hasDrive(doc) ? 'detail' : 'phase'} set by round-off: ${notes.join('; ')}` };
+    return { ok: false, msg: bad };
+  };
+  const FG = await viteLoad('/src/engine/funcgen.ts');
+  const j1 = judge(wl, json);
+  if (j1.ok) return check(id, true, j1.msg, performance.now() - t0);
+  // The DC point's own floor (J6): a state decided at the DC point by a tie at round-off (xo-clock-divider-74hc74: the
+  // oscillator not yet running sits at exactly VDD / 2 = 2.5 V, the 74HC74's clock threshold; WASM solves 2.5 V and reads
+  // low, JS 2.5000000000000004 V and reads high, both by digital.rs's rule v > th, so the first clock rise clocks one
+  // flip-flop and not the other, and the divided clocks run one period apart). Real hardware does not sit on a threshold:
+  // WASM again with 1 fA, a current with no meaning for the circuit, into every labelled net (either sign) is the same
+  // circuit off the tie. When such a run is itself beyond the JS limits from the reference, the reference's state is
+  // decided at its reproducibility floor, and the JS run must be within the JS limits of that run on every compared signal
+  // instead (pointwise, the comparison without the figures: the run off the tie is a reference, not a licence for them).
+  for (const sign of [1, -1]) {
+    const d2 = structuredClone(doc), labels = [...new Set((d2.labels || []).map(l => l.name))];
+    labels.forEach((nm, k) => {
+      const at = d2.labels.find(l => l.name === nm).at, far = [1e6 + 8 * k, 1e6];
+      d2.parts.push({ id: `__FA${k}`, type: 'idc', pins: [far, at], p: { i: sign * 1e-15 } }, { id: `__FG${k}`, type: 'gnd', pins: [far] });
+    });
+    const src = JSON.stringify(d2), e2 = new m.Engine(src); e2.setDt(T.dtExact);
+    const r = runRows(e2, stop, names); e2.free();
+    if (r.stopped) continue;
+    const off = Object.keys(jl.s).filter(n => wl.s[n] && r.s[n]).map(n => compareSignal(n, wl, r, stop, T.dtExact, TOL.js, doc, T.dtExact)).filter(y => !y.ok);
+    if (!off.length) continue;
+    const fa = `WASM with ${sign > 0 ? '+' : '-'}1 fA into every labelled net`;
+    const j2 = judge(r, src, ` of the reference off its DC tie (${fa} is beyond the JS limits from WASM: ${off.map(y => `${y.name} ${y.ratio.toFixed(2)}x`).join(', ')})`, true);
+    if (j2.ok) return check(id, true, j2.msg, performance.now() - t0);
   }
-  bad = worstOf(cmp);
-  if (!bad) return check(id, true, `${summary(cmp)} within the JS limits (start states within ${startDiff.toExponential(1)} V); ${hasDrive(doc) ? 'detail' : 'phase'} set by round-off: ${notes.join('; ')}`, performance.now() - t0);
   const tag = jsBug(doc, null, startDiff);
-  return check(id, false, `${tag || 'D49 (JS fallback beyond its limits against WASM)'}: ${bad} (start ${startDiff.toFixed(4)} apart)`, performance.now() - t0);
+  return check(id, false, `${tag || 'D49 (JS fallback beyond its limits against WASM)'}: ${j1.msg} (start ${startDiff.toFixed(4)} apart)`, performance.now() - t0);
+}
+
+/** LV-JS2's figures of a failing signal x of a driven circuit with no drive period in its window (J6: a mains-fed PFC,
+ *  whose sine has less than a period in the window and no pulse-shaped source; a stepper whose phase sequence repeats once
+ *  in the window) that the reference does not reproduce pointwise (the second WASM run `tw` beyond the JS limits from the
+ *  reference `wl`): SEGMENTS equal parts of the window take the place of the drive periods. Its mean and its rms about it
+ *  over each part and its settled value (the last quarter's mean), at the limits drivenCompare uses for a drive
+ *  period (mean: swMean for a switching signal, mean for a smooth one; rms: swRipple; currents at twice the voltage
+ *  limits), and for a switching or oscillating signal the phase-independent figures of its own switching (oscMetrics from
+ *  the first rising crossing: period, duty, amplitude at the oscillator limits; the controller's on-time and zero-current
+ *  detection, or its RT/CT oscillator, set the rate). The second WASM run must meet the same figures, else the signal stays
+ *  failing. (pfc-transition-mode-boost: V(GATE) 50x pointwise in WASM itself; its parts' means 0.0131 of the scale from
+ *  WASM's in the JS run.) */
+/** ownSwitching's parts of the window: 32, short against the slowest time a circuit sets (stepper-uln2003's winding L / R,
+ *  0.6 ms in a 20 ms window: its L 10 % up in the JS run is beyond the means limit at 32 parts, within it at 8) and long
+ *  against its fastest switching (pfc-transition-mode-boost switches every 7 us: 18 periods a part; at 64 the 1e-12 longer
+ *  WASM run itself is beyond the limits on V(GATE)). */
+export const SEGMENTS = 32;
+export function ownSwitching(x, y, pre, wl, jl, tw, stop, twName) {
+  const n = x.name, L = TOL.js, ref = wl.s[n];
+  const { scale } = scaleOf(n, ref);
+  const isI = n.startsWith('I('), kI = isI ? 2 : 1, limM = x.cls === 'smooth' ? kI * L.mean : kI * L.swMean, limR = kI * L.swRipple;
+  const t0 = stop * WINDOW.from, K = SEGMENTS;
+  // the mean and rms about it over [a, b] (trapezoidal, linear between samples)
+  const stats = (T, V, a, b) => {
+    let s = 0, s2 = 0, w = 0;
+    for (let i = 1; i < T.length; i++) {
+      const lo = Math.max(T[i - 1], a), hi = Math.min(T[i], b);
+      if (!(hi > lo)) continue;
+      const va = interp(T, V, lo), vb = interp(T, V, hi), h = hi - lo;
+      s += (va + vb) / 2 * h; s2 += (va * va + va * vb + vb * vb) / 3 * h; w += h;
+    }
+    const m = w > 0 ? s / w : NaN;
+    return [m, Math.sqrt(Math.max(0, s2 / w - m * m))];
+  };
+  const parts = r => {
+    const T = r.t, V = r.s[n], mean = [], rms = [];
+    for (let k = 0; k < K; k++) { const [m, q] = stats(T, V, t0 + (stop - t0) * k / K, t0 + (stop - t0) * (k + 1) / K); mean.push(m); rms.push(q); }
+    return { mean, rms, settled: stats(T, V, 0.75 * stop, stop)[0] };
+  };
+  const osc = x.cls !== 'smooth';
+  const fa = parts(wl), oa = osc ? oscMetrics(wl.t, ref, stop, 0, 2) : null;
+  const worst = (u, key) => { let m = 0; for (let k = 0; k < K; k++) { const d = Math.abs(u[key][k] - fa[key][k]); m = Number.isFinite(d) ? Math.max(m, d) : Infinity; } return m / scale; };
+  const figs = r => {
+    const f = parts(r);
+    const out = { mean: worst(f, 'mean') / limM, rms: worst(f, 'rms') / limR, settled: Math.abs(f.settled - fa.settled) / scale / limM };
+    if (oa) {
+      const o = oscMetrics(r.t, r.s[n], stop, 0, 2);
+      if (!o) return { ...out, osc: Infinity };
+      const sc = Math.max(oa.amp, 1e-12);
+      out.period = Math.abs(o.period - oa.period) / oa.period / L.oscPeriod; out.duty = Math.abs(o.duty - oa.duty) / L.oscDuty; out.amp = Math.abs(o.amp - oa.amp) / sc / L.oscAmp;
+    }
+    return out;
+  };
+  const fj = figs(jl), fw = figs(tw);
+  const fmt = f => `parts' means ${(f.mean * limM).toFixed(4)}, rms ${(f.rms * limR).toFixed(4)}, settled ${(f.settled * limM).toFixed(4)}${f.osc === Infinity ? ', no oscillation' : oa ? `, period ${(f.period * L.oscPeriod).toExponential(1)}, duty ${(f.duty * L.oscDuty).toFixed(4)}, amplitude ${(f.amp * L.oscAmp).toFixed(4)}` : ''}`;
+  if (Object.values(fw).some(r => !(r <= 1))) return { ok: false, note: `${pre}, and the second WASM run is beyond its figures over the window's parts too (${fmt(fw)} of the scale ${scale.toPrecision(3)}): ${x.fails.join('; ')}` };
+  const body = `${fmt(fj)} of the scale ${scale.toPrecision(3)}${oa ? ` over ${oa.n} periods of its own switching` : ''} (${twName}: ${fmt(fw)}; pointwise ${x.ratio.toFixed(2)}x, WASM itself ${y.ratio.toFixed(2)}x)`;
+  return Object.values(fj).some(r => !(r <= 1)) ? { ok: false, note: `${pre}; its figures over the window's parts beyond the JS limits: ${body}` } : { ok: true, note: `${n} by its figures over the window's parts: ${body}` };
 }
 
 /** LV-JS2's figures of a failing signal x of a driven circuit the reference does not reproduce pointwise (the run at a
@@ -225,14 +375,17 @@ async function js2(m, it, json0, doc0, T, stop, names) {
  *  time after each drive edge against swEdgeSteps steps, at the reference's edges that the second WASM run reproduces
  *  within that limit (the others are set by the ring's round-off), which must be at least 90 % of them. The second WASM
  *  run must meet the mean, rms and settled limits, else the signal stays failing. */
-export function drivenCompare(x, y, why, wl, jl, tw, stop, dt, drive) {
+export function drivenCompare(x, y, why, wl, jl, tw, stop, dt, drive, twName = 'WASM at a 1e-12 longer max step') {
   const n = x.name, L = TOL.js, ref = wl.s[n];
-  const pre = `${n} [${x.cls}] of a circuit the reference does not reproduce pointwise (WASM at a 1e-12 longer max step: ${why})`;
-  if (!drive) return { ok: false, note: `${pre}, and no pulse-shaped drive to take its figures over: ${x.fails.join('; ')}` };
+  const pre = `${n} [${x.cls}] of a circuit the reference does not reproduce pointwise (${twName}: ${why})`;
+  if (!drive) return ownSwitching(x, y, pre, wl, jl, tw, stop, twName);
   const { mn, mx, scale } = scaleOf(n, ref), mid = (mn + mx) / 2, sw = mx - mn;
   const isI = n.startsWith('I('), kI = isI ? 2 : 1;
   const fa = drivenFigures(wl.t, ref, stop, drive, mid, sw), fb = drivenFigures(jl.t, jl.s[n], stop, drive, mid, sw, fa.side), fc = drivenFigures(tw.t, tw.s[n], stop, drive, mid, sw, fa.side);
-  if (fa.mean.length < 2) return { ok: false, note: `${pre}, and fewer than 2 drive periods (${drive.W.toExponential(2)} s) in the window: ${x.fails.join('; ')}` };
+  // fewer than two drive periods in the window (stepper-uln2003: its phase sequence repeats every 20 ms, the window is
+  // 20 ms): no period to take means over, the circuit's own figures instead (ownSwitching: the means and rms of the
+  // window's parts, the settled value, and a periodic signal's period, duty and amplitude)
+  if (fa.mean.length < 2) return ownSwitching(x, y, `${pre}, fewer than 2 drive periods (${drive.W.toExponential(2)} s) in the window`, wl, jl, tw, stop, twName);
   const worst = (u, key) => { let m = 0; for (let i = 0; i < fa[key].length; i++) { const d = Math.abs(u[key][i] - fa[key][i]); m = Number.isFinite(d) ? Math.max(m, d) : Infinity; } return m / scale; };
   const limS = x.cls === 'smooth' ? L.mean : kI * L.swMean;
   const figs = u => ({ mean: worst(u, 'mean') / (kI * L.swMean), rms: worst(u, 'rms') / (kI * L.swRipple), settled: Math.abs(u.settled - fa.settled) / scale / limS });
