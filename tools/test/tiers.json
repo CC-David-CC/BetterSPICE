@@ -20,7 +20,7 @@
    ],
    "parse": "verify",
    "est_s": 10,
-   "doc": "bspice verify on verification/circuits: engine against ngspice, 178 circuits"
+   "doc": "bspice verify on verification/circuits: engine against ngspice, 438 circuits (4,892 signals) at 0.8.0 beta"
   },
   {
    "id": "verify-params",
@@ -40,7 +40,7 @@
    ],
    "parse": "verify",
    "est_s": 15,
-   "doc": "bspice verify on verification/params: 74 parameter circuits (vendor models)"
+   "doc": "bspice verify on verification/params: 74 parameter circuits (417 signals)"
   },
   {
    "id": "ui-quick",
@@ -220,7 +220,7 @@
    "parse": "verify",
    "p0": false,
    "est_s": 290,
-   "doc": "every example against ngspice (184 compared, 531 approximate-class skipped). Fails today on 3 circuits: ring-oscillator, flyback, flyback-rcd-clamp (A5 6.3)"
+   "doc": "every example against ngspice: of the 715 files 193 exact-class circuits are compared point by point (0.8.0 beta, 3,415 signals), vendor circuits APPROX against their models, the rest approximate class and skipped"
   },
   {
    "id": "cargo-workspace",

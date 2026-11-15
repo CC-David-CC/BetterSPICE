@@ -22,10 +22,23 @@ Each type is one of:
 
 | level | meaning |
 |---|---|
-| **exact** | built from exact-class primitives (R, C, L, K, diode, BJT, MOSFET, switch) with ngspice equations; exported to ngspice 1:1 by `bspice export-spice` |
+| **exact** | built from exact-class primitives (R, C, L, K, diode, BJT, MOSFET, switch) with ngspice equations. Not every such type is exported to ngspice yet: 0.2.1 lists what `bspice export-spice` writes for each type |
 | **behavioural** | event / state-machine or algebraic model in the engine (`crates/bs-engine/src/devices/ext`); exported to ngspice as a B-source / XSPICE equivalent where one exists, else marked "accurate-only on our engine" |
 | **pass-through** | no physics: pins are plain net nodes (connectors, test points, mounting holes); `mate` joining rules below |
 | **placeholder** | no functional model: supply current between named supply pins, high-impedance inputs with ESD clamps, outputs idle (released). Used for memories, complex digital ICs, RF modules until a model is assigned |
+
+### 0.2.1 What goes to ngspice, per type
+
+Measured on every type and variant of the part catalog with `bspice export-spice` (0.8.0 beta). `bspice verify` compares
+the first group point by point (the exact class of `bs-verify`, `EXACT_TYPES`). The second is exported as an equivalent
+network or behavioural source with the limits named, and `verify --all` treats a circuit with one of them as approximate
+class: its own circuits in `verification/params` (`p3_*`, `px_*`) check it. The third is left out of the deck with the
+comment `approximate-class model, not exported`, and `bspice verify` reports a circuit with such a part as a SKIP that
+names the part, never as a pass.
+
+- **Exported with the engine's own equations** (41): `res`, `cap`, `ind`, `pot`, `xfmr`, `xfmr_wdg`, `cmc`, `switch`, `vswitch`, `vdc`, `vsin`, `vpulse`, `vpwl`, `idc`, `isin`, `vcvs`, `vccs`, `ccvs`, `cccs`, `diode`, `led`, `npn`, `pnp`, `nmos`, `pmos`, `njf`, `pjf`, `tline`, `tline_diff`, `not`, `and`, `or`, `nand`, `nor`, `xor`, `dff`, `jkff`, `tff`, `dlatch`, `srlatch`, `counter4`.
+- **Exported as an equivalent with stated limits** (24): `battery`, `cap` (variant supercap: ESR, slow branch and leakage), `cap3`, `comparator` (`tpd_od` is not exported), `deadtime`, `ferrite` (at zero DC bias, the engine derates L and Rp with the DC current), `fuse` (at its cold resistance, ngspice never blows it), `pptc` (at its untripped resistance, ngspice never trips it), `gnd` (variant iso, the isolated-ground barrier), `ifunc`, `vfunc`, `vsquare`, `igbt`, `ldo` (every variant but adj3 and adj5, which are not exported), `mov` (the energy account stays in the engine), `opamp`, `pwmgen`, `reg` (every kind, the ripple of the switching kinds and 1/f noise are not exported), `timer555`, `timer556`, `vref`, `wireseg`, `xtal` (no start-up kick), `resonator` (no start-up kick).
+- **Not exported** (110): `adc`, `amux`, `antenna`, `asensor`, `attenuator`, `audioamp`, `balun`, `batprot`, `bldc`, `boostic`, `bridge`, `bridge_sensor`, `buckic`, `buzzer`, `can`, `charger`, `chgctl`, `chip`, `conn`, `crd`, `csa`, `ctrl`, `dac`, `darr`, `dcmotor`, `diac`, `digipot`, `diode2`, `display`, `divider`, `encoder`, `esd`, `fiducial`, `filter`, `fsm`, `gas`, `gate`, `gatedrv`, `gdt`, `hall`, `hbridge`, `hbridge2`, `inamp`, `irrx`, `isense_hall`, `isolator`, `jumper`, `lamp`, `ldr`, `led_bar`, `led_rgb`, `ledctl`, `ledmatrix`, `loadsw`, `logic`, `lut`, `lvlshift`, `mcu`, `mhole`, `mic`, `mult`, `net_tie`, `ntc`, `ocp`, `offline`, `opto`, `ota`, `peltier`, `pfd`, `photodiode`, `phototr`, `pid`, `pir`, `pot_dual`, `psu_module`, `ptc`, `pwmctl`, `relay`, `relay_latch`, `rfamp`, `rnet`, `rs232`, `rs485`, `rtd`, `saw`, `scr`, `seg7`, `seg7x4`, `servo`, `sh`, `softstart`, `solar`, `solenoid`, `speaker`, `ssr`, `stepdrv`, `stepper`, `strain`, `supervisor`, `sw`, `tcouple`, `touch`, `tp`, `triac`, `ultrasonic`, `uvlo`, `vco`, `ws2812`, `xfmr_multi`, `xo`. Of these, `conn`, `fiducial`, `mhole`, `net_tie` and `tp` are pass-through (no element, nothing to export). These are built from exact primitives in the engine but have no export yet: `pot_dual`, `rnet`, `xfmr_multi`, `jumper`, `strain`, `bridge`, `diode2`, `esd`, `darr`, `led_rgb`, `led_bar`, `seg7`, `seg7x4`, `ledmatrix`, `photodiode`, `solar`, `bridge_sensor`, `antenna`, `saw`, `balun`, `attenuator`. A vendor `subckt` part is not in these lists: it goes to ngspice with its own model file (Simulate and `verify --all`, APPROX against the vendor model).
 
 ### 0.3 Shared physics building blocks
 
