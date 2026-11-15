@@ -46,12 +46,21 @@ export function ag0(c: Ctx) { return c.gear ? c.gear[0] : c.trap ? 2 / c.dt : 1 
 export function qhist(c: Ctx, q1: number, q2: number, c1: number) { return c.gear ? c.gear[1] * q1 + c.gear[2] * q2 : -ag0(c) * q1 - (c.trap ? c1 : 0); }
 
 export const nv = (c: Ctx, n: number) => (n > 0 ? c.x[n - 1] : 0);
+/** The stamp guard of the sparse LU (solver.ts Lu): while it is on, the mask marks the positions outside the pattern of
+ *  A, and a stamp that leaves a nonzero at one of them is noted, so the engine knows whether the matrix it factors is
+ *  zero there without reading every such position. Every write into a matrix in this file goes through gw() (each one is
+ *  `A[i] += v` or `A[i] -= v`, then gw(A, i)); Lu.verify checks it in the tests. */
+let GMASK: Uint8Array | null = null, GHIT = false;
+export function guardOn(mask: Uint8Array | null) { GMASK = mask; GHIT = false; }
+/** The guard off; whether a stamp left a nonzero outside the pattern since guardOn. */
+export function guardOff(): boolean { GMASK = null; return GHIT; }
+const gw = (A: Float64Array, i: number) => { if (GMASK !== null && GMASK[i] === 1 && A[i] !== 0) GHIT = true; };
 /** Conductance g between nodes a and b. */
 export function stG(c: Ctx, a: number, b: number, g: number) {
   const S = c.S, A = c.A;
-  if (a > 0) A[(a - 1) * S + a - 1] += g;
-  if (b > 0) A[(b - 1) * S + b - 1] += g;
-  if (a > 0 && b > 0) { A[(a - 1) * S + b - 1] -= g; A[(b - 1) * S + a - 1] -= g; }
+  if (a > 0) { const i = (a - 1) * S + a - 1; A[i] += g; gw(A, i); }
+  if (b > 0) { const i = (b - 1) * S + b - 1; A[i] += g; gw(A, i); }
+  if (a > 0 && b > 0) { const i = (a - 1) * S + b - 1, j = (b - 1) * S + a - 1; A[i] -= g; gw(A, i); A[j] -= g; gw(A, j); }
 }
 /** Current i flowing from a to b inside the element (leaves node a, enters node b). */
 export function stI(c: Ctx, a: number, b: number, i: number) {
@@ -61,11 +70,11 @@ export function stI(c: Ctx, a: number, b: number, i: number) {
 /** Transconductance: current gm*(V(cp)-V(cn)) flowing from a to b inside the element. */
 export function stGm(c: Ctx, a: number, b: number, cp: number, cn: number, gm: number) {
   const S = c.S, A = c.A;
-  const add = (r: number, col: number, v: number) => { if (r > 0 && col > 0) A[(r - 1) * S + col - 1] += v; };
+  const add = (r: number, col: number, v: number) => { if (r > 0 && col > 0) { const i = (r - 1) * S + col - 1; A[i] += v; gw(A, i); } };
   add(a, cp, gm); add(a, cn, -gm); add(b, cp, -gm); add(b, cn, gm);
 }
 /** Matrix entry by raw row/col index (0-based system rows). */
-const at = (c: Ctx, r: number, col: number, v: number) => { if (r >= 0 && col >= 0) c.A[r * c.S + col] += v; };
+const at = (c: Ctx, r: number, col: number, v: number) => { if (r >= 0 && col >= 0) { const A = c.A, i = r * c.S + col; A[i] += v; gw(A, i); } };
 const row = (n: number) => n - 1; // node -> system row (-1 for ground)
 
 export type ParamSpec = Record<string, { def: any; min?: number; max?: number; gt?: number; str?: boolean; unit?: string }>;
@@ -120,6 +129,9 @@ export abstract class Dev {
       }
       this.p[k] = v;
     }
+    // the values were set by key: past a dozen V8 keeps such an object as a hash table, whose every read in the parts'
+    // equations (an op-amp block's 5 evaluations a Newton iteration) costs a lookup; a copy has fixed fields, the same values
+    this.p = { ...this.p };
     this.setup();
     return errs;
   }
@@ -1270,7 +1282,7 @@ class Bjt extends Dev {
     const vbe = this.be.vd, vbc = this.bc.vd;
     const o = this.op(vbe, vbc);
     const S = c.S, A = c.A;
-    const add = (r: number, col: number, v: number) => { if (r > 0 && col > 0) A[(r - 1) * S + col - 1] += v; };
+    const add = (r: number, col: number, v: number) => { if (r > 0 && col > 0) { const i = (r - 1) * S + col - 1; A[i] += v; gw(A, i); } };
     // current into the part at `node` = sign P (I0 + dvbe (vbe - vbe0) + dvbc (vbc - vbc0)), vbe = P (Vb - Ve), vbc = P (Vb - Vc)
     const stampCur = (node: number, sign: number, I0: number, dvbe: number, dvbc: number) => {
       const ieq = I0 - dvbe * vbe - dvbc * vbc;
@@ -1577,9 +1589,12 @@ class Mos extends Dev {
     return n6;
   }
   /** (vgs, vds, vbs) in the n-type frame at the internal nodes (mos.rs volts) */
-  volts(c: Ctx): [number, number, number] {
+  volts(c: Ctx): [number, number, number] { this.voltsTo(c); return [this.uGs, this.uDs, this.uBs]; }
+  /** volts() into uGs, uDs, uBs (the Newton loop's calls make no array) */
+  uGs = 0; uDs = 0; uBs = 0;
+  voltsTo(c: Ctx) {
     const n = this.nodes6(), t = this.ty, xs = nv(c, n[5]);
-    return [t * (nv(c, n[1]) - xs), t * (nv(c, n[4]) - xs), t * (nv(c, n[3]) - xs)];
+    this.uGs = t * (nv(c, n[1]) - xs); this.uDs = t * (nv(c, n[4]) - xs); this.uBs = t * (nv(c, n[3]) - xs);
   }
   /** mos.rs ids1 (mos1load.c Shichman-Hodges): cdrain, gm, gds, gmbs, von, vdsat */
   ids(lvgs: number, lvds: number, lvbs: number): [number, number, number, number, number, number] {
@@ -1599,7 +1614,8 @@ class Mos extends Dev {
   bodyNodes(b: Diode) { const n = this.n; b.n[0] = this.ty > 0 ? n[2] : n[0]; b.n[1] = this.ty > 0 ? n[0] : n[2]; }
   /** mos.rs load, its limiting: fetlim on vgs (vds >= 0) or vgd, limvds, pnjlim on the bulk junction (noncon) */
   limitLoad(c: Ctx, pred: boolean) {
-    let [vgs, vds, vbs] = this.volts(c);
+    this.voltsTo(c);
+    let vgs = this.uGs, vds = this.uDs, vbs = this.uBs;
     if (pred) { this.vgs = vgs; this.vds = vds; this.vbs = vbs; }
     let vgd = vgs - vds;
     const vgdo = this.vgs - this.vds, von = this.von * this.ty, T = this.T;
@@ -1619,6 +1635,13 @@ class Mos extends Dev {
     const e = expc(v / vt);
     return [isat * (e - 1) + gmin * v, isat * e / vt + gmin];
   }
+  /** junction() into jI, jG */
+  jI = 0; jG = 0;
+  junctionTo(v: number, isat: number, vt: number, gmin: number) {
+    if (v <= -3 * vt) { this.jI = gmin * v - isat; this.jG = gmin; return; }
+    const e = expc(v / vt);
+    this.jI = isat * (e - 1) + gmin * v; this.jG = isat * e / vt + gmin;
+  }
   /** mos.rs bulk_charge */
   bulkQ(v: number, cz: number, czsw: number, f2: number, f3: number, f4: number): [number, number] {
     if (cz === 0 && czsw === 0) return [0, 0];
@@ -1635,8 +1658,10 @@ class Mos extends Dev {
     const ty = this.ty, T = this.T, vt = T.vt, gmin = 1e-12;
     const vgs = this.vgs, vds = this.vds, vbs = this.vbs;
     const vbd = vbs - vds, vgd = vgs - vds, vgb = vgs - vbs;
-    let [cbs, gbs] = Mos.junction(vbs, T.ssat, vt, gmin);
-    let [cbd, gbd] = Mos.junction(vbd, T.dsat, vt, gmin);
+    this.junctionTo(vbs, T.ssat, vt, gmin);
+    let cbs = this.jI, gbs = this.jG;
+    this.junctionTo(vbd, T.dsat, vt, gmin);
+    let cbd = this.jI, gbd = this.jG;
     const mode = vds >= 0 ? 1 : -1;
     const [cdrain, gm, gds, gmbs, von, vdsat] = mode > 0 ? this.ids(vgs, vds, vbs) : this.ids(vgd, -vds, vbd);
     let cd = mode * cdrain - cbd;
@@ -1681,7 +1706,7 @@ class Mos extends Dev {
     const n = this.nodes6(), S = c.S, A = c.A;
     for (let k = 0; k < 22; k++) {
       const r0 = n[MOS_STAMPS[k][0]], c0 = n[MOS_STAMPS[k][1]];
-      if (r0 > 0 && c0 > 0) A[(r0 - 1) * S + c0 - 1] += sv[k];
+      if (r0 > 0 && c0 > 0) { const i = (r0 - 1) * S + c0 - 1; A[i] += sv[k]; gw(A, i); }
     }
     for (let k = 0; k < 6; k++) if (n[k] > 0) c.z[n[k] - 1] += rhs[k];
     const b = this.body;
@@ -1689,7 +1714,8 @@ class Mos extends Dev {
   }
   /** ngspice MOS1convTest (mos.rs converged): the drain and bulk currents predicted at the solution, then the body diode */
   converged(c: Ctx) {
-    const [vgs, vds, vbs] = this.volts(c);
+    this.voltsTo(c);
+    const vgs = this.uGs, vds = this.uDs, vbs = this.uBs;
     const vbd = vbs - vds, vgd = vgs - vds, vgdo = this.vgs - this.vds;
     const delvbs = vbs - this.vbs, delvbd = vbd - (this.vbs - this.vds), delvgs = vgs - this.vgs, delvds = vds - this.vds, delvgd = vgd - vgdo;
     const cdhat = this.mode >= 0 ? this.cd - this.gbd * delvbd + this.gmbs * delvbs + this.gm * delvgs + this.gds * delvds
@@ -1915,30 +1941,46 @@ const sigmoid = (x: number) => (x >= 0 ? 1 / (1 + Math.exp(-x)) : Math.exp(x) / 
 const softplus = (x: number) => (x > 30 ? x : x < -30 ? Math.exp(x) : Math.log1p(Math.exp(x)));
 const sclamp = (x: number, lo: number, hi: number, w: number) => (hi <= lo ? 0.5 * (lo + hi) : smin2(smax2(x, lo, Math.min(w, 0.25 * (hi - lo))), hi, Math.min(w, 0.25 * (hi - lo))));
 /** device.rs FdBlock: an N-node block stamped by its linearisation at the iterate (the Jacobian by forward differences).
- *  `f(v, out)` gives the current into the block at each node; returns the currents at v. */
-function fdStamp(c: Ctx, nodes: number[], v: number[], f: (v: number[], out: number[]) => void): number[] {
-  const n = nodes.length, i0 = new Array(n).fill(0), i1 = fdI1.length === n ? fdI1 : (fdI1 = new Array(n).fill(0)), jv = fdJv.length === n ? fdJv : (fdJv = new Array(n).fill(0));
-  jv.fill(0);
+ *  `f(v, out)` gives the current into the block at each node (out zero on entry). */
+function fdStamp(c: Ctx, nodes: number[], v: number[], f: (v: number[], out: FdOut) => void): void {
+  // work arrays kept per block size, typed, and the context's fields read once: the same operations in the same order
+  // (zero-filled arrays made or filled on every call, and the context read in the inner loop, cost 4x the block's own
+  // currents)
+  const n = nodes.length, w = fdWork[n] ?? (fdWork[n] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)]);
+  const i0 = w[0], i1 = w[1], jv = w[2], A = c.A, S = c.S, z = c.z;
+  for (let r = 0; r < n; r++) { i0[r] = 0; jv[r] = 0; }
   f(v, i0);
   for (let col = 0; col < n; col++) {
     const cn = nodes[col];
     if (cn === 0) continue;
     const vc = v[col], d = 1e-6 * Math.max(Math.abs(vc), 1);
-    v[col] = vc + d; i1.fill(0); f(v, i1); v[col] = vc;
+    v[col] = vc + d;
+    for (let r = 0; r < n; r++) i1[r] = 0;
+    f(v, i1); v[col] = vc;
     for (let r = 0; r < n; r++) {
       const j = (i1[r] - i0[r]) / d;
       if (j === 0) continue;
       const rn = nodes[r];
-      if (rn > 0) c.A[(rn - 1) * c.S + cn - 1] += j;
+      if (rn > 0) { const q = (rn - 1) * S + cn - 1; A[q] += j; gw(A, q); }
       jv[r] += j * vc;
     }
   }
-  for (let r = 0; r < n; r++) { const rn = nodes[r]; if (rn > 0) c.z[rn - 1] -= i0[r] - jv[r]; }
-  return i0;
+  for (let r = 0; r < n; r++) { const rn = nodes[r]; if (rn > 0) z[rn - 1] -= i0[r] - jv[r]; }
 }
+/** The node voltages a block is linearised at, into kept arrays (`lv` the part keeps for update(), `w` the copy fdStamp
+ *  moves a node of): the arrays of the last call when the size is the same (stampNL of a block part on every Newton
+ *  iteration made both, and the closure, anew). */
+function fdIter(c: Ctx, nodes: number[], lv: number[], w: number[]): [number[], number[]] {
+  const n = nodes.length;
+  if (lv.length !== n || w.length !== n) { lv = new Array<number>(n).fill(0.5); w = new Array<number>(n).fill(0.5); }
+  for (let k = 0; k < n; k++) { const x = nv(c, nodes[k]); lv[k] = x; w[k] = x; }
+  return [lv, w];
+}
+/** the currents a block's f writes (fdStamp's typed work array, or a plain array where accept() calls it) */
+type FdOut = number[] | Float64Array;
+const fdWork: Float64Array[][] = [];
 /** a node moved since the block was linearised there by more than the Rust engine's Newton tolerance (reltol 1e-3 of the
  *  larger value plus vntol 1 uV, engine.rs): this block has not converged yet */
-let fdI1: number[] = [], fdJv: number[] = [];
 function fdMoved(c: Ctx, nodes: number[], v: number[]): number {
   let d = 0;
   for (let k = 0; k < nodes.length; k++) { const x = nv(c, nodes[k]); d = Math.max(d, Math.abs(x - v[k]) / (1e-6 + 1e-3 * Math.max(Math.abs(x), Math.abs(v[k])))); }
@@ -1979,16 +2021,23 @@ class OpAmp extends Dev {
   get ni2() { return this.internal[1]; }
   cin() { return this.p.cin > 0 ? this.p.cin : 0; }
   vnegNode() { return this.internalRails ? 0 : this.n[4]; }
+  /** the block's nodes (kept while the pins, the internal nodes and the variant are the same; callers only read it) */
   nodes(): number[] {
+    const key = (this.internalRails ? 1 : 0) + (this.sd ? 2 : 0) + (this.two ? 4 : 0);
+    if (this.ndOf === this.internal && this.ndPins === this.n && this.ndKey === key) return this.nd;
     const nd = this.internalRails ? this.n.slice(0, 3) : this.n.slice(0, 5);
     if (this.sd) nd.push(this.n[5]);
     nd.push(this.ni);
     if (this.two) nd.push(this.ni2);
+    this.nd = nd; this.ndOf = this.internal; this.ndPins = this.n; this.ndKey = key;
     return nd;
   }
+  private nd: number[] = []; private ndOf: number[] | null = null; private ndPins: number[] | null = null; private ndKey = -1;
+  private lw: number[] = [];
+  private fdF = (v: number[], o: FdOut) => this.currents(v, o);
   vos() { const p = this.p, sp = this.part.p ?? {}; return p.vos + (sp.vos_tc !== undefined ? p.vos_tc * 1e-6 * (p.temp - p.tnom) : 0); }
   /** ics.rs Opamp::currents: currents into [in+, in-, out, (v+, v-), (en), pole, (pole2)] at v */
-  currents(v: number[], i: number[]) {
+  currents(v: number[], i: FdOut) {
     const p = this.p, sp = this.part.p ?? {};
     const [vp, vn, vo] = v;
     const [vpos, vneg] = this.internalRails ? [15, -15] : [v[3], v[4]];
@@ -2039,8 +2088,8 @@ class OpAmp extends Dev {
   }
   stampNL(c: Ctx) {
     const nd = this.nodes();
-    this.lv = nd.map(k => nv(c, k));
-    fdStamp(c, nd, this.lv.slice(), (v, o) => this.currents(v, o));
+    [this.lv, this.lw] = fdIter(c, nd, this.lv, this.lw);
+    fdStamp(c, nd, this.lw, this.fdF);
   }
   update(c: Ctx) { return fdMoved(c, this.nodes(), this.lv); }
   accept(c: Ctx) {
@@ -2113,7 +2162,7 @@ class Comparator extends Dev {
   setup() { this.rout = this.p.rout != null ? Math.max(1e-3, this.p.rout) : 10; this.edge.tr = Math.max(1e-10, this.high || this.p.tpd_f == null ? this.p.tpd : this.p.tpd_f); }
   nextBreakpoint(t: number) { return this.edge.nextBreakpoint(t); }
   /** ics.rs Comparator::currents: into [in+, in-, out, v+, v-] at v with edge value s */
-  currents(s: number, v: number[], i: number[]) {
+  currents(s: number, v: number[], i: FdOut) {
     const [, , vo, vpos, vneg] = v, rout = this.rout;
     const iout = this.p.opendrain ? ((1 - s) / rout + 1e-9) * (vo - vneg) : (vo - (vneg + (vpos - vneg) * s)) / rout;
     i[0] = 0; i[1] = 0; i[2] = iout;
@@ -2122,10 +2171,12 @@ class Comparator extends Dev {
     if (this.p.ib) { i[0] = this.p.ib; i[1] = this.p.ib; i[4] -= 2 * this.p.ib; }
   }
   stampNL(c: Ctx) {
-    const s = this.edge.value(c.t);
-    this.lv = this.n.map(k => nv(c, k));
-    fdStamp(c, this.n, this.lv.slice(), (v, o) => this.currents(s, v, o));
+    this.sNow = this.edge.value(c.t);
+    [this.lv, this.lw] = fdIter(c, this.n, this.lv, this.lw);
+    fdStamp(c, this.n, this.lw, this.fdF);
   }
+  private lw: number[] = [];
+  private fdF = (v: number[], o: FdOut) => this.currents(this.sNow, v, o);
   update(c: Ctx) { return fdMoved(c, this.n, this.lv); }
   /** ics.rs Comparator::want */
   want(c: Ctx) {
@@ -2169,9 +2220,13 @@ class Timer555 extends Dev {
   lv: number[] = [];
   setup() { this.edge.tr = Math.max(1e-12, this.p.tpd); }
   nextBreakpoint(t: number) { return this.edge.nextBreakpoint(t); }
-  fdNodes() { return [this.n[0], this.n[2], this.n[6], this.n[7]]; }
+  /** the block's nodes [gnd, out, dis, vcc] (kept while the pins are the same; callers only read it) */
+  fdNodes() { if (this.ndPins !== this.n) { this.nd = [this.n[0], this.n[2], this.n[6], this.n[7]]; this.ndPins = this.n; } return this.nd; }
+  private nd: number[] = []; private ndPins: number[] | null = null;
+  private lw: number[] = []; private sNow = 0;
+  private fdF = (v: number[], o: FdOut) => this.currents(this.sNow, v, o);
   /** currents into [gnd, out, dis, vcc] at v with edge value s (ics.rs Timer555::currents) */
-  currents(s: number, v: number[], i: number[]) {
+  currents(s: number, v: number[], i: FdOut) {
     const [vg, vo, vd, vcc] = v, p = this.p;
     const hi = vg + smax2(vcc - vg - p.voh_drop, 0, 0.05), lo = vg + p.vol, vt = lo + (hi - lo) * s;
     const iout = (vo - vt) / p.rout, gdis = (1 - s) / p.rdis + 1e-9, idis = gdis * (vd - vg);
@@ -2189,9 +2244,10 @@ class Timer555 extends Dev {
     if (this.p.itrig) stI(c, trig, gnd, this.p.itrig);
   }
   stampNL(c: Ctx) {
-    const s = this.edge.value(c.t), nd = this.fdNodes();
-    this.lv = nd.map(k => nv(c, k));
-    fdStamp(c, nd, this.lv.slice(), (v, o) => this.currents(s, v, o));
+    this.sNow = this.edge.value(c.t);
+    const nd = this.fdNodes();
+    [this.lv, this.lw] = fdIter(c, nd, this.lv, this.lw);
+    fdStamp(c, nd, this.lw, this.fdF);
   }
   update(c: Ctx) { return fdMoved(c, this.fdNodes(), this.lv); }
   /** ics.rs Timer555::want: reset first, then the trigger, then the threshold */
@@ -2365,7 +2421,7 @@ class Reg extends Dev {
     for (let rr = 0; rr < n; rr++) {
       const row = nodes[rr]; if (row === 0) continue;
       let jv = 0;
-      for (let col = 0; col < n; col++) { const cn = nodes[col]; if (cn === 0) continue; c.A[(row - 1) * c.S + cn - 1] += J[rr][col]; jv += J[rr][col] * v[col]; }
+      for (let col = 0; col < n; col++) { const cn = nodes[col]; if (cn === 0) continue; const A = c.A, q = (row - 1) * c.S + cn - 1; A[q] += J[rr][col]; gw(A, q); jv += J[rr][col] * v[col]; }
       // current into the part at row: f0 + J (v - v0) -> the row's right side gets -(f0 - J v0)
       c.z[row - 1] -= f0[rr] - jv;
     }
@@ -3634,7 +3690,7 @@ class Ldo extends Dev {
   }
   ss(t: number) { return this.tss > 0 ? Math.min(1, Math.max(0, (t - this.tOn) / this.tss)) : 1; }
   /** power.rs ldo_i: currents into [IN, OUT, REF, EN, PG (, pole1, pole2)] at v */
-  cur(v: number[], i: number[], lpIn: number, ss: number) {
+  cur(v: number[], i: FdOut, lpIn: number, ss: number) {
     const p = this.P, [vin0, vout0, vrefN, ven, vpg] = v, s = p.neg ? -1 : 1;
     const vin = s * vin0, vout = s * vout0, vr = s * vrefN;
     let target = p.adj ? p.vref : p.vset;
@@ -4111,8 +4167,9 @@ class ThermR extends Dev {
     const [r, dr] = this.r(t), g = 1 / r, dg = -dr / (r * r), v = nv(c, a) - nv(c, b);
     stG(c, a, b, g);
     const jt = v * dg;
-    if (a > 0 && T > 0) c.A[(a - 1) * c.S + T - 1] += jt;
-    if (b > 0 && T > 0) c.A[(b - 1) * c.S + T - 1] -= jt;
+    const A = c.A, S = c.S;
+    if (a > 0 && T > 0) { const i = (a - 1) * S + T - 1; A[i] += jt; gw(A, i); }
+    if (b > 0 && T > 0) { const i = (b - 1) * S + T - 1; A[i] -= jt; gw(A, i); }
     const rise = t - this.tamb;
     stI(c, a, b, -jt * rise);
     let p = v * v * g, dpv = 2 * v * g, dpt = v * v * dg;
@@ -4121,9 +4178,9 @@ class ThermR extends Dev {
       const p0 = p, dpv0 = dpv, dpt0 = dpt;
       p = p0 * f; dpv = dpv0 * f + p0 * df * dxv; dpt = dpt0 * f + p0 * df * dxt;
     }
-    if (a > 0) c.A[(T - 1) * c.S + a - 1] -= dpv;
-    if (b > 0) c.A[(T - 1) * c.S + b - 1] += dpv;
-    c.A[(T - 1) * c.S + T - 1] -= dpt;
+    if (a > 0) { const i = (T - 1) * S + a - 1; A[i] -= dpv; gw(A, i); }
+    if (b > 0) { const i = (T - 1) * S + b - 1; A[i] += dpv; gw(A, i); }
+    { const i = (T - 1) * S + T - 1; A[i] -= dpt; gw(A, i); }
     c.z[T - 1] += p - dpv * v - dpt * rise;
   }
   lim = false;
@@ -4195,7 +4252,7 @@ class AnaAmp extends Dev {
   outNodes() { return this.hall ? [this.n[5], this.vp(), this.vn(), this.y] : [this.n[2], this.vp(), this.vn(), this.y]; }
   bufNodes() { return [this.n[4], this.vp(), this.vn(), this.n[5]]; }
   /** analog.rs amp_target: the row of Y, Y - tc */
-  target(v: number[], i: number[]) {
+  target(v: number[], i: FdOut) {
     let t: number, lo: number, hi: number;
     if (this.hall) { const ip = (v[1] - v[2]) / this.rip, vcc = v[3] - v[4]; t = v[4] + 0.5 * vcc + this.sens * ip * vcc / 5; lo = v[4]; hi = v[3]; }
     else { const vcc = v[1] - v[2], o = this.offset + this.sens * this.x; t = v[2] + (this.ratio ? o * vcc / this.vref : o); lo = v[2]; hi = v[1]; }
@@ -4205,7 +4262,7 @@ class AnaAmp extends Dev {
     i[0] = v[0] - tc;
   }
   /** analog.rs out_stage: OUT follows Y through r, the current from the rail that sources it */
-  static stage(r: number, v: number[], i: number[]) {
+  static stage(r: number, v: number[], i: FdOut) {
     const io = (v[0] - v[3]) / r, w = 1e-7;
     i[0] = io; i[1] = smax2(-io, 0, w); i[2] = -smax2(io, 0, w); i[3] = 0;
   }
@@ -4215,7 +4272,7 @@ class AnaAmp extends Dev {
   }
   stampZ(c: Ctx) { stI(c, this.y, 0, this.cs.hist(c, this.tau * this.cs.v)); }
   stampNL(c: Ctx) {
-    const blocks: [number[], (v: number[], o: number[]) => void][] = [[this.tgtNodes(), (v, o) => this.target(v, o)], [this.outNodes(), (v, o) => AnaAmp.stage(this.r, v, o)]];
+    const blocks: [number[], (v: number[], o: FdOut) => void][] = [[this.tgtNodes(), (v, o) => this.target(v, o)], [this.outNodes(), (v, o) => AnaAmp.stage(this.r, v, o)]];
     if (this.hall) blocks.push([this.bufNodes(), (v, o) => AnaAmp.stage(10, v, o)]);
     blocks.forEach(([nd, f], k) => { const v = nd.map(q => nv(c, q)); this.lv[k] = v.slice(); fdStamp(c, nd, v, f); });
     // the supply current i0 tanh(v / 0.3), vcc -> gnd

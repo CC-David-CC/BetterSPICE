@@ -4,7 +4,10 @@ import { withPowerSources, powerConflicts, formatFlagVoltage } from '../powerSou
 import type { AdvanceReport, BscDoc, Diag, Frame, LiveEngine, Pt } from '../types';
 import { pkey, gndDomain } from '../types';
 import { buildTopology, describeNet, type Topology } from '../topology';
-import { DEVICES, IsoGnd, nv, CONV, VSRC_TYPES, ISRC_TYPES, dcGroups, type Ctx, type Dev, type LteRec, PASSIVE_STRUCT_KEYS, PASSIVE_TYPES } from './devices';
+import { DEVICES, IsoGnd, nv, CONV, VSRC_TYPES, ISRC_TYPES, dcGroups, guardOn, guardOff, Dev, type Ctx, type LteRec, PASSIVE_STRUCT_KEYS, PASSIVE_TYPES } from './devices';
+/** whether a part has its own method `m` (not Dev's, which does nothing: stamps nothing, records nothing, no event, no
+ *  limit, no breakpoint): the engine's loops of one kind visit only those parts, in the same order */
+const owns = (d: Dev, m: 'stampZ' | 'stampNL' | 'lte' | 'event' | 'maxStep' | 'nextBreakpoint') => d[m] !== Dev.prototype[m];
 import { Lu } from './solver';
 
 // as bs-engine's gmin: 1 nS from every node to ground leaked as much as an isolated ground's 1 GΩ barrier, once per
@@ -68,6 +71,8 @@ function diag(code: string, message: string, fix: string, parts: string[] = [], 
   return { severity, code, message, fix, parts, at, time, source: 'js' };
 }
 
+/** the part types heat() gives a junction temperature */
+const HEAT_TYPES = new Set(['reg', 'vref', 'opamp']);
 export class JsEngine implements LiveEngine {
   readonly name = 'js';
   private doc!: BscDoc;
@@ -186,7 +191,7 @@ export class JsEngine implements LiveEngine {
   private collect(c: Ctx, ch: Ctx | null = null): number {
     const r = this.rec;
     r.q.length = 0; r.c.length = 0; r.flux.length = 0; this.recOwner.length = 0;
-    for (let k = 0; k < this.devs.length; k++) {
+    for (const k of this.lteIdx) {
       const d = this.devs[k], n0 = r.q.length;
       d.lte(ch && this.atLoadDev[k] ? ch : c, r);
       for (let k = n0; k < r.q.length; k++) this.recOwner.push(d);
@@ -304,7 +309,7 @@ export class JsEngine implements LiveEngine {
   /** The live max step: the circuit step and the parts' own limits (engine.rs effective_max). */
   private maxStepNow(): number {
     let m = Math.min(this._dt, this.msCap);
-    for (const d of this.devs) { const x = d.maxStep(); if (x > 0 && x < m) m = x; }
+    for (const d of this.msDevs) { const x = d.maxStep(); if (x > 0 && x < m) m = x; }
     return m;
   }
 
@@ -312,7 +317,7 @@ export class JsEngine implements LiveEngine {
   private nextBp(): number {
     const t = this.t, after = t + 1e-15 + Math.abs(t) * 1e-13;
     let b = Infinity;
-    for (const d of this.devs) { const x = d.nextBreakpoint(after); if (x < b && x >= after) b = x; }
+    for (const d of this.bpDevs) { const x = d.nextBreakpoint(after); if (x < b && x >= after) b = x; }
     return b;
   }
 
@@ -483,6 +488,13 @@ export class JsEngine implements LiveEngine {
     // decide at the solution) takes its states and history at that iterate
     this.atLoadDev = this.devs.map(d => d.atLoad || (!d.discrete && !DISCRETE.has(d.part.type)));
     this.oldDevs = this.devs.filter(d => (d.iter || d.nl) && !d.rust);
+    this.zDevs = this.devs.filter(d => owns(d, 'stampZ'));
+    this.nlDevs = this.devs.filter(d => owns(d, 'stampNL'));
+    this.evDevs = this.devs.filter(d => owns(d, 'event'));
+    this.msDevs = this.devs.filter(d => owns(d, 'maxStep'));
+    this.bpDevs = this.devs.filter(d => owns(d, 'nextBreakpoint'));
+    this.lteIdx = this.devs.flatMap((d, k) => (owns(d, 'lte') ? [k] : []));
+    this.heatDev = this.devs.map(d => HEAT_TYPES.has(d.part.type));
     this.linDirty = true;
     this.factorValid = false;
     this.pinZero = parts.map(p => p.pins.map(() => 0));
@@ -638,7 +650,7 @@ export class JsEngine implements LiveEngine {
    *  the largest correction against its tolerance (reltol |x| + vntol for a voltage, abstol for a current), at most 1e3. */
   private refine(): number {
     const S = this.S, A = this.A, x = this.x, z = this.z, r = this.rbuf.length === S ? this.rbuf : (this.rbuf = new Float64Array(S)), d = this.dbuf.length === S ? this.dbuf : (this.dbuf = new Float64Array(S));
-    for (let i = 0; i < S; i++) { const o = i * S; let s = z[i]; for (let k = 0; k < S; k++) { const a = A[o + k]; if (a !== 0) s -= a * x[k]; } r[i] = s; }
+    this.lu.residual(A, x, z, r);
     this.lu.solve(r, d);
     const nodes = this.N - 1, o = LTE_OPTS;
     let nz = 1;
@@ -653,11 +665,12 @@ export class JsEngine implements LiveEngine {
   /** engine.rs kcl_floor: 64 eps times the largest row sum of |A_rk x_k| at the new solution, the round-off floor of the
    *  branch currents and the parts' current tests */
   private kclFloor(): number {
-    const S = this.S, A = this.A, x = this.x;
-    let m = 0;
-    for (let i = 0; i < S; i++) { const o = i * S; let s = 0; for (let k = 0; k < S; k++) { const a = A[o + k]; if (a !== 0) s += Math.abs(a * x[k]); } if (s > m) m = s; }
-    return 64 * Number.EPSILON * m;
+    return 64 * Number.EPSILON * this.lu.rowAbsMax(this.A, this.x);
   }
+  /** the parts with their own stampZ, stampNL, event, maxStep, nextBreakpoint, lte (the indices), in part order, and
+   *  whether heat() gives a part a temperature */
+  private zDevs: Dev[] = []; private nlDevs: Dev[] = []; private evDevs: Dev[] = []; private msDevs: Dev[] = []; private bpDevs: Dev[] = [];
+  private lteIdx: number[] = []; private heatDev: boolean[] = [];
   /** the parts on engine.rs newton's device interface (limitLoad, converged) and the others with update() */
   private rustDevs: Dev[] = [];
   private extraDevs: Dev[] = [];
@@ -677,12 +690,21 @@ export class JsEngine implements LiveEngine {
     const S = this.S, A = this.Alin;
     A.fill(0);
     const cc: Ctx = { ...c, A, dt };
+    // the stamp guard of the LU (devices.ts guardOn): whether this matrix is zero outside the LU's pattern of A, known
+    // from the stamps (once the LU has a pattern for this size); the gmin goes on the diagonal, checked here
+    const lu = this.lu, ready = lu.S === S && lu.ready(), mask = ready ? lu.mask : null;
+    let hit = false;
     // gmin on the weak nets only (engine.rs weak_h); the rescue gmin of a first step too near singular on every node
-    if (this.gminAll) for (let r = 0; r < this.N - 1; r++) A[r * S + r] += this.gmin;
-    else for (const n of this.weak) A[(n - 1) * S + n - 1] += this.gmin;
+    if (this.gminAll) for (let r = 0; r < this.N - 1; r++) { A[r * S + r] += this.gmin; if (mask && mask[r * S + r] === 1 && A[r * S + r] !== 0) hit = true; }
+    else for (const n of this.weak) { const i = (n - 1) * S + n - 1; A[i] += this.gmin; if (mask && mask[i] === 1 && A[i] !== 0) hit = true; }
+    guardOn(mask);
     for (const d of this.devs) if (!d.perStep) d.stampA(cc);
+    if (guardOff()) hit = true;
+    this.alinZero = ready && !hit ? lu.epoch : -1;
     this.linDirty = false;
   }
+  /** the LU epoch in which Alin was found zero outside the LU's pattern of A (by the stamp guard), else -1 */
+  private alinZero = -1;
 
   /** One step of size dt. Returns null on success or the worst device on Newton failure. `op`: a step of the operating
    *  point (operatingPoint): backward Euler at the present time, which does not move, held parts not accepted. */
@@ -700,15 +722,23 @@ export class JsEngine implements LiveEngine {
     // last accepted step left them, not from the failed iteration's last guess (D14)
     const held = this.hasIter ? this.devs.map(d => (d.iter || d.nl ? d.snap() : undefined)) : null;
     const back = () => { this.x.set(this.xPrev); if (held) this.devs.forEach((d, k) => { if (held[k] !== undefined) d.unsnap(held[k]); }); };
+    // the matrix is zero outside the LU's pattern of A when Alin is (in this LU epoch) and no stamp since left a nonzero
+    // there (devices.ts guardOn): the LU then leaves out its check of those positions (the same factors, solve and bits)
+    const lu = this.lu;
+    let zero = this.alinZero >= 0 && this.alinZero === lu.epoch && lu.ready();
     const buildA = () => {
       this.A.set(this.Alin);
-      if (this.hasPerStep) for (const d of this.devs) if (d.perStep) d.stampA(c);
+      if (this.hasPerStep) {
+        guardOn(zero ? lu.mask : null);
+        for (const d of this.devs) if (d.perStep) d.stampA(c);
+        if (guardOff()) zero = false;
+      }
     };
     let baseA: Float64Array | null = null;
     if (!this.hasNL) {
       if (!this.factorValid || this.hasPerStep) {
         buildA();
-        if (!this.lu.factor(this.A, S)) return { dev: null, singular: this.lu.failCol };
+        if (!this.lu.factor(this.A, S, zero)) return { dev: null, singular: this.lu.failCol };
         this.factorValid = !this.hasPerStep;
       }
     } else {
@@ -744,10 +774,14 @@ export class JsEngine implements LiveEngine {
       this.z.fill(0);
       if (baseA) {
         this.A.set(baseA);
-        for (const d of this.devs) if (d.nl) d.stampNL(c);
-        if (!this.lu.factor(this.A, S)) { back(); return { dev: null, singular: this.lu.failCol }; }
+        // the pattern may have grown in the last factorization: its mask now (a smaller set, still zero in baseA)
+        const z = zero && lu.ready();
+        guardOn(z ? lu.mask : null);
+        for (const d of this.nlDevs) if (d.nl) d.stampNL(c);
+        const hit = guardOff();
+        if (!this.lu.factor(this.A, S, z && !hit)) { back(); return { dev: null, singular: this.lu.failCol }; }
       }
-      for (const d of this.devs) d.stampZ(c);
+      for (const d of this.zDevs) d.stampZ(c);
       this.lu.solve(this.z, this.x);
       const refined = !op && (iter >= 2 || refineAlways);
       if (refined) this.solveNoise = this.refine();
@@ -814,7 +848,7 @@ export class JsEngine implements LiveEngine {
     for (let k = 0; k < S; k++) if (!isFinite(this.x[k])) { back(); return { dev: worst, singular: -1 }; }
     // engine.rs step: a part whose discrete state this solution changes cuts the step (to EVENT_TOL), so the change
     // happens at the crossing, not up to a whole step after it
-    const ev = locate && this.devs.some(d => d.event(c));
+    const ev = locate && this.evDevs.some(d => d.event(c));
     if (ev && dt > EVENT_TOL) { back(); return { dev: null, singular: -1, event: true }; }
     // the iterate the last Newton load used (engine.rs: the integration states of a nonlinear solve are recorded by its
     // last load, at that iterate; a linear solve reloads at its solution)
@@ -829,7 +863,7 @@ export class JsEngine implements LiveEngine {
         // the clock level is taken, no edge acted on: the stored bit and the outputs stay
         const s = d.save(); d.accept(c); d.restore({ ...s, lastClk: (d.save() as { lastClk: boolean }).lastClk });
       } else d.accept(ch && this.atLoadDev[k] ? ch : c);
-      if (!op) this.heat(d, c);
+      if (!op && this.heatDev[k]) this.heat(d, c);
       if (d.matrixChanged) { d.matrixChanged = false; if (!d.perStep) this.linDirty = true; this.factorValid = false; }
     }
     for (let i = 1; i < this.N; i++) this.v[i] = this.x[i - 1];
