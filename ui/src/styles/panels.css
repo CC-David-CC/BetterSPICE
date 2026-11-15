@@ -323,7 +323,7 @@ div.diag-row { cursor: pointer; }
 .wave-legend .chip.an-pred + .an-notes, .wave-legend .chip.an-pred + .an-missing { margin-left: 0; }
 .chip.an-livenote { color: var(--warn); border-color: var(--warn); flex: none; max-width: 100%; white-space: normal; }
 /* the row wraps when the view is narrow (1024 px with the library and the inspector shown): it ran under the inspector */
-.an-tools { flex: none; min-height: 36px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px; padding: 4px 10px; border-bottom: 1px solid var(--rule); min-width: 0; }
+.an-tools { flex: none; min-height: 36px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px; padding: 3px 10px; border-bottom: 1px solid var(--rule); min-width: 0; }
 .an-tools .tb { width: 30px; height: 28px; }
 /* kept reference runs (Keep as reference): one chip each, click shows or hides it, x deletes it */
 .an-ref { flex: none; display: inline-flex; align-items: center; height: 24px; margin-left: 4px; border: 1px solid var(--rule); border-radius: var(--radius-surface); }
