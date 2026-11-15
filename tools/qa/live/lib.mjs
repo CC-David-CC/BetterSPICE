@@ -292,14 +292,41 @@ export function oscMetrics(t, v, stop, skip = WINDOW.skipPeriods, minPeriods = W
   return { period, duty: hiT / (up[up.length - 1] - up[0]), amp: amx - amn, n: up.length - 1 };
 }
 
-/** Independent periodic sources of a document (any part with a frequency or a period): a periodic signal in a circuit
- *  without one is free running (an oscillator), else it is driven (switching). */
+/** Independent periodic sources of a document (any part with a frequency or a period, and a microcontroller's periodic
+ *  outputs: mcuDrives): a periodic signal in a circuit without one is free running (an oscillator), else it is driven
+ *  (switching). */
 export function hasDrive(doc) {
   return (doc.parts || []).some(p => {
     const q = p.p || {};
     return /^(vsin|isin|vpulse|ipulse|vpwl|ipwl|vsquare|vfunc|ifunc|clock|vclock|pwm|vam|vfm|funcgen|vsffm|vnoise)$/.test(p.type)
       || ['freq', 'period', 'per', 'f'].some(k => typeof q[k] === 'number' && q[k] > 0);
-  });
+  }) || mcuDrives(doc).length > 0;
+}
+
+let mcuLang = null;
+/** The MCU-language compiler (ui/src/engine/js/j2/mcu-lang.ts compile, the port of mcu_lang.rs, and the language test of
+ *  editor/symbols/mcu-code.ts) that mcuDrives reads a program with. Load it once before classifying a circuit with an mcu. */
+export async function loadMcuLang() {
+  if (!mcuLang) mcuLang = { compile: (await viteLoad('/src/engine/js/j2/mcu-lang.ts')).compile, detect: (await viteLoad('/src/editor/symbols/mcu-code.ts')).detectLang };
+}
+
+/** The periodic outputs of a document's microcontrollers, from their programs in the MCU language (mcu_run.rs): a pwm
+ *  pin switches at its frequency, an every block that writes a pin or sends on a bus runs at its period, both from the
+ *  chip's own clock and not from the circuit, as a pulse source does. [{ part, what, period }] */
+export function mcuDrives(doc) {
+  const out = [];
+  for (const p of doc.parts || []) {
+    const code = p.type === 'mcu' ? p.p?.code : null;
+    if (typeof code !== 'string' || !code.trim()) continue;
+    if (!mcuLang) throw new Error('lib.mjs mcuDrives: await loadMcuLang() before classifying a circuit with an mcu');
+    if (mcuLang.detect(code, p.p?.lang) !== 'mcu') continue;
+    let prog; try { prog = mcuLang.compile(code); } catch { continue; }
+    for (const d of prog.pins) if (d.kind.k === 'pwm' && d.kind.freq > 0) out.push({ part: p.id, what: `pwm ${d.name}`, period: 1 / d.kind.freq });
+    for (const th of prog.threads) {
+      if (th.trig.k === 'every' && th.trig.per > 0 && th.code.some(i => i.k === 'set' || i.k === 'level' || i.k === 'send')) out.push({ part: p.id, what: 'every', period: th.trig.per });
+    }
+  }
+  return out;
 }
 
 /** The drive of a driven circuit: the period of its pulse-shaped periodic sources (vpulse / ipulse, and vfunc / ifunc
@@ -375,6 +402,14 @@ export function drivenFigures(t, v, stop, drive, mid, swing, side = null) {
   return { mean, rms, settled: w > 0 ? q / w : NaN, edge, side: sides };
 }
 
+/** The numerical noise floor of a signal's total variation, as a fraction of its scale (classify). */
+export const NOISE_TV = 1e-9;
+/** Total variation sum |v[k] - v[k-1]| over the samples from t0 on. */
+export function windowTv(t, v, t0) {
+  let s = 0; for (let k = 1; k < t.length; k++) if (t[k - 1] >= t0) s += Math.abs(v[k] - v[k - 1]);
+  return s;
+}
+
 /** Class of a reference signal: 'smooth' (no edge), 'switching' (edges, driven), 'oscillator' (periodic, free running). */
 export function classify(name, t, v, stop, step, doc) {
   const t0 = stop * WINDOW.from; const { mn, mx, scale } = scaleOf(name, v);
@@ -382,6 +417,10 @@ export function classify(name, t, v, stop, step, doc) {
   // counted as an oscillator, and its period was compared): it is smooth, and the pointwise limit (2e-2 of the scale for
   // the JS engine, 5e-3 for Exact) bounds it with room to spare
   const sw = mx - mn; if (!(sw > 1e-4 * scale)) return 'smooth';
+  // a signal that is constant in the window up to round-off is not a waveform there either, whatever it did before: its
+  // total variation over the window below NOISE_TV of its scale (an idle UART TX line driven high moved by 5.5e-14 V in
+  // WASM, and the crossings of that noise about its own mean counted as an oscillation)
+  if (!(windowTv(t, v, t0) > NOISE_TV * scale)) return 'smooth';
   // an edge: the signal crosses half its range within 3 reference steps somewhere
   let edge = false;
   for (let k = 1, j = 0; k < t.length && !edge; k++) {

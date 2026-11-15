@@ -2,7 +2,7 @@
 // live), LV-JS1 (the JS fallback runs or refuses every example), LV-ST1 (live start = Simulate's operating point, or 0 V
 // at rest), LV-SET1 (the Setup method / gmin: live uses Trap and the default gmin, and says so).
 // Tolerances: lib.mjs TOL / WINDOW (from the catalogue, .claude/agent-reports/b2-live-vs-sim.md section 6).
-import { examples, readText, short, docTimes, check, loadWasm, viteLoad, runRows, runJs, tranRun, compareSignal, TOL, hasDrive, oscMetrics, driveOf, drivenFigures, scaleOf } from '../lib.mjs';
+import { examples, readText, short, docTimes, check, loadWasm, viteLoad, runRows, runJs, tranRun, compareSignal, TOL, hasDrive, oscMetrics, driveOf, drivenFigures, scaleOf, loadMcuLang } from '../lib.mjs';
 import { liveEqualsSimulate } from './identity.mjs';
 
 /** The 15 families of LV-EX1 and their example folders (the sources family picks examples by source part type). */
@@ -38,6 +38,9 @@ export function items(tier) {
   out.push({ kind: 'set1', files: ex.filter(f => { const s = JSON.parse(readText(f)).sim?.simulate ?? {}; return (s.method && s.method !== 'trap') || s.gmin !== undefined; }) });
   if (!q) for (let k = 0; k < ex.length; k += 25) out.push({ kind: 'js1', files: ex.slice(k, k + 25), cost: 3 });
   else out.push({ kind: 'js1', files: ['examples/op-amp-circuits/comparator-with-hysteresis.bsc', 'examples/oscillators/bjt-astable-multivibrator.bsc', 'examples/transistor-amplifiers/bjt-schmitt-trigger.bsc', 'examples/transistor-amplifiers/cascode-amplifier.bsc', 'examples/basics/rc-charge.bsc'], cost: 3 });
+  // every example with an mcu goes through LV-JS2 (the JS engine's port of the MCU and its displays, beta J2 / J3), the ones
+  // LV-EX1 does not pick on their own
+  if (!q) { const picked = new Set(out.filter(x => x.kind === 'ex1').map(x => x.f)); for (const f of ex) if (!picked.has(f) && JSON.parse(readText(f)).parts.some(p => p.type === 'mcu')) out.push({ kind: 'ex1', f, fam: 'mcu', ba: false, js: true, jsOnly: true, cost: 3 }); }
   // the JS bug circuits always go through LV-JS2 (they stay failing until D12-D14 are fixed)
   if (q) for (const f of ['examples/op-amp-circuits/comparator-with-hysteresis.bsc', 'examples/transistor-amplifiers/cascode-amplifier.bsc', 'examples/oscillators/bjt-astable-multivibrator.bsc']) out.push({ kind: 'ex1', f, fam: 'js-bugs', ba: false, js: true, jsOnly: true, cost: 3 });
   return out;
@@ -64,6 +67,8 @@ export async function run(it) {
 
 async function ex1(m, it) {
   const res = []; const name = short(it.f); const json = readText(it.f); const doc = JSON.parse(json); const T = docTimes(doc);
+  // an mcu's program says which of its outputs are periodic drives (hasDrive, mcuDrives)
+  if (doc.parts.some(p => p.type === 'mcu')) await loadMcuLang();
   // at most 20,000 Exact steps (the converged reference takes 4x as many)
   const stop = Math.min(T.stop, 20000 * T.dtExact);
   const refStep = Math.min(T.maxStep, T.dtExact) / 4;
