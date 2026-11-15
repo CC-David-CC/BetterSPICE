@@ -25,7 +25,7 @@
     "long"
    ],
    "timeout_s": 3600,
-   "lane": "identity-long",
+   "lane": "identity",
    "parse": "jsonl",
    "est_s": 75,
    "doc": "the two tline circuits at the long stop (68 s and 19 s), run beside the rest"

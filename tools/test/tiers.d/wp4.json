@@ -209,6 +209,7 @@
    ],
    "timeout_s": 1800,
    "lane": "cargo",
+   "env": {"CARGO_TARGET_DIR": "{target}-edge"},
    "parse": "cargo",
    "est_s": 130,
    "doc": "M03 (retired model and missing Model library messages), A05 (drawing gate unit tests) and A06 (token handling) from crates/bs-cli, run by name."
