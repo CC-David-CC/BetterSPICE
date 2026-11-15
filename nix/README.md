@@ -1,6 +1,6 @@
 # BetterSPICE on NixOS
 
-BetterSPICE 0.7.1 for Nix and NixOS. The Nix package builds BetterSPICE from source with nixpkgs, so it runs
+BetterSPICE 0.8.0 for Nix and NixOS. The Nix package builds BetterSPICE from source with nixpkgs, so it runs
 on the system's own WebKitGTK 4.1, GTK 3, Mesa and GPU drivers (native hardware rendering), with ngspice from
 nixpkgs (`libngspice`) and the `bspice` command line next to the app.
 
@@ -17,11 +17,11 @@ All of them: the desktop entry with the BetterSPICE icon, the file types `.bsc` 
 
 | File | Use |
 |---|---|
-| `betterspice-flake-0.7.1.tar.gz` (about 53 MB) | the flake: BetterSPICE's source with `flake.nix`, `flake.lock`, `default.nix` and `nix/` |
+| `betterspice-flake-0.8.0.tar.gz` (about 53 MB) | the flake: BetterSPICE's source with `flake.nix`, `flake.lock`, `default.nix` and `nix/` |
 | `betterspice-full-closure-x86_64-linux.nar.zst` (about 891 MB, 4 GB unpacked) | the built `betterspice-full` and everything it needs (glibc, WebKitGTK, ngspice, the model library), made with `nix-store --export` and compressed with zstd: import it and nothing is built |
-| `BetterSPICE-0.7.1-NixOS-STORE-PATHS.txt` | the three package paths in that closure (full, app, models) |
+| `BetterSPICE-0.8.0-NixOS-STORE-PATHS.txt` | the three package paths in that closure (full, app, models) |
 | `run-betterspice-nixos.sh` (on the 0.2.1 release) | fallback: runs the Full AppImage through `appimage-run` |
-| `BetterSPICE-0.7.1-NixOS-README.md` | this file |
+| `BetterSPICE-0.8.0-NixOS-README.md` | this file |
 
 The model library has not changed since 0.2.1, so the flake still needs `BetterSPICE-0.2.1-Model-Library.zip` (897 MB): it is on the 0.2.1 release and in the installer folder's `Model-Library`. The prebuilt closure already holds the library.
 
@@ -31,8 +31,8 @@ Needs flakes (`nix.settings.experimental-features = [ "nix-command" "flakes" ];`
 minutes and 6 GB of free space in `/nix` while it runs.
 
 ```sh
-tar -xzf betterspice-flake-0.7.1.tar.gz        # -> betterspice-flake-0.7.1/
-cd betterspice-flake-0.7.1
+tar -xzf betterspice-flake-0.8.0.tar.gz        # -> betterspice-flake-0.8.0/
+cd betterspice-flake-0.8.0
 
 # once: the vendor model library is not downloadable, add its zip to the Nix store (only betterspice-full needs it)
 nix-store --add-fixed sha256 /path/to/BetterSPICE-0.2.1-Model-Library.zip
@@ -53,7 +53,7 @@ not signed):
 zstd -dc betterspice-full-closure-x86_64-linux.nar.zst | sudo nix-store --import
 # (no zstd: nix-shell -p zstd --run 'zstd -dc betterspice-full-closure-x86_64-linux.nar.zst' | sudo nix-store --import)
 
-nix profile install "$(grep betterspice-full BetterSPICE-0.7.1-NixOS-STORE-PATHS.txt)"
+nix profile install "$(grep betterspice-full BetterSPICE-0.8.0-NixOS-STORE-PATHS.txt)"
 ```
 
 With the closure imported, `nix run .#betterspice-full` / `nix profile install .#betterspice-full` from the unchanged
@@ -113,7 +113,7 @@ in {
 
 # or without flakes
 { pkgs, ... }: {
-  home.packages = [ (import /home/you/betterspice-flake-0.7.1 { inherit pkgs; }).betterspice-full ];
+  home.packages = [ (import /home/you/betterspice-flake-0.8.0 { inherit pkgs; }).betterspice-full ];
 }
 ```
 

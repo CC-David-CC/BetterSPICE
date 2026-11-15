@@ -122,13 +122,13 @@ footer { border-top: 1px solid var(--rule); margin-top: 40px; padding: 22px 0 40
 <section id="new">
   <h2>What's new in {{V}} (beta)</h2>
   <ul>
-    <li><b>Datasheet curves and parameters</b>: a curve editor for values that are a curve (capacitance against bias, inductance against current, battery voltage against charge, LED I-V, comparator delay, reference against temperature, INL), and many more datasheet numbers on passives, sources, semiconductors, references, op-amps, comparators, regulators, logic, timers, controllers, converters and solar cells. All are off until set, so existing circuits give the same numbers.</li>
-    <li><b>Power flags with a voltage are sources</b>: Rail +5V, +3.3V, +12V, -12V and -5V.</li>
-    <li><b>Real fuses</b>: datasheet time-current families, a visible pop, Replace fuse and Reset breaker, and a resettable PPTC checked against its datasheet.</li>
-    <li><b>Probes with names of your own</b>, with one colour kept in every view.</li>
-    <li><b>Smoother live editing</b>: dragged sliders ramp in run time, and a capacitor keeps its voltage and an inductor its current when you change its value while it runs.</li>
-    <li><b>The editor follows your hand</b>: paste, duplicate and placing centre on the pointer, and a drawn wire goes where it is drawn.</li>
-    <li><b>715 examples</b>, 161 of them redrawn with clean layouts (the same netlists and results).</li>
+    <li><b>The beta test suite</b>: 438 accuracy circuits (259 new), every example that can be compared with ngspice, about 6,350 checks of the live view against Simulate, a real-app UI suite, edge cases and fuzzers. A part ngspice cannot simulate is checked against a closed form or a datasheet instead.</li>
+    <li><b>Digits</b>: the readouts show 3 to 9 significant digits in the Analysis and every scope, and an axis never repeats one label.</li>
+    <li><b>The voltage divider solves for any value</b>, with current, power, output resistance, the nearest E24 and E96 values and a load.</li>
+    <li><b>Part values that act</b>: capacitor DC bias, inductor saturation, relay operate and release times, CD4000 and 74LS levels, OTA, LDR, CAN, RS-485, power MOSFET Rds(on), IGBT Cres and self-heating with thermal capacitance.</li>
+    <li><b>Vendor models</b>: several vendor libraries in one circuit, the operating point of TI's OPA2990 family, the UC3843 examples live on fitted stand-ins, and a memory warning and limit for big vendor runs.</li>
+    <li><b>Safe for scripts</b>: memory and time budgets on the command line and MCP, and parallel edits of one file keep every edit.</li>
+    <li><b>Fixes</b> from the beta test: KiCad and EasyEDA resistor values in ohms, the live step after an edit, slider ranges that stay with their part, a window minimum of 1024 x 640.</li>
   </ul>
   <p>Everything older is in the What's new list of the project README, and in the app after an update.</p>
   <h3>Known limits of this beta</h3>
