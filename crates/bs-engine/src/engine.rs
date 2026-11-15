@@ -1943,10 +1943,11 @@ impl Engine {
                 self.order1 = true;
                 self.npts = 0;
                 hn = hn.min(h.max(EVENT_TOL));
+                // at most a tenth of the way to the next breakpoint, at least EVENT_TOL (or the gap): with no breakpoint
+                // ahead (the live view has no stop time) the floor holds the same, as Simulate's far stop breakpoint gives
+                // it (LV-ID2 mcu-can-two-nodes: a restart from a 0.5 ns step went on at 0.5 ns live, 1 ns in Simulate)
                 let nb = self.next_breakpoint();
-                if nb.is_finite() {
-                    hn = hn.min(0.1 * (nb - self.t)).max(EVENT_TOL.min(nb - self.t));
-                }
+                hn = hn.min(0.1 * (nb - self.t)).max(EVENT_TOL.min(nb - self.t));
             }
             hn = hn.min(ms);
             self.h = hn.max(self.delmin);
