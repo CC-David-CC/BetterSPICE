@@ -12,6 +12,10 @@ USAGE
   bspice op <file.bsc>                      DC operating point (JSON)
   bspice tran <file.bsc> [--stop 10m] [--max-step 1u] [--method trap|gear|be] [--predictor] [--out csv|json|<path.csv|.json>]
                                              --predictor: Newton predictor, faster, results differ slightly from the exact run
+                                             [--probes V(OUT),I(L1)] keep only these signals (every step of them)
+                                             [--max-memory 8G] memory limit (default 80 % of the free memory): a run
+                                             estimated over it is refused, one that grows past it is stopped
+                                             [--timeout 600] stop the run after this many seconds
   bspice ac <file.bsc> [--source V1] [--fstart 1] [--fstop 1meg] [--ppd 20] [--out ...]
   bspice dc <file.bsc> --source V1 --start 0 --stop 5 [--step 0.05] [--out ...]
   bspice noise <file.bsc> --output OUT [--source V1] [--fstart 1] [--fstop 1meg] [--ppd 20] [--out ...]
@@ -24,7 +28,8 @@ USAGE
                                              phase margin, gain margin
   bspice render <file.bsc> --png <out.png> [--scale 20]
   bspice export-spice <file.bsc> [-o out.cir]   ngspice netlist of the circuit
-  bspice ngspice <netlist.cir> [--analysis \".tran 1u 1m\"] [--out csv|json|<path>]
+  bspice ngspice <netlist.cir> [--analysis \".tran 1u 1m\"] [--out csv|json|<path>] [--timeout 600]
+                                             --timeout: seconds before ngspice is stopped (default 600, 0 = none)
   bspice verify <dir|file.bsc> [--html verification/report.html] [--json out.json] [--failures] [--all] [--grid union|ngspice]
                                              engine vs ngspice (exit 1 on any FAIL); --all also runs
                                              circuits without a .verify.json (auto spec, e.g. examples/),
@@ -99,7 +104,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
     Some(match cmd {
         "validate" | "verify-status" | "mcp" => &[],
         "op" => &["reltol", "rescue", "out", "o"],
-        "tran" => &["stop", "tstop", "max-step", "maxstep", "step", "method", "probes", "reltol", "rescue", "predictor", "out", "o"],
+        "tran" => &["stop", "tstop", "max-step", "maxstep", "step", "method", "probes", "reltol", "rescue", "predictor", "max-memory", "timeout", "out", "o"],
         "ac" => &["reltol", "rescue", "source", "src", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
         "dc" => &["reltol", "rescue", "source", "src", "start", "stop", "step", "out", "o"],
         "noise" => &["reltol", "rescue", "source", "src", "output", "node", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
@@ -107,7 +112,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "loopgain" => &["reltol", "rescue", "at", "break", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
         "render" => &["png", "o", "out", "scale"],
         "export-spice" => &["o", "out"],
-        "ngspice" => &["analysis", "a", "out", "o"],
+        "ngspice" => &["analysis", "a", "out", "o", "timeout"],
         "verify" => &["all", "grid", "failures", "html", "json", "no-cache", "cache"],
         "verify-vendor" => &["models", "html"],
         "verify-approx" => &["models", "json"],
@@ -378,7 +383,7 @@ fn cmd_validate(args: &Args) -> ExitCode {
 fn sim_params(cmd: &str, a: &Args) -> Value {
     let mut m = serde_json::Map::new();
     let pairs: &[(&str, &[&str])] = match cmd {
-        "tran" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("stop", &["stop", "tstop"]), ("maxStep", &["max-step", "maxstep", "step"]), ("method", &["method"])],
+        "tran" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("stop", &["stop", "tstop"]), ("maxStep", &["max-step", "maxstep", "step"]), ("method", &["method"]), ("maxMemory", &["max-memory"]), ("timeout", &["timeout"])],
         "ac" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("fStart", &["fstart", "f-start"]), ("fStop", &["fstop", "f-stop"]), ("ptsPerDec", &["ppd", "pts-per-dec", "points"])],
         "dc" => &[("reltol", &["reltol"]), ("rescue", &["rescue"]), ("source", &["source", "src"]), ("start", &["start"]), ("stop", &["stop"]), ("step", &["step"])],
         "op" => &[("reltol", &["reltol"]), ("rescue", &["rescue"])],
@@ -428,7 +433,11 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
             }
         };
     }
-    match bs_cli::sim::simulate_path(Path::new(file), cmd, &sim_params(cmd, args)) {
+    // a transient keeps every step: one that will not fit in memory is refused before it starts (D03)
+    let run = || bs_cli::sim::simulate_path(Path::new(file), cmd, &sim_params(cmd, args));
+    let csv = args.opt(&["out", "o"]).is_some_and(|o| o == "csv" || o.to_ascii_lowercase().ends_with(".csv"));
+    let factor = if csv { bs_cli::sim::budget::CLI_CSV_FACTOR } else { bs_cli::sim::budget::CLI_FACTOR };
+    match bs_cli::sim::budget::budgeted(factor, run) {
         Ok(v) => {
             for d in v.get("diags").and_then(|d| d.as_array()).into_iter().flatten() {
                 eprintln!("{d}");
@@ -589,7 +598,33 @@ fn cmd_ngspice(args: &Args) -> ExitCode {
     }
     // the deck the user named on the command line: its .control blocks and .include cards are what they asked for
     bs_ngspice::allow_deck_scripts(true);
-    match bs_cli::ngspice::run_ngspice(&text, card) {
+    // D34: an endless `.control` loop (or a run that never ends) ran until the process was killed. ngspice runs the
+    // script while it loads the deck and never looks at a stop flag there, so the watchdog ends the process itself.
+    let secs = match args.opt(&["timeout"]).map(|t| bs_cli::sim::parse_si(t.trim().trim_end_matches('s'))) {
+        None => 600.0,
+        Some(Some(t)) if t >= 0.0 && t.is_finite() => t,
+        Some(_) => return usage_err("--timeout needs a number of seconds (0 = no limit)"),
+    };
+    let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+    if secs > 0.0 {
+        let shown = file.to_string();
+        std::thread::spawn(move || {
+            if let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = done_rx.recv_timeout(std::time::Duration::from_secs_f64(secs)) {
+                print_diags(
+                    Some(shown.as_str()),
+                    &[DiagJson::error(
+                        "E_TIMEOUT",
+                        format!("ngspice did not finish within {secs:.0} s (--timeout), so it was stopped. An endless loop in a .control block, or a run far longer than expected, does this."),
+                        "Check the .control script for a loop that never ends, or give the run longer with --timeout <seconds> (0 = no limit).",
+                    )],
+                );
+                std::process::exit(1);
+            }
+        });
+    }
+    let result = bs_cli::ngspice::run_ngspice(&text, card);
+    drop(done_tx);
+    match result {
         Ok(w) => {
             for l in &w.warnings {
                 eprintln!("ngspice warning: {l}");

@@ -46,6 +46,27 @@ pub(crate) fn resolve_part(p: &bs_engine::Part, base_dir: &Path, cat: &mut Optio
     resolve(p, base_dir, cat)
 }
 
+/// The vendor parts whose own model file (`p.lib`, written by hand or picked from disk) is not on this computer, as
+/// E_MODEL errors that name the file and where it was looked for. Parts from the Model library (`libSource`, `modelId`)
+/// are left out: on a computer without the library they run with their fitted models. Used by validate (it only
+/// warned "runs in Simulate", D05) and before an accurate run, which otherwise prepared and retried a whole board first.
+pub fn missing_model_files(c: &Circuit, base_dir: &Path) -> Vec<Diag> {
+    let mut cat: Option<Option<Catalog>> = None;
+    let mut out = Vec::new();
+    for p in &c.parts {
+        if !has_vendor_model(p) || edited_text(p).is_some() || p.p.contains_key("libSource") || !p.p.get("lib").is_some_and(|v| v.as_str().is_some_and(|s| !s.trim().is_empty())) {
+            continue;
+        }
+        let model = p.p.get("model").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if let Err(d) = resolve_vendor(p, base_dir, &mut cat, model) {
+            if d.message.contains("was not found") {
+                out.push(d.with_at(p.pins.first().copied()));
+            }
+        }
+    }
+    out
+}
+
 /// Resolve `(file, model name)` of a part.
 fn resolve(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog>>) -> Result<(PathBuf, String), Diag> {
     let model = p.p.get("model").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -980,6 +1001,13 @@ pub fn estimated_points(card: &str) -> f64 {
 pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value, base_dir: &Path) -> Result<serde_json::Value, Vec<Diag>> {
     // step 1 of the preparation the app shows (bs_ngspice::prep); cleared when the run ends
     let _prep = bs_ngspice::prep::Guard::start();
+    // a model file that is not there fails at once, before the deck is prepared and retried (D05)
+    if let Ok(c) = bs_engine::load(json) {
+        let missing = missing_model_files(&c, base_dir);
+        if !missing.is_empty() {
+            return Err(missing);
+        }
+    }
     if !matches!(analysis.to_ascii_lowercase().as_str(), "tran" | "transient") {
         return simulate_accurate_run(json, analysis, params, base_dir);
     }

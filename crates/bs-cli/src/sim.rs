@@ -36,7 +36,43 @@ pub fn validate(json: &str) -> Vec<DiagJson> {
             "Fix the JSON syntax at that line and column, or re-save the file from BetterSPICE.",
         )];
     }
+    let d = format_diags(json);
+    if !d.is_empty() {
+        return d;
+    }
     imp::validate(json)
+}
+
+/// The checks the app makes when it opens a file (ui/src/editor/docops.ts `normalizeDoc`) that the engine's loader
+/// does not (D31): the format version is the number 1, and every part has an id, used once. Without them validate
+/// passed a file the app refuses to open. Empty when the text is not a JSON object (other checks report that).
+pub fn format_diags(json: &str) -> Vec<DiagJson> {
+    let json = json.strip_prefix('\u{feff}').unwrap_or(json);
+    let Ok(Value::Object(o)) = serde_json::from_str::<Value>(json) else { return Vec::new() };
+    let mut out = Vec::new();
+    match o.get("bsc") {
+        Some(v) if v.as_f64() == Some(1.0) => {}
+        v => out.push(DiagJson::error(
+            "E_PARSE",
+            match v {
+                None => "Unsupported .bsc file: the \"bsc\" format version is missing, expected 1.".to_string(),
+                Some(v) => format!("Unsupported .bsc version: \"bsc\" is {}, expected 1.", crate::mcp::clip_text(&v.to_string(), 40)),
+            },
+            "Set \"bsc\": 1 at the top of the file (the only format version), or re-save the file from BetterSPICE.",
+        )),
+    }
+    let mut seen = std::collections::HashSet::new();
+    for (i, p) in o.get("parts").and_then(|p| p.as_array()).into_iter().flatten().enumerate() {
+        match p.get("id").and_then(|v| v.as_str()) {
+            Some(id) if !id.is_empty() => {
+                if !seen.insert(id.to_string()) {
+                    out.push(DiagJson::error("E_PARSE", format!("Part id {} is used twice.", crate::mcp::clip_text(id, 60)), "Give every part its own id (R1, R2, ...)."));
+                }
+            }
+            _ => out.push(DiagJson::error("E_PARSE", format!("parts[{i}] has no \"id\"."), "Give every part a unique id, a string such as R1 or C2.")),
+        }
+    }
+    out
 }
 
 /// Run an analysis. `analysis` is one of `op`, `tran`, `ac`, `dc` (alias `dc_sweep`).
@@ -60,7 +96,7 @@ pub fn validate_path(path: &std::path::Path) -> Vec<DiagJson> {
             #[cfg(feature = "engine")]
             {
                 match imp::load_in(&t, &base_of(path)) {
-                    Ok(c) => imp::conv(bs_engine::validate(&c)),
+                    Ok(c) => imp::conv(imp::validate_files(&c, &base_of(path))),
                     Err(d) => d,
                 }
             }
@@ -99,7 +135,7 @@ pub fn validate_in(json: &str, path: Option<&std::path::Path>) -> Vec<DiagJson> 
         if let Some(base) = path.and_then(|p| p.parent()) {
             if serde_json::from_str::<Value>(json).is_ok() {
                 return match imp::load_in(json, base) {
-                    Ok(c) => imp::conv(bs_engine::validate(&c)),
+                    Ok(c) => imp::conv(imp::validate_files(&c, base)),
                     Err(d) => d,
                 };
             }
@@ -146,6 +182,11 @@ fn base_of(path: &std::path::Path) -> std::path::PathBuf {
 /// `simulate` for a file on disk (child sheets resolved).
 pub fn simulate_path(path: &std::path::Path, analysis: &str, params: &Value) -> Result<Value, Vec<DiagJson>> {
     let t = read_file(path)?;
+    // a file the app would not open does not run here either (D31)
+    let d = format_diags(&t);
+    if !d.is_empty() {
+        return Err(d);
+    }
     #[cfg(feature = "engine")]
     {
         let c = imp::load_in(&t, &base_of(path))?;
@@ -280,6 +321,19 @@ mod imp {
             .collect()
     }
 
+    /// `bs_engine::validate`, plus the vendor model files that are not on this computer as errors (D05: validate only
+    /// warned "runs in Simulate", and the run then failed late). The "accurate-only" warning of such a part goes.
+    pub fn validate_files(c: &e::Circuit, base: &std::path::Path) -> Vec<e::Diag> {
+        let mut d = e::validate(c);
+        let missing = crate::models_cmd::bs_models::accurate::missing_model_files(c, base);
+        if !missing.is_empty() {
+            let gone: Vec<&String> = missing.iter().flat_map(|m| m.parts.iter()).collect();
+            d.retain(|x| !(x.code == e::codes::E_MODEL && x.severity == e::Severity::Warning && x.parts.iter().any(|p| gone.contains(&p))));
+            d.extend(missing);
+        }
+        d
+    }
+
     pub fn validate(json: &str) -> Vec<DiagJson> {
         match e::parse(json) {
             Err(d) => conv(d),
@@ -387,11 +441,14 @@ mod imp {
                     bad("stop", "transient", "Pass a stop time (for example --stop 10m) or set sim.simulate.stop in the .bsc file.")
                 })?;
                 // no step in the call or the file: the app's Auto maximum step, from the circuit (bs_engine::autostep)
-                let max_step = num_strict(params, &["maxStep", "max_step", "tstep"], "transient")?.or(sim.max_step).unwrap_or_else(|| e::autostep::default_max_step(&c, stop));
+                // (once: on a 40,000-part board the Auto step takes seconds; its reason goes into a refusal, D03)
+                let typed = num_strict(params, &["maxStep", "max_step", "tstep"], "transient")?.or(sim.max_step);
+                let auto = if typed.is_none() { e::autostep::auto_max_step(&c, stop).filter(|a| a.value > 0.0 && a.value.is_finite()) } else { None };
+                let max_step = typed.unwrap_or_else(|| auto.as_ref().map(|a| a.value).unwrap_or(stop / e::autostep::PTS_PER_RUN));
                 if !(stop > 0.0 && stop.is_finite()) || !(max_step > 0.0 && max_step.is_finite()) {
                     return Err(vec![DiagJson::error(
                         "E_PARAM",
-                        format!("Transient stop ({stop} s) and max step ({max_step} s) must both be positive and finite."),
+                        format!("Transient stop ({}) and max step ({}) must both be positive and finite.", e::diag::eng(stop, "s"), e::diag::eng(max_step, "s")),
                         "Use a positive stop time and max step, for example stop 10m, max step 1u.",
                     )]);
                 }
@@ -401,6 +458,24 @@ mod imp {
                     o.method = e::analysis::Method::from_setup(m).ok_or_else(|| {
                         vec![DiagJson::error("E_PARAM", format!("The integration method `{m}` is not one of trap, gear, be."), "Use method trap, gear (second-order Gear) or be (backward Euler).")]
                     })?;
+                }
+                // the CLI and MCP paths (D03): an estimate before the run, a refusal that names the options, and a
+                // memory watchdog during it. The desktop app has its own notice before a big run and does not come here.
+                if super::budget::active() {
+                    let keep = super::budget::keep_mask(&c, params)?;
+                    // the Auto step's reason when the call and the file give none (the step the refusal is about)
+                    let why = auto.map(|a| a.reason);
+                    super::budget::check_tran(&c, stop, max_step, keep.as_deref(), params, why.as_deref())?;
+                    let mut r = super::budget::watch(params, || e::analysis::tran_keep(&c, stop, max_step, &o, keep.as_deref())).map_err(conv)?;
+                    if let Some(k) = &keep {
+                        // the signals left out of `--probes` were not recorded: they are not in the result either
+                        let mut i = 0;
+                        r.series.retain(|_| {
+                            i += 1;
+                            k.get(i - 1).copied().unwrap_or(false)
+                        });
+                    }
+                    return ser_waves(r, "tran");
                 }
                 let r = e::analysis::tran_with(&c, stop, max_step, &o).map_err(conv)?;
                 ser_waves(r, "tran")
@@ -426,7 +501,7 @@ mod imp {
                 if !(f_start > 0.0 && f_stop > f_start && f_stop.is_finite()) {
                     return Err(vec![DiagJson::error(
                         "E_PARAM",
-                        format!("AC sweep needs 0 < fStart < fStop (both finite), got fStart {f_start} Hz, fStop {f_stop} Hz."),
+                        format!("AC sweep needs 0 < fStart < fStop (both finite), got fStart {}, fStop {}.", e::diag::eng(f_start, "Hz"), e::diag::eng(f_stop, "Hz")),
                         "Use for example --fstart 1 --fstop 1meg.",
                     )]);
                 }
@@ -476,7 +551,7 @@ mod imp {
                 if !(f_start > 0.0 && f_stop > f_start && f_stop.is_finite()) {
                     return Err(vec![DiagJson::error(
                         "E_PARAM",
-                        format!("A noise sweep needs 0 < fStart < fStop (both finite), got fStart {f_start} Hz, fStop {f_stop} Hz."),
+                        format!("A noise sweep needs 0 < fStart < fStop (both finite), got fStart {}, fStop {}.", e::diag::eng(f_start, "Hz"), e::diag::eng(f_stop, "Hz")),
                         "Use for example --fstart 1 --fstop 1meg.",
                     )]);
                 }
@@ -518,7 +593,7 @@ mod imp {
                 let r = e::loopgain::loopgain(&c, &at, f_start, f_stop, ppd.min(u32::MAX as f64) as u32, &o).map_err(conv)?;
                 ser(&r, "loopgain")
             }
-            other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{other}`."), "Use one of: op, tran, ac, dc, noise, pz, loopgain.")]),
+            other => Err(vec![DiagJson::error("E_PARAM", format!("Unknown analysis `{}`.", crate::mcp::clip_text(other, 80)), "Use one of: op, tran, ac, dc, noise, pz, loopgain.")]),
         }
     }
 }
@@ -538,6 +613,63 @@ mod imp {
     }
     pub fn simulate(_json: &str, _analysis: &str, _params: &Value) -> Result<Value, Vec<DiagJson>> {
         Err(vec![missing()])
+    }
+}
+
+#[cfg(test)]
+mod beta_f1 {
+    use serde_json::json;
+
+    /// D31: the format version and part ids are checked as the app's normalizeDoc does.
+    #[test]
+    fn files_the_app_refuses_are_refused() {
+        let ok = r#"{"bsc":1,"parts":[{"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":1}}]}"#;
+        assert!(super::format_diags(ok).is_empty());
+        for (bad, what) in [
+            (r#"{"bsc":99,"parts":[]}"#, "is 99"),
+            (r#"{"bsc":0,"parts":[]}"#, "is 0"),
+            (r#"{"parts":[]}"#, "missing"),
+            (r#"{"bsc":"1","parts":[]}"#, "\"1\""),
+            (r#"{"bsc":1,"parts":[{"type":"res","pins":[]}]}"#, "parts[0] has no"),
+            (r#"{"bsc":1,"parts":[{"id":"R1","type":"res","pins":[]},{"id":"R1","type":"res","pins":[]}]}"#, "used twice"),
+        ] {
+            let d = super::format_diags(bad);
+            assert!(d.iter().any(|x| x.code == "E_PARSE" && x.message.contains(what)), "{bad}: {d:?}");
+        }
+    }
+
+    const RC: &str = include_str!("../tests/fixtures/rc.bsc");
+
+    /// D03: over the limit, a transient is refused before it starts with the limit and the ways out; under it, the
+    /// run is the plain run; `--probes` keeps only the signals named, at every step.
+    #[test]
+    fn a_transient_over_the_memory_limit_is_refused_with_the_options() {
+        let p = json!({"stop": "10m", "maxStep": "1n", "maxMemory": "100meg"});
+        let e = super::budget::budgeted(11.0, || super::simulate(RC, "tran", &p)).unwrap_err();
+        assert!(e[0].code == "E_MEMORY" && e[0].message.contains("--max-memory") && e[0].fix.contains("--max-step") && e[0].fix.contains("--probes"), "{e:?}");
+        let small = json!({"stop": "1m", "maxStep": "10u"});
+        let a = super::budget::budgeted(11.0, || super::simulate(RC, "tran", &small)).unwrap();
+        let b = super::simulate(RC, "tran", &small).unwrap();
+        assert_eq!(a, b, "a run within the limit is the plain run");
+        // the same run without the budget (the desktop app) is not refused
+        assert!(super::simulate(RC, "tran", &json!({"stop": "1m", "maxStep": "10n", "maxMemory": "1k"})).is_ok());
+        let names: Vec<String> = b["series"].as_array().unwrap().iter().map(|s| s["name"].as_str().unwrap().to_string()).collect();
+        let keep = json!({"stop": "1m", "maxStep": "10u", "probes": [names[0].clone()]});
+        let k = super::budget::budgeted(11.0, || super::simulate(RC, "tran", &keep)).unwrap();
+        assert_eq!(k["series"].as_array().unwrap().len(), 1);
+        assert_eq!(k["series"][0], b["series"][0], "every step of the kept signal");
+        let e = super::budget::budgeted(11.0, || super::simulate(RC, "tran", &json!({"stop": "1m", "probes": ["V(NOPE)"]}))).unwrap_err();
+        assert!(e[0].message.contains("NOPE"), "{e:?}");
+    }
+
+    /// D03: --timeout stops a run that goes on too long and says so.
+    #[test]
+    fn a_transient_past_its_timeout_is_stopped_with_the_reason() {
+        let p = json!({"stop": "2", "maxStep": "1u", "timeout": 0.3, "maxMemory": "1T"});
+        let t0 = std::time::Instant::now();
+        let e = super::budget::budgeted(11.0, || super::simulate(RC, "tran", &p)).unwrap_err();
+        assert!(t0.elapsed().as_secs_f64() < 10.0);
+        assert!(e[0].code == "E_TIMEOUT" && e[0].message.contains("--timeout"), "{e:?}");
     }
 }
 
@@ -640,5 +772,297 @@ pub fn export_spice(json: &str) -> Result<String, Vec<DiagJson>> {
             "export-spice needs bs_engine::export::to_spice, which this build does not include (cargo feature `spice-export` of bs-cli is off).",
             "Rebuild with `cargo build -p bs-cli --features spice-export` once the engine's SPICE exporter is merged.",
         )])
+    }
+}
+
+/// The memory and time budget of a transient on the CLI and MCP paths (D03). Before, a long run kept every step until
+/// the computer ran out of memory (5 GB in 45 s for a 1 MHz sine over 10 s, 15.9 GB for a 1 s buck run). Every step is
+/// still kept (owner rule: a run never thins unless the user asks): a run that will not fit is refused before it starts
+/// with what it needs and the ways out, and a run that grows past the limit anyway (more short steps than the estimate)
+/// is stopped with the same advice. The desktop app asks the user instead (its pre-run notice) and does not use this.
+pub mod budget {
+    use crate::diag::DiagJson;
+    use serde_json::Value;
+    use std::cell::Cell;
+
+    thread_local! {
+        /// Bytes of memory a run holds per byte of its result on this path (0: no budget, the desktop app).
+        static FACTOR: Cell<f64> = const { Cell::new(0.0) };
+        /// Set by the watchdog when it stopped the run: (why, the advice).
+        static STOPPED: std::cell::RefCell<Option<(String, String)>> = const { std::cell::RefCell::new(None) };
+    }
+
+    /// The CLI's `tran` with `--out x.csv`: the run's columns, their JSON copy and the CSV text. Measured: 861 MB peak
+    /// for a 120 MB result (2.5e6 points of 6 columns).
+    pub const CLI_CSV_FACTOR: f64 = 7.5;
+    /// The CLI's `tran` with JSON out (the default): 1294 MB peak for the same 120 MB result.
+    pub const CLI_FACTOR: f64 = 11.0;
+    /// The MCP and `bspice app` path (the columns go to a store, bs_cols): the run, the store, a waveform answer.
+    pub const MCP_FACTOR: f64 = 3.0;
+
+    /// Run `f` (one simulate call) with the budget on: `factor` bytes of memory per byte of result.
+    pub fn budgeted<T>(factor: f64, f: impl FnOnce() -> T) -> T {
+        struct Reset(f64);
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                FACTOR.with(|c| c.set(self.0));
+            }
+        }
+        let _r = Reset(FACTOR.with(|c| c.replace(factor)));
+        f()
+    }
+
+    pub fn active() -> bool {
+        FACTOR.with(|c| c.get()) > 0.0
+    }
+
+    /// Memory the system can give now (bytes); None where unknown.
+    pub fn available_memory() -> Option<u64> {
+        sys::available()
+    }
+
+    /// Memory this process holds now (bytes); None where unknown.
+    pub fn process_memory() -> Option<u64> {
+        sys::process()
+    }
+
+    /// "2.7 GB", "240 MB", "12 kB".
+    pub fn bytes(b: f64) -> String {
+        if b >= 1e9 {
+            format!("{:.1} GB", b / 1e9)
+        } else if b >= 1e6 {
+            format!("{:.0} MB", b / 1e6)
+        } else {
+            format!("{:.0} kB", (b / 1e3).max(1.0))
+        }
+    }
+
+    fn size(v: &Value) -> Option<f64> {
+        match v {
+            Value::Number(n) => Some(n.as_f64().unwrap_or(f64::NAN)),
+            Value::String(s) => Some(super::parse_si(s.trim().trim_end_matches(['B', 'b'])).unwrap_or(f64::NAN)),
+            Value::Null => None,
+            _ => Some(f64::NAN),
+        }
+    }
+
+    /// The memory limit of a run: `maxMemory` (`--max-memory 8G`), else `BSPICE_MAX_MEMORY`, else 80 % of the memory
+    /// free now (8 GB where that is unknown). (limit in bytes, where it came from)
+    pub fn limit(params: &Value) -> Result<(f64, &'static str), Vec<DiagJson>> {
+        if let Some(v) = params.get("maxMemory").or_else(|| params.get("max_memory")).and_then(size) {
+            if !(v > 0.0 && v.is_finite()) {
+                return Err(vec![DiagJson::error("E_PARAM", "maxMemory must be a positive size in bytes.", "Use for example --max-memory 8G (8 GB) or --max-memory 500meg.")]);
+            }
+            return Ok((v, "--max-memory"));
+        }
+        if let Some(v) = std::env::var("BSPICE_MAX_MEMORY").ok().and_then(|s| size(&Value::String(s))).filter(|v| *v > 0.0 && v.is_finite()) {
+            return Ok((v, "BSPICE_MAX_MEMORY"));
+        }
+        Ok(match available_memory() {
+            Some(a) => (a as f64 * 0.8, "80 % of the memory free now"),
+            None => (8e9, "the default"),
+        })
+    }
+
+    fn advice(limit_from: &str) -> String {
+        let raise = if limit_from == "--max-memory" { "a larger --max-memory" } else { "--max-memory to change the limit (for example --max-memory 16G)" };
+        format!(
+            "Raise the maximum step (--max-step) or shorten the stop time (--stop), keep only the signals you need with --probes V(OUT),I(L1) (every step of those is kept), or use {raise}. The run keeps every step: nothing is thinned."
+        )
+    }
+
+    #[cfg(feature = "engine")]
+    /// `--probes V(OUT),I(L1)` (or `probes` as an array) as a mask over the transient's series; None to keep all.
+    pub fn keep_mask(c: &bs_engine::Circuit, params: &Value) -> Result<Option<Vec<bool>>, Vec<DiagJson>> {
+        let want: Vec<String> = match params.get("probes") {
+            Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+            Some(Value::String(s)) => s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect(),
+            _ => return Ok(None),
+        };
+        if want.is_empty() {
+            return Ok(None);
+        }
+        let names = bs_engine::analysis::series_names(c);
+        let low: Vec<String> = names.iter().map(|n| n.to_ascii_lowercase()).collect();
+        let mut mask = vec![false; names.len()];
+        for w in &want {
+            let l = w.to_ascii_lowercase();
+            let l = if l.contains('(') { l } else { format!("v({l})") };
+            match low.iter().position(|n| *n == l) {
+                Some(k) => mask[k] = true,
+                None => {
+                    let some: Vec<&str> = names.iter().take(8).map(|s| s.as_str()).collect();
+                    return Err(vec![DiagJson::error(
+                        "E_PARAM",
+                        format!("--probes names `{}`, which is not a signal of this circuit.", crate::mcp::clip_text(w, 60)),
+                        format!("Use the signal names of the result, for example {}.", some.join(", ")),
+                    )]);
+                }
+            }
+        }
+        Ok(Some(mask))
+    }
+
+    #[cfg(feature = "engine")]
+    /// The estimate before a transient: the points it keeps (the stop time over the smallest step any part or the maximum
+    /// step allows, as the engine sizes its recording) times the signals and the time axis times 8 bytes, times this
+    /// path's factor.
+    pub fn check_tran(c: &bs_engine::Circuit, stop: f64, max_step: f64, keep: Option<&[bool]>, params: &Value, auto: Option<&str>) -> Result<(), Vec<DiagJson>> {
+        let factor = FACTOR.with(|f| f.get());
+        let (limit, from) = limit(params)?;
+        let series = keep.map(|k| k.iter().filter(|b| **b).count()).unwrap_or_else(|| bs_engine::analysis::series_names(c).len());
+        let result_of = |floor: f64| ((stop / floor).ceil() * 1.05 + 1024.0) * (series + 1) as f64 * 8.0;
+        // the maximum step alone gives a lower bound; the parts' own limits (a sine's 20 steps a cycle) only add points
+        let mut floor = max_step;
+        if result_of(floor) * factor <= limit {
+            if let Ok(e) = bs_engine::engine::Engine::new(c) {
+                floor = floor.min(e.device_max_step().0);
+            }
+        }
+        let result = result_of(floor);
+        let need = result * factor;
+        if need <= limit {
+            return Ok(());
+        }
+        let pts = (stop / floor).ceil() * 1.05;
+        let free = available_memory().map(|a| format!(", {} is free now", bytes(a as f64))).unwrap_or_default();
+        let step = match auto {
+            Some(r) => format!(" The maximum step is {} (Auto: {r}).", bs_engine::diag::eng(max_step, "s")),
+            None => format!(" The step is {} at most.", bs_engine::diag::eng(floor, "s")),
+        };
+        Err(vec![DiagJson::error(
+            "E_MEMORY",
+            format!(
+                "This transient keeps about {pts:.2e} points of {series} signals ({} of results, about {} of memory while it runs{free}). The limit is {} ({from}).{step}",
+                bytes(result),
+                bytes(need),
+                bytes(limit)
+            ),
+            advice(from),
+        )])
+    }
+
+    #[cfg(feature = "engine")]
+    /// Run `f` (the transient) under the watchdog: it stops the run when the process holds more memory than the limit,
+    /// or after `timeout` seconds when one is given, and the error says why.
+    pub fn watch<T>(params: &Value, f: impl FnOnce() -> Result<T, Vec<bs_engine::Diag>>) -> Result<T, Vec<bs_engine::Diag>> {
+        let (limit, from) = limit(params).unwrap_or((f64::INFINITY, ""));
+        let timeout = match params.get("timeout") {
+            Some(Value::Number(n)) => n.as_f64(),
+            Some(Value::String(s)) => super::parse_si(s.trim().trim_end_matches('s')),
+            _ => None,
+        }
+        .filter(|t| *t > 0.0 && t.is_finite());
+        let t0 = std::time::Instant::now();
+        let mut last = t0;
+        let from = from.to_string();
+        STOPPED.with(|s| s.borrow_mut().take());
+        let hook = move |frac: f64| -> bool {
+            let now = std::time::Instant::now();
+            if now.duration_since(last).as_millis() < 100 {
+                return false;
+            }
+            last = now;
+            if let Some(t) = timeout {
+                if now.duration_since(t0).as_secs_f64() > t {
+                    let why = format!("The transient was stopped after {t:.0} s (--timeout), {:.0} % of the way to the stop time.", frac * 100.0);
+                    let fix = "Give it longer with a larger --timeout, raise the maximum step (--max-step) or shorten the stop time (--stop).".to_string();
+                    STOPPED.with(|s| *s.borrow_mut() = Some((why, fix)));
+                    return true;
+                }
+            }
+            if let Some(m) = process_memory() {
+                if m as f64 > limit {
+                    let why = format!(
+                        "The transient was stopped {:.0} % of the way to the stop time: it held {} of memory, over the limit of {} ({from}). It takes more short steps than the estimate made before the run.",
+                        frac * 100.0,
+                        bytes(m as f64),
+                        bytes(limit)
+                    );
+                    STOPPED.with(|s| *s.borrow_mut() = Some((why, advice(&from))));
+                    return true;
+                }
+            }
+            false
+        };
+        let r = bs_engine::analysis::run_state::with_hook(hook, f);
+        match STOPPED.with(|s| s.borrow_mut().take()) {
+            Some((why, fix)) if r.is_err() => {
+                let code = if why.contains("--timeout") { "E_TIMEOUT" } else { "E_MEMORY" };
+                Err(vec![bs_engine::Diag::error(code, why, fix)])
+            }
+            _ => r,
+        }
+    }
+
+    #[cfg(windows)]
+    mod sys {
+        #[repr(C)]
+        struct MemoryStatusEx {
+            length: u32,
+            memory_load: u32,
+            total_phys: u64,
+            avail_phys: u64,
+            total_page_file: u64,
+            avail_page_file: u64,
+            total_virtual: u64,
+            avail_virtual: u64,
+            avail_extended_virtual: u64,
+        }
+        #[repr(C)]
+        struct Counters {
+            cb: u32,
+            page_fault_count: u32,
+            peak_working_set: usize,
+            working_set: usize,
+            quota_peak_paged_pool: usize,
+            quota_paged_pool: usize,
+            quota_peak_non_paged_pool: usize,
+            quota_non_paged_pool: usize,
+            pagefile_usage: usize,
+            peak_pagefile_usage: usize,
+        }
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GlobalMemoryStatusEx(buf: *mut MemoryStatusEx) -> i32;
+            fn GetCurrentProcess() -> *mut std::ffi::c_void;
+            fn K32GetProcessMemoryInfo(p: *mut std::ffi::c_void, c: *mut Counters, cb: u32) -> i32;
+        }
+        pub fn available() -> Option<u64> {
+            let mut m = MemoryStatusEx { length: std::mem::size_of::<MemoryStatusEx>() as u32, memory_load: 0, total_phys: 0, avail_phys: 0, total_page_file: 0, avail_page_file: 0, total_virtual: 0, avail_virtual: 0, avail_extended_virtual: 0 };
+            // SAFETY: a MEMORYSTATUSEX of the right size with its length set, as the call requires
+            (unsafe { GlobalMemoryStatusEx(&mut m) } != 0).then_some(m.avail_phys)
+        }
+        pub fn process() -> Option<u64> {
+            let mut c = Counters { cb: std::mem::size_of::<Counters>() as u32, page_fault_count: 0, peak_working_set: 0, working_set: 0, quota_peak_paged_pool: 0, quota_paged_pool: 0, quota_peak_non_paged_pool: 0, quota_non_paged_pool: 0, pagefile_usage: 0, peak_pagefile_usage: 0 };
+            let cb = c.cb;
+            // SAFETY: PROCESS_MEMORY_COUNTERS of the right size, for the current process's pseudo handle
+            (unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, cb) } != 0).then_some(c.working_set.max(c.pagefile_usage) as u64)
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    mod sys {
+        fn field(file: &str, key: &str) -> Option<u64> {
+            let t = std::fs::read_to_string(file).ok()?;
+            let l = t.lines().find(|l| l.starts_with(key))?;
+            l.split_whitespace().nth(1)?.parse::<u64>().ok().map(|kb| kb * 1024)
+        }
+        pub fn available() -> Option<u64> {
+            field("/proc/meminfo", "MemAvailable:")
+        }
+        pub fn process() -> Option<u64> {
+            field("/proc/self/status", "VmRSS:")
+        }
+    }
+
+    #[cfg(not(any(windows, target_os = "linux")))]
+    mod sys {
+        pub fn available() -> Option<u64> {
+            None
+        }
+        pub fn process() -> Option<u64> {
+            None
+        }
     }
 }

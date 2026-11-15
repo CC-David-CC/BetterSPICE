@@ -166,14 +166,24 @@ def d03():
 def d04():
     f = put('lad20k.bsc', ladder(20000))
     r = run(['tran', f, '--stop', '1m', '--out', os.path.join(TMP, 'lad.csv')], timeout=40, max_rss_mb=2000)
-    check('D04-20k-ladder-default-step', r['rc'] == 0 and not r['timeout'] and not r['rss_killed'],
-          f'20,000-section ladder, tran 1 ms at the default step: rc {r["rc"]}, {r["s"]} s, peak {r["peak_mb"]} MB (with --max-step 10u it takes 5 s)', bug='D04')
+    # Phase 3 (F1): the Auto step of this ladder is 20 ns on purpose (the RC of one section, 10 ns, over 20, capped at
+    # 50,000 steps). On the 200-section ladder it is 80 times closer to ngspice than 10 us (0.006 mV against 0.47 mV),
+    # so it is an accuracy choice, not a wrong step. What was the bug: the run went on until killed (4.3 GB, no result).
+    # Right now: a result within the time, or a refusal at once that names the step, its Auto reason and --max-step.
+    said = 'E_MEMORY' in r['out'] + r['err'] and '--max-step' in r['out'] + r['err'] and 'Auto:' in r['out'] + r['err']
+    ok = not r['timeout'] and not r['rss_killed'] and (r['rc'] == 0 or (r['rc'] == 1 and said and r['s'] < 20))
+    check('D04-20k-ladder-default-step', ok,
+          f'20,000-section ladder, tran 1 ms at the default step: rc {r["rc"]}, {r["s"]} s, peak {r["peak_mb"]} MB' + (', refused at once naming the Auto step and --max-step' if said else ''), bug='D04')
 
 
 @case('bugs-long', 'D34-ngspice-command-has-a-timeout')
 def d34():
-    r = run(['ngspice', fixture('loop.cir')], timeout=45)
-    check('D34-ngspice-command-has-a-timeout', not r['timeout'], f'an endless .control loop: rc {r["rc"]}, {r["s"]} s' + (' (no end, killed by the test)' if r['timeout'] else ''), bug='D34')
+    # the fix is a --timeout (default 600 s: a real ngspice run may take minutes). The test gives 20 s and wants the
+    # run ended by bspice itself, with exit 1 and a message that names the limit
+    r = run(['ngspice', fixture('loop.cir'), '--timeout', '20'], timeout=45)
+    said = 'E_TIMEOUT' in r['out'] + r['err'] and '--timeout' in r['out'] + r['err']
+    check('D34-ngspice-command-has-a-timeout', not r['timeout'] and r['rc'] == 1 and said,
+          f'an endless .control loop: rc {r["rc"]}, {r["s"]} s' + (' (no end, killed by the test)' if r['timeout'] else '') + ('' if said else ', no E_TIMEOUT naming --timeout'), bug='D34')
 
 
 # ---------------------------------------------------------------- E02 lone labels

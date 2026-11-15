@@ -65,7 +65,7 @@ pub fn tools() -> Vec<Value> {
         tool(
             "simulate",
             "Run an analysis on the open circuit: op, tran {stop, maxStep}, ac {source, fStart, fStop, ptsPerDec}, dc {source, start, stop, step}, noise {out, source, fStart, fStop, ptsPerDec} (output noise density at the net `out`, input-referred noise, each part's share, rms totals over the sweep), pz {out, source} (poles and zeros of V(out)/source in rad/s with Hz and Q), loopgain {at, fStart, fStop, ptsPerDec} (loop gain T(f) of a feedback loop broken at `at` by double injection: crossover, phase margin, gain margin). Numbers may be SI strings ('10m'). tran {predictor: true}: the Newton predictor (off by default), faster, results differ slightly from the exact run. Returns a summary; use get_waveform / get_measurements for data.",
-            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain"]}, "stop": {}, "maxStep": {}, "predictor": {"type": "boolean", "description": "tran: start each step's Newton solve from a point extrapolated from the last two steps (off by default)"}, "source": {"type": "string"}, "out": {"type": "string", "description": "noise / pz: the output net, e.g. OUT or V(OUT,REF)"}, "at": {"type": "string", "description": "loopgain: the break point in the loop: a 0 V source in series (VINJ), a pin (U1.in-), a net joining two pins, or wire:x,y"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}}),
+            json!({"analysis": {"type": "string", "enum": ["op", "tran", "ac", "dc", "noise", "pz", "loopgain"]}, "stop": {}, "maxStep": {}, "predictor": {"type": "boolean", "description": "tran: start each step's Newton solve from a point extrapolated from the last two steps (off by default)"}, "source": {"type": "string"}, "out": {"type": "string", "description": "noise / pz: the output net, e.g. OUT or V(OUT,REF)"}, "at": {"type": "string", "description": "loopgain: the break point in the loop: a 0 V source in series (VINJ), a pin (U1.in-), a net joining two pins, or wire:x,y"}, "fStart": {}, "fStop": {}, "ptsPerDec": {}, "start": {}, "step": {}, "maxMemory": {"description": "headless tran: the memory limit in bytes ('8G'); default 80 % of the free memory. A run estimated over it is refused, one that grows past it is stopped (every step is kept)"}, "timeout": {"description": "headless tran: stop the run after this many seconds"}, "probes": {"type": "array", "items": {"type": "string"}, "description": "headless tran: keep only these signals (V(OUT), I(L1)), every step of them"}}),
             &["analysis"],
         ),
         tool(
@@ -594,7 +594,9 @@ impl Headless {
                         }
                     }
                 } else {
-                    crate::sim::simulate_in(&d, self.path.as_deref(), &analysis, a).map_err(diags_err)?
+                    // a transient that will not fit in memory is refused before it starts, one that grows past the limit
+                    // is stopped (D03); every step is kept
+                    crate::sim::budget::budgeted(crate::sim::budget::MCP_FACTOR, || crate::sim::simulate_in(&d, self.path.as_deref(), &analysis, a)).map_err(diags_err)?
                 };
                 let cols = scope.take();
                 drop(scope);
@@ -1806,6 +1808,7 @@ fn handle(srv: &mut Session, msg: &Value) -> Option<Value> {
                     }
                     // Tool errors are results with isError so the model sees the message.
                     Err(e) => {
+                        let e = clip_error(&e);
                         let mut text = e.message.clone();
                         if let Some(d) = &e.data {
                             text.push_str(&format!("\n{d}"));
@@ -1820,7 +1823,50 @@ fn handle(srv: &mut Session, msg: &Value) -> Option<Value> {
         _ => Err(hub::RpcError::new(hub::E_METHOD, format!("Method `{method}` is not supported by bspice mcp."))),
     };
     let id = id?; // notifications get no reply
-    Some(hub::rpc_response(&id, result))
+    Some(hub::rpc_response(&id, result.map_err(|e| clip_error(&e))))
+}
+
+/// Longest text an error answer carries in one string (its message, each string of its data).
+pub const ERROR_TEXT_MAX: usize = 1000;
+
+/// `s` cut to about `max` bytes: its start and its end, with how much was left out between them.
+pub fn clip_text(s: &str, max: usize) -> String {
+    if s.len() <= max {
+        return s.to_string();
+    }
+    let cut = |at: usize, fwd: bool| {
+        let mut i = at.min(s.len());
+        while !s.is_char_boundary(i) {
+            if fwd {
+                i += 1
+            } else {
+                i -= 1
+            }
+        }
+        i
+    };
+    let head = cut(max * 2 / 3, false);
+    let tail = cut(s.len() - max / 4, true);
+    format!("{} [... {} characters left out ...] {}", &s[..head], s[head..tail].chars().count(), &s[tail..])
+}
+
+fn clip_value(v: &mut Value) {
+    match v {
+        Value::String(t) if t.len() > ERROR_TEXT_MAX => *t = clip_text(t, ERROR_TEXT_MAX),
+        Value::Array(a) => a.iter_mut().for_each(clip_value),
+        Value::Object(o) => o.values_mut().for_each(clip_value),
+        _ => {}
+    }
+}
+
+/// An error with every long text in it cut short (W4-01 / D52: an argument of 1 MB came back twice, in the message
+/// and in the diagnostics of the data). What the caller sent is not worth echoing past its first words.
+pub fn clip_error(e: &hub::RpcError) -> hub::RpcError {
+    let mut data = e.data.clone();
+    if let Some(d) = data.as_mut() {
+        clip_value(d);
+    }
+    hub::RpcError { code: e.code, message: clip_text(&e.message, ERROR_TEXT_MAX), data }
 }
 
 /// `BSPICE_PORT`, or the default port; a value that is not a port is reported instead of silently ignored.
@@ -2278,6 +2324,19 @@ mod platform_tests {
     }
 
     /// HD-4: get_waveform returns at most maxPoints samples (it returned maxPoints + 1), first and last included.
+    #[test]
+    fn an_error_answer_does_not_echo_a_huge_argument() {
+        // W4-01 / D52: run_analysis with a 1 MB analysis name answered 2,000,346 bytes
+        let mut h = Headless::default();
+        let big = "x".repeat(1_000_000);
+        let e = h.call("run_analysis", &json!({"analysis": big})).unwrap_err();
+        let n = clip_error(&e).to_value().to_string().len();
+        assert!(n < 4096, "{n} bytes");
+        assert_eq!(clip_text("short", 10), "short");
+        let t = clip_text(&"\u{e9}".repeat(5000), 100);
+        assert!(t.len() < 200 && t.contains("left out"), "{t}");
+    }
+
     #[test]
     fn decimate_keeps_to_max_points() {
         let x: Vec<f64> = (0..1011).map(|i| i as f64).collect();

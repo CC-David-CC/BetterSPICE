@@ -767,6 +767,7 @@ fn out_line(s: &str) -> bool {
 }
 
 fn err_out(cmd: &str, e: &RpcError) {
+    let e = &mcp::clip_error(e);
     eprintln!("bspice app {cmd}: {}", e.message);
     eprintln!("{}", json!({"error": e.to_value(), "exit": exit_for(e.code)}));
 }
@@ -792,6 +793,60 @@ fn run_tool(s: &mut Session, tool: &str, args: &Value, output: Option<&str>) -> 
         r["source"] = src.clone();
     }
     Ok(r)
+}
+
+/// D02: several `bspice app --file f ...` runs at once on the same file. Each one reads the file, changes it and writes
+/// it back: without a lock the last writer won, and edits that had been reported saved were gone. The lock is a file in
+/// the temp folder named after the circuit's full path, held from the open to the save (released when dropped).
+pub struct FileLock(#[allow(dead_code)] std::fs::File);
+
+/// Tools that only read the circuit and may run long: they do not wait for an edit of the same file to finish.
+const NO_LOCK: &[&str] = &["simulate", "run_analysis", "tolerance", "get_report", "verify_circuit"];
+
+/// The lock file of a circuit path (one per file, whatever way the path is written).
+fn lock_path(file: &str) -> Option<std::path::PathBuf> {
+    use std::hash::{Hash, Hasher};
+    let p = Path::new(file);
+    let full = std::fs::canonicalize(p).unwrap_or_else(|_| std::env::current_dir().map(|d| d.join(p)).unwrap_or_else(|_| p.to_path_buf()));
+    let mut key = full.to_string_lossy().to_string();
+    if cfg!(windows) {
+        key = key.to_lowercase();
+    }
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    key.hash(&mut h);
+    let dir = std::env::temp_dir().join("bspice-locks");
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir.join(format!("{:016x}.lock", h.finish())))
+}
+
+/// Take the edit lock of `file`, waiting up to `wait` for another run to finish with it. None when no lock file can be
+/// made (a temp folder that takes no files): the edit then goes ahead as before.
+pub fn lock_file(file: &str, wait: Duration) -> Result<Option<FileLock>, RpcError> {
+    let Some(lp) = lock_path(file) else { return Ok(None) };
+    let Ok(f) = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&lp) else { return Ok(None) };
+    let t0 = Instant::now();
+    loop {
+        match f.try_lock() {
+            Ok(()) => return Ok(Some(FileLock(f))),
+            Err(std::fs::TryLockError::WouldBlock) if t0.elapsed() < wait => std::thread::sleep(Duration::from_millis(15)),
+            Err(std::fs::TryLockError::WouldBlock) => {
+                return Err(RpcError::new(
+                    -32010,
+                    format!("Another bspice run is still editing {file} (waited {} s). Try again when it has finished.", wait.as_secs()),
+                ))
+            }
+            Err(std::fs::TryLockError::Error(_)) => return Ok(None),
+        }
+    }
+}
+
+/// The lock a command takes: an edit (or a batch, which may hold edits) of a `--file` circuit.
+fn lock_for(g: &Global, tool: Option<&str>) -> Result<Option<FileLock>, RpcError> {
+    let Some(f) = &g.file else { return Ok(None) };
+    if tool.is_some_and(|t| NO_LOCK.contains(&t) || mcp::READ_ONLY.contains(&t)) {
+        return Ok(None);
+    }
+    lock_file(f, Duration::from_secs(120))
 }
 
 fn open_file(s: &mut Session, g: &Global) -> Result<(), RpcError> {
@@ -871,6 +926,14 @@ pub fn run(argv: &[String]) -> ExitCode {
             ExitCode::from(if v.get("problem").is_some() { EXIT_UNREACHABLE } else { EXIT_OK })
         }
         Cmd::Tool { tool, args } => {
+            // held until the command has saved its edit (the end of this arm)
+            let _lock = match lock_for(&g, Some(&tool)) {
+                Ok(l) => l,
+                Err(e) => {
+                    err_out(&command_name(&tool), &e);
+                    return ExitCode::from(exit_for(e.code));
+                }
+            };
             let mut s = session(&g);
             if let Err(e) = open_file(&mut s, &g) {
                 err_out(&command_name(&tool), &e);
@@ -893,6 +956,13 @@ pub fn run(argv: &[String]) -> ExitCode {
             let text = match read {
                 Ok(t) => t,
                 Err(e) => return usage_err(&format!("batch: {e}")),
+            };
+            let _lock = match lock_for(&g, None) {
+                Ok(l) => l,
+                Err(e) => {
+                    err_out("batch", &e);
+                    return ExitCode::from(exit_for(e.code));
+                }
             };
             let mut s = session(&g);
             if let Err(e) = open_file(&mut s, &g) {
@@ -1157,6 +1227,22 @@ mod tests {
         assert!(batch_line("watch", false).is_err());
         assert!(batch_line("get-circuit --port 5", false).unwrap_err().contains("batch` command itself"));
         assert!(batch_line("apply --ops -", true).unwrap_err().contains("only once"));
+    }
+
+    /// D02: one edit lock per circuit file, however the path is written; a second run waits for it, then gets it.
+    #[test]
+    fn a_file_edit_lock_is_held_until_dropped() {
+        let dir = std::env::temp_dir().join(format!("bspice-lock-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("c.bsc");
+        std::fs::write(&f, "{}").unwrap();
+        let a = super::lock_file(f.to_str().unwrap(), Duration::from_secs(1)).unwrap().expect("a lock");
+        let other = dir.join(".").join("c.bsc");
+        let e = super::lock_file(other.to_str().unwrap(), Duration::from_millis(60)).err().expect("the second run waits");
+        assert!(e.message.contains("still editing"), "{}", e.message);
+        drop(a);
+        assert!(super::lock_file(f.to_str().unwrap(), Duration::from_millis(60)).unwrap().is_some());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
