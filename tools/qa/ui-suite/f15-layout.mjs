@@ -11,7 +11,7 @@ const ALLOW = JSON.parse(readFileSync(path.join(root, 'tools', 'ui-audit', 'allo
 const SIZES = [[1600, 1000, 1], [1024, 800, 1], [1366, 768, 1], [1920, 1080, 1], [1280, 720, 1.5], [2560, 1440, 2]];
 
 // [name, a step run in the page, (command id | function name of __bs, args)]
-const SCENES = [
+export const SCENES = [
   ['main', null],
   ['menu-file', 'menu:File'], ['menu-view', 'menu:View'], ['menu-place', 'menu:Place'], ['menu-simulate', 'menu:Simulate'], ['menu-help', 'menu:Help'],
   ['palette', 'cmd:palette'], ['examples', 'cmd:examples.open'], ['inspector-res', 'sel:R1'],
@@ -20,7 +20,7 @@ const SCENES = [
   ['shortcuts', 'cmd:help.shortcuts'], ['about', 'cmd:help.about'], ['light', 'cmd:view.theme'],
 ];
 
-async function scene(t, sc) {
+export async function scene(t, sc) {
   const [, step] = sc;
   await t.reset(); await t.openDoc(DIVIDER()); await t.ev(() => window.__bs.pause());
   if (!step) return;
@@ -42,7 +42,9 @@ async function audit(t, tierSizes) {
       try {
         await scene(t, sc);
         const probs = await t.ev((src, allow) => { if (!window.__uiAuditRaw) (0, eval)(src); window.__uiAuditAllow = allow; return window.__uiAudit(); }, CHECKS, ALLOW);
-        t.sub(tag, !probs.length, probs.slice(0, 3).map(p => `[${p.kind}] ${p.where} "${p.text}"${p.detail ? ' (' + p.detail + ')' : ''}`).join(' | ') + (probs.length > 3 ? ` and ${probs.length - 3} more` : ''));
+        // N02: at the window minimum the status bar runs out of room once ngspice is found (its longer text pushes Diagnostics under the F1 badge)
+        const n02 = probs.length && probs.every(p => /footer\.status/.test(p.where));
+        t.sub(tag, !probs.length, probs.slice(0, 3).map(p => `[${p.kind}] ${p.where} "${p.text}"${p.detail ? ' (' + p.detail + ')' : ''}`).join(' | ') + (probs.length > 3 ? ` and ${probs.length - 3} more` : ''), { bug: n02 ? 'N02' : null });
       } catch (e) { t.sub(tag, false, 'scene failed: ' + String(e.message).slice(0, 150)); }
     }
   }

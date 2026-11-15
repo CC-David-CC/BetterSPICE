@@ -128,6 +128,13 @@ const RESET_JS = async () => {
   w.__bsState.S.pause?.();
   for (const id of ['escape']) B.run(id);
   document.activeElement?.blur?.();
+  // the floating user guide stays open across dialogs: F1 toggles it, else its own close button
+  if (document.querySelector('aside.guide-float')) {
+    B.run('help.guide');
+    await new Promise(r => setTimeout(r, 120));
+    const g = document.querySelector('aside.guide-float');
+    if (g) [...g.querySelectorAll('button')].find(b => /close|^x$|×|✕/i.test((b.getAttribute('aria-label') || '') + b.textContent + (b.title || '')))?.click();
+  }
   // tabs: close all but one, then a blank document in it
   for (let i = 0; i < 40 && C.docs.peek().length > 1; i++) C.closeTab(C.docs.peek()[C.docs.peek().length - 1].id);
   C.openDoc({ bsc: 1, name: 'untitled', sim: { dt: 1e-6, speed: 1e-3, vRange: 10, start: 'rest' }, parts: [], wires: [], labels: [], probes: [] });

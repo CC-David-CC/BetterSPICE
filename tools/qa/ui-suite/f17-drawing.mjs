@@ -68,7 +68,7 @@ check({ id: 'B3-17', tier: 'quick', prio: 'P0', family: 'b3-17', timeout: 300000
   t.sub('B3-17/probe', d.probes.length >= 1, `probes ${d.probes.length}`);
   // ground
   await t.ev(() => window.__bs.run('tool.gnd'));
-  await click(t, 30, 18); await sleep(120); await t.press('Escape');
+  await click(t, 30, 18); await t.waitFor(() => window.__bsState.C.doc.peek().parts.some(p => p.type === 'gnd'), [], 2500); await t.press('Escape');
   d = await t.docJson();
   t.sub('B3-17/ground', d.parts.some(p => p.type === 'gnd'), `types ${d.parts.map(p => p.type).join(',')}`);
   // text

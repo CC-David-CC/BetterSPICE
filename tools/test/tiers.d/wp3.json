@@ -43,7 +43,7 @@
         "--tier",
         "quick",
         "--family",
-        "b3-03,b3-10,b3-12,b3-13",
+        "b3-03,b3-10,b3-12",
         "--bspice",
         "{bspice}",
         "--timeout",
@@ -56,8 +56,8 @@
         "bspice"
       ],
       "parse": "jsonl",
-      "est_s": 120,
-      "doc": "Real app, one start: B3-03 command registry lint, B3-10 command sweep, B3-12 every default hotkey, B3-13 the dialogs (focus, Tab trap, Esc, Enter)."
+      "est_s": 110,
+      "doc": "Real app, one start: B3-03 command registry lint, B3-10 command sweep (every command), B3-12 every default hotkey."
     },
     {
       "id": "ui-suite-b",
@@ -72,7 +72,7 @@
         "--tier",
         "quick",
         "--family",
-        "b3-14,b3-15,b3-17",
+        "b3-13,b3-14,b3-15,b3-16,b3-17,b3-20",
         "--bspice",
         "{bspice}",
         "--timeout",
@@ -85,8 +85,8 @@
         "bspice"
       ],
       "parse": "jsonl",
-      "est_s": 150,
-      "doc": "Real app, one start: B3-14 rendered text scan, B3-15 layout audit at 2 sizes, B3-17 drawing journeys with the real mouse."
+      "est_s": 120,
+      "doc": "Real app, one start: B3-13 dialogs (focus, Tab trap, Esc, Enter), B3-14 rendered text scan, B3-15 layout audit at 2 sizes, B3-16 screenshot baselines (1600x1000 dark), B3-17 drawing journeys with the real mouse, B3-20 analyses against closed forms."
     },
     {
       "id": "ui-suite-files",
@@ -114,7 +114,7 @@
         "bspice"
       ],
       "parse": "jsonl",
-      "est_s": 150,
+      "est_s": 60,
       "doc": "Real app with the native-dialog test hook: B3-11 open and save, B3-28 file journeys, B3-29 import of 25 fixtures and 3 bad files, B3-30 exports. Skipped (not passed) when the harness exe was built without the hook (feature test-dialogs)."
     },
     {
@@ -129,9 +129,9 @@
         "1",
         "--tier",
         "prerelease",
-        "--family",
-        "b3-12",
         "--exact",
+        "--family",
+        "b3-12,b3-34",
         "--bspice",
         "{bspice}",
         "--timeout",
@@ -144,8 +144,8 @@
         "bspice"
       ],
       "parse": "jsonl",
-      "est_s": 60,
-      "doc": "B3-12R the browser accelerator keys through the real Windows key path (real_keys.py), on top of the quick part."
+      "est_s": 90,
+      "doc": "B3-12R the browser accelerator keys through the real Windows key path (real_keys.py); B3-34 accessibility (names, focus ring, keyboard, contrast on both themes)."
     },
     {
       "id": "ui-suite-pre-b",
@@ -159,15 +159,15 @@
         "2",
         "--tier",
         "prerelease",
-        "--family",
-        "b3-15",
         "--exact",
+        "--family",
+        "b3-15,b3-16,b3-21",
         "--bspice",
         "{bspice}",
         "--timeout",
-        "1200"
+        "1500"
       ],
-      "timeout_s": 1260,
+      "timeout_s": 1560,
       "lane": "ui-b",
       "needs": [
         "harness",
@@ -175,7 +175,37 @@
       ],
       "parse": "jsonl",
       "est_s": 120,
-      "doc": "B3-15 layout audit at 4 more sizes (1366x768, 1920x1080, 1280x720 at 150 percent, 2560x1440 at 200 percent)."
+      "doc": "B3-15 layout audit at 4 more sizes (1366x768, 1920x1080, 1280x720 at 150 percent, 2560x1440 at 200 percent); B3-21 Inspector for every built-in part type. B3-16 baselines at 1024x800 dark and both sizes light."
+    },
+    {
+      "id": "ui-suite-pre-c",
+      "tier": "prerelease",
+      "cmd": [
+        "{py}",
+        "tools/qa/ui-suite.py",
+        "--exe",
+        "{harness_exe}",
+        "--lane",
+        "3",
+        "--tier",
+        "prerelease",
+        "--exact",
+        "--family",
+        "b3-19,b3-22,b3-23,b3-24,b3-25,b3-31,b3-32,b3-33",
+        "--bspice",
+        "{bspice}",
+        "--timeout",
+        "900"
+      ],
+      "timeout_s": 960,
+      "lane": "ui-c",
+      "needs": [
+        "harness",
+        "bspice"
+      ],
+      "parse": "jsonl",
+      "est_s": 60,
+      "doc": "B3-19 scope and dock tabs, B3-22 library, B3-23 Part Wizard templates, B3-24 all 17 calculators, B3-25 the Quick tour, B3-31 modules, B3-32 look and feel, B3-33 console, diagnostics, activity."
     }
   ]
 }

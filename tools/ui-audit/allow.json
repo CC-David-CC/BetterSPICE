@@ -3,14 +3,14 @@
     "id": "D37",
     "kind": "clipped",
     "where": "input\\.simfield$",
-    "text": "^[0-9.]+\\s?[a-zµ]?s$",
-    "why": "The Simulate-for field (\"200 ms\"): the measuring (canvas measureText against clientWidth) says the text is wider than the field, but in WebView2 the text fits (checked on screenshots of the real window at 1600x1000). A false positive of the measuring, not a clipped field."
+    "text": "^[0-9.]+[\\s⁠]*[a-zµ]?s$",
+    "why": "The Simulate-for field (\"200 ms\", the unit joined to the number by a thin space between word joiners): the measuring (canvas measureText against clientWidth) says the text is wider than the field, but in WebView2 the text fits (checked on screenshots of the real window at 1600x1000). A false positive of the measuring, not a clipped field."
   },
   {
     "id": "D37",
     "kind": "clipped",
     "where": "input\\.simfield\\.unset$",
-    "text": "^Auto [0-9.]+\\s?[a-zµ]?s$",
+    "text": "^Auto [0-9.]+[\\s⁠]*[a-zµ]?s$",
     "why": "The max step field in its automatic state (\"Auto 200 µs\", a placeholder): the same false positive as the Simulate-for field, the placeholder is fully visible in the real window."
   },
   {
