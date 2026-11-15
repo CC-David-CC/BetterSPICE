@@ -79,8 +79,8 @@ export function stGm(c: Ctx, a: number, b: number, cp: number, cn: number, gm: n
   add(a, cp, gm); add(a, cn, -gm); add(b, cp, -gm); add(b, cn, gm);
 }
 /** Matrix entry by raw row/col index (0-based system rows). */
-const at = (c: Ctx, r: number, col: number, v: number) => { if (r >= 0 && col >= 0) { const A = c.A, i = r * c.S + col; A[i] += v; gw(A, i); } };
-const row = (n: number) => n - 1; // node -> system row (-1 for ground)
+export const at = (c: Ctx, r: number, col: number, v: number) => { if (r >= 0 && col >= 0) { const A = c.A, i = r * c.S + col; A[i] += v; gw(A, i); } };
+export const row = (n: number) => n - 1; // node -> system row (-1 for ground)
 
 export type ParamSpec = Record<string, { def: any; min?: number; max?: number; gt?: number; str?: boolean; unit?: string }>;
 
@@ -996,9 +996,9 @@ class Vref extends Dev {
 export const CONV = { reltol: 1e-3, abstol: 1e-12 };
 const MAX_EXP_ARG = 709;
 /** semi.rs exp_c */
-const expc = (x: number) => Math.exp(Math.min(x, MAX_EXP_ARG));
+export const expc = (x: number) => Math.exp(Math.min(x, MAX_EXP_ARG));
 /** The junction of a diode as semi/diode.rs (ngspice dioload.c, DIOtemp at 27 C): IS, N and the breakdown BV / IBV. */
-class Junction {
+export class Junction {
   is = 1e-14; nvt = VT; vcrit = 0.6; bv = Infinity;
   /** reverse current at v = -bv (SPICE IBV: the zener voltage is where the breakdown current reaches ibv) */
   ibv = 1e-3;
@@ -1969,12 +1969,12 @@ class Jfet extends Dev {
 
 /* ------------------------------------------------------------ analog ICs (behavioural) */
 /** num.rs sigmoid, softplus, sclamp */
-const sigmoid = (x: number) => (x >= 0 ? 1 / (1 + Math.exp(-x)) : Math.exp(x) / (1 + Math.exp(x)));
-const softplus = (x: number) => (x > 30 ? x : x < -30 ? Math.exp(x) : Math.log1p(Math.exp(x)));
+export const sigmoid = (x: number) => (x >= 0 ? 1 / (1 + Math.exp(-x)) : Math.exp(x) / (1 + Math.exp(x)));
+export const softplus = (x: number) => (x > 30 ? x : x < -30 ? Math.exp(x) : Math.log1p(Math.exp(x)));
 const sclamp = (x: number, lo: number, hi: number, w: number) => (hi <= lo ? 0.5 * (lo + hi) : smin2(smax2(x, lo, Math.min(w, 0.25 * (hi - lo))), hi, Math.min(w, 0.25 * (hi - lo))));
 /** device.rs FdBlock: an N-node block stamped by its linearisation at the iterate (the Jacobian by forward differences).
  *  `f(v, out)` gives the current into the block at each node (out zero on entry). */
-function fdStamp(c: Ctx, nodes: number[], v: number[], f: (v: number[], out: FdOut) => void): void {
+export function fdStamp(c: Ctx, nodes: number[], v: number[], f: (v: number[], out: FdOut) => void): void {
   // work arrays kept per block size, typed, and the context's fields read once: the same operations in the same order
   // (zero-filled arrays made or filled on every call, and the context read in the inner loop, cost 4x the block's own
   // currents)
@@ -2002,18 +2002,18 @@ function fdStamp(c: Ctx, nodes: number[], v: number[], f: (v: number[], out: FdO
 /** The node voltages a block is linearised at, into kept arrays (`lv` the part keeps for update(), `w` the copy fdStamp
  *  moves a node of): the arrays of the last call when the size is the same (stampNL of a block part on every Newton
  *  iteration made both, and the closure, anew). */
-function fdIter(c: Ctx, nodes: number[], lv: number[], w: number[]): [number[], number[]] {
+export function fdIter(c: Ctx, nodes: number[], lv: number[], w: number[]): [number[], number[]] {
   const n = nodes.length;
   if (lv.length !== n || w.length !== n) { lv = new Array<number>(n).fill(0.5); w = new Array<number>(n).fill(0.5); }
   for (let k = 0; k < n; k++) { const x = nv(c, nodes[k]); lv[k] = x; w[k] = x; }
   return [lv, w];
 }
 /** the currents a block's f writes (fdStamp's typed work array, or a plain array where accept() calls it) */
-type FdOut = number[] | Float64Array;
+export type FdOut = number[] | Float64Array;
 const fdWork: Float64Array[][] = [];
 /** a node moved since the block was linearised there by more than the Rust engine's Newton tolerance (reltol 1e-3 of the
  *  larger value plus vntol 1 uV, engine.rs): this block has not converged yet */
-function fdMoved(c: Ctx, nodes: number[], v: number[]): number {
+export function fdMoved(c: Ctx, nodes: number[], v: number[]): number {
   let d = 0;
   for (let k = 0; k < nodes.length; k++) { const x = nv(c, nodes[k]); d = Math.max(d, Math.abs(x - v[k]) / (1e-6 + 1e-3 * Math.max(Math.abs(x), Math.abs(v[k])))); }
   return d > 1 ? d : 0;
@@ -2319,9 +2319,9 @@ class Timer555 extends Dev {
 
 /* ------------------------------------------------------------ power blocks */
 /** Smooth min / max of a and b with corner width w, and the smooth positive part (bs-engine num.rs smin, smax, pos). */
-const smin2 = (a: number, b: number, w: number) => 0.5 * (a + b - Math.sqrt((a - b) * (a - b) + w * w));
-const smax2 = (a: number, b: number, w: number) => 0.5 * (a + b + Math.sqrt((a - b) * (a - b) + w * w));
-const posW = (x: number, w: number) => (x <= 0 ? 0 : x < w ? x * x / (2 * w) : x - 0.5 * w);
+export const smin2 = (a: number, b: number, w: number) => 0.5 * (a + b - Math.sqrt((a - b) * (a - b) + w * w));
+export const smax2 = (a: number, b: number, w: number) => 0.5 * (a + b + Math.sqrt((a - b) * (a - b) + w * w));
+export const posW = (x: number, w: number) => (x <= 0 ? 0 : x < w ? x * x / (2 * w) : x - 0.5 * w);
 class Reg extends Dev {
   spec: ParamSpec = {
     kind: { def: 'ldo', str: true }, vset: { def: 5 }, vdo: { def: 0.3, min: 0 }, rout: { def: 0.05, gt: 0 }, iq: { def: 1e-3, min: 0 },
@@ -3320,7 +3320,7 @@ class JCoil {
   rec(c: Ctx, o: LteRec, a: number, b: number, br: number, L: number) { recState(c, o, L * (c.dc ? this.i : c.x[br]), nv(c, a) - nv(c, b), true); }
 }
 /** a capacitor with charge q(v): state is the last voltage and current (an edit of C keeps the voltage) */
-class JCapState {
+export class JCapState {
   /** q2: the charge one accepted point before the last (Gear-2; the last is the `qprev` its device passes, q(v)) */
   v = 0; i = 0; q2 = 0;
   k(c: Ctx) { return ag0(c); }
@@ -3641,7 +3641,7 @@ class TLine extends Dev {
  *  per Newton iteration, bracketed (an iterate Newton leaves upwards is a lower bound, downwards an upper one; once both
  *  exist the midpoint is taken). The brackets and the last point carry over between solves, as in the Rust block; they
  *  start over at load. Returns the limited voltages; `limited` says whether this iteration limited one (noncon). */
-class JFdLim {
+export class JFdLim {
   last: number[]; lo: number[]; hi: number[]; limited = false;
   constructor(public lim: [number, number][], public dv0: number) { this.last = lim.map(() => NaN); this.lo = lim.map(() => -Infinity); this.hi = lim.map(() => Infinity); }
   reset() { this.last.fill(NaN); this.lo.fill(-Infinity); this.hi.fill(Infinity); }
