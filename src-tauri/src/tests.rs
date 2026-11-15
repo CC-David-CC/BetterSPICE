@@ -370,7 +370,11 @@ fn report_progress_follows_the_build_and_cancel_stops_it() {
     let p = in_tol.unwrap_or_else(|| panic!("never saw the tolerance runs counted; steps seen: {seen:?}"));
     assert_eq!(p["runs"], json!(400), "{p}");
     assert!(p["steps"].as_u64().unwrap() >= 3 && p["step"].as_u64().unwrap() >= 2, "{p}");
-    assert!(seen.iter().any(|s| s == "Operating point" || s == "Transient"), "{seen:?}");
+    // D39: the bar moved through the steps before the tolerance runs: the step number and the fraction say so. The
+    // polled list of stages cannot: in a release build the operating point and the transient of this RC take a few
+    // milliseconds, less than the 20 ms between polls, and the run seen in the 0.7.0 check had only ["Tolerance analysis"]
+    let (step, steps) = (p["step"].as_u64().unwrap() as f64, p["steps"].as_u64().unwrap() as f64);
+    assert!(p["fraction"].as_f64().unwrap() >= (step - 1.0) / steps - 1e-9, "the fraction counts the steps done: {p} (stages polled: {seen:?})");
     assert!(report::report_cancel(), "a report is being built");
     assert_eq!(report::report_progress()["cancelling"], json!(true));
     let t1 = Instant::now();
