@@ -11,6 +11,7 @@ const owns = (d: Dev, m: 'stampZ' | 'stampNL' | 'lte' | 'event' | 'maxStep' | 'n
 import { Lu } from './solver';
 import { J2_DEVICES, J2_DISCRETE, j2DcGroups } from './j2';
 import { J1_DEVICES, J1_DISCRETE, j1DcGroups } from './j1';
+import { J4_DEVICES, J4_DISCRETE, j4DcGroups } from './j4';
 
 // as bs-engine's gmin: 1 nS from every node to ground leaked as much as an isolated ground's 1 GΩ barrier, once per
 // node of the domain
@@ -62,7 +63,7 @@ const OP_ITER = 150;
 const OP_HOLD = new Set<string>();
 /** Parts with a discrete state (Dev.event): it stays as it is while the operating point is solved, then every part takes
  *  the state that solution gives and the point is solved again while any changes (engine.rs op_from). */
-const DISCRETE = new Set(['ctrl', 'gate', 'comparator', 'timer555', 'pwmgen', 'fuse', 'not', 'and', 'or', 'nand', 'nor', 'xor', 'dff', 'counter4', 'jkff', 'tff', 'dlatch', 'srlatch', ...J2_DISCRETE, ...J1_DISCRETE]);
+const DISCRETE = new Set(['ctrl', 'gate', 'comparator', 'timer555', 'pwmgen', 'fuse', 'not', 'and', 'or', 'nand', 'nor', 'xor', 'dff', 'counter4', 'jkff', 'tff', 'dlatch', 'srlatch', ...J2_DISCRETE, ...J1_DISCRETE, ...J4_DISCRETE]);
 /** Edge-triggered logic: settles at the operating point without clock edges (logic.rs: no clock events at DC). */
 const OP_NO_EDGE = new Set(['dff', 'jkff', 'tff', 'counter4']);
 /** engine.rs EVENT_TOL: a step that sees a discrete state change is cut until it is at most this long, so the change
@@ -444,7 +445,7 @@ export class JsEngine implements LiveEngine {
     parts.forEach((p, i) => {
       // one symbol per isolated ground domain carries the barrier (unless the domain is wired to the main ground)
       const dom = p.type === 'gnd' ? gndDomain(p.p) : '';
-      const C = dom && !isoSeen.has(dom) && topo.pinNets[i][0] !== 0 ? (isoSeen.add(dom), IsoGnd) : DEVICES[p.type] ?? J2_DEVICES[p.type] ?? J1_DEVICES[p.type];
+      const C = dom && !isoSeen.has(dom) && topo.pinNets[i][0] !== 0 ? (isoSeen.add(dom), IsoGnd) : DEVICES[p.type] ?? J2_DEVICES[p.type] ?? J1_DEVICES[p.type] ?? J4_DEVICES[p.type];
       if (C === IsoGnd) p = { ...p, p: { ...p.p, r_iso: isoVal(dom, 'r_iso'), c_iso: isoVal(dom, 'c_iso') } };
       if (!C) {
         this.devOfPart.push(null);
@@ -563,7 +564,7 @@ export class JsEngine implements LiveEngine {
     const pinCount = new Array(topo.nNets).fill(0);
     parts.forEach((p, i) => {
       topo.pinNets[i].forEach(n => { if (p.type !== 'gnd') pinCount[n]++; });
-      for (const g of j2DcGroups(p) ?? j1DcGroups(p) ?? dcGroups(p)) {
+      for (const g of j2DcGroups(p) ?? j1DcGroups(p) ?? j4DcGroups(p) ?? dcGroups(p)) {
         const nets = g.map(k => (k < 0 ? 0 : topo.pinNets[i][k])).filter(n => n !== undefined);
         for (let k = 1; k < nets.length; k++) fu(nets[0], nets[k]);
       }
@@ -576,7 +577,7 @@ export class JsEngine implements LiveEngine {
     parts.forEach((p, i) => {
       const d = this.devOfPart[i];
       if (p.type !== 'gnd' && (!d || d.open)) return;
-      for (const g of j2DcGroups(p) ?? j1DcGroups(p) ?? dcGroups(p)) {
+      for (const g of j2DcGroups(p) ?? j1DcGroups(p) ?? j4DcGroups(p) ?? dcGroups(p)) {
         const nets = g.map(k => (k < 0 ? 0 : topo.pinNets[i][k])).filter(n => n !== undefined);
         for (let k = 1; k < nets.length; k++) { const ra = wf(nets[0]), rb = wf(nets[k]); if (ra !== rb) wp.set(ra, rb); }
       }
