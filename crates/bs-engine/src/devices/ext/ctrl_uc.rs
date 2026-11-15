@@ -13,7 +13,8 @@
 //!   `osc_td`, as a first-order lag of time constant `osc_tau`, the way the discharge transistor turns on) until RTCT
 //!   falls to `osc_lo` (then off with the time constant `osc_tau_off`). The discharge time is the output's dead time.
 //! - PWM latch: set during a discharge while the current comparator is released, reset (reset wins) when V(CS) rises 2 mV above
-//!   min(max((V(COMP) - `cs_off`) / `cs_gain`, 0), `cs_max`); OUT is high while the latch is set and the oscillator is
+//!   min(max((V(COMP) - `cs_off`) / `cs_gain`, 0), `cs_max`), with V(COMP) at or below `cs_off` from 2 mV below 0 V (the
+//!   shutdown by pulling COMP low, TI SLUS223 7.3.8); OUT is high while the latch is set and the oscillator is
 //!   charging. The output turns on `td_on` after the discharge ends and off `tpd` after the current comparator trips.
 //! - Output: high side from VCC through `vser` and `ron_hi`, low side `ron_lo` to GND, off resistances `roff_hi` / `roff_lo`,
 //!   the switch over `out_tr`.
@@ -305,8 +306,14 @@ impl Uc384x {
     fn cs_th(&self, x: &[f64]) -> f64 {
         ((self.v(x, COMP) - self.p.cs_off) / self.p.cs_gain).max(0.0).min(self.p.cs_max)
     }
+    /// The PWM comparator's output (high resets the latch): CS 2 mV above the threshold. With COMP at or below the two
+    /// diode drops `cs_off` the threshold is 0 V and the comparator is high with CS at 0 V (TI SLUS223 7.3.8, the shutdown
+    /// by pulling COMP low; a soft start on COMP gives no pulse until COMP rises past them), so there it is high from 2 mV
+    /// below 0 V: only a CS driven negative (an AC-coupled ramp) releases it. Before, a COMP pulled low with CS at 0 V ran
+    /// the output at full duty (beta hunt HK2).
     fn cs_trip(&self, x: &[f64]) -> bool {
-        self.v(x, CS) > self.cs_th(x) + 2e-3
+        let margin = if self.v(x, COMP) <= self.p.cs_off { -2e-3 } else { 2e-3 };
+        self.v(x, CS) > self.cs_th(x) + margin
     }
 }
 
