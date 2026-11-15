@@ -4744,7 +4744,54 @@ fn laplace_params(cx: &mut Ctx, k: usize, line: &str, name: &str, np: &str, nm: 
     cx.rule("LAPLACE of subckt parameters->per-instance coefficients");
     let pre = format!("{}_lx", name);
     let p = |s: &str| format!("{}{s}", pre.to_ascii_lowercase());
-    let an = den[n].expr();
+    // A leading denominator coefficient that is a parameter can be 0 in an instance (or in the header's defaults:
+    // `PARAMS: c1=1m c2=0` for 1 / (1 + c1 s + c2 s^2)), where PSpice runs the lower-order H(s) and the division by it
+    // gave inf / NaN (HP5). Then the network is normalised by the highest coefficient that is not 0 (`an`, of degree
+    // `kd`), and the last state's capacitor is scaled by its own normalised coefficient: 0 when the leading one is 0,
+    // so that node holds the lower-order denominator as a constraint (a descriptor form), 1 otherwise (the same network
+    // as before, value for value).
+    let lead_param = matches!(den[n], Sym::E(_));
+    let an = if lead_param {
+        let mut chain = String::new();
+        let mut open = 0;
+        for i in (0..=n).rev() {
+            match &den[i] {
+                Sym::N(x) if *x == 0.0 && i > 0 => continue,
+                Sym::N(_) => {
+                    chain.push_str(&den[i].expr());
+                    break;
+                }
+                Sym::E(_) if i == 0 => chain.push_str(&den[i].expr()),
+                Sym::E(_) => {
+                    let e = den[i].expr();
+                    chain.push_str(&format!("((abs({e})>0) ? ({e}) : "));
+                    open += 1;
+                }
+            }
+        }
+        chain.push_str(&")".repeat(open));
+        let mut deg = String::new();
+        let mut open = 0;
+        for i in (0..=n).rev() {
+            match &den[i] {
+                Sym::N(x) if *x == 0.0 && i > 0 => continue,
+                Sym::E(_) if i > 0 => {
+                    deg.push_str(&format!("((abs({})>0) ? {i} : ", den[i].expr()));
+                    open += 1;
+                }
+                _ => {
+                    deg.push_str(&i.to_string());
+                    break;
+                }
+            }
+        }
+        deg.push_str(&")".repeat(open));
+        cx.emit(k, format!(".param {}={{{chain}}}", p("an")));
+        cx.emit(k, format!(".param {}={{{deg}}}", p("kd")));
+        p("an")
+    } else {
+        den[n].expr()
+    };
     if n == 0 {
         cx.emit(k, format!(".param {}={{({})/({an})}}", p("g"), num[0].expr()));
         cx.emit(k, format!("B{name} {np} {nm} {out_kw}={}*({inp})", p("g")));
@@ -4752,13 +4799,23 @@ fn laplace_params(cx: &mut Ctx, k: usize, line: &str, name: &str, np: &str, nm: 
     }
     // frequency scale w0 = |a0/an|^(1/n), 1 when a0 is 0 (as the numeric realisation)
     let a0 = den[0].expr();
-    let w0 = if matches!(den[0], Sym::N(x) if x == 0.0) { "1".to_string() } else { format!("((abs({a0})>0) ? pow(abs(({a0})/({an})),{}) : 1)", 1.0 / n as f64) };
+    let w0 = if matches!(den[0], Sym::N(x) if x == 0.0) {
+        "1".to_string()
+    } else if lead_param {
+        format!("(({kd}>0) ? ((abs({a0})>0) ? pow(abs(({a0})/({an})),1/{kd}) : 1) : 1)", kd = p("kd"))
+    } else {
+        format!("((abs({a0})>0) ? pow(abs(({a0})/({an})),{}) : 1)", 1.0 / n as f64)
+    };
     cx.emit(k, format!(".param {}={{{w0}}}", p("w0")));
     let w = p("w0");
-    // c_i w0^i / (a_n w0^n), as the numeric realisation
-    let norm = |c: &Sym, i: usize| format!("({})*pow({w},{})/({an})", c.expr(), i as i32 - n as i32);
+    // c_i w0^i / (a_n w0^n), as the numeric realisation (w0^(i - kd) / an with a parameter leading coefficient)
+    let kd = p("kd");
+    let norm = |c: &Sym, i: usize| if lead_param { format!("({})*pow({w},{i}-{kd})/({an})", c.expr()) } else { format!("({})*pow({w},{})/({an})", c.expr(), i as i32 - n as i32) };
     for i in 0..n {
         cx.emit(k, format!(".param {}={{{}}}", p(&format!("a{i}")), norm(&den[i], i)));
+    }
+    if lead_param {
+        cx.emit(k, format!(".param {}={{{}}}", p(&format!("a{n}")), norm(&den[n], n)));
     }
     let zero = Sym::N(0.0);
     for i in 0..=n {
@@ -4773,7 +4830,8 @@ fn laplace_params(cx: &mut Ctx, k: usize, line: &str, name: &str, np: &str, nm: 
     }
     let fb: Vec<String> = (0..n).map(|i| format!("{}*V({pre}{})", p(&format!("a{i}")), i + 1)).collect();
     cx.emit(k, format!("B{pre}{n} 0 {pre}{n} I=({inp})-({})", fb.join("+")));
-    cx.emit(k, format!("C{pre}{n} {pre}{n} 0 {cap}"));
+    let cap_n = if lead_param { format!("{{{}/{w}}}", p(&format!("a{n}"))) } else { cap };
+    cx.emit(k, format!("C{pre}{n} {pre}{n} 0 {cap_n}"));
     cx.emit(k, format!("R{pre}{n} {pre}{n} 0 1e15"));
     // y = sum (b_i - b_n a_i) x_{i+1} + b_n u
     let bn = p(&format!("b{n}"));

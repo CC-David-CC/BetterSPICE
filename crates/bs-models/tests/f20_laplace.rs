@@ -155,3 +155,56 @@ fn a_damped_s_xfer_steps_as_the_closed_form() {
     }
     assert!(worst.0 < 1e-3, "worst {:.3e} at {} s\n{text}", worst.0, worst.1);
 }
+
+/// HP5: a leading denominator coefficient that an instance (or the header's default) makes 0. PSpice then runs the
+/// lower-order H(s): S_XFER with c2_den=0 c1_den=1e-6 is the first-order low pass 1 / (1 + 1e-6 s), and c1_den=0 too
+/// leaves the constant 1. The per-instance network divided by c2_den: inf / NaN coefficients and no result.
+const LP0: &str = ".SUBCKT LPX in out PARAMS: c1=1m c2=0
+E1 out 0 LAPLACE {V(in)} = {1/(1+c1*s+c2*s*s)}
+.ENDS
+.SUBCKT ZERO in a b c d
+XA in a S_XFER PARAMS: c2_den=0 c1_den=1e-6
+XB in b S_XFER PARAMS: c2_den=0 c1_den=0
+XC in c LPX
+XD in d S_XFER PARAMS: c2_den=1e-12 c1_den=1e-6
+.ENDS
+";
+
+#[test]
+fn a_zero_leading_denominator_coefficient_runs_the_lower_order_h() {
+    if !have_ngspice() {
+        return;
+    }
+    let lib = format!("{XFER}{LP0}");
+    let (p, text) = run(&lib, "ZERO", &["V1 in 0 DC 0 AC 1", "X in a b c d ZERO", ".ac dec 20 10 10meg"]);
+    let cases: [(&str, &dyn Fn(f64) -> f64); 4] = [
+        ("v(a)", &|w: f64| 1.0 / (1.0 + (1e-6 * w).powi(2)).sqrt()),
+        ("v(b)", &|_| 1.0),
+        ("v(c)", &|w: f64| 1.0 / (1.0 + (1e-3 * w).powi(2)).sqrt()),
+        // a non-zero leading coefficient keeps the second-order H
+        ("v(d)", &|w: f64| mag(1e-12, 1e-6, w / (2.0 * std::f64::consts::PI))),
+    ];
+    for (v, want) in cases {
+        let y = p.cget(v).unwrap_or_else(|| panic!("no {v}: {:?}\n{text}", p.c.keys()));
+        let mut worst = (0.0f64, 0.0);
+        for (k, &f) in p.x.iter().enumerate() {
+            let got = (y[k].0.powi(2) + y[k].1.powi(2)).sqrt();
+            let e = (got / want(2.0 * std::f64::consts::PI * f) - 1.0).abs();
+            if !(e <= worst.0) {
+                worst = (e, f);
+            }
+        }
+        assert!(worst.0 < 1e-6, "{v}: |H| off by {:.2e} at {:.0} Hz\n{text}", worst.0, worst.1);
+    }
+    // and the step response of the first-order one: 1 - exp(-t / 1 us)
+    let (p, text) = run(&lib, "ZERO", &["V1 in 0 PULSE(0 1 0 1p 1p 1 2)", "X in a b c d ZERO", ".tran 1n 10u 0 1n"]);
+    let mut worst = (0.0f64, 0.0);
+    for k in 1..100 {
+        let t = k as f64 * 0.1e-6;
+        let e = (y_at(&p, "v(a)", t) - (1.0 - (-t / 1e-6f64).exp())).abs();
+        if !(e <= worst.0) {
+            worst = (e, t);
+        }
+    }
+    assert!(worst.0 < 1e-3, "worst {:.3e} at {} s\n{text}", worst.0, worst.1);
+}
