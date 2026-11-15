@@ -29,14 +29,77 @@ export function jsonParam(sp: Record<string, any>, k: string): unknown {
   return v;
 }
 
+/** curve.rs Curve::read on linear axes: the finite [x, y] pairs of a part's list, sorted by x, a repeated x keeping the
+ *  later point; null when the key holds no list or no such pair. at: linear between the points, flat beyond the ends. */
+export class Curve {
+  constructor(public pts: [number, number][]) {}
+  static read(sp: Record<string, any>, key: string): Curve | null {
+    const a = sp[key];
+    if (!Array.isArray(a)) return null;
+    const v: [number, number][] = [];
+    for (const q of a) {
+      if (!Array.isArray(q) || q.length < 2 || typeof q[0] !== 'number' || typeof q[1] !== 'number') continue;
+      if (Number.isFinite(q[0]) && Number.isFinite(q[1])) v.push([q[0], q[1]]);
+    }
+    // a stable sort by x, as Vec::sort_by
+    v.sort((x, y) => x[0] - y[0]);
+    const out: [number, number][] = [];
+    for (const q of v) { const l = out[out.length - 1]; if (l && l[0] === q[0]) out[out.length - 1] = q; else out.push(q); }
+    return out.length ? new Curve(out) : null;
+  }
+  at(x: number): number {
+    const p = this.pts, n = p.length;
+    if (x <= p[0][0]) return p[0][1];
+    if (x >= p[n - 1][0]) return p[n - 1][1];
+    let k = 1;
+    while (p[k][0] < x) k++;
+    const [x0, y0] = p[k - 1], [x1, y1] = p[k];
+    return y0 + (x - x0) / (x1 - x0) * (y1 - y0);
+  }
+}
+/** Part::has: the key is there, not null and not an empty text */
+const has = (sp: Record<string, any>, k: string) => sp[k] !== undefined && sp[k] !== null && !(typeof sp[k] === 'string' && !sp[k].trim());
+
+/** blocks.rs StaticErr: the static errors of a converter (ofs_lsb, gain_err in %, inl, inl_curve, dnl), all off until the
+ *  part sets one. The transfer in LSB is code (1 + gain) + offset + INL(code / full scale) + DNL(code): INL a sine bow of
+ *  inl LSB peak plus the stored curve ([code / full scale, LSB] points), DNL a fixed pseudo-random code error of at most
+ *  dnl / 2 LSB either way. */
+export class StaticErr {
+  off = 0; gain = 0; inl = 0; curve: Curve | null = null; dnl = 0;
+  static read(sp: Record<string, any>): StaticErr | null {
+    if (!['ofs_lsb', 'gain_err', 'inl', 'inl_curve', 'dnl'].some(k => has(sp, k))) return null;
+    const e = new StaticErr();
+    e.off = pnum(sp, 'ofs_lsb', 0); e.gain = pnum(sp, 'gain_err', 0) * 0.01; e.inl = pnum(sp, 'inl', 0);
+    e.curve = Curve.read(sp, 'inl_curve'); e.dnl = Math.abs(pnum(sp, 'dnl', 0));
+    return e;
+  }
+  /** INL plus the DNL error at a code and its fraction of full scale, in LSB */
+  shape(code: number, frac: number): number {
+    let e = 0;
+    const f = Math.min(Math.max(frac, 0), 1);
+    if (this.inl !== 0) e += this.inl * Math.sin(Math.PI * f);
+    if (this.curve) e += this.curve.at(f);
+    if (this.dnl !== 0) {
+      // a fixed hash of the code, in -1 .. 1
+      const h = Math.sin(code * 12.9898 + 78.233) * 43758.5453;
+      e += 0.5 * this.dnl * (2 * (h - Math.floor(h)) - 1);
+    }
+    return e;
+  }
+  /** DAC: the output in LSB for a code */
+  dac(code: number, nCodes: number) { return code * (1 + this.gain) + this.off + this.shape(code, code / nCodes); }
+}
+
 /** blocks.rs Dac: the code of the inputs (d0 the LSB, each a Thresh at vth with hyst) drives out through rout (1 ohm) to
- *  code vref / 2^bits, an edge of tsettle (1 us) from the located change of an input. */
+ *  code vref / 2^bits (with the static errors of StaticErr when the part sets one), an edge of tsettle (1 us) from the
+ *  located change of an input. */
 class Dac extends Dev {
   spec: ParamSpec = {};
   bits = 8; vref = 5; rout = 1;
   th: Thresh[] = [];
   edge = new Edge(0, 1e-6);
   code = 0;
+  err: StaticErr | null = null;
   setup() {
     const sp = this.part.p ?? {};
     const io = blockIo(sp);
@@ -45,20 +108,18 @@ class Dac extends Dev {
       this.loadDiags = [{ code: 'E_PARAM', message: `${this.id} (dac) has ${this.n.length} pins. With bits = ${this.bits} it needs ${this.bits + 2} (d0..d${this.bits - 1}, out, gnd).`, fix: `Set bits of ${this.id} to ${Math.max(0, this.n.length - 2)} or re-place it from the library.` }];
       return;
     }
-    // blocks.rs StaticErr (ofs_lsb, gain_err, inl, inl_curve, dnl): not in this engine
-    const errKeys = ['ofs_lsb', 'gain_err', 'inl', 'inl_curve', 'dnl'].filter(k => sp[k] !== undefined && sp[k] !== null && sp[k] !== 0 && sp[k] !== '');
-    if (errKeys.length) {
-      this.loadDiags = [{ code: 'E_MODEL', message: `The JS live engine has no model for the static errors (${errKeys.join(', ')}) of dac ${this.id}, so it is left open.`, fix: 'Use the WASM engine or Simulate for this part type.', severity: 'warning' }];
-      this.open = true;
-      return;
-    }
+    this.err = StaticErr.read(sp);
     this.rout = Math.max(1e-6, pnum(sp, 'rout', 1));
-    this.edge = new Edge(0, pnum(sp, 'tsettle', 1e-6));
     this.vref = pnum(sp, 'vref', io.vhi);
+    // a converter with an offset starts at the level of code 0, not at 0 V (blocks.rs Dac::new out.hold)
+    this.edge = new Edge(this.err ? this.level(0) : 0, pnum(sp, 'tsettle', 1e-6));
     this.th = Array.from({ length: this.bits }, () => new Thresh(io.vth, io.hyst));
   }
   gnd() { return this.n[this.bits + 1]; }
-  level(code: number) { return code * this.vref / Math.pow(2, this.bits); }
+  level(code: number) {
+    const n = Math.pow(2, this.bits);
+    return this.err ? this.err.dac(code, n) * this.vref / n : code * this.vref / n;
+  }
   stampA(c: Ctx) {
     if (this.open || this.loadDiags.length) return;
     const g = this.gnd();
@@ -87,7 +148,9 @@ class Dac extends Dev {
       this.pinI[k] = v * 1e-9; ig -= this.pinI[k];
     }
     if (code !== this.code || c.dc) {
-      const ch = code !== this.code;
+      // blocks.rs: a change of the code, or at the DC point an output not at the code's level (an offset at code 0 is
+      // held from the start, so it needs no second solve)
+      const ch = code !== this.code || (c.dc && this.edge.target !== this.level(code));
       this.code = code;
       const lv = this.level(code);
       if (c.dc) this.edge = new Edge(lv, this.edge.tr); else this.edge.go(c.t, lv);
