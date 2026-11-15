@@ -19,7 +19,7 @@ const valueOf = (label, unit) => {
   const t = plain(label).replace('−', '-').trim();
   // (an offset in dB or degrees far below one is written "+1.6e-9", its unit on the base)
   if (/^[-+][0-9.]+e-?\d+$/.test(t)) return Number(t);
-  const m = new RegExp(`^([-+]?[0-9.]+)\\s*([afpnµmkMGT]?)${unit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`).exec(t);
+  const m = new RegExp(`^([-+]?[0-9.]+(?:e-?\\d+)?)\\s*([afpnµmkMGT]?)${unit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`).exec(t);
   assert.ok(m, `"${t}" is not a number in ${unit}`);
   return Number(m[1]) * SI[m[2]];
 };
@@ -79,6 +79,23 @@ test('dB and degrees, which eng writes with fixed decimals, still get distinct t
   // "-6.02 dB" on all four ticks
   const r2 = checkAxis(-6.0206000019, -6.0206000009, 6, 'dB');
   assert.ok(r2.base && r2.labels.every(l => plain(l).length <= 8), r2.labels.map(plain).join(' | '));
+});
+
+test('dB and degrees: labels that differ are still exact, plain ticks near 0 far below one, bases below 1e-12 (hunt HN1)', () => {
+  // eng writes dB and degrees with 1 or 2 decimals whatever the step: ticks 35.80 and 35.85 dB read "35.8 dB" and
+  // "35.9 dB" (the second a whole step off), phase 688 and 688.5 read "688°" and "689°", -0.005 and -0.004 dB "-0.01 dB"
+  // and "0 dB". They differ, so they were drawn.
+  assert.deepEqual(checkAxis(35.799824208522175, 35.85771785352341, 2, 'dB').labels.map(plain), ['35.80 dB', '35.85 dB']);
+  assert.deepEqual(checkAxis(687.5804442105934, 688.8246233642715, 4, '°').labels.map(plain), ['688.0°', '688.5°']);
+  checkAxis(-0.00597364982435146, -0.003578950858730584, 4, 'dB');
+  checkAxis(-2.5374968413651935, -2.5296555019335543, 3, '°');
+  // a phase with 1e-12° of solver noise around zero (fitRange pads it to 2.9e-12°): ticks 5e-13 apart printed
+  // "0.000000000002°" three times (12 decimals at most), now one exponent
+  const z = checkAxis(1.24e-13, 2.676e-12, 5, '°');
+  assert.ok(z.labels.every(l => plain(l).length <= 9), z.labels.map(plain).join(' | '));
+  // a flat dB trace near zero with round-off: the base was cut to 12 decimals (-0.000000779029 dB) under offsets of 1e-15
+  checkAxis(-7.790289452022229e-7, -7.790289452022229e-7 + 5e-14, 4, 'dB');
+  checkAxis(0.0026958007975072785, 0.002695800797516286, 7, 'dB');
 });
 
 test('labels too wide for the axis switch to an offset, also below OFFSET_DIGITS', () => {

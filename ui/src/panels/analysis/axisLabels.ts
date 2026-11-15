@@ -1,7 +1,7 @@
 // Tick labels of the plot axes (Analysis, Split, pop-outs, the live scope, Bode and FFT): always enough digits that
 // neighbouring ticks differ, and an offset when the span is tiny next to the value. Owner, 0.8.0: an OPA2990 output near
 // 15 V zoomed to microvolts printed "79922634 V" on every Y tick (12 digits, cut off at the left edge).
-import { eng, prefixFree, TS } from '@/shell/format';
+import { eng, prefixFree, bareUnit, TS } from '@/shell/format';
 
 /** Significant digits that tell two values `step` apart near `lo` .. `hi` (3 at least): zoomed into 65.5 ms the ticks
  *  read 65.501, 65.502 ms, not 65.5 ms five times. */
@@ -24,24 +24,35 @@ export interface AxisLabels {
 }
 
 const PREFIX: [number, string][] = [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f'], [1e-18, 'a']];
+/** Units eng() writes with fixed decimals (dB, degrees, percent), not the bare units it writes with toPrecision. */
+const NO_FIXED = (unit: string) => prefixFree(unit) && !bareUnit(unit);
 const distinct = (l: string[]) => new Set(l).size === l.length;
 const sep = (unit: string) => (unit === '°' || unit === '%' ? '' : TS);
 
-/** Values written with one prefix for all and the decimals the step needs ("0.39 ns", "0.40 ns"); `signed`: with a leading
- *  + or − (offsets from a base). Units without prefixes (dB, degrees) keep the plain number. */
-function fixedLabels(vals: number[], step: number, unit: string, signed: boolean): string[] {
-  const top = Math.max(...vals.map(Math.abs));
-  const [m, p] = prefixFree(unit) ? [1, ''] : PREFIX.find(([m]) => top >= m * 0.9995) ?? PREFIX[PREFIX.length - 1];
-  const s = step / m;
-  // decimals: as many as the step has (2.5 needs one), never more than resolve a tenth of it
-  const kmax = Math.min(12, Math.max(0, Math.ceil(1 - Math.log10(s) - 1e-9)));
+/** Decimals that write a step `s` exactly: as many as it has (2.5 needs one), never more than resolve a tenth of it.
+ *  (Up to 20: at 12 a dB or degree base below 1e-12 lost its last digits, and plain ticks 5e-13 apart repeated.) */
+function decimals(s: number): number {
+  const kmax = Math.min(20, Math.max(0, Math.ceil(1 - Math.log10(s) - 1e-9)));
   let k = 0;
   while (k < kmax && Math.abs(Math.round(s * 10 ** k) - s * 10 ** k) > 1e-6 * s * 10 ** k) k++;
-  if (signed && prefixFree(unit) && k > 3) {
+  return k;
+}
+/** The decimals eng() writes a dB or degree value with (it ignores the digits asked for): 2 below 10, 1 below 100, else 0. */
+const engDecimals = (v: number) => { const a = Math.abs(v); return a >= 100 ? 0 : a >= 10 ? 1 : 2; };
+
+/** Values written with one prefix for all and the decimals the step needs ("0.39 ns", "0.40 ns"); `signed`: with a leading
+ *  + or − (offsets from a base). Units without prefixes (dB, degrees) keep the plain number; `expo`: plain labels of such a
+ *  unit on a step far below one take one exponent ("5.0e-13°"), as offsets do. */
+function fixedLabels(vals: number[], step: number, unit: string, signed: boolean, expo = false): string[] {
+  const top = Math.max(...vals.map(Math.abs));
+  const [m, p] = prefixFree(unit) ? [1, ''] : PREFIX.find(([m]) => top >= m * 0.9995) ?? PREFIX[PREFIX.length - 1];
+  const k = decimals(step / m);
+  if (prefixFree(unit) && top > 0 && (signed ? k > 3 : expo && k > 6 && top < 1e-4)) {
     // an offset in dB or degrees far below one: one exponent for all ("+1.6e-9"), the unit is on the base
     const e = Math.floor(Math.log10(top) + 1e-9), q = Math.pow(10, e);
     const kk = Math.max(0, Math.min(6, e - Math.floor(Math.log10(step) + 1e-9) + (Math.abs(Math.round(step / 10 ** Math.floor(Math.log10(step) + 1e-9)) - step / 10 ** Math.floor(Math.log10(step) + 1e-9)) > 1e-6 ? 1 : 0)));
-    return vals.map(v => { const t = (v / q).toFixed(kk); return (Number(t) < 0 ? '−' + t.slice(1) : '+' + t.replace(/^-/, '')) + 'e' + e; });
+    if (signed) return vals.map(v => { const t = (v / q).toFixed(kk); return (Number(t) < 0 ? '−' + t.slice(1) : '+' + t.replace(/^-/, '')) + 'e' + e; });
+    return vals.map(v => { const t = (v / q).toFixed(kk); return (Number(t) === 0 ? '0' : t + 'e' + e) + sep(unit) + unit; });
   }
   return vals.map(v => {
     const t = (v / m).toFixed(k), zero = Number(t) === 0, neg = !zero && t.startsWith('-');
@@ -63,8 +74,10 @@ export function tickLabels(ticks: number[], unit: string, opts: { maxDigits?: nu
   const fits = opts.fits ?? (() => true);
   const plain = () => {
     const l = ticks.map(t => eng(t, unit, d));
-    // (eng writes dB and degrees with fixed decimals: a fine step needs more of them)
-    return distinct(l) ? l : fixedLabels(ticks, step, unit, false);
+    // (eng writes dB and degrees with fixed decimals: a fine step needs more of them, also when its labels happen to
+    // differ: ticks 35.80 and 35.85 dB read "35.8 dB" and "35.9 dB", phase ticks 688 and 688.5 read "688°" and "689°")
+    const coarse = NO_FIXED(unit) && ticks.some(t => engDecimals(t) < decimals(step));
+    return distinct(l) && !coarse ? l : fixedLabels(ticks, step, unit, false, true);
   };
   if (d <= (opts.maxDigits ?? OFFSET_DIGITS)) {
     const labels = plain();
