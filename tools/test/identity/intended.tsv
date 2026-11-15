@@ -1,0 +1,13 @@
+# Intended differences from the reference release: kind, path, the reference's result hash, the new result hash, why.
+# A run whose ref AND new hashes both equal a row here passes as an intended change and says why; any other hash (a later
+# change to the same circuit, another reference release) fails as before, so nothing unexplained is hidden. FMA and no-FMA
+# give the same hashes, so one row covers both. Add a row only with the report or commit that explains the change.
+# Reference betterspice-v0.7.1 (cf97fd93d), new d88394a06 (0.8.0 rerun 2026-11-16).
+tran	examples/digital-and-mixed/cd4017-led-chaser.bsc	e401d9864381aeb5	27591bfce28aab94	W1-08: a CD4000 part with supply pins takes tpd, tr and rout from Vdd (beta F3 1b0ce5c22, p3-i5a-engine.md: 3385 -> 3380 points)
+live	examples/digital-and-mixed/cd4017-led-chaser.bsc	84889bbb64f56a72	fbb86c3890f1306b	W1-08: a CD4000 part with supply pins takes tpd, tr and rout from Vdd (beta F3 1b0ce5c22, p3-i5a-engine.md)
+tran	examples/interface/can-bus-link.bsc	e76a9bab13117f23	6f0c57e7720cca88	W1-16: CAN v_dom is the VOD into 60 ohm (beta F3 1b0ce5c22, p3-i5a-engine.md: 3179 -> 3176 points)
+live	examples/interface/can-bus-link.bsc	5021ad95ee4ce4ba	e659954205483f5e	W1-16: CAN v_dom is the VOD into 60 ohm (beta F3 1b0ce5c22, p3-i5a-engine.md)
+tran	examples/mixed-signal/deadtime-half-bridge.bsc	f3e7693e279659a1	cfd2befb2cba188c	W1-05: the dead-time operating point re-solves on a DC level change (F3 1b0ce5c22) and the edges start at the interpolated input crossing (F2 de01f3ab9), p3-i5a-engine.md: 3826 -> 3811 points
+live	examples/mixed-signal/deadtime-half-bridge.bsc	0d9e91d015a8b89c	8383c3c4cba2a5c0	W1-05: the dead-time operating point re-solves on a DC level change (F3 1b0ce5c22) and the edges start at the interpolated input crossing (F2 de01f3ab9), p3-i5a-engine.md
+tran	examples/vendor-chip-regulators/boost-uc3843-12v-24v-current-limit.bsc	ERRf793a0557a0de7d8	c9c1affc6998809d	the uc384x part type is new in 0.8.0 (beta D15 1378dd58d, the UC3843 stand-in): 0.7.1 refuses the example (E_PARAM), 0.8.0 runs it
+live	examples/vendor-chip-regulators/boost-uc3843-12v-24v-current-limit.bsc	LIVEERR	650205bf5f2bda64	the uc384x part type is new in 0.8.0 (beta D15 1378dd58d, the UC3843 stand-in): 0.7.1 refuses the example, 0.8.0 runs it

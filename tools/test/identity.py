@@ -9,6 +9,8 @@ path relative to the repo). EVERY row carries an explicit stop (D41): a row with
 depends on a harness default. Two builds of the small harness (identity/harness: hcore + hnative around bs-engine) are cached by
 commit in BS_IDENTITY_CACHE (default D:/BetterSPICE-temp/identity-cache). Each build runs the list with the FMA path and with
 BSPICE_NO_FMA=1; ref and new must hash equal for every row and configuration. Prints one JSON line per run (runner contract).
+A difference listed in identity/intended.tsv with both its ref and new hash (a documented 0.8.0 change) passes and says why;
+`--strict` ignores that list.
 """
 import argparse, concurrent.futures, json, os, re, shutil, subprocess, sys, time
 
@@ -87,6 +89,21 @@ def read_list(path):
     return rows
 
 
+def read_intended(path=os.path.join(HERE, 'identity', 'intended.tsv')):
+    """(kind, path) -> list of (ref hash, new hash, why): the documented intended differences."""
+    out = {}
+    if not os.path.exists(path):
+        return out
+    for n, ln in enumerate(open(path, encoding='utf-8'), 1):
+        if not ln.strip() or ln.startswith('#'):
+            continue
+        f = ln.rstrip('\r\n').split('\t')
+        if len(f) != 5 or not all(x.strip() for x in f):
+            raise SystemExit(f'identity: {path}:{n}: a row needs kind, path, ref hash, new hash and why: {ln!r}')
+        out.setdefault((f[0], f[1]), []).append((f[2], f[3], f[4]))
+    return out
+
+
 def run_list(exe, rows, nofma, work):
     os.makedirs(work, exist_ok=True)
     lp = os.path.join(work, f'rows-{"nofma" if nofma else "fma"}-{os.path.basename(exe)}.tsv')
@@ -115,8 +132,10 @@ def main():
     ap.add_argument('--new', default='HEAD')
     ap.add_argument('--list', default='quick', help='quick | long | a .tsv path, comma separated lists run together')
     ap.add_argument('--configs', default='fma,nofma')
+    ap.add_argument('--strict', action='store_true', help='every difference fails, the intended list too')
     ap.add_argument('--work', default=os.path.join(os.environ.get('TMP', '.'), 'identity'))
     a = ap.parse_args()
+    intended = {} if a.strict else read_intended()   # read first: a bad row stops before the runs
     names = {'quick': 'quick.tsv', 'long': 'full-long.tsv'}
     lists = []
     for n in a.list.split(','):
@@ -146,8 +165,12 @@ def main():
                     bad += 1
                     continue
                 ok = r[key][0] == n[key][0]
+                msg = '' if ok else f'ref {r[key][0]} new {n[key][0]}'
+                why = [w for rh, nh, w in intended.get(key, []) if rh == r[key][0].split(' ')[0] and nh == n[key][0].split(' ')[0]]
+                if not ok and why:
+                    ok, msg = True, f'intended change: {why[0]} ({msg})'
                 bad += not ok
-                print(json.dumps({'id': ident, 'ok': ok, 'skip': False, 'ms': round(n[key][1], 1), 'msg': '' if ok else f'ref {r[key][0]} new {n[key][0]}'}))
+                print(json.dumps({'id': ident, 'ok': ok, 'skip': False, 'ms': round(n[key][1], 1), 'msg': msg}))
     return 1 if bad else 0
 
 
