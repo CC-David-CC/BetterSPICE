@@ -1287,6 +1287,134 @@ class Mos extends Dev {
   nlDesc(c: Ctx) { return `drain ${nv(c, this.n[0]).toFixed(3)} V, gate ${nv(c, this.n[1]).toFixed(3)} V, source ${nv(c, this.n[2]).toFixed(3)} V`; }
 }
 
+/* ------------------------------------------------------------ JFET (semi/jfet.rs, ngspice jfet with the Parker-Skellern b) */
+const J_CHARGE = 1.6021766208e-19, J_BOLTZ = 1.38064852e-23, J_KOQ = J_BOLTZ / J_CHARGE, J_CTOK = 273.15, J_REFTEMP = 27 + J_CTOK;
+const expC = (x: number) => Math.exp(Math.min(x, 709));
+class Jfet extends Dev {
+  spec: ParamSpec = {
+    vto: { def: undefined }, vt0: { def: undefined }, beta: { def: 1e-3 }, lambda: { def: 0 }, rd: { def: 0, min: 0 }, rs: { def: 0, min: 0 }, cgs: { def: 0, min: 0 }, cgd: { def: 0, min: 0 },
+    pb: { def: 1 }, is: { def: 1e-14 }, n: { def: 1 }, fc: { def: 0.5 }, b: { def: 1 }, tcv: { def: 0 }, vtotc: { def: undefined }, bex: { def: 0 }, betatce: { def: undefined },
+    xti: { def: undefined }, eg: { def: 1.11 }, area: { def: 1 }, mult: { def: 1 }, tnom: { def: undefined }, tref: { def: undefined }, temp: { def: undefined }, dtemp: { def: 0 },
+  };
+  nl = true; iter = true;
+  ty = 1; vto = -2; fc = 0.5;
+  T: any = {};
+  vgs = -1; vgd = -1;
+  qgs = new JFlux(); qgd = new JFlux();
+  get dp() { return this.p.rd !== 0 ? this.internal[0] : this.n[0]; }
+  get sp() { return this.p.rs !== 0 ? this.internal[this.p.rd !== 0 ? 1 : 0] : this.n[2]; }
+  setup() {
+    const p = this.p, pjf = this.part.type === 'pjf';
+    this.ty = pjf ? -1 : 1;
+    const v = p.vto ?? p.vt0 ?? (pjf ? 2 : -2);
+    this.vto = pjf ? -v : v;
+    this.fc = Math.min(p.fc, 0.95);
+    this.nInternal = (p.rd !== 0 ? 1 : 0) + (p.rs !== 0 ? 1 : 0);
+    // semi/jfet.rs temp_update (ngspice jfettemp.c)
+    const tn = p.tnom ?? p.tref, tnom = tn !== undefined ? tn + J_CTOK : J_REFTEMP, temp = p.temp !== undefined ? p.temp + J_CTOK : J_REFTEMP + p.dtemp;
+    const vtnom = J_KOQ * tnom, fact1 = tnom / J_REFTEMP, kt1 = J_BOLTZ * tnom;
+    const egfet1 = 1.16 - (7.02e-4 * tnom * tnom) / (tnom + 1108);
+    const arg1 = -egfet1 / (kt1 + kt1) + 1.1150877 / (J_BOLTZ * (J_REFTEMP + J_REFTEMP));
+    const pbfact1 = -2 * vtnom * (1.5 * Math.log(fact1) + J_CHARGE * arg1);
+    const pbo = (p.pb - pbfact1) / fact1, gmaold = (p.pb - pbo) / pbo, cjfact = 1 / (1 + 0.5 * (4e-4 * (tnom - J_REFTEMP) - gmaold));
+    const xfc = Math.log(1 - this.fc), bfac = (1 - p.b) / (p.pb - this.vto);
+    const vt = temp * J_KOQ, vtn = vt * p.n, fact2 = temp / J_REFTEMP, ratio1 = temp / tnom - 1;
+    const tsat = p.xti !== undefined ? p.is * Math.exp(ratio1 * p.eg / vtn) * Math.pow(ratio1 + 1, p.xti) : p.is * Math.exp(ratio1 * p.eg / vtn);
+    const kt = J_BOLTZ * temp, egfet = 1.16 - (7.02e-4 * temp * temp) / (temp + 1108);
+    const arg = -egfet / (kt + kt) + 1.1150877 / (J_BOLTZ * (J_REFTEMP + J_REFTEMP));
+    const pbfact = -2 * vt * (1.5 * Math.log(fact2) + J_CHARGE * arg), tpot = fact2 * pbo + pbfact;
+    const gmanew = (tpot - pbo) / pbo, cjfact1 = 1 + 0.5 * (4e-4 * (temp - J_REFTEMP) - gmanew);
+    this.T = {
+      vt, tsat, tcgs: p.cgs * cjfact * cjfact1, tcgd: p.cgd * cjfact * cjfact1, tpot, cordep: this.fc * tpot,
+      f1: tpot * (1 - Math.exp((1 - 0.5) * xfc)) / (1 - 0.5), f2: Math.exp((1 + 0.5) * xfc), f3: 1 - this.fc * (1 + 0.5),
+      vcrit: vt * Math.log(vt / (Math.SQRT2 * tsat)),
+      tthr: p.vtotc !== undefined ? this.vto + p.vtotc * (temp - tnom) : this.vto - p.tcv * (temp - tnom),
+      tbeta: p.betatce !== undefined ? p.beta * Math.pow(1.01, p.betatce * (temp - tnom)) : p.beta * Math.pow(temp / tnom, p.bex), bfac,
+    };
+  }
+  gateJ(v: number, gmin = 1e-12): [number, number] {
+    const csat = this.T.tsat * this.p.area, vtn = this.T.vt * this.p.n;
+    if (v < -3 * vtn) { let a = 3 * vtn / (v * Math.E); a = a * a * a; return [-csat * (1 + a) + gmin * v, csat * 3 * a / v + gmin]; }
+    const e = expC(v / vtn);
+    return [csat * (e - 1) + gmin * v, csat * e / vtn + gmin];
+  }
+  /** jfet.rs ids: (cdrain, gm, gds) */
+  ids(vgs: number, vgd: number): [number, number, number] {
+    const T = this.T, vds = vgs - vgd, vto = T.tthr, beta = T.tbeta * this.p.area, l = this.p.lambda, b = this.p.b;
+    if (vds >= 0) {
+      const vgst = vgs - vto;
+      if (vgst <= 0) return [0, 0, 0];
+      const betap = beta * (1 + l * vds);
+      let bfac = T.bfac;
+      if (vgst >= vds) {
+        const apart = 2 * b + 3 * bfac * (vgst - vds), cpart = vds * (vds * (bfac * vds - b) + vgst * apart);
+        return [betap * cpart, betap * vds * (apart + 3 * bfac * vgst), betap * (vgst - vds) * apart + beta * l * cpart];
+      }
+      bfac *= vgst;
+      const cpart = vgst * vgst * (b + bfac);
+      return [betap * cpart, betap * vgst * (2 * b + 3 * bfac), l * beta * cpart];
+    }
+    const vgdt = vgd - vto;
+    if (vgdt <= 0) return [0, 0, 0];
+    const betap = beta * (1 - l * vds);
+    let bfac = T.bfac;
+    if (vgdt + vds >= 0) {
+      const apart = 2 * b + 3 * bfac * (vgdt + vds), cpart = vds * (-vds * (-bfac * vds - b) + vgdt * apart);
+      const gm = betap * vds * (apart + 3 * bfac * vgdt);
+      return [betap * cpart, gm, betap * (vgdt + vds) * apart - beta * l * cpart - gm];
+    }
+    bfac *= vgdt;
+    const gm = -betap * vgdt * (2 * b + 3 * bfac), cpart = vgdt * vgdt * (b + bfac);
+    return [-betap * cpart, gm, l * beta * cpart - gm];
+  }
+  /** jfet.rs charge: (q, capacitance) of a gate junction */
+  charge(v: number, cz: number): [number, number] {
+    const T = this.T, twop = T.tpot + T.tpot;
+    if (v < T.cordep) { const sarg = Math.sqrt(1 - v / T.tpot); return [twop * cz * (1 - sarg), cz / sarg]; }
+    const czf2 = cz / T.f2, fcpb2 = T.cordep * T.cordep;
+    return [cz * T.f1 + czf2 * (T.f3 * (v - T.cordep) + (v * v - fcpb2) / (twop + twop)), czf2 * (T.f3 + v / twop)];
+  }
+  stampA(c: Ctx) {
+    const a = this.p.area, m = this.p.mult;
+    if (this.p.rd !== 0) stG(c, this.n[0], this.dp, m * a / this.p.rd);
+    if (this.p.rs !== 0) stG(c, this.n[2], this.sp, m * a / this.p.rs);
+  }
+  stampNL(c: Ctx) {
+    const ty = this.ty, m = this.p.mult, g = this.n[1], dp = this.dp, sp = this.sp, vgs = this.vgs, vgd = this.vgd, vds = vgs - vgd;
+    let [cgs, ggs] = this.gateJ(vgs), [cgd, ggd] = this.gateJ(vgd);
+    const [cdr, gm, gds] = this.ids(vgs, vgd);
+    const [qs, capgs] = this.charge(vgs, this.T.tcgs * this.p.area), [qd, capgd] = this.charge(vgd, this.T.tcgd * this.p.area);
+    const k = this.qgs.k(c), iqs = k * qs + this.qgs.hist(c), iqd = k * qd + this.qgd.hist(c);
+    ggs += k * capgs; cgs += iqs; ggd += k * capgd; cgd += iqd;
+    // the gate junctions (g -> source', g -> drain') and the channel (drain' -> source'), each linearised at the iterate
+    stG(c, g, sp, m * ggs); stI(c, g, sp, m * ty * (cgs - ggs * vgs));
+    stG(c, g, dp, m * ggd); stI(c, g, dp, m * ty * (cgd - ggd * vgd));
+    stG(c, dp, sp, m * gds); stGm(c, dp, sp, g, sp, m * gm); stI(c, dp, sp, m * ty * (cdr - gm * vgs - gds * vds));
+  }
+  update(c: Ctx) {
+    const ty = this.ty, g = nv(c, this.n[1]);
+    let vgs = ty * (g - nv(c, this.sp)), vgd = ty * (g - nv(c, this.dp));
+    const T = this.T;
+    vgs = pnjlim(vgs, this.vgs, T.vt, T.vcrit); vgd = pnjlim(vgd, this.vgd, T.vt, T.vcrit);
+    vgs = fetlim(vgs, this.vgs, T.tthr); vgd = fetlim(vgd, this.vgd, T.tthr);
+    const d = Math.max(Math.abs(vgs - this.vgs), Math.abs(vgd - this.vgd));
+    this.vgs = vgs; this.vgd = vgd;
+    return d > 1e-6 + 1e-4 * Math.abs(vgs - vgd) ? d : 0;
+  }
+  accept(c: Ctx) {
+    const ty = this.ty, m = this.p.mult, g = nv(c, this.n[1]);
+    const vgs = ty * (g - nv(c, this.sp)), vgd = ty * (g - nv(c, this.dp));
+    const [cgs] = this.gateJ(vgs), [cgd] = this.gateJ(vgd), [cdr] = this.ids(vgs, vgd);
+    this.qgs.accept(c, this.charge(vgs, this.T.tcgs * this.p.area)[0]);
+    this.qgd.accept(c, this.charge(vgd, this.T.tcgd * this.p.area)[0]);
+    const id = m * ty * (cdr - cgd - this.qgd.v), ig = m * ty * (cgs + cgd + this.qgs.v + this.qgd.v);
+    this.pinI = [id, ig, -id - ig];
+  }
+  save() { return [this.vgs, this.vgd, this.qgs.q, this.qgs.v, this.qgd.q, this.qgd.v]; }
+  restore(s: any) { if (Array.isArray(s) && s.length >= 6) [this.vgs, this.vgd, this.qgs.q, this.qgs.v, this.qgd.q, this.qgd.v] = s; }
+  nlDesc(c: Ctx) { return `drain ${nv(c, this.n[0]).toFixed(3)} V, gate ${nv(c, this.n[1]).toFixed(3)} V, source ${nv(c, this.n[2]).toFixed(3)} V`; }
+}
+
 /* ------------------------------------------------------------ analog ICs (behavioural) */
 /** num.rs sigmoid, softplus, sclamp */
 const sigmoid = (x: number) => (x >= 0 ? 1 / (1 + Math.exp(-x)) : Math.exp(x) / (1 + Math.exp(x)));
@@ -2057,6 +2185,230 @@ class Logic extends Dev {
   restore(s: any) { if (s && Array.isArray(s.out) && s.out.length === this.out.length) { this.out = s.out; this.state = s.state; this.lastClk = s.lastClk; } }
 }
 
+/* ------------------------------------------------------------ transformers with windings (xfmr_wdg.rs, analog.rs XfmrMulti) */
+/** a flux (or charge) state: q at the last accepted point and its derivative there; dq/dt = k q + hist (trapezoidal or
+ *  backward Euler, the engine's rule for this step) */
+class JFlux {
+  q = 0; v = 0;
+  k(c: Ctx) { return c.trap ? 2 / c.dt : 1 / c.dt; }
+  hist(c: Ctx) { return -this.k(c) * this.q - (c.trap ? this.v : 0); }
+  accept(c: Ctx, q: number) { this.v = this.k(c) * (q - this.q) - (c.trap ? this.v : 0); this.q = q; }
+}
+const jnum = (v: any): number | undefined => (typeof v === 'number' ? v : typeof v === 'boolean' ? +v : typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)) ? Number(v) : undefined);
+const jbool = (v: any) => (typeof v === 'boolean' ? v : typeof v === 'number' ? v !== 0 : typeof v === 'string' ? ['1', 'true', 'yes'].includes(v.trim().toLowerCase()) : false);
+type XSec = { a: number; b: number; ratio: number; r: number; l: number; rs: number; ls: number };
+/** xfmr_wdg.rs Model::from_part: sections of every winding, the core (lp / al / geom), saturation, core loss, eddy and
+ *  skin branches and the winding capacitances. Errors in the same words. */
+function xfmrModel(sp: Record<string, any>): { err: string[]; m?: any } {
+  const err: string[] = [];
+  let defs: any[];
+  const wv = sp.windings;
+  if (wv === undefined || wv === null) defs = [{ name: 'Pri', pins: ['P1', 'P2'], turns: [20] }, { name: 'Sec', pins: ['S1', 'S2'], turns: [20] }];
+  else if (!Array.isArray(wv)) return { err: ['windings must be a list of winding objects'] };
+  else if (!wv.length) return { err: ['windings is empty: a transformer needs at least one winding'] };
+  else defs = wv;
+  const num = (k: string, d: number) => { const x = jnum(sp[k]); return x === undefined ? d : x; };
+  const W = defs.map((o: any, j: number) => {
+    const name = typeof o?.name === 'string' && o.name.trim() ? o.name.trim() : `W${j + 1}`;
+    const turns: number[] = Array.isArray(o?.turns) ? o.turns.map((t: any) => jnum(t) ?? NaN) : [];
+    const pins: string[] = Array.isArray(o?.pins) ? o.pins.map((x: any) => String(x ?? '').trim()) : [];
+    if (!turns.length) err.push(`winding ${name} has no sections: give turns, e.g. [20] (one number per section between taps)`);
+    const bad = turns.findIndex(t => !(isFinite(t) && t > 0));
+    if (bad >= 0) err.push(`winding ${name}: section ${bad + 1} has turns ${o.turns[bad]} but needs a number above 0`);
+    if (pins.length !== turns.length + 1) err.push(`winding ${name} has ${turns.length} sections so it needs ${turns.length + 1} pins, but lists ${pins.length}`);
+    const f = (k: string) => jnum(o?.[k]);
+    return { name, pins, turns, rev: turns.map((_, k) => jbool(Array.isArray(o?.rev) ? o.rev[k] : false)), flip: jbool(o?.flip), r: f('r'), awg: f('awg'), dwire: f('dwire'), mlt: f('mlt'),
+      par: (f('par') ?? 1) >= 1 ? f('par') ?? 1 : 1, llk: f('llk'), cw: Math.max(0, f('cw') ?? 0), cint: Math.max(0, f('cint') ?? 0) };
+  });
+  if (err.length) return { err };
+  const nref = W[0].turns.reduce((a: number, b: number) => a + b, 0);
+  const core = String(sp.core ?? '').trim().toLowerCase();
+  const k = num('k', 0.999), lp = num('lp', 1e-3);
+  const ae = num('ae', 0), le = num('le', 0), mur = num('mur', 0), lg = num('lg', 0), fringe = num('fringe', 1);
+  let lm: number;
+  if (core === 'al') { const al = num('al', 0); if (!(al > 0)) err.push('core = al needs the inductance factor al (H per turn squared, e.g. 1u for 1000 nH)'); lm = al * nref * nref; }
+  else if (core === 'geom') {
+    if (!(ae > 0 && le > 0 && mur > 0)) err.push('core = geom needs ae (m^2), le (m) and mur');
+    const MU0 = 4e-7 * Math.PI, rel = Math.max(le, 1e-30) / (MU0 * Math.max(mur, 1e-30) * Math.max(ae, 1e-30)) + lg / (MU0 * Math.max(ae, 1e-30) * Math.max(fringe, 1e-3));
+    lm = nref * nref / rel;
+  } else lm = W[0].llk !== undefined ? lp - W[0].llk : k * lp;
+  if (!(isFinite(lm) && lm > 0)) err.push(`the magnetising inductance of winding ${W[0].name} comes out as ${lm.toExponential()} H: the leakage must be below Lp`);
+  const temp = num('temp', 20), rsk = num('rsk', 0), fsk = num('fsk', 0), rce = num('rce', 0), fce = num('fce', 0);
+  if (rsk > 0 && !(fsk > 0)) err.push('rsk (the rise of the winding resistance at high frequency) needs fsk, the frequency (Hz) where it sets in');
+  if (rce > 0 && !(fce > 0)) err.push('rce (the eddy-current loss resistance) needs fce, the frequency (Hz) above which that loss stops growing');
+  if (err.length) return { err };
+  const secs: XSec[] = [], caps: [number, number, number][] = [], wm: { first: number; n: number; cw: number; cint: number }[] = [];
+  let first = 0;
+  for (const d of W) {
+    const nj = d.turns.reduce((a: number, b: number) => a + b, 0), lmj = lm * (nj / nref) * (nj / nref);
+    const llk = d.llk ?? lmj * (1 - k) / k;
+    const dia = d.awg !== undefined ? 0.127e-3 * Math.pow(92, (36 - d.awg) / 39) : d.dwire !== undefined ? d.dwire * 1e-3 : undefined;
+    const rw = d.r !== undefined ? d.r : dia !== undefined && d.mlt !== undefined ? 1.724e-8 * (1 + 0.00393 * (temp - 20)) * nj * d.mlt / (Math.PI * dia * dia / 4 * Math.max(1, d.par)) : 0;
+    const r = Math.max(rw, 1e-6);
+    d.turns.forEach((n: number, i: number) => {
+      const sg = (d.flip ? -1 : 1) * (d.rev[i] ? -1 : 1), rk = r * n / nj, rs = rk * rsk;
+      secs.push({ a: first + i, b: first + i + 1, ratio: sg * n / nref, r: rk, l: llk * n / nj, rs, ls: rs > 0 ? rs / (2 * Math.PI * fsk) : 0 });
+    });
+    wm.push({ first, n: d.pins.length, cw: d.cw, cint: d.cint });
+    first += d.pins.length;
+  }
+  const bsat = num('bsat', 0), satOn = num('sat', 1) !== 0 && bsat > 0 && ae > 0;
+  let lamC = 0, lSat = 0, i0 = 0;
+  if (satOn) { lamC = nref * bsat * ae; lSat = Math.min(0.9, Math.max(1e-4, num('lsat', 0.02))) * lm; i0 = lamC / (lm - lSat); }
+  const knee = Math.min(40, Math.max(1, num('knee', 4)));
+  let rc = 0;
+  if (sp.rc !== undefined) rc = num('rc', 0);
+  else if (sp.pv !== undefined && ae > 0 && le > 0 && sp.pv_f !== undefined && sp.pv_b !== undefined) { const vr = 2 * Math.PI * num('pv_f', 0) * nref * ae * num('pv_b', 0) / Math.SQRT2; rc = vr * vr / (num('pv', 0) * ae * le); }
+  const gCore = rc > 0 && isFinite(rc) ? 1 / rc : 0;
+  wm.forEach((w, j) => {
+    const f = w.first, l = w.first + w.n - 1;
+    if (w.cw > 0) caps.push([f, l, w.cw]);
+    if (j > 0 && w.cint > 0) { caps.push([f, wm[0].first, w.cint / 2]); caps.push([l, wm[0].first + wm[0].n - 1, w.cint / 2]); }
+  });
+  const [re, leE] = rce > 0 ? [rce, rce / (2 * Math.PI * fce)] : [0, 0];
+  return { err, m: { secs, npins: first, lm, lSat, lamC, i0, knee, gCore, caps, re, le: leE } };
+}
+class XfmrWdg extends Dev {
+  spec: ParamSpec = {};
+  // xfmr_wdg.rs: every section is a branch V(a) - V(b) = ratio vm + (r + L d/dt) i (+ the skin branch rs || ls), the core
+  // the pair vm (internal node) and im (branch): im + vm / Rc (+ eddy) - sum ratio_k i_k = 0 and vm = d lambda(im) / dt,
+  // lambda linear (Lm im) or saturating (L_sat im + lam_c x / (1 + |x|^knee)^(1/knee), x = im / i0). No inductance matrix.
+  nl = true; iter = true;
+  m: any = null; nSk = 0;
+  st: JFlux[] = []; sk: JFlux[] = []; core = new JFlux(); ed = new JFlux(); cst: JCapState[] = [];
+  skIdx: number[] = [];
+  lim = 0;
+  setup() {
+    const r = xfmrModel(this.part.p ?? {});
+    if (r.err.length) { this.m = null; this.loadDiags = [{ code: 'E_PARAM', message: `${this.id} ${r.err.join(', ')}.`, fix: `Fix the windings or the core settings of ${this.id}.` }]; return; }
+    const m = r.m;
+    if (m.npins !== this.n.length) { this.m = null; this.loadDiags = [{ code: 'E_MODEL', message: `${this.id} has ${this.n.length} pins but its windings define ${m.npins}.`, fix: `Change the windings of ${this.id} back, or re-place it from the library.` }]; return; }
+    this.loadDiags = [];
+    const same = this.m && this.m.secs.length === m.secs.length;
+    this.m = m;
+    this.nInternal = 1;
+    this.skIdx = []; let ns = 0;
+    for (const sc of m.secs) this.skIdx.push(sc.rs > 0 ? ns++ : -1);
+    this.nSk = ns;
+    this.nBranch = 1 + m.secs.length + ns + (m.re > 0 ? 1 : 0);
+    if (!same) { this.st = m.secs.map(() => new JFlux()); this.sk = Array.from({ length: ns }, () => new JFlux()); this.cst = m.caps.map(() => new JCapState()); }
+  }
+  get vm() { return this.internal[0]; }
+  lambda(im: number): [number, number] {
+    const m = this.m;
+    if (m.lamC === 0) return [m.lm * im, m.lm];
+    const x = im / m.i0, n = m.knee, q = 1 + Math.pow(Math.abs(x), n);
+    const q1n = Math.pow(q, 1 / n), dh = Math.pow(q, -(n + 1) / n);
+    return [m.lSat * im + m.lamC * x / q1n, m.lSat + (m.lm - m.lSat) * dh];
+  }
+  stampNL(c: Ctx) {
+    const m = this.m;
+    if (!m) return;
+    const vmr = this.vm - 1, imr = this.br;
+    m.secs.forEach((sc: XSec, k: number) => {
+      const br = this.br + 1 + k, a = this.n[sc.a] - 1, b = this.n[sc.b] - 1;
+      at(c, a, br, 1); at(c, b, br, -1); at(c, br, a, 1); at(c, br, b, -1);
+      at(c, br, vmr, -sc.ratio); at(c, imr, br, -sc.ratio);
+      if (sc.l > 0) { const f = this.st[k], ag0 = f.k(c); at(c, br, br, -(sc.r + ag0 * sc.l)); c.z[br] += f.hist(c); }
+      else at(c, br, br, -sc.r);
+      const s = this.skIdx[k];
+      if (s >= 0) {
+        // (rs || ls) in series: v = rs (i - iL), ls diL/dt = v
+        const ib = this.br + 1 + m.secs.length + s, f = this.sk[s], ag0 = f.k(c);
+        at(c, br, br, -sc.rs); at(c, br, ib, sc.rs); at(c, ib, br, sc.rs);
+        at(c, ib, ib, -(sc.rs + ag0 * sc.ls)); c.z[ib] += f.hist(c);
+      }
+    });
+    if (m.re > 0) {
+      const ie = this.br + 1 + m.secs.length + this.nSk, ag0 = this.ed.k(c);
+      at(c, imr, ie, 1); at(c, ie, vmr, 1); at(c, ie, ie, -(m.re + ag0 * m.le)); c.z[ie] += this.ed.hist(c);
+    }
+    at(c, imr, imr, 1); at(c, imr, vmr, m.gCore); at(c, vmr, vmr, 1);
+    const im = c.x[imr], [lam, dl] = this.lambda(im), ag0 = this.core.k(c);
+    // vm - d lambda / dt = 0, linearised at the iterate: d lambda/dt = ag0 lambda + hist
+    at(c, vmr, imr, -ag0 * dl);
+    c.z[vmr] += ag0 * lam + this.core.hist(c) - ag0 * dl * im;
+    this.lim = im;
+    m.caps.forEach(([a, b, cv]: [number, number, number], k: number) => {
+      const st = this.cst[k]; stG(c, this.n[a], this.n[b], st.k(c) * cv); stI(c, this.n[a], this.n[b], st.hist(c, cv * st.v));
+    });
+  }
+  update(c: Ctx) {
+    if (!this.m || this.m.lamC === 0) return 0;
+    const im = c.x[this.br], d = Math.abs(im - this.lim) / (1e-12 + 1e-3 * Math.max(Math.abs(im), Math.abs(this.lim)));
+    return d > 1 ? d : 0;
+  }
+  accept(c: Ctx) {
+    const m = this.m, pin = this.n.map(() => 0);
+    if (!m) { this.pinI = pin; return; }
+    m.secs.forEach((sc: XSec, k: number) => {
+      const i = c.x[this.br + 1 + k];
+      pin[sc.a] += i; pin[sc.b] -= i;
+      if (sc.l > 0) this.st[k].accept(c, sc.l * i);
+      const s = this.skIdx[k];
+      if (s >= 0) this.sk[s].accept(c, sc.ls * c.x[this.br + 1 + m.secs.length + s]);
+    });
+    if (m.re > 0) this.ed.accept(c, m.le * c.x[this.br + 1 + m.secs.length + this.nSk]);
+    this.core.accept(c, this.lambda(c.x[this.br])[0]);
+    m.caps.forEach(([a, b, cv]: [number, number, number], k: number) => {
+      const v = nv(c, this.n[a]) - nv(c, this.n[b]), st = this.cst[k];
+      st.accept(c, cv * v, cv * st.v, v); pin[a] += st.i; pin[b] -= st.i;
+    });
+    this.pinI = pin;
+  }
+  save() { return { st: this.st.map(f => [f.q, f.v]), sk: this.sk.map(f => [f.q, f.v]), core: [this.core.q, this.core.v], ed: [this.ed.q, this.ed.v], c: this.cst.map(x => [x.v, x.i]) }; }
+  restore(s: any) {
+    if (!s || !Array.isArray(s.st) || s.st.length !== this.st.length) return;
+    s.st.forEach((x: number[], k: number) => { [this.st[k].q, this.st[k].v] = x; });
+    if (Array.isArray(s.sk) && s.sk.length === this.sk.length) s.sk.forEach((x: number[], k: number) => { [this.sk[k].q, this.sk[k].v] = x; });
+    [this.core.q, this.core.v] = s.core; [this.ed.q, this.ed.v] = s.ed;
+    if (Array.isArray(s.c) && s.c.length === this.cst.length) s.c.forEach((x: number[], k: number) => { [this.cst[k].v, this.cst[k].i] = x; });
+  }
+}
+/** analog.rs windings: (pin a, pin b, turns ratio to the first) per variant */
+function multiWindings(variant: string | undefined, p: Record<string, number>): [number, number, number][] {
+  const r = p.ratio;
+  switch (variant) {
+    case 'ct_pri': return [[0, 1, 0.5], [1, 2, 0.5], [3, 4, r]];
+    case 'dual': return [[0, 1, 1], [2, 3, r], [4, 5, p.ratio2 ?? r]];
+    case 'flyback': return [[0, 1, 1], [2, 3, p.ratio_aux], [4, 5, r]];
+    case 'current': return [[0, 1, 1], [2, 3, p.n]];
+    default: return [[0, 1, 1], [2, 3, 0.5 * r], [3, 4, 0.5 * r]];
+  }
+}
+class XfmrMulti extends Dev {
+  spec: ParamSpec = { lp: { def: 1e-3, gt: 0 }, ratio: { def: 1, gt: 0 }, ratio2: { def: undefined, gt: 0 }, ratio_aux: { def: 0.2, gt: 0 }, k: { def: undefined, min: 0, max: 1 }, rp: { def: 0, min: 0 }, rs: { def: 0, min: 0 }, n: { def: 100, gt: 0 } };
+  // analog.rs XfmrMulti: coupled windings, L_i = lp n_i^2, M_ij = k sqrt(L_i L_j) (k 0.999, flyback 0.98), each a branch with
+  // its resistance (rp on the first, rs on the others, at least 1 uOhm) and its flux sum_j M_ij i_j
+  w: [number, number, number][] = []; M: number[][] = []; fx: JFlux[] = [];
+  setup() {
+    this.w = multiWindings(this.part.variant, this.p);
+    const k = this.p.k ?? (this.part.variant === 'flyback' ? 0.98 : 0.999), L = this.w.map(x => this.p.lp * x[2] * x[2]);
+    this.M = L.map((li, i) => L.map((lj, j) => (i === j ? li : k * Math.sqrt(li * lj))));
+    this.nBranch = this.w.length;
+    if (this.fx.length !== this.w.length) this.fx = this.w.map(() => new JFlux());
+  }
+  stampA(c: Ctx) {
+    this.w.forEach(([a, b], i) => {
+      const br = this.br + i, ra = this.n[a] - 1, rb = this.n[b] - 1, kk = this.fx[i].k(c);
+      at(c, ra, br, 1); at(c, rb, br, -1); at(c, br, ra, 1); at(c, br, rb, -1);
+      at(c, br, br, -Math.max(i === 0 ? this.p.rp : this.p.rs, 1e-6));
+      this.w.forEach((_, j) => at(c, br, this.br + j, -kk * this.M[i][j]));
+    });
+  }
+  stampZ(c: Ctx) { this.w.forEach((_, i) => { c.z[this.br + i] += this.fx[i].hist(c); }); }
+  accept(c: Ctx) {
+    const pin = this.n.map(() => 0);
+    this.w.forEach(([a, b], i) => {
+      const cur = c.x[this.br + i]; pin[a] += cur; pin[b] -= cur;
+      this.fx[i].accept(c, this.w.reduce((s, _, j) => s + this.M[i][j] * c.x[this.br + j], 0));
+    });
+    this.pinI = pin;
+  }
+  save() { return this.fx.map(f => [f.q, f.v]); }
+  restore(s: any) { if (Array.isArray(s) && s.length === this.fx.length) s.forEach((x: number[], k: number) => { [this.fx[k].q, this.fx[k].v] = x; }); }
+}
+
 /* ------------------------------------------------------------ single gate units (digital.rs Chip, type gate)
  * The combinational `gate` variants without supply pins (and2..and8, nand, or, nor, xor2, xnor2, buf, inv, the Schmitt
  * buf_st / inv_st, tri_buf / tri_inv with an active-low oe), as digital.rs Chip builds them with the HC family: the inputs
@@ -2449,7 +2801,7 @@ export const DEVICES: Record<string, DevCtor> = {
   vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, vfunc: Vfunc, vsquare: Vsquare, battery: Battery, idc: Idc, isin: Isin, ifunc: Ifunc, vcvs: pickModel(Vcvs, PolySrc, polyWants), vccs: pickModel(Vccs, PolySrc, polyWants), ccvs: pickModel(Ccvs, PolySrc, polyWants), cccs: pickModel(Cccs, PolySrc, polyWants),
   diode: Diode, led: Led, npn: Bjt, pnp: Bjt, nmos: Mos, pmos: Mos,
   opamp: OpAmp, comparator: Comparator, vref: Vref, timer555: Timer555, reg: Reg, pwmgen: PwmGen, ctrl: Ctrl,
-  gate: Gate,
+  gate: Gate, xfmr_wdg: XfmrWdg, xfmr_multi: XfmrMulti, njf: Jfet, pjf: Jfet,
   not: Logic, and: Logic, or: Logic, nand: Logic, nor: Logic, xor: Logic, dff: Logic, counter4: Logic, jkff: Logic, tff: Logic, dlatch: Logic, srlatch: Logic,
 };
 
@@ -2466,6 +2818,14 @@ export function dcGroups(part: BscPart): number[][] {
     case 'vccs': case 'vcvs': return [[0, 1]];
     case 'ccvs': case 'cccs': return Array.from({ length: Math.max(1, Math.floor(n / 2)) }, (_, k) => [2 * k, 2 * k + 1]);
     case 'xfmr': return [[0, 1], [2, 3]];
+    case 'xfmr_wdg': {
+      // xfmr_wdg.rs dc_groups: the pins of each winding are joined
+      const w = part.p?.windings;
+      if (!Array.isArray(w)) return [[0, 1], [2, 3]];
+      const g: number[][] = []; let f = 0;
+      for (const o of w) { const k = Array.isArray(o?.pins) ? o.pins.length : 0; g.push(Array.from({ length: k }, (_, j) => f + j)); f += k; }
+      return f === n ? g : [Array.from({ length: n }, (_, i) => i)];
+    }
     case 'vswitch': return [[0, 1]];
     case 'nmos': case 'pmos': return n > 3 ? [[0, 2, 3]] : [[0, 2]];
     case 'njf': case 'pjf': return [[0, 1, 2]];
