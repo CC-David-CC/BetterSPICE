@@ -23,7 +23,7 @@
     ]
    }
   ],
-  "note": "SPDT relay, 5 V coil (70 ohm, 50 mH, 75 mH closed) driven 1 to 21 ms. DEVICES_EXT A1: the coil current rises as R-L and picks at 0.75 vcoil / rcoil, i.e. tau ln 4 after the step (tau = L / R); NC opens 0.4 t_op and NO closes t_op after pick; on release the current decays with the closed inductance to 0.1 vcoil / rcoil (tau' ln 10), NO opens 0.05 t_rel and NC recloses 0.6 t_rel after drop. Fails W1-07: NO closes at 0.95 t_op after pick (the shared armature rule a > 0.95 of DEVICES_EXT 0.3), not at t_op as A1 and the datasheet operate time say",
+  "note": "SPDT relay, 5 V coil (70 ohm, 50 mH, 75 mH closed) driven 1 to 21 ms by an ideal source. DEVICES_EXT A1 and the datasheet operate time (rated voltage applied until NO has closed, Omron, Panasonic, TE): NO closes t_op after the step. The coil current rises as R-L and picks at 0.75 vcoil / rcoil, tau ln 4 after the step (tau = L / R), so the armature travel is t_op - tau ln 4 and NC opens 0.4 of it after pick. On release the source keeps the coil shorted, so the current decays with the closed inductance to 0.1 vcoil / rcoil (tau' ln 10), then the armature falls for t_rel: NO opens 0.05 t_rel and NC recloses t_rel after drop (W1-07, F11)",
   "vars": {
    "T1": "0.05/70",
    "T2": "0.075/70",
@@ -108,9 +108,9 @@
     "measure": "cross",
     "level": 2.5,
     "edge": "fall",
-    "value": "TP + 0.4*5e-3",
+    "value": "TP + 0.4*(5e-3 - T1*log(4))",
     "tol": "3e-5",
-    "formula": "NC opens 0.4 t_op after pick"
+    "formula": "NC opens 0.4 (t_op - tau ln 4) after pick"
    },
    {
     "analysis": "tran",
@@ -118,9 +118,9 @@
     "measure": "cross",
     "level": 2.5,
     "edge": "rise",
-    "value": "TP + 5e-3",
+    "value": "1e-3 + 5e-3",
     "tol": "3e-5",
-    "formula": "NO closes t_op after pick"
+    "formula": "NO closes t_op after the step"
    },
    {
     "analysis": "tran",
@@ -139,9 +139,9 @@
     "level": 2.5,
     "edge": "rise",
     "from": 0.015,
-    "value": "TD + 0.6*3e-3",
+    "value": "TD + 3e-3",
     "tol": "3e-5",
-    "formula": "NC recloses 0.6 t_rel after drop"
+    "formula": "NC recloses t_rel after drop"
    },
    {
     "analysis": "tran",

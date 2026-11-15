@@ -871,11 +871,11 @@ pub fn fixtures() -> Vec<Fixture> {
             ],
             block: "K1",
             file: None,
-            reference: Reference::Analytic(&[-0.035958192586327896, 0.005990210257942779], "i = V/R (1 - exp(-t R/L)); pick at i = vpick/R (t = L/R ln 4 = 0.9902 ms), NO closes t_op later, at the end of the armature travel (DEVICES_EXT A1 and 0.3)"),
+            reference: Reference::Analytic(&[-0.035958192586327896, 0.005], "i = V/R (1 - exp(-t R/L)); the datasheet operate time runs from the rated-voltage step until NO has closed (Omron, Panasonic, TE), so NO closes at t_op = 5 ms: pick at i = vpick/R (t = L/R ln 4 = 0.9902 ms), then the armature travels for t_op less that rise (DEVICES_EXT A1)"),
             analysis: ".tran 1u 8m",
             ac_source: "",
             metrics: vec![At { sig: "I(V1)", t: 5e-4 }, Delay { sig: "V(OUT)", t0: 0.0, level: 2.5, falling: false }],
-            note: "EXT_MODELS: coil i(t) vs RL step; contact time = pick + t_op (t_op is the armature travel time, the NO contact makes when the travel ends). Source current sign: into the + pin (negative = delivering), so the coil current is -I(V1).",
+            note: "EXT_MODELS: coil i(t) vs RL step; contact time = t_op after the step (the datasheet operate time includes the coil current rise to pick). Source current sign: into the + pin (negative = delivering), so the coil current is -I(V1).",
         },
         Fixture {
             name: "fast fuse 1 A (i2t 0.7 A2s): blow time at about 4.95 A",

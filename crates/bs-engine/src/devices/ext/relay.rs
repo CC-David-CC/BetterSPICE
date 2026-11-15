@@ -4,12 +4,24 @@
 //! as a branch current (exact R + L, flux state L(a) i). Pick and drop are
 //! judged on the coil current with hysteresis (ipick = vpick/rcoil,
 //! idrop = vdrop/rcoil); crossings are located as events. The armature `a`
-//! (common::Armature) travels at 1/t_op towards 1 and 1/t_rel towards 0;
-//! NC contacts are closed while a < 0.4; NO contacts make when a reaches 1
-//! (t_op after pick, the datasheet operate time; latching relays at 0.95) and
-//! break when it falls below 0.95, so a form-C pole breaks before it makes and
-//! a pulse shorter than the travel reverses the armature before NO closes. Every closing bounces when
-//! `bounce` > 0.
+//! (common::Armature) travels from 0 to 1 in t_up while picked and from 1 to 0
+//! in t_dn when dropped. A contact makes at the end of the travel that closes
+//! it (NO at a = 1, NC at a = 0) and breaks early in the travel that opens it
+//! (NC above a = 0.4, NO below a = 0.95), so a form-C pole breaks before it
+//! makes. A relay with one contact form (A or B) switches it at the travel
+//! ends both ways. A pulse shorter than the travel reverses the armature before
+//! the contact makes. Every closing bounces when `bounce` > 0.
+//!
+//! `t_op` and `t_rel` are the datasheet operate and release times (Omron,
+//! Panasonic, TE): from rated voltage applied to the coil, or coil power removed
+//! with nothing across the coil, until the last contact has switched, bounce not
+//! included. The coil current first rises to ipick, which takes
+//! t_rise = lcoil/rcoil ln(vcoil/(vcoil - vpick)) at rated voltage and datasheet
+//! rcoil, so t_up = t_op - t_rise (at least 0.1 t_op). A disconnected coil drops
+//! at once, so t_dn = t_rel. Latching relays: t_up = t_dn = t_op - t_rise (set and
+//! reset time). Another drive voltage, a hot coil, a suppression diode or a
+//! source that keeps the coil shorted change the current rise or decay, and the
+//! contact times follow from the circuit.
 //!
 //! Latching: a coil current >= ipick drives the armature (single coil:
 //! sign selects set / reset; dual coil: set or reset coil, wrong polarity
@@ -25,6 +37,7 @@ use crate::circuit::Part;
 use crate::device::{Device, DigitalValue};
 use crate::diag::{eng, Diag};
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
+use crate::math::CrMath as _;
 
 pub const RELAY_VARIANTS: &[&str] = &["spdt", "spst_no", "spst_nc", "dpst_no", "dpdt", "4pdt", "reed"];
 pub const LATCH_VARIANTS: &[&str] = &["single_coil", "single_coil_2p", "dual_coil", "dual_coil_2p"];
@@ -207,6 +220,8 @@ pub struct Relay {
     diode: Option<Led>,
     poles: Vec<Pole>,
     arm: Armature,
+    /// One contact form (A or B): it switches at the travel ends both ways.
+    single: bool,
     vcoil: f64,
     ipick: f64,
     idrop: f64,
@@ -256,6 +271,19 @@ impl Relay {
         let roff = p.num("roff", 1e9);
         let t_op = p.num("t_op", d.t_op);
         let t_rel = if latch { t_op } else { p.num("t_rel", d.t_rel) };
+        // datasheet operate time = coil current rise to ipick at rated voltage (datasheet rcoil, open-armature lcoil) +
+        // armature travel to the last operate event; release time = travel to the last release event (the current of a
+        // disconnected coil drops at once). Latching set / reset times: the same.
+        let t_rise = if lcoil <= 0.0 {
+            0.0
+        } else if vpick < vcoil {
+            lcoil / rcoil * (vcoil / (vcoil - vpick)).cr_ln()
+        } else {
+            f64::INFINITY
+        };
+        // the last contact of each direction switches at the end of the travel (sync_contacts)
+        let t_up = (t_op - t_rise).max(0.1 * t_op);
+        let t_dn = if latch { t_up } else { t_rel };
         let state0 = p.num("state", 0.0) >= 0.5;
         let a0 = if state0 { 1.0 } else { 0.0 };
         let mut coils = vec![Coil::new(p.nets[0], p.nets[1], rcoil_hot, lcoil)];
@@ -291,7 +319,8 @@ impl Relay {
             lc_extra: lcc - lcoil,
             diode,
             poles,
-            arm: Armature::new(a0, t_op, t_rel),
+            arm: Armature::new(a0, t_up, t_dn),
+            single: form != Form::Co,
             vcoil,
             ipick: vpick / rcoil,
             idrop: vdrop / rcoil,
@@ -369,11 +398,18 @@ impl Relay {
     fn sync_contacts(&mut self, t: f64, now: bool) -> bool {
         let a = self.arm.value(t);
         let mut ch = false;
-        // a relay's NO contact makes at the end of the travel, t_op after pick (the datasheet operate time, DEVICES_EXT
-        // A1), and breaks at NO_LEVEL on the way back (0.05 t_rel after drop); a latching relay keeps NO_LEVEL both ways
-        let no_make = if self.kind == Kind::Mono { 1.0 } else { NO_LEVEL };
+        // a contact makes at the end of the travel that closes it (NO at a = 1, t_op after the rated-voltage step; NC at
+        // a = 0, t_rel after the coil is disconnected: the datasheet operate and release times, DEVICES_EXT A1) and
+        // breaks early in the travel that opens it (NO below NO_LEVEL, NC above NC_LEVEL, so form C breaks before it
+        // makes); a relay with one contact form switches it at the travel ends both ways
+        let (no_break, nc_break) = if self.single { (0.0, 1.0) } else { (NO_LEVEL, NC_LEVEL) };
         for p in self.poles.iter_mut() {
-            let want = if p.is_no { a > (if p.c.closed() { NO_LEVEL } else { no_make }) - 1e-9 } else { a < NC_LEVEL - 1e-9 };
+            let want = match (p.is_no, p.c.closed()) {
+                (true, true) => a > if no_break > 0.0 { no_break - 1e-9 } else { 1e-9 },
+                (true, false) => a > 1.0 - 1e-9,
+                (false, true) => a < nc_break - 1e-9,
+                (false, false) => a < 1e-9,
+            };
             if now {
                 if want != p.c.closed() {
                     ch = true;

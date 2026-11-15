@@ -11,14 +11,14 @@ export const facts = (type, prefix, pins, variants, cls) => tbl(['Type', 'Pins',
 export const relays = () => `
 <h3>Relays</h3>
 ${facts('relay', 'K', 'spdt: coil+, coil-, com, no, nc. spst_no and reed: coil+, coil-, com, no. spst_nc: coil+, coil-, com, nc. dpst_no: 6 pins. dpdt: coil+, coil-, com1, no1, nc1, com2, no2, nc2. 4pdt: 14 pins.', 'spdt, spst_no, spst_nc, dpst_no, dpdt, 4pdt, reed', 'approximate, coil exact (verified ±0.01 %)')}
-<p>A real relay: the coil is a resistance in series with an inductance that grows as the armature closes, and the armature travels in t_op to close and t_rel to release. The armature picks up when the coil current reaches vpick / rcoil and drops out below vdrop / rcoil, so pick-up and drop-out are found to the exact instant. Normally closed contacts open when the armature is 40 % of the way, normally open contacts close at 95 %, so it breaks before it makes. A pulse shorter than the travel time never closes the NO contact. Placed from the library (${k('K')}): 5 V coil, 70 Ω, 50 mΩ contacts, 5 ms operate, 3 ms release.</p>
+<p>A real relay: the coil is a resistance in series with an inductance that grows as the armature closes, and the armature picks up when the coil current reaches vpick / rcoil and drops out below vdrop / rcoil, so pick-up and drop-out are found to the exact instant. t_op and t_rel are the datasheet operate and release times: a step to the rated coil voltage closes the NO contact t_op later, the rise of the coil current to pick-up included, and removing the coil power closes the NC contact t_rel later. A lower coil voltage, a hot coil or a flyback diode makes the relay slower, as on the bench. Normally closed contacts open when the armature is 40 % of the way, so a changeover contact breaks before it makes. A pulse shorter than the travel time never closes the NO contact. Placed from the library (${k('K')}): 5 V coil, 70 Ω, 50 mΩ contacts, 5 ms operate, 3 ms release.</p>
 ${params([
   ['Nominal coil voltage', 'vcoil', 'V', '5', '> 0', D, 'Sets the default pick-up and drop-out. A coil voltage above 1.5 x vcoil warns.'],
   ['Coil resistance', 'rcoil', 'Ω', '70 (reed 500)', '> 0', D, 'Datasheet coil resistance, or V² / P.'],
   ['Must-operate voltage', 'vpick', 'V', '0.75 x vcoil', '> 0', D, ''],
   ['Must-release voltage', 'vdrop', 'V', '0.1 x vcoil', '≥ 0, below vpick', D, ''],
-  ['Operate time', 't_op', 's', '5 ms (reed 0.5 ms)', '≥ 0', D, 'Armature travel to closed.'],
-  ['Release time', 't_rel', 's', '3 ms (reed 0.1 ms)', '≥ 0', D, ''],
+  ['Operate time', 't_op', 's', '5 ms (reed 0.5 ms)', '≥ 0', D, 'Datasheet operate time: from the rated coil voltage applied to the NO contact closed.'],
+  ['Release time', 't_rel', 's', '3 ms (reed 0.1 ms)', '≥ 0', D, 'Datasheet release time without a diode: from the coil power removed to the NC contact closed.'],
   ['Contact resistance', 'ron', 'Ω', '0.05 (reed 0.15)', '> 0, below roff', D, ''],
   ['Open resistance', 'roff', 'Ω', '1 GΩ', '> 0', F, ''],
   ['Coil inductance, open', 'lcoil', 'H', '50 mH (reed 5 mH)', '≥ 0', F, ''],

@@ -28,6 +28,10 @@ const TAU: f64 = 0.05 / 70.0;
 const TAU_C: f64 = 0.075 / 70.0;
 const TOP: f64 = 5e-3;
 const TREL: f64 = 3e-3;
+/// Armature travel: t_op less the coil current rise to pick at rated voltage (tau ln 4).
+const TRAVEL: f64 = TOP - TAU * 1.3862943611198906;
+/// Armature fall time: NC recloses at the end of it (a = 0), t_rel after drop.
+const T_DN: f64 = TREL;
 
 /// Coil switched on at 1 ms for `width`; contact com at 5 V, no and nc loaded with 1 k.
 fn spdt(width: f64, extra: &str) -> Circuit {
@@ -48,20 +52,21 @@ fn relay_operate_and_release_times() {
     let w = analysis::tran(&c, 40e-3, 1e-4).unwrap();
     // pick: i = 5/70 (1 - e^-t/tau) reaches 0.75*5/70 after tau ln 4
     let t_pick = 1e-3 + TAU * 4f64.ln();
-    // armature travels at 1/t_op: NC opens at a = 0.4, NO closes at the end of the travel, t_op after pick (DEVICES_EXT A1)
+    // the armature travels for t_op - tau ln 4: NC opens at a = 0.4, NO closes at the end of the travel, t_op after the
+    // rated-voltage step (the datasheet operate time, DEVICES_EXT A1)
     let dn = falling(&w, "V(nc)", 2.5);
     let up = rising_crossings(&w, "V(no)", 2.5);
     assert_eq!((up.len(), dn.len()), (1, 1), "{up:?} {dn:?}");
-    assert!((dn[0] - (t_pick + 0.4 * TOP)).abs() < 5e-6, "NC opens at {} want {}", dn[0], t_pick + 0.4 * TOP);
-    assert!((up[0] - (t_pick + TOP)).abs() < 5e-6, "NO closes at {} want {}", up[0], t_pick + TOP);
-    // release: i decays from 5/70 to 0.1*5/70 through L closed = 1.5 lcoil, after tau_c ln 10;
-    // NO opens at a = 0.95 (0.05 t_rel), NC recloses at a = 0.4 (0.6 t_rel)
+    assert!((dn[0] - (t_pick + 0.4 * TRAVEL)).abs() < 5e-6, "NC opens at {} want {}", dn[0], t_pick + 0.4 * TRAVEL);
+    assert!((up[0] - (1e-3 + TOP)).abs() < 5e-6, "NO closes at {} want {}", up[0], 1e-3 + TOP);
+    // release: the source keeps the coil shorted, so i decays from 5/70 to 0.1*5/70 through L closed = 1.5 lcoil, after
+    // tau_c ln 10; NO opens at a = 0.95 (0.05 of the fall), NC recloses at the end of the fall (a = 0), t_rel after drop
     let t_drop = 21e-3 + TAU_C * 10f64.ln();
     let off = falling(&w, "V(no)", 2.5);
     let nc_on = rising_crossings(&w, "V(nc)", 2.5);
     assert_eq!((off.len(), nc_on.len()), (1, 1));
-    assert!((off[0] - (t_drop + 0.05 * TREL)).abs() < 5e-6, "NO opens at {} want {}", off[0], t_drop + 0.05 * TREL);
-    assert!((nc_on[0] - (t_drop + 0.6 * TREL)).abs() < 5e-6, "NC closes at {} want {}", nc_on[0], t_drop + 0.6 * TREL);
+    assert!((off[0] - (t_drop + 0.05 * T_DN)).abs() < 5e-6, "NO opens at {} want {}", off[0], t_drop + 0.05 * T_DN);
+    assert!((nc_on[0] - (t_drop + TREL)).abs() < 5e-6, "NC closes at {} want {}", nc_on[0], t_drop + TREL);
     // closed contact: 5 V across 1 k + 0.05 ohm
     assert!(close(wave_at(&w, "V(no)", 15e-3), 5.0 * 1000.0 / 1000.05, 1e-6));
     assert!(wave_at(&w, "V(nc)", 15e-3).abs() < 1e-5);
@@ -71,7 +76,8 @@ fn relay_operate_and_release_times() {
 
 #[test]
 fn relay_pulse_shorter_than_travel_reverses() {
-    // 2 ms pulse: driven for ~2.6 ms, a reaches ~0.5 (NC opens) but never 1 (NO stays open)
+    // 2 ms pulse: driven for ~2.6 ms of the 4 ms travel, a reaches ~0.65 (NC opens) but never 1 (NO stays open); NC
+    // recloses when the armature is back at 0
     let c = spdt(2e-3, "");
     let w = analysis::tran(&c, 20e-3, 1e-4).unwrap();
     assert!(rising_crossings(&w, "V(no)", 2.5).is_empty());
@@ -95,8 +101,8 @@ fn relay_pick_drop_hysteresis() {
     ]);
     let w = analysis::tran(&c, 0.25, 1e-3).unwrap();
     // for a ramp i lags v by L/R
-    let t_on = 0.075 + TAU + TOP;
-    let t_off = 0.19 + TAU_C + 0.05 * TREL;
+    let t_on = 0.075 + TAU + TRAVEL;
+    let t_off = 0.19 + TAU_C + 0.05 * T_DN;
     let up = rising_crossings(&w, "V(no)", 2.5);
     let dn = falling(&w, "V(no)", 2.5);
     assert_eq!((up.len(), dn.len()), (1, 1), "{up:?} {dn:?}");
@@ -137,12 +143,12 @@ fn relay_spst_nc_and_reed_defaults() {
     );
     let w = analysis::tran(&c, 12e-3, 1e-4).unwrap();
     assert!(wave_at(&w, "V(nc)", 0.5e-3) > 4.9);
+    // form B: the operate time ends when NC opens, t_op after the step
     let dn = falling(&w, "V(nc)", 2.5);
-    assert!((dn[0] - (1e-3 + TAU * 4f64.ln() + 0.4 * TOP)).abs() < 5e-6, "{dn:?}");
-    // reed: rcoil 500, lcoil 5 mH, t_op 0.5 ms, ron 0.15
-    let tau_reed = 0.005 / 500.0;
+    assert!((dn[0] - (1e-3 + TOP)).abs() < 5e-6, "{dn:?}");
+    // reed: rcoil 500, lcoil 5 mH, t_op 0.5 ms, ron 0.15: NO closes t_op after the step
     let up = rising_crossings(&w, "V(no2)", 2.5);
-    assert!((up[0] - (1e-3 + tau_reed * 4f64.ln() + 0.5e-3)).abs() < 5e-6, "{up:?}");
+    assert!((up[0] - (1e-3 + 0.5e-3)).abs() < 5e-6, "{up:?}");
     assert!(close(wave_at(&w, "V(no2)", 4e-3), 5.0 * 1000.0 / 1000.15, 1e-6));
 }
 
@@ -193,7 +199,7 @@ fn relay_contact_bounce() {
     let w = analysis::tran(&c, 15e-3, 1e-4).unwrap();
     let up = rising_crossings(&w, "V(no)", 2.5);
     let dn = falling(&w, "V(no)", 2.5);
-    let t_close = 1e-3 + TAU * 4f64.ln() + TOP;
+    let t_close = 1e-3 + TOP;
     // close, then three bounce openings at 10 %, 45 %, 75 % of the window
     assert_eq!((up.len(), dn.len()), (4, 3), "{up:?} {dn:?}");
     for (k, f) in [0.10, 0.45, 0.75].iter().enumerate() {
@@ -225,7 +231,7 @@ fn relay_suppression_diode_slows_release() {
     let off1 = falling(&w1, "V(no)", 2.5)[0];
     // without a diode the coil current collapses into the open switch (kV spike);
     // with it the current free-wheels with L/R (L closed = 75 mH, 70 ohm + diode drop)
-    assert!(off0 < 11e-3 + 0.05 * TREL + 1e-4, "{off0}");
+    assert!(off0 < 11e-3 + 0.05 * T_DN + 1e-4, "{off0}");
     assert!(off1 > off0 + 1e-3, "{off0} {off1}");
     let vmin0 = wave(&w0, "V(c)").iter().cloned().fold(f64::INFINITY, f64::min);
     let vmin1 = wave(&w1, "V(c)").iter().cloned().fold(f64::INFINITY, f64::min);
@@ -260,23 +266,29 @@ fn latch(points: &str, variant: &str, extra: &str) -> Circuit {
 
 const TAU_L: f64 = 0.03 / 125.0;
 const TOP_L: f64 = 3e-3;
+/// Latching travel: the set time less the current rise to pick (tau ln 4); the set NO makes at a = 1 and the reset NC
+/// at a = 0, both this long after pick.
+const TRAVEL_L: f64 = TOP_L - TAU_L * 1.3862943611198906;
 
 #[test]
 fn latch_single_coil_set_and_reset() {
     // +5 V for 20 ms at 10 ms (set), -5 V for 20 ms at 60 ms (reset)
     let c = latch("[[0,0],[0.01,0],[0.010001,5],[0.03,5],[0.030001,0],[0.06,0],[0.060001,-5],[0.08,-5],[0.080001,0]]", "single_coil", "");
     let w = analysis::tran(&c, 0.1, 1e-4).unwrap();
-    let t_set = 0.010 + 1e-6 + TAU_L * 4f64.ln() + 0.95 * TOP_L;
+    let t_set = 0.010 + 1e-6 + TOP_L;
     let up = rising_crossings(&w, "V(no)", 2.5);
     assert_eq!(up.len(), 1, "{up:?}");
     assert!((up[0] - t_set).abs() < 5e-6, "{} vs {}", up[0], t_set);
     // stays set with the coil off
     assert!(wave_at(&w, "V(no)", 0.05) > 4.99);
     assert!(wave_at(&w, "I(K1.coil+)", 0.05).abs() < 1e-6);
-    let t_reset = 0.060 + 1e-6 + TAU_L * 4f64.ln() + 0.05 * TOP_L;
+    let t_break = 0.060 + 1e-6 + TAU_L * 4f64.ln() + 0.05 * TRAVEL_L;
     let dn = falling(&w, "V(no)", 2.5);
     assert_eq!(dn.len(), 1);
-    assert!((dn[0] - t_reset).abs() < 5e-6, "{} vs {}", dn[0], t_reset);
+    assert!((dn[0] - t_break).abs() < 5e-6, "{} vs {}", dn[0], t_break);
+    // the reset time ends when NC makes, t_op after the reset step
+    let nc = rising_crossings(&w, "V(nc)", 2.5);
+    assert!((nc.last().unwrap() - (0.060 + 1e-6 + TOP_L)).abs() < 5e-6, "{nc:?}");
     assert!(wave_at(&w, "V(nc)", 0.095) > 4.99);
     assert!(w.diags.is_empty(), "{:?}", w.diags);
 }
@@ -304,8 +316,8 @@ fn latch_dual_coil() {
     let up = rising_crossings(&w, "V(no)", 2.5);
     let dn = falling(&w, "V(no)", 2.5);
     assert_eq!((up.len(), dn.len()), (1, 1), "{up:?} {dn:?}");
-    assert!((up[0] - (0.010 + 1e-6 + TAU_L * 4f64.ln() + 0.95 * TOP_L)).abs() < 5e-6);
-    assert!((dn[0] - (0.060 + 1e-6 + TAU_L * 4f64.ln() + 0.05 * TOP_L)).abs() < 5e-6);
+    assert!((up[0] - (0.010 + 1e-6 + TOP_L)).abs() < 5e-6, "{up:?}");
+    assert!((dn[0] - (0.060 + 1e-6 + TAU_L * 4f64.ln() + 0.05 * TRAVEL_L)).abs() < 5e-6, "{dn:?}");
     assert!(wave_at(&w, "V(no)", 0.05) > 4.99);
     // both coils at once: no movement, W_LATCH_BOTH
     let c = latch("[[0,0],[0.06,0],[0.060001,5],[0.08,5],[0.080001,0]]", "dual_coil", "");
@@ -393,4 +405,104 @@ fn relay_unknown_variant_and_ratings() {
     let ws: Vec<&str> = op.diags.iter().filter(|d| d.code == "W_RATING" && !d.is_error()).map(|d| d.message.as_str()).collect();
     assert!(ws.contains(&"K1 coil voltage 12 V exceeds 1.5 x vcoil = 7.5 V."), "{ws:?}");
     assert!(ws.iter().any(|m| *m == "K1 contact current 11.429 A exceeds imax = 10 A."), "{ws:?}");
+}
+
+/// One relay of `variant` on a coil step to `vc` at 1 ms (an ideal source), com at 5 V, every NO / NC through 1 k.
+fn stepped(variant: &str, vc: f64, extra: &str) -> Circuit {
+    let pulse = format!(r#"{{"v1":0,"v2":{vc},"delay":1e-3,"rise":1e-9,"fall":1e-9,"width":1,"period":2}}"#);
+    let kp = format!(r#"{{"vcoil":5{extra}}}"#);
+    let pins: &[&str] = match variant {
+        "spst_no" | "reed" => &["c", "0", "com", "no"],
+        "spst_nc" => &["c", "0", "com", "nc"],
+        "dpdt" => &["c", "0", "com", "no", "nc", "com", "no", "nc"],
+        _ => &["c", "0", "com", "no", "nc"],
+    };
+    let mut parts: Vec<(&str, &str, &[&str], &str)> = vec![("VC", "vpulse", &["c", "0"], &pulse), ("K1", "relay", pins, &kp), ("VS", "vdc", &["com", "0"], r#"{"v":5}"#)];
+    if pins.contains(&"no") {
+        parts.push(("R1", "res", &["no", "0"], r#"{"r":1000}"#));
+    }
+    if pins.contains(&"nc") {
+        parts.push(("R2", "res", &["nc", "0"], r#"{"r":1000}"#));
+    }
+    net_var(&parts, &[("K1", variant)])
+}
+
+/// Coil fed from 5 V through a switch opened at 11 ms (the datasheet release: coil power removed, nothing across the coil).
+fn switched_var(variant: &str, extra: &str) -> Circuit {
+    let kp = format!(r#"{{"vcoil":5{extra}}}"#);
+    let pins: &[&str] = match variant {
+        "spst_no" | "reed" => &["c", "0", "com", "no"],
+        "spst_nc" => &["c", "0", "com", "nc"],
+        "dpdt" => &["c", "0", "com", "no", "nc", "com", "no", "nc"],
+        _ => &["c", "0", "com", "no", "nc"],
+    };
+    let mut parts: Vec<(&str, &str, &[&str], &str)> = vec![
+        ("V5", "vdc", &["v5", "0"], r#"{"v":5}"#),
+        ("VG", "vpulse", &["g", "0"], r#"{"v1":0,"v2":1,"delay":1e-3,"rise":1e-9,"fall":1e-9,"width":10e-3,"period":1}"#),
+        ("S1", "vswitch", &["v5", "c", "g", "0"], r#"{"ron":0.01,"roff":1e6}"#),
+        ("K1", "relay", pins, &kp),
+        ("VS", "vdc", &["com", "0"], r#"{"v":5}"#),
+    ];
+    if pins.contains(&"no") {
+        parts.push(("R1", "res", &["no", "0"], r#"{"r":1000}"#));
+    }
+    if pins.contains(&"nc") {
+        parts.push(("R2", "res", &["nc", "0"], r#"{"r":1000}"#));
+    }
+    net_var(&parts, &[("K1", variant)])
+}
+
+#[test]
+fn relay_datasheet_operate_and_release_times() {
+    // Datasheet operate time (Omron, Panasonic, TE): rated voltage applied to the coil until the last output circuit has
+    // switched, the NO contact closed (form A and C) or, for a form B relay, the NC contact open. Release time: coil
+    // power removed (nothing across the coil) until the last output circuit has switched: the NC contact reclosed
+    // (form B and C) or, for a form A relay, the NO contact open. Bounce is not included.
+    let mut bad = Vec::new();
+    for (variant, t_op, t_rel) in [("spdt", 5e-3, 3e-3), ("spst_no", 5e-3, 3e-3), ("spst_nc", 5e-3, 3e-3), ("dpdt", 5e-3, 3e-3), ("reed", 0.5e-3, 0.1e-3)] {
+        let w = analysis::tran(&stepped(variant, 5.0, ""), 12e-3, 1e-4).unwrap();
+        let (op, what) = if variant == "spst_nc" { (falling(&w, "V(nc)", 2.5), "NC opens") } else { (rising_crossings(&w, "V(no)", 2.5), "NO closes") };
+        let got = op.first().copied().unwrap_or(f64::NAN) - 1e-3;
+        eprintln!("{variant}: operate ({what}) {:.4} ms after the step, datasheet t_op {:.4} ms", got * 1e3, t_op * 1e3);
+        if !((got - t_op).abs() < 5e-6) {
+            bad.push(format!("{variant} operate {got} want {t_op}"));
+        }
+        let w = analysis::tran(&switched_var(variant, ""), 30e-3, 1e-4).unwrap();
+        let (rel, what) = if variant == "spst_no" || variant == "reed" { (falling(&w, "V(no)", 2.5), "NO opens") } else { (rising_crossings(&w, "V(nc)", 2.5), "NC recloses") };
+        let got = rel.first().copied().unwrap_or(f64::NAN) - 11e-3;
+        eprintln!("{variant}: release ({what}) {:.4} ms after the coil is disconnected, datasheet t_rel {:.4} ms", got * 1e3, t_rel * 1e3);
+        if !((got - t_rel).abs() < 5e-6) {
+            bad.push(format!("{variant} release {got} want {t_rel}"));
+        }
+    }
+    // another drive voltage: the current rise to ipick = 3.75/70 follows the circuit, the travel stays t_op - tau ln 4
+    for vc in [4.0, 6.0] {
+        let w = analysis::tran(&stepped("spdt", vc, ""), 12e-3, 1e-4).unwrap();
+        let got = rising_crossings(&w, "V(no)", 2.5)[0] - 1e-3;
+        let want = TAU * (vc / (vc - 3.75)).ln() + TRAVEL;
+        eprintln!("spdt at {vc} V: NO closes {:.4} ms after the step, closed form {:.4} ms", got * 1e3, want * 1e3);
+        if !((got - want).abs() < 5e-6) {
+            bad.push(format!("spdt at {vc} V operate {got} want {want}"));
+        }
+    }
+    // latching: set time = rated voltage on the coil until NO makes, reset time = reversed voltage until NC makes
+    let pts = "[[0,0],[0.01,0],[0.010001,5],[0.03,5],[0.030001,0],[0.06,0],[0.060001,-5],[0.08,-5],[0.080001,0]]";
+    let w = analysis::tran(&latch(pts, "single_coil", ""), 0.1, 1e-4).unwrap();
+    let set = rising_crossings(&w, "V(no)", 2.5)[0] - 0.010;
+    let reset = *rising_crossings(&w, "V(nc)", 2.5).last().unwrap() - 0.060;
+    eprintln!("relay_latch: set {:.4} ms, reset {:.4} ms after the coil step, datasheet {:.4} ms", set * 1e3, reset * 1e3, TOP_L * 1e3);
+    for (what, got) in [("set", set), ("reset", reset)] {
+        if !((got - TOP_L).abs() < 5e-6) {
+            bad.push(format!("latch {what} {got} want {TOP_L}"));
+        }
+    }
+    // a coil whose L/R rise is longer than t_op: the travel keeps 0.1 t_op and the contact closes late
+    let w = analysis::tran(&stepped("spdt", 5.0, r#","lcoil":0.5"#), 40e-3, 1e-4).unwrap();
+    let got = rising_crossings(&w, "V(no)", 2.5)[0] - 1e-3;
+    let want = 0.5 / 70.0 * 4f64.ln() + 0.1 * TOP;
+    eprintln!("spdt with lcoil 0.5 H: NO closes {:.4} ms after the step, closed form {:.4} ms", got * 1e3, want * 1e3);
+    if !((got - want).abs() < 5e-6) {
+        bad.push(format!("slow coil operate {got} want {want}"));
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
 }
