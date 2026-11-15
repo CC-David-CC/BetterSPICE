@@ -9,10 +9,11 @@ import * as amux from './amux';
 import * as relay from './relay';
 import * as logic from './logic';
 import * as pwmctl from './pwmctl';
+import * as vdmos from './vdmos';
 
 export type DevCtor = new (part: BscPart, n: number[]) => Dev;
 export interface Mod { DEVICES: Record<string, DevCtor>; DISCRETE: string[]; dcGroups(part: BscPart): number[][] | null }
-const MODS: Mod[] = [blocks, amux, relay, logic, pwmctl];
+const MODS: Mod[] = [blocks, amux, relay, logic, pwmctl, vdmos];
 
 export const J1_DEVICES: Record<string, DevCtor> = Object.assign({}, ...MODS.map(m => m.DEVICES));
 /** the types whose accept runs at the DC point (JsEngine DISCRETE) */

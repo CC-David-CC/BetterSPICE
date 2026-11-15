@@ -236,8 +236,8 @@ const L3 = { level: 3, vto: 0.7, tox: 2e-8, nsub: 1e17, uo: 500, theta: 0.1, eta
 const L3b = { level: 3, vto: 0.9, kp: 6e-5, gamma: 0.4, phi: 0.7, theta: 0.05, kappa: 0.2, l: 2e-6, w: 2e-5, xl: 1e-7, wd: 1e-7, delvto: 0.05 };
 
 /** the drain current into M1 of a mosBench at its operating point, and V(D) */
-function mosOp(eng, d) {
-  if (eng === 'js') { const j = new JsEngine(); const dg = j.load(structuredClone(d)).filter(x => x.severity === 'error' || x.code === 'W_OP' || x.code === 'E_MODEL'); assert.deepEqual(dg, []); const f = j.frame(); return [f.nodeV[f.netOfPoint.get('8,0')], f.pinI[2][0]]; }
+function mosOp(eng, d, name = '') {
+  if (eng === 'js') { const j = new JsEngine(); const dg = j.load(structuredClone(d)).filter(x => x.severity === 'error' || x.code === 'W_OP' || x.code === 'E_MODEL'); assert.deepEqual(dg, [], name); const f = j.frame(); return [f.nodeV[f.netOfPoint.get('8,0')], f.pinI[2][0]]; }
   const e = new wasm.Engine(JSON.stringify(d)), fw = e.frame(), r = [fw.nodeV[e.netNames().indexOf('D')], fw.pinI[2][0]]; e.free(); return r;
 }
 const MOS23 = [['L2', L2], ['L2 kp/gamma/lambda', L2b], ['L3', L3], ['L3 kp/xl/wd/delvto', L3b]];
@@ -291,5 +291,45 @@ test('MOSFET levels 2 and 3 switching: a CMOS inverter of each level driven by a
     const cj = rising(j, 2.5), cw = rising(w, 2.5);
     assert.equal(cj.length, cw.length, nm);
     for (let k = 0; k < cw.length; k++) assert.ok(Math.abs(cj[k] - cw[k]) < 1e-12, `${nm} edge ${k}: JS ${cj[k]} WASM ${cw[k]}`);
+  }
+});
+
+const VD1 = { vto: 3.5, kp: 20, lambda: 0.01, theta: 0.05, mtriode: 1.5, rd: 0.02, rs: 0.005, rg: 2, rds: 1e7, rq: 0.1, vq: 50, cgdmax: 2e-9, cgdmin: 1e-10, cgs: 1.5e-9, a: 0.5,
+  is: 1e-11, n: 1.3, rb: 0.01, cjo: 1e-9, vj: 0.7, m: 0.4, bv: 100, ibv: 1e-4, nbv: 2, tt: 1e-7, ksubthres: 0.1, subshift: 0.05, tcvth: -0.004, mu: -1.8, temp: 60 };
+// the datasheet path: Rds(on) at 10 V sets KP, its temperature curve TRD1 / TRD2, the gate-charge curve CGS, CGDMAX and A
+const VD2 = { vto: 2.8, rdson: 0.044, vgs_rds: 10, rds_t: [[-50, 0.6], [25, 1], [100, 1.5], [175, 2.2]], qg: [[0, 0], [8e-9, 4.5], [2.4e-8, 4.6], [6e-8, 10]], qg_vds: 48, qg_id: 17, bv: 60 };
+
+test('VDMOS: at forced terminal voltages the JS drain current is the WASM one (vdmos.rs, quasi-saturation, weak inversion, the body diode and its breakdown, the datasheet fits)', { skip: noWasm }, () => {
+  // without RD, RS, RG, RB every junction sits on a forced terminal: the equations alone, to 1e-12; with them the junctions
+  // are on internal nodes that Newton solves (reltol 1e-3 of the current): to 1e-4 plus 1 pA
+  // (quasi-saturation needs RD: RQ on RD = 0 makes the drain conductance 1 / 0 at vds = 0 in vdmos.rs as in ngspice)
+  const VD1f = { ...VD1, rd: 0, rs: 0, rg: 0, rb: 0, rq: undefined, vq: undefined };
+  let n = 0;
+  for (const [nm, mp, rel, abs] of [['card without resistors', VD1f, 1e-12, 0], ['card', VD1, 1e-4, 1e-12], ['datasheet at 100 C', { ...VD2, temp: 100 }, 1e-4, 1e-12]]) for (const [type, s] of [['nmos', 1], ['pmos', -1]]) {
+    const m = { ...mp, vto: s * mp.vto };
+    for (const vg of [0, 2, 3.4, 4, 6, 10]) for (const vd of [-0.65, -0.5, 0.05, 1, 5, 30, 101]) {
+      const d = mosBench({ type, mp: m, vdd: s * vd, vg: s * vg, rd: 1e-9 });
+      d.parts.find(p => p.id === 'M1').variant = 'vdmos';
+      const [, ij] = mosOp('js', d, `${nm} ${type} vg ${vg} vd ${vd}`), [, iw] = mosOp('wasm', d);
+      assert.ok(ij === iw || Math.abs(ij - iw) <= rel * Math.abs(iw) + abs, `${nm} ${type} vg ${vg} vd ${vd}: JS ${ij} WASM ${iw}`);
+      n++;
+    }
+  }
+  assert.equal(n, 252);
+});
+
+test('VDMOS switching: a gate pulse through 10 ohm into the VDMOS switching 24 V across 12 ohm takes the WASM drain waveform (DevCapVDMOS gate charges, the Miller plateau, the body diode charge)', { skip: noWasm }, () => {
+  for (const [nm, mp] of [['card', VD1], ['datasheet', VD2]]) {
+    const d = doc(`vdmos ${nm}`, 2e-8, [
+      P('VDD', 'vdc', [[0, 0], [0, 8]], { v: 24 }), P('RD', 'res', [[0, 0], [8, 0]], { r: 12 }),
+      P('M1', 'nmos', [[8, 0], [4, 4], [8, 8]], mp, { variant: 'vdmos' }), P('RG', 'res', [[4, 4], [-4, 4]], { r: 10 }),
+      P('VP', 'vpulse', [[-4, 4], [-4, 8]], { v1: 0, v2: 10, delay: 1e-6, rise: 2e-8, fall: 2e-8, width: 2e-6, period: 5e-6 }), P('G1', 'gnd', [[8, 8]]),
+    ], [[0, 8, 8, 8], [-4, 8, 0, 8]], [['D', [8, 0]], ['G', [4, 4]]]);
+    const stop = 1.2e-5, j = jsRun(d, stop, ['D', 'G']), w = wasmRun(d, stop, ['D', 'G']);
+    for (const k of [1, 2]) { const [dv, when] = worstAt(j, w, k, stop); assert.ok(dv < 1e-6, `${nm} ${k === 1 ? 'V(D)' : 'V(G)'} ${dv} V apart at ${when}`); }
+    const fall = r => { const o = []; for (let i = 1; i < r.length; i++) if (r[i - 1][1] >= 12 && r[i][1] < 12) o.push(r[i - 1][0] + (r[i][0] - r[i - 1][0]) * (r[i - 1][1] - 12) / (r[i - 1][1] - r[i][1])); return o; };
+    const cj = fall(j), cw = fall(w);
+    assert.equal(cj.length, cw.length); assert.ok(cw.length >= 2, `${nm}: ${cw.length} turn-on edges`);
+    for (let k = 0; k < cw.length; k++) assert.ok(Math.abs(cj[k] - cw[k]) < 1e-12, `${nm} turn-on ${k}: JS ${cj[k]} WASM ${cw[k]}`);
   }
 });

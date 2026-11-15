@@ -1370,7 +1370,7 @@ class Bjt extends Dev {
 }
 
 /** ngspice DEVfetlim / DEVlimvds (bs-engine num.rs fetlim, limvds; BSD-3). */
-function fetlim(vnew: number, vold: number, vto: number): number {
+export function fetlim(vnew: number, vold: number, vto: number): number {
   const vtsthi = Math.abs(2 * (vold - vto)) + 2, vtstlo = 0.5 * vtsthi + 2, vtox = vto + 3.5, delv = vnew - vold;
   let v = vnew;
   if (vold >= vto) {
@@ -1383,7 +1383,7 @@ function fetlim(vnew: number, vold: number, vto: number): number {
   else { const vtemp = vto + 0.5; if (vnew <= vtemp) { if (delv > vtstlo) v = vold + vtstlo; } else v = vtemp; }
   return v;
 }
-function limvds(vnew: number, vold: number): number {
+export function limvds(vnew: number, vold: number): number {
   if (vold >= 3.5) { if (vnew > vold) return Math.min(vnew, 3 * vold + 2); if (vnew < 3.5) return Math.max(vnew, 2); return vnew; }
   return vnew > vold ? Math.min(vnew, 4) : Math.max(vnew, -0.5);
 }
@@ -4709,10 +4709,14 @@ export const PASSIVE_TYPES = new Set(['res', 'cap', 'ind']);
 
 /* ------------------------------------------------------------ registry */
 type DevCtor = new (part: BscPart, n: number[]) => Dev;
+/** semi.rs mosfet: a MOSFET of variant vdmos (or vdmos = 1) is the VDMOS model, which j1/vdmos.ts registers here */
+export const MOS_ALT: { vdmos: DevCtor | null } = { vdmos: null };
+const isVdmos = (part: BscPart) => { const v = part.p?.vdmos; return part.variant === 'vdmos' || (typeof v === 'boolean' ? v : Number(v) !== 0 && v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))); };
+const Mosfet = function (part: BscPart, n: number[]) { return isVdmos(part) && MOS_ALT.vdmos ? new MOS_ALT.vdmos(part, n) : new Mos(part, n); } as unknown as DevCtor;
 export const DEVICES: Record<string, DevCtor> = {
   res: pickModel(Res, ResX, resWants), pot: Pot, cap: pickModel(Cap, CapX, capWants), ind: pickModel(Ind, IndX, indWants), wireseg: Wireseg, xfmr: Xfmr, switch: Switch, fuse: Fuse, vswitch: VSwitch,
   vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, vfunc: Vfunc, vsquare: Vsquare, battery: Battery, idc: Idc, isin: Isin, ifunc: Ifunc, vcvs: pickModel(Vcvs, PolySrc, polyWants), vccs: pickModel(Vccs, PolySrc, polyWants), ccvs: pickModel(Ccvs, PolySrc, polyWants), cccs: pickModel(Cccs, PolySrc, polyWants),
-  diode: Diode, led: Led, npn: Bjt, pnp: Bjt, nmos: Mos, pmos: Mos,
+  diode: Diode, led: Led, npn: Bjt, pnp: Bjt, nmos: Mosfet, pmos: Mosfet,
   opamp: OpAmp, comparator: Comparator, vref: Vref, timer555: Timer555, reg: Reg, pwmgen: PwmGen, ctrl: Ctrl,
   gate: Gate, xfmr_wdg: XfmrWdg, xfmr_multi: XfmrMulti, njf: Jfet, pjf: Jfet, tline: TLine, ldo: Ldo, dcmotor: DcMotor, xtal: Bvd, resonator: Bvd, solar: Solar, pptc: ThermR, ntc: ThermR, ptc: ThermR, rtd: ThermR, isense_hall: AnaAmp, asensor: AnaAmp,
   not: Logic, and: Logic, or: Logic, nand: Logic, nor: Logic, xor: Logic, dff: Logic, counter4: Logic, jkff: Logic, tff: Logic, dlatch: Logic, srlatch: Logic,
