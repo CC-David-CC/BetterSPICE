@@ -11,7 +11,7 @@
 //! - Oscillator: RT/CT on RTCT charges from VREF through the external RT; at `osc_hi` the part sinks `idis` (after
 //!   `osc_td`, as a first-order lag of time constant `osc_tau`, the way the discharge transistor turns on) until RTCT
 //!   falls to `osc_lo` (then off with the time constant `osc_tau_off`). The discharge time is the output's dead time.
-//! - PWM latch: set at the start of a discharge, reset (reset wins) when V(CS) rises 2 mV above
+//! - PWM latch: set during a discharge while the current comparator is released, reset (reset wins) when V(CS) rises 2 mV above
 //!   min(max((V(COMP) - `cs_off`) / `cs_gain`, 0), `cs_max`); OUT is high while the latch is set and the oscillator is
 //!   charging. The output turns on `td_on` after the discharge ends and off `tpd` after the current comparator trips.
 //! - Output: high side from VCC through `vser` and `ron_hi`, low side `ron_lo` to GND, off resistances `roff_hi` / `roff_lo`,
@@ -327,7 +327,7 @@ impl Device for Uc384x {
             return false;
         }
         let vt = self.v(a.x, RTCT);
-        (!self.dis && vt > self.p.osc_hi) || (self.dis && vt < self.p.osc_lo) || (self.q && self.cs_trip(a.x))
+        (!self.dis && vt > self.p.osc_hi) || (self.dis && vt < self.p.osc_lo) || (self.q && self.cs_trip(a.x)) || (self.dis && !self.q && !self.cs_trip(a.x))
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let t = a.t;
@@ -368,12 +368,23 @@ impl Device for Uc384x {
             self.eo.go(t, 0.0);
             ch = true;
         } else if self.dis && vt < self.p.osc_lo {
+            // the oscillator pulse ends: a latch the current comparator released during it is set (below)
+            if !self.q && !self.cs_trip(x) {
+                self.q = true;
+            }
             self.dis = false;
             self.ed.go(t, 0.0, 0.0, self.p.osc_tau_off);
             if self.q {
                 self.eo.go_delayed(t, self.p.td_on, 1.0);
                 self.cycles += 1;
             }
+            ch = true;
+        }
+        // the oscillator pulse (the discharge) sets the latch as long as the current comparator does not reset it (set = osc
+        // and not reset, reset wins: the vendor model's SRFLOP and the datasheet's latch). A comparator still tripped at the
+        // start of the pulse (an AC-coupled CS ramp at its peak) only delays the set; it used to skip the whole cycle
+        if self.dis && !self.q && !self.cs_trip(x) {
+            self.q = true;
             ch = true;
         }
         if self.q && self.cs_trip(x) {
