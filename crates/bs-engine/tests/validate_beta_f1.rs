@@ -13,9 +13,15 @@ const VR: &str = r#"{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},{"
 fn a_lone_or_misspelt_label_leaves_its_pin_open() {
     let c = load(&doc(VR, r#"{"name":"VCC","at":[0,0]},{"name":"VCX","at":[10,0]}"#)).unwrap();
     let d = validate(&c);
-    for (id, name) in [("V1", "VCC"), ("R1", "VCX")] {
+    for (id, name) in [("R1", "VCX")] {
         assert!(d.iter().any(|x| x.code == "E_UNCONNECTED_PIN" && x.parts.contains(&id.to_string()) && x.message.contains(name)), "{id}: {d:?}");
     }
+    // labels that name signals to probe (a family Q1, Q2 on outputs nothing reads) are not slips
+    let c = load(&doc(VR, r#"{"name":"Q1","at":[0,0]},{"name":"Q2","at":[10,0]}"#)).unwrap();
+    assert!(!validate(&c).iter().any(|x| x.code == "E_UNCONNECTED_PIN"), "{:?}", validate(&c));
+    // a resistor whose pins reach nothing but two labels nothing else carries (fl3)
+    let c = load(&doc(r#"{"id":"V1","type":"vdc","pins":[[10,0],[0,0]],"p":{"v":5}},{"id":"R1","type":"res","pins":[[10,0],[0,0]],"p":{"r":1}},{"id":"R2","type":"res","pins":[[20,0],[30,0]],"p":{"r":1}},{"id":"G0","type":"gnd","pins":[[0,0]]}"#, r#"{"name":"X","at":[20,0]},{"name":"Y","at":[30,0]}"#)).unwrap();
+    assert_eq!(validate(&c).iter().filter(|x| x.code == "E_UNCONNECTED_PIN" && x.parts.contains(&"R2".to_string())).count(), 2, "{:?}", validate(&c));
     // the same label on both pins joins them: nothing to say
     let c = load(&doc(VR, r#"{"name":"VCC","at":[0,0]},{"name":"VCC","at":[10,0]}"#)).unwrap();
     assert!(!validate(&c).iter().any(|x| x.code == "E_UNCONNECTED_PIN"), "{:?}", validate(&c));

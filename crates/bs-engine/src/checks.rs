@@ -435,6 +435,16 @@ fn net_pin_count(c: &Circuit, n: usize) -> usize {
     c.nets[n].pins.iter().filter(|r| c.parts[r.part].kind != "gnd").count()
 }
 
+/// Supply net names a misspelt label is checked against (lower case).
+const SUPPLY_NAMES: [&str; 14] = ["vcc", "vdd", "vee", "vss", "gnd", "agnd", "dgnd", "avdd", "dvdd", "vbat", "vin", "vref", "3v3", "5v"];
+
+/// `a` reads as a misspelling of the supply name `s` (both lower case, three letters or more): the same length, one
+/// letter changed after the first (VCX, VDX for VCC, VDD). SS (soft start) or AIN are names of their own.
+fn supply_typo(a: &str, s: &str) -> bool {
+    let (a, s): (Vec<char>, Vec<char>) = (a.chars().collect(), s.chars().collect());
+    a.len() == s.len() && a.len() >= 3 && a[0] == s[0] && a.iter().zip(&s).filter(|(x, y)| x != y).count() == 1
+}
+
 fn check_unconnected(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
     // the (non-bus) label on each net. A label joins only the pins under labels of the same name: one that nothing else
     // carries (a lone or misspelt label, VCX for VCC) leaves its pin as open as no label at all (D06, check_drawing
@@ -448,6 +458,19 @@ fn check_unconnected(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
         }
     }
     let elsewhere = |name: &str| c.file.ports.iter().chain(&c.file.globals).any(|g| g.name == name);
+    // A label on an output that nothing reads names a signal to probe (OUT, Q1 of a counter, SS): that is not a slip, and
+    // the examples have about 270 of them. A lone label is one when it looks misspelt (the same name in another case as
+    // another label, or a supply name with one letter changed: VCX for VCC), or when no pin of its part reaches anything
+    // (a resistor between two labels nothing else carries)
+    let names: Vec<&str> = c.file.labels.iter().map(|l| l.name.as_str()).collect();
+    let misspelt = |name: &str| {
+        let l = name.to_lowercase();
+        names.iter().any(|o| *o != name && o.to_lowercase() == l) || SUPPLY_NAMES.iter().any(|s| supply_typo(&l, s))
+    };
+    let all_open = |pi: usize| {
+        let p = &c.parts[pi];
+        p.nets.iter().all(|&n| n != 0 && c.nets[n].pins.len() == 1 && c.nets[n].pins[0].part == pi)
+    };
     for (pi, p) in c.parts.iter().enumerate() {
         if p.kind == "gnd" {
             continue;
@@ -459,7 +482,7 @@ fn check_unconnected(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
             }
             let net = &c.nets[n];
             let alone = net.pins.len() == 1 && net.pins[0].part == pi;
-            if alone && labeled[n].is_some_and(elsewhere) {
+            if alone && labeled[n].is_some_and(|name| elsewhere(name) || !(misspelt(name) || all_open(pi))) {
                 continue;
             }
             if alone {
