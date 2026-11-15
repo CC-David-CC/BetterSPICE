@@ -231,6 +231,55 @@ async function js2(m, it, json0, doc0, T, stop, names) {
       else x.fails = [`swing within the limit of its scale, pointwise ${a.ratio.toFixed(2)}x${b ? `, ${s2.name} ${b.ratio.toFixed(2)}x` : ''}`];
     }
     const failing = cmp.filter(c => !c.ok && second(c.name, hasDrive(doc, stop)).y);
+    // LV-JS2's phase-independent figures of an oscillating signal n (period, duty, amplitude, mean over whole periods) after
+    // `skip` periods, and their distances from a reference's at the JS limits (HM2-6: the mean against the signal's scale,
+    // a current at twice the limit)
+    const oscFig = (r, n, skip) => (r && !r.stopped && r.s[n] ? oscMetrics(r.t, r.s[n], stop, skip, 2) : null);
+    const offOf = n => {
+      const L = TOL.js, msc = scaleOf(n, wl.s[n]).scale, kM = n.startsWith('I(') ? 2 : 1;
+      return (u, v) => [Math.abs(u.period - v.period) / v.period / L.oscPeriod, Math.abs(u.duty - v.duty) / L.oscDuty, Math.abs(u.amp - v.amp) / Math.max(v.amp, 1e-12) / L.oscAmp, Math.abs(u.mean - v.mean) / msc / (kM * L.oscMean)];
+    };
+    // HL7 (beta FX2): a free-running oscillator that starts on an unstable equilibrium (bjt-astable-multivibrator: both
+    // transistors in soft saturation at the DC point, every deviation from it growing 5.25x per ms) leaves it the way the DC
+    // point's residual points, within the Newton tolerance: which transistor switches first, and so the length of the first
+    // measured cycle, is not set by the circuit (JS 0.0418 s, WASM 0.0702 s; every later cycle 0.07021 s in both). The start
+    // is decided at the reproducibility floor when a change with no meaning for the circuit (WASM at the second run's step;
+    // the JS run with 1 fA into every labelled net, either sign) moves a signal's figures from the first cycle beyond the JS
+    // limits of the unchanged run's and leaves its figures from the second cycle on within them: the changed run differs
+    // only in its first cycle. Then the figures are compared from the second cycle on. The evidence as text, null for none.
+    let floorWhy;
+    const jsFa = new Map();
+    const jsOffTie = sign => {
+      if (!jsFa.has(sign)) {
+        const d2 = structuredClone(jdoc), labels = [...new Set((d2.labels || []).map(l => l.name))];
+        labels.forEach((nm, k) => {
+          const at = d2.labels.find(l => l.name === nm).at, far = [1e6 + 8 * k, 1e6];
+          d2.parts.push({ id: `__FA${k}`, type: 'idc', pins: [far, at], p: { i: sign * 1e-15 } }, { id: `__FG${k}`, type: 'gnd', pins: [far] });
+        });
+        const e = new JsEngine(); e.load(structuredClone(d2)); e.setDt(T.dtExact);
+        jsFa.set(sign, runJs(e, d2, stop, T.dtExact, names));
+      }
+      return jsFa.get(sign);
+    };
+    const startAtFloor = () => {
+      if (floorWhy !== undefined) return floorWhy;
+      floorWhy = null;
+      const firstOnly = (base, other, n) => {
+        const u0 = oscFig(base, n, 0), v0 = oscFig(other, n, 0), u1 = oscFig(base, n, 1), v1 = oscFig(other, n, 1);
+        if (!u0 || !v0 || !u1 || !v1) return null;
+        const off = offOf(n), r0 = off(v0, u0), r1 = off(v1, u1);
+        return r0.some(r => r > 1) && r1.every(r => r <= 1) ? `period from the first cycle ${u0.period.toPrecision(5)} s against ${v0.period.toPrecision(5)} s, from the second ${u1.period.toPrecision(5)} s against ${v1.period.toPrecision(5)} s` : null;
+      };
+      for (const x of failing) {
+        const s2 = second(x.name, false), w = firstOnly(wl, s2.r, x.name);
+        if (w) { floorWhy = `${s2.name} moves the first cycle of ${x.name} only, ${w}`; return floorWhy; }
+      }
+      for (const sign of [1, -1]) for (const x of failing) {
+        const w = firstOnly(jl, jsOffTie(sign), x.name);
+        if (w) { floorWhy = `the JS run with ${sign > 0 ? '+' : '-'}1 fA into every labelled net moves the first cycle of ${x.name} only, ${w}`; return floorWhy; }
+      }
+      return floorWhy;
+    };
     // the phase of an oscillator is one for all its signals: one not reproducible by the reference makes them all compared
     // by their figures (each against the reference's own second run as well)
     const phaseFree = !hasDrive(doc, stop) && failing.some(x => !second(x.name, false).y.ok);
@@ -266,12 +315,21 @@ async function js2(m, it, json0, doc0, T, stop, names) {
       const fig = r => oscMetrics(r.t, r.s[x.name], stop, 0, 2);
       const a = fig(wl), b = fig(jl), c = fig(tw);
       if (!a || !b || !c) { x.fails.push(`${twName} is ${y.ratio.toFixed(2)}x from WASM, too few periods for the phase-independent figures`); continue; }
-      const sc = Math.max(a.amp, 1e-12), L = TOL.js;
-      // HM2-6: the mean over whole periods too, against the signal's scale (a current twice the limit)
-      const msc = scaleOf(x.name, wl.s[x.name]).scale, kM = x.name.startsWith('I(') ? 2 : 1;
-      const off = (u, v) => [Math.abs(u.period - v.period) / v.period / L.oscPeriod, Math.abs(u.duty - v.duty) / L.oscDuty, Math.abs(u.amp - v.amp) / sc / L.oscAmp, Math.abs(u.mean - v.mean) / msc / (kM * L.oscMean)];
+      const L = TOL.js, kM = x.name.startsWith('I(') ? 2 : 1, off = offOf(x.name);
       const rj = off(b, a), rw = off(c, a);
       const fmt = r => `period ${(r[0] * L.oscPeriod).toExponential(1)}, duty ${(r[1] * L.oscDuty).toFixed(4)}, amplitude ${(r[2] * L.oscAmp).toFixed(4)}, mean ${(r[3] * kM * L.oscMean).toFixed(4)}`;
+      // HL7 (beta FX2): a start decided at the reproducibility floor (startAtFloor) is compared from the second cycle on,
+      // the second WASM run as well, at the same limits
+      const why = (rw.some(r => r > 1) || rj.some(r => r > 1)) ? startAtFloor() : null;
+      const a1 = why && oscFig(wl, x.name, 1), b1 = why && oscFig(jl, x.name, 1), c1 = why && oscFig(tw, x.name, 1);
+      if (a1 && b1 && c1) {
+        const rj1 = off(b1, a1), rw1 = off(c1, a1);
+        if (rw1.some(r => r > 1)) { x.fails.push(`not reproducible pointwise (${twName} ${y.ratio.toFixed(2)}x) nor by its figures from the second cycle on (${fmt(rw1)}; the start is decided at the reproducibility floor: ${why})`); continue; }
+        if (rj1.some(r => r > 1)) { x.fails = [`phase set by round-off (${twName} ${y.ratio.toFixed(2)}x from WASM), the start at the reproducibility floor (${why}); figures from the second cycle on beyond the JS limits: ${fmt(rj1)}`]; continue; }
+        x.ok = true;
+        notes.push(`${x.name} by its figures from the second cycle on (${fmt(rj1)} over ${a1.n} periods; pointwise ${x.ratio.toFixed(2)}x, WASM itself ${y.ratio.toFixed(2)}x at a ${twWhat} step; from the first cycle ${fmt(rj)}; the start is decided at the reproducibility floor: ${why})`);
+        continue;
+      }
       if (rw.some(r => r > 1)) { x.fails.push(`not reproducible pointwise (${twName} ${y.ratio.toFixed(2)}x) nor by its figures (${fmt(rw)})`); continue; }
       if (rj.some(r => r > 1)) { x.fails = [`phase set by round-off (${twName} ${y.ratio.toFixed(2)}x from WASM); figures beyond the JS limits: ${fmt(rj)}`]; continue; }
       x.ok = true;
