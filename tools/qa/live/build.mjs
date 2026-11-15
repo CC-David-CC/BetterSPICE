@@ -14,8 +14,17 @@ import { root, TMP, PKG, NATIVE, check } from './lib.mjs';
 
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 60000 });
 // the key: HEAD and the working tree of the engine crates (the WASM key leaves the native driver's example out)
-const keyOf = (...spec) => crypto.createHash('sha1').update(git('rev-parse', 'HEAD')).update(git('status', '--porcelain', '--', ...spec))
-  .update(git('diff', 'HEAD', '--', ...spec)).digest('hex').slice(0, 16);
+// and the contents of the untracked files there: `git diff HEAD` leaves them out and `git status` names them only, so a new
+// engine source edited between two runs kept its key and the suite tested the cached build of the old text (HO7)
+const keyOf = (...spec) => {
+  const h = crypto.createHash('sha1').update(git('rev-parse', 'HEAD')).update(git('status', '--porcelain', '--', ...spec))
+    .update(git('diff', 'HEAD', '--', ...spec));
+  for (const f of git('ls-files', '--others', '--exclude-standard', '-z', '--', ...spec).split('\0').filter(Boolean).sort()) {
+    h.update(f + '\0');
+    try { h.update(fs.readFileSync(path.join(root, f))); } catch { h.update('(unreadable)'); }
+  }
+  return h.digest('hex').slice(0, 16);
+};
 const keyNative = keyOf('crates', 'Cargo.toml', 'Cargo.lock');
 const keyWasm = keyOf('crates', 'Cargo.toml', 'Cargo.lock', ':(exclude)crates/bs-live/examples');
 const want = /\[workspace\.package\][^[]*?version\s*=\s*"([^"]+)"/s.exec(fs.readFileSync(path.join(root, 'Cargo.toml'), 'utf8'))?.[1];
