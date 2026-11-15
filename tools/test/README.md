@@ -2,6 +2,14 @@
 
     python tools/test/run_tier.py quick | prerelease | weekly   [--jobs N] [--only id,id] [--skip id] [--list] [--allow-stale] [--strict-skips]
 
+Tiers (0.8.0): quick 29 entries, prerelease 47, weekly 52 (the full suite), 56 entries in all
+(`--list` prints them). They cover bspice verify (verification/circuits 438 circuits, 791 analyses, 4892 signals;
+verification/params 74, 117, 417; `verify examples --all` 193 of the 715 examples, 3415 signals), the identity check against
+the previous release on both math paths, the live view against Simulate and native against WASM (tools/qa/live, about 6,300
+checks at prerelease), the real-app UI suite (tools/qa/ui-suite, about 1,100 checks, 84 screenshot baselines, 25 import
+fixtures), the edge and robustness suites with the MCP and document fuzzers (tools/robustness is separate), the update tests
+on a mock server (U08, U09), perf P1 to P15, Linux in WSL, and the cargo and UI node tests.
+
 Build the binaries first and point CARGO_TARGET_DIR at a folder on D: (the preflight fails on a stale binary):
 
     cargo build --profile quick -p bs-cli --bin bspice      # target/quick/bspice.exe, version and mtime are checked
@@ -25,6 +33,11 @@ folder or tool is missing must print `<reason>: skipped` (or `BS-SKIP: <reason>`
 Failing checks that stay failing because of a real bug carry the bug id (D01...) in their message.
 
 Exit codes: 0 ok, 1 a P0 step failed, 2 preflight failed, 3 a P0 step skipped under --strict-skips.
+
+Parsers: `verify` counts SKIP and APPROX rows as skips; `verify-approx` reads its "N / M fixtures measured, K skipped" line
+(a skipped fixture is a skip, "FAIL: no fixture was measured" a failure). A suite line whose `ms` is missing or not a number,
+a command that is not a program or an output the runner cannot read is that step's error: no lane waits for ever (HO1). A
+timed-out item of the live suite has its whole process tree stopped by PID (HO11).
 
 ## Parts
 

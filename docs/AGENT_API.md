@@ -142,7 +142,7 @@ End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates
 | `validate <file\|dir>` | diagnostics as JSON lines |
 | `op`, `tran`, `ac`, `dc`, `noise`, `pz`, `loopgain` `<file.bsc>` | one analysis, JSON or CSV with `--out csv\|json\|<path>`. `tran` takes `--stop`, `--max-step`, `--method trap\|gear\|be`, `--probes V(OUT),I(L1)` (keep only those signals, every step of them), `--predictor` (a Newton predictor: faster, the results differ slightly from the exact run), `--max-memory 8G` and `--timeout <s>`. These two take their own units, not the SPICE suffixes of circuit values: `--timeout` is seconds (`30`, `30s`), minutes (`5min`) or hours (`2h`), `--max-memory` is bytes with `k`, `meg`, `G` or `T` (`500meg`, `8G`, an optional `B` after it). A bare `m` is refused with E_PARAM in both (it is milli in SPICE values, so `--timeout 2m` meant 2 ms and `--max-memory 500M` half a byte): write `2min` or `500meg`. `bspice ngspice --timeout` takes the same time units. A transient keeps every step: one estimated to need more memory than the limit (default 80 % of the free memory) is refused at once with E_MEMORY, which names the points, the signals and the ways out; one that grows past it, or past `--timeout`, is stopped with E_MEMORY / E_TIMEOUT. A circuit with vendor models runs in ngspice, whose points are known only while it runs (it adds a point at every switching edge): from 3 % of the run on, its points so far give the size of the whole run, and one heading over the limit stops with E_MEMORY at once. The MCP `simulate` tool takes `maxMemory`, `timeout` and `probes` the same way headless. `ac`: `--source --fstart --fstop --ppd`. `dc`: `--source --start --stop --step` |
 | `render <file> --png out.png [--scale 20]` | schematic picture |
-| `export-spice <file> [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice |
+| `export-spice <file> [-o out.cir]`, `ngspice <netlist>` | ngspice netlist, or run a netlist in ngspice (`--timeout`, default 600 s, 0 = none, `E_TIMEOUT`). A circuit with a vendor model exports the deck Simulate runs, each vendor library in its own namespace (0.8.0) |
 | `verify`, `verify-vendor`, `verify-approx`, `verify-status` | engine against ngspice; see docs/VERIFICATION.md |
 | `report <file>` | the HTML report (`--html --fft --window --svg --sections --run-missing --theme`) |
 | `import <file>` | KiCad, EasyEDA Pro or LTspice (`.asc`) import (docs/IMPORT.md) |
@@ -152,6 +152,18 @@ End-to-end check: `node scripts/mcp-e2e.mjs [--port 47800] [--headless]` creates
 | `app <command>` | one command per MCP tool (`add-part`, `get-waveform`, `simulate`, ...), `status`, `tools`, `watch`, `batch`. Flags are the tool's arguments in kebab-case (`--max-step`); points are `--at x,y`; objects are JSON, `@file` or `-` (stdin). Global options: `--port`, `--headless`, `--file`, `--pretty`, `--output`, `--agent`, `--scratch`; a drawing command also takes `--justify "<why>"` |
 
 Exit codes of the plain commands: 0 ok, 1 diagnostics with errors (or any `verify` FAIL), 2 usage error. `bspice app`: 0 ok, 1 the tool failed (a refused drawing too), 2 bad arguments, 3 the window is needed but cannot be reached, 4 an edit refused because the app runs but its window cannot be reached.
+
+**Several agents, one file (0.8.0).** Every `bspice app --file` command that edits holds an edit lock on the file (a file in
+the temp folder named after the circuit's full path) from the open to the save and waits up to 120 s for another run, so
+parallel runs on one file keep every edit. An MCP session remembers the text it last read or wrote and refuses to save over
+a file another session changed (`E_FILE`, naming `open_circuit` as the way on); `apply` keeps its rollback. An output that
+is the circuit file itself (`export-spice x.bsc -o x.bsc`, `tran --out x.bsc`, `render --png x.bsc`, `report --html x.bsc`)
+is refused with `E_FILE`. Every error string of MCP and `bspice app` is cut to 1,000 characters. A `.bsc` that writes its
+format version as `1.0` loads as version 1; any other version is refused with `E_PARSE` and the value.
+
+**Headless placement (0.8.0).** `apply` with `add` on a headless file places a library row as the library tile does: the
+variant, the pins of every type and variant (a table generated from the editor catalog, 562 rows) and the catalog defaults
+(a zener at bv 5.075 V, an NMOS with cgs 20 pF).
 
 ## Noise and pole-zero
 

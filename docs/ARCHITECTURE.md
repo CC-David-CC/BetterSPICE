@@ -9,6 +9,7 @@ This file describes how BetterSPICE is built and the contracts between its parts
 | Desktop shell | Tauri 2 (Rust) | `src-tauri/` |
 | Simulation engine | Rust, no unsafe in core | `crates/bs-engine/` |
 | Engine in the UI | same crate compiled to WebAssembly via wasm-bindgen | `crates/bs-wasm/` → `ui/src/engine/wasm/pkg/` |
+| Fallback engine in the UI | TypeScript port of the engine (every part type, the same device equations, event location, truncation-error steps, the MCU language and a Rhai subset), used only when the WASM engine cannot load | `ui/src/engine/js/` |
 | Accurate / vendor-model runs | ngspice shared library, loaded at runtime | `crates/bs-ngspice/` |
 | Part standard | `.bspart` files, JSON Schema | `crates/bs-parts/`, `docs/BSPART.md`, `parts/` |
 | UI | TypeScript + Preact + Vite, Canvas2D renderer | `ui/` |
@@ -18,6 +19,8 @@ This file describes how BetterSPICE is built and the contracts between its parts
 The live view runs the engine as WASM inside the webview (zero IPC, also runs in a plain browser for tests and screenshots). The **Simulate** button runs the native engine (and ngspice when a vendor model needs it) through a Tauri command, in a worker thread, and streams results back.
 
 ## Circuit file: `.bsc` (JSON, version 1)
+
+`"bsc"` is the format version, the number 1 (`1.0` is read as 1, from 0.8.0 also by the engine and `bspice app`). Any other value, and a part without an id or with a repeated id, is refused by the app, the engine and the CLI alike with `E_PARSE` ("Unsupported .bsc version").
 
 ```json
 {
