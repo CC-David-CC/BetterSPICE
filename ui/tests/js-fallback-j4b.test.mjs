@@ -211,3 +211,27 @@ test('touch: a touch set while running switches Q t_resp later, TOG toggles on e
   const want = [0, 0, hi, hi, hi, hi, hi, 0];
   seen.forEach(([j, w], k) => { assert.ok(Math.abs(j - w) < 1e-6, `point ${k}: JS ${j} V, WASM ${w} V`); assert.ok(Math.abs(j - want[k]) < 1e-3, `point ${k}: Q ${j} V, want ${want[k]}`); });
 });
+
+test('hbridge: in1_in2 forward, reverse and brake into R-L, and the ilim chopping, as the WASM engine', { skip: noWasm }, () => {
+  // U1 VM (0,0) GND (2,0) IN1 (4,0) IN2 (6,0) OUT1 (8,0) OUT2 (10,0); 10 ohm + 1 mH from OUT1 (via M) to OUT2
+  const mk = ilim => doc('hbridge', 2e-7, [
+    P('VM', 'vdc', [[0, 0], [0, 10]], { v: 12 }),
+    P('V1', 'vpulse', [[4, 0], [4, 10]], { v1: 0, v2: 5, delay: 1e-5, rise: 1e-8, fall: 1e-8, width: 6e-4, period: 2e-3 }),
+    P('V2', 'vpulse', [[6, 0], [6, 10]], { v1: 0, v2: 5, delay: 8e-4, rise: 1e-8, fall: 1e-8, width: 6e-4, period: 2e-3 }),
+    P('U1', 'hbridge', [[0, 0], [2, 0], [4, 0], [6, 0], [8, 0], [10, 0]], { ilim }, { variant: 'in1_in2' }),
+    P('R1', 'res', [[8, 0], [8, 6]], { r: 10 }), P('L1', 'ind', [[8, 6], [10, 0]], { l: 1e-3 }),
+    P('G0', 'gnd', [[0, 10]]), P('G1', 'gnd', [[2, 0]]), P('G2', 'gnd', [[4, 10]]), P('G3', 'gnd', [[6, 10]]),
+  ], [], [['OUT1', [8, 0]], ['M', [8, 6]], ['OUT2', [10, 0]]]);
+  const names = ['OUT1', 'M', 'OUT2'], stop = 1.6e-3;
+  const d = mk(3.6), j = jsRun(d, stop, names), w = wasmRun(d, stop, names);
+  for (const k of [1, 2, 3]) { const [worst, when] = worstAt(j, w, k, stop); assert.ok(worst < 1e-5, `${names[k - 1]} within 10 uV of WASM, worst ${worst} V at ${when}`); }
+  // forward settled (5 tau = 0.45 ms after 10 us): 12 V over 10 ohm + 2 rds_on 0.5 ohm
+  const i = (r, t) => (at(r, t, 1) - at(r, t, 2)) / 10;
+  assert.ok(Math.abs(i(j, 6e-4) - 12 / 11) < 2e-3, `forward current ${i(j, 6e-4)} A, closed form ${12 / 11} A`);
+  assert.ok(Math.abs(i(j, 1.39e-3) + 12 / 11) < 2e-3, `reverse current ${i(j, 1.39e-3)} A`);
+  // ilim 0.5 A: the high side opens for 25 us whenever it sources more than ilim, so the current stays at about ilim
+  const dc = mk(0.5), jc = jsRun(dc, 7e-4, names), wc = wasmRun(dc, 7e-4, names);
+  for (const k of [1, 2, 3]) { const [worst, when] = worstAt(jc, wc, k, 7e-4); assert.ok(worst < 1e-5, `chopping: ${names[k - 1]} within 10 uV of WASM, worst ${worst} V at ${when}`); }
+  let pk = 0; for (const r of jc) if (r[0] > 1e-4) pk = Math.max(pk, (r[1] - r[2]) / 10);
+  assert.ok(pk > 0.49 && pk < 0.5 * 1.02 + 1e-3, `chopped peak ${pk} A against ilim 0.5 A`);
+});
