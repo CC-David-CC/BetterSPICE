@@ -91,7 +91,7 @@ impl UcP {
         UcP {
             uvlo_on,
             uvlo_off: n("uvlo_off", (uvlo_on - 0.8).max(0.0)),
-            iq_off: n("iq_off", 3e-4),
+            iq_off: n("iq_off", 5e-4),
             iq_on: n("iq_on", 11e-3),
             vz: n("vz", 34.0),
             rz: n("rz", 10.0),

@@ -31,7 +31,7 @@ function ucP(p: BscPart): UcP {
   const n = (k: string, d: number) => num(p, k, d);
   const uvlo_on = n('uvlo_on', 8.4);
   return {
-    uvlo_on, uvlo_off: n('uvlo_off', Math.max(uvlo_on - 0.8, 0)), iq_off: n('iq_off', 3e-4), iq_on: n('iq_on', 11e-3), vz: n('vz', 34), rz: n('rz', 10),
+    uvlo_on, uvlo_off: n('uvlo_off', Math.max(uvlo_on - 0.8, 0)), iq_off: n('iq_off', 5e-4), iq_on: n('iq_on', 11e-3), vz: n('vz', 34), rz: n('rz', 10),
     vref: n('vref', 5), ref_rout: n('ref_rout', 0.3), ref_ilim: n('ref_ilim', 0.1), ref_roff: n('ref_roff', 1e5), ref_lnr: n('ref_lnr', 0), ref_vnom: n('ref_vnom', 12),
     ea_gm: n('ea_gm', 1.26), ea_rout: n('ea_rout', 25e3), ea_cout: n('ea_cout', 5e-12), ea_isrc: n('ea_isrc', 0.8e-3), ea_isink: n('ea_isink', 6e-3),
     ea_vhi: n('ea_vhi', 6), ea_vlo: n('ea_vlo', 0.7), ea_ratio: n('ea_ratio', 0.5), cs_off: n('cs_off', 1.4), cs_gain: n('cs_gain', 3), cs_max: n('cs_max', 1),
