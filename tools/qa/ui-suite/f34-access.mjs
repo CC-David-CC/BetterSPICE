@@ -83,7 +83,7 @@ check({ id: 'B3-34', tier: 'prerelease', prio: 'P1', family: 'b3-34', timeout: 2
     for (const [name, cmd] of SCREENS.slice(0, 4)) {
       if (cmd) { await t.run(cmd); await sleep(300); }
       const bad = await t.ev(CONTRAST, 4.5);
-      t.sub(`B3-34/contrast/${theme}/${name}`, !bad.length, `${bad.length} texts below 4.5: ${bad.slice(0, 3).map(b => `${b.ratio} ${b.sel} "${b.text}"`).join(' | ')}`);
+      t.sub(`B3-34/contrast/${theme}/${name}`, !bad.length, `${bad.length} texts below 4.5: ${bad.slice(0, 3).map(b => `${b.ratio} ${b.sel} "${b.text}"`).join(' | ')}`, { bug: bad.length ? 'N04' : null });
       await t.press('Escape');
       await t.run('view.schematic');
     }

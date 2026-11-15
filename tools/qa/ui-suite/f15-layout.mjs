@@ -44,7 +44,7 @@ async function audit(t, tierSizes) {
         const probs = await t.ev((src, allow) => { if (!window.__uiAuditRaw) (0, eval)(src); window.__uiAuditAllow = allow; return window.__uiAudit(); }, CHECKS, ALLOW);
         // N02: at the window minimum the status bar runs out of room once ngspice is found (its longer text pushes Diagnostics under the F1 badge)
         const n02 = probs.length && probs.every(p => /footer\.status/.test(p.where));
-        t.sub(tag, !probs.length, probs.slice(0, 3).map(p => `[${p.kind}] ${p.where} "${p.text}"${p.detail ? ' (' + p.detail + ')' : ''}`).join(' | ') + (probs.length > 3 ? ` and ${probs.length - 3} more` : ''), { bug: n02 ? 'N02' : null });
+        t.sub(tag, !probs.length, probs.slice(0, 3).map(p => `[${p.kind}] ${p.where} "${p.text}"${p.detail ? ' (' + p.detail + ')' : ''}`).join(' | ') + (probs.length > 3 ? ` and ${probs.length - 3} more` : ''), { bug: n02 ? 'N02' : (probs.length && probs.every(p => p.kind === 'ellipsis' && /an-cap/.test(p.where)) ? 'N03' : null) });
       } catch (e) { t.sub(tag, false, 'scene failed: ' + String(e.message).slice(0, 150)); }
     }
   }

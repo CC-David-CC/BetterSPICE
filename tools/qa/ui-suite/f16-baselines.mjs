@@ -50,7 +50,7 @@ async function run(t, sizes, themes) {
           const cur = await t.ev(() => window.__bs.uiState().theme);
           if (cur !== theme) { await t.run('view.theme'); await sleep(200); }
           await sleep(500); // the first frames after a scene change still move (the view settles, the dots stop)
-          await t.ev(() => { for (const e of document.querySelectorAll('aside.lib *')) if (e.children.length === 0 && /^Stored in /.test(e.textContent)) e.style.visibility = 'hidden'; /* the scratch folder of this run */ document.activeElement?.blur?.(); document.querySelectorAll('#toast').forEach(e => e.remove?.()); });
+          await t.ev(() => { for (const e of document.querySelectorAll('aside.lib *, [role="dialog"] *')) if (e.children.length === 0 && (/^Stored in /.test(e.textContent) || /appdata/i.test(e.textContent))) e.style.visibility = 'hidden'; /* the scratch folder of this run */ document.activeElement?.blur?.(); document.querySelectorAll('#toast').forEach(e => e.remove?.()); });
           const png = await t.page.screenshot({ type: 'png' });
           if (UPDATE) { writeFileSync(file, png); t.sub(tag, true, 'baseline written'); }
           else if (!existsSync(file)) t.sub(tag, true, 'no baseline (BS_UPDATE_BASELINES=1 takes it): skipped', { skip: true });
