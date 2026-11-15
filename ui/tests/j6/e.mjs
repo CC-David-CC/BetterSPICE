@@ -230,3 +230,45 @@ test('solenoid: 12 V applied pulls in (the current dip as L rises), drops out wh
   assert.equal(j.frame.extra.L1.state, w.frame.extra.L1.state);
   assert.equal(j.frame.extra.L1.state, 0);
 });
+
+test('supervisor reset / uvlo / window: RESET delay after VIN rises past vth + hys, low at once below vth, as the WASM engine', { skip: noWasm }, () => {
+  for (const v of ['reset', 'uvlo', 'window']) {
+    const d = circ('sup', 1e-6, [
+      ['V1', 'vpwl', ['VIN', '0'], { points: [[0, 2], [2e-3, 3.4], [4e-3, 3.4], [6e-3, 2]] }],
+      ['U1', 'supervisor', ['VIN', '0', 'OUT'], { vth: 2.93 }, { variant: v }], ['RL', 'res', ['OUT', '0'], { r: 100e3 }],
+    ]);
+    const j = jsRun(d, 6e-3, ['OUT']), w = wasmRun(d, 6e-3, ['OUT']);
+    assertClose(j.rows, w.rows, [`${v} OUT`], 1e-6);
+    const up = rising(j.rows, 1.5), dn = falling(j.rows, 1.5), uw = rising(w.rows, 1.5);
+    assert.equal(up.length, uw.length);
+    for (let k = 0; k < up.length; k++) assert.ok(Math.abs(up[k] - uw[k]) < 1e-11, `${v} rise ${up[k]} s, WASM ${uw[k]} s`);
+    // VIN = 2 + 0.7 V/ms t: vth + hys = 2.9593 V at 1.3705 ms (reset: + 0.2 ms), down through vth 2.93 V at 4 + 0.67 / 0.7 ms
+    const tu = (2.93 * 1.01 - 2) / 0.7e3, td = 4e-3 + (3.4 - 2.93) / 0.7e3;
+    if (v === 'window') {
+      // high while vth < VIN < vth_hi = 3.223 V: up at tu, down at vth_hi on the way up
+      assert.ok(Math.abs(up[0] - tu) < 1e-6, `window rise ${up[0]} s, closed form ${tu} s`);
+      assert.ok(Math.abs(dn[0] - (3.223 - 2) / 0.7e3) < 1e-6, `window fall ${dn[0]} s`);
+    } else {
+      const t1 = tu + (v === 'reset' ? 0.2e-3 : 0);
+      assert.ok(Math.abs(up[0] - t1) < 1e-6, `${v} rise ${up[0]} s, closed form ${t1} s`);
+      assert.ok(Math.abs(dn[0] - td) < 1e-6, `${v} fall ${dn[0]} s, closed form ${td} s`);
+    }
+  }
+});
+
+test('chgctl cccv: a PNP pass element (beta 100: the 1 mA sink carries up to 100 mA) held at ichg = V(CS, BAT) / rsense, precharge below vpre, as the WASM engine', { skip: noWasm }, () => {
+  for (const vb of [3.7, 2.5]) {
+    const d = circ('chgctl', 1e-5, [
+      ['V1', 'vdc', ['VIN', '0'], { v: 5 }], ['VB', 'vdc', ['CELL', '0'], { v: vb }], ['RB', 'res', ['BAT', 'CELL'], { r: 0.05 }],
+      ['Q1', 'pnp', ['CS', 'GATE', 'VIN'], { bf: 100 }], ['RS', 'res', ['CS', 'BAT'], { r: 0.1 }],
+      ['U1', 'chgctl', ['VIN', 'BAT', '0', 'CS', 'GATE'], { ichg: 0.08 }, { variant: 'cccv' }],
+    ]);
+    const j = jsRun(d, 2e-3, ['BAT', 'CS', 'GATE']), w = wasmRun(d, 2e-3, ['BAT', 'CS', 'GATE']);
+    assertClose(j.rows, w.rows, ['BAT', 'CS', 'GATE'], 1e-6);
+    // the loop's own gain: the sink 20 mS (10 (iset rsense - V(CS, BAT)) - w / 2, past the 1 mV knee) carries the base current
+    // I / 100 and the 100 kOhm pull-up's 7.5 uA, so I = (0.02 iset - 10 uA - 7.5 uA) / 0.03 (iset 80 mA, a tenth in precharge)
+    const iset = vb > 3 ? 0.08 : 0.008, i = (at(j.rows, 1.9e-3, 2) - at(j.rows, 1.9e-3, 1)) / 0.1, want = (0.02 * iset - 1e-5 - 7.5e-6) / 0.03;
+    assert.ok(Math.abs(i - want) < 0.02 * want, `charge current ${i} A at a ${vb} V cell, set to ${want} A`);
+    assert.ok(Math.abs(j.frame.extra.U1.i_chg - w.frame.extra.U1.i_chg) < 1e-6 && j.frame.extra.U1.phase === w.frame.extra.U1.phase);
+  }
+});
