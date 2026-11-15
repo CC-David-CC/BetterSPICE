@@ -372,7 +372,7 @@ def preflight(tier, entries, ctx, args):
         add('ngspice', os.path.exists(os.path.join(REPO, 'vendor', 'ngspice')) or bool(shutil.which('ngspice')),
             'ngspice library present (vendor/ngspice)', hard=False)
     # resources
-    need_ram = {'quick': 6, 'prerelease': 8, 'weekly': 12}[tier]
+    need_ram = getattr(args, 'min_ram', 0) or {'quick': 6, 'prerelease': 8, 'weekly': 12}[tier]
     ram = free_ram_gb()
     add('free-ram', ram >= need_ram, f'{ram:.1f} GB free, need {need_ram} GB')
     tmpd = os.path.abspath(RUNS_DIR)
@@ -590,6 +590,7 @@ def main():
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--allow-stale', action='store_true')
+    ap.add_argument('--min-ram', type=float, default=0, help='free RAM the preflight asks for, in GB (default by tier: 6, 8, 12); lower it with fewer --jobs')
     ap.add_argument('--strict-skips', action='store_true')
     ap.add_argument('--no-preflight', action='store_true')
     ap.add_argument('--out', default=RUNS_DIR)
