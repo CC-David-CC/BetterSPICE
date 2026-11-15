@@ -13,9 +13,10 @@ USAGE
   bspice tran <file.bsc> [--stop 10m] [--max-step 1u] [--method trap|gear|be] [--predictor] [--out csv|json|<path.csv|.json>]
                                              --predictor: Newton predictor, faster, results differ slightly from the exact run
                                              [--probes V(OUT),I(L1)] keep only these signals (every step of them)
-                                             [--max-memory 8G] memory limit (default 80 % of the free memory): a run
+                                             [--max-memory 8G] memory limit in bytes with k, meg, G or T (500meg, 8G),
+                                             default 80 % of the free memory: a run
                                              estimated over it is refused, one that grows past it is stopped
-                                             [--timeout 600] stop the run after this many seconds
+                                             [--timeout 600] stop the run after this many seconds (or 10min, 2h)
   bspice ac <file.bsc> [--source V1] [--fstart 1] [--fstop 1meg] [--ppd 20] [--out ...]
   bspice dc <file.bsc> --source V1 --start 0 --stop 5 [--step 0.05] [--out ...]
   bspice noise <file.bsc> --output OUT [--source V1] [--fstart 1] [--fstop 1meg] [--ppd 20] [--out ...]
@@ -29,7 +30,8 @@ USAGE
   bspice render <file.bsc> --png <out.png> [--scale 20]
   bspice export-spice <file.bsc> [-o out.cir]   ngspice netlist of the circuit
   bspice ngspice <netlist.cir> [--analysis \".tran 1u 1m\"] [--out csv|json|<path>] [--timeout 600]
-                                             --timeout: seconds before ngspice is stopped (default 600, 0 = none)
+                                             --timeout: seconds before ngspice is stopped (default 600, 0 = none),
+                                             or with min / h (10min, 2h)
   bspice verify <dir|file.bsc> [--html verification/report.html] [--json out.json] [--failures] [--all] [--grid union|ngspice]
                                              engine vs ngspice (exit 1 on any FAIL); --all also runs
                                              circuits without a .verify.json (auto spec, e.g. examples/),
@@ -654,10 +656,12 @@ fn cmd_ngspice(args: &Args) -> ExitCode {
     bs_ngspice::allow_deck_scripts(true);
     // D34: an endless `.control` loop (or a run that never ends) ran until the process was killed. ngspice runs the
     // script while it loads the deck and never looks at a stop flag there, so the watchdog ends the process itself.
-    let secs = match args.opt(&["timeout"]).map(|t| bs_cli::sim::parse_si(t.trim().trim_end_matches('s'))) {
+    // seconds, min or h (HO: `2m` read as 2 ms with the SPICE suffixes)
+    let secs = match args.opt(&["timeout"]).map(bs_cli::sim::parse_duration) {
         None => 600.0,
-        Some(Some(t)) if t >= 0.0 && t.is_finite() => t,
-        Some(_) => return usage_err("--timeout needs a number of seconds (0 = no limit)"),
+        Some(Ok(t)) if t >= 0.0 && t.is_finite() => t,
+        Some(Err(m)) => return usage_err(&format!("--timeout {m}")),
+        Some(_) => return usage_err("--timeout needs a number of seconds, min or h (0 = no limit)"),
     };
     let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
     if secs > 0.0 {
@@ -769,6 +773,10 @@ fn cmd_verify(args: &Args) -> ExitCode {
     let mut results = bs_verify::par::map(&files, |f| {
         bs_verify::set_grid_ngspice(grid);
         eprintln!("verify {}", f.display());
+        // the text limit of every other command (HO9): a circuit over it is that circuit's error, the others still run
+        if let Some(e) = std::fs::metadata(f).ok().and_then(|m| bs_cli::fsx::size_ok(f, m.len()).err()) {
+            return bs_verify::CircuitResult { file: f.to_string_lossy().replace('\\', "/"), error: Some(e), ..Default::default() };
+        }
         bs_verify::verify_file(f)
     });
     eprintln!("{} ({} circuits in {:.1} s)", bs_engine::threads::label(threads), files.len(), t_run.elapsed().as_secs_f64());

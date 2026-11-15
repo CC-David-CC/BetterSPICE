@@ -909,7 +909,7 @@ fn a_vendor_model_transient_over_the_memory_limit_stops_with_e_memory() {
     let f = d.join("c.bsc");
     std::fs::write(&f, doc.to_string()).unwrap();
     let csv = d.join("o.csv");
-    let (code, out, err) = run(&["tran", &f.to_string_lossy(), "--stop", "2", "--max-step", "1u", "--max-memory", "50M", "--out", &csv.to_string_lossy()]);
+    let (code, out, err) = run(&["tran", &f.to_string_lossy(), "--stop", "2", "--max-step", "1u", "--max-memory", "50meg", "--out", &csv.to_string_lossy()]);
     let all = format!("{out}{err}");
     assert_eq!(code, Some(1), "{all}");
     assert!(all.contains("E_MEMORY") && all.contains("points so far") && all.contains("(--max-memory)") && all.contains("--probes"), "{all}");
@@ -963,4 +963,28 @@ fn an_output_that_is_the_circuit_itself_is_refused() {
     // another output file is written as before
     let net = d.join("net.cir").to_string_lossy().to_string();
     assert_eq!(run(&["export-spice", p.as_str(), "-o", net.as_str()]).0, Some(0));
+}
+
+/// HO9: verify read a circuit past the 64 MB text limit that validate, op, app and export-spice refuse at once. It now
+/// gives that circuit the same message (an error row, exit 1) without reading it.
+#[test]
+fn verify_refuses_a_circuit_over_the_text_limit_as_every_command_does() {
+    let d = scratch("big verify");
+    let f = d.join("big.bsc");
+    let rc = std::fs::read_to_string(fixture("rc.bsc")).unwrap();
+    let pad = format!(",\"description\":\"{}\"}}", "x".repeat(65 * 1024 * 1024));
+    let body = rc.trim_end().trim_end_matches('}').to_string() + pad.as_str();
+    std::fs::write(&f, body).unwrap();
+    std::fs::write(d.join("big.verify.json"), r#"{"analyses":[{"type":"op"}]}"#).unwrap();
+    let p = f.to_string_lossy().to_string();
+    let (vcode, vout, verr) = run(&["validate", p.as_str()]);
+    let t0 = std::time::Instant::now();
+    let (code, out, err) = run(&["verify", p.as_str()]);
+    let _ = std::fs::remove_dir_all(&d);
+    assert_eq!(vcode, Some(1), "{vout} {verr}");
+    assert_eq!(code, Some(1), "{out} {err}");
+    let msg = "MB, too large for a circuit, part or symbol file (limit 64 MB)";
+    assert!(format!("{vout}{verr}").contains(msg), "validate: {vout} {verr}");
+    assert!(out.contains(msg) || err.contains(msg), "verify: {out} {err}");
+    assert!(t0.elapsed() < Duration::from_secs(20), "took {:?}", t0.elapsed());
 }

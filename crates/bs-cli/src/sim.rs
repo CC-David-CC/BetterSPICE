@@ -268,6 +268,71 @@ pub fn text<'a>(params: &'a Value, keys: &[&str]) -> Option<&'a str> {
     keys.iter().find_map(|k| params.get(*k)).and_then(|v| v.as_str())
 }
 
+/// A number and the text after it (`5min` -> 5, "min"), from the longest prefix that parses; None without a number.
+fn number_and_unit(s: &str) -> Option<(f64, String)> {
+    let t = s.trim();
+    if let Ok(v) = t.parse::<f64>() {
+        return Some((v, String::new()));
+    }
+    let lower = t.to_ascii_lowercase();
+    let mut best: Option<(usize, f64)> = None;
+    for end in 1..=lower.len() {
+        if lower.is_char_boundary(end) {
+            if let Ok(v) = lower[..end].parse::<f64>() {
+                best = Some((end, v));
+            }
+        }
+    }
+    let (end, v) = best?;
+    Some((v, lower[end..].trim().to_string()))
+}
+
+/// A time limit (`--timeout`, the MCP `timeout`) in seconds: a plain number of seconds, or with `s`, `min` or `h`. The
+/// SPICE suffixes of simulation values do not apply: `2m` was read as 2 ms (milli) and `5min` as 5 ms, so a run meant for
+/// minutes stopped at once, and `2h` read as 2 s. A bare `m` is refused with the spelling for minutes.
+pub fn parse_duration(s: &str) -> Result<f64, String> {
+    let shown = crate::mcp::clip_text(s.trim(), 40);
+    let Some((v, unit)) = number_and_unit(s) else {
+        return Err(format!("{shown} is not a time. Give seconds (30 or 30s), minutes (5min) or hours (2h)."));
+    };
+    match unit.as_str() {
+        "" | "s" => Ok(v),
+        "min" => Ok(v * 60.0),
+        "h" => Ok(v * 3600.0),
+        "m" => Err(format!("{shown} is ambiguous: m is milli in SPICE values, not minutes. Write {}min for minutes, or {} for seconds.", fmt_plain(v), fmt_plain(v * 60.0))),
+        _ => Err(format!("{shown} is not a time. Give seconds (30 or 30s), minutes (5min) or hours (2h).")),
+    }
+}
+
+/// A memory size (`--max-memory`, `maxMemory`, `BSPICE_MAX_MEMORY`) in bytes: a plain number, or with `k`, `meg`, `G` or
+/// `T` (powers of 1000), an optional `B` after it (`8GB`). A bare `m` (or `M`, `MB`) is milli in SPICE values: 500m was
+/// half a byte, so it is refused with the spelling for megabytes.
+pub fn parse_size(s: &str) -> Result<f64, String> {
+    let shown = crate::mcp::clip_text(s.trim(), 40);
+    let bad = || format!("{shown} is not a memory size. Give bytes with k, meg, G or T, for example 8G or 500meg.");
+    let Some((v, unit)) = number_and_unit(s) else { return Err(bad()) };
+    let unit = unit.strip_suffix('b').unwrap_or(&unit);
+    match unit {
+        "" => Ok(v),
+        "k" => Ok(v * 1e3),
+        "meg" => Ok(v * 1e6),
+        "g" => Ok(v * 1e9),
+        "t" => Ok(v * 1e12),
+        "m" => Err(format!("{shown} is ambiguous: m is milli in SPICE values. Write {}meg for megabytes, or {}G.", fmt_plain(v), fmt_plain(v / 1000.0))),
+        _ => Err(bad()),
+    }
+}
+
+/// A number as short plain text (120, 0.5, 2.5e-5).
+fn fmt_plain(v: f64) -> String {
+    let t = format!("{v}");
+    if t.len() > 12 {
+        format!("{v:e}")
+    } else {
+        t
+    }
+}
+
 /// Parse a number with an optional SPICE/SI suffix: `10m`, `1u`, `4.7k`, `2meg`, `1e-6`, `100n`, `5ms`.
 pub fn parse_si(s: &str) -> Option<f64> {
     let t = s.trim();
@@ -637,7 +702,12 @@ mod beta_f1 {
     fn files_the_app_refuses_are_refused() {
         let ok = r#"{"bsc":1,"parts":[{"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":1}}]}"#;
         assert!(super::format_diags(ok).is_empty());
+        // HO8: 1.0 is the number 1, as in the app; the engine's loader takes it too (validate ran clean, op refused it)
+        let float_one = ok.replacen("\"bsc\":1", "\"bsc\":1.0", 1);
+        assert!(super::format_diags(&float_one).is_empty() && super::validate(&float_one).iter().all(|d| d.code != "E_PARSE"), "{:?}", super::validate(&float_one));
         for (bad, what) in [
+            (r#"{"bsc":1.5,"parts":[]}"#, "is 1.5"),
+            (r#"{"bsc":2,"parts":[]}"#, "is 2,"),
             (r#"{"bsc":99,"parts":[]}"#, "is 99"),
             (r#"{"bsc":0,"parts":[]}"#, "is 0"),
             (r#"{"parts":[]}"#, "missing"),
@@ -672,6 +742,37 @@ mod beta_f1 {
         assert_eq!(k["series"][0], b["series"][0], "every step of the kept signal");
         let e = super::budget::budgeted(11.0, || super::simulate(RC, "tran", &json!({"stop": "1m", "probes": ["V(NOPE)"]}))).unwrap_err();
         assert!(e[0].message.contains("NOPE"), "{e:?}");
+    }
+
+    /// FX1: --timeout and --max-memory take their own units, not the SPICE suffixes of circuit values: `2m` read as 2 ms
+    /// and `5min` as 5 ms (a run meant for minutes stopped at once), `2h` as 2 s, `500M` as half a byte. A bare m is
+    /// refused with the spelling that was meant.
+    #[test]
+    fn timeouts_and_memory_sizes_take_their_own_units() {
+        use super::{parse_duration, parse_size};
+        for (t, s) in [("30", 30.0), ("30s", 30.0), (" 1.5min ", 90.0), ("5min", 300.0), ("2h", 7200.0), ("2H", 7200.0), ("1e3", 1000.0)] {
+            assert_eq!(parse_duration(t).unwrap(), s, "{t}");
+        }
+        let e = parse_duration("2m").unwrap_err();
+        assert!(e.contains("2min") && e.contains("120") && e.contains("milli"), "{e}");
+        for bad in ["5ms", "1d", "x", "", "2 minutes"] {
+            assert!(parse_duration(bad).is_err(), "{bad}");
+        }
+        for (t, b) in [("4096", 4096.0), ("1k", 1e3), ("500meg", 5e8), ("500MEG", 5e8), ("8G", 8e9), ("8GB", 8e9), ("1.5g", 1.5e9), ("1T", 1e12), ("64kB", 64e3)] {
+            assert_eq!(parse_size(t).unwrap(), b, "{t}");
+        }
+        for bad in ["500m", "50M", "50MB"] {
+            let e = parse_size(bad).unwrap_err();
+            assert!(e.contains("meg for megabytes"), "{bad}: {e}");
+        }
+        assert!(parse_size("8GiB").is_err() && parse_size("8u").is_err());
+        // through the run's parameters: E_PARAM with the message
+        let e = super::budget::timeout_secs(&json!({"timeout": "2m"})).unwrap_err();
+        assert!(e[0].code == "E_PARAM" && e[0].message.contains("2min"), "{e:?}");
+        assert_eq!(super::budget::timeout_secs(&json!({"timeout": "5min"})).unwrap(), Some(300.0));
+        let e = super::budget::limit(&json!({"maxMemory": "500M"})).unwrap_err();
+        assert!(e[0].code == "E_PARAM" && e[0].message.contains("500meg"), "{e:?}");
+        assert_eq!(super::budget::limit(&json!({"maxMemory": "500meg"})).unwrap().0, 5e8);
     }
 
     /// HO4: a timeout that is not a positive number of seconds is an E_PARAM (it was taken as no limit at all).
@@ -865,12 +966,13 @@ pub mod budget {
         }
     }
 
-    fn size(v: &Value) -> Option<f64> {
+    /// A size in bytes (None when not given), or why the text is not one ([`super::parse_size`]).
+    fn size(v: &Value) -> Option<Result<f64, String>> {
         match v {
-            Value::Number(n) => Some(n.as_f64().unwrap_or(f64::NAN)),
-            Value::String(s) => Some(super::parse_si(s.trim().trim_end_matches(['B', 'b'])).unwrap_or(f64::NAN)),
+            Value::Number(n) => Some(Ok(n.as_f64().unwrap_or(f64::NAN))),
+            Value::String(s) => Some(super::parse_size(s)),
             Value::Null => None,
-            _ => Some(f64::NAN),
+            _ => Some(Ok(f64::NAN)),
         }
     }
 
@@ -878,12 +980,14 @@ pub mod budget {
     /// free now (8 GB where that is unknown). (limit in bytes, where it came from)
     pub fn limit(params: &Value) -> Result<(f64, &'static str), Vec<DiagJson>> {
         if let Some(v) = params.get("maxMemory").or_else(|| params.get("max_memory")).and_then(size) {
+            let fix = "Use for example --max-memory 8G (8 GB) or --max-memory 500meg.";
+            let v = v.map_err(|m| vec![DiagJson::error("E_PARAM", format!("maxMemory: {m}"), fix)])?;
             if !(v > 0.0 && v.is_finite()) {
-                return Err(vec![DiagJson::error("E_PARAM", "maxMemory must be a positive size in bytes.", "Use for example --max-memory 8G (8 GB) or --max-memory 500meg.")]);
+                return Err(vec![DiagJson::error("E_PARAM", "maxMemory must be a positive size in bytes.", fix)]);
             }
             return Ok((v, "--max-memory"));
         }
-        if let Some(v) = std::env::var("BSPICE_MAX_MEMORY").ok().and_then(|s| size(&Value::String(s))).filter(|v| *v > 0.0 && v.is_finite()) {
+        if let Some(v) = std::env::var("BSPICE_MAX_MEMORY").ok().and_then(|s| size(&Value::String(s))).and_then(|r| r.ok()).filter(|v| *v > 0.0 && v.is_finite()) {
             return Ok((v, "BSPICE_MAX_MEMORY"));
         }
         Ok(match available_memory() {
@@ -895,16 +999,18 @@ pub mod budget {
     /// `timeout` (`--timeout 30`, seconds; MCP `timeout`): None when not given. A value that is not a positive number of
     /// seconds is an E_PARAM, as `--max-memory`: `--timeout -1`, `nan` or `inf` were taken as no limit at all (HO4).
     pub fn timeout_secs(params: &Value) -> Result<Option<f64>, Vec<DiagJson>> {
+        let fix = "Use for example --timeout 30 (seconds), --timeout 5min or --timeout 2h. Leave it out for no limit.";
         let t = match params.get("timeout") {
             None | Some(Value::Null) => return Ok(None),
             Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
-            Some(Value::String(s)) => super::parse_si(s.trim().trim_end_matches('s')).unwrap_or(f64::NAN),
+            // seconds, min or h, never the SPICE suffixes: `2m` read as 2 ms
+            Some(Value::String(s)) => super::parse_duration(s).map_err(|m| vec![DiagJson::error("E_PARAM", format!("timeout: {m}"), fix)])?,
             Some(_) => f64::NAN,
         };
         if t > 0.0 && t.is_finite() {
             Ok(Some(t))
         } else {
-            Err(vec![DiagJson::error("E_PARAM", "timeout must be a positive number of seconds.", "Use for example --timeout 30 (seconds). Leave it out for no limit.")])
+            Err(vec![DiagJson::error("E_PARAM", "timeout must be a positive number of seconds.", fix)])
         }
     }
 
@@ -991,7 +1097,9 @@ pub mod budget {
         Err(vec![DiagJson::error(
             "E_MEMORY",
             format!(
-                "This transient keeps about {pts:.2e} points of {series} signals ({} of results, about {} of memory while it runs{free}). The limit is {} ({from}).{step}",
+                "This transient keeps about {} points of {series} signals ({} of results, about {} of memory while it runs{free}). The limit is {} ({from}).{step}",
+                // the app's number style (HN10): 90,000, 4.9 million
+                bs_ngspice::budget::count(pts),
                 bytes(result),
                 bytes(need),
                 bytes(limit)

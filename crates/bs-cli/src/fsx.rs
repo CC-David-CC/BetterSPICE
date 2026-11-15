@@ -19,15 +19,23 @@ pub fn read_text(path: &Path) -> Result<String, String> {
     if meta.is_dir() {
         return Err(format!("Cannot read {shown}: it is a folder, not a file. Pick a file inside it."));
     }
-    if meta.len() > MAX_TEXT_BYTES {
+    size_ok(path, meta.len())?;
+    let bytes = std::fs::read(path).map_err(|e| format!("Cannot read {shown}: {e}. Check the file is not locked by another program."))?;
+    decode(&bytes).map_err(|what| format!("Cannot read {shown}: {what}. BetterSPICE files are UTF-8 JSON."))
+}
+
+/// The [`MAX_TEXT_BYTES`] limit on a file of `len` bytes, with the message every command gives. `bspice verify` checks it
+/// before its own reads (HO9: it read an 80 MB circuit that validate, op and export-spice refuse).
+pub fn size_ok(path: &Path, len: u64) -> Result<(), String> {
+    if len > MAX_TEXT_BYTES {
         return Err(format!(
-            "Cannot read {shown}: it is {:.0} MB, too large for a circuit, part or symbol file (limit {} MB). Check that you picked the right file.",
-            meta.len() as f64 / 1048576.0,
+            "Cannot read {}: it is {:.0} MB, too large for a circuit, part or symbol file (limit {} MB). Check that you picked the right file.",
+            path.display(),
+            len as f64 / 1048576.0,
             MAX_TEXT_BYTES / 1048576
         ));
     }
-    let bytes = std::fs::read(path).map_err(|e| format!("Cannot read {shown}: {e}. Check the file is not locked by another program."))?;
-    decode(&bytes).map_err(|what| format!("Cannot read {shown}: {what}. BetterSPICE files are UTF-8 JSON."))
+    Ok(())
 }
 
 /// UTF-8 bytes to text (BOM dropped), or why they are not UTF-8 text.
