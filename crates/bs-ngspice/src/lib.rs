@@ -230,7 +230,9 @@ static FATAL: AtomicBool = AtomicBool::new(false);
 /// calls the handler too), sometimes it is dead: every command is then refused with "cannot recover and awaits to be
 /// reset or detached", and commands sent to it killed the process (0xC0000374 heap corruption, 0xC0000005) in about half
 /// of the attempts, the converted retry of a model whose raw text failed. The next load therefore sends nothing before
-/// the deck itself and looks at the answer.
+/// the deck itself and looks at the answer. Loading the deck itself can crash it too (the KiCad LM2596_03's converted
+/// retry, 0xC0000005 in ngSpice_Circ), so [`run_ngspice`] sends its runs to a worker process while this is set, when
+/// there is a worker command (the CLI and the desktop app set one).
 static SUSPECT: AtomicBool = AtomicBool::new(false);
 
 /// Did the answer of the load that followed an exit-handler call say the library is dead? (The same words appear in the
@@ -1793,6 +1795,15 @@ pub fn run_ngspice(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgE
     }
     if STUCK.load(Ordering::SeqCst) {
         return pool::try_remote_forced(netlist, analysis).unwrap_or_else(|| Err(stuck_err()));
+    }
+    // the last deck loaded here called ngspice's exit handler ([`SUSPECT`]): the next deck loaded into the same ngspice
+    // crashed the process while ngspice read it (0xC0000005 in ngSpice_Circ: the KiCad LM2596_03, whose raw text stops
+    // with "Undefined parameter [ic]", took bspice down on its converted retry, and the desktop app with it). With a
+    // worker command the run goes to a worker process, a clean ngspice, as long as this one stays suspect
+    if SUSPECT.load(Ordering::SeqCst) && !IN_WORKER.load(Ordering::SeqCst) {
+        if let Some(r) = pool::try_remote_forced(netlist, analysis) {
+            return r;
+        }
     }
     // this process's ngspice is idle, or frees up before its run has gone on for the grace period: run here; a
     // long run in it (another thread's): a worker process when the Threads setting allows one (pool.rs), else wait

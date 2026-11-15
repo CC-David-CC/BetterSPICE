@@ -288,8 +288,9 @@ fn run_in_worker(netlist: &str, analysis: Option<&str>, fresh: bool) -> Option<R
     let r = if crate::job_cancelled() { Err("cancelled".to_string()) } else { run_in(&mut w, netlist, analysis) };
     BUSY.lock().unwrap_or_else(|e| e.into_inner()).retain(|(c, _)| !Arc::ptr_eq(c, &w.child));
     match r {
-        Ok(res) => {
-            if !fresh {
+        Ok((res, last)) => {
+            // (a worker whose ngspice cannot take another deck says so and ends: it is not parked)
+            if !fresh && !last {
                 park(w);
             }
             Some(res)
@@ -305,8 +306,8 @@ fn run_in_worker(netlist: &str, analysis: Option<&str>, fresh: bool) -> Option<R
     }
 }
 
-/// One job on a worker: Ok(the run's result) or Err(why the worker failed).
-fn run_in(w: &mut Worker, netlist: &str, analysis: Option<&str>) -> Result<Result<NgWaves, NgError>, String> {
+/// One job on a worker: Ok(the run's result, whether the worker ends after it) or Err(why the worker failed).
+fn run_in(w: &mut Worker, netlist: &str, analysis: Option<&str>) -> Result<(Result<NgWaves, NgError>, bool), String> {
     // the cores are shared by the runs going at once: each worker's OpenMP threads get its share (oversubscribed
     // OpenMP threads spin and slow every run down)
     let share = (PARALLEL.load(Ordering::Relaxed) / (REMOTE.load(Ordering::SeqCst) + 1)).clamp(1, crate::omp_threads().max(1));
@@ -325,7 +326,7 @@ fn run_in(w: &mut Worker, netlist: &str, analysis: Option<&str>) -> Result<Resul
             }
         } else if let Some(m) = l.strip_prefix("@@") {
             let meta: Value = serde_json::from_str(m).map_err(|e| format!("bad reply ({e})"))?;
-            return decode(&meta, &mut w.stdout);
+            return decode(&meta, &mut w.stdout).map(|r| (r, meta["last"] == json!(true)));
         }
     }
 }
@@ -467,15 +468,21 @@ pub fn worker_main() -> i32 {
         let r = crate::run_local(job["netlist"].as_str().unwrap_or(""), job["analysis"].as_str());
         done.store(true, Ordering::SeqCst);
         let _ = ticker.join();
-        let meta = meta_of(&r);
+        // its ngspice cannot run anything more (STUCK), or this deck called ngspice's exit handler (SUSPECT: another
+        // deck loaded into it can crash the process): the worker ends after this answer, which says so
+        let last = crate::STUCK.load(Ordering::SeqCst) || crate::SUSPECT.load(Ordering::SeqCst);
+        let mut meta = meta_of(&r);
+        if last {
+            meta["last"] = json!(true);
+        }
         let mut o = std::io::BufWriter::with_capacity(1 << 20, std::io::stdout().lock());
         if writeln!(o, "@@{meta}").and_then(|_| write_vectors(&mut o, &r)).and_then(|_| o.flush()).is_err() {
             return 1;
         }
         drop(o);
         drop(r);
-        // its ngspice cannot run anything more: the next job goes to a new worker
-        if crate::STUCK.load(Ordering::SeqCst) {
+        // the next job goes to a new worker
+        if last {
             return 0;
         }
     }
