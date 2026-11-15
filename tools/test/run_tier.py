@@ -243,8 +243,10 @@ def parse_output(kind, text, rc):
                 r['pass'] += 1
             else:
                 r['fail'] += 1; r['fails'].append((j['id'], j.get('msg', '')))
-            if 'ms' in j:
-                r['slow'].append((float(j['ms']), j['id']))
+            try:  # a check's time is optional: "ms": null or a word must not stop the counting
+                r['slow'].append((float(j['ms']), str(j['id'])))
+            except (KeyError, TypeError, ValueError):
+                pass
     elif kind == 'cargo':
         for m in re.finditer(r'test result: (\w+)\. (\d+) passed; (\d+) failed; (\d+) ignored', text):
             r['pass'] += int(m.group(2)); r['fail'] += int(m.group(3)); r['skip'] += int(m.group(4))
@@ -274,6 +276,16 @@ def parse_output(kind, text, rc):
             for ln in text.splitlines():
                 if re.search(r'\bFAIL\b', ln) and not ln.startswith('verify '):
                     r['fails'].append((ln.split()[0], ln.strip()[:160]))
+        # a circuit verify did not compare (SKIP row: no sidecar, parts not exported, nothing compared) or measured only as
+        # approximate (APPROX row: a vendor model against its stand-in) is neither a pass nor a fail: before, it was not
+        # counted at all, so a suite with a skipped circuit read "N pass, 0 skipped" (HO1)
+        for ln in text.splitlines():
+            s = ln.rstrip()
+            if ln.startswith('verify ') or not s:
+                continue
+            if s.endswith('  SKIP') or re.search(r'\s{2}APPROX ±[\d.]+ %$', s):
+                r['skip'] += 1
+                r['skips'].append((s.split()[0], ' '.join(s.split())[:160]))
     else:  # exit
         if rc == 0:
             r['pass'] = 1
@@ -412,7 +424,7 @@ def run_entry(e, ctx, run_dir, tier):
                 lf.write(f'\n[run_tier] TIMEOUT after {to} s, process tree killed\n')
             th.join(timeout=10)
         text = ''.join(out)
-    except FileNotFoundError as ex:
+    except OSError as ex:  # a missing program or folder, a file that is not a program, a cwd that is a file
         res['status'] = 'error'; res['fails'] = [('start', f'cannot start: {ex}')]; res['fail'] = 1
         res['ms'] = int((time.time() - t0) * 1000)
         return res
@@ -423,6 +435,9 @@ def run_entry(e, ctx, run_dir, tier):
         for ln in open(skiplog, encoding='utf-8', errors='replace').read().splitlines():
             if ln.strip():
                 res['skips'].append(('skip', ln.strip())); res['skip'] += 1
+                # the test framework counted the early return as a pass: it moves to skip, as the cargo parser's (HO1)
+                if res['pass'] > 0:
+                    res['pass'] -= 1
     res['slow'] = sorted(res['slow'], reverse=True)[:10]
     if res['status'] != 'timeout':
         if res['rc'] != 0 and res['fail'] == 0:
@@ -443,6 +458,18 @@ def run_entry(e, ctx, run_dir, tier):
     return res
 
 
+def run_entry_safe(e, ctx, run_dir, tier):
+    """run_entry, and an error of the runner itself (an output it cannot read, a placeholder it cannot fill) is the step's
+    error: before, the exception ended the worker thread without a result, its lane stayed "running" and the tier waited
+    for ever (HO1)."""
+    try:
+        return run_entry(e, ctx, run_dir, tier)
+    except Exception as ex:
+        return {'id': e['id'], 'lane': e.get('lane', e['id']), 'p0': e.get('p0', True), 'doc': e.get('doc', ''), 'est_s': e.get('est_s'),
+                'status': 'error', 'pass': 0, 'fail': 1, 'skip': 0, 'fails': [('runner', f'the runner failed on this step: {type(ex).__name__}: {ex}')],
+                'skips': [], 'slow': [], 'ms': 0, 'rc': None, 'log': ''}
+
+
 # ---------------------------------------------------------------- scheduler
 def schedule(entries, ctx, run_dir, tier, cap, log):
     normal = [e for e in entries if 'alone' not in e.get('uses', [])]
@@ -458,7 +485,7 @@ def schedule(entries, ctx, run_dir, tier, cap, log):
 
     def worker(e):
         log(f'start  {e["id"]}')
-        r = run_entry(e, ctx, run_dir, tier)
+        r = run_entry_safe(e, ctx, run_dir, tier)
         with cv:
             results[e['id']] = r
             running.pop(r['lane'] if r['lane'] in running else e.get('lane', e['id']), None)
@@ -484,7 +511,7 @@ def schedule(entries, ctx, run_dir, tier, cap, log):
     ex.shutdown(wait=True)
     for e in alone:  # perf and other timing-sensitive steps, one at a time, on their own
         log(f'start  {e["id"]} (alone)')
-        r = run_entry(e, ctx, run_dir, tier)
+        r = run_entry_safe(e, ctx, run_dir, tier)
         results[e['id']] = r
         log(f'{r["status"].upper():8s}{e["id"]}  {r["pass"]} pass {r["fail"]} fail {r["skip"]} skip  {r["ms"] / 1000:.1f}s')
     return results
