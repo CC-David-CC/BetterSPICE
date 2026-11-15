@@ -123,3 +123,21 @@ test('amux spst: the switch closes t_bbm after its control rises over tsw, then 
   // the make: still open at the control's mid point + t_bbm, closed by + tsw
   assert.ok(at(j, 1.005e-6 + 1e-8) < 0.01 && at(j, 1.005e-6 + 1e-8 + 1.2e-7) > 2.2, `${at(j, 1.015e-6)} ${at(j, 1.135e-6)}`);
 });
+
+test('relay spst_no: a rated 5 V coil step closes NO t_op = 5 ms later (the L/R rise to ipick, then the armature travel, F11), as the WASM engine', { skip: noWasm }, () => {
+  const d = doc('relay', 2e-5, [
+    P('VC', 'vpulse', [[0, 0], [0, 8]], { v1: 0, v2: 5, delay: 1e-3, rise: 1e-6, fall: 1e-6, width: 1, period: 2 }),
+    P('K1', 'relay', [[0, 0], [4, 8], [8, 0], [12, 0]], {}, { variant: 'spst_no' }),
+    P('VS', 'vdc', [[8, 0], [8, 8]], { v: 12 }), P('RL', 'res', [[12, 0], [12, 8]], { r: 100 }), P('G1', 'gnd', [[0, 8]]),
+  ], [[0, 8, 4, 8], [4, 8, 8, 8], [8, 8, 12, 8]], [['NO', [12, 0]], ['COIL', [0, 0]]]);
+  const stop = 9e-3, j = jsRun(d, stop, ['NO']), w = wasmRun(d, stop, ['NO']);
+  const cj = rising(j, 6), cw = rising(w, 6);
+  assert.equal(cj.length, 1); assert.equal(cw.length, 1);
+  assert.ok(Math.abs(cj[0] - cw[0]) < 1e-9, `make JS ${cj[0]} WASM ${cw[0]}`);
+  // the drive's mid point 1.0005 ms + t_op 5 ms, the contact's 1 us edge half way
+  assert.ok(Math.abs(cj[0] - (1.0005e-3 + 5e-3 + 0.5e-6)) < 2e-6, `make at ${cj[0]}`);
+  const [dv, when] = worstAt(j, w, 1, stop);
+  assert.ok(dv < 1e-6, `V(NO) ${dv} V apart at ${when}`);
+  // closed: 12 V across ron 50 mOhm and 100 ohm
+  assert.ok(Math.abs(at(j, 8e-3) - 12 * 100 / 100.05) < 1e-6, `${at(j, 8e-3)}`);
+});
