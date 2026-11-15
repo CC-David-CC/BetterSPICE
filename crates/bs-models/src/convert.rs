@@ -5702,7 +5702,13 @@ fn convert_switch(cx: &mut Ctx, k: usize, line: &str) {
             // log-linear aswitch with a clamped control stalled the transient of TI / ADI latch models)
             let (ron, roff) = (pv("ron", 1.0), pv("roff", 1e6));
             let u = format!("min(max((({x})-(({on})+({off}))/2)/(({on})-({off})), -0.5), 0.5)");
-            cx.emit(k, format!("B{name} {} {} I=V({},{})/exp(0.5*ln(({ron})*({roff})) + ln(({ron})/({roff}))*(1.5*{u} - 2*pow({u},3)))", toks[1], toks[2], toks[1], toks[2]));
+            // as a conductance, exp(-ln R / 2) squared: Simulate runs ngspice with ngbehavior=ltpsa, where a B source's
+            // exp(x) is linear above x = 14 (measured, ngspice 47: exp(15) = 2.405e6 against e^15 = 3.269e6, exp(27.63) =
+            // e^14 x 14.63 = 1.759e7), and R = exp(ln R) made a 1 Tohm ROFF 17.6 Mohm: a TI OPA2990 stage's output clamp
+            // switches (RON 10 mohm, ROFF 1 Tohm) leaked 0.11 uA and moved its output by 1.7 mV from PSpice's 2.00035259 V.
+            // As a conductance the argument is -ln R / 2, below 14 for any ROFF and for RON down to e^-28 ohm
+            let l = format!("0.5*ln(({ron})*({roff})) + ln(({ron})/({roff}))*(1.5*{u} - 2*pow({u},3))");
+            cx.emit(k, format!("B{name} {} {} I=V({},{})*exp(-0.5*({l}))*exp(-0.5*({l}))", toks[1], toks[2], toks[1], toks[2]));
             cx.rule(if is_w { "ISWITCH->B-source (PSpice switch law)" } else { "VSWITCH->B-source (PSpice switch law)" });
         }
         None if mt == "SW" && !is_w && toks.len() >= 6 && ltspice_smooth_switch(cx, k, &toks, &ps) => {}
@@ -6199,7 +6205,7 @@ g2 K A value = {irpwr(v(A,K))}
         let t = c.deck.text();
         assert!(t.contains(".model Q2 NPN(is=1e-14 bf=300)"), "{t}");
         // the control is clamped to the threshold range (ngspice's aswitch extrapolates beyond it)
-        assert!(t.contains("BS1 a 0 I=V(a,0)/exp(") && t.contains("V(b,0)"), "{t}");
+        assert!(t.contains("BS1 a 0 I=V(a,0)*exp(-0.5*(") && t.contains("V(b,0)"), "{t}");
         assert!(t.contains("aswitch(cntl_off=1 cntl_on=2 r_off=1MEG r_on=1 log=TRUE)"), "{t}");
     }
 
@@ -6339,7 +6345,7 @@ R1 a b RT {rd}
             "REG",
         );
         let t = c.deck.text();
-        assert!(t.contains("BSbg 100 101 I=V(100,101)/exp(") && t.contains("V(in,gnd)"), "{t}");
+        assert!(t.contains("BSbg 100 101 I=V(100,101)*exp(-0.5*(") && t.contains("V(in,gnd)"), "{t}");
         assert!(t.contains("a=550 b=3060") && !t.contains("550,"), "{t}");
     }
 
