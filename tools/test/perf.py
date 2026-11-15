@@ -34,7 +34,7 @@ RESULTS = {}
 
 def sh(cmd, timeout=300, env=None, cwd=REPO):
     t0 = time.perf_counter()
-    r = subprocess.run(cmd, cwd=cwd, env=env or ENV, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
+    r = subprocess.run(cmd, cwd=cwd, env=env or ENV, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
     return r, (time.perf_counter() - t0) * 1000
 
 
@@ -191,7 +191,7 @@ def served_ui(script, args=()):
     port.bind(('127.0.0.1', 0))
     pn = port.getsockname()[1]
     port.close()
-    srv = subprocess.Popen(['node', os.path.join('node_modules', 'vite', 'bin', 'vite.js'), '--port', str(pn), '--strictPort'], cwd=ui, env=ENV,
+    srv = subprocess.Popen(['node', os.path.join('node_modules', 'vite', 'bin', 'vite.js'), '--port', str(pn), '--strictPort', '--host', '127.0.0.1'], cwd=ui, env=ENV,
                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         t0 = time.time()
@@ -205,31 +205,47 @@ def served_ui(script, args=()):
         rt.kill_tree(srv)
 
 
+CHROME = os.environ.get('CHROME', 'C:/Program Files/Google/Chrome/Application/chrome.exe')
+
+
+def need_chrome():
+    if not os.path.exists(CHROME):
+        raise Skip(f'no Chrome at {CHROME} (tools/qa/lib.mjs drives it headless; set CHROME)')
+
+
 def t_p11(a):
-    if not shutil_which('chrome') and not os.environ.get('CHROME_PATH') and not os.path.exists('C:/Program Files/Google/Chrome/Application/chrome.exe'):
-        raise Skip('no Chrome for tools/qa/lib.mjs')
+    need_chrome()
     out, rc = served_ui('tools/qa/startup.mjs', ['--runs', '5'])
-    m = re.search(r'ready[^\n]*?(\d+)\s*ms', out, re.I)
+    m = re.search(r'^\s*ready\s+([\d.]+)', out, re.M)
+    e = re.search(r'^\s*engine\s+([\d.]+)', out, re.M)
+    b = re.search(r'^\s*jsonKB\s+([\d.]+)', out, re.M)
     if rc or not m:
         raise RuntimeError('startup.mjs: ' + out[-300:])
-    return {'ready_ms': float(m.group(1))}, [float(m.group(1))]
+    return {'ready_ms': float(m.group(1)), 'engine_ms': float(e.group(1)) if e else 0.0, 'json_kb': float(b.group(1)) if b else 0.0}, [float(m.group(1))]
 
 
-def shutil_which(x):
-    import shutil
-    return shutil.which(x)
+def t_p13(a):
+    need_chrome()
+    out, rc = served_ui('tools/qa/library-perf.mjs')
+    ms = [float(x) for x in re.findall(r'"ms":\s*([\d.]+)', out)]
+    if rc or not ms:
+        raise RuntimeError('library-perf.mjs: ' + out[-300:])
+    return {'query_max_ms': max(ms), 'query_median_ms': statistics.median(ms)}, ms
+
+
+def t_p14(a):
+    need_chrome()
+    out, rc = served_ui('tools/qa/analysis-perf.mjs', ['--stress', '2000'])
+    rows = re.findall(r'^(.*?): (\d+) ms to plot', out, re.M)
+    small = [float(v) for k, v in rows if 'stress' not in k]
+    if rc or not small:
+        raise RuntimeError('analysis-perf.mjs: ' + out[-300:])
+    stress = [float(v) for k, v in rows if 'stress' in k]
+    return {'small_plot_ms': statistics.median(small), 'stress_plot_ms': max(stress) if stress else 0.0}, small
 
 
 def t_p9(a):
     raise Skip('P9 compares two builds on one PC (A/B): run tools/qa/scope-perf.mjs and timebase-fps.mjs by hand at release time')
-
-
-def t_p13(a):
-    raise Skip('P13 library-perf.mjs needs a served build with the catalog and Chrome: not wired yet')
-
-
-def t_p14(a):
-    raise Skip('P14 analysis-perf.mjs needs a served build and Chrome: not wired yet')
 
 
 def t_p15(a):
