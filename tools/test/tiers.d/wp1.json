@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "id": "wp1-pins-current", "tier": "quick",
+      "cmd": ["{node}", "verification/tools/dump_pins.mjs", "--check"],
+      "timeout_s": 120, "lane": "wp1-static", "parse": "jsonl", "est_s": 5,
+      "doc": "WP1: verification/gen/pins.json is the editor's pin table today (the generated circuits are drawn with it)."
+    },
+    {
+      "id": "wp1-gen-current", "tier": "quick",
+      "cmd": ["{py}", "verification/tools/gen_suite.py", "--specs", "--check"],
+      "timeout_s": 120, "lane": "wp1-static", "parse": "jsonl", "est_s": 2,
+      "doc": "WP1: verification/circuits/gen is what the specs in verification/gen give (run gen_suite.py --specs after a spec or pins.json change)."
+    },
+    {
+      "id": "wp1-bs-verify-unit", "tier": "quick",
+      "cmd": ["cargo", "test", "--profile", "quick", "-p", "bs-verify", "--lib"],
+      "timeout_s": 1200, "lane": "cargo", "needs": ["ngspice"], "parse": "cargo", "est_s": 60,
+      "doc": "WP1: bs-verify unit tests: expect, referenceNetlist, noise, element-less nets (D25), thread cap and memory (D17), sidecar-less files (D18), unexported parts (D19), the --all cache."
+    },
+    {
+      "id": "wp1-verify-gen-1thread", "only": ["weekly"],
+      "cmd": ["{bspice}", "verify", "verification/circuits/gen", "--threads", "1"],
+      "timeout_s": 900, "lane": "verify", "needs": ["bspice", "ngspice"], "parse": "verify", "est_s": 40,
+      "doc": "WP1: the generated suite on one thread (runtime baseline). The quick tier runs it inside verify-circuits."
+    }
+  ]
+}

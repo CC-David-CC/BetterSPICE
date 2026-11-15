@@ -19,6 +19,7 @@ pub mod report_progress;
 pub mod report_run;
 pub mod report_sec;
 pub mod spectrum;
+pub mod suite;
 pub mod vendor;
 
 use std::path::{Path, PathBuf};
@@ -105,6 +106,24 @@ pub struct Spec {
     /// measured difference, so a growing difference still fails). Signals not listed are compared as always.
     #[serde(rename = "knownDifferences")]
     pub known_differences: Vec<KnownDifference>,
+    /// Closed-form checks on the engine's result (`suite::Expect`): a number from a formula, with its tolerance or a
+    /// datasheet window. Added to the analysis they read; with `"reference": "expect"` they are its only checks.
+    pub expect: Vec<suite::Expect>,
+    /// What the analyses are compared with: "ngspice" (default, the export), "netlist" (`referenceNetlist`, a
+    /// hand-written ngspice netlist) or "expect" (no ngspice run: only the `expect` checks, for parts with no export).
+    pub reference: Option<String>,
+    /// File of the hand-written reference netlist, relative to the sidecar (`"reference": "netlist"`). Its nodes carry
+    /// the circuit's net names, its sources the exporter's element names (`V1`, `VIN`), and the AC source its `ac 1`.
+    #[serde(rename = "referenceNetlist")]
+    pub reference_netlist: Option<String>,
+    /// The reference netlist's text (read by `verify_file`).
+    #[serde(skip)]
+    pub reference_text: Option<String>,
+    /// Noise analysis: relative tolerance of the output noise density and total (default 1e-3).
+    #[serde(rename = "noiseTol")]
+    pub noise_tol: Option<f64>,
+    /// The known bug this circuit exposes (D26, W1-01): it is kept failing and every failing row names it.
+    pub bug: String,
 }
 
 /// One entry of [`Spec::known_differences`].
@@ -156,6 +175,21 @@ pub enum AnalysisSpec {
         #[serde(default)]
         signals: Vec<String>,
     },
+    /// Output noise density `output` (`V(OUT)` or `V(OUT,REF)`) with `source` as the input, as ngspice `.noise`.
+    Noise {
+        output: String,
+        source: String,
+        fstart: f64,
+        fstop: f64,
+        #[serde(default = "ppd_noise")]
+        ppd: u32,
+        #[serde(default)]
+        signals: Vec<String>,
+    },
+}
+
+fn ppd_noise() -> u32 {
+    10
 }
 
 fn ppd_default() -> u32 {
@@ -169,6 +203,7 @@ impl AnalysisSpec {
             AnalysisSpec::Tran { .. } => "tran",
             AnalysisSpec::Ac { .. } => "ac",
             AnalysisSpec::Dc { .. } => "dc",
+            AnalysisSpec::Noise { .. } => "noise",
         }
     }
     pub fn label(&self) -> String {
@@ -178,11 +213,12 @@ impl AnalysisSpec {
             AnalysisSpec::Tran { stop, max_step, .. } => format!("tran {} / max step {}", eng(*stop, "s"), eng(*max_step, "s")),
             AnalysisSpec::Ac { source, fstart, fstop, ppd, .. } => format!("ac {} {} .. {}, {}/dec", source, eng(*fstart, "Hz"), eng(*fstop, "Hz"), ppd),
             AnalysisSpec::Dc { source, start, stop, step, .. } => format!("dc {} {} .. {} step {}", source, start, stop, step),
+            AnalysisSpec::Noise { output, source, fstart, fstop, ppd, .. } => format!("noise {} / {} {} .. {}, {}/dec", output, source, eng(*fstart, "Hz"), eng(*fstop, "Hz"), ppd),
         }
     }
     fn signals(&self) -> &[String] {
         match self {
-            AnalysisSpec::Op { signals } | AnalysisSpec::Tran { signals, .. } | AnalysisSpec::Ac { signals, .. } | AnalysisSpec::Dc { signals, .. } => signals,
+            AnalysisSpec::Op { signals } | AnalysisSpec::Tran { signals, .. } | AnalysisSpec::Ac { signals, .. } | AnalysisSpec::Dc { signals, .. } | AnalysisSpec::Noise { signals, .. } => signals,
         }
     }
 }
@@ -408,6 +444,13 @@ fn deck_elem(c: &Circuit, id: &str, prefix: char) -> String {
 /// ngspice vector name for an engine series name, or None if ngspice has no such vector.
 pub fn ng_name(c: &Circuit, ours: &str) -> Option<String> {
     let inner = ours.strip_prefix("V(").or_else(|| ours.strip_prefix("I(")).and_then(|s| s.strip_suffix(')'))?;
+    // a hand-written reference netlist names its nodes after the circuit's nets and its sources as the exporter does
+    if REF_DECK.with(|r| r.borrow().is_some()) {
+        if ours.starts_with("V(") {
+            return c.nets.iter().any(|n| n.name == inner).then(|| ours.to_string());
+        }
+        return c.part(inner).map(|p| format!("I({})", deck_elem(c, &p.id, if p.kind.starts_with('i') { 'I' } else { 'V' })));
+    }
     if ours.starts_with("V(") {
         let n = c.nets.iter().position(|n| n.name == inner)?;
         return Some(format!("V({})", bs_engine::export::spice_net_name(c, n)));
@@ -487,6 +530,11 @@ fn default_signals(c: &Circuit, ours_names: &[String]) -> Vec<String> {
 }
 
 thread_local! {
+    /// The body of the hand-written reference netlist of the circuit being verified (`Spec::reference_netlist`).
+    static REF_DECK: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+thread_local! {
     /// Set while verifying a circuit with vendor `subckt` parts: (circuit folder, model library).
     static VENDOR: std::cell::RefCell<Option<(Option<PathBuf>, Option<PathBuf>)>> = const { std::cell::RefCell::new(None) };
 }
@@ -494,6 +542,15 @@ thread_local! {
 /// ngspice deck: the circuit (vendor `subckt` parts through `vendor::export_with_vendor` when the
 /// circuit has any), analysis / option lines, `.end`.
 fn deck(c: &Circuit, ac_source: Option<&str>, lines: &[&str]) -> Result<String, String> {
+    if let Some(body) = REF_DECK.with(|r| r.borrow().clone()) {
+        let mut d = body;
+        for l in lines {
+            d.push_str(l);
+            d.push('\n');
+        }
+        d.push_str(".end\n");
+        return Ok(d);
+    }
     let ctx = VENDOR.with(|v| v.borrow().clone());
     let d = match ctx {
         Some((base, lib)) => vendor::export_with_vendor(c, base.as_deref(), lib.as_deref(), ac_source)?,
@@ -577,6 +634,11 @@ fn diags_text(d: &[bs_engine::Diag]) -> String {
 }
 
 fn ng_text(e: &bs_ngspice::NgError) -> String {
+    // ngspice refusing a run for memory is the machine, not the circuit: say so (D17)
+    if suite::is_memory_error(&e.message) || e.log.iter().any(|l| suite::is_memory_error(l)) {
+        let why = e.log.iter().find(|l| suite::is_memory_error(l)).cloned().unwrap_or_else(|| e.message.clone());
+        return suite::memory_message(&why);
+    }
     // the message carries ngspice's reasons; add the last log lines for context
     let n = e.log.len();
     if n == 0 {
@@ -627,6 +689,17 @@ pub fn verify_file(bsc: &Path) -> CircuitResult {
             }
         }
     };
+    let mut spec = spec;
+    if let Some(rn) = spec.reference_netlist.clone() {
+        let rp = bsc.parent().map(|d| d.join(&rn)).unwrap_or_else(|| PathBuf::from(&rn));
+        match std::fs::read_to_string(&rp) {
+            Ok(t) => spec.reference_text = Some(t),
+            Err(e) => {
+                r.error = Some(format!("Cannot read the reference netlist {}: {e}.", rp.display()));
+                return r;
+            }
+        }
+    }
     match bs_engine::load_path(bsc) {
         Ok(c) => {
             let vend = has_vendor(&c);
@@ -675,7 +748,56 @@ pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
     TRAN_TOL.with(|t| t.set(spec.tran_tol.unwrap_or(TRAN_FRAC)));
     PERIODIC_FROM.with(|p| p.set(spec.periodic_from));
     METHOD.with(|m| *m.borrow_mut() = spec.method.clone().or_else(|| std::env::var("BSPICE_VERIFY_METHOD").ok()).filter(|m| !m.is_empty() && m != "trap"));
+    NOISE_TOL.with(|t| t.set(spec.noise_tol.unwrap_or(1e-3)));
+    let mode = spec.reference.clone().unwrap_or_else(|| if spec.reference_netlist.is_some() { "netlist".into() } else { "ngspice".into() });
+    match mode.as_str() {
+        "ngspice" | "expect" => {}
+        "netlist" => match &spec.reference_text {
+            Some(t) => REF_DECK.with(|d| *d.borrow_mut() = Some(suite::reference_body(t))),
+            None => {
+                r.error = Some(format!("{file}: reference netlist needs referenceNetlist, the file of the hand-written ngspice netlist."));
+                return r;
+            }
+        },
+        m => {
+            r.error = Some(format!("{file}: reference {m} is not one of ngspice, netlist, expect."));
+            return r;
+        }
+    }
+    if mode == "netlist" {
+        r.netlist = REF_DECK.with(|d| d.borrow().clone()).unwrap_or_default();
+    }
+    // parts the exporter leaves out cannot be compared with ngspice: say so (SKIP) instead of failing on the missing
+    // physics (D19); their sidecar takes "reference": "expect"
+    if mode == "ngspice" && !has_vendor(&c) {
+        let missing = suite::not_exported(&r.netlist);
+        if !missing.is_empty() {
+            r.skipped = Some(format!("no ngspice export for {}: check these parts with closed forms (\"reference\": \"expect\" in the .verify.json) (D19)", missing.join(", ")));
+            return r;
+        }
+    }
+    let mut nth: std::collections::HashMap<&'static str, usize> = std::collections::HashMap::new();
     for a in &spec.analyses {
+        let k = nth.entry(a.kind()).or_insert(0);
+        let n = *k;
+        *k += 1;
+        let has_expect = spec.expect.iter().any(|e| e.analysis.eq_ignore_ascii_case(a.kind()) && e.nth == n);
+        if mode == "expect" {
+            // no ngspice export: the engine's result against the closed forms only
+            let t0 = Instant::now();
+            let run = suite::run_engine(&c, a, &opts(reltol));
+            let mut ar = AnalysisResult { kind: a.kind().into(), label: a.label(), ours_ms: t0.elapsed().as_secs_f64() * 1e3, ours_points: 1, ..Default::default() };
+            ar.signals = suite::expects_for(&c, &spec.expect, a.kind(), n, &run);
+            ar.note = "closed-form checks on bs-engine's result (no ngspice reference for these parts)".into();
+            if let Err(e) = &run {
+                ar.error = Some(format!("bs-engine {} failed: {e}", a.kind()));
+            } else if ar.signals.is_empty() {
+                ar.error = Some(format!("{file} {}: no expect check reads this analysis.", a.label()));
+            }
+            ar.pass = ar.error.is_none() && ar.signals.iter().all(|s| s.pass);
+            r.analyses.push(ar);
+            continue;
+        }
         let mut ar = run_analysis(&c, a, reltol, reltol, &spec.signals);
         // ngspice gives up on some switching circuits at the suite's tight reltol ("Timestep too small" a few ns after a
         // gate edge, whatever the options): the circuit is then compared at the next looser reltol it completes at,
@@ -700,8 +822,12 @@ pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
             match a {
                 AnalysisSpec::Tran { stop, max_step, .. } => with_refine_limit(&mut ar, |ar| refine_tran(&c, *stop, *max_step, reltol, ar)),
                 AnalysisSpec::Op { .. } | AnalysisSpec::Dc { .. } => with_refine_limit(&mut ar, |ar| refine_static(&c, a, reltol, &spec.signals, ar)),
-                AnalysisSpec::Ac { .. } => {}
+                AnalysisSpec::Ac { .. } | AnalysisSpec::Noise { .. } => {}
             }
+        }
+        if has_expect {
+            let run = suite::run_engine(&c, a, &opts(reltol));
+            ar.signals.extend(suite::expects_for(&c, &spec.expect, a.kind(), n, &run));
         }
         apply_known_differences(spec, a.kind(), &mut ar);
         ar.pass = ar.error.is_none() && !ar.signals.is_empty() && ar.signals.iter().all(|s| s.pass);
@@ -710,8 +836,44 @@ pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
         }
         r.analyses.push(ar);
     }
+    REF_DECK.with(|d| *d.borrow_mut() = None);
     r.pass = r.error.is_none() && !r.analyses.is_empty() && r.analyses.iter().all(|a| a.pass);
+    // a circuit kept failing for a known bug names it in every failing row
+    if !r.pass && !spec.bug.is_empty() {
+        let tag = format!(" [{}]", spec.bug);
+        if let Some(e) = r.error.as_mut() {
+            e.push_str(&tag);
+        }
+        for a in r.analyses.iter_mut() {
+            if let Some(e) = a.error.as_mut() {
+                e.push_str(&tag);
+            }
+            for sg in a.signals.iter_mut().filter(|s| !s.pass && !s.detail.contains(&tag)) {
+                sg.detail.push_str(&tag);
+            }
+        }
+    }
     r
+}
+
+thread_local! {
+    /// `Spec::noise_tol` of the circuit being verified.
+    static NOISE_TOL: std::cell::Cell<f64> = const { std::cell::Cell::new(1e-3) };
+}
+
+/// Default signals left out because no element of the deck is on their net (D25), for the analysis note.
+fn note_dropped(ar: &mut AnalysisResult, dropped: &[String]) {
+    if dropped.is_empty() {
+        return;
+    }
+    let d = format!("not compared, no element on the net in the reference deck: {}", dropped.join(", "));
+    ar.note = if ar.note.is_empty() { d } else { format!("{}; {d}", ar.note) };
+}
+
+/// A default signal ngspice has no vector for: element-less net in the deck (D25), or, with a hand-written reference
+/// netlist, a net that netlist does not model.
+fn droppable(defaults: bool, nn: &str, nodes: &std::collections::HashSet<String>) -> bool {
+    defaults && (REF_DECK.with(|d| d.borrow().is_some()) || suite::elementless(nn, nodes))
 }
 
 /// A signal listed in the sidecar's `knownDifferences` that failed the comparison with ngspice passes when its error
@@ -761,7 +923,7 @@ fn side_by_side<T>(ours: impl FnOnce() -> T, deck: Option<&str>) -> (T, f64, Opt
     let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
     let ng = |d: &str| {
         let t1 = Instant::now();
-        let r = bs_ngspice::run_ngspice(d, None);
+        let r = suite::run_ngspice_cached(d);
         (r, ms(t1))
     };
     let Some(d) = deck else {
@@ -837,6 +999,9 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                 }
             }
             let names: Vec<String> = vals.iter().map(|v| v.0.clone()).collect();
+            let defaults = wanted.is_empty();
+            let nodes = deck.as_ref().map(|d| suite::deck_nodes(d)).unwrap_or_default();
+            let mut dropped: Vec<String> = vec![];
             let wanted = if wanted.is_empty() { default_signals(c, &names) } else { wanted };
             for w in &wanted {
                 let Some((_, ov, unit)) = vals.iter().find(|v| &v.0 == w) else {
@@ -848,6 +1013,10 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     continue;
                 };
                 let Some(ns) = ng.get(&nn) else {
+                    if droppable(defaults, &nn, &nodes) {
+                        dropped.push(w.clone());
+                        continue;
+                    }
                     ar.signals.push(missing(w, &format!("ngspice has no vector {nn}")));
                     continue;
                 };
@@ -873,6 +1042,7 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     plot: None,
                 });
             }
+            note_dropped(&mut ar, &dropped);
         }
         AnalysisSpec::Tran { stop, max_step, .. } | AnalysisSpec::Dc { stop, step: max_step, .. } => {
             let is_tran = matches!(a, AnalysisSpec::Tran { .. });
@@ -939,6 +1109,9 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                 return ar;
             }
             let names: Vec<String> = ours.series.iter().map(|s| s.name.clone()).collect();
+            let defaults = wanted.is_empty();
+            let nodes = deck.as_ref().map(|d| suite::deck_nodes(d)).unwrap_or_default();
+            let mut dropped: Vec<String> = vec![];
             let wanted = if wanted.is_empty() { default_signals(c, &names) } else { wanted };
             // ngspice dc sweeps can run downward; sort its scale
             let (ngx, ng_perm) = sorted_with_perm(&ng.x);
@@ -967,6 +1140,10 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     continue;
                 };
                 let Some(ns) = ng.get(&nn) else {
+                    if droppable(defaults, &nn, &nodes) {
+                        dropped.push(w.clone());
+                        continue;
+                    }
                     ar.signals.push(missing(w, &format!("ngspice has no vector {nn}")));
                     continue;
                 };
@@ -1057,6 +1234,7 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     plot: Some(PlotData { x: dx, ours: dy[0].clone(), ngspice: dy[1].clone(), ..Default::default() }),
                 });
             }
+            note_dropped(&mut ar, &dropped);
         }
         AnalysisSpec::Ac { source, fstart, fstop, ppd, .. } => {
             let card = format!(".ac dec {ppd} {fstart:e} {fstop:e}");
@@ -1085,6 +1263,9 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
             ar.ours_points = ours.f.len();
             ar.ng_points = ng.x.len();
             let names: Vec<String> = ours.series.iter().map(|s| s.name.clone()).collect();
+            let defaults = wanted.is_empty();
+            let nodes = deck.as_ref().map(|d| suite::deck_nodes(d)).unwrap_or_default();
+            let mut dropped: Vec<String> = vec![];
             let wanted: Vec<String> = if wanted.is_empty() { default_signals(c, &names) } else { wanted.into_iter().filter(|w| w.starts_with("V(")).collect() };
             // largest AC magnitude of any node: the absolute floor is 160 dB below it
             let global_max = ng
@@ -1108,6 +1289,10 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     continue;
                 };
                 let Some(ns) = ng.get(&nn) else {
+                    if droppable(defaults, &nn, &nodes) {
+                        dropped.push(w.clone());
+                        continue;
+                    }
                     ar.signals.push(missing(w, &format!("ngspice has no vector {nn}")));
                     continue;
                 };
@@ -1190,9 +1375,116 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     plot: Some(PlotData { x: f, ours: odb, ngspice: rdb, ours_phase: oph, ngspice_phase: rph }),
                 });
             }
+            note_dropped(&mut ar, &dropped);
         }
+        AnalysisSpec::Noise { output, source, fstart, fstop, ppd, .. } => run_noise(c, &mut ar, &o, &opt_line, output, source, *fstart, *fstop, *ppd),
     }
     ar
+}
+
+/// Noise: the engine's output noise density and total against ngspice `.noise` on the same deck.
+#[allow(clippy::too_many_arguments)]
+fn run_noise(c: &Circuit, ar: &mut AnalysisResult, o: &SimOptions, opt_line: &str, output: &str, source: &str, fstart: f64, fstop: f64, ppd: u32) {
+    let t0 = Instant::now();
+    let ours = match bs_engine::noise::noise(c, output, source, fstart, fstop, ppd, o) {
+        Ok(r) => r,
+        Err(d) => {
+            ar.error = Some(format!("bs-engine noise failed: {}", diags_text(&d)));
+            return;
+        }
+    };
+    ar.ours_ms = t0.elapsed().as_secs_f64() * 1e3;
+    let in_ref = REF_DECK.with(|d| d.borrow().is_some());
+    let node = |n: &str| -> Option<String> {
+        if in_ref {
+            Some(n.to_ascii_lowercase())
+        } else {
+            bs_engine::noise::net_index(c, n).map(|k| bs_engine::export::spice_net_name(c, k))
+        }
+    };
+    let (on, oref) = bs_engine::noise::split_output(output);
+    let Some(out) = node(&on) else {
+        ar.error = Some(format!("noise output {output} is not a net of the circuit"));
+        return;
+    };
+    let v = match oref.as_deref().and_then(|r| if r == "0" { None } else { node(r) }) {
+        Some(r) => format!("v({out},{r})"),
+        None => format!("v({out})"),
+    };
+    let letter = c.part(source).map(|p| if p.kind.starts_with('i') { 'I' } else { 'V' }).unwrap_or('V');
+    let card = format!(".noise {v} {} dec {ppd} {fstart:e} {fstop:e}", deck_elem(c, source, letter));
+    let d = match deck(c, Some(source), &[opt_line, &card]) {
+        Ok(d) => d,
+        Err(e) => {
+            ar.error = Some(format!("vendor export failed: {e}"));
+            return;
+        }
+    };
+    let t1 = Instant::now();
+    let (f, ng_on, ng_total) = match suite::ng_noise(&d) {
+        Ok(x) => x,
+        Err(e) => {
+            ar.error = Some(format!("ngspice noise failed: {e}"));
+            return;
+        }
+    };
+    ar.ng_ms = t1.elapsed().as_secs_f64() * 1e3;
+    ar.ours_points = ours.f.len();
+    ar.ng_points = f.len();
+    let tol = NOISE_TOL.with(|t| t.get());
+    if f.len() != ours.f.len() {
+        ar.error = Some(format!("noise: ngspice gave {} frequency points, bs-engine {}", f.len(), ours.f.len()));
+        return;
+    }
+    let (mut worst, mut at, mut oa, mut ra, mut wabs) = (0.0f64, 0.0, 0.0, 0.0, 0.0f64);
+    for i in 0..f.len() {
+        if ng_on[i] <= 0.0 {
+            continue;
+        }
+        let e = (ours.onoise[i] - ng_on[i]).abs() / ng_on[i];
+        if e > worst || e.is_nan() {
+            worst = if e.is_nan() { f64::INFINITY } else { e };
+            at = f[i];
+            oa = ours.onoise[i];
+            ra = ng_on[i];
+            wabs = (ours.onoise[i] - ng_on[i]).abs();
+        }
+    }
+    let row = |name: &str, max_abs: f64, rel: f64, at: f64, o: f64, r: f64, detail: String| SignalResult {
+        name: name.into(),
+        unit: "V".into(),
+        max_abs,
+        secondary: rel,
+        rms: max_abs,
+        at,
+        ours_at: o,
+        ref_at: r,
+        tol: tol * r.abs(),
+        detail,
+        pass: rel <= tol,
+        diagnosis: String::new(),
+        reference: String::new(),
+        plot: None,
+    };
+    ar.signals.push(row(
+        "onoise",
+        wabs,
+        worst,
+        at,
+        oa,
+        ra,
+        format!("output noise density: worst rel err {worst:.2e} at {} (ours {oa:.6e}, ngspice {ra:.6e} V/rtHz); tolerance {tol:e} relative", bs_engine::diag::eng(at, "Hz")),
+    ));
+    let et = (ours.onoise_total - ng_total).abs() / ng_total.abs().max(f64::MIN_POSITIVE);
+    ar.signals.push(row(
+        "onoise_total",
+        (ours.onoise_total - ng_total).abs(),
+        et,
+        0.0,
+        ours.onoise_total,
+        ng_total,
+        format!("integrated output noise: ours {} vs ngspice {} (rel {et:.2e}); tolerance {tol:e} relative", fmt(ours.onoise_total, "V"), fmt(ng_total, "V")),
+    ));
 }
 
 /// Result of the edge-aware transient comparison.
@@ -1462,14 +1754,14 @@ fn refine_tran(c: &Circuit, stop: f64, max_step: f64, reltol: f64, ar: &mut Anal
     let deck = |ms: f64, rt: f64| deck(c, None, &[&options_line(rt), &format!(".tran {:e} {:e} 0 {:e}{}", ms, stop, ms, uic(c))]).unwrap_or_default();
     // the reference: try reltol / 100 first, then the suite reltol with the fine step
     let mut fine_rel = fine_rel;
-    let fine = match bs_ngspice::run_ngspice(&deck(fine_step, fine_rel), None) {
+    let fine = match suite::run_ngspice_cached(&deck(fine_step, fine_rel)) {
         Ok(f) => Ok(f),
         Err(_) => {
             fine_rel = reltol;
-            bs_ngspice::run_ngspice(&deck(fine_step, reltol), None)
+            suite::run_ngspice_cached(&deck(fine_step, reltol))
         }
     };
-    let (fine, ng, ours) = match (fine, bs_ngspice::run_ngspice(&deck(max_step, reltol), None), analysis::tran_with(c, stop, max_step, &opts(reltol))) {
+    let (fine, ng, ours) = match (fine, suite::run_ngspice_cached(&deck(max_step, reltol)), analysis::tran_with(c, stop, max_step, &opts(reltol))) {
         (Ok(f), Ok(n), Ok(o)) => (f, n, o),
         (f, n, o) => {
             let why = match (f, n, o) {
@@ -1756,7 +2048,11 @@ pub fn text_table(rs: &[CircuitResult], failures_only: bool) -> String {
                     continue;
                 }
                 let (err, tol) = err_tol_text(&a.kind, sg);
-                rows.push([cname.clone(), a.kind.clone(), sg.name.clone(), err, tol, result_word(sg).into()]);
+                let word = match (sg.pass, bug_tag(&sg.detail)) {
+                    (false, Some(t)) => format!("FAIL {t}"),
+                    _ => result_word(sg).into(),
+                };
+                rows.push([cname.clone(), a.kind.clone(), sg.name.clone(), err, tol, word]);
             }
         }
     }
@@ -1782,6 +2078,14 @@ pub fn text_table(rs: &[CircuitResult], failures_only: bool) -> String {
     out
 }
 
+/// The known-bug tag a failing row ends with (`... [D07]`), if any.
+pub fn bug_tag(detail: &str) -> Option<&str> {
+    let d = detail.trim_end();
+    let i = d.rfind(" [")?;
+    let t = &d[i + 1..];
+    (t.ends_with(']') && t.len() > 2 && !t[1..t.len() - 1].contains(' ')).then_some(t)
+}
+
 /// "PASS", "PASS*" (against the converged ngspice reference) or "FAIL".
 pub fn result_word(sg: &SignalResult) -> &'static str {
     match (sg.pass, sg.reference.as_str()) {
@@ -1799,6 +2103,9 @@ pub fn result_word(sg: &SignalResult) -> &'static str {
 pub fn err_tol_text(kind: &str, sg: &SignalResult) -> (String, String) {
     if sg.max_abs.is_nan() {
         return (sg.detail.clone(), "-".into());
+    }
+    if sg.reference == "expect" {
+        return (format!("{} ({:.1e} rel)", fmt(sg.max_abs, &sg.unit), sg.secondary), format!("{} (closed form)", fmt(sg.tol, &sg.unit)));
     }
     match kind {
         "op" => (format!("{} ({:.1e} rel)", fmt(sg.max_abs, &sg.unit), sg.secondary), format!("{} or 1e-6 rel", fmt(if sg.unit == "V" { OP_ABS_V } else { OP_ABS_I }, &sg.unit))),

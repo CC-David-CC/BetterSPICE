@@ -119,6 +119,30 @@ a wire stub ending in a net label or a ground symbol.
 3 periods of the slowest periodic source) and AC on the first sine source. Circuits with approximate-class
 parts are listed as SKIP with the parts named.
 
+### Sidecar keys of the beta suite (0.7.1+)
+
+- `expect`: closed-form checks on the engine's own result, each `{analysis, nth, signal, measure, at, from, to, level,
+  edge, value, rel, abs}` or a datasheet window `{min, max}`, with the `formula` it came from. Measures: the value at a
+  point (op, sweep value, time, frequency), final, min, max, mean, rms, pp, cross (time of a level crossing), count,
+  freq, period, duty; AC db, mag, phase; noise onoise, inoise (density at `at`), onoise_total. The rows are added to the
+  analysis they read and shown as `V(OUT) ... (closed form)`.
+- `reference`: `ngspice` (the export, default), `expect` (no ngspice run, the closed forms are the checks: parts with no
+  export) or `netlist` with `referenceNetlist` (a hand-written ngspice netlist next to the sidecar: nodes carry the
+  circuit's net names, sources the exporter's element names, the AC source its own `ac 1`).
+- `{"type": "noise", "output", "source", "fstart", "fstop", "ppd"}`: output noise density and total against ngspice
+  `.noise` (relative tolerance `noiseTol`, default 1e-3).
+- `bug`: a known bug the circuit exposes; it stays failing and every failing row names the id.
+- A default signal whose net has no element in the reference deck (the open null pins of an 8-pin op-amp) is not compared
+  and the analysis note says so (D25). A circuit with a part the exporter leaves out is SKIP with the part named (D19).
+- A folder run reports a `.bsc` without a sidecar as an error (D18); sheets used by another circuit of the folder are
+  not, and vendor circuits are SKIP (they are compared by `--all`).
+- Threads: Auto is at most 6, and any count is lowered to what the free memory holds (512 MB plus 256 MB per thread);
+  an ngspice refusal for memory reads "RAM short" (D17). `--all` caches ngspice results by deck hash and ngspice version
+  in `BSPICE_VERIFY_CACHE` (default `<temp>/bspice-verify-cache`); `--no-cache` turns it off.
+
+`verification/circuits/gen/` is written by `python verification/tools/gen_suite.py --specs` from `verification/gen/`
+(see the README there).
+
 ## Current results
 
 Latest (0.7.0): `bspice verify verification/circuits` runs 177 circuits, 397 analyses and 2458 signals, and all pass (24 of them, in `verification/circuits/devices`, check every device family at its defaults, its variants and datasheet keys, at -150, -40 and 125 C, POLY sources, a 0 Hz sine and a repeating PWL). `verification/params` holds 74 small circuits, 117 analyses and 417 signals, and all pass (`bspice verify verification/params`). 30 of them (`px_*`) check one datasheet parameter each against ngspice or a hand calculation: resistor and capacitor temperature coefficient, voltage coefficient and leakage, inductor saturation and self-resonance, diode and LED forward voltage and reverse current, IGBT on-state, tail and capacitances, source shapes `sffm`, `am` and `exp`, source resistance, limited controlled sources, MOSFET Rds(on). 42 (`p3_*`) check the ngspice export of parts that had none: comparator, 555 and 556, the `reg` power block, the `ldo` family, supercapacitor, three-terminal capacitor, ferrite bead, crystal and resonator, varistor. 2 (`hi_*`) check the export of a shunt reference whose anode is not ground and of a varistor at surge currents. Old circuits give the same numbers as before: a new parameter left out runs the old arithmetic bit for bit.

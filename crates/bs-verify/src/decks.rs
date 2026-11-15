@@ -86,9 +86,24 @@ fn decks_of(c: &Circuit, spec: &Spec, file: &str, vend: bool) -> DeckSet {
                 }
             },
             AnalysisSpec::Ac { fstart, fstop, ppd, .. } => Ok(format!(".ac dec {ppd} {fstart:e} {fstop:e}")),
+            AnalysisSpec::Noise { output, source, fstart, fstop, ppd, .. } => {
+                let (on, oref) = bs_engine::noise::split_output(output);
+                let node = |n: &str| bs_engine::noise::net_index(c, n).map(|k| bs_engine::export::spice_net_name(c, k));
+                match node(&on) {
+                    None => Err(format!("noise output {output} is not a net of the circuit")),
+                    Some(o) => {
+                        let v = match oref.as_deref().filter(|r| *r != "0").and_then(node) {
+                            Some(r) => format!("v({o},{r})"),
+                            None => format!("v({o})"),
+                        };
+                        let letter = if c.part(source).map(|p| p.kind.starts_with('i')).unwrap_or(false) { 'I' } else { 'V' };
+                        Ok(format!(".noise {v} {} dec {ppd} {fstart:e} {fstop:e}", deck_elem(c, source, letter)))
+                    }
+                }
+            }
         };
         let ac_src = match a {
-            AnalysisSpec::Ac { source, .. } => Some(source.as_str()),
+            AnalysisSpec::Ac { source, .. } | AnalysisSpec::Noise { source, .. } => Some(source.as_str()),
             _ => None,
         };
         let opt = options_line(reltol);

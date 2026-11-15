@@ -483,5 +483,290 @@ def main():
     print("wrote", len([f for f in os.listdir(OUT) if f.endswith(".bsc")]), "circuits to", OUT)
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Spec-driven suite (beta test suite, WP1): verification/gen/*.json -> verification/circuits/gen/<id>.bsc + .verify.json
+#
+#   python verification/tools/gen_suite.py --specs [spec.json ...]   write the generated suite (all specs by default)
+#   python verification/tools/gen_suite.py --specs --check           exit 1 when a written file is not what the specs give
+#   python verification/tools/gen_suite.py --specs --list            one line per circuit: id, priority, reference, covers
+#
+# Pins come from verification/gen/pins.json (the editor's own pin positions, node verification/tools/dump_pins.mjs),
+# so every part is drawn as its real symbol. Each part sits in its own cell, a 2-unit stub leaves every pin and ends in
+# a net label or a ground symbol. Catalog defaults are merged under the spec's parameters unless the spec says
+# "catalogDefaults": false. Closed-form `expect` values are Python expressions evaluated here; the sidecar keeps the
+# number and the formula. verification/gen/README.md lists the spec keys.
+# ---------------------------------------------------------------------------------------------------------------------
+import itertools
+import sys
+
+GEN = os.path.join(os.path.dirname(HERE), "gen")
+GEN_OUT = os.path.join(OUT, "gen")
+K_B = 1.380649e-23
+Q_E = 1.602176634e-19
+T0K = 273.15
+_PINS = None
+
+
+def _pins():
+    global _PINS
+    if _PINS is None:
+        with open(os.path.join(GEN, "pins.json"), encoding="utf-8") as f:
+            _PINS = json.load(f)["types"]
+    return _PINS
+
+
+def part_row(t, v):
+    types = _pins()
+    if t not in types:
+        raise KeyError(f"part type {t} is not in pins.json")
+    vs = types[t]["variants"]
+    if v is None:
+        v = types[t]["defaultVariant"] or ("" if "" in vs else next(iter(vs)))
+    if v not in vs:
+        raise KeyError(f"{t} has no variant {v} (pins.json: {sorted(vs)})")
+    return v, vs[v]
+
+
+def _subst(o, env):
+    if isinstance(o, str):
+        if o.startswith("{") and o.endswith("}") and o[1:-1] in env:
+            return env[o[1:-1]]
+        if "{" in o:
+            try:
+                return o.format(**env)
+            except (KeyError, IndexError, ValueError):
+                return o
+        return o
+    if isinstance(o, dict):
+        return {k: _subst(x, env) for k, x in o.items()}
+    if isinstance(o, list):
+        return [_subst(x, env) for x in o]
+    return o
+
+
+def _expand(items):
+    """Lists with `each` templates: {"each": {"name": [values]}, "part": {...}} (product of the lists, or "zip": true)."""
+    out = []
+    for item in items:
+        if not isinstance(item, dict) or "each" not in item:
+            out.append(item)
+            continue
+        keys = list(item["each"])
+        lists = [item["each"][k] for k in keys]
+        combos = list(zip(*lists)) if item.get("zip") else list(itertools.product(*lists))
+        for k, combo in enumerate(combos):
+            env = dict(zip(keys, combo))
+            env["k"] = k
+            out.append(_subst(item["part"] if "part" in item else item["item"], env))
+    return out
+
+
+def _env(spec):
+    env = {"math": math, "pi": math.pi, "exp": math.exp, "log": math.log, "log10": math.log10, "sqrt": math.sqrt,
+           "tanh": math.tanh, "atan": math.atan, "sin": math.sin, "cos": math.cos, "floor": math.floor, "ceil": math.ceil,
+           "k_B": K_B, "q_e": Q_E, "T0K": T0K, "min": min, "max": max, "abs": abs, "round": round}
+    for name, val in spec.get("vars", {}).items():
+        env[name] = eval(val, env) if isinstance(val, str) else val
+    return env
+
+
+def _tol(e):
+    t = e.pop("tol", None)
+    if t is None:
+        return
+    if isinstance(t, str) and t.endswith("%"):
+        e["rel"] = float(t[:-1]) / 100
+    else:
+        e["abs"] = float(t)
+
+
+def _stub(o):
+    x, y = o
+    if abs(x) >= abs(y) and x != 0:
+        return (2 if x > 0 else -2, 0)
+    if y != 0:
+        return (0, 2 if y > 0 else -2)
+    return (0, 2)
+
+
+def build_spec(spec):
+    """One spec -> (bsc doc, sidecar, reference netlist text or None)."""
+    env = _env(spec)
+    parts = _expand(spec["parts"])
+    out, wires, labels = [], [], []
+    ng = 0
+    cols = spec.get("cols", 6)
+    used = set()
+    allpins = set()
+    x0, y0, row_h, col = 0, 0, 0, 0
+    placed = []
+    for q in parts:
+        t = q["type"]
+        v, row = part_row(t, q.get("variant"))
+        offs = q.get("offs") or row["pins"]
+        if len(offs) != len(q["nets"]):
+            raise ValueError(f"{spec['id']}: {q['id']} ({t}:{v}) has {len(offs)} pins {row['names']}, the spec gives {len(q['nets'])} nets")
+        xs = [o[0] for o in offs]
+        ys = [o[1] for o in offs]
+        w = max(xs) - min(xs) + 8
+        h = max(ys) - min(ys) + 8
+        if col >= cols:
+            x0, y0, row_h, col = 0, y0 + row_h, 0, 0
+        cx, cy = x0 - min(xs) + 4, y0 - min(ys) + 4
+        x0 += w + 2
+        row_h = max(row_h, h + 2)
+        col += 1
+        placed.append((q, t, v, row, offs, cx, cy))
+        for o in offs:
+            allpins.add((cx + o[0], cy + o[1]))
+    for q, t, v, row, offs, cx, cy in placed:
+        p = {}
+        if spec.get("catalogDefaults", True) and not q.get("noDefaults"):
+            p.update(_pins()[t]["params"] or {})
+            p.update(row.get("vparams") or {})
+        for key, val in q.get("p", {}).items():
+            p[key] = float(eval(val[1:], dict(env))) if isinstance(val, str) and val.startswith("=") else val
+        pins = [[cx + o[0], cy + o[1]] for o in offs]
+        part = {"id": q["id"], "type": t, "pins": pins, "p": p}
+        if v:
+            part["variant"] = v
+        out.append(part)
+        xs = [o[0] for o in offs]
+        ys = [o[1] for o in offs]
+        for o, net in zip(offs, q["nets"]):
+            a = (cx + o[0], cy + o[1])
+            # the stub leaves along the dominant axis of the pin offset; if that runs into another pin or stub, out of
+            # the side of the part's pin box the pin sits on
+            tries = [_stub(o)]
+            tries += [d for c, d in ((o[0] == max(xs), (2, 0)), (o[0] == min(xs), (-2, 0)), (o[1] == min(ys), (0, -2)), (o[1] == max(ys), (0, 2))) if c]
+            b = None
+            for dx, dy in tries:
+                e = (a[0] + dx, a[1] + dy)
+                mid = (a[0] + dx // 2, a[1] + dy // 2)
+                if e not in used and e not in allpins and mid not in allpins:
+                    b = e
+                    break
+            if b is None:
+                raise ValueError(f"{spec['id']}: no free stub for pin {a} of {q['id']}")
+            used.add(b)
+            if net is None or net == "":
+                continue
+            wires.append([a[0], a[1], b[0], b[1]])
+            if net == "0":
+                ng += 1
+                out.append({"id": f"GND{ng}", "type": "gnd", "pins": [list(b)]})
+            else:
+                labels.append({"name": net, "at": list(b)})
+    doc = {"bsc": 1, "name": spec.get("title", spec["id"]), "category": "Verification", "description": spec.get("note", ""), "parts": out, "wires": wires, "labels": labels, "probes": []}
+    # power flags (with a voltage: an ideal source to ground) on the first label of their net
+    flags = []
+    for fl in spec.get("flags", []):
+        at = next((l["at"] for l in labels if l["name"] == fl["net"]), None)
+        if at is None:
+            raise ValueError(f"{spec['id']}: flag {fl['net']} has no label of that name")
+        flags.append(dict({"net": fl["net"], "at": at, "style": "bar"}, **{k: v for k, v in fl.items() if k != "net"}))
+    if flags:
+        doc["power"] = flags
+    for k in ("sim", "power", "globals"):
+        if k in spec:
+            doc[k] = spec[k]
+    side = {"note": spec.get("note", ""), "priority": spec.get("priority", "P1"), "group": spec.get("group", ""), "covers": spec.get("covers", []), "analyses": spec["analyses"]}
+    for k in ("signals", "tranTol", "reltol", "options", "method", "knownDifferences", "periodicFrom", "noiseTol", "bug"):
+        if k in spec:
+            side[k] = spec[k]
+    ref = spec.get("reference", "ngspice")
+    if ref != "ngspice":
+        side["reference"] = ref
+    netlist = None
+    if ref == "netlist":
+        side["referenceNetlist"] = spec["id"] + ".ref.cir"
+        netlist = "\n".join(spec["referenceNetlist"]) + "\n"
+    exps = []
+    for e in _expand(spec.get("expect", [])):
+        e = dict(e)
+        _tol(e)
+        for key in ("value", "min", "max", "at", "from", "to", "level"):
+            if isinstance(e.get(key), str):
+                expr = e[key]
+                e[key] = float(eval(expr, dict(env)))
+                if key == "value" and not e.get("formula"):
+                    e["formula"] = expr
+        exps.append(e)
+    if exps:
+        side["expect"] = exps
+    return doc, side, netlist
+
+
+def load_specs(files):
+    specs = []
+    for f in files:
+        with open(f, encoding="utf-8") as fh:
+            d = json.load(fh)
+        for s in d if isinstance(d, list) else [d]:
+            if "forEach" in s:
+                keys = list(s["forEach"])
+                lists = [s["forEach"][k] for k in keys]
+                rest = {k: v for k, v in s.items() if k != "forEach"}
+                for combo in zip(*lists):
+                    specs.append(_subst(rest, dict(zip(keys, combo))))
+            else:
+                specs.append(s)
+    ids = [s["id"] for s in specs]
+    dup = sorted({i for i in ids if ids.count(i) > 1})
+    if dup:
+        raise ValueError(f"duplicate spec ids: {dup}")
+    return specs
+
+
+def gen_specs(argv):
+    check = "--check" in argv
+    listing = "--list" in argv
+    files = [a for a in argv if not a.startswith("--")]
+    if not files:
+        files = sorted(os.path.join(GEN, f) for f in os.listdir(GEN) if f.endswith(".json") and f != "pins.json")
+    specs = load_specs(files)
+    os.makedirs(GEN_OUT, exist_ok=True)
+    stale = []
+    counts = {}
+    for spec in specs:
+        if not spec["id"].startswith("gen_"):
+            raise ValueError(f"{spec['id']}: generated circuit ids start with gen_")
+        doc, side, net = build_spec(spec)
+        pr = side["priority"]
+        counts[pr] = counts.get(pr, 0) + 1
+        if listing:
+            cov = ";".join(f"{c.get('type')}:{','.join(map(str, c.get('variant', []) or []))}" for c in side["covers"])
+            print(f"{spec['id']}\t{pr}\t{side.get('reference', 'ngspice')}\t{len(side.get('expect', []))}\t{cov}")
+            continue
+        files_out = [(spec["id"] + ".bsc", json.dumps(doc, indent=1) + "\n"), (spec["id"] + ".verify.json", json.dumps(side, indent=1) + "\n")]
+        if net is not None:
+            files_out.append((spec["id"] + ".ref.cir", net))
+        for name, text in files_out:
+            path = os.path.join(GEN_OUT, name)
+            if check:
+                old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
+                if old != text:
+                    stale.append(name)
+            else:
+                with open(path, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(text)
+    if listing:
+        return 0
+    known = {s["id"] for s in specs}
+    extra = sorted(f for f in os.listdir(GEN_OUT) if f.split(".")[0] not in known)
+    if check:
+        ok = not stale and not extra
+        msg = f"{len(specs)} generated circuits match their specs" if ok else f"stale {stale[:6]}, extra {extra[:6]}: run python verification/tools/gen_suite.py --specs"
+        print(json.dumps({"id": "wp1-gen-current", "ok": ok, "skip": False, "ms": 0, "msg": msg}))
+        return 0 if ok else 1
+    if len(files) == len([f for f in os.listdir(GEN) if f.endswith(".json") and f != "pins.json"]):
+        for f in extra:
+            os.remove(os.path.join(GEN_OUT, f))
+    print("wrote", len(specs), "circuits to", GEN_OUT, dict(sorted(counts.items())))
+    return 0
+
+
 if __name__ == "__main__":
+    if "--specs" in sys.argv:
+        sys.exit(gen_specs([a for a in sys.argv[1:] if a != "--specs"]))
     main()

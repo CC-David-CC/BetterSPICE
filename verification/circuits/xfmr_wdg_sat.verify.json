@@ -1,0 +1,9 @@
+{
+ "note": "Saturating core: 20 V 10 kHz across 20 turns, Bsat 0.3 T, Ae 40 mm2; the magnetising current spikes past N Bsat Ae volt-seconds.",
+ "priority": "P0",
+ "group": "xfmr_wdg",
+ "analyses": [
+  {"type": "op"},
+  {"type": "tran", "stop": 0.0003, "maxStep": 1e-07}
+ ]
+}

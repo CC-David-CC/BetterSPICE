@@ -1,0 +1,9 @@
+{
+ "note": "Flyback 12 V to about 5 V at 100 kHz (MOSFET, gapped saturating core, 1 uH leakage, Schottky, RCD clamp) against ngspice.",
+ "priority": "P0",
+ "group": "xfmr_wdg",
+ "analyses": [
+  {"type": "op"},
+  {"type": "tran", "stop": 0.0001, "maxStep": 2e-08}
+ ]
+}

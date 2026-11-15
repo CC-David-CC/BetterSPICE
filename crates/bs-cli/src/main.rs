@@ -27,7 +27,9 @@ USAGE
   bspice ngspice <netlist.cir> [--analysis \".tran 1u 1m\"] [--out csv|json|<path>]
   bspice verify <dir|file.bsc> [--html verification/report.html] [--json out.json] [--failures] [--all] [--grid union|ngspice]
                                              engine vs ngspice (exit 1 on any FAIL); --all also runs
-                                             circuits without a .verify.json (auto spec, e.g. examples/)
+                                             circuits without a .verify.json (auto spec, e.g. examples/),
+                                             with an ngspice result cache (--no-cache: off); a folder run
+                                             reports circuits without a sidecar as errors
   bspice verify-vendor [--models <KiCad-Spice-Library dir>] [--html out.html]
                                              vendor models: converted + pin-mapped vs direct ngspice
   bspice verify-approx [--models <dir>] [--json out.json]
@@ -106,7 +108,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "render" => &["png", "o", "out", "scale"],
         "export-spice" => &["o", "out"],
         "ngspice" => &["analysis", "a", "out", "o"],
-        "verify" => &["all", "grid", "failures", "html", "json"],
+        "verify" => &["all", "grid", "failures", "html", "json", "no-cache"],
         "verify-vendor" => &["models", "html"],
         "verify-approx" => &["models", "json"],
         "report" => &["html", "o", "out", "svg", "fft", "window", "sections", "run-missing", "theme"],
@@ -649,14 +651,39 @@ fn cmd_verify(args: &Args) -> ExitCode {
     // circuits verify side by side on the Threads setting's cores (overlapping ngspice runs go to worker processes,
     // bs_ngspice pool); results keep the file order
     let grid = bs_verify::grid_ngspice();
-    let threads = bs_engine::threads::for_jobs(files.len());
+    // Auto is capped at 6 threads, and any count is lowered to what the free memory holds (D17): ngspice refusing a
+    // circuit for memory is the machine, not the circuit
+    let explicit = bs_engine::threads::setting().is_some();
+    let (threads, why) = bs_verify::suite::plan_threads(bs_engine::threads::get(), explicit, files.len(), bs_verify::suite::free_memory());
+    if let Some(w) = why {
+        eprintln!("{w}");
+    }
+    bs_engine::threads::set(Some(threads));
+    // verify examples --all: ngspice results are cached by deck hash and ngspice version (--no-cache: off)
+    if all && !args.flags.iter().any(|f| f == "no-cache") {
+        let d = bs_verify::suite::default_cache_dir();
+        eprintln!("ngspice result cache: {} (--no-cache to run every deck)", d.display());
+        bs_verify::suite::set_cache(Some(d));
+    }
     let t_run = std::time::Instant::now();
-    let results = bs_verify::par::map(&files, |f| {
+    let mut results = bs_verify::par::map(&files, |f| {
         bs_verify::set_grid_ngspice(grid);
         eprintln!("verify {}", f.display());
         bs_verify::verify_file(f)
     });
     eprintln!("{} ({} circuits in {:.1} s)", bs_engine::threads::label(threads), files.len(), t_run.elapsed().as_secs_f64());
+    if bs_verify::suite::cache_dir().is_some() {
+        let (hits, stored) = bs_verify::suite::cache_stats();
+        eprintln!("ngspice cache: {hits} runs read back, {stored} stored");
+    }
+    // a folder's circuits without a sidecar are an error (nothing checks them), not a silent skip (D18)
+    if !all && p.is_dir() {
+        let orphans = bs_verify::suite::orphan_results(p);
+        if !orphans.is_empty() {
+            results.extend(orphans);
+            results.sort_by(|a, b| a.file.cmp(&b.file));
+        }
+    }
     print!("{}", bs_verify::text_table(&results, args.flags.iter().any(|f| f == "failures")));
     let sm = bs_verify::summarize(&results);
     println!(
