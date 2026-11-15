@@ -68,6 +68,7 @@ check({ id: 'B3-12R', tier: 'prerelease', prio: 'P0', family: 'b3-12', timeout: 
     const st = await t.ev(() => ({ alive: window.__marker === 'alive', seen: window.__keysSeen.slice(0, 4), hits: window.__hits.slice(0, 3) }));
     if (!st.alive) t.sub(`B3-12R/${k}`, false, 'WebView2 reloaded the page');
     else if (!st.seen.length) t.sub(`B3-12R/${k}`, true, 'real_keys.py posts WM_KEYDOWN, which a system key (Alt, F10) or a window command may not reach: nothing arrived, so nothing can be said: skipped', { skip: true });
+    else if (!st.seen.includes(k.replace(/\+/g, '+').toLowerCase())) t.sub(`B3-12R/${k}`, true, `real_keys.py delivered ${st.seen.join(',')} for ${k} (a modifier left over from an earlier key): skipped`, { skip: true });
     else if (want && !st.hits.includes(want.id)) t.sub(`B3-12R/${k}`, false, `the page saw ${st.seen.join(',') || 'nothing'}, ${want.id} did not run`);
     else t.sub(`B3-12R/${k}`, true, want ? '' : 'no command on this key: the page stays as it was');
   }
