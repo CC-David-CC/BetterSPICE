@@ -123,7 +123,7 @@
     "bspice",
     "ngspice"
    ],
-   "parse": "exit",
+   "parse": "verify-approx",
    "p0": false,
    "est_s": 10,
    "doc": "verify-approx: approximate-class parts (some fixtures print not measured)"

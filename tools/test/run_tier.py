@@ -286,6 +286,28 @@ def parse_output(kind, text, rc):
             if s.endswith('  SKIP') or re.search(r'\s{2}APPROX ±[\d.]+ %$', s):
                 r['skip'] += 1
                 r['skips'].append((s.split()[0], ' '.join(s.split())[:160]))
+    elif kind == 'verify-approx':
+        # `bspice verify-approx`: "35 / 42 fixtures measured, 7 skipped (reference not on this PC), 0 failed". A fixture
+        # whose reference is not on this PC is a skip: with `parse: exit` the step was one pass and its 7 skips were not
+        # counted at all (HO10). The device lines name what was skipped or failed.
+        m = re.findall(r'^(\d+) / (\d+) fixtures measured, (\d+) skipped[^,\n]*, (\d+) failed', text, re.M)
+        if m:
+            meas, _total, sk, fl = (int(x) for x in m[-1])
+            r['pass'], r['skip'], r['fail'] = meas, sk, fl
+        elif rc != 0:
+            r['fail'] = 1
+        for ln in text.splitlines():
+            dm = re.match(r'^(\S+): (.*)$', ln.strip())
+            if not dm:
+                continue
+            dev, rest = dm.group(1), dm.group(2)
+            if 'SKIP' in rest:
+                r['skips'].append((dev, rest[:160]))
+            if 'FAIL' in rest:
+                r['fails'].append((dev, rest[:160]))
+        if re.search(r'^FAIL: no fixture was measured', text, re.M):
+            r['fails'].append(('verify-approx', 'no fixture was measured'))
+            r['fail'] = max(r['fail'], 1)
     else:  # exit
         if rc == 0:
             r['pass'] = 1

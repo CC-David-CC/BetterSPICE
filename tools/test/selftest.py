@@ -28,6 +28,10 @@ E = [
      'print("divider  op  V(OUT)  1 nV  1 uV  PASS");print("");print("1 / 1 circuits, 1 / 1 analyses, 1 / 1 signals pass")']},
     # HO1: a test that returned early and wrote BS_SKIP_LOG is a skip, not a pass and a skip
     {'id': 'skiplog', 'tier': 'quick', 'parse': 'exit', 'cmd': [PY, '-c', 'import os;open(os.environ["BS_SKIP_LOG"],"w").write("no lib: skipped\\n")']},
+    # HO10: verify-approx's fixtures whose reference is not on this PC are skips (with `parse: exit` it was one pass)
+    {'id': 'vapprox', 'tier': 'quick', 'parse': 'verify-approx', 'cmd': [PY, '-c', 'print("audioamp: approximate 2.5 % (1 / 1 fixtures measured)");'
+     'print("opamp: SKIP, not measured (0 / 3 fixtures): reference: KiCad-Spice-Library not found");print("");'
+     'print("1 / 4 fixtures measured, 3 skipped (reference not on this PC), 0 failed")']},
 ]
 
 
@@ -57,6 +61,7 @@ def main():
     chk(by['not-a-program']['status'] == 'error' and by['not-a-program']['fail'] == 1, 'a command that is not a program is an error')
     chk(by['verify-skip']['status'] == 'pass' and by['verify-skip']['pass'] == 1 and by['verify-skip']['skip'] == 2, 'verify SKIP and APPROX rows are skips')
     chk(by['skiplog']['status'] == 'skipped' and by['skiplog']['pass'] == 0 and by['skiplog']['skip'] == 1, 'a BS_SKIP_LOG skip is not also a pass')
+    chk(by['vapprox']['pass'] == 1 and by['vapprox']['skip'] == 3 and by['vapprox']['skips'][0][0] == 'opamp:'[:-1], 'verify-approx skips are counted')
     a, b = by['lane-a'], by['lane-b']
     chk(abs(a['t_start'] - b['t_start']) < 1.5, 'lanes start together')
     chk(r.returncode == 3 or r.returncode == 0, f'exit code {r.returncode}')
