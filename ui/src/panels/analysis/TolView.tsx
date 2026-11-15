@@ -6,6 +6,7 @@ import { saveCsv, prettyName } from './AnalysisView';
 import { traceProbes } from '@/shell/adapters';
 import { probeOfTrace, probeColour, leadingName } from '@/engine/probeName';
 import { binsFor, histogram, toleranceCsv, yieldOf, overallWith, type TolResult } from './tolerance';
+import { decade, pow10 } from './decimate';
 import './tolerance.css';
 
 const unitFor = (u: string) => (u === 'deg' ? '°' : u);
@@ -13,7 +14,7 @@ const fmt = (v: number | null | undefined, u: string, d = 4) => (v === null || v
 
 /** "Nice" tick values covering [lo, hi]. */
 function ticks(lo: number, hi: number, n = 5): number[] {
-  const span = hi - lo || Math.abs(lo) || 1, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const span = hi - lo || Math.abs(lo) || 1, raw = span / n, mag = pow10(decade(raw));
   const step = [1, 2, 5, 10].map(k => k * mag).find(s => s >= raw) ?? raw;
   const out: number[] = [];
   for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toPrecision(12));
@@ -45,7 +46,7 @@ function drawCloud(cv: HTMLCanvasElement, res: TolResult, ci: number) {
   g.textAlign = 'right';
   for (const v of ticks(lo, hi)) { const y = py(v); g.strokeStyle = rule; g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); g.fillStyle = muted; g.fillText(eng(v, unitFor(c.unit), 3), L - 4, y); }
   g.textAlign = 'center'; g.textBaseline = 'top';
-  const xt = lg ? Array.from({ length: Math.floor(Math.log10(x1 / x0)) + 1 }, (_, k) => x0 * Math.pow(10, k)) : ticks(x0, x1);
+  const xt = lg ? Array.from({ length: Math.floor(Math.log10(x1 / x0)) + 1 }, (_, k) => x0 * pow10(k)) : ticks(x0, x1);
   for (const v of xt) { const xx = px(v); g.strokeStyle = rule; g.beginPath(); g.moveTo(xx, T); g.lineTo(xx, T + ph); g.stroke(); g.fillStyle = muted; g.fillText(eng(v, res.xUnit, 3), xx, T + ph + 4); }
   const line = (a: Float32Array) => { g.beginPath(); let pen = false; for (let i = 0; i < a.length && i < x.length; i++) { if (!isFinite(a[i])) { pen = false; continue; } const X = px(x[i]), Y = py(a[i]); if (pen) g.lineTo(X, Y); else { g.moveTo(X, Y); pen = true; } } g.stroke(); };
   const n = c.runs.length, alpha = Math.max(0.07, Math.min(0.55, 8 / Math.sqrt(Math.max(1, n))));

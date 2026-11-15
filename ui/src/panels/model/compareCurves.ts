@@ -4,6 +4,7 @@
 // parameters belong to (Shockley diode with series resistance, square-law MOSFET with source / drain resistance,
 // Gummel-Poon current gain with low-current recombination, high injection and the forward and reverse Early effect). The dots are the
 // catalog's bench results, measured on the vendor model itself in ngspice. Pure functions: no fetching here.
+import { decade, pow10 } from '../analysis/decimate';
 
 export interface Pt { x: number; y: number }
 export interface Axis { label: string; unit: string; log: boolean }
@@ -162,8 +163,9 @@ export function axisRange(vals: number[], log: boolean): [number, number] {
   if (!v.length) return log ? [1e-6, 1] : [0, 1];
   let lo = Math.min(...v), hi = Math.max(...v);
   if (log) {
-    lo = Math.pow(10, Math.floor(Math.log10(lo) + 1e-9));
-    hi = Math.pow(10, Math.ceil(Math.log10(hi) - 1e-9));
+    // (exact decades: Math.pow(10, -5) is 0.000009999999999999999 in some engines, node 22 on Linux)
+    lo = pow10(Math.floor(Math.log10(lo) + 1e-9));
+    hi = pow10(Math.ceil(Math.log10(hi) - 1e-9));
     if (hi <= lo) hi = lo * 10;
     // at most 8 decades: very small currents of one model would squash the others
     if (hi / lo > 1e8) lo = hi / 1e8;
@@ -176,7 +178,7 @@ export function axisRange(vals: number[], log: boolean): [number, number] {
 }
 
 function niceStep(raw: number): number {
-  const e = Math.pow(10, Math.floor(Math.log10(raw)));
+  const e = pow10(decade(raw));
   const f = raw / e;
   return (f <= 1.5 ? 1 : f <= 3 ? 2 : f <= 7 ? 5 : 10) * e;
 }
@@ -185,7 +187,7 @@ function niceStep(raw: number): number {
 export function ticks([lo, hi]: [number, number], log: boolean): number[] {
   const out: number[] = [];
   if (log) {
-    for (let e = Math.round(Math.log10(lo)); e <= Math.round(Math.log10(hi)); e++) out.push(Math.pow(10, e));
+    for (let e = Math.round(Math.log10(lo)); e <= Math.round(Math.log10(hi)); e++) out.push(pow10(e));
     return out;
   }
   const step = niceStep((hi - lo) / 5);

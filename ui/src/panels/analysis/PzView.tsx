@@ -4,6 +4,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { eng } from '@/shell/format';
 import { saveCsv } from './AnalysisView';
 import { pzCsv } from './noisePz';
+import { pow10 } from './decimate';
 import type { AnalysisResult, PzRoot } from './types';
 import './noisepz.css';
 
@@ -39,7 +40,7 @@ function SPlane({ poles, zeros, log, hot, setHot }: { poles: PzRoot[]; zeros: Pz
   const Y = (im: number) => cy - map(im) * R;
   // grid: decades on the log scale, quarters on the linear one
   const ticks: number[] = [];
-  if (log) { for (let e = Math.ceil(Math.log10(v0 * 10)); 10 ** e <= vmax; e++) ticks.push(10 ** e); }
+  if (log) { for (let e = Math.ceil(Math.log10(v0 * 10)); pow10(e) <= vmax; e++) ticks.push(pow10(e)); }
   else { for (let k = 1; k <= 4; k++) ticks.push((vmax * k) / 4.0); }
   // labels on every second decade when there are many
   const every = log ? Math.max(1, Math.ceil(ticks.length / 4)) : 1;

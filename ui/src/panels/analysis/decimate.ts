@@ -159,8 +159,10 @@ export function timeColumns(lo: number, hi: number, off: number, plotW: number, 
 export function niceTicks(lo: number, hi: number, maxTicks: number): number[] {
   if (!(hi > lo)) return [lo];
   const span = hi - lo, raw = span / Math.max(1, maxTicks);
-  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
-  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) ?? 10 * mag;
+  // (exact decades and steps: Math.pow(10, -5) is 0.000009999999999999999 in some engines, where 2.5 of it fell short
+  // of a raw step of 25 µs and the axis ticked every 50 µs on Linux, every 25 µs on Windows)
+  const e = decade(raw);
+  const step = [1, 2, 2.5, 5].map(m => nice(m, e)).find(s => s >= raw) ?? pow10(e + 1);
   const out: number[] = [];
   // each tick is its index times the step (no running sum, which drifted and stopped moving once the step was below the
   // value's last bit: 15 V zoomed to a few femtovolts), at most a few more than asked for
@@ -177,6 +179,39 @@ export function niceTicks(lo: number, hi: number, maxTicks: number): number[] {
 
 export function logTicks(lo: number, hi: number): number[] {
   const out: number[] = [];
-  for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) { const v = Math.pow(10, e); if (v >= lo && v <= hi) out.push(v); }
+  for (let e = decade(lo) - 1; e <= decade(hi) + 1; e++) { const v = pow10(e); if (v >= lo && v <= hi) out.push(v); }
   return out;
+}
+
+// ---------- exact powers of ten for the plot axes (here so this file stays free of imports: tests run it with node's
+// own type stripping, which needs written extensions) ----------
+// Math.pow(10, -5) is 0.000009999999999999999 in some JavaScript engines (node 22,
+// V8 12.4, in the Linux test lane) and 0.00001 in others (node 24, V8 13.6), and Math.log10 may land an ulp either side
+// of an integer. Tick steps and decades built from them came out different on Windows, Linux and macOS (ticks every
+// 50 µs instead of 25 µs, a log axis at 9.999999999999999e-6). Parsing a decimal is correctly rounded in every engine,
+// so these give the same doubles on every platform.
+
+const TABLE = new Map<number, number>();
+
+/** The double nearest 10^e for an integer e (0 below 1e-323, Infinity above 1e308), Math.pow for any other e. */
+export function pow10(e: number): number {
+  if (!Number.isInteger(e)) return Math.pow(10, e);
+  if (e < -400) return 0;
+  if (e > 400) return Infinity;
+  let v = TABLE.get(e);
+  if (v === undefined) { v = Number(`1e${e}`); TABLE.set(e, v); }
+  return v;
+}
+
+/** The double nearest m * 10^e, for a short decimal m (2.5, 5) and an integer e. */
+export const nice = (m: number, e: number) => (Number.isInteger(e) ? Number(`${m}e${e}`) : m * Math.pow(10, e));
+
+/** The integer e with 10^e <= x < 10^(e+1), exact (pow10's doubles decide, not log10's rounding); NaN for x <= 0 or NaN. */
+export function decade(x: number): number {
+  if (!(x > 0)) return NaN;
+  if (x === Infinity) return Infinity;
+  let e = Math.floor(Math.log10(x));
+  if (pow10(e) > x) e--;
+  else if (pow10(e + 1) <= x) e++;
+  return e;
 }

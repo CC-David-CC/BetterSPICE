@@ -2,6 +2,7 @@
 // neighbouring ticks differ, and an offset when the span is tiny next to the value. Owner, 0.8.0: an OPA2990 output near
 // 15 V zoomed to microvolts printed "79922634 V" on every Y tick (12 digits, cut off at the left edge).
 import { eng, prefixFree, bareUnit, TS } from '@/shell/format';
+import { pow10 } from './decimate';
 
 /** Significant digits that tell two values `step` apart near `lo` .. `hi` (3 at least): zoomed into 65.5 ms the ticks
  *  read 65.501, 65.502 ms, not 65.5 ms five times. */
@@ -34,7 +35,7 @@ const sep = (unit: string) => (unit === '°' || unit === '%' ? '' : TS);
 function decimals(s: number): number {
   const kmax = Math.min(20, Math.max(0, Math.ceil(1 - Math.log10(s) - 1e-9)));
   let k = 0;
-  while (k < kmax && Math.abs(Math.round(s * 10 ** k) - s * 10 ** k) > 1e-6 * s * 10 ** k) k++;
+  while (k < kmax && Math.abs(Math.round(s * pow10(k)) - s * pow10(k)) > 1e-6 * s * pow10(k)) k++;
   return k;
 }
 /** The decimals eng() writes a dB or degree value with (it ignores the digits asked for): 2 below 10, 1 below 100, else 0. */
@@ -49,8 +50,9 @@ function fixedLabels(vals: number[], step: number, unit: string, signed: boolean
   const k = decimals(step / m);
   if (prefixFree(unit) && top > 0 && (signed ? k > 3 : expo && k > 6 && top < 1e-4)) {
     // an offset in dB or degrees far below one: one exponent for all ("+1.6e-9"), the unit is on the base
-    const e = Math.floor(Math.log10(top) + 1e-9), q = Math.pow(10, e);
-    const kk = Math.max(0, Math.min(6, e - Math.floor(Math.log10(step) + 1e-9) + (Math.abs(Math.round(step / 10 ** Math.floor(Math.log10(step) + 1e-9)) - step / 10 ** Math.floor(Math.log10(step) + 1e-9)) > 1e-6 ? 1 : 0)));
+    const e = Math.floor(Math.log10(top) + 1e-9), q = pow10(e);
+    const es = Math.floor(Math.log10(step) + 1e-9), ms = step / pow10(es);
+    const kk = Math.max(0, Math.min(6, e - es + (Math.abs(Math.round(ms) - ms) > 1e-6 ? 1 : 0)));
     if (signed) return vals.map(v => { const t = (v / q).toFixed(kk); return (Number(t) < 0 ? '−' + t.slice(1) : '+' + t.replace(/^-/, '')) + 'e' + e; });
     return vals.map(v => { const t = (v / q).toFixed(kk); return (Number(t) === 0 ? '0' : t + 'e' + e) + sep(unit) + unit; });
   }
@@ -85,7 +87,8 @@ export function tickLabels(ticks: number[], unit: string, opts: { maxDigits?: nu
   }
   const lo = Math.min(...ticks), hi = Math.max(...ticks);
   // the base: the ticks rounded down at the power of ten above their span, so every label is a small positive offset
-  const P = Math.pow(10, Math.ceil(Math.log10(hi - lo + step) - 1e-9));
+  // (an exact power of ten: Math.pow(10, -4) is 0.00009999999999999999 in some engines)
+  const P = pow10(Math.ceil(Math.log10(hi - lo + step) - 1e-9));
   const base = Math.floor(lo / P) * P;
   // (ticks around zero that are only too wide for their room: the plain labels)
   if (!(step > 0) || !isFinite(P) || base === 0) return { labels: plain(), base: null, baseValue: 0 };
