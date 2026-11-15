@@ -80,4 +80,42 @@ mod tests {
         assert!(t["t"].as_array().unwrap().len() > 10 && t["series"].as_array().unwrap().iter().any(|s| s["name"] == "V(OUT)"), "{t}");
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// The app's Simulate of a vendor-model transient has the memory budget (commands::app_budget): a run heading over
+    /// the limit stops with E_MEMORY and the app's ways out (shorter stop, larger max step, Keep less), as the CLI and
+    /// MCP do. The limit here is the `maxMemory` the CLI takes (the app gives none: 80 % of the free memory).
+    #[test]
+    fn a_vendor_transient_heading_over_the_memory_limit_stops_with_e_memory() {
+        let _one = crate::commands::SIM_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        if bs_ngspice::find_library().is_none() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("bs-acc-mem-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("v.lib"), "* vendor
+.subckt BUF in out vcc vee
+E1 out 0 in 0 1
+R1 vcc vee 10k
+.ends
+").unwrap();
+        let json = r#"{"bsc":1,"name":"acc","parts":[
+          {"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":1,"freq":1000}},
+          {"id":"U1","type":"subckt","pins":[[0,0],[8,0],[0,4],[0,4]],"p":{"model":"BUF","lib":"v.lib","pinmap":[0,1,2,3]}},
+          {"id":"R2","type":"res","pins":[[8,0],[0,4]],"p":{"r":1000}},
+          {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[{"name":"OUT","at":[8,0]}]}"#;
+        let file = dir.join("acc.bsc");
+        let path = file.to_string_lossy().to_string();
+        let e = crate::commands::simulate_blocking(json, "tran", &json!({"stop": 1, "maxStep": 1e-6, "keepAll": true, "maxMemory": 1e6}), Some(&path)).expect_err("over the limit");
+        let d = &e[0];
+        assert_eq!(d["code"], "E_MEMORY", "{e}");
+        let m = d["message"].as_str().unwrap();
+        assert!(m.starts_with("ngspice stopped this transient at ") && m.contains("The limit is 1 MB (--max-memory)"), "{m}");
+        let fix = d["fix"].as_str().unwrap();
+        assert!(fix.contains("Shorten the stop time") && fix.contains("raise the maximum step") && fix.contains("Keep less") && !fix.contains("--"), "{fix}");
+        // within the limit it runs, every step kept; the operating point has no budget
+        let t = crate::commands::simulate_blocking(json, "tran", &json!({"stop": "1m", "maxStep": "10u", "keepAll": true, "maxMemory": 1e9}), Some(&path)).unwrap_or_else(|e| panic!("{e}"));
+        assert!(t["t"].as_array().unwrap().len() >= 100, "{}", t["t"].as_array().unwrap().len());
+        crate::commands::simulate_blocking(json, "op", &json!({"maxMemory": 1.0}), Some(&path)).unwrap_or_else(|e| panic!("{e}"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -1,6 +1,7 @@
 // Analysis view state: chosen kind, parameters per kind, last result, cross-probed traces.
 import { signal, effect, batch } from '@preact/signals';
-import { runAnalysis, analysisDoc, addTracesFromAll, reprobe, analysisNetMap } from '@/shell/adapters';
+import { runAnalysis, analysisDoc, addTracesFromAll, reprobe, analysisNetMap, needsAccurate } from '@/shell/adapters';
+import { memoryWarning, preRunPoints, type MemoryWarning } from './runMemory';
 import { ALL_BUDGET, thinSlices } from './tranCore';
 import { showToast, logActivity, viewMode, openDialog, closeDialog } from '@/state/ui';
 import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs, doc, applyOps, sheetPath, topology } from '@/state/circuit';
@@ -184,7 +185,10 @@ export interface PreRun { seconds: number; /** from a Simulate run of this circu
   /** asked for with Simulate with a start-up kick: Run (or the faster choice) kicks it, Cancel drops the request */
   kick?: boolean;
   /** the maximum step is Auto: what set it (a ring that asks for 50 000 steps says so before the run) */
-  why?: string }
+  why?: string;
+  /** the circuit runs in ngspice (vendor models): Keep less keeps the probed signals only, each at every step */ ngspice?: boolean;
+  /** an ngspice run's count is stop / max step, a lower bound: it adds a point at every switching edge */ lowerBound?: boolean;
+  /** points per step this circuit's last ngspice run made (the count above is scaled by it) */ ratio?: number }
 export const preRun = signal<PreRun | null>(null);
 /** Setups the user chose Run for (this session): not asked again. */
 const preRunOk = new Set<string>();
@@ -197,12 +201,18 @@ const preRunKey = (p: Params) => JSON.stringify([p.stop, p.maxStep, p.method, ro
  *  about three times a Simulate step (it also draws), so estimates use the measured one when there is one. */
 const simSpeed = new Map<string, number>();
 const circuitKey = () => JSON.stringify([root.peek().name, root.peek().parts.length, root.peek().wires.length]);
-/** The run time estimate for the transient setup: from this circuit's last Simulate run, else from the live view. */
+/** Points an ngspice transient of a circuit made (or was heading for when it stopped) per step of stop / max step: the
+ *  mains flyback example makes 55 (4.95 million points where the setup gives 90,000). The pre-run count of its next run. */
+const pointRatio = new Map<string, number>();
+/** The run time estimate for the transient setup: from this circuit's last Simulate run, else from the live view. An
+ *  ngspice run's steps are scaled by its measured points per step, else they are a lower bound (`lowerBound`). */
 function tranEstimate(p: Params) {
   p = resolveTran(p, analysisDoc().doc);
   const sim = simSpeed.get(circuitKey());
   const est = estimateRun(parseEng(p.stop), parseEng(p.maxStep), root.peek().parts.length, sim ?? usPerStep.peek());
-  return est ? { ...est, fromRun: sim !== undefined } : null;
+  if (!est) return null;
+  const n = preRunPoints(est.steps, needsAccurate(analysisDoc().doc), pointRatio.get(circuitKey()));
+  return { ...est, steps: n.steps, seconds: est.seconds * (n.steps / est.steps), fromRun: sim !== undefined, ngspice: n.lowerBound || n.ratio !== undefined, lowerBound: n.lowerBound, ratio: n.ratio };
 }
 
 /** The pre-run notice for this transient setup, or null when the run is short and small. */
@@ -220,8 +230,9 @@ async function preRunCheck(): Promise<PreRun | null> {
   const why = isAutoText(p0.maxStep) ? autoStepOf(analysisDoc().doc, stop)?.reason : undefined;
   const desktop = D.isDesktop();
   const memFree = desktop && over ? await D.memoryAvailable() : null;
-  return { seconds: est.seconds, measured: est.fromRun, steps, maxStep, signals, probes: (doc.peek().probes ?? []).length + extraProbes.peek().length,
-    allBytes, slice: over ? stop / thinSlices(signals) : null, desktop, memFree, offer: est.seconds > LONG_RUN_S && isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep, est.seconds) : null, key, why };
+  return { seconds: est.seconds, measured: est.fromRun && !est.lowerBound, steps, maxStep, signals, probes: (doc.peek().probes ?? []).length + extraProbes.peek().length,
+    allBytes, slice: over ? stop / thinSlices(signals) : null, desktop, memFree, offer: est.seconds > LONG_RUN_S && isFinite(maxStep) ? fasterOffer(p.method || 'trap', maxStep, est.seconds) : null, key, why,
+    ...(est.ngspice ? { ngspice: true, lowerBound: est.lowerBound, ratio: est.ratio } : {}) };
 }
 /** Run: start it, and do not ask again for this setup. */
 export function confirmPreRun() {
@@ -287,6 +298,33 @@ export function keepSlowRun() {
   runNotice.value = null;
 }
 
+/** An ngspice transient heading for a big result while it runs (runMemory.ts memoryWarning): shown in the run notice
+ *  area with Stop and keep less / Keep going. The run stops by itself (E_MEMORY) when it heads over the memory limit. */
+export const runMemory = signal<(MemoryWarning & { probes: number }) | null>(null);
+/** The user answered the memory warning of the run in flight (Keep going): it is not raised again for this run. */
+let memoryAnswered = false;
+/** Keep less for this setup from now on (the probes at every step, the other signals left out for an ngspice run, thinned
+ *  for a built-in one), then run it. From the memory warning (the run in flight is stopped first) or the E_MEMORY error. */
+export async function keepLessRun() {
+  const key = preRunKey(analysisParams.peek().tran);
+  preRunOk.add(key);
+  preRunThin.add(key);
+  memoryAnswered = true;
+  runMemory.value = null;
+  analysisKind.value = 'tran';
+  if (analysisBusy.peek()) {
+    await stopRun(true);
+    for (let i = 0; i < 100 && analysisBusy.peek(); i++) await new Promise(r => setTimeout(r, 100));
+  }
+  analysisError.value = null;
+  await runCurrentAnalysis();
+}
+/** Keep going: the memory warning goes away for this run. */
+export function keepGoingRun() {
+  memoryAnswered = true;
+  runMemory.value = null;
+}
+
 /** Bumped when another circuit is loaded (open, example, tab switch): a run started on the previous one is stale. */
 let runGen = 0;
 
@@ -313,9 +351,13 @@ export async function runCurrentAnalysis() {
     return;
   }
   runNotice.value = null;
+  runMemory.value = null;
   dismissKick();
   noticeAnswered = false;
+  memoryAnswered = false;
   let estimate: number | undefined;
+  // stop / max step of the transient: what an ngspice run's projected points are measured against
+  let setupSteps = 0;
   if (kind === 'tran') {
     // a long run, or one that holds a lot of data, is said before it starts (time, steps, data, what is kept)
     preRun.value = null;
@@ -328,7 +370,12 @@ export async function runCurrentAnalysis() {
       return;
     }
     const pt = analysisParams.peek().tran;
-    estimate = tranEstimate(pt)?.seconds;
+    const te = tranEstimate(pt);
+    // an ngspice run's count before it has been measured is only a lower bound: no time left from it (its own
+    // percentage gives the time left once it runs)
+    estimate = te && !te.lowerBound ? te.seconds : undefined;
+    const rt0 = resolveTran(pt, analysisDoc().doc);
+    setupSteps = parseEng(rt0.stop) / parseEng(rt0.maxStep);
     // the user saw the estimate (or the run is short): the progress projection raises its notice only if it is long after all
     noticeAnswered = preRunOk.has(preRunKey(pt));
   }
@@ -337,6 +384,8 @@ export async function runCurrentAnalysis() {
   const startedAt = Date.now();
   runStatus.value = { startedAt, elapsedMs: 0, percent: null, status: '', ngspice: false, ...(estimate ? { estimate } : {}) };
   let polling = false;
+  /** the last size an ngspice transient reported (simulate_progress `memory`) */
+  let memSeen: D.SimMemory | null = null;
   const timer = setInterval(async () => {
     if (polling || !runStatus.peek()) return;
     polling = true;
@@ -348,10 +397,18 @@ export async function runCurrentAnalysis() {
         // circuit's native transient / DC sweep)
         const eng = (p as { engine?: string }).engine;
         if (p.busy) next = { ...next, ngspice: p.wrap ? next.ngspice : eng !== 'bs-engine', pspice: p.wrap ? next.pspice : eng === 'pspice', percent: p.percent, status: p.status, prep: p.prep ?? null, wrap: p.wrap ?? null, engineDone: next.engineDone || !!p.wrap };
+        if (p.busy && kind === 'tran' && eng === 'ngspice' && p.memory) {
+          memSeen = p.memory;
+          // what the run is heading for, per step of the setup: the next pre-run notice of this circuit counts with it
+          if (p.memory.projected_points && setupSteps > 0) pointRatio.set(circuitKey(), p.memory.projected_points / setupSteps);
+        }
         // the engine is no longer busy but the run has not come back: the window is wrapping up (receiving, reading, drawing)
         else if (next.percent != null || next.prep || next.wrap) next = { ...next, prep: null, wrap: null, percent: 100, engineDone: true };
       } catch { /* an older desktop build without simulate_progress: elapsed time only */ }
     }
+    // an ngspice transient heading for far more points than its setup gives: say so while it runs (runMemory.ts)
+    const mem = kind === 'tran' && next.ngspice && memSeen ? memoryWarning(memSeen, setupSteps, ALL_BUDGET, MEM_FACTOR) : null;
+    if (mem && !memoryAnswered && runStatus.peek()) runMemory.value = { ...mem, probes: (doc.peek().probes ?? []).length + extraProbes.peek().length };
     if (kind === 'tran' && !runNotice.peek()) {
       const frac = next.percent != null ? next.percent / 100 : analysisProgress.peek();
       const total = frac != null ? projectFromProgress(next.elapsedMs / 1000, frac) : null;
@@ -379,6 +436,8 @@ export async function runCurrentAnalysis() {
     const run: RunInfo = { kind, desc: setupWords(kind, p[kind]), at: Date.now(), ms: r.elapsedMs, parts: root.peek().parts, wires: root.peek().wires };
     // this circuit's Simulate speed, for the next estimate (every accepted step is a point of the probes)
     if (r.kind === 'tran' && r.waves.t.length > 2000 && r.elapsedMs > 200) simSpeed.set(circuitKey(), (r.elapsedMs * 1000) / r.waves.t.length);
+    // the points an ngspice run really made per step of its setup (the next pre-run notice counts with it)
+    if (r.kind === 'tran' && r.ngspice && setupSteps > 0 && r.waves.t.length > 1) pointRatio.set(circuitKey(), r.waves.t.length / setupSteps);
     // the tab that ran it keeps it, also when another tab was picked meanwhile
     analysisResults.value = { ...analysisResults.peek(), [kind]: { result: r, run } };
     if (analysisKind.peek() === kind) batch(() => { lastRun.value = run; analysisResult.value = r; });
@@ -410,7 +469,7 @@ export async function runCurrentAnalysis() {
   } finally {
     clearInterval(timer);
     // the plot of the run so far gives way to the result (set above) or to the error
-    batch(() => { liveResult.value = null; runStatus.value = null; analysisBusy.value = false; runPhase.value = null; });
+    batch(() => { liveResult.value = null; runStatus.value = null; analysisBusy.value = false; runPhase.value = null; runMemory.value = null; });
     if (runNotice.peek()) runNotice.value = null;
   }
 }

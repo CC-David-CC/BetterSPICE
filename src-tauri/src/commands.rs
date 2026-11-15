@@ -292,9 +292,34 @@ pub(crate) fn simulate_blocking(json: &str, analysis: &str, params: &Value, path
     let file = path.map(std::path::Path::new);
     if crate::accurate::needed(json) {
         let base = file.and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-        return bs_ngspice::scoped(group, || crate::accurate::simulate(json, analysis, params, &base));
+        // an ngspice transient makes a point at every switching edge, far more than its stop time over its maximum step
+        // (the mains flyback example: 4.95 million points where that gives 90,000), so the pre-run notice cannot know
+        // its size. It runs with the memory budget (bs_ngspice::budget): the run notice shows where it is heading
+        // (simulate_progress `memory`), and one heading over the limit stops with E_MEMORY and the ways out
+        let budget = if matches!(analysis.to_ascii_lowercase().as_str(), "tran" | "transient") { Some(app_budget(params)?) } else { None };
+        return bs_ngspice::scoped(group, || match budget {
+            Some(b) => bs_ngspice::budget::with(b, || crate::accurate::simulate(json, analysis, params, &base)),
+            None => crate::accurate::simulate(json, analysis, params, &base),
+        });
     }
     bs_cli::sim::simulate_in(json, file, analysis, params).map_err(|d| serde_json::to_value(d).unwrap_or(Value::Null))
+}
+
+/// Bytes the app holds per byte of an ngspice result: ngspice's own vectors while it runs, the copy out into the packed
+/// columns, and the page's copy. The page's pre-run notice uses the same factor (ui/src/panels/analysis/state.ts
+/// MEM_FACTOR). Measured on the mains flyback (F16): 3.05 GB native peak and a 2.81 GB page copy for a 2.81 GB result.
+pub(crate) const APP_MEM_FACTOR: f64 = 3.0;
+
+/// The memory budget of an ngspice transient in the app: the limit as on the CLI (`maxMemory`, BSPICE_MAX_MEMORY, else
+/// 80 % of the memory free when the run starts), with the app's ways out.
+pub(crate) fn app_budget(params: &Value) -> Result<bs_ngspice::budget::Budget, Value> {
+    let (limit, from) = bs_cli::sim::budget::limit(params).map_err(|d| serde_json::to_value(d).unwrap_or(Value::Null))?;
+    Ok(bs_ngspice::budget::Budget {
+        limit,
+        factor: APP_MEM_FACTOR,
+        from: from.to_string(),
+        advice: "Shorten the stop time or raise the maximum step in Setup (F6), or choose Keep less: the probed signals keep every step and the other signals are left out. Nothing is thinned unless you choose Keep less.".into(),
+    })
 }
 
 pub(crate) fn worker_crashed(e: impl std::fmt::Display) -> Value {

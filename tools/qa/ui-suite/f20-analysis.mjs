@@ -49,3 +49,56 @@ check({ id: 'B3-20', tier: 'quick', prio: 'P0', family: 'b3-20', timeout: 240000
     await t.press('Escape');
   }
 });
+
+// B3-20-mem (beta F19): an ngspice transient makes a point at every switching edge, so the mains flyback example made 4.95
+// million points where its stop time over its maximum step gives 90,000, and the app gave no warning before or during the run.
+// Now: a fresh run's pre-run count says it is a lower bound, the run notice warns while the run goes when the projection
+// (bs_ngspice::progress memory) heads for a big result, a run heading over the memory limit stops with E_MEMORY and offers
+// Keep less, and the next run's pre-run notice counts with the points the last one made. Reference: ngspice's own point count.
+// Needs the vendor models (BSPICE_MODELS) and ngspice. With BSPICE_MAX_MEMORY under the run's need (about 8.4 GB) the run
+// stops and the stop is checked too.
+const FLYBACK = 'vendor-chip-regulators/offline-flyback-uc3843-230vac-12v.bsc';
+check({ id: 'B3-20-mem', tier: 'prerelease', prio: 'P1', family: 'b3-20', timeout: 300000, bug: 'F19' }, async t => {
+  await t.ev(f => window.__bs.openExamplePath(f), FLYBACK);
+  const named = await t.waitFor(() => window.__bsState.C.root?.value?.parts?.length > 40, [], 15000);
+  t.ok(named, 'the flyback example opened');
+  await t.ev(() => { try { window.__bs.run('view.split'); } catch { /* the view command */ } });
+  // 1. a setup ten times longer: the pre-run notice shows, and its count is a lower bound
+  await t.ev(() => window.__bs.A.setParam('tran', 'stop', '180m'));
+  await t.ev(() => { window.__runP = window.__bs.runAnalysis('tran').catch(e => String(e?.message ?? e)); });
+  const pre = await t.waitFor(() => window.__bs.A.preRun.value && document.querySelector('[data-testid="pre-run"]')?.innerText, [], 20000);
+  t.ok(pre, 'a pre-run notice for the 180 ms setup');
+  await t.shot('f19-pre-run-lower-bound');
+  t.sub('B3-20-mem/pre-run-lower-bound', /At least .*: at least 900,000 steps of 200 ns\. ngspice adds a step at every switching edge/.test(pre) && !/[;!\u2014]/.test(pre), pre.slice(0, 300));
+  await t.ev(() => window.__bs.A.cancelPreRun());
+  await t.ev(() => window.__bs.A.setParam('tran', 'stop', '18m'));
+  // 2. the file's own setup: no notice claims a small run, and the run notice warns while it goes
+  await t.ev(() => { window.__runP = window.__bs.runAnalysis('tran').catch(e => String(e?.message ?? e)); });
+  const w = await t.waitFor(() => (document.querySelector('[data-testid="run-memory"]') || document.querySelector('[data-testid="run-memory-stop"]'))?.innerText, [], 200000);
+  t.ok(w, 'a memory warning or stop while the flyback runs', await t.ev(() => JSON.stringify({ busy: window.__bs.A.analysisBusy.value, err: window.__bs.A.analysisError.value?.slice(0, 200) })));
+  const mem = await t.ev(() => window.__bs.A.runMemory.value);
+  await t.shot('f19-run-memory-warning');
+  if (mem) {
+    t.sub('B3-20-mem/warning', /This run is heading for about [\d.]+ million points of \d+ signals, \d+ times the 90,000 steps/.test(w) && /GB of results/.test(w) && !/[;!\u2014]/.test(w), w.slice(0, 400));
+    t.sub('B3-20-mem/projection', mem.projected > 4 * mem.setupSteps && mem.setupSteps === 90000, `projected ${mem.projected} points against ${mem.setupSteps}`);
+  }
+  const low = mem?.limit != null && mem.limit < 7e9;
+  if (low || !mem) {
+    // 3. a limit under the run's need: it stops with E_MEMORY, every way out named, Keep less one click away
+    const stop = await t.waitFor(() => document.querySelector('[data-testid="run-memory-stop"]')?.innerText, [], 200000);
+    await t.shot('f19-run-memory-stop');
+    const d = await t.ev(() => window.__bs.A.analysisErrorDiags.value.find(x => x.code === 'E_MEMORY'));
+    t.sub('B3-20-mem/stop', !!stop && !!d && /^ngspice stopped this transient at \d+ % of the way/.test(d.message) && /shorter stop time or a larger maximum step/.test(stop) && !!(await t.ev(() => document.querySelector('[data-testid="run-memory-keep-less"]'))), (stop ?? 'no stop box').slice(0, 400));
+  } else {
+    await t.ev(() => window.__bs.A.cancelAnalysis());
+  }
+  await t.until(async () => !(await t.ev(() => window.__bs.A.analysisBusy.value)), 20000);
+  await t.ev(() => { window.__bs.A.analysisError.value = null; });
+  // 4. the next run counts with the points the last one made (or was heading for)
+  await t.ev(() => { window.__runP = window.__bs.runAnalysis('tran').catch(e => String(e?.message ?? e)); });
+  const again = await t.waitFor(() => document.querySelector('[data-testid="pre-run"]')?.innerText, [], 20000);
+  await t.shot('f19-pre-run-measured');
+  const n = await t.ev(() => window.__bs.A.preRun.value);
+  t.sub('B3-20-mem/pre-run-measured', !!again && n?.ratio > 4 && !n.lowerBound && /as the last ngspice run of this circuit made/.test(again) && !!(await t.ev(() => document.querySelector('[data-testid="pre-run-thin"]'))), (again ?? 'no notice').slice(0, 300));
+  await t.ev(() => window.__bs.A.cancelPreRun());
+});

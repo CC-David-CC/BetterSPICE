@@ -29,7 +29,8 @@ import { csvText, writeCsvPieces, CSV_ROWS } from './csvWrite';
 /** 2.7 GB, 240 MB */
 const fmtBytes = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);
 import { runStep } from './runStep';
-import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, references, keepReference, toggleReference, dropReference, runNotice, acceptFasterRun, keepSlowRun, preRun, confirmPreRun, fasterPreRun, cancelPreRun, thinPreRun, MEM_FACTOR, csvTestPath, csvLast } from './state';
+import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace, references, keepReference, toggleReference, dropReference, runNotice, acceptFasterRun, keepSlowRun, preRun, confirmPreRun, fasterPreRun, cancelPreRun, thinPreRun, MEM_FACTOR, csvTestPath, csvLast, runMemory, keepLessRun, keepGoingRun } from './state';
+import { memoryWarningText, fmtCount } from './runMemory';
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { runPhase } from '@/state/runPhase';
 import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
@@ -69,6 +70,26 @@ function EngineErrorBox({ message }: { message: string }) {
   const rt = root.value;
   const s = useMemo(() => summarizeEngineError(message, rt.parts.map(p => p.id), analysisErrorDiags.value), [message, rt, analysisErrorDiags.value]);
   const dismiss = () => { analysisError.value = null; };
+  // a run stopped at its memory limit (E_MEMORY): what it was heading for and the three ways out, Keep less one click away
+  const mem = analysisErrorDiags.value.find(d => d.code === 'E_MEMORY');
+  if (mem) {
+    const probes = (doc.value.probes ?? []).length + extraProbes.value.length;
+    return (
+      <div class="an-error an-error-sum" role="alert" data-testid="run-memory-stop">
+        <div class="an-err-main">
+          <b>Simulation stopped at the memory limit:</b> <span class="an-err-title">{mem.message}</span>
+          <p><i>Try:</i> a shorter stop time or a larger maximum step (Setup, F6), or Keep less: {probes
+            ? `the ${probes} probed signal${probes > 1 ? 's keep' : ' keeps'} every step and the other signals are left out.`
+            : 'it keeps the probed signals at every step, and this circuit has no probe yet. Add one (P) on the signals you need.'}</p>
+        </div>
+        <div class="an-err-btns">
+          {probes > 0 && <button class="btn2 sm pri" onClick={() => void keepLessRun()} data-testid="run-memory-keep-less">Keep less and run again</button>}
+          <button class="btn2 sm" onClick={() => openDialog('simsetup')}>Setup</button>
+          <button class="btn2 sm" onClick={dismiss}>Dismiss</button>
+        </div>
+      </div>
+    );
+  }
   if (!s) return (
     <div class="an-error" role="alert">
       <b>Simulation failed:</b> <span>{message}</span>
@@ -641,20 +662,26 @@ function AnalysisBody({ popout }: { popout?: number }) {
         const step = eng(n.maxStep, 's').replace(/⁠/g, '');
         return (
           <div class="an-notice" role="alertdialog" aria-label="Before this run" data-testid="pre-run">
-            <div><b>{n.measured ? 'About' : 'Up to about'} {fmtDuration(n.seconds)}</b>: {Math.round(n.steps).toLocaleString('en-US')} steps of {step}{n.measured ? ', at the speed of the last run' : ''}.</div>
+            {n.lowerBound
+              ? <div data-testid="pre-run-lower-bound"><b>At least {fmtDuration(n.seconds)}</b>: at least {Math.round(n.steps).toLocaleString('en-US')} steps of {step}. ngspice adds a step at every switching edge, so a switching circuit makes many more. The run says where it is heading once it starts.</div>
+              : n.ratio !== undefined
+                ? <div><b>About {fmtDuration(n.seconds)}</b>: about {fmtCount(n.steps)} points, {n.ratio >= 1.5 ? `${Math.round(n.ratio)} times the stop time over the ${step} step, ` : ''}as the last ngspice run of this circuit made.</div>
+                : <div><b>{n.measured ? 'About' : 'Up to about'} {fmtDuration(n.seconds)}</b>: {Math.round(n.steps).toLocaleString('en-US')} steps of {step}{n.measured ? ', at the speed of the last run' : ''}.</div>}
             {n.why && <div class="dock-meta" data-testid="pre-run-why">Auto step: {n.why.replace(/⁠/g, '')}.</div>}
-            <div>Data: {n.signals} signals x {Math.round(n.steps).toLocaleString('en-US')} steps = {fmtBytes(n.allBytes)}.{' '}
+            <div>Data: {n.signals} signals x {Math.round(n.steps).toLocaleString('en-US')} steps = {n.lowerBound ? 'at least ' : ''}{fmtBytes(n.allBytes)}.{' '}
               {n.slice != null && !n.desktop
                 ? `Too much for the browser engine. All signals keep the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))}). The probes keep every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}). The desktop app keeps every step.`
                 : 'Every signal is kept at every step.'}</div>
             {n.slice != null && n.desktop && n.memFree != null && n.allBytes * MEM_FACTOR > n.memFree && (
-              <div class="dock-meta" data-testid="pre-run-memory">This needs about {fmtBytes(n.allBytes * MEM_FACTOR)} of memory while the result comes in, and about {fmtBytes(n.memFree)} is free now. Keep less needs {fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8) + n.steps * Math.max(1, n.probes) * 8)}.</div>
+              <div class="dock-meta" data-testid="pre-run-memory">This needs about {fmtBytes(n.allBytes * MEM_FACTOR)} of memory while the result comes in, and about {fmtBytes(n.memFree)} is free now. Keep less needs {fmtBytes((n.ngspice ? 0 : Math.min(n.allBytes, ALL_BUDGET * 8)) + n.steps * Math.max(1, n.probes) * 8)}.</div>
             )}
             {o && <div class="dock-meta">Faster: Gear with a {eng(o.maxStep, 's').replace(/⁠/g, '')} step, about {fmtDuration(o.seconds)}. {o.drawbacks.join(' ')}</div>}
             <div class="an-notice-btns">
               <button class="btn2 sm pri" onClick={confirmPreRun}>Run</button>
               {n.slice != null && n.desktop && <button class="btn2 sm" onClick={thinPreRun} data-testid="pre-run-thin"
-                title={`The probes at every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}), every other signal as the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))})`}>Keep less</button>}
+                title={n.ngspice
+                  ? `The ${n.probes} probed signals at every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}), the other signals left out`
+                  : `The probes at every step (${fmtBytes(n.steps * Math.max(1, n.probes) * 8)}), every other signal as the lowest and highest value of every ${eng(n.slice, 's').replace(/⁠/g, '')} (${fmtBytes(Math.min(n.allBytes, ALL_BUDGET * 8))})`}>Keep less</button>}
               {o && <button class="btn2 sm" onClick={fasterPreRun}>Gear, {eng(o.maxStep, 's').replace(/⁠/g, '')}</button>}
               <button class="btn2 sm" onClick={cancelPreRun}>Cancel</button>
             </div>
@@ -662,6 +689,23 @@ function AnalysisBody({ popout }: { popout?: number }) {
         );
       })()}
       {!analysisBusy.value && <KickNotice />}
+      {analysisBusy.value && runMemory.value && (() => {
+        const w = runMemory.value!;
+        const t = memoryWarningText(w);
+        return (
+          <div class="an-notice" role="alert" data-testid="run-memory">
+            <div><b>{t.head}</b></div>
+            <div class="dock-meta">{t.detail}</div>
+            <div class="dock-meta">{w.probes
+              ? `Keep less stops this run and runs it again with the ${w.probes} probed signal${w.probes > 1 ? 's' : ''} at every step and the other signals left out.`
+              : 'To keep less, add a probe (P) on each signal you need: Keep less keeps the probed signals at every step and leaves the others out.'}</div>
+            <div class="an-notice-btns">
+              {w.probes > 0 && !w.over && <button class="btn2 sm pri" onClick={() => void keepLessRun()} data-testid="run-memory-keep-less">Stop and keep less</button>}
+              {!w.over && <button class="btn2 sm" onClick={keepGoingRun} data-testid="run-memory-keep-going">Keep going</button>}
+            </div>
+          </div>
+        );
+      })()}
       {analysisBusy.value && runNotice.value && (() => {
         const n = runNotice.value!;
         const o = n.offer;

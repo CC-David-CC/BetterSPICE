@@ -121,7 +121,11 @@ export const memoryAvailable = () => call<number | null>('memory_available').cat
 export interface SimPrep { step: number; steps: number; label: string; done: number; total: number; step_ms: number }
 export interface SimProgress { busy: boolean; queued: number; status: string; percent: number | null; elapsed_ms: number;
   /** the preparation step of an ngspice run before its own percentage (bs_ngspice::prep) */ prep?: SimPrep;
-  /** the simulator is done and the result is being packed for the window */ wrap?: string }
+  /** the simulator is done and the result is being packed for the window */ wrap?: string;
+  /** an ngspice transient's size so far and where it is heading (bs_ngspice::budget::Memory) */ memory?: SimMemory }
+/** The points an ngspice transient has made, its signals, and from 3 % of the run on the whole run's points, result bytes and
+ *  memory need at this rate, with the limit it stops at (E_MEMORY). */
+export interface SimMemory { points: number; signals: number; projected_points?: number; projected_bytes?: number; projected_need?: number; limit?: number; limit_from?: string }
 export const simulateProgress = () => call<SimProgress>('simulate_progress');
 /** Cancel the ngspice run in flight (its simulate() then rejects with "Simulation cancelled."). False when idle. */
 export const simulateCancel = () => call<boolean>('simulate_cancel');

@@ -1252,7 +1252,10 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
     // `keepAll`: the desktop app packs the result's columns (src-tauri packed.rs), so the JSON-size budget does not
     // apply and every vector is kept unless the user asked to keep less
     let keep_all = params.get("keepAll").and_then(|v| v.as_bool()).unwrap_or(false);
-    let (mut list, narrowed) = if keep_all { (full, false) } else { save_for_run(full, &probes, points) };
+    // `keepLess`: the user chose Keep less (the app, after a run stopped at its memory limit or before a big run): only
+    // the probed signals, each at every step, whatever the estimate says (ngspice's points are not known before the run)
+    let keep_less = !keep_all && params.get("keepLess").and_then(|v| v.as_bool()).unwrap_or(false);
+    let (mut list, narrowed) = if keep_all { (full, false) } else { save_for_run(full, &probes, if keep_less { f64::INFINITY } else { points }) };
     // the taps' currents are kept even when a long run keeps only the probes
     for t in &taps {
         let i = format!("i({})", t.src.to_ascii_lowercase());
@@ -1260,7 +1263,13 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
             list.push(i);
         }
     }
-    if narrowed {
+    if narrowed && keep_less {
+        diags.push(Diag::warning(
+            "W_SAVE_PROBES",
+            format!("Keep less: only the {} probed signals were kept, each at every step, not all {total} nets and currents.", list.len()),
+            "Click a net or part to add its trace (the run repeats with it). To keep every signal, shorten the run or raise the maximum step.",
+        ));
+    } else if narrowed {
         diags.push(Diag::warning(
             "W_SAVE_PROBES",
             format!("Long run (about {} points): only the {} probed signals were kept, not all {total} nets and currents, so the result stays small.", points.round(), list.len()),
@@ -1788,6 +1797,22 @@ R1 a b 4k
             assert_eq!(names.len(), 2, "{names:?}");
             assert!(w.get("V(OUT)").is_some() && w.get("I(R2)").is_some(), "{names:?}");
             assert!(r["diags"].as_array().unwrap().iter().any(|d| d["code"] == "W_SAVE_PROBES"), "{}", r["diags"]);
+            // Keep less (`keepLess`, the app): the probes only, at every step, also for a short run the estimate calls small
+            let short = json.replacen("\"name\":\"acc\"", "\"name\":\"acc\",\"sim\":{\"simulate\":{\"stop\":1e-3,\"maxStep\":1e-5}}", 1);
+            let all = simulate_accurate(&short, "tran", &serde_json::json!({"probes": ["V(OUT)", "I(R2)"]}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+            let wa: bs_ngspice::NgWaves = serde_json::from_value(all["waves"].clone()).unwrap();
+            assert!(wa.series.len() > 2, "a short run keeps every signal");
+            let less = simulate_accurate(&short, "tran", &serde_json::json!({"probes": ["V(OUT)", "I(R2)"], "keepLess": true}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+            let wl: bs_ngspice::NgWaves = serde_json::from_value(less["waves"].clone()).unwrap();
+            assert_eq!(wl.series.len(), 2, "{:?}", wl.series.iter().map(|s| &s.name).collect::<Vec<_>>());
+            assert_eq!(wl.x, wa.x, "every step is kept");
+            assert_eq!(wl.get("V(OUT)").unwrap().values, wa.get("V(OUT)").unwrap().values, "the same values");
+            let d = less["diags"].as_array().unwrap().iter().find(|d| d["code"] == "W_SAVE_PROBES").expect("says so");
+            assert!(d["message"].as_str().unwrap().starts_with("Keep less: only the 2 probed signals were kept, each at every step"), "{d}");
+            // keepAll wins
+            let both = simulate_accurate(&short, "tran", &serde_json::json!({"probes": ["V(OUT)"], "keepLess": true, "keepAll": true}), &dir).unwrap_or_else(|e| panic!("{e:?}"));
+            let wb: bs_ngspice::NgWaves = serde_json::from_value(both["waves"].clone()).unwrap();
+            assert_eq!(wb.series.len(), wa.series.len());
         }
         // missing model: exact message
         let bad = json.replace("\"model\":\"DV\"", "\"model\":\"NOPE\"");

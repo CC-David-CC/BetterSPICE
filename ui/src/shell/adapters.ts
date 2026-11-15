@@ -302,7 +302,7 @@ async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, e
   // PSpice not available for parts with Cadence-encrypted models: the run below uses their fitted behavioural models
   let fallback: string | undefined;
   if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc') && !(await huge())) try {
-    const r = await withProbes(await nativeAnalysis(kind, params, d, probes, undefined, !opts.thin, kind === 'tran'), d, probes, params);
+    const r = await withProbes(await nativeAnalysis(kind, params, d, probes, undefined, !opts.thin, kind === 'tran', !!opts.thin), d, probes, params);
     // a probe the native bs-engine run has no series for (a pin current of a multi-pin part) runs again in the
     // analysis pool on the same circuit; never for an ngspice (vendor model) run, whose models the pool lacks
     if (r.kind === 'tran' && !r.ngspice && r.missing?.length) {
@@ -736,7 +736,7 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[
  *  vendor models). Every signal of the run except ngspice's subcircuit internals; withProbes picks the probes. */
 /** `keepAll`: ngspice keeps every vector however long the run (the user did not choose Keep less). */
 /** `live`: the Analysis view plots the run so far while it goes (a Simulate transient; not the runs of a parameter step or FFT). */
-async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[] = [], run?: NativeRun, keepAll = true, live = false): Promise<AnalysisResult> {
+async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[] = [], run?: NativeRun, keepAll = true, live = false, keepLess = false): Promise<AnalysisResult> {
   const t0 = performance.now();
   // as the fields read them: "1M" is mega here and in the built-in sweeps, but milli to the desktop engines, which read SPICE
   // text ("1M" as a stop frequency was refused there as 1 mHz). Text that is no number goes on, for their message.
@@ -748,6 +748,9 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   // ngspice keeps only these when a long run would return too much (bs_models::accurate::save_for_run)
   if (kind !== 'op' && probes.length && needsAccurate(d)) args.probes = probeVectors(probes, d, await netMapOf(d));
   if (kind !== 'op' && keepAll) args.keepAll = true;
+  // Keep less, chosen by the user (before a big run, or after one stopped at its memory limit): an ngspice run keeps the
+  // probed signals only, each at every step (bs_models::accurate keepLess)
+  if (kind === 'tran' && keepLess && !keepAll && needsAccurate(d)) args.keepLess = true;
   if (run) args.runGroup = run.group;
   // the Newton predictor (Simulate menu, off by default): the Simulate transient on the built-in engine only
   if (kind === 'tran' && live && predictorOn.peek() && !needsAccurate(d)) args.predictor = true;

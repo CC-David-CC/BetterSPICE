@@ -519,6 +519,15 @@ sizes). The Gear button (it names the new step) switches to Gear-2 with a maximu
 keeps the choice you made. While the run goes, the bar
 shows the percentage and the time left.
 
+**Vendor-model runs (ngspice).** ngspice adds a point at every switching edge, so a switching circuit makes far more points
+than its stop time over its maximum step: the mains flyback example makes about 4.95 million where its setup gives 90,000.
+Before the first run of such a circuit the notice counts "at least" that many steps. While the run goes, from 3 % of the way
+on, the Analysis view says where it is heading when that is big: the points, the result size, the memory it needs and the
+limit (80 % of the memory free when the run started). **Stop and keep less** stops it and runs it again with only the probed
+signals, each at every step. **Keep going** lets it run. A run heading over the limit stops by itself and keeps nothing, with
+the ways out: a shorter stop time, a larger maximum step, or **Keep less and run again**. The next run of the circuit counts
+with the points the last one made, so its notice gives the real size. Nothing is thinned unless you choose Keep less.
+
 **The run so far.** While a long Simulate transient goes in the desktop app, the Analysis view draws the waveform so far,
 updated about once a second, and an **In progress** chip shows how far the run is. The picture is thinned (a spike shorter
 than a slice still shows), Export CSV and PNG wait, and the full result replaces it when the run ends.

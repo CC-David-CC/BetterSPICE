@@ -47,6 +47,9 @@ pub struct Progress {
     /// The preparation step while the run has no percentage of its own yet ([`prep`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prep: Option<prep::Prep>,
+    /// The transient's size so far and where it is heading ([`budget::Memory`]), once ngspice has sent points.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub memory: Option<budget::Memory>,
 }
 
 /// The preparation of an accurate-mode run before ngspice reports a percentage: reading the circuit, finding the
@@ -169,7 +172,7 @@ pub fn progress() -> Progress {
         // only worker processes are running (a parameter step's other values)
         let status = pool::remote_status();
         let percent = status.rsplit(':').next().and_then(|t| t.trim().trim_end_matches('%').trim().parse::<f64>().ok()).filter(|p| (0.0..=100.0).contains(p));
-        return Progress { busy: true, queued: QUEUED.load(Ordering::SeqCst), status, percent, elapsed_ms, prep: None };
+        return Progress { busy: true, queued: QUEUED.load(Ordering::SeqCst), status, percent, elapsed_ms, prep: None, memory: None };
     }
     // before ngspice reports a transient percentage: the preparation step (the operating point once ngspice says "op")
     let pr = if percent.is_some() && tran_percent(&status).is_some() {
@@ -179,7 +182,8 @@ pub fn progress() -> Progress {
     };
     // a preparation shows as busy before ngspice itself starts (finding the vendor models, writing the netlist)
     let busy_any = busy || pr.is_some();
-    Progress { busy: busy_any, queued: QUEUED.load(Ordering::SeqCst), status: if busy { status } else { String::new() }, percent: if busy { percent } else { None }, elapsed_ms: if busy { elapsed_ms } else { pr.as_ref().map(|p| p.step_ms).unwrap_or(0) }, prep: pr }
+    let memory = if busy { budget::memory(POINTS.load(Ordering::Relaxed), VECTORS.load(Ordering::Relaxed), tran_percent(&status).map(|p| p / 100.0)) } else { None };
+    Progress { busy: busy_any, queued: QUEUED.load(Ordering::SeqCst), status: if busy { status } else { String::new() }, percent: if busy { percent } else { None }, elapsed_ms: if busy { elapsed_ms } else { pr.as_ref().map(|p| p.step_ms).unwrap_or(0) }, prep: pr, memory }
 }
 
 /// OpenMP threads ngspice may use for its device evaluation (`set num_threads`; BSIM3 / BSIM4 / B4SOI / HiSIM
@@ -639,6 +643,53 @@ pub mod budget {
     thread_local! {
         static B: RefCell<Option<Budget>> = const { RefCell::new(None) };
     }
+    /// The budget of the run in flight, for [`memory`] (progress() runs on another thread than the run).
+    static RUNNING: std::sync::Mutex<Option<(f64, f64, String)>> = std::sync::Mutex::new(None);
+
+    pub(crate) fn set_running(b: Option<&Budget>) {
+        *RUNNING.lock().unwrap_or_else(|e| e.into_inner()) = b.map(|b| (b.limit, b.factor, b.from.clone()));
+    }
+
+    /// The size of the transient in flight, for the app's run notice: the points so far, the signals, and from
+    /// [`FROM`] of the run on the points the whole run makes at this rate, its result and the memory that takes on this
+    /// path, with the limit it is held to (when the run has a budget).
+    #[derive(Debug, Clone, serde::Serialize)]
+    pub struct Memory {
+        pub points: u64,
+        /// signals saved (the time axis not counted)
+        pub signals: u64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub projected_points: Option<f64>,
+        /// bytes of the whole run's result (8 bytes a value, the time axis included)
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub projected_bytes: Option<f64>,
+        /// bytes of memory the whole run takes on this path (`projected_bytes` x the budget's factor)
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub projected_need: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub limit: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub limit_from: Option<String>,
+    }
+
+    /// [`Memory`] for `points` of `vectors` vectors (the scale included) at `frac` of the run; None before the first point.
+    pub fn memory(points: u64, vectors: u64, frac: Option<f64>) -> Option<Memory> {
+        if points == 0 || vectors == 0 {
+            return None;
+        }
+        let b = RUNNING.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let total = frac.filter(|f| *f >= FROM && *f <= 1.0 && points >= 1000).map(|f| points as f64 / f);
+        let bytes = total.map(|t| t * vectors as f64 * 8.0);
+        Some(Memory {
+            points,
+            signals: vectors - 1,
+            projected_points: total,
+            projected_bytes: bytes,
+            projected_need: bytes.zip(b.as_ref()).map(|(x, b)| x * b.1),
+            limit: b.as_ref().map(|b| b.0),
+            limit_from: b.map(|b| b.2),
+        })
+    }
 
     /// Run `f` with the budget `b` on this thread's ngspice runs.
     pub fn with<T>(b: Budget, f: impl FnOnce() -> T) -> T {
@@ -704,6 +755,22 @@ pub mod budget {
             assert!(over(&b, 154_800, 92, 0.02).is_none(), "before 3 % of the run");
             assert!(over(&b, 900, 92, 0.5).is_none(), "a handful of points");
             assert!(over(&Budget { limit: 2e10, ..b.clone() }, 154_800, 92, 0.03).is_none(), "within the limit");
+        }
+
+        #[test]
+        fn the_run_notice_gets_the_projection_from_three_percent_on() {
+            assert!(memory(0, 92, Some(0.5)).is_none(), "no point yet");
+            let m = memory(154_800, 92, Some(0.02)).expect("points so far");
+            assert_eq!((m.points, m.signals, m.projected_points), (154_800, 91, None), "before 3 % only the points so far");
+            set_running(Some(&Budget { limit: 4e9, factor: 3.0, from: "80 % of the memory free now".into(), advice: String::new() }));
+            let m = memory(154_800, 92, Some(0.03)).expect("at 3 %");
+            set_running(None);
+            let t = m.projected_points.unwrap();
+            assert!((t - 5.16e6).abs() < 1.0, "{t}");
+            assert!((m.projected_bytes.unwrap() - 5.16e6 * 92.0 * 8.0).abs() < 1e3);
+            assert!((m.projected_need.unwrap() - 3.0 * 5.16e6 * 92.0 * 8.0).abs() < 1e3);
+            assert_eq!((m.limit, m.limit_from.as_deref()), (Some(4e9), Some("80 % of the memory free now")));
+            assert!(memory(154_800, 92, Some(0.03)).unwrap().limit.is_none(), "no budget, no limit");
         }
     }
 }
@@ -1736,6 +1803,7 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
             tidy_model_logs(self.0);
             ACTIVE.store(false, Ordering::SeqCst);
             CANCEL.store(false, Ordering::SeqCst);
+            budget::set_running(None);
             *ACTIVE_GROUP.lock().unwrap_or_else(|e| e.into_inner()) = None;
             if let Ok(mut t) = STARTED.lock() {
                 *t = None;
@@ -1766,6 +1834,7 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
     POINTS.store(0, Ordering::Relaxed);
     VECTORS.store(0, Ordering::Relaxed);
     let budget = budget::current();
+    budget::set_running(budget.as_ref());
     let mut over_budget: Option<String> = None;
     // background thread so progress() / cancel() work while it runs (a foreground `run` blocks the caller)
     *shared().running.lock().unwrap() = true;
