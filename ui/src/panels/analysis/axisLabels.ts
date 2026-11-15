@@ -37,6 +37,12 @@ function fixedLabels(vals: number[], step: number, unit: string, signed: boolean
   const kmax = Math.min(12, Math.max(0, Math.ceil(1 - Math.log10(s) - 1e-9)));
   let k = 0;
   while (k < kmax && Math.abs(Math.round(s * 10 ** k) - s * 10 ** k) > 1e-6 * s * 10 ** k) k++;
+  if (signed && prefixFree(unit) && k > 3) {
+    // an offset in dB or degrees far below one: one exponent for all ("+1.6e-9"), the unit is on the base
+    const e = Math.floor(Math.log10(top) + 1e-9), q = Math.pow(10, e);
+    const kk = Math.max(0, Math.min(6, e - Math.floor(Math.log10(step) + 1e-9) + (Math.abs(Math.round(step / 10 ** Math.floor(Math.log10(step) + 1e-9)) - step / 10 ** Math.floor(Math.log10(step) + 1e-9)) > 1e-6 ? 1 : 0)));
+    return vals.map(v => { const t = (v / q).toFixed(kk); return (Number(t) < 0 ? '−' + t.slice(1) : '+' + t.replace(/^-/, '')) + 'e' + e; });
+  }
   return vals.map(v => {
     const t = (v / m).toFixed(k), zero = Number(t) === 0, neg = !zero && t.startsWith('-');
     const n = t.replace(/^-/, '');

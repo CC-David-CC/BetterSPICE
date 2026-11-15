@@ -17,6 +17,8 @@ const distinct = l => new Set(l).size === l.length;
 const SI = { a: 1e-18, f: 1e-15, p: 1e-12, n: 1e-9, 'µ': 1e-6, m: 1e-3, '': 1, k: 1e3, M: 1e6, G: 1e9, T: 1e12 };
 const valueOf = (label, unit) => {
   const t = plain(label).replace('−', '-').trim();
+  // (an offset in dB or degrees far below one is written "+1.6e-9", its unit on the base)
+  if (/^[-+][0-9.]+e-?\d+$/.test(t)) return Number(t);
   const m = new RegExp(`^([-+]?[0-9.]+)\\s*([afpnµmkMGT]?)${unit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`).exec(t);
   assert.ok(m, `"${t}" is not a number in ${unit}`);
   return Number(m[1]) * SI[m[2]];
@@ -36,7 +38,7 @@ function checkAxis(lo, hi, n, unit) {
   if (r.base) {
     // the base reads as a number in the unit too, and every offset is short (a few digits, a sign, a prefix)
     assert.ok(Math.abs(valueOf(r.base, unit) - r.baseValue) <= Math.abs(step), `base ${plain(r.base)} against ${r.baseValue}`);
-    for (const l of r.labels) assert.ok(/^[+−]/.test(plain(l)) && plain(l).replace(/[^0-9]/g, '').replace(/^0+/, '').length <= 4, `offset label ${plain(l)}`);
+    for (const l of r.labels) assert.ok(/^[+−]/.test(plain(l)) && plain(l).replace(/e-?\d+$/, '').replace(/[^0-9]/g, '').replace(/^0+/, '').length <= 4, `offset label ${plain(l)}`);
   }
   return r;
 }
@@ -73,6 +75,10 @@ test('dB and degrees, which eng writes with fixed decimals, still get distinct t
   const r = checkAxis(-3.0105, -3.0101, 6, 'dB');
   assert.deepEqual(r.labels.map(plain), ['-3.0104 dB', '-3.0103 dB', '-3.0102 dB', '-3.0101 dB']);
   checkAxis(-45.00012, -45.00002, 6, '°');
+  // the same bug in a Bode plot (B3-16 analysis-ac scene): a flat -6.0206 dB with 1e-9 dB of solver noise printed
+  // "-6.02 dB" on all four ticks
+  const r2 = checkAxis(-6.0206000019, -6.0206000009, 6, 'dB');
+  assert.ok(r2.base && r2.labels.every(l => plain(l).length <= 8), r2.labels.map(plain).join(' | '));
 });
 
 test('labels too wide for the axis switch to an offset, also below OFFSET_DIGITS', () => {
