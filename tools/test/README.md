@@ -57,8 +57,9 @@ Exit codes: 0 ok, 1 a P0 step failed, 2 preflight failed, 3 a P0 step skipped un
 ## Timed checks under load (LV-JS1)
 
 LV-JS1 requires the JS fallback engine to finish each example within 30 s. On a busy PC that wall time measured the other
-processes as well: the two heaviest runs (full-bridge-voltage-mode-regulator, about 25 s on a quiet PC, push-pull-voltage-
-mode-regulator, about 22 s) skipped whenever other agents ran, a flaky check. They are now timed fairly
+processes as well: the heaviest runs (full-bridge-voltage-mode-regulator, about 25 s on a quiet PC, push-pull-voltage-
+mode-regulator, about 22 s, and nine more at 15 to 30 s beside the suite) skipped whenever other agents ran, a flaky check. They
+are now timed fairly
 (tools/qa/live/tests/accuracy.mjs JS1_HEAVY, JS1_TIMING, js1Calibrated):
 
 * A serial lane. suite.mjs runs every item marked `serial` after all other items, one at a time on a worker of its own, so

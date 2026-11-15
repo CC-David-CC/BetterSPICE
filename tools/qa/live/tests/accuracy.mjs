@@ -38,7 +38,7 @@ export function items(tier) {
   out.push({ kind: 'set1', files: ex.filter(f => { const s = JSON.parse(readText(f)).sim?.simulate ?? {}; return (s.method && s.method !== 'trap') || s.gmin !== undefined; }) });
   if (!q) for (let k = 0; k < ex.length; k += 25) out.push({ kind: 'js1', files: ex.slice(k, k + 25).filter(f => !JS1_HEAVY.includes(f)), cost: 3 });
   // the heaviest runs alone, after every other item (suite.mjs serial lane), timed against calibration slices
-  if (!q) out.push({ kind: 'js1', files: JS1_HEAVY.filter(f => ex.includes(f)), serial: true, calibrated: true, cost: 3, timeoutS: 900 });
+  if (!q) out.push({ kind: 'js1', files: JS1_HEAVY.filter(f => ex.includes(f)), serial: true, calibrated: true, cost: 3, timeoutS: 2400 });
   else out.push({ kind: 'js1', files: ['examples/op-amp-circuits/comparator-with-hysteresis.bsc', 'examples/oscillators/bjt-astable-multivibrator.bsc', 'examples/transistor-amplifiers/bjt-schmitt-trigger.bsc', 'examples/transistor-amplifiers/cascode-amplifier.bsc', 'examples/basics/rc-charge.bsc'], cost: 3 });
   // every example with an mcu or a controller with an internal clock goes through LV-JS2 (the JS engine's ports of the MCU,
   // its displays and the switching controllers, beta J1 / J2 / J3), the ones LV-EX1 does not pick on their own
@@ -262,9 +262,15 @@ export function drivenCompare(x, y, why, wl, jl, tw, stop, dt, drive) {
   return over ? { ok: false, note: `${pre}; figures beyond the JS limits: ${body}` } : { ok: true, note: `${n} by its figures: ${body}` };
 }
 
-/** LV-JS1's heaviest runs (about 25 and 22 s of the 30 s on a quiet PC, F18 / J2): they run in suite.mjs's serial lane
- *  (alone, after every other item) and their time is measured against calibration slices (js1Calibrated). */
-export const JS1_HEAVY = ['examples/discrete-switching-regulators/full-bridge-voltage-mode-regulator.bsc', 'examples/discrete-switching-regulators/push-pull-voltage-mode-regulator.bsc'];
+/** LV-JS1's heaviest runs, the ones over 15 s beside the suite's other workers in the run of 15 Nov (J3: 15 to 30 s, the
+ *  first three over 30 s; F18 / J2 named the full bridge and the push-pull, 25 and 22 s alone): they run in suite.mjs's
+ *  serial lane (alone, after every other item) and their time is measured against calibration slices (js1Calibrated). */
+export const JS1_HEAVY = [
+  'discrete-switching-regulators/forward-converter-voltage-mode-regulator', 'transformers/flyback-three-outputs-multi-winding', 'transformers/push-pull-tapped-secondary-two-outputs',
+  'transformers/forward-tapped-secondary-output-select', 'discrete-switching-regulators/full-bridge-voltage-mode-regulator', 'transformers/forward-reset-winding-transformer',
+  'discrete-switching-regulators/flyback-peak-current-mode-sr-latch', 'discrete-switching-regulators/half-bridge-voltage-mode-regulator', 'discrete-switching-regulators/flyback-nmos-voltage-mode-regulator',
+  'transformers/flyback-bias-winding-controller-supply', 'discrete-switching-regulators/push-pull-voltage-mode-regulator',
+].map(f => `examples/${f}.bsc`);
 /** LV-JS1 timing: the run's limit (ms of a quiet PC), a calibration slice every sliceEveryMs of the run, the slice's share
  *  of the stop time, the band of slowdowns taken as a quiet PC (noise), and the wall time after which the run is given up. */
 export const JS1_TIMING = { limitMs: 30000, sliceEveryMs: 1000, sliceShare: 0.005, quietBand: 1.1, capMs: 240000 };
