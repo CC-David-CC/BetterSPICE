@@ -227,3 +227,40 @@ fn inductor_with_rp_or_cp_verifies_its_current() {
         assert!(hit, "{id} was not compared:\n{}", bs_verify::text_table(&[r.clone()], false));
     }
 }
+
+/// HO2: a vendor-model circuit verified by its op only. The op signals make the APPROX figure (a vendor divider whose
+/// equivalent is 50 % off read APPROX 0.00 %), and a vendor circuit with nothing compared is a SKIP with the reason,
+/// never a perfect APPROX 0.00 %.
+#[test]
+fn a_vendor_circuit_with_only_an_op_or_nothing_compared_is_not_approx_zero() {
+    if bs_ngspice::find_library().is_none() {
+        eprintln!("skipping: ngspice DLL not found (run scripts/fetch-ngspice.ps1)");
+        return;
+    }
+    let d = std::env::temp_dir().join(format!("bs-verify-ho2-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::write(d.join("mydiv.lib"), ".subckt MYDIV in out gnd\nR1 in out 1k\nR2 out gnd 1k\n.ends MYDIV\n").unwrap();
+    // the equivalent is the upper resistor alone: 5 V at OUT against the vendor model's 3.333 V
+    let bsc = r#"{"bsc": 1, "name": "vendor divider", "parts": [
+ {"id": "G1", "type": "gnd", "pins": [[0, 4]]},
+ {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": {"v": 10}},
+ {"id": "U1", "type": "subckt", "pins": [[4, 0], [8, 0], [6, 4]], "p": {"model": "MYDIV", "lib": "mydiv.lib", "pinout": "IN:l OUT:r GND:b", "pinmap": [0, 1, 2], "equiv": {"type": "res", "p": {"r": 1000}, "pins": [0, 1]}}},
+ {"id": "G2", "type": "gnd", "pins": [[6, 4]]},
+ {"id": "RL", "type": "res", "pins": [[8, 0], [8, 4]], "p": {"r": 1000}},
+ {"id": "G3", "type": "gnd", "pins": [[8, 4]]}
+], "wires": [[0, 0, 4, 0]], "labels": [{"name": "OUT", "at": [8, 0]}, {"name": "IN", "at": [4, 0]}]}"#;
+    let op = d.join("div_op.bsc");
+    std::fs::write(&op, bsc).unwrap();
+    let r = bs_verify::verify_file(&op);
+    let a = r.approximate.unwrap_or_else(|| panic!("an APPROX figure: {r:?}"));
+    assert!((a - 50.0).abs() < 0.1, "APPROX {a} %, the equivalent's V(OUT) is 50 % off: {}", bs_verify::text_table(&[r.clone()], false));
+    assert!(bs_verify::text_table(&[r.clone()], false).contains("op node voltages"));
+    // a sidecar with no analysis: nothing is compared
+    let none = d.join("div_none.bsc");
+    std::fs::write(&none, bsc).unwrap();
+    std::fs::write(d.join("div_none.verify.json"), r#"{"analyses": []}"#).unwrap();
+    let r = bs_verify::verify_file(&none);
+    assert!(r.approximate.is_none(), "nothing compared must not be APPROX {:?}", r.approximate);
+    assert!(r.skipped.as_deref().is_some_and(|s| s.contains("nothing was compared")), "{:?}", r.skipped);
+    let _ = std::fs::remove_dir_all(&d);
+}

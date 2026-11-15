@@ -755,7 +755,17 @@ pub fn verify_file(bsc: &Path) -> CircuitResult {
                 // transient error (% of range) when there is a transient, else AC magnitude error as %
                 let tran = res.analyses.iter().filter(|a| a.kind == "tran").flat_map(|a| a.signals.iter()).filter(|s| !s.max_abs.is_nan() && s.unit == "V").map(|s| 100.0 * s.secondary).fold(f64::NAN, f64::max);
                 let ac = res.analyses.iter().filter(|a| a.kind == "ac").flat_map(|a| a.signals.iter()).filter(|s| !s.max_abs.is_nan()).map(|s| 100.0 * (10f64.powf(s.max_abs / 20.0) - 1.0)).fold(f64::NAN, f64::max);
-                let worst = if tran.is_finite() { tran } else if ac.is_finite() { ac } else { 0.0 };
+                // an op-only circuit: the worst relative node-voltage error (it was left out, so a vendor divider 50 % off
+                // read APPROX 0.00 %, HO2)
+                let op = res.analyses.iter().filter(|a| a.kind == "op").flat_map(|a| a.signals.iter()).filter(|s| !s.max_abs.is_nan() && s.unit == "V").map(|s| 100.0 * s.secondary).fold(f64::NAN, f64::max);
+                let compared = res.analyses.iter().flat_map(|a| a.signals.iter()).any(|s| !s.max_abs.is_nan());
+                if !compared {
+                    // nothing was compared (the op was not comparable and nothing else ran): a SKIP with the reason,
+                    // never a perfect APPROX 0.00 % (the D20 rule: 0 measured is not a pass)
+                    res.skipped = Some(format!("vendor model: nothing was compared with ngspice{}", if res.note.is_empty() { String::new() } else { format!(" ({})", res.note) }));
+                    return res;
+                }
+                let worst = if tran.is_finite() { tran } else if ac.is_finite() { ac } else if op.is_finite() { op } else { 0.0 };
                 // the means' floor: 1 % of the circuit's largest level (Steady::with_floor), and the details say so
                 let top = res.analyses.iter().filter(|a| a.kind == "tran").flat_map(|a| a.signals.iter()).filter_map(|s| s.steady.as_ref()).map(|st| st.mean_ref.abs()).fold(0.0f64, f64::max);
                 for sg in res.analyses.iter_mut().filter(|a| a.kind == "tran").flat_map(|a| a.signals.iter_mut()) {
@@ -792,7 +802,7 @@ pub fn verify_file(bsc: &Path) -> CircuitResult {
                     );
                 } else {
                     res.approximate = Some(worst);
-                    res.approximate_basis = "pointwise".into();
+                    res.approximate_basis = if tran.is_finite() || ac.is_finite() { "pointwise".into() } else { "op".into() };
                 }
                 res.approximate_pointwise = Some(worst);
             }
@@ -822,6 +832,16 @@ pub fn verify_text(text: &str, spec: &Spec, file: &str) -> CircuitResult {
         Ok(c) => verify_circuit(c, spec, file),
         Err(d) => CircuitResult { file: file.to_string(), note: spec.note.clone(), error: Some(format!("{file} does not load in bs-engine: {}", diags_text(&d))), ..Default::default() },
     }
+}
+
+/// An ngspice op error that says ngspice found no DC solution (its iteration limit, gmin and source stepping, the
+/// transient op), the one op failure of a vendor model that is "not comparable". ngspice missing, a model file not found
+/// or a deck ngspice refuses is not that: before, every "ngspice op failed" was called "no DC operating point" and, in a
+/// circuit with only an op, left nothing compared and an APPROX 0.00 % (HO2).
+fn no_dc_solution(e: &str) -> bool {
+    let l = e.to_ascii_lowercase();
+    l.starts_with("ngspice op failed")
+        && ["iteration limit", "gmin stepping failed", "source stepping failed", "transient op failed", "no convergence", "timestep too small"].iter().any(|w| l.contains(w))
 }
 
 /// Run one netlisted circuit with a spec (hierarchical circuits: load with `bs_engine::load_path`).
@@ -892,7 +912,7 @@ pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
         // a vendor model without a DC operating point in ngspice (a controller's oscillator and latch): Simulate's .op
         // fails the same way, even with its convergence aids, so there is nothing to compare with. Not comparable, not
         // a failure (the owner's rule for verify), and the circuit's other analyses still count
-        if vendor_run_ctx() && matches!(a, AnalysisSpec::Op { .. }) && ar.error.as_deref().is_some_and(|e| e.starts_with("ngspice op failed")) {
+        if vendor_run_ctx() && matches!(a, AnalysisSpec::Op { .. }) && ar.error.as_deref().is_some_and(no_dc_solution) {
             let why = format!("op not comparable: ngspice finds no DC operating point of the vendor model, and Simulate's .op stops the same way ({})", ar.error.as_deref().unwrap_or("").chars().take(160).collect::<String>());
             r.note = if r.note.is_empty() { why } else { format!("{}. {why}", r.note) };
             continue;
@@ -2199,6 +2219,8 @@ pub fn approx_text(r: &CircuitResult) -> String {
     let a = r.approximate.unwrap_or(f64::NAN);
     if r.approximate_basis.starts_with("steady") {
         format!("{a:.2} %, {}", r.approximate_basis)
+    } else if r.approximate_basis == "op" {
+        format!("worst {a:.2} % relative error of the op node voltages")
     } else {
         format!("worst {a:.2} % of range (pointwise)")
     }
@@ -2211,7 +2233,9 @@ pub fn text_table(rs: &[CircuitResult], failures_only: bool) -> String {
         let cname = Path::new(&r.file).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         if let Some(a) = r.approximate {
             if !failures_only {
-                rows.push([cname.clone(), "tran".into(), "-".into(), format!("vendor model (ngspice) vs behavioural equivalent: {}", approx_text(r)), "-".into(), format!("APPROX ±{a:.1} %")]);
+                // the analysis the figure comes from (tran, else AC, else op), not "tran" for every circuit
+                let kind = ["tran", "ac", "op"].into_iter().find(|k| r.analyses.iter().any(|x| x.kind == *k)).unwrap_or("-");
+                rows.push([cname.clone(), kind.into(), "-".into(), format!("vendor model (ngspice) vs behavioural equivalent: {}", approx_text(r)), "-".into(), format!("APPROX ±{a:.1} %")]);
             }
             continue;
         }
@@ -2423,5 +2447,19 @@ mod refine_limit_tests {
         let mut ar2 = AnalysisResult { signals: vec![sig("V(A)", false)], ..Default::default() };
         with_limit(&mut ar2, 30.0, |a| a.signals[0].diagnosis = "refined".into());
         assert_eq!(ar2.signals[0].diagnosis, "refined");
+    }
+}
+
+#[cfg(test)]
+mod not_comparable_tests {
+    /// HO2: only ngspice's own "no DC solution" makes a vendor op not comparable; a missing ngspice or a missing model
+    /// stays an error of the analysis.
+    #[test]
+    fn only_a_dc_solution_ngspice_cannot_find_is_not_comparable() {
+        assert!(super::no_dc_solution("ngspice op failed: ngspice simulation failed: doAnalyses: iteration limit reached | run simulation(s) aborted"));
+        assert!(super::no_dc_solution("ngspice op failed: Warning: Dynamic gmin stepping failed | Warning: source stepping failed"));
+        assert!(!super::no_dc_solution("ngspice op failed: ngspice.dll was not found (looked in $BSPICE_NGSPICE and vendor/ngspice/bin above the working directory and the executable)."));
+        assert!(!super::no_dc_solution("ngspice op failed: U1: model file x.lib (p.lib) was not found. Looked in: here"));
+        assert!(!super::no_dc_solution("bs-engine op failed: iteration limit reached"));
     }
 }
