@@ -144,3 +144,70 @@ test('gatedrv: half_bridge HO / LO after tpd, LO with the dead time, levels of t
   // HO before VB charged: the bootstrap diode charges VB to about VDD - 0.6 V, HO high follows VB
   assert.ok(at(j, 2.5e-6, 3) > 10.5 && Math.abs(at(j, 2.5e-6, 1) - at(j, 2.5e-6, 3) * 0.2 / 0.201) < 0.05, `HO ${at(j, 2.5e-6, 1)} V on VB ${at(j, 2.5e-6, 3)} V`);
 });
+
+test('ultrasonic: a 20 us TRIG pulse gives ECHO 0.25 ms after its fall for the round trip 2 dist / 343 m/s, as the WASM engine', { skip: noWasm }, () => {
+  // S1 VCC (0,0) TRIG (2,0) ECHO (4,0) GND (6,0); 10 kOhm on ECHO
+  const d = doc('sonar', 1e-6, [
+    P('VS', 'vdc', [[0, 0], [0, 10]], { v: 5 }), P('VT', 'vpulse', [[2, 0], [2, 10]], { v1: 0, v2: 5, delay: 1e-4, rise: 1e-7, fall: 1e-7, width: 2e-5, period: 1 }),
+    P('S1', 'ultrasonic', [[0, 0], [2, 0], [4, 0], [6, 0]], { dist: 0.5 }), P('RE', 'res', [[4, 0], [4, 10]], { r: 1e4 }),
+    P('G0', 'gnd', [[0, 10]]), P('G1', 'gnd', [[2, 10]]), P('G2', 'gnd', [[4, 10]]), P('G3', 'gnd', [[6, 0]]),
+  ], [], [['ECHO', [4, 0]], ['TRIG', [2, 0]]]);
+  const stop = 4e-3, j = jsRun(d, stop, ['ECHO', 'TRIG']), w = wasmRun(d, stop, ['ECHO', 'TRIG']);
+  const [worst, when] = worstAt(j, w, 1, stop);
+  assert.ok(worst < 1e-6, `V(ECHO) within 1 uV of WASM, worst ${worst} V at ${when}`);
+  // TRIG falls through 1.5 V at 100 us + 100 ns rise + 20 us + 70 ns (located within EVENT_TOL 1 ns); ECHO's 1 us edge
+  // starts 0.25 ms later and ends on a breakpoint (a step lands there), high 2 x 0.5 / 343 s, level 5 V x 10 k / (10 k + 50)
+  const tf = 1e-4 + 1e-7 + 2e-5 + 1e-7 * 3.5 / 5, hi = 5 * 1e4 / (1e4 + 50);
+  const upEnd = j.find(r => r[1] >= hi - 1e-9)[0], dnEnd = j.find(r => r[0] > upEnd && r[1] <= 1e-9)[0];
+  assert.ok(upEnd >= tf + 0.25e-3 + 1e-6 - 1e-12 && upEnd <= tf + 0.25e-3 + 1e-6 + 1e-9, `ECHO's rising edge ends at ${upEnd}, closed form ${tf + 0.25e-3 + 1e-6} (+ EVENT_TOL)`);
+  assert.ok(Math.abs(dnEnd - upEnd - 2 * 0.5 / 343) < 1e-12, `ECHO width ${dnEnd - upEnd}, closed form ${2 * 0.5 / 343}`);
+  assert.ok(Math.abs(at(j, 2e-3) - hi) < 1e-6, `ECHO high ${at(j, 2e-3)} V`);
+});
+
+test('pir: motion set while running drives OUT to 3.3 V behind 100 ohm, held t_hold after it clears (Module::update)', () => {
+  // P1 VCC (0,0) OUT (2,0) GND (4,0); 10 kOhm on OUT
+  const d = doc('pir', 1e-4, [
+    P('VS', 'vdc', [[0, 0], [0, 10]], { v: 5 }), P('P1', 'pir', [[0, 0], [2, 0], [4, 0]], { t_hold: 0.05 }), P('RO', 'res', [[2, 0], [2, 10]], { r: 1e4 }),
+    P('G0', 'gnd', [[0, 10]]), P('G1', 'gnd', [[2, 10]]), P('G2', 'gnd', [[4, 0]]),
+  ], [], [['OUT', [2, 0]]]);
+  const e = new JsEngine();
+  assert.deepEqual(e.load(structuredClone(d)).filter(x => x.severity === 'error' || x.code === 'E_MODEL'), []);
+  e.setDt(1e-4);
+  const key = '2,0', v = () => { const f = e.frame(); return f.nodeV[f.netOfPoint.get(key)]; };
+  const run = t => { while (e.frame().t < t - 1e-12) e.advance(1e-3, 60000); };
+  run(0.01);
+  assert.ok(Math.abs(v()) < 1e-6, `OUT low without motion: ${v()} V`);
+  assert.equal(e.setParam('P1', 'motion', 1), null);
+  run(0.02);
+  assert.ok(Math.abs(v() - 3.3 * 1e4 / (1e4 + 100)) < 1e-6, `OUT high ${v()} V`);
+  assert.equal(e.setParam('P1', 'motion', 0), null);
+  const tClear = e.frame().t;
+  run(tClear + 0.045);
+  assert.ok(v() > 3, `held for t_hold: ${v()} V`);
+  run(tClear + 0.06);
+  assert.ok(Math.abs(v()) < 1e-6, `low after t_hold: ${v()} V`);
+});
+
+test('touch: a touch set while running switches Q t_resp later, TOG toggles on each touch, as the WASM engine (Module::update)', { skip: noWasm }, () => {
+  // T1 Q (0,0) VSS (2,0) I (4,0) AHLB (6,0) VDD (8,0) TOG (10,0); TOG tied to VDD, AHLB to VSS, 10 kOhm on Q
+  const d = doc('touch', 1e-4, [
+    P('VS', 'vdc', [[8, 0], [8, 10]], { v: 3.3 }), P('T1', 'touch', [[0, 0], [2, 0], [4, 0], [6, 0], [8, 0], [10, 0]], { t_resp: 0.01 }),
+    P('RQ', 'res', [[0, 0], [0, 10]], { r: 1e4 }), P('RT', 'res', [[10, 0], [8, 0]], { r: 1 }),
+    P('G0', 'gnd', [[8, 10]]), P('G1', 'gnd', [[0, 10]]), P('G2', 'gnd', [[2, 0]]), P('G3', 'gnd', [[6, 0]]),
+  ], [], [['Q', [0, 0]]]);
+  const e = new JsEngine();
+  assert.deepEqual(e.load(structuredClone(d)).filter(x => x.severity === 'error' || x.code === 'E_MODEL'), []);
+  e.setDt(1e-4);
+  const ww = new wasm.Engine(JSON.stringify(d)); ww.setDt(1e-4);
+  const kq = ww.netNames().indexOf('Q');
+  const vj = () => { const f = e.frame(); return f.nodeV[f.netOfPoint.get('0,0')]; }, vw = () => ww.frame().nodeV[kq];
+  const run = t => { while (e.frame().t < t - 1e-12) e.advance(1e-3, 60000); while (ww.frame().t < t - 1e-12) ww.advance(1e-3, 1e9); };
+  const hi = 3.3 * 1e4 / (1e4 + 50), seen = [];
+  const step = (t, touch) => { if (touch !== null) { e.setParam('T1', 'touch', touch); ww.setParam('T1', 'touch', touch); } run(t); seen.push([vj(), vw()]); };
+  step(0.005, null); step(0.006, 1); step(0.0155, null); step(0.0175, null); step(0.02, 0); step(0.04, null); step(0.041, 1); step(0.06, null);
+  ww.free();
+  // each value is set at the end of the previous run: touch at 5 ms (Q at 15 ms), released at 17.5 ms (TOG: Q stays), touched
+  // again at 40 ms (Q toggles low at 50 ms)
+  const want = [0, 0, hi, hi, hi, hi, hi, 0];
+  seen.forEach(([j, w], k) => { assert.ok(Math.abs(j - w) < 1e-6, `point ${k}: JS ${j} V, WASM ${w} V`); assert.ok(Math.abs(j - want[k]) < 1e-3, `point ${k}: Q ${j} V, want ${want[k]}`); });
+});
