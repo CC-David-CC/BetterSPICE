@@ -12,7 +12,7 @@ All ext devices obey KCL at their pins (`tests/ext_kcl.rs`, live). Every editor 
 
 | type | class | tests | compare against | approximations |
 |---|---|---|---|---|
-| relay | behavioural, exact coil R+L(a) | ext_relay | coil i(t) vs RL step; contact times = pick + 0.4/0.95 t_op | armature moves linearly at 1/t_op, so NO closes at 0.95 t_op after pick (DEVICES_EXT rate rule); contacts log-linear over 1 µs |
+| relay | behavioural, exact coil R+L(a) | ext_relay | coil i(t) vs RL step; contact times = pick + 0.4 t_op (NC opens) and pick + t_op (NO makes) | armature moves linearly at 1/t_op, NC opens at a = 0.4 and NO makes at the end of the travel, t_op after pick (DEVICES_EXT 0.3, A1). Contacts are log-linear over 1 µs |
 | relay_latch | behavioural | ext_relay | set/reset times; pulse_min margin warning | the magnet completes the travel at the drive rate |
 | sw, encoder, jumper | behavioural contacts | ext_switch, ext_mech, ext_board | — | bounce pattern is fixed (10–25 %, 45–55 %, 75–80 % of the window) |
 | ssr | behavioural (LED exact) | ext_ssr | LED V–I; zero-cross turn-on; turn-off at the current zero | triac on-state is a smooth knee (vtm) + ron |
