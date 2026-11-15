@@ -2,7 +2,7 @@
 // Pin currents are reported INTO the part (docs/DEVICES.md).
 import type { BscPart } from '../types';
 import { gndDomain, regKind } from '../types';
-import { pnjlim } from './solver';
+import { pnjlim, pnjlimL } from './solver';
 import { funcShape, shapeValue, type FuncShape } from '../funcgen';
 import { squareShape, batteryVoc, batR, pwlRepeat, pwlLocal, otherWaveAt } from '../sourcewave';
 import { wireGeom } from '../wiregeom';
@@ -129,6 +129,25 @@ export abstract class Dev {
   stampNL(_c: Ctx) {}
   /** After a Newton solve: update iteration variables, return the size of the change (0 = converged). */
   update(_c: Ctx): number { return 0; }
+  /** The part follows engine.rs newton with the Rust device interface: limitLoad before its stamps, converged after the
+   *  solve, instead of update(). */
+  rust = false;
+  /** Its integration states (and the history its accept keeps) are taken at the point of the last Newton load, as
+   *  engine.rs records them (LoadCtx::integrate in the last load, States::rotate at accept): the engine gives lte() and
+   *  accept() the iterate the last stamps used. A linear part's last load is that iterate, a part on the Rust interface
+   *  stamped there (no junction was limited in a converged iteration). */
+  atLoad = false;
+  /** Whether the part has a discrete state (an own event()): its accept() decides at the solution, so it keeps c.x. */
+  get discrete(): boolean { return this.event !== Dev.prototype.event; }
+  /** The limiting of the Rust part's load (Device::load): the solution in c.x limited against the point of the last load,
+   *  kept as the point the next stamps linearise at. `pred`: the first iteration of a transient point takes the solution
+   *  as it is (ngspice MODEINITPRED). Returns noncon, whether a junction was limited. */
+  limitLoad(_c: Ctx, _pred: boolean): boolean { return false; }
+  /** Device::converged at the solution in c.x (ngspice DEVconvTest: the currents predicted there from the last stamps'
+   *  linearisation against the currents stamped), with the tolerances in CONV. */
+  converged(_c: Ctx): boolean { return true; }
+  /** The largest change of the part's pin voltages between two iterates (the worst part of an E_NEWTON message). */
+  moved(c: Ctx, xo: Float64Array): number { let m = 0; for (const n of this.n) if (n > 0) m = Math.max(m, Math.abs(c.x[n - 1] - xo[n - 1])); return m; }
   accept(_c: Ctx) {}
   /** The part's integration states at the solution in c.x, before accept() (Rust: the charges and fluxes its load gave
    *  LoadCtx::integrate): what accept() would store, without storing it. With c.dc (the history frozen after the DC point,
@@ -168,6 +187,7 @@ class Res extends Dev {
 /** First symbol of an isolated ground domain: r_iso in parallel with c_iso (backward Euler) to the main ground.
  *  JsEngine creates it for one symbol per domain. */
 export class IsoGnd extends Dev {
+  atLoad = true;
   spec: ParamSpec = { r_iso: { def: 1e9, gt: 0 }, c_iso: { def: 1e-11, min: 0 } };
   // passive.rs IsoGnd: c_iso is a Cap2, integrated by the engine's rule like every capacitor (trapezoidal; it was backward
   // Euler here), and one of the engine's integration states
@@ -203,24 +223,34 @@ class Pot extends Dev {
   }
 }
 class Cap extends Dev {
+  atLoad = true;
   spec: ParamSpec = { c: { def: 1e-6, gt: 0 }, ic: { def: undefined }, esr: { def: 0, min: 0 } };
   /** vprev: the voltage of the capacitance itself (behind the ESR), iprev: its current, v2: its voltage one accepted point
    *  before vprev (Gear-2) */
   vprev = 0; iprev = 0; v2 = 0;
   /** `ic` seeds the voltage once: a later value edit (setParam re-runs setup) keeps the voltage the part holds. */
   seeded = false;
-  setup() { this.p.c = capValue(this.part, this.p.c); if (!this.seeded && typeof this.p.ic === 'number') this.vprev = this.p.ic; this.seeded = true; }
-  // trapezoidal with or without ESR (the ESR is in series: v = esr i + vc), as the Rust engine integrates every capacitor;
-  // backward Euler only when the circuit asks for it (an ESR used to switch this part to backward Euler, which damps
-  // ringing: an LC tank with a 0.1 ohm loss decayed in a few cycles instead of hundreds)
-  // the capacitance's voltage vc = hist + k i: i = C (ag0 vc + (a1 vprev + a2 v2)) for Gear-2
+  setup() {
+    this.p.c = capValue(this.part, this.p.c); if (!this.seeded && typeof this.p.ic === 'number') this.vprev = this.p.ic; this.seeded = true;
+    // passive.rs Cap: the ESR is a resistor to an internal node (esr), the capacitance behind it (Newton tests that node as
+    // engine.rs does; the ESR was folded into one Norton branch before)
+    this.nInternal = this.p.esr > 0 ? 1 : 0;
+  }
+  /** the node the capacitance's upper plate sits on (after the ESR) */
+  top() { return this.p.esr > 0 ? this.internal[0] : this.n[0]; }
+  // trapezoidal (as the Rust engine integrates every capacitor); backward Euler only when the circuit asks for it (an ESR
+  // used to switch this part to backward Euler, which damps ringing: an LC tank with a 0.1 ohm loss decayed in a few cycles
+  // instead of hundreds); the capacitance's voltage vc = hist + k i: i = C (ag0 vc + (a1 vprev + a2 v2)) for Gear-2
   k(c: Ctx) { return c.gear ? 1 / (this.p.c * c.gear[0]) : c.trap ? c.dt / (2 * this.p.c) : c.dt / this.p.c; }
-  geq(c: Ctx) { return 1 / (this.k(c) + this.p.esr); }
+  geq(c: Ctx) { return 1 / this.k(c); }
   hist(c: Ctx) { return c.gear ? -(c.gear[1] * this.vprev + c.gear[2] * this.v2) / c.gear[0] : this.vprev + (c.trap ? this.k(c) * this.iprev : 0); }
-  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.geq(c)); }
-  stampZ(c: Ctx) { stI(c, this.n[0], this.n[1], -this.geq(c) * this.hist(c)); }
+  stampA(c: Ctx) {
+    if (this.p.esr > 0) stG(c, this.n[0], this.top(), 1 / this.p.esr);
+    stG(c, this.top(), this.n[1], this.geq(c));
+  }
+  stampZ(c: Ctx) { stI(c, this.top(), this.n[1], -this.geq(c) * this.hist(c)); }
   accept(c: Ctx) {
-    const v = nv(c, this.n[0]) - nv(c, this.n[1]), k = this.k(c), h = this.hist(c);
+    const v = nv(c, this.top()) - nv(c, this.n[1]), k = this.k(c), h = this.hist(c);
     const i = this.geq(c) * (v - h);
     this.v2 = this.vprev;
     this.vprev = h + k * i;
@@ -229,7 +259,7 @@ class Cap extends Dev {
   }
   /** passive.rs Cap2 / Cap: the charge C v of the capacitance itself (behind the ESR) and its current */
   lte(c: Ctx, o: LteRec) {
-    const v = nv(c, this.n[0]) - nv(c, this.n[1]);
+    const v = nv(c, this.top()) - nv(c, this.n[1]);
     if (c.dc) { recState(c, o, this.p.c * this.vprev, 0); return; }
     const h = this.hist(c), i = this.geq(c) * (v - h);
     recState(c, o, this.p.c * (h + this.k(c) * i), i);
@@ -238,38 +268,40 @@ class Cap extends Dev {
   restore(s: any) { if (Array.isArray(s)) { this.vprev = s[0]; this.iprev = s[1]; } else if (typeof s === 'number') this.vprev = s; }
 }
 class Ind extends Dev {
+  atLoad = true;
   spec: ParamSpec = { l: { def: 1e-3, gt: 0 }, ic: { def: undefined }, dcr: { def: 0, min: 0 } };
-  /** iprev: the current, vprev: the voltage across the inductance itself (without the DCR drop), i2: the current one
-   *  accepted point before iprev (Gear-2) */
+  /** iprev: the current, vprev: the voltage across the inductance itself (without the DCR drop, the flux's derivative),
+   *  i2: the current one accepted point before iprev (Gear-2) */
   iprev = 0; vprev = 0; i2 = 0;
   /** `ic` seeds the current once: a later value edit (setParam re-runs setup) keeps the current the part carries. */
   seeded = false;
+  /** passive.rs Ind: a branch current unknown (MNA), so Newton tests the current as engine.rs does (reltol of it plus
+   *  abstol); the Norton companion before had no unknown for it */
+  nBranch = 1;
   setup() { if (!this.seeded && typeof this.p.ic === 'number') this.iprev = this.p.ic; this.seeded = true; }
-  // trapezoidal with or without DCR (v = dcr i + L di/dt), as the Rust engine; backward Euler only when asked for
-  // i = base + k vL: vL = L (ag0 i + a1 iprev + a2 i2) for Gear-2
-  k(c: Ctx) { return c.gear ? 1 / (this.p.l * c.gear[0]) : c.trap ? c.dt / (2 * this.p.l) : c.dt / this.p.l; }
-  geq(c: Ctx) { const k = this.k(c); return k / (1 + k * this.p.dcr); }
-  hist(c: Ctx) {
-    const k = this.k(c), base = c.gear ? -(c.gear[1] * this.iprev + c.gear[2] * this.i2) / c.gear[0] : this.iprev + (c.trap ? k * this.vprev : 0);
-    return base / (1 + k * this.p.dcr);
+  // passive.rs Ind load: va - vb - (dcr + ag0 L) i = the flux history (trapezoidal, Gear-2 or backward Euler by the step)
+  stampA(c: Ctx) {
+    const [a, b] = this.n.map(row), br = this.br;
+    at(c, a, br, 1); at(c, b, br, -1); at(c, br, a, 1); at(c, br, b, -1); at(c, br, br, -(this.p.dcr + ag0(c) * this.p.l));
   }
-  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.geq(c)); }
-  stampZ(c: Ctx) { stI(c, this.n[0], this.n[1], this.hist(c)); }
+  stampZ(c: Ctx) { c.z[this.br] += qhist(c, this.p.l * this.iprev, this.p.l * this.i2, this.vprev); }
+  /** the flux's derivative at current i (LoadCtx::integrate of L i): ag0 L i + its history */
+  vl(c: Ctx, i: number) { return ag0(c) * this.p.l * i + qhist(c, this.p.l * this.iprev, this.p.l * this.i2, this.vprev); }
   accept(c: Ctx) {
-    const v = nv(c, this.n[0]) - nv(c, this.n[1]);
-    const i = this.hist(c) + this.geq(c) * v;
+    const i = c.x[this.br], v = this.vl(c, i);
     this.i2 = this.iprev;
-    this.iprev = i; this.vprev = v - this.p.dcr * i; this.pinI[0] = i; this.pinI[1] = -i;
+    this.iprev = i; this.vprev = v; this.pinI[0] = i; this.pinI[1] = -i;
   }
   /** passive.rs Ind: the flux L i and the voltage across the inductance (without the DCR drop) */
   lte(c: Ctx, o: LteRec) {
-    const v = nv(c, this.n[0]) - nv(c, this.n[1]), i = c.dc ? this.iprev : this.hist(c) + this.geq(c) * v;
-    recState(c, o, this.p.l * i, v - this.p.dcr * i, true);
+    const i = c.dc ? this.iprev : c.x[this.br];
+    recState(c, o, this.p.l * i, c.dc ? 0 : this.vl(c, i), true);
   }
-  save() { return [this.iprev, this.vprev]; }
-  restore(s: any) { if (Array.isArray(s)) { this.iprev = s[0]; this.vprev = s[1]; } else if (typeof s === 'number') this.iprev = s; }
+  save() { return [this.iprev, this.vprev, this.i2]; }
+  restore(s: any) { if (Array.isArray(s)) { this.iprev = s[0]; this.vprev = s[1]; if (s.length >= 3) this.i2 = s[2]; } else if (typeof s === 'number') this.iprev = s; }
 }
 class Xfmr extends Dev {
+  atLoad = true;
   spec: ParamSpec = { lp: { def: 1e-3, gt: 0 }, ratio: { def: 1, gt: 0 }, k: { def: 0.999, min: 0, max: 0.99999 } };
   nBranch = 2;
   i1 = 0; i2 = 0;
@@ -940,37 +972,63 @@ class Vref extends Dev {
 }
 
 /* ------------------------------------------------------------ junctions */
+/** The convergence tolerances of a device test (bs-engine num.rs conv_tol): reltol and abstol, the engine raises abstol to
+ *  the KCL rows' round-off floor for a second try (engine.rs newton). */
+export const CONV = { reltol: 1e-3, abstol: 1e-12 };
+const MAX_EXP_ARG = 709;
+/** semi.rs exp_c */
+const expc = (x: number) => Math.exp(Math.min(x, MAX_EXP_ARG));
+/** The junction of a diode as semi/diode.rs (ngspice dioload.c, DIOtemp at 27 C): IS, N and the breakdown BV / IBV. */
 class Junction {
   is = 1e-14; nvt = VT; vcrit = 0.6; bv = Infinity;
   /** reverse current at v = -bv (SPICE IBV: the zener voltage is where the breakdown current reaches ibv) */
   ibv = 1e-3;
+  /** diotemp.c: the breakdown voltage solved so the reverse current at -bv is ibv (tbv), Infinity without bv */
+  tbv = Infinity;
   vd = 0;
   set(is: number, n: number, bv: number, ibv = 1e-3) {
-    this.is = is; this.nvt = n * VT; this.bv = bv; this.ibv = Math.max(is, ibv > 0 ? ibv : 1e-3);
+    this.is = is; this.nvt = n * VT; this.bv = bv; this.ibv = ibv > 0 ? ibv : 1e-3;
     this.vcrit = this.nvt * Math.log(this.nvt / (Math.SQRT2 * is));
-  }
-  limit(vnew: number): number {
-    let v = pnjlim(vnew, this.vd, this.nvt, this.vcrit);
-    if (isFinite(this.bv) && v < -this.bv + 10 * this.nvt) {
-      const vr = pnjlim(-(v + this.bv), -(this.vd + this.bv), this.nvt, this.vcrit);
-      v = -(vr + this.bv);
+    this.tbv = Infinity;
+    if (isFinite(bv)) {
+      // diode.rs temp_update: cbv < total tbv0 / vt keeps bv, else 25 rounds of the fixed point xbv
+      const total = is, cbv = this.ibv, vt = VT, nbv = n;
+      if (cbv < total * bv / vt) this.tbv = bv;
+      else {
+        const tol = CONV.reltol * cbv;
+        let xbv = bv - nbv * vt * Math.log(1 + cbv / total);
+        for (let k = 0; k < 25; k++) {
+          xbv = bv - nbv * vt * Math.log(cbv / total + 1 - xbv / vt);
+          const xcbv = total * (Math.exp((bv - xbv) / (nbv * vt)) - 1 + xbv / vt);
+          if (Math.abs(xcbv - cbv) <= tol) break;
+        }
+        this.tbv = xbv;
+      }
     }
-    return v;
   }
-  /** current and conductance at v */
+  /** diode.rs load: the breakdown limiting below min(0, -tbv + 10 n vt), else pnjlim (with its reverse branch) */
+  limit(vnew: number): number { return this.limitL(vnew)[0]; }
+  limitL(vnew: number): [number, boolean] {
+    if (isFinite(this.tbv) && vnew < Math.min(0, -this.tbv + 10 * this.nvt)) {
+      const [vr, l] = pnjlimL(-(vnew + this.tbv), -(this.vd + this.tbv), this.nvt, this.vcrit);
+      return [-(vr + this.tbv), l];
+    }
+    return pnjlimL(vnew, this.vd, this.nvt, this.vcrit);
+  }
+  /** current and conductance at v (diode.rs dc): the exponential above -3 n vt, the cubic tail below it, the breakdown
+   *  exponential below -tbv; gmin across the junction in the current and the conductance (ngspice dioload.c cd + gmin vd:
+   *  in the conductance alone a node held only by off junctions, between the LEDs of a string, had no defined voltage) */
   ig(v: number): [number, number] {
-    const e = Math.exp(Math.min(v / this.nvt, 80));
-    let i = this.is * (e - 1), g = this.is * e / this.nvt;
-    if (isFinite(this.bv)) {
-      const eb = Math.exp(Math.min(-(v + this.bv) / this.nvt, 80));
-      i -= this.ibv * eb; g += this.ibv * eb / this.nvt;
-    }
-    // gmin across the junction in the current and the conductance (diode.rs dc, ngspice dioload.c cd + gmin vd): in the
-    // conductance alone a node held only by off junctions (between the LEDs of a string) had no defined voltage
+    const vte = this.nvt;
+    let i: number, g: number;
+    if (v >= -3 * vte) { const e = expc(v / vte); i = this.is * (e - 1); g = this.is * e / vte; }
+    else if (!isFinite(this.tbv) || v >= -this.tbv) { let a = 3 * vte / (v * Math.E); a = a * a * a; i = -this.is * (1 + a); g = this.is * 3 * a / v; }
+    else { const e = expc(-(this.tbv + v) / vte); i = -this.is * e; g = this.is * e / vte; }
     return [i + 1e-12 * v, g + 1e-12];
   }
 }
 class Diode extends Dev {
+  atLoad = true;
   spec: ParamSpec = { is: { def: 1e-14, gt: 0 }, n: { def: 1, gt: 0 }, rs: { def: 0, min: 0 }, bv: { def: Infinity, gt: 0 }, ibv: { def: 1e-3 }, cj0: { def: 0 }, tt: { def: 0 } };
   nl = true; iter = true;
   j = new Junction();
@@ -1022,13 +1080,18 @@ class Diode extends Dev {
   stampA(c: Ctx) {
     if (this.nInternal) stG(c, this.n[0], this.internal[0], 1 / this.p.rs);
   }
+  /** the junction current (with the leakage and the charge current) and its conductance the last stamps linearised at
+   *  this.j.vd (diode.rs load: cd, gd, which DIOconvTest reads) */
+  cdL = 0; gdL = 0;
   stampNL(c: Ctx) {
     const [i, g] = this.j.ig(this.j.vd);
+    let cd = i, gd = g;
     if (this.gleak) {
       // -ir (1 - exp(v / 3 vt)) for v < 0
       const v = Math.min(0, this.j.vd), e = Math.exp(v / (3 * this.j.nvt)), il = -this.gleak * (1 - e), gl = this.gleak * e / (3 * this.j.nvt);
       stG(c, this.ja(), this.n[1], gl);
       stI(c, this.ja(), this.n[1], il - gl * this.j.vd);
+      cd += il; gd += gl;
     }
     stG(c, this.ja(), this.n[1], g);
     stI(c, this.ja(), this.n[1], i - g * this.j.vd);
@@ -1036,27 +1099,28 @@ class Diode extends Dev {
       const [q, cap] = this.qc(this.j.vd), k = this.qs.k(c);
       stG(c, this.ja(), this.n[1], k * cap);
       this.capLin = cap;
-      stI(c, this.ja(), this.n[1], k * q + this.qs.hist(c, this.qPrev()) - k * cap * this.j.vd);
+      const iq = k * q + this.qs.hist(c, this.qPrev());
+      stI(c, this.ja(), this.n[1], iq - k * cap * this.j.vd);
+      cd += iq; gd += k * cap;
     }
+    this.cdL = cd; this.gdL = gd;
   }
-  update(c: Ctx) {
-    const vnew = nv(c, this.ja()) - nv(c, this.n[1]), vold = this.j.vd;
-    const lim = this.j.limit(vnew);
-    const d = Math.abs(lim - vold);
-    this.vlast = d;
-    this.j.vd = lim;
-    // engine.rs newton with diode.rs: not converged while pnjlim limits the junction (noncon), while the voltage moves by
-    // more than reltol |v| + vntol, or while the current predicted at the new voltage from the last linearisation moves by
-    // more than reltol |i| + abstol (ngspice DIOconvTest). The test on the voltage alone at 1e-4 |v| never passed for the
-    // nodes of an LED string carrying picoamperes, whose conductance leaves them free to wander (step down to 1e-16 s).
-    if (lim !== vnew) return Math.max(d, 1e-6);
-    const dv = vnew - vold;
-    if (Math.abs(dv) > 1e-3 * Math.max(Math.abs(vnew), Math.abs(vold)) + 1e-6) return Math.abs(dv);
-    let [cd, gd] = this.j.ig(vold);
-    if (this.gleak) { const e = Math.exp(Math.min(0, vold) / (3 * this.j.nvt)); cd -= this.gleak * (1 - e); if (vold < 0) gd += this.gleak * e / (3 * this.j.nvt); }
-    if (this.hasQ() && !c.dc) gd += this.qs.k(c) * this.capLin;
-    const di = gd * dv, chat = cd + di;
-    return Math.abs(di) > 1e-3 * Math.max(Math.abs(chat), Math.abs(cd)) + 1e-12 ? Math.abs(dv) + 1e-9 : 0;
+  rust = true;
+  /** diode.rs load: the junction voltage at the solution, limited against the last load's (pnjlim with its reverse branch,
+   *  the breakdown limiting below min(0, -tbv + 10 n vt)); the first iteration of a time point takes it as it is */
+  limitLoad(c: Ctx, pred: boolean) {
+    const vd = nv(c, this.ja()) - nv(c, this.n[1]);
+    if (pred) this.j.vd = vd;
+    const [v, lim] = this.j.limitL(vd);
+    this.j.vd = v;
+    return lim;
+  }
+  /** ngspice DIOconvTest (diode.rs converged): the current predicted at the solution from the last linearisation is within
+   *  reltol of the stamped one, plus abstol */
+  converged(c: Ctx) {
+    const vd = nv(c, this.ja()) - nv(c, this.n[1]);
+    const cdhat = this.cdL + this.gdL * (vd - this.j.vd);
+    return Math.abs(cdhat - this.cdL) <= CONV.reltol * Math.max(Math.abs(cdhat), Math.abs(this.cdL)) + CONV.abstol;
   }
   accept(c: Ctx) {
     const v = nv(c, this.ja()) - nv(c, this.n[1]);
@@ -1128,6 +1192,7 @@ function depletion(v: number, cz: number, pot: number, mj: number, fc: number): 
   return [cz * f1 + cz / f2 * (f3 * (v - fv) + (mj / (2 * pot)) * (v * v - fv * fv)), cz / f2 * (f3 + mj * v / pot)];
 }
 class Bjt extends Dev {
+  atLoad = true;
   // The Gummel-Poon subset of the Rust engine (devices/semi/bjt.rs, ngspice bjtload.c) at the nominal temperature:
   // IS, BF, BR, NF, NR, VAF, VAR, IKF, IKR, ISE / NE, ISC / NC, RB, RE, RC, depletion charges CJE / VJE / MJE and
   // CJC / VJC / MJC with FC, transit times TF and TR, gmin across both junctions. The JS model before had no Early
@@ -1154,6 +1219,7 @@ class Bjt extends Dev {
     this.ivaf = inv(this.p.vaf); this.ivar = inv(this.p.var); this.iikf = inv(this.p.ikf); this.iikr = inv(this.p.ikr);
     this.p.fc = Math.min(this.p.fc, 0.9999);
     this.be.set(this.p.is, this.p.nf, Infinity); this.bc.set(this.p.is, this.p.nr, Infinity);
+    this.vcritB = VT * Math.log(VT / (Math.SQRT2 * this.p.is));
     this.nInternal = (this.p.rc > 0 ? 1 : 0) + (this.p.rb > 0 ? 1 : 0) + (this.p.re > 0 ? 1 : 0);
   }
   /** the intrinsic collector, base and emitter (internal nodes behind RC, RB, RE) */
@@ -1222,14 +1288,31 @@ class Bjt extends Dev {
     stampCur(nc, 1, o.cc - ibc0, o.gm + o.go, -o.go - o.gmu - gbcq);
     stampCur(nb, 1, o.cb + ibe0 + ibc0, o.gpi + gbeq, o.gmu + gbcq);
     stampCur(ne, -1, o.cc + o.cb + ibe0, o.gm + o.go + o.gpi + gbeq, -o.go);
+    // bjt.rs load: what BJTconvTest reads (the charge currents in cc and cb, ag0 times the capacitances in gpi and gmu)
+    this.lcc = o.cc - ibc0; this.lcb = o.cb + ibe0 + ibc0; this.lgpi = o.gpi + gbeq; this.lgmu = o.gmu + gbcq; this.lgm = o.gm; this.lgo = o.go;
   }
-  update(c: Ctx) {
+  lcc = 0; lcb = 0; lgpi = 0; lgmu = 0; lgm = 0; lgo = 0;
+  /** bjt.rs temp_update tvcrit: vt ln(vt / (sqrt 2 IS)), with the thermal voltage itself (not N vt) */
+  vcritB = 0.6;
+  rust = true;
+  /** bjt.rs load: vbe and vbc at the solution, each limited by pnjlim with vt and tvcrit against the last load's */
+  limitLoad(c: Ctx, pred: boolean) {
     const [nc, nb, ne] = this.nodes(), P = this.pol;
-    const vbe = this.be.limit(P * (nv(c, nb) - nv(c, ne)));
-    const vbc = this.bc.limit(P * (nv(c, nb) - nv(c, nc)));
-    const d = Math.max(Math.abs(vbe - this.be.vd), Math.abs(vbc - this.bc.vd));
-    this.be.vd = vbe; this.bc.vd = vbc;
-    return d > 1e-6 + 1e-4 * Math.abs(vbe) ? d : 0;
+    const vbe = P * (nv(c, nb) - nv(c, ne)), vbc = P * (nv(c, nb) - nv(c, nc));
+    if (pred) { this.be.vd = vbe; this.bc.vd = vbc; }
+    const [v1, l1] = pnjlimL(vbe, this.be.vd, VT, this.vcritB), [v2, l2] = pnjlimL(vbc, this.bc.vd, VT, this.vcritB);
+    this.be.vd = v1; this.bc.vd = v2;
+    return l1 || l2;
+  }
+  /** ngspice BJTconvTest (bjt.rs converged): the collector and base currents predicted at the solution */
+  converged(c: Ctx) {
+    const [nc, nb, ne] = this.nodes(), P = this.pol;
+    const dvbe = P * (nv(c, nb) - nv(c, ne)) - this.be.vd, dvbc = P * (nv(c, nb) - nv(c, nc)) - this.bc.vd;
+    const cchat = this.lcc + (this.lgm + this.lgo) * dvbe - (this.lgo + this.lgmu) * dvbc;
+    const cbhat = this.lcb + this.lgpi * dvbe + this.lgmu * dvbc;
+    const { reltol: rt, abstol: at } = CONV;
+    if (Math.abs(cchat - this.lcc) > rt * Math.max(Math.abs(cchat), Math.abs(this.lcc)) + at) return false;
+    return Math.abs(cbhat - this.lcb) <= rt * Math.max(Math.abs(cbhat), Math.abs(this.lcb)) + at;
   }
   accept(c: Ctx) {
     const [nc, nb, ne] = this.nodes(), P = this.pol;
@@ -1277,118 +1360,417 @@ function limvds(vnew: number, vold: number): number {
   if (vold >= 3.5) { if (vnew > vold) return Math.min(vnew, 3 * vold + 2); if (vnew < 3.5) return Math.max(vnew, 2); return vnew; }
   return vnew > vold ? Math.min(vnew, 4) : Math.max(vnew, -0.5);
 }
+/* ------------------------------------------------------------ MOSFET (semi/mos.rs level 1, ngspice mos1) */
+const M_CHARGE = 1.6021766208e-19, M_BOLTZ = 1.38064852e-23, M_KOQ = M_BOLTZ / M_CHARGE, M_CTOK = 273.15, M_REFTEMP = 27 + M_CTOK;
+const M_EPSOX = 3.9 * 8.854214871e-12;
+/** semi.rs Pr: the part's numeric parameters by lower-case ngspice name ("given" = present), with the datasheet figures
+ *  (datasheet.rs mosfet: Rds(on) sets KP or RD, a second Rds(on) VTO) solved in */
+function mosPr(part: BscPart): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const [k0, v] of Object.entries(part.p ?? {})) {
+    if (v === null || v === undefined || (typeof v === 'string' && !v.trim())) continue;
+    const x = typeof v === 'number' ? v : typeof v === 'boolean' ? (v ? 1 : 0) : typeof v === 'string' ? Number(v) : NaN;
+    if (!Number.isFinite(x)) continue;
+    const k = k0.toLowerCase();
+    if (!m.has(k)) m.set(k, x);
+  }
+  const g = (ks: string[]) => { for (const k of ks) if (m.has(k)) return m.get(k)!; return undefined; };
+  const r1 = g(['rdson']);
+  if (r1 !== undefined && r1 > 0) {
+    const rd = g(['rd']) ?? 0, rs = g(['rs']) ?? 0, pmos = part.type === 'pmos';
+    const v1 = Math.abs(g(['vgs_rds']) ?? 10), v2 = Math.abs(g(['vgs_rds2']) ?? 4.5);
+    const c1 = Math.max(r1 - rd - rs, 1e-9), r2 = g(['rdson2']), c2 = r2 !== undefined ? Math.max(r2 - rd - rs, 1e-9) : undefined;
+    let vto = g(['vto', 'vt0', 'vth0']);
+    if (vto !== undefined) vto = Math.abs(vto);
+    else if (c2 !== undefined && c2 > c1 && v1 > v2) {
+      const v = (c1 * v1 - c2 * v2) / (c1 - c2);
+      if (v > 0 && v < v2) { vto = v; m.set('vto', pmos ? -v : v); }
+    }
+    const vgst = v1 - (vto ?? 2);
+    if (vgst > 0) {
+      const mult = g(['mult', 'm']) ?? 1, theta = (g(['level']) ?? 1) === 3 ? g(['theta']) ?? 0 : 0, wl = (g(['w']) ?? 1e-4) / (g(['l']) ?? 1e-4);
+      const kp0 = g(['kp']);
+      let done = false;
+      if (kp0 !== undefined && kp0 > 0) {
+        const rdNew = r1 - rs - (1 + theta * vgst) / (kp0 * vgst * mult * wl);
+        if (rdNew >= 0 && Number.isFinite(rdNew)) { m.set('rd', rdNew); done = true; }
+      }
+      if (!done) { const kp = (1 + theta * vgst) / (c1 * vgst * mult * wl); if (Number.isFinite(kp) && kp > 0) m.set('kp', kp); }
+    }
+  }
+  return m;
+}
+/** One integration state as engine.rs States keeps it: q0 and its derivative c0 recorded by the present load
+ *  (LoadCtx::integrate), q1 and c1 of the last accepted point, q2 one before (Gear-2) */
+class QSt {
+  q0 = 0; c0 = 0; q1 = 0; c1 = 0; q2 = 0;
+  /** LoadCtx::integrate: records q, returns dq/dt (0 at the DC point) */
+  integ(c: Ctx, q: number): number {
+    this.q0 = q;
+    if (c.dc) { this.c0 = 0; return 0; }
+    const cq = c.gear ? c.gear[0] * q + c.gear[1] * this.q1 + c.gear[2] * this.q2 : ag0(c) * (q - this.q1) - (c.trap ? this.c1 : 0);
+    this.c0 = cq;
+    return cq;
+  }
+  /** States::rotate at an accepted point */
+  accept() { this.q2 = this.q1; this.q1 = this.q0; this.c1 = this.c0; }
+}
+/** The (row, column) terminals of every matrix entry ngspice's MOS load touches, terminals d g s b d' s' as 0 to 5 (mos.rs
+ *  STAMPS) */
+const MOS_STAMPS: [number, number][] = [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [0, 4], [1, 3], [1, 4], [1, 5], [2, 5], [3, 1], [3, 4], [3, 5], [4, 0], [4, 1], [4, 3], [4, 5], [5, 1], [5, 2], [5, 3], [5, 4]];
+/** The MOSFET as bs-engine devices/semi/mos.rs, level 1 (Shichman-Hodges) from ngspice mos1 (MOS1temp, MOS1load,
+ *  MOS1convTest, DEVqmeyer; BSD-3): VTO, KP, GAMMA, PHI, LAMBDA, RD / RS or RSH NRD / NRS (internal drain' and source'),
+ *  IS / JS AD / AS bulk junctions with gmin, CBD / CBS or CJ AD / AS + CJSW PD / PS depletion charges with MJ, MJSW, PB,
+ *  FC, Meyer gate capacitances with TOX and CGSO / CGDO / CGBO, NSUB / NSS / TPG, UO, LD, L, W, M, TNOM and TEMP / DTEMP;
+ *  the BetterSPICE extras cgs / cgd (fixed capacitors between the pins) and the body diode (IS 1 pA, N 1) of the power
+ *  variants; the legacy defaults VTO 2 V, KP 0.1, LAMBDA 0.01, Rds(on) from the datasheet figures. ngspice's limiting
+ *  (DEVfetlim on vgs or vgd, DEVlimvds, pnjlim on the bulk junction) in the load, MOS1convTest on the drain and bulk
+ *  currents in Newton. Levels 2 and 3 run on the level 1 equations here. The model before had the channel, a body diode
+ *  and the gate capacitors only: no bulk junctions, no RD from Rds(on), a voltage test of its own in Newton. */
 class Mos extends Dev {
+  atLoad = true;
   spec: ParamSpec = { vto: { def: 2 }, kp: { def: 0.1, gt: 0 }, lambda: { def: 0.01, min: 0 }, bodyDiode: { def: 0 }, cgs: { def: 0 }, cgd: { def: 0 }, rds_on: { def: undefined } };
-  nl = true; iter = true;
-  pol = 1; vto = 2;
-  vgs = 0; vds = 0;
-  body = new Junction();
-  hasBody = false;
-  /** the fixed gate capacitances cgs and cgd (mos.rs cgs_ext / cgd_ext, Cap2 between the pins): they were in the spec but
-   *  never stamped, so a gate behind a resistor switched with no delay and drew no charge current */
+  nl = true; iter = true; rust = true;
+  ty = 1;
+  /** the model (mos.rs MosModel, NaN = not given) and its temperature-adjusted values (MosT) */
+  md: Record<string, number> = {};
+  T: Record<string, number> = {};
+  /** d g s b d' s' as nodes of this engine (0 = ground) */
+  n6 = [0, 0, 0, 0, 0, 0];
+  // the last load (ngspice state0)
+  vgs = 0; vds = 0; vbs = 0; von = 0; cd = 0; gm = 0; gds = 0; gmbs = 0; gbd = 0; gbs = 0; cbd = 0; cbs = 0; mode = 1;
+  cap = [0, 0, 0];
+  // the last accepted point (ngspice state1) for the Meyer charges
+  vgs1 = 0; vds1 = 0; vbs1 = 0; cap1 = [0, 0, 0];
+  /** qgs qgd qgb qbd qbs */
+  qs = [new QSt(), new QSt(), new QSt(), new QSt(), new QSt()];
+  hasQ = false;
+  sv = new Float64Array(22);
+  rhs = new Float64Array(6);
+  body: Diode | null = null;
   ccgs = new JCapState(); ccgd = new JCapState();
+  cgsX = 0; cgdX = 0;
+  private started = false;
+  setup() {
+    const part = this.part, pmos = part.type === 'pmos';
+    this.ty = pmos ? -1 : 1;
+    const pr = mosPr(part);
+    const g = (ks: string[]) => { for (const k of ks) if (pr.has(k)) return pr.get(k)!; return undefined; };
+    const or = (ks: string[], d: number) => g(ks) ?? d;
+    let vto = g(['vto', 'vt0']), kp = g(['kp']), lambda = g(['lambda']);
+    const tox0 = g(['tox']), tox = tox0 !== undefined && tox0 !== 0 ? tox0 : undefined, nsub = g(['nsub']);
+    // level 1 (levels 2 and 3 are not ported: they run on the level 1 equations), the legacy part defaults
+    if (vto === undefined && nsub === undefined) vto = pmos ? -2 : 2;
+    if (kp === undefined && tox === undefined) {
+      const sp = part.p ?? {}, raw = sp.rds_on, has = raw !== undefined && raw !== null && !(typeof raw === 'string' && !raw.trim());
+      const r = Number(raw);
+      kp = has ? 1 / (Math.max(Number.isFinite(r) ? r : 0.1, 1e-6) * Math.max(10 - Math.abs(vto ?? 0), 1)) : 0.1;
+    }
+    if (lambda === undefined) lambda = 0.01;
+    if (part.variant === 'dep' && vto !== undefined) vto = pmos ? Math.abs(vto) : -Math.abs(vto);
+    const power = part.variant === 'power' || part.variant === 'gan' || part.variant === 'sic';
+    const tn = g(['tnom', 'tref']), tp = g(['temp']);
+    this.md = {
+      vto: vto ?? NaN, vtoG: vto !== undefined ? 1 : 0, kp: kp ?? NaN, kpG: kp !== undefined ? 1 : 0, lambda,
+      gamma: g(['gamma']) ?? NaN, phi: g(['phi']) ?? NaN, rd: g(['rd']) ?? NaN, rs: g(['rs']) ?? NaN, rsh: g(['rsh']) ?? NaN,
+      cbd: g(['cbd']) ?? NaN, cbs: g(['cbs']) ?? NaN, is: or(['is'], 1e-14), pb: or(['pb'], 0.8), cgso: or(['cgso'], 0), cgdo: or(['cgdo'], 0), cgbo: or(['cgbo'], 0),
+      cj: g(['cj']) ?? NaN, mj: or(['mj'], 0.5), cjsw: g(['cjsw']) ?? NaN, mjsw: or(['mjsw'], 0.5), js: or(['js'], 0), tox: tox ?? NaN, ld: or(['ld'], 0),
+      uo: g(['uo', 'u0']) ?? NaN, fc: or(['fc'], 0.5), nsub: nsub ?? NaN, tpg: g(['tpg']) ?? NaN, nss: g(['nss']) ?? NaN,
+      l: or(['l'], 1e-4), w: or(['w'], 1e-4), ad: or(['ad'], 0), as: or(['as'], 0), pd: or(['pd'], 0), ps: or(['ps'], 0), nrd: or(['nrd'], 1), nrs: or(['nrs'], 1),
+      mult: or(['mult', 'm'], 1), tnom: tn !== undefined ? tn + M_CTOK : NaN, temp: tp !== undefined ? tp + M_CTOK : NaN, dtemp: or(['dtemp'], 0),
+    };
+    const num = (k: string) => { const raw = (part.p ?? {})[k], v = typeof raw === 'boolean' ? (raw ? 1 : 0) : Number(raw); return Number.isFinite(v) ? v : 0; };
+    this.cgsX = num('cgs'); this.cgdX = num('cgd');
+    const bodyRaw = (part.p ?? {}).bodyDiode;
+    const body = (bodyRaw === undefined || bodyRaw === null ? (power ? 1 : 0) : num('bodyDiode')) !== 0;
+    this.T = this.temp();
+    this.nInternal = (this.T.gdr !== 0 ? 1 : 0) + (this.T.gsr !== 0 ? 1 : 0);
+    if (body) {
+      if (!this.body) { this.body = new Diode({ id: part.id, type: 'diode', pins: [], p: { is: 1e-12, n: 1 } } as unknown as BscPart, [0, 0]); this.body.init(); }
+    } else this.body = null;
+    const T = this.T;
+    this.hasQ = T.oxcap !== 0 || T.cgs_ov !== 0 || T.cgd_ov !== 0 || T.cgb_ov !== 0 || T.czbd !== 0 || T.czbdsw !== 0 || T.czbs !== 0 || T.czbssw !== 0;
+    // mos.rs Mos::new: von starts at the threshold
+    if (!this.started) { this.von = this.ty * T.tvto; this.started = true; }
+  }
+  /** mos.rs temp_update (ngspice mos1temp.c), level 1 */
+  temp(): Record<string, number> {
+    const md = this.md, ty = this.ty;
+    const tnom = Number.isFinite(md.tnom) ? md.tnom : M_REFTEMP;
+    const temp = Number.isFinite(md.temp) ? md.temp : M_REFTEMP + md.dtemp;
+    const fact1 = tnom / M_REFTEMP, vtnom = tnom * M_KOQ, kt1 = M_BOLTZ * tnom;
+    const egfet1 = 1.16 - (7.02e-4 * tnom * tnom) / (tnom + 1108);
+    const arg1 = -egfet1 / (kt1 + kt1) + 1.1150877 / (M_BOLTZ * (M_REFTEMP + M_REFTEMP));
+    const pbfact1 = -2 * vtnom * (1.5 * Math.log(fact1) + M_CHARGE * arg1);
+    let phi = Number.isFinite(md.phi) ? md.phi : 0.6, gamma = Number.isFinite(md.gamma) ? md.gamma : 0, vt0 = md.vtoG ? md.vto : 0;
+    const cox = Number.isFinite(md.tox) ? M_EPSOX / md.tox : 0;
+    const uo = Number.isFinite(md.uo) ? md.uo : 600;
+    let kp = md.kpG ? md.kp : 2e-5;
+    if (cox !== 0) {
+      if (!md.kpG) kp = uo * cox * 1e-4;
+      if (Number.isFinite(md.nsub)) {
+        const nsub = md.nsub, ni = 1.45e16;
+        if (nsub * 1e6 > ni) {
+          if (!Number.isFinite(md.phi)) phi = Math.max(2 * vtnom * Math.log(nsub * 1e6 / ni), 0.1);
+          const fermis = ty * 0.5 * phi;
+          let wkfng = 3.2;
+          const tpg = Number.isFinite(md.tpg) ? md.tpg : 1;
+          if (tpg !== 0) { const fermig = ty * tpg * 0.5 * egfet1; wkfng = 3.25 + 0.5 * egfet1 - fermig; }
+          const wkfngs = wkfng - (3.25 + 0.5 * egfet1 + fermis);
+          if (!Number.isFinite(md.gamma)) gamma = Math.sqrt(2 * 11.70 * 8.854214871e-12 * M_CHARGE * nsub * 1e6) / cox;
+          if (!md.vtoG) { const nss = Number.isFinite(md.nss) ? md.nss : 0, vfb = wkfngs - nss * 1e4 * M_CHARGE / cox; vt0 = vfb + ty * (gamma * Math.sqrt(phi) + phi); }
+        }
+      }
+    }
+    const cjG = Number.isFinite(md.cj), cjswG = Number.isFinite(md.cjsw), cbdG = Number.isFinite(md.cbd), cbsG = Number.isFinite(md.cbs);
+    const vt = temp * M_KOQ, ratio = temp / tnom, fact2 = temp / M_REFTEMP, kt = temp * M_BOLTZ;
+    const egfet = 1.16 - (7.02e-4 * temp * temp) / (temp + 1108);
+    const arg = -egfet / (kt + kt) + 1.1150877 / (M_BOLTZ * (M_REFTEMP + M_REFTEMP));
+    const pbfact = -2 * vt * (1.5 * Math.log(fact2) + M_CHARGE * arg);
+    const ratio4 = ratio * Math.sqrt(ratio), tkp = kp / ratio4;
+    const phio = (phi - pbfact1) / fact1, tphi = fact2 * phio + pbfact;
+    const tvbi = vt0 - ty * (gamma * Math.sqrt(phi)) + 0.5 * (egfet1 - egfet) + ty * 0.5 * (tphi - phi);
+    const tvto = tvbi + ty * gamma * Math.sqrt(tphi);
+    const tsat = md.is * Math.exp(-egfet / vt + egfet1 / vtnom), tsatd = md.js * Math.exp(-egfet / vt + egfet1 / vtnom);
+    const pbo = (md.pb - pbfact1) / fact1, gmaold = (md.pb - pbo) / pbo;
+    let capfact = 1 / (1 + md.mj * (4e-4 * (tnom - M_REFTEMP) - gmaold));
+    let tcbd = (cbdG ? md.cbd : 0) * capfact, tcbs = (cbsG ? md.cbs : 0) * capfact, tcj = (cjG ? md.cj : 0) * capfact;
+    capfact = 1 / (1 + md.mjsw * (4e-4 * (tnom - M_REFTEMP) - gmaold));
+    let tcjsw = (cjswG ? md.cjsw : 0) * capfact;
+    const tbulkpot = fact2 * pbo + pbfact, gmanew = (tbulkpot - pbo) / pbo;
+    capfact = 1 + md.mj * (4e-4 * (temp - M_REFTEMP) - gmanew);
+    tcbd *= capfact; tcbs *= capfact; tcj *= capfact;
+    tcjsw *= 1 + md.mjsw * (4e-4 * (temp - M_REFTEMP) - gmanew);
+    const tdepcap = md.fc * tbulkpot, m = md.mult;
+    const useDens = tsatd !== 0, dens = useDens && md.ad !== 0 && md.as !== 0;
+    let vcrit_d: number, vcrit_s: number;
+    if (!dens) { const v = vt * Math.log(vt / (Math.SQRT2 * m * tsat)); vcrit_d = v; vcrit_s = v; }
+    else { vcrit_d = vt * Math.log(vt / (Math.SQRT2 * m * tsatd * md.ad)); vcrit_s = vt * Math.log(vt / (Math.SQRT2 * m * tsatd * md.as)); }
+    const jcap = (cbG: boolean, tcb: number, area: number, perim: number): [number, number] => [cbG ? tcb * m : cjG ? tcj * area * m : 0, cjswG ? tcjsw * perim * m : 0];
+    const [czbd, czbdsw] = jcap(cbdG, tcbd, md.ad, md.pd), [czbs, czbssw] = jcap(cbsG, tcbs, md.as, md.ps);
+    const a = 1 - md.fc, sarg = Math.exp(-md.mj * Math.log(a)), sargsw = Math.exp(-md.mjsw * Math.log(a));
+    const fs = (cz: number, czsw: number): [number, number, number] => {
+      const f2 = cz * (1 - md.fc * (1 + md.mj)) * sarg / a + czsw * (1 - md.fc * (1 + md.mjsw)) * sargsw / a;
+      const f3 = cz * md.mj * sarg / a / tbulkpot + czsw * md.mjsw * sargsw / a / tbulkpot;
+      const f4 = cz * tbulkpot * (1 - a * sarg) / (1 - md.mj) + czsw * tbulkpot * (1 - a * sargsw) / (1 - md.mjsw) - f3 / 2 * (tdepcap * tdepcap) - tdepcap * f2;
+      return [f2, f3, f4];
+    };
+    const [f2d, f3d, f4d] = fs(czbd, czbdsw), [f2s, f3s, f4s] = fs(czbs, czbssw);
+    const cond = (r: number, sq: number) => Number.isFinite(r) ? (r !== 0 ? m / r : 0) : (Number.isFinite(md.rsh) && md.rsh !== 0 && sq !== 0 ? m / (md.rsh * sq) : 0);
+    const leff = md.l - 2 * md.ld, weff = md.w;
+    const dsat = dens ? tsatd * m * md.ad : m * tsat, ssat = dens ? tsatd * m * md.as : m * tsat;
+    return {
+      vt, tphi, tvbi, tvto, tbulkpot, tdepcap, gamma, dsat, ssat, vcrit_d, vcrit_s, czbd, czbdsw, czbs, czbssw, f2d, f3d, f4d, f2s, f3s, f4s,
+      gdr: cond(md.rd, md.nrd), gsr: cond(md.rs, md.nrs), beta: tkp * m * weff / leff, oxcap: cox * leff * m * weff,
+      cgs_ov: md.cgso * m * weff, cgd_ov: md.cgdo * m * weff, cgb_ov: md.cgbo * m * leff,
+    };
+  }
+  /** the nodes d g s b d' s' (the internal d' and s' behind RD and RS, mos.rs setup) */
+  nodes6(): number[] {
+    const n = this.n, n6 = this.n6;
+    let k = 0;
+    n6[0] = n[0]; n6[1] = n[1]; n6[2] = n[2]; n6[3] = n.length >= 4 ? n[3] : n[2];
+    n6[4] = this.T.gdr !== 0 ? this.internal[k++] : n[0];
+    n6[5] = this.T.gsr !== 0 ? this.internal[k++] : n[2];
+    return n6;
+  }
+  /** (vgs, vds, vbs) in the n-type frame at the internal nodes (mos.rs volts) */
+  volts(c: Ctx): [number, number, number] {
+    const n = this.nodes6(), t = this.ty, xs = nv(c, n[5]);
+    return [t * (nv(c, n[1]) - xs), t * (nv(c, n[4]) - xs), t * (nv(c, n[3]) - xs)];
+  }
+  /** mos.rs ids1 (mos1load.c Shichman-Hodges): cdrain, gm, gds, gmbs, von, vdsat */
+  ids(lvgs: number, lvds: number, lvbs: number): [number, number, number, number, number, number] {
+    const T = this.T;
+    let sarg: number;
+    if (lvbs <= 0) sarg = Math.sqrt(T.tphi - lvbs);
+    else { const s = Math.sqrt(T.tphi); sarg = Math.max(s - lvbs / (s + s), 0); }
+    const von = T.tvbi * this.ty + T.gamma * sarg, vgst = lvgs - von, vdsat = Math.max(vgst, 0);
+    const arg = sarg <= 0 ? 0 : T.gamma / (sarg + sarg);
+    if (vgst <= 0) return [0, 0, 0, 0, von, vdsat];
+    const beta = T.beta, l = this.md.lambda, betap = beta * (1 + l * lvds);
+    if (vgst <= lvds) { const gm = betap * vgst; return [betap * vgst * vgst * 0.5, gm, l * beta * vgst * vgst * 0.5, gm * arg, von, vdsat]; }
+    const gm = betap * lvds;
+    return [betap * lvds * (vgst - 0.5 * lvds), gm, betap * (vgst - lvds) + l * beta * lvds * (vgst - 0.5 * lvds), gm * arg, von, vdsat];
+  }
+  /** the body diode's nodes: anode the source, cathode the drain for an n-channel, the other way round for a p-channel */
+  bodyNodes(b: Diode) { const n = this.n; b.n[0] = this.ty > 0 ? n[2] : n[0]; b.n[1] = this.ty > 0 ? n[0] : n[2]; }
+  /** mos.rs load, its limiting: fetlim on vgs (vds >= 0) or vgd, limvds, pnjlim on the bulk junction (noncon) */
+  limitLoad(c: Ctx, pred: boolean) {
+    let [vgs, vds, vbs] = this.volts(c);
+    if (pred) { this.vgs = vgs; this.vds = vds; this.vbs = vbs; }
+    let vgd = vgs - vds;
+    const vgdo = this.vgs - this.vds, von = this.von * this.ty, T = this.T;
+    if (this.vds >= 0) { vgs = fetlim(vgs, this.vgs, von); vds = vgs - vgd; vds = limvds(vds, this.vds); vgd = vgs - vds; }
+    else { vgd = fetlim(vgd, vgdo, von); vds = vgs - vgd; vds = -limvds(-vds, -this.vds); vgs = vgd + vds; }
+    let lim: boolean;
+    if (vds >= 0) { const r = pnjlimL(vbs, this.vbs, T.vt, T.vcrit_s); vbs = r[0]; lim = r[1]; }
+    else { const r = pnjlimL(vbs - vds, this.vbs - this.vds, T.vt, T.vcrit_d); vbs = r[0] + vds; lim = r[1]; }
+    this.vgs = vgs; this.vds = vds; this.vbs = vbs;
+    const b = this.body;
+    if (b) { this.bodyNodes(b); if (b.limitLoad(c, pred)) lim = true; }
+    return lim;
+  }
+  /** mos.rs junction: a bulk junction's current and conductance with gmin */
+  static junction(v: number, isat: number, vt: number, gmin: number): [number, number] {
+    if (v <= -3 * vt) return [gmin * v - isat, gmin];
+    const e = expc(v / vt);
+    return [isat * (e - 1) + gmin * v, isat * e / vt + gmin];
+  }
+  /** mos.rs bulk_charge */
+  bulkQ(v: number, cz: number, czsw: number, f2: number, f3: number, f4: number): [number, number] {
+    if (cz === 0 && czsw === 0) return [0, 0];
+    const T = this.T, mj = this.md.mj, mjsw = this.md.mjsw;
+    if (v < T.tdepcap) {
+      const arg = 1 - v / T.tbulkpot;
+      const sarg = mj === 0.5 ? 1 / Math.sqrt(arg) : Math.exp(-mj * Math.log(arg)), sargsw = mjsw === 0.5 ? 1 / Math.sqrt(arg) : Math.exp(-mjsw * Math.log(arg));
+      return [T.tbulkpot * (cz * (1 - arg * sarg) / (1 - mj) + czsw * (1 - arg * sargsw) / (1 - mjsw)), cz * sarg + czsw * sargsw];
+    }
+    return [f4 + v * (f2 + v * (f3 / 2)), f2 + f3 * v];
+  }
+  /** mos.rs load: the equations at the point limitLoad left (vgs, vds, vbs), stamped as ngspice's 22 entries */
+  stampNL(c: Ctx) {
+    const ty = this.ty, T = this.T, vt = T.vt, gmin = 1e-12;
+    const vgs = this.vgs, vds = this.vds, vbs = this.vbs;
+    const vbd = vbs - vds, vgd = vgs - vds, vgb = vgs - vbs;
+    let [cbs, gbs] = Mos.junction(vbs, T.ssat, vt, gmin);
+    let [cbd, gbd] = Mos.junction(vbd, T.dsat, vt, gmin);
+    const mode = vds >= 0 ? 1 : -1;
+    const [cdrain, gm, gds, gmbs, von, vdsat] = mode > 0 ? this.ids(vgs, vds, vbs) : this.ids(vgd, -vds, vbd);
+    let cd = mode * cdrain - cbd;
+    let gcgs = 0, gcgd = 0, gcgb = 0, ceqgs = 0, ceqgd = 0, ceqgb = 0;
+    if (this.hasQ) {
+      // bulk junction charges and the Meyer gate charges (half from this point, half from the last accepted one)
+      const [qbd, capbd] = this.bulkQ(vbd, T.czbd, T.czbdsw, T.f2d, T.f3d, T.f4d), [qbs, capbs] = this.bulkQ(vbs, T.czbs, T.czbssw, T.f2s, T.f3s, T.f4s);
+      const dc = !!c.dc, a0 = dc ? 0 : ag0(c);
+      const cqbd = this.qs[3].integ(c, qbd), cqbs = this.qs[4].integ(c, qbs);
+      gbd += a0 * capbd; cbd += cqbd; cd -= cqbd; gbs += a0 * capbs; cbs += cqbs;
+      const h = mode > 0 ? qmeyer(vgs, vgd, von, vdsat, T.tphi, T.oxcap) : qmeyer(vgd, vgs, von, vdsat, T.tphi, T.oxcap);
+      const cgsH = mode > 0 ? h[0] : h[1], cgdH = mode > 0 ? h[1] : h[0], cgbH = h[2];
+      this.cap[0] = cgsH; this.cap[1] = cgdH; this.cap[2] = cgbH;
+      const caps = dc ? [2 * cgsH + T.cgs_ov, 2 * cgdH + T.cgd_ov, 2 * cgbH + T.cgb_ov] : [cgsH + this.cap1[0] + T.cgs_ov, cgdH + this.cap1[1] + T.cgd_ov, cgbH + this.cap1[2] + T.cgb_ov];
+      const vgs1 = this.vgs1, vgd1 = vgs1 - this.vds1, vgb1 = vgs1 - this.vbs1;
+      const vs = [vgs, vgd, vgb], vs1 = [vgs1, vgd1, vgb1], gc = [0, 0, 0], ceq = [0, 0, 0];
+      for (let k = 0; k < 3; k++) {
+        const q = dc ? vs[k] * caps[k] : (vs[k] - vs1[k]) * caps[k] + this.qs[k].q1;
+        const cq = this.qs[k].integ(c, q);
+        gc[k] = a0 * caps[k]; ceq[k] = cq - gc[k] * vs[k];
+      }
+      gcgs = gc[0]; gcgd = gc[1]; gcgb = gc[2]; ceqgs = ceq[0]; ceqgd = ceq[1]; ceqgb = ceq[2];
+    }
+    this.von = ty * von; this.mode = mode; this.cd = cd; this.gm = gm; this.gds = gds; this.gmbs = gmbs;
+    this.gbd = gbd; this.gbs = gbs; this.cbd = cbd; this.cbs = cbs;
+    const ceqbs = ty * (cbs - gbs * vbs), ceqbd = ty * (cbd - gbd * vbd);
+    let xnrm: number, xrev: number, cdreq: number;
+    if (mode >= 0) { xnrm = 1; xrev = 0; cdreq = ty * (cdrain - gds * vds - gm * vgs - gmbs * vbs); }
+    else { xnrm = 0; xrev = 1; cdreq = -ty * (cdrain - gds * (-vds) - gm * vgd - gmbs * vbd); }
+    const rhs = this.rhs;
+    rhs[0] = 0; rhs[2] = 0;
+    rhs[1] = -(ty * (ceqgs + ceqgb + ceqgd));
+    rhs[3] = -(ceqbs + ceqbd - ty * ceqgb);
+    rhs[4] = ceqbd - cdreq + ty * ceqgd;
+    rhs[5] = cdreq + ceqbs + ty * ceqgs;
+    const gdr = T.gdr, gsr = T.gsr, sv = this.sv;
+    sv[0] = gdr; sv[1] = gcgd + gcgs + gcgb; sv[2] = gsr; sv[3] = gbd + gbs + gcgb;
+    sv[4] = gdr + gds + gbd + xrev * (gm + gmbs) + gcgd; sv[5] = gsr + gds + gbs + xnrm * (gm + gmbs) + gcgs;
+    sv[6] = -gdr; sv[7] = -gcgb; sv[8] = -gcgd; sv[9] = -gcgs; sv[10] = -gsr; sv[11] = -gcgb; sv[12] = -gbd; sv[13] = -gbs; sv[14] = -gdr;
+    sv[15] = (xnrm - xrev) * gm - gcgd; sv[16] = -gbd + (xnrm - xrev) * gmbs; sv[17] = -gds - xnrm * (gm + gmbs);
+    sv[18] = -(xnrm - xrev) * gm - gcgs; sv[19] = -gsr; sv[20] = -gbs - (xnrm - xrev) * gmbs; sv[21] = -gds - xrev * (gm + gmbs);
+    const n = this.nodes6(), S = c.S, A = c.A;
+    for (let k = 0; k < 22; k++) {
+      const r0 = n[MOS_STAMPS[k][0]], c0 = n[MOS_STAMPS[k][1]];
+      if (r0 > 0 && c0 > 0) A[(r0 - 1) * S + c0 - 1] += sv[k];
+    }
+    for (let k = 0; k < 6; k++) if (n[k] > 0) c.z[n[k] - 1] += rhs[k];
+    const b = this.body;
+    if (b) { this.bodyNodes(b); b.stampNL(c); }
+  }
+  /** ngspice MOS1convTest (mos.rs converged): the drain and bulk currents predicted at the solution, then the body diode */
+  converged(c: Ctx) {
+    const [vgs, vds, vbs] = this.volts(c);
+    const vbd = vbs - vds, vgd = vgs - vds, vgdo = this.vgs - this.vds;
+    const delvbs = vbs - this.vbs, delvbd = vbd - (this.vbs - this.vds), delvgs = vgs - this.vgs, delvds = vds - this.vds, delvgd = vgd - vgdo;
+    const cdhat = this.mode >= 0 ? this.cd - this.gbd * delvbd + this.gmbs * delvbs + this.gm * delvgs + this.gds * delvds
+      : this.cd - (this.gbd - this.gmbs) * delvbd - this.gm * delvgd + this.gds * delvds;
+    const cbhat = this.cbs + this.cbd + this.gbd * delvbd + this.gbs * delvbs;
+    const rt = CONV.reltol, at = CONV.abstol;
+    if (Math.abs(cdhat - this.cd) >= rt * Math.max(Math.abs(cdhat), Math.abs(this.cd)) + at) return false;
+    const cb = this.cbs + this.cbd;
+    if (Math.abs(cbhat - cb) > rt * Math.max(Math.abs(cbhat), Math.abs(cb)) + at) return false;
+    const b = this.body;
+    if (b) { this.bodyNodes(b); return b.converged(c); }
+    return true;
+  }
   stampA(c: Ctx) {
-    const [nd, ng, ns] = this.n;
-    if (this.p.cgs > 0) stG(c, ng, ns, this.ccgs.k(c) * this.p.cgs);
-    if (this.p.cgd > 0) stG(c, ng, nd, this.ccgd.k(c) * this.p.cgd);
+    const [d, g, s] = this.n;
+    if (this.cgsX > 0) stG(c, g, s, this.ccgs.k(c) * this.cgsX);
+    if (this.cgdX > 0) stG(c, g, d, this.ccgd.k(c) * this.cgdX);
   }
   stampZ(c: Ctx) {
-    const [nd, ng, ns] = this.n;
-    if (this.p.cgs > 0) stI(c, ng, ns, this.ccgs.hist(c, this.p.cgs * this.ccgs.v));
-    if (this.p.cgd > 0) stI(c, ng, nd, this.ccgd.hist(c, this.p.cgd * this.ccgd.v));
-  }
-  setup() {
-    this.pol = this.part.type === 'pmos' ? -1 : 1;
-    const variant = this.part.variant;
-    let vto = this.part.p && this.part.p.vto !== undefined ? this.p.vto : (this.pol > 0 ? 2 : -2);
-    // datasheet Rds(on) at a gate voltage sets KP, also over a given KP (a placed part carries its preset's; the Rust
-    // engine keeps that KP and puts the rest into RD, which this model has not), and with a second figure the threshold:
-    // devices/semi/datasheet.rs
-    const sp = this.part.p ?? {};
-    if (Number(sp.rdson) > 0) {
-      const r1 = Number(sp.rdson), v1 = Math.abs(Number(sp.vgs_rds) || 10), r2 = Number(sp.rdson2), v2 = Math.abs(Number(sp.vgs_rds2) || 4.5);
-      let vt = sp.vto !== undefined ? Math.abs(this.p.vto) : NaN;
-      if (isNaN(vt) && r2 > r1 && v1 > v2) { const v = (r1 * v1 - r2 * v2) / (r1 - r2); if (v > 0 && v < v2) { vt = v; vto = this.pol > 0 ? v : -v; } }
-      const vth = isNaN(vt) ? 2 : vt;
-      if (v1 > vth) this.p.kp = 1 / (r1 * (v1 - vth));
-    }
-    if (variant === 'dep') vto = -vto;
-    this.vto = this.pol * vto; // normalised: positive for enhancement
-    this.hasBody = !!this.p.bodyDiode || (variant === 'power' && (this.part.p?.bodyDiode ?? 1) !== 0);
-    this.body.set(1e-12, 1, Infinity);
-  }
-  ids(vgs: number, vds: number): [number, number, number] {
-    // normalised frame, vds >= 0 assumed handled by caller
-    const vov = vgs - this.vto, k = this.p.kp, lam = this.p.lambda;
-    if (vov <= 0) return [0, 0, 0];
-    if (vds < vov) {
-      const i = k * (vov * vds - vds * vds / 2) * (1 + lam * vds);
-      const gm = k * vds * (1 + lam * vds);
-      const gds = k * (vov - vds) * (1 + lam * vds) + k * (vov * vds - vds * vds / 2) * lam;
-      return [i, gm, gds];
-    }
-    const i = k / 2 * vov * vov * (1 + lam * vds);
-    return [i, k * vov * (1 + lam * vds), k / 2 * vov * vov * lam];
-  }
-  stampNL(c: Ctx) {
-    const P = this.pol;
-    let [nd, ng, ns] = this.n;
-    let vgs = this.vgs, vds = this.vds;
-    if (vds < 0) { [nd, ns] = [ns, nd]; vgs = vgs - vds; vds = -vds; }
-    const [i, gm, gds] = this.ids(vgs, vds);
-    // current i flows d -> s (normalised). Real: P*i from nd to ns.
-    stG(c, nd, ns, gds + 1e-12);
-    stGm(c, nd, ns, ng, ns, gm);
-    stI(c, nd, ns, P * (i - gm * vgs - gds * vds));
-    if (this.hasBody) {
-      const [ib, gb] = this.body.ig(this.body.vd);
-      // body diode anode = source (n-ch), cathode = drain
-      const a = P > 0 ? this.n[2] : this.n[0], k = P > 0 ? this.n[0] : this.n[2];
-      stG(c, a, k, gb); stI(c, a, k, ib - gb * this.body.vd);
-    }
-  }
-  update(c: Ctx) {
-    const P = this.pol, [nd, ng, ns] = this.n;
-    let vgs = P * (nv(c, ng) - nv(c, ns)), vds = P * (nv(c, nd) - nv(c, ns));
-    // ngspice's FET limiting as mos.rs does it (DEVfetlim on vgs or vgd, DEVlimvds on vds): the simple step limit before
-    // let a CMOS full adder and a NOR latch built from transistors halt at an input edge (E_NEWTON, E_SINGULAR)
-    let vgd = vgs - vds;
-    const vgdo = this.vgs - this.vds, von = this.vto;
-    if (this.vds >= 0) { vgs = fetlim(vgs, this.vgs, von); vds = vgs - vgd; vds = limvds(vds, this.vds); }
-    else { vgd = fetlim(vgd, vgdo, von); vds = vgs - vgd; vds = -limvds(-vds, -this.vds); vgs = vgd + vds; }
-    let d = Math.max(Math.abs(vgs - this.vgs), Math.abs(vds - this.vds));
-    this.vgs = vgs; this.vds = vds;
-    if (this.hasBody) {
-      const vb = this.body.limit(P > 0 ? nv(c, this.n[2]) - nv(c, this.n[0]) : nv(c, this.n[0]) - nv(c, this.n[2]));
-      d = Math.max(d, Math.abs(vb - this.body.vd));
-      this.body.vd = vb;
-    }
-    return d > 1e-6 + 1e-4 * Math.abs(vds) ? d : 0;
+    const [d, g, s] = this.n;
+    if (this.cgsX > 0) stI(c, g, s, this.ccgs.hist(c, this.cgsX * this.ccgs.v));
+    if (this.cgdX > 0) stI(c, g, d, this.ccgd.hist(c, this.cgdX * this.ccgd.v));
   }
   accept(c: Ctx) {
-    const P = this.pol, [nd, ng, ns] = this.n;
-    let vgs = P * (nv(c, ng) - nv(c, ns)), vds = P * (nv(c, nd) - nv(c, ns));
-    let sgn = 1;
-    if (vds < 0) { vgs -= vds; vds = -vds; sgn = -1; }
-    let id = P * sgn * this.ids(vgs, vds)[0];
-    if (this.hasBody) {
-      const vb = P > 0 ? nv(c, ns) - nv(c, nd) : nv(c, nd) - nv(c, ns);
-      const ib = this.body.ig(vb)[0];
-      id -= P * ib;
+    // mos.rs pin_currents: the current into each terminal from the last load's linearisation (exact at convergence)
+    const n = this.nodes6(), it = [0, 0, 0, 0, 0, 0], sv = this.sv;
+    for (let k = 0; k < 22; k++) it[MOS_STAMPS[k][0]] += sv[k] * nv(c, n[MOS_STAMPS[k][1]]);
+    for (let k = 0; k < 6; k++) it[k] -= this.rhs[k];
+    const [d, g, s] = this.n;
+    let id = it[0] + (n[4] === d ? it[4] : 0), is = it[2] + (n[5] === s ? it[5] : 0), ig = it[1];
+    const ib = it[3];
+    if (this.cgsX > 0) { const v = nv(c, g) - nv(c, s); this.ccgs.accept(c, this.cgsX * v, this.cgsX * this.ccgs.v, v); ig += this.ccgs.i; is -= this.ccgs.i; }
+    if (this.cgdX > 0) { const v = nv(c, g) - nv(c, d); this.ccgd.accept(c, this.cgdX * v, this.cgdX * this.ccgd.v, v); ig += this.ccgd.i; id -= this.ccgd.i; }
+    const b = this.body;
+    if (b) {
+      this.bodyNodes(b); b.accept(c);
+      if (this.ty < 0) { id += b.pinI[0]; is += b.pinI[1]; } else { is += b.pinI[0]; id += b.pinI[1]; }
     }
-    let igs = 0, igd = 0;
-    if (this.p.cgs > 0) { const v = nv(c, ng) - nv(c, ns); this.ccgs.accept(c, this.p.cgs * v, this.p.cgs * this.ccgs.v, v); igs = this.ccgs.i; }
-    if (this.p.cgd > 0) { const v = nv(c, ng) - nv(c, nd); this.ccgd.accept(c, this.p.cgd * v, this.p.cgd * this.ccgd.v, v); igd = this.ccgd.i; }
-    this.pinI = this.n.length > 3 ? [id - igd, igs + igd, -id - igs, 0] : [id - igd, igs + igd, -id - igs];
+    // the converged point becomes ngspice's state1 for the Meyer charges
+    this.vgs1 = this.vgs; this.vds1 = this.vds; this.vbs1 = this.vbs; this.cap1[0] = this.cap[0]; this.cap1[1] = this.cap[1]; this.cap1[2] = this.cap[2];
+    if (this.hasQ) for (const q of this.qs) q.accept();
+    if (this.n.length >= 4) { this.pinI[0] = id; this.pinI[1] = ig; this.pinI[2] = is; this.pinI[3] = ib; }
+    else { this.pinI[0] = id; this.pinI[1] = ig; this.pinI[2] = is + ib; }
   }
   lte(c: Ctx, o: LteRec) {
-    const [nd, ng, ns] = this.n;
-    if (this.p.cgs > 0) this.ccgs.rec(c, o, this.p.cgs * (nv(c, ng) - nv(c, ns)), this.p.cgs * this.ccgs.v);
-    if (this.p.cgd > 0) this.ccgd.rec(c, o, this.p.cgd * (nv(c, ng) - nv(c, nd)), this.p.cgd * this.ccgd.v);
+    if (this.hasQ) for (const q of this.qs) recState(c, o, c.dc ? q.q1 : q.q0, q.c0);
+    const b = this.body;
+    if (b) { this.bodyNodes(b); b.lte(c, o); }
+    const [d, g, s] = this.n;
+    if (this.cgsX > 0) this.ccgs.rec(c, o, this.cgsX * (nv(c, g) - nv(c, s)), this.cgsX * this.ccgs.v);
+    if (this.cgdX > 0) this.ccgd.rec(c, o, this.cgdX * (nv(c, g) - nv(c, d)), this.cgdX * this.ccgd.v);
   }
-  save() { return [this.vgs, this.vds, this.body.vd, this.ccgs.v, this.ccgs.i, this.ccgd.v, this.ccgd.i]; }
-  restore(s: any) { if (Array.isArray(s)) { this.vgs = s[0]; this.vds = s[1]; this.body.vd = s[2]; if (s.length >= 7) [this.ccgs.v, this.ccgs.i, this.ccgd.v, this.ccgd.i] = s.slice(3, 7); } }
+  save() {
+    return {
+      v: [this.vgs, this.vds, this.vbs, this.von, this.vgs1, this.vds1, this.vbs1, this.cap1[0], this.cap1[1], this.cap1[2], this.ccgs.v, this.ccgs.i, this.ccgs.q2, this.ccgd.v, this.ccgd.i, this.ccgd.q2],
+      q: this.qs.map(q => [q.q1, q.c1, q.q2]), b: this.body ? this.body.save() : null,
+    };
+  }
+  restore(s: any) {
+    if (!s || !Array.isArray(s.v)) return;
+    [this.vgs, this.vds, this.vbs, this.von, this.vgs1, this.vds1, this.vbs1] = s.v;
+    this.cap1 = s.v.slice(7, 10);
+    [this.ccgs.v, this.ccgs.i, this.ccgs.q2, this.ccgd.v, this.ccgd.i, this.ccgd.q2] = s.v.slice(10, 16);
+    if (Array.isArray(s.q)) s.q.forEach((x: number[], k: number) => { if (this.qs[k]) [this.qs[k].q1, this.qs[k].c1, this.qs[k].q2] = x; });
+    if (this.body && s.b !== null && s.b !== undefined) this.body.restore(s.b);
+  }
   nlDesc(c: Ctx) { return `drain ${nv(c, this.n[0]).toFixed(3)} V, gate ${nv(c, this.n[1]).toFixed(3)} V, source ${nv(c, this.n[2]).toFixed(3)} V`; }
+}
+/** ngspice devsup.c DEVqmeyer (mos.rs qmeyer): half of the non-constant Meyer capacitances (cgs, cgd, cgb) */
+function qmeyer(vgs: number, vgd: number, von: number, vdsat0: number, phi: number, cox: number): [number, number, number] {
+  const vgst = vgs - von, vdsat = Math.max(vdsat0, 0.025);
+  if (vgst <= -phi) return [0, 0, cox / 2];
+  if (vgst <= -phi / 2) return [0, 0, -vgst * cox / (2 * phi)];
+  if (vgst <= 0) {
+    const capgb = -vgst * cox / (2 * phi), cgs = vgst * cox / (1.5 * phi) + cox / 3, vds = vgs - vgd;
+    if (vds >= vdsat) return [cgs, 0, capgb];
+    const vddif = 2 * vdsat - vds, vddif1 = vdsat - vds, vddif2 = vddif * vddif;
+    return [cgs * (1 - vddif1 * vddif1 / vddif2), cgs * (1 - vdsat * vdsat / vddif2), capgb];
+  }
+  const vds = vgs - vgd;
+  if (vdsat <= vds) return [cox / 3, 0, 0];
+  const vddif = 2 * vdsat - vds, vddif1 = vdsat - vds, vddif2 = vddif * vddif;
+  return [cox * (1 - vddif1 * vddif1 / vddif2) / 3, cox * (1 - vdsat * vdsat / vddif2) / 3, 0];
 }
 
 /* ------------------------------------------------------------ JFET (semi/jfet.rs, ngspice jfet with the Parker-Skellern b) */
@@ -2569,6 +2951,7 @@ function multiWindings(variant: string | undefined, p: Record<string, number>): 
   }
 }
 class XfmrMulti extends Dev {
+  atLoad = true;
   spec: ParamSpec = { lp: { def: 1e-3, gt: 0 }, ratio: { def: 1, gt: 0 }, ratio2: { def: undefined, gt: 0 }, ratio_aux: { def: 0.2, gt: 0 }, k: { def: undefined, min: 0, max: 1 }, rp: { def: 0, min: 0 }, rs: { def: 0, min: 0 }, n: { def: 100, gt: 0 } };
   // analog.rs XfmrMulti: coupled windings, L_i = lp n_i^2, M_ij = k sqrt(L_i L_j) (k 0.999, flyback 0.98), each a branch with
   // its resistance (rp on the first, rs on the others, at least 1 uOhm) and its flux sum_j M_ij i_j

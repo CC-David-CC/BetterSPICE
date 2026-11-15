@@ -4,7 +4,7 @@ import { withPowerSources, powerConflicts, formatFlagVoltage } from '../powerSou
 import type { AdvanceReport, BscDoc, Diag, Frame, LiveEngine, Pt } from '../types';
 import { pkey, gndDomain } from '../types';
 import { buildTopology, describeNet, type Topology } from '../topology';
-import { DEVICES, IsoGnd, nv, VSRC_TYPES, ISRC_TYPES, dcGroups, type Ctx, type Dev, type LteRec, PASSIVE_STRUCT_KEYS, PASSIVE_TYPES } from './devices';
+import { DEVICES, IsoGnd, nv, CONV, VSRC_TYPES, ISRC_TYPES, dcGroups, type Ctx, type Dev, type LteRec, PASSIVE_STRUCT_KEYS, PASSIVE_TYPES } from './devices';
 import { Lu } from './solver';
 
 // as bs-engine's gmin: 1 nS from every node to ground leaked as much as an isolated ground's 1 GΩ barrier, once per
@@ -19,6 +19,8 @@ const MAX_ITER = 20;
 /** engine.rs Opts::default, the truncation-error control of the live view (SimOptions::default): reltol, abstol, chgtol,
  *  trtol, hmin */
 export const LTE_OPTS = { reltol: 1e-3, abstol: 1e-12, chgtol: 1e-14, trtol: 7, hmin: 1e-15 };
+/** engine.rs Opts::default vntol: the absolute voltage tolerance of the Newton test */
+const VNTOL = 1e-6;
 /** engine.rs LTE_NEWTON_GAP: a Newton failure at a step this much shorter than the last step the truncation check turned
  *  down (but Newton solved) takes that step as it stands. */
 const LTE_NEWTON_GAP = 1e-3;
@@ -170,12 +172,12 @@ export class JsEngine implements LiveEngine {
   }
 
   /** The parts' integration states at the present solution (engine.rs: the states the last load recorded). */
-  private collect(c: Ctx): number {
+  private collect(c: Ctx, ch: Ctx | null = null): number {
     const r = this.rec;
     r.q.length = 0; r.c.length = 0; r.flux.length = 0; this.recOwner.length = 0;
-    for (const d of this.devs) {
-      const n0 = r.q.length;
-      d.lte(c, r);
+    for (let k = 0; k < this.devs.length; k++) {
+      const d = this.devs[k], n0 = r.q.length;
+      d.lte(ch && this.atLoadDev[k] ? ch : c, r);
       for (let k = n0; k < r.q.length; k++) this.recOwner.push(d);
     }
     return r.q.length;
@@ -463,6 +465,11 @@ export class JsEngine implements LiveEngine {
     this.hasPerStep = this.devs.some(d => d.perStep);
     this.hasNL = this.devs.some(d => d.nl);
     this.hasIter = this.devs.some(d => d.iter || d.nl);
+    this.rustDevs = this.devs.filter(d => d.rust);
+    // engine.rs records every integration state at the last Newton load: every part but those with a discrete state (which
+    // decide at the solution) takes its states and history at that iterate
+    this.atLoadDev = this.devs.map(d => d.atLoad || (!d.discrete && !DISCRETE.has(d.part.type)));
+    this.oldDevs = this.devs.filter(d => (d.iter || d.nl) && !d.rust);
     this.linDirty = true;
     this.factorValid = false;
     this.pinZero = parts.map(p => p.pins.map(() => 0));
@@ -594,6 +601,8 @@ export class JsEngine implements LiveEngine {
     d.part = newPart;
     const same = part.p?.[key] === value;
     const errs = d.init();
+    // a value that adds or removes an internal node (an ESR, a MOSFET's RD or RS) needs new rows: rebuild, state kept
+    if (d.nInternal !== d.internal.length) return this.edit(this.doc).find(x => x.severity === 'error') ?? null;
     this.linDirty = true;
     this.factorValid = false;
     // live.rs set_param: a value set outright is a new circuit from here, the integration starts again with a short step
@@ -628,6 +637,19 @@ export class JsEngine implements LiveEngine {
     }
     return Math.min(nz, 1e3);
   }
+  /** engine.rs kcl_floor: 64 eps times the largest row sum of |A_rk x_k| at the new solution, the round-off floor of the
+   *  branch currents and the parts' current tests */
+  private kclFloor(): number {
+    const S = this.S, A = this.A, x = this.x;
+    let m = 0;
+    for (let i = 0; i < S; i++) { const o = i * S; let s = 0; for (let k = 0; k < S; k++) { const a = A[o + k]; if (a !== 0) s += Math.abs(a * x[k]); } if (s > m) m = s; }
+    return 64 * Number.EPSILON * m;
+  }
+  /** the parts on engine.rs newton's device interface (limitLoad, converged) and the others with update() */
+  private rustDevs: Dev[] = [];
+  /** per part: lte() and accept() at the iterate of the last Newton load (engine.rs States), else at the solution */
+  private atLoadDev: boolean[] = [];
+  private oldDevs: Dev[] = [];
   private rbuf = new Float64Array(0);
   /** work buffers of stepOnce (the matrix without the nonlinear stamps, the two iterates before the solve) */
   private baseBuf = new Float64Array(0);
@@ -650,7 +672,7 @@ export class JsEngine implements LiveEngine {
 
   /** One step of size dt. Returns null on success or the worst device on Newton failure. `op`: a step of the operating
    *  point (operatingPoint): backward Euler at the present time, which does not move, held parts not accepted. */
-  private stepOnce(dt: number, op = false, be = false, locate = false, judge: ((c: Ctx, ev: boolean) => boolean) | null = null, iterMax = 0, gear?: [number, number, number]): { dev: Dev | null; singular: number; event?: boolean; lte?: boolean } | null {
+  private stepOnce(dt: number, op = false, be = false, locate = false, judge: ((c: Ctx, ev: boolean, ch: Ctx | null) => boolean) | null = null, iterMax = 0, gear?: [number, number, number]): { dev: Dev | null; singular: number; event?: boolean; lte?: boolean } | null {
     const S = this.S;
     if (S === 0) { if (!op) this.t += dt; return null; }
     const t = op ? this.t : this.t + dt;
@@ -696,9 +718,15 @@ export class JsEngine implements LiveEngine {
     const ag = g ? g[0] : trap ? 2 / dt : 1 / dt;
     const refineAlways = !op && isFinite(this._dt) && ag * this._dt > 1e4;
     this.solveNoise = 1;
+    const rd = this.rustDevs, od = this.oldDevs, nodes = this.N - 1, o = LTE_OPTS;
     for (; iter < hard; iter++) {
       if (iter >= limit) break;
       xold.set(xg); xg.set(this.x);
+      // engine.rs newton: every part's load limits the solution against its last load (noncon when a junction was limited);
+      // the first iteration of a transient point takes the solution as it is (pred)
+      let noncon = false;
+      const pred = !op && iter === 0;
+      if (iter > 0 || pred) for (const d of rd) if (d.limitLoad(c, pred)) noncon = true;
       this.z.fill(0);
       if (baseA) {
         this.A.set(baseA);
@@ -707,32 +735,65 @@ export class JsEngine implements LiveEngine {
       }
       for (const d of this.devs) d.stampZ(c);
       this.lu.solve(this.z, this.x);
-      if (!op && (iter >= 2 || refineAlways)) this.solveNoise = this.refine();
+      const refined = !op && (iter >= 2 || refineAlways);
+      if (refined) this.solveNoise = this.refine();
       else this.solveNoise = 1;
       if (!this.hasIter) { conv = true; break; }
+      // engine.rs newton: converged when no part limited, from the second iteration on, every unknown within reltol of the
+      // larger of its new and old value plus vntol (a voltage) or abstol (a current), plus from the fourth iteration the
+      // round-off of the refined solve (4 |correction|); a transient branch current also passes within the round-off floor
+      // of the KCL rows
+      conv = !noncon && iter > 0;
+      let curFloor = -1;
+      if (conv) {
+        const x = this.x, rr = this.dbuf, noisy = refined && iter >= 3;
+        for (let k = 0; k < S; k++) {
+          const xn = x[k], xo = xg[k], cur = k >= nodes;
+          const tol = o.reltol * Math.max(Math.abs(xn), Math.abs(xo)) + (cur ? o.abstol : VNTOL) + (noisy ? 4 * Math.abs(rr[k]) : 0);
+          const d = Math.abs(xn - xo);
+          if (d > tol) {
+            if (cur && !op) { if (curFloor < 0) curFloor = this.kclFloor(); if (d > curFloor) { conv = false; break; } }
+            else { conv = false; break; }
+          }
+        }
+      }
       let maxd = 0;
-      conv = true;
-      for (const d of this.devs) {
-        if (!d.iter && !d.nl) continue;
+      for (const d of od) {
         const ch = d.update(c);
         if (ch > 0) { conv = false; if (ch > maxd) { maxd = ch; worst = d; } }
       }
-      if (conv) break;
+      if (!conv && maxd === 0) for (const d of rd) { const m = d.moved(c, xg); if (m > maxd) { maxd = m; worst = d; } }
       // engine.rs newton: a transient solve not converged after 8 iterations that reverses direction is caught in a 2-cycle
       // between two linearisations: take half of the update, which breaks the cycle (the parts take the halved point)
       let rev = false;
-      if (iter >= 8 || iter + 1 >= limit) {
+      if (!conv && (iter >= 8 || iter + 1 >= limit)) {
         let r = 0;
         for (let k = 0; k < S; k++) r += (this.x[k] - xg[k]) * (xg[k] - xold[k]);
         rev = r < 0;
       }
       if (iter >= 8 && rev) {
         for (let k = 0; k < S; k++) this.x[k] = 0.5 * (this.x[k] + xg[k]);
-        for (const d of this.devs) if (d.iter || d.nl) d.update(c);
+        for (const d of od) d.update(c);
       }
       // the limit is lifted one iteration at a time while the update still goes the same way (two saturated transistors
       // cut off at once come down their junctions' exponential about one thermal voltage per iteration)
-      if (!op && iter + 1 >= limit && limit < hard && !rev) limit++;
+      if (!op && !conv && iter + 1 >= limit && limit < hard && !rev) limit++;
+      if (conv && rd.length) {
+        let ok = true;
+        for (const d of rd) if (!d.converged(c)) { ok = false; break; }
+        if (!ok && !op && iter >= 2) {
+          // the parts' current tests share the round-off floor of the KCL rows
+          const fl = this.kclFloor();
+          if (fl > o.abstol) {
+            CONV.abstol = fl;
+            ok = true;
+            for (const d of rd) if (!d.converged(c)) { ok = false; break; }
+            CONV.abstol = o.abstol;
+          }
+        }
+        conv = ok;
+      }
+      if (conv) break;
     }
     this.iters = iter + 1;
     if (!conv) { back(); return { dev: worst, singular: -1 }; }
@@ -741,15 +802,19 @@ export class JsEngine implements LiveEngine {
     // happens at the crossing, not up to a whole step after it
     const ev = locate && this.devs.some(d => d.event(c));
     if (ev && dt > EVENT_TOL) { back(); return { dev: null, singular: -1, event: true }; }
+    // the iterate the last Newton load used (engine.rs: the integration states of a nonlinear solve are recorded by its
+    // last load, at that iterate; a linear solve reloads at its solution)
+    const ch: Ctx | null = !op && this.hasIter ? { ...c, x: xg } : null;
     // engine.rs step: the truncation check of the solved step (the states before accept), which may turn it down
-    if (judge && judge(c, ev)) { back(); return { dev: null, singular: -1, lte: true }; }
+    if (judge && judge(c, ev, ch)) { back(); return { dev: null, singular: -1, lte: true }; }
     this.t = t;
-    for (const d of this.devs) {
+    for (let k = 0; k < this.devs.length; k++) {
+      const d = this.devs[k];
       if (op && (OP_HOLD.has(d.part.type) || DISCRETE.has(d.part.type))) continue;
       if (op && OP_NO_EDGE.has(d.part.type)) {
         // the clock level is taken, no edge acted on: the stored bit and the outputs stay
         const s = d.save(); d.accept(c); d.restore({ ...s, lastClk: (d.save() as { lastClk: boolean }).lastClk });
-      } else d.accept(c);
+      } else d.accept(ch && this.atLoadDev[k] ? ch : c);
       if (!op) this.heat(d, c);
       if (d.matrixChanged) { d.matrixChanged = false; if (!d.perStep) this.linDirty = true; this.factorValid = false; }
     }
@@ -842,8 +907,8 @@ export class JsEngine implements LiveEngine {
     let last: { dev: Dev | null; singular: number } | null = null;
     // the truncation estimates of the step being solved (engine.rs hl and the order-2 h2)
     let hl = Infinity, h2 = Infinity, trap = false, gear: [number, number, number] | undefined;
-    const judge = (c: Ctx, ev: boolean): boolean => {
-      this.collect(c);
+    const judge = (c: Ctx, ev: boolean, ch: Ctx | null): boolean => {
+      this.collect(c, ch);
       hl = forced ? Infinity : this.lteStep(h, trap || !!gear);
       h2 = Infinity;
       if (hl <= 0.9 * h && !ev && !atMin) return true;

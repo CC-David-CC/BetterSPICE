@@ -62,13 +62,35 @@ export class Lu {
   }
 }
 
+/** ngspice DEVpnjlim as bs-engine num.rs pnjlim, with the 3f5 reverse limiting: a junction going into reverse moves at most
+ *  to -vold - 1 (from forward bias) or 2 vold - 1 per iteration. The JS engine had no reverse branch, so a diode turning
+ *  off jumped to its new reverse voltage in one iteration where the Rust engine walks there. */
 export function pnjlim(vnew: number, vold: number, nvt: number, vcrit: number): number {
-  if (vnew > vcrit && Math.abs(vnew - vold) > 2 * nvt) {
+  if (vnew > vcrit && Math.abs(vnew - vold) > nvt + nvt) {
     if (vold > 0) {
       const arg = 1 + (vnew - vold) / nvt;
       return arg > 0 ? vold + nvt * Math.log(arg) : vcrit;
     }
     return nvt * Math.log(vnew / nvt);
   }
+  if (vnew < 0) {
+    const arg = vold > 0 ? -vold - 1 : 2 * vold - 1;
+    return vnew < arg ? arg : vnew;
+  }
   return vnew;
+}
+/** pnjlim and whether it limited (num.rs pnjlim's flag, which sets LoadCtx noncon). */
+export function pnjlimL(vnew: number, vold: number, nvt: number, vcrit: number): [number, boolean] {
+  if (vnew > vcrit && Math.abs(vnew - vold) > nvt + nvt) {
+    if (vold > 0) {
+      const arg = 1 + (vnew - vold) / nvt;
+      return [arg > 0 ? vold + nvt * Math.log(arg) : vcrit, true];
+    }
+    return [nvt * Math.log(vnew / nvt), true];
+  }
+  if (vnew < 0) {
+    const arg = vold > 0 ? -vold - 1 : 2 * vold - 1;
+    return vnew < arg ? [arg, true] : [vnew, false];
+  }
+  return [vnew, false];
 }
