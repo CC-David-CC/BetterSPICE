@@ -15,7 +15,10 @@ export async function openDroppedFiles(files: File[]) {
   for (const f of files) {
     try {
       if (/\.(bsc|json)$/i.test(f.name)) {
-        if (!openDoc(JSON.parse(await f.text()), f.name, { newTab: true })) throw new Error('not a BetterSPICE circuit. See Diagnostics');
+        const j = JSON.parse(await f.text());
+        if (!openDoc(j, f.name, { newTab: true })) throw new Error('not a BetterSPICE circuit. See Diagnostics');
+        // a dropped file arrives without its folder, so a sheet kept in a file of its own cannot be found (D42)
+        if (Array.isArray(j?.sheets) && j.sheets.some((x: { file?: unknown; doc?: unknown }) => x && x.file && !x.doc)) showToast(`${f.name} uses sheet files, which a drop cannot find. Open it with File > Open to keep them.`, 7000, { kind: 'warn' });
         logActivity('user', `Opened ${f.name} (dropped)`);
       } else if (/\.(bspart|bssym)$/i.test(f.name)) {
         const L = await import('@/editor/userlib');

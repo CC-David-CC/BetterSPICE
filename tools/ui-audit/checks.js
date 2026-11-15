@@ -81,7 +81,7 @@ window.__uiAudit = function () {
     leaves.push({ el, tr, txt, layer: layerOf(el) });
     // 1. clipped inside itself
     const ox = cs.overflowX, oy = cs.overflowY;
-    if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) problems.push({ kind: 'ellipsis', where: path(el), text: txt.slice(0, 80) });
+    if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) { if (!(el.title && el.title.replace(/\s+/g, ' ').includes(txt.replace(/\s+/g, ' ').trim()))) problems.push({ kind: 'ellipsis', where: path(el), text: txt.slice(0, 80) }); } // an ellipsis is fine when the element carries the whole text as its tooltip (D55)
     else if ((hides(ox) && el.scrollWidth > el.clientWidth + 1) || (hides(oy) && el.scrollHeight > el.clientHeight + 1)) {
       const r = el.getBoundingClientRect();
       if (tr0.right > r.right + 1 || tr0.bottom > r.bottom + 1 || tr0.left < r.left - 1 || tr0.top < r.top - 1)

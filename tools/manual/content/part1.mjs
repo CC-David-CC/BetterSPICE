@@ -56,7 +56,7 @@ ${tbl(['Feature', 'Desktop', 'Browser'], [
 ${tbl(['Requirement', 'Value'], [
   ['Operating system', 'Windows 10 or 11, 64-bit'],
   ['Memory', '8 GB. Large vendor-model transients in ngspice use more.'],
-  ['Display', 'The window needs at least 1024 x 800. The layout is designed for 1440 x 900 and up, and opens at 1600 x 1000.'],
+  ['Display', 'The window needs at least 1024 x 640. The layout is designed for 1440 x 900 and up, and opens at 1600 x 1000.'],
   ['Fonts', 'Barlow and JetBrains Mono are loaded from Google Fonts. Offline, the app falls back to the system sans-serif.'],
   ['Browser version', 'A current Chrome or Edge'],
 ])}

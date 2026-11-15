@@ -15,7 +15,7 @@ step() { echo "=== $(date +%H:%M:%S) $1"; }
 cd $REPO || exit 1
 mkdir -p $A/tmp $H; export TMP=$A/tmp TEMP=$A/tmp TMPDIR=$A/tmp BSPICE_PORT=1 PYTHONIOENCODING=utf-8
 cat > $A/tauri_config.json <<JSON
-{"identifier": "$ID", "app": {"windows": [{"label": "main", "create": false, "title": "BetterSPICE", "width": 1600, "height": 1000, "minWidth": 1024, "minHeight": 800, "center": true, "resizable": true, "backgroundColor": "#0D0D0D", "theme": "Dark", "dragDropEnabled": false, "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --force_high_performance_gpu --remote-debugging-port=$PORT", "devtools": true}]}}
+{"identifier": "$ID", "app": {"windows": [{"label": "main", "create": false, "title": "BetterSPICE", "width": 1600, "height": 1000, "minWidth": 1024, "minHeight": 640, "center": true, "resizable": true, "backgroundColor": "#0D0D0D", "theme": "Dark", "dragDropEnabled": false, "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --force_high_performance_gpu --remote-debugging-port=$PORT", "devtools": true}]}}
 JSON
 T0=$(date +%s)
 step "worktree at $COMMIT"

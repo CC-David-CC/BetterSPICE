@@ -1,14 +1,14 @@
 // B3-15: layout audit in the real webview. tools/ui-audit/checks.js (clipped, overlapping and cut text) runs on a set of scenes at
 // several window sizes; the viewport is set through the devtools metrics override, so the window itself does not move. The known
 // false positive (the "200 ms" field, D37) is on the audit's allow list (tools/ui-audit/allow.json).
-// quick: 2 sizes; prerelease: 6 sizes (the window minimum 1024x800, a 1366x768 laptop, the default, full HD, 1280x720 at 150 %, 2560x1440 at 200 %).
+// quick: 2 sizes; prerelease: 6 more (the window minimum 1024x640 is in quick, 1024x800, a 1366x768 laptop, the default, full HD, 1280x720 at 150 %, 2560x1440 at 200 %).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { check, DIVIDER, sleep, root } from './core.mjs';
 
 const CHECKS = readFileSync(path.join(root, 'tools', 'ui-audit', 'checks.js'), 'utf8');
 const ALLOW = JSON.parse(readFileSync(path.join(root, 'tools', 'ui-audit', 'allow.json'), 'utf8'));
-const SIZES = [[1600, 1000, 1], [1024, 800, 1], [1366, 768, 1], [1920, 1080, 1], [1280, 720, 1.5], [2560, 1440, 2]];
+const SIZES = [[1600, 1000, 1], [1024, 640, 1], [1024, 800, 1], [1366, 768, 1], [1920, 1080, 1], [1280, 720, 1.5], [2560, 1440, 2]];
 
 // [name, a step run in the page, (command id | function name of __bs, args)]
 export const SCENES = [

@@ -33,7 +33,7 @@ timeout 2400 bash scripts/build-wasm.sh > "$A/wasm.log" 2>&1; R=$?; grep -E "^er
 step "ui"
 (cd ui && timeout 900 npm run build > "$A/ui.log" 2>&1); R=$?; tail -2 "$A/ui.log" | cut -c1-160; [ $R -eq 0 ] || { echo "ui build FAILED ($R), see $A/ui.log"; exit 1; }
 step "app (identifier $ID, debug port $PORT)"
-CFG="{\"identifier\": \"$ID\", \"app\": {\"windows\": [{\"label\": \"main\", \"create\": false, \"title\": \"BetterSPICE\", \"width\": 1600, \"height\": 1000, \"minWidth\": 1024, \"minHeight\": 800, \"center\": true, \"resizable\": true, \"backgroundColor\": \"#0D0D0D\", \"theme\": \"Dark\", \"dragDropEnabled\": false, \"additionalBrowserArgs\": \"--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --force_high_performance_gpu --remote-debugging-port=$PORT\", \"devtools\": true}]}}"
+CFG="{\"identifier\": \"$ID\", \"app\": {\"windows\": [{\"label\": \"main\", \"create\": false, \"title\": \"BetterSPICE\", \"width\": 1600, \"height\": 1000, \"minWidth\": 1024, \"minHeight\": 640, \"center\": true, \"resizable\": true, \"backgroundColor\": \"#0D0D0D\", \"theme\": \"Dark\", \"dragDropEnabled\": false, \"additionalBrowserArgs\": \"--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --force_high_performance_gpu --remote-debugging-port=$PORT\", \"devtools\": true}]}}"
 TAURI_CONFIG="$CFG" timeout 3300 cargo build -p betterspice --release --features betterspice/custom-protocol,betterspice/test-dialogs,tauri/devtools -j 3 > "$A/app.log" 2>&1; R=$?; grep -E "^error|Finished" "$A/app.log" | cut -c1-160; [ $R -eq 0 ] || { echo "app build FAILED ($R), see $A/app.log"; exit 1; }
 N=$CARGO_TARGET_DIR/release/betterspice.exe
 SZ=$(stat -c %s "$N"); [ "$SZ" -gt 40000000 ] || { echo "exe too small: no UI"; exit 1; }
