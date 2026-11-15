@@ -19,7 +19,8 @@ function doc(parts) {
     P.push({ id, type, pins, p });
     nets.forEach((nt, j) => { if (nt === '0') P.push({ id: `G${k}_${j}`, type: 'gnd', pins: [pins[j]] }); else L.push({ name: nt, at: pins[j] }); });
   });
-  return { bsc: 1, name: 't', parts: P, wires: [], labels: L, probes: [], sim: { dt: 1e-8, method: 'be' } };
+  // from rest: the charge-ups below start at 0 V (the JS engine starts at the operating point otherwise, D13)
+  return { bsc: 1, name: 't', parts: P, wires: [], labels: L, probes: [], sim: { dt: 1e-8, method: 'be', start: 'rest' } };
 }
 function make(d) {
   const e = new JsEngine();

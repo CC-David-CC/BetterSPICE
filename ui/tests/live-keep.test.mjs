@@ -42,7 +42,8 @@ function runTo(doc, t) {
 }
 
 test('JS engine: a capacitor keeps its voltage when C is edited', () => {
-  const e = runTo(rc(), 2.6e-3);
+  // from rest: the JS engine starts at the operating point like the WASM one (D13), where C1 is already at 5 V
+  const e = runTo({ ...rc(), sim: { start: 'rest' } }, 2.6e-3);
   const before = volt(e, 'out');
   assert.ok(before > 4.4 && before < 4.8, String(before));
   assert.equal(e.setParam('C1', 'c', 0.5e-6), null);

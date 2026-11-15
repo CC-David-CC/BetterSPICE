@@ -1,7 +1,9 @@
 // Minimal Rhai-subset interpreter for `ctrl` blocks in the JS live engine (the WASM engine runs real Rhai).
 // Supports: fn definitions, let/const, assignment (incl. s.x, a[i], += -= *= /=), if / else if / else (also as
 // expression), while, loop, for x in a..b / range(a, b) / array, break, continue, return, numbers, strings,
-// bools, arrays [..], maps #{ k: v }, member access, indexing, calls, unary - !, binary * / % + - < > <= >= == != && ||.
+// bools, arrays [..], maps #{ k: v }, member access, indexing, calls, unary - !, binary * / % + - < > <= >= == != && ||,
+// the bit operators & | ^ << >> (and their op=), the array / string methods len push pop shift clear insert remove truncate
+// contains is_empty.
 // Errors carry line and column; an operation budget stops runaway scripts.
 
 export class ScriptError extends Error {
@@ -14,7 +16,7 @@ function lex(src: string): Tok[] {
   const out: Tok[] = [];
   let i = 0, line = 1, col = 1;
   const adv = (n: number) => { for (let k = 0; k < n; k++) { if (src[i] === '\n') { line++; col = 1; } else col++; i++; } };
-  const P3 = ['..=', '<<=', '>>='], P2 = ['==', '!=', '<=', '>=', '&&', '||', '+=', '-=', '*=', '/=', '%=', '..', '#{', '=>', '::'];
+  const P3 = ['..=', '<<=', '>>='], P2 = ['==', '!=', '<=', '>=', '&&', '||', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<', '>>', '..', '#{', '=>', '::'];
   while (i < src.length) {
     const c = src[i];
     if (c === ' ' || c === '\t' || c === '\r' || c === '\n') { adv(1); continue; }
@@ -110,7 +112,7 @@ class Parser {
     if (this.eat('continue')) { this.eat(';'); return this.node('continue', t, {}); }
     if (this.is('{')) return this.block();
     const e = this.expr();
-    if (['=', '+=', '-=', '*=', '/=', '%='].includes(this.cur.v) && this.cur.t === 'p') {
+    if (['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>='].includes(this.cur.v) && this.cur.t === 'p') {
       const op = this.cur.v; this.i++;
       if (!['id', 'member', 'index'].includes(e.k)) throw new ScriptError('cannot assign to this expression', e.line, e.col);
       const v = this.expr();
@@ -129,7 +131,8 @@ class Parser {
     return this.node('if', t, { cond, then, els });
   }
   expr(): Node { return this.binary(0); }
-  static PREC: Record<string, number> = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '..': 5, '..=': 5, '+': 6, '-': 6, '*': 7, '/': 7, '%': 7 };
+  // Rhai's precedence: || | ^ lowest, then && &, comparisons, ranges, + -, * / %, and the shifts highest
+  static PREC: Record<string, number> = { '||': 1, '|': 1, '^': 1, '&&': 2, '&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '..': 5, '..=': 5, '+': 6, '-': 6, '*': 7, '/': 7, '%': 7, '<<': 8, '>>': 8 };
   binary(min: number): Node {
     let l = this.unary();
     for (;;) {
@@ -232,6 +235,28 @@ export class Script {
         throw new ScriptError(e instanceof Error ? e.message : String(e), at?.line ?? 0, at?.col ?? 0);
       }
     }
+    // Rhai's own array and string methods (x.len(), list.push(v), ...): the examples' bit-bang scripts use them (D49: the
+    // WS2812 chain and both stepper drives halted with E_SCRIPT at their first step)
+    const o = args[0];
+    if (Array.isArray(o) || typeof o === 'string') {
+      const k = (i: any) => { const n = Math.trunc(Number(i)); return n < 0 ? o.length + n : n; };
+      switch (name) {
+        case 'len': if (args.length === 1) return o.length; break;
+        case 'is_empty': if (args.length === 1) return o.length === 0; break;
+        case 'contains': if (args.length === 2) return o.includes(args[1]); break;
+      }
+      if (Array.isArray(o)) {
+        switch (name) {
+          case 'push': if (args.length === 2) { o.push(args[1]); return undefined; } break;
+          case 'pop': if (args.length === 1) return o.length ? o.pop() : undefined; break;
+          case 'shift': if (args.length === 1) return o.length ? o.shift() : undefined; break;
+          case 'clear': if (args.length === 1) { o.length = 0; return undefined; } break;
+          case 'insert': if (args.length === 3) { o.splice(Math.max(0, Math.min(o.length, k(args[1]))), 0, args[2]); return undefined; } break;
+          case 'remove': if (args.length === 2) { const i = k(args[1]); return i >= 0 && i < o.length ? o.splice(i, 1)[0] : undefined; } break;
+          case 'truncate': if (args.length === 2) { o.length = Math.max(0, Math.min(o.length, Math.trunc(Number(args[1])))); return undefined; } break;
+        }
+      }
+    }
     throw new ScriptError(`function '${name}' not found`, at?.line ?? 0, at?.col ?? 0);
   }
   private tick(n: Node) {
@@ -275,7 +300,7 @@ export class Script {
       case 'continue': throw new Cont();
       case 'assign': {
         let v = this.eval(n.v, scope);
-        if (n.op !== '=') v = this.binop(n.op[0], this.eval(n.target, scope), v, n);
+        if (n.op !== '=') v = this.binop(n.op.slice(0, -1), this.eval(n.target, scope), v, n);
         const t = n.target;
         if (t.k === 'id') { this.lookup(scope, t.name, t)[t.name] = v; return undefined; }
         const o = this.eval(t.o, scope);
@@ -317,6 +342,17 @@ export class Script {
         break;
       case '==': return a === b;
       case '!=': return a !== b;
+      // bit operators on integers (Rhai's i64), logical on booleans (both sides evaluated)
+      case '&': case '|': case '^': case '<<': case '>>':
+        if (typeof a === 'boolean' && typeof b === 'boolean' && op.length === 1) return op === '&' ? a && b : op === '|' ? a || b : a !== b;
+        // this subset has one number type: a float that real Rhai holds as an integer (s.res / 3 is integer division
+        // there) is taken toward zero, as Rhai's integer division would have left it
+        if (typeof a === 'number' && typeof b === 'number' && Number.isFinite(a) && Number.isFinite(b)) {
+          const x = BigInt(Math.trunc(a)), y = BigInt(Math.trunc(b));
+          const r = op === '&' ? x & y : op === '|' ? x | y : op === '^' ? x ^ y : op === '<<' ? x << BigInt.asUintN(6, y) : x >> BigInt.asUintN(6, y);
+          return Number(BigInt.asIntN(64, r));
+        }
+        break;
       case '..': return { __range: true, a, b };
       case '..=': return { __range: true, a, b: b + 1 };
     }

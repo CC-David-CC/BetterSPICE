@@ -728,7 +728,31 @@ class Diode extends Dev {
     this.gleak = this.part.type === 'diode' && Number(sp.ir) > 0 ? Number(sp.ir) : 0;
     this.j.set(is, this.p.n, this.p.bv, this.p.ibv);
     this.nInternal = this.p.rs > 0 ? 1 : 0;
+    // junction charge (semi/diode.rs, SPICE): depletion cjo, vj, m with the linear extension above fc vj, diffusion tt i(v)
+    const num = (k: string[], d: number) => { for (const x of k) { const v = Number(sp[x]); if (sp[x] !== undefined && sp[x] !== null && isFinite(v)) return v; } return d; };
+    this.cjo = Math.max(0, num(['cjo', 'cj0', 'cj'], 0)); this.vjn = Math.max(0.01, num(['vj', 'pb'], 1));
+    this.mj = Math.min(0.9, Math.max(0.01, num(['m', 'mj'], 0.5))); this.fcj = Math.min(0.95, Math.max(0, num(['fc'], 0.5)));
+    this.tt = Math.max(0, Number(this.p.tt) || 0);
   }
+  /** the junction capacitance and transit time (D49: without them a bridge's AC nodes, held only by the reverse-biased
+   *  junctions, sat 38 to 41 % of their range away from the WASM engine's) */
+  cjo = 0; vjn = 1; mj = 0.5; fcj = 0.5; tt = 0;
+  qs = new JCapState();
+  /** junction charge and capacitance at v */
+  qc(v: number): [number, number] {
+    let q = 0, cap = 0;
+    if (this.cjo > 0) {
+      const { vjn: vj, mj: m, fcj: fc, cjo } = this;
+      if (v < fc * vj) { const a = 1 - v / vj; q = cjo * vj / (1 - m) * (1 - Math.pow(a, 1 - m)); cap = cjo * Math.pow(a, -m); }
+      else {
+        const f1 = vj / (1 - m) * (1 - Math.pow(1 - fc, 1 - m)), f2 = Math.pow(1 - fc, 1 + m), f3 = 1 - fc * (1 + m), v0 = fc * vj;
+        q = cjo * (f1 + (f3 * (v - v0) + m / (2 * vj) * (v * v - v0 * v0)) / f2); cap = cjo / f2 * (f3 + m * v / vj);
+      }
+    }
+    if (this.tt > 0) { const [i, g] = this.j.ig(v); q += this.tt * i; cap += this.tt * g; }
+    return [q, cap];
+  }
+  hasQ() { return this.cjo > 0 || this.tt > 0; }
   ja() { return this.nInternal ? this.internal[0] : this.n[0]; }
   stampA(c: Ctx) {
     if (this.nInternal) stG(c, this.n[0], this.internal[0], 1 / this.p.rs);
@@ -743,6 +767,11 @@ class Diode extends Dev {
     }
     stG(c, this.ja(), this.n[1], g);
     stI(c, this.ja(), this.n[1], i - g * this.j.vd);
+    if (this.hasQ()) {
+      const [q, cap] = this.qc(this.j.vd), k = this.qs.k(c);
+      stG(c, this.ja(), this.n[1], k * cap);
+      stI(c, this.ja(), this.n[1], k * q + this.qs.hist(c, this.qc(this.qs.v)[0]) - k * cap * this.j.vd);
+    }
   }
   update(c: Ctx) {
     const vnew = nv(c, this.ja()) - nv(c, this.n[1]);
@@ -755,11 +784,12 @@ class Diode extends Dev {
   accept(c: Ctx) {
     const v = nv(c, this.ja()) - nv(c, this.n[1]);
     const [i0] = this.j.ig(v);
-    const i = this.gleak ? i0 - this.gleak * (1 - Math.exp(Math.min(0, v) / (3 * this.j.nvt))) : i0;
+    let i = this.gleak ? i0 - this.gleak * (1 - Math.exp(Math.min(0, v) / (3 * this.j.nvt))) : i0;
+    if (this.hasQ()) { this.qs.accept(c, this.qc(v)[0], this.qc(this.qs.v)[0], v); i += this.qs.i; }
     this.pinI[0] = i; this.pinI[1] = -i;
   }
-  save() { return this.j.vd; }
-  restore(s: any) { if (typeof s === 'number') this.j.vd = s; }
+  save() { return this.hasQ() ? [this.j.vd, this.qs.v, this.qs.i] : this.j.vd; }
+  restore(s: any) { if (typeof s === 'number') this.j.vd = s; else if (Array.isArray(s)) { this.j.vd = s[0]; this.qs.v = s[1]; this.qs.i = s[2]; } }
   nlDesc(c: Ctx) { return `anode ${nv(c, this.n[0]).toFixed(3)} V, cathode ${nv(c, this.n[1]).toFixed(3)} V`; }
 }
 /** LED IS, N, RS by colour when not set (about 1.9 / 2.0 / 2.2 / 3.2 V at 20 mA; Rust DiodeModel::from_part). */
@@ -806,7 +836,20 @@ class Bjt extends Dev {
   nl = true; iter = true;
   pol = 1;
   be = new Junction(); bc = new Junction();
+  /** the junction capacitances cje (b-e) and cjc (b-c), constant here (bjt.rs: depletion charges with vje / mje): without
+   *  them a regenerative pair (astable, Schmitt trigger) has no solution at its switching instant at any step (D14) */
+  cbe = new JCapState(); cbc = new JCapState();
   setup() { this.pol = this.part.type === 'pnp' ? -1 : 1; this.be.set(this.p.is, 1, Infinity); this.bc.set(this.p.is, 1, Infinity); }
+  stampA(c: Ctx) {
+    const [nc, nb, ne] = this.n;
+    if (this.p.cje > 0) stG(c, nb, ne, this.cbe.k(c) * this.p.cje);
+    if (this.p.cjc > 0) stG(c, nb, nc, this.cbc.k(c) * this.p.cjc);
+  }
+  stampZ(c: Ctx) {
+    const [nc, nb, ne] = this.n;
+    if (this.p.cje > 0) stI(c, nb, ne, this.cbe.hist(c, this.p.cje * this.cbe.v));
+    if (this.p.cjc > 0) stI(c, nb, nc, this.cbc.hist(c, this.p.cjc * this.cbc.v));
+  }
   currents(vbe: number, vbc: number) {
     const [ie, ge] = this.be.ig(vbe), [ic, gc] = this.bc.ig(vbc);
     const bf = this.p.bf, br = this.p.br;
@@ -849,10 +892,13 @@ class Bjt extends Dev {
   accept(c: Ctx) {
     const [nc, nb, ne] = this.n, P = this.pol;
     const { Ic, Ib } = this.currents(P * (nv(c, nb) - nv(c, ne)), P * (nv(c, nb) - nv(c, nc)));
-    this.pinI = [P * Ic, P * Ib, -P * (Ic + Ib)];
+    let ibe = 0, ibc = 0;
+    if (this.p.cje > 0) { const v = nv(c, nb) - nv(c, ne); this.cbe.accept(c, this.p.cje * v, this.p.cje * this.cbe.v, v); ibe = this.cbe.i; }
+    if (this.p.cjc > 0) { const v = nv(c, nb) - nv(c, nc); this.cbc.accept(c, this.p.cjc * v, this.p.cjc * this.cbc.v, v); ibc = this.cbc.i; }
+    this.pinI = [P * Ic - ibc, P * Ib + ibe + ibc, -P * (Ic + Ib) - ibe];
   }
-  save() { return [this.be.vd, this.bc.vd]; }
-  restore(s: any) { if (Array.isArray(s)) { this.be.vd = s[0]; this.bc.vd = s[1]; } }
+  save() { return [this.be.vd, this.bc.vd, this.cbe.v, this.cbe.i, this.cbc.v, this.cbc.i]; }
+  restore(s: any) { if (Array.isArray(s)) { this.be.vd = s[0]; this.bc.vd = s[1]; if (s.length >= 6) [this.cbe.v, this.cbe.i, this.cbc.v, this.cbc.i] = s.slice(2, 6); } }
 }
 
 class Mos extends Dev {
@@ -1044,18 +1090,23 @@ class Comparator extends Dev {
     vos: { def: 0 }, vos_tc: { def: 0 }, temp: { def: 25 }, tnom: { def: 25 }, rout: { def: undefined, gt: 0 }, iq: { def: 1e-4, min: 0 },
   };
   high = false;
-  rout = 50;
+  // ics.rs Comparator: rout 10 ohm (docs/DEVICES.md); the output is rout to v+ when high and to v- when low, an open
+  // drain only the pull to v- (D12: the low level was 0 V and rout 50 ohm)
+  rout = 10;
   setup() { if (this.p.rout != null) this.rout = this.p.rout; }
   perStep = true;
-  stampA(c: Ctx) { if (!this.p.opendrain || !this.high) stG(c, this.n[2], 0, 1 / this.rout); }
-  stampZ(c: Ctx) { if (!this.p.opendrain && this.high) stI(c, 0, this.n[2], nv(c, this.n[3]) / this.rout); }
+  stampA(c: Ctx) { if (!this.p.opendrain || !this.high) stG(c, this.n[2], this.high ? this.n[3] : this.n[4], 1 / this.rout); }
+  /** the quiescent current iq from v+ to v-, faded in between 0.5 and 1.5 V of supply (ics.rs: iq powered(v+ - v-, 1.5, 1)) */
+  iqNow(c: Ctx) { const u = Math.max(0, Math.min(1, nv(c, this.n[3]) - nv(c, this.n[4]) - 0.5)); return this.p.iq * u * u * (3 - 2 * u); }
+  stampZ(c: Ctx) { if (this.p.iq > 0) stI(c, this.n[3], this.n[4], this.iqNow(c)); }
   accept(c: Ctx) {
     const vd = nv(c, this.n[0]) - nv(c, this.n[1]) + this.p.vos + this.p.vos_tc * 1e-6 * (this.p.temp - this.p.tnom), h = this.p.hyst / 2;
     const nh = this.high ? vd > -h : vd > h;
     const vo = nv(c, this.n[2]);
     const target = this.high ? nv(c, this.n[3]) : nv(c, this.n[4]);
-    const iout = (this.p.opendrain && this.high) ? 0 : ((this.p.opendrain ? 0 : target) - vo) / this.rout;
-    this.pinI = [0, 0, -iout, Math.max(0, iout) + this.p.iq, Math.min(0, iout) - this.p.iq];
+    const iout = (this.p.opendrain && this.high) ? 0 : (target - vo) / this.rout;
+    const iq = this.iqNow(c);
+    this.pinI = [0, 0, -iout, Math.max(0, iout) + iq, Math.min(0, iout) - iq];
     if (nh !== this.high) { this.high = nh; this.matrixChanged = true; }
   }
   save() { return this.high; }
