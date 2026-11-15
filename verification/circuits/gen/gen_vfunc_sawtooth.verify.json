@@ -1,0 +1,45 @@
+{
+ "note": "Function generator sawtooth, 2 kHz, 4 Vpp, levels centred (custom: offset 1 V), duty 0.5, phase 30 deg, delay 5e-05 s, into 1 k / 22 nF; a second sawtooth at the catalog defaults",
+ "priority": "P0",
+ "group": "vfunc",
+ "covers": [
+  {
+   "type": "vfunc",
+   "variant": [
+    "sawtooth"
+   ],
+   "keys": [
+    "freq",
+    "vpp",
+    "levels",
+    "duty",
+    "phase",
+    "delay",
+    "offset"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 5e-07
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(S2)",
+   "measure": "freq",
+   "level": 2.5,
+   "from": 0.0001,
+   "to": 0.0029,
+   "value": 1000.0,
+   "rel": 0.001,
+   "formula": "1000"
+  }
+ ]
+}

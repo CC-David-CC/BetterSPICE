@@ -1,0 +1,37 @@
+{
+ "note": "Series reference 2.5 V, rout 0.1 ohm, ilim 20 mA into 50 ohm: the smooth limit i = x / (1 + (x / ilim)^4)^(1/4) of the unlimited current x = (v - V) / rout, solved for V = 50 i",
+ "priority": "P0",
+ "group": "vref",
+ "covers": [
+  {
+   "type": "vref",
+   "variant": [
+    "default"
+   ],
+   "keys": [
+    "ilim"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OUT)",
+   "value": 0.9999999999992097,
+   "rel": 0.001,
+   "formula": "solve()"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(OUT2)",
+   "value": 2.4997500249975,
+   "rel": 0.0001,
+   "formula": "2.5*1000/1000.1"
+  }
+ ]
+}

@@ -1,0 +1,30 @@
+{
+ "note": "xfmr_wdg template pushpull at its catalog windings with a linear core (sat 0): 1 V 10 kHz through 1 ohm on the first terminal pair of the first winding, 100 ohm across every other terminal pair, the last terminal of each winding at ground",
+ "priority": "P0",
+ "group": "xfmr_wdg",
+ "covers": [
+  {
+   "type": "xfmr_wdg",
+   "variant": [
+    "pushpull"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0005,
+   "maxStep": 2e-07
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 100,
+   "fstop": 10000000,
+   "ppd": 10
+  }
+ ]
+}

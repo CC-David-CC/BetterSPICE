@@ -1,0 +1,155 @@
+{
+ "note": "Every pot taper at pos 0.1, 0.5 and 0.9 across 5 V, wiper unloaded: ngspice and the DEVICES_EXT B1 tapers (log (10^(2 pos) - 1) / 99, rlog 1 - log(1 - pos), else linear) with r_end 0.5 % of r at each end",
+ "priority": "P0",
+ "group": "pot",
+ "covers": [
+  {
+   "type": "pot",
+   "variant": [
+    "lin",
+    "log",
+    "rlog",
+    "trimmer",
+    "slide",
+    "rheostat"
+   ],
+   "keys": [
+    "pos",
+    "r_end"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(W0)",
+   "value": 4.48019801980198,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('lin', 0.1))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W1)",
+   "value": 2.5,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('lin', 0.5))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W2)",
+   "value": 0.5198019801980197,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('lin', 0.9))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W3)",
+   "value": 4.9459999403709825,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('log', 0.1))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W4)",
+   "value": 4.525202520252025,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('log', 0.5))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W5)",
+   "value": 1.870150292628296,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('log', 0.9))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W6)",
+   "value": 3.129849707371704,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('rlog', 0.1))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W7)",
+   "value": 0.4747974797479749,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('rlog', 0.5))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W8)",
+   "value": 0.05400005962901857,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('rlog', 0.9))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W9)",
+   "value": 4.48019801980198,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('trimmer', 0.1))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W10)",
+   "value": 2.5,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('trimmer', 0.5))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W11)",
+   "value": 0.5198019801980197,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('trimmer', 0.9))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W12)",
+   "value": 4.48019801980198,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('slide', 0.1))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W13)",
+   "value": 2.5,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('slide', 0.5))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W14)",
+   "value": 0.5198019801980197,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('slide', 0.9))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W15)",
+   "value": 4.48019801980198,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('rheostat', 0.1))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W16)",
+   "value": 2.5,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('rheostat', 0.5))+RE)/(R+2*RE)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(W17)",
+   "value": 0.5198019801980197,
+   "rel": 0.0001,
+   "formula": "5*(R*(1-taper('rheostat', 0.9))+RE)/(R+2*RE)"
+  }
+ ]
+}

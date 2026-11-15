@@ -1,0 +1,47 @@
+{
+ "note": "LM317-style adjustable LDO (ADJ, OUT, IN; not exported), R1 240 ohm OUT to ADJ, R2 720 ohm ADJ to ground, 100 ohm load, 9 V in. Datasheet closed form: Vout = vref (1 + R2 / R1) + iadj R2 = 5.036 V",
+ "priority": "P0",
+ "group": "ldo",
+ "covers": [
+  {
+   "type": "ldo",
+   "variant": [
+    "adj3"
+   ],
+   "keys": [
+    "vref",
+    "iadj"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VIN",
+   "start": 0,
+   "stop": 12,
+   "step": 0.25
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OUT)",
+   "value": 5.036,
+   "rel": 0.001,
+   "formula": "1.25*(1+720/240) + 50e-6*720"
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(OUT)",
+   "at": 12,
+   "value": 5.036,
+   "rel": 0.001,
+   "formula": "1.25*(1+720/240) + 50e-6*720"
+  }
+ ]
+}

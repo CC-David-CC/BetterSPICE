@@ -1,0 +1,65 @@
+{
+ "note": "Output swing and limits on +-5 V: inverting x10 swept to both rails (rail_hi 1.5 V, rail_lo 0.2 V), a follower at 2 V into 47 ohm with isc 20 mA, a follower with icmr_hi 1 V",
+ "priority": "P0",
+ "group": "opamp",
+ "covers": [
+  {
+   "type": "opamp",
+   "variant": [
+    "5pin"
+   ],
+   "keys": [
+    "rail_hi",
+    "rail_lo",
+    "isc",
+    "icmr_hi",
+    "icmr_lo"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": -1,
+   "stop": 1,
+   "step": 0.02
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "dc",
+   "signal": "V(OUT)",
+   "at": -1,
+   "value": 3.4620454545454544,
+   "formula": "V+ - rail_hi - rout I_out (load 10 k, feedback 11 k to -1 V)",
+   "rel": 0.01
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(OUT)",
+   "at": 1,
+   "value": -4.749636363636363,
+   "formula": "V- + rail_lo - rout I_out",
+   "rel": 0.01
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(OUT)",
+   "at": 0.1,
+   "value": -0.9998900120986691,
+   "rel": 0.001,
+   "formula": "-1/(1+11/1e5)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(OUT2)",
+   "min": 0.85,
+   "max": 0.95,
+   "formula": "isc x 47 ohm = 0.94 V"
+  }
+ ]
+}

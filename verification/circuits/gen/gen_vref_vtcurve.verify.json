@@ -1,0 +1,39 @@
+{
+ "note": "Series reference with a measured V(T) curve (-40 C 2.498 V, 25 C 2.500 V, 125 C 2.495 V) at 85 C and -40 C into 10 k: V = v curve(T) / curve(tnom), points linear",
+ "priority": "P0",
+ "group": "vref",
+ "covers": [
+  {
+   "type": "vref",
+   "variant": [
+    "default"
+   ],
+   "keys": [
+    "vt_curve",
+    "temp",
+    "tnom"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OUT1)",
+   "value": 2.4969750302496974,
+   "rel": 1e-05,
+   "formula": "2.5*(2.5 + (85-25)/100*(2.495-2.5))/2.5*10000/10000.1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(OUT2)",
+   "value": 2.4979750202497977,
+   "rel": 1e-05,
+   "formula": "2.5*2.498/2.5*10000/10000.1"
+  }
+ ]
+}

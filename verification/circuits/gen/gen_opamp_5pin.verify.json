@@ -1,0 +1,30 @@
+{
+ "note": "5-pin op-amp on +-5 V as a follower of a 1 V 1 kHz sine into 2 k",
+ "priority": "P0",
+ "group": "opamp",
+ "covers": [
+  {
+   "type": "opamp",
+   "variant": [
+    "5pin"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 10000000,
+   "ppd": 10
+  }
+ ]
+}

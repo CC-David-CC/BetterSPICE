@@ -1,0 +1,39 @@
+{
+ "note": "Shutdown op-amps on +-5 V as followers into 10 k: one with en at V+ (on), one with en at V- (off, below V- + 0.8 V)",
+ "priority": "P0",
+ "group": "opamp",
+ "covers": [
+  {
+   "type": "opamp",
+   "variant": [
+    "sd"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 10000000,
+   "ppd": 10
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OUT1)",
+   "value": 0.49999500004999947,
+   "rel": 0.0005,
+   "formula": "0.5/(1+1/1e5)"
+  }
+ ]
+}

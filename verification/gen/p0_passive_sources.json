@@ -1,0 +1,272 @@
+[
+ {
+  "id": "gen_cap_variants", "group": "cap", "priority": "P0",
+  "covers": [{"type": "cap", "variant": ["ideal", "ceramic", "polarized", "tantalum", "polymer", "film", "trimmer", "safety_x", "safety_y"]}],
+  "note": "Every capacitor symbol variant at its catalog defaults, each behind 100 ohm from one 1 kHz sine (op, transient, AC against ngspice)",
+  "parts": [
+   {"id": "V1", "type": "vsin", "nets": ["IN", "0"], "p": {"amp": 1, "freq": 1000}},
+   {"each": {"v": ["ideal", "ceramic", "polarized", "tantalum", "polymer", "film", "trimmer", "safety_x", "safety_y"]},
+    "part": {"id": "R{k}", "type": "res", "nets": ["IN", "C{k}"], "p": {"r": 100}}},
+   {"each": {"v": ["ideal", "ceramic", "polarized", "tantalum", "polymer", "film", "trimmer", "safety_x", "safety_y"]},
+    "part": {"id": "C{k}", "type": "cap", "variant": "{v}", "nets": ["C{k}", "0"]}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.003, "maxStep": 2e-06}, {"type": "ac", "source": "V1", "fstart": 10, "fstop": 1000000, "ppd": 10}]
+ },
+ {
+  "id": "gen_pot_tapers", "group": "pot", "priority": "P0",
+  "covers": [{"type": "pot", "variant": ["lin", "log", "rlog", "trimmer", "slide", "rheostat"], "keys": ["pos", "r_end"]}],
+  "note": "Every pot taper at pos 0.1, 0.5 and 0.9 across 5 V, wiper unloaded: ngspice and the DEVICES_EXT B1 tapers (log (10^(2 pos) - 1) / 99, rlog 1 - log(1 - pos), else linear) with r_end 0.5 % of r at each end",
+  "vars": {"taper": "lambda v, x: (10**(2*x)-1)/99 if v == 'log' else (1-(10**(2*(1-x))-1)/99 if v == 'rlog' else x)", "R": 10000, "RE": 50},
+  "parts": [
+   {"id": "V1", "type": "vdc", "nets": ["VS", "0"], "p": {"v": 5}},
+   {"each": {"v": ["lin", "lin", "lin", "log", "log", "log", "rlog", "rlog", "rlog", "trimmer", "trimmer", "trimmer", "slide", "slide", "slide", "rheostat", "rheostat", "rheostat"],
+             "pos": [0.1, 0.5, 0.9, 0.1, 0.5, 0.9, 0.1, 0.5, 0.9, 0.1, 0.5, 0.9, 0.1, 0.5, 0.9, 0.1, 0.5, 0.9]}, "zip": true,
+    "part": {"id": "P{k}", "type": "pot", "variant": "{v}", "nets": ["VS", "0", "W{k}"], "p": {"r": 10000, "pos": "{pos}"}}}
+  ],
+  "analyses": [{"type": "op"}],
+  "expect": [
+   {"each": {"v": ["lin", "lin", "lin", "log", "log", "log", "rlog", "rlog", "rlog", "trimmer", "trimmer", "trimmer", "slide", "slide", "slide", "rheostat", "rheostat", "rheostat"],
+             "pos": [0.1, 0.5, 0.9, 0.1, 0.5, 0.9, 0.1, 0.5, 0.9, 0.1, 0.5, 0.9, 0.1, 0.5, 0.9, 0.1, 0.5, 0.9]}, "zip": true,
+    "item": {"analysis": "op", "signal": "V(W{k})", "value": "5*(R*(1-taper('{v}', {pos}))+RE)/(R+2*RE)", "tol": "0.01%"}}
+  ]
+ },
+ {
+  "id": "gen_vswitch", "group": "vswitch", "priority": "P0", "reference": "expect",
+  "covers": [{"type": "vswitch", "keys": ["von", "voff", "ron", "roff"]}],
+  "note": "Voltage-controlled switch (no ngspice export, D19): 5 V into the switch and 1 k, control swept 0 to 1.2 V. Closed form: R = roff at or below voff, ron at or above von, between them ln R moves from ln roff to ln ron along smoothstep(u) = 3u^2 - 2u^3, u = (vc - voff) / (von - voff)",
+  "vars": {"RON": 0.5, "ROFF": 1e6, "VON": 1.0, "VOFF": 0.2, "RL": 1000,
+           "rsw": "lambda vc: exp(log(ROFF) + (3*min(max((vc-VOFF)/(VON-VOFF),0),1)**2 - 2*min(max((vc-VOFF)/(VON-VOFF),0),1)**3)*(log(RON)-log(ROFF)))",
+           "vout": "lambda vc: 5*RL/(RL+rsw(vc))"},
+  "parts": [
+   {"id": "V1", "type": "vdc", "nets": ["VS", "0"], "p": {"v": 5}},
+   {"id": "VC", "type": "vdc", "nets": ["CTL", "0"], "p": {"v": 0}},
+   {"id": "S1", "type": "vswitch", "nets": ["VS", "OUT", "CTL", "0"], "p": {"von": 1.0, "voff": 0.2, "ron": 0.5, "roff": 1e6}},
+   {"id": "RL", "type": "res", "nets": ["OUT", "0"], "p": {"r": 1000}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "dc", "source": "VC", "start": 0, "stop": 1.2, "step": 0.05}],
+  "expect": [
+   {"analysis": "op", "signal": "V(OUT)", "value": "vout(0)", "tol": "0.01%"},
+   {"each": {"vc": [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2]}, "item": {"analysis": "dc", "signal": "V(OUT)", "at": "{vc}", "value": "vout({vc})", "tol": "0.01%"}}
+  ]
+ },
+ {
+  "id": "gen_xfmr_ratio_k", "group": "xfmr", "priority": "P0",
+  "covers": [{"type": "xfmr", "keys": ["lp", "ratio", "k"]}],
+  "note": "Coupled-inductor transformer, ratio 10, k 0.95, 10 mH primary: 10 V 1 kHz sine through 1 ohm, 100 ohm load on the secondary",
+  "parts": [
+   {"id": "V1", "type": "vsin", "nets": ["IN", "0"], "p": {"amp": 10, "freq": 1000}},
+   {"id": "RS", "type": "res", "nets": ["IN", "P"], "p": {"r": 1}},
+   {"id": "T1", "type": "xfmr", "nets": ["P", "0", "S", "0"], "p": {"lp": 0.01, "ratio": 10, "k": 0.95}},
+   {"id": "RL", "type": "res", "nets": ["S", "0"], "p": {"r": 100}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.005, "maxStep": 2e-06}, {"type": "ac", "source": "V1", "fstart": 10, "fstop": 1000000, "ppd": 10}]
+ },
+ {
+  "id": "gen_power_rails", "group": "power", "priority": "P0", "bug": "W1-01",
+  "covers": [{"type": "power flag", "keys": ["v", "net name"]}],
+  "note": "Power flags with a voltage (+5V, +3V3, +12V, -12V, -5V) each into 1 k, and a name-only flag joining a divider between +5V and ground: each flag is an ideal source from its net to ground. Fails W1-01: +5V and -5V (and +12V, -12V) both become the source PWR__5V, so validate refuses the circuit",
+  "parts": [
+   {"id": "R1", "type": "res", "nets": ["+5V", "0"], "p": {"r": 1000}},
+   {"id": "R2", "type": "res", "nets": ["+3V3", "0"], "p": {"r": 1000}},
+   {"id": "R3", "type": "res", "nets": ["+12V", "0"], "p": {"r": 1000}},
+   {"id": "R4", "type": "res", "nets": ["-12V", "0"], "p": {"r": 1000}},
+   {"id": "R5", "type": "res", "nets": ["-5V", "0"], "p": {"r": 1000}},
+   {"id": "R6", "type": "res", "nets": ["+5V", "MID"], "p": {"r": 1000}},
+   {"id": "R7", "type": "res", "nets": ["MID", "0"], "p": {"r": 3000}}
+  ],
+  "flags": [{"net": "+5V", "v": 5}, {"net": "+3V3", "v": 3.3}, {"net": "+12V", "v": 12}, {"net": "-12V", "v": -12}, {"net": "-5V", "v": -5}, {"net": "MID"}],
+  "analyses": [{"type": "op"}],
+  "expect": [
+   {"analysis": "op", "signal": "V(+5V)", "value": "5", "tol": "1e-9"},
+   {"analysis": "op", "signal": "V(+3V3)", "value": "3.3", "tol": "1e-9"},
+   {"analysis": "op", "signal": "V(+12V)", "value": "12", "tol": "1e-9"},
+   {"analysis": "op", "signal": "V(-12V)", "value": "-12", "tol": "1e-9"},
+   {"analysis": "op", "signal": "V(-5V)", "value": "-5", "tol": "1e-9"},
+   {"analysis": "op", "signal": "V(MID)", "value": "5*3000/4000", "tol": "1e-9"}
+  ]
+ },
+ {
+  "id": "gen_power_rails_pos", "group": "power", "priority": "P0",
+  "covers": [{"type": "power flag", "keys": ["v", "net name"]}],
+  "note": "Power flags +5V, +3V3, +12V and -3V3 (names that stay apart when cleaned up) each into 1 k, and a name-only flag on a divider from +5V",
+  "parts": [
+   {"id": "R1", "type": "res", "nets": ["+5V", "0"], "p": {"r": 1000}},
+   {"id": "R2", "type": "res", "nets": ["+3V3", "0"], "p": {"r": 1000}},
+   {"id": "R3", "type": "res", "nets": ["+12V", "0"], "p": {"r": 1000}},
+   {"id": "R4", "type": "res", "nets": ["-3V3A", "0"], "p": {"r": 1000}},
+   {"id": "R6", "type": "res", "nets": ["+5V", "MID"], "p": {"r": 1000}},
+   {"id": "R7", "type": "res", "nets": ["MID", "0"], "p": {"r": 3000}}
+  ],
+  "flags": [{"net": "+5V", "v": 5}, {"net": "+3V3", "v": 3.3}, {"net": "+12V", "v": 12}, {"net": "-3V3A", "v": -3.3}, {"net": "MID"}],
+  "analyses": [{"type": "op"}],
+  "expect": [
+   {"analysis": "op", "signal": "V(+5V)", "value": "5", "tol": "1e-9"},
+   {"analysis": "op", "signal": "V(+3V3)", "value": "3.3", "tol": "1e-9"},
+   {"analysis": "op", "signal": "V(+12V)", "value": "12", "tol": "1e-9"},
+   {"analysis": "op", "signal": "V(-3V3A)", "value": "-3.3", "tol": "1e-9"},
+   {"analysis": "op", "signal": "V(MID)", "value": "5*3000/4000", "tol": "1e-9"}
+  ]
+ },
+ {
+  "id": "gen_vsquare_edges_unset", "group": "vsquare", "priority": "P0",
+  "covers": [{"type": "vsquare", "keys": ["vlo", "vhi", "freq", "duty", "delay"]}],
+  "note": "Square wave 10 kHz, -1 to 4 V, duty 0.3, 20 us delay, edges unset (1 ns) into 1 k / 10 nF",
+  "parts": [
+   {"id": "V1", "type": "vsquare", "nets": ["IN", "0"], "p": {"vlo": -1, "vhi": 4, "freq": 10000, "duty": 0.3, "delay": 2e-05}},
+   {"id": "R1", "type": "res", "nets": ["IN", "OUT"], "p": {"r": 1000}},
+   {"id": "C1", "type": "cap", "nets": ["OUT", "0"], "p": {"c": 1e-08}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.0005, "maxStep": 2e-07}],
+  "expect": [
+   {"analysis": "tran", "signal": "V(IN)", "measure": "duty", "level": 1.5, "from": 2.5e-05, "to": 0.00049, "value": "0.3", "tol": "0.1%"},
+   {"analysis": "tran", "signal": "V(IN)", "measure": "freq", "level": 1.5, "from": 2.5e-05, "to": 0.00049, "value": "1e4", "tol": "0.1%"},
+   {"analysis": "tran", "signal": "V(IN)", "at": 1.5e-05, "value": "-1", "tol": "1e-9"}
+  ]
+ },
+ {
+  "id": "gen_vsquare_edges_set", "group": "vsquare", "priority": "P0",
+  "covers": [{"type": "vsquare", "keys": ["rise", "fall", "duty"]}],
+  "note": "Square wave 20 kHz, 0 to 3.3 V, duty 0.6 at the 50 % level, rise 1 us and fall 2 us set, into 1 k / 4.7 nF",
+  "parts": [
+   {"id": "V1", "type": "vsquare", "nets": ["IN", "0"], "p": {"vlo": 0, "vhi": 3.3, "freq": 20000, "duty": 0.6, "rise": 1e-06, "fall": 2e-06}},
+   {"id": "R1", "type": "res", "nets": ["IN", "OUT"], "p": {"r": 1000}},
+   {"id": "C1", "type": "cap", "nets": ["OUT", "0"], "p": {"c": 4.7e-09}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.0003, "maxStep": 1e-07}],
+  "expect": [
+   {"analysis": "tran", "signal": "V(IN)", "measure": "duty", "level": 1.65, "from": 1e-05, "to": 0.00029, "value": "0.6", "tol": "0.2%"},
+   {"analysis": "tran", "signal": "V(IN)", "measure": "freq", "level": 1.65, "from": 1e-05, "to": 0.00029, "value": "2e4", "tol": "0.1%"}
+  ]
+ },
+ {
+  "forEach": {"w": ["square", "sine", "triangle", "sawtooth"],
+              "lv": ["centred", "custom", "from0", "centred"],
+              "duty": [0.3, 0.5, 0.2, 0.5],
+              "ph": [0, 45, 90, 30],
+              "dl": [0.0001, 0, 0.0002, 5e-05]},
+  "id": "gen_vfunc_{w}", "group": "vfunc", "priority": "P0",
+  "covers": [{"type": "vfunc", "variant": ["{w}"], "keys": ["freq", "vpp", "levels", "duty", "phase", "delay", "offset"]}],
+  "note": "Function generator {w}, 2 kHz, 4 Vpp, levels {lv} (custom: offset 1 V), duty {duty}, phase {ph} deg, delay {dl} s, into 1 k / 22 nF; a second {w} at the catalog defaults",
+  "parts": [
+   {"id": "V1", "type": "vfunc", "variant": "{w}", "nets": ["S1", "0"], "p": {"wave": "{w}", "freq": 2000, "vpp": 4, "levels": "{lv}", "offset": 1, "duty": "{duty}", "phase": "{ph}", "delay": "{dl}"}},
+   {"id": "R1", "type": "res", "nets": ["S1", "O1"], "p": {"r": 1000}},
+   {"id": "C1", "type": "cap", "nets": ["O1", "0"], "p": {"c": 2.2e-08}},
+   {"id": "V2", "type": "vfunc", "variant": "{w}", "nets": ["S2", "0"], "p": {"wave": "{w}"}},
+   {"id": "R2", "type": "res", "nets": ["S2", "O2"], "p": {"r": 1000}},
+   {"id": "C2", "type": "cap", "nets": ["O2", "0"], "p": {"c": 2.2e-08}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.003, "maxStep": 5e-07}],
+  "expect": [
+   {"analysis": "tran", "signal": "V(S2)", "measure": "freq", "level": 2.5, "from": 0.0001, "to": 0.0029, "value": "1000", "tol": "0.1%"}
+  ]
+ },
+ {
+  "id": "gen_ifunc_family", "group": "ifunc", "priority": "P0",
+  "covers": [{"type": "ifunc", "variant": ["square", "sine", "triangle", "sawtooth"], "keys": ["ipp", "levels", "freq"]}],
+  "note": "Current function generator, every wave, 2 mApp centred at 1 kHz, each into 1 k || 47 nF",
+  "parts": [
+   {"each": {"w": ["square", "sine", "triangle", "sawtooth"]}, "part": {"id": "I{k}", "type": "ifunc", "variant": "{w}", "nets": ["N{k}", "0"], "p": {"wave": "{w}"}}},
+   {"each": {"w": ["square", "sine", "triangle", "sawtooth"]}, "part": {"id": "R{k}", "type": "res", "nets": ["N{k}", "0"], "p": {"r": 1000}}},
+   {"each": {"w": ["square", "sine", "triangle", "sawtooth"]}, "part": {"id": "C{k}", "type": "cap", "nets": ["N{k}", "0"], "p": {"c": 4.7e-08}}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.004, "maxStep": 1e-06}]
+ },
+ {
+  "id": "gen_poly_vcvs", "group": "poly", "priority": "P0",
+  "covers": [{"type": "vcvs", "variant": ["poly2", "poly4"], "keys": ["poly"]}, {"type": "vcvs", "keys": ["poly"]}],
+  "note": "E POLY of 1, 2 and 4 controls from sine sources with DC offsets (ngspice term order), each into 1 k",
+  "vars": {"poly": "lambda c, xs: sum(ci * __import__('math').prod(xs[j] for j in t) for ci, t in zip(c, [t for d in range(8) for t in __import__('itertools').combinations_with_replacement(range(len(xs)), d)]))"},
+  "parts": [
+   {"id": "VA", "type": "vsin", "nets": ["A", "0"], "p": {"amp": 0.5, "freq": 1000, "offset": 1.0}},
+   {"id": "VB", "type": "vsin", "nets": ["B", "0"], "p": {"amp": 0.3, "freq": 1500, "offset": -0.5}},
+   {"id": "VC", "type": "vsin", "nets": ["C", "0"], "p": {"amp": 0.2, "freq": 700, "offset": 0.25}},
+   {"id": "VD", "type": "vdc", "nets": ["D", "0"], "p": {"v": 2}},
+   {"id": "E1", "type": "vcvs", "nets": ["O1", "0", "A", "0"], "p": {"poly": "0.1 2 -0.5 0.25"}},
+   {"id": "E2", "type": "vcvs", "variant": "poly2", "nets": ["O2", "0", "A", "0", "B", "0"], "p": {"poly": "0.2 1 -1 0.5 0.3 -0.2"}},
+   {"id": "E4", "type": "vcvs", "variant": "poly4", "nets": ["O4", "0", "A", "0", "B", "0", "C", "0", "D", "0"], "p": {"poly": "0 1 0.5 -2 0.25 0.1 0.2"}},
+   {"id": "R1", "type": "res", "nets": ["O1", "0"]},
+   {"id": "R2", "type": "res", "nets": ["O2", "0"]},
+   {"id": "R4", "type": "res", "nets": ["O4", "0"]}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.004, "maxStep": 2e-06}, {"type": "ac", "source": "VA", "fstart": 10, "fstop": 100000, "ppd": 5}, {"type": "dc", "source": "VD", "start": -2, "stop": 2, "step": 0.25}],
+  "expect": [
+   {"analysis": "op", "signal": "V(O1)", "value": "poly([0.1, 2, -0.5, 0.25], [1.0])", "tol": "1e-9"},
+   {"analysis": "op", "signal": "V(O2)", "value": "poly([0.2, 1, -1, 0.5, 0.3, -0.2], [1.0, -0.5])", "tol": "1e-9"},
+   {"analysis": "op", "signal": "V(O4)", "value": "poly([0, 1, 0.5, -2, 0.25, 0.1, 0.2], [1.0, -0.5, 0.25, 2])", "tol": "1e-9"}
+  ]
+ },
+ {
+  "id": "gen_poly_vccs", "group": "poly", "priority": "P0",
+  "covers": [{"type": "vccs", "variant": ["poly3", "poly4"], "keys": ["poly"]}],
+  "note": "G POLY of 3 and 4 controls into 1 k: the current flows from + to - through the source, so V(OUT) = -1 k x poly",
+  "vars": {"poly": "lambda c, xs: sum(ci * __import__('math').prod(xs[j] for j in t) for ci, t in zip(c, [t for d in range(8) for t in __import__('itertools').combinations_with_replacement(range(len(xs)), d)]))"},
+  "parts": [
+   {"id": "VA", "type": "vsin", "nets": ["A", "0"], "p": {"amp": 0.5, "freq": 1000, "offset": 1.0}},
+   {"id": "VB", "type": "vsin", "nets": ["B", "0"], "p": {"amp": 0.3, "freq": 1500, "offset": -0.5}},
+   {"id": "VC", "type": "vdc", "nets": ["C", "0"], "p": {"v": 0.25}},
+   {"id": "VD", "type": "vdc", "nets": ["D", "0"], "p": {"v": 2}},
+   {"id": "G3", "type": "vccs", "variant": "poly3", "nets": ["O3", "0", "A", "0", "B", "0", "C", "0"], "p": {"poly": "1e-4 1e-3 -2e-3 5e-4 1e-4 0 0 -2e-4"}},
+   {"id": "G4", "type": "vccs", "variant": "poly4", "nets": ["O4", "0", "A", "0", "B", "0", "C", "0", "D", "0"], "p": {"poly": "0 1e-3 1e-3 1e-3 1e-3 2e-4"}},
+   {"id": "R3", "type": "res", "nets": ["O3", "0"]},
+   {"id": "R4", "type": "res", "nets": ["O4", "0"]}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.004, "maxStep": 2e-06}, {"type": "ac", "source": "VA", "fstart": 10, "fstop": 100000, "ppd": 5}, {"type": "dc", "source": "VC", "start": -1, "stop": 1, "step": 0.1}],
+  "expect": [
+   {"analysis": "op", "signal": "V(O3)", "value": "-1000*poly([1e-4, 1e-3, -2e-3, 5e-4, 1e-4, 0, 0, -2e-4], [1.0, -0.5, 0.25])", "tol": "1e-9"},
+   {"analysis": "op", "signal": "V(O4)", "value": "-1000*poly([0, 1e-3, 1e-3, 1e-3, 1e-3, 2e-4], [1.0, -0.5, 0.25, 2])", "tol": "1e-9"}
+  ]
+ },
+ {
+  "id": "gen_poly_ccvs", "group": "poly", "priority": "P0",
+  "covers": [{"type": "ccvs", "variant": ["poly3", "poly4"], "keys": ["poly"]}],
+  "note": "H POLY of 3 and 4 sense currents: each sense port in series with a source and a 1 k resistor, so I(sense) = V / 1 k; V(OUT) = poly of the sense currents",
+  "vars": {"poly": "lambda c, xs: sum(ci * __import__('math').prod(xs[j] for j in t) for ci, t in zip(c, [t for d in range(8) for t in __import__('itertools').combinations_with_replacement(range(len(xs)), d)]))"},
+  "parts": [
+   {"id": "VA", "type": "vsin", "nets": ["A", "0"], "p": {"amp": 0.5, "freq": 1000, "offset": 1.0}},
+   {"id": "VB", "type": "vdc", "nets": ["B", "0"], "p": {"v": -0.5}},
+   {"id": "VC", "type": "vdc", "nets": ["C", "0"], "p": {"v": 0.25}},
+   {"id": "VD", "type": "vdc", "nets": ["D", "0"], "p": {"v": 2}},
+   {"id": "RA", "type": "res", "nets": ["AS", "0"]},
+   {"id": "RB", "type": "res", "nets": ["BS", "0"]},
+   {"id": "RC", "type": "res", "nets": ["CS", "0"]},
+   {"id": "RD", "type": "res", "nets": ["DS", "0"]},
+   {"id": "RA2", "type": "res", "nets": ["AS2", "0"]},
+   {"id": "RB2", "type": "res", "nets": ["BS2", "0"]},
+   {"id": "RC2", "type": "res", "nets": ["CS2", "0"]},
+   {"id": "H3", "type": "ccvs", "variant": "poly3", "nets": ["O3", "0", "A", "AS", "B", "BS", "C", "CS"], "p": {"poly": "0.1 100 200 -300 1e4"}},
+   {"id": "H4", "type": "ccvs", "variant": "poly4", "nets": ["O4", "0", "A", "AS2", "B", "BS2", "C", "CS2", "D", "DS"], "p": {"poly": "0 1000 1000 1000 1000 5e5"}},
+   {"id": "R3", "type": "res", "nets": ["O3", "0"]},
+   {"id": "R4", "type": "res", "nets": ["O4", "0"]}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.003, "maxStep": 2e-06}, {"type": "ac", "source": "VA", "fstart": 10, "fstop": 100000, "ppd": 5}, {"type": "dc", "source": "VD", "start": -2, "stop": 2, "step": 0.25}],
+  "expect": [
+   {"analysis": "op", "signal": "V(O3)", "value": "poly([0.1, 100, 200, -300, 1e4], [1e-3, -0.5e-3, 0.25e-3])", "tol": "1e-7"},
+   {"analysis": "op", "signal": "V(O4)", "value": "poly([0, 1000, 1000, 1000, 1000, 5e5], [1e-3, -0.5e-3, 0.25e-3, 2e-3])", "tol": "1e-7"}
+  ]
+ },
+ {
+  "id": "gen_poly_cccs", "group": "poly", "priority": "P0",
+  "covers": [{"type": "cccs", "variant": ["poly2", "poly3", "poly4"], "keys": ["poly"]}],
+  "note": "F POLY of 2, 3 and 4 sense currents into 1 k loads (the current flows from + to - through the source: V(OUT) = -1 k x poly)",
+  "vars": {"poly": "lambda c, xs: sum(ci * __import__('math').prod(xs[j] for j in t) for ci, t in zip(c, [t for d in range(8) for t in __import__('itertools').combinations_with_replacement(range(len(xs)), d)]))"},
+  "parts": [
+   {"id": "VA", "type": "vsin", "nets": ["A", "0"], "p": {"amp": 0.5, "freq": 1000, "offset": 1.0}},
+   {"id": "VB", "type": "vdc", "nets": ["B", "0"], "p": {"v": -0.5}},
+   {"id": "VC", "type": "vdc", "nets": ["C", "0"], "p": {"v": 0.25}},
+   {"id": "VD", "type": "vdc", "nets": ["D", "0"], "p": {"v": 2}},
+   {"each": {"s": ["A1", "B1", "A2", "B2", "C2", "A3", "B3", "C3", "D3"]}, "part": {"id": "RS_{s}", "type": "res", "nets": ["S{s}", "0"]}},
+   {"id": "F2", "type": "cccs", "variant": "poly2", "nets": ["O2", "0", "A", "SA1", "B", "SB1"], "p": {"poly": "0 1 2 100"}},
+   {"id": "F3", "type": "cccs", "variant": "poly3", "nets": ["O3", "0", "A", "SA2", "B", "SB2", "C", "SC2"], "p": {"poly": "1e-4 0.5 0.5 0.5"}},
+   {"id": "F4", "type": "cccs", "variant": "poly4", "nets": ["O4", "0", "A", "SA3", "B", "SB3", "C", "SC3", "D", "SD3"], "p": {"poly": "0 1 1 1 1"}},
+   {"id": "R2", "type": "res", "nets": ["O2", "0"]},
+   {"id": "R3", "type": "res", "nets": ["O3", "0"]},
+   {"id": "R4", "type": "res", "nets": ["O4", "0"]}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.003, "maxStep": 2e-06}, {"type": "ac", "source": "VA", "fstart": 10, "fstop": 100000, "ppd": 5}, {"type": "dc", "source": "VD", "start": -2, "stop": 2, "step": 0.25}],
+  "expect": [
+   {"analysis": "op", "signal": "V(O2)", "value": "-1000*poly([0, 1, 2, 100], [1e-3, -0.5e-3])", "tol": "1e-9"},
+   {"analysis": "op", "signal": "V(O3)", "value": "-1000*poly([1e-4, 0.5, 0.5, 0.5], [1e-3, -0.5e-3, 0.25e-3])", "tol": "1e-9"},
+   {"analysis": "op", "signal": "V(O4)", "value": "-1000*poly([0, 1, 1, 1, 1], [1e-3, -0.5e-3, 0.25e-3, 2e-3])", "tol": "1e-9"}
+  ]
+ }
+]

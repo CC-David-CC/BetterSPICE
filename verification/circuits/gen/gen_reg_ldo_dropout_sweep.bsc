@@ -1,0 +1,173 @@
+{
+ "bsc": 1,
+ "name": "gen_reg_ldo_dropout_sweep",
+ "category": "Verification",
+ "description": "Power block kind ldo, vset 5 V, vdo 2 V, 10 ohm load, input swept 0 to 12 V in 50 mV steps through dropout (D11: E_NEWTON at 0.55 V). Closed form: out = min(vset, vin - vdo) behind rout",
+ "parts": [
+  {
+   "id": "VIN",
+   "type": "vdc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 12
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "U1",
+   "type": "reg",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     22,
+     4
+    ],
+    [
+     18,
+     7
+    ]
+   ],
+   "p": {
+    "kind": "ldo",
+    "vset": 5,
+    "vdo": 2,
+    "rout": 0.05,
+    "iq": 0.001
+   },
+   "variant": "ldo"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     18,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     32,
+     4
+    ],
+    [
+     36,
+     4
+    ]
+   ],
+   "p": {
+    "r": 10
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     38,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   22,
+   4,
+   24,
+   4
+  ],
+  [
+   18,
+   7,
+   18,
+   9
+  ],
+  [
+   32,
+   4,
+   30,
+   4
+  ],
+  [
+   36,
+   4,
+   38,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    24,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    30,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

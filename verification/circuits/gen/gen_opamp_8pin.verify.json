@@ -1,0 +1,30 @@
+{
+ "note": "8-pin op-amp on +-5 V, inverting x10, offset-null pins left open (their nets have no element in the export: not compared, D25)",
+ "priority": "P0",
+ "group": "opamp",
+ "covers": [
+  {
+   "type": "opamp",
+   "variant": [
+    "8pin"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 10000000,
+   "ppd": 10
+  }
+ ]
+}

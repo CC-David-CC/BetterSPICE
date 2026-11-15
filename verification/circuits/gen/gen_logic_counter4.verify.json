@@ -1,0 +1,175 @@
+{
+ "note": "4-bit counter: clock rising at 5, 15, 25 ... us; after n rising edges Q3..Q0 = n mod 16 (powers up at 0)",
+ "priority": "P0",
+ "group": "logic",
+ "covers": [
+  {
+   "type": "counter4"
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.00017,
+   "maxStep": 2e-08
+  }
+ ],
+ "tranTol": 0.01,
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(Q0)",
+   "at": 3e-06,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "count 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q0)",
+   "at": 1e-05,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "count 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q0)",
+   "at": 4e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "count 4"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q0)",
+   "at": 8e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "count 8"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q0)",
+   "at": 9e-05,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "count 9"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q0)",
+   "at": 0.00015,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "count 15"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q0)",
+   "at": 0.000165,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "count 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q2)",
+   "at": 1e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "count 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q2)",
+   "at": 4e-05,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "count 4"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q2)",
+   "at": 8e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "count 8"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q2)",
+   "at": 9e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "count 9"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q2)",
+   "at": 0.00015,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "count 15"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q2)",
+   "at": 0.000165,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "count 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q3)",
+   "at": 1e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "count 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q3)",
+   "at": 4e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "count 4"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q3)",
+   "at": 8e-05,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "count 8"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q3)",
+   "at": 9e-05,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "count 9"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q3)",
+   "at": 0.00015,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "count 15"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q3)",
+   "at": 0.000165,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "count 0"
+  }
+ ]
+}

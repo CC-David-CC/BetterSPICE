@@ -1,0 +1,38 @@
+{
+ "note": "Power block placed with variant buck: U1 without p.kind (as headless adds and importers write it), U2 with kind buck. Both should be the averaged buck: input current = Pout / (eff vin) + iq. U1 runs as an LDO (D07)",
+ "priority": "P0",
+ "group": "reg",
+ "covers": [
+  {
+   "type": "reg",
+   "variant": [
+    "buck"
+   ],
+   "keys": [
+    "kind"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "I(VIN1)",
+   "value": -0.2301839127561015,
+   "bug": "D07",
+   "rel": 0.01,
+   "formula": "-IIN"
+  },
+  {
+   "analysis": "op",
+   "signal": "I(VIN2)",
+   "value": -0.2301839127561015,
+   "rel": 0.01,
+   "formula": "-IIN"
+  }
+ ]
+}

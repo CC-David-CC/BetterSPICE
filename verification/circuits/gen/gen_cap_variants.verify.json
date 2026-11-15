@@ -1,0 +1,38 @@
+{
+ "note": "Every capacitor symbol variant at its catalog defaults, each behind 100 ohm from one 1 kHz sine (op, transient, AC against ngspice)",
+ "priority": "P0",
+ "group": "cap",
+ "covers": [
+  {
+   "type": "cap",
+   "variant": [
+    "ideal",
+    "ceramic",
+    "polarized",
+    "tantalum",
+    "polymer",
+    "film",
+    "trimmer",
+    "safety_x",
+    "safety_y"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 1000000,
+   "ppd": 10
+  }
+ ]
+}

@@ -1,0 +1,326 @@
+{
+ "bsc": 1,
+ "name": "gen_reg_variant_no_kind",
+ "category": "Verification",
+ "description": "Power block placed with variant buck: U1 without p.kind (as headless adds and importers write it), U2 with kind buck. Both should be the averaged buck: input current = Pout / (eff vin) + iq. U1 runs as an LDO (D07)",
+ "parts": [
+  {
+   "id": "VIN1",
+   "type": "vdc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 12
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "VIN2",
+   "type": "vdc",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     14,
+     8
+    ]
+   ],
+   "p": {
+    "v": 12
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     14,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "U1",
+   "type": "reg",
+   "pins": [
+    [
+     24,
+     4
+    ],
+    [
+     32,
+     4
+    ],
+    [
+     28,
+     7
+    ]
+   ],
+   "p": {
+    "vset": 5
+   },
+   "variant": "buck"
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     28,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "U2",
+   "type": "reg",
+   "pins": [
+    [
+     42,
+     4
+    ],
+    [
+     50,
+     4
+    ],
+    [
+     46,
+     7
+    ]
+   ],
+   "p": {
+    "vset": 5,
+    "kind": "buck"
+   },
+   "variant": "buck"
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     46,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "RL1",
+   "type": "res",
+   "pins": [
+    [
+     60,
+     4
+    ],
+    [
+     64,
+     4
+    ]
+   ],
+   "p": {
+    "r": 10
+   }
+  },
+  {
+   "id": "GND5",
+   "type": "gnd",
+   "pins": [
+    [
+     66,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RL2",
+   "type": "res",
+   "pins": [
+    [
+     74,
+     4
+    ],
+    [
+     78,
+     4
+    ]
+   ],
+   "p": {
+    "r": 10
+   }
+  },
+  {
+   "id": "GND6",
+   "type": "gnd",
+   "pins": [
+    [
+     80,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   14,
+   2
+  ],
+  [
+   14,
+   8,
+   14,
+   10
+  ],
+  [
+   24,
+   4,
+   22,
+   4
+  ],
+  [
+   32,
+   4,
+   34,
+   4
+  ],
+  [
+   28,
+   7,
+   28,
+   9
+  ],
+  [
+   42,
+   4,
+   40,
+   4
+  ],
+  [
+   50,
+   4,
+   52,
+   4
+  ],
+  [
+   46,
+   7,
+   46,
+   9
+  ],
+  [
+   60,
+   4,
+   58,
+   4
+  ],
+  [
+   64,
+   4,
+   66,
+   4
+  ],
+  [
+   74,
+   4,
+   72,
+   4
+  ],
+  [
+   78,
+   4,
+   80,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN1",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN2",
+   "at": [
+    14,
+    2
+   ]
+  },
+  {
+   "name": "IN1",
+   "at": [
+    22,
+    4
+   ]
+  },
+  {
+   "name": "OUT1",
+   "at": [
+    34,
+    4
+   ]
+  },
+  {
+   "name": "IN2",
+   "at": [
+    40,
+    4
+   ]
+  },
+  {
+   "name": "OUT2",
+   "at": [
+    52,
+    4
+   ]
+  },
+  {
+   "name": "OUT1",
+   "at": [
+    58,
+    4
+   ]
+  },
+  {
+   "name": "OUT2",
+   "at": [
+    72,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

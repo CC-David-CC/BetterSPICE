@@ -1,0 +1,45 @@
+{
+ "note": "Function generator triangle, 2 kHz, 4 Vpp, levels from0 (custom: offset 1 V), duty 0.2, phase 90 deg, delay 0.0002 s, into 1 k / 22 nF; a second triangle at the catalog defaults",
+ "priority": "P0",
+ "group": "vfunc",
+ "covers": [
+  {
+   "type": "vfunc",
+   "variant": [
+    "triangle"
+   ],
+   "keys": [
+    "freq",
+    "vpp",
+    "levels",
+    "duty",
+    "phase",
+    "delay",
+    "offset"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 5e-07
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(S2)",
+   "measure": "freq",
+   "level": 2.5,
+   "from": 0.0001,
+   "to": 0.0029,
+   "value": 1000.0,
+   "rel": 0.001,
+   "formula": "1000"
+  }
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "note": "Series reference with its buffer loop on (fu 100 kHz, rol 100 ohm) driving 1 uF with 0.5 ohm ESR: output impedance seen by an AC load current, and the step response to a 1 to 11 mA load step",
+ "priority": "P0",
+ "group": "vref",
+ "covers": [
+  {
+   "type": "vref",
+   "variant": [
+    "default"
+   ],
+   "keys": [
+    "fu",
+    "rol",
+    "fp2"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "IL",
+   "fstart": 100,
+   "fstop": 10000000,
+   "ppd": 10
+  },
+  {
+   "type": "tran",
+   "stop": 0.0001,
+   "maxStep": 5e-08
+  }
+ ]
+}

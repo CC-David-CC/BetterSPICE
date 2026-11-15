@@ -1,0 +1,31 @@
+{
+ "note": "PNP darlington and pre-biased switches at their catalog defaults: emitter at 5 V, base through 10 k from a pulse, collector through 100 ohm to ground",
+ "priority": "P0",
+ "group": "bjt",
+ "covers": [
+  {
+   "type": "pnp",
+   "variant": [
+    "darlington",
+    "prebias"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VB",
+   "start": 0,
+   "stop": 5,
+   "step": 0.05
+  },
+  {
+   "type": "tran",
+   "stop": 0.0002,
+   "maxStep": 1e-07
+  }
+ ]
+}

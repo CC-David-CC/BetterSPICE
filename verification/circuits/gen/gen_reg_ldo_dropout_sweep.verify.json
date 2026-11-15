@@ -1,0 +1,48 @@
+{
+ "note": "Power block kind ldo, vset 5 V, vdo 2 V, 10 ohm load, input swept 0 to 12 V in 50 mV steps through dropout (D11: E_NEWTON at 0.55 V). Closed form: out = min(vset, vin - vdo) behind rout",
+ "priority": "P0",
+ "group": "reg",
+ "covers": [
+  {
+   "type": "reg",
+   "variant": [
+    "ldo"
+   ],
+   "keys": [
+    "vdo",
+    "vset",
+    "rout"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VIN",
+   "start": 0,
+   "stop": 12,
+   "step": 0.05
+  }
+ ],
+ "bug": "D11",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OUT)",
+   "value": 4.975124378109452,
+   "rel": 0.002,
+   "formula": "5*10/10.05"
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(OUT)",
+   "at": 12,
+   "value": 4.975124378109452,
+   "rel": 0.002,
+   "formula": "5*10/10.05"
+  }
+ ]
+}

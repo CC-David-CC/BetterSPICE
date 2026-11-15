@@ -1,0 +1,79 @@
+{
+ "note": "JK flip-flop, set and reset tied low: J high 2-32, 82-112 us, K high 22-52, 102-132 us, clock rising at 5, 15 ... us. 10 sets, 11 toggles, 01 resets, 00 holds: Q 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0",
+ "priority": "P0",
+ "group": "logic",
+ "covers": [
+  {
+   "type": "jkff"
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.00012,
+   "maxStep": 1e-08
+  }
+ ],
+ "tranTol": 0.01,
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(Q)",
+   "at": 3e-06,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "Q = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q)",
+   "at": 1e-05,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "Q = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q)",
+   "at": 2e-05,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "Q = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q)",
+   "at": 3e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "Q = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q)",
+   "at": 6e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "Q = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q)",
+   "at": 9e-05,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "Q = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q)",
+   "at": 0.000108,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "Q = 0"
+  }
+ ]
+}

@@ -1,0 +1,70 @@
+{
+ "note": "E POLY of 1, 2 and 4 controls from sine sources with DC offsets (ngspice term order), each into 1 k",
+ "priority": "P0",
+ "group": "poly",
+ "covers": [
+  {
+   "type": "vcvs",
+   "variant": [
+    "poly2",
+    "poly4"
+   ],
+   "keys": [
+    "poly"
+   ]
+  },
+  {
+   "type": "vcvs",
+   "keys": [
+    "poly"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.004,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "ac",
+   "source": "VA",
+   "fstart": 10,
+   "fstop": 100000,
+   "ppd": 5
+  },
+  {
+   "type": "dc",
+   "source": "VD",
+   "start": -2,
+   "stop": 2,
+   "step": 0.25
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(O1)",
+   "value": 1.85,
+   "abs": 1e-09,
+   "formula": "poly([0.1, 2, -0.5, 0.25], [1.0])"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O2)",
+   "value": 2.0,
+   "abs": 1e-09,
+   "formula": "poly([0.2, 1, -1, 0.5, 0.3, -0.2], [1.0, -0.5])"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O4)",
+   "value": 0.75,
+   "abs": 1e-09,
+   "formula": "poly([0, 1, 0.5, -2, 0.25, 0.1, 0.2], [1.0, -0.5, 0.25, 2])"
+  }
+ ]
+}

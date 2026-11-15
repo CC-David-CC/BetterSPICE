@@ -1,0 +1,148 @@
+[
+ {
+  "forEach": {"g": ["and", "or", "nand", "nor", "xor"], "fn": ["a and b", "a or b", "not (a and b)", "not (a or b)", "a != b"]},
+  "id": "gen_logic_{g}", "group": "logic", "priority": "P0", "tranTol": 0.01,
+  "covers": [{"type": "{g}", "keys": ["vdd", "tpd", "rout"]}],
+  "note": "Two-input {g} gate at 5 V: in1 high 5-25, 45-65, 85-105 us, in2 high 15-55, 95-135 us (edges 10 ns, never at the same time), 10 k load. Truth table at 2, 10, 20, 35, 50, 60, 70, 100 us: high 4.5 to 5.1 V, low -0.1 to 0.5 V",
+  "vars": {"f": "lambda a, b: {fn}"},
+  "parts": [
+   {"id": "VA", "type": "vpulse", "nets": ["A", "0"], "p": {"v1": 0, "v2": 5, "delay": 5e-06, "rise": 1e-08, "fall": 1e-08, "width": 2e-05, "period": 4e-05}},
+   {"id": "VB", "type": "vpulse", "nets": ["B", "0"], "p": {"v1": 0, "v2": 5, "delay": 1.5e-05, "rise": 1e-08, "fall": 1e-08, "width": 4e-05, "period": 8e-05}},
+   {"id": "U1", "type": "{g}", "nets": ["A", "B", "Y"]},
+   {"id": "RL", "type": "res", "nets": ["Y", "0"], "p": {"r": 10000}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.00011, "maxStep": 1e-08}],
+  "expect": [
+   {"each": {"t": [2e-06, 1e-05, 2e-05, 3.5e-05, 5e-05, 6e-05, 7e-05, 0.0001], "a": [0, 1, 1, 0, 1, 1, 0, 1], "b": [0, 0, 1, 1, 1, 0, 0, 1]}, "zip": true,
+    "item": {"analysis": "tran", "signal": "V(Y)", "at": "{t}", "min": "4.5 if f({a}, {b}) else -0.1", "max": "5.1 if f({a}, {b}) else 0.5", "formula": "truth table: in1 {a}, in2 {b}"}}
+  ]
+ },
+ {
+  "id": "gen_logic_not", "group": "logic", "priority": "P0", "tranTol": 0.01,
+  "covers": [{"type": "not", "keys": ["vdd", "tpd", "rout"]}],
+  "note": "Inverter at 5 V and at 3.3 V (vdd), input high 5-25, 45-65 us, 10 k loads; outputs high at vdd x 10 k / (10 k + 50 ohm)",
+  "parts": [
+   {"id": "VA", "type": "vpulse", "nets": ["A", "0"], "p": {"v1": 0, "v2": 5, "delay": 5e-06, "rise": 1e-08, "fall": 1e-08, "width": 2e-05, "period": 4e-05}},
+   {"id": "U1", "type": "not", "nets": ["A", "Y"]},
+   {"id": "U2", "type": "not", "nets": ["A", "Y3"], "p": {"vdd": 3.3}},
+   {"id": "RL", "type": "res", "nets": ["Y", "0"], "p": {"r": 10000}},
+   {"id": "RL3", "type": "res", "nets": ["Y3", "0"], "p": {"r": 10000}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 8e-05, "maxStep": 1e-08}],
+  "expect": [
+   {"analysis": "tran", "signal": "V(Y)", "at": 2e-06, "value": "5*10000/10050", "tol": "0.2%"},
+   {"analysis": "tran", "signal": "V(Y)", "at": 1e-05, "min": "-0.1", "max": "0.1"},
+   {"analysis": "tran", "signal": "V(Y3)", "at": 3e-05, "value": "3.3*10000/10050", "tol": "0.2%"},
+   {"analysis": "tran", "signal": "V(Y3)", "at": 5e-05, "min": "-0.1", "max": "0.1"}
+  ]
+ },
+ {
+  "id": "gen_logic_dff", "group": "logic", "priority": "P0", "tranTol": 0.01,
+  "covers": [{"type": "dff"}],
+  "note": "D flip-flop: D high 2-17, 32-47, 62-77 us, clock rising at 5, 15, 25 ... us (edges 10 ns, never with D). Q takes D at each rising edge: 1, 1, 0, 1, 1, 0, 1; powers up low",
+  "parts": [
+   {"id": "VD", "type": "vpulse", "nets": ["D", "0"], "p": {"v1": 0, "v2": 5, "delay": 2e-06, "rise": 1e-08, "fall": 1e-08, "width": 1.5e-05, "period": 3e-05}},
+   {"id": "VC", "type": "vpulse", "nets": ["CLK", "0"], "p": {"v1": 0, "v2": 5, "delay": 5e-06, "rise": 1e-08, "fall": 1e-08, "width": 5e-06, "period": 1e-05}},
+   {"id": "U1", "type": "dff", "nets": ["D", "CLK", "Q", "QN"]},
+   {"id": "RQ", "type": "res", "nets": ["Q", "0"], "p": {"r": 10000}},
+   {"id": "RQN", "type": "res", "nets": ["QN", "0"], "p": {"r": 10000}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 7e-05, "maxStep": 1e-08}],
+  "expect": [
+   {"each": {"t": [3e-06, 1e-05, 3e-05, 4e-05, 5.8e-05, 6.8e-05], "q": [0, 1, 0, 1, 0, 1]}, "zip": true,
+    "item": {"analysis": "tran", "signal": "V(Q)", "at": "{t}", "min": "4.5 if {q} else -0.1", "max": "5.1 if {q} else 0.5", "formula": "Q = {q}"}},
+   {"each": {"t": [1e-05, 3e-05], "q": [1, 0]}, "zip": true,
+    "item": {"analysis": "tran", "signal": "V(QN)", "at": "{t}", "min": "-0.1 if {q} else 4.5", "max": "0.5 if {q} else 5.1", "formula": "QN = not {q}"}}
+  ]
+ },
+ {
+  "id": "gen_logic_counter4", "group": "logic", "priority": "P0", "tranTol": 0.01,
+  "covers": [{"type": "counter4"}],
+  "note": "4-bit counter: clock rising at 5, 15, 25 ... us; after n rising edges Q3..Q0 = n mod 16 (powers up at 0)",
+  "parts": [
+   {"id": "VC", "type": "vpulse", "nets": ["CLK", "0"], "p": {"v1": 0, "v2": 5, "delay": 5e-06, "rise": 1e-08, "fall": 1e-08, "width": 5e-06, "period": 1e-05}},
+   {"id": "U1", "type": "counter4", "nets": ["CLK", "Q0", "Q1", "Q2", "Q3"]},
+   {"each": {"q": ["Q0", "Q1", "Q2", "Q3"]}, "part": {"id": "R{q}", "type": "res", "nets": ["{q}", "0"], "p": {"r": 10000}}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.00017, "maxStep": 2e-08}],
+  "expect": [
+   {"each": {"t": [3e-06, 1e-05, 4e-05, 8e-05, 9e-05, 0.00015, 0.000165], "n": [0, 1, 4, 8, 9, 15, 0], "bit": [0, 0, 0, 0, 0, 0, 0]}, "zip": true,
+    "item": {"analysis": "tran", "signal": "V(Q0)", "at": "{t}", "min": "4.5 if ({n} >> 0) & 1 else -0.1", "max": "5.1 if ({n} >> 0) & 1 else 0.5", "formula": "count {n}"}},
+   {"each": {"t": [1e-05, 4e-05, 8e-05, 9e-05, 0.00015, 0.000165], "n": [1, 4, 8, 9, 15, 0]}, "zip": true,
+    "item": {"analysis": "tran", "signal": "V(Q2)", "at": "{t}", "min": "4.5 if ({n} >> 2) & 1 else -0.1", "max": "5.1 if ({n} >> 2) & 1 else 0.5", "formula": "count {n}"}},
+   {"each": {"t": [1e-05, 4e-05, 8e-05, 9e-05, 0.00015, 0.000165], "n": [1, 4, 8, 9, 15, 0]}, "zip": true,
+    "item": {"analysis": "tran", "signal": "V(Q3)", "at": "{t}", "min": "4.5 if ({n} >> 3) & 1 else -0.1", "max": "5.1 if ({n} >> 3) & 1 else 0.5", "formula": "count {n}"}}
+  ]
+ },
+ {
+  "id": "gen_logic_jkff", "group": "logic", "priority": "P0", "tranTol": 0.01,
+  "covers": [{"type": "jkff"}],
+  "note": "JK flip-flop, set and reset tied low: J high 2-32, 82-112 us, K high 22-52, 102-132 us, clock rising at 5, 15 ... us. 10 sets, 11 toggles, 01 resets, 00 holds: Q 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0",
+  "parts": [
+   {"id": "VJ", "type": "vpulse", "nets": ["J", "0"], "p": {"v1": 0, "v2": 5, "delay": 2e-06, "rise": 1e-08, "fall": 1e-08, "width": 3e-05, "period": 8e-05}},
+   {"id": "VK", "type": "vpulse", "nets": ["K", "0"], "p": {"v1": 0, "v2": 5, "delay": 2.2e-05, "rise": 1e-08, "fall": 1e-08, "width": 3e-05, "period": 8e-05}},
+   {"id": "VC", "type": "vpulse", "nets": ["CLK", "0"], "p": {"v1": 0, "v2": 5, "delay": 5e-06, "rise": 1e-08, "fall": 1e-08, "width": 5e-06, "period": 1e-05}},
+   {"id": "U1", "type": "jkff", "nets": ["J", "CLK", "K", "0", "0", "Q", "QN"]},
+   {"id": "RQ", "type": "res", "nets": ["Q", "0"], "p": {"r": 10000}},
+   {"id": "RQN", "type": "res", "nets": ["QN", "0"], "p": {"r": 10000}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.00012, "maxStep": 1e-08}],
+  "expect": [
+   {"each": {"t": [3e-06, 1e-05, 2e-05, 3e-05, 6e-05, 9e-05, 0.000108], "q": [0, 1, 1, 0, 0, 1, 0]}, "zip": true,
+    "item": {"analysis": "tran", "signal": "V(Q)", "at": "{t}", "min": "4.5 if {q} else -0.1", "max": "5.1 if {q} else 0.5", "formula": "Q = {q}"}}
+  ]
+ },
+ {
+  "id": "gen_logic_tff", "group": "logic", "priority": "P0", "tranTol": 0.01,
+  "covers": [{"type": "tff"}],
+  "note": "T flip-flop, set and reset low: T high 2-32 and 82-112 us, clock rising at 5, 15 ... us; toggles on each rising edge while T is high: Q 1, 0, 1, hold, ..., 0, 1, 0",
+  "parts": [
+   {"id": "VT", "type": "vpulse", "nets": ["T", "0"], "p": {"v1": 0, "v2": 5, "delay": 2e-06, "rise": 1e-08, "fall": 1e-08, "width": 3e-05, "period": 8e-05}},
+   {"id": "VC", "type": "vpulse", "nets": ["CLK", "0"], "p": {"v1": 0, "v2": 5, "delay": 5e-06, "rise": 1e-08, "fall": 1e-08, "width": 5e-06, "period": 1e-05}},
+   {"id": "U1", "type": "tff", "nets": ["T", "CLK", "0", "0", "Q", "QN"]},
+   {"id": "RQ", "type": "res", "nets": ["Q", "0"], "p": {"r": 10000}},
+   {"id": "RQN", "type": "res", "nets": ["QN", "0"], "p": {"r": 10000}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.00012, "maxStep": 1e-08}],
+  "expect": [
+   {"each": {"t": [3e-06, 1e-05, 2e-05, 3e-05, 6e-05, 9e-05, 0.0001, 0.000108], "q": [0, 1, 0, 1, 1, 0, 1, 0]}, "zip": true,
+    "item": {"analysis": "tran", "signal": "V(Q)", "at": "{t}", "min": "4.5 if {q} else -0.1", "max": "5.1 if {q} else 0.5", "formula": "Q = {q}"}}
+  ]
+ },
+ {
+  "id": "gen_logic_dlatch", "group": "logic", "priority": "P0", "tranTol": 0.01,
+  "covers": [{"type": "dlatch"}],
+  "note": "D latch: D high 2-17, 32-47, 62-77, 92-107 us, EN high 10-20, 50-60, 90-100 us; Q follows D while EN is high and holds while it is low",
+  "parts": [
+   {"id": "VD", "type": "vpulse", "nets": ["D", "0"], "p": {"v1": 0, "v2": 5, "delay": 2e-06, "rise": 1e-08, "fall": 1e-08, "width": 1.5e-05, "period": 3e-05}},
+   {"id": "VE", "type": "vpulse", "nets": ["EN", "0"], "p": {"v1": 0, "v2": 5, "delay": 1e-05, "rise": 1e-08, "fall": 1e-08, "width": 1e-05, "period": 4e-05}},
+   {"id": "U1", "type": "dlatch", "nets": ["D", "EN", "Q", "QN"]},
+   {"id": "RQ", "type": "res", "nets": ["Q", "0"], "p": {"r": 10000}},
+   {"id": "RQN", "type": "res", "nets": ["QN", "0"], "p": {"r": 10000}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.00011, "maxStep": 1e-08}],
+  "expect": [
+   {"each": {"t": [5e-06, 1.4e-05, 1.9e-05, 4e-05, 9.6e-05, 0.000105], "q": [0, 1, 0, 0, 1, 1]}, "zip": true,
+    "item": {"analysis": "tran", "signal": "V(Q)", "at": "{t}", "min": "4.5 if {q} else -0.1", "max": "5.1 if {q} else 0.5", "formula": "Q = {q}"}}
+  ]
+ },
+ {
+  "id": "gen_logic_srlatch", "group": "logic", "priority": "P0", "tranTol": 0.01,
+  "covers": [{"type": "srlatch"}],
+  "note": "SR latch (NOR pair): S high 5-10, 45-50 us, R high 25-30, 65-70 us: Q 0, 1, 0, 1; QN the inverse",
+  "parts": [
+   {"id": "VS", "type": "vpulse", "nets": ["S", "0"], "p": {"v1": 0, "v2": 5, "delay": 5e-06, "rise": 1e-08, "fall": 1e-08, "width": 5e-06, "period": 4e-05}},
+   {"id": "VR", "type": "vpulse", "nets": ["R", "0"], "p": {"v1": 0, "v2": 5, "delay": 2.5e-05, "rise": 1e-08, "fall": 1e-08, "width": 5e-06, "period": 4e-05}},
+   {"id": "U1", "type": "srlatch", "nets": ["S", "R", "Q", "QN"]},
+   {"id": "RQ", "type": "res", "nets": ["Q", "0"], "p": {"r": 10000}},
+   {"id": "RQN", "type": "res", "nets": ["QN", "0"], "p": {"r": 10000}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 8e-05, "maxStep": 1e-08}],
+  "expect": [
+   {"each": {"t": [2e-06, 1.5e-05, 3.5e-05, 5.5e-05, 7.5e-05], "q": [0, 1, 0, 1, 0]}, "zip": true,
+    "item": {"analysis": "tran", "signal": "V(Q)", "at": "{t}", "min": "4.5 if {q} else -0.1", "max": "5.1 if {q} else 0.5", "formula": "Q = {q}"}},
+   {"each": {"t": [1.5e-05, 3.5e-05], "q": [1, 0]}, "zip": true,
+    "item": {"analysis": "tran", "signal": "V(QN)", "at": "{t}", "min": "-0.1 if {q} else 4.5", "max": "0.5 if {q} else 5.1", "formula": "QN = not {q}"}}
+  ]
+ }
+]

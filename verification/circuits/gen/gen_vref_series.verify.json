@@ -1,0 +1,49 @@
+{
+ "note": "Series reference 2.5 V, rout 0.1 ohm, tc 50 ppm/C at 85 C (tnom 25), loaded by a swept current sink 0 to 20 mA. Closed form: V = 2.5 (1 + 50e-6 x 60) - 0.1 I",
+ "priority": "P0",
+ "group": "vref",
+ "covers": [
+  {
+   "type": "vref",
+   "variant": [
+    "default"
+   ],
+   "keys": [
+    "v",
+    "rout",
+    "tc",
+    "temp",
+    "tnom"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "IL",
+   "start": 0,
+   "stop": 0.02,
+   "step": 0.001
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OUT)",
+   "value": 2.5065,
+   "rel": 1e-05,
+   "formula": "2.5*(1+50e-6*60) - 0.1*0.01"
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(OUT)",
+   "at": 0.02,
+   "value": 2.5055,
+   "rel": 1e-05,
+   "formula": "2.5*(1+50e-6*60) - 0.1*0.02"
+  }
+ ]
+}

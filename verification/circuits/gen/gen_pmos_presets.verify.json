@@ -1,0 +1,33 @@
+{
+ "note": "P-channel 4-pin (body at the source), power, GaN and SiC presets as high-side switches: source at 12 V, drain through 10 ohm to ground, gates pulled from 12 V down to 0 V",
+ "priority": "P0",
+ "group": "mos",
+ "covers": [
+  {
+   "type": "pmos",
+   "variant": [
+    "4pin",
+    "power",
+    "gan",
+    "sic"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VG",
+   "start": 0,
+   "stop": 12,
+   "step": 0.1
+  },
+  {
+   "type": "tran",
+   "stop": 2e-05,
+   "maxStep": 5e-09
+  }
+ ]
+}

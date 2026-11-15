@@ -1,0 +1,170 @@
+{
+ "bsc": 1,
+ "name": "gen_vref_shunt_keys",
+ "category": "Verification",
+ "description": "Shunt reference (TL431 style) with ref tied to the cathode, fed through 1 k from a 0 to 12 V sweep: zka 0.2 ohm, iref 2 uA, vkmin 1 V, ikmin 1 mA. Closed form above the knee: V(K) = v + Ik zka",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 12
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "U1",
+   "type": "vref",
+   "pins": [
+    [
+     30,
+     4
+    ],
+    [
+     30,
+     8
+    ],
+    [
+     28,
+     6
+    ]
+   ],
+   "p": {
+    "v": 2.5,
+    "zka": 0.2,
+    "iref": 2e-06,
+    "vkmin": 1,
+    "ikmin": 0.001
+   },
+   "variant": "shunt"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     30,
+     10
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   30,
+   4,
+   30,
+   2
+  ],
+  [
+   30,
+   8,
+   30,
+   10
+  ],
+  [
+   28,
+   6,
+   26,
+   6
+  ]
+ ],
+ "labels": [
+  {
+   "name": "VS",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "VS",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "K",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "K",
+   "at": [
+    30,
+    2
+   ]
+  },
+  {
+   "name": "K",
+   "at": [
+    26,
+    6
+   ]
+  }
+ ],
+ "probes": []
+}

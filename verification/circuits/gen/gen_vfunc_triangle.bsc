@@ -1,0 +1,304 @@
+{
+ "bsc": 1,
+ "name": "gen_vfunc_triangle",
+ "category": "Verification",
+ "description": "Function generator triangle, 2 kHz, 4 Vpp, levels from0 (custom: offset 1 V), duty 0.2, phase 90 deg, delay 0.0002 s, into 1 k / 22 nF; a second triangle at the catalog defaults",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vfunc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "freq": 2000,
+    "vpp": 4,
+    "levels": "from0",
+    "duty": 0.2,
+    "rise": 1e-09,
+    "fall": 1e-09,
+    "phase": 90,
+    "delay": 0.0002,
+    "wave": "triangle",
+    "offset": 1
+   },
+   "variant": "triangle"
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "C1",
+   "type": "cap",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "c": 2.2e-08
+   },
+   "variant": "ideal"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     34,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "V2",
+   "type": "vfunc",
+   "pins": [
+    [
+     42,
+     4
+    ],
+    [
+     42,
+     8
+    ]
+   ],
+   "p": {
+    "freq": 1000,
+    "vpp": 5,
+    "levels": "from0",
+    "duty": 0.5,
+    "rise": 1e-09,
+    "fall": 1e-09,
+    "phase": 0,
+    "delay": 0,
+    "wave": "triangle"
+   },
+   "variant": "triangle"
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     42,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "R2",
+   "type": "res",
+   "pins": [
+    [
+     52,
+     4
+    ],
+    [
+     56,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "C2",
+   "type": "cap",
+   "pins": [
+    [
+     66,
+     4
+    ],
+    [
+     70,
+     4
+    ]
+   ],
+   "p": {
+    "c": 2.2e-08
+   },
+   "variant": "ideal"
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     72,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   26,
+   4
+  ],
+  [
+   32,
+   4,
+   34,
+   4
+  ],
+  [
+   42,
+   4,
+   42,
+   2
+  ],
+  [
+   42,
+   8,
+   42,
+   10
+  ],
+  [
+   52,
+   4,
+   50,
+   4
+  ],
+  [
+   56,
+   4,
+   58,
+   4
+  ],
+  [
+   66,
+   4,
+   64,
+   4
+  ],
+  [
+   70,
+   4,
+   72,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "S1",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "S1",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "O1",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "O1",
+   "at": [
+    26,
+    4
+   ]
+  },
+  {
+   "name": "S2",
+   "at": [
+    42,
+    2
+   ]
+  },
+  {
+   "name": "S2",
+   "at": [
+    50,
+    4
+   ]
+  },
+  {
+   "name": "O2",
+   "at": [
+    58,
+    4
+   ]
+  },
+  {
+   "name": "O2",
+   "at": [
+    64,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

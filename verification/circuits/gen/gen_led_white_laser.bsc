@@ -1,0 +1,199 @@
+{
+ "bsc": 1,
+ "name": "gen_led_white_laser",
+ "category": "Verification",
+ "description": "White LED (warm or cool white is a blue die with phosphor) and laser diode at 20 mA (ngspice; datasheet windows: white 5 mm LEDs 2.8 to 3.4 V at 20 mA, 650 nm laser diodes 1.8 to 2.7 V at their operating current)",
+ "parts": [
+  {
+   "id": "I1",
+   "type": "idc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "i": 0.02
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "I2",
+   "type": "idc",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     14,
+     8
+    ]
+   ],
+   "p": {
+    "i": 0.02
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     14,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "D1",
+   "type": "led",
+   "pins": [
+    [
+     24,
+     4
+    ],
+    [
+     28,
+     4
+    ]
+   ],
+   "p": {
+    "color": "white"
+   },
+   "variant": "standard"
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     30,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "D2",
+   "type": "led",
+   "pins": [
+    [
+     38,
+     4
+    ],
+    [
+     42,
+     4
+    ]
+   ],
+   "p": {
+    "color": "red"
+   },
+   "variant": "laser"
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     44,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   14,
+   2
+  ],
+  [
+   14,
+   8,
+   14,
+   10
+  ],
+  [
+   24,
+   4,
+   22,
+   4
+  ],
+  [
+   28,
+   4,
+   30,
+   4
+  ],
+  [
+   38,
+   4,
+   36,
+   4
+  ],
+  [
+   42,
+   4,
+   44,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "A1",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "A2",
+   "at": [
+    14,
+    2
+   ]
+  },
+  {
+   "name": "A1",
+   "at": [
+    22,
+    4
+   ]
+  },
+  {
+   "name": "A2",
+   "at": [
+    36,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

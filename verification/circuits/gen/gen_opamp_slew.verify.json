@@ -1,0 +1,58 @@
+{
+ "note": "Follower on +-12 V, slew 1 V/us, gbw 10 MHz, 0 to 10 V step at 10 us: the output ramps at the slew rate, so it crosses 2 V near 12 us and 8 V near 18 us",
+ "priority": "P0",
+ "group": "opamp",
+ "covers": [
+  {
+   "type": "opamp",
+   "variant": [
+    "5pin"
+   ],
+   "keys": [
+    "slew"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 5e-05,
+   "maxStep": 2e-08
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "measure": "cross",
+   "level": 2,
+   "edge": "rise",
+   "value": 1.2e-05,
+   "abs": 3e-07,
+   "formula": "1e-5 + 2/1e6"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "measure": "cross",
+   "level": 8,
+   "edge": "rise",
+   "value": 1.8e-05,
+   "abs": 3e-07,
+   "formula": "1e-5 + 8/1e6"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "measure": "cross",
+   "level": 5,
+   "edge": "fall",
+   "value": 4.5e-05,
+   "abs": 3e-07,
+   "formula": "4e-5 + 5/1e6"
+  }
+ ]
+}

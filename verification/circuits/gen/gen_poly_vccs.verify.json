@@ -1,0 +1,57 @@
+{
+ "note": "G POLY of 3 and 4 controls into 1 k: the current flows from + to - through the source, so V(OUT) = -1 k x poly",
+ "priority": "P0",
+ "group": "poly",
+ "covers": [
+  {
+   "type": "vccs",
+   "variant": [
+    "poly3",
+    "poly4"
+   ],
+   "keys": [
+    "poly"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.004,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "ac",
+   "source": "VA",
+   "fstart": 10,
+   "fstop": 100000,
+   "ppd": 5
+  },
+  {
+   "type": "dc",
+   "source": "VC",
+   "start": -1,
+   "stop": 1,
+   "step": 0.1
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(O3)",
+   "value": -2.275,
+   "abs": 1e-09,
+   "formula": "-1000*poly([1e-4, 1e-3, -2e-3, 5e-4, 1e-4, 0, 0, -2e-4], [1.0, -0.5, 0.25])"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O4)",
+   "value": -2.9499999999999997,
+   "abs": 1e-09,
+   "formula": "-1000*poly([0, 1e-3, 1e-3, 1e-3, 1e-3, 2e-4], [1.0, -0.5, 0.25, 2])"
+  }
+ ]
+}

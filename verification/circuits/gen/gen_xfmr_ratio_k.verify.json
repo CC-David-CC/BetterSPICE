@@ -1,0 +1,32 @@
+{
+ "note": "Coupled-inductor transformer, ratio 10, k 0.95, 10 mH primary: 10 V 1 kHz sine through 1 ohm, 100 ohm load on the secondary",
+ "priority": "P0",
+ "group": "xfmr",
+ "covers": [
+  {
+   "type": "xfmr",
+   "keys": [
+    "lp",
+    "ratio",
+    "k"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.005,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 1000000,
+   "ppd": 10
+  }
+ ]
+}

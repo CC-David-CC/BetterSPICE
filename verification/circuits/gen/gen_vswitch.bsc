@@ -1,0 +1,234 @@
+{
+ "bsc": 1,
+ "name": "gen_vswitch",
+ "category": "Verification",
+ "description": "Voltage-controlled switch (no ngspice export, D19): 5 V into the switch and 1 k, control swept 0 to 1.2 V. Closed form: R = roff at or below voff, ron at or above von, between them ln R moves from ln roff to ln ron along smoothstep(u) = 3u^2 - 2u^3, u = (vc - voff) / (von - voff)",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vdc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 5
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "VC",
+   "type": "vdc",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     14,
+     8
+    ]
+   ],
+   "p": {
+    "v": 0
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     14,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "S1",
+   "type": "vswitch",
+   "pins": [
+    [
+     24,
+     4
+    ],
+    [
+     28,
+     4
+    ],
+    [
+     25,
+     6
+    ],
+    [
+     27,
+     6
+    ]
+   ],
+   "p": {
+    "von": 1.0,
+    "voff": 0.2,
+    "ron": 0.5,
+    "roff": 1000000.0
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     27,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     38,
+     4
+    ],
+    [
+     42,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     44,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   14,
+   2
+  ],
+  [
+   14,
+   8,
+   14,
+   10
+  ],
+  [
+   24,
+   4,
+   22,
+   4
+  ],
+  [
+   28,
+   4,
+   30,
+   4
+  ],
+  [
+   25,
+   6,
+   25,
+   8
+  ],
+  [
+   27,
+   6,
+   27,
+   8
+  ],
+  [
+   38,
+   4,
+   36,
+   4
+  ],
+  [
+   42,
+   4,
+   44,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "VS",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "CTL",
+   "at": [
+    14,
+    2
+   ]
+  },
+  {
+   "name": "VS",
+   "at": [
+    22,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    30,
+    4
+   ]
+  },
+  {
+   "name": "CTL",
+   "at": [
+    25,
+    8
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    36,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

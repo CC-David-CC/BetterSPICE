@@ -1,0 +1,49 @@
+{
+ "note": "Square wave 20 kHz, 0 to 3.3 V, duty 0.6 at the 50 % level, rise 1 us and fall 2 us set, into 1 k / 4.7 nF",
+ "priority": "P0",
+ "group": "vsquare",
+ "covers": [
+  {
+   "type": "vsquare",
+   "keys": [
+    "rise",
+    "fall",
+    "duty"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0003,
+   "maxStep": 1e-07
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(IN)",
+   "measure": "duty",
+   "level": 1.65,
+   "from": 1e-05,
+   "to": 0.00029,
+   "value": 0.6,
+   "rel": 0.002,
+   "formula": "0.6"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(IN)",
+   "measure": "freq",
+   "level": 1.65,
+   "from": 1e-05,
+   "to": 0.00029,
+   "value": 20000.0,
+   "rel": 0.001,
+   "formula": "2e4"
+  }
+ ]
+}

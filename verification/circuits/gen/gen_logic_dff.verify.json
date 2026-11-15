@@ -1,0 +1,87 @@
+{
+ "note": "D flip-flop: D high 2-17, 32-47, 62-77 us, clock rising at 5, 15, 25 ... us (edges 10 ns, never with D). Q takes D at each rising edge: 1, 1, 0, 1, 1, 0, 1; powers up low",
+ "priority": "P0",
+ "group": "logic",
+ "covers": [
+  {
+   "type": "dff"
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 7e-05,
+   "maxStep": 1e-08
+  }
+ ],
+ "tranTol": 0.01,
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(Q)",
+   "at": 3e-06,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "Q = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q)",
+   "at": 1e-05,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "Q = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q)",
+   "at": 3e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "Q = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q)",
+   "at": 4e-05,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "Q = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q)",
+   "at": 5.8e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "Q = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Q)",
+   "at": 6.8e-05,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "Q = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(QN)",
+   "at": 1e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "QN = not 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(QN)",
+   "at": 3e-05,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "QN = not 0"
+  }
+ ]
+}

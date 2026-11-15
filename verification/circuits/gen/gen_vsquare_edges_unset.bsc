@@ -1,0 +1,153 @@
+{
+ "bsc": 1,
+ "name": "gen_vsquare_edges_unset",
+ "category": "Verification",
+ "description": "Square wave 10 kHz, -1 to 4 V, duty 0.3, 20 us delay, edges unset (1 ns) into 1 k / 10 nF",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vsquare",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "vlo": -1,
+    "vhi": 4,
+    "freq": 10000,
+    "duty": 0.3,
+    "delay": 2e-05
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "C1",
+   "type": "cap",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "c": 1e-08
+   },
+   "variant": "ideal"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     34,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   26,
+   4
+  ],
+  [
+   32,
+   4,
+   34,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    26,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

@@ -1,0 +1,94 @@
+{
+ "note": "Voltage-controlled switch (no ngspice export, D19): 5 V into the switch and 1 k, control swept 0 to 1.2 V. Closed form: R = roff at or below voff, ron at or above von, between them ln R moves from ln roff to ln ron along smoothstep(u) = 3u^2 - 2u^3, u = (vc - voff) / (von - voff)",
+ "priority": "P0",
+ "group": "vswitch",
+ "covers": [
+  {
+   "type": "vswitch",
+   "keys": [
+    "von",
+    "voff",
+    "ron",
+    "roff"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VC",
+   "start": 0,
+   "stop": 1.2,
+   "step": 0.05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OUT)",
+   "value": 0.004995004995004998,
+   "rel": 0.0001,
+   "formula": "vout(0)"
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(OUT)",
+   "at": 0.0,
+   "value": 0.004995004995004998,
+   "rel": 0.0001,
+   "formula": "vout(0.0)"
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(OUT)",
+   "at": 0.2,
+   "value": 0.004995004995004998,
+   "rel": 0.0001,
+   "formula": "vout(0.2)"
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(OUT)",
+   "at": 0.4,
+   "value": 0.047789777564927784,
+   "rel": 0.0001,
+   "formula": "vout(0.4)"
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(OUT)",
+   "at": 0.6,
+   "value": 2.9289321881345227,
+   "rel": 0.0001,
+   "formula": "vout(0.6)"
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(OUT)",
+   "at": 0.8,
+   "value": 4.975990369728527,
+   "rel": 0.0001,
+   "formula": "vout(0.8)"
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(OUT)",
+   "at": 1.0,
+   "value": 4.997501249375312,
+   "rel": 0.0001,
+   "formula": "vout(1.0)"
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(OUT)",
+   "at": 1.2,
+   "value": 4.997501249375312,
+   "rel": 0.0001,
+   "formula": "vout(1.2)"
+  }
+ ]
+}

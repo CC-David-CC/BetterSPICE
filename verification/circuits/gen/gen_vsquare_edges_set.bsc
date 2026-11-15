@@ -1,0 +1,154 @@
+{
+ "bsc": 1,
+ "name": "gen_vsquare_edges_set",
+ "category": "Verification",
+ "description": "Square wave 20 kHz, 0 to 3.3 V, duty 0.6 at the 50 % level, rise 1 us and fall 2 us set, into 1 k / 4.7 nF",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vsquare",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "vlo": 0,
+    "vhi": 3.3,
+    "freq": 20000,
+    "duty": 0.6,
+    "rise": 1e-06,
+    "fall": 2e-06
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "C1",
+   "type": "cap",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "c": 4.7e-09
+   },
+   "variant": "ideal"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     34,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   26,
+   4
+  ],
+  [
+   32,
+   4,
+   34,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    26,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

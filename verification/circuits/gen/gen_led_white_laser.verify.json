@@ -1,0 +1,45 @@
+{
+ "note": "White LED (warm or cool white is a blue die with phosphor) and laser diode at 20 mA (ngspice; datasheet windows: white 5 mm LEDs 2.8 to 3.4 V at 20 mA, 650 nm laser diodes 1.8 to 2.7 V at their operating current)",
+ "priority": "P0",
+ "group": "led",
+ "covers": [
+  {
+   "type": "led",
+   "variant": [
+    "standard",
+    "laser"
+   ],
+   "keys": [
+    "color=white"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "I1",
+   "start": 0,
+   "stop": 0.03,
+   "step": 0.001
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(A1)",
+   "min": 2.8,
+   "max": 3.4,
+   "formula": "white LED datasheet Vf at 20 mA"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(A2)",
+   "min": 1.8,
+   "max": 2.7,
+   "formula": "650 nm laser diode datasheet Vop"
+  }
+ ]
+}

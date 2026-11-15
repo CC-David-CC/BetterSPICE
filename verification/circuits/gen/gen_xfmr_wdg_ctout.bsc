@@ -1,0 +1,326 @@
+{
+ "bsc": 1,
+ "name": "gen_xfmr_wdg_ctout",
+ "category": "Verification",
+ "description": "xfmr_wdg template ctout at its catalog windings with a linear core (sat 0): 1 V 10 kHz through 1 ohm on the first terminal pair of the first winding, 100 ohm across every other terminal pair, the last terminal of each winding at ground",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "amp": 1,
+    "freq": 10000
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RS",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1
+   }
+  },
+  {
+   "id": "T1",
+   "type": "xfmr_wdg",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     28,
+     6
+    ],
+    [
+     34,
+     4
+    ],
+    [
+     34,
+     6
+    ],
+    [
+     34,
+     8
+    ]
+   ],
+   "p": {
+    "k": 0.995,
+    "ae": 2.5e-05,
+    "le": 0.035,
+    "mur": 2300,
+    "bsat": 0.3,
+    "lsat": 0.02,
+    "sat": 0,
+    "lp": 0.001,
+    "windings": [
+     {
+      "name": "Pri",
+      "pins": [
+       "P1",
+       "P2"
+      ],
+      "turns": [
+       20
+      ],
+      "side": "l"
+     },
+     {
+      "name": "Sec",
+      "pins": [
+       "SA",
+       "SC",
+       "SB"
+      ],
+      "turns": [
+       10,
+       10
+      ],
+      "side": "r"
+     }
+    ]
+   },
+   "variant": "ctout"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     26,
+     6
+    ]
+   ]
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     34,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RL0",
+   "type": "res",
+   "pins": [
+    [
+     44,
+     4
+    ],
+    [
+     48,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "RL1",
+   "type": "res",
+   "pins": [
+    [
+     58,
+     4
+    ],
+    [
+     62,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     64,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   26,
+   4
+  ],
+  [
+   28,
+   6,
+   26,
+   6
+  ],
+  [
+   34,
+   4,
+   36,
+   4
+  ],
+  [
+   34,
+   6,
+   36,
+   6
+  ],
+  [
+   34,
+   8,
+   34,
+   10
+  ],
+  [
+   44,
+   4,
+   42,
+   4
+  ],
+  [
+   48,
+   4,
+   50,
+   4
+  ],
+  [
+   58,
+   4,
+   56,
+   4
+  ],
+  [
+   62,
+   4,
+   64,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "W0P0",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "W0P0",
+   "at": [
+    26,
+    4
+   ]
+  },
+  {
+   "name": "W1P0",
+   "at": [
+    36,
+    4
+   ]
+  },
+  {
+   "name": "W1P1",
+   "at": [
+    36,
+    6
+   ]
+  },
+  {
+   "name": "W1P0",
+   "at": [
+    42,
+    4
+   ]
+  },
+  {
+   "name": "W1P1",
+   "at": [
+    50,
+    4
+   ]
+  },
+  {
+   "name": "W1P1",
+   "at": [
+    56,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

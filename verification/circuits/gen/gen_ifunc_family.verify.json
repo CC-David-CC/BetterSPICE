@@ -1,0 +1,31 @@
+{
+ "note": "Current function generator, every wave, 2 mApp centred at 1 kHz, each into 1 k || 47 nF",
+ "priority": "P0",
+ "group": "ifunc",
+ "covers": [
+  {
+   "type": "ifunc",
+   "variant": [
+    "square",
+    "sine",
+    "triangle",
+    "sawtooth"
+   ],
+   "keys": [
+    "ipp",
+    "levels",
+    "freq"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.004,
+   "maxStep": 1e-06
+  }
+ ]
+}

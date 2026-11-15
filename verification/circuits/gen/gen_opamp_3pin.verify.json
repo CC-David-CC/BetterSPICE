@@ -1,0 +1,40 @@
+{
+ "note": "3-pin op-amp (internal +-15 V rails) as an inverting amplifier x10: 100 mV 1 kHz through 1 k, 10 k feedback, 10 k load",
+ "priority": "P0",
+ "group": "opamp",
+ "covers": [
+  {
+   "type": "opamp",
+   "variant": [
+    "3pin"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 10000000,
+   "ppd": 10
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "ac",
+   "signal": "V(OUT)",
+   "at": 100,
+   "value": 19.999044604685594,
+   "abs": 0.01,
+   "formula": "20*log10(10/(1+11/1e5))"
+  }
+ ]
+}

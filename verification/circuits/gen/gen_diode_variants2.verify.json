@@ -1,0 +1,41 @@
+{
+ "note": "Diode symbol variants at their library defaults, each driven through 1k from one sine (op, transient, DC sweep, AC)",
+ "priority": "P0",
+ "group": "diode",
+ "covers": [
+  {
+   "type": "diode",
+   "variant": [
+    "switching",
+    "fast",
+    "rectifier",
+    "schottky",
+    "zener"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.002,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": -8,
+   "stop": 8,
+   "step": 0.1
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 100,
+   "fstop": 100000000,
+   "ppd": 5
+  }
+ ]
+}

@@ -1,0 +1,203 @@
+{
+ "bsc": 1,
+ "name": "gen_vref_ilim",
+ "category": "Verification",
+ "description": "Series reference 2.5 V, rout 0.1 ohm, ilim 20 mA into 50 ohm: the smooth limit i = x / (1 + (x / ilim)^4)^(1/4) of the unlimited current x = (v - V) / rout, solved for V = 50 i",
+ "parts": [
+  {
+   "id": "U1",
+   "type": "vref",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 2.5,
+    "rout": 0.1,
+    "ilim": 0.02
+   },
+   "variant": "default"
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 50
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     20,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "U2",
+   "type": "vref",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     28,
+     8
+    ]
+   ],
+   "p": {
+    "v": 2.5,
+    "rout": 0.1,
+    "ilim": 0.02
+   },
+   "variant": "default"
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     28,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RL2",
+   "type": "res",
+   "pins": [
+    [
+     38,
+     4
+    ],
+    [
+     42,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     44,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   28,
+   2
+  ],
+  [
+   28,
+   8,
+   28,
+   10
+  ],
+  [
+   38,
+   4,
+   36,
+   4
+  ],
+  [
+   42,
+   4,
+   44,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "OUT",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "OUT2",
+   "at": [
+    28,
+    2
+   ]
+  },
+  {
+   "name": "OUT2",
+   "at": [
+    36,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

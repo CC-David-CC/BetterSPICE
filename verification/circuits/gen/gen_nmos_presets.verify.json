@@ -1,0 +1,31 @@
+{
+ "note": "N-channel GaN and SiC catalog presets: drain through 10 ohm to 24 V, gates from 0 to 6 V (GaN) and 0 to 18 V (SiC) pulses; transfer sweep of the GaN gate",
+ "priority": "P0",
+ "group": "mos",
+ "covers": [
+  {
+   "type": "nmos",
+   "variant": [
+    "gan",
+    "sic"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "VG1",
+   "start": 0,
+   "stop": 6,
+   "step": 0.05
+  },
+  {
+   "type": "tran",
+   "stop": 2e-05,
+   "maxStep": 5e-09
+  }
+ ]
+}

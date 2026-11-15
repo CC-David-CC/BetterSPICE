@@ -1,0 +1,58 @@
+{
+ "note": "Inverter at 5 V and at 3.3 V (vdd), input high 5-25, 45-65 us, 10 k loads; outputs high at vdd x 10 k / (10 k + 50 ohm)",
+ "priority": "P0",
+ "group": "logic",
+ "covers": [
+  {
+   "type": "not",
+   "keys": [
+    "vdd",
+    "tpd",
+    "rout"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 8e-05,
+   "maxStep": 1e-08
+  }
+ ],
+ "tranTol": 0.01,
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(Y)",
+   "at": 2e-06,
+   "value": 4.975124378109452,
+   "rel": 0.002,
+   "formula": "5*10000/10050"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Y)",
+   "at": 1e-05,
+   "min": -0.1,
+   "max": 0.1
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Y3)",
+   "at": 3e-05,
+   "value": 3.283582089552239,
+   "rel": 0.002,
+   "formula": "3.3*10000/10050"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Y3)",
+   "at": 5e-05,
+   "min": -0.1,
+   "max": 0.1
+  }
+ ]
+}

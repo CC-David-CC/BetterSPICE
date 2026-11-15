@@ -1,0 +1,854 @@
+[
+ {
+  "id": "gen_xfmr_wdg_two",
+  "group": "xfmr_wdg",
+  "priority": "P0",
+  "covers": [
+   {
+    "type": "xfmr_wdg",
+    "variant": [
+     "two"
+    ]
+   }
+  ],
+  "note": "xfmr_wdg template two at its catalog windings with a linear core (sat 0): 1 V 10 kHz through 1 ohm on the first terminal pair of the first winding, 100 ohm across every other terminal pair, the last terminal of each winding at ground",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "W0P0"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_wdg",
+    "variant": "two",
+    "nets": [
+     "W0P0",
+     "0",
+     "W1P0",
+     "0"
+    ],
+    "p": {
+     "sat": 0
+    }
+   },
+   {
+    "id": "RL0",
+    "type": "res",
+    "nets": [
+     "W1P0",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 10000000,
+    "ppd": 10
+   }
+  ]
+ },
+ {
+  "id": "gen_xfmr_wdg_flyback",
+  "group": "xfmr_wdg",
+  "priority": "P0",
+  "covers": [
+   {
+    "type": "xfmr_wdg",
+    "variant": [
+     "flyback"
+    ]
+   }
+  ],
+  "note": "xfmr_wdg template flyback at its catalog windings with a linear core (sat 0): 1 V 10 kHz through 1 ohm on the first terminal pair of the first winding, 100 ohm across every other terminal pair, the last terminal of each winding at ground",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "W0P0"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_wdg",
+    "variant": "flyback",
+    "nets": [
+     "W0P0",
+     "0",
+     "W1P0",
+     "0",
+     "W2P0",
+     "0"
+    ],
+    "p": {
+     "sat": 0
+    }
+   },
+   {
+    "id": "RL0",
+    "type": "res",
+    "nets": [
+     "W1P0",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL1",
+    "type": "res",
+    "nets": [
+     "W2P0",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 10000000,
+    "ppd": 10
+   }
+  ]
+ },
+ {
+  "id": "gen_xfmr_wdg_forward",
+  "group": "xfmr_wdg",
+  "priority": "P0",
+  "covers": [
+   {
+    "type": "xfmr_wdg",
+    "variant": [
+     "forward"
+    ]
+   }
+  ],
+  "note": "xfmr_wdg template forward at its catalog windings with a linear core (sat 0): 1 V 10 kHz through 1 ohm on the first terminal pair of the first winding, 100 ohm across every other terminal pair, the last terminal of each winding at ground",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "W0P0"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_wdg",
+    "variant": "forward",
+    "nets": [
+     "W0P0",
+     "0",
+     "W1P0",
+     "0",
+     "W2P0",
+     "0"
+    ],
+    "p": {
+     "sat": 0
+    }
+   },
+   {
+    "id": "RL0",
+    "type": "res",
+    "nets": [
+     "W1P0",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL1",
+    "type": "res",
+    "nets": [
+     "W2P0",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 10000000,
+    "ppd": 10
+   }
+  ]
+ },
+ {
+  "id": "gen_xfmr_wdg_pushpull",
+  "group": "xfmr_wdg",
+  "priority": "P0",
+  "covers": [
+   {
+    "type": "xfmr_wdg",
+    "variant": [
+     "pushpull"
+    ]
+   }
+  ],
+  "note": "xfmr_wdg template pushpull at its catalog windings with a linear core (sat 0): 1 V 10 kHz through 1 ohm on the first terminal pair of the first winding, 100 ohm across every other terminal pair, the last terminal of each winding at ground",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "W0P0"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_wdg",
+    "variant": "pushpull",
+    "nets": [
+     "W0P0",
+     "W0P1",
+     "0",
+     "W1P0",
+     "W1P1",
+     "0"
+    ],
+    "p": {
+     "sat": 0
+    }
+   },
+   {
+    "id": "RL0",
+    "type": "res",
+    "nets": [
+     "W0P1",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL1",
+    "type": "res",
+    "nets": [
+     "W1P0",
+     "W1P1"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL2",
+    "type": "res",
+    "nets": [
+     "W1P1",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 10000000,
+    "ppd": 10
+   }
+  ]
+ },
+ {
+  "id": "gen_xfmr_wdg_halfbridge",
+  "group": "xfmr_wdg",
+  "priority": "P0",
+  "covers": [
+   {
+    "type": "xfmr_wdg",
+    "variant": [
+     "halfbridge"
+    ]
+   }
+  ],
+  "note": "xfmr_wdg template halfbridge at its catalog windings with a linear core (sat 0): 1 V 10 kHz through 1 ohm on the first terminal pair of the first winding, 100 ohm across every other terminal pair, the last terminal of each winding at ground",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "W0P0"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_wdg",
+    "variant": "halfbridge",
+    "nets": [
+     "W0P0",
+     "0",
+     "W1P0",
+     "W1P1",
+     "0"
+    ],
+    "p": {
+     "sat": 0
+    }
+   },
+   {
+    "id": "RL0",
+    "type": "res",
+    "nets": [
+     "W1P0",
+     "W1P1"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL1",
+    "type": "res",
+    "nets": [
+     "W1P1",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 10000000,
+    "ppd": 10
+   }
+  ]
+ },
+ {
+  "id": "gen_xfmr_wdg_fullbridge",
+  "group": "xfmr_wdg",
+  "priority": "P0",
+  "covers": [
+   {
+    "type": "xfmr_wdg",
+    "variant": [
+     "fullbridge"
+    ]
+   }
+  ],
+  "note": "xfmr_wdg template fullbridge at its catalog windings with a linear core (sat 0): 1 V 10 kHz through 1 ohm on the first terminal pair of the first winding, 100 ohm across every other terminal pair, the last terminal of each winding at ground",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "W0P0"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_wdg",
+    "variant": "fullbridge",
+    "nets": [
+     "W0P0",
+     "0",
+     "W1P0",
+     "W1P1",
+     "0"
+    ],
+    "p": {
+     "sat": 0
+    }
+   },
+   {
+    "id": "RL0",
+    "type": "res",
+    "nets": [
+     "W1P0",
+     "W1P1"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL1",
+    "type": "res",
+    "nets": [
+     "W1P1",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 10000000,
+    "ppd": 10
+   }
+  ]
+ },
+ {
+  "id": "gen_xfmr_wdg_ctout",
+  "group": "xfmr_wdg",
+  "priority": "P0",
+  "covers": [
+   {
+    "type": "xfmr_wdg",
+    "variant": [
+     "ctout"
+    ]
+   }
+  ],
+  "note": "xfmr_wdg template ctout at its catalog windings with a linear core (sat 0): 1 V 10 kHz through 1 ohm on the first terminal pair of the first winding, 100 ohm across every other terminal pair, the last terminal of each winding at ground",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "W0P0"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_wdg",
+    "variant": "ctout",
+    "nets": [
+     "W0P0",
+     "0",
+     "W1P0",
+     "W1P1",
+     "0"
+    ],
+    "p": {
+     "sat": 0
+    }
+   },
+   {
+    "id": "RL0",
+    "type": "res",
+    "nets": [
+     "W1P0",
+     "W1P1"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL1",
+    "type": "res",
+    "nets": [
+     "W1P1",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 10000000,
+    "ppd": 10
+   }
+  ]
+ },
+ {
+  "id": "gen_xfmr_wdg_multi",
+  "group": "xfmr_wdg",
+  "priority": "P0",
+  "covers": [
+   {
+    "type": "xfmr_wdg",
+    "variant": [
+     "multi"
+    ]
+   }
+  ],
+  "note": "xfmr_wdg template multi at its catalog windings with a linear core (sat 0): 1 V 10 kHz through 1 ohm on the first terminal pair of the first winding, 100 ohm across every other terminal pair, the last terminal of each winding at ground",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "W0P0"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_wdg",
+    "variant": "multi",
+    "nets": [
+     "W0P0",
+     "W0P1",
+     "0",
+     "W1P0",
+     "0",
+     "W2P0",
+     "0",
+     "W3P0",
+     "0"
+    ],
+    "p": {
+     "sat": 0
+    }
+   },
+   {
+    "id": "RL0",
+    "type": "res",
+    "nets": [
+     "W0P1",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL1",
+    "type": "res",
+    "nets": [
+     "W1P0",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL2",
+    "type": "res",
+    "nets": [
+     "W2P0",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL3",
+    "type": "res",
+    "nets": [
+     "W3P0",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 10000000,
+    "ppd": 10
+   }
+  ]
+ },
+ {
+  "id": "gen_xfmr_wdg_tapped",
+  "group": "xfmr_wdg",
+  "priority": "P0",
+  "covers": [
+   {
+    "type": "xfmr_wdg",
+    "variant": [
+     "tapped"
+    ]
+   }
+  ],
+  "note": "xfmr_wdg template tapped at its catalog windings with a linear core (sat 0): 1 V 10 kHz through 1 ohm on the first terminal pair of the first winding, 100 ohm across every other terminal pair, the last terminal of each winding at ground",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "W0P0"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_wdg",
+    "variant": "tapped",
+    "nets": [
+     "W0P0",
+     "W0P1",
+     "0"
+    ],
+    "p": {
+     "sat": 0
+    }
+   },
+   {
+    "id": "RL0",
+    "type": "res",
+    "nets": [
+     "W0P1",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 10000000,
+    "ppd": 10
+   }
+  ]
+ }
+]

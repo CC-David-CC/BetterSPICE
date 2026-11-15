@@ -1,0 +1,59 @@
+{
+ "note": "Square wave 10 kHz, -1 to 4 V, duty 0.3, 20 us delay, edges unset (1 ns) into 1 k / 10 nF",
+ "priority": "P0",
+ "group": "vsquare",
+ "covers": [
+  {
+   "type": "vsquare",
+   "keys": [
+    "vlo",
+    "vhi",
+    "freq",
+    "duty",
+    "delay"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0005,
+   "maxStep": 2e-07
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(IN)",
+   "measure": "duty",
+   "level": 1.5,
+   "from": 2.5e-05,
+   "to": 0.00049,
+   "value": 0.3,
+   "rel": 0.001,
+   "formula": "0.3"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(IN)",
+   "measure": "freq",
+   "level": 1.5,
+   "from": 2.5e-05,
+   "to": 0.00049,
+   "value": 10000.0,
+   "rel": 0.001,
+   "formula": "1e4"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(IN)",
+   "at": 1.5e-05,
+   "value": -1.0,
+   "abs": 1e-09,
+   "formula": "-1"
+  }
+ ]
+}

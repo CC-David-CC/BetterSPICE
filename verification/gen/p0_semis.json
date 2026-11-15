@@ -1,0 +1,90 @@
+[
+ {
+  "id": "gen_diode_variants2", "group": "diode", "priority": "P0",
+  "covers": [{"type": "diode", "variant": ["switching", "fast", "rectifier", "schottky", "zener"]}],
+  "note": "Diode symbol variants at their library defaults, each driven through 1k from one sine (op, transient, DC sweep, AC)",
+  "parts": [
+   {"id": "V1", "type": "vsin", "nets": ["IN", "0"], "p": {"amp": 8, "freq": 1000}},
+   {"each": {"v": ["switching", "fast", "rectifier", "schottky", "zener"]}, "part": {"id": "R{k}", "type": "res", "nets": ["IN", "A{k}"], "p": {"r": 1000}}},
+   {"each": {"v": ["switching", "fast", "rectifier", "schottky", "zener"]}, "part": {"id": "D{k}", "type": "diode", "variant": "{v}", "nets": ["A{k}", "0"]}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.002, "maxStep": 2e-06}, {"type": "dc", "source": "V1", "start": -8, "stop": 8, "step": 0.1}, {"type": "ac", "source": "V1", "fstart": 100, "fstop": 100000000, "ppd": 5}]
+ },
+ {
+  "id": "gen_diode_cjv", "group": "diode", "priority": "P0",
+  "covers": [{"type": "diode", "keys": ["cjv", "vr_cj", "vj", "m"]}],
+  "note": "Datasheet capacitance: cjv 100 pF at vr_cj 4 V (CJO = cjv (1 + vr_cj / VJ)^M). The diode is reverse biased at exactly 4 V through 10 k, so the R-C corner is 1 / (2 pi 10 k 100 pF) = 159.15 kHz where V(A) is -3.0103 dB",
+  "vars": {"FC": "1/(2*pi*1e4*1e-10)"},
+  "parts": [
+   {"id": "V1", "type": "vsin", "nets": ["IN", "0"], "p": {"amp": 0, "freq": 1000, "offset": -4}},
+   {"id": "R1", "type": "res", "nets": ["IN", "A"], "p": {"r": 10000}},
+   {"id": "D1", "type": "diode", "variant": "signal", "noDefaults": true, "nets": ["A", "0"], "p": {"is": 1e-14, "n": 1, "cjv": 1e-10, "vr_cj": 4, "vj": 0.7, "m": 0.5}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "ac", "source": "V1", "fstart": 1000, "fstop": 100000000, "ppd": 20}],
+  "expect": [
+   {"analysis": "op", "signal": "V(A)", "value": "-4", "tol": "1e-6"},
+   {"analysis": "ac", "signal": "V(A)", "at": "FC", "value": "-10*log10(2)", "tol": "0.01"},
+   {"analysis": "ac", "signal": "V(A)", "measure": "phase", "at": "FC", "value": "-45", "tol": "0.1"}
+  ]
+ },
+ {
+  "id": "gen_led_white_laser", "group": "led", "priority": "P0",
+  "covers": [{"type": "led", "variant": ["standard", "laser"], "keys": ["color=white"]}],
+  "note": "White LED (warm or cool white is a blue die with phosphor) and laser diode at 20 mA (ngspice; datasheet windows: white 5 mm LEDs 2.8 to 3.4 V at 20 mA, 650 nm laser diodes 1.8 to 2.7 V at their operating current)",
+  "parts": [
+   {"id": "I1", "type": "idc", "nets": ["A1", "0"], "p": {"i": 0.02}},
+   {"id": "I2", "type": "idc", "nets": ["A2", "0"], "p": {"i": 0.02}},
+   {"id": "D1", "type": "led", "variant": "standard", "nets": ["A1", "0"], "p": {"color": "white"}},
+   {"id": "D2", "type": "led", "variant": "laser", "nets": ["A2", "0"]}
+  ],
+  "analyses": [{"type": "op"}, {"type": "dc", "source": "I1", "start": 0, "stop": 0.03, "step": 0.001}],
+  "expect": [
+   {"analysis": "op", "signal": "V(A1)", "min": "2.8", "max": "3.4", "formula": "white LED datasheet Vf at 20 mA"},
+   {"analysis": "op", "signal": "V(A2)", "min": "1.8", "max": "2.7", "formula": "650 nm laser diode datasheet Vop"}
+  ]
+ },
+ {
+  "id": "gen_pnp_variants", "group": "bjt", "priority": "P0",
+  "covers": [{"type": "pnp", "variant": ["darlington", "prebias"]}],
+  "note": "PNP darlington and pre-biased switches at their catalog defaults: emitter at 5 V, base through 10 k from a pulse, collector through 100 ohm to ground",
+  "parts": [
+   {"id": "VCC", "type": "vdc", "nets": ["VCC", "0"], "p": {"v": 5}},
+   {"id": "VB", "type": "vpulse", "nets": ["IN", "0"], "p": {"v1": 5, "v2": 0, "delay": 1e-05, "rise": 1e-07, "fall": 1e-07, "width": 4e-05, "period": 0.0001}},
+   {"each": {"v": ["darlington", "prebias"]}, "part": {"id": "RB{k}", "type": "res", "nets": ["IN", "B{k}"], "p": {"r": 10000}}},
+   {"each": {"v": ["darlington", "prebias"]}, "part": {"id": "Q{k}", "type": "pnp", "variant": "{v}", "nets": ["C{k}", "B{k}", "VCC"]}},
+   {"each": {"v": ["darlington", "prebias"]}, "part": {"id": "RC{k}", "type": "res", "nets": ["C{k}", "0"], "p": {"r": 100}}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "dc", "source": "VB", "start": 0, "stop": 5, "step": 0.05}, {"type": "tran", "stop": 0.0002, "maxStep": 1e-07}]
+ },
+ {
+  "id": "gen_nmos_presets", "group": "mos", "priority": "P0",
+  "covers": [{"type": "nmos", "variant": ["gan", "sic"]}],
+  "note": "N-channel GaN and SiC catalog presets: drain through 10 ohm to 24 V, gates from 0 to 6 V (GaN) and 0 to 18 V (SiC) pulses; transfer sweep of the GaN gate",
+  "parts": [
+   {"id": "VDD", "type": "vdc", "nets": ["VDD", "0"], "p": {"v": 24}},
+   {"id": "VG1", "type": "vpulse", "nets": ["G1", "0"], "p": {"v1": 0, "v2": 6, "delay": 1e-06, "rise": 2e-08, "fall": 2e-08, "width": 4e-06, "period": 1e-05}},
+   {"id": "VG2", "type": "vpulse", "nets": ["G2", "0"], "p": {"v1": 0, "v2": 18, "delay": 1e-06, "rise": 2e-08, "fall": 2e-08, "width": 4e-06, "period": 1e-05}},
+   {"id": "RG1", "type": "res", "nets": ["G1", "GG1"], "p": {"r": 10}},
+   {"id": "RG2", "type": "res", "nets": ["G2", "GG2"], "p": {"r": 10}},
+   {"id": "M1", "type": "nmos", "variant": "gan", "nets": ["D1", "GG1", "0"]},
+   {"id": "M2", "type": "nmos", "variant": "sic", "nets": ["D2", "GG2", "0"]},
+   {"id": "RD1", "type": "res", "nets": ["VDD", "D1"], "p": {"r": 10}},
+   {"id": "RD2", "type": "res", "nets": ["VDD", "D2"], "p": {"r": 10}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "dc", "source": "VG1", "start": 0, "stop": 6, "step": 0.05}, {"type": "tran", "stop": 2e-05, "maxStep": 5e-09}]
+ },
+ {
+  "id": "gen_pmos_presets", "group": "mos", "priority": "P0",
+  "covers": [{"type": "pmos", "variant": ["4pin", "power", "gan", "sic"]}],
+  "note": "P-channel 4-pin (body at the source), power, GaN and SiC presets as high-side switches: source at 12 V, drain through 10 ohm to ground, gates pulled from 12 V down to 0 V",
+  "parts": [
+   {"id": "VDD", "type": "vdc", "nets": ["VDD", "0"], "p": {"v": 12}},
+   {"id": "VG", "type": "vpulse", "nets": ["G", "0"], "p": {"v1": 12, "v2": 0, "delay": 1e-06, "rise": 2e-08, "fall": 2e-08, "width": 4e-06, "period": 1e-05}},
+   {"id": "M1", "type": "pmos", "variant": "4pin", "nets": ["D1", "G", "VDD", "VDD"]},
+   {"each": {"v": ["power", "gan", "sic"]}, "part": {"id": "M{k}x", "type": "pmos", "variant": "{v}", "nets": ["D{k}x", "G", "VDD"]}},
+   {"id": "RD1", "type": "res", "nets": ["D1", "0"], "p": {"r": 10}},
+   {"each": {"v": ["power", "gan", "sic"]}, "part": {"id": "RD{k}x", "type": "res", "nets": ["D{k}x", "0"], "p": {"r": 10}}}
+  ],
+  "analyses": [{"type": "op"}, {"type": "dc", "source": "VG", "start": 0, "stop": 12, "step": 0.1}, {"type": "tran", "stop": 2e-05, "maxStep": 5e-09}]
+ }
+]

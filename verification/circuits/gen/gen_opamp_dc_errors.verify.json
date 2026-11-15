@@ -1,0 +1,46 @@
+{
+ "note": "Non-inverting gain 101 on +-12 V from 10 mV through 10 k: offset 1 mV + 10 uV/C x 50 C, bias 100 nA, offset current 20 nA, CMRR and PSRR 80 dB. Closed form: Vout = A (x + i_n Rp) / (1 + A beta), x = Vin - Rs (ib + ios/2) + vos + CM error, i_n = ib - ios/2, Rp = R1 || R2",
+ "priority": "P0",
+ "group": "opamp",
+ "covers": [
+  {
+   "type": "opamp",
+   "variant": [
+    "5pin"
+   ],
+   "keys": [
+    "vos",
+    "vos_tc",
+    "temp",
+    "tnom",
+    "ib",
+    "ios",
+    "cmrr_db",
+    "psrr_db",
+    "vs_nom",
+    "gain"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "V1",
+   "start": -0.05,
+   "stop": 0.05,
+   "step": 0.005
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(OUT)",
+   "value": 1.0584208849062446,
+   "rel": 0.002,
+   "formula": "A*(X + IN*RP)/(1 + A*BETA)"
+  }
+ ]
+}

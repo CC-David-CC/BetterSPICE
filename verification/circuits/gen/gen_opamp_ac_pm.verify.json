@@ -1,0 +1,30 @@
+{
+ "note": "Follower and gain-10 stage with phase margin 45 deg (second pole at gbw / tan(90 - pm)) and 10 pF input capacitance, AC 1 kHz to 100 MHz",
+ "priority": "P0",
+ "group": "opamp",
+ "covers": [
+  {
+   "type": "opamp",
+   "variant": [
+    "5pin"
+   ],
+   "keys": [
+    "gbw",
+    "pm",
+    "cin"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1000,
+   "fstop": 100000000,
+   "ppd": 20
+  }
+ ]
+}

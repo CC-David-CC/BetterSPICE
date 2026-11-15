@@ -1,0 +1,19 @@
+{
+ "note": "Bipolar 555 astable at 5 V, RA 1 k, RB 10 k, C 100 nF without an initial condition on the timing capacitor: the engine runs it, ngspice stops at the operating point (D26). Kept failing until the export or the reference finds the operating point",
+ "priority": "P0",
+ "group": "timer555",
+ "covers": [
+  {
+   "type": "timer555"
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.006,
+   "maxStep": 2e-06
+  }
+ ],
+ "tranTol": 0.01,
+ "bug": "D26"
+}

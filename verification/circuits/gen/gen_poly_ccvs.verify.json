@@ -1,0 +1,57 @@
+{
+ "note": "H POLY of 3 and 4 sense currents: each sense port in series with a source and a 1 k resistor, so I(sense) = V / 1 k; V(OUT) = poly of the sense currents",
+ "priority": "P0",
+ "group": "poly",
+ "covers": [
+  {
+   "type": "ccvs",
+   "variant": [
+    "poly3",
+    "poly4"
+   ],
+   "keys": [
+    "poly"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "ac",
+   "source": "VA",
+   "fstart": 10,
+   "fstop": 100000,
+   "ppd": 5
+  },
+  {
+   "type": "dc",
+   "source": "VD",
+   "start": -2,
+   "stop": 2,
+   "step": 0.25
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(O3)",
+   "value": 0.03500000000000001,
+   "abs": 1e-07,
+   "formula": "poly([0.1, 100, 200, -300, 1e4], [1e-3, -0.5e-3, 0.25e-3])"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O4)",
+   "value": 3.25,
+   "abs": 1e-07,
+   "formula": "poly([0, 1000, 1000, 1000, 1000, 5e5], [1e-3, -0.5e-3, 0.25e-3, 2e-3])"
+  }
+ ]
+}

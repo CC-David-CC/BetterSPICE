@@ -1,0 +1,39 @@
+{
+ "note": "Push-pull comparator on 5 V: vos 5 mV, ib 100 nA through 10 k, rout 50 ohm, iq 200 uA, tpd 1 us rising and tpd_f 3 us falling, in+ a 0 to 5 V pulse with 2 us edges against 2.5 V, 10 k load",
+ "priority": "P0",
+ "group": "comparator",
+ "covers": [
+  {
+   "type": "comparator",
+   "keys": [
+    "vos",
+    "ib",
+    "rout",
+    "iq",
+    "tpd",
+    "tpd_f"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0002,
+   "maxStep": 5e-08
+  }
+ ],
+ "tranTol": 0.01,
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "at": 5e-05,
+   "value": 4.975124378109452,
+   "rel": 0.005,
+   "formula": "5*10000/10050"
+  }
+ ]
+}

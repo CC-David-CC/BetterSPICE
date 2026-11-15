@@ -1,0 +1,56 @@
+{
+ "note": "Power flags +5V, +3V3, +12V and -3V3 (names that stay apart when cleaned up) each into 1 k, and a name-only flag on a divider from +5V",
+ "priority": "P0",
+ "group": "power",
+ "covers": [
+  {
+   "type": "power flag",
+   "keys": [
+    "v",
+    "net name"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(+5V)",
+   "value": 5.0,
+   "abs": 1e-09,
+   "formula": "5"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(+3V3)",
+   "value": 3.3,
+   "abs": 1e-09,
+   "formula": "3.3"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(+12V)",
+   "value": 12.0,
+   "abs": 1e-09,
+   "formula": "12"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(-3V3A)",
+   "value": -3.3,
+   "abs": 1e-09,
+   "formula": "-3.3"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(MID)",
+   "value": 3.75,
+   "abs": 1e-09,
+   "formula": "5*3000/4000"
+  }
+ ]
+}

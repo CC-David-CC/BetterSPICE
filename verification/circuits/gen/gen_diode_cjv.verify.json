@@ -1,0 +1,54 @@
+{
+ "note": "Datasheet capacitance: cjv 100 pF at vr_cj 4 V (CJO = cjv (1 + vr_cj / VJ)^M). The diode is reverse biased at exactly 4 V through 10 k, so the R-C corner is 1 / (2 pi 10 k 100 pF) = 159.15 kHz where V(A) is -3.0103 dB",
+ "priority": "P0",
+ "group": "diode",
+ "covers": [
+  {
+   "type": "diode",
+   "keys": [
+    "cjv",
+    "vr_cj",
+    "vj",
+    "m"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1000,
+   "fstop": 100000000,
+   "ppd": 20
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(A)",
+   "value": -4.0,
+   "abs": 1e-06,
+   "formula": "-4"
+  },
+  {
+   "analysis": "ac",
+   "signal": "V(A)",
+   "at": 159154.94309189534,
+   "value": -3.010299956639812,
+   "abs": 0.01,
+   "formula": "-10*log10(2)"
+  },
+  {
+   "analysis": "ac",
+   "signal": "V(A)",
+   "measure": "phase",
+   "at": 159154.94309189534,
+   "value": -45.0,
+   "abs": 0.1,
+   "formula": "-45"
+  }
+ ]
+}

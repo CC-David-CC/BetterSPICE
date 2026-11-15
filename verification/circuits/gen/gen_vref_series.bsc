@@ -1,0 +1,110 @@
+{
+ "bsc": 1,
+ "name": "gen_vref_series",
+ "category": "Verification",
+ "description": "Series reference 2.5 V, rout 0.1 ohm, tc 50 ppm/C at 85 C (tnom 25), loaded by a swept current sink 0 to 20 mA. Closed form: V = 2.5 (1 + 50e-6 x 60) - 0.1 I",
+ "parts": [
+  {
+   "id": "U1",
+   "type": "vref",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v": 2.5,
+    "rout": 0.1,
+    "tc": 50,
+    "temp": 85,
+    "tnom": 25
+   },
+   "variant": "default"
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "IL",
+   "type": "idc",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     14,
+     8
+    ]
+   ],
+   "p": {
+    "i": 0.01
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     14,
+     2
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   14,
+   2
+  ],
+  [
+   14,
+   8,
+   14,
+   10
+  ]
+ ],
+ "labels": [
+  {
+   "name": "OUT",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    14,
+    10
+   ]
+  }
+ ],
+ "probes": []
+}

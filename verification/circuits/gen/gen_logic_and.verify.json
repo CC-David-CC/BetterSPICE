@@ -1,0 +1,92 @@
+{
+ "note": "Two-input and gate at 5 V: in1 high 5-25, 45-65, 85-105 us, in2 high 15-55, 95-135 us (edges 10 ns, never at the same time), 10 k load. Truth table at 2, 10, 20, 35, 50, 60, 70, 100 us: high 4.5 to 5.1 V, low -0.1 to 0.5 V",
+ "priority": "P0",
+ "group": "logic",
+ "covers": [
+  {
+   "type": "and",
+   "keys": [
+    "vdd",
+    "tpd",
+    "rout"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.00011,
+   "maxStep": 1e-08
+  }
+ ],
+ "tranTol": 0.01,
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(Y)",
+   "at": 2e-06,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "truth table: in1 0, in2 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Y)",
+   "at": 1e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "truth table: in1 1, in2 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Y)",
+   "at": 2e-05,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "truth table: in1 1, in2 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Y)",
+   "at": 3.5e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "truth table: in1 0, in2 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Y)",
+   "at": 5e-05,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "truth table: in1 1, in2 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Y)",
+   "at": 6e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "truth table: in1 1, in2 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Y)",
+   "at": 7e-05,
+   "min": -0.1,
+   "max": 0.5,
+   "formula": "truth table: in1 0, in2 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Y)",
+   "at": 0.0001,
+   "min": 4.5,
+   "max": 5.1,
+   "formula": "truth table: in1 1, in2 1"
+  }
+ ]
+}
