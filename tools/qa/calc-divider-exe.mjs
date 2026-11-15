@@ -78,6 +78,26 @@ await shot('6-error');
 await type('vo', '-3'); await sleep(200);
 check(/cannot be negative/.test(await warn()), 'a negative value gives a message', await warn());
 
+// 6b. hunt HN2 / HN3: the unit written out, rejected text, a value below the smallest unit (R1 shown in kΩ)
+await click('Reset to the defaults'); await sleep(300);
+const unitOf = key => ev(key => { const s = document.querySelector(`#calc-f-divider-${key}`)?.closest('.calc-field')?.querySelector('select'); return s ? s.options[s.selectedIndex].text : null; }, key);
+const retype = async (key, text) => { await page.click(`#calc-f-divider-${key}`, { clickCount: 3 }); await page.keyboard.type(text); await page.keyboard.press('Enter'); await sleep(250); };
+await retype('r1', '4k7');
+await page.click('#calc-f-divider-r1', { clickCount: 3 }); await page.keyboard.type('4.7kΩ'); await sleep(300);
+t = await tiles();
+check(/3\.2971 V/.test(t['Output (Vout)'] ?? ''), 'while 4.7kΩ is typed in a field shown in kΩ the results use 4.7 kΩ (not 4.7 MΩ)', JSON.stringify(t['Output (Vout)']));
+await page.keyboard.press('Enter'); await sleep(250);
+await retype('r1', '470Ω');
+check(await field('r1') === '470' && await unitOf('r1') === 'Ω', '470Ω typed in a field shown in kΩ is 470 Ω', `${await field('r1')} ${await unitOf('r1')}`);
+await retype('r1', '4k7'); await retype('r1', '1,5');
+check(await field('r1') === '4.7' && await unitOf('r1') === 'kΩ' && /3\.2971 V/.test((await tiles())['Output (Vout)'] ?? ''), 'rejected text (1,5) puts the value back, not the 1 typed on the way', `${await field('r1')} ${await unitOf('r1')}`);
+await retype('r1', '3V3');
+check(await field('r1') === '4.7', '3V3 in a resistor field is rejected and the value stays', `${await field('r1')} ${await unitOf('r1')}`);
+await retype('r1', '2m2');
+check(await field('r1') === '0.0022' && await unitOf('r1') === 'Ω', '2m2 (2.2 mΩ) shows in Ω, not as 0.0000022 kΩ', `${await field('r1')} ${await unitOf('r1')}`);
+await click('Reset to the defaults'); await sleep(300);
+await shot('6b-input');
+
 // 7. Pick from a series is kept
 await click('Pick from a series'); await sleep(400);
 t = await tiles();
