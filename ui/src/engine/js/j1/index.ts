@@ -4,10 +4,11 @@
 // discrete types (the parts whose accept runs at the DC point, engine.rs op_from and uic_start) come from here as well.
 import type { BscPart } from '../../types';
 import type { Dev } from '../devices';
+import * as blocks from './blocks';
 
 export type DevCtor = new (part: BscPart, n: number[]) => Dev;
 export interface Mod { DEVICES: Record<string, DevCtor>; DISCRETE: string[]; dcGroups(part: BscPart): number[][] | null }
-const MODS: Mod[] = [];
+const MODS: Mod[] = [blocks];
 
 export const J1_DEVICES: Record<string, DevCtor> = Object.assign({}, ...MODS.map(m => m.DEVICES));
 /** the types whose accept runs at the DC point (JsEngine DISCRETE) */
