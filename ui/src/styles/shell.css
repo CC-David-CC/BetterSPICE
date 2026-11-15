@@ -142,6 +142,7 @@
 .status > span:not(.grow) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status .diag, .status .f1-hint { flex: none; }
 @media (max-width: 1180px) { .status .opt { display: none; } }
+@media (max-width: 960px) { .status > span:not(.grow) { display: none; } }
 .status .diag { border: 0; background: none; padding: 0 8px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; font-size: 11px; align-self: stretch; min-width: 24px; }
 .status .diag:hover { color: var(--text); }
 @media (max-width: 1600px) { .status .hint-keys { display: none; } }
