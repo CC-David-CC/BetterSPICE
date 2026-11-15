@@ -1483,15 +1483,27 @@ impl Device for Deadtime {
             self.b.set(a.t, lb, true);
             return ch;
         }
+        // the edges start at the input's crossing, interpolated between the last two accepted points: the engine resolves
+        // an event only to EVENT_TOL (1 ns), so starting them at the accepted time put them up to 1 ns late (0.4 ns on
+        // average at a 1 ns step against the exact crossing; the logic gates do the same, logic.rs `crossing`)
+        let cross = |lvl: f64| -> f64 {
+            let p = a.x_prev.get(self.n[0]).copied().unwrap_or(f64::NAN) - a.x_prev.get(self.n[3]).copied().unwrap_or(0.0);
+            if !(p.is_finite()) || p == v || (p >= lvl) == (v >= lvl) {
+                return a.t;
+            }
+            (a.t_prev + (a.t - a.t_prev) * ((lvl - p) / (v - p)).clamp(0.0, 1.0)).min(a.t)
+        };
         match self.th.update(v) {
             Some(true) => {
-                self.b.set(a.t, 0.0, false);
-                self.a.edge.go_delayed(a.t, self.td, vhi);
+                let tc = cross(self.th.hi);
+                self.b.edge.go(tc, 0.0);
+                self.a.edge.go_delayed(a.t, self.td - (a.t - tc), vhi);
                 true
             }
             Some(false) => {
-                self.a.set(a.t, 0.0, false);
-                self.b.edge.go_delayed(a.t, self.td, vhi);
+                let tc = cross(self.th.lo);
+                self.a.edge.go(tc, 0.0);
+                self.b.edge.go_delayed(a.t, self.td - (a.t - tc), vhi);
                 true
             }
             None => false,

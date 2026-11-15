@@ -265,20 +265,25 @@
   ]
  },
  {
-  "id": "gen_t555_noic", "group": "timer555", "priority": "P0", "bug": "D26",
-  "covers": [{"type": "timer555"}],
-  "note": "Bipolar 555 astable at 5 V, RA 1 k, RB 10 k, C 100 nF without an initial condition on the timing capacitor: the engine runs it, ngspice stops at the operating point (D26). Kept failing until the export or the reference finds the operating point",
+  "id": "gen_t555_noic", "group": "timer555", "priority": "P0", "reference": "expect",
+  "covers": [{"type": "timer555", "keys": ["rdis"]}],
+  "note": "Bipolar 555 astable at 5 V, RA 1 k, RB 10 k, C 100 nF without an initial condition on the timing capacitor: the engine starts it from its own operating point (latch reset, capacitor at 0) and it must oscillate at the closed form. Not compared with ngspice: an astable with no ic has no DC state for ngspice, which stops at the operating point (D26, not comparable, not a bug). Closed form with the discharge switch (rdis 10 ohm): t_high = (RA + RB) C ln 2, t_low = (RB + RA || rdis) C ln((2/3 Vcc - v0) / (1/3 Vcc - v0)), v0 = Vcc rdis / (RA + rdis), measured after the first charge from 0 V (1.2 ms)",
+  "vars": {"RA": 1000, "RB": 10000, "C": 1e-7, "RD": 10, "V0": "5*RD/(RA+RD)",
+           "TH": "(RA+RB)*C*log(2)", "TL": "(RB + RA*RD/(RA+RD))*C*log((10/3 - V0)/(5/3 - V0))"},
   "parts": [
    {"id": "VCC", "type": "vdc", "nets": ["VCC", "0"], "p": {"v": 5}},
-   {"id": "U1", "type": "timer555", "nets": ["0", "TH", "OUT", "VCC", "CTRL", "TH", "DIS", "VCC"], "p": {"tpd": 5e-05}},
+   {"id": "U1", "type": "timer555", "nets": ["0", "TH", "OUT", "VCC", "CTRL", "TH", "DIS", "VCC"], "p": {"tpd": 1e-07}},
    {"id": "RA", "type": "res", "nets": ["VCC", "DIS"], "p": {"r": 1000}},
    {"id": "RB", "type": "res", "nets": ["DIS", "TH"], "p": {"r": 10000}},
    {"id": "C1", "type": "cap", "nets": ["TH", "0"], "p": {"c": 1e-07}},
    {"id": "C2", "type": "cap", "nets": ["CTRL", "0"], "p": {"c": 1e-08}},
    {"id": "RL", "type": "res", "nets": ["OUT", "0"], "p": {"r": 10000}}
   ],
-  "analyses": [{"type": "tran", "stop": 0.006, "maxStep": 2e-06}],
-  "tranTol": 0.01
+  "analyses": [{"type": "tran", "stop": 0.006, "maxStep": 2e-07}],
+  "expect": [
+   {"analysis": "tran", "signal": "V(TH)", "measure": "freq", "level": 2.5, "from": 0.0015, "to": 0.006, "value": "1/(TH+TL)", "tol": "1%"},
+   {"analysis": "tran", "signal": "V(OUT)", "measure": "duty", "level": 2.5, "from": 0.0015, "to": 0.006, "value": "TH/(TH+TL)", "tol": "1%"}
+  ]
  },
  {
   "id": "gen_reg_ldo_dropout_sweep", "group": "reg", "priority": "P0",

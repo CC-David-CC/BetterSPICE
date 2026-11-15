@@ -1,5 +1,5 @@
 {
- "note": "Dead-time generator, td 500 ns, on a 100 kHz 50 % square: each output is high for half a period less td, so both duties are 0.5 - td f = 0.45 and they never overlap. Fails W1-05: with the input low the engine starts outB low (ngspice: high, the complement of the input) until the first input edge",
+ "note": "Dead-time generator, td 500 ns, on a 100 kHz 50 % square: each output is high for half a period less td, so both duties are 0.5 - td f = 0.45 and they never overlap. W1-05 (outB starting low, fixed by F3). The 10 ns output edges are resolved at a 0.1 ns step (at 10 ns the pointwise check measured the interpolation of the edges). The edges start at the interpolated input crossing: they started at the accepted point of the event, up to 1 ns late (0.40 ns at a 1 ns step). Exact edge, input crossing 2.55 V at 5.1 ns into its 10 ns ramp, then td and the smoothstep behind 50 ohm into 10 k: outA crosses 2.5 V 1510.1167 ns into the period; the engine gives 1510.1167 ns at 1 ns and 0.1 ns steps, ngspice 1509.972 ns at 1 ns and 1510.115 ns at 0.1 ns",
  "priority": "P1",
  "group": "deadtime",
  "covers": [
@@ -16,19 +16,18 @@
   },
   {
    "type": "tran",
-   "stop": 0.0001,
-   "maxStep": 1e-08
+   "stop": 5e-05,
+   "maxStep": 1e-10
   }
  ],
  "tranTol": 0.01,
- "bug": "W1-05",
  "expect": [
   {
    "analysis": "tran",
    "signal": "V(OA)",
    "measure": "duty",
    "from": 2e-05,
-   "to": 9.9e-05,
+   "to": 4.9e-05,
    "value": 0.45,
    "rel": 0.02,
    "formula": "0.5 - 5e-7*1e5"
@@ -38,7 +37,7 @@
    "signal": "V(OB)",
    "measure": "duty",
    "from": 2e-05,
-   "to": 9.9e-05,
+   "to": 4.9e-05,
    "value": 0.45,
    "rel": 0.02,
    "formula": "0.5 - 5e-7*1e5"

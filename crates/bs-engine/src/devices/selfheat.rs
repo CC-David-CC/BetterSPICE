@@ -237,7 +237,8 @@ impl Device for SelfHeat {
     }
     fn save(&self) -> Vec<f64> {
         let mut v = self.inner.save();
-        v.push(self.tj);
+        // the thermal state of the last accepted point (with Cth it can be up to TJ_TOL ahead of the model's Tj, W1-14)
+        v.push(self.tj_acc);
         v
     }
     fn restore(&mut self, s: &[f64]) {
