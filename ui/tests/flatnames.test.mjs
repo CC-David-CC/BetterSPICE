@@ -1,6 +1,7 @@
 // Names that could read as hierarchy paths ("S1/X", "S1:X", "/X"): the flat document the live engine runs and the
 // hierarchical file the CLI flattens must keep every one of them apart, and agree on every voltage.
-// Run: node --test ui/tests/flatnames.test.mjs   (needs a built bspice: target/release/bspice.exe or $BSPICE_EXE)
+// Run: node --test ui/tests/flatnames.test.mjs   (the engine checks need a built bspice: $BSPICE_BIN, $BSPICE_EXE or
+// target/release/bspice(.exe); without one they skip, the flat-document checks still run)
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -16,7 +17,9 @@ after(() => vite.close());
 const F = await vite.ssrLoadModule('/src/editor/flatten.ts');
 const T = await vite.ssrLoadModule('/src/engine/topology.ts');
 
-const exe = process.env.BSPICE_EXE || [path.join(here, '../../target/release/bspice.exe'), path.join(here, '../../target/release/bspice')].find(p => fs.existsSync(p));
+const exe = [process.env.BSPICE_BIN, process.env.BSPICE_EXE, path.join(here, '../../target/release/bspice.exe'), path.join(here, '../../target/release/bspice')].find(p => p && fs.existsSync(p));
+const noExe = exe ? false : 'no bspice binary (set BSPICE_BIN or build it: cargo build --release -p bs-cli): skipped';
+if (noExe) console.log(noExe);
 const tmp = fs.mkdtempSync(path.join(process.env.BSPICE_TMP || os.tmpdir(), 'flatnames-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const env = { ...process.env, BSPICE_PORT: '1', BSPICE_PSPICE: 'off' };
@@ -64,9 +67,9 @@ if (exe) {
   const h = currents(op(doc(null, { sheets: [sheet('S1', m)] }), 'probe'));
   exeFresh = Math.abs(h['S1/R2'] - 0.0035) < 1e-9;
 }
-const exeTest = (name, fn) => test(name, { skip: exeFresh ? false : 'target/release/bspice predates the hier.rs fix: rebuild it (cargo build --release -p bs-cli)' }, fn);
+const exeTest = (name, fn) => test(name, { skip: noExe || (exeFresh ? false : `${exe} predates the hier.rs fix: rebuild it (cargo build --release -p bs-cli)`) }, fn);
 
-test('exe is there', () => assert.ok(exe, 'build bspice first (cargo build --release -p bs-cli)'));
+test('exe is there', { skip: noExe }, () => assert.ok(exe && fs.statSync(exe).isFile(), `${exe} is not a file`));
 
 test('the flat document keeps a label "S1/X" of module M apart from the net X of its inner module S1 (no engine needed)', () => {
   const c10 = cell('', 0, 10), inner = doc(c10, { labels: [{ name: 'X', at: c10.x }] });

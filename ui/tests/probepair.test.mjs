@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { register } from 'node:module';
 register('./ts-hooks.mjs', import.meta.url);
 const P = await import('../src/engine/probepair.ts');
@@ -130,7 +131,8 @@ test('a new file is a valid old file: kinds stay v and i, and the extra fields a
 });
 
 test('all examples: load and save keep every probe exactly as it was', () => {
-  const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\//, '')), '../../examples');
+  // (fileURLToPath: the URL's path with its leading slash cut was relative on Linux, /root/bs/ui/root/bs/examples)
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../examples');
   let files = 0, probes = 0;
   for (const dir of fs.readdirSync(root)) {
     const dp = path.join(root, dir);

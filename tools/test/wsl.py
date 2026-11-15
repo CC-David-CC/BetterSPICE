@@ -3,12 +3,14 @@
 
   python tools/test/wsl.py setup            import the distro wp5lin from D:/BetterSPICE-temp/wsl/wp5-base.tar (once)
   python tools/test/wsl.py cargo            sync the working tree, cargo test --profile quick (target on the distro's ext4)
-  python tools/test/wsl.py ui               sync the working tree, npm ci if needed, node --test over ui/tests
+  python tools/test/wsl.py ui [tests...]    sync the working tree, npm ci if needed, node --test over ui/tests (or the
+                                            named ones, e.g. tests/axis-digits.test.mjs)
   python tools/test/wsl.py destroy          unregister wp5lin (only that name)
 Never touches any other distro: the name is fixed here and every wsl call names it with -d. Set BS_WSL_DISTRO only for another
-throwaway distro made for this suite. The cargo and node output is printed as it comes, run_tier.py counts it.
+throwaway distro made for this suite. BS_WSL_SRC (default /root/bs) is the checkout inside it: another folder lets a
+second run go beside a lane that is running there. The cargo and node output is printed as it comes, run_tier.py counts it.
 """
-import os, subprocess, sys
+import os, shlex, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -16,7 +18,8 @@ DISTRO = os.environ.get('BS_WSL_DISTRO', 'wp5lin')
 FORBIDDEN = {'TokU', 'TokA', 'P2U', 'P2A', 'P2N', 'P2I', 'Ubuntu-24.04'}
 TAR = os.environ.get('BS_WSL_TAR', 'D:/BetterSPICE-temp/wsl/wp5-base.tar')
 DISK = os.environ.get('BS_WSL_DIR', 'D:/BetterSPICE-temp/wsl/wp5')
-SRC = '/root/bs'
+SRC = os.environ.get('BS_WSL_SRC', '/root/bs')
+assert SRC.startswith('/root/') and ' ' not in SRC and SRC.rstrip('/') != '/root', 'BS_WSL_SRC must be a folder under /root'
 PATHADD = '/opt/node22/bin'  # node 22 ships in the base image
 
 
@@ -72,8 +75,9 @@ def main():
     if cmd == 'cargo':
         return wsl(['bash', '-lc', f'export PATH={PATHADD}:$PATH; cd {SRC} && export CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=/root/target && cargo test --profile quick --workspace --exclude betterspice --lib --bins --tests --no-fail-fast -- --nocapture 2>&1']).returncode
     if cmd == 'ui':
-        return wsl(['bash', '-lc', f'export PATH={PATHADD}:$PATH; cd {SRC}/ui && ([ -d node_modules ] || cp -a /root/src/ui/node_modules . 2>/dev/null || npm ci --no-audit --no-fund >/tmp/npm.log 2>&1 || {{ tail -20 /tmp/npm.log; exit 3; }}) && '
-                    f'BSPICE_BIN= node --test --test-concurrency=4 tests/*.test.mjs 2>&1']).returncode
+        tests = ' '.join(shlex.quote(t) for t in sys.argv[2:]) or 'tests/*.test.mjs'
+        return wsl(['bash', '-lc', f'export PATH={PATHADD}:$PATH; cd {SRC}/ui && ([ -d node_modules ] || cp -a /root/src/ui/node_modules . 2>/dev/null || cp -a /root/bs/ui/node_modules . 2>/dev/null || npm ci --no-audit --no-fund >/tmp/npm.log 2>&1 || {{ tail -20 /tmp/npm.log; exit 3; }}) && '
+                    f'BSPICE_BIN= node --test --test-concurrency=4 {tests} 2>&1']).returncode
     print('usage: wsl.py setup | cargo | ui | destroy')
     return 2
 
