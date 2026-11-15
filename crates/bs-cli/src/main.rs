@@ -678,7 +678,17 @@ fn cmd_verify(args: &Args) -> ExitCode {
         }
         bs_verify::set_grid_ngspice(g == "ngspice");
     }
-    let files = if all && p.is_dir() { bs_verify::collect_all(p) } else { bs_verify::collect(p) };
+    let files = if all && p.is_dir() {
+        // a sheet another circuit of the folder uses is verified through its parent, as in the run without --all
+        // (suite.rs Orphan::ChildSheet): on its own it is a fragment, often with no source and floating nets
+        let child: Vec<PathBuf> = bs_verify::suite::sidecar_less(p).into_iter().filter(|(_, k)| *k == bs_verify::suite::Orphan::ChildSheet).map(|(f, _)| f).collect();
+        if !child.is_empty() {
+            eprintln!("{} child sheet(s) verified through their parent circuit: {}", child.len(), child.iter().map(|f| f.display().to_string()).collect::<Vec<_>>().join(", "));
+        }
+        bs_verify::collect_all(p).into_iter().filter(|f| !child.contains(f)).collect()
+    } else {
+        bs_verify::collect(p)
+    };
     if files.is_empty() {
         print_diags(Some(target), &[DiagJson::error("E_FILE", format!("No .bsc file with a .verify.json sidecar found in {target}."), "Add <name>.verify.json next to each circuit (see docs/VERIFICATION.md).")]);
         return ExitCode::from(1);
@@ -899,8 +909,16 @@ fn cmd_verify_approx(args: &Args) -> ExitCode {
     let results = bs_verify::approx::run_all(lib.as_deref());
     print!("{}", bs_verify::approx::text_table(&results));
     println!();
-    for (d, w, ok, n) in bs_verify::approx::by_device(&results) {
-        println!("{d}: approximate ±{} % ({ok} / {n} fixtures measured)", bs_verify::approx::pct(w));
+    for l in bs_verify::approx::device_lines(&results) {
+        println!("{l}");
+    }
+    // D20: a fixture that could not run is a SKIP (its reference is not on this PC) or a FAIL, never a pass
+    let count = |k: &str| results.iter().filter(|r| bs_verify::approx::outcome(r).0 == k).count();
+    let (measured, skipped, failed) = (count("measured"), count("skip"), count("fail"));
+    println!();
+    println!("{measured} / {} fixtures measured, {skipped} skipped (reference not on this PC), {failed} failed", results.len());
+    if measured == 0 {
+        println!("FAIL: no fixture was measured");
     }
     if let Some(j) = args.opt(&["json"]) {
         if let Err(e) = std::fs::write(j, serde_json::to_string_pretty(&results).unwrap_or_default()) {
@@ -908,6 +926,9 @@ fn cmd_verify_approx(args: &Args) -> ExitCode {
             return ExitCode::from(1);
         }
         eprintln!("wrote {j}");
+    }
+    if failed > 0 || measured == 0 {
+        return ExitCode::from(1);
     }
     ExitCode::SUCCESS
 }

@@ -338,10 +338,13 @@ fn bsc(parts: &[(&str, &str, &[&str], &str)]) -> String {
 pub fn run_fixture(lib: Option<&Path>, f: &Fixture) -> ApproxResult {
     let mut r = ApproxResult { name: f.name.into(), device: f.device.into(), note: f.note.into(), ..Default::default() };
     let loaded = match f.file {
-        Some(rel) => {
-            let path = crate::repo_root().map(|r| r.join(rel)).unwrap_or_else(|| std::path::PathBuf::from(rel));
-            bs_engine::load_path(&path)
-        }
+        Some(rel) => match fixture_file(rel) {
+            Ok(path) => bs_engine::load_path(&path),
+            Err(e) => {
+                r.error = Some(format!("fixture does not load: {e}"));
+                return r;
+            }
+        },
         None => bs_engine::load(&bsc(f.parts)),
     };
     let c = match loaded {
@@ -1183,6 +1186,49 @@ pub fn fixtures() -> Vec<Fixture> {
     ]
 }
 
+/// Where a fixture's example file is (D20): in the repo (found from the working folder or from bspice), else in the
+/// examples folder installed next to bspice, never relative to whatever folder the command runs in.
+pub fn fixture_file(rel: &str) -> Result<std::path::PathBuf, String> {
+    let mut roots: Vec<std::path::PathBuf> = crate::repo_root().into_iter().collect();
+    if let Ok(e) = std::env::current_exe() {
+        roots.extend(e.ancestors().skip(1).map(|p| p.to_path_buf()));
+    }
+    roots.iter().map(|r| r.join(rel)).find(|p| p.is_file()).ok_or_else(|| {
+        format!("{rel} is not in the BetterSPICE repo or in the examples installed next to bspice (looked from the working folder and from {})", std::env::current_exe().map(|e| e.display().to_string()).unwrap_or_else(|_| "bspice".into()))
+    })
+}
+
+/// How one fixture ended (D20): measured, skipped (the reference is not on this PC) or failed, with the reason.
+pub fn outcome(r: &ApproxResult) -> (&'static str, String) {
+    let reason = r.error.clone().or_else(|| r.metrics.iter().find_map(|m| m.error.as_ref().map(|e| format!("{}: {e}", m.label))));
+    match reason {
+        None => ("measured", String::new()),
+        Some(e) if e.contains("KiCad-Spice-Library not found") => ("skip", e),
+        Some(e) => ("fail", e),
+    }
+}
+
+/// One line per device type for the text summary (D20): "approximate ±x %" only where a fixture was measured, else a
+/// SKIP or FAIL that says why, never a percentage of nothing.
+pub fn device_lines(rs: &[ApproxResult]) -> Vec<String> {
+    by_device(rs)
+        .into_iter()
+        .map(|(d, w, ok, n)| {
+            let of: Vec<&ApproxResult> = rs.iter().filter(|r| r.device == d).collect();
+            let fail = of.iter().map(|r| outcome(r)).find(|o| o.0 == "fail");
+            let skip = of.iter().map(|r| outcome(r)).find(|o| o.0 == "skip");
+            match (ok, fail, skip) {
+                (0, Some((_, why)), _) => format!("{d}: FAIL, not measured (0 / {n} fixtures): {why}"),
+                (0, None, Some((_, why))) => format!("{d}: SKIP, not measured (0 / {n} fixtures): {why}"),
+                (0, None, None) => format!("{d}: FAIL, not measured (0 / {n} fixtures)"),
+                (_, Some((_, why)), _) => format!("{d}: approximate ±{} % ({ok} / {n} fixtures measured), FAIL on the rest: {why}", pct(w)),
+                (_, None, Some((_, why))) => format!("{d}: approximate ±{} % ({ok} / {n} fixtures measured), the rest SKIP: {why}", pct(w)),
+                _ => format!("{d}: approximate ±{} % ({ok} / {n} fixtures measured)", pct(w)),
+            }
+        })
+        .collect()
+}
+
 pub fn run_all(lib: Option<&Path>) -> Vec<ApproxResult> {
     fixtures().iter().map(|f| run_fixture(lib, f)).collect()
 }
@@ -1242,5 +1288,44 @@ pub fn pct(v: f64) -> String {
         format!("{v:.1}")
     } else {
         format!("{v:.0}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn res(device: &str, error: Option<&str>) -> ApproxResult {
+        let metrics = if error.is_none() { vec![MetricResult { label: "m".into(), err_pct: 1.5, ..Default::default() }] } else { vec![] };
+        ApproxResult { name: "f".into(), device: device.into(), error: error.map(String::from), worst_pct: if error.is_none() { 1.5 } else { 0.0 }, metrics, ..Default::default() }
+    }
+
+    /// D20: nothing measured is a SKIP or a FAIL with its reason, never "±0.00 % (0 / N measured)".
+    #[test]
+    fn unmeasured_devices_say_skip_or_fail_and_why() {
+        let rs = vec![
+            res("opamp", Some("reference: KiCad-Spice-Library not found")),
+            res("pwmctl:llc", Some("fixture does not load: examples/x.bsc is not in the BetterSPICE repo")),
+            res("ntc", None),
+            res("vref", None),
+            res("vref", Some("reference: KiCad-Spice-Library not found")),
+        ];
+        let l = device_lines(&rs);
+        assert!(l.contains(&"opamp: SKIP, not measured (0 / 1 fixtures): reference: KiCad-Spice-Library not found".to_string()), "{l:?}");
+        assert!(l.iter().any(|x| x.starts_with("pwmctl:llc: FAIL, not measured (0 / 1 fixtures): fixture does not load")), "{l:?}");
+        assert!(l.contains(&"ntc: approximate ±1.5 % (1 / 1 fixtures measured)".to_string()), "{l:?}");
+        assert!(l.iter().any(|x| x.starts_with("vref: approximate ±1.5 % (1 / 2 fixtures measured), the rest SKIP")), "{l:?}");
+        assert!(l.iter().all(|x| !x.contains("0.00 %")), "{l:?}");
+        assert_eq!(outcome(&rs[2]).0, "measured");
+    }
+
+    /// D20: a fixture file that is nowhere says where it looked instead of an OS error for a relative path.
+    #[test]
+    fn a_missing_example_fixture_names_the_file_and_where_it_looked() {
+        let e = fixture_file("examples/no/such-file.bsc").unwrap_err();
+        assert!(e.contains("examples/no/such-file.bsc") && e.contains("not in the BetterSPICE repo"), "{e}");
+        if let Some(root) = crate::repo_root() {
+            assert_eq!(fixture_file("examples/power-management/tl494-buck-12v-to-5v.bsc").unwrap(), root.join("examples/power-management/tl494-buck-12v-to-5v.bsc"));
+        }
     }
 }
