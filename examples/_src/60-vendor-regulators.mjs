@@ -171,7 +171,7 @@ acChecks['sync-buck-lm5116-48v-5v-loop-measured'] = (A) => {
 
 
 checks['dcm-boost-pfc-uc3843-230vac-400v'] = (R, doc) => {
-  const T = R.time, tEnd = T[T.length - 1], t0 = tEnd - 20e-3, t1 = tEnd;       // the last two 50 Hz cycles
+  const T = R.time, tEnd = T[T.length - 1], t0 = tEnd - 20e-3, t1 = tEnd;       // the last 50 Hz cycle (20 ms)
   const src = doc.parts.find(p => p.id === 'VAC').p, vac = Float64Array.from(T, (t) => src.amp * Math.sin(2 * Math.PI * src.freq * t));
   const iin = Float64Array.from(R.get('I(VAC)'), (x) => -x);
   const m = pf(R, vac, iin, src.freq, t0, t1), vo = stat(R, arr(R, 'OUT'), t0, t1), pout = stat(R, mul(arr(R, 'OUT'), arr(R, 'OUT')), t0, t1).mean / 1500;
