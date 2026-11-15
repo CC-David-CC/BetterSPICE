@@ -309,6 +309,11 @@ pub struct Headless {
     pub no_save: bool,
     /// Opened with `purpose: "scratch"`: a quick run nobody sees, so the drawing gate (drawing.rs) leaves it alone.
     pub scratch: bool,
+    /// The file text this session last read or wrote, with its path. An edit is saved only while the file still holds
+    /// it: two `bspice mcp` sessions on one file each saved their own copy, and the second silently removed the first
+    /// one's edits although both had answered "applied" (HO5; `bspice app --file` takes a lock, D02, a session holds its
+    /// document between calls, so a lock alone cannot help).
+    pub disk: std::cell::RefCell<Option<(PathBuf, String)>>,
 }
 
 /// The last `simulate` result of a headless session: `v` is the result object with each long number column (the time
@@ -465,7 +470,17 @@ impl Headless {
             return Ok(None);
         }
         let text = serde_json::to_string_pretty(d).map_err(|e| tool_err(format!("Cannot serialise the circuit: {e}.")))?;
+        if let Some((dp, was)) = self.disk.borrow().as_ref() {
+            // a file that is gone or unreadable now is written as before; one with other contents is someone else's save
+            if dp == p && crate::fsx::read_text(p).is_ok_and(|now| now != *was) {
+                return Err(tool_err(format!(
+                    "{} was changed on disk by another program or agent after this session read it, so this edit was not saved (saving would have removed their changes). Call open_circuit on the file again, then repeat the edit.",
+                    p.display()
+                )));
+            }
+        }
         crate::fsx::write_text(p, &text).map_err(tool_err)?;
+        *self.disk.borrow_mut() = Some((p.clone(), text));
         Ok(Some(p.to_string_lossy().to_string()))
     }
 
@@ -499,9 +514,11 @@ impl Headless {
         let s = |k: &str| a.get(k).and_then(|v| v.as_str()).map(|s| s.to_string());
         match name {
             "open_circuit" => {
+                let mut read = None;
                 let (mut doc, path) = if let Some(p) = s("path") {
                     let text = crate::fsx::read_text(std::path::Path::new(&p)).map_err(|e| tool_err(format!("{e} Pass an absolute path or one relative to {}.", std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_default())))?;
                     let v: Value = serde_json::from_str(&text).map_err(|e| tool_err(format!("{p} is not valid JSON: {e}.")))?;
+                    read = Some((PathBuf::from(&p), text));
                     (v, Some(PathBuf::from(p)))
                 } else if let Some(j) = a.get("json") {
                     let v = if let Some(t) = j.as_str() { serde_json::from_str(t).map_err(|e| tool_err(format!("`json` is not valid JSON: {e}.")))? } else { j.clone() };
@@ -514,6 +531,7 @@ impl Headless {
                 self.path = path;
                 self.last = None;
                 self.no_save = false;
+                *self.disk.borrow_mut() = read;
                 Ok(json!({"opened": self.path.as_ref().map(|p| p.to_string_lossy().to_string()), "circuit": crate::doc::summary(self.doc.as_ref().unwrap()), "mode": "headless"}))
             }
             "get_circuit" => {
@@ -572,7 +590,33 @@ impl Headless {
                     // the D03 memory limit on ngspice's transient too (bs_ngspice::budget): stopped once its projected
                     // size passes the limit, E_MEMORY
                     let budget = crate::sim::budget::ngspice_budget(a, crate::sim::budget::MCP_FACTOR).map_err(diags_err)?;
-                    match bs_ngspice::budget::with(budget, || accurate_simulate(&d, &analysis, a, &base)) {
+                    // `timeout` on the ngspice run too (HO4): the run is cancelled when it is up, and says why
+                    let timeout = crate::sim::budget::timeout_secs(a).map_err(diags_err)?;
+                    let fired = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+                    let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+                    if let Some(secs) = timeout {
+                        let fired = fired.clone();
+                        std::thread::spawn(move || {
+                            if let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = done_rx.recv_timeout(std::time::Duration::from_secs_f64(secs)) {
+                                fired.store(true, std::sync::atomic::Ordering::SeqCst);
+                                bs_ngspice::cancel();
+                            }
+                        });
+                    }
+                    let run = bs_ngspice::scoped(None, || bs_ngspice::budget::with(budget, || accurate_simulate(&d, &analysis, a, &base)));
+                    drop(done_tx);
+                    let run = match run {
+                        Err(_) if fired.load(std::sync::atomic::Ordering::SeqCst) => {
+                            let secs = timeout.unwrap_or(0.0);
+                            return Err(hub::RpcError {
+                                code: -32010,
+                                message: format!("The ngspice run (vendor models) was stopped after {} (timeout).", bs_engine::diag::eng(secs, "s")),
+                                data: Some(json!({"diags": [{"code": "E_TIMEOUT", "severity": "Error", "message": format!("The ngspice run (vendor models) was stopped after {} (timeout).", bs_engine::diag::eng(secs, "s")), "fix": "Give it a larger timeout, raise the maximum step or shorten the stop time."}]})),
+                            });
+                        }
+                        r => r,
+                    };
+                    match run {
                         Ok(r) => r,
                         // Cadence-encrypted models and no PSpice here: the built-in engine with the parts' fitted
                         // models, the reason kept as a warning (as the app's Simulate does)
@@ -2184,6 +2228,36 @@ mod platform_tests {
         h.call("add_part", &json!({"type": "res", "at": [30, 0]})).unwrap();
         assert!(std::fs::read_to_string(&copy).unwrap().contains("\"R3\""), "after save_circuit(path) edits are saved again");
         assert_eq!(std::fs::read_to_string(&ex).unwrap(), original);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// HO5: two sessions (two `bspice mcp` processes) edit one file. Before, both answered "applied" and the second save
+    /// removed the first one's part. Now the second edit is refused and names the cause, the file keeps the first part,
+    /// and after open_circuit again the second session's edit goes in beside it.
+    #[test]
+    fn a_session_never_saves_over_a_file_another_session_changed() {
+        let dir = std::env::temp_dir().join(format!("bs-two-sessions-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("t.bsc");
+        std::fs::write(&f, "\u{feff}{\"bsc\":1,\"name\":\"t\",\"parts\":[],\"wires\":[],\"labels\":[],\"probes\":[]}").unwrap();
+        let open = json!({"path": f.to_string_lossy()});
+        let (mut a, mut b) = (Headless::default(), Headless::default());
+        a.call("open_circuit", &open).unwrap();
+        b.call("open_circuit", &open).unwrap();
+        let add = |id: &str, x: i64| json!({"ops": [{"op": "add", "part": {"type": "res", "id": id, "pins": [[x, 0], [x, 4]]}}]});
+        a.call("apply", &add("RA", 0)).unwrap();
+        // a's own next edit is not a conflict (it wrote the file itself; the BOM of the first read does not count either)
+        a.call("apply", &add("RC", 20)).unwrap();
+        let e = b.call("apply", &add("RB", 10)).err().expect("b's copy is stale");
+        assert!(e.message.contains("changed on disk") && e.message.contains("open_circuit"), "{}", e.message);
+        let ids = |p: &std::path::Path| -> Vec<String> {
+            let v: Value = serde_json::from_str(&crate::fsx::read_text(p).unwrap()).unwrap();
+            v["parts"].as_array().unwrap().iter().map(|x| x["id"].as_str().unwrap().to_string()).collect()
+        };
+        assert_eq!(ids(&f), ["RA", "RC"]);
+        b.call("open_circuit", &open).unwrap();
+        b.call("apply", &add("RB", 10)).unwrap();
+        assert_eq!(ids(&f), ["RA", "RC", "RB"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

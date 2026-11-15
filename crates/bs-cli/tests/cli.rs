@@ -937,3 +937,30 @@ fn export_spice_names_every_place_it_looked_for_a_missing_vendor_model() {
     assert!(all.contains("E_MODEL") && all.contains("nowhere/nope1.sub") && all.contains("Looked in") && all.contains("BSPICE_MODELS") && all.contains("The verification library lookup did not find it either"), "{all}");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// HO6: an output path that is the circuit itself (a typo, `-o` on the input) replaced the circuit with the netlist or
+/// the result and said "wrote". It is refused, the circuit stays as it was, and a path with spaces and non-ASCII
+/// letters is the same file however it is written.
+#[test]
+fn an_output_that_is_the_circuit_itself_is_refused() {
+    let d = scratch("same out é ω");
+    let f = d.join("Grüße ω.bsc");
+    let original = std::fs::read(fixture("rc.bsc")).unwrap();
+    std::fs::write(&f, &original).unwrap();
+    let p = f.to_string_lossy().to_string();
+    let other = d.join(".").join("Grüße ω.bsc").to_string_lossy().to_string();
+    for args in [
+        vec!["export-spice", p.as_str(), "-o", p.as_str()],
+        vec!["tran", p.as_str(), "--stop", "1m", "--out", other.as_str()],
+        vec!["render", p.as_str(), "--png", p.as_str()],
+        vec!["report", p.as_str(), "--html", other.as_str()],
+    ] {
+        let (code, out, err) = run(&args);
+        assert_eq!(code, Some(1), "{args:?}: {out} {err}");
+        assert!(out.contains("is the circuit file itself") || err.contains("is the circuit file itself"), "{args:?}: {out} {err}");
+        assert_eq!(std::fs::read(&f).unwrap(), original, "{args:?} changed the circuit");
+    }
+    // another output file is written as before
+    let net = d.join("net.cir").to_string_lossy().to_string();
+    assert_eq!(run(&["export-spice", p.as_str(), "-o", net.as_str()]).0, Some(0));
+}

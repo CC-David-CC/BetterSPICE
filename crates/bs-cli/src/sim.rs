@@ -674,6 +674,22 @@ mod beta_f1 {
         assert!(e[0].message.contains("NOPE"), "{e:?}");
     }
 
+    /// HO4: a timeout that is not a positive number of seconds is an E_PARAM (it was taken as no limit at all).
+    #[test]
+    fn a_timeout_that_is_not_a_positive_number_of_seconds_is_refused() {
+        use super::budget::timeout_secs;
+        assert_eq!(timeout_secs(&json!({})).unwrap(), None);
+        assert_eq!(timeout_secs(&json!({"timeout": 30})).unwrap(), Some(30.0));
+        assert_eq!(timeout_secs(&json!({"timeout": "2s"})).unwrap(), Some(2.0));
+        for bad in [json!(-1), json!("-1"), json!("nan"), json!("inf"), json!(0), json!(true)] {
+            let e = timeout_secs(&json!({"timeout": bad.clone()})).err().unwrap_or_else(|| panic!("{bad} accepted"));
+            assert_eq!(e[0].code, "E_PARAM", "{bad}");
+        }
+        // and the run refuses it before it starts
+        let e = super::budget::budgeted(11.0, || super::simulate(RC, "tran", &json!({"stop": "1m", "maxStep": "10u", "timeout": "-1"}))).unwrap_err();
+        assert!(e.iter().any(|x| x.code == "E_PARAM" && x.message.contains("timeout")), "{e:?}");
+    }
+
     /// D03: --timeout stops a run that goes on too long and says so.
     #[test]
     fn a_transient_past_its_timeout_is_stopped_with_the_reason() {
@@ -876,6 +892,22 @@ pub mod budget {
         })
     }
 
+    /// `timeout` (`--timeout 30`, seconds; MCP `timeout`): None when not given. A value that is not a positive number of
+    /// seconds is an E_PARAM, as `--max-memory`: `--timeout -1`, `nan` or `inf` were taken as no limit at all (HO4).
+    pub fn timeout_secs(params: &Value) -> Result<Option<f64>, Vec<DiagJson>> {
+        let t = match params.get("timeout") {
+            None | Some(Value::Null) => return Ok(None),
+            Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+            Some(Value::String(s)) => super::parse_si(s.trim().trim_end_matches('s')).unwrap_or(f64::NAN),
+            Some(_) => f64::NAN,
+        };
+        if t > 0.0 && t.is_finite() {
+            Ok(Some(t))
+        } else {
+            Err(vec![DiagJson::error("E_PARAM", "timeout must be a positive number of seconds.", "Use for example --timeout 30 (seconds). Leave it out for no limit.")])
+        }
+    }
+
     fn advice(limit_from: &str) -> String {
         let raise = if limit_from == "--max-memory" { "a larger --max-memory" } else { "--max-memory to change the limit (for example --max-memory 16G)" };
         format!(
@@ -887,6 +919,7 @@ pub mod budget {
     /// while it runs, so the run is stopped as soon as its projected size passes the limit (bs_ngspice::budget,
     /// E_MEMORY). `factor`: this path's bytes per byte of result, as for the built-in engine.
     pub fn ngspice_budget(params: &Value, factor: f64) -> Result<bs_ngspice::budget::Budget, Vec<DiagJson>> {
+        timeout_secs(params)?;
         let (limit, from) = limit(params)?;
         let raise = if from == "--max-memory" { "a larger --max-memory" } else { "--max-memory to change the limit (for example --max-memory 16G)" };
         let advice = format!(
@@ -933,6 +966,7 @@ pub mod budget {
     /// path's factor.
     pub fn check_tran(c: &bs_engine::Circuit, stop: f64, max_step: f64, keep: Option<&[bool]>, params: &Value, auto: Option<&str>) -> Result<(), Vec<DiagJson>> {
         let factor = FACTOR.with(|f| f.get());
+        timeout_secs(params)?;
         let (limit, from) = limit(params)?;
         let series = keep.map(|k| k.iter().filter(|b| **b).count()).unwrap_or_else(|| bs_engine::analysis::series_names(c).len());
         let result_of = |floor: f64| ((stop / floor).ceil() * 1.05 + 1024.0) * (series + 1) as f64 * 8.0;
@@ -971,12 +1005,7 @@ pub mod budget {
     /// or after `timeout` seconds when one is given, and the error says why.
     pub fn watch<T>(params: &Value, f: impl FnOnce() -> Result<T, Vec<bs_engine::Diag>>) -> Result<T, Vec<bs_engine::Diag>> {
         let (limit, from) = limit(params).unwrap_or((f64::INFINITY, ""));
-        let timeout = match params.get("timeout") {
-            Some(Value::Number(n)) => n.as_f64(),
-            Some(Value::String(s)) => super::parse_si(s.trim().trim_end_matches('s')),
-            _ => None,
-        }
-        .filter(|t| *t > 0.0 && t.is_finite());
+        let timeout = timeout_secs(params).ok().flatten();
         let t0 = std::time::Instant::now();
         let mut last = t0;
         let from = from.to_string();

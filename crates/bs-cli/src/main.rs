@@ -429,7 +429,29 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
                 return ExitCode::from(1);
             }
         };
-        return match bs_ngspice::budget::with(budget, || bs_cli::mcp::accurate_simulate(&text, cmd, &params, &base)) {
+        // --timeout on an ngspice run too (HO4: only the built-in engine's watchdog read it, so a vendor-model transient
+        // ran on past it). ngspice does not look at a stop flag while it solves an operating point, so the watchdog ends
+        // the process, as `bspice ngspice --timeout` does (D34)
+        let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+        if let Ok(Some(secs)) = bs_cli::sim::budget::timeout_secs(&params) {
+            let shown = file.to_string();
+            std::thread::spawn(move || {
+                if let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = done_rx.recv_timeout(std::time::Duration::from_secs_f64(secs)) {
+                    print_diags(
+                        Some(shown.as_str()),
+                        &[DiagJson::error(
+                            "E_TIMEOUT",
+                            format!("The ngspice run (vendor models) was stopped after {} (--timeout).", bs_engine::diag::eng(secs, "s")),
+                            "Give it longer with a larger --timeout, raise the maximum step (--max-step) or shorten the stop time (--stop).",
+                        )],
+                    );
+                    std::process::exit(1);
+                }
+            });
+        }
+        let result = bs_ngspice::budget::with(budget, || bs_cli::mcp::accurate_simulate(&text, cmd, &params, &base));
+        drop(done_tx);
+        return match result {
             Ok(v) => {
                 for d in v.get("diags").and_then(|d| d.as_array()).into_iter().flatten() {
                     eprintln!("{d}");
@@ -472,12 +494,29 @@ fn to_csv(v: &Value) -> Option<String> {
     bs_cli::textout::csv_parts(v).map(|p| p.concat())
 }
 
+/// HO6: an output path that is the input circuit itself (`export-spice x.bsc -o x.bsc`, `tran x.bsc --out x.bsc`): the
+/// circuit was overwritten by the netlist or the result without a word. Some(exit) when refused.
+fn refuse_overwrite(src: &str, out: &str) -> Option<ExitCode> {
+    let (Ok(a), Ok(b)) = (std::fs::canonicalize(src), std::fs::canonicalize(out)) else { return None };
+    if a != b {
+        return None;
+    }
+    print_diags(
+        Some(src),
+        &[DiagJson::error("E_FILE", format!("The output {out} is the circuit file itself, so it was not written (it would replace the circuit)."), "Choose another output file name.")],
+    );
+    Some(ExitCode::from(1))
+}
+
 fn write_result(v: &Value, out: Option<&str>, src: &str) -> ExitCode {
     let (fmt, path) = match out {
         None | Some("json") => ("json", None),
         Some("csv") => ("csv", None),
         Some(p) => (if p.to_ascii_lowercase().ends_with(".csv") { "csv" } else { "json" }, Some(p)),
     };
+    if let Some(e) = path.and_then(|p| refuse_overwrite(src, p)) {
+        return e;
+    }
     // the text is formatted in pieces on the Threads setting's cores (bs_cli::textout), then written in order
     let parts = if fmt == "csv" {
         match bs_cli::textout::csv_parts(v) {
@@ -552,6 +591,9 @@ fn cmd_render(args: &Args) -> ExitCode {
         },
     };
     let opt = bs_cli::render::RenderOptions { scale: scale as f32, ..Default::default() };
+    if let Some(e) = refuse_overwrite(file, png) {
+        return e;
+    }
     match bs_cli::render::render_png(&doc, &opt).and_then(|b| std::fs::write(png, b).map_err(|e| format!("Cannot write {png}: {e}."))) {
         Ok(()) => {
             eprintln!("wrote {png}");
@@ -573,6 +615,7 @@ fn cmd_export_spice(args: &Args) -> ExitCode {
     let _ = &text;
     match bs_cli::sim::export_spice_path(Path::new(file)) {
         Ok(net) => match args.opt(&["o", "out"]) {
+            Some(p) if refuse_overwrite(file, p).is_some() => ExitCode::from(1),
             Some(p) => match std::fs::write(p, net) {
                 Ok(()) => {
                     eprintln!("wrote {p}");
@@ -905,6 +948,9 @@ fn cmd_report(args: &Args) -> ExitCode {
         Err(m) => return usage_err(&m),
     };
     opts.schematic_svg = schematic_svg;
+    if let Some(e) = refuse_overwrite(file, &out) {
+        return e;
+    }
     match bs_cli::report::generate_path(&text, Path::new(file), &opts) {
         Ok(page) => match std::fs::write(&out, page) {
             Ok(()) => {
