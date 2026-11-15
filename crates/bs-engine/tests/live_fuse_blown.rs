@@ -16,7 +16,8 @@ fn va(l: &Live) -> f64 {
 fn an_edit_of_another_key_keeps_a_blown_fuse_open() {
     for p in [r#"{"irated":1}"#, r#"{"irated":1,"blown":0}"#] {
         let mut l = Live::new(&circ(p)).unwrap();
-        l.advance(0.05, 1e9);
+        // closed and cold at the operating point (DEVICES_EXT A8, beta D28), melted after about 51 ms at 4.5 A
+        l.advance(0.1, 1e9);
         assert!(va(&l) > 4.99, "{p}: blown {}", va(&l));
         l.set_param("X1", "t_amb", 30.0).unwrap();
         l.advance(1e-3, 1e9);

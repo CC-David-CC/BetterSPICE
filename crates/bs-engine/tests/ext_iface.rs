@@ -67,8 +67,8 @@ fn rs485_driver_and_receiver() {
         ];
         let op = op_of(&parts, &[]);
         let vd = v(&op, "a") - v(&op, "b");
-        // 2 V behind 2 x 25 ohm into 54 ohm (bias network 12 k is negligible)
-        let want = if di > 2.5 { 1.0 } else { -1.0 } * 2.0 * 54.0 / 104.0;
+        // vod 2 V into 54 ohm (DEVICES_EXT B9, beta W1-18; the bias network 12 k is negligible)
+        let want = if di > 2.5 { 1.0 } else { -1.0 } * 2.0;
         assert!(close(vd, want, 3e-3), "{vd} {want}");
         assert_eq!(v(&op, "ro") > 2.5, want_ro);
     }
@@ -88,7 +88,8 @@ fn can_dominant_recessive() {
         let op = op_of(&parts, &[]);
         let vd = v(&op, "canh") - v(&op, "canl");
         if dom {
-            assert!(close(vd, 2.0 * 60.0 / 110.0, 1e-2), "{vd}");
+            // v_dom 2 V into the 60 ohm of a terminated bus (DEVICES_EXT B9, ISO 11898-2 1.5 to 3 V; beta W1-16)
+            assert!(close(vd, 2.0, 1e-2), "{vd}");
         } else {
             assert!(vd.abs() < 1e-3 && close(v(&op, "canh"), 2.5, 1e-3), "{vd}");
         }

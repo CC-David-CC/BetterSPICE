@@ -1,6 +1,6 @@
 //! Datasheet figures that set model parameters (BetterSPICE 0.6.1): a part gives what its datasheet states and the model
 //! parameters that are not given are solved from it. A part that gives none of the figures is untouched (nothing in
-//! `Pr::new` changes for it), and a parameter the part gives itself always wins over a solved one.
+//! `Pr::new` changes for it), and a parameter the part gives itself always wins over a solved one (but KP or RD against a typed `rdson`).
 //!
 //! * `led`: `vf` (V) at `if_test` (A, 20 mA) sets IS (with N and RS, given or the colour defaults) so the diode passes that
 //!   point; an `iv` curve ([[V, I]] in SI units, at least two points above 0 A) sets IS and N by a least-squares line
@@ -11,7 +11,8 @@
 //!   NR is 30 unless given: a small NR would put ISR exp(Vf / (NR Vt)) into the forward current (about 26 Ir at 0.7 V with 30,
 //!   against a few thousand with the default 2). ISR given wins.
 //! * `nmos`, `pmos`: `rdson` (ohm) at `vgs_rds` (V, 10) sets KP so the channel plus RD and RS gives that resistance at a
-//!   small drain voltage; `rdson2` at `vgs_rds2` (V, 4.5) as well sets VTO when it is not given.
+//!   small drain voltage; with KP given (a placed part carries its preset's) RD takes what the channel leaves of Rds(on),
+//!   or KP is solved when the channel alone is more; `rdson2` at `vgs_rds2` (V, 4.5) as well sets VTO when it is not given.
 
 use super::{Pr, KOQ, REFTEMP};
 use crate::circuit::Part;
@@ -127,9 +128,6 @@ fn diode(_p: &Part, pr: &mut Pr) {
 
 fn mosfet(p: &Part, pr: &mut Pr) {
     let Some(r1) = pr.get(&["rdson"]).filter(|r| *r > 0.0) else { return };
-    if pr.get(&["kp"]).is_some() {
-        return;
-    }
     let vdmos = super::is_vdmos(p);
     let (rd, rs) = (pr.or(&["rd"], 0.0), pr.or(&["rs"], 0.0));
     let pmos = p.kind == "pmos";
@@ -153,12 +151,27 @@ fn mosfet(p: &Part, pr: &mut Pr) {
     if vgst <= 0.0 {
         return;
     }
-    let m = pr.or(&["mult", "m"], 1.0);
+    // the multiplier: `mult` (or `m` on levels 1 to 3; on the VDMOS `m` is the body diode's grading coefficient, which the
+    // power presets carry: 0.5 halved the solved Rds(on))
+    let m = if vdmos { pr.or(&["mult"], 1.0) } else { pr.or(&["mult", "m"], 1.0) };
     // small-signal triode conductance beta vgst / (1 + theta vgst) (theta: VDMOS and level 3), beta = kp m W / L (levels 1 to 3)
     let theta = if vdmos || pr.or(&["level"], 1.0) == 3.0 { pr.or(&["theta"], 0.0) } else { 0.0 };
     let wl = if vdmos { 1.0 } else { pr.or(&["w"], 1e-4) / pr.or(&["l"], 1e-4) };
+    // the datasheet Rds(on) wins over a `kp` the part carries (every placed power MOSFET carries its preset's kp, which
+    // made a typed Rds(on) do nothing: beta W1-19). A given kp keeps the channel (its transconductance, the gate-charge
+    // plateau) and RD takes the rest of Rds(on), the drift region a power MOSFET's Rds(on) mostly is; only when that
+    // channel alone exceeds Rds(on) is kp solved from it instead
+    if let Some(kp0) = pr.get(&["kp"]).filter(|k| *k > 0.0) {
+        let rd_new = r1 - rs - (1.0 + theta * vgst) / (kp0 * vgst * m * wl);
+        if rd_new >= 0.0 && rd_new.is_finite() {
+            pr.kv.retain(|(n, _)| n != "rd");
+            pr.kv.push(("rd".into(), rd_new));
+            return;
+        }
+    }
     let kp = (1.0 + theta * vgst) / (c1 * vgst * m * wl);
     if kp.is_finite() && kp > 0.0 {
+        pr.kv.retain(|(n, _)| n != "kp");
         pr.kv.push(("kp".into(), kp));
     }
 }
@@ -252,7 +265,8 @@ fn rds_t_fit(p: &Part, pr: &mut Pr) {
         return;
     }
     let ty = if p.kind == "pmos" { -1.0 } else { 1.0 };
-    let m = pr.or(&["mult", "m"], 1.0);
+    // VDMOS: `m` is the body diode's grading coefficient, the multiplier is `mult` (vdmos.rs)
+    let m = pr.or(&["mult"], 1.0);
     let rd = pr.or(&["rd"], 0.0) / m;
     if rd <= 0.0 {
         return;

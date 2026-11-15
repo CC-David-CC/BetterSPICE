@@ -5,9 +5,10 @@
 //! judged on the coil current with hysteresis (ipick = vpick/rcoil,
 //! idrop = vdrop/rcoil); crossings are located as events. The armature `a`
 //! (common::Armature) travels at 1/t_op towards 1 and 1/t_rel towards 0;
-//! NC contacts are closed while a < 0.4, NO contacts while a > 0.95, so a
-//! form-C pole breaks before it makes and a pulse shorter than the travel
-//! reverses the armature before NO closes. Every closing bounces when
+//! NC contacts are closed while a < 0.4; NO contacts make when a reaches 1
+//! (t_op after pick, the datasheet operate time; latching relays at 0.95) and
+//! break when it falls below 0.95, so a form-C pole breaks before it makes and
+//! a pulse shorter than the travel reverses the armature before NO closes. Every closing bounces when
 //! `bounce` > 0.
 //!
 //! Latching: a coil current >= ipick drives the armature (single coil:
@@ -368,8 +369,11 @@ impl Relay {
     fn sync_contacts(&mut self, t: f64, now: bool) -> bool {
         let a = self.arm.value(t);
         let mut ch = false;
+        // a relay's NO contact makes at the end of the travel, t_op after pick (the datasheet operate time, DEVICES_EXT
+        // A1), and breaks at NO_LEVEL on the way back (0.05 t_rel after drop); a latching relay keeps NO_LEVEL both ways
+        let no_make = if self.kind == Kind::Mono { 1.0 } else { NO_LEVEL };
         for p in self.poles.iter_mut() {
-            let want = if p.is_no { a > NO_LEVEL - 1e-9 } else { a < NC_LEVEL - 1e-9 };
+            let want = if p.is_no { a > (if p.c.closed() { NO_LEVEL } else { no_make }) - 1e-9 } else { a < NC_LEVEL - 1e-9 };
             if now {
                 if want != p.c.closed() {
                     ch = true;

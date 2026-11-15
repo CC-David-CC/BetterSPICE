@@ -708,6 +708,10 @@ impl Device for Gas {
 
 /// Nodes: in+, in-, iabc, out, v+, v-. Iabc = current into the iabc pin
 /// (pin at V(v-) + 1.2 V behind 100 ohm); Iout = Iabc tanh(vd / 2VT) out of OUT.
+/// `rout` is the output resistance at Iabc = `OTA_ROUT_IABC` (500 uA, the CA3080 data sheet condition): the output
+/// mirrors' Early effect makes it scale as 1 / Iabc, and it returns to mid-supply (the mirror from v+ and the one from v-
+/// each carry Iabc / 2 at balance), so with Iabc = 0 the output leaks nothing (LM13700: 0.2 nA typ, 100 nA max; beta W1-12).
+pub const OTA_ROUT_IABC: f64 = 500e-6;
 fn ota_i(rout: f64, v: &[f64], i: &mut [f64]) {
     let vd = v[0] - v[1];
     // bias current into IABC: the pin sits at V(v-) + 1.2 V behind 100 ohm (smooth turn-on)
@@ -722,9 +726,11 @@ fn ota_i(rout: f64, v: &[f64], i: &mut [f64]) {
     let io = src_c + (io - src) * room(v[3] - v[5]);
     i[0] = 0.0;
     i[1] = 0.0;
+    // output conductance iabc / (OTA_ROUT_IABC rout) to mid-supply, half of its current from each rail
+    let ir = (v[3] - 0.5 * (v[4] + v[5])) * iabc / (OTA_ROUT_IABC * rout);
     i[2] = iabc;
-    i[3] = -io + (v[3] - v[5]) / rout;
-    i[4] = src_c;
+    i[3] = -io + ir;
+    i[4] = src_c - 0.5 * ir;
     i[5] = -(i[2] + i[3] + i[4]);
 }
 

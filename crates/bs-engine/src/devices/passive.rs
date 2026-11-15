@@ -220,7 +220,7 @@ impl Cap {
         Cap {
             a: p.nets[0],
             b: p.nets[1],
-            c: p.num("c", 1e-6),
+            c: super::passive_x::cap_value(p),
             esr: p.num("esr", 0.0),
             esl: p.num("esl", 0.0),
             ic,
@@ -335,7 +335,7 @@ impl Device for Cap {
         }
         self.esr = esr;
         self.esl = esl;
-        self.c = p.num("c", 1e-6);
+        self.c = super::passive_x::cap_value(p);
         if self.ic.is_some() {
             self.ic = Some(p.num("ic", 0.0));
         }
@@ -343,7 +343,9 @@ impl Device for Cap {
     }
     fn keep_on_update(&self, old: &Part, new: &Part, _x: &[f64]) -> Vec<Keep> {
         let st = if self.ic.is_some() { self.st } else { self.cap.st };
-        scale_of(old, new, "c", 1e-6).map(|r| Keep::Scale(st, r)).into_iter().collect()
+        // the trimmer's value follows cmin / cmax / pos (passive_x::cap_value), every other capacitor its `c`
+        let (o, n) = (super::passive_x::cap_value(old), super::passive_x::cap_value(new));
+        (o > 0.0 && n > 0.0 && o.is_finite() && n.is_finite() && o != n).then(|| Keep::Scale(st, n / o)).into_iter().collect()
     }
 }
 

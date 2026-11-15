@@ -1475,9 +1475,13 @@ impl Device for Deadtime {
         if a.dc {
             self.th.init(v);
             let h = self.th.state;
-            self.a.set(a.t, if h { vhi } else { 0.0 }, true);
-            self.b.set(a.t, if h { 0.0 } else { vhi }, true);
-            return false;
+            let (la, lb) = (if h { vhi } else { 0.0 }, if h { 0.0 } else { vhi });
+            // a level that moved changes the solution: the operating point is solved again (with the input low outB
+            // starts high, the complement, not at the 0 V both outputs are built with)
+            let ch = self.a.edge.target != la || self.b.edge.target != lb;
+            self.a.set(a.t, la, true);
+            self.b.set(a.t, lb, true);
+            return ch;
         }
         match self.th.update(v) {
             Some(true) => {

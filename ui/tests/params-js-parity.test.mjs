@@ -67,6 +67,26 @@ test('capacitor leakage, tempco, bias curve', () => {
   close(run(pulse({ c: 1e-9, cbias: bias }), T, 'B'), v, 0.03, 'bias curve charge-up');
 });
 
+test('ceramic dc_bias, trimmer, inductor isat (DEVICES_EXT B1 closed forms, beta W1-02 / W1-03 / W1-04)', () => {
+  const rk4 = (f, y, T, h) => { for (let t = 0; t < T; t += h) { const k1 = f(y), k2 = f(y + h / 2 * k1), k3 = f(y + h / 2 * k2), k4 = f(y + h * k3); y += h / 6 * (k1 + 2 * k2 + 2 * k3 + k4); } return y; };
+  // started at rest (every node at 0 V), not at the operating point, so the charge-up is the ODE's from 0
+  const rest = d => { d.sim.start = 'rest'; return d; };
+  const rc = c => rest(doc([['V1', 'vdc', { v: 40 }, ['A', '0']], ['R1', 'res', { r: 1000 }, ['A', 'B']], ['C1', 'cap', c, ['B', '0']]]));
+  // C(v) = c (1 - 0.5 (v / 50)^2): dv/dt = (40 - v) / (R C(v))
+  const T = 1e-6;
+  const v = rk4(u => (40 - u) / (1000 * 1e-9 * (1 - 0.5 * (u / 50) ** 2)), 0, T, 1e-10);
+  close(run(rc({ c: 1e-9, dc_bias: 0.5, vrated: 50 }), T, 'B'), v, 0.1, 'dc_bias charge-up');
+  // trimmer: C = cmin + pos (cmax - cmin) = 1 nF + 0.25 * 2 nF = 1.5 nF replaces c
+  const tau = 1000 * 1.5e-9;
+  const cell = (variant, p) => { const d = rc(p); d.parts.find(x => x.id === 'C1').variant = variant; return d; };
+  close(run(cell('trimmer', { c: 1e-6, cmin: 1e-9, cmax: 3e-9, pos: 0.25 }), 1e-6, 'B'), 40 * (1 - Math.exp(-1e-6 / tau)), 0.2, 'trimmer charge-up');
+  // isat: L(i) = l / (1 + (i / isat)^2), di/dt = (5 - 2 i) / L(i)
+  const rl = rest(doc([['V1', 'vdc', { v: 5 }, ['A', '0']], ['R1', 'res', { r: 2 }, ['A', 'B']], ['L1', 'ind', { l: 1e-4, isat: 1 }, ['B', '0']]]));
+  const TL = 3e-5;
+  const i = rk4(u => (5 - 2 * u) * (1 + u * u) / 1e-4, 0, TL, 1e-9);
+  close(run(rl, TL, 'B'), 5 - 2 * i, 0.05, 'isat current');
+});
+
 test('inductor saturation curve, SRF, parallel R', () => {
   const rl = l => doc([['V1', 'vdc', { v: 5 }, ['A', '0']], ['R1', 'res', { r: 2 }, ['A', 'B']], ['L1', 'ind', l, ['B', '0']]]);
   const sat = [[0, 1], [1, 0.9], [2, 0.5], [3, 0.15]];

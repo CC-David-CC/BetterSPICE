@@ -84,10 +84,15 @@ fn mosfet_rdson_sets_the_transconductance() {
     let got = run("pmos", r#"{"vto":-3,"rdson":0.05}"#, 10.0, 1.0);
     let want = vds_level1(1.0 / (0.05 * 7.0), 7.0, 0.01, 1.0);
     assert!((got + want).abs() < 1e-4, "{got} vs {}", -want);
-    // KP given wins
-    let a = run("nmos", r#"{"vto":3,"kp":0.1,"rdson":0.05}"#, 10.0, 1.0);
-    let b = run("nmos", r#"{"vto":3,"kp":0.1}"#, 10.0, 1.0);
-    assert!((a - b).abs() < 1e-12);
+    // a typed Rds(on) wins over a KP the part carries (beta W1-19: every placed power MOSFET carries its preset's KP): KP 20
+    // keeps the channel, 1 / (20 x 7) ohm at 10 V, and RD takes the rest of the 0.05 ohm
+    let got = run("nmos", r#"{"vto":3,"kp":20,"rdson":0.05}"#, 10.0, 1.0);
+    let want = vds_level1(20.0, 7.0, 0.01, 1.0) + 1.0 * (0.05 - 1.0 / (20.0 * 7.0));
+    assert!((got - want).abs() < 2e-4, "{got} vs {want}");
+    // a KP whose channel alone is more than Rds(on) (0.1 x 7: 1.43 ohm) is solved from Rds(on) instead
+    let got = run("nmos", r#"{"vto":3,"kp":0.1,"rdson":0.05}"#, 10.0, 1.0);
+    let want = vds_level1(1.0 / (0.05 * 7.0), 7.0, 0.01, 1.0);
+    assert!((got - want).abs() < 1e-4, "{got} vs {want}");
 }
 
 #[test]
@@ -192,7 +197,9 @@ fn igbt_datasheet_capacitances_map_to_the_model() {
     let c = bs_engine::load(r#"{"bsc":1,"parts":[{"id":"Q1","type":"igbt","pins":[[0,0],[2,2],[0,4]],"p":{"cies":2e-9,"coes":5e-10,"cres":2e-10}},{"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[{"name":"C","at":[0,0]}]}"#).unwrap();
     let s = bs_engine::export::to_spice_deck(&c, &[".op"]);
     assert!(s.contains("CQ1_GS ") && s.contains("1.80000") && s.contains("CQ1_GD ") && s.contains("2e-10") && s.contains("CQ1_CE ") && s.contains("3e-10"), "{s}");
-    // a gate step through 1 k with the collector diode off leaves the Miller node floating: the gate charges Cgs = Cies - Cres, tau = 1.8 us
+    // a gate step through 1 k with collector and emitter shorted, the datasheet's Cies condition: Cres sits on the outer
+    // collector (beta W1-21; on the inner node the off collector diode left it floating and the gate saw Cies - Cres = 1.8 nF),
+    // so the gate charges Cies = 2 nF, tau = 2 us
     let c = net(&[
         ("V1", "vpulse", &["s", "0"], r#"{"v1":0,"v2":3,"delay":0,"rise":1e-9,"width":1,"period":2}"#),
         ("R1", "res", &["s", "g"], r#"{"r":1000}"#),
@@ -201,10 +208,10 @@ fn igbt_datasheet_capacitances_map_to_the_model() {
     let w = analysis::tran(&c, 6e-6, 1e-8).unwrap();
     let s = &w.get("V(g)").unwrap().values;
     let k = w.t.partition_point(|&x| x < 2e-6);
-    let want = 3.0 * (1.0 - (-2e-6f64 / 1.8e-6).exp());
+    let want = 3.0 * (1.0 - (-2e-6f64 / 2e-6).exp());
     assert!((s[k] - want).abs() < 0.05 * want, "{} vs {want}", s[k]);
-    // the same with the preset cgs / cgd of a placed IGBT still in the part: the datasheet figures set the gate, tau = 1.8 us
-    // (with the preset winning it was 1 k x 900 pF = 0.9 us: 2.66 V at 2 us instead of 2.01 V)
+    // the same with the preset cgs / cgd of a placed IGBT still in the part: the datasheet figures set the gate, tau = 2 us
+    // (with the preset winning it was 1 k x 1.1 nF)
     let c = net(&[
         ("V1", "vpulse", &["s", "0"], r#"{"v1":0,"v2":3,"delay":0,"rise":1e-9,"width":1,"period":2}"#),
         ("R1", "res", &["s", "g"], r#"{"r":1000}"#),

@@ -491,7 +491,7 @@ impl Device for XfmrMulti {
 enum AmpKind {
     /// inamp rg: target = ref + (v(rg1) - v(rg2)) + rf (i1 - i2)
     InampRg { rf: f64, rbuf: f64 },
-    /// out = ref + gain (in+ - in- - vos)
+    /// out = ref + gain (in+ - in- + vos), the input-referred offset with the sign the rg variant and the op-amp use
     Diff { gain: f64 },
     /// AD633: (x1 - x2)(y1 - y2)/scale + z
     Mult { scale: f64 },
@@ -542,7 +542,7 @@ fn amp_target(p: &AmpP, v: &[f64], i: &mut [f64]) {
         }
         AmpKind::Diff { gain } => {
             let vcm = 0.5 * (v[1] + v[2]) - 0.5 * (v[4] + v[5]);
-            (v[3] + gain * (v[1] - v[2] - p.vos + p.cm * vcm), v[5], v[4])
+            (v[3] + gain * (v[1] - v[2] + p.vos + p.cm * vcm), v[5], v[4])
         }
         AmpKind::Mult { scale } => ((v[1] - v[2]) * (v[3] - v[4]) / scale + v[5], v[7], v[6]),
         AmpKind::Hall { sens, rip } => {

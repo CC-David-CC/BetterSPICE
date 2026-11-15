@@ -422,7 +422,9 @@ impl Rs485 {
             n,
             bias: [G2::default(); 4],
             sup: G2::default(),
-            vod: p.num("vod", 2.0),
+            // `vod` is the differential output into the 54 ohm the standard loads it with (DEVICES_EXT B9, TIA-485): the
+            // source behind the two rout is that much higher (beta W1-18)
+            vod: p.num("vod", 2.0) * (RS485_LOAD + 2.0 * rout) / RS485_LOAD,
             vth: p.num("vth", 0.2),
             rin: p.num("rin", 12e3),
             tpd: p.num("tpd", 50e-9),
@@ -538,6 +540,12 @@ impl Device for Rs485 {
 
 // -------------------------------------------------------------------- can
 
+/// Driver resistance of each CAN line, and the bus load `v_dom` is stated into (two 120 ohm terminations).
+const CAN_ROUT: f64 = 25.0;
+const CAN_LOAD: f64 = 60.0;
+/// The load the RS-485 `vod` is stated into (TIA-485 test load, two 120 ohm terminations and 32 unit loads).
+const RS485_LOAD: f64 = 54.0;
+
 pub struct Can {
     n: Vec<usize>,
     h: Out,
@@ -561,13 +569,15 @@ impl Can {
         let n = p.nets.clone();
         let rin = p.num("rin", 25e3);
         Ok(Box::new(Can {
-            h: Out::new(n[6], n[2], n[1], 6, 25.0, 20e-9),
-            l: Out::new(n[5], n[2], n[1], 5, 25.0, 20e-9),
+            h: Out::new(n[6], n[2], n[1], 6, CAN_ROUT, 20e-9),
+            l: Out::new(n[5], n[2], n[1], 5, CAN_ROUT, 20e-9),
             rx: Out::new(n[3], n[2], n[1], 3, 50.0, 5e-9),
             vref: Out::new(n[4], n[2], n[1], 4, 10e3, 1e-9),
             n,
             sup: G2::default(),
-            v_dom: p.num("v_dom", 2.0),
+            // `v_dom` is CANH - CANL into the 60 ohm of a terminated bus (DEVICES_EXT B9, ISO 11898-2): the source behind the
+            // two 25 ohm lines is that much higher (beta W1-16)
+            v_dom: p.num("v_dom", 2.0) * (CAN_LOAD + 2.0 * CAN_ROUT) / CAN_LOAD,
             rin,
             vth: p.num("vth", 0.7),
             tpd: p.num("tpd", 100e-9),
@@ -595,7 +605,7 @@ impl Can {
     /// offset to +-v_dom/2 around VCC/2.
     fn line(&self, t: f64, sign: f64) -> (f64, f64) {
         let d = self.h.en.value(t);
-        let g = (1.0 - d) / self.rin + d / 25.0;
+        let g = (1.0 - d) / self.rin + d / CAN_ROUT;
         (g, sign * d * 0.5 * self.v_dom)
     }
 }

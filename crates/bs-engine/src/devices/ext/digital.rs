@@ -906,6 +906,19 @@ pub struct DOut {
     pub od: bool,
 }
 
+/// The 74LS output high side (DEVICES_EXT 0.5: VOH = Vcc - 1.5 V, SN74LS VOH 3.4 V typ at 5 V): the Darlington pull-up
+/// sources current down to `LS_VOH_DROP` below the supply and none above it (an LS output pulled up by a resistor goes to
+/// the resistor's supply). Current a -> b of the high-side branch (out pin to the supply) and its slope against
+/// v = V(out) - V(supply): i = -gh s ln(1 + exp(d / s)), d = -LS_VOH_DROP - v, softened over s = 10 mV.
+pub const LS_VOH_DROP: f64 = 1.5;
+#[inline]
+fn ls_high(gh: f64, v: f64) -> (f64, f64) {
+    const S: f64 = 0.01;
+    let z = (-LS_VOH_DROP - v) / S;
+    let (sp, sig) = if z > 30.0 { (z, 1.0) } else if z < -30.0 { (z.cr_exp(), z.cr_exp()) } else { let e = z.cr_exp(); ((1.0 + e).cr_ln(), e / (1.0 + e)) };
+    (-gh * S * sp, gh * sig)
+}
+
 impl DOut {
     /// (high-side g, low-side g) at time t.
     fn g(&self, t: f64, rh: f64, rl: f64) -> (f64, f64) {
@@ -987,6 +1000,9 @@ pub struct Chip {
     warned: bool,
     diags: Vec<Diag>,
     t_acc: f64,
+    /// CD4000 with supply pins: the delay, edge time and output resistance follow the supply (DEVICES_EXT 0.5, x 5 / Vdd),
+    /// read at every accepted point; (tpd given, rout given)
+    vdd_scaled: Option<(Option<f64>, bool)>,
     /// 123: (REXT/CEXT pin, CEXT pin) per half, discharge switches and CEXT ties.
     mono: Vec<(usize, usize, G2, G2)>,
     /// truth-table unit: output values and released outputs (`tt`, `zt`)
@@ -1130,6 +1146,7 @@ impl Chip {
             warned: false,
             diags: Vec::new(),
             t_acc: 0.0,
+            vdd_scaled: (vcc.is_some() && fam == Family::Cd4000).then(|| (p.has("tpd").then(|| p.num("tpd", 9e-9)), p.has("rout"))),
             lut: p.str("tt").map(hex_words).unwrap_or_default(),
             lutz: p.str("zt").map(hex_words).unwrap_or_default(),
             mono: if matches!(func, Func::Mono123) { vec![(14, 13, G2::default(), G2::default()), (6, 5, G2::default(), G2::default())] } else { Vec::new() },
@@ -1588,11 +1605,20 @@ impl Device for Chip {
             }
         }
         let (rh, rl) = (self.rh, self.rl);
+        let ls = self.fam == Family::Ls;
         for o in &self.outs {
             let (gh, gl) = o.g(cx.t, rh, rl);
-            o.hi.conductance(cx, gh);
-            if self.vcc.is_none() {
-                o.hi.current(cx, -gh * self.vfix);
+            if ls {
+                // one-way pull-up to Vcc - 1.5 V (ls_high), linearised at the present iterate
+                let vab = o.hi.v(cx.x);
+                let (i, g) = ls_high(gh, if self.vcc.is_none() { vab - self.vfix } else { vab });
+                o.hi.conductance(cx, g);
+                o.hi.current(cx, i - g * vab);
+            } else {
+                o.hi.conductance(cx, gh);
+                if self.vcc.is_none() {
+                    o.hi.current(cx, -gh * self.vfix);
+                }
             }
             o.lo.conductance(cx, gl);
         }
@@ -1627,6 +1653,20 @@ impl Device for Chip {
         self.t_acc = t;
         let mut ch = false;
         let vs = self.vsup(a.x);
+        if let Some((tpd, rout)) = self.vdd_scaled {
+            // CD4000: delay, edges and drive at the supply the chip sees (the families' laws take Vdd >= 1 V)
+            self.tpd = tpd.unwrap_or_else(|| self.fam.tpd(vs));
+            let tr = self.fam.tr(vs);
+            for o in self.outs.iter_mut() {
+                o.lvl.tr = tr;
+                o.oe.tr = tr;
+            }
+            if !rout {
+                let r = self.fam.rout(vs);
+                ch |= a.dc && r != (self.rh, self.rl);
+                (self.rh, self.rl) = r;
+            }
+        }
         let (lo, hi) = self.fam.vrange();
         let ok = self.vcc.is_none() || vs >= lo;
         if self.vcc.is_some() && !self.warned && vs > 0.3 && (vs < lo || vs > hi * 1.2) {
@@ -1714,7 +1754,7 @@ impl Device for Chip {
         for o in &self.outs {
             let (gh, gl) = o.g(self.t_acc, self.rh, self.rl);
             let vo = x[o.net];
-            let ih = gh * (vo - vh);
+            let ih = if self.fam == Family::Ls { ls_high(gh, vo - vh).0 } else { gh * (vo - vh) };
             let il = gl * (vo - vg);
             out[o.pin] += ih + il;
             if let Some(v) = vpin {

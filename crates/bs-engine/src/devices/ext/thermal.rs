@@ -176,6 +176,8 @@ pub struct Fuse {
     replaced: f64,
     /// the part's `blown` ("Starts blown") at the last read: taking it off closes a blown fuse, no other edit does
     starts_blown: bool,
+    /// the operating point found the fuse over its fusing current (warned once; DEVICES_EXT A8 "At the operating point")
+    dc_over: bool,
 }
 
 impl Fuse {
@@ -242,6 +244,7 @@ impl Fuse {
             i2_prev: 0.0,
             replaced: p.num("replaced", 0.0),
             starts_blown: p.num("blown", 0.0) >= 0.5,
+            dc_over: false,
         }))
     }
     /// Element and body state after `h` seconds from (w, wb) with i^2 going linearly from i2_acc to `i2` (its mean
@@ -403,8 +406,34 @@ impl Device for Fuse {
                 FuseKind::Thermal => {}
                 k => {
                     if a.dc {
-                        // steady state: W = tau i^2 (re-solve while the hot resistance moves); the body at k i^2
                         let w = self.tau * i * i;
+                        if w >= self.i2t * (1.0 - 1e-9) || (k == FuseKind::Breaker && i.abs() >= self.imag) {
+                            // over the fusing current (or the breaker's magnetic trip) there is no steady state that holds:
+                            // the operating point is the instant the overload starts, the element still cold, and the
+                            // transient melts it after its I^2 t (the export is the cold resistor too; beta D28)
+                            if self.w != 0.0 || self.wb != 0.0 {
+                                ch = true;
+                            }
+                            (self.w, self.wb) = (0.0, 0.0);
+                            if !self.dc_over {
+                                self.dc_over = true;
+                                let what = if k == FuseKind::Breaker && i.abs() >= self.imag { ("imag", self.imag) } else { ("itrip", self.itrip) };
+                                self.diags.push(
+                                    Diag::warning(
+                                        wcodes::W_RATING,
+                                        format!("{} carries {} at the operating point, above {} = {}. It is shown closed there and opens in a transient run.", self.id, eng(i.abs(), "A"), what.0, eng(what.1, "A")),
+                                        format!("Run a transient to see when {} opens, or raise irated.", self.id),
+                                    )
+                                    .with_parts([self.id.clone()])
+                                    .at_time(t),
+                                );
+                            }
+                            self.i2_acc = i * i;
+                            self.i2_prev = i * i;
+                            self.t_acc = t;
+                            return ch;
+                        }
+                        // steady state: W = tau i^2 (re-solve while the hot resistance moves); the body at k i^2
                         if (w - self.w).abs() > 1e-9 * self.i2t {
                             ch = true;
                         }

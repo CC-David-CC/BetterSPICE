@@ -9,7 +9,10 @@
 //! | res | `esl` (H), `cp` (F) | series inductance, capacitance across the whole part | `L`, `C` cards |
 //! | cap | `rleak` (ohm) | insulation / leakage resistance across the capacitor proper | `R` card |
 //! | cap | `cbias` [[V, ratio]] | DC-bias derating: small-signal capacitance c ratio(abs v); charge = integral | `Q=` expression |
+//! | cap | `dc_bias`, `vrated` (50) | ceramic DC bias without a curve: ratio 1 - dc_bias (v / vrated)^2, held beyond vrated | `q=` expression |
+//! | cap | variant `trimmer`: `cmin`, `cmax`, `pos` | C = cmin + pos (cmax - cmin) in place of `c` (plain capacitor model too) | C card |
 //! | ind | `lisat` [[A, ratio]] | saturation: small-signal inductance l ratio(abs i); flux = integral | `flux=` expression |
+//! | ind | `isat` (A) | saturation without a curve: ratio 1 / (1 + (i / isat)^2), flux l isat atan(i / isat) | `L=` expression |
 //! | ind | `srf` (Hz) | self-resonant frequency: sets `cp` = 1 / (l (2 pi srf)^2) when `cp` is not given | `C` card |
 //!
 //! Capacitor and inductor curves are the differential values an LCR meter reads at a DC bias, so the charge of the
@@ -37,10 +40,77 @@ pub fn tempco(p: &Part) -> Option<f64> {
 fn ratio_of(o: f64, n: f64) -> Option<f64> {
     (o > 0.0 && n > 0.0 && o.is_finite() && n.is_finite() && o != n).then(|| n / o)
 }
-/// Charge of a capacitor part at voltage v: c (with its tempco) times the integral of its bias curve.
+
+/// The small-signal value of a capacitor (against |v|) or an inductor (against |i|) over its nominal value: a datasheet
+/// curve, or the closed forms of DEVICES_EXT B1 (0.7.1, beta W1-02 / W1-04).
+#[derive(Clone, Debug, PartialEq)]
+pub enum Ratio {
+    Curve(Curve),
+    /// ceramic DC bias: 1 - k (a / vr)^2 up to a = vr, held at 1 - k beyond the rating
+    DcBias { k: f64, vr: f64 },
+    /// inductor saturation: 1 / (1 + (a / isat)^2)
+    Isat(f64),
+}
+impl Ratio {
+    #[inline]
+    pub fn at(&self, a: f64) -> f64 {
+        match self {
+            Ratio::Curve(k) => k.at(a),
+            Ratio::DcBias { k, vr } => {
+                let u = a.min(*vr) / vr;
+                1.0 - k * u * u
+            }
+            Ratio::Isat(s) => 1.0 / (1.0 + (a / s) * (a / s)),
+        }
+    }
+    /// The integral of the ratio from 0 to a (a >= 0): charge over c, flux over l.
+    #[inline]
+    pub fn integral(&self, a: f64) -> f64 {
+        match self {
+            Ratio::Curve(k) => k.integral(a),
+            Ratio::DcBias { k, vr } => {
+                let u = a.min(*vr);
+                u - k * u * u * u / (3.0 * vr * vr) + (1.0 - k) * (a - u)
+            }
+            Ratio::Isat(s) => s * (a / s).cr_atan(),
+        }
+    }
+}
+/// Largest `dc_bias` the model takes: the derated capacitance stays at least 5 % of `c`.
+pub const DC_BIAS_MAX: f64 = 0.95;
+/// The capacitor's bias law: the `cbias` curve, else `dc_bias` (> 0) with `vrated` (50 V): C(v) = c (1 - dc_bias (v / vrated)^2).
+pub fn cap_ratio(p: &Part) -> Option<Ratio> {
+    if let Some(k) = Curve::read(p, "cbias") {
+        return Some(Ratio::Curve(k));
+    }
+    let (k, vr) = (p.num("dc_bias", 0.0), p.num("vrated", 50.0));
+    (k > 0.0 && k.is_finite() && vr > 0.0 && vr.is_finite()).then(|| Ratio::DcBias { k: k.min(DC_BIAS_MAX), vr })
+}
+/// The inductor's saturation law: the `lisat` curve, else `isat` (> 0, finite): L(i) = l / (1 + (i / isat)^2).
+pub fn ind_ratio(p: &Part) -> Option<Ratio> {
+    if let Some(k) = Curve::read(p, "lisat") {
+        return Some(Ratio::Curve(k));
+    }
+    let s = p.num("isat", f64::INFINITY);
+    (s > 0.0 && s.is_finite()).then_some(Ratio::Isat(s))
+}
+/// The capacitance of a capacitor part before its tempco: `c`, or for the `trimmer` variant with `cmax` set
+/// cmin + pos (cmax - cmin) (DEVICES_EXT B1; `cmin` 0, `pos` 0.5, clamped to 0..1).
+pub fn cap_value(p: &Part) -> f64 {
+    if p.variant.as_deref() == Some("trimmer") && p.has("cmax") {
+        let (lo, hi) = (p.num("cmin", 0.0), p.num("cmax", 0.0));
+        let pos = p.num("pos", 0.5).clamp(0.0, 1.0);
+        let c = lo + pos * (hi - lo);
+        if c > 0.0 && c.is_finite() {
+            return c;
+        }
+    }
+    p.num("c", 1e-6)
+}
+/// Charge of a capacitor part at voltage v: c (with its tempco) times the integral of its bias law.
 fn cap_charge(p: &Part, v: f64) -> f64 {
-    let c = p.num("c", 1e-6) * tempco(p).unwrap_or(1.0);
-    match Curve::read(p, "cbias") {
+    let c = cap_value(p) * tempco(p).unwrap_or(1.0);
+    match cap_ratio(p) {
         None => c * v,
         Some(k) => c * v.signum() * k.integral(v.abs()),
     }
@@ -48,7 +118,7 @@ fn cap_charge(p: &Part, v: f64) -> f64 {
 /// Flux of an inductor part at current i.
 fn ind_flux(p: &Part, i: f64) -> f64 {
     let l = p.num("l", 1e-3) * tempco(p).unwrap_or(1.0);
-    match Curve::read(p, "lisat") {
+    match ind_ratio(p) {
         None => l * i,
         Some(k) => l * i.signum() * k.integral(i.abs()),
     }
@@ -72,14 +142,14 @@ pub fn res_nonlinear(p: &Part) -> bool {
 }
 /// Does this capacitor need [`CapX`]?
 pub fn cap_wants(p: &Part) -> bool {
-    tempco(p).is_some() || pos(p, "rleak") > 0.0 || Curve::read(p, "cbias").is_some()
+    tempco(p).is_some() || pos(p, "rleak") > 0.0 || cap_ratio(p).is_some()
 }
 pub fn cap_nonlinear(p: &Part) -> bool {
-    Curve::read(p, "cbias").is_some()
+    cap_ratio(p).is_some()
 }
 /// Does this inductor need [`IndX`]?
 pub fn ind_wants(p: &Part) -> bool {
-    tempco(p).is_some() || Curve::read(p, "lisat").is_some() || pos(p, "srf") > 0.0 || p.has("dcr_tc")
+    tempco(p).is_some() || ind_ratio(p).is_some() || pos(p, "srf") > 0.0 || p.has("dcr_tc")
 }
 /// The winding resistance: `dcr`, times 1 + dcr_tc dT when the part sets the coefficient (copper: 0.0039 per kelvin), dT = temp - tnom.
 pub fn dcr_of(p: &Part) -> f64 {
@@ -91,7 +161,7 @@ pub fn dcr_of(p: &Part) -> f64 {
     }
 }
 pub fn ind_nonlinear(p: &Part) -> bool {
-    Curve::read(p, "lisat").is_some()
+    ind_ratio(p).is_some()
 }
 /// The parallel capacitance of an inductor: `cp`, else the one that puts the self-resonance at `srf`.
 pub fn ind_cp(p: &Part) -> f64 {
@@ -216,7 +286,7 @@ pub struct CapX {
     esl: f64,
     rleak: f64,
     ic: Option<f64>,
-    bias: Option<Curve>,
+    bias: Option<Ratio>,
     top: usize,
     coil: Coil,
     cap: Cap2,
@@ -258,11 +328,11 @@ impl CapX {
         x
     }
     fn read(&mut self, p: &Part) {
-        self.c = p.num("c", 1e-6) * tempco(p).unwrap_or(1.0);
+        self.c = cap_value(p) * tempco(p).unwrap_or(1.0);
         self.esr = p.num("esr", 0.0);
         self.esl = p.num("esl", 0.0);
         self.rleak = pos(p, "rleak");
-        self.bias = Curve::read(p, "cbias");
+        self.bias = cap_ratio(p);
         if self.ic.is_some() {
             self.ic = Some(p.num("ic", 0.0));
         }
@@ -382,12 +452,12 @@ impl Device for CapX {
     /// changed, moved to what the new curve holds at the present voltage when the bias curve changed).
     fn keep_on_update(&self, old: &Part, new: &Part, x: &[f64]) -> Vec<Keep> {
         let st = if self.ic.is_some() { self.st } else { self.cap.st };
-        if Curve::read(old, "cbias") != Curve::read(new, "cbias") {
+        if cap_ratio(old) != cap_ratio(new) {
             let v = x[self.top] - x[self.b];
             let d = cap_charge(new, v) - cap_charge(old, v);
             return if d != 0.0 { vec![Keep::Shift(st, d)] } else { Vec::new() };
         }
-        let f = |p: &Part| p.num("c", 1e-6) * tempco(p).unwrap_or(1.0);
+        let f = |p: &Part| cap_value(p) * tempco(p).unwrap_or(1.0);
         ratio_of(f(old), f(new)).map(|r| Keep::Scale(st, r)).into_iter().collect()
     }
 }
@@ -406,7 +476,7 @@ pub struct IndX {
     cpar: Cap2,
     gpar: G2,
     ic: Option<f64>,
-    sat: Option<Curve>,
+    sat: Option<Ratio>,
     br: usize,
     h: [usize; 5],
     st: usize,
@@ -422,7 +492,7 @@ impl IndX {
         self.dcr = dcr_of(p);
         self.cp = ind_cp(p);
         self.rp = p.num("rp", f64::INFINITY);
-        self.sat = Curve::read(p, "lisat");
+        self.sat = ind_ratio(p);
         if self.ic.is_some() {
             self.ic = Some(p.num("ic", 0.0));
         }
@@ -508,7 +578,7 @@ impl Device for IndX {
     /// capacitance keeps its voltage.
     fn keep_on_update(&self, old: &Part, new: &Part, x: &[f64]) -> Vec<Keep> {
         let mut v = Vec::new();
-        if Curve::read(old, "lisat") != Curve::read(new, "lisat") {
+        if ind_ratio(old) != ind_ratio(new) {
             let d = ind_flux(new, x[self.br]) - ind_flux(old, x[self.br]);
             if d != 0.0 {
                 v.push(Keep::Shift(self.st, d));

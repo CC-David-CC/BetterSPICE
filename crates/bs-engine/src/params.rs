@@ -270,8 +270,8 @@ fn specs_raw(kind: &str) -> Vec<Spec> {
     match kind {
         "gnd" => vec![gt0("r_iso"), ge0("c_iso")],
         "res" => vec![gt0("r")],
-        "cap" => vec![gt0("c"), ge0("esr"), ge0("esl"), any("ic")],
-        "ind" => vec![gt0("l"), ge0("dcr"), ge0("cp"), gt0("rp"), any("ic")],
+        "cap" => vec![gt0("c"), ge0("esr"), ge0("esl"), any("ic"), range("dc_bias", 0.0, crate::devices::passive_x::DC_BIAS_MAX), gt0("vrated"), ge0("cmin"), gt0("cmax"), range("pos", 0.0, 1.0)],
+        "ind" => vec![gt0("l"), ge0("dcr"), ge0("cp"), gt0("rp"), any("ic"), gt0("isat")],
         "wireseg" => vec![gt0("len"), gt0("mm2"), any("awg"), gt0("d"), any("temp")],
         "pot" => vec![gt0("r"), range("pos", 0.0, 1.0)],
         "xfmr" => vec![gt0("lp"), gt0("ratio"), range("k", 0.0, 1.0)],

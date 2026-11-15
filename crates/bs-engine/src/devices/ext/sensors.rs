@@ -427,10 +427,11 @@ impl Ldr {
         l.lnr = Lag::new(r.cr_ln());
         Ok(Box::new(l))
     }
-    /// R(lux) = smooth min(r_dark, r10 (lux/10)^-gamma).
+    /// R(lux) = min(r_dark, r10 (lux/10)^-gamma) (DEVICES_EXT B7: the dark resistance is the ceiling of the power law,
+    /// not a resistor in parallel with it; beta W1-13).
     pub fn r_of(&self, lux: f64) -> f64 {
         let rl = self.r10 * (lux.max(1e-6) / 10.0).cr_powf(-self.gamma);
-        1.0 / (1.0 / rl + 1.0 / self.r_dark)
+        rl.min(self.r_dark)
     }
 }
 

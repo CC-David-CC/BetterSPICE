@@ -280,9 +280,25 @@ fn passive_x_cap(p: &Part, id: &str, n: &dyn Fn(usize) -> String, out: &mut Stri
         out.push_str(&format!("{}_LEAK {} {} {}\n", elem(id, 'R'), top, n(1), num(rleak)));
     }
     let ic = if p.has("ic") { format!(" IC={}", num(p.num("ic", 0.0))) } else { String::new() };
-    let c = p.num("c", 1e-6);
+    let c = crate::devices::passive_x::cap_value(p);
     let bias = crate::devices::curve::points(p, "cbias");
-    if !bias.is_empty() {
+    if let (true, Some(crate::devices::passive_x::Ratio::DcBias { k, vr })) = (bias.is_empty(), crate::devices::passive_x::cap_ratio(p)) {
+        // ceramic DC bias (DEVICES_EXT B1): C(v) = c (1 - k (v / vr)^2) up to |v| = vr, held beyond, so with u = min(|v|, vr)
+        // q = c sgn(v) (u - k u^3 / (3 vr^2) + (1 - k) (|v| - u)), the integral the engine uses (passive_x::Ratio)
+        let c = c * crate::devices::passive_x::tempco(p).unwrap_or(1.0);
+        let v = format!("v({top},{})", n(1));
+        let u = format!("min(abs({v}),{})", num(vr));
+        out.push_str(&format!(
+            "{} {} {} q='{}*sgn({v})*({u}-{}*{u}*{u}*{u}+{}*(abs({v})-{u}))'{}\n",
+            elem(id, 'C'),
+            top,
+            n(1),
+            num(c),
+            num(k / (3.0 * vr * vr)),
+            num(1.0 - k),
+            ic
+        ));
+    } else if !bias.is_empty() {
         // charge q(v) = c sgn(v) integral of the ratio over |v| (the curve is the small-signal ratio at a DC bias)
         let c = c * crate::devices::passive_x::tempco(p).unwrap_or(1.0);
         let v = format!("v({top},{})", n(1));
@@ -306,7 +322,12 @@ fn passive_x_ind(p: &Part, id: &str, n: &dyn Fn(usize) -> String, out: &mut Stri
     let ic = if p.has("ic") { format!(" IC={}", num(p.num("ic", 0.0))) } else { String::new() };
     let l = p.num("l", 1e-3);
     let sat = crate::devices::curve::points(p, "lisat");
-    if !sat.is_empty() {
+    if let (true, Some(crate::devices::passive_x::Ratio::Isat(is))) = (sat.is_empty(), crate::devices::passive_x::ind_ratio(p)) {
+        // saturation from `isat` (DEVICES_EXT B1): L(i) = l / (1 + (i / isat)^2), the engine's flux is its integral
+        let l = l * crate::devices::passive_x::tempco(p).unwrap_or(1.0);
+        let i = format!("i({})", elem(id, 'L'));
+        out.push_str(&format!("{} {} {} L='{}/(1+({i}/{})*({i}/{}))'{}\n", elem(id, 'L'), n(0), bot, num(l), num(is), num(is), ic));
+    } else if !sat.is_empty() {
         // v = L(i) di/dt with L(i) = l ratio(|i|): the flux of the engine is the integral of this
         let l = l * crate::devices::passive_x::tempco(p).unwrap_or(1.0);
         let i = format!("i({})", elem(id, 'L'));
@@ -364,7 +385,7 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             }
             let ic = if p.has("ic") { format!(" IC={}", num(p.num("ic", 0.0))) } else { String::new() };
             out.push_str(&format!("{} {} {} {}{}
-", elem(id, 'C'), top, n(1), num(p.num("c", 1e-6)), ic));
+", elem(id, 'C'), top, n(1), num(crate::devices::passive_x::cap_value(p)), ic));
         }
         "wireseg" => match crate::devices::wireseg::as_ind(p) {
             // a plain wire is its series resistance and self-inductance (devices/wireseg.rs)
@@ -685,11 +706,12 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             if md.cgs_ext > 0.0 {
                 out.push_str(&format!("{}_GS {} {} {}\n", elem(id, 'C'), n(1), n(2), num(md.cgs_ext)));
             }
-            if md.cgd_ext > 0.0 {
-                out.push_str(&format!("{}_GD {} {} {}\n", elem(id, 'C'), n(1), mid, num(md.cgd_ext)));
+            // Cres from the gate to the outer collector (igbt_mos_part leaves it out of the MOSFET)
+            let (_, cgd, cce) = crate::devices::semi::igbt_caps(p);
+            if cgd > 0.0 {
+                out.push_str(&format!("{}_GD {} {} {}\n", elem(id, 'C'), n(1), n(0), num(cgd)));
             }
             // Coes less Cres between collector and emitter
-            let cce = crate::devices::semi::igbt_caps(p).2;
             if cce > 0.0 {
                 out.push_str(&format!("{}_CE {} {} {}\n", elem(id, 'C'), n(0), n(2), num(cce)));
             }
@@ -1033,9 +1055,22 @@ fn export_vref(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
     }
 }
 
-/// PWM generator (devices/mixed.rs `PwmGen`): a sawtooth from `vramp_lo` to `vramp_hi` at `freq` (a PULSE source,
-/// so ngspice lands a step on every period) compared with the control input; the output is `vhi` while the control is
-/// above the ramp (below it when the ramp runs downwards), with edges of `tr`, behind `rout`.
+/// The engine's `Edge` (a smoothstep over `tr` from wherever it is) on a 0..1 logic node `x`: a slew-limited follower
+/// (1 pF charged at 1/tr volts per second outside a 0.1 % band, so every change of `x` ramps linearly over tr) and the
+/// smoothstep of the follower. Returns the expression of the shaped 0..1 value.
+fn edge_shape(out: &mut String, id: &str, tag: &str, x: &str, tr: f64) -> String {
+    let f = format!("{}_e{tag}", elem(id, 'X').to_ascii_lowercase());
+    out.push_str(&format!("{} 0 {f} I = {}*min(max((V({x}) - V({f}))/1e-3, -1), 1)\n", elem(&format!("{id}_e{tag}"), 'B'), num(1e-12 / tr)));
+    out.push_str(&format!("{} {f} 0 1e-12\n", elem(&format!("{id}_e{tag}"), 'C')));
+    let u = format!("min(max(V({f}),0),1)");
+    format!("{u}*{u}*(3-2*{u})")
+}
+
+/// PWM generator (devices/mixed.rs `PwmGen`): a sawtooth from `vramp_lo` to `vramp_hi` at `freq` (a PULSE source whose
+/// flyback takes tr / 1000, so ngspice lands a step on every period start) compared with the control input gives the
+/// logic level (high while the control is above the ramp, below it when the ramp runs downwards: the engine's
+/// phase < duty), shaped by the engine's edge of `tr` (`edge_shape`), `vhi` behind `rout`. Beta W1-06: the flyback was
+/// `tr` long and ended at the period start, so the output rose about 7 ns before the engine's.
 fn export_pwmgen(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
     let id = &comment_text(&p.id);
     let freq = p.num("freq", 1e5).max(1e-3);
@@ -1044,31 +1079,26 @@ fn export_pwmgen(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
     let tr = p.num("tr", 1e-8).max(1e-12);
     let per = 1.0 / freq;
     let base = elem(id, 'X').to_ascii_lowercase();
-    let (saw, mid) = (format!("{base}_saw"), format!("{base}_int"));
+    let (saw, lvl, mid) = (format!("{base}_saw"), format!("{base}_lvl"), format!("{base}_int"));
     let span = hi - lo;
     let sign = if span < 0.0 { -1.0 } else { 1.0 };
-    let width = span.abs().max(1e-9) * freq * tr;
-    let tf = tr.min(0.5 * per);
+    let band = span.abs().max(1e-9) * 1e-6;
+    let tf = (1e-3 * tr).min(1e-3 * per);
     let gnd = n(2);
     let gnd_term = if gnd == "0" { String::new() } else { format!(" - V({gnd})") };
     out.push_str(&format!("* {id} (pwmgen): sawtooth {} to {} at {} Hz against the control input\n", num(lo), num(hi), num(freq)));
     out.push_str(&format!("{} {saw} 0 DC {} PULSE({} {} 0 {} {} 0 {})\n", elem(&format!("{id}_saw"), 'V'), num(lo), num(lo), num(hi), num(per - tf), num(tf), num(per)));
-    out.push_str(&format!(
-        "{} {mid} {gnd} V = {}*min(max({}*({}{gnd_term} - V({saw}))/{}, 0), 1)\n",
-        elem(&format!("{id}_pwm"), 'B'),
-        num(vhi),
-        num(sign),
-        sp_v(&n(0)),
-        num(width)
-    ));
+    out.push_str(&format!("{} {lvl} 0 V = min(max({}*({}{gnd_term} - V({saw}))/{}, 0), 1)\n", elem(&format!("{id}_lvl"), 'B'), num(sign), sp_v(&n(0)), num(band)));
+    let e = edge_shape(out, id, "", &lvl, tr);
+    out.push_str(&format!("{} {mid} {gnd} V = {}*{e}\n", elem(&format!("{id}_pwm"), 'B'), num(vhi)));
     out.push_str(&format!("{} {} {mid} {}\n", elem(&format!("{id}_out"), 'R'), n(1), num(rout)));
 }
 
 /// Dead-time generator (devices/blocks.rs `Deadtime`): a Schmitt input (voltage-controlled switch with the same
 /// thresholds) gives the state s; outA = vhi * min(s, s delayed by td) and outB = vhi * min(1 - s, 1 - s delayed), so
 /// every rising edge waits `td` and every falling edge is immediate, as in the live engine. The delay is an ideal
-/// matched transmission line, the edges are shaped by an RC of about the engine's `tr`, and each output sits behind
-/// `rout`.
+/// matched transmission line, the edges are the engine's (`edge_shape`: a smoothstep over `tr`), and each output sits
+/// behind `rout`.
 fn export_deadtime(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String, models: &mut String) {
     let id = &comment_text(&p.id);
     let vhi = p.num("vhi", 5.0);
@@ -1094,16 +1124,11 @@ fn export_deadtime(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String, mode
     } else {
         st.clone()
     };
-    let tau = 0.26 * tr;
-    for (tag, pin, expr) in [
-        ("a", 1, format!("{}*min(V({st}), V({delayed}))", num(vhi))),
-        ("b", 2, format!("{}*min(1 - V({st}), 1 - V({delayed}))", num(vhi))),
-    ] {
-        let (t, f, o) = (node(&format!("t{tag}")), node(&format!("f{tag}")), node(&format!("o{tag}")));
+    for (tag, pin, expr) in [("a", 1, format!("min(V({st}), V({delayed}))")), ("b", 2, format!("min(1 - V({st}), 1 - V({delayed}))"))] {
+        let (t, o) = (node(&format!("t{tag}")), node(&format!("o{tag}")));
         out.push_str(&format!("{} {t} 0 V = {expr}\n", elem(&format!("{id}_t{tag}"), 'B')));
-        out.push_str(&format!("{} {t} {f} 1e3\n", elem(&format!("{id}_f{tag}"), 'R')));
-        out.push_str(&format!("{} {f} 0 {}\n", elem(&format!("{id}_f{tag}"), 'C'), num(tau / 1e3)));
-        out.push_str(&format!("{} {o} {gnd} V = V({f})\n", elem(&format!("{id}_o{tag}"), 'B')));
+        let e = edge_shape(out, id, tag, &t, tr);
+        out.push_str(&format!("{} {o} {gnd} V = {}*{e}\n", elem(&format!("{id}_o{tag}"), 'B'), num(vhi)));
         out.push_str(&format!("{} {} {o} {}\n", elem(&format!("{id}_r{tag}"), 'R'), n(pin), num(rout)));
     }
 }

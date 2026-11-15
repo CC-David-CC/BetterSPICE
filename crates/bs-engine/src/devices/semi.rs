@@ -120,6 +120,9 @@ pub struct Igbt {
     tail: Option<Tail>,
     /// collector-emitter capacitance from the datasheet Coes (F) and its integration state
     cce: Option<(crate::device::Cap2, f64)>,
+    /// gate-collector (Miller) capacitance Cres, on the outer collector pin: on the inner node an off IGBT, whose collector
+    /// diode carries no current, left it floating and the gate saw Cies - Cres (beta W1-21)
+    cgc: Option<(crate::device::Cap2, f64)>,
     /// every key but the temperature and the thermal ones, as built: a self-heating part takes a new `temp` in place only
     sig: String,
 }
@@ -194,6 +197,8 @@ pub fn igbt_mos_part(p: &Part) -> Part {
             }
         }
     }
+    // Cres sits from the gate to the outer collector (Igbt `cgc`, igbt_caps().1), not to the MOSFET's drain
+    q.p.remove("cgd");
     q.p.insert("vto".into(), serde_json::json!(p.num("vth", 5.0)));
     q.p.insert("kp".into(), serde_json::json!(p.num("kp", 1.0)));
     q.p.insert("lambda".into(), serde_json::json!(0.001));
@@ -211,6 +216,8 @@ pub fn igbt_caps(p: &Part) -> (f64, f64, f64) {
     (cgs, cgd, cce)
 }
 
+/// Gate voltage the datasheet states Vce(sat) at (15 V, the usual test condition).
+pub const IGBT_VGE_SAT: f64 = 15.0;
 /// The collector diode of the IGBT (see igbt_mos_part): IS 1 pA, n from vce_sat (about 0.7 V at 1 A).
 pub fn igbt_diode(p: &Part) -> DiodeModel {
     let vce = p.num("vce_sat", 1.5).max(0.3);
@@ -219,11 +226,35 @@ pub fn igbt_diode(p: &Part) -> DiodeModel {
         let n = (vce * 0.6 / (VT * (1.0f64 / 1e-12).cr_ln())).max(0.5);
         return DiodeModel::simple(1e-12, n);
     }
-    // on-state slope: Vce(sat) is given at the collector current `ic_vce`, `rce` of it is a series resistance, and the
-    // rest sets the knee at that current as before (0.6 of it across the diode)
+    // on-state slope: Vce(sat) is given at the collector current `ic_vce` with the gate at 15 V, `rce` of it is a series
+    // resistance, the channel of the level-1 NMOS (vth, kp, lambda 0.001) drops its triode voltage at that current, and the
+    // rest sets the diode's knee, so the model passes the datasheet point (beta W1-20: the channel drop was left out)
     let ic = ic.max(1e-9);
-    let n = ((vce - ic * rce).max(0.2) * 0.6 / (VT * (ic / 1e-12).cr_ln())).max(0.5);
+    let vch = igbt_channel_drop(p.num("vth", 5.0), p.num("kp", 1.0), ic);
+    let n = ((vce - ic * rce - vch).max(0.2) / (VT * (ic / 1e-12).cr_ln())).max(0.5);
     DiodeModel::simple_rs(1e-12, n, rce.max(0.0), 0.0)
+}
+/// Drain voltage of the IGBT's level-1 channel carrying `ic` at Vge = IGBT_VGE_SAT: the triode root of
+/// ic = kp (vov vds - vds^2 / 2) (1 + 0.001 vds), vov the overdrive (the saturation voltage vov when the channel cannot carry ic).
+pub fn igbt_channel_drop(vth: f64, kp: f64, ic: f64) -> f64 {
+    let vov = IGBT_VGE_SAT - vth;
+    if vov <= 0.0 || kp <= 0.0 {
+        return 0.0;
+    }
+    let f = |v: f64| kp * (vov * v - 0.5 * v * v) * (1.0 + 0.001 * v) - ic;
+    if f(vov) <= 0.0 {
+        return vov;
+    }
+    let (mut lo, mut hi) = (0.0, vov);
+    for _ in 0..100 {
+        let m = 0.5 * (lo + hi);
+        if f(m) > 0.0 {
+            hi = m;
+        } else {
+            lo = m;
+        }
+    }
+    0.5 * (lo + hi)
 }
 
 impl Igbt {
@@ -241,8 +272,10 @@ impl Igbt {
         }
         let tf = p.num("tf", 0.0);
         let tail = (tf > 0.0).then(|| Tail { tf, frac: p.num("tail_frac", 0.2).clamp(0.0, 1.0), s: 0.0, i_prev: 0.0, t_prev: 0.0, g: Default::default(), last: 0.0 });
-        let cce = Some(igbt_caps(p).2).filter(|c| *c > 0.0).map(|c| (Default::default(), c));
-        Igbt { mos, dio, mid: 0, n: [p.nets[0], p.nets[1], p.nets[2]], dfwd, tail, cce, sig: igbt_sig(p) }
+        let (_, cgd, cce) = igbt_caps(p);
+        let cce = Some(cce).filter(|c| *c > 0.0).map(|c| (Default::default(), c));
+        let cgc = Some(cgd).filter(|c| *c > 0.0).map(|c| (Default::default(), c));
+        Igbt { mos, dio, mid: 0, n: [p.nets[0], p.nets[1], p.nets[2]], dfwd, tail, cce, cgc, sig: igbt_sig(p) }
     }
 }
 impl Device for Igbt {
@@ -262,6 +295,9 @@ impl Device for Igbt {
         if let Some((c, _)) = self.cce.as_mut() {
             *c = crate::device::Cap2::new(s, self.n[0], self.n[2]);
         }
+        if let Some((c, _)) = self.cgc.as_mut() {
+            *c = crate::device::Cap2::new(s, self.n[1], self.n[0]);
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         self.dio.load(cx);
@@ -270,6 +306,9 @@ impl Device for Igbt {
             d.load(cx);
         }
         if let Some((c, v)) = self.cce.as_ref() {
+            c.load(cx, *v);
+        }
+        if let Some((c, v)) = self.cgc.as_ref() {
             c.load(cx, *v);
         }
         if let Some(t) = self.tail.as_mut() {
@@ -329,6 +368,11 @@ impl Device for Igbt {
             let i = c.current(st);
             out[0] += i;
             out[2] -= i;
+        }
+        if let Some((c, _)) = self.cgc.as_ref() {
+            let i = c.current(st);
+            out[1] += i;
+            out[0] -= i;
         }
     }
 }

@@ -48,12 +48,12 @@ fn relay_operate_and_release_times() {
     let w = analysis::tran(&c, 40e-3, 1e-4).unwrap();
     // pick: i = 5/70 (1 - e^-t/tau) reaches 0.75*5/70 after tau ln 4
     let t_pick = 1e-3 + TAU * 4f64.ln();
-    // armature travels at 1/t_op: NC opens at a = 0.4, NO closes at a = 0.95
+    // armature travels at 1/t_op: NC opens at a = 0.4, NO closes at the end of the travel, t_op after pick (DEVICES_EXT A1)
     let dn = falling(&w, "V(nc)", 2.5);
     let up = rising_crossings(&w, "V(no)", 2.5);
     assert_eq!((up.len(), dn.len()), (1, 1), "{up:?} {dn:?}");
     assert!((dn[0] - (t_pick + 0.4 * TOP)).abs() < 5e-6, "NC opens at {} want {}", dn[0], t_pick + 0.4 * TOP);
-    assert!((up[0] - (t_pick + 0.95 * TOP)).abs() < 5e-6, "NO closes at {} want {}", up[0], t_pick + 0.95 * TOP);
+    assert!((up[0] - (t_pick + TOP)).abs() < 5e-6, "NO closes at {} want {}", up[0], t_pick + TOP);
     // release: i decays from 5/70 to 0.1*5/70 through L closed = 1.5 lcoil, after tau_c ln 10;
     // NO opens at a = 0.95 (0.05 t_rel), NC recloses at a = 0.4 (0.6 t_rel)
     let t_drop = 21e-3 + TAU_C * 10f64.ln();
@@ -71,7 +71,7 @@ fn relay_operate_and_release_times() {
 
 #[test]
 fn relay_pulse_shorter_than_travel_reverses() {
-    // 2 ms pulse: driven for ~2.6 ms, a reaches ~0.5 (NC opens) but never 0.95
+    // 2 ms pulse: driven for ~2.6 ms, a reaches ~0.5 (NC opens) but never 1 (NO stays open)
     let c = spdt(2e-3, "");
     let w = analysis::tran(&c, 20e-3, 1e-4).unwrap();
     assert!(rising_crossings(&w, "V(no)", 2.5).is_empty());
@@ -95,7 +95,7 @@ fn relay_pick_drop_hysteresis() {
     ]);
     let w = analysis::tran(&c, 0.25, 1e-3).unwrap();
     // for a ramp i lags v by L/R
-    let t_on = 0.075 + TAU + 0.95 * TOP;
+    let t_on = 0.075 + TAU + TOP;
     let t_off = 0.19 + TAU_C + 0.05 * TREL;
     let up = rising_crossings(&w, "V(no)", 2.5);
     let dn = falling(&w, "V(no)", 2.5);
@@ -142,7 +142,7 @@ fn relay_spst_nc_and_reed_defaults() {
     // reed: rcoil 500, lcoil 5 mH, t_op 0.5 ms, ron 0.15
     let tau_reed = 0.005 / 500.0;
     let up = rising_crossings(&w, "V(no2)", 2.5);
-    assert!((up[0] - (1e-3 + tau_reed * 4f64.ln() + 0.95 * 0.5e-3)).abs() < 5e-6, "{up:?}");
+    assert!((up[0] - (1e-3 + tau_reed * 4f64.ln() + 0.5e-3)).abs() < 5e-6, "{up:?}");
     assert!(close(wave_at(&w, "V(no2)", 4e-3), 5.0 * 1000.0 / 1000.15, 1e-6));
 }
 
@@ -193,7 +193,7 @@ fn relay_contact_bounce() {
     let w = analysis::tran(&c, 15e-3, 1e-4).unwrap();
     let up = rising_crossings(&w, "V(no)", 2.5);
     let dn = falling(&w, "V(no)", 2.5);
-    let t_close = 1e-3 + TAU * 4f64.ln() + 0.95 * TOP;
+    let t_close = 1e-3 + TAU * 4f64.ln() + TOP;
     // close, then three bounce openings at 10 %, 45 %, 75 % of the window
     assert_eq!((up.len(), dn.len()), (4, 3), "{up:?} {dn:?}");
     for (k, f) in [0.10, 0.45, 0.75].iter().enumerate() {

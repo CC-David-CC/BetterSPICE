@@ -48,14 +48,14 @@ fn phototransistor_light_current_and_lag() {
 fn ldr_resistance_and_response() {
     let c = net(&[("V1", "vdc", &["v", "0"], r#"{"v":5}"#), ("L1", "ldr", &["v", "a"], r#"{"lux":10}"#), ("R1", "res", &["a", "0"], r#"{"r":10000}"#)]);
     let op = analysis::op(&c).unwrap();
-    // R(10 lx) = r10 || r_dark
-    let r = 1.0 / (1.0 / 15e3 + 1.0 / 1e6);
+    // R(10 lx) = min(r10, r_dark) (DEVICES_EXT B7; beta W1-13: it was r10 || r_dark)
+    let r = 15e3f64.min(1e6);
     assert!(close(v(&op, "a"), 5.0 * 1e4 / (1e4 + r), 1e-4));
     let mut l = Live::new(&c).unwrap();
-    // 100 lx: R = 15 k * 10^-0.7 (|| 1 M), reached with tau = t_rise
+    // 100 lx: R = 15 k * 10^-0.7 (below the 1 M ceiling), reached with tau = t_rise
     l.set_param("L1", "lux", 100.0).unwrap();
     l.advance(0.5, 1e9);
-    let r100 = 1.0 / (1.0 / (15e3 * 10f64.powf(-0.7)) + 1e-6);
+    let r100 = (15e3 * 10f64.powf(-0.7)).min(1e6);
     assert!(close(state(&l, "L1", "r"), r100, 1e-3), "{}", state(&l, "L1", "r"));
 }
 

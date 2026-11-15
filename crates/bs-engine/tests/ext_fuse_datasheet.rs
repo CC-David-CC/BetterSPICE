@@ -140,8 +140,8 @@ fn replaced_counter_resets_live() {
     let c = net_var(&[("V1", "vdc", &["v", "0"], r#"{"v":5}"#), ("RL", "res", &["v", "a"], r#"{"r":1}"#), ("X1", "fuse", &["a", "0"], r#"{"irated":1}"#)], &[("X1", "fast")]);
     let mut l = Live::new(&c).unwrap();
     let a = l.frame().net_names.iter().position(|n| n == "a").unwrap();
-    // 5 A into a cold 1 A fast fuse: the operating point starts it blown (steady state above itrip)
-    l.advance(0.05, 1e9);
+    // 5 A into a cold 1 A fast fuse: closed and cold at the operating point (DEVICES_EXT A8), blown after its melting time
+    l.advance(0.1, 1e9);
     assert!(l.frame().node_v[a] > 4.99, "{}", l.frame().node_v[a]);
     l.set_param("X1", "replaced", 1.0).unwrap();
     l.advance(1e-3, 1e9);

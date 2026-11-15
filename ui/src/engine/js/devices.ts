@@ -145,7 +145,7 @@ class Cap extends Dev {
   vprev = 0; iprev = 0;
   /** `ic` seeds the voltage once: a later value edit (setParam re-runs setup) keeps the voltage the part holds. */
   seeded = false;
-  setup() { if (!this.seeded && typeof this.p.ic === 'number') this.vprev = this.p.ic; this.seeded = true; }
+  setup() { this.p.c = capValue(this.part, this.p.c); if (!this.seeded && typeof this.p.ic === 'number') this.vprev = this.p.ic; this.seeded = true; }
   trap(c: Ctx) { return !!c.trap && !this.p.esr; }
   geq(c: Ctx) { return this.trap(c) ? 2 * this.p.c / c.dt : 1 / (c.dt / this.p.c + this.p.esr); }
   stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.geq(c)); }
@@ -866,9 +866,11 @@ class Mos extends Dev {
     this.pol = this.part.type === 'pmos' ? -1 : 1;
     const variant = this.part.variant;
     let vto = this.part.p && this.part.p.vto !== undefined ? this.p.vto : (this.pol > 0 ? 2 : -2);
-    // datasheet Rds(on) at a gate voltage sets KP (and, with a second figure, the threshold): devices/semi/datasheet.rs
+    // datasheet Rds(on) at a gate voltage sets KP, also over a given KP (a placed part carries its preset's; the Rust
+    // engine keeps that KP and puts the rest into RD, which this model has not), and with a second figure the threshold:
+    // devices/semi/datasheet.rs
     const sp = this.part.p ?? {};
-    if (Number(sp.rdson) > 0 && sp.kp === undefined) {
+    if (Number(sp.rdson) > 0) {
       const r1 = Number(sp.rdson), v1 = Math.abs(Number(sp.vgs_rds) || 10), r2 = Number(sp.rdson2), v2 = Math.abs(Number(sp.vgs_rds2) || 4.5);
       let vt = sp.vto !== undefined ? Math.abs(this.p.vto) : NaN;
       if (isNaN(vt) && r2 > r1 && v1 > v2) { const v = (r1 * v1 - r2 * v2) / (r1 - r2); if (v > 0 && v < v2) { vt = v; vto = this.pol > 0 ? v : -v; } }
@@ -1457,6 +1459,37 @@ function pcurveAt(c: [number, number][], x: number): number {
   const [x0, y0] = c[k - 1], [x1, y1] = c[k];
   return y0 + (x - x0) / (x1 - x0) * (y1 - y0);
 }
+/** The small-signal ratio law of devices/passive_x.rs `Ratio`: the stored curve, else the closed forms of DEVICES_EXT B1
+ *  (ceramic `dc_bias` with `vrated`, inductor `isat`). `at(a)` is the ratio at |v| or |i|, `int(a)` its integral from 0. */
+type Law = { at: (a: number) => number; int: (a: number) => number } | null;
+const curveLaw = (c: [number, number][]): Law => (c.length ? { at: (a: number) => pcurveAt(c, a), int: (a: number) => curveInt(c, a) } : null);
+function capLaw(sp: Record<string, any>): Law {
+  const cv = curveLaw(pcurveOf(sp, 'cbias'));
+  if (cv) return cv;
+  const k = Math.min(posNum(sp, 'dc_bias'), 0.95), vr = sp.vrated !== undefined && sp.vrated !== '' ? posNum(sp, 'vrated') : 50;
+  if (!(k > 0 && vr > 0)) return null;
+  return {
+    at: (a: number) => { const u = Math.min(a, vr) / vr; return 1 - k * u * u; },
+    int: (a: number) => { const u = Math.min(a, vr); return u - k * u * u * u / (3 * vr * vr) + (1 - k) * (a - u); },
+  };
+}
+function indLaw(sp: Record<string, any>): Law {
+  const cv = curveLaw(pcurveOf(sp, 'lisat'));
+  if (cv) return cv;
+  const s = posNum(sp, 'isat');
+  if (!(s > 0 && isFinite(s))) return null;
+  return { at: (a: number) => 1 / (1 + (a / s) * (a / s)), int: (a: number) => s * Math.atan(a / s) };
+}
+/** passive_x.rs `cap_value`: a trimmer with `cmax` is cmin + pos (cmax - cmin), pos 0.5 and clamped to 0..1, else `c` */
+function capValue(part: BscPart, c: number): number {
+  const sp = part.p ?? {};
+  if (part.variant === 'trimmer' && sp.cmax !== undefined && sp.cmax !== '') {
+    const lo = Number(sp.cmin) || 0, hi = Number(sp.cmax), ps = sp.pos !== undefined && sp.pos !== '' ? Math.min(1, Math.max(0, Number(sp.pos))) : 0.5;
+    const v = lo + ps * (hi - lo);
+    if (v > 0 && isFinite(v)) return v;
+  }
+  return c;
+}
 /** integral of the curve from 0 to x (x >= 0; flat beyond the ends) */
 function curveInt(c: [number, number][], x: number): number {
   if (x <= 0) return 0;
@@ -1541,14 +1574,14 @@ class ResX extends Dev {
 
 class CapX extends Dev {
   spec: ParamSpec = { c: { def: 1e-6, gt: 0 }, ic: { def: undefined }, esr: { def: 0, min: 0 } };
-  C = 1e-6; esl = 0; rleak = 0; bias: [number, number][] = []; vi = 0;
+  C = 1e-6; esl = 0; rleak = 0; bias: Law = null; vi = 0;
   coil = new JCoil(); st = new JCapState();
   seeded = false;
   setup() {
     const sp = this.part.p ?? {};
-    this.C = this.p.c * tcFactor(sp);
-    this.esl = posNum(sp, 'esl'); this.rleak = posNum(sp, 'rleak'); this.bias = pcurveOf(sp, 'cbias');
-    this.nl = this.iter = this.bias.length > 0;
+    this.C = capValue(this.part, this.p.c) * tcFactor(sp);
+    this.esl = posNum(sp, 'esl'); this.rleak = posNum(sp, 'rleak'); this.bias = capLaw(sp);
+    this.nl = this.iter = this.bias !== null;
     const esr = this.p.esr > 0 ? 1 : 0;
     this.nInternal = (this.esl > 0 ? 1 : 0) + esr;
     this.nBranch = this.esl > 0 ? 1 : 0;
@@ -1559,8 +1592,8 @@ class CapX extends Dev {
   afterL() { return this.esl > 0 ? this.internal[0] : this.n[0]; }
   top() { return this.p.esr > 0 ? this.internal[this.esl > 0 ? 1 : 0] : this.afterL(); }
   qc(v: number): [number, number] {
-    if (!this.bias.length) return [this.C * v, this.C];
-    return [this.C * Math.sign(v || 1) * curveInt(this.bias, Math.abs(v)), this.C * pcurveAt(this.bias, Math.abs(v))];
+    if (!this.bias) return [this.C * v, this.C];
+    return [this.C * Math.sign(v || 1) * this.bias.int(Math.abs(v)), this.C * this.bias.at(Math.abs(v))];
   }
   stampA(c: Ctx) {
     if (this.esl > 0) this.coil.stampA(c, this.n[0], this.afterL(), this.br, this.esl);
@@ -1597,22 +1630,22 @@ class CapX extends Dev {
 class IndX extends Dev {
   spec: ParamSpec = { l: { def: 1e-3, gt: 0 }, ic: { def: undefined }, dcr: { def: 0, min: 0 } };
   nBranch = 1;
-  L = 1e-3; cp = 0; rp = Infinity; sat: [number, number][] = []; i0 = 0;
+  L = 1e-3; cp = 0; rp = Infinity; sat: Law = null; i0 = 0;
   iprev = 0; vL = 0; cps = new JCapState(); seeded = false;
   setup() {
     const sp = this.part.p ?? {};
     this.L = this.p.l * tcFactor(sp);
-    this.sat = pcurveOf(sp, 'lisat');
+    this.sat = indLaw(sp);
     this.cp = sp.cp !== undefined && sp.cp !== '' ? posNum(sp, 'cp') : (posNum(sp, 'srf') > 0 ? 1 / (this.p.l * (2 * Math.PI * posNum(sp, 'srf')) ** 2) : 0);
     const rp = Number(sp.rp);
     this.rp = isFinite(rp) && rp > 0 ? rp : Infinity;
-    this.nl = this.iter = this.sat.length > 0;
+    this.nl = this.iter = this.sat !== null;
     if (!this.seeded && typeof this.p.ic === 'number') this.iprev = this.p.ic;
     this.seeded = true;
   }
   fl(i: number): [number, number] {
-    if (!this.sat.length) return [this.L * i, this.L];
-    return [this.L * Math.sign(i || 1) * curveInt(this.sat, Math.abs(i)), this.L * pcurveAt(this.sat, Math.abs(i))];
+    if (!this.sat) return [this.L * i, this.L];
+    return [this.L * Math.sign(i || 1) * this.sat.int(Math.abs(i)), this.L * this.sat.at(Math.abs(i))];
   }
   kk(c: Ctx) { return c.trap ? 2 / c.dt : 1 / c.dt; }
   stampA(c: Ctx) {
@@ -1651,14 +1684,14 @@ class IndX extends Dev {
 }
 
 const resWants = (sp: Record<string, any>) => !!(Number(sp.tc1) || Number(sp.tc2)) || !!(anyNum(sp, 'vc1') || anyNum(sp, 'vc2')) || posNum(sp, 'esl') > 0 || posNum(sp, 'cp') > 0;
-const capWants = (sp: Record<string, any>) => !!(Number(sp.tc1) || Number(sp.tc2)) || posNum(sp, 'rleak') > 0 || posNum(sp, 'esl') > 0 || pcurveOf(sp, 'cbias').length > 0;
-const indWants = (sp: Record<string, any>) => !!(Number(sp.tc1) || Number(sp.tc2)) || pcurveOf(sp, 'lisat').length > 0 || posNum(sp, 'srf') > 0 || posNum(sp, 'cp') > 0 || (isFinite(Number(sp.rp)) && Number(sp.rp) > 0);
+const capWants = (sp: Record<string, any>) => !!(Number(sp.tc1) || Number(sp.tc2)) || posNum(sp, 'rleak') > 0 || posNum(sp, 'esl') > 0 || capLaw(sp) !== null;
+const indWants = (sp: Record<string, any>) => !!(Number(sp.tc1) || Number(sp.tc2)) || indLaw(sp) !== null || posNum(sp, 'srf') > 0 || posNum(sp, 'cp') > 0 || (isFinite(Number(sp.rp)) && Number(sp.rp) > 0);
 /** a constructor that builds the extended model when the part sets one of the datasheet keys, else the plain one */
 function pickModel(Plain: new (part: BscPart, n: number[]) => Dev, Ext: new (part: BscPart, n: number[]) => Dev, wants: (sp: Record<string, any>) => boolean) {
   return function (part: BscPart, n: number[]) { return new ((wants(part.p ?? {}) ? Ext : Plain))(part, n); } as unknown as new (part: BscPart, n: number[]) => Dev;
 }
 /** keys whose change adds or removes nodes or branches, or switches the model: the engine rebuilds (state kept) */
-export const PASSIVE_STRUCT_KEYS = new Set(['tc1', 'tc2', 'vc1', 'vc2', 'esl', 'esr', 'cp', 'rp', 'rleak', 'cbias', 'lisat', 'srf', 'ic']);
+export const PASSIVE_STRUCT_KEYS = new Set(['tc1', 'tc2', 'vc1', 'vc2', 'esl', 'esr', 'cp', 'rp', 'rleak', 'cbias', 'lisat', 'srf', 'ic', 'dc_bias', 'isat']);
 export const PASSIVE_TYPES = new Set(['res', 'cap', 'ind']);
 
 /* ------------------------------------------------------------ registry */

@@ -476,9 +476,10 @@ pub fn ng_name(c: &Circuit, ours: &str) -> Option<String> {
     }
 }
 
-/// An inductor whose export carries a parallel Rp or Cp beside the L.
+/// An inductor whose export carries a parallel Rp or Cp beside the L, or is a nonlinear L (`lisat`, `isat`: ngspice
+/// turns an `L='expr'` into a behavioural element with no branch vector i(L)), so I(L) needs the sense source.
 fn has_parasitic_shunt(p: &bs_engine::circuit::Part) -> bool {
-    p.num("rp", f64::INFINITY).is_finite() && p.num("rp", f64::INFINITY) > 0.0 || p.num("cp", 0.0) > 0.0
+    p.num("rp", f64::INFINITY).is_finite() && p.num("rp", f64::INFINITY) > 0.0 || p.num("cp", 0.0) > 0.0 || bs_engine::devices::passive_x::ind_nonlinear(p)
 }
 
 /// Name of the zero-volt sense source verify's deck puts at pin a of inductor `id` (see `sense_inductors`).

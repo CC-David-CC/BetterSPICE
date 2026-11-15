@@ -220,9 +220,10 @@ impl Fsm {
         let err = |m: String| perr(p, format!("{} (fsm): {}.", p.id, m), format!("Fix the states / transitions of {}.", p.id));
         let states = json_param(p, "states").unwrap_or(Value::Array(vec![]));
         let sa = states.as_array().ok_or_else(|| err("states must be a list of {name, out}".into()))?;
-        if sa.is_empty() {
-            return Err(err("states is empty. Give at least one {\"name\": ..., \"out\": [...]}".into()));
-        }
+        // no states yet (a machine placed fresh from the library): one idle state s0 with every output low, so the part
+        // simulates as validate says it does (beta D24)
+        let idle = [serde_json::json!({"name": "s0", "out": 0})];
+        let sa: &[Value] = if sa.is_empty() { &idle } else { sa };
         let mut names = Vec::new();
         let mut outv = Vec::new();
         for (k, st) in sa.iter().enumerate() {
