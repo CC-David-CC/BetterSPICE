@@ -1,4 +1,4 @@
-// The Digits control of the plot toolbars (Analysis, Split, pop-outs, the live scope): − and + step the significant digits
+// The Digits control of the plots (Analysis legend strip, Split, pop-outs, each live scope's header): − and + step the significant digits
 // of the readouts from 3 to 9, a click on the number goes back to Auto. One shared setting (readDigits.ts says why).
 import { readDigits, stepDigits, DIGITS_MIN, DIGITS_MAX } from './readDigits';
 import './digits.css';

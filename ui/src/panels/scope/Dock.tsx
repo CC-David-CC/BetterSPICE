@@ -287,6 +287,8 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
             <button aria-pressed={overlay} title="Currents on the voltage chart, with their own scale on the right" onClick={() => setOpts(i, { currents: 'overlay' })}>On V chart</button>
           </span>
         )}
+        {/* the readout digits, beside the trace values they set (one setting for every scope and the Analysis) */}
+        <DigitsControl />
         <button class="sp-btn" title={`Add or remove traces in scope ${i + 1}: nets and parts`} aria-label={`Add or remove traces in scope ${i + 1}`} aria-haspopup="menu"
           onClick={e => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setPicker(picker ? null : { x: r.left, y: r.bottom + 4, doc: (e.currentTarget as Node).ownerDocument ?? document }); }}><Icon name="plus" size={14} /></button>
         <button class="sp-btn" title={`Add a probe to scope ${i + 1} (probe tool)`} aria-label={`Add a probe to scope ${i + 1}`} onClick={() => { activeScope.value = i; C.setTool('probe'); }}><Icon name="probe" size={14} /></button>
@@ -363,7 +365,6 @@ function PopScopes({ id }: { id: number }) {
           <button class="tb" title="Zoom out" aria-label="Zoom out" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
           <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
           <button class="tb" title="Fit" aria-label="Fit" onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
-          <DigitsControl />
           <button class={'tb' + (scopeLink.value ? ' on' : '')} title={scopeLink.value ? 'Time axes linked: zoom and pan move every scope together (click to zoom each on its own)' : 'Time axes separate (click to link: zoom and pan move every scope together)'} aria-label="Link scope time axes" aria-pressed={scopeLink.value} onClick={() => { scopeLink.value = !scopeLink.value; }}><Icon name="link" /></button>
           <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="erase" size={14} />Clear history</button>
           <button class="tb wide-tb" title="Put these scopes back in the main window and close this window" aria-label="Dock back" onClick={() => dockBack(id)}><Icon name="dockin" size={14} />Dock back</button>
@@ -417,7 +418,6 @@ export function Dock({ popout }: { popout?: number } = {}) {
             <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} disabled={!hasData} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
             {tab === 'scope' && <button class={'tb wide-tb keep-label' + (fitViewOn() ? ' on' : '')} title="Paused and zoomed in time: fit the vertical axis to the voltages and currents in view, as the Analysis plot does. Off keeps the axis of the whole record." aria-label="Fit Y to view" aria-pressed={fitViewOn()} onClick={() => setFitView(!fitViewOn())}>Fit Y</button>}
             <button class="tb" title="Fit" aria-label="Fit" disabled={!hasData} onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
-            <DigitsControl />
           <button class={'tb' + (scopeLink.value ? ' on' : '')} title={scopeLink.value ? 'Time axes linked: zoom and pan move every scope together (click to zoom each on its own)' : 'Time axes separate (click to link: zoom and pan move every scope together)'} aria-label="Link scope time axes" aria-pressed={scopeLink.value} onClick={() => { scopeLink.value = !scopeLink.value; }}><Icon name="link" /></button>
             {tab === 'scope' && <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="erase" size={14} />Clear history</button>}
           </div>

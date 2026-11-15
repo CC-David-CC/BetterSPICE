@@ -89,8 +89,8 @@ if (ctl) {
   // the live scope (schematic view, Scope tab): the same setting, its own control, the chips and the Y ticks of 15 V + 5 uV
   await ev(() => { window.__bs.run('view.schematic'); window.__bs.run('view.scope'); window.__bsState.S.play(); }); await sleep(2500);
   await ev(() => window.__bs.pause()); await sleep(800);
-  const scopeCtl = await page.$('.scope .scope-h .dig-ctl');
-  check(!!scopeCtl, 'the scope toolbar has the Digits control');
+  const scopeCtl = await page.$('.sp-head .dig-ctl');
+  check(!!scopeCtl, 'each scope header has the Digits control');
   const sc = () => page.evaluate(() => [...document.querySelectorAll('.sp-legend .tr-chip b')].map(e => e.textContent.replace(/⁠/g, '')));
   const scChips = await sc(); console.log('scope chips', JSON.stringify(scChips));
   check(scChips.length === 2 && scChips.every(t => /^15\.\d{4}\sV$/.test(t)), 'the scope chips follow the same setting (6 digits)', JSON.stringify(scChips));

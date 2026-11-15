@@ -1,20 +1,20 @@
-/* The Digits control in the plot toolbars (DigitsControl.tsx): − | Digits 6 | + */
-.dig-ctl { flex: none; display: inline-flex; align-items: center; height: 24px; margin: 0 4px; border: 1px solid var(--rule); border-radius: var(--radius-surface); font-size: 11px; }
-.dig-ctl button { height: 22px; border: 0; background: none; color: var(--muted); padding: 0; font: inherit; font-variant-numeric: tabular-nums; }
+/* The Digits control (DigitsControl.tsx): − | Digits 6 | +, at the right end of a plot's legend strip (the Analysis legend,
+   each scope's header), beside the trace values it sets, and in the scope's right-click menu (Scale) */
+.dig-ctl { flex: none; display: inline-flex; align-items: center; height: 22px; border: 1px solid var(--rule); border-radius: var(--radius-surface); font-size: 11px; }
+.dig-ctl button { height: 20px; border: 0; background: none; color: var(--muted); padding: 0; font: inherit; font-variant-numeric: tabular-nums; }
 .dig-ctl button:hover:not(:disabled) { color: var(--text); background: var(--raised); }
 .dig-ctl button:disabled { opacity: .35; }
 .dig-ctl .dig-b { width: 20px; font-size: 13px; font-weight: 600; line-height: 1; }
 .dig-ctl .dig-v { min-width: 62px; padding: 0 6px; border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); font-weight: 600; white-space: nowrap; }
 .dig-ctl .dig-v.set { color: var(--text); }
 .dig-ctl .dig-l { margin-right: 4px; font-weight: 500; color: var(--muted); }
-/* the dock header shares its row with the tabs: below 1100 px the control keeps − 6 + (the tooltip says what it is) */
-@container (max-width: 1100px) {
-  .scope-h .dig-ctl .dig-l { display: none; }
-  .scope-h .dig-ctl .dig-v { min-width: 36px; }
+.wave-legend .dig-ctl { margin-left: auto; }
+/* a narrow dock: the scope header keeps − 6 + (the tooltip says what it is) */
+@container (max-width: 760px) {
+  .sp-head .dig-ctl .dig-l { display: none; }
+  .sp-head .dig-ctl .dig-v { min-width: 36px; }
 }
-/* in the Analysis legend strip: at its right end, on the chips' line */
-.wave-legend .dig-ctl { margin-left: auto; height: 22px; }
-/* a dock too narrow for it beside the tabs: the scope's right-click menu has it (Scale, Readout digits) */
-@container (max-width: 760px) { .scope-h .dig-ctl { display: none; } }
+/* narrower still: the header's buttons would wrap onto a second line (less plot), the right-click menu has it */
+@container (max-width: 600px) { .sp-head .dig-ctl { display: none; } }
 .ctx-digits { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .ctx-digits .dig-ctl .dig-l { display: none; }
