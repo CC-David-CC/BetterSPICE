@@ -46,16 +46,24 @@ def run_one(item, exe, ident, port, d, scratch_root, timeout):
     sc = os.path.join(scratch_root, re.sub(r'\W', '_', name + ' ' + item.get('args', '')))
     shutil.rmtree(sc, ignore_errors=True); os.makedirs(sc, exist_ok=True)
     script = os.path.join('tools', 'qa', name + '.mjs')
-    cmd = [sys.executable, 'tools/qa/real-exe.py', '--exe', exe, '--scratch', sc, '--examples', os.path.join(d, 'examples'), '--timeout', str(item.get('timeout_s', timeout)),
-           '--identifier', ident, '--port', str(port), '--env', f'BSPICE_PORT={free_port()}', '--', 'node', script, *item.get('args', '').split()]
     t0 = time.time()
-    try:
-        r = subprocess.run(cmd, cwd=REPO, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=item.get('timeout_s', timeout) + 90,
-                           env=dict(os.environ, PYTHONIOENCODING='utf-8'))
-        out = r.stdout + r.stderr
-        rc = r.returncode
-    except subprocess.TimeoutExpired:
-        out, rc = 'timeout', 124
+    # `phases`: a script that restarts the app between its phases (restore-exe: the session survives a restart) runs once
+    # per phase on the same scratch folder, with --phase 1..N, and stops at the first phase that fails
+    phases = item.get('phases')
+    out, rc = '', 0
+    for ph in (range(1, phases + 1) if phases else [None]):
+        cmd = [sys.executable, 'tools/qa/real-exe.py', '--exe', exe, '--scratch', sc, '--examples', os.path.join(d, 'examples'), '--timeout', str(item.get('timeout_s', timeout)),
+               '--identifier', ident, '--port', str(port), '--env', f'BSPICE_PORT={free_port()}', '--', 'node', script, *item.get('args', '').split(),
+               *(['--phase', str(ph)] if ph else [])]
+        try:
+            r = subprocess.run(cmd, cwd=REPO, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=item.get('timeout_s', timeout) + 90,
+                               env=dict(os.environ, PYTHONIOENCODING='utf-8'))
+            out += r.stdout + r.stderr
+            rc = r.returncode
+        except subprocess.TimeoutExpired:
+            out, rc = out + 'timeout', 124
+        if rc or re.search(r'FAIL', out):
+            break
     fails = [l.strip() for l in out.splitlines() if re.search(r'\bFAIL', l)]
     ok = rc == 0 and not fails
     msg = '' if ok else (f'exit {rc}; ' + ' | '.join(fails[:3]) + ' | ' + out.strip().splitlines()[-1][:160] if out.strip() else f'exit {rc}')

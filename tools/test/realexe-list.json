@@ -135,6 +135,7 @@
   },
   {
    "name": "live-heavy-exe",
+   "args": "examples/power-and-drives/h-bridge-motor.bsc",
    "serial": true
   },
   {
@@ -151,7 +152,8 @@
    "smoke": true
   },
   {
-   "name": "restore-exe"
+   "name": "restore-exe",
+   "phases": 4
   },
   {
    "name": "sliders-generic-ic-exe"
