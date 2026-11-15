@@ -73,6 +73,9 @@ def main():
     queue = os.path.join(scratch, 'dialogs.txt').replace(chr(92), '/')
     cmd = [sys.executable, os.path.join(HERE, 'real-exe.py'), '--exe', exe, '--scratch', scratch, '--identifier', ident, '--port', str(port),
            '--timeout', str(a.timeout), '--env', f'BSPICE_TEST_DIALOG_FILE={queue}', '--env', f'BSPICE_PORT={free_port()}']
+    ngs = os.path.join(REPO, 'vendor', 'ngspice', 'bin', 'ngspice.dll')
+    if os.path.exists(ngs):
+        cmd += ['--env', 'BSPICE_NGSPICE=' + ngs]
     if ex:
         cmd += ['--examples', ex]
     cmd += ['--', 'node', os.path.join(HERE, 'ui-suite.mjs'), '--tier', a.tier, '--deadline', str(max(60, a.timeout - 60))]

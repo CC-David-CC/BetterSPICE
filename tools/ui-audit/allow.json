@@ -2,8 +2,22 @@
   {
     "id": "D37",
     "kind": "clipped",
-    "where": "input\\.simfield",
-    "text": "^[0-9.]+ ?[a-zµ]?s$",
-    "why": "The Simulate-for field (\"200 ms\"): the canvas measureText estimate says the text is wider than the field, but in WebView2 the text fits (checked on screenshots at every size). A false positive of the measuring, not a clipped field."
+    "where": "input\\.simfield$",
+    "text": "^[0-9.]+\\s?[a-zµ]?s$",
+    "why": "The Simulate-for field (\"200 ms\"): the measuring (canvas measureText against clientWidth) says the text is wider than the field, but in WebView2 the text fits (checked on screenshots of the real window at 1600x1000). A false positive of the measuring, not a clipped field."
+  },
+  {
+    "id": "D37",
+    "kind": "clipped",
+    "where": "input\\.simfield\\.unset$",
+    "text": "^Auto [0-9.]+\\s?[a-zµ]?s$",
+    "why": "The max step field in its automatic state (\"Auto 200 µs\", a placeholder): the same false positive as the Simulate-for field, the placeholder is fully visible in the real window."
+  },
+  {
+    "id": "D37",
+    "kind": "clipped",
+    "where": "input#lib-search$",
+    "text": "^Search [0-9,]+ models",
+    "why": "The library search box placeholder (\"Search 169,574 models, parts\"): fully visible in the real window at every size from 1024 wide; the measure subtracts the padding twice."
   }
 ]

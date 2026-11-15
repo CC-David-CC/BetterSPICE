@@ -91,7 +91,7 @@ export class Ctx {
   async shot(name) { mkdirSync(this.shots, { recursive: true }); const p = path.join(this.shots, name + '.png'); await this.page.screenshot({ path: p }); return p; }
   // ---- the native-dialog hook (src-tauri test-dialogs feature): the next dialog gets this path or `cancel` ----
   get hasDialogHook() { return process.env.BS_UI_HOOK === '1'; }
-  answerDialog(p) { appendFileSync(this.dialogQueue, (p === null ? 'cancel' : String(p).replace(/\\/g, '/')) + '\n'); }
+  answerDialog(p) { appendFileSync(this.dialogQueue, (p === null ? 'cancel' : (process.platform === 'win32' ? String(p).split('/').join(path.sep) : String(p))) + '\n'); }
   dialogLog() { const f = this.dialogQueue + '.log'; return existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => { const [kind, title, suggested] = l.split('\t'); return { kind, title, suggested }; }) : []; }
   clearDialogQueue() { writeFileSync(this.dialogQueue, ''); }
   needHook() { if (!this.hasDialogHook) this.skip('the exe has no native-dialog hook (build with --features test-dialogs): skipped'); }
@@ -146,9 +146,14 @@ export async function startSuite({ onlyDeadline } = {}) {
 }
 
 async function hardReset(page) {
-  await page.keyboard.press('Escape').catch(() => {});
+  // close every dialog with Esc (a lazy one, the symbol editor, may need a second press: the checks that open one wait for it first)
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Escape').catch(() => {});
+    await new Promise(r => setTimeout(r, 40));
+    if (!(await page.evaluate(() => !!document.querySelector('[role="dialog"]')))) break;
+    await new Promise(r => setTimeout(r, 120));
+  }
   await page.evaluate(RESET_JS);
-  // modal overlays take a frame to leave
   await page.waitForFunction(() => !document.querySelector('[role="dialog"]'), { timeout: 3000, polling: 30 }).catch(() => {});
 }
 

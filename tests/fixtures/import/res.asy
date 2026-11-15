@@ -1,0 +1,13 @@
+Version 4
+SymbolType CELL
+LINE Normal 16 16 16 32
+LINE Normal 16 32 16 80
+LINE Normal 16 80 16 96
+PIN 16 16 NONE 0
+PINATTR PinName 1
+PINATTR SpiceOrder 1
+PIN 16 96 NONE 0
+PINATTR PinName 2
+PINATTR SpiceOrder 2
+SYMATTR Prefix R
+SYMATTR InstName R1

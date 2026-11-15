@@ -36,6 +36,7 @@ check({ id: 'B3-12', tier: 'quick', prio: 'P0', family: 'b3-12', timeout: 240000
         if (hit.hit || Date.now() - t0 > 500) break;
         await sleep(40);
       }
+      if (hit.hit) await sleep(100); // a dialog that loads lazily is on screen before the next check starts
       const after = hit.alive ? await t.ev(SNAP) : '';
       const changed = after !== before;
       n++;

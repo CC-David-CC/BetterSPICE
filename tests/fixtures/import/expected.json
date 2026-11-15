@@ -7,6 +7,7 @@
   ]
  },
  "easyeda_bridge.epro": {
+  "bare3": [],
   "kind": "easyeda",
   "nets": 4,
   "op": {
@@ -15,9 +16,16 @@
   },
   "parts": 4,
   "supplies": 1,
-  "supplyPort": "+8V"
+  "supplyPort": "+8V",
+  "values": {
+   "R1": 1000.0,
+   "R2": 3000.0,
+   "R3": 3000.0,
+   "R4": 1000.0
+  }
  },
  "easyeda_divider.epro": {
+  "bare3": [],
   "kind": "easyeda",
   "nets": 3,
   "op": {
@@ -26,9 +34,14 @@
   },
   "parts": 2,
   "supplies": 1,
-  "supplyPort": "+10V"
+  "supplyPort": "+10V",
+  "values": {
+   "R1": 10000.0,
+   "R2": 10000.0
+  }
  },
  "easyeda_divider2.epro": {
+  "bare3": [],
   "kind": "easyeda",
   "nets": 3,
   "op": {
@@ -36,9 +49,16 @@
   },
   "parts": 2,
   "supplies": 1,
-  "supplyPort": "+12V"
+  "supplyPort": "+12V",
+  "values": {
+   "R1": 1000.0,
+   "R2": 3000.0
+  }
  },
  "easyeda_parallel.epro": {
+  "bare3": [
+   "R3"
+  ],
   "kind": "easyeda",
   "nets": 3,
   "op": {
@@ -46,9 +66,15 @@
   },
   "parts": 3,
   "supplies": 1,
-  "supplyPort": "+10V"
+  "supplyPort": "+10V",
+  "values": {
+   "R1": 1000.0,
+   "R2": 1000.0,
+   "R3": 500.0
+  }
  },
  "easyeda_series3.epro": {
+  "bare3": [],
   "kind": "easyeda",
   "nets": 4,
   "op": {
@@ -57,9 +83,15 @@
   },
   "parts": 3,
   "supplies": 1,
-  "supplyPort": "+9V"
+  "supplyPort": "+9V",
+  "values": {
+   "R1": 1000.0,
+   "R2": 2000.0,
+   "R3": 3000.0
+  }
  },
  "kicad10_bridge.kicad_sch": {
+  "bare3": [],
   "kind": "kicad",
   "nets": 4,
   "op": {
@@ -67,18 +99,33 @@
    "M": 2.0
   },
   "parts": 5,
+  "values": {
+   "R1": 1000.0,
+   "R2": 3000.0,
+   "R3": 3000.0,
+   "R4": 1000.0,
+   "V1": 8.0
+  },
   "version": 20260101
  },
  "kicad10_two_sources.kicad_sch": {
+  "bare3": [],
   "kind": "kicad",
   "nets": 4,
   "op": {
    "M": 7.0
   },
   "parts": 4,
+  "values": {
+   "R1": 3000.0,
+   "R2": 3000.0,
+   "V1": 10.0,
+   "V2": 4.0
+  },
   "version": 20260101
  },
  "kicad6_divider.kicad_sch": {
+  "bare3": [],
   "kind": "kicad",
   "nets": 3,
   "op": {
@@ -86,61 +133,110 @@
    "MID": 5.0
   },
   "parts": 3,
+  "values": {
+   "R1": 10000.0,
+   "R2": 10000.0,
+   "V1": 10.0
+  },
   "version": 20211123
  },
  "kicad6_rlc.kicad_sch": {
+  "bare3": [
+   "R1"
+  ],
   "kind": "kicad",
   "nets": 4,
   "op": {
    "C": 5.0
   },
   "parts": 4,
+  "values": {
+   "C1": 1e-08,
+   "L1": 0.001,
+   "R1": 220.0,
+   "V1": 5.0
+  },
   "version": 20211123
  },
  "kicad7_divider.kicad_sch": {
+  "bare3": [],
   "kind": "kicad",
   "nets": 3,
   "op": {
    "OUT": 9.0
   },
   "parts": 3,
+  "values": {
+   "R1": 1000.0,
+   "R2": 3000.0,
+   "V1": 12.0
+  },
   "version": 20230121
  },
  "kicad7_parallel.kicad_sch": {
+  "bare3": [
+   "R3"
+  ],
   "kind": "kicad",
   "nets": 3,
   "op": {
    "B": 5.0
   },
   "parts": 4,
+  "values": {
+   "R1": 1000.0,
+   "R2": 1000.0,
+   "R3": 500.0,
+   "V1": 10.0
+  },
   "version": 20230121
  },
  "kicad8_rc.kicad_sch": {
+  "bare3": [],
   "kind": "kicad",
   "nets": 3,
   "op": {
    "OUT": 5.0
   },
   "parts": 3,
+  "values": {
+   "C1": 1e-06,
+   "R1": 1000.0,
+   "V1": 5.0
+  },
   "version": 20231120
  },
  "kicad8_rl.kicad_sch": {
+  "bare3": [
+   "R1"
+  ],
   "kind": "kicad",
   "nets": 3,
   "op": {
    "X": 0.0
   },
   "parts": 3,
+  "values": {
+   "L1": 0.01,
+   "R1": 100.0,
+   "V1": 6.0
+  },
   "version": 20231120
  },
  "kicad9_diode.kicad_sch": {
+  "bare3": [],
   "kind": "kicad",
   "nets": 3,
   "op": {},
   "parts": 3,
+  "values": {
+   "R1": 1000.0,
+   "V1": 5.0
+  },
   "version": 20250114
  },
  "kicad9_series3.kicad_sch": {
+  "bare3": [],
   "kind": "kicad",
   "nets": 4,
   "op": {
@@ -148,87 +244,164 @@
    "C": 4.5
   },
   "parts": 4,
+  "values": {
+   "R1": 1000.0,
+   "R2": 2000.0,
+   "R3": 3000.0,
+   "V1": 9.0
+  },
   "version": 20250114
  },
  "lt_bridge.asc": {
+  "bare3": [],
   "kind": "ltspice",
   "nets": 4,
   "op": {
    "L": 6.0,
    "M": 2.0
   },
-  "parts": 5
+  "parts": 5,
+  "values": {
+   "R1": 1000.0,
+   "R2": 3000.0,
+   "R3": 3000.0,
+   "R4": 1000.0,
+   "V1": 8.0
+  }
  },
  "lt_diode.asc": {
+  "bare3": [],
   "kind": "ltspice",
   "nets": 3,
   "op": {},
-  "parts": 3
+  "parts": 3,
+  "values": {
+   "R1": 1000.0,
+   "V1": 5.0
+  }
  },
  "lt_divider.asc": {
+  "bare3": [],
   "kind": "ltspice",
   "nets": 3,
   "op": {
    "IN": 10.0,
    "MID": 5.0
   },
-  "parts": 3
+  "parts": 3,
+  "values": {
+   "R1": 10000.0,
+   "R2": 10000.0,
+   "V1": 10.0
+  }
  },
  "lt_divider2.asc": {
+  "bare3": [],
   "kind": "ltspice",
   "nets": 3,
   "op": {
    "OUT": 9.0
   },
-  "parts": 3
+  "parts": 3,
+  "values": {
+   "R1": 1000.0,
+   "R2": 3000.0,
+   "V1": 12.0
+  }
  },
  "lt_parallel.asc": {
+  "bare3": [
+   "R3"
+  ],
   "kind": "ltspice",
   "nets": 3,
   "op": {
    "B": 5.0
   },
-  "parts": 4
+  "parts": 4,
+  "values": {
+   "R1": 1000.0,
+   "R2": 1000.0,
+   "R3": 500.0,
+   "V1": 10.0
+  }
  },
  "lt_rc.asc": {
+  "bare3": [],
   "kind": "ltspice",
   "nets": 3,
   "op": {
    "OUT": 5.0
   },
-  "parts": 3
+  "parts": 3,
+  "values": {
+   "C1": 1e-06,
+   "R1": 1000.0,
+   "V1": 5.0
+  }
  },
  "lt_rl.asc": {
+  "bare3": [
+   "R1"
+  ],
   "kind": "ltspice",
   "nets": 3,
   "op": {
    "X": 0.0
   },
-  "parts": 3
+  "parts": 3,
+  "values": {
+   "L1": 0.01,
+   "R1": 100.0,
+   "V1": 6.0
+  }
  },
  "lt_rlc.asc": {
+  "bare3": [
+   "R1"
+  ],
   "kind": "ltspice",
   "nets": 4,
   "op": {
    "C": 5.0
   },
-  "parts": 4
+  "parts": 4,
+  "values": {
+   "C1": 1e-08,
+   "L1": 0.001,
+   "R1": 220.0,
+   "V1": 5.0
+  }
  },
  "lt_series3.asc": {
+  "bare3": [],
   "kind": "ltspice",
   "nets": 4,
   "op": {
    "B": 7.5,
    "C": 4.5
   },
-  "parts": 4
+  "parts": 4,
+  "values": {
+   "R1": 1000.0,
+   "R2": 2000.0,
+   "R3": 3000.0,
+   "V1": 9.0
+  }
  },
  "lt_two_sources.asc": {
+  "bare3": [],
   "kind": "ltspice",
   "nets": 4,
   "op": {
    "M": 7.0
   },
-  "parts": 4
+  "parts": 4,
+  "values": {
+   "R1": 3000.0,
+   "R2": 3000.0,
+   "V1": 10.0,
+   "V2": 4.0
+  }
  }
 }

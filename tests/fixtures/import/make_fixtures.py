@@ -44,6 +44,15 @@ def nets_of(parts):
     return sorted({n for p in parts for n in (p[3], p[4])})
 
 
+def values_of(parts):
+    return {p[0]: si(p[2]) for p in parts if p[1] in 'RCLV'}
+
+
+def bare3(parts):
+    """Resistors whose value is a bare three-digit number such as "500": KiCad and LTspice mean ohms there."""
+    return [p[0] for p in parts if p[1] == 'R' and p[2].isdigit() and len(p[2]) == 3]
+
+
 def si(v):
     m = {'p': 1e-12, 'n': 1e-9, 'u': 1e-6, 'm': 1e-3, 'k': 1e3, 'meg': 1e6}
     for s in ('meg', 'p', 'n', 'u', 'm', 'k'):
@@ -141,6 +150,26 @@ def ltspice(key):
     return '\n'.join(out + flags) + '\n'
 
 
+# Minimal LTspice symbols (.asy), written next to the schematics: the LTspice importer takes a symbol from the folder of the schematic
+# or from an installed LTspice, and the suite must not depend on an installation. Only a drawing and the pins (where LTspice has them).
+ASY = {
+    'res': ('R', [(16, 16, 16, 32), (16, 32, 16, 80), (16, 80, 16, 96)], (16, 16), (16, 96)),
+    'cap': ('C', [(16, 0, 16, 24), (0, 24, 32, 24), (0, 40, 32, 40), (16, 40, 16, 64)], (16, 0), (16, 64)),
+    'ind': ('L', [(16, 16, 16, 32), (16, 32, 16, 80), (16, 80, 16, 96)], (16, 16), (16, 96)),
+    'diode': ('D', [(16, 0, 16, 20), (0, 20, 32, 20), (16, 20, 16, 44), (16, 44, 16, 64)], (16, 0), (16, 64)),
+    'voltage': ('V', [(0, 16, 0, 40), (0, 56, 0, 96)], (0, 16), (0, 96)),
+}
+
+
+def asy(name):
+    prefix, lines, p1, p2 = ASY[name]
+    out = ['Version 4', 'SymbolType CELL']
+    out += [f'LINE Normal {a} {b} {c} {d}' for a, b, c, d in lines]
+    out += [f'PIN {p1[0]} {p1[1]} NONE 0', 'PINATTR PinName 1', 'PINATTR SpiceOrder 1', f'PIN {p2[0]} {p2[1]} NONE 0', 'PINATTR PinName 2', 'PINATTR SpiceOrder 2',
+            f'SYMATTR Prefix {prefix}', f'SYMATTR InstName {prefix}1']
+    return ''.join(x + '\r\n' for x in out)
+
+
 # ------------------------------------------------------------------------------------------------------------- EasyEDA Pro V2
 RES_SYM = '''["DOCTYPE","SYMBOL","1.1"]
 ["HEAD",{"symbolType":2,"originX":0,"originY":0,"version":"0.13.0"}]
@@ -224,11 +253,13 @@ def main():
     for key, stem, ver, gen in KICAD:
         title, parts, op = CIRCUITS[key]
         open(os.path.join(HERE, stem + '.kicad_sch'), 'w', encoding='utf-8', newline='\n').write(kicad_sch(key, ver, gen))
-        exp[stem + '.kicad_sch'] = {'parts': len(parts), 'nets': len(nets_of(parts)), 'op': op, 'kind': 'kicad', 'version': ver}
+        exp[stem + '.kicad_sch'] = {'parts': len(parts), 'nets': len(nets_of(parts)), 'op': op, 'kind': 'kicad', 'version': ver, 'values': values_of(parts), 'bare3': bare3(parts)}
+    for n in ASY:
+        open(os.path.join(HERE, n + '.asy'), 'w', encoding='utf-8', newline='').write(asy(n))
     for key, stem in LTSPICE:
         title, parts, op = CIRCUITS[key]
         open(os.path.join(HERE, stem + '.asc'), 'w', encoding='utf-8', newline='\r\n').write(ltspice(key))
-        exp[stem + '.asc'] = {'parts': len(parts), 'nets': len(nets_of(parts)), 'op': op, 'kind': 'ltspice'}
+        exp[stem + '.asc'] = {'parts': len(parts), 'nets': len(nets_of(parts)), 'op': op, 'kind': 'ltspice', 'values': values_of(parts), 'bare3': bare3(parts)}
     for key, stem in EASYEDA:
         title, parts, op = CIRCUITS[key]
         vname = easyeda(key, os.path.join(HERE, stem + '.epro'))
@@ -236,7 +267,7 @@ def main():
         # EasyEDA: the supply is a power port, not a part, so the parts are the resistors; nets are those of the resistors
         nets = sorted({n for p in rs for n in (p[3], p[4])})
         sup = [p for p in parts if p[1] == 'V'][0][3]
-        exp[stem + '.epro'] = {'parts': len(rs), 'nets': len(nets), 'op': {(vname if k == sup else k): v for k, v in op.items()}, 'kind': 'easyeda', 'supplyPort': vname, 'supplies': 1}
+        exp[stem + '.epro'] = {'parts': len(rs), 'nets': len(nets), 'op': {(vname if k == sup else k): v for k, v in op.items()}, 'kind': 'easyeda', 'supplyPort': vname, 'supplies': 1, 'values': values_of(rs), 'bare3': bare3(rs)}
     # three damaged files: each must give a plain message (the words it must contain), no crash, nothing opened
     open(os.path.join(HERE, 'bad_truncated.kicad_sch'), 'w', encoding='utf-8', newline='\n').write(kicad_sch('divider10k', 20231120, '8.0')[:900])
     open(os.path.join(HERE, 'bad_binary.asc'), 'wb').write(bytes(range(256)) * 4)

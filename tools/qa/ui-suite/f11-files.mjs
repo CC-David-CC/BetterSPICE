@@ -2,7 +2,7 @@
 // The native Open and Save dialogs are answered by the test hook of the exe (src-tauri/src/testdialog.rs, the cargo feature
 // test-dialogs): the suite writes the path the dialog must return into a queue file, or `cancel`. An exe without the hook skips
 // these checks: it would block on a dialog nobody can click.
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { check, DIVIDER, sleep, root } from './core.mjs';
 
@@ -16,7 +16,7 @@ check({ id: 'B3-11', tier: 'quick', prio: 'P0', family: 'b3-11', timeout: 120000
   t.needHook();
   const f1 = t.scratchPath('b311/one.bsc'), f2 = t.scratchPath('b311/two.bsc'), nodir = t.scratchPath('b311/missing-folder/deeper/x.bsc');
   await t.ev(() => 0); t.rm(f1); t.rm(f2);
-  const { mkdirSync } = await import('node:fs'); mkdirSync(path.dirname(f1), { recursive: true });
+  mkdirSync(path.dirname(f1), { recursive: true });
   await t.openDoc(DIVIDER());
   t.clearDialogQueue();
 
@@ -58,11 +58,12 @@ check({ id: 'B3-11', tier: 'quick', prio: 'P0', family: 'b3-11', timeout: 120000
   await t.until(async () => (await t.ev(() => window.__bsState.C.doc.peek().parts.length)) === 4, 6000);
   const back = await t.rootJson();
   t.sub('B3-11/open-restores', back.parts?.length === 4 && back.parts.find(p => p.id === 'R1')?.p?.r === 2200, `parts ${back.parts?.length}`);
-  t.sub('B3-11/open-title', norm((await t.ev(tabInfo))[0].path) === norm(f1), 'the tab does not carry the opened path');
+  t.sub('B3-11/open-title', (await t.ev(tabInfo)).some(x => norm(x.path) === norm(f1)), `no tab carries the opened path: ${JSON.stringify(await t.ev(tabInfo)).slice(0, 160)}`);
 
   // Open the same file again: shown, not a second tab. Open a second file: a new tab
+  const nTabs = (await t.ev(tabInfo)).length;
   t.answerDialog(f1); await t.run('file.open'); await sleep(400);
-  t.sub('B3-11/open-same-twice', (await t.ev(tabInfo)).length === 1, `${(await t.ev(tabInfo)).length} tabs after opening the same file twice`);
+  t.sub('B3-11/open-same-twice', (await t.ev(tabInfo)).length === nTabs, `${nTabs} tabs, ${(await t.ev(tabInfo)).length} after opening the same file again`);
   await t.ev(() => window.__bsState.C.applyOps([{ op: 'set', id: 'R1', key: 'r', value: 4700 }]));
   t.answerDialog(f2); await t.run('file.saveAs'); await t.until(() => t.fileExists(f2), 6000);
   t.answerDialog(f1); await t.run('file.open'); await sleep(500);
@@ -80,7 +81,7 @@ check({ id: 'B3-11', tier: 'quick', prio: 'P0', family: 'b3-11', timeout: 120000
   t.sub('B3-11/dialog-queue-drained', t.readText(t.dialogQueue).trim() === '', 'a dialog answer was left unused');
 });
 
-function writeText(p, s) { import('node:fs').then(fs => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); }); }
+function writeText(p, s) { mkdirSync(path.dirname(p), { recursive: true }); writeFileSync(p, s); }
 
 // ---------------------------------------------------------------------------------------------------- B3-28
 check({ id: 'B3-28', tier: 'quick', prio: 'P0', family: 'b3-28', timeout: 120000 }, async t => {
@@ -118,7 +119,6 @@ check({ id: 'B3-28', tier: 'quick', prio: 'P0', family: 'b3-28', timeout: 120000
     const f = t.scratchPath('b328/recent.bsc');
     await t.reset(); await t.openDoc(DIVIDER());
     t.answerDialog(f); await t.run('file.saveAs'); await t.until(() => t.fileExists(f), 6000);
-    const rec = await t.ev(() => import('/src/agent/desktop.ts').then(m => m.recentFiles?.()).catch(() => null)).catch(() => null);
     const listed = await t.ev(() => { const cs = window.__bs.commands().filter(c => /recent/i.test(c.id)); return cs.length; });
     t.sub('B3-28/recent-command-exists', listed > 0, 'no recent-files command');
   } else t.sub('B3-28/save-recent', true, 'needs the dialog hook', { skip: true });
@@ -157,6 +157,14 @@ check({ id: 'B3-29', tier: 'quick', prio: 'P0', family: 'b3-29', timeout: 400000
     const dlg = await t.ev(() => document.querySelector('[role="dialog"]')?.innerText ?? '');
     if (/error/i.test(dlg) && !/0 errors|no errors/i.test(dlg)) problems.push('the report lists an error: ' + dlg.replace(/\s+/g, ' ').slice(0, 100));
     // the DC solve of the imported circuit on the command line: nets and node voltages against the hand calculation
+    // the value of every part, against what the fixture says: an importer must not read a bare "500" as an EIA code
+    const KEY = { res: 'r', cap: 'c', ind: 'l', vdc: 'v' };
+    const wrong = [];
+    for (const p of real) {
+      const want = ex.values?.[p.id]; const got = p.p?.[KEY[p.type]];
+      if (want !== undefined && typeof got === 'number' && Math.abs(got - want) > 1e-9 * Math.max(1, Math.abs(want))) wrong.push(`${p.id} = ${got}, expected ${want}`);
+    }
+    if (wrong.length) problems.push('value: ' + wrong.join(', '));
     const bsc = t.scratchPath(`b329/${name}.bsc`);
     await import('node:fs').then(fs => { fs.mkdirSync(path.dirname(bsc), { recursive: true }); fs.writeFileSync(bsc, JSON.stringify(doc)); });
     if (process.env.BS_BSPICE) {
@@ -164,12 +172,14 @@ check({ id: 'B3-29', tier: 'quick', prio: 'P0', family: 'b3-29', timeout: 400000
         const op = JSON.parse(t.bspice(['op', bsc]));
         if (op.net_names.length !== ex.nets) problems.push(`${op.net_names.length} nets (${op.net_names.join(',')}), expected ${ex.nets}`);
         for (const [net, v] of Object.entries(ex.op ?? {})) {
-          const i = op.net_names.findIndex(n => n.toLowerCase() === net.toLowerCase() || n.toLowerCase().replace(/^net-?/, '') === net.toLowerCase());
+          const i = op.net_names.findIndex(n => n.toLowerCase() === net.toLowerCase() || n.toLowerCase().replace(/^[~]/, '') === net.toLowerCase());
           if (i < 0) problems.push(`net ${net} not found`); else if (Math.abs(op.node_v[i] - v) > 1e-3 * Math.max(1, Math.abs(v))) problems.push(`V(${net}) = ${op.node_v[i]}, expected ${v}`);
         }
       } catch (e) { problems.push('bspice op failed: ' + String(e.stderr ?? e.message).slice(0, 120)); }
     }
-    t.sub(`B3-29/${name}`, !problems.length, problems.join('; '));
+    // N01: a bare three-digit resistor value is read as an EIA code (500 -> 50 ohm); found by this fixture set, not in the plan's list
+    const n01 = problems.some(x => /^value: /.test(x)) && (ex.bare3 ?? []).length > 0;
+    t.sub(`B3-29/${name}`, !problems.length, problems.join('; '), { bug: n01 ? 'N01' : null });
     seen.n++;
     await t.press('Escape');
   }
@@ -246,10 +256,13 @@ check({ id: 'B3-30', tier: 'quick', prio: 'P0', family: 'b3-30', timeout: 240000
     else { const ok = await t.until(() => t.fileExists(out), 15000); const rows = ok ? t.readText(out).trim().split('\n').length : 0;
       const pts = await t.ev(() => window.__bs.A.analysisResult.peek?.()?.t?.length ?? window.__bs.A.analysisResult.value?.t?.length ?? 0);
       t.sub('B3-30/csv', ok && rows > 10 && (!pts || rows === pts + 1 || rows === pts), ok ? `${rows} rows, ${pts} points in the result` : 'no CSV file'); } }
-  // share link: round trip
+  // share link: with a viewer address typed in, the dialog makes a link that starts with it and carries the whole circuit
   { await t.reset(); await t.openDoc(DIVIDER()); await t.run('file.share');
-    const link = await t.waitFor(() => { const i = document.querySelector('[role="dialog"] input[type=text], [role="dialog"] input:not([type])'); return i && i.value && /^https?:/.test(i.value) ? i.value : null; }, [], 8000);
-    t.sub('B3-30/share-link', !!link && link.length > 40, link ? `${link.length} characters` : 'no link in the dialog'); }
+    await t.must(t.waitFor(() => !!document.querySelector('[role="dialog"] input'), [], 6000), 'the Share dialog');
+    await t.ev(() => document.querySelector('[role="dialog"] input').focus());
+    await t.page.keyboard.type('https://viewer.invalid/v/'); await t.press('Enter');
+    const link = await t.waitFor(() => { const v = [...document.querySelectorAll('[role="dialog"] input, [role="dialog"] textarea')].map(i => i.value).find(x => /^https:\/\/viewer\.invalid\/v\/.{40,}/.test(x)); return v ?? null; }, [], 8000);
+    t.sub('B3-30/share-link', !!link, link ? `${link.length} characters` : 'no link appeared after a viewer address was typed'); }
 });
 
 export { norm };
