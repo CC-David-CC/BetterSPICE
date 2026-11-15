@@ -731,7 +731,7 @@ pub mod budget {
         let need = result * b.factor;
         (need > b.limit).then(|| {
             format!(
-                "ngspice stopped this transient at {:.0} % of the way: it has made {points} points so far, so the whole run makes about {total:.2e} points of {} signals ({} of results, about {} of memory). The limit is {} ({}). ngspice adds a point at every switching edge, so the run makes far more points than its stop time over its maximum step.",
+                "ngspice stopped this transient at {:.0} % of the way: it has made {points} points so far, so at the rate so far the whole run makes {total:.2e} points of {} signals ({} of results, {} of memory). The limit is {} ({}). ngspice adds a point at every switching edge, so the run makes far more points than its stop time over its maximum step, and a switching circuit makes more points per step once its start-up is over, so the whole run can be larger still.",
                 frac * 100.0,
                 vectors.saturating_sub(1),
                 bytes(result),
@@ -752,6 +752,8 @@ pub mod budget {
             // the mains flyback at 3 %: 154,800 points of 92 vectors make 5.16e6 points, 3.8 GB of results, 11.4 GB
             let m = over(&b, 154_800, 92, 0.03).expect("over");
             assert!(m.contains("5.16e6 points of 91 signals") && m.contains("3.8 GB of results") && m.contains("11.4 GB of memory") && m.contains("4.0 GB (--max-memory)"), "{m}");
+            // beta F20: the average so far is no promise (the flyback stopped at 25 % with "about 1.76e6 points" and makes 4.95e6)
+            assert!(m.contains("at the rate so far the whole run makes 5.16e6") && m.contains("can be larger still") && !m.contains("about"), "{m}");
             assert!(over(&b, 154_800, 92, 0.02).is_none(), "before 3 % of the run");
             assert!(over(&b, 900, 92, 0.5).is_none(), "a handful of points");
             assert!(over(&Budget { limit: 2e10, ..b.clone() }, 154_800, 92, 0.03).is_none(), "within the limit");

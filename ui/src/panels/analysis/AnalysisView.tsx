@@ -725,7 +725,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
             {o && <ul class="an-drawbacks">{o.drawbacks.map(d => <li key={d}>{d}</li>)}</ul>}
             <div class="an-notice-btns">
               {o && <button class="btn2 sm" onClick={acceptFasterRun}>Switch to Gear and {eng(o.maxStep, 's').replace(/⁠/g, '')}</button>}
-              <button class="btn2 sm pri" onClick={keepSlowRun}>Keep {n.method === 'trap' ? 'trapezoidal' : n.method}</button>
+              <button class="btn2 sm pri" onClick={keepSlowRun}>Keep {n.method === 'trap' ? 'trapezoidal' : n.method === 'gear' ? 'Gear' : n.method === 'be' ? 'backward Euler' : n.method}</button>
             </div>
           </div>
         );
