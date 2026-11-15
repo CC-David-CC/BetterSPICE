@@ -530,7 +530,16 @@ fn amp_target(p: &AmpP, v: &[f64], i: &mut [f64]) {
     for x in i.iter_mut() {
         *x = 0.0;
     }
-    let (t, lo, hi) = match p.kind {
+    let (t, lo, hi) = amp_raw(p, v);
+    let rail = p.rail.min(0.25 * (hi - lo).abs().max(1e-3));
+    let tc = sclamp(t, lo + rail, hi - rail, 0.02);
+    let e = v[0] - tc;
+    i[0] = if p.sv.is_finite() { p.sv * (e / p.sv).cr_tanh() } else { e };
+}
+
+/// The target before its clamp, and the rails it is clamped to: (t, lo, hi), v as `amp_target`.
+fn amp_raw(p: &AmpP, v: &[f64]) -> (f64, f64, f64) {
+    match p.kind {
         AmpKind::InampRg { rf, rbuf } => {
             let (ip, im, r1, r2, rf_, vp, vn) = (v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
             // buffer currents through rbuf, their targets carrying the input-referred error (buf_i)
@@ -565,11 +574,121 @@ fn amp_target(p: &AmpP, v: &[f64], i: &mut [f64]) {
             let vs = v[3] - v[4];
             (v[4] + 0.5 * vs + 30e3 * ig, v[4], v[3])
         }
-    };
-    let rail = p.rail.min(0.25 * (hi - lo).abs().max(1e-3));
-    let tc = sclamp(t, lo + rail, hi - rail, 0.02);
+    }
+}
+
+/// d t / d v of `amp_raw` (each kind's target is linear or bilinear in the pin voltages, so this is exact) and the
+/// places of lo and hi in v.
+fn amp_raw_grad(p: &AmpP, v: &[f64], g: &mut [f64]) -> (usize, usize) {
+    match p.kind {
+        AmpKind::InampRg { rf, rbuf } => {
+            // t = ref + (r1 - r2) + rf / rbuf (ip - im + 2 d - r1 + r2), 2 d = vos + cm ((ip + im) / 2 - (vp + vn) / 2)
+            let k = rf / rbuf;
+            let (gc, hc) = (0.5 * p.cm, -0.5 * p.cm * k);
+            g[1] = k * (1.0 + gc);
+            g[2] = k * (gc - 1.0);
+            g[3] = 1.0 - k;
+            g[4] = k - 1.0;
+            g[5] = 1.0;
+            g[6] = hc;
+            g[7] = hc;
+            (7, 6)
+        }
+        AmpKind::Diff { gain } => {
+            g[1] = gain * (1.0 + 0.5 * p.cm);
+            g[2] = gain * (0.5 * p.cm - 1.0);
+            g[3] = 1.0;
+            g[4] = -0.5 * gain * p.cm;
+            g[5] = -0.5 * gain * p.cm;
+            (5, 4)
+        }
+        AmpKind::Mult { scale } => {
+            g[1] = (v[3] - v[4]) / scale;
+            g[2] = -g[1];
+            g[3] = (v[1] - v[2]) / scale;
+            g[4] = -g[3];
+            g[5] = 1.0;
+            (7, 6)
+        }
+        AmpKind::Hall { sens, rip } => {
+            g[1] = sens * (v[3] - v[4]) / (5.0 * rip);
+            g[2] = -g[1];
+            let k = sens * (v[1] - v[2]) / rip / 5.0;
+            g[3] = 0.5 + k;
+            g[4] = 0.5 - k;
+            (4, 3)
+        }
+        AmpKind::Sensor { x, sens, offset, ratio, vref } => {
+            let r = if ratio { (offset + sens * x) / vref } else { 0.0 };
+            g[1] = r;
+            g[2] = 1.0 - r;
+            (2, 1)
+        }
+        AmpKind::Audio { gain, sign } => {
+            g[1] = sign * gain;
+            g[2] = -sign * gain;
+            g[3] = 0.5;
+            g[4] = 0.5;
+            (4, 3)
+        }
+        AmpKind::Lm386 => {
+            g[1] = -30e3 / 150.0;
+            g[2] = 30e3 / 150.0;
+            g[3] = 0.5;
+            g[4] = 0.5;
+            g[5] = 30e3 / 150.0;
+            g[6] = -30e3 / 150.0;
+            (4, 3)
+        }
+    }
+}
+
+/// num.rs `sclamp(x, lo, hi, w)` and its partial derivatives over x, lo and hi.
+fn sclamp_d(x: f64, lo: f64, hi: f64, w: f64) -> (f64, f64, f64, f64) {
+    if hi <= lo {
+        return (0.5 * (lo + hi), 0.0, 0.5, 0.5);
+    }
+    // w' = min(w, (hi - lo) / 4)
+    let (w2, dwl, dwh) = if 0.25 * (hi - lo) < w { (0.25 * (hi - lo), -0.25, 0.25) } else { (w, 0.0, 0.0) };
+    // s = smax(x, lo, w'), m = smin(s, hi, w')
+    let (d1, r1) = (x - lo, ((x - lo) * (x - lo) + w2 * w2).sqrt());
+    let s = 0.5 * (x + lo + r1);
+    let (sx, sl, sw) = (0.5 * (1.0 + d1 / r1), 0.5 * (1.0 - d1 / r1), 0.5 * w2 / r1);
+    let (d2, r2) = (s - hi, ((s - hi) * (s - hi) + w2 * w2).sqrt());
+    let m = 0.5 * (s + hi - r2);
+    let (ms, mh, mw) = (0.5 * (1.0 - d2 / r2), 0.5 * (1.0 + d2 / r2), -0.5 * w2 / r2);
+    let dw = ms * sw + mw;
+    (m, ms * sx, ms * sl + dw * dwl, mh + dw * dwh)
+}
+
+/// The exact Jacobian of `amp_target` (row 0 of the n x n block `j`, the only row it drives): the clamp, the rails'
+/// headroom and the slew tanh by the chain rule on `amp_raw_grad`.
+fn amp_target_jac(p: &AmpP, v: &[f64], j: &mut [f64]) {
+    let mut g = [0.0; 8];
+    let (il, ih) = amp_raw_grad(p, v, &mut g);
+    let (t, lo, hi) = amp_raw(p, v);
+    // rail = min(p.rail, max(|hi - lo|, 1e-3) / 4)
+    let q = 0.25 * (hi - lo).abs().max(1e-3);
+    let (rail, drh) = if p.rail <= q { (p.rail, 0.0) } else { (q, if (hi - lo).abs() > 1e-3 { 0.25 * (hi - lo).signum() } else { 0.0 }) };
+    let (tc, dx, da, db) = sclamp_d(t, lo + rail, hi - rail, 0.02);
     let e = v[0] - tc;
-    i[0] = if p.sv.is_finite() { p.sv * (e / p.sv).cr_tanh() } else { e };
+    let ge = if p.sv.is_finite() {
+        let th = (e / p.sv).cr_tanh();
+        1.0 - th * th
+    } else {
+        1.0
+    };
+    // a = lo + rail, b = hi - rail: d a / d lo = 1 - drh, d a / d hi = drh, d b / d lo = drh, d b / d hi = 1 - drh
+    let mut dtc = [0.0; 8];
+    for k in 1..8 {
+        dtc[k] = dx * g[k];
+    }
+    dtc[il] += da * (1.0 - drh) + db * drh;
+    dtc[ih] += da * drh + db * (1.0 - drh);
+    j[0] = ge;
+    for k in 1..8.min(j.len()) {
+        j[k] = -ge * dtc[k];
+    }
 }
 
 /// Input buffer of the rg inamp with its input-referred error: nodes [rg, v+, v-, in, other in];
@@ -823,7 +942,8 @@ impl Device for Amp {
         for o in self.outs.iter_mut() {
             // the slew limit is a rate: none in a DC solve
             let p = if cx.ag0 == 0.0 { AmpP { sv: f64::INFINITY, ..o.p } } else { o.p };
-            o.tgt.load(cx, |v, i| amp_target(&p, v, i));
+            // exact where the difference quotient crosses the clamp or the slew tanh (beta hunt HM1-2)
+            o.tgt.load_exact(cx, |v, i| amp_target(&p, v, i), |v, j| amp_target_jac(&p, v, j));
             if let Some(pl) = &o.pole {
                 pl.load(cx);
             }
@@ -1186,5 +1306,78 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "xfmr_multi" => XfmrMulti::build(p),
         "digipot" => Digipot::build(p),
         _ => Amp::build(p),
+    }
+}
+
+#[cfg(test)]
+mod fx2_tests {
+    use super::*;
+
+    /// amp_target_jac against a central difference of amp_target, every kind, with the target swept from below the low
+    /// rail through the clamp's corners to above the high one, in DC (no slew limit) and transient (beta FX2, HM1-2).
+    #[test]
+    fn amp_target_jacobian_is_exact() {
+        let kinds = [
+            AmpKind::InampRg { rf: 24.7e3, rbuf: 0.01 },
+            AmpKind::Diff { gain: 100.0 },
+            AmpKind::Mult { scale: 10.0 },
+            AmpKind::Hall { sens: 0.185, rip: 1.2e-3 },
+            AmpKind::Sensor { x: 25.0, sens: 0.01, offset: 0.1, ratio: true, vref: 5.0 },
+            AmpKind::Audio { gain: 10.0, sign: -1.0 },
+            AmpKind::Lm386,
+        ];
+        let mut worst = 0.0f64;
+        for kind in kinds {
+            for sv in [f64::INFINITY, 1.9] {
+                // rail 1.2 V, 0.3 V, and one past a quarter of the supply (the headroom then follows the supply)
+                for rail in [1.2, 0.3, 40.0] {
+                    let p = AmpP { kind, rail, vos: 50e-6, sv, cm: 1e-5 };
+                    let mut base = [0.0, 2.5, 2.5, 2.5, 2.5, 0.2, 5.0, -5.0];
+                    match kind {
+                        AmpKind::Hall { .. } | AmpKind::Audio { .. } | AmpKind::Lm386 => base[3..7].copy_from_slice(&[5.0, 0.0, 1.0, 1.0]),
+                        AmpKind::Sensor { .. } => base[1..3].copy_from_slice(&[5.0, 0.0]),
+                        AmpKind::Diff { .. } => base[4..6].copy_from_slice(&[5.0, -5.0]),
+                        _ => {}
+                    }
+                    let mut g = [0.0; 8];
+                    let (il, ih) = amp_raw_grad(&p, &base, &mut g);
+                    let (lo, hi) = (base[il], base[ih]);
+                    for step in 0..=400 {
+                        let s = step as f64 / 400.0;
+                        // the target from 30 % of the supply below lo to 30 % above hi, through the input in1
+                        let want = lo + (hi - lo) * (1.6 * s - 0.3);
+                        let mut v = base;
+                        if g[1] != 0.0 {
+                            v[1] += (want - amp_raw(&p, &base).0) / g[1];
+                        }
+                        for y in [want + 0.5, want - 3.0] {
+                            v[0] = y;
+                            let mut j = [0.0; 64];
+                            amp_target_jac(&p, &v, &mut j);
+                            let mut gv = [0.0; 8];
+                            amp_raw_grad(&p, &v, &mut gv);
+                            for c in 0..8 {
+                                let f = |x: f64| {
+                                    let mut w = v;
+                                    w[c] = x;
+                                    let mut i = [0.0; 8];
+                                    amp_target(&p, &w, &mut i);
+                                    i[0]
+                                };
+                                // the target moves 0.2 mV: a hundredth of the clamp's 20 mV corner (the difference's
+                                // truncation error about 2e-5), and 2e5 times the round-off a gain of 2.47e6 gives an
+                                // input at 2.5 V (1.1e-9 V)
+                                let h = 2e-4 / gv[c].abs().max(1.0);
+                                let fd = (f(v[c] + h) - f(v[c] - h)) / (2.0 * h);
+                                let err = (fd - j[c]).abs() / (1.0 + fd.abs().max(j[c].abs()));
+                                worst = worst.max(err);
+                                assert!(err < 1e-4, "{kind:?} sv {sv} rail {rail} v {v:?} column {c}: exact {} difference {fd}", j[c]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        eprintln!("worst relative error of the exact Jacobian against a central difference: {worst:.2e}");
     }
 }

@@ -418,6 +418,8 @@ pub struct FdBlock {
     i0: Vec<f64>,
     i1: Vec<f64>,
     jv: Vec<f64>,
+    /// the exact Jacobian of `load_exact` (n x n)
+    je: Vec<f64>,
 }
 
 impl FdBlock {
@@ -429,7 +431,7 @@ impl FdBlock {
                 h.push(s.entry(r, c));
             }
         }
-        FdBlock { nodes: nodes.to_vec(), h, v: vec![0.0; n], i0: vec![0.0; n], i1: vec![0.0; n], jv: vec![0.0; n] }
+        FdBlock { nodes: nodes.to_vec(), h, v: vec![0.0; n], i0: vec![0.0; n], i1: vec![0.0; n], jv: vec![0.0; n], je: Vec::new() }
     }
     pub fn voltages(&self, x: &[f64]) -> Vec<f64> {
         self.nodes.iter().map(|&k| x[k]).collect()
@@ -462,6 +464,55 @@ impl FdBlock {
             self.v[c] = vc;
             for r in 0..n {
                 let j = (self.i1[r] - self.i0[r]) / d;
+                if j != 0.0 {
+                    cx.m[self.h[r * n + c]] += j;
+                    self.jv[r] += j * vc;
+                }
+            }
+        }
+        for r in 0..n {
+            cx.rhs[self.nodes[r]] -= self.i0[r] - self.jv[r];
+        }
+    }
+    /// As `load`, with the exact Jacobian `jac(v, j)` (row-major n x n, j zero on entry) standing in for every
+    /// forward-difference entry that misses it by more than 1e-3 of the larger of the two (plus 1e-8 for the
+    /// difference's round-off). A step of 1e-6 V through a gain of millions moves a target past its smooth clamp or
+    /// its slew tanh (the rg inamp: rf / rbuf = 2.47e6, a 6 V jump for a 2.5 V input): the difference quotient there
+    /// is no derivative, Newton converged linearly and stopped on its step test mV from the solution (beta hunt
+    /// HM1-2). Where the difference is right the stamps are those of `load`, bit for bit.
+    pub fn load_exact<F: FnMut(&[f64], &mut [f64]), J: FnOnce(&[f64], &mut [f64])>(&mut self, cx: &mut LoadCtx, mut f: F, jac: J) {
+        let n = self.nodes.len();
+        for (k, &node) in self.nodes.iter().enumerate() {
+            self.v[k] = cx.x[node];
+        }
+        for x in self.i0.iter_mut() {
+            *x = 0.0;
+        }
+        f(&self.v, &mut self.i0);
+        self.je.clear();
+        self.je.resize(n * n, 0.0);
+        jac(&self.v, &mut self.je);
+        for x in self.jv.iter_mut() {
+            *x = 0.0;
+        }
+        for c in 0..n {
+            if self.nodes[c] == 0 {
+                continue;
+            }
+            let vc = self.v[c];
+            let d = 1e-6 * vc.abs().max(1.0);
+            self.v[c] = vc + d;
+            for x in self.i1.iter_mut() {
+                *x = 0.0;
+            }
+            f(&self.v, &mut self.i1);
+            self.v[c] = vc;
+            for r in 0..n {
+                let mut j = (self.i1[r] - self.i0[r]) / d;
+                let e = self.je[r * n + c];
+                if (j - e).abs() > 1e-3 * j.abs().max(e.abs()) + 1e-8 {
+                    j = e;
+                }
                 if j != 0.0 {
                     cx.m[self.h[r * n + c]] += j;
                     self.jv[r] += j * vc;
