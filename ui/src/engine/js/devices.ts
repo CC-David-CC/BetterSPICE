@@ -4713,10 +4713,14 @@ type DevCtor = new (part: BscPart, n: number[]) => Dev;
 export const MOS_ALT: { vdmos: DevCtor | null } = { vdmos: null };
 const isVdmos = (part: BscPart) => { const v = part.p?.vdmos; return part.variant === 'vdmos' || (typeof v === 'boolean' ? v : Number(v) !== 0 && v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))); };
 const Mosfet = function (part: BscPart, n: number[]) { return isVdmos(part) && MOS_ALT.vdmos ? new MOS_ALT.vdmos(part, n) : new Mos(part, n); } as unknown as DevCtor;
+/** prot.rs owns a diode of variant tvs_bi (a bidirectional TVS, two breakdown junctions back to back): j6/prot.ts registers
+ *  its model here, every other diode stays the Diode below */
+export const DIODE_ALT: { tvs_bi: DevCtor | null } = { tvs_bi: null };
+const DiodeOrTvs = function (part: BscPart, n: number[]) { return part.variant === 'tvs_bi' && DIODE_ALT.tvs_bi ? new DIODE_ALT.tvs_bi(part, n) : new Diode(part, n); } as unknown as DevCtor;
 export const DEVICES: Record<string, DevCtor> = {
   res: pickModel(Res, ResX, resWants), pot: Pot, cap: pickModel(Cap, CapX, capWants), ind: pickModel(Ind, IndX, indWants), wireseg: Wireseg, xfmr: Xfmr, switch: Switch, fuse: Fuse, vswitch: VSwitch,
   vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, vfunc: Vfunc, vsquare: Vsquare, battery: Battery, idc: Idc, isin: Isin, ifunc: Ifunc, vcvs: pickModel(Vcvs, PolySrc, polyWants), vccs: pickModel(Vccs, PolySrc, polyWants), ccvs: pickModel(Ccvs, PolySrc, polyWants), cccs: pickModel(Cccs, PolySrc, polyWants),
-  diode: Diode, led: Led, npn: Bjt, pnp: Bjt, nmos: Mosfet, pmos: Mosfet,
+  diode: DiodeOrTvs, led: Led, npn: Bjt, pnp: Bjt, nmos: Mosfet, pmos: Mosfet,
   opamp: OpAmp, comparator: Comparator, vref: Vref, timer555: Timer555, reg: Reg, pwmgen: PwmGen, ctrl: Ctrl,
   gate: Gate, xfmr_wdg: XfmrWdg, xfmr_multi: XfmrMulti, njf: Jfet, pjf: Jfet, tline: TLine, ldo: Ldo, dcmotor: DcMotor, xtal: Bvd, resonator: Bvd, solar: Solar, pptc: ThermR, ntc: ThermR, ptc: ThermR, rtd: ThermR, isense_hall: AnaAmp, asensor: AnaAmp,
   not: Logic, and: Logic, or: Logic, nand: Logic, nor: Logic, xor: Logic, dff: Logic, counter4: Logic, jkff: Logic, tff: Logic, dlatch: Logic, srlatch: Logic,
