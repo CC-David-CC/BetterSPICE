@@ -2,7 +2,7 @@
 // live), LV-JS1 (the JS fallback runs or refuses every example), LV-ST1 (live start = Simulate's operating point, or 0 V
 // at rest), LV-SET1 (the Setup method / gmin: live uses Trap and the default gmin, and says so).
 // Tolerances: lib.mjs TOL / WINDOW (from the catalogue, .claude/agent-reports/b2-live-vs-sim.md section 6).
-import { examples, readText, short, docTimes, check, loadWasm, viteLoad, runRows, runJs, tranRun, compareSignal, TOL, hasDrive, oscMetrics } from '../lib.mjs';
+import { examples, readText, short, docTimes, check, loadWasm, viteLoad, runRows, runJs, tranRun, compareSignal, TOL, hasDrive, oscMetrics, driveOf, drivenFigures, scaleOf } from '../lib.mjs';
 import { liveEqualsSimulate } from './identity.mjs';
 
 /** The 15 families of LV-EX1 and their example folders (the sources family picks examples by source part type). */
@@ -156,10 +156,16 @@ async function js2(m, it, json0, doc0, T, stop, names) {
   // that only moves the numbers at round-off. Where that run is itself beyond the JS limits from the first, the waveform's
   // detail is not set by the circuit (F17: a free-running oscillator's every regenerative switch amplifies the numerical
   // noise, opamp-relaxation's fourth edge moves 6 us = 12 steps under a 1e-13 change of the step; the DC point's residual,
-  // within the Newton tolerance, seeds its start). For a free-running oscillator (no periodic source) such a signal is
-  // compared by its phase-independent figures (period, duty, amplitude) at the JS limits, which the second WASM run must
-  // meet as well. Every other signal and circuit keeps the pointwise comparison; a failure there names how far the second
-  // WASM run is, as evidence only.
+  // within the Newton tolerance, seeds its start; F18: a driven converter's dead-time ring, half-bridge-converter's swings
+  // 21 to 48 V in WASM and 32 to 38 V at the 1e-12 longer step). Such a signal is compared by the figures the circuit does
+  // set, at the JS limits, and the second WASM run must meet the same figures: a free-running oscillator (no periodic
+  // source) by its phase-independent ones (period, duty, amplitude), a driven circuit by its mean and rms over each drive
+  // period, its settled value and its edge times after the drive's edges (driveOf, drivenFigures, drivenCompare). The
+  // signals of one circuit share its rings (forward-tapped: I(D3)'s edge comes at a phase of V(X)'s ring, which the second
+  // run does not reproduce), so one signal the reference does not reproduce makes every failing switching signal of the
+  // circuit compared by its figures, and every failing smooth signal the second run does not reproduce either. Every
+  // circuit whose reference reproduces (every compared signal within the JS limits in the second run) keeps the pointwise
+  // comparison.
   const e2 = new m.Engine(json); e2.setDt(T.dtExact * (1 + 1e-12));
   const tw = runRows(e2, stop, names); e2.free();
   const notes = [];
@@ -168,9 +174,20 @@ async function js2(m, it, json0, doc0, T, stop, names) {
   // the phase of an oscillator is one for all its signals: one not reproducible by the reference makes them all compared by
   // their figures (each against the reference's own second run as well)
   const phaseFree = !hasDrive(doc) && [...twin.values()].some(y => !y.ok);
+  // a driven circuit's reference is reproducible when the second run is within the JS limits on every compared signal
+  const loose = hasDrive(doc) && !tw.stopped ? cmp.filter(c => tw.s[c.name]).map(c => twin.get(c.name) ?? compareSignal(c.name, wl, tw, stop, T.dtExact, TOL.js, doc, T.dtExact)).filter(y => !y.ok) : [];
+  const drive = loose.length ? driveOf(doc, stop, await viteLoad('/src/engine/funcgen.ts')) : null;
+  const why = loose.map(y => `${y.name} ${y.ratio.toFixed(2)}x`).join(', ');
   for (const x of failing) {
     const y = twin.get(x.name);
-    if (hasDrive(doc)) { if (!y.ok) x.fails.push(`WASM at a 1e-12 longer max step is ${y.ratio.toFixed(2)}x from WASM`); continue; }
+    if (hasDrive(doc)) {
+      // a smooth signal the second run reproduces keeps its pointwise comparison (no edge of its own to take a ring's
+      // phase from)
+      if (!loose.length || (y.ok && x.cls !== 'switching')) continue;
+      const r = drivenCompare(x, y, why, wl, jl, tw, stop, T.dtExact, drive);
+      if (r.ok) { x.ok = true; notes.push(r.note); } else x.fails = [r.note];
+      continue;
+    }
     if (!phaseFree) continue;
     // over at least two periods from the first rising crossing in the window (2 % of the stop time on: the start-up's first
     // half period is before it; the run may hold only a few periods of a slow oscillator)
@@ -187,9 +204,55 @@ async function js2(m, it, json0, doc0, T, stop, names) {
     notes.push(`${x.name} by its figures (${fmt(rj)} over ${a.n} periods; pointwise ${x.ratio.toFixed(2)}x, WASM itself ${y.ratio.toFixed(2)}x at a 1e-12 longer step)`);
   }
   bad = worstOf(cmp);
-  if (!bad) return check(id, true, `${summary(cmp)} within the JS limits (start states within ${startDiff.toExponential(1)} V); phase set by round-off: ${notes.join('; ')}`, performance.now() - t0);
+  if (!bad) return check(id, true, `${summary(cmp)} within the JS limits (start states within ${startDiff.toExponential(1)} V); ${hasDrive(doc) ? 'detail' : 'phase'} set by round-off: ${notes.join('; ')}`, performance.now() - t0);
   const tag = jsBug(doc, null, startDiff);
   return check(id, false, `${tag || 'D49 (JS fallback beyond its limits against WASM)'}: ${bad} (start ${startDiff.toFixed(4)} apart)`, performance.now() - t0);
+}
+
+/** LV-JS2's figures of a failing signal x of a driven circuit the reference does not reproduce pointwise (the run at a
+ *  1e-12 longer max step, `tw`, beyond the JS limits from the reference `wl` on the signals in `why`; `y` is that run's
+ *  pointwise comparison of x): drivenFigures of the reference, the JS run `jl` and `tw`, each as a fraction of its JS
+ *  limit. The mean of every drive period and the settled value (the last quarter's
+ *  mean) against the mean limits (swMean for a switching signal, mean for a smooth one), the rms of every drive period
+ *  against swRipple (a current at twice the voltage limits, as in compareSignal), and for a switching node voltage the edge
+ *  time after each drive edge against swEdgeSteps steps, at the reference's edges that the second WASM run reproduces
+ *  within that limit (the others are set by the ring's round-off), which must be at least 90 % of them. The second WASM
+ *  run must meet the mean, rms and settled limits, else the signal stays failing. */
+export function drivenCompare(x, y, why, wl, jl, tw, stop, dt, drive) {
+  const n = x.name, L = TOL.js, ref = wl.s[n];
+  const pre = `${n} [${x.cls}] of a circuit the reference does not reproduce pointwise (WASM at a 1e-12 longer max step: ${why})`;
+  if (!drive) return { ok: false, note: `${pre}, and no pulse-shaped drive to take its figures over: ${x.fails.join('; ')}` };
+  const { mn, mx, scale } = scaleOf(n, ref), mid = (mn + mx) / 2, sw = mx - mn;
+  const isI = n.startsWith('I('), kI = isI ? 2 : 1;
+  const fa = drivenFigures(wl.t, ref, stop, drive, mid, sw), fb = drivenFigures(jl.t, jl.s[n], stop, drive, mid, sw, fa.side), fc = drivenFigures(tw.t, tw.s[n], stop, drive, mid, sw, fa.side);
+  if (fa.mean.length < 2) return { ok: false, note: `${pre}, and fewer than 2 drive periods (${drive.W.toExponential(2)} s) in the window: ${x.fails.join('; ')}` };
+  const worst = (u, key) => { let m = 0; for (let i = 0; i < fa[key].length; i++) { const d = Math.abs(u[key][i] - fa[key][i]); m = Number.isFinite(d) ? Math.max(m, d) : Infinity; } return m / scale; };
+  const limS = x.cls === 'smooth' ? L.mean : kI * L.swMean;
+  const figs = u => ({ mean: worst(u, 'mean') / (kI * L.swMean), rms: worst(u, 'rms') / (kI * L.swRipple), settled: Math.abs(u.settled - fa.settled) / scale / limS });
+  const fj = figs(fb), fw = figs(fc);
+  const fmt = f => `period means ${(f.mean * kI * L.swMean).toFixed(4)}, period rms ${(f.rms * kI * L.swRipple).toFixed(4)}, settled ${(f.settled * limS).toFixed(4)}`;
+  if (Object.values(fw).some(r => !(r <= 1))) return { ok: false, note: `${pre}, nor by its figures over ${fa.mean.length} drive periods (WASM itself: ${fmt(fw)} of the scale ${scale.toPrecision(3)}): ${x.fails.join('; ')}` };
+  // edge times after the drive's edges (switching node voltages only, as compareSignal's edge check)
+  let edgeNote = '', edgeR = 0;
+  if (x.cls === 'switching' && !isI) {
+    const lim = L.swEdgeSteps * dt;
+    let nRef = 0, nRep = 0, nOff = 0;
+    for (let i = 0; i < fa.edge.length; i++) {
+      const a = fa.edge[i];
+      if (Number.isNaN(a)) continue;
+      nRef++;
+      if (!(Math.abs(fc.edge[i] - a) <= lim)) continue;
+      nRep++;
+      const r = Math.abs(fb.edge[i] - a) / lim;
+      if (!(r <= 1)) nOff++;
+      edgeR = Math.max(edgeR, Number.isNaN(r) ? Infinity : r);
+    }
+    if (nRep < 0.9 * nRef) return { ok: false, note: `${pre}, and its edge times after the drive's edges are not reproducible either (${nRep} of ${nRef} in the second WASM run): ${x.fails.join('; ')}` };
+    edgeNote = !nRef ? ', no edge within a tenth of the period after the drive edges' : `, edge times ${Number.isFinite(edgeR) ? (edgeR * L.swEdgeSteps).toFixed(2) : 'missing'} steps at ${nRep} of ${nRef} drive edges${nOff ? ` (${nOff} beyond ${L.swEdgeSteps} steps)` : ''}`;
+  }
+  const over = [...Object.values(fj), edgeR].some(r => !(r <= 1));
+  const body = `${fmt(fj)}${edgeNote} over ${fa.mean.length} drive periods of ${drive.W.toExponential(2)} s (WASM itself: ${fmt(fw)}; scale ${scale.toPrecision(3)}; pointwise ${x.ratio.toFixed(2)}x, WASM itself ${y.ratio.toFixed(2)}x)`;
+  return over ? { ok: false, note: `${pre}; figures beyond the JS limits: ${body}` } : { ok: true, note: `${n} by its figures: ${body}` };
 }
 
 /** LV-JS1: every example the JS engine loads runs to its stop time (at most 20,000 steps of its own) without halting;

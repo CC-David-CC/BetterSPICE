@@ -302,6 +302,79 @@ export function hasDrive(doc) {
   });
 }
 
+/** The drive of a driven circuit: the period of its pulse-shaped periodic sources (vpulse / ipulse, and vfunc / ifunc
+ *  through engine/funcgen.ts `funcShape`, `FG` that module) taken together (their least common multiple, from 64 periods
+ *  on none), and the times of their fast edges (a rise or fall under a tenth of the period: a pulse's two edges, a
+ *  sawtooth's reset) up to `stop`. null when the circuit has no such source. */
+export function driveOf(doc, stop, FG) {
+  const shapes = [];
+  for (const p of doc.parts || []) {
+    const q = p.p || {};
+    if (p.type === 'vpulse' || p.type === 'ipulse') {
+      // the part's defaults (devices.ts Vpulse spec)
+      const n = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+      shapes.push({ delay: n(q.delay, 0), rise: n(q.rise, 1e-9), fall: n(q.fall, 1e-9), width: n(q.width, 5e-6), period: n(q.period, 1e-5) });
+    } else if (p.type === 'vfunc' || p.type === 'ifunc') {
+      const s = FG.funcShape(q, p.variant, p.type === 'ifunc');
+      if (s.kind === 'pulse') shapes.push(s);
+    }
+  }
+  const sh = shapes.filter(s => s.period > 0 && Number.isFinite(s.period));
+  if (!sh.length) return null;
+  let W = sh[0].period;
+  for (const s of sh.slice(1)) {
+    let k = 1; while (k <= 64 && Math.abs(Math.round(k * W / s.period) * s.period - k * W) > 1e-9 * k * W) k++;
+    if (k > 64) return null;
+    W *= k;
+  }
+  const edges = [];
+  for (const s of sh) for (let k = Math.floor(-s.delay / s.period); s.delay + k * s.period <= stop; k++) {
+    const b = s.delay + k * s.period;
+    if (s.rise < 0.1 * s.period) edges.push(b);
+    if (s.fall < 0.1 * s.period) edges.push(b + s.rise + s.width);
+  }
+  return { W, edges: [...new Set(edges.filter(t => t >= 0 && t <= stop))].sort((a, b) => a - b) };
+}
+
+/** The figures of a driven signal that do not depend on the detail of its edges and rings: the mean and the rms about
+ *  it over every whole drive period in the window [WINDOW.from stop, stop] (periods counted from t = 0), the mean of the
+ *  last quarter (the settled value), and its edge time after each drive edge te: where the signal is clearly on one side
+ *  of the mid level at te (beyond the 10 % band of `crossings`), the first time from te on that it is at or past the mid
+ *  level, when that is within a tenth of the drive period (else NaN: the drive moves it no further than its ring).
+ *  `mid` and `swing` from the reference, and `side` (the side of each drive edge, -1, 0 or 1) from the reference's own
+ *  figures, so every run is timed against the transition the reference makes. */
+export function drivenFigures(t, v, stop, drive, mid, swing, side = null) {
+  const { W, edges } = drive, t0 = stop * WINDOW.from;
+  const at = (T, a) => { let lo = 0, hi = T.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m] <= a) lo = m; else hi = m; } return lo; };
+  const mean = [], rms = [];
+  for (let a = Math.ceil(t0 / W - 1e-9) * W; a + W <= stop * (1 + 1e-12); a += W) {
+    const b = a + W; let s = 0, s2 = 0, pt = a, pv = interp(t, v, a);
+    for (let k = at(t, a) + 1; k < t.length && pt < b; k++) {
+      const tk = Math.min(t[k], b), vk = t[k] > b ? interp(t, v, b) : v[k];
+      if (tk > pt) { const h = tk - pt; s += (pv + vk) / 2 * h; s2 += (pv * pv + pv * vk + vk * vk) / 3 * h; }
+      pt = tk; pv = vk;
+    }
+    const m = s / W; mean.push(m); rms.push(Math.sqrt(Math.max(0, s2 / W - m * m)));
+  }
+  let q = 0, w = 0, pt = 0.75 * stop, pv = interp(t, v, pt);
+  for (let k = at(t, pt) + 1; k < t.length && pt < stop; k++) { const tk = Math.min(t[k], stop), vk = t[k] > stop ? interp(t, v, stop) : v[k]; if (tk > pt) { q += (pv + vk) / 2 * (tk - pt); w += tk - pt; } pt = tk; pv = vk; }
+  const de = edges.filter(x => x >= t0 && x <= 0.98 * stop);
+  const sides = side ?? de.map(te => { const d = interp(t, v, te) - mid; return Math.abs(d) > 0.1 * swing ? Math.sign(d) : 0; });
+  const edge = de.map((te, i) => {
+    const sd = sides[i]; if (!sd) return NaN;
+    const end = te + 0.1 * W;
+    let pt = te, pv = interp(t, v, te);
+    if (sd * (pv - mid) <= 0) return te;
+    for (let k = at(t, te) + 1; k < t.length && pt < end; k++) {
+      const tk = t[k], vk = v[k];
+      if (tk > pt && sd * (vk - mid) <= 0) { const x = pt + (tk - pt) * (mid - pv) / ((vk - pv) || 1); return x < end ? x : NaN; }
+      pt = tk; pv = vk;
+    }
+    return NaN;
+  });
+  return { mean, rms, settled: w > 0 ? q / w : NaN, edge, side: sides };
+}
+
 /** Class of a reference signal: 'smooth' (no edge), 'switching' (edges, driven), 'oscillator' (periodic, free running). */
 export function classify(name, t, v, stop, step, doc) {
   const t0 = stop * WINDOW.from; const { mn, mx, scale } = scaleOf(name, v);
