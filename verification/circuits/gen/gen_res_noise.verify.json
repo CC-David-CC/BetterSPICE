@@ -1,0 +1,43 @@
+{
+ "note": "10 k / 10 k divider: output noise against ngspice .noise and the closed form sqrt(4 k T R) of the 5 k parallel resistance at 300.15 K",
+ "priority": "P1",
+ "group": "res",
+ "covers": [
+  {
+   "type": "res",
+   "keys": [
+    "noise"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "noise",
+   "output": "V(OUT)",
+   "source": "V1",
+   "fstart": 1,
+   "fstop": 1000000,
+   "ppd": 10
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "noise",
+   "signal": "onoise",
+   "at": 1000,
+   "value": 9.103865084127731e-09,
+   "rel": 0.001,
+   "formula": "sqrt(4*k_B*300.15*5000)"
+  },
+  {
+   "analysis": "noise",
+   "signal": "onoise_total",
+   "value": 9.10386053219405e-06,
+   "rel": 0.01,
+   "formula": "sqrt(4*k_B*300.15*5000*(1e6-1))"
+  }
+ ]
+}

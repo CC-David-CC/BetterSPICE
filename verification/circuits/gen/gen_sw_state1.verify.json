@@ -1,0 +1,182 @@
+{
+ "note": "Mechanical switches at state 1, every common (tact4: a1) at 5 V, every other terminal through 1 k to ground (DEVICES_EXT A4 contact tables): closed reads 5 x 1 k / (1 k + ron), open about 0",
+ "priority": "P1",
+ "group": "sw",
+ "covers": [
+  {
+   "type": "sw",
+   "variant": [
+    "spst",
+    "spdt",
+    "toggle",
+    "slide",
+    "dpst",
+    "dpdt",
+    "push_no",
+    "push_nc",
+    "tact4",
+    "micro",
+    "reed"
+   ],
+   "keys": [
+    "state",
+    "ron"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(SPST_A)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(SPDT_A)",
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(SPDT_B)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(TOG_A)",
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(TOG_B)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(SLI_A)",
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(SLI_B)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(DPST_A1)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(DPST_A2)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(DPDT_A1)",
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(DPDT_B1)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(DPDT_A2)",
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(DPDT_B2)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(PNO_A)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(PNC_A)",
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(T_A2)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(T_B1)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(T_B2)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(MIC_NC)",
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(MIC_NO)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961,
+   "formula": "closed when {c} = 1 at state {st}"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(REED_A)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961,
+   "formula": "closed when {c} = 1 at state {st}"
+  }
+ ]
+}

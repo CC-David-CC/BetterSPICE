@@ -1,0 +1,237 @@
+{
+ "bsc": 1,
+ "name": "gen_deadtime",
+ "category": "Verification",
+ "description": "Dead-time generator, td 500 ns, on a 100 kHz 50 % square: each output is high for half a period less td, so both duties are 0.5 - td f = 0.45 and they never overlap. Fails W1-05: with the input low the engine starts outB low (ngspice: high, the complement of the input) until the first input edge",
+ "parts": [
+  {
+   "id": "VI",
+   "type": "vpulse",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 5,
+    "width": 4.99e-06,
+    "period": 1e-05,
+    "delay": 1e-06,
+    "rise": 1e-08,
+    "fall": 1e-08
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "U1",
+   "type": "deadtime",
+   "pins": [
+    [
+     14,
+     5
+    ],
+    [
+     20,
+     4
+    ],
+    [
+     20,
+     6
+    ],
+    [
+     17,
+     10
+    ]
+   ],
+   "p": {
+    "td": 5e-07
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     17,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "RA",
+   "type": "res",
+   "pins": [
+    [
+     30,
+     4
+    ],
+    [
+     34,
+     4
+    ]
+   ],
+   "p": {
+    "r": 10000
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     36,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "RB",
+   "type": "res",
+   "pins": [
+    [
+     44,
+     4
+    ],
+    [
+     48,
+     4
+    ]
+   ],
+   "p": {
+    "r": 10000
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     50,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   5,
+   12,
+   5
+  ],
+  [
+   20,
+   4,
+   22,
+   4
+  ],
+  [
+   20,
+   6,
+   22,
+   6
+  ],
+  [
+   17,
+   10,
+   17,
+   12
+  ],
+  [
+   30,
+   4,
+   28,
+   4
+  ],
+  [
+   34,
+   4,
+   36,
+   4
+  ],
+  [
+   44,
+   4,
+   42,
+   4
+  ],
+  [
+   48,
+   4,
+   50,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    12,
+    5
+   ]
+  },
+  {
+   "name": "OA",
+   "at": [
+    22,
+    4
+   ]
+  },
+  {
+   "name": "OB",
+   "at": [
+    22,
+    6
+   ]
+  },
+  {
+   "name": "OA",
+   "at": [
+    28,
+    4
+   ]
+  },
+  {
+   "name": "OB",
+   "at": [
+    42,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

@@ -1,0 +1,72 @@
+{
+ "note": "PTC thermistors in 10 k dividers from 0.1 V (DEVICES_EXT A11). Switching (r25 100): R = r25 exp(-0.01 (T - 25)) below t_c 80 C (25 and 60 C), capped at r_max_ratio r25 = 1 M far above (200 C). Linear KTY (r25 1 k): R = r25 (1 + alpha dT + beta2 dT^2) at -20, 25 and 100 C",
+ "priority": "P1",
+ "group": "thermal",
+ "covers": [
+  {
+   "type": "ptc",
+   "variant": [
+    "switching",
+    "linear"
+   ],
+   "keys": [
+    "r25",
+    "t_c",
+    "slope",
+    "r_max_ratio",
+    "alpha",
+    "beta2"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(S0)",
+   "value": 0.09900990099009901,
+   "rel": 0.0001,
+   "formula": "0.1*1e4/(1e4 + 100)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(S1)",
+   "value": 0.09930024301441567,
+   "rel": 0.0001,
+   "formula": "0.1*1e4/(1e4 + 100*exp(-0.35))"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(S2)",
+   "value": 0.0009900990099009901,
+   "formula": "capped at 1e4 x r25",
+   "rel": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(L0)",
+   "value": 0.0935924349422021,
+   "formula": "KTY polynomial at -20 C",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(L1)",
+   "value": 0.09090909090909091,
+   "formula": "KTY polynomial at 25 C",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(L2)",
+   "value": 0.08547040507095914,
+   "formula": "KTY polynomial at 100 C",
+   "rel": 0.0001
+  }
+ ]
+}

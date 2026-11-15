@@ -1,0 +1,65 @@
+{
+ "note": "Inverter with tplh 20 ns, tphl 50 ns, vil 1.5 V, vih 3.5 V, voh 4.8 V, vol 0.2 V, cin 10 pF from a 0 to 5 V ramp over 10 us and back (thresholds and separate delays are not exported: closed forms). The output edge starts tpd / 2 after the input crossing and lasts tpd, so its middle is tpd after the crossing",
+ "priority": "P1",
+ "group": "logic",
+ "covers": [
+  {
+   "type": "not",
+   "keys": [
+    "tplh",
+    "tphl",
+    "vil",
+    "vih",
+    "voh",
+    "vol",
+    "cin"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 3e-05,
+   "maxStep": 2e-09
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(Y)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "fall",
+   "value": 8.05e-06,
+   "formula": "input reaches vih 3.5 V at 8 us, + tphl",
+   "abs": 1e-08
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Y)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "rise",
+   "value": 2.3020000000000003e-05,
+   "formula": "input falls to vil 1.5 V at 23 us, + tplh",
+   "abs": 1e-08
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Y)",
+   "at": 5e-07,
+   "value": 4.8,
+   "formula": "voh",
+   "rel": 0.002
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Y)",
+   "at": 1.5e-05,
+   "value": 0.2,
+   "formula": "vol",
+   "abs": 0.01
+  }
+ ]
+}

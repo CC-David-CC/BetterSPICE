@@ -1,0 +1,74 @@
+{
+ "note": "Optocoupler CTR (DEVICES_EXT A7): the photocurrent ctr if / bf drives the output NPN's base, so in the active region Ic = ctr if. Each LED from its own current source, collectors through 100 ohm from 5 V: V(C) = 5 - 100 ctr k if (transistor and transistor_b 1 at 5 mA, darlington 5 at 1 mA, slot 0.2 blocked, reflective 0.05 at reflect 0.5 swept to 10 mA)",
+ "priority": "P1",
+ "group": "opto",
+ "covers": [
+  {
+   "type": "opto",
+   "variant": [
+    "transistor",
+    "transistor_b",
+    "darlington",
+    "slot",
+    "reflective"
+   ],
+   "keys": [
+    "ctr",
+    "if_test",
+    "blocked",
+    "reflect"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "dc",
+   "source": "IF5",
+   "start": 0,
+   "stop": 0.01,
+   "step": 0.0005
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(C1)",
+   "value": 4.5,
+   "formula": "transistor: Ic = ctr if",
+   "rel": 0.01
+  },
+  {
+   "analysis": "op",
+   "signal": "V(C2)",
+   "value": 4.5,
+   "formula": "transistor_b, base open",
+   "rel": 0.01
+  },
+  {
+   "analysis": "op",
+   "signal": "V(C3)",
+   "value": 4.5,
+   "formula": "darlington ctr 5",
+   "rel": 0.01
+  },
+  {
+   "analysis": "op",
+   "signal": "V(C4)",
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "slot blocked: dark current only"
+  },
+  {
+   "analysis": "dc",
+   "signal": "V(C5)",
+   "at": 0.008,
+   "value": 4.98,
+   "formula": "reflective ctr 0.05 x reflect 0.5",
+   "rel": 0.005
+  }
+ ]
+}

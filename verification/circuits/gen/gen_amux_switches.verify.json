@@ -1,0 +1,83 @@
+{
+ "note": "4066 quad switch (C0, C2 high), single SPST (IN high), SPDT and dual SPDT (IN low: COM to NC; IN2 high: COM2 to NO2) on 5 V; inputs at distinct levels, the switched sides into 1 M",
+ "priority": "P1",
+ "group": "amux",
+ "covers": [
+  {
+   "type": "amux",
+   "variant": [
+    "spst_quad",
+    "spst",
+    "spdt",
+    "dual_spdt"
+   ],
+   "keys": [
+    "nc"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(Z0)",
+   "value": 0.9998892122752798,
+   "abs": 1e-05,
+   "formula": "vz(1.0)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Z1)",
+   "min": -0.01,
+   "max": 0.01,
+   "formula": "C1 low: open"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Z2)",
+   "value": 1.9997976204808074,
+   "abs": 1e-05,
+   "formula": "vz(2.0)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Z3)",
+   "min": -0.01,
+   "max": 0.01,
+   "formula": "C3 low: open"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(SC)",
+   "value": 2.9996964307212113,
+   "abs": 1e-05,
+   "formula": "vz(3.0)"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(PC)",
+   "value": 4.49946366393126,
+   "formula": "IN low: COM to NC",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "op",
+   "signal": "V(DC1)",
+   "value": 3.7495969183312794,
+   "formula": "IN1 low: NC1",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "op",
+   "signal": "V(DC2)",
+   "value": 1.2498656394437597,
+   "formula": "IN2 high: NO2",
+   "abs": 1e-05
+  }
+ ]
+}

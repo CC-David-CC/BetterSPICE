@@ -1,0 +1,123 @@
+{
+ "note": "DIP switches with a bit mask (dip4 state 5: switches 1 and 3 on; dip8 state 0xA0: 6 and 8 on) and a 4-position rotary at state 2 (com to p3), commons at 5 V, outputs through 1 k",
+ "priority": "P1",
+ "group": "sw",
+ "covers": [
+  {
+   "type": "sw",
+   "variant": [
+    "dip4",
+    "dip8",
+    "rotary"
+   ],
+   "keys": [
+    "state",
+    "positions"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(D4_1)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D4_2)",
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D4_3)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D4_4)",
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D8_1)",
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D8_2)",
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D8_3)",
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D8_4)",
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D8_5)",
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D8_6)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D8_7)",
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D8_8)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961
+  },
+  {
+   "analysis": "op",
+   "signal": "V(R_P1)",
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(R_P2)",
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(R_P3)",
+   "min": 4.99890000199996,
+   "max": 5.000900001999961
+  },
+  {
+   "analysis": "op",
+   "signal": "V(R_P4)",
+   "min": -0.001,
+   "max": 0.001
+  }
+ ]
+}

@@ -1,0 +1,161 @@
+{
+ "bsc": 1,
+ "name": "gen_logic_keys",
+ "category": "Verification",
+ "description": "Inverter with tplh 20 ns, tphl 50 ns, vil 1.5 V, vih 3.5 V, voh 4.8 V, vol 0.2 V, cin 10 pF from a 0 to 5 V ramp over 10 us and back (thresholds and separate delays are not exported: closed forms). The output edge starts tpd / 2 after the input crossing and lasts tpd, so its middle is tpd after the crossing",
+ "parts": [
+  {
+   "id": "VA",
+   "type": "vpulse",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 5,
+    "width": 5e-06,
+    "period": 5e-05,
+    "delay": 1e-06,
+    "rise": 1e-05,
+    "fall": 1e-05
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "U1",
+   "type": "not",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     20,
+     4
+    ]
+   ],
+   "p": {
+    "vdd": 5,
+    "tplh": 2e-08,
+    "tphl": 5e-08,
+    "vil": 1.5,
+    "vih": 3.5,
+    "voh": 4.8,
+    "vol": 0.2,
+    "cin": 1e-11
+   }
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     30,
+     4
+    ],
+    [
+     34,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100000
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     36,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   20,
+   4,
+   22,
+   4
+  ],
+  [
+   30,
+   4,
+   28,
+   4
+  ],
+  [
+   34,
+   4,
+   36,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "A",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "Y",
+   "at": [
+    22,
+    4
+   ]
+  },
+  {
+   "name": "Y",
+   "at": [
+    28,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

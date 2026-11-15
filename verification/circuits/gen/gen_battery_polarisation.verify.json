@@ -1,0 +1,55 @@
+{
+ "note": "Li-ion with v pinned at 3.7 V (no discharge), r 50 mohm, polarisation r1 20 mohm || c1 2000 F, a 1 A load stepped on at 1 s: V = 3.7 - I r - I r1 (1 - exp(-(t - 1) / (r1 c1))), tau 40 s",
+ "priority": "P1",
+ "group": "battery",
+ "covers": [
+  {
+   "type": "battery",
+   "variant": [
+    "liion"
+   ],
+   "keys": [
+    "v",
+    "r",
+    "r1",
+    "c1"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 100,
+   "maxStep": 0.05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(P)",
+   "value": 3.7,
+   "abs": 1e-06,
+   "formula": "3.7"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(P)",
+   "at": 41,
+   "value": 3.6373575888234293,
+   "abs": 0.0005,
+   "formula": "3.7 - 0.05 - 0.02*(1-exp(-1))"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(P)",
+   "at": 100,
+   "value": 3.6316832598051465,
+   "abs": 0.0005,
+   "formula": "3.7 - 0.05 - 0.02*(1-exp(-99/40))"
+  }
+ ]
+}

@@ -1,0 +1,57 @@
+{
+ "note": "Trimmer capacitors (cmin 5 pF, cmax 50 pF) at pos 0, 0.5 and 1, each behind 10 k from one AC source: corner 1 / (2 pi R C), C = cmin + pos (cmax - cmin). Fails W1-03: the engine ignores cmin, cmax and pos (documented in DEVICES_EXT B1) and uses c",
+ "priority": "P1",
+ "group": "cap",
+ "covers": [
+  {
+   "type": "cap",
+   "variant": [
+    "trimmer"
+   ],
+   "keys": [
+    "cmin",
+    "cmax",
+    "pos"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10000,
+   "fstop": 100000000,
+   "ppd": 20
+  }
+ ],
+ "bug": "W1-03",
+ "expect": [
+  {
+   "analysis": "ac",
+   "signal": "V(C0)",
+   "at": 3183098.8618379068,
+   "value": -3.010299956639812,
+   "abs": 0.02,
+   "formula": "-10*log10(2)"
+  },
+  {
+   "analysis": "ac",
+   "signal": "V(C1)",
+   "at": 578745.2476068921,
+   "value": -3.010299956639812,
+   "abs": 0.02,
+   "formula": "-10*log10(2)"
+  },
+  {
+   "analysis": "ac",
+   "signal": "V(C2)",
+   "at": 318309.8861837907,
+   "value": -3.010299956639812,
+   "abs": 0.02,
+   "formula": "-10*log10(2)"
+  }
+ ]
+}

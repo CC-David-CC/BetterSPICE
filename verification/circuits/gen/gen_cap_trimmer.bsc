@@ -1,0 +1,339 @@
+{
+ "bsc": 1,
+ "name": "gen_cap_trimmer",
+ "category": "Verification",
+ "description": "Trimmer capacitors (cmin 5 pF, cmax 50 pF) at pos 0, 0.5 and 1, each behind 10 k from one AC source: corner 1 / (2 pi R C), C = cmin + pos (cmax - cmin). Fails W1-03: the engine ignores cmin, cmax and pos (documented in DEVICES_EXT B1) and uses c",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "amp": 1,
+    "freq": 1000
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "R0",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 10000
+   }
+  },
+  {
+   "id": "R1",
+   "type": "res",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "r": 10000
+   }
+  },
+  {
+   "id": "R2",
+   "type": "res",
+   "pins": [
+    [
+     42,
+     4
+    ],
+    [
+     46,
+     4
+    ]
+   ],
+   "p": {
+    "r": 10000
+   }
+  },
+  {
+   "id": "C0",
+   "type": "cap",
+   "pins": [
+    [
+     56,
+     4
+    ],
+    [
+     60,
+     4
+    ]
+   ],
+   "p": {
+    "c": 1e-05,
+    "cmin": 5e-12,
+    "cmax": 5e-11,
+    "pos": 0
+   },
+   "variant": "trimmer"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     62,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "C1",
+   "type": "cap",
+   "pins": [
+    [
+     70,
+     4
+    ],
+    [
+     74,
+     4
+    ]
+   ],
+   "p": {
+    "c": 1e-05,
+    "cmin": 5e-12,
+    "cmax": 5e-11,
+    "pos": 0.5
+   },
+   "variant": "trimmer"
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     76,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "C2",
+   "type": "cap",
+   "pins": [
+    [
+     4,
+     18
+    ],
+    [
+     8,
+     18
+    ]
+   ],
+   "p": {
+    "c": 1e-05,
+    "cmin": 5e-12,
+    "cmax": 5e-11,
+    "pos": 1
+   },
+   "variant": "trimmer"
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     10,
+     18
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   26,
+   4
+  ],
+  [
+   32,
+   4,
+   34,
+   4
+  ],
+  [
+   42,
+   4,
+   40,
+   4
+  ],
+  [
+   46,
+   4,
+   48,
+   4
+  ],
+  [
+   56,
+   4,
+   54,
+   4
+  ],
+  [
+   60,
+   4,
+   62,
+   4
+  ],
+  [
+   70,
+   4,
+   68,
+   4
+  ],
+  [
+   74,
+   4,
+   76,
+   4
+  ],
+  [
+   4,
+   18,
+   2,
+   18
+  ],
+  [
+   8,
+   18,
+   10,
+   18
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "C0",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    26,
+    4
+   ]
+  },
+  {
+   "name": "C1",
+   "at": [
+    34,
+    4
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    40,
+    4
+   ]
+  },
+  {
+   "name": "C2",
+   "at": [
+    48,
+    4
+   ]
+  },
+  {
+   "name": "C0",
+   "at": [
+    54,
+    4
+   ]
+  },
+  {
+   "name": "C1",
+   "at": [
+    68,
+    4
+   ]
+  },
+  {
+   "name": "C2",
+   "at": [
+    2,
+    18
+   ]
+  }
+ ],
+ "probes": []
+}

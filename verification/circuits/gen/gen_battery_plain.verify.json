@@ -1,0 +1,33 @@
+{
+ "note": "Battery without a chemistry (fixed v behind r) into 10 ohm and a 100 ohm / 10 uF R-C: v 9, r 0.5",
+ "priority": "P1",
+ "group": "battery",
+ "covers": [
+  {
+   "type": "battery",
+   "keys": [
+    "v",
+    "r"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.005,
+   "maxStep": 5e-06
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(P)",
+   "value": 8.571428571428571,
+   "abs": 1e-06,
+   "formula": "9*10/10.5"
+  }
+ ]
+}

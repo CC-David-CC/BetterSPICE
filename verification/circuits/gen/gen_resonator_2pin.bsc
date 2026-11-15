@@ -1,0 +1,194 @@
+{
+ "bsc": 1,
+ "name": "gen_resonator_2pin",
+ "category": "Verification",
+ "description": "Two-pin 8 MHz ceramic resonator (Butterworth-Van Dyke) between 50 ohm source and load: AC through series resonance against ngspice",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "amp": 1,
+    "freq": 8000000
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RS",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 50
+   }
+  },
+  {
+   "id": "X1",
+   "type": "resonator",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     32,
+     4
+    ]
+   ],
+   "p": {
+    "freq": 8000000,
+    "cl_int": 1.5e-11
+   },
+   "variant": "2pin"
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     42,
+     4
+    ],
+    [
+     46,
+     4
+    ]
+   ],
+   "p": {
+    "r": 50
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     48,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   26,
+   4
+  ],
+  [
+   32,
+   4,
+   34,
+   4
+  ],
+  [
+   42,
+   4,
+   40,
+   4
+  ],
+  [
+   46,
+   4,
+   48,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    26,
+    4
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    34,
+    4
+   ]
+  },
+  {
+   "name": "B",
+   "at": [
+    40,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

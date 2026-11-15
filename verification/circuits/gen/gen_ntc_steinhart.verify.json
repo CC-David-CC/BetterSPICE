@@ -1,0 +1,55 @@
+{
+ "note": "NTC with Steinhart-Hart coefficients (1.009249522e-3, 2.378405444e-4, 2.019202697e-7) at 0, 25 and 75 C: R solves 1/T = a + b ln R + c ln^3 R; and an inrush limiter (icl) at its defaults at 25 C (5 ohm). Divider 10 k from 0.1 V",
+ "priority": "P1",
+ "group": "thermal",
+ "covers": [
+  {
+   "type": "ntc",
+   "variant": [
+    "sensor",
+    "icl"
+   ],
+   "keys": [
+    "sh_a",
+    "sh_b",
+    "sh_c"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(M0)",
+   "value": 0.026350724340254664,
+   "formula": "Steinhart-Hart at 0 C",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(M1)",
+   "value": 0.0503103027508485,
+   "formula": "Steinhart-Hart at 25 C",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(M2)",
+   "value": 0.08496803474896106,
+   "formula": "Steinhart-Hart at 75 C",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(M9)",
+   "value": 0.09995002498750624,
+   "formula": "icl r25 5 ohm at 25 C",
+   "rel": 1e-05
+  }
+ ]
+}

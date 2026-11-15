@@ -1,0 +1,29 @@
+{
+ "note": "Every battery chemistry at soc 0.8 (catalog defaults) into 1 k: operating point against ngspice (the export holds the open-circuit voltage at the start)",
+ "priority": "P1",
+ "group": "battery",
+ "covers": [
+  {
+   "type": "battery",
+   "variant": [
+    "liion",
+    "lifepo4",
+    "nimh",
+    "alkaline",
+    "coin",
+    "leadacid",
+    "lipo_pack"
+   ],
+   "keys": [
+    "soc",
+    "cells",
+    "capacity_ah"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ]
+}

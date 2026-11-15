@@ -1,0 +1,3671 @@
+[
+ {
+  "id": "gen_relay_spdt_timing",
+  "group": "relay",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "relay",
+    "variant": [
+     "spdt"
+    ],
+    "keys": [
+     "vcoil",
+     "rcoil",
+     "lcoil",
+     "lcoil_closed",
+     "t_op",
+     "t_rel",
+     "vpick",
+     "vdrop",
+     "ron"
+    ]
+   }
+  ],
+  "note": "SPDT relay, 5 V coil (70 ohm, 50 mH, 75 mH closed) driven 1 to 21 ms. DEVICES_EXT A1: the coil current rises as R-L and picks at 0.75 vcoil / rcoil, i.e. tau ln 4 after the step (tau = L / R); NC opens 0.4 t_op and NO closes t_op after pick; on release the current decays with the closed inductance to 0.1 vcoil / rcoil (tau' ln 10), NO opens 0.05 t_rel and NC recloses 0.6 t_rel after drop. Fails W1-07: NO closes at 0.95 t_op after pick (the shared armature rule a > 0.95 of DEVICES_EXT 0.3), not at t_op as A1 and the datasheet operate time say",
+  "vars": {
+   "T1": "0.05/70",
+   "T2": "0.075/70",
+   "TP": "1e-3 + T1*log(4)",
+   "TD": "21e-3 + T2*log(10)"
+  },
+  "parts": [
+   {
+    "id": "VC",
+    "type": "vpulse",
+    "nets": [
+     "COIL",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 0.02,
+     "period": 1
+    }
+   },
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "K1",
+    "type": "relay",
+    "variant": "spdt",
+    "nets": [
+     "COIL",
+     "0",
+     "VS",
+     "NO",
+     "NC"
+    ]
+   },
+   {
+    "id": "RNO",
+    "type": "res",
+    "nets": [
+     "NO",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "RNC",
+    "type": "res",
+    "nets": [
+     "NC",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.04,
+    "maxStep": 5e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(NC)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "fall",
+    "value": "TP + 0.4*5e-3",
+    "tol": "3e-5",
+    "formula": "NC opens 0.4 t_op after pick"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(NO)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "rise",
+    "value": "TP + 5e-3",
+    "tol": "3e-5",
+    "formula": "NO closes t_op after pick"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(NO)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "fall",
+    "value": "TD + 0.05*3e-3",
+    "tol": "3e-5",
+    "formula": "NO opens 0.05 t_rel after drop"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(NC)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "rise",
+    "from": 0.015,
+    "value": "TD + 0.6*3e-3",
+    "tol": "3e-5",
+    "formula": "NC recloses 0.6 t_rel after drop"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(NO)",
+    "at": 0.015,
+    "value": "5*1000/1000.05",
+    "tol": "1e-5",
+    "formula": "closed contact ron 50 mohm"
+   }
+  ],
+  "bug": "W1-07"
+ },
+ {
+  "id": "gen_relay_contact_map",
+  "group": "relay",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "relay",
+    "variant": [
+     "spst_no",
+     "spst_nc",
+     "dpst_no",
+     "dpdt",
+     "4pdt",
+     "reed"
+    ]
+   }
+  ],
+  "note": "Every relay form driven from one 5 V coil pulse (1 to 21 ms), every common at 5 V, every NO / NC contact through 1 k to ground: at 15 ms the NO contacts are closed and the NC open, at 35 ms the reverse",
+  "parts": [
+   {
+    "id": "VC",
+    "type": "vpulse",
+    "nets": [
+     "COIL",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 0.02,
+     "period": 1
+    }
+   },
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "K1",
+    "type": "relay",
+    "variant": "spst_no",
+    "nets": [
+     "COIL",
+     "0",
+     "VS",
+     "A_NO"
+    ]
+   },
+   {
+    "id": "K2",
+    "type": "relay",
+    "variant": "spst_nc",
+    "nets": [
+     "COIL",
+     "0",
+     "VS",
+     "B_NC"
+    ]
+   },
+   {
+    "id": "K3",
+    "type": "relay",
+    "variant": "dpst_no",
+    "nets": [
+     "COIL",
+     "0",
+     "VS",
+     "C_NO1",
+     "VS",
+     "C_NO2"
+    ]
+   },
+   {
+    "id": "K4",
+    "type": "relay",
+    "variant": "dpdt",
+    "nets": [
+     "COIL",
+     "0",
+     "VS",
+     "D_NO1",
+     "D_NC1",
+     "VS",
+     "D_NO2",
+     "D_NC2"
+    ]
+   },
+   {
+    "id": "K5",
+    "type": "relay",
+    "variant": "4pdt",
+    "nets": [
+     "COIL",
+     "0",
+     "VS",
+     "E_NO1",
+     "E_NC1",
+     "VS",
+     "E_NO2",
+     "E_NC2",
+     "VS",
+     "E_NO3",
+     "E_NC3",
+     "VS",
+     "E_NO4",
+     "E_NC4"
+    ]
+   },
+   {
+    "id": "K6",
+    "type": "relay",
+    "variant": "reed",
+    "nets": [
+     "COIL",
+     "0",
+     "VS",
+     "F_NO"
+    ]
+   },
+   {
+    "each": {
+     "n": [
+      "A_NO",
+      "B_NC",
+      "C_NO1",
+      "C_NO2",
+      "D_NO1",
+      "D_NC1",
+      "D_NO2",
+      "D_NC2",
+      "E_NO1",
+      "E_NC1",
+      "E_NO2",
+      "E_NC2",
+      "E_NO3",
+      "E_NC3",
+      "E_NO4",
+      "E_NC4",
+      "F_NO"
+     ]
+    },
+    "part": {
+     "id": "R_{n}",
+     "type": "res",
+     "nets": [
+      "{n}",
+      "0"
+     ],
+     "p": {
+      "r": 1000
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.04,
+    "maxStep": 1e-05
+   }
+  ],
+  "expect": [
+   {
+    "each": {
+     "n": [
+      "A_NO",
+      "C_NO1",
+      "C_NO2",
+      "D_NO1",
+      "D_NO2",
+      "E_NO1",
+      "E_NO2",
+      "E_NO3",
+      "E_NO4",
+      "F_NO"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V({n})",
+     "at": 0.015,
+     "min": "4.99",
+     "max": "5.0",
+     "formula": "NO closed while operated"
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "B_NC",
+      "D_NC1",
+      "D_NC2",
+      "E_NC1",
+      "E_NC2",
+      "E_NC3",
+      "E_NC4"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V({n})",
+     "at": 0.015,
+     "min": "-0.001",
+     "max": "0.001",
+     "formula": "NC open while operated"
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "A_NO",
+      "C_NO1",
+      "C_NO2",
+      "D_NO1",
+      "D_NO2",
+      "E_NO1",
+      "E_NO2",
+      "E_NO3",
+      "E_NO4",
+      "F_NO"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V({n})",
+     "at": 0.035,
+     "min": "-0.001",
+     "max": "0.001",
+     "formula": "NO open when released"
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "B_NC",
+      "D_NC1",
+      "D_NC2",
+      "E_NC1",
+      "E_NC2",
+      "E_NC3",
+      "E_NC4"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V({n})",
+     "at": 0.035,
+     "min": "4.99",
+     "max": "5.0",
+     "formula": "NC closed when released"
+    }
+   }
+  ]
+ },
+ {
+  "id": "gen_relay_tc_coil",
+  "group": "relay",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "relay",
+    "variant": [
+     "spst_no"
+    ],
+    "keys": [
+     "tc_coil",
+     "temp",
+     "tnom"
+    ]
+   }
+  ],
+  "note": "Coil resistance with copper tc_coil 0.0039 /C at 85 C (tnom 25) and a cold one at 25 C, both on 5 V: I = 5 / (rcoil (1 + tc_coil (temp - tnom)))",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "C1",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "V2",
+    "type": "vdc",
+    "nets": [
+     "C2",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "K1",
+    "type": "relay",
+    "variant": "spst_no",
+    "nets": [
+     "C1",
+     "0",
+     "0",
+     ""
+    ],
+    "p": {
+     "tc_coil": 0.0039,
+     "temp": 85,
+     "tnom": 25
+    }
+   },
+   {
+    "id": "K2",
+    "type": "relay",
+    "variant": "spst_no",
+    "nets": [
+     "C2",
+     "0",
+     "0",
+     ""
+    ],
+    "p": {
+     "tc_coil": 0.0039,
+     "temp": 25,
+     "tnom": 25
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "I(V1)",
+    "value": "-5/(70*(1+0.0039*60))",
+    "tol": "1e-5"
+   },
+   {
+    "analysis": "op",
+    "signal": "I(V2)",
+    "value": "-5/70",
+    "tol": "1e-5"
+   }
+  ]
+ },
+ {
+  "id": "gen_relay_latch_single",
+  "group": "relay_latch",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "relay_latch",
+    "variant": [
+     "single_coil",
+     "single_coil_2p"
+    ],
+    "keys": [
+     "vcoil",
+     "rcoil",
+     "t_op",
+     "state"
+    ]
+   }
+  ],
+  "note": "Single-coil latching relays: +5 V 5 to 25 ms sets (com to no), -5 V 45 to 65 ms resets (com to nc), the state holds without current (DEVICES_EXT A2)",
+  "parts": [
+   {
+    "id": "VC",
+    "type": "vpwl",
+    "nets": [
+     "COIL",
+     "0"
+    ],
+    "p": {
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       0.005,
+       0
+      ],
+      [
+       0.00501,
+       5
+      ],
+      [
+       0.025,
+       5
+      ],
+      [
+       0.02501,
+       0
+      ],
+      [
+       0.045,
+       0
+      ],
+      [
+       0.04501,
+       -5
+      ],
+      [
+       0.065,
+       -5
+      ],
+      [
+       0.06501,
+       0
+      ],
+      [
+       0.09,
+       0
+      ]
+     ]
+    }
+   },
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "K1",
+    "type": "relay_latch",
+    "variant": "single_coil",
+    "nets": [
+     "COIL",
+     "0",
+     "VS",
+     "NO",
+     "NC"
+    ]
+   },
+   {
+    "id": "K2",
+    "type": "relay_latch",
+    "variant": "single_coil_2p",
+    "nets": [
+     "COIL",
+     "0",
+     "VS",
+     "NO1",
+     "NC1",
+     "VS",
+     "NO2",
+     "NC2"
+    ]
+   },
+   {
+    "each": {
+     "n": [
+      "NO",
+      "NC",
+      "NO1",
+      "NC1",
+      "NO2",
+      "NC2"
+     ]
+    },
+    "part": {
+     "id": "R_{n}",
+     "type": "res",
+     "nets": [
+      "{n}",
+      "0"
+     ],
+     "p": {
+      "r": 1000
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.09,
+    "maxStep": 2e-05
+   }
+  ],
+  "expect": [
+   {
+    "each": {
+     "n": [
+      "NO",
+      "NO1",
+      "NO2"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V({n})",
+     "at": 0.035,
+     "min": "4.99",
+     "max": "5.0",
+     "formula": "set and held"
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "NC",
+      "NC1",
+      "NC2"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V({n})",
+     "at": 0.035,
+     "min": "-0.001",
+     "max": "0.001",
+     "formula": "set and held"
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "NO",
+      "NO1",
+      "NO2"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V({n})",
+     "at": 0.085,
+     "min": "-0.001",
+     "max": "0.001",
+     "formula": "reset and held"
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "NC",
+      "NC1",
+      "NC2"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V({n})",
+     "at": 0.085,
+     "min": "4.99",
+     "max": "5.0",
+     "formula": "reset and held"
+    }
+   }
+  ]
+ },
+ {
+  "id": "gen_relay_latch_dual",
+  "group": "relay_latch",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "relay_latch",
+    "variant": [
+     "dual_coil",
+     "dual_coil_2p"
+    ],
+    "keys": [
+     "t_op",
+     "pulse_min"
+    ]
+   }
+  ],
+  "note": "Dual-coil latching relays (t_op 3 ms): set coil pulsed 5 to 25 ms, reset coil 45 to 65 ms; and set pulses of 1 ms and 2 ms: the magnet finishes a move past half travel (2 ms gives a = 0.67, sets) and returns one short of it (1 ms, a = 0.33, stays reset)",
+  "parts": [
+   {
+    "id": "VS1",
+    "type": "vpulse",
+    "nets": [
+     "SET",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0.005,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 0.02,
+     "period": 1
+    }
+   },
+   {
+    "id": "VR1",
+    "type": "vpulse",
+    "nets": [
+     "RST",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0.045,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 0.02,
+     "period": 1
+    }
+   },
+   {
+    "id": "VP1",
+    "type": "vpulse",
+    "nets": [
+     "P1MS",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0.005,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 0.001,
+     "period": 1
+    }
+   },
+   {
+    "id": "VP2",
+    "type": "vpulse",
+    "nets": [
+     "P2MS",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0.005,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 0.002,
+     "period": 1
+    }
+   },
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "K1",
+    "type": "relay_latch",
+    "variant": "dual_coil",
+    "nets": [
+     "SET",
+     "0",
+     "RST",
+     "0",
+     "VS",
+     "NO",
+     "NC"
+    ]
+   },
+   {
+    "id": "K2",
+    "type": "relay_latch",
+    "variant": "dual_coil_2p",
+    "nets": [
+     "SET",
+     "0",
+     "RST",
+     "0",
+     "VS",
+     "NO1",
+     "NC1",
+     "VS",
+     "NO2",
+     "NC2"
+    ]
+   },
+   {
+    "id": "K3",
+    "type": "relay_latch",
+    "variant": "dual_coil",
+    "nets": [
+     "P1MS",
+     "0",
+     "0",
+     "0",
+     "VS",
+     "S1NO",
+     "S1NC"
+    ],
+    "p": {
+     "lcoil": 0.0001
+    }
+   },
+   {
+    "id": "K4",
+    "type": "relay_latch",
+    "variant": "dual_coil",
+    "nets": [
+     "P2MS",
+     "0",
+     "0",
+     "0",
+     "VS",
+     "S2NO",
+     "S2NC"
+    ],
+    "p": {
+     "lcoil": 0.0001
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "NO",
+      "NC",
+      "NO1",
+      "NC1",
+      "NO2",
+      "NC2",
+      "S1NO",
+      "S1NC",
+      "S2NO",
+      "S2NC"
+     ]
+    },
+    "part": {
+     "id": "R_{n}",
+     "type": "res",
+     "nets": [
+      "{n}",
+      "0"
+     ],
+     "p": {
+      "r": 1000
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.09,
+    "maxStep": 1e-05
+   }
+  ],
+  "expect": [
+   {
+    "each": {
+     "n": [
+      "NO",
+      "NO1",
+      "NO2",
+      "S2NO",
+      "S1NC"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V({n})",
+     "at": 0.035,
+     "min": "4.99",
+     "max": "5.0"
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "NC",
+      "NC1",
+      "NC2",
+      "S2NC",
+      "S1NO"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V({n})",
+     "at": 0.035,
+     "min": "-0.001",
+     "max": "0.001"
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "NC",
+      "NC1",
+      "NC2"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V({n})",
+     "at": 0.085,
+     "min": "4.99",
+     "max": "5.0",
+     "formula": "reset coil"
+    }
+   }
+  ]
+ },
+ {
+  "id": "gen_ssr_variants",
+  "group": "ssr",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "ssr",
+    "variant": [
+     "dc",
+     "photomos",
+     "ac"
+    ],
+    "keys": [
+     "if_on",
+     "ron",
+     "vf",
+     "t_on",
+     "t_off",
+     "vtm"
+    ]
+   }
+  ],
+  "note": "Solid-state relays: input LED from a 0 to 5 V pulse through 330 ohm (about 11 mA, above if_on 5 mA) from 1 to 41 ms. dc and photomos switch 12 V into 100 ohm (on: 12 ron / (100 + ron)); ac switches a 24 V 50 Hz sine into 100 ohm and holds about vtm across while on",
+  "parts": [
+   {
+    "id": "VI",
+    "type": "vpulse",
+    "nets": [
+     "DRV",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 0.04,
+     "period": 1
+    }
+   },
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "VA",
+    "type": "vsin",
+    "nets": [
+     "AC",
+     "0"
+    ],
+    "p": {
+     "amp": 24,
+     "freq": 50
+    }
+   },
+   {
+    "each": {
+     "v": [
+      "dc",
+      "photomos",
+      "ac"
+     ]
+    },
+    "part": {
+     "id": "RI{k}",
+     "type": "res",
+     "nets": [
+      "DRV",
+      "IN{k}"
+     ],
+     "p": {
+      "r": 330
+     }
+    }
+   },
+   {
+    "id": "U0",
+    "type": "ssr",
+    "variant": "dc",
+    "nets": [
+     "IN0",
+     "0",
+     "O0",
+     "0"
+    ]
+   },
+   {
+    "id": "U1",
+    "type": "ssr",
+    "variant": "photomos",
+    "nets": [
+     "IN1",
+     "0",
+     "O1",
+     "0"
+    ]
+   },
+   {
+    "id": "U2",
+    "type": "ssr",
+    "variant": "ac",
+    "nets": [
+     "IN2",
+     "0",
+     "O2",
+     "0"
+    ]
+   },
+   {
+    "id": "RL0",
+    "type": "res",
+    "nets": [
+     "VS",
+     "O0"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL1",
+    "type": "res",
+    "nets": [
+     "VS",
+     "O1"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RL2",
+    "type": "res",
+    "nets": [
+     "AC",
+     "O2"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.08,
+    "maxStep": 1e-05
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(O0)",
+    "at": 0.0005,
+    "min": "11.8",
+    "max": "12.0",
+    "formula": "off: roff 1e7"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O0)",
+    "at": 0.02,
+    "value": "12*0.1/100.1",
+    "tol": "1%",
+    "formula": "on: ron 0.1 ohm"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O1)",
+    "at": 0.02,
+    "value": "12*0.1/100.1",
+    "tol": "1%",
+    "formula": "on: ron 0.1 ohm"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O0)",
+    "at": 0.06,
+    "min": "11.8",
+    "max": "12.0",
+    "formula": "off again after t_off"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O0)",
+    "measure": "cross",
+    "level": 6,
+    "edge": "fall",
+    "min": "0.001",
+    "max": "0.0013",
+    "formula": "on after t_on 100 us"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O2)",
+    "at": 0.025,
+    "min": "-1.6",
+    "max": "1.6",
+    "formula": "ac on at a peak: about vtm across"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O2)",
+    "at": 0.065,
+    "min": "23",
+    "max": "24",
+    "formula": "ac off at the next positive peak after the input is off"
+   }
+  ]
+ },
+ {
+  "forEach": {
+   "st": [
+    0,
+    1
+   ]
+  },
+  "id": "gen_sw_state{st}",
+  "group": "sw",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "sw",
+    "variant": [
+     "spst",
+     "spdt",
+     "toggle",
+     "slide",
+     "dpst",
+     "dpdt",
+     "push_no",
+     "push_nc",
+     "tact4",
+     "micro",
+     "reed"
+    ],
+    "keys": [
+     "state",
+     "ron"
+    ]
+   }
+  ],
+  "note": "Mechanical switches at state {st}, every common (tact4: a1) at 5 V, every other terminal through 1 k to ground (DEVICES_EXT A4 contact tables): closed reads 5 x 1 k / (1 k + ron), open about 0",
+  "vars": {
+   "HI": "5*1000/1000.02",
+   "S": "{st}"
+  },
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "S1",
+    "type": "sw",
+    "variant": "spst",
+    "nets": [
+     "VS",
+     "SPST_A"
+    ],
+    "p": {
+     "state": "{st}"
+    }
+   },
+   {
+    "id": "S2",
+    "type": "sw",
+    "variant": "spdt",
+    "nets": [
+     "VS",
+     "SPDT_A",
+     "SPDT_B"
+    ],
+    "p": {
+     "state": "{st}"
+    }
+   },
+   {
+    "id": "S3",
+    "type": "sw",
+    "variant": "toggle",
+    "nets": [
+     "VS",
+     "TOG_A",
+     "TOG_B"
+    ],
+    "p": {
+     "state": "{st}"
+    }
+   },
+   {
+    "id": "S4",
+    "type": "sw",
+    "variant": "slide",
+    "nets": [
+     "VS",
+     "SLI_A",
+     "SLI_B"
+    ],
+    "p": {
+     "state": "{st}"
+    }
+   },
+   {
+    "id": "S5",
+    "type": "sw",
+    "variant": "dpst",
+    "nets": [
+     "VS",
+     "DPST_A1",
+     "VS",
+     "DPST_A2"
+    ],
+    "p": {
+     "state": "{st}"
+    }
+   },
+   {
+    "id": "S6",
+    "type": "sw",
+    "variant": "dpdt",
+    "nets": [
+     "VS",
+     "DPDT_A1",
+     "DPDT_B1",
+     "VS",
+     "DPDT_A2",
+     "DPDT_B2"
+    ],
+    "p": {
+     "state": "{st}"
+    }
+   },
+   {
+    "id": "S7",
+    "type": "sw",
+    "variant": "push_no",
+    "nets": [
+     "VS",
+     "PNO_A"
+    ],
+    "p": {
+     "state": "{st}"
+    }
+   },
+   {
+    "id": "S8",
+    "type": "sw",
+    "variant": "push_nc",
+    "nets": [
+     "VS",
+     "PNC_A"
+    ],
+    "p": {
+     "state": "{st}"
+    }
+   },
+   {
+    "id": "S9",
+    "type": "sw",
+    "variant": "tact4",
+    "nets": [
+     "VS",
+     "T_A2",
+     "T_B1",
+     "T_B2"
+    ],
+    "p": {
+     "state": "{st}"
+    }
+   },
+   {
+    "id": "S10",
+    "type": "sw",
+    "variant": "micro",
+    "nets": [
+     "VS",
+     "MIC_NC",
+     "MIC_NO"
+    ],
+    "p": {
+     "state": "{st}"
+    }
+   },
+   {
+    "id": "S11",
+    "type": "sw",
+    "variant": "reed",
+    "nets": [
+     "VS",
+     "REED_A"
+    ],
+    "p": {
+     "state": "{st}"
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "SPST_A",
+      "SPDT_A",
+      "SPDT_B",
+      "TOG_A",
+      "TOG_B",
+      "SLI_A",
+      "SLI_B",
+      "DPST_A1",
+      "DPST_A2",
+      "DPDT_A1",
+      "DPDT_B1",
+      "DPDT_A2",
+      "DPDT_B2",
+      "PNO_A",
+      "PNC_A",
+      "T_A2",
+      "T_B1",
+      "T_B2",
+      "MIC_NC",
+      "MIC_NO",
+      "REED_A"
+     ]
+    },
+    "part": {
+     "id": "R_{n}",
+     "type": "res",
+     "nets": [
+      "{n}",
+      "0"
+     ],
+     "p": {
+      "r": 1000
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "each": {
+     "n": [
+      "SPST_A",
+      "SPDT_A",
+      "SPDT_B",
+      "TOG_A",
+      "TOG_B",
+      "SLI_A",
+      "SLI_B",
+      "DPST_A1",
+      "DPST_A2",
+      "DPDT_A1",
+      "DPDT_B1",
+      "DPDT_A2",
+      "DPDT_B2",
+      "PNO_A",
+      "PNC_A",
+      "T_A2",
+      "T_B1",
+      "T_B2",
+      "MIC_NC",
+      "MIC_NO",
+      "REED_A"
+     ],
+     "c": [
+      "S",
+      "1-S",
+      "S",
+      "1-S",
+      "S",
+      "1-S",
+      "S",
+      "S",
+      "S",
+      "1-S",
+      "S",
+      "1-S",
+      "S",
+      "S",
+      "1-S",
+      "1",
+      "S",
+      "S",
+      "1-S",
+      "S",
+      "S"
+     ]
+    },
+    "zip": true,
+    "item": {
+     "analysis": "op",
+     "signal": "V({n})",
+     "min": "HI - 0.001 if ({c}) else -0.001",
+     "max": "HI + 0.001 if ({c}) else 0.001",
+     "formula": "closed when {c} = 1 at state {st}"
+    }
+   }
+  ]
+ },
+ {
+  "id": "gen_sw_dip_rotary",
+  "group": "sw",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "sw",
+    "variant": [
+     "dip4",
+     "dip8",
+     "rotary"
+    ],
+    "keys": [
+     "state",
+     "positions"
+    ]
+   }
+  ],
+  "note": "DIP switches with a bit mask (dip4 state 5: switches 1 and 3 on; dip8 state 0xA0: 6 and 8 on) and a 4-position rotary at state 2 (com to p3), commons at 5 V, outputs through 1 k",
+  "vars": {
+   "HI": "5*1000/1000.02"
+  },
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "S1",
+    "type": "sw",
+    "variant": "dip4",
+    "nets": [
+     "VS",
+     "D4_1",
+     "VS",
+     "D4_2",
+     "VS",
+     "D4_3",
+     "VS",
+     "D4_4"
+    ],
+    "p": {
+     "state": 5
+    }
+   },
+   {
+    "id": "S2",
+    "type": "sw",
+    "variant": "dip8",
+    "nets": [
+     "VS",
+     "D8_1",
+     "VS",
+     "D8_2",
+     "VS",
+     "D8_3",
+     "VS",
+     "D8_4",
+     "VS",
+     "D8_5",
+     "VS",
+     "D8_6",
+     "VS",
+     "D8_7",
+     "VS",
+     "D8_8"
+    ],
+    "p": {
+     "state": 160
+    }
+   },
+   {
+    "id": "S3",
+    "type": "sw",
+    "variant": "rotary",
+    "nets": [
+     "VS",
+     "R_P1",
+     "R_P2",
+     "R_P3",
+     "R_P4",
+     "R_P5",
+     "R_P6",
+     "R_P7",
+     "R_P8"
+    ],
+    "p": {
+     "state": 2,
+     "positions": 4
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "D4_1",
+      "D4_2",
+      "D4_3",
+      "D4_4",
+      "D8_1",
+      "D8_2",
+      "D8_3",
+      "D8_4",
+      "D8_5",
+      "D8_6",
+      "D8_7",
+      "D8_8",
+      "R_P1",
+      "R_P2",
+      "R_P3",
+      "R_P4",
+      "R_P5",
+      "R_P6",
+      "R_P7",
+      "R_P8"
+     ]
+    },
+    "part": {
+     "id": "R_{n}",
+     "type": "res",
+     "nets": [
+      "{n}",
+      "0"
+     ],
+     "p": {
+      "r": 1000
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "each": {
+     "n": [
+      "D4_1",
+      "D4_2",
+      "D4_3",
+      "D4_4",
+      "D8_1",
+      "D8_2",
+      "D8_3",
+      "D8_4",
+      "D8_5",
+      "D8_6",
+      "D8_7",
+      "D8_8",
+      "R_P1",
+      "R_P2",
+      "R_P3",
+      "R_P4"
+     ],
+     "c": [
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      1,
+      0
+     ]
+    },
+    "zip": true,
+    "item": {
+     "analysis": "op",
+     "signal": "V({n})",
+     "min": "HI - 0.001 if {c} else -0.001",
+     "max": "HI + 0.001 if {c} else 0.001"
+    }
+   }
+  ]
+ },
+ {
+  "id": "gen_encoder",
+  "group": "encoder",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "encoder",
+    "variant": [
+     "3pin",
+     "5pin"
+    ],
+    "keys": [
+     "ppr",
+     "rpm",
+     "push"
+    ]
+   }
+  ],
+  "note": "Quadrature encoders turning at 60 rpm, 20 pulses per revolution: A and B close to C half of each cycle (DEVICES_EXT A5), so each runs at 20 Hz with duty 0.5; the 5-pin push switch closed (push 1)",
+  "parts": [
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "E1",
+    "type": "encoder",
+    "variant": "3pin",
+    "nets": [
+     "A1",
+     "VS",
+     "B1"
+    ],
+    "p": {
+     "ppr": 20,
+     "rpm": 60
+    }
+   },
+   {
+    "id": "E2",
+    "type": "encoder",
+    "variant": "5pin",
+    "nets": [
+     "A2",
+     "VS",
+     "B2",
+     "VS",
+     "S2"
+    ],
+    "p": {
+     "ppr": 20,
+     "rpm": 60,
+     "push": 1
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "A1",
+      "B1",
+      "A2",
+      "B2",
+      "S2"
+     ]
+    },
+    "part": {
+     "id": "R_{n}",
+     "type": "res",
+     "nets": [
+      "{n}",
+      "0"
+     ],
+     "p": {
+      "r": 1000
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.5,
+    "maxStep": 2e-05
+   }
+  ],
+  "expect": [
+   {
+    "each": {
+     "n": [
+      "A1",
+      "B1",
+      "A2",
+      "B2"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V({n})",
+     "measure": "freq",
+     "level": 2.5,
+     "from": 0.05,
+     "to": 0.5,
+     "value": "20",
+     "tol": "0.5%"
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "A1",
+      "B1"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V({n})",
+     "measure": "duty",
+     "level": 2.5,
+     "from": 0.05,
+     "to": 0.5,
+     "value": "0.5",
+     "tol": "1%"
+    }
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(S2)",
+    "at": 0.25,
+    "value": "5*1000/1002",
+    "tol": "0.1%",
+    "formula": "push closed, ron 2 ohm"
+   }
+  ]
+ },
+ {
+  "id": "gen_amux_1x8",
+  "group": "amux",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "amux",
+    "variant": [
+     "1x8"
+    ],
+    "keys": [
+     "ron",
+     "ron_flat",
+     "ron_vdd",
+     "tsw"
+    ]
+   }
+  ],
+  "note": "4051-style 1 of 8 mux on 5 V (VEE = VSS = 0, EN low): channel k carries k x 0.5 V, the select lines count through every channel (S0 10 us, S1 20 us, S2 40 us), Z into 1 M. V(Z) = v 1 M / (1 M + ron(v)), ron(v) = ron (1 + ron_flat (2 (v - 2.5) / 5)^2)",
+  "vars": {
+   "vz": "lambda v: v*1e6/(1e6 + 100*(1+0.3*(2*(v-2.5)/5)**2))"
+  },
+  "parts": [
+   {
+    "id": "VDD",
+    "type": "vdc",
+    "nets": [
+     "VDD",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "each": {
+     "c": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ]
+    },
+    "part": {
+     "id": "VY{c}",
+     "type": "vdc",
+     "nets": [
+      "Y{c}",
+      "0"
+     ],
+     "p": {
+      "v": "=0.5*{c}"
+     }
+    }
+   },
+   {
+    "id": "VS0",
+    "type": "vpulse",
+    "nets": [
+     "S0",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 1e-05,
+     "rise": 1e-08,
+     "fall": 1e-08,
+     "width": 1e-05,
+     "period": 2e-05
+    }
+   },
+   {
+    "id": "VS1",
+    "type": "vpulse",
+    "nets": [
+     "S1",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 2e-05,
+     "rise": 1e-08,
+     "fall": 1e-08,
+     "width": 2e-05,
+     "period": 4e-05
+    }
+   },
+   {
+    "id": "VS2",
+    "type": "vpulse",
+    "nets": [
+     "S2",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 4e-05,
+     "rise": 1e-08,
+     "fall": 1e-08,
+     "width": 4e-05,
+     "period": 8e-05
+    }
+   },
+   {
+    "id": "U1",
+    "type": "amux",
+    "variant": "1x8",
+    "nets": [
+     "Y0",
+     "Y1",
+     "Y2",
+     "Y3",
+     "Y4",
+     "Y5",
+     "Y6",
+     "Y7",
+     "Z",
+     "S0",
+     "S1",
+     "S2",
+     "0",
+     "VDD",
+     "0",
+     "0"
+    ]
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "Z",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 8e-05,
+    "maxStep": 2e-08
+   }
+  ],
+  "expect": [
+   {
+    "each": {
+     "c": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V(Z)",
+     "at": "1e-5*{c} + 6e-6",
+     "value": "vz(0.5*{c})",
+     "tol": "1e-5",
+     "formula": "channel {c} selected"
+    }
+   }
+  ]
+ },
+ {
+  "id": "gen_amux_1x4_1x16",
+  "group": "amux",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "amux",
+    "variant": [
+     "1x4",
+     "1x16"
+    ],
+    "keys": [
+     "ron",
+     "en_high"
+    ]
+   }
+  ],
+  "note": "1 of 4 mux selecting channel 2 and 1 of 16 (4067) selecting channel 11, channels at k x 0.25 V, on 5 V; a second 1 of 4 with EN high (inactive: every channel open, Z pulled to 0 by its 1 M)",
+  "vars": {
+   "vz": "lambda v: v*1e6/(1e6 + 100*(1+0.3*(2*(v-2.5)/5)**2))"
+  },
+  "parts": [
+   {
+    "id": "VDD",
+    "type": "vdc",
+    "nets": [
+     "VDD",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "each": {
+     "c": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ]
+    },
+    "part": {
+     "id": "VY{c}",
+     "type": "vdc",
+     "nets": [
+      "Y{c}",
+      "0"
+     ],
+     "p": {
+      "v": "=0.25*{c}"
+     }
+    }
+   },
+   {
+    "id": "U1",
+    "type": "amux",
+    "variant": "1x4",
+    "nets": [
+     "Y0",
+     "Y1",
+     "Y2",
+     "Y3",
+     "Z4",
+     "0",
+     "VDD",
+     "0",
+     "VDD",
+     "0"
+    ]
+   },
+   {
+    "id": "U2",
+    "type": "amux",
+    "variant": "1x16",
+    "nets": [
+     "Y0",
+     "Y1",
+     "Y2",
+     "Y3",
+     "Y4",
+     "Y5",
+     "Y6",
+     "Y7",
+     "Y8",
+     "Y9",
+     "Y10",
+     "Y11",
+     "Y12",
+     "Y13",
+     "Y14",
+     "Y15",
+     "Z16",
+     "VDD",
+     "VDD",
+     "0",
+     "VDD",
+     "0",
+     "VDD",
+     "0"
+    ]
+   },
+   {
+    "id": "U3",
+    "type": "amux",
+    "variant": "1x4",
+    "nets": [
+     "Y0",
+     "Y1",
+     "Y2",
+     "Y3",
+     "ZD",
+     "0",
+     "VDD",
+     "VDD",
+     "VDD",
+     "0"
+    ]
+   },
+   {
+    "id": "R4",
+    "type": "res",
+    "nets": [
+     "Z4",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   },
+   {
+    "id": "R16",
+    "type": "res",
+    "nets": [
+     "Z16",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   },
+   {
+    "id": "RD",
+    "type": "res",
+    "nets": [
+     "ZD",
+     "0"
+    ],
+    "p": {
+     "r": 1000000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(Z4)",
+    "value": "vz(0.5)",
+    "tol": "1e-5",
+    "formula": "1x4: S1 S0 = 1 0 selects Y2"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Z16)",
+    "value": "vz(2.75)",
+    "tol": "1e-5",
+    "formula": "1x16: S3..S0 = 1011 selects Y11"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(ZD)",
+    "min": "-0.01",
+    "max": "0.01",
+    "formula": "EN high: disabled"
+   }
+  ]
+ },
+ {
+  "id": "gen_amux_2x4_3x2",
+  "group": "amux",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "amux",
+    "variant": [
+     "2x4",
+     "3x2"
+    ]
+   }
+  ],
+  "note": "4052 dual 1 of 4 (S1 S0 = 0 1: X1 and Y1) and 4053 triple 1 of 2 (S0 1, S1 0, S2 1: X1, Y0, Z1) on 5 V, inputs at distinct levels, outputs into 1 M",
+  "vars": {
+   "vz": "lambda v: v*1e6/(1e6 + 100*(1+0.3*(2*(v-2.5)/5)**2))"
+  },
+  "parts": [
+   {
+    "id": "VDD",
+    "type": "vdc",
+    "nets": [
+     "VDD",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "B0",
+      "B1",
+      "B2",
+      "B3"
+     ],
+     "v": [
+      0.5,
+      1.0,
+      1.5,
+      2.0,
+      2.5,
+      3.0,
+      3.5,
+      4.0
+     ]
+    },
+    "zip": true,
+    "part": {
+     "id": "V{n}",
+     "type": "vdc",
+     "nets": [
+      "{n}",
+      "0"
+     ],
+     "p": {
+      "v": "{v}"
+     }
+    }
+   },
+   {
+    "id": "U1",
+    "type": "amux",
+    "variant": "2x4",
+    "nets": [
+     "A0",
+     "A1",
+     "A2",
+     "A3",
+     "B0",
+     "B1",
+     "B2",
+     "B3",
+     "X",
+     "Y",
+     "VDD",
+     "0",
+     "0",
+     "VDD",
+     "0",
+     "0"
+    ]
+   },
+   {
+    "id": "U2",
+    "type": "amux",
+    "variant": "3x2",
+    "nets": [
+     "A0",
+     "A1",
+     "A2",
+     "A3",
+     "B0",
+     "B1",
+     "X3",
+     "Y3",
+     "Z3",
+     "VDD",
+     "0",
+     "VDD",
+     "0",
+     "VDD",
+     "0",
+     "0"
+    ]
+   },
+   {
+    "each": {
+     "n": [
+      "X",
+      "Y",
+      "X3",
+      "Y3",
+      "Z3"
+     ]
+    },
+    "part": {
+     "id": "R_{n}",
+     "type": "res",
+     "nets": [
+      "{n}",
+      "0"
+     ],
+     "p": {
+      "r": 1000000
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(X)",
+    "value": "vz(1.0)",
+    "tol": "1e-5",
+    "formula": "X1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Y)",
+    "value": "vz(3.0)",
+    "tol": "1e-5",
+    "formula": "Y1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(X3)",
+    "value": "vz(1.0)",
+    "tol": "1e-5",
+    "formula": "X1 (S0 = 1)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Y3)",
+    "value": "vz(1.5)",
+    "tol": "1e-5",
+    "formula": "Y0 (S1 = 0)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Z3)",
+    "value": "vz(3.0)",
+    "tol": "1e-5",
+    "formula": "Z1 (S2 = 1)"
+   }
+  ]
+ },
+ {
+  "id": "gen_amux_switches",
+  "group": "amux",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "amux",
+    "variant": [
+     "spst_quad",
+     "spst",
+     "spdt",
+     "dual_spdt"
+    ],
+    "keys": [
+     "nc"
+    ]
+   }
+  ],
+  "note": "4066 quad switch (C0, C2 high), single SPST (IN high), SPDT and dual SPDT (IN low: COM to NC; IN2 high: COM2 to NO2) on 5 V; inputs at distinct levels, the switched sides into 1 M",
+  "vars": {
+   "vz": "lambda v: v*1e6/(1e6 + 100*(1+0.3*(2*(v-2.5)/5)**2))"
+  },
+  "parts": [
+   {
+    "id": "VDD",
+    "type": "vdc",
+    "nets": [
+     "VDD",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "Q0",
+      "Q1",
+      "Q2",
+      "Q3",
+      "SA",
+      "PA",
+      "PB",
+      "DA",
+      "DB"
+     ],
+     "v": [
+      1.0,
+      1.5,
+      2.0,
+      2.5,
+      3.0,
+      0.5,
+      4.5,
+      1.25,
+      3.75
+     ]
+    },
+    "zip": true,
+    "part": {
+     "id": "V{n}",
+     "type": "vdc",
+     "nets": [
+      "{n}",
+      "0"
+     ],
+     "p": {
+      "v": "{v}"
+     }
+    }
+   },
+   {
+    "id": "U1",
+    "type": "amux",
+    "variant": "spst_quad",
+    "nets": [
+     "Q0",
+     "Z0",
+     "VDD",
+     "Q1",
+     "Z1",
+     "0",
+     "Q2",
+     "Z2",
+     "VDD",
+     "Q3",
+     "Z3",
+     "0",
+     "VDD",
+     "0"
+    ]
+   },
+   {
+    "id": "U2",
+    "type": "amux",
+    "variant": "spst",
+    "nets": [
+     "SA",
+     "SC",
+     "VDD",
+     "VDD",
+     "0"
+    ]
+   },
+   {
+    "id": "U3",
+    "type": "amux",
+    "variant": "spdt",
+    "nets": [
+     "PA",
+     "PB",
+     "PC",
+     "0",
+     "VDD",
+     "0"
+    ]
+   },
+   {
+    "id": "U4",
+    "type": "amux",
+    "variant": "dual_spdt",
+    "nets": [
+     "DA",
+     "DB",
+     "DC1",
+     "0",
+     "DA",
+     "DB",
+     "DC2",
+     "VDD",
+     "VDD",
+     "0"
+    ]
+   },
+   {
+    "each": {
+     "n": [
+      "Z0",
+      "Z1",
+      "Z2",
+      "Z3",
+      "SC",
+      "PC",
+      "DC1",
+      "DC2"
+     ]
+    },
+    "part": {
+     "id": "R_{n}",
+     "type": "res",
+     "nets": [
+      "{n}",
+      "0"
+     ],
+     "p": {
+      "r": 1000000
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(Z0)",
+    "value": "vz(1.0)",
+    "tol": "1e-5"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Z1)",
+    "min": "-0.01",
+    "max": "0.01",
+    "formula": "C1 low: open"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Z2)",
+    "value": "vz(2.0)",
+    "tol": "1e-5"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(Z3)",
+    "min": "-0.01",
+    "max": "0.01",
+    "formula": "C3 low: open"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(SC)",
+    "value": "vz(3.0)",
+    "tol": "1e-5"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(PC)",
+    "value": "vz(4.5)",
+    "tol": "1e-5",
+    "formula": "IN low: COM to NC"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(DC1)",
+    "value": "vz(3.75)",
+    "tol": "1e-5",
+    "formula": "IN1 low: NC1"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(DC2)",
+    "value": "vz(1.25)",
+    "tol": "1e-5",
+    "formula": "IN2 high: NO2"
+   }
+  ]
+ },
+ {
+  "id": "gen_opto_ctr",
+  "group": "opto",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "opto",
+    "variant": [
+     "transistor",
+     "transistor_b",
+     "darlington",
+     "slot",
+     "reflective"
+    ],
+    "keys": [
+     "ctr",
+     "if_test",
+     "blocked",
+     "reflect"
+    ]
+   }
+  ],
+  "note": "Optocoupler CTR (DEVICES_EXT A7): the photocurrent ctr if / bf drives the output NPN's base, so in the active region Ic = ctr if. Each LED from its own current source, collectors through 100 ohm from 5 V: V(C) = 5 - 100 ctr k if (transistor and transistor_b 1 at 5 mA, darlington 5 at 1 mA, slot 0.2 blocked, reflective 0.05 at reflect 0.5 swept to 10 mA)",
+  "parts": [
+   {
+    "id": "VCC",
+    "type": "vdc",
+    "nets": [
+     "VCC",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "IF1",
+    "type": "idc",
+    "nets": [
+     "L1",
+     "0"
+    ],
+    "p": {
+     "i": 0.005
+    }
+   },
+   {
+    "id": "IF2",
+    "type": "idc",
+    "nets": [
+     "L2",
+     "0"
+    ],
+    "p": {
+     "i": 0.005
+    }
+   },
+   {
+    "id": "IF3",
+    "type": "idc",
+    "nets": [
+     "L3",
+     "0"
+    ],
+    "p": {
+     "i": 0.001
+    }
+   },
+   {
+    "id": "IF4",
+    "type": "idc",
+    "nets": [
+     "L4",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "IF5",
+    "type": "idc",
+    "nets": [
+     "L5",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "U1",
+    "type": "opto",
+    "variant": "transistor",
+    "nets": [
+     "L1",
+     "0",
+     "C1",
+     "0"
+    ]
+   },
+   {
+    "id": "U2",
+    "type": "opto",
+    "variant": "transistor_b",
+    "nets": [
+     "L2",
+     "0",
+     "C2",
+     "0",
+     ""
+    ]
+   },
+   {
+    "id": "U3",
+    "type": "opto",
+    "variant": "darlington",
+    "nets": [
+     "L3",
+     "0",
+     "C3",
+     "0"
+    ]
+   },
+   {
+    "id": "U4",
+    "type": "opto",
+    "variant": "slot",
+    "nets": [
+     "L4",
+     "0",
+     "C4",
+     "0"
+    ],
+    "p": {
+     "blocked": 1
+    }
+   },
+   {
+    "id": "U5",
+    "type": "opto",
+    "variant": "reflective",
+    "nets": [
+     "L5",
+     "0",
+     "C5",
+     "0"
+    ],
+    "p": {
+     "reflect": 0.5
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "C1",
+      "C2",
+      "C3",
+      "C4",
+      "C5"
+     ]
+    },
+    "part": {
+     "id": "R_{n}",
+     "type": "res",
+     "nets": [
+      "VCC",
+      "{n}"
+     ],
+     "p": {
+      "r": 100
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "dc",
+    "source": "IF5",
+    "start": 0,
+    "stop": 0.01,
+    "step": 0.0005
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(C1)",
+    "value": "5 - 100*1*0.005",
+    "tol": "1%",
+    "formula": "transistor: Ic = ctr if"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(C2)",
+    "value": "5 - 100*1*0.005",
+    "tol": "1%",
+    "formula": "transistor_b, base open"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(C3)",
+    "value": "5 - 100*5*0.001",
+    "tol": "1%",
+    "formula": "darlington ctr 5"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(C4)",
+    "min": "4.99",
+    "max": "5.0",
+    "formula": "slot blocked: dark current only"
+   },
+   {
+    "analysis": "dc",
+    "signal": "V(C5)",
+    "at": 0.008,
+    "value": "5 - 100*0.05*0.5*0.008",
+    "tol": "0.5%",
+    "formula": "reflective ctr 0.05 x reflect 0.5"
+   }
+  ]
+ },
+ {
+  "id": "gen_opto_triac_logic",
+  "group": "opto",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "opto",
+    "variant": [
+     "logic",
+     "triac",
+     "triac_zc"
+    ],
+    "keys": [
+     "if_th",
+     "tp",
+     "ift",
+     "vtm",
+     "vinh",
+     "ih"
+    ]
+   }
+  ],
+  "note": "6N137-style logic opto (vcc 5 V, en at vcc, 1 k pull-up): output low while the LED (pulse through 330 ohm, 1 to 41 ms) is on. MOC3021 / MOC3041-style triacs switch 24 V 50 Hz into 100 ohm: on, about vtm across; off, the source voltage",
+  "parts": [
+   {
+    "id": "VCC",
+    "type": "vdc",
+    "nets": [
+     "VCC",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "VI",
+    "type": "vpulse",
+    "nets": [
+     "DRV",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 0.04,
+     "period": 1
+    }
+   },
+   {
+    "id": "VA",
+    "type": "vsin",
+    "nets": [
+     "AC",
+     "0"
+    ],
+    "p": {
+     "amp": 24,
+     "freq": 50
+    }
+   },
+   {
+    "each": {
+     "k2": [
+      0,
+      1,
+      2
+     ]
+    },
+    "part": {
+     "id": "RI{k}",
+     "type": "res",
+     "nets": [
+      "DRV",
+      "L{k}"
+     ],
+     "p": {
+      "r": 330
+     }
+    }
+   },
+   {
+    "id": "U0",
+    "type": "opto",
+    "variant": "logic",
+    "nets": [
+     "L0",
+     "0",
+     "VCC",
+     "OUT",
+     "0",
+     "VCC"
+    ]
+   },
+   {
+    "id": "RP",
+    "type": "res",
+    "nets": [
+     "VCC",
+     "OUT"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "U1",
+    "type": "opto",
+    "variant": "triac",
+    "nets": [
+     "L1",
+     "0",
+     "0",
+     "T1"
+    ]
+   },
+   {
+    "id": "U2",
+    "type": "opto",
+    "variant": "triac_zc",
+    "nets": [
+     "L2",
+     "0",
+     "0",
+     "T2"
+    ]
+   },
+   {
+    "id": "RT1",
+    "type": "res",
+    "nets": [
+     "AC",
+     "T1"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RT2",
+    "type": "res",
+    "nets": [
+     "AC",
+     "T2"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.08,
+    "maxStep": 1e-05
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "at": 0.0005,
+    "min": "4.9",
+    "max": "5.0",
+    "formula": "LED off: output released"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "at": 0.02,
+    "min": "0",
+    "max": "0.6",
+    "formula": "LED on: output low (vce_sat 0.4 V)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(T1)",
+    "at": 0.025,
+    "min": "-2.5",
+    "max": "2.5",
+    "formula": "triac on at a peak: about vtm"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(T2)",
+    "at": 0.025,
+    "min": "-2.5",
+    "max": "2.5",
+    "formula": "zero-cross triac on (fired at the 20 ms zero crossing)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(T1)",
+    "at": 0.065,
+    "min": "23",
+    "max": "24",
+    "formula": "off at the next positive peak after the LED is off"
+   }
+  ]
+ },
+ {
+  "id": "gen_ntc_beta",
+  "group": "thermal",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "ntc",
+    "variant": [
+     "sensor"
+    ],
+    "keys": [
+     "r25",
+     "beta",
+     "t_amb"
+    ]
+   }
+  ],
+  "note": "NTC 10 k B3950 in a 10 k divider from 0.1 V at -20, 25, 50 and 100 C: R = r25 exp(beta (1/T - 1/298.15)) (self-heating below 1 mK)",
+  "vars": {
+   "vm": "lambda t: 0.1*1e4/(1e4 + 1e4*exp(3950*(1/(t+273.15) - 1/298.15)))"
+  },
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 0.1
+    }
+   },
+   {
+    "each": {
+     "t": [
+      -20,
+      25,
+      50,
+      100
+     ]
+    },
+    "part": {
+     "id": "RT{k}",
+     "type": "ntc",
+     "variant": "sensor",
+     "nets": [
+      "VS",
+      "M{k}"
+     ],
+     "p": {
+      "r25": 10000,
+      "beta": 3950,
+      "t_amb": "{t}"
+     }
+    }
+   },
+   {
+    "each": {
+     "t": [
+      -20,
+      25,
+      50,
+      100
+     ]
+    },
+    "part": {
+     "id": "R{k}",
+     "type": "res",
+     "nets": [
+      "M{k}",
+      "0"
+     ],
+     "p": {
+      "r": 10000
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "each": {
+     "t": [
+      -20,
+      25,
+      50,
+      100
+     ]
+    },
+    "item": {
+     "analysis": "op",
+     "signal": "V(M{k})",
+     "value": "vm({t})",
+     "tol": "0.01%",
+     "formula": "beta equation at {t} C"
+    }
+   }
+  ]
+ },
+ {
+  "id": "gen_ntc_steinhart",
+  "group": "thermal",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "ntc",
+    "variant": [
+     "sensor",
+     "icl"
+    ],
+    "keys": [
+     "sh_a",
+     "sh_b",
+     "sh_c"
+    ]
+   }
+  ],
+  "note": "NTC with Steinhart-Hart coefficients (1.009249522e-3, 2.378405444e-4, 2.019202697e-7) at 0, 25 and 75 C: R solves 1/T = a + b ln R + c ln^3 R; and an inrush limiter (icl) at its defaults at 25 C (5 ohm). Divider 10 k from 0.1 V",
+  "vars": {
+   "A": 0.001009249522,
+   "B": 0.0002378405444,
+   "C": 2.019202697e-07,
+   "rsh": "lambda t: (lambda f: exp(f(f, 0.0, 20.0, 80)))(lambda f, lo, hi, n: (lo+hi)/2 if n == 0 else (f(f, lo, (lo+hi)/2, n-1) if A + B*((lo+hi)/2) + C*((lo+hi)/2)**3 > 1/(t+273.15) else f(f, (lo+hi)/2, hi, n-1)))"
+  },
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 0.1
+    }
+   },
+   {
+    "each": {
+     "t": [
+      0,
+      25,
+      75
+     ]
+    },
+    "part": {
+     "id": "RT{k}",
+     "type": "ntc",
+     "variant": "sensor",
+     "nets": [
+      "VS",
+      "M{k}"
+     ],
+     "p": {
+      "sh_a": 0.001009249522,
+      "sh_b": 0.0002378405444,
+      "sh_c": 2.019202697e-07,
+      "t_amb": "{t}"
+     }
+    }
+   },
+   {
+    "each": {
+     "t": [
+      0,
+      25,
+      75
+     ]
+    },
+    "part": {
+     "id": "R{k}",
+     "type": "res",
+     "nets": [
+      "M{k}",
+      "0"
+     ],
+     "p": {
+      "r": 10000
+     }
+    }
+   },
+   {
+    "id": "RT9",
+    "type": "ntc",
+    "variant": "icl",
+    "nets": [
+     "VS",
+     "M9"
+    ]
+   },
+   {
+    "id": "R9",
+    "type": "res",
+    "nets": [
+     "M9",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "each": {
+     "t": [
+      0,
+      25,
+      75
+     ]
+    },
+    "item": {
+     "analysis": "op",
+     "signal": "V(M{k})",
+     "value": "0.1*1e4/(1e4 + rsh({t}))",
+     "tol": "0.01%",
+     "formula": "Steinhart-Hart at {t} C"
+    }
+   },
+   {
+    "analysis": "op",
+    "signal": "V(M9)",
+    "value": "0.1*1e4/(1e4 + 5)",
+    "tol": "0.001%",
+    "formula": "icl r25 5 ohm at 25 C"
+   }
+  ]
+ },
+ {
+  "id": "gen_ptc",
+  "group": "thermal",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "ptc",
+    "variant": [
+     "switching",
+     "linear"
+    ],
+    "keys": [
+     "r25",
+     "t_c",
+     "slope",
+     "r_max_ratio",
+     "alpha",
+     "beta2"
+    ]
+   }
+  ],
+  "note": "PTC thermistors in 10 k dividers from 0.1 V (DEVICES_EXT A11). Switching (r25 100): R = r25 exp(-0.01 (T - 25)) below t_c 80 C (25 and 60 C), capped at r_max_ratio r25 = 1 M far above (200 C). Linear KTY (r25 1 k): R = r25 (1 + alpha dT + beta2 dT^2) at -20, 25 and 100 C",
+  "vars": {
+   "kty": "lambda t: 1000*(1 + 7.88e-3*(t-25) + 1.937e-5*(t-25)**2)"
+  },
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 0.1
+    }
+   },
+   {
+    "each": {
+     "t": [
+      25,
+      60,
+      200
+     ]
+    },
+    "part": {
+     "id": "PS{k}",
+     "type": "ptc",
+     "variant": "switching",
+     "nets": [
+      "VS",
+      "S{k}"
+     ],
+     "p": {
+      "t_amb": "{t}"
+     }
+    }
+   },
+   {
+    "each": {
+     "t": [
+      -20,
+      25,
+      100
+     ]
+    },
+    "part": {
+     "id": "PL{k}",
+     "type": "ptc",
+     "variant": "linear",
+     "nets": [
+      "VS",
+      "L{k}"
+     ],
+     "p": {
+      "t_amb": "{t}"
+     }
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "S0",
+      "S1",
+      "S2",
+      "L0",
+      "L1",
+      "L2"
+     ]
+    },
+    "part": {
+     "id": "R_{n}",
+     "type": "res",
+     "nets": [
+      "{n}",
+      "0"
+     ],
+     "p": {
+      "r": 10000
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(S0)",
+    "value": "0.1*1e4/(1e4 + 100)",
+    "tol": "0.01%"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(S1)",
+    "value": "0.1*1e4/(1e4 + 100*exp(-0.35))",
+    "tol": "0.01%"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(S2)",
+    "value": "0.1*1e4/(1e4 + 1e6)",
+    "tol": "0.1%",
+    "formula": "capped at 1e4 x r25"
+   },
+   {
+    "each": {
+     "t": [
+      -20,
+      25,
+      100
+     ]
+    },
+    "item": {
+     "analysis": "op",
+     "signal": "V(L{k})",
+     "value": "0.1*1e4/(1e4 + kty({t}))",
+     "tol": "0.01%",
+     "formula": "KTY polynomial at {t} C"
+    }
+   }
+  ]
+ },
+ {
+  "id": "gen_rtd",
+  "group": "thermal",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "rtd",
+    "variant": [
+     "pt100",
+     "pt1000",
+     "ni1000"
+    ],
+    "keys": [
+     "r0",
+     "cvd_a",
+     "cvd_b",
+     "cvd_c",
+     "t_amb"
+    ]
+   }
+  ],
+  "note": "RTDs fed 100 uA each (self-heating below 5 mK): Callendar-Van Dusen R = r0 (1 + A T + B T^2 + C (T - 100) T^3), C below 0 C only (IEC 60751: A 3.9083e-3, B -5.775e-7, C -4.183e-12; Ni1000 A 5.485e-3, B 6.65e-6)",
+  "vars": {
+   "cvd": "lambda r0, a, b, c, t: r0*(1 + a*t + b*t*t + (c*(t-100)*t**3 if t < 0 else 0))"
+  },
+  "parts": [
+   {
+    "each": {
+     "t": [
+      -50,
+      0,
+      100,
+      300,
+      25,
+      50
+     ]
+    },
+    "part": {
+     "id": "I{k}",
+     "type": "idc",
+     "nets": [
+      "A{k}",
+      "0"
+     ],
+     "p": {
+      "i": 0.0001
+     }
+    }
+   },
+   {
+    "each": {
+     "t": [
+      -50,
+      0,
+      100,
+      300
+     ]
+    },
+    "part": {
+     "id": "RT{k}",
+     "type": "rtd",
+     "variant": "pt100",
+     "nets": [
+      "A{k}",
+      "0"
+     ],
+     "p": {
+      "t_amb": "{t}"
+     }
+    }
+   },
+   {
+    "id": "RT4",
+    "type": "rtd",
+    "variant": "pt1000",
+    "nets": [
+     "A4",
+     "0"
+    ],
+    "p": {
+     "t_amb": 25
+    }
+   },
+   {
+    "id": "RT5",
+    "type": "rtd",
+    "variant": "ni1000",
+    "nets": [
+     "A5",
+     "0"
+    ],
+    "p": {
+     "t_amb": 50
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "each": {
+     "t": [
+      -50,
+      0,
+      100,
+      300
+     ]
+    },
+    "item": {
+     "analysis": "op",
+     "signal": "V(A{k})",
+     "value": "1e-4*cvd(100, 3.9083e-3, -5.775e-7, -4.183e-12, {t})",
+     "tol": "0.01%",
+     "formula": "Pt100 at {t} C"
+    }
+   },
+   {
+    "analysis": "op",
+    "signal": "V(A4)",
+    "value": "1e-4*cvd(1000, 3.9083e-3, -5.775e-7, -4.183e-12, 25)",
+    "tol": "0.01%",
+    "formula": "Pt1000 at 25 C"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(A5)",
+    "value": "1e-4*cvd(1000, 5.485e-3, 6.65e-6, 0, 50)",
+    "tol": "0.01%",
+    "formula": "Ni1000 at 50 C"
+   }
+  ]
+ },
+ {
+  "id": "gen_tcouple",
+  "group": "thermal",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "tcouple",
+    "variant": [
+     "K",
+     "J",
+     "T",
+     "E",
+     "N"
+    ],
+    "keys": [
+     "t_hot",
+     "t_cold",
+     "r"
+    ]
+   }
+  ],
+  "note": "Thermocouples, hot junction 100 C, cold junction 25 C, into 1 M: E(100) - E(25) from the NIST ITS-90 tables (mV): K 4.096 - 1.000, J 5.269 - 1.277, T 4.279 - 0.992, E 6.319 - 1.495, N 2.774 - 0.659 (the N reference polynomial gives E(25 C) = 0.6586 mV)",
+  "parts": [
+   {
+    "each": {
+     "v": [
+      "K",
+      "J",
+      "T",
+      "E",
+      "N"
+     ]
+    },
+    "part": {
+     "id": "TC{k}",
+     "type": "tcouple",
+     "variant": "{v}",
+     "nets": [
+      "P{k}",
+      "0"
+     ],
+     "p": {
+      "t_hot": 100,
+      "t_cold": 25
+     }
+    }
+   },
+   {
+    "each": {
+     "v": [
+      "K",
+      "J",
+      "T",
+      "E",
+      "N"
+     ]
+    },
+    "part": {
+     "id": "R{k}",
+     "type": "res",
+     "nets": [
+      "P{k}",
+      "0"
+     ],
+     "p": {
+      "r": 1000000
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "each": {
+     "v": [
+      "K",
+      "J",
+      "T",
+      "E",
+      "N"
+     ],
+     "e": [
+      3.096,
+      3.992,
+      3.287,
+      4.824,
+      2.1154
+     ]
+    },
+    "zip": true,
+    "item": {
+     "analysis": "op",
+     "signal": "V(P{k})",
+     "value": "{e}e-3",
+     "tol": "2e-6",
+     "formula": "type {v}: E(100 C) - E(25 C) = {e} mV (NIST)"
+    }
+   }
+  ]
+ }
+]

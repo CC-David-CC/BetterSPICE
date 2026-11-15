@@ -1,0 +1,295 @@
+{
+ "bsc": 1,
+ "name": "gen_ind_isat",
+ "category": "Verification",
+ "description": "Power inductor 100 uH, isat 1 A, carrying 0, 1 and 2 A DC from current sources that are also the AC drive: |V| = 2 pi f L(I), L(I) = l / (1 + (I / isat)^2) (DEVICES_EXT B1), at 10 kHz. Fails W1-04: the engine ignores isat (DEVICES_EXT B1) and keeps 100 uH at 1 A (the lisat curve is what it reads)",
+ "parts": [
+  {
+   "id": "I0",
+   "type": "idc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "i": 0
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     2
+    ]
+   ]
+  },
+  {
+   "id": "I1",
+   "type": "idc",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     14,
+     8
+    ]
+   ],
+   "p": {
+    "i": 1
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     14,
+     2
+    ]
+   ]
+  },
+  {
+   "id": "I2",
+   "type": "idc",
+   "pins": [
+    [
+     24,
+     4
+    ],
+    [
+     24,
+     8
+    ]
+   ],
+   "p": {
+    "i": 2
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     24,
+     2
+    ]
+   ]
+  },
+  {
+   "id": "L0",
+   "type": "ind",
+   "pins": [
+    [
+     34,
+     4
+    ],
+    [
+     38,
+     4
+    ]
+   ],
+   "p": {
+    "l": 0.0001,
+    "isat": 1
+   },
+   "variant": "power"
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     40,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "L1",
+   "type": "ind",
+   "pins": [
+    [
+     48,
+     4
+    ],
+    [
+     52,
+     4
+    ]
+   ],
+   "p": {
+    "l": 0.0001,
+    "isat": 1
+   },
+   "variant": "power"
+  },
+  {
+   "id": "GND5",
+   "type": "gnd",
+   "pins": [
+    [
+     54,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "ind",
+   "pins": [
+    [
+     62,
+     4
+    ],
+    [
+     66,
+     4
+    ]
+   ],
+   "p": {
+    "l": 0.0001,
+    "isat": 1
+   },
+   "variant": "power"
+  },
+  {
+   "id": "GND6",
+   "type": "gnd",
+   "pins": [
+    [
+     68,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   14,
+   2
+  ],
+  [
+   14,
+   8,
+   14,
+   10
+  ],
+  [
+   24,
+   4,
+   24,
+   2
+  ],
+  [
+   24,
+   8,
+   24,
+   10
+  ],
+  [
+   34,
+   4,
+   32,
+   4
+  ],
+  [
+   38,
+   4,
+   40,
+   4
+  ],
+  [
+   48,
+   4,
+   46,
+   4
+  ],
+  [
+   52,
+   4,
+   54,
+   4
+  ],
+  [
+   62,
+   4,
+   60,
+   4
+  ],
+  [
+   66,
+   4,
+   68,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "A0",
+   "at": [
+    4,
+    10
+   ]
+  },
+  {
+   "name": "A1",
+   "at": [
+    14,
+    10
+   ]
+  },
+  {
+   "name": "A2",
+   "at": [
+    24,
+    10
+   ]
+  },
+  {
+   "name": "A0",
+   "at": [
+    32,
+    4
+   ]
+  },
+  {
+   "name": "A1",
+   "at": [
+    46,
+    4
+   ]
+  },
+  {
+   "name": "A2",
+   "at": [
+    60,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

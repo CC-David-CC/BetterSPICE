@@ -1,0 +1,300 @@
+{
+ "note": "Every relay form driven from one 5 V coil pulse (1 to 21 ms), every common at 5 V, every NO / NC contact through 1 k to ground: at 15 ms the NO contacts are closed and the NC open, at 35 ms the reverse",
+ "priority": "P1",
+ "group": "relay",
+ "covers": [
+  {
+   "type": "relay",
+   "variant": [
+    "spst_no",
+    "spst_nc",
+    "dpst_no",
+    "dpdt",
+    "4pdt",
+    "reed"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.04,
+   "maxStep": 1e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(A_NO)",
+   "at": 0.015,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NO closed while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(C_NO1)",
+   "at": 0.015,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NO closed while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(C_NO2)",
+   "at": 0.015,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NO closed while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D_NO1)",
+   "at": 0.015,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NO closed while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D_NO2)",
+   "at": 0.015,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NO closed while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NO1)",
+   "at": 0.015,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NO closed while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NO2)",
+   "at": 0.015,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NO closed while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NO3)",
+   "at": 0.015,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NO closed while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NO4)",
+   "at": 0.015,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NO closed while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(F_NO)",
+   "at": 0.015,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NO closed while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(B_NC)",
+   "at": 0.015,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NC open while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D_NC1)",
+   "at": 0.015,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NC open while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D_NC2)",
+   "at": 0.015,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NC open while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NC1)",
+   "at": 0.015,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NC open while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NC2)",
+   "at": 0.015,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NC open while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NC3)",
+   "at": 0.015,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NC open while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NC4)",
+   "at": 0.015,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NC open while operated"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(A_NO)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NO open when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(C_NO1)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NO open when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(C_NO2)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NO open when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D_NO1)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NO open when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D_NO2)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NO open when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NO1)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NO open when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NO2)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NO open when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NO3)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NO open when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NO4)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NO open when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(F_NO)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "NO open when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(B_NC)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NC closed when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D_NC1)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NC closed when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D_NC2)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NC closed when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NC1)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NC closed when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NC2)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NC closed when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NC3)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NC closed when released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(E_NC4)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "NC closed when released"
+  }
+ ]
+}

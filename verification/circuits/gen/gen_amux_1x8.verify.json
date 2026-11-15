@@ -1,0 +1,93 @@
+{
+ "note": "4051-style 1 of 8 mux on 5 V (VEE = VSS = 0, EN low): channel k carries k x 0.5 V, the select lines count through every channel (S0 10 us, S1 20 us, S2 40 us), Z into 1 M. V(Z) = v 1 M / (1 M + ron(v)), ron(v) = ron (1 + ron_flat (2 (v - 2.5) / 5)^2)",
+ "priority": "P1",
+ "group": "amux",
+ "covers": [
+  {
+   "type": "amux",
+   "variant": [
+    "1x8"
+   ],
+   "keys": [
+    "ron",
+    "ron_flat",
+    "ron_vdd",
+    "tsw"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 8e-05,
+   "maxStep": 2e-08
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(Z)",
+   "at": 6e-06,
+   "value": 0.0,
+   "formula": "channel 0 selected",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Z)",
+   "at": 1.6000000000000003e-05,
+   "value": 0.4999404071034733,
+   "formula": "channel 1 selected",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Z)",
+   "at": 2.6000000000000002e-05,
+   "value": 0.9998892122752798,
+   "formula": "channel 2 selected",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Z)",
+   "at": 3.600000000000001e-05,
+   "value": 1.4998428164728337,
+   "formula": "channel 3 selected",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Z)",
+   "at": 4.600000000000001e-05,
+   "value": 1.9997976204808074,
+   "formula": "channel 4 selected",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Z)",
+   "at": 5.6000000000000006e-05,
+   "value": 2.4997500249975,
+   "formula": "channel 5 selected",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Z)",
+   "at": 6.6e-05,
+   "value": 2.9996964307212113,
+   "formula": "channel 6 selected",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(Z)",
+   "at": 7.6e-05,
+   "value": 3.4996332384366116,
+   "formula": "channel 7 selected",
+   "abs": 1e-05
+  }
+ ]
+}

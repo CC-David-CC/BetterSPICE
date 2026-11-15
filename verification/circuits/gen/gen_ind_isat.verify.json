@@ -1,0 +1,39 @@
+{
+ "note": "Power inductor 100 uH, isat 1 A, carrying 0, 1 and 2 A DC from current sources that are also the AC drive: |V| = 2 pi f L(I), L(I) = l / (1 + (I / isat)^2) (DEVICES_EXT B1), at 10 kHz. Fails W1-04: the engine ignores isat (DEVICES_EXT B1) and keeps 100 uH at 1 A (the lisat curve is what it reads)",
+ "priority": "P1",
+ "group": "ind",
+ "covers": [
+  {
+   "type": "ind",
+   "variant": [
+    "power"
+   ],
+   "keys": [
+    "isat"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "I1",
+   "fstart": 100,
+   "fstop": 1000000,
+   "ppd": 10
+  }
+ ],
+ "bug": "W1-04",
+ "expect": [
+  {
+   "analysis": "ac",
+   "signal": "V(A1)",
+   "at": 10000,
+   "value": 9.942997453882679,
+   "formula": "omega L(1 A), L = 50 uH",
+   "abs": 0.02
+  }
+ ]
+}

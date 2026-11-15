@@ -1,0 +1,48 @@
+{
+ "note": "1 A breaker fuse forced to 2.55 A (a 1 S transconductance from a 1 ms step, 100 ohm across the fuse) until it blows. DEVICES_EXT A8: dW/dt = i^2 - W / tau, tau = i2t / itrip^2, blow at W = i2t, so t = -tau ln(1 - i2t / (I^2 tau)). Datasheet: IEC 60898-1: 2.55 In 1 to 60 s",
+ "priority": "P1",
+ "group": "fuse",
+ "covers": [
+  {
+   "type": "fuse",
+   "variant": [
+    "breaker"
+   ],
+   "keys": [
+    "i2t",
+    "itrip",
+    "irated"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 6,
+   "maxStep": 0.001
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(N)",
+   "measure": "cross",
+   "level": 50,
+   "edge": "rise",
+   "value": 3.5710941367982185,
+   "formula": "1 ms + the closed-form melting time",
+   "rel": 0.03
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(N)",
+   "measure": "cross",
+   "level": 50,
+   "edge": "rise",
+   "min": 1.001,
+   "max": 60.001,
+   "formula": "IEC 60898-1: 2.55 In 1 to 60 s"
+  }
+ ]
+}

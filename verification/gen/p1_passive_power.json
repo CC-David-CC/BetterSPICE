@@ -1,0 +1,2550 @@
+[
+ {
+  "id": "gen_battery_plain",
+  "group": "battery",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "battery",
+    "keys": [
+     "v",
+     "r"
+    ]
+   }
+  ],
+  "note": "Battery without a chemistry (fixed v behind r) into 10 ohm and a 100 ohm / 10 uF R-C: v 9, r 0.5",
+  "parts": [
+   {
+    "id": "B1",
+    "type": "battery",
+    "variant": "",
+    "noDefaults": true,
+    "nets": [
+     "P",
+     "0"
+    ],
+    "p": {
+     "v": 9,
+     "r": 0.5
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "P",
+     "0"
+    ],
+    "p": {
+     "r": 10
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "P",
+     "C"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "C2",
+    "type": "cap",
+    "nets": [
+     "C",
+     "0"
+    ],
+    "p": {
+     "c": 1e-05,
+     "ic": 0
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.005,
+    "maxStep": 5e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(P)",
+    "value": "9*10/10.5",
+    "tol": "1e-6"
+   }
+  ]
+ },
+ {
+  "id": "gen_battery_chemistries",
+  "group": "battery",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "battery",
+    "variant": [
+     "liion",
+     "lifepo4",
+     "nimh",
+     "alkaline",
+     "coin",
+     "leadacid",
+     "lipo_pack"
+    ],
+    "keys": [
+     "soc",
+     "cells",
+     "capacity_ah"
+    ]
+   }
+  ],
+  "note": "Every battery chemistry at soc 0.8 (catalog defaults) into 1 k: operating point against ngspice (the export holds the open-circuit voltage at the start)",
+  "parts": [
+   {
+    "each": {
+     "v": [
+      "liion",
+      "lifepo4",
+      "nimh",
+      "alkaline",
+      "coin",
+      "leadacid",
+      "lipo_pack"
+     ]
+    },
+    "part": {
+     "id": "B{k}",
+     "type": "battery",
+     "variant": "{v}",
+     "nets": [
+      "P{k}",
+      "0"
+     ]
+    }
+   },
+   {
+    "each": {
+     "v": [
+      "liion",
+      "lifepo4",
+      "nimh",
+      "alkaline",
+      "coin",
+      "leadacid",
+      "lipo_pack"
+     ]
+    },
+    "part": {
+     "id": "R{k}",
+     "type": "res",
+     "nets": [
+      "P{k}",
+      "0"
+     ],
+     "p": {
+      "r": 1000
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ]
+ },
+ {
+  "id": "gen_battery_soc_points",
+  "group": "battery",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "battery",
+    "variant": [
+     "liion",
+     "lifepo4"
+    ],
+    "keys": [
+     "soc",
+     "cells"
+    ]
+   }
+  ],
+  "note": "Li-ion at soc 0.05, 0.5, 1.0 and a 2-cell LiFePO4 at 0.5 into 10 k: operating points against ngspice; Li-ion ends documented in DEVICES_EXT B14 (3.0 V at 0 %, 4.2 V at 100 %)",
+  "parts": [
+   {
+    "each": {
+     "s": [
+      0.05,
+      0.5,
+      1.0
+     ]
+    },
+    "part": {
+     "id": "B{k}",
+     "type": "battery",
+     "variant": "liion",
+     "nets": [
+      "P{k}",
+      "0"
+     ],
+     "p": {
+      "soc": "{s}"
+     }
+    }
+   },
+   {
+    "id": "B9",
+    "type": "battery",
+    "variant": "lifepo4",
+    "nets": [
+     "P9",
+     "0"
+    ],
+    "p": {
+     "soc": 0.5,
+     "cells": 2
+    }
+   },
+   {
+    "each": {
+     "n": [
+      "P0",
+      "P1",
+      "P2",
+      "P9"
+     ]
+    },
+    "part": {
+     "id": "R{n}",
+     "type": "res",
+     "nets": [
+      "{n}",
+      "0"
+     ],
+     "p": {
+      "r": 10000
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(P2)",
+    "value": "4.2*10000/(10000+0.05+0.02)",
+    "tol": "0.2%",
+    "formula": "Li-ion 4.2 V at 100 % (DEVICES_EXT B14) behind r + r1"
+   }
+  ]
+ },
+ {
+  "id": "gen_battery_polarisation",
+  "group": "battery",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "battery",
+    "variant": [
+     "liion"
+    ],
+    "keys": [
+     "v",
+     "r",
+     "r1",
+     "c1"
+    ]
+   }
+  ],
+  "note": "Li-ion with v pinned at 3.7 V (no discharge), r 50 mohm, polarisation r1 20 mohm || c1 2000 F, a 1 A load stepped on at 1 s: V = 3.7 - I r - I r1 (1 - exp(-(t - 1) / (r1 c1))), tau 40 s",
+  "parts": [
+   {
+    "id": "B1",
+    "type": "battery",
+    "variant": "liion",
+    "nets": [
+     "P",
+     "0"
+    ],
+    "p": {
+     "v": 3.7,
+     "r": 0.05,
+     "r1": 0.02,
+     "c1": 2000
+    }
+   },
+   {
+    "id": "VC",
+    "type": "vpulse",
+    "nets": [
+     "CT",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 1,
+     "delay": 1,
+     "rise": 1e-05,
+     "fall": 1e-05,
+     "width": 1000,
+     "period": 2000
+    }
+   },
+   {
+    "id": "G1",
+    "type": "vccs",
+    "nets": [
+     "P",
+     "0",
+     "CT",
+     "0"
+    ],
+    "p": {
+     "gm": 1
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 100,
+    "maxStep": 0.05
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(P)",
+    "value": "3.7",
+    "tol": "1e-6"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(P)",
+    "at": 41,
+    "value": "3.7 - 0.05 - 0.02*(1-exp(-1))",
+    "tol": "0.0005"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(P)",
+    "at": 100,
+    "value": "3.7 - 0.05 - 0.02*(1-exp(-99/40))",
+    "tol": "0.0005"
+   }
+  ]
+ },
+ {
+  "id": "gen_fuse_cold",
+  "group": "fuse",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "fuse",
+    "variant": [
+     "",
+     "veryfast",
+     "fast",
+     "slow",
+     "breaker",
+     "thermal",
+     "thermostat"
+    ],
+    "keys": [
+     "irated",
+     "r"
+    ]
+   }
+  ],
+  "note": "Every fuse family at half its 1 A rating (5 V through 10 ohm). DEVICES_EXT A8: the element settles at W = I^2 tau (tau = i2t / itrip^2) and r(W) = r (1 + (r_hot - 1) W / i2t) = r (1 + 3 (I / itrip)^2) with r = 0.1 / irated^1.3; no variant 0.01 ohm, thermal and thermostat stay at the cold r. The ngspice export is the cold resistor by design, so this is checked against the closed form only",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "VS",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "each": {
+     "v": [
+      "",
+      "veryfast",
+      "fast",
+      "slow",
+      "breaker",
+      "thermal",
+      "thermostat"
+     ]
+    },
+    "part": {
+     "id": "F{k}",
+     "type": "fuse",
+     "variant": "{v}",
+     "nets": [
+      "VS",
+      "M{k}"
+     ],
+     "p": {
+      "irated": 1
+     }
+    }
+   },
+   {
+    "each": {
+     "v": [
+      "",
+      "veryfast",
+      "fast",
+      "slow",
+      "breaker",
+      "thermal",
+      "thermostat"
+     ]
+    },
+    "part": {
+     "id": "R{k}",
+     "type": "res",
+     "nets": [
+      "M{k}",
+      "0"
+     ],
+     "p": {
+      "r": 10
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.01,
+    "maxStep": 1e-05
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(M0)",
+    "value": "5*10/10.01",
+    "tol": "1e-5"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(M1)",
+    "value": "5*10/(10+rf(0.1, 1.6))",
+    "tol": "1e-4",
+    "formula": "very fast, itrip 1.6 A"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(M2)",
+    "value": "5*10/(10+rf(0.1, 1.9))",
+    "tol": "1e-4",
+    "formula": "fast, itrip 1.9 A"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(M3)",
+    "value": "5*10/(10+rf(0.1, 1.9))",
+    "tol": "1e-4",
+    "formula": "slow, itrip 1.9 A (two nodes, same steady state)"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(M4)",
+    "value": "5*10/(10+rf(0.1, 1.3))",
+    "tol": "1e-4",
+    "formula": "breaker, itrip 1.3 A"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(M5)",
+    "value": "5*10/10.1",
+    "tol": "1e-5",
+    "formula": "thermal cut-off: cold r"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(M6)",
+    "value": "5*10/10.1",
+    "tol": "1e-5",
+    "formula": "thermostat: cold r"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(M2)",
+    "at": 0.009,
+    "value": "5*10/(10+rf(0.1, 1.9))",
+    "tol": "1e-4"
+   }
+  ],
+  "reference": "expect",
+  "vars": {
+   "rf": "lambda r0, it: (lambda f: f(f, r0, 40))(lambda f, r, n: r if n == 0 else f(f, r0*(1+3*((5/(10+r))/it)**2), n-1))"
+  }
+ },
+ {
+  "forEach": {
+   "name": [
+    "veryfast_10in",
+    "fast_10in",
+    "fast_2p75in",
+    "breaker_2p55in"
+   ],
+   "v": [
+    "veryfast",
+    "fast",
+    "fast",
+    "breaker"
+   ],
+   "i": [
+    10,
+    10,
+    2.75,
+    2.55
+   ],
+   "i2t": [
+    0.15,
+    0.7,
+    0.7,
+    20
+   ],
+   "itrip": [
+    1.6,
+    1.9,
+    1.9,
+    1.3
+   ],
+   "stop": [
+    0.01,
+    0.03,
+    0.4,
+    6
+   ],
+   "ms": [
+    2e-06,
+    1e-05,
+    0.0001,
+    0.001
+   ],
+   "dlo": [
+    0,
+    0,
+    0.05,
+    1
+   ],
+   "dhi": [
+    0.002,
+    0.02,
+    2,
+    60
+   ],
+   "ds": [
+    "Schurter SA 5x20 FF: 10 In at most 2 ms",
+    "IEC 60127-2 sheet 2 / Littelfuse 0217: 10 In at most 20 ms",
+    "IEC 60127-2 sheet 2 / Littelfuse 0217: 2.75 In 50 ms to 2 s",
+    "IEC 60898-1: 2.55 In 1 to 60 s"
+   ]
+  },
+  "id": "gen_fuse_blow_{name}",
+  "group": "fuse",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "fuse",
+    "variant": [
+     "{v}"
+    ],
+    "keys": [
+     "i2t",
+     "itrip",
+     "irated"
+    ]
+   }
+  ],
+  "note": "1 A {v} fuse forced to {i} A (a 1 S transconductance from a 1 ms step, 100 ohm across the fuse) until it blows. DEVICES_EXT A8: dW/dt = i^2 - W / tau, tau = i2t / itrip^2, blow at W = i2t, so t = -tau ln(1 - i2t / (I^2 tau)). Datasheet: {ds}",
+  "vars": {
+   "I": "{i}*100/(100+0.1)",
+   "TAU": "{i2t}/{itrip}**2",
+   "TB": "-TAU*log(1-{i2t}/(I**2*TAU))"
+  },
+  "parts": [
+   {
+    "id": "VC",
+    "type": "vpulse",
+    "nets": [
+     "CT",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": "{i}",
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 1000,
+     "period": 2000
+    }
+   },
+   {
+    "id": "G1",
+    "type": "vccs",
+    "nets": [
+     "0",
+     "N",
+     "CT",
+     "0"
+    ],
+    "p": {
+     "gm": 1
+    }
+   },
+   {
+    "id": "F1",
+    "type": "fuse",
+    "variant": "{v}",
+    "nets": [
+     "N",
+     "0"
+    ],
+    "p": {
+     "irated": 1
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "N",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": "{stop}",
+    "maxStep": "{ms}"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(N)",
+    "measure": "cross",
+    "level": 50,
+    "edge": "rise",
+    "value": "0.001 + TB",
+    "tol": "3%",
+    "formula": "1 ms + the closed-form melting time"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(N)",
+    "measure": "cross",
+    "level": 50,
+    "edge": "rise",
+    "min": "0.001 + {dlo}",
+    "max": "0.001 + {dhi}",
+    "formula": "{ds}"
+   }
+  ]
+ },
+ {
+  "id": "gen_fuse_blow_slow",
+  "group": "fuse",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "fuse",
+    "variant": [
+     "slow"
+    ],
+    "keys": [
+     "k_body",
+     "tau_body",
+     "i2t",
+     "itrip"
+    ]
+   }
+  ],
+  "note": "1 A time-lag fuse at 10 In and at 2.75 In (forced currents, 100 ohm across each): opening times inside IEC 60127-2 sheet 3 / Littelfuse 0218 (10 In 20 to 300 ms, 2.75 In 0.6 to 10 s)",
+  "parts": [
+   {
+    "id": "VC1",
+    "type": "vpulse",
+    "nets": [
+     "C1",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 10,
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 1000,
+     "period": 2000
+    }
+   },
+   {
+    "id": "VC2",
+    "type": "vpulse",
+    "nets": [
+     "C2",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 2.75,
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 1000,
+     "period": 2000
+    }
+   },
+   {
+    "id": "G1",
+    "type": "vccs",
+    "nets": [
+     "0",
+     "N1",
+     "C1",
+     "0"
+    ],
+    "p": {
+     "gm": 1
+    }
+   },
+   {
+    "id": "G2",
+    "type": "vccs",
+    "nets": [
+     "0",
+     "N2",
+     "C2",
+     "0"
+    ],
+    "p": {
+     "gm": 1
+    }
+   },
+   {
+    "id": "F1",
+    "type": "fuse",
+    "variant": "slow",
+    "nets": [
+     "N1",
+     "0"
+    ],
+    "p": {
+     "irated": 1
+    }
+   },
+   {
+    "id": "F2",
+    "type": "fuse",
+    "variant": "slow",
+    "nets": [
+     "N2",
+     "0"
+    ],
+    "p": {
+     "irated": 1
+    }
+   },
+   {
+    "id": "RS1",
+    "type": "res",
+    "nets": [
+     "N1",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RS2",
+    "type": "res",
+    "nets": [
+     "N2",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 12,
+    "maxStep": 0.0005
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(N1)",
+    "measure": "cross",
+    "level": 50,
+    "edge": "rise",
+    "min": "0.021",
+    "max": "0.301",
+    "formula": "IEC 60127-2 sheet 3: 10 In 20 to 300 ms"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(N2)",
+    "measure": "cross",
+    "level": 50,
+    "edge": "rise",
+    "min": "0.601",
+    "max": "10.001",
+    "formula": "IEC 60127-2 sheet 3: 2.75 In 0.6 to 10 s"
+   }
+  ]
+ },
+ {
+  "id": "gen_fuse_thermal",
+  "group": "fuse",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "fuse",
+    "variant": [
+     "thermal",
+     "breaker"
+    ],
+    "keys": [
+     "t_open",
+     "t_amb",
+     "imag"
+    ]
+   }
+  ],
+  "note": "Thermal cut-off at t_amb 100 C (t_open 98 C: open) and 25 C (closed), 0.1 A forced through each with 100 ohm across; a 1 A breaker at 12 In trips at once (imag 10 In)",
+  "parts": [
+   {
+    "id": "VC",
+    "type": "vpulse",
+    "nets": [
+     "CT",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 0.1,
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 1000,
+     "period": 2000
+    }
+   },
+   {
+    "id": "VB",
+    "type": "vpulse",
+    "nets": [
+     "CB",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 12,
+     "delay": 0.001,
+     "rise": 1e-06,
+     "fall": 1e-06,
+     "width": 1000,
+     "period": 2000
+    }
+   },
+   {
+    "id": "G1",
+    "type": "vccs",
+    "nets": [
+     "0",
+     "N1",
+     "CT",
+     "0"
+    ],
+    "p": {
+     "gm": 1
+    }
+   },
+   {
+    "id": "G2",
+    "type": "vccs",
+    "nets": [
+     "0",
+     "N2",
+     "CT",
+     "0"
+    ],
+    "p": {
+     "gm": 1
+    }
+   },
+   {
+    "id": "G3",
+    "type": "vccs",
+    "nets": [
+     "0",
+     "N3",
+     "CB",
+     "0"
+    ],
+    "p": {
+     "gm": 1
+    }
+   },
+   {
+    "id": "F1",
+    "type": "fuse",
+    "variant": "thermal",
+    "nets": [
+     "N1",
+     "0"
+    ],
+    "p": {
+     "irated": 1,
+     "t_amb": 100
+    }
+   },
+   {
+    "id": "F2",
+    "type": "fuse",
+    "variant": "thermal",
+    "nets": [
+     "N2",
+     "0"
+    ],
+    "p": {
+     "irated": 1,
+     "t_amb": 25
+    }
+   },
+   {
+    "id": "F3",
+    "type": "fuse",
+    "variant": "breaker",
+    "nets": [
+     "N3",
+     "0"
+    ],
+    "p": {
+     "irated": 1
+    }
+   },
+   {
+    "id": "RS1",
+    "type": "res",
+    "nets": [
+     "N1",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RS2",
+    "type": "res",
+    "nets": [
+     "N2",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   },
+   {
+    "id": "RS3",
+    "type": "res",
+    "nets": [
+     "N3",
+     "0"
+    ],
+    "p": {
+     "r": 100
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.005,
+    "maxStep": 1e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(N1)",
+    "at": 0.003,
+    "value": "0.1*100",
+    "tol": "0.1%",
+    "formula": "open: all 0.1 A through 100 ohm"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(N2)",
+    "at": 0.003,
+    "value": "0.1*(0.1*100/100.1)",
+    "tol": "1%",
+    "formula": "closed: 0.1 A through the 0.1 ohm cold fuse"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(N3)",
+    "measure": "cross",
+    "level": 50,
+    "edge": "rise",
+    "min": "0.001",
+    "max": "0.0011",
+    "formula": "magnetic trip above imag = 10 In"
+   }
+  ]
+ },
+ {
+  "id": "gen_wireseg",
+  "group": "wireseg",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "wireseg",
+    "keys": [
+     "len",
+     "awg",
+     "mm2",
+     "d",
+     "material",
+     "temp"
+    ]
+   }
+  ],
+  "note": "Wire segments fed 1 A each: 2 m AWG 18 copper at 20 C, 10 m 2.5 mm2 aluminium at 20 C, 1 m of 1 mm copper at 80 C. R = rho(T) len / A with rho 1.724e-8 (Cu, alpha 0.00393) and 2.82e-8 (Al, alpha 0.0039) ohm m at 20 C; AWG d = 0.127 mm x 92^((36 - n) / 39); L = 2e-7 len (ln(2 len / r) - 0.75)",
+  "vars": {
+   "DA": "0.127e-3*92**((36-18)/39)",
+   "R1": "1.724e-8*2/(pi*DA**2/4)",
+   "R2": "2.82e-8*10/2.5e-6",
+   "R3": "1.724e-8*(1+0.00393*60)*1/(pi*1e-6/4)",
+   "L3": "2e-7*1*(log(2*1/0.5e-3)-0.75)"
+  },
+  "parts": [
+   {
+    "id": "I1",
+    "type": "idc",
+    "nets": [
+     "0",
+     "A1"
+    ],
+    "p": {
+     "i": 1
+    }
+   },
+   {
+    "id": "I2",
+    "type": "idc",
+    "nets": [
+     "0",
+     "A2"
+    ],
+    "p": {
+     "i": 1
+    }
+   },
+   {
+    "id": "I3",
+    "type": "idc",
+    "nets": [
+     "0",
+     "A3"
+    ],
+    "p": {
+     "i": 1
+    }
+   },
+   {
+    "id": "W1",
+    "type": "wireseg",
+    "noDefaults": true,
+    "nets": [
+     "A1",
+     "0"
+    ],
+    "p": {
+     "len": 2,
+     "awg": 18,
+     "material": "cu",
+     "temp": 20
+    }
+   },
+   {
+    "id": "W2",
+    "type": "wireseg",
+    "noDefaults": true,
+    "nets": [
+     "A2",
+     "0"
+    ],
+    "p": {
+     "len": 10,
+     "mm2": 2.5,
+     "material": "al",
+     "temp": 20
+    }
+   },
+   {
+    "id": "W3",
+    "type": "wireseg",
+    "noDefaults": true,
+    "nets": [
+     "A3",
+     "0"
+    ],
+    "p": {
+     "len": 1,
+     "d": 0.001,
+     "material": "cu",
+     "temp": 80
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "ac",
+    "source": "I3",
+    "fstart": 100,
+    "fstop": 10000000,
+    "ppd": 10
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(A1)",
+    "value": "-R1",
+    "tol": "1%"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(A2)",
+    "value": "-R2",
+    "tol": "1%"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(A3)",
+    "value": "-R3",
+    "tol": "1%"
+   },
+   {
+    "analysis": "ac",
+    "signal": "V(A3)",
+    "at": 1000000.0,
+    "value": "20*log10(sqrt(R3**2 + (2*pi*1e6*L3)**2))",
+    "tol": "0.1"
+   }
+  ]
+ },
+ {
+  "id": "gen_cap_trimmer",
+  "group": "cap",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "cap",
+    "variant": [
+     "trimmer"
+    ],
+    "keys": [
+     "cmin",
+     "cmax",
+     "pos"
+    ]
+   }
+  ],
+  "note": "Trimmer capacitors (cmin 5 pF, cmax 50 pF) at pos 0, 0.5 and 1, each behind 10 k from one AC source: corner 1 / (2 pi R C), C = cmin + pos (cmax - cmin). Fails W1-03: the engine ignores cmin, cmax and pos (documented in DEVICES_EXT B1) and uses c",
+  "vars": {
+   "C": "lambda p: 5e-12 + p*45e-12"
+  },
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 1000
+    }
+   },
+   {
+    "each": {
+     "p": [
+      0,
+      0.5,
+      1
+     ]
+    },
+    "part": {
+     "id": "R{k}",
+     "type": "res",
+     "nets": [
+      "IN",
+      "C{k}"
+     ],
+     "p": {
+      "r": 10000
+     }
+    }
+   },
+   {
+    "each": {
+     "p": [
+      0,
+      0.5,
+      1
+     ]
+    },
+    "part": {
+     "id": "C{k}",
+     "type": "cap",
+     "variant": "trimmer",
+     "nets": [
+      "C{k}",
+      "0"
+     ],
+     "p": {
+      "cmin": 5e-12,
+      "cmax": 5e-11,
+      "pos": "{p}"
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 10000,
+    "fstop": 100000000,
+    "ppd": 20
+   }
+  ],
+  "expect": [
+   {
+    "each": {
+     "p": [
+      0,
+      0.5,
+      1
+     ]
+    },
+    "item": {
+     "analysis": "ac",
+     "signal": "V(C{k})",
+     "at": "1/(2*pi*1e4*C({p}))",
+     "value": "-10*log10(2)",
+     "tol": "0.02"
+    }
+   }
+  ],
+  "bug": "W1-03"
+ },
+ {
+  "id": "gen_cap_ceramic_dcbias",
+  "group": "cap",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "cap",
+    "variant": [
+     "ceramic"
+    ],
+    "keys": [
+     "dc_bias",
+     "vrated"
+    ]
+   }
+  ],
+  "note": "Ceramic 1 uF, vrated 50 V, dc_bias 0.5, biased at 0, 25 and 50 V behind 1 k: DEVICES_EXT B1 C = c (1 - dc_bias (V / vrated)^2), so the corner is 1 / (2 pi 1 k C(V)). Fails W1-02: the engine ignores dc_bias and vrated (DEVICES_EXT B1) and keeps the full C (the cbias curve of 0.7.0 is what it reads)",
+  "vars": {
+   "C": "lambda v: 1e-6*(1-0.5*(v/50)**2)"
+  },
+  "parts": [
+   {
+    "each": {
+     "v": [
+      0,
+      25,
+      50
+     ]
+    },
+    "part": {
+     "id": "V{k}",
+     "type": "vsin",
+     "nets": [
+      "S{k}",
+      "0"
+     ],
+     "p": {
+      "amp": 0,
+      "freq": 1000,
+      "offset": "{v}"
+     }
+    }
+   },
+   {
+    "each": {
+     "v": [
+      0,
+      25,
+      50
+     ]
+    },
+    "part": {
+     "id": "R{k}",
+     "type": "res",
+     "nets": [
+      "S{k}",
+      "C{k}"
+     ],
+     "p": {
+      "r": 1000
+     }
+    }
+   },
+   {
+    "each": {
+     "v": [
+      0,
+      25,
+      50
+     ]
+    },
+    "part": {
+     "id": "C{k}",
+     "type": "cap",
+     "variant": "ceramic",
+     "nets": [
+      "C{k}",
+      "0"
+     ],
+     "p": {
+      "c": 1e-06,
+      "vrated": 50,
+      "dc_bias": 0.5
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 10,
+    "fstop": 1000000,
+    "ppd": 20
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "ac",
+    "signal": "V(C1)",
+    "at": "1/(2*pi*1e3*C(25))",
+    "value": "-10*log10(2)",
+    "tol": "0.02",
+    "formula": "corner of 1 k and C(25 V) = 0.875 uF"
+   }
+  ],
+  "bug": "W1-02"
+ },
+ {
+  "id": "gen_ind_variants",
+  "group": "ind",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "ind",
+    "variant": [
+     "power",
+     "rf",
+     "adjustable"
+    ]
+   }
+  ],
+  "note": "Inductor variants power, rf and adjustable at catalog defaults, each 10 mH behind 100 ohm from one 1 kHz sine (op, transient, AC against ngspice)",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 1000
+    }
+   },
+   {
+    "each": {
+     "v": [
+      "power",
+      "rf",
+      "adjustable"
+     ]
+    },
+    "part": {
+     "id": "R{k}",
+     "type": "res",
+     "nets": [
+      "IN",
+      "L{k}"
+     ],
+     "p": {
+      "r": 100
+     }
+    }
+   },
+   {
+    "each": {
+     "v": [
+      "power",
+      "rf",
+      "adjustable"
+     ]
+    },
+    "part": {
+     "id": "L{k}",
+     "type": "ind",
+     "variant": "{v}",
+     "nets": [
+      "L{k}",
+      "0"
+     ]
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.003,
+    "maxStep": 2e-06
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 10,
+    "fstop": 1000000,
+    "ppd": 10
+   }
+  ]
+ },
+ {
+  "id": "gen_ind_isat",
+  "group": "ind",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "ind",
+    "variant": [
+     "power"
+    ],
+    "keys": [
+     "isat"
+    ]
+   }
+  ],
+  "note": "Power inductor 100 uH, isat 1 A, carrying 0, 1 and 2 A DC from current sources that are also the AC drive: |V| = 2 pi f L(I), L(I) = l / (1 + (I / isat)^2) (DEVICES_EXT B1), at 10 kHz. Fails W1-04: the engine ignores isat (DEVICES_EXT B1) and keeps 100 uH at 1 A (the lisat curve is what it reads)",
+  "vars": {
+   "L": "lambda i: 1e-4/(1+i**2)"
+  },
+  "parts": [
+   {
+    "each": {
+     "i": [
+      0,
+      1,
+      2
+     ]
+    },
+    "part": {
+     "id": "I{k}",
+     "type": "idc",
+     "nets": [
+      "0",
+      "A{k}"
+     ],
+     "p": {
+      "i": "{i}"
+     }
+    }
+   },
+   {
+    "each": {
+     "i": [
+      0,
+      1,
+      2
+     ]
+    },
+    "part": {
+     "id": "L{k}",
+     "type": "ind",
+     "variant": "power",
+     "nets": [
+      "A{k}",
+      "0"
+     ],
+     "p": {
+      "l": 0.0001,
+      "isat": 1
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "ac",
+    "source": "I1",
+    "fstart": 100,
+    "fstop": 1000000,
+    "ppd": 10
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "ac",
+    "signal": "V(A1)",
+    "at": 10000,
+    "value": "20*log10(2*pi*1e4*L(1))",
+    "tol": "0.02",
+    "formula": "omega L(1 A), L = 50 uH"
+   }
+  ],
+  "bug": "W1-04"
+ },
+ {
+  "id": "gen_ind_dcr_tc",
+  "group": "ind",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "ind",
+    "keys": [
+     "dcr",
+     "dcr_tc",
+     "temp",
+     "tnom"
+    ]
+   }
+  ],
+  "note": "Inductor with dcr 0.1 ohm and copper dcr_tc 0.0039 /C at 85 C (tnom 27), 1 A DC: V = dcr (1 + dcr_tc (temp - tnom)) x 1 A",
+  "parts": [
+   {
+    "id": "I1",
+    "type": "idc",
+    "nets": [
+     "0",
+     "A"
+    ],
+    "p": {
+     "i": 1
+    }
+   },
+   {
+    "id": "L1",
+    "type": "ind",
+    "nets": [
+     "A",
+     "0"
+    ],
+    "p": {
+     "l": 0.001,
+     "dcr": 0.1,
+     "dcr_tc": 0.0039,
+     "temp": 85,
+     "tnom": 27
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(A)",
+    "value": "-0.1*(1+0.0039*58)",
+    "tol": "1e-6"
+   }
+  ]
+ },
+ {
+  "id": "gen_xfmr_wdg_core",
+  "group": "xfmr_wdg",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "xfmr_wdg",
+    "variant": [
+     "two"
+    ],
+    "keys": [
+     "lg",
+     "rc",
+     "r",
+     "llk"
+    ]
+   }
+  ],
+  "note": "Two-winding transformer, linear core with a 0.3 mm gap, core loss rc 5 k, winding resistances and leakage: 5 V 20 kHz through 1 ohm, 50 ohm load",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 5,
+     "freq": 20000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "P"
+    ],
+    "p": {
+     "r": 1
+    }
+   },
+   {
+    "id": "T1",
+    "type": "xfmr_wdg",
+    "variant": "two",
+    "nets": [
+     "P",
+     "0",
+     "S",
+     "0"
+    ],
+    "p": {
+     "sat": 0,
+     "lg": 0.0003,
+     "rc": 5000
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "S",
+     "0"
+    ],
+    "p": {
+     "r": 50
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0003,
+    "maxStep": 1e-07
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 100,
+    "fstop": 10000000,
+    "ppd": 10
+   }
+  ]
+ },
+ {
+  "id": "gen_res_noise",
+  "group": "res",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "res",
+    "keys": [
+     "noise"
+    ]
+   }
+  ],
+  "note": "10 k / 10 k divider: output noise against ngspice .noise and the closed form sqrt(4 k T R) of the 5 k parallel resistance at 300.15 K",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "v": 1
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "IN",
+     "OUT"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "noise",
+    "output": "V(OUT)",
+    "source": "V1",
+    "fstart": 1,
+    "fstop": 1000000,
+    "ppd": 10
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "noise",
+    "signal": "onoise",
+    "at": 1000,
+    "value": "sqrt(4*k_B*300.15*5000)",
+    "tol": "0.1%"
+   },
+   {
+    "analysis": "noise",
+    "signal": "onoise_total",
+    "value": "sqrt(4*k_B*300.15*5000*(1e6-1))",
+    "tol": "1%"
+   }
+  ]
+ },
+ {
+  "id": "gen_opamp_noise",
+  "group": "opamp",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "opamp",
+    "variant": [
+     "5pin"
+    ],
+    "keys": [
+     "en",
+     "inoise"
+    ]
+   }
+  ],
+  "note": "Non-inverting gain 10 (1 k / 9 k) from a 10 k source, en 10 nV/rtHz, inoise 1 pA/rtHz: ngspice .noise (exported as a noisy 1 k and a controlled source) and the closed form at 1 kHz: G^2 (en^2 + (in Rs)^2 + 4kT Rs) + (in R2)^2 + 4kT R2 + 4kT R1 (R2 / R1)^2",
+  "vars": {
+   "KT4": "4*k_B*300.15",
+   "G": 10,
+   "RS": 10000,
+   "R1": 1000,
+   "R2": 9000,
+   "EN": 1e-08,
+   "IN": 1e-12
+  },
+  "parts": [
+   {
+    "id": "VP",
+    "type": "vdc",
+    "nets": [
+     "VP",
+     "0"
+    ],
+    "p": {
+     "v": 12
+    }
+   },
+   {
+    "id": "VN",
+    "type": "vdc",
+    "nets": [
+     "VN",
+     "0"
+    ],
+    "p": {
+     "v": -12
+    }
+   },
+   {
+    "id": "V1",
+    "type": "vdc",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "v": 0
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "P"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "U1",
+    "type": "opamp",
+    "variant": "5pin",
+    "nets": [
+     "P",
+     "N",
+     "OUT",
+     "VP",
+     "VN"
+    ],
+    "p": {
+     "gain": 1000000.0,
+     "gbw": 100000000.0,
+     "en": 10,
+     "inoise": 1
+    }
+   },
+   {
+    "id": "R1",
+    "type": "res",
+    "nets": [
+     "N",
+     "0"
+    ],
+    "p": {
+     "r": 1000
+    }
+   },
+   {
+    "id": "R2",
+    "type": "res",
+    "nets": [
+     "N",
+     "OUT"
+    ],
+    "p": {
+     "r": 9000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "noise",
+    "output": "V(OUT)",
+    "source": "V1",
+    "fstart": 10,
+    "fstop": 100000,
+    "ppd": 10
+   }
+  ],
+  "noiseTol": 0.01,
+  "expect": [
+   {
+    "analysis": "noise",
+    "signal": "onoise",
+    "at": 1000,
+    "value": "sqrt(G**2*(EN**2 + (IN*RS)**2 + KT4*RS) + (IN*R2)**2 + KT4*R2 + KT4*R1*(R2/R1)**2)",
+    "tol": "1%"
+   }
+  ]
+ },
+ {
+  "id": "gen_mos_rdson2",
+  "group": "mos",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "nmos",
+    "keys": [
+     "rdson",
+     "vgs_rds",
+     "rdson2",
+     "vgs_rds2"
+    ]
+   }
+  ],
+  "note": "Level-1 NMOS from two datasheet points, 50 mohm at 10 V and 200 mohm at 4.5 V (no vto): VTO = (R1 V1 - R2 V2) / (R1 - R2) = 2.667 V; 10 mA into the drain at both gate voltages gives Rds(on) x 10 mA",
+  "parts": [
+   {
+    "id": "VG1",
+    "type": "vdc",
+    "nets": [
+     "G1",
+     "0"
+    ],
+    "p": {
+     "v": 10
+    }
+   },
+   {
+    "id": "VG2",
+    "type": "vdc",
+    "nets": [
+     "G2",
+     "0"
+    ],
+    "p": {
+     "v": 4.5
+    }
+   },
+   {
+    "id": "I1",
+    "type": "idc",
+    "nets": [
+     "D1",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "I2",
+    "type": "idc",
+    "nets": [
+     "D2",
+     "0"
+    ],
+    "p": {
+     "i": 0.01
+    }
+   },
+   {
+    "id": "M1",
+    "type": "nmos",
+    "variant": "enh",
+    "noDefaults": true,
+    "nets": [
+     "D1",
+     "G1",
+     "0"
+    ],
+    "p": {
+     "rdson": 0.05,
+     "vgs_rds": 10,
+     "rdson2": 0.2,
+     "vgs_rds2": 4.5
+    }
+   },
+   {
+    "id": "M2",
+    "type": "nmos",
+    "variant": "enh",
+    "noDefaults": true,
+    "nets": [
+     "D2",
+     "G2",
+     "0"
+    ],
+    "p": {
+     "rdson": 0.05,
+     "vgs_rds": 10,
+     "rdson2": 0.2,
+     "vgs_rds2": 4.5
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(D1)",
+    "value": "0.05*0.01",
+    "tol": "0.5%"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(D2)",
+    "value": "0.2*0.01",
+    "tol": "0.5%"
+   }
+  ]
+ },
+ {
+  "id": "gen_logic_keys",
+  "group": "logic",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "not",
+    "keys": [
+     "tplh",
+     "tphl",
+     "vil",
+     "vih",
+     "voh",
+     "vol",
+     "cin"
+    ]
+   }
+  ],
+  "note": "Inverter with tplh 20 ns, tphl 50 ns, vil 1.5 V, vih 3.5 V, voh 4.8 V, vol 0.2 V, cin 10 pF from a 0 to 5 V ramp over 10 us and back (thresholds and separate delays are not exported: closed forms). The output edge starts tpd / 2 after the input crossing and lasts tpd, so its middle is tpd after the crossing",
+  "parts": [
+   {
+    "id": "VA",
+    "type": "vpulse",
+    "nets": [
+     "A",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 1e-06,
+     "rise": 1e-05,
+     "fall": 1e-05,
+     "width": 5e-06,
+     "period": 5e-05
+    }
+   },
+   {
+    "id": "U1",
+    "type": "not",
+    "nets": [
+     "A",
+     "Y"
+    ],
+    "p": {
+     "tplh": 2e-08,
+     "tphl": 5e-08,
+     "vil": 1.5,
+     "vih": 3.5,
+     "voh": 4.8,
+     "vol": 0.2,
+     "cin": 1e-11
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "Y",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 3e-05,
+    "maxStep": 2e-09
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(Y)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "fall",
+    "value": "1e-6 + 3.5/5*1e-5 + 5e-8",
+    "tol": "1e-8",
+    "formula": "input reaches vih 3.5 V at 8 us, + tphl"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Y)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "rise",
+    "value": "1e-6 + 1e-5 + 5e-6 + (5-1.5)/5*1e-5 + 2e-8",
+    "tol": "1e-8",
+    "formula": "input falls to vil 1.5 V at 23 us, + tplh"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Y)",
+    "at": 5e-07,
+    "value": "4.8",
+    "tol": "0.2%",
+    "formula": "voh"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(Y)",
+    "at": 1.5e-05,
+    "value": "0.2",
+    "tol": "0.01",
+    "formula": "vol"
+   }
+  ]
+ },
+ {
+  "id": "gen_pwmgen",
+  "group": "pwmgen",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "pwmgen",
+    "keys": [
+     "freq",
+     "vramp_lo",
+     "vramp_hi",
+     "vhi",
+     "rout"
+    ]
+   }
+  ],
+  "note": "PWM generator, 10 kHz ramp 0 to 1 V, control 0.3 V: duty (ctrl - vramp_lo) / (vramp_hi - vramp_lo) = 0.3, output 5 V behind 10 ohm into 10 k (the export ramp has a 10 ns flyback, so the period is long against it). Fails W1-06: the export takes the saw flyback (10 ns) from the end of the ramp, so ngspice is already high at the wrap instant where the engine is still low (shared time point); the engine duty and frequency match the closed form to 2e-5",
+  "parts": [
+   {
+    "id": "VC",
+    "type": "vdc",
+    "nets": [
+     "CTL",
+     "0"
+    ],
+    "p": {
+     "v": 0.3
+    }
+   },
+   {
+    "id": "U1",
+    "type": "pwmgen",
+    "nets": [
+     "CTL",
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "freq": 10000
+    }
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.001,
+    "maxStep": 1e-07
+   }
+  ],
+  "tranTol": 0.01,
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "measure": "duty",
+    "level": 2.5,
+    "from": 0.0001,
+    "to": 0.00099,
+    "value": "0.3",
+    "tol": "0.1%"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "measure": "freq",
+    "level": 2.5,
+    "from": 0.0001,
+    "to": 0.00099,
+    "value": "1e4",
+    "tol": "0.1%"
+   }
+  ],
+  "bug": "W1-06"
+ },
+ {
+  "id": "gen_deadtime",
+  "group": "deadtime",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "deadtime",
+    "keys": [
+     "td"
+    ]
+   }
+  ],
+  "note": "Dead-time generator, td 500 ns, on a 100 kHz 50 % square: each output is high for half a period less td, so both duties are 0.5 - td f = 0.45 and they never overlap. Fails W1-05: with the input low the engine starts outB low (ngspice: high, the complement of the input) until the first input edge",
+  "parts": [
+   {
+    "id": "VI",
+    "type": "vpulse",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 1e-06,
+     "rise": 1e-08,
+     "fall": 1e-08,
+     "width": 4.99e-06,
+     "period": 1e-05
+    }
+   },
+   {
+    "id": "U1",
+    "type": "deadtime",
+    "nets": [
+     "IN",
+     "OA",
+     "OB",
+     "0"
+    ],
+    "p": {
+     "td": 5e-07
+    }
+   },
+   {
+    "id": "RA",
+    "type": "res",
+    "nets": [
+     "OA",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   },
+   {
+    "id": "RB",
+    "type": "res",
+    "nets": [
+     "OB",
+     "0"
+    ],
+    "p": {
+     "r": 10000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "tran",
+    "stop": 0.0001,
+    "maxStep": 1e-08
+   }
+  ],
+  "tranTol": 0.01,
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(OA)",
+    "measure": "duty",
+    "from": 2e-05,
+    "to": 9.9e-05,
+    "value": "0.5 - 5e-7*1e5",
+    "tol": "2%"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(OB)",
+    "measure": "duty",
+    "from": 2e-05,
+    "to": 9.9e-05,
+    "value": "0.5 - 5e-7*1e5",
+    "tol": "2%"
+   }
+  ],
+  "bug": "W1-05"
+ },
+ {
+  "id": "gen_resonator_2pin",
+  "group": "osc",
+  "priority": "P1",
+  "covers": [
+   {
+    "type": "resonator",
+    "variant": [
+     "2pin"
+    ]
+   }
+  ],
+  "note": "Two-pin 8 MHz ceramic resonator (Butterworth-Van Dyke) between 50 ohm source and load: AC through series resonance against ngspice",
+  "parts": [
+   {
+    "id": "V1",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 8000000
+    }
+   },
+   {
+    "id": "RS",
+    "type": "res",
+    "nets": [
+     "IN",
+     "A"
+    ],
+    "p": {
+     "r": 50
+    }
+   },
+   {
+    "id": "X1",
+    "type": "resonator",
+    "variant": "2pin",
+    "nets": [
+     "A",
+     "B"
+    ]
+   },
+   {
+    "id": "RL",
+    "type": "res",
+    "nets": [
+     "B",
+     "0"
+    ],
+    "p": {
+     "r": 50
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   },
+   {
+    "type": "ac",
+    "source": "V1",
+    "fstart": 6000000,
+    "fstop": 10000000,
+    "ppd": 400
+   }
+  ]
+ },
+ {
+  "id": "gen_xo_module",
+  "group": "osc",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "xo",
+    "variant": [
+     "xo",
+     "tcxo",
+     "mems"
+    ],
+    "keys": [
+     "freq"
+    ]
+   }
+  ],
+  "note": "Oscillator modules on 3.3 V with EN high, 1 MHz, outputs into 10 k: frequency and duty 0.5 (no export)",
+  "parts": [
+   {
+    "id": "VDD",
+    "type": "vdc",
+    "nets": [
+     "VDD",
+     "0"
+    ],
+    "p": {
+     "v": 3.3
+    }
+   },
+   {
+    "each": {
+     "v": [
+      "xo",
+      "tcxo",
+      "mems"
+     ]
+    },
+    "part": {
+     "id": "X{k}",
+     "type": "xo",
+     "variant": "{v}",
+     "nets": [
+      "VDD",
+      "0",
+      "O{k}",
+      "VDD"
+     ],
+     "p": {
+      "freq": 1000000
+     }
+    }
+   },
+   {
+    "each": {
+     "v": [
+      "xo",
+      "tcxo",
+      "mems"
+     ]
+    },
+    "part": {
+     "id": "R{k}",
+     "type": "res",
+     "nets": [
+      "O{k}",
+      "0"
+     ],
+     "p": {
+      "r": 10000
+     }
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0001,
+    "maxStep": 1e-08
+   }
+  ],
+  "expect": [
+   {
+    "each": {
+     "v": [
+      "xo",
+      "tcxo",
+      "mems"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V(O{k})",
+     "measure": "freq",
+     "level": 1.65,
+     "from": 5e-05,
+     "to": 0.0001,
+     "value": "1e6",
+     "tol": "0.1%"
+    }
+   },
+   {
+    "each": {
+     "v": [
+      "xo",
+      "tcxo",
+      "mems"
+     ]
+    },
+    "item": {
+     "analysis": "tran",
+     "signal": "V(O{k})",
+     "measure": "duty",
+     "level": 1.65,
+     "from": 5e-05,
+     "to": 0.0001,
+     "value": "0.5",
+     "tol": "2%"
+    }
+   }
+  ]
+ }
+]

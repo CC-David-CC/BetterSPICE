@@ -1,0 +1,57 @@
+{
+ "note": "4052 dual 1 of 4 (S1 S0 = 0 1: X1 and Y1) and 4053 triple 1 of 2 (S0 1, S1 0, S2 1: X1, Y0, Z1) on 5 V, inputs at distinct levels, outputs into 1 M",
+ "priority": "P1",
+ "group": "amux",
+ "covers": [
+  {
+   "type": "amux",
+   "variant": [
+    "2x4",
+    "3x2"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(X)",
+   "value": 0.9998892122752798,
+   "formula": "X1",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Y)",
+   "value": 2.9996964307212113,
+   "formula": "Y1",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "op",
+   "signal": "V(X3)",
+   "value": 0.9998892122752798,
+   "formula": "X1 (S0 = 1)",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Y3)",
+   "value": 1.4998428164728337,
+   "formula": "Y0 (S1 = 0)",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Z3)",
+   "value": 2.9996964307212113,
+   "formula": "Z1 (S2 = 1)",
+   "abs": 1e-05
+  }
+ ]
+}

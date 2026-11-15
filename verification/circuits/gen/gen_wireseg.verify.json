@@ -1,0 +1,61 @@
+{
+ "note": "Wire segments fed 1 A each: 2 m AWG 18 copper at 20 C, 10 m 2.5 mm2 aluminium at 20 C, 1 m of 1 mm copper at 80 C. R = rho(T) len / A with rho 1.724e-8 (Cu, alpha 0.00393) and 2.82e-8 (Al, alpha 0.0039) ohm m at 20 C; AWG d = 0.127 mm x 92^((36 - n) / 39); L = 2e-7 len (ln(2 len / r) - 0.75)",
+ "priority": "P1",
+ "group": "wireseg",
+ "covers": [
+  {
+   "type": "wireseg",
+   "keys": [
+    "len",
+    "awg",
+    "mm2",
+    "d",
+    "material",
+    "temp"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "I3",
+   "fstart": 100,
+   "fstop": 10000000,
+   "ppd": 10
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(A1)",
+   "value": -0.041893120278081376,
+   "rel": 0.01,
+   "formula": "-R1"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(A2)",
+   "value": -0.1128,
+   "rel": 0.01,
+   "formula": "-R2"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(A3)",
+   "value": -0.027126612962575236,
+   "rel": 0.01,
+   "formula": "-R3"
+  },
+  {
+   "analysis": "ac",
+   "signal": "V(A3)",
+   "at": 1000000.0,
+   "value": 19.53632358728118,
+   "abs": 0.1,
+   "formula": "20*log10(sqrt(R3**2 + (2*pi*1e6*L3)**2))"
+  }
+ ]
+}

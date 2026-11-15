@@ -1,0 +1,103 @@
+{
+ "note": "Quadrature encoders turning at 60 rpm, 20 pulses per revolution: A and B close to C half of each cycle (DEVICES_EXT A5), so each runs at 20 Hz with duty 0.5; the 5-pin push switch closed (push 1)",
+ "priority": "P1",
+ "group": "encoder",
+ "covers": [
+  {
+   "type": "encoder",
+   "variant": [
+    "3pin",
+    "5pin"
+   ],
+   "keys": [
+    "ppr",
+    "rpm",
+    "push"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.5,
+   "maxStep": 2e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(A1)",
+   "measure": "freq",
+   "level": 2.5,
+   "from": 0.05,
+   "to": 0.5,
+   "value": 20.0,
+   "rel": 0.005,
+   "formula": "20"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(B1)",
+   "measure": "freq",
+   "level": 2.5,
+   "from": 0.05,
+   "to": 0.5,
+   "value": 20.0,
+   "rel": 0.005,
+   "formula": "20"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(A2)",
+   "measure": "freq",
+   "level": 2.5,
+   "from": 0.05,
+   "to": 0.5,
+   "value": 20.0,
+   "rel": 0.005,
+   "formula": "20"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(B2)",
+   "measure": "freq",
+   "level": 2.5,
+   "from": 0.05,
+   "to": 0.5,
+   "value": 20.0,
+   "rel": 0.005,
+   "formula": "20"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(A1)",
+   "measure": "duty",
+   "level": 2.5,
+   "from": 0.05,
+   "to": 0.5,
+   "value": 0.5,
+   "rel": 0.01,
+   "formula": "0.5"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(B1)",
+   "measure": "duty",
+   "level": 2.5,
+   "from": 0.05,
+   "to": 0.5,
+   "value": 0.5,
+   "rel": 0.01,
+   "formula": "0.5"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(S2)",
+   "at": 0.25,
+   "value": 4.990019960079841,
+   "formula": "push closed, ron 2 ohm",
+   "rel": 0.001
+  }
+ ]
+}

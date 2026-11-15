@@ -1,0 +1,40 @@
+{
+ "note": "Coil resistance with copper tc_coil 0.0039 /C at 85 C (tnom 25) and a cold one at 25 C, both on 5 V: I = 5 / (rcoil (1 + tc_coil (temp - tnom)))",
+ "priority": "P1",
+ "group": "relay",
+ "covers": [
+  {
+   "type": "relay",
+   "variant": [
+    "spst_no"
+   ],
+   "keys": [
+    "tc_coil",
+    "temp",
+    "tnom"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "I(V1)",
+   "value": -0.057883769391062746,
+   "abs": 1e-05,
+   "formula": "-5/(70*(1+0.0039*60))"
+  },
+  {
+   "analysis": "op",
+   "signal": "I(V2)",
+   "value": -0.07142857142857142,
+   "abs": 1e-05,
+   "formula": "-5/70"
+  }
+ ]
+}

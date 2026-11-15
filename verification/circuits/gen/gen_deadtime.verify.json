@@ -1,0 +1,47 @@
+{
+ "note": "Dead-time generator, td 500 ns, on a 100 kHz 50 % square: each output is high for half a period less td, so both duties are 0.5 - td f = 0.45 and they never overlap. Fails W1-05: with the input low the engine starts outB low (ngspice: high, the complement of the input) until the first input edge",
+ "priority": "P1",
+ "group": "deadtime",
+ "covers": [
+  {
+   "type": "deadtime",
+   "keys": [
+    "td"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0001,
+   "maxStep": 1e-08
+  }
+ ],
+ "tranTol": 0.01,
+ "bug": "W1-05",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OA)",
+   "measure": "duty",
+   "from": 2e-05,
+   "to": 9.9e-05,
+   "value": 0.45,
+   "rel": 0.02,
+   "formula": "0.5 - 5e-7*1e5"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OB)",
+   "measure": "duty",
+   "from": 2e-05,
+   "to": 9.9e-05,
+   "value": 0.45,
+   "rel": 0.02,
+   "formula": "0.5 - 5e-7*1e5"
+  }
+ ]
+}

@@ -1,0 +1,122 @@
+{
+ "note": "Dual-coil latching relays (t_op 3 ms): set coil pulsed 5 to 25 ms, reset coil 45 to 65 ms; and set pulses of 1 ms and 2 ms: the magnet finishes a move past half travel (2 ms gives a = 0.67, sets) and returns one short of it (1 ms, a = 0.33, stays reset)",
+ "priority": "P1",
+ "group": "relay_latch",
+ "covers": [
+  {
+   "type": "relay_latch",
+   "variant": [
+    "dual_coil",
+    "dual_coil_2p"
+   ],
+   "keys": [
+    "t_op",
+    "pulse_min"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.09,
+   "maxStep": 1e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(NO)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NO1)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NO2)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(S2NO)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(S1NC)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NC)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NC1)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NC2)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(S2NC)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(S1NO)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NC)",
+   "at": 0.085,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "reset coil"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NC1)",
+   "at": 0.085,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "reset coil"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NC2)",
+   "at": 0.085,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "reset coil"
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+ "note": "1 A time-lag fuse at 10 In and at 2.75 In (forced currents, 100 ohm across each): opening times inside IEC 60127-2 sheet 3 / Littelfuse 0218 (10 In 20 to 300 ms, 2.75 In 0.6 to 10 s)",
+ "priority": "P1",
+ "group": "fuse",
+ "covers": [
+  {
+   "type": "fuse",
+   "variant": [
+    "slow"
+   ],
+   "keys": [
+    "k_body",
+    "tau_body",
+    "i2t",
+    "itrip"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 12,
+   "maxStep": 0.0005
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(N1)",
+   "measure": "cross",
+   "level": 50,
+   "edge": "rise",
+   "min": 0.021,
+   "max": 0.301,
+   "formula": "IEC 60127-2 sheet 3: 10 In 20 to 300 ms"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(N2)",
+   "measure": "cross",
+   "level": 50,
+   "edge": "rise",
+   "min": 0.601,
+   "max": 10.001,
+   "formula": "IEC 60127-2 sheet 3: 2.75 In 0.6 to 10 s"
+  }
+ ]
+}

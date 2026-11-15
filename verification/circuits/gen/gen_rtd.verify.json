@@ -1,0 +1,72 @@
+{
+ "note": "RTDs fed 100 uA each (self-heating below 5 mK): Callendar-Van Dusen R = r0 (1 + A T + B T^2 + C (T - 100) T^3), C below 0 C only (IEC 60751: A 3.9083e-3, B -5.775e-7, C -4.183e-12; Ni1000 A 5.485e-3, B 6.65e-6)",
+ "priority": "P1",
+ "group": "thermal",
+ "covers": [
+  {
+   "type": "rtd",
+   "variant": [
+    "pt100",
+    "pt1000",
+    "ni1000"
+   ],
+   "keys": [
+    "r0",
+    "cvd_a",
+    "cvd_b",
+    "cvd_c",
+    "t_amb"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(A0)",
+   "value": 0.008030628187500001,
+   "formula": "Pt100 at -50 C",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(A1)",
+   "value": 0.01,
+   "formula": "Pt100 at 0 C",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(A2)",
+   "value": 0.01385055,
+   "formula": "Pt100 at 100 C",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(A3)",
+   "value": 0.02120515,
+   "formula": "Pt100 at 300 C",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(A4)",
+   "value": 0.10973465625000002,
+   "formula": "Pt1000 at 25 C",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(A5)",
+   "value": 0.1290875,
+   "formula": "Ni1000 at 50 C",
+   "rel": 0.0001
+  }
+ ]
+}

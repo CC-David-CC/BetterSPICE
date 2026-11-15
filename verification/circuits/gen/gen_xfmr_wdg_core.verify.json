@@ -1,0 +1,36 @@
+{
+ "note": "Two-winding transformer, linear core with a 0.3 mm gap, core loss rc 5 k, winding resistances and leakage: 5 V 20 kHz through 1 ohm, 50 ohm load",
+ "priority": "P1",
+ "group": "xfmr_wdg",
+ "covers": [
+  {
+   "type": "xfmr_wdg",
+   "variant": [
+    "two"
+   ],
+   "keys": [
+    "lg",
+    "rc",
+    "r",
+    "llk"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0003,
+   "maxStep": 1e-07
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 100,
+   "fstop": 10000000,
+   "ppd": 10
+  }
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "note": "Ceramic 1 uF, vrated 50 V, dc_bias 0.5, biased at 0, 25 and 50 V behind 1 k: DEVICES_EXT B1 C = c (1 - dc_bias (V / vrated)^2), so the corner is 1 / (2 pi 1 k C(V)). Fails W1-02: the engine ignores dc_bias and vrated (DEVICES_EXT B1) and keeps the full C (the cbias curve of 0.7.0 is what it reads)",
+ "priority": "P1",
+ "group": "cap",
+ "covers": [
+  {
+   "type": "cap",
+   "variant": [
+    "ceramic"
+   ],
+   "keys": [
+    "dc_bias",
+    "vrated"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 1000000,
+   "ppd": 20
+  }
+ ],
+ "bug": "W1-02",
+ "expect": [
+  {
+   "analysis": "ac",
+   "signal": "V(C1)",
+   "at": 181.89136353359467,
+   "value": -3.010299956639812,
+   "formula": "corner of 1 k and C(25 V) = 0.875 uF",
+   "abs": 0.02
+  }
+ ]
+}

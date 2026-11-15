@@ -1,0 +1,53 @@
+{
+ "note": "PWM generator, 10 kHz ramp 0 to 1 V, control 0.3 V: duty (ctrl - vramp_lo) / (vramp_hi - vramp_lo) = 0.3, output 5 V behind 10 ohm into 10 k (the export ramp has a 10 ns flyback, so the period is long against it). Fails W1-06: the export takes the saw flyback (10 ns) from the end of the ramp, so ngspice is already high at the wrap instant where the engine is still low (shared time point); the engine duty and frequency match the closed form to 2e-5",
+ "priority": "P1",
+ "group": "pwmgen",
+ "covers": [
+  {
+   "type": "pwmgen",
+   "keys": [
+    "freq",
+    "vramp_lo",
+    "vramp_hi",
+    "vhi",
+    "rout"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.001,
+   "maxStep": 1e-07
+  }
+ ],
+ "tranTol": 0.01,
+ "bug": "W1-06",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "measure": "duty",
+   "level": 2.5,
+   "from": 0.0001,
+   "to": 0.00099,
+   "value": 0.3,
+   "rel": 0.001,
+   "formula": "0.3"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "measure": "freq",
+   "level": 2.5,
+   "from": 0.0001,
+   "to": 0.00099,
+   "value": 10000.0,
+   "rel": 0.001,
+   "formula": "1e4"
+  }
+ ]
+}

@@ -1,0 +1,73 @@
+{
+ "note": "6N137-style logic opto (vcc 5 V, en at vcc, 1 k pull-up): output low while the LED (pulse through 330 ohm, 1 to 41 ms) is on. MOC3021 / MOC3041-style triacs switch 24 V 50 Hz into 100 ohm: on, about vtm across; off, the source voltage",
+ "priority": "P1",
+ "group": "opto",
+ "covers": [
+  {
+   "type": "opto",
+   "variant": [
+    "logic",
+    "triac",
+    "triac_zc"
+   ],
+   "keys": [
+    "if_th",
+    "tp",
+    "ift",
+    "vtm",
+    "vinh",
+    "ih"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.08,
+   "maxStep": 1e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "at": 0.0005,
+   "min": 4.9,
+   "max": 5.0,
+   "formula": "LED off: output released"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "at": 0.02,
+   "min": 0.0,
+   "max": 0.6,
+   "formula": "LED on: output low (vce_sat 0.4 V)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(T1)",
+   "at": 0.025,
+   "min": -2.5,
+   "max": 2.5,
+   "formula": "triac on at a peak: about vtm"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(T2)",
+   "at": 0.025,
+   "min": -2.5,
+   "max": 2.5,
+   "formula": "zero-cross triac on (fired at the 20 ms zero crossing)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(T1)",
+   "at": 0.065,
+   "min": 23.0,
+   "max": 24.0,
+   "formula": "off at the next positive peak after the LED is off"
+  }
+ ]
+}

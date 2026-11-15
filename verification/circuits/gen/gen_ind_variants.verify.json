@@ -1,0 +1,32 @@
+{
+ "note": "Inductor variants power, rf and adjustable at catalog defaults, each 10 mH behind 100 ohm from one 1 kHz sine (op, transient, AC against ngspice)",
+ "priority": "P1",
+ "group": "ind",
+ "covers": [
+  {
+   "type": "ind",
+   "variant": [
+    "power",
+    "rf",
+    "adjustable"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 2e-06
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 1000000,
+   "ppd": 10
+  }
+ ]
+}

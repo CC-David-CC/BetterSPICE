@@ -1,0 +1,48 @@
+{
+ "note": "1 A veryfast fuse forced to 10 A (a 1 S transconductance from a 1 ms step, 100 ohm across the fuse) until it blows. DEVICES_EXT A8: dW/dt = i^2 - W / tau, tau = i2t / itrip^2, blow at W = i2t, so t = -tau ln(1 - i2t / (I^2 tau)). Datasheet: Schurter SA 5x20 FF: 10 In at most 2 ms",
+ "priority": "P1",
+ "group": "fuse",
+ "covers": [
+  {
+   "type": "fuse",
+   "variant": [
+    "veryfast"
+   ],
+   "keys": [
+    "i2t",
+    "itrip",
+    "irated"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.01,
+   "maxStep": 2e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(N)",
+   "measure": "cross",
+   "level": 50,
+   "edge": "rise",
+   "value": 0.002522614541230579,
+   "formula": "1 ms + the closed-form melting time",
+   "rel": 0.03
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(N)",
+   "measure": "cross",
+   "level": 50,
+   "edge": "rise",
+   "min": 0.001,
+   "max": 0.003,
+   "formula": "Schurter SA 5x20 FF: 10 In at most 2 ms"
+  }
+ ]
+}

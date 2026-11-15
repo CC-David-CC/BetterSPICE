@@ -1,0 +1,47 @@
+{
+ "note": "1 of 4 mux selecting channel 2 and 1 of 16 (4067) selecting channel 11, channels at k x 0.25 V, on 5 V; a second 1 of 4 with EN high (inactive: every channel open, Z pulled to 0 by its 1 M)",
+ "priority": "P1",
+ "group": "amux",
+ "covers": [
+  {
+   "type": "amux",
+   "variant": [
+    "1x4",
+    "1x16"
+   ],
+   "keys": [
+    "ron",
+    "en_high"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(Z4)",
+   "value": 0.4999404071034733,
+   "formula": "1x4: S1 S0 = 1 0 selects Y2",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "op",
+   "signal": "V(Z16)",
+   "value": 2.7497242026624726,
+   "formula": "1x16: S3..S0 = 1011 selects Y11",
+   "abs": 1e-05
+  },
+  {
+   "analysis": "op",
+   "signal": "V(ZD)",
+   "min": -0.01,
+   "max": 0.01,
+   "formula": "EN high: disabled"
+  }
+ ]
+}

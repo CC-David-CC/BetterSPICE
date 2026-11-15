@@ -1,0 +1,54 @@
+{
+ "note": "NTC 10 k B3950 in a 10 k divider from 0.1 V at -20, 25, 50 and 100 C: R = r25 exp(beta (1/T - 1/298.15)) (self-heating below 1 mK)",
+ "priority": "P1",
+ "group": "thermal",
+ "covers": [
+  {
+   "type": "ntc",
+   "variant": [
+    "sensor"
+   ],
+   "keys": [
+    "r25",
+    "beta",
+    "t_amb"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(M0)",
+   "value": 0.008666661046750125,
+   "formula": "beta equation at -20 C",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(M1)",
+   "value": 0.05,
+   "formula": "beta equation at 25 C",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(M2)",
+   "value": 0.07359335908025695,
+   "formula": "beta equation at 50 C",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(M3)",
+   "value": 0.09347961221116324,
+   "formula": "beta equation at 100 C",
+   "rel": 0.0001
+  }
+ ]
+}

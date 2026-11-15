@@ -1,0 +1,41 @@
+{
+ "note": "Non-inverting gain 10 (1 k / 9 k) from a 10 k source, en 10 nV/rtHz, inoise 1 pA/rtHz: ngspice .noise (exported as a noisy 1 k and a controlled source) and the closed form at 1 kHz: G^2 (en^2 + (in Rs)^2 + 4kT Rs) + (in R2)^2 + 4kT R2 + 4kT R1 (R2 / R1)^2",
+ "priority": "P1",
+ "group": "opamp",
+ "covers": [
+  {
+   "type": "opamp",
+   "variant": [
+    "5pin"
+   ],
+   "keys": [
+    "en",
+    "inoise"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "noise",
+   "output": "V(OUT)",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 100000,
+   "ppd": 10
+  }
+ ],
+ "noiseTol": 0.01,
+ "expect": [
+  {
+   "analysis": "noise",
+   "signal": "onoise",
+   "at": 1000,
+   "value": 1.9531748094950437e-07,
+   "rel": 0.01,
+   "formula": "sqrt(G**2*(EN**2 + (IN*RS)**2 + KT4*RS) + (IN*R2)**2 + KT4*R2 + KT4*R1*(R2/R1)**2)"
+  }
+ ]
+}

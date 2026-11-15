@@ -1,0 +1,126 @@
+{
+ "note": "Single-coil latching relays: +5 V 5 to 25 ms sets (com to no), -5 V 45 to 65 ms resets (com to nc), the state holds without current (DEVICES_EXT A2)",
+ "priority": "P1",
+ "group": "relay_latch",
+ "covers": [
+  {
+   "type": "relay_latch",
+   "variant": [
+    "single_coil",
+    "single_coil_2p"
+   ],
+   "keys": [
+    "vcoil",
+    "rcoil",
+    "t_op",
+    "state"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.09,
+   "maxStep": 2e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(NO)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "set and held"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NO1)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "set and held"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NO2)",
+   "at": 0.035,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "set and held"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NC)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "set and held"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NC1)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "set and held"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NC2)",
+   "at": 0.035,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "set and held"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NO)",
+   "at": 0.085,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "reset and held"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NO1)",
+   "at": 0.085,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "reset and held"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NO2)",
+   "at": 0.085,
+   "min": -0.001,
+   "max": 0.001,
+   "formula": "reset and held"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NC)",
+   "at": 0.085,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "reset and held"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NC1)",
+   "at": 0.085,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "reset and held"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NC2)",
+   "at": 0.085,
+   "min": 4.99,
+   "max": 5.0,
+   "formula": "reset and held"
+  }
+ ]
+}

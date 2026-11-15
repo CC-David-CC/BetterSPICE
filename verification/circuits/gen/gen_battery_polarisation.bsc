@@ -1,0 +1,201 @@
+{
+ "bsc": 1,
+ "name": "gen_battery_polarisation",
+ "category": "Verification",
+ "description": "Li-ion with v pinned at 3.7 V (no discharge), r 50 mohm, polarisation r1 20 mohm || c1 2000 F, a 1 A load stepped on at 1 s: V = 3.7 - I r - I r1 (1 - exp(-(t - 1) / (r1 c1))), tau 40 s",
+ "parts": [
+  {
+   "id": "B1",
+   "type": "battery",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "capacity_ah": 2,
+    "cells": 1,
+    "soc": 0.8,
+    "v": 3.7,
+    "r": 0.05,
+    "r1": 0.02,
+    "c1": 2000
+   },
+   "variant": "liion"
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "VC",
+   "type": "vpulse",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     14,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 1,
+    "width": 1000,
+    "period": 2000,
+    "delay": 1,
+    "rise": 1e-05,
+    "fall": 1e-05
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     14,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "G1",
+   "type": "vccs",
+   "pins": [
+    [
+     26,
+     4
+    ],
+    [
+     26,
+     8
+    ],
+    [
+     24,
+     5
+    ],
+    [
+     24,
+     7
+    ]
+   ],
+   "p": {
+    "gm": 1
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     26,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     22,
+     7
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   14,
+   2
+  ],
+  [
+   14,
+   8,
+   14,
+   10
+  ],
+  [
+   26,
+   4,
+   26,
+   2
+  ],
+  [
+   26,
+   8,
+   26,
+   10
+  ],
+  [
+   24,
+   5,
+   22,
+   5
+  ],
+  [
+   24,
+   7,
+   22,
+   7
+  ]
+ ],
+ "labels": [
+  {
+   "name": "P",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "CT",
+   "at": [
+    14,
+    2
+   ]
+  },
+  {
+   "name": "P",
+   "at": [
+    26,
+    2
+   ]
+  },
+  {
+   "name": "CT",
+   "at": [
+    22,
+    5
+   ]
+  }
+ ],
+ "probes": []
+}

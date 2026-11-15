@@ -1,0 +1,30 @@
+{
+ "note": "Inductor with dcr 0.1 ohm and copper dcr_tc 0.0039 /C at 85 C (tnom 27), 1 A DC: V = dcr (1 + dcr_tc (temp - tnom)) x 1 A",
+ "priority": "P1",
+ "group": "ind",
+ "covers": [
+  {
+   "type": "ind",
+   "keys": [
+    "dcr",
+    "dcr_tc",
+    "temp",
+    "tnom"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(A)",
+   "value": -0.12262,
+   "abs": 1e-06,
+   "formula": "-0.1*(1+0.0039*58)"
+  }
+ ]
+}

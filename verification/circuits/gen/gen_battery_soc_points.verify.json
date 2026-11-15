@@ -1,0 +1,32 @@
+{
+ "note": "Li-ion at soc 0.05, 0.5, 1.0 and a 2-cell LiFePO4 at 0.5 into 10 k: operating points against ngspice; Li-ion ends documented in DEVICES_EXT B14 (3.0 V at 0 %, 4.2 V at 100 %)",
+ "priority": "P1",
+ "group": "battery",
+ "covers": [
+  {
+   "type": "battery",
+   "variant": [
+    "liion",
+    "lifepo4"
+   ],
+   "keys": [
+    "soc",
+    "cells"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(P2)",
+   "value": 4.199970600205798,
+   "formula": "Li-ion 4.2 V at 100 % (DEVICES_EXT B14) behind r + r1",
+   "rel": 0.002
+  }
+ ]
+}

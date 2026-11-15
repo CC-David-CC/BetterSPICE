@@ -1,0 +1,25 @@
+{
+ "note": "Two-pin 8 MHz ceramic resonator (Butterworth-Van Dyke) between 50 ohm source and load: AC through series resonance against ngspice",
+ "priority": "P1",
+ "group": "osc",
+ "covers": [
+  {
+   "type": "resonator",
+   "variant": [
+    "2pin"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 6000000,
+   "fstop": 10000000,
+   "ppd": 400
+  }
+ ]
+}

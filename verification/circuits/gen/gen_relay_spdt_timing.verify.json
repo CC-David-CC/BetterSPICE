@@ -1,0 +1,84 @@
+{
+ "note": "SPDT relay, 5 V coil (70 ohm, 50 mH, 75 mH closed) driven 1 to 21 ms. DEVICES_EXT A1: the coil current rises as R-L and picks at 0.75 vcoil / rcoil, i.e. tau ln 4 after the step (tau = L / R); NC opens 0.4 t_op and NO closes t_op after pick; on release the current decays with the closed inductance to 0.1 vcoil / rcoil (tau' ln 10), NO opens 0.05 t_rel and NC recloses 0.6 t_rel after drop. Fails W1-07: NO closes at 0.95 t_op after pick (the shared armature rule a > 0.95 of DEVICES_EXT 0.3), not at t_op as A1 and the datasheet operate time say",
+ "priority": "P1",
+ "group": "relay",
+ "covers": [
+  {
+   "type": "relay",
+   "variant": [
+    "spdt"
+   ],
+   "keys": [
+    "vcoil",
+    "rcoil",
+    "lcoil",
+    "lcoil_closed",
+    "t_op",
+    "t_rel",
+    "vpick",
+    "vdrop",
+    "ron"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.04,
+   "maxStep": 5e-06
+  }
+ ],
+ "bug": "W1-07",
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(NC)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "fall",
+   "value": 0.003990210257942779,
+   "formula": "NC opens 0.4 t_op after pick",
+   "abs": 3e-05
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NO)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "rise",
+   "value": 0.006990210257942779,
+   "formula": "NO closes t_op after pick",
+   "abs": 3e-05
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NO)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "fall",
+   "value": 0.023617055456779338,
+   "formula": "NO opens 0.05 t_rel after drop",
+   "abs": 3e-05
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NC)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "rise",
+   "from": 0.015,
+   "value": 0.025267055456779337,
+   "formula": "NC recloses 0.6 t_rel after drop",
+   "abs": 3e-05
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(NO)",
+   "at": 0.015,
+   "value": 4.9997500124993755,
+   "formula": "closed contact ron 50 mohm",
+   "abs": 1e-05
+  }
+ ]
+}

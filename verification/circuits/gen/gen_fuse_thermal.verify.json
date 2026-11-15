@@ -1,0 +1,55 @@
+{
+ "note": "Thermal cut-off at t_amb 100 C (t_open 98 C: open) and 25 C (closed), 0.1 A forced through each with 100 ohm across; a 1 A breaker at 12 In trips at once (imag 10 In)",
+ "priority": "P1",
+ "group": "fuse",
+ "covers": [
+  {
+   "type": "fuse",
+   "variant": [
+    "thermal",
+    "breaker"
+   ],
+   "keys": [
+    "t_open",
+    "t_amb",
+    "imag"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.005,
+   "maxStep": 1e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(N1)",
+   "at": 0.003,
+   "value": 10.0,
+   "formula": "open: all 0.1 A through 100 ohm",
+   "rel": 0.001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(N2)",
+   "at": 0.003,
+   "value": 0.009990009990009992,
+   "formula": "closed: 0.1 A through the 0.1 ohm cold fuse",
+   "rel": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(N3)",
+   "measure": "cross",
+   "level": 50,
+   "edge": "rise",
+   "min": 0.001,
+   "max": 0.0011,
+   "formula": "magnetic trip above imag = 10 In"
+  }
+ ]
+}

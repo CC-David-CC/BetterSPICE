@@ -1,0 +1,37 @@
+{
+ "note": "Level-1 NMOS from two datasheet points, 50 mohm at 10 V and 200 mohm at 4.5 V (no vto): VTO = (R1 V1 - R2 V2) / (R1 - R2) = 2.667 V; 10 mA into the drain at both gate voltages gives Rds(on) x 10 mA",
+ "priority": "P1",
+ "group": "mos",
+ "covers": [
+  {
+   "type": "nmos",
+   "keys": [
+    "rdson",
+    "vgs_rds",
+    "rdson2",
+    "vgs_rds2"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(D1)",
+   "value": 0.0005,
+   "rel": 0.005,
+   "formula": "0.05*0.01"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(D2)",
+   "value": 0.002,
+   "rel": 0.005,
+   "formula": "0.2*0.01"
+  }
+ ]
+}

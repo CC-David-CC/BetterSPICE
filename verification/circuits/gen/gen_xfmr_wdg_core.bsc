@@ -1,0 +1,266 @@
+{
+ "bsc": 1,
+ "name": "gen_xfmr_wdg_core",
+ "category": "Verification",
+ "description": "Two-winding transformer, linear core with a 0.3 mm gap, core loss rc 5 k, winding resistances and leakage: 5 V 20 kHz through 1 ohm, 50 ohm load",
+ "parts": [
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "amp": 5,
+    "freq": 20000
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "RS",
+   "type": "res",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "r": 1
+   }
+  },
+  {
+   "id": "T1",
+   "type": "xfmr_wdg",
+   "pins": [
+    [
+     28,
+     4
+    ],
+    [
+     28,
+     6
+    ],
+    [
+     34,
+     4
+    ],
+    [
+     34,
+     6
+    ]
+   ],
+   "p": {
+    "k": 0.999,
+    "ae": 2.5e-05,
+    "le": 0.035,
+    "mur": 2300,
+    "bsat": 0.3,
+    "lsat": 0.02,
+    "sat": 0,
+    "lp": 0.001,
+    "windings": [
+     {
+      "name": "Pri",
+      "pins": [
+       "P1",
+       "P2"
+      ],
+      "turns": [
+       20
+      ],
+      "side": "l"
+     },
+     {
+      "name": "Sec",
+      "pins": [
+       "S1",
+       "S2"
+      ],
+      "turns": [
+       20
+      ],
+      "side": "r"
+     }
+    ],
+    "lg": 0.0003,
+    "rc": 5000
+   },
+   "variant": "two"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     26,
+     6
+    ]
+   ]
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     36,
+     6
+    ]
+   ]
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     44,
+     4
+    ],
+    [
+     48,
+     4
+    ]
+   ],
+   "p": {
+    "r": 50
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     50,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ],
+  [
+   28,
+   4,
+   26,
+   4
+  ],
+  [
+   28,
+   6,
+   26,
+   6
+  ],
+  [
+   34,
+   4,
+   36,
+   4
+  ],
+  [
+   34,
+   6,
+   36,
+   6
+  ],
+  [
+   44,
+   4,
+   42,
+   4
+  ],
+  [
+   48,
+   4,
+   50,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "P",
+   "at": [
+    20,
+    4
+   ]
+  },
+  {
+   "name": "P",
+   "at": [
+    26,
+    4
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    36,
+    4
+   ]
+  },
+  {
+   "name": "S",
+   "at": [
+    42,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

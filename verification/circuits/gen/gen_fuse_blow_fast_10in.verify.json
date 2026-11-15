@@ -1,0 +1,48 @@
+{
+ "note": "1 A fast fuse forced to 10 A (a 1 S transconductance from a 1 ms step, 100 ohm across the fuse) until it blows. DEVICES_EXT A8: dW/dt = i^2 - W / tau, tau = i2t / itrip^2, blow at W = i2t, so t = -tau ln(1 - i2t / (I^2 tau)). Datasheet: IEC 60127-2 sheet 2 / Littelfuse 0217: 10 In at most 20 ms",
+ "priority": "P1",
+ "group": "fuse",
+ "covers": [
+  {
+   "type": "fuse",
+   "variant": [
+    "fast"
+   ],
+   "keys": [
+    "i2t",
+    "itrip",
+    "irated"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.03,
+   "maxStep": 1e-05
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(N)",
+   "measure": "cross",
+   "level": 50,
+   "edge": "rise",
+   "value": 0.00814400774008921,
+   "formula": "1 ms + the closed-form melting time",
+   "rel": 0.03
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(N)",
+   "measure": "cross",
+   "level": 50,
+   "edge": "rise",
+   "min": 0.001,
+   "max": 0.021,
+   "formula": "IEC 60127-2 sheet 2 / Littelfuse 0217: 10 In at most 20 ms"
+  }
+ ]
+}

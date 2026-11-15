@@ -1,0 +1,110 @@
+{
+ "bsc": 1,
+ "name": "gen_ind_dcr_tc",
+ "category": "Verification",
+ "description": "Inductor with dcr 0.1 ohm and copper dcr_tc 0.0039 /C at 85 C (tnom 27), 1 A DC: V = dcr (1 + dcr_tc (temp - tnom)) x 1 A",
+ "parts": [
+  {
+   "id": "I1",
+   "type": "idc",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "i": 1
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     2
+    ]
+   ]
+  },
+  {
+   "id": "L1",
+   "type": "ind",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     18,
+     4
+    ]
+   ],
+   "p": {
+    "l": 0.001,
+    "dcr": 0.1,
+    "dcr_tc": 0.0039,
+    "temp": 85,
+    "tnom": 27
+   },
+   "variant": "ideal"
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     20,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   18,
+   4,
+   20,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "A",
+   "at": [
+    4,
+    10
+   ]
+  },
+  {
+   "name": "A",
+   "at": [
+    12,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

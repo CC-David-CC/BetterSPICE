@@ -1436,7 +1436,7 @@ fn run_noise(c: &Circuit, ar: &mut AnalysisResult, o: &SimOptions, opt_line: &st
         ar.error = Some(format!("noise: ngspice gave {} frequency points, bs-engine {}", f.len(), ours.f.len()));
         return;
     }
-    let (mut worst, mut at, mut oa, mut ra, mut wabs) = (0.0f64, 0.0, 0.0, 0.0, 0.0f64);
+    let (mut worst, mut at, mut oa, mut ra, mut wabs) = (-1.0f64, 0.0, 0.0, 0.0, 0.0f64);
     for i in 0..f.len() {
         if ng_on[i] <= 0.0 {
             continue;
@@ -1449,6 +1449,10 @@ fn run_noise(c: &Circuit, ar: &mut AnalysisResult, o: &SimOptions, opt_line: &st
             ra = ng_on[i];
             wabs = (ours.onoise[i] - ng_on[i]).abs();
         }
+    }
+    if worst < 0.0 {
+        ar.error = Some("noise: ngspice gave no point with output noise above zero".into());
+        return;
     }
     let row = |name: &str, max_abs: f64, rel: f64, at: f64, o: f64, r: f64, detail: String| SignalResult {
         name: name.into(),

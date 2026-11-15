@@ -1,0 +1,65 @@
+{
+ "note": "Thermocouples, hot junction 100 C, cold junction 25 C, into 1 M: E(100) - E(25) from the NIST ITS-90 tables (mV): K 4.096 - 1.000, J 5.269 - 1.277, T 4.279 - 0.992, E 6.319 - 1.495, N 2.774 - 0.659 (the N reference polynomial gives E(25 C) = 0.6586 mV)",
+ "priority": "P1",
+ "group": "thermal",
+ "covers": [
+  {
+   "type": "tcouple",
+   "variant": [
+    "K",
+    "J",
+    "T",
+    "E",
+    "N"
+   ],
+   "keys": [
+    "t_hot",
+    "t_cold",
+    "r"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(P0)",
+   "value": 0.003096,
+   "formula": "type K: E(100 C) - E(25 C) = 3.096 mV (NIST)",
+   "abs": 2e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P1)",
+   "value": 0.003992,
+   "formula": "type J: E(100 C) - E(25 C) = 3.992 mV (NIST)",
+   "abs": 2e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P2)",
+   "value": 0.003287,
+   "formula": "type T: E(100 C) - E(25 C) = 3.287 mV (NIST)",
+   "abs": 2e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P3)",
+   "value": 0.004824,
+   "formula": "type E: E(100 C) - E(25 C) = 4.824 mV (NIST)",
+   "abs": 2e-06
+  },
+  {
+   "analysis": "op",
+   "signal": "V(P4)",
+   "value": 0.0021154,
+   "formula": "type N: E(100 C) - E(25 C) = 2.1154 mV (NIST)",
+   "abs": 2e-06
+  }
+ ]
+}
