@@ -141,3 +141,18 @@ export function parseFieldText(text: string, unit: string, parse: (s: string) =>
 export function ownPrefix(body: string): boolean {
   return (/([kKMGTmuµnpf]|meg)$/i.test(body) && !/e$/i.test(body)) || /^[-+]?\d+([TGMkKmuUnNpPfµμRr]|meg)\d+$/i.test(body);
 }
+
+/** A field's value in its base unit from the text typed in it, while it shows `mult` (its unit menu's multiplier, 1 for a
+ *  field without a menu). Text with its own prefix ("4.7k", "4k7", "4.7kΩ") or written with the base unit itself ("470Ω",
+ *  "4.7 ohm", "50Hz") is the value in the base unit whatever the menu says; a plain number ("470") is in the menu's unit.
+ *  `own`: the text set its own unit (the menu then follows the value). si is NaN for anything that is not a number.
+ *  (Hunt HN2: "470Ω" typed in a field shown in kΩ was 470 kΩ, and while "4.7kΩ" was typed the results showed 4.7 MΩ.)
+ *  A unit that is itself a prefix letter (m for metres) does not count as written out: "2m" stays 2 milli. */
+export function fieldValue(text: string, unit: string, hasMenu: boolean, mult: number, parse: (s: string) => number): { si: number; own: boolean } {
+  const b0 = String(text ?? '').trim().replace(/\s+/g, ''), b1 = b0.replace(/ohms?$/i, '');
+  const body = unit && b1.endsWith(unit) ? b1.slice(0, -unit.length) : b1;
+  const named = /[\d.]$/.test(body) && (b1 !== b0 || (body !== b1 && !/^([TGMkKmuUnNpPfµμ]|meg)$/.test(unit)));
+  const own = hasMenu && (ownPrefix(body) || named);
+  const x = parseFieldText(body, unit, parse);
+  return { si: own ? x : x * mult, own };
+}

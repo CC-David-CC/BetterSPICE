@@ -13,7 +13,7 @@ after(() => vite.close());
 const divider = (await vite.ssrLoadModule('/src/calc/defs/divider.ts')).default;
 const D = await vite.ssrLoadModule('/src/calc/defs/divider.ts');
 const { parseEng } = await vite.ssrLoadModule('/src/engine/format.ts');
-const { parseFieldText, ownPrefix } = await vite.ssrLoadModule('/src/calc/lib/num.ts');
+const { parseFieldText, ownPrefix, fieldValue } = await vite.ssrLoadModule('/src/calc/lib/num.ts');
 const { applyOp, emptyDoc } = await vite.ssrLoadModule('/src/editor/docops.ts');
 const P = await vite.ssrLoadModule('/src/calc/prep.ts');
 
@@ -220,4 +220,29 @@ test('engineering input: 4k7, 10k, 1.5M, 3V3 (the unit letter as the decimal poi
 test('text with its own prefix is the value in the base unit, whatever the unit menu says (4k7 typed in a field shown in kΩ was read as 4.7 MΩ in the app)', () => {
   for (const t of ['4k7', '4.7k', '1M5', '1meg', '2u2', '4R7', '10k', '33m']) assert.ok(ownPrefix(t), t);
   for (const t of ['4.7', '10', '1e3', '3.3', '5', '12e']) assert.ok(!ownPrefix(t), t);
+});
+test('a value written with the base unit is in that unit, whatever the menu shows (hunt HN2: 470Ω in a field shown in kΩ was 470 kΩ)', () => {
+  const kOhm = (t) => fieldValue(t, 'Ω', true, 1e3, parseEng);
+  // the field shows kΩ: a plain number is in kΩ, text with a prefix or with the unit itself is in ohms
+  assert.deepEqual(kOhm('470'), { si: 470e3, own: false });
+  assert.deepEqual(kOhm('470Ω'), { si: 470, own: true });
+  assert.deepEqual(kOhm('4.7 ohm'), { si: 4.7, own: true });
+  assert.deepEqual(kOhm('4.7ohms'), { si: 4.7, own: true });
+  assert.deepEqual(kOhm('4.7kΩ'), { si: 4700, own: true });
+  assert.deepEqual(kOhm('4k7'), { si: 4700, own: true });
+  assert.deepEqual(kOhm('4R7'), { si: 4.7, own: true });
+  assert.deepEqual(kOhm('100mΩ'), { si: 0.1, own: true });
+  assert.equal(kOhm('2.2 MΩ').si, 2.2e6);
+  assert.ok(Number.isNaN(kOhm('abc').si) && Number.isNaN(kOhm('1,5').si) && Number.isNaN(kOhm('kΩ').si));
+  // a field in kHz: 50Hz is 50 Hz, 50 is 50 kHz
+  assert.equal(fieldValue('50Hz', 'Hz', true, 1e3, parseEng).si, 50);
+  assert.equal(fieldValue('50', 'Hz', true, 1e3, parseEng).si, 50e3);
+  // a field in mm (base unit m, itself the milli letter): 2m is 2 milli as before, 2mm too
+  assert.equal(fieldValue('2m', 'm', true, 1e-3, parseEng).si, 2e-3);
+  assert.equal(fieldValue('2mm', 'm', true, 1e-3, parseEng).si, 2e-3);
+  assert.equal(fieldValue('2', 'm', true, 1e-3, parseEng).si, 2e-3);
+  // a field without a unit menu (Vs): 3V3, 12V, 5 as before
+  assert.deepEqual(fieldValue('3V3', 'V', false, 1, parseEng), { si: 3.3, own: false });
+  assert.equal(fieldValue('12V', 'V', false, 1, parseEng).si, 12);
+  assert.equal(fieldValue('10mV', 'V', false, 1, parseEng).si, 0.01);
 });
