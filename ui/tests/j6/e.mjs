@@ -272,3 +272,34 @@ test('chgctl cccv: a PNP pass element (beta 100: the 1 mA sink carries up to 100
     assert.ok(Math.abs(j.frame.extra.U1.i_chg - w.frame.extra.U1.i_chg) < 1e-6 && j.frame.extra.U1.phase === w.frame.extra.U1.phase);
   }
 });
+
+test('bldc: three-phase drive spins the rotor, each winding current and the speed as the WASM engine, the RL rise at rest', { skip: noWasm }, () => {
+  const ph = k => ({ amp: 6, freq: 50, phase: -120 * k, offset: 0 });
+  const d = circ('bldc', 2e-6, [
+    ['VU', 'vsin', ['U', '0'], ph(0)], ['VV', 'vsin', ['V', '0'], ph(1)], ['VW', 'vsin', ['W', '0'], ph(2)],
+    ['M1', 'bldc', ['U', 'V', 'W'], { kv: 1000, r_phase: 0.5, l_phase: 200e-6, poles: 4, j: 2e-6 }, { variant: 'sensorless' }],
+  ]);
+  const pins = [['M1', 0], ['M1', 1], ['M1', 2]];
+  const j = jsRun(d, 20e-3, ['U'], pins), w = wasmRun(d, 20e-3, ['U'], pins);
+  // the two engines' step times part by an ulp at the second step and their step sequences differ from there (10,012 and
+  // 10,025 steps): the currents (12 A peak) within 0.1 mA (1e-5 of the scale, inside reltol), the speed within 1e-3
+  assertClose(j.rows, w.rows, ['U', 'I(u)', 'I(v)', 'I(w)'], [1e-9, 1e-4, 1e-4, 1e-4]);
+  assert.ok(j.frame.extra.M1.rpm > 1000 && Math.abs(j.frame.extra.M1.rpm / w.frame.extra.M1.rpm - 1) < 1e-3, `spinning at ${j.frame.extra.M1.rpm} rpm, WASM ${w.frame.extra.M1.rpm}`);
+  // the sum of the star's currents is zero
+  for (const r of j.rows.slice(1)) assert.ok(Math.abs(r[2] + r[3] + r[4]) < 1e-9);
+  // a DC step from u to v: at rest the current starts at V / (2 L) per second
+  const ds = circ('bldc2', 1e-7, [
+    ['V1', 'vpulse', ['U', 'V'], { v1: 0, v2: 1, delay: 0, rise: 1e-9, fall: 1e-9, width: 1, period: 2 }], ['RV', 'res', ['V', '0'], { r: 1e-3 }],
+    ['M1', 'bldc', ['U', 'V', 'W'], { kv: 1000, r_phase: 0.5, l_phase: 200e-6, poles: 4, j: 2e-6 }, { variant: 'hall' }, ],
+  ]);
+  ds.parts.find(p => p.id === 'M1').pins.push(...[3, 4, 5, 6, 7].map(k => [ds.parts.find(p => p.id === 'M1').pins[0][0], 3 * k]));
+  const x = ds.parts.find(p => p.id === 'M1').pins[0][0];
+  ds.parts.push(P('VH', 'vdc', [[x, 18], [x, 21]], { v: 5 }), P('GH', 'gnd', [[x, 21]]));
+  for (const k of [3, 4, 5]) ds.parts.push(P(`RH${k}`, 'res', [[x, 3 * k], [x, 18]], { r: 10e3 }));
+  ds.labels.push({ name: 'HA', at: [x, 9] }, { name: 'HB', at: [x, 12] });
+  const js = jsRun(ds, 20e-6, ['U', 'HA', 'HB'], [['M1', 0]]), ws = wasmRun(ds, 20e-6, ['U', 'HA', 'HB'], [['M1', 0]]);
+  assertClose(js.rows, ws.rows, ['U', 'HA', 'HB', 'I(u)'], [1e-9, 1e-6, 1e-6, 1e-9]);
+  // the two windings in series at rest: i = V / R (1 - exp(-t R / 2L)), R = 2 r_phase + 1 mOhm
+  const i10 = at(js.rows, 10e-6, 4), R = 1.001, want = 1 / R * (1 - Math.exp(-10e-6 * R / 400e-6));
+  assert.ok(Math.abs(i10 - want) < 1e-3 * want, `i(10 us) ${i10} A, closed form ${want} A`);
+});

@@ -5,5 +5,6 @@ import * as power2 from './power2';
 import * as tcouple from './tcouple';
 import * as mech from './mech';
 import * as ctrlx from './ctrlx';
+import * as bldc from './bldc';
 
-export const MODS: Mod[] = [loadsw, power2, tcouple, mech, ctrlx];
+export const MODS: Mod[] = [loadsw, power2, tcouple, mech, ctrlx, bldc];
