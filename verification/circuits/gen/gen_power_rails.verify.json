@@ -1,5 +1,5 @@
 {
- "note": "Power flags with a voltage (+5V, +3V3, +12V, -12V, -5V) each into 1 k, and a name-only flag joining a divider between +5V and ground: each flag is an ideal source from its net to ground. Fails W1-01: +5V and -5V (and +12V, -12V) both become the source PWR__5V, so validate refuses the circuit",
+ "note": "Power flags with a voltage (+5V, +3V3, +12V, -12V, -5V) each into 1 k, and a name-only flag joining a divider between +5V and ground: each flag is an ideal source from its net to ground. W1-01: +5V and -5V (and +12V, -12V) both became the source PWR__5V and validate refused the circuit; the ids now carry the sign (PWR_P5V, PWR_N5V)",
  "priority": "P0",
  "group": "power",
  "covers": [
@@ -16,7 +16,6 @@
    "type": "op"
   }
  ],
- "bug": "W1-01",
  "expect": [
   {
    "analysis": "op",

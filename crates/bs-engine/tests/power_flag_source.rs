@@ -121,3 +121,23 @@ fn voltage_text_follows_the_editor_rule() {
         assert!(c.part_index("PWR_VX").is_none(), "{text} made a source");
     }
 }
+
+#[test]
+fn plus_and_minus_rails_of_one_magnitude_are_two_sources() {
+    // W1-01: +5V and -5V (and +12V / -12V) gave the one id PWR__5V and the file was refused; the sign is now in the id
+    let c = load(&doc(
+        r#"{"net":"+5V","at":[0,0],"v":5},{"net":"-5V","at":[0,8],"v":-5},{"net":"+12V","at":[0,16],"v":12},{"net":"-12V","at":[0,24],"v":-12}"#,
+        r#",{"id":"R2","type":"res","pins":[[0,8],[4,8]],"p":{"r":1000}},{"id":"G2","type":"gnd","pins":[[4,8]]},
+            {"id":"R3","type":"res","pins":[[0,16],[4,16]],"p":{"r":1000}},{"id":"G3","type":"gnd","pins":[[4,16]]},
+            {"id":"R4","type":"res","pins":[[0,24],[4,24]],"p":{"r":1000}},{"id":"G4","type":"gnd","pins":[[4,24]]}"#,
+    ))
+    .unwrap_or_else(|d| panic!("{d:#?}"));
+    let op = analysis::op(&c).unwrap();
+    for (net, want, id) in [("+5V", 5.0, "PWR_P5V"), ("-5V", -5.0, "PWR_N5V"), ("+12V", 12.0, "PWR_P12V"), ("-12V", -12.0, "PWR_N12V")] {
+        assert!(close(v(&op, net), want, 1e-9), "{net} {}", v(&op, net));
+        assert!(c.part_index(id).is_some(), "{id}");
+    }
+    assert_eq!(bs_engine::circuit::power_source_id(" V+ "), "PWR_VP");
+    assert_eq!(bs_engine::circuit::power_source_id("+3.3V"), "PWR_P3_3V");
+    assert_eq!(bs_engine::circuit::power_source_id("VCC"), "PWR_VCC");
+}

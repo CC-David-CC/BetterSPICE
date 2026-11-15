@@ -548,6 +548,20 @@ fn flag_volts_text(text: &str) -> Option<f64> {
     format!("{sign}{num}").parse().ok()
 }
 
+/// The part id of a net's implicit source: `PWR_` and the net name with a sign spelled as a letter (`+` P, `-` N) and any other
+/// character but letters, digits and `_` as `_`. The sign is in it, so +5V (PWR_P5V) and -5V (PWR_N5V) are two sources
+/// (W1-01: both were PWR__5V and the file was refused); the id depends only on the net name. ui/src/engine/powerSource.ts
+/// powerSourceId is the same rule.
+pub fn power_source_id(net: &str) -> String {
+    let body: String = net.trim().chars().map(|c| match c {
+        '+' => 'P',
+        '-' => 'N',
+        c if c.is_ascii_alphanumeric() || c == '_' => c,
+        _ => '_',
+    }).collect();
+    format!("PWR_{body}")
+}
+
 /// One implicit source per net named by power flags that carry a voltage: (net, where its source plugs in, volts, how many
 /// flags). Flags of one net share the source; two flags of one net with different voltages are an error naming both.
 fn power_sources(file: &BscFile) -> (Vec<(String, [i32; 2], f64)>, Vec<Diag>) {
@@ -591,7 +605,7 @@ pub fn netlist(file: BscFile) -> Circuit {
         let gp = [-1_000_000 - k as i32, -1_000_000];
         let mut pp = Map::new();
         pp.insert("v".into(), Value::from(*v));
-        file.parts.push(PartDef { id: format!("PWR_{}", net.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' }).collect::<String>()), kind: "vdc".into(), variant: None, pins: vec![*at, gp], p: pp, extra: Map::new() });
+        file.parts.push(PartDef { id: power_source_id(net), kind: "vdc".into(), variant: None, pins: vec![*at, gp], p: pp, extra: Map::new() });
         let mut extra = Map::new();
         extra.insert("keys".into(), serde_json::json!(["GROUND"]));
         extra.insert("rank".into(), Value::from(-1));

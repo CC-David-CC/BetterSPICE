@@ -66,6 +66,24 @@ test('one source per net, however many flags; conflicts name both flags', () => 
   assert.deepEqual([c[0].a.v, c[0].b.v, c[0].a.at, c[0].b.at], [5, 3.3, [0, 0], [10, 0]]);
 });
 
+test('W1-01: +5V and -5V are two sources with the sign in the id, the same ids as the Rust engine', () => {
+  assert.equal(P.powerSourceId('+5V'), 'PWR_P5V');
+  assert.equal(P.powerSourceId('-5V'), 'PWR_N5V');
+  assert.equal(P.powerSourceId(' V+ '), 'PWR_VP');
+  assert.equal(P.powerSourceId('+3.3V'), 'PWR_P3_3V');
+  assert.equal(P.powerSourceId('VCC'), 'PWR_VCC');
+  const d = doc([{ net: '+5V', at: [0, 0], v: 5 }, { net: '-5V', at: [0, 8], v: -5 }],
+    [{ id: 'R2', type: 'res', pins: [[0, 8], [4, 8]], p: { r: 1000 } }, { id: 'G2', type: 'gnd', pins: [[4, 8]] }]);
+  const ids = P.withPowerSources(d).parts.map(p => p.id);
+  assert.equal(new Set(ids).size, ids.length, ids.join(' '));
+  const e = new JsEngine();
+  assert.deepEqual(e.load(d).filter(x => x.severity === 'error'), []);
+  e.advance(1e-3, 2000);
+  const f = e.frame();
+  assert.ok(Math.abs(f.nodeV[f.netOfPoint.get('0,0')] - 5) < 1e-6);
+  assert.ok(Math.abs(f.nodeV[f.netOfPoint.get('0,8')] + 5) < 1e-6);
+});
+
 test('JS engine: a 5V flag and a 1k resistor give 5 V and 5 mA', () => {
   const e = new JsEngine();
   assert.deepEqual(e.load(doc([{ net: 'VCC', at: [0, 0], v: 5 }])).filter(x => x.severity === 'error'), []);

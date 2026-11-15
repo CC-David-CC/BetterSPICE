@@ -62,9 +62,9 @@
   "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.005, "maxStep": 2e-06}, {"type": "ac", "source": "V1", "fstart": 10, "fstop": 1000000, "ppd": 10}]
  },
  {
-  "id": "gen_power_rails", "group": "power", "priority": "P0", "bug": "W1-01",
+  "id": "gen_power_rails", "group": "power", "priority": "P0",
   "covers": [{"type": "power flag", "keys": ["v", "net name"]}],
-  "note": "Power flags with a voltage (+5V, +3V3, +12V, -12V, -5V) each into 1 k, and a name-only flag joining a divider between +5V and ground: each flag is an ideal source from its net to ground. Fails W1-01: +5V and -5V (and +12V, -12V) both become the source PWR__5V, so validate refuses the circuit",
+  "note": "Power flags with a voltage (+5V, +3V3, +12V, -12V, -5V) each into 1 k, and a name-only flag joining a divider between +5V and ground: each flag is an ideal source from its net to ground. W1-01: +5V and -5V (and +12V, -12V) both became the source PWR__5V and validate refused the circuit; the ids now carry the sign (PWR_P5V, PWR_N5V)",
   "parts": [
    {"id": "R1", "type": "res", "nets": ["+5V", "0"], "p": {"r": 1000}},
    {"id": "R2", "type": "res", "nets": ["+3V3", "0"], "p": {"r": 1000}},

@@ -29,8 +29,10 @@ export function formatFlagVoltage(v: number): string {
   return `${v < 0 ? '-' : '+'}${s}V`;
 }
 
-/** The part id of a net's implicit source (the same as the Rust engine's: anything but letters and digits becomes `_`). */
-export const powerSourceId = (net: string) => `PWR_${net.trim().replace(/[^A-Za-z0-9_]/g, '_')}`;
+/** The part id of a net's implicit source, the same as the Rust engine's (circuit.rs power_source_id): a sign becomes a letter
+ *  (`+` P, `-` N, so +5V and -5V are PWR_P5V and PWR_N5V, W1-01), anything else but letters, digits and `_` becomes `_`. */
+export const powerSourceId = (net: string) =>
+  `PWR_${net.trim().replace(/\+/g, 'P').replace(/-/g, 'N').replace(/[^A-Za-z0-9_]/gu, '_')}`;
 
 export interface PowerConflict { net: string; a: { v: number; at: [number, number] }; b: { v: number; at: [number, number] } }
 
