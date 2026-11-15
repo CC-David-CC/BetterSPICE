@@ -195,3 +195,27 @@ test('logic CD4017 at 10 V: each clock edge moves the one high output on, CO hig
   const q1 = rising(j, 5, 2)[0];
   assert.ok(Math.abs(q1 - (1.0005e-5 + 5e-8 + 1.25e-8)) < 2e-9, `Q1 at ${q1}`);
 });
+
+test('pwmctl vmode: COMP held at 1.5 V gives duty (1.5 - 0.5) / vramp 2 = 0.5 at fsw 100 kHz, GATE at VIN behind 10 ohm, its edges where the WASM engine puts them', { skip: noWasm }, () => {
+  // VIN, GND, FB, COMP, CS, GATE, SS, EN, RT
+  const u = rowPart('U1', 'pwmctl', 0, 0, ['VIN', '', 'FB', 'COMP', 'CS', 'GATE', 'SS', 'VIN', 'RT'], { fsw: 1e5 }, { variant: 'vmode' });
+  const d = netDoc('pwm', 1e-7, [u, two('VIN', 'vdc', 10, 'VIN', '0', { v: 12 }), two('VC', 'vdc', 20, 'COMP', '0', { v: 1.5 }), two('RG', 'res', 30, 'GATE', '0', { r: 1000 }),
+    two('RF', 'res', 40, 'FB', '0', { r: 1e4 }), two('RC', 'res', 50, 'CS', '0', { r: 1e4 }), two('RS', 'res', 60, 'SS', '0', { r: 1e4 }), two('RT', 'res', 70, 'RT', '0', { r: 1e4 })], [u.part.pins[1]]);
+  const stop = 6e-5, j = jsRun(d, stop, ['GATE']), w = wasmRun(d, stop, ['GATE']);
+  const hi = 12 * 1000 / 1010, fall = r => { const o = []; for (let i = 1; i < r.length; i++) if (r[i - 1][1] >= hi / 2 && r[i][1] < hi / 2) o.push(r[i - 1][0] + (r[i][0] - r[i - 1][0]) * (r[i - 1][1] - hi / 2) / (r[i - 1][1] - r[i][1])); return o; };
+  const uj = rising(j, hi / 2), uw = rising(w, hi / 2), fj = fall(j), fw = fall(w);
+  assert.equal(uj.length, uw.length); assert.equal(fj.length, fw.length);
+  assert.ok(uj.length >= 6 && fj.length >= 5, `${uj.length} rising, ${fj.length} falling edges`);
+  for (let k = 0; k < uw.length; k++) assert.ok(Math.abs(uj[k] - uw[k]) < 1e-12, `rise ${k}: JS ${uj[k]} WASM ${uw[k]}`);
+  for (let k = 0; k < fw.length; k++) assert.ok(Math.abs(fj[k] - fw[k]) < 1e-12, `fall ${k}: JS ${fj[k]} WASM ${fw[k]}`);
+  // the clock ticks at k / fsw, the ramp ends the pulse at 0.5 / fsw (located to 1 ns); the output crosses half its high
+  // level where the edge's weight w (smoothstep over 10 ns) gives g w 12 V / (g + 1 mS) = hi / 2, g = w / 10 + (1 - w) / 7
+  const vAt = x => { const g = x / 10 + (1 - x) / 7; return g * x * 12 / (g + 1e-3); };
+  let lo = 0, up = 1; for (let k = 0; k < 60; k++) { const m = (lo + up) / 2; if (vAt(m) < hi / 2) lo = m; else up = m; }
+  let a = 0, b = 1; for (let k = 0; k < 60; k++) { const m = (a + b) / 2; if (m * m * (3 - 2 * m) < lo) a = m; else b = m; }
+  const tr = a * 1e-8, tf = (1 - a) * 1e-8;
+  // (to 0.1 ns: the crossing is read off the steps linearly)
+  for (let k = 1; k < uj.length; k++) assert.ok(Math.abs(uj[k] - (k * 1e-5 + tr)) < 1e-10, `tick ${k} at ${uj[k]}, closed form ${k * 1e-5 + tr}`);
+  for (let k = 0; k < fj.length; k++) assert.ok(Math.abs(fj[k] - (k * 1e-5 + 5e-6 + tf)) < 2e-9, `end ${k} at ${fj[k]}`);
+  assert.ok(Math.abs(at(j, 2.25e-5) - hi) < 1e-6, `high level ${at(j, 2.25e-5)}`);
+});
