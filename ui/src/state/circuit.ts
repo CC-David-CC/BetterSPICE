@@ -10,6 +10,7 @@ import { bridgeLdoDoc } from '../editor/demo';
 import { showToast } from './ui';
 import { companion } from '../engine/probepair';
 import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
+import { carryViewSettings } from '../editor/sliderKeep';
 export type { SheetRef } from '../editor/flatten';
 import { defaultVariant } from '../editor/symbols/catalog';
 
@@ -144,6 +145,9 @@ export interface ApplyOptions {
   /** false: no undo step, the redo list is kept and the document is not marked edited (bookkeeping the user did not
    *  edit, e.g. the analysis last run: it is saved with the next save) */
   history?: false;
+  /** a per-part view setting (an Inspector slider's range and Log, editor/sliderKeep.ts): no undo step and the redo list is
+   *  kept, but the document is marked edited (it is saved with the file); Undo and Redo keep the setting as it is now */
+  view?: true;
   /** apply the ops to the document at this sheet path instead of the open one, keeping the open sheet on screen: how the
    *  pins of a module are changed from its pin window while another sheet (or the module itself) is open. */
   at?: SheetRef[];
@@ -190,7 +194,7 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
     return null;
   }
   if (d === prev) return null;
-  if (!onRoot && !up && opts.history !== false && labelDirs) d = pinLabelDirs(prev, d, d.labels.some(l => !l.dir) ? labelDirs() : new Map());
+  if (!onRoot && !up && opts.history !== false && !opts.view && labelDirs) d = pinLabelDirs(prev, d, d.labels.some(l => !l.dir) ? labelDirs() : new Map());
   const summary = opts.summary || (summaries.length > 3 ? summaries.slice(0, 3).join('; ') + ` (+${summaries.length - 3})` : summaries.join('; '));
   const now = Date.now();
   const prevRoot = root.peek();
@@ -201,10 +205,10 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   const shown = onRoot ? doc.peek() : up ? (resolvePath(newRoot, path) ?? doc.peek()) : d, shownPrev = onRoot || up ? doc.peek() : prev;
   const top = undoStack[undoStack.length - 1];
   const merged = !!(opts.merge && top && top.merge === opts.merge && (opts.mergeAny || now - top.time < 1500));
-  if (opts.history === false) { /* not an edit of the user's: nothing to undo */ }
+  if (opts.history === false || opts.view) { /* not an edit of the circuit: nothing to undo */ }
   else if (merged) { top.after = newRoot; top.time = now; top.summary = summary; }
   else { undoStack.push({ before: prevRoot, after: newRoot, path, summary, merge: opts.merge, time: now }); if (undoStack.length > 300) undoStack.shift(); }
-  if (opts.history !== false) redoStack.length = 0;
+  if (opts.history !== false && !opts.view) redoStack.length = 0;
   batch(() => {
     // bookkeeping on an unedited document (an equivalent attached on open, the analysis last run) keeps it unedited:
     // undo back to this state cleared `dirty` only for the root as opened, so an edit and its undo left it "unsaved"
@@ -313,14 +317,14 @@ export function undo(author: Author = 'user'): boolean {
   const s = undoStack.pop();
   if (!s) return false;
   redoStack.push(s);
-  restore(s.before, s.path, author, `Undo: ${s.summary}`);
+  restore(carryViewSettings(root.peek(), s.before), s.path, author, `Undo: ${s.summary}`);
   return true;
 }
 export function redo(author: Author = 'user'): boolean {
   const s = redoStack.pop();
   if (!s) return false;
   undoStack.push(s);
-  restore(s.after, s.path, author, `Redo: ${s.summary}`);
+  restore(carryViewSettings(root.peek(), s.after), s.path, author, `Redo: ${s.summary}`);
   return true;
 }
 

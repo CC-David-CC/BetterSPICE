@@ -1,5 +1,6 @@
 // Live slider for a numeric part parameter: spans Min ... Max, linear or logarithmic (Log needs both ends on the same
-// side of zero), remembered per part parameter in the document (part.sliders, ignored by the engines). Dragging edits
+// side of zero), remembered per part parameter in the document (part.sliders, ignored by the engines) until the part is
+// deleted: kept when the slider moves, on reselect, through Undo and Redo, in the file and in a copy. Dragging edits
 // the running simulation through the live parameter path, at most once per animation frame, and is one undo step. While
 // a drag lasts the engine reaches each value linearly over the run time since the previous one (sim.applyDragged), as
 // a turned pot would, instead of jumping once per frame.
@@ -7,11 +8,11 @@ import { applyOps, doc } from '@/state/circuit';
 import { applyDragged } from '@/state/sim';
 import type { Part } from '@/shell/adapters';
 import { EngInput } from '@/shell/EngInput';
-import { eng, parseEng } from '@/shell/format';
+import { parseEng } from '@/shell/format';
 import { CATALOG } from '@/editor';
 import { periodRange, sourceRange } from './paramHints';
-
-export interface SliderRange { min: number; max: number; log: boolean }
+import { saveRange, type SliderRange } from './sliderRange';
+export type { SliderRange };
 
 /** units whose values are naturally signed: the default range is centred on zero */
 const SIGNED = new Set(['V', 'A', 'V/V', 'A/A', 'S']);
@@ -89,13 +90,6 @@ function endDrag() { flush(); drag = null; dragRange = null; }
 export function liveStart(key: string) { endDrag(); drag = `scrub:${key}:${++dragSeq}`; }
 export function livePush(id: string, k: string, v: number) { push(id, k, v); }
 export function liveEnd() { endDrag(); }
-
-function saveRange(id: string, k: string, r: SliderRange, unit: string, scale: number) {
-  const part = doc.peek().parts.find(p => p.id === id);
-  if (!part) return;
-  const all = { ...((part.sliders as Record<string, SliderRange> | undefined) ?? {}), [k]: r };
-  applyOps({ op: 'set', id, key: 'sliders', value: all }, 'user', { summary: `Slider ${id}.${k}: ${eng(r.min * scale, unit)} … ${eng(r.max * scale, unit)}${r.log ? ', log' : ''}` });
-}
 
 interface Props {
   part: Part; k: string; label: string;

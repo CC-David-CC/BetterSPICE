@@ -151,8 +151,10 @@ included, alone or in a selection, and keeps its turn when copied.
   is not affected.
 - **Sliders**: every numeric parameter in the inspector (DC voltage, current, pot position, R, C, ...) has a slider
   that changes it live while the simulation runs. Set its **Min** and **Max** (negative is fine, e.g. −12 V to
-  +12 V) and tick **Log** for equal steps per decade (both ends on the same side of zero). The range is saved with
-  the circuit; one drag is one undo step. Square and pulse sources show sliders for frequency, duty cycle, rise and
+  +12 V) and tick **Log** for equal steps per decade (both ends on the same side of zero). The range belongs to that
+  part until you delete it: it stays when the slider moves, when you select the part again, through Undo and Redo, in
+  the saved file and in a copy of the part, and a new part starts with the default range. Setting it is not an undo
+  step. One drag is one undo step. Square and pulse sources show sliders for frequency, duty cycle, rise and
   fall time, and sine sources for frequency, phase and DC offset.
   While the circuit runs, a dragged slider (and a number scrubbed by its label) moves the value smoothly in run time,
   from where it is to the newest value over the time between two mouse events, instead of one jump per screen frame. The
