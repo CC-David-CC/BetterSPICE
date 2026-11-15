@@ -106,3 +106,20 @@ test('pid: e = 1 V, kp 1, ki 100, fs 10 kHz: u = 1 + 0.01 (k + 1) at the k-th sa
   // the anti-windup holds the output at out_max 5 V
   assert.ok(Math.abs(at(j, 4.95e-2) - 5) < 1e-12);
 });
+
+test('amux spst: the switch closes t_bbm after its control rises over tsw, then ron 100 ohm at mid supply divides 2.5 V into 900 ohm (2.25 V), as the WASM engine', { skip: noWasm }, () => {
+  const d = doc('amux', 1e-8, [
+    P('VDD', 'vdc', [[0, 0], [0, 8]], { v: 5 }), P('VS', 'vdc', [[4, 0], [4, 8]], { v: 2.5 }),
+    P('VC', 'vpulse', [[8, 0], [8, 8]], { v1: 0, v2: 5, delay: 1e-6, rise: 1e-8, fall: 1e-8, width: 2e-6, period: 4e-6 }),
+    P('U1', 'amux', [[12, 0], [4, 0], [8, 0], [0, 0], [16, 8]], {}, { variant: 'spst' }),
+    P('RL', 'res', [[12, 0], [12, 8]], { r: 900 }), P('G1', 'gnd', [[0, 8]]),
+  ], [[0, 8, 4, 8], [4, 8, 8, 8], [8, 8, 12, 8], [12, 8, 16, 8]], [['NO', [12, 0]], ['IN', [8, 0]]]);
+  const stop = 6e-6, j = jsRun(d, stop, ['NO']), w = wasmRun(d, stop, ['NO']);
+  const [dv, when] = worstAt(j, w, 1, stop);
+  assert.ok(dv < 1e-6, `V(NO) ${dv} V apart at ${when}`);
+  // closed: 2.5 900 / (900 + 100); open: the 1 GOhm roff
+  assert.ok(Math.abs(at(j, 2.5e-6) - 2.25) < 1e-6, `closed ${at(j, 2.5e-6)}`);
+  assert.ok(Math.abs(at(j, 0.9e-6)) < 1e-5, `open ${at(j, 0.9e-6)}`);
+  // the make: still open at the control's mid point + t_bbm, closed by + tsw
+  assert.ok(at(j, 1.005e-6 + 1e-8) < 0.01 && at(j, 1.005e-6 + 1e-8 + 1.2e-7) > 2.2, `${at(j, 1.015e-6)} ${at(j, 1.135e-6)}`);
+});

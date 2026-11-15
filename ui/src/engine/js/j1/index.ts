@@ -5,10 +5,11 @@
 import type { BscPart } from '../../types';
 import type { Dev } from '../devices';
 import * as blocks from './blocks';
+import * as amux from './amux';
 
 export type DevCtor = new (part: BscPart, n: number[]) => Dev;
 export interface Mod { DEVICES: Record<string, DevCtor>; DISCRETE: string[]; dcGroups(part: BscPart): number[][] | null }
-const MODS: Mod[] = [blocks];
+const MODS: Mod[] = [blocks, amux];
 
 export const J1_DEVICES: Record<string, DevCtor> = Object.assign({}, ...MODS.map(m => m.DEVICES));
 /** the types whose accept runs at the DC point (JsEngine DISCRETE) */
