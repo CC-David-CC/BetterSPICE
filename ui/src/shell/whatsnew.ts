@@ -7,6 +7,23 @@ export interface Release { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: Release[] = [
   {
+    version: '0.8.0',
+    items: [
+      { title: 'Readout digits and clear axes', text: 'A Digits control beside the trace values in the Analysis and in every scope sets the readouts from 3 to 9 digits. Axes never repeat a label: a tiny change on a large value is written as offsets from one base.' },
+      { title: 'The divider solves any value', text: 'The voltage divider calculator solves any one of Vs, R1, R2 and Vout from the other three, with the current, the power in each resistor, the output resistance, the nearest standard values and an optional load.' },
+      { title: 'Slider ranges stay with the part', text: 'The Min, Max and Log you set on an Inspector slider stay with that part until you delete it, through slider moves, Undo and Redo, saving and copying.' },
+      { title: 'Honest run estimates and a memory warning', text: 'The time left follows the speed of the run and says at least when the run slows down. A vendor-model run heading for a huge result warns while it runs and stops at the memory limit, with Keep less one click away.' },
+      { title: 'More accurate vendor models', text: 'LTspice OTAs and PSpice LAPLACE blocks follow their own simulators, two vendor libraries in one circuit keep their own parts, TI op-amps such as the OPA2990 converge, and encrypted models and the MAX4091 run right.' },
+      { title: 'Relays keep datasheet time', text: 'Operate and release time mean what a datasheet means: the NO contact closes t_op after the rated coil voltage is applied, and the NC contact closes t_rel after the coil power is removed.' },
+      { title: 'Parts that follow their datasheets', text: 'A ceramic capacitor loses capacitance with DC bias, an inductor saturates at isat, CD4000 logic slows at a low supply, CAN and RS-485 drivers give their standard levels, and a typed Rds(on) counts.' },
+      { title: 'Live view fixes', text: 'The live view starts on the exact step of Simulate, starts its step again after an edit, keeps a frequency you change while it runs, and runs the UC3843 examples on fitted stand-ins.' },
+      { title: 'The fallback engine runs every part', text: 'Where the WASM engine cannot load, the JavaScript fallback now runs every part type, microcontrollers and their programs included, on the same equations, with an operating point and edges in the right place.' },
+      { title: 'Verify and the command line', text: 'bspice --timeout takes 30, 5min or 2h and --max-memory 500meg or 2G. No command writes over the circuit it reads, and two agents editing one file through the CLI or MCP keep each other’s edits.' },
+      { title: 'A beta test suite', text: 'One runner now checks every release: 438 circuits against ngspice, the live view against Simulate, about 1,100 checks in the real app and edge-case fuzzers. Most of the bugs it found are fixed in this release.' },
+      { title: 'Fixes', text: 'KiCad and EasyEDA import read resistor values as ohms, the window fits a 1366 x 768 laptop, and a +5 V and -5 V supply drawn with power flags runs.' },
+    ],
+  },
+  {
     version: '0.7.1',
     items: [
       { title: 'Power flags follow their voltage', text: 'A flag named after its voltage takes the new name when you change the voltage: +5V set to 10 V is +10V, and every flag of that rail changes with it.' },
