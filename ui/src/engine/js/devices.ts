@@ -24,6 +24,9 @@ export interface Ctx {
   dc?: boolean;
   /** the live max step (Rust LoadCtx max_step) */
   ms?: number;
+  /** the solution and time at the start of this step (Rust AcceptCtx x_prev, t_prev) */
+  xp?: Float64Array;
+  tp?: number;
 }
 
 export const nv = (c: Ctx, n: number) => (n > 0 ? c.x[n - 1] : 0);
@@ -1583,6 +1586,8 @@ export class Edge {
   go(t: number, v: number) { if (v === this.target) return; this.from = this.value(t); this.target = v; this.t0 = t; }
   nextBreakpoint(t: number) { return t < this.t0 - 1e-18 ? this.t0 : t < this.t0 + this.tr - 1e-18 ? this.t0 + this.tr : Infinity; }
   moving(t: number) { return t < this.t0 + this.tr; }
+  /** a transition to v that begins `delay` after t (device.rs Edge::go_delayed) */
+  goDelayed(t: number, delay: number, v: number) { if (v === this.target && !this.moving(t)) return; this.from = this.value(t); this.target = v; this.t0 = t + Math.max(0, delay); }
 }
 class Comparator extends Dev {
   spec: ParamSpec = {
@@ -2086,11 +2091,34 @@ class Ctrl extends Dev {
 
 /* ------------------------------------------------------------ digital (behavioural, step-lagged) */
 class Logic extends Dev {
-  // datasheet extras (logic.rs): output levels voh / vol and input thresholds vil / vih with hysteresis. The separate rising and
-  // falling delays and the input capacitance are not in this engine.
-  spec: ParamSpec = { vdd: { def: 5, gt: 0 }, tpd: { def: 1e-8, min: 0 }, voh: { def: undefined }, vol: { def: undefined }, vil: { def: undefined }, vih: { def: undefined } };
+  // datasheet extras (logic.rs): output levels voh / vol and input thresholds vil / vih with hysteresis, the rising and
+  // falling delays tplh / tphl (tpd). Each output follows an edge that starts half its delay after the located input
+  // crossing and takes the delay to go across (logic.rs accept, go_delayed). The input capacitance is not in this engine.
+  spec: ParamSpec = { vdd: { def: 5, gt: 0 }, tpd: { def: 1e-8, min: 0 }, tplh: { def: undefined, min: 0 }, tphl: { def: undefined, min: 0 }, voh: { def: undefined }, vol: { def: undefined }, vil: { def: undefined }, vih: { def: undefined } };
   inb: boolean[] = [];
   level(hi: boolean): number { return hi ? this.p.voh ?? this.p.vdd : this.p.vol ?? 0; }
+  /** logic.rs level: the output's source voltage for an edge value 0..1 */
+  levelE(e: number): number { const lo = this.p.vol ?? 0, hi = this.p.voh ?? this.p.vdd; return this.p.voh == null && this.p.vol == null ? this.p.vdd * e : lo + (hi - lo) * e; }
+  edges: Edge[] = [];
+  tdir(up: boolean) { const tpd = Math.max(1e-11, this.p.tpd); return Math.max(1e-11, (up ? this.p.tplh : this.p.tphl) ?? tpd); }
+  nextBreakpoint(t: number) { let b = Infinity; for (const e of this.edges) b = Math.min(b, e.nextBreakpoint(t)); return b; }
+  /** logic.rs crossing: the time the input that changed the outputs crossed the mid level in this step, linear between
+   *  the step's two points (the clock on a rising edge, else the last input to cross); the step's end when none did */
+  crossing(c: Ctx, rising: boolean): number {
+    if (!c.xp || c.tp === undefined) return c.t;
+    const vth = this.p.vil != null || this.p.vih != null ? 0.5 * ((this.p.vil ?? this.p.vdd / 2) + (this.p.vih ?? this.p.vdd / 2)) : 0.5 * this.p.vdd;
+    const at = (k: number) => {
+      const n = this.n[k]; if (!(n > 0)) return null;
+      const a = c.xp![n - 1], b = c.x[n - 1];
+      if ((a > vth) === (b > vth) || a === b) return null;
+      return c.tp! + (c.t - c.tp!) * Math.min(1, Math.max(0, (vth - a) / (b - a)));
+    };
+    const t = this.part.type;
+    let r: number | null = null;
+    if (rising) r = at(t === 'dff' || t === 'jkff' || t === 'tff' ? 1 : 0);
+    else { const nin = this.n.length - this.outPins.length; for (let k = 0; k < nin; k++) { const x = at(k); if (x !== null && (r === null || x > r)) r = x; } }
+    return Math.min(r ?? c.t, c.t);
+  }
   perStep = true;
   out: boolean[] = [];
   outPins: number[] = [];
@@ -2102,9 +2130,10 @@ class Logic extends Dev {
     this.outPins = t === 'dff' || t === 'dlatch' || t === 'srlatch' ? [2, 3] : t === 'jkff' ? [5, 6] : t === 'tff' ? [4, 5] : t === 'counter4' ? [1, 2, 3, 4] : [this.n.length - 1];
     if (this.out.length !== this.outPins.length) this.out = this.outPins.map(() => false);
     if (this.outPins.length === 2) this.out[1] = !this.out[0];
+    if (this.edges.length !== this.outPins.length) this.edges = this.out.map(b => new Edge(+b, this.tdir(b)));
   }
   stampA(c: Ctx) { for (const k of this.outPins) stG(c, this.n[k], 0, 1 / this.rout); }
-  stampZ(c: Ctx) { this.outPins.forEach((k, j) => { const l = this.level(this.out[j]); if (l) stI(c, 0, this.n[k], l / this.rout); }); }
+  stampZ(c: Ctx) { this.outPins.forEach((k, j) => { const l = this.levelE(this.edges[j].value(c.t)); if (l) stI(c, 0, this.n[k], l / this.rout); }); }
   /** The outputs, stored bit and clock level the solution in c.x gives (no side effects): accept() takes them, event()
    *  compares them as logic.rs Logic::event does (a clocked part: the rising clock edge; a JK / T flip-flop also an
    *  asynchronous set or reset that changes the outputs; any other part: outputs that change). */
@@ -2173,7 +2202,16 @@ class Logic extends Dev {
     const w = this.want(c);
     this.state = w.state; this.lastClk = w.lastClk;
     this.pinI = this.n.map(() => 0);
-    this.outPins.forEach((k, j) => { this.pinI[k] = -(this.level(this.out[j]) - nv(c, this.n[k])) / this.rout; });
+    this.outPins.forEach((k, j) => { this.pinI[k] = -(this.levelE(this.edges[j].value(c.t)) - nv(c, this.n[k])) / this.rout; });
+    let cross: number | null = null;
+    w.next.forEach((b, j) => {
+      if (b === this.out[j]) return;
+      const td = this.tdir(b);
+      if (c.dc) { this.edges[j] = new Edge(+b, td); return; }
+      cross ??= this.crossing(c, w.rise);
+      this.edges[j].goDelayed(c.t, Math.max(0, cross + 0.5 * td - c.t), +b);
+      this.edges[j].tr = td;
+    });
     if (th) {
       const il = this.p.vil ?? this.p.vdd / 2, ih = this.p.vih ?? this.p.vdd / 2;
       this.inb = this.n.map((n, k) => { const v = nv(c, n); return v > Math.max(il, ih) ? true : v < Math.min(il, ih) ? false : !!this.inb[k]; });
@@ -2182,7 +2220,7 @@ class Logic extends Dev {
     this.out = w.next; // output conductances are constant; only the rhs changes
   }
   save() { return { out: this.out, state: this.state, lastClk: this.lastClk }; }
-  restore(s: any) { if (s && Array.isArray(s.out) && s.out.length === this.out.length) { this.out = s.out; this.state = s.state; this.lastClk = s.lastClk; } }
+  restore(s: any) { if (s && Array.isArray(s.out) && s.out.length === this.out.length) { this.out = s.out; this.state = s.state; this.lastClk = s.lastClk; this.edges = this.out.map(b => new Edge(+b, this.tdir(b))); } }
 }
 
 /* ------------------------------------------------------------ transformers with windings (xfmr_wdg.rs, analog.rs XfmrMulti) */

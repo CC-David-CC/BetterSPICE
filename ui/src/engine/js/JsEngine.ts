@@ -406,7 +406,7 @@ export class JsEngine implements LiveEngine {
     if (S === 0) { if (!op) this.t += dt; return null; }
     const t = op ? this.t : this.t + dt;
     const trap = op || be ? false : this.trap;
-    const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t, dt, trap, dc: op, ms: this._dt };
+    const c: Ctx = { S, A: this.A, z: this.z, x: this.x, t, dt, trap, dc: op, ms: this._dt, xp: this.xPrev, tp: this.t };
     if (this.linDirty || dt !== (this as any)._linDt || trap !== (this as any)._linTrap) { this.buildLinear(c, dt); (this as any)._linDt = dt; (this as any)._linTrap = trap; this.factorValid = false; }
     this.xPrev.set(this.x);
     // the iteration state of the nonlinear parts (junction voltages): a step that fails starts the next try from where the
