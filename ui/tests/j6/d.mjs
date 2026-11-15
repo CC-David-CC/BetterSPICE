@@ -1,6 +1,10 @@
 // J6 group D: the node tests of this group's ports (see ../js-fallback-j6.test.mjs).
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+const here = path.dirname(fileURLToPath(import.meta.url));
 import { JsEngine, wasm, noWasm, P, doc, example, jsRun, wasmRun, at, worstAt, assertClose, rising, falling, since, withSet, VT } from './harness.mjs';
 
 /** wasmRun, but stopping on the first accepted step at or past `stop` (the JS run's last time: with the same steps the frames,
@@ -242,5 +246,217 @@ function both(d, stop, names, pins = []) {
     assert.ok(Math.abs(at(j.rows, 1.2e-6, 1) - sda1) < 1e-4, `SDA1 ${at(j.rows, 1.2e-6, 1)} V against ${sda1} V`);
     // SCL1 low (below 0.45 V): SCL2 = 0 V through 10 ohm against 4.7 kOhm to 5 V
     assert.ok(Math.abs(at(j.rows, 2.3e-6, 4) - 5 * 10 / 4710) < 1e-4, `SCL2 ${at(j.rows, 2.3e-6, 4)} V`);
+  });
+}
+
+// ------------------------------------------------------------------ chip usb_uart, i2c_dev, spi_dev (chip_uart.rs, chip_reg.rs)
+{
+  // JsEngine finds J4's chip constructor first. Until j4/chip.ts hands these variants to j6/chipx.ts (CHIP_J6), these tests
+  // run on an engine of their own whose chip entry is routed through routeChip (a second module graph, the source untouched).
+  const vite2 = await createServer({ root: path.join(here, '..', '..'), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+  after(() => vite2.close());
+  const E2 = (await vite2.ssrLoadModule('/src/engine/js/JsEngine.ts')).JsEngine;
+  const J4 = await vite2.ssrLoadModule('/src/engine/js/j4/index.ts');
+  const CX = await vite2.ssrLoadModule('/src/engine/js/j6/chipx.ts');
+  J4.J4_DEVICES.chip = CX.routeChip(J4.J4_DEVICES.chip);
+
+  /** the JS run on the routed engine: rows, frame, warnings, Console lines; `at` = [[time, fn(engine)]] done between chunks */
+  function jsChip(d, stop, nets, pins = [], acts = []) {
+    const e = new E2();
+    const load = e.load(structuredClone(d));
+    assert.deepEqual(load.filter(x => x.severity === 'error' || x.code === 'E_MODEL' || x.code === 'W_OP' || x.code === 'W_DC_CYCLE'), [], 'JS load');
+    e.setDt(d.sim.dt);
+    const keys = nets.map(n => d.labels.find(l => l.name === n).at.join(','));
+    const ix = pins.map(([id, k]) => [d.parts.findIndex(p => p.id === id), k]);
+    const rw = () => { const f = e.frame(); return [f.t, ...keys.map(k => f.nodeV[f.netOfPoint.get(k)]), ...ix.map(([i, k]) => f.pinI[i][k])]; };
+    const out = [rw()], warn = [], logs = [], todo = [...acts];
+    e.onStep = () => out.push(rw());
+    while (out[out.length - 1][0] < stop) {
+      while (todo.length && e.frame().t >= todo[0][0]) todo.shift()[1](e);
+      const r = e.advance(d.sim.dt * 50, 60000); assert.ok(!r.halted, JSON.stringify(r.diags)); warn.push(...r.diags); logs.push(...e.takeLogs());
+    }
+    return { rows: out, frame: e.frame(), warn, logs };
+  }
+  /** the WASM run to the JS run's last time, the same acts at the same chunk boundaries */
+  function wasmChip(d, stop, nets, pins = [], acts = []) {
+    const e = new wasm.Engine(JSON.stringify(d));
+    e.setDt(d.sim.dt);
+    const nn = e.netNames(), ix = nets.map(n => nn.indexOf(n));
+    const pp = pins.map(([id, k]) => d.parts.findIndex(p => p.id === id) | (k << 24));
+    e.setSampler(Int32Array.from(ix), Uint32Array.from(pp), 1e-300);
+    const f0 = e.frame(), out = [[f0.t, ...ix.map(k => f0.nodeV[k]), ...pins.map(([id, k]) => f0.pinI[d.parts.findIndex(p => p.id === id)][k])]], w = ix.length + pp.length + 1, logs = [], todo = [...acts];
+    const take = () => { const n = e.sampledLen(), b = new Float64Array(n); e.takeSamples(b); for (let j = 0; j < n; j += w) out.push(Array.from(b.subarray(j, j + w))); logs.push(...e.takeLogs()); };
+    while (e.frame().t < stop * (1 - 1e-13)) {
+      while (todo.length && e.frame().t >= todo[0][0]) todo.shift()[1](e);
+      e.advance(Math.min(d.sim.dt * 50, stop * (1 - 1e-13) - e.frame().t), 1e9); take();
+    }
+    take();
+    const frame = e.frame(), extra = JSON.parse(JSON.stringify(frame.extra ?? {}));
+    e.free();
+    return { rows: out, frame: { t: frame.t, extra }, logs };
+  }
+  const bothChip = (d, stop, nets, pins = [], jacts = [], wacts = []) => { const j = jsChip(d, stop, nets, pins, jacts); return { j, w: wasmChip(d, j.frame.t, nets, pins, wacts) }; };
+  const UART = ['0', 'TXD', 'RXD', 'V3', 'UDP', 'UDM', 'NC1', 'NC2', 'CTS', 'DSR', 'RI', 'DCD', 'DTR', 'RTS', 'R232', 'VCC'];
+
+  test('chip usb_uart: send goes out on TXD as 8N1 frames at baud, looped into RXD it comes back as a Console line, typed text follows with its eol, as WASM', { skip: noWasm }, () => {
+    const d = circ('uart', 1e-6, [
+      ['VC', 'vdc', ['VCC', '0'], { v: 5 }], ['RV', 'res', ['V3', '0'], { r: 10e3 }], ['RL', 'res', ['TXD', 'RXD'], { r: 100 }],
+      ['U1', 'chip', UART, { baud: 115200, send: 'Hi\\x21\\n', send_at: 0.1e-3, dtr: 1 }, { variant: 'usb_uart' }],
+    ]);
+    const tb = 1 / 115200;
+    // typed while the send text is still going out: it queues behind it, so it starts at the stop bit's end in both engines
+    const typed = [[0.2e-3, e => assert.equal(e.devOfPart[d.parts.findIndex(p => p.id === 'U1')].textIn('ok'), true)]];
+    const { j, w } = bothChip(d, 2e-3, ['TXD', 'RXD', 'V3', 'DTR'], [['U1', 15]], typed, [[0.2e-3, e => e.sendText('U1', 'ok')]]);
+    assertClose(j.rows, w.rows, ['TXD', 'RXD', 'V3', 'DTR', 'I(VCC)'], [1e-6, 1e-6, 1e-6, 1e-6, 1e-9]);
+    assert.deepEqual(j.logs.map(l => l.text), w.logs.map(l => l.text));
+    assert.deepEqual(j.logs.map(l => l.text), ['Hi!', 'ok']);
+    for (const k of ['rx_bytes', 'tx_bytes', 'tx_queued', 'vdd']) assert.ok(Math.abs(j.frame.extra.U1[k] - w.frame.extra.U1[k]) < 1e-9, `${k} ${j.frame.extra.U1[k]} against ${w.frame.extra.U1[k]}`);
+    assert.equal(j.frame.extra.U1.rx_bytes, 7);
+    // the first start bit at send_at, then 'H' = 0x48 LSB first: the line falls at send_at, rises after bit 3 (bits 0..2 low)
+    const f = falling(j.rows, 2.5, 1), r = rising(j.rows, 2.5, 1);
+    assert.ok(Math.abs(f[0] - (0.1e-3 + 10e-9)) < 1e-9, `first start edge ${f[0]} s`);
+    assert.ok(Math.abs(r[0] - (0.1e-3 + 4 * tb + 10e-9)) < 1e-9, `first rise ${r[0]} s, 4 bit times later`);
+    // V3: 3.3 V through 20 ohm into 10 kOhm, DTR low (dtr = 1)
+    assert.ok(Math.abs(at(j.rows, 1e-3, 3) - 3.3 * 10e3 / 10020) < 1e-3, `V3 ${at(j.rows, 1e-3, 3)} V`);
+    assert.ok(at(j.rows, 1e-3, 4) < 0.05, `DTR ${at(j.rows, 1e-3, 4)} V`);
+  });
+
+  test('chip usb_uart: RXD at the wrong baud gives the framing error W_UART once, with the Rust text, as WASM', { skip: noWasm }, () => {
+    const d = circ('uartf', 1e-6, [
+      ['VC', 'vdc', ['VCC', '0'], { v: 3.3 }], ['RV', 'res', ['V3', 'VCC'], { r: 1 }],
+      // a 0x00 frame at 9600 baud against the bridge's 115200: the stop bit sampled low
+      ['VS', 'vpwl', ['RXD', '0'], { points: [[0, 3.3], [0.2e-3, 3.3], [0.2e-3 + 1e-7, 0], [0.2e-3 + 9 / 9600, 0], [0.2e-3 + 9 / 9600 + 1e-7, 3.3]] }],
+      ['U1', 'chip', UART, {}, { variant: 'usb_uart' }],
+    ]);
+    const { j } = bothChip(d, 1.5e-3, ['TXD', 'RXD']);
+    const wu = j.warn.filter(x => x.code === 'W_UART');
+    assert.equal(wu.length, 1, JSON.stringify(j.warn));
+    assert.equal(wu[0].message, 'U1: framing error on RXD (the stop bit is low): the sender\'s baud rate differs from 115200 baud, or RXD is not a UART signal.');
+  });
+
+  /** an I2C master as PWL sources: SCL push-pull, SDA through 1 kOhm (the target pulls low through 50 ohm). bits: a list of
+   *  'S' (start), 'P' (stop), 0 / 1 (master sends), 'r' (master releases SDA for the target) */
+  function i2cWave(bits, tb, vh) {
+    const scl = [[0, vh]], sda = [[0, vh]], e = 50e-9, slots = [];
+    let t = 2 * tb, s = vh;
+    const put = (a, t1, v) => { a.push([t1, a[a.length - 1][1]], [t1 + e, v]); };
+    for (const b of bits) {
+      slots.push(t);
+      if (b === 'S') {
+        // a (repeated) start: SDA high, SCL high, then SDA falls while SCL is high
+        if (scl[scl.length - 1][1] === 0) { if (s !== vh) { put(sda, t, vh); s = vh; } put(scl, t + tb / 4, vh); put(sda, t + tb / 2, 0); put(scl, t + 3 * tb / 4, 0); }
+        else { put(sda, t, 0); put(scl, t + tb / 2, 0); }
+        s = 0; t += tb; continue;
+      }
+      if (b === 'P') { put(sda, t, 0); put(scl, t + tb / 4, vh); put(sda, t + tb / 2, vh); s = vh; t += tb; continue; }
+      const v = b === 1 || b === 'r' ? vh : 0;
+      if (v !== s) { put(sda, t, v); s = v; }
+      put(scl, t + tb / 4, vh); put(scl, t + 3 * tb / 4, 0);
+      t += tb;
+    }
+    return { scl, sda, end: t, slots };
+  }
+  const byteBits = (x, ack = 'r') => [...Array.from({ length: 8 }, (_, k) => (x >> (7 - k)) & 1), ack];
+
+  test('chip i2c_dev: a write sets the pointer then a register, a repeated start reads the registers back, the reading in value_reg, INT, every node as WASM', { skip: noWasm }, () => {
+    const tb = 10e-6, a = 0x48;
+    const bits = ['S', ...byteBits(a << 1), ...byteBits(0x01), ...byteBits(0xab), 'S', ...byteBits(a << 1), ...byteBits(0x01), 'S', ...byteBits((a << 1) | 1), 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 0, 'r', 'r', 'r', 'r', 'r', 'r', 'r', 'r', 1, 'P'];
+    const wv = i2cWave(bits, tb, 3.3);
+    const d = circ('i2c', 1e-7, [
+      ['VC', 'vdc', ['VDD', '0'], { v: 3.3 }], ['VK', 'vpwl', ['SCL', '0'], { points: wv.scl }], ['VD', 'vpwl', ['M', '0'], { points: wv.sda }], ['RM', 'res', ['M', 'SDA'], { r: 1e3 }],
+      ['RI', 'res', ['INT', 'VDD'], { r: 10e3 }],
+      ['U1', 'chip', ['VDD', '0', 'SCL', 'SDA', 'INT', '0'], { regs: '0x00=0x12 0x02=0x5c', ro: '0x00', value: 25.5, scale: 16, value_reg: 4, int_above: 20 }, { variant: 'i2c_dev' }],
+    ]);
+    const { j, w } = bothChip(d, wv.end + 2 * tb, ['SCL', 'SDA', 'INT']);
+    assertClose(j.rows, w.rows, ['SCL', 'SDA', 'INT'], 1e-6);
+    const ej = j.frame.extra.U1, ew = w.frame.extra.U1;
+    for (const k of Object.keys(ew)) assert.ok(Math.abs(ej[k] - ew[k]) < 1e-9, `${k} ${ej[k]} against WASM ${ew[k]}`);
+    assert.deepEqual(Object.keys(ej), Object.keys(ew));
+    assert.equal(ej.reg_01, 0xab); assert.equal(ej.reg_00, 0x12); assert.equal(ej.reg_02, 0x5c);
+    // round(25.5 x 16) = 408 = 0x0198 big-endian in 0x04, 0x05
+    assert.equal(ej.reg_04, 0x01); assert.equal(ej.reg_05, 0x98);
+    // the read returns 0xAB then 0x5C on SDA: sample at the middle of each read clock's high time
+    const k0 = bits.lastIndexOf('S') + 10;
+    const got = []; for (let k = 0; k < 8; k++) got.push(at(j.rows, wv.slots[k0 + k] + tb / 2, 2) > 1.65 ? 1 : 0);
+    assert.equal(parseInt(got.join(''), 2), 0xab, `read ${got.join('')}`);
+    // value 25.5 >= int_above 20: INT pulled low through 50 ohm against 10 kOhm
+    assert.ok(Math.abs(at(j.rows, wv.end, 3) - 3.3 * 50 / 10050) < 1e-4, `INT ${at(j.rows, wv.end, 3)} V`);
+  });
+
+  test('chip spi_dev mode 0: a write command then a read command returns the byte on MISO, MISO high impedance while CS is high, as WASM', { skip: noWasm }, () => {
+    const tb = 10e-6, vh = 3.3, e = 50e-9;
+    const cs = [[0, vh]], sck = [[0, 0]], mosi = [[0, 0]];
+    const put = (a, t1, v) => { a.push([t1, a[a.length - 1][1]], [t1 + e, v]); };
+    let t = 2 * tb;
+    const frame = bytes => {
+      put(cs, t, 0); t += tb;
+      for (const x of bytes) for (let k = 7; k >= 0; k--) { put(mosi, t, (x >> k) & 1 ? vh : 0); put(sck, t + tb / 2, vh); put(sck, t + tb, 0); t += tb; }
+      t += tb / 2; put(cs, t, vh); t += 2 * tb;
+    };
+    frame([0x03, 0x5a, 0xc3]);
+    const tr = t + tb;
+    frame([0x83, 0x00, 0x00]);
+    const d = circ('spi', 1e-7, [
+      ['VC', 'vdc', ['VDD', '0'], { v: vh }], ['VS', 'vpwl', ['CS', '0'], { points: cs }], ['VK', 'vpwl', ['SCK', '0'], { points: sck }], ['VM', 'vpwl', ['MOSI', '0'], { points: mosi }],
+      ['RL', 'res', ['MISO', '0'], { r: 100e3 }],
+      ['U1', 'chip', ['VDD', '0', 'SCK', 'MOSI', 'MISO', 'CS', 'INT'], { size: 16 }, { variant: 'spi_dev' }],
+    ]);
+    const { j, w } = bothChip(d, t, ['MISO', 'CS']);
+    assertClose(j.rows, w.rows, ['MISO', 'CS'], 1e-6);
+    assert.equal(j.frame.extra.U1.reg_03, 0x5a); assert.equal(j.frame.extra.U1.reg_04, 0xc3);
+    // the read frame's data bytes on MISO, sampled at each rising SCK
+    const got = []; for (let k = 8; k < 24; k++) got.push(at(j.rows, tr + k * tb + tb / 2 + 2 * e, 1) > 1.65 ? 1 : 0);
+    assert.equal(parseInt(got.join(''), 2), 0x5ac3, `read ${got.join('')}`);
+    assert.ok(Math.abs(at(j.rows, tr - tb / 2, 1)) < 1e-3, `MISO released while CS is high: ${at(j.rows, tr - tb / 2, 1)} V`);
+  });
+
+  test('chip i2c_dev: a regs text that does not parse is refused with the Rust E_PARAM text', { skip: noWasm }, () => {
+    const d = circ('i2cbad', 1e-6, [['VC', 'vdc', ['VDD', '0'], { v: 3.3 }], ['U1', 'chip', ['VDD', '0', 'SCL', 'SDA', 'INT', 'ADDR'], { regs: '0x00=0x12 7' }, { variant: 'i2c_dev' }]]);
+    const e = new E2(), ds = e.load(structuredClone(d)).filter(x => x.code === 'E_PARAM');
+    assert.equal(ds.length, 1, JSON.stringify(ds));
+    assert.equal(ds[0].message, 'U1 regs: "7" is not valid.');
+    assert.equal(ds[0].fix, 'Write U1 regs as register=value pairs below 0x100, e.g. "0x00=0x12 0x01=0x34".');
+  });
+}
+
+// ------------------------------------------------------------------ ic.rs Csa
+{
+  for (const [variant, refs] of [['uni', []], ['bidir', ['REF']], ['hs', ['REF1', 'REF2']]]) {
+    test(`csa ${variant}: OUT = gain (V(IN+) - V(IN-) - vos) + V(REF) behind the single pole at bw and 10 ohm, as WASM`, { skip: noWasm }, () => {
+      // a 50 mOhm shunt from a 12 V bus, the load current 1 A from 20 us to 60 us (a vccs driven by a pulse)
+      const parts = [
+        ['VS', 'vdc', ['VS', '0'], { v: 5 }], ['VB', 'vdc', ['BUS', '0'], { v: 12 }], ['RS', 'res', ['BUS', 'INM'], { r: 0.05 }],
+        ['VL', 'vpulse', ['CTL', '0'], { v1: 0, v2: 1, delay: 20e-6, rise: 1e-7, fall: 1e-7, width: 40e-6, period: 100e-6 }], ['GL', 'vccs', ['INM', '0', 'CTL', '0'], { gm: 1 }],
+        ['RO', 'res', ['OUT', '0'], { r: 100e3 }],
+        ...refs.map(r => [`V${r}`, 'vdc', [r, '0'], { v: 2.5 }]),
+        ['U1', 'csa', ['BUS', 'INM', 'OUT', 'VS', '0', ...refs], { gain: 20, bw: 100e3 }, variant === 'uni' ? {} : { variant }],
+      ];
+      const d = circ(`csa-${variant}`, 1e-7, parts);
+      const { j, w } = both(d, 100e-6, ['OUT', 'BUS', 'INM']);
+      assertClose(j.rows, w.rows, ['OUT', 'BUS', 'INM'], 1e-6);
+      // settled 35 us after the step (bw 100 kHz: tau 1.6 us): the target through 10 ohm into 100 kOhm (vin = 1 A x 50 mOhm
+      // less the 75 uA bias current through the shunt)
+      const vref = refs.length ? 2.5 : 0, vin = at(j.rows, 55e-6, 2) - at(j.rows, 55e-6, 3);
+      // the target is num.rs sclamp(raw, GND + rail, VS - rail, rail / 2): the smooth corners move it by tens of uV
+      const smx = (a, b, w) => 0.5 * (a + b + Math.sqrt((a - b) ** 2 + w * w)), smn = (a, b, w) => 0.5 * (a + b - Math.sqrt((a - b) ** 2 + w * w));
+      const want = smn(smx(20 * (vin - 100e-6) + vref, 0.03, 0.015), 5 - 0.03, 0.015);
+      assert.ok(Math.abs(vin - 0.05) < 1e-5, `vin ${vin} V`);
+      assert.ok(Math.abs(at(j.rows, 55e-6, 1) - want * 100e3 / 100010) < 1e-6, `OUT ${at(j.rows, 55e-6, 1)} V against ${want * 100e3 / 100010} V`);
+      // no current: uni clamps at GND + rail (rounded over 15 mV), the others sit at REF - 2 mV
+      const v0 = at(j.rows, 15e-6, 1);
+      if (variant === 'uni') assert.ok(v0 > 0.02 && v0 < 0.045, `OUT at zero current ${v0} V`);
+      else assert.ok(Math.abs(v0 - smn(smx(20 * (at(j.rows, 15e-6, 2) - at(j.rows, 15e-6, 3) - 100e-6) + 2.5, 0.03, 0.015), 4.97, 0.015) * 100e3 / 100010) < 1e-6, `OUT at zero current ${v0} V`);
+      assert.ok(Math.abs(j.frame.extra.U1.out - w.frame.extra.U1.out) < 1e-9);
+      // the common mode 12 V is below vcm_max 26 V: no warning
+      assert.equal(j.warn.filter(x => x.code === 'W_RATING').length, 0);
+    });
+  }
+
+  test('csa: a common mode above vcm_max gives W_RATING once', { skip: noWasm }, () => {
+    const d = circ('csa-vcm', 1e-6, [['VS', 'vdc', ['VS', '0'], { v: 5 }], ['VB', 'vdc', ['BUS', '0'], { v: 30 }], ['RS', 'res', ['BUS', 'INM'], { r: 0.05 }], ['RL', 'res', ['INM', '0'], { r: 30 }], ['U1', 'csa', ['BUS', 'INM', 'OUT', 'VS', '0'], {}]]);
+    const j = jsRun(d, 1e-4, ['OUT']);
+    const wr = j.warn.filter(x => x.code === 'W_RATING');
+    assert.equal(wr.length, 1, JSON.stringify(j.warn));
+    assert.equal(wr[0].message, 'U1 input common-mode voltage 30 V exceeds vcm_max = 26 V.');
   });
 }
