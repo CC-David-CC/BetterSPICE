@@ -189,14 +189,18 @@ export class JsEngine implements LiveEngine {
 
   /** The parts' integration states at the present solution (engine.rs: the states the last load recorded). */
   private collect(c: Ctx, ch: Ctx | null = null): number {
-    const r = this.rec;
-    r.q.length = 0; r.c.length = 0; r.flux.length = 0; this.recOwner.length = 0;
+    const r = this.rec, own = this.recOwner;
+    r.n = 0;
     for (const k of this.lteIdx) {
-      const d = this.devs[k], n0 = r.q.length;
+      const d = this.devs[k], n0 = r.n;
       d.lte(ch && this.atLoadDev[k] ? ch : c, r);
-      for (let k = n0; k < r.q.length; k++) this.recOwner.push(d);
+      for (let k = n0; k < r.n; k++) own[k] = d;
     }
-    return r.q.length;
+    const n = r.n;
+    if (r.q.length !== n) { r.q.length = n; r.c.length = n; r.flux.length = n; }
+    if (own.length !== n) own.length = n;
+    r.n = undefined;
+    return n;
   }
 
   /** engine.rs States::freeze after the DC point or an edit: the present charges are the whole history, the derivatives 0,

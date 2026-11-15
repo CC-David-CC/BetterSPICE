@@ -92,7 +92,7 @@ interface LuSym {
   // the same, compiled to positions in M: per column whether it has candidates or rows to eliminate (else only the
   // pivot's size is checked), the diagonal before the search, each candidate's entry in the column, the pivot; per row
   // eliminated its multiplier's place and its updates (target, the pivot row's entry it takes)
-  busy: Uint8Array; dg: Int32Array; cF: Int32Array; pF: Int32Array; eF: Int32Array; oPtr: Int32Array; oT: Int32Array; oS: Int32Array;
+  busy: Uint8Array; dg: Int32Array; cF: Int32Array; pF: Int32Array; eF: Int32Array; oPtr: Int32Array; oTS: Int32Array;
 }
 /** the pivot orders kept (an MNA matrix of a switching circuit goes between a few as its parts switch) */
 const LU_KEEP = 256;
@@ -186,7 +186,7 @@ export class Lu {
       this.stats.trusted++;
       if (Lu.verify) for (let j = 0; j < out.length; j++) if (A[out[j]] !== 0) throw new Error(`Lu: a nonzero outside the pattern at ${out[j]} in a trusted factorization (a matrix write the stamp guard did not see)`);
     }
-    let pivRow = s.pivRow, cPtr = s.cPtr, cRow = s.cRow, ePtr = s.ePtr, busy = s.busy, dg = s.dg, cF = s.cF, pF = s.pF, eF = s.eF, oPtr = s.oPtr, oT = s.oT, oS = s.oS;
+    let pivRow = s.pivRow, cPtr = s.cPtr, cRow = s.cRow, ePtr = s.ePtr, busy = s.busy, dg = s.dg, cF = s.cF, pF = s.pF, eF = s.eF, oPtr = s.oPtr, oTS = s.oTS;
     let switched = false;
     for (let c = 0; c < S; c++) {
       // a column without candidates or rows to eliminate: its pivot is the row at c, only its size decides
@@ -205,7 +205,7 @@ export class Lu {
         const t = this.find(pivRow, c, ch);
         if (!t) return this.dense(A, c, s);
         s = t; switched = true;
-        pivRow = s.pivRow; cPtr = s.cPtr; cRow = s.cRow; ePtr = s.ePtr; busy = s.busy; dg = s.dg; cF = s.cF; pF = s.pF; eF = s.eF; oPtr = s.oPtr; oT = s.oT; oS = s.oS;
+        pivRow = s.pivRow; cPtr = s.cPtr; cRow = s.cRow; ePtr = s.ePtr; busy = s.busy; dg = s.dg; cF = s.cF; pF = s.pF; eF = s.eF; oPtr = s.oPtr; oTS = s.oTS;
       }
       // every row with an entry in column c takes m times the pivot row (its nonzero entries after c: a zero is left out,
       // as the dense algorithm's list of the pivot row's nonzero columns does)
@@ -215,7 +215,7 @@ export class Lu {
         if (f === 0) continue;
         const m = f / d;
         M[mf] = m;
-        for (let j = oPtr[q], je = oPtr[q + 1]; j < je; j++) { const pv = M[oS[j]]; if (pv !== 0) M[oT[j]] -= m * pv; }
+        for (let j = oPtr[q], je = oPtr[q + 1]; j < je; j += 2) { const pv = M[oTS[j + 1]]; if (pv !== 0) M[oTS[j]] -= m * pv; }
       }
     }
     if (switched) { this.stats.switched++; this.use(s); } else this.stats.sparse++;
@@ -318,7 +318,7 @@ export class Lu {
     for (let r = 0; r < S; r++) { const o = pivRow[r] * S; for (let k = 0; k < r; k++) if (st[o + k]) lC.push(k); lPtr[r + 1] = lC.length; }
     // compiled to positions in M
     const busy = new Uint8Array(S), dg = new Int32Array(S), pF = new Int32Array(S), cF = new Int32Array(cR.length), eF = new Int32Array(eR.length);
-    const oPtr = new Int32Array(eR.length + 1), oT: number[] = [], oS: number[] = [];
+    const oPtr = new Int32Array(eR.length + 1), oTS: number[] = [];
     for (let c = 0; c < S; c++) {
       busy[c] = cPtr[c + 1] > cPtr[c] || ePtr[c + 1] > ePtr[c] ? 1 : 0;
       dg[c] = rowAt[c] * S + c; pF[c] = pivRow[c] * S + c;
@@ -326,13 +326,13 @@ export class Lu {
       for (let q = ePtr[c]; q < ePtr[c + 1]; q++) {
         const or = eR[q] * S, op = pivRow[c] * S;
         eF[q] = or + c;
-        for (let j = uPtr[c]; j < uPtr[c + 1]; j++) { oT.push(or + uC[j]); oS.push(op + uC[j]); }
-        oPtr[q + 1] = oT.length;
+        for (let j = uPtr[c]; j < uPtr[c + 1]; j++) oTS.push(or + uC[j], op + uC[j]);
+        oPtr[q + 1] = oTS.length;
       }
     }
     return {
       rowAt, pivRow, cPtr, cRow: Int32Array.from(cR), ePtr, eRow: Int32Array.from(eR), uPtr, uCol: Int32Array.from(uC), lPtr, lCol: Int32Array.from(lC), used: 0,
-      busy, dg, cF, pF, eF, oPtr, oT: Int32Array.from(oT), oS: Int32Array.from(oS),
+      busy, dg, cF, pF, eF, oPtr, oTS: Int32Array.from(oTS),
     };
   }
 

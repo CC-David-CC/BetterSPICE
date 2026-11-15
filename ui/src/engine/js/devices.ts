@@ -35,10 +35,15 @@ export interface Ctx {
 /** The integration states of a solved step (engine.rs States: q[0] and c[0]): every charge or flux of the parts with its
  *  value and its derivative (dq/dt, the current of a charge, the voltage of a flux) at the solution of the step, in the
  *  same order on every step. The engine keeps their history and estimates the truncation error from them (lte_step). */
-export interface LteRec { q: number[]; c: number[]; flux: boolean[] }
+export interface LteRec { q: number[]; c: number[]; flux: boolean[]; /** the states recorded so far (the arrays may be longer: the engine trims them) */ n?: number }
 /** Record one state: charge or flux q and its derivative cq (0 at the DC point, as LoadCtx::integrate in Mode::Dc); `flux`
  *  for a flux (engine.rs StKind::Flux, whose derivative is a voltage), else a charge. */
-export function recState(c: Ctx, o: LteRec, q: number, cq: number, flux = false) { o.q.push(q); o.c.push(c.dc ? 0 : cq); o.flux.push(flux); }
+export function recState(c: Ctx, o: LteRec, q: number, cq: number, flux = false) {
+  // written in place (the engine records about every step; emptying the arrays first made them grow again each time)
+  const k = o.n ?? o.q.length;
+  o.q[k] = q; o.c[k] = c.dc ? 0 : cq; o.flux[k] = flux;
+  if (o.n !== undefined) o.n = k + 1;
+}
 /** The integration rule of a step for a charge q with derivative cq: dq/dt = ag0 q + hist(q1, q2, c1), where q1, q2 are
  *  the charges of the last two accepted points and c1 the derivative at the last one (engine.rs LoadCtx::integrate):
  *  trapezoidal 2 / h, backward Euler 1 / h, Gear-2 its weights. */
@@ -1032,13 +1037,16 @@ class Junction {
   /** current and conductance at v (diode.rs dc): the exponential above -3 n vt, the cubic tail below it, the breakdown
    *  exponential below -tbv; gmin across the junction in the current and the conductance (ngspice dioload.c cd + gmin vd:
    *  in the conductance alone a node held only by off junctions, between the LEDs of a string, had no defined voltage) */
-  ig(v: number): [number, number] {
+  ig(v: number): [number, number] { this.igTo(v); return [this.gi, this.gg]; }
+  /** ig() into gi, gg (no array: the Newton loop's stamps) */
+  gi = 0; gg = 0;
+  igTo(v: number) {
     const vte = this.nvt;
     let i: number, g: number;
     if (v >= -3 * vte) { const e = expc(v / vte); i = this.is * (e - 1); g = this.is * e / vte; }
     else if (!isFinite(this.tbv) || v >= -this.tbv) { let a = 3 * vte / (v * Math.E); a = a * a * a; i = -this.is * (1 + a); g = this.is * 3 * a / v; }
     else { const e = expc(-(this.tbv + v) / vte); i = -this.is * e; g = this.is * e / vte; }
-    return [i + 1e-12 * v, g + 1e-12];
+    this.gi = i + 1e-12 * v; this.gg = g + 1e-12;
   }
 }
 class Diode extends Dev {
@@ -1073,7 +1081,10 @@ class Diode extends Dev {
   cjo = 0; vjn = 1; mj = 0.5; fcj = 0.5; tt = 0;
   qs = new JCapState();
   /** junction charge and capacitance at v */
-  qc(v: number): [number, number] {
+  qc(v: number): [number, number] { this.qcTo(v); return [this.qq, this.qcap]; }
+  /** qc() into qq, qcap */
+  qq = 0; qcap = 0;
+  qcTo(v: number) {
     let q = 0, cap = 0;
     if (this.cjo > 0) {
       const { vjn: vj, mj: m, fcj: fc, cjo } = this;
@@ -1083,8 +1094,8 @@ class Diode extends Dev {
         q = cjo * (f1 + (f3 * (v - v0) + m / (2 * vj) * (v * v - v0 * v0)) / f2); cap = cjo / f2 * (f3 + m * v / vj);
       }
     }
-    if (this.tt > 0) { const [i, g] = this.j.ig(v); q += this.tt * i; cap += this.tt * g; }
-    return [q, cap];
+    if (this.tt > 0) { this.j.igTo(v); const i = this.j.gi, g = this.j.gg; q += this.tt * i; cap += this.tt * g; }
+    this.qq = q; this.qcap = cap;
   }
   hasQ() { return this.cjo > 0 || this.tt > 0; }
   /** the charge at the last accepted voltage, computed once per voltage (the step's Newton iterations all need it) */
@@ -1098,7 +1109,8 @@ class Diode extends Dev {
    *  this.j.vd (diode.rs load: cd, gd, which DIOconvTest reads) */
   cdL = 0; gdL = 0;
   stampNL(c: Ctx) {
-    const [i, g] = this.j.ig(this.j.vd);
+    this.j.igTo(this.j.vd);
+    const i = this.j.gi, g = this.j.gg;
     let cd = i, gd = g;
     if (this.gleak) {
       // -ir (1 - exp(v / 3 vt)) for v < 0
@@ -1110,7 +1122,8 @@ class Diode extends Dev {
     stG(c, this.ja(), this.n[1], g);
     stI(c, this.ja(), this.n[1], i - g * this.j.vd);
     if (this.hasQ()) {
-      const [q, cap] = this.qc(this.j.vd), k = this.qs.k(c);
+      this.qcTo(this.j.vd);
+      const q = this.qq, cap = this.qcap, k = this.qs.k(c);
       stG(c, this.ja(), this.n[1], k * cap);
       this.capLin = cap;
       const iq = k * q + this.qs.hist(c, this.qPrev());
@@ -1781,6 +1794,25 @@ class Mos extends Dev {
     [this.ccgs.v, this.ccgs.i, this.ccgs.q2, this.ccgd.v, this.ccgd.i, this.ccgd.q2] = s.v.slice(10, 16);
     if (Array.isArray(s.q)) s.q.forEach((x: number[], k: number) => { if (this.qs[k]) [this.qs[k].q1, this.qs[k].c1, this.qs[k].q2] = x; });
     if (this.body && s.b !== null && s.b !== undefined) this.body.restore(s.b);
+  }
+  /** the state a turned-down step goes back to: what save() holds, in one kept array (the engine takes it at the start
+   *  of every try of a step and uses it only within that try; save() made eight arrays and an object each time) */
+  private sb = new Float64Array(31);
+  snap(): any {
+    const b = this.sb, q = this.qs;
+    b[0] = this.vgs; b[1] = this.vds; b[2] = this.vbs; b[3] = this.von; b[4] = this.vgs1; b[5] = this.vds1; b[6] = this.vbs1;
+    b[7] = this.cap1[0]; b[8] = this.cap1[1]; b[9] = this.cap1[2];
+    b[10] = this.ccgs.v; b[11] = this.ccgs.i; b[12] = this.ccgs.q2; b[13] = this.ccgd.v; b[14] = this.ccgd.i; b[15] = this.ccgd.q2;
+    for (let k = 0; k < 5; k++) { b[16 + 3 * k] = q[k].q1; b[17 + 3 * k] = q[k].c1; b[18 + 3 * k] = q[k].q2; }
+    return this.body ? [b, this.body.snap()] : [b, null];
+  }
+  unsnap(s: any) {
+    const b = s[0] as Float64Array, q = this.qs;
+    this.vgs = b[0]; this.vds = b[1]; this.vbs = b[2]; this.von = b[3]; this.vgs1 = b[4]; this.vds1 = b[5]; this.vbs1 = b[6];
+    this.cap1 = [b[7], b[8], b[9]];
+    this.ccgs.v = b[10]; this.ccgs.i = b[11]; this.ccgs.q2 = b[12]; this.ccgd.v = b[13]; this.ccgd.i = b[14]; this.ccgd.q2 = b[15];
+    for (let k = 0; k < 5; k++) { q[k].q1 = b[16 + 3 * k]; q[k].c1 = b[17 + 3 * k]; q[k].q2 = b[18 + 3 * k]; }
+    if (this.body && s[1] !== null && s[1] !== undefined) this.body.unsnap(s[1]);
   }
   nlDesc(c: Ctx) { return `drain ${nv(c, this.n[0]).toFixed(3)} V, gate ${nv(c, this.n[1]).toFixed(3)} V, source ${nv(c, this.n[2]).toFixed(3)} V`; }
 }
