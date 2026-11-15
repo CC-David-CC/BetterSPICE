@@ -159,6 +159,9 @@
   {
    "name": "tol-band-heavy-exe",
    "serial": true
+  },
+  {
+   "name": "an-toolbar-exe"
   }
  ]
 }

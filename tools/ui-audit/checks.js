@@ -16,10 +16,19 @@ window.__uiAudit = function () {
     }
     return parts.join(' > ');
   };
+  // text for screen readers only (the .sr-only pattern: a 1 px box that clips its text, or a clip of nothing) is never
+  // drawn, so it cannot be cut or overlap: a live region like #pane-live ("Schematic pane" after Ctrl+F6) is no problem
+  const srOnly = (e, cs) => {
+    if (/^inset\(\s*50%/.test(cs.clipPath) || /^rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)$/.test(cs.clip)) return true;
+    if (cs.position !== 'absolute' && cs.position !== 'fixed') return false;
+    const r = e.getBoundingClientRect();
+    return r.width <= 1 && r.height <= 1 && (cs.overflow === 'hidden' || cs.overflow === 'clip');
+  };
   const visible = el => {
     for (let e = el; e; e = e.parentElement) {
       const cs = getComputedStyle(e);
       if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || Number(cs.opacity) === 0) return false;
+      if (srOnly(e, cs)) return false;
     }
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;

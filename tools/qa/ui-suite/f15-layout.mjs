@@ -16,7 +16,7 @@ export const SCENES = [
   ['menu-file', 'menu:File'], ['menu-view', 'menu:View'], ['menu-place', 'menu:Place'], ['menu-simulate', 'menu:Simulate'], ['menu-help', 'menu:Help'],
   ['palette', 'cmd:palette'], ['examples', 'cmd:examples.open'], ['inspector-res', 'sel:R1'],
   ['dock-bode', 'cmd:view.bode'], ['dock-fft', 'cmd:view.fft'], ['dock-logic', 'cmd:view.logic'], ['dock-console', 'fn:demoConsole'], ['dock-diagnostics', 'fn:demoDiags'],
-  ['analysis-tran', 'an:tran'], ['analysis-ac', 'an:ac'], ['setup-tran', 'fn:setup:tran'], ['wizard', 'cmd:tools.wizard'], ['export-image', 'cmd:file.exportPng'],
+  ['analysis-tran', 'an:tran'], ['analysis-pred', 'pred:tran'], ['analysis-ac', 'an:ac'], ['setup-tran', 'fn:setup:tran'], ['wizard', 'cmd:tools.wizard'], ['export-image', 'cmd:file.exportPng'],
   ['shortcuts', 'cmd:help.shortcuts'], ['about', 'cmd:help.about'], ['light', 'cmd:view.theme'],
 ];
 
@@ -30,7 +30,24 @@ export async function scene(t, sc) {
   else if (kind === 'sel') await t.ev(i => window.__bs.select([i]), a);
   else if (kind === 'fn') await t.ev((f, x) => window.__bs[f](x), a, b);
   else if (kind === 'an') await t.ev(k => window.__bs.runAnalysis(k), a);
+  else if (kind === 'pred') {
+    // a run made with the Newton predictor (its chip in the legend strip): the setting is the viewer's, so it may already be on
+    for (let i = 0; i < 2; i++) {
+      await t.run('sim.predictor');
+      await t.ev(k => window.__bs.runAnalysis(k), a);
+      if (await t.ev(() => !!document.querySelector('[data-testid="predictor-note"]'))) break;
+    }
+    // the toast the setting gives covers the toolbar: closed (a click dismisses it)
+    await t.ev(() => document.querySelectorAll('.toasts .toast').forEach(x => x.click()));
+  }
   await sleep(250);
+}
+
+/** After the scene: the predictor goes off again, so later scenes and checks run exact. */
+async function unscene(t, sc) {
+  if (!sc[1]?.startsWith('pred:')) return;
+  if (await t.ev(() => !!document.querySelector('[data-testid="predictor-note"]'))) await t.run('sim.predictor');
+  await t.ev(() => document.querySelectorAll('.toasts .toast').forEach(x => x.click()));
 }
 
 async function audit(t, tierSizes) {
@@ -42,6 +59,9 @@ async function audit(t, tierSizes) {
       try {
         await scene(t, sc);
         const probs = await t.ev((src, allow) => { if (!window.__uiAuditRaw) (0, eval)(src); window.__uiAuditAllow = allow; return window.__uiAudit(); }, CHECKS, ALLOW);
+        // the predictor scene must show its chip, or it checked nothing
+        if (sc[1]?.startsWith('pred:') && !(await t.ev(() => !!document.querySelector('[data-testid="predictor-note"]')))) probs.push({ kind: 'scene', where: 'predictor', text: 'no Newton predictor chip after a run with the predictor on' });
+        await unscene(t, sc);
         // N02: at the window minimum the status bar runs out of room once ngspice is found (its longer text pushes Diagnostics under the F1 badge)
         const n02 = probs.length && probs.every(p => /footer\.status/.test(p.where));
         t.sub(tag, !probs.length, probs.slice(0, 3).map(p => `[${p.kind}] ${p.where} "${p.text}"${p.detail ? ' (' + p.detail + ')' : ''}`).join(' | ') + (probs.length > 3 ? ` and ${probs.length - 3} more` : ''), { bug: n02 ? 'N02' : (probs.length && probs.every(p => p.kind === 'ellipsis' && /an-cap/.test(p.where)) ? 'N03' : null) });
