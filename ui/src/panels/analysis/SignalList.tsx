@@ -5,7 +5,7 @@
 import { signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Resizer } from '@/shell/Resizer';
-import { eng } from '@/shell/format';
+import { readout as readVal } from '@/shell/readDigits';
 import { hoverTrace } from './state';
 import { onChange } from '@/state/circuit';
 import { interpAt } from './decimate';
@@ -145,7 +145,7 @@ export function SignalList(p: SignalListProps) {
                 onClick={e => click(e as unknown as MouseEvent, r.name)} onDragStart={e => dragStart(e as unknown as DragEvent, r.name)} onDragEnd={() => { anDragging.value = false; }} onKeyDown={move} onFocus={() => enter(r.name)} onBlur={leave} onMouseEnter={() => enter(r.name)} onMouseLeave={leave}>
                 <i class="sl-box" style={on ? { background: p.colour(r.name), borderColor: p.colour(r.name) } : undefined} />
                 <span class="sl-name">{r.label}</span>
-                <b class="sl-val">{rows.length && isFinite(v) ? eng(v, r.unit, 3) : '–'}</b>
+                <b class="sl-val">{rows.length && isFinite(v) ? readVal(v, r.unit, 3) : '–'}</b>
               </button>
             );
           })}

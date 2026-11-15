@@ -6,6 +6,8 @@ import { openDialog, viewMode, showToast, theme } from '@/state/ui';
 import * as D from '@/agent/desktop';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
+import { readout as readVal } from '@/shell/readDigits';
+import { DigitsControl } from '@/shell/DigitsControl';
 import { partNum } from '@/engine/format';
 import { downloadText, csvField, saveUserFile } from '@/shell/files';
 import { WaveView, cssColour, type Pane } from './WaveView';
@@ -199,7 +201,7 @@ function statCell(c: StatCol, s: TraceStats, unit: string): string {
   switch (c) {
     case 'freq': return isFinite(s.freq) ? eng(s.freq, 'Hz') : '–';
     case 'duty': return isFinite(s.duty) ? (s.duty * 100).toFixed(1) + ' %' : '–';
-    default: return eng(s[c], unit);
+    default: return readVal(s[c], unit, 3);
   }
 }
 
@@ -238,7 +240,7 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
         <OpOnSchematicToggle />
       </div>
       <table class="meas op"><thead><tr><th>Quantity</th><th>Value</th></tr></thead>
-        <tbody>{show.map(row => <tr key={row.name} class={'op-row' + (picked === row.name ? ' on' : '')} title="Click to mark it on the schematic" onClick={() => pick(row.name)}><td class="m-id">{prettyName(row.name)}</td><td class="fig" title={eng(shown(row), row.unit, 4) !== eng(row.value, row.unit, 4) ? `${eng(row.value, row.unit, 7)} (solver residue)` : undefined}>{eng(shown(row), row.unit, 4)}</td></tr>)}</tbody></table>
+        <tbody>{show.map(row => <tr key={row.name} class={'op-row' + (picked === row.name ? ' on' : '')} title="Click to mark it on the schematic" onClick={() => pick(row.name)}><td class="m-id">{prettyName(row.name)}</td><td class="fig" title={eng(shown(row), row.unit, 4) !== eng(row.value, row.unit, 4) ? `${eng(row.value, row.unit, 7)} (solver residue)` : undefined}>{readVal(shown(row), row.unit, 4)}</td></tr>)}</tbody></table>
       {hit.length > show.length && <button class="linkbtn op-more" onClick={() => setAll(true)}>Show all {hit.length.toLocaleString('en-US')} rows</button>}
       {f && !hit.length && <div class="op-more">Nothing matches "{q}".</div>}
     </div>
@@ -508,7 +510,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const chips = chipKind && !bigList ? chipSeries.map((x, k) => {
     const name = labelOf(x.name), v = ph !== null && view ? interpAt(view.x, x.values, ph) : NaN;
     return [x, <TraceChip key={x.name} label={name} color={colourOf.get(x.name) ?? ov.colour[x.name] ?? `var(--tr${(k % 6) + 1})`} off={ov.hidden.includes(x.name)}
-      value={isFinite(v) ? eng(v, x.unit, 4) : undefined}
+      value={isFinite(v) ? readVal(v, x.unit, 4) : undefined}
       title={`${name}${autoHint(x.name)}: click to hide or show, right-click for options (remove, colour, rename${isTran ? ', move to a pane' : ''})${isTran ? '; drag onto a pane to move it' : ''}`} removeTitle={`Take ${name} off the plot`}
       drag={isTran ? { type: AN_DRAG, data: x.name } : undefined}
       onToggle={() => menuActions.toggleHidden(x.name)} onRemove={() => menuActions.remove(x.name)}
@@ -696,6 +698,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class={'tb' + (split ? ' on' : '')} title={custom ? 'A pane that holds volts and amps: one chart per unit' : 'One pane per unit'} aria-label="One pane per unit" aria-pressed={split} onClick={() => { anSplit.value = !split; }}><Icon name="pane" /></button>
         <button class={'tb wide-tb keep-label' + (fitY ? ' on' : '')} title="Zoomed in time: fit the vertical axis to the traces in view, as the live scope does. Off keeps the axis of the whole run. Turning it on also drops a vertical box zoom." aria-label="Fit Y to view" aria-pressed={fitY} disabled={!view} onClick={() => setFitY(!fitY)}>Fit Y</button>
         <button class="tb" title="Fit" aria-label="Fit" onClick={resetZoom}><Icon name="fit" /></button>
+        <DigitsControl />
         <button class="tb" title="Export CSV" aria-label="Export CSV" disabled={(!view && r?.kind !== 'op') || !!live} onClick={r?.kind === 'op' ? exportOpCsv : exportCsv}><Icon name="download" /></button>
         <button class="tb wide-tb" title="Save the plot as a PNG image" aria-label="Export PNG" disabled={!view || !!live} onClick={exportPng}>PNG</button>
         <button class={'btn2 sm' + (all ? ' on' : '')} aria-pressed={all} disabled={!canAll && !all} title={all ? 'Plot only the probes again' : 'Plot every node voltage and current of the run (off: only the probes)'}

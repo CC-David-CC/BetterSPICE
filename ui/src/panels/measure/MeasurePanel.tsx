@@ -4,6 +4,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { root, applyOps } from '@/state/circuit';
 import { eng, parseEng } from '@/shell/format';
+import { readout as readVal } from '@/shell/readDigits';
 import { csvField } from '@/shell/files';
 import { showToast } from '@/state/ui';
 import { saveCsv } from '@/panels/analysis/AnalysisView';
@@ -43,7 +44,7 @@ export function dataOf(r: AnalysisResult): { label: string; data: MData }[] {
 
 const names = (r: AnalysisResult): string[] => r.kind === 'ac' ? r.bode.series.map(s => s.name) : r.kind === 'op' ? r.op.rows.map(x => x.name) : r.kind === 'step' ? [...new Set(r.waves.series.map(s => s.name.replace(/ · .*$/, '')))] : r.kind === 'tol' ? [] : r.waves.series.map(s => s.name);
 
-const val = (m: MeasureResult) => m.value === null ? '–' : eng(m.value, m.unit === 'deg' ? '°' : m.unit);
+const val = (m: MeasureResult) => m.value === null ? '–' : readVal(m.value, m.unit === 'deg' ? '°' : m.unit, 3);
 const limits = (m: MeasureDef, unit: string) => {
   const u = unit === 'deg' ? '°' : unit;
   return [m.min !== undefined ? `min ${eng(m.min, u)}` : '', m.max !== undefined ? `max ${eng(m.max, u)}` : ''].filter(Boolean).join(', ');

@@ -26,6 +26,7 @@ import { wiz, patch, empty as emptyWiz } from '@/panels/wizard/state';
 import { openModelDialog } from '@/panels/model/ModelDialog';
 import { importReport } from '@/panels/import/importer';
 import { decoded as logicDecoded } from '@/logic/setup';
+import { readDigits } from './readDigits';
 
 function addCtrl() {
   if (!doc.value.parts.some(p => p.id === 'U3'))
@@ -153,7 +154,7 @@ export function installTestHooks() {
     },
     analysis: () => ({ params: analysisParams.value, kind: analysisResult.value?.kind ?? null, error: analysisError.value }),
     /** the Analysis view's state and the shell adapters (tools/qa/analysis.mjs) */
-    A: AnalysisState, adapters: Adapters,
+    A: AnalysisState, adapters: Adapters, readDigits,
     /** stand in for a run's progress report (the desktop engine sends one every 250 ms; a browser run of the pool may not) */
     runProgress: (f: number | null) => { analysisProgress.value = f; }, wasm: loadWasmModule, scopeOpts: ScopeOpts, scopes: Scopes,
     agent: (method: string, params: Record<string, unknown> = {}) => import('@/agent/bridge').then(b => b.callAsAgent(method, params as any, 'qa')),

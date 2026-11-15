@@ -6,20 +6,28 @@ const NO_PREFIX = new Set(['dB', 'dBV', 'dBA', 'dBm', '°', 'deg', '%', '°C', '
 
 /** Units an SI prefix makes unreadable: "10 m1/V", "10000 T1/cm³", "500 mmT". Their values are written as plain numbers. */
 export const bareUnit = (unit: string) => unit.startsWith('1/') || unit === 'cm²/Vs' || unit === 'mT';
+/** Units eng() writes without an SI prefix (dB, degrees, percent, and the bare units above). */
+export const prefixFree = (unit: string) => NO_PREFIX.has(unit) || bareUnit(unit);
 
-export function eng(v: number, unit = '', digits = 3): string {
+/** `keep`: keep trailing zeros, so a value shows exactly `digits` significant digits ("15.0580 V" at 6, where the default
+ *  writes "15.058 V"): a readout the user set to a number of digits keeps its width while the value changes. */
+export function eng(v: number, unit = '', digits = 3, keep = false): string {
   if (v === undefined || v === null || !isFinite(v)) return '–';
   if (bareUnit(unit)) { const x = Number(v.toPrecision(digits)); return (x !== 0 && (Math.abs(x) >= 1e6 || Math.abs(x) < 1e-3) ? x.toExponential() : String(x)) + TS + unit; }
   if (NO_PREFIX.has(unit)) {
     // logarithmic and angular units never take SI prefixes: -6000 dB, not -6 kdB
+    // (digits the user set: that many significant digits, "-3.01030 dB" at 6)
+    if (keep) { let t = v.toPrecision(digits); if (t.includes('e')) t = v.toFixed(Math.abs(v) >= 1 ? 0 : digits); return t.replace(/^-(0\.?0*)$/, '$1') + (unit === '°' || unit === '%' ? '' : TS) + unit; }
     const a = Math.abs(v), d = a >= 100 ? 0 : a >= 10 ? 1 : 2;
     // (a value that rounds to zero is "0", never "-0")
     return v.toFixed(d).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1').replace(/^-0$/, '0') + (unit === '°' || unit === '%' ? '' : TS) + unit;
   }
   const a = Math.abs(v);
   if (a < 1e-15) return '0' + TS + unit;
+  // a value that rounds up to 1000 of a prefix at `digits` takes the next prefix ("1.00000 kV", not "1000.00 V")
+  const up = 1 - 0.5 * Math.pow(10, -digits);
   for (const [m, p] of PREFIX) {
-    if (a >= m * 0.9995) {
+    if (a >= m * up) {
       let s = (v / m).toPrecision(digits);
       // beyond the largest prefix (a runaway 9e57 A): an exponent, not toFixed's 58-digit string that ran over the
       // Measurements table's columns
@@ -27,7 +35,7 @@ export function eng(v: number, unit = '', digits = 3): string {
         if (a >= m * 1e3) return v.toExponential(Math.max(0, digits - 1)).replace('e+', 'e') + TS + unit;
         s = (v / m).toFixed(0);
       }
-      s = s.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+      if (!keep) s = s.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
       return s + TS + p + unit;
     }
   }

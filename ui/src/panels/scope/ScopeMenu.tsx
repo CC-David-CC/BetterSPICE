@@ -14,6 +14,7 @@ import { saveCsv } from '@/panels/analysis/AnalysisView';
 import { windowIdx } from './scope-options';
 import { ScaleLimits } from './ScaleLimits';
 import { bandOn, bandEvery, toggleBand, setBandEvery } from '@/state/band';
+import { DigitsControl } from '@/shell/DigitsControl';
 
 export interface MenuTrace { name: string; /** the probe's name to show (engine/probeName.ts) */ shown?: string; unit: string; values: ArrayLike<number> }
 
@@ -158,6 +159,7 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
         <button onClick={act(() => setScale('fixed'))}>{ck(o.scale === 'fixed')}Fix current scale<span /></button>
         <button onClick={() => setScale('manual')}>{ck(o.scale === 'manual')}Manual min and max<span /></button>
         <ScaleLimits units={[...new Set(list.map(t => t.unit))]} value={o.limits} onChange={limits => set({ scale: 'manual', limits })} />
+        <div class="ctx-trace ctx-digits"><span class="ctx-note">Readout digits</span><DigitsControl /></div>
       </>)}
       {group('time', 'Time (all scopes)', () => <>
         <button onClick={act(() => setWindow(win / 2))}><span />Faster (window ÷ 2)<span /></button>

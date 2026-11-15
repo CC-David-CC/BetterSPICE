@@ -7,14 +7,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { eng } from '@/shell/format';
 import { parseEng } from '@/engine/format';
 
-/** Significant digits that tell two values `step` apart near `lo` .. `hi` (3 at least): zoomed into 65.5 ms the ticks
- *  read 65.501, 65.502 ms, not 65.5 ms five times. */
-function digitsFor(lo: number, hi: number, step: number): number {
-  const m = Math.max(Math.abs(lo), Math.abs(hi));
-  if (!(step > 0) || !(m > 0) || !isFinite(m / step)) return 3;
-  return Math.min(12, Math.max(3, Math.ceil(Math.log10(m / step) - 1e-9) + 1));
-}
-const tickDigits = (t: number[]) => (t.length > 1 ? digitsFor(t[0], t[t.length - 1], Math.abs(t[1] - t[0])) : 3);
+import { digitsFor, tickDigits, tickLabels, type AxisLabels } from './axisLabels';
+import { readout as readVal } from '@/shell/readDigits';
 import { theme, voltageColours } from '@/state/ui';
 import { effect } from '@preact/signals';
 import { fitRange } from './fit';
@@ -488,6 +482,10 @@ export function WaveView(props: WaveViewProps) {
       // (how the traces were drawn and why, for the checks: plotGl.ts)
       c.dataset.gl = glc ? '1' : '0'; c.dataset.glInfo = glc || props.linked ? plotGlStatus.peek() : '';
       g.font = '500 10px Barlow, sans-serif'; g.textBaseline = 'middle';
+      // tick labels that fit beside the plot, else an offset written once in the pane's corner (axisLabels.ts)
+      const room = (w: number) => (t: string) => g.measureText(t).width <= w;
+      const bases: { text: string; x: number; y: number; align: CanvasTextAlign }[] = [];
+      const yInfo: (AxisLabels & { right?: AxisLabels })[] = [];
       geo.forEach(({ p, top, y0, y1, z0, z1, s2, toPy, toPy2, onAxis }, pi) => {
         g.strokeStyle = cRule; g.lineWidth = 1;
         g.beginPath();
@@ -502,29 +500,37 @@ export function WaveView(props: WaveViewProps) {
         g.fillStyle = cMuted; g.textAlign = 'right';
         // (voltages and currents on one axis: its numbers are in neither, the legend and readouts say which trace is which)
         const unit = p.yLabel ?? (p.series.every(s => s.unit === p.series[0].unit) ? p.series[0]?.unit : '') ?? '';
-        const yd = tickDigits(yt);
         const shownT = yt.filter(inPane);
         const blank = !!p.hint && !p.series.length && !p.series2?.length;
+        let yl: AxisLabels | null = null;
         if (blank) {
           g.fillStyle = cMuted; g.textAlign = 'center'; g.fillText(p.hint!, PAD_L + plotW / 2, top + paneH / 2); g.textAlign = 'right';
-        } else if (shownT.length >= 3 || paneH < 30) { let last = -Infinity; for (const t of [...shownT].sort((a, b) => toPy(a) - toPy(b))) { const ty = toPy(t); if (ty - last < 12) continue; last = ty; g.fillText(eng(t, unit, yd), PAD_L - 6, ty); } } // (labels closer than a text line are left out: in a pane 20 px high they printed over each other)
-        else {
+        } else if (shownT.length >= 3 || paneH < 30) {
+          yl = tickLabels(yt, unit, { fits: room(PAD_L - 8) });
+          const lab = new Map(yt.map((t, k) => [t, yl!.labels[k]]));
+          // (labels closer than a text line are left out: in a pane 20 px high they printed over each other)
+          let last = -Infinity; for (const t of [...shownT].sort((a, b) => toPy(a) - toPy(b))) { const ty = toPy(t); if (ty - last < 12) continue; last = ty; g.fillText(lab.get(t)!, PAD_L - 6, ty); }
+        } else {
           // too short for 3 round ticks: label the top, middle and bottom of the range
-          const ed = digitsFor(y0, y1, (y1 - y0) / 2);
-          g.textBaseline = 'top'; g.fillText(eng(y1, unit, ed), PAD_L - 6, top + 1);
-          g.textBaseline = 'middle'; g.fillText(eng((y0 + y1) / 2, unit, ed), PAD_L - 6, top + paneH / 2);
-          g.textBaseline = 'bottom'; g.fillText(eng(y0, unit, ed), PAD_L - 6, top + paneH - 1);
+          yl = tickLabels([y0, (y0 + y1) / 2, y1], unit, { fits: room(PAD_L - 8) });
+          g.textBaseline = 'top'; g.fillText(yl.labels[2], PAD_L - 6, top + 1);
+          g.textBaseline = 'middle'; g.fillText(yl.labels[1], PAD_L - 6, top + paneH / 2);
+          g.textBaseline = 'bottom'; g.fillText(yl.labels[0], PAD_L - 6, top + paneH - 1);
           g.textBaseline = 'middle';
         }
+        if (yl?.base) bases.push({ text: yl.base + ' +', x: PAD_L + 5, y: top + 9, align: 'left' });
+        yInfo.push(yl ?? { labels: [], base: null, baseValue: 0 });
         // right-hand axis (series2): its own range, labels at the right edge in its unit
         if (s2.length) {
           const u2 = s2[0].unit ?? '';
           let zt = niceTicks(z0, z1, Math.max(2, Math.floor(paneH / 36)));
           const in2 = (t: number) => { const py = toPy2(t); return py > top + 4 && py < top + paneH - 4; };
           for (let m = 3; zt.filter(in2).length < 3 && m <= 12; m++) zt = niceTicks(z0, z1, m);
-          const zd = tickDigits(zt);
+          const zl = tickLabels(zt, u2, { fits: room(PAD_L - 8) }), zlab = new Map(zt.map((t, k) => [t, zl.labels[k]]));
           g.textAlign = 'left'; g.fillStyle = seriesColor(el, s2[0], p.series.length + pi * 3);
-          { let last = -Infinity; for (const t of zt.filter(in2).sort((a, b) => toPy2(a) - toPy2(b))) { const ty = toPy2(t); if (ty - last < 12) continue; last = ty; g.fillText(eng(t, u2, zd), PAD_L + plotW + 6, ty); } }
+          { let last = -Infinity; for (const t of zt.filter(in2).sort((a, b) => toPy2(a) - toPy2(b))) { const ty = toPy2(t); if (ty - last < 12) continue; last = ty; g.fillText(zlab.get(t)!, PAD_L + plotW + 6, ty); } }
+          if (zl.base) bases.push({ text: zl.base + ' +', x: PAD_L + plotW - 5, y: top + 9, align: 'right' });
+          yInfo[yInfo.length - 1].right = zl;
         }
         // series
         if (glc) return;
@@ -535,6 +541,14 @@ export function WaveView(props: WaveViewProps) {
       });
       // (the panes do not overlap: their traces go in over every pane's grid at once)
       if (glc) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(glc, 0, 0); g.restore(); }
+      // an axis offset ("15.0579 V +"): in the pane's top corner over the traces, on the plot's background
+      g.font = '600 10px Barlow, sans-serif';
+      for (const b of bases) {
+        const w = g.measureText(b.text).width, x0 = b.align === 'left' ? b.x : b.x - w;
+        g.fillStyle = cBg; g.globalAlpha = 0.85; g.fillRect(x0 - 3, b.y - 7, w + 6, 14); g.globalAlpha = 1;
+        g.fillStyle = cText; g.textAlign = b.align; g.fillText(b.text, b.x, b.y);
+      }
+      g.font = '500 10px Barlow, sans-serif';
       // x labels
       g.fillStyle = cMuted; g.textAlign = 'center'; g.textBaseline = 'middle';
       const by = size.h - PAD_B / 2;
@@ -543,9 +557,15 @@ export function WaveView(props: WaveViewProps) {
       const xd = xLog ? 3 : tickDigits(xt.map(t => t + off));
       const nowLabel = live && n > 0 && Math.abs(vx[1] - fullX[1]) <= (vx[1] - vx[0]) * 1e-3 ? eng(fullX[1] + off, xUnit, Math.max(4, xd + 1)) : '';
       const nowLeft = nowLabel ? PAD_L + plotW - g.measureText(nowLabel).width : Infinity;
-      for (const t of xt) {
+      // (a log axis has decades, always distinct; a linear one may need an offset, written at the left under the y labels)
+      const xl: AxisLabels = xLog ? { labels: xt.map(t => eng(t + off, xUnit, 3)), base: null, baseValue: 0 } : tickLabels(xt.map(t => t + off), xUnit, { fits: room(100) });
+      if (xl.base) { const bt = xl.base + ' +'; g.fillStyle = cText; g.textAlign = 'left'; g.fillText(bt, 4, by); lastRight = 4 + g.measureText(bt).width; g.textAlign = 'center'; g.fillStyle = cMuted; }
+      // (the labels as drawn, for the checks: tools/qa/axis-digits-exe.mjs)
+      c.dataset.yticks = JSON.stringify(yInfo.map(q => ({ base: q.base, labels: q.labels, ...(q.right ? { right: { base: q.right.base, labels: q.right.labels } } : {}) })));
+      c.dataset.xticks = JSON.stringify({ base: xl.base, labels: xl.labels });
+      for (const [xi, t] of xt.entries()) {
         const px = toPx(t);
-        const label = eng(t + off, xUnit, xd);
+        const label = xl.labels[xi];
         const w = g.measureText(label).width;
         const lx = Math.min(Math.max(px, PAD_L + w / 2), PAD_L + plotW - w / 2);
         if (lx - w / 2 < lastRight + 8 || lx + w / 2 > nowLeft - 8) continue;
@@ -752,7 +772,7 @@ export function WaveView(props: WaveViewProps) {
     if (!s.ref || !isFinite(v)) return '';
     const target = s.refOf ?? s.name.replace(REF_PREFIX, ''), base = allSeries.find(o => !o.s.ref && target === o.s.name);
     const b = base ? interpAt(x, base.s.values, at) : NaN;
-    return isFinite(b) ? `  Δ ${b - v >= 0 ? '+' : '−'}${eng(Math.abs(b - v), s.unit, 3)}` : '';
+    return isFinite(b) ? `  Δ ${b - v >= 0 ? '+' : '−'}${readVal(Math.abs(b - v), s.unit, 3)}` : '';
   };
   const showRead = readout && cur;
   return (
@@ -787,7 +807,7 @@ export function WaveView(props: WaveViewProps) {
             <div class={'wave-tip' + (flip ? ' flip' : '') + (fit.compact ? ' compact' : '')} style={{ left: `${flip ? hov[0] - 12 : hov[0] + 12}px`, top: `${fit.top}px` }} aria-hidden="true">
               <div class="wt-x">{eng(tx + off, xUnit, hd)}</div>
               {rows.map(({ s, ci, v }) => (
-                <div key={s.name + ci} class={'wt-row' + (near!.hot === s.name ? ' hot' : '')}><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}{refDelta(s, v, tx)}</b></div>
+                <div key={s.name + ci} class={'wt-row' + (near!.hot === s.name ? ' hot' : '')}><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? readVal(v, s.unit, 4) : '–'}{refDelta(s, v, tx)}</b></div>
               ))}
               {fit.note === 'full' && <div class="wt-more">The {near.rows.length} nearest of {near.of} in this pane. The signal list has the rest.</div>}
               {fit.note === 'short' && <div class="wt-more short">{hidden} more in the signal list</div>}
@@ -803,7 +823,7 @@ export function WaveView(props: WaveViewProps) {
               <div class="wt-x">{eng(ph + off, xUnit, rd)}</div>
               {allSeries.slice(0, fit.rows).map(({ s, ci }) => {
                 const v = interpAt(x, s.values, ph);
-                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}{refDelta(s, v, ph)}</b></div>;
+                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? readVal(v, s.unit, 4) : '–'}{refDelta(s, v, ph)}</b></div>;
               })}
               {fit.note === 'full' && <div class="wt-more">{allSeries.length - TIP_ROWS} more: the signal list and the cursor table have them.</div>}
               {fit.note === 'short' && <div class="wt-more short">{allSeries.length - fit.rows} more in the signal list</div>}
@@ -842,7 +862,7 @@ export function WaveView(props: WaveViewProps) {
               {xUnit === 's' && <tr><td>1/Δ</td><td /><td /><td>{eng(1 / Math.abs(cur[1] - cur[0] || 1e-30), 'Hz')}</td></tr>}
               {allSeries.map(({ s, ci }) => {
                 const a = interpAt(x, s.values, cur[0]), b = interpAt(x, s.values, cur[1]);
-                return <tr key={s.name + ci}><td><i class="sw" style={{ background: cssColour(s, ci) }} />{shown(s)}</td><td>{eng(a, s.unit)}</td><td>{eng(b, s.unit)}</td><td>{eng(b - a, s.unit)}</td></tr>;
+                return <tr key={s.name + ci}><td><i class="sw" style={{ background: cssColour(s, ci) }} />{shown(s)}</td><td>{readVal(a, s.unit, 3)}</td><td>{readVal(b, s.unit, 3)}</td><td>{readVal(b - a, s.unit, 3)}</td></tr>;
               })}
             </tbody>
           </table>

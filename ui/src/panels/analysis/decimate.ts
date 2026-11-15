@@ -162,8 +162,17 @@ export function niceTicks(lo: number, hi: number, maxTicks: number): number[] {
   const mag = Math.pow(10, Math.floor(Math.log10(raw)));
   const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) ?? 10 * mag;
   const out: number[] = [];
-  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
-  return out;
+  // each tick is its index times the step (no running sum, which drifted and stopped moving once the step was below the
+  // value's last bit: 15 V zoomed to a few femtovolts), at most a few more than asked for
+  // (a counted loop: past 2^53 steps from zero k0 + 1 is k0 again)
+  const k0 = Math.ceil(lo / step);
+  for (let i = 0; i <= maxTicks * 3 + 2; i++) {
+    const v = (k0 + i) * step;
+    if (v > hi + step * 1e-9) break;
+    if (out.length && v <= out[out.length - 1]) continue;
+    out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+  }
+  return out.length ? out : [lo];
 }
 
 export function logTicks(lo: number, hi: number): number[] {

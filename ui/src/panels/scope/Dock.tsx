@@ -10,6 +10,8 @@ import { badgeDiags } from '@/shell/CanvasSlot';
 import { LogicAnalyzer, logicView, logicCursors, logicZoomIn, logicZoomOut, logicFit, logicToggleCursors, logicHasData } from '@/logic';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
+import { readout as readVal } from '@/shell/readDigits';
+import { DigitsControl } from '@/shell/DigitsControl';
 import { WaveView } from '@/panels/analysis/WaveView';
 import { ScrubTrack } from '@/panels/analysis/ScrubTrack';
 import { FftPanel } from './FftPanel';
@@ -263,7 +265,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
         <span class="sp-name" title={active ? 'New probes go to this scope' : 'Click to send new probes to this scope'}>{paneGroup(i) ? <>Scope {i + 1} · <b>{paneGroup(i)}</b></> : <>Scope {i + 1}</>}</span>
         <div class="sp-legend">
           {data.series.map(t => (
-            <TraceChip key={t.name} label={t.shown ?? t.name} color={t.color} off={o.hidden.includes(t.name)} value={eng(floored(lastFinite(t.values), t.unit), t.unit)}
+            <TraceChip key={t.name} label={t.shown ?? t.name} color={t.color} off={o.hidden.includes(t.name)} value={readVal(floored(lastFinite(t.values), t.unit), t.unit, 3)}
               title={`${t.shown ?? t.name}${t.shown && t.shown !== t.name ? ` (automatic name ${t.name})` : ''}: click to hide or show, double-click to name it, right-click for options (remove, move, colour), drag onto another scope to move it`} removeTitle={`Remove ${t.shown ?? t.name} from the scope`}
               onRename={e => renameProbeInline(((e.target as Node).ownerDocument ?? document).body, e.clientX, e.clientY, t.name)}
               drag={{ type: 'application/x-bs-trace', data: t.name }}
@@ -305,7 +307,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
           <table class="scope-stats">
             <thead><tr><th /><th>Max</th><th>Min</th><th>Avg</th><th>RMS</th><th>P-P</th><th>Freq</th><th>Duty</th></tr></thead>
             <tbody>{visible.map(t => { const s = statsOf(t); return (
-              <tr key={t.name}><td><i style={{ background: t.color }} />{t.shown ?? t.name}</td><td>{eng(s.max, t.unit)}</td><td>{eng(s.min, t.unit)}</td><td>{eng(s.avg, t.unit)}</td><td>{eng(s.rms, t.unit)}</td><td>{eng(s.pp, t.unit)}</td><td>{isFinite(s.freq) ? eng(s.freq, 'Hz') : '–'}</td><td>{isFinite(s.duty) ? (s.duty * 100).toFixed(1) + ' %' : '–'}</td></tr>
+              <tr key={t.name}><td><i style={{ background: t.color }} />{t.shown ?? t.name}</td><td>{readVal(s.max, t.unit, 3)}</td><td>{readVal(s.min, t.unit, 3)}</td><td>{readVal(s.avg, t.unit, 3)}</td><td>{readVal(s.rms, t.unit, 3)}</td><td>{readVal(s.pp, t.unit, 3)}</td><td>{isFinite(s.freq) ? eng(s.freq, 'Hz') : '–'}</td><td>{isFinite(s.duty) ? (s.duty * 100).toFixed(1) + ' %' : '–'}</td></tr>
             ); })}</tbody>
           </table>
         )}
@@ -361,6 +363,7 @@ function PopScopes({ id }: { id: number }) {
           <button class="tb" title="Zoom out" aria-label="Zoom out" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
           <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
           <button class="tb" title="Fit" aria-label="Fit" onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
+          <DigitsControl />
           <button class={'tb' + (scopeLink.value ? ' on' : '')} title={scopeLink.value ? 'Time axes linked: zoom and pan move every scope together (click to zoom each on its own)' : 'Time axes separate (click to link: zoom and pan move every scope together)'} aria-label="Link scope time axes" aria-pressed={scopeLink.value} onClick={() => { scopeLink.value = !scopeLink.value; }}><Icon name="link" /></button>
           <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="erase" size={14} />Clear history</button>
           <button class="tb wide-tb" title="Put these scopes back in the main window and close this window" aria-label="Dock back" onClick={() => dockBack(id)}><Icon name="dockin" size={14} />Dock back</button>
@@ -414,6 +417,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
             <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} disabled={!hasData} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
             {tab === 'scope' && <button class={'tb wide-tb keep-label' + (fitViewOn() ? ' on' : '')} title="Paused and zoomed in time: fit the vertical axis to the voltages and currents in view, as the Analysis plot does. Off keeps the axis of the whole record." aria-label="Fit Y to view" aria-pressed={fitViewOn()} onClick={() => setFitView(!fitViewOn())}>Fit Y</button>}
             <button class="tb" title="Fit" aria-label="Fit" disabled={!hasData} onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
+            <DigitsControl />
           <button class={'tb' + (scopeLink.value ? ' on' : '')} title={scopeLink.value ? 'Time axes linked: zoom and pan move every scope together (click to zoom each on its own)' : 'Time axes separate (click to link: zoom and pan move every scope together)'} aria-label="Link scope time axes" aria-pressed={scopeLink.value} onClick={() => { scopeLink.value = !scopeLink.value; }}><Icon name="link" /></button>
             {tab === 'scope' && <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="erase" size={14} />Clear history</button>}
           </div>
