@@ -2,5 +2,7 @@
 import type { Mod } from './index';
 import * as loadsw from './loadsw';
 import * as power2 from './power2';
+import * as tcouple from './tcouple';
+import * as mech from './mech';
 
-export const MODS: Mod[] = [loadsw, power2];
+export const MODS: Mod[] = [loadsw, power2, tcouple, mech];

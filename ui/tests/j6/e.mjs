@@ -176,3 +176,57 @@ test('offline buck: the switch passes clamp(0.2 e + C, 0, ilim / 2) within its h
   assert.ok(Math.abs(vbp - 5.85 * 100 / 101) < 1e-3, `BP ${vbp} V above S, closed form ${5.85 * 100 / 101} V`);
   assert.ok(Math.abs(j.frame.extra.U1.i_sw - 0.125) < 1e-4, `i_sw ${j.frame.extra.U1.i_sw} A`);
 });
+
+test('tcouple K / J / T / E / N: the ITS-90 EMF behind r, t_hot set while running in place, as the WASM engine', { skip: noWasm }, () => {
+  // NIST ITS-90 tables: type K 8.138 mV at 200 degC and 1.000 mV at 25 degC (open circuit through 1 MOhm)
+  const table = { K: [200, 25, 8.138e-3 - 1.000e-3], J: [200, 25, 10.779e-3 - 1.277e-3], T: [-100, 25, -3.379e-3 - 0.992e-3], E: [-50, 25, -2.787e-3 - 1.495e-3], N: [900, 25, 32.371e-3 - 0.650e-3] };
+  for (const [v, [th, tc, emf]] of Object.entries(table)) {
+    const d = circ('tc', 1e-5, [['TC1', 'tcouple', ['P', '0'], { t_hot: th, t_cold: tc, r: 10 }, { variant: v }], ['RL', 'res', ['P', '0'], { r: 1e6 }]]);
+    const j = jsRun(d, 1e-4, ['P']), w = wasmRun(d, 1e-4, ['P']);
+    assertClose(j.rows, w.rows, ['P'], 1e-15);
+    const vp = at(j.rows, 5e-5);
+    // the tables give 1 uV; N's 900 degC entry is checked to 10 uV
+    assert.ok(Math.abs(vp - emf * 1e6 / (1e6 + 10)) < (v === 'N' ? 1e-5 : 2e-6), `${v}: ${vp} V, NIST table ${emf} V`);
+    assert.equal(j.frame.extra.TC1.emf, w.frame.extra.TC1.emf);
+  }
+  const d = circ('tc', 1e-5, [['TC1', 'tcouple', ['P', '0'], { t_hot: 200, t_cold: 25 }, { variant: 'K' }], ['RL', 'res', ['P', '0'], { r: 1e3 }]]);
+  const { j, w } = withSet(d, ['P'], 1e-3, ['TC1', 't_hot', 400], 3e-3);
+  assert.ok(Math.abs(j[j.length - 1][1] - w[w.length - 1][1]) < 1e-15, `JS ${j[j.length - 1][1]} V, WASM ${w[w.length - 1][1]} V`);
+  assert.ok(Math.abs(j[j.length - 1][1] - (16.397e-3 - 1.000e-3) * 1000 / 1010) < 2e-6, `${j[j.length - 1][1]} V after t_hot = 400 degC`);
+});
+
+test('encoder 3pin at 60 rpm, 20 ppr: A and B in quadrature, 50 ms per cycle, the edges and the angle as the WASM engine', { skip: noWasm }, () => {
+  const d = circ('enc', 1e-5, [
+    ['V1', 'vdc', ['V5', '0'], { v: 5 }], ['SW1', 'encoder', ['A', '0', 'B'], { ppr: 20, rpm: 60 }, { variant: '3pin' }],
+    ['RA', 'res', ['V5', 'A'], { r: 10e3 }], ['RB', 'res', ['V5', 'B'], { r: 10e3 }],
+  ]);
+  const stop = 0.12;
+  const j = jsRun(d, stop, ['A', 'B']), w = wasmRun(d, stop, ['A', 'B']);
+  assertClose(j.rows, w.rows, ['A', 'B'], 1e-6);
+  const fa = falling(j.rows, 2.5, 1), fb = falling(j.rows, 2.5, 2), fw = falling(w.rows, 2.5, 1);
+  assert.equal(fa.length, fw.length);
+  for (let k = 0; k < fa.length; k++) assert.ok(Math.abs(fa[k] - fw[k]) < 1e-12, `A edge ${fa[k]} s, WASM ${fw[k]} s`);
+  // 20 cycles per second: A closes at the quarter phase of each 50 ms cycle, B a quarter cycle (12.5 ms) later
+  for (let k = 1; k < fa.length; k++) assert.ok(Math.abs(fa[k] - fa[k - 1] - 0.05) < 2e-6, `A period ${fa[k] - fa[k - 1]} s`);
+  assert.ok(Math.abs(fb[0] - fa[0] - 0.0125) < 2e-6, `B lags A by ${fb[0] - fa[0]} s`);
+  // the shaft turns 360 deg/s from 0: the angle readout at each engine's last accepted time
+  for (const f of [j.frame, w.frame]) assert.ok(Math.abs(f.extra.SW1.angle - 360 * f.t) < 1e-6, `angle ${f.extra.SW1.angle} at ${f.t} s`);
+});
+
+test('solenoid: 12 V applied pulls in (the current dip as L rises), drops out when released, as the WASM engine', { skip: noWasm }, () => {
+  const d = circ('sol', 1e-5, [
+    ['V1', 'vpulse', ['P', '0'], { v1: 0, v2: 12, delay: 1e-3, rise: 1e-6, fall: 1e-6, width: 40e-3, period: 1 }],
+    ['L1', 'solenoid', ['P', 'N'], {}], ['RS', 'res', ['N', '0'], { r: 0.1 }],
+  ]);
+  const j = jsRun(d, 80e-3, ['N']), w = wasmRun(d, 80e-3, ['N']);
+  assertClose(j.rows, w.rows, ['N'], 1e-6);
+  // steady state 12 V / 24.1 ohm through the 0.1 ohm sense resistor
+  assert.ok(Math.abs(at(j.rows, 40e-3) - 12 / 24.1 * 0.1) < 1e-5, `held current ${at(j.rows, 40e-3) / 0.1} A`);
+  // the pull-in: the current falls while the armature moves in (the motional EMF i dL/dt), then rises again to its end
+  const r = j.rows.filter(x => x[0] > 1e-3 && x[0] < 40e-3);
+  const k = r.findIndex((x, q) => q > 0 && x[1] < r[q - 1][1] - 1e-6);
+  const lo = Math.min(...r.slice(k).map(x => x[1]));
+  assert.ok(k > 0 && lo < r[k][1] - 1e-3, `the dip from ${r[k]?.[1] / 0.1} A at ${r[k]?.[0]} s down to ${lo / 0.1} A`);
+  assert.equal(j.frame.extra.L1.state, w.frame.extra.L1.state);
+  assert.equal(j.frame.extra.L1.state, 0);
+});
