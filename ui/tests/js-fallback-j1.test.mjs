@@ -141,3 +141,57 @@ test('relay spst_no: a rated 5 V coil step closes NO t_op = 5 ms later (the L/R 
   // closed: 12 V across ron 50 mOhm and 100 ohm
   assert.ok(Math.abs(at(j, 8e-3) - 12 * 100 / 100.05) < 1e-6, `${at(j, 8e-3)}`);
 });
+
+/** a part whose pins sit on a row of points, each joined to the net named in `nets` by a label ('' leaves it open) */
+function rowPart(id, type, x0, y, nets, p = {}, extra = {}) {
+  const pins = nets.map((_, k) => [x0 + 2 * k, y]);
+  return { part: P(id, type, pins, p, extra), labels: nets.flatMap((n, k) => (n ? [[n, pins[k]]] : [])) };
+}
+/** a two-pin part from net a to net b, at its own two points */
+function two(id, type, y, a, b, p = {}, extra = {}) {
+  const pins = [[100, y], [100, y + 4]];
+  return { part: P(id, type, pins, p, extra), labels: [[a, pins[0]], [b, pins[1]]].filter(l => l[0] !== '0') };
+}
+/** a circuit of rowPart / two pieces; net '0' is ground (a gnd part on each of its points) */
+function netDoc(name, dt, pieces, gndPts = []) {
+  const parts = pieces.map(x => x.part), labels = pieces.flatMap(x => x.labels);
+  pieces.forEach(x => { if (x.part.pins.length === 2 && !x.labels.some(l => l[1] === x.part.pins[1])) parts.push(P(`G${parts.length}`, 'gnd', [x.part.pins[1]])); });
+  gndPts.forEach((pt, k) => parts.push(P(`GX${k}`, 'gnd', [pt])));
+  return doc(name, dt, parts, [], labels);
+}
+
+test('logic 74HC123: a rising B fires a pulse of the 20 ohm discharge to 0.5 % Vcc and the RC charge to 0.362 Vcc, as the WASM engine', { skip: noWasm }, () => {
+  const u = rowPart('U1', 'logic', 0, 0, ['', 'TRIG', 'VCC', 'NQ', '', '', '', '', '', '', '', '', 'Q', 'CX', 'RX', 'VCC'], {}, { variant: '123' });
+  // 1nA, 2nA, 2B, 2nCLR and GND on ground
+  const gp = [0, 7, 8, 9, 10].map(k => u.part.pins[k]);
+  const d = netDoc('mono', 2e-7, [u, two('VDD', 'vdc', 10, 'VCC', '0', { v: 5 }), two('VT', 'vpulse', 20, 'TRIG', '0', { v1: 0, v2: 5, delay: 1e-4, rise: 1e-8, fall: 1e-8, width: 5e-5, period: 2e-3 }),
+    two('R1', 'res', 30, 'RX', 'VCC', { r: 1e4 }), two('C1', 'cap', 40, 'CX', 'RX', { c: 1e-7 }), two('RQ', 'res', 50, 'Q', '0', { r: 1e5 })], gp);
+  const stop = 1.2e-3, j = jsRun(d, stop, ['Q']), w = wasmRun(d, stop, ['Q']);
+  const fall = r => { const o = []; for (let i = 1; i < r.length; i++) if (r[i - 1][1] >= 2.5 && r[i][1] < 2.5) o.push(r[i - 1][0] + (r[i][0] - r[i - 1][0]) * (r[i - 1][1] - 2.5) / (r[i - 1][1] - r[i][1])); return o; };
+  const uj = rising(j, 2.5), uw = rising(w, 2.5), fj = fall(j), fw = fall(w);
+  assert.equal(uj.length, 1); assert.equal(fj.length, 1); assert.equal(uw.length, 1); assert.equal(fw.length, 1);
+  assert.ok(Math.abs(uj[0] - uw[0]) < 1e-9 && Math.abs(fj[0] - fw[0]) < 1e-9, `JS ${uj[0]} ${fj[0]} WASM ${uw[0]} ${fw[0]}`);
+  // the 20 ohm switch discharges C from Vcc to 0.5 % Vcc, then R charges it from there to 0.362 Vcc
+  const width = fj[0] - uj[0], rc = 1e4 * 1e-7, closed = 20 * 1e-7 * Math.log(1 / 0.005) + rc * Math.log((1 - 0.005) / (1 - 0.362));
+  // the closed form within 1 % (R's current during the discharge, the 9 ns delays and the input loading are left out)
+  assert.ok(Math.abs(width - closed) < 0.01 * closed, `width ${width} vs ${closed}`);
+});
+
+test('logic CD4017 at 10 V: each clock edge moves the one high output on, CO high for counts 0 to 4, the CD4000 delay scaled with the supply (100 ns x 5 / 10 V), as the WASM engine', { skip: noWasm }, () => {
+  // Q5, Q1, Q0, Q2, Q6, Q7, Q3, VSS, Q8, Q4, Q9, CO, CLK_INH, CLK, RST, VDD
+  const u = rowPart('U1', 'logic', 0, 0, ['', 'Q1', 'Q0', '', '', '', 'Q3', '', '', '', '', 'CO', '', 'CLK', '', 'VDD'], {}, { variant: '4017' });
+  const gp = [7, 12, 14].map(k => u.part.pins[k]);
+  const d = netDoc('cd4017', 1e-7, [u, two('VDD', 'vdc', 10, 'VDD', '0', { v: 10 }), two('VK', 'vpulse', 20, 'CLK', '0', { v1: 0, v2: 10, delay: 1e-5, rise: 1e-8, fall: 1e-8, width: 5e-6, period: 1e-5 }),
+    two('R1', 'res', 30, 'Q1', '0', { r: 1e5 }), two('R3', 'res', 40, 'Q3', '0', { r: 1e5 }), two('RC', 'res', 50, 'CO', '0', { r: 1e5 }), two('R0', 'res', 60, 'Q0', '0', { r: 1e5 })], gp);
+  const names = ['Q0', 'Q1', 'Q3', 'CO', 'CLK'], stop = 8e-5, j = jsRun(d, stop, names), w = wasmRun(d, stop, names);
+  for (let k = 1; k <= 4; k++) { const [dv, when] = worstAt(j, w, k, stop); assert.ok(dv < 1e-6, `${names[k - 1]} ${dv} V apart at ${when}`); }
+  // count 0 at the start, 1 after the first rising clock edge (10 us), 3 after the third
+  assert.ok(at(j, 9e-6, 1) > 9.9 && at(j, 9e-6, 2) < 0.1, 'count 0');
+  assert.ok(at(j, 1.4e-5, 2) > 9.9 && at(j, 1.4e-5, 1) < 0.1, 'count 1');
+  assert.ok(at(j, 3.4e-5, 3) > 9.9, 'count 3');
+  // CO: high for 0..4, low from the fifth edge (50 us) to the tenth
+  assert.ok(at(j, 4.9e-5, 4) > 9.9 && at(j, 5.4e-5, 4) < 0.1, 'carry');
+  // Q1 crosses 5 V tpd (50 ns) + half its 25 ns edge after the clock's own 5 V crossing at 10.005 us
+  const q1 = rising(j, 5, 2)[0];
+  assert.ok(Math.abs(q1 - (1.0005e-5 + 5e-8 + 1.25e-8)) < 2e-9, `Q1 at ${q1}`);
+});
