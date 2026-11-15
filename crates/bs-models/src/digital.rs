@@ -1691,15 +1691,33 @@ fn lower_lta(line: &str, k: usize, sc: &mut Scope) -> Result<String, String> {
                 }
             };
             let opt = |sc: &mut Scope, n: &str| -> Port { if unused(n) { Port::Null } else { reader(sc, n, &io) } };
+            // Reset takes precedence over set (LTwiki, "Undocumented LTspice": SRflop "The R (reset) input takes precedence
+            // over the S (set) input", Dflop "CLR takes precedence over PRE"), and Q-bar is always the inverse of Q. XSPICE's
+            // d_srlatch / d_dff give an UNKNOWN output while both are high (the dac_bridge then drives out_undef, half way),
+            // so the set the latch sees is `set AND NOT reset`, and the reset goes through a buffer of the same 1 ps so that the
+            // two change together.
+            let gate = |sc: &mut Scope, s: Port, r: Port| -> (Port, Port) {
+                let (Port::In(sn), Port::In(rn)) = (&s, &r) else { return (s, r) };
+                if sn == "bsd_lo" || rn == "bsd_lo" {
+                    return (s, r);
+                }
+                let (gs, gr) = (sc.net(&format!("{name}_set")), sc.net(&format!("{name}_rst")));
+                let base = sanitize(&name);
+                sc.cells.push((k, Cell { name: format!("{name}_sg"), ports: vec![Port::Vec(vec![sn.clone(), format!("~{rn}")]), Port::Out(gs.clone())], model: format!("{base}_msg"), mtype: "d_and", params: vec![("rise_delay".into(), delay(0.0)), ("fall_delay".into(), delay(0.0))] }));
+                sc.cells.push((k, Cell { name: format!("{name}_rg"), ports: vec![Port::In(rn.clone()), Port::Out(gr.clone())], model: format!("{base}_mrg"), mtype: "d_buffer", params: vec![("rise_delay".into(), delay(0.0)), ("fall_delay".into(), delay(0.0))] }));
+                (Port::In(gs), Port::In(gr))
+            };
             let mut ports = if ty == "DFLOP" {
                 let d = lo(sc, &pins[0]);
                 let clk = lo(sc, &pins[2]);
                 let set = opt(sc, &pins[3]);
                 let rst = opt(sc, &pins[4]);
+                let (set, rst) = gate(sc, set, rst);
                 vec![d, clk, set, rst]
             } else {
                 let s_ = lo(sc, &pins[0]);
                 let r_ = lo(sc, &pins[1]);
+                let (s_, r_) = gate(sc, s_, r_);
                 sc.consts.insert("hi");
                 vec![s_, r_, Port::In("bsd_hi".into()), Port::Null, Port::Null]
             };
@@ -1708,11 +1726,16 @@ fn lower_lta(line: &str, k: usize, sc: &mut Scope) -> Result<String, String> {
             ports.push(qp);
             ports.push(qnp);
             let t = dly(&td);
-            let (mtype, params) = if ty == "DFLOP" {
+            let (mtype, mut params) = if ty == "DFLOP" {
                 ("d_dff", vec![("clk_delay".to_string(), t.clone()), ("set_delay".into(), t.clone()), ("reset_delay".into(), t), ("rise_delay".into(), "1e-12".into()), ("fall_delay".into(), "1e-12".into())])
             } else {
                 ("d_srlatch", vec![("sr_delay".to_string(), t.clone()), ("enable_delay".into(), t.clone()), ("set_delay".into(), t.clone()), ("reset_delay".into(), t), ("rise_delay".into(), "1e-12".into()), ("fall_delay".into(), "1e-12".into())])
             };
+            // the start-up state: LTwiki, "An ic value > Ref interprets to a high" (Ref 0.5 V unless given)
+            let refn = p("ref").and_then(|v| spice_num(&v)).unwrap_or(0.5);
+            if let Some(ic) = p("ic").and_then(|v| spice_num(&v)) {
+                params.push(("ic".into(), if ic > refn { "1".into() } else { "0".into() }));
+            }
             sc.cells.push((k, Cell { name: name.clone(), ports, model: mname, mtype, params }));
             Ok(format!("LTspice {ty}->{mtype}"))
         }

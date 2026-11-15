@@ -5243,20 +5243,43 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
     }
 }
 
-/// LTspice OTA A-device (`A in1p in1n in2p in2n nc rail iout gnd OTA G= Iout= Vhigh= Vlow= Rout= Cout=
-/// Rclamp= linear Ref= ...`, pin order from the SIMetrix LTspice-device reference). Measured against LTspice 26 (batch
-/// `.op` of single devices, 1 November 2026), not documented:
-/// - the current INTO the output node is `-Iout*tanh(G*x/Iout)` (`-G*x` when `linear` or no Iout) with
-///   `x = (V(in1p,in1n) - Ref) * V(in2p,in2n)`; a positive differential input pulls the output DOWN (the converter had the
-///   opposite sign, so every converted OTA loop had positive feedback: LTC2066, the LT OTA LDOs);
-/// - the second pair is a multiplier on the gain, applied only when its two nodes differ (`A4 gnd N012 N013 gnd ...`
-///   of the LT3020 gates the amplifier with N013); when both are one node the factor is 1;
-/// - the output is clamped to `Vlow..Vhigh` (defaults 0 and 2 V, measured against the `gnd` pin) through `Rclamp` (default 1 Ohm),
-///   i.e. a conductance of `1/Rclamp` for the excess;
-/// - Rout / Cout go to the `gnd` pin. Noise parameters (en, enk, in, ink) are dropped.
+/// LTspice OTA A-device (`A in1- in1+ in2+ in2- nc rail iout gnd OTA G= Iout= Isrc= Isink= asym linear Ref= Ioffset= PowerUp=
+/// Vhigh= Vlow= Rclamp= Epsilon= Rout= Cout= ...`). The equations are the ones LTwiki's "Undocumented LTspice" page gives for
+/// the OTA (the LTspice help lists the same parameters and defaults: Iout 10 uA, Isink -Iout, Vhigh 2 V, Vlow 0 V, Rclamp 1 Ohm,
+/// Epsilon 0 V, Rout infinite), and they agree with the single-device runs of LTspice 26 made on 1 and 6 November 2026 (sign,
+/// multiplier, default clamp, asym limits):
+/// - `Vdiff = (Ref - V(1,2)) * V(3,4)` (the second pair only when its two nodes differ, else the factor is 1), `Iraw = G * Vdiff`;
+/// - Isrc (or Isource, default Iout) is the sourcing limit, Isink (a negative number, default -Iout) the sinking limit;
+/// - no flag: `Io = Isat * tanh(Iraw / Isat) + Idc` with `Isat = (Isink - Isrc) / 2`, `Idc = (Isink + Isrc) / 2`, so the current
+///   stays between Isink and Isrc and is Idc (not 0) at zero input when the limits differ;
+/// - `asym`: `Io = Vdiff > 0 ? Isrc * tanh(Iraw / Isrc) : Isink * tanh(Iraw / Isink)`;
+/// - `linear`: `Io = Iraw` (no limit);
+/// - then `+ Ioffset`, and everything times `buf(PowerUp)` (PowerUp below 0.5 turns the output current off);
+/// - Io is the current INTO the output node (pin 7): a positive V(1,2) pulls the output down;
+/// - the output is held to `Vlow..Vhigh` (measured against pin 8) through Rclamp: `(V - Vhigh) / Rclamp` leaves above Vhigh,
+///   `(Vlow - V) / Rclamp` enters below Vlow. Epsilon (the range over which Rclamp is switched in gradually) has no documented
+///   shape: the clamp stays the Epsilon = 0 one, and the note says so;
+/// - Rout / Cout go to pin 8. Noise parameters (en, enk, in, ink, incm, incmk) and EAclk (steady-state detection) do not act on a
+///   DC, AC or transient run and are dropped.
 /// An OTA's `Rout={Ro}` / `Cout={Cout}` loses its braces on the way in: the element's value needs them back (AD8310, MCP601_AB: "unknown parameter (cout)").
 fn ota_value(v: &str) -> String {
     if spice_num(v).is_some() { v.to_string() } else { format!("{{{v}}}") }
+}
+
+/// LTspice's `buf(x)` of an OTA PowerUp expression as an ngspice expression: 1 when x > 0.5, else 0. A leading `!` is LTspice's
+/// boolean NOT (`!x` = 1 when x <= 0.5), which is not ngspice's `!` (true for any nonzero x), so it is written out.
+fn ota_powerup(v: &str) -> String {
+    let t = strip_braces(v.trim());
+    match t.strip_prefix('!') {
+        Some(x) => format!("(({}) > 0.5 ? 0 : 1)", x.trim()),
+        None => format!("(({t}) > 0.5 ? 1 : 0)"),
+    }
+}
+
+/// A constant OTA parameter as a number (a literal or a `.param` the subcircuit defines).
+fn ota_num(cx: &Ctx, x: &str) -> Option<f64> {
+    let x = x.trim();
+    spice_num(x).or_else(|| eval_const(x, &cx.env).ok())
 }
 
 fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
@@ -5270,12 +5293,13 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
     let mut rout: Option<String> = None;
     let mut cout: Option<String> = None;
     let mut linear = false;
-    // `asym isource= isink=`: different output current limits for the two directions (measured in LTspice 26: isource limits the
-    // current into the output node, |isink| the current out of it, each as Ilim*tanh(G*x/Ilim))
     let mut asym = false;
-    let (mut isource, mut isink): (Option<String>, Option<String>) = (None, None);
+    let (mut isrc, mut isink): (Option<String>, Option<String>) = (None, None);
     let mut reftxt: Option<String> = None;
     let mut rclamp: Option<String> = None;
+    let mut ioffset: Option<String> = None;
+    let mut powerup: Option<String> = None;
+    let mut epsilon: Option<String> = None;
     let mut gtxt = "0".to_string();
     for tok in &t[10..] {
         let low = tok.to_ascii_lowercase();
@@ -5292,15 +5316,19 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
         match key.to_ascii_lowercase().as_str() {
             "g" => {
                 gtxt = v.clone();
-                g = spice_num(&v).or_else(|| eval_const(&v, &cx.env).ok()).unwrap_or(1.0);
+                g = ota_num(cx, &v).unwrap_or(1.0);
             }
             "iout" => iout = Some(v),
-            "isource" => isource = Some(v),
+            // `Isrc` and `Isource` are one parameter (the UC3842 / UC3843 / LT3843 error amplifiers write Isrc)
+            "isrc" | "isource" => isrc = Some(v),
             "isink" => isink = Some(v),
-            // the differential input at which the output current is zero (LT1117 `Ref=1.259`: the 1.25 V reference of the
-            // regulator; LT1490 `ref=-30m`: an input offset)
+            // the differential input at which Iraw is zero (LT1117 `Ref=1.259`: the 1.25 V reference of the regulator;
+            // LT1490 `ref=-30m`: an input offset)
             "ref" => reftxt = Some(v),
             "rclamp" => rclamp = Some(v),
+            "ioffset" => ioffset = Some(v),
+            "powerup" => powerup = Some(v),
+            "epsilon" => epsilon = Some(v),
             "vhigh" => vh = Some(v),
             "vlow" => vl = Some(v),
             "rout" => rout = Some(v),
@@ -5308,35 +5336,63 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
             _ => {}
         }
     }
-    let noise_only = (p1 == n1 && p2 == n2) || g == 0.0;
     cx.rule("LTspice OTA->B-source (approximate)");
-    if noise_only {
-        // inputs shorted / G=0: only a noise generator; DC/AC/transient unaffected
+    // the limits: Iout defaults to 10 uA, Isrc to Iout, Isink to -Iout
+    let iout_t = iout.clone().unwrap_or_else(|| "10u".to_string());
+    let src_t = isrc.clone().unwrap_or_else(|| iout_t.clone());
+    let snk_t = isink.clone().unwrap_or_else(|| match ota_num(cx, &iout_t) {
+        Some(v) => format!("{:e}", -v),
+        None => format!("-({iout_t})"),
+    });
+    let (src_n, snk_n) = (ota_num(cx, &src_t), ota_num(cx, &snk_t));
+    // Idc = (Isink + Isrc) / 2 is a current at zero input when the two limits differ (no flag only)
+    let idc_flows = !linear && !asym && !matches!((src_n, snk_n), (Some(a), Some(b)) if a + b == 0.0);
+    // an output tied to its own reference (the noise generators `A3 0 1 0 0 0 0 0 0 OTA in=2p`), or no input, no offset and
+    // no Idc: only noise, nothing that acts on DC, AC or a transient
+    let no_input = g == 0.0 || (p1 == n1 && reftxt.is_none());
+    if out.eq_ignore_ascii_case(gnd) || (no_input && ioffset.is_none() && !idc_flows) {
         if let Some(r) = &rout {
-            cx.emit(k, format!("R{name}_out {out} {gnd} {}", ota_value(r)));
+            if !out.eq_ignore_ascii_case(gnd) {
+                cx.emit(k, format!("R{name}_out {out} {gnd} {}", ota_value(r)));
+            }
         }
         cx.emit(k, format!("* noise-only OTA dropped: {}", super::parse::shorten(line, 100)));
         return;
     }
-    // x = (V(in1) - Ref) * V(in2)  (the second pair only when its nodes differ)
+    // Vdiff = (Ref - V(in1)) * V(in2)  (the second pair only when its nodes differ)
     let mut vd = match &reftxt {
-        Some(r) => format!("(V({p1},{n1})-({r}))"),
-        None => format!("V({p1},{n1})"),
+        Some(r) => format!("(({r})-V({p1},{n1}))"),
+        None => format!("(-V({p1},{n1}))"),
     };
     if p2 != n2 {
         vd = format!("({vd}*V({p2},{n2}))");
     }
-    let core = match (&iout, linear) {
-        _ if asym && !linear && isource.is_some() && isink.is_some() => {
-            let (src, snk) = (isource.clone().unwrap(), isink.clone().unwrap());
-            let a = format!("(({gtxt})*{vd})");
-            format!("(({a}) > 0 ? abs({snk})*tanh({a}/abs({snk})) : ({src})*tanh({a}/({src})))")
+    let iraw = format!("(({gtxt})*{vd})");
+    let (src, snk) = (format!("({src_t})"), format!("({snk_t})"));
+    let mut io = if linear {
+        iraw.clone()
+    } else if asym {
+        format!("({vd} > 0 ? {src}*tanh({iraw}/{src}) : {snk}*tanh({iraw}/{snk}))")
+    } else {
+        // Isat = (Isink - Isrc) / 2, Idc = (Isink + Isrc) / 2, written as numbers when they are
+        match (src_n, snk_n) {
+            (Some(a), Some(b)) => {
+                let (isat, idc) = ((b - a) / 2.0, (b + a) / 2.0);
+                let core = if isat == 0.0 { "0".to_string() } else { format!("({isat:e})*tanh({iraw}/({isat:e}))") };
+                if idc == 0.0 { format!("({core})") } else { format!("({core}+({idc:e}))") }
+            }
+            _ => {
+                let isat = format!("(({snk}-{src})/2)");
+                format!("({isat}*tanh({iraw}/{isat})+({snk}+{src})/2)")
+            }
         }
-        (Some(i), false) => format!("({i})*tanh(({gtxt})*{vd}/({i}))"),
-        _ => format!("({gtxt})*{vd}"),
     };
-    // the current into the output node is the negative of the transfer function
-    let mut expr = format!("-({core})");
+    if let Some(o) = &ioffset {
+        io = format!("({io}+({o}))");
+    }
+    if let Some(pu) = &powerup {
+        io = format!("({io}*{})", ota_powerup(pu));
+    }
     // excess current leaves through Rclamp (1 Ohm by default); LTspice clamps to 0..2 V when Vlow / Vhigh are not given
     let gcl = match &rclamp {
         Some(r) => format!("(1/({r}))"),
@@ -5344,7 +5400,7 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
     };
     let h = vh.clone().unwrap_or_else(|| "2".to_string());
     let l = vl.clone().unwrap_or_else(|| "0".to_string());
-    expr = format!("{expr}-{gcl}*max(V({out},{gnd})-({h}),0)");
+    let mut expr = format!("{io}-{gcl}*max(V({out},{gnd})-({h}),0)");
     expr = format!("{expr}+{gcl}*max(({l})-V({out},{gnd}),0)");
     cx.emit(k, format!("B{name} {gnd} {out} I={expr}"));
     if let Some(r) = &rout {
@@ -5353,7 +5409,12 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
     if let Some(c) = &cout {
         cx.emit(k, format!("C{name}_out {out} {gnd} {}", ota_value(c)));
     }
-    cx.note(k, format!("{name}: LTspice OTA converted to a behavioural transconductor. LTspice's exact OTA equations are undocumented, so this conversion is approximate."), line);
+    let eps = epsilon.as_deref().map(|e| ota_num(cx, e).map(|x| x != 0.0).unwrap_or(true)).unwrap_or(false);
+    if eps {
+        cx.note(k, format!("{name}: LTspice OTA converted to a behavioural transconductor with LTspice's current limits and Rclamp clamp. Epsilon (a gradual clamp) has no documented shape, so the clamp is the sharp one: approximate near Vhigh and Vlow only."), line);
+    } else {
+        cx.note(k, format!("{name}: LTspice OTA converted to a behavioural transconductor (LTspice's tanh current limits, Vhigh / Vlow clamp through Rclamp). Noise sources are not converted."), line);
+    }
 }
 
 /// LTspice SCHMITT and AND/OR/XOR/BUF/INV A-devices (pins in1..in5 (SCHMITT: inp inn nc nc nc), outn,
