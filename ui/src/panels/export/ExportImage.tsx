@@ -85,7 +85,7 @@ export function ExportImage() {
             {err ? <p class="badtxt">Preview failed: {err}</p> : previewUrl ? <img src={previewUrl} alt="Export preview" /> : <p class="muted">Rendering…</p>}
           </div>
         </div>
-        <div class="dlg-f"><span>SVG stays sharp at any size; PNG is for chat and slides.</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Cancel</button><button class="btn2" disabled={!!err} onClick={copy} title="PNG on the clipboard, at the resolution set for PNG">Copy PNG</button><button class="btn2 pri" disabled={!!err} onClick={save}>Export {fmt.toUpperCase()}</button></div>
+        <div class="dlg-f"><span>SVG stays sharp at any size. PNG is for chat and slides.</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Cancel</button><button class="btn2" disabled={!!err} onClick={copy} title="PNG on the clipboard, at the resolution set for PNG">Copy PNG</button><button class="btn2 pri" disabled={!!err} onClick={save}>Export {fmt.toUpperCase()}</button></div>
       </div>
     </div>
   );

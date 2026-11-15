@@ -17,7 +17,7 @@
       "required": true,
       "group": "Electrical",
       "range": [0, 1000],
-      "datasheet_hint": "Module: product table \"Input Voltage\"; IC: Recommended Operating Conditions, row \"Input Voltage\"."
+      "datasheet_hint": "Module: product table \"Input Voltage\". IC: Recommended Operating Conditions, row \"Input Voltage\"."
     },
     {
       "key": "vout",
@@ -28,7 +28,7 @@
       "required": true,
       "group": "Electrical",
       "range": [-1000, 1000],
-      "datasheet_hint": "Module: the set output (or the feedback divider formula, V_OUT = V_FB·(1 + R1/R2)); IC: \"Feedback Voltage\" row and your divider."
+      "datasheet_hint": "Module: the set output (or the feedback divider formula, V_OUT = V_FB·(1 + R1/R2)). IC: \"Feedback Voltage\" row and your divider."
     },
     {
       "key": "iout_max",
@@ -107,7 +107,7 @@
       "required": false,
       "group": "Electrical",
       "range": [0, 1],
-      "datasheet_hint": "Electrical Characteristics, row \"Soft-Start Time\"; sets the live model response time constant."
+      "datasheet_hint": "Electrical Characteristics, row \"Soft-Start Time\". Sets the live model response time constant."
     },
     {
       "key": "rdson_high",
@@ -151,7 +151,7 @@
       "required": false,
       "group": "Thermal",
       "range": [0.01, 500],
-      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC). For power packages use the tab / bottom value."
     },
     {
       "key": "tj_max",
@@ -174,7 +174,7 @@
       "group": "Thermal",
       "range": [0.001, 5000],
       "conditions": ["ta"],
-      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C. If only a derating curve exists read its 25 °C value."
     },
     {
       "key": "pin_count",
@@ -196,7 +196,7 @@
       "x_unit": "A",
       "y_unit": "",
       "group": "Electrical",
-      "datasheet_hint": "Graph \"Efficiency vs Load Current\" at your V_IN; read 5 points from 1 % to 100 % load."
+      "datasheet_hint": "Graph \"Efficiency vs Load Current\" at your V_IN. Read 5 points from 1 % to 100 % load."
     }
   ]
 }

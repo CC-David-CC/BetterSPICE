@@ -30,7 +30,7 @@
       "group": "Electrical",
       "range": [0, 10],
       "conditions": ["iout"],
-      "datasheet_hint": "Electrical Characteristics, row \"Dropout Voltage\" at I_OUT max; if only a curve exists read \"Dropout vs Load Current\" at your maximum load."
+      "datasheet_hint": "Electrical Characteristics, row \"Dropout Voltage\" at I_OUT max. If only a curve exists read \"Dropout vs Load Current\" at your maximum load."
     },
     {
       "key": "iout_max",
@@ -85,7 +85,7 @@
       "required": false,
       "group": "Electrical",
       "range": [0, 10],
-      "datasheet_hint": "Electrical Characteristics, row \"Line Regulation\"; convert mV/V to %/V by dividing by V_OUT."
+      "datasheet_hint": "Electrical Characteristics, row \"Line Regulation\". Convert mV/V to %/V by dividing by V_OUT."
     },
     {
       "key": "load_reg",
@@ -131,7 +131,7 @@
       "required": true,
       "group": "Stability",
       "range": [0, 1],
-      "datasheet_hint": "Application Information, \"Output Capacitor\"; ceramic is fine when no minimum ESR is given."
+      "datasheet_hint": "Application Information, \"Output Capacitor\". Ceramic is fine when no minimum ESR is given."
     },
     {
       "key": "esr_min",
@@ -175,7 +175,7 @@
       "required": false,
       "group": "Thermal",
       "range": [0.01, 500],
-      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC). For power packages use the tab / bottom value."
     },
     {
       "key": "tj_max",
@@ -186,7 +186,7 @@
       "required": false,
       "group": "Thermal",
       "range": [50, 250],
-      "datasheet_hint": "Absolute Maximum Ratings or Recommended Operating Conditions, row \"Junction Temperature\"; also note the thermal shutdown threshold."
+      "datasheet_hint": "Absolute Maximum Ratings or Recommended Operating Conditions, row \"Junction Temperature\". Also note the thermal shutdown threshold."
     },
     {
       "key": "pd_max",
@@ -198,7 +198,7 @@
       "group": "Thermal",
       "range": [0.001, 5000],
       "conditions": ["ta"],
-      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C. If only a derating curve exists read its 25 °C value."
     },
     {
       "key": "pin_count",
@@ -220,7 +220,7 @@
       "x_unit": "Hz",
       "y_unit": "dB",
       "group": "Noise and ripple",
-      "datasheet_hint": "Graph \"PSRR vs Frequency\"; read 100 Hz, 1 kHz, 10 kHz and 100 kHz at a load near yours."
+      "datasheet_hint": "Graph \"PSRR vs Frequency\". Read 100 Hz, 1 kHz, 10 kHz and 100 kHz at a load near yours."
     },
     {
       "key": "vdo_vs_iout",

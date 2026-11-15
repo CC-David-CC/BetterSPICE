@@ -18,7 +18,7 @@
       "group": "Electrical",
       "range": [0.05, 20],
       "conditions": ["if", "ta"],
-      "datasheet_hint": "Electrical Characteristics table, row \"Forward Voltage\" (V_F) at the stated I_F; put that I_F in the conditions."
+      "datasheet_hint": "Electrical Characteristics table, row \"Forward Voltage\" (V_F) at the stated I_F. Put that I_F in the conditions."
     },
     {
       "key": "vrrm",
@@ -86,7 +86,7 @@
       "required": false,
       "group": "Electrical",
       "range": [0.5, 5],
-      "datasheet_hint": "Not in the datasheet: fit from two points of the \"Forward Current vs Forward Voltage\" graph (n = ΔV_F / (V_T·ln(I2/I1))); leave empty for the rectifier default."
+      "datasheet_hint": "Not in the datasheet: fit from two points of the \"Forward Current vs Forward Voltage\" graph (n = ΔV_F / (V_T·ln(I2/I1))). Leave empty for the rectifier default."
     },
     {
       "key": "rs",
@@ -131,7 +131,7 @@
       "required": false,
       "group": "Thermal",
       "range": [0.01, 500],
-      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC); for power packages use the tab / bottom value."
+      "datasheet_hint": "Thermal Characteristics table, row \"Junction-to-Case\" (R_θJC). For power packages use the tab / bottom value."
     },
     {
       "key": "tj_max",
@@ -154,7 +154,7 @@
       "group": "Thermal",
       "range": [0.001, 5000],
       "conditions": ["ta"],
-      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C; if only a derating curve exists read its 25 °C value."
+      "datasheet_hint": "Absolute Maximum Ratings, row \"Power Dissipation\" (P_D or P_tot) at T_A = 25 °C. If only a derating curve exists read its 25 °C value."
     },
     {
       "key": "pin_count",
@@ -176,7 +176,7 @@
       "x_unit": "A",
       "y_unit": "V",
       "group": "Electrical",
-      "datasheet_hint": "Graph \"Typical Forward Characteristics\" (I_F vs V_F, log current axis) at 25 °C; read 4 to 6 points."
+      "datasheet_hint": "Graph \"Typical Forward Characteristics\" (I_F vs V_F, log current axis) at 25 °C. Read 4 to 6 points."
     }
   ]
 }

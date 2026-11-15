@@ -727,11 +727,13 @@ function AnalysisBody({ popout }: { popout?: number }) {
           const lr = lastRun.value, rt = root.value, edited = !!lr && !sameCircuit(lr, rt);
           const when = lr ? new Date(lr.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
           const took = r.elapsedMs < 1000 ? `${r.elapsedMs.toFixed(0)} ms` : `${(r.elapsedMs / 1000).toFixed(1)} s`;
+          // (the whole caption is also the tooltip: the bar cuts it with an ellipsis when the window is narrow)
+          const capText = `${KIND_LABEL[lr?.kind ?? r.kind]}${lr?.desc ? ` · ${lr.desc}` : ''}${when ? ` · ${when}` : ''} · ${took}`;
           return <>
             {edited && <span class="chip an-edited" title="Parts or wires changed after this run: Run again for the current circuit">Circuit edited since this run</span>}
             {r.predictor && <span class="chip an-pred" data-testid="predictor-note" title={predictorDetail()}>{predictorNote()}</span>}
-            <span class="an-cap" title={`${points ? `${points.toLocaleString('en-US')} points` : ''}${r.synthetic ? ' (preview data)' : ''}`}>
-              {KIND_LABEL[lr?.kind ?? r.kind]}{lr?.desc ? ` · ${lr.desc}` : ''}{when ? ` · ${when}` : ''} · {took}</span>
+            <span class="an-cap" title={`${capText}${points ? ` · ${points.toLocaleString('en-US')} points` : ''}${r.synthetic ? ' (preview data)' : ''}`}>
+              {capText}</span>
           </>;
         })()}
         <span class="an-hint">{viewMode.value === 'split' ? 'Alt+click a net or part on the schematic to add its trace · ' : ''}Drag to zoom a box · wheel zooms · Ctrl drag pans · double-click resets</span>

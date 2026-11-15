@@ -269,8 +269,8 @@ export function Inspector() {
           {!group && dsm && <span class="dsm" data-ds-mark title={mismatchSentence(dsm)}>{MARK_TEXT}</span>}
         </div>
       </div>
-      {group ? <div class="insp-note multi">Editing {group.map(p => p.id).join(', ')} together; a value set here goes to all of them.</div>
-        : selection.value.length > 1 && <div class="insp-note multi">{selection.value.length} parts selected; showing {part.id}.</div>}
+      {group ? <div class="insp-note multi">Editing {group.map(p => p.id).join(', ')} together. A value set here goes to all of them.</div>
+        : selection.value.length > 1 && <div class="insp-note multi">{selection.value.length} parts selected, showing {part.id}.</div>}
       {/* the main ground is 0 V by definition: no readouts and nothing to add to a scope */}
       {!group && !(part.type === 'gnd' && !dom) && <Readouts id={part.id} />}
       {part.type === 'pot' && <PotSplit part={part} />}

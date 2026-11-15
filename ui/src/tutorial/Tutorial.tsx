@@ -241,7 +241,7 @@ function Tour() {
           <>
             <div class="tut-h"><span class="eyebrow">{eyebrow}</span></div>
             <h2 class="tut-t" id="tut-title">Leave the tour?</h2>
-            <p class="tut-ask" id="tut-body">{p.kind === 'full' ? 'Your place is saved: Help > Full tour carries on from here. ' : ''}Your own circuits and settings are put back exactly as they were; the practice circuit closes.</p>
+            <p class="tut-ask" id="tut-body">{p.kind === 'full' ? 'Your place is saved: Help > Full tour carries on from here. ' : ''}Your own circuits and settings are put back exactly as they were, and the practice circuit closes.</p>
             <div class="tut-f"><div class="tut-row"><button class="btn2 sm" onClick={() => exit()}>Leave the tour</button><span class="grow" /><button class="btn2 pri sm" data-keep onClick={() => { askLeave.value = false; }}>Keep going</button></div></div>
           </>
         ) : (

@@ -17,7 +17,7 @@
       "group": "Electrical",
       "range": [1e-15, 10000.0],
       "conditions": ["f", "vr"],
-      "datasheet_hint": "Part-number decoder or Ratings table, \"Capacitance\" (code 106 = 10 µF); for MLCCs check the DC-bias curve at your working voltage."
+      "datasheet_hint": "Part-number decoder or Ratings table, \"Capacitance\" (code 106 = 10 µF). For MLCCs check the DC-bias curve at your working voltage."
     },
     {
       "key": "tolerance",
@@ -51,7 +51,7 @@
       "group": "Electrical",
       "range": [0, 1000],
       "conditions": ["f", "ta"],
-      "datasheet_hint": "Electrolytics: Standard Ratings table, column \"ESR\" or \"Impedance\" at 100 kHz, 20 °C; MLCC: the ESR vs frequency graph at the switching frequency."
+      "datasheet_hint": "Electrolytics: Standard Ratings table, column \"ESR\" or \"Impedance\" at 100 kHz, 20 °C. MLCC: the ESR vs frequency graph at the switching frequency."
     },
     {
       "key": "ripple_current",

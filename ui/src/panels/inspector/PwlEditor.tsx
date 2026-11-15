@@ -92,7 +92,7 @@ export function PwlEditor({ part, compact = false }: { part: Part; compact?: boo
         <label class="insp-lab" for={`pwl-ta-${part.id}`}>Points as text: time value per line</label>
         <textarea id={`pwl-ta-${part.id}`} class="input pwl-ta" rows={Math.min(30, Math.max(12, pts.length + 4))} spellcheck={false} value={text}
           onInput={e => setText((e.currentTarget as HTMLTextAreaElement).value)} onKeyDown={e => e.stopPropagation()} />
-        <span class="insp-note">e.g. <code>0 0</code>, <code>1m 5</code>, <code>2m 5</code>, <code>3m 0</code>. Commas, tabs or spaces; a two-column paste from a spreadsheet works.</span>
+        <span class="insp-note">e.g. <code>0 0</code>, <code>1m 5</code>, <code>2m 5</code>, <code>3m 0</code>. Commas, tabs or spaces both work, and a two-column paste from a spreadsheet does too.</span>
         {bad && <span class="insp-note bad">{bad}</span>}
         <div class="pwl-bar">
           <button class="btn2 sm" onClick={() => { const { pts: p, bad: why } = parsePoints(text, unit); if (why || !p.length) { setBad(why ?? 'No "time value" lines found'); return; } save(p); setText(null); }}>Apply</button>
@@ -121,7 +121,7 @@ export function PwlEditor({ part, compact = false }: { part: Part; compact?: boo
       </div>
       {bad && <span class="insp-note bad">{bad}</span>}
       <div class="pwl-bar"><button class="btn2 sm" onClick={() => insertAfter(pts.length - 1)}>+ Add point</button>
-        <span class="insp-note">Tab or Enter moves between cells; Enter on the last value adds a point. Times sort themselves.</span></div>
+        <span class="insp-note">Tab or Enter moves between cells, and Enter on the last value adds a point. Times sort themselves.</span></div>
     </div>
   );
 }

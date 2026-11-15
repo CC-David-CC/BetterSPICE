@@ -4,6 +4,7 @@
 // engine accepts for it, after the key in the engine's order of precedence (the diode's `cjo` before the documented
 // `cj0`), and `paramDefs(part)` edits the first of them the part has.
 import type { ParamDef } from './params';
+import { regKind as regKindOf } from '@/engine/types';
 import type { CurveSpec } from './curve';
 import { DIODE_X, BJT_X, MOS_X, VDMOS_X, JFET_X, LED_X, IGBT_X, TVS_X, RDSON_X, DIODE_DS, VDMOS_DS } from './devparams-x';
 
@@ -165,8 +166,8 @@ const COMPARATOR: ParamDef[] = [
   { key: 'tpd_od', label: TPD_OD_CURVE.title, def: '', curve: TPD_OD_CURVE, group: 'Output', note: 'Empty: no delay.' },
   P('iq', 'Supply current', 'A', 1e-4, { group: 'Supply' }),
 ];
-// as the engine reads it (devices/ics.rs): only the `kind` key, whatever the symbol's variant
-const regKind = (part: Part) => String(part.p?.kind ?? 'ldo');
+// as the engines read it (devices/ics.rs reg_kind): the `kind` key, else the variant, else ldo
+const regKind = (part: Part) => regKindOf(part as { variant?: string; p?: Record<string, any> });
 const kindIn = (...k: string[]) => (part: Part) => k.includes(regKind(part));
 const SWITCHER = ['buck', 'boost', 'buckboost', 'iso'];
 /** the 4-pin isolated DC/DC (a 3-pin iso in an older file has one ground and no barrier) */

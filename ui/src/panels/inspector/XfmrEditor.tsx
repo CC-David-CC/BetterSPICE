@@ -98,7 +98,7 @@ export function XfmrEditor({ part }: { part: Part }) {
         ))}
         <button type="button" class="insp-btn sm" onClick={() => commit(addWinding(ws), 'Winding added')}>+ Add winding</button>
         {problems.map(p => <div class="insp-note xf-err" key={p} role="alert">{p}</div>)}
-        <span class="insp-note">Pins are named by their terminals: changing turns or adding a tap keeps every other pin and its wires; a removed pin leaves its wire where it was, unconnected. A pin renamed in a winding with the same number of terminals keeps its wire.</span>
+        <span class="insp-note">Pins are named by their terminals: changing turns or adding a tap keeps every other pin and its wires, and a removed pin leaves its wire where it was, unconnected. A pin renamed in a winding with the same number of terminals keeps its wire.</span>
       </div>
       <div class="insp-field">
         <label class="insp-lab">Magnetising side</label>

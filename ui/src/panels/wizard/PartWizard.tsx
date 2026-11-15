@@ -424,7 +424,7 @@ function TypeOptions({ t }: { t: Template }) {
     <label class="idrow" key="fn"><span class="nm">Gate function<sup>*</sup></span>
       <select class="input" value={st.identity.function} aria-label="Gate function" onChange={e => setOpt('function', (e.currentTarget as HTMLSelectElement).value)}>
         <option value="">Choose… (NAND until set)</option>{FUNCS.map(f => <option key={f} value={f}>{f.toUpperCase()}</option>)}
-      </select><span class="hint"><span>One gate of the package; for a quad part map one gate's pins and mark the others nc.</span></span></label>);
+      </select><span class="hint"><span>One gate of the package. For a quad part, map one gate's pins and mark the others nc.</span></span></label>);
   if (t.kind === 'transistor.jfet') rows.push(
     <label class="idrow" key="pol"><span class="nm">Channel</span>
       <select class="input" value={st.identity.polarity} aria-label="JFET channel" onChange={e => setOpt('polarity', (e.currentTarget as HTMLSelectElement).value)}>
@@ -433,7 +433,7 @@ function TypeOptions({ t }: { t: Template }) {
   if (t.kind === 'analog.reference') rows.push(
     <label class="idrow" key="top"><span class="nm">Topology</span>
       <select class="input" value={st.identity.topology} aria-label="Reference topology" onChange={e => setOpt('topology', (e.currentTarget as HTMLSelectElement).value)}>
-        <option value="">Series (default)</option><option value="series">Series (out, gnd)</option><option value="shunt">Shunt (cathode, anode, ref; TL431 style)</option>
+        <option value="">Series (default)</option><option value="series">Series (out, gnd)</option><option value="shunt">Shunt (cathode, anode, ref, TL431 style)</option>
       </select><span class="hint"><span>A shunt reference sits across the load like a Zener.</span></span></label>);
   if (t.kind === 'diode.led') rows.push(
     <label class="idrow" key="col"><span class="nm">Colour</span>
@@ -545,7 +545,7 @@ function StepPins({ t, r }: { t: Template; r: Resolved }) {
       <label class="idrow"><span class="nm">Mounting</span>
         <select class="input" value={pk.mounting} aria-label="Mounting" onChange={e => patch({ pkg: { ...pk, mounting: (e.currentTarget as HTMLSelectElement).value as Mounting } })}><option value="smd">Surface mount</option><option value="tht">Through hole</option><option value="chassis">Chassis (screw, panel)</option><option value="module">Module / board</option></select>
         <span class="hint"><span>How the package attaches to the board.</span></span></label>
-      {pre && pk.pins.length > pre.pins && <p class="fmsg err">{pre.name} has {pre.pins} pins; the table has {pk.pins.length}. <button class="btn2 sm" onClick={() => setPins(pk.pins.slice(0, pre.pins))}>Remove the last {pk.pins.length - pre.pins}</button></p>}
+      {pre && pk.pins.length > pre.pins && <p class="fmsg err">{pre.name} has {pre.pins} pins but the table has {pk.pins.length}. <button class="btn2 sm" onClick={() => setPins(pk.pins.slice(0, pre.pins))}>Remove the last {pk.pins.length - pre.pins}</button></p>}
     </div>
     <div class="fgrp"><h4>Pins · map each package pin to a pin of the {deviceLabel(r.type ?? t.device)} model</h4>
       <div class="devmap" aria-label="Device pins">
@@ -634,8 +634,8 @@ function StepModel({ t, r }: { t: Template; r: Resolved }) {
             ? <select class="input" value={sp.subckt} aria-label="Subcircuit name" onChange={e => { const f = sp.found.find(x => x.name === (e.currentTarget as HTMLSelectElement).value); if (f) set({ subckt: f.name, nodes: f.nodes, pins: mapNodes(f.nodes, st.pkg.pins) }); }}>{sp.found.map(f => <option key={f.name} value={f.name}>{f.name} ({f.nodes.length} nodes)</option>)}</select>
             : <input class="input" value={sp.subckt} placeholder="AP2112K-3.3" aria-label="Subcircuit name" onInput={e => set({ subckt: (e.currentTarget as HTMLInputElement).value })} />}
           <span class="hint"><span>The name after .SUBCKT in the model file.</span></span></label>
-        <label class="idrow"><span class="nm">Dialect</span><select class="input" value={sp.dialect} aria-label="SPICE dialect" onChange={e => set({ dialect: (e.currentTarget as HTMLSelectElement).value as typeof sp.dialect })}>{['spice3', 'pspice', 'ltspice', 'hspice'].map(d => <option key={d}>{d}</option>)}</select><span class="hint"><span>Which simulator the file was written for; BetterSPICE converts it.</span></span></label>
-        <label class="idrow"><span class="nm">Encrypted</span><select class="input" value={sp.encrypted ? 'yes' : 'no'} aria-label="Encrypted model" onChange={e => set({ encrypted: (e.currentTarget as HTMLSelectElement).value === 'yes' })}><option value="no">No</option><option value="yes">Yes</option></select><span class="hint"><span>Encrypted files cannot be converted; Simulate then uses the live model and says so.</span></span></label>
+        <label class="idrow"><span class="nm">Dialect</span><select class="input" value={sp.dialect} aria-label="SPICE dialect" onChange={e => set({ dialect: (e.currentTarget as HTMLSelectElement).value as typeof sp.dialect })}>{['spice3', 'pspice', 'ltspice', 'hspice'].map(d => <option key={d}>{d}</option>)}</select><span class="hint"><span>Which simulator the file was written for. BetterSPICE converts it.</span></span></label>
+        <label class="idrow"><span class="nm">Encrypted</span><select class="input" value={sp.encrypted ? 'yes' : 'no'} aria-label="Encrypted model" onChange={e => set({ encrypted: (e.currentTarget as HTMLSelectElement).value === 'yes' })}><option value="no">No</option><option value="yes">Yes</option></select><span class="hint"><span>Encrypted files cannot be converted, so Simulate uses the live model and says so.</span></span></label>
         <div class="prow hd"><span>Node</span><span>Subcircuit node</span><span>Package pin</span><span /></div>
         {(sp.nodes.length ? sp.nodes : sp.pins.map((_, i) => `node ${i + 1}`)).map((n, i) => (
           <div class="prow" key={i}>
@@ -712,10 +712,10 @@ function StepSave({ json, name, errors, checks }: { json: string; name: string; 
   return (
     <div class="fgrp"><h4>Save</h4>
       {st.editing && <p class="wiz-p">Editing <b>{st.editing.mpn}</b> from My parts ({st.editing.file}). {st.editing.mpn !== mpn && mpn ? <>Saving renames it to <b>{mpn}</b>.</> : 'Saving replaces it.'}</p>}
-      <p class="wiz-p">The part is written as <b>{name}</b> (BetterSPICE part standard 1.0). <b>Save to My parts</b> puts it in the library at once (search finds it, with its symbol); the file can go in <b>parts/library/</b> or next to your circuit.</p>
-      {errors > 0 ? <p class="wiz-p badtxt">{errors} check{errors > 1 ? 's' : ''} still fail{errors > 1 ? '' : 's'} (see Checks; click one to go to its step). My parts takes only a part that passes; a draft file can still be downloaded.</p>
+      <p class="wiz-p">The part is written as <b>{name}</b> (BetterSPICE part standard 1.0). <b>Save to My parts</b> puts it in the library at once, where search finds it with its symbol. The file can go in <b>parts/library/</b> or next to your circuit.</p>
+      {errors > 0 ? <p class="wiz-p badtxt">{errors} check{errors > 1 ? 's' : ''} still fail{errors > 1 ? '' : 's'} (see Checks, and click one to go to its step). My parts takes only a part that passes, but a draft file can still be downloaded.</p>
         : <p class="wiz-p">{loads ? 'Every check passes and the part loads back exactly as saved.' : 'Every check passes.'}</p>}
-      {other && !confirm && <p class="wiz-p">My parts already has <b>{other.name}</b> ({other.file}); saving asks before replacing it.</p>}
+      {other && !confirm && <p class="wiz-p">My parts already has <b>{other.name}</b> ({other.file}), and saving asks before replacing it.</p>}
       {confirm && other && <p class="fmsg err" role="alert">Replace {other.name} ({other.file}) in My parts with this part? <button class="btn2 sm danger" onClick={() => doSave(true)}>Replace</button> <button class="btn2 sm" onClick={() => setConfirm(false)}>Cancel</button></p>}
       <div class="save-row">
         <button class="btn2 pri" disabled={errors > 0} title={errors ? 'Fix the failing checks first' : undefined} onClick={() => doSave(false)}>{st.editing ? 'Save changes to My parts' : 'Save to My parts'}</button>
@@ -826,7 +826,7 @@ export function PartWizard() {
           <div class="wiz-form">
             {st.step >= 2 && st.step <= 4 && t && !isGeneric(t) && (
               <div class="pdf">
-                <span>{st.identity.datasheetFile ? <><b>{st.identity.datasheetFile}</b> attached · </> : null}each field names the table, row and conditions to read; type values with prefixes (4.7k, 10m, 2.2u)</span>
+                <span>{st.identity.datasheetFile ? <><b>{st.identity.datasheetFile}</b> attached · </> : null}each field names the table, row and conditions to read. Type values with prefixes (4.7k, 10m, 2.2u)</span>
                 <span class="pill"><i class={filled ? '' : 'off'} />{filled} of {fields.length} filled</span>
               </div>
             )}
@@ -856,7 +856,7 @@ export function PartWizard() {
           {!canNext ? (t && isGeneric(t)
             ? <span>Choose what the part simulates as to go on. <button class="linkbtn" onClick={showDeviceBox}>Choose the device type</button></span>
             : <span>Pick a part type above to start.</span>)
-            : here ? <span class="badtxt">{here} problem{here > 1 ? 's' : ''} on this step (marked in red). You can go on and come back; nothing is lost.</span>
+            : here ? <span class="badtxt">{here} problem{here > 1 ? 's' : ''} on this step (marked in red). You can go on and come back, and nothing is lost.</span>
               : <span>Fields marked <b class="req">*</b> are required for simulation. Everything else improves accuracy.</span>}
           <span class="grow" />
           <button class="btn2" disabled={st.step === 0} onClick={() => go(st.step - 1)}>Back</button>

@@ -190,7 +190,7 @@ function Digitizer({ c, tpl, onClose }: { c: TCurve; tpl: Template; onClose: () 
       {!s && (
         <div class="dig-drop" tabIndex={0} aria-label="Drop or paste a graph image here"
           onDragOver={e => { e.preventDefault(); }} onDrop={e => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) load(f, f.name); }}>
-          Paste a screenshot of the datasheet graph here (Ctrl+V), drop an image file on this area, or press Open image. The graph can be a screenshot of the PDF page; crop it close to the axes.
+          Paste a screenshot of the datasheet graph here (Ctrl+V), drop an image file on this area, or press Open image. The graph can be a screenshot of the PDF page, cropped close to the axes.
         </div>
       )}
       {s && <>

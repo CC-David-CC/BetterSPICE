@@ -87,7 +87,7 @@ export function FilterCoeffs({ part }: { part: Part }) {
     const single = nums(c);
     const secs: number[][] = single ? [single] : Array.isArray(c) ? (c as unknown[]).map(nums).filter((s): s is number[] => !!s) : [];
     const rows = (secs.length ? secs : [[1, 0, 0, 0, 0]]).map(s => [0, 1, 2, 3, 4].map(k => s[k] ?? 0));
-    return <NumTable title="Sections" cols={['b0', 'b1', 'b2', 'a1', 'a2']} rows={rows} aria={`${part.id} biquad sections`} onChange={r => save(r)} hint="Sections run in series; a0 = 1." />;
+    return <NumTable title="Sections" cols={['b0', 'b1', 'b2', 'a1', 'a2']} rows={rows} aria={`${part.id} biquad sections`} onChange={r => save(r)} hint="Sections run in series, with a0 = 1." />;
   }
   const taps = nums(c) ?? [1];
   return <NumTable title="Taps" cols={['h']} rows={taps.map(x => [x])} aria={`${part.id} FIR taps`} onChange={r => save(r.map(q => q[0]))} hint={`Sum ${plain(Number(taps.reduce((s, x) => s + x, 0).toPrecision(6)))} (the DC gain).`} />;

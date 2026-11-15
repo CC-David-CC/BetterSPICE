@@ -44,7 +44,7 @@ function pinCurrent(t: { parentPath: { id: string }[]; sheet: BscSheet }, at: Pt
   if (scrubTime.value !== null && !running.value) return NaN;
   return modulePinLive(t.parentPath, t.sheet.id, at)?.i ?? NaN;
 }
-const show = (x: number, unit: 'V' | 'A') => (Number.isFinite(x) ? eng(floored(x, unit), unit) : '—');
+const show = (x: number, unit: 'V' | 'A') => (Number.isFinite(x) ? eng(floored(x, unit), unit) : 'n/a');
 
 export function ModulePins({ popout }: { popout?: number } = {}) {
   frameRead.value; // the live values follow the readout rate
@@ -234,7 +234,7 @@ function Monitor() {
           <section class="mp-card" key={sh.id} aria-label={`Monitor ${sh.id}`}>
             <h3><button class="linkbtn" title="Show this module's pins" onClick={() => showModulePins(sh.id)}>{sh.id} · {sh.name}</button>
               <button class="btn2 sm" onClick={() => say('', watchModule(t))}>{!on ? 'Put on a scope' : missing ? 'Add missing pins to the scope' : 'All pins on the scope'}</button></h3>
-            {!ins.length && !outs.length ? <p class="mp-none">No pin is marked input or output. Mark them in the Pins tab; direction is only a label.</p> : (
+            {!ins.length && !outs.length ? <p class="mp-none">No pin is marked input or output. Mark them in the Pins tab. Direction is only a label.</p> : (
               <div class="mp-cols">
                 <div><h4>Inputs</h4>{ins.length ? ins.map(p => <div class="mp-v" key={p.name}><span>{p.name}</span><b>{show(val(p.name), 'V')}</b></div>) : <p class="mp-none">none</p>}</div>
                 <div><h4>Outputs</h4>{outs.length ? outs.map(p => <div class="mp-v" key={p.name}><span>{p.name}</span><b>{show(val(p.name), 'V')}</b></div>) : <p class="mp-none">none</p>}</div>
@@ -244,7 +244,7 @@ function Monitor() {
               <div class="mp-gain">
                 <label>Gain from <select class="input" aria-label={`Input of the gain of ${sh.id}`} value={pick.i} onChange={e => set({ i: (e.currentTarget as HTMLSelectElement).value })}>{ins.map(p => <option>{p.name}</option>)}</select></label>
                 <label>to <select class="input" aria-label={`Output of the gain of ${sh.id}`} value={pick.o} onChange={e => set({ o: (e.currentTarget as HTMLSelectElement).value })}>{outs.map(p => <option>{p.name}</option>)}</select></label>
-                <b class="mp-ratio" aria-label={`Gain of ${sh.id}`}>{Number.isFinite(gain) ? `${+gain.toPrecision(4)} V/V` : '—'}{Number.isFinite(gain) && gain !== 0 ? ` · ${(20 * Math.log10(Math.abs(gain))).toFixed(2)} dB` : ''}</b>
+                <b class="mp-ratio" aria-label={`Gain of ${sh.id}`}>{Number.isFinite(gain) ? `${+gain.toPrecision(4)} V/V` : 'n/a'}{Number.isFinite(gain) && gain !== 0 ? ` · ${(20 * Math.log10(Math.abs(gain))).toFixed(2)} dB` : ''}</b>
               </div>
             )}
           </section>

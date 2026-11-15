@@ -354,7 +354,7 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
   return (
     <div class="md-quick">
       <div class="md-qf">
-        <p class="muted">Type the basics from the datasheet. The model is fitted as you type; nothing changes on the part until you press Apply.</p>
+        <p class="muted">Type the basics from the datasheet. The model is fitted as you type, and nothing changes on the part until you press Apply.</p>
         {fields.map(f => (
           <label key={f.key} class="qrow">
             <span class="nm">{f.label}<small>{f.help}</small></span>
@@ -431,7 +431,7 @@ function AdvancedTab({ part }: { part: Part }) {
         <label class="srch"><Icon name="search" size={18} /><input placeholder={`Search ${defs.length} parameter${defs.length === 1 ? '' : 's'} by name, key or unit`} value={q} aria-label="Search parameters" onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} onKeyDown={e => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); } }} /></label>
         <button class={'chip' + (changedOnly ? ' on' : '')} aria-pressed={changedOnly} onClick={() => setChangedOnly(!changedOnly)}>Changed from default · {nChanged}</button>
       </div>
-      <p class="md-adv-hint">Edits apply to {part.id} at once and can be undone (Ctrl+Z). Type 4k7, 10u or 1meg; Up / Down step a value; drag a name sideways to scrub it.</p>
+      <p class="md-adv-hint">Edits apply to {part.id} at once and can be undone (Ctrl+Z). Type 4k7, 10u or 1meg. Up / Down step a value, and dragging a name sideways scrubs it.</p>
       <div class="arow hd"><span>Parameter</span><span>Value</span><span>Unit · range · default</span><span /></div>
       {groups.length === 0 && <div class="empty">No parameter matches “{q}”.</div>}
       {groups.map(([g, ds]) => (
