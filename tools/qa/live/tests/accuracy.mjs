@@ -159,6 +159,8 @@ async function js2(m, it, json0, doc0, T, stop, names) {
   e.setDt(T.dtExact);
   const wl = runRows(e, stop, names); e.free();
   const jl = runJs(js, jdoc, stop, T.dtExact, names);
+  // it.jsPlant (negative controls only): an error planted in the JS run's rows, WASM's untouched
+  if (it.jsPlant) it.jsPlant(jl);
   // start state: the t = 0 values of each compared signal
   let startDiff = 0; for (const n of Object.keys(jl.s)) if (wl.s[n]) startDiff = Math.max(startDiff, Math.abs(jl.s[n][0] - wl.s[n][0]));
   if (jl.stopped) { const tag = jsBug(doc, jl.stopped, startDiff); return check(id, false, `${tag || 'D49 (JS fallback)'}: JS stopped (${jl.stopped}) at t = ${jl.t[jl.t.length - 1]}, WASM runs it`, performance.now() - t0); }
@@ -228,18 +230,18 @@ async function js2(m, it, json0, doc0, T, stop, names) {
       if (a.ok && b?.ok) { x.ok = true; x.subLimit = true; notes.push(`${x.name} pointwise (its swing ${swingOf(x.name).toExponential(1)} is within the limit of its scale ${x.scale}: ${a.ratio.toFixed(2)}x, ${s2.name} ${b.ratio.toFixed(2)}x)`); }
       else x.fails = [`swing within the limit of its scale, pointwise ${a.ratio.toFixed(2)}x${b ? `, ${s2.name} ${b.ratio.toFixed(2)}x` : ''}`];
     }
-    const failing = cmp.filter(c => !c.ok && second(c.name, hasDrive(doc)).y);
+    const failing = cmp.filter(c => !c.ok && second(c.name, hasDrive(doc, stop)).y);
     // the phase of an oscillator is one for all its signals: one not reproducible by the reference makes them all compared
     // by their figures (each against the reference's own second run as well)
-    const phaseFree = !hasDrive(doc) && failing.some(x => !second(x.name, false).y.ok);
+    const phaseFree = !hasDrive(doc, stop) && failing.some(x => !second(x.name, false).y.ok);
     // a driven circuit's reference is reproducible when the second run is within the JS limits on every compared signal
-    const loose = hasDrive(doc) ? cmp.filter(c => !c.subLimit).map(c => second(c.name, failing.includes(c)).y).filter(y => y && !y.ok) : [];
+    const loose = hasDrive(doc, stop) ? cmp.filter(c => !c.subLimit).map(c => second(c.name, failing.includes(c)).y).filter(y => y && !y.ok) : [];
     const drive = loose.length ? driveOf(doc, stop, FG) : null;
     const why = loose.map(y => `${y.name} ${y.ratio.toFixed(2)}x`).join(', ');
     for (const x of failing) {
       // the more probes for a driven circuit's signal; a free-running one keeps the 1e-12 longer run (F17's figures)
-      const { r: tw, y, name: twName, what: twWhat } = second(x.name, hasDrive(doc));
-      if (hasDrive(doc)) {
+      const { r: tw, y, name: twName, what: twWhat } = second(x.name, hasDrive(doc, stop));
+      if (hasDrive(doc, stop)) {
         // a smooth signal the second run reproduces keeps its pointwise comparison (no edge of its own to take a ring's
         // phase from)
         if (!loose.length) continue;
@@ -265,16 +267,18 @@ async function js2(m, it, json0, doc0, T, stop, names) {
       const a = fig(wl), b = fig(jl), c = fig(tw);
       if (!a || !b || !c) { x.fails.push(`${twName} is ${y.ratio.toFixed(2)}x from WASM, too few periods for the phase-independent figures`); continue; }
       const sc = Math.max(a.amp, 1e-12), L = TOL.js;
-      const off = (u, v) => [Math.abs(u.period - v.period) / v.period / L.oscPeriod, Math.abs(u.duty - v.duty) / L.oscDuty, Math.abs(u.amp - v.amp) / sc / L.oscAmp];
+      // HM2-6: the mean over whole periods too, against the signal's scale (a current twice the limit)
+      const msc = scaleOf(x.name, wl.s[x.name]).scale, kM = x.name.startsWith('I(') ? 2 : 1;
+      const off = (u, v) => [Math.abs(u.period - v.period) / v.period / L.oscPeriod, Math.abs(u.duty - v.duty) / L.oscDuty, Math.abs(u.amp - v.amp) / sc / L.oscAmp, Math.abs(u.mean - v.mean) / msc / (kM * L.oscMean)];
       const rj = off(b, a), rw = off(c, a);
-      const fmt = r => `period ${(r[0] * L.oscPeriod).toExponential(1)}, duty ${(r[1] * L.oscDuty).toFixed(4)}, amplitude ${(r[2] * L.oscAmp).toFixed(4)}`;
+      const fmt = r => `period ${(r[0] * L.oscPeriod).toExponential(1)}, duty ${(r[1] * L.oscDuty).toFixed(4)}, amplitude ${(r[2] * L.oscAmp).toFixed(4)}, mean ${(r[3] * kM * L.oscMean).toFixed(4)}`;
       if (rw.some(r => r > 1)) { x.fails.push(`not reproducible pointwise (${twName} ${y.ratio.toFixed(2)}x) nor by its figures (${fmt(rw)})`); continue; }
       if (rj.some(r => r > 1)) { x.fails = [`phase set by round-off (${twName} ${y.ratio.toFixed(2)}x from WASM); figures beyond the JS limits: ${fmt(rj)}`]; continue; }
       x.ok = true;
       notes.push(`${x.name} by its figures (${fmt(rj)} over ${a.n} periods; pointwise ${x.ratio.toFixed(2)}x, WASM itself ${y.ratio.toFixed(2)}x at a ${twWhat} step)`);
     }
     bad = worstOf(cmp);
-    if (!bad) return { ok: true, msg: `${summary(cmp)} within the JS limits${refNote} (start states within ${startDiff.toExponential(1)} V); ${hasDrive(doc) ? 'detail' : 'phase'} set by round-off: ${notes.join('; ')}` };
+    if (!bad) return { ok: true, msg: `${summary(cmp)} within the JS limits${refNote} (start states within ${startDiff.toExponential(1)} V); ${hasDrive(doc, stop) ? 'detail' : 'phase'} set by round-off: ${notes.join('; ')}` };
     return { ok: false, msg: bad };
   };
   const FG = await viteLoad('/src/engine/funcgen.ts');

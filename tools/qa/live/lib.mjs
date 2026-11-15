@@ -281,9 +281,9 @@ export const interp = (x, v, t) => {
  *  signal's range. `exact`: the live step at most Simulate's default; `balanced`: the worst Balanced step
  *  (timebase / 200); `js`: the JS fallback against WASM live. */
 export const TOL = {
-  exact: { smoothV: 0.005, smoothI: 0.01, mean: 0.002, swLevel: 0.02, swEdgeSteps: 2, swMean: 0.005, swRipple: 0.005, oscPeriod: 0.005, oscDuty: 0.01, oscAmp: 0.01 },
-  balanced: { smoothV: 0.02, smoothI: 0.04, mean: 0.02, swLevel: 0.08, swEdgeSteps: 2, swMean: 0.03, swRipple: 0.03, oscPeriod: 0.02, oscDuty: 0.04, oscAmp: 0.04, minStepsPerPeriod: 20 },
-  js: { smoothV: 0.02, smoothI: 0.04, mean: 0.02, swLevel: 0.02, swEdgeSteps: 2, swMean: 0.02, swRipple: 0.02, oscPeriod: 0.01, oscDuty: 0.02, oscAmp: 0.02 },
+  exact: { smoothV: 0.005, smoothI: 0.01, mean: 0.002, swLevel: 0.02, swEdgeSteps: 2, swMean: 0.005, swRipple: 0.005, oscPeriod: 0.005, oscDuty: 0.01, oscAmp: 0.01, oscMean: 0.005 },
+  balanced: { smoothV: 0.02, smoothI: 0.04, mean: 0.02, swLevel: 0.08, swEdgeSteps: 2, swMean: 0.03, swRipple: 0.03, oscPeriod: 0.02, oscDuty: 0.04, oscAmp: 0.04, oscMean: 0.03, minStepsPerPeriod: 20 },
+  js: { smoothV: 0.02, smoothI: 0.04, mean: 0.02, swLevel: 0.02, swEdgeSteps: 2, swMean: 0.02, swRipple: 0.02, oscPeriod: 0.01, oscDuty: 0.02, oscAmp: 0.02, oscMean: 0.02 },
 };
 /** Window of every comparison: [2 %, 100 %] of the stop time on 1001 points; the time shift allowed ("tube") is 3 steps
  *  of the larger of the two runs' max steps. Oscillator metrics start after the third period. */
@@ -310,7 +310,10 @@ export function crossings(t, v, t0, mid, swing) {
   return { up, down };
 }
 
-/** Period, duty and amplitude after `skip` periods (null when fewer than `minPeriods`, by default WINDOW.minPeriods, remain). */
+/** Period, duty, amplitude and mean level after `skip` periods (null when fewer than `minPeriods`, by default
+ *  WINDOW.minPeriods, remain). The mean is over the whole periods from the first to the last counted rising crossing, so
+ *  it does not depend on the phase (beta hunt HM2-6: without it an error that only moves an oscillating node's DC level
+ *  passed). */
 export function oscMetrics(t, v, stop, skip = WINDOW.skipPeriods, minPeriods = WINDOW.minPeriods) {
   const t0 = stop * WINDOW.from;
   let mn = Infinity, mx = -Infinity; for (let k = 0; k < t.length; k++) if (t[k] >= t0) { if (v[k] < mn) mn = v[k]; if (v[k] > mx) mx = v[k]; }
@@ -325,15 +328,35 @@ export function oscMetrics(t, v, stop, skip = WINDOW.skipPeriods, minPeriods = W
     if (b > a && (v[k - 1] + v[k]) / 2 >= mid) hiT += b - a;
   }
   let amn = Infinity, amx = -Infinity; for (let k = 0; k < t.length; k++) if (t[k] >= up[0]) { if (v[k] < amn) amn = v[k]; if (v[k] > amx) amx = v[k]; }
-  return { period, duty: hiT / (up[up.length - 1] - up[0]), amp: amx - amn, n: up.length - 1 };
+  const a = up[0], b = up[up.length - 1];
+  let s = 0, pt = a, pv = interp(t, v, a);
+  for (let k = 1; k < t.length && pt < b; k++) {
+    if (t[k] <= a) continue;
+    const tk = Math.min(t[k], b), vk = t[k] > b ? interp(t, v, b) : v[k];
+    if (tk > pt) s += (pv + vk) / 2 * (tk - pt);
+    pt = tk; pv = vk;
+  }
+  return { period, duty: hiT / (b - a), amp: amx - amn, mean: s / (b - a), n: up.length - 1 };
 }
 
 /** Independent periodic sources of a document (any part with a frequency or a period, and a microcontroller's periodic
  *  outputs: mcuDrives, the internal clocks of controller parts: clockDrives): a periodic signal in a circuit without one is free running (an oscillator), else it is driven
  *  (switching). */
-export function hasDrive(doc) {
+/** A pulse source that starts no second period before `stop` (delay + period at or past it) is a step or a single
+ *  pulse in the run, not a periodic drive (beta hunt HM2-5, HL8: colpitts-oscillator-bjt powers up through a vpulse of
+ *  period 20 s in a 60 us run, and its free oscillation was judged as driven). The part's defaults as driveOf. */
+export function pulseRepeats(p, stop = Infinity) {
+  if (p.type !== 'vpulse' && p.type !== 'ipulse') return true;
+  const q = p.p || {}, n = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+  return Math.max(n(q.delay, 0), 0) + n(q.period, 1e-5) < stop;
+}
+
+/** Whether a circuit has a periodic drive within a run to `stop` (a source of a periodic waveform, a part with a
+ *  frequency or period, a controller's clock, an MCU's periodic output). */
+export function hasDrive(doc, stop = Infinity) {
   return (doc.parts || []).some(p => {
     const q = p.p || {};
+    if (!pulseRepeats(p, stop)) return false;
     return /^(vsin|isin|vpulse|ipulse|vpwl|ipwl|vsquare|vfunc|ifunc|clock|vclock|pwm|vam|vfm|funcgen|vsffm|vnoise)$/.test(p.type)
       || ['freq', 'period', 'per', 'f'].some(k => typeof q[k] === 'number' && q[k] > 0);
   }) || clockDrives(doc).length > 0 || mcuDrives(doc).length > 0;
@@ -420,6 +443,8 @@ export function driveOf(doc, stop, FG) {
   for (const p of doc.parts || []) {
     const q = p.p || {};
     if (p.type === 'vpulse' || p.type === 'ipulse') {
+      // a pulse that does not repeat in the run is no part of the drive's period
+      if (!pulseRepeats(p, stop)) continue;
       // the part's defaults (devices.ts Vpulse spec)
       const n = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
       shapes.push({ delay: n(q.delay, 0), rise: n(q.rise, 1e-9), fall: n(q.fall, 1e-9), width: n(q.width, 5e-6), period: n(q.period, 1e-5) });
@@ -512,7 +537,7 @@ export function classify(name, t, v, stop, step, doc) {
     if (b - a > 0.5 * sw) edge = true;
   }
   const osc = oscMetrics(t, v, stop);
-  if (osc && !hasDrive(doc)) return 'oscillator';
+  if (osc && !hasDrive(doc, stop)) return 'oscillator';
   return edge ? 'switching' : 'smooth';
 }
 
@@ -550,12 +575,15 @@ export function compareSignal(name, ref, got, stop, step, tol, doc, liveStep, as
     if (!b) { ratio = Infinity; fails.push('live does not keep oscillating'); out.osc = { ref: a }; }
     else {
       const stepsPer = liveStep > 0 ? a.period / liveStep : Infinity;
-      out.osc = { period: +((b.period - a.period) / a.period).toExponential(2), duty: +(b.duty - a.duty).toFixed(4), amp: +((b.amp - a.amp) / scale).toFixed(4), stepsPerPeriod: Math.round(stepsPer) };
+      out.osc = { period: +((b.period - a.period) / a.period).toExponential(2), duty: +(b.duty - a.duty).toFixed(4), amp: +((b.amp - a.amp) / scale).toFixed(4), mean: +((b.mean - a.mean) / scale).toFixed(4), stepsPerPeriod: Math.round(stepsPer) };
       if (tol.minStepsPerPeriod && stepsPer < tol.minStepsPerPeriod) out.note = `period spans ${Math.round(stepsPer)} live steps (< ${tol.minStepsPerPeriod}): only "keeps oscillating" is checked`;
       else {
         if (lim(Math.abs(b.period - a.period) / a.period, tol.oscPeriod)) fails.push(`period ${out.osc.period} > ${tol.oscPeriod}`);
         if (lim(Math.abs(b.duty - a.duty), tol.oscDuty)) fails.push(`duty ${out.osc.duty} > ${tol.oscDuty}`);
         if (lim(Math.abs(b.amp - a.amp) / scale, tol.oscAmp)) fails.push(`amplitude ${out.osc.amp} > ${tol.oscAmp}`);
+        // the level: the mean over whole periods (a current twice the limit, as a switching signal's mean)
+        const kM = name.startsWith('I(') ? 2 : 1;
+        if (lim(Math.abs(b.mean - a.mean) / scale, kM * tol.oscMean)) fails.push(`mean ${out.osc.mean} > ${kM * tol.oscMean}`);
       }
     }
   } else if (cls === 'switching') {
