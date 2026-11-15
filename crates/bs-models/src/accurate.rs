@@ -441,7 +441,12 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
     let mut taken: BTreeSet<String> = bs_engine::export::card_names(&base).into_iter().collect();
     // vendor definitions (one library per file) and instances
     let mut libs: Vec<(PathBuf, Library)> = vec![];
-    let mut emitted: BTreeSet<String> = BTreeSet::new();
+    // each library's definitions in a namespace of their own (crate::namespace): TI's OPA2990 and TLV9061 both define
+    // VNSE_0, VOS_SRC_0, ... differently, and ngspice kept the first and failed the second ("Mismatch: 5 formal but 0
+    // actual params"). Key: file|model -> the name its instance calls
+    let mut ns = crate::namespace::Namespaces::new();
+    ns.seed(&out);
+    let mut emitted: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
     let mut defs = String::new();
     let mut inst = String::new();
     for (i, path, model) in &vendor {
@@ -524,13 +529,28 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
             }
         };
         let key = format!("{}|{}", path.display(), model.to_ascii_lowercase());
-        if emitted.insert(key) {
-            defs.push_str(&format!("* vendor model {} from {}{}\n", model, path.display(), if converted { " (converted to ngspice syntax)" } else { "" }));
-            for l in &deck.lines {
-                defs.push_str(l);
-                defs.push('\n');
+        let root_name = match emitted.get(&key) {
+            Some(n) => n.clone(),
+            None => {
+                let (kind, root) = match def {
+                    DefRef::Subckt(_) => (crate::namespace::Kind::Subckt, model.clone()),
+                    DefRef::Model(_) => (crate::namespace::Kind::Model, inst_model.clone()),
+                };
+                let added = ns.add(&deck.lines, kind, &root);
+                defs.push_str(&format!("* vendor model {} from {}{}\n", model, path.display(), if converted { " (converted to ngspice syntax)" } else { "" }));
+                if !added.renamed.is_empty() {
+                    let list: Vec<String> = added.renamed.iter().take(6).map(|(_, o, n)| format!("{o} -> {n}")).collect();
+                    let more = if added.renamed.len() > 6 { format!(" and {} more", added.renamed.len() - 6) } else { String::new() };
+                    defs.push_str(&format!("* {} names of this library renamed in this deck (another library defines them differently): {}{more}\n", added.renamed.len(), list.join(", ")));
+                }
+                for l in &added.lines {
+                    defs.push_str(l);
+                    defs.push('\n');
+                }
+                emitted.insert(key, added.root.clone());
+                added.root
             }
-        }
+        };
         let mut nets: Vec<String> = p.nets.iter().map(|&n| bs_engine::export::spice_net_name(c, n)).collect();
         // a probed pin connects through its zero-volt source (pin_taps)
         let npins = nets.len();
@@ -561,7 +581,7 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
                     nodes.truncate(3);
                 }
                 let id_clean = free_name(&mut taken, prefix, &id_clean);
-                inst.push_str(&format!("{prefix}{id_clean} {} {inst_model}\n", nodes.join(" ")));
+                inst.push_str(&format!("{prefix}{id_clean} {} {root_name}\n", nodes.join(" ")));
             }
             DefRef::Subckt(si) => {
                 let id_clean = free_name(&mut taken, 'X', &id_clean);
@@ -614,7 +634,7 @@ fn prepare_tapped(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, convert
                         &p.id,
                     ));
                 }
-                inst.push_str(&format!("X{id_clean} {} {model}\n", nodes.join(" ")));
+                inst.push_str(&format!("X{id_clean} {} {root_name}\n", nodes.join(" ")));
                 for t in ties {
                     inst.push_str(&t);
                 }
@@ -1437,6 +1457,15 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
             }
         }
     };
+    // an operating point from ngspice's transient-op fallback is the state 10 us after power-up, not the DC state of a
+    // circuit that settles slower (settled_op)
+    let (deck, w) = match settled_op(deck, &card, w)? {
+        (deck, w, Some(note)) => {
+            diags.push(note);
+            (deck, w)
+        }
+        (deck, w, None) => (deck, w),
+    };
     // trapezoidal ringing (trap_ringing): run it again with Gear, unless the setup chose the integration method
     if card.lines().last().is_some_and(|l| l.starts_with(".tran")) && !card.contains("method=") {
         if let Some((node, n)) = trap_ringing(&w) {
@@ -1476,6 +1505,201 @@ fn simulate_accurate_tapped(json: &str, analysis: &str, params: &serde_json::Val
         }
     }
     Ok(ng_result(analysis, deck, w, diags))
+}
+
+/// Diagnostic code: the operating point came from ngspice's transient-op fallback and Simulate ran that power-up
+/// transient on until the circuit settled ([`settled_op`]).
+pub const W_OP_SETTLED: &str = "W_OP_SETTLED";
+
+/// The largest node-voltage difference between point `ka` of `a` and point `kb` of `b` over the circuit's own nets (no
+/// subcircuit-internal nodes), when it is above `abs + rel * |v|`: `(signal, value in a, value in b)`.
+pub fn op_difference(a: &bs_ngspice::NgWaves, ka: usize, b: &bs_ngspice::NgWaves, kb: usize, abs: f64, rel: f64) -> Option<(String, f64, f64)> {
+    let mut best: Option<(String, f64, f64, f64)> = None;
+    for s in &a.series {
+        let n = s.name.as_str();
+        let node = n.len() > 3 && n[..2].eq_ignore_ascii_case("v(") && n.ends_with(')') && !n.contains('.') && !n.contains(':') && !n.contains(',');
+        if !node {
+            continue;
+        }
+        let Some(t) = b.get(n) else { continue };
+        let (Some(&va), Some(&vb)) = (s.values.get(ka), t.values.get(kb)) else { continue };
+        if !va.is_finite() || !vb.is_finite() {
+            continue;
+        }
+        let d = (va - vb).abs();
+        if d > abs + rel * va.abs().max(vb.abs()) && best.as_ref().is_none_or(|x| d > x.3) {
+            best = Some((n.to_string(), va, vb, d));
+        }
+    }
+    best.map(|(n, a, b, _)| (n, a, b))
+}
+
+/// Did this operating point come from ngspice's transient-op fallback? ngspice tries Newton iteration, then gmin stepping,
+/// then source stepping (ngspice CKTop), and when the last of them fails it runs a transient from power-up (all nodes at
+/// 0 V, every source at its value) for 10 us and returns the state it reaches: the run succeeds after the warning that the
+/// last enabled method failed.
+pub fn from_transient_op(w: &bs_ngspice::NgWaves, card: &str) -> bool {
+    let has = |s: &str| w.warnings.iter().any(|l| l.to_ascii_lowercase().contains(s));
+    if card.contains("srcsteps=0") {
+        !card.contains("gminsteps=0") && has("gmin stepping failed")
+    } else {
+        has("source stepping failed")
+    }
+}
+
+/// The circuit's own independent sources (top level, outside every `.subckt`) at their DC value: `V1 a 0 DC 0.5 PULSE(...)`
+/// becomes `V1 a 0 DC 0.5`, the value ngspice's operating point uses. Other lines are kept as they are.
+pub fn dc_sources(deck: &str) -> String {
+    const WAVES: &[&str] = &["pulse", "sin", "pwl", "exp", "sffm", "am", "trnoise", "trrandom"];
+    let mut depth = 0usize;
+    let mut out = String::with_capacity(deck.len());
+    for l in deck.lines() {
+        let low = l.trim_start().to_ascii_lowercase();
+        let w = low.split_whitespace().next().unwrap_or("");
+        if w == ".subckt" {
+            depth += 1;
+        } else if w == ".ends" {
+            depth = depth.saturating_sub(1);
+        }
+        let mut line = l.to_string();
+        if depth == 0 && (low.starts_with('v') || low.starts_with('i')) {
+            let toks: Vec<&str> = low.split_whitespace().collect();
+            if let Some(k) = toks.iter().position(|t| *t == "dc") {
+                // the first token after `DC <value>` that starts a waveform: cut the line there
+                let after_value = toks.iter().skip(k + 2).position(|t| WAVES.iter().any(|wv| t.starts_with(wv) && t[wv.len()..].starts_with(['(', ' ']) || *t == *wv));
+                if let Some(j) = after_value {
+                    let keep = k + 2 + j;
+                    let mut cut = 0;
+                    let mut seen = 0;
+                    for (i, ch) in l.char_indices() {
+                        let ws = ch.is_whitespace();
+                        let prev_ws = i == 0 || l[..i].ends_with(char::is_whitespace);
+                        if !ws && prev_ws {
+                            if seen == keep {
+                                cut = i;
+                                break;
+                            }
+                            seen += 1;
+                        }
+                    }
+                    if cut > 0 {
+                        line = l[..cut].trim_end().to_string();
+                    }
+                }
+            }
+        }
+        out.push_str(&line);
+        out.push('\n');
+    }
+    out
+}
+
+/// An operating point from ngspice's transient-op fallback ([`from_transient_op`]) is the circuit's state 10 us after
+/// power-up. A circuit that settles slower is not at its DC state then: a TI OPA2990 whose 21 V supply comes through
+/// 100 ohm onto 3.3 uF (330 us) gave 21 V x (1 - exp(-10 us / 330 us)) = 0.63 V on its supply pin, 204 mA in the resistor
+/// and the capacitors, where the settled circuit has 20.97 V and 0.25 mA (2 x 120 uA quiescent current and the loads).
+/// The same power-up transient runs here on (0.1 s, 0.3 s, 1 s, 3 s, ... up to 100 s) until its end state agrees with
+/// the end state of the run before it (1 s at the least), and that end state is the operating point. Circuits that do not settle (oscillators, converters: many points) keep
+/// ngspice's answer. `(deck that ran, result, warning when the answer changed by more than 10 mV + 1 %)`.
+fn settled_op(deck: String, card: &str, w: bs_ngspice::NgWaves) -> Result<(String, bs_ngspice::NgWaves, Option<Diag>), Vec<Diag>> {
+    let last = card.lines().last().unwrap_or("").trim();
+    if last != ".op" || !from_transient_op(&w, card) {
+        return Ok((deck, w, None));
+    }
+    let tail = format!("{card}\n.end\n");
+    let Some(head) = deck.strip_suffix(&tail).map(|h| h.to_string()) else { return Ok((deck, w, None)) };
+    // an operating point holds every source at its DC value: a pulse or sine source would make the run a waveform (a
+    // 40 us pulse over 1 s is 25,000 periods) instead of a power-up that settles
+    let head = dc_sources(&head);
+    // 0.1 s, 0.3 s, 1 s, 3 s, ... (steps of three: an OPA2990 circuit's 1 s and 3 s runs agree where its 10 s run stops
+    // with "timestep too small" both ways), and nothing shorter than 1 s counts as settled: filters inside the models
+    // are slow (100 ms in OPA2990, 50 ms in TLV9061), and an OPA2990 run of 3 ms agreed with one of 1 ms to 7 uV with
+    // 0.33 mV still to go
+    let lengths: Vec<f64> = (0..7).map(|i| 0.1 * (if i % 2 == 0 { 1.0 } else { 3.0 }) * 10f64.powi(i / 2)).collect();
+    let mut k = 0;
+    let mut prev: Option<bs_ngspice::NgWaves> = None;
+    while k < lengths.len() {
+        let stop = lengths[k];
+        k += 1;
+        let f = crate::text::fmt_num;
+        // the first steps from power-up are the hard ones: a short first step whatever the length (a 0.1 s run with a
+        // 200 us first step stopped with "timestep too small" at 0.3 us where the 10 ms and 1 s runs went through)
+        // trapezoidal first, then Gear: the end state is what counts, and each method stops on some of these power-ups
+        // ("timestep too small": trapezoidal an OPA2990 run of 10 s at 8.8 s, which Gear ran in 237 points to the same
+        // state within 5 uV, Gear another OPA2990 circuit's 1 s run at 1.6 us, which trapezoidal ran)
+        let card = format!(".tran {} {} 0 {} uic\n.end\n", f((stop / 500.0).min(2e-6)), f(stop), f(stop / 50.0));
+        let mut got = None;
+        for method in ["", ".options method=gear\n"] {
+            let run = format!("{head}{method}{card}");
+            match bs_ngspice::run_ngspice(&run, None) {
+                Ok(t) => {
+                    got = Some((run, t));
+                    break;
+                }
+                Err(e) if is_final(&e) => return Err(final_diag(&e)),
+                Err(_) => {}
+            }
+        }
+        let Some((run, t)) = got else { continue };
+        let n = t.x.len();
+        // a switching or oscillating circuit makes many points and never settles: ngspice's answer stands
+        if n < 3 || n > 5000 {
+            break;
+        }
+        let series: Vec<bs_ngspice::NgSeries> = t
+            .series
+            .iter()
+            .filter(|s| !s.name.eq_ignore_ascii_case("time"))
+            .map(|s| bs_ngspice::NgSeries { name: s.name.clone(), raw: s.raw.clone(), unit: s.unit.clone(), values: vec![s.values.get(n - 1).copied().unwrap_or(f64::NAN)], imag: None })
+            .collect();
+        let op = bs_ngspice::NgWaves { analysis: w.analysis.clone(), plot: w.plot.clone(), x_name: w.x_name.clone(), x: w.x.clone(), series, warnings: w.warnings.clone() };
+        // settled: the end state agrees with the end state of the run before (a third or a tenth as long), to 5 uV +
+        // 5e-6 of each node's value (settled runs agree to 1 nV, a trapezoidal and a Gear run to 4 uV). Stillness over the run's own last
+        // half is not enough: a slow filter inside a model (50 ms in TLV9061, 100 ms in OPA2990) moves its output by
+        // 20 uV over the second half of a 1 ms run and by 0.9 mV more until it has settled, and a looser 20 uV + 2e-5
+        // took a 10 ms run of OPA2990 for settled with 0.3 mV still to go.
+        let same = stop > 0.99 && prev.as_ref().is_some_and(|p| op_difference(&op, 0, p, 0, 5e-6, 5e-6).is_none());
+        if !same {
+            prev = Some(op);
+            continue;
+        }
+        {
+            let note = op_difference(&w, 0, &op, 0, 0.01, 0.01).map(|(sig, va, vb)| {
+                Diag::warning(
+                    W_OP_SETTLED,
+                    format!(
+                        "ngspice found no DC operating point by Newton iteration, gmin stepping or source stepping. Its fallback, a transient of 10 us from power-up, stopped before the circuit settled: {sig} was {} there. Simulate ran that power-up transient on until the circuit settled ({}) and shows the settled state: {sig} is {}.",
+                        eng(va, "V"),
+                        eng(stop, "s"),
+                        eng(vb, "V")
+                    ),
+                    "Nothing to do if the result looks right. Slow parts of the circuit (a large capacitor behind a resistor, a slow filter inside a model) settle later than the 10 us ngspice waits.",
+                )
+            });
+            return Ok((run, op, note));
+        }
+    }
+    // not settled here (the power-up transient does not run or does not settle): ngspice's answer stands, and when one of
+    // the circuit's own capacitors still carries current in it, it is no DC state, so say so
+    let cap = w
+        .series
+        .iter()
+        .filter(|s| s.raw.len() > 5 && s.raw[..2].eq_ignore_ascii_case("@c") && s.raw.to_ascii_lowercase().ends_with("[i]"))
+        .filter_map(|s| s.values.first().map(|v| (s.raw[1..s.raw.len() - 3].to_ascii_uppercase(), v.abs())))
+        .filter(|(_, i)| i.is_finite())
+        .max_by(|a, b| a.1.total_cmp(&b.1));
+    let note = cap.filter(|(_, i)| *i > 1e-6).map(|(id, i)| {
+        Diag::warning(
+            W_OP_SETTLED,
+            format!(
+                "ngspice found no DC operating point by Newton iteration, gmin stepping or source stepping. The result shown is its fallback, the state 10 us after power-up, and it is not a DC state: {id} still carries {}. Simulate could not run that power-up transient on until the circuit settled.",
+                eng(i, "A")
+            ),
+            "Treat the operating point as unsettled. A transient from power-up (Start from initial conditions yes) shows where the circuit goes.",
+        )
+        .with_parts([id])
+    });
+    Ok((deck, w, note))
 }
 
 #[cfg(test)]
