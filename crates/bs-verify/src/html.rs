@@ -269,8 +269,9 @@ pub fn verify_report_with(rs: &[CircuitResult], approx: &[crate::approx::ApproxR
         let a_id = anchor(&r.file);
         if let Some(a) = r.approximate {
             h.push_str(&format!(
-                "<tr><td><a href=\"#{a_id}\">{}</a></td><td>all</td><td colspan=\"4\">vendor model (ngspice) vs behavioural equivalent</td><td><span class=\"warn\">APPROX ±{a:.1} %</span></td></tr>",
-                esc(&stem(&r.file))
+                "<tr><td><a href=\"#{a_id}\">{}</a></td><td>all</td><td colspan=\"4\">vendor model (ngspice) vs behavioural equivalent: {}</td><td><span class=\"warn\">APPROX ±{a:.1} %</span></td></tr>",
+                esc(&stem(&r.file)),
+                esc(&crate::approx_text(r))
             ));
             continue;
         }
@@ -330,6 +331,7 @@ pub fn verify_report_with(rs: &[CircuitResult], approx: &[crate::approx::ApproxR
         h.push_str(&format!("<h2 id=\"{}\">{} <span class=\"sub\">{}</span> {}</h2>", anchor(&r.file), esc(&r.name), esc(&stem(&r.file)), badge));
         if r.approximate.is_some() {
             h.push_str("<p class=\"sub\">Vendor subcircuit: ngspice runs the vendor model, bs-engine runs its behavioural equivalent (equiv). The tables below show how far the equivalent is from the vendor model; this is not a pass / fail comparison.</p>");
+            h.push_str(&format!("<p class=\"sub\">APPROX figure: {}</p>", esc(&crate::approx_text(r))));
         }
         if !r.note.is_empty() {
             h.push_str(&format!("<p>{}</p>", esc(&r.note)));

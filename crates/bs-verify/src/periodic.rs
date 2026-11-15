@@ -197,6 +197,133 @@ pub fn check(t: &[f64], yo: &[f64], yr: &[f64], settle: f64, floor: f64, ph: Opt
     })
 }
 
+/// Steady-state figures of one transient signal of a switching circuit, as tools/qa/live LV-VS1 reads a vendor-model
+/// circuit: over the last quarter of the run, on each simulator's own samples, the time-weighted mean and, for a signal
+/// that switches, the frequency of its rising mid-level crossings and its duty (the share of the window above the middle
+/// of its swing). A pointwise comparison of such a circuit measures where each switching edge falls and how each
+/// simulator started, so it says about 100 % for a converter whose output, frequency and duty agree within 1 %.
+#[derive(Clone, Debug, Default, serde::Serialize)]
+pub struct Steady {
+    /// The window, [0.75 stop, stop] (s).
+    pub from: f64,
+    pub to: f64,
+    pub mean_ours: f64,
+    pub mean_ref: f64,
+    /// The reference's scale: its range over [2 %, 100 %] of the run, at least 1 % of its magnitude and the floor.
+    pub scale: f64,
+    /// |mean_ours - mean_ref| in % of `scale`.
+    pub mean_pct: f64,
+    /// Switching signals only (the reference swings by at least half its scale in the window, with at least five
+    /// evenly spaced crossings): frequency (Hz) and duty (0..1) of each, None where that simulator's wave is not periodic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub freq_ours: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub freq_ref: Option<f64>,
+    /// |f_ours - f_ref| / f_ref in %, 100 when the reference switches and ours does not.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub freq_pct: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duty_ours: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duty_ref: Option<f64>,
+    /// |duty_ours - duty_ref| in percentage points (LV-VS1's oscDuty is absolute too), 100 when ours does not switch.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duty_pts: Option<f64>,
+}
+
+impl Steady {
+    /// The largest of the mean, frequency and duty figures (%).
+    pub fn worst(&self) -> f64 {
+        [Some(self.mean_pct), self.freq_pct, self.duty_pts].into_iter().flatten().fold(0.0f64, f64::max)
+    }
+
+    /// One line for the signal's detail.
+    pub fn detail(&self) -> String {
+        let mut s = format!(
+            "steady state over the last quarter ({:.4e} to {:.4e} s): mean {:.5e} vs {:.5e} ({:.3} % of the scale {:.3e})",
+            self.from, self.to, self.mean_ours, self.mean_ref, self.mean_pct, self.scale
+        );
+        if let Some(fr) = self.freq_ref {
+            let fo = self.freq_ours.map(|f| format!("{f:.5e}")).unwrap_or_else(|| "not periodic".into());
+            let dr = self.duty_ref.unwrap_or(f64::NAN);
+            let d_o = self.duty_ours.map(|d| format!("{d:.4}")).unwrap_or_else(|| "-".into());
+            s.push_str(&format!(
+                ", frequency {fo} vs {fr:.5e} Hz ({:.3} %), duty {d_o} vs {dr:.4} ({:.3} points)",
+                self.freq_pct.unwrap_or(f64::NAN),
+                self.duty_pts.unwrap_or(f64::NAN)
+            ));
+        }
+        s
+    }
+}
+
+/// Frequency and duty of `y(t)` over `[a, b]`: rising crossings of the middle of its swing in the window with 10 %
+/// hysteresis, None unless there are at least five, evenly spaced (every spacing within 20 % of the median).
+fn switching(t: &[f64], y: &[f64], a: f64, b: f64) -> Option<(f64, f64)> {
+    let (lo, hi) = t.iter().zip(y).filter(|(x, _)| **x >= a && **x <= b).fold((f64::MAX, f64::MIN), |m, (_, &v)| (m.0.min(v), m.1.max(v)));
+    if !(hi > lo) {
+        return None;
+    }
+    let c: Vec<f64> = crossings(t, y, a, lo, hi).into_iter().filter(|x| *x <= b).collect();
+    if c.len() < 5 {
+        return None;
+    }
+    let m = median_spacing(&c)?;
+    if !c.windows(2).all(|w| ((w[1] - w[0]) - m).abs() <= 0.2 * m) {
+        return None;
+    }
+    let f = (c.len() - 1) as f64 / (c[c.len() - 1] - c[0]);
+    let mid = 0.5 * (lo + hi);
+    let (mut above, mut total) = (0.0, 0.0);
+    for i in 1..t.len() {
+        let (x0, x1) = (t[i - 1].max(a), t[i].min(b));
+        if x1 <= x0 {
+            continue;
+        }
+        total += x1 - x0;
+        if 0.5 * (y[i - 1] + y[i]) > mid {
+            above += x1 - x0;
+        }
+    }
+    (total > 0.0).then_some((f, above / total))
+}
+
+/// [`Steady`] figures of ours (`to`, `yo`) against the reference (`tr`, `yr`), each on its own time points, for a run
+/// to `stop`. `floor`: the smallest scale (1 mV for a voltage). None when a window has no samples.
+pub fn steady(to: &[f64], yo: &[f64], tr: &[f64], yr: &[f64], stop: f64, floor: f64) -> Option<Steady> {
+    let (a, b) = (0.75 * stop, stop);
+    let (mo, ..) = window_stats(to, yo, a, b, &[])?;
+    let (mr, ..) = window_stats(tr, yr, a, b, &[])?;
+    // the reference's scale, as LV-VS1's scaleOf: its range from 2 % of the run on
+    let (smin, smax) = tr.iter().zip(yr).filter(|(t, _)| **t >= 0.02 * stop).fold((f64::MAX, f64::MIN), |m, (_, &v)| (m.0.min(v), m.1.max(v)));
+    if !(smax >= smin) {
+        return None;
+    }
+    let scale = (smax - smin).max(0.01 * smax.abs().max(smin.abs())).max(floor);
+    let mut s = Steady { from: a, to: b, mean_ours: mo, mean_ref: mr, scale, mean_pct: 100.0 * (mo - mr).abs() / scale, ..Default::default() };
+    // a switching signal: the reference swings by at least half its scale in the window
+    let (wmin, wmax) = tr.iter().zip(yr).filter(|(t, _)| **t >= a && **t <= b).fold((f64::MAX, f64::MIN), |m, (_, &v)| (m.0.min(v), m.1.max(v)));
+    if wmax - wmin >= 0.5 * scale {
+        if let Some((fr, dr)) = switching(tr, yr, a, b) {
+            s.freq_ref = Some(fr);
+            s.duty_ref = Some(dr);
+            match switching(to, yo, a, b) {
+                Some((fo, d_o)) => {
+                    s.freq_ours = Some(fo);
+                    s.duty_ours = Some(d_o);
+                    s.freq_pct = Some(100.0 * (fo - fr).abs() / fr);
+                    s.duty_pts = Some(100.0 * (d_o - dr).abs());
+                }
+                None => {
+                    s.freq_pct = Some(100.0);
+                    s.duty_pts = Some(100.0);
+                }
+            }
+        }
+    }
+    Some(s)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,6 +345,24 @@ mod tests {
             })
             .collect();
         (t, y)
+    }
+
+    #[test]
+    fn steady_figures_ignore_the_phase_and_see_frequency_and_duty() {
+        // the same wave started at another time (156 periods in the window): mean, frequency and duty agree, pointwise they do not
+        let (t, a) = train(0.0034, 0.00032, 0.25, 200000, 1e-6);
+        let (_, b) = train(0.0011, 0.00032, 0.25, 200000, 1e-6);
+        let s = steady(&t, &a, &t, &b, 0.2, 1e-3).expect("steady");
+        assert!(s.freq_ref.is_some() && s.worst() < 0.5, "{}", s.detail());
+        // 2 % faster and 5 points more duty
+        let (_, c) = train(0.0011, 0.00032 / 1.02, 0.30, 200000, 1e-6);
+        let s = steady(&t, &c, &t, &b, 0.2, 1e-3).expect("steady");
+        assert!((s.freq_pct.unwrap() - 2.0).abs() < 0.3 && (s.duty_pts.unwrap() - 5.0).abs() < 0.5, "{}", s.detail());
+        // a flat output with a small ripple: the mean alone
+        let flat: Vec<f64> = t.iter().map(|x| 24.0 + 0.01 * (x * 3e4).sin()).collect();
+        let f2: Vec<f64> = flat.iter().map(|v| v * 1.001).collect();
+        let s = steady(&t, &f2, &t, &flat, 0.2, 1e-3).expect("steady");
+        assert!(s.freq_ref.is_none() && s.mean_pct > 0.0 && s.mean_pct < 15.0, "{}", s.detail());
     }
 
     #[test]

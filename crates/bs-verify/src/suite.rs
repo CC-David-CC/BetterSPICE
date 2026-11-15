@@ -311,6 +311,7 @@ pub fn judge(e: &Expect, got: Result<(f64, String), String>) -> SignalResult {
         diagnosis: e.bug.clone(),
         reference: "expect".into(),
         plot: None,
+        steady: None,
     }
 }
 

@@ -267,6 +267,10 @@ pub struct SignalResult {
     pub reference: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plot: Option<PlotData>,
+    /// Vendor-model transients only: the steady-state figures over the last quarter (mean, and frequency and duty of a
+    /// switching signal), the figures that mean something where the pointwise error measures edge timing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub steady: Option<periodic::Steady>,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -302,10 +306,18 @@ pub struct CircuitResult {
     /// Not compared (approximate-class parts, nothing to run); does not count as a failure.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skipped: Option<String>,
-    /// Vendor subckt with a behavioural equivalent: worst transient error in percent of range
-    /// (ngspice runs the vendor model, the engine runs the equivalent). Reported as APPROX, not PASS / FAIL.
+    /// Vendor subckt with a behavioural equivalent (ngspice runs the vendor model, the engine runs the equivalent),
+    /// reported as APPROX, not PASS / FAIL. A switching circuit: the worst steady-state figure in percent (last-quarter
+    /// means in % of each signal's scale, switching frequency in %, duty in points). Otherwise the worst pointwise
+    /// transient error in percent of range.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approximate: Option<f64>,
+    /// The strict pointwise figure (worst transient voltage error in percent of range), always kept beside `approximate`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approximate_pointwise: Option<f64>,
+    /// What `approximate` is: "steady state: ..." (with the signal and figure that set it) or "pointwise".
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub approximate_basis: String,
     pub pass: bool,
 }
 
@@ -744,7 +756,34 @@ pub fn verify_file(bsc: &Path) -> CircuitResult {
                 let tran = res.analyses.iter().filter(|a| a.kind == "tran").flat_map(|a| a.signals.iter()).filter(|s| !s.max_abs.is_nan() && s.unit == "V").map(|s| 100.0 * s.secondary).fold(f64::NAN, f64::max);
                 let ac = res.analyses.iter().filter(|a| a.kind == "ac").flat_map(|a| a.signals.iter()).filter(|s| !s.max_abs.is_nan()).map(|s| 100.0 * (10f64.powf(s.max_abs / 20.0) - 1.0)).fold(f64::NAN, f64::max);
                 let worst = if tran.is_finite() { tran } else if ac.is_finite() { ac } else { 0.0 };
-                res.approximate = Some(worst);
+                // a switching circuit (a signal with a switching frequency in the reference): the steady-state figures, as
+                // LV-VS1 reads these circuits. The pointwise figure there measures edge timing and the start (bs-engine
+                // starts from its operating point, ngspice from 0 V when it has none), about 100 % for a converter that agrees
+                let steady: Vec<(&str, &periodic::Steady)> =
+                    res.analyses.iter().filter(|a| a.kind == "tran").flat_map(|a| a.signals.iter()).filter(|s| s.unit == "V").filter_map(|s| s.steady.as_ref().map(|st| (s.name.as_str(), st))).collect();
+                if steady.iter().any(|(_, st)| st.freq_ref.is_some()) {
+                    let (name, st) = steady.iter().copied().fold(("", None::<&periodic::Steady>), |b, (n, st)| if b.1.is_none_or(|w| st.worst() > w.worst()) { (n, Some(st)) } else { b });
+                    let st = st.expect("a steady figure");
+                    let w = st.worst();
+                    let what = if st.freq_pct.is_some_and(|f| f >= w) {
+                        format!("switching frequency {w:.2} %")
+                    } else if st.duty_pts.is_some_and(|d| d >= w) {
+                        format!("duty {w:.2} points")
+                    } else {
+                        format!("mean {w:.2} % of its scale")
+                    };
+                    let freqs: Vec<String> = steady.iter().filter_map(|(n, s)| s.freq_pct.map(|f| format!("{n} {f:.2} %"))).collect();
+                    res.approximate = Some(w);
+                    res.approximate_basis = format!(
+                        "steady state over the last quarter (means, switching frequency and duty): worst {name} {what}, switching frequency of {}, pointwise worst {} % of range",
+                        freqs.join(", "),
+                        if tran.is_finite() { format!("{tran:.1}") } else { "-".into() }
+                    );
+                } else {
+                    res.approximate = Some(worst);
+                    res.approximate_basis = "pointwise".into();
+                }
+                res.approximate_pointwise = Some(worst);
             }
             res
         }
@@ -1153,6 +1192,7 @@ fn run_analysis_inner(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64
                     diagnosis: String::new(),
                     reference: String::new(),
                     plot: None,
+                    steady: None,
                 });
             }
             note_dropped(&mut ar, &dropped);
@@ -1313,6 +1353,8 @@ fn run_analysis_inner(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64
                 }
                 let err: Vec<f64> = yo.iter().zip(yr.iter()).map(|(a, b)| a - b).collect();
                 let _ = err;
+                // a vendor model against its stand-in: the steady-state figures, on each simulator's own points
+                let steady = if is_tran && vendor_run_ctx() && unit == "V" { periodic::steady(&ours.t, &os.values, &ngx, &ngy, *stop, abs_floor.max(1e-3)) } else { None };
                 let (dx, dy) = decimate(&grid, &[&yo, &yr], PLOT_BUCKETS);
                 ar.signals.push(SignalResult {
                     name: w.clone(),
@@ -1333,6 +1375,9 @@ fn run_analysis_inner(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64
                         if let Some(p) = &periodic {
                             d = format!("{d} | {}", p.detail);
                         }
+                        if let Some(st) = &steady {
+                            d = format!("{d} | {}", st.detail());
+                        }
                         d
                     },
                     pass,
@@ -1345,6 +1390,7 @@ fn run_analysis_inner(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64
                         String::new()
                     },
                     plot: Some(PlotData { x: dx, ours: dy[0].clone(), ngspice: dy[1].clone(), ..Default::default() }),
+                    steady,
                 });
             }
             note_dropped(&mut ar, &dropped);
@@ -1486,6 +1532,7 @@ fn run_analysis_inner(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64
                     diagnosis: String::new(),
                     reference: String::new(),
                     plot: Some(PlotData { x: f, ours: odb, ngspice: rdb, ours_phase: oph, ngspice_phase: rph }),
+                    steady: None,
                 });
             }
             note_dropped(&mut ar, &dropped);
@@ -1582,6 +1629,7 @@ fn run_noise(c: &Circuit, ar: &mut AnalysisResult, o: &SimOptions, opt_line: &st
         diagnosis: String::new(),
         reference: String::new(),
         plot: None,
+        steady: None,
     };
     ar.signals.push(row(
         "onoise",
@@ -2134,6 +2182,17 @@ pub fn summarize(rs: &[CircuitResult]) -> Summary {
     s
 }
 
+/// What an APPROX circuit's figure is: the steady-state figures of a switching circuit with the pointwise figure beside
+/// them, or the pointwise figure alone.
+pub fn approx_text(r: &CircuitResult) -> String {
+    let a = r.approximate.unwrap_or(f64::NAN);
+    if r.approximate_basis.starts_with("steady") {
+        format!("{a:.2} %, {}", r.approximate_basis)
+    } else {
+        format!("worst {a:.2} % of range (pointwise)")
+    }
+}
+
 /// Plain-text table: circuit, analysis, signal, max err, tolerance, PASS/FAIL.
 pub fn text_table(rs: &[CircuitResult], failures_only: bool) -> String {
     let mut rows: Vec<[String; 6]> = vec![["circuit".into(), "analysis".into(), "signal".into(), "max err".into(), "tolerance".into(), "result".into()]];
@@ -2141,7 +2200,7 @@ pub fn text_table(rs: &[CircuitResult], failures_only: bool) -> String {
         let cname = Path::new(&r.file).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         if let Some(a) = r.approximate {
             if !failures_only {
-                rows.push([cname.clone(), "tran".into(), "-".into(), format!("vendor model (ngspice) vs behavioural equivalent: worst {a:.2} % of range"), "-".into(), format!("APPROX ±{a:.1} %")]);
+                rows.push([cname.clone(), "tran".into(), "-".into(), format!("vendor model (ngspice) vs behavioural equivalent: {}", approx_text(r)), "-".into(), format!("APPROX ±{a:.1} %")]);
             }
             continue;
         }
