@@ -141,6 +141,10 @@
 .status { overflow: hidden; }
 .status > span:not(.grow) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status .diag, .status .f1-hint { flex: none; }
+/* the optional readouts give way first: the engine and Accurate states were cut with an ellipsis beside them between
+   1180 and 1300 px (hunt HN5), and the threads readout (up to 380 px) goes below 1366 px */
+.status > span.opt { flex-shrink: 100; }
+@media (max-width: 1365px) { .status .opt-wide { display: none; } }
 @media (max-width: 1180px) { .status .opt { display: none; } }
 @media (max-width: 960px) { .status > span:not(.grow) { display: none; } }
 .status .diag { border: 0; background: none; padding: 0 8px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; font-size: 11px; align-self: stretch; min-width: 24px; }

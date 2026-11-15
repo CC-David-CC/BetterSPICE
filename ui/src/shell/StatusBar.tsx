@@ -68,7 +68,7 @@ export function StatusBar() {
       {modelNote.value.retired.length > 0 && <span class="warn" title={`The catalog model of ${modelNote.value.retired.join(', ')} was retired because it does not run, so Simulate cannot load it. Open Diagnostics for the reason.`}>Retired model <b>{modelNote.value.retired.join(', ')}</b></span>}
       <span class="opt">Step <b>{eng(dt.value, 's')}</b></span><span class="opt">Cost <b>{usPerStep.value && !emptySheet.value ? usPerStep.value.toFixed(1) + ' µs/step' : '–'}</b></span>
       <span class="opt">Nodes <b>{nodeCount.value}</b></span>
-      <span class="opt" title={threadsTip()}>
+      <span class="opt opt-wide" title={threadsTip()}>
         {lastRunThreads.value != null && <>{threadsLabel(lastRunThreads.value, lastRunKind.value).lead} <b>{threadsLabel(lastRunThreads.value, lastRunKind.value).count}</b> {threadsLabel(lastRunThreads.value, lastRunKind.value).note && `${threadsLabel(lastRunThreads.value, lastRunKind.value).note} `}· </>}
         {parallelLabel().lead} <b>{parallelLabel().count}</b></span>
       {/* paused, the canvas only redraws on demand: a frame count then reads as "2 fps", which looks broken; an empty
