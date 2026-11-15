@@ -1,0 +1,9 @@
+[
+  {
+    "id": "D37",
+    "kind": "clipped",
+    "where": "input\\.simfield",
+    "text": "^[0-9.]+ ?[a-zµ]?s$",
+    "why": "The Simulate-for field (\"200 ms\"): the canvas measureText estimate says the text is wider than the field, but in WebView2 the text fits (checked on screenshots at every size). A false positive of the measuring, not a clipped field."
+  }
+]

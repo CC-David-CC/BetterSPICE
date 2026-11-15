@@ -105,6 +105,7 @@ const SCENARIOS = [
 async function main() {
   const server = urlArg ? { url: urlArg, stop: () => {} } : await startPreview();
   const checks = readFileSync(path.join(here, 'checks.js'), 'utf8');
+  const allow = JSON.parse(readFileSync(path.join(here, 'allow.json'), 'utf8'));
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--font-render-hinting=none'] });
   if (shots) mkdirSync(shotDir, { recursive: true });
   let total = 0;
@@ -125,6 +126,7 @@ async function main() {
         for (const st of sc.steps) { await st(page); await sleep(120); }
         await sleep(350);
         await page.evaluate(checks);
+        await page.evaluate(a => { window.__uiAuditAllow = a; }, allow);
         const probs = await page.evaluate(() => window.__uiAudit());
         const tag = `${w}x${h} ${sc.name}`;
         if (probs.length) {

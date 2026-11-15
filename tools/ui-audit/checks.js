@@ -114,3 +114,14 @@ window.__uiAudit = function () {
   }
   return problems;
 };
+
+// Allow list (tools/ui-audit/allow.json): known false positives, each with the reason. An entry matches a problem when its kind
+// is equal and its `where` and `text` patterns (regular expressions, both optional) match. audit.mjs and the real-app suite
+// (tools/qa/ui-suite/f15-layout.mjs) set window.__uiAuditAllow before they call the audit; a problem that matches is dropped.
+window.__uiAuditRaw = window.__uiAudit;
+window.__uiAudit = function (allow) {
+  const list = allow || window.__uiAuditAllow || [];
+  const problems = window.__uiAuditRaw();
+  if (!list.length) return problems;
+  return problems.filter(p => !list.some(a => a.kind === p.kind && (!a.where || new RegExp(a.where).test(p.where)) && (!a.text || new RegExp(a.text).test(p.text))));
+};

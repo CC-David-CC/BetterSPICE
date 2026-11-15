@@ -18,7 +18,7 @@ export async function connect({ onNewDoc } = {}) {
   let page;
   for (let i = 0; i < 60 && !page; i++) {
     const pages = await browser.pages();
-    page = pages.find(p => /tauri\.localhost|^tauri:/.test(p.url())) ?? pages.find(p => p.url() && p.url() !== 'about:blank' && !/^devtools/.test(p.url()));
+    page = pages.find(p => /tauri\.localhost|^tauri:/.test(p.url())) ?? pages.find(p => p.url() && p.url() !== 'about:blank' && !/^(devtools|chrome)/.test(p.url()));
     if (!page) await sleep(500);
   }
   if (!page) throw new Error('no app page found');

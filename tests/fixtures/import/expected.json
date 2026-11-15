@@ -1,0 +1,234 @@
+{
+ "bad": {
+  "bad_binary.asc": [],
+  "bad_empty.epro": [],
+  "bad_truncated.kicad_sch": [
+   "schematic"
+  ]
+ },
+ "easyeda_bridge.epro": {
+  "kind": "easyeda",
+  "nets": 4,
+  "op": {
+   "L": 6.0,
+   "M": 2.0
+  },
+  "parts": 4,
+  "supplies": 1,
+  "supplyPort": "+8V"
+ },
+ "easyeda_divider.epro": {
+  "kind": "easyeda",
+  "nets": 3,
+  "op": {
+   "+10V": 10.0,
+   "MID": 5.0
+  },
+  "parts": 2,
+  "supplies": 1,
+  "supplyPort": "+10V"
+ },
+ "easyeda_divider2.epro": {
+  "kind": "easyeda",
+  "nets": 3,
+  "op": {
+   "OUT": 9.0
+  },
+  "parts": 2,
+  "supplies": 1,
+  "supplyPort": "+12V"
+ },
+ "easyeda_parallel.epro": {
+  "kind": "easyeda",
+  "nets": 3,
+  "op": {
+   "B": 5.0
+  },
+  "parts": 3,
+  "supplies": 1,
+  "supplyPort": "+10V"
+ },
+ "easyeda_series3.epro": {
+  "kind": "easyeda",
+  "nets": 4,
+  "op": {
+   "B": 7.5,
+   "C": 4.5
+  },
+  "parts": 3,
+  "supplies": 1,
+  "supplyPort": "+9V"
+ },
+ "kicad10_bridge.kicad_sch": {
+  "kind": "kicad",
+  "nets": 4,
+  "op": {
+   "L": 6.0,
+   "M": 2.0
+  },
+  "parts": 5,
+  "version": 20260101
+ },
+ "kicad10_two_sources.kicad_sch": {
+  "kind": "kicad",
+  "nets": 4,
+  "op": {
+   "M": 7.0
+  },
+  "parts": 4,
+  "version": 20260101
+ },
+ "kicad6_divider.kicad_sch": {
+  "kind": "kicad",
+  "nets": 3,
+  "op": {
+   "IN": 10.0,
+   "MID": 5.0
+  },
+  "parts": 3,
+  "version": 20211123
+ },
+ "kicad6_rlc.kicad_sch": {
+  "kind": "kicad",
+  "nets": 4,
+  "op": {
+   "C": 5.0
+  },
+  "parts": 4,
+  "version": 20211123
+ },
+ "kicad7_divider.kicad_sch": {
+  "kind": "kicad",
+  "nets": 3,
+  "op": {
+   "OUT": 9.0
+  },
+  "parts": 3,
+  "version": 20230121
+ },
+ "kicad7_parallel.kicad_sch": {
+  "kind": "kicad",
+  "nets": 3,
+  "op": {
+   "B": 5.0
+  },
+  "parts": 4,
+  "version": 20230121
+ },
+ "kicad8_rc.kicad_sch": {
+  "kind": "kicad",
+  "nets": 3,
+  "op": {
+   "OUT": 5.0
+  },
+  "parts": 3,
+  "version": 20231120
+ },
+ "kicad8_rl.kicad_sch": {
+  "kind": "kicad",
+  "nets": 3,
+  "op": {
+   "X": 0.0
+  },
+  "parts": 3,
+  "version": 20231120
+ },
+ "kicad9_diode.kicad_sch": {
+  "kind": "kicad",
+  "nets": 3,
+  "op": {},
+  "parts": 3,
+  "version": 20250114
+ },
+ "kicad9_series3.kicad_sch": {
+  "kind": "kicad",
+  "nets": 4,
+  "op": {
+   "B": 7.5,
+   "C": 4.5
+  },
+  "parts": 4,
+  "version": 20250114
+ },
+ "lt_bridge.asc": {
+  "kind": "ltspice",
+  "nets": 4,
+  "op": {
+   "L": 6.0,
+   "M": 2.0
+  },
+  "parts": 5
+ },
+ "lt_diode.asc": {
+  "kind": "ltspice",
+  "nets": 3,
+  "op": {},
+  "parts": 3
+ },
+ "lt_divider.asc": {
+  "kind": "ltspice",
+  "nets": 3,
+  "op": {
+   "IN": 10.0,
+   "MID": 5.0
+  },
+  "parts": 3
+ },
+ "lt_divider2.asc": {
+  "kind": "ltspice",
+  "nets": 3,
+  "op": {
+   "OUT": 9.0
+  },
+  "parts": 3
+ },
+ "lt_parallel.asc": {
+  "kind": "ltspice",
+  "nets": 3,
+  "op": {
+   "B": 5.0
+  },
+  "parts": 4
+ },
+ "lt_rc.asc": {
+  "kind": "ltspice",
+  "nets": 3,
+  "op": {
+   "OUT": 5.0
+  },
+  "parts": 3
+ },
+ "lt_rl.asc": {
+  "kind": "ltspice",
+  "nets": 3,
+  "op": {
+   "X": 0.0
+  },
+  "parts": 3
+ },
+ "lt_rlc.asc": {
+  "kind": "ltspice",
+  "nets": 4,
+  "op": {
+   "C": 5.0
+  },
+  "parts": 4
+ },
+ "lt_series3.asc": {
+  "kind": "ltspice",
+  "nets": 4,
+  "op": {
+   "B": 7.5,
+   "C": 4.5
+  },
+  "parts": 4
+ },
+ "lt_two_sources.asc": {
+  "kind": "ltspice",
+  "nets": 4,
+  "op": {
+   "M": 7.0
+  },
+  "parts": 4
+ }
+}
