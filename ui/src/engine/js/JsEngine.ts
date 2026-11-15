@@ -14,7 +14,7 @@ import { DigitalLog } from './j2/digital';
 import type { DbgCmd, DbgState } from '../mcuDebugTypes';
 import { J1_DEVICES, J1_DISCRETE, j1DcGroups } from './j1';
 import { J4_DEVICES, J4_DISCRETE, j4DcGroups } from './j4';
-import { J6_DEVICES, J6_DISCRETE, j6DcGroups } from './j6';
+import { J6_DEVICES, J6_DISCRETE, J6_OVERRIDE, j6DcGroups } from './j6';
 
 // as bs-engine's gmin: 1 nS from every node to ground leaked as much as an isolated ground's 1 GΩ barrier, once per
 // node of the domain
@@ -77,6 +77,10 @@ function diag(code: string, message: string, fix: string, parts: string[] = [], 
   return { severity, code, message, fix, parts, at, time, source: 'js' };
 }
 
+/** devices/mod.rs is_passthrough: the part types whose pins hold a floating net without making it an error (checks.rs) */
+const PASSTHROUGH = new Set(['probe', 'label', 'conn', 'sw', 'switch', 'net_tie', 'jumper', 'testpoint', 'tp', 'mount', 'subckt', 'fuse', 'relay', 'relay_latch']);
+/** the voltage sources (devices.ts VSrc): their accept reads the branch current at the solution */
+const SOL_TYPES = new Set(['vdc', 'vsin', 'vpulse', 'vpwl', 'vfunc', 'vsquare']);
 /** the part types heat() gives a junction temperature */
 const HEAT_TYPES = new Set(['reg', 'vref', 'opamp']);
 export class JsEngine implements LiveEngine {
@@ -351,7 +355,7 @@ export class JsEngine implements LiveEngine {
       this.factorValid = false;
       return false;
     };
-    if (!this.dcSolve()) return fail();
+    if (!this.dcRetry()) return fail();
     const disc = this.devs.filter(d => DISCRETE.has(d.part.type));
     // a ctrl script's state holds Rhai i64s (bigints): written as text with a mark
     const sig = () => JSON.stringify(disc.map(d => d.save()), (_k, v) => (typeof v === 'bigint' ? `${v}n` : v));
@@ -368,13 +372,17 @@ export class JsEngine implements LiveEngine {
       }
       if (!who.length) break;
       const now = sig();
-      if (seen.includes(now)) {
+      // engine.rs op_from: a cycle is a set of states seen before, and parts that keep no state (a gate driver, whose save is
+      // empty) give no set to see: the rounds go on while a part changes (a gatedrv's first DC accept takes its inputs and
+      // UVLO and reports a change, the next one none; its null save read as the same set at once gave W_DC_CYCLE, WASM none)
+      const stateless = disc.every(d => { const s = d.save(); return s === null || s === undefined || (Array.isArray(s) && s.length === 0); });
+      if (!stateless && seen.includes(now)) {
         diags.push(diag('W_DC_CYCLE', `${who.join(', ')} keep switching at the DC operating point: the circuit has no stable DC state (an oscillator). The point uses the last state.`,
           'Use a transient analysis for this circuit, or break the feedback loop for the DC analysis.', who, [], 'warning', 0));
         break;
       }
       seen.push(now);
-      if (!this.dcSolve()) return fail();
+      if (!this.dcRetry()) return fail();
     }
     this.linDirty = true;
     this.factorValid = false;
@@ -383,10 +391,43 @@ export class JsEngine implements LiveEngine {
     return true;
   }
 
+  /** The DC solve of operatingPoint, and when its pseudo-transient fails, engine.rs dc_solve's gmin stepping: the solve at
+   *  OP_DT (a capacitor open, an inductor a short) with a conductance from every net to ground, 10 mS first (raised tenfold
+   *  up to 1 S until a solve converges), then lowered by a factor that grows by 1.5 to 10 after each solve and is taken back
+   *  and halved (its square root) after a failure, down to the circuit's gmin, and last the solve without it. A UC3843's
+   *  reference, which charges its capacitor through a 100 mA current limit, made Newton bounce between the limits in every
+   *  step of the ramp and in the plain solve (the limiter's slope is near 0 there); the WASM engine solves it by this
+   *  stepping. Only a circuit whose pseudo-transient fails gets here (before, it started at 0 V with W_OP). */
+  private dcRetry(): boolean {
+    if (this.dcSolve()) return true;
+    const g0 = this.gmin, all0 = this.gminAll, start = this.x.slice(), good = this.x.slice();
+    const set = (g: number, all: boolean) => { this.gmin = g; this.gminAll = all; this.linDirty = true; this.factorValid = false; };
+    let g = 1e-2, factor = 10, first = true, ok = false;
+    for (let tries = 0; tries < 200; tries++) {
+      set(Math.max(g, g0), true);
+      if (this.dcSolve(OP_DT)) {
+        first = false; good.set(this.x);
+        if (g <= g0) { set(g0, all0); ok = this.dcSolve(OP_DT); break; }
+        g /= factor; factor = Math.min(factor * 1.5, 10);
+      } else if (first) {
+        g *= 10;
+        if (g > 1) break;
+        this.x.set(start);
+      } else {
+        this.x.set(good);
+        g *= factor; factor = Math.sqrt(factor);
+        if (factor < 1.0001) break;
+        g /= factor;
+      }
+    }
+    set(g0, all0);
+    if (!ok) this.x.set(start);
+    return ok;
+  }
   /** The DC solve of operatingPoint: the pseudo-transient with the discrete states held. False when a step fails. */
-  private dcSolve(): boolean {
+  private dcSolve(dt0 = Math.min(this._dt, OP_DT)): boolean {
     const S = this.S;
-    let dt = Math.min(this._dt, OP_DT), last = this.x.slice(), settled = false, cuts = 0, grow = 10;
+    let dt = dt0, last = this.x.slice(), settled = false, cuts = 0, grow = 10;
     for (let pass = 0; pass < OP_PASSES && !settled; pass++) {
       // a pass that does not converge (a switch closing around a saturated op-amp in a later round) is tried again with
       // an eighth of the step, as a transient step is, at most 12 times; the steps grow by 4 from there instead of 10
@@ -502,7 +543,7 @@ export class JsEngine implements LiveEngine {
     parts.forEach((p, i) => {
       // one symbol per isolated ground domain carries the barrier (unless the domain is wired to the main ground)
       const dom = p.type === 'gnd' ? gndDomain(p.p) : '';
-      const C = dom && !isoSeen.has(dom) && topo.pinNets[i][0] !== 0 ? (isoSeen.add(dom), IsoGnd) : J2_OVERRIDE[p.type] ?? DEVICES[p.type] ?? J2_DEVICES[p.type] ?? J1_DEVICES[p.type] ?? J4_DEVICES[p.type] ?? J6_DEVICES[p.type];
+      const C = dom && !isoSeen.has(dom) && topo.pinNets[i][0] !== 0 ? (isoSeen.add(dom), IsoGnd) : J2_OVERRIDE[p.type] ?? J6_OVERRIDE[p.type] ?? DEVICES[p.type] ?? J2_DEVICES[p.type] ?? J1_DEVICES[p.type] ?? J4_DEVICES[p.type] ?? J6_DEVICES[p.type];
       if (C === IsoGnd) p = { ...p, p: { ...p.p, r_iso: isoVal(dom, 'r_iso'), c_iso: isoVal(dom, 'c_iso') } };
       if (!C) {
         this.devOfPart.push(null);
@@ -552,8 +593,11 @@ export class JsEngine implements LiveEngine {
     // the parts a frame asks for extras: an own extra(), or a junction temperature (heat())
     this.extraDevs = this.devs.filter(d => d.hasExtra || d.part.type === 'reg' || d.part.type === 'vref' || d.part.type === 'opamp');
     // engine.rs records every integration state at the last Newton load: every part but those with a discrete state (which
-    // decide at the solution) takes its states and history at that iterate
-    this.atLoadDev = this.devs.map(d => d.atLoad || (!d.discrete && !DISCRETE.has(d.part.type)));
+    // decide at the solution) takes its states and history at that iterate. A voltage source has no state: its accept gives
+    // only its current, which Rust reports at the solution (Device::pin_currents at x); taken at the last load it was one
+    // Newton update behind (4 uA off the supply of a multiplier whose output stage converges slowly, where the solution
+    // itself was within 3e-16 A of WASM's)
+    this.atLoadDev = this.devs.map(d => !SOL_TYPES.has(d.part.type) && (d.atLoad || (!d.discrete && !DISCRETE.has(d.part.type))));
     this.oldDevs = this.devs.filter(d => (d.iter || d.nl) && !d.rust);
     this.zDevs = this.devs.filter(d => owns(d, 'stampZ'));
     this.nlDevs = this.devs.filter(d => owns(d, 'stampNL'));
@@ -652,8 +696,12 @@ export class JsEngine implements LiveEngine {
         const ids = new Set<string>(), at: Pt[] = [];
         parts.forEach((p, i) => topo.pinNets[i].forEach((pn, j) => { if (pn === n) { ids.add(p.id); at.push(p.pins[j]); } }));
         const first = [...ids][0];
-        diags.push(diag('E_FLOATING_NET', `${describeNet(topo, n)} has no DC path to ground.`,
-          `Add a resistor from this net to ground${first ? ' or connect ' + first + ' to the circuit' : ''}.`, [...ids], at.slice(0, 6)));
+        // checks.rs check_floating: isolated grounds / shields and nets held only by open or no-model pins (connectors, boxes
+        // without a model, switches) are normal on imported boards: a warning, gmin ties them to ground and the rest runs
+        const benign = Array.from({ length: topo.nNets - 1 }, (_, k) => k + 1).some(m => ff(m) === r && (/GND|SHIELD|EARTH/.test((topo.netNames.get(m) ?? '').toUpperCase())
+          || parts.some((p, i) => PASSTHROUGH.has(p.type) && topo.pinNets[i].includes(m))));
+        diags.push(diag(benign ? 'W_FLOATING_NET' : 'E_FLOATING_NET', `${describeNet(topo, n)} has no DC path to ground.${benign ? ' It is held at 0 V by gmin (1e-12 S).' : ''}`,
+          `Add a resistor from this net to ground${first ? ' or connect ' + first + ' to the circuit' : ''}.`, [...ids], at.slice(0, 6), benign ? 'warning' : 'error'));
       }
     }
     // current source with an open path
@@ -669,6 +717,15 @@ export class JsEngine implements LiveEngine {
         }
       }
     });
+  }
+
+  /** live.rs send_text: text typed into the Console for a part (a USB-UART bridge sends it on TXD, j6/chipx.ts textIn) */
+  sendText(id: string, text: string): Diag | null {
+    const idx = this.doc.parts.findIndex(p => p.id === id);
+    if (idx < 0) return diag('E_PARAM', `There is no part ${id}.`, 'Pick an existing part id.');
+    const d = this.devOfPart[idx] as (Dev & { textIn?: (s: string) => boolean }) | null;
+    if (d && typeof d.textIn === 'function' && d.textIn(text)) return null;
+    return diag('E_PARAM', `${id} does not take text from the Console.`, 'Send text to a USB-UART bridge (chip, variant usb_uart).', [id]);
   }
 
   setParam(id: string, key: string, value: unknown): Diag | null {

@@ -15,6 +15,8 @@ export const root = path.join(here, '..', '..', '..');
 const vite = await createServer({ root: path.join(here, '..', '..'), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } });
 after(() => vite.close());
 export const { JsEngine } = await vite.ssrLoadModule('/src/engine/js/JsEngine.ts');
+/** a module of ui/src through the same vite server (the JS engine's own instances) */
+export const load = p => vite.ssrLoadModule(p);
 
 const pkg = process.env.BSPICE_LIVE_PKG || path.join(here, '..', '..', 'src', 'engine', 'wasm', 'pkg');
 export let wasm = null;

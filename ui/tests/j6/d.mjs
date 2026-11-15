@@ -2,9 +2,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createServer } from 'vite';
-const here = path.dirname(fileURLToPath(import.meta.url));
 import { JsEngine, wasm, noWasm, P, doc, example, jsRun, wasmRun, at, worstAt, assertClose, rising, falling, since, withSet, VT } from './harness.mjs';
 
 /** wasmRun, but stopping on the first accepted step at or past `stop` (the JS run's last time: with the same steps the frames,
@@ -251,16 +248,10 @@ function both(d, stop, names, pins = []) {
 
 // ------------------------------------------------------------------ chip usb_uart, i2c_dev, spi_dev (chip_uart.rs, chip_reg.rs)
 {
-  // JsEngine finds J4's chip constructor first. Until j4/chip.ts hands these variants to j6/chipx.ts (CHIP_J6), these tests
-  // run on an engine of their own whose chip entry is routed through routeChip (a second module graph, the source untouched).
-  const vite2 = await createServer({ root: path.join(here, '..', '..'), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } });
-  after(() => vite2.close());
-  const E2 = (await vite2.ssrLoadModule('/src/engine/js/JsEngine.ts')).JsEngine;
-  const J4 = await vite2.ssrLoadModule('/src/engine/js/j4/index.ts');
-  const CX = await vite2.ssrLoadModule('/src/engine/js/j6/chipx.ts');
-  J4.J4_DEVICES.chip = CX.routeChip(J4.J4_DEVICES.chip);
+  // JsEngine hands these variants to j6/chipx.ts (j6/index.ts J6_OVERRIDE: chip routed through routeChip)
+  const E2 = JsEngine;
 
-  /** the JS run on the routed engine: rows, frame, warnings, Console lines; `at` = [[time, fn(engine)]] done between chunks */
+  /** the JS run: rows, frame, warnings, Console lines; `at` = [[time, fn(engine)]] done between chunks */
   function jsChip(d, stop, nets, pins = [], acts = []) {
     const e = new E2();
     const load = e.load(structuredClone(d));
@@ -305,7 +296,7 @@ function both(d, stop, names, pins = []) {
     ]);
     const tb = 1 / 115200;
     // typed while the send text is still going out: it queues behind it, so it starts at the stop bit's end in both engines
-    const typed = [[0.2e-3, e => assert.equal(e.devOfPart[d.parts.findIndex(p => p.id === 'U1')].textIn('ok'), true)]];
+    const typed = [[0.2e-3, e => assert.equal(e.sendText('U1', 'ok'), null)]];
     const { j, w } = bothChip(d, 2e-3, ['TXD', 'RXD', 'V3', 'DTR'], [['U1', 15]], typed, [[0.2e-3, e => e.sendText('U1', 'ok')]]);
     assertClose(j.rows, w.rows, ['TXD', 'RXD', 'V3', 'DTR', 'I(VCC)'], [1e-6, 1e-6, 1e-6, 1e-6, 1e-9]);
     assert.deepEqual(j.logs.map(l => l.text), w.logs.map(l => l.text));
