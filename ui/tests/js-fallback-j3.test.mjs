@@ -15,6 +15,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const vite = await createServer({ root: path.join(here, '..'), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
 after(() => vite.close());
 const { JsEngine } = await vite.ssrLoadModule('/src/engine/js/JsEngine.ts');
+const { McuDebugCore } = await vite.ssrLoadModule('/src/engine/mcuDebugCore.ts');
 
 const pkg = process.env.BSPICE_LIVE_PKG || path.join(here, '..', 'src', 'engine', 'wasm', 'pkg');
 let wasm = null;
@@ -236,4 +237,346 @@ test('mcu Rhai pinmap with the ctrl peripherals (ctrl.rs): timer_pwm with comple
   const { W, J } = both(doc, 3e-3);
   assert.ok(W.logs.some(l => l.startsWith('comp')) && W.logs.some(l => l.startsWith('edge')), W.logs.join('|'));
   assert.deepEqual(J.logs, W.logs);
+});
+
+// ------------------------------------------------------------------ the MCU debugger and the logic-analyzer channels
+
+/** The WASM engine and the JS engine of one document behind the calls the live core makes (core.ts, mcuDebugCore.ts): the
+ *  WASM pkg's own debug takes the command as JSON text, as wasm.ts WasmEngine passes it. */
+function pair(doc) {
+  const dt = doc.sim.dt;
+  const w = new wasm.Engine(JSON.stringify(doc));
+  w.setDt(dt);
+  const j = new JsEngine();
+  const ld = j.load(structuredClone(doc));
+  assert.equal(ld.filter(d => d.severity === 'error' || d.code === 'E_MODEL').length, 0, JSON.stringify(ld));
+  j.setDt(dt);
+  const W = { name: 'WASM', dt, t: () => w.frame().t, advance: s => w.advance(s, 1e9), debug: (p, c) => w.debug(p, JSON.stringify(c)), debugHalted: () => w.debugHalted(), hasDebug: () => true,
+    digitalChannels: () => [...w.digitalChannels()].map(c => ({ name: c.name, width: c.width, part: c.part })), takeDigital: () => w.takeDigital(), runnable: () => true, free: () => w.free(),
+    extra: id => { const ex = w.frame().extra, k = [...w.partIds()].indexOf(id); const x = Array.isArray(ex) ? ex[k] : ex?.[id]; return x ? { ...x } : null; } };
+  // the JS engine takes whole live steps (core.ts carries the remainder): at least one per call
+  const J = { name: 'JS', dt, t: () => j.frame().t, advance: s => j.advance(Math.max(s, dt), 1e9), debug: (p, c) => j.debug(p, c), debugHalted: () => j.debugHalted(), hasDebug: () => j.hasDebug(),
+    digitalChannels: () => j.digitalChannels(), takeDigital: () => j.takeDigital(), runnable: () => j.runnable(), free: () => {},
+    extra: id => { const x = j.frame().extra?.[id]; return x ? { ...x } : null; } };
+  return [W, J];
+}
+/** mcu_debug.rs run_to_halt: advance until the debugger halts or `max` seconds pass; the halted part id or null */
+function runToHalt(l, max) {
+  const end = l.t() + max;
+  while (l.t() < end - 1e-12) {
+    const r = l.advance(end - l.t());
+    assert.ok(!r.stopped && !r.halted, `${l.name}: ${JSON.stringify(r.diags)}`);
+    const h = l.debugHalted();
+    if (h) return h;
+  }
+  return null;
+}
+const blinkWith = code => { const d = example('digital-control/mcu-blink.bsc'); d.parts.find(p => p.id === 'U1').p.code = code; d.sim.dt = 1e-4; return d; };
+const BLINK = 'pin LED out\nn = 0\nloop\n  n = n + 1\n  LED toggle\n  wait 10ms\nend\n';
+const vr = (st, n) => st.vars.find(v => v[0] === n)[1];
+const pn = (st, n) => st.pins.find(p => p.name === n);
+/** the two engines' debugger states are the same (times and volts within their step's round-off) */
+function sameState(a, b, what) {
+  const strip = s => JSON.parse(JSON.stringify(s, (k, v) => (k === 'volts' || k === 'vdd' || k === 't' || k === 'until' ? undefined : v)));
+  assert.deepEqual(strip(b), strip(a), `${what}: JS state as WASM's`);
+  near(b.t, a.t, 1e-9, `${what}: t`);
+  near(b.vdd, a.vdd, 1e-6, `${what}: vdd`);
+  a.pins.forEach((p, k) => near(b.pins[k].volts, p.volts, 1e-6, `${what}: ${p.name} volts`));
+}
+
+test('MCU debugger (mcu_debug.rs): a breakpoint stops before its line, the variables and pins there, Continue runs the rest of the instant; JS as WASM', { skip: noWasm }, () => {
+  const states = [];
+  for (const l of pair(blinkWith(BLINK))) {
+    let st = l.debug('U1', { op: 'bp', lines: [5] });
+    assert.equal(st.armed, true); assert.equal(st.halted, false);
+    assert.deepEqual(st.lines, [2, 4, 5, 6], `${l.name}: the lines that hold statements`);
+    assert.equal(runToHalt(l, 0.1), 'U1');
+    st = l.debug('U1', { op: 'state' });
+    assert.equal(st.halted, true); assert.equal(st.line, 5); assert.equal(st.thread, 'main'); assert.equal(st.why, 'breakpoint');
+    assert.equal(vr(st, 'n'), 1, 'line 4 ran, line 5 did not');
+    assert.equal(pn(st, 'LED').value, 0, 'the LED is not toggled yet');
+    const t1 = st.t;
+    assert.ok(t1 < 1e-3, `${l.name}: the first pass is at the start: ${t1}`);
+    assert.ok(Math.abs(l.t() - t1) < 1e-12, `${l.name}: the live view stopped at the stop`);
+    states.push(st);
+    const r = l.advance(1e-3);
+    assert.equal(r.steps, 0, `${l.name}: a halted program holds the circuit`);
+    st = l.debug('U1', { op: 'cont' });
+    assert.equal(st.halted, false);
+    assert.equal(pn(st, 'LED').value, 1, 'Continue ran the rest of the instant: the LED toggled');
+    assert.equal(runToHalt(l, 0.1), 'U1');
+    st = l.debug('U1', { op: 'state' });
+    assert.ok(Math.abs(st.t - t1 - 10e-3) < 1e-6, `${l.name}: the next pass 10 ms later: ${st.t - t1}`);
+    assert.equal(vr(st, 'n'), 2);
+    states.push(st);
+    l.free();
+  }
+  sameState(states[0], states[2], 'first stop'); sameState(states[1], states[3], 'second stop');
+});
+
+test('MCU debugger: Step runs to the next statement, across a wait by advancing the circuit; Continue with nothing armed turns it off; JS as WASM', { skip: noWasm }, () => {
+  const seen = [];
+  for (const l of pair(blinkWith(BLINK))) {
+    l.debug('U1', { op: 'bp', lines: [4] });
+    assert.ok(runToHalt(l, 0.1));
+    const t0 = l.debug('U1', { op: 'state' }).t;
+    l.debug('U1', { op: 'bp', lines: [] });
+    let st = l.debug('U1', { op: 'step' });
+    assert.deepEqual([st.halted, st.line, st.why, vr(st, 'n')], [true, 5, 'step', 1], l.name);
+    st = l.debug('U1', { op: 'step' });
+    assert.equal(st.line, 6); assert.equal(pn(st, 'LED').value, 1);
+    st = l.debug('U1', { op: 'step' });
+    assert.equal(st.halted, false); assert.equal(st.armed, true, 'the step is still to be done');
+    assert.equal(st.threads[0].state, 'in wait');
+    assert.equal(runToHalt(l, 0.1), 'U1');
+    st = l.debug('U1', { op: 'state' });
+    assert.equal(st.line, 4, 'after the wait and the loop end, line 4 again');
+    assert.ok(Math.abs(st.t - t0 - 10e-3) < 1e-6);
+    seen.push(st);
+    st = l.debug('U1', { op: 'cont' });
+    assert.equal(st.armed, false);
+    assert.equal(runToHalt(l, 0.05), null);
+    l.free();
+  }
+  sameState(seen[0], seen[1], 'after the step across the wait');
+});
+
+test('MCU debugger: Pause stops at the next statement; the stops leave the waveform as it was (12 stops in 55 ms); JS as WASM', { skip: noWasm }, () => {
+  const pause = [];
+  for (const l of pair(blinkWith(BLINK))) {
+    l.advance(25e-3);
+    let st = l.debug('U1', { op: 'pause' });
+    assert.equal(st.halted, false);
+    assert.equal(runToHalt(l, 0.1), 'U1');
+    st = l.debug('U1', { op: 'state' });
+    assert.equal(st.line, 4, `${l.name}: the program wakes from its wait at 30 ms`);
+    assert.ok(Math.abs(st.t - 30e-3) < 1e-4); assert.equal(st.why, 'pause'); assert.equal(vr(st, 'n'), 3);
+    pause.push(st);
+    l.free();
+  }
+  sameState(pause[0], pause[1], 'pause');
+  const ends = [];
+  const p1 = pair(blinkWith(BLINK)), p2 = pair(blinkWith(BLINK));
+  for (const [a, b] of [[p1[0], p2[0]], [p1[1], p2[1]]]) {
+    b.debug('U1', { op: 'bp', lines: [5, 6] });
+    let stops = 0;
+    while (b.t() < 0.055) {
+      if (runToHalt(b, 0.055 - b.t())) { stops++; while (b.debug('U1', { op: 'cont' }).halted === true) stops++; }
+    }
+    assert.equal(stops, 12, `${b.name}: two stops in each of the 6 passes`);
+    while (a.t() < b.t() - 1e-12) a.advance(b.t() - a.t());
+    const sa = a.debug('U1', { op: 'state' }), sb = b.debug('U1', { op: 'state' });
+    assert.equal(sa.armed, false, 'reading the state does not arm the debugger');
+    assert.equal(vr(sa, 'n'), vr(sb, 'n'));
+    near(pn(sb, 'LED').volts, pn(sa, 'LED').volts, 1e-3, `${b.name}: the LED pin with and without the stops`);
+    ends.push(sb); a.free(); b.free();
+  }
+  sameState(ends[0], ends[1], 'after 12 stops');
+});
+
+test('MCU debugger: Arduino-style lines, two MCUs with their own breakpoints, and a part without a program refused with the WASM text', { skip: noWasm }, () => {
+  const code = 'int n = 0;\nvoid setup() {\n  pinMode(LED, OUTPUT);\n}\nvoid loop() {\n  n = n + 1;\n  digitalWrite(LED, HIGH);\n  delay(10);\n}\n';
+  for (const l of pair(blinkWith(code))) {
+    l.debug('U1', { op: 'bp', lines: [7] });
+    assert.ok(runToHalt(l, 0.1));
+    let st = l.debug('U1', { op: 'state' });
+    assert.equal(st.line, 7); assert.equal(vr(st, 'n'), 1);
+    st = l.debug('U1', { op: 'step' });
+    assert.equal(st.line, 8);
+    const msg = (p) => { try { l.debug(p, { op: 'state' }); return ''; } catch (e) { return e?.diags?.[0]?.message ?? String(e); } };
+    assert.equal(msg('R1'), 'R1 has no program to debug.', l.name);
+    assert.equal(msg('NOPE'), 'There is no part NOPE.', l.name);
+    l.free();
+  }
+  const two = [];
+  for (const l of pair(example('digital-control/mcu-uart-two-mcus.bsc'))) {
+    assert.equal(l.debug('U2', { op: 'bp', lines: [8] }).armed, true);
+    assert.equal(l.debug('U1', { op: 'state' }).armed, false);
+    assert.equal(runToHalt(l, 0.05), 'U2');
+    const s2 = l.debug('U2', { op: 'state' });
+    assert.equal(s2.thread, 'when U gets'); assert.equal(s2.line, 8);
+    assert.ok(s2.buses[0].bytes[0] >= 126 && s2.buses[0].bytes[0] <= 128, JSON.stringify(s2.buses));
+    assert.equal(l.debug('U1', { op: 'state' }).halted, false);
+    l.debug('U2', { op: 'cont' });
+    assert.equal(runToHalt(l, 0.05), 'U2');
+    const t2 = l.debug('U2', { op: 'state' }).t;
+    assert.ok(Math.abs(t2 - s2.t - 20e-3) < 2e-3);
+    l.debug('U2', { op: 'cont' });
+    l.debug('U1', { op: 'bp', lines: [6] });
+    assert.equal(runToHalt(l, 0.05), 'U1');
+    l.debug('U1', { op: 'cont' });
+    assert.equal(runToHalt(l, 0.05), 'U2');
+    two.push(l.debug('U2', { op: 'state' }));
+    l.free();
+  }
+  sameState(two[0], two[1], 'two MCUs');
+});
+
+test('MCU debugger through the live core (mcuDebugCore.ts as core.ts drives it): breakpoints from the document, the halt notice, Step, Continue; the same messages from both engines', { skip: noWasm }, () => {
+  const doc = blinkWith(BLINK);
+  doc.parts.find(p => p.id === 'U1').breakpoints = [5];
+  const logs = [];
+  for (const l of pair(doc)) {
+    const core = new McuDebugCore(), msgs = [];
+    msgs.push(...core.apply(l, doc));
+    assert.ok(core.armed.has('U1'), `${l.name}: the document's breakpoints armed U1`);
+    // core.ts loop: no advance while a program holds the circuit, a poll after every chunk while one is armed
+    const tick = () => { if (core.halted) { if (!core.resume(l, m => msgs.push(m))) return; } l.advance(1e-3); if (core.armed.size) { const m = core.poll(l); if (m) msgs.push(m); } };
+    for (let k = 0; k < 40 && !core.halted; k++) tick();
+    assert.equal(core.halted, 'U1');
+    msgs.push(...core.command(l, 'U1', { op: 'step' }, 1));
+    msgs.push(...core.command(l, 'U1', { op: 'cont' }, 2));
+    for (let k = 0; k < 40 && !core.halted; k++) tick();
+    msgs.push(...core.command(l, 'U1', { op: 'off' }, 3));
+    for (let k = 0; k < 15; k++) tick();
+    assert.equal(core.halted, null); assert.equal(core.armed.size, 0);
+    msgs.push(...core.command(l, 'R1', { op: 'state' }, 4));
+    logs.push(msgs.map(m => ({ id: m.id, part: m.part, halt: !!m.halt, note: m.note ?? null, error: m.error ?? null, line: m.state?.line ?? null, halted: m.state?.halted ?? null, why: m.state?.why ?? null, n: m.state ? vr(m.state, 'n') : null })));
+    l.free();
+  }
+  assert.ok(logs[0].some(m => m.halt && m.line === 5), JSON.stringify(logs[0]));
+  assert.ok(logs[0].some(m => m.id === 1 && m.line === 6 && m.why === 'step'), JSON.stringify(logs[0]));
+  assert.ok(logs[0].some(m => m.id === 4 && m.note === 'error' && m.error === 'R1 has no program to debug.'), JSON.stringify(logs[0]));
+  assert.deepEqual(logs[1], logs[0]);
+});
+
+/** Both engines' channels and every channel's edges to `stop`: the same list, the same values in the same order, each
+ *  edge within `tolT` of WASM's. */
+function sameDigital(doc, stop, tolT, what) {
+  const runs = [];
+  for (const l of pair(doc)) {
+    const ch = l.digitalChannels(), ev = ch.map(() => []);
+    const drain = () => { const r = l.takeDigital(); for (let k = 0; k < r.t.length; k++) ev[r.ch[k]].push([r.t[k], r.value[k]]); };
+    drain();
+    while (l.t() < stop - 1e-12) { const r = l.advance(Math.min(stop / 40, stop - l.t())); assert.ok(!r.stopped && !r.halted, `${l.name}: ${JSON.stringify(r.diags)}`); drain(); }
+    runs.push({ ch, ev });
+    l.free();
+  }
+  const [W, J] = runs;
+  assert.deepEqual(J.ch, W.ch, `${what}: the channels`);
+  assert.ok(W.ch.length > 0, `${what}: no channels`);
+  let edges = 0;
+  W.ch.forEach((c, k) => {
+    const a = W.ev[k], b = J.ev[k];
+    assert.deepEqual(b.map(e => e[1]), a.map(e => e[1]), `${what}: ${c.name} values`);
+    a.forEach((e, i) => { near(b[i][0], e[0], tolT, `${what}: ${c.name} edge ${i}`); edges++; });
+  });
+  return edges;
+}
+
+test('logic-analyzer channels (Device::digital): mcu pins, ctrl outputs and ADC codes, fsm state, dac code, ws2812 colour, gates, flip-flops, 555, the GPIO block; the same channels and edges as WASM', { skip: noWasm }, () => {
+  let n = 0;
+  n += sameDigital(blinkWith(BLINK), 0.06, 1e-9, 'mcu blink');
+  n += sameDigital(example('digital-control/mcu-uart-two-mcus.bsc'), 0.03, 1e-9, 'two MCUs over UART');
+  n += sameDigital(example('state-machines/pedestrian-crossing-controller.bsc'), 0.02, 1e-9, 'fsm');
+  n += sameDigital(example('data-converters/sar-adc-4bit-ctrl.bsc'), 4e-3, 1e-9, 'ctrl SAR');
+  n += sameDigital(example('displays/ws2812-chain-ctrl.bsc'), 1.4e-4, 1e-9, 'ws2812');
+  n += sameDigital(example('data-converters/dac-sine-generator-lut.bsc'), 2e-3, 1e-9, 'dac');
+  n += sameDigital(example('digital-and-mixed/xor-edge-detector.bsc'), 2e-4, 1e-9, 'gates');
+  n += sameDigital(example('timing/555-pwm-dimmer.bsc'), 2e-3, 1e-9, '555');
+  n += sameDigital(example('combinational-logic/binary-to-gray.bsc'), 2e-3, 1e-9, 'counter4 and gate');
+  const gpio = circuit('gpio', [supply, ['U1', 'mcu', ['VDD', '0', 'PA0', 'PA1', 'PB0', 'PB1'], { gpio: { PA0: 'out1', PA1: 'pwm:2000:0.25', PB0: 'in_pu', PB1: 'od0' } }], ['R1', 'res', ['PA1', '0'], { r: 1000 }]], { dt: 2e-6 });
+  n += sameDigital(gpio, 2e-3, 1e-9, 'GPIO block');
+  assert.ok(n > 100, `edges compared: ${n}`);
+});
+
+// ------------------------------------------------------------------ displays (models_b_display.rs)
+/** The readouts of part `id` in both engines at each of `times` (the live engines run to each instant in turn). */
+function readoutsAt(doc, id, times) {
+  const out = [];
+  for (const l of pair(doc)) {
+    const rows = [];
+    for (const t of times) {
+      while (l.t() < t - 1e-12) { const r = l.advance(t - l.t()); assert.ok(!r.stopped && !r.halted, `${l.name}: ${JSON.stringify(r.diags)}`); }
+      rows.push({ t: l.t(), ...extraOf(l, id) });
+    }
+    out.push(rows);
+    l.free();
+  }
+  return out;
+}
+/** the frame extras of a part in the pair's engine (WASM: by part index, JS: by id) */
+function extraOf(l, id) { return l.extra(id) ?? {}; }
+/** every readout of both runs equal at every instant (numbers within 1e-12 relative, idd within 1e-9) */
+function sameReadouts(rows, what) {
+  const [W, J] = rows;
+  W.forEach((w, i) => {
+    const j = J[i];
+    assert.deepEqual(Object.keys(j).sort(), Object.keys(w).sort(), `${what}: readouts at ${w.t}`);
+    for (const k of Object.keys(w)) { if (k === 't') continue; near(j[k], w[k], k === 'idd' ? 1e-9 : 1e-12 * Math.max(1, Math.abs(w[k])), `${what}: ${k} at ${w.t.toExponential(4)}`); }
+  });
+}
+const nibbles = (rs, b) => [b >> 4, b & 15].flatMap(n => nib(rs, n));
+const nib = (rs, n) => [`RS ${rs ? 'on' : 'off'}`, ...[0, 1, 2, 3].map(k => `D${4 + k} ${(n >> k) & 1 ? 'on' : 'off'}`), 'E on', 'wait 1us', 'E off', 'wait 1us'];
+
+test('display hd44780 (4-bit bus, RW grounded): function set, display on, entry mode, clear, DDRAM writes on two lines; the characters, cursor, busy flag and contrast as WASM at every instant, and a write while busy warned as WASM', { skip: noWasm }, () => {
+  const lines = ['pin RS out', 'pin E out', 'pin D4 out', 'pin D5 out', 'pin D6 out', 'pin D7 out', 'wait 20ms',
+    ...nib(false, 0x2), 'wait 50us', ...nibbles(false, 0x28), 'wait 50us', ...nibbles(false, 0x0f), 'wait 50us', ...nibbles(false, 0x06), 'wait 50us',
+    ...nibbles(false, 0x01), 'wait 2ms', ...nibbles(true, 0x48), 'wait 50us', ...nibbles(true, 0x69), 'wait 50us', ...nibbles(false, 0xc0), 'wait 50us', ...nibbles(true, 0x21), 'wait 50us', 'print "done"'];
+  const parts = code => circuit('lcd', [['V1', 'vdc', ['VDD', '0'], { v: 5 }], mcu('U1', ['RS', 'E', 'D4', 'D5', 'D6', 'D7'], code),
+    ['U2', 'display', ['0', 'VDD', '0', 'RS', '0', 'E', '', '', '', '', 'D4', 'D5', 'D6', 'D7', 'BLA', '0'], {}, 'hd44780'], ['RB', 'res', ['VDD', 'BLA'], { r: 100 }]], { dt: 1e-6 });
+  const doc = parts(lines.join('\n') + '\n');
+  const end = 24.5e-3, times = Array.from({ length: 49 }, (_, k) => 20e-3 + (k + 0.5) * (end - 20e-3) / 49);
+  const rows = readoutsAt(doc, 'U2', times);
+  sameReadouts(rows, 'hd44780');
+  const last = rows[1][rows[1].length - 1];
+  assert.deepEqual([last.c0, last.c1, last.c2, last.c16, last.c17], [72, 105, 32, 33, 32], JSON.stringify(last));
+  assert.equal(last.cursor, 17); assert.equal(last.on, 1); assert.equal(last.contrast, 1);
+  assert.ok(last.backlight > 0.5 && last.backlight <= 1, `backlight ${last.backlight}`);
+  assert.ok(rows[1].some(r => r.busy === 1), 'the clear holds the busy flag for 1.52 ms');
+  // a write right after the clear is lost and warned
+  const fast = lines.slice(); fast.splice(fast.indexOf('wait 2ms'), 1, 'wait 100us');
+  const { W, J } = both(parts(fast.join('\n') + '\n'), 23e-3);
+  const tw = ds => ds.filter(d => d.code === 'W_TIMING').map(d => d.message);
+  assert.deepEqual(tw(J.diags), tw(W.diags));
+  assert.equal(tw(J.diags).length, 1, JSON.stringify(J.diags));
+  assert.equal(J.extra.U2.c0, W.extra.U2.c0);
+});
+
+test('display oled_spi (SSD1306 over 4-wire SPI, RES): charge pump, display on, horizontal addressing, 4 data bytes; the panel and its supply as WASM, the GDDRAM in closed form', { skip: noWasm }, () => {
+  const code = 'bus S spi SCK MOSI MISO CS 2MHz\npin DC out\npin RES out\nRES off\nwait 10us\nRES on\nwait 10us\nDC off\nsend S 0x8D 0x14 0xAF 0x20 0x00 0x81 0xC0\nDC on\nsend S 0xFF 0x0F 0xF0 0x01\nwait 20us\nprint "done"\n';
+  const doc = circuit('oled-spi', [supply, mcu('U1', ['SCK', 'MOSI', 'MISO', 'CS', 'DC', 'RES'], code), ['U2', 'display', ['0', 'VDD', 'SCK', 'MOSI', 'RES', 'DC', 'CS'], {}, 'oled_spi'], ['RM', 'res', ['MISO', '0'], { r: 10e3 }]], { dt: 1e-7 });
+  const times = Array.from({ length: 40 }, (_, k) => (k + 0.5) * 1e-6 * 2);
+  const rows = readoutsAt(doc, 'U2', [...times, 120e-6]);
+  sameReadouts(rows, 'oled_spi');
+  const last = rows[1][rows[1].length - 1];
+  assert.deepEqual([last.on, last.bytes, last.contrast], [1, 4, 0xc0 / 255]);
+  near(last.lit, (8 + 4 + 4 + 1) / 8192, 1e-15, 'lit = the set bits of the GDDRAM');
+  const j = new JsEngine(); j.load(structuredClone(doc)); j.setDt(1e-7);
+  while (j.frame().t < 120e-6) j.advance(10e-6, 1e9);
+  const fb = j['devOfPart'][doc.parts.findIndex(p => p.id === 'U2')].framebuffer();
+  assert.deepEqual([...fb.slice(0, 5)], [0xff, 0x0f, 0xf0, 0x01, 0], 'page 0, columns 0..3');
+});
+
+test('display tft_spi (ILI9341): sleep out, display on, CASET / PASET to a 2 x 2 window, RAMWR of four RGB565 pixels, the LED backlight behind 10 ohm; the mean colours, pixel count and backlight as WASM, the frame buffer in closed form', { skip: noWasm }, () => {
+  const code = ['bus S spi SCK MOSI MISO CS 4MHz', 'pin DC out', 'pin RST out', 'RST on', 'wait 5us', 'DC off', 'send S 0x11', 'wait 10us', 'send S 0x29', 'send S 0x2A', 'DC on', 'send S 0 0 0 1', 'DC off', 'send S 0x2B', 'DC on', 'send S 0 0 0 1',
+    'DC off', 'send S 0x2C', 'DC on', 'send S 0xF8 0x00 0x07 0xE0 0x00 0x1F 0xFF 0xFF', 'wait 10us', 'print "done"'].join('\n') + '\n';
+  const doc = circuit('tft', [supply, mcu('U1', ['SCK', 'MOSI', 'MISO', 'CS', 'DC', 'RST'], code), ['U2', 'display', ['VDD', '0', 'CS', 'RST', 'DC', 'MOSI', 'SCK', 'VDD', 'MISO'], {}, 'tft_spi'], ['RM', 'res', ['MISO', '0'], { r: 10e3 }]], { dt: 1e-7 });
+  const times = Array.from({ length: 30 }, (_, k) => (k + 0.5) * 4e-6);
+  const rows = readoutsAt(doc, 'U2', [...times, 150e-6]);
+  sameReadouts(rows, 'tft_spi');
+  const last = rows[1][rows[1].length - 1];
+  assert.equal(last.on, 1); assert.equal(last.pixels, 4);
+  near(last.r, 62 / (31 * 76800), 1e-15, 'mean red'); near(last.g, 126 / (63 * 76800), 1e-15, 'mean green'); near(last.b, 62 / (31 * 76800), 1e-15, 'mean blue');
+  assert.ok(last.backlight > 0, `backlight ${last.backlight}`);
+  const j = new JsEngine(); j.load(structuredClone(doc)); j.setDt(1e-7);
+  while (j.frame().t < 150e-6) j.advance(10e-6, 1e9);
+  const fb = j['devOfPart'][doc.parts.findIndex(p => p.id === 'U2')].framebuffer();
+  assert.deepEqual([fb[0], fb[1], fb[240], fb[241], fb[2]], [0xf800, 0x07e0, 0x001f, 0xffff, 0], 'the 2 x 2 window at (0, 0)');
+});
+
+test('display epaper (SSD1680): hardware reset and software reset hold BUSY for 2 ms and 10 ms, RAM write, refresh for t_refresh, deep sleep; BUSY edges, black fraction and refreshes as WASM, the MCU reading BUSY', { skip: noWasm }, () => {
+  const code = ['bus S spi SCK MOSI MISO CS 4MHz', 'pin DC out', 'pin RST out', 'pin BUSY in', 'RST off', 'wait 100us', 'RST on', 'wait 3ms', 'DC off', 'send S 0x12', 'wait 1ms', 'print "busy" BUSY', 'wait 10ms', 'print "busy" BUSY',
+    'send S 0x24', 'DC on', 'send S 0x00 0x0F', 'DC off', 'send S 0x20', 'wait 1ms', 'print "busy" BUSY', 'wait 3ms', 'print "busy" BUSY', 'send S 0x10', 'DC on', 'send S 0x01', 'wait 50us', 'print "done"'].join('\n') + '\n';
+  const doc = circuit('epd', [supply, mcu('U1', ['SCK', 'MOSI', 'MISO', 'CS', 'DC', 'RST', 'BUSY'], code), ['U2', 'display', ['VDD', '0', 'MOSI', 'SCK', 'CS', 'DC', 'RST', 'BUSY'], { t_refresh: 2e-3 }, 'epaper'], ['RM', 'res', ['MISO', '0'], { r: 10e3 }]], { dt: 1e-6 });
+  const edges = sameDigital(doc, 20e-3, 1e-9, 'epaper BUSY');
+  assert.ok(edges >= 6, `edges ${edges}`);
+  const rows = readoutsAt(doc, 'U2', Array.from({ length: 40 }, (_, k) => (k + 0.5) * 0.5e-3));
+  sameReadouts(rows, 'epaper');
+  const last = rows[1][rows[1].length - 1];
+  near(last.black, 12 / 32000, 1e-15, 'black = the cleared bits of the RAM shown');
+  assert.deepEqual([last.refreshes, last.sleep, last.busy], [1, 1, 0]);
+  const { W, J } = both(doc, 20e-3);
+  assert.deepEqual(J.logs, W.logs);
+  assert.deepEqual(J.logs, ['busy 1', 'busy 0', 'busy 1', 'busy 0', 'done']);
 });

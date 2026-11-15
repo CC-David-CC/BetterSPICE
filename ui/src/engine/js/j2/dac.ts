@@ -161,6 +161,8 @@ class Dac extends Dev {
   }
   nextBreakpoint(t: number) { return this.edge.nextBreakpoint(t); }
   extra() { return { code: this.code, vout: this.level(this.code) }; }
+  /** blocks.rs Dac digital: the input code as a bus of bits */
+  digital(out: [string, number, number][]) { if (!this.open && !this.loadDiags.length) out.push(['d', this.bits, this.code]); }
   save() { return [this.code]; }
   restore(s: any) {
     if (!Array.isArray(s) || s.length !== 1 || this.open) return;

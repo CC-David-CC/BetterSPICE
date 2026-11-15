@@ -9,7 +9,9 @@ import { DEVICES, IsoGnd, nv, CONV, VSRC_TYPES, ISRC_TYPES, dcGroups, guardOn, g
  *  limit, no breakpoint): the engine's loops of one kind visit only those parts, in the same order */
 const owns = (d: Dev, m: 'stampZ' | 'stampNL' | 'lte' | 'event' | 'maxStep' | 'nextBreakpoint') => d[m] !== Dev.prototype[m];
 import { Lu } from './solver';
-import { J2_DEVICES, J2_DISCRETE, j2DcGroups } from './j2';
+import { J2_DEVICES, J2_DISCRETE, J2_OVERRIDE, j2DcGroups } from './j2';
+import { DigitalLog } from './j2/digital';
+import type { DbgCmd, DbgState } from '../mcuDebugTypes';
 import { J1_DEVICES, J1_DISCRETE, j1DcGroups } from './j1';
 import { J4_DEVICES, J4_DISCRETE, j4DcGroups } from './j4';
 
@@ -171,6 +173,7 @@ export class JsEngine implements LiveEngine {
       }
     }
     this.startTran();
+    this.startDigital();
     return diags;
   }
 
@@ -403,7 +406,59 @@ export class JsEngine implements LiveEngine {
     for (const d of this.devs) state.set(d.id + '|' + d.part.type, d.save());
     const r = this.build(doc, { pointV, state });
     this.startTran();
+    this.startDigital();
     return r;
+  }
+
+  // ------------------------------------------------------------ logic analyzer and MCU debugger (live.rs)
+  /** the parts' digital channels and their edges (j2/digital.ts) */
+  private dig: DigitalLog | null = null;
+  /** the MCUs whose debugger is armed (live.rs dbg): checked after every step */
+  private dbgDevs: Dev[] = [];
+  /** after a load or an edit: the channels of the new parts, every value at the present time; no MCU is armed (the live
+   *  core gives the breakpoints again, engine/mcuDebugCore.ts apply) */
+  private startDigital() { this.dig = new DigitalLog(this.devs); this.dig.record(this.t); this.dbgDevs = []; }
+  /** Logic-analyzer channels: [{ name: "U3.q0", width, part }], index = channel id, fixed until load / edit. */
+  digitalChannels(): { name: string; width: number; part: string }[] { return this.dig ? this.dig.names.map(c => ({ ...c })) : []; }
+  /** Digital edges since the last call (the first call after load / edit has every channel's value): NaN = unknown. */
+  takeDigital(): { t: ArrayLike<number>; ch: ArrayLike<number>; value: ArrayLike<number> } { return this.dig ? this.dig.take() : { t: [], ch: [], value: [] }; }
+  hasDigital() { return true; }
+  hasDebug() { return true; }
+  /** live.rs Live::debug: a debugger command for an MCU running the MCU language and its state. A resumed program runs the
+   *  rest of the present instant at once; its pin changes restart the integration as a change in a step does. Throws an
+   *  Error with diags for a part that is not there or has no program to debug. */
+  debug(part: string, cmd: DbgCmd): DbgState {
+    const idx = this.doc ? this.doc.parts.findIndex(p => p.id === part) : -1;
+    const fail = (m: string, f: string): never => { throw Object.assign(new Error(m), { diags: [diag('E_PARAM', m, f, idx >= 0 ? [part] : [])] }); };
+    if (idx < 0) fail(`There is no part ${part}.`, 'Pick an existing part id.');
+    const d = this.devOfPart[idx];
+    const fn = d ? (d as unknown as { debug?: (c: DbgCmd, x: Ctx) => [DbgState, boolean] | null }).debug : undefined;
+    const r = d && typeof fn === 'function' ? fn.call(d, cmd, this.ctx()) : null;
+    if (!d || !r) return fail(`${part} has no program to debug.`, 'Debug an MCU part that runs the MCU language.');
+    const [state, changed] = r;
+    this.dbgDevs = this.dbgDevs.filter(x => x !== d);
+    if (state.armed) this.dbgDevs.push(d);
+    this.afterDeviceChange(changed);
+    return state;
+  }
+  /** The first armed MCU whose program is halted (at a breakpoint or after a step), or "". */
+  debugHalted(): string {
+    for (const d of this.dbgDevs) if ((d as unknown as { isHalted?: () => boolean }).isHalted?.()) return d.id;
+    return '';
+  }
+  /** engine.rs after_device_change: the parts' diagnostics, Console lines and digital values, and when a state changed
+   *  the restart a change in a step makes (order 1, no truncation check on its first point, a short next step) */
+  private afterDeviceChange(changed: boolean) {
+    for (const d of this.talkDevs) for (const e of (d as Talker).takeDiags!()) this.notes.push(diag(e.code, e.message, e.fix, [d.id], [], e.severity || 'warning', e.time ?? this.t));
+    for (const d of this.logDevs) for (const l of (d as Talker).takeLog!()) if (this.logBuf.length < 10000) this.logBuf.push({ t: this.t, part: d.id, text: l.text });
+    this.dig?.record(this.t);
+    if (!changed) return;
+    this.order1 = true;
+    this.npts = 0;
+    let hn = this.hNext;
+    const nb = this.nextBp();
+    if (isFinite(nb)) hn = Math.max(Math.min(hn, 0.1 * (nb - this.t)), Math.min(EVENT_TOL, nb - this.t));
+    this.hNext = Math.max(hn, this.delmin);
   }
 
   dt() { return this._dt; }
@@ -445,7 +500,7 @@ export class JsEngine implements LiveEngine {
     parts.forEach((p, i) => {
       // one symbol per isolated ground domain carries the barrier (unless the domain is wired to the main ground)
       const dom = p.type === 'gnd' ? gndDomain(p.p) : '';
-      const C = dom && !isoSeen.has(dom) && topo.pinNets[i][0] !== 0 ? (isoSeen.add(dom), IsoGnd) : DEVICES[p.type] ?? J2_DEVICES[p.type] ?? J1_DEVICES[p.type] ?? J4_DEVICES[p.type];
+      const C = dom && !isoSeen.has(dom) && topo.pinNets[i][0] !== 0 ? (isoSeen.add(dom), IsoGnd) : J2_OVERRIDE[p.type] ?? DEVICES[p.type] ?? J2_DEVICES[p.type] ?? J1_DEVICES[p.type] ?? J4_DEVICES[p.type];
       if (C === IsoGnd) p = { ...p, p: { ...p.p, r_iso: isoVal(dom, 'r_iso'), c_iso: isoVal(dom, 'c_iso') } };
       if (!C) {
         this.devOfPart.push(null);
@@ -905,6 +960,8 @@ export class JsEngine implements LiveEngine {
     const rep: AdvanceReport = { steps: 0, simTime: 0, wallMs: 0, diags: [] };
     if (!this.ok) { rep.halted = true; return rep; }
     const flushNotes = () => { if (this.notes.length) { rep.diags.push(...this.notes); this.notes.length = 0; } };
+    // a program halted by its debugger holds the circuit where it is until debug resumes it (live.rs advance)
+    if (this.dbgDevs.length && this.debugHalted()) { flushNotes(); rep.wallMs = performance.now() - t0; return rep; }
     const dt = this._dt;
     // whole live steps, as before (the caller carries the remainder); the last step may end past them, as live.rs advance
     // steps while t is short of the target (after an event the steps are shorter and do not land on the live step grid)
@@ -944,7 +1001,9 @@ export class JsEngine implements LiveEngine {
       // Console lines are collected after every accepted step, part by part, at the engine's time (engine.rs
       // collect_dev_diags), so lines of two parts keep the order of their steps
       for (const d of this.logDevs) for (const l of (d as Talker).takeLog!()) if (this.logBuf.length < 10000) this.logBuf.push({ t: this.t, part: d.id, text: l.text });
+      this.dig?.record(this.t);
       if (fatal) break;
+      if (this.dbgDevs.length && this.debugHalted()) break;
       if ((++k & 15) === 15 && performance.now() - t0 > maxMs) break;
     }
     flushNotes();

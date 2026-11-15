@@ -89,7 +89,11 @@ export class CtrlRs extends Dev {
   diags: DiagOut[] = [];
   setup() {
     const sp = this.part.p ?? {};
+    // a value or code edit rebuilds the Rust part with its state carried over (ctrl.rs take_state / give_state: the
+    // script state survives, init does not run again)
+    const prev = this.script && this.ok() ? this.save() : null;
     this.loadDiags = [];
+    this.script = null;
     this.ni = Math.max(Math.trunc(pnum(sp, 'inputs', 2)), 0); this.no = Math.max(Math.trunc(pnum(sp, 'outputs', 2)), 0);
     if (this.n.length < this.ni + this.no + 1) {
       this.loadDiags = [{ code: 'E_PARAM', message: `${this.id} (ctrl) has ${this.n.length} pins. With ${this.ni} inputs and ${this.no} outputs it needs ${this.ni + this.no + 1}.`, fix: `Set inputs and outputs of ${this.id} to its pins or re-place it.` }];
@@ -116,6 +120,7 @@ export class CtrlRs extends Dev {
     this.adcs = Array.from({ length: this.ni }, () => ({ bits: this.bits, mode: { k: 'sync' } }));
     this.comps = []; this.timers = [];
     this.edges = has('on_edge', 3) ? Array.from({ length: this.ni }, () => new Thresh(0.5 * this.vref, 0.02 * this.vref)) : [];
+    if (prev) this.restore(prev);
   }
   ok() { return !this.loadDiags.length; }
   builtins(): Record<string, (...a: any[]) => any> {

@@ -23,6 +23,8 @@ const VARIANTS = ['ws2812b', 'sk6812_rgbw'];
 
 class Ws2812 extends Dev {
   spec: ParamSpec = {};
+  /** power.rs Ws2812 digital: the latched colour as a bus of nbits */
+  digital(out: [string, number, number][]) { if (!this.open && !this.loadDiags.length) out.push(['color', this.nbits, this.color]); }
   nl = true; iter = true; rust = true;
   lvl = new Edge(0, 10e-9);
   nbits = 24; iLed = 12e-3; tTh = 0.6e-6; tReset = 50e-6; idd = 1e-3;

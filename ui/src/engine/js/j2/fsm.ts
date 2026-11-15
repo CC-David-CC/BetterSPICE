@@ -145,6 +145,13 @@ class Fsm extends Dev {
     this.drive(0, true);
   }
   gnd() { return this.n[this.ni + this.no]; }
+  /** fsm.rs digital: the state as a bus of the bits its count needs, and each output */
+  digital(out: [string, number, number][]) {
+    if (this.loadDiags.length) return;
+    const n = Math.max(this.names.length, 2) - 1;
+    out.push(['state', Math.max(1, 32 - Math.clz32(n)), this.state]);
+    for (let k = 0; k < this.no; k++) out.push([k < 16 ? `out${k}` : 'outN', 1, this.bit(k) ? 1 : 0]);
+  }
   bit(k: number) { return Math.floor(this.outv[this.state] / Math.pow(2, k)) % 2 === 1; }
   drive(t: number, dc: boolean) {
     for (let k = 0; k < this.no; k++) {
