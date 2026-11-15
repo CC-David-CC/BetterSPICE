@@ -1109,7 +1109,13 @@ pub fn verify_doc(json: &str, path: Option<&std::path::Path>) -> Value {
     let sidecar = path.map(bs_verify::spec_path).filter(|p| p.is_file());
     let spec = match &sidecar {
         Some(sp) => match std::fs::read_to_string(sp).ok().and_then(|t| serde_json::from_str::<bs_verify::Spec>(&t).ok()) {
-            Some(s) => s,
+            Some(mut s) => {
+                // a hand-written reference netlist next to the sidecar
+                if let Err(e) = path.map(|p| bs_verify::read_reference(p, &mut s)).unwrap_or(Ok(())) {
+                    return json!({"file": file, "pass": false, "error": e});
+                }
+                s
+            }
             None => return json!({"file": file, "pass": false, "error": format!("{} is not a valid verify spec (docs/VERIFICATION.md).", sp.display())}),
         },
         None => match bs_verify::auto_spec(&circuit) {

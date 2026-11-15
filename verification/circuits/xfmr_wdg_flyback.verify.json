@@ -1,9 +1,16 @@
 {
- "note": "Flyback 12 V to about 5 V at 100 kHz (MOSFET, gapped saturating core, 1 uH leakage, Schottky, RCD clamp) against ngspice.",
+ "note": "Flyback 12 V to about 5 V at 100 kHz (MOSFET, gapped saturating core, 1 uH leakage, Schottky, RCD clamp) against ngspice. Fails D16 (as the flyback examples in verify --all): the switching spikes of the source currents at the gate edges differ by up to 1.8 A at the 20 ns step, and against ngspice at 1 ns both sides are similarly far off (not resolved); the node voltages agree.",
  "priority": "P0",
  "group": "xfmr_wdg",
  "analyses": [
-  {"type": "op"},
-  {"type": "tran", "stop": 0.0001, "maxStep": 2e-08}
- ]
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0001,
+   "maxStep": 2e-08
+  }
+ ],
+ "bug": "D16"
 }

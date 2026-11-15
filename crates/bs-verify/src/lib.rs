@@ -690,15 +690,9 @@ pub fn verify_file(bsc: &Path) -> CircuitResult {
         }
     };
     let mut spec = spec;
-    if let Some(rn) = spec.reference_netlist.clone() {
-        let rp = bsc.parent().map(|d| d.join(&rn)).unwrap_or_else(|| PathBuf::from(&rn));
-        match std::fs::read_to_string(&rp) {
-            Ok(t) => spec.reference_text = Some(t),
-            Err(e) => {
-                r.error = Some(format!("Cannot read the reference netlist {}: {e}.", rp.display()));
-                return r;
-            }
-        }
+    if let Err(e) = read_reference(bsc, &mut spec) {
+        r.error = Some(e);
+        return r;
     }
     match bs_engine::load_path(bsc) {
         Ok(c) => {
@@ -720,10 +714,20 @@ pub fn verify_file(bsc: &Path) -> CircuitResult {
         }
         Err(d) => {
             let _ = text;
-            r.error = Some(format!("{file} does not load in bs-engine: {}", diags_text(&d)));
+            let tag = if spec.bug.is_empty() { String::new() } else { format!(" [{}]", spec.bug) };
+            r.error = Some(format!("{file} does not load in bs-engine: {}{tag}", diags_text(&d)));
             r
         }
     }
+}
+
+/// Read the sidecar's `referenceNetlist` (relative to the circuit's folder) into `spec.reference_text`. No-op without one.
+pub fn read_reference(bsc: &Path, spec: &mut Spec) -> Result<(), String> {
+    let Some(rn) = spec.reference_netlist.clone() else { return Ok(()) };
+    let rp = bsc.parent().map(|d| d.join(&rn)).unwrap_or_else(|| PathBuf::from(&rn));
+    let t = std::fs::read_to_string(&rp).map_err(|e| format!("Cannot read the reference netlist {}: {e}.", rp.display()))?;
+    spec.reference_text = Some(t);
+    Ok(())
 }
 
 /// Run one circuit (JSON text) with a spec. `file` is only used in messages.
