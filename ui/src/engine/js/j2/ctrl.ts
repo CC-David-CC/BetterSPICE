@@ -157,7 +157,9 @@ export class CtrlRs extends Dev {
         if (typeof a[0] === 'number') return Math.log10(a[0]);
         log(a[0]); return undefined;
       },
-      print: (...a) => { n(1, a); log(a[0]); },
+      // print() prints an empty line; debug goes to Rhai's on_debug, which ctrl.rs does not set (no Console line)
+      print: (...a) => { if (a.length === 0) { log(''); return; } n(1, a); log(a[0]); },
+      debug: (...a) => { if (a.length > 1) throw NO_FN; },
       clamp: (...a) => { n(3, a); const [x, l, h] = [numOf(a[0]), numOf(a[1]), numOf(a[2])]; return x < l ? l : x > h ? h : x; },
       sat: (...a) => { n(3, a); return rustMin(rustMax(numOf(a[0]), numOf(a[1])), numOf(a[2])); },
       // Q15: i64 codes in -32768..32767, saturating (q15 rounds half away from zero, `as i64` saturates, NaN 0)

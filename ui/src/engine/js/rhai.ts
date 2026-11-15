@@ -21,23 +21,106 @@ export class ScriptError extends Error {
   constructor(msg: string, public line: number, public col: number) { super(msg); }
 }
 
-type Tok = { t: 'num' | 'str' | 'id' | 'p' | 'eof'; v: string; line: number; col: number; float?: boolean; radix?: number };
+// 'istr' is the text of a backtick string up to a "${" (the block follows), 'iend' its text after the last block
+type Tok = { t: 'num' | 'str' | 'istr' | 'iend' | 'id' | 'p' | 'eof'; v: string; line: number; col: number; float?: boolean; radix?: number; raw?: string };
 
 const isDigit = (c: string | undefined) => c !== undefined && c >= '0' && c <= '9';
 const isAlpha = (c: string | undefined) => c !== undefined && /[A-Za-z]/.test(c);
+const isWs = (c: string) => /\s/u.test(c);
 
 function lex(src: string): Tok[] {
   const out: Tok[] = [];
-  let i = 0, line = 1, col = 1;
-  const adv = (n: number) => { for (let k = 0; k < n; k++) { if (src[i] === '\n') { line++; col = 1; } else col++; i++; } };
+  // col is the column of the next character; Rhai's position of the last character read is col - 1 - lag, where lag
+  // counts the characters Rhai's tokenizer read on this line without advancing its position (the "$" of a "\${")
+  let i = 0, line = 1, col = 1, lag = 0;
+  const adv = (n: number) => { for (let k = 0; k < n; k++) { if (src[i] === '\n') { line++; col = 1; lag = 0; } else col++; i++; } };
+  /** the braces open around the lexer: 'T' the brace of a backtick string's "${", 'B' any other */
+  const braces: string[] = [];
+  /** tokenizer.rs parse_string_literal from just after the opening character (or after the "}" of an interpolation):
+   *  escapes (not in a verbatim string), a doubled terminator for one, line continuation in a "..." string, "${"
+   *  interpolation in a backtick string; Rhai's error texts and positions */
+  const strLit = (term: string, verbatim: boolean, cont: boolean, interp: boolean): { s: string; interpolated: boolean; first: [number, number] | null; open: boolean } => {
+    const start: [number, number] = [line, col - 1 - lag];
+    let s = '', esc = '', first: [number, number] | null = null, skipUntil = 0;
+    for (;;) {
+      if (i >= src.length) {
+        if (verbatim || (cont && esc)) return { s, interpolated: false, first, open: true };
+        throw new ScriptError('Open string is not terminated', start[0], start[1]);
+      }
+      // Rhai's position after reading this character: its own column
+      let here: [number, number] = [line, col - lag];
+      let ch = src[i]; adv(1);
+      if (interp && !esc) {
+        if (ch === '$' && src[i] === '{') return { s, interpolated: true, first, open: false };
+        // "\${" is a "$" (Rhai reads that "$" without advancing its position), "\$" before anything else stays "\$"
+        if (ch === '\\' && src[i] === '$' && src[i + 1] === '{') { i++; col++; lag++; ch = '$'; }
+      }
+      if (ch === term && !esc) {
+        if (src[i] !== term) return { s, interpolated: false, first, open: false };
+        here = [line, col - lag]; adv(1);
+      }
+      if (!first) first = here;
+      if (ch === '\r' && src[i] === '\n') continue;
+      if (esc) {
+        if (ch === 'r') { esc = ''; s += '\r'; continue; }
+        if (ch === 'n') { esc = ''; s += '\n'; continue; }
+        if (ch === '\\') { esc = ''; s += '\\'; continue; }
+        if (ch === 't') { esc = ''; s += '\t'; continue; }
+        if (ch === 'x' || ch === 'u' || ch === 'U') {
+          let seq = esc + ch, v = 0;
+          esc = '';
+          for (let k = 0, n = ch === 'x' ? 2 : ch === 'u' ? 4 : 8; k < n; k++) {
+            if (i >= src.length) throw new ScriptError(`Invalid escape sequence: '${seq}'`, here[0], here[1]);
+            here = [line, col - lag];
+            const h = src[i]; adv(1); seq += h;
+            if (!/^[0-9a-fA-F]$/.test(h)) throw new ScriptError(`Invalid escape sequence: '${seq}'`, here[0], here[1]);
+            v = v * 16 + parseInt(h, 16);
+          }
+          if (v > 0x10ffff || (v >= 0xd800 && v <= 0xdfff)) throw new ScriptError(`Invalid escape sequence: '${seq}'`, here[0], here[1]);
+          s += String.fromCodePoint(v);
+          continue;
+        }
+      } else if (ch === '\\' && !verbatim) { esc = '\\'; continue; }
+      if (ch === '\n') {
+        if (verbatim) { s += '\n'; continue; }
+        if (cont && esc) { esc = ''; skipUntil = start[1] + 1; continue; }
+        throw new ScriptError('Open string is not terminated', start[0], start[1]);
+      }
+      if (esc) {
+        if (ch === term) { esc = ''; s += term; continue; }
+        throw new ScriptError(`Invalid escape sequence: '${esc + ch}'`, here[0], here[1]);
+      }
+      if (isWs(ch) && here[1] < skipUntil) continue;
+      s += ch; skipUntil = 0;
+    }
+  };
+  /** a backtick string's text from here: 'istr' when a "${" follows (its "{" is the next token), else 'iend' / 'str' */
+  const tplText = (L: number, C: number, kind: 'str' | 'iend') => {
+    const r = strLit('`', true, false, true);
+    const at = kind === 'str' ? [L, C] : (r.first ?? [0, 0]);
+    // tokenizer.rs TokenIterator: a verbatim string that meets the end of the script is not terminated
+    if (r.open) throw new ScriptError('Open string is not terminated', at[0], at[1]);
+    if (r.interpolated) {
+      out.push({ t: 'istr', v: r.s, line: at[0], col: at[1] });
+      out.push({ t: 'p', v: '{', line, col: col - lag });
+      adv(1); braces.push('T');
+    } else out.push({ t: kind, v: r.s, line: at[0], col: at[1] });
+  };
   const P3 = ['..=', '<<=', '>>=', '**='], P2 = ['==', '!=', '<=', '>=', '&&', '||', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<', '>>', '..', '#{', '=>', '::', '**'];
   while (i < src.length) {
     const c = src[i];
     if (c === ' ' || c === '\t' || c === '\r' || c === '\n') { adv(1); continue; }
     if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') adv(1); continue; }
-    if (c === '/' && src[i + 1] === '*') { adv(2); while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) adv(1); adv(2); continue; }
-    const L = line, C = col;
-    if (isDigit(c) || (c === '.' && isDigit(src[i + 1]) && out[out.length - 1]?.v !== '.')) {
+    if (c === '/' && src[i + 1] === '*') {
+      // tokenizer.rs scan_block_comment: block comments nest; one open at the end of the script ends there
+      adv(2);
+      for (let level = 1; i < src.length && level > 0;) {
+        if (src[i] === '/' && src[i + 1] === '*') { adv(2); level++; } else if (src[i] === '*' && src[i + 1] === '/') { adv(2); level--; } else adv(1);
+      }
+      continue;
+    }
+    const L = line, C = col - lag;
+    if (isDigit(c)) {
       // tokenizer.rs: digits and _ separators, a period followed by a digit (or by a symbol: "5." is 5.0, but not "1..5"
       // nor "1.max"), an exponent with digits or a sign after e, 0x / 0o / 0b integers
       let j = i, s = '', float = false, hasE = false, radix = 10;
@@ -49,7 +132,6 @@ function lex(src: string): Tok[] {
         while (j < src.length && (src[j] === '_' || ok.test(src[j]))) { if (src[j] !== '_') s += src[j]; j++; }
         if (!s) throw new ScriptError(`malformed number '${src.slice(i, j)}'`, L, C);
       } else {
-        if (c === '.') { s = '0'; }
         while (j < src.length) {
           const ch = src[j];
           if (ch === '_') { j++; continue; }
@@ -70,25 +152,45 @@ function lex(src: string): Tok[] {
           break;
         }
       }
-      out.push({ t: 'num', v: s, line: L, col: C, float, radix }); adv(j - i); continue;
+      out.push({ t: 'num', v: s, line: L, col: C, float, radix, raw: src.slice(i, j) }); adv(j - i); continue;
     }
     if (/[A-Za-z_]/.test(c)) { const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(src.slice(i))!; out.push({ t: 'id', v: m[0], line: L, col: C }); adv(m[0].length); continue; }
-    if (c === '"' || c === '`') {
-      let j = i + 1, s = '';
-      while (j < src.length && src[j] !== c) {
-        // a "..." string ends on its line (tokenizer.rs: an open string), a `...` string may span lines
-        if (c === '"' && src[j] === '\n') throw new ScriptError('Open string is not terminated', L, C);
-        if (src[j] === '\\') { const n = src[j + 1]; s += n === 'n' ? '\n' : n === 't' ? '\t' : n === 'r' ? '\r' : n === '0' ? '\0' : n; j += 2; } else s += src[j++];
-      }
-      if (j >= src.length) throw new ScriptError('Open string is not terminated', L, C);
-      out.push({ t: 'str', v: s, line: L, col: C }); adv(j + 1 - i); continue;
+    if (c === '"') {
+      adv(1);
+      const r = strLit('"', false, true, false);
+      if (r.open) throw new ScriptError('Open string is not terminated', L, C);
+      out.push({ t: 'str', v: r.s, line: L, col: C }); continue;
+    }
+    if (c === '`') {
+      adv(1);
+      // tokenizer.rs: a backtick at the end of its line starts the text on the next line
+      if (src[i] === '\r') { adv(1); if (src[i] === '\n') adv(1); else { line++; col = 1; lag = 0; } }
+      else if (src[i] === '\n') adv(1);
+      tplText(L, C, 'str'); continue;
+    }
+    if (c === '#' && (src[i + 1] === '"' || src[i + 1] === '#')) {
+      // tokenizer.rs parse_raw_string_literal: #"..."#, ##"..."## ..., no escapes, may span lines
+      let h = 0;
+      while (src[i] === '#') { adv(1); h++; }
+      if (src[i] !== '"') { if (i >= src.length) throw new ScriptError('Open string is not terminated', L, C); throw new ScriptError(`Unexpected '${src[i]}'`, L, C); }
+      adv(1);
+      const close = '"' + '#'.repeat(h), end = src.indexOf(close, i);
+      if (end < 0) throw new ScriptError('Open string is not terminated', L, C);
+      out.push({ t: 'str', v: src.slice(i, end), line: L, col: C }); adv(end + close.length - i); continue;
+    }
+    if (c === '}' && braces.length) {
+      const b = braces.pop();
+      out.push({ t: 'p', v: '}', line: L, col: C }); adv(1);
+      if (b === 'T') tplText(0, 0, 'iend');
+      continue;
     }
     const p3 = P3.find(p => src.startsWith(p, i)), p2 = P2.find(p => src.startsWith(p, i));
     const p = p3 || p2 || c;
     if (!p3 && !p2 && !'+-*/%<>=!(){}[],;.:?&|^'.includes(c)) throw new ScriptError(`unexpected character '${c}'`, L, C);
+    if (p === '{' || p === '#{') braces.push('B');
     out.push({ t: 'p', v: p, line: L, col: C }); adv(p.length);
   }
-  out.push({ t: 'eof', v: '', line, col });
+  out.push({ t: 'eof', v: '', line, col: col - lag });
   return out;
 }
 
@@ -118,6 +220,10 @@ type Node = { k: string; line: number; col: number; [x: string]: any };
 
 class Parser {
   i = 0;
+  /** the variables in scope (parser.rs ParseState stack): a function sees only its parameters and its own lets */
+  vars: Map<string, boolean>[] = [new Map()];
+  /** the script functions defined so far (parser.rs access_var: a function's name is not an undefined variable) */
+  fnNames = new Set<string>();
   constructor(public toks: Tok[]) {}
   get cur() { return this.toks[this.i]; }
   peek(n = 1) { return this.toks[this.i + n]; }
@@ -140,8 +246,19 @@ class Parser {
         const params: string[] = [];
         while (!this.is(')')) { params.push(this.ident()); if (!this.eat(',')) break; }
         this.expect(')');
-        fns[name] = this.node('fn', t, { name, params, body: this.block() });
-      } else body.push(this.stmt());
+        const outer = this.vars;
+        this.vars = [new Map(params.map(q => [q, false]))];
+        try { fns[name] = this.node('fn', t, { name, params, body: this.block() }); } finally { this.vars = outer; }
+        this.fnNames.add(name);
+        continue;
+      }
+      const st = this.stmt();
+      if (st.k === 'nop') continue;
+      body.push(st);
+      // parser.rs parse_global_level: a statement that is not self-terminated needs a ";" before the next one
+      if ((this.cur as Tok).t === 'eof') break;
+      if (this.is(';')) { if (!selfTerminated(st)) this.i++; continue; }
+      if (!selfTerminated(st)) throw new ScriptError("Expecting ';' to terminate this statement", this.cur.line, this.cur.col);
     }
     return { fns, body };
   }
@@ -153,7 +270,20 @@ class Parser {
   block(): Node {
     const t = this.expect('{');
     const body: Node[] = [];
-    while (!this.is('}')) { if (this.cur.t === 'eof') throw new ScriptError("missing '}'", t.line, t.col); body.push(this.stmt()); }
+    this.vars.push(new Map());
+    try {
+      // parser.rs parse_block: statements, each one not self-terminated followed by ";" or the closing "}"
+      for (;;) {
+        if (this.is('}')) break;
+        if (this.cur.t === 'eof') throw new ScriptError("Expecting '}' to terminate this block", this.cur.line, this.cur.col);
+        const st = this.stmt();
+        if (st.k === 'nop') continue;
+        body.push(st);
+        if (this.is('}')) break;
+        if (this.eat(';')) continue;
+        if (!selfTerminated(st)) throw new ScriptError("Expecting ';' to terminate this statement", this.cur.line, this.cur.col);
+      }
+    } finally { this.vars.pop(); }
     this.expect('}');
     return this.node('block', t, { body });
   }
@@ -164,7 +294,7 @@ class Parser {
       this.i++;
       const name = this.ident();
       const init = this.eat('=') ? this.expr() : null;
-      this.eat(';');
+      this.vars[this.vars.length - 1].set(name, t.v === 'const');
       return this.node('let', t, { name, init });
     }
     if (this.is('if')) return this.ifNode();
@@ -173,22 +303,26 @@ class Parser {
     if (this.eat('for')) {
       const v = this.ident(); this.expect('in');
       const it = this.expr();
-      return this.node('for', t, { v, it, body: this.block() });
+      this.vars.push(new Map([[v, false]]));
+      try { return this.node('for', t, { v, it, body: this.block() }); } finally { this.vars.pop(); }
     }
-    if (this.eat('return')) { const e = this.is(';') || this.is('}') ? null : this.expr(); this.eat(';'); return this.node('return', t, { e }); }
-    if (this.eat('break')) { this.eat(';'); return this.node('break', t, {}); }
-    if (this.eat('continue')) { this.eat(';'); return this.node('continue', t, {}); }
+    if (this.eat('return')) { const e = this.is(';') || this.is('}') || this.cur.t === 'eof' ? null : this.expr(); return this.node('return', t, { e }); }
+    if (this.eat('break')) return this.node('break', t, {});
+    if (this.eat('continue')) return this.node('continue', t, {});
     if (this.is('{')) return this.block();
     const e = this.expr();
     if (['=', '+=', '-=', '*=', '/=', '%=', '**=', '&=', '|=', '^=', '<<=', '>>='].includes(this.cur.v) && this.cur.t === 'p') {
       const ot = this.cur, op = ot.v; this.i++;
       if (!['id', 'member', 'index'].includes(e.k)) throw new ScriptError('cannot assign to this expression', e.line, e.col);
+      // parser.rs: assigning to a constant is refused when the code loads
+      if (e.k === 'id') {
+        const f = [...this.vars].reverse().find(m => m.has(e.name));
+        if (f?.get(e.name)) throw new ScriptError(`Cannot assign to constant ${e.name}`, e.line, e.col);
+      }
       const v = this.expr();
-      this.eat(';');
       // an op= error is reported at its operator (Rhai's op-assignment position)
       return this.node('assign', t, { target: e, op, v, opLine: ot.line, opCol: ot.col });
     }
-    this.eat(';');
     return this.node('expr', t, { e });
   }
   ifNode(): Node {
@@ -220,6 +354,8 @@ class Parser {
     // an i64, -2 ** 2 is 4)
     const nx = this.peek();
     if (t.t === 'p' && t.v === '-' && nx.t === 'num' && nx.line === t.line && nx.col === t.col + 1) {
+      // tokenizer.rs reads a negated number as decimal: "-0x10" is "Invalid number: 'x10'"
+      if (nx.radix && nx.radix !== 10) throw new ScriptError(`Invalid number: '${(nx.raw ?? '').slice(1)}'`, t.line, t.col);
       this.i += 2;
       return this.postfix(this.node('lit', t, { v: numLit(nx, true) }));
     }
@@ -230,9 +366,11 @@ class Parser {
     for (;;) {
       const t = this.cur;
       if (this.eat('.')) {
+        const nt = this.cur;
         const name = this.ident();
-        if (this.is('(')) { e = this.node('call', t, { name, args: [e, ...this.args()] }); continue; } // method call: x.abs()
-        e = this.node('member', t, { o: e, name });
+        if (this.is('(')) { e = this.node('call', nt, { name, args: [e, ...this.args()] }); continue; } // method call: x.abs(), placed at its name
+        // a property is placed at its name (Rhai's Expr::Property position)
+        e = this.node('member', nt, { o: e, name });
       } else if (this.eat('[')) { const idx = this.expr(); this.expect(']'); e = this.node('index', t, { o: e, idx }); }
       else return e;
     }
@@ -248,6 +386,20 @@ class Parser {
     const t = this.cur;
     if (t.t === 'num') { this.i++; return this.node('lit', t, { v: numLit(t, false) }); }
     if (t.t === 'str') { this.i++; return this.node('lit', t, { v: t.v }); }
+    if (t.t === 'istr') {
+      // parser.rs: an interpolated string is its texts and the values of its "${ ... }" blocks
+      this.i++;
+      const segs: (string | Node)[] = t.v ? [t.v] : [];
+      for (;;) {
+        segs.push(this.node('blockx', this.cur, { b: this.block() }));
+        const n = this.cur;
+        if (n.t !== 'istr' && n.t !== 'iend') throw new ScriptError(`unexpected '${n.v}'`, n.line, n.col);
+        this.i++;
+        if (n.v) segs.push(n.v);
+        if (n.t === 'iend') break;
+      }
+      return this.node('interp', t, { segs });
+    }
     if (this.is('(') && this.peek().t === 'p' && this.peek().v === ')') { this.i += 2; return this.node('lit', t, { v: undefined }); }
     if (this.eat('(')) { const e = this.expr(); this.expect(')'); return e; }
     if (this.eat('[')) { const items: Node[] = []; while (!this.is(']')) { items.push(this.expr()); if (!this.eat(',')) break; } this.expect(']'); return this.node('arr', t, { items }); }
@@ -268,11 +420,17 @@ class Parser {
       this.i++;
       if (t.v === 'true' || t.v === 'false') return this.node('lit', t, { v: t.v === 'true' });
       if (this.is('(')) return this.node('call', t, { name: t.v, args: this.args() });
+      // ctrl.rs compiles with strict variables: a variable that no let, parameter or loop defines in scope is an error
+      // when the code loads (parser.rs PERR::VariableUndefined)
+      if (!this.fnNames.has(t.v) && !this.vars.some(f => f.has(t.v))) throw new ScriptError(`Undefined variable: ${t.v}`, t.line, t.col);
       return this.node('id', t, { name: t.v });
     }
-    throw new ScriptError(t.t === 'eof' ? 'unexpected end of script' : `unexpected '${t.v}'`, t.line, t.col);
+    throw new ScriptError(t.t === 'eof' ? 'Script is incomplete' : `Unexpected '${t.v}'`, t.line, t.col);
   }
 }
+
+/** ast/stmt.rs is_self_terminated: if, switch, while / loop, for and a block need no ";" after them */
+const selfTerminated = (n: Node) => n.k === 'if' || n.k === 'while' || n.k === 'for' || n.k === 'block';
 
 class Brk {}
 class Cont {}
@@ -418,7 +576,7 @@ in call to function '${name}'`, at.line, at.col);
         if (t.k === 'id') { this.lookup(scope, t.name, t)[t.name] = v; return undefined; }
         const o = this.eval(t.o, scope);
         if (t.k === 'member') {
-          if (!o || typeof o !== 'object' || Array.isArray(o) || o.__range) throw new ScriptError(`cannot set property '${t.name}' on ${typeName(o)}`, t.line, t.col);
+          if (!o || typeof o !== 'object' || Array.isArray(o) || o.__range) throw new ScriptError(`No writable property '${t.name}' - a setter is not registered for type '${typeName(o)}' to handle '${typeName(v)}'`, t.line, t.col);
           o[t.name] = v; return undefined;
         }
         const idx = this.eval(t.idx, scope);
@@ -458,13 +616,13 @@ in call to function '${name}'`, at.line, at.col);
       case 'member': {
         const o = this.eval(n.o, scope);
         if ((Array.isArray(o) || typeof o === 'string') && n.name === 'len') return BigInt(o.length);
+        if ((Array.isArray(o) || typeof o === 'string') && n.name === 'is_empty') return o.length === 0;
         // the getters of Rhai's number packages (x.floor, n.is_even ...)
         if (typeof o === 'number' || typeof o === 'bigint') {
           const r = GETTERS.has(n.name) ? stdCall(n.name, [o]) : NO_FN;
           if (r !== NO_FN) return r;
-          throw this.notFound(`get$${n.name}`, [o], n);
         }
-        if (!o || typeof o !== 'object' || Array.isArray(o) || o.__range) throw new ScriptError(`cannot read property '${n.name}' of ${typeName(o)}`, n.line, n.col);
+        if (!o || typeof o !== 'object' || Array.isArray(o) || o.__range) throw new ScriptError(`Unknown property '${n.name}' - a getter is not registered for type '${typeName(o)}'`, n.line, n.col);
         // a map without the property gives () (Rhai without fail_on_invalid_map_property)
         return Object.prototype.hasOwnProperty.call(o, n.name) ? o[n.name] : undefined;
       }
@@ -488,6 +646,16 @@ in call to function '${name}'`, at.line, at.col);
       }
       case 'call': return this.invoke(n.name, n.args.map((a: Node) => this.eval(a, scope)), n);
       case 'blockx': return this.exec(n.b, scope);
+      case 'interp': {
+        // eval/expr.rs InterpolatedString: a string as it is, any other value by its to_string
+        let s = '';
+        for (const x of n.segs) {
+          if (typeof x === 'string') { s += x; continue; }
+          const v = this.eval(x, scope);
+          s += typeof v === 'string' ? v : toStr(v);
+        }
+        return s;
+      }
       case 'if': {
         if (this.truthy(this.eval(n.cond, scope), n.cond)) return this.exec(n.then, scope);
         return n.els ? (n.els.k === 'if' ? this.eval(n.els, scope) : this.exec(n.els, scope)) : undefined;
