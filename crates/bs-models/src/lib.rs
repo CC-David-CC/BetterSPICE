@@ -18,6 +18,7 @@ pub mod expr;
 pub mod ic;
 pub mod info;
 pub mod map;
+pub mod namespace;
 pub mod ng;
 pub mod ngcompat;
 pub mod parse;

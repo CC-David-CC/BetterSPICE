@@ -203,7 +203,15 @@ pub fn export_spice_path(path: &std::path::Path) -> Result<String, Vec<DiagJson>
     #[cfg(feature = "spice-export")]
     {
         let c = imp::load_in(&read_file(path)?, &base_of(path))?;
-        if c.parts.iter().any(|p| p.kind == "subckt" && p.str("model").map(|m| !m.is_empty()).unwrap_or(false)) {
+        let subckt = c.parts.iter().any(|p| p.kind == "subckt" && p.str("model").map(|m| !m.is_empty()).unwrap_or(false));
+        // a built-in part with a vendor model (an op-amp with a catalog modelId) runs that model in Simulate, so the
+        // export is the deck Simulate runs too: it wrote the behavioural stand-in before, which is not what Simulate runs
+        if !subckt && bs_models::accurate::needs_accurate(&c) {
+            if let Ok((deck, _)) = bs_models::accurate::accurate_deck(&c, &base_of(path), &[]) {
+                return Ok(deck);
+            }
+        }
+        if subckt {
             // the deck Simulate runs, as File > Export SPICE netlist writes it (bs_models::accurate::export_deck_json):
             // each p.lib / modelId found as Simulate and verify find it (bs_models::accurate::resolve_vendor). Only a
             // model that lookup does not know falls back to the KiCad-Spice-Library lookup, and when neither finds it
