@@ -219,3 +219,77 @@ test('pwmctl vmode: COMP held at 1.5 V gives duty (1.5 - 0.5) / vramp 2 = 0.5 at
   for (let k = 0; k < fj.length; k++) assert.ok(Math.abs(fj[k] - (k * 1e-5 + 5e-6 + tf)) < 2e-9, `end ${k} at ${fj[k]}`);
   assert.ok(Math.abs(at(j, 2.25e-5) - hi) < 1e-6, `high level ${at(j, 2.25e-5)}`);
 });
+
+/** a MOSFET with its drain on RD to VDD and its gate (and bulk) on sources, labels D, G */
+function mosBench({ type = 'nmos', mp, vdd = 5, vg = 3, rd = 1000, vb = null }) {
+  const parts = [
+    P('VDD', 'vdc', [[0, 0], [0, 8]], { v: vdd }), P('RD', 'res', [[0, 0], [8, 0]], { r: rd }),
+    P('M1', type, vb === null ? [[8, 0], [4, 4], [8, 8]] : [[8, 0], [4, 4], [8, 8], [12, 4]], mp, vb === null ? {} : { variant: '4pin' }),
+    P('VG', 'vdc', [[4, 4], [4, 12]], { v: vg }), P('G1', 'gnd', [[0, 12]]),
+  ];
+  if (vb !== null) parts.push(P('VB', 'vdc', [[12, 4], [12, 12]], { v: vb }));
+  return doc('mos', 1e-7, parts, [[0, 8, 0, 12], [0, 12, 4, 12], [4, 12, 8, 12], [8, 8, 8, 12], [8, 12, 12, 12]], [['D', [8, 0]], ['G', [4, 4]]]);
+}
+const L2 = { level: 2, vto: 0.7, nsub: 1e16, uo: 600, ucrit: 1e4, uexp: 0.1, vmax: 5e4, xj: 5e-7, neff: 1, nfs: 1e11, delta: 0.5, l: 2e-6, w: 2e-5, cj: 2e-4, cjsw: 5e-10, ad: 4e-11, as: 4e-11, pd: 2.4e-5, ps: 2.4e-5, cgso: 3e-10, cgdo: 3e-10 };
+const L2b = { level: 2, vto: 0.8, kp: 4e-5, gamma: 0.5, phi: 0.65, lambda: 0.02, l: 3e-6, w: 3e-5, tox: 4e-8 };
+const L3 = { level: 3, vto: 0.7, tox: 2e-8, nsub: 1e17, uo: 500, theta: 0.1, eta: 0.05, kappa: 0.5, vmax: 1.5e5, xj: 2e-7, nfs: 1e11, delta: 0.5, l: 1e-6, w: 1e-5, ld: 5e-8, cgso: 2e-10, cgdo: 2e-10 };
+const L3b = { level: 3, vto: 0.9, kp: 6e-5, gamma: 0.4, phi: 0.7, theta: 0.05, kappa: 0.2, l: 2e-6, w: 2e-5, xl: 1e-7, wd: 1e-7, delvto: 0.05 };
+
+/** the drain current into M1 of a mosBench at its operating point, and V(D) */
+function mosOp(eng, d) {
+  if (eng === 'js') { const j = new JsEngine(); const dg = j.load(structuredClone(d)).filter(x => x.severity === 'error' || x.code === 'W_OP' || x.code === 'E_MODEL'); assert.deepEqual(dg, []); const f = j.frame(); return [f.nodeV[f.netOfPoint.get('8,0')], f.pinI[2][0]]; }
+  const e = new wasm.Engine(JSON.stringify(d)), fw = e.frame(), r = [fw.nodeV[e.netNames().indexOf('D')], fw.pinI[2][0]]; e.free(); return r;
+}
+const MOS23 = [['L2', L2], ['L2 kp/gamma/lambda', L2b], ['L3', L3], ['L3 kp/xl/wd/delvto', L3b]];
+
+test('MOSFET levels 2 and 3: at forced terminal voltages the JS drain current is the WASM one to 1e-12 (mos.rs ids2 / ids3, both polarities, bulk bias, every region)', { skip: noWasm }, () => {
+  let n = 0;
+  for (const [nm, mp] of MOS23) for (const [type, s] of [['nmos', 1], ['pmos', -1]]) {
+    const m = { ...mp, vto: s * mp.vto };
+    for (const vg of [0.3, 0.7, 1, 2, 5]) for (const vd of [0.01, 0.3, 1, 3, 5]) for (const vb of [0, -2]) {
+      // the drain held by a source through 1 nOhm, the gate and bulk by sources: the current is the model's at those voltages
+      const d = mosBench({ type, mp: m, vdd: s * vd, vg: s * vg, rd: 1e-9, vb: s * vb });
+      const [, ij] = mosOp('js', d), [, iw] = mosOp('wasm', d);
+      assert.ok(ij === iw || Math.abs(ij - iw) <= 1e-12 * Math.abs(iw), `${nm} ${type} vg ${vg} vd ${vd} vb ${vb}: JS ${ij} WASM ${iw}`);
+      n++;
+    }
+  }
+  assert.equal(n, 400);
+});
+
+test('MOSFET levels 2 and 3: the JS operating point solves the circuit (KCL against the WASM model at that point) and lies within the Newton tolerance of the WASM point', { skip: noWasm }, () => {
+  const cases = [];
+  for (const [nm, mp] of MOS23) {
+    for (const vg of [0, 0.5, 0.8, 1.2, 2, 3.5, 5]) cases.push([`${nm} vg ${vg}`, { mp, vg, rd: 2000 }]);
+    for (const rd of [1e2, 1e4, 1e6]) cases.push([`${nm} rd ${rd}`, { mp, vg: 3, rd }]);
+    cases.push([`${nm} bulk -2 V`, { mp, vg: 2.5, rd: 2000, vb: -2 }]);
+    for (const vg of [0, -1, -2.5, -5]) cases.push([`${nm} pmos vg ${vg}`, { type: 'pmos', mp: { ...mp, vto: -mp.vto }, vdd: -5, vg, rd: 2000 }]);
+  }
+  for (const [name, c] of cases) {
+    const vdd = c.vdd ?? 5, [vj] = mosOp('js', mosBench(c)), [vw] = mosOp('wasm', mosBench(c));
+    // the WASM model's drain current at the JS drain voltage carries the resistor's current: KCL to 1e-9 of it
+    const [, iw] = mosOp('wasm', mosBench({ ...c, vdd: vj, rd: 1e-9 })), ir = (vdd - vj) / c.rd;
+    assert.ok(Math.abs(iw - ir) <= 1e-9 * Math.abs(ir) + 1e-15, `${name}: KCL ${iw} vs ${ir} A at V(D) ${vj}`);
+    // engine.rs newton stops within reltol 1e-3 of the voltage plus vntol 1 uV (L2 at vg 5: WASM 5.9 uV off the exact point)
+    assert.ok(Math.abs(vj - vw) <= 1e-3 * Math.abs(vw) + 1e-6, `${name}: V(D) JS ${vj} WASM ${vw}`);
+  }
+});
+
+test('MOSFET levels 2 and 3 switching: a CMOS inverter of each level driven by a 2 ns edge takes the WASM waveform (Meyer charges, junction caps)', { skip: noWasm }, () => {
+  for (const [nm, mp] of [['L2', L2], ['L3', L3]]) {
+    const pm = { ...mp, vto: -mp.vto, uo: (mp.uo ?? 600) / 2.5 };
+    const d = doc(`inv ${nm}`, 1e-10, [
+      P('VDD', 'vdc', [[0, 0], [0, 12]], { v: 5 }), P('VIN', 'vpulse', [[-4, 6], [-4, 12]], { v1: 0, v2: 5, delay: 2e-9, rise: 2e-9, fall: 2e-9, width: 2e-8, period: 4e-8 }),
+      P('MP', 'pmos', [[8, 0], [4, 6], [8, 6], [8, 0]], pm, { variant: '4pin' }), P('MN', 'nmos', [[8, 12], [4, 6], [8, 6], [8, 12]], mp, { variant: '4pin' }),
+      P('CL', 'cap', [[8, 6], [12, 6]], { c: 5e-14 }), P('G1', 'gnd', [[0, 12]]),
+    ], [[0, 0, 8, 0], [-4, 6, 4, 6], [0, 12, 8, 12], [-4, 12, 0, 12], [12, 6, 12, 12], [8, 12, 12, 12]], [['OUT', [8, 6]], ['IN', [4, 6]]]);
+    // the nmos drain is OUT, its source and bulk ground; the pmos drain OUT, its source and bulk VDD
+    d.parts[2].pins = [[8, 6], [4, 6], [8, 0], [8, 0]]; d.parts[3].pins = [[8, 6], [4, 6], [8, 12], [8, 12]];
+    const stop = 8e-8, j = jsRun(d, stop, ['OUT']), w = wasmRun(d, stop, ['OUT']);
+    const [dv, when] = worstAt(j, w, 1, stop);
+    assert.ok(dv < 1e-3, `${nm}: V(OUT) ${dv} V apart at ${when}`);
+    const cj = rising(j, 2.5), cw = rising(w, 2.5);
+    assert.equal(cj.length, cw.length, nm);
+    for (let k = 0; k < cw.length; k++) assert.ok(Math.abs(cj[k] - cw[k]) < 1e-12, `${nm} edge ${k}: JS ${cj[k]} WASM ${cw[k]}`);
+  }
+});

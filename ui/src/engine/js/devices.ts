@@ -1389,7 +1389,7 @@ function limvds(vnew: number, vold: number): number {
 }
 /* ------------------------------------------------------------ MOSFET (semi/mos.rs level 1, ngspice mos1) */
 const M_CHARGE = 1.6021766208e-19, M_BOLTZ = 1.38064852e-23, M_KOQ = M_BOLTZ / M_CHARGE, M_CTOK = 273.15, M_REFTEMP = 27 + M_CTOK;
-const M_EPSOX = 3.9 * 8.854214871e-12;
+const M_EPSOX = 3.9 * 8.854214871e-12, M_EPSSIL = 11.7 * 8.854214871e-12;
 /** semi.rs Pr: the part's numeric parameters by lower-case ngspice name ("given" = present), with the datasheet figures
  *  (datasheet.rs mosfet: Rds(on) sets KP or RD, a second Rds(on) VTO) solved in */
 function mosPr(part: BscPart): Map<string, number> {
@@ -1452,8 +1452,9 @@ const MOS_STAMPS: [number, number][] = [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], 
  *  the BetterSPICE extras cgs / cgd (fixed capacitors between the pins) and the body diode (IS 1 pA, N 1) of the power
  *  variants; the legacy defaults VTO 2 V, KP 0.1, LAMBDA 0.01, Rds(on) from the datasheet figures. ngspice's limiting
  *  (DEVfetlim on vgs or vgd, DEVlimvds, pnjlim on the bulk junction) in the load, MOS1convTest on the drain and bulk
- *  currents in Newton. Levels 2 and 3 run on the level 1 equations here. The model before had the channel, a body diode
- *  and the gate capacitors only: no bulk junctions, no RD from Rds(on), a voltage test of its own in Newton. */
+ *  currents in Newton. Levels 2 (Grove-Frohman, mos2load.c) and 3 (semi-empirical, mos3load.c) as mos.rs ids2 / ids3 with
+ *  their temperature update (beta J1; they ran on the level 1 equations before). The model before F17 had the channel, a
+ *  body diode and the gate capacitors only: no bulk junctions, no RD from Rds(on), a voltage test of its own in Newton. */
 class Mos extends Dev {
   atLoad = true;
   spec: ParamSpec = { vto: { def: 2 }, kp: { def: 0.1, gt: 0 }, lambda: { def: 0.01, min: 0 }, bodyDiode: { def: 0 }, cgs: { def: 0 }, cgd: { def: 0 }, rds_on: { def: undefined } };
@@ -1486,14 +1487,19 @@ class Mos extends Dev {
     const or = (ks: string[], d: number) => g(ks) ?? d;
     let vto = g(['vto', 'vt0']), kp = g(['kp']), lambda = g(['lambda']);
     const tox0 = g(['tox']), tox = tox0 !== undefined && tox0 !== 0 ? tox0 : undefined, nsub = g(['nsub']);
-    // level 1 (levels 2 and 3 are not ported: they run on the level 1 equations), the legacy part defaults
-    if (vto === undefined && nsub === undefined) vto = pmos ? -2 : 2;
-    if (kp === undefined && tox === undefined) {
-      const sp = part.p ?? {}, raw = sp.rds_on, has = raw !== undefined && raw !== null && !(typeof raw === 'string' && !raw.trim());
-      const r = Number(raw);
-      kp = has ? 1 / (Math.max(Number.isFinite(r) ? r : 0.1, 1e-6) * Math.max(10 - Math.abs(vto ?? 0), 1)) : 0.1;
+    // mos.rs from_part: LEVEL 2 or 3 picks that level, anything else level 1
+    const lv = Math.trunc(or(['level'], 1)), level = lv === 2 || lv === 3 ? lv : 1;
+    if (level === 1) {
+      // the legacy part defaults (a plain schematic MOSFET without a model card)
+      if (vto === undefined && nsub === undefined) vto = pmos ? -2 : 2;
+      if (kp === undefined && tox === undefined) {
+        const sp = part.p ?? {}, raw = sp.rds_on, has = raw !== undefined && raw !== null && !(typeof raw === 'string' && !raw.trim());
+        const r = Number(raw);
+        kp = has ? 1 / (Math.max(Number.isFinite(r) ? r : 0.1, 1e-6) * Math.max(10 - Math.abs(vto ?? 0), 1)) : 0.1;
+      }
+      if (lambda === undefined) lambda = 0.01;
     }
-    if (lambda === undefined) lambda = 0.01;
+    if (lambda === undefined) lambda = 0;
     if (part.variant === 'dep' && vto !== undefined) vto = pmos ? Math.abs(vto) : -Math.abs(vto);
     const power = part.variant === 'power' || part.variant === 'gan' || part.variant === 'sic';
     const tn = g(['tnom', 'tref']), tp = g(['temp']);
@@ -1501,7 +1507,9 @@ class Mos extends Dev {
       vto: vto ?? NaN, vtoG: vto !== undefined ? 1 : 0, kp: kp ?? NaN, kpG: kp !== undefined ? 1 : 0, lambda,
       gamma: g(['gamma']) ?? NaN, phi: g(['phi']) ?? NaN, rd: g(['rd']) ?? NaN, rs: g(['rs']) ?? NaN, rsh: g(['rsh']) ?? NaN,
       cbd: g(['cbd']) ?? NaN, cbs: g(['cbs']) ?? NaN, is: or(['is'], 1e-14), pb: or(['pb'], 0.8), cgso: or(['cgso'], 0), cgdo: or(['cgdo'], 0), cgbo: or(['cgbo'], 0),
-      cj: g(['cj']) ?? NaN, mj: or(['mj'], 0.5), cjsw: g(['cjsw']) ?? NaN, mjsw: or(['mjsw'], 0.5), js: or(['js'], 0), tox: tox ?? NaN, ld: or(['ld'], 0),
+      cj: g(['cj']) ?? NaN, mj: or(['mj'], 0.5), cjsw: g(['cjsw']) ?? NaN, mjsw: or(['mjsw'], level === 1 ? 0.5 : 0.33), js: or(['js'], 0), tox: tox ?? NaN, ld: or(['ld'], 0),
+      level, delta: or(['delta'], 0), uexp: or(['uexp'], 0), ucrit: or(['ucrit'], 1e4), vmax: or(['vmax'], 0), xj: or(['xj'], 0), neff: or(['neff'], 1), nfs: or(['nfs'], 0),
+      theta: or(['theta'], 0), eta: or(['eta'], 0), kappa: or(['kappa'], 0.2), xl: or(['xl'], 0), wd: or(['wd'], 0), xw: or(['xw'], 0), delvto: or(['delvto', 'delvt0'], 0),
       uo: g(['uo', 'u0']) ?? NaN, fc: or(['fc'], 0.5), nsub: nsub ?? NaN, tpg: g(['tpg']) ?? NaN, nss: g(['nss']) ?? NaN,
       l: or(['l'], 1e-4), w: or(['w'], 1e-4), ad: or(['ad'], 0), as: or(['as'], 0), pd: or(['pd'], 0), ps: or(['ps'], 0), nrd: or(['nrd'], 1), nrs: or(['nrs'], 1),
       mult: or(['mult', 'm'], 1), tnom: tn !== undefined ? tn + M_CTOK : NaN, temp: tp !== undefined ? tp + M_CTOK : NaN, dtemp: or(['dtemp'], 0),
@@ -1520,9 +1528,9 @@ class Mos extends Dev {
     // mos.rs Mos::new: von starts at the threshold
     if (!this.started) { this.von = this.ty * T.tvto; this.started = true; }
   }
-  /** mos.rs temp_update (ngspice mos1temp.c), level 1 */
+  /** mos.rs temp_update (ngspice mos1temp.c, mos2temp.c, mos3temp.c) */
   temp(): Record<string, number> {
-    const md = this.md, ty = this.ty;
+    const md = this.md, ty = this.ty, lvl = md.level;
     const tnom = Number.isFinite(md.tnom) ? md.tnom : M_REFTEMP;
     const temp = Number.isFinite(md.temp) ? md.temp : M_REFTEMP + md.dtemp;
     const fact1 = tnom / M_REFTEMP, vtnom = tnom * M_KOQ, kt1 = M_BOLTZ * tnom;
@@ -1530,13 +1538,17 @@ class Mos extends Dev {
     const arg1 = -egfet1 / (kt1 + kt1) + 1.1150877 / (M_BOLTZ * (M_REFTEMP + M_REFTEMP));
     const pbfact1 = -2 * vtnom * (1.5 * Math.log(fact1) + M_CHARGE * arg1);
     let phi = Number.isFinite(md.phi) ? md.phi : 0.6, gamma = Number.isFinite(md.gamma) ? md.gamma : 0, vt0 = md.vtoG ? md.vto : 0;
-    const cox = Number.isFinite(md.tox) ? M_EPSOX / md.tox : 0;
+    // levels 2 and 3: TOX 1e-7 by default
+    const toxL = lvl === 1 ? md.tox : Number.isFinite(md.tox) ? md.tox : 1e-7;
+    const cox = Number.isFinite(toxL) ? M_EPSOX / toxL : 0;
     const uo = Number.isFinite(md.uo) ? md.uo : 600;
     let kp = md.kpG ? md.kp : 2e-5;
+    let xd = 0, alpha = 0, coeffDep = 0;
     if (cox !== 0) {
       if (!md.kpG) kp = uo * cox * 1e-4;
       if (Number.isFinite(md.nsub)) {
-        const nsub = md.nsub, ni = 1.45e16;
+        const nsub = md.nsub;
+        const ni = lvl === 3 ? 1.45e16 * ((tnom / 300) * Math.sqrt(tnom / 300) * Math.exp(0.5 * egfet1 * ((1 / 300) - (1 / tnom)) / M_KOQ)) : 1.45e16;
         if (nsub * 1e6 > ni) {
           if (!Number.isFinite(md.phi)) phi = Math.max(2 * vtnom * Math.log(nsub * 1e6 / ni), 0.1);
           const fermis = ty * 0.5 * phi;
@@ -1544,8 +1556,13 @@ class Mos extends Dev {
           const tpg = Number.isFinite(md.tpg) ? md.tpg : 1;
           if (tpg !== 0) { const fermig = ty * tpg * 0.5 * egfet1; wkfng = 3.25 + 0.5 * egfet1 - fermig; }
           const wkfngs = wkfng - (3.25 + 0.5 * egfet1 + fermis);
-          if (!Number.isFinite(md.gamma)) gamma = Math.sqrt(2 * 11.70 * 8.854214871e-12 * M_CHARGE * nsub * 1e6) / cox;
+          if (!Number.isFinite(md.gamma)) {
+            gamma = Math.sqrt(2 * 11.70 * 8.854214871e-12 * M_CHARGE * nsub * 1e6) / cox;
+            if (lvl === 3) gamma = Math.sqrt(2 * M_EPSSIL * M_CHARGE * nsub * 1e6) / cox;
+          }
           if (!md.vtoG) { const nss = Number.isFinite(md.nss) ? md.nss : 0, vfb = wkfngs - nss * 1e4 * M_CHARGE / cox; vt0 = vfb + ty * (gamma * Math.sqrt(phi) + phi); }
+          if (lvl === 2) xd = Math.sqrt((M_EPSSIL + M_EPSSIL) / (M_CHARGE * nsub * 1e6));
+          if (lvl === 3) { alpha = (M_EPSSIL + M_EPSSIL) / (M_CHARGE * nsub * 1e6); coeffDep = Math.sqrt(alpha); }
         }
       }
     }
@@ -1554,9 +1571,11 @@ class Mos extends Dev {
     const egfet = 1.16 - (7.02e-4 * temp * temp) / (temp + 1108);
     const arg = -egfet / (kt + kt) + 1.1150877 / (M_BOLTZ * (M_REFTEMP + M_REFTEMP));
     const pbfact = -2 * vt * (1.5 * Math.log(fact2) + M_CHARGE * arg);
-    const ratio4 = ratio * Math.sqrt(ratio), tkp = kp / ratio4;
+    const ratio4 = ratio * Math.sqrt(ratio), tkp = kp / ratio4, tuo = uo / ratio4;
+    const narrow3 = md.delta * 0.5 * Math.PI * M_EPSSIL / cox;
     const phio = (phi - pbfact1) / fact1, tphi = fact2 * phio + pbfact;
-    const tvbi = vt0 - ty * (gamma * Math.sqrt(phi)) + 0.5 * (egfet1 - egfet) + ty * 0.5 * (tphi - phi);
+    const delv = lvl === 3 ? md.delvto : 0;
+    const tvbi = delv + vt0 - ty * (gamma * Math.sqrt(phi)) + 0.5 * (egfet1 - egfet) + ty * 0.5 * (tphi - phi);
     const tvto = tvbi + ty * gamma * Math.sqrt(tphi);
     const tsat = md.is * Math.exp(-egfet / vt + egfet1 / vtnom), tsatd = md.js * Math.exp(-egfet / vt + egfet1 / vtnom);
     const pbo = (md.pb - pbfact1) / fact1, gmaold = (md.pb - pbo) / pbo;
@@ -1569,7 +1588,7 @@ class Mos extends Dev {
     tcbd *= capfact; tcbs *= capfact; tcj *= capfact;
     tcjsw *= 1 + md.mjsw * (4e-4 * (temp - M_REFTEMP) - gmanew);
     const tdepcap = md.fc * tbulkpot, m = md.mult;
-    const useDens = tsatd !== 0, dens = useDens && md.ad !== 0 && md.as !== 0;
+    const useDens = lvl === 3 ? md.js !== 0 : tsatd !== 0, dens = useDens && md.ad !== 0 && md.as !== 0;
     let vcrit_d: number, vcrit_s: number;
     if (!dens) { const v = vt * Math.log(vt / (Math.SQRT2 * m * tsat)); vcrit_d = v; vcrit_s = v; }
     else { vcrit_d = vt * Math.log(vt / (Math.SQRT2 * m * tsatd * md.ad)); vcrit_s = vt * Math.log(vt / (Math.SQRT2 * m * tsatd * md.as)); }
@@ -1584,11 +1603,12 @@ class Mos extends Dev {
     };
     const [f2d, f3d, f4d] = fs(czbd, czbdsw), [f2s, f3s, f4s] = fs(czbs, czbssw);
     const cond = (r: number, sq: number) => Number.isFinite(r) ? (r !== 0 ? m / r : 0) : (Number.isFinite(md.rsh) && md.rsh !== 0 && sq !== 0 ? m / (md.rsh * sq) : 0);
-    const leff = md.l - 2 * md.ld, weff = md.w;
+    const leff = lvl === 3 ? md.l - 2 * md.ld + md.xl : md.l - 2 * md.ld, weff = lvl === 3 ? md.w - 2 * md.wd + md.xw : md.w;
     const dsat = dens ? tsatd * m * md.ad : m * tsat, ssat = dens ? tsatd * m * md.as : m * tsat;
     return {
       vt, tphi, tvbi, tvto, tbulkpot, tdepcap, gamma, dsat, ssat, vcrit_d, vcrit_s, czbd, czbdsw, czbs, czbssw, f2d, f3d, f4d, f2s, f3s, f4s,
       gdr: cond(md.rd, md.nrd), gsr: cond(md.rs, md.nrs), beta: tkp * m * weff / leff, oxcap: cox * leff * m * weff,
+      leff, weff, cox, tuo, xd, alpha, coeffDep, narrow3,
       cgs_ov: md.cgso * m * weff, cgd_ov: md.cgdo * m * weff, cgb_ov: md.cgbo * m * leff,
     };
   }
@@ -1609,8 +1629,13 @@ class Mos extends Dev {
     const n = this.nodes6(), t = this.ty, xs = nv(c, n[5]);
     this.uGs = t * (nv(c, n[1]) - xs); this.uDs = t * (nv(c, n[4]) - xs); this.uBs = t * (nv(c, n[3]) - xs);
   }
-  /** mos.rs ids1 (mos1load.c Shichman-Hodges): cdrain, gm, gds, gmbs, von, vdsat */
+  /** mos.rs ids: the drain current of the level (cdrain, gm, gds, gmbs, von, vdsat) */
   ids(lvgs: number, lvds: number, lvbs: number): [number, number, number, number, number, number] {
+    const l = this.md.level;
+    return l === 2 ? mosIds2(this.md, this.T, this.ty, lvgs, lvds, lvbs) : l === 3 ? mosIds3(this.md, this.T, this.ty, lvgs, lvds, lvbs) : this.ids1(lvgs, lvds, lvbs);
+  }
+  /** mos.rs ids1 (mos1load.c Shichman-Hodges) */
+  ids1(lvgs: number, lvds: number, lvbs: number): [number, number, number, number, number, number] {
     const T = this.T;
     let sarg: number;
     if (lvbs <= 0) sarg = Math.sqrt(T.tphi - lvbs);
@@ -1815,6 +1840,338 @@ class Mos extends Dev {
     if (this.body && s[1] !== null && s[1] !== undefined) this.body.unsnap(s[1]);
   }
   nlDesc(c: Ctx) { return `drain ${nv(c, this.n[0]).toFixed(3)} V, gate ${nv(c, this.n[1]).toFixed(3)} V, source ${nv(c, this.n[2]).toFixed(3)} V`; }
+}
+type MosIds = [number, number, number, number, number, number];
+/** mos.rs ids2 (ngspice mos2load.c moseq2, Grove-Frohman): LAMBDA, DELTA, UCRIT / UEXP mobility, VMAX (Baum quartic),
+ *  XJ, NEFF, NFS weak inversion; (cdrain, gm, gds, gmbs, von, vdsat) in the mode-swapped frame. A vdsat the quartic puts
+ *  below zero is held at zero (mos.rs: BetterSPICE differs from ngspice there on purpose, docs/DEVICES.md) */
+function mosIds2(md: Record<string, number>, t: Record<string, number>, ty: number, lvgs: number, lvds: number, lvbs: number): MosIds {
+  const SIG1 = [1, -1, 1, -1], SIG2 = [1, 1, -1, -1];
+  const vt = t.vt, leff = t.leff, unscaledOx = t.cox * leff * md.w, oxideCap = unscaledOx * md.mult, betaInst = t.beta, gamma = t.gamma;
+  const nsub = Number.isFinite(md.nsub) && md.nsub * 1e6 > 1.45e16 && t.cox !== 0 ? md.nsub : 0;
+  const xd = t.xd, xj = md.xj, nfs = md.nfs, vmax = md.vmax;
+  let xlamda = md.lambda;
+  const tphi = t.tphi, phiMinVbs = tphi - lvbs;
+  let sarg1: number, dsrgdb: number, d2sdb2: number, sphi: number, sphi3: number;
+  if (lvbs <= 0) { sarg1 = Math.sqrt(phiMinVbs); dsrgdb = -0.5 / sarg1; d2sdb2 = 0.5 * dsrgdb / phiMinVbs; }
+  else { sphi = Math.sqrt(tphi); sphi3 = tphi * sphi; sarg1 = sphi / (1 + 0.5 * lvbs / tphi); const tmp = sarg1 / sphi3; dsrgdb = -0.5 * sarg1 * tmp; d2sdb2 = -dsrgdb * tmp; }
+  let barg: number, dbrgdb: number, d2bdb2: number;
+  if (lvbs - lvds <= 0) { barg = Math.sqrt(phiMinVbs + lvds); dbrgdb = -0.5 / barg; d2bdb2 = 0.5 * dbrgdb / (phiMinVbs + lvds); }
+  else { sphi = Math.sqrt(tphi); sphi3 = tphi * sphi; barg = sphi / (1 + 0.5 * (lvbs - lvds) / tphi); const tmp = barg / sphi3; dbrgdb = -0.5 * barg * tmp; d2bdb2 = -dbrgdb * tmp; }
+  const factor = 0.125 * md.delta * 2 * Math.PI * M_EPSSIL / unscaledOx * leff;
+  const eta = 1 + factor;
+  const vbin = t.tvbi * ty + factor * phiMinVbs;
+  let gamasd: number, dgddvb: number, dgdvds = 0, dgddb2 = 0, d2gdvbvd = 0;
+  if (gamma > 0 || nsub > 0) {
+    const xwd = xd * barg, xws = xd * sarg1;
+    let argss = 0, argsd = 0, dbargs = 0, dbargd = 0, argxs = 0, argxd = 0, args = 0, argd = 0;
+    if (xj > 0) {
+      const tmp = 2 / xj;
+      argxs = 1 + xws * tmp; argxd = 1 + xwd * tmp; args = Math.sqrt(argxs); argd = Math.sqrt(argxd);
+      const tmp2 = 0.5 * xj / leff;
+      argss = tmp2 * (args - 1); argsd = tmp2 * (argd - 1);
+    }
+    gamasd = gamma * (1 - argss - argsd);
+    const dbxwd = xd * dbrgdb, dbxws = xd * dsrgdb;
+    if (xj > 0) {
+      const tmp = 0.5 / leff;
+      dbargs = tmp * dbxws / args; dbargd = tmp * dbxwd / argd;
+      const d2ss = 0.5 * xd / (leff * args) * (d2sdb2 - xd * dsrgdb * dsrgdb / (xj * argxs));
+      const d2sd = 0.5 * xd / (leff * argd) * (d2bdb2 - xd * dbrgdb * dbrgdb / (xj * argxd));
+      dgddb2 = -gamma * (d2ss + d2sd); d2gdvbvd = gamma * d2sd;
+    }
+    dgddvb = -gamma * (dbargs + dbargd);
+    if (xj > 0) { const ddxwd = -dbxwd; dgdvds = -gamma * 0.5 * ddxwd / (leff * argd); }
+  } else { gamasd = gamma; dgddvb = 0; }
+  let von = vbin + gamasd * sarg1;
+  const vth = von;
+  let vdsat = 0, xn = 0, argg = 0, vgst: number;
+  if (nfs !== 0 && oxideCap !== 0) {
+    const cfs = M_CHARGE * nfs * 1e4, cdonco = -(gamasd * dsrgdb + dgddvb * sarg1) + factor;
+    xn = 1 + cfs / unscaledOx * md.w * leff + cdonco;
+    const tmp = vt * xn;
+    von += tmp; argg = 1 / tmp; vgst = lvgs - von;
+  } else {
+    vgst = lvgs - von;
+    if (lvgs <= vbin) return [0, 0, 0, 0, von, vdsat];
+  }
+  const sarg3 = sarg1 * sarg1 * sarg1, sbiarg = Math.sqrt(t.tbulkpot);
+  let gammad = gamasd, dgdvbs = dgddvb;
+  let body = barg * barg * barg - sarg3;
+  let gdbdv = 2 * gammad * (barg * barg * dbrgdb - sarg1 * sarg1 * dsrgdb);
+  let dodvbs = -factor + dgdvbs * sarg1 + gammad * dsrgdb, dodvds = dgdvds * sarg1, dxndvb = 0, dxndvd = 0;
+  if (nfs !== 0 && oxideCap !== 0) {
+    dxndvb = -(2 * dgdvbs * dsrgdb + gammad * d2sdb2 + dgddb2 * sarg1);
+    dodvbs += vt * dxndvb;
+    dxndvd = -(dgdvds * dsrgdb + d2gdvbvd * sarg1);
+    dodvds = dgdvds * sarg1 + vt * dxndvd;
+  }
+  const uo = Number.isFinite(md.uo) ? md.uo : 600;
+  let ufact = 1, ueff = uo * 1e-4, dudvgs = 0, dudvds = 0, dudvbs = 0;
+  if (oxideCap > 0) {
+    const udenom = vgst, tmp = md.ucrit * 100 * M_EPSSIL / t.cox;
+    if (udenom > tmp) {
+      const uf = Math.exp(md.uexp * Math.log(tmp / udenom));
+      ufact = uf; ueff = uo * 1e-4 * uf; dudvgs = -uf * md.uexp / udenom; dudvds = md.uexp * uf * dodvds / vgst; dudvbs = md.uexp * uf * dodvbs / vgst;
+    }
+  }
+  // saturation voltage (Grove-Frohman)
+  let vgsx = lvgs;
+  gammad = gamasd / eta; dgdvbs = dgddvb;
+  if (nfs !== 0 && oxideCap !== 0) vgsx = Math.max(lvgs, von);
+  let dsdvgs: number, dsdvbs: number, vdsatClamped = false;
+  if (gammad > 0) {
+    const gammd2 = gammad * gammad, argv = (vgsx - vbin) / eta + phiMinVbs;
+    if (argv <= 0) { vdsat = 0; dsdvgs = 0; dsdvbs = 0; }
+    else {
+      const arg1 = Math.sqrt(1 + 4 * argv / gammd2);
+      vdsat = (vgsx - vbin) / eta + gammd2 * (1 - arg1) / 2;
+      vdsat = Math.max(vdsat, 0);
+      dsdvgs = (1 - 1 / arg1) / eta;
+      dsdvbs = (gammad * (1 - arg1) + 2 * argv / (gammad * arg1)) / eta * dgdvbs + 1 / arg1 + factor * dsdvgs;
+    }
+  } else { vdsat = Math.max((vgsx - vbin) / eta, 0); dsdvgs = 1; dsdvbs = 0; }
+  if (vmax > 0) {
+    const v1 = (vgsx - vbin) / eta + phiMinVbs, v2 = phiMinVbs, xv = vmax * leff / ueff;
+    const a1 = gammad / 0.75, b1 = -2 * (v1 + xv), c1 = -2 * gammad * xv, d1 = 2 * v1 * (v2 + xv) - v2 * v2 - 4 / 3 * gammad * sarg3;
+    const a = -b1, b = a1 * c1 - 4 * d1, c = -d1 * (a1 * a1 - 4 * b1) - c1 * c1;
+    const r = -a * a / 3 + b, s = 2 * a * a * a / 27 - a * b / 3 + c, r3 = r * r * r, s2 = s * s, p = s2 / 4 + r3 / 27, p0 = Math.abs(p), p2 = Math.sqrt(p0);
+    let y3: number;
+    if (p < 0) {
+      let ro = Math.sqrt(s2 / 4 + p0);
+      ro = Math.exp(Math.log(ro) / 3);
+      const fi = Math.atan(-2 * p2 / s);
+      y3 = 2 * ro * Math.cos(fi / 3) - a / 3;
+    } else {
+      const p3 = Math.log(Math.abs(-s / 2 + p2)) / 3, p4 = Math.log(Math.abs(-s / 2 - p2)) / 3;
+      y3 = Math.exp(p3) + Math.exp(p4) - a / 3;
+    }
+    const x4: number[] = [];
+    const a3 = Math.sqrt(a1 * a1 / 4 - b1 + y3), b3 = Math.sqrt(y3 * y3 / 4 - d1);
+    for (let i = 0; i < 4; i++) {
+      const a4 = a1 / 2 + SIG1[i] * a3, b4 = y3 / 2 + SIG2[i] * b3, delta4 = a4 * a4 / 4 - b4;
+      if (delta4 < 0) continue;
+      const tmp = Math.sqrt(delta4);
+      x4.push(-a4 / 2 + tmp); x4.push(-a4 / 2 - tmp);
+    }
+    let jknt = 0, xvalid = 0;
+    for (const x of x4) {
+      if (x <= 0) continue;
+      const poly = x * x * x * x + a1 * x * x * x + b1 * x * x + c1 * x + d1;
+      if (Math.abs(poly) > 1e-6) continue;
+      jknt++;
+      if (jknt <= 1) xvalid = x;
+      if (x > xvalid) continue;
+      xvalid = x;
+    }
+    if (jknt > 0) vdsat = xvalid * xvalid - phiMinVbs;
+    // below the threshold the quartic's positive root continues the saturation root through zero: no inversion charge
+    // anywhere in the channel, so vdsat is held at zero (mos.rs, docs/DEVICES.md MOSFET level 2)
+    if (vdsat < 0) { vdsat = 0; vdsatClamped = true; }
+  }
+  // effective channel length
+  let bsarg = 0, dbsrdb = 0, bodys = 0, gdbdvs = 0, dldvgs: number, dldvds: number, dldvbs: number, skip610 = true;
+  if (lvds !== 0) {
+    gammad = gamasd;
+    if (lvbs - vdsat <= 0) { bsarg = Math.sqrt(vdsat + phiMinVbs); dbsrdb = -0.5 / bsarg; }
+    else { sphi = Math.sqrt(tphi); sphi3 = tphi * sphi; bsarg = sphi / (1 + 0.5 * (lvbs - vdsat) / tphi); dbsrdb = -0.5 * bsarg * bsarg / sphi3; }
+    bodys = bsarg * bsarg * bsarg - sarg3;
+    gdbdvs = 2 * gammad * (bsarg * bsarg * dbsrdb - sarg1 * sarg1 * dsrgdb);
+    let dldsat = 0;
+    if (vmax <= 0) {
+      if (!(nsub === 0 || xlamda > 0)) {
+        const argv = (lvds - vdsat) / 4, sargv = Math.sqrt(1 + argv * argv), arg1 = Math.sqrt(argv + sargv), xlfact = xd / (leff * lvds);
+        xlamda = xlfact * arg1; dldsat = lvds * xlamda / (8 * sargv); skip610 = false;
+      }
+    } else {
+      const argv = (vgsx - vbin) / eta - vdsat, xdv = xd / Math.sqrt(md.neff), xlv = vmax * xdv / (2 * ueff);
+      const vqchan = argv - gammad * bsarg, dqdsat = -1 + gammad * dbsrdb, vl = vmax * leff;
+      const dfunds = vl * dqdsat - ueff * vqchan, dfundg = (vl - ueff * vdsat) / eta;
+      const dfundb = -vl * (1 + dqdsat - factor / eta) + ueff * (gdbdvs - dgdvbs * bodys / 1.5) / eta;
+      dsdvgs = -dfundg / dfunds; dsdvbs = -dfundb / dfunds;
+      if (vdsatClamped) { dsdvgs = 0; dsdvbs = 0; }
+      if (!(nsub === 0 || xlamda > 0)) {
+        const argv2 = Math.max(lvds - vdsat, 0), xls = Math.sqrt(xlv * xlv + argv2);
+        dldsat = xdv / (2 * xls);
+        const xlfact = xdv / (leff * lvds);
+        xlamda = xlfact * (xls - xlv); dldsat /= leff; skip610 = false;
+      }
+    }
+    if (!skip610) { dldvgs = dldsat * dsdvgs; dldvds = -xlamda + dldsat; dldvbs = dldsat * dsdvbs; }
+    else { dldvgs = 0; dldvds = 0; dldvbs = 0; }
+  } else { dldvgs = 0; dldvds = 0; dldvbs = 0; }
+  // channel shortening at punch-through
+  let xwb = xd * sbiarg;
+  const xld = leff - xwb;
+  let clfact = 1 - xlamda * lvds;
+  dldvds = -xlamda - dldvds;
+  let xleff = leff * clfact;
+  const deltal = xlamda * lvds * leff;
+  if (nsub === 0) xwb = 0.25e-6;
+  if (xleff < xwb) {
+    xleff = xwb / (1 + (deltal - xld) / xwb);
+    clfact = xleff / leff;
+    const dfact = xleff * xleff / (xwb * xwb);
+    dldvgs *= dfact; dldvds *= dfact; dldvbs *= dfact;
+  }
+  const beta1 = betaInst * ufact / clfact;
+  gammad = gamasd; dgdvbs = dgddvb;
+  if (lvds <= 1e-10) {
+    if (lvgs <= von) {
+      if (nfs === 0 || oxideCap === 0) return [0, 0, 0, 0, von, vdsat];
+      return [0, 0, beta1 * (von - vbin - gammad * sarg1) * Math.exp(argg * (lvgs - von)), 0, von, vdsat];
+    }
+    return [0, 0, beta1 * (lvgs - vbin - gammad * sarg1), 0, von, vdsat];
+  }
+  const weak = nfs !== 0 && oxideCap !== 0, strong = weak ? lvgs > von : lvgs > vbin;
+  // "goto doneval" with cdrain etc. unset: ngspice keeps the zero-initialised values
+  if (!strong && !weak) return [0, 0, 0, 0, von, vdsat];
+  if (!strong) {
+    // subthreshold
+    if (vdsat <= 0) return [0, 0, 0, 0, von, vdsat];
+    const vdson = Math.min(vdsat, lvds);
+    if (lvds > vdsat) { barg = bsarg; dbrgdb = dbsrdb; body = bodys; gdbdv = gdbdvs; }
+    const cdson = beta1 * ((von - vbin - eta * vdson * 0.5) * vdson - gammad * body / 1.5);
+    const didvds = beta1 * (von - vbin - eta * vdson - gammad * barg);
+    let gdson = -cdson * dldvds / clfact - beta1 * dgdvds * body / 1.5;
+    if (lvds < vdsat) gdson += didvds;
+    let gbson = -cdson * dldvbs / clfact + beta1 * (dodvbs * vdson + factor * vdson - dgdvbs * body / 1.5 - gdbdv);
+    if (lvds > vdsat) gbson += didvds * dsdvbs;
+    const expg = Math.exp(argg * (lvgs - von)), cdrain = cdson * expg, gmw = cdrain * argg;
+    let gm = gmw;
+    if (lvds > vdsat) gm = gmw + didvds * dsdvgs * expg;
+    const tmp = gmw * (lvgs - von) / xn;
+    const gds = gdson * expg - gm * dodvds - tmp * dxndvd, gmbs = gbson * expg - gm * dodvbs - tmp * dxndvb;
+    return [cdrain, gm, gds, gmbs, von, vdsat];
+  }
+  let cdrain: number, gm: number, gds: number, gmbs: number;
+  if (lvds <= vdsat) {
+    cdrain = beta1 * ((lvgs - vbin - eta * lvds / 2) * lvds - gammad * body / 1.5);
+    gm = cdrain * (dudvgs / ufact - dldvgs / clfact) + beta1 * lvds;
+    gds = cdrain * (dudvds / ufact - dldvds / clfact) + beta1 * (lvgs - vbin - eta * lvds - gammad * barg - dgdvds * body / 1.5);
+    gmbs = cdrain * (dudvbs / ufact - dldvbs / clfact) - beta1 * (gdbdv + dgdvbs * body / 1.5 - factor * lvds);
+  } else {
+    cdrain = beta1 * ((lvgs - vbin - eta * vdsat / 2) * vdsat - gammad * bodys / 1.5);
+    gm = cdrain * (dudvgs / ufact - dldvgs / clfact) + beta1 * vdsat + beta1 * (lvgs - vbin - eta * vdsat - gammad * bsarg) * dsdvgs;
+    gds = cdrain * (dudvds / ufact - dldvds / clfact) - beta1 * dgdvds * bodys / 1.5;
+    gmbs = cdrain * (dudvbs / ufact - dldvbs / clfact) - beta1 * (gdbdvs + dgdvbs * bodys / 1.5 - factor * vdsat) + beta1 * (lvgs - vbin - eta * vdsat - gammad * bsarg) * dsdvbs;
+  }
+  return [cdrain, gm, gds, gmbs, von, vdsat];
+}
+/** mos.rs ids3 (ngspice mos3load.c moseq3, semi-empirical): THETA, ETA, KAPPA, VMAX, XJ, NFS, DELTA (narrow width) */
+function mosIds3(md: Record<string, number>, t: Record<string, number>, ty: number, lvgs: number, lvds: number, lvbs: number): MosIds {
+  const coeff0 = 0.0631353, coeff1 = 0.8013292, coeff2 = -0.01110777;
+  const vt = t.vt, leff = t.leff, weff = t.weff, oxideCap = t.oxcap;
+  let beta = t.beta, vdsat = 0;
+  const oneoverxl = 1 / leff, eta = md.eta * 8.15e-22 / (t.cox * leff * leff * leff);
+  let phibs: number, sqphbs: number, dsqdvb: number;
+  if (lvbs <= 0) { phibs = t.tphi - lvbs; sqphbs = Math.sqrt(phibs); dsqdvb = -0.5 / sqphbs; }
+  else { const sqphis = Math.sqrt(t.tphi), sqphs3 = t.tphi * sqphis; sqphbs = sqphis / (1 + lvbs / (t.tphi + t.tphi)); phibs = sqphbs * sqphbs; dsqdvb = -phibs / (sqphs3 + sqphs3); }
+  let fshort: number, dfsdvb: number;
+  if (md.xj !== 0 && t.coeffDep !== 0) {
+    const wps = t.coeffDep * sqphbs, oneoverxj = 1 / md.xj, xjonxl = md.xj * oneoverxl, djonxj = md.ld * oneoverxj, wponxj = wps * oneoverxj;
+    const wconxj = coeff0 + coeff1 * wponxj + coeff2 * wponxj * wponxj, arga = wconxj + djonxj, argc = wponxj / (1 + wponxj), argb = Math.sqrt(1 - argc * argc);
+    fshort = 1 - xjonxl * (arga * argb - djonxj);
+    const dwpdvb = t.coeffDep * dsqdvb, dadvb = (coeff1 + coeff2 * (wponxj + wponxj)) * dwpdvb * oneoverxj, dbdvb = -argc * argc * (1 - argc) * dwpdvb / (argb * wps);
+    dfsdvb = -xjonxl * (dadvb * argb + arga * dbdvb);
+  } else { fshort = 1; dfsdvb = 0; }
+  const gamma = t.gamma, narrow = t.narrow3, gammas = gamma * fshort, fbodys = 0.5 * gammas / (sqphbs + sqphbs), fbody = fbodys + narrow / weff, onfbdy = 1 / (1 + fbody);
+  const dfbdvb = -fbodys * dsqdvb / sqphbs + fbodys * dfsdvb / fshort;
+  const qbonco = gammas * sqphbs + narrow * phibs / weff, dqbdvb = gammas * dsqdvb + gamma * dfsdvb * sqphbs - narrow / weff;
+  const vbix = t.tvbi * ty - eta * lvds, vth = vbix + qbonco, dvtdvd = -eta, dvtdvb = dqbdvb;
+  let von = vth, xn = 0, dxndvb = 0, dvodvd = 0, dvodvb = 0;
+  if (md.nfs !== 0) {
+    const csonco = M_CHARGE * md.nfs * 1e4 * leff * weff * md.mult / oxideCap, cdonco = qbonco / (phibs + phibs);
+    xn = 1 + csonco + cdonco; von = vth + vt * xn;
+    dxndvb = dqbdvb / (phibs + phibs) - qbonco * dsqdvb / (phibs * sqphbs);
+    dvodvd = dvtdvd; dvodvb = dvtdvb + vt * dxndvb;
+  } else if (lvgs <= von) return [0, 0, 0, 0, von, vdsat];
+  const vgsx = Math.max(lvgs, von), onfg = 1 + md.theta * (vgsx - vth), fgate = 1 / onfg, us = t.tuo * 1e-4 * fgate;
+  const dfgdvg = -md.theta * fgate * fgate, dfgdvd = -dfgdvg * dvtdvd, dfgdvb = -dfgdvg * dvtdvb;
+  vdsat = (vgsx - vth) * onfbdy;
+  let dvsdvg: number, dvsdvd: number, dvsdvb: number, onvdsc = 0;
+  if (md.vmax <= 0) { dvsdvg = onfbdy; dvsdvd = -dvsdvg * dvtdvd; dvsdvb = -dvsdvg * dvtdvb - vdsat * dfbdvb * onfbdy; }
+  else {
+    const vdsc = leff * md.vmax / us;
+    onvdsc = 1 / vdsc;
+    const arga = (vgsx - vth) * onfbdy, argb = Math.sqrt(arga * arga + vdsc * vdsc);
+    vdsat = arga + vdsc - argb;
+    const dvsdga = (1 - arga / argb) * onfbdy;
+    dvsdvg = dvsdga - (1 - vdsc / argb) * vdsc * dfgdvg * onfg;
+    dvsdvd = -dvsdvg * dvtdvd; dvsdvb = -dvsdvg * dvtdvb - arga * dvsdga * dfbdvb;
+  }
+  const vdsx = Math.min(lvds, vdsat);
+  if (vdsx === 0) {
+    // line900
+    beta *= fgate;
+    let gds = beta * (vgsx - vth);
+    if (md.nfs !== 0 && lvgs < von) gds *= Math.exp((lvgs - von) / (vt * xn));
+    return [0, 0, gds, 0, von, vdsat];
+  }
+  const cdo = vgsx - vth - 0.5 * (1 + fbody) * vdsx, dcodvb = -dvtdvb - 0.5 * dfbdvb * vdsx, cdnorm = cdo * vdsx;
+  let gm = vdsx, gds = lvds > vdsat ? -dvtdvd * vdsx : vgsx - vth - (1 + fbody + dvtdvd) * vdsx, gmbs = dcodvb * vdsx;
+  const cd1 = beta * cdnorm;
+  beta *= fgate;
+  let cdrain = beta * cdnorm;
+  gm = beta * gm + dfgdvg * cd1; gds = beta * gds + dfgdvd * cd1; gmbs = beta * gmbs + dfgdvb * cd1;
+  let fdrain = 0, dfddvg = 0, dfddvd = 0, dfddvb = 0;
+  if (md.vmax > 0) {
+    fdrain = 1 / (1 + vdsx * onvdsc);
+    const fd2 = fdrain * fdrain, arga = fd2 * vdsx * onvdsc * onfg;
+    dfddvg = -dfgdvg * arga; dfddvd = lvds > vdsat ? -dfgdvd * arga : -dfgdvd * arga - fd2 * onvdsc; dfddvb = -dfgdvb * arga;
+    gm = fdrain * gm + dfddvg * cdrain; gds = fdrain * gds + dfddvd * cdrain; gmbs = fdrain * gmbs + dfddvb * cdrain;
+    cdrain *= fdrain;
+  }
+  // channel length modulation
+  const alpha = t.alpha, kappa = md.kappa;
+  let gds0 = 0, clm: [number, number, number, number, number] | null = null; // delxl, dldvd, ddldvg, ddldvd, ddldvb
+  if (lvds <= vdsat) {
+    if (!(md.vmax > 0 || alpha === 0)) {
+      let arga = lvds / vdsat, delxl = Math.sqrt(kappa * alpha * vdsat / 8);
+      const dldvd = 4 * delxl * arga * arga * arga / vdsat;
+      arga *= arga; arga *= arga; delxl *= arga;
+      clm = [delxl, dldvd, 0, -dldvd, 0];
+    }
+  } else if (md.vmax <= 0) {
+    // line510
+    const delxl = Math.sqrt(kappa * alpha * (lvds - vdsat + vdsat / 8)), dldvd = 0.5 * delxl / (lvds - vdsat + vdsat / 8);
+    clm = [delxl, dldvd, 0, -dldvd, 0];
+  } else if (alpha !== 0) {
+    const cdsat = cdrain, gdsat = Math.max(cdsat * (1 - fdrain) * onvdsc, 1e-12), gdoncd = gdsat / cdsat, gdonfd = gdsat / (1 - fdrain), gdonfg = gdsat * onfg;
+    const dgdvg = gdoncd * gm - gdonfd * dfddvg + gdonfg * dfgdvg, dgdvd = gdoncd * gds - gdonfd * dfddvd + gdonfg * dfgdvd, dgdvb = gdoncd * gmbs - gdonfd * dfddvb + gdonfg * dfgdvb;
+    const emax = kappa * cdsat * oneoverxl / gdsat, emoncd = emax / cdsat, emongd = emax / gdsat;
+    const demdvg = emoncd * gm - emongd * dgdvg, demdvd = emoncd * gds - emongd * dgdvd, demdvb = emoncd * gmbs - emongd * dgdvb;
+    const arga = 0.5 * emax * alpha, argc = kappa * alpha, argb = Math.sqrt(arga * arga + argc * (lvds - vdsat)), delxl = argb - arga;
+    const [dldvd, dldem] = argb !== 0 ? [argc / (argb + argb), 0.5 * (arga / argb - 1) * alpha] : [0, 0];
+    clm = [delxl, dldvd, dldem * demdvg, dldem * demdvd - dldvd, dldem * demdvb];
+  }
+  if (clm) {
+    let [delxl, dldvd, ddldvg, ddldvd, ddldvb] = clm;
+    // line520: punch-through approximation
+    if (delxl > 0.5 * leff) {
+      delxl = leff - (leff * leff / (4 * delxl));
+      const arga = 4 * (leff - delxl) * (leff - delxl) / (leff * leff);
+      ddldvg *= arga; ddldvd *= arga; ddldvb *= arga; dldvd *= arga;
+    }
+    const dlonxl = delxl * oneoverxl, xlfact = 1 / (1 - dlonxl);
+    cdrain *= xlfact;
+    const diddl = cdrain / (leff - delxl);
+    gm = gm * xlfact + diddl * ddldvg; gmbs = gmbs * xlfact + diddl * ddldvb;
+    gds0 = diddl * ddldvd;
+    gm += gds0 * dvsdvg; gmbs += gds0 * dvsdvb;
+    gds = gds * xlfact + diddl * dldvd + gds0 * dvsdvd;
+  }
+  // line700: weak inversion
+  if (lvgs < von) {
+    const onxn = 1 / xn, ondvt = onxn / vt, wfact = Math.exp((lvgs - von) * ondvt);
+    cdrain *= wfact;
+    const gms = gm * wfact, gmw = cdrain * ondvt;
+    gm = gmw;
+    if (lvds > vdsat) gm += gds0 * dvsdvg * wfact;
+    gds = gds * wfact + (gms - gmw) * dvodvd;
+    gmbs = gmbs * wfact + (gms - gmw) * dvodvb - gmw * (lvgs - von) * onxn * dxndvb;
+  }
+  return [cdrain, gm, gds, gmbs, von, vdsat];
 }
 /** ngspice devsup.c DEVqmeyer (mos.rs qmeyer): half of the non-constant Meyer capacitances (cgs, cgd, cgb) */
 function qmeyer(vgs: number, vgd: number, von: number, vdsat0: number, phi: number, cox: number): [number, number, number] {
