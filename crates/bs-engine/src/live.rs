@@ -530,7 +530,7 @@ impl Live {
         } else {
             ne.op().map_err(|_| ())?;
         }
-        ne.start_tran(live_dt(&c));
+        ne.start_tran(self.kept_max_step(&c));
         ne.ring_note_once = true;
         ne.t = self.eng.t;
         ne.opts = self.eng.opts.clone();
@@ -882,6 +882,17 @@ impl Live {
         out
     }
 
+    /// The live max step for an engine rebuilt for `c`: the present one (setDt's, or the circuit's own) unless `c` brings a
+    /// new circuit step of its own (sim.dt, or the speed without one), as `edit`'s fast path keeps it (HL2).
+    fn kept_max_step(&self, c: &Circuit) -> f64 {
+        let ms = self.eng.max_step;
+        if live_dt(c) != live_dt(&self.circuit) || !(ms.is_finite() && ms > 0.0) {
+            live_dt(c)
+        } else {
+            ms
+        }
+    }
+
     /// Same part ids, types and pin nets in the same order, same net count.
     fn same_topology(&self, c: &Circuit) -> bool {
         let o = &self.circuit;
@@ -1000,7 +1011,10 @@ impl Live {
             }
         }
         ne.init_from(&x);
-        ne.start_tran(live_dt(c));
+        // the live max step set from outside (setDt: the page's timebase and Live quality) stays, as on the fast path; a new
+        // sim.dt (or speed without one) replaces it (hunt HL2: a value that rebuilds the part, a capacitor's ESR typed in the
+        // Inspector, went back to the document's step, 100 times the one the page had set, and the page did not know)
+        ne.start_tran(self.kept_max_step(c));
         ne.ring_note_once = true;
         self.eng = ne;
         // new devices: their debugger is off until the caller sets the breakpoints again

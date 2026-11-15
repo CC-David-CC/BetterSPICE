@@ -47,3 +47,29 @@ fn set_param_frequency_takes_the_new_step_limit() {
     let big = largest_step(&mut l, 1e-3);
     assert!(big <= limit * (1.0 + 1e-9), "largest step after the frequency edit {big:.3e} s, the sine's limit {limit:.3e} s");
 }
+
+/// HL2: a parameter that rebuilds the part (a capacitor's ESR, typed in the Inspector while running) keeps the live max
+/// step set by set_dt (the page's timebase and Live quality), as the in-place path does. Before, the rebuilt engine went
+/// back to the document's sim.dt, here 1e-5 s where the page had set 1e-7 s, and the page never set it again.
+#[test]
+fn rebuilding_param_keeps_the_set_step() {
+    let json = r#"{"bsc":1,"sim":{"dt":1e-5,"speed":1e-3},"parts":[{"id":"V1","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":1,"freq":1000}},
+      {"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":1000}},{"id":"C1","type":"cap","pins":[[4,0],[4,4]],"p":{"c":1e-7}},
+      {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[[0,4,4,4]]}"#;
+    let c = load(json).unwrap_or_else(|d| panic!("{d:#?}"));
+    let mut l = Live::new(&c).unwrap();
+    l.set_dt(1e-7);
+    while l.frame().t < 1e-3 {
+        l.advance(1e-3 - l.frame().t, 1e9);
+    }
+    l.set_param("C1", "esr", 0.1).unwrap();
+    let big = largest_step(&mut l, 5e-4);
+    assert!(big <= 1e-7 * (1.0 + 1e-9), "largest step after the rebuilding edit {big:.3e} s, set_dt 1e-7 s");
+    // a topology edit with a new sim.dt of its own takes that one
+    let mut d: serde_json::Value = serde_json::from_str(json).unwrap();
+    d["sim"]["dt"] = serde_json::json!(2e-6);
+    d["parts"][2]["p"]["esr"] = serde_json::json!(0.2);
+    l.edit(&load(&d.to_string()).unwrap()).unwrap();
+    let big = largest_step(&mut l, 5e-4);
+    assert!(big <= 2e-6 * (1.0 + 1e-9) && big > 1e-6, "largest step after an edit with sim.dt 2e-6: {big:.3e} s");
+}

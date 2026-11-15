@@ -113,6 +113,21 @@ async function run0(it) {
       const d1 = circuit(kind); const d2 = withParam(d1, id, key, v);
       res.push(editCase(m, `LV-ED1:${kind}:${id}.${key}=${v}${k >= 10 ? ':2' : ''}`, d1, te, e => e.setParam(id, key, v), d2, span));
     });
+    // hunt HL2: a value that rebuilds the part (a capacitor's ESR typed in the Inspector, setParam's rebuild path) keeps the
+    // live max step the page set (setDt: the timebase and Live quality), as the in-place path does; it went back to the
+    // document's sim.dt, 100 times the step set here, and the page does not send it again after a parameter
+    for (const [id, key, v] of [['R1', 'r', 1100], ['C1', 'esr', 0.1]]) {
+      const name = `LV-ED1:setDt step kept after setParam ${id}.${key}=${v}`; const t0 = performance.now();
+      const d = { ...circuit('rc'), sim: { dt: 1e-5, speed: 1e-3 } };
+      const e = new m.Engine(JSON.stringify(d)); e.setDt(1e-7);
+      let t = 0; while (t < 1e-4) t = e.advance(1e-4 - t, 1e9).t;
+      e.setParam(id, key, v);
+      e.setSampler(Int32Array.from([e.netNames().indexOf('A')]), new Uint32Array(0), 1e-300);
+      const tE = e.frame().t; while (e.frame().t < tE + 5e-5) e.advance(1e-5, 1e9);
+      const o = new Float64Array(e.sampledLen()); e.takeSamples(o); e.free();
+      let big = 0, pt = tE; for (let j = 0; j < o.length; j += 2) { big = Math.max(big, o[j] - pt); pt = o[j]; }
+      res.push(check(name, big <= 1e-7 * (1 + 1e-9), `largest step after the edit ${big.toExponential(3)} s, setDt 1e-7 s (the document's sim.dt 1e-5 s)`, performance.now() - t0));
+    }
   } else if (it.kind === 'ed4') {
     const te = 6.1e-4, span = 3e-3;
     const rc = circuit('rc');
@@ -151,6 +166,23 @@ function ed3(m) {
     while (e.frame().t < tE + span) { e.advance(span / 300, 1e9); const tt = e.frame().t; worst = Math.max(worst, Math.abs(va(e) - amp * Math.sin(ph + 2 * Math.PI * f2 * (tt - tE)))); }
     e.free();
     res.push(check(id, worst <= JUMP * 2 * amp && jump <= JUMP * 2 * amp, `largest difference from the phase-kept sine ${(worst / (2 * amp)).toExponential(2)} of range, jump at the edit ${(jump / (2 * amp)).toExponential(2)}`, performance.now() - t0));
+  }
+  // the step after a frequency edit (hunt HL1): the edited sine's own limit, 20 steps a cycle (sources.rs Wave::max_step),
+  // as a fresh run and `edit` take it. The values above are the source's own at each step, exact however long the step,
+  // so only the steps show it: a 50 Hz sine at a 33 us live step raised to 10 kHz kept the 33 us step (3 a cycle) after
+  // setParam, the Inspector's path, and the scope drew a triangle of three points a cycle.
+  for (const how of ['setParam', 'edit']) {
+    const id = `LV-ED3:vsin 50 Hz -> 10 kHz at a 33 us step (${how}): 20 steps a cycle`; const t0 = performance.now();
+    const doc = f => ({ ...src('vsin', { amp: 1, freq: f }), sim: { dt: 3.3e-5, speed: 0.02 } });
+    const e = new m.Engine(JSON.stringify(doc(50))); e.setDt(3.3e-5);
+    let t = 0; while (t < 0.01) t = e.advance(0.01 - t, 1e9).t;
+    if (how === 'setParam') e.setParam('V1', 'freq', 1e4); else e.edit(JSON.stringify(doc(1e4)));
+    e.setSampler(Int32Array.from([e.netNames().indexOf('A')]), new Uint32Array(0), 1e-300);
+    const tE = e.frame().t; while (e.frame().t < tE + 1e-3) e.advance(1e-4, 1e9);
+    const o = new Float64Array(e.sampledLen()); e.takeSamples(o); e.free();
+    let big = 0, pt = tE; for (let j = 0; j < o.length; j += 2) { big = Math.max(big, o[j] - pt); pt = o[j]; }
+    const lim = 1 / (20 * 1e4);
+    res.push(check(id, big <= lim * (1 + 1e-9), `largest step after the edit ${big.toExponential(3)} s, the sine's limit ${lim.toExponential(3)} s`, performance.now() - t0));
   }
   // a later amplitude edit keeps the cycle the frequency edit kept
   {
