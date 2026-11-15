@@ -64,6 +64,18 @@ test('uc384x: UVLO, the RT/CT oscillator, the latch reset by the current compara
   assert.ok(fall - csUp > 1.5e-7 && fall - csUp < 1.8e-7, `OUT falls ${fall - csUp} s after CS reaches the threshold`);
 });
 
+test('uc384x: COMP pulled below its two diode drops holds OUT low with CS at 0 V (TI SLUS223 7.3.8, beta hunt HK2), as WASM', { skip: noWasm }, () => {
+  // the same circuit with COMP held at 0.5 V by 100 ohm from a 0.5 V source, CS tied to ground through 1 ohm
+  const d = ucDoc(false, false);
+  d.parts = d.parts.filter(p => p.id !== 'RCS' && p.id !== 'CCS');
+  d.parts.push(P('VCP', 'vdc', [[-20, 0], [-20, 40]], { v: 0.5 }), P('RCP', 'res', [[-20, 0], [0, 0]], { r: 100 }), P('RCZ', 'res', [[0, 4], [-24, 40]], { r: 1 }));
+  d.wires.push([-20, 40, -14, 40], [-24, 40, -20, 40]);
+  const j = jsRun(d, 2e-4, UC_NAMES), w = wasmRun(d, 2e-4, UC_NAMES);
+  assertClose(j.rows, w.rows, UC_NAMES, [1e-4, 1e-6, 1e-6, 1e-6, 1e-6, 1e-6]);
+  assert.equal(rising(j.rows, 5, 4).length, 0, 'no OUT pulse with COMP at 0.5 V');
+  assert.ok(rising(j.rows, 2.5, 2).length > 10, 'the oscillator runs');
+});
+
 // ------------------------------------------------------------------ subckt (subckt.rs Equiv, OpenPins, auto_equiv, diags)
 test('subckt with a uc384x equiv: every step the same bits as the uc384x itself (its pins through the pin map), and as WASM with WASM\'s W_LIVE_GENERIC', { skip: noWasm }, () => {
   const a = jsRun(ucDoc(false, false), 1e-4, UC_NAMES), b = jsRun(ucDoc(true, false), 1e-4, UC_NAMES), w = wasmRun(ucDoc(true, false), 1e-4, UC_NAMES);

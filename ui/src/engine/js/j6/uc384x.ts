@@ -5,7 +5,8 @@
 // smooth current limit and line regulation, the transconductance error amplifier into COMP (ea_rout, ea_cout, the source /
 // sink limits, COMP held between ea_vlo and ea_vhi), the RT/CT oscillator (at osc_hi the part sinks idis after osc_td as a
 // first-order lag of osc_tau until RTCT falls to osc_lo, then off over osc_tau_off), the PWM latch (set during a discharge
-// while the current comparator is released, reset wins when V(CS) rises 2 mV above the threshold), the output turned on
+// while the current comparator is released, reset wins when V(CS) rises 2 mV above the threshold, from 2 mV below 0 V with
+// COMP pulled to cs_off or below: beta hunt HK2), the output turned on
 // td_on after the discharge and off tpd after the trip, the totem-pole output over out_tr. Every block is one Newton stamp by
 // forward differences (device.rs FdBlock); the comparator and oscillator thresholds are located as events.
 import type { BscPart } from '../../types';
@@ -122,7 +123,9 @@ class Uc384x extends Dev {
   uv(c: Ctx) { const vcc = this.v(c, VCC); return this.run ? vcc > this.pp.uvlo_off : vcc > this.pp.uvlo_on; }
   /** the current comparator's threshold */
   csTh(c: Ctx) { const p = this.pp; return Math.min(Math.max((this.v(c, COMP) - p.cs_off) / p.cs_gain, 0), p.cs_max); }
-  csTrip(c: Ctx) { return this.v(c, CS) > this.csTh(c) + 2e-3; }
+  /** the PWM comparator's output (high resets the latch): CS 2 mV above the threshold; with COMP at or below the two diode
+   *  drops cs_off from 2 mV below 0 V (TI SLUS223 7.3.8, the shutdown by pulling COMP low: CS at 0 V gives no pulse) */
+  csTrip(c: Ctx) { const margin = this.v(c, COMP) <= this.pp.cs_off ? -2e-3 : 2e-3; return this.v(c, CS) > this.csTh(c) + margin; }
   stampA(c: Ctx) { if (this.ok && this.pp.ea_cout > 0) this.cout!.stampA(c, this.pp.ea_cout); }
   stampZ(c: Ctx) { if (this.ok && this.pp.ea_cout > 0) this.cout!.stampZ(c, this.pp.ea_cout); }
   stampNL(c: Ctx) {
