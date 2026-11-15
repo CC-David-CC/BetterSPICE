@@ -509,7 +509,8 @@ export async function runCurrentAnalysis() {
     // an ngspice transient that was stopped (Cancel, the memory limit) still measured what a point costs in this circuit:
     // the next pre-run notice times its count with that (it said "at least about 2 min" for the flyback that takes 14 min,
     // timed by the part count)
-    if (!finished && kind === 'tran' && gen === runGen && memSeen && memSeen.points > 2000 && memAt > 1) simSpeed.set(circuitKey(), (memAt * 1e6) / memSeen.points);
+    const ms = memSeen as D.SimMemory | null; // set in the poll's closure (TypeScript narrows it to null here)
+    if (!finished && kind === 'tran' && gen === runGen && ms && ms.points > 2000 && memAt > 1) simSpeed.set(circuitKey(), (memAt * 1e6) / ms.points);
     // the plot of the run so far gives way to the result (set above) or to the error
     batch(() => { liveResult.value = null; runStatus.value = null; analysisBusy.value = false; runPhase.value = null; runMemory.value = null; });
     if (runNotice.peek()) runNotice.value = null;
