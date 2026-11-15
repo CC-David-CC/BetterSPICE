@@ -561,7 +561,7 @@
     ]
    }
   ],
-  "note": "Boost converter IC (sync) 3.3 V to vref (1 + R1 / R2) = 0.6 x (1 + 73.3 k / 10 k) = 5.0 V into 50 ohm, 4.7 uH / 22 uF: mean output over 3 to 4 ms within 1 %. Fails W1-15: the rectifier switch never conducts, SW rings to 4 kV and the output stays at 0.1 V",
+  "note": "Boost converter IC (sync) 3.3 V to vref (1 + R1 / R2) = 0.6 x (1 + 73.3 k / 10 k) = 5.0 V into 50 ohm, 4.7 uH / 22 uF: mean output over 3 to 4 ms within 1 %. W1-15 (fixed): the inductor current had no path in the dead time (no body diodes), SW rang to 4 kV and the output stayed at 0.1 V",
   "parts": [
    {
     "id": "VIN",
@@ -672,8 +672,7 @@
     "max": "6.0",
     "formula": "SW clamped at VOUT by the rectifier switch"
    }
-  ],
-  "bug": "W1-15"
+  ]
  },
  {
   "id": "gen_chargers",

@@ -73,6 +73,10 @@ pub struct BoostIc {
     vout: Option<usize>,
     lo: Contact,
     hi: Option<Contact>,
+    /// body diodes of the synchronous form's two MOSFETs (SW -> VOUT across the rectifier, GND -> SW across the low side):
+    /// they carry the inductor current in the dead time between the two switches, as in the real part (W1-15: without
+    /// them the current had no path for those 10 ns, SW flew to kilovolts and the rectifier closed on an empty inductor)
+    body: Option<(Led, Led)>,
     sup: G2,
     en_g: G2,
     vref: f64,
@@ -110,6 +114,7 @@ impl BoostIc {
             vout,
             lo: Contact::new(n[sw], n[gnd], ron, 1e7, 5e-9, false),
             hi: vout.map(|o| Contact::new(n[sw], n[o], ron, 1e7, 5e-9, false)),
+            body: vout.map(|o| (Led::with_is(n[sw], n[o], 1e-12, 1.3), Led::with_is(n[gnd], n[sw], 1e-12, 1.3))),
             sup: G2::default(),
             en_g: G2::default(),
             vref: p.num("vref", 0.6),
@@ -161,6 +166,10 @@ impl Device for BoostIc {
         if let Some(h) = self.hi.as_mut() {
             h.setup(s);
         }
+        if let Some((a, b)) = self.body.as_mut() {
+            a.setup(s);
+            b.setup(s);
+        }
         let n = &self.nets;
         self.sup = G2::new(s, n[self.vin], n[self.gnd]);
         self.en_g = G2::new(s, n[self.en], n[self.gnd]);
@@ -170,8 +179,15 @@ impl Device for BoostIc {
         if let Some(h) = &self.hi {
             h.load(cx);
         }
+        if let Some((a, b)) = self.body.as_mut() {
+            a.load(cx);
+            b.load(cx);
+        }
         supply(&self.sup, cx, 0.5e-3);
         self.en_g.conductance(cx, 1e-6);
+    }
+    fn converged(&self, x: &[f64]) -> bool {
+        self.body.as_ref().is_none_or(|(a, b)| a.converged(x) && b.converged(x))
     }
     fn event(&self, a: &AcceptCtx) -> bool {
         if a.dc {
@@ -274,6 +290,12 @@ impl Device for BoostIc {
             let i = h.current(x);
             out[self.sw] += i;
             out[o] -= i;
+        }
+        if let (Some((dh, dl)), Some(o)) = (&self.body, self.vout) {
+            let (ih, il) = (dh.current(x), dl.current(x));
+            out[self.sw] += ih - il;
+            out[o] -= ih;
+            out[self.gnd] += il;
         }
         let iq = supply_i(&self.sup, x, 0.5e-3);
         out[self.vin] += iq;
