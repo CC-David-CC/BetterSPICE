@@ -53,7 +53,7 @@ pub const QUICK_KINDS: &[(&str, &str)] = &[
     ("jfet", "vgs_off, idss [, polarity p]"),
     ("opamp", "gbw, slew [, vos, rail (headroom V), iq, avol_db, rout]"),
     ("comparator", "tpd [, hyst, opendrain]"),
-    ("relay", "v_coil, r_coil, v_pick, v_drop [, r_contact, form]"),
+    ("relay", "v_coil, r_coil | p_coil, v_pick, v_drop [, r_contact, t_op, t_rel, i_max, form]"),
     ("ind", "l [, dcr, isat]"),
     ("cap", "c [, esr, esl]"),
     ("switch", "ron [, roff]"),
@@ -289,24 +289,53 @@ pub fn quick_model(kind: &str, fields: &Map<String, Value>) -> Result<QuickModel
             put(&mut p, "opendrain", num(f, "opendrain").unwrap_or(0.0));
         }
         "relay" => {
-            device = "vswitch";
+            // the relay part (DEVICES_EXT A1): pick-up and drop-out are judged on the coil current with hysteresis, so the
+            // contact makes at the must-operate voltage on the way up and holds until the coil falls below the much lower
+            // must-release voltage. A voltage-controlled switch follows a smooth law between voff and von with no memory, so
+            // it was half closed in between both ways and closed at the same coil voltage up and down.
             let vcoil = positive(need(f, kind, "v_coil", "nominal coil voltage")?, "v_coil", kind, "V")?;
-            let von = num(f, "v_pick").unwrap_or(0.75 * vcoil);
-            let voff = num(f, "v_drop").unwrap_or(0.1 * vcoil);
-            if voff >= von {
-                return Err(QuickDiag { code: "E_PARAM", field: "v_drop".into(), message: format!("relay: drop-out {voff} V is not below pick-up {von} V."), fix: "Check the Must Operate / Must Release columns.".into() });
+            let vpick = num(f, "v_pick").unwrap_or(0.75 * vcoil);
+            let vdrop = num(f, "v_drop").unwrap_or(0.1 * vcoil);
+            if vdrop >= vpick {
+                return Err(QuickDiag { code: "E_PARAM", field: "v_drop".into(), message: format!("relay: drop-out {vdrop} V is not below pick-up {vpick} V."), fix: "Check the Must Operate / Must Release columns.".into() });
             }
-            put(&mut p, "von", von);
-            put(&mut p, "voff", voff);
-            put(&mut p, "ron", num(f, "r_contact").unwrap_or(0.05));
-            put(&mut p, "roff", 1e9);
+            let form = f.get("form").and_then(|v| v.as_str()).map(|s| s.trim().to_ascii_lowercase()).unwrap_or_default();
+            let (dev, var) = match form.as_str() {
+                "" | "spdt" | "1c" | "form c" => ("relay", "spdt"),
+                "spst" | "spst_no" | "1a" | "form a" => ("relay", "spst_no"),
+                "spst_nc" | "1b" | "form b" => ("relay", "spst_nc"),
+                "dpst" | "dpst_no" | "2a" => ("relay", "dpst_no"),
+                "dpdt" | "2c" => ("relay", "dpdt"),
+                "4pdt" | "4c" => ("relay", "4pdt"),
+                "reed" => ("relay", "reed"),
+                "latching" => ("relay_latch", "single_coil"),
+                other => {
+                    return Err(QuickDiag { code: "E_PARAM", field: "form".into(), message: format!("relay: contact form \"{other}\" is not known."), fix: "Use spst, spst_nc, spdt, dpst, dpdt, 4pdt, reed or latching (or 1A, 1B, 1C, 2A, 2C).".into() });
+                }
+            };
+            device = dev;
+            variant = Some(var.into());
+            put(&mut p, "vcoil", vcoil);
+            // coil resistance, or the nominal coil power P: R = vcoil^2 / P (DEVICES_EXT A1 quick fields)
             if let Some(r) = num(f, "r_coil") {
-                put(&mut p, "coil_r", r);
-                notes.push(format!("Draw the coil as a {r} Ω resistor across c+/c−: the vswitch control input itself draws no current."));
+                put(&mut p, "rcoil", positive(r, "r_coil", kind, "Ω")?);
+            } else if let Some(pw) = num(f, "p_coil") {
+                put(&mut p, "rcoil", vcoil * vcoil / positive(pw, "p_coil", kind, "W")?);
+            } else {
+                notes.push(format!("r_coil not given: the coil keeps the part's default resistance ({} Ω). Pick-up and drop-out are judged on the coil current, so give the datasheet coil resistance.", if dev == "relay_latch" { 125 } else if var == "reed" { 500 } else { 70 }));
             }
-            if let Some(form) = f.get("form").and_then(|v| v.as_str()) {
-                p.insert("form".into(), Value::from(form));
-                if form != "spst" { notes.push(format!("{form}: use one vswitch per contact (normally-closed: swap von/voff behaviour by wiring).")); }
+            put(&mut p, "vpick", vpick);
+            if dev == "relay" {
+                put(&mut p, "vdrop", vdrop);
+            } else {
+                notes.push("A latching relay holds its contacts with the coil unpowered: v_drop does not apply, a reverse pulse of v_pick resets it.".into());
+            }
+            put(&mut p, "ron", num(f, "r_contact").unwrap_or(0.05));
+            if let Some(i) = num(f, "i_max") { put(&mut p, "imax", positive(i, "i_max", kind, "A")?); }
+            for (k, key) in [("t_op", "t_op"), ("t_rel", "t_rel")] {
+                if let Some(t) = num(f, k) {
+                    if dev == "relay" || key == "t_op" { put(&mut p, key, positive(t, k, kind, "s")?); }
+                }
             }
         }
         "ind" | "inductor" => {
@@ -362,7 +391,10 @@ pub fn basic_defaults(device: &str, variant: Option<&str>) -> Option<Map<String,
         ("pot", _) => obj(&[("r", json!(10000)), ("pos", json!(0.5))]),
         ("xfmr", _) => obj(&[("lp", json!(1e-3)), ("ratio", json!(1)), ("k", json!(0.999))]),
         ("switch", _) => obj(&[("closed", json!(1)), ("ron", json!(0.01)), ("roff", json!(1e9))]),
-        ("vswitch" | "relay", "" | "spst" | "spdt" | "dpdt" | "latching") => obj(&[("von", json!(9)), ("voff", json!(1.2)), ("ron", json!(0.05)), ("roff", json!(1e9))]),
+        ("vswitch", "" | "spst" | "spdt" | "dpdt" | "latching") => obj(&[("von", json!(9)), ("voff", json!(1.2)), ("ron", json!(0.05)), ("roff", json!(1e9))]),
+        // the relay part's own keys and defaults (DEVICES_EXT A1): must-operate 0.75 vcoil, must-release 0.1 vcoil
+        ("relay", "reed") => obj(&[("vcoil", json!(5)), ("rcoil", json!(500)), ("vpick", json!(3.75)), ("vdrop", json!(0.5)), ("ron", json!(0.15)), ("t_op", json!(0.5e-3)), ("t_rel", json!(0.1e-3))]),
+        ("relay", "" | "spst" | "spst_no" | "spst_nc" | "spdt" | "dpst_no" | "dpdt" | "4pdt") => obj(&[("vcoil", json!(5)), ("rcoil", json!(70)), ("vpick", json!(3.75)), ("vdrop", json!(0.5)), ("ron", json!(0.05)), ("t_op", json!(5e-3)), ("t_rel", json!(3e-3))]),
         ("fuse", _) => obj(&[("r", json!(0.01)), ("itrip", json!(1))]),
         ("vdc", _) => obj(&[("v", json!(5))]),
         ("vsin", _) => obj(&[("amp", json!(5)), ("freq", json!(50)), ("offset", json!(0)), ("phase", json!(0))]),
@@ -519,9 +551,17 @@ mod tests {
         let o = quick_model("opamp", &m(json!({"gbw": 3e6, "slew": 1.3e7, "rail": 1.5, "iq": 1.4e-3}))).unwrap();
         assert_eq!(o.variant.as_deref(), Some("5pin"));
         assert_eq!(g(&o, "gbw"), 3e6);
+        // a relay is the relay part, whose coil-current hysteresis holds the contact between drop-out and pick-up
         let r = quick_model("relay", &m(json!({"v_coil": 12, "r_coil": 400, "v_pick": 9, "v_drop": 1.2}))).unwrap();
-        assert_eq!(r.device, "vswitch");
-        assert_eq!(g(&r, "von"), 9.0);
+        assert_eq!((r.device.as_str(), r.variant.as_deref()), ("relay", Some("spdt")));
+        assert_eq!((g(&r, "vcoil"), g(&r, "rcoil"), g(&r, "vpick"), g(&r, "vdrop")), (12.0, 400.0, 9.0, 1.2));
+        let r = quick_model("relay", &m(json!({"v_coil": 5, "r_coil": 125, "form": "1A", "t_op": 0.01}))).unwrap();
+        assert_eq!((r.variant.as_deref(), g(&r, "vpick"), g(&r, "vdrop"), g(&r, "t_op")), (Some("spst_no"), 3.75, 0.5, 0.01));
+        let l = quick_model("relay", &m(json!({"v_coil": 5, "r_coil": 125, "form": "latching"}))).unwrap();
+        assert_eq!((l.device.as_str(), l.p.get("vdrop")), ("relay_latch", None));
+        assert_eq!(quick_model("relay", &m(json!({"v_coil": 5, "form": "3x"}))).unwrap_err().field, "form");
+        assert_eq!(g(&quick_model("relay", &m(json!({"v_coil": 12, "p_coil": 0.36}))).unwrap(), "rcoil"), 400.0);
+        assert_eq!(basic_defaults("relay", Some("spdt")).unwrap().get("vpick"), Some(&json!(3.75)));
         let bad = quick_model("relay", &m(json!({"v_coil": 12, "v_pick": 1, "v_drop": 2}))).unwrap_err();
         assert_eq!(bad.field, "v_drop");
         assert_eq!(g(&quick_model("ind", &m(json!({"l": 1e-5, "dcr": 0.02, "isat": 3}))).unwrap(), "dcr"), 0.02);

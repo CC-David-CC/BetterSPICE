@@ -155,8 +155,9 @@ export function wasmKind(kind: QuickKind, p?: Pick<BscPart, 'type' | 'variant'>)
 /** WASM bs-parts quickModel when the package exports it (same fit as the CLI and the AI tools), else the local fit. */
 export async function quickModel(kind: QuickKind, f: Record<string, number>, part?: Pick<BscPart, 'type' | 'variant'> & Partial<Pick<BscPart, 'p'>>):
   Promise<{ params: Record<string, number>; source: 'wasm' | 'local'; notes?: string[]; error?: string }> {
-  // bs-parts fits a relay as a voltage-controlled switch (von / voff): a relay part needs its own keys
-  if (kind === 'relay' && part?.type === 'relay') return { params: fitLocal(kind, f, part.type), source: 'local' };
+  // the keys depend on the part: a relay part reads vcoil / rcoil / vpick / vdrop (bs-parts gives these), a voltage-controlled
+  // switch von / voff, so both take the local fit for their own type
+  if (kind === 'relay' && part) return { params: fitLocal(kind, f, part.type), source: 'local' };
   if (wasmAvailable()) {
     try {
       const m = await loadWasmModule();
