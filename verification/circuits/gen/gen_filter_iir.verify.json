@@ -1,0 +1,43 @@
+{
+ "note": "First-order IIR y[n] = 0.1 x[n] + 0.9 y[n-1] at 100 kS/s on a 1 V step: y = 1 - 0.9^k after k samples",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "filter",
+   "keys": [
+    "kind=iir",
+    "coeffs",
+    "fs"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0012,
+   "maxStep": 1e-07
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "at": 0.00105,
+   "value": 0.9999634389667228,
+   "formula": "settled",
+   "abs": 0.0001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "measure": "cross",
+   "level": 0.6692145874868234,
+   "edge": "rise",
+   "min": 9.5e-05,
+   "max": 0.000125,
+   "formula": "1 - 0.9^k passes 1 - 0.9^10.5 between the 10th and 11th sample (one sample of latency allowed)"
+  }
+ ]
+}

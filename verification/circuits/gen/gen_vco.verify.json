@@ -1,0 +1,70 @@
+{
+ "note": "VCOs with f0 100 kHz, kvco 10 kHz/V, fmax 150 kHz at control 0, 2 and 10 V: f = f0 + kvco v (100, 120 kHz) and the clamp (150 kHz); duty 0.5",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "vco",
+   "keys": [
+    "f0",
+    "kvco",
+    "fmax",
+    "duty"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0002,
+   "maxStep": 2e-08
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(O0)",
+   "measure": "freq",
+   "level": 2.5,
+   "from": 2e-05,
+   "to": 0.0002,
+   "value": 100000.0,
+   "rel": 0.001,
+   "formula": "100000.0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O1)",
+   "measure": "freq",
+   "level": 2.5,
+   "from": 2e-05,
+   "to": 0.0002,
+   "value": 120000.0,
+   "rel": 0.001,
+   "formula": "120000.0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O2)",
+   "measure": "freq",
+   "level": 2.5,
+   "from": 2e-05,
+   "to": 0.0002,
+   "value": 150000.0,
+   "rel": 0.001,
+   "formula": "150000.0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O1)",
+   "measure": "duty",
+   "level": 2.5,
+   "from": 2e-05,
+   "to": 0.0002,
+   "value": 0.5,
+   "rel": 0.01,
+   "formula": "0.5"
+  }
+ ]
+}

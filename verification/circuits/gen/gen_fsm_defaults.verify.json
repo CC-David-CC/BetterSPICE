@@ -1,0 +1,30 @@
+{
+ "note": "State machine placed at its library defaults (inputs 2, outputs 2): validate passes, so the operating point should run with the outputs low (D24: E_PARAM states is empty)",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "fsm",
+   "keys": [
+    "inputs",
+    "outputs"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "bug": "D24",
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(O0)",
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "no state: outputs low"
+  }
+ ]
+}

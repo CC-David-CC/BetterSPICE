@@ -1,0 +1,43 @@
+{
+ "note": "Biquad section [b0 b1 b2 a1 a2] = [0.2 0 0 -0.8 0]: y[n] = 0.2 x[n] + 0.8 y[n-1] (a in the denominator 1 + a1 z^-1 + a2 z^-2), 1 V step: 1 - 0.8^k",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "filter",
+   "keys": [
+    "kind=biquad",
+    "coeffs",
+    "fs"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0012,
+   "maxStep": 1e-07
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "at": 0.0005,
+   "value": 0.9999464443925901,
+   "formula": "settled at the DC gain b0 / (1 + a1) = 1",
+   "abs": 0.0001
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "measure": "cross",
+   "level": 0.7069140980531474,
+   "edge": "rise",
+   "min": 4.5e-05,
+   "max": 7.5e-05,
+   "formula": "between the 5th and 6th sample"
+  }
+ ]
+}

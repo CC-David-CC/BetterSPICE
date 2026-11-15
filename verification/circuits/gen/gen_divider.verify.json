@@ -1,0 +1,45 @@
+{
+ "note": "Frequency dividers by 5 and 2 on a 100 kHz square: 20 kHz and 50 kHz",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "divider",
+   "keys": [
+    "n"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0005,
+   "maxStep": 2e-08
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "measure": "freq",
+   "level": 2.5,
+   "from": 2e-05,
+   "to": 0.0005,
+   "value": 20000.0,
+   "rel": 0.001,
+   "formula": "2e4"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OUT2)",
+   "measure": "freq",
+   "level": 2.5,
+   "from": 2e-05,
+   "to": 0.0005,
+   "value": 50000.0,
+   "rel": 0.001,
+   "formula": "5e4"
+  }
+ ]
+}

@@ -1,0 +1,48 @@
+{
+ "note": "Soft start, vset 2 V, tss 2 ms, enabled at 1 ms: the output ramps to vset over tss (half way at 2 ms, there at 3 ms)",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "softstart",
+   "keys": [
+    "vset",
+    "tss"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.005,
+   "maxStep": 1e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "at": 0.0005,
+   "min": -0.01,
+   "max": 0.01,
+   "formula": "disabled"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "at": 0.002,
+   "value": 1.0,
+   "formula": "half way",
+   "rel": 0.05
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "at": 0.0045,
+   "value": 2.0,
+   "formula": "at vset",
+   "rel": 0.005
+  }
+ ]
+}

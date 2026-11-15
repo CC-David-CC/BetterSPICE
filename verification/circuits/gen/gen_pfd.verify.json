@@ -1,0 +1,41 @@
+{
+ "note": "Phase-frequency detector, ref leading fb by 100 us at 1 kHz: UP is high from each ref edge to the fb edge (duty 0.1), DN stays low",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "pfd"
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.006,
+   "maxStep": 1e-07
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(UP)",
+   "measure": "duty",
+   "level": 2.5,
+   "from": 0.00105,
+   "to": 0.00605,
+   "value": 0.1,
+   "rel": 0.01,
+   "formula": "0.1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(DN)",
+   "measure": "max",
+   "from": 0.001,
+   "to": 0.006,
+   "min": -0.05,
+   "max": 2.4,
+   "formula": "DN never reaches the logic high"
+  }
+ ]
+}

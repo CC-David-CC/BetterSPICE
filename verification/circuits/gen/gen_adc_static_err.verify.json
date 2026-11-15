@@ -1,0 +1,51 @@
+{
+ "note": "SAR ADCs with static errors ofs_lsb 2 and gain_err 1 % (transfer in LSB: code (1 + gain) + offset): 77.58 x 1.01 + 2 = 80.4 and 193.94 x 1.01 + 2 = 197.9, rounded as the ideal transfer, read back through an ideal 8-bit DAC; window one LSB",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "adc",
+   "keys": [
+    "bits",
+    "fs",
+    "vref",
+    "arch",
+    "ofs_lsb",
+    "gain_err"
+   ]
+  },
+  {
+   "type": "dac",
+   "keys": [
+    "bits",
+    "vref"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0003,
+   "maxStep": 1e-07
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(DA0)",
+   "at": 0.0002,
+   "min": 1.0248,
+   "max": 1.0377,
+   "formula": "code 80.35 with offset and gain error, rounded"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(DA1)",
+   "at": 0.0002,
+   "min": 2.5459,
+   "max": 2.55879,
+   "formula": "code 197.88 with offset and gain error, rounded"
+  }
+ ]
+}

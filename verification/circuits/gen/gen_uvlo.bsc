@@ -1,0 +1,175 @@
+{
+ "bsc": 1,
+ "name": "gen_uvlo",
+ "category": "Verification",
+ "description": "Undervoltage lockout von 4.5 V, voff 4.0 V on a 0 to 6 V ramp over 10 ms and back: on at 7.5 ms, off when the falling ramp reaches 4.0 V at 11 + 3.33 ms",
+ "parts": [
+  {
+   "id": "VIN",
+   "type": "vpulse",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 6,
+    "width": 0.001,
+    "period": 0.1,
+    "delay": 0,
+    "rise": 0.01,
+    "fall": 0.01
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "U1",
+   "type": "uvlo",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     22,
+     4
+    ],
+    [
+     18,
+     7
+    ]
+   ],
+   "p": {
+    "von": 4.5,
+    "voff": 4.0
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     18,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "RL_OUT",
+   "type": "res",
+   "pins": [
+    [
+     32,
+     4
+    ],
+    [
+     36,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100000
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     38,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   22,
+   4,
+   24,
+   4
+  ],
+  [
+   18,
+   7,
+   18,
+   9
+  ],
+  [
+   32,
+   4,
+   30,
+   4
+  ],
+  [
+   36,
+   4,
+   38,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    24,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    30,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

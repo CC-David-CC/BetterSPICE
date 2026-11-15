@@ -1,0 +1,44 @@
+{
+ "note": "8-bit DACs over 3.3 V with codes 165, 1 and 255 from fixed logic levels: V = code vref / 2^n",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "dac",
+   "keys": [
+    "bits",
+    "vref",
+    "rout"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(DA0)",
+   "value": 2.1269318556814434,
+   "formula": "code 165: V = code vref / 2^n behind rout 1 ohm",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(DA1)",
+   "value": 0.012890496095039049,
+   "formula": "code 1: V = code vref / 2^n behind rout 1 ohm",
+   "rel": 0.0001
+  },
+  {
+   "analysis": "op",
+   "signal": "V(DA2)",
+   "value": 3.2870765042349577,
+   "formula": "code 255: V = code vref / 2^n behind rout 1 ohm",
+   "rel": 0.0001
+  }
+ ]
+}

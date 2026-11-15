@@ -1,0 +1,43 @@
+{
+ "note": "Programmable controller (12-bit inputs over 3.3 V, 100 kHz, outputs 3.3 V behind 50 ohm) running dac(0, ain0 / 2) and dout(1, ain1 > 1 V) with ain0 2.0 V and ain1 1.5 V: out0 = floor(2.0 / 3.3 x 4096) x 3.3 / 4096 / 2, out1 high",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "ctrl",
+   "keys": [
+    "code",
+    "bits",
+    "vref",
+    "fs",
+    "rout"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0001,
+   "maxStep": 1e-07
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(O0)",
+   "at": 9e-05,
+   "value": 0.9993294368440779,
+   "rel": 0.0005,
+   "formula": "floor(2.0/3.3*4096)*3.3/4096*0.5*100000/100050"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(O1)",
+   "at": 9e-05,
+   "value": 3.2983508245877062,
+   "rel": 0.002,
+   "formula": "3.3*100000/100050"
+  }
+ ]
+}

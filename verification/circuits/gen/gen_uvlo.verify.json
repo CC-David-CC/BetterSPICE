@@ -1,0 +1,45 @@
+{
+ "note": "Undervoltage lockout von 4.5 V, voff 4.0 V on a 0 to 6 V ramp over 10 ms and back: on at 7.5 ms, off when the falling ramp reaches 4.0 V at 11 + 3.33 ms",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "uvlo",
+   "keys": [
+    "von",
+    "voff",
+    "tpd"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.025,
+   "maxStep": 2e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "rise",
+   "value": 0.0075,
+   "formula": "rising input crosses von",
+   "abs": 5e-06
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "fall",
+   "value": 0.014333333333333333,
+   "formula": "falling input crosses voff",
+   "abs": 5e-06
+  }
+ ]
+}

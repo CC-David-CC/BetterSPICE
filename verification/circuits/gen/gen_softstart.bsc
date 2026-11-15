@@ -1,0 +1,175 @@
+{
+ "bsc": 1,
+ "name": "gen_softstart",
+ "category": "Verification",
+ "description": "Soft start, vset 2 V, tss 2 ms, enabled at 1 ms: the output ramps to vset over tss (half way at 2 ms, there at 3 ms)",
+ "parts": [
+  {
+   "id": "VEN",
+   "type": "vpulse",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 5,
+    "width": 1,
+    "period": 2,
+    "delay": 0.001,
+    "rise": 1e-08,
+    "fall": 1e-08
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "U1",
+   "type": "softstart",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     22,
+     4
+    ],
+    [
+     18,
+     7
+    ]
+   ],
+   "p": {
+    "vset": 2,
+    "tss": 0.002
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     18,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "RL_OUT",
+   "type": "res",
+   "pins": [
+    [
+     32,
+     4
+    ],
+    [
+     36,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100000
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     38,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   22,
+   4,
+   24,
+   4
+  ],
+  [
+   18,
+   7,
+   18,
+   9
+  ],
+  [
+   32,
+   4,
+   30,
+   4
+  ],
+  [
+   36,
+   4,
+   38,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "EN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "EN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    24,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    30,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}

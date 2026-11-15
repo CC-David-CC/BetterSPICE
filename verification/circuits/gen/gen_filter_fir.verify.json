@@ -1,0 +1,43 @@
+{
+ "note": "FIR moving average of 4 taps at 100 kS/s on a 1 V step at 5 us: the output climbs 0.25 V per sample to 1 V",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "filter",
+   "keys": [
+    "kind=fir",
+    "coeffs",
+    "fs"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0012,
+   "maxStep": 1e-07
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "measure": "cross",
+   "level": 0.6,
+   "edge": "rise",
+   "min": 3e-05,
+   "max": 5e-05,
+   "formula": "0.75 V reached at the 3rd sample after the step (one sample of latency allowed)"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "at": 0.00015,
+   "value": 0.999990000099999,
+   "formula": "sum of the taps = 1",
+   "abs": 0.0001
+  }
+ ]
+}

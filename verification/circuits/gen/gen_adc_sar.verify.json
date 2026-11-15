@@ -1,0 +1,177 @@
+{
+ "note": "SAR ADCs, 8 bits over vref 3.3 V at 100 kS/s, inputs 1.0 V and 2.5 V: code = round(vin 2^n / vref) = 78 and 194, the IEEE 1241 ideal transfer with code transitions at (k - 1/2) LSB (bits into 100 k, read back through an 8-bit DAC with the same vref: V = code vref / 2^n)",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "adc",
+   "keys": [
+    "bits",
+    "fs",
+    "vref",
+    "arch"
+   ]
+  },
+  {
+   "type": "dac",
+   "keys": [
+    "bits",
+    "vref"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0003,
+   "maxStep": 1e-07
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(D0_0)",
+   "at": 0.0002,
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "vin 1.0 V: code 78: bit 0 = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D0_1)",
+   "at": 0.0002,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "vin 1.0 V: code 78: bit 1 = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D0_2)",
+   "at": 0.0002,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "vin 1.0 V: code 78: bit 2 = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D0_3)",
+   "at": 0.0002,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "vin 1.0 V: code 78: bit 3 = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D0_4)",
+   "at": 0.0002,
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "vin 1.0 V: code 78: bit 4 = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D0_5)",
+   "at": 0.0002,
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "vin 1.0 V: code 78: bit 5 = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D0_6)",
+   "at": 0.0002,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "vin 1.0 V: code 78: bit 6 = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D0_7)",
+   "at": 0.0002,
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "vin 1.0 V: code 78: bit 7 = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(DA0)",
+   "at": 0.0002,
+   "value": 1.0054586954130458,
+   "formula": "DAC of code 78 (rout 1 ohm into 100 k)",
+   "rel": 0.0005
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D1_0)",
+   "at": 0.0002,
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "vin 2.5 V: code 194: bit 0 = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D1_1)",
+   "at": 0.0002,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "vin 2.5 V: code 194: bit 1 = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D1_2)",
+   "at": 0.0002,
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "vin 2.5 V: code 194: bit 2 = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D1_3)",
+   "at": 0.0002,
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "vin 2.5 V: code 194: bit 3 = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D1_4)",
+   "at": 0.0002,
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "vin 2.5 V: code 194: bit 4 = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D1_5)",
+   "at": 0.0002,
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "vin 2.5 V: code 194: bit 5 = 0"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D1_6)",
+   "at": 0.0002,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "vin 2.5 V: code 194: bit 6 = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(D1_7)",
+   "at": 0.0002,
+   "min": 4.85,
+   "max": 5.05,
+   "formula": "vin 2.5 V: code 194: bit 7 = 1"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(DA1)",
+   "at": 0.0002,
+   "value": 2.5007562424375753,
+   "formula": "DAC of code 194 (rout 1 ohm into 100 k)",
+   "rel": 0.0005
+  }
+ ]
+}

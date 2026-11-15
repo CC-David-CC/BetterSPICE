@@ -1,0 +1,52 @@
+{
+ "note": "Discrete PID at 100 kS/s with error sp - in = 0.5 V, kp 2, ki 1000 /s: out = kp e + ki e t (1 + 500 t), and a copy clamped at out_max 3 V",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "pid",
+   "keys": [
+    "kp",
+    "ki",
+    "kd",
+    "fs",
+    "out_min",
+    "out_max"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.006,
+   "maxStep": 2e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "at": 0.002,
+   "value": 1.999980000199998,
+   "formula": "kp e + ki e t at 2 ms (one sample of 5 mV)",
+   "abs": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OUT)",
+   "at": 0.005,
+   "value": 3.4999650003499965,
+   "formula": "at 5 ms",
+   "abs": 0.01
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(OUT2)",
+   "at": 0.005,
+   "value": 2.999970000299997,
+   "formula": "clamped at out_max",
+   "abs": 0.005
+  }
+ ]
+}

@@ -1,0 +1,2781 @@
+[
+ {
+  "id": "gen_adc_sar",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "adc",
+    "keys": [
+     "bits",
+     "fs",
+     "vref",
+     "arch"
+    ]
+   },
+   {
+    "type": "dac",
+    "keys": [
+     "bits",
+     "vref"
+    ]
+   }
+  ],
+  "note": "SAR ADCs, 8 bits over vref 3.3 V at 100 kS/s, inputs 1.0 V and 2.5 V: code = round(vin 2^n / vref) = 78 and 194, the IEEE 1241 ideal transfer with code transitions at (k - 1/2) LSB (bits into 100 k, read back through an 8-bit DAC with the same vref: V = code vref / 2^n)",
+  "parts": [
+   {
+    "id": "VIN0",
+    "type": "vdc",
+    "nets": [
+     "AIN0",
+     "0"
+    ],
+    "p": {
+     "v": 1.0
+    }
+   },
+   {
+    "id": "VIN1",
+    "type": "vdc",
+    "nets": [
+     "AIN1",
+     "0"
+    ],
+    "p": {
+     "v": 2.5
+    }
+   },
+   {
+    "id": "ADC0",
+    "type": "adc",
+    "nets": [
+     "AIN0",
+     "",
+     "D0_0",
+     "D0_1",
+     "D0_2",
+     "D0_3",
+     "D0_4",
+     "D0_5",
+     "D0_6",
+     "D0_7",
+     "0"
+    ],
+    "p": {
+     "bits": 8,
+     "fs": 100000.0,
+     "vref": 3.3,
+     "arch": "sar"
+    }
+   },
+   {
+    "id": "DAC0",
+    "type": "dac",
+    "nets": [
+     "D0_0",
+     "D0_1",
+     "D0_2",
+     "D0_3",
+     "D0_4",
+     "D0_5",
+     "D0_6",
+     "D0_7",
+     "DA0",
+     "0"
+    ],
+    "p": {
+     "bits": 8,
+     "vref": 3.3
+    }
+   },
+   {
+    "id": "RL_D0_0",
+    "type": "res",
+    "nets": [
+     "D0_0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D0_1",
+    "type": "res",
+    "nets": [
+     "D0_1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D0_2",
+    "type": "res",
+    "nets": [
+     "D0_2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D0_3",
+    "type": "res",
+    "nets": [
+     "D0_3",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D0_4",
+    "type": "res",
+    "nets": [
+     "D0_4",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D0_5",
+    "type": "res",
+    "nets": [
+     "D0_5",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D0_6",
+    "type": "res",
+    "nets": [
+     "D0_6",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D0_7",
+    "type": "res",
+    "nets": [
+     "D0_7",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_DA0",
+    "type": "res",
+    "nets": [
+     "DA0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "ADC1",
+    "type": "adc",
+    "nets": [
+     "AIN1",
+     "",
+     "D1_0",
+     "D1_1",
+     "D1_2",
+     "D1_3",
+     "D1_4",
+     "D1_5",
+     "D1_6",
+     "D1_7",
+     "0"
+    ],
+    "p": {
+     "bits": 8,
+     "fs": 100000.0,
+     "vref": 3.3,
+     "arch": "sar"
+    }
+   },
+   {
+    "id": "DAC1",
+    "type": "dac",
+    "nets": [
+     "D1_0",
+     "D1_1",
+     "D1_2",
+     "D1_3",
+     "D1_4",
+     "D1_5",
+     "D1_6",
+     "D1_7",
+     "DA1",
+     "0"
+    ],
+    "p": {
+     "bits": 8,
+     "vref": 3.3
+    }
+   },
+   {
+    "id": "RL_D1_0",
+    "type": "res",
+    "nets": [
+     "D1_0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1_1",
+    "type": "res",
+    "nets": [
+     "D1_1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1_2",
+    "type": "res",
+    "nets": [
+     "D1_2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1_3",
+    "type": "res",
+    "nets": [
+     "D1_3",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1_4",
+    "type": "res",
+    "nets": [
+     "D1_4",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1_5",
+    "type": "res",
+    "nets": [
+     "D1_5",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1_6",
+    "type": "res",
+    "nets": [
+     "D1_6",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1_7",
+    "type": "res",
+    "nets": [
+     "D1_7",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_DA1",
+    "type": "res",
+    "nets": [
+     "DA1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0003,
+    "maxStep": 1e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(D0_0)",
+    "at": 0.0002,
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "vin 1.0 V: code 78: bit 0 = 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D0_1)",
+    "at": 0.0002,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "vin 1.0 V: code 78: bit 1 = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D0_2)",
+    "at": 0.0002,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "vin 1.0 V: code 78: bit 2 = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D0_3)",
+    "at": 0.0002,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "vin 1.0 V: code 78: bit 3 = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D0_4)",
+    "at": 0.0002,
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "vin 1.0 V: code 78: bit 4 = 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D0_5)",
+    "at": 0.0002,
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "vin 1.0 V: code 78: bit 5 = 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D0_6)",
+    "at": 0.0002,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "vin 1.0 V: code 78: bit 6 = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D0_7)",
+    "at": 0.0002,
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "vin 1.0 V: code 78: bit 7 = 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(DA0)",
+    "at": 0.0002,
+    "value": "78*3.3/256*100000/100001",
+    "tol": "0.05%",
+    "formula": "DAC of code 78 (rout 1 ohm into 100 k)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D1_0)",
+    "at": 0.0002,
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "vin 2.5 V: code 194: bit 0 = 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D1_1)",
+    "at": 0.0002,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "vin 2.5 V: code 194: bit 1 = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D1_2)",
+    "at": 0.0002,
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "vin 2.5 V: code 194: bit 2 = 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D1_3)",
+    "at": 0.0002,
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "vin 2.5 V: code 194: bit 3 = 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D1_4)",
+    "at": 0.0002,
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "vin 2.5 V: code 194: bit 4 = 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D1_5)",
+    "at": 0.0002,
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "vin 2.5 V: code 194: bit 5 = 0"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D1_6)",
+    "at": 0.0002,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "vin 2.5 V: code 194: bit 6 = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(D1_7)",
+    "at": 0.0002,
+    "min": "4.85",
+    "max": "5.05",
+    "formula": "vin 2.5 V: code 194: bit 7 = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(DA1)",
+    "at": 0.0002,
+    "value": "194*3.3/256*100000/100001",
+    "tol": "0.05%",
+    "formula": "DAC of code 194 (rout 1 ohm into 100 k)"
+   }
+  ]
+ },
+ {
+  "id": "gen_adc_static_err",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "adc",
+    "keys": [
+     "bits",
+     "fs",
+     "vref",
+     "arch",
+     "ofs_lsb",
+     "gain_err"
+    ]
+   },
+   {
+    "type": "dac",
+    "keys": [
+     "bits",
+     "vref"
+    ]
+   }
+  ],
+  "note": "SAR ADCs with static errors ofs_lsb 2 and gain_err 1 % (transfer in LSB: code (1 + gain) + offset): 77.58 x 1.01 + 2 = 80.4 and 193.94 x 1.01 + 2 = 197.9, rounded as the ideal transfer, read back through an ideal 8-bit DAC; window one LSB",
+  "parts": [
+   {
+    "id": "VIN0",
+    "type": "vdc",
+    "nets": [
+     "AIN0",
+     "0"
+    ],
+    "p": {
+     "v": 1.0
+    }
+   },
+   {
+    "id": "VIN1",
+    "type": "vdc",
+    "nets": [
+     "AIN1",
+     "0"
+    ],
+    "p": {
+     "v": 2.5
+    }
+   },
+   {
+    "id": "ADC0",
+    "type": "adc",
+    "nets": [
+     "AIN0",
+     "",
+     "D0_0",
+     "D0_1",
+     "D0_2",
+     "D0_3",
+     "D0_4",
+     "D0_5",
+     "D0_6",
+     "D0_7",
+     "0"
+    ],
+    "p": {
+     "bits": 8,
+     "fs": 100000.0,
+     "vref": 3.3,
+     "arch": "sar",
+     "ofs_lsb": 2,
+     "gain_err": 1
+    }
+   },
+   {
+    "id": "DAC0",
+    "type": "dac",
+    "nets": [
+     "D0_0",
+     "D0_1",
+     "D0_2",
+     "D0_3",
+     "D0_4",
+     "D0_5",
+     "D0_6",
+     "D0_7",
+     "DA0",
+     "0"
+    ],
+    "p": {
+     "bits": 8,
+     "vref": 3.3
+    }
+   },
+   {
+    "id": "RL_D0_0",
+    "type": "res",
+    "nets": [
+     "D0_0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D0_1",
+    "type": "res",
+    "nets": [
+     "D0_1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D0_2",
+    "type": "res",
+    "nets": [
+     "D0_2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D0_3",
+    "type": "res",
+    "nets": [
+     "D0_3",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D0_4",
+    "type": "res",
+    "nets": [
+     "D0_4",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D0_5",
+    "type": "res",
+    "nets": [
+     "D0_5",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D0_6",
+    "type": "res",
+    "nets": [
+     "D0_6",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D0_7",
+    "type": "res",
+    "nets": [
+     "D0_7",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_DA0",
+    "type": "res",
+    "nets": [
+     "DA0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "ADC1",
+    "type": "adc",
+    "nets": [
+     "AIN1",
+     "",
+     "D1_0",
+     "D1_1",
+     "D1_2",
+     "D1_3",
+     "D1_4",
+     "D1_5",
+     "D1_6",
+     "D1_7",
+     "0"
+    ],
+    "p": {
+     "bits": 8,
+     "fs": 100000.0,
+     "vref": 3.3,
+     "arch": "sar",
+     "ofs_lsb": 2,
+     "gain_err": 1
+    }
+   },
+   {
+    "id": "DAC1",
+    "type": "dac",
+    "nets": [
+     "D1_0",
+     "D1_1",
+     "D1_2",
+     "D1_3",
+     "D1_4",
+     "D1_5",
+     "D1_6",
+     "D1_7",
+     "DA1",
+     "0"
+    ],
+    "p": {
+     "bits": 8,
+     "vref": 3.3
+    }
+   },
+   {
+    "id": "RL_D1_0",
+    "type": "res",
+    "nets": [
+     "D1_0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1_1",
+    "type": "res",
+    "nets": [
+     "D1_1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1_2",
+    "type": "res",
+    "nets": [
+     "D1_2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1_3",
+    "type": "res",
+    "nets": [
+     "D1_3",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1_4",
+    "type": "res",
+    "nets": [
+     "D1_4",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1_5",
+    "type": "res",
+    "nets": [
+     "D1_5",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1_6",
+    "type": "res",
+    "nets": [
+     "D1_6",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1_7",
+    "type": "res",
+    "nets": [
+     "D1_7",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_DA1",
+    "type": "res",
+    "nets": [
+     "DA1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0003,
+    "maxStep": 1e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(DA0)",
+    "at": 0.0002,
+    "min": "1.0248",
+    "max": "1.0377",
+    "formula": "code 80.35 with offset and gain error, rounded"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(DA1)",
+    "at": 0.0002,
+    "min": "2.5459",
+    "max": "2.55879",
+    "formula": "code 197.88 with offset and gain error, rounded"
+   }
+  ]
+ },
+ {
+  "id": "gen_adc_sigma_delta",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "adc",
+    "keys": [
+     "arch=sigma_delta",
+     "osr"
+    ]
+   }
+  ],
+  "note": "Sigma-delta ADC, 8 bits, osr 64, 1.65 V of 3.3 V: the decimated code is 128 within one LSB (read back through an 8-bit DAC)",
+  "parts": [
+   {
+    "id": "VIN",
+    "type": "vdc",
+    "nets": [
+     "AIN",
+     "0"
+    ],
+    "p": {
+     "v": 1.65
+    }
+   },
+   {
+    "id": "ADC",
+    "type": "adc",
+    "nets": [
+     "AIN",
+     "",
+     "D0",
+     "D1",
+     "D2",
+     "D3",
+     "D4",
+     "D5",
+     "D6",
+     "D7",
+     "0"
+    ],
+    "p": {
+     "bits": 8,
+     "fs": 100000.0,
+     "vref": 3.3,
+     "arch": "sigma_delta",
+     "osr": 64
+    }
+   },
+   {
+    "id": "DAC",
+    "type": "dac",
+    "nets": [
+     "D0",
+     "D1",
+     "D2",
+     "D3",
+     "D4",
+     "D5",
+     "D6",
+     "D7",
+     "DA",
+     "0"
+    ],
+    "p": {
+     "bits": 8,
+     "vref": 3.3
+    }
+   },
+   {
+    "id": "RL_D0",
+    "type": "res",
+    "nets": [
+     "D0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D1",
+    "type": "res",
+    "nets": [
+     "D1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D2",
+    "type": "res",
+    "nets": [
+     "D2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D3",
+    "type": "res",
+    "nets": [
+     "D3",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D4",
+    "type": "res",
+    "nets": [
+     "D4",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D5",
+    "type": "res",
+    "nets": [
+     "D5",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D6",
+    "type": "res",
+    "nets": [
+     "D6",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_D7",
+    "type": "res",
+    "nets": [
+     "D7",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_DA",
+    "type": "res",
+    "nets": [
+     "DA",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(DA)",
+    "at": 0.00045,
+    "min": "1.63711",
+    "max": "1.66289",
+    "formula": "code 128 +- 1 LSB"
+   }
+  ]
+ },
+ {
+  "id": "gen_dac_codes",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "dac",
+    "keys": [
+     "bits",
+     "vref",
+     "rout"
+    ]
+   }
+  ],
+  "note": "8-bit DACs over 3.3 V with codes 165, 1 and 255 from fixed logic levels: V = code vref / 2^n",
+  "parts": [
+   {
+    "id": "VH",
+    "type": "vdc",
+    "nets": [
+     "H",
+     "0"
+    ],
+    "p": {
+     "v": 5
+    }
+   },
+   {
+    "id": "DAC0",
+    "type": "dac",
+    "nets": [
+     "H",
+     "0",
+     "H",
+     "0",
+     "0",
+     "H",
+     "0",
+     "H",
+     "DA0",
+     "0"
+    ],
+    "p": {
+     "bits": 8,
+     "vref": 3.3
+    }
+   },
+   {
+    "id": "DAC1",
+    "type": "dac",
+    "nets": [
+     "H",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "DA1",
+     "0"
+    ],
+    "p": {
+     "bits": 8,
+     "vref": 3.3
+    }
+   },
+   {
+    "id": "DAC2",
+    "type": "dac",
+    "nets": [
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "H",
+     "DA2",
+     "0"
+    ],
+    "p": {
+     "bits": 8,
+     "vref": 3.3
+    }
+   },
+   {
+    "id": "RL_DA0",
+    "type": "res",
+    "nets": [
+     "DA0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_DA1",
+    "type": "res",
+    "nets": [
+     "DA1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_DA2",
+    "type": "res",
+    "nets": [
+     "DA2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(DA0)",
+    "value": "165*3.3/256*100000/100001",
+    "tol": "0.01%",
+    "formula": "code 165: V = code vref / 2^n behind rout 1 ohm"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(DA1)",
+    "value": "1*3.3/256*100000/100001",
+    "tol": "0.01%",
+    "formula": "code 1: V = code vref / 2^n behind rout 1 ohm"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(DA2)",
+    "value": "255*3.3/256*100000/100001",
+    "tol": "0.01%",
+    "formula": "code 255: V = code vref / 2^n behind rout 1 ohm"
+   }
+  ]
+ },
+ {
+  "id": "gen_sh_hold",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "sh",
+    "keys": [
+     "tacq",
+     "droop"
+    ]
+   }
+  ],
+  "note": "Sample and hold (tacq 100 ns) on a 1 V 1 kHz sine: tracks while ctrl is high, holds from 200 us: V(out) after that is sin(2 pi 1 kHz 200 us) = 0.9511 V",
+  "parts": [
+   {
+    "id": "VIN",
+    "type": "vsin",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "amp": 1,
+     "freq": 1000
+    }
+   },
+   {
+    "id": "VC",
+    "type": "vpulse",
+    "nets": [
+     "CTL",
+     "0"
+    ],
+    "p": {
+     "v1": 5,
+     "v2": 0,
+     "delay": 0.0002,
+     "rise": 1e-08,
+     "fall": 1e-08,
+     "width": 1,
+     "period": 2
+    }
+   },
+   {
+    "id": "U1",
+    "type": "sh",
+    "nets": [
+     "IN",
+     "CTL",
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "tacq": 1e-07
+    }
+   },
+   {
+    "id": "RL_OUT",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0006,
+    "maxStep": 5e-08
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "at": 0.0001,
+    "value": "sin(2*pi*1000*1e-4)*100000/100001",
+    "tol": "0.5%",
+    "formula": "tracking"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "at": 0.0005,
+    "value": "sin(2*pi*1000*2e-4)*100000/100001",
+    "tol": "0.5%",
+    "formula": "held value from 200 us"
+   }
+  ]
+ },
+ {
+  "id": "gen_vco",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "vco",
+    "keys": [
+     "f0",
+     "kvco",
+     "fmax",
+     "duty"
+    ]
+   }
+  ],
+  "note": "VCOs with f0 100 kHz, kvco 10 kHz/V, fmax 150 kHz at control 0, 2 and 10 V: f = f0 + kvco v (100, 120 kHz) and the clamp (150 kHz); duty 0.5",
+  "parts": [
+   {
+    "id": "VC0",
+    "type": "vdc",
+    "nets": [
+     "C0",
+     "0"
+    ],
+    "p": {
+     "v": 0
+    }
+   },
+   {
+    "id": "VC1",
+    "type": "vdc",
+    "nets": [
+     "C1",
+     "0"
+    ],
+    "p": {
+     "v": 2
+    }
+   },
+   {
+    "id": "VC2",
+    "type": "vdc",
+    "nets": [
+     "C2",
+     "0"
+    ],
+    "p": {
+     "v": 10
+    }
+   },
+   {
+    "id": "U0",
+    "type": "vco",
+    "nets": [
+     "C0",
+     "O0",
+     "0"
+    ],
+    "p": {
+     "f0": 100000,
+     "kvco": 10000,
+     "fmax": 150000
+    }
+   },
+   {
+    "id": "U1",
+    "type": "vco",
+    "nets": [
+     "C1",
+     "O1",
+     "0"
+    ],
+    "p": {
+     "f0": 100000,
+     "kvco": 10000,
+     "fmax": 150000
+    }
+   },
+   {
+    "id": "U2",
+    "type": "vco",
+    "nets": [
+     "C2",
+     "O2",
+     "0"
+    ],
+    "p": {
+     "f0": 100000,
+     "kvco": 10000,
+     "fmax": 150000
+    }
+   },
+   {
+    "id": "RL_O0",
+    "type": "res",
+    "nets": [
+     "O0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_O1",
+    "type": "res",
+    "nets": [
+     "O1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_O2",
+    "type": "res",
+    "nets": [
+     "O2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0002,
+    "maxStep": 2e-08
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(O0)",
+    "measure": "freq",
+    "level": 2.5,
+    "from": 2e-05,
+    "to": 0.0002,
+    "value": "100000.0",
+    "tol": "0.1%"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O1)",
+    "measure": "freq",
+    "level": 2.5,
+    "from": 2e-05,
+    "to": 0.0002,
+    "value": "120000.0",
+    "tol": "0.1%"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O2)",
+    "measure": "freq",
+    "level": 2.5,
+    "from": 2e-05,
+    "to": 0.0002,
+    "value": "150000.0",
+    "tol": "0.1%"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O1)",
+    "measure": "duty",
+    "level": 2.5,
+    "from": 2e-05,
+    "to": 0.0002,
+    "value": "0.5",
+    "tol": "1%"
+   }
+  ]
+ },
+ {
+  "id": "gen_pfd",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "pfd"
+   }
+  ],
+  "note": "Phase-frequency detector, ref leading fb by 100 us at 1 kHz: UP is high from each ref edge to the fb edge (duty 0.1), DN stays low",
+  "parts": [
+   {
+    "id": "VREF",
+    "type": "vpulse",
+    "nets": [
+     "REF",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0.0001,
+     "rise": 1e-08,
+     "fall": 1e-08,
+     "width": 0.0005,
+     "period": 0.001
+    }
+   },
+   {
+    "id": "VFB",
+    "type": "vpulse",
+    "nets": [
+     "FB",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0.0002,
+     "rise": 1e-08,
+     "fall": 1e-08,
+     "width": 0.0005,
+     "period": 0.001
+    }
+   },
+   {
+    "id": "U1",
+    "type": "pfd",
+    "nets": [
+     "REF",
+     "FB",
+     "UP",
+     "DN",
+     "0"
+    ]
+   },
+   {
+    "id": "RL_UP",
+    "type": "res",
+    "nets": [
+     "UP",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_DN",
+    "type": "res",
+    "nets": [
+     "DN",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.006,
+    "maxStep": 1e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(UP)",
+    "measure": "duty",
+    "level": 2.5,
+    "from": 0.00105,
+    "to": 0.00605,
+    "value": "0.1",
+    "tol": "1%"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(DN)",
+    "measure": "max",
+    "from": 0.001,
+    "to": 0.006,
+    "min": "-0.05",
+    "max": "2.4",
+    "formula": "DN never reaches the logic high"
+   }
+  ]
+ },
+ {
+  "id": "gen_divider",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "divider",
+    "keys": [
+     "n"
+    ]
+   }
+  ],
+  "note": "Frequency dividers by 5 and 2 on a 100 kHz square: 20 kHz and 50 kHz",
+  "parts": [
+   {
+    "id": "VIN",
+    "type": "vpulse",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 1e-06,
+     "rise": 1e-08,
+     "fall": 1e-08,
+     "width": 5e-06,
+     "period": 1e-05
+    }
+   },
+   {
+    "id": "U1",
+    "type": "divider",
+    "nets": [
+     "IN",
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "n": 5
+    }
+   },
+   {
+    "id": "U2",
+    "type": "divider",
+    "nets": [
+     "IN",
+     "OUT2",
+     "0"
+    ],
+    "p": {
+     "n": 2
+    }
+   },
+   {
+    "id": "RL_OUT",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_OUT2",
+    "type": "res",
+    "nets": [
+     "OUT2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0005,
+    "maxStep": 2e-08
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "measure": "freq",
+    "level": 2.5,
+    "from": 2e-05,
+    "to": 0.0005,
+    "value": "2e4",
+    "tol": "0.1%"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(OUT2)",
+    "measure": "freq",
+    "level": 2.5,
+    "from": 2e-05,
+    "to": 0.0005,
+    "value": "5e4",
+    "tol": "0.1%"
+   }
+  ]
+ },
+ {
+  "id": "gen_pid",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "pid",
+    "keys": [
+     "kp",
+     "ki",
+     "kd",
+     "fs",
+     "out_min",
+     "out_max"
+    ]
+   }
+  ],
+  "note": "Discrete PID at 100 kS/s with error sp - in = 0.5 V, kp 2, ki 1000 /s: out = kp e + ki e t (1 + 500 t), and a copy clamped at out_max 3 V",
+  "parts": [
+   {
+    "id": "VI",
+    "type": "vdc",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "v": 0.5
+    }
+   },
+   {
+    "id": "VS",
+    "type": "vdc",
+    "nets": [
+     "SP",
+     "0"
+    ],
+    "p": {
+     "v": 1.0
+    }
+   },
+   {
+    "id": "U1",
+    "type": "pid",
+    "nets": [
+     "IN",
+     "SP",
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "kp": 2,
+     "ki": 1000,
+     "kd": 0,
+     "fs": 100000,
+     "out_min": -10,
+     "out_max": 10
+    }
+   },
+   {
+    "id": "U2",
+    "type": "pid",
+    "nets": [
+     "IN",
+     "SP",
+     "OUT2",
+     "0"
+    ],
+    "p": {
+     "kp": 2,
+     "ki": 1000,
+     "kd": 0,
+     "fs": 100000,
+     "out_min": -10,
+     "out_max": 3
+    }
+   },
+   {
+    "id": "RL_OUT",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_OUT2",
+    "type": "res",
+    "nets": [
+     "OUT2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.006,
+    "maxStep": 2e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "at": 0.002,
+    "value": "(2*0.5 + 1000*0.5*0.002)*100000/100001",
+    "tol": "0.01",
+    "formula": "kp e + ki e t at 2 ms (one sample of 5 mV)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "at": 0.005,
+    "value": "(2*0.5 + 1000*0.5*0.005)*100000/100001",
+    "tol": "0.01",
+    "formula": "at 5 ms"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(OUT2)",
+    "at": 0.005,
+    "value": "3*100000/100001",
+    "tol": "0.005",
+    "formula": "clamped at out_max"
+   }
+  ]
+ },
+ {
+  "id": "gen_filter_fir",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "filter",
+    "keys": [
+     "kind=fir",
+     "coeffs",
+     "fs"
+    ]
+   }
+  ],
+  "note": "FIR moving average of 4 taps at 100 kS/s on a 1 V step at 5 us: the output climbs 0.25 V per sample to 1 V",
+  "parts": [
+   {
+    "id": "VIN",
+    "type": "vpulse",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 1,
+     "delay": 5e-06,
+     "rise": 1e-09,
+     "fall": 1e-09,
+     "width": 1,
+     "period": 2
+    }
+   },
+   {
+    "id": "U1",
+    "type": "filter",
+    "nets": [
+     "IN",
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "kind": "fir",
+     "coeffs": [
+      0.25,
+      0.25,
+      0.25,
+      0.25
+     ],
+     "fs": 100000
+    }
+   },
+   {
+    "id": "RL_OUT",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0012,
+    "maxStep": 1e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "measure": "cross",
+    "level": 0.6,
+    "edge": "rise",
+    "min": "3e-5",
+    "max": "5e-5",
+    "formula": "0.75 V reached at the 3rd sample after the step (one sample of latency allowed)"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "at": 0.00015,
+    "value": "1*100000/100001",
+    "tol": "1e-4",
+    "formula": "sum of the taps = 1"
+   }
+  ]
+ },
+ {
+  "id": "gen_filter_iir",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "filter",
+    "keys": [
+     "kind=iir",
+     "coeffs",
+     "fs"
+    ]
+   }
+  ],
+  "note": "First-order IIR y[n] = 0.1 x[n] + 0.9 y[n-1] at 100 kS/s on a 1 V step: y = 1 - 0.9^k after k samples",
+  "parts": [
+   {
+    "id": "VIN",
+    "type": "vpulse",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 1,
+     "delay": 5e-06,
+     "rise": 1e-09,
+     "fall": 1e-09,
+     "width": 1,
+     "period": 2
+    }
+   },
+   {
+    "id": "U1",
+    "type": "filter",
+    "nets": [
+     "IN",
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "kind": "iir",
+     "coeffs": {
+      "b": [
+       0.1
+      ],
+      "a": [
+       1,
+       -0.9
+      ]
+     },
+     "fs": 100000
+    }
+   },
+   {
+    "id": "RL_OUT",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0012,
+    "maxStep": 1e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "at": 0.00105,
+    "value": "(1 - 0.9**100)*100000/100001",
+    "tol": "1e-4",
+    "formula": "settled"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "measure": "cross",
+    "level": "1 - 0.9**10.5",
+    "edge": "rise",
+    "min": "9.5e-5",
+    "max": "1.25e-4",
+    "formula": "1 - 0.9^k passes 1 - 0.9^10.5 between the 10th and 11th sample (one sample of latency allowed)"
+   }
+  ]
+ },
+ {
+  "id": "gen_filter_biquad",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "filter",
+    "keys": [
+     "kind=biquad",
+     "coeffs",
+     "fs"
+    ]
+   }
+  ],
+  "note": "Biquad section [b0 b1 b2 a1 a2] = [0.2 0 0 -0.8 0]: y[n] = 0.2 x[n] + 0.8 y[n-1] (a in the denominator 1 + a1 z^-1 + a2 z^-2), 1 V step: 1 - 0.8^k",
+  "parts": [
+   {
+    "id": "VIN",
+    "type": "vpulse",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 1,
+     "delay": 5e-06,
+     "rise": 1e-09,
+     "fall": 1e-09,
+     "width": 1,
+     "period": 2
+    }
+   },
+   {
+    "id": "U1",
+    "type": "filter",
+    "nets": [
+     "IN",
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "kind": "biquad",
+     "coeffs": [
+      0.2,
+      0,
+      0,
+      -0.8,
+      0
+     ],
+     "fs": 100000
+    }
+   },
+   {
+    "id": "RL_OUT",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0012,
+    "maxStep": 1e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "at": 0.0005,
+    "value": "(1 - 0.8**45)*100000/100001",
+    "tol": "1e-4",
+    "formula": "settled at the DC gain b0 / (1 + a1) = 1"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "measure": "cross",
+    "level": "1 - 0.8**5.5",
+    "edge": "rise",
+    "min": "4.5e-5",
+    "max": "7.5e-5",
+    "formula": "between the 5th and 6th sample"
+   }
+  ]
+ },
+ {
+  "id": "gen_fsm_defaults",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "fsm",
+    "keys": [
+     "inputs",
+     "outputs"
+    ]
+   }
+  ],
+  "note": "State machine placed at its library defaults (inputs 2, outputs 2): validate passes, so the operating point should run with the outputs low (D24: E_PARAM states is empty)",
+  "parts": [
+   {
+    "id": "VA",
+    "type": "vdc",
+    "nets": [
+     "A",
+     "0"
+    ],
+    "p": {
+     "v": 0
+    }
+   },
+   {
+    "id": "VB",
+    "type": "vdc",
+    "nets": [
+     "B",
+     "0"
+    ],
+    "p": {
+     "v": 0
+    }
+   },
+   {
+    "id": "U1",
+    "type": "fsm",
+    "nets": [
+     "A",
+     "B",
+     "O0",
+     "O1",
+     "0"
+    ]
+   },
+   {
+    "id": "RL_O0",
+    "type": "res",
+    "nets": [
+     "O0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_O1",
+    "type": "res",
+    "nets": [
+     "O1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(O0)",
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "no state: outputs low"
+   }
+  ],
+  "bug": "D24"
+ },
+ {
+  "id": "gen_lut",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "lut",
+    "keys": [
+     "table",
+     "interp"
+    ]
+   }
+  ],
+  "note": "Lookup table [[0, 0], [1, 2], [2, 3]], linear: inputs 0.5, 1.5 and 3.0 V give 1.0, 2.5 and 3.0 V (flat beyond the end)",
+  "parts": [
+   {
+    "id": "VI0",
+    "type": "vdc",
+    "nets": [
+     "I0",
+     "0"
+    ],
+    "p": {
+     "v": 0.5
+    }
+   },
+   {
+    "id": "VI1",
+    "type": "vdc",
+    "nets": [
+     "I1",
+     "0"
+    ],
+    "p": {
+     "v": 1.5
+    }
+   },
+   {
+    "id": "VI2",
+    "type": "vdc",
+    "nets": [
+     "I2",
+     "0"
+    ],
+    "p": {
+     "v": 3.0
+    }
+   },
+   {
+    "id": "U0",
+    "type": "lut",
+    "nets": [
+     "I0",
+     "O0",
+     "0"
+    ],
+    "p": {
+     "table": [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ]
+     ],
+     "interp": "linear"
+    }
+   },
+   {
+    "id": "U1",
+    "type": "lut",
+    "nets": [
+     "I1",
+     "O1",
+     "0"
+    ],
+    "p": {
+     "table": [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ]
+     ],
+     "interp": "linear"
+    }
+   },
+   {
+    "id": "U2",
+    "type": "lut",
+    "nets": [
+     "I2",
+     "O2",
+     "0"
+    ],
+    "p": {
+     "table": [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ]
+     ],
+     "interp": "linear"
+    }
+   },
+   {
+    "id": "RL_O0",
+    "type": "res",
+    "nets": [
+     "O0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_O1",
+    "type": "res",
+    "nets": [
+     "O1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_O2",
+    "type": "res",
+    "nets": [
+     "O2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "op"
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "op",
+    "signal": "V(O0)",
+    "value": "1.0*100000/100001",
+    "tol": "1e-5"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(O1)",
+    "value": "2.5*100000/100001",
+    "tol": "1e-5"
+   },
+   {
+    "analysis": "op",
+    "signal": "V(O2)",
+    "value": "3.0*100000/100001",
+    "tol": "1e-5"
+   }
+  ]
+ },
+ {
+  "id": "gen_softstart",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "softstart",
+    "keys": [
+     "vset",
+     "tss"
+    ]
+   }
+  ],
+  "note": "Soft start, vset 2 V, tss 2 ms, enabled at 1 ms: the output ramps to vset over tss (half way at 2 ms, there at 3 ms)",
+  "parts": [
+   {
+    "id": "VEN",
+    "type": "vpulse",
+    "nets": [
+     "EN",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 5,
+     "delay": 0.001,
+     "rise": 1e-08,
+     "fall": 1e-08,
+     "width": 1,
+     "period": 2
+    }
+   },
+   {
+    "id": "U1",
+    "type": "softstart",
+    "nets": [
+     "EN",
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "vset": 2,
+     "tss": 0.002
+    }
+   },
+   {
+    "id": "RL_OUT",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.005,
+    "maxStep": 1e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "at": 0.0005,
+    "min": "-0.01",
+    "max": "0.01",
+    "formula": "disabled"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "at": 0.002,
+    "value": "1.0",
+    "tol": "5%",
+    "formula": "half way"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "at": 0.0045,
+    "value": "2.0",
+    "tol": "0.5%",
+    "formula": "at vset"
+   }
+  ]
+ },
+ {
+  "id": "gen_uvlo",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "uvlo",
+    "keys": [
+     "von",
+     "voff",
+     "tpd"
+    ]
+   }
+  ],
+  "note": "Undervoltage lockout von 4.5 V, voff 4.0 V on a 0 to 6 V ramp over 10 ms and back: on at 7.5 ms, off when the falling ramp reaches 4.0 V at 11 + 3.33 ms",
+  "parts": [
+   {
+    "id": "VIN",
+    "type": "vpulse",
+    "nets": [
+     "IN",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 6,
+     "delay": 0,
+     "rise": 0.01,
+     "fall": 0.01,
+     "width": 0.001,
+     "period": 0.1
+    }
+   },
+   {
+    "id": "U1",
+    "type": "uvlo",
+    "nets": [
+     "IN",
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "von": 4.5,
+     "voff": 4.0
+    }
+   },
+   {
+    "id": "RL_OUT",
+    "type": "res",
+    "nets": [
+     "OUT",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.025,
+    "maxStep": 2e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "rise",
+    "value": "4.5/6*0.01",
+    "tol": "5e-6",
+    "formula": "rising input crosses von"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(OUT)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "fall",
+    "value": "0.011 + (6-4.0)/6*0.01",
+    "tol": "5e-6",
+    "formula": "falling input crosses voff"
+   }
+  ]
+ },
+ {
+  "id": "gen_ocp",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "ocp",
+    "keys": [
+     "vth",
+     "tdelay",
+     "latch"
+    ]
+   }
+  ],
+  "note": "Over-current comparators vth 0.1 V, tdelay 10 us on a current-sense ramp 0 to 0.2 V over 1 ms (crosses 0.1 V at 0.5 ms), held, then back down by 2.5 ms: the fault output rises 10 us after the crossing; the latched one stays high, the other falls when the input drops below vth",
+  "parts": [
+   {
+    "id": "VCS",
+    "type": "vpulse",
+    "nets": [
+     "CS",
+     "0"
+    ],
+    "p": {
+     "v1": 0,
+     "v2": 0.2,
+     "delay": 0,
+     "rise": 0.001,
+     "fall": 0.001,
+     "width": 0.0005,
+     "period": 1
+    }
+   },
+   {
+    "id": "U1",
+    "type": "ocp",
+    "nets": [
+     "CS",
+     "F1",
+     "0"
+    ],
+    "p": {
+     "vth": 0.1,
+     "tdelay": 1e-05,
+     "latch": 1
+    }
+   },
+   {
+    "id": "U2",
+    "type": "ocp",
+    "nets": [
+     "CS",
+     "F2",
+     "0"
+    ],
+    "p": {
+     "vth": 0.1,
+     "tdelay": 1e-05,
+     "latch": 0
+    }
+   },
+   {
+    "id": "RL_F1",
+    "type": "res",
+    "nets": [
+     "F1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_F2",
+    "type": "res",
+    "nets": [
+     "F2",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.004,
+    "maxStep": 1e-06
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(F1)",
+    "measure": "cross",
+    "level": 2.5,
+    "edge": "rise",
+    "value": "0.0005 + 1e-5",
+    "tol": "3e-6",
+    "formula": "crossing + tdelay"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(F1)",
+    "at": 0.0035,
+    "min": "4.8",
+    "max": "5.05",
+    "formula": "latched"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(F2)",
+    "at": 0.0035,
+    "min": "-0.05",
+    "max": "0.1",
+    "formula": "not latched: released"
+   }
+  ]
+ },
+ {
+  "id": "gen_ctrl_code",
+  "group": "mixed",
+  "priority": "P1",
+  "reference": "expect",
+  "covers": [
+   {
+    "type": "ctrl",
+    "keys": [
+     "code",
+     "bits",
+     "vref",
+     "fs",
+     "rout"
+    ]
+   }
+  ],
+  "note": "Programmable controller (12-bit inputs over 3.3 V, 100 kHz, outputs 3.3 V behind 50 ohm) running dac(0, ain0 / 2) and dout(1, ain1 > 1 V) with ain0 2.0 V and ain1 1.5 V: out0 = floor(2.0 / 3.3 x 4096) x 3.3 / 4096 / 2, out1 high",
+  "parts": [
+   {
+    "id": "VA0",
+    "type": "vdc",
+    "nets": [
+     "A0",
+     "0"
+    ],
+    "p": {
+     "v": 2.0
+    }
+   },
+   {
+    "id": "VA1",
+    "type": "vdc",
+    "nets": [
+     "A1",
+     "0"
+    ],
+    "p": {
+     "v": 1.5
+    }
+   },
+   {
+    "id": "U1",
+    "type": "ctrl",
+    "nets": [
+     "A0",
+     "A1",
+     "O0",
+     "O1",
+     "0"
+    ],
+    "p": {
+     "code": "fn init(s) { }\nfn step(s, t, ain) {\n    dac(0, ain[0] * 0.5);\n    dout(1, ain[1] > 1.0);\n}\n"
+    }
+   },
+   {
+    "id": "RL_O0",
+    "type": "res",
+    "nets": [
+     "O0",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   },
+   {
+    "id": "RL_O1",
+    "type": "res",
+    "nets": [
+     "O1",
+     "0"
+    ],
+    "p": {
+     "r": 100000
+    }
+   }
+  ],
+  "analyses": [
+   {
+    "type": "tran",
+    "stop": 0.0001,
+    "maxStep": 1e-07
+   }
+  ],
+  "expect": [
+   {
+    "analysis": "tran",
+    "signal": "V(O0)",
+    "at": 9e-05,
+    "value": "floor(2.0/3.3*4096)*3.3/4096*0.5*100000/100050",
+    "tol": "0.05%"
+   },
+   {
+    "analysis": "tran",
+    "signal": "V(O1)",
+    "at": 9e-05,
+    "value": "3.3*100000/100050",
+    "tol": "0.2%"
+   }
+  ]
+ }
+]

@@ -1,0 +1,43 @@
+{
+ "note": "Lookup table [[0, 0], [1, 2], [2, 3]], linear: inputs 0.5, 1.5 and 3.0 V give 1.0, 2.5 and 3.0 V (flat beyond the end)",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "lut",
+   "keys": [
+    "table",
+    "interp"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "op"
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "op",
+   "signal": "V(O0)",
+   "value": 0.999990000099999,
+   "abs": 1e-05,
+   "formula": "1.0*100000/100001"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O1)",
+   "value": 2.4999750002499974,
+   "abs": 1e-05,
+   "formula": "2.5*100000/100001"
+  },
+  {
+   "analysis": "op",
+   "signal": "V(O2)",
+   "value": 2.999970000299997,
+   "abs": 1e-05,
+   "formula": "3.0*100000/100001"
+  }
+ ]
+}

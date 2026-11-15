@@ -1,0 +1,51 @@
+{
+ "note": "Over-current comparators vth 0.1 V, tdelay 10 us on a current-sense ramp 0 to 0.2 V over 1 ms (crosses 0.1 V at 0.5 ms), held, then back down by 2.5 ms: the fault output rises 10 us after the crossing; the latched one stays high, the other falls when the input drops below vth",
+ "priority": "P1",
+ "group": "mixed",
+ "covers": [
+  {
+   "type": "ocp",
+   "keys": [
+    "vth",
+    "tdelay",
+    "latch"
+   ]
+  }
+ ],
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.004,
+   "maxStep": 1e-06
+  }
+ ],
+ "reference": "expect",
+ "expect": [
+  {
+   "analysis": "tran",
+   "signal": "V(F1)",
+   "measure": "cross",
+   "level": 2.5,
+   "edge": "rise",
+   "value": 0.00051,
+   "formula": "crossing + tdelay",
+   "abs": 3e-06
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(F1)",
+   "at": 0.0035,
+   "min": 4.8,
+   "max": 5.05,
+   "formula": "latched"
+  },
+  {
+   "analysis": "tran",
+   "signal": "V(F2)",
+   "at": 0.0035,
+   "min": -0.05,
+   "max": 0.1,
+   "formula": "not latched: released"
+  }
+ ]
+}

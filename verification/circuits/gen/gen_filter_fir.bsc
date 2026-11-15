@@ -1,0 +1,181 @@
+{
+ "bsc": 1,
+ "name": "gen_filter_fir",
+ "category": "Verification",
+ "description": "FIR moving average of 4 taps at 100 kS/s on a 1 V step at 5 us: the output climbs 0.25 V per sample to 1 V",
+ "parts": [
+  {
+   "id": "VIN",
+   "type": "vpulse",
+   "pins": [
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "p": {
+    "v1": 0,
+    "v2": 1,
+    "width": 1,
+    "period": 2,
+    "delay": 5e-06,
+    "rise": 1e-09,
+    "fall": 1e-09
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "U1",
+   "type": "filter",
+   "pins": [
+    [
+     14,
+     4
+    ],
+    [
+     22,
+     4
+    ],
+    [
+     18,
+     7
+    ]
+   ],
+   "p": {
+    "kind": "fir",
+    "fs": 100000,
+    "coeffs": [
+     0.25,
+     0.25,
+     0.25,
+     0.25
+    ]
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     18,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "RL_OUT",
+   "type": "res",
+   "pins": [
+    [
+     32,
+     4
+    ],
+    [
+     36,
+     4
+    ]
+   ],
+   "p": {
+    "r": 100000
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     38,
+     4
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  [
+   4,
+   4,
+   4,
+   2
+  ],
+  [
+   4,
+   8,
+   4,
+   10
+  ],
+  [
+   14,
+   4,
+   12,
+   4
+  ],
+  [
+   22,
+   4,
+   24,
+   4
+  ],
+  [
+   18,
+   7,
+   18,
+   9
+  ],
+  [
+   32,
+   4,
+   30,
+   4
+  ],
+  [
+   36,
+   4,
+   38,
+   4
+  ]
+ ],
+ "labels": [
+  {
+   "name": "IN",
+   "at": [
+    4,
+    2
+   ]
+  },
+  {
+   "name": "IN",
+   "at": [
+    12,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    24,
+    4
+   ]
+  },
+  {
+   "name": "OUT",
+   "at": [
+    30,
+    4
+   ]
+  }
+ ],
+ "probes": []
+}
