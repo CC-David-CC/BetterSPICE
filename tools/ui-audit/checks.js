@@ -69,6 +69,11 @@ window.__uiAudit = function () {
     // clip rect from every ancestor that clips (hidden / clip / auto / scroll)
     let clip = { left: -1e9, top: -1e9, right: 1e9, bottom: 1e9 };
     const hides = v => v === 'hidden' || v === 'clip';
+    // an element that clips its own text (an ellipsis): what lies past its own box is never drawn, so only the part inside
+    // can be cut by an ancestor or the window (the own clipping is check 1 below)
+    { const er = el.getBoundingClientRect();
+      if (hides(cs.overflowX)) { clip.left = er.left; clip.right = er.right; }
+      if (hides(cs.overflowY)) { clip.top = er.top; clip.bottom = er.bottom; } }
     let cutBy = null;
     for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
       const acs = getComputedStyle(a);
