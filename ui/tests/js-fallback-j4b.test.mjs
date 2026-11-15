@@ -97,3 +97,23 @@ test('darr: one ULN2003 channel sinking 200 mA saturates at vce_sat 0.9 V (0.771
   assert.ok(Math.abs(fall(j) - fall(w)) < 2e-8, `turn-on ${fall(j)} vs ${fall(w)}`);
   assert.ok(Math.abs(riseT(j) - riseT(w)) < 2e-8, `turn-off ${riseT(j)} vs ${riseT(w)}`);
 });
+
+test('bridge: a 10 V 50 Hz full-wave rectifier into 1 kOhm peaks at 10 V less two diode drops of the fitted law, as the WASM engine', { skip: noWasm }, () => {
+  // B1 pins ac1 (0,0), ac2 (0,8), + (8,0), - (8,8); the - pin is ground, R1 from + to ground
+  const d = doc('bridge', 5e-5, [
+    P('V1', 'vsin', [[0, 0], [0, 8]], { amp: 10, freq: 50 }), P('B1', 'bridge', [[0, 0], [0, 8], [8, 0], [8, 8]]),
+    P('R1', 'res', [[8, 0], [12, 8]], { r: 1000 }), P('G1', 'gnd', [[8, 8]]),
+  ], [[12, 8, 8, 8]], [['OUT', [8, 0]], ['AC1', [0, 0]], ['AC2', [0, 8]]]);
+  const stop = 40e-3, j = jsRun(d, stop, ['OUT', 'AC1', 'AC2']), w = wasmRun(d, stop, ['OUT', 'AC1', 'AC2']);
+  for (const k of [1, 2, 3]) {
+    const [worst, when] = worstAt(j, w, k, stop);
+    assert.ok(worst < 1e-6, `column ${k} within 1 uV of WASM, worst ${worst} V at ${when}`);
+  }
+  // closed form at the crest (t = 5 ms): vout = 10 - 2 vd, vd = vf + n Vt ln(i / if_test) with vf 1 V at if_test 1 A, n 1.8
+  const VT = 1.38064852e-23 / 1.6021766208e-19 * 300.15;
+  let vo = 8;
+  for (let k = 0; k < 50; k++) vo = 10 - 2 * (1 + 1.8 * VT * Math.log(vo / 1000));
+  const crest = at(j, 5e-3), trough = at(j, 15e-3);
+  assert.ok(Math.abs(crest - vo) < 1e-3, `crest ${crest} V, closed form ${vo} V`);
+  assert.ok(Math.abs(trough - vo) < 1e-3, `negative half rectified to ${trough} V`);
+});
