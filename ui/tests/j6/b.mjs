@@ -1,5 +1,5 @@
 // J6 group B: the node tests of this group's ports (see ../js-fallback-j6.test.mjs): scr, triac, diac, gdt, mov, crd, the diode
-// variant tvs_bi, opto, ssr and lamp, each against WASM at every WASM step and a closed form.
+// variant tvs_bi, opto, ssr, lamp and igbt, each against WASM at every WASM step and a closed form.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { noWasm, P, doc, jsRun, wasmRun, at, assertClose, falling } from './harness.mjs';
@@ -214,4 +214,23 @@ test('lamp: a filament at its rated voltage settles at 2700 K and the rated curr
   // the first strike: 150 (1 - exp(-t / RC)) = 90 V (150 V - 60 V over 10 MOhm is below the 10 uA hold, so it goes out again)
   const t1 = 0.1 * Math.log(150 / 60);
   assert.ok(Math.abs(f[0] - t1) < 2e-3, `first strike at ${f[0]} s, closed form ${t1} s`);
+});
+
+test('igbt: Vce(sat) at ic_vce through rce, the gate charge, the co-packed diode and the turn-off tail, as WASM and the datasheet point', { skip: noWasm }, () => {
+  // 100 V through 9.83 ohm: 10 A with the gate at 15 V, where the model passes vce_sat 1.7 V (rce 20 mOhm, vth 5 V, kp 10)
+  const ig = { vce_sat: 1.7, ic_vce: 10, rce: 0.02, vth: 5, kp: 10, cies: 1e-9, cres: 50e-12, coes: 150e-12, fwd: 1, tf: 200e-9, tail_frac: 0.3 };
+  const c = circ('igbt', 2e-8, [
+    ['V1', 'vdc', ['S', '0'], { v: 100 }], ['R1', 'res', ['S', 'C'], { r: 9.83 }], ['Q1', 'igbt', ['C', 'G', '0'], ig],
+    ['V2', 'vpulse', ['P', '0'], { v1: 0, v2: 15, delay: 1e-6, rise: 20e-9, fall: 20e-9, width: 4e-6, period: 10e-6 }], ['R2', 'res', ['P', 'G'], { r: 10 }],
+  ]);
+  const r = both(c, 12e-6, [['Q1', 0], ['Q1', 1]]);
+  assertClose(r.j, r.w, r.names, [...c.nets.map(() => 1e-4), 1e-5, 1e-5]);
+  const kC = col(c, 'C');
+  assert.ok(Math.abs(at(r.j, 4.5e-6, kC) - 1.7) < 0.01, `Vce(sat) ${at(r.j, 4.5e-6, kC)} V at ${at(r.j, 4.5e-6, c.nets.length + 1)} A, datasheet 1.7 V at 10 A`);
+  assert.ok(at(r.j, 8e-6, kC) > 99, `off: ${at(r.j, 8e-6, kC)} V`);
+  // the co-packed diode: the emitter driven 1 A above the collector conducts at about fwd_vf 1.5 V
+  const d = circ('igbt-fwd', 1e-6, [['I1', 'idc', ['E', '0'], { i: 1 }], ['Q1', 'igbt', ['0', '0', 'E'], { fwd: 1 }]]);
+  const q = both(d, 1e-5);
+  assertClose(q.j, q.w, q.names, [1e-9]);
+  assert.ok(Math.abs(at(q.j, 5e-6, 1) - 1.5) < 1e-6, `fwd diode at 1 A: ${at(q.j, 5e-6, 1)} V`);
 });

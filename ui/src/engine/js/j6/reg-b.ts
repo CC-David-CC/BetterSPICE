@@ -4,5 +4,6 @@ import * as prot from './prot';
 import * as ssr from './ssr';
 import * as opto from './opto';
 import * as lamp from './lamp';
+import * as igbt from './igbt';
 
-export const MODS: Mod[] = [prot, ssr, opto, lamp];
+export const MODS: Mod[] = [prot, ssr, opto, lamp, igbt];
