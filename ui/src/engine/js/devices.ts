@@ -3989,8 +3989,13 @@ class TLine extends Dev {
   /** tline.rs step_limit: the delay while waves travel, nothing for an idle line */
   maxStep() { return this.ok && this.hist.active(this.lastT) ? Math.max(this.hist.td, TD_WIRE) : Infinity; }
   lastT = 0;
-  save() { return { b: this.hist.buf.map(x => x.slice()), bps: this.hist.bps.slice(), ta: this.hist.tActive }; }
-  restore(s: any) { if (s && Array.isArray(s.b)) { this.hist.buf = s.b.map((x: number[]) => x.slice()); this.hist.bps = s.bps.slice(); this.hist.tActive = s.ta; } }
+  save() { return { b: this.hist.buf.map(x => x.slice()), bps: this.hist.bps.slice(), ta: this.hist.tActive, sc: this.hist.scale }; }
+  /** tline.rs give_state: the history of a line of as many sections (one here: j6/tline.ts's state of a one-section line
+   *  too, the ideal and the lossy line being one model there), with this line's delay and the old line's activity scale */
+  restore(s: any) {
+    const h = s && Array.isArray(s.h) ? (s.h.length === 1 ? s.h[0] : null) : s;
+    if (h && Array.isArray(h.b)) { this.hist.buf = h.b.map((x: number[]) => x.slice()); this.hist.bps = h.bps.slice(); this.hist.tActive = h.ta; if (typeof h.sc === 'number') this.hist.scale = h.sc; }
+  }
 }
 
 /* ------------------------------------------------------------ ldo with real pins (power.rs Ldo) */

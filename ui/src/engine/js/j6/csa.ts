@@ -65,7 +65,7 @@ class Csa extends Dev {
     i[0] = y - t;
   };
   stampA(c: Ctx) { if (!this.ok) return; this.nodes(); this.cy!.stampA(c, this.tau); }
-  stampZ(c: Ctx) { if (this.ok) this.cy!.stampZ(c, this.tau); }
+  stampZ(c: Ctx) { if (this.ok) { this.nodes(); this.cy!.stampZ(c, this.tau); } }
   stampNL(c: Ctx) {
     if (!this.ok) return;
     this.nodes();
@@ -78,6 +78,7 @@ class Csa extends Dev {
   }
   accept(c: Ctx) {
     if (!this.ok) return;
+    this.nodes();
     this.cy!.accept(c, this.tau);
     const n = this.n;
     // the shunt's common mode against GND
@@ -93,7 +94,9 @@ class Csa extends Dev {
     this.pinI = out;
     this.yv = nv(c, this.internal[0]);
   }
-  lte(c: Ctx, o: LteRec) { if (this.ok) this.cy!.rec(c, o, this.tau); }
+  // the internal node's capacitor exists from the first stamp on: a start at rest records the states before any (beta
+  // hunt HM1, HN12: a bare csa threw here and halted the live view)
+  lte(c: Ctx, o: LteRec) { if (this.ok) { this.nodes(); this.cy!.rec(c, o, this.tau); } }
   extra() { return this.ok ? { out: this.yv } : null; }
   takeDiags() { const d = this.diags; this.diags = []; return d; }
 }

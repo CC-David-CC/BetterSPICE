@@ -165,6 +165,9 @@ class Transducer extends Dev {
   }
   accept(c: Ctx) {
     if (!this.ok) return;
+    // an edit records the states at the kept voltages before the first stamp (beta hunt HM1: every edit of a circuit with a
+    // speaker or buzzer threw here and in lte, the elements not wired yet)
+    this.wire();
     if (this.kind === 'parallel') { this.coil!.accept(c); this.lm!.accept(c); this.cm!.accept(c, this.cmv); }
     else if (this.kind === 'bvd') { this.c0!.accept(c, this.c0v); this.coil!.accept(c); this.cm!.accept(c, this.cmv); }
     this.tAcc = c.t;
@@ -182,6 +185,7 @@ class Transducer extends Dev {
   }
   lte(c: Ctx, o: LteRec) {
     if (!this.ok) return;
+    this.wire();
     if (this.kind === 'parallel') { this.coil!.rec(c, o); this.lm!.rec(c, o); this.cm!.rec(c, o, this.cmv); }
     else if (this.kind === 'bvd') { this.c0!.rec(c, o, this.c0v); this.coil!.rec(c, o); this.cm!.rec(c, o, this.cmv); }
   }

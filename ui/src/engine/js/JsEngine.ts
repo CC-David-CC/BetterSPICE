@@ -218,7 +218,8 @@ export class JsEngine implements LiveEngine {
    *  and every past time the present one. */
   private freezeStates() {
     const c: Ctx = { S: this.S, A: this.A, z: this.z, x: this.x, t: this.t, dt: OP_DT, trap: false, dc: true, ms: this._dt };
-    const n = this.S ? this.collect(c) : 0;
+    // a circuit the build refused (no ground, a bad part) has parts that never get stamped: no states to take
+    const n = this.S && this.ok ? this.collect(c) : 0;
     const q = Float64Array.from(this.rec.q.slice(0, n));
     this.stQ = [q, q.slice(), q.slice()];
     this.stC1 = new Float64Array(n);
@@ -447,7 +448,16 @@ export class JsEngine implements LiveEngine {
     if (this.topo) for (const [k, n] of this.topo.netOf) pointV.set(k, n < this.N ? this.v[n] : 0);
     const state = new Map<string, any>();
     for (const d of this.devs) state.set(d.id + '|' + d.part.type, d.save());
-    const r = this.build(doc, { pointV, state });
+    // live.rs edit: internal unknowns and branch currents by owner part id and order, nodes and branch currents counted
+    // apart (beta hunt HM1: a tline rebuilt as a lossy line seeded its waves from branch currents of 0 A)
+    const unk = new Map<string, { nodes: number[]; brs: number[] }>();
+    for (const d of this.devs) {
+      const nodes = d.internal.map(n => (n > 0 && n < this.N ? this.v[n] : 0));
+      const brs: number[] = [];
+      if (d.br >= 0) for (let k = 0; k < d.nBranch; k++) brs.push(this.x[d.br + k] ?? 0);
+      if (nodes.length || brs.length) unk.set(d.id, { nodes, brs });
+    }
+    const r = this.build(doc, { pointV, state, unk });
     this.startTran();
     this.startDigital();
     return r;
@@ -518,7 +528,7 @@ export class JsEngine implements LiveEngine {
   }
   runnable() { return this.ok; }
 
-  private build(doc0: BscDoc, prev: { pointV: Map<string, number>; state: Map<string, any> } | null): Diag[] {
+  private build(doc0: BscDoc, prev: { pointV: Map<string, number>; state: Map<string, any>; unk?: Map<string, { nodes: number[]; brs: number[] }> } | null): Diag[] {
     // a power flag with a voltage is a source to ground (powerSource.ts): this engine builds from the document with them added
     const doc = withPowerSources(doc0);
     this.doc = doc;
@@ -612,8 +622,29 @@ export class JsEngine implements LiveEngine {
 
     if (prev) {
       for (const [k, n] of topo.netOf) { const pv = prev.pointV.get(k); if (pv !== undefined && n > 0) this.x[n - 1] = pv; }
-      for (const d of this.devs) { const s = prev.state.get(d.id + '|' + d.part.type); if (s !== undefined) d.restore(s); }
+      if (prev.unk) for (const d of this.devs) {
+        const u = prev.unk.get(d.id);
+        if (!u) continue;
+        d.internal.forEach((n, k) => { if (k < u.nodes.length && n > 0) this.x[n - 1] = u.nodes[k]; });
+        if (d.br >= 0) for (let k = 0; k < d.nBranch && k < u.brs.length; k++) this.x[d.br + k] = u.brs[k];
+      }
       for (let i = 1; i < N; i++) this.v[i] = this.x[i - 1];
+      // engine.rs init_from: one load in DC mode records every part's charges and fluxes (a tline's waves) at the kept
+      // voltages and currents, before the saved states go back. A capacitor added while running (or one renamed) started
+      // empty on a charged net and pulled it down (beta hunt HM1: 0.33 V to 0.011 V in 20 us; WASM keeps 0.343 V). The
+      // parts with a discrete state keep their own, as in the WASM engine (no accept there).
+      // The load goes into scratch arrays (it wires the parts that number their elements at the first stamp); a part that
+      // cannot take it keeps the state it was built with, as before.
+      if (S > 0) {
+        const c: Ctx = { S, A: new Float64Array(S * S), z: new Float64Array(S), x: this.x, t: this.t, dt: OP_DT, trap: false, dc: true, ms: this._dt };
+        for (const d of this.devs) {
+          if (DISCRETE.has(d.part.type) || OP_HOLD.has(d.part.type)) continue;
+          try { d.stampA(c); if (d.nl) d.stampNL(c); d.stampZ(c); d.accept(c); } catch { /* the part's own start state stays */ }
+          d.changed = false;
+          d.matrixChanged = false;
+        }
+      }
+      for (const d of this.devs) { const s = prev.state.get(d.id + '|' + d.part.type); if (s !== undefined) d.restore(s); }
     }
     this.ok = !diags.some(d => d.severity === 'error');
     return diags;
@@ -740,6 +771,10 @@ export class JsEngine implements LiveEngine {
     this.doc = { ...this.doc, parts: this.doc.parts.map((p, i) => (i === idx ? newPart : p)) };
     // an isolated ground's r_iso / c_iso are its domain's, carried by the domain's first symbol: rebuild (state kept)
     if (part.type === 'gnd') return this.edit(this.doc).find(x => x.severity === 'error') ?? null;
+    // a variant picks the model (wasm.ts setParam reloads through edit for it), and tline.rs TLine has no update: every
+    // tline value rebuilds it there, so an ideal line set to a geometry, or given r, g or nseg, becomes tline.ts's lossy
+    // line (beta hunt HM1: it kept the ideal model, left open with E_MODEL "no model for a coax")
+    if (key === 'variant' || part.type === 'tline') return this.edit(this.doc).find(x => x.severity === 'error') ?? null;
     // a datasheet key of a resistor, capacitor or inductor can switch its model or add nodes and branches: rebuild too
     if ((part.type === 'vcvs' || part.type === 'vccs') && ['vmin', 'vmax', 'imin', 'imax'].includes(key)) return this.edit(this.doc).find(x => x.severity === 'error') ?? null;
     if (PASSIVE_TYPES.has(part.type) && PASSIVE_STRUCT_KEYS.has(key)) return this.edit(this.doc).find(x => x.severity === 'error') ?? null;

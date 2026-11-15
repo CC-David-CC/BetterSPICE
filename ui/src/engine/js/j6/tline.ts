@@ -468,12 +468,15 @@ class TLineX extends Dev {
   maxStep() { return this.ok && this.secs.some(s => s.hist.active(this.lastT)) ? Math.max(this.secs[0].hist.td, TD_WIRE) : Infinity; }
   save() {
     if (!this.ok) return null;
-    return { h: this.secs.map(s => ({ b: s.hist.buf.map(x => x.slice()), bps: s.hist.bps.slice(), ta: s.hist.tActive })), lastT: this.lastT };
+    return { h: this.secs.map(s => ({ b: s.hist.buf.map(x => x.slice()), bps: s.hist.bps.slice(), ta: s.hist.tActive, sc: s.hist.scale })), lastT: this.lastT };
   }
+  /** tline.rs give_state: the histories of a line of as many sections (the ideal line of devices.ts is one section: its
+   *  state is taken too, the two being one model there), each with this line's delay and the old line's activity scale */
   restore(s: any) {
-    if (!this.ok || !s || !Array.isArray(s.h) || s.h.length !== this.secs.length) return;
-    s.h.forEach((x: any, k: number) => { const h = this.secs[k].hist; h.buf = x.b.map((y: number[]) => y.slice()); h.bps = x.bps.slice(); h.tActive = x.ta; });
-    this.lastT = s.lastT ?? 0;
+    const hs = s && Array.isArray(s.h) ? s.h : s && Array.isArray(s.b) ? [s] : null;
+    if (!this.ok || !hs || hs.length !== this.secs.length) return;
+    hs.forEach((x: any, k: number) => { const h = this.secs[k].hist; h.buf = x.b.map((y: number[]) => y.slice()); h.bps = x.bps.slice(); h.tActive = x.ta; if (typeof x.sc === 'number') h.scale = x.sc; });
+    if (typeof s.lastT === 'number') this.lastT = s.lastT;
   }
 }
 

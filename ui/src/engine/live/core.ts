@@ -410,9 +410,12 @@ export class LiveCore {
     let ed: Diag[] = [];
     if (this.engine.name === 'wasm' && ld.some(x => x.severity === 'error')) {
       // the WASM engine cannot run this circuit; if the JS engine can, use it and say why (never silently)
+      // a JS engine that throws on the circuit is no fallback: WASM's own message stays (beta hunt HN12 / HM1: a bare buzzer,
+      // speaker or csa threw TypeError in the JS load and halted the live view, where WASM said "no ground")
       const js = new JsEngine();
-      const jd = js.load(ldoc);
-      if (!jd.some(x => x.severity === 'error')) {
+      let jd: Diag[] | null = null;
+      try { jd = js.load(ldoc); } catch (e) { console.error('JS live engine could not load the circuit:', e); }
+      if (jd && !jd.some(x => x.severity === 'error')) {
         ed = ld.filter(x => x.severity === 'error').map(x => ({ ...x, severity: 'warning' as const, message: `WASM engine: ${x.message} Using the JS live engine for this circuit.` }));
         this.engine.dispose?.();
         this.engine = js;
