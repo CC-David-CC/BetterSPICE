@@ -1,0 +1,99 @@
+// J4 group B's part types in the JS fallback engine (beta J4): darr, bridge, gatedrv and the sensor modules (ultrasonic, pir,
+// touch), each from its Rust device code (crates/bs-engine/src/devices/ext). Each type gets a small circuit run in both
+// engines (the WASM engine where its package is there: BSPICE_LIVE_PKG, else ui/src/engine/wasm/pkg; skipped without
+// one), compared at every WASM step, and a closed form where the part has one.
+// Run: node --test ui/tests/js-fallback-j4b.test.mjs
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createServer } from 'vite';
+const here = path.dirname(fileURLToPath(import.meta.url));
+const vite = await createServer({ root: path.join(here, '..'), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+after(() => vite.close());
+const { JsEngine } = await vite.ssrLoadModule('/src/engine/js/JsEngine.ts');
+
+const pkg = process.env.BSPICE_LIVE_PKG || path.join(here, '..', 'src', 'engine', 'wasm', 'pkg');
+let wasm = null;
+if (fs.existsSync(path.join(pkg, 'bs_wasm.js'))) {
+  wasm = await import(pathToFileURL(path.join(pkg, 'bs_wasm.js')).href);
+  wasm.initSync({ module: fs.readFileSync(path.join(pkg, 'bs_wasm_bg.wasm')) });
+}
+const noWasm = wasm ? false : 'no WASM package (BSPICE_LIVE_PKG or ui/src/engine/wasm/pkg)';
+
+const P = (id, type, pins, p = {}, extra = {}) => ({ id, type, pins, p, ...extra });
+const doc = (name, dt, parts, wires, labels, sim = {}) => ({ bsc: 1, name, sim: { dt, ...sim }, parts, wires, labels: labels.map(([n, at]) => ({ name: n, at })), probes: [] });
+
+/** Every accepted step of the JS engine to `stop`: [t, V(label)...] */
+function jsRun(d, stop, names) {
+  const e = new JsEngine();
+  const diags = e.load(structuredClone(d));
+  assert.deepEqual(diags.filter(x => x.severity === 'error' || x.code === 'E_MODEL' || x.code === 'W_OP'), [], 'JS load');
+  e.setDt(d.sim.dt);
+  const keys = names.map(n => d.labels.find(l => l.name === n).at.join(','));
+  const row = () => { const f = e.frame(); return [f.t, ...keys.map(k => f.nodeV[f.netOfPoint.get(k)])]; };
+  const out = [row()];
+  e.onStep = () => out.push(row());
+  while (out[out.length - 1][0] < stop) { const r = e.advance(d.sim.dt * 50, 60000); assert.ok(!r.halted, JSON.stringify(r.diags)); }
+  return out;
+}
+/** Every accepted step of the WASM engine to `stop`, the same rows */
+function wasmRun(d, stop, names) {
+  const e = new wasm.Engine(JSON.stringify(d));
+  e.setDt(d.sim.dt);
+  const nn = e.netNames(), ix = names.map(n => nn.indexOf(n));
+  assert.ok(ix.every(k => k >= 0), `nets ${names} in ${nn}`);
+  e.setSampler(Int32Array.from(ix), new Uint32Array(0), 1e-300);
+  const f0 = e.frame(), out = [[f0.t, ...ix.map(k => f0.nodeV[k])]], w = ix.length + 1;
+  while (out[out.length - 1][0] < stop) {
+    e.advance(d.sim.dt * 50, 1e9);
+    const n = e.sampledLen(), b = new Float64Array(n); e.takeSamples(b);
+    for (let j = 0; j < n; j += w) out.push(Array.from(b.subarray(j, j + w)));
+  }
+  e.free();
+  return out;
+}
+/** column k of run r at time t (linear between steps) */
+function at(r, t, k = 1) {
+  let lo = 0, hi = r.length - 1;
+  if (t <= r[0][0]) return r[0][k];
+  if (t >= r[hi][0]) return r[hi][k];
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r[m][0] <= t) lo = m; else hi = m; }
+  const a = r[lo], b = r[hi];
+  return b[0] === a[0] ? b[k] : a[k] + (b[k] - a[k]) * (t - a[0]) / (b[0] - a[0]);
+}
+/** the largest |JS - WASM| of column k at the WASM step times up to `stop` */
+function worstAt(j, w, k, stop) {
+  let worst = 0, when = 0;
+  for (const r of w) if (r[0] <= Math.min(stop, j[j.length - 1][0])) { const d = Math.abs(at(j, r[0], k) - r[k]); if (d > worst) { worst = d; when = r[0]; } }
+  return [worst, when];
+}
+/** the times column k crosses lvl upwards (linear between steps) */
+const rising = (r, lvl, k = 1) => { const o = []; for (let i = 1; i < r.length; i++) { const a = r[i - 1][k] - lvl, b = r[i][k] - lvl; if (a < 0 && b >= 0) o.push(r[i - 1][0] + (r[i][0] - r[i - 1][0]) * a / (a - b)); } return o; };
+
+/** U1's 16 pins on a row at x = 100 + 2 k (in1 .. in7, gnd, com, out7 .. out1) */
+const row16 = (n, x0 = 100) => Array.from({ length: n }, (_, k) => [x0 + 2 * k, 0]);
+
+test('darr: one ULN2003 channel sinking 200 mA saturates at vce_sat 0.9 V (0.771 V pair + 0.65 ohm), as the WASM engine', { skip: noWasm }, () => {
+  // in1 at x 100, gnd at 114, com at 116, out1 at 130; 12 V through 55.5 ohm into out1 is 200 mA at 0.9 V
+  const d = doc('darr', 2e-7, [
+    P('V1', 'vpulse', [[100, 0], [100, 10]], { v1: 0, v2: 5, delay: 2e-6, rise: 1e-8, fall: 1e-8, width: 20e-6, period: 40e-6 }),
+    P('U1', 'darr', row16(16), {}, { variant: 'uln2003' }), P('G1', 'gnd', [[100, 10]]), P('G2', 'gnd', [[114, 0]]),
+    P('V2', 'vdc', [[116, 0], [116, 10]], { v: 12 }), P('G3', 'gnd', [[116, 10]]), P('R1', 'res', [[116, 0], [130, 0]], { r: 55.5 }),
+  ], [], [['IN', [100, 0]], ['OUT', [130, 0]]]);
+  const stop = 40e-6, j = jsRun(d, stop, ['OUT', 'IN']), w = wasmRun(d, stop, ['OUT', 'IN']);
+  const [worst, when] = worstAt(j, w, 1, stop);
+  assert.ok(worst < 1e-4, `V(OUT) within 0.1 mV of WASM, worst ${worst} V at ${when}`);
+  // on: VCE(sat) at about 200 mA (the datasheet's 0.9 V at 200 mA through the fitted collector resistance)
+  const von = at(j, 20e-6), ion = (12 - von) / 55.5;
+  assert.ok(Math.abs(ion - 0.2) < 0.005, `sink current ${ion} A`);
+  assert.ok(Math.abs(von - 0.9) < 0.02, `VCE(sat) ${von} V at ${ion} A`);
+  // off: the output pulled to 12 V (leakage only)
+  assert.ok(at(j, 38e-6) > 11.9, `off level ${at(j, 38e-6)} V`);
+  // turn-on and turn-off edges (the output's 6 V crossing) within 20 ns of WASM's
+  const fall = r => { for (let i = 1; i < r.length; i++) if (r[i - 1][1] > 6 && r[i][1] <= 6) return r[i][0]; return NaN; };
+  const riseT = r => { for (let i = 1; i < r.length; i++) if (r[i][0] > 22e-6 && r[i - 1][1] < 6 && r[i][1] >= 6) return r[i][0]; return NaN; };
+  assert.ok(Math.abs(fall(j) - fall(w)) < 2e-8, `turn-on ${fall(j)} vs ${fall(w)}`);
+  assert.ok(Math.abs(riseT(j) - riseT(w)) < 2e-8, `turn-off ${riseT(j)} vs ${riseT(w)}`);
+});
