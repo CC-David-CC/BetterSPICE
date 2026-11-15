@@ -146,10 +146,16 @@ pub struct CheckResult {
     pub warning: String,
 }
 
-fn agent(body_timeout_s: u64) -> ureq::Agent {
+fn agent(body_timeout_s: u64, url: &str) -> ureq::Agent {
     // the system's certificate store, not a list of our own: on one test PC only Windows could complete the chain
     let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
-    ureq::Agent::config_builder()
+    let mut cfg = ureq::Agent::config_builder();
+    // a local test server is asked directly: ureq takes a proxy from HTTP_PROXY / HTTPS_PROXY / ALL_PROXY by itself, and a
+    // plain http request through it carried the token in clear text to the proxy's host (HO3)
+    if is_local_base(url) {
+        cfg = cfg.proxy(None);
+    }
+    cfg
         .tls_config(tls)
         .http_status_as_error(false)
         // by hand: the asset's storage host must not get the token
@@ -165,7 +171,7 @@ type Resp = ureq::http::Response<ureq::Body>;
 
 /// A GET with the token; a redirect is followed once without it (GitHub's signed storage link).
 fn open(url: &str, token: &str, accept: &str, start: u64, body_timeout_s: u64) -> Result<Resp, String> {
-    let a = agent(body_timeout_s);
+    let a = agent(body_timeout_s, url);
     let mut q = a.get(url).header("User-Agent", UA).header("Accept", accept).header("X-GitHub-Api-Version", "2022-11-28");
     if !token.is_empty() {
         q = q.header("Authorization", &format!("Bearer {token}"));

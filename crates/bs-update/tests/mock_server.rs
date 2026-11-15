@@ -364,3 +364,31 @@ fn a_401_while_downloading_is_a_hard_error_with_the_reason() {
     assert_eq!(m.count("/"), 1, "no retry of a refusal");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// HO3: with a proxy set in the environment (HTTP_PROXY, HTTPS_PROXY or ALL_PROXY, which ureq reads by itself) a
+/// request to the local test server went through that proxy, the token in plain text in it. A local address is asked
+/// directly.
+#[test]
+fn a_local_test_server_is_asked_directly_never_through_a_proxy() {
+    let m = Mock::start(|_, _| resp(200, "[]"));
+    let proxy = Mock::start(|_, _| resp(502, "{}"));
+    let r = with_api(&m, || {
+        let saved: Vec<(&str, Option<String>)> = ["ALL_PROXY", "all_proxy", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy"].iter().map(|k| (*k, std::env::var(k).ok())).collect();
+        for (k, _) in &saved {
+            std::env::remove_var(k);
+        }
+        std::env::set_var("HTTP_PROXY", proxy.url(""));
+        let r = net::check(&acc(TOKEN), "0.7.0", "windows-x64", &sign::PUBLIC_KEY);
+        for (k, v) in saved {
+            match v {
+                Some(v) => std::env::set_var(k, v),
+                None => std::env::remove_var(k),
+            }
+        }
+        r
+    });
+    let through: Vec<Req> = proxy.requests("");
+    assert!(through.is_empty(), "the request went through the proxy, token included: {:?}", through.iter().map(|q| &q.path).collect::<Vec<_>>());
+    assert!(r.ok, "{}", r.error);
+    assert_eq!(m.count("/repos/o/r/releases"), 1);
+}
